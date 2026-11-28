@@ -343,6 +343,8 @@ export default function App() {
   const [showCustomize,setShowCustomize] = useState(false);
   const [showHistory,setShowHistory] = useState(false);
   const [menuOpen,setMenuOpen] = useState(false);
+  const [roomTvOpen,setRoomTvOpen] = useState(false);
+  const [matchDetailsOpen,setMatchDetailsOpen] = useState(false);
   const [syncStatus,setSyncStatus] = useState('connected');
   const [roomTransport,setRoomTransport] = useState('connecting');
   const [myLoadout,setMyLoadout] = useState(null);
@@ -536,7 +538,7 @@ export default function App() {
     } catch(err) {setMessage(err.message);return false;} finally{setBusy(false);}
   }
   function exitRoom() {
-    setRoom(null);setMessage('');setSyncStatus('connected');setRoomTransport('connecting');setMenuOpen(false);
+    setRoom(null);setMessage('');setSyncStatus('connected');setRoomTransport('connecting');setMenuOpen(false);setRoomTvOpen(false);setMatchDetailsOpen(false);
     history.replaceState(null,'',location.pathname);
   }
   function openSection(section) {
@@ -624,7 +626,11 @@ export default function App() {
        showProgress ? <ProgressHub userId={user?.id} refreshSignal={progressRefresh}
           onBack={()=>setShowProgress(false)} onHistory={()=>{setShowHistory(true);setShowProgress(false);}}/> :
        demo ? <LocalDemo key={maxPlayers+'-'+mode} onBack={()=>setDemo(false)} count={maxPlayers} mode={mode} loadout={myLoadout}/> :
-      room ? <section className="panel panel-wide">
+      room ? <section className={'panel panel-wide'+(room.status!=='lobby'&&!isClosedLobby(room)?' room-match-panel':' room-lobby-panel')}>
+        {room.status!=='lobby'&&!isClosedLobby(room)&&<div className="room-mobile-toolbar">
+          <span><strong>{room.code}</strong><small>{modeName(room.mode)} · Match {room.matchNumber||1}</small></span>
+          <button className="btn ghost room-mobile-exit" type="button" onClick={exitRoom}>← Leave Room</button>
+        </div>}
         <div className="room-top"><div><div className="section-eyebrow">PRIVATE ROOM</div>
         <h2>{room.code}</h2><p className="sub mode-icon-sub"><GameModeIcon mode={room.mode} size={22}/>{modeName(room.mode)} · Match {room.matchNumber || 1} · {room.players.length}/{room.maxPlayers} players</p>
         <p className="lobby-win-target">{room.status==='lobby'?'Start with '+room.players.length+' player'+(room.players.length===1?'':'s')+': Connect '+balancedWinLength(room.players.length,room.mode):
@@ -643,6 +649,16 @@ export default function App() {
              catch{setMessage('Still offline. Check your connection and try again.');}
           }}>Retry now</button>}
         </div>
+        <div className="room-tv-section">
+          <button type="button" className="room-tv-toggle" aria-expanded={roomTvOpen}
+            aria-controls="room-tv-options" onClick={()=>setRoomTvOpen(open=>!open)}>
+            📺 TV, room sharing & setup <span aria-hidden="true">{roomTvOpen?'▴':'▾'}</span>
+          </button>
+          <div id="room-tv-options" className={'room-tv-content'+(roomTvOpen?' is-open':'')}>
+            {room.status!=='lobby'&&<div className="room-mobile-share-actions">
+              <button type="button" className="btn ghost" onClick={copyRoomCode}>Copy room code</button>
+              <button type="button" className="btn secondary" onClick={shareRoom}>Invite friends</button>
+            </div>}
         <div className="tv-launch">
           <span><b>TV Party Mode</b><small>Live read-only display on a TV or Fire Stick · Everyone plays on their phone.</small></span>
           <div className="tv-launch-actions">
@@ -653,6 +669,8 @@ export default function App() {
         <TvPairHost room={room}/>
         {room.host&&['finished','lobby'].includes(room.status)&&
           <TvReplayControls room={room} onRefresh={()=>perform('get')}/>} 
+          </div>
+        </div>
         {room.status==='lobby' ? <>
           <div className="roster">{room.players.map(p=><div key={p.seat} className={'player-chip seat-border-'+p.seat}>
             <AvatarBadge id={p.avatarStyle||'sentinel'} small/><span className={'tiny-disc seat-'+p.seat}>{icons[p.seat]}</span>
@@ -684,10 +702,16 @@ export default function App() {
               <p>This room code is no longer accepting players. No results or trophies were recorded.</p>
               <button type="button" className="btn secondary" onClick={exitRoom}>Return to menu</button>
             </div>
-          : <GameArea game={room} onDrop={(col,kind)=>perform('drop',{column:col,kind})}
+          : <div className={'room-game-content'+(matchDetailsOpen?' mobile-details-open':'')}>
+              <GameArea game={room} onDrop={(col,kind)=>perform('drop',{column:col,kind})}
               busy={busy} boardTheme={myLoadout?.board} powerChoice={onlinePowerChoice}
               onPowerChoice={room.mode==='power'?setOnlinePowerChoice:undefined}
-              onDouble={room.mode==='power'?()=>{setOnlinePowerChoice('drop');return perform('double');}:undefined}/>}
+              onDouble={room.mode==='power'?()=>{setOnlinePowerChoice('drop');return perform('double');}:undefined}/>
+              <button type="button" className="mobile-match-details-toggle" aria-expanded={matchDetailsOpen}
+                onClick={()=>setMatchDetailsOpen(open=>!open)}>
+                {matchDetailsOpen?'Hide match details & scoreboard':'Show match details & scoreboard'} <span aria-hidden="true">{matchDetailsOpen?'▴':'▾'}</span>
+              </button>
+            </div>}
         {room.host&&room.status==='playing'&&<div className="host-room-control">
           <div><strong>Host controls · Abandoned match</strong>
             <span>To prevent unfair cancellations, No Contest becomes available after 3 minutes without a move, plus another player away for 90 seconds or two missed turns.</span>
@@ -708,7 +732,7 @@ export default function App() {
               </button>
             : <span className="rematch-waiting">Waiting for the host to start the next match…</span>}
         </div>}
-        <div className="actions">
+        <div className="actions room-actions">
           {!user?.is_anonymous&&<button className="btn secondary" onClick={()=>{setShowCustomize(true);setShowProgress(false);setShowHistory(false);}}>🎨 Customize</button>}
           {!user?.is_anonymous&&<button className="btn secondary" onClick={()=>{setShowHistory(true);setShowProgress(false);setShowCustomize(false);}}>↺ Match History</button>}
           {!user?.is_anonymous&&<button className="btn secondary" onClick={()=>{setShowProgress(true);setShowCustomize(false);setShowHistory(false);}}>🏆 Trophies & Ranks</button>}
