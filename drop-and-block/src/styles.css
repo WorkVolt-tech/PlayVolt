@@ -1947,7 +1947,7 @@ img,video,canvas,svg{max-width:100%}
    it never changes drop availability or calls onDrop. */
 .board-wrap.db-awaiting-drop .board-controls .drop-arrow:not(:disabled):not(.frozen-drop-arrow){
   animation:db-drop-arrow-ready 2.65s ease-in-out infinite;
-  animation-delay:calc(var(--db-column-index,0) * 85ms);
+  animation-delay:var(--db-column-delay,0ms);
 }
 @keyframes db-drop-arrow-ready{
   0%,100%{transform:translateY(0);color:#ffdb80;box-shadow:inset 0 0 0 1px #ffe7a310}
