@@ -1920,3 +1920,113 @@ img,video,canvas,svg{max-width:100%}
   .room-game-content:not(.mobile-details-open)>.arcade-sound-tray,
   .room-game-content:not(.mobile-details-open)>.power-help{display:none}
 }
+
+
+/* Arcade motion pass — decorative only. Existing confirmed chip flights,
+   game timing, hit targets, phone board sizing and custom skins are untouched. */
+.board.arcade-board::after{
+  content:"";position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;
+  z-index:1;border:2px solid #94e9ff;
+  box-shadow:0 0 9px #64cbff91,inset 0 0 9px #5aaaff42;
+  opacity:.22;animation:db-cabinet-breathe 3.4s ease-in-out infinite alternate;
+}
+.board-wrap.db-awaiting-drop .board.arcade-board::after{animation-duration:2.2s}
+@keyframes db-cabinet-breathe{
+  from{opacity:.19}
+  to{opacity:.64}
+}
+.board.arcade-board.db-win-finale::after{
+  border-color:#ffe7a0;box-shadow:0 0 21px #ffdf8ab3,inset 0 0 12px #ffdf858c;
+  animation:db-victory-border 1s ease-in-out infinite alternate;
+}
+@keyframes db-victory-border{
+  from{opacity:.35}to{opacity:1}
+}
+
+/* Active columns offer a gentle chase-light cue. The callout is visual:
+   it never changes drop availability or calls onDrop. */
+.board-wrap.db-awaiting-drop .board-controls .drop-arrow:not(:disabled):not(.frozen-drop-arrow){
+  animation:db-drop-arrow-ready 2.65s ease-in-out infinite;
+  animation-delay:var(--db-column-delay,0ms);
+}
+@keyframes db-drop-arrow-ready{
+  0%,100%{transform:translateY(0);color:#ffdb80;box-shadow:inset 0 0 0 1px #ffe7a310}
+  44%{transform:translateY(-2px);color:#fff6ca;
+      box-shadow:inset 0 0 0 1px #ffe2a38a,0 0 13px #ffd46d75}
+}
+
+/* Use the moving player's color in a translucent column-entry preview.
+   Hover previews appear on mouse/trackpad only; touch remains tap-to-drop. */
+.board-wrap[data-seat="1"]{--db-hint-tone:#ff6684}
+.board-wrap[data-seat="2"]{--db-hint-tone:#54e9ff}
+.board-wrap[data-seat="3"]{--db-hint-tone:#ffe06d}
+.board-wrap[data-seat="4"]{--db-hint-tone:#66ffc0}
+.board-wrap[data-seat="5"]{--db-hint-tone:#bf93ff}
+.board-wrap[data-seat="6"]{--db-hint-tone:#ffad68}
+.board-wrap[data-seat="7"]{--db-hint-tone:#ff94e0}
+.board-wrap[data-seat="8"]{--db-hint-tone:#e1f2ff}
+.board-tap-column{position:relative}
+@media (hover:hover) and (pointer:fine){
+  .board-wrap.db-awaiting-drop .board-tap-column:not(:disabled):is(:hover,:focus-visible){
+    background:linear-gradient(180deg,#ffefac38,#61d9ff13 45%,transparent 88%);
+    box-shadow:inset 0 0 0 1px #ffffff56;
+  }
+  .board-wrap.db-awaiting-drop .board-tap-column:not(:disabled):is(:hover,:focus-visible)::before{
+    content:"";position:absolute;top:6px;left:50%;width:min(78%,66px);aspect-ratio:1;
+    border-radius:50%;border:2px solid #fff8e6a8;pointer-events:none;
+    background:radial-gradient(circle at 28% 25%,#ffffffc2,transparent 35%),var(--db-hint-tone,#ffe09a);
+    box-shadow:inset 0 -5px 7px #04122855,0 0 15px var(--db-hint-tone,#ffe09a);
+    opacity:.64;animation:db-preview-hover .9s ease-in-out infinite alternate;
+  }
+}
+@keyframes db-preview-hover{
+  from{transform:translate(-50%,0) scale(.89);opacity:.45}
+  to{transform:translate(-50%,-5px) scale(.96);opacity:.77}
+}
+.board-wrap.db-awaiting-drop .board-tap-column:not(:disabled):active{
+  background:#ffdc7a47;box-shadow:inset 0 0 0 2px #ffe69b;
+}
+
+/* A short impact wave begins when the previously empty cell receives a chip.
+   It plays once for the latest confirmed move, not on a timer. */
+.board.arcade-board .board-cell.last-played-slot:not(.winning-slot)::after{
+  content:"";position:absolute;inset:7%;border:2px solid #ffebad;
+  border-radius:inherit;pointer-events:none;z-index:4;opacity:0;
+  box-shadow:0 0 15px #ffe29a8c;
+  animation:db-chip-impact-wave .58s ease-out .52s both;
+}
+@keyframes db-chip-impact-wave{
+  0%{transform:scale(.68);opacity:0}
+  25%{opacity:.95}
+  100%{transform:scale(1.55);opacity:0}
+}
+
+/* One-shot turn entrance (keyed to actual turn changes in GameArea), with
+   a living outline around the active player's seat between turns. */
+.turn-notice.turn-notice-active{animation:db-turn-arrival .52s cubic-bezier(.17,.9,.28,1.2) both}
+@keyframes db-turn-arrival{
+  0%{transform:translateY(7px) scale(.97);opacity:.56}
+  70%{transform:translateY(-2px) scale(1.012);opacity:1}
+  100%{transform:translateY(0) scale(1);opacity:1}
+}
+.roster .player-chip.turn-active::after{
+  content:"";position:absolute;inset:-4px;border:1px solid var(--turn-accent,#ffe36c);
+  border-radius:inherit;pointer-events:none;opacity:.25;
+  animation:db-seat-beacon 2.2s ease-in-out infinite alternate;
+}
+@keyframes db-seat-beacon{
+  from{opacity:.22;box-shadow:0 0 2px var(--turn-accent,#ffe36c)}
+  to{opacity:.92;box-shadow:0 0 16px var(--turn-accent,#ffe36c)}
+}
+
+/* Preserve accessibility preferences and avoid perpetual light effects when
+   the user requests reduced animation. */
+@media (prefers-reduced-motion:reduce){
+  .board.arcade-board::after,
+  .board.arcade-board.db-win-finale::after,
+  .board-wrap.db-awaiting-drop .board-controls .drop-arrow:not(:disabled),
+  .board-wrap.db-awaiting-drop .board-tap-column::before,
+  .board.arcade-board .board-cell.last-played-slot:not(.winning-slot)::after,
+  .turn-notice.turn-notice-active,
+  .roster .player-chip.turn-active::after{animation:none!important}
+}

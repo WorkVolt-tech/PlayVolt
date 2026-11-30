@@ -49,7 +49,8 @@ function Board({ board, width, height, turn, me, onDrop, disabled, readOnly = fa
     speedOrder,speedPreviousOrder
   });
   useArcadeLandingSounds(flights,soundEnabled);
-  return <div className="board-wrap" style={{
+  return <div className={'board-wrap'+(!disabled&&!readOnly&&turn===me&&status==='playing'?' db-awaiting-drop':'')}
+    data-seat={me} style={{
     '--db-desktop-fit-width':(Math.round(50*width/height*100)/100)+'dvh',
     '--db-desktop-compact-width':(Math.round(46*width/height*100)/100)+'dvh'
   }}>
@@ -59,13 +60,14 @@ function Board({ board, width, height, turn, me, onDrop, disabled, readOnly = fa
       <div className="board-inner" style={minWidth?{'--db-touch-min-width':minWidth+'px'}:undefined}>
         {!readOnly&&<div className="board-controls" style={grid}>
           {columns.map(col=><button type="button" key={col} className={'drop-arrow'+(lastMove?.column===col?' recently-used':'')+(power?.frozen?.column===col?' frozen-drop-arrow':'')}
+            style={{'--db-column-delay':(col*85)+'ms'}}
             aria-label={actionLabel+' in column '+(col+1)}
             disabled={!available(col)} onClick={()=>onDrop(col)}>
             {power?.frozen?.column===col?'❄':power&&selectedPower==='freeze'?'❄':power&&selectedPower==='shield'?'⬡':power&&selectedPower==='bomb'?'✹':power&&selectedPower==='double'?'⇊':moveKind==='blast'?'✹':moveKind==='block'?'⬢':'▼'}
           </button>)}
         </div>}
         <div className="board-tap-area">
-          <div className={'board arcade-board board-theme-'+safeBoard(boardTheme)+(mode==='gravity'&&lastMove?.shifted?' gravity-shift-impact':'')} style={grid} role="grid" aria-label="Drop & Block game board">
+          <div className={'board arcade-board board-theme-'+safeBoard(boardTheme)+(mode==='gravity'&&lastMove?.shifted?' gravity-shift-impact':'')+(winning.size?' db-win-finale':'')} style={grid} role="grid" aria-label="Drop & Block game board">
             {rows.flatMap(row=>columns.map(col=>{
               const seat=board[row*width+col]||0;
               const index=row*width+col;
@@ -275,7 +277,7 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
       <span>{lastPlayer?.name||'Player '+game.lastMove.seat} {lastMoveLabel} column {game.lastMove.column+1}
         {game.lastMove.earned>0?' · '+game.lastMove.earned+' line'+(game.lastMove.earned===1?'':'s')+' connected':''}</span>
     </div>}
-    <div className={'turn-notice' + (myTurn?' is-me':'')+(showActiveTurn?' turn-notice-active turn-seat-'+game.turnSeat:'')}>
+    <div key={String(game.matchNumber||1)+'-'+game.status+'-'+String(game.turnSeat)} className={'turn-notice' + (myTurn?' is-me':'')+(showActiveTurn?' turn-notice-active turn-seat-'+game.turnSeat:'')}>
       {game.status==='cancelled' ? (isNoContest(game) ? 'No Contest · Match ended without a winner' : 'Room closed by the host')
         : game.status==='finished' ? (game.mode==='team' ? (game.winnerTeam || winner ? 'Team '+((game.winnerTeam || teamOfSeat(winner?.seat))===1?'Gold':'Blue')+' wins!' : 'Match finished · Draw') : (winner ? winner.name+' wins!' : 'Match finished · Draw'))
         : eliminationReset.active?'ARENA RESET · NEXT ROUND IN '+eliminationReset.seconds+'…'
