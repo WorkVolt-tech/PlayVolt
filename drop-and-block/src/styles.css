@@ -1833,3 +1833,90 @@ img,video,canvas,svg{max-width:100%}
     width:min(100%,var(--db-desktop-compact-width,530px),640px);
   }
 }
+
+
+/* Mobile-first room play: the board and playable controls stay above room setup.
+   This changes phone presentation only; all match state and TV actions remain intact. */
+.room-mobile-toolbar,.room-tv-toggle,.room-mobile-share-actions,.mobile-match-details-toggle{display:none}
+@media(max-width:720px){
+  .room-tv-toggle,.mobile-match-details-toggle{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    width:100%;min-height:44px;padding:11px 13px;margin:9px 0;
+    border:1px solid #5a7ca9;border-radius:12px;background:#1a2c4b;
+    color:#e3edff;font-weight:800;font-size:12px;text-align:left;
+  }
+  .room-tv-content{display:none;min-width:0}
+  .room-tv-content.is-open{display:block}
+  .room-mobile-share-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  .room-mobile-share-actions>.btn{flex:1 1 135px;min-width:0;white-space:normal}
+  .room-match-panel{display:flex;flex-direction:column;gap:0;padding:10px}
+  .room-match-panel>*{order:20;min-width:0}
+  .room-match-panel>.room-mobile-toolbar{order:0}
+  .room-match-panel>.room-sync{order:1}
+  .room-match-panel>.room-game-content{order:2}
+  .room-match-panel>.rematch-panel{order:3}
+  .room-match-panel>.room-actions{order:4}
+  .room-match-panel>.room-top{order:5}
+  .room-match-panel>.room-tv-section{order:6}
+  .room-match-panel>.guest-status-note{order:7}
+  .room-match-panel>.host-room-control{order:8}
+  .room-mobile-toolbar{
+    display:flex;align-items:center;justify-content:space-between;gap:9px;
+    position:sticky;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:40;
+    margin:-2px -2px 8px;padding:8px 10px;min-width:0;
+    border:1px solid #5b80a7;border-radius:12px;
+    background:#0e1b34f7;box-shadow:0 5px 18px #0009;
+    backdrop-filter:blur(12px);
+  }
+  .room-mobile-toolbar>span{display:grid;gap:2px;min-width:0}
+  .room-mobile-toolbar strong{font-size:15px;letter-spacing:.08em;color:#ffe4a0}
+  .room-mobile-toolbar small{font-size:10px;color:#c5d7f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .room-mobile-toolbar .room-mobile-exit{
+    flex:0 0 auto;min-width:105px;min-height:44px;padding:8px 11px;
+    color:#ffe2b1;border-color:#e2af6a;background:#3a2d33;font-size:12px;
+  }
+  .room-match-panel>.room-sync{margin:0 0 5px;font-size:10px}
+  .room-match-panel>.room-top{margin-top:12px;padding-top:12px;border-top:1px solid #ffffff24}
+  .room-match-panel>.room-top .room-share-actions{display:none}
+  .room-match-panel>.room-top h2{font-size:22px;margin:2px 0}
+  .room-match-panel>.room-top .lobby-win-target{font-size:10px}
+  .room-match-panel>.room-actions{
+    display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px;
+  }
+  .room-match-panel>.room-actions>.btn{
+    flex:1 1 138px;min-width:0;max-width:100%;min-height:44px;
+    padding:10px 9px;white-space:normal;overflow-wrap:anywhere;
+  }
+  .room-game-content{display:flex;flex-direction:column;min-width:0}
+  .room-game-content>*{order:20;min-width:0}
+  .room-game-content>.turn-notice{order:0;margin:4px 0 8px}
+  .room-game-content>.turn-clock{order:1}
+  .room-game-content>.roster{order:2;margin:6px 0 9px;gap:6px}
+  .room-game-content>.mode-status{order:3;margin:4px 0 9px}
+  .room-game-content>.round-event,
+  .room-game-content>.speed-start-signal,
+  .room-game-content>.speed-round-panel,
+  .room-game-content>.team-scoreline{order:4}
+  .room-game-content>.chaos-powers,
+  .room-game-content>.power-actions{order:5}
+  .room-game-content>.power-instruction,
+  .room-game-content>.power-roster,
+  .room-game-content>.gravity-status,
+  .room-game-content>.frozen-alert,
+  .room-game-content>.chaos-tip{order:6}
+  .room-game-content>.board-wrap{order:7;width:100%;max-width:100%}
+  .room-game-content>.board-foot{order:8;margin:9px 0}
+  .room-game-content>.match-spotlight,
+  .room-game-content>.rivalry-callout{order:9}
+  .room-game-content>.mobile-match-details-toggle{order:10}
+  .room-game-content>.match-scoreboard{order:11}
+  .room-game-content>.last-move-caption{order:12}
+  .room-game-content>.win-rule-banner{order:13}
+  .room-game-content>.arcade-sound-tray{order:14}
+  .room-game-content>.power-help{order:15}
+  .room-game-content:not(.mobile-details-open)>.match-scoreboard,
+  .room-game-content:not(.mobile-details-open)>.last-move-caption,
+  .room-game-content:not(.mobile-details-open)>.win-rule-banner,
+  .room-game-content:not(.mobile-details-open)>.arcade-sound-tray,
+  .room-game-content:not(.mobile-details-open)>.power-help{display:none}
+}
