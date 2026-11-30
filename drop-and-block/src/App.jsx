@@ -60,7 +60,7 @@ function Board({ board, width, height, turn, me, onDrop, disabled, readOnly = fa
       <div className="board-inner" style={minWidth?{'--db-touch-min-width':minWidth+'px'}:undefined}>
         {!readOnly&&<div className="board-controls" style={grid}>
           {columns.map(col=><button type="button" key={col} className={'drop-arrow'+(lastMove?.column===col?' recently-used':'')+(power?.frozen?.column===col?' frozen-drop-arrow':'')}
-            style={{'--db-column-index':col}}
+            style={{'--db-column-delay':(col*85)+'ms'}}
             aria-label={actionLabel+' in column '+(col+1)}
             disabled={!available(col)} onClick={()=>onDrop(col)>
             {power?.frozen?.column===col?'❄':power&&selectedPower==='freeze'?'❄':power&&selectedPower==='shield'?'⬡':power&&selectedPower==='bomb'?'✹':power&&selectedPower==='double'?'⇊':moveKind==='blast'?'✹':moveKind==='block'?'⬢':'▼'}
