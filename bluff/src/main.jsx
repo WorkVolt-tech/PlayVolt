@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useRef} from 'react';
 import {createRoot} from 'react-dom/client';
 import {AVATARS,MODES,BOTS} from './data.js';
-import {PHASES,DURATIONS,createMatch,botClue,addClue,displayedClues,castVote,result,botVote,allCluesIn,canPeek,requestPeek,canSeeClue,roundPoints,addRoundPoints,REVEAL_SECONDS,PEEK_WINDOW_SECONDS} from './engine.js';
+import {PHASES,DURATIONS,createMatch,botClue,addClue,displayedClues,castVote,result,botVote,allCluesIn,allVotesIn,canPeek,requestPeek,canSeeClue,roundPoints,addRoundPoints,REVEAL_SECONDS,PEEK_WINDOW_SECONDS} from './engine.js';
 import './style.css';
 const roleLabel={crewmate:'Crewmate',imposter:'Imposter',confused:'Confused player',detective:'Detective'};
 const roleIcon={crewmate:'🛡️',imposter:'😈',confused:'🌀',detective:'🕵️'};
@@ -29,7 +29,7 @@ function App(){const [phase,setPhase]=useState('home'),[name,setName]=useState('
 const advance=()=>{setPhase(p=>p===phase?(PHASES[PHASES.indexOf(p)+1]||p):p);};
 useEffect(()=>{if(!DURATIONS[phase])return;const start=Date.now(),duration=DURATIONS[phase],end=start+duration*1000;deadline.current={phase,end};setClock({phase,end,now:start});setSeconds(duration);const t=setInterval(()=>{const now=Date.now();setClock({phase,end,now});setSeconds(Math.max(0,Math.ceil((end-now)/1000)));if(now>=end){clearInterval(t);advance()}},100);return()=>{clearInterval(t);deadline.current=null}},[phase,match?.roles]);
 function onPeek(clue){const now=Date.now(),d=deadline.current;if(!d||d.phase!==phase)return;setPeek(old=>requestPeek(match,'me',clue,phase,(d.end-now)/1000,old,now));}
-useEffect(()=>{if(match&&['clue1','clue2'].includes(phase)&&allCluesIn(match,phase==='clue1'?1:2))advance()},[phase,match]);
+useEffect(()=>{if(!match)return;if((phase==='clue1'||phase==='clue2')&&allCluesIn(match,phase==='clue1'?1:2))advance();else if(phase==='vote'&&allVotesIn(match))advance()},[phase,match]);
 useEffect(()=>{if(phase!=='reveal'||!match||scored.current)return;const r=result(match);if(r.caught==='me'&&match.roles.me?.role==='imposter'&&guessResult===null)return;scored.current=true;setTotals(old=>addRoundPoints(old,roundPoints(match,guessResult===true?'me':null)))},[phase,match,guessResult]);
 useEffect(()=>{if(!match||!['clue1','clue2','vote'].includes(phase))return;const bots=players.filter(p=>p.id!=='me'&&!p.spectator);const timers=bots.map((p,i)=>setTimeout(()=>setMatch(m=>phase==='vote'?castVote(m,p.id,botVote(m,p.id)):addClue(m,p.id,phase==='clue1'?1:2,botClue(m,p,i,phase==='clue1'?1:2))),900+i*650));return()=>timers.forEach(clearTimeout)},[phase,match?.roles,players]);
 function create(){setTotals({});setSettings({...MODES[mode]});setPlayers([{id:'me',name:name.trim(),emoji,spectator},...BOTS.slice(0,4).map(([name,emoji],i)=>({id:'bot'+i,name,emoji}))]);setCode('DEMO'+Math.floor(Math.random()*90+10));setPhase('lobby')}
