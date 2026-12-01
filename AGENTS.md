@@ -72,4 +72,14 @@ Before proposing a new feature, setting, table, or service:
   - Mobile portrait/landscape, responsive controls, and iPhone/safe-area insets.
 - When documentation and the current running code differ, verify the code and **update these rules** as needed.
 
+## 6. Dedicated Cloudflare Pages project for every game
+
+- **Every PlayVolt game must have its own dedicated Cloudflare Pages project**, whether it is a new game or an existing game being upgraded. Before creating one, inspect the actual Cloudflare account and verify whether a dedicated project already exists; reuse it if it does.
+- Follow the existing naming convention `playvolt-<game-slug>` (for example, `playvolt-domino`, `playvolt-pin-and-spin`, `playvolt-drop-and-block`, `playvolt-bluff`). Preserve existing names and avoid duplicate projects.
+- The `playvolt-hub` project is the central game directory, not the production hosting project for individual games. Do not publish a new or rebuilt game solely under a hub subdirectory as a substitute for its own Pages project.
+- Connect each project to the existing `WorkVolt-tech/PlayVolt` GitHub repository and its own game root directory. For React/Vite games use the verified game build command (normally `npm run build`) and output directory (`dist`); for other stacks verify the actual configuration. Restrict build watch paths to the game's own files where supported so unrelated games do not rebuild unnecessarily.
+- Use the game's dedicated Pages preview for development and testing. Production must track `main` once the owner approves release; do not publish an unapproved development build as a finished production game. Before a requested main merge, verify the dedicated project, source branch, build root, build command and output directory, and resolve any missing hosting setup.
+- After owner-approved release, verify the dedicated production deployment succeeded, the public game URL works, and the PlayVolt hub links to that URL. Preserve existing working games and links until the replacement is ready. Report separately whether GitHub was merged, Cloudflare deployed, multiplayer/database integration is complete, and the actual gameplay was tested.
+- **Lesson learned (December 2026):** Bluff was initially deployed as a subdirectory of the hub and merged before its own Pages project was ready. The merge was reverted. Do not repeat this architecture mistake.
+
 > These are repository instructions, not automatic database restrictions or a GitHub-enforced policy. The app must implement and test the requirements. Future coding assistants should read this file at the start of work.
