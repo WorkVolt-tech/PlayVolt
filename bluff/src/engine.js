@@ -9,7 +9,7 @@ export function createMatch(players,settings,r=Math.random){
  const word=pick(WORD_DATA,r),ordered=shuffle(active,r),n=settings.roles&&active.length>=7&&r()>.5?2:1;
  const roles=Object.fromEntries(ordered.map((p,i)=>{let role='crewmate',shown=word.word;if(i<n){role='imposter';shown=null;}else if(settings.roles&&settings.variants&&i===n&&r()>.6){role='confused';shown=pick(word.variants,r);}else if(settings.roles&&i===n+1&&r()>.7)role='detective';return [p.id,{role,word:shown,objective:settings.objectives&&r()>.5?pick(OBJECTIVES,r):null}];}));
  const chaos=settings.chaos&&r()>.4?pick(CHAOS_EVENTS,r):null;
- return {word:word.word,roles,chaos,muted:chaos?.type==='mute_player'?pick(active,r).id:null,clues:[],votes:{}};
+ return {word:word.word,wordAssist:settings.wordAssist!==false,roles,chaos,muted:chaos?.type==='mute_player'?pick(active,r).id:null,clues:[],votes:{}};
 }
 export function botClue(match,p,i,round){const role=match.roles[p.id];if(role.role==='imposter')return ['interesting','unusual','classic','special','familiar'][(i+round)%5];if(role.role==='confused')return ['similar','different','related','common','unusual'][(i+round)%5];if(match.chaos?.type==='everyone_lies')return ['opposite','unlikely','strange','unexpected','different'][(i+round)%5];const a=CLUES[match.word]||['object','place','idea'];return a[(i+(round-1)*2)%a.length];}
 export function addClue(match,id,round,text){if(!match.roles[id]||match.muted===id||!text.trim()||text.trim().length>80||match.clues.some(c=>c.id===id&&c.round===round))return match;return {...match,clues:[...match.clues,{id,round,text:text.trim()}]};}
