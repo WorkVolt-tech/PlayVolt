@@ -1,0 +1,4 @@
+# Bluff 2.0 — local React preview
+React/Vite rebuild with a playable bot-based demo, seven phases, original word/role/event/objective data, mode presets, mobile safe areas, and no live writes. Original bluff.html is unchanged.
+
+Run npm ci, npm test, npm run build in bluff/. Hub build publishes the demo under /bluff/preview/ on the review branch only. The original hub link stays unchanged. No shared login, online room join, permanent rewards, or TV mode yet. Local scoring only; tie rule: no elimination. The local Continue control is intentionally available for quick preview. Production requires isolated bluff_ tables/RPCs and verified seat-token authorization, server-owned phases, private roles, shared accounts, and two-device testing. Existing generic rooms/players columns do not match the legacy Bluff queries; do not rename or modify these shared objects.
