@@ -1,6 +1,6 @@
 import {WORD_DATA,CHAOS_EVENTS,OBJECTIVES,CLUES} from './data.js';
-export const PHASES=['role','clue1','review','clue2','discussion','vote','reveal'];
-export const DURATIONS={role:10,clue1:60,review:10,clue2:60,discussion:90,vote:30};
+export const PHASES=['role','clue1','review','clue2','review2','discussion','vote','reveal'];
+export const DURATIONS={role:10,clue1:60,review:10,clue2:60,review2:10,discussion:90,vote:30};
 const pick=(a,r)=>a[Math.floor(r()*a.length)];
 export function shuffle(a,r=Math.random){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
 export function createMatch(players,settings,r=Math.random){
@@ -17,3 +17,10 @@ export function displayedClues(match,round){const all=match.clues.filter(c=>!rou
 export function castVote(match,voter,target){if(voter===target||!match.roles[voter]||!match.roles[target]||match.votes[voter])return match;return {...match,votes:{...match.votes,[voter]:target}};}
 export function result(match){const counts={};const weight=match.chaos?.type==='double_votes'?2:1;for(const id of Object.values(match.votes))counts[id]=(counts[id]||0)+weight;const sorted=Object.entries(counts).sort((a,b)=>b[1]-a[1]);const top=sorted[0];const caught=top&&top[1]>(sorted[1]?.[1]||0)?top[0]:null;return {counts,caught,crewWins:!!caught&&match.roles[caught]?.role==='imposter',imposters:Object.keys(match.roles).filter(id=>match.roles[id].role==='imposter')};}
 export function botVote(match,id,r=Math.random){const options=Object.keys(match.roles).filter(x=>x!==id);const suspects=options.filter(x=>match.roles[x].role===(match.roles[id].role==='imposter'?'crewmate':'imposter'));return pick(suspects.length&&r()>.45?suspects:options,r);}
+
+export const REVEAL_SECONDS=4;
+export function allCluesIn(match,round){return Object.keys(match.roles).filter(id=>id!==match.muted).every(id=>match.clues.some(c=>c.id===id&&c.round===round));}
+export function reviewDuration(match,round){return displayedClues(match,round).length*REVEAL_SECONDS+8;}
+export function clueRevealAt(index,requestedAt=null){return requestedAt===null?(index+1)*REVEAL_SECONDS:requestedAt+REVEAL_SECONDS;}
+export function roundPoints(match,comebackId=null){const r=result(match);return Object.fromEntries(Object.entries(match.roles).map(([id,role])=>[id,role.role==='imposter'?(id!==r.caught||id===comebackId?1:0):(match.roles[match.votes[id]]?.role==='imposter'?1:0)]));}
+export function addRoundPoints(totals,points){const next={...totals};for(const [id,p] of Object.entries(points))next[id]=(next[id]||0)+p;return next;}
