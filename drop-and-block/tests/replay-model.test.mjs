@@ -20,7 +20,12 @@ test('scrub is clamped and malformed archived moves cannot mislead players',()=>
  assert.equal(canPlayReplay({...detail,completeSnapshots:false}),false);
  assert.equal(canPlayReplay({...detail,moves:[{boardAfter:[1,0]}]}),false);
 });
-test('outcomes and all seven modes remain readable',()=>{
+test('outcomes and all nine modes remain readable',()=>{
  assert.equal(outcomeLabel('win'),'Victory');assert.equal(outcomeLabel('loss'),'Defeat');
- assert.equal(outcomeLabel('draw'),'Draw');assert.equal(Object.keys(modeLabels).length,7);
+ assert.equal(outcomeLabel('draw'),'Draw');
+ assert.deepEqual(modeLabels,{
+  speed:'Speed Round',classic:'Classic',territory:'Territory',elimination:'Elimination',
+  collapse:'Bottom Drop',chaos:'Chaos',gravity:'Gravity Shift',
+  power:'Power-Up Arcade',team:'Team Battle'
+ });
 });
