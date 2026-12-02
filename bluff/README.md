@@ -15,3 +15,6 @@ Uses the same Supabase Auth project, profile nickname and pinned client version 
 
 ## Expanded dictionary
 300 main secret words (20 original + 280 new), three alternatives per main word, 360 unique supported words. The 70 four-word themed sets intentionally share alternatives. The original 80 hand-drawn SVG illustrations remain; the 280 new definitions use pictogram-based SVG cards and three specific practice clues per new word. The server seed uses the same sets. Rules and scoring are unchanged.
+
+## TV Party Mode
+Open `/tv` on a television browser or HDMI-connected computer. The host selects Show on TV and enters the six-character code. The TV uses a separate random token, never a seat; pairing expires after ten minutes, linked displays after eight hours. Up to five displays per room; host can revoke all. The TV is a read-only public projection with lobby QR, roster, phase/deadline and aggregate submission/vote progress, final word, public roles, score animation and vote totals. All clue text remains hidden until final reveal to preserve the imposter peek limit; no individual ballots, account IDs, assigned words or objectives are sent to the TV. Polls at 1.5 seconds; no native Fire TV app or sound added. Two new private tables and public invoker RPC are isolated from other games. Physical TV and camera QR testing still required.

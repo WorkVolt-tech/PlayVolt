@@ -4,6 +4,7 @@ import {AVATARS,MODES,BOTS} from './data.js';
 import {PHASES,DURATIONS,createMatch,botClue,addClue,displayedClues,castVote,result,botVote,allCluesIn,allVotesIn,canPeek,requestPeek,canSeeClue,roundPoints,scoreBreakdown,botWordGuess,addRoundPoints,REVEAL_SECONDS,PEEK_WINDOW_SECONDS} from './engine.js';
 import {wordAssistFor} from './wordAssist.js';
 import Online from './Online.jsx';
+import TvApp,{isTvPage} from './tv/TvApp.jsx';
 import './style.css';
 const roleLabel={crewmate:'Crewmate',imposter:'Imposter',confused:'Confused player',detective:'Detective'};
 const roleIcon={crewmate:'🛡️',imposter:'😈',confused:'🌀',detective:'🕵️'};
@@ -44,4 +45,4 @@ function start(){scored.current=false;setPeek(null);setMatch(createMatch(players
 function next(){if(['clue1','clue2','vote'].includes(phase)){setMatch(m=>players.filter(p=>p.id!=='me'&&!p.spectator).reduce((acc,p,i)=>phase==='vote'?castVote(acc,p.id,botVote(acc,p.id)):addClue(acc,p.id,phase==='clue1'?1:2,botClue(acc,p,i,phase==='clue1'?1:2)),m));}advance()}
 return <div className="shell"><Header phase={phase} code={code} leave={()=>setLeaving(true)}/><main key={phase} className="screen">{phase==='home'?<Home {...{name,setName,emoji,setEmoji,mode,setMode,spectator,setSpectator}} onCreate={create} online={online}/>:phase==='lobby'?<Lobby {...{players,code,settings,setSettings,add,start,totals}} remove={id=>{setPlayers(ps=>ps.filter(p=>p.id!==id));setTotals(old=>{const next={...old};delete next[id];return next})}}/>:match&&<Round {...{phase,seconds,remaining,now:clock.now,peek,onPeek,match,players,guesses,totals}} advance={next} submit={text=>setMatch(m=>addClue(m,'me',phase==='clue1'?1:2,text))} vote={id=>setMatch(m=>castVote(m,'me',id))} guess={text=>{if(phase==='reveal'&&match.roles.me?.role==='imposter')setGuesses(old=>Object.hasOwn(old,'me')?old:{...old,me:text.trim()})}} again={start} lobby={()=>setPhase('lobby')}/>}</main>{leaving&&<div className="overlay" role="dialog" aria-modal="true" aria-label="Leave demo room"><section className="panel"><h2>Leave this room?</h2><p>Your current demo round will be lost.</p><Button kind="secondary" onClick={()=>setLeaving(false)}>Cancel</Button><Button onClick={()=>{setLeaving(false);setPhase('home');setMatch(null);setPlayers([])}}>Leave room</Button></section></div>}</div>}
 function App(){const [practice,setPractice]=useState(false);return practice?<DemoApp online={()=>setPractice(false)}/>:<Online practice={()=>setPractice(true)}/>}
-createRoot(document.getElementById('root')).render(<App/>);
+createRoot(document.getElementById('root')).render(isTvPage()?<TvApp/>:<App/>);

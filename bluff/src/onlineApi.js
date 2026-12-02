@@ -21,3 +21,10 @@ async function rpc(name,body,registered){
  return data;
  }catch(e){if(e.name==='AbortError')throw Error('Connection timed out. Retry or reconnect.');throw e;}finally{clearTimeout(timeout)}
 }
+
+// A TV uses a separate token and never receives a player seat credential.
+export async function tvAction(action,{token='',code='',seat=null}={}){
+ const result=await rpc('bluff_tv',{action,tv_token:token,pair_code:code,room_code:seat?.code||'',seat_token:seat?.token||''},!!seat?.registered);
+ if(result.error)throw Error(result.error);
+ return result;
+}
