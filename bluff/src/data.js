@@ -1,3 +1,4 @@
+import {EXTRA_WORD_DATA,EXTRA_CLUES} from './expandedWords.js';
 export const WORD_DATA = [
   { word:'Piano',      variants:['Guitar','Violin','Keyboard'],      category:'objects' },
   { word:'Lighthouse', variants:['Watchtower','Beacon','Pier'],       category:'places'  },
@@ -19,6 +20,7 @@ export const WORD_DATA = [
   { word:'Firefly',    variants:['Moth','Bioluminescence','Glowworm'],category:'animals' },
   { word:'Tiramisu',   variants:['Panna Cotta','Mousse','Cheesecake'],category:'food'    },
   { word:'Avalanche',  variants:['Landslide','Flood','Rockfall'],     category:'events'  },
+  ...EXTRA_WORD_DATA,
 ];
 
 export const CHAOS_EVENTS = [
@@ -42,4 +44,4 @@ export const OBJECTIVES = [
 export const AVATARS=['🎭','🦊','🐙','🐺','🦁','🤖','👻','🦅','🐲','🕵️','🐯','🦈'];
 export const MODES={Classic:{icon:'🎭',desc:'One secret word. One imposter.',chaos:false,roles:false,variants:false,objectives:false,wordAssist:true},Chaos:{icon:'⚡',desc:'Wild twists and hidden missions.',chaos:true,roles:true,variants:true,objectives:true,wordAssist:true},Undercover:{icon:'👁️',desc:'Special roles and similar words.',chaos:false,roles:true,variants:true,objectives:false,wordAssist:true}};
 export const BOTS=[['Alex','🦊'],['Sam','🐙'],['Jordan','🐺'],['Casey','🐸'],['Morgan','🎃'],['Taylor','👻'],['Riley','🤖'],['Drew','🦅'],['Jamie','🦁']];
-export const CLUES={Piano:['keys','music','concert','Beethoven','black and white'],Lighthouse:['coast','beam','ships','rocky','keeper'],Compass:['north','direction','explorer','navigate','needle'],Telescope:['stars','lens','distance','observatory','focus'],Submarine:['deep','yellow','silent','depth','periscope'],Flamingo:['pink','one leg','tropical','wading','feathers'],Croissant:['buttery','flaky','Paris','breakfast','pastry'],Tornado:['funnel','Dorothy','Kansas','spin','shelter'],Hammock:['relax','swing','tropical','between trees','lazy'],Glacier:['ice','slow','mountains','melt','ancient'],Espresso:['coffee','strong','shot','morning','Italy'],Trampoline:['bounce','spring','jump','backyard','acrobat'],Nostalgia:['past','childhood','memory','old times','bittersweet'],Betrayal:['trust','secret','disloyal','friend','hurt'],Platypus:['bill','Australia','eggs','river','mammal'],Maze:['lost','turn','path','exit','walls'], 'Coral Reef':['ocean','colorful','fish','diving','tropical'],Firefly:['night','glow','summer','insect','light'],Tiramisu:['coffee','layers','cocoa','dessert','Italian'],Avalanche:['snow','mountain','slide','danger','slope']};
+export const CLUES={...EXTRA_CLUES,Piano:['keys','music','concert','Beethoven','black and white'],Lighthouse:['coast','beam','ships','rocky','keeper'],Compass:['north','direction','explorer','navigate','needle'],Telescope:['stars','lens','distance','observatory','focus'],Submarine:['deep','yellow','silent','depth','periscope'],Flamingo:['pink','one leg','tropical','wading','feathers'],Croissant:['buttery','flaky','Paris','breakfast','pastry'],Tornado:['funnel','Dorothy','Kansas','spin','shelter'],Hammock:['relax','swing','tropical','between trees','lazy'],Glacier:['ice','slow','mountains','melt','ancient'],Espresso:['coffee','strong','shot','morning','Italy'],Trampoline:['bounce','spring','jump','backyard','acrobat'],Nostalgia:['past','childhood','memory','old times','bittersweet'],Betrayal:['trust','secret','disloyal','friend','hurt'],Platypus:['bill','Australia','eggs','river','mammal'],Maze:['lost','turn','path','exit','walls'], 'Coral Reef':['ocean','colorful','fish','diving','tropical'],Firefly:['night','glow','summer','insect','light'],Tiramisu:['coffee','layers','cocoa','dessert','Italian'],Avalanche:['snow','mountain','slide','danger','slope']};
