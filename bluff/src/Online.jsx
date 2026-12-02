@@ -12,18 +12,19 @@ function WordAid({own,settings}){const a=wordAssistFor({wordAssist:settings?.wor
 function PlayerRow({p,children,detail}){return <div className="player"><span className="avatar">{p.emoji}</span><div className="playername"><strong>{p.name}</strong><small>{detail|| (p.spectator?'Spectator':p.host?'Host':'Player')}</small></div>{children}</div>}
 export default function Online({practice}){
  const [seat,setSeat]=useState(savedSeat),[state,setState]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[name,setName]=useState(''),[avatar,setAvatar]=useState('🎭'),[mode,setMode]=useState('Classic'),[spectator,setSpectator]=useState(false),[code,setCode]=useState(()=>new URLSearchParams(location.search).get('room')?.toUpperCase()||''),[text,setText]=useState(''),[now,setNow]=useState(Date.now()),[offset,setOffset]=useState(0),[confirmLeave,setConfirmLeave]=useState(false),[copied,setCopied]=useState(false);
- const lock=useRef(false),activeSeat=useRef(seat),alive=useRef(true);
+ const lock=useRef(false),queued=useRef(null),activeSeat=useRef(seat),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
- function store(s){activeSeat.current=s;setSeat(s);saveSeat(s)}
+ function store(s){if(!s)queued.current=null;activeSeat.current=s;setSeat(s);saveSeat(s)}
  function accept(s){setOffset(new Date(s.serverNow).getTime()-Date.now());setState(s);setError('')}
  async function run(action,payload={},newSeat=null){
-  if(lock.current)return;const current=newSeat||activeSeat.current;if(!current)return;
+  const current=newSeat||activeSeat.current;if(!current)return;
+  if(lock.current){if(action!=='state'&&!queued.current){queued.current={action,payload,newSeat:current};setBusy(true)}return}
   lock.current=true;if(action!=='state')setBusy(true);
   try{const result=await roomAction(action,current,payload);if(!alive.current)return;
-   if(action==='leave'){store(null);setState(null);setConfirmLeave(false);setError('');return;}
+   if(action==='leave'){if(activeSeat.current?.token===current.token){store(null);setState(null);setConfirmLeave(false);setError('')}return;}
    if(action==='create'||action==='join'){store({token:current.token,code:result.code});setCode(result.code);}
    if(activeSeat.current?.token===current.token)accept(result);
-  }catch(e){if(alive.current)setError(e.message||'Connection failed');}finally{lock.current=false;if(alive.current)setBusy(false)}
+  }catch(e){if(alive.current)setError(e.message||'Connection failed');}finally{lock.current=false;const next=queued.current;queued.current=null;if(alive.current){if(next&&(next.action==='create'||next.action==='join'||activeSeat.current?.token===next.newSeat.token))run(next.action,next.payload,next.newSeat);else setBusy(false)}}
  }
  useEffect(()=>{if(!seat)return;const poll=()=>{if(!document.hidden)run('state')};poll();const t=setInterval(poll,1800);document.addEventListener('visibilitychange',poll);return()=>{clearInterval(t);document.removeEventListener('visibilitychange',poll)}},[seat?.code,seat?.token]);
  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),200);return()=>clearInterval(t)},[]);
