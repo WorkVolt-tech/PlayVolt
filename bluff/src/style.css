@@ -80,3 +80,6 @@ details{border-top:1px dashed #35535f}
 
 /* Online room controls */
 .online-room{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#142932;border:1px solid #315865;font-family:var(--mono);font-size:12px}.online-room b{color:#8cff6a;letter-spacing:.08em}.online-room button,.online-error button{color:#a6f4fa;background:#203945;border:1px solid #315865;padding:8px 10px;min-height:36px}.online-error{display:flex;align-items:center;justify-content:space-between;gap:10px;overflow-wrap:anywhere;padding:12px;background:#36212b;border:1px solid #ff5b6e;color:#f5c5cc}.panel form{display:grid;gap:10px}
+
+/* Optional shared PlayVolt account and rankings */
+.accounttabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.accountform{display:grid;gap:8px}.accountname{color:#8cff6a;font-weight:700;overflow-wrap:anywhere}.statgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.statgrid>div{display:grid;gap:4px;padding:10px;border:1px solid #315865;background:#142932}.statgrid strong{font-size:24px;color:#a6f4fa}.ranking-me{border:1px solid #8cff6a}.accountpanel input[type=email],.accountpanel input[type=password],#bluff-metric{width:100%;min-width:0}#bluff-metric{padding:12px;color:#eaf7f8;background:#10242e;border:1px solid #315865;border-radius:0;font:inherit}
