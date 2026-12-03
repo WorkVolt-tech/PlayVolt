@@ -337,6 +337,10 @@ export default function App() {
   const [mode,setMode] = useState('classic');
   const [onlinePowerChoice,setOnlinePowerChoice]=useState('drop');
   const [joinCode,setJoinCode] = useState(() => new URLSearchParams(location.search).get('room')?.toUpperCase() || '');
+  // A room invite opens Join immediately; otherwise the home screen defaults to Create.
+  const [entryTab,setEntryTab] = useState(() =>
+    /^[A-F0-9]{6}$/i.test(new URLSearchParams(location.search).get('room')||'')?'join':'create');
+  const [accountOpen,setAccountOpen] = useState(false);
   const [room,setRoom] = useState(null);
   const [demo,setDemo] = useState(false);
   const [busy,setBusy] = useState(false);
@@ -741,8 +745,46 @@ export default function App() {
           <button className="btn ghost" onClick={exitRoom}>← Back to menu</button>
         </div>
       </section> :
-      <div className="home-grid">
-        <section className="panel create-room-panel" id="drop-block-create-room">
+      <div className="home-entry">
+        <div className="room-entry-toolbar">
+          <div className="room-entry-tabs" role="tablist" aria-label="Create or join an online game">
+            <button id="drop-block-tab-create" type="button" role="tab"
+              aria-selected={entryTab==='create'} aria-controls="drop-block-create-room"
+              className={entryTab==='create'?'selected':''}
+              onClick={()=>{setEntryTab('create');setMessage('');}}>＋ Create Room</button>
+            <button id="drop-block-tab-join" type="button" role="tab"
+              aria-selected={entryTab==='join'} aria-controls="drop-block-auth-panel"
+              className={entryTab==='join'?'selected':''}
+              onClick={()=>{setEntryTab('join');setMessage('');}}>Join Room</button>
+          </div>
+          {user&&!user.is_anonymous
+            ? <span className="room-entry-account-status">Signed in as <strong>{profile?.nickname||user.email}</strong></span>
+            : <button type="button" className="room-entry-account-toggle" aria-expanded={accountOpen}
+                aria-controls="drop-block-account-panel" onClick={()=>setAccountOpen(open=>!open)}>
+                {accountOpen?'Hide account':'Sign in / Sign up'} <small>Optional</small>
+              </button>}
+        </div>
+        {accountOpen&&(!user||user.is_anonymous)&&<section className="panel room-entry-account" id="drop-block-account-panel">
+          <div className="section-eyebrow">PLAYVOLT ACCOUNT · OPTIONAL</div>
+          <h2>Save your rewards</h2>
+          {user===undefined ? <p className="sub">Checking your PlayVolt account…</p>
+           : user&&!user.is_anonymous ? <p className="sub">Signed in as <b>{profile?.nickname||user.email}</b> · Competitive rewards enabled</p>
+           : <div className="auth-area">
+            {user?.is_anonymous&&<p className="guest-status-note">Playing as <b>{profile?.nickname||user.user_metadata?.nickname||'Guest'}</b>. Guest results won't be saved to leaderboards or unlock rewards. Sign in below to earn future rewards.</p>}
+            <div className="tabbar"><button onClick={()=>{setAuthTab('sign-in');setMessage('');}} className={authTab==='sign-in'?'selected':''}>Sign in</button>
+            <button onClick={()=>{setAuthTab('sign-up');setMessage('');}} className={authTab==='sign-up'?'selected':''}>Sign up</button></div>
+            <form onSubmit={auth}>
+              {authTab==='sign-up' && <label>Player nickname<input required maxLength={24} minLength={2} value={nickname} onChange={e=>setNickname(e.target.value)}/></label>}
+              <label>Email<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label>
+              <label>Password<input type="password" autoComplete={authTab==='sign-in'?'current-password':'new-password'} required value={password} onChange={e=>setPassword(e.target.value)}/></label>
+              <button disabled={busy} className="btn secondary full" type="submit">{authTab==='sign-in'?'Sign in with PlayVolt':'Create PlayVolt account'}</button>
+            </form>
+            <p className="sub">Sign-in is optional. Use your Dekabess or Pin & Spin account if you want leaderboard points, trophies and unlockables.</p>
+           </div>}
+        </section>}
+        <div className="home-grid room-tab-content">
+        <section className="panel create-room-panel room-entry-panel" id="drop-block-create-room"
+          role="tabpanel" aria-labelledby="drop-block-tab-create" hidden={entryTab!=='create'}>
           <div className="section-eyebrow">HOST A MULTIPLAYER MATCH</div>
           <h2>Create a room</h2>
           <p className="sub create-room-intro">Pick a game mode and player count, then share your room code with friends.</p>
@@ -781,10 +823,11 @@ export default function App() {
           </button>
           {user&&!user.is_anonymous&&<button className="btn ghost full" onClick={()=>setShowCustomize(true)}>🎨 My board, chips & avatars</button>}
         </section>
-        <section className="panel" id="drop-block-auth-panel">
+        <section className="panel room-entry-panel" id="drop-block-auth-panel"
+          role="tabpanel" aria-labelledby="drop-block-tab-join" hidden={entryTab!=='join'}>
           <div className="section-eyebrow">JOIN WITH A CODE</div>
           <h2>Join a room</h2>
-          <p className="sub">Already have a code? Enter it here. To host a game, use <a href="#drop-block-create-room">Create a room</a>.</p>
+          <p className="sub">Already have a room code? Enter it below to join your friends. To host your own game, choose the Create Room tab above.</p>
           <form className="join-room-form" onSubmit={e=>{
             e.preventDefault();
             if(!busy&&user!==undefined&&joinCode.length===6)void perform('join',{},joinCode);
@@ -802,21 +845,9 @@ export default function App() {
               {user?'Join game':'Join as guest'}
             </button>
           </form>
-          {user===undefined ? <p className="sub">Checking your PlayVolt account…</p>
-           : user&&!user.is_anonymous ? <p className="sub">Signed in as <b>{profile?.nickname||user.email}</b> · Competitive rewards enabled</p>
-           : <div className="auth-area">
-            {user?.is_anonymous&&<p className="guest-status-note">Playing as <b>{profile?.nickname||user.user_metadata?.nickname||'Guest'}</b>. Guest results won't be saved to leaderboards or unlock rewards. Sign in below to earn future rewards.</p>}
-            <div className="tabbar"><button onClick={()=>{setAuthTab('sign-in');setMessage('');}} className={authTab==='sign-in'?'selected':''}>Sign in</button>
-            <button onClick={()=>{setAuthTab('sign-up');setMessage('');}} className={authTab==='sign-up'?'selected':''}>Sign up</button></div>
-            <form onSubmit={auth}>
-              {authTab==='sign-up' && <label>Player nickname<input required maxLength={24} minLength={2} value={nickname} onChange={e=>setNickname(e.target.value)}/></label>}
-              <label>Email<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label>
-              <label>Password<input type="password" autoComplete={authTab==='sign-in'?'current-password':'new-password'} required value={password} onChange={e=>setPassword(e.target.value)}/></label>
-              <button disabled={busy} className="btn secondary full" type="submit">{authTab==='sign-in'?'Sign in with PlayVolt':'Create PlayVolt account'}</button>
-            </form>
-            <p className="sub">Sign-in is optional. Use your Dekabess or Pin & Spin account if you want leaderboard points, trophies and unlockables.</p>
-           </div>}
+          <p className="sub room-entry-join-help">No account needed to join. Guests can play every mode; a PlayVolt account is only for saved rewards.</p>
         </section>
+        </div>
       </div>}
     </main>
     <footer>DROP & BLOCK <span>·</span> A PLAYVOLT GAME</footer>
