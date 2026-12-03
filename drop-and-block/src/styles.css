@@ -2097,3 +2097,120 @@ img,video,canvas,svg{max-width:100%}
 @media(prefers-reduced-motion:reduce){
   .room-entry-tabs button{transition:none}
 }
+
+
+/* Game-first match view: show the live turn/clock and board immediately.
+   Rules, full roster, scoreboard and sound are available via a compact info
+   button instead of occupying the top of the active match. */
+.match-hud{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  min-width:0;margin:3px 0 9px;padding:9px 11px;
+  border:1px solid #536c9b;border-radius:12px;background:#111e3b;
+  box-shadow:inset 0 1px 0 #ffffff19;
+}
+.match-hud-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.match-hud-copy strong{font-size:clamp(13px,2.2vw,17px);color:#ffe2a4;line-height:1.35}
+.match-hud-copy strong span{font-size:.81em;color:#c9d9f1}
+.match-hud-copy small{
+  font-size:11px;color:#cadcf4;line-height:1.35;overflow-wrap:anywhere;
+}
+.match-info-trigger{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  flex:0 0 auto;min-width:82px;min-height:44px;
+  padding:8px 12px;border:1px solid #a6c6ed;border-radius:11px;
+  background:#243d64;color:#f2f8ff;font-weight:900;font-size:12px;
+}
+.match-info-trigger span{font-size:22px;line-height:1}
+.match-info-trigger:hover,.match-info-trigger[aria-expanded=true]{
+  border-color:#ffdf9d;background:#3c486c;color:#ffe7b0;
+}
+.match-info-trigger:focus-visible,.match-info-close:focus-visible{
+  outline:3px solid #91eaff;outline-offset:3px;
+}
+.match-info-backdrop{
+  position:fixed;inset:0;z-index:5000;
+  display:flex;justify-content:center;align-items:center;
+  padding:max(14px,env(safe-area-inset-top,0px))
+    max(12px,env(safe-area-inset-right,0px))
+    max(14px,env(safe-area-inset-bottom,0px))
+    max(12px,env(safe-area-inset-left,0px));
+  background:#030817ce;backdrop-filter:blur(5px);
+}
+.match-info-sheet{
+  display:flex;flex-direction:column;width:min(570px,100%);
+  max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  min-height:0;overflow:hidden;border:1px solid #879dc7;
+  border-radius:19px;background:linear-gradient(150deg,#1b2c50,#0d1630);
+  color:#eef5ff;box-shadow:0 24px 60px #000c;
+}
+.match-info-sheet-head{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:15px 17px;border-bottom:1px solid #ffffff26;
+}
+.match-info-sheet-head small{color:#f7cd82;font-size:10px;font-weight:900;letter-spacing:.1em}
+.match-info-sheet-head h2{font-size:21px;margin:2px 0 0}
+.match-info-close{
+  min-height:44px;padding:9px 12px;flex:0 0 auto;
+  border:1px solid #a3bae4;border-radius:10px;background:#2b3b60;
+  color:#fff;font-size:12px;font-weight:900;
+}
+.match-info-sheet-body{
+  min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  padding:10px 17px 20px;
+}
+.match-info-sheet-body h3{
+  margin:19px 0 8px;padding-bottom:7px;
+  border-bottom:1px solid #ffffff25;color:#ffe09b;font-size:14px;
+}
+.match-info-sheet-body .win-rule-banner{margin:8px 0;padding:10px}
+.match-info-sheet-body .roster{gap:7px;margin:9px 0}
+.match-info-sheet-body .player-chip{flex:1 1 145px}
+.match-info-sheet-body .arcade-sound-tray{margin:8px 0}
+.match-info-sheet-body .board-foot{text-align:left}
+.match-info-sheet-body .match-scoreboard{margin:10px 0}
+
+/* On desktop too, keep the room metadata and TV setup below the playing
+   board. Do not change lobby, TV spectator, or local preview layout. */
+@media(min-width:721px){
+  .room-match-panel{display:flex;flex-direction:column}
+  .room-match-panel>.room-sync{order:0}
+  .room-match-panel>.room-game-content{order:1}
+  .room-match-panel>.rematch-panel{order:2}
+  .room-match-panel>.room-actions{order:3}
+  .room-match-panel>.room-top{order:4;margin-top:18px;border-top:1px solid #ffffff25;padding-top:12px}
+  .room-match-panel>.room-tv-section{order:5}
+  .room-match-panel>.guest-status-note{order:6}
+  .room-match-panel>.host-room-control{order:7}
+}
+@media(max-width:720px){
+  .room-game-content>.match-hud{order:0;margin:4px 0 5px}
+  .room-game-content>.turn-notice{order:1;margin:5px 0}
+  .room-game-content>.turn-clock{order:2;margin:5px 0}
+  .room-game-content>.speed-start-signal{order:3}
+  .room-game-content>.power-actions,
+  .room-game-content>.chaos-powers{order:4}
+  .room-game-content>.frozen-alert,
+  .room-game-content>.power-instruction{order:5}
+  .room-game-content>.board-wrap{order:6}
+  .room-game-content>.match-spotlight{order:7}
+  .room-game-content>.match-info-backdrop{order:8}
+  .match-hud{padding:8px;gap:6px}
+  .match-hud-copy strong{font-size:13px}
+  .match-hud-copy small{font-size:10px}
+  .match-info-trigger{min-width:74px;min-height:44px;padding:7px 9px}
+  .turn-announcement{gap:4px 8px}
+  .turn-announcement strong{font-size:clamp(17px,5vw,22px)}
+  .turn-announcement-kicker{font-size:9px}
+  .turn-announcement-instruction{font-size:11px}
+  .match-info-backdrop{align-items:flex-end}
+  .match-info-sheet{
+    max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+    border-radius:18px 18px 11px 11px;
+  }
+  .match-info-sheet-head{padding:12px}
+  .match-info-sheet-body{padding:9px 12px 18px}
+}
+@media(prefers-reduced-motion:reduce){
+  .match-info-backdrop{backdrop-filter:none}
+}
