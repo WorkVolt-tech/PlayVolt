@@ -2214,3 +2214,14 @@ img,video,canvas,svg{max-width:100%}
 @media(prefers-reduced-motion:reduce){
   .match-info-backdrop{backdrop-filter:none}
 }
+
+
+/* A healthy connection needs no permanent banner above the board.
+   Reconnect warnings and Retry remain visible if the connection fails. */
+.room-match-panel>.room-sync.is-connected{display:none}
+.match-hud ~ .turn-clock .clock-rules{display:none}
+.match-info-extra-help{
+  margin:8px 0 12px;padding:9px 11px;background:#1b3054;
+  border:1px solid #8cadd161;border-radius:10px;
+  color:#d5e7ff;font-size:12px;line-height:1.5;
+}
