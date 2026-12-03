@@ -196,6 +196,21 @@ const modeName = mode => ({ speed: 'Speed Round', classic: 'Classic', territory:
 
 export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powerChoice='drop', onPowerChoice, onDouble}) {
   const [moveKind,setMoveKind]=useState('drop');
+  const [infoOpen,setInfoOpen]=useState(false);
+  const infoTriggerRef=React.useRef(null);
+  const infoCloseRef=React.useRef(null);
+  const closeInfo=()=>{
+    setInfoOpen(false);
+    infoTriggerRef.current?.focus();
+  };
+  useEffect(()=>{
+    if(!infoOpen)return undefined;
+    infoCloseRef.current?.focus();
+    const onEscape=e=>{if(e.key==='Escape')closeInfo();};
+    document.addEventListener('keydown',onEscape);
+    return ()=>document.removeEventListener('keydown',onEscape);
+  },[infoOpen]);
+  useEffect(()=>setInfoOpen(false),[game.code,game.matchNumber]);
   const current=game.players.find(p=>p.seat===game.meSeat);
   const selectColumn=async col=>{
     const kind=game.mode==='chaos'?moveKind:game.mode==='power'?powerChoice:'drop';
@@ -222,23 +237,75 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
   const myTurn=!readOnly&&game.status==='playing'&&!eliminationReset.active&&
     (isSpeed?speedState.canSubmit&&speedSignal.phase!=='countdown':game.turnSeat===game.meSeat);
   return <>
+    <div className="match-hud">
+      <div className="match-hud-copy">
+        <strong>{modeName(game.mode)} <span>· Match {game.matchNumber||1}</span></strong>
+        <small>{game.code?'Room '+game.code+' · ':''}
+          {isSpeed?'Round '+(game.roundNumber||1)+' · '+submitted.size+'/'+game.players.length+' dropped'
+            :game.mode==='elimination'?'Round '+(game.roundNumber||1)+' · '+game.players.filter(p=>!p.eliminated).length+' players left'
+            :game.mode==='gravity'?'Next shift in '+(SHIFT_EVERY-((game.gravity?.drops||0)%SHIFT_EVERY))+' drops'
+            :game.mode==='power'?'⚡ Your energy: '+(game.power?.energy?.[game.meSeat-1]??0)+'/100 EP'
+            :'Connect '+winLength+(game.mode==='team'?' team chips':game.mode==='territory'?' to score':' to win')}
+        </small>
+      </div>
+      <button ref={infoTriggerRef} type="button" className="match-info-trigger"
+        aria-label="Game information, rules, players, scores and settings"
+        aria-expanded={infoOpen} aria-controls="drop-block-match-info"
+        onClick={()=>setInfoOpen(v=>!v)}>
+        <span aria-hidden="true">ⓘ</span> Info
+      </button>
+    </div>
+    <div key={String(game.matchNumber||1)+'-'+game.status+'-'+String(game.turnSeat)} className={'turn-notice' + (myTurn?' is-me':'')+(showActiveTurn?' turn-notice-active turn-seat-'+game.turnSeat:'')}>
+      {game.status==='cancelled' ? (isNoContest(game) ? 'No Contest · Match ended without a winner' : 'Room closed by the host')
+        : game.status==='finished' ? (game.mode==='team' ? (game.winnerTeam || winner ? 'Team '+((game.winnerTeam || teamOfSeat(winner?.seat))===1?'Gold':'Blue')+' wins!' : 'Match finished · Draw') : (winner ? winner.name+' wins!' : 'Match finished · Draw'))
+        : eliminationReset.active?'ARENA RESET · NEXT ROUND IN '+eliminationReset.seconds+'…'
+        : isSpeed
+          ? speedSignal.phase==='countdown'?'GET READY · DROP ONLY WHEN YOU SEE GO!'
+            : readOnly?'ALL PLAYERS CAN DROP NOW · FIRST CHIP GOES FIRST'
+            : iSubmitted?'✓ CHIP LOCKED IN · WAITING FOR EVERYONE ELSE'
+            : '⚡ DROP NOW · FIRST ACCEPTED CHIP LANDS FIRST!'
+          : showActiveTurn ? <span className="turn-announcement"><span className="turn-announcement-kicker">▶ NOW PLAYING</span><strong>{turnPlayer?.name||'Player '+game.turnSeat}</strong><span className="turn-announcement-instruction">{game.power?.doublePending?'Double Drop — chip '+(3-game.power.doublePending)+' of 2':myTurn?'Choose a column or power-up':'Waiting for their move'}</span></span> : 'Waiting for the next turn…'}
+    </div>
+    {!eliminationReset.active&&(!isSpeed||speedSignal.phase!=='countdown')&&<TurnClock game={game}/>}
+    {isSpeed&&<SpeedStartSignal signal={speedSignal} round={game.roundNumber||1}/>}
+    {game.mode==='power'&&game.power?.frozen&&<div className="frozen-alert" role="status">❄ COLUMN {game.power.frozen.column+1} IS FROZEN — locked until Player {game.power.frozen.owner}'s next turn. Chips in the column are not destroyed.</div>}
+    {game.mode==='power'&&!readOnly&&onPowerChoice&&<div className="power-actions" role="group" aria-label="Power-up abilities">{[['drop','▼ Normal chip',0],['shield','⬡ Shield',70],['freeze','❄ Freeze',80],['bomb','✹ Bomb',100]].map(([kind,title,cost])=><button type="button" key={kind} aria-pressed={powerChoice===kind} className={'power-action'+(powerChoice===kind?' selected':'')} disabled={busy||!myTurn||cost>(game.power?.energy?.[game.turnSeat-1]||0)||game.power?.doublePending} onClick={()=>onPowerChoice(kind)}>{title}{cost?' · '+cost+' EP':''}</button>)}<button type="button" className={'power-action'+(game.power?.doublePending?' selected':'')} disabled={busy||!myTurn||game.power?.doublePending||(game.power?.energy?.[game.turnSeat-1]||0)<100} onClick={onDouble}>⇊ Double · 100 EP</button></div>}
+    {game.mode==='chaos' && !readOnly && <div className="chaos-powers" role="group" aria-label="Choose a Chaos move">
+      <button type="button" className={'chaos-power'+(moveKind==='drop'?' selected':'')} onClick={()=>setMoveKind('drop')} disabled={busy}>▼ Normal Drop</button>
+      <button type="button" className={'chaos-power'+(moveKind==='block'?' selected':'')} onClick={()=>setMoveKind('block')} disabled={busy||!current||current.chaosBlockUsed||game.status!=='playing'}>⬢ Barrier {current?.chaosBlockUsed?'USED':'1×'}</button>
+      <button type="button" className={'chaos-power'+(moveKind==='blast'?' selected':'')} onClick={()=>setMoveKind('blast')} disabled={busy||!current||current.chaosBlastUsed||game.status!=='playing'}>✹ Blast {current?.chaosBlastUsed?'USED':'1×'}</button>
+    </div>}
+    {game.mode==='power'&&!readOnly&&(powerChoice!=='drop'||game.power?.doublePending)&&<div className={'power-instruction'+(game.power?.doublePending?' double-active':'')} role="status">{game.power?.doublePending?'⇊ DOUBLE DROP ACTIVE: place chip '+(3-game.power.doublePending)+' of 2. Tap a column. Your turn continues until both chips are placed.':powerChoice==='shield'?'⬡ SHIELD SELECTED: tap a column whose top chip belongs to you. It will survive one Bomb hit.':powerChoice==='bomb'?'✹ BOMB SELECTED: tap an occupied or frozen column. The blast removes unshielded chips in its row and SHATTERS any frozen column it touches.':powerChoice==='freeze'?'❄ FREEZE SELECTED: tap an available column to lock it for every player until your next turn.':'▼ NORMAL DROP: tap an available column. Placing chips earns EP. Select a power above to use it.'}</div>}
+    <Board board={game.board} width={game.width} height={game.height}
+      turn={isSpeed?game.meSeat:game.turnSeat} me={game.meSeat} onDrop={selectColumn}
+      disabled={busy || game.status!=='playing'||iSubmitted||eliminationReset.active||(isSpeed&&speedSignal.phase==='countdown')} readOnly={readOnly} moveKind={moveKind} power={game.mode==='power'?game.power:null} selectedPower={game.power?.doublePending?'double':powerChoice} teamMode={game.mode==='team'} players={game.players} boardTheme={boardTheme||game.hostBoardTheme}
+      lastMove={game.lastMove} winnerSeat={game.winnerSeat} status={game.status} mode={game.mode}
+      matchNumber={game.matchNumber||1} moveCount={game.moveCount||0} floorClears={game.floorClears||0}
+      speedOrder={game.speedOrder||[]} speedPreviousOrder={game.speedPreviousOrder||[]}
+      soundEnabled={arcadeSound.enabled} winLength={winLength}
+      eliminationReset={eliminationReset} eliminationGame={game}/>
+    <MatchSpotlight game={game}/>
+    {infoOpen&&<div className="match-info-backdrop" onClick={closeInfo}>
+      <section id="drop-block-match-info" className="match-info-sheet" role="dialog" aria-modal="true"
+        aria-labelledby="drop-block-match-info-heading" onClick={e=>e.stopPropagation()}>
+        <div className="match-info-sheet-head">
+          <div><small>DROP & BLOCK</small>
+            <h2 id="drop-block-match-info-heading">Game information</h2></div>
+          <button type="button" ref={infoCloseRef} className="match-info-close" onClick={closeInfo}
+            aria-label="Close game information">✕ Close</button>
+        </div>
+        <div className="match-info-sheet-body">
+          <h3>Rules & how to play</h3>
+          {game.code&&<p className="match-info-extra-help">
+            {isSpeed
+              ? 'Each player gets one drop per round. The server-controlled round timer skips missing players when it expires.'
+              : 'Online turns have a server-controlled timer. If time runs out, that turn is skipped. You can rejoin with your room link.'}
+          </p>}
     <WinRuleBanner mode={game.mode} winLength={winLength} playerCount={game.players.length}
       lobby={game.status==='lobby'}/>
-    <div className="arcade-sound-tray">
-      <span aria-hidden="true">✦</span>
-      <span className="arcade-sound-label">ARCADE EFFECTS</span>
-      <SoundToggle enabled={arcadeSound.enabled} onToggle={arcadeSound.toggle}/>
-    </div>
-    <div className="roster">{game.players.map(p=><div key={p.seat} className={'player-chip seat-border-' + p.seat + (showActiveTurn&&game.turnSeat===p.seat?' current turn-active':'')+(isSpeed&&submitted.has(p.seat)?' speed-submitted':'') + (p.eliminated?' eliminated':'')+(game.mode==='team'?' team-roster-'+teamOfSeat(p.seat):'')}>
-      <AvatarBadge id={p.avatarStyle||'sentinel'} small/><span className={'tiny-disc seat-'+p.seat}>{icons[p.seat]}</span>
-      <span className="player-label">{p.name}{p.eliminated?' · OUT':game.mode==='team'?' · '+(teamOfSeat(p.seat)===1?'Gold':'Blue'):game.mode==='territory'?' · '+p.score+' pts':''}
-       {isSpeed&&game.status==='playing'&&<small className={'speed-roster-status'+(submitted.has(p.seat)?' placed':' waiting')}>
-          {submitted.has(p.seat)?'#'+(speedState.positionBySeat.get(p.seat)||'')+' · Dropped':'⚡ Ready to drop'}
-        </small>}
-       {p.online!==undefined&&<small className={'player-presence '+(p.online?'online':'away')}>{p.online?'● Online':'○ Away'}{p.timedOutTurns>0?' · '+p.timedOutTurns+' missed':''}</small>}
-      </span>
-      {showActiveTurn&&game.turnSeat===p.seat&&<span className="playing-now-label">▶ PLAYING NOW</span>}
-    </div>)}</div>
+    {game.mode==='chaos' && <div className="mode-status">CHAOS MODE · ONE BARRIER AND ONE BLAST PER PLAYER PER MATCH</div>}
+    {game.mode==='elimination' && <div className="mode-status">ROUND {game.roundNumber || 1} · {game.players.filter(p=>!p.eliminated).length} SURVIVORS</div>}
+    {game.mode==='collapse' && <div className="mode-status">BOTTOM ROW DROPS: {game.floorClears || 0} · TRIGGER AT SECOND ROW FROM TOP</div>}
     {isSpeed&&game.status==='playing'&&<div className="speed-round-panel" role="status">
       <div className="speed-round-header">
         <strong>⚡ SPEED ROUND {game.roundNumber||1}</strong>
@@ -263,37 +330,7 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
       <b>VS</b>
       <div className="team-side team-blue"><strong>TEAM BLUE</strong><small>{game.players.filter(p=>teamOfSeat(p.seat)===2).map(p=>p.name).join(' · ')}</small></div>
     </div>}
-    {game.mode==='chaos' && <div className="mode-status">CHAOS MODE · ONE BARRIER AND ONE BLAST PER PLAYER PER MATCH</div>}
-    {game.mode==='elimination' && <div className="mode-status">ROUND {game.roundNumber || 1} · {game.players.filter(p=>!p.eliminated).length} SURVIVORS</div>}
-    {game.mode==='collapse' && <div className="mode-status">BOTTOM ROW DROPS: {game.floorClears || 0} · TRIGGER AT SECOND ROW FROM TOP</div>}
-    {game.lastEvent&&!eliminationReset.active&&
-      !(game.mode==='elimination'&&game.eliminationRoundOpensAt)&&
-      <div className="round-event" role="status">{game.lastEvent}</div>}
-    {isSpeed&&<SpeedStartSignal signal={speedSignal} round={game.roundNumber||1}/>}
-    {!eliminationReset.active&&(!isSpeed||speedSignal.phase!=='countdown')&&<TurnClock game={game}/>} 
-
-    {game.lastMove&&<div className="last-move-caption">
-      <span className="last-move-tag">LAST MOVE</span>
-      <span>{lastPlayer?.name||'Player '+game.lastMove.seat} {lastMoveLabel} column {game.lastMove.column+1}
-        {game.lastMove.earned>0?' · '+game.lastMove.earned+' line'+(game.lastMove.earned===1?'':'s')+' connected':''}</span>
-    </div>}
-    <div key={String(game.matchNumber||1)+'-'+game.status+'-'+String(game.turnSeat)} className={'turn-notice' + (myTurn?' is-me':'')+(showActiveTurn?' turn-notice-active turn-seat-'+game.turnSeat:'')}>
-      {game.status==='cancelled' ? (isNoContest(game) ? 'No Contest · Match ended without a winner' : 'Room closed by the host')
-        : game.status==='finished' ? (game.mode==='team' ? (game.winnerTeam || winner ? 'Team '+((game.winnerTeam || teamOfSeat(winner?.seat))===1?'Gold':'Blue')+' wins!' : 'Match finished · Draw') : (winner ? winner.name+' wins!' : 'Match finished · Draw'))
-        : eliminationReset.active?'ARENA RESET · NEXT ROUND IN '+eliminationReset.seconds+'…'
-        : isSpeed
-          ? speedSignal.phase==='countdown'?'GET READY · DROP ONLY WHEN YOU SEE GO!'
-            : readOnly?'ALL PLAYERS CAN DROP NOW · FIRST CHIP GOES FIRST'
-            : iSubmitted?'✓ CHIP LOCKED IN · WAITING FOR EVERYONE ELSE'
-            : '⚡ DROP NOW · FIRST ACCEPTED CHIP LANDS FIRST!'
-          : showActiveTurn ? <span className="turn-announcement"><span className="turn-announcement-kicker">▶ NOW PLAYING</span><strong>{turnPlayer?.name||'Player '+game.turnSeat}</strong><span className="turn-announcement-instruction">{game.power?.doublePending?'Double Drop — chip '+(3-game.power.doublePending)+' of 2':myTurn?'Choose a column or power-up':'Waiting for their move'}</span></span> : 'Waiting for the next turn…'}
-    </div>
-    <MatchSpotlight game={game}/>
-    <MatchScoreboard game={game}/>
-    {game.rivalry?.lastCallout&&<div className="rivalry-callout" role="status">{game.rivalry.lastCallout}</div>}
-    {game.sessionCallout&&game.status==='finished'&&<div className="rivalry-callout" role="status">{game.sessionCallout}</div>}
     {game.mode==='gravity'&&<div className="gravity-status" role="status"><strong>🌪 GRAVITY SHIFT{game.lastMove?.shifted?' · SHIFTED '+game.lastMove.shiftDirection.toUpperCase()+'!':''}</strong><span>{game.status==='playing'?'Every '+SHIFT_EVERY+' chips, the board shifts '+(game.gravity?.nextDirection?.toUpperCase()||'LEFT')+'. Next shift in '+(SHIFT_EVERY-((game.gravity?.drops||0)%SHIFT_EVERY))+' '+(SHIFT_EVERY-((game.gravity?.drops||0)%SHIFT_EVERY)===1?'drop':'drops')+'.':'Match finished · '+(game.gravity?.drops||0)+' chips placed.'}</span><small>Connections are checked both before and after shifting. Multiple simultaneous connections result in a draw.</small></div>}
-    {game.mode==='power'&&game.power&&<div className="power-roster">{game.players.map(p=><div key={p.seat} className={'power-player'+(showActiveTurn&&game.turnSeat===p.seat?' active':'')}><b>{p.name}{showActiveTurn&&game.turnSeat===p.seat&&<small className="power-playing-label"> · PLAYING</small>}</b><span>{game.power.energy[p.seat-1]}/100 EP</span><div className="power-track"><i style={{width:(game.power.energy[p.seat-1]||0)+'%'}}/></div></div>)}</div>}
     {game.mode==='power'&&game.power&&<section className="power-help" aria-label="How Power-Up Mode works">
       <div className="power-help-head"><strong>⚡ HOW TO USE POWER-UPS</strong><span>Each ability costs energy (EP) · Each activation uses your turn except Double Drop</span></div>
       <p className="power-help-flow"><b>1.</b> Drop chips to earn EP <b>2.</b> Select an unlocked power <b>3.</b> Tap its target column on the board</p>
@@ -304,24 +341,44 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
         <div><strong>✹ Bomb · 100 EP</strong><span>Tap Bomb, then choose an occupied or frozen column. Hits its <b>topmost chip and neighboring chips</b> on that row. <b>Shatters ice</b> in the blast area and unlocks the frozen column.</span></div>
       </div>
     </section>}
-    {game.mode==='power'&&game.power?.frozen&&<div className="frozen-alert" role="status">❄ COLUMN {game.power.frozen.column+1} IS FROZEN — locked until Player {game.power.frozen.owner}'s next turn. Chips in the column are not destroyed.</div>}
-    {game.mode==='power'&&!readOnly&&onPowerChoice&&<div className="power-actions" role="group" aria-label="Power-up abilities">{[['drop','▼ Normal chip',0],['shield','⬡ Shield',70],['freeze','❄ Freeze',80],['bomb','✹ Bomb',100]].map(([kind,title,cost])=><button type="button" key={kind} aria-pressed={powerChoice===kind} className={'power-action'+(powerChoice===kind?' selected':'')} disabled={busy||!myTurn||cost>(game.power?.energy?.[game.turnSeat-1]||0)||game.power?.doublePending} onClick={()=>onPowerChoice(kind)}>{title}{cost?' · '+cost+' EP':''}</button>)}<button type="button" className={'power-action'+(game.power?.doublePending?' selected':'')} disabled={busy||!myTurn||game.power?.doublePending||(game.power?.energy?.[game.turnSeat-1]||0)<100} onClick={onDouble}>⇊ Double · 100 EP</button></div>}
-    {game.mode==='power'&&!readOnly&&<div className={'power-instruction'+(game.power?.doublePending?' double-active':'')} role="status">{game.power?.doublePending?'⇊ DOUBLE DROP ACTIVE: place chip '+(3-game.power.doublePending)+' of 2. Tap a column. Your turn continues until both chips are placed.':powerChoice==='shield'?'⬡ SHIELD SELECTED: tap a column whose top chip belongs to you. It will survive one Bomb hit.':powerChoice==='bomb'?'✹ BOMB SELECTED: tap an occupied or frozen column. The blast removes unshielded chips in its row and SHATTERS any frozen column it touches.':powerChoice==='freeze'?'❄ FREEZE SELECTED: tap an available column to lock it for every player until your next turn.':'▼ NORMAL DROP: tap an available column. Placing chips earns EP. Select a power above to use it.'}</div>}
-    {game.mode==='chaos' && !readOnly && <div className="chaos-powers" role="group" aria-label="Choose a Chaos move">
-      <button type="button" className={'chaos-power'+(moveKind==='drop'?' selected':'')} onClick={()=>setMoveKind('drop')} disabled={busy}>▼ Normal Drop</button>
-      <button type="button" className={'chaos-power'+(moveKind==='block'?' selected':'')} onClick={()=>setMoveKind('block')} disabled={busy||!current||current.chaosBlockUsed||game.status!=='playing'}>⬢ Barrier {current?.chaosBlockUsed?'USED':'1×'}</button>
-      <button type="button" className={'chaos-power'+(moveKind==='blast'?' selected':'')} onClick={()=>setMoveKind('blast')} disabled={busy||!current||current.chaosBlastUsed||game.status!=='playing'}>✹ Blast {current?.chaosBlastUsed?'USED':'1×'}</button>
-    </div>}
     {game.mode==='chaos' && <p className="chaos-tip">{readOnly?'Players use their limited Chaos powers from their phones.':moveKind==='blast'?'Blast removes the bottom chip of a column, dropping the chips above it. Select a column with chips.':moveKind==='block'?'Barrier places a neutral chip into a column to block connections.':'Normal Drop connects '+winLength+' to win. Choosing a power uses your turn.'}</p>}
-    <Board board={game.board} width={game.width} height={game.height}
-      turn={isSpeed?game.meSeat:game.turnSeat} me={game.meSeat} onDrop={selectColumn}
-      disabled={busy || game.status!=='playing'||iSubmitted||eliminationReset.active||(isSpeed&&speedSignal.phase==='countdown')} readOnly={readOnly} moveKind={moveKind} power={game.mode==='power'?game.power:null} selectedPower={game.power?.doublePending?'double':powerChoice} teamMode={game.mode==='team'} players={game.players} boardTheme={boardTheme||game.hostBoardTheme}
-      lastMove={game.lastMove} winnerSeat={game.winnerSeat} status={game.status} mode={game.mode}
-      matchNumber={game.matchNumber||1} moveCount={game.moveCount||0} floorClears={game.floorClears||0}
-      speedOrder={game.speedOrder||[]} speedPreviousOrder={game.speedPreviousOrder||[]}
-      soundEnabled={arcadeSound.enabled} winLength={winLength}
-      eliminationReset={eliminationReset} eliminationGame={game}/>
+
+          <h3>Players & scoreboard</h3>
+    <div className="roster">{game.players.map(p=><div key={p.seat} className={'player-chip seat-border-' + p.seat + (showActiveTurn&&game.turnSeat===p.seat?' current turn-active':'')+(isSpeed&&submitted.has(p.seat)?' speed-submitted':'') + (p.eliminated?' eliminated':'')+(game.mode==='team'?' team-roster-'+teamOfSeat(p.seat):'')}>
+      <AvatarBadge id={p.avatarStyle||'sentinel'} small/><span className={'tiny-disc seat-'+p.seat}>{icons[p.seat]}</span>
+      <span className="player-label">{p.name}{p.eliminated?' · OUT':game.mode==='team'?' · '+(teamOfSeat(p.seat)===1?'Gold':'Blue'):game.mode==='territory'?' · '+p.score+' pts':''}
+       {isSpeed&&game.status==='playing'&&<small className={'speed-roster-status'+(submitted.has(p.seat)?' placed':' waiting')}>
+          {submitted.has(p.seat)?'#'+(speedState.positionBySeat.get(p.seat)||'')+' · Dropped':'⚡ Ready to drop'}
+        </small>}
+       {p.online!==undefined&&<small className={'player-presence '+(p.online?'online':'away')}>{p.online?'● Online':'○ Away'}{p.timedOutTurns>0?' · '+p.timedOutTurns+' missed':''}</small>}
+      </span>
+      {showActiveTurn&&game.turnSeat===p.seat&&<span className="playing-now-label">▶ PLAYING NOW</span>}
+    </div>)}</div>
+    {game.mode==='power'&&game.power&&<div className="power-roster">{game.players.map(p=><div key={p.seat} className={'power-player'+(showActiveTurn&&game.turnSeat===p.seat?' active':'')}><b>{p.name}{showActiveTurn&&game.turnSeat===p.seat&&<small className="power-playing-label"> · PLAYING</small>}</b><span>{game.power.energy[p.seat-1]}/100 EP</span><div className="power-track"><i style={{width:(game.power.energy[p.seat-1]||0)+'%'}}/></div></div>)}</div>}
+    <MatchScoreboard game={game}/>
+
+          <h3>Latest game activity</h3>
+    {game.lastEvent&&!eliminationReset.active&&
+      !(game.mode==='elimination'&&game.eliminationRoundOpensAt)&&
+      <div className="round-event" role="status">{game.lastEvent}</div>}
+    {game.lastMove&&<div className="last-move-caption">
+      <span className="last-move-tag">LAST MOVE</span>
+      <span>{lastPlayer?.name||'Player '+game.lastMove.seat} {lastMoveLabel} column {game.lastMove.column+1}
+        {game.lastMove.earned>0?' · '+game.lastMove.earned+' line'+(game.lastMove.earned===1?'':'s')+' connected':''}</span>
+    </div>}
+    {game.rivalry?.lastCallout&&<div className="rivalry-callout" role="status">{game.rivalry.lastCallout}</div>}
+    {game.sessionCallout&&game.status==='finished'&&<div className="rivalry-callout" role="status">{game.sessionCallout}</div>}
     <div className="board-foot">{isSpeed?'ONE CHIP EACH PER ROUND · FASTEST ACCEPTED DROP GOES FIRST · CONNECT '+winLength+' TO WIN':game.mode==='territory'?'CONNECT '+winLength+' TO SCORE':game.mode==='elimination'?'CONNECT '+winLength+' · PREVIOUS ACTIVE PLAYER IS ELIMINATED':game.mode==='collapse'?'CONNECT '+winLength+' TO WIN · THE BOTTOM ROW DROPS WHEN THE STACK GETS HIGH':game.mode==='chaos'?'DROP, BLOCK OR BLAST · CONNECT '+winLength+' TO WIN':game.mode==='power'?'POWER-UP ARCADE · CONNECT '+winLength+' TO WIN':game.mode==='gravity'?'SHIFT EVERY '+SHIFT_EVERY+' DROPS · CONNECT '+winLength+' TO WIN':game.mode==='team'?'CONNECT 4 TEAM CHIPS TO WIN · TEAMMATES SHARE THE VICTORY':'CONNECT '+winLength+' TO WIN'} · {game.width} × {game.height}</div>
+
+          <h3>Arcade settings</h3>
+    <div className="arcade-sound-tray">
+      <span aria-hidden="true">✦</span>
+      <span className="arcade-sound-label">ARCADE EFFECTS</span>
+      <SoundToggle enabled={arcadeSound.enabled} onToggle={arcadeSound.toggle}/>
+    </div>
+        </div>
+      </section>
+    </div>}
   </>;
 }
 
@@ -350,7 +407,7 @@ export default function App() {
   const [showHistory,setShowHistory] = useState(false);
   const [menuOpen,setMenuOpen] = useState(false);
   const [roomTvOpen,setRoomTvOpen] = useState(false);
-  const [matchDetailsOpen,setMatchDetailsOpen] = useState(false);
+
   const [syncStatus,setSyncStatus] = useState('connected');
   const [roomTransport,setRoomTransport] = useState('connecting');
   const [myLoadout,setMyLoadout] = useState(null);
@@ -544,7 +601,7 @@ export default function App() {
     } catch(err) {setMessage(err.message);return false;} finally{setBusy(false);}
   }
   function exitRoom() {
-    setRoom(null);setMessage('');setSyncStatus('connected');setRoomTransport('connecting');setMenuOpen(false);setRoomTvOpen(false);setMatchDetailsOpen(false);
+    setRoom(null);setMessage('');setSyncStatus('connected');setRoomTransport('connecting');setMenuOpen(false);setRoomTvOpen(false);
     history.replaceState(null,'',location.pathname);
   }
   function openSection(section) {
@@ -708,15 +765,11 @@ export default function App() {
               <p>This room code is no longer accepting players. No results or trophies were recorded.</p>
               <button type="button" className="btn secondary" onClick={exitRoom}>Return to menu</button>
             </div>
-          : <div className={'room-game-content'+(matchDetailsOpen?' mobile-details-open':'')}>
+          : <div className="room-game-content">
               <GameArea game={room} onDrop={(col,kind)=>perform('drop',{column:col,kind})}
               busy={busy} boardTheme={myLoadout?.board} powerChoice={onlinePowerChoice}
               onPowerChoice={room.mode==='power'?setOnlinePowerChoice:undefined}
               onDouble={room.mode==='power'?()=>{setOnlinePowerChoice('drop');return perform('double');}:undefined}/>
-              <button type="button" className="mobile-match-details-toggle" aria-expanded={matchDetailsOpen}
-                onClick={()=>setMatchDetailsOpen(open=>!open)}>
-                {matchDetailsOpen?'Hide match details & scoreboard':'Show match details & scoreboard'} <span aria-hidden="true">{matchDetailsOpen?'▴':'▾'}</span>
-              </button>
             </div>}
         {room.host&&room.status==='playing'&&<div className="host-room-control">
           <div><strong>Host controls · Abandoned match</strong>
