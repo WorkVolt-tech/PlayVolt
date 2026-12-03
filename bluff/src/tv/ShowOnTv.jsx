@@ -1,0 +1,10 @@
+import React,{useState} from 'react';
+import {tvAction} from '../onlineApi.js';
+import './tv.css';
+const clean=v=>v.toUpperCase().replace(/[^ACDEFHJKMNPRTUVWXY34679]/g,'').slice(0,6);
+export default function ShowOnTv({seat,close}){
+ const [code,setCode]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState('');
+ async function connect(e){e.preventDefault();if(code.length!==6||busy)return;setBusy(true);setStatus('');setError('');try{await tvAction('pair',{code,seat});setCode('');setStatus('✓ TV connected to this room.')}catch(e){setError(e.message)}finally{setBusy(false)}}
+ async function revoke(){if(busy)return;setBusy(true);setError('');setStatus('');try{await tvAction('revoke',{seat});setStatus('All TV displays disconnected.')}catch(e){setError(e.message)}finally{setBusy(false)}}
+ return <div className="overlay" role="dialog" aria-modal="true" aria-label="Connect a television"><section className="panel tv-phone-panel"><div className="tv-phone-title"><h2>📺 Show on TV</h2><button className="leave" onClick={close}>Close</button></div><p>Open this address in your TV browser or a laptop connected to the television:</p><strong className="tv-phone-address">{location.host}/tv</strong><a className="button secondary tv-entry-link" href="/tv" target="_blank" rel="noopener noreferrer">Open TV screen</a><form onSubmit={connect}><label htmlFor="pair-tv-code">Enter the six characters shown on the TV</label><input id="pair-tv-code" value={code} onChange={e=>setCode(clean(e.target.value))} placeholder="ABCDEF" maxLength={6} autoCapitalize="characters" autoComplete="off" spellCheck={false}/><button className="button" disabled={busy||code.length!==6}>{busy?'Connecting…':'Connect TV'}</button></form>{status&&<p role="status" className="tv-success">{status}</p>}{error&&<p role="alert" className="online-error">{error}</p>}<p className="notice">The TV displays public information only. Secret words, roles and clues remain on players' phones until the results.</p><button className="button secondary" disabled={busy} onClick={revoke}>Disconnect all TVs</button></section></div>
+}
