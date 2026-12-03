@@ -296,6 +296,11 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
         </div>
         <div className="match-info-sheet-body">
           <h3>Rules & how to play</h3>
+          {game.code&&<p className="match-info-extra-help">
+            {isSpeed
+              ? 'Each player gets one drop per round. The server-controlled round timer skips missing players when it expires.'
+              : 'Online turns have a server-controlled timer. If time runs out, that turn is skipped. You can rejoin with your room link.'}
+          </p>}
     <WinRuleBanner mode={game.mode} winLength={winLength} playerCount={game.players.length}
       lobby={game.status==='lobby'}/>
     {game.mode==='chaos' && <div className="mode-status">CHAOS MODE · ONE BARRIER AND ONE BLAST PER PLAYER PER MATCH</div>}
