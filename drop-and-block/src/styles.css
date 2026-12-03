@@ -2030,3 +2030,70 @@ img,video,canvas,svg{max-width:100%}
   .turn-notice.turn-notice-active,
   .roster .player-chip.turn-active::after{animation:none!important}
 }
+
+
+/* Two clear entry actions instead of stacked Create/Join forms.
+   Account access remains visible and optional above either active form. */
+.home-entry{width:100%;max-width:720px;margin:0 auto}
+.room-entry-toolbar{
+  display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:0 0 15px;
+}
+.room-entry-tabs{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;
+  padding:5px;flex:1 1 340px;min-width:0;
+  background:#101c38;border:1px solid #627aa7;border-radius:15px;
+  box-shadow:inset 0 1px 1px #ffffff15;
+}
+.room-entry-tabs button{
+  min-width:0;min-height:49px;padding:10px 12px;
+  border:1px solid transparent;border-radius:11px;
+  background:transparent;color:#c4d1e9;font:inherit;
+  font-size:clamp(13px,2.5vw,16px);font-weight:900;
+  cursor:pointer;transition:background .15s,border-color .15s,color .15s;
+}
+.room-entry-tabs button.selected{
+  background:linear-gradient(110deg,#ffcf4f,#f59e4d);
+  color:#151b2e;border-color:#ffdb8d;box-shadow:0 3px 12px #0005;
+}
+.room-entry-tabs button:not(.selected):hover{
+  background:#314469;color:#fff;
+}
+.room-entry-tabs button:focus-visible,
+.room-entry-account-toggle:focus-visible{
+  outline:3px solid #90eaff;outline-offset:3px;
+}
+.room-entry-account-toggle{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  flex:0 1 auto;min-height:48px;padding:9px 12px;
+  border:1px solid #829dc6;border-radius:12px;
+  background:#202e4a;color:#e5eeff;font-weight:800;font-size:12px;
+}
+.room-entry-account-toggle small{
+  font-size:10px;color:#ffdb8a;font-weight:900;
+}
+.room-entry-account-status{
+  color:#d4e5ff;font-size:12px;line-height:1.5;overflow-wrap:anywhere;
+}
+.room-entry-account-status strong{color:#ffe2a4}
+.home-grid.room-tab-content{
+  display:grid;grid-template-columns:minmax(0,1fr);
+  gap:0;width:100%;max-width:100%;
+}
+.room-entry-panel[hidden]{display:none!important}
+.room-entry-account{
+  margin:0 0 13px;box-shadow:0 10px 25px #0004;
+}
+.room-entry-account h2{margin:8px 0 10px}
+.room-entry-account .auth-area{margin-top:0;border-top:0;padding-top:0}
+.room-entry-join-help{margin-top:16px}
+@media(max-width:720px){
+  .home-entry{max-width:100%}
+  .room-entry-toolbar{gap:9px;margin-bottom:12px}
+  .room-entry-tabs{flex-basis:100%;width:100%;gap:4px;padding:4px}
+  .room-entry-tabs button{min-height:50px;font-size:14px;padding:11px 6px}
+  .room-entry-account-toggle{margin-inline:auto;min-height:44px;font-size:12px}
+  .room-entry-account{padding:17px}
+}
+@media(prefers-reduced-motion:reduce){
+  .room-entry-tabs button{transition:none}
+}
