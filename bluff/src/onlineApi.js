@@ -28,3 +28,5 @@ export async function tvAction(action,{token='',code='',seat=null}={}){
  if(result.error)throw Error(result.error);
  return result;
 }
+
+export async function rewards(action='get',appearance={},registered=false){return rpc('bluff_rewards',{action,appearance},registered)}
