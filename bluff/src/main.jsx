@@ -7,6 +7,8 @@ import Online from './Online.jsx';
 import {BluffHero,BluffIcon} from './Brand.jsx';
 import TvApp,{isTvPage} from './tv/TvApp.jsx';
 import './style.css';
+import {initPwa} from './pwa.js';
+initPwa();
 const roleLabel={crewmate:'Crewmate',imposter:'Imposter',confused:'Confused player',detective:'Detective'};
 const roleIcon={crewmate:'🛡️',imposter:'😈',confused:'🌀',detective:'🕵️'};
 function Button({children,kind='',...props}){return <button className={'button '+kind} {...props}>{children}</button>}
