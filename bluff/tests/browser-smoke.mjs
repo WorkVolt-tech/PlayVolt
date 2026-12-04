@@ -31,9 +31,23 @@ try{
    await route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
   });
   await page.goto(url);
+  if(mode==='Classic'){
+   await page.getByRole('button',{name:'📺 Show on TV',exact:true}).click();
+   await page.getByText('1009970',{exact:true}).waitFor();
+   assert.equal(await page.getByRole('link',{name:'127.0.0.1:4173/app-preview',exact:true}).getAttribute('href'),'/app-preview');
+   await page.getByRole('button',{name:'Close',exact:true}).click();
+  }
   await page.locator('#online-name').fill('Test host');
   await page.locator('.modes button').filter({has:page.getByText(mode,{exact:true})}).click();
   await page.getByRole('button',{name:'Create online room',exact:true}).click();
+  if(mode==='Classic'){
+   await page.getByRole('button',{name:'Show on TV',exact:true}).click();
+   await page.getByText('1009970',{exact:true}).waitFor();
+   await page.locator('#pair-tv-code').fill('ACDE34');
+   await page.getByRole('button',{name:'Connect TV',exact:true}).click();
+   await page.getByText('✓ TV connected to this room.',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Close',exact:true}).click();
+  }
   await page.getByRole('button',{name:'Start game',exact:true}).click({timeout:10000});
   if(mode==='Classic'){await page.getByText('Could not start: Test start rejection',{exact:true}).waitFor({timeout:10000});await page.waitForTimeout(2200);assert.equal(await page.getByText('Could not start: Test start rejection',{exact:true}).isVisible(),true);await page.getByRole('button',{name:'Start game',exact:true}).click({timeout:10000});}
   await page.getByRole('heading',{name:'Your secret role',exact:true}).waitFor({timeout:10000});
@@ -69,5 +83,24 @@ try{
   assert.deepEqual(practiceErrors,[]);
   console.log('PASS practice click and role screen',mode);
   await practice.close();
+ }
+ for(const native of [false,true]){
+  const context=await browser.newContext({serviceWorkers:'block',locale:'en-CA',viewport:{width:1280,height:720},userAgent:native?'Mozilla/5.0 PlayVoltTV/Bluff':undefined});
+  const page=await context.newPage();let paired=false,phase='lobby';const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/rest/v1/rpc/**',async r=>{const p=r.request().postDataJSON()||{};let data;
+   if(p.action==='disconnect'){paired=false;data={};}
+   else if(!paired)data={pairCode:'ACDE34',expiresAt:new Date(Date.now()+600000).toISOString(),serverNow:new Date().toISOString()};
+   else data={paired:true,phase,code:'AABBCCDD',gameId:phase==='lobby'?null:'tv-round',players:Array.from({length:10},(_,i)=>({id:'p'+i,name:'Player '+i,emoji:'🎭',total:0})),deadline:new Date(Date.now()+60000).toISOString(),serverNow:new Date().toISOString(),count:0,required:10};
+   await r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
+  });
+  await page.goto(url+'/?tv=pair');await page.getByLabel('TV code ACDE34',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'🔊 Start sound & full screen',exact:true}).count(),native?0:1);
+  paired=true;await page.getByText('AABBCCDD',{exact:true}).waitFor();
+  phase='clue1';await page.getByRole('heading',{name:'ROUND 1 · SUBMIT CLUES',exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+2),true);
+  await page.getByRole('button',{name:'Connect another room',exact:true}).click();
+  await page.getByLabel('TV code ACDE34',{exact:true}).waitFor();
+  assert.deepEqual(errors,[]);await context.close();
+  console.log('PASS TV pairing, live phase, reconnect and native fullscreen controls',native);
  }
 }finally{await browser?.close();server.kill('SIGTERM')}

@@ -1,2 +1,6 @@
 /tv /?tv=pair 302
 /tv/ /?tv=pair 302
+
+# Direct APK links, following Pin & Spin's convention.
+/app https://github.com/WorkVolt-tech/PlayVolt/releases/download/bluff-tv/BluffTV.apk 302
+/app-preview https://github.com/WorkVolt-tech/PlayVolt/releases/download/bluff-tv-preview/BluffTV.apk 302

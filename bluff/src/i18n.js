@@ -526,7 +526,26 @@ export const FRENCH_UI=Object.freeze({
   "Sign in to your PlayVolt account to continue with this seat.": "Connecte-toi à ton compte PlayVolt pour reprendre cette place.",
   "Room request failed": "La demande au salon a échoué",
   "English": "Anglais",
-  "French": "Français"
+  "French": "Français",
+  "Download for Fire TV / Android TV": "Télécharger pour Fire TV / Android TV",
+  "Install the free Bluff TV display app using Downloader:": "Installe gratuitement l'application Bluff TV avec Downloader :",
+  "Downloader code": "Code Downloader",
+  "On Fire TV, open Settings → My Fire TV → About. Select your device name seven times to enable Developer Options.": "Sur Fire TV, ouvre Paramètres → Ma Fire TV → À propos. Sélectionne sept fois le nom de ton appareil pour activer les options pour développeurs.",
+  "Install Downloader from the Amazon Appstore.": "Installe Downloader depuis l'Amazon Appstore.",
+  "Under Developer Options → Install unknown apps, allow Downloader.": "Dans Options pour développeurs → Installer des applications inconnues, autorise Downloader.",
+  "Enter the Downloader code above, press Go, then Install.": "Entre le code Downloader ci-dessus, sélectionne Go, puis Installer.",
+  "Open Bluff TV. Enter its separate six-character pairing code in Show on TV on your phone.": "Ouvre Bluff TV. Entre son code de jumelage distinct à six caractères dans Afficher sur la TV sur ton téléphone.",
+  "Android TV / Google TV: allow Downloader to install unknown apps in device settings.": "Android TV / Google TV : autorise Downloader à installer des applications inconnues dans les paramètres.",
+  "Direct APK download:": "Téléchargement APK direct :",
+  "Requires Android-based Fire OS or Android TV. Vega OS is not supported.": "Nécessite Fire OS basé sur Android ou Android TV. Vega OS n'est pas pris en charge.",
+  "📺 TV browser or laptop": "📺 Navigateur TV ou ordinateur",
+  "Open this address in the TV browser or on a laptop connected to the TV:": "Ouvre cette adresse dans le navigateur TV ou sur un ordinateur connecté à la TV :",
+  "Press Start sound & full screen once with the remote.": "Appuie une fois sur Activer le son et le plein écran avec la télécommande.",
+  "📱 Connect your room": "📱 Connecter ton salon",
+  "Create a room on your phone, tap Show on TV and enter the code shown on the television. Players keep playing on their phones. Several TVs can show the same room.": "Crée un salon sur ton téléphone, touche Afficher sur la TV et entre le code affiché. Les joueurs continuent à jouer sur leurs téléphones. Plusieurs TV peuvent afficher le même salon.",
+  "🔊 Start sound & full screen": "🔊 Activer le son et le plein écran",
+  "Connect another room": "Connecter un autre salon",
+  "Join on your phone": "Rejoins sur ton téléphone"
 });
 const KEY='playvolt_bluff_language_v1';
 export function initialLanguage(saved,browser){return saved==='en'||saved==='fr'?saved:String(browser||'').toLowerCase().startsWith('fr')?'fr':'en';}

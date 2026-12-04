@@ -26,7 +26,7 @@ import android.widget.TextView;
 /** Read-only live Bluff TV shell. Pairing and all game state remain on the website. */
 public final class MainActivity extends Activity {
     private static final String HOST = "playvolt-bluff.pages.dev";
-    private static final String TV_URL = "https://" + HOST + "/tv";
+    private static final String TV_URL = "https://" + HOST + "/?tv=pair";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable retry = this::loadTV;
     private WebView web;
@@ -38,7 +38,8 @@ public final class MainActivity extends Activity {
             !HOST.equalsIgnoreCase(uri.getHost()) || uri.getUserInfo() != null ||
             (uri.getPort() != -1 && uri.getPort() != 443)) return false;
         String path = uri.getPath();
-        return "/tv".equals(path) || "/tv/".equals(path);
+        return "/tv".equals(path) || "/tv/".equals(path) ||
+            ("/".equals(path) && "tv=pair".equals(uri.getEncodedQuery()));
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -59,7 +60,7 @@ public final class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSupportZoom(false);
-        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setUserAgentString(settings.getUserAgentString() + " PlayVoltTV/Bluff");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
