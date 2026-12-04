@@ -27,3 +27,6 @@ The server returns 16 trophies (original seven preserved) and 49 cosmetic choice
 
 ## Audio and reveal effects
 Uses the same MIT-licensed pre-rendered SoundWeaver files as Pin & Spin (license copied). Sound defaults off and can be enabled on each phone or TV; preference persists on that device. User gesture unlocks a single Web Audio engine. Cues depend only on phase and public countdown; never use role-specific sound or queue old sounds on reconnect. Only final results show imposters, vote bars and round leader celebration. No scoring, timer, data or authorization changes. Reduced-motion preference disables extra animations. Real-device audio and visual verification remain necessary.
+
+## Detective investigation
+When assigned Detective in Undercover or Chaos (or custom special-role games), the player has one private investigation during discussion. Choose another active player and confirm; receive only `INNOCENT` or `IMPOSTER`. Confused players count as innocent. The result remains visible privately through voting and survives reconnect; no other player or TV receives it. No automatic vote, extra points, change to role odds, or extra time. New matches reset the charge. Practice implements the same restriction. Imposter bonus still compares against the real shared word, not a Confused player's related word.

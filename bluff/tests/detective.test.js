@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {investigate,isCorrectGuess} from '../src/engine.js';
+const match=()=>({roles:{d:{role:'detective'},i:{role:'imposter'},c:{role:'confused'},p:{role:'crewmate'}}});
+test('detective identifies imposter privately, only once',()=>{const m=match(),n=investigate(m,'d','i','discussion',60);assert.deepEqual(n.investigations,{d:{target:'i',isImposter:true}});assert.equal(investigate(n,'d','c','discussion',60),n);assert.equal(m.investigations,undefined)});
+test('confused player is innocent; investigation restricted by role, target, phase, deadline',()=>{const m=match();assert.deepEqual(investigate(m,'d','c','discussion',5).investigations.d,{target:'c',isImposter:false});for(const args of [['i','d','discussion',1],['p','i','discussion',1],['d','d','discussion',1],['d','unknown','discussion',1],['d','i','vote',1],['d','i','discussion',0],['d','i','discussion',Infinity]])assert.equal(investigate(m,...args),m)});
+test('imposter must guess main word not related variant',()=>{assert.equal(isCorrectGuess('Piano','piano'),true);assert.equal(isCorrectGuess('Piano','Guitar'),false)});

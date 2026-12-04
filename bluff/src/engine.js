@@ -31,3 +31,9 @@ export const SOLE_ACCUSER_BONUS=2;
 export function scoreBreakdown(match,guesses={}){const roles=Object.entries(match.roles);const crew=roles.filter(([,role])=>role.role!=='imposter');const validVote=id=>{const target=match.votes[id];return target!==id&&Object.hasOwn(match.roles,target)?match.roles[target]:null;};const correct=crew.filter(([id])=>validVote(id)?.role==='imposter').length;const fooled=crew.filter(([id])=>{const target=validVote(id);return target&&target.role!=='imposter';}).length;return Object.fromEntries(roles.map(([id,role])=>{const imp=role.role==='imposter';const base=imp?fooled:(validVote(id)?.role==='imposter'?1:0);const bonus=imp?(isCorrectGuess(match.word,guesses[id])?1:0):(base===1&&correct===1?SOLE_ACCUSER_BONUS:0);return [id,{base,bonus,total:base+bonus,eligible:crew.length}];}));}
 export function roundPoints(match,guesses={}){return Object.fromEntries(Object.entries(scoreBreakdown(match,guesses)).map(([id,s])=>[id,s.total]));}
 export function addRoundPoints(totals,points){const next={...totals};for(const [id,p] of Object.entries(points))next[id]=(next[id]||0)+p;return next;}
+
+// Local practice equivalent of the server-verified Detective ability.
+export function investigate(match,viewer,target,phase,remaining){
+ if(phase!=='discussion'||!Number.isFinite(remaining)||remaining<=0||match.roles[viewer]?.role!=='detective'||viewer===target||!Object.hasOwn(match.roles,target)||match.investigations?.[viewer])return match;
+ return {...match,investigations:{...match.investigations,[viewer]:{target,isImposter:match.roles[target].role==='imposter'}}};
+}
