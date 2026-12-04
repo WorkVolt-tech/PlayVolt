@@ -8,7 +8,17 @@ for (const [edition, legacy] of [['family','whos-the-worst'],['adult','whos-the-
     const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m => !/\bsrc=/.test(m[1])).map(m => m[2]);
     assert.equal(scripts.length, 4);
     scripts[0] = scripts[0].replace(/window\.addEventListener\('DOMContentLoaded', \(\) => \{([\s\S]*?)\n\s*\}\);/, '(() => {$1\n    })();').replace('window.onload = function()', 'window.__wtwStart = function()').replaceAll("'wtw_session'", "'wtw_" + edition + "_session'");
-    scripts.forEach((script,i) => assert.equal(read('../public/runtime/' + edition + '-' + (i+1) + '.js'), script));
+    const runtime = read('../public/runtime/' + edition + '-1.js');
+    // The six display functions were migrated; all other original code is byte-identical.
+    const removeViews = source => source
+      .replace(/function showScreen\(screenId\) \{[\s\S]*?\n\}\n(?=\n    function showToast)/, '')
+      .replace(/function updateConnectionStatus\(connected\) \{[\s\S]*?\n    \}(?=\n\n    \/\/ Prevent zoom)/, '')
+      .replace(/function updateLobby\(\) \{[\s\S]*?(?=\n    \/\/ ==========================================)/, '')
+      .replace(/function updateScoreboard\(\) \{[\s\S]*?(?=\n    function updateGameView)/, '')
+      .replace(/function updateVotingStatus\(\) \{[\s\S]*?(?=\n    (?:\/\/ Tracks|function updateVoteOptions))/, '')
+      .replace(/function updateVoteOptions\(\) \{[\s\S]*?(?=\n    function updatePokerCard)/, '');
+    assert.equal(removeViews(runtime), removeViews(scripts[0]));
+    scripts.slice(1).forEach((script,i) => assert.equal(read('../public/runtime/' + edition + '-' + (i+2) + '.js'), script));
   });
   test(edition + ' React screens retain original DOM IDs', () => {
     const html = read('../../' + legacy + '/index.html').match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)[1].replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Screen, ConnectionStatus } from '../reactViews.jsx';
 
 // React renders the original screens; the compatibility runtime owns in-game updates until the state migration is complete.
 function ConfettiCanvas() {
@@ -15,23 +16,9 @@ function MuteBtn() {
   );
 }
 
-function ConnectionStatus() {
-  return (
-    <div id={"connectionStatus"} className={"connection-status connecting"}>
-      {"\n        "}
-      <div className={"pulse-dot"} />
-      {"\n        "}
-      <span>
-        {"Connecting..."}
-      </span>
-      {"\n    "}
-    </div>
-  );
-}
-
 function LoadingScreen() {
   return (
-    <div id={"loadingScreen"} className={"screen active"}>
+    <Screen id={"loadingScreen"}>
       {"\n            "}
       <div className={"loading-screen"}>
         {"\n                "}
@@ -49,13 +36,13 @@ function LoadingScreen() {
         {"\n            "}
       </div>
       {"\n        "}
-    </div>
+    </Screen>
   );
 }
 
 function JoinScreen() {
   return (
-    <div id={"joinScreen"} className={"screen"}>
+    <Screen id={"joinScreen"}>
       {"\n            "}
       <h1>
         {"👑 Who's The Worst?"}
@@ -143,13 +130,13 @@ function JoinScreen() {
         {"\n            "}
       </div>
       {"\n        "}
-    </div>
+    </Screen>
   );
 }
 
 function AdminLoginScreen() {
   return (
-    <div id={"adminLoginScreen"} className={"screen"}>
+    <Screen id={"adminLoginScreen"}>
       {"\n            "}
       <h1>
         {"🔐 Admin Login"}
@@ -175,13 +162,13 @@ function AdminLoginScreen() {
         {"\n            "}
       </div>
       {"\n        "}
-    </div>
+    </Screen>
   );
 }
 
 function AdminScreen() {
   return (
-    <div id={"adminScreen"} className={"screen"}>
+    <Screen id={"adminScreen"}>
       {"\n            "}
       <h1>
         {"⚙️ Admin Dashboard"}
@@ -379,13 +366,13 @@ function AdminScreen() {
         {"Logout"}
       </button>
       {"\n        "}
-    </div>
+    </Screen>
   );
 }
 
 function LobbyScreen() {
   return (
-    <div id={"lobbyScreen"} className={"screen"}>
+    <Screen id={"lobbyScreen"}>
       {"\n            "}
       <h1>
         {"🎮 Lobby"}
@@ -423,21 +410,7 @@ function LobbyScreen() {
           {"\n                "}
         </div>
         {"\n                \n                "}
-        <div className={"players-grid"} id={"lobbyPlayers"}>
-          {"\n                    "}
-          <div className={"empty-state"} ref={el => { if (el) el.style.cssText = "grid-column: 1/-1; padding: 20px;"; }}>
-            {"\n                        "}
-            <div className={"empty-state-icon"}>
-              {"👥"}
-            </div>
-            {"\n                        "}
-            <p>
-              {"Waiting for players..."}
-            </p>
-            {"\n                    "}
-          </div>
-          {"\n                "}
-        </div>
+        <div className={"players-grid"} id={"lobbyPlayers"} />
         {"\n\n                "}
         <div id={"hostControls"} ref={el => { if (el) el.style.cssText = "display: none; margin-top: 20px;"; }}>
           {"\n                    "}
@@ -587,13 +560,13 @@ function LobbyScreen() {
         {"🚪 Leave Room"}
       </button>
       {"\n        "}
-    </div>
+    </Screen>
   );
 }
 
 function GameScreen() {
   return (
-    <div id={"gameScreen"} className={"screen"}>
+    <Screen id={"gameScreen"}>
       {"\n            "}
       <div className={"round-indicator"} id={"roundIndicator"}>
         {"\n            "}
@@ -639,7 +612,7 @@ function GameScreen() {
         {"\n\n                "}
         <div className={"action-buttons"}>
           {"\n                    "}
-          <button className={"btn-primary"} onClick={event => { window.playSound('click'); window.drawCard() }} id={"drawCardBtn"}>
+          <button className={"btn-primary"} ref={el => { if (el) el.onclick = () => { window.playSound('click'); window.drawCard(); }; }} id={"drawCardBtn"}>
             {"🃏 Draw Cards"}
           </button>
           {"\n                    "}
@@ -814,13 +787,13 @@ function GameScreen() {
         {"\n                🚪 Leave Room\n            "}
       </button>
       {"\n\n        "}
-    </div>
+    </Screen>
   );
 }
 
 function WinnerScreen() {
   return (
-    <div id={"winnerScreen"} className={"screen"}>
+    <Screen id={"winnerScreen"}>
       {"\n            "}
       <div className={"winner-display"}>
         {"\n                "}
@@ -848,7 +821,7 @@ function WinnerScreen() {
         {"\n            "}
       </div>
       {"\n        "}
-    </div>
+    </Screen>
   );
 }
 

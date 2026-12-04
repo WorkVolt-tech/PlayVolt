@@ -826,19 +826,8 @@
     function updateLobby() {
         document.getElementById('playerCount').textContent = state.players.length;
         
-        const grid = document.getElementById('lobbyPlayers');
-        if (state.players.length === 0) {
-            grid.innerHTML = '<div style="grid-column: 1/-1; padding: 20px; text-align: center; color: #a0a0a0;">No players yet</div>';
-        } else {
-            grid.innerHTML = state.players.map(p => `
-                <div class="player-card ${p.id === state.currentUser?.id ? 'current-user' : ''}">
-                    <div class="player-avatar" style="${avatarColor(p.name)}">${p.name.charAt(0).toUpperCase()}</div>
-                    <div class="player-name">${p.name}</div>
-                    <div class="player-status">${p.is_host ? '👑 Host' : '🎮 Player'}</div>
-                </div>
-            `).join('');
-        }
-        
+        window.__wtwViews.lobby(state, CONFIG.MIN_PLAYERS, avatarColor);
+
         if (state.isHost) {
             const canStart = state.players.length >= CONFIG.MIN_PLAYERS;
             const startBtn = document.getElementById('startBtn');
@@ -1192,27 +1181,9 @@
     }
         
     function updateScoreboard() {
-        const board = document.getElementById('scoreboard');
         const sorted = Object.entries(state.scores).sort((a, b) => b[1] - a[1]);
-        const maxScore = sorted.length > 0 ? sorted[0][1] : 0;
         const POINTS_TO_WIN = CONFIG.POINTS_TO_WIN || state.pointsToWin || 7;
-
-        board.innerHTML = sorted.map(([playerId, score]) => {
-            const player = state.players.find(p => p.id === playerId);
-            if (!player) return '';
-            const isLeading = score === maxScore && score > 0;
-            const pct = Math.min(100, Math.round((score / POINTS_TO_WIN) * 100));
-            const crown = isLeading ? '👑 ' : '';
-            return `
-                <div class="score-item ${isLeading ? 'leading' : ''}" id="score-${playerId}">
-                    <div class="score-value">${crown}${score}</div>
-                    <div class="score-name">${player.name}</div>
-                    <div class="score-progress">
-                        <div class="score-progress-fill" style="width:${pct}%"></div>
-                    </div>
-                </div>
-            `;
-        }).join('');
+        window.__wtwViews.scores(state, POINTS_TO_WIN);
 
         // Float deltas
         sorted.forEach(([playerId, score]) => {
@@ -1288,15 +1259,7 @@
         if (!container) return;
         const voters = state.players.filter(p => p.id !== state.currentReader);
         
-        container.innerHTML = voters.map(p => {
-            const hasVoted = !!state.votes[p.id];
-            return `
-                <div class="player-card ${hasVoted ? 'voted' : ''}" style="padding: 8px;">
-                    <div class="player-avatar" style="width: 35px; height: 35px; font-size: 1rem; ${avatarColor(p.name)}">${p.name.charAt(0).toUpperCase()}</div>
-                    <div style="font-size: 0.7rem; margin-top: 3px;">${hasVoted ? '✅' : '⏳'}</div>
-                </div>
-            `;
-        }).join('');
+        window.__wtwViews.voting(state, avatarColor);
 
         // Always manage reveal button: only show when instigator confirmed AND all voters have voted
         const revealBtn = document.getElementById('revealBtn');
@@ -1313,20 +1276,8 @@
     }
 
     function updateVoteOptions() {
-        const container = document.getElementById('voteOptions');
-        // Voters guess who the Instigator picked — Instigator can't pick themselves,
-        // so valid targets are all players EXCEPT the instigator
-        const options = state.players.filter(p => p.id !== state.currentReader);
-        
-        container.innerHTML = options.map(p => {
-            const isMe = p.id === state.currentUser?.id;
-            return `
-                <div class="vote-option" onclick="submitVote('${p.id}')" id="vote-${p.id}">
-                    <div style="width:44px;height:44px;border-radius:50%;${avatarColor(p.name)};display:flex;align-items:center;justify-content:center;font-size:1.2rem;font-weight:bold;color:#fff;margin:0 auto 6px;">${p.name.charAt(0).toUpperCase()}</div>
-                    <div style="font-weight:700; font-size:0.95rem;">${p.name}${isMe ? ' <span style="opacity:0.6;font-size:0.75rem;">(You)</span>' : ''}</div>
-                </div>
-            `;
-        }).join('');
+        // Ability wrappers may temporarily filter state.players before this call.
+        window.__wtwViews.options(state, avatarColor, submitVote);
     }
 
     function updatePokerCard(isUsed) {
@@ -2257,17 +2208,9 @@
     }
 
    function showScreen(screenId) {
-    // Hide all screens
-    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-    
-    // Show target screen
-    const target = document.getElementById(screenId);
-    if (target) {
-        target.classList.add('active');
-        console.log('Switched to screen:', screenId);
-    } else {
-        console.error('Screen not found:', screenId);
-    }
+    if (!document.getElementById(screenId)) { console.error('Screen not found:', screenId); return; }
+    window.__wtwViews.showScreen(screenId);
+    console.log('Switched to screen:', screenId);
 }
 
     function showToast(message, duration = 3000, warn = false) {
@@ -2293,16 +2236,7 @@
     }
 
     function updateConnectionStatus(connected) {
-        const el = document.getElementById('connectionStatus');
-        el.classList.remove('online', 'offline', 'connecting');
-        
-        if (connected === true) {
-            el.classList.add('online');
-            el.innerHTML = '<div class="pulse-dot"></div><span>Live</span>';
-        } else {
-            el.classList.add('offline');
-            el.innerHTML = '<div class="pulse-dot"></div><span>Offline</span>';
-        }
+        window.__wtwViews.connection(connected === true);
     }
 
     // Prevent zoom on double tap

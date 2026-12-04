@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import * as supabase from '@supabase/supabase-js';
+import { installReactViews } from './reactViews.jsx';
 
 function loadClassicScript(url) {
   return new Promise((resolve, reject) => {
@@ -18,6 +19,7 @@ export async function mountGame(Game, edition) {
   window.supabase = supabase;
   const root = createRoot(document.getElementById('root'));
   flushSync(() => root.render(<Game />));
+  installReactViews();
   try {
     for (let i = 1; i <= 4; i++) {
       await loadClassicScript(new URL('./runtime/' + edition + '-' + i + '.js', document.baseURI).href);
