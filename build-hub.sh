@@ -15,4 +15,6 @@ mkdir -p hub-dist/dominoes/public hub-dist/pin-and-spin/public hub-dist/drop-and
 cp dominoes/public/dekabess-logo-lobby.webp hub-dist/dominoes/public/
 cp pin-and-spin/public/pin-and-spin-logo.webp hub-dist/pin-and-spin/public/
 cp drop-and-block/public/drop-block-logo.webp hub-dist/drop-and-block/public/
+mkdir -p hub-dist/assets
+cp bluff/public/bluff-logo.webp hub-dist/assets/
 echo "Hub built in hub-dist/"

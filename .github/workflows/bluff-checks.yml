@@ -27,6 +27,8 @@ jobs:
           sh build-hub.sh
           test ! -e bluff/bluff.html
           test ! -e hub-dist/bluff
+          cmp bluff/public/bluff-logo.webp hub-dist/assets/bluff-logo.webp
+          grep -F "image:   './assets/bluff-logo.webp'" hub-dist/index.html
           grep -F "bluff:     'https://playvolt-bluff.pages.dev/'" hub-dist/index.html
           grep -Fx '/bluff/bluff.html https://playvolt-bluff.pages.dev/ 301' hub-dist/_redirects
           test -f hub-dist/dominoes/public/dekabess-logo-lobby.webp
