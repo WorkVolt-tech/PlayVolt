@@ -3,7 +3,6 @@ import { db, action, readGuestSession, asGuestUser, ensureGuestSession, clearGue
 import { emptyBoard, dimensions, playLocalTurn, playChaosTurn, playTeamTurn, teamOfSeat, balancedWinLength } from './rules.js';
 import { VersionAlert } from './VersionAlert.jsx';
 import { ProgressHub, TrophyUnlockNotice } from './ProgressHub.jsx';
-import { buildTvDisplayUrl } from './tvLink.js';
 import {AvatarBadge,ChipDisc,safeBoard} from './looks.jsx';
 import {CustomizeHub} from './CustomizeHub.jsx';
 import {TurnClock} from './TurnClock.jsx';
@@ -564,25 +563,7 @@ export default function App() {
       window.prompt('Copy your Drop & Block room code:',room.code);
     }
   }
-  function tvUrl() {
-    if (!room?.displayToken) return null;
-    return buildTvDisplayUrl(window.location, room.code, room.displayToken);
-  }
-  async function copyTvUrl() {
-    const url = tvUrl();
-    if (!url) { setMessage('TV display is not available for this room yet.'); return; }
-    try {
-      await navigator.clipboard.writeText(url);
-      setMessage('TV link copied. Open it on a TV, computer or tablet.');
-    } catch {
-      window.prompt('Copy the TV link to open on your TV:', url);
-    }
-  }
-  function openTv() {
-    const url = tvUrl();
-    if (!url) { setMessage('TV display is not available for this room yet.'); return; }
-    window.open(url, '_blank', 'noopener,noreferrer');
-  }
+
   async function shareRoom() {
     if(!room)return;
     const link=location.origin+location.pathname+'?room='+room.code;
@@ -659,7 +640,7 @@ export default function App() {
         <div className="room-tv-section">
           <button type="button" className="room-tv-toggle" aria-expanded={roomTvOpen}
             aria-controls="room-tv-options" onClick={()=>setRoomTvOpen(open=>!open)}>
-            📺 TV, room sharing & setup <span aria-hidden="true">{roomTvOpen?'▴':'▾'}</span>
+            📺 Connect TV <span aria-hidden="true">{roomTvOpen?'▴':'▾'}</span>
           </button>
           <div id="room-tv-options" className={'room-tv-content'+(roomTvOpen?' is-open':'')}>
             {room.status!=='lobby'&&<div className="room-mobile-share-actions">
@@ -667,13 +648,6 @@ export default function App() {
               <button type="button" className="btn secondary" onClick={shareRoom}>Invite friends</button>
             </div>}
         <TvPairHost room={room}/>
-        <div className="tv-launch">
-          <span><b>TV Party Mode</b><small>Live read-only display on a TV or Fire Stick · Everyone plays on their phone.</small></span>
-          <div className="tv-launch-actions">
-            <button type="button" className="btn secondary" onClick={openTv} disabled={!room.displayToken}>Open TV</button>
-            <button type="button" className="btn ghost" onClick={copyTvUrl} disabled={!room.displayToken}>Copy TV link</button>
-          </div>
-        </div>
         {room.host&&['finished','lobby'].includes(room.status)&&
           <TvReplayControls room={room} onRefresh={()=>perform('get')}/>} 
           </div>
