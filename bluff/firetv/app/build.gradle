@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+def buildNumber = (project.findProperty('versionCode') ?: '1').toString().toInteger()
+android {
+    namespace 'ca.chezmaxo.bluff.tv'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'ca.chezmaxo.bluff.tv'
+        minSdk 22
+        targetSdk 34
+        versionCode buildNumber
+        versionName "1.0.${buildNumber}"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

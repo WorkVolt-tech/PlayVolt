@@ -1,0 +1,72 @@
+# Build a sideloadable installer for the live, read-only Bluff TV display.
+name: Bluff TV APK
+on:
+  push:
+    branches: [main, bluff-react-v2]
+    paths:
+      - 'bluff/firetv/**'
+      - '.github/workflows/bluff-tv-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bluff-tv-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - name: Install Android SDK
+        run: sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build approved logo assets
+        run: |
+          python -m pip install Pillow==11.3.0
+          python bluff/firetv/make_art.py
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build signed sideload test APK
+        run: gradle -p bluff/firetv --no-daemon :app:assembleDebug "-PversionCode=${{ github.run_number }}"
+      - name: Verify APK identity, SDK and signature
+        run: |
+          cp bluff/firetv/app/build/outputs/apk/debug/app-debug.apk BluffTV.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs BluffTV.apk
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging BluffTV.apk | tee apk-badging.txt
+          grep -F "package: name='ca.chezmaxo.bluff.tv'" apk-badging.txt
+          grep -F "sdkVersion:'22'" apk-badging.txt
+          grep -F "application-label:'Bluff TV'" apk-badging.txt
+          sha256sum BluffTV.apk > BluffTV.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BluffTV-APK
+          path: |
+            BluffTV.apk
+            BluffTV.apk.sha256
+          if-no-files-found: error
+      - name: Publish downloadable test installer
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/bluff-react-v2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_NAME" = "main" ]; then tag=bluff-tv; else tag=bluff-tv-preview; fi
+          notes="Fire OS / Android TV sideload test installer. Opens https://playvolt-bluff.pages.dev/tv. Use phones to join and play; TV is the shared display. Built from ${GITHUB_SHA::7}. Debug signed; future native builds may require uninstalling the previous APK. Not for Vega OS."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --target "$GITHUB_SHA" --title "Bluff TV — Fire TV test APK" --notes "$notes" --prerelease
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Bluff TV — Fire TV test APK" --notes "$notes" --prerelease --latest=false
+          fi
+          gh release upload "$tag" BluffTV.apk BluffTV.apk.sha256 --clobber
