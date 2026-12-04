@@ -13,7 +13,7 @@ export function useRoomSignals(topic,onState,onChat){
   return()=>{stopped=true;if(client&&channel)client.removeChannel(channel).catch(()=>{})};
  },[topic]);return live;
 }
-export function useRefresh({enabled,identity,read,connected=false,deadline=null,pendingPeek=false,visibleOnly=true,onFailure}){
+export function useRefresh({enabled,identity,read,connected=false,deadline=null,deadlineKey=null,pendingPeek=false,visibleOnly=true,onFailure}){
  const latest=useRef(null),loop=useRef(null),failures=useRef(0);
  latest.current={read,connected,deadline,pendingPeek,visibleOnly,onFailure};
  useEffect(()=>{if(!enabled)return;failures.current=0;
@@ -21,6 +21,6 @@ export function useRefresh({enabled,identity,read,connected=false,deadline=null,
   loop.current=l;const wake=()=>l.hint();l.start();window.addEventListener('online',wake);window.addEventListener('pageshow',wake);document.addEventListener('visibilitychange',wake);
   return()=>{l.stop();loop.current=null;window.removeEventListener('online',wake);window.removeEventListener('pageshow',wake);document.removeEventListener('visibilitychange',wake)};
  },[enabled,identity]);
- useEffect(()=>{loop.current?.hint()},[deadline,connected,pendingPeek]);
+ useEffect(()=>{loop.current?.hint()},[deadlineKey,connected,pendingPeek]);
  return ()=>loop.current?.hint();
 }

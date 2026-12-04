@@ -52,7 +52,7 @@ export default function Online({practice}){
  const realtime=useRoomSignals(readySeat?state?.syncTopic:null,()=>refreshHint.current?.(),()=>setChatSignal(n=>n+1));
  const deadlineMs=state?.deadline?new Date(state.deadline).getTime()-offset:null;
  const peekPending=!!state?.clues?.some(c=>c.pending);
- const hint=useRefresh({enabled:readySeat,identity:seat?.token+':'+(account.user?.id||''),read:()=>run('state'),connected:realtime,deadline:deadlineMs,pendingPeek:peekPending});
+ const hint=useRefresh({enabled:readySeat,identity:seat?.token+':'+(account.user?.id||''),read:()=>run('state'),connected:realtime,deadline:deadlineMs,deadlineKey:state?.deadline,pendingPeek:peekPending});
  refreshHint.current=hint;
  useEffect(()=>{if(!seat)return;const offline=()=>setConnection('reconnecting');window.addEventListener('offline',offline);return()=>window.removeEventListener('offline',offline)},[seat?.token]);
  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),200);return()=>clearInterval(t)},[]);
