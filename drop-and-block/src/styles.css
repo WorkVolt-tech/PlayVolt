@@ -2147,3 +2147,24 @@ img,video,canvas,svg{max-width:100%}
   .tv-install-guide ol{gap:9px}
   .tv-connect-guide .tv-pair-actions .btn{flex:1 1 145px;min-height:44px}
 }
+
+
+/* Fire Stick installer guide available from the home screen without joining a room. */
+.room-tv-install-toggle{
+ display:flex;align-items:center;justify-content:center;gap:10px;
+ width:100%;min-height:46px;margin:0 0 12px;padding:10px 12px;
+ background:#1d3154;border:1px solid #8aa8cf;border-radius:12px;
+ color:#e4f2ff;font-weight:900;font-size:13px;
+}
+.room-tv-install-toggle:hover,.room-tv-install-toggle[aria-expanded="true"]{
+ background:#2b4169;border-color:#ffe2a2;color:#ffe2a2;
+}
+.room-tv-install-toggle:focus-visible{
+ outline:3px solid #93e2ff;outline-offset:3px;
+}
+.room-tv-install-home{margin:0 0 15px}
+.room-tv-install-home .tv-pair-host{margin:0}
+@media(max-width:720px){
+ .room-tv-install-toggle{min-height:48px;font-size:13px}
+ .room-tv-install-home .tv-install-guide{padding:12px}
+}
