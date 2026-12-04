@@ -52,9 +52,9 @@ export function TvPairPage(){
       Type the room code and the new 10-character code here. The code expires after 10 minutes and can be used once.</p>
     <p>Local same-device demos do not stream to another device. Create an online room for a separate TV or Fire Stick.</p>
    </div>
-   <p className="tv-pair-install">Compatible Fire OS TV? Install the
-    <a href="/firetv.apk"> Drop &amp; Block TV APK</a> with Downloader to open this connection screen directly.
-    Alternatively, bookmark this page in Amazon Silk. Newer Vega OS sticks do not run Android APKs.</p>
+   <p className="tv-pair-install">To install the TV app on a compatible Fire Stick, open <b>Downloader by AFTVnews</b> and enter <b>{window.location.host}/app</b>, then choose Install.
+    There is no verified numeric Downloader code for Drop &amp; Block yet. <a href="/app">Direct APK download</a>.
+    Newer Vega OS Fire Sticks cannot install Android APKs.</p>
    <a className="tv-pair-home" href="/">← Back to Drop &amp; Block</a>
   </div>
   <VersionAlert autoUpdate/>
