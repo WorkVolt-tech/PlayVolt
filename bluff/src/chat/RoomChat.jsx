@@ -1,18 +1,20 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {lastMessageId,newMessages} from './chatLogic.js';
+import {useRefresh} from '../roomSync.js';
 import './roomChat.css';
 // Transport and phase policy are supplied by the game, so the UI can be reused.
-export default function RoomChat({transport,phase,matchId,enabled,canSend=true}){
+export default function RoomChat({transport,phase,matchId,enabled,canSend=true,realtime=false,signal=0}){
  const [open,setOpen]=useState(phase==='discussion'),[messages,setMessages]=useState([]),[draft,setDraft]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[serverOpen,setServerOpen]=useState(false),[serverSend,setServerSend]=useState(false),[seen,setSeen]=useState(null);
  const scroll=useRef(null),nearBottom=useRef(true),epoch=useRef(0),pending=useRef(null),sending=useRef(false),api=useRef(transport),request=useRef(0),accepted=useRef(0);
  api.current=transport;
  function accept(result,seq){if(seq<accepted.current)return;accepted.current=seq;setServerOpen(result.enabled);setServerSend(result.canSend);setMessages(result.messages||[]);setError('')}
  useEffect(()=>{
-  const id=++epoch.current;let live=true,timer;setServerOpen(false);setServerSend(false);setDraft('');setError('');setBusy(false);sending.current=false;pending.current=null;setOpen(phase==='discussion');
+  ++epoch.current;setServerOpen(false);setServerSend(false);setDraft('');setError('');setBusy(false);sending.current=false;pending.current=null;setOpen(phase==='discussion');
   if(!enabled){setMessages([]);return()=>{epoch.current++}}
-  async function poll(){if(!live)return;const seq=++request.current;try{const result=await api.current('list',{});if(live&&epoch.current===id)accept(result,seq)}catch(e){if(live&&epoch.current===id&&seq>=accepted.current)setError(e.message||'Chat connection lost')}finally{if(live)timer=setTimeout(poll,2000)}}
-  poll();return()=>{live=false;epoch.current++;clearTimeout(timer)};
+  return()=>{epoch.current++};
  },[enabled,phase,matchId]);
+ const refresh=useRefresh({enabled,identity:phase+':'+(matchId||''),connected:realtime,read:async()=>{const id=epoch.current,seq=++request.current;try{const result=await api.current('list',{});if(epoch.current===id)accept(result,seq)}catch(e){if(epoch.current===id&&seq>=accepted.current)setError(e.message||'Chat connection lost');throw e;}}});
+ useEffect(()=>{refresh()},[signal]);
  useEffect(()=>{if(!enabled)return;if(seen===null||open)setSeen(lastMessageId(messages));},[messages,open,enabled,seen]);
  useEffect(()=>{if(open&&nearBottom.current&&scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight},[messages,open]);
  async function send(e){e.preventDefault();const body=draft.trim();if(!enabled||!serverOpen||!serverSend||!canSend||!body||sending.current)return;const id=epoch.current;const nonce=pending.current?.body===body?pending.current.nonce:crypto.randomUUID();pending.current={body,nonce};sending.current=true;setBusy(true);setError('');

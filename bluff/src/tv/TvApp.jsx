@@ -6,6 +6,7 @@ import {SoundToggle,usePhaseCues} from '../Effects.jsx';
 import {PlayerAvatar,PlayerName} from '../Rewards.jsx';
 import {CHAOS_EVENTS} from '../data.js';
 import {TV_PHASES,isTvPage,tvSeconds,rankedRows,voteSummary} from './tvLogic.js';
+import {useRoomSignals,useRefresh} from '../roomSync.js';
 import './tv.css';
 export {isTvPage};
 const STORE='playvolt_bluff_tv_v1';
@@ -20,13 +21,19 @@ function ResultBoard({data}){
  return <section className="tv-results" key={data.gameId}><div className="tv-reveal-banner"><div><small>THE SECRET WORD</small><h1>{data.word}</h1></div><div className="tv-round-winner"><small>{leaders.length>1?'ROUND LEADERS':'ROUND LEADER'}</small><strong>{leaders.length?leaders.map(r=>r.player.name).join(' · '):'No points awarded'}</strong><span>{leaders.length?'+'+leaders[0].points+' points':''}</span></div></div><div className="tv-result-grid"><div className="tv-card"><h3>ROUND SCOREBOARD</h3><div className="tv-score-list">{rows.map((r,i)=><div className={'tv-score-row '+(r.rank===1&&r.points>0?'winner':'')} key={r.id} style={{animationDelay:Math.min(i,9)*70+'ms'}}><span className="tv-rank">#{r.rank}</span><PlayerAvatar player={r.player} className="tv-result-avatar"/><div><PlayerName player={r.player}/><small className={r.role==='imposter'?'tv-imposter':''}>{LABELS[r.role]||r.role}{r.mission?' · +1 mission':''}</small></div><b>+{r.points}</b><span className="tv-total">{r.player.total} total</span></div>)}</div></div><div className="tv-card"><h3>VOTING RESULTS</h3><p className="tv-muted">{v.tied?'Tie for most votes ('+v.max+' each)':v.name?v.name+' received the most votes':'No votes cast'}</p>{[...rows].sort((a,b)=>b.votes-a.votes).map(r=><div className="tv-vote-row" key={r.id}><span>{r.player.name}</span><div className="tv-vote-track"><i style={{width:(r.votes||0)/max*100+'%'}}/></div><b>{r.votes||0}</b></div>)}</div></div><details className="tv-card tv-final-clues"><summary>Revealed clues</summary><div className="tv-clue-grid">{(data.clues||[]).map((c,i)=><div key={i}><small>R{c.round} · {data.players.find(p=>p.id===c.author)?.name||'Anonymous'}</small><strong>{c.text}</strong></div>)}</div></details></section>
 }
 export default function TvApp(){
- const [token]=useState(getToken),[data,setData]=useState(null),[error,setError]=useState(''),[now,setNow]=useState(Date.now()),[offset,setOffset]=useState(0),[cycle,setCycle]=useState(0),[resetting,setResetting]=useState(false);const alive=useRef(true),wake=useRef(null);
+ const [token]=useState(getToken),[data,setData]=useState(null),[error,setError]=useState(''),[now,setNow]=useState(Date.now()),[offset,setOffset]=useState(0),[cycle,setCycle]=useState(0),[resetting,setResetting]=useState(false);const alive=useRef(true),wake=useRef(null),refreshHint=useRef(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;wake.current?.release?.().catch(()=>{})}},[]);
- useEffect(()=>{let stopped=false,timer;const schedule=(f,ms)=>{if(!stopped)timer=setTimeout(f,ms)};
- function accept(s){if(stopped)return;setData(s);if(s.serverNow)setOffset(new Date(s.serverNow).getTime()-Date.now());setError('')}
- async function start(){try{const s=await tvAction('start',{token});if(stopped)return;if(!s.paired)accept(s);schedule(check,s.paired?0:1500)}catch(e){if(!stopped){setError(e.message);schedule(start,4000)}}}
- async function check(){try{const s=await tvAction('state',{token});if(stopped)return;if(s.expired){setData(null);schedule(start,0);return}accept(s);schedule(check,1500)}catch(e){if(!stopped){setError(e.message);schedule(check,4000)}}}
- if(!resetting)start();return()=>{stopped=true;clearTimeout(timer)}},[token,cycle,resetting]);
+ const realtime=useRoomSignals(!resetting?data?.syncTopic:null,()=>refreshHint.current?.());
+ const hint=useRefresh({enabled:!resetting,identity:token+':'+cycle,connected:realtime,deadline:data?.deadline?new Date(data.deadline).getTime()-offset:null,visibleOnly:false,read:async()=>{
+  const generation=cycle;const s=await tvAction(data?.paired?'state':'start',{token});
+  if(!alive.current)return;
+  if(s.expired){setData(null);return;}
+  const next=s.paired&&!s.phase?await tvAction('state',{token}):s;
+  if(!alive.current)return;
+  if(next.expired){setData(null);return;}
+  setData(next);if(next.serverNow)setOffset(new Date(next.serverNow).getTime()-Date.now());setError('');
+ },onFailure:e=>setError(e.message||'Reconnecting…')});
+ refreshHint.current=hint;
  useEffect(()=>{const i=setInterval(()=>setNow(Date.now()),200);return()=>clearInterval(i)},[]);
  async function fullscreen(){try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();if(navigator.wakeLock&&!wake.current)wake.current=await navigator.wakeLock.request('screen')}catch{setError('Full-screen or screen wake lock is unavailable on this device. The display still works.')}}
  async function disconnect(){setResetting(true);try{await tvAction('disconnect',{token});if(alive.current){setData(null);setError('');setCycle(x=>x+1)}}catch(e){setError(e.message)}finally{if(alive.current)setResetting(false)}}
