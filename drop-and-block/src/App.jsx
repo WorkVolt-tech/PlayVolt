@@ -350,6 +350,7 @@ export default function App() {
   const [showHistory,setShowHistory] = useState(false);
   const [menuOpen,setMenuOpen] = useState(false);
   const [roomTvOpen,setRoomTvOpen] = useState(false);
+  const [tvInstallOpen,setTvInstallOpen] = useState(false);
   const [matchDetailsOpen,setMatchDetailsOpen] = useState(false);
   const [syncStatus,setSyncStatus] = useState('connected');
   const [roomTransport,setRoomTransport] = useState('connecting');
@@ -665,6 +666,7 @@ export default function App() {
               <button type="button" className="btn ghost" onClick={copyRoomCode}>Copy room code</button>
               <button type="button" className="btn secondary" onClick={shareRoom}>Invite friends</button>
             </div>}
+        <TvPairHost room={room}/>
         <div className="tv-launch">
           <span><b>TV Party Mode</b><small>Live read-only display on a TV or Fire Stick · Everyone plays on their phone.</small></span>
           <div className="tv-launch-actions">
@@ -672,7 +674,6 @@ export default function App() {
             <button type="button" className="btn ghost" onClick={copyTvUrl} disabled={!room.displayToken}>Copy TV link</button>
           </div>
         </div>
-        <TvPairHost room={room}/>
         {room.host&&['finished','lobby'].includes(room.status)&&
           <TvReplayControls room={room} onRefresh={()=>perform('get')}/>} 
           </div>
@@ -764,6 +765,14 @@ export default function App() {
                 {accountOpen?'Hide account':'Sign in / Sign up'} <small>Optional</small>
               </button>}
         </div>
+        <button className="room-tv-install-toggle" type="button"
+          aria-expanded={tvInstallOpen} aria-controls="drop-block-firetv-install"
+          onClick={()=>setTvInstallOpen(v=>!v)}>
+          📺 Install on Fire Stick <span aria-hidden="true">{tvInstallOpen?'▴':'▾'}</span>
+        </button>
+        {tvInstallOpen&&<div id="drop-block-firetv-install" className="room-tv-install-home">
+          <TvPairHost room={null}/>
+        </div>}
         {accountOpen&&(!user||user.is_anonymous)&&<section className="panel room-entry-account" id="drop-block-account-panel">
           <div className="section-eyebrow">PLAYVOLT ACCOUNT · OPTIONAL</div>
           <h2>Save your rewards</h2>
