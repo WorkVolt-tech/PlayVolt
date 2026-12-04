@@ -1,0 +1,2 @@
+import React from 'react';import {getLanguage} from './i18n.js';import {translateClue} from './clueTranslation.js';
+export default function ClueText({value,className}){const shown=translateClue(value,getLanguage());return <><strong className={className}>{shown}</strong>{shown!==value&&<small className="clue-original" title={getLanguage()==='fr'?'Indice original':'Original clue'}>{getLanguage()==='fr'?'Original : ':'Original: '}{value}</small>}</>}
