@@ -19,6 +19,8 @@ export function TvPairHost({room}){
  tvConnect.searchParams.set('tv-connect','1');
  if(room?.code)tvConnect.searchParams.set('room',room.code);
  const downloadAddress=window.location.host+'/app';
+ // The registered Downloader number must always target the permanent live APK, never a preview URL.
+ const registrationTarget='https://playvolt-drop-and-block.pages.dev/firetv.apk';
  return <div className="tv-pair-host">
   <section className="tv-install-guide" aria-label="Install Drop and Block TV on Fire Stick">
    <div className="section-eyebrow">START HERE · FIRE STICK INSTALLATION</div>
@@ -39,8 +41,8 @@ export function TvPairHost({room}){
    {room?.host&&<div className="tv-install-owner-setup">
      <p><b>One-time setup for the host:</b> Register a free numeric code for the download link below on AFTVnews, then add the assigned number to this guide.</p>
      <button type="button" className="btn ghost" onClick={async()=>{
-       try{await navigator.clipboard.writeText(window.location.origin+'/app');}
-       catch{window.prompt('Copy the Downloader app URL',window.location.origin+'/app');}
+       try{await navigator.clipboard.writeText(registrationTarget);}
+       catch{window.prompt('Copy the Downloader APK URL',registrationTarget);}
      }}>Copy APK link for code registration</button>
      <a href="https://go.aftvnews.com/" target="_blank" rel="noreferrer">Register Downloader code</a>
    </div>}
