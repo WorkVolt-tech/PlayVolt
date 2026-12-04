@@ -350,6 +350,7 @@ export default function App() {
   const [showHistory,setShowHistory] = useState(false);
   const [menuOpen,setMenuOpen] = useState(false);
   const [roomTvOpen,setRoomTvOpen] = useState(false);
+  const [tvInstallOpen,setTvInstallOpen] = useState(false);
   const [matchDetailsOpen,setMatchDetailsOpen] = useState(false);
   const [syncStatus,setSyncStatus] = useState('connected');
   const [roomTransport,setRoomTransport] = useState('connecting');
@@ -764,6 +765,14 @@ export default function App() {
                 {accountOpen?'Hide account':'Sign in / Sign up'} <small>Optional</small>
               </button>}
         </div>
+        <button className="room-tv-install-toggle" type="button"
+          aria-expanded={tvInstallOpen} aria-controls="drop-block-firetv-install"
+          onClick={()=>setTvInstallOpen(v=>!v)}>
+          📺 Install on Fire Stick <span aria-hidden="true">{tvInstallOpen?'▴':'▾'}</span>
+        </button>
+        {tvInstallOpen&&<div id="drop-block-firetv-install" className="room-tv-install-home">
+          <TvPairHost room={null}/>
+        </div>}
         {accountOpen&&(!user||user.is_anonymous)&&<section className="panel room-entry-account" id="drop-block-account-panel">
           <div className="section-eyebrow">PLAYVOLT ACCOUNT · OPTIONAL</div>
           <h2>Save your rewards</h2>
