@@ -665,6 +665,7 @@ export default function App() {
               <button type="button" className="btn ghost" onClick={copyRoomCode}>Copy room code</button>
               <button type="button" className="btn secondary" onClick={shareRoom}>Invite friends</button>
             </div>}
+        <TvPairHost room={room}/>
         <div className="tv-launch">
           <span><b>TV Party Mode</b><small>Live read-only display on a TV or Fire Stick · Everyone plays on their phone.</small></span>
           <div className="tv-launch-actions">
@@ -672,7 +673,6 @@ export default function App() {
             <button type="button" className="btn ghost" onClick={copyTvUrl} disabled={!room.displayToken}>Copy TV link</button>
           </div>
         </div>
-        <TvPairHost room={room}/>
         {room.host&&['finished','lobby'].includes(room.status)&&
           <TvReplayControls room={room} onRefresh={()=>perform('get')}/>} 
           </div>
