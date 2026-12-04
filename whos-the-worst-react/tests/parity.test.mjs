@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 for (const [edition, legacy] of [['family','whos-the-worst'],['adult','whos-the-worst-adult']]) {
-  test(edition + ' original scripts preserved apart from explicit startup/session changes', () => {
+  test(edition + ' original game engine preserved apart from startup/session and six display functions', () => {
     const html = read('../../' + legacy + '/index.html');
     const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m => !/\bsrc=/.test(m[1])).map(m => m[2]);
     assert.equal(scripts.length, 4);
@@ -23,7 +23,8 @@ for (const [edition, legacy] of [['family','whos-the-worst'],['adult','whos-the-
   test(edition + ' React screens retain original DOM IDs', () => {
     const html = read('../../' + legacy + '/index.html').match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)[1].replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
     const react = read('../src/' + edition + '/Game.jsx');
+    const shared = read('../src/reactViews.jsx');
     const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
-    for (const id of ids) assert.ok(react.includes('id={' + JSON.stringify(id) + '}'), 'Missing ' + id);
+    for (const id of ids) assert.ok(react.includes('id={' + JSON.stringify(id) + '}') || shared.includes('id=' + JSON.stringify(id)), 'Missing ' + id);
   });
 }
