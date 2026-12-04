@@ -1,0 +1,32 @@
+begin;
+do $$
+declare s jsonb;c text; t text:=repeat('a',64); ids uuid[]:='{}'; i int; gid uuid; denied boolean; timings jsonb:='{"role":15,"clue":75,"review":25,"discussion":120,"vote":45,"guess":40}';
+begin
+ s:=public.bluff_room_action('create','',t,'{"name":"Host test"}');c:=s->>'code';ids:=array_append(ids,(s->>'me')::uuid);
+ for i in 2..5 loop s:=public.bluff_room_action('join',c,repeat(i::text,64),jsonb_build_object('name','Guest '||i));ids:=array_append(ids,(s->>'me')::uuid);end loop;
+ denied:=false;begin perform public.bluff_room_action('host_lock',c,repeat('2',64),'{"locked":true}');exception when others then denied:=sqlerrm='Host only';end;if not denied then raise exception 'Nonhost lock allowed';end if;
+ s:=public.bluff_room_action('host_lock',c,t,'{"locked":true}');if s->>'locked'<>'true' then raise exception 'Lock not set';end if;
+ denied:=false;begin perform public.bluff_room_action('join',c,repeat('6',64),'{"name":"Blocked"}');exception when others then denied:=sqlerrm='Room is locked by the host';end;if not denied then raise exception 'Lock bypass';end if;
+ perform public.bluff_room_action('state',c,repeat('2',64));
+ perform public.bluff_room_action('host_mute',c,t,jsonb_build_object('target',ids[2],'muted',true));
+ s:=public.playvolt_chat('bluff',c,repeat('2',64),'list');if s->>'canSend'<>'false' then raise exception 'Muted chat allowed';end if;
+ denied:=false;begin perform public.playvolt_chat('bluff',c,repeat('2',64),'send',jsonb_build_object('body','hello','nonce',gen_random_uuid(),'phase','lobby','matchId',null));exception when others then denied:=true;end;if not denied then raise exception 'Muted send accepted';end if;
+ perform public.bluff_room_action('host_mute',c,t,jsonb_build_object('target',ids[2],'muted',false));
+ s:=public.playvolt_chat('bluff',c,repeat('2',64),'list');if s->>'canSend'<>'true' then raise exception 'Unmute failed';end if;
+ s:=public.bluff_room_action('host_timers',c,t,jsonb_build_object('timers',timings));if s->'settings'->'timers'<>timings then raise exception 'Timer not stored';end if;
+ denied:=false;begin perform public.bluff_room_action('host_timers',c,t,jsonb_build_object('timers',timings||'{"clue":1}'::jsonb));exception when others then denied:=true;end;if not denied then raise exception 'Invalid timer accepted';end if;
+ s:=public.bluff_room_action('settings',c,t,'{"chaos":false}');if s->'settings'->'timers'<>timings then raise exception 'Settings reset timers';end if;
+ perform public.bluff_room_action('host_kick',c,t,jsonb_build_object('target',ids[5]));
+ denied:=false;begin perform public.bluff_room_action('state',c,repeat('5',64));exception when others then denied:=sqlerrm='Removed by host';end;if not denied then raise exception 'Kicked seat still active';end if;
+ s:=public.bluff_room_action('host_transfer',c,t,jsonb_build_object('target',ids[2]));if s->>'host'<>'false' then raise exception 'Transfer failed';end if;
+ s:=public.bluff_room_action('state',c,repeat('2',64));if s->>'host'<>'true' then raise exception 'New host missing';end if;
+ denied:=false;begin perform public.bluff_room_action('host_lock',c,t,'{"locked":false}');exception when others then denied:=sqlerrm='Host only';end;if not denied then raise exception 'Old host retained power';end if;
+ s:=public.bluff_room_action('start',c,repeat('2',64),'{"chaosV2":true}');gid:=(s->>'gameId')::uuid;
+ if (s->>'deadline')::timestamptz-clock_timestamp() not between interval '12 seconds' and interval '15 seconds' then raise exception 'Role timer wrong';end if;
+ update bluff_private.bluff_games set deadline=clock_timestamp()-interval '1 second' where id=gid;
+ perform bluff_private.bluff_tick(gid);
+ if (select deadline-clock_timestamp() from bluff_private.bluff_games where id=gid) not between interval '71 seconds' and interval '75 seconds' then raise exception 'Clue timer wrong';end if;
+ denied:=false;begin perform public.bluff_room_action('host_kick',c,repeat('2',64),jsonb_build_object('target',ids[3]));exception when others then denied:=sqlerrm='Active players can only be removed between rounds';end;if not denied then raise exception 'Mid-round active kick accepted';end if;
+ denied:=false;begin perform public.bluff_room_action('host_timers',c,repeat('2',64),jsonb_build_object('timers',timings));exception when others then denied:=true;end;if not denied then raise exception 'Midround timer change accepted';end if;
+end $$;
+rollback;
