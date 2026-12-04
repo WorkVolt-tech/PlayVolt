@@ -48,3 +48,6 @@ The online host can open a compact host-only panel to mute/unmute individual roo
 
 ## Always-visible online room tools
 The sticky, safe-area-aware room toolbar keeps Chat visible for every online seat and Host controls/TV visible for the current host throughout the match. Chat opens as a compact dialog, with an explicit Open/Locked/Muted/Read only/Cleared indicator. Existing server phase policy and message cleanup are unchanged: messaging is allowed in lobby and discussion only; other phases explain the restriction instead of hiding the chat tool. Practice and TV remain read-only/no room chat. The hub route now targets the dedicated Bluff Pages app rather than the legacy HTML game; this route takes effect after approved main deployment.
+
+## Start-game troubleshooting
+Online starts require four active non-spectator players; practice with bots is the single-device alternative. Start requests now display a dedicated pending state and a persistent rejection message rather than losing errors on successful background polling. Players can explicitly choose guest entry even while account restoration is pending. CI includes actual Chrome start-button smoke tests for each online mode (isolated mocked API) and local practice mode. Live RPC integration is tested separately using rolled-back test rooms.

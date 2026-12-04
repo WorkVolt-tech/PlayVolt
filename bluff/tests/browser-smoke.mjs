@@ -14,7 +14,7 @@ try{
   const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
   const page=await context.newPage(), errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error('PAGEERROR',mode,e.stack)});
-  let phase='lobby',settings={},started=0;
+  let phase='lobby',settings={},started=0,rejected=false;
   const players=Array.from({length:4},(_,i)=>({id:'p'+i,name:'Player '+i,emoji:'🎭',spectator:false,departed:false,host:i===0,total:0}));
   const snapshot=()=>({code:'AABBCCDD',me:'p0',host:true,registered:false,settings:{...settings,chaosV2:true},phase,players,gameId:phase==='lobby'?null:'test-round',own:phase==='lobby'?null:{role:'crewmate',word:'Piano',objective:mode==='Chaos'?'Cast your vote and receive no votes':null},serverNow:new Date().toISOString(),deadline:phase==='lobby'?null:new Date(Date.now()+60000).toISOString(),chaos:mode==='Chaos'&&phase!=='lobby'?'quick_debate':null,clues:[],results:[],count:0,required:4});
   await page.route('**/rest/v1/rpc/**',async route=>{
@@ -25,16 +25,17 @@ try{
    else if(name==='playvolt_chat')data={enabled:phase==='lobby',canSend:phase==='lobby',messages:[]};
    else if(name==='bluff_room_action'){
     if(p.action==='create')settings=p.payload.settings;
-    if(p.action==='start'){started++;assert.equal(settings.chaos,mode==='Chaos');assert.equal(settings.roles,mode!=='Classic');phase='role';}
+    if(p.action==='start'){if(mode==='Classic'&&!rejected){rejected=true;await route.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"message":"Test start rejection"}'});return;}started++;assert.equal(settings.chaos,mode==='Chaos');assert.equal(settings.roles,mode!=='Classic');phase='role';}
     data=snapshot();
    }
    await route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
   });
   await page.goto(url);
   await page.locator('#online-name').fill('Test host');
-  await page.getByRole('button',{name:new RegExp('^'+mode+'\\b')}).click();
+  await page.locator('.modes button').filter({has:page.getByText(mode,{exact:true})}).click();
   await page.getByRole('button',{name:'Create online room',exact:true}).click();
   await page.getByRole('button',{name:'Start game',exact:true}).click({timeout:10000});
+  if(mode==='Classic'){await page.getByText('Could not start: Test start rejection',{exact:true}).waitFor({timeout:10000});await page.waitForTimeout(2200);assert.equal(await page.getByText('Could not start: Test start rejection',{exact:true}).isVisible(),true);await page.getByRole('button',{name:'Start game',exact:true}).click({timeout:10000});}
   await page.getByRole('heading',{name:'Your secret role',exact:true}).waitFor({timeout:10000});
   assert.equal(started,1);assert.deepEqual(errors,[]);
   console.log('PASS online click and role screen',mode);
@@ -46,7 +47,7 @@ try{
   await p.goto(url);
   await p.getByRole('button',{name:'Practice with bots',exact:true}).click();
   await p.locator('#name').fill('Practice host');
-  await p.getByRole('button',{name:new RegExp('^'+mode+'\\b')}).click();
+  await p.locator('.modes button').filter({has:p.getByText(mode,{exact:true})}).click();
   await p.getByRole('button',{name:'Create demo room',exact:true}).click();
   await p.getByRole('button',{name:/^Start game · /}).click();
   await p.getByRole('heading',{name:'Your secret role',exact:true}).waitFor({timeout:10000});
