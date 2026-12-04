@@ -11,12 +11,12 @@ try{
  for(let i=0;i<40;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,250))}
  browser=await chromium.launch({channel:'chrome',headless:true});
  for(const mode of modes){
-  const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+  const context=await browser.newContext({serviceWorkers:'block',locale:'en-CA',viewport:{width:390,height:844}});
   const page=await context.newPage(), errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error('PAGEERROR',mode,e.stack)});
   let phase='lobby',settings={},started=0,rejected=false;
   const players=Array.from({length:4},(_,i)=>({id:'p'+i,name:'Player '+i,emoji:'🎭',spectator:false,departed:false,host:i===0,total:0}));
-  const snapshot=()=>({code:'AABBCCDD',me:'p0',host:true,registered:false,settings:{...settings,chaosV2:true},phase,players,gameId:phase==='lobby'?null:'test-round',own:phase==='lobby'?null:{role:'crewmate',word:'Piano',objective:mode==='Chaos'?'Cast your vote and receive no votes':null},serverNow:new Date().toISOString(),deadline:phase==='lobby'?null:new Date(Date.now()+60000).toISOString(),chaos:mode==='Chaos'&&phase!=='lobby'?'quick_debate':null,clues:[],results:[],count:0,required:4});
+  const snapshot=()=>({code:'AABBCCDD',me:'p0',host:true,registered:false,settings:{...settings,chaosV2:true},phase,players,gameId:phase==='lobby'?null:'test-round',own:phase==='lobby'?null:{role:'crewmate',word:'Chair',objective:mode==='Chaos'?'Cast your vote and receive no votes':null},serverNow:new Date().toISOString(),deadline:phase==='lobby'?null:new Date(Date.now()+60000).toISOString(),chaos:mode==='Chaos'&&phase!=='lobby'?'quick_debate':null,clues:[],results:[],count:0,required:4});
   await page.route('**/rest/v1/rpc/**',async route=>{
    const request=route.request(),name=request.url().split('/').pop(),p=request.postDataJSON()||{};
    if(request.method()==='OPTIONS'){await route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST,OPTIONS'}});return;}
@@ -37,10 +37,25 @@ try{
   await page.getByRole('button',{name:'Start game',exact:true}).click({timeout:10000});
   if(mode==='Classic'){await page.getByText('Could not start: Test start rejection',{exact:true}).waitFor({timeout:10000});await page.waitForTimeout(2200);assert.equal(await page.getByText('Could not start: Test start rejection',{exact:true}).isVisible(),true);await page.getByRole('button',{name:'Start game',exact:true}).click({timeout:10000});}
   await page.getByRole('heading',{name:'Your secret role',exact:true}).waitFor({timeout:10000});
+  if(mode==='Classic'){
+   await page.locator('.rolecard h1').filter({hasText:'Chair'}).waitFor();
+   await page.getByRole('button',{name:'Français',exact:true}).click();
+   await page.getByRole('heading',{name:'Ton rôle secret',exact:true}).waitFor({timeout:10000});
+   await page.locator('.rolecard h1').filter({hasText:'Chaise'}).waitFor();
+   assert.equal(await page.locator('html').getAttribute('lang'),'fr');
+   assert.equal(await page.evaluate(()=>localStorage.getItem('playvolt_bluff_language_v1')),'fr');
+   await page.reload();
+   await page.getByRole('heading',{name:'Ton rôle secret',exact:true}).waitFor({timeout:10000});
+   await page.locator('.rolecard h1').filter({hasText:'Chaise'}).waitFor();
+   await page.getByRole('button',{name:'English',exact:true}).click();
+   await page.getByRole('heading',{name:'Your secret role',exact:true}).waitFor({timeout:10000});
+   await page.locator('.rolecard h1').filter({hasText:'Chair'}).waitFor();
+   console.log('PASS same assigned word in both languages; preference survives refresh');
+  }
   assert.equal(started,1);assert.deepEqual(errors,[]);
   console.log('PASS online click and role screen',mode);
   await context.close();
-  const practice=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+  const practice=await browser.newContext({serviceWorkers:'block',locale:'en-CA',viewport:{width:390,height:844}});
   const p=await practice.newPage(),practiceErrors=[];
   p.on('pageerror',e=>{practiceErrors.push(e.message);console.error('PAGEERROR practice',mode,e.stack)});
   await p.route('**/rest/v1/rpc/**',r=>r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"registered":false,"styles":[],"trophies":[]}'}));
