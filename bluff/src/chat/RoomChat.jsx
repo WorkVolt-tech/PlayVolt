@@ -1,0 +1,26 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {lastMessageId,newMessages} from './chatLogic.js';
+import './roomChat.css';
+// Transport and phase policy are supplied by the game, so the UI can be reused.
+export default function RoomChat({transport,phase,matchId,enabled,canSend=true}){
+ const [open,setOpen]=useState(phase==='discussion'),[messages,setMessages]=useState([]),[draft,setDraft]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[serverOpen,setServerOpen]=useState(false),[serverSend,setServerSend]=useState(false),[seen,setSeen]=useState(null);
+ const scroll=useRef(null),nearBottom=useRef(true),epoch=useRef(0),pending=useRef(null),sending=useRef(false),api=useRef(transport),request=useRef(0),accepted=useRef(0);
+ api.current=transport;
+ function accept(result,seq){if(seq<accepted.current)return;accepted.current=seq;setServerOpen(result.enabled);setServerSend(result.canSend);setMessages(result.messages||[]);setError('')}
+ useEffect(()=>{
+  const id=++epoch.current;let live=true,timer;setServerOpen(false);setServerSend(false);setDraft('');setError('');setBusy(false);sending.current=false;pending.current=null;setOpen(phase==='discussion');
+  if(!enabled){setMessages([]);return()=>{epoch.current++}}
+  async function poll(){if(!live)return;const seq=++request.current;try{const result=await api.current('list',{});if(live&&epoch.current===id)accept(result,seq)}catch(e){if(live&&epoch.current===id&&seq>=accepted.current)setError(e.message||'Chat connection lost')}finally{if(live)timer=setTimeout(poll,2000)}}
+  poll();return()=>{live=false;epoch.current++;clearTimeout(timer)};
+ },[enabled,phase,matchId]);
+ useEffect(()=>{if(!enabled)return;if(seen===null||open)setSeen(lastMessageId(messages));},[messages,open,enabled,seen]);
+ useEffect(()=>{if(open&&nearBottom.current&&scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight},[messages,open]);
+ async function send(e){e.preventDefault();const body=draft.trim();if(!enabled||!serverOpen||!serverSend||!canSend||!body||sending.current)return;const id=epoch.current;const nonce=pending.current?.body===body?pending.current.nonce:crypto.randomUUID();pending.current={body,nonce};sending.current=true;setBusy(true);setError('');
+  const seq=++request.current;try{const result=await api.current('send',{body,nonce,phase,matchId:matchId||null});if(epoch.current===id){accept(result,seq);setDraft('');pending.current=null;nearBottom.current=true;}}
+  catch(e){if(epoch.current===id)setError(e.message||'Message not sent. Try again.')}
+  finally{if(epoch.current===id){sending.current=false;setBusy(false)}}
+ }
+ if(!enabled)return <div className="room-chat-locked">🔒 Room chat opens during discussion.</div>;
+ const unread=open?0:newMessages(messages,seen);
+ return <section className="panel room-chat"><button type="button" className="room-chat-header" aria-expanded={open} onClick={()=>{nearBottom.current=true;setOpen(v=>!v)}}><span>💬 Room chat {unread>0&&<b className="chat-unread">{unread}</b>}</span><span>{open?'−':'+'}</span></button>{open&&<><div className="chat-log" ref={scroll} onScroll={e=>{const el=e.currentTarget;nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<60}} role="log" aria-label="Room messages" tabIndex={0}>{messages.length===0?<p className="notice">{serverOpen?'No messages yet. Say hello!':'Connecting to chat…'}</p>:messages.map(m=><div key={m.id} className={'chat-message '+(m.own?'own':'')}><div className="chat-meta"><span>{m.avatar} {m.own?'You':m.sender}</span><time dateTime={m.createdAt}>{new Date(m.createdAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time></div><p>{m.body}</p></div>)}</div>{error&&<p className="chat-error" role="alert">{error}</p>}{canSend&&serverSend?<form onSubmit={send} className="chat-compose"><label className="chat-sr" htmlFor="room-message">Message</label><textarea id="room-message" rows={2} maxLength={400} value={draft} placeholder="Write a message…" disabled={busy||!serverOpen} onChange={e=>setDraft(e.target.value)}/><div className="chat-compose-footer"><small>{draft.length}/400</small><button className="button" disabled={busy||!draft.trim()||!serverOpen}>{busy?'Sending…':'Send'}</button></div></form>:<p className="notice">{!canSend?'Spectator chat is read-only during discussion.':'Chat is connecting or currently unavailable.'}</p>}<small className="notice">Room members only. Keep the secret word and private clues to yourself.</small></>}</section>;
+}

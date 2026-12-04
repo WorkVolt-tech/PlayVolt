@@ -30,3 +30,6 @@ export async function tvAction(action,{token='',code='',seat=null}={}){
 }
 
 export async function rewards(action='get',appearance={},registered=false){return rpc('bluff_rewards',{action,appearance},registered)}
+
+// Shared PlayVolt messaging endpoint; the game key is a server-dispatched namespace.
+export async function chatAction(gameKey,action,seat,payload={}){return rpc('playvolt_chat',{game_key:gameKey,room_code:seat.code,seat_token:seat.token,action,payload},!!seat.registered)}
