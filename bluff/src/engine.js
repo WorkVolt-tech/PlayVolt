@@ -1,3 +1,4 @@
+import {matchesAnswer} from './frenchWords.js';
 import {WORD_DATA,ACTIVE_CHAOS_EVENTS,OBJECTIVES,CLUES} from './data.js';
 export const PHASES=['role','clue1','review','clue2','review2','discussion','vote','reveal'];
 export const DURATIONS={role:10,clue1:60,review:20,clue2:60,review2:20,discussion:90,vote:30};
@@ -27,7 +28,7 @@ export const PEEK_WINDOW_SECONDS=12;
 export function canPeek(match,viewer,clue,phase,remaining,peek){const round=phase==='review'?1:phase==='review2'?2:null;return !!round&&match.roles[viewer]?.role==='imposter'&&!peek&&remaining>0&&remaining<=PEEK_WINDOW_SECONDS&&clue.id!==viewer&&clue.round===round&&match.clues.some(c=>c.id===clue.id&&c.round===clue.round);}
 export function requestPeek(match,viewer,clue,phase,remaining,peek,now){return canPeek(match,viewer,clue,phase,remaining,peek)?{id:clue.id,round:clue.round,readyAt:now+REVEAL_SECONDS*1000}:peek;}
 export function canSeeClue(match,viewer,clue,peek,now){return match.roles[viewer]?.role!=='imposter'||clue.id===viewer||!!(peek&&peek.id===clue.id&&peek.round===clue.round&&now>=peek.readyAt);}
-export function isCorrectGuess(word,guess){return typeof guess==='string'&&guess.trim().toLowerCase()===word.trim().toLowerCase();}
+export function isCorrectGuess(word,guess){return matchesAnswer(word,guess);}
 export function botWordGuess(match,id,r=Math.random){if(match.roles[id]?.role!=='imposter')return '';const clues=displayedClues(match).filter(c=>c.id!==id);const peek=clues.length?pick(clues,r):null;let candidates=WORD_DATA.map(w=>w.word);if(match.chaos?.type==='reveal_first_letter')candidates=candidates.filter(w=>w[0]===match.word[0]);const matches=peek?candidates.filter(w=>(CLUES[w]||[]).some(c=>c.toLowerCase()===peek.text.toLowerCase())):[];return pick(matches.length?matches:candidates,r)||'';}
 export const SOLE_ACCUSER_BONUS=2;
 export function phaseDuration(match,phase){return phase==='discussion'&&match?.chaos?.type==='quick_debate'?45:DURATIONS[phase];}
