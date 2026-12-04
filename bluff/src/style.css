@@ -92,3 +92,5 @@ details{border-top:1px dashed #35535f}
 
 /* Detective information is only rendered on the authorized player's device. */
 .detective-investigation{border-color:#609aa7;gap:12px}.detective-investigation h3{gap:8px}.detective-investigation p{font-size:14px;line-height:1.45}.detective-targets{display:grid;gap:6px}.detective-targets .vote{min-height:44px;padding:8px 10px}.detective-verdict{display:flex;align-items:center;gap:12px;padding:14px;min-width:0;border:1px solid #5f9d84;background:#193a30}.detective-verdict.is-imposter{border-color:#c75f79;background:#39202c}.detective-verdict>span{font-size:36px}.detective-verdict>div{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}.detective-verdict b{color:#a8f5be;letter-spacing:1px}.detective-verdict.is-imposter b{color:#ff9db2}
+
+.clue-feedback{border:1px solid #c75f79;background:#39202c;color:#ffd1db;border-radius:8px;padding:10px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
