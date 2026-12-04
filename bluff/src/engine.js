@@ -1,4 +1,4 @@
-import {WORD_DATA,CHAOS_EVENTS,OBJECTIVES,CLUES} from './data.js';
+import {WORD_DATA,ACTIVE_CHAOS_EVENTS,OBJECTIVES,CLUES} from './data.js';
 export const PHASES=['role','clue1','review','clue2','review2','discussion','vote','reveal'];
 export const DURATIONS={role:10,clue1:60,review:20,clue2:60,review2:20,discussion:90,vote:30};
 const pick=(a,r)=>a[Math.floor(r()*a.length)];
@@ -7,9 +7,11 @@ export function createMatch(players,settings,r=Math.random){
  const active=players.filter(p=>!p.spectator);
  if(active.length<4||active.length>10)throw Error('Need 4–10 active players');
  const word=pick(WORD_DATA,r),ordered=shuffle(active,r),n=settings.roles&&active.length>=7&&r()>.5?2:1;
- const roles=Object.fromEntries(ordered.map((p,i)=>{let role='crewmate',shown=word.word;if(i<n){role='imposter';shown=null;}else if(settings.roles&&settings.variants&&i===n&&r()>.6){role='confused';shown=pick(word.variants,r);}else if(settings.roles&&i===n+1&&r()>.7)role='detective';return [p.id,{role,word:shown,objective:settings.objectives&&r()>.5?pick(OBJECTIVES,r):null}];}));
- const chaos=settings.chaos&&r()>.4?pick(CHAOS_EVENTS,r):null;
- return {word:word.word,wordAssist:settings.wordAssist!==false,roles,chaos,muted:chaos?.type==='mute_player'?pick(active,r).id:null,clues:[],votes:{}};
+ const roles=Object.fromEntries(ordered.map((p,i)=>{let role='crewmate',shown=word.word;if(i<n){role='imposter';shown=null;}else if(settings.roles&&settings.variants&&i===n&&r()>.6){role='confused';shown=pick(word.variants,r);}else if(settings.roles&&i===n+1&&r()>.7)role='detective';return [p.id,{role,word:shown,objective:null}];}));
+ const chaos=settings.chaos?pick(ACTIVE_CHAOS_EVENTS,r):null;
+ const muted=chaos?.type==='mute_player'?pick(active,r).id:null;
+ if(settings.objectives)for(const [id,role] of Object.entries(roles))role.objective=pick(OBJECTIVES.filter(m=>id!==muted||m.type!=='field_agent'),r);
+ return {word:word.word,wordAssist:settings.wordAssist!==false,roles,chaos,muted,clues:[],votes:{}};
 }
 export function botClue(match,p,i,round){const role=match.roles[p.id];if(role.role==='imposter')return ['interesting','unusual','classic','special','familiar'][(i+round)%5];if(role.role==='confused')return ['similar','different','related','common','unusual'][(i+round)%5];if(match.chaos?.type==='everyone_lies')return ['opposite','unlikely','strange','unexpected','different'][(i+round)%5];const a=CLUES[match.word]||['object','place','idea'];return a[(i+(round-1)*2)%a.length];}
 export function addClue(match,id,round,text){if(!match.roles[id]||match.muted===id||!text.trim()||text.trim().length>80||match.clues.some(c=>c.id===id&&c.round===round))return match;return {...match,clues:[...match.clues,{id,round,text:text.trim()}]};}
@@ -28,7 +30,9 @@ export function canSeeClue(match,viewer,clue,peek,now){return match.roles[viewer
 export function isCorrectGuess(word,guess){return typeof guess==='string'&&guess.trim().toLowerCase()===word.trim().toLowerCase();}
 export function botWordGuess(match,id,r=Math.random){if(match.roles[id]?.role!=='imposter')return '';const clues=displayedClues(match).filter(c=>c.id!==id);const peek=clues.length?pick(clues,r):null;let candidates=WORD_DATA.map(w=>w.word);if(match.chaos?.type==='reveal_first_letter')candidates=candidates.filter(w=>w[0]===match.word[0]);const matches=peek?candidates.filter(w=>(CLUES[w]||[]).some(c=>c.toLowerCase()===peek.text.toLowerCase())):[];return pick(matches.length?matches:candidates,r)||'';}
 export const SOLE_ACCUSER_BONUS=2;
-export function scoreBreakdown(match,guesses={}){const roles=Object.entries(match.roles);const crew=roles.filter(([,role])=>role.role!=='imposter');const validVote=id=>{const target=match.votes[id];return target!==id&&Object.hasOwn(match.roles,target)?match.roles[target]:null;};const correct=crew.filter(([id])=>validVote(id)?.role==='imposter').length;const fooled=crew.filter(([id])=>{const target=validVote(id);return target&&target.role!=='imposter';}).length;return Object.fromEntries(roles.map(([id,role])=>{const imp=role.role==='imposter';const base=imp?fooled:(validVote(id)?.role==='imposter'?1:0);const bonus=imp?(isCorrectGuess(match.word,guesses[id])?1:0):(base===1&&correct===1?SOLE_ACCUSER_BONUS:0);return [id,{base,bonus,total:base+bonus,eligible:crew.length}];}));}
+export function phaseDuration(match,phase){return phase==='discussion'&&match?.chaos?.type==='quick_debate'?45:DURATIONS[phase];}
+export function missionPoints(match,id){const objective=match.roles[id]?.objective?.type,target=match.votes[id];if(!target||target===id||!Object.hasOwn(match.roles,target))return 0;const received=Object.entries(match.votes).filter(([v,t])=>v!==id&&Object.hasOwn(match.roles,v)&&t===id).length;if(objective==='ghost')return received===0?1:0;if(objective==='decoy')return received>0?1:0;if(objective==='field_agent')return [1,2].every(round=>match.clues?.some(c=>c.id===id&&c.round===round))?1:0;return 0;}
+export function scoreBreakdown(match,guesses={}){const roles=Object.entries(match.roles);const crew=roles.filter(([,role])=>role.role!=='imposter');const validVote=id=>{const target=match.votes[id];return target!==id&&Object.hasOwn(match.roles,target)?match.roles[target]:null;};const correct=crew.filter(([id])=>validVote(id)?.role==='imposter').length;const fooled=crew.filter(([id])=>{const target=validVote(id);return target&&target.role!=='imposter';}).length;return Object.fromEntries(roles.map(([id,role])=>{const imp=role.role==='imposter';const base=imp?fooled:(validVote(id)?.role==='imposter'?1:0);const bonus=imp?(isCorrectGuess(match.word,guesses[id])?1:0):(base===1&&correct===1?SOLE_ACCUSER_BONUS:0);const mission=missionPoints(match,id);return [id,{base,bonus,mission,total:base+bonus+mission,eligible:crew.length}];}));}
 export function roundPoints(match,guesses={}){return Object.fromEntries(Object.entries(scoreBreakdown(match,guesses)).map(([id,s])=>[id,s.total]));}
 export function addRoundPoints(totals,points){const next={...totals};for(const [id,p] of Object.entries(points))next[id]=(next[id]||0)+p;return next;}
 
