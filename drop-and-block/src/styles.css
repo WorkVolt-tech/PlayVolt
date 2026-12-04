@@ -2128,6 +2128,14 @@ img,video,canvas,svg{max-width:100%}
   overflow-wrap:anywhere;word-break:break-word;line-height:1.5;
 }
 .tv-install-download-address a{align-self:flex-start;color:#9ee7ff;text-underline-offset:3px;font-size:12px;font-weight:800}
+.tv-install-download-address small{color:#b9cdec;font-size:11px;line-height:1.4}
+.tv-install-owner-setup{
+  margin:12px 0 2px;padding:11px;border:1px solid #95accc65;
+  border-radius:10px;background:#111d34;
+}
+.tv-install-owner-setup p{margin:0 0 10px}
+.tv-install-owner-setup .btn{min-height:44px;margin:0 8px 8px 0}
+.tv-install-owner-setup a{display:inline-block;font-size:12px;color:#ffe3a3;text-underline-offset:3px}
 .tv-install-guide .tv-install-code-note{margin-bottom:0;color:#c7d5eb;font-size:11px}
 .tv-connect-guide{display:grid;gap:12px;padding:13px 0 4px}
 .tv-connect-guide>div:first-child>strong{font-size:16px;color:#ddf5ed}
