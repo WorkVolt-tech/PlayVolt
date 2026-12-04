@@ -27,15 +27,23 @@ export function TvPairHost({room}){
    <ol>
     <li>On your Fire Stick, search for and install <b>Downloader by AFTVnews</b> (the orange app).</li>
     <li>If your Fire Stick asks for permission, enable <b>Install unknown apps → Downloader</b> under Developer Options. If Developer Options is hidden, open <b>Settings → My Fire TV → About</b> and select your device name seven times.</li>
-    <li>Open Downloader, enter the address shown below and select <b>Go</b>. Then choose <b>Install</b>.</li>
+    <li>Open Downloader, enter the <b>Drop &amp; Block numeric code</b> (once registered) and select <b>Go</b>, then <b>Install</b>. Until then, the short app address below works.</li>
     <li>Open <b>Drop &amp; Block TV</b> from your apps. Use your room code and the temporary TV pairing code below to connect.</li>
    </ol>
    <div className="tv-install-download-address">
-    <span>Type this into Downloader</span>
-    <strong>{downloadAddress}</strong>
-    <a href="/app" target="_blank" rel="noreferrer">Direct APK download</a>
+    <span>Drop &amp; Block Downloader code</span>
+    <strong>Not registered yet</strong>
+    <small>Once registered, the numeric code will appear here, just like Pin &amp; Spin.</small>
    </div>
-   <p className="tv-install-code-note">A separate numeric Downloader code has not been registered for Drop &amp; Block yet. This short <b>/app</b> link works until its code is available; the Pin &amp; Spin Downloader code installs a different app.</p>
+   <p className="tv-install-code-note">For now, use <b>{downloadAddress}</b> in Downloader. This shortcut directly downloads the TV app. The Pin &amp; Spin code <b>7035674</b> installs a different app.</p>
+   {room?.host&&<div className="tv-install-owner-setup">
+     <p><b>One-time setup for the host:</b> Register a free numeric code for the download link below on AFTVnews, then add the assigned number to this guide.</p>
+     <button type="button" className="btn ghost" onClick={async()=>{
+       try{await navigator.clipboard.writeText(window.location.origin+'/app');}
+       catch{window.prompt('Copy the Downloader app URL',window.location.origin+'/app');}
+     }}>Copy APK link for code registration</button>
+     <a href="https://go.aftvnews.com/" target="_blank" rel="noreferrer">Register Downloader code</a>
+   </div>}
   </section>
   <section className="tv-connect-guide" aria-label="Connect your Fire TV to this room">
    <div>
