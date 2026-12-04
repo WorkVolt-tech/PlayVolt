@@ -28,7 +28,7 @@ export function TvPairPage(){
    <div className="tv-logo">DROP <em>&</em> BLOCK <small>BY PLAYVOLT</small></div>
    <div className="section-eyebrow">FIRE TV · SMART TV · BIG SCREEN</div>
    <h1>Connect your TV</h1>
-   <p>Your TV is a <strong>read-only spectator</strong>. Players continue making moves on their phones.</p>
+   <p>Enter the codes shown under Connect TV on the host’s phone.</p>
    <form onSubmit={submit} className="tv-pair-form">
     <label htmlFor="tv-room">Room code (6 characters)</label>
     <input id="tv-room" value={code} autoCapitalize="characters" maxLength="6"
@@ -46,15 +46,6 @@ export function TvPairPage(){
     </button>
    </form>
    {error&&<div className="notification" role="alert">{error}</div>}
-   <div className="tv-pair-help">
-    <strong>How to get the code</strong>
-    <p>On the host's phone: open the online room → <b>TV Party Mode</b> → <b>Pair Fire Stick / TV</b>.
-      Type the room code and the new 10-character code here. The code expires after 10 minutes and can be used once.</p>
-    <p>Local same-device demos do not stream to another device. Create an online room for a separate TV or Fire Stick.</p>
-   </div>
-   <p className="tv-pair-install">To install the TV app on a compatible Fire Stick, open <b>Downloader by AFTVnews</b> and enter <b>{window.location.host}/app</b>, then choose Install.
-    There is no verified numeric Downloader code for Drop &amp; Block yet. <a href="/app">Direct APK download</a>.
-    Newer Vega OS Fire Sticks cannot install Android APKs.</p>
    <a className="tv-pair-home" href="/">← Back to Drop &amp; Block</a>
   </div>
   <VersionAlert autoUpdate/>
