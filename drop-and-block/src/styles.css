@@ -2097,3 +2097,45 @@ img,video,canvas,svg{max-width:100%}
 @media(prefers-reduced-motion:reduce){
   .room-entry-tabs button{transition:none}
 }
+
+
+/* Fire Stick setup first: show the actual Downloader installation flow
+   before asking the host to generate a TV pairing code. */
+.tv-install-guide{
+  min-width:0;padding:15px;border:1px solid #f4c77ca8;border-radius:15px;
+  background:linear-gradient(125deg,#352c37,#202745 65%,#173e44);
+  box-shadow:inset 0 1px 0 #fff3c332;
+}
+.tv-install-guide h3{margin:7px 0;font-size:clamp(16px,2.5vw,21px);color:#ffe7aa}
+.tv-install-guide p{margin:9px 0 12px}
+.tv-install-guide ol{
+  margin:12px 0 16px;padding:0 0 0 24px;
+  display:grid;gap:11px;
+}
+.tv-install-guide li{padding-left:4px;color:#e8f2ff;font-size:12px;line-height:1.65}
+.tv-install-guide li::marker{color:#ffe08e;font-weight:900}
+.tv-install-download-address{
+  display:flex;flex-direction:column;gap:5px;
+  background:#0e1b34;border:1px solid #8babe0;
+  padding:11px 13px;border-radius:11px;
+}
+.tv-install-download-address span{
+  text-transform:uppercase;letter-spacing:.07em;color:#c7d5f2;
+  font-size:10px;font-weight:900;
+}
+.tv-install-download-address strong{
+  font-size:clamp(12px,2.1vw,17px);color:#ffdf97;
+  overflow-wrap:anywhere;word-break:break-word;line-height:1.5;
+}
+.tv-install-download-address a{align-self:flex-start;color:#9ee7ff;text-underline-offset:3px;font-size:12px;font-weight:800}
+.tv-install-guide .tv-install-code-note{margin-bottom:0;color:#c7d5eb;font-size:11px}
+.tv-connect-guide{display:grid;gap:12px;padding:13px 0 4px}
+.tv-connect-guide>div:first-child>strong{font-size:16px;color:#ddf5ed}
+.tv-connect-guide .tv-pair-actions{gap:9px}
+@media(max-width:700px){
+  .tv-pair-host{padding:10px}
+  .tv-install-guide{padding:12px}
+  .tv-install-download-address{padding:10px}
+  .tv-install-guide ol{gap:9px}
+  .tv-connect-guide .tv-pair-actions .btn{flex:1 1 145px;min-height:44px}
+}
