@@ -2,9 +2,9 @@ name: Bluff checks
 on:
   push:
     branches: [main, bluff-react-v2]
-    paths: ['bluff/**','build-hub.sh','.github/workflows/bluff-checks.yml']
+    paths: ['bluff/**','index.html','_redirects','build-hub.sh','.github/workflows/bluff-checks.yml']
   pull_request:
-    paths: ['bluff/**','build-hub.sh','.github/workflows/bluff-checks.yml']
+    paths: ['bluff/**','index.html','_redirects','build-hub.sh','.github/workflows/bluff-checks.yml']
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -21,6 +21,17 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Verify hub uses dedicated Bluff deployment
+        working-directory: .
+        run: |
+          sh build-hub.sh
+          test ! -e bluff/bluff.html
+          test ! -e hub-dist/bluff
+          grep -F "bluff:     'https://playvolt-bluff.pages.dev/'" hub-dist/index.html
+          grep -Fx '/bluff/bluff.html https://playvolt-bluff.pages.dev/ 301' hub-dist/_redirects
+          test -f hub-dist/dominoes/public/dekabess-logo-lobby.webp
+          test -f hub-dist/pin-and-spin/public/pin-and-spin-logo.webp
+          test -f hub-dist/drop-and-block/public/drop-block-logo.webp
 
       - name: Install pinned browser test runner (CI only)
         run: npm install --no-save --package-lock=false playwright@1.56.1

@@ -1,0 +1,9 @@
+# Retired Bluff HTML routes. The React/Vite game lives on its own Pages project.
+/bluff https://playvolt-bluff.pages.dev/ 301
+/bluff/ https://playvolt-bluff.pages.dev/ 301
+/bluff/bluff https://playvolt-bluff.pages.dev/ 301
+/bluff/bluff.html https://playvolt-bluff.pages.dev/ 301
+/bluff/index https://playvolt-bluff.pages.dev/ 301
+/bluff/index.html https://playvolt-bluff.pages.dev/ 301
+/bluff/preview https://playvolt-bluff.pages.dev/ 301
+/bluff/preview/ https://playvolt-bluff.pages.dev/ 301

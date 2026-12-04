@@ -1,13 +1,13 @@
 #!/bin/sh
 # Builds the PlayVolt hub for Cloudflare Pages (project root: repository root,
 # build command: sh build-hub.sh, output directory: hub-dist).
-# Copies the hub and its static games. Dekabess (dominoes/) Pin & Spin and Drop & Block
-# have their own Cloudflare Pages projects, so only their hub logos are copied here.
+# Copies the hub and its remaining static games. Dedicated Cloudflare Pages games
+# are linked externally. Never publish the old Bluff HTML or the React source tree here.
 set -e
 rm -rf hub-dist
 mkdir -p hub-dist
-cp index.html auth.js hub-dist/
-for dir in whos-the-worst whos-the-worst-adult bluff rushing-blur soul-harvest riot-roll sounds; do
+cp index.html auth.js _redirects hub-dist/
+for dir in whos-the-worst whos-the-worst-adult rushing-blur soul-harvest riot-roll sounds; do
   [ -d "$dir" ] && cp -R "$dir" hub-dist/
 done
 rm -rf hub-dist/riot-roll/supabase
