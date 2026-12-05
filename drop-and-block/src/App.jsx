@@ -158,31 +158,34 @@ function LocalDemo({ onBack, count, mode, loadout }) {
     return true;
   }
   const useDouble=()=>{setState(old=>activateDouble(old,count));setPowerChoice('drop');};
-  return <div className="panel panel-wide">
-    <div className="section-eyebrow">LOCAL PREVIEW · SAME DEVICE</div>
-    <h2 className="mode-icon-heading"><GameModeIcon mode={mode} size={31}/>{modeName(mode)} · {count} Players</h2>
-    <p className="sub">Pass the device around. This demo is offline; online rooms support guests and shared PlayVolt accounts.</p>
+  const localGame={...state,width,height,mode,players,sessionWins:session.wins,sessionCallout:session.callout,turnSeat:state.turn,meSeat:state.turn,winnerSeat:state.winner,winLength:balancedWinLength(count,mode)};
+  return <div className="panel panel-wide room-workspace local-workspace">
+    <header className="room-workspace-heading"><span><strong>{modeName(mode)}</strong><small>Local · {count} players · Pass the phone</small></span><button className="btn ghost" onClick={onBack}>← Exit</button></header>
     <div className="local-game-tabs" role="tablist" aria-label="Local match views">
       <button id="local-game-tab" type="button" role="tab"
         aria-selected={activeLocalTab==='game'} aria-controls="local-game-panel"
         className={activeLocalTab==='game'?'selected':''}
         onClick={()=>setActiveLocalTab('game')}>🎮 Game</button>
+      <button id="local-info-tab" type="button" role="tab" aria-selected={activeLocalTab==='info'} aria-controls="local-info-panel" className={activeLocalTab==='info'?'selected':''} onClick={()=>setActiveLocalTab('info')}>ⓘ Info</button>
       <button id="local-replay-tab" type="button" role="tab"
         aria-selected={activeLocalTab==='replay'} aria-controls="local-replay-panel"
         className={activeLocalTab==='replay'?'selected':''}
         onClick={()=>setActiveLocalTab('replay')}>↺ Replay <span className="local-tab-count">{state.history?.length||0}</span></button>
     </div>
     <div id="local-game-panel" role="tabpanel" aria-labelledby="local-game-tab" hidden={activeLocalTab!=='game'}>
-      <GameArea game={{...state,width,height,mode,players,sessionWins:session.wins,sessionCallout:session.callout,turnSeat:state.turn,meSeat:state.turn,winnerSeat:state.winner,winLength:balancedWinLength(count,mode)}} boardTheme={loadout?.board}
-        onDrop={play} busy={false} powerChoice={powerChoice} onPowerChoice={setPowerChoice} onDouble={useDouble}/>
+      {activeLocalTab==='game'&&<>
+        {state.status==='finished'&&<div className="room-result-actions"><MatchSpotlight game={localGame}/><button className="btn primary full" onClick={()=>{setState(reset);setActiveLocalTab('game');setPowerChoice('drop');}}>Play again</button></div>}
+        <RoomBoardFit game={localGame}><GameArea game={localGame} boardTheme={loadout?.board} compact
+          onDrop={play} busy={false} powerChoice={powerChoice} onPowerChoice={setPowerChoice} onDouble={useDouble}/></RoomBoardFit>
+      </>}
       <div className="actions local-demo-actions">
         <button className="btn ghost" onClick={onBack}>← Back</button>
-        <button className="btn primary" onClick={()=>{setState(reset);setActiveLocalTab('game');setPowerChoice('drop');}}>Next match · keep scores</button>
+        {state.status!=='finished'&&<button className="btn ghost" onClick={()=>{setState(reset);setActiveLocalTab('game');setPowerChoice('drop');}}>Restart match</button>}
         <button className="btn ghost" onClick={()=>{setSession(freshSession());setState(reset);setActiveLocalTab('game');setPowerChoice('drop');}}>Reset session</button>
       </div>
-      <p className="local-tv-explainer">📺 TV / Fire Stick display is available for <b>online rooms</b>.
-       This offline same-device preview cannot sync to a separate television.
-       Create an online room to pair a Fire Stick and let everyone play from their phones.</p>
+    </div>
+    <div id="local-info-panel" role="tabpanel" aria-labelledby="local-info-tab" hidden={activeLocalTab!=='info'}>
+      {activeLocalTab==='info'&&<><GameArea game={localGame} readOnly busy compact details onDrop={()=>false}/><p className="sub">TV mode is available in online rooms.</p><button className="btn ghost full" onClick={()=>setActiveLocalTab('game')}>← Back to game</button></>}
     </div>
     <div id="local-replay-panel" role="tabpanel" aria-labelledby="local-replay-tab" hidden={activeLocalTab!=='replay'}>
       {activeLocalTab==='replay'&&(state.history?.length>0
@@ -295,6 +298,7 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
     {!compact&&<MatchSpotlight game={game}/>}
     {showDetails&&<MatchScoreboard game={game}/>}
     {showPlay&&compact&&game.status==='playing'&&['speed','gravity','elimination','team','collapse'].includes(game.mode)&&<div className="play-essential-status">{game.mode==='speed'?'Round '+(game.roundNumber||1)+' · '+speedState.playedCount+'/'+speedState.playerCount+' played':game.mode==='gravity'?'Next shift '+(game.gravity?.nextDirection?.toUpperCase()||'LEFT')+' in '+(SHIFT_EVERY-((game.gravity?.drops||0)%SHIFT_EVERY))+' drops':game.mode==='elimination'?'Round '+(game.roundNumber||1)+' · '+game.players.filter(p=>!p.eliminated&&!p.left).length+' survivors':game.mode==='team'?(current?'Your team: '+(teamOfSeat(current.seat)===1?'Gold':'Blue'):''):game.mode==='collapse'?'Rows cleared: '+(game.floorClears||0):null}</div>}
+    {showPlay&&compact&&game.status==='playing'&&game.mode!=='territory'&&<div className="play-seat-key" aria-label="Player chips">{game.players.filter(p=>!p.left).map(p=><span key={p.seat} title={p.name} className={p.seat===game.turnSeat?'active':''}><i className={'seat-'+p.seat}/>{p.name}{p.eliminated?' · Out':''}</span>)}</div>}
     {showPlay&&compact&&game.mode==='territory'&&<div className="play-quick-scores" aria-label="Connection points">{game.players.map(p=><span key={p.seat} title={p.name}>{p.name} <b>{p.score||0}</b></span>)}</div>}
     {showDetails&&game.rivalry?.lastCallout&&<div className="rivalry-callout" role="status">{game.rivalry.lastCallout}</div>}
     {showDetails&&game.sessionCallout&&game.status==='finished'&&<div className="rivalry-callout" role="status">{game.sessionCallout}</div>}
@@ -669,7 +673,7 @@ export default function App() {
   }
   const roomView=!!room&&!showProgress&&!showCustomize&&!showHistory&&!demo;
   const playingView=roomView&&room.status==='playing'&&roomScreen==='game';
-  return <div className={'shell'+(roomView?' room-shell':'')+(playingView?' room-play-active':'')+(!room&&!demo&&!showProgress&&!showCustomize&&!showHistory?' compact-home':'')}>
+  return <div className={'shell'+((roomView||demo)?' room-shell':'')+(playingView?' room-play-active':'')+(!room&&!demo&&!showProgress&&!showCustomize&&!showHistory?' compact-home':'')}>
     <header className="topbar"><a href={hub} className="back">← PLAYVOLT</a>
       <span className="mini-brand">DROP <b>&</b> BLOCK</span>
       <span className="header-right">{user && <>
@@ -708,7 +712,7 @@ export default function App() {
        demo ? <LocalDemo key={demoPlayers+'-'+mode} onBack={()=>setDemo(false)} count={demoPlayers} mode={mode} loadout={myLoadout}/> :
       room ? <section className={'panel panel-wide room-workspace room-phase-'+room.status}>
         <header className="room-workspace-heading">
-          <span><strong>{modeName(room.mode)}</strong><small>Room {room.code} · Match {room.matchNumber||1}</small></span>
+          <span><strong>{modeName(room.mode)}</strong><small>Room {room.code} · Match {room.matchNumber||1}{room.status!=='lobby'?' · Connect '+(room.winLength===3?3:4):''}</small></span>
           {syncStatus==='connected'?<span className="room-online-dot" aria-label="Connected">● Live</span>:<button className="btn ghost" onClick={()=>perform('get')} disabled={busy}>Reconnect</button>}
         </header>
         <nav className="room-workspace-nav" aria-label="Room views">
@@ -862,7 +866,7 @@ export default function App() {
         </div>
       </div>}
     </main>
-    {!roomView&&<footer>DROP & BLOCK <span>·</span> A PLAYVOLT GAME</footer>}
+    {!roomView&&!demo&&<footer>DROP & BLOCK <span>·</span> A PLAYVOLT GAME</footer>}
     <VersionAlert />
     {!user?.is_anonymous&&<TrophyUnlockNotice codes={freshTrophies} onClose={()=>setFreshTrophies([])}
       onView={()=>{setFreshTrophies([]);setShowProgress(true);}} />}
