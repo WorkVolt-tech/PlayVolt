@@ -42,6 +42,19 @@ export async function ensureGuestSession(nickname=''){
 // The older modes still use the existing RPC. Only Power-Up sessions use
 // the new server-authoritative power rules and independent state storage.
 const roomModes = new Map();
+export async function roomMembership(type,code=''){
+  const {data:{session},error:authError}=await db.auth.getSession();
+  if(authError)throw authError;
+  const {data,error}=await db.rpc('drop_block_membership',{
+    p_action:type,p_code:code,p_guest:session?.user?'':readGuestSession()?.token||''
+  });
+  if(error)throw new Error(error.message);
+  if(type==='rooms'&&Array.isArray(data)){
+    for(const room of data)roomModes.set(room.code,room.mode);
+  }
+  if(type==='leave')roomModes.delete(code);
+  return data;
+}
 async function callGameService(endpoint,type,code,data) {
   const {data: result,error} = await db.rpc(endpoint,{
     p_action:type,p_code:code,p_data:data
@@ -75,10 +88,10 @@ export async function action(type,code='',data={}) {
   if(result?.code&&result?.mode)roomModes.set(result.code,result.mode);
   // On a direct room link, 'join' happens before we know the room mode.
   // Join with the old endpoint, then fetch all Power-Up state through its RPC.
-  if(type==='join'&&!isPower&&result?.mode==='power'){
+  if((type==='join'||type==='get')&&!isPower&&result?.mode==='power'){
     result=await callGameService('drop_block_power_action','get',result.code,{});
   }
-  if(type==='join'&&!isGravity&&result?.mode==='gravity'){
+  if((type==='join'||type==='get')&&!isGravity&&result?.mode==='gravity'){
     result=await callGameService('drop_block_gravity_action','get',result.code,{});
   }
   return result;
