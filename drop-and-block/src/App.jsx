@@ -27,6 +27,7 @@ import {initPowerState,playPowerTurn,powerTargetAllowed,activateDouble} from './
 import {playGravityTurn,emptyRivalry,registerRivalry,SHIFT_EVERY} from './arcadeModes.js';
 import {MatchScoreboard} from './MatchScoreboard.jsx';
 import {GameModeIcon,ModeChoiceGrid} from './GameModeIcons.jsx';
+import {RoomBoardFit} from './RoomBoardFit.jsx';
 
 const icons = ['','◆','●','▲','■','★','⬡','✦','✳','⬢'];
 const colors = ['','Coral','Cyan','Gold','Mint','Violet','Orange','Pink','Silver'];
@@ -293,8 +294,8 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
     </div>}
     {!compact&&<MatchSpotlight game={game}/>}
     {showDetails&&<MatchScoreboard game={game}/>}
-    {showPlay&&compact&&game.status==='playing'&&<div className="play-essential-status">{game.mode==='speed'?'Round '+(game.roundNumber||1)+' · '+speedState.playedCount+'/'+speedState.playerCount+' played':game.mode==='gravity'?'Next shift '+(game.gravity?.nextDirection?.toUpperCase()||'LEFT')+' in '+(SHIFT_EVERY-((game.gravity?.drops||0)%SHIFT_EVERY))+' drops':game.mode==='elimination'?'Round '+(game.roundNumber||1)+' · '+game.players.filter(p=>!p.eliminated&&!p.left).length+' survivors':game.mode==='team'?(current?'Your team: '+(teamOfSeat(current.seat)===1?'Gold':'Blue'):''):game.mode==='collapse'?'Rows cleared: '+(game.floorClears||0):null}</div>}
-    {showPlay&&compact&&game.mode==='territory'&&<div className="play-quick-scores" aria-label="Connection points">{game.players.map(p=><span key={p.seat}>{p.name} <b>{p.score||0}</b></span>)}</div>}
+    {showPlay&&compact&&game.status==='playing'&&['speed','gravity','elimination','team','collapse'].includes(game.mode)&&<div className="play-essential-status">{game.mode==='speed'?'Round '+(game.roundNumber||1)+' · '+speedState.playedCount+'/'+speedState.playerCount+' played':game.mode==='gravity'?'Next shift '+(game.gravity?.nextDirection?.toUpperCase()||'LEFT')+' in '+(SHIFT_EVERY-((game.gravity?.drops||0)%SHIFT_EVERY))+' drops':game.mode==='elimination'?'Round '+(game.roundNumber||1)+' · '+game.players.filter(p=>!p.eliminated&&!p.left).length+' survivors':game.mode==='team'?(current?'Your team: '+(teamOfSeat(current.seat)===1?'Gold':'Blue'):''):game.mode==='collapse'?'Rows cleared: '+(game.floorClears||0):null}</div>}
+    {showPlay&&compact&&game.mode==='territory'&&<div className="play-quick-scores" aria-label="Connection points">{game.players.map(p=><span key={p.seat} title={p.name}>{p.name} <b>{p.score||0}</b></span>)}</div>}
     {showDetails&&game.rivalry?.lastCallout&&<div className="rivalry-callout" role="status">{game.rivalry.lastCallout}</div>}
     {showDetails&&game.sessionCallout&&game.status==='finished'&&<div className="rivalry-callout" role="status">{game.sessionCallout}</div>}
     {showDetails&&game.mode==='gravity'&&<div className="gravity-status" role="status"><strong>🌪 GRAVITY SHIFT{game.lastMove?.shifted?' · SHIFTED '+game.lastMove.shiftDirection.toUpperCase()+'!':''}</strong><span>{game.status==='playing'?'Every '+SHIFT_EVERY+' chips, the board shifts '+(game.gravity?.nextDirection?.toUpperCase()||'LEFT')+'. Next shift in '+(SHIFT_EVERY-((game.gravity?.drops||0)%SHIFT_EVERY))+' '+(SHIFT_EVERY-((game.gravity?.drops||0)%SHIFT_EVERY)===1?'drop':'drops')+'.':'Match finished · '+(game.gravity?.drops||0)+' chips placed.'}</span><small>Connections are checked both before and after shifting. Multiple simultaneous connections result in a draw.</small></div>}
@@ -666,8 +667,9 @@ export default function App() {
   function openRoomScreen(screen){
     setRoomScreen(screen);setMessage('');window.scrollTo(0,0);
   }
-  const playingView=room?.status==='playing'&&roomScreen==='game'&&!showProgress&&!showCustomize&&!showHistory&&!demo;
-  return <div className={'shell'+(playingView?' room-play-active':'')}>
+  const roomView=!!room&&!showProgress&&!showCustomize&&!showHistory&&!demo;
+  const playingView=roomView&&room.status==='playing'&&roomScreen==='game';
+  return <div className={'shell'+(roomView?' room-shell':'')+(playingView?' room-play-active':'')+(!room&&!demo&&!showProgress&&!showCustomize&&!showHistory?' compact-home':'')}>
     <header className="topbar"><a href={hub} className="back">← PLAYVOLT</a>
       <span className="mini-brand">DROP <b>&</b> BLOCK</span>
       <span className="header-right">{user && <>
@@ -696,8 +698,7 @@ export default function App() {
       {!room && !demo && !showProgress && !showCustomize && !showHistory && <div className="hero">
         <h1 className="hero-logo-a11y">Drop &amp; Block</h1>
         <img className="hero-game-logo" src="/drop-block-logo.webp" alt="" aria-hidden="true" />
-        <div className="section-eyebrow">THE MULTIPLAYER STRATEGY SHOWDOWN</div>
-        <p>Drop smart. Block hard.</p>
+
       </div>}
       {message && <div className="notification" role="status">{message}</div>}
       {showHistory ? <ReplayHub userId={user?.id} onBack={()=>setShowHistory(false)}/> :
@@ -754,11 +755,11 @@ export default function App() {
             {isNoContest(room)?<div className="turn-notice">No Contest · No winner or rewards</div>:<MatchSpotlight game={room}/>}
             <div className="room-view-actions">{canRematch(room)?<button className="btn primary" disabled={busy} onClick={()=>perform('rematch')}>Play again</button>:<span className="rematch-waiting">Waiting for host</span>}<button className="btn ghost" disabled={busy} onClick={()=>exitRoom(true)}>Leave room</button></div>
           </div>}
-          <div className={'compact-play room-board-content'+(room.status!=='playing'?' result-board-content':'')}>
+          <RoomBoardFit game={room}>
             <GameArea game={room} onDrop={(col,kind)=>perform('drop',{column:col,kind})} busy={busy} boardTheme={myLoadout?.board} powerChoice={onlinePowerChoice} compact
               onPowerChoice={room.mode==='power'?setOnlinePowerChoice:undefined}
               onDouble={room.mode==='power'?()=>{setOnlinePowerChoice('drop');return perform('double');}:undefined}/>
-          </div>
+          </RoomBoardFit>
         </div>}
       </section> :
       <div className="home-entry">
@@ -809,14 +810,12 @@ export default function App() {
         <div className="home-grid room-tab-content">
         <section className="panel create-room-panel room-entry-panel" id="drop-block-create-room"
           role="tabpanel" aria-labelledby="drop-block-tab-create" hidden={entryTab!=='create'}>
-          <div className="section-eyebrow">HOST A MULTIPLAYER MATCH</div>
-          <h2>Create a room</h2>
-          <p className="sub create-room-intro">Choose a game mode, create your room and invite friends.</p>
+          <h2>Choose game mode</h2>
+
+          <div className="mode-picker-label">CHOOSE GAME MODE</div>
+          <ModeChoiceGrid value={mode} onChange={setMode}/>
           <div className="create-room-quickstart" aria-label="Create a multiplayer room">
-            <div className="create-room-selected">
-              <GameModeIcon mode={mode} size={32}/>
-              <span><strong>{modeName(mode)}</strong><small>Online room · Up to 8 players</small></span>
-            </div>
+
             {!user&&<label className="guest-name-field">Guest nickname (optional)
               <input value={guestNickname} maxLength={17} autoComplete="off" placeholder="Your name"
                 onChange={e=>setGuestNickname(e.target.value)}/>
@@ -826,19 +825,13 @@ export default function App() {
               {busy?'Preparing…':user?'＋ Create Room':'＋ Create Room as Guest'}
             </button>
           </div>
-          {(!user||user.is_anonymous)&&<p className="create-room-signin-help">No signup required. Guests enjoy full multiplayer gameplay, but don't earn leaderboard points, trophies or unlockables.</p>}
-          <div className="mode-picker-label">CHOOSE GAME MODE</div>
-          <ModeChoiceGrid value={mode} onChange={setMode}/>
-          <p className="balanced-rule-hint">{mode==='team'
+
+          <details className="home-mode-details"><summary>ⓘ Rules for {modeName(mode)}</summary><p className="balanced-rule-hint">{mode==='team'
             ? 'TEAM BATTLE · Always Connect 4 using teammates’ chips.'
             : 'BALANCED · 2–3 starters: Connect 4 · 4–8 starters: Connect 3. Counts the players who actually start.'}</p>
           <p className="mode-explainer">{mode==='speed'
             ? '⚡ No turn order! Every player drops one chip as fast as possible. The first accepted drop lands first if players choose the same column. Wait until everyone has played, then race again. One minute per round; missing players are skipped.'
-            :mode==='elimination'?'Connect 3 with 4+ players or Connect 4 with 2–3. The PREVIOUS active player is eliminated for failing to block. The arena resets with a countdown; last survivor wins.':mode==='collapse'?'When a newly dropped piece reaches the second row from the top, the bottom row vanishes and the rest fall down. Balanced connections determine the winner.':mode==='power'?'Play online with server-verified Bomb, Shield, Freeze, and Double Drop. Gain energy from chip placement, threats and blocks.':mode==='gravity'?'Every four valid drops, the whole board slides LEFT, then RIGHT, alternating. Chips settle downward and new connections may appear. Available online for guests and signed-in players.':mode==='territory'?'Every line completed earns a point. Highest score on a full board wins.':mode==='chaos'?'Each player has one Barrier and one Blast per match. Both take a turn. The first normal drop to complete the balanced connection wins.':mode==='team'?'Team Gold versus Team Blue. Teammates alternate turns and may combine their own differently colored chips into one line of four. Both teammates earn the win.':'Be the first to connect 4 with 2–3 players or 3 with 4–8 players, in any direction.'}</p>
-          <button className="btn primary full create-room-bottom-cta" type="button" disabled={busy||user===undefined}
-              onClick={()=>perform('create',{mode,maxPlayers})}>
-              {'＋ Create '+modeName(mode)+' Room'}
-          </button>
+            :mode==='elimination'?'Connect 3 with 4+ players or Connect 4 with 2–3. The PREVIOUS active player is eliminated for failing to block. The arena resets with a countdown; last survivor wins.':mode==='collapse'?'When a newly dropped piece reaches the second row from the top, the bottom row vanishes and the rest fall down. Balanced connections determine the winner.':mode==='power'?'Play online with server-verified Bomb, Shield, Freeze, and Double Drop. Gain energy from chip placement, threats and blocks.':mode==='gravity'?'Every four valid drops, the whole board slides LEFT, then RIGHT, alternating. Chips settle downward and new connections may appear. Available online for guests and signed-in players.':mode==='territory'?'Every line completed earns a point. Highest score on a full board wins.':mode==='chaos'?'Each player has one Barrier and one Blast per match. Both take a turn. The first normal drop to complete the balanced connection wins.':mode==='team'?'Team Gold versus Team Blue. Teammates alternate turns and may combine their own differently colored chips into one line of four. Both teammates earn the win.':'Be the first to connect 4 with 2–3 players or 3 with 4–8 players, in any direction.'}</p></details>
           <button className="btn secondary full" disabled={mode==='speed'} onClick={()=>setDemo(true)}>
             {mode==='speed'?'Speed Round needs separate devices':'Try local demo'}
           </button>
@@ -846,9 +839,7 @@ export default function App() {
         </section>
         <section className="panel room-entry-panel" id="drop-block-auth-panel"
           role="tabpanel" aria-labelledby="drop-block-tab-join" hidden={entryTab!=='join'}>
-          <div className="section-eyebrow">JOIN WITH A CODE</div>
           <h2>Join a room</h2>
-          <p className="sub">Already have a room code? Enter it below to join your friends. To host your own game, choose the Create Room tab above.</p>
           <form className="join-room-form" onSubmit={e=>{
             e.preventDefault();
             if(!busy&&user!==undefined&&joinCode.length===6)void perform('join',{},joinCode);
@@ -871,7 +862,7 @@ export default function App() {
         </div>
       </div>}
     </main>
-    <footer>DROP & BLOCK <span>·</span> A PLAYVOLT GAME</footer>
+    {!roomView&&<footer>DROP & BLOCK <span>·</span> A PLAYVOLT GAME</footer>}
     <VersionAlert />
     {!user?.is_anonymous&&<TrophyUnlockNotice codes={freshTrophies} onClose={()=>setFreshTrophies([])}
       onView={()=>{setFreshTrophies([]);setShowProgress(true);}} />}
