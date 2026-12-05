@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { db } from './supabase.js';
+import {stampRoom} from './roomTiming.js';
 import { GameArea } from './App.jsx';
 import { TvFit } from './TvFit.jsx';
 import { boardStanding } from './arcadeModes.js';
@@ -29,17 +30,23 @@ export function TvApp() {
     const refresh=async()=>{
       lastAttempt=Date.now();
       try{
+        const started=performance.now();
         const {data,error:rpcError}=await db.rpc('drop_block_tv_state',{
           p_code:link.code,p_token:link.token
         });
         if(rpcError)throw rpcError;
         if(active){
-          setGame(current=>reconcileRoom(current,data));
+          const snapshot=stampRoom(data,started);
+          setGame(current=>reconcileRoom(current,snapshot));
           setError('');
           setLastUpdated(Date.now());
         }
       }catch(e){
-        if(active)setError(e.message||'Connection lost. Reconnecting…');
+        if(active){
+          const message=e.message||'Connection lost. Reconnecting…';
+          if(/display link is unavailable or expired|invalid TV display link/i.test(message)){setGame(null);setLastUpdated(0);}
+          setError(message);
+        }
       }
     };
     const gate=createRefreshCoordinator(refresh,{delay:110});
