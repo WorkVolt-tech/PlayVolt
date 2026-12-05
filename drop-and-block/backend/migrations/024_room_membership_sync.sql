@@ -67,6 +67,11 @@ begin
    if strpos(d,before_text)=0 then raise exception 'Unexpected mode membership guard'; end if;
    execute replace(d,before_text,after_text);
  end loop;
+ d:=pg_get_functiondef('public.drop_block_tv_connect(text,text,text,text,text)'::regprocedure);
+ before_text:='where room_id=r.id and user_id=v_uid)';
+ after_text:='where room_id=r.id and user_id=v_uid and left_at is null)';
+ if strpos(d,before_text)=0 then raise exception 'Unexpected TV membership check'; end if;
+ execute replace(d,before_text,after_text);
 end $migration$;
 
 create or replace function public.drop_block_membership(p_action text,p_code text default '',p_guest text default '')
