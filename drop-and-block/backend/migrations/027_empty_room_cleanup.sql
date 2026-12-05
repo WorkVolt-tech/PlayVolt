@@ -1,18 +1,13 @@
 -- Active rooms are temporary. A final explicit departure deletes the room,
--- its roster, unfinished moves, power state and TV pairing. Keep only
+-- its roster, all moves/replays, power state and TV pairing. Keep only
 -- completed history in a private schema, separate from live room recovery.
 create schema drop_block_history;
 revoke all on schema drop_block_history from public,anon,authenticated;
 create table drop_block_history.rooms (
  id uuid primary key, code text not null unique, mode text not null,
- width integer not null,height integer not null
-);
-create table drop_block_history.players (
- room_id uuid not null,user_id uuid not null,seat integer not null,name text not null,
- primary key(room_id,user_id)
+ player_count integer not null
 );
 create table drop_block_history.results (like public.drop_block_results including all);
-create table drop_block_history.moves (like public.drop_block_moves including all);
 -- Preserve the existing room-creation rate limit after deleting live rows.
 create table drop_block_history.creation_log (
  room_id uuid primary key,host_id uuid not null,created_at timestamptz not null
@@ -21,47 +16,19 @@ create index on drop_block_history.creation_log(host_id,created_at);
 revoke all on all tables in schema drop_block_history from public,anon,authenticated;
 
 create view drop_block_history.all_rooms with (security_invoker=true) as
- select id,code,mode,width,height from public.drop_block_rooms
- union all select id,code,mode,width,height from drop_block_history.rooms;
-create view drop_block_history.all_players with (security_invoker=true) as
- select room_id,user_id,seat,name from public.drop_block_players
- union all select h.room_id,h.user_id,h.seat,h.name from drop_block_history.players h
- where not exists(select 1 from public.drop_block_players p where p.room_id=h.room_id and p.user_id=h.user_id);
+ select r.id,r.code,r.mode,(select count(*)::integer from public.drop_block_players p where p.room_id=r.id) as player_count from public.drop_block_rooms r
+ union all select id,code,mode,player_count from drop_block_history.rooms;
 create view drop_block_history.all_results with (security_invoker=true) as
  select * from public.drop_block_results union all select * from drop_block_history.results;
-create view drop_block_history.all_moves with (security_invoker=true) as
- select * from public.drop_block_moves union all select * from drop_block_history.moves;
 revoke all on all tables in schema drop_block_history from public,anon,authenticated;
-
--- Save completed match participants before lobby compaction or departure
--- can remove their live seats. No archive is created for unplayed rooms.
-create function drop_block_history.save_player() returns trigger
-language plpgsql security invoker set search_path='' as $$
-begin
- if exists(select 1 from public.drop_block_results where room_id=old.room_id and user_id=old.user_id) then
-  insert into drop_block_history.players(room_id,user_id,seat,name)
-   values(old.room_id,old.user_id,old.seat,old.name)
-   on conflict(room_id,user_id) do update set seat=excluded.seat,name=excluded.name;
- end if;
- return old;
-end $$;
-revoke all on function drop_block_history.save_player() from public,anon,authenticated;
-create trigger drop_block_save_history_player before delete on public.drop_block_players
- for each row execute function drop_block_history.save_player();
 
 create function drop_block_history.archive_room() returns trigger
 language plpgsql security invoker set search_path='' as $$
 begin
  if exists(select 1 from public.drop_block_results where room_id=old.id) then
-  insert into drop_block_history.rooms(id,code,mode,width,height)
-   values(old.id,old.code,old.mode,old.width,old.height);
-  insert into drop_block_history.players(room_id,user_id,seat,name)
-   select room_id,user_id,seat,name from public.drop_block_players where room_id=old.id
-   on conflict(room_id,user_id) do update set seat=excluded.seat,name=excluded.name;
+  insert into drop_block_history.rooms(id,code,mode,player_count)
+   values(old.id,old.code,old.mode,(select count(*)::integer from public.drop_block_players where room_id=old.id));
   insert into drop_block_history.results select * from public.drop_block_results where room_id=old.id;
-  insert into drop_block_history.moves select m.* from public.drop_block_moves m
-   where m.room_id=old.id and exists(select 1 from public.drop_block_results s
-    where s.room_id=m.room_id and s.match_number=m.match_number);
  end if;
  if old.created_at>now()-interval '1 day' then
   insert into drop_block_history.creation_log(room_id,host_id,created_at)
@@ -89,8 +56,7 @@ begin
  end if;');
  execute d;
 
- -- Existing code-based replay selection must not confuse a new room with
- -- an archived completed game. Retain existing room creation rate limit.
+ -- Preserve the existing room creation rate limit and unique history codes.
  d:=pg_get_functiondef('public.drop_block_action(text,text,jsonb)'::regprocedure);
  old:='(select count(*) from public.drop_block_rooms where host_id=v_uid and created_at>now()-interval ''1 day'')>=20';
  if strpos(d,old)=0 then raise exception 'Unexpected room creation limit';end if;
@@ -110,18 +76,42 @@ begin
    delete from drop_block_history.creation_log where created_at<now()-interval ''1 day'';');
  execute d;
 
- -- Only the historical readers see archived matches. All room gameplay,
- -- TV pairing, recovery and mutation RPCs continue using live tables.
- foreach f in array array['public.drop_block_award_user(uuid)','public.drop_block_progress(text,text,integer)','public.drop_block_match_history(text,text,integer,integer)'] loop
+ -- Reward readers include completed results, never move or board data.
+ foreach f in array array['public.drop_block_award_user(uuid)','public.drop_block_progress(text,text,integer)'] loop
   d:=pg_get_functiondef(f::regprocedure);
   d:=replace(d,'public.drop_block_results','drop_block_history.all_results');
-  d:=replace(d,'public.drop_block_moves','drop_block_history.all_moves');
-  d:=replace(d,'public.drop_block_players','drop_block_history.all_players');
-  d:=replace(d,'v_room public.drop_block_rooms;','v_room record;');
   d:=replace(d,'public.drop_block_rooms','drop_block_history.all_rooms');
+  d:=replace(d,'select count(*) from public.drop_block_players pp where pp.room_id=s.room_id','select r.player_count from drop_block_history.all_rooms r where r.id=s.room_id');
   execute d;
  end loop;
 end $migration$;
+
+-- Match history is a results list, not a permanent replay API.
+-- In-room TV replay continues to read live tables until the last departure.
+create or replace function public.drop_block_match_history(
+ p_action text default 'list',p_code text default '',p_match integer default 1,p_offset integer default 0
+) returns jsonb language plpgsql security definer set search_path='' as $$
+declare v_uid uuid:=auth.uid(); v_offset integer:=least(greatest(coalesce(p_offset,0),0),500);
+ v_total integer; v_list jsonb;
+begin
+ if v_uid is null then raise exception 'Sign in to view your Drop & Block match history'; end if;
+ if p_action<>'list' then raise exception 'Replays are only available in the room before everyone leaves';end if;
+ select count(*)::integer into v_total from drop_block_history.all_results where user_id=v_uid;
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'roomId',m.room_id,'code',m.code,'mode',m.mode,'matchNumber',m.match_number,
+   'finishedAt',m.finished_at,'outcome',m.outcome,'score',m.score,'playerCount',m.player_count
+ ) order by m.finished_at desc,m.room_id desc,m.match_number desc),'[]'::jsonb) into v_list
+ from (
+  select s.room_id,r.code,r.mode,s.match_number,s.created_at as finished_at,s.score,
+   case when s.won then 'win' when exists(select 1 from drop_block_history.all_results w
+    where w.room_id=s.room_id and w.match_number=s.match_number and w.won) then 'loss' else 'draw' end as outcome,
+   (select count(*) from drop_block_history.all_results p where p.room_id=s.room_id and p.match_number=s.match_number) as player_count
+  from drop_block_history.all_results s join drop_block_history.all_rooms r on r.id=s.room_id
+  where s.user_id=v_uid order by s.created_at desc,s.room_id desc,s.match_number desc limit 20 offset v_offset
+ ) m;
+ return jsonb_build_object('matches',v_list,'total',v_total,'offset',v_offset,'pageSize',20,
+ 'hasMore',v_offset+jsonb_array_length(v_list)<v_total);
+end $$;
 
 -- Existing empty room records are removed, without touching rooms with
 -- any remaining member (including players who are temporarily offline).
