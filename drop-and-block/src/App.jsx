@@ -469,8 +469,12 @@ export default function App() {
           setRoom(current=>current&&!leavingRoom.current?reconcileRoom(current,next):current);
           setSyncStatus('connected');
         }
-      }catch{
-        if(alive)setSyncStatus('reconnecting');
+      }catch(err){
+        if(alive&&!leavingRoom.current){
+          if(/join this room before playing|you left this room|room does not exist or has expired|room not found or expired/i.test(err.message||'')){
+            ++roomRequest.current;setRoom(null);history.replaceState(null,'',location.pathname);setMessage('You are no longer in that room.');
+          }else setSyncStatus('reconnecting');
+        }
       }
     };
     const gate=createRefreshCoordinator(refresh,{delay:110});
@@ -562,6 +566,7 @@ export default function App() {
       if(type==='create'||type==='join')await ensurePlaySession();
       const next=await action(type,code,data);
       if(leavingRoom.current||request!==roomRequest.current)return false;
+      ++roomRequest.current;
       setRoom(current=>current?.code===next.code?reconcileRoom(current,next):next);
       setJoinCode(next.code);setSyncStatus('connected');
       history.replaceState(null,'',location.pathname+'?room='+next.code);
