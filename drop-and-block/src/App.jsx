@@ -636,7 +636,7 @@ export default function App() {
     if(isInfo){setMatchDetailsOpen(open);setMatchRoomOpen(false);}
     else{setMatchRoomOpen(open);setMatchDetailsOpen(false);}
     window.requestAnimationFrame(()=>{
-      if(open)document.querySelector(isInfo?'.compact-play>.mobile-match-details-toggle':'.room-playing-panel>.room-top')?.scrollIntoView({block:'start'});
+      if(open)document.querySelector(isInfo?'.compact-play>.mobile-match-details-toggle':'.room-playing-panel>.play-settings-back')?.scrollIntoView({block:'start'});
       else window.scrollTo(0,0);
     });
   }
@@ -685,6 +685,7 @@ export default function App() {
           <span><strong>{room.code}</strong><small>{modeName(room.mode)} · Match {room.matchNumber||1}</small></span>
           <button className="btn ghost room-mobile-exit" type="button" disabled={busy} onClick={()=>exitRoom(true)}>← Leave Room</button>
         </div>}
+        {playingView&&matchRoomOpen&&<button type="button" className="btn ghost play-settings-back" onClick={()=>togglePlayPanel('room')}>← Back to game</button>}
         <div className="room-top"><div><div className="section-eyebrow">PRIVATE ROOM</div>
         <h2>{room.code}</h2><p className="sub mode-icon-sub"><GameModeIcon mode={room.mode} size={22}/>{modeName(room.mode)} · Match {room.matchNumber || 1} · {room.players.filter(p=>!p.left).length}/{room.maxPlayers} players</p>
         <p className="lobby-win-target">{room.status==='lobby'?'Start with '+room.players.length+' player'+(room.players.length===1?'':'s')+': Connect '+balancedWinLength(room.players.length,room.mode):
@@ -756,7 +757,7 @@ export default function App() {
               onDouble={room.mode==='power'?()=>{setOnlinePowerChoice('drop');return perform('double');}:undefined}/>
               <button type="button" className="mobile-match-details-toggle" aria-expanded={matchDetailsOpen}
                 onClick={()=>playingView?togglePlayPanel('info'):setMatchDetailsOpen(open=>!open)}>
-                {matchDetailsOpen?'Hide match details & scoreboard':'Show match details & scoreboard'} <span aria-hidden="true">{matchDetailsOpen?'▴':'▾'}</span>
+                {matchDetailsOpen?(playingView?'← Back to game':'Hide match details & scoreboard'):'Show match details & scoreboard'} <span aria-hidden="true">{matchDetailsOpen?'▴':'▾'}</span>
               </button>
             </div>}
         {room.host&&room.status==='playing'&&<div className="host-room-control">
