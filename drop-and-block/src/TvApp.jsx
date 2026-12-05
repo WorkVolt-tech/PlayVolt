@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { db } from './supabase.js';
 import { GameArea } from './App.jsx';
+import { TvFit } from './TvFit.jsx';
+import { boardStanding } from './arcadeModes.js';
 import { VersionAlert } from './VersionAlert.jsx';
 import { readTvLink, buildJoinUrl } from './tvLink.js';
 import {AvatarBadge,ChipDisc} from './looks.jsx';
@@ -96,15 +98,18 @@ export function TvApp() {
   const showReplay=Boolean(replaySession);
   const replayReady=showReplay&&replay?.active&&replay.startedAt===replaySession;
   const joinUrl = link ? buildJoinUrl(window.location, link.code) : null;
-  return <div className={'tv-shell'+(game?.status==='lobby'?' tv-lobby':'')}>
+  const lobby=game?.status==='lobby'&&!showReplay;
+  const dimensions=showReplay&&replayReady?replay:game;
+  const boardRatio=dimensions?.width&&dimensions?.height?dimensions.width/dimensions.height:7/6;
+  const scores=game&&!lobby?boardStanding(game):[];
+  return <div className={'tv-shell tv-one-screen'+(lobby?' tv-lobby':'')+(showReplay?' tv-show-replay':'')} style={{'--tv-board-max':(66*boardRatio)+'vh'}}>
     <header className="tv-topbar">
       <span className="tv-logo">DROP <em>&</em> BLOCK <small>BY PLAYVOLT</small></span>
       <div className="tv-topbar-status">
         <span className={'tv-connection'+(error?' is-away':' is-live')} role="status">
           {error?(!link?'◌ Link required':'◌ Reconnecting'):!lastUpdated?'◌ Connecting':transport==='live'?'● Instant updates':'◌ Auto-refresh'}
         </span>
-        <span className="tv-readonly">TV DISPLAY · VIEW ONLY</span>
-        <a className="btn ghost" href="/?tv-connect=1">Connect another room</a>
+        <a className="btn ghost tv-change-room" href="/?tv-connect=1">Change room</a>
       </div>
     </header>
     <main className="tv-layout">
@@ -112,7 +117,7 @@ export function TvApp() {
         <div className="tv-mode-label">{showReplay
            ? 'TV PARTY REPLAY · MATCH '+(game.tvReplay.matchNumber||1)
            : game ? (modeNames[game.mode] || 'MULTIPLAYER') + ' · MATCH ' + (game.matchNumber || 1) : 'CONNECTING TO YOUR GAME'}</div>
-        {game ? <>
+        <TvFit>{game ? <>
           {showReplay
             ? replayReady
                ? <TvReplayScreen key={replaySession} detail={replay}/>
@@ -121,15 +126,20 @@ export function TvApp() {
                   : 'Loading '+(game.tvReplay.mode==='highlights'?'party highlights':'full match replay')+'…'}</div>
             : game.status==='cancelled'&&game.endReason==='closed_lobby'
             ? <div className="tv-closed-state">This room was closed by the host.</div>
+            : lobby ? <div className="tv-lobby-ready">
+                <span>ROOM {game.code}</span>
+                <strong>CONNECT {game.winLength===3?3:4} {game.mode==='territory'?'TO SCORE':'TO WIN'}</strong>
+                <p>{game.players.length} / {game.maxPlayers} players</p>
+              </div>
             : <GameArea game={game} readOnly onDrop={() => {}} busy boardTheme={game.hostBoardTheme}/>}
           {replayError&&showReplay&&<div className="tv-error" role="status">{replayError}</div>}
           {!showReplay&&game.status === 'lobby' && <div className="tv-waiting">{game.matchNumber > 1 ? 'Rematch lobby · Players getting ready' : 'Waiting for the host to start'} · {game.players.length}/{game.maxPlayers} players</div>}
           {game.status==='cancelled'&&game.endReason==='stalled_no_contest'&&
             <div className="tv-waiting">No Contest · No winner or trophies awarded. The host may start a rematch.</div>}
         </> : <div className="tv-waiting">Waiting for your room's board…</div>}
-        {error && <p className="tv-error" role="status">{error}</p>}
+        {error && <p className="tv-error" role="status">{error}</p>}</TvFit>
       </section>
-      <aside className="tv-sidebar">
+      <aside className="tv-sidebar"><TvFit>
         <span className="tv-side-label">JOIN FROM YOUR PHONE</span>
         <div className="tv-room-code">{link?.code || '------'}</div>
         {game?.status==='cancelled'
@@ -137,13 +147,14 @@ export function TvApp() {
           : <p>Open Drop &amp; Block on your phone and enter this room code.</p>}
         {joinUrl && <a className="tv-join-address" href={joinUrl}>{new URL(joinUrl).host}</a>}
         <div className="tv-divider" />
-        <h2>PLAYERS</h2>
+        <h2>{lobby?'PLAYERS':game?.mode==='territory'?'SCOREBOARD':'PLAYERS · MOMENTUM'}</h2>
         {game?.players?.length ? <div className="tv-player-list">{game.players.map(p =>
           <div key={p.seat} className={'tv-player tv-seat-' + p.seat + (p.eliminated?' tv-eliminated':'') + (p.seat === game.turnSeat?' tv-current':'')}>
             <AvatarBadge id={p.avatarStyle||'sentinel'} small/><ChipDisc seat={p.seat} style={p.chipStyle||'round'} compact/>
             <span className="tv-player-name">{p.name}
               {p.online!==undefined&&<small className={'player-presence '+(p.online?'online':'away')}>{p.online?'● Online':'○ Away'}{p.timedOutTurns?' · '+p.timedOutTurns+' missed':''}</small>}
             </span>
+            {!lobby&&<span className="tv-player-metric">{scores.find(row=>row.seat===p.seat)?.metric??0}{game?.mode==='territory'?' pts':''}{game?.mode==='power'&&game.power?.energy&&<small>{game.power.energy[p.seat-1]??0} EP</small>}</span>}
             <strong>{p.eliminated?'OUT':game.mode==='speed'
               ? game.status==='finished'?(p.seat===game.winnerSeat?'WINNER':'FINISHED')
                 :game.speedPlayedSeats?.includes(p.seat)
@@ -154,7 +165,7 @@ export function TvApp() {
         )}</div> : <p className="tv-empty">Players will appear here when they join.</p>}
         <div className="tv-status">{showReplay?'★ TV PARTY REPLAY':game?.status==='playing'?'● MATCH LIVE':game?.status==='finished'?'✓ MATCH FINISHED':game?.status==='cancelled'?(game.endReason==='stalled_no_contest'?'⊘ NO CONTEST':'⊘ ROOM CLOSED'):'◌ WAITING IN LOBBY'}</div>
         <span className="tv-footer-note">Read-only TV view · All moves stay on players’ phones</span>
-      </aside>
+      </TvFit></aside>
     </main>
     <VersionAlert autoUpdate />
   </div>;
