@@ -123,6 +123,21 @@ Before proposing a new feature, setting, table, or service:
 - TV: full spectator board, players, timer and results must fit together on a single screen without remote scrolling. Use responsive viewport-aware sizing, TV-safe margins, readable type and distinct compact lobby/game/replay views. Do not reuse the full phone layout or shrink essential content until unreadable. Use the official game logo and the platform-neutral TV app name per section 7.
 - Keep terminology, navigation, account behavior and TV flow consistent across PlayVolt games. Preserve established rules and game identity; reuse verified patterns rather than duplicating or inventing incompatible workflows.
 
+### 9a. Screen organization rules — every game, every new feature
+
+**Owner decision (December 2026):** Clutter returns one feature at a time. Before adding anything visible to a screen, apply these rules. Drop & Block's room screens (`drop-and-block/src/App.jsx` room workspace, `MatchInfo.jsx`, `modeCopy.js`, `playView.js`) are the reference implementation.
+
+- **One phase, one screen.** Home, lobby, active match and result are separate views with their own layouts. Do not build one long page and show or hide its sections with CSS (`display:none`, `order:`) per phase. Do not render content you then hide.
+- **Fixed room navigation.** Inside a room use the same tabs: **Game / Info / Show on TV / Room** (omit Show on TV only if the game has no TV mode). Game is the playable or phase view. Info holds rules, players, live mode status, latest events, optional guides, detailed stats and settings. Show on TV holds pairing. Room holds code/invite, host administration and leave controls. New secondary content goes into one of these tabs, never onto the Game tab.
+- **Active-match budget.** The Game tab may contain only: one turn/phase bar (whose turn + timer in a single row), a compact player key, the board or primary surface, and controls required to act right now (for example, power-up buttons). One line of mode status is allowed only if the player needs it to choose a move. Event messages, last-move text, rivalry callouts, scoreboards, momentum/statistics, rule reminders and how-to text belong in Info.
+- **Result budget.** Winner/result first, then **Play again** and **Leave room** side by side, then the final board. Statistics and replay live in Info or History.
+- **Lobby budget.** Room code with Copy/Invite, player list with ready/away state, and the Start/Ready button. When Start is disabled, show one short line saying why (who is not ready, who is away, how many players are missing). Rules go in Info.
+- **Home budget.** Create/Join tabs, mode choice, one Create button that names the selected mode, an optional collapsed rules summary, and optional account controls. Install guides, TV app setup, customization, history and trophies go in the Menu.
+- **Say each rule once.** Keep every mode's name, one-line summary and full rule text in one module (Drop & Block: `modeCopy.js`) and read from it everywhere. Never retype a rule in a banner, footer, status line or tooltip. If two places on the same screen state the same fact, delete one.
+- **Long help collapses.** Guides longer than two lines (power-ups, special pieces, scoring formulas) go inside a collapsed `<details>` in Info.
+- **Keep display logic testable.** Put conditions that decide what a screen shows in plain functions (Drop & Block: `playView.js`) with unit tests. JSX conditions must evaluate to booleans: `{count && <X/>}` renders a literal `0` when `count` is 0. Use `Boolean(...)` or a helper.
+- **Verify by looking.** Before opening a UI PR, take screenshots of every changed phase at 360×640, 390×844, landscape phone and desktop, for every mode with extra controls. Check that there is no horizontal scroll, no stray text and that the board plus required actions fit without scrolling. Attach or describe the results in the PR.
+
 ## 10. Mandatory multiplayer release validation
 
 Before release, inspect the latest source and live schema, anticipate edge cases, and run a documented validation matrix appropriate to the affected game. Automated builds and unit tests alone are insufficient. Add regression tests for every reproduced defect, and retain them for future changes.

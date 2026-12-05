@@ -28,6 +28,9 @@ import {playGravityTurn,emptyRivalry,registerRivalry,SHIFT_EVERY} from './arcade
 import {MatchScoreboard} from './MatchScoreboard.jsx';
 import {GameModeIcon,ModeChoiceGrid} from './GameModeIcons.jsx';
 import {RoomBoardFit} from './RoomBoardFit.jsx';
+import {MatchInfo} from './MatchInfo.jsx';
+import {modeName,modeDetails,balancedRuleHint} from './modeCopy.js';
+import {powerHintVisible,lobbyStartBlocker} from './playView.js';
 
 const icons = ['','◆','●','▲','■','★','⬡','✦','✳','⬢'];
 const colors = ['','Coral','Cyan','Gold','Mint','Violet','Orange','Pink','Silver'];
@@ -197,8 +200,6 @@ function LocalDemo({ onBack, count, mode, loadout }) {
   </div>;
 }
 
-const modeName = mode => ({ speed: 'Speed Round', classic: 'Classic', territory: 'Territory', elimination: 'Elimination', collapse: 'Bottom Drop', chaos: 'Chaos', power:'Power-Up Arcade', gravity:'Gravity Shift', team: 'Team Battle' })[mode] || 'Classic';
-
 export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powerChoice='drop', onPowerChoice, onDouble, compact=false, details=false}) {
   const [moveKind,setMoveKind]=useState('drop');
   const showDetails=!compact||details;
@@ -228,6 +229,10 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
   const showActiveTurn=game.status==='playing'&&!isSpeed&&!eliminationReset.active&&Number.isInteger(game.turnSeat);
   const myTurn=!readOnly&&game.status==='playing'&&!eliminationReset.active&&
     (isSpeed?speedState.canSubmit&&speedSignal.phase!=='countdown':game.turnSeat===game.meSeat);
+  if(details)return <MatchInfo game={game} winLength={game.status==='lobby'?balancedWinLength(game.players.length,game.mode):winLength}
+    speedState={speedState} arcadeSound={arcadeSound}/>;
+  // On the compact play view the timer lives inside the turn bar instead of a second row.
+  const inlineClock=compact&&showActiveTurn;
   return <>
     {showDetails&&<><WinRuleBanner mode={game.mode} winLength={winLength} playerCount={game.players.length}
       lobby={game.status==='lobby'}/>
@@ -277,7 +282,7 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
       !(game.mode==='elimination'&&game.eliminationRoundOpensAt)&&
       <div className="round-event" role="status">{game.lastEvent}</div>}
     {showPlay&&isSpeed&&<SpeedStartSignal signal={speedSignal} round={game.roundNumber||1}/>}
-    {showPlay&&!eliminationReset.active&&(!isSpeed||speedSignal.phase!=='countdown')&&<TurnClock game={game}/>} 
+    {showPlay&&!inlineClock&&!eliminationReset.active&&(!isSpeed||speedSignal.phase!=='countdown')&&<TurnClock game={game}/>} 
 
     {showDetails&&game.lastMove&&<div className="last-move-caption">
       <span className="last-move-tag">LAST MOVE</span>
@@ -293,7 +298,7 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
             : readOnly?'ALL PLAYERS CAN DROP NOW · FIRST CHIP GOES FIRST'
             : iSubmitted?'✓ CHIP LOCKED IN · WAITING FOR EVERYONE ELSE'
             : '⚡ DROP NOW · FIRST ACCEPTED CHIP LANDS FIRST!'
-          : showActiveTurn ? <span className="turn-announcement"><span className="turn-announcement-kicker">{compact&&myTurn?'▶ YOUR TURN':'▶ NOW PLAYING'}</span><strong>{turnPlayer?.name||'Player '+game.turnSeat}</strong><span className="turn-announcement-instruction">{game.power?.doublePending?'Double Drop — chip '+(3-game.power.doublePending)+' of 2':myTurn?'Choose a column or power-up':'Waiting for their move'}</span></span> : 'Waiting for the next turn…'}
+          : showActiveTurn ? <span className="turn-announcement"><span className="turn-announcement-kicker">{compact&&myTurn?'▶ YOUR TURN':'▶ NOW PLAYING'}</span><strong>{turnPlayer?.name||'Player '+game.turnSeat}</strong>{inlineClock&&<TurnClock game={game} inline/>}<span className="turn-announcement-instruction">{game.power?.doublePending?'Double Drop — chip '+(3-game.power.doublePending)+' of 2':myTurn?'Choose a column or power-up':'Waiting for their move'}</span></span> : 'Waiting for the next turn…'}
     </div>}
     {!compact&&<MatchSpotlight game={game}/>}
     {showDetails&&<MatchScoreboard game={game}/>}
@@ -317,7 +322,7 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
     {showPlay&&(!compact||game.status==='playing')&&game.mode==='power'&&game.power?.frozen&&<div className="frozen-alert" role="status">❄ COLUMN {game.power.frozen.column+1} IS FROZEN — locked until Player {game.power.frozen.owner}'s next turn. Chips in the column are not destroyed.</div>}
     {showPlay&&compact&&game.status==='playing'&&game.mode==='power'&&game.power?.energy&&<div className="play-energy">Your energy: <b>{game.power.energy[(game.meSeat||1)-1]||0}/100 EP</b></div>}
     {showPlay&&(!compact||game.status==='playing')&&game.mode==='power'&&!readOnly&&onPowerChoice&&<div className="power-actions" role="group" aria-label="Power-up abilities">{[['drop','▼ Normal chip',0],['shield','⬡ Shield',70],['freeze','❄ Freeze',80],['bomb','✹ Bomb',100]].map(([kind,title,cost])=><button type="button" key={kind} aria-pressed={powerChoice===kind} className={'power-action'+(powerChoice===kind?' selected':'')} disabled={busy||!myTurn||cost>(game.power?.energy?.[game.turnSeat-1]||0)||game.power?.doublePending} onClick={()=>onPowerChoice(kind)}>{title}{cost?' · '+cost+' EP':''}</button>)}<button type="button" className={'power-action'+(game.power?.doublePending?' selected':'')} disabled={busy||!myTurn||game.power?.doublePending||(game.power?.energy?.[game.turnSeat-1]||0)<100} onClick={onDouble}>⇊ Double · 100 EP</button></div>}
-    {showPlay&&(!compact||game.status==='playing')&&game.mode==='power'&&!readOnly&&(!compact||myTurn&&(powerChoice!=='drop'||game.power?.doublePending))&&<div className={'power-instruction'+(game.power?.doublePending?' double-active':'')} role="status">{game.power?.doublePending?'⇊ DOUBLE DROP ACTIVE: place chip '+(3-game.power.doublePending)+' of 2. Tap a column. Your turn continues until both chips are placed.':powerChoice==='shield'?'⬡ SHIELD SELECTED: tap a column whose top chip belongs to you. It will survive one Bomb hit.':powerChoice==='bomb'?'✹ BOMB SELECTED: tap an occupied or frozen column. The blast removes unshielded chips in its row and SHATTERS any frozen column it touches.':powerChoice==='freeze'?'❄ FREEZE SELECTED: tap an available column to lock it for every player until your next turn.':'▼ NORMAL DROP: tap an available column. Placing chips earns EP. Select a power above to use it.'}</div>}
+    {showPlay&&(!compact||game.status==='playing')&&game.mode==='power'&&!readOnly&&powerHintVisible({compact,myTurn,powerChoice,doublePending:game.power?.doublePending})&&<div className={'power-instruction'+(game.power?.doublePending?' double-active':'')} role="status">{game.power?.doublePending?'⇊ DOUBLE DROP ACTIVE: place chip '+(3-game.power.doublePending)+' of 2. Tap a column. Your turn continues until both chips are placed.':powerChoice==='shield'?'⬡ SHIELD SELECTED: tap a column whose top chip belongs to you. It will survive one Bomb hit.':powerChoice==='bomb'?'✹ BOMB SELECTED: tap an occupied or frozen column. The blast removes unshielded chips in its row and SHATTERS any frozen column it touches.':powerChoice==='freeze'?'❄ FREEZE SELECTED: tap an available column to lock it for every player until your next turn.':'▼ NORMAL DROP: tap an available column. Placing chips earns EP. Select a power above to use it.'}</div>}
     {showPlay&&(!compact||game.status==='playing')&&game.mode==='chaos' && !readOnly && <div className="chaos-powers" role="group" aria-label="Choose a Chaos move">
       <button type="button" className={'chaos-power'+(moveKind==='drop'?' selected':'')} onClick={()=>setMoveKind('drop')} disabled={busy}>▼ Normal Drop</button>
       <button type="button" className={'chaos-power'+(moveKind==='block'?' selected':'')} onClick={()=>setMoveKind('block')} disabled={busy||!current||current.chaosBlockUsed||game.status!=='playing'}>⬢ Barrier {current?.chaosBlockUsed?'USED':'1×'}</button>
@@ -676,7 +681,7 @@ export default function App() {
   return <div className={'shell'+((roomView||demo)?' room-shell':'')+(playingView?' room-play-active':'')+(!room&&!demo&&!showProgress&&!showCustomize&&!showHistory?' compact-home':'')}>
     <header className="topbar"><a href={hub} className="back">← PLAYVOLT</a>
       <span className="mini-brand">DROP <b>&</b> BLOCK</span>
-      <span className="header-right">{user && <>
+      <span className="header-right">{(user||!room) && <>
         <div className="mobile-nav">
           <button type="button" className="mobile-menu-toggle" aria-expanded={menuOpen}
             aria-controls="drop-block-mobile-menu" onClick={()=>setMenuOpen(v=>!v)}>
@@ -687,8 +692,9 @@ export default function App() {
             {!user?.is_anonymous&&<button type="button" onClick={()=>openSection('customize')}>🎨 Customize</button>}
             {!user?.is_anonymous&&<button type="button" onClick={()=>openSection('history')}>↺ Match History</button>}
             {!user?.is_anonymous&&<button type="button" onClick={()=>openSection('progress')}>🏆 Trophies & Ranks</button>}
+            {!room&&<button type="button" onClick={()=>{openSection('game');setDemo(false);setTvInstallOpen(true);window.scrollTo(0,0);}}>📺 Install TV app</button>}
             {room&&<button type="button" className="menu-leave-room" disabled={busy} onClick={()=>exitRoom(true)}>← Leave room</button>}
-            <button type="button" className="mobile-signout" onClick={signOut}>{user?.is_anonymous?'Leave guest session':'Sign out'}</button>
+            {user&&<button type="button" className="mobile-signout" onClick={signOut}>{user?.is_anonymous?'Leave guest session':'Sign out'}</button>}
           </nav>}
         </div>
       </>}</span>
@@ -730,7 +736,7 @@ export default function App() {
           <button className="btn ghost full" onClick={()=>openRoomScreen('game')}>← Back</button>
         </div> : roomScreen==='info' ? <div className="room-secondary-view room-info-screen">
           <h2>{modeName(room.mode)} · Info</h2>
-          {room.status==='lobby'?<><WinRuleBanner mode={room.mode} playerCount={room.players.length} lobby/><p className="sub">{room.mode==='team'?'Balanced teams require 4, 6 or 8 players. Connect 4 using teammates’ chips.':room.mode==='speed'?'Everyone drops once per round. The server accepts chips in submission order. Missing submissions skip at the deadline.':'Board size and winning connection adapt to actual starters. Turns last 60 seconds.'}</p></>:<div className="room-detail-content"><GameArea game={room} readOnly busy compact details onDrop={()=>false}/></div>}
+          <div className="room-detail-content"><GameArea game={room} readOnly busy compact details onDrop={()=>false}/></div>
           <button className="btn ghost full" onClick={()=>openRoomScreen('game')}>← Back</button>
         </div> : room.status==='lobby' ? <div className="room-lobby-screen">
           <div className="room-code-card"><small>INVITE YOUR FRIENDS</small><strong>{room.code}</strong><div className="room-view-actions"><button className="btn ghost" onClick={copyRoomCode}>Copy code</button><button className="btn secondary" onClick={shareRoom}>Invite friends</button></div></div>
@@ -739,15 +745,16 @@ export default function App() {
             <AvatarBadge id={p.avatarStyle||'sentinel'} small/><span className={'tiny-disc seat-'+p.seat}>{icons[p.seat]}</span>
             <span>{p.name}{room.mode==='team'?' · '+(teamOfSeat(p.seat)===1?'Gold':'Blue'):''}<small className={'player-presence '+(p.online?'online':'away')}>{p.online===false?'Away':p.ready?'✓ Ready':'Not ready'}</small></span>
           </div>)}</div>
-          {room.mode==='team'&&![4,6,8].includes(room.players.length)&&<p className="sub">Team Battle needs 4, 6 or 8 players.</p>}
-          {room.host ? <button className="btn primary full" disabled={busy||room.players.length<2||(room.mode==='team'&&![4,6,8].includes(room.players.length))||room.players.some(p=>!p.ready||p.online===false)} onClick={()=>perform('start')}>Start match</button>
+          {room.host ? <><button className="btn primary full" disabled={busy||!!lobbyStartBlocker(room)} onClick={()=>perform('start')}>Start match</button>
+            {lobbyStartBlocker(room)&&<p className="lobby-start-hint" role="status">{lobbyStartBlocker(room)}</p>}</>
             :<button className="btn primary full" disabled={busy} onClick={()=>perform('ready',{ready:!room.players.find(p=>p.seat===room.meSeat)?.ready})}>{room.players.find(p=>p.seat===room.meSeat)?.ready?'Cancel ready':'I’m ready!'}</button>}
           {room.host&&room.players.some(p=>p.online===false&&p.seat!==room.meSeat)&&<button className="btn ghost full" disabled={busy} onClick={()=>perform('prune')}>Remove inactive players (90s)</button>}
         </div> : isClosedLobby(room) ? <div className="closed-room-state" role="status"><strong>Room closed</strong><p>No results or rewards were recorded.</p><button className="btn secondary" disabled={busy} onClick={()=>exitRoom(true)}>Return to menu</button></div>
         : <div className={'room-game-screen '+(room.status==='playing'?'active-game-screen':'result-game-screen')}>
           {room.status!=='playing'&&<div className="room-result-actions">
             {isNoContest(room)?<div className="turn-notice">No Contest · No winner or rewards</div>:<MatchSpotlight game={room}/>}
-            <div className="room-result-next">{canRematch(room)?<button className="btn primary full" disabled={busy} onClick={()=>perform('rematch')}>Play again</button>:<span className="rematch-waiting">Waiting for host</span>}</div>
+            <div className="room-result-next">{canRematch(room)?<button className="btn primary" disabled={busy} onClick={()=>perform('rematch')}>Play again</button>:<span className="rematch-waiting">Waiting for the host to start the next match…</span>}
+              <button className="btn ghost" disabled={busy} onClick={()=>exitRoom(true)}>Leave room</button></div>
           </div>}
           <RoomBoardFit game={room}>
             <GameArea game={room} onDrop={(col,kind)=>perform('drop',{column:col,kind})} busy={busy} boardTheme={myLoadout?.board} powerChoice={onlinePowerChoice} compact
@@ -775,14 +782,11 @@ export default function App() {
                 {accountOpen?'Hide account':'Sign in / Sign up'} <small>Optional</small>
               </button>}
         </div>
-        <button className="room-tv-install-toggle" type="button"
-          aria-expanded={tvInstallOpen} aria-controls="drop-block-firetv-install"
-          onClick={()=>setTvInstallOpen(v=>!v)}>
-          📺 Install on Fire Stick <span aria-hidden="true">{tvInstallOpen?'▴':'▾'}</span>
-        </button>
-        {tvInstallOpen&&<div id="drop-block-firetv-install" className="room-tv-install-home">
+        {tvInstallOpen&&<section id="drop-block-firetv-install" className="panel room-tv-install-home" aria-label="Install the TV app">
+          <div className="room-tv-install-head"><h2>Install the TV app</h2>
+            <button type="button" className="btn ghost" onClick={()=>setTvInstallOpen(false)}>Close</button></div>
           <TvPairHost room={null}/>
-        </div>}
+        </section>}
         {accountOpen&&(!user||user.is_anonymous)&&<section className="panel room-entry-account" id="drop-block-account-panel">
           <div className="section-eyebrow">PLAYVOLT ACCOUNT · OPTIONAL</div>
           <h2>Save your rewards</h2>
@@ -805,8 +809,6 @@ export default function App() {
         <section className="panel create-room-panel room-entry-panel" id="drop-block-create-room"
           role="tabpanel" aria-labelledby="drop-block-tab-create" hidden={entryTab!=='create'}>
           <h2>Choose game mode</h2>
-
-          <div className="mode-picker-label">CHOOSE GAME MODE</div>
           <ModeChoiceGrid value={mode} onChange={setMode}/>
           <div className="create-room-quickstart" aria-label="Create a multiplayer room">
 
@@ -816,16 +818,12 @@ export default function App() {
             </label>}
             <button className="btn primary full create-room-cta" type="button"
               disabled={busy||user===undefined} onClick={()=>perform('create',{mode,maxPlayers})}>
-              {busy?'Preparing…':user?'＋ Create Room':'＋ Create Room as Guest'}
+              {busy?'Preparing…':'＋ Create '+modeName(mode)+' Room'+(user?'':' as Guest')}
             </button>
           </div>
 
-          <details className="home-mode-details"><summary>ⓘ Rules for {modeName(mode)}</summary><p className="balanced-rule-hint">{mode==='team'
-            ? 'TEAM BATTLE · Always Connect 4 using teammates’ chips.'
-            : 'BALANCED · 2–3 starters: Connect 4 · 4–8 starters: Connect 3. Counts the players who actually start.'}</p>
-          <p className="mode-explainer">{mode==='speed'
-            ? '⚡ No turn order! Every player drops one chip as fast as possible. The first accepted drop lands first if players choose the same column. Wait until everyone has played, then race again. One minute per round; missing players are skipped.'
-            :mode==='elimination'?'Connect 3 with 4+ players or Connect 4 with 2–3. The PREVIOUS active player is eliminated for failing to block. The arena resets with a countdown; last survivor wins.':mode==='collapse'?'When a newly dropped piece reaches the second row from the top, the bottom row vanishes and the rest fall down. Balanced connections determine the winner.':mode==='power'?'Play online with server-verified Bomb, Shield, Freeze, and Double Drop. Gain energy from chip placement, threats and blocks.':mode==='gravity'?'Every four valid drops, the whole board slides LEFT, then RIGHT, alternating. Chips settle downward and new connections may appear. Available online for guests and signed-in players.':mode==='territory'?'Every line completed earns a point. Highest score on a full board wins.':mode==='chaos'?'Each player has one Barrier and one Blast per match. Both take a turn. The first normal drop to complete the balanced connection wins.':mode==='team'?'Team Gold versus Team Blue. Teammates alternate turns and may combine their own differently colored chips into one line of four. Both teammates earn the win.':'Be the first to connect 4 with 2–3 players or 3 with 4–8 players, in any direction.'}</p></details>
+          <details className="home-mode-details"><summary>ⓘ Rules for {modeName(mode)}</summary><p className="balanced-rule-hint">{balancedRuleHint(mode)}</p>
+          <p className="mode-explainer">{modeDetails(mode)}</p></details>
           <button className="btn secondary full" disabled={mode==='speed'} onClick={()=>setDemo(true)}>
             {mode==='speed'?'Speed Round needs separate devices':'Try local demo'}
           </button>
