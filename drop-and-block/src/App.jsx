@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { db, action, readGuestSession, asGuestUser, ensureGuestSession, clearGuestSession } from './supabase.js';
+import React, { useEffect, useRef, useState } from 'react';
+import { db, action, roomMembership, readGuestSession, asGuestUser, ensureGuestSession, clearGuestSession } from './supabase.js';
 import { emptyBoard, dimensions, playLocalTurn, playChaosTurn, playTeamTurn, teamOfSeat, balancedWinLength } from './rules.js';
 import { VersionAlert } from './VersionAlert.jsx';
 import { ProgressHub, TrophyUnlockNotice } from './ProgressHub.jsx';
@@ -234,7 +234,7 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
        {isSpeed&&game.status==='playing'&&<small className={'speed-roster-status'+(submitted.has(p.seat)?' placed':' waiting')}>
           {submitted.has(p.seat)?'#'+(speedState.positionBySeat.get(p.seat)||'')+' · Dropped':'⚡ Ready to drop'}
         </small>}
-       {p.online!==undefined&&<small className={'player-presence '+(p.online?'online':'away')}>{p.online?'● Online':'○ Away'}{p.timedOutTurns>0?' · '+p.timedOutTurns+' missed':''}</small>}
+       {p.online!==undefined&&<small className={'player-presence '+(p.online?'online':'away')}>{p.left?'Left room':p.online?'● Online':'○ Away'}{p.timedOutTurns>0?' · '+p.timedOutTurns+' missed':''}</small>}
       </span>
       {showActiveTurn&&game.turnSeat===p.seat&&<span className="playing-now-label">▶ PLAYING NOW</span>}
     </div>)}</div>
@@ -341,6 +341,8 @@ export default function App() {
     /^[A-F0-9]{6}$/i.test(new URLSearchParams(location.search).get('room')||'')?'join':'create');
   const [accountOpen,setAccountOpen] = useState(false);
   const [room,setRoom] = useState(null);
+  const roomRequest=useRef(0);
+  const leavingRoom=useRef(false);
   const [demo,setDemo] = useState(false);
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
@@ -384,16 +386,32 @@ export default function App() {
      .catch(()=>{});
     return ()=>{alive=false;};
   },[user?.id]);
-  // A refresh or new deployment restores online rooms from the URL without starting a new game.
+  // A URL invite explicitly joins; a return from another page restores
+  // an existing server membership, even when the URL lost its room code.
   useEffect(() => {
-    if (!user?.id) return;
-    const code = new URLSearchParams(window.location.search).get('room')?.toUpperCase();
-    if (!code || !/^[A-F0-9]{6}$/.test(code)) return;
-    let active = true;
-    action('join', code).then(next => { if(active){setRoom(next);setJoinCode(next.code);} })
-      .catch(err => { if(active)setMessage('Could not reconnect to room: ' + err.message); });
-    return () => { active = false; };
-  }, [user?.id]);
+    if(!user?.id)return;
+    const request=roomRequest.current;
+    let active=true;
+    const valid=()=>active&&request===roomRequest.current&&!leavingRoom.current;
+    const restore=async()=>{
+      try{
+        const invited=new URLSearchParams(window.location.search).get('room')?.toUpperCase();
+        const rooms=await roomMembership('rooms');
+        if(!valid())return;
+        const direct=/^[A-F0-9]{6}$/.test(invited||'');
+        const code=direct?invited:rooms?.[0]?.code;
+        if(!code)return;
+        const existing=rooms?.some(r=>r.code===code);
+        const next=await action(existing?'get':'join',code);
+        if(valid()){
+          setRoom(next);setJoinCode(next.code);setSyncStatus('connected');
+          history.replaceState(null,'',location.pathname+'?room='+next.code);
+        }
+      }catch(err){if(valid())setMessage('Could not restore room: '+err.message);}
+    };
+    void restore();
+    return()=>{active=false;};
+  },[user?.id]);
   // Remember previously earned trophies when signing in, to avoid announcing
   // historical trophies as if they were new on a fresh device.
   useEffect(() => {
@@ -447,8 +465,8 @@ export default function App() {
       lastAttempt=Date.now();
       try{
         const next=await action('get',code);
-        if(alive){
-          setRoom(current=>reconcileRoom(current,next));
+        if(alive&&!leavingRoom.current){
+          setRoom(current=>current&&!leavingRoom.current?reconcileRoom(current,next):current);
           setSyncStatus('connected');
         }
       }catch{
@@ -464,18 +482,22 @@ export default function App() {
     });
     const timer=window.setInterval(()=>{
       if(document.hidden)return;
-      const fallbackMs=live?15000:room.mode==='speed'?3500:6000;
+      const fallbackMs=live?6000:3500;
       if(Date.now()-lastAttempt>=fallbackMs)gate.request();
     },1000);
     const resume=()=>{if(!document.hidden)gate.request();};
     const onOnline=()=>gate.request();
     document.addEventListener('visibilitychange',resume);
     window.addEventListener('online',onOnline);
+    window.addEventListener('focus',resume);
+    window.addEventListener('pageshow',resume);
     gate.request();
     return ()=>{
       alive=false;stop();gate.dispose();window.clearInterval(timer);
       document.removeEventListener('visibilitychange',resume);
       window.removeEventListener('online',onOnline);
+      window.removeEventListener('focus',resume);
+      window.removeEventListener('pageshow',resume);
     };
   },[user?.id,room?.code,room?.displayToken,room?.mode]);
 
@@ -490,7 +512,7 @@ export default function App() {
     const timer=window.setTimeout(()=>{
       action('get',room.code).then(next=>{
         if(active){
-          setRoom(current=>reconcileRoom(current,next));
+          setRoom(current=>current&&!leavingRoom.current?reconcileRoom(current,next):current);
           setSyncStatus('connected');
         }
       }).catch(()=>{if(active)setSyncStatus('reconnecting');});
@@ -533,19 +555,31 @@ export default function App() {
     return guest;
   }
   async function perform(type, data={}, code=room?.code||'') {
+    if(leavingRoom.current)return false;
+    const request=++roomRequest.current;
     setBusy(true);setMessage('');
     try {
       if(type==='create'||type==='join')await ensurePlaySession();
       const next=await action(type,code,data);
+      if(leavingRoom.current||request!==roomRequest.current)return false;
       setRoom(current=>current?.code===next.code?reconcileRoom(current,next):next);
       setJoinCode(next.code);setSyncStatus('connected');
       history.replaceState(null,'',location.pathname+'?room='+next.code);
       return true;
     } catch(err) {setMessage(err.message);return false;} finally{setBusy(false);}
   }
-  function exitRoom() {
-    setRoom(null);setMessage('');setSyncStatus('connected');setRoomTransport('connecting');setMenuOpen(false);setRoomTvOpen(false);setMatchDetailsOpen(false);
-    history.replaceState(null,'',location.pathname);
+  async function exitRoom(confirmDeparture=true) {
+    if(leavingRoom.current)return false;
+    if(!room?.code)return true;
+    if(confirmDeparture===true&&room.status==='playing'&&!window.confirm('Leave this match? Your seat will be marked as left. You can rejoin before the match ends.'))return false;
+    leavingRoom.current=true;++roomRequest.current;setBusy(true);setMessage('');
+    try{
+      await roomMembership('leave',room.code);
+      setRoom(null);setMessage('');setSyncStatus('connected');setRoomTransport('connecting');setMenuOpen(false);setRoomTvOpen(false);setMatchDetailsOpen(false);
+      history.replaceState(null,'',location.pathname);
+      return true;
+    }catch(err){setMessage('Could not leave room: '+err.message);return false;}
+    finally{leavingRoom.current=false;setBusy(false);}
   }
   function openSection(section) {
     setShowProgress(section==='progress');
@@ -572,6 +606,7 @@ export default function App() {
     catch(err){if(err.name!=='AbortError')setMessage('Room code: '+room.code);}
   }
   async function signOut() {
+    if(room?.code&&!(await exitRoom(true)))return;
     if(!user?.is_anonymous)await db.auth.signOut();
     clearGuestSession();setUser(null);setRoom(null);setMessage('');setRoomTransport('connecting');setShowProgress(false);setShowCustomize(false);setShowHistory(false);setMenuOpen(false);setMyLoadout(null);setFreshTrophies([]);
     history.replaceState(null,'',location.pathname);
@@ -617,10 +652,10 @@ export default function App() {
       room ? <section className={'panel panel-wide'+(room.status!=='lobby'&&!isClosedLobby(room)?' room-match-panel':' room-lobby-panel')}>
         {room.status!=='lobby'&&!isClosedLobby(room)&&<div className="room-mobile-toolbar">
           <span><strong>{room.code}</strong><small>{modeName(room.mode)} · Match {room.matchNumber||1}</small></span>
-          <button className="btn ghost room-mobile-exit" type="button" onClick={exitRoom}>← Leave Room</button>
+          <button className="btn ghost room-mobile-exit" type="button" disabled={busy} onClick={()=>exitRoom(true)}>← Leave Room</button>
         </div>}
         <div className="room-top"><div><div className="section-eyebrow">PRIVATE ROOM</div>
-        <h2>{room.code}</h2><p className="sub mode-icon-sub"><GameModeIcon mode={room.mode} size={22}/>{modeName(room.mode)} · Match {room.matchNumber || 1} · {room.players.length}/{room.maxPlayers} players</p>
+        <h2>{room.code}</h2><p className="sub mode-icon-sub"><GameModeIcon mode={room.mode} size={22}/>{modeName(room.mode)} · Match {room.matchNumber || 1} · {room.players.filter(p=>!p.left).length}/{room.maxPlayers} players</p>
         <p className="lobby-win-target">{room.status==='lobby'?'Start with '+room.players.length+' player'+(room.players.length===1?'':'s')+': Connect '+balancedWinLength(room.players.length,room.mode):
          'Match rule · Connect '+(room.winLength===3?3:4)+(room.mode==='team'?' team chips':' chips')}</p></div>
         <div className="room-share-actions">
@@ -633,7 +668,7 @@ export default function App() {
           <span aria-hidden="true">{syncStatus==='connected'?'●':'◌'}</span>
           {syncStatus==='connected'?(roomTransport==='live'?'Room connected · Instant updates':'Room connected · Automatic refresh'):'Connection interrupted · Trying to reconnect'}
           {syncStatus!=='connected'&&<button type="button" onClick={async()=>{
-             try{const next=await action('get',room.code);setRoom(current=>reconcileRoom(current,next));setSyncStatus('connected');}
+             try{const next=await action('get',room.code);setRoom(current=>current&&!leavingRoom.current?reconcileRoom(current,next):current);setSyncStatus('connected');}
              catch{setMessage('Still offline. Check your connection and try again.');}
           }}>Retry now</button>}
         </div>
@@ -656,7 +691,7 @@ export default function App() {
           <div className="roster">{room.players.map(p=><div key={p.seat} className={'player-chip seat-border-'+p.seat}>
             <AvatarBadge id={p.avatarStyle||'sentinel'} small/><span className={'tiny-disc seat-'+p.seat}>{icons[p.seat]}</span>
             <span>{p.name} {room.mode==='team'?'· Team '+(teamOfSeat(p.seat)===1?'Gold':'Blue'):''} {p.ready?'✓ Ready':'· Not ready'}
-              {p.online!==undefined&&<small className={'player-presence '+(p.online?'online':'away')}> · {p.online?'Online':'Away'}</small>}
+              {p.online!==undefined&&<small className={'player-presence '+(p.online?'online':'away')}> · {p.left?'Left room':p.online?'Online':'Away'}</small>}
             </span></div>)}</div>
           <p className="online-timer-note">{room.mode==='speed'
             ? 'Speed Round: All players drop simultaneously, one chip each per 60-second round. The server orders the chips by submission. A new round opens when everyone has played; missing players are skipped at the deadline.'
@@ -681,7 +716,7 @@ export default function App() {
           ? <div className="closed-room-state" role="status">
               <strong>Room closed by the host</strong>
               <p>This room code is no longer accepting players. No results or trophies were recorded.</p>
-              <button type="button" className="btn secondary" onClick={exitRoom}>Return to menu</button>
+              <button type="button" className="btn secondary" disabled={busy} onClick={()=>exitRoom(true)}>Return to menu</button>
             </div>
           : <div className={'room-game-content'+(matchDetailsOpen?' mobile-details-open':'')}>
               <GameArea game={room} onDrop={(col,kind)=>perform('drop',{column:col,kind})}
@@ -717,7 +752,7 @@ export default function App() {
           {!user?.is_anonymous&&<button className="btn secondary" onClick={()=>{setShowCustomize(true);setShowProgress(false);setShowHistory(false);}}>🎨 Customize</button>}
           {!user?.is_anonymous&&<button className="btn secondary" onClick={()=>{setShowHistory(true);setShowProgress(false);setShowCustomize(false);}}>↺ Match History</button>}
           {!user?.is_anonymous&&<button className="btn secondary" onClick={()=>{setShowProgress(true);setShowCustomize(false);setShowHistory(false);}}>🏆 Trophies & Ranks</button>}
-          <button className="btn ghost" onClick={exitRoom}>← Back to menu</button>
+          <button className="btn ghost" disabled={busy} onClick={()=>exitRoom(true)}>← Leave room</button>
         </div>
       </section> :
       <div className="home-entry">
