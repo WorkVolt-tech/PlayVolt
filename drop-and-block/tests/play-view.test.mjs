@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {powerHintVisible,lobbyStartBlocker,playerStatus} from '../src/playView.js';
+import {powerHintVisible,lobbyStartBlocker,playerStatus,localPlayerCounts} from '../src/playView.js';
 import {MODE_COPY,modeName,modeSummary} from '../src/modeCopy.js';
 
 test('power hint visibility is always a boolean (regression: stray "0" under the turn bar)', () => {
@@ -45,6 +45,7 @@ test('player status in the Info tab', () => {
   assert.equal(playerStatus(game,p(1)),'Online');
   assert.equal(playerStatus(game,p(1,{eliminated:true})),'Out');
   assert.equal(playerStatus({...game,status:'lobby'},p(1,{ready:false})),'Not ready');
+  assert.equal(playerStatus(game,{seat:3,name:'Local'}),'');
 });
 
 test('every mode has one name, summary and detailed rule', () => {
@@ -53,4 +54,10 @@ test('every mode has one name, summary and detailed rule', () => {
   }
   assert.equal(modeName('unknown'),'Classic');
   assert.equal(modeSummary('collapse'),MODE_COPY.collapse.summary);
+});
+
+test('local games offer 2–8 players, and equal teams for Team Battle', () => {
+  assert.deepEqual(localPlayerCounts('classic'),[2,3,4,5,6,7,8]);
+  assert.deepEqual(localPlayerCounts('team'),[4,6,8]);
+  assert.deepEqual(localPlayerCounts('speed'),[]);
 });

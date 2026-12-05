@@ -30,7 +30,7 @@ import {GameModeIcon,ModeChoiceGrid} from './GameModeIcons.jsx';
 import {RoomBoardFit} from './RoomBoardFit.jsx';
 import {MatchInfo} from './MatchInfo.jsx';
 import {modeName,modeDetails,balancedRuleHint} from './modeCopy.js';
-import {powerHintVisible,lobbyStartBlocker} from './playView.js';
+import {powerHintVisible,lobbyStartBlocker,localPlayerCounts} from './playView.js';
 
 const icons = ['','◆','●','▲','■','★','⬡','✦','✳','⬢'];
 const colors = ['','Coral','Cyan','Gold','Mint','Violet','Orange','Pink','Silver'];
@@ -351,7 +351,11 @@ export default function App() {
   const [guestNickname,setGuestNickname] = useState('');
   const maxPlayers=8; // Online rooms accept up to eight players automatically.
   const [mode,setMode] = useState('classic');
-  const demoPlayers=mode==='team'?4:2;
+  // Local pass-the-phone games choose their own player count (online rooms adapt automatically).
+  const [localCount,setLocalCount]=useState(2);
+  const [localSetupOpen,setLocalSetupOpen]=useState(false);
+  const localCounts=localPlayerCounts(mode);
+  const demoPlayers=localCounts.includes(localCount)?localCount:localCounts[0];
   const [onlinePowerChoice,setOnlinePowerChoice]=useState('drop');
   const [joinCode,setJoinCode] = useState(() => new URLSearchParams(location.search).get('room')?.toUpperCase() || '');
   // A room invite opens Join immediately; otherwise the home screen defaults to Create.
@@ -824,9 +828,21 @@ export default function App() {
 
           <details className="home-mode-details"><summary>ⓘ Rules for {modeName(mode)}</summary><p className="balanced-rule-hint">{balancedRuleHint(mode)}</p>
           <p className="mode-explainer">{modeDetails(mode)}</p></details>
-          <button className="btn secondary full" disabled={mode==='speed'} onClick={()=>setDemo(true)}>
-            {mode==='speed'?'Speed Round needs separate devices':'Try local demo'}
-          </button>
+          {localSetupOpen&&mode!=='speed'
+            ? <div className="local-setup" role="group" aria-labelledby="local-setup-title">
+                <strong id="local-setup-title">Local game · players on this device</strong>
+                <div className="local-count-picker">{localCounts.map(n=><button type="button" key={n}
+                  aria-pressed={demoPlayers===n} className={demoPlayers===n?'selected':''}
+                  onClick={()=>setLocalCount(n)}>{n}</button>)}</div>
+                <small>{modeName(mode)} · Connect {balancedWinLength(demoPlayers,mode)}{mode==='team'?' · Teams of '+demoPlayers/2:''} · Pass the phone each turn</small>
+                <div className="local-setup-actions">
+                  <button type="button" className="btn ghost" onClick={()=>setLocalSetupOpen(false)}>Cancel</button>
+                  <button type="button" className="btn secondary" onClick={()=>{setLocalSetupOpen(false);setDemo(true);}}>Start local game</button>
+                </div>
+              </div>
+            : <button className="btn secondary full" disabled={mode==='speed'} onClick={()=>setLocalSetupOpen(true)}>
+                {mode==='speed'?'Speed Round needs separate devices':'Play locally · same device'}
+              </button>}
         </section>
         <section className="panel room-entry-panel" id="drop-block-auth-panel"
           role="tabpanel" aria-labelledby="drop-block-tab-join" hidden={entryTab!=='join'}>

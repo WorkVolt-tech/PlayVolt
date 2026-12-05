@@ -2533,3 +2533,10 @@ img,video,canvas,svg{max-width:100%}
 .info-more>summary::-webkit-details-marker{display:none}
 .info-more>summary::after{content:"▾";color:#9fb2d1}
 .info-more[open]>summary::after{content:"▴"}
+.local-setup{display:grid;gap:8px;padding:12px;border:1px solid #5a7ca9;border-radius:14px;background:#13233d}
+.local-setup>strong{font-size:14px;color:#fff}
+.local-setup>small{color:#b8c8e4;font-size:12px}
+.local-count-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:6px}
+.local-count-picker button{min-height:44px;border-radius:10px;border:1px solid #ffffff26;background:#ffffff0d;color:#e3edff;font-weight:900;font-size:16px;cursor:pointer}
+.local-count-picker button.selected{background:#ffd76a;color:#1b1430;border-color:#ffd76a}
+.local-setup-actions{display:grid;grid-template-columns:auto 1fr;gap:8px}

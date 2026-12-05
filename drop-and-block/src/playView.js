@@ -35,5 +35,12 @@ export function playerStatus(game, p) {
   if (p.eliminated) return 'Out';
   if (game.status === 'lobby') return p.online === false ? 'Away' : p.ready ? '✓ Ready' : 'Not ready';
   if (game.status === 'playing' && game.mode !== 'speed' && game.turnSeat === p.seat) return '▶ Playing now';
-  return p.online === false ? 'Away' : 'Online';
+  // Local same-device games have no presence data, so show nothing.
+  return p.online === false ? 'Away' : p.online === true ? 'Online' : '';
+}
+
+/** Player counts offered for a local same-device game. Team Battle needs equal teams. */
+export function localPlayerCounts(mode) {
+  if (mode === 'speed') return [];
+  return mode === 'team' ? [4, 6, 8] : [2, 3, 4, 5, 6, 7, 8];
 }
