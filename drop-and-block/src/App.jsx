@@ -437,10 +437,9 @@ export default function App() {
     const valid=request=>active&&request===roomRequest.current&&!leavingRoom.current&&!actionPending.current;
     const restore=async()=>{
       if(restoring||actionPending.current||leavingRoom.current)return;
-      const invite=new URLSearchParams(location.search).get('room');
       let manual=stayInLobby.current===user.id;
       try{manual=manual||sessionStorage.getItem('drop_block_manual_lobby')===user.id;}catch{}
-      if(manual&&!/^[A-F0-9]{6}$/i.test(invite||''))return;
+      if(manual)return; // Explicit Join is still available, including prefilled invite links.
       restoring=true;const request=roomRequest.current;
       try{
         const invited=new URLSearchParams(window.location.search).get('room')?.toUpperCase();
