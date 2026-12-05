@@ -582,7 +582,10 @@ export const FRENCH_UI=Object.freeze({
   "Anonymous sender": "Expéditeur anonyme",
   "Secret Signal bonus": "Bonus du signal secret",
   "Secret Signal is available to the Accomplice during the second clue review only": "Seul le complice peut envoyer un signal pendant la deuxième révélation des indices",
-  "Secret Signal already sent": "Signal secret déjà envoyé"
+  "Secret Signal already sent": "Signal secret déjà envoyé",
+  "Admin view on": "Vue admin activée",
+  "Admin view off": "Vue admin désactivée",
+  "Admin view · private": "Vue admin · privée"
 });
 const KEY='playvolt_bluff_language_v1';
 export function initialLanguage(saved,browser){return saved==='en'||saved==='fr'?saved:String(browser||'').toLowerCase().startsWith('fr')?'fr':'en';}

@@ -33,3 +33,7 @@ export async function rewards(action='get',appearance={},registered=false){retur
 
 // Shared PlayVolt messaging endpoint; the game key is a server-dispatched namespace.
 export async function chatAction(gameKey,action,seat,payload={}){return rpc('playvolt_chat',{game_key:gameKey,room_code:seat.code,seat_token:seat.token,action,payload},!!seat.registered)}
+
+// Only the signed-in shared PlayVolt admin can request their room's roles.
+export async function checkAdmin(){return (await rpc('am_i_admin',{},true))===true;}
+export async function adminRoles(seat,gameId){if(!seat?.registered)throw Error('Not available');return rpc('bluff_admin_roles',{room_code:seat.code,seat_token:seat.token,game_id:gameId},true);}

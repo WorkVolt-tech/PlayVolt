@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {adminTap} from '../src/adminTap.js';
+test('same hidden five tap and double tap timing as other games',()=>{let taps=[];for(let i=0;i<4;i++){const n=adminTap(taps,i*350,false);assert.equal(n.toggle,false);taps=n.taps}assert.equal(adminTap(taps,1400,false).toggle,true);assert.equal(adminTap(taps,3500,false).toggle,false);assert.equal(adminTap([100],900,true).toggle,true);assert.equal(adminTap([100],1200,true).toggle,false)});

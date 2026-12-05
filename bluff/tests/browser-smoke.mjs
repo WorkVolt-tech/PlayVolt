@@ -53,6 +53,7 @@ try{
   await page.getByRole('button',{name:'Start game',exact:true}).click({timeout:10000});
   if(mode==='Classic'){await page.getByText('Could not start: Test start rejection',{exact:true}).waitFor({timeout:10000});await page.waitForTimeout(2200);assert.equal(await page.getByText('Could not start: Test start rejection',{exact:true}).isVisible(),true);await page.getByRole('button',{name:'Start game',exact:true}).click({timeout:10000});}
   await page.getByRole('heading',{name:'Your secret role',exact:true}).waitFor({timeout:10000});
+  if(mode==='Classic'){await page.locator('.room-sticky .brand-status').evaluate(el=>{for(let i=0;i<5;i++)el.click()});assert.equal(await page.locator('.bluff-admin-roles').count(),0);assert.equal(await page.locator('.bluff-admin-note').count(),0);}
   if(mode==='Classic'){
    await page.locator('.rolecard h1').filter({hasText:'Chair'}).waitFor();
    await page.getByRole('button',{name:'Français',exact:true}).click();
