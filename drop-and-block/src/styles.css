@@ -2250,3 +2250,7 @@ img,video,canvas,svg{max-width:100%}
  .play-compact-toolbar>.btn{padding:6px 8px}
  .compact-play>.power-actions>.power-action{font-size:9px}
 }
+
+.room-playing-panel>.play-settings-back{order:4;min-height:44px;margin:12px 0 4px;align-self:flex-start;font-size:12px}
+.compact-play:not(.mobile-details-open)>.mobile-match-details-toggle{display:none}
+.compact-play>.mobile-match-details-toggle{align-items:center;justify-content:space-between;padding:10px 12px;margin:10px 0 4px;background:#1a2c4b;border:1px solid #5a7ca9;border-radius:12px;color:#e3edff;font-weight:800;font-size:12px}
