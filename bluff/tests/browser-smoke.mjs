@@ -14,9 +14,9 @@ try{
   const context=await browser.newContext({serviceWorkers:'block',locale:'en-CA',viewport:{width:390,height:844}});
   const page=await context.newPage(), errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error('PAGEERROR',mode,e.stack)});
-  let phase='lobby',settings={},started=0,rejected=false,allyTarget=null;
+  let phase='lobby',settings={},started=0,rejected=false,allyTarget=null,signalTarget=null;
   const players=Array.from({length:mode==='Accomplice'?5:4},(_,i)=>({id:'p'+i,name:'Player '+i,emoji:'🎭',spectator:false,departed:false,host:i===0,total:0}));
-  const snapshot=()=>({code:'AABBCCDD',me:'p0',host:true,registered:false,settings:{...settings,chaosV2:true},phase,players,gameId:phase==='lobby'?null:'test-round',own:phase==='lobby'?null:{role:mode==='Accomplice'?'accomplice':'crewmate',allyTarget,word:'Chair',objective:mode==='Chaos'?'Cast your vote and receive no votes':null},serverNow:new Date().toISOString(),deadline:phase==='lobby'?null:new Date(Date.now()+60000).toISOString(),chaos:mode==='Chaos'&&phase!=='lobby'?'quick_debate':null,clues:[],results:[],count:0,required:4});
+  const snapshot=()=>({code:'AABBCCDD',me:'p0',host:true,registered:false,settings:{...settings,chaosV2:true},phase,players,gameId:phase==='lobby'?null:'test-round',own:phase==='lobby'?null:{role:mode==='Accomplice'?'accomplice':'crewmate',allyTarget,signalTarget,word:'Chair',objective:mode==='Chaos'?'Cast your vote and receive no votes':null},serverNow:new Date().toISOString(),deadline:phase==='lobby'?null:new Date(Date.now()+60000).toISOString(),chaos:mode==='Chaos'&&phase!=='lobby'?'quick_debate':null,clues:[],results:[],count:0,required:4});
   await page.route('**/rest/v1/rpc/**',async route=>{
    const request=route.request(),name=request.url().split('/').pop(),p=request.postDataJSON()||{};
    if(request.method()==='OPTIONS'){await route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST,OPTIONS'}});return;}
@@ -26,6 +26,7 @@ try{
    else if(name==='bluff_room_action'){
     if(p.action==='create')settings=p.payload.settings;
     if(p.action==='start'){if(mode==='Classic'&&!rejected){rejected=true;await route.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"message":"Test start rejection"}'});return;}started++;assert.equal(settings.chaos,mode==='Chaos');assert.equal(settings.roles,['Chaos','Undercover'].includes(mode));if(mode==='Accomplice'){assert.equal(settings.accomplice,true);assert.equal(p.payload.accompliceV1,true);}phase='role';}
+    if(p.action==='secret_signal'){assert.equal(mode,'Accomplice');assert.equal(p.payload.phase,'review2');assert.equal(p.payload.gameId,'test-round');assert.equal(p.payload.text,'88 keys');signalTarget=p.payload.target;}
     if(p.action==='identify_ally'){assert.equal(mode,'Accomplice');assert.equal(p.payload.phase,'discussion');assert.equal(p.payload.gameId,'test-round');allyTarget=p.payload.target;}
     data=snapshot();
    }
@@ -69,6 +70,7 @@ try{
   }
   if(mode==='Accomplice'){
    await page.getByRole('heading',{name:'Accomplice',exact:true}).waitFor();
+   phase='review2';await page.getByRole('heading',{name:'📡 Secret Signal',exact:true}).waitFor({timeout:15000});await page.locator('#signal-recipient').selectOption('p1');await page.locator('#signal-clue').fill('88 keys');await page.getByRole('button',{name:'Send secret signal',exact:true}).click();await page.getByText('Signal sent to: Player 1',{exact:true}).waitFor({timeout:10000});assert.equal(signalTarget,'p1');assert.equal(await page.getByRole('button',{name:'Send secret signal',exact:true}).count(),0);
    phase='discussion';
    await page.getByRole('heading',{name:'🐍 Find your ally',exact:true}).waitFor({timeout:15000});
    await page.locator('.ally-selection').getByRole('button',{name:/Player 1/}).click();

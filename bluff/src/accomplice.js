@@ -1,3 +1,5 @@
+import {clueError} from './clueValidation.js';
+import {matchesAnswer} from './frenchWords.js';
 // Rules shared by online presentation and local practice; only the server
 // may decide multiplayer roles, selection validity, or authoritative points.
 export const minimumPlayers=settings=>settings?.accomplice===true?5:4;
@@ -21,3 +23,10 @@ export function botAllyTarget(match,id,r=Math.random,knownClues=[]){
  const ranked=targets.map(k=>({id:k,score:(match.clues||[]).filter(c=>c.id===k).reduce((n,c)=>n+(knownClues.includes(String(c.text).toLowerCase())?0:1),0),tie:r()})).sort((a,b)=>b.score-a.score||a.tie-b.tie);
  return ranked[0]?.id;
 }
+
+export function sendSignal(match,id,target,clue,phase,remaining){
+ if(phase!=='review2'||!Number.isFinite(remaining)||remaining<=0||match.roles[id]?.role!=='accomplice'||target===id||!Object.hasOwn(match.roles,target)||match.signals?.[id]||clueError({clue}))return match;
+ return {...match,signals:{...match.signals,[id]:{target,clue:clue.trim()}}};
+}
+export function incomingSignal(match,id){return Object.values(match.signals||{}).find(s=>s.target===id)?.clue||null;}
+export function signalBonus(match,id,guesses={}){const s=match.signals?.[id];return match.roles[id]?.role==='accomplice'&&match.roles[match.allies?.[id]]?.role==='imposter'&&s&&match.roles[s.target]?.role==='imposter'&&matchesAnswer(match.word,guesses[s.target])?1:0;}

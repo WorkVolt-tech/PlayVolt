@@ -568,7 +568,21 @@ export const FRENCH_UI=Object.freeze({
   "Update Bluff to play Accomplice": "Mets Bluff à jour pour jouer au mode Complice",
   "Ally identification is available to the Accomplice during discussion only": "Seul le complice peut identifier son allié pendant la discussion",
   "Ally identification already locked": "L’identification de l’allié est déjà verrouillée",
-  "Accomplice online is not available until the server update is deployed. Try Practice with bots.": "Le mode Complice en ligne sera disponible après la mise à jour du serveur. Essaie l’entraînement avec des robots."
+  "Accomplice online is not available until the server update is deployed. Try Practice with bots.": "Le mode Complice en ligne sera disponible après la mise à jour du serveur. Essaie l’entraînement avec des robots.",
+  "During the second clue review, send one anonymous clue to your suspected ally. No confirmation or reply.": "Pendant la deuxième révélation des indices, envoie un indice anonyme à ton allié présumé. Aucune confirmation ni réponse.",
+  "Identify correctly +1 · Strictly fewest votes among innocents +2 · Zero votes +1 more if the protection bonus is earned. A signal reaching the Imposter who guesses correctly earns +1, if your ally identification is correct.": "Bonne identification +1 · Moins de votes que chaque innocent +2 · Zéro vote +1 si le bonus de protection est gagné. Signal reçu par l’imposteur qui devine le mot +1 si ton identification est correcte.",
+  "Secret Signal": "Signal secret",
+  "Signal sent to:": "Signal envoyé à :",
+  "No confirmation of their role. No reply.": "Aucune confirmation de son rôle. Aucune réponse.",
+  "Choose recipient": "Choisir le destinataire",
+  "Your secret clue": "Ton indice secret",
+  "Send secret signal": "Envoyer le signal secret",
+  "Secret Signal has closed.": "La période du signal secret est terminée.",
+  "Incoming secret signal": "Signal secret reçu",
+  "Anonymous sender": "Expéditeur anonyme",
+  "Secret Signal bonus": "Bonus du signal secret",
+  "Secret Signal is available to the Accomplice during the second clue review only": "Seul le complice peut envoyer un signal pendant la deuxième révélation des indices",
+  "Secret Signal already sent": "Signal secret déjà envoyé"
 });
 const KEY='playvolt_bluff_language_v1';
 export function initialLanguage(saved,browser){return saved==='en'||saved==='fr'?saved:String(browser||'').toLowerCase().startsWith('fr')?'fr':'en';}
