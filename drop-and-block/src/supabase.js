@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import {stampRoom} from './roomTiming.js';
 // Public anon key from the same Game DB as Dekabess and Pin & Spin.
 // Never put a service-role key in a browser bundle.
 const url = 'https://eybzbtyfafmqbkulyvog.supabase.co';
@@ -56,11 +57,12 @@ export async function roomMembership(type,code=''){
   return data;
 }
 async function callGameService(endpoint,type,code,data) {
+  const started=performance.now();
   const {data: result,error} = await db.rpc(endpoint,{
     p_action:type,p_code:code,p_data:data
   });
   if(error)throw new Error(error.message || 'Could not contact the game service');
-  return result;
+  return stampRoom(result,started);
 }
 export async function action(type,code='',data={}) {
   const normalized = typeof code==='string'?code.trim().toUpperCase():'';
@@ -69,11 +71,12 @@ export async function action(type,code='',data={}) {
   if(!session?.user){
     const guest=readGuestSession();
     if(!guest)throw new Error('Choose Create Room or Join Room to start guest play.');
+    const started=performance.now();
     const {data:result,error}=await db.rpc('drop_block_guest_action',{
       p_action:type,p_code:normalized,p_data:data,p_token:guest.token
     });
     if(error)throw new Error(error.message||'Guest room action failed');
-    return result;
+    return stampRoom(result,started);
   }
   const isPower = type==='create'
     ? data?.mode==='power'
