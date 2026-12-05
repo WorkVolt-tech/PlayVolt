@@ -71,7 +71,7 @@ export function MatchInfo({game,winLength,speedState,arcadeSound}){
  </div>;
 }
 
-function liveStatus(game,speedState){
+export function liveStatus(game,speedState){
  const out=[];
  if(game.mode==='speed')out.push('Round '+(game.roundNumber||1)+' · '+speedState.playedCount+'/'+speedState.playerCount+' played');
  if(game.mode==='elimination')out.push('Round '+(game.roundNumber||1)+' · '+game.players.filter(p=>!p.eliminated&&!p.left).length+' survivors');
@@ -84,7 +84,7 @@ function liveStatus(game,speedState){
  return out;
 }
 
-function playerStat(game,p,speedState){
+export function playerStat(game,p,speedState){
  if(game.mode==='territory')return (p.score||0)+' pts';
  if(game.mode==='power'&&game.power?.energy){
   const ep=game.power.energy[p.seat-1]||0;
