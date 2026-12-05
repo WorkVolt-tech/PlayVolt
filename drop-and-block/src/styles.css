@@ -2540,3 +2540,34 @@ img,video,canvas,svg{max-width:100%}
 .local-count-picker button{min-height:44px;border-radius:10px;border:1px solid #ffffff26;background:#ffffff0d;color:#e3edff;font-weight:900;font-size:16px;cursor:pointer}
 .local-count-picker button.selected{background:#ffd76a;color:#1b1430;border-color:#ffd76a}
 .local-setup-actions{display:grid;grid-template-columns:auto 1fr;gap:8px}
+
+/* ── TV match layout: header line, status bar, large board, one ticker line ── */
+.tv-match{display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1vh,12px);min-width:0}
+.tv-match-head{display:flex;gap:clamp(10px,1.4vw,22px);align-items:baseline;justify-content:center;flex-wrap:wrap;color:#a9b8d6;font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:clamp(12px,1.25vw,20px)}
+.tv-match-head strong{color:#ffe69b}
+.tv-turn-bar{display:flex;align-items:center;justify-content:center;gap:clamp(10px,1.4vw,22px);width:min(100%,var(--tv-board-max,900px));padding:clamp(6px,1vh,12px) clamp(12px,1.6vw,24px);border-radius:16px;border:2px solid #ffd76a;background:linear-gradient(90deg,#2a2148,#1b2a4a);font-size:clamp(16px,2vw,32px);font-weight:900;color:#fff}
+.tv-turn-bar.is-alert{border-color:#ff7a6a;color:#ffd0c6}
+.tv-turn-kicker{font-size:.55em;letter-spacing:.16em;text-transform:uppercase;color:#ffd76a}
+.tv-turn-bar small{font-size:.6em;color:#c8d6ef;font-weight:700}
+.tv-turn-note{font-size:.55em;color:#8fe3ff}
+.tv-turn-bar .turn-inline-clock{font-size:.85em;padding:2px .5em}
+.tv-match .match-spotlight{width:min(100%,var(--tv-board-max,900px));margin:0}
+.tv-match .speed-start-signal{width:min(100%,var(--tv-board-max,900px));margin:0}
+.tv-one-screen .tv-stage .tv-match .board-wrap{margin:0 auto}
+.tv-ticker{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:100%}
+.tv-ticker span{padding:4px 12px;border-radius:999px;background:#ffffff12;color:#dbe6f8;font-weight:700;font-size:clamp(12px,1.2vw,19px)}
+.tv-join-compact{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:12px;background:#ffffff0d}
+.tv-join-compact span{font-size:12px;letter-spacing:.14em;color:#a7b5d2;font-weight:900}
+.tv-join-compact strong{font-size:clamp(20px,2vw,30px);letter-spacing:.12em;color:#ffe69b}
+.tv-topbar-status{display:flex;align-items:center;gap:10px}
+.tv-topbar-status .arcade-sound-toggle{min-height:36px}
+/* 4K / very large TV viewports: let the board use the full height instead of fixed pixel caps. */
+@media (min-width:2560px) and (min-height:1400px){
+ .tv-one-screen .tv-layout{max-width:none;grid-template-columns:minmax(0,1fr) minmax(380px,520px)}
+ .tv-one-screen .tv-stage .board-wrap{max-width:100%}
+ .tv-one-screen .tv-sidebar{font-size:150%}
+ .tv-one-screen .tv-player-name{font-size:24px}
+ .tv-one-screen .tv-turn-bar{font-size:48px}
+ .tv-one-screen .tv-match-head{font-size:28px}
+ .tv-one-screen .tv-ticker span{font-size:26px}
+}
