@@ -23,7 +23,7 @@ export function TvPairHost({room}){
   }catch(err){setError(err?.message||'Could not connect TV.');}
   finally{setBusy(false);}
  };
- const apkUrl='https://playvolt-drop-and-block.pages.dev/firetv.apk';
+ const apkUrl='https://playvolt-drop-and-block.pages.dev/tv.apk';
  return <div className="tv-pair-host">
   {room&&<section className="tv-connect-guide" aria-label="Show on TV">
    <form className="tv-phone-pair" onSubmit={connect}>
