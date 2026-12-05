@@ -1,23 +1,24 @@
 import React,{useEffect,useState} from 'react';
-import {secondsLeft,clockText} from './turnClockMath.js';
+import {clockText} from './turnClockMath.js';
+import {remainingTurnMs} from './roomTiming.js';
 
 // Server timestamps are authoritative. We compute a relative countdown so
 // device clock drift does not let a phone or TV control when a turn expires.
 export function TurnClock({game}) {
- const initial=()=>secondsLeft(game.turnDeadline,game.serverNow);
- const [remaining,setRemaining]=useState(initial);
+ const estimate=()=>{const ms=remainingTurnMs(game);return ms===null?null:Math.ceil(ms/1000);};
+ const [remaining,setRemaining]=useState(estimate);
  useEffect(()=>{
-  const startSeconds=secondsLeft(game.turnDeadline,game.serverNow);
-  setRemaining(startSeconds);
-  if(startSeconds===null || game.status!=='playing') return undefined;
   const began=performance.now();
   const tick=()=>{
-   const elapsed=(performance.now()-began)/1000;
-   setRemaining(Math.max(0,Math.ceil(startSeconds-elapsed)));
+   const ms=remainingTurnMs(game);
+   const elapsed=Number.isFinite(game.clockReceivedAt)?0:performance.now()-began;
+   setRemaining(ms===null?null:Math.max(0,Math.ceil((ms-elapsed)/1000)));
   };
-  const timer=window.setInterval(tick,250);
+  tick();
+  if(game.status!=='playing')return undefined;
+  const timer=window.setInterval(tick,200);
   return ()=>window.clearInterval(timer);
- },[game.turnDeadline,game.serverNow,game.status]);
+ },[game.turnDeadline,game.serverNow,game.clockReceivedAt,game.clockLatencyMs,game.status]);
  if(game.status!=='playing'||remaining===null)return null;
  const urgent=remaining<=10;
  const current=game.players.find(p=>p.seat===game.turnSeat);
