@@ -640,7 +640,7 @@ export default function App() {
         <div className="room-tv-section">
           <button type="button" className="room-tv-toggle" aria-expanded={roomTvOpen}
             aria-controls="room-tv-options" onClick={()=>setRoomTvOpen(open=>!open)}>
-            📺 Connect TV <span aria-hidden="true">{roomTvOpen?'▴':'▾'}</span>
+            📺 Show on TV <span aria-hidden="true">{roomTvOpen?'▴':'▾'}</span>
           </button>
           <div id="room-tv-options" className={'room-tv-content'+(roomTvOpen?' is-open':'')}>
             {room.status!=='lobby'&&<div className="room-mobile-share-actions">
