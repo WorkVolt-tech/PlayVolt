@@ -9,11 +9,25 @@ android {
         applicationId 'com.playvolt.dropblock.firetv'
         minSdk 25
         targetSdk 32
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
+    }
+    sourceSets {
+        main.res.srcDir layout.buildDirectory.dir('generated/res/tvBranding')
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+// Keep the website and TV app branding in sync from a single source asset.
+def brandingOutput = layout.buildDirectory.dir('generated/res/tvBranding')
+def generateTvBranding = tasks.register('generateTvBranding', Exec) {
+    inputs.file rootProject.file('generate_branding.py')
+    inputs.file rootProject.file('../public/drop-block-logo.webp')
+    outputs.dir brandingOutput
+    commandLine 'python3', rootProject.file('generate_branding.py').absolutePath,
+        brandingOutput.get().asFile.absolutePath
+}
+tasks.named('preBuild').configure { dependsOn generateTvBranding }
