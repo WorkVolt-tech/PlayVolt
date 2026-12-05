@@ -243,10 +243,10 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
     {isSpeed&&game.status==='playing'&&<div className="speed-round-panel" role="status">
       <div className="speed-round-header">
         <strong>⚡ SPEED ROUND {game.roundNumber||1}</strong>
-        <span>{submitted.size} / {game.players.length} PLAYED</span>
+        <span>{submitted.size} / {speedState.playerCount} PLAYED</span>
       </div>
       <div className="speed-round-players">
-        {game.players.map(p=><span key={p.seat} className={'speed-player'+(submitted.has(p.seat)?' done':'')}>
+        {game.players.filter(p=>!p.left).map(p=><span key={p.seat} className={'speed-player'+(submitted.has(p.seat)?' done':'')}>
           {submitted.has(p.seat)?'#'+(speedState.positionBySeat.get(p.seat)||'?'):'⚡'} {p.name}
         </span>)}
       </div>
@@ -404,7 +404,7 @@ export default function App() {
     return ()=>{alive=false;};
   },[user?.id]);
   function resetExpiredGuest(err){
-    if(!user?.is_anonymous||!isExpiredGuestSession(err))return false;
+    if((user&&!user.is_anonymous)||!readGuestSession()||!isExpiredGuestSession(err))return false;
     ++roomRequest.current;clearGuestSession();setUser(null);setRoom(null);setJoinCode('');setEntryTab('create');
     history.replaceState(null,'',location.pathname);
     setMessage('Your guest session expired. Create or join a room to start a new session.');
