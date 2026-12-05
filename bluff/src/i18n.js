@@ -585,7 +585,9 @@ export const FRENCH_UI=Object.freeze({
   "Secret Signal already sent": "Signal secret déjà envoyé",
   "Admin view on": "Vue admin activée",
   "Admin view off": "Vue admin désactivée",
-  "Admin view · private": "Vue admin · privée"
+  "Admin view · private": "Vue admin · privée",
+  "Continue on your phone": "Continue sur ton téléphone",
+  "total": "total"
 });
 const KEY='playvolt_bluff_language_v1';
 export function initialLanguage(saved,browser){return saved==='en'||saved==='fr'?saved:String(browser||'').toLowerCase().startsWith('fr')?'fr':'en';}
