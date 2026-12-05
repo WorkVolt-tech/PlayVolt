@@ -83,6 +83,21 @@ Before proposing a new feature, setting, table, or service:
 - After owner-approved release, verify the dedicated production deployment succeeded, the public game URL works, and the PlayVolt hub links to that URL. Preserve existing working games and links until the replacement is ready. Report separately whether GitHub was merged, Cloudflare deployed, multiplayer/database integration is complete, and the actual gameplay was tested.
 - **Lesson learned (December 2026):** Bluff was initially deployed as a subdirectory of the hub and merged before its own Pages project was ready. The merge was reverted. Do not repeat this architecture mistake.
 
+### 6a. Failed builds and deploys: fix them, don't report them — owner decision
+
+**Owner decision (December 2026):** Getting an approved change live is the agent's job. When a build, check or Cloudflare deploy fails, **repair it and make it work without asking the owner**. Do not stop to report a failure or ask whether to retry or redeploy. Report only the end result.
+
+After every merge to `main` (and every preview push), watch the GitHub check runs (`Cloudflare Pages: playvolt-<game>`, `verify`, `build`, `deploy`) until each one finishes. Then:
+
+1. **Find the cause.** Read the check-run output. Reproduce locally from a fresh clone of the failing commit: `npm install` (the repos have no lockfile, so not `npm ci`), `npm run build`, `npm test`, and `sh build-hub.sh` for the hub.
+2. **If the code is at fault** (build error, failing test, missing file, bad config in the repo), fix it on a branch, verify it the same way, and merge the fix. The owner has already approved the release, so a fix that only makes that approved change deploy does not need new approval.
+3. **If the code builds cleanly** (a platform hiccup), trigger a new build by pushing an empty commit to the same branch, e.g. `git commit --allow-empty -m "Retry Cloudflare deploy"`. Retry up to 3 times, a few minutes apart.
+4. **Confirm it is live:** all relevant Cloudflare checks show success on the newest commit of `main`.
+5. **Escalate only when it cannot be fixed from the repository.** Examples: an expired Cloudflare or GitHub credential, a project setting only the owner can change in the dashboard, or a billing/quota limit. Then say exactly what is blocked and the one action needed from the owner. Never hand the owner a dashboard retry button that the agent could have triggered itself.
+
+Also remember: Drop & Block previews only build for branches named `drop-and-block/...`. Use the game's branch prefix (check recent PRs) so a preview exists.
+
+
 ## 7. Standard TV pairing — Pin & Spin is mandatory reference
 
 **Owner decision:** Every existing and future PlayVolt game that supports TV mode must follow Pin & Spin's TV pairing experience. Do not invent a different pairing workflow.
