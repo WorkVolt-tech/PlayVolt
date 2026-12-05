@@ -335,7 +335,8 @@ export default function App() {
   const [password,setPassword] = useState('');
   const [nickname,setNickname] = useState('');
   const [guestNickname,setGuestNickname] = useState('');
-  const [maxPlayers,setMaxPlayers] = useState(4);
+  const maxPlayers=8; // Online rooms accept up to eight players automatically.
+  const demoPlayers=mode==='team'?4:2;
   const [mode,setMode] = useState('classic');
   const [onlinePowerChoice,setOnlinePowerChoice]=useState('drop');
   const [joinCode,setJoinCode] = useState(() => new URLSearchParams(location.search).get('room')?.toUpperCase() || '');
@@ -678,7 +679,7 @@ export default function App() {
        showCustomize ? <CustomizeHub userId={user?.id} onBack={()=>setShowCustomize(false)} onEquipped={setMyLoadout}/> :
        showProgress ? <ProgressHub userId={user?.id} refreshSignal={progressRefresh}
           onBack={()=>setShowProgress(false)} onHistory={()=>{setShowHistory(true);setShowProgress(false);}}/> :
-       demo ? <LocalDemo key={maxPlayers+'-'+mode} onBack={()=>setDemo(false)} count={maxPlayers} mode={mode} loadout={myLoadout}/> :
+       demo ? <LocalDemo key={demoPlayers+'-'+mode} onBack={()=>setDemo(false)} count={demoPlayers} mode={mode} loadout={myLoadout}/> :
       room ? <section className={'panel panel-wide'+(room.status!=='lobby'&&!isClosedLobby(room)?' room-match-panel':' room-lobby-panel')+(playingView?' room-playing-panel'+(matchRoomOpen?' room-settings-open':''):'')}>
         {playingView&&<div className="play-compact-toolbar"><span><b>{modeName(room.mode)}</b><small>Room {room.code} · Connect {room.winLength===3?3:4}</small></span><button type="button" className="btn ghost" onClick={()=>togglePlayPanel('info')} aria-expanded={matchDetailsOpen}>ⓘ Info</button><button type="button" className="btn ghost" onClick={()=>togglePlayPanel('room')} aria-expanded={matchRoomOpen}>Room {matchRoomOpen?'▴':'▾'}</button></div>}
         {room.status!=='lobby'&&!isClosedLobby(room)&&<div className="room-mobile-toolbar">
@@ -837,11 +838,11 @@ export default function App() {
           role="tabpanel" aria-labelledby="drop-block-tab-create" hidden={entryTab!=='create'}>
           <div className="section-eyebrow">HOST A MULTIPLAYER MATCH</div>
           <h2>Create a room</h2>
-          <p className="sub create-room-intro">Pick a game mode and player count, then share your room code with friends.</p>
+          <p className="sub create-room-intro">Choose a game mode, create your room and invite friends.</p>
           <div className="create-room-quickstart" aria-label="Create a multiplayer room">
             <div className="create-room-selected">
               <GameModeIcon mode={mode} size={32}/>
-              <span><strong>{modeName(mode)}</strong><small>{maxPlayers} player slots · Online room</small></span>
+              <span><strong>{modeName(mode)}</strong><small>Online room · Up to 8 players</small></span>
             </div>
             {!user&&<label className="guest-name-field">Guest nickname (optional)
               <input value={guestNickname} maxLength={17} autoComplete="off" placeholder="Your name"
@@ -853,11 +854,8 @@ export default function App() {
             </button>
           </div>
           {(!user||user.is_anonymous)&&<p className="create-room-signin-help">No signup required. Guests enjoy full multiplayer gameplay, but don't earn leaderboard points, trophies or unlockables.</p>}
-          <label>Maximum players<select value={maxPlayers} onChange={e=>setMaxPlayers(Number(e.target.value))}>
-            {(mode==='team'?[4,6,8]:[2,3,4,5,6,7,8]).map(n=><option key={n} value={n}>{mode==='team'?n/2+'v'+n/2:n+' players'}</option>)}
-          </select></label>
           <div className="mode-picker-label">CHOOSE GAME MODE</div>
-          <ModeChoiceGrid value={mode} onChange={next=>{setMode(next);if(next==='team')setMaxPlayers(old=>Math.max(4,old+(old%2)));}}/>
+          <ModeChoiceGrid value={mode} onChange={setMode}/>
           <p className="balanced-rule-hint">{mode==='team'
             ? 'TEAM BATTLE · Always Connect 4 using teammates’ chips.'
             : 'BALANCED · 2–3 starters: Connect 4 · 4–8 starters: Connect 3. Counts the players who actually start.'}</p>
