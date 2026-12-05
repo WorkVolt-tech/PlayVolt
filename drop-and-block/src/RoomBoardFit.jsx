@@ -2,10 +2,7 @@ import React,{useLayoutEffect,useRef} from 'react';
 
 // Size only the board, never the entire interface. Keep buttons legible and
 // let optional content scroll naturally on exceptionally short viewports.
-export function boardWidthForViewport({availableHeight,availableWidth,columns,rows,chrome=38}){
- const fit=Math.floor(Math.max(0,availableHeight-chrome)*columns/Math.max(1,rows));
- return Math.min(availableWidth,Math.max(0,fit),720);
-}
+import {boardWidthForViewport} from './roomBoardFit.js';
 export function RoomBoardFit({game,children}){
  const ref=useRef(null);
  useLayoutEffect(()=>{
