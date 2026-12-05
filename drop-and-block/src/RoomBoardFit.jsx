@@ -25,8 +25,9 @@ export function RoomBoardFit({game,children}){
     return sum+el.offsetHeight+(parseFloat(css.marginTop)||0)+(parseFloat(css.marginBottom)||0);
    },0);
    const gap=sideways?0:(parseFloat(style.rowGap)||0)*items.length;
-   const availableHeight=bottom-root.getBoundingClientRect().top-used-gap-18;
-   const availableWidth=sideways?Math.max(0,root.clientWidth-184):root.clientWidth;
+   const availableHeight=bottom-Math.max(0,root.getBoundingClientRect().top)-used-gap-18;
+   const firstTrack=parseFloat(style.gridTemplateColumns);
+   const availableWidth=sideways&&Number.isFinite(firstTrack)?firstTrack:root.clientWidth;
    const chrome=game.status==='playing'?52:16;
    const fit=boardWidthForViewport({availableHeight,availableWidth,columns:game.width,rows:game.height,chrome});
    // Smallest usable board takes precedence over hiding controls on extreme
