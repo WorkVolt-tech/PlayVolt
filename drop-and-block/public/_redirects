@@ -1,4 +1,5 @@
-# Short, stable Fire TV Installer address (for Downloader numeric-code registration).
-/app https://github.com/WorkVolt-tech/PlayVolt/releases/download/drop-and-block-firetv/DropAndBlock-FireTV.apk 302
-/app/ https://github.com/WorkVolt-tech/PlayVolt/releases/download/drop-and-block-firetv/DropAndBlock-FireTV.apk 302
-/firetv.apk https://github.com/WorkVolt-tech/PlayVolt/releases/download/drop-and-block-firetv/DropAndBlock-FireTV.apk 302
+# Stable Drop & Block TV installer addresses; retain legacy alias for Downloader.
+/app https://github.com/WorkVolt-tech/PlayVolt/releases/download/drop-and-block-firetv/DropAndBlock-TV.apk 302
+/app/ https://github.com/WorkVolt-tech/PlayVolt/releases/download/drop-and-block-firetv/DropAndBlock-TV.apk 302
+/firetv.apk https://github.com/WorkVolt-tech/PlayVolt/releases/download/drop-and-block-firetv/DropAndBlock-TV.apk 302
+/tv.apk https://github.com/WorkVolt-tech/PlayVolt/releases/download/drop-and-block-firetv/DropAndBlock-TV.apk 302
