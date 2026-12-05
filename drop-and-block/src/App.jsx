@@ -286,7 +286,7 @@ export function GameArea({game, onDrop, busy, readOnly = false, boardTheme, powe
             : readOnly?'ALL PLAYERS CAN DROP NOW · FIRST CHIP GOES FIRST'
             : iSubmitted?'✓ CHIP LOCKED IN · WAITING FOR EVERYONE ELSE'
             : '⚡ DROP NOW · FIRST ACCEPTED CHIP LANDS FIRST!'
-          : showActiveTurn ? <span className="turn-announcement"><span className="turn-announcement-kicker">▶ NOW PLAYING</span><strong>{turnPlayer?.name||'Player '+game.turnSeat}</strong><span className="turn-announcement-instruction">{game.power?.doublePending?'Double Drop — chip '+(3-game.power.doublePending)+' of 2':myTurn?'Choose a column or power-up':'Waiting for their move'}</span></span> : 'Waiting for the next turn…'}
+          : showActiveTurn ? <span className="turn-announcement"><span className="turn-announcement-kicker">{compact&&myTurn?'▶ YOUR TURN':'▶ NOW PLAYING'}</span><strong>{turnPlayer?.name||'Player '+game.turnSeat}</strong><span className="turn-announcement-instruction">{game.power?.doublePending?'Double Drop — chip '+(3-game.power.doublePending)+' of 2':myTurn?'Choose a column or power-up':'Waiting for their move'}</span></span> : 'Waiting for the next turn…'}
     </div>
     <MatchSpotlight game={game}/>
     <MatchScoreboard game={game}/>
@@ -630,6 +630,16 @@ export default function App() {
     clearGuestSession();setUser(null);setRoom(null);setMessage('');setRoomTransport('connecting');setShowProgress(false);setShowCustomize(false);setShowHistory(false);setMenuOpen(false);setMyLoadout(null);setFreshTrophies([]);
     history.replaceState(null,'',location.pathname);
   }
+  function togglePlayPanel(panel){
+    const isInfo=panel==='info';
+    const open=!(isInfo?matchDetailsOpen:matchRoomOpen);
+    if(isInfo){setMatchDetailsOpen(open);setMatchRoomOpen(false);}
+    else{setMatchRoomOpen(open);setMatchDetailsOpen(false);}
+    window.requestAnimationFrame(()=>{
+      if(open)document.querySelector(isInfo?'.compact-play>.mobile-match-details-toggle':'.room-playing-panel>.room-top')?.scrollIntoView({block:'start'});
+      else window.scrollTo(0,0);
+    });
+  }
   const playingView=room?.status==='playing'&&!showProgress&&!showCustomize&&!showHistory&&!demo;
   return <div className={'shell'+(playingView?' room-play-active':'')}>
     <header className="topbar"><a href={hub} className="back">← PLAYVOLT</a>
@@ -670,7 +680,7 @@ export default function App() {
           onBack={()=>setShowProgress(false)} onHistory={()=>{setShowHistory(true);setShowProgress(false);}}/> :
        demo ? <LocalDemo key={maxPlayers+'-'+mode} onBack={()=>setDemo(false)} count={maxPlayers} mode={mode} loadout={myLoadout}/> :
       room ? <section className={'panel panel-wide'+(room.status!=='lobby'&&!isClosedLobby(room)?' room-match-panel':' room-lobby-panel')+(playingView?' room-playing-panel'+(matchRoomOpen?' room-settings-open':''):'')}>
-        {playingView&&<div className="play-compact-toolbar"><span><b>{modeName(room.mode)}</b><small>Room {room.code} · Connect {room.winLength===3?3:4}</small></span><button type="button" className="btn ghost" onClick={()=>setMatchDetailsOpen(v=>!v)} aria-expanded={matchDetailsOpen}>ⓘ Info</button><button type="button" className="btn ghost" onClick={()=>setMatchRoomOpen(v=>!v)} aria-expanded={matchRoomOpen}>Room ▾</button></div>}
+        {playingView&&<div className="play-compact-toolbar"><span><b>{modeName(room.mode)}</b><small>Room {room.code} · Connect {room.winLength===3?3:4}</small></span><button type="button" className="btn ghost" onClick={()=>togglePlayPanel('info')} aria-expanded={matchDetailsOpen}>ⓘ Info</button><button type="button" className="btn ghost" onClick={()=>togglePlayPanel('room')} aria-expanded={matchRoomOpen}>Room {matchRoomOpen?'▴':'▾'}</button></div>}
         {room.status!=='lobby'&&!isClosedLobby(room)&&<div className="room-mobile-toolbar">
           <span><strong>{room.code}</strong><small>{modeName(room.mode)} · Match {room.matchNumber||1}</small></span>
           <button className="btn ghost room-mobile-exit" type="button" disabled={busy} onClick={()=>exitRoom(true)}>← Leave Room</button>
@@ -745,7 +755,7 @@ export default function App() {
               onPowerChoice={room.mode==='power'?setOnlinePowerChoice:undefined}
               onDouble={room.mode==='power'?()=>{setOnlinePowerChoice('drop');return perform('double');}:undefined}/>
               <button type="button" className="mobile-match-details-toggle" aria-expanded={matchDetailsOpen}
-                onClick={()=>setMatchDetailsOpen(open=>!open)}>
+                onClick={()=>playingView?togglePlayPanel('info'):setMatchDetailsOpen(open=>!open)}>
                 {matchDetailsOpen?'Hide match details & scoreboard':'Show match details & scoreboard'} <span aria-hidden="true">{matchDetailsOpen?'▴':'▾'}</span>
               </button>
             </div>}
