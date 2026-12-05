@@ -163,7 +163,9 @@ try{
   phase='reveal';await page.getByRole('heading',{name:'Piano',exact:true}).waitFor({timeout:15000});
   assert.equal(await page.locator('.tv-score-row').count(),10);
   for(const extra of ['Revealed clues','VOTING RESULTS','DO NOT DISPLAY CLUE','DO NOT DISPLAY MISSION','Secret Signal bonus','Accomplice protection score'])assert.equal(await page.getByText(extra,{exact:true}).count(),0);
-  assert.equal(await page.evaluate(()=>{const m=document.querySelector('.tv-main');return m.scrollHeight<=m.clientHeight+2}),true);
+  await page.waitForTimeout(500);
+  const fit=await page.evaluate(()=>{const m=document.querySelector('.tv-main');return {height:m.clientHeight,scroll:m.scrollHeight,rows:[...document.querySelectorAll('.tv-score-row')].map(r=>({top:r.getBoundingClientRect().top,bottom:r.getBoundingClientRect().bottom}))}});
+  assert.ok(fit.scroll<=fit.height+2&&fit.rows.every(r=>r.top>=0&&r.bottom<=720),JSON.stringify(fit));
   await page.getByRole('button',{name:'Connect another room',exact:true}).click();
   await page.getByLabel('TV code ACDE34',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);await context.close();
