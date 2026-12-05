@@ -70,7 +70,7 @@ try{
   }
   if(mode==='Accomplice'){
    await page.getByRole('heading',{name:'Accomplice',exact:true}).waitFor();
-   phase='review2';await page.getByRole('heading',{name:'📡 Secret Signal',exact:true}).waitFor({timeout:15000});await page.locator('#signal-recipient').selectOption('p1');await page.locator('#signal-clue').fill('88 keys');await page.getByRole('button',{name:'Send secret signal',exact:true}).click();await page.getByText('Signal sent to: Player 1',{exact:true}).waitFor({timeout:10000});assert.equal(signalTarget,'p1');assert.equal(await page.getByRole('button',{name:'Send secret signal',exact:true}).count(),0);
+   phase='review2';await page.getByRole('heading',{name:'📡 Secret Signal',exact:true}).waitFor({timeout:15000});await page.locator('#signal-recipient').selectOption('p1');await page.locator('#signal-clue').fill('88 keys');await page.getByRole('button',{name:'Send secret signal',exact:true}).click();await page.getByText('Signal sent to: Player 1',{exact:true}).waitFor({timeout:10000});assert.equal(signalTarget,'p1');await page.locator('#signal-clue').waitFor({state:'detached',timeout:10000});await page.locator('#signal-recipient').waitFor({state:'detached',timeout:10000});
    phase='discussion';
    await page.getByRole('heading',{name:'🐍 Find your ally',exact:true}).waitFor({timeout:15000});
    await page.locator('.ally-selection').getByRole('button',{name:/Player 1/}).click();
