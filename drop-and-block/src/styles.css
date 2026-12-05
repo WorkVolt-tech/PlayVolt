@@ -2343,3 +2343,123 @@ img,video,canvas,svg{max-width:100%}
 .room-playing-panel>.play-settings-back{order:4;min-height:44px;margin:12px 0 4px;align-self:flex-start;font-size:12px}
 .compact-play:not(.mobile-details-open)>.mobile-match-details-toggle{display:none}
 .compact-play>.mobile-match-details-toggle{align-items:center;justify-content:space-between;padding:10px 12px;margin:10px 0 4px;background:#1a2c4b;border:1px solid #5a7ca9;border-radius:12px;color:#e3edff;font-weight:800;font-size:12px}
+
+
+/* Dedicated mobile-first room views. Only the selected view is mounted.
+   Keep these rules separate from the read-only TV and history layouts. */
+.room-shell>.topbar,.room-shell>.content{width:100%;max-width:820px;margin-inline:auto}
+.room-shell>.topbar{min-height:38px;height:auto;margin-bottom:8px;gap:6px}
+.room-shell>.content{flex:1;min-width:0}
+.room-shell .room-workspace{width:100%;max-width:820px;margin:0 auto;padding:clamp(9px,2vw,20px);min-width:0;border-radius:16px}
+.room-workspace-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px}
+.room-workspace-heading>span:first-child{display:grid;gap:1px;min-width:0}
+.room-workspace-heading strong{font-size:clamp(15px,3.9vw,20px);color:#ffe2a0;line-height:1.15}
+.room-workspace-heading small{color:#b6c7e6;font-size:11px}
+.room-online-dot{flex:none;color:#81e5c6;font-size:11px}
+.room-workspace-heading .btn{padding:7px 10px;min-height:40px;font-size:12px}
+.room-workspace-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:#101a32;border:1px solid #50658b;border-radius:12px;margin-bottom:10px}
+.room-workspace-nav>button{min-width:0;min-height:44px;padding:5px 2px;border:1px solid transparent;border-radius:8px;color:#bfd0ee;background:transparent;font-weight:800;font-size:clamp(11px,3.1vw,15px);line-height:1.1}
+.room-workspace-nav>button.selected{background:#324869;color:#fff;border-color:#6e92c7}
+.room-workspace-nav>button:focus-visible{outline:2px solid #ffe2a0}
+.room-lobby-screen,.room-secondary-view{max-width:580px;margin:auto;min-width:0}
+.room-secondary-view h2{font-size:20px;margin:5px 0 12px}
+.room-code-card{display:grid;gap:7px;text-align:center;padding:12px;border:1px solid #526b97;border-radius:14px;background:#101d38}
+.room-code-card>small{font-weight:800;font-size:11px;color:#bfd1ed;letter-spacing:.1em}
+.room-code-card>strong{font-size:clamp(26px,7vw,42px);line-height:1.1;color:#ffe3a0;letter-spacing:.12em}
+.room-view-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:center;margin:4px 0}
+.room-view-actions>.btn{min-width:0;min-height:44px;width:100%;padding:8px 6px;font-size:13px;white-space:normal}
+.lobby-roster-heading{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:12px 0 6px}
+.lobby-roster-heading strong{font-size:14px}
+.lobby-roster-heading>span{font-size:11px;color:#d2e0f5}
+.room-workspace .lobby-roster-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0 0 7px}
+.lobby-roster-grid>.player-chip{width:100%;max-width:100%;min-width:0;min-height:42px;padding:4px 5px;gap:4px}
+.lobby-roster-grid>.player-chip>span:last-child{min-width:0;overflow-wrap:anywhere;font-size:12px;line-height:1.12}
+.lobby-roster-grid .player-presence{display:block;margin-top:2px;font-size:10px}
+.lobby-roster-grid .tiny-disc{width:19px;height:19px;font-size:9px}
+.room-workspace .full{min-height:44px;margin-top:7px;padding:8px}
+.room-exit-secondary{margin-top:10px!important}
+.room-workspace .room-game-screen{min-width:0;max-width:100%}
+.room-workspace .room-board-content{gap:3px;min-width:0;align-items:stretch}
+.room-workspace .room-board-content>.board-wrap{width:min(100%,var(--room-fit-board-width,100%),720px);max-width:100%;margin:2px auto 4px}
+.room-workspace .room-board-content .board-inner{min-width:0}
+.room-workspace .room-board-content .board-scroll{overflow:visible}
+.room-workspace .room-board-content .board-controls{gap:2px;margin:0 3px 3px}
+.room-workspace .room-board-content .drop-arrow{min-height:28px;padding:3px 0}
+.room-workspace .room-board-content>.turn-notice{padding:5px 8px;min-height:0;margin:0;line-height:1.15;font-size:14px}
+.room-workspace .room-board-content .turn-announcement{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px}
+.room-workspace .room-board-content .turn-announcement strong{font-size:clamp(16px,4vw,22px);line-height:1.15}
+.room-workspace .room-board-content .turn-announcement-kicker{font-size:10px}
+.room-workspace .room-board-content>.turn-clock{margin:0;padding:4px 8px;min-height:0;flex-wrap:nowrap}
+.room-workspace .room-board-content>.turn-clock strong{font-size:19px;line-height:1.1}
+.room-workspace .room-board-content>.turn-clock>span:first-child{font-size:11px;min-width:0}
+.room-workspace .room-board-content>.play-essential-status{order:2;margin:0;text-align:center;color:#c7dafa;font-size:11px;line-height:1.2}
+.room-workspace .room-board-content>.speed-start-signal{order:2;padding:3px;margin:0;gap:2px}
+.room-workspace .room-board-content>.speed-start-signal>strong{font-size:28px}
+.room-workspace .room-board-content>.play-energy{margin:0}
+.room-workspace .room-board-content>.power-actions{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0}
+.room-workspace .room-board-content>.power-actions>.power-action{min-height:44px;padding:4px 2px;font-size:clamp(10px,2.7vw,13px);line-height:1.1;overflow-wrap:anywhere}
+.room-workspace .room-board-content>.chaos-powers{margin:0;gap:4px}
+.room-workspace .room-board-content>.chaos-powers>button{min-height:44px;padding:5px 3px;font-size:11px}
+.room-workspace .room-board-content>.power-instruction,.room-workspace .room-board-content>.frozen-alert{margin:0;padding:5px 7px;font-size:11px;line-height:1.2}
+.room-workspace .room-board-content>.play-quick-scores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:0}
+.room-workspace .play-quick-scores>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;padding:4px}
+.room-result-actions{display:grid;gap:5px;max-width:580px;margin:0 auto 8px}
+.room-result-actions .match-spotlight{padding:8px;gap:6px;margin:0}
+.room-result-actions .match-spotlight-copy strong{font-size:clamp(18px,5vw,27px)}
+.room-result-actions .match-spotlight-copy>span,.room-result-actions .match-winner-avatars{display:none}
+.room-result-actions .match-spotlight-mark{font-size:22px}
+.room-result-actions .turn-notice{margin:0;padding:8px}
+.room-result-actions .room-view-actions{margin:0}
+.room-result-actions .rematch-waiting{font-size:12px}
+.room-replay-disclosure,.home-mode-details{border:1px solid #50648c;border-radius:10px;margin:8px 0;padding:8px;color:#d6e3fc}
+.room-replay-disclosure>summary,.home-mode-details>summary{cursor:pointer;font-size:13px;font-weight:800;padding:6px}
+.room-detail-content{min-width:0}
+.room-shell>.content>.notification{margin:0 auto 5px;padding:6px 8px;font-size:12px;max-width:820px}
+.room-shell .desktop-game-nav{display:none}
+.room-shell .mobile-nav{display:block}
+.room-shell .mobile-menu-toggle{min-height:36px}
+.compact-home>.content{width:100%;max-width:760px}
+.compact-home .hero:has(.hero-game-logo){margin:0 0 6px}
+.compact-home .hero-game-logo{width:clamp(76px,21vw,130px);margin:0 auto}
+.compact-home .room-entry-toolbar{gap:4px;margin-bottom:6px}
+.compact-home .room-entry-tabs button{min-height:44px;padding:8px}
+.compact-home .room-entry-account-toggle{min-height:36px}
+.compact-home .room-entry-panel{padding:12px}
+.compact-home .room-entry-panel h2{font-size:20px;margin:0 0 7px}
+.compact-home .mode-picker-label{display:none}
+.compact-home .mode-choice-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:7px}
+.compact-home .mode-choice{flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px;min-height:61px;text-align:center}
+.compact-home .mode-choice-emblem{width:28px;height:28px;flex:0 0 auto;border-radius:7px}
+.compact-home .mode-choice-emblem svg{width:23px;height:23px}
+.compact-home .mode-choice-copy strong{font-size:11px;line-height:1.12}
+.compact-home .mode-choice-copy small{display:none}
+.compact-home .create-room-quickstart{padding:0;margin:5px 0;border:0;background:none;gap:4px}
+.compact-home .guest-name-field{margin:0;gap:3px}
+.compact-home .guest-name-field input{min-height:42px;margin:0;padding:7px 10px}
+.compact-home .create-room-cta{min-height:46px;margin:4px 0 0}
+.compact-home .home-mode-details{margin:5px 0;padding:4px}
+.compact-home .room-tv-install-toggle{margin-bottom:5px;min-height:36px;padding:6px 8px}
+.compact-home footer{margin-top:15px}
+@media(max-width:820px){
+ .room-shell{padding-top:max(6px,env(safe-area-inset-top,0px));padding-bottom:max(8px,env(safe-area-inset-bottom,0px));padding-inline:max(8px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-right,0px))}
+ .room-shell>.topbar{min-height:36px;flex-wrap:nowrap;margin-bottom:5px}
+ .room-shell .topbar .mini-brand{font-size:11px}
+ .room-shell .room-workspace{padding:8px}
+ .room-workspace-heading{margin-bottom:5px}
+ .room-workspace-nav{margin-bottom:6px}
+ .room-workspace .room-board-content .board.arcade-board{padding:4px;border-width:3px;gap:2px}
+ .room-code-card{padding:8px;gap:4px}
+ .lobby-roster-heading{margin-top:8px}
+ .room-workspace .lobby-roster-grid{gap:4px}
+ .compact-home{padding-top:max(5px,env(safe-area-inset-top,0px))}
+}
+@media(orientation:landscape) and (max-height:540px) and (min-width:560px){
+ .room-workspace .room-board-content{display:grid;grid-template-columns:minmax(0,1fr) minmax(165px,32%);grid-auto-rows:min-content;align-items:start;align-content:start;gap:4px 8px}
+ .room-workspace .room-board-content>.board-wrap{grid-column:1;grid-row:1/span 12;align-self:start;order:0}
+ .room-workspace .room-board-content>*:not(.board-wrap){grid-column:2;min-width:0}
+ .room-workspace .room-board-content>.power-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .room-workspace .room-board-content>.play-quick-scores{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .room-workspace .room-board-content .turn-announcement{flex-direction:column;gap:2px}
+ .room-shell>.topbar{min-height:30px;margin-bottom:3px}
+ .room-workspace-nav>button{min-height:36px}
+}
