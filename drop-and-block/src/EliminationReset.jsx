@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {ChipDisc,AvatarBadge} from './looks.jsx';
 import {winningCells} from './boardFeedback.js';
 import {eliminationResetState,eliminationGhostOpacity} from './eliminationReset.js';
+import {snapshotElapsed} from './roomTiming.js';
 
 // A deterministic server-clock-relative reset animation, shared by phones/TV.
 export function useEliminationReset(game){
@@ -11,10 +12,12 @@ export function useEliminationReset(game){
   if(game?.mode!=='elimination'||game?.status!=='playing'||
    !game.eliminationRoundOpensAt||!game.serverNow)return undefined;
   const began=performance.now();
-  const timer=window.setInterval(()=>setElapsed(performance.now()-began),75);
+  const tick=()=>setElapsed(Number.isFinite(game.clockReceivedAt)?snapshotElapsed(game):performance.now()-began);
+  tick();
+  const timer=window.setInterval(tick,75);
   return ()=>window.clearInterval(timer);
  },[game?.mode,game?.status,game?.matchNumber,game?.roundNumber,
-    game?.eliminationRoundOpensAt,game?.serverNow]);
+    game?.eliminationRoundOpensAt,game?.serverNow,game?.clockReceivedAt]);
  return eliminationResetState(game,elapsed);
 }
 export function EliminationBoardReset({game,reset,players=[],width,height,winLength=4}){

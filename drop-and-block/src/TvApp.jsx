@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { db } from './supabase.js';
+import {stampRoom} from './roomTiming.js';
 import { GameArea } from './App.jsx';
 import { TvFit } from './TvFit.jsx';
 import { boardStanding } from './arcadeModes.js';
@@ -29,17 +30,23 @@ export function TvApp() {
     const refresh=async()=>{
       lastAttempt=Date.now();
       try{
+        const started=performance.now();
         const {data,error:rpcError}=await db.rpc('drop_block_tv_state',{
           p_code:link.code,p_token:link.token
         });
         if(rpcError)throw rpcError;
         if(active){
-          setGame(current=>reconcileRoom(current,data));
+          const snapshot=stampRoom(data,started);
+          setGame(current=>reconcileRoom(current,snapshot));
           setError('');
           setLastUpdated(Date.now());
         }
       }catch(e){
-        if(active)setError(e.message||'Connection lost. Reconnecting…');
+        if(active){
+          const message=e.message||'Connection lost. Reconnecting…';
+          if(/display link is unavailable or expired|invalid TV display link/i.test(message)){setGame(null);setLastUpdated(0);}
+          setError(message);
+        }
       }
     };
     const gate=createRefreshCoordinator(refresh,{delay:110});
@@ -107,7 +114,7 @@ export function TvApp() {
       <span className="tv-logo">DROP <em>&</em> BLOCK <small>BY PLAYVOLT</small></span>
       <div className="tv-topbar-status">
         <span className={'tv-connection'+(error?' is-away':' is-live')} role="status">
-          {error?(!link?'◌ Link required':'◌ Reconnecting'):!lastUpdated?'◌ Connecting':transport==='live'?'● Instant updates':'◌ Auto-refresh'}
+          {error?(!link?'◌ Link required':/display link is unavailable or expired|invalid TV display link/i.test(error)?'◌ Room expired · Change room':'◌ Reconnecting'):!lastUpdated?'◌ Connecting':transport==='live'?'● Instant updates':'◌ Auto-refresh'}
         </span>
         <a className="btn ghost tv-change-room" href="/?tv-connect=1">Change room</a>
       </div>
@@ -155,7 +162,7 @@ export function TvApp() {
               {p.online!==undefined&&<small className={'player-presence '+(p.online?'online':'away')}>{p.left?'Left room':p.online?'● Online':'○ Away'}{p.timedOutTurns?' · '+p.timedOutTurns+' missed':''}</small>}
             </span>
             {!lobby&&<span className="tv-player-metric">{scores.find(row=>row.seat===p.seat)?.metric??0}{game?.mode==='territory'?' pts':''}{game?.mode==='power'&&game.power?.energy&&<small>{game.power.energy[p.seat-1]??0} EP</small>}</span>}
-            <strong>{p.eliminated?'OUT':game.mode==='speed'
+            <strong>{p.left?'LEFT':p.eliminated?'OUT':game.mode==='speed'
               ? game.status==='finished'?(p.seat===game.winnerSeat?'WINNER':'FINISHED')
                 :game.speedPlayedSeats?.includes(p.seat)
                  ? '#'+(game.speedOrder?.find(row=>row.seat===p.seat)?.place||'?')+' DROPPED'
