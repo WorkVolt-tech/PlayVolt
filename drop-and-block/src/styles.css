@@ -2178,3 +2178,88 @@ img,video,canvas,svg{max-width:100%}
 .tv-phone-pair{display:grid;gap:8px}
 .tv-phone-pair input{width:100%;min-height:48px;border-radius:10px;border:1px solid #8babe0;background:#111d34;color:#ffe7a0;text-align:center;font-size:24px;letter-spacing:.25em;text-transform:uppercase;box-sizing:border-box}
 .tv-install-download-address strong{font-size:clamp(22px,4vw,34px);letter-spacing:.07em}
+
+
+/* TV is a spectator display, not a scrolling phone game. Keep gameplay
+   components intact while moving the scores into the compact TV sidebar. */
+.tv-one-screen .tv-fit-body{display:flow-root;min-width:0;width:100%}
+.tv-one-screen .tv-sidebar .tv-fit-body{display:flex;flex-direction:column;gap:7px}
+.tv-one-screen .tv-stage .win-rule-banner,
+.tv-one-screen .tv-stage .match-scoreboard,
+.tv-one-screen .tv-stage .power-help,
+.tv-one-screen .tv-stage .power-roster,
+.tv-one-screen .tv-stage .chaos-tip,
+.tv-one-screen .tv-stage .team-scoreline,
+.tv-one-screen .tv-stage .speed-round-panel,
+.tv-one-screen .tv-stage .board-foot,
+.tv-one-screen .tv-replay-screen>.win-rule-banner,
+.tv-one-screen .tv-replay-players,
+.tv-one-screen .tv-replay-foot{display:none}
+.tv-one-screen .tv-player-metric{flex:none;color:#ffe7a0;font-weight:900;font-size:15px;text-align:right}
+.tv-one-screen .tv-player-metric small{display:block;font-size:10px;color:#9edff5}
+.tv-one-screen .tv-lobby-ready{display:grid;place-items:center;gap:14px;text-align:center;padding:clamp(18px,5vh,48px) 8px}
+.tv-lobby-ready>span{font-weight:900;color:#c7d7f5;font-size:clamp(18px,3vw,42px)}
+.tv-lobby-ready>strong{color:#ffe39a;font-size:clamp(30px,5vw,68px);line-height:1.12}
+.tv-lobby-ready>p{margin:0;font-size:clamp(16px,2vw,26px);color:#c7d7f5}
+@media(orientation:landscape) and (min-width:600px){
+ .tv-one-screen{
+   height:100vh;height:100dvh;min-height:0;max-height:100vh;
+   display:flex;flex-direction:column;gap:8px;overflow:hidden;
+   padding:clamp(8px,1.3vw,24px);
+ }
+ .tv-one-screen .tv-topbar{width:100%;min-width:0;flex:0 0 auto;margin:0 auto;gap:8px}
+ .tv-one-screen .tv-logo{font-size:clamp(17px,2.1vw,32px);white-space:nowrap}
+ .tv-one-screen .tv-logo small{margin-left:6px}
+ .tv-one-screen .tv-topbar-status{flex-direction:row;flex-wrap:nowrap;gap:8px;min-width:0}
+ .tv-one-screen .tv-change-room{font-size:clamp(10px,1.2vw,16px);padding:6px 10px;white-space:nowrap}
+ .tv-one-screen .tv-layout{
+   flex:1 1 0;min-height:0;width:100%;min-width:0;margin:0 auto;
+   grid-template-columns:minmax(0,1fr) minmax(170px,27%);grid-template-rows:minmax(0,1fr);
+   align-items:stretch;gap:clamp(6px,1.3vw,22px)
+ }
+ .tv-one-screen .tv-stage,.tv-one-screen .tv-sidebar{
+   min-width:0;min-height:0;max-height:100%;display:flex;flex-direction:column;
+   order:0;padding:clamp(8px,1.3vw,20px);gap:4px;
+ }
+ .tv-one-screen .tv-mode-label{flex:none;padding:0 0 5px;font-size:clamp(10px,1.1vw,16px);letter-spacing:.09em}
+ .tv-one-screen .tv-fit-window{flex:1 1 0;min-height:0;min-width:0;overflow:hidden}
+ .tv-one-screen .tv-fit-body{transform:scale(var(--tv-fit-scale,1));transform-origin:top center}
+ .tv-one-screen .tv-stage .board-wrap{width:min(100%,var(--tv-board-max,72vh));max-width:100%;margin:6px auto}
+ .tv-one-screen .tv-stage .board-scroll{overflow:hidden}
+ .tv-one-screen .tv-stage .turn-notice,.tv-one-screen .tv-stage .turn-clock,
+ .tv-one-screen .tv-stage .mode-status,.tv-one-screen .tv-stage .round-event,
+ .tv-one-screen .tv-stage .gravity-status,.tv-one-screen .tv-stage .frozen-alert,
+ .tv-one-screen .tv-stage .last-move-caption,.tv-one-screen .tv-stage .rivalry-callout{
+   padding:5px 8px;margin:3px 0;font-size:clamp(10px,1.2vw,16px);line-height:1.2;min-height:0
+ }
+ .tv-one-screen .tv-stage .turn-announcement{gap:6px}
+ .tv-one-screen .tv-stage .turn-announcement strong{font-size:clamp(16px,2vw,26px)}
+ .tv-one-screen .tv-stage .turn-announcement-instruction,
+ .tv-one-screen .tv-stage .clock-rules,
+ .tv-one-screen .tv-stage .gravity-status small{display:none}
+ .tv-one-screen .tv-stage .arcade-sound-tray{margin:2px 0;min-height:0}
+ .tv-one-screen .tv-stage .arcade-sound-tray .arcade-sound-label,
+ .tv-one-screen .tv-stage .arcade-sound-tray>span:first-child{display:none}
+ .tv-one-screen .tv-stage .match-spotlight{padding:6px 8px;margin:3px 0}
+ .tv-one-screen .tv-stage .match-spotlight-copy strong{font-size:clamp(16px,2vw,26px)}
+ .tv-one-screen .tv-stage .speed-start-signal{padding:6px;gap:3px;margin:3px 0}
+ .tv-one-screen .tv-stage .speed-start-signal>strong{font-size:clamp(26px,4vh,48px)}
+ .tv-one-screen .tv-stage .speed-start-signal>small{display:none}
+ .tv-one-screen .tv-waiting{padding:8px;font-size:clamp(12px,1.5vw,20px)}
+ .tv-one-screen .tv-sidebar .tv-fit-body{gap:5px}
+ .tv-one-screen .tv-sidebar .tv-room-code{font-size:clamp(22px,2.7vw,44px);line-height:1.1}
+ .tv-one-screen .tv-sidebar p{font-size:clamp(10px,1vw,14px);line-height:1.3}
+ .tv-one-screen .tv-divider{margin:3px 0}
+ .tv-one-screen .tv-player-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+ .tv-one-screen .tv-player{padding:4px;gap:5px;min-width:0}
+ .tv-one-screen .tv-player-name{font-size:clamp(11px,1.2vw,17px)}
+ .tv-one-screen .tv-player-name .player-presence{margin-top:1px}
+ .tv-one-screen .tv-player strong{font-size:9px;white-space:normal;max-width:35%}
+ .tv-one-screen .tv-player-metric{font-size:clamp(11px,1.3vw,18px)}
+ .tv-one-screen .tv-status{padding:3px 0}
+ .tv-one-screen .tv-replay-screen{width:100%;padding:0;gap:5px;margin:0 auto}
+ .tv-one-screen .tv-replay-banner,.tv-one-screen .tv-replay-caption{padding:3px 0;gap:3px}
+ .tv-one-screen .tv-replay-banner>strong{font-size:clamp(14px,1.7vw,24px)}
+ .tv-one-screen .tv-replay-board-outer{width:min(100%,var(--tv-board-max,72vh));max-width:100%}
+ .tv-one-screen .tv-replay-event{padding:5px 8px}
+}
