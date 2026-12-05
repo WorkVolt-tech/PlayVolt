@@ -2474,3 +2474,16 @@ img,video,canvas,svg{max-width:100%}
 @media(orientation:landscape) and (max-height:540px) and (min-width:560px){
  .room-workspace .play-seat-key{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* One consistent menu on phone, desktop and secondary pages. */
+.shell>.topbar{position:relative;z-index:50}
+.shell .mobile-nav{display:block;position:relative}
+.shell .mobile-menu-toggle{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:78px;padding:8px 10px;background:#24385c;border:1px solid #61749a;border-radius:11px;color:#f9e0a3;font-weight:900;font-size:13px}
+.shell .mobile-menu-toggle[aria-expanded="true"]{background:#433a3a;border-color:#e5c17a}
+.shell .mobile-menu-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:110;width:min(285px,calc(100vw - 32px));display:grid;gap:4px;padding:8px;border:1px solid #bda577;border-radius:14px;background:#141d32;box-shadow:0 18px 45px #02040cd9;max-height:calc(100dvh - 76px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto}
+.shell .mobile-menu-panel button{width:100%;min-height:44px;border:0;text-align:left;border-radius:8px;background:#263555;color:#f2f5ff;font-size:13px;font-weight:800;padding:9px 12px;white-space:normal}
+.shell .mobile-menu-panel button:focus-visible{outline:2px solid #fbe0a5;outline-offset:-2px}
+.shell .mobile-menu-panel .menu-leave-room{color:#ffdf9c;background:#3b3342;margin-top:4px}
+.shell .mobile-menu-panel .mobile-signout{color:#ffc1b8;background:#423042}
+.room-result-next>.btn{margin:0}
