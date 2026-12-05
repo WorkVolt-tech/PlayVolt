@@ -35,11 +35,11 @@ jobs:
       - name: Build Fire OS compatible signed test APK
         run: gradle -p drop-and-block/firetv --no-daemon :app:assembleDebug
       - name: Name download
-        run: cp drop-and-block/firetv/app/build/outputs/apk/debug/app-debug.apk DropAndBlock-FireTV.apk
+        run: cp drop-and-block/firetv/app/build/outputs/apk/debug/app-debug.apk DropAndBlock-TV.apk
       - uses: actions/upload-artifact@v4
         with:
           name: DropAndBlock-TV-APK
-          path: DropAndBlock-FireTV.apk
+          path: DropAndBlock-TV.apk
           if-no-files-found: error
           retention-days: 30
       - name: Publish APK to stable GitHub release (main only)
@@ -50,4 +50,7 @@ jobs:
           gh release view drop-and-block-firetv >/dev/null 2>&1 ||
             gh release create drop-and-block-firetv --title 'Drop & Block TV' --notes 'Drop & Block TV installer for compatible Android-based TVs and Fire OS devices. Opens the secure read-only TV pairing screen. Unsupported on Vega OS Fire Sticks. For future TV wrapper updates, uninstall an older test APK before installing a newly signed build.'
           gh release edit drop-and-block-firetv --title 'Drop & Block TV'
+          gh release upload drop-and-block-firetv DropAndBlock-TV.apk --clobber
+          # Preserve older direct download URLs for existing Downloader codes.
+          cp DropAndBlock-TV.apk DropAndBlock-FireTV.apk
           gh release upload drop-and-block-firetv DropAndBlock-FireTV.apk --clobber
