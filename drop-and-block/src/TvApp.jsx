@@ -48,7 +48,7 @@ export function TvApp() {
       if(live)gate.request();
     });
     const timer=window.setInterval(()=>{
-      const fallbackMs=live?18000:3500;
+      const fallbackMs=live?6000:3500;
       if(!document.hidden&&Date.now()-lastAttempt>=fallbackMs)gate.request();
     },1000);
     const onFocus=()=>{if(!document.hidden)gate.request();};
@@ -123,7 +123,7 @@ export function TvApp() {
             ? <div className="tv-closed-state">This room was closed by the host.</div>
             : <GameArea game={game} readOnly onDrop={() => {}} busy boardTheme={game.hostBoardTheme}/>}
           {replayError&&showReplay&&<div className="tv-error" role="status">{replayError}</div>}
-          {!showReplay&&game.status === 'lobby' && <div className="tv-waiting">{game.matchNumber > 1 ? 'Rematch lobby · Players getting ready' : 'Waiting for the host to start'} · {game.players.length}/{game.maxPlayers} players</div>}
+          {!showReplay&&game.status === 'lobby' && <div className="tv-waiting">{game.matchNumber > 1 ? 'Rematch lobby · Players getting ready' : 'Waiting for the host to start'} · {game.players.filter(p=>!p.left).length}/{game.maxPlayers} players</div>}
           {game.status==='cancelled'&&game.endReason==='stalled_no_contest'&&
             <div className="tv-waiting">No Contest · No winner or trophies awarded. The host may start a rematch.</div>}
         </> : <div className="tv-waiting">Waiting for your room's board…</div>}
@@ -139,17 +139,17 @@ export function TvApp() {
         <div className="tv-divider" />
         <h2>PLAYERS</h2>
         {game?.players?.length ? <div className="tv-player-list">{game.players.map(p =>
-          <div key={p.seat} className={'tv-player tv-seat-' + p.seat + (p.eliminated?' tv-eliminated':'') + (p.seat === game.turnSeat?' tv-current':'')}>
+          <div key={p.seat} className={'tv-player tv-seat-' + p.seat + (p.eliminated?' tv-eliminated':'') + (p.seat === game.turnSeat&&!p.left?' tv-current':'')}>
             <AvatarBadge id={p.avatarStyle||'sentinel'} small/><ChipDisc seat={p.seat} style={p.chipStyle||'round'} compact/>
             <span className="tv-player-name">{p.name}
-              {p.online!==undefined&&<small className={'player-presence '+(p.online?'online':'away')}>{p.online?'● Online':'○ Away'}{p.timedOutTurns?' · '+p.timedOutTurns+' missed':''}</small>}
+              {p.online!==undefined&&<small className={'player-presence '+(p.online?'online':'away')}>{p.left?'Left room':p.online?'● Online':'○ Away'}{p.timedOutTurns?' · '+p.timedOutTurns+' missed':''}</small>}
             </span>
             <strong>{p.eliminated?'OUT':game.mode==='speed'
               ? game.status==='finished'?(p.seat===game.winnerSeat?'WINNER':'FINISHED')
                 :game.speedPlayedSeats?.includes(p.seat)
                  ? '#'+(game.speedOrder?.find(row=>row.seat===p.seat)?.place||'?')+' DROPPED'
                  : '⚡ READY'
-              :game.mode==='team'?(p.seat%2===1?'GOLD':'BLUE'):game.mode==='territory'?p.score+' pts':game.mode==='chaos'?'⬢'+(p.chaosBlockUsed?'0':'1')+' ✹'+(p.chaosBlastUsed?'0':'1'):p.seat===game.turnSeat?'PLAYING':''}</strong>
+              :game.mode==='team'?(p.seat%2===1?'GOLD':'BLUE'):game.mode==='territory'?p.score+' pts':game.mode==='chaos'?'⬢'+(p.chaosBlockUsed?'0':'1')+' ✹'+(p.chaosBlastUsed?'0':'1'):p.seat===game.turnSeat&&!p.left?'PLAYING':''}</strong>
           </div>
         )}</div> : <p className="tv-empty">Players will appear here when they join.</p>}
         <div className="tv-status">{showReplay?'★ TV PARTY REPLAY':game?.status==='playing'?'● MATCH LIVE':game?.status==='finished'?'✓ MATCH FINISHED':game?.status==='cancelled'?(game.endReason==='stalled_no_contest'?'⊘ NO CONTEST':'⊘ ROOM CLOSED'):'◌ WAITING IN LOBBY'}</div>
