@@ -16,6 +16,7 @@ import {speedRoundState} from './speedRound.js';
 import {SpeedStartSignal,useSpeedStartSignal} from './SpeedStartSignal.jsx';
 import {watchRoomPulse,reconcileRoom,createRefreshCoordinator} from './roomRealtime.js';
 import {expectedMoveVersion,isExpiredGuestSession,remainingTurnMs} from './roomTiming.js';
+import {shouldRestoreRoom,otherRoomMemberships} from './roomExit.js';
 import {useArcadeFallingChips,ArcadeFallingChips} from './ArcadeFallingChips.jsx';
 import {useEliminationReset,EliminationBoardReset} from './EliminationReset.jsx';
 import {useArcadeSound,SoundToggle,useArcadeLandingSounds,useArcadeMatchSounds} from './ArcadeSounds.jsx';
@@ -365,6 +366,8 @@ export default function App() {
   const [room,setRoom] = useState(null);
   const roomRequest=useRef(0);
   const leavingRoom=useRef(false);
+  // An intentional exit stays at the main lobby, even if legacy rooms remain.
+  const stayInLobby=useRef(null);
   const actionPending=useRef(false);
   const [demo,setDemo] = useState(false);
   const [busy,setBusy] = useState(false);
@@ -435,6 +438,9 @@ export default function App() {
     const valid=request=>active&&request===roomRequest.current&&!leavingRoom.current&&!actionPending.current;
     const restore=async()=>{
       if(restoring||actionPending.current||leavingRoom.current)return;
+      let storedLobbyId=null;
+      try{storedLobbyId=sessionStorage.getItem('drop_block_manual_lobby');}catch{}
+      if(!shouldRestoreRoom({userId:user.id,roomCode:room?.code,manualLobbyId:stayInLobby.current,storedLobbyId}))return;
       restoring=true;const request=roomRequest.current;
       try{
         const invited=new URLSearchParams(window.location.search).get('room')?.toUpperCase();
@@ -614,12 +620,30 @@ export default function App() {
     const request=++roomRequest.current;
     setBusy(true);setMessage('');
     try {
-      if(type==='create'||type==='join')await ensurePlaySession();
+      if(type==='create'||type==='join'){
+        await ensurePlaySession();
+        const target=type==='join'?code.trim().toUpperCase():'';
+        const memberships=await roomMembership('rooms');
+        const previous=otherRoomMemberships(memberships,target);
+        if(previous.length){
+          const active=previous.some(r=>r.status==='playing');
+          const label=previous.map(r=>r.code+' ('+r.status+')').join(', ');
+          if(!window.confirm('You still belong to '+label+'. Leave '+(previous.length===1?'that room':'those rooms')+' before continuing?'+(active?' This may end an active match.':'')))return false;
+          for(const old of previous){
+            const result=await roomMembership('leave',old.code);
+            if(result?.left!==true)throw new Error('Could not leave room '+old.code);
+          }
+        }
+      }
       if(type==='prune')await roomMembership('prune',code);
       const moveData=(type==='drop'||type==='double')&&room?{...data,...expectedMoveVersion(room)}:data;
       const next=await action(type==='prune'?'get':type,code,moveData);
       if(leavingRoom.current||request!==roomRequest.current)return false;
       ++roomRequest.current;
+      if(type==='create'||type==='join'){
+        stayInLobby.current=null;
+        try{sessionStorage.removeItem('drop_block_manual_lobby');}catch{}
+      }
       setRoom(current=>current?.code===next.code?reconcileRoom(current,next):next);
       setJoinCode(next.code);setSyncStatus('connected');
       history.replaceState(null,'',location.pathname+'?room='+next.code);
@@ -638,11 +662,16 @@ export default function App() {
     if(leavingRoom.current||actionPending.current)return false;
     if(!room?.code)return true;
     if(confirmDeparture===true&&room.status==='playing'&&!window.confirm('Leave this match? Remaining players may continue if enough players remain; otherwise it ends as No Contest.'))return false;
-    leavingRoom.current=true;++roomRequest.current;setBusy(true);setMessage('');
+    leavingRoom.current=true;++roomRequest.current;setBusy(true);setMessage('');setMenuOpen(false);
     try{
-      await roomMembership('leave',room.code);
-      setRoom(null);setMessage('');setSyncStatus('connected');setRoomTransport('connecting');setMenuOpen(false);setRoomScreen('game');setShowProgress(false);setShowCustomize(false);setShowHistory(false);setDemo(false);window.scrollTo(0,0);
+      const result=await roomMembership('leave',room.code);
+      if(result?.left!==true)throw new Error('The server did not confirm departure. Please try again.');
+      stayInLobby.current=user?.id||null;
+      try{if(user?.id)sessionStorage.setItem('drop_block_manual_lobby',user.id);}catch{}
+      // Remove the invite BEFORE releasing local room state.
       history.replaceState(null,'',location.pathname);
+      setJoinCode('');setEntryTab('create');
+      setRoom(null);setMessage('');setSyncStatus('connected');setRoomTransport('connecting');setMenuOpen(false);setRoomScreen('game');setShowProgress(false);setShowCustomize(false);setShowHistory(false);setDemo(false);window.scrollTo(0,0);
       return true;
     }catch(err){if(!resetExpiredGuest(err))setMessage('Could not leave room: '+err.message);return false;}
     finally{leavingRoom.current=false;setBusy(false);}
