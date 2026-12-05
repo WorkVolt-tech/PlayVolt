@@ -11,6 +11,15 @@ create table bluff_private.bluff_ally_identifications(
 );
 alter table bluff_private.bluff_ally_identifications enable row level security;
 revoke all on bluff_private.bluff_ally_identifications from public,anon,authenticated;
+-- One anonymous, private signal per helper per match. Not room chat.
+create table bluff_private.bluff_secret_signals(
+ game_id uuid not null, player_id uuid not null,target_id uuid not null,clue text not null check(char_length(clue) between 1 and 80),
+ primary key(game_id,player_id),check(player_id<>target_id),
+ foreign key(game_id,player_id) references bluff_private.bluff_game_players(game_id,player_id) on delete cascade,
+ foreign key(game_id,target_id) references bluff_private.bluff_game_players(game_id,player_id) on delete cascade
+);
+alter table bluff_private.bluff_secret_signals enable row level security;
+revoke all on bluff_private.bluff_secret_signals from public,anon,authenticated;
 -- Strictly fewer votes than EACH innocent earns two points; zero votes earns
 -- one further point only when the strict comparison succeeds. No ballots = no bonus.
 create function bluff_private.bluff_ally_bonus(g uuid, imp uuid) returns integer
@@ -154,6 +163,15 @@ begin
  if objective_name is not null then raise exception '%',objective_name;end if;
  end if;
  insert into bluff_clues(game_id,player_id,round,clue) values(gm.id,p,rnd,nick) on conflict(game_id,player_id,round) do nothing;
+ elsif action='secret_signal' then
+ if gp.role<>'accomplice' or gm.phase<>'review2' or gm.deadline<=clock_timestamp() then raise exception 'Secret Signal is available to the Accomplice during the second clue review only';end if;
+ target:=(payload->>'target')::uuid;
+ if target is null or target=p or not exists(select 1 from bluff_game_players x join bluff_players bp on bp.id=x.player_id where x.game_id=gm.id and x.player_id=target and not bp.departed) then raise exception 'Choose another active player';end if;
+ nick:=trim(coalesce(payload->>'text',''));
+ objective_name:=bluff_clue_error(gp.assigned_word,gp.role,null,null,nick,null);
+ if objective_name is not null then raise exception '%',objective_name;end if;
+ insert into bluff_secret_signals(game_id,player_id,target_id,clue) values(gm.id,p,target,nick) on conflict do nothing;
+ if not exists(select 1 from bluff_secret_signals x where x.game_id=gm.id and x.player_id=p and x.target_id=target and x.clue=nick) then raise exception 'Secret Signal already sent';end if;
  elsif action='identify_ally' then
  if gp.role<>'accomplice' or gm.phase<>'discussion' or gm.deadline<=clock_timestamp() then raise exception 'Ally identification is available to the Accomplice during discussion only';end if;
  target:=(payload->>'target')::uuid;
@@ -200,7 +218,11 @@ begin
  case when gp.role='imposter' then case when bluff_guess_matches(gm.word,gg.guess) then 1 else 0 end
  when gp.role='accomplice' then case when ally.role='imposter' then bluff_ally_bonus(gp.game_id,ally.player_id) else 0 end
  when target.role='imposter' and correct_count=1 then 2 else 0 end,
- bluff_mission_points(gp.game_id,gp.player_id,gp.objective)
+ case when gp.role='accomplice' then case when ally.role='imposter' and exists(
+ select 1 from bluff_secret_signals ss join bluff_game_players receiver on receiver.game_id=ss.game_id and receiver.player_id=ss.target_id
+ join bluff_guesses sg on sg.game_id=ss.game_id and sg.player_id=ss.target_id
+ where ss.game_id=gp.game_id and ss.player_id=gp.player_id and receiver.role='imposter' and bluff_guess_matches(gm.word,sg.guess)
+ ) then 1 else 0 end else bluff_mission_points(gp.game_id,gp.player_id,gp.objective) end
  from bluff_game_players gp join bluff_games gm on gm.id=gp.game_id
  left join bluff_votes v on v.game_id=gp.game_id and v.player_id=gp.player_id
  left join bluff_game_players target on target.game_id=v.game_id and target.player_id=v.target_id
@@ -241,9 +263,12 @@ begin
  select coalesce(jsonb_agg(jsonb_build_object('id',c.id,'round',c.round,'author',case when gm.chaos='blind_round' then null else c.player_id end,'own',c.player_id=p,'text',case when me.role is distinct from 'imposter' or c.player_id=p or (pk.clue_id=c.id and pk.ready_at<=clock_timestamp()) or gm.phase='reveal' then c.shown else null end,'pending',coalesce(pk.clue_id=c.id and pk.ready_at>clock_timestamp(),false)) order by c.round,c.rn),'[]') into clues
  from display c where (c.round=1 and gm.phase in ('review','clue2','review2','discussion','vote','guess','reveal')) or (c.round=2 and gm.phase in ('review2','discussion','vote','guess','reveal'));
  own:=case when me.player_id is null then null else jsonb_build_object('role',me.role,'word',me.assigned_word,'muted',me.muted,'objective',me.objective,'submitted',exists(select 1 from bluff_clues where game_id=gm.id and player_id=p and round=rnd),'voted',exists(select 1 from bluff_votes where game_id=gm.id and player_id=p),'guessed',exists(select 1 from bluff_guesses where game_id=gm.id and player_id=p),'peekUsed',pk.player_id is not null) end;
- if me.role='accomplice' then own:=own||jsonb_build_object('allyTarget',(select target_id from bluff_ally_identifications where game_id=gm.id and player_id=p));end if;
+ if me.role='accomplice' then own:=own||jsonb_build_object('allyTarget',(select target_id from bluff_ally_identifications where game_id=gm.id and player_id=p),'signalTarget',(select target_id from bluff_secret_signals where game_id=gm.id and player_id=p));end if;
+ if me.player_id is not null and gm.phase in ('review2','discussion','vote','guess') then
+ own:=own||jsonb_build_object('incomingSignal',(select clue from bluff_secret_signals where game_id=gm.id and target_id=p limit 1));
+ end if;
  if gm.phase='reveal' then
- select coalesce(jsonb_agg(jsonb_build_object('id',gp.player_id,'role',gp.role,'base',s.base,'bonus',s.bonus,'points',s.base+s.bonus+s.mission,'mission',s.mission,'objective',gp.objective,'votedFor',v.target_id,'allyTarget',case when gp.role='accomplice' then (select target_id from bluff_ally_identifications where game_id=gp.game_id and player_id=gp.player_id) else null end,'votes',(select count(*)*(case when gm.chaos='double_votes' then 2 else 1 end) from bluff_votes vv where vv.game_id=gm.id and vv.target_id=gp.player_id))),'[]') into results from bluff_game_players gp join bluff_scores s on s.game_id=gp.game_id and s.player_id=gp.player_id left join bluff_votes v on v.game_id=gp.game_id and v.player_id=gp.player_id where gp.game_id=gm.id;
+ select coalesce(jsonb_agg(jsonb_build_object('id',gp.player_id,'role',gp.role,'base',s.base,'bonus',s.bonus,'points',s.base+s.bonus+s.mission,'mission',case when gp.role='accomplice' then 0 else s.mission end,'signalBonus',case when gp.role='accomplice' then s.mission else 0 end,'objective',gp.objective,'votedFor',v.target_id,'allyTarget',case when gp.role='accomplice' then (select target_id from bluff_ally_identifications where game_id=gp.game_id and player_id=gp.player_id) else null end,'votes',(select count(*)*(case when gm.chaos='double_votes' then 2 else 1 end) from bluff_votes vv where vv.game_id=gm.id and vv.target_id=gp.player_id))),'[]') into results from bluff_game_players gp join bluff_scores s on s.game_id=gp.game_id and s.player_id=gp.player_id left join bluff_votes v on v.game_id=gp.game_id and v.player_id=gp.player_id where gp.game_id=gm.id;
  end if;
  return jsonb_build_object('code',rm.code,'locked',rm.join_locked,'syncTopic','bluff:'||rm.id::text,'me',p,'host',rm.host_id=p,'settings',gm.settings,'phase',gm.phase,'gameId',gm.id,'players',players,'own',own,'deadline',gm.deadline,'serverNow',clock_timestamp(),'chaos',gm.chaos,'letter',case when gm.chaos='reveal_first_letter' then left(gm.word,1) else null end,'letterFr',case when gm.chaos='reveal_first_letter' then left(coalesce((select french from bluff_word_translations where word=gm.word),gm.word),1) else null end,'count',ct,'required',required_count,'clues',clues,'results',results,'word',case when gm.phase='reveal' then gm.word else null end);
 end $function$;
@@ -291,7 +316,7 @@ begin
  if gm.phase='reveal' then
  -- Round complete: only now is public reveal data copied from the existing snapshot.
  data:=bluff_snapshot(r,null);
- select coalesce(jsonb_agg(jsonb_build_object('id',x->'id','role',x->'role','points',x->'points','base',x->'base','bonus',x->'bonus','mission',x->'mission','objective',x->'objective','allyTarget',x->'allyTarget','votes',x->'votes')),'[]') into results from jsonb_array_elements(data->'results') x;
+ select coalesce(jsonb_agg(jsonb_build_object('id',x->'id','role',x->'role','points',x->'points','base',x->'base','bonus',x->'bonus','mission',x->'mission','signalBonus',x->'signalBonus','objective',x->'objective','allyTarget',x->'allyTarget','votes',x->'votes')),'[]') into results from jsonb_array_elements(data->'results') x;
  select coalesce(jsonb_agg(jsonb_build_object('round',x->'round','author',x->'author','text',x->'text')),'[]') into clues from jsonb_array_elements(data->'clues') x;
  end if;
  return jsonb_build_object('code',rm.code,'syncTopic','bluff:'||rm.id::text,'gameId',gm.id,'settings',gm.settings,'chaos',gm.chaos,'phase',gm.phase,'deadline',gm.deadline,'serverNow',clock_timestamp(),'players',roster,'count',n,'required',needed,'results',results,'clues',clues,'word',case when gm.phase='reveal' then gm.word else null end);
