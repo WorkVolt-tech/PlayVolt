@@ -108,6 +108,7 @@ begin
    where id=r.id;
  elsif next_host is not null and r.host_id=v_uid then
   update public.drop_block_rooms set host_id=next_host,updated_at=clock_timestamp() where id=r.id;
+  if r.status='lobby' then update public.drop_block_players set ready=true where room_id=r.id and user_id=next_host; end if;
  else
   update public.drop_block_rooms set updated_at=clock_timestamp() where id=r.id;
  end if;
