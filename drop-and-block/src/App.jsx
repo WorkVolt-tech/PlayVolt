@@ -15,6 +15,7 @@ import {MatchSpotlight} from './MatchSpotlight.jsx';
 import {speedRoundState} from './speedRound.js';
 import {SpeedStartSignal,useSpeedStartSignal} from './SpeedStartSignal.jsx';
 import {watchRoomPulse,reconcileRoom,createRefreshCoordinator} from './roomRealtime.js';
+import {expectedMoveVersion,isExpiredGuestSession,remainingTurnMs} from './roomTiming.js';
 import {useArcadeFallingChips,ArcadeFallingChips} from './ArcadeFallingChips.jsx';
 import {useEliminationReset,EliminationBoardReset} from './EliminationReset.jsx';
 import {useArcadeSound,SoundToggle,useArcadeLandingSounds,useArcadeMatchSounds} from './ArcadeSounds.jsx';
@@ -347,6 +348,7 @@ export default function App() {
   const [room,setRoom] = useState(null);
   const roomRequest=useRef(0);
   const leavingRoom=useRef(false);
+  const actionPending=useRef(false);
   const [demo,setDemo] = useState(false);
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
@@ -401,32 +403,47 @@ export default function App() {
      .catch(()=>{});
     return ()=>{alive=false;};
   },[user?.id]);
+  function resetExpiredGuest(err){
+    if(!user?.is_anonymous||!isExpiredGuestSession(err))return false;
+    ++roomRequest.current;clearGuestSession();setUser(null);setRoom(null);setJoinCode('');setEntryTab('create');
+    history.replaceState(null,'',location.pathname);
+    setMessage('Your guest session expired. Create or join a room to start a new session.');
+    return true;
+  }
   // A URL invite explicitly joins; a return from another page restores
   // an existing server membership, even when the URL lost its room code.
   useEffect(() => {
-    if(!user?.id)return;
-    const request=roomRequest.current;
-    let active=true;
-    const valid=()=>active&&request===roomRequest.current&&!leavingRoom.current;
+    if(!user?.id||room?.code)return;
+    let active=true,restoring=false;
+    const valid=request=>active&&request===roomRequest.current&&!leavingRoom.current&&!actionPending.current;
     const restore=async()=>{
+      if(restoring||actionPending.current||leavingRoom.current)return;
+      restoring=true;const request=roomRequest.current;
       try{
         const invited=new URLSearchParams(window.location.search).get('room')?.toUpperCase();
         const rooms=await roomMembership('rooms');
-        if(!valid())return;
+        if(!valid(request))return;
         const direct=/^[A-F0-9]{6}$/.test(invited||'');
-        const code=direct?invited:rooms?.[0]?.code;
+        // Existing server membership wins over an unrelated invitation.
+        const existingInvite=direct&&rooms?.some(r=>r.code===invited);
+        const code=existingInvite?invited:rooms?.[0]?.code||(direct?invited:null);
         if(!code)return;
         const existing=rooms?.some(r=>r.code===code);
         const next=await action(existing?'get':'join',code);
-        if(valid()){
+        if(valid(request)){
           setRoom(next);setJoinCode(next.code);setSyncStatus('connected');
           history.replaceState(null,'',location.pathname+'?room='+next.code);
+          if(direct&&invited!==code)setMessage('Your existing room was restored. Leave it before joining another room.');
         }
-      }catch(err){if(valid())setMessage('Could not restore room: '+err.message);}
+      }catch(err){if(valid(request)&&!resetExpiredGuest(err))setMessage('Could not restore room: '+err.message);}
+      finally{restoring=false;}
     };
     void restore();
-    return()=>{active=false;};
-  },[user?.id]);
+    const retry=()=>{if(!document.hidden)void restore();};
+    // Once a room is restored, its own realtime/foreground handler takes over.
+    if(!room?.code){window.addEventListener('online',retry);window.addEventListener('focus',retry);}
+    return()=>{active=false;window.removeEventListener('online',retry);window.removeEventListener('focus',retry);};
+  },[user?.id,room?.code]);
   // Remember previously earned trophies when signing in, to avoid announcing
   // historical trophies as if they were new on a fresh device.
   useEffect(() => {
@@ -486,6 +503,7 @@ export default function App() {
         }
       }catch(err){
         if(alive&&!leavingRoom.current){
+          if(resetExpiredGuest(err))return;
           if(/join this room before playing|you left this room|room does not exist or has expired|room not found or expired/i.test(err.message||'')){
             ++roomRequest.current;setRoom(null);history.replaceState(null,'',location.pathname);setMessage('You are no longer in that room.');
           }else setSyncStatus('reconnecting');
@@ -525,8 +543,8 @@ export default function App() {
   useEffect(()=>{
     if(!user?.id||room?.status!=='playing'||!room?.code||
        !room?.turnDeadline||!room?.serverNow)return undefined;
-    const ms=Date.parse(room.turnDeadline)-Date.parse(room.serverNow);
-    if(!Number.isFinite(ms))return undefined;
+    const ms=remainingTurnMs(room);
+    if(ms===null)return undefined;
     let active=true;
     const timer=window.setTimeout(()=>{
       action('get',room.code).then(next=>{
@@ -534,7 +552,7 @@ export default function App() {
           setRoom(current=>current&&!leavingRoom.current?reconcileRoom(current,next):current);
           setSyncStatus('connected');
         }
-      }).catch(()=>{if(active)setSyncStatus('reconnecting');});
+      }).catch(err=>{if(active&&!resetExpiredGuest(err))setSyncStatus('reconnecting');});
     },Math.max(250,Math.min(75000,ms+240)));
     return ()=>{active=false;window.clearTimeout(timer);};
   },[user?.id,room?.code,room?.status,room?.turnDeadline,room?.matchNumber]);
@@ -574,31 +592,42 @@ export default function App() {
     return guest;
   }
   async function perform(type, data={}, code=room?.code||'') {
-    if(leavingRoom.current)return false;
+    if(leavingRoom.current||actionPending.current)return false;
+    actionPending.current=true;
     const request=++roomRequest.current;
     setBusy(true);setMessage('');
     try {
       if(type==='create'||type==='join')await ensurePlaySession();
-      const next=await action(type,code,data);
+      if(type==='prune')await roomMembership('prune',code);
+      const moveData=(type==='drop'||type==='double')&&room?{...data,...expectedMoveVersion(room)}:data;
+      const next=await action(type==='prune'?'get':type,code,moveData);
       if(leavingRoom.current||request!==roomRequest.current)return false;
       ++roomRequest.current;
       setRoom(current=>current?.code===next.code?reconcileRoom(current,next):next);
       setJoinCode(next.code);setSyncStatus('connected');
       history.replaceState(null,'',location.pathname+'?room='+next.code);
       return true;
-    } catch(err) {setMessage(err.message);return false;} finally{setBusy(false);}
+    } catch(err) {
+      if(!resetExpiredGuest(err)){
+        setMessage(err.message);
+        if(/game state changed/i.test(err.message)&&room?.code){
+          try{const next=await action('get',room.code);setRoom(current=>current?reconcileRoom(current,next):current);}catch{}
+        }
+      }
+      return false;
+    } finally{actionPending.current=false;setBusy(false);}
   }
   async function exitRoom(confirmDeparture=true) {
-    if(leavingRoom.current)return false;
+    if(leavingRoom.current||actionPending.current)return false;
     if(!room?.code)return true;
-    if(confirmDeparture===true&&room.status==='playing'&&!window.confirm('Leave this match? Your seat will be marked as left. You can rejoin before the match ends.'))return false;
+    if(confirmDeparture===true&&room.status==='playing'&&!window.confirm('Leave this match? Remaining players may continue if enough players remain; otherwise it ends as No Contest.'))return false;
     leavingRoom.current=true;++roomRequest.current;setBusy(true);setMessage('');
     try{
       await roomMembership('leave',room.code);
       setRoom(null);setMessage('');setSyncStatus('connected');setRoomTransport('connecting');setMenuOpen(false);setRoomTvOpen(false);setMatchDetailsOpen(false);
       history.replaceState(null,'',location.pathname);
       return true;
-    }catch(err){setMessage('Could not leave room: '+err.message);return false;}
+    }catch(err){if(!resetExpiredGuest(err))setMessage('Could not leave room: '+err.message);return false;}
     finally{leavingRoom.current=false;setBusy(false);}
   }
   function openSection(section) {
@@ -734,10 +763,14 @@ export default function App() {
             ? 'Rematch ready! Everyone keeps their seat, and the starting player rotates. Confirm you are ready, then the host can start.'
             : 'Invite friends using the room code. Everyone can join as a guest or with their shared PlayVolt account.'}</p>
           {room.host
-            ? <button className="btn primary full" disabled={busy||room.players.length<2||(room.mode==='team'&&![4,6,8].includes(room.players.length))||room.players.some(p=>!p.ready)}
+            ? <button className="btn primary full" disabled={busy||room.players.length<2||(room.mode==='team'&&![4,6,8].includes(room.players.length))||room.players.some(p=>!p.ready||p.online===false)}
                 onClick={()=>perform('start')}>Start match</button>
             : <button className="btn primary full" disabled={busy} onClick={()=>perform('ready',{ready:!room.players.find(p=>p.seat===room.meSeat)?.ready})}>
                 {room.players.find(p=>p.seat===room.meSeat)?.ready?'Cancel ready':'I’m ready!'}</button>}
+          {room.host&&room.players.some(p=>p.online===false&&p.seat!==room.meSeat)&&<div className="host-room-control">
+            <div><strong>Players are away</strong><span>Wait for them to return, or remove players inactive for at least 90 seconds.</span></div>
+            <button type="button" className="btn ghost" disabled={busy} onClick={()=>perform('prune')}>Remove inactive players</button>
+          </div>}
           {canCloseLobby(room)&&<div className="host-room-control">
             <div><strong>Host controls · Close this lobby</strong>
               <span>Unused room? Close it so nobody else can join. No game results are recorded.</span></div>
