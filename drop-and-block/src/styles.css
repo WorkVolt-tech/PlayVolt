@@ -2168,3 +2168,13 @@ img,video,canvas,svg{max-width:100%}
  .room-tv-install-toggle{min-height:48px;font-size:13px}
  .room-tv-install-home .tv-install-guide{padding:12px}
 }
+
+/* Pin & Spin-style TV pairing: large code, no remote input. */
+.tv-pair-auto{min-height:100dvh;display:grid;place-items:center;padding:clamp(12px,3vw,40px);overflow:auto}
+.tv-pair-auto .tv-pair-panel{width:min(100%,780px);text-align:center;padding:clamp(16px,3vw,36px);margin:0}
+.tv-generated-code{display:flex;justify-content:center;gap:clamp(8px,1.5vw,24px);margin:clamp(12px,3vh,32px) 0}
+.tv-generated-code span{display:grid;place-items:center;width:clamp(44px,12vw,128px);height:clamp(58px,15vh,140px);border:2px solid #8babe0;border-radius:14px;background:#111d34;color:#ffe7a0;font-size:clamp(38px,8vw,96px);font-weight:900;line-height:1}
+.tv-pair-auto .tv-pair-panel>p{font-size:clamp(14px,2vw,23px);margin:10px 0}
+.tv-phone-pair{display:grid;gap:8px}
+.tv-phone-pair input{width:100%;min-height:48px;border-radius:10px;border:1px solid #8babe0;background:#111d34;color:#ffe7a0;text-align:center;font-size:24px;letter-spacing:.25em;text-transform:uppercase;box-sizing:border-box}
+.tv-install-download-address strong{font-size:clamp(22px,4vw,34px);letter-spacing:.07em}
