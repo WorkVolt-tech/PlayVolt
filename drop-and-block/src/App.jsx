@@ -16,6 +16,7 @@ import {speedRoundState} from './speedRound.js';
 import {SpeedStartSignal,useSpeedStartSignal} from './SpeedStartSignal.jsx';
 import {watchRoomPulse,reconcileRoom,createRefreshCoordinator} from './roomRealtime.js';
 import {expectedMoveVersion,isExpiredGuestSession,remainingTurnMs} from './roomTiming.js';
+import {shouldRestoreRoom,otherRoomMemberships} from './roomExit.js';
 import {useArcadeFallingChips,ArcadeFallingChips} from './ArcadeFallingChips.jsx';
 import {useEliminationReset,EliminationBoardReset} from './EliminationReset.jsx';
 import {useArcadeSound,SoundToggle,useArcadeLandingSounds,useArcadeMatchSounds} from './ArcadeSounds.jsx';
@@ -437,9 +438,9 @@ export default function App() {
     const valid=request=>active&&request===roomRequest.current&&!leavingRoom.current&&!actionPending.current;
     const restore=async()=>{
       if(restoring||actionPending.current||leavingRoom.current)return;
-      let manual=stayInLobby.current===user.id;
-      try{manual=manual||sessionStorage.getItem('drop_block_manual_lobby')===user.id;}catch{}
-      if(manual)return; // Explicit Join is still available, including prefilled invite links.
+      let storedLobbyId=null;
+      try{storedLobbyId=sessionStorage.getItem('drop_block_manual_lobby');}catch{}
+      if(!shouldRestoreRoom({userId:user.id,roomCode:room?.code,manualLobbyId:stayInLobby.current,storedLobbyId}))return;
       restoring=true;const request=roomRequest.current;
       try{
         const invited=new URLSearchParams(window.location.search).get('room')?.toUpperCase();
@@ -623,7 +624,7 @@ export default function App() {
         await ensurePlaySession();
         const target=type==='join'?code.trim().toUpperCase():'';
         const memberships=await roomMembership('rooms');
-        const previous=(Array.isArray(memberships)?memberships:[]).filter(r=>r.code!==target);
+        const previous=otherRoomMemberships(memberships,target);
         if(previous.length){
           const active=previous.some(r=>r.status==='playing');
           const label=previous.map(r=>r.code+' ('+r.status+')').join(', ');
