@@ -1880,13 +1880,17 @@ img,video,canvas,svg{max-width:100%}
   .room-match-panel>.room-top .room-share-actions{display:none}
   .room-match-panel>.room-top h2{font-size:22px;margin:2px 0}
   .room-match-panel>.room-top .lobby-win-target{font-size:10px}
-  .room-match-panel>.room-actions{
-    display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px;
+  /* Both the lobby and active match share these four room actions. */
+  .panel-wide>.room-actions{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    width:100%;min-width:0;max-width:100%;gap:8px;margin:12px 0 4px;
   }
-  .room-match-panel>.room-actions>.btn{
-    flex:1 1 138px;min-width:0;max-width:100%;min-height:44px;
-    padding:10px 9px;white-space:normal;overflow-wrap:anywhere;
+  .panel-wide>.room-actions>.btn{
+    width:100%;min-width:0;max-width:100%;min-height:48px;
+    padding:10px 8px;font-size:clamp(12px,3.7vw,15px);line-height:1.25;
+    white-space:normal;overflow-wrap:anywhere;
   }
+  .panel-wide>.room-actions>.btn:only-child{grid-column:1/-1}
   .room-game-content{display:flex;flex-direction:column;min-width:0}
   .room-game-content>*{order:20;min-width:0}
   .room-game-content>.turn-notice{order:0;margin:4px 0 8px}
