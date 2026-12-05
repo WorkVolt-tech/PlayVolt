@@ -101,6 +101,49 @@ try{
   console.log('PASS practice click and role screen',mode);
   await practice.close();
  }
+ // Mock a signed-in admin/nonadmin and a restored registered seat. Real access
+ // enforcement is covered by the SQL rollback test, not this UI mock.
+ for(const allowed of [true,false]){
+  const context=await browser.newContext({serviceWorkers:'block',locale:'en-CA',viewport:{width:390,height:844}});
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const id='11111111-1111-4111-8111-111111111111',exp=Math.floor(Date.now()/1000)+3600;
+  const user={id,aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:new Date().toISOString()};
+  const token=Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:id,exp,role:'authenticated',aud:'authenticated'})).toString('base64url')+'.mock';
+  await page.addInitScript(({token,user,exp})=>{
+   localStorage.setItem('sb-eybzbtyfafmqbkulyvog-auth-token',JSON.stringify({access_token:token,refresh_token:'mock-refresh',expires_at:exp,expires_in:3600,token_type:'bearer',user}));
+   sessionStorage.setItem('playvolt_bluff_seat_v1',JSON.stringify({code:'AABBCCDD',token:'a'.repeat(64),registered:true}));
+  },{token,user,exp});
+  let checks=0,peeks=0;
+  await page.route('https://eybzbtyfafmqbkulyvog.supabase.co/**',async route=>{
+   const req=route.request(),name=new URL(req.url()).pathname.split('/').pop();
+   const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'};
+   if(req.method()==='OPTIONS'){await route.fulfill({status:204,headers});return;}
+   let data={};
+   if(name==='am_i_admin'){checks++;data=allowed}
+   else if(name==='bluff_admin_roles'){peeks++;assert.equal(allowed,true);assert.equal(req.postDataJSON().game_id,'test-round');assert.equal(req.postDataJSON().seat_token,'a'.repeat(64));data={gameId:'test-round',roles:[{id:'p0',role:'crewmate'},{id:'p1',role:'imposter'},{id:'p2',role:'accomplice'},{id:'p3',role:'crewmate'},{id:'p4',role:'crewmate'}]}}
+   else if(name==='bluff_room_action')data={code:'AABBCCDD',me:'p0',host:true,registered:true,phase:'role',settings:{accomplice:true},gameId:'test-round',own:{role:'crewmate',word:'Chair'},players:Array.from({length:5},(_,i)=>({id:'p'+i,name:'Player '+i,emoji:'🎭',total:0,host:i===0})),serverNow:new Date().toISOString(),deadline:new Date(Date.now()+60000).toISOString(),results:[],clues:[],count:0,required:5};
+   else if(name==='profiles')data={id,nickname:'Test admin'};
+   else if(name==='user')data=user;
+   else if(name==='playvolt_chat')data={enabled:false,canSend:false,messages:[]};
+   await route.fulfill({status:200,contentType:'application/json',headers,body:JSON.stringify(data)});
+  });
+  await page.goto(url);await page.getByRole('heading',{name:'Your secret role',exact:true}).waitFor({timeout:15000});
+  assert.equal(peeks,0);assert.equal(await page.locator('.bluff-admin-roles').count(),0);
+  const brand=page.locator('.room-sticky .brand-status');
+  await brand.evaluate(el=>{for(let i=0;i<5;i++)el.click()});
+  if(allowed){
+   await page.locator('.bluff-admin-roles').getByText('Imposter',{exact:true}).waitFor({timeout:10000});
+   assert.equal(await page.locator('.bluff-admin-roles').getByText('Accomplice',{exact:true}).count(),1);
+   await page.waitForTimeout(1100);
+   await brand.evaluate(el=>{el.click();el.click()});
+   await page.locator('.bluff-admin-roles').waitFor({state:'detached',timeout:10000});
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('bluff_admin_view_v1')),null);
+  }else{
+   await page.waitForTimeout(1200);assert.equal(peeks,0);assert.equal(await page.locator('.bluff-admin-roles').count(),0);assert.equal(await page.locator('.bluff-admin-note').count(),0);
+  }
+  assert.ok(checks>0);assert.deepEqual(errors,[]);await context.close();
+  console.log('PASS hidden admin role view and permission gate',allowed);
+ }
  for(const native of [false,true]){
   const context=await browser.newContext({serviceWorkers:'block',locale:'en-CA',viewport:{width:1280,height:720},userAgent:native?'Mozilla/5.0 PlayVoltTV/Bluff':undefined});
   const page=await context.newPage();let paired=false,phase='lobby';const errors=[];page.on('pageerror',e=>errors.push(e.message));
