@@ -16,7 +16,7 @@ export function TvPairHost({room}){
   finally{setBusy(false);}
  };
  const apkUrl='https://playvolt-drop-and-block.pages.dev/firetv.apk';
- const downloaderCode=null;
+ const downloaderCode='1593544';
  return <div className="tv-pair-host">
   {!room&&<section className="tv-install-guide" aria-label="Install Drop and Block TV">
    <h3>📺 Install Drop &amp; Block TV</h3>
@@ -24,7 +24,6 @@ export function TvPairHost({room}){
     <span>Downloader code</span>
     <strong>{downloaderCode||'Pending registration'}</strong>
     <a href={apkUrl}>Download APK directly</a>
-    <small>{apkUrl}</small>
    </div>
    <p>Open Downloader on your Fire Stick, enter {downloaderCode?'the code':'the APK address above'} and install the app.</p>
   </section>}
