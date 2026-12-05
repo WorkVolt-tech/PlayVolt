@@ -104,6 +104,7 @@ export function TvApp() {
           {error?(!link?'◌ Link required':'◌ Reconnecting'):!lastUpdated?'◌ Connecting':transport==='live'?'● Instant updates':'◌ Auto-refresh'}
         </span>
         <span className="tv-readonly">TV DISPLAY · VIEW ONLY</span>
+        <a className="btn ghost" href="/?tv-connect=1">Connect another room</a>
       </div>
     </header>
     <main className="tv-layout">
@@ -133,7 +134,7 @@ export function TvApp() {
         <div className="tv-room-code">{link?.code || '------'}</div>
         {game?.status==='cancelled'
           ? <p>This room is not accepting moves or new players. {game.endReason==='stalled_no_contest'?'The host may start a rematch.':'The room is closed.'}</p>
-          : <p>Open Drop &amp; Block on your phone, sign in with PlayVolt, and enter this room code.</p>}
+          : <p>Open Drop &amp; Block on your phone and enter this room code.</p>}
         {joinUrl && <a className="tv-join-address" href={joinUrl}>{new URL(joinUrl).host}</a>}
         <div className="tv-divider" />
         <h2>PLAYERS</h2>
