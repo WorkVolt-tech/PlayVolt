@@ -150,7 +150,7 @@ try{
   await page.route('**/rest/v1/rpc/**',async r=>{const p=r.request().postDataJSON()||{};let data;
    if(p.action==='disconnect'){paired=false;data={};}
    else if(!paired)data={pairCode:'ACDE34',expiresAt:new Date(Date.now()+600000).toISOString(),serverNow:new Date().toISOString()};
-   else data={paired:true,phase,code:'AABBCCDD',gameId:phase==='lobby'?null:'tv-round',players:Array.from({length:10},(_,i)=>({id:'p'+i,name:'Player '+i,emoji:'🎭',total:0})),deadline:new Date(Date.now()+60000).toISOString(),serverNow:new Date().toISOString(),count:0,required:10};
+   else data={paired:true,phase,code:'AABBCCDD',gameId:phase==='lobby'?null:'tv-round',players:Array.from({length:10},(_,i)=>({id:'p'+i,name:'Player '+i,emoji:'🎭',total:0})),deadline:new Date(Date.now()+60000).toISOString(),serverNow:new Date().toISOString(),count:0,required:10,word:'Piano',clues:[{round:1,author:'p1',text:'DO NOT DISPLAY CLUE'}],own:{role:'imposter'},adminRoles:[{role:'imposter'}],chaos:'mute_player',results:Array.from({length:10},(_,i)=>({id:'p'+i,role:i===0?'imposter':i===1?'accomplice':'crewmate',points:i===0?3:1,votes:2,objective:'DO NOT DISPLAY MISSION',signalBonus:1,allyTarget:'p1'}))};
    await r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
   });
   await page.goto(url+'/?tv=pair');await page.getByLabel('TV code ACDE34',{exact:true}).waitFor();
@@ -158,6 +158,12 @@ try{
   paired=true;await page.getByText('AABBCCDD',{exact:true}).waitFor();
   phase='clue1';await page.getByRole('heading',{name:'ROUND 1 · SUBMIT CLUES',exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+2),true);
+  for(const secret of ['Piano','Imposter','Accomplice','DO NOT DISPLAY CLUE','DO NOT DISPLAY MISSION','Secret Signal bonus','Silenced!'])assert.equal(await page.getByText(secret,{exact:true}).count(),0);
+  phase='review2';await page.getByRole('heading',{name:'ROUND 2 · REVIEW',exact:true}).waitFor({timeout:15000});assert.equal(await page.locator('.tv-completion').count(),0);
+  phase='reveal';await page.getByRole('heading',{name:'Piano',exact:true}).waitFor({timeout:15000});
+  assert.equal(await page.locator('.tv-score-row').count(),10);
+  for(const extra of ['Revealed clues','VOTING RESULTS','DO NOT DISPLAY CLUE','DO NOT DISPLAY MISSION','Secret Signal bonus','Accomplice protection score'])assert.equal(await page.getByText(extra,{exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>{const m=document.querySelector('.tv-main');return m.scrollHeight<=m.clientHeight+2}),true);
   await page.getByRole('button',{name:'Connect another room',exact:true}).click();
   await page.getByLabel('TV code ACDE34',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);await context.close();
