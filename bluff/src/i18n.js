@@ -545,7 +545,30 @@ export const FRENCH_UI=Object.freeze({
   "Create a room on your phone, tap Show on TV and enter the code shown on the television. Players keep playing on their phones. Several TVs can show the same room.": "Crée un salon sur ton téléphone, touche Afficher sur la TV et entre le code affiché. Les joueurs continuent à jouer sur leurs téléphones. Plusieurs TV peuvent afficher le même salon.",
   "🔊 Start sound & full screen": "🔊 Activer le son et le plein écran",
   "Connect another room": "Connecter un autre salon",
-  "Join on your phone": "Rejoins sur ton téléphone"
+  "Join on your phone": "Rejoins sur ton téléphone",
+  "Accomplice": "Complice",
+  "Find your hidden ally and protect them from votes. 5–10 players.": "Trouve ton allié caché et protège-le des votes. 5 à 10 joueurs.",
+  "Find the Imposter, secretly identify them during discussion, and redirect votes toward innocents. Neither of you knows the other’s identity.": "Trouve l’imposteur, identifie-le secrètement pendant la discussion et détourne les votes vers les innocents. Aucun de vous ne connaît l’identité de l’autre.",
+  "Identify correctly +1 · Strictly fewest votes among innocents +2 · Zero votes +1 more if the protection bonus is earned.": "Bonne identification +1 · Moins de votes que chaque innocent +2 · Zéro vote +1 de plus si le bonus de protection est gagné.",
+  "Find your ally": "Trouve ton allié",
+  "Locked suspect:": "Suspect verrouillé :",
+  "Your choice stays private. You will find out if you are right at the end of the round.": "Ton choix reste secret. Tu sauras si tu as raison à la fin de la manche.",
+  "Choose who you believe is the Imposter. This is not your final vote. You get one choice and no immediate feedback.": "Choisis la personne que tu crois être l’imposteur. Ce n’est pas ton vote final. Un seul choix, sans réponse immédiate.",
+  "Lock ally identification": "Verrouiller l’identification",
+  "Ally identification has closed.": "L’identification de l’allié est terminée.",
+  "Correct ally identification": "Allié correctement identifié",
+  "No correct ally identification": "Allié non identifié correctement",
+  "Protection bonus": "Bonus de protection",
+  "Zero votes bonus": "Bonus zéro vote",
+  "Accomplice revealed": "Complice dévoilé",
+  "Accomplice protection score": "Points de protection du complice",
+  "Redirect the vote": "Détourne le vote",
+  "Vote for someone other than your suspected ally.": "Vote pour une personne autre que ton allié présumé.",
+  "Accomplice requires 5–10 active players": "Le mode Complice exige 5 à 10 joueurs actifs",
+  "Update Bluff to play Accomplice": "Mets Bluff à jour pour jouer au mode Complice",
+  "Ally identification is available to the Accomplice during discussion only": "Seul le complice peut identifier son allié pendant la discussion",
+  "Ally identification already locked": "L’identification de l’allié est déjà verrouillée",
+  "Accomplice online is not available until the server update is deployed. Try Practice with bots.": "Le mode Complice en ligne sera disponible après la mise à jour du serveur. Essaie l’entraînement avec des robots."
 });
 const KEY='playvolt_bluff_language_v1';
 export function initialLanguage(saved,browser){return saved==='en'||saved==='fr'?saved:String(browser||'').toLowerCase().startsWith('fr')?'fr':'en';}

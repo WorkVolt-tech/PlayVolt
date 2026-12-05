@@ -1,7 +1,7 @@
 import {t,getLanguage} from './i18n.js';
 import React from 'react';
 import {OBJECTIVES} from './data.js';
-const roleNames={crewmate:'Crewmate',imposter:'Imposter',confused:'Confused',detective:'Detective'};
+const roleNames={crewmate:'Crewmate',imposter:'Imposter',confused:'Confused',detective:'Detective',accomplice:'Accomplice'};
 export function PrivateBriefing({own,phase,objective,bonusEnabled=false}){
  if(!own||phase==='lobby'||phase==='reveal')return null;
  const m=OBJECTIVES.find(x=>x.text===(typeof objective==='string'?objective:objective?.text));
