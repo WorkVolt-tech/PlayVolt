@@ -632,7 +632,7 @@ export default function App() {
     leavingRoom.current=true;++roomRequest.current;setBusy(true);setMessage('');
     try{
       await roomMembership('leave',room.code);
-      setRoom(null);setMessage('');setSyncStatus('connected');setRoomTransport('connecting');setMenuOpen(false);setRoomScreen('game');
+      setRoom(null);setMessage('');setSyncStatus('connected');setRoomTransport('connecting');setMenuOpen(false);setRoomScreen('game');setShowProgress(false);setShowCustomize(false);setShowHistory(false);setDemo(false);window.scrollTo(0,0);
       history.replaceState(null,'',location.pathname);
       return true;
     }catch(err){if(!resetExpiredGuest(err))setMessage('Could not leave room: '+err.message);return false;}
@@ -677,22 +677,17 @@ export default function App() {
     <header className="topbar"><a href={hub} className="back">← PLAYVOLT</a>
       <span className="mini-brand">DROP <b>&</b> BLOCK</span>
       <span className="header-right">{user && <>
-        <nav className="desktop-game-nav" aria-label="PlayVolt game navigation">
-          {!demo&&!user?.is_anonymous&&<button className="text-btn custom-nav" onClick={()=>openSection(showCustomize?'game':'customize')}>{showCustomize?'← Game':'🎨 Customize'}</button>}
-          {!demo&&!user?.is_anonymous&&<button className="text-btn history-nav" onClick={()=>openSection(showHistory?'game':'history')}>{showHistory?'← Game':'↺ Match History'}</button>}
-          {!demo&&!user?.is_anonymous&&<button className="text-btn trophies-nav" onClick={()=>openSection(showProgress?'game':'progress')}>{showProgress?'← Game':'🏆 Trophies & Ranks'}</button>}
-          <button className="text-btn" onClick={signOut}>{user?.is_anonymous?'Leave guest session':'Sign out'}</button>
-        </nav>
         <div className="mobile-nav">
           <button type="button" className="mobile-menu-toggle" aria-expanded={menuOpen}
             aria-controls="drop-block-mobile-menu" onClick={()=>setMenuOpen(v=>!v)}>
             <span>Menu</span><span aria-hidden="true">{menuOpen?'✕':'☰'}</span>
           </button>
-          {menuOpen&&<nav id="drop-block-mobile-menu" className="mobile-menu-panel" aria-label="Mobile game navigation">
-            <button type="button" onClick={()=>{setDemo(false);openSection('game');}}>🎮 Back to game</button>
+          {menuOpen&&<nav id="drop-block-mobile-menu" className="mobile-menu-panel" aria-label="Game menu">
+            <button type="button" onClick={()=>{setDemo(false);setRoomScreen('game');openSection('game');window.scrollTo(0,0);}}>🎮 {room?'Back to '+(room.status==='lobby'?'lobby':room.status==='playing'?'game':'results'):'Main menu'}</button>
             {!user?.is_anonymous&&<button type="button" onClick={()=>openSection('customize')}>🎨 Customize</button>}
             {!user?.is_anonymous&&<button type="button" onClick={()=>openSection('history')}>↺ Match History</button>}
             {!user?.is_anonymous&&<button type="button" onClick={()=>openSection('progress')}>🏆 Trophies & Ranks</button>}
+            {room&&<button type="button" className="menu-leave-room" disabled={busy} onClick={()=>exitRoom(true)}>← Leave room</button>}
             <button type="button" className="mobile-signout" onClick={signOut}>{user?.is_anonymous?'Leave guest session':'Sign out'}</button>
           </nav>}
         </div>
@@ -732,10 +727,6 @@ export default function App() {
           {user?.is_anonymous&&<p className="guest-status-note">Guest results do not earn account rewards.</p>}
           {canCloseLobby(room)&&<button className="btn ghost full" disabled={busy} onClick={()=>{if(window.confirm('Close this room? No results will be recorded.'))void perform('cancel');}}>Close lobby</button>}
           {room.host&&room.status==='playing'&&<div className="host-room-control"><div><strong>End stalled match</strong><small>{room.canNoContest?'This match qualifies for No Contest.':'Available after 3 idle minutes and abandonment evidence.'}</small></div><button className="btn ghost" disabled={busy||!canEndStalled(room)} onClick={()=>{if(window.confirm('End as No Contest? No rewards will be awarded.'))void perform('cancel');}}>No Contest</button></div>}
-          <div className="room-view-actions">
-            {!user?.is_anonymous&&<><button className="btn secondary" onClick={()=>openSection('customize')}>Customize</button><button className="btn secondary" onClick={()=>openSection('history')}>Match history</button><button className="btn secondary" onClick={()=>openSection('progress')}>Trophies & ranks</button></>}
-            <button className="btn ghost" disabled={busy} onClick={()=>exitRoom(true)}>Leave room</button>
-          </div>
           <button className="btn ghost full" onClick={()=>openRoomScreen('game')}>← Back</button>
         </div> : roomScreen==='info' ? <div className="room-secondary-view room-info-screen">
           <h2>{modeName(room.mode)} · Info</h2>
@@ -752,12 +743,11 @@ export default function App() {
           {room.host ? <button className="btn primary full" disabled={busy||room.players.length<2||(room.mode==='team'&&![4,6,8].includes(room.players.length))||room.players.some(p=>!p.ready||p.online===false)} onClick={()=>perform('start')}>Start match</button>
             :<button className="btn primary full" disabled={busy} onClick={()=>perform('ready',{ready:!room.players.find(p=>p.seat===room.meSeat)?.ready})}>{room.players.find(p=>p.seat===room.meSeat)?.ready?'Cancel ready':'I’m ready!'}</button>}
           {room.host&&room.players.some(p=>p.online===false&&p.seat!==room.meSeat)&&<button className="btn ghost full" disabled={busy} onClick={()=>perform('prune')}>Remove inactive players (90s)</button>}
-          <button className="btn ghost full room-exit-secondary" disabled={busy} onClick={()=>exitRoom(true)}>Leave room</button>
         </div> : isClosedLobby(room) ? <div className="closed-room-state" role="status"><strong>Room closed</strong><p>No results or rewards were recorded.</p><button className="btn secondary" disabled={busy} onClick={()=>exitRoom(true)}>Return to menu</button></div>
         : <div className={'room-game-screen '+(room.status==='playing'?'active-game-screen':'result-game-screen')}>
           {room.status!=='playing'&&<div className="room-result-actions">
             {isNoContest(room)?<div className="turn-notice">No Contest · No winner or rewards</div>:<MatchSpotlight game={room}/>}
-            <div className="room-view-actions">{canRematch(room)?<button className="btn primary" disabled={busy} onClick={()=>perform('rematch')}>Play again</button>:<span className="rematch-waiting">Waiting for host</span>}<button className="btn ghost" disabled={busy} onClick={()=>exitRoom(true)}>Leave room</button></div>
+            <div className="room-result-next">{canRematch(room)?<button className="btn primary full" disabled={busy} onClick={()=>perform('rematch')}>Play again</button>:<span className="rematch-waiting">Waiting for host</span>}</div>
           </div>}
           <RoomBoardFit game={room}>
             <GameArea game={room} onDrop={(col,kind)=>perform('drop',{column:col,kind})} busy={busy} boardTheme={myLoadout?.board} powerChoice={onlinePowerChoice} compact
@@ -839,7 +829,6 @@ export default function App() {
           <button className="btn secondary full" disabled={mode==='speed'} onClick={()=>setDemo(true)}>
             {mode==='speed'?'Speed Round needs separate devices':'Try local demo'}
           </button>
-          {user&&!user.is_anonymous&&<button className="btn ghost full" onClick={()=>setShowCustomize(true)}>🎨 My board, chips & avatars</button>}
         </section>
         <section className="panel room-entry-panel" id="drop-block-auth-panel"
           role="tabpanel" aria-labelledby="drop-block-tab-join" hidden={entryTab!=='join'}>
