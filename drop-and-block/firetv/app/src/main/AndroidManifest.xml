@@ -5,7 +5,8 @@
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <application
         android:label="Drop &amp; Block TV"
-        android:icon="@drawable/official_launcher"
+        android:icon="@mipmap/official_launcher"
+        android:roundIcon="@mipmap/official_launcher"
         android:banner="@drawable/tv_banner"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:allowBackup="false"
@@ -13,6 +14,9 @@
         android:hardwareAccelerated="true">
         <activity
             android:name=".MainActivity"
+            android:label="Drop &amp; Block TV"
+            android:icon="@mipmap/official_launcher"
+            android:banner="@drawable/tv_banner"
             android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|uiMode"
             android:exported="true">

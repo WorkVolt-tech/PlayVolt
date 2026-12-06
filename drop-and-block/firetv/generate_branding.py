@@ -1,4 +1,4 @@
-"""Generate Android TV resources from the official Drop & Block website artwork."""
+"""Generate all Android launcher and TV banner resources from the official logo."""
 from pathlib import Path
 import sys
 from PIL import Image, ImageOps, ImageFilter
@@ -10,26 +10,22 @@ drawable = out / "drawable-nodpi"
 drawable.mkdir(parents=True, exist_ok=True)
 with Image.open(source) as image:
     artwork = image.convert("RGB")
-    # Use the complete official artwork for the square Android launcher icon.
-    ImageOps.contain(artwork, (512, 512), Image.Resampling.LANCZOS).save(
-        drawable / "official_launcher.png", optimize=True
-    )
-    # Use the central wordmark for a full-width 16:9 TV tile. Keep the
-    # original proportions and both words visible; extend the dark edges.
+    # Android and Fire OS use different launcher densities; all point to
+    # the same artwork, never a placeholder vector or a cropped chip icon.
+    for density, size in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96),
+                          ("xxhdpi", 144), ("xxxhdpi", 192), ("nodpi", 512)):
+        folder = out / ("mipmap-" + density)
+        folder.mkdir(parents=True, exist_ok=True)
+        icon = ImageOps.pad(artwork, (size, size), Image.Resampling.LANCZOS,
+                            color="#080b25")
+        icon.save(folder / "official_launcher.png", optimize=True)
+    # TV's 16:9 banner: keep the whole official wordmark readable, with
+    # a dark extension at the sides rather than stretching the artwork.
     w, h = artwork.size
-    crop = artwork.crop((0, round(h * 0.23), w, round(h * 0.80)))
+    crop = artwork.crop((0, round(h * .24), w, round(h * .81)))
     banner = ImageOps.fit(artwork, (640, 360), Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(32))
-    banner = Image.blend(banner, Image.new("RGB", banner.size, "#080b25"), 0.80)
+    banner = Image.blend(banner, Image.new("RGB", banner.size, "#080b25"), .82)
     wordmark = ImageOps.contain(crop, (608, 340), Image.Resampling.LANCZOS)
-    # The logo artwork has a navy background; gently blend only the outer edges.
-    mask = Image.new("L", wordmark.size, 255)
-    from PIL import ImageDraw
-    draw = ImageDraw.Draw(mask)
-    edge = 9
-    for i in range(edge):
-        draw.rectangle((i, i, wordmark.width - 1 - i, wordmark.height - 1 - i),
-                       outline=round(255 * i / edge))
-    banner.paste(wordmark, ((640-wordmark.width)//2, (360-wordmark.height)//2), mask)
+    banner.paste(wordmark, ((640-wordmark.width)//2, (360-wordmark.height)//2))
     banner.resize((320, 180), Image.Resampling.LANCZOS).save(
-        drawable / "tv_banner.png", optimize=True
-    )
+        drawable / "tv_banner.png", optimize=True)
