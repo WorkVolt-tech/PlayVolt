@@ -1,0 +1,135 @@
+// Shared round screens for online rooms (Online.jsx) and practice with bots (main.jsx).
+// Each phase screen exists once here; callers only map their own data into these props.
+import React from 'react';
+import {t,getLanguage} from './i18n.js';
+import {localizedWord} from './frenchWords.js';
+import ClueText from './ClueText.jsx';
+import {RevealEffects} from './Effects.jsx';
+import {MissionResults} from './ChaosBriefing.jsx';
+import {AllyResults} from './Accomplice.jsx';
+import {resultDetail,personalResult,imposterNames} from './roundView.js';
+
+export const PHASE_TITLES={role:'Your secret role',clue1:'Round 1 · Submit a clue',review:'Round 1 · Reveal clues',clue2:'Round 2 · Submit a clue',review2:'Round 2 · Reveal clues',discussion:'Who is lying?',vote:'Make your accusation',guess:'Final word bonus',reveal:'Round complete'};
+import {ROLE_LABELS} from './roundLabels.js';
+export {ROLE_LABELS};
+export const ROLE_ICONS={crewmate:'🛡️',imposter:'😈',confused:'🌀',detective:'🕵️',accomplice:'🐍'};
+
+/** Progress strip, phase title and timer: the single phase bar of the round. */
+export function PhaseHeader({phases,phase,seconds}){
+ const index=phases.indexOf(phase);
+ return <><div className="progress">{phases.map((p,i)=><span key={p} className={i<=index?'done':''}/>)}</div>
+  <div className="phase"><div><small>{t("PHASE")} {index+1} / {phases.length}</small><h2>{t(PHASE_TITLES[phase])}</h2></div>
+   {seconds!=null&&phase!=='reveal'&&<div className={'timer '+(seconds<=10?'urgent bluff-clock-urgent':'')}>{seconds}s</div>}</div></>;
+}
+
+export function roleText(role,spectating){
+ if(role==='imposter')return 'Fool as many players as possible. Guess the real secret word, not the Confused player’s related word.';
+ if(role==='accomplice')return null;
+ if(role==='detective')return 'You are innocent. During discussion, secretly investigate one other player.';
+ if(role==='confused')return 'You are innocent, but your word is related to the real secret word. Give subtle clues.';
+ if(role)return 'Memorize the word. Give subtle clues.';
+ return spectating?'Watch without voting.':'Watch without voting.';
+}
+
+/** The secret role card shown in the role phase. `assist` is the Word Assist element, `ruleText` overrides the description. */
+export function RoleCard({own,assist,ruleText}){
+ const imp=own?.role==='imposter';
+ return <div className={'rolecard bluff-secret-reveal '+(imp?'danger':'')}>
+  <div className="roleicon">{ROLE_ICONS[own?.role]||'👁️'}</div>
+  <small>{t("KEEP THIS SECRET")}</small>
+  <h2>{t(ROLE_LABELS[own?.role]||'Spectator')}</h2>
+  <h1>{localizedWord(own?.word,getLanguage())||(imp?'???':t('Watch the round'))}</h1>
+  {assist}
+  <p>{t(ruleText||roleText(own?.role))}</p>
+ </div>;
+}
+
+/** Clue entry. `validate(text)` returns an error message or null; `advise(text)` returns a hint for innocents. */
+export function ClueEntry({own,count,required,text,setText,feedback,setFeedback,validate,advise,onSubmit,disabled,assistDetails}){
+ const imp=own?.role==='imposter';
+ return <>
+  <div className="wordstrip">{t("Your word")} <b>{localizedWord(own?.word,getLanguage())||'???'}</b></div>
+  {assistDetails}
+  <p className="clue-count">{t("Clues submitted")} <b>{count}/{required}</b> · {t("All clues are locked until submissions close.")}</p>
+  {own&&!own.muted&&!own.submitted
+   ?<form className="panel" onSubmit={e=>{e.preventDefault();if(!text.trim())return;const warning=validate(text);if(warning){setFeedback(warning);return}setFeedback('');onSubmit(text)}}>
+     <label htmlFor="online-clue">{t("Your clue")}</label>
+     <input id="online-clue" value={text} maxLength={80} onChange={e=>{setText(e.target.value);setFeedback('')}} placeholder={t("One word or short phrase")} aria-describedby="clue-rule"/>
+     <small id="clue-rule">{imp?t("Use a believable clue. Protected game words are not allowed."):t("Use a related clue without giving away the word. Names, numbers and other languages are welcome.")}</small>
+     {feedback&&<p className="clue-feedback" role="alert">{t(feedback)}</p>}
+     {!feedback&&!imp&&<small className="notice" aria-live="polite">{t(advise(text))}</small>}
+     <button className="button" disabled={disabled||!text.trim()}>{t("Submit clue")}</button>
+    </form>
+   :<p className="notice">{own?.submitted?t('✓ Clue submitted'):own?.muted?t('You are silenced this round.'):t('Spectating')}</p>}
+ </>;
+}
+
+/**
+ * Clue list for review and discussion. Items: {key, emoji, name, round, own, text (null when hidden),
+ * pending (false or a status string), canPeek}.
+ */
+export function ClueList({title,items,imposterNote,onPeek,busy,peekLabel}){
+ return <section className="panel"><h3>{title} <small>{items.length}</small></h3>
+  {imposterNote&&<p className="notice">{imposterNote}</p>}
+  {items.length?items.map(c=><div key={c.key} className={'clue '+(c.text!=null?'clue-open':'clue-locked')}>
+   <span className="avatar">{c.emoji||'❓'}</span>
+   <div><small>{c.name||t('Anonymous')} · Round {c.round}{c.own?t(' · You'):''}</small>
+    {c.text!=null?<ClueText value={c.text} className="revealedword"/>
+     :c.pending?<span className="peekstatus" role="status">{c.pending}</span>
+     :c.canPeek?<button className="cluepeek" disabled={busy} onClick={()=>onPeek(c)}>{peekLabel||t("🔒 Tap to reveal · 4s")}</button>
+     :<span className="peekstatus">{t("🔒 Hidden clue")}</span>}</div>
+  </div>):<p className="notice">{t("No clues submitted.")}</p>}
+ </section>;
+}
+
+/** Accusation list. `selected` marks the player already voted for. */
+export function VotePanel({players,role,selected,voted,disabled,onVote,count,required}){
+ const ally=role==='accomplice';
+ return <section className="panel"><h3>{t(ally?"Redirect the vote":"Choose an imposter")}</h3>
+  {ally&&<p>{t("Vote for someone other than your suspected ally.")}</p>}
+  {players.map(p=><button className={'vote '+(selected===p.id?'selected':'')} key={p.id} disabled={disabled} onClick={()=>onVote(p.id)}>
+   <span>{p.emoji}</span><b>{p.name}</b><span>{selected===p.id?'✓':'›'}</span></button>)}
+  <p className="notice">{selected||voted?t('✓ Vote submitted · '):''}{count}/{required} {t("votes cast")}</p>
+ </section>;
+}
+
+/** The imposter's one guess at the secret word. */
+export function GuessForm({text,setText,onGuess,onSkip,disabled}){
+ return <section className="panel"><h3>{t("Final word bonus")}</h3>
+  <form onSubmit={e=>{e.preventDefault();if(text.trim())onGuess(text)}}>
+   <p className="notice">{t("Guess the real secret word for +1 bonus point. A related word does not count.")}</p>
+   <label htmlFor="online-guess">{t("Your one guess")}</label>
+   <input id="online-guess" value={text} maxLength={80} onChange={e=>setText(e.target.value)}/>
+   <button className="button" disabled={disabled||!text.trim()}>{t("Submit guess")}</button>
+   <button type="button" className="button secondary" disabled={disabled} onClick={onSkip}>{t("Skip bonus")}</button>
+  </form>
+ </section>;
+}
+
+/**
+ * Results: the word, the imposter(s) and your own points first, then the actions,
+ * then the vote reveal. Scores, missions and the accomplice breakdown are collapsed.
+ * `results` rows: {id, role, votes, points, base, bonus, mission, signalBonus, allyTarget}.
+ */
+export function RoundResults({word,players,results,meId,note,actions,Row}){
+ const mine=results.find(r=>r.id===meId);
+ const personal=mine?personalResult(mine):null;
+ const imposters=imposterNames(players,results);
+ return <>
+  <div className="rolecard bluff-secret-reveal result-summary">
+   <small>{t("THE SECRET WORD")}</small>
+   <h1>{localizedWord(word,getLanguage())}</h1>
+   {imposters.length>0&&<p className="result-imposters">😈 {t(imposters.length>1?'Imposters':'Imposter')}: <b>{imposters.join(' · ')}</b></p>}
+   {personal&&<p className={'result-personal '+(mine.points?'positive':'')}><b>+{mine.points} {t(mine.points===1?'point':'points')}</b> · {t(personal)}</p>}
+  </div>
+  <div className="result-actions">{actions}</div>
+  <RevealEffects players={players} results={results}/>
+  <details className="panel result-details"><summary>{t("Round scores")}</summary>
+   {note&&<p className="notice">{note}</p>}
+   {[...results].sort((a,b)=>b.points-a.points).map(r=>{const p=players.find(x=>x.id===r.id);return p&&<Row key={r.id} p={p} detail={resultDetail(r,ROLE_LABELS)}>
+    <span className={'scoregain '+(r.points?'positive':'')}>+{r.points}</span><span className="tag">{p.total||0} pts</span></Row>})}
+   <MissionResults players={players} results={results}/>
+   <AllyResults players={players} results={results}/>
+  </details>
+ </>;
+}

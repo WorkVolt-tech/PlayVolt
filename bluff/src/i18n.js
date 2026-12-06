@@ -1,5 +1,15 @@
 // Stable game IDs remain unchanged; translate only presentation.
 export const FRENCH_UI=Object.freeze({
+  "Menu": "Menu",
+  "Close menu": "Fermer le menu",
+  "Play online": "Jouer en ligne",
+  "Create a room": "Créer une salle",
+  "Join with a code": "Rejoindre avec un code",
+  "votes cast": "votes exprimés",
+  "⚙ Host": "⚙ Hôte",
+  "Imposters": "Imposteurs",
+  "point": "point",
+  "Off": "Désactivés",
   "Room lobby": "Salon",
   "Your secret role": "Ton rôle secret",
   "Round 1 · Submit a clue": "Manche 1 · Donner un indice",

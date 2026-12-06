@@ -106,3 +106,41 @@ details{border-top:1px dashed #35535f}
 .language-picker{display:inline-flex;gap:2px;border:1px solid #426475;border-radius:8px;padding:2px;flex-shrink:0}.language-picker button{font:inherit;font-weight:800;font-size:11px;min-width:30px;min-height:30px;padding:3px 5px;border:0;border-radius:5px;background:transparent;color:inherit;cursor:pointer}.language-picker button.selected{background:#244653;color:#b2f5fa}.clue-original{display:block;opacity:.72;font-size:11px;margin-top:3px}.room-sticky header{gap:5px}.room-sticky .preview.brand-status{min-width:0}@media(max-width:390px){.room-sticky .preview.brand-status{font-size:0}.room-sticky .preview.brand-status img{width:28px;height:28px}.language-picker button{min-width:27px}}.tv-controls .language-picker{align-items:center}
 
 .accomplice-info,.ally-selection{border-color:#8f70b8;background:linear-gradient(145deg,#30253d,#15232d)}.accomplice-info h3,.ally-selection h3{color:#dfc6ff}.ally-selection{display:grid;gap:10px}.ally-selection .vote.selected{border-color:#c3a4ef;background:#392d48}.accomplice-info small{display:block;line-height:1.45;color:#c8bdd4}
+/* Decluttered entry, room bar, lobby and results (shared RoundViews) */
+.menu-button{border:1px solid #456875;background:#203945;color:#eaf7f8;border-radius:9px;padding:7px 12px;min-height:34px;font-weight:700;white-space:nowrap}
+.menu-sheet{max-height:calc(100dvh - 40px);overflow:auto}
+.menu-sheet h2{font-family:var(--display);text-transform:uppercase}
+.entry-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--border);border-radius:12px;background:#101c24}
+.entry-tabs button{min-height:44px;border:0;border-radius:9px;background:transparent;color:#c9e3e7;font-weight:800;letter-spacing:.02em}
+.entry-tabs button.selected{background:#203945;color:#a6f4fa;box-shadow:inset 0 0 0 1px #49d7e5}
+.room-chip{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:0 10px;min-height:44px;border:1px solid #315865;border-radius:9px;background:#142932;font-family:var(--mono);font-size:12px}
+.room-chip b{color:#8cff6a;letter-spacing:.06em}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:#8cff6a;box-shadow:0 0 6px #8cff6a99;flex-shrink:0}
+.room-chip.sync-wait .sync-dot{background:#f1c77a;box-shadow:0 0 6px #f1c77a99}
+.room-chip .sync-indicator{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.room-chip.sync-wait .sync-indicator{position:static;width:auto;height:auto;clip:auto;color:#f1c77a}
+.lobbyhead>div:first-child{display:grid;gap:2px;min-width:0}
+.lobby-head-side{display:grid;gap:6px;justify-items:end}
+.share-button{color:#a6f4fa;background:#203945;border:1px solid #315865;padding:8px 10px;min-height:40px;font-family:var(--mono);font-size:12px;white-space:nowrap}
+.settings-summary{padding:12px 15px}
+.settings-summary>summary{font-weight:700;color:#c9e3e7;min-height:28px}
+.clue-count{margin:0;text-align:center;color:var(--muted);font-size:12px}
+.clue-count b{color:#a6f4fa}
+.result-summary{min-height:0;gap:6px;padding:18px 12px}
+.result-summary h1{margin:0}
+.result-imposters{font-size:16px!important}
+.result-imposters b{color:#ff9aaa}
+.result-personal{font-size:15px!important}
+.result-personal.positive b{color:#8cff6a}
+.result-actions{display:grid;gap:8px}
+.result-details>summary{font-family:var(--display);font-size:20px;font-weight:800;color:#eaf7f8;min-height:32px}
+.result-details[open]>summary{margin-bottom:6px}
+.settings-summary>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.settings-on{font-weight:400;color:var(--muted);font-size:12px}
+.settings-summary,.result-details{display:block}
+.settings-summary>summary,.result-details>summary{list-style:none;cursor:pointer}
+.settings-summary>summary::-webkit-details-marker,.result-details>summary::-webkit-details-marker{display:none}
+.settings-summary>summary::before,.result-details>summary::before{content:"▸";color:var(--accent);margin-right:2px}
+.settings-summary[open]>summary::before,.result-details[open]>summary::before{content:"▾"}
+.settings-summary[open]>summary,.result-details[open]>summary{margin-bottom:10px}
+.settings-summary>:not(summary),.result-details>:not(summary){margin-top:8px}
