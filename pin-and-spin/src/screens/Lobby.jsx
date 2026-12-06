@@ -15,8 +15,7 @@ export function Lobby({ game, busy, act, pairTv, signedIn, onCopy, onShare, onRe
   const me = activePlayers.find((player) => player.id === game.me);
   const leaders = winLeaders(game.players);
   const host = game.hostId === game.me;
-  const minPlayers = game.mode === 'relay' ? 4 : 2;
-  const allReady = activePlayers.length >= minPlayers && activePlayers.every((player) => player.ready);
+  const allReady = activePlayers.length >= 2 && activePlayers.every((player) => player.ready);
   const readyCount = activePlayers.filter((player) => player.ready).length;
   const [tvOpen, setTvOpen] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -69,7 +68,7 @@ export function Lobby({ game, busy, act, pairTv, signedIn, onCopy, onShare, onRe
         aria-valuemax={activePlayers.length} aria-valuenow={readyCount}>
         <span style={{ width: `${activePlayers.length ? readyCount / activePlayers.length * 100 : 0}%` }} />
       </div>
-      <p className="lobby-help">{game.mode === 'relay' && activePlayers.length < 4 ? 'Invite at least four players total. Teams are assigned by join order.' : activePlayers.length < 2
+      <p className="lobby-help">{activePlayers.length < 2
         ? 'Invite at least one friend with your room code to start.'
         : allReady ? 'Everybody is ready. Time to crack the code!' : 'Wait for everybody to mark themselves ready.'}</p>
       {!host && <button className="outline-btn full" disabled={busy}

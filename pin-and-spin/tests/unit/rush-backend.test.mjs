@@ -12,7 +12,10 @@ test('Rush seals five guesses, reveals each minute, and finishes at five minutes
  for(let attempt=1;attempt<=5;attempt++) s=await g.api('guess',room.code,a.token,{attempt,puzzle:1,colors:[0,1,2,3]});
  assert.equal(s.status,'playing');
  assert.equal(s.guesses.length,5);
- assert.ok(s.guesses.every(x=>!x.revealed && x.pins===null));
+ assert.ok(s.guesses.every(x=>!x.revealed && x.pins===4 && x.spins===0));
+ const opponent=await g.api('state',room.code,b.token);
+ assert.deepEqual(opponent.guesses,[]);
+ assert.equal(opponent.players.find(p=>p.id===a.id).submittedCount,5);
  s=await g.api('guess',room.code,a.token,{attempt:6,puzzle:1,colors:[0,1,2,3]});
  assert.equal(s.guesses.length,5);
  let tv=await g.api('display',room.code,room.display);
