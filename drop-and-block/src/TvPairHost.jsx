@@ -1,15 +1,17 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {db,readGuestSession} from './supabase.js';
 
 export function TvPairHost({room}){
  const [code,setCode]=useState('');
  const [busy,setBusy]=useState(false);
+ const pending=useRef(false);
  const [paired,setPaired]=useState(false);
  const [error,setError]=useState('');
  useEffect(()=>{setCode('');setPaired(false);setError('');},[room?.code]);
  const connect=async e=>{
   e.preventDefault();
-  if(busy||code.length!==4||!room)return;
+  if(pending.current||code.length!==4||!room)return;
+  pending.current=true;
   setBusy(true);setError('');setPaired(false);
   try{
    const {data:{session},error:authError}=await db.auth.getSession();
@@ -21,14 +23,14 @@ export function TvPairHost({room}){
    if(data?.error||!data?.paired)throw Error(data?.error||'Could not connect TV');
    setPaired(true);
   }catch(err){setError(err?.message||'Could not connect TV.');}
-  finally{setBusy(false);}
+  finally{pending.current=false;setBusy(false);}
  };
  const apkUrl='https://playvolt-drop-and-block.pages.dev/tv.apk';
  return <div className="tv-pair-host">
   {room&&<section className="tv-connect-guide" aria-label="Show on TV">
    <form className="tv-phone-pair" onSubmit={connect}>
     <label htmlFor="drop-block-tv-code">Enter the 4-letter code shown on your TV.</label>
-    <input id="drop-block-tv-code" value={code} maxLength={4} placeholder="ABCD" autoCapitalize="characters" autoComplete="off" spellCheck={false} required
+    <input id="drop-block-tv-code" value={code} disabled={busy} maxLength={4} placeholder="ABCD" autoCapitalize="characters" autoComplete="off" spellCheck={false} required
      onChange={e=>{setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4));setPaired(false);setError('');}}/>
     <button className="btn primary" type="submit" disabled={busy||code.length!==4}>{busy?'Connecting…':'Connect TV'}</button>
    </form>
