@@ -2,7 +2,8 @@ import React from 'react';
 
 // Pin (green) and Spin (white) dots. Counts only — dots never map to particular slots.
 export function Feedback({ guess, slots = 4, shape = 'round' }) {
-  if (guess && !guess.revealed) return <span className="pending">SEALED</span>;
+  // Rush may include private scores while the row stays sealed on shared boards.
+  if (guess && !guess.revealed && (guess.pins == null || guess.spins == null)) return <span className="pending">SEALED</span>;
   if (guess && !guess.colors) return <span className="pending">MISSED</span>;
   const pins = guess?.pins || 0, spins = guess?.spins || 0;
   const n = guess?.colors?.length || slots; // one dot per ball

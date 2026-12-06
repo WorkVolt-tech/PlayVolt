@@ -3,12 +3,10 @@ import assert from 'node:assert/strict';
 import { freshDb, game, rejects } from './db.mjs';
 import { canSubmitGuess } from '../../src/game/selectors.js';
 
-test('Relay needs four players and assigns two balanced teams with separate secrets and rotating turns', async t => {
+test('Relay assigns two balanced teams with separate secrets and rotating turns', async t => {
   const db = await freshDb();
   t.after(() => db.close());
   const client = game(db);
-  const small = await client.room('relay', 3);
-  await rejects(client.api('start', small.code, small.players[0].token), /four players/);
   const { code, players, display } = await client.room('relay', 5);
   const call = (action, player, data) => client.api(action, code, players[player].token, data);
   let view = await call('start', 0);
@@ -55,4 +53,26 @@ test('Relay needs four players and assigns two balanced teams with separate secr
   const lobby = await call('replay',0);
   assert.equal(lobby.status,'lobby');
   assert.deepEqual(lobby.teams,[]);
+});
+
+
+test('Relay supports 1v1 and 2v1, with a solo teammate keeping their turn', async t => {
+  const db = await freshDb();
+  t.after(() => db.close());
+  const client = game(db);
+  const solo = await client.room('relay', 1);
+  await rejects(client.api('start', solo.code, solo.players[0].token), /two players/);
+
+  for (const count of [2,3]) {
+    const {code, players} = await client.room('relay', count);
+    const view = await client.api('start', code, players[0].token);
+    assert.deepEqual(view.teams.map(team => team.members.length), [count-1,1]);
+    const gold = players[1];
+    const guess = await client.api('guess', code, gold.token, {
+      puzzle: view.puzzle, stage: 1, attempt: 1, colors: [0,0,0,0],
+    });
+    assert.equal(guess.guesses.length, 1);
+    assert.equal(guess.turnId, gold.id);
+    for (const player of players) await client.api('leave', code, player.token);
+  }
 });

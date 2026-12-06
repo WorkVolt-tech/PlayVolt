@@ -331,7 +331,7 @@ Board customization shows a Selected badge on the current style and color. The s
 
 Friends: add players by their shared PlayVolt username (profile nickname). The Friends screen shows your own username and accepts a friend’s username without a friend code. Existing shared friend links still work through a separate invitation button. Uses the existing `friend_request_by_nickname` RPC; no database changes.
 
-Rush uses five minutes and five guesses. Row 1 reveals at minute 1, through row 5 at minute 5. Players can submit ahead while clues remain sealed. Start a new match after deploying migration 021.
+Rush uses five minutes and five guesses. Row 1 reveals at minute 1, through row 5 at minute 5. Players see their own feedback immediately and can submit ahead. Other players and the TV see rows at their scheduled reveal. The first perfect guess wins immediately and reveals the final boards. If nobody solves the code, the timer ends the match with no winner.
 
 
 ## Code Rally (preview)
@@ -352,11 +352,11 @@ extends the private solo game records; the Edge Function accepts six-ball solo g
 Multiplayer remains Classic 4 guesses and Code Rally 6 guesses.
 
 ### Rally Relay
-Create a Rally Relay room with 4–10 players and choose **Show on TV** to pair a display.
+Create a Rally Relay room with 2–10 players and choose **Show on TV** to pair a display.
 The lobby splits players into Team Blue and Team Gold in join order. Each team has
 its own code of the same length, so the TV can show both sets of clues during play.
 Teams get six guesses and three minutes for each stage (4, 4, 5 and 6 balls).
-Team members take turns submitting, with turn order carrying across stages.
+Team members take turns submitting, with turn order carrying across stages. A solo teammate submits every guess for their team.
 First to finish wins. If both runs end early, Rally's usual tiebreakers apply.
 Migration 025 adds team rosters and uses the existing Rally scoring and timers.
 ### Duel
