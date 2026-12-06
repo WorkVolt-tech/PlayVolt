@@ -331,7 +331,7 @@ Board customization shows a Selected badge on the current style and color. The s
 
 Friends: add players by their shared PlayVolt username (profile nickname). The Friends screen shows your own username and accepts a friend’s username without a friend code. Existing shared friend links still work through a separate invitation button. Uses the existing `friend_request_by_nickname` RPC; no database changes.
 
-Rush uses five minutes and five guesses. Row 1 reveals at minute 1, through row 5 at minute 5. Players see their own feedback immediately and can submit ahead. Other players and the TV see rows at their scheduled reveal.
+Rush uses five minutes and five guesses. Row 1 reveals at minute 1, through row 5 at minute 5. Players see their own feedback immediately and can submit ahead. Other players and the TV see rows at their scheduled reveal. The first perfect guess wins immediately and reveals the final boards. If nobody solves the code, the timer ends the match with no winner.
 
 
 ## Code Rally (preview)

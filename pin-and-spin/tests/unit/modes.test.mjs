@@ -257,17 +257,16 @@ describe('Rush', () => {
     for (let i=1;i<=6;i++) await guess(room,a,WRONG,i);
     const mine = await state(room,a);
     assert.equal(mine.guesses.length,5);
-    assert.ok(mine.guesses.every(x=>!x.revealed && x.pins===null));
+    assert.ok(mine.guesses.every(x=>!x.revealed && x.pins===0 && x.spins===0));
     assert.equal((await state(room,b)).guesses.length,0);
   });
-  test('first correct wins at the five-minute deadline and later submissions are accepted', async () => {
+  test('first correct wins immediately and later submissions cannot change the winner', async () => {
     const room = await started('rush');
     const [a,b] = room.players;
     assert.ok(new Date(room.state.deadline)-new Date(room.state.serverTime)>299000);
-    await guess(room,b,SECRET,1);
-    assert.equal((await guess(room,a,SECRET,1)).status,'playing');
-    await g.expireDeadline(room.code);
-    const end=await state(room,a);
+    const end=await guess(room,b,SECRET,1);
+    const later=await guess(room,a,SECRET,1);
+    assert.deepEqual(later.winners,[b.id]);
     assert.deepEqual(end.winners,[b.id]);
     assert.equal(end.status,'finished');
   });
@@ -379,9 +378,7 @@ describe('host controls and presence', () => {
     const [host, b] = room.players;
     const s = await kick(room, host, b);
     assert.equal(s.status, 'playing');
-    assert.equal((await guess(room, host, SECRET, 1)).status, 'playing');
-    await g.expireDeadline(room.code);
-    assert.equal((await state(room, host)).status, 'finished');
+    assert.equal((await guess(room, host, SECRET, 1)).status, 'finished');
   });
 
   test('players silent for 45 seconds show as away; any request clears it', async () => {
@@ -587,10 +584,8 @@ describe('longer codes for big groups (migration 017)', () => {
     await g.setSecret(room.code, [0, 1, 2, 3, 4, 5]);
     const near = await guess(room, room.players[1], [0, 1, 2, 3, 4, 7], 1);
     assert.equal(near.status, 'playing');
-    assert.deepEqual([near.guesses[0].pins, near.guesses[0].spins], [null, null]);
-    await guess(room, room.players[2], [0, 1, 2, 3, 4, 5], 1);
-    await g.expireDeadline(room.code);
-    const s = await state(room, room.players[2]);
+    assert.deepEqual([near.guesses[0].pins, near.guesses[0].spins], [5, 0]);
+    const s = await guess(room, room.players[2], [0, 1, 2, 3, 4, 5], 1);
     assert.equal(s.status, 'finished');
     assert.deepEqual(s.winners, [room.players[2].id]);
   });
