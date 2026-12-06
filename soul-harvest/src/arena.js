@@ -5,6 +5,14 @@ import armor from './armor.json';
 export function startArena(){
 const V=(x,y)=>({x,y}), add=(a,b)=>V(a.x+b.x,a.y+b.y), sub=(a,b)=>V(a.x-b.x,a.y-b.y), mul=(a,s)=>V(a.x*s,a.y*s), len=a=>Math.hypot(a.x,a.y), rot=(a,t)=>V(a.x*Math.cos(t)-a.y*Math.sin(t),a.x*Math.sin(t)+a.y*Math.cos(t)), polar=(r,t)=>V(r*Math.cos(t),r*Math.sin(t)), angle=a=>Math.atan2(a.y,a.x), vec=a=>V(...a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), mix=(a,b,t)=>a+(b-a)*t;
 function solveIK(a,target,l1,l2,bend=1){let d=sub(target,a),r=Math.max(.001,len(d)),reach=clamp(r,Math.abs(l1-l2)+.01,l1+l2-.01),theta=angle(d),alpha=Math.acos(clamp((l1*l1+reach*reach-l2*l2)/(2*l1*reach),-1,1));return [add(a,polar(l1,theta+bend*alpha)),add(a,polar(reach,theta))]}
+// Match a planted foot's local backward velocity to the actor's forward travel.
+// Right foot contacts at phase 0; swing (lifted foot) travels forward in the second half.
+const runCycles={sword:{period:480,speed:230},scythe:{period:500,speed:205},dual:{period:440,speed:255}};
+function runningFoot(weapon,u,near){
+ const {period,speed}=runCycles[weapon],stride=speed*(period/1000)/(2*.72),p=((u+(near?0:.5))%1+1)%1;
+ if(p<.5)return V(stride*(.5-2*p),0);
+ const t=(p-.5)*2,e=t*t*(3-2*t);return V(stride*(e-.5),Math.sin(Math.PI*t)*23);
+}
 // Shape-preserving cubic interpolation for fluid, non-overshooting attack poses.
 function swingSample(keys,u){
  let i=keys.findIndex((k,j)=>j>0&&u<=k[0]);if(i<1)i=keys.length-1;
@@ -20,14 +28,14 @@ function swingArm(shoulder,grip,bend){
 }
 // Right-facing local coordinates. Far limb = left, near limb = right. Flip the whole rig for left-facing.
 function pose(rig,{gender='male',weapon='sword',motion='idle',time=0,facing=1}={}){
- const g=rig.profiles[gender],run=motion==='run',swing=motion==='swing',jump=motion==='jump',guard=motion==='guard',c=time*2*Math.PI/0.72,ph=(time%0.85)/0.85;
+ const g=rig.profiles[gender],run=motion==='run',swing=motion==='swing',jump=motion==='jump',guard=motion==='guard',c=time*2*Math.PI/(run?runCycles[weapon].period/1000:.72),ph=(time%0.85)/0.85;
  const k=swing?Math.sin(ph*Math.PI):0, jumpH=jump?Math.sin(Math.PI*(time%1.1)/1.1)*72:0;
- const bob=run?Math.abs(Math.sin(c))*4:Math.sin(time*5)*1.2;
- const root=V(swing?8*k:0,-94-bob-jumpH+(guard?4:0)); const lean=run?.22:swing?.12+.18*k:guard?-.08:.06;
+ const bob=run?-3+Math.abs(Math.sin(c))*4:Math.sin(time*5)*1.2;
+ const root=V(swing?8*k:0,-94-bob-jumpH+(guard?4:0)); const lean=run?.34:swing?.12+.18*k:guard?-.08:.06;
  const neck=add(root,rot(V(0,-64),lean));const hips=add(root,V(0,3));
  let grip=add(neck,weapon==='sword'?V(17,48):V(43,44)),aim=weapon==='sword'?-1.02:-.42;
  if(weapon==='scythe'){grip=add(neck,V(33,43));aim=-1.05}if(weapon==='dual'){grip=add(neck,V(43,41));aim=-.45}
- if(run){grip=add(neck,V(35+Math.sin(c)*9,48));aim=.35+Math.sin(c)*.18}
+ if(run){grip=add(neck,V(5+Math.sin(c)*7,49));aim=-2.65+Math.sin(c)*.13}
  if(jump){grip=add(neck,V(43,28));aim=-.9}
  if(guard){grip=add(neck,V(32,32));aim=-1.35}
  if(swing){const keys=[[0,34,45,-.42],[.22,0,23,-2.65],[.48,59,20,-.25],[.68,50,48,1.15],[1,43,44,-.42]];let i=keys.findIndex((v,i)=>i>0&&ph<=v[0]);if(i<1)i=keys.length-1;let a=keys[i-1],b=keys[i],t=(ph-a[0])/(b[0]-a[0]);grip=add(neck,V(mix(a[1],b[1],t),mix(a[2],b[2],t)));aim=mix(a[3],b[3],t)}
@@ -36,7 +44,7 @@ function pose(rig,{gender='male',weapon='sword',motion='idle',time=0,facing=1}={
  const reachable=(a,b,max)=>{let d=sub(b,a);return len(d)>max?add(a,mul(d,max/len(d))):b};
  grip=reachable(sh('right'),grip,62);let other=add(neck,V(-17,51));
  const wm=(key,grip,dir,scale)=>({key,grip,rotation:dir-rig.weaponMetadata[key].nativeAimAngleDeg*Math.PI/180,scale});
- let main=wm(weapon==='dual'?'dual_blade_right':weapon,grip,aim,weapon==='scythe'?.68:.64);
+ let main=wm(weapon==='dual'?'dual_blade_right':weapon,grip,aim,weapon==='scythe'?1.02:weapon==='sword'?.83:.64);
  if(weapon==='scythe'){let md=rig.sprites.scythe.anchors,delta=rot(mul(sub(vec(md.secondary),vec(md.primary)),main.scale),main.rotation); // constrain both grips together if the far arm would overextend
   for(let i=0;i<4;i++){other=add(grip,delta);let corrected=reachable(sh('left'),other,61);grip=reachable(sh('right'),add(grip,sub(corrected,other)),62)}main.grip=grip;other=add(grip,delta)}
  if(weapon==='dual'){other=reachable(sh('left'),add(neck,V(-22+(run?Math.sin(c)*-13:0),42)),61);weapons.push(wm('dual_blade_left',other,2.45-(swing?k*.7:0),.58))}
@@ -44,7 +52,7 @@ function pose(rig,{gender='male',weapon='sword',motion='idle',time=0,facing=1}={
  for(let side of ['left','right']){let near=side==='right',sign=near?1:-1;let shoulder=sh(side),hip=add(hips,V(sign*7,near?1:-2));let a=near?grip:other;
   // Hand axis follows forearm; solve toward wrist, then draw hand to exact grip.
   let wristTarget=add(a,V(-7,4));let [elbow,wrist]=solveIK(shoulder,wristTarget,30,31,near?1:-1);arms[side]={shoulder,elbow,wrist,grip:a};
-  let fx=sign*22,fy=-17-jumpH;if(run){let q=c+(near?0:Math.PI);fx=Math.cos(q)*32;fy=-17-Math.max(0,Math.sin(q))*24}if(jump){fx=sign*20+10;fy=-17-jumpH-15-(near?9:0)}if(swing)fx+=near?10*k:-5*k;
+  let fx=sign*22,fy=-17-jumpH;if(run){const foot=runningFoot(weapon,time*1000/runCycles[weapon].period,near);fx=foot.x;fy=-17-foot.y}if(jump){fx=sign*20+10;fy=-17-jumpH-15-(near?9:0)}if(swing)fx+=near?10*k:-5*k;
   let [knee,ankle]=solveIK(hip,V(fx,fy),46,40,-1);legs[side]={hip,knee,ankle};
  }
  return {gender,root,neck,hips,lean,legs,arms,weapons,facing:facing===-1?-1:1,motion,time};
@@ -64,12 +72,12 @@ const N=[0,0,0,.06,17,48,-1.02,22,-22,0,0];
 const K=(t,x,y,l,gx,gy,a,n,f,nl=0,fl=0)=>[t,x,y,l,gx,gy,a,n,f,nl,fl];
 const end=[1,...N.slice(1)];
 const moves={
- idle:{label:'Idle',duration:1000,loop:true}, run:{label:'Run',duration:720,loop:true}, jump:{label:'Jump',duration:1100,loop:false},
+ idle:{label:'Idle',duration:1000,loop:true}, run:{label:'Run',duration:480,loop:true}, jump:{label:'Jump',duration:1100,loop:false},
  fall:{label:'Fall',duration:400,loop:true,keys:[K(0,0,0,.12,35,27,-.95,19,-15,0,10),K(1,0,0,.12,35,27,-.95,19,-15,0,10)]},
  land:{label:'Landing',duration:220,keys:[N,K(.25,0,15,.22,39,47,-.22,27,-24),end]},
  dash:{label:'Dash',duration:320,keys:[N,K(.22,13,6,.42,5,53,2.7,25,-38),K(.65,29,5,.40,4,47,2.7,48,-2,6,15),end]},
- attack1:{label:'Combo 1 · Sweeping slash',duration:420,active:[120,225],chain:[230,370],damage:18,knockback:12,swing:true,keys:[N,K(.12,-7,2,-.16,0,30,-1.8,22,-22),K(.27,-13,3,-.29,-21,10,-2.8,22,-22),K(.33,-8,1,-.16,-4,4,-2.40,22,-22),K(.42,7,-1,.12,36,12,-1.12,30,-22,4),K(.49,15,3,.31,47,30,-.02,34,-22),K(.56,22,10,.43,28,58,1.22,34,-22),K(.68,20,12,.40,0,62,1.88,34,-22),K(.80,13,6,.23,0,54,1.5,30,-22),K(.91,5,2,.1,13,48,.02,24,-22),end]},
- attack2:{label:'Combo 2 · Cross-body slash',duration:460,active:[130,265],chain:[275,410],damage:23,knockback:18,swing:true,keys:[N,K(.13,-6,5,-.12,-10,50,-1.9,22,-22),K(.26,-12,4,-.28,-23,16,-2.75,22,-22),K(.36,2,0,.08,15,4,-1.9,27,-22,4),K(.46,13,2,.3,44,24,-.42,36,-22),K(.57,24,10,.43,24,56,1.15,36,-22),K(.68,23,12,.4,-4,61,1.95,36,-22),K(.82,12,5,.2,3,55,1.2,31,-22),K(.93,4,1,.09,14,49,-.55,24,-22),end]},
+ attack1:{label:'Combo 1 · Arcade cleave',duration:420,active:[120,225],chain:[230,370],damage:18,knockback:12,swing:true,keys:[N,K(.10,-7,4,-.20,-4,25,-1.9,22,-22),K(.24,-13,5,-.38,-28,0,-2.95,22,-22),K(.32,-8,2,-.23,-15,-2,-2.65,23,-22),K(.40,5,-2,.15,28,0,-1.48,30,-22,5),K(.46,15,1,.36,45,18,-.18,37,-22),K(.51,25,8,.50,29,35,.80,40,-22),K(.58,27,12,.54,7,34,2.28,40,-22),K(.69,22,11,.44,-8,42,2.55,40,-22),K(.81,12,5,.24,0,48,1.95,32,-22),K(.92,3,1,.09,13,48,-.4,24,-22),end]},
+ attack2:{label:'Combo 2 · Return cleave',duration:460,active:[130,265],chain:[275,410],damage:23,knockback:18,swing:true,keys:[N,K(.12,-8,4,-.22,-5,28,-1.95,22,-22),K(.25,-13,5,-.37,-26,-4,-2.92,22,-22),K(.32,-8,2,-.24,-17,0,-2.62,23,-22),K(.41,7,-1,.14,29,2,-1.45,32,-22,4),K(.47,16,1,.36,45,20,-.2,38,-22),K(.52,25,8,.50,28,35,.85,42,-22),K(.58,27,12,.54,5,34,2.27,42,-22),K(.70,20,10,.40,-9,41,2.55,42,-22),K(.82,11,5,.22,1,47,1.6,33,-22),K(.94,3,1,.08,14,48,-.55,24,-22),end]},
  attack3:{label:'Combo 3 · Finishing thrust',duration:610,active:[230,350],damage:36,knockback:44,keys:[N,K(.25,-10,8,-.19,-9,38,0,14,-33),K(.38,4,5,.23,42,41,-.05,27,-26),K(.51,24,5,.48,61,39,.02,44,-20),K(.65,23,4,.41,59,40,.02,44,-20),K(.85,7,0,.1,43,44,-.2,30,-20),end]},
  aerial:{label:'Aerial · Falling slash',duration:570,active:[170,345],damage:27,knockback:26,air:true,keys:[N,K(.24,-3,-3,-.17,8,7,-2.4,22,-18,16,25),K(.42,9,3,.24,54,22,-.35,25,-10,22,12),K(.60,12,5,.32,47,58,1.35,26,-13,5,17),K(.82,0,8,.14,40,45,.4,23,-22),end]},
  dash_attack:{label:'Dash attack · Piercing lunge',duration:510,active:[155,290],damage:30,knockback:32,keys:[N,K(.23,-4,9,.32,1,43,2.8,12,-34),K(.36,20,7,.52,48,39,-.12,42,-13,3,15),K(.54,44,4,.42,61,39,-.05,60,9),K(.77,40,5,.24,52,42,.1,62,14),end]},
@@ -90,7 +98,7 @@ function swordPose(rig,{gender='male',move='idle',elapsed=0,facing=1}={}){
  for(const side of ['left','right']){const near=side==='right',shoulder=add(neck,rot(V(near?3+twist:-11-twist*.65,near?19:16),lean)),hip=add(hips,V(near?7:-7,near?1:-2));
  const grip=cap(shoulder,add(neck,near?V(gx,gy):m.swing?V(-17-twist*1.1,51-Math.abs(twist)*.7):V(-17-lean*15,51)),58);const [elbow,wrist]=solveIK(shoulder,add(grip,V(-6,4)),30,31,near?1:-1);arms[side]=m.swing?swingArm(shoulder,grip,near?1:-1):{shoulder,elbow,wrist,grip};
  const [knee,ankle]=solveIK(hip,V(near?n:f,-17-air-(near?nl:fl)),46,40,-1);legs[side]={hip,knee,ankle};}
- const w={key:'sword',grip:arms.right.grip,rotation:aim-rig.weaponMetadata.sword.nativeAimAngleDeg*Math.PI/180,scale:.64};
+ const w={key:'sword',grip:arms.right.grip,rotation:aim-rig.weaponMetadata.sword.nativeAimAngleDeg*Math.PI/180,scale:.83};
  const p={gender,root,neck,hips,lean,twist,legs,arms,weapons:[w],facing:facing===-1?-1:1,motion:move,time:t/1000};
  if(m.fall){const k=sample(m.fall.map((v,i)=>[i/3,v]),u)[1],a=-1.40*k, center=root, shift=V(-24*k,76*k);const tr=q=>add(add(center,rot(sub(q,center),a)),shift);for(const side of ['left','right']){for(const j of Object.keys(arms[side]))arms[side][j]=tr(arms[side][j]);for(const j of Object.keys(legs[side]))legs[side][j]=tr(legs[side][j]);}p.root=tr(root);p.neck=tr(neck);p.hips=tr(hips);p.lean+=a;w.grip=arms.right.grip;w.rotation+=a;}
  return p;
@@ -109,13 +117,13 @@ const K=(t,x,y,l,gx,gy,a,n,f,nl=0,fl=0)=>[t,x,y,l,gx,gy,a,n,f,nl,fl];
 const N=K(0,0,0,.08,27,49,-1.05,22,-23),E=K(1,...N.slice(1));
 const moves={
  idle:{label:'Idle · Reaper stance',duration:1200,loop:true,keys:[N,K(.5,0,-2,.05,26,47,-1.1,22,-23),E]},
- run:{label:'Run · Trailing scythe',duration:780,loop:true,keys:[K(0,0,0,.24,16,52,2.6,34,-31),K(.25,0,-4,.24,20,48,2.55,0,0,22,0),K(.5,0,0,.24,16,52,2.6,-31,34),K(.75,0,-4,.24,20,48,2.55,0,0,0,22),K(1,0,0,.24,16,52,2.6,34,-31)]},
+ run:{label:'Run · Trailing scythe',duration:500,loop:true,keys:[K(0,0,0,.24,16,52,2.6,34,-31),K(.25,0,-4,.24,20,48,2.55,0,0,22,0),K(.5,0,0,.24,16,52,2.6,-31,34),K(.75,0,-4,.24,20,48,2.55,0,0,0,22),K(1,0,0,.24,16,52,2.6,34,-31)]},
  jump:{label:'Jump',duration:1100,airHeight:78,keys:[N,K(.2,0,0,.17,22,36,-1.6,22,-12,16,25),K(.7,0,0,.12,25,39,-1.1,20,-10,12,18),E]},
  fall:{label:'Fall',duration:400,loop:true,keys:[K(0,0,0,.12,22,37,-1.4,20,-17,10,18),K(1,0,0,.12,22,37,-1.4,20,-17,10,18)]},
  land:{label:'Landing',duration:250,keys:[N,K(.3,0,17,.26,29,48,-.7,29,-28),E]},
  dash:{label:'Dash',duration:380,keys:[N,K(.2,12,5,.36,9,51,2.6,30,-34),K(.65,36,5,.4,10,48,2.6,52,-3,5,12),E]},
- attack1:{label:'Combo 1 · Heavy crescent',duration:570,active:[165,350],chain:[350,515],damage:24,knockback:18,swing:true,keys:[N,K(.14,-8,4,-.18,9,41,-1.88,22,-23),K(.26,-15,5,-.30,-13,24,-2.75,22,-23),K(.33,-11,3,-.20,-9,16,-2.48,22,-23),K(.43,2,1,.10,20,20,-1.1,29,-23,5),K(.51,13,4,.28,33,35,.02,38,-23),K(.61,24,11,.43,17,53,1.32,39,-23),K(.72,23,13,.40,-6,59,1.97,39,-23),K(.84,12,6,.21,6,54,1.15,33,-23),K(.94,3,1,.09,23,49,-.66,25,-23),E]},
- attack2:{label:'Combo 2 · Cross-body harvest',duration:640,active:[190,405],chain:[410,575],damage:29,knockback:24,swing:true,keys:[N,K(.14,-7,4,-.15,3,38,-1.8,22,-23),K(.27,-14,5,-.29,-17,17,-2.78,22,-23),K(.35,-7,1,-.12,-7,9,-2.25,25,-23,5),K(.45,8,2,.17,26,20,-.86,34,-23),K(.54,19,6,.32,38,36,.23,40,-23),K(.64,26,12,.43,16,55,1.45,40,-23),K(.75,23,13,.39,-10,59,2.0,40,-23),K(.86,11,6,.2,7,53,.97,32,-23),K(.95,3,1,.09,24,49,-.7,24,-23),E]},
+ attack1:{label:'Combo 1 · Reaper cleave',duration:570,active:[165,350],chain:[350,515],damage:24,knockback:18,swing:true,keys:[N,K(.13,-9,4,-.22,3,32,-1.93,22,-23),K(.26,-16,6,-.36,-22,11,-2.88,22,-23),K(.33,-12,3,-.26,-16,9,-2.65,22,-23),K(.43,4,1,.12,19,12,-1.52,31,-23,4),K(.49,15,3,.32,34,25,-.22,38,-23),K(.55,24,8,.45,22,39,.92,41,-23),K(.63,28,12,.50,-2,40,2.15,41,-23),K(.74,23,13,.42,-12,46,2.45,41,-23),K(.86,10,5,.20,8,47,1.08,32,-23),K(.95,3,1,.09,23,49,-.75,25,-23),E]},
+ attack2:{label:'Combo 2 · Heavy harvest',duration:640,active:[190,405],chain:[410,575],damage:29,knockback:24,swing:true,keys:[N,K(.14,-8,4,-.22,3,31,-1.93,22,-23),K(.27,-16,5,-.36,-22,9,-2.91,22,-23),K(.35,-12,2,-.26,-16,9,-2.65,23,-23),K(.44,3,1,.12,20,13,-1.5,32,-23,4),K(.50,15,3,.32,35,26,-.22,39,-23),K(.56,25,9,.45,21,39,.95,42,-23),K(.64,28,13,.50,-4,41,2.17,42,-23),K(.75,22,13,.40,-13,46,2.45,42,-23),K(.87,10,5,.2,8,47,1.08,33,-23),K(.95,3,1,.09,24,49,-.75,25,-23),E]},
  attack3:{label:'Combo 3 · Reaping spin',duration:850,active:[240,615],damage:42,knockback:50,keys:[N,K(.22,-9,9,-.18,3,37,-2.65,16,-32),K(.3,0,4,.05,22,31,-1.85,26,-25),K(.47,14,2,.22,33,42,.1,40,-17),K(.63,19,7,.32,14,50,2.2,35,-19),K(.74,12,1,.13,16,31,3.9,29,-22),K(.9,3,0,.08,27,49,5.23,23,-23),K(1,...N.slice(1,6),Math.PI*2-1.05,...N.slice(7))]},
  aerial:{label:'Aerial · Descending reaper',duration:690,airHeight:65,active:[200,470],damage:34,knockback:34,keys:[N,K(.23,-5,0,-.15,5,14,-2.5,19,-15,16,22),K(.42,9,0,.2,34,25,-.5,24,-12,22,12),K(.62,15,7,.32,32,55,1.25,28,-15,5,14),E]},
  dash_attack:{label:'Dash attack · Scythe hook',duration:680,active:[190,410],damage:35,pull:36,keys:[N,K(.24,-4,7,.28,4,40,-2.4,13,-35),K(.4,21,4,.34,36,33,-.25,45,-13,3,12),K(.56,36,5,.3,31,47,.65,54,1),K(.78,28,8,.18,15,51,1.2,48,0),E]},
@@ -130,12 +138,12 @@ function scythePose(rig,{gender='male',move='idle',elapsed=0,facing=1}={}){
  const m=moves[move];if(!m)throw Error('Unknown scythe move '+move);const t=clamp(elapsed,0,m.duration),u=t/m.duration;
  const [,x,y,lean,gx,gy,aim,n,f,nl,fl]=(m.swing?swingSample:sample)(m.keys,u),air=(m.airHeight||0)*Math.sin(Math.PI*u),root=V(x,-94+y-air),neck=add(root,rot(V(0,-64),lean)),hips=add(root,V(0,3)),arms={},legs={},twist=m.swing?clamp(lean*40,-13,17):0;
  const shoulder=s=>add(neck,rot(V(s==='right'?3+twist:-11-twist*.65,s==='right'?19:16),lean));
- const md=rig.sprites.scythe.anchors,scale=.83,rotation=aim-rig.weaponMetadata.scythe.nativeAimAngleDeg*Math.PI/180,delta=rot(mul(sub(V(...md.secondary),V(...md.primary)),scale),rotation);
+ const md=rig.sprites.scythe.anchors,scale=1.02,rotation=aim-rig.weaponMetadata.scythe.nativeAimAngleDeg*Math.PI/180,delta=rot(mul(sub(V(...md.secondary),V(...md.primary)),scale),rotation);
  // Project primary grip into the intersection of both arms' reach discs; wrist offset reserves hand length.
  const offset=V(-6,4),a=m.swing?shoulder('right'):sub(shoulder('right'),offset),b=m.swing?sub(shoulder('left'),delta):sub(sub(shoulder('left'),delta),offset);let grip=add(neck,V(gx,gy));
  for(let i=0;i<20;i++){grip=cap(a,grip,58);grip=cap(b,grip,58)}
  const other=add(grip,delta);
- for(const side of ['left','right']){const near=side==='right',s=shoulder(side),hip=add(hips,V(near?7:-7,near?1:-2)),g=near?grip:other,[elbow,wrist]=solveIK(s,add(g,offset),30,31,near?1:-1),[knee,ankle]=solveIK(hip,V(near?n:f,-17-air-(near?nl:fl)),46,40,-1);arms[side]=m.swing?swingArm(s,g,near?1:-1):{shoulder:s,elbow,wrist,grip:g};legs[side]={hip,knee,ankle};}
+ for(const side of ['left','right']){const near=side==='right',s=shoulder(side),hip=add(hips,V(near?7:-7,near?1:-2)),g=near?grip:other,[elbow,wrist]=solveIK(s,add(g,offset),30,31,near?1:-1),[knee,ankle]=solveIK(hip,(move==='run'?(()=>{const q=runningFoot('scythe',u,near);return V(q.x,-17-q.y)})():V(near?n:f,-17-air-(near?nl:fl))),46,40,-1);arms[side]=m.swing?swingArm(s,g,near?1:-1):{shoulder:s,elbow,wrist,grip:g};legs[side]={hip,knee,ankle};}
  const w={key:'scythe',grip,rotation,scale},p={gender,root,neck,hips,lean,twist,legs,arms,weapons:[w],facing:facing===-1?-1:1,motion:move,time:t/1000};
  if(m.fall){const k=sample(m.fall.map((v,i)=>[i/3,v]),u)[1],a=-1.4*k,shift=V(-24*k,76*k),tr=q=>add(add(root,rot(sub(q,root),a)),shift);for(const s of ['left','right']){for(const j of Object.keys(arms[s]))arms[s][j]=tr(arms[s][j]);for(const j of Object.keys(legs[s]))legs[s][j]=tr(legs[s][j]);}p.root=tr(root);p.neck=tr(neck);p.hips=tr(hips);p.lean+=a;w.grip=arms.right.grip;w.rotation+=a;}
  return p;
@@ -158,7 +166,7 @@ const N=K(0,0,3,.16,37,43,-.4,-20,40,2.5),E=K(1,...N.slice(1));
 const A=(label,duration,active,damage,hand,keys,extra={})=>({label,duration,active,damage,hand,keys,...extra});
 const moves={
  idle:{label:'Idle · Twin guard',duration:900,loop:true,keys:[N,K(.5,0,1,.12,35,41,-.45,-19,38,2.45),E]},
- run:{label:'Run · Blade trail',duration:560,loop:true,keys:[K(0,0,3,.35,12,43,2.8,-20,39,2.8,35,-34),K(.25,0,-3,.32,25,39,2.6,-31,44,2.95,0,0,25,0),K(.5,0,3,.35,30,43,2.7,-10,39,2.7,-34,35),K(.75,0,-3,.32,25,39,2.6,-31,44,2.95,0,0,0,25),K(1,0,3,.35,12,43,2.8,-20,39,2.8,35,-34)]},
+ run:{label:'Run · Blade trail',duration:440,loop:true,keys:[K(0,0,3,.35,12,43,2.8,-20,39,2.8,35,-34),K(.25,0,-3,.32,25,39,2.6,-31,44,2.95,0,0,25,0),K(.5,0,3,.35,30,43,2.7,-10,39,2.7,-34,35),K(.75,0,-3,.32,25,39,2.6,-31,44,2.95,0,0,0,25),K(1,0,3,.35,12,43,2.8,-20,39,2.8,35,-34)]},
  jump:{label:'Jump · Twin tuck',duration:950,airHeight:88,keys:[N,K(.24,4,0,.20,29,23,-1.2,-21,28,-2.3,21,-16,24,18),K(.72,0,0,.14,34,30,-.7,-22,35,2.7,20,-17,16,22),E]},
  fall:{label:'Fall',duration:360,loop:true,keys:[K(0,0,0,.2,34,28,-.8,-23,30,-2.1,19,-18,9,15),K(1,0,0,.2,34,28,-.8,-23,30,-2.1,19,-18,9,15)]},
  land:{label:'Landing',duration:180,keys:[N,K(.3,0,19,.32,41,43,-.3,-30,40,2.8,29,-28),E]},
@@ -180,7 +188,7 @@ function cap(a,b,max){const d=sub(b,a);return len(d)>max?add(a,mul(d,max/len(d))
 function dualPose(rig,{gender='male',move='idle',elapsed=0,facing=1}={}){
  const m=moves[move];if(!m)throw Error('Unknown dual blade move '+move);const t=clamp(elapsed,0,m.duration),u=t/m.duration;
  const [,x,y,lean,rx,ry,ra,lx,ly,la,n,f,nl,fl]=sample(m.keys,u),air=(m.airHeight||0)*Math.sin(Math.PI*u),root=V(x,-94+y-air),neck=add(root,rot(V(0,-64),lean)),hips=add(root,V(0,3)),arms={},legs={},weapons=[];
- for(const side of ['left','right']){const near=side==='right',shoulder=add(neck,rot(V(near?3:-11,near?19:16),lean)),hip=add(hips,V(near?7:-7,near?1:-2)),aim=near?ra:la,offset=rot(V(-7,0),aim),desired=add(neck,near?V(rx,ry):V(lx,ly)),wt=cap(shoulder,add(desired,offset),60),[elbow,wrist]=solveIK(shoulder,wt,30,31,near?1:-1),grip=sub(wrist,offset),[knee,ankle]=solveIK(hip,V(near?n:f,-17-air-(near?nl:fl)),46,40,-1);arms[side]={shoulder,elbow,wrist,grip};legs[side]={hip,knee,ankle};const key='dual_blade_'+side;weapons.push({key,grip,rotation:aim-rig.weaponMetadata[key].nativeAimAngleDeg*Math.PI/180,scale:.68});}
+ for(const side of ['left','right']){const near=side==='right',shoulder=add(neck,rot(V(near?3:-11,near?19:16),lean)),hip=add(hips,V(near?7:-7,near?1:-2)),aim=near?ra:la,offset=rot(V(-7,0),aim),desired=add(neck,near?V(rx,ry):V(lx,ly)),wt=cap(shoulder,add(desired,offset),60),[elbow,wrist]=solveIK(shoulder,wt,30,31,near?1:-1),grip=sub(wrist,offset),[knee,ankle]=solveIK(hip,(move==='run'?(()=>{const q=runningFoot('dual',u,near);return V(q.x,-17-q.y)})():V(near?n:f,-17-air-(near?nl:fl))),46,40,-1);arms[side]={shoulder,elbow,wrist,grip};legs[side]={hip,knee,ankle};const key='dual_blade_'+side;weapons.push({key,grip,rotation:aim-rig.weaponMetadata[key].nativeAimAngleDeg*Math.PI/180,scale:.68});}
  const p={gender,root,neck,hips,lean,legs,arms,weapons,facing:facing===-1?-1:1,motion:move,time:t/1000};
  if(m.fall){const k=sample(m.fall.map((v,i)=>[i/3,v]),u)[1],a=-1.4*k,shift=V(-24*k,76*k),tr=q=>add(add(root,rot(sub(q,root),a)),shift);for(const s of ['left','right']){for(const j of Object.keys(arms[s]))arms[s][j]=tr(arms[s][j]);for(const j of Object.keys(legs[s]))legs[s][j]=tr(legs[s][j]);}p.root=tr(root);p.neck=tr(neck);p.hips=tr(hips);p.lean+=a;for(const w of weapons){w.grip=arms[w.key.endsWith('right')?'right':'left'].grip;w.rotation+=a;}}
  return p;
@@ -272,8 +280,8 @@ function swingRibbon(m,t){
  const md=rig.weaponMetadata[config.weapon],lo=Math.max(m.active[0],t-78),hi=Math.min(t,m.active[1]);if(hi<=lo)return;
  const pts=[];for(let i=0;i<=9;i++){const time=mix(lo,hi,i/9),p=engine().pose(rig,localOpts(time)),w=p.weapons[0],g=md.grips.primary,tip=md.aimReference,d=sub(tip,g);
  const at=q=>{const v=add(w.grip,rot(mul(d,w.scale*q),w.rotation));return V(v.x*p.facing,v.y);};
- pts.push([at(config.weapon==='scythe'?.79:.60),at(1.04)]);}
- ctx.save();const fade=1-clamp((t-m.active[1])/65,0,1);for(let i=1;i<pts.length;i++){ctx.globalAlpha=fade*(i/pts.length)**1.7*.42;ctx.fillStyle=config.weapon==='scythe'?'#b6e7ee':'#e8efff';ctx.beginPath();for(const [j,q] of [pts[i-1][0],pts[i-1][1],pts[i][1],pts[i][0]].entries())j?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);ctx.closePath();ctx.fill();}ctx.restore();
+ pts.push([at(config.weapon==='scythe'?.64:.48),at(1.08)]);}
+ ctx.save();const fade=1-clamp((t-m.active[1])/65,0,1);for(let i=1;i<pts.length;i++){ctx.globalAlpha=fade*(i/pts.length)**1.5*.75;ctx.fillStyle=config.weapon==='scythe'?'#d6fbff':'#f0f5ff';ctx.beginPath();for(const [j,q] of [pts[i-1][0],pts[i-1][1],pts[i][1],pts[i][0]].entries())j?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);ctx.closePath();ctx.fill();}ctx.restore();
 }
 function draw(){background();const p=player,m=motion();for(const e of enemies)enemyDraw(e);ctx.save();ctx.translate(p.x,p.y);ctx.fillStyle='#10132177';if(p.ground){ctx.beginPath();ctx.ellipse(0,0,26,5,0,0,7);ctx.fill();}ctx.translate(0,airOffset(m,p.t)*S);ctx.scale(S,S);if(p.inv>0&&Math.floor(p.inv*20)%2)ctx.globalAlpha=.65;let po=engine().pose(rig,localOpts(p.t));swingRibbon(m,p.t);render(ctx,rig,imgs,po,{debug});ctx.restore();if(hitboxes.length&&(debug||!m.swing)){ctx.lineCap='round';ctx.lineWidth=debug?3:5;ctx.strokeStyle=debug?'#ff8f76':'#b5c9f6a0';for(const c of hitboxes){ctx.beginPath();ctx.moveTo(c.a.x,c.a.y);ctx.lineTo(c.b.x,c.b.y);ctx.stroke();}ctx.lineCap='butt';}for(const f of particles){ctx.save();ctx.globalAlpha=Math.min(1,f.life*3);ctx.fillStyle=f.color;ctx.textAlign='center';ctx.font='bold 17px system-ui';ctx.shadowColor='#101322';ctx.shadowBlur=5;ctx.fillText(f.text,f.x,f.y);ctx.restore();}ctx.fillStyle='#101422c9';ctx.fillRect(12,11,245,59);ctx.fillStyle='#eee8ff';ctx.font='bold 12px system-ui';ctx.textAlign='left';ctx.fillText('SOULBEARER   •   LV 1',22,29);bar(22,37,224,13,p.hp/150,'#ca526a');ctx.fillStyle='#fff';ctx.font='11px system-ui';ctx.fillText(p.hp+' / 150 HP',30,47);ctx.fillStyle='#c9c5d9';ctx.fillText(config.weapon==='dual'?'Dual blades':config.weapon==='sword'?'Sword':'Scythe',22,62);ctx.textAlign='right';ctx.font='bold 15px system-ui';ctx.fillStyle='#e7d5ff';ctx.fillText('SOULS  '+kills+' / 3',W-20,28);ctx.font='12px system-ui';ctx.fillText('Hits '+hitCount,W-20,47);if(m.chain&&p.t>=m.chain[0]&&p.t<=m.chain[1]){ctx.textAlign='center';ctx.font='bold 13px system-ui';ctx.fillStyle='#ffda96';ctx.fillText(p.queue?'NEXT HIT QUEUED':'ATTACK AGAIN',p.x,p.y-150);}if(kills===3||p.hp<=0){ctx.fillStyle='#0b0d1cbc';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#ead7ff';ctx.font='bold 32px system-ui';ctx.fillText(kills===3?'ARENA CLEARED':'DEFEATED',W/2,H/2-5);ctx.font='16px system-ui';ctx.fillText('Reset to try another build',W/2,H/2+24);}if(noticeTime>0){ctx.fillStyle='#fff';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText(notice,W/2,25);}$('status').textContent=m.label+' · '+engine().phase(p.move,p.t)+(p.queue?' · Next combo queued':'')+'  |  '+(p.ground?'Grounded':'Airborne · '+p.jumps+'/2 jumps');}
 function frame(now){if(!last)last=now;acc+=Math.min(80,now-last);last=now;while(acc>=stepMs){tick(stepMs);acc-=stepMs;}draw();}
