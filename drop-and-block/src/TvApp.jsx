@@ -25,14 +25,18 @@ export function TvApp({link,onChangeRoom}) {
   // All state still comes through the bearer-token TV RPC, never the socket.
   useEffect(() => {
     if (!link) return undefined;
-    let active=true,live=false,lastAttempt=0;
+    let active=true,live=false,lastAttempt=0,controller=null;
     const refresh=async()=>{
+      if(!active)return;
       lastAttempt=Date.now();
+      const request=new AbortController();
+      controller=request;
+      const deadline=window.setTimeout(()=>request.abort(),6000);
       try{
         const started=performance.now();
         const {data,error:rpcError}=await db.rpc('drop_block_tv_state',{
           p_code:link.code,p_token:link.token
-        });
+        }).abortSignal(request.signal);
         if(rpcError)throw rpcError;
         if(active){
           const snapshot=stampRoom(data,started);
@@ -46,6 +50,9 @@ export function TvApp({link,onChangeRoom}) {
           if(/display link is unavailable or expired|invalid TV display link/i.test(message)){setGame(null);setLastUpdated(0);}
           setError(message);
         }
+      }finally{
+        window.clearTimeout(deadline);
+        if(controller===request)controller=null;
       }
     };
     const gate=createRefreshCoordinator(refresh,{delay:110});
@@ -65,7 +72,7 @@ export function TvApp({link,onChangeRoom}) {
     window.addEventListener('online',onFocus);
     gate.request();
     return ()=>{
-      active=false;stop();gate.dispose();window.clearInterval(timer);
+      active=false;controller?.abort();stop();gate.dispose();window.clearInterval(timer);
       window.removeEventListener('focus',onFocus);
       document.removeEventListener('visibilitychange',onFocus);
       window.removeEventListener('online',onFocus);
