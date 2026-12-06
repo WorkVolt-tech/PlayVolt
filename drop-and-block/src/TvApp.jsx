@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { db } from './supabase.js';
-import { GameArea } from './App.jsx';
+import {stampRoom} from './roomTiming.js';
+import { TvMatch } from './TvMatch.jsx';
+import {useArcadeSound,SoundToggle} from './ArcadeSounds.jsx';
 import { TvFit } from './TvFit.jsx';
-import { boardStanding } from './arcadeModes.js';
 import { VersionAlert } from './VersionAlert.jsx';
 import { readTvLink, buildJoinUrl } from './tvLink.js';
 import {AvatarBadge,ChipDisc} from './looks.jsx';
@@ -20,6 +21,7 @@ export function TvApp() {
   const [transport,setTransport] = useState('connecting');
   const [replay,setReplay]=useState(null);
   const [replayError,setReplayError]=useState('');
+  const sound=useArcadeSound();
 
   // The display is read-only: room broadcasts only invalidate the board.
   // All state still comes through the bearer-token TV RPC, never the socket.
@@ -29,17 +31,23 @@ export function TvApp() {
     const refresh=async()=>{
       lastAttempt=Date.now();
       try{
+        const started=performance.now();
         const {data,error:rpcError}=await db.rpc('drop_block_tv_state',{
           p_code:link.code,p_token:link.token
         });
         if(rpcError)throw rpcError;
         if(active){
-          setGame(current=>reconcileRoom(current,data));
+          const snapshot=stampRoom(data,started);
+          setGame(current=>reconcileRoom(current,snapshot));
           setError('');
           setLastUpdated(Date.now());
         }
       }catch(e){
-        if(active)setError(e.message||'Connection lost. Reconnecting…');
+        if(active){
+          const message=e.message||'Connection lost. Reconnecting…';
+          if(/display link is unavailable or expired|invalid TV display link/i.test(message)){setGame(null);setLastUpdated(0);}
+          setError(message);
+        }
       }
     };
     const gate=createRefreshCoordinator(refresh,{delay:110});
@@ -101,22 +109,25 @@ export function TvApp() {
   const lobby=game?.status==='lobby'&&!showReplay;
   const dimensions=showReplay&&replayReady?replay:game;
   const boardRatio=dimensions?.width&&dimensions?.height?dimensions.width/dimensions.height:7/6;
-  const scores=game&&!lobby?boardStanding(game):[];
-  return <div className={'tv-shell tv-one-screen'+(lobby?' tv-lobby':'')+(showReplay?' tv-show-replay':'')} style={{'--tv-board-max':(66*boardRatio)+'vh'}}>
+  // Departed players stay visible during a match (marked LEFT) but not in the lobby.
+  const tvPlayers=(game?.players||[]).filter(p=>!(lobby&&p.left));
+  const inMatch=!!game&&!lobby&&!showReplay&&game.status!=='cancelled';
+  return <div className={'tv-shell tv-one-screen'+(lobby?' tv-lobby':'')+(showReplay?' tv-show-replay':'')} style={{'--tv-board-max':'calc((100vh - 235px) * '+boardRatio.toFixed(3)+')'}}>
     <header className="tv-topbar">
       <span className="tv-logo">DROP <em>&</em> BLOCK <small>BY PLAYVOLT</small></span>
       <div className="tv-topbar-status">
         <span className={'tv-connection'+(error?' is-away':' is-live')} role="status">
-          {error?(!link?'◌ Link required':'◌ Reconnecting'):!lastUpdated?'◌ Connecting':transport==='live'?'● Instant updates':'◌ Auto-refresh'}
+          {error?(!link?'◌ Link required':/display link is unavailable or expired|invalid TV display link/i.test(error)?'◌ Room expired · Change room':'◌ Reconnecting'):!lastUpdated?'◌ Connecting':transport==='live'?'● Instant updates':'◌ Auto-refresh'}
         </span>
+        <SoundToggle enabled={sound.enabled} onToggle={sound.toggle}/>
         <a className="btn ghost tv-change-room" href="/?tv-connect=1">Change room</a>
       </div>
     </header>
     <main className="tv-layout">
       <section className="tv-stage">
-        <div className="tv-mode-label">{showReplay
+        {!inMatch&&<div className="tv-mode-label">{showReplay
            ? 'TV PARTY REPLAY · MATCH '+(game.tvReplay.matchNumber||1)
-           : game ? (modeNames[game.mode] || 'MULTIPLAYER') + ' · MATCH ' + (game.matchNumber || 1) : 'CONNECTING TO YOUR GAME'}</div>
+           : game ? (modeNames[game.mode] || 'MULTIPLAYER') + ' · MATCH ' + (game.matchNumber || 1) : 'CONNECTING TO YOUR GAME'}</div>}
         <TvFit>{game ? <>
           {showReplay
             ? replayReady
@@ -131,31 +142,33 @@ export function TvApp() {
                 <strong>CONNECT {game.winLength===3?3:4} {game.mode==='territory'?'TO SCORE':'TO WIN'}</strong>
                 <p>{game.players.filter(p=>!p.left).length} / {game.maxPlayers} players</p>
               </div>
-            : <GameArea game={game} readOnly onDrop={() => {}} busy boardTheme={game.hostBoardTheme}/>}
+            : <TvMatch game={game} soundEnabled={sound.enabled}/>}
           {replayError&&showReplay&&<div className="tv-error" role="status">{replayError}</div>}
-          {!showReplay&&game.status === 'lobby' && <div className="tv-waiting">{game.matchNumber > 1 ? 'Rematch lobby · Players getting ready' : 'Waiting for the host to start'} · {game.players.filter(p=>!p.left).length}/{game.maxPlayers} players</div>}
-          {game.status==='cancelled'&&game.endReason==='stalled_no_contest'&&
-            <div className="tv-waiting">No Contest · No winner or trophies awarded. The host may start a rematch.</div>}
+          {!showReplay&&game.status === 'lobby' && <div className="tv-waiting">{game.matchNumber > 1 ? 'Rematch lobby · Players getting ready' : 'Waiting for the host to start'}</div>}
         </> : <div className="tv-waiting">Waiting for your room's board…</div>}
         {error && <p className="tv-error" role="status">{error}</p>}</TvFit>
       </section>
-      <aside className="tv-sidebar"><TvFit>
-        <span className="tv-side-label">JOIN FROM YOUR PHONE</span>
-        <div className="tv-room-code">{link?.code || '------'}</div>
-        {game?.status==='cancelled'
-          ? <p>This room is not accepting moves or new players. {game.endReason==='stalled_no_contest'?'The host may start a rematch.':'The room is closed.'}</p>
-          : <p>Open Drop &amp; Block on your phone and enter this room code.</p>}
-        {joinUrl && <a className="tv-join-address" href={joinUrl}>{new URL(joinUrl).host}</a>}
-        <div className="tv-divider" />
-        <h2>{lobby?'PLAYERS':game?.mode==='territory'?'SCOREBOARD':'PLAYERS · MOMENTUM'}</h2>
-        {game?.players?.length ? <div className="tv-player-list">{game.players.map(p =>
+      <aside className={'tv-sidebar'+(inMatch?' tv-sidebar-match':'')}><TvFit>
+        {inMatch
+          ? <div className="tv-join-compact"><span>ROOM</span><strong>{link?.code||'------'}</strong></div>
+          : <>
+            <span className="tv-side-label">JOIN FROM YOUR PHONE</span>
+            <div className="tv-room-code">{link?.code || '------'}</div>
+            {game?.status==='cancelled'
+              ? <p>This room is not accepting moves or new players. {game.endReason==='stalled_no_contest'?'The host may start a rematch.':'The room is closed.'}</p>
+              : <p>Open Drop &amp; Block on your phone and enter this room code.</p>}
+            {joinUrl && <a className="tv-join-address" href={joinUrl}>{new URL(joinUrl).host}</a>}
+            <div className="tv-divider" />
+          </>}
+        <h2>PLAYERS</h2>
+        {tvPlayers.length ? <div className="tv-player-list">{tvPlayers.map(p =>
           <div key={p.seat} className={'tv-player tv-seat-' + p.seat + (p.eliminated?' tv-eliminated':'') + (p.seat === game.turnSeat&&!p.left?' tv-current':'')}>
             <AvatarBadge id={p.avatarStyle||'sentinel'} small/><ChipDisc seat={p.seat} style={p.chipStyle||'round'} compact/>
             <span className="tv-player-name">{p.name}
               {p.online!==undefined&&<small className={'player-presence '+(p.online?'online':'away')}>{p.left?'Left room':p.online?'● Online':'○ Away'}{p.timedOutTurns?' · '+p.timedOutTurns+' missed':''}</small>}
             </span>
-            {!lobby&&<span className="tv-player-metric">{scores.find(row=>row.seat===p.seat)?.metric??0}{game?.mode==='territory'?' pts':''}{game?.mode==='power'&&game.power?.energy&&<small>{game.power.energy[p.seat-1]??0} EP</small>}</span>}
-            <strong>{p.eliminated?'OUT':game.mode==='speed'
+            {!lobby&&game.mode==='power'&&game.power?.energy&&<span className="tv-player-metric">{game.power.energy[p.seat-1]??0}<small> EP</small></span>}
+            <strong>{p.left?'LEFT':p.eliminated?'OUT':game.mode==='speed'
               ? game.status==='finished'?(p.seat===game.winnerSeat?'WINNER':'FINISHED')
                 :game.speedPlayedSeats?.includes(p.seat)
                  ? '#'+(game.speedOrder?.find(row=>row.seat===p.seat)?.place||'?')+' DROPPED'
@@ -164,7 +177,7 @@ export function TvApp() {
           </div>
         )}</div> : <p className="tv-empty">Players will appear here when they join.</p>}
         <div className="tv-status">{showReplay?'★ TV PARTY REPLAY':game?.status==='playing'?'● MATCH LIVE':game?.status==='finished'?'✓ MATCH FINISHED':game?.status==='cancelled'?(game.endReason==='stalled_no_contest'?'⊘ NO CONTEST':'⊘ ROOM CLOSED'):'◌ WAITING IN LOBBY'}</div>
-        <span className="tv-footer-note">Read-only TV view · All moves stay on players’ phones</span>
+        {!inMatch&&<span className="tv-footer-note">Read-only TV view · All moves stay on players’ phones</span>}
       </TvFit></aside>
     </main>
     <VersionAlert autoUpdate />

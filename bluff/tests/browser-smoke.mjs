@@ -34,6 +34,7 @@ try{
   });
   await page.goto(url);
   if(mode==='Classic'){
+   await page.getByRole('button',{name:'☰ Menu',exact:true}).click();
    await page.getByRole('button',{name:'📺 Show on TV',exact:true}).click();
    await page.getByText('1009970',{exact:true}).waitFor();
    assert.equal(await page.getByRole('link',{name:'127.0.0.1:4173/app-preview',exact:true}).getAttribute('href'),'/app-preview');
@@ -41,7 +42,7 @@ try{
   }
   await page.locator('#online-name').fill('Test host');
   await page.locator('.modes button').filter({has:page.getByText(mode,{exact:true})}).click();
-  await page.getByRole('button',{name:'Create online room',exact:true}).click();
+  await page.getByRole('button',{name:'Create '+mode+' room',exact:true}).click();
   if(mode==='Classic'){
    await page.getByRole('button',{name:'Show on TV',exact:true}).click();
    await page.getByText('1009970',{exact:true}).waitFor();
@@ -94,7 +95,7 @@ try{
   await p.getByRole('button',{name:'Practice with bots',exact:true}).click();
   await p.locator('#name').fill('Practice host');
   await p.locator('.modes button').filter({has:p.getByText(mode,{exact:true})}).click();
-  await p.getByRole('button',{name:'Create demo room',exact:true}).click();
+  await p.getByRole('button',{name:'Create '+mode+' practice room',exact:true}).click();
   await p.getByRole('button',{name:/^Start game · /}).click();
   await p.getByRole('heading',{name:'Your secret role',exact:true}).waitFor({timeout:10000});
   assert.deepEqual(practiceErrors,[]);
