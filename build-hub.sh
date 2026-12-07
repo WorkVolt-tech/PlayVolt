@@ -6,7 +6,7 @@
 set -e
 rm -rf hub-dist
 mkdir -p hub-dist
-cp index.html auth.js _redirects hub-dist/
+cp index.html auth.js _redirects reset-password.html hub-dist/   # reset-password: shared PlayVolt password reset (all games)
 for dir in whos-the-worst whos-the-worst-adult rushing-blur soul-harvest riot-roll sounds; do
   [ -d "$dir" ] && cp -R "$dir" hub-dist/
 done
