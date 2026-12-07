@@ -29,6 +29,8 @@ import {RoomBoardFit} from './RoomBoardFit.jsx';
 import {MatchInfo} from './MatchInfo.jsx';
 import {modeName,modeDetails,balancedRuleHint} from './modeCopy.js';
 import {powerHintVisible,lobbyStartBlocker,localPlayerCounts} from './playView.js';
+// Shared PlayVolt password reset page on the hub: sends the reset email and sets the new password.
+const PASSWORD_RESET_URL='https://playvolt-hub.pages.dev/reset-password';
 
 const icons = ['','◆','●','▲','■','★','⬡','✦','✳','⬢'];
 const hub = 'https://playvolt-hub.pages.dev/';
@@ -726,6 +728,8 @@ export default function App() {
               {authTab==='sign-up' && <label>Player nickname<input required maxLength={24} minLength={2} value={nickname} onChange={e=>setNickname(e.target.value)}/></label>}
               <label>Email<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label>
               <label>Password<input type="password" autoComplete={authTab==='sign-in'?'current-password':'new-password'} required value={password} onChange={e=>setPassword(e.target.value)}/></label>
+              {/* Shared PlayVolt password reset (one account for every game) */}
+              {authTab==='sign-in'&&<a className="forgot-link" href={PASSWORD_RESET_URL} target="_blank" rel="noopener">Forgot password?</a>}
               <button disabled={busy} className="btn secondary full" type="submit">{authTab==='sign-in'?'Sign in with PlayVolt':'Create PlayVolt account'}</button>
             </form>
             <p className="sub">Sign-in is optional. Use your Dekabess or Pin & Spin account if you want leaderboard points, trophies and unlockables.</p>

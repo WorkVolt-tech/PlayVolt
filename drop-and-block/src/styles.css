@@ -2171,3 +2171,5 @@ img,video,canvas,svg{max-width:100%}
  .tv-one-screen .tv-match-head{font-size:28px}
  .tv-one-screen .tv-ticker span{font-size:26px}
 }
+/* "Forgot password?" in the sign-in form (shared PlayVolt reset page on the hub) */
+.room-entry-account .forgot-link{display:block;text-align:right;margin:-2px 0 10px;font-size:.85rem;font-weight:700;color:inherit;opacity:.85;text-decoration:underline}

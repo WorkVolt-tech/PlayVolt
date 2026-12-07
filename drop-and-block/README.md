@@ -16,6 +16,8 @@ public.profiles as Dekabess and Pin & Spin: no duplicate accounts.
 4. Players can use their **existing PlayVolt email/password** to sign in.
    Because Cloudflare projects have different domains, browsers may ask them
    to sign in once on this game's domain (not register a new account).
+   Forgot it? **Forgot password?** in the sign-in form opens the shared PlayVolt reset page
+   on the hub (`reset-password.html` in the repository root), which works for every game.
 
 ## Rules
 - Room creator selects 2–8 maximum players; board adapts in size.
