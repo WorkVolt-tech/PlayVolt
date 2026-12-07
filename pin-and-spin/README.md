@@ -355,8 +355,9 @@ Multiplayer remains Classic 4 guesses and Code Rally 6 guesses.
 Create a Rally Relay room with 2–10 players and choose **Show on TV** to pair a display.
 The host can assign players to Team Blue or Team Gold, or leave them on Auto.
 Each team needs at least one player. Both teams race on the same code at the same time.
-Each puzzle has six guesses per team and a shared three-minute timer. The four puzzle
-lengths are 4, 4, 5 and 6 balls. Teammates take turns submitting, with turn order
+Each puzzle has six guesses per team and a shared three-minute timer. The four puzzles
+are 4 balls (no doubles), 4 balls (at least one double), 5 balls (no doubles) and
+5 balls (at least one double); Code Rally keeps 4, 4, 5 and 6 balls (migration 033). Teammates take turns submitting, with turn order
 carrying across puzzles. In a one-person team, the same player submits every guess.
 
 The first team to solve a puzzle earns one point. If both teams run out of guesses
@@ -368,6 +369,8 @@ after 10 seconds, and past results stay available on phones until the rematch.
 The team with the most points after four puzzles wins. Equal positive scores tie,
 and a zero-point match has no winner. Migration 031 adds synchronized rounds for
 Relay matches started by the updated client. Migration 032 shows live guesses on the TV.
+Migration 033 makes the last puzzle 5 balls instead of 6 (players found 6 too many); the
+stage list on screen comes from `STAGES` in `src/game/constants.js`.
 ### Duel
 From the home screen, open Duel and search for an existing PlayVolt friend by username.
 They can accept later in their Duel inbox. Both players independently get eight guesses

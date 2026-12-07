@@ -4,15 +4,17 @@ import { Peg } from '../components/Peg.jsx';
 import { Feedback } from '../components/Feedback.jsx';
 import { cosmeticStyle, normalizeCosmetics } from '../cosmetics.js';
 import { formatClock } from '../game/selectors.js';
+import { STAGES } from '../game/constants.js';
 
 export function rallyStandings(players) {
   return [...(players || [])].sort((a,b) => (b.rally?.completed || 0)-(a.rally?.completed || 0) ||
     (a.rally?.totalGuesses || 0)-(b.rally?.totalGuesses || 0) ||
     (a.rally?.elapsedMs ?? Infinity)-(b.rally?.elapsedMs ?? Infinity));
 }
-export function RallyStages() {
-  return <div className="rally-stages">{[4,4,5,6].map((n,i)=><div key={i}>
-    <strong>STAGE {i+1}</strong><span>{n} balls</span><small>6 guesses · 3 minutes</small>
+// mode: 'rally' (Code Rally) or 'relay' (Rally Relay), which have different stages (STAGES).
+export function RallyStages({ mode = 'rally' }) {
+  return <div className="rally-stages">{(STAGES[mode] || STAGES.rally).map((stage,i)=><div key={i}>
+    <strong>STAGE {i+1}</strong><span>{stage.balls} balls{stage.doubles === undefined ? '' : stage.doubles ? ' · doubles' : ' · no doubles'}</span><small>6 guesses · 3 minutes</small>
   </div>)}</div>;
 }
 export function RallyProgress({game, clock = Date.now(), offset = 0, tv = false}) {

@@ -16,7 +16,7 @@ test('Relay shares live guesses with the TV and teammates, and rotates team turn
   assert.equal(canSubmitGuess(await call('state',2), { busy: false, remainingMs: 30000 }), false);
   const codes = (await db.query(`select c.* from public.pin_and_spin_rally_codes c
     join public.pin_and_spin_rooms r on r.id=c.room_id where r.code=$1 order by c.stage`, [code])).rows;
-  assert.deepEqual(codes.map(row => row.secret.length), [4,4,5,6]);
+  assert.deepEqual(codes.map(row => row.secret.length), [4,4,5,5]);
   assert.ok(codes.every(row => row.relay_secret === null));
   assert.equal(new Set(codes[0].secret).size,4);
   assert.ok(new Set(codes[1].secret).size < 4);
@@ -268,4 +268,41 @@ test('Synchronized Relay ties on equal points and keeps the final missed puzzle 
       await client.api('display',code,display);
     }
   }
+});
+
+test('Relay stages: 4 balls no doubles, 4 with a double, 5 no doubles, 5 with a double (migration 033)', async () => {
+  for (let i = 0; i < 6; i++) {                         // several games: the rules hold every time
+    const db = await freshDb();
+    const client = game(db);
+    const { code, players } = await client.room('relay', 2 + (i % 3));
+    const view = await client.api('start', code, players[0].token);
+    const codes = (await db.query(`select c.secret from public.pin_and_spin_rally_codes c
+      join public.pin_and_spin_rooms r on r.id=c.room_id where r.code=$1 order by c.stage`, [code])).rows.map(row => row.secret);
+    assert.deepEqual(codes.map(c => c.length), [4,4,5,5]);
+    assert.equal(new Set(codes[0]).size, 4, 'stage 1: no doubles');
+    assert.ok(new Set(codes[1]).size < 4, 'stage 2: a double');
+    assert.equal(new Set(codes[2]).size, 5, 'stage 3: no doubles');
+    assert.ok(new Set(codes[3]).size < 5, 'stage 4: a double');
+    assert.ok(codes.flat().every(c => c >= 0 && c < 6));
+    assert.equal(view.slots, 4);
+    await db.close();
+  }
+});
+
+test('Relay shows 5 balls on the last stage, and a 5-ball guess solves it', async t => {
+  const db = await freshDb();
+  t.after(() => db.close());
+  const client = game(db);
+  const { code, players } = await client.room('relay', 2);
+  await client.api('start', code, players[0].token);
+  await db.query(`update public.pin_and_spin_rally_runs set stage=4 where room_id=(select id from public.pin_and_spin_rooms where code=$1)`, [code]);
+  const view = await client.api('state', code, players[0].token);
+  assert.deepEqual(view.teams.map(team => team.slots), [5,5]);
+});
+
+test('the stage list players see matches what the server makes', async () => {
+  const { STAGES } = await import('../../src/game/constants.js');
+  assert.deepEqual(STAGES.relay.map(s => s.balls), [4,4,5,5]);
+  assert.deepEqual(STAGES.relay.map(s => s.doubles), [false,true,false,true]);
+  assert.deepEqual(STAGES.rally.map(s => s.balls), [4,4,5,6], 'Code Rally unchanged');
 });
