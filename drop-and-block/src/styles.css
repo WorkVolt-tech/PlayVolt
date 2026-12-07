@@ -2171,3 +2171,9 @@ img,video,canvas,svg{max-width:100%}
  .tv-one-screen .tv-match-head{font-size:28px}
  .tv-one-screen .tv-ticker span{font-size:26px}
 }
+
+/* Host removal lives directly in the existing lobby roster. */
+.lobby-roster-grid .lobby-player-name{flex:1;min-width:0;overflow-wrap:anywhere;font-size:12px;line-height:1.12}
+.lobby-roster-grid .lobby-remove-player{flex:0 0 36px;min-height:40px;padding:0;border:1px solid #e87c8266;border-radius:8px;background:#44253b;color:#ffc0c0;font-size:24px;font-weight:800;line-height:1;cursor:pointer}
+.lobby-roster-grid .lobby-remove-player:focus-visible{outline:2px solid #ffe2a0}
+.lobby-roster-grid .lobby-remove-player:disabled{opacity:.4;cursor:default}
