@@ -75,3 +75,20 @@
   border-radius: 6px;
   font-size: .8rem;
 }
+
+.relay-scoreboard { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; }
+.relay-scoreboard .relay-lane { padding: .65rem; }
+.relay-scoreboard h3 { font-size: .95rem; }
+.relay-guess-progress { display: flex; gap: .25em; margin: .4em 0; }
+.relay-guess-progress span { flex: 1; height: .48em; background: #3c3455; border-radius: 3px; }
+.relay-guess-progress .used { background: #80c5ff; }
+.relay-team-1 .relay-guess-progress .used { background: #ffd57b; }
+.relay-live-progress { margin: .5em 0; display: grid; gap: .3em; }
+.relay-live-progress small { color: #c9b7dd; }
+.relay-outcome { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .35em 1em; margin: .3em 0 .7em; }
+.relay-answer { display: flex; align-items: center; gap: .4em; }
+.relay-history { margin: 1rem 0; }
+.relay-history summary { cursor: pointer; font-weight: 700; }
+.relay-history select { margin-left: .4rem; }
+.relay-tv .relay-outcome { flex: none; font-size: .9em; }
+.relay-tv .relay-answer .tiny-peg { width: 1.35em; height: 1.35em; min-width: 0; }

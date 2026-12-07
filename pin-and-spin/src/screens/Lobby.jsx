@@ -89,7 +89,7 @@ export function Lobby({ game, busy, act, pairTv, signedIn, onCopy, onShare, onRe
           {me?.ready ? 'NOT READY' : "I'M READY"}
         </button>}
       {host && <button className="primary-btn" disabled={busy || !allReady || !bothTeams}
-          onClick={() => { play('click-crisp-primary'); void act('start', { maxColors: 8, maxSlots: 6 }); }}>Start Game<span>→</span></button>}
+          onClick={() => { play('click-crisp-primary'); void act('start', { maxColors: 8, maxSlots: 6, relaySynchronized: game.mode === 'relay' }); }}>Start Game<span>→</span></button>}
     </div>
   </>;
 }
