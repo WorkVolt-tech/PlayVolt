@@ -60,7 +60,7 @@ export function EntryScreen({ form, busy, account, onCustomize }) {
             <span className="mode-check">✓</span>
           </label>)}
         </div>}
-        {formTab === 'create' && ['rally', 'relay'].includes(mode) && <RallyStages />}
+        {formTab === 'create' && ['rally', 'relay'].includes(mode) && <RallyStages mode={mode} />}
         {account.signedIn
           ? <div className="playing-as"><span className="field-label">PLAYING AS</span><strong>{accountName || '…'}</strong>
               <small>Your PlayVolt account name</small></div>

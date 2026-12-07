@@ -16,10 +16,12 @@ test('Relay shares live guesses with the TV and teammates, and rotates team turn
   assert.equal(canSubmitGuess(await call('state',2), { busy: false, remainingMs: 30000 }), false);
   const codes = (await db.query(`select c.* from public.pin_and_spin_rally_codes c
     join public.pin_and_spin_rooms r on r.id=c.room_id where r.code=$1 order by c.stage`, [code])).rows;
-  assert.deepEqual(codes.map(row => row.secret.length), [4,4,5,6]);
+  assert.deepEqual(codes.map(row => row.secret.length), [4,4,5,5]);
   assert.ok(codes.every(row => row.relay_secret === null));
   assert.equal(new Set(codes[0].secret).size,4);
   assert.ok(new Set(codes[1].secret).size < 4);
+  assert.equal(new Set(codes[2].secret).size,5);
+  assert.ok(new Set(codes[3].secret).size < 5);
   const submit = (player, stage, colors, attempt = 1) =>
     call('guess', player, { puzzle: view.puzzle, stage, attempt, colors });
   await rejects(submit(2, 1, codes[0].secret), /Wait for your turn/);
@@ -47,7 +49,11 @@ test('Relay shares live guesses with the TV and teammates, and rotates team turn
   assert.equal((await call('state',0)).turnId,players[0].id);
   await submit(0, 2, codes[1].secret);
   await submit(2, 3, codes[2].secret);
-  view = await submit(0, 4, codes[3].secret);
+  // An already started match can still have a six-ball finale.
+  const legacyFinale = [...codes[3].secret,0];
+  await db.query('update public.pin_and_spin_rally_codes set secret=$1 where stage=4',[legacyFinale]);
+  assert.equal((await call('state',0)).slots,6);
+  view = await submit(0, 4, legacyFinale);
   assert.equal(view.status,'finished');
   assert.deepEqual(new Set(view.winners), new Set([players[0].id,players[2].id]));
   assert.equal(view.teams[0].completed,4);
@@ -230,7 +236,12 @@ test('Synchronized Relay reveals each result, advances both teams and keeps scor
   assert.ok(third.teams.every(team=>team.state==='racing'&&team.slots===5));
   await db.exec("update public.pin_and_spin_rally_runs set deadline=clock_timestamp()-interval '1 second'");
   assert.equal((await tv()).relayResults[2].winner,null);
-  assert.equal((await advance()).stage,4);
+  const fourth = await advance();
+  assert.equal(fourth.stage,4);
+  assert.equal(fourth.slots,5);
+  assert.deepEqual(fourth.teams.map(team=>team.slots),[5,5]);
+  assert.equal((await call('state',1)).slots,5);
+  await rejects(send(1,4,1,[...codes[3],0]), /Fill every slot/);
   const final = await send(1,4,1,codes[3]);
   assert.equal(final.status,'finished');
   assert.deepEqual(final.winners,[players[1].id]);
