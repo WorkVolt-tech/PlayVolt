@@ -23,7 +23,7 @@ export function clueError({clue,previous,secretWord}){
  const s=String(clue??'').trim();
  if(!s||Array.from(s).length>80)return 'Enter a word or short phrase (1–80 characters).';
  if(!/[\p{L}\p{N}]/u.test(s))return 'Enter a clue containing a letter or number.';
- if(secretWord){const words=[secretWord,FRENCH_WORDS[secretWord]?.word].filter(Boolean);const patterns=words.map(w=>Array.from(fold(w).replace(/[^a-z0-9]/g,'')).map(c=>leet[c]||c).join('[^\\p{L}\\p{N}]*'));if(new RegExp('(?<![\\p{L}\\p{N}])(?:'+patterns.join('|')+')(?![\\p{L}\\p{N}])','iu').test(s.normalize('NFKC')))return 'That clue contains a protected game word. Choose another.';}
+ if(secretWord){const phrase=v=>' '+String(v).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';if([secretWord,FRENCH_WORDS[secretWord]?.word].filter(Boolean).some(w=>phrase(s).includes(phrase(w))))return 'That clue contains a protected game word. Choose another.';}
  const signature=clueSignature(s),compact=signature.replace(/ /g,'');
  if(/^(asdfgh(jkl)?|qwerty(uiop)?|zxcvbn(m)?|qazwsx|123qwe)$/.test(compact)||/^([a-z])\1{5,}$/.test(compact))return 'Enter a meaningful clue instead of keyboard mashing.';
  if(previous!=null&&signature===clueSignature(previous))return 'Use a different clue from your first submission.';
