@@ -320,6 +320,7 @@ export const FRENCH_UI=Object.freeze({
   "Sign in to save stats and achievements. You can still host or join as a guest.": "Connecte-toi pour enregistrer tes statistiques et exploits. Tu peux aussi créer ou rejoindre un salon en tant qu'invité.",
   "Sign in": "Se connecter",
   "Register": "S'inscrire",
+  "Forgot password?": "Mot de passe oublié ?",
   "Nickname": "Pseudo",
   "Email": "Courriel",
   "Password": "Mot de passe",

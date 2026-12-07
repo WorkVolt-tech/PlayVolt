@@ -144,3 +144,5 @@ details{border-top:1px dashed #35535f}
 .settings-summary[open]>summary::before,.result-details[open]>summary::before{content:"▾"}
 .settings-summary[open]>summary,.result-details[open]>summary{margin-bottom:10px}
 .settings-summary>:not(summary),.result-details>:not(summary){margin-top:8px}
+/* "Forgot password?" in the sign-in form (shared PlayVolt reset page on the hub) */
+.accountform .forgot-link{justify-self:end;color:#a6f4fa;font-size:14px;font-weight:700;text-decoration:underline}
