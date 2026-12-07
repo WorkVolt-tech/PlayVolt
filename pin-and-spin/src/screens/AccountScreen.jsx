@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PASSWORD_RESET_URL } from '../game/constants.js';
 
 // Sign in or create a PlayVolt account (the same account works in Dekabess).
 export function AccountScreen({ account, onDone, onBack }) {
@@ -65,6 +66,7 @@ export function AccountScreen({ account, onDone, onBack }) {
       <label className="field-label" htmlFor="accountPassword">PASSWORD</label>
       <input id="accountPassword" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
         minLength={6} required placeholder="At least 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} />
+      {mode === 'login' && <a className="forgot-link" href={PASSWORD_RESET_URL} target="_blank" rel="noopener">Forgot password?</a>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <button type="submit" className="primary-btn" disabled={busy}>
         {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}<span>→</span>

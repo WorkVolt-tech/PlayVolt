@@ -20,6 +20,9 @@ export const STAGES = {
   rally: [{ balls: 4 }, { balls: 4 }, { balls: 5 }, { balls: 6 }],
   relay: [{ balls: 4, doubles: false }, { balls: 4, doubles: true }, { balls: 5, doubles: false }, { balls: 5, doubles: true }],
 };
+// Shared PlayVolt password reset (all games use one account): asks for the email and sends the
+// reset link; the emailed link brings the player back to it to choose a new password.
+export const PASSWORD_RESET_URL = 'https://playvolt-hub.pages.dev/reset-password';
 export const MODES = {
   classic: { label: 'Classic', color: 0, icon: '↪', maxPlayers: 2, hint: '2 players · take turns · 4 guesses', description: 'For 2 players only (with more, later players would learn from everyone’s guesses before their turn). A random player starts each game, including rematches. Take turns trying the same secret code. Each player gets four guesses. Guesses and clues appear immediately. First to solve wins.' },
   reveal: { label: 'Reveal', maxPlayers: 10, color: 1, icon: '◉', hint: 'Guess together · 4 guesses', description: 'Everyone submits privately at the same time. All guesses and clues reveal together after everyone submits. Players who solve in the same reveal share the win.' },

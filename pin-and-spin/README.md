@@ -191,6 +191,10 @@ Everyone's Guesses, the end-of-round panel and both TV screens show each count, 
 leads (ties share it; players who left drop out) and a "👑 … leads · N rounds won" line
 (`src/components/WinsBadge.jsx`, `winLeaders()` in `src/game/selectors.js`).
 
+**Forgot password:** the sign-in screen's "Forgot password?" opens the shared PlayVolt reset page
+on the hub (`PASSWORD_RESET_URL`, `reset-password.html` in the repository root). Every game uses
+the same account, so one page sends the reset email and sets the new password for all games.
+
 **Coming back to the app:** game requests never wait more than 4 s for the sign-in library
 (`accessToken()` in `src/game/auth.js`; after that the saved, still-valid token is used), since
 on resume it refreshes the login over a connection the phone may have dropped, which froze the

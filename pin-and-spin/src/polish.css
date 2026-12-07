@@ -809,3 +809,5 @@ html.tv-fit .tv-top .brand{font-size:clamp(22px,2vw,44px)}
 .board-theme-overdrive{background:repeating-linear-gradient(112deg,transparent 0 22px,#ff974220 23px 26px),linear-gradient(145deg,#512917,#17162c 68%)!important}
 .board-theme-night-circuit{background:repeating-linear-gradient(90deg,transparent 0 31px,#63f1eb22 32px 33px),repeating-linear-gradient(0deg,transparent 0 23px,#63f1eb1c 24px 25px),linear-gradient(145deg,#164653,#10192f 65%)!important}
 .badge .badge-reward{color:#d5bcff}
+/* "Forgot password?" on the sign-in screen (shared PlayVolt reset page on the hub) */
+.forgot-link{display:block;text-align:right;margin:8px 0 4px;color:#c685ff;font-size:13px;font-weight:700;text-decoration:underline}
