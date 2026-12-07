@@ -101,3 +101,69 @@ test('Relay skips away teammates, continues after the other team expires, and se
   assert.deepEqual(new Set(tv.winners),new Set([players[1].id,players[3].id]));
   assert.ok(tv.teams.every(team=>team.cluesHidden===false));
 });
+
+test('Only the Relay host can choose teams before starting, and rematches keep the choices', async t => {
+  const db = await freshDb();
+  t.after(() => db.close());
+  const client = game(db);
+  const {code, players, display} = await client.room('relay', 3);
+  const call = (action, player, data = {}) => client.api(action, code, players[player].token, data);
+  const choose = (caller, player, team) => call('relay_team', caller, {playerId:players[player].id,team});
+  await rejects(choose(1, 1, 0), /Only the host/);
+  await rejects(choose(0, 1, 2), /Choose Team/);
+  const empty = await choose(0, 1, 0);
+  assert.deepEqual(empty.players.map(p=>p.relayTeam),[0,0,0]);
+  await rejects(call('start',0), /one player for each team/);
+  await choose(0,2,1);
+  assert.equal((await choose(0,2,'auto')).players[2].relayTeam,0);
+  await choose(0,2,1);
+  const tv = await client.api('display',code,display);
+  assert.deepEqual(tv.players.map(p=>p.relayTeam),[0,0,1]);
+  const started = await call('start',0);
+  assert.deepEqual(new Set(started.teams[0].members),new Set([players[0].id,players[1].id]));
+  assert.deepEqual(started.teams[1].members,[players[2].id]);
+  await rejects(choose(0,1,1), /Only the host/);
+  await db.query("update public.pin_and_spin_rally_runs set deadline=now()-interval '1 second'");
+  await call('state',0);
+  const replay = await call('replay',0);
+  assert.deepEqual(replay.players.map(p=>p.relayTeam),[0,0,1]);
+});
+
+test('Relay peek returns only the signed-in admin’s current stage, never to a teammate or TV', async t => {
+  const db = await freshDb();
+  t.after(() => db.close());
+  const client = game(db);
+  const {code, players, display} = await client.room('relay', 3);
+  const admin = '11111111-1111-4111-8111-111111111111';
+  const otherAdmin = '22222222-2222-4222-8222-222222222222';
+  const teammate = '33333333-3333-4333-8333-333333333333';
+  await db.query("insert into public.profiles(id,nickname) values ($1,'Admin'),($2,'Teammate')",[admin,teammate]);
+  await db.query('insert into public.admins(user_id) values ($1),($2)',[admin,otherAdmin]);
+  await db.query('update public.pin_and_spin_players set user_id=$1 where id=$2',[admin,players[0].id]);
+  await db.query('update public.pin_and_spin_players set user_id=$1 where id=$2',[teammate,players[2].id]);
+  const call = (action, data={}) => client.api(action,code,players[0].token,{...data,_account_id:admin});
+  const peek = async (account, target) => (await db.query(
+    'select public.pin_and_spin_admin_peek($1,$2) as value',[account,JSON.stringify(target)]
+  )).rows[0].value;
+  const started = await call('start');
+  const target = {code,puzzle:started.puzzle,stage:1};
+  const codeOne = [0,1,2,3];
+  const codeTwo = [1,1,2,3];
+  await db.query('update public.pin_and_spin_rally_codes set secret=$1 where stage=1',[codeOne]);
+  await db.query('update public.pin_and_spin_rally_codes set secret=$1 where stage=2',[codeTwo]);
+  assert.deepEqual(await peek(admin,target),{secret:codeOne,puzzle:started.puzzle,stage:1});
+  await rejects(peek(teammate,target),/Not available/);
+  await rejects(peek(null,target),/Not available/);
+  assert.deepEqual(await peek(otherAdmin,target),{secret:null});
+  assert.deepEqual(await peek(admin,{...target,puzzle:0}),{secret:null});
+  const after = await call('guess',{puzzle:started.puzzle,stage:1,attempt:1,colors:codeOne});
+  assert.equal(after.turnId,players[2].id);
+  assert.deepEqual(await peek(admin,target),{secret:null});
+  assert.deepEqual(await peek(admin,{...target,stage:2}),{secret:codeTwo,puzzle:started.puzzle,stage:2});
+  const tv = await client.api('display',code,display);
+  const partner = await client.api('state',code,players[2].token,{_account_id:teammate});
+  for (const state of [tv,partner]) {
+    assert.equal(state.answer,null);
+    assert.ok(state.teams.every(team=>!('secret' in team)));
+  }
+});
