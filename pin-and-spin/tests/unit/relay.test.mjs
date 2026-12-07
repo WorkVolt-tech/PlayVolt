@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { freshDb, game, rejects } from './db.mjs';
 import { canSubmitGuess, nextRevealAt } from '../../src/game/selectors.js';
 
-test('Relay assigns two balanced teams with shared secrets, private clues and rotating turns', async t => {
+test('Relay shares live guesses with the TV and teammates, and rotates team turns', async t => {
   const db = await freshDb();
   t.after(() => db.close());
   const client = game(db);
@@ -29,8 +29,9 @@ test('Relay assigns two balanced teams with shared secrets, private clues and ro
   const tv = await client.api('display',code,display);
   assert.equal(tv.answer,null);
   assert.equal(tv.team,null);
-  assert.deepEqual(tv.teams[0].guesses,[]);
-  assert.equal(tv.teams[0].cluesHidden,true);
+  assert.deepEqual(tv.teams[0].guesses,view.teams[0].guesses);
+  assert.deepEqual(tv.teams[0].guesses[0].colors,wrong);
+  assert.equal(tv.teams[0].cluesHidden,false);
   assert.equal(tv.teams[0].guessCount,1);
   assert.ok(nextRevealAt(tv)>Date.parse(tv.serverTime));
   assert.deepEqual((await call('state',2)).guesses[0].colors,wrong);
@@ -189,7 +190,13 @@ test('Synchronized Relay reveals each result, advances both teams and keeps scor
   const blue = await send(0,1,1,wrong);
   assert.equal(blue.guesses.length,1);
   assert.equal((await call('state',1)).teams[0].guessCount,1);
-  assert.deepEqual((await tv()).teams[0].guesses,[]);
+  const live = await tv();
+  assert.deepEqual(live.teams[0].guesses,blue.teams[0].guesses);
+  assert.deepEqual(live.teams[0].guesses[0].colors,wrong);
+  assert.equal(live.teams[0].guesses[0].revealed,true);
+  assert.equal(live.answer,null);
+  assert.deepEqual(live.relayResults,[]);
+  assert.deepEqual((await call('state',1)).teams[0].guesses,[]);
   const result = await send(1,1,1,codes[0]);
   assert.deepEqual(result.teams.map(team=>[team.stage,team.completed]),[[1,0],[1,1]]);
   assert.deepEqual(result.relayResults[0].answer,codes[0]);

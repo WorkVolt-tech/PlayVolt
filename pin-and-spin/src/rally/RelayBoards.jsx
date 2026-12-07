@@ -74,7 +74,7 @@ export function RelayBoards({ game, clock, offset, tv = false, result }) {
               shared ? 'Waiting for puzzle result' : 'Run ended'}</p>
           {(outcome || !team.cluesHidden) ? <div className={'relay-styled-board board-theme-' + style.board} style={cosmeticStyle(style)}>
             <CodeBoard mine={guesses} limit={6} attempt={0} draft={Array(outcome?.answer.length ?? team.slots).fill(null)} shape={style.piece} pinShape={style.pin} />
-          </div> : <div className="relay-live-progress"><GuessProgress count={team.guessCount} /><small>Clues on team phones</small></div>}
+          </div> : <div className="relay-live-progress"><GuessProgress count={team.guessCount} /><small>Live clues on team phones and the TV</small></div>}
         </article>;
       })}
     </div>

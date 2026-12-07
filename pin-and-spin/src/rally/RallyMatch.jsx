@@ -45,7 +45,7 @@ export function RallyMatch({state,onShare,onRemove,onLeave,onCustomize}) {
      <button className="link-btn" onClick={onCustomize}>✦ Customize my board</button>
      <GuessPanel mine={myGuesses(game)} limit={6} attempt={nextAttempt(game)} canSubmit={canSubmit} draft={draft} selected={selected} onSelect={setSelected} onColor={color} onClear={resetDraft} appearance={appearance} peek={peek}
        onSubmit={()=>{if(canSubmit&&!draft.includes(null)){play('message-sent-swish');void act('guess',{colors:[...draft],puzzle:game.puzzle,stage:game.stage,attempt:nextAttempt(game)});}}}/>
-     <p className="rally-private">{relay?'Both teams solve the same puzzles. Live clues are private to your team.':'🔒 Your guesses stay private during the race.'}</p>
+     <p className="rally-private">{relay?'Both teams solve the same puzzles. Your team and the shared TV can see your guesses as you play.':'🔒 Your guesses stay private during the race.'}</p>
    </>}
    {synchronized && finished && <RelayHistory game={game} />}
    {finished&&<>{host&&<button className="primary-btn full" disabled={busy} onClick={()=>void act('replay')}>PLAY AGAIN →</button>}{!relay&&<RallyHistory game={game}/>}</>}
