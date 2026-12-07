@@ -15,6 +15,9 @@ export function Lobby({ game, busy, act, pairTv, signedIn, onCopy, onShare, onRe
   const me = activePlayers.find((player) => player.id === game.me);
   const leaders = winLeaders(game.players);
   const host = game.hostId === game.me;
+  const relay = game.mode === 'relay';
+  const relayTeam = (player, index) => player.relayTeam ?? index % 2;
+  const bothTeams = !relay || new Set(activePlayers.map(relayTeam)).size === 2;
   const allReady = activePlayers.length >= 2 && activePlayers.every((player) => player.ready);
   const readyCount = activePlayers.filter((player) => player.ready).length;
   const [tvOpen, setTvOpen] = useState(false);
@@ -48,7 +51,16 @@ export function Lobby({ game, busy, act, pairTv, signedIn, onCopy, onShare, onRe
         {activePlayers.map((player, index) => <div className="player-item" key={player.id}>
           <PlayerAvatar player={player} />
           <div className="player-info"><div className="player-name">{player.name}{player.id === game.me ? ' (YOU)' : ''}<WinsBadge player={player} leaders={leaders} /></div>
-            <div className="player-description">{player.id === game.hostId ? <span className="host-badge">★ HOST</span> : 'PLAYER ' + player.seat}{game.mode === 'relay' && (index % 2 === 0 ? ' · TEAM BLUE' : ' · TEAM GOLD')}</div>
+            <div className="player-description">{player.id === game.hostId ? <span className="host-badge">★ HOST</span> : 'PLAYER ' + player.seat}{relay && (relayTeam(player, index) === 0 ? ' · TEAM BLUE' : ' · TEAM GOLD')}</div>
+            {relay && host && <select className="relay-team-picker" aria-label={`Team for ${player.name}`}
+                disabled={busy} value={player.relayTeamChoice ?? 'auto'}
+                onChange={e => void act('relay_team', {
+                  playerId: player.id, team: e.target.value === 'auto' ? 'auto' : Number(e.target.value),
+                })}>
+              <option value="auto">Auto</option>
+              <option value="0">Team Blue</option>
+              <option value="1">Team Gold</option>
+            </select>}
           </div>
           {player.away
             ? <span className="ready-pill away">◌ AWAY</span>
@@ -70,12 +82,13 @@ export function Lobby({ game, busy, act, pairTv, signedIn, onCopy, onShare, onRe
       </div>
       <p className="lobby-help">{activePlayers.length < 2
         ? 'Invite at least one friend with your room code to start.'
+        : !bothTeams ? 'Put at least one player on each team.'
         : allReady ? 'Everybody is ready. Time to crack the code!' : 'Wait for everybody to mark themselves ready.'}</p>
       {!host && <button className="outline-btn full" disabled={busy}
           onClick={() => { play(me?.ready ? 'toggle-switch-off' : 'toggle-switch-on'); void act('ready', { ready: !me?.ready }); }}>
           {me?.ready ? 'NOT READY' : "I'M READY"}
         </button>}
-      {host && <button className="primary-btn" disabled={busy || !allReady}
+      {host && <button className="primary-btn" disabled={busy || !allReady || !bothTeams}
           onClick={() => { play('click-crisp-primary'); void act('start', { maxColors: 8, maxSlots: 6 }); }}>Start Game<span>→</span></button>}
     </div>
   </>;

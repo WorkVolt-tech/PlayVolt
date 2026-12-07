@@ -64,3 +64,14 @@
 .relay-avatar-roster>span{min-width:0;display:inline-flex;align-items:center;gap:.25rem}
 .relay-avatar-roster .avatar{width:1.4em;height:1.4em;flex-shrink:0}
 .relay-styled-board{border:1px solid;border-radius:.6rem;padding:.35rem}
+
+.relay-team-picker {
+  max-width: 100%;
+  margin-top: .35rem;
+  padding: .3rem .45rem;
+  color: var(--text);
+  background: #19152b;
+  border: 1px solid #70518e;
+  border-radius: 6px;
+  font-size: .8rem;
+}

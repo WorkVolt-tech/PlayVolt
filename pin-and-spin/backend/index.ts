@@ -7,7 +7,7 @@ const cors = {
   'Cache-Control': 'no-store',
   'Content-Type': 'application/json',
 };
-const actions = new Set(['create', 'join', 'state', 'ready', 'start', 'guess', 'leave', 'replay', 'display', 'kick', 'appearance']);
+const actions = new Set(['create', 'join', 'state', 'ready', 'start', 'guess', 'leave', 'replay', 'display', 'kick', 'appearance', 'relay_team']);
 // TV pairing (migration 005): a TV shows a 4-letter code; a player in the room types it.
 const tvActions = new Set(['tv_start', 'tv_check', 'tv_pair']);
 // Leaderboard (migration 006): public, needs no room or session.
@@ -63,6 +63,9 @@ Deno.serve(async (req: Request) => {
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.playerId))) {
       return reply({ error: 'Choose a player to remove' }, 400);
     }
+    if (body.action === 'relay_team' && (typeof data.playerId !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.playerId) ||
+      ![0, 1, 'auto'].includes(data.team))) return reply({ error: 'Choose a player and team' }, 400);
     if ((body.action === 'tv_check' || body.action === 'tv_pair') &&
       (typeof data.pairCode !== 'string' || !/^[A-Z0-9]{4}$/i.test(data.pairCode))) {
       return reply({ error: 'Enter the 4-letter code shown on the TV' }, 400);
@@ -100,7 +103,7 @@ Deno.serve(async (req: Request) => {
     const response = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/${rpc}`, {
       method: 'POST', headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(peek
-        ? { p_account: accountId, p_data: { code: typeof data.code === 'string' ? data.code : '', id: typeof data.id === 'string' ? data.id : '' } }
+        ? { p_account: accountId, p_data: { code: typeof data.code === 'string' ? data.code : '', id: typeof data.id === 'string' ? data.id : '', puzzle: Number.isInteger(data.puzzle) ? data.puzzle : null, stage: Number.isInteger(data.stage) ? data.stage : null } }
         : social
         ? { p_action: socialActions[body.action], p_account: accountId, p_data: data }
         : badges

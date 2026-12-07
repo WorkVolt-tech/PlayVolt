@@ -6,6 +6,7 @@ import {GuessPanel} from '../screens/GuessPanel.jsx';
 import {RelayBoards, relayTeamName} from './RelayBoards.jsx';
 import {RallyProgress, RallyHistory} from './RallyProgress.jsx';
 import {canSubmitGuess, myGuesses, nextAttempt, placeColor, remainingTime, formatClock} from '../game/selectors.js';
+import {useAdminView, usePeek} from '../admin.js';
 import {play} from '../sound/sfx.js';
 
 export function RallyMatch({state,onShare,onRemove,onLeave,onCustomize}) {
@@ -13,6 +14,9 @@ export function RallyMatch({state,onShare,onRemove,onLeave,onCustomize}) {
  const [tvOpen,setTvOpen]=useState(false),[managing,setManaging]=useState(false),[view,setView]=useState('play');
  const relay=game.mode==='relay', turn=game.players.find(p=>p.id===game.turnId);
  const host=game.me===game.hostId, finished=game.status==='finished';
+ const adminOn=useAdminView();
+ const peek=usePeek(adminOn && relay && !finished && game.runState==='racing' && view==='play',
+   {code:game.code,puzzle:game.puzzle,stage:game.stage},game.stage);
  const remaining=remainingTime(game,clock,offset);
  const relayStatus = game.runState !== 'racing' ? 'Your run ended. Watch Race Progress for the result.'
    : remaining === 0 ? 'Time’s up. Updating results…'
@@ -35,7 +39,7 @@ export function RallyMatch({state,onShare,onRemove,onLeave,onCustomize}) {
    {finished||view==='race'?(relay?<RelayBoards game={game} clock={clock} offset={offset}/>:<RallyProgress game={game} clock={clock} offset={offset}/>):<>
      <div className="rally-stage-notice" role="status">{relay?relayTeamName(game.team)+' · '+relayStatus:game.runState==='out'?'Your run has ended. Watch the race to see who wins.':`Stage ${game.stage}: solve this ${game.slots}-ball code to advance.`}</div>
      <button className="link-btn" onClick={onCustomize}>✦ Customize my board</button>
-     <GuessPanel mine={myGuesses(game)} limit={6} attempt={nextAttempt(game)} canSubmit={canSubmit} draft={draft} selected={selected} onSelect={setSelected} onColor={color} onClear={resetDraft} appearance={appearance}
+     <GuessPanel mine={myGuesses(game)} limit={6} attempt={nextAttempt(game)} canSubmit={canSubmit} draft={draft} selected={selected} onSelect={setSelected} onColor={color} onClear={resetDraft} appearance={appearance} peek={peek}
        onSubmit={()=>{if(canSubmit&&!draft.includes(null)){play('message-sent-swish');void act('guess',{colors:[...draft],puzzle:game.puzzle,stage:game.stage,attempt:nextAttempt(game)});}}}/>
      <p className="rally-private">{relay?'Both teams solve the same puzzles. Live clues are private to your team.':'🔒 Your guesses stay private during the race.'}</p>
    </>}

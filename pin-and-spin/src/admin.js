@@ -92,14 +92,15 @@ export function useAdminView() {
 // The secret of a game being played, fetched from the server while the admin view is on.
 // target: { code } for a room or { id } for your solo/story game; key changes when the code does.
 export function usePeek(enabled, target, key) {
-  const [secret, setSecret] = useState(null);
+  const [result, setResult] = useState(null);
   const json = JSON.stringify(target || {});
+  const request = JSON.stringify([json, key]);
   useEffect(() => {
-    if (!enabled) { setSecret(null); return undefined; }
+    if (!enabled) { setResult(null); return undefined; }
     let off = false;
-    callGame('admin_peek', {}, JSON.parse(json)).then((r) => { if (!off) setSecret(Array.isArray(r.secret) ? r.secret : null); })
-      .catch(() => { if (!off) setSecret(null); });
+    callGame('admin_peek', {}, JSON.parse(json)).then((r) => { if (!off) setResult({ request, secret: Array.isArray(r.secret) ? r.secret : null }); })
+      .catch(() => { if (!off) setResult(null); });
     return () => { off = true; };
-  }, [enabled, json, key]);
-  return enabled ? secret : null;
+  }, [enabled, json, request]);
+  return enabled && result?.request === request ? result.secret : null;
 }

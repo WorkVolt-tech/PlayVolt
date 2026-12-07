@@ -29,10 +29,10 @@ export function TvLobby({ game }) {
       <LeaderLine players={players} leaders={leaders} />
     </section>
     <section className="tv-players">
-      {players.map((p) => <div className={'tv-player' + (p.ready ? ' ready' : '') + (p.away ? ' away' : '')} key={p.id}>
+      {players.map((p, index) => <div className={'tv-player' + (p.ready ? ' ready' : '') + (p.away ? ' away' : '')} key={p.id}>
         <PlayerAvatar player={p} size="lg" />
         <strong>{p.name}<WinsBadge player={p} leaders={leaders} /></strong>
-        <span>{p.id === game.hostId ? '★ HOST' : p.away ? 'AWAY' : p.ready ? 'READY' : 'WAITING'}</span>
+        <span>{p.id === game.hostId ? '★ HOST' : p.away ? 'AWAY' : p.ready ? 'READY' : 'WAITING'}{game.mode === 'relay' && ((p.relayTeam ?? index % 2) === 0 ? ' · Team Blue' : ' · Team Gold')}</span>
       </div>)}
       {Array.from({ length: Math.max(0, 2 - players.length) }, (_, i) => <div className="tv-player empty" key={'e' + i}>
         <span className="tv-empty-seat">＋</span><strong>Waiting…</strong><span>&nbsp;</span>
