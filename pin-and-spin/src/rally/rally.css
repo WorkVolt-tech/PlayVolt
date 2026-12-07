@@ -10,10 +10,54 @@
 .relay-lane p { margin: .35em 0; }
 .relay-roster { overflow-wrap: anywhere; }
 .relay-turn { font-weight: 800; }
-.relay-tv { width: min(94vw, 82rem); margin: 0 auto; }
-.relay-tv .code-row { min-height: 0; padding-block: clamp(2px, .55vh, 8px); }
-.relay-tv .code-board { gap: clamp(2px, .45vh, 6px); }
-.relay-tv .relay-lane { padding-block: clamp(.35rem, 1.2vh, 1rem); }
+/* Keep all six rows and a little TV edge clearance inside the available height. */
+.relay-tv {
+  --relay-peg: clamp(12px, min(4.8vh, 4vw), 58px);
+  --relay-dot: clamp(4px, calc(var(--relay-peg) * .27), 15px);
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  width: min(94vw, 82rem);
+  margin: 0 auto;
+  padding-bottom: 2vh;
+  font-size: clamp(10px, min(2.35vh, 1.55vw), 22px);
+}
+.relay-tv > h2 { flex: none; margin: 0 0 .6vh; font-size: 1.35em; }
+.relay-tv .relay-grid { flex: 1 1 0; min-height: 0; gap: 1.2vw; }
+.relay-tv ~ .tv-start { position: relative; inset: auto; flex: none; align-self: flex-end; padding: .4em 1em; }
+.relay-tv .relay-lane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  padding: clamp(4px, 1vh, 14px) clamp(6px, 1vw, 18px);
+}
+.relay-tv .relay-lane > :not(.relay-styled-board) { flex: none; }
+.relay-tv .relay-styled-board { flex: 1 1 0; min-height: 0; display: flex; padding: .5vh; }
+.relay-tv .code-board {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+  display: grid;
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  gap: clamp(1px, .5vh, 7px);
+}
+.relay-tv .code-row { min-height: 0; padding: 1px clamp(3px, .6vw, 10px); }
+.relay-tv .code-board .code-slots { gap: clamp(2px, .65vw, 14px); }
+.relay-tv .code-board .code-slots .tiny-peg {
+  width: var(--relay-peg);
+  height: var(--relay-peg);
+  min-width: 0;
+  font-size: calc(var(--relay-peg) * .6);
+}
+.relay-tv .code-board .feedback-dots {
+  grid-template-columns: repeat(2, var(--relay-dot));
+  width: auto;
+  gap: clamp(2px, .35vh, 6px);
+}
+.relay-tv .code-board .feedback-dots.five { grid-template-columns: repeat(3, var(--relay-dot)); }
+.relay-tv .code-board .feedback-dots i { width: var(--relay-dot); height: var(--relay-dot); }
 @media (max-width: 580px) { .relay-boards:not(.relay-tv) .relay-grid { grid-template-columns: 1fr; } }
 
 .relay-avatar-roster{display:flex;gap:.25rem .6rem;flex-wrap:wrap;margin:.4rem 0}
