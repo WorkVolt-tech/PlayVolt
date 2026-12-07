@@ -55,7 +55,7 @@ export function ClueEntry({own,count,required,text,setText,feedback,setFeedback,
    ?<form className="panel" onSubmit={e=>{e.preventDefault();if(!text.trim())return;const warning=validate(text);if(warning){setFeedback(warning);return}setFeedback('');onSubmit(text)}}>
      <label htmlFor="online-clue">{t("Your clue")}</label>
      <input id="online-clue" value={text} maxLength={80} onChange={e=>{setText(e.target.value);setFeedback('')}} placeholder={t("One word or short phrase")} aria-describedby="clue-rule"/>
-     <small id="clue-rule">{imp?t("Use a believable clue. Protected game words are not allowed."):t("Use a related clue without giving away the word. Names, numbers and other languages are welcome.")}</small>
+     <small id="clue-rule">{t("One word or short phrase")}</small>
      {feedback&&<p className="clue-feedback" role="alert">{t(feedback)}</p>}
      {!feedback&&!imp&&<small className="notice" aria-live="polite">{t(advise(text))}</small>}
      <button className="button" disabled={disabled||!text.trim()}>{t("Submit clue")}</button>
