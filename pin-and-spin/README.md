@@ -353,8 +353,9 @@ Multiplayer remains Classic 4 guesses and Code Rally 6 guesses.
 
 ### Rally Relay
 Create a Rally Relay room with 2–10 players and choose **Show on TV** to pair a display.
-The lobby splits players into Team Blue and Team Gold in join order. Each team has
-its own code of the same length, so the TV can show both sets of clues during play.
+The lobby splits players into Team Blue and Team Gold in join order. Both teams play
+the same codes at their own pace. Only teammates see live clues. The TV shows progress
+and turns, then reveals both boards when the match ends.
 Teams get six guesses and three minutes for each stage (4, 4, 5 and 6 balls).
 Team members take turns submitting, with turn order carrying across stages. A solo teammate submits every guess for their team.
 First to finish wins. If both runs end early, Rally's usual tiebreakers apply.

@@ -157,7 +157,13 @@ export function winLeaders(players) {
 
 // Server timestamp for the next scheduled reveal, shared by phone and TV.
 export function nextRevealAt(game) {
-  if (game?.status !== 'playing' || !game.deadline) return null;
+  if (game?.status !== 'playing') return null;
+  if (game.mode === 'relay' && game.team == null) {
+    const deadlines = (game.teams || []).filter(team => team.state === 'racing' && team.deadline)
+      .map(team => Date.parse(team.deadline)).filter(Number.isFinite);
+    return deadlines.length ? Math.min(...deadlines) : null;
+  }
+  if (!game.deadline) return null;
   const end = new Date(game.deadline).getTime();
   return game.mode === 'rush' ? end - Math.max(0, 4 - game.round) * 60000 : end;
 }

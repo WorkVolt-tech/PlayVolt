@@ -17,16 +17,18 @@ export function RelayBoards({ game, clock, offset, tv = false }) {
         const next = game.players.find(player => player.id === team.turnId);
         const members = game.players.filter(player => team.members.includes(player.id));
         const style = normalizeCosmetics((next || members[0])?.appearance);
-        const time = team.deadline ? formatClock(Math.max(0, Date.parse(team.deadline) - clock - offset)).join(':') : null;
+        const timeLeft = team.deadline ? Math.max(0, Date.parse(team.deadline) - clock - offset) : null;
+        const time = timeLeft === null ? null : formatClock(timeLeft).join(':');
+        const ending = team.state === 'racing' && timeLeft === 0;
         return <article className={'surface relay-lane relay-team-' + team.id} key={team.id}>
           <header><h3>{relayTeamName(team.id)}</h3>{!finished && team.state === 'racing' && <strong>{time}</strong>}</header>
           <div className="relay-roster relay-avatar-roster">{members.map(player => <span key={player.id}><PlayerAvatar player={player} size="sm" /> {player.name}</span>)}</div>
           <p>Stage {team.stage}/4 · {team.completed}/4 solved</p>
           <p className="relay-turn">{finished ? team.totalGuesses + ' guesses' :
-            next ? 'Up next: ' + next.name : 'Run ended'}</p>
-          <div className={'relay-styled-board board-theme-' + style.board} style={cosmeticStyle(style)}>
+            ending ? 'Time’s up · updating results' : next ? 'Up next: ' + next.name : 'Run ended'}</p>
+          {!team.cluesHidden ? <div className={'relay-styled-board board-theme-' + style.board} style={cosmeticStyle(style)}>
             <CodeBoard mine={team.guesses} limit={6} attempt={0} draft={Array(team.slots).fill(null)} shape={style.piece} pinShape={style.pin} />
-          </div>
+          </div> : <p className="field-help">{team.guessCount} / 6 guesses · clues on team phones</p>}
         </article>;
       })}
     </div>
