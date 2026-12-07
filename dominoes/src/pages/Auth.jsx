@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { db } from '../lib/supabase'
 import './Auth.css'
 
+export const PASSWORD_RESET_URL = 'https://playvolt-hub.pages.dev/reset-password'
+
 export default function Auth() {
   const navigate = useNavigate()
   const [mode, setMode] = useState('login') // login | signup
@@ -98,6 +100,11 @@ export default function Auth() {
             onKeyDown={e => e.key === 'Enter' && handleSubmit()}
           />
         </div>
+
+        {mode === 'login' && (
+          // Shared PlayVolt password reset on the hub: one account for every game, so one reset page.
+          <a className="auth-forgot" href={PASSWORD_RESET_URL} target="_blank" rel="noopener">Forgot password?</a>
+        )}
 
         {error && <div className="auth-error">{error}</div>}
 

@@ -146,3 +146,13 @@
   padding-left: calc(1rem + env(safe-area-inset-left, 0px));
   padding-right: calc(1rem + env(safe-area-inset-right, 0px));
 }
+
+/* Forgot password (opens the shared PlayVolt reset page on the hub) */
+.auth-forgot {
+  align-self: flex-end;
+  margin-top: -0.35rem;
+  color: var(--gold);
+  font-family: 'DM Mono', monospace;
+  font-size: 0.62rem;
+  text-decoration: underline;
+}
