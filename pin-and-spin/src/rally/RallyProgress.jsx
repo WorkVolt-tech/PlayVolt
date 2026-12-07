@@ -10,8 +10,8 @@ export function rallyStandings(players) {
     (a.rally?.totalGuesses || 0)-(b.rally?.totalGuesses || 0) ||
     (a.rally?.elapsedMs ?? Infinity)-(b.rally?.elapsedMs ?? Infinity));
 }
-export function RallyStages() {
-  return <div className="rally-stages">{[4,4,5,6].map((n,i)=><div key={i}>
+export function RallyStages({mode}) {
+  return <div className="rally-stages">{[4,4,5,mode === 'relay' ? 5 : 6].map((n,i)=><div key={i}>
     <strong>STAGE {i+1}</strong><span>{n} balls</span><small>6 guesses · 3 minutes</small>
   </div>)}</div>;
 }
