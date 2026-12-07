@@ -158,7 +158,8 @@ export function winLeaders(players) {
 // Server timestamp for the next scheduled reveal, shared by phone and TV.
 export function nextRevealAt(game) {
   if (game?.status !== 'playing') return null;
-  if (game.mode === 'relay' && game.team == null) {
+  if (game.mode === 'relay' && game.relayReviewAt) return Date.parse(game.relayReviewAt);
+  if (game.mode === 'relay') {
     const deadlines = (game.teams || []).filter(team => team.state === 'racing' && team.deadline)
       .map(team => Date.parse(team.deadline)).filter(Number.isFinite);
     return deadlines.length ? Math.min(...deadlines) : null;

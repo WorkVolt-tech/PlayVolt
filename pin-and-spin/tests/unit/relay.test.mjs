@@ -167,3 +167,98 @@ test('Relay peek returns only the signed-in admin’s current stage, never to a 
     assert.ok(state.teams.every(team=>!('secret' in team)));
   }
 });
+
+test('Synchronized Relay reveals each result, advances both teams and keeps score across misses', async t => {
+  const db = await freshDb();
+  t.after(() => db.close());
+  const client = game(db);
+  const {code, players, display} = await client.room('relay', 2);
+  const call = (action, player, data = {}) => client.api(action, code, players[player].token, data);
+  const tv = () => client.api('display', code, display);
+  const started = await call('start', 0, {relaySynchronized:true});
+  const codes = (await db.query('select secret from public.pin_and_spin_rally_codes order by stage')).rows.map(row => row.secret);
+  const send = (player, stage, attempt, colors) => call('guess', player, {puzzle:started.puzzle, stage, attempt, colors});
+  const advance = async () => {
+    await db.exec("update public.pin_and_spin_rally_codes set relay_resolved_at=clock_timestamp()-interval '11 seconds' where relay_resolved_at is not null");
+    return tv();
+  };
+
+  assert.deepEqual(started.relayResults,[]);
+  assert.equal(started.teams[0].deadline,started.teams[1].deadline);
+  const wrong = [0,0,0,0];
+  const blue = await send(0,1,1,wrong);
+  assert.equal(blue.guesses.length,1);
+  assert.equal((await call('state',1)).teams[0].guessCount,1);
+  assert.deepEqual((await tv()).teams[0].guesses,[]);
+  const result = await send(1,1,1,codes[0]);
+  assert.deepEqual(result.teams.map(team=>[team.stage,team.completed]),[[1,0],[1,1]]);
+  assert.deepEqual(result.relayResults[0].answer,codes[0]);
+  assert.equal(result.relayResults[0].winner,1);
+  assert.deepEqual(result.relayResults[0].teams[0].guesses[0].colors,wrong);
+  assert.equal(nextRevealAt(result),Date.parse(result.relayReviewAt));
+  assert.equal(nextRevealAt(await tv()),Date.parse(result.relayReviewAt));
+  assert.equal(canSubmitGuess(result,{busy:false,remainingMs:null}),false);
+  assert.equal((await send(0,1,2,codes[0])).teams[0].guessCount,1);
+
+  const second = await advance();
+  assert.deepEqual(second.teams.map(team=>[team.stage,team.guessCount]),[[2,0],[2,0]]);
+  assert.equal(second.teams[0].deadline,second.teams[1].deadline);
+  assert.ok(nextRevealAt(second)>Date.parse(result.relayReviewAt));
+  assert.deepEqual((await send(0,1,2,codes[0])).guesses,[]);
+  assert.deepEqual(second.relayResults,result.relayResults);
+  const wrong2 = codes[1].map(color => (color+1)%6);
+  for (let attempt=1; attempt<=6; attempt++) await send(0,2,attempt,wrong2);
+  const waiting = await call('state',0);
+  assert.equal(waiting.runState,'out');
+  assert.equal(nextRevealAt(waiting),Date.parse(waiting.teams[1].deadline));
+  for (let attempt=1; attempt<=6; attempt++) await send(1,2,attempt,wrong2);
+  const missed = await tv();
+  assert.equal(missed.relayResults[1].winner,null);
+  assert.deepEqual(missed.relayResults[1].answer,codes[1]);
+  assert.deepEqual(missed.relayResults[1].teams.map(team=>team.guesses.length),[6,6]);
+  assert.ok(missed.teams.every(team=>!team.cluesHidden));
+
+  const third = await advance();
+  assert.equal(third.stage,3);
+  assert.ok(third.teams.every(team=>team.state==='racing'&&team.slots===5));
+  await db.exec("update public.pin_and_spin_rally_runs set deadline=clock_timestamp()-interval '1 second'");
+  assert.equal((await tv()).relayResults[2].winner,null);
+  assert.equal((await advance()).stage,4);
+  const final = await send(1,4,1,codes[3]);
+  assert.equal(final.status,'finished');
+  assert.deepEqual(final.winners,[players[1].id]);
+  assert.deepEqual(final.teams.map(team=>team.completed),[0,2]);
+  assert.deepEqual(final.relayResults.map(round=>round.winner),[1,null,null,1]);
+  assert.deepEqual((await call('replay',0)).teams,[]);
+  await call('ready',1,{ready:true});
+  assert.deepEqual((await call('start',0,{relaySynchronized:true})).relayResults,[]);
+});
+
+test('Synchronized Relay ties on equal points and keeps the final missed puzzle visible', async t => {
+  const db = await freshDb();
+  t.after(() => db.close());
+  const client = game(db);
+  const {code, players, display} = await client.room('relay', 2);
+  const call = (action, index, data) => client.api(action,code,players[index].token,data);
+  const started = await call('start',0,{relaySynchronized:true});
+  const codes = (await db.query('select secret from public.pin_and_spin_rally_codes order by stage')).rows.map(row => row.secret);
+  for (const [index,colors] of codes.slice(0,2).entries()) {
+    await call('guess',index,{puzzle:started.puzzle,stage:index+1,attempt:1,colors});
+    await db.exec("update public.pin_and_spin_rally_codes set relay_resolved_at=clock_timestamp()-interval '11 seconds' where relay_resolved_at is not null");
+    await client.api('display',code,display);
+  }
+  for (const stage of [3,4]) {
+    await db.exec("update public.pin_and_spin_rally_runs set deadline=clock_timestamp()-interval '1 second'");
+    const expired = await client.api('display',code,display);
+    assert.deepEqual(expired.relayResults.at(-1).answer,codes[stage-1]);
+    assert.equal(expired.relayResults.at(-1).winner,null);
+    if (stage===4) {
+      assert.equal(expired.status,'finished');
+      assert.deepEqual(new Set(expired.winners),new Set(players.map(player=>player.id)));
+      assert.deepEqual(expired.teams.map(team=>team.completed),[1,1]);
+    } else {
+      await db.exec("update public.pin_and_spin_rally_codes set relay_resolved_at=clock_timestamp()-interval '11 seconds' where relay_resolved_at is not null");
+      await client.api('display',code,display);
+    }
+  }
+});
