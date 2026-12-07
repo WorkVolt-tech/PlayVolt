@@ -14,7 +14,7 @@ export function censorClueText(value){return String(value??'').normalize('NFKC')
 // Preserve word order and digits. Normalize accents and obvious English plurals
 // only when the singular exists in the vocabulary.
 export function clueSignature(value){
- return (fold(value).match(/[\\p{L}\\p{N}]+/gu)||[]).map(t=>{
+ return (fold(value).match(/[\p{L}\p{N}]+/gu)||[]).map(t=>{
   const singular=/^[a-z]+$/.test(t)?stem(t):t;
   return dictionary.has(singular)?singular:t;
  }).join(' ');
@@ -22,7 +22,7 @@ export function clueSignature(value){
 export function clueError({clue,previous,secretWord}){
  const s=String(clue??'').trim();
  if(!s||Array.from(s).length>80)return 'Enter a word or short phrase (1–80 characters).';
- if(!/[\\p{L}\\p{N}]/u.test(s))return 'Enter a clue containing a letter or number.';
+ if(!/[\p{L}\p{N}]/u.test(s))return 'Enter a clue containing a letter or number.';
  if(secretWord){const words=[secretWord,FRENCH_WORDS[secretWord]?.word].filter(Boolean);const patterns=words.map(w=>Array.from(fold(w).replace(/[^a-z0-9]/g,'')).map(c=>leet[c]||c).join('[^\\p{L}\\p{N}]*'));if(new RegExp('(?<![\\p{L}\\p{N}])(?:'+patterns.join('|')+')(?![\\p{L}\\p{N}])','iu').test(s.normalize('NFKC')))return 'That clue contains a protected game word. Choose another.';}
  const signature=clueSignature(s),compact=signature.replace(/ /g,'');
  if(/^(asdfgh(jkl)?|qwerty(uiop)?|zxcvbn(m)?|qazwsx|123qwe)$/.test(compact)||/^([a-z])\1{5,}$/.test(compact))return 'Enter a meaningful clue instead of keyboard mashing.';
