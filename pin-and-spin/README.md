@@ -360,14 +360,14 @@ lengths are 4, 4, 5 and 6 balls. Teammates take turns submitting, with turn orde
 carrying across puzzles. In a one-person team, the same player submits every guess.
 
 The first team to solve a puzzle earns one point. If both teams run out of guesses
-or the timer expires, no point is awarded. Phones and the TV show both teams' guess
-counts during play, with live clues visible to teammates only. When a puzzle ends,
-both boards and the answer are revealed. The next puzzle starts for both teams
+or the timer expires, no point is awarded. The TV shows both teams' submitted guesses
+and Pin/Spin feedback as they play. Phones show their own team's guesses and the other
+team's guess count. When a puzzle ends, both boards and the answer are revealed. The next puzzle starts for both teams
 after 10 seconds, and past results stay available on phones until the rematch.
 
 The team with the most points after four puzzles wins. Equal positive scores tie,
 and a zero-point match has no winner. Migration 031 adds synchronized rounds for
-Relay matches started by the updated client.
+Relay matches started by the updated client. Migration 032 shows live guesses on the TV.
 ### Duel
 From the home screen, open Duel and search for an existing PlayVolt friend by username.
 They can accept later in their Duel inbox. Both players independently get eight guesses
