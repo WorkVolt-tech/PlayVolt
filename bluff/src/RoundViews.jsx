@@ -90,6 +90,7 @@ export function VotePanel({players,role,selected,voted,disabled,onVote,count,req
   {ally&&<p>{t("Vote for someone other than your suspected ally.")}</p>}
   {players.map(p=><button className={'vote '+(selected===p.id?'selected':'')} key={p.id} disabled={disabled} onClick={()=>onVote(p.id)}>
    <span>{p.emoji}</span><b>{p.name}{suspicions.includes(p.id)?' 🚩':''}</b><span>{selected===p.id?'✓':'›'}</span></button>)}
+  {!players.length&&<p className="notice">{t('No eligible suspects remaining.')}</p>}
   <p className="notice">{selected||voted?t('✓ Vote submitted · '):''}{count}/{required} {t("votes cast")}</p>
  </section>;
 }
