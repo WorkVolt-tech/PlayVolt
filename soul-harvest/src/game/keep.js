@@ -506,9 +506,13 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       if (this.frozen > 0) { ctx.fillStyle = 'rgba(100,200,255,.18)'; ctx.fillRect(sx - this.w / 2, this.y - this.h / 2, this.w, this.h); }
       const bob = Math.sin(this.animT * .11) * 1.5;
       ctx.translate(sx + (this.hitFlash > 0 ? (Math.random() - .5) * 4 : 0), this.y + bob); ctx.scale(this.dir, 1);
-      if (this.hitFlash > 0) ctx.filter = 'brightness(2.8) saturate(.3)';
       this.type.draw(ctx, this);
-      ctx.filter = 'none';
+      if (this.hitFlash > 0) {
+        // cheap hit flash: re-draw the same shapes additively (canvas `filter` stalls badly with several enemies)
+        ctx.globalCompositeOperation = 'lighter';
+        this.type.draw(ctx, this); this.type.draw(ctx, this);
+        ctx.globalCompositeOperation = 'source-over';
+      }
       ctx.restore();
       if (!this.dead && this.hp < this.maxHp && !this.isBoss) {
         const bw = 40, bx = sx - bw / 2, by = this.y - this.h / 2 - 10;
@@ -658,6 +662,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       if (player.atkBox) {
         const ab = player.atkBox;
         let landed = false;
+        const firstContact = ab.hit.size === 0;
         for (const e of this.enemies) {
           if (e.dead || ab.hit.has(e)) continue;
           if (rectsOverlap(ab.wx, ab.y, ab.w, ab.h, e.wx, e.y, e.w, e.h)) {
@@ -667,7 +672,8 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
           }
         }
         if (landed) {
-          hitStop = Math.max(hitStop, ab.stop); shake.t = Math.max(shake.t, ab.shake);
+          if (firstContact) hitStop = Math.max(hitStop, ab.stop);   // one freeze per swing, not one per enemy
+          shake.t = Math.max(shake.t, ab.shake);
           if (ab.heavy) flash('#331100', .18);
           if (ab.pogo) player.vy = Math.min(player.vy, -4);
           if (ab.plunge) { player.plunging = false; player.atk = null; player.atkBox = null; player.vy = -8; player.airJumps = 1; player.airDash = true; shake.t = Math.max(shake.t, 6); }
@@ -898,5 +904,5 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   }
 
   restart();
-  return { step, applyLoadout, setArmoryOpen, restart };
+  return { step, applyLoadout, setArmoryOpen, restart, debug: { game, player, ET, Enemy, GROUND } };
 }

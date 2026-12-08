@@ -22,6 +22,7 @@ export function startPhaser({ parent, loadout, onArmoryKey }) {
         const tex = this.textures.createCanvas('keep', VIEW_W, VIEW_H);
         this.add.image(0, 0, 'keep').setOrigin(0);
         keep = startKeep({ canvas: tex.canvas, loadout, onArmoryKey });
+        window.soulHarvest = keep; // handle for automated playtests
         if (pending.loadout) keep.applyLoadout(pending.loadout);
         if (pending.armory !== null) keep.setArmoryOpen(pending.armory);
         this.keepTex = tex;
