@@ -1,5 +1,12 @@
 // Stable game IDs remain unchanged; translate only presentation.
 export const FRENCH_UI=Object.freeze({
+  "My suspects": "Mes suspects",
+  "Private notes only. This does not cast a vote.": "Notes privées seulement. Ceci ne compte pas comme un vote.",
+  "Funny": "Drôle",
+  "Interesting": "Intéressant",
+  "Suspicious": "Suspect",
+  "Red flag": "Signal d’alerte",
+
   "Skip animation": "Passer l’animation",
   "Counting the votes…": "Dépouillement des votes…",
 
