@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ACTIONS, DEFAULT_BINDS, keyLabel, rebind } from '../game/controls.js';
 import { ITEMS, SLOTS, SKIN_TONES, HAIR_COLORS, EYE_COLORS, HAIR_STYLES, resolveLoadout, statText } from '../game/gear.js';
 import { drawHero } from '../game/hero.js';
 
@@ -46,17 +47,11 @@ function Swatches({ colors, value, onPick, label }) {
   );
 }
 
-export default function Armory({ loadout, onChange, onClose }) {
+function GearTab({ loadout, onChange }) {
   const setLook = (k, v) => onChange({ ...loadout, look: { ...loadout.look, [k]: v } });
   const setGear = (slot, id) => onChange({ ...loadout, gear: { ...loadout.gear, [slot]: id } });
   const kit = resolveLoadout(loadout);
   return (
-    <div className="armory" role="dialog" aria-label="Armory">
-      <div className="armory-card">
-        <div className="armory-head">
-          <h2>☩ ARMORY ☩</h2>
-          <button className="arm-close" onClick={onClose}>Close (I)</button>
-        </div>
         <div className="armory-body">
           <div className="armory-left">
             <HeroPreview loadout={loadout} />
@@ -96,6 +91,99 @@ export default function Armory({ loadout, onChange, onClose }) {
             ))}
           </div>
         </div>
+  );
+}
+
+// Skills: equip any learned skill into any slot; see ranks and where to find the rest.
+function SkillsTab({ host }) {
+  const [state, setState] = useState(() => host.getSkills());
+  const [slot, setSlot] = useState(0);
+  const refresh = () => setState(host.getSkills());
+  const byId = Object.fromEntries(state.list.map(x => [x.id, x]));
+  const put = id => { host.setEquip(slot, id); refresh(); setSlot(s => Math.min(4, s + 1)); };
+  return (
+    <div className="skills-tab">
+      <p className="arm-help">Pick a slot, then a skill to put in it. Each skill costs mana (MP) per cast. Collect more souls of a skill to rank it up (+20% damage per rank).</p>
+      <div className="slot-row">
+        {state.equip.map((id, i) => (
+          <button key={i} className={'eslot' + (slot === i ? ' sel' : '')} onClick={() => setSlot(i)}>
+            <span className="eslot-n">{i + 1}</span>
+            <span className="eslot-icon">{id ? byId[id].icon : '—'}</span>
+            <span className="eslot-name">{id ? byId[id].name : 'empty'}</span>
+            {id && <span className="eslot-clear" role="button" aria-label="Clear slot" onClick={e => { e.stopPropagation(); host.setEquip(i, null); refresh(); }}>✕</span>}
+          </button>
+        ))}
+      </div>
+      <div className="skill-list">
+        {state.list.map(x => {
+          const known = x.rank > 0, inSlot = state.equip.indexOf(x.id);
+          return (
+            <button key={x.id} className={'skill' + (known ? '' : ' locked') + (inSlot >= 0 ? ' on' : '')} disabled={!known} onClick={() => put(x.id)}>
+              <span className="skill-icon">{known ? x.icon : '🔒'}</span>
+              <span className="skill-text">
+                <span className="skill-name">{x.name}{known && <span className="skill-rank"> · Rank {x.rank}{inSlot >= 0 ? ' · slot ' + (inSlot + 1) : ''}</span>}</span>
+                <span className="skill-desc">{x.desc} · {x.mp} MP</span>
+                <span className="skill-from">{known ? (x.next ? `Souls ${x.count}/${x.next} to rank ${x.rank + 1}` : 'Max rank') : 'Drops from: ' + x.from}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// Controls: click a key box, then press the key you want. Esc cancels, Backspace clears.
+function ControlsTab({ binds, onBinds }) {
+  const [wait, setWait] = useState(null);
+  useEffect(() => {
+    if (!wait) return;
+    const h = e => {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.code === 'Escape') { setWait(null); return; }
+      onBinds(rebind(binds, wait.action, wait.slot, e.code === 'Backspace' || e.code === 'Delete' ? '' : e.code));
+      setWait(null);
+    };
+    window.addEventListener('keydown', h, true);
+    return () => window.removeEventListener('keydown', h, true);
+  }, [wait, binds, onBinds]);
+  return (
+    <div className="controls-tab">
+      <p className="arm-help">Click a box, then press a key. Each action can have two keys. Esc cancels, Backspace clears. A key can only do one thing — assigning it elsewhere moves it.</p>
+      <div className="bind-grid">
+        {ACTIONS.map(a => (
+          <div className="bind-row" key={a.id}>
+            <span className="bind-name">{a.name}</span>
+            {[0, 1].map(slot => (
+              <button key={slot} className={'bind-key' + (wait && wait.action === a.id && wait.slot === slot ? ' wait' : '')} onClick={() => setWait({ action: a.id, slot })}>
+                {wait && wait.action === a.id && wait.slot === slot ? 'press a key…' : keyLabel(binds[a.id][slot])}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <button className="chip" onClick={() => onBinds(structuredClone(DEFAULT_BINDS))}>Reset to defaults</button>
+    </div>
+  );
+}
+
+export default function Armory({ loadout, onChange, binds, onBinds, host, onClose }) {
+  const [tab, setTab] = useState('gear');
+  return (
+    <div className="armory" role="dialog" aria-label="Armory">
+      <div className="armory-card">
+        <div className="armory-head">
+          <h2>☩ ARMORY ☩</h2>
+          <div className="tabs">
+            {[['gear', 'Look & Gear'], ['skills', 'Skills'], ['controls', 'Controls']].map(([id, name]) => (
+              <button key={id} className={'tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{name}</button>
+            ))}
+          </div>
+          <button className="arm-close" onClick={onClose}>Close</button>
+        </div>
+        {tab === 'gear' && <GearTab loadout={loadout} onChange={onChange} />}
+        {tab === 'skills' && host && <SkillsTab host={host} />}
+        {tab === 'controls' && <ControlsTab binds={binds} onBinds={onBinds} />}
       </div>
     </div>
   );

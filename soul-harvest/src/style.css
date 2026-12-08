@@ -85,13 +85,88 @@
   .chip.on, .item.on { border-color:#ffcc44; box-shadow:0 0 10px rgba(255,200,60,.45); }
   .chip:hover, .item:hover { border-color:#cc88ff; }
 
-  .touchpad { display:none; }
+  /* ── mana, potions, skill ranks ── */
+  #mp-bar-bg { width:90px; }
+  #mp-fill { height:100%; background:linear-gradient(90deg,#1a3a9a,#4a8aff); transition:width .15s; }
+  #mp-txt { font-size:9px; color:#4a6aaa; font-family:'Cinzel',serif; }
+  .sk .sk-cost { color:#5a8aee; }
+  .sk .sk-rank { position:absolute; top:9px; right:3px; font-size:6px; color:#ffcc55; letter-spacing:-1px; }
+  .sk.nomp.has { opacity:.5; }
+  .sk.has { cursor:pointer; }
+  .potion { width:44px; height:54px; border:1px solid #2a0a2a; background:#0e000c; border-radius:3px; position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; user-select:none; touch-action:none; }
+  .potion.hp { border-color:#6a1a2a; } .potion.mp { border-color:#1a2a6a; }
+  .potion.empty { opacity:.4; }
+  .pot-flask { width:16px; height:20px; border-radius:3px 3px 9px 9px; }
+  .potion.hp .pot-flask { background:radial-gradient(circle at 40% 70%,#ff6a7a,#a0102a); }
+  .potion.mp .pot-flask { background:radial-gradient(circle at 40% 70%,#7aa8ff,#1a3aa0); }
+  .pot-n { position:absolute; bottom:2px; right:4px; font-family:'Cinzel',serif; font-size:11px; color:#e8d5b7; }
+  .pot-key { position:absolute; top:2px; left:3px; font-family:'Cinzel',serif; font-size:7px; color:#6a5a6a; }
+  .se-rank { font-size:8px; color:#ffcc55; min-width:16px; }
+
+  /* ── armory tabs ── */
+  .armory-head { gap:10px; flex-wrap:wrap; }
+  .tabs { display:flex; gap:4px; }
+  .tab { font-family:'Cinzel',serif; font-size:10px; letter-spacing:.12em; color:#a890b8; background:#14000f; border:1px solid #3a1a3a; border-radius:3px; padding:5px 10px; cursor:pointer; }
+  .tab.on { color:#ffdd88; border-color:#ffcc44; }
+  .arm-help { font-family:'IM Fell English',serif; font-size:12px; color:#9a84a8; margin-bottom:10px; }
+  .skills-tab, .controls-tab { padding:14px; }
+  .slot-row { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .eslot { position:relative; width:88px; height:64px; background:#14000f; border:1px solid #3a1a3a; border-radius:4px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; cursor:pointer; font-family:'Cinzel',serif; color:#c8b0d8; }
+  .eslot.sel { border-color:#ffcc44; box-shadow:0 0 12px rgba(255,200,60,.45); }
+  .eslot-n { position:absolute; top:2px; left:5px; font-size:9px; color:#7a5a8a; }
+  .eslot-icon { font-size:20px; }
+  .eslot-name { font-size:8px; }
+  .eslot-clear { position:absolute; top:1px; right:4px; font-size:10px; color:#aa6677; }
+  .skill-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:6px; }
+  .skill { display:flex; gap:8px; align-items:center; text-align:left; background:#14000f; border:1px solid #3a1a3a; border-radius:4px; padding:7px; cursor:pointer; color:#e0cce8; }
+  .skill.on { border-color:#8a6aaa; }
+  .skill.locked { opacity:.55; cursor:default; }
+  .skill:not(.locked):hover { border-color:#cc88ff; }
+  .skill-icon { font-size:22px; width:28px; text-align:center; }
+  .skill-text { display:flex; flex-direction:column; gap:2px; }
+  .skill-name { font-family:'Cinzel',serif; font-size:10px; }
+  .skill-rank { color:#ffcc55; }
+  .skill-desc { font-size:11px; color:#a890b8; }
+  .skill-from { font-size:10px; color:#7a6a8a; font-style:italic; }
+  .bind-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:4px 16px; margin-bottom:12px; }
+  .bind-row { display:flex; align-items:center; gap:6px; }
+  .bind-name { flex:1; font-size:12px; color:#c8b0d8; }
+  .bind-key { min-width:72px; font-family:'Cinzel',serif; font-size:10px; color:#e8d5b7; background:#1a0614; border:1px solid #4a2a4a; border-radius:3px; padding:5px 6px; cursor:pointer; }
+  .bind-key.wait { border-color:#ffcc44; color:#ffdd88; }
+
+  /* ── touch gamepad ── */
+  .controller { display:none; }
   @media (pointer:coarse) {
-    #controls, #heal-hint { display:none; }
-    body { justify-content:flex-start; padding-top:8px; }
+    #controls { display:none; }
+    body { justify-content:flex-start; padding-top:6px; }
     #soul-panel { transform:scale(.62); transform-origin:top right; }
-    .touchpad { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; width:100%; padding:8px; background:#080006; border-top:1px solid #1e0814; }
-    .pad { font-family:'Cinzel',serif; font-size:12px; color:#e8d5b7; background:#1a0614; border:1px solid #5a2a4a; border-radius:6px; padding:14px 0; touch-action:none; user-select:none; -webkit-user-select:none; }
-    .pad.big { background:#3a0a1e; border-color:#cc4466; }
-    .pad:active { background:#5a1a3a; }
+    #hud { gap:8px; }
+    .sk, .potion { width:46px; height:46px; }
+    .controller { display:flex; align-items:center; justify-content:space-between; width:100%; padding:10px 10px calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,#0a0008,#120010); border-top:1px solid #1e0814; user-select:none; -webkit-user-select:none; touch-action:none; }
+    .cbtn { touch-action:none; -webkit-tap-highlight-color:transparent; font-family:'Cinzel',serif; color:#e8d5b7; border:1px solid #4a2a4a; background:radial-gradient(circle at 40% 35%,#2a1028,#14000f); }
+    .cbtn.down { filter:brightness(1.8); transform:scale(.94); }
+    .dpad { position:relative; width:138px; height:138px; flex-shrink:0; }
+    .dpad .cbtn { position:absolute; width:46px; height:46px; font-size:15px; border-radius:8px; }
+    .dpad .up { left:46px; top:0; } .dpad .down { left:46px; bottom:0; } .dpad .left { left:0; top:46px; } .dpad .right { right:0; top:46px; }
+    .dpad-hub { position:absolute; left:46px; top:46px; width:46px; height:46px; background:#14000f; border:1px solid #2a0a2a; }
+    .mid { display:flex; flex-direction:column; gap:8px; align-items:center; }
+    .mid { flex-shrink:1; min-width:0; }
+    .cbtn.small { width:40px; height:40px; padding:0; border-radius:50%; font-size:9px; line-height:1.1; }
+    .face { position:relative; width:148px; height:148px; flex-shrink:0; }
+    .face .cbtn { position:absolute; width:52px; height:52px; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; }
+    .face .cbtn b { font-size:15px; } .face .cbtn i { font-style:normal; font-size:8px; letter-spacing:.06em; margin-top:2px; opacity:.85; }
+    .face .y { left:48px; top:0; border-color:#c8a040; } .face .a { left:48px; bottom:0; border-color:#4a8a4a; }
+    .face .x { left:0; top:48px; border-color:#3a5aaa; } .face .b { right:0; top:48px; border-color:#aa3344; }
+  }
+  /* landscape phones: the pad floats over the bottom corners of the game */
+  @media (pointer:coarse) and (orientation:landscape) and (max-height:520px) {
+    #wrap { width:min(100vw, calc((100vh - 118px) * 960 / 390)); }    /* game + HUD + skills fit the screen height */
+    #hud { padding:2px 8px; } #hud .hud-section:nth-child(4) { display:none; }
+    .sk, .potion { width:40px; height:40px; } #skillbar { padding:3px; }
+    .controller { position:fixed; left:0; right:0; bottom:0; background:none; border:none; pointer-events:none; padding:0 calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); z-index:40; }
+    .controller > * { pointer-events:auto; }
+    .cbtn { opacity:.7; }
+    .dpad { transform:scale(.85); transform-origin:bottom left; } .face { transform:scale(.85); transform-origin:bottom right; }
+    .mid { position:fixed; top:8px; right:10px; }
+    #titlebar { display:none; }
   }

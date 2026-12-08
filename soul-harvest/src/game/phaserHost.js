@@ -34,6 +34,11 @@ export function startPhaser({ parent, loadout, onArmoryKey }) {
     },
   });
   return {
+    press(a) { if (keep) keep.press(a); },
+    release(a) { if (keep) keep.release(a); },
+    setBinds(b) { if (keep) keep.setBinds(b); },
+    getSkills() { return keep ? keep.getSkills() : { equip: [], list: [] }; },
+    setEquip(slot, id) { if (keep) keep.setEquip(slot, id); },
     applyLoadout(l) { if (keep) keep.applyLoadout(l); else pending.loadout = l; },
     setArmoryOpen(v) { if (keep) keep.setArmoryOpen(v); else pending.armory = v; },
     destroy() { game.destroy(true); },

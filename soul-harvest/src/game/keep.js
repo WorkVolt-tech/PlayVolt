@@ -1,6 +1,7 @@
 // Soul Harvest — The Crimson Keep. Ported from the single-file HTML build; Phaser drives step().
 import { drawHero } from './hero.js';
 import { resolveLoadout } from './gear.js';
+import { loadBinds, codeMap, primaryLabel } from './controls.js';
 
 export function startKeep({ canvas, loadout, onArmoryKey }) {
   const ctx = canvas.getContext('2d');
@@ -40,28 +41,45 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   }
 
   // ── soul definitions ──────────────────────────────
+  // ── skills (learned from souls) ─────────────────
+  // mp: mana per cast · cd: minimum gap between casts (ms) · dmg scales with spell power and the skill's rank.
+  // use(g, px, py, dir, k) returns false when there was nothing to affect (no mana is spent then); k = rank damage multiplier.
+  const onScreen = e => !e.dead && Math.abs(e.wx - (cam.x + VW / 2)) < VW / 2 + 10;
+  const visible = g => g.enemies.filter(onScreen);
+  const nearest = (g, px, py, n) => visible(g).sort((a, b) => Math.hypot(a.wx - px, a.y - py) - Math.hypot(b.wx - px, b.y - py)).slice(0, n);
   const SOULS = [
-    { id: 'bat',      name: 'Bat Swarm',       icon: '🦇', col: '#8844bb', cost: 3, cd: 4500, xp: 8,  desc: 'Bats hit all visible enemies',
-      use(g, px, py) { let hit = 0; g.enemies.forEach(e => { if (!e.dead) { const d = 20 + g.spellPow; e.hit(d); floatTxt(e.wx, e.y - 26, '-' + d, '#bb66ff'); hit++; } }); if (hit > 0) { flash('#220044', .4); addPart(px, py, '#8844bb', 16, 5); } else notif('No enemies!'); } },
-    { id: 'bone',     name: 'Bone Spike',      icon: '🦴', col: '#ccaa77', cost: 2, cd: 2000, xp: 5,  desc: '3 bone spikes forward',
-      use(g, px, py, dir) { for (let i = -1; i <= 1; i++) projectiles.push({ wx: px + dir * 30, y: py + i * 14, vx: dir * 9, vy: i * .4, dmg: 32 + g.spellPow, col: '#ddbb88', r: 6, life: 80, trail: [] }); addPart(px, py, '#ccaa77', 10, 4); } },
-    { id: 'ghost',    name: 'Wraith Form',     icon: '👻', col: '#aaccff', cost: 4, cd: 7000, xp: 10, desc: 'Invincible for 2.5s',
-      use(g, px, py) { g.player.wraith = true; g.player.iframes = 2600; flash('#002244', .4); addPart(px, py, '#aaccff', 20, 4); setTimeout(() => g.player.wraith = false, 2600); } },
-    { id: 'blood',    name: 'Blood Nova',      icon: '🩸', col: '#cc0033', cost: 5, cd: 9000, xp: 15, desc: 'Ring of blood projectiles',
-      use(g, px, py) { for (let a = 0; a < 12; a++) { const ang = (a / 12) * Math.PI * 2; projectiles.push({ wx: px, y: py, vx: Math.cos(ang) * 9, vy: Math.sin(ang) * 9, dmg: 38 + g.spellPow, col: '#cc0033', r: 7, life: 45, trail: [] }); } flash('#440000', .6, 8); addPart(px, py, '#cc0033', 20, 6); } },
-    { id: 'shadow',   name: 'Shadow Step',     icon: '🌑', col: '#334466', cost: 2, cd: 3000, xp: 6,  desc: 'Teleport behind nearest enemy',
-      use(g, px, py) { const alive = g.enemies.filter(e => !e.dead); if (!alive.length) { notif('No enemies!'); return; } const t = alive.reduce((a, b) => Math.abs(a.wx - px) < Math.abs(b.wx - px) ? a : b); g.player.x = t.wx + (t.wx < px ? 50 : -50); addPart(g.player.x, g.player.y, '#334466', 14, 4); addPart(px, py, '#334466', 14, 4); flash('#001122', .35); } },
-    { id: 'lightning',name: 'Chain Lightning', icon: '⚡', col: '#ffdd33', cost: 4, cd: 5500, xp: 12, desc: 'Strikes up to 5 enemies',
-      use(g, px, py) { const chain = g.enemies.filter(e => !e.dead).slice(0, 5); if (!chain.length) { notif('No enemies!'); return; } chain.forEach((e, i) => { const d = Math.max(8, (38 + g.spellPow) - i * 6); e.hit(d); floatTxt(e.wx, e.y - 26, '-' + d, '#ffee55'); addPart(e.wx, e.y, '#ffdd33', 8, 4); projectiles.push({ wx: px, y: py, ex: e.wx, ey: e.y, vx: 0, vy: 0, dmg: 0, col: '#ffee55', r: 2, life: 12, trail: [], isLightning: true }); }); flash('#332200', .4); } },
-    { id: 'ice',      name: 'Frost Nova',      icon: '❄️', col: '#88ddff', cost: 3, cd: 5000, xp: 9,  desc: 'Freeze enemies, +40% damage taken',
-      use(g, px, py) { let hit = 0; g.enemies.filter(e => !e.dead).forEach(e => { e.frozen = 2500; e.hit(14 + g.spellPow); addPart(e.wx, e.y, '#aaddff', 10, 3); hit++; }); if (hit > 0) { flash('#002233', .3); addPart(px, py, '#88ddff', 16, 5); } else notif('No enemies!'); } },
-    { id: 'skull',    name: 'Skull Barrage',   icon: '💀', col: '#aaaaaa', cost: 5, cd: 6500, xp: 14, desc: '5 skull projectiles',
-      use(g, px, py, dir) { for (let i = 0; i < 5; i++) setTimeout(() => { projectiles.push({ wx: px, y: py - 10, vx: dir * (8 + Math.random() * 4), vy: (Math.random() - .5) * 4, dmg: 24 + g.spellPow, col: '#cccccc', r: 8, life: 60, isskull: true, trail: [] }); }, i * 110); addPart(px, py, '#aaaaaa', 12, 4); } },
-    { id: 'drain',    name: 'Life Drain',      icon: '💜', col: '#882288', cost: 4, cd: 6000, xp: 11, desc: 'Drain life from all enemies',
-      use(g, px, py) { let total = 0; g.enemies.filter(e => !e.dead).forEach(e => { const d = 18 + g.spellPow; e.hit(d); total += Math.floor(d * .5); projectiles.push({ wx: e.wx, y: e.y, ex: px, ey: py, vx: 0, vy: 0, dmg: 0, col: '#882288', r: 5, life: 16, trail: [], isDrain: true }); }); if (total > 0) { g.player.hp = Math.min(g.player.maxHp, g.player.hp + total); updateHP(); addPart(px, py, '#882288', 14, 4); flash('#330033', .3); } else notif('No enemies!'); } },
-    { id: 'fire',     name: 'Hellfire',        icon: '🔥', col: '#ff6600', cost: 5, cd: 7500, xp: 13, desc: 'Burst of fire projectiles',
-      use(g, px, py, dir) { for (let i = 0; i < 8; i++) setTimeout(() => { projectiles.push({ wx: px, y: py, vx: dir * (5 + Math.random() * 6), vy: -3 + Math.random() * 6, dmg: 30 + g.spellPow, col: '#ff5500', r: 8, life: 44, fire: true, trail: [] }); }, i * 70); flash('#440000', .5, 5); addPart(px, py, '#ff6600', 18, 5); } },
+    { id: 'bat',      name: 'Bat Swarm',       icon: '🦇', col: '#8844bb', mp: 16, cd: 500,  xp: 8,  desc: 'Bats strike every enemy on screen',
+      use(g, px, py, dir, k) { const t = visible(g); if (!t.length) return false; t.forEach(e => { const d = Math.round((20 + g.spellPow) * k); e.hit(d); floatTxt(e.wx, e.y - 26, '-' + d, '#bb66ff'); projectiles.push({ wx: px, y: py - 10, ex: e.wx, ey: e.y, vx: 0, vy: 0, dmg: 0, col: '#bb66ff', r: 2, life: 14, trail: [], isLightning: true }); addPart(e.wx, e.y, '#8844bb', 8, 4); }); flash('#220044', .3); addPart(px, py, '#8844bb', 16, 5); } },
+    { id: 'bone',     name: 'Bone Spike',      icon: '🦴', col: '#ccaa77', mp: 8,  cd: 350,  xp: 5,  desc: '3 bone spikes fly forward',
+      use(g, px, py, dir, k) { for (let i = -1; i <= 1; i++) projectiles.push({ wx: px + dir * 30, y: py + i * 14, vx: dir * 9, vy: i * .4, dmg: Math.round((32 + g.spellPow) * k), col: '#ddbb88', r: 6, life: 80, trail: [] }); addPart(px, py, '#ccaa77', 10, 4); } },
+    { id: 'ghost',    name: 'Wraith Form',     icon: '👻', col: '#aaccff', mp: 30, cd: 2600, xp: 10, desc: 'Untouchable for 2.5 seconds',
+      use(g, px, py) { g.player.wraith = true; g.player.wraithT = 2500; flash('#002244', .4); addPart(px, py, '#aaccff', 20, 4); } },
+    { id: 'blood',    name: 'Blood Nova',      icon: '🩸', col: '#cc0033', mp: 24, cd: 600,  xp: 15, desc: 'A ring of blood bolts all around you',
+      use(g, px, py, dir, k) { for (let a = 0; a < 12; a++) { const ang = (a / 12) * Math.PI * 2; projectiles.push({ wx: px, y: py, vx: Math.cos(ang) * 9, vy: Math.sin(ang) * 9, dmg: Math.round((38 + g.spellPow) * k), col: '#cc0033', r: 7, life: 45, trail: [] }); } flash('#440000', .5, 8); addPart(px, py, '#cc0033', 20, 6); } },
+    { id: 'shadow',   name: 'Shadow Step',     icon: '🌑', col: '#334466', mp: 10, cd: 400,  xp: 6,  desc: 'Teleport behind the nearest enemy and strike',
+      use(g, px, py, dir, k) { const [t] = nearest(g, px, py, 1); if (!t) return false; const side = t.wx >= px ? 1 : -1; const nx = Math.max(20, Math.min(WORLD_W - 20, t.wx + side * (t.w / 2 + 22)));
+        addPart(px, py, '#334466', 14, 4); g.player.x = nx; g.player.y = Math.min(g.player.y, t.y); g.player.vy = 0; g.player.dir = -side; g.player.iframes = Math.max(g.player.iframes, 300);
+        const d = Math.round((26 + g.spellPow) * k); t.hit(d); knock(t, -side, 6); floatTxt(t.wx, t.y - 28, '-' + d, '#8899cc'); addPart(nx, g.player.y, '#334466', 14, 4); flash('#001122', .3); } },
+    { id: 'lightning',name: 'Chain Lightning', icon: '⚡', col: '#ffdd33', mp: 18, cd: 500,  xp: 12, desc: 'Arcs through the 5 nearest enemies',
+      use(g, px, py, dir, k) { const chain = nearest(g, px, py, 5); if (!chain.length) return false; let fx = px, fy = py - 8;
+        chain.forEach((e, i) => { const d = Math.max(8, Math.round(((38 + g.spellPow) - i * 6) * k)); e.hit(d); floatTxt(e.wx, e.y - 26, '-' + d, '#ffee55'); addPart(e.wx, e.y, '#ffdd33', 8, 4); projectiles.push({ wx: fx, y: fy, ex: e.wx, ey: e.y, vx: 0, vy: 0, dmg: 0, col: '#ffee55', r: 2, life: 14, trail: [], isLightning: true }); fx = e.wx; fy = e.y; }); flash('#332200', .35); } },
+    { id: 'ice',      name: 'Frost Nova',      icon: '❄️', col: '#88ddff', mp: 16, cd: 600,  xp: 9,  desc: 'Freezes enemies on screen; frozen foes take 40% more damage',
+      use(g, px, py, dir, k) { const t = visible(g); if (!t.length) return false; t.forEach(e => { e.frozen = 2500 + 300 * (k - 1) / .2; e.hit(Math.round((14 + g.spellPow) * k)); addPart(e.wx, e.y, '#aaddff', 10, 3); }); flash('#002233', .3); addPart(px, py, '#88ddff', 16, 5); } },
+    { id: 'skull',    name: 'Skull Barrage',   icon: '💀', col: '#aaaaaa', mp: 20, cd: 600,  xp: 14, desc: '5 skulls fired forward',
+      use(g, px, py, dir, k) { for (let i = 0; i < 5; i++) g.later(i * 110, () => projectiles.push({ wx: player.x + player.dir * 12, y: player.y - 10, vx: player.dir * (8 + Math.random() * 4), vy: (Math.random() - .5) * 4, dmg: Math.round((24 + g.spellPow) * k), col: '#cccccc', r: 8, life: 60, isskull: true, trail: [] })); addPart(px, py, '#aaaaaa', 12, 4); } },
+    { id: 'drain',    name: 'Life Drain',      icon: '💜', col: '#cc55cc', mp: 20, cd: 700,  xp: 11, desc: 'Drains enemies on screen and heals you for half the damage',
+      use(g, px, py, dir, k) { const t = visible(g); if (!t.length) return false; let dealt = 0;
+        t.forEach(e => { const before = e.hp, d = Math.round((22 + g.spellPow) * k); e.hit(d); dealt += before - e.hp; floatTxt(e.wx, e.y - 26, '-' + d, '#dd77dd'); projectiles.push({ wx: e.wx, y: e.y, ex: px, ey: py, vx: 0, vy: 0, dmg: 0, col: '#ee88ee', r: 5, life: 22, trail: [], isDrain: true }); });
+        const heal = Math.max(1, Math.round(dealt * .5)), real = Math.min(heal, g.player.maxHp - g.player.hp); g.player.hp += real; updateHP();
+        floatTxt(px, py - 48, real > 0 ? '+' + real + ' HP' : 'HP full', '#55ff99'); addPart(px, py, '#55ff99', 14, 4); flash('#220022', .3); } },
+    { id: 'fire',     name: 'Hellfire',        icon: '🔥', col: '#ff6600', mp: 22, cd: 600,  xp: 13, desc: 'A burst of fire bolts forward',
+      use(g, px, py, dir, k) { for (let i = 0; i < 8; i++) g.later(i * 70, () => projectiles.push({ wx: player.x + player.dir * 10, y: player.y, vx: player.dir * (5 + Math.random() * 6), vy: -3 + Math.random() * 6, dmg: Math.round((30 + g.spellPow) * k), col: '#ff5500', r: 8, life: 44, fire: true, trail: [] })); flash('#440000', .4, 5); addPart(px, py, '#ff6600', 18, 5); } },
   ];
+  const SOUL = Object.fromEntries(SOULS.map(x => [x.id, x]));
+  // souls needed for each rank (rank 1 = learned); each rank adds 20% damage
+  const RANK_AT = [1, 3, 6, 10, 15];
+  const rankOf = id => { let r = 0; for (const n of RANK_AT) if (soulInv[id] >= n) r++; return r; };
+  const POTION_MAX = 5;
   const soulInv = {};
   SOULS.forEach(s => soulInv[s.id] = 0);
 
@@ -169,7 +187,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
     iframes: 0, wraith: false,
     atkBox: null, atkT: 0, combo: 0, comboT: 0,
     animT: 0, level: 1, xp: 0, xpNext: 30, souls: 0,
-    dead: false, healCD: 0,
+    dead: false, healCD: 0, mp: 60, maxMp: 60, potions: { hp: 2, mp: 1 }, potionCD: 0, wraithT: 0,
 
     takeDmg(d) {
       if (this.dead) return;
@@ -186,24 +204,22 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       if (this.hp <= 0) { this.hp = 0; this.dead = true; showMsg('YOU DIED\nPress R to restart'); }
     },
 
-    heal(amount) {
-      const cost = 8;
-      if (this.souls < cost) { notif('Need 8🔮 to heal!'); return; }
-      if (this.hp >= this.maxHp) { notif('Already at full HP!'); return; }
-      if (this.healCD > 0) { notif('Heal on cooldown!'); return; }
-      this.souls -= cost; this.hp = Math.min(this.maxHp, this.hp + amount);
-      this.healCD = 4000;
-      updateHP(); updateSouls();
-      floatTxt(this.x, this.y - 40, '+' + amount, '#44ff88');
-      addPart(this.x, this.y, '#44ff88', 14, 3); flash('#002200', .3);
-      notif('✦ Restored ' + amount + ' HP');
+    drinkPotion(kind) {
+      if (this.dead || this.potionCD > 0) return;
+      if (this.potions[kind] <= 0) { notif(kind === 'hp' ? 'No health potions' : 'No mana potions'); return; }
+      if (kind === 'hp' && this.hp >= this.maxHp) { notif('Already at full HP'); return; }
+      if (kind === 'mp' && this.mp >= this.maxMp) { notif('Mana already full'); return; }
+      this.potions[kind]--; this.potionCD = 400;
+      if (kind === 'hp') { const a = Math.min(this.maxHp - this.hp, Math.max(40, Math.round(this.maxHp * .4))); this.hp += a; floatTxt(this.x, this.y - 44, '+' + a + ' HP', '#55ff88'); addPart(this.x, this.y, '#ff5566', 14, 3); }
+      else { const a = Math.min(this.maxMp - this.mp, Math.max(30, Math.round(this.maxMp * .5))); this.mp += a; floatTxt(this.x, this.y - 44, '+' + a + ' MP', '#66aaff'); addPart(this.x, this.y, '#5588ff', 14, 3); }
+      updateHP(); updateMP(); updatePotions();
     },
 
     gainXP(amount) {
       this.xp += amount;
       while (this.xp >= this.xpNext) {
         this.xp -= this.xpNext; this.level++; this.xpNext = Math.floor(this.xpNext * 1.4);
-        this.maxHp += 15; this.hp = Math.min(this.maxHp, this.hp + 20); levelUpBanner();
+        this.maxHp += 15; this.hp = Math.min(this.maxHp, this.hp + 20); this.maxMp += 6; this.mp = this.maxMp; updateMP(); levelUpBanner();
       }
       updateXP();
     },
@@ -220,7 +236,9 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       if (this.iframes > 0) this.iframes -= dt;
       if (this.dodgeT > 0) this.dodgeT -= dt;
       if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) { this.combo = 0; this.comboStep = 0; } }
-      if (this.healCD > 0) this.healCD -= dt;
+      if (this.potionCD > 0) this.potionCD -= dt;
+      if (this.wraithT > 0) { this.wraithT -= dt; this.iframes = Math.max(this.iframes, 50); if (this.wraithT <= 0) this.wraith = false; }
+      if (this.mp < this.maxMp) { this.mp = Math.min(this.maxMp, this.mp + dt * .006); updateMP(); }   // 6 MP / second
       if (this.coyote > 0) this.coyote -= dt;
       if (this.jumpBuf > 0) this.jumpBuf -= dt;
       if (this.buffer > 0) this.buffer -= dt;
@@ -228,16 +246,14 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       if (this.flip > 0) this.flip = Math.max(0, this.flip - dt / 380);
       if (this.shock) { this.shock.life -= dt; if (this.shock.life <= 0) this.shock = null; }
       for (let i = 0; i < 5; i++) if (game.skillCD[i] > 0) { game.skillCD[i] -= dt; updateSkillCD(i); }
+      for (let i = game.timers.length - 1; i >= 0; i--) { const tm = game.timers[i]; tm.t -= dt; if (tm.t <= 0) { game.timers.splice(i, 1); tm.fn(); } }
       for (let i = this.ghosts.length - 1; i >= 0; i--) if (--this.ghosts[i].life <= 0) this.ghosts.splice(i, 1);
       this.squash *= .78;
 
-      const left = keys['a'] || keys['ArrowLeft'], right = keys['d'] || keys['ArrowRight'];
-      const down = keys['s'] || keys['ArrowDown'];
-      const jumpHeld = keys['w'] || keys['ArrowUp'] || keys[' '];
-      if (tapped('w', 'W', 'KeyW', 'ArrowUp', ' ')) this.jumpBuf = 130;
-      if (tapped('j', 'KeyJ')) this.buffer = 240;
-      const dashTap = tapped('k', 'KeyK');
-      const downTap = tapped('s', 'S', 'KeyS', 'ArrowDown');
+      const left = held.left, right = held.right, down = held.down, jumpHeld = held.jump;
+      if (taps.jump) this.jumpBuf = 130;
+      if (taps.attack) this.buffer = 240;
+      const dashTap = taps.dash, downTap = taps.down;
       clearTaps();
 
       // double-tap down (or down + jump) on a floating platform drops through it
@@ -456,8 +472,6 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   let ATK = buildMoves(kit.gear.weapon, kit.stats);
 
   let hitStop = 0;
-  const taps = {};
-  function tapped(...names) { return names.some(n => taps[n]); }
   function clearTaps() { for (const k in taps) delete taps[k]; }
   function knock(e, dir, kb) {
     const boss = e.isBoss;
@@ -484,9 +498,8 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       if (this.hp <= 0) {
         this.hp = 0; this.dead = true; this.deathT = 50;
         addPart(this.wx, this.y, '#aa3333', 16, 5);
-        soulOrbs.push({ wx: this.wx, y: this.y - 18, soul: this.type.soul, vy: -2.5, life: 360, pulse: 0 });
+        game.dropLoot(this);
         if (this.isBoss) {
-          for (let i = 0; i < 3; i++) soulOrbs.push({ wx: this.wx + (Math.random() - .5) * 50, y: this.y - 18, soul: SOULS[Math.floor(Math.random() * SOULS.length)], vy: -2 - Math.random() * 2.5, life: 360, pulse: 0 });
           document.getElementById('boss-bar').style.display = 'none';
           flash('#550000', .8, 14); notif('☩ BOSS SLAIN ☩');
         }
@@ -584,7 +597,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       }
     },
     ghost: {
-      hp: 50, speed: 1.4, dmg: 14, atkRate: 1600, xp: 10, w: 22, h: 32, soul: SOULS[2], flying: true,
+      hp: 50, speed: 1.4, dmg: 14, atkRate: 1600, xp: 10, w: 22, h: 32, soul: SOULS[2], soul2: SOULS[4], flying: true,
       draw(ctx, e) {
         const wv = Math.sin(e.animT * .09) * 3;
         const gr = ctx.createRadialGradient(0, 0, 2, 0, 0, 18); gr.addColorStop(0, 'rgba(170,195,255,.9)'); gr.addColorStop(1, 'rgba(70,90,200,0)');
@@ -602,7 +615,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       }
     },
     necromancer: {
-      hp: 85, speed: .9, dmg: 17, atkRate: 2300, xp: 14, w: 22, h: 38, soul: SOULS[5],
+      hp: 85, speed: .9, dmg: 17, atkRate: 2300, xp: 14, w: 22, h: 38, soul: SOULS[7], soul2: SOULS[6],
       draw(ctx, e) {
         ctx.fillStyle = '#0e0820'; ctx.fillRect(-10, -20, 20, 38); ctx.fillStyle = '#1a1030'; ctx.fillRect(-7, -18, 14, 32);
         ctx.fillStyle = '#0e0820'; ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(0, -34); ctx.lineTo(10, -20); ctx.closePath(); ctx.fill();
@@ -613,7 +626,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       }
     },
     gargoyle: {
-      hp: 105, speed: 1.6, dmg: 19, atkRate: 1200, xp: 15, w: 28, h: 34, soul: SOULS[9],
+      hp: 105, speed: 1.6, dmg: 19, atkRate: 1200, xp: 15, w: 28, h: 34, soul: SOULS[9], soul2: SOULS[5],
       draw(ctx, e) {
         ctx.fillStyle = '#222230'; ctx.fillRect(-14, -18, 28, 36);
         const wing = Math.sin(e.animT * .2) * .3;
@@ -645,16 +658,59 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
     equip: [null, null, null, null, null],
     skillCD: [0, 0, 0, 0, 0],
     spellPow: 0,
+    player,
+    timers: [],
+    later(ms, fn) { this.timers.push({ t: ms, fn }); },
 
     useSkill(i) {
-      const sk = this.equip[i]; if (!sk) return;
-      if (this.skillCD[i] > 0) { notif('Cooling down…'); return; }
-      if (player.souls < sk.cost) { notif('Need ' + sk.cost + '🔮 souls!'); return; }
-      player.souls -= sk.cost; updateSouls();
-      sk.use(this, player.x, player.y, player.dir);
+      const sk = this.equip[i]; if (!sk || player.dead) return;
+      if (this.skillCD[i] > 0) return;
+      if (player.mp < sk.mp) { notif('Not enough mana — ' + sk.mp + ' MP'); return; }
+      const k = 1 + .2 * (rankOf(sk.id) - 1);
+      if (sk.use(this, player.x, player.y, player.dir, k) === false) { notif('No enemies in sight'); return; }
+      player.mp -= sk.mp; updateMP();
       this.skillCD[i] = sk.cd;
       floatTxt(player.x, player.y - 55, sk.icon + ' ' + sk.name, sk.col);
       const el = document.getElementById('sl' + i); el.classList.add('active'); setTimeout(() => el.classList.remove('active'), 280);
+    },
+
+    // Loot is a chance, not a given: an enemy's own soul ~40%, a second soul type for some, potions sometimes.
+    dropLoot(e) {
+      const at = (dx, item) => soulOrbs.push({ wx: e.wx + dx, y: e.y - 18, vy: -2.5 - Math.random() * 1.5, life: 600, pulse: 0, ...item });
+      if (e.isBoss) {
+        at(0, { soul: SOULS[8] });
+        const unknown = SOULS.filter(x => !soulInv[x.id] && x.id !== 'drain');
+        at(24, { soul: (unknown.length ? unknown : SOULS)[Math.floor(Math.random() * (unknown.length || SOULS.length))] });
+        at(-20, { potion: 'hp' }); at(-36, { potion: 'hp' }); at(38, { potion: 'mp' }); at(52, { potion: 'mp' });
+        return;
+      }
+      let dx = 0;
+      if (Math.random() < .4) { at(dx, { soul: e.type.soul2 && Math.random() < .35 ? e.type.soul2 : e.type.soul }); dx += 18; }
+      if (Math.random() < .1) { at(dx, { potion: 'hp' }); dx += 18; }
+      if (Math.random() < .13) at(dx, { potion: 'mp' });
+    },
+
+    collectSoul(soul) {
+      const before = rankOf(soul.id);
+      player.souls += 1; updateSouls();
+      soulInv[soul.id]++; updateSoulPanel();
+      player.gainXP(soul.xp || 5);
+      const after = rankOf(soul.id);
+      if (before === 0) {
+        const slot = this.equip.findIndex(x => x === null);
+        if (slot >= 0) { this.equip[slot] = soul; notif('✦ New skill: ' + soul.icon + ' ' + soul.name + ' — slot ' + (slot + 1)); }
+        else notif('✦ New skill: ' + soul.icon + ' ' + soul.name + ' — swap it in from the Armory');
+        updateSkillBar();
+      } else if (after > before) { notif('✦ ' + soul.icon + ' ' + soul.name + ' reached rank ' + after + ' (+' + (after - 1) * 20 + '% dmg)'); updateSkillBar(); }
+      else notif(soul.icon + ' ' + soul.name + ' soul +1');
+    },
+
+    collectPotion(kind) {
+      if (player.potions[kind] < POTION_MAX) { player.potions[kind]++; notif(kind === 'hp' ? '🧪 Health potion' : '🧪 Mana potion'); updatePotions(); return true; }
+      // bag full: drink it on the spot if it helps, otherwise leave it on the floor
+      if (kind === 'hp' && player.hp < player.maxHp) { const a = Math.min(player.maxHp - player.hp, Math.round(player.maxHp * .4)); player.hp += a; floatTxt(player.x, player.y - 44, '+' + a + ' HP', '#55ff88'); updateHP(); return true; }
+      if (kind === 'mp' && player.mp < player.maxMp) { const a = Math.min(player.maxMp - player.mp, Math.round(player.maxMp * .5)); player.mp += a; floatTxt(player.x, player.y - 44, '+' + a + ' MP', '#66aaff'); updateMP(); return true; }
+      return false;
     },
 
     spawnWave() {
@@ -734,7 +790,10 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       for (const o of soulOrbs) {
         o.vy += .15; o.y += o.vy; o.life--; o.pulse += .1;
         if (o.y > GROUND - 12) { o.vy *= -.45; o.y = GROUND - 12; }
-        if (Math.abs(player.x - o.wx) < 34 && Math.abs(player.y - o.y) < 40) { this.collectSoul(o.soul); o.life = 0; addPart(o.wx, o.y, o.soul.col, 12, 4); }
+        if (Math.abs(player.x - o.wx) < 34 && Math.abs(player.y - o.y) < 40) {
+          if (o.soul) { this.collectSoul(o.soul); o.life = 0; addPart(o.wx, o.y, o.soul.col, 12, 4); }
+          else if (this.collectPotion(o.potion)) { o.life = 0; addPart(o.wx, o.y, o.potion === 'hp' ? '#ff5566' : '#5588ff', 10, 3); }
+        }
       }
 
       // cleanup
@@ -746,16 +805,6 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       if (shake.t > 0) { shake.t--; shake.x = (Math.random() - .5) * shake.t * .35; shake.y = (Math.random() - .5) * shake.t * .35; }
     },
 
-    collectSoul(soul) {
-      player.souls += soul.cost; updateSouls();
-      soulInv[soul.id]++; updateSoulPanel();
-      const alreadyHave = this.equip.some(s => s && s.id === soul.id);
-      const hasEmpty = this.equip.some(s => s === null);
-      if (alreadyHave) { player.gainXP(soul.xp || 5); notif(soul.icon + ' Already mastered — +' + soul.cost + '🔮'); return; }
-      if (hasEmpty) showSoulChoice(soul);
-      else { notif(soul.icon + ' Slots full! +' + soul.cost + '🔮'); player.gainXP(soul.xp || 5); }
-    },
-
     draw() {
       ctx.save();
       if (shake.t > 0) ctx.translate(shake.x, shake.y);
@@ -765,10 +814,16 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       // soul orbs
       for (const o of soulOrbs) {
         const sx = worldToScreen(o.wx); if (sx < -20 || sx > VW + 20) continue;
-        const pu = Math.sin(o.pulse) * 4;
-        const gr = ctx.createRadialGradient(sx, o.y, 0, sx, o.y, 16 + pu); gr.addColorStop(0, o.soul.col); gr.addColorStop(1, 'transparent');
+        if (o.life < 120 && Math.floor(o.life / 8) % 2) continue;                       // blink before vanishing
+        const pu = Math.sin(o.pulse) * 4, col = o.soul ? o.soul.col : o.potion === 'hp' ? '#ff3355' : '#3377ff';
+        const gr = ctx.createRadialGradient(sx, o.y, 0, sx, o.y, 16 + pu); gr.addColorStop(0, col); gr.addColorStop(1, 'transparent');
         ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, o.y, 16 + pu, 0, Math.PI * 2); ctx.fill();
-        ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.soul.icon, sx, o.y);
+        if (o.soul) { ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.soul.icon, sx, o.y); }
+        else {                                                                            // little round-bottom flask
+          ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, o.y + 2, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(sx - 2, o.y - 6, 4, 5);
+          ctx.fillStyle = '#d8c8a8'; ctx.fillRect(sx - 2.5, o.y - 8, 5, 2.5);
+          ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(sx - 3, o.y, 1.6, 3);
+        }
       }
 
       // projectiles
@@ -777,9 +832,9 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
         ctx.save();
         if (p.isLightning) {
           const ex = worldToScreen(p.ex);
-          ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.shadowColor = p.col; ctx.shadowBlur = 8; ctx.globalAlpha = p.life / 12;
-          ctx.beginPath(); ctx.moveTo(worldToScreen(player.x), player.y);
-          const mx = (worldToScreen(player.x) + ex) * .5 + (Math.random() - .5) * 30, my = (player.y + p.ey) * .5 + (Math.random() - .5) * 30;
+          ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.shadowColor = p.col; ctx.shadowBlur = 8; ctx.globalAlpha = Math.min(1, p.life / 12);
+          ctx.beginPath(); ctx.moveTo(sx, p.y);
+          const mx = (sx + ex) * .5 + (Math.random() - .5) * 30, my = (p.y + p.ey) * .5 + (Math.random() - .5) * 30;
           ctx.quadraticCurveTo(mx, my, ex, p.ey); ctx.stroke();
         } else if (p.isDrain) {
           const ex = worldToScreen(p.ex);
@@ -826,34 +881,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
     ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.strokeRect(cvx, my, cvw, mh);
   }
 
-  // ── soul choose popup ─────────────────────────────
   let gamePaused = false;
-  function showSoulChoice(soul) {
-    gamePaused = true;
-    const panel = document.getElementById('soul-choose');
-    const opts = document.getElementById('soul-choose-options');
-    opts.innerHTML = '';
-    const learned = game.equip.filter(Boolean).map(s => s.id);
-    const pool = SOULS.filter(s => s.id !== soul.id && !learned.includes(s.id));
-    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    const choices = [soul, ...pool.slice(0, 2)];
-    choices.forEach(sk => {
-      const div = document.createElement('div'); div.className = 'sc-opt';
-      div.innerHTML = `<div class="sc-icon">${sk.icon}</div><div class="sc-name">${sk.name}</div><div class="sc-desc">${sk.desc}</div>`;
-      div.addEventListener('click', () => { learnSoul(sk); panel.style.display = 'none'; gamePaused = false; });
-      opts.appendChild(div);
-    });
-    panel.style.display = 'flex';
-  }
-  function learnSoul(soul) {
-    const slot = game.equip.findIndex(s => s === null); if (slot === -1) return;
-    game.equip[slot] = soul; updateSkillBar();
-    notif('✦ Learned: ' + soul.icon + ' ' + soul.name);
-    player.gainXP(soul.xp || 5);
-  }
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && gamePaused) { document.getElementById('soul-choose').style.display = 'none'; gamePaused = false; notif('Soul absorbed — souls gained'); }
-  });
 
   // ── HUD helpers ───────────────────────────────────
   function updateHP() { document.getElementById('hp-fill').style.width = (Math.max(0, player.hp) / player.maxHp * 100) + '%'; document.getElementById('hp-txt').textContent = Math.max(0, Math.round(player.hp)) + '/' + player.maxHp; }
@@ -863,9 +891,23 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   function levelUpBanner() { const b = document.getElementById('lvlup'); b.style.opacity = 1; setTimeout(() => b.style.opacity = 0, 2200); notif('✦ LEVEL ' + player.level + ' — Max HP +15, Spell Power +5 ✦'); }
   function updateSkillBar() {
     for (let i = 0; i < 5; i++) {
-      const sk = game.equip[i], el = document.getElementById('sl' + i);
-      el.innerHTML = sk ? `<span class="sk-name">${sk.name}</span><span>${sk.icon}</span><span class="sk-key">${i + 1}</span><span class="sk-cost">${sk.cost}🔮</span><div class="cd-ov"></div>` : `<span class="sk-name">empty</span><span>—</span><span class="sk-key">${i + 1}</span><span class="sk-cost"></span><div class="cd-ov"></div>`;
+      const sk = game.equip[i], el = document.getElementById('sl' + i); if (!el) continue;
+      const key = primaryLabel(binds, 'skill' + (i + 1)), r = sk ? rankOf(sk.id) : 0;
+      el.innerHTML = sk ? `<span class="sk-name">${sk.name}</span><span>${sk.icon}</span><span class="sk-key">${key}</span><span class="sk-cost">${sk.mp} MP</span><span class="sk-rank">${'◆'.repeat(r)}</span><div class="cd-ov"></div>` : `<span class="sk-name">empty</span><span>—</span><span class="sk-key">${key}</span><span class="sk-cost"></span><div class="cd-ov"></div>`;
       el.classList.toggle('has', !!sk); el.style.boxShadow = sk ? `0 0 8px ${sk.col}55` : '';
+    }
+  }
+  function updateMP() {
+    const f = document.getElementById('mp-fill'), t = document.getElementById('mp-txt'); if (!f) return;
+    f.style.width = (player.mp / player.maxMp * 100) + '%'; t.textContent = Math.floor(player.mp) + '/' + player.maxMp;
+    for (let i = 0; i < 5; i++) { const sk = game.equip[i], el = document.getElementById('sl' + i); if (el) el.classList.toggle('nomp', !!sk && player.mp < sk.mp); }
+  }
+  function updatePotions() {
+    for (const k of ['hp', 'mp']) {
+      const el = document.getElementById('pot-' + k); if (!el) continue;
+      el.querySelector('.pot-n').textContent = player.potions[k];
+      el.querySelector('.pot-key').textContent = primaryLabel(binds, k + 'Potion');
+      el.classList.toggle('empty', player.potions[k] <= 0);
     }
   }
   function updateSkillCD(i) {
@@ -877,40 +919,77 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   function updateSoulPanel() {
     const cont = document.getElementById('soul-entries'); cont.innerHTML = '';
     SOULS.filter(s => soulInv[s.id] > 0).forEach(s => {
+      const r = rankOf(s.id), n = soulInv[s.id], lo = RANK_AT[r - 1], hi = RANK_AT[r];
+      const pct = hi ? (n - lo) / (hi - lo) * 100 : 100;
       const div = document.createElement('div'); div.className = 'soul-entry';
-      div.innerHTML = `<span class="se-icon">${s.icon}</span><div class="se-bar"><div class="se-fill" style="width:${Math.min(100, soulInv[s.id] * 25)}%;background:${s.col}"></div></div><span class="se-count">×${soulInv[s.id]}</span>`;
+      div.title = hi ? (hi - n) + ' more for rank ' + (r + 1) : 'max rank';
+      div.innerHTML = `<span class="se-icon">${s.icon}</span><span class="se-rank">R${r}</span><div class="se-bar"><div class="se-fill" style="width:${pct}%;background:${s.col}"></div></div><span class="se-count">${hi ? n + '/' + hi : 'MAX'}</span>`;
       cont.appendChild(div);
     });
   }
 
-  // ── input ─────────────────────────────────────────
-  const keys = {};
+  // ── input (rebindable actions; keyboard and touch both call press/release) ──
+  const held = {}, taps = {};
+  let binds = loadBinds(), byCode = codeMap(binds);
+  function press(action) {
+    if (action === 'armory') { if (onArmoryKey) onArmoryKey(); return; }
+    if (armoryOpen) return;
+    if (!held[action]) taps[action] = true;
+    held[action] = true;
+    if (action === 'restart' && player.dead) restart();
+    if (gamePaused || player.dead) return;
+    if (action.startsWith('skill')) game.useSkill(Number(action.slice(5)) - 1);
+    if (action === 'hpPotion') player.drinkPotion('hp');
+    if (action === 'mpPotion') player.drinkPotion('mp');
+  }
+  function release(action) { held[action] = false; }
   document.addEventListener('keydown', e => {
     if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
-    if (e.key === 'i' || e.key === 'I' || (e.key === 'Escape' && armoryOpen)) { if (onArmoryKey) onArmoryKey(); e.preventDefault(); return; }
-    if (armoryOpen) return;
-    keys[e.key] = true; keys[e.code] = true;
-    if (!e.repeat) { taps[e.key] = true; taps[e.code] = true; }
-    if (['1', '2', '3', '4', '5'].includes(e.key) && !gamePaused) game.useSkill(parseInt(e.key) - 1);
-    if ((e.key === 'h' || e.key === 'H') && !gamePaused) player.heal(35);
-    if ((e.key === 'r' || e.key === 'R') && player.dead) restart();
-    if ([' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault();
+    if (e.key === 'Escape' && armoryOpen) { if (onArmoryKey) onArmoryKey(); e.preventDefault(); return; }
+    const acts = byCode[e.code]; if (!acts) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    acts.forEach(press);
   });
-  document.addEventListener('keyup', e => { keys[e.key] = false; keys[e.code] = false; });
+  document.addEventListener('keyup', e => { const acts = byCode[e.code]; if (acts) acts.forEach(release); });
+  window.addEventListener('blur', () => { for (const k in held) held[k] = false; });
+  function setBinds(b) { binds = b; byCode = codeMap(b); for (const k in held) held[k] = false; updateSkillBar(); updatePotions(); }
+
+  // Skills panel in the Armory
+  function getSkills() {
+    return {
+      equip: game.equip.map(x => (x ? x.id : null)),
+      list: SOULS.map(x => ({ id: x.id, name: x.name, icon: x.icon, col: x.col, desc: x.desc, mp: x.mp, count: soulInv[x.id], rank: rankOf(x.id),
+        next: RANK_AT[rankOf(x.id)] || null, from: dropSources(x.id) })),
+    };
+  }
+  function setEquip(slot, id) {
+    const cur = game.equip.findIndex(x => x && x.id === id);
+    if (id && cur >= 0) game.equip[cur] = game.equip[slot];          // swap if it was already equipped
+    game.equip[slot] = id ? SOUL[id] : null;
+    game.skillCD = [0, 0, 0, 0, 0];
+    updateSkillBar(); updateMP();
+  }
+  function dropSources(id) {
+    const names = { skeleton: 'Skeletons', bat: 'Bats', ghost: 'Ghosts', blood_knight: 'Blood Knights', necromancer: 'Necromancers', gargoyle: 'Gargoyles' };
+    const out = Object.entries(ET).filter(([, t]) => (t.soul && t.soul.id === id) || (t.soul2 && t.soul2.id === id)).map(([k]) => names[k] || k);
+    if (id === 'drain') out.push('the Crimson Warden (boss)');
+    return out.join(', ') || 'the boss';
+  }
 
   // ── restart ───────────────────────────────────────
   function restart() {
-    Object.assign(player, { x: 200, y: GROUND - 40, vx: 0, vy: 0, dir: 1, onGround: false, hp: PLAYER_BASE_HP + kit.stats.hp, maxHp: PLAYER_BASE_HP + kit.stats.hp, atkCD: 0, dashCD: 0, dashing: false, iframes: 0, wraith: false, atkBox: null, atkT: 0, combo: 0, comboT: 0, animT: 0, level: 1, xp: 0, xpNext: 30, souls: 0, dead: false, healCD: 0,
+    Object.assign(player, { x: 200, y: GROUND - 40, vx: 0, vy: 0, dir: 1, onGround: false, hp: PLAYER_BASE_HP + kit.stats.hp, maxHp: PLAYER_BASE_HP + kit.stats.hp, atkCD: 0, dashCD: 0, dashing: false, iframes: 0, wraith: false, atkBox: null, atkT: 0, combo: 0, comboT: 0, animT: 0, level: 1, xp: 0, xpNext: 30, souls: 0, dead: false, healCD: 0, mp: 60, maxMp: 60, potions: { hp: 2, mp: 1 }, potionCD: 0, wraithT: 0,
       atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true, ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null, crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, lastDownTap: -1e9, dodgeT: 0, dodged: false });
     hitStop = 0;
     SOULS.forEach(s => soulInv[s.id] = 0);
     game.enemies = []; game.wave = 0; game.waveT = 2500; game.spawnQ = [];
     game.equip = [null, null, null, null, null]; game.skillCD = [0, 0, 0, 0, 0]; game.spellPow = 0;
     particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0;
-    gamePaused = false; document.getElementById('soul-choose').style.display = 'none';
+    gamePaused = false; game.timers = [];
     document.getElementById('msg').style.display = 'none'; document.getElementById('boss-bar').style.display = 'none';
     document.getElementById('wave-display').textContent = 'WAVE 0';
-    updateHP(); updateXP(); updateSouls(); updateSkillBar(); updateSoulPanel();
+    updateHP(); updateXP(); updateSouls(); updateSkillBar(); updateSoulPanel(); updateMP(); updatePotions();
   }
 
   // ── game loop (driven by the Phaser scene) ────────
@@ -933,10 +1012,10 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   }
   function setArmoryOpen(v) {
     armoryOpen = !!v;
-    for (const k in keys) keys[k] = false;
+    for (const k in held) held[k] = false;
     clearTaps();
   }
 
   restart();
-  return { step, applyLoadout, setArmoryOpen, restart, debug: { game, player, ET, Enemy, GROUND } };
+  return { step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, debug: { game, player, ET, Enemy, GROUND, SOULS, soulInv, soulOrbs, BOSS_TYPE } };
 }
