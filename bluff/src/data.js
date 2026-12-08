@@ -24,6 +24,14 @@ export const WORD_DATA = [
 ];
 
 export const CHAOS_EVENTS = [
+ {type:'sudden_death',icon:'🔥',title:'Sudden Death',desc:'A tie for most votes triggers a second vote between tied suspects.',onlineOnly:true},
+ {type:'mind_link',icon:'🔗',title:'Mind Link',desc:'Two innocent players can earn a bonus by voting for the same imposter.',onlineOnly:true},
+ {type:'second_chance',icon:'🔍',title:'Second Chance',desc:'Imposters receive an extra reveal in Round 2.',onlineOnly:true},
+ {type:'wildcard',icon:'🃏',title:'Wildcard',desc:'One player receives an additional private mission.',onlineOnly:true},
+ {type:'under_pressure',icon:'🎯',title:'Under Pressure',desc:'One innocent player has 15 fewer seconds to submit each clue.',onlineOnly:true},
+ {type:'immunity',icon:'🛡️',title:'Immunity',desc:'One innocent player cannot receive votes.',onlineOnly:true},
+ {type:'extended_debate',icon:'⏳',title:'Extended Debate',desc:'Discussion lasts 30 seconds longer.',onlineOnly:true},
+ {type:'double_reward',icon:'🎁',title:'Double Reward',desc:'Correct accusations earn double base points.',onlineOnly:true},
   { type:'swap_clues',          icon:'🔄', title:'Clue Swap!',       desc:'Two players swap their submitted clues.' },
   { type:'reveal_first_letter', icon:'🔍', title:'Letter Reveal!',   desc:'The first letter of the word is revealed to everyone.' },
   { type:'everyone_lies',       icon:'🃏', title:"Liar's Round!",    desc:'Everyone must give a misleading clue this round.' },
@@ -38,7 +46,7 @@ export const OBJECTIVES = [
   {type:'decoy',title:'Decoy',text:'Cast your vote and receive at least one vote',icon:'🎯'},
   {type:'field_agent',title:'Field Agent',text:'Submit both clues and cast your vote',icon:'🗂️'}
 ];
-export const ACTIVE_CHAOS_EVENTS=CHAOS_EVENTS.filter(e=>!e.legacy);
+export const ACTIVE_CHAOS_EVENTS=CHAOS_EVENTS.filter(e=>!e.legacy&&!e.onlineOnly);
 
 
 export const AVATARS=['🎭','🦊','🐙','🐺','🦁','🤖','👻','🦅','🐲','🕵️','🐯','🦈'];
