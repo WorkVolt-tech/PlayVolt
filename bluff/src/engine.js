@@ -14,7 +14,7 @@ export function createMatch(players,settings,r=Math.random){
  const chaos=settings.chaos?pick(ACTIVE_CHAOS_EVENTS,r):null;
  const muted=chaos?.type==='mute_player'?pick(active,r).id:null;
  if(settings.objectives)for(const [id,role] of Object.entries(roles))role.objective=pick(OBJECTIVES.filter(m=>id!==muted||m.type!=='field_agent'),r);
- return {accomplice:!!settings.accomplice,allies:{},word:word.word,wordAssist:settings.wordAssist!==false,roles,chaos,muted,clues:[],votes:{}};
+ return {accomplice:!!settings.accomplice,allies:{},word:word.word,category:word.category,wordAssist:settings.wordAssist!==false,roles,chaos,muted,clues:[],votes:{}};
 }
 export function botClue(match,p,i,round){const role=match.roles[p.id];if(role.role==='imposter')return ['interesting','unusual','classic','special','familiar'][(i+round)%5];if(role.role==='confused')return ['similar','different','related','common','unusual'][(i+round)%5];if(match.chaos?.type==='everyone_lies')return ['opposite','unlikely','strange','unexpected','different'][(i+round)%5];const a=CLUES[match.word]||['object','place','idea'];return a[(i+(round-1)*2)%a.length];}
 export function addClue(match,id,round,text){if(!match.roles[id]||match.muted===id||!text.trim()||text.trim().length>80||match.clues.some(c=>c.id===id&&c.round===round))return match;return {...match,clues:[...match.clues,{id,round,text:text.trim()}]};}
@@ -27,7 +27,7 @@ export function botVote(match,id,r=Math.random){const options=Object.keys(match.
 export const REVEAL_SECONDS=4;
 export function allCluesIn(match,round){return Object.keys(match.roles).filter(id=>id!==match.muted).every(id=>match.clues.some(c=>c.id===id&&c.round===round));}
 export const PEEK_WINDOW_SECONDS=12;
-export function canPeek(match,viewer,clue,phase,remaining,peek){const round=['clue1','review'].includes(phase)?1:['clue2','review2'].includes(phase)?2:null;return !!round&&match.roles[viewer]?.role==='imposter'&&!(Array.isArray(peek)?peek:[peek]).some(p=>p?.round===round)&&remaining>0&&clue.id!==viewer&&clue.round===round&&match.clues.some(c=>c.id===clue.id&&c.round===clue.round);}
+export function canPeek(match,viewer,clue,phase,remaining,peek){const round=['clue1','review'].includes(phase)?1:['clue2','review2'].includes(phase)?2:null;return !!round&&match.roles[viewer]?.role==='imposter'&&(Array.isArray(peek)?peek:[peek]).filter(p=>p?.round===round).length<(round===1?2:1)&&!(Array.isArray(peek)?peek:[peek]).some(p=>p?.round===round&&p.id===clue.id)&&remaining>0&&clue.id!==viewer&&clue.round===round&&match.clues.some(c=>c.id===clue.id&&c.round===clue.round);}
 export function requestPeek(match,viewer,clue,phase,remaining,peek,now){return canPeek(match,viewer,clue,phase,remaining,peek)?[...(Array.isArray(peek)?peek:peek?[peek]:[]),{id:clue.id,round:clue.round,readyAt:now}]:peek;}
 export function canSeeClue(match,viewer,clue,peek,now){return match.roles[viewer]?.role!=='imposter'||clue.id===viewer||(Array.isArray(peek)?peek:[peek]).some(p=>p&&p.id===clue.id&&p.round===clue.round&&now>=p.readyAt);}
 export function isCorrectGuess(word,guess){return matchesAnswer(word,guess);}
