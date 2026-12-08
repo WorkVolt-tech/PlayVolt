@@ -232,7 +232,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
 
     // motion + combat state
     atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true,
-    crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, clock: 0, lastDownTap: -1e9, dodgeT: 0, dodged: false,
+    crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, clock: 0, lastDownTap: -1e9, dodgeT: 0, dodged: false, stunT: 0,
     ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null,
 
     update(dt) {
@@ -256,7 +256,9 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       for (let i = this.ghosts.length - 1; i >= 0; i--) if (--this.ghosts[i].life <= 0) this.ghosts.splice(i, 1);
       this.squash *= .78;
 
-      const left = held.left, right = held.right, down = held.down, jumpHeld = held.jump;
+      if (this.stunT > 0) { this.stunT -= dt; clearTaps(); }
+      const ok = !(this.stunT > 0);
+      const left = ok && held.left, right = ok && held.right, down = ok && held.down, jumpHeld = ok && held.jump;
       if (taps.jump) this.jumpBuf = 130;
       if (taps.attack) this.buffer = 240;
       const dashTap = taps.dash, downTap = taps.down;
@@ -447,6 +449,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       const flicker = this.iframes > 0 && !this.dashing && Math.floor(this.iframes / 80) % 2 === 0 && !this.wraith;
       if (flicker) return;
       drawHero(ctx, worldToScreen(this.x), this.y, this, kit);
+      if (this.stunT > 0) dizzy(worldToScreen(this.x), this.y - 40, this.animT);
     }
   };
 
@@ -508,7 +511,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       this.dead = false; this.deathT = 0; this.stun = 0; this.hitFlash = 0; this.animT = 0; this.alertT = 0; this.frozen = 0;
       this.hp = type.hp; this.maxHp = type.hp;
       this.w = type.w || 22; this.h = type.h || 36; this.isBoss = type.isBoss || false;
-      this.state = 'chase'; this.stateT = 0; this.atk = null; this.hitDone = false;
+      this.state = 'chase'; this.stateT = 0; this.atk = null; this.hitDone = false; this.clashCD = 0; this.broken = 0;
       this.cool = 600 + Math.random() * 700;      // time before the first attack
       this.jumpCD = 0; this.casts = 0; this.minion = !!opts.minion; this.rise = opts.minion ? 450 : 0;
       this.hover = -60 - Math.random() * 40;       // flyers: preferred height above the player
@@ -518,6 +521,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
     hit(d) {
       if (this.dead) return;
       if (this.frozen > 0) d = Math.floor(d * 1.4);
+      if (this.broken > 0) d = Math.floor(d * 1.5);
       if (this.type.frontGuard && this.state === 'chase' && Math.sign(player.x - this.wx) === this.dir) d = Math.ceil(d * .6);   // shield up while advancing
       this.hp = Math.max(0, this.hp - d);
       addPart(this.wx, this.y, '#cc3333', 5, 3);
@@ -565,7 +569,9 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       const { dist } = this.toPlayer();
       if (dist < 520) this.alertT = Math.min(this.alertT + 1, 30);
       const awake = this.alertT >= 30 && !player.dead;
-      if (this.stun <= 0 || t.armor) {
+      if (this.clashCD > 0) this.clashCD -= dt;
+      if (this.broken > 0) { this.broken -= dt; this.state = 'chase'; this.atk = null; this.vx *= .8; if (t.flying) this.vy = Math.min(this.vy + .3, 2); }
+      else if (this.stun <= 0 || t.armor) {
         if (this.state === 'chase') { if (awake) t.ai(this, dt); else this.vx *= .8; }
         else this.runAttack(dt);
       }
@@ -599,7 +605,10 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
         if (a.move) a.move(this, this.prog, dt);
         if (a.box && !this.hitDone) {
           const b = a.box(this);
-          if (b && boxHitsPlayer(b)) { this.hitDone = true; player.takeDmg(a.dmg, this.wx); }
+          if (b && boxHitsPlayer(b)) {
+            if (a.swing && swingsMeet(this)) { startClash(this); return; }
+            this.hitDone = true; player.takeDmg(a.dmg, this.wx);
+          }
         }
         if (this.stateT >= a.active && !a.untilLand) { this.state = 'recover'; this.stateT = 0; if (a.onEnd) a.onEnd(this); }
       } else {
@@ -634,12 +643,120 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       }
       if (this.atk && this.atk.drawFx) this.atk.drawFx(this, sx);
       if (this.ring) drawRing(this, sx);
+      if (this.broken > 0 && !this.dead) dizzy(sx, this.y - this.h / 2 - 10, this.animT);
       if (!this.dead && this.hp < this.maxHp && !this.isBoss && !this.minion) {
         const bw = 40, bx = sx - bw / 2, by = this.y - this.h / 2 - 10;
         ctx.fillStyle = '#180008'; ctx.fillRect(bx, by, bw, 5);
         ctx.fillStyle = '#cc2244'; ctx.fillRect(bx, by, bw * (this.hp / this.maxHp), 5);
       }
     }
+  }
+
+  // ── blade lock (sword clash) ──────────────────────
+  // When the knight's swing meets an enemy's sword swing, time freezes into a clash: mash Attack to push.
+  // Win → the enemy is BROKEN (stunned ~1.8 s, takes +50% damage). Lose → knocked back, dazed and hurt.
+  const CLASH_PUSH = { skeleton: .17, blood_knight: .3, boss: .36 };     // how hard each enemy pushes back (bar / second)
+  let clash = null;
+  function dizzy(x, y, t) {
+    ctx.save(); ctx.fillStyle = '#ffdd55'; ctx.font = '9px serif'; ctx.textAlign = 'center';
+    for (let i = 0; i < 3; i++) { const a = t * .12 + i * 2.1; ctx.fillText('✦', x + Math.cos(a) * 10, y + Math.sin(a) * 3); }
+    ctx.restore();
+  }
+  function tryClash(e) {
+    if (clash || !player.atkBox || e.dead || e.clashCD > 0 || !e.atk || !e.atk.swing || !e.atk.box) return false;
+    const lateWindup = e.state === 'windup' && e.atk.windup - e.stateT < 130;
+    if (!(e.state === 'active' || lateWindup) || e.hitDone) return false;
+    const b = e.atk.box(e), a = player.atkBox;
+    if (!rectsOverlap(a.wx, a.y, a.w, a.h, b.x, b.y, b.w, b.h)) return false;
+    return startClash(e);
+  }
+  // the enemy's blade is about to land while the knight is mid-swing and facing it → blades meet instead
+  function swingsMeet(e) {
+    const a = player.atk;
+    return !clash && e.clashCD <= 0 && a && a.def.id !== 'plunge' && a.t >= a.def.a0 * .4 && a.t <= a.def.a1 + 40 && player.dir === -e.dir;
+  }
+  function startClash(e) {
+    const kind = e.isBoss ? 'boss' : e.type.armor ? 'blood_knight' : 'skeleton';
+    clash = { e, v: .5, t: 0, max: 3200, push: CLASH_PUSH[kind] * (e.phase2 ? 1.15 : 1), taps: 0, pop: 0,
+              x: (player.x + e.wx) / 2, y: Math.min(player.y, e.y) - 10, name: e.isBoss ? 'CRIMSON WARDEN' : e.type.armor ? 'BLOOD KNIGHT' : 'SKELETON', result: null, endT: 0 };
+    player.atk = null; player.atkBox = null; player.vx = 0;
+    flash('#ffffff', .5, 6); hitStop = 0;
+    return true;
+  }
+  function clashTap() {
+    if (!clash || clash.result) return;
+    clash.v = Math.min(1, clash.v + .065); clash.taps++; clash.pop = 1;
+    for (let i = 0; i < 4; i++) addPart(clash.x, clash.y, Math.random() < .5 ? '#ffd27a' : '#ffffff', 1, 7);
+  }
+  function updateClash(dt) {
+    const c = clash; c.t += dt; c.pop = Math.max(0, c.pop - dt / 120);
+    if (!c.result) {
+      c.v -= c.push * dt / 1000 * (1 + c.t / 6000);                   // the enemy pushes harder the longer it lasts
+      if (Math.random() < .3) addPart(c.x + (Math.random() - .5) * 10, c.y, Math.random() < .5 ? '#ffaa33' : '#ffeeaa', 1, 6);
+      if (c.v >= 1 || c.v <= 0 || c.t >= c.max) endClash(c.v >= .5);
+    } else if ((c.endT -= dt) <= 0) clash = null;
+    for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.life--; if (p.life <= 0) particles.splice(i, 1); else { p.wx += p.vx; p.y += p.vy; p.vy += .08; } }
+    for (let i = floatTexts.length - 1; i >= 0; i--) { floatTexts[i].y += floatTexts[i].vy; floatTexts[i].life--; if (floatTexts[i].life <= 0) floatTexts.splice(i, 1); }
+    if (flashAlpha > 0) flashAlpha -= .03;
+  }
+  function endClash(won) {
+    const c = clash, e = c.e, side = Math.sign(e.wx - player.x) || 1;
+    c.result = won ? 'win' : 'lose'; c.endT = 450;
+    e.clashCD = 2500; e.state = 'chase'; e.atk = null; e.cool = Math.max(e.cool, 600);
+    shake.t = Math.max(shake.t, 10); hitStop = 90;
+    for (let i = 0; i < 4; i++) addPart(c.x, c.y, '#ffffff', 6, 9);
+    if (won) {
+      e.broken = e.isBoss ? 1400 : 1800; e.vx = side * (e.isBoss ? 4 : 7); e.hitFlash = 200;
+      floatTxt(e.wx, e.y - e.h / 2 - 20, 'BROKEN!', '#ffdd55'); flash('#ffffff', .35);
+      player.vx = -side * 2.5;
+    } else {
+      const dmg = Math.round(((e.isBoss ? 24 : e.type.armor ? 20 : 11)) * 1.2);
+      player.iframes = 0; player.dodgeT = 0; player.takeDmg(dmg, e.wx); player.stunT = 650;
+      floatTxt(player.x, player.y - 50, 'OVERPOWERED', '#ff5566');
+    }
+  }
+  function drawClash() {
+    const c = clash; if (!c) return;
+    const sx = worldToScreen(c.x), k = c.result ? 0 : 1, quiver = (Math.random() - .5) * 2.2 * k;
+    ctx.save();
+    // darken the world, spotlight the lock
+    ctx.fillStyle = 'rgba(0,0,0,' + (c.result ? .25 * c.endT / 450 : .45) + ')'; ctx.fillRect(0, 0, VW, VH);
+    const glow = ctx.createRadialGradient(sx, c.y, 4, sx, c.y, 70 + c.pop * 20);
+    glow.addColorStop(0, 'rgba(255,240,200,.95)'); glow.addColorStop(.25, 'rgba(255,160,60,.55)'); glow.addColorStop(1, 'rgba(255,90,20,0)');
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(sx, c.y, 90, 0, Math.PI * 2); ctx.fill();
+    // star burst rays
+    ctx.strokeStyle = 'rgba(255,200,120,.7)'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + c.t * .002, r = 26 + (i % 2) * 14 + c.pop * 12; ctx.beginPath(); ctx.moveTo(sx + Math.cos(a) * 8, c.y + Math.sin(a) * 8); ctx.lineTo(sx + Math.cos(a) * r, c.y + Math.sin(a) * r); ctx.stroke(); }
+    ctx.globalCompositeOperation = 'source-over';
+    // the two crossed blades, leaning toward whoever is losing
+    const lean = (c.v - .5) * .5;
+    const blade = (ang, col) => {
+      ctx.save(); ctx.translate(sx + quiver, c.y + quiver * .5); ctx.rotate(ang); ctx.scale(1.5, 1.5);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-44, -2.6); ctx.lineTo(30, -2.6); ctx.lineTo(38, 0); ctx.lineTo(30, 2.6); ctx.lineTo(-44, 2.6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(-44, -2.6, 74, 1.2);
+      ctx.fillStyle = '#c8a040'; ctx.fillRect(-46, -7, 3, 14);                       // crossguard
+      ctx.fillStyle = '#4a2a1a'; ctx.fillRect(-58, -2, 12, 4); ctx.fillStyle = '#c8a040'; ctx.beginPath(); ctx.arc(-60, 0, 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    };
+    const pdir = Math.sign(c.e.wx - player.x) || 1;
+    blade(pdir > 0 ? -.75 - lean : Math.PI + .75 + lean, '#dfe6f0');
+    blade(pdir > 0 ? Math.PI + .75 - lean : -.75 + lean, '#e8b0b8');
+    // tug-of-war bar
+    if (!c.result) {
+      const bw = 300, bx = VW / 2 - bw / 2, by = 54;
+      ctx.fillStyle = 'rgba(10,0,8,.85)'; ctx.fillRect(bx - 4, by - 4, bw + 8, 22);
+      ctx.fillStyle = '#7a1020'; ctx.fillRect(bx, by, bw, 14);
+      ctx.fillStyle = '#e8c870'; ctx.fillRect(bx, by, bw * c.v, 14);
+      ctx.fillStyle = '#fff'; ctx.fillRect(bx + bw * c.v - 1.5, by - 3, 3, 20);
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(bx, by + 16, bw * (1 - c.t / c.max), 2);   // time left
+      ctx.font = 'bold 10px "Cinzel",serif'; ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left'; ctx.fillStyle = '#e8c870'; ctx.fillText('YOU', bx, by - 12);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#ff6677'; ctx.fillText(c.name, bx + bw, by - 12);
+      const key = window.matchMedia && matchMedia('(pointer:coarse)').matches ? 'B' : primaryLabel(binds, 'attack');
+      ctx.textAlign = 'center'; ctx.font = 'bold ' + (18 + c.pop * 6) + 'px "Cinzel",serif'; ctx.fillStyle = Math.floor(c.t / 150) % 2 ? '#ffffff' : '#ffdd66';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 6; ctx.fillText('CLASH!  MASH ' + key + '!', VW / 2, by + 44);
+    }
+    ctx.restore();
   }
 
   // ── shared attack pieces ──────────────────────────
@@ -1012,6 +1129,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
     update(dt) {
       if (player.dead) return;
       player.update(dt);
+      if (player.atkBox) for (const e of this.enemies) if (tryClash(e)) return;
       this.waveT += dt;
       this.spellPow = player.level * 5 + kit.stats.spell;
       for (const s of this.spawnQ) { s.delay -= dt; if (s.delay <= 0) { this.enemies.push(new Enemy(s.t, s.wx, GROUND - s.t.h / 2 - 2)); s.done = true; } }
@@ -1233,6 +1351,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   function press(action) {
     if (action === 'armory') { if (onArmoryKey) onArmoryKey(); return; }
     if (armoryOpen) return;
+    if (clash && !clash.result) { if (action === 'attack' && !held.attack) clashTap(); held[action] = true; return; }
     if (!held[action]) taps[action] = true;
     held[action] = true;
     if (action === 'restart' && player.dead) restart();
@@ -1279,13 +1398,13 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   // ── restart ───────────────────────────────────────
   function restart() {
     Object.assign(player, { x: 200, y: GROUND - 40, vx: 0, vy: 0, dir: 1, onGround: false, hp: PLAYER_BASE_HP + kit.stats.hp, maxHp: PLAYER_BASE_HP + kit.stats.hp, atkCD: 0, dashCD: 0, dashing: false, iframes: 0, wraith: false, atkBox: null, atkT: 0, combo: 0, comboT: 0, animT: 0, level: 1, xp: 0, xpNext: 30, souls: 0, dead: false, healCD: 0, mp: 60, maxMp: 60, potions: { hp: 2, mp: 1 }, potionCD: 0, wraithT: 0,
-      atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true, ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null, crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, lastDownTap: -1e9, dodgeT: 0, dodged: false });
+      atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true, ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null, crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, lastDownTap: -1e9, dodgeT: 0, dodged: false, stunT: 0 });
     hitStop = 0;
     SOULS.forEach(s => soulInv[s.id] = 0);
     game.enemies = []; game.wave = 0; game.waveT = 2500; game.spawnQ = [];
     game.equip = [null, null, null, null, null]; game.skillCD = [0, 0, 0, 0, 0]; game.spellPow = 0;
     particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0;
-    gamePaused = false; game.timers = []; enemyShots.length = 0;
+    gamePaused = false; game.timers = []; enemyShots.length = 0; clash = null;
     document.getElementById('msg').style.display = 'none'; document.getElementById('boss-bar').style.display = 'none';
     document.getElementById('wave-display').textContent = 'WAVE 0';
     updateHP(); updateXP(); updateSouls(); updateSkillBar(); updateSoulPanel(); updateMP(); updatePotions();
@@ -1295,9 +1414,10 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   let last = 0;
   function step(ts) {
     const dt = Math.min(ts - last, 50); last = ts;
-    if (!gamePaused && !armoryOpen) { if (hitStop > 0) hitStop -= dt; else game.update(dt); }
+    if (!gamePaused && !armoryOpen) { if (hitStop > 0) hitStop -= dt; else if (clash && !clash.result) updateClash(dt); else { if (clash) updateClash(dt); game.update(dt); } }
     updateCam();
     game.draw();
+    drawClash();
   }
 
   function applyLoadout(l) {
@@ -1316,5 +1436,5 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   }
 
   restart();
-  return { step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, debug: { game, player, ET, Enemy, GROUND, SOULS, soulInv, soulOrbs, BOSS_TYPE } };
+  return { step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, debug: { game, player, ET, Enemy, GROUND, SOULS, soulInv, soulOrbs, BOSS_TYPE, get clash() { return clash; } } };
 }
