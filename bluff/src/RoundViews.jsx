@@ -134,3 +134,5 @@ export function RoundResults({word,players,results,meId,note,actions,Row}){
   </details>
  </>;
 }
+
+export function ChampionshipBoard({championship:c,mode,compact=false}){if(!c)return null;return <section className="panel" style={{minWidth:0}}><h3>🏆 {t(c.finished?'Championship complete':'Party Championship')}</h3><p className="notice">{t('Matches completed')}: {c.completed}/{c.length}{mode?' · '+t(mode):''}</p>{!compact&&<><h3>{t('Championship standings')}</h3>{(c.standings||[]).map((r,i)=><div className="player" key={r.id}><span>#{1+(c.standings||[]).filter(s=>s.points>r.points).length}</span><b style={{flex:1}}>{r.name}</b><span className="tag">{r.points} {t('points')}</span></div>)}</>}{c.finished&&<div style={{display:'grid',gap:8,gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,180px),1fr))'}}>{(c.awards||[]).map(a=><div key={a.title} style={{border:'1px solid #345562',borderRadius:8,padding:10}}><small>🏅 {t(a.title)}</small><div><b>{a.winners.map(w=>w.name).join(' · ')}</b></div><span>{a.value}</span></div>)}</div>}</section>}
