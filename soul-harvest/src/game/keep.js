@@ -146,10 +146,10 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   }
 
   // ── collision ─────────────────────────────────────
-  function resolveGroundCollision(wx, y, w, h, vy, dropping = false) {
+  function resolveGroundCollision(wx, y, w, h, vy, skip = null) {
     let newY = y, newVY = vy, onGround = false;
     for (const p of platforms) {
-      if (dropping && p.y < GROUND) continue;
+      if (skip && p.y < GROUND && skip(p)) continue;
       const el = wx - w / 2, er = wx + w / 2, eb = y + h / 2;
       const pl = p.wx, pr = p.wx + p.w, pt = p.y;
       if (er > pl && el < pr && vy >= 0 && eb >= pt && eb - vy <= pt + 4) {
@@ -205,7 +205,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
 
     // motion + combat state
     atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true,
-    crouching: false, crouchAmt: 0, dropT: 0, clock: 0, lastDownTap: -1e9,
+    crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, clock: 0, lastDownTap: -1e9,
     ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null,
 
     update(dt) {
@@ -218,7 +218,6 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       if (this.coyote > 0) this.coyote -= dt;
       if (this.jumpBuf > 0) this.jumpBuf -= dt;
       if (this.buffer > 0) this.buffer -= dt;
-      if (this.dropT > 0) this.dropT -= dt;
       this.clock += dt;
       if (this.flip > 0) this.flip = Math.max(0, this.flip - dt / 380);
       if (this.shock) { this.shock.life -= dt; if (this.shock.life <= 0) this.shock = null; }
@@ -237,8 +236,10 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
 
       // double-tap down (or down + jump) on a floating platform drops through it
       const onPlatform = this.onGround && this.y + this.h / 2 < GROUND - 1;
+      // Drops through only the platform underfoot; keep holding down after the drop to also pass the ones below.
+      const standingOn = () => platforms.find(pl => pl.y < GROUND && Math.abs(this.y + this.h / 2 - pl.y) < 1.5 && this.x + this.w / 2 > pl.wx && this.x - this.w / 2 < pl.wx + pl.w);
       const dropThrough = () => {
-        this.dropT = 260; this.onGround = false; this.coyote = 0; this.y += 3; this.vy = 2; this.crouching = false;
+        this.dropPlat = standingOn() || null; this.dropHold = true; this.onGround = false; this.coyote = 0; this.y += 3; this.vy = 2; this.crouching = false;
         this.atk = null; this.atkBox = null; addPart(this.x, this.y + 18, '#5a4a6a', 5, 2);
       };
       if (downTap) {
@@ -266,7 +267,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
         this.atkBox = { wx: this.x, y: this.y + 14, w: 30, h: 36, dmg: Math.round(24 * kit.stats.dmgMult + kit.stats.dmg), kb: 5, stop: 40, shake: 4, plunge: true, hit: this.atk.hit };
         if (this.animT % 2 === 0) this.ghosts.push({ x: this.x, y: this.y, dir: this.dir, life: 10 });
       } else {
-        this.crouching = down && this.onGround && this.dropT <= 0;
+        this.crouching = down && this.onGround && !this.dropPlat;
         if (this.crouching && this.jumpBuf > 0 && onPlatform) { this.jumpBuf = 0; dropThrough(); }
         const atk = this.atk;
         const locked = atk && atk.t < atk.def.a1;          // can't cancel during the swing itself
@@ -326,7 +327,11 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       const wasGround = this.onGround, fallV = this.vy;
       this.x += this.vx; this.y += this.vy;
       this.x = Math.max(this.w / 2, Math.min(WORLD_W - this.w / 2, this.x));
-      const res = resolveGroundCollision(this.x, this.y, this.w, this.h, this.vy, this.dropT > 0);
+      if (!down) this.dropHold = false;
+      if (this.dropPlat && this.y - this.h / 2 > this.dropPlat.y + this.dropPlat.h) this.dropPlat = null;   // fully below it
+      const res = resolveGroundCollision(this.x, this.y, this.w, this.h, this.vy,
+        (this.dropPlat || this.dropHold) ? pl => pl === this.dropPlat || this.dropHold : null);
+      if (res.onGround) { this.dropPlat = null; this.dropHold = false; }
       this.y = res.y; this.vy = res.vy; this.onGround = res.onGround;
       if (this.y + this.h / 2 > GROUND + this.h) { this.y = GROUND - this.h / 2; this.vy = 0; this.onGround = true; }
       if (this.y > VH + 80) { this.y = GROUND - 40; this.vy = 0; this.takeDmg(15); }
@@ -890,7 +895,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   // ── restart ───────────────────────────────────────
   function restart() {
     Object.assign(player, { x: 200, y: GROUND - 40, vx: 0, vy: 0, dir: 1, onGround: false, hp: PLAYER_BASE_HP + kit.stats.hp, maxHp: PLAYER_BASE_HP + kit.stats.hp, atkCD: 0, dashCD: 0, dashing: false, iframes: 0, wraith: false, atkBox: null, atkT: 0, combo: 0, comboT: 0, animT: 0, level: 1, xp: 0, xpNext: 30, souls: 0, dead: false, healCD: 0,
-      atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true, ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null, crouching: false, crouchAmt: 0, dropT: 0, lastDownTap: -1e9 });
+      atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true, ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null, crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, lastDownTap: -1e9 });
     hitStop = 0;
     SOULS.forEach(s => soulInv[s.id] = 0);
     game.enemies = []; game.wave = 0; game.waveT = 2500; game.spawnQ = [];

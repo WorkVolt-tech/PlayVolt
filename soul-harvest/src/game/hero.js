@@ -170,6 +170,7 @@ function headGear(ctx, head, wraith) {
     ctx.fillStyle = '#15171d'; for (const [x, y] of [[5.4, -18.2], [6.6, -18.2], [5.4, -16.8], [6.6, -16.8]]) ctx.fillRect(x, y, .7, .7);                         // breaths
     ctx.fillStyle = head.trim; for (const x of [-5.6, -3, -.4]) { ctx.beginPath(); ctx.arc(x, -19.5, .55, 0, Math.PI * 2); ctx.fill(); }                          // rivets
   } else if (head.kind === 'crown') {
+    ctx.save(); ctx.translate(0, -1.4);
     ctx.fillStyle = shade(head.color, .7);
     ctx.beginPath(); ctx.moveTo(-5.6, -25.2); ctx.quadraticCurveTo(.5, -24, 6.4, -25.6); ctx.lineTo(6.4, -27.4); ctx.quadraticCurveTo(.5, -26, -5.6, -27.2); ctx.closePath(); ctx.fill();
     ctx.fillStyle = head.color;
@@ -177,6 +178,7 @@ function headGear(ctx, head, wraith) {
       ctx.beginPath(); ctx.moveTo(x - 1, -26.8); ctx.quadraticCurveTo(x + lean * .5, -26.8 - hgt * .6, x + lean, -26.8 - hgt); ctx.quadraticCurveTo(x + .4, -26.8 - hgt * .5, x + 1, -26.9); ctx.closePath(); ctx.fill();
     }
     ctx.fillStyle = head.trim; ctx.beginPath(); ctx.arc(2, -26.4, .9, 0, Math.PI * 2); ctx.fill();   // gem
+    ctx.restore();
   }
 }
 
@@ -400,8 +402,9 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     if (!W) hairBack(ctx, look, head.kind);
     face(ctx, look, p.animT, headY, head.kind === 'hood');
     ctx.save(); ctx.translate(0, headY);
-    headGear(ctx, head, W);
-    hairFront(ctx, look, head.kind);
+    // the crown sits on top of the hair; hoods and helms go over it
+    if (head.kind === 'crown') { hairFront(ctx, look, head.kind); headGear(ctx, head, W); }
+    else { headGear(ctx, head, W); hairFront(ctx, look, head.kind); }
     if (head.kind === 'helm') { ctx.save(); ctx.shadowColor = look.eyes; ctx.shadowBlur = 4; ctx.fillStyle = look.eyes; ctx.fillRect(2, -21.3, 1.8, 1.3); ctx.fillRect(4.8, -21.3, 1.8, 1.3); ctx.restore(); }
     ctx.restore();
   });
