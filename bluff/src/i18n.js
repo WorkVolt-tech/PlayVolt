@@ -1,5 +1,10 @@
 // Stable game IDs remain unchanged; translate only presentation.
 export const FRENCH_UI=Object.freeze({
+  "Category hint":"Indice de catégorie",
+  "Reveals remaining: ":"Révélations restantes : ",
+  "Your reveals for this round have been used.":"Tes révélations de cette manche sont épuisées.",
+  "Animals":"Animaux", "Food":"Aliments", "Drinks":"Boissons", "Everyday objects":"Objets du quotidien", "Places":"Lieux", "Nature":"Nature", "Weather":"Météo", "Vehicles":"Véhicules", "Sports":"Sports", "Hobbies & entertainment":"Loisirs et divertissement", "Professions":"Métiers", "Concepts & emotions":"Concepts et émotions", "General":"Général",
+
   "My suspects": "Mes suspects",
   "Private notes only. This does not cast a vote.": "Notes privées seulement. Ceci ne compte pas comme un vote.",
   "Funny": "Drôle",
