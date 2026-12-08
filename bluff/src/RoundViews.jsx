@@ -39,6 +39,7 @@ export function RoleCard({own,assist,ruleText}){
   <small>{t("KEEP THIS SECRET")}</small>
   <h2>{t(ROLE_LABELS[own?.role]||'Spectator')}</h2>
   <h1>{localizedWord(own?.word,getLanguage())||(imp?'???':t('Watch the round'))}</h1>
+  {imp&&own?.category&&<p className="notice">{t('Category hint')}: <b>{t(own.category)}</b></p>}
   {assist}
   <p>{t(ruleText||roleText(own?.role))}</p>
  </div>;
