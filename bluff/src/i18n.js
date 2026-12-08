@@ -1,5 +1,8 @@
 // Stable game IDs remain unchanged; translate only presentation.
 export const FRENCH_UI=Object.freeze({
+  "Skip animation": "Passer l’animation",
+  "Counting the votes…": "Dépouillement des votes…",
+
   "Menu": "Menu",
   "Close menu": "Fermer le menu",
   "Play online": "Jouer en ligne",
