@@ -11,3 +11,33 @@
 /* Pin & Spin-style install/pair flow; keep the existing Bluff palette. */
 .bluff-tv-guide{display:grid;gap:10px}.bluff-tv-guide section{display:grid;gap:8px;background:#0d1d26;border:1px solid #345562;border-radius:10px;padding:12px;font-size:13px;line-height:1.45}.bluff-tv-guide h3,.bluff-tv-guide p,.bluff-tv-guide ol{margin:0}.bluff-tv-guide ol{padding-left:20px;display:grid;gap:6px}.bluff-tv-guide a{color:#a6f4fa;overflow-wrap:anywhere}.bluff-downloader-code{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;background:#203945;border:1px solid #49d7e5;border-radius:8px}.bluff-downloader-code strong{font-size:26px;letter-spacing:2px;color:#a6f4fa;font-variant-numeric:tabular-nums}.tv-phone-panel{max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overscroll-behavior:contain}.tv-controls button:focus-visible,.tv-controls a:focus-visible,.tv-final-clues summary:focus-visible{outline:3px solid #79eaff;outline-offset:3px}
 @media(min-width:851px) and (orientation:landscape){.tv-shell{box-sizing:border-box;height:100vh;height:100dvh;min-height:0;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:clamp(12px,2vh,24px) clamp(24px,3vw,60px);overflow:hidden}.tv-header{padding-bottom:6px}.tv-brand .bluff-logo{max-height:clamp(40px,8vh,84px)}.tv-pair-main,.tv-main{min-height:0;overflow:auto;overscroll-behavior:contain}.tv-main{gap:10px}.tv-room-strip{padding:8px 12px}.tv-pair-card,.tv-pair-instructions{padding:clamp(12px,2vh,28px)}.tv-pair-instructions .tv-qr{width:clamp(100px,23vh,220px)}.tv-pair-instructions h2{margin:6px 0 2px}.tv-countdown{font-size:clamp(70px,19vh,170px)}.tv-phase{gap:8px;padding:clamp(10px,2vh,22px)}.tv-phase h1,.tv-lobby h1{font-size:clamp(28px,6.3vh,68px)}.tv-phase>p{margin:0;font-size:clamp(14px,2.2vh,24px)}.tv-player{padding:6px;gap:5px}.tv-player strong{font-size:clamp(12px,2vh,24px)}.tv-roster{gap:6px}.tv-reveal-banner{padding:12px}.tv-result-grid{gap:10px}.tv-score-row{padding:5px 8px}.tv-score-list{gap:4px}.tv-results{gap:8px}.tv-footer{font-size:12px}}
+
+/* Game-show presentation: no role information until the public reveal phase. */
+.tv-stage{position:relative;overflow:hidden;isolation:isolate;border-top:3px solid #49d7e5;animation:tv-stage-enter .45s ease-out}
+.tv-stage-discussion,.tv-stage-vote{border-top-color:#ffbc70;background:radial-gradient(ellipse at 50% 0,#50392860,transparent 70%),linear-gradient(145deg,#1b303c,#101c25)}
+.tv-stage-guess{border-top-color:#ff8192}
+.tv-final-count{animation:tv-count-beat 1s ease-in-out infinite}
+.tv-show{position:relative;isolation:isolate;overflow:hidden;min-height:0;text-align:center;align-content:center;gap:clamp(8px,1.5vh,20px);background:radial-gradient(ellipse at 50% 0,#234e5c,transparent 75%),#101c25;border-top:3px solid #49d7e5;padding:clamp(12px,2vh,28px)}
+.tv-show-head{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#a6f4fa;letter-spacing:2px}
+.tv-show-skip{font-size:14px;padding:8px 12px;background:#192e38;color:#cde7ea;border:1px solid #345562;border-radius:8px}
+.tv-show-skip:focus-visible{outline:3px solid #79eaff;outline-offset:3px}
+.tv-show h1{font:900 italic clamp(26px,5vh,64px)/1.05 Barlow Condensed,system-ui;color:#a6f4fa;margin:0}
+.tv-show h2{font:900 clamp(34px,7vh,90px)/1 Barlow Condensed,system-ui;color:#fce0a0;margin:0;overflow-wrap:anywhere}
+.tv-show p{margin:0;color:#c5d8de;font-size:clamp(14px,2vh,24px)}
+.tv-show-votes{display:grid;gap:clamp(4px,.8vh,10px);width:min(100%,1050px);margin:auto}
+.tv-show-vote{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(80px,2fr) 2ch;align-items:center;text-align:left;gap:12px;background:#0b1b24;border:1px solid #304d5a;border-radius:7px;padding:clamp(4px,.8vh,10px) 12px}
+.tv-show-vote strong{font-size:clamp(14px,2.1vh,25px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tv-show-vote b{font-size:clamp(17px,2.6vh,32px);text-align:right;color:#fce0a0}
+.tv-show-vote .tv-vote-track i{animation:none;background:linear-gradient(90deg,#49d7e5,#8cff6a);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.tv-show-reveal{border-top-color:#ff8192;background:radial-gradient(ellipse at 50% 45%,#792d3f60,transparent 70%),#181522;animation:tv-stage-enter .55s ease-out}
+.tv-show-reveal h1{color:#ff9bac}
+.tv-show-suspects{display:flex;justify-content:center;flex-wrap:wrap;gap:16px}
+.tv-show-suspect{display:grid;justify-items:center;gap:6px;min-width:0;width:min(32vw,320px);padding:clamp(10px,2vh,24px);border:2px solid #ff8192;border-radius:14px;background:#301e2d;box-shadow:0 0 34px #ff5b6e35;animation:tv-suspect-enter .5s cubic-bezier(.15,.8,.25,1) both}
+.tv-show-avatar{font-size:clamp(40px,9vh,110px)}
+.tv-show-suspect strong{font-size:clamp(18px,3.8vh,48px);overflow-wrap:anywhere}
+.tv-show-suspect small{color:#ff9bac;letter-spacing:3px;font-weight:800}
+@keyframes tv-stage-enter{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes tv-count-beat{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+@keyframes tv-suspect-enter{from{opacity:0;transform:scale(.9) translateY(12px)}to{opacity:1;transform:none}}
+@media(min-width:851px) and (orientation:landscape){.tv-show-vote{padding:clamp(3px,.55vh,7px) 12px}.tv-show-vote .tv-result-avatar{font-size:clamp(16px,2.8vh,32px)}.tv-show-vote .tv-vote-track{height:9px}.tv-show-votes{gap:4px}.tv-show{gap:8px}}
+@media(prefers-reduced-motion:reduce){.tv-shell *{animation:none!important;transition:none!important}}
