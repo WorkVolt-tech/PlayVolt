@@ -1,11 +1,12 @@
 import {t,getLanguage} from './i18n.js';
 import React from 'react';
+import {SPECIAL_ROLE_LABELS} from './roundLabels.js';
 import {OBJECTIVES} from './data.js';
 const roleNames={crewmate:'Crewmate',imposter:'Imposter',confused:'Confused',detective:'Detective',accomplice:'Accomplice'};
 export function PrivateBriefing({own,phase,objective,bonusEnabled=false}){
  if(!own||phase==='lobby'||phase==='reveal')return null;
  const m=OBJECTIVES.find(x=>x.text===(typeof objective==='string'?objective:objective?.text));
- return <section className={'panel private-briefing '+(own.role==='imposter'?'briefing-imposter':'')}><div className="briefing-role"><small>{t("YOUR PRIVATE ROLE")}</small><strong>{t(roleNames[own.role]||'Player')}</strong></div>{objective&&<details open={phase==='role'?true:undefined}><summary>🎯 {bonusEnabled&&m?t('Secret mission · +1 point'):t('Secret objective')}</summary><p>{m?m.icon+' '+t(m.title)+' — ':''}{t(typeof objective==='string'?objective:objective.text)}</p><small>{t("Keep this private.")} {bonusEnabled&&m?t('Verified when the match ends.'):t('Legacy objective.')}</small></details>}</section>
+ return <section className={'panel private-briefing '+(own.role==='imposter'?'briefing-imposter':'')}><div className="briefing-role"><small>{t("YOUR PRIVATE ROLE")}</small><strong>{t(SPECIAL_ROLE_LABELS[own.specialRole]||roleNames[own.role]||'Player')}</strong></div>{objective&&<details open={phase==='role'?true:undefined}><summary>🎯 {bonusEnabled&&m?t('Secret mission · +1 point'):t('Secret objective')}</summary><p>{m?m.icon+' '+t(m.title)+' — ':''}{t(typeof objective==='string'?objective:objective.text)}</p><small>{t("Keep this private.")} {bonusEnabled&&m?t('Verified when the match ends.'):t('Legacy objective.')}</small></details>}</section>
 }
 export function MissionResults({players,results}){
  const entries=results.filter(r=>OBJECTIVES.some(m=>m.text===(typeof r.objective==='string'?r.objective:r.objective?.text)));
