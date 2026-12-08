@@ -18,18 +18,18 @@ function HeroPreview({ loadout }) {
     const frame = () => {
       t++; pose.animT = t;
       ctx.clearRect(0, 0, cv.width, cv.height);
-      const g = ctx.createRadialGradient(90, 120, 10, 90, 115, 105);
+      const g = ctx.createRadialGradient(100, 140, 10, 100, 130, 120);
       g.addColorStop(0, '#2a0a24'); g.addColorStop(1, '#0a0008');
       ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
-      ctx.save(); ctx.scale(2.7, 2.7);
-      drawHero(ctx, 30, 44 + Math.sin(t * .05) * .4, pose, kitRef.current);
+      ctx.save(); ctx.scale(2.3, 2.3);
+      drawHero(ctx, 42, 74 + Math.sin(t * .05) * .4, pose, kitRef.current);
       ctx.restore();
       raf = requestAnimationFrame(frame);
     };
     frame();
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas ref={ref} width={180} height={210} className="armory-preview" />;
+  return <canvas ref={ref} width={200} height={240} className="armory-preview" />;
 }
 
 function Swatches({ colors, value, onPick, label }) {

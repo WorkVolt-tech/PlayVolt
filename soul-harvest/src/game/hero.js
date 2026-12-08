@@ -10,8 +10,10 @@ function shade(hex, f) {
   return 'rgb(' + c(16) + ',' + c(8) + ',' + c(0) + ')';
 }
 
-// Two-segment leg: hip -> knee -> foot, knee always bends forward. Boot covers the shin's lower part.
-function leg(ctx, hip, foot, pants, boots, w) {
+function lerp2(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+
+// Two-segment leg: hip -> knee -> foot, knee always bends forward; footwear drawn by kind.
+function leg(ctx, hip, foot, pants, feet, f, w) {
   const SEG = 9.3, dx = foot[0] - hip[0], dy = foot[1] - hip[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
   const mx = hip[0] + dx / 2, my = hip[1] + dy / 2, h = Math.sqrt(SEG * SEG - (d / 2) * (d / 2));
   let px = -dy / (d || 1), py = dx / (d || 1); if (px < 0) { px = -px; py = -py; }
@@ -19,10 +21,31 @@ function leg(ctx, hip, foot, pants, boots, w) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.lineWidth = w; ctx.strokeStyle = pants;
   ctx.beginPath(); ctx.moveTo(hip[0], hip[1]); ctx.lineTo(knee[0], knee[1]); ctx.lineTo(foot[0], foot[1]); ctx.stroke();
-  const bx = knee[0] + (foot[0] - knee[0]) * .35, by = knee[1] + (foot[1] - knee[1]) * .35;
-  ctx.lineWidth = w + 1; ctx.strokeStyle = boots;
-  ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(foot[0], foot[1]); ctx.stroke();
-  ctx.fillStyle = boots; ctx.fillRect(foot[0] - 2, foot[1] - 1.5, 6, 3);
+  if (!feet) return;
+  const col = shade(feet.color, f), dark = shade(feet.color, f * .6), lite = shade(feet.color, f * 1.45);
+  const top = lerp2(knee, foot, feet.kind === 'greaves' ? .05 : feet.kind === 'swift' ? .2 : .4);
+  // shaft along the shin
+  ctx.lineCap = 'butt'; ctx.strokeStyle = col; ctx.lineWidth = w + .6;
+  ctx.beginPath(); ctx.moveTo(top[0], top[1]); ctx.lineTo(foot[0], foot[1] - .8); ctx.stroke();
+  // foot: heel, instep and toe with a darker sole
+  const fx = foot[0], fy = foot[1] + .8, toe = feet.kind === 'swift' ? 5.6 : 4.8;
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(fx - 2.4, fy - 3.4); ctx.lineTo(fx + 1.2, fy - 3.4);
+  ctx.quadraticCurveTo(fx + toe, fy - 2.6, fx + toe, fy - .4); ctx.lineTo(fx - 2.6, fy - .4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = dark; ctx.fillRect(fx - 2.6, fy - .9, toe + 2.6, 1);
+  if (feet.kind === 'leather') {
+    ctx.strokeStyle = dark; ctx.lineWidth = .7;                                    // turned-down top + lacing
+    const a = lerp2(top, foot, .08); ctx.beginPath(); ctx.moveTo(a[0] - 2.4, a[1]); ctx.lineTo(a[0] + 2.4, a[1]); ctx.stroke();
+  } else if (feet.kind === 'greaves') {
+    ctx.strokeStyle = lite; ctx.lineWidth = .8;                                     // shin ridge highlight
+    const a = lerp2(top, foot, .1), b = lerp2(top, foot, .85);
+    ctx.beginPath(); ctx.moveTo(a[0] + 1.2, a[1]); ctx.lineTo(b[0] + 1.2, b[1]); ctx.stroke();
+    ctx.fillStyle = lite; ctx.beginPath(); ctx.arc(knee[0] + .6, knee[1], 2.3, 0, Math.PI * 2); ctx.fill();   // knee cop
+    ctx.strokeStyle = dark; ctx.lineWidth = .6;                                     // sabaton lames
+    for (const k of [0, 1.6]) { ctx.beginPath(); ctx.moveTo(fx - .2 + k, fy - 3.3); ctx.lineTo(fx + .4 + k, fy - .6); ctx.stroke(); }
+  } else if (feet.kind === 'swift') {
+    ctx.strokeStyle = feet.trim || lite; ctx.lineWidth = 1.4;                       // folded cuff
+    ctx.beginPath(); ctx.moveTo(top[0] - 2.6, top[1] + .6); ctx.lineTo(top[0] + 2.6, top[1] + .2); ctx.stroke();
+  }
 }
 
 function hairBack(ctx, look) {
@@ -48,85 +71,146 @@ function hairFront(ctx, look, headKind) {
   }
   if (headKind === 'helm') return;
   // fringe peeking out under the hood's front edge
-  if (s === 'swept') { ctx.beginPath(); ctx.moveTo(-1, -26); ctx.lineTo(7, -25); ctx.lineTo(6, -21); ctx.lineTo(2, -24); ctx.closePath(); ctx.fill(); }
-  else ctx.fillRect(0, -26, 6, 3);
+  if (s === 'swept') { ctx.beginPath(); ctx.moveTo(1.2, -24.6); ctx.lineTo(6.6, -24.2); ctx.lineTo(6, -22); ctx.lineTo(3, -23.4); ctx.closePath(); ctx.fill(); }
+  else { ctx.beginPath(); ctx.moveTo(1.2, -24.4); ctx.quadraticCurveTo(4, -25.6, 6.8, -23.8); ctx.lineTo(5.8, -22.8); ctx.lineTo(4.6, -23.6); ctx.lineTo(3.2, -22.9); ctx.lineTo(1.6, -23.4); ctx.closePath(); ctx.fill(); }
 }
 
 function headGear(ctx, head, wraith) {
   if (head.kind === 'hood') {
-    const col = wraith ? 'rgba(90,120,220,.5)' : head.color;
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.moveTo(-7, -21);
-    ctx.quadraticCurveTo(-7.5, -33, 1, -31.5); ctx.quadraticCurveTo(7.5, -30.5, 7.2, -25);   // crown + brim
-    ctx.lineTo(5, -25.6); ctx.quadraticCurveTo(-.2, -26, -1, -20.5);                          // brim edge over the forehead
-    ctx.quadraticCurveTo(-2, -15, 1.5, -12.5); ctx.lineTo(-6, -12); ctx.quadraticCurveTo(-9, -16, -7, -21);
+    const g = ctx.createLinearGradient(5, -31, -6, -14);
+    g.addColorStop(0, wraith ? 'rgba(120,150,240,.5)' : shade(head.color, 1.6));
+    g.addColorStop(.55, wraith ? 'rgba(90,120,220,.5)' : head.color);
+    g.addColorStop(1, wraith ? 'rgba(60,80,180,.5)' : shade(head.color, .6));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(7.8, -23.6);
+    ctx.bezierCurveTo(8.2, -29.8, 2, -32.6, -2.6, -31);        // peak of the cowl
+    ctx.bezierCurveTo(-7.8, -29.4, -9, -21.5, -8.2, -15.5);     // back of the head
+    ctx.quadraticCurveTo(-8.6, -12.5, -6.5, -11.6);             // drape onto the shoulders
+    ctx.lineTo(2.4, -12.2);
+    ctx.quadraticCurveTo(-1.6, -17.5, 1, -24.2);                // inner edge of the opening, behind the cheek
+    ctx.quadraticCurveTo(4.2, -26.4, 7.8, -23.6);               // brim over the brow
     ctx.closePath(); ctx.fill();
-    if (!wraith) { ctx.strokeStyle = shade(head.color, .55); ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(5, -25.6); ctx.quadraticCurveTo(-.2, -26, -1, -20.5); ctx.quadraticCurveTo(-2, -15, 1.5, -12.5); ctx.stroke(); }
-    if (head.trim) { ctx.strokeStyle = head.trim; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-7, -21); ctx.quadraticCurveTo(-7.5, -33, 1, -31.5); ctx.quadraticCurveTo(7.5, -30.5, 7.2, -25); ctx.stroke(); }
+    if (wraith) return;
+    ctx.strokeStyle = shade(head.color, .45); ctx.lineWidth = .7;     // folds
+    ctx.beginPath(); ctx.moveTo(-1.5, -30.5); ctx.quadraticCurveTo(-5.5, -24, -5.2, -14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(2.4, -12.2); ctx.quadraticCurveTo(-1.6, -17.5, 1, -24.2); ctx.stroke();
+    ctx.strokeStyle = head.trim || shade(head.color, 1.5); ctx.lineWidth = .9;
+    ctx.beginPath(); ctx.moveTo(1, -24.2); ctx.quadraticCurveTo(4.2, -26.4, 7.8, -23.6); ctx.stroke();
   } else if (head.kind === 'helm') {
-    ctx.fillStyle = head.color;
-    ctx.beginPath(); ctx.moveTo(-7, -16); ctx.lineTo(-7, -25); ctx.quadraticCurveTo(0, -34, 7.5, -25); ctx.lineTo(7.5, -17); ctx.quadraticCurveTo(5, -14, 1, -14); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = head.trim; ctx.fillRect(-7, -26, 14.5, 2); ctx.fillRect(3.5, -25, 2, 10);
-    ctx.fillStyle = '#0a0a10'; ctx.fillRect(.5, -22, 7, 2.5);                 // visor slit
+    const g = ctx.createLinearGradient(4, -31, -4, -13);
+    g.addColorStop(0, shade(head.color, 2)); g.addColorStop(.45, head.color); g.addColorStop(1, shade(head.color, .5));
+    ctx.fillStyle = '#4a4e56';                                   // mail aventail at the nape
+    ctx.beginPath(); ctx.moveTo(-6.8, -15); ctx.lineTo(-8.4, -11); ctx.lineTo(-.5, -11.2); ctx.lineTo(-.5, -14); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(20,22,28,.6)'; for (let y = -14; y < -11; y += 1.3) for (let x = -7.6; x < -.6; x += 1.3) ctx.fillRect(x, y, .6, .6);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(-6.8, -14.2); ctx.lineTo(-7, -22);
+    ctx.bezierCurveTo(-7, -30, 4.5, -33, 7.6, -24.6);            // dome
+    ctx.lineTo(7.9, -16.8); ctx.quadraticCurveTo(7.2, -13.8, 3.8, -13.4); ctx.lineTo(-1, -13.6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = shade(head.color, 2.2); ctx.lineWidth = .8;  // central ridge + rim
+    ctx.beginPath(); ctx.moveTo(-1.5, -30.4); ctx.quadraticCurveTo(5, -30, 7.6, -24.6); ctx.lineTo(7.9, -16.8); ctx.stroke();
+    ctx.fillStyle = '#07080c'; ctx.beginPath(); ctx.moveTo(.6, -23); ctx.lineTo(7.9, -23.2); ctx.lineTo(7.9, -21.6); ctx.lineTo(.8, -21.4); ctx.closePath(); ctx.fill();   // eye slit
+    ctx.fillStyle = '#15171d'; for (const [x, y] of [[5.4, -18.2], [6.6, -18.2], [5.4, -16.8], [6.6, -16.8]]) ctx.fillRect(x, y, .7, .7);                         // breaths
+    ctx.fillStyle = head.trim; for (const x of [-5.6, -3, -.4]) { ctx.beginPath(); ctx.arc(x, -19.5, .55, 0, Math.PI * 2); ctx.fill(); }                          // rivets
   } else if (head.kind === 'crown') {
-    ctx.fillStyle = head.color; ctx.fillRect(-5.5, -28.5, 12, 2.6);
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-5.5 + i * 3.8, -28.5); ctx.lineTo(-4 + i * 3.8, -33); ctx.lineTo(-2.5 + i * 3.8, -28.5); ctx.fill(); }
-    ctx.fillStyle = head.trim; ctx.fillRect(0, -27.8, 2, 1.4);
+    ctx.fillStyle = shade(head.color, .7);
+    ctx.beginPath(); ctx.moveTo(-5.6, -25.2); ctx.quadraticCurveTo(.5, -24, 6.4, -25.6); ctx.lineTo(6.4, -27.4); ctx.quadraticCurveTo(.5, -26, -5.6, -27.2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = head.color;
+    for (const [x, hgt, lean] of [[-4.6, 3.4, -.6], [-1.6, 4.6, -.3], [1.4, 5.6, 0], [4.2, 4.4, .4], [6, 3, .6]]) {
+      ctx.beginPath(); ctx.moveTo(x - 1, -26.8); ctx.quadraticCurveTo(x + lean * .5, -26.8 - hgt * .6, x + lean, -26.8 - hgt); ctx.quadraticCurveTo(x + .4, -26.8 - hgt * .5, x + 1, -26.9); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = head.trim; ctx.beginPath(); ctx.arc(2, -26.4, .9, 0, Math.PI * 2); ctx.fill();   // gem
   }
 }
 
 function torsoPath(ctx) {
-  ctx.beginPath(); ctx.moveTo(-7.5, -14); ctx.lineTo(7, -14);
-  ctx.quadraticCurveTo(9.6, -7, 6.6, 1); ctx.lineTo(6.8, 10); ctx.lineTo(-6.6, 10); ctx.lineTo(-6.4, 1);
+  ctx.beginPath(); ctx.moveTo(-7.5, -14); ctx.lineTo(6.6, -14);
+  ctx.quadraticCurveTo(9.4, -7, 6.6, 1); ctx.lineTo(6.8, 10); ctx.lineTo(-6.6, 10); ctx.lineTo(-6.4, 1);
   ctx.quadraticCurveTo(-8.6, -6, -7.5, -14); ctx.closePath();
 }
 
 function torso(ctx, chest, breath) {
-  if (chest.kind === 'robe') { ctx.fillStyle = chest.body; ctx.beginPath(); ctx.moveTo(-7, 6); ctx.lineTo(7, 6); ctx.lineTo(10, 16 + LIFT); ctx.lineTo(-10, 16 + LIFT); ctx.closePath(); ctx.fill(); }
+  const k = chest.kind;
+  // below the belt: robe skirt, mail hem or plate tassets
+  if (k === 'robe') {
+    const g = ctx.createLinearGradient(0, 6, 0, 22); g.addColorStop(0, chest.body); g.addColorStop(1, shade(chest.body, .6));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-7, 6); ctx.lineTo(7, 6); ctx.quadraticCurveTo(10, 14, 10.5, 22); ctx.lineTo(-10, 22); ctx.quadraticCurveTo(-9.5, 14, -7, 6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = shade(chest.body, .5); ctx.lineWidth = .7;
+    for (const x of [-4, 0, 4]) { ctx.beginPath(); ctx.moveTo(x, 9); ctx.quadraticCurveTo(x + 1, 15, x * 1.3, 22); ctx.stroke(); }
+    ctx.strokeStyle = chest.trim; ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(-10, 21.6); ctx.lineTo(10.5, 21.6); ctx.stroke();
+  } else if (k === 'mail') {
+    ctx.fillStyle = shade(chest.body, .85); ctx.beginPath(); ctx.moveTo(-7, 8); ctx.lineTo(7, 8); ctx.lineTo(7.6, 14);
+    for (let x = 7.6; x > -7.6; x -= 1.9) ctx.lineTo(x - .95, 14 + ((x * 10 | 0) % 2 ? .9 : 0));
+    ctx.lineTo(-7.6, 14); ctx.closePath(); ctx.fill();
+  } else if (k === 'plate') {
+    for (let r = 0; r < 2; r++) {
+      ctx.fillStyle = shade(chest.light, 1 - r * .18); ctx.beginPath(); ctx.moveTo(-6.8, 8 + r * 2.6); ctx.lineTo(7.2, 8 + r * 2.6); ctx.lineTo(7.8, 11 + r * 2.6); ctx.lineTo(-7.2, 11 + r * 2.6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = chest.trim; ctx.lineWidth = .6; ctx.stroke();
+    }
+  }
   ctx.save();
   ctx.translate(0, 10); ctx.scale(1 + breath * .025, 1 + breath * .03); ctx.translate(0, -10);   // chest swells on the in-breath
-  torsoPath(ctx); ctx.fillStyle = chest.body; ctx.fill();
+  const g = ctx.createLinearGradient(7, -12, -7, 8);
+  g.addColorStop(0, chest.light); g.addColorStop(.5, chest.body); g.addColorStop(1, shade(chest.body, .6));
+  torsoPath(ctx); ctx.fillStyle = g; ctx.fill();
   ctx.clip();
-  ctx.fillStyle = chest.light; ctx.beginPath(); ctx.ellipse(2.5, -6, 4.6, 7.5, .15, 0, Math.PI * 2); ctx.fill();   // light on the chest
-  ctx.fillStyle = shade(chest.body, .7); ctx.fillRect(-8, -14, 3, 24);                                           // shadowed back
-  if (chest.kind === 'mail') {
-    ctx.fillStyle = 'rgba(20,20,26,.5)';
-    for (let y = -13; y < 9; y += 2.6) for (let x = -8 + ((y * 10) & 1) * 1.3; x < 9; x += 2.6) ctx.fillRect(x, y, 1.1, 1.1);
-  } else if (chest.kind === 'plate') {
-    ctx.fillStyle = chest.light; ctx.beginPath(); ctx.moveTo(-5, -13); ctx.lineTo(7, -13); ctx.quadraticCurveTo(9, -5, 5.5, 3); ctx.lineTo(0, 5); ctx.lineTo(-4, 2); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = chest.trim; ctx.lineWidth = .9; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(2.5, -12); ctx.quadraticCurveTo(4, -4, 2, 4); ctx.stroke();
-  } else if (chest.kind === 'robe') {
-    ctx.strokeStyle = chest.trim; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(4, -14); ctx.quadraticCurveTo(5.5, -4, 3, 10); ctx.stroke();
+  if (k === 'mail') {
+    ctx.strokeStyle = 'rgba(15,16,22,.45)'; ctx.lineWidth = .45;
+    for (let y = -13; y < 10; y += 1.5) for (let x = -8 + (Math.round(y / 1.5) % 2) * .8; x < 9; x += 1.6) { ctx.beginPath(); ctx.arc(x, y, .6, 0, Math.PI); ctx.stroke(); }
+    ctx.fillStyle = chest.trim; ctx.fillRect(-8, -14, 16, 1.6);                         // leather collar
+  } else if (k === 'plate') {
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.ellipse(4.6, -6, 1.4, 5, .15, 0, Math.PI * 2); ctx.fill();   // specular
+    ctx.strokeStyle = chest.trim; ctx.lineWidth = .8;
+    ctx.beginPath(); ctx.moveTo(-7, 3); ctx.quadraticCurveTo(0, 5.5, 7, 2.6); ctx.stroke();                                    // breastplate edge
+    ctx.beginPath(); ctx.moveTo(3, -13.5); ctx.quadraticCurveTo(6.6, -6, 4.4, 3); ctx.stroke();                                  // keel
+    ctx.fillStyle = shade(chest.light, 1.15); ctx.fillRect(-6, -14, 12, 2.2);                                                    // gorget
+    ctx.strokeStyle = chest.trim; ctx.lineWidth = .5; ctx.strokeRect(-6, -14, 12, 2.2);
+  } else if (k === 'robe') {
+    ctx.strokeStyle = chest.trim; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(5.2, -14); ctx.quadraticCurveTo(6, -4, 3, 10); ctx.stroke();      // wrap edge
+    ctx.strokeStyle = shade(chest.body, .5); ctx.lineWidth = .6; ctx.beginPath(); ctx.moveTo(-2, -12); ctx.quadraticCurveTo(-3, -2, -1.5, 8); ctx.stroke();
   } else {
-    ctx.strokeStyle = shade(chest.body, .6); ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(4.5, -13); ctx.quadraticCurveTo(6, -5, 4, 6); ctx.stroke();   // tunic seam
+    ctx.fillStyle = shade(chest.body, .6); ctx.beginPath(); ctx.moveTo(1.5, -14); ctx.lineTo(7, -14); ctx.lineTo(5, -9); ctx.closePath(); ctx.fill();   // V collar
+    ctx.strokeStyle = shade(chest.trim, .9); ctx.lineWidth = .5; ctx.setLineDash([.9, .9]);
+    ctx.beginPath(); ctx.moveTo(4.6, -12.5); ctx.quadraticCurveTo(6.4, -5, 4.4, 6); ctx.stroke(); ctx.setLineDash([]);                                // stitched seam
   }
   ctx.restore();
-  ctx.fillStyle = chest.trim; ctx.fillRect(-6.8, 6, 13.8, 2.6);                      // belt
-  ctx.fillStyle = shade(chest.trim, 1.3); ctx.fillRect(3.5, 5.6, 3, 3.4);             // buckle
-  pauldron(ctx, chest, -4.5, -12.5, .85);                                              // far shoulder
+  const beltCol = k === 'robe' ? chest.trim : k === 'plate' ? shade(chest.body, .55) : shade(chest.trim, .75);
+  ctx.fillStyle = beltCol; ctx.fillRect(-6.8, 6, 13.8, 2.4);                            // belt / sash
+  ctx.fillStyle = k === 'robe' ? shade(chest.trim, .7) : '#c8a040'; ctx.fillRect(3.6, 5.7, 2.6, 3);   // buckle
+  if (k === 'robe') { ctx.fillStyle = chest.trim; ctx.beginPath(); ctx.moveTo(-5, 8.4); ctx.lineTo(-6.4, 14); ctx.lineTo(-4.4, 14); ctx.closePath(); ctx.fill(); }   // sash tail
+  pauldron(ctx, chest, -4.5, -12.5, .8);                                                 // far shoulder
 }
 
+// Shoulder protection by armour type: layered plate lames, mail-with-leather cap, leather pad, cloth.
 function pauldron(ctx, chest, x, y, f) {
-  const big = chest.kind === 'plate' ? 1.4 : 1;
-  ctx.fillStyle = shade(chest.pauldron, f); ctx.beginPath(); ctx.ellipse(x, y, 4.3 * big, 3.3 * big, -.15, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = chest.trim; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y, 4.3 * big, 3.3 * big, -.15, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+  const k = chest.kind;
+  if (k === 'robe') return;
+  if (k === 'plate') {
+    // two narrow lames under a rounded cop, like a real spaulder
+    for (let i = 2; i >= 1; i--) {
+      ctx.fillStyle = shade(chest.pauldron, f * (1 - i * .12));
+      ctx.beginPath(); ctx.ellipse(x - .4, y + 1.3 + i * 1.5, 4.4 - i * .5, 1.5, -.12, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = chest.trim; ctx.lineWidth = .45; ctx.beginPath(); ctx.ellipse(x - .4, y + 1.3 + i * 1.5, 4.4 - i * .5, 1.5, -.12, .1, Math.PI - .1); ctx.stroke();
+    }
+    const g = ctx.createRadialGradient(x + 1.2, y - 1.4, .3, x, y, 4.6);
+    g.addColorStop(0, shade(chest.pauldron, f * 1.8)); g.addColorStop(1, shade(chest.pauldron, f * .85));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, 4.4, 3.2, -.12, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = chest.trim; ctx.lineWidth = .5; ctx.stroke();
+    return;
+  }
+  const c = shade(chest.pauldron, f);
+  const g = ctx.createLinearGradient(x, y - 3, x, y + 3); g.addColorStop(0, shade(chest.pauldron, f * 1.4)); g.addColorStop(1, c);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, 4.2, 3, -.12, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = shade(chest.pauldron, f * .55); ctx.lineWidth = .6; ctx.beginPath(); ctx.ellipse(x, y + .4, 3, 1.9, -.12, 0, Math.PI); ctx.stroke();
 }
 
-function face(ctx, look, t, headY) {
-  const skin = look.skin, dark = shade(skin, .78);
+function face(ctx, look, t, headY, brim) {
   ctx.save(); ctx.translate(0, headY);
-  ctx.fillStyle = dark; ctx.fillRect(-1.6, -15.5, 4.2, 3.5);                           // neck
-  ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(.6, -20.6, 5.5, 6.1, 0, 0, Math.PI * 2); ctx.fill();   // skull
-  ctx.beginPath(); ctx.moveTo(1, -16.5); ctx.quadraticCurveTo(5.8, -16.2, 5.6, -14.8); ctx.lineTo(1.5, -14.3); ctx.closePath(); ctx.fill();   // jaw / chin
-  ctx.beginPath(); ctx.moveTo(5.7, -21.2); ctx.lineTo(7.4, -18.6); ctx.lineTo(5.6, -18.2); ctx.closePath(); ctx.fill();                     // nose
-  ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(-2.2, -19.8, 1.4, 2, 0, 0, Math.PI * 2); ctx.fill();                                  // ear
-  ctx.fillStyle = shade(skin, .9); ctx.beginPath(); ctx.ellipse(-1.2, -18, 3, 3.4, 0, 0, Math.PI * 2); ctx.fill();                        // cheek shadow
-  ctx.strokeStyle = shade(skin, .55); ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(3.4, -16.4); ctx.lineTo(5.2, -16.6); ctx.stroke(); // mouth
-  ctx.strokeStyle = shade(look.hairColor, 1); ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(1.8, -23); ctx.lineTo(5.6, -23.2); ctx.stroke();   // brow
+  ctx.fillStyle = shade(look.skin, .78); ctx.fillRect(-1.6, -15.5, 4.2, 3.5);                         // neck
+  ctx.fillStyle = look.skin; ctx.beginPath(); ctx.ellipse(.6, -20.6, 5.5, 6.1, 0, 0, Math.PI * 2); ctx.fill();
+  if (brim) { ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(3, -23.4, 5.2, 2.6, 0, 0, Math.PI * 2); ctx.fill(); }   // brim shadow
   const blink = (t % 230) < 7;
   ctx.save(); ctx.shadowColor = look.eyes; ctx.shadowBlur = 3; ctx.fillStyle = look.eyes;
-  if (blink) { ctx.fillRect(2, -21, 1.6, .5); ctx.fillRect(4.4, -21, 1.8, .5); }
+  if (blink) { ctx.fillRect(2.2, -20.9, 1.3, .45); ctx.fillRect(4.6, -20.9, 1.5, .45); }
   else { ctx.fillRect(2.2, -21.6, 1.3, 1.4); ctx.fillRect(4.6, -21.6, 1.5, 1.5); }
   ctx.restore();
   ctx.restore();
@@ -248,13 +332,13 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     headSpace(() => hairBack(ctx, look));
   });
 
-  leg(ctx, [-2, 8 - LIFT], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? boots : shade(boots, .6), 4.2);
-  leg(ctx, [2, 8 - LIFT], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), boots, 4.5);
+  leg(ctx, [-2, 8 - LIFT], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, 4.2);
+  leg(ctx, [2, 8 - LIFT], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, 4.5);
 
   ctx.save(); ctx.translate(0, upY - LIFT);
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
   headSpace(() => {
-    face(ctx, look, p.animT, headY);
+    face(ctx, look, p.animT, headY, head.kind === 'hood');
     ctx.save(); ctx.translate(0, headY);
     headGear(ctx, head, W);
     hairFront(ctx, look, head.kind);
