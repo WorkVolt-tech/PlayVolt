@@ -48,31 +48,89 @@ function leg(ctx, hip, foot, pants, feet, f, w) {
   }
 }
 
-function hairBack(ctx, look) {
-  if (look.hairStyle !== 'long' && look.hairStyle !== 'braid') return;
-  ctx.fillStyle = look.hairColor;
-  if (look.hairStyle === 'long') {
-    ctx.beginPath(); ctx.moveTo(-6, -26); ctx.quadraticCurveTo(-11, -14, -9, -4); ctx.lineTo(-3, -6); ctx.quadraticCurveTo(-4, -16, -1, -24); ctx.closePath(); ctx.fill();
+// ── Hair. Head-space coords: skull centre (0.6,-20.6), top y -26.7, back x -4.9, face x 6.1.
+// Each style has its own silhouette so they read apart at game size, with and without headgear.
+function hairStroke(ctx, look) { ctx.strokeStyle = shade(look.hairColor, 1.9); ctx.lineWidth = .55; ctx.lineCap = 'round'; }
+
+function braidChain(ctx, look, pts) {
+  for (let i = 0; i < pts.length; i++) {
+    const [x, y] = pts[i], r = 1.9 - i * .12;
+    ctx.fillStyle = look.hairColor; ctx.beginPath(); ctx.ellipse(x, y, r, r * 1.25, .3, 0, Math.PI * 2); ctx.fill();
+    hairStroke(ctx, look); ctx.beginPath(); ctx.moveTo(x - r * .7, y - r * .4); ctx.lineTo(x + r * .6, y + r * .5); ctx.stroke();
+  }
+  const [lx, ly] = pts[pts.length - 1];
+  ctx.fillStyle = '#c8a040'; ctx.fillRect(lx - 1, ly + 1.6, 2, 1);                  // tie
+  ctx.fillStyle = look.hairColor; ctx.beginPath(); ctx.moveTo(lx - 1.2, ly + 2.6); ctx.lineTo(lx + 1.2, ly + 2.6); ctx.lineTo(lx, ly + 5); ctx.closePath(); ctx.fill();
+}
+
+// Behind the head and shoulders (drawn before the torso).
+function hairBack(ctx, look, headKind) {
+  const st = look.hairStyle;
+  if (headKind === 'hood' || (st !== 'long' && st !== 'braid')) return;
+  if (st === 'long') {
+    ctx.fillStyle = look.hairColor;
+    ctx.beginPath(); ctx.moveTo(-1.5, -26.5); ctx.bezierCurveTo(-8.5, -26, -11, -16, -11.4, -1);
+    ctx.quadraticCurveTo(-8.4, .6, -5.4, -1.2); ctx.quadraticCurveTo(-5.6, -14, -.5, -20); ctx.closePath(); ctx.fill();
+    hairStroke(ctx, look);
+    for (const o of [0, 2]) { ctx.beginPath(); ctx.moveTo(-4 - o, -23); ctx.quadraticCurveTo(-7.5 - o * .4, -15, -7 - o * .6, -4); ctx.stroke(); }
   } else {
-    ctx.fillRect(-8, -22, 4, 6);
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(-7 - i * .6, -14 + i * 4, 2.2 - i * .2, 0, Math.PI * 2); ctx.fill(); }
+    braidChain(ctx, look, [[-5.8, -17], [-7, -13.6], [-8, -10.2], [-8.6, -6.8], [-9, -3.4]]);
   }
 }
 
+// On top of the head / out of the hood (drawn after the headgear).
 function hairFront(ctx, look, headKind) {
-  const s = look.hairStyle; if (s === 'none') return;
+  const st = look.hairStyle;
+  if (headKind === 'helm') return;
   ctx.fillStyle = look.hairColor;
-  if (headKind === 'none' || headKind === 'crown') {
-    // full top of the head visible
-    ctx.beginPath(); ctx.moveTo(-7, -21); ctx.quadraticCurveTo(-8, -30, 0, -30); ctx.quadraticCurveTo(8, -30, 7, -23); ctx.lineTo(6, -25); ctx.lineTo(-5, -25); ctx.lineTo(-5, -20); ctx.closePath(); ctx.fill();
-    if (s === 'swept') { ctx.beginPath(); ctx.moveTo(-2, -29); ctx.quadraticCurveTo(9, -31, 9, -23); ctx.lineTo(5, -25); ctx.closePath(); ctx.fill(); }
-    if (s === 'short') { ctx.fillRect(3, -26, 4, 2); }
+  if (headKind === 'hood') {
+    if (st === 'short' || st === 'long' || st === 'braid') {   // spiky fringe poking out under the brim
+      ctx.beginPath(); ctx.moveTo(1, -24.5); ctx.quadraticCurveTo(4.6, -26, 7.8, -24);
+      ctx.lineTo(7, -22.2); ctx.lineTo(5.8, -23.4); ctx.lineTo(4.8, -21.8); ctx.lineTo(3.8, -23.3); ctx.lineTo(2.6, -22); ctx.lineTo(1.8, -23.4); ctx.closePath(); ctx.fill();
+      hairStroke(ctx, look); ctx.beginPath(); ctx.moveTo(2, -24.3); ctx.quadraticCurveTo(4.6, -25.3, 7.2, -23.8); ctx.stroke();
+    } else if (st === 'swept') {                // long bang sweeping out past the brim and over the eye
+      ctx.beginPath(); ctx.moveTo(1, -24.8); ctx.quadraticCurveTo(7, -27.4, 11, -23); ctx.quadraticCurveTo(10.2, -20, 7.2, -18.8); ctx.quadraticCurveTo(7, -21.8, 4.4, -22.4); ctx.quadraticCurveTo(2.6, -22.6, 1.6, -23.2); ctx.closePath(); ctx.fill();
+      hairStroke(ctx, look); ctx.beginPath(); ctx.moveTo(2.4, -24.3); ctx.quadraticCurveTo(7.4, -25.6, 10, -22.4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(4, -23.4); ctx.quadraticCurveTo(7.6, -23.6, 8.4, -20); ctx.stroke();
+    }
     return;
   }
-  if (headKind === 'helm') return;
-  // fringe peeking out under the hood's front edge
-  if (s === 'swept') { ctx.beginPath(); ctx.moveTo(1.2, -24.6); ctx.lineTo(6.6, -24.2); ctx.lineTo(6, -22); ctx.lineTo(3, -23.4); ctx.closePath(); ctx.fill(); }
-  else { ctx.beginPath(); ctx.moveTo(1.2, -24.4); ctx.quadraticCurveTo(4, -25.6, 6.8, -23.8); ctx.lineTo(5.8, -22.8); ctx.lineTo(4.6, -23.6); ctx.lineTo(3.2, -22.9); ctx.lineTo(1.6, -23.4); ctx.closePath(); ctx.fill(); }
+  // bare head or crown: the whole hairstyle shows
+  if (st === 'none') {                          // shaved: faint stubble shadow
+    ctx.save(); ctx.globalAlpha = .45; ctx.beginPath(); ctx.ellipse(.2, -22.6, 5.4, 4.4, 0, Math.PI * .95, Math.PI * 2.05); ctx.fill(); ctx.restore();
+    return;
+  }
+  if (st === 'short') {                         // close crop with a textured top and side
+    ctx.beginPath(); ctx.moveTo(-4.9, -18.4); ctx.quadraticCurveTo(-6.4, -27.6, .6, -27.6); ctx.quadraticCurveTo(5.8, -27.6, 6.4, -23.8);
+    ctx.lineTo(4.4, -24.4); ctx.lineTo(.4, -23.6); ctx.lineTo(-.6, -19.2); ctx.closePath(); ctx.fill();
+    for (const x of [-3, -.6, 1.8, 4.2]) { ctx.beginPath(); ctx.moveTo(x - 1, -27.2); ctx.lineTo(x, -28.6); ctx.lineTo(x + 1, -27.2); ctx.closePath(); ctx.fill(); }
+  } else if (st === 'swept') {                  // tall pompadour swept forward over the brow
+    ctx.beginPath(); ctx.moveTo(-5.2, -18); ctx.quadraticCurveTo(-7, -27, -1.4, -29.6); ctx.bezierCurveTo(4.6, -32, 10.4, -28, 9.4, -23.4);
+    ctx.quadraticCurveTo(7.4, -24.6, 5.6, -24.2); ctx.quadraticCurveTo(2, -24.6, .2, -23.4); ctx.lineTo(-.8, -19); ctx.closePath(); ctx.fill();
+    hairStroke(ctx, look); ctx.beginPath(); ctx.moveTo(-3.4, -26.6); ctx.bezierCurveTo(1, -30.4, 6.6, -29.4, 8.6, -24.6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-1.6, -25.4); ctx.quadraticCurveTo(3, -28.2, 6.4, -25.2); ctx.stroke();
+  } else if (st === 'long') {                   // parted hair with a lock framing the face
+    ctx.beginPath(); ctx.moveTo(-5.2, -17.6); ctx.quadraticCurveTo(-6.8, -27.8, .6, -27.8); ctx.quadraticCurveTo(6.4, -27.8, 6.8, -23.2);
+    ctx.lineTo(4.8, -24.6); ctx.lineTo(1.2, -24); ctx.quadraticCurveTo(-.4, -20, .8, -13.4); ctx.lineTo(-1.6, -13.6); ctx.quadraticCurveTo(-2.6, -18, -1.4, -21); ctx.lineTo(-2.6, -17); ctx.closePath(); ctx.fill();
+    hairStroke(ctx, look); ctx.beginPath(); ctx.moveTo(.4, -27.4); ctx.quadraticCurveTo(3.6, -27, 5.6, -24.6); ctx.stroke();
+  } else if (st === 'braid') {                  // pulled back tight, braid hangs behind
+    ctx.beginPath(); ctx.moveTo(-5, -18.6); ctx.quadraticCurveTo(-6.4, -27.4, .6, -27.4); ctx.quadraticCurveTo(5.6, -27.4, 6.2, -24);
+    ctx.lineTo(.8, -24.2); ctx.lineTo(-1, -19); ctx.closePath(); ctx.fill();
+    hairStroke(ctx, look); for (const o of [0, 1.6]) { ctx.beginPath(); ctx.moveTo(5 - o, -25); ctx.quadraticCurveTo(0, -27.4 + o * .3, -4.4, -21 + o); ctx.stroke(); }
+    ctx.fillStyle = '#c8a040'; ctx.beginPath(); ctx.arc(-4.8, -19.6, .8, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// Hood + long hair or braid: locks come out of the hood and lie over the near shoulder and chest.
+function hairOverHood(ctx, look) {
+  const st = look.hairStyle;
+  ctx.fillStyle = look.hairColor;
+  if (st === 'long') {                 // locks falling out of the hood over the chest
+      ctx.beginPath(); ctx.moveTo(1.2, -24.2); ctx.quadraticCurveTo(5, -25.6, 7, -23.4); ctx.lineTo(5, -22.6);
+      ctx.quadraticCurveTo(4.2, -15, 6.8, 1); ctx.quadraticCurveTo(3.6, 2.4, 1, .4); ctx.quadraticCurveTo(-1, -15, 1.2, -24.2); ctx.closePath(); ctx.fill();
+      hairStroke(ctx, look); ctx.beginPath(); ctx.moveTo(2.4, -20); ctx.quadraticCurveTo(2, -12, 3, -4); ctx.stroke();
+    } else if (st === 'braid') {                // braid pulled forward over the shoulder
+      braidChain(ctx, look, [[2.6, -14.6], [3.6, -11.2], [4.4, -7.8], [5, -4.4], [5.4, -1]]);
+    }
 }
 
 function headGear(ctx, head, wraith) {
@@ -329,7 +387,6 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
       const oa = ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
       ctx.strokeStyle = w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * 17, hand[1] + s * 17); ctx.stroke();
     }
-    headSpace(() => hairBack(ctx, look));
   });
 
   leg(ctx, [-2, 8 - LIFT], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, 4.2);
@@ -338,6 +395,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   ctx.save(); ctx.translate(0, upY - LIFT);
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
   headSpace(() => {
+    if (!W) hairBack(ctx, look, head.kind);
     face(ctx, look, p.animT, headY, head.kind === 'hood');
     ctx.save(); ctx.translate(0, headY);
     headGear(ctx, head, W);
@@ -358,6 +416,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy);
   armTo(ctx, [SHOULDER.x - 1, SHOULDER.y - 3.5], [hx, hy], sleeve, glove, 3.8);
   if (!W) pauldron(ctx, chest, 2.5, -12, 1);
+  if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY); hairOverHood(ctx, look); });
   ctx.restore();
   ctx.restore();
 }
