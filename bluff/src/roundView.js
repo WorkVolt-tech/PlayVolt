@@ -1,18 +1,20 @@
 // Pure display decisions for the Bluff round and entry screens, kept out of JSX so they can be tested.
 import {t,getLanguage} from './i18n.js';
+import {SPECIAL_ROLE_LABELS} from './roundLabels.js';
 
 /** One line describing how a player scored this round (used in the collapsed scores list). */
 export function resultDetail(r,labels){
  const how=r.role==='accomplice'?t('Accomplice protection score')
   :r.role==='imposter'?r.base+t(' fooled')+(r.bonus?t(' + word bonus'):'')
-  :r.base?t('Correct accusation')+(r.bonus?t(' + sole accuser bonus'):''):t('No correct accusation');
- return t(labels[r.role]||'Player')+' · '+(r.votes||0)+t(' votes · ')+how+(r.mission?t(' · +1 mission'):'')+(r.signalBonus?' · +1 '+t('Secret Signal bonus'):'');
+  :r.base?t('Correct accusation')+((r.bonus-(r.specialBonus||0))>0?t(' + sole accuser bonus'):''):t('No correct accusation');
+ return t(SPECIAL_ROLE_LABELS[r.specialRole]||labels[r.role]||'Player')+' · '+(r.votes||0)+t(' votes · ')+how+(r.mission?t(' · +1 mission'):'')+(r.signalBonus?' · +1 '+t('Secret Signal bonus'):'')+(r.specialBonus?' · +'+r.specialBonus+' '+t('Role bonus'):'');
 }
 
 /** Short description of the viewer's own result, shown under the secret word. */
 export function personalResult(r){
  if(r.role==='accomplice')return 'Accomplice protection score';
  if(r.role==='imposter')return r.base+t(' fooled')+(r.bonus?t(' + word bonus'):'');
+ if(r.specialBonus)return '+'+r.specialBonus+' '+t('Role bonus');
  if(r.base)return r.bonus?'★ Sole correct accuser!':'✓ You found an imposter!';
  return 'No correct accusation';
 }
