@@ -170,7 +170,7 @@ function headGear(ctx, head, wraith) {
     ctx.fillStyle = '#15171d'; for (const [x, y] of [[5.4, -18.2], [6.6, -18.2], [5.4, -16.8], [6.6, -16.8]]) ctx.fillRect(x, y, .7, .7);                         // breaths
     ctx.fillStyle = head.trim; for (const x of [-5.6, -3, -.4]) { ctx.beginPath(); ctx.arc(x, -19.5, .55, 0, Math.PI * 2); ctx.fill(); }                          // rivets
   } else if (head.kind === 'crown') {
-    ctx.save(); ctx.translate(0, -1.4);
+    ctx.save(); ctx.translate(0, 2.4);   // band sits on the brow, around the head
     ctx.fillStyle = shade(head.color, .7);
     ctx.beginPath(); ctx.moveTo(-5.6, -25.2); ctx.quadraticCurveTo(.5, -24, 6.4, -25.6); ctx.lineTo(6.4, -27.4); ctx.quadraticCurveTo(.5, -26, -5.6, -27.2); ctx.closePath(); ctx.fill();
     ctx.fillStyle = head.color;
@@ -350,7 +350,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   // breathing (idle) and stride bob (running) lift the upper body; legs stay planted
   const breath = idle ? (Math.sin(p.animT * .045) + 1) / 2 : run ? .4 : 0;
   const cr = p.crouchAmt || 0;                                  // 0 standing … 1 fully crouched
-  const upY = (idle ? -breath * .9 * (1 - cr * .6) : run ? -Math.abs(Math.sin(ph)) * 1.5 : 0) + cr * 7.5;
+  const upY = (idle ? -breath * .9 * (1 - cr * .6) : run ? -Math.abs(Math.sin(ph)) * 1.5 : 0) + cr * 11.5;
   const headY = idle ? -breath * .25 + Math.sin(p.animT * .045 - .6) * .15 : 0;
   let f1, f2;
   if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
@@ -358,7 +358,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
   else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
   else { f1 = [-4, 19]; f2 = [4, 19]; }
-  if (cr > .01 && p.onGround && !run) { f1 = [f1[0] + (6.5 - f1[0]) * cr, 19]; f2 = [f2[0] + (-5 - f2[0]) * cr, 19]; }   // wide, low stance
+  if (cr > .01 && p.onGround && !run) { f1 = [f1[0] + (8 - f1[0]) * cr, 19]; f2 = [f2[0] + (-6.5 - f2[0]) * cr, 19]; }   // wide, low stance
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
   const sleeve = W ? 'rgba(80,110,200,.5)' : chest.body, glove = W ? 'rgba(120,150,230,.6)' : gear.hands.color;
   const ang = p.swordAngle();
@@ -393,8 +393,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     }
   });
 
-  leg(ctx, [-2, 8 - LIFT + cr * 7.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, 4.2);
-  leg(ctx, [2, 8 - LIFT + cr * 7.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, 4.5);
+  leg(ctx, [-2, 8 - LIFT + cr * 11.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, 4.2);
+  leg(ctx, [2, 8 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, 4.5);
 
   ctx.save(); ctx.translate(0, upY - LIFT);
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
