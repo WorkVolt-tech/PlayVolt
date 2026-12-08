@@ -1,0 +1,40 @@
+// Phaser owns the loop, scaling and the on-page canvas; the Crimson Keep draws into a canvas texture each frame.
+import Phaser from 'phaser';
+import { startKeep } from './keep.js';
+
+export const VIEW_W = 960, VIEW_H = 390;
+
+export function startPhaser({ parent, loadout, onArmoryKey }) {
+  let keep = null, pending = { loadout: null, armory: null };
+  const game = new Phaser.Game({
+    type: Phaser.CANVAS,
+    parent,
+    width: VIEW_W,
+    height: VIEW_H,
+    backgroundColor: '#060008',
+    banner: false,
+    audio: { noAudio: true },
+    input: { keyboard: false, mouse: false, touch: false, gamepad: false },
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_HORIZONTALLY },
+    scene: {
+      key: 'crimson-keep',
+      create() {
+        const tex = this.textures.createCanvas('keep', VIEW_W, VIEW_H);
+        this.add.image(0, 0, 'keep').setOrigin(0);
+        keep = startKeep({ canvas: tex.canvas, loadout, onArmoryKey });
+        if (pending.loadout) keep.applyLoadout(pending.loadout);
+        if (pending.armory !== null) keep.setArmoryOpen(pending.armory);
+        this.keepTex = tex;
+      },
+      update(time) {
+        keep.step(time);
+        this.keepTex.refresh();
+      },
+    },
+  });
+  return {
+    applyLoadout(l) { if (keep) keep.applyLoadout(l); else pending.loadout = l; },
+    setArmoryOpen(v) { if (keep) keep.setArmoryOpen(v); else pending.armory = v; },
+    destroy() { game.destroy(true); },
+  };
+}

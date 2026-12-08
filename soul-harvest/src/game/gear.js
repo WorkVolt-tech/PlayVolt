@@ -1,0 +1,110 @@
+// Soul Harvest — hero appearance and equipment catalog.
+// Every item changes how the knight looks (colors / shapes in hero.js) and may change stats.
+
+export const SKIN_TONES = ['#f1d0b5', '#e0ac8a', '#c09070', '#a4704c', '#7a4a30', '#4e2f1f'];
+export const HAIR_COLORS = ['#1a120e', '#4a2a18', '#8a5a2a', '#d8b060', '#e8e4dc', '#8d394b', '#3a3a7a', '#2a6a4a'];
+export const EYE_COLORS = ['#ff3333', '#ffaa22', '#55aaff', '#55ee88', '#cc66ff', '#f4f4f4'];
+export const HAIR_STYLES = [
+  { id: 'none', name: 'Shaved' },
+  { id: 'short', name: 'Short' },
+  { id: 'swept', name: 'Swept' },
+  { id: 'long', name: 'Long' },
+  { id: 'braid', name: 'Braid' },
+];
+
+export const SLOTS = [
+  { id: 'weapon', name: 'Weapon' },
+  { id: 'head', name: 'Head' },
+  { id: 'chest', name: 'Chest' },
+  { id: 'cloak', name: 'Cloak' },
+  { id: 'hands', name: 'Hands' },
+  { id: 'feet', name: 'Feet' },
+];
+
+// stats: hp (max HP), dmg (flat melee), dmgMult, speed (fraction), spell (spell power), dashCD (ms, negative = faster)
+export const ITEMS = {
+  weapon: [
+    { id: 'rusty_sword', name: 'Rusty Sword', type: 'sword', blade: '#a89a86', guard: '#5a4a30', trail: ['#e8c890', '#fff6e0'], stats: { dmgMult: .9 } },
+    { id: 'knight_sword', name: 'Knight Sword', type: 'sword', blade: '#d8d4cc', guard: '#7a5a22', trail: ['#ffd27a', '#fffaf0'], stats: { dmgMult: 1 } },
+    { id: 'crimson_blade', name: 'Crimson Blade', type: 'sword', blade: '#ff5a6a', guard: '#c8a040', glow: '#ff2244', trail: ['#ff4466', '#ffe0e4'], stats: { dmgMult: 1.25 } },
+    { id: 'reaper_scythe', name: 'Reaper Scythe', type: 'scythe', blade: '#c8ccd8', guard: '#3a2a1a', trail: ['#7fe9ff', '#e8fdff'], stats: { dmgMult: 1 } },
+    { id: 'twin_daggers', name: 'Twin Daggers', type: 'daggers', blade: '#cfd6e0', guard: '#6a3a6a', trail: ['#cc88ff', '#f6eaff'], stats: { dmgMult: 1, speed: .08 } },
+  ],
+  head: [
+    { id: 'wanderer_hood', name: 'Wanderer Hood', kind: 'hood', color: '#140820', stats: {} },
+    { id: 'crimson_hood', name: 'Crimson Hood', kind: 'hood', color: '#5a0a1c', trim: '#c8a040', stats: { spell: 5 } },
+    { id: 'iron_helm', name: 'Iron Helm', kind: 'helm', color: '#6a6f7a', trim: '#9aa0aa', stats: { hp: 20 } },
+    { id: 'bone_crown', name: 'Bone Crown', kind: 'crown', color: '#e8dcc0', trim: '#aa2233', stats: { spell: 10 } },
+    { id: 'bare', name: 'Bare Head', kind: 'none', stats: {} },
+  ],
+  chest: [
+    { id: 'leather_tunic', name: 'Leather Tunic', kind: 'tunic', body: '#221530', light: '#33204a', trim: '#7a5a22', pauldron: '#140820', stats: {} },
+    { id: 'chainmail', name: 'Chainmail', kind: 'mail', body: '#4a4e58', light: '#6a6f7a', trim: '#5a3a1a', pauldron: '#5a5f6a', stats: { hp: 25 } },
+    { id: 'crimson_plate', name: 'Crimson Plate', kind: 'plate', body: '#5a1020', light: '#8a2030', trim: '#c8a040', pauldron: '#7a1828', stats: { hp: 50, speed: -.08 } },
+    { id: 'shadow_robe', name: 'Shadow Robe', kind: 'robe', body: '#12122a', light: '#24244e', trim: '#6a5acc', pauldron: '#0c0c1e', stats: { spell: 15, hp: -10 } },
+  ],
+  cloak: [
+    { id: 'tattered_cape', name: 'Tattered Cape', color: '#140820', stats: {} },
+    { id: 'blood_cape', name: 'Blood Cape', color: '#5a0a14', stats: { dmg: 2 } },
+    { id: 'royal_cape', name: 'Royal Cape', color: '#1a2a6a', lining: '#c8a040', stats: { hp: 10 } },
+    { id: 'ghost_shroud', name: 'Ghost Shroud', color: '#c8cce0', alpha: .7, stats: { dashCD: -200 } },
+    { id: 'no_cape', name: 'No Cloak', color: null, stats: { speed: .04 } },
+  ],
+  hands: [
+    { id: 'cloth_wraps', name: 'Cloth Wraps', color: '#3a2a3a', stats: {} },
+    { id: 'iron_gauntlets', name: 'Iron Gauntlets', color: '#7a7f8a', stats: { dmg: 4 } },
+    { id: 'bloodied_grips', name: 'Bloodied Grips', color: '#6a1018', stats: { dmg: 2, spell: 3 } },
+  ],
+  feet: [
+    { id: 'old_boots', name: 'Old Boots', color: '#2a1a14', pants: '#0e0618', stats: {} },
+    { id: 'iron_greaves', name: 'Iron Greaves', color: '#5a5f6a', pants: '#1a1a22', stats: { hp: 10, speed: -.03 } },
+    { id: 'swift_boots', name: 'Swift Boots', color: '#3a2a5a', pants: '#120c22', stats: { speed: .1 } },
+  ],
+};
+
+export const DEFAULT_LOADOUT = {
+  look: { skin: '#c09070', hairStyle: 'short', hairColor: '#1a120e', eyes: '#ff3333' },
+  gear: { weapon: 'knight_sword', head: 'wanderer_hood', chest: 'leather_tunic', cloak: 'tattered_cape', hands: 'cloth_wraps', feet: 'old_boots' },
+};
+
+export function item(slot, id) {
+  return ITEMS[slot].find(i => i.id === id) || ITEMS[slot][0];
+}
+
+// Resolve a saved loadout into concrete items + summed stats (unknown ids fall back to defaults).
+export function resolveLoadout(loadout) {
+  const look = { ...DEFAULT_LOADOUT.look, ...(loadout && loadout.look) };
+  const gearIds = { ...DEFAULT_LOADOUT.gear, ...(loadout && loadout.gear) };
+  const gear = {};
+  const stats = { hp: 0, dmg: 0, dmgMult: 1, speed: 0, spell: 0, dashCD: 0 };
+  for (const s of SLOTS) {
+    const it = item(s.id, gearIds[s.id]);
+    gear[s.id] = it;
+    for (const [k, v] of Object.entries(it.stats || {})) {
+      if (k === 'dmgMult') stats.dmgMult *= v; else stats[k] += v;
+    }
+  }
+  return { look, gear, stats, ids: Object.fromEntries(SLOTS.map(s => [s.id, gear[s.id].id])) };
+}
+
+export function statText(it) {
+  const s = it.stats || {}, out = [];
+  if (s.dmgMult && s.dmgMult !== 1) out.push((s.dmgMult > 1 ? '+' : '') + Math.round((s.dmgMult - 1) * 100) + '% dmg');
+  if (s.dmg) out.push('+' + s.dmg + ' dmg');
+  if (s.hp) out.push((s.hp > 0 ? '+' : '') + s.hp + ' HP');
+  if (s.speed) out.push((s.speed > 0 ? '+' : '') + Math.round(s.speed * 100) + '% speed');
+  if (s.spell) out.push('+' + s.spell + ' spell');
+  if (s.dashCD) out.push('faster dash');
+  if (it.type === 'scythe') out.push('slow, wide reach');
+  if (it.type === 'daggers') out.push('fast, short reach');
+  return out.join(' · ') || 'no bonus';
+}
+
+const KEY = 'soulHarvest.loadout.v1';
+export function loadLoadout() {
+  try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.look && v.gear) return v; } catch (e) { /* storage unavailable */ }
+  return structuredClone(DEFAULT_LOADOUT);
+}
+export function saveLoadout(l) {
+  try { localStorage.setItem(KEY, JSON.stringify(l)); } catch (e) { /* storage unavailable */ }
+}
