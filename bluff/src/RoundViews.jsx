@@ -68,7 +68,7 @@ export function ClueEntry({own,count,required,text,setText,feedback,setFeedback,
  * Clue list for review and discussion. Items: {key, emoji, name, round, own, text (null when hidden),
  * pending (false or a status string), canPeek}.
  */
-export function ClueList({title,items,imposterNote,onPeek,busy,peekLabel}){
+export function ClueList({title,items,imposterNote,onPeek,busy,peekLabel,onReact}){
  return <section className="panel"><h3>{title} <small>{items.length}</small></h3>
   {imposterNote&&<p className="notice">{imposterNote}</p>}
   {items.length?items.map(c=><div key={c.key} className={'clue '+(c.text!=null?'clue-open':'clue-locked')}>
@@ -77,18 +77,18 @@ export function ClueList({title,items,imposterNote,onPeek,busy,peekLabel}){
     {c.text!=null?<ClueText value={c.text} className="revealedword"/>
      :c.pending?<span className="peekstatus" role="status">{c.pending}</span>
      :c.canPeek?<button className="cluepeek" disabled={busy} onClick={()=>onPeek(c)}>{peekLabel||t("🔒 Tap to reveal · 4s")}</button>
-     :<span className="peekstatus">{t("🔒 Hidden clue")}</span>}</div>
+     :<span className="peekstatus">{t("🔒 Hidden clue")}</span>}{onReact&&c.text!=null&&!c.own&&<div style={{display:'flex',gap:4,flexWrap:'wrap',marginTop:5}}>{[['laugh','😂','Funny'],['think','🤔','Interesting'],['eyes','👀','Suspicious'],['flag','🚩','Red flag']].map(([id,emoji,label])=><button type="button" key={id} aria-label={t(label)} aria-pressed={c.myReaction===id} disabled={busy} onClick={()=>onReact(c,c.myReaction===id?'':id)} style={{minHeight:36,minWidth:36,padding:'4px 7px',border:c.myReaction===id?'2px solid #49d7e5':'1px solid #345562',background:c.myReaction===id?'#203945':'transparent',borderRadius:8}}>{emoji}{c.reactions?.[id]>0?' '+c.reactions[id]:''}</button>)}</div>}</div>
   </div>):<p className="notice">{t("No clues submitted.")}</p>}
  </section>;
 }
 
 /** Accusation list. `selected` marks the player already voted for. */
-export function VotePanel({players,role,selected,voted,disabled,onVote,count,required}){
+export function VotePanel({players,role,selected,voted,disabled,onVote,count,required,suspicions=[]}){
  const ally=role==='accomplice';
  return <section className="panel"><h3>{t(ally?"Redirect the vote":"Choose an imposter")}</h3>
   {ally&&<p>{t("Vote for someone other than your suspected ally.")}</p>}
   {players.map(p=><button className={'vote '+(selected===p.id?'selected':'')} key={p.id} disabled={disabled} onClick={()=>onVote(p.id)}>
-   <span>{p.emoji}</span><b>{p.name}</b><span>{selected===p.id?'✓':'›'}</span></button>)}
+   <span>{p.emoji}</span><b>{p.name}{suspicions.includes(p.id)?' 🚩':''}</b><span>{selected===p.id?'✓':'›'}</span></button>)}
   <p className="notice">{selected||voted?t('✓ Vote submitted · '):''}{count}/{required} {t("votes cast")}</p>
  </section>;
 }
