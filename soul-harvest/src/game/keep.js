@@ -323,7 +323,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       }
 
       // body language
-      const targetLean = this.onGround && !this.atk ? this.vx * .045 : (this.dashing ? .25 : 0);
+      const targetLean = this.onGround && !this.atk ? Math.abs(this.vx) * .045 : (this.dashing ? .25 : 0);
       this.lean += (targetLean - this.lean) * .25;
       if (this.onGround) this.runPhase += Math.abs(this.vx) * .085;
     },

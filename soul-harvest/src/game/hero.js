@@ -3,11 +3,22 @@
 
 const SHOULDER = { x: 2, y: -8 }, ARM = 9;
 
-function leg(ctx, from, foot, pants, boots, w) {
-  ctx.lineCap = 'round';
+function shade(hex, f) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const n = parseInt(hex.slice(1), 16), c = k => Math.round(((n >> k) & 255) * f);
+  return 'rgb(' + c(16) + ',' + c(8) + ',' + c(0) + ')';
+}
+
+// Two-segment leg: hip -> knee -> foot, knee always bends forward. Boot covers the shin's lower part.
+function leg(ctx, hip, foot, pants, boots, w) {
+  const SEG = 6.4, dx = foot[0] - hip[0], dy = foot[1] - hip[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
+  const mx = hip[0] + dx / 2, my = hip[1] + dy / 2, h = Math.sqrt(SEG * SEG - (d / 2) * (d / 2));
+  let px = -dy / (d || 1), py = dx / (d || 1); if (px < 0) { px = -px; py = -py; }
+  const knee = [mx + px * h, my + py * h];
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.lineWidth = w; ctx.strokeStyle = pants;
-  ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.lineTo(foot[0], foot[1]); ctx.stroke();
-  const bx = from[0] + (foot[0] - from[0]) * .55, by = from[1] + (foot[1] - from[1]) * .55;
+  ctx.beginPath(); ctx.moveTo(hip[0], hip[1]); ctx.lineTo(knee[0], knee[1]); ctx.lineTo(foot[0], foot[1]); ctx.stroke();
+  const bx = knee[0] + (foot[0] - knee[0]) * .35, by = knee[1] + (foot[1] - knee[1]) * .35;
   ctx.lineWidth = w + 1; ctx.strokeStyle = boots;
   ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(foot[0], foot[1]); ctx.stroke();
   ctx.fillStyle = boots; ctx.fillRect(foot[0] - 2, foot[1] - 1.5, 6, 3);
@@ -148,11 +159,10 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   let f1, f2;
   if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
   else if (!p.onGround) { f1 = [-6, 14]; f2 = [5, 12]; }
-  else if (run) { f1 = [Math.sin(ph) * 8, 19 - Math.max(0, Math.cos(ph)) * 4]; f2 = [-Math.sin(ph) * 8, 19 - Math.max(0, -Math.cos(ph)) * 4]; }
+  else if (run) { f1 = [Math.sin(ph) * 9, 19 - Math.max(0, Math.cos(ph)) * 6]; f2 = [-Math.sin(ph) * 9, 19 - Math.max(0, -Math.cos(ph)) * 6]; }
   else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
   else { f1 = [-4, 19]; f2 = [4, 19]; }
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
-  leg(ctx, [-3, 8], [f2[0] - 1, f2[1]], pants, boots, 4.5);
 
   // off-hand dagger rides behind the body
   const ang = p.swordAngle();
@@ -176,8 +186,9 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     ctx.restore();
   }
   hairBack(ctx, look);
+  leg(ctx, [-2, 8], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? boots : shade(boots, .6), 4.2);
 
-  leg(ctx, [3, 8], [f1[0] + 1, f1[1]], pants, boots, 4.5);
+  leg(ctx, [2, 8], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), boots, 4.5);
   torso(ctx, chest);
   face(ctx, look);
   headGear(ctx, head, W);

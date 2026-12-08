@@ -56,9 +56,9 @@ export const ITEMS = {
     { id: 'bloodied_grips', name: 'Bloodied Grips', color: '#6a1018', stats: { dmg: 2, spell: 3 } },
   ],
   feet: [
-    { id: 'old_boots', name: 'Old Boots', color: '#2a1a14', pants: '#0e0618', stats: {} },
-    { id: 'iron_greaves', name: 'Iron Greaves', color: '#5a5f6a', pants: '#1a1a22', stats: { hp: 10, speed: -.03 } },
-    { id: 'swift_boots', name: 'Swift Boots', color: '#3a2a5a', pants: '#120c22', stats: { speed: .1 } },
+    { id: 'old_boots', name: 'Old Boots', color: '#3a2418', pants: '#2c1e3a', stats: {} },
+    { id: 'iron_greaves', name: 'Iron Greaves', color: '#5a5f6a', pants: '#2c2c38', stats: { hp: 10, speed: -.03 } },
+    { id: 'swift_boots', name: 'Swift Boots', color: '#4a3a7a', pants: '#241a3a', stats: { speed: .1 } },
   ],
 };
 
