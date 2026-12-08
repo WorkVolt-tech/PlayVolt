@@ -1,5 +1,7 @@
 // Stable game IDs remain unchanged; translate only presentation.
 export const FRENCH_UI=Object.freeze({
+ "Party Championship":"Championnat de fête", "Championship complete":"Championnat terminé", "Championship standings":"Classement du championnat", "Matches completed":"Parties terminées", "Number of matches":"Nombre de parties", "Game mode":"Mode de jeu", "Mixed":"Mixte", "Match":"Partie", "Bluff Champion":"Champion de Bluff", "Master Manipulator":"Maître manipulateur", "Lie Detector":"Détecteur de mensonges", "Mind Reader":"Lecteur de pensées", "Usual Suspect":"Suspect habituel", "Master Accomplice":"Maître complice",
+
   "Category hint":"Indice de catégorie",
   "Reveals remaining: ":"Révélations restantes : ",
   "Your reveals for this round have been used.":"Tes révélations de cette manche sont épuisées.",
