@@ -146,9 +146,10 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   }
 
   // ── collision ─────────────────────────────────────
-  function resolveGroundCollision(wx, y, w, h, vy) {
+  function resolveGroundCollision(wx, y, w, h, vy, dropping = false) {
     let newY = y, newVY = vy, onGround = false;
     for (const p of platforms) {
+      if (dropping && p.y < GROUND) continue;
       const el = wx - w / 2, er = wx + w / 2, eb = y + h / 2;
       const pl = p.wx, pr = p.wx + p.w, pt = p.y;
       if (er > pl && el < pr && vy >= 0 && eb >= pt && eb - vy <= pt + 4) {
@@ -204,6 +205,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
 
     // motion + combat state
     atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true,
+    crouching: false, crouchAmt: 0, dropT: 0, clock: 0, lastDownTap: -1e9,
     ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null,
 
     update(dt) {
@@ -216,6 +218,8 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       if (this.coyote > 0) this.coyote -= dt;
       if (this.jumpBuf > 0) this.jumpBuf -= dt;
       if (this.buffer > 0) this.buffer -= dt;
+      if (this.dropT > 0) this.dropT -= dt;
+      this.clock += dt;
       if (this.flip > 0) this.flip = Math.max(0, this.flip - dt / 380);
       if (this.shock) { this.shock.life -= dt; if (this.shock.life <= 0) this.shock = null; }
       for (let i = 0; i < 5; i++) if (game.skillCD[i] > 0) { game.skillCD[i] -= dt; updateSkillCD(i); }
@@ -228,7 +232,19 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       if (tapped('w', 'W', 'KeyW', 'ArrowUp', ' ')) this.jumpBuf = 130;
       if (tapped('j', 'KeyJ')) this.buffer = 240;
       const dashTap = tapped('k', 'KeyK');
+      const downTap = tapped('s', 'S', 'KeyS', 'ArrowDown');
       clearTaps();
+
+      // double-tap down (or down + jump) on a floating platform drops through it
+      const onPlatform = this.onGround && this.y + this.h / 2 < GROUND - 1;
+      const dropThrough = () => {
+        this.dropT = 260; this.onGround = false; this.coyote = 0; this.y += 3; this.vy = 2; this.crouching = false;
+        this.atk = null; this.atkBox = null; addPart(this.x, this.y + 18, '#5a4a6a', 5, 2);
+      };
+      if (downTap) {
+        if (onPlatform && this.clock - this.lastDownTap < 320 && !this.dashing) { dropThrough(); this.lastDownTap = -1e9; }
+        else this.lastDownTap = this.clock;
+      }
 
       // dash — cancels any attack (Dead Cells style), one air dash per jump
       if (dashTap && this.dashCD <= 0 && !this.plunging && (this.onGround || this.airDash)) {
@@ -250,6 +266,8 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
         this.atkBox = { wx: this.x, y: this.y + 14, w: 30, h: 36, dmg: Math.round(24 * kit.stats.dmgMult + kit.stats.dmg), kb: 5, stop: 40, shake: 4, plunge: true, hit: this.atk.hit };
         if (this.animT % 2 === 0) this.ghosts.push({ x: this.x, y: this.y, dir: this.dir, life: 10 });
       } else {
+        this.crouching = down && this.onGround && this.dropT <= 0;
+        if (this.crouching && this.jumpBuf > 0 && onPlatform) { this.jumpBuf = 0; dropThrough(); }
         const atk = this.atk;
         const locked = atk && atk.t < atk.def.a1;          // can't cancel during the swing itself
         const rooted = atk && this.onGround;
@@ -257,7 +275,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
 
         // acceleration-based run with air control
         const maxSpd = 3.7 * (1 + kit.stats.speed);
-        const target = (right ? maxSpd : 0) - (left ? maxSpd : 0);
+        const target = this.crouching ? 0 : (right ? maxSpd : 0) - (left ? maxSpd : 0);
         if (rooted) this.vx *= .8;
         else {
           const acc = this.onGround ? (target === 0 ? .6 : .75) : .42;
@@ -308,7 +326,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       const wasGround = this.onGround, fallV = this.vy;
       this.x += this.vx; this.y += this.vy;
       this.x = Math.max(this.w / 2, Math.min(WORLD_W - this.w / 2, this.x));
-      const res = resolveGroundCollision(this.x, this.y, this.w, this.h, this.vy);
+      const res = resolveGroundCollision(this.x, this.y, this.w, this.h, this.vy, this.dropT > 0);
       this.y = res.y; this.vy = res.vy; this.onGround = res.onGround;
       if (this.y + this.h / 2 > GROUND + this.h) { this.y = GROUND - this.h / 2; this.vy = 0; this.onGround = true; }
       if (this.y > VH + 80) { this.y = GROUND - 40; this.vy = 0; this.takeDmg(15); }
@@ -326,6 +344,8 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       const targetLean = this.onGround && !this.atk ? Math.abs(this.vx) * .045 : (this.dashing ? .25 : 0);
       this.lean += (targetLean - this.lean) * .25;
       if (this.onGround) this.runPhase += Math.abs(this.vx) * .085;
+      if (!this.onGround) this.crouching = false;
+      this.crouchAmt += ((this.crouching ? 1 : 0) - this.crouchAmt) * .35;
     },
 
     startAttack(down) {
@@ -338,6 +358,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       }
       let def;
       if (!this.onGround) def = ATK.air;
+      else if (down) def = ATK.crouch;
       else { def = ATK.combo[this.comboStep]; this.comboStep = (this.comboStep + 1) % 3; this.combo = this.comboStep === 0 ? 3 : this.comboStep; }
       this.comboT = def.dur + 380;
       this.atk = { def, t: 0, hit: new Set(), lunged: false };
@@ -368,6 +389,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
         return d.to;
       }
       if (this.dashing) return 2.75;
+      if (this.crouching) return .45 + Math.sin(this.animT * .05) * .04;
       if (!this.onGround) return this.vy < 0 ? -1.0 : .4;
       const pole = kit.gear.weapon.type === 'scythe';
       if (Math.abs(this.vx) > .8) return (pole ? 2.75 : 2.35) + Math.sin(this.runPhase) * .15;
@@ -403,6 +425,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       { id: 's2', dur: 300, a0: 70,  a1: 150, dmg: 24, reach: 58, h: 50, oy: -8, lunge: 4.5, from: 1.3,  to: -2.2, kb: 5,  stop: 55, shake: 3, blade: 34 },
       { id: 's3', dur: 470, a0: 175, a1: 265, dmg: 44, reach: 76, h: 58, oy: -6, lunge: 8.5, from: -3.0, to: 1.6,  kb: 11, stop: 95, shake: 9, blade: 42, heavy: true },
     ],
+    crouch: { id: 'crouch', dur: 270, a0: 60, a1: 145, dmg: 18, reach: 60, h: 26, oy: 9, lunge: 1.5, from: -.6, to: 1.25, kb: 4, stop: 45, shake: 2, blade: 34 },
     air:    { id: 'air', dur: 330, a0: 50, a1: 190, dmg: 22, reach: 58, h: 66, oy: 0, lunge: 0, from: -2.7, to: 2.5, kb: 4, stop: 45, shake: 2, blade: 36, pogo: true },
     plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 36, from: 1.57, to: 1.57 },
   };
@@ -417,7 +440,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
     const f = WEAPON_FEEL[w.type] || WEAPON_FEEL.sword;
     const m = d => ({ ...d, dur: d.dur * f.dur, a0: d.a0 * f.dur, a1: d.a1 * f.dur, reach: d.reach * f.reach, h: d.h * f.h,
       dmg: Math.max(1, Math.round(d.dmg * f.dmg * st.dmgMult + st.dmg)), kb: d.kb * f.kb, blade: Math.round(d.blade * f.blade), stop: d.stop * f.stop });
-    return { combo: BASE_ATK.combo.map(m), air: m(BASE_ATK.air), plunge: { ...BASE_ATK.plunge, blade: Math.round(BASE_ATK.plunge.blade * f.blade) } };
+    return { combo: BASE_ATK.combo.map(m), crouch: m(BASE_ATK.crouch), air: m(BASE_ATK.air), plunge: { ...BASE_ATK.plunge, blade: Math.round(BASE_ATK.plunge.blade * f.blade) } };
   }
   let ATK = buildMoves(kit.gear.weapon, kit.stats);
 
@@ -867,7 +890,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   // ── restart ───────────────────────────────────────
   function restart() {
     Object.assign(player, { x: 200, y: GROUND - 40, vx: 0, vy: 0, dir: 1, onGround: false, hp: PLAYER_BASE_HP + kit.stats.hp, maxHp: PLAYER_BASE_HP + kit.stats.hp, atkCD: 0, dashCD: 0, dashing: false, iframes: 0, wraith: false, atkBox: null, atkT: 0, combo: 0, comboT: 0, animT: 0, level: 1, xp: 0, xpNext: 30, souls: 0, dead: false, healCD: 0,
-      atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true, ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null });
+      atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true, ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null, crouching: false, crouchAmt: 0, dropT: 0, lastDownTap: -1e9 });
     hitStop = 0;
     SOULS.forEach(s => soulInv[s.id] = 0);
     game.enemies = []; game.wave = 0; game.waveT = 2500; game.spawnQ = [];

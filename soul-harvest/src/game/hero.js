@@ -347,7 +347,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const idle = p.onGround && !run && !p.atk && !p.dashing;
   // breathing (idle) and stride bob (running) lift the upper body; legs stay planted
   const breath = idle ? (Math.sin(p.animT * .045) + 1) / 2 : run ? .4 : 0;
-  const upY = idle ? -breath * .9 : run ? -Math.abs(Math.sin(ph)) * 1.5 : 0;
+  const cr = p.crouchAmt || 0;                                  // 0 standing … 1 fully crouched
+  const upY = (idle ? -breath * .9 * (1 - cr * .6) : run ? -Math.abs(Math.sin(ph)) * 1.5 : 0) + cr * 7.5;
   const headY = idle ? -breath * .25 + Math.sin(p.animT * .045 - .6) * .15 : 0;
   let f1, f2;
   if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
@@ -355,6 +356,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
   else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
   else { f1 = [-4, 19]; f2 = [4, 19]; }
+  if (cr > .01 && p.onGround && !run) { f1 = [f1[0] + (6.5 - f1[0]) * cr, 19]; f2 = [f2[0] + (-5 - f2[0]) * cr, 19]; }   // wide, low stance
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
   const sleeve = W ? 'rgba(80,110,200,.5)' : chest.body, glove = W ? 'rgba(120,150,230,.6)' : gear.hands.color;
   const ang = p.swordAngle();
@@ -389,8 +391,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     }
   });
 
-  leg(ctx, [-2, 8 - LIFT], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, 4.2);
-  leg(ctx, [2, 8 - LIFT], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, 4.5);
+  leg(ctx, [-2, 8 - LIFT + cr * 7.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, 4.2);
+  leg(ctx, [2, 8 - LIFT + cr * 7.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, 4.5);
 
   ctx.save(); ctx.translate(0, upY - LIFT);
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);

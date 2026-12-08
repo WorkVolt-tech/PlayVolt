@@ -32,7 +32,7 @@ const GameDom = memo(function GameDom({ onArmory }) {
         <div className="hud-section"><span>🔮</span><span id="souls-display">0</span><span className="souls-word">SOULS</span></div>
         <div className="hud-section"><span id="wave-display">WAVE 0</span></div>
         <button className="armory-btn" onMouseUp={e => e.currentTarget.blur()} onClick={onArmory}>⚔ Armory (I)</button>
-        <div id="controls">A/D: Move · W/Space: Jump (x2) · J: Attack (3-hit combo) · S+J in air: Plunge · K: Dash · 1-5: Skills · H: Heal · I: Armory · R: Restart</div>
+        <div id="controls">A/D: Move · W/Space: Jump (x2) · J: Attack (3-hit combo) · S: Crouch · S S: Drop down · S+J in air: Plunge · K: Dash · 1-5: Skills · H: Heal · I: Armory · R: Restart</div>
       </div>
       <div id="skillbar">
         {[0, 1, 2, 3, 4].map(i => (
