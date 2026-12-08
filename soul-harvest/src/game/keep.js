@@ -172,7 +172,12 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
     dead: false, healCD: 0,
 
     takeDmg(d) {
-      if (this.wraith || this.iframes > 0 || this.dead) return;
+      if (this.dead) return;
+      if (this.dodgeT > 0) {                                   // dash = dodge: attacks during it (and just after) miss
+        if (!this.dodged) { this.dodged = true; floatTxt(this.x, this.y - 40, 'DODGE', '#9fd4ff'); addPart(this.x, this.y, '#9fd4ff', 6, 3); }
+        return;
+      }
+      if (this.wraith || this.iframes > 0) return;
       this.hp = Math.max(0, this.hp - d);
       this.iframes = 700;
       floatTxt(this.x, this.y - 38, '-' + d, '#ff4444');
@@ -205,7 +210,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
 
     // motion + combat state
     atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true,
-    crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, clock: 0, lastDownTap: -1e9,
+    crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, clock: 0, lastDownTap: -1e9, dodgeT: 0, dodged: false,
     ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null,
 
     update(dt) {
@@ -213,6 +218,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       this.animT++;
       if (this.dashCD > 0) this.dashCD -= dt;
       if (this.iframes > 0) this.iframes -= dt;
+      if (this.dodgeT > 0) this.dodgeT -= dt;
       if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) { this.combo = 0; this.comboStep = 0; } }
       if (this.healCD > 0) this.healCD -= dt;
       if (this.coyote > 0) this.coyote -= dt;
@@ -253,7 +259,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
         if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1;
         this.atk = null; this.atkBox = null;
         this.dashing = true; this.dashDir = this.dir; this.dashT = 150; this.dashCD = Math.max(250, 600 + kit.stats.dashCD);
-        this.iframes = Math.max(this.iframes, 170);
+        this.dodgeT = 300; this.dodged = false;               // whole dash + a short grace after it
         addPart(this.x, this.y + 14, '#556688', 8, 3); flash('#001122', .12);
       }
 
@@ -895,7 +901,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   // ── restart ───────────────────────────────────────
   function restart() {
     Object.assign(player, { x: 200, y: GROUND - 40, vx: 0, vy: 0, dir: 1, onGround: false, hp: PLAYER_BASE_HP + kit.stats.hp, maxHp: PLAYER_BASE_HP + kit.stats.hp, atkCD: 0, dashCD: 0, dashing: false, iframes: 0, wraith: false, atkBox: null, atkT: 0, combo: 0, comboT: 0, animT: 0, level: 1, xp: 0, xpNext: 30, souls: 0, dead: false, healCD: 0,
-      atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true, ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null, crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, lastDownTap: -1e9 });
+      atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true, ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null, crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, lastDownTap: -1e9, dodgeT: 0, dodged: false });
     hitStop = 0;
     SOULS.forEach(s => soulInv[s.id] = 0);
     game.enemies = []; game.wave = 0; game.waveT = 2500; game.spawnQ = [];
