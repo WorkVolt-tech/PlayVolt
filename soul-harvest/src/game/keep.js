@@ -1384,6 +1384,9 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   document.addEventListener('keydown', e => {
     if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
     if (e.key === 'Escape' && armoryOpen) { if (onArmoryKey) onArmoryKey(); e.preventDefault(); return; }
+    // Tab would move keyboard focus to the Armory button and then out of the page into the browser's
+    // address bar, cutting the game off from the keyboard. Swallow it while playing (it still works in the Armory).
+    if (e.code === 'Tab' && !armoryOpen && !byCode.Tab) { e.preventDefault(); return; }
     const acts = byCode[e.code]; if (!acts) return;
     e.preventDefault();
     if (e.repeat) return;
