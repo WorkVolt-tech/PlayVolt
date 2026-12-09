@@ -4,7 +4,7 @@ import { drawClash, updateClash } from './combat/clash.js';
 import { SOULS } from './combat/souls.js';
 import { codeMap, loadBinds } from './controls.js';
 import { held, press, release, setBinds } from './core/input.js';
-import { GROUND, RS, S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setCtx, soulInv, soulOrbs } from './core/state.js';
+import { GROUND, S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, saveRS, setCtx, soulInv, soulOrbs } from './core/state.js';
 import { updateCam } from './core/util.js';
 import { Enemy } from './entities/enemy.js';
 import { BOSS_TYPE, ET } from './entities/enemyTypes.js';
@@ -52,6 +52,19 @@ function simulate(dt) {
   if (S.hitStop > 0) S.hitStop -= dt; else if (S.clash && !S.clash.result) updateClash(dt); else { if (S.clash) updateClash(dt); game.update(dt); }
   updateCam();
 }
+// If frames come in late for a sustained second, draw at a lower resolution (2× → 1.5× → 1×) and remember it.
+const fr = { prev: 0, sum: 0, n: 0, slow: 0, changedAt: 0 };
+function watchFrameRate(ts) {
+  const dt = ts - fr.prev; fr.prev = ts;
+  if (!(dt > 0 && dt < 100) || S.gamePaused || S.armoryOpen || S.focusLost || S.rs <= 1 || /[?&]hires\b/.test(location.search)) return;
+  fr.sum += dt; fr.n++;
+  if (fr.n < 30) return;
+  const avg = fr.sum / fr.n; fr.sum = 0; fr.n = 0;
+  fr.slow = avg > 18.2 ? fr.slow + 1 : 0;                       // under ~55 fps
+  if (fr.slow >= 2 && ts - fr.changedAt > 1000) {
+    S.rs = S.rs > 1.5 ? 1.5 : 1; saveRS(S.rs); fr.slow = 0; fr.changedAt = ts;
+  }
+}
 function step(ts) {
   const w0 = performance.now();
   if (showFps) { if (!perf.t0) perf.t0 = ts; perf.frames++; if (ts - perf.t0 >= 1000) { perf.fps = perf.frames; perf.worstShown = perf.worst; perf.frames = 0; perf.worst = 0; perf.t0 = ts; } }
@@ -61,7 +74,8 @@ function step(ts) {
   let steps = 0;
   while (acc >= STEP && steps < 6) { simulate(STEP); acc -= STEP; steps++; }
   if (steps === 6) acc = 0;                       // fell far behind (tab was hidden): don't fast-forward
-  ctx.setTransform(RS, 0, 0, RS, 0, 0);            // draw in game units on the RS× canvas
+  watchFrameRate(ts);
+  ctx.setTransform(S.rs, 0, 0, S.rs, 0, 0);        // draw in game units on the RS× canvas
   game.draw();
   if (showHit) {                                   // ?hitbox: show where blades actually cut this step
     if (player.atkBox && player.atkBox.pts) drawPts(ctx, player.atkBox.pts, cam.x, '#00ffcc');
@@ -106,6 +120,6 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   S.binds = loadBinds(); S.byCode = codeMap(S.binds);
   S.onArmoryKey = onArmoryKey; S.restart = restart;
   restart();
-  return { step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, simulate,
+  return { get renderScale() { return S.rs; }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, simulate,
     debug: { game, player, ET, Enemy, GROUND, SOULS, soulInv, soulOrbs, BOSS_TYPE, get clash() { return S.clash; } } };
 }

@@ -26,9 +26,14 @@ export function startPhaser({ parent, loadout, onArmoryKey }) {
         window.soulHarvest = keep; window.__phaser = this.game; // handles for automated playtests
         if (pending.loadout) keep.applyLoadout(pending.loadout);
         if (pending.armory !== null) keep.setArmoryOpen(pending.armory);
-        this.keepTex = tex;
+        this.keepTex = tex; this.rs = RS;
       },
       update(time) {
+        if (keep.renderScale !== this.rs) {                      // resolution stepped down: resize canvas + texture
+          this.rs = keep.renderScale;
+          this.keepTex.setSize(VIEW_W * this.rs, VIEW_H * this.rs);
+          this.scale.setGameSize(VIEW_W * this.rs, VIEW_H * this.rs);
+        }
         keep.step(time);
         this.keepTex.refresh();
       },
