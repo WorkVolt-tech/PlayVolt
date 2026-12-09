@@ -496,6 +496,23 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   // Damage only lands if the player's body overlaps the hit area during the active frames, so attacks can be
   // dodged (dash), jumped, ducked (crouch) or out-spaced. Light enemies are interrupted by hits; armored ones are not.
   const enemyShots = [];
+  // Canvas shadowBlur is very slow on iPhones (it blurs on the CPU every frame), so glows are pre-drawn once
+  // into small sprites and stamped with drawImage.
+  const glowCache = new Map();
+  function glow(x, y, col, r, alpha = 1) {
+    r = Math.max(2, Math.round(r)); const key = col + r;
+    let g = glowCache.get(key);
+    if (!g) {
+      g = document.createElement('canvas'); g.width = g.height = r * 4; const c = g.getContext('2d');
+      const gr = c.createRadialGradient(r * 2, r * 2, 0, r * 2, r * 2, r * 2); gr.addColorStop(0, col); gr.addColorStop(.35, col + '99'); gr.addColorStop(1, col + '00');
+      c.fillStyle = gr; c.fillRect(0, 0, r * 4, r * 4); glowCache.set(key, g);
+    }
+    const a = ctx.globalAlpha; ctx.globalAlpha = a * alpha; ctx.drawImage(g, x - r * 2, y - r * 2); ctx.globalAlpha = a;
+  }
+  // a glowing stroke without shadowBlur: wide faint pass, then the real line
+  function glowStroke(col, w, path) {
+    const a = ctx.globalAlpha; ctx.save(); ctx.strokeStyle = col; ctx.globalAlpha = a * .28; ctx.lineWidth = w * 3; ctx.beginPath(); path(); ctx.stroke(); ctx.restore();
+  }
   const lerp = (a, b, t) => a + (b - a) * t;
   const ease = t => 1 - (1 - t) * (1 - t);
 
@@ -594,7 +611,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       } else {
         this.y = Math.max(40, Math.min(GROUND - this.h / 2, this.y));
       }
-      if (this.isBoss) { const f = document.getElementById('boss-hp-fill'); if (f) f.style.width = (this.hp / this.maxHp * 100) + '%'; }
+      if (this.isBoss) { const pct = Math.ceil(this.hp / this.maxHp * 200) / 2; if (pct !== this.barPct) { this.barPct = pct; const f = document.getElementById('boss-hp-fill'); if (f) f.style.width = pct + '%'; } }
     }
     runAttack(dt) {
       const a = this.atk; this.stateT += dt;
@@ -640,7 +657,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       if (windup && this.atk.windup >= 300 && !this.dead && !(clash && clash.e === this)) {          // "!" warning over the head
         const k = Math.min(1, this.stateT / 120);
         ctx.save(); ctx.globalAlpha = k; ctx.fillStyle = this.atk.heavy ? '#ff3344' : '#ffcc44'; ctx.font = 'bold ' + (this.atk.heavy ? 20 : 16) + 'px "Cinzel",serif';
-        ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillText('!', sx, this.y - this.h / 2 - 16 - (1 - k) * 6); ctx.restore();
+        ctx.textAlign = 'center'; const ty = this.y - this.h / 2 - 16 - (1 - k) * 6; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeText('!', sx, ty); ctx.fillText('!', sx, ty); ctx.restore();
       }
       if (this.atk && this.atk.drawFx) this.atk.drawFx(this, sx);
       if (this.ring) drawRing(this, sx);
@@ -773,7 +790,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
     if (e.state !== 'active' || !e.atk.swing || (clash && clash.e === e)) return;
     const p = e.prog, a0 = -2.3, a1 = lerp(-2.3, 1.35, ease(p));
     ctx.save(); ctx.translate(sx, e.y - 10); ctx.scale(e.dir, 1);
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .55 * (1 - p * .5); ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 12;
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .55 * (1 - p * .5); ctx.fillStyle = col;
     ctx.beginPath(); ctx.arc(0, 0, r, a0, a1); ctx.arc(0, 0, r - 12, a1, a0, true); ctx.closePath(); ctx.fill(); ctx.restore();
   }
   function shockwave(e, radius, dmg, col) {        // ground slam: hits if the player is grounded and close
@@ -926,8 +943,9 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
         ctx.strokeStyle = '#aa2233'; ctx.lineWidth = 1.2; ctx.stroke();
         const ang = charging ? .2 : swingAngle(e, 1.2, -2.5, 1.5), hx = 6 + Math.cos(ang) * 10, hy = -12 + Math.sin(ang) * 10;
         ctx.strokeStyle = '#2a000c'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(6, -12); ctx.lineTo(hx, hy); ctx.stroke();
-        ctx.strokeStyle = e.state === 'active' && e.atk && e.atk.swing ? '#ffffff' : '#bb0033'; ctx.lineWidth = 4; ctx.shadowColor = '#ff0044'; ctx.shadowBlur = 8;
-        ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + Math.cos(ang) * 34, hy + Math.sin(ang) * 34); ctx.stroke(); ctx.shadowBlur = 0;
+        const kp = () => { ctx.moveTo(hx, hy); ctx.lineTo(hx + Math.cos(ang) * 34, hy + Math.sin(ang) * 34); };
+        glowStroke('#ff0044', 4, kp);
+        ctx.strokeStyle = e.state === 'active' && e.atk && e.atk.swing ? '#ffffff' : '#bb0033'; ctx.lineWidth = 4; ctx.beginPath(); kp(); ctx.stroke();
       },
       fx(e, sx) { slashFx(e, sx, 50, '#ff4455'); },
     },
@@ -950,7 +968,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
         if (e.cool <= 0 && dist < 420) e.begin(e.casts % 3 === 2 && minions < 2 ? ET.necromancer.attacks.summon : ET.necromancer.attacks.orb);
       },
       draw(ctx, e) {
-        const casting = e.state === 'windup', glow = casting ? 8 + e.prog * 14 : 8;
+        const casting = e.state === 'windup', glowR = casting ? 8 + e.prog * 14 : 8;
         ctx.lineCap = 'round'; ctx.lineWidth = 3; legs(ctx, e, '#0e0820', 13, 10);
         ctx.fillStyle = '#0e0820'; ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(10, -20); ctx.lineTo(12, 16); ctx.lineTo(-12, 16); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#1a1030'; ctx.fillRect(-7, -18, 14, 30);
@@ -958,7 +976,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
         ctx.fillStyle = '#ccaaff'; ctx.fillRect(-1, -26, 3, 2); ctx.fillRect(4, -26, 3, 2);
         const sy = casting ? -30 - e.prog * 6 : -22;
         ctx.strokeStyle = '#6633aa'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(14, sy); ctx.lineTo(14, 20); ctx.stroke();
-        ctx.fillStyle = '#cc66ff'; ctx.shadowColor = '#cc00ff'; ctx.shadowBlur = glow; ctx.beginPath(); ctx.arc(14, sy, casting ? 4 + e.prog * 3 : 4, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+        glow(14, sy, '#cc00ff', glowR / 1.6 + 3); ctx.fillStyle = '#cc66ff'; ctx.beginPath(); ctx.arc(14, sy, casting ? 4 + e.prog * 3 : 4, 0, Math.PI * 2); ctx.fill();
       },
       fx(e, sx) {
         if (e.state !== 'windup') return;                      // casting circle on the floor
@@ -1031,14 +1049,15 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       ctx.fillStyle = '#2a0010'; ctx.fillRect(-18, -28, 36, 50); ctx.fillStyle = '#440018'; ctx.fillRect(-14, -26, 28, 44);
       ctx.fillStyle = '#cc9900'; ctx.fillRect(-18, -32, 36, 6); for (let i = 0; i < 5; i++) ctx.fillRect(-16 + i * 8, -40, 5, 12);
       ctx.fillStyle = '#8a6050'; ctx.fillRect(-12, -28, 24, 18);
-      ctx.fillStyle = e.phase2 ? '#ffaa00' : '#ff0033'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 10 * p2; ctx.fillRect(-9, -22, 6, 4); ctx.fillRect(3, -22, 6, 4); ctx.shadowBlur = 0;
+      const eye = e.phase2 ? '#ffaa00' : '#ff0033'; glow(-6, -20, eye, 6 * p2, .8); glow(6, -20, eye, 6 * p2, .8); ctx.fillStyle = eye; ctx.fillRect(-9, -22, 6, 4); ctx.fillRect(3, -22, 6, 4);
       const ang = swingAngle(e, 1.45, -2.6, 1.6), hx = 14 + Math.cos(ang) * 14, hy = -14 + Math.sin(ang) * 14;
       ctx.strokeStyle = '#2a0010'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(14, -14); ctx.lineTo(hx, hy); ctx.stroke();
       const tx = hx + Math.cos(ang) * 56, ty = hy + Math.sin(ang) * 56;
       ctx.strokeStyle = '#5a3a2a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(hx - Math.cos(ang) * 14, hy - Math.sin(ang) * 14); ctx.lineTo(tx, ty); ctx.stroke();
-      ctx.strokeStyle = e.state === 'active' && e.atk && e.atk.swing ? '#ffffff' : '#cc0044'; ctx.lineWidth = 4; ctx.shadowColor = '#ff0055'; ctx.shadowBlur = 14;
-      const bl = ang - Math.PI / 2; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.quadraticCurveTo(tx + Math.cos(bl) * 22 + Math.cos(ang) * 8, ty + Math.sin(bl) * 22 + Math.sin(ang) * 8, tx + Math.cos(bl) * 30 - Math.cos(ang) * 14, ty + Math.sin(bl) * 30 - Math.sin(ang) * 14); ctx.stroke(); ctx.shadowBlur = 0;
-      ctx.globalAlpha *= .13 * p2; const ag = ctx.createRadialGradient(0, 0, 10, 0, 0, 50); ag.addColorStop(0, '#ff0033'); ag.addColorStop(1, 'transparent'); ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(0, 0, 50, 0, Math.PI * 2); ctx.fill();
+      const bl = ang - Math.PI / 2, blade = () => { ctx.moveTo(tx, ty); ctx.quadraticCurveTo(tx + Math.cos(bl) * 22 + Math.cos(ang) * 8, ty + Math.sin(bl) * 22 + Math.sin(ang) * 8, tx + Math.cos(bl) * 30 - Math.cos(ang) * 14, ty + Math.sin(bl) * 30 - Math.sin(ang) * 14); };
+      glowStroke('#ff0055', 4, blade);
+      ctx.strokeStyle = e.state === 'active' && e.atk && e.atk.swing ? '#ffffff' : '#cc0044'; ctx.lineWidth = 4; ctx.beginPath(); blade(); ctx.stroke();
+      glow(0, 0, '#ff0033', 25, .13 * p2);
     },
   };
   for (const a of Object.values(BOSS_TYPE.attacks)) a.drawFx = (e, sx) => slashFx(e, sx, 70, '#ff3355');
@@ -1243,16 +1262,16 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
         ctx.save();
         if (p.isLightning) {
           const ex = worldToScreen(p.ex);
-          ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.shadowColor = p.col; ctx.shadowBlur = 8; ctx.globalAlpha = Math.min(1, p.life / 12);
+          ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.globalAlpha = Math.min(1, p.life / 12);
           ctx.beginPath(); ctx.moveTo(sx, p.y);
           const mx = (sx + ex) * .5 + (Math.random() - .5) * 30, my = (p.y + p.ey) * .5 + (Math.random() - .5) * 30;
-          ctx.quadraticCurveTo(mx, my, ex, p.ey); ctx.stroke();
+          ctx.quadraticCurveTo(mx, my, ex, p.ey); ctx.stroke(); ctx.globalAlpha *= .3; ctx.lineWidth = 6; ctx.stroke();
         } else if (p.isDrain) {
           const ex = worldToScreen(p.ex);
-          ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.shadowColor = p.col; ctx.shadowBlur = 6; ctx.globalAlpha = p.life / 16;
+          ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.globalAlpha = p.life / 16;
           ctx.beginPath(); ctx.moveTo(sx, p.y); ctx.lineTo(ex, p.ey); ctx.stroke();
         } else {
-          ctx.shadowColor = p.col; ctx.shadowBlur = 10; ctx.fillStyle = p.col;
+          ctx.fillStyle = p.col; glow(sx, p.y, p.col.length === 7 ? p.col : '#ffffff', p.r * 1.3, .6);
           if (p.trail) for (let ti = 0; ti < p.trail.length; ti++) { ctx.globalAlpha = (ti / p.trail.length) * .4; ctx.beginPath(); ctx.arc(worldToScreen(p.trail[ti].wx), p.trail[ti].y, p.r * .5, 0, Math.PI * 2); ctx.fill(); }
           ctx.globalAlpha = 1;
           if (p.isskull) { ctx.font = (p.r * 2) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('💀', sx, p.y); }
@@ -1264,7 +1283,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       for (const e of this.enemies) e.draw();
       for (const o of enemyShots) {
         const sx = worldToScreen(o.wx); if (sx < -20 || sx > VW + 20) continue;
-        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = o.col; ctx.shadowColor = o.col; ctx.shadowBlur = 12;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(sx, o.y, o.col, o.r * 1.6, .8); ctx.fillStyle = o.col;
         ctx.globalAlpha = .35; ctx.beginPath(); ctx.arc(sx - o.vx * 2, o.y - o.vy * 2, o.r * .8, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, o.y, o.r * .4, 0, Math.PI * 2); ctx.fill(); ctx.restore();

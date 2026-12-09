@@ -269,7 +269,7 @@ function face(ctx, look, t, headY, brim) {
   ctx.fillStyle = look.skin; ctx.beginPath(); ctx.ellipse(.6, -20.6, 5.5, 6.1, 0, 0, Math.PI * 2); ctx.fill();
   if (brim) { ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(3, -23.4, 5.2, 2.6, 0, 0, Math.PI * 2); ctx.fill(); }   // brim shadow
   const blink = (t % 230) < 7;
-  ctx.save(); ctx.shadowColor = look.eyes; ctx.shadowBlur = 3; ctx.fillStyle = look.eyes;
+  ctx.save(); ctx.fillStyle = look.eyes; ctx.globalAlpha *= .35; ctx.fillRect(1.6, -22.2, 5.4, 2.6); ctx.globalAlpha /= .35;   // soft eye glow without shadowBlur
   if (blink) { ctx.fillRect(2.2, -20.9, 1.3, .45); ctx.fillRect(4.6, -20.9, 1.5, .45); }
   else { ctx.fillRect(2.2, -21.6, 1.3, 1.4); ctx.fillRect(4.6, -21.6, 1.5, 1.5); }
   ctx.restore();
@@ -295,7 +295,7 @@ function weapon(ctx, w, ang, len, live, heavy) {
     ctx.strokeStyle = w.guard; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(hx - c * 14, hy - s * 14); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke();
     const tx = hx + c * len, ty = hy + s * len, back = ang - Math.PI / 2;
-    ctx.save(); if (live) { ctx.shadowColor = w.trail[0]; ctx.shadowBlur = 14; }
+    ctx.save();
     ctx.fillStyle = live ? '#f4fbff' : w.blade;
     ctx.beginPath(); ctx.moveTo(tx, ty);
     ctx.quadraticCurveTo(tx + Math.cos(back) * 18 + c * 6, ty + Math.sin(back) * 18 + s * 6, tx + Math.cos(back) * 24 - c * 14, ty + Math.sin(back) * 24 - s * 14);
@@ -304,7 +304,10 @@ function weapon(ctx, w, ang, len, live, heavy) {
     return { hx, hy };
   }
   ctx.save();
-  if (live || w.glow) { ctx.shadowColor = w.glow || '#ffaa00'; ctx.shadowBlur = live ? 14 : 6; }
+  if (live || w.glow) {           // glow as a wide faint stroke (shadowBlur is very slow on iPhones)
+    ctx.strokeStyle = w.glow || '#ffaa00'; ctx.globalAlpha *= live ? .35 : .22; ctx.lineWidth = live ? 9 : 6;
+    ctx.beginPath(); ctx.moveTo(hx + c * 3, hy + s * 3); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke(); ctx.globalAlpha /= live ? .35 : .22;
+  }
   ctx.strokeStyle = live ? '#fff4e0' : w.blade; ctx.lineWidth = heavy ? 4 : w.type === 'daggers' ? 2.6 : 3;
   ctx.beginPath(); ctx.moveTo(hx + c * 3, hy + s * 3); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke();
   ctx.restore();
@@ -324,9 +327,9 @@ function slashTrail(ctx, p, w, ang, len) {
   const rO = ARM + len + 5, rI = rO - (d.heavy ? 28 : w.type === 'daggers' ? 12 : 18), ccw = ang < start;
   const [glow, core] = d.heavy && w.type === 'sword' && !w.glow ? ['#ff9a3a', '#fff1c9'] : w.trail;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = .6 * fade; ctx.fillStyle = glow; ctx.shadowColor = glow; ctx.shadowBlur = 16;
+  ctx.globalAlpha = .6 * fade; ctx.fillStyle = glow;
   ctx.beginPath(); ctx.arc(SHOULDER.x, SHOULDER.y, rO, start, ang, ccw); ctx.arc(SHOULDER.x, SHOULDER.y, rI, ang, start, !ccw); ctx.closePath(); ctx.fill();
-  ctx.globalAlpha = .95 * fade; ctx.strokeStyle = core; ctx.lineWidth = 2.5; ctx.shadowBlur = 6;
+  ctx.globalAlpha = .95 * fade; ctx.strokeStyle = core; ctx.lineWidth = 2.5;
   const tail = Math.abs(ang - start) > 1 ? ang - (ccw ? -1 : 1) : start;
   ctx.beginPath(); ctx.arc(SHOULDER.x, SHOULDER.y, rO, tail, ang, ccw); ctx.stroke();
   ctx.restore();
@@ -405,7 +408,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     // the crown sits on top of the hair; hoods and helms go over it
     if (head.kind === 'crown') { hairFront(ctx, look, head.kind); headGear(ctx, head, W); }
     else { headGear(ctx, head, W); hairFront(ctx, look, head.kind); }
-    if (head.kind === 'helm') { ctx.save(); ctx.shadowColor = look.eyes; ctx.shadowBlur = 4; ctx.fillStyle = look.eyes; ctx.fillRect(2, -21.3, 1.8, 1.3); ctx.fillRect(4.8, -21.3, 1.8, 1.3); ctx.restore(); }
+    if (head.kind === 'helm') { ctx.save(); ctx.fillStyle = look.eyes; ctx.fillRect(2, -21.3, 1.8, 1.3); ctx.fillRect(4.8, -21.3, 1.8, 1.3); ctx.restore(); }
     ctx.restore();
   });
 
