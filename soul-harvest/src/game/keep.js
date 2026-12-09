@@ -801,6 +801,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
       if (this.dead) { this.deathT--; return; }
       this.animT++;
       if (this.hitFlash > 0) this.hitFlash -= dt;
+      if (this.ring && (this.ring.life -= dt) <= 0) this.ring = null;
       if (this.rise > 0) { this.rise -= dt; return; }                      // summoned minions climb out of the ground
       if (this.frozen > 0) { this.frozen -= dt; return; }
       if (this.cool > 0) this.cool -= dt;
@@ -1035,7 +1036,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
     if (Math.abs(player.x - e.wx) < radius && Math.abs((p.y + p.h / 2) - (e.y + e.h / 2)) < 20) player.takeDmg(dmg, e.wx);
   }
   function drawRing(e, sx) {
-    if (!e.ring) return; const g = e.ring; g.life -= 16; if (g.life <= 0) { e.ring = null; return; }
+    if (!e.ring) return; const g = e.ring;
     const k = 1 - g.life / 260; ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = g.col; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(sx, e.y + e.h / 2, 10 + k * g.max, 4 + k * 8, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
   }
@@ -1683,12 +1684,22 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   // Add ?fps to the page address to show frame rate and how long each frame takes to compute + draw.
   const showFps = /[?&]fps\b/.test(location.search);
   const perf = { frames: 0, acc: 0, fps: 0, work: 0, worst: 0, worstShown: 0, t0: 0 };
+  const STEP = 1000 / 60;
+  let acc = 0;
+  function simulate(dt) {
+    if (gamePaused || armoryOpen || focusLost) return;
+    if (hitStop > 0) hitStop -= dt; else if (clash && !clash.result) updateClash(dt); else { if (clash) updateClash(dt); game.update(dt); }
+    updateCam();
+  }
   function step(ts) {
     const w0 = performance.now();
     if (showFps) { if (!perf.t0) perf.t0 = ts; perf.frames++; if (ts - perf.t0 >= 1000) { perf.fps = perf.frames; perf.worstShown = perf.worst; perf.frames = 0; perf.worst = 0; perf.t0 = ts; } }
-    const dt = Math.min(ts - last, 50); last = ts;
-    if (!gamePaused && !armoryOpen && !focusLost) { if (hitStop > 0) hitStop -= dt; else if (clash && !clash.result) updateClash(dt); else { if (clash) updateClash(dt); game.update(dt); } }
-    updateCam();
+    // Fixed timestep: the simulation always advances in 1/60 s steps, however fast the screen refreshes
+    // (30, 60, 120, 144 Hz…), so movement, physics and combat timing are identical on every device.
+    acc += Math.max(0, Math.min(ts - last, 100)); last = ts;
+    let steps = 0;
+    while (acc >= STEP && steps < 6) { simulate(STEP); acc -= STEP; steps++; }
+    if (steps === 6) acc = 0;                       // fell far behind (tab was hidden): don't fast-forward
     game.draw();
     drawClash();
     if (focusLost && !armoryOpen) {
@@ -1723,5 +1734,5 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   }
 
   restart();
-  return { step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, debug: { game, player, ET, Enemy, GROUND, SOULS, soulInv, soulOrbs, BOSS_TYPE, get clash() { return clash; } } };
+  return { step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, simulate, debug: { game, player, ET, Enemy, GROUND, SOULS, soulInv, soulOrbs, BOSS_TYPE, get clash() { return clash; } } };
 }
