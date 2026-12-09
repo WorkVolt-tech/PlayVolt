@@ -52,15 +52,19 @@ function simulate(dt) {
   if (S.hitStop > 0) S.hitStop -= dt; else if (S.clash && !S.clash.result) updateClash(dt); else { if (S.clash) updateClash(dt); game.update(dt); }
   updateCam();
 }
-// If frames come in late for a sustained second, draw at a lower resolution (2× → 1.5× → 1×) and remember it.
-const fr = { prev: 0, sum: 0, n: 0, slow: 0, changedAt: 0 };
+// Resolution watchdog: learns the screen's refresh interval (60, 120, 144 Hz…) and counts frames that arrive late.
+// If more than 1 in 8 frames is late for two half-second windows in a row, draw at a lower resolution
+// (2× → 1.5× → 1×) and remember it for next time.
+const fr = { prev: 0, n: 0, late: 0, sum: 0, slow: 0, changedAt: 0, refresh: 1000 / 60 };
 function watchFrameRate(ts) {
   const dt = ts - fr.prev; fr.prev = ts;
   if (!(dt > 0 && dt < 100) || S.gamePaused || S.armoryOpen || S.focusLost || S.rs <= 1 || /[?&]hires\b/.test(location.search)) return;
-  fr.sum += dt; fr.n++;
+  fr.refresh = Math.max(6, Math.min(17.5, dt < fr.refresh ? dt : fr.refresh + .001));   // fastest interval seen ≈ the screen's refresh
+  fr.n++; fr.sum += dt; if (dt > fr.refresh * 1.5) fr.late++;
   if (fr.n < 30) return;
-  const avg = fr.sum / fr.n; fr.sum = 0; fr.n = 0;
-  fr.slow = avg > 18.2 ? fr.slow + 1 : 0;                       // under ~55 fps
+  const bad = fr.late / fr.n > .125 || fr.sum / fr.n > 18.2;
+  fr.n = 0; fr.late = 0; fr.sum = 0;
+  fr.slow = bad ? fr.slow + 1 : 0;
   if (fr.slow >= 2 && ts - fr.changedAt > 1000) {
     S.rs = S.rs > 1.5 ? 1.5 : 1; saveRS(S.rs); fr.slow = 0; fr.changedAt = ts;
   }

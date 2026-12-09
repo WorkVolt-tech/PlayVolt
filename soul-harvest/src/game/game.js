@@ -9,6 +9,7 @@ import { addPart, flash, floatTxt, notif, rectsOverlap, worldToScreen } from './
 import { Enemy, glow, playerBox } from './entities/enemy.js';
 import { BOSS_TYPE, ET } from './entities/enemyTypes.js';
 import { knock, player } from './entities/player.js';
+import { CAST_MS } from './hero.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls } from './ui/hud.js';
 import { drawBg, drawMinimap, drawPlatform, platforms } from './world/level.js';
 
@@ -28,7 +29,7 @@ export const game = {
     if (player.mp < sk.mp) { notif('Not enough mana — ' + sk.mp + ' MP'); return; }
     const k = 1 + .2 * (rankOf(sk.id) - 1);
     if (sk.use(this, player.x, player.y, player.dir, k) === false) { notif('No enemies in sight'); return; }
-    player.mp -= sk.mp; updateMP(); player.castT = 320; player.castCol = sk.col;
+    player.mp -= sk.mp; updateMP(); player.castT = CAST_MS; player.castCol = sk.col; player.castId = sk.id;
     this.skillCD[i] = sk.cd;
     floatTxt(player.x, player.y - 55, sk.icon + ' ' + sk.name, sk.col);
     const el = document.getElementById('sl' + i); el.classList.add('active'); setTimeout(() => el.classList.remove('active'), 280);

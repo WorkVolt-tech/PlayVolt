@@ -311,8 +311,8 @@ function face(ctx, look, t, headY, brim) {
 }
 
 // Two-segment arm; elbow bends to the side that keeps it below / behind the hand.
-function armTo(ctx, sh, hand, sleeve, glove, w) {
-  const SEG = 5.2, dx = hand[0] - sh[0], dy = hand[1] - sh[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
+function armTo(ctx, sh, hand, sleeve, glove, w, long = false) {
+  const SEG = long ? 6.2 : 5.2, dx = hand[0] - sh[0], dy = hand[1] - sh[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
   const h = Math.sqrt(SEG * SEG - (d / 2) * (d / 2)), n = Math.hypot(dx, dy) || 1;
   const elbow = [sh[0] + dx / 2 - dy / n * h, sh[1] + dy / 2 + dx / n * h];
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = sleeve; ctx.lineWidth = w;
@@ -400,6 +400,43 @@ function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
   });
 }
 
+// ── spell casting ─────────────────────────────────
+// Each skill has its own arm motion (wind-up → release) and hand shape. k runs 0 → 1 over the cast.
+export const CAST_MS = 420;
+const ease = t => 1 - (1 - t) * (1 - t);
+function castPose(id, k) {
+  const wind = Math.min(1, k / .3), rel = ease(Math.max(0, Math.min(1, (k - .3) / .25)));   // 0..30% wind-up, then snap out
+  const mix = (a, b) => a + (b - a) * rel;
+  const glow = k < .3 ? wind * .5 : 1 - Math.max(0, (k - .7) / .3);
+  switch (id) {
+    case 'fire':      return { a: mix(.9, -.05), reach: mix(6, 12), hand: rel > .5 ? 'palm' : 'fist', glow };          // palm thrust
+    case 'bone':
+    case 'skull':     return { a: mix(-2.5, -.15), reach: 12, hand: rel > .6 ? 'palm' : 'fist', glow: glow * .6 };     // overhand throw
+    case 'lightning': return { a: mix(.6, -.4), reach: mix(7, 12), hand: 'point', glow };                               // point the finger
+    case 'ice':       return { a: mix(-1.5, .9), reach: 12, hand: 'palm', glow };                                        // slam the palm down
+    case 'blood':     return { a: mix(.8, -1.5), reach: mix(7, 12), hand: 'fist', glow };                               // fist raised high
+    case 'bat':       return { a: mix(.6, -.85), reach: 12, hand: 'claw', glow };                                        // sweep up and out
+    case 'drain':     return { a: -.08, reach: k < .55 ? mix(7, 12) : 12 - (k - .55) * 9, hand: 'claw', glow };         // grasp, then pull back
+    case 'ghost':     return { a: mix(.7, -1.05), reach: mix(7, 8), hand: 'palm', glow: glow * .7 };                    // hand before the face
+    case 'shadow':    return { a: mix(2.4, -.3), reach: 12, hand: 'palm', glow: glow * .5 };                            // cloak sweep
+    default:          return { a: mix(.6, -.1), reach: 12, hand: 'palm', glow };
+  }
+}
+function gesture(ctx, h, pose, col) {
+  const c = Math.cos(pose.a), s = Math.sin(pose.a), nx = -s, ny = c;
+  ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineCap = 'round';
+  const finger = (o, l, bend = 0) => {
+    const bx = h[0] + c * 1.6 + nx * o, by = h[1] + s * 1.6 + ny * o, ca = Math.cos(pose.a + bend), sa = Math.sin(pose.a + bend);
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + ca * l, by + sa * l); ctx.stroke();
+  };
+  if (pose.hand === 'fist') { ctx.beginPath(); ctx.arc(h[0] + c * .6, h[1] + s * .6, 2.6, 0, Math.PI * 2); ctx.fill(); return; }
+  ctx.beginPath(); ctx.arc(h[0], h[1], 2.1, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = .9;
+  if (pose.hand === 'palm') { finger(-1.2, 2.8, -.25); finger(-.4, 3.2); finger(.4, 3.1); finger(1.2, 2.6, .25); finger(-1.8, 1.8, -1.1); }   // spread hand + thumb
+  else if (pose.hand === 'point') { finger(-.3, 4.2); ctx.beginPath(); ctx.arc(h[0] + c * 1.4 + nx * .8, h[1] + s * 1.4 + ny * .8, 1.3, 0, Math.PI * 2); ctx.fill(); }   // index out, rest curled
+  else if (pose.hand === 'claw') { for (const o of [-1.2, -.2, .8]) finger(o, 2.6, .7); finger(-1.8, 1.8, -.9); }   // fingers hooked
+}
+
 // p: hero state (dir, squash, flip, lean, vx, vy, onGround, dashing, plunging, atk, runPhase, animT, wraith, swordAngle())
 // kit: resolved loadout { look, gear }
 export function drawHero(ctx0, sx, y, p, kit, { shadow = true } = {}) {
@@ -465,22 +502,15 @@ export function drawHero(ctx0, sx, y, p, kit, { shadow = true } = {}) {
   }));
 
   // far arm swings opposite the near leg; holds the second dagger
-  L(() => upper(() => {
+  const casting = p.castT > 0;
+  if (!casting) L(() => upper(() => {
     let a;
-    const casting = p.castT > 0;
-    if (casting) a = -.25 + Math.sin(p.animT * .5) * .05;                      // casting: free hand thrust forward
-    else if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
+    if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (offAng !== null) a = offAng;
     else if (p.atk) a = 2.3; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh = [FAR_SHOULDER.x, FAR_SHOULDER.y], hand = [sh[0] + Math.cos(a) * FAR_ARM + offExt, sh[1] + Math.sin(a) * FAR_ARM + .5];
     const darkSleeve = W ? sleeve : shade(chest.body, .65);
     armTo(ctx, sh, hand, darkSleeve, W ? glove : shade(gear.hands.color, .7), 3.4);
-    if (casting && ctx === ctx0) {                                                   // spell light in the palm (not part of the paper)
-      const k = Math.min(1, p.castT / 320), r = 4 + (1 - k) * 5, col = p.castCol || '#ffffff';
-      const g = ctx.createRadialGradient(hand[0], hand[1], 0, hand[0], hand[1], r * 2.2);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(.3, col); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hand[0], hand[1], r * 2.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    }
     if (w.type === 'daggers') {
       const oa = offAng !== null ? offAng : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
       ctx.strokeStyle = offAng !== null && offLive ? '#fff4e0' : w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * OFF_DAGGER, hand[1] + s * OFF_DAGGER); ctx.stroke();
@@ -501,6 +531,20 @@ export function drawHero(ctx0, sx, y, p, kit, { shadow = true } = {}) {
     if (head.kind === 'helm') { ctx.save(); ctx.fillStyle = look.eyes; ctx.fillRect(2, -21.3, 1.8, 1.3); ctx.fillRect(4.8, -21.3, 1.8, 1.3); ctx.restore(); }
     ctx.restore();
   })));
+
+  // spell arm: the off hand swings to the front of the body, reaches out fully and makes the skill's gesture
+  if (casting) {
+    const pose = castPose(p.castId, 1 - Math.max(0, p.castT) / CAST_MS);
+    const sh = [.5, -11.6], hand = [sh[0] + Math.cos(pose.a) * pose.reach, sh[1] + Math.sin(pose.a) * pose.reach];
+    L(() => upper(() => { armTo(ctx, sh, hand, W ? sleeve : shade(chest.body, .85), W ? glove : gear.hands.color, 3.4, true); gesture(ctx, hand, pose, W ? glove : gear.hands.color); }));
+    if (!W) upper(() => {                                                          // spell light in the hand
+      const k = pose.glow, r = 3 + k * 5, col = p.castCol || '#ffffff', gx = hand[0] + Math.cos(pose.a) * 2.5, gy = hand[1] + Math.sin(pose.a) * 2.5;
+      if (k <= 0) return;
+      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r * 2.2);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(.3, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, r * 2.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    });
+  }
 
   ctx.save(); ctx.translate(0, upY - LIFT);
   if (!(p.atk && p.atk.def.off)) slashTrail(ctx, p, w, ang, len, SHOULDER, ARM, ext);
