@@ -6,7 +6,8 @@
 // both = both daggers. pull = the hit drags enemies toward you. pogo = a hit while airborne bounces you up.
 //
 //   Sword   — balanced 3-hit chain ending in a heavy overhead; strongest in a blade lock.
-//   Scythe  — slow, huge 2-hit arcs that also cut behind you; the first reap pulls enemies in; airborne it spins 360°.
+//   Scythe  — a bit slower than the sword but hits harder: reaping swing (cuts behind, pulls enemies in) → stab →
+//             spinning slash finisher that hits all around; airborne it spins 360°.
 //   Daggers — fast 4-hit flurry of stabs and cuts with both hands; hits on an enemy's back are backstabs (+75%),
 //             and a jump can cancel any dagger attack.
 
@@ -25,13 +26,15 @@ export const MOVESETS = {
   scythe: {
     trait: { clashPow: 1 },
     combo: [
-      // low reap: from behind, under, and up in front — drags whatever it catches toward you
-      { id: 'r1', dur: 540, a0: 210, a1: 340, dmg: 30, lunge: 3, from: 2.9, to: .1, kb: 5, stop: 60, shake: 3, blade: 46, pull: true },
-      // overhead crescent: over the head, through the front and down behind you
-      { id: 'r2', dur: 660, a0: 250, a1: 430, dmg: 48, lunge: 5, from: -2.6, to: 2.5, kb: 12, stop: 105, shake: 9, blade: 50, heavy: true },
+      // reaping swing: from behind, under, and up in front — cuts behind you too and drags enemies in
+      { id: 'r1', dur: 360, a0: 130, a1: 230, dmg: 26, lunge: 4,   from: 2.9, to: .1,  kb: 5,  stop: 55,  shake: 3, blade: 46, pull: true },
+      // stab: drive the blade point straight through
+      { id: 'r2', dur: 340, a0: 120, a1: 200, dmg: 30, lunge: 6,   from: .3,  to: .05, thrust: 15, kb: 6, stop: 60, shake: 4, blade: 48 },
+      // finisher: a full spinning slash that hits everything around you
+      { id: 'r3', dur: 560, a0: 170, a1: 400, dmg: 52, lunge: 3,   from: -1.57, to: 4.71, kb: 12, stop: 110, shake: 9, blade: 50, heavy: true },
     ],
-    crouch: { id: 'crouch', dur: 440, a0: 150, a1: 280, dmg: 24, lunge: 1, from: 3.0, to: .2, kb: 4, stop: 50, shake: 3, blade: 46, pull: true },
-    air:    { id: 'air', dur: 470, a0: 70, a1: 350, dmg: 28, lunge: 0, from: -1.57, to: 4.71, kb: 6, stop: 50, shake: 3, blade: 46, pogo: true },
+    crouch: { id: 'crouch', dur: 380, a0: 130, a1: 240, dmg: 22, lunge: 1, from: 3.0, to: .2, kb: 4, stop: 50, shake: 3, blade: 46, pull: true },
+    air:    { id: 'air', dur: 420, a0: 60, a1: 310, dmg: 26, lunge: 0, from: -1.57, to: 4.71, kb: 6, stop: 50, shake: 3, blade: 46, pogo: true },
     plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 46, from: 1.57, to: 1.57 },
   },
   daggers: {

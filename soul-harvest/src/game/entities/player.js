@@ -81,7 +81,7 @@ export const player = {
     if (this.mp < this.maxMp) { this.mp = Math.min(this.maxMp, this.mp + dt * .006); updateMP(); }   // 6 MP / second
     if (this.coyote > 0) this.coyote -= dt;
     if (this.jumpBuf > 0) this.jumpBuf -= dt;
-    if (this.buffer > 0) this.buffer -= dt;
+    if (this.buffer > 0) { this.buffer -= dt; if (this.buffer <= 0) this.queued = 0; }
     this.clock += dt;
     if (this.flip > 0) this.flip = Math.max(0, this.flip - dt / 380);
     if (this.shock) { this.shock.life -= dt; if (this.shock.life <= 0) this.shock = null; }
@@ -94,7 +94,8 @@ export const player = {
     const ok = !(this.stunT > 0);
     const left = ok && held.left, right = ok && held.right, down = ok && held.down, jumpHeld = ok && held.jump;
     if (taps.jump) this.jumpBuf = 130;
-    if (taps.attack) this.buffer = 240;
+    // a press during a swing is held until the next hit can chain, so slow weapons don't drop the combo
+    if (taps.attack) { const a = this.atk; if (a && this.buffer > 0) this.queued = 1; this.buffer = a && !this.plunging ? Math.max(240, a.def.a1 + 25 - a.t + 160) : 240; }
     const dashTap = taps.dash, downTap = taps.down;
     clearTaps();
 
@@ -235,6 +236,7 @@ export const player = {
     else { const n = S.ATK.combo.length; def = S.ATK.combo[this.comboStep % n]; this.comboStep = (this.comboStep + 1) % n; this.combo = this.comboStep === 0 ? n : this.comboStep; }
     this.comboT = def.dur + 380;
     this.atk = { def, t: 0, hit: new Set(), lunged: false, prev: {} };
+    if (this.queued) { this.queued = 0; this.buffer = def.a1 + 25 + 160; }   // one extra fast press carries to the next hit
   },
 
   plungeLand() {
