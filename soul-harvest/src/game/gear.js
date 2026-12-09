@@ -25,11 +25,11 @@ export const SLOTS = [
 // stats: hp (max HP), dmg (flat melee), dmgMult, speed (fraction), spell (spell power), dashCD (ms, negative = faster)
 export const ITEMS = {
   weapon: [
-    { id: 'rusty_sword', name: 'Rusty Sword', type: 'sword', blade: '#a89a86', guard: '#5a4a30', ribbons: ['#e8c890', '#c8642a', '#f4efe6'], trail: ['#e8c890', '#fff6e0'], stats: { dmgMult: .9 } },
-    { id: 'knight_sword', name: 'Knight Sword', type: 'sword', blade: '#d8d4cc', guard: '#7a5a22', ribbons: ['#f2c230', '#e8433a', '#f4efe6'], trail: ['#ffd27a', '#fffaf0'], stats: { dmgMult: 1 } },
-    { id: 'crimson_blade', name: 'Crimson Blade', type: 'sword', blade: '#ff5a6a', guard: '#c8a040', glow: '#ff2244', ribbons: ['#e8433a', '#f2c230', '#ffe0e4'], trail: ['#ff4466', '#ffe0e4'], stats: { dmgMult: 1.25 } },
-    { id: 'reaper_scythe', name: 'Reaper Scythe', type: 'scythe', blade: '#c8ccd8', guard: '#3a2a1a', ribbons: ['#2fb8c9', '#8a52d6', '#e8fdff'], trail: ['#7fe9ff', '#e8fdff'], stats: { dmgMult: 1 } },
-    { id: 'twin_daggers', name: 'Twin Daggers', type: 'daggers', blade: '#cfd6e0', guard: '#6a3a6a', ribbons: ['#8a52d6', '#2fb8c9', '#f6eaff'], trail: ['#cc88ff', '#f6eaff'], stats: { dmgMult: 1, speed: .08 } },
+    { id: 'rusty_sword', name: 'Rusty Sword', type: 'sword', blade: '#a89a86', guard: '#5a4a30', trail: ['#e8c890', '#fff6e0'], stats: { dmgMult: .9 } },
+    { id: 'knight_sword', name: 'Knight Sword', type: 'sword', blade: '#d8d4cc', guard: '#7a5a22', trail: ['#ffd27a', '#fffaf0'], stats: { dmgMult: 1 } },
+    { id: 'crimson_blade', name: 'Crimson Blade', type: 'sword', blade: '#ff5a6a', guard: '#c8a040', glow: '#ff2244', trail: ['#ff4466', '#ffe0e4'], stats: { dmgMult: 1.25 } },
+    { id: 'reaper_scythe', name: 'Reaper Scythe', type: 'scythe', blade: '#c8ccd8', guard: '#3a2a1a', trail: ['#7fe9ff', '#e8fdff'], stats: { dmgMult: 1 } },
+    { id: 'twin_daggers', name: 'Twin Daggers', type: 'daggers', blade: '#cfd6e0', guard: '#6a3a6a', trail: ['#cc88ff', '#f6eaff'], stats: { dmgMult: 1, speed: .08 } },
   ],
   head: [
     { id: 'wanderer_hood', name: 'Wanderer Hood', kind: 'hood', color: '#140820', stats: {} },
