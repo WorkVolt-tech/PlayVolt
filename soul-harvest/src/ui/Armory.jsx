@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ACTIONS, DEFAULT_BINDS, keyLabel, rebind } from '../game/controls.js';
-import { ITEMS, SLOTS, SKIN_TONES, HAIR_COLORS, EYE_COLORS, HAIR_STYLES, resolveLoadout, statText } from '../game/gear.js';
+import { ITEMS, SLOTS, SKIN_TONES, HAIR_COLORS, EYE_COLORS, HAIR_STYLES, BODIES, resolveLoadout, statText } from '../game/gear.js';
 import { drawHero } from '../game/hero.js';
 
 // Large animated preview of the knight wearing the current loadout.
@@ -64,6 +64,14 @@ function GearTab({ loadout, onChange }) {
           </div>
           <div className="armory-right">
             <h3>Appearance</h3>
+            <div className="arm-row">
+              <span className="arm-label">Body</span>
+              <div className="chips">
+                {BODIES.map(b => (
+                  <button key={b.id} className={'chip' + ((loadout.look.body || 'male') === b.id ? ' on' : '')} onClick={() => setLook('body', b.id)}>{b.name}</button>
+                ))}
+              </div>
+            </div>
             <Swatches label="Skin" colors={SKIN_TONES} value={loadout.look.skin} onPick={v => setLook('skin', v)} />
             <div className="arm-row">
               <span className="arm-label">Hair</span>

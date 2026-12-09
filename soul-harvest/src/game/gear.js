@@ -4,6 +4,7 @@
 export const SKIN_TONES = ['#f1d0b5', '#e0ac8a', '#c09070', '#a4704c', '#7a4a30', '#4e2f1f'];
 export const HAIR_COLORS = ['#1a120e', '#4a2a18', '#8a5a2a', '#d8b060', '#e8e4dc', '#8d394b', '#3a3a7a', '#2a6a4a'];
 export const EYE_COLORS = ['#ff3333', '#ffaa22', '#55aaff', '#55ee88', '#cc66ff', '#f4f4f4'];
+export const BODIES = [{ id: 'male', name: 'Male' }, { id: 'female', name: 'Female' }];
 export const HAIR_STYLES = [
   { id: 'none', name: 'Shaved' },
   { id: 'short', name: 'Short' },
@@ -63,7 +64,7 @@ export const ITEMS = {
 };
 
 export const DEFAULT_LOADOUT = {
-  look: { skin: '#c09070', hairStyle: 'short', hairColor: '#1a120e', eyes: '#ff3333' },
+  look: { body: 'male', skin: '#c09070', hairStyle: 'short', hairColor: '#1a120e', eyes: '#ff3333' },
   gear: { weapon: 'knight_sword', head: 'wanderer_hood', chest: 'leather_tunic', cloak: 'tattered_cape', hands: 'cloth_wraps', feet: 'old_boots' },
 };
 
@@ -95,8 +96,8 @@ export function statText(it) {
   if (s.speed) out.push((s.speed > 0 ? '+' : '') + Math.round(s.speed * 100) + '% speed');
   if (s.spell) out.push('+' + s.spell + ' spell');
   if (s.dashCD) out.push('faster dash');
-  if (it.type === 'scythe') out.push('slow, wide reach');
-  if (it.type === 'daggers') out.push('fast, short reach');
+  if (it.type === 'scythe') out.push('slow arcs, cuts behind you');
+  if (it.type === 'daggers') out.push('fast stabs, backstabs');
   return out.join(' · ') || 'no bonus';
 }
 

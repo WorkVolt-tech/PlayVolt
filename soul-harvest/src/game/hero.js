@@ -184,10 +184,25 @@ function headGear(ctx, head, wraith) {
   }
 }
 
+// Body build, set per draw from look.body. Male: broad shoulders tapering to the waist.
+// Female: narrower shoulders, a chest curve, a defined waist and wider hips.
+let FEMALE = false;
 function torsoPath(ctx) {
-  ctx.beginPath(); ctx.moveTo(-7.5, -14); ctx.lineTo(6.6, -14);
-  ctx.quadraticCurveTo(9.4, -7, 6.6, 1); ctx.lineTo(6.8, 10); ctx.lineTo(-6.6, 10); ctx.lineTo(-6.4, 1);
-  ctx.quadraticCurveTo(-8.6, -6, -7.5, -14); ctx.closePath();
+  ctx.beginPath();
+  if (FEMALE) {
+    ctx.moveTo(-5.8, -14); ctx.lineTo(4.8, -14);
+    ctx.quadraticCurveTo(6.4, -12, 7, -9);                     // shoulder into the chest
+    ctx.quadraticCurveTo(9.2, -5.2, 6, -3);                    // bust
+    ctx.quadraticCurveTo(4.3, -1, 4.6, 2.2);                   // narrow waist
+    ctx.quadraticCurveTo(8.4, 5.6, 7.9, 10);                   // hip
+    ctx.lineTo(-7.7, 10); ctx.quadraticCurveTo(-8.2, 5.4, -4.8, 2.2);
+    ctx.quadraticCurveTo(-4.4, -2, -5.9, -7); ctx.quadraticCurveTo(-6.5, -11.5, -5.8, -14);
+  } else {
+    ctx.moveTo(-8.8, -14.4); ctx.lineTo(8, -14.4);             // broad, square shoulders
+    ctx.quadraticCurveTo(10.6, -7, 6.6, 1); ctx.lineTo(6.6, 10); ctx.lineTo(-6.4, 10); ctx.lineTo(-6.2, 1);
+    ctx.quadraticCurveTo(-9.8, -6, -8.8, -14.4);
+  }
+  ctx.closePath();
 }
 
 function torso(ctx, chest, breath) {
@@ -239,7 +254,7 @@ function torso(ctx, chest, breath) {
   ctx.fillStyle = beltCol; ctx.fillRect(-6.8, 6, 13.8, 2.4);                            // belt / sash
   ctx.fillStyle = k === 'robe' ? shade(chest.trim, .7) : '#c8a040'; ctx.fillRect(3.6, 5.7, 2.6, 3);   // buckle
   if (k === 'robe') { ctx.fillStyle = chest.trim; ctx.beginPath(); ctx.moveTo(-5, 8.4); ctx.lineTo(-6.4, 14); ctx.lineTo(-4.4, 14); ctx.closePath(); ctx.fill(); }   // sash tail
-  pauldron(ctx, chest, -4.5, -12.5, .8);                                                 // far shoulder
+  pauldron(ctx, chest, FEMALE ? -3.4 : -5, -12.5, FEMALE ? .7 : .8);                                                 // far shoulder
 }
 
 // Shoulder protection by armour type: layered plate lames, mail-with-leather cap, leather pad, cloth.
@@ -268,13 +283,17 @@ function pauldron(ctx, chest, x, y, f) {
 function face(ctx, look, t, headY, brim) {
   ctx.save(); ctx.translate(0, headY);
   ctx.fillStyle = shade(look.skin, .78); ctx.fillRect(-1.6, -15.5, 4.2, 3.5);                         // neck
-  ctx.fillStyle = look.skin; ctx.beginPath(); ctx.ellipse(.6, -20.6, 5.5, 6.1, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = look.skin; ctx.beginPath(); ctx.ellipse(.6, -20.6, FEMALE ? 5.2 : 5.5, FEMALE ? 5.9 : 6.1, 0, 0, Math.PI * 2); ctx.fill();
   if (brim) { ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(3, -23.4, 5.2, 2.6, 0, 0, Math.PI * 2); ctx.fill(); }   // brim shadow
   const blink = (t % 230) < 7;
   ctx.save(); ctx.fillStyle = look.eyes; ctx.globalAlpha *= .35; ctx.fillRect(1.6, -22.2, 5.4, 2.6); ctx.globalAlpha /= .35;   // soft eye glow without shadowBlur
   if (blink) { ctx.fillRect(2.2, -20.9, 1.3, .45); ctx.fillRect(4.6, -20.9, 1.5, .45); }
   else { ctx.fillRect(2.2, -21.6, 1.3, 1.4); ctx.fillRect(4.6, -21.6, 1.5, 1.5); }
   ctx.restore();
+  if (FEMALE && !blink) {                                     // lashes flick out at the outer corners
+    ctx.strokeStyle = 'rgba(20,12,10,.85)'; ctx.lineWidth = .5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(6.1, -21.7); ctx.lineTo(7.1, -22.6); ctx.moveTo(2.2, -21.7); ctx.lineTo(1.5, -22.5); ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -350,6 +369,7 @@ function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
 // kit: resolved loadout { look, gear }
 export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const { look, gear } = kit, W = p.wraith;
+  FEMALE = look.body === 'female';
   const w = gear.weapon, chest = gear.chest, cloak = gear.cloak, head = gear.head;
   ctx.save();
   ctx.globalAlpha = W ? (.5 + Math.sin(p.animT * .4) * .3) : 1;
@@ -418,8 +438,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     }
   });
 
-  leg(ctx, [-2, 8 - LIFT + cr * 11.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, 4.2);
-  leg(ctx, [2, 8 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, 4.5);
+  leg(ctx, [FEMALE ? -2.6 : -2, 8 - LIFT + cr * 11.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.9 : 4.2);
+  leg(ctx, [FEMALE ? 2.6 : 2, 8 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 4.1 : 4.5);
 
   ctx.save(); ctx.translate(0, upY - LIFT);
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
@@ -446,7 +466,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
   ctx.save(); ctx.translate(ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy); ctx.restore();
   armTo(ctx, [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5], [hx, hy], sleeve, glove, 3.8);
-  if (!W) pauldron(ctx, chest, 2.5, -12, 1);
+  if (!W) pauldron(ctx, chest, FEMALE ? 1.8 : 3, -12, 1);
   if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY); hairOverHood(ctx, look); });
   ctx.restore();
   ctx.restore();
