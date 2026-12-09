@@ -385,11 +385,19 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   // far arm swings opposite the near leg; holds the second dagger
   upper(() => {
     let a;
-    if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
+    const casting = p.castT > 0;
+    if (casting) a = -.25 + Math.sin(p.animT * .5) * .05;                      // casting: free hand thrust forward
+    else if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (p.atk) a = 2.3; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh = [-3.5, -11], hand = [sh[0] + Math.cos(a) * 8.6, sh[1] + Math.sin(a) * 8.6 + .5];
     const darkSleeve = W ? sleeve : shade(chest.body, .65);
     armTo(ctx, sh, hand, darkSleeve, W ? glove : shade(gear.hands.color, .7), 3.4);
+    if (casting) {                                                                   // spell light in the palm
+      const k = Math.min(1, p.castT / 320), r = 4 + (1 - k) * 5, col = p.castCol || '#ffffff';
+      const g = ctx.createRadialGradient(hand[0], hand[1], 0, hand[0], hand[1], r * 2.2);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(.3, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hand[0], hand[1], r * 2.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
     if (w.type === 'daggers') {
       const oa = ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
       ctx.strokeStyle = w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * 17, hand[1] + s * 17); ctx.stroke();
