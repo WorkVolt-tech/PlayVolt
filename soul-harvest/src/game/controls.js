@@ -20,7 +20,7 @@ export const ACTIONS = [
 
 export const DEFAULT_BINDS = {
   left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], jump: ['Space', 'KeyW'], down: ['KeyS', 'ArrowDown'],
-  attack: ['KeyJ', ''], dash: ['KeyK', 'ShiftLeft'],
+  attack: ['KeyJ', ''], dash: ['KeyK', ''],   // no Shift: pressing it 5 times opens Windows' Sticky Keys prompt, which steals focus
   skill1: ['Digit1', ''], skill2: ['Digit2', ''], skill3: ['Digit3', ''], skill4: ['Digit4', ''], skill5: ['Digit5', ''],
   hpPotion: ['KeyH', ''], mpPotion: ['KeyG', ''], armory: ['KeyI', ''], restart: ['KeyR', ''],
 };
@@ -44,6 +44,7 @@ export function loadBinds() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved) for (const a of ACTIONS) if (Array.isArray(saved[a.id])) b[a.id] = [saved[a.id][0] || '', saved[a.id][1] || ''];
+    if (saved && saved.dash && saved.dash[0] === 'KeyK' && saved.dash[1] === 'ShiftLeft') b.dash = ['KeyK', ''];   // old default had Shift
   } catch (e) { /* storage unavailable */ }
   return b;
 }

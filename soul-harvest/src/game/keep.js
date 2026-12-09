@@ -1390,7 +1390,14 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
     acts.forEach(press);
   });
   document.addEventListener('keyup', e => { const acts = byCode[e.code]; if (acts) acts.forEach(release); });
-  window.addEventListener('blur', () => { for (const k in held) held[k] = false; });
+  // If the browser window loses keyboard focus (another app, a system pop-up such as Windows' Sticky Keys
+  // prompt, the address bar…), key presses stop reaching the game. Pause and say so instead of silently
+  // ignoring input; any click or key press on the page resumes.
+  let focusLost = false;
+  window.addEventListener('blur', () => { for (const k in held) held[k] = false; if (!player.dead) focusLost = true; });
+  window.addEventListener('focus', () => { focusLost = false; });
+  document.addEventListener('pointerdown', () => { if (focusLost) { focusLost = false; window.focus(); } });
+  document.addEventListener('keydown', () => { focusLost = false; }, true);
   function setBinds(b) { binds = b; byCode = codeMap(b); for (const k in held) held[k] = false; updateSkillBar(); updatePotions(); }
 
   // Skills panel in the Armory
@@ -1439,10 +1446,16 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
     const w0 = performance.now();
     if (showFps) { if (!perf.t0) perf.t0 = ts; perf.frames++; if (ts - perf.t0 >= 1000) { perf.fps = perf.frames; perf.worstShown = perf.worst; perf.frames = 0; perf.worst = 0; perf.t0 = ts; } }
     const dt = Math.min(ts - last, 50); last = ts;
-    if (!gamePaused && !armoryOpen) { if (hitStop > 0) hitStop -= dt; else if (clash && !clash.result) updateClash(dt); else { if (clash) updateClash(dt); game.update(dt); } }
+    if (!gamePaused && !armoryOpen && !focusLost) { if (hitStop > 0) hitStop -= dt; else if (clash && !clash.result) updateClash(dt); else { if (clash) updateClash(dt); game.update(dt); } }
     updateCam();
     game.draw();
     drawClash();
+    if (focusLost && !armoryOpen) {
+      ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, VW, VH);
+      ctx.textAlign = 'center'; ctx.fillStyle = '#e8c870'; ctx.font = 'bold 20px "Cinzel",serif'; ctx.fillText('PAUSED', VW / 2, VH / 2 - 8);
+      ctx.fillStyle = '#c8b0d8'; ctx.font = '12px "Cinzel",serif'; ctx.fillText('The game lost keyboard focus — click here to continue', VW / 2, VH / 2 + 16);
+      ctx.restore();
+    }
     if (showFps) {
       const work = performance.now() - w0; perf.work = perf.work * .9 + work * .1; perf.worst = Math.max(perf.worst, work);
       ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(VW - 178, VH - 34, 172, 28);
