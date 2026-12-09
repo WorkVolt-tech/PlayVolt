@@ -1432,12 +1432,25 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
 
   // ── game loop (driven by the Phaser scene) ────────
   let last = 0;
+  // Add ?fps to the page address to show frame rate and how long each frame takes to compute + draw.
+  const showFps = /[?&]fps\b/.test(location.search);
+  const perf = { frames: 0, acc: 0, fps: 0, work: 0, worst: 0, worstShown: 0, t0: 0 };
   function step(ts) {
+    const w0 = performance.now();
+    if (showFps) { if (!perf.t0) perf.t0 = ts; perf.frames++; if (ts - perf.t0 >= 1000) { perf.fps = perf.frames; perf.worstShown = perf.worst; perf.frames = 0; perf.worst = 0; perf.t0 = ts; } }
     const dt = Math.min(ts - last, 50); last = ts;
     if (!gamePaused && !armoryOpen) { if (hitStop > 0) hitStop -= dt; else if (clash && !clash.result) updateClash(dt); else { if (clash) updateClash(dt); game.update(dt); } }
     updateCam();
     game.draw();
     drawClash();
+    if (showFps) {
+      const work = performance.now() - w0; perf.work = perf.work * .9 + work * .1; perf.worst = Math.max(perf.worst, work);
+      ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(VW - 178, VH - 34, 172, 28);
+      ctx.fillStyle = perf.fps < 50 ? '#ff6666' : '#88ff99'; ctx.font = '11px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText(perf.fps + ' fps  work ' + perf.work.toFixed(1) + 'ms', VW - 172, VH - 31);
+      ctx.fillText('worst ' + perf.worstShown.toFixed(1) + 'ms  foes ' + game.enemies.filter(e => !e.dead).length, VW - 172, VH - 18);
+      ctx.restore();
+    }
   }
 
   function applyLoadout(l) {
