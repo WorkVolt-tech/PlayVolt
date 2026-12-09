@@ -12,27 +12,65 @@ function shade(hex, f) {
   return 'rgb(' + c(16) + ',' + c(8) + ',' + c(0) + ')';
 }
 
+// Layered cardstock: a narrow cut edge, matte faces and deterministic ink fibres.
+// No per-frame allocations of image textures; preserves the original equipment palette.
+function paperFill(ctx, edge = '#18121e', width = .65) {
+  ctx.fill(); ctx.save(); ctx.lineJoin = 'round'; ctx.strokeStyle = edge; ctx.lineWidth = width; ctx.stroke(); ctx.restore();
+}
+function paperSegment(ctx, a, b, widthA, widthB, color) {
+  const dx = b[0]-a[0], dy = b[1]-a[1], len = Math.hypot(dx,dy);
+  if (len < .05) return;
+  const wa=widthA/2, wb=widthB/2;
+  ctx.save(); ctx.translate(a[0],a[1]); ctx.rotate(Math.atan2(dy,dx));
+  ctx.fillStyle='rgba(10,6,14,.4)'; ctx.beginPath();
+  ctx.moveTo(-.2,-wa+.7); ctx.lineTo(len+.8,-wb+.7); ctx.lineTo(len+.8,wb+.8); ctx.lineTo(-.2,wa+.8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=color; ctx.beginPath();
+  ctx.moveTo(-.9,-wa*.65); ctx.lineTo(.5,-wa); ctx.lineTo(len-.5,-wb); ctx.lineTo(len+.8,-wb*.6);
+  ctx.lineTo(len+.8,wb*.65); ctx.lineTo(len-.5,wb); ctx.lineTo(.5,wa); ctx.lineTo(-.9,wa*.65); ctx.closePath(); paperFill(ctx);
+  ctx.strokeStyle='rgba(249,221,174,.24)'; ctx.lineWidth=.45; ctx.beginPath(); ctx.moveTo(.5,-wa+.55); ctx.lineTo(len-.5,-wb+.55); ctx.stroke();
+  ctx.strokeStyle='rgba(13,9,17,.18)'; ctx.lineWidth=.35; ctx.beginPath(); ctx.moveTo(len*.22,.3); ctx.lineTo(len*.58,.5); ctx.stroke();
+  ctx.restore();
+}
+function paperJoint(ctx, x, y, r, color) {
+  ctx.save(); ctx.fillStyle=color; ctx.beginPath(); ctx.ellipse(x,y,r,r*.87,0,0,Math.PI*2); paperFill(ctx);
+  ctx.strokeStyle='rgba(249,221,174,.24)'; ctx.lineWidth=.45; ctx.beginPath(); ctx.arc(x,y,r*.65,Math.PI*1.05,Math.PI*1.6); ctx.stroke(); ctx.restore();
+}
+function easePose(t) { t=Math.max(0,Math.min(1,t)); return t*t*(3-2*t); }
+// Pose offsets are visual only; blade and off-hand contact positions remain engine-authored.
+function paperPose(p) {
+  const a=p.atk;
+  if (p.plunging) return {x:0,tilt:.08,stance:0,load:0,strike:0};
+  if (p.dashing) return {x:1.5,tilt:.18,stance:0,load:0,strike:0};
+  if (!a) return {x:0,tilt:0,stance:0,load:0,strike:0};
+  const d=a.def, t=a.t, heavy=d.heavy?1.25:1;
+  const load=t<d.a0?easePose(t/Math.max(1,d.a0)):0;
+  const active=t>=d.a0&&t<=d.a1;
+  const impact=active?easePose((t-d.a0)/Math.max(1,(d.a1-d.a0)*.5)):t>d.a1?1-easePose((t-d.a1)/Math.max(1,d.dur-d.a1)):0;
+  const release=active?1-easePose((t-d.a0)/Math.max(1,(d.a1-d.a0)*.42)):0;
+  const wind=load+release;
+  return {x:(-1.8*wind+2.4*impact)*heavy,tilt:(-.16*wind+.23*impact)*heavy,stance:impact*heavy,load:wind,strike:impact};
+}
 function lerp2(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
 
 // Two-segment leg: hip -> knee -> foot, knee always bends forward; footwear drawn by kind.
 function leg(ctx, hip, foot, pants, feet, f, w) {
   const SEG = 9.3, dx = foot[0] - hip[0], dy = foot[1] - hip[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
   const mx = hip[0] + dx / 2, my = hip[1] + dy / 2, h = Math.sqrt(SEG * SEG - (d / 2) * (d / 2));
-  let px = -dy / (d || 1), py = dx / (d || 1); if (px < 0) { px = -px; py = -py; }
+  const n=Math.hypot(dx,dy)||1;
+  let px = -dy / n, py = dx / n; if (px < 0) { px = -px; py = -py; }
   const knee = [mx + px * h, my + py * h];
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.lineWidth = w; ctx.strokeStyle = pants;
-  ctx.beginPath(); ctx.moveTo(hip[0], hip[1]); ctx.lineTo(knee[0], knee[1]); ctx.lineTo(foot[0], foot[1]); ctx.stroke();
+  paperSegment(ctx,hip,knee,w+1,w,pants);
+  paperSegment(ctx,knee,foot,w,w*.82,pants);
+  paperJoint(ctx,knee[0],knee[1],w*.44,pants);
   if (!feet) return;
   const col = shade(feet.color, f), dark = shade(feet.color, f * .6), lite = shade(feet.color, f * 1.45);
   const top = lerp2(knee, foot, feet.kind === 'greaves' ? .05 : feet.kind === 'swift' ? .2 : .4);
   // shaft along the shin
-  ctx.lineCap = 'butt'; ctx.strokeStyle = col; ctx.lineWidth = w + .6;
-  ctx.beginPath(); ctx.moveTo(top[0], top[1]); ctx.lineTo(foot[0], foot[1] - .8); ctx.stroke();
+  paperSegment(ctx,top,[foot[0],foot[1]-.8],w+.9,w+.3,col);
   // foot: heel, instep and toe with a darker sole
   const fx = foot[0], fy = foot[1] + .8, toe = feet.kind === 'swift' ? 5.6 : 4.8;
   ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(fx - 2.4, fy - 3.4); ctx.lineTo(fx + 1.2, fy - 3.4);
-  ctx.quadraticCurveTo(fx + toe, fy - 2.6, fx + toe, fy - .4); ctx.lineTo(fx - 2.6, fy - .4); ctx.closePath(); ctx.fill();
+  ctx.quadraticCurveTo(fx + toe, fy - 2.6, fx + toe, fy - .4); ctx.lineTo(fx - 2.6, fy - .4); ctx.closePath(); paperFill(ctx);
   ctx.fillStyle = dark; ctx.fillRect(fx - 2.6, fy - .9, toe + 2.6, 1);
   if (feet.kind === 'leather') {
     ctx.strokeStyle = dark; ctx.lineWidth = .7;                                    // turned-down top + lacing
@@ -228,8 +266,13 @@ function torso(ctx, chest, breath) {
   ctx.translate(0, 10); ctx.scale(1 + breath * .025, 1 + breath * .03); ctx.translate(0, -10);   // chest swells on the in-breath
   const g = ctx.createLinearGradient(7, -12, -7, 8);
   g.addColorStop(0, chest.light); g.addColorStop(.5, chest.body); g.addColorStop(1, shade(chest.body, .6));
-  torsoPath(ctx); ctx.fillStyle = g; ctx.fill();
+  torsoPath(ctx); ctx.fillStyle = chest.body; paperFill(ctx);
   ctx.clip();
+  // Separate inset paper panel rather than a glossy 3-D gradient.
+  ctx.fillStyle=chest.light; ctx.beginPath(); ctx.moveTo(-8,-14); ctx.lineTo(6,-14); ctx.lineTo(2,-5); ctx.lineTo(-4,8); ctx.lineTo(-8,5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='rgba(13,8,20,.18)'; ctx.beginPath(); ctx.moveTo(5,-14); ctx.lineTo(10,-14); ctx.lineTo(9,11); ctx.lineTo(4,11); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(243,219,179,.18)'; ctx.lineWidth=.35;
+  for(let i=0;i<12;i++){const x=-6+(i*7%13),y=-12+(i*11%20);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+.9,y+.25);ctx.stroke();}
   if (k === 'mail') {
     ctx.strokeStyle = 'rgba(15,16,22,.45)'; ctx.lineWidth = .45;
     for (let y = -13; y < 10; y += 1.5) for (let x = -8 + (Math.round(y / 1.5) % 2) * .8; x < 9; x += 1.6) { ctx.beginPath(); ctx.arc(x, y, .6, 0, Math.PI); ctx.stroke(); }
@@ -283,7 +326,7 @@ function pauldron(ctx, chest, x, y, f) {
 function face(ctx, look, t, headY, brim) {
   ctx.save(); ctx.translate(0, headY);
   ctx.fillStyle = shade(look.skin, .78); ctx.fillRect(-1.6, -15.5, 4.2, 3.5);                         // neck
-  ctx.fillStyle = look.skin; ctx.beginPath(); ctx.ellipse(.6, -20.6, FEMALE ? 5.2 : 5.5, FEMALE ? 5.9 : 6.1, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = look.skin; ctx.beginPath(); ctx.ellipse(.6, -20.6, FEMALE ? 5.2 : 5.5, FEMALE ? 5.9 : 6.1, 0, 0, Math.PI * 2); paperFill(ctx,'rgba(34,18,22,.75)',.55);
   if (brim) { ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(3, -23.4, 5.2, 2.6, 0, 0, Math.PI * 2); ctx.fill(); }   // brim shadow
   const blink = (t % 230) < 7;
   ctx.save(); ctx.fillStyle = look.eyes; ctx.globalAlpha *= .35; ctx.fillRect(1.6, -22.2, 5.4, 2.6); ctx.globalAlpha /= .35;   // soft eye glow without shadowBlur
@@ -298,13 +341,14 @@ function face(ctx, look, t, headY, brim) {
 }
 
 // Two-segment arm; elbow bends to the side that keeps it below / behind the hand.
-function armTo(ctx, sh, hand, sleeve, glove, w) {
+function armTo(ctx, sh, hand, sleeve, glove, w, bend = 1) {
   const SEG = 5.2, dx = hand[0] - sh[0], dy = hand[1] - sh[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
   const h = Math.sqrt(SEG * SEG - (d / 2) * (d / 2)), n = Math.hypot(dx, dy) || 1;
-  const elbow = [sh[0] + dx / 2 - dy / n * h, sh[1] + dy / 2 + dx / n * h];
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = sleeve; ctx.lineWidth = w;
-  ctx.beginPath(); ctx.moveTo(sh[0], sh[1]); ctx.lineTo(elbow[0], elbow[1]); ctx.lineTo(hand[0], hand[1]); ctx.stroke();
-  ctx.fillStyle = glove; ctx.beginPath(); ctx.arc(hand[0], hand[1], 2.3, 0, Math.PI * 2); ctx.fill();
+  const elbow = [sh[0] + dx / 2 - dy / n * h*bend, sh[1] + dy / 2 + dx / n * h*bend];
+  paperSegment(ctx,sh,elbow,w+1,w,sleeve);
+  paperJoint(ctx,elbow[0],elbow[1],w*.49,sleeve);
+  paperSegment(ctx,elbow,hand,w,w*.78,sleeve);
+  paperJoint(ctx,hand[0],hand[1],2.3,glove);
 }
 
 function weapon(ctx, w, ang, len, live, heavy) {
@@ -321,7 +365,7 @@ function weapon(ctx, w, ang, len, live, heavy) {
     ctx.beginPath(); ctx.moveTo(tx, ty);
     ctx.quadraticCurveTo(tx + Math.cos(back) * 18 + c * 6, ty + Math.sin(back) * 18 + s * 6, tx + Math.cos(back) * 24 - c * 14, ty + Math.sin(back) * 24 - s * 14);
     ctx.quadraticCurveTo(tx + Math.cos(back) * 12 + c * 1, ty + Math.sin(back) * 12 + s * 1, tx - c * 3, ty - s * 3);
-    ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.closePath(); paperFill(ctx,'#342739',.8); ctx.restore();
     return { hx, hy };
   }
   ctx.save();
@@ -329,8 +373,12 @@ function weapon(ctx, w, ang, len, live, heavy) {
     ctx.strokeStyle = w.glow || '#ffaa00'; ctx.globalAlpha *= live ? .35 : .22; ctx.lineWidth = live ? 9 : 6;
     ctx.beginPath(); ctx.moveTo(hx + c * 3, hy + s * 3); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke(); ctx.globalAlpha /= live ? .35 : .22;
   }
-  ctx.strokeStyle = live ? '#fff4e0' : w.blade; ctx.lineWidth = heavy ? 4 : w.type === 'daggers' ? 2.6 : 3;
-  ctx.beginPath(); ctx.moveTo(hx + c * 3, hy + s * 3); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke();
+  // Blade is a cut paper silhouette with a distinct folded bevel.
+  const bw=heavy?2.6:w.type==='daggers'?1.7:2.1;
+  ctx.translate(hx,hy); ctx.rotate(ang);
+  ctx.fillStyle=live?'#fff4e0':w.blade; ctx.beginPath();
+  ctx.moveTo(3,-bw); ctx.lineTo(len-5,-bw); ctx.lineTo(len,0); ctx.lineTo(len-5,bw); ctx.lineTo(3,bw); ctx.closePath(); paperFill(ctx,'#302638',.65);
+  ctx.fillStyle='rgba(74,49,57,.28)'; ctx.beginPath(); ctx.moveTo(3,0); ctx.lineTo(len,0); ctx.lineTo(len-5,bw); ctx.lineTo(3,bw); ctx.closePath(); ctx.fill();
   ctx.restore();
   ctx.strokeStyle = w.guard; ctx.lineWidth = 3;
   const gw = w.type === 'daggers' ? 3 : 5;
@@ -356,10 +404,10 @@ function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
   const SHOULDER = piv;
   const rO = arm + len + 5, rI = rO - (d.heavy ? 28 : w.type === 'daggers' ? 12 : 18), ccw = ang < start;
   const [glow, core] = d.heavy && w.type === 'sword' && !w.glow ? ['#ff9a3a', '#fff1c9'] : w.trail;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = .6 * fade; ctx.fillStyle = glow;
+  ctx.save();
+  ctx.globalAlpha *= .7 * fade; ctx.fillStyle = glow;
   ctx.beginPath(); ctx.arc(SHOULDER.x, SHOULDER.y, rO, start, ang, ccw); ctx.arc(SHOULDER.x, SHOULDER.y, rI, ang, start, !ccw); ctx.closePath(); ctx.fill();
-  ctx.globalAlpha = .95 * fade; ctx.strokeStyle = core; ctx.lineWidth = 2.5;
+  ctx.globalAlpha = .9 * fade; ctx.strokeStyle = core; ctx.lineWidth = 1.5;
   const tail = Math.abs(ang - start) > 1 ? ang - (ccw ? -1 : 1) : start;
   ctx.beginPath(); ctx.arc(SHOULDER.x, SHOULDER.y, rO, tail, ang, ccw); ctx.stroke();
   ctx.restore();
@@ -380,6 +428,9 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   ctx.rotate(p.lean);
 
   const run = p.onGround && Math.abs(p.vx) > .8 && !p.atk, ph = p.runPhase;
+  const pose = paperPose(p);
+  const bodyTransform = () => { ctx.translate(pose.x,8); ctx.rotate(pose.tilt); ctx.translate(0,-8); };
+  const bodyPoint = (x,y) => [pose.x+x*Math.cos(pose.tilt)-(y-8)*Math.sin(pose.tilt),8+x*Math.sin(pose.tilt)+(y-8)*Math.cos(pose.tilt)];
   const idle = p.onGround && !run && !p.atk && !p.dashing;
   // breathing (idle) and stride bob (running) lift the upper body; legs stay planted
   const breath = idle ? (Math.sin(p.animT * .045) + 1) / 2 : run ? .4 : 0;
@@ -390,7 +441,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
   else if (!p.onGround) { f1 = [-6, 14]; f2 = [5, 12]; }
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
-  else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
+  else if (p.atk) { f1 = [-7-pose.load*2, 19]; f2 = [7+pose.stance*3, 19]; }
   else { f1 = [-4, 19]; f2 = [4, 19]; }
   if (cr > .01 && p.onGround && !run) { f1 = [f1[0] + (8 - f1[0]) * cr, 19]; f2 = [f2[0] + (-6.5 - f2[0]) * cr, 19]; }   // wide, low stance
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
@@ -404,13 +455,16 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
 
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
-    const drag = Math.min(14, Math.abs(p.vx) * 2.6 + (p.dashing ? 8 : 0));
+    bodyTransform();
+    const drag = Math.min(18, Math.abs(p.vx) * 2.6 + (p.dashing ? 8 : 0) + pose.strike*6);
     const capeY = 21 + LIFT - upY - Math.max(0, Math.min(10, p.vy)) * 1.3 + Math.sin(p.animT * .18) * 1.2 + (idle ? breath * .6 : 0);
     ctx.save(); if (cloak.alpha) ctx.globalAlpha *= cloak.alpha;
     ctx.fillStyle = W ? 'rgba(100,150,255,.35)' : cloak.color;
     ctx.beginPath(); ctx.moveTo(7, -15); ctx.lineTo(8, 14 + LIFT);
-    ctx.quadraticCurveTo(-2, 23, -13 - drag + Math.sin(p.animT * .2) * 2, capeY);
-    ctx.quadraticCurveTo(-19 - drag * .6, 2, -9, -15); ctx.closePath(); ctx.fill();
+    const tip=-13-drag+Math.sin(p.animT*.2)*2;
+    ctx.lineTo(0,22); ctx.lineTo(-5,20); ctx.lineTo(tip+4,capeY+1); ctx.lineTo(tip,capeY-2);
+    ctx.quadraticCurveTo(-19-drag*.6,2,-9,-15); ctx.closePath(); paperFill(ctx);
+    ctx.fillStyle='rgba(239,205,169,.12)'; ctx.beginPath();ctx.moveTo(-5,-14);ctx.lineTo(-3,7);ctx.lineTo(tip+4,capeY-1);ctx.lineTo(-12-drag*.5,4);ctx.closePath();ctx.fill();
     if (cloak.lining) { ctx.strokeStyle = cloak.lining; ctx.lineWidth = 1.2; ctx.stroke(); }
     ctx.restore();
   });
@@ -422,10 +476,10 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     if (casting) a = -.25 + Math.sin(p.animT * .5) * .05;                      // casting: free hand thrust forward
     else if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (offAng !== null) a = offAng;
-    else if (p.atk) a = 2.3; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
+    else if (p.atk) a = 2.3 - pose.load*.45 + pose.strike*.55; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh = [FAR_SHOULDER.x, FAR_SHOULDER.y], hand = [sh[0] + Math.cos(a) * FAR_ARM + offExt, sh[1] + Math.sin(a) * FAR_ARM + .5];
     const darkSleeve = W ? sleeve : shade(chest.body, .65);
-    armTo(ctx, sh, hand, darkSleeve, W ? glove : shade(gear.hands.color, .7), 3.4);
+    armTo(ctx, bodyPoint(sh[0],sh[1]), hand, darkSleeve, W ? glove : shade(gear.hands.color, .7), 3.4);
     if (casting) {                                                                   // spell light in the palm
       const k = Math.min(1, p.castT / 320), r = 4 + (1 - k) * 5, col = p.castCol || '#ffffff';
       const g = ctx.createRadialGradient(hand[0], hand[1], 0, hand[0], hand[1], r * 2.2);
@@ -438,10 +492,11 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     }
   });
 
-  leg(ctx, [FEMALE ? -2.6 : -2, 8 - LIFT + cr * 11.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.9 : 4.2);
-  leg(ctx, [FEMALE ? 2.6 : 2, 8 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 4.1 : 4.5);
+  leg(ctx, [pose.x*.6+(FEMALE ? -2.6 : -2), 8 - LIFT + cr * 11.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.9 : 4.2);
+  leg(ctx, [pose.x*.6+(FEMALE ? 2.6 : 2), 8 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 4.1 : 4.5);
 
   ctx.save(); ctx.translate(0, upY - LIFT);
+  ctx.save(); bodyTransform();
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
   headSpace(() => {
     if (!W) hairBack(ctx, look, head.kind);
@@ -454,6 +509,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     ctx.restore();
   });
 
+  ctx.restore(); // body transform ends; trails and weapon retain original gameplay coordinates
   if (!(p.atk && p.atk.def.off)) slashTrail(ctx, p, w, ang, len, SHOULDER, ARM, ext);
   if (offAng !== null) slashTrail(ctx, p, w, offAng, OFF_DAGGER, FAR_SHOULDER, FAR_ARM, offExt);
   if (p.plunging) {
@@ -465,9 +521,11 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const c = Math.cos(ang), sn = Math.sin(ang), hx = SHOULDER.x + c * ARM + ext, hy = SHOULDER.y + sn * ARM;
   const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
   ctx.save(); ctx.translate(ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy); ctx.restore();
-  armTo(ctx, [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5], [hx, hy], sleeve, glove, 3.8);
+  armTo(ctx, bodyPoint(SHOULDER.x - 1 + ext * .3,SHOULDER.y - 3.5), [hx, hy], sleeve, glove, 3.8);
+  ctx.save(); bodyTransform();
   if (!W) pauldron(ctx, chest, FEMALE ? 1.8 : 3, -12, 1);
   if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY); hairOverHood(ctx, look); });
+  ctx.restore();
   ctx.restore();
   ctx.restore();
 }
