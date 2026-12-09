@@ -144,10 +144,10 @@
     .sk, .potion { width:46px; height:46px; }
     .controller { display:flex; align-items:center; justify-content:space-between; width:100%; padding:10px 10px calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,#0a0008,#120010); border-top:1px solid #1e0814; user-select:none; -webkit-user-select:none; touch-action:none; }
     .cbtn { touch-action:none; -webkit-tap-highlight-color:transparent; font-family:'Cinzel',serif; color:#e8d5b7; border:1px solid #4a2a4a; background:radial-gradient(circle at 40% 35%,#2a1028,#14000f); }
-    .cbtn.down { filter:brightness(1.8); transform:scale(.94); }
+    .cbtn.pressed { filter:brightness(1.8); transform:scale(.94); }
     .dpad { position:relative; width:138px; height:138px; flex-shrink:0; }
     .dpad .cbtn { position:absolute; width:46px; height:46px; font-size:15px; border-radius:8px; }
-    .dpad .up { left:46px; top:0; } .dpad .down { left:46px; bottom:0; } .dpad .left { left:0; top:46px; } .dpad .right { right:0; top:46px; }
+    .dpad .d-up { left:46px; top:0; } .dpad .d-down { left:46px; bottom:0; } .dpad .d-left { left:0; top:46px; } .dpad .d-right { right:0; top:46px; }
     .dpad-hub { position:absolute; left:46px; top:46px; width:46px; height:46px; background:#14000f; border:1px solid #2a0a2a; }
     .mid { display:flex; flex-direction:column; gap:8px; align-items:center; }
     .mid { flex-shrink:1; min-width:0; }

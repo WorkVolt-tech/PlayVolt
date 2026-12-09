@@ -6,11 +6,11 @@ function Btn({ action, label, className, onPress, onRelease, children }) {
   const down = e => {
     e.preventDefault();
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ }
-    e.currentTarget.classList.add('down');
+    e.currentTarget.classList.add('pressed');
     if (navigator.vibrate) navigator.vibrate(6);
     onPress(action);
   };
-  const up = e => { e.currentTarget.classList.remove('down'); onRelease(action); };
+  const up = e => { e.currentTarget.classList.remove('pressed'); onRelease(action); };
   return (
     <button className={'cbtn ' + (className || '')} aria-label={label}
       onPointerDown={down} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onContextMenu={e => e.preventDefault()}>
@@ -24,10 +24,10 @@ export default function Controller({ onPress, onRelease }) {
   return (
     <div className="controller">
       <div className="dpad">
-        <Btn action="jump" label="Up / jump" className="up" {...p}>▲</Btn>
-        <Btn action="left" label="Left" className="left" {...p}>◀</Btn>
-        <Btn action="right" label="Right" className="right" {...p}>▶</Btn>
-        <Btn action="down" label="Down / crouch" className="down" {...p}>▼</Btn>
+        <Btn action="jump" label="Up / jump" className="d-up" {...p}>▲︎</Btn>
+        <Btn action="left" label="Left" className="d-left" {...p}>◀︎</Btn>
+        <Btn action="right" label="Right" className="d-right" {...p}>▶︎</Btn>
+        <Btn action="down" label="Down / crouch" className="d-down" {...p}>▼︎</Btn>
         <span className="dpad-hub" />
       </div>
       <div className="mid">
