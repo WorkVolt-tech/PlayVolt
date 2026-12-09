@@ -187,20 +187,23 @@ function headGear(ctx, head, wraith) {
 // Body build, set per draw from look.body. Male: broad shoulders tapering to the waist.
 // Female: narrower shoulders, a chest curve, a defined waist and wider hips.
 let FEMALE = false;
+// Side-on torso: about a chest's depth wide (not a front-on width), flat back, chest forward, tapering waist.
 function torsoPath(ctx) {
   ctx.beginPath();
   if (FEMALE) {
-    ctx.moveTo(-5.8, -14); ctx.lineTo(4.8, -14);
-    ctx.quadraticCurveTo(6.4, -12, 7, -9);                     // shoulder into the chest
-    ctx.quadraticCurveTo(9.2, -5.2, 6, -3);                    // bust
-    ctx.quadraticCurveTo(4.3, -1, 4.6, 2.2);                   // narrow waist
-    ctx.quadraticCurveTo(8.4, 5.6, 7.9, 10);                   // hip
-    ctx.lineTo(-7.7, 10); ctx.quadraticCurveTo(-8.2, 5.4, -4.8, 2.2);
-    ctx.quadraticCurveTo(-4.4, -2, -5.9, -7); ctx.quadraticCurveTo(-6.5, -11.5, -5.8, -14);
+    ctx.moveTo(-4.6, -14); ctx.lineTo(3.4, -14);
+    ctx.quadraticCurveTo(5, -12.6, 5.4, -10);                   // collar into the chest
+    ctx.quadraticCurveTo(7, -6.4, 4.6, -4);                     // bust
+    ctx.quadraticCurveTo(3.4, -1.8, 3.6, 1.6);                  // waist
+    ctx.quadraticCurveTo(5.4, 5, 5.2, 10);                      // hip
+    ctx.lineTo(-5.4, 10); ctx.quadraticCurveTo(-5.8, 5, -4.2, 1.6);
+    ctx.quadraticCurveTo(-3.6, -3, -4.8, -8); ctx.quadraticCurveTo(-5.2, -12, -4.6, -14);
   } else {
-    ctx.moveTo(-8.8, -14.4); ctx.lineTo(8, -14.4);             // broad, square shoulders
-    ctx.quadraticCurveTo(10.6, -7, 6.6, 1); ctx.lineTo(6.6, 10); ctx.lineTo(-6.4, 10); ctx.lineTo(-6.2, 1);
-    ctx.quadraticCurveTo(-9.8, -6, -8.8, -14.4);
+    ctx.moveTo(-5.2, -14.2); ctx.lineTo(4.4, -14.2);
+    ctx.quadraticCurveTo(6.8, -10, 5.6, -3.5);                  // chest
+    ctx.quadraticCurveTo(4.4, -.5, 4.6, 2);                     // waist
+    ctx.lineTo(4.8, 10); ctx.lineTo(-4.8, 10); ctx.lineTo(-4.4, 2);
+    ctx.quadraticCurveTo(-5.4, -5, -5.2, -14.2);                // straight back
   }
   ctx.closePath();
 }
@@ -210,17 +213,17 @@ function torso(ctx, chest, breath) {
   // below the belt: robe skirt, mail hem or plate tassets
   if (k === 'robe') {
     const g = ctx.createLinearGradient(0, 6, 0, 22); g.addColorStop(0, chest.body); g.addColorStop(1, shade(chest.body, .6));
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-7, 6); ctx.lineTo(7, 6); ctx.quadraticCurveTo(10, 14, 10.5, 22); ctx.lineTo(-10, 22); ctx.quadraticCurveTo(-9.5, 14, -7, 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-5, 6); ctx.lineTo(5, 6); ctx.quadraticCurveTo(7.4, 14, 8, 21); ctx.lineTo(-7.6, 21); ctx.quadraticCurveTo(-7, 14, -5, 6); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = shade(chest.body, .5); ctx.lineWidth = .7;
-    for (const x of [-4, 0, 4]) { ctx.beginPath(); ctx.moveTo(x, 9); ctx.quadraticCurveTo(x + 1, 15, x * 1.3, 22); ctx.stroke(); }
-    ctx.strokeStyle = chest.trim; ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(-10, 21.6); ctx.lineTo(10.5, 21.6); ctx.stroke();
+    for (const x of [-2.6, 0, 2.6]) { ctx.beginPath(); ctx.moveTo(x, 9); ctx.quadraticCurveTo(x + .8, 15, x * 1.4, 21); ctx.stroke(); }
+    ctx.strokeStyle = chest.trim; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(-7.6, 20.6); ctx.lineTo(8, 20.6); ctx.stroke();
   } else if (k === 'mail') {
-    ctx.fillStyle = shade(chest.body, .85); ctx.beginPath(); ctx.moveTo(-7, 8); ctx.lineTo(7, 8); ctx.lineTo(7.6, 14);
-    for (let x = 7.6; x > -7.6; x -= 1.9) ctx.lineTo(x - .95, 14 + ((x * 10 | 0) % 2 ? .9 : 0));
-    ctx.lineTo(-7.6, 14); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = shade(chest.body, .85); ctx.beginPath(); ctx.moveTo(-4.8, 8); ctx.lineTo(4.8, 8); ctx.lineTo(5.2, 11.6);
+    for (let x = 5.2; x > -5.2; x -= 1.7) ctx.lineTo(x - .85, 11.6 + ((x * 10 | 0) % 2 ? .7 : 0));
+    ctx.lineTo(-5.2, 11.6); ctx.closePath(); ctx.fill();
   } else if (k === 'plate') {
     for (let r = 0; r < 2; r++) {
-      ctx.fillStyle = shade(chest.light, 1 - r * .18); ctx.beginPath(); ctx.moveTo(-6.8, 8 + r * 2.6); ctx.lineTo(7.2, 8 + r * 2.6); ctx.lineTo(7.8, 11 + r * 2.6); ctx.lineTo(-7.2, 11 + r * 2.6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = shade(chest.light, 1 - r * .18); ctx.beginPath(); ctx.moveTo(-4.6 + r * .4, 8 + r * 2); ctx.lineTo(4.8, 8 + r * 2); ctx.lineTo(5.2, 10.2 + r * 2); ctx.lineTo(-4.2 + r * .4, 10.2 + r * 2); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = chest.trim; ctx.lineWidth = .6; ctx.stroke();
     }
   }
@@ -232,52 +235,51 @@ function torso(ctx, chest, breath) {
   ctx.clip();
   if (k === 'mail') {
     ctx.strokeStyle = 'rgba(15,16,22,.45)'; ctx.lineWidth = .45;
-    for (let y = -13; y < 10; y += 1.5) for (let x = -8 + (Math.round(y / 1.5) % 2) * .8; x < 9; x += 1.6) { ctx.beginPath(); ctx.arc(x, y, .6, 0, Math.PI); ctx.stroke(); }
-    ctx.fillStyle = chest.trim; ctx.fillRect(-8, -14, 16, 1.6);                         // leather collar
+    for (let y = -13; y < 10; y += 1.5) for (let x = -6 + (Math.round(y / 1.5) % 2) * .8; x < 7; x += 1.6) { ctx.beginPath(); ctx.arc(x, y, .6, 0, Math.PI); ctx.stroke(); }
+    ctx.fillStyle = chest.trim; ctx.fillRect(-5.4, -14.2, 10.4, 1.4);                      // leather collar
   } else if (k === 'plate') {
-    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.ellipse(4.6, -6, 1.4, 5, .15, 0, Math.PI * 2); ctx.fill();   // specular
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.ellipse(3.4, -7, 1, 4, .15, 0, Math.PI * 2); ctx.fill();   // specular
     ctx.strokeStyle = chest.trim; ctx.lineWidth = .8;
-    ctx.beginPath(); ctx.moveTo(-7, 3); ctx.quadraticCurveTo(0, 5.5, 7, 2.6); ctx.stroke();                                    // breastplate edge
-    ctx.beginPath(); ctx.moveTo(3, -13.5); ctx.quadraticCurveTo(6.6, -6, 4.4, 3); ctx.stroke();                                  // keel
-    ctx.fillStyle = shade(chest.light, 1.15); ctx.fillRect(-6, -14, 12, 2.2);                                                    // gorget
-    ctx.strokeStyle = chest.trim; ctx.lineWidth = .5; ctx.strokeRect(-6, -14, 12, 2.2);
+    ctx.beginPath(); ctx.moveTo(-5, 3); ctx.quadraticCurveTo(0, 4.6, 5, 2.2); ctx.stroke();                                    // breastplate edge
+    ctx.beginPath(); ctx.moveTo(2.4, -13.5); ctx.quadraticCurveTo(5.2, -7, 3.6, 2.4); ctx.stroke();                              // keel
+    ctx.fillStyle = shade(chest.light, 1.15); ctx.fillRect(-4.2, -14.2, 8.4, 1.8);                                                   // gorget
+    ctx.strokeStyle = chest.trim; ctx.lineWidth = .5; ctx.strokeRect(-4.2, -14.2, 8.4, 1.8);
   } else if (k === 'robe') {
-    ctx.strokeStyle = chest.trim; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(5.2, -14); ctx.quadraticCurveTo(6, -4, 3, 10); ctx.stroke();      // wrap edge
+    ctx.strokeStyle = chest.trim; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(3.6, -14); ctx.quadraticCurveTo(4.6, -4, 2.4, 10); ctx.stroke();      // wrap edge
     ctx.strokeStyle = shade(chest.body, .5); ctx.lineWidth = .6; ctx.beginPath(); ctx.moveTo(-2, -12); ctx.quadraticCurveTo(-3, -2, -1.5, 8); ctx.stroke();
   } else {
-    ctx.fillStyle = shade(chest.body, .6); ctx.beginPath(); ctx.moveTo(1.5, -14); ctx.lineTo(7, -14); ctx.lineTo(5, -9); ctx.closePath(); ctx.fill();   // V collar
+    ctx.fillStyle = shade(chest.body, .6); ctx.beginPath(); ctx.moveTo(1, -14.2); ctx.lineTo(4.6, -14.2); ctx.lineTo(3.6, -10); ctx.closePath(); ctx.fill();   // V collar
     ctx.strokeStyle = shade(chest.trim, .9); ctx.lineWidth = .5; ctx.setLineDash([.9, .9]);
-    ctx.beginPath(); ctx.moveTo(4.6, -12.5); ctx.quadraticCurveTo(6.4, -5, 4.4, 6); ctx.stroke(); ctx.setLineDash([]);                                // stitched seam
+    ctx.beginPath(); ctx.moveTo(3.4, -12.5); ctx.quadraticCurveTo(5, -5, 3.4, 6); ctx.stroke(); ctx.setLineDash([]);                                // stitched seam
   }
   ctx.restore();
   const beltCol = k === 'robe' ? chest.trim : k === 'plate' ? shade(chest.body, .55) : shade(chest.trim, .75);
-  ctx.fillStyle = beltCol; ctx.fillRect(-6.8, 6, 13.8, 2.4);                            // belt / sash
-  ctx.fillStyle = k === 'robe' ? shade(chest.trim, .7) : '#c8a040'; ctx.fillRect(3.6, 5.7, 2.6, 3);   // buckle
-  if (k === 'robe') { ctx.fillStyle = chest.trim; ctx.beginPath(); ctx.moveTo(-5, 8.4); ctx.lineTo(-6.4, 14); ctx.lineTo(-4.4, 14); ctx.closePath(); ctx.fill(); }   // sash tail
-  pauldron(ctx, chest, FEMALE ? -3.4 : -5, -12.5, FEMALE ? .7 : .8);                                                 // far shoulder
+  ctx.fillStyle = beltCol; ctx.fillRect(-4.8, 6.2, 9.8, 1.8);                             // belt / sash
+  ctx.fillStyle = k === 'robe' ? shade(chest.trim, .7) : '#c8a040'; ctx.fillRect(2.6, 5.9, 1.8, 2.4);   // buckle
+  if (k === 'robe') { ctx.fillStyle = chest.trim; ctx.beginPath(); ctx.moveTo(-3.6, 8); ctx.lineTo(-4.8, 13); ctx.lineTo(-3, 13); ctx.closePath(); ctx.fill(); }   // sash tail
+  pauldron(ctx, chest, FEMALE ? -2.6 : -3, -12.6, FEMALE ? .7 : .8);                                                 // far shoulder
 }
 
 // Shoulder protection by armour type: layered plate lames, mail-with-leather cap, leather pad, cloth.
+// Shoulder protection by armour type, kept close to the shoulder: plate cop + one lame, leather/mail cap, none for robes.
 function pauldron(ctx, chest, x, y, f) {
   const k = chest.kind;
   if (k === 'robe') return;
   if (k === 'plate') {
-    // two narrow lames under a rounded cop, like a real spaulder
-    for (let i = 2; i >= 1; i--) {
-      ctx.fillStyle = shade(chest.pauldron, f * (1 - i * .12));
-      ctx.beginPath(); ctx.ellipse(x - .4, y + 1.3 + i * 1.5, 4.4 - i * .5, 1.5, -.12, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = chest.trim; ctx.lineWidth = .45; ctx.beginPath(); ctx.ellipse(x - .4, y + 1.3 + i * 1.5, 4.4 - i * .5, 1.5, -.12, .1, Math.PI - .1); ctx.stroke();
-    }
-    const g = ctx.createRadialGradient(x + 1.2, y - 1.4, .3, x, y, 4.6);
-    g.addColorStop(0, shade(chest.pauldron, f * 1.8)); g.addColorStop(1, shade(chest.pauldron, f * .85));
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, 4.4, 3.2, -.12, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = chest.trim; ctx.lineWidth = .5; ctx.stroke();
+    ctx.fillStyle = shade(chest.pauldron, f * .85);
+    ctx.beginPath(); ctx.ellipse(x - .2, y + 2.4, 2.9, 1.1, -.15, 0, Math.PI * 2); ctx.fill();              // lame
+    ctx.strokeStyle = chest.trim; ctx.lineWidth = .4; ctx.stroke();
+    const g = ctx.createLinearGradient(x, y - 2, x, y + 2);
+    g.addColorStop(0, shade(chest.pauldron, f * 1.6)); g.addColorStop(1, shade(chest.pauldron, f * .9));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 3.2, y + 1.2); ctx.quadraticCurveTo(x - 2.6, y - 2.4, x + .6, y - 2.2);
+    ctx.quadraticCurveTo(x + 3.4, y - 1.8, x + 3.2, y + 1.4); ctx.closePath(); ctx.fill();                   // domed cop
+    ctx.strokeStyle = chest.trim; ctx.lineWidth = .45; ctx.stroke();
     return;
   }
-  const c = shade(chest.pauldron, f);
-  const g = ctx.createLinearGradient(x, y - 3, x, y + 3); g.addColorStop(0, shade(chest.pauldron, f * 1.4)); g.addColorStop(1, c);
-  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, 4.2, 3, -.12, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = shade(chest.pauldron, f * .55); ctx.lineWidth = .6; ctx.beginPath(); ctx.ellipse(x, y + .4, 3, 1.9, -.12, 0, Math.PI); ctx.stroke();
+  const g = ctx.createLinearGradient(x, y - 2, x, y + 2); g.addColorStop(0, shade(chest.pauldron, f * 1.35)); g.addColorStop(1, shade(chest.pauldron, f));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 3, y + 1.3); ctx.quadraticCurveTo(x - 2.4, y - 2, x + .4, y - 2);
+  ctx.quadraticCurveTo(x + 3, y - 1.6, x + 2.9, y + 1.4); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = shade(chest.pauldron, f * .55); ctx.lineWidth = .5; ctx.beginPath(); ctx.moveTo(x - 2.6, y + 1); ctx.lineTo(x + 2.6, y + 1.1); ctx.stroke();
 }
 
 function face(ctx, look, t, headY, brim) {
@@ -466,7 +468,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
   ctx.save(); ctx.translate(ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy); ctx.restore();
   armTo(ctx, [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5], [hx, hy], sleeve, glove, 3.8);
-  if (!W) pauldron(ctx, chest, FEMALE ? 1.8 : 3, -12, 1);
+  if (!W) pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
   if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY); hairOverHood(ctx, look); });
   ctx.restore();
   ctx.restore();
