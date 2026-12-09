@@ -416,6 +416,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
 
     swordAngle() {
       if (this.plunging) return 1.57;
+      if (clash && !clash.result) return -.55 + Math.sin(this.animT * .9) * .04;     // blade raised, pressing into the lock
       const a = this.atk;
       if (a) {
         const d = a.def, s = Math.sign(d.to - d.from), start = d.from - s * .4;
@@ -636,7 +637,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
         ctx.globalCompositeOperation = 'source-over';
       }
       ctx.restore();
-      if (windup && this.atk.windup >= 300 && !this.dead) {          // "!" warning over the head
+      if (windup && this.atk.windup >= 300 && !this.dead && !(clash && clash.e === this)) {          // "!" warning over the head
         const k = Math.min(1, this.stateT / 120);
         ctx.save(); ctx.globalAlpha = k; ctx.fillStyle = this.atk.heavy ? '#ff3344' : '#ffcc44'; ctx.font = 'bold ' + (this.atk.heavy ? 20 : 16) + 'px "Cinzel",serif';
         ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillText('!', sx, this.y - this.h / 2 - 16 - (1 - k) * 6); ctx.restore();
@@ -678,7 +679,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   function startClash(e) {
     const kind = e.isBoss ? 'boss' : e.type.armor ? 'blood_knight' : 'skeleton';
     clash = { e, v: .5, t: 0, max: 3200, push: CLASH_PUSH[kind] * (e.phase2 ? 1.15 : 1), taps: 0, pop: 0,
-              x: (player.x + e.wx) / 2, y: Math.min(player.y, e.y) - 10, name: e.isBoss ? 'CRIMSON WARDEN' : e.type.armor ? 'BLOOD KNIGHT' : 'SKELETON', result: null, endT: 0 };
+              x: (player.x + e.wx) / 2, y: player.y - 28, side: Math.sign(e.wx - player.x) || 1, cx: (player.x + e.wx) / 2, name: e.isBoss ? 'CRIMSON WARDEN' : e.type.armor ? 'BLOOD KNIGHT' : 'SKELETON', result: null, endT: 0 };
     player.atk = null; player.atkBox = null; player.vx = 0;
     flash('#ffffff', .5, 6); hitStop = 0;
     return true;
@@ -686,13 +687,20 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   function clashTap() {
     if (!clash || clash.result) return;
     clash.v = Math.min(1, clash.v + .065); clash.taps++; clash.pop = 1;
-    for (let i = 0; i < 4; i++) addPart(clash.x, clash.y, Math.random() < .5 ? '#ffd27a' : '#ffffff', 1, 7);
+    for (let i = 0; i < 3; i++) addPart(clash.cx, clash.y, Math.random() < .5 ? '#ffd27a' : '#ffffff', 1, 3);
   }
   function updateClash(dt) {
     const c = clash; c.t += dt; c.pop = Math.max(0, c.pop - dt / 120);
     if (!c.result) {
+      const side = c.side, shift = (c.v - .5) * 26;
+      player.x += (c.x - side * 22 + side * shift - player.x) * .3;
+      c.e.wx += (c.x + side * (c.e.w / 2 + 14) + side * shift - c.e.wx) * .3;
+      player.animT++; c.e.animT++;
+      c.cx = player.x + side * 26;                                   // where the blades actually meet
+    }
+    if (!c.result) {
       c.v -= c.push * dt / 1000 * (1 + c.t / 6000);                   // the enemy pushes harder the longer it lasts
-      if (Math.random() < .3) addPart(c.x + (Math.random() - .5) * 10, c.y, Math.random() < .5 ? '#ffaa33' : '#ffeeaa', 1, 6);
+      if (Math.random() < .25) addPart(c.cx + (Math.random() - .5) * 6, c.y, Math.random() < .5 ? '#ffaa33' : '#ffeeaa', 1, 2.5);
       if (c.v >= 1 || c.v <= 0 || c.t >= c.max) endClash(c.v >= .5);
     } else if ((c.endT -= dt) <= 0) clash = null;
     for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.life--; if (p.life <= 0) particles.splice(i, 1); else { p.wx += p.vx; p.y += p.vy; p.vy += .08; } }
@@ -717,44 +725,36 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   }
   function drawClash() {
     const c = clash; if (!c) return;
-    const sx = worldToScreen(c.x), k = c.result ? 0 : 1, quiver = (Math.random() - .5) * 2.2 * k;
+    const sx = worldToScreen(c.cx), fade = c.result ? c.endT / 450 : 1;
     ctx.save();
-    // darken the world, spotlight the lock
-    ctx.fillStyle = 'rgba(0,0,0,' + (c.result ? .25 * c.endT / 450 : .45) + ')'; ctx.fillRect(0, 0, VW, VH);
-    const glow = ctx.createRadialGradient(sx, c.y, 4, sx, c.y, 70 + c.pop * 20);
-    glow.addColorStop(0, 'rgba(255,240,200,.95)'); glow.addColorStop(.25, 'rgba(255,160,60,.55)'); glow.addColorStop(1, 'rgba(255,90,20,0)');
-    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(sx, c.y, 90, 0, Math.PI * 2); ctx.fill();
-    // star burst rays
-    ctx.strokeStyle = 'rgba(255,200,120,.7)'; ctx.lineWidth = 1.5;
-    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + c.t * .002, r = 26 + (i % 2) * 14 + c.pop * 12; ctx.beginPath(); ctx.moveTo(sx + Math.cos(a) * 8, c.y + Math.sin(a) * 8); ctx.lineTo(sx + Math.cos(a) * r, c.y + Math.sin(a) * r); ctx.stroke(); }
-    ctx.globalCompositeOperation = 'source-over';
-    // the two crossed blades, leaning toward whoever is losing
-    const lean = (c.v - .5) * .5;
-    const blade = (ang, col) => {
-      ctx.save(); ctx.translate(sx + quiver, c.y + quiver * .5); ctx.rotate(ang); ctx.scale(1.5, 1.5);
-      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-44, -2.6); ctx.lineTo(30, -2.6); ctx.lineTo(38, 0); ctx.lineTo(30, 2.6); ctx.lineTo(-44, 2.6); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(-44, -2.6, 74, 1.2);
-      ctx.fillStyle = '#c8a040'; ctx.fillRect(-46, -7, 3, 14);                       // crossguard
-      ctx.fillStyle = '#4a2a1a'; ctx.fillRect(-58, -2, 12, 4); ctx.fillStyle = '#c8a040'; ctx.beginPath(); ctx.arc(-60, 0, 2.6, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    };
-    const pdir = Math.sign(c.e.wx - player.x) || 1;
-    blade(pdir > 0 ? -.75 - lean : Math.PI + .75 + lean, '#dfe6f0');
-    blade(pdir > 0 ? Math.PI + .75 - lean : -.75 + lean, '#e8b0b8');
-    // tug-of-war bar
+    // vignette: the fighters stay fully visible in a clear circle, the rest of the screen dims
+    const vg = ctx.createRadialGradient(sx, c.y + 10, 70, sx, c.y + 10, 330);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,' + (.6 * fade) + ')');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
     if (!c.result) {
+      // small, see-through spark exactly where the blades touch
+      ctx.globalCompositeOperation = 'lighter';
+      const r = 14 + c.pop * 8 + Math.random() * 3;
+      const g = ctx.createRadialGradient(sx, c.y, 0, sx, c.y, r);
+      g.addColorStop(0, 'rgba(255,245,210,.9)'); g.addColorStop(.4, 'rgba(255,170,60,.45)'); g.addColorStop(1, 'rgba(255,100,20,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, c.y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,220,150,.75)'; ctx.lineWidth = 1;
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + c.t * .004, l = 8 + (k % 2) * 6 + c.pop * 6; ctx.beginPath(); ctx.moveTo(sx + Math.cos(a) * 4, c.y + Math.sin(a) * 4); ctx.lineTo(sx + Math.cos(a) * l, c.y + Math.sin(a) * l); ctx.stroke(); }
+      ctx.globalCompositeOperation = 'source-over';
+      // tug-of-war bar along the top, away from the action
       const bw = 300, bx = VW / 2 - bw / 2, by = 54;
       ctx.fillStyle = 'rgba(10,0,8,.85)'; ctx.fillRect(bx - 4, by - 4, bw + 8, 22);
+      const left = c.side > 0;                                           // your colour on your side of the screen
       ctx.fillStyle = '#7a1020'; ctx.fillRect(bx, by, bw, 14);
-      ctx.fillStyle = '#e8c870'; ctx.fillRect(bx, by, bw * c.v, 14);
-      ctx.fillStyle = '#fff'; ctx.fillRect(bx + bw * c.v - 1.5, by - 3, 3, 20);
-      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(bx, by + 16, bw * (1 - c.t / c.max), 2);   // time left
+      ctx.fillStyle = '#e8c870'; if (left) ctx.fillRect(bx, by, bw * c.v, 14); else ctx.fillRect(bx + bw * (1 - c.v), by, bw * c.v, 14);
+      ctx.fillStyle = '#fff'; ctx.fillRect(bx + bw * (left ? c.v : 1 - c.v) - 1.5, by - 3, 3, 20);
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(bx, by + 16, bw * (1 - c.t / c.max), 2);
       ctx.font = 'bold 10px "Cinzel",serif'; ctx.textBaseline = 'middle';
-      ctx.textAlign = 'left'; ctx.fillStyle = '#e8c870'; ctx.fillText('YOU', bx, by - 12);
-      ctx.textAlign = 'right'; ctx.fillStyle = '#ff6677'; ctx.fillText(c.name, bx + bw, by - 12);
+      ctx.textAlign = left ? 'left' : 'right'; ctx.fillStyle = '#e8c870'; ctx.fillText('YOU', left ? bx : bx + bw, by - 12);
+      ctx.textAlign = left ? 'right' : 'left'; ctx.fillStyle = '#ff6677'; ctx.fillText(c.name, left ? bx + bw : bx, by - 12);
       const key = window.matchMedia && matchMedia('(pointer:coarse)').matches ? 'B' : primaryLabel(binds, 'attack');
-      ctx.textAlign = 'center'; ctx.font = 'bold ' + (18 + c.pop * 6) + 'px "Cinzel",serif'; ctx.fillStyle = Math.floor(c.t / 150) % 2 ? '#ffffff' : '#ffdd66';
-      ctx.shadowColor = '#000'; ctx.shadowBlur = 6; ctx.fillText('CLASH!  MASH ' + key + '!', VW / 2, by + 44);
+      ctx.textAlign = 'center'; ctx.font = 'bold ' + (16 + c.pop * 5) + 'px "Cinzel",serif'; ctx.fillStyle = Math.floor(c.t / 150) % 2 ? '#ffffff' : '#ffdd66';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 6; ctx.fillText('CLASH!  MASH ' + key + '!', VW / 2, by + 40);
     }
     ctx.restore();
   }
@@ -762,6 +762,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   // ── shared attack pieces ──────────────────────────
   // weapon angle for a sword-like swing: rest → raised behind (wind-up) → swung through (active) → settle
   function swingAngle(e, rest = .9, raise = -2.3, follow = 1.35) {
+    if (clash && !clash.result && clash.e === e) return -.6 + Math.sin(e.animT * .9) * .05;
     const a = e.atk; if (!a || !a.swing) return rest + Math.sin(e.animT * .06) * .05;
     const p = e.prog;
     if (e.state === 'windup') return lerp(rest, raise, ease(p));
@@ -769,7 +770,7 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
     return lerp(follow, rest, p);
   }
   function slashFx(e, sx, r, col) {                // arc trail while a swing is active
-    if (e.state !== 'active' || !e.atk.swing) return;
+    if (e.state !== 'active' || !e.atk.swing || (clash && clash.e === e)) return;
     const p = e.prog, a0 = -2.3, a1 = lerp(-2.3, 1.35, ease(p));
     ctx.save(); ctx.translate(sx, e.y - 10); ctx.scale(e.dir, 1);
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .55 * (1 - p * .5); ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 12;
