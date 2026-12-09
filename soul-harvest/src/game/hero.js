@@ -1,8 +1,10 @@
 // Soul Harvest — the hooded knight, drawn from his look + equipment.
 // Local space: facing right (+x forward, +y down), body center at (0,0), feet at y = 19.
 
-const SHOULDER = { x: 2, y: -8 }, ARM = 9;
-const LIFT = 6, HEAD_S = .8;   // upper body sits higher (longer legs); head scaled to adult proportions
+export const SHOULDER = { x: 2, y: -8 }, ARM = 9;
+export const FAR_SHOULDER = { x: -3.5, y: -11 }, FAR_ARM = 8.6, OFF_DAGGER = 17;   // off hand (second dagger)
+export const LIFT = 6;
+const HEAD_S = .8;   // upper body sits higher (longer legs); head scaled to adult proportions
 
 function shade(hex, f) {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
@@ -319,12 +321,21 @@ function weapon(ctx, w, ang, len, live, heavy) {
   return { hx, hy };
 }
 
-function slashTrail(ctx, p, w, ang, len) {
+function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
   const a = p.atk; if (!a || a.def.id === 'plunge' || a.t < a.def.a0) return;
   const d = a.def, sg = Math.sign(d.to - d.from), start = d.from - sg * .4;
   const fade = a.t <= d.a1 ? 1 : Math.max(0, 1 - (a.t - d.a1) / 120);
   if (fade <= 0) return;
-  const rO = ARM + len + 5, rI = rO - (d.heavy ? 28 : w.type === 'daggers' ? 12 : 18), ccw = ang < start;
+  if (d.thrust) {                                       // stab: a straight streak along the blade
+    const c = Math.cos(ang), s = Math.sin(ang), r1 = arm + ext + len + 6, r0 = Math.max(arm, r1 - 26 - ext * 1.5);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.globalAlpha = .5 * fade; ctx.strokeStyle = w.trail[0]; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(piv.x + c * r0, piv.y + s * r0); ctx.lineTo(piv.x + c * r1, piv.y + s * r1); ctx.stroke();
+    ctx.globalAlpha = .95 * fade; ctx.strokeStyle = w.trail[1]; ctx.lineWidth = 1.6; ctx.stroke(); ctx.restore();
+    return;
+  }
+  const SHOULDER = piv;
+  const rO = arm + len + 5, rI = rO - (d.heavy ? 28 : w.type === 'daggers' ? 12 : 18), ccw = ang < start;
   const [glow, core] = d.heavy && w.type === 'sword' && !w.glow ? ['#ff9a3a', '#fff1c9'] : w.trail;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = .6 * fade; ctx.fillStyle = glow;
@@ -365,6 +376,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
   const sleeve = W ? 'rgba(80,110,200,.5)' : chest.body, glove = W ? 'rgba(120,150,230,.6)' : gear.hands.color;
   const ang = p.swordAngle();
+  const offAng = p.offAngle ? p.offAngle() : null, offExt = p.offExt ? p.offExt() : 0, ext = p.mainExt ? p.mainExt() : 0;
+  const offLive = p.atk && p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1;
   const len = p.atk ? p.atk.def.blade : (w.type === 'scythe' ? 40 : w.type === 'daggers' ? 20 : 32);
   const upper = fn => { ctx.save(); ctx.translate(0, upY - LIFT); fn(); ctx.restore(); };
   const headSpace = fn => { ctx.save(); ctx.translate(.6, -14); ctx.scale(HEAD_S, HEAD_S); ctx.translate(-.6, 14); fn(); ctx.restore(); };
@@ -388,8 +401,9 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     const casting = p.castT > 0;
     if (casting) a = -.25 + Math.sin(p.animT * .5) * .05;                      // casting: free hand thrust forward
     else if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
+    else if (offAng !== null) a = offAng;
     else if (p.atk) a = 2.3; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
-    const sh = [-3.5, -11], hand = [sh[0] + Math.cos(a) * 8.6, sh[1] + Math.sin(a) * 8.6 + .5];
+    const sh = [FAR_SHOULDER.x, FAR_SHOULDER.y], hand = [sh[0] + Math.cos(a) * FAR_ARM + offExt, sh[1] + Math.sin(a) * FAR_ARM + .5];
     const darkSleeve = W ? sleeve : shade(chest.body, .65);
     armTo(ctx, sh, hand, darkSleeve, W ? glove : shade(gear.hands.color, .7), 3.4);
     if (casting) {                                                                   // spell light in the palm
@@ -399,8 +413,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hand[0], hand[1], r * 2.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
     if (w.type === 'daggers') {
-      const oa = ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
-      ctx.strokeStyle = w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * 17, hand[1] + s * 17); ctx.stroke();
+      const oa = offAng !== null ? offAng : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
+      ctx.strokeStyle = offAng !== null && offLive ? '#fff4e0' : w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * OFF_DAGGER, hand[1] + s * OFF_DAGGER); ctx.stroke();
     }
   });
 
@@ -420,17 +434,18 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     ctx.restore();
   });
 
-  slashTrail(ctx, p, w, ang, len);
+  if (!(p.atk && p.atk.def.off)) slashTrail(ctx, p, w, ang, len, SHOULDER, ARM, ext);
+  if (offAng !== null) slashTrail(ctx, p, w, offAng, OFF_DAGGER, FAR_SHOULDER, FAR_ARM, offExt);
   if (p.plunging) {
     ctx.save(); ctx.strokeStyle = 'rgba(255,200,100,.6)'; ctx.lineWidth = 2;
     for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 8, -30); ctx.lineTo(i * 8, -52 - Math.random() * 12); ctx.stroke(); }
     ctx.restore();
   }
   // weapon arm (upper arm + forearm), weapon, then the near shoulder plate over it
-  const c = Math.cos(ang), sn = Math.sin(ang), hx = SHOULDER.x + c * ARM, hy = SHOULDER.y + sn * ARM;
-  const live = p.atk && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
-  weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy);
-  armTo(ctx, [SHOULDER.x - 1, SHOULDER.y - 3.5], [hx, hy], sleeve, glove, 3.8);
+  const c = Math.cos(ang), sn = Math.sin(ang), hx = SHOULDER.x + c * ARM + ext, hy = SHOULDER.y + sn * ARM;
+  const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
+  ctx.save(); ctx.translate(ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy); ctx.restore();
+  armTo(ctx, [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5], [hx, hy], sleeve, glove, 3.8);
   if (!W) pauldron(ctx, chest, 2.5, -12, 1);
   if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY); hairOverHood(ctx, look); });
   ctx.restore();

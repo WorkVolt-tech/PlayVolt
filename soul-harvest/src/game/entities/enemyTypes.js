@@ -12,15 +12,16 @@ export const ET = {
   // Sword skeleton: walks up, raises its blade and slashes; sometimes lunges. Follows you up onto platforms.
   skeleton: {
     hp: 65, speed: 1.3, xp: 8, w: 20, h: 36, soul: SOULS[1], rest: 900,
+    blade: { px: 0, py: -12, arm: 11, len: 24, rest: .9, raise: -2.3, follow: 1.35 },   // matches draw()
     attacks: {
-      slash: { swing: true, windup: 420, active: 140, recover: 480, dmg: 11, box: e => e.strikeBox(44, 34, -6) },
+      slash: { swing: true, windup: 420, active: 140, recover: 480, dmg: 11, box: e => e.strikeBox(44, 34, -6), onStart: e => { e.vx = e.dir * 3; } },
       lunge: { swing: true, windup: 520, active: 200, recover: 600, dmg: 13, box: e => e.strikeBox(48, 30, -4),
                onStart: e => { e.vx = e.dir * 6.5; } },
     },
     ai(e) {
       const { dist } = e.toPlayer(); e.face();
       if (climb(e)) return;
-      if (e.cool <= 0 && dist < 52) e.begin(ET.skeleton.attacks.slash);
+      if (e.cool <= 0 && dist < 46) e.begin(ET.skeleton.attacks.slash);
       else if (e.cool <= 0 && dist > 75 && dist < 120 && Math.random() < .02) e.begin(ET.skeleton.attacks.lunge);
       else if (dist > 40) e.walk(e.type.speed);
       else e.vx *= .7;
@@ -35,10 +36,10 @@ export const ET = {
       ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(-8, 1); ctx.stroke();                       // shield arm
       ctx.fillStyle = '#d4c4a0'; ctx.beginPath(); ctx.ellipse(0, -22, 8, 9, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = e.state === 'windup' ? '#ff3333' : '#0a0005'; ctx.fillRect(-1, -25, 3, 4); ctx.fillRect(4, -25, 3, 4);
-      const ang = swingAngle(e), hx = Math.cos(ang) * 11, hy = -12 + Math.sin(ang) * 11;
+      const B = ET.skeleton.blade, ang = swingAngle(e, B.rest, B.raise, B.follow), hx = Math.cos(ang) * B.arm, hy = B.py + Math.sin(ang) * B.arm;
       ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(hx, hy); ctx.stroke();                      // sword arm
       ctx.strokeStyle = e.state === 'active' ? '#ffffff' : '#9aaabb'; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + Math.cos(ang) * 20, hy + Math.sin(ang) * 20); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + Math.cos(ang) * 24, hy + Math.sin(ang) * 24); ctx.stroke();
       ctx.restore();
     },
     fx(e, sx) { slashFx(e, sx, 34, '#e8e0d0'); },
@@ -103,8 +104,9 @@ export const ET = {
   // Big overhead cleave up close; from range it lowers its head and charges.
   blood_knight: {
     hp: 130, speed: .9, xp: 18, w: 26, h: 40, soul: SOULS[3], armor: true, frontGuard: true, rest: 1100,
+    blade: { px: 6, py: -12, arm: 10, len: 34, rest: 1.2, raise: -2.5, follow: 1.5 },
     attacks: {
-      cleave: { swing: true, heavy: true, windup: 700, active: 170, recover: 700, dmg: 22, box: e => e.strikeBox(64, 44, -8),
+      cleave: { swing: true, heavy: true, windup: 700, active: 170, recover: 700, dmg: 22, box: e => e.strikeBox(64, 44, -8), onStart: e => { e.vx = e.dir * 2.5; },
                 onEnd: e => { shake.t = Math.max(shake.t, 5); addPart(e.wx + e.dir * 44, e.y + 18, '#aa2233', 8, 4); } },
       charge: { heavy: true, windup: 600, active: 620, recover: 800, dmg: 18, shake: true,
                 move: e => { e.vx = e.dir * 7.2; if (e.animT % 3 === 0) addPart(e.wx - e.dir * 10, e.y + 18, '#5a3a3a', 2, 2); },
@@ -204,6 +206,7 @@ for (const t of Object.values(ET)) if (t.fx) { const fx = t.fx; for (const a of 
 // Below half health it gets faster, fires more bolts and calls bats.
 export const BOSS_TYPE = {
   hp: 900, speed: 1.2, xp: 80, w: 44, h: 60, isBoss: true, soul: SOULS[8], armor: true, rest: 900,
+  blade: { px: 14, py: -14, arm: 14, len: 56, r0: 26, hook: 30, rest: 1.45, raise: -2.6, follow: 1.6 },   // scythe
   attacks: {
     reap: { swing: true, heavy: true, windup: 650, active: 200, recover: 650, dmg: 24, box: e => e.strikeBox(92, 64, -6),
             onStart: e => { e.vx = e.dir * 4; } },

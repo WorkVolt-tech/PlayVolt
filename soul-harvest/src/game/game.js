@@ -1,4 +1,5 @@
 // Game state: waves, spawning, the per-step update of every system, loot and drawing the world.
+import { ptsHitRect, ptsNearPoint } from './combat/blade.js';
 import { tryClash } from './combat/clash.js';
 import { POTION_MAX, rankOf } from './combat/skills.js';
 import { SOULS } from './combat/souls.js';
@@ -118,7 +119,8 @@ export const game = {
         const na = cur + Math.max(-o.homing, Math.min(o.homing, d)); o.vx = Math.cos(na) * sp; o.vy = Math.sin(na) * sp; }
       o.wx += o.vx; o.y += o.vy; o.life--;
       if (o.y > GROUND + 4 || o.wx < 0 || o.wx > WORLD_W) o.life = 0;
-      if (player.atkBox && rectsOverlap(player.atkBox.wx, player.atkBox.y, player.atkBox.w, player.atkBox.h, o.wx, o.y, o.r * 2, o.r * 2)) {
+      if (player.atkBox && (player.atkBox.pts ? ptsNearPoint(player.atkBox.pts, o.wx, o.y, o.r + 4)
+                                                : rectsOverlap(player.atkBox.wx, player.atkBox.y, player.atkBox.w, player.atkBox.h, o.wx, o.y, o.r * 2, o.r * 2))) {
         o.life = 0; addPart(o.wx, o.y, o.col, 10, 4); floatTxt(o.wx, o.y - 12, 'CUT', '#ffe2a0'); continue; }
       const pb = playerBox();
       if (o.life > 0 && rectsOverlap(pb.x, pb.y, pb.w, pb.h, o.wx, o.y, o.r * 1.6, o.r * 1.6)) { o.life = 0; addPart(o.wx, o.y, o.col, 8, 3); player.takeDmg(o.dmg, o.wx - o.vx * 4); }
@@ -133,9 +135,16 @@ export const game = {
       const firstContact = ab.hit.size === 0;
       for (const e of this.enemies) {
         if (e.dead || ab.hit.has(e)) continue;
-        if (rectsOverlap(ab.wx, ab.y, ab.w, ab.h, e.wx, e.y, e.w, e.h)) {
-          e.hit(ab.dmg); floatTxt(e.wx, e.y - 32, '-' + ab.dmg, ab.heavy ? '#ff8844' : '#ffcc44'); ab.hit.add(e);
-          knock(e, player.dir, ab.kb); landed = true;
+        if (!rectsOverlap(ab.wx, ab.y, ab.w + 6, ab.h + 6, e.wx, e.y, e.w, e.h)) continue;        // cheap reject
+        if (ab.pts && !ptsHitRect(ab.pts, e.wx, e.y, e.w, e.h)) continue;                       // blade actually crossed it
+        {
+          const side = Math.sign(e.wx - player.x) || player.dir;          // arcs can cut behind you: knock away from the knight
+          const back = S.ATK.trait.backstab && !e.isBoss && e.dir === side;   // it is facing away from the knight
+          const dmg = back ? Math.round(ab.dmg * S.ATK.trait.backstab) : ab.dmg;
+          e.hit(dmg); floatTxt(e.wx, e.y - 32, '-' + dmg, back ? '#ff66aa' : ab.heavy ? '#ff8844' : '#ffcc44'); ab.hit.add(e);
+          if (back) floatTxt(e.wx, e.y - 46, 'BACKSTAB', '#ff88cc');
+          if (ab.pull && !e.isBoss) knock(e, -side, ab.kb * .7); else knock(e, side, ab.kb);
+          landed = true;
           addPart(e.wx - player.dir * 6, e.y, '#ffffff', 5, 7); addPart(e.wx, e.y, ab.heavy ? '#ff8833' : '#ffcc66', ab.heavy ? 10 : 5, 6);
         }
       }

@@ -1,13 +1,15 @@
 // Soul Harvest — The Crimson Keep. Entry point: wires the systems together and runs the fixed-step loop.
+import { drawPts } from './combat/blade.js';
 import { drawClash, updateClash } from './combat/clash.js';
 import { SOULS } from './combat/souls.js';
 import { codeMap, loadBinds } from './controls.js';
 import { held, press, release, setBinds } from './core/input.js';
-import { GROUND, S, VH, VW, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setCtx, soulInv, soulOrbs } from './core/state.js';
+import { GROUND, S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setCtx, soulInv, soulOrbs } from './core/state.js';
 import { updateCam } from './core/util.js';
 import { Enemy } from './entities/enemy.js';
 import { BOSS_TYPE, ET } from './entities/enemyTypes.js';
-import { PLAYER_BASE_HP, buildMoves, clearTaps, player } from './entities/player.js';
+import { buildMoves } from './entities/movesets.js';
+import { PLAYER_BASE_HP, clearTaps, player } from './entities/player.js';
 import { game } from './game.js';
 import { resolveLoadout } from './gear.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from './ui/hud.js';
@@ -40,6 +42,8 @@ function restart() {
 let last = 0;
 // Add ?fps to the page address to show frame rate and how long each frame takes to compute + draw.
 const showFps = /[?&]fps\b/.test(location.search);
+// Add ?hitbox to see the traced blade points.
+const showHit = /[?&]hitbox\b/.test(location.search);
 const perf = { frames: 0, acc: 0, fps: 0, work: 0, worst: 0, worstShown: 0, t0: 0 };
 const STEP = 1000 / 60;
 let acc = 0;
@@ -58,6 +62,10 @@ function step(ts) {
   while (acc >= STEP && steps < 6) { simulate(STEP); acc -= STEP; steps++; }
   if (steps === 6) acc = 0;                       // fell far behind (tab was hidden): don't fast-forward
   game.draw();
+  if (showHit) {                                   // ?hitbox: show where blades actually cut this step
+    if (player.atkBox && player.atkBox.pts) drawPts(ctx, player.atkBox.pts, cam.x, '#00ffcc');
+    for (const e of game.enemies) if (e.blade) drawPts(ctx, e.blade, cam.x, '#ff2266');
+  }
   drawClash();
   if (S.focusLost && !S.armoryOpen) {
     ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, VW, VH);

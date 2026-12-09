@@ -1,4 +1,5 @@
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
+import { ptsHitRect, sweep } from '../combat/blade.js';
 import { dizzy, startClash, swingsMeet } from '../combat/clash.js';
 import { GROUND, S, VW, WORLD_W, ctx, enemyShots, shake } from '../core/state.js';
 import { addPart, flash, notif, rectsOverlap, worldToScreen } from '../core/util.js';
@@ -75,7 +76,7 @@ export class Enemy {
   begin(atk) {
     const slow = this.phase2 ? .75 : 1;
     this.atk = { ...atk, windup: atk.windup * slow };
-    this.state = 'windup'; this.stateT = 0; this.hitDone = false; this.face();
+    this.state = 'windup'; this.stateT = 0; this.hitDone = false; this.bladePrev = null; this.face();
     if (atk.onWindup) atk.onWindup(this);
   }
   get prog() {                                   // 0→1 progress through the current state
@@ -85,6 +86,7 @@ export class Enemy {
   }
   strikeBox(reach, h, oy = 0, back = 6) { return { x: this.wx + this.dir * (reach - back) / 2, y: this.y + oy, w: reach + back, h }; }
   update(dt) {
+    this.blade = null;
     if (this.dead) { this.deathT--; return; }
     this.animT++;
     if (this.hitFlash > 0) this.hitFlash -= dt;
@@ -134,11 +136,16 @@ export class Enemy {
       if (a.track) this.face();
       if (a.windupMove) a.windupMove(this, this.prog); else if (this.onGround || this.type.flying) this.vx *= .7;
       if (this.stateT >= a.windup) { this.state = 'active'; this.stateT = 0; if (a.onStart) a.onStart(this); }
+      this.traceBlade();
     } else if (this.state === 'active') {
       if (a.move) a.move(this, this.prog, dt);
+      this.traceBlade();
       if (a.box && !this.hitDone) {
-        const b = a.box(this);
-        if (b && boxHitsPlayer(b)) {
+        // sword swings hit only where the traced blade passes; other attacks (charges, slams, bites) use their body box
+        let hit;
+        if (a.swing && this.type.blade) { const pb = playerBox(); hit = this.blade && ptsHitRect(this.blade, pb.x, pb.y, pb.w, pb.h, 2); }
+        else { const b = a.box(this); hit = b && boxHitsPlayer(b); }
+        if (hit) {
           if (a.swing && swingsMeet(this)) { startClash(this); return; }
           this.hitDone = true; player.takeDmg(a.dmg, this.wx);
         }
@@ -149,6 +156,15 @@ export class Enemy {
       if (a.recoverMove) a.recoverMove(this, this.prog);
       if (this.stateT >= a.recover) { this.state = 'chase'; this.atk = null; this.cool = (this.type.rest || 700) * (this.phase2 ? .6 : 1) * (.7 + Math.random() * .6); }
     }
+  }
+  // sample this step's blade sweep (sword-wielders only) — used for hits on the knight and for blade locks
+  traceBlade() {
+    const b = this.type.blade, a = this.atk;
+    if (!b || !a || !a.swing) { this.bladePrev = null; return; }
+    const pose = { x: this.wx + this.dir * b.px, y: this.y + b.py, a: swingAngle(this, b.rest, b.raise, b.follow), ext: 0 };
+    const late = this.state === 'windup' && a.windup - this.stateT < 130;
+    if (this.state === 'active' || late) this.blade = sweep(this.bladePrev, pose, { dir: this.dir, arm: b.arm, r0: b.r0 || 2, r1: b.len, hook: b.hook || 0 });
+    this.bladePrev = pose;
   }
   draw() {
     const sx = worldToScreen(this.wx);

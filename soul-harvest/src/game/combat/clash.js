@@ -1,8 +1,9 @@
 // Blade lock: when swings meet, mash Attack to win the push.
+import { ptsMeet } from './blade.js';
 import { primaryLabel } from '../controls.js';
 import { taps } from '../core/input.js';
 import { S, VH, VW, ctx, floatTexts, particles, shake } from '../core/state.js';
-import { addPart, flash, floatTxt, rectsOverlap, worldToScreen } from '../core/util.js';
+import { addPart, flash, floatTxt, worldToScreen } from '../core/util.js';
 import { player } from '../entities/player.js';
 
 // ── blade lock (sword clash) ──────────────────────
@@ -18,8 +19,8 @@ export function tryClash(e) {
   if (S.clash || !player.atkBox || e.dead || e.clashCD > 0 || !e.atk || !e.atk.swing || !e.atk.box) return false;
   const lateWindup = e.state === 'windup' && e.atk.windup - e.stateT < 130;
   if (!(e.state === 'active' || lateWindup) || e.hitDone) return false;
-  const b = e.atk.box(e), a = player.atkBox;
-  if (!rectsOverlap(a.wx, a.y, a.w, a.h, b.x, b.y, b.w, b.h)) return false;
+  // the blades themselves have to touch
+  if (!player.atkBox.pts || !e.blade || !ptsMeet(player.atkBox.pts, e.blade, 9)) return false;
   return startClash(e);
 }
 // the enemy's blade is about to land while the knight is mid-swing and facing it → blades meet instead
@@ -37,7 +38,7 @@ export function startClash(e) {
 }
 export function clashTap() {
   if (!S.clash || S.clash.result) return;
-  S.clash.v = Math.min(1, S.clash.v + .065); S.clash.taps++; S.clash.pop = 1;
+  S.clash.v = Math.min(1, S.clash.v + .065 * (S.ATK.trait.clashPow || 1));   // the sword holds a lock best S.clash.taps++; S.clash.pop = 1;
   for (let i = 0; i < 3; i++) addPart(S.clash.cx, S.clash.y, Math.random() < .5 ? '#ffd27a' : '#ffffff', 1, 3);
 }
 export function updateClash(dt) {

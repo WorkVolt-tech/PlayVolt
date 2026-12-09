@@ -1,0 +1,56 @@
+// Melee move sets — each weapon type has its own fighting style, not a re-timed copy of the sword.
+
+// Times are ms: a0..a1 is when the blade cuts. Angles are in the knight's facing space
+// (0 = forward, -π/2 = up, π/2 = down); the blade sweeps from `from` to `to` (a wind-up pulls it .4 rad back first).
+// blade = cutting length (px). thrust = how far the hand drives forward (stabs). off = the off-hand dagger strikes;
+// both = both daggers. pull = the hit drags enemies toward you. pogo = a hit while airborne bounces you up.
+//
+//   Sword   — balanced 3-hit chain ending in a heavy overhead; strongest in a blade lock.
+//   Scythe  — slow, huge 2-hit arcs that also cut behind you; the first reap pulls enemies in; airborne it spins 360°.
+//   Daggers — fast 4-hit flurry of stabs and cuts with both hands; hits on an enemy's back are backstabs (+75%),
+//             and a jump can cancel any dagger attack.
+
+export const MOVESETS = {
+  sword: {
+    trait: { clashPow: 1.35 },
+    combo: [
+      { id: 's1', dur: 290, a0: 70,  a1: 145, dmg: 20, lunge: 4.5, from: -2.0, to: 1.15, kb: 4,  stop: 50, shake: 2, blade: 34 },
+      { id: 's2', dur: 300, a0: 70,  a1: 150, dmg: 24, lunge: 4.5, from: 1.3,  to: -2.2, kb: 5,  stop: 55, shake: 3, blade: 34 },
+      { id: 's3', dur: 470, a0: 175, a1: 265, dmg: 44, lunge: 8.5, from: -2.3, to: 1.6,  kb: 11, stop: 95, shake: 9, blade: 42, heavy: true },
+    ],
+    crouch: { id: 'crouch', dur: 270, a0: 60, a1: 145, dmg: 18, lunge: 1.5, from: -.6, to: 1.25, kb: 4, stop: 45, shake: 2, blade: 34 },
+    air:    { id: 'air', dur: 330, a0: 50, a1: 190, dmg: 22, lunge: 0, from: -2.7, to: 2.5, kb: 4, stop: 45, shake: 2, blade: 36, pogo: true },
+    plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 36, from: 1.57, to: 1.57 },
+  },
+  scythe: {
+    trait: { clashPow: 1 },
+    combo: [
+      // low reap: from behind, under, and up in front — drags whatever it catches toward you
+      { id: 'r1', dur: 540, a0: 210, a1: 340, dmg: 30, lunge: 3, from: 2.9, to: .1, kb: 5, stop: 60, shake: 3, blade: 46, pull: true },
+      // overhead crescent: over the head, through the front and down behind you
+      { id: 'r2', dur: 660, a0: 250, a1: 430, dmg: 48, lunge: 5, from: -2.6, to: 2.5, kb: 12, stop: 105, shake: 9, blade: 50, heavy: true },
+    ],
+    crouch: { id: 'crouch', dur: 440, a0: 150, a1: 280, dmg: 24, lunge: 1, from: 3.0, to: .2, kb: 4, stop: 50, shake: 3, blade: 46, pull: true },
+    air:    { id: 'air', dur: 470, a0: 70, a1: 350, dmg: 28, lunge: 0, from: -1.57, to: 4.71, kb: 6, stop: 50, shake: 3, blade: 46, pogo: true },
+    plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 46, from: 1.57, to: 1.57 },
+  },
+  daggers: {
+    trait: { clashPow: .8, backstab: 1.75, jumpCancel: true },
+    combo: [
+      { id: 'd1', dur: 185, a0: 45, a1: 95,  dmg: 9,  lunge: 3.5, from: .15, to: .05, thrust: 12, kb: 2, stop: 28, shake: 1, blade: 20 },
+      { id: 'd2', dur: 185, a0: 45, a1: 95,  dmg: 9,  lunge: 3.5, from: .25, to: .1,  thrust: 12, kb: 2, stop: 28, shake: 1, blade: 17, off: true },
+      { id: 'd3', dur: 220, a0: 55, a1: 120, dmg: 11, lunge: 3,   from: -1.5, to: 1.1, kb: 3, stop: 35, shake: 2, blade: 20 },
+      { id: 'd4', dur: 330, a0: 110, a1: 190, dmg: 20, lunge: 6.5, from: -1.8, to: 1.3, kb: 8, stop: 70, shake: 5, blade: 20, both: true, heavy: true },
+    ],
+    crouch: { id: 'crouch', dur: 200, a0: 50, a1: 100, dmg: 10, lunge: 2, from: .75, to: .7, thrust: 11, kb: 2, stop: 30, shake: 1, blade: 20 },
+    air:    { id: 'air', dur: 260, a0: 40, a1: 170, dmg: 12, lunge: 0, from: -2.6, to: 2.4, kb: 3, stop: 30, shake: 1, blade: 20, pogo: true, both: true },
+    plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 20, from: 1.57, to: 1.57 },
+  },
+};
+
+// Gear stats scale damage; the weapon type picks the move set.
+export function buildMoves(w, st) {
+  const set = MOVESETS[w.type] || MOVESETS.sword;
+  const m = d => ({ ...d, dmg: Math.max(1, Math.round(d.dmg * st.dmgMult + st.dmg)) });
+  return { type: w.type in MOVESETS ? w.type : 'sword', trait: set.trait, combo: set.combo.map(m), crouch: m(set.crouch), air: m(set.air), plunge: { ...set.plunge } };
+}

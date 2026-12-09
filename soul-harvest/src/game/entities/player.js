@@ -1,10 +1,11 @@
 // The knight: movement, jumping, dashing, crouching, melee timeline, damage, levelling; and the melee move sets.
+import { bbox, sweep } from '../combat/blade.js';
 import { dizzy } from '../combat/clash.js';
 import { held, taps } from '../core/input.js';
 import { GROUND, S, VH, WORLD_W, ctx, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, worldToScreen } from '../core/util.js';
 import { game } from '../game.js';
-import { drawHero } from '../hero.js';
+import { ARM, FAR_ARM, FAR_SHOULDER, LIFT, OFF_DAGGER, SHOULDER, drawHero } from '../hero.js';
 import { levelUpBanner, showMsg, updateHP, updateMP, updatePotions, updateSkillCD, updateXP } from '../ui/hud.js';
 import { platforms, resolveGroundCollision } from '../world/level.js';
 
@@ -133,7 +134,7 @@ export const player = {
       this.crouching = down && this.onGround && !this.dropPlat;
       if (this.crouching && this.jumpBuf > 0 && onPlatform) { this.jumpBuf = 0; dropThrough(); }
       const atk = this.atk;
-      const locked = atk && atk.t < atk.def.a1;          // can't cancel during the swing itself
+      const locked = atk && atk.t < atk.def.a1 && !S.ATK.trait.jumpCancel;   // can't cancel the swing itself (daggers can)
       const rooted = atk && this.onGround;
       if (!atk) { if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1; }
 
@@ -169,10 +170,14 @@ export const player = {
           addPart(this.x + this.dir * 30, this.y + d.oy, d.heavy ? '#ffaa44' : '#e8d8b0', d.heavy ? 10 : 5, d.heavy ? 6 : 4);
           if (d.heavy) shake.t = Math.max(shake.t, 3);
         }
-        if (a.t >= d.a0 && a.t <= d.a1) {
-          const back = d.id === 'air' ? .3 : .5;
-          this.atkBox = { wx: this.x + this.dir * d.reach * back, y: this.y + d.oy, w: d.reach * (d.id === 'air' ? 1.4 : 1) + 10, h: d.h,
-                          dmg: d.dmg, kb: d.kb, stop: d.stop, shake: d.shake, heavy: d.heavy, pogo: d.pogo, hit: a.hit };
+        if (a.t >= d.a0 && a.t - dt <= d.a1) {
+          // trace every blade from where it was last step to where it is now — hits land only where steel passes
+          const pts = [];
+          for (const b of this.blades()) sweep(a.prev[b.key] || b.at(d.a0), b.pose, b.shape, pts);
+          for (const b of this.blades()) a.prev[b.key] = b.pose;
+          const bb = bbox(pts);
+          this.atkBox = { pts, wx: (bb.x0 + bb.x1) / 2, y: (bb.y0 + bb.y1) / 2, w: bb.x1 - bb.x0, h: bb.y1 - bb.y0,
+                          dmg: d.dmg, kb: d.kb, stop: d.stop, shake: d.shake, heavy: d.heavy, pogo: d.pogo, pull: d.pull, hit: a.hit };
         } else this.atkBox = null;
         if (a.t >= d.dur) { this.atk = null; this.atkBox = null; }
         else if (this.buffer > 0 && a.t >= d.a1 + 25) this.startAttack(down);
@@ -220,16 +225,16 @@ export const player = {
     this.buffer = 0;
     if (!this.onGround && down) {
       this.plunging = true; this.vx *= .3; this.flip = 0;
-      this.atk = { def: S.ATK.plunge, t: 0, hit: new Set(), lunged: true };
+      this.atk = { def: S.ATK.plunge, t: 0, hit: new Set(), lunged: true, prev: {} };
       this.atkBox = null; addPart(this.x, this.y, '#ffcc66', 8, 4);
       return;
     }
     let def;
     if (!this.onGround) def = S.ATK.air;
     else if (down) def = S.ATK.crouch;
-    else { def = S.ATK.combo[this.comboStep]; this.comboStep = (this.comboStep + 1) % 3; this.combo = this.comboStep === 0 ? 3 : this.comboStep; }
+    else { const n = S.ATK.combo.length; def = S.ATK.combo[this.comboStep % n]; this.comboStep = (this.comboStep + 1) % n; this.combo = this.comboStep === 0 ? n : this.comboStep; }
     this.comboT = def.dur + 380;
-    this.atk = { def, t: 0, hit: new Set(), lunged: false };
+    this.atk = { def, t: 0, hit: new Set(), lunged: false, prev: {} };
   },
 
   plungeLand() {
@@ -247,16 +252,50 @@ export const player = {
     }
   },
 
+  // blade angle along a move's timeline: wind-up pulls back, the strike eases out, then it holds
+  moveAngle(d, t) {
+    const s = Math.sign(d.to - d.from) || 1, start = d.from - s * .4;
+    if (t < d.a0) { const k = t / d.a0; return d.from + (start - d.from) * (1 - (1 - k) * (1 - k)); }
+    if (t <= d.a1) { const k = (t - d.a0) / (d.a1 - d.a0); return start + (d.to - start) * (1 - Math.pow(1 - k, 3)); }
+    return d.to;
+  },
+  // stabs drive the hand forward
+  moveExt(d, t) {
+    if (!d.thrust) return 0;
+    if (t < d.a0) return -3 * t / d.a0;
+    if (t <= d.a1) { const k = (t - d.a0) / (d.a1 - d.a0); return d.thrust * (1 - (1 - k) * (1 - k)); }
+    return Math.max(0, d.thrust * (1 - (t - d.a1) / 90));
+  },
+  offAngle() {                              // off-hand dagger, when it is the one striking (or both are)
+    const a = this.atk; if (!a || !(a.def.off || a.def.both)) return null;
+    return this.moveAngle(a.def, a.t) + (a.def.both ? .35 : 0);
+  },
+  mainExt() { const a = this.atk; return a && !a.def.off ? this.moveExt(a.def, a.t) : 0; },
+  offExt() { const a = this.atk; return a && (a.def.off || a.def.both) ? this.moveExt(a.def, a.t) : 0; },
+  // every blade that cuts in the current move, as poses for the sweep tracer (see combat/blade.js)
+  blades() {
+    const a = this.atk, d = a.def, out = [], dir = this.dir;
+    const upY = (this.crouchAmt || 0) * 11.5 - LIFT;
+    const w = S.kit.gear.weapon;
+    if (!d.off) {
+      const scythe = w.type === 'scythe', len = d.blade;
+      const shape = { dir, arm: ARM, r0: scythe ? len * .55 : 3, r1: len + 2, hook: scythe ? 24 : 0 };
+      const at = t => ({ x: this.x + dir * SHOULDER.x, y: this.y + upY + SHOULDER.y, a: this.moveAngle(d, t), ext: this.moveExt(d, t) });
+      out.push({ key: 'main', shape, at, pose: at(Math.min(a.t, d.a1)) });
+    }
+    if (d.off || d.both) {
+      const shape = { dir, arm: FAR_ARM, r0: 2, r1: OFF_DAGGER + 1, hook: 0 };
+      const at = t => ({ x: this.x + dir * FAR_SHOULDER.x, y: this.y + upY + FAR_SHOULDER.y, a: this.moveAngle(d, t) + (d.both ? .35 : 0), ext: this.moveExt(d, t) });
+      out.push({ key: 'off', shape, at, pose: at(Math.min(a.t, d.a1)) });
+    }
+    return out;
+  },
+
   swordAngle() {
     if (this.plunging) return 1.57;
     if (S.clash && !S.clash.result) return -.55 + Math.sin(this.animT * .9) * .04;     // blade raised, pressing into the lock
     const a = this.atk;
-    if (a) {
-      const d = a.def, s = Math.sign(d.to - d.from), start = d.from - s * .4;
-      if (a.t < d.a0) { const k = a.t / d.a0; return d.from + (start - d.from) * (1 - (1 - k) * (1 - k)); }
-      if (a.t <= d.a1) { const k = (a.t - d.a0) / (d.a1 - d.a0); return start + (d.to - start) * (1 - Math.pow(1 - k, 3)); }
-      return d.to;
-    }
+    if (a) return a.def.off ? 1.15 : this.moveAngle(a.def, a.t);
     if (this.dashing) return 2.75;
     if (this.crouching) return .45 + Math.sin(this.animT * .05) * .04;
     if (!this.onGround) return this.vy < 0 ? -1.0 : .4;
@@ -286,32 +325,6 @@ export const player = {
     if (this.stunT > 0) dizzy(worldToScreen(this.x), this.y - 40, this.animT);
   }
 };
-
-// ── melee move set ────────────────────────────────
-// angles are in the player's facing space: 0 = forward, -π/2 = up, π/2 = down
-export const BASE_ATK = {
-  combo: [
-    { id: 's1', dur: 290, a0: 70,  a1: 145, dmg: 20, reach: 58, h: 42, oy: -4, lunge: 4.5, from: -2.0, to: 1.15, kb: 4,  stop: 50, shake: 2, blade: 34 },
-    { id: 's2', dur: 300, a0: 70,  a1: 150, dmg: 24, reach: 58, h: 50, oy: -8, lunge: 4.5, from: 1.3,  to: -2.2, kb: 5,  stop: 55, shake: 3, blade: 34 },
-    { id: 's3', dur: 470, a0: 175, a1: 265, dmg: 44, reach: 76, h: 58, oy: -6, lunge: 8.5, from: -3.0, to: 1.6,  kb: 11, stop: 95, shake: 9, blade: 42, heavy: true },
-  ],
-  crouch: { id: 'crouch', dur: 270, a0: 60, a1: 145, dmg: 18, reach: 60, h: 26, oy: 9, lunge: 1.5, from: -.6, to: 1.25, kb: 4, stop: 45, shake: 2, blade: 34 },
-  air:    { id: 'air', dur: 330, a0: 50, a1: 190, dmg: 22, reach: 58, h: 66, oy: 0, lunge: 0, from: -2.7, to: 2.5, kb: 4, stop: 45, shake: 2, blade: 36, pogo: true },
-  plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 36, from: 1.57, to: 1.57 },
-};
-
-// Each weapon type re-times and re-scales the same move set.
-export const WEAPON_FEEL = {
-  sword:   { dur: 1,    reach: 1,    dmg: 1,   blade: 1,    kb: 1,    h: 1,   stop: 1 },
-  scythe:  { dur: 1.22, reach: 1.35, dmg: 1.3, blade: 1.25, kb: 1.35, h: 1.1, stop: 1.2 },
-  daggers: { dur: .68,  reach: .72,  dmg: .62, blade: .62,  kb: .6,   h: .9,  stop: .7 },
-};
-export function buildMoves(w, st) {
-  const f = WEAPON_FEEL[w.type] || WEAPON_FEEL.sword;
-  const m = d => ({ ...d, dur: d.dur * f.dur, a0: d.a0 * f.dur, a1: d.a1 * f.dur, reach: d.reach * f.reach, h: d.h * f.h,
-    dmg: Math.max(1, Math.round(d.dmg * f.dmg * st.dmgMult + st.dmg)), kb: d.kb * f.kb, blade: Math.round(d.blade * f.blade), stop: d.stop * f.stop });
-  return { combo: BASE_ATK.combo.map(m), crouch: m(BASE_ATK.crouch), air: m(BASE_ATK.air), plunge: { ...BASE_ATK.plunge, blade: Math.round(BASE_ATK.plunge.blade * f.blade) } };
-}
 
 export function clearTaps() { for (const k in taps) delete taps[k]; }
 export function knock(e, dir, kb) {
