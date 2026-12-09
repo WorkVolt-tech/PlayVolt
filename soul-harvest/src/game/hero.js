@@ -1,3 +1,4 @@
+import { layer } from './core/paper.js';
 // Soul Harvest — the hooded knight, drawn from his look + equipment.
 // Local space: facing right (+x forward, +y down), body center at (0,0), feet at y = 19.
 
@@ -23,6 +24,7 @@ function leg(ctx, hip, foot, pants, feet, f, w) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.lineWidth = w; ctx.strokeStyle = pants;
   ctx.beginPath(); ctx.moveTo(hip[0], hip[1]); ctx.lineTo(knee[0], knee[1]); ctx.lineTo(foot[0], foot[1]); ctx.stroke();
+  ctx.save(); ctx.translate(-w * .24, 0); ctx.lineWidth = w * .52; ctx.strokeStyle = 'rgba(0,0,0,.24)'; ctx.stroke(); ctx.restore();   // fold
   if (!feet) return;
   const col = shade(feet.color, f), dark = shade(feet.color, f * .6), lite = shade(feet.color, f * 1.45);
   const top = lerp2(knee, foot, feet.kind === 'greaves' ? .05 : feet.kind === 'swift' ? .2 : .4);
@@ -208,6 +210,13 @@ function torsoPath(ctx) {
   ctx.closePath();
 }
 
+// Paper fold: everything behind the crease line turns away from the light.
+function foldShade(ctx, pathFn, x0, y0, x1, y1, amt = .2) {
+  ctx.save(); pathFn(); ctx.clip();
+  ctx.fillStyle = `rgba(0,0,0,${amt})`; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(-40, y1); ctx.lineTo(-40, y0); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,242,226,.3)'; ctx.lineWidth = .5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.restore();
+}
 function torso(ctx, chest, breath) {
   const k = chest.kind;
   // below the belt: robe skirt, mail hem or plate tassets
@@ -258,6 +267,7 @@ function torso(ctx, chest, breath) {
   ctx.fillStyle = k === 'robe' ? shade(chest.trim, .7) : '#c8a040'; ctx.fillRect(2.6, 5.9, 1.8, 2.4);   // buckle
   if (k === 'robe') { ctx.fillStyle = chest.trim; ctx.beginPath(); ctx.moveTo(-3.6, 8); ctx.lineTo(-4.8, 13); ctx.lineTo(-3, 13); ctx.closePath(); ctx.fill(); }   // sash tail
   pauldron(ctx, chest, FEMALE ? -2.6 : -3, -12.6, FEMALE ? .7 : .8);                                                 // far shoulder
+  foldShade(ctx, () => torsoPath(ctx), 0, -14.2, -.6, 10, .2);              // folded down the side seam
 }
 
 // Shoulder protection by armour type: layered plate lames, mail-with-leather cap, leather pad, cloth.
@@ -280,6 +290,7 @@ function pauldron(ctx, chest, x, y, f) {
   ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 3, y + 1.3); ctx.quadraticCurveTo(x - 2.4, y - 2, x + .4, y - 2);
   ctx.quadraticCurveTo(x + 3, y - 1.6, x + 2.9, y + 1.4); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = shade(chest.pauldron, f * .55); ctx.lineWidth = .5; ctx.beginPath(); ctx.moveTo(x - 2.6, y + 1); ctx.lineTo(x + 2.6, y + 1.1); ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.moveTo(x - 3, y + 1.3); ctx.quadraticCurveTo(x - 2.4, y - 2, x + .4, y - 2); ctx.lineTo(x - .2, y + 1.3); ctx.closePath(); ctx.fill();   // folded back half
 }
 
 function face(ctx, look, t, headY, brim) {
@@ -306,6 +317,7 @@ function armTo(ctx, sh, hand, sleeve, glove, w) {
   const elbow = [sh[0] + dx / 2 - dy / n * h, sh[1] + dy / 2 + dx / n * h];
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = sleeve; ctx.lineWidth = w;
   ctx.beginPath(); ctx.moveTo(sh[0], sh[1]); ctx.lineTo(elbow[0], elbow[1]); ctx.lineTo(hand[0], hand[1]); ctx.stroke();
+  ctx.save(); ctx.translate(0, w * .24); ctx.lineWidth = w * .52; ctx.strokeStyle = 'rgba(0,0,0,.24)'; ctx.stroke(); ctx.restore();   // fold: underside in shade
   ctx.fillStyle = glove; ctx.beginPath(); ctx.arc(hand[0], hand[1], 2.3, 0, Math.PI * 2); ctx.fill();
 }
 
@@ -342,35 +354,59 @@ function weapon(ctx, w, ang, len, live, heavy) {
   return { hx, hy };
 }
 
+// A paper ribbon along an arc: flat strip that tapers at both ends and twists (narrows) as it curls,
+// with its own drop shadow. Used for slash trails.
+function ribbon(ctx, cx, cy, r, w, a0, a1, col, phase, alpha) {
+  const n = 18, out = [], inn = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, a = a0 + (a1 - a0) * t;
+    const ww = w * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.15)), .55) * (.45 + .55 * Math.abs(Math.cos(t * 4.2 + phase)));
+    out.push([cx + Math.cos(a) * (r + ww / 2), cy + Math.sin(a) * (r + ww / 2)]); inn.push([cx + Math.cos(a) * (r - ww / 2), cy + Math.sin(a) * (r - ww / 2)]);
+  }
+  const path = (ox, oy) => { ctx.beginPath(); ctx.moveTo(out[0][0] + ox, out[0][1] + oy); for (const q of out) ctx.lineTo(q[0] + ox, q[1] + oy); for (let i = inn.length - 1; i >= 0; i--) ctx.lineTo(inn[i][0] + ox, inn[i][1] + oy); ctx.closePath(); };
+  ctx.save(); ctx.globalAlpha *= alpha;
+  ctx.fillStyle = 'rgba(8,2,12,.45)'; path(.9, 1.3); ctx.fill();
+  ctx.fillStyle = col; path(0, 0); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.beginPath();                       // lit edge of the strip
+  ctx.moveTo(out[0][0], out[0][1]); for (const q of out) ctx.lineTo(q[0], q[1]);
+  for (let i = out.length - 1; i >= 0; i--) { const k = .3; ctx.lineTo(out[i][0] * (1 - k) + inn[i][0] * k, out[i][1] * (1 - k) + inn[i][1] * k); }
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
 function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
   const a = p.atk; if (!a || a.def.id === 'plunge' || a.t < a.def.a0) return;
   const d = a.def, sg = Math.sign(d.to - d.from), start = d.from - sg * .4;
-  const fade = a.t <= d.a1 ? 1 : Math.max(0, 1 - (a.t - d.a1) / 120);
+  const fade = a.t <= d.a1 ? 1 : Math.max(0, 1 - (a.t - d.a1) / 140);
   if (fade <= 0) return;
-  if (d.thrust) {                                       // stab: a straight streak along the blade
-    const c = Math.cos(ang), s = Math.sin(ang), r1 = arm + ext + len + 6, r0 = Math.max(arm, r1 - 26 - ext * 1.5);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    ctx.globalAlpha = .5 * fade; ctx.strokeStyle = w.trail[0]; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(piv.x + c * r0, piv.y + s * r0); ctx.lineTo(piv.x + c * r1, piv.y + s * r1); ctx.stroke();
-    ctx.globalAlpha = .95 * fade; ctx.strokeStyle = w.trail[1]; ctx.lineWidth = 1.6; ctx.stroke(); ctx.restore();
+  const cols = w.ribbons || [w.trail[0], '#e8433a', '#f4efe6'], heavy = d.heavy ? 1.5 : 1;
+  if (d.thrust) {                                       // stab: straight paper strips streaming back along the blade
+    const c = Math.cos(ang), s = Math.sin(ang), nx = -s, ny = c, r1 = arm + ext + len + 6;
+    cols.forEach((col, k) => {
+      const o = (k - 1) * 2.6, r0 = Math.max(arm - 6, r1 - 30 - ext * 1.6 + k * 5), ww = (3 - k * .6) * heavy;
+      ctx.save(); ctx.globalAlpha *= fade;
+      const P = (r, side) => [piv.x + c * r + nx * (o + side * ww / 2), piv.y + s * r + ny * (o + side * ww / 2)];
+      const poly = (ox, oy) => { const q = [P(r0, 0), P(r0 + 6, 1), P(r1 - k * 3, .3), P(r1 - k * 3 + 3, 0), P(r1 - k * 3, -.3), P(r0 + 6, -1)]; ctx.beginPath(); ctx.moveTo(q[0][0] + ox, q[0][1] + oy); for (const z of q) ctx.lineTo(z[0] + ox, z[1] + oy); ctx.closePath(); };
+      ctx.fillStyle = 'rgba(8,2,12,.45)'; poly(.9, 1.3); ctx.fill(); ctx.fillStyle = col; poly(0, 0); ctx.fill();
+      ctx.restore();
+    });
     return;
   }
-  const SHOULDER = piv;
-  const rO = arm + len + 5, rI = rO - (d.heavy ? 28 : w.type === 'daggers' ? 12 : 18), ccw = ang < start;
-  const [glow, core] = d.heavy && w.type === 'sword' && !w.glow ? ['#ff9a3a', '#fff1c9'] : w.trail;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = .6 * fade; ctx.fillStyle = glow;
-  ctx.beginPath(); ctx.arc(SHOULDER.x, SHOULDER.y, rO, start, ang, ccw); ctx.arc(SHOULDER.x, SHOULDER.y, rI, ang, start, !ccw); ctx.closePath(); ctx.fill();
-  ctx.globalAlpha = .95 * fade; ctx.strokeStyle = core; ctx.lineWidth = 2.5;
-  const tail = Math.abs(ang - start) > 1 ? ang - (ccw ? -1 : 1) : start;
-  ctx.beginPath(); ctx.arc(SHOULDER.x, SHOULDER.y, rO, tail, ang, ccw); ctx.stroke();
-  ctx.restore();
+  // three ribbons at different radii, each lagging a little further behind the blade
+  const span = Math.min(Math.abs(ang - start), 2.4), dir = Math.sign(ang - start) || 1, rO = arm + len + 3;
+  cols.forEach((col, k) => {
+    const lag = k * .18, a1 = ang - dir * lag, a0 = ang - dir * Math.max(lag + .2, span * (1 - k * .12));
+    if ((a1 - a0) * dir <= 0) return;
+    ribbon(ctx, piv.x, piv.y, rO - k * (6 * heavy), (7 - k * 1.6) * heavy, a0, a1, col, k * 1.7 + a.t * .004, fade);
+  });
 }
 
 // p: hero state (dir, squash, flip, lean, vx, vy, onGround, dashing, plunging, atk, runPhase, animT, wraith, swordAngle())
 // kit: resolved loadout { look, gear }
-export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
+export function drawHero(ctx0, sx, y, p, kit, { shadow = true } = {}) {
+  let ctx = ctx0;
   const { look, gear } = kit, W = p.wraith;
+  // Paper-craft: each part is drawn as a sheet — drop shadow on the layer behind, white cut edge, crumple, folds.
+  const L = fn => layer(ctx0, c => { const prev = ctx; ctx = c; fn(); ctx = prev; }, { on: !W, cell: 3, crumpleA: .55 });
   FEMALE = look.body === 'female';
   const w = gear.weapon, chest = gear.chest, cloak = gear.cloak, head = gear.head;
   ctx.save();
@@ -405,20 +441,31 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const headSpace = fn => { ctx.save(); ctx.translate(.6, -14); ctx.scale(HEAD_S, HEAD_S); ctx.translate(-.6, 14); fn(); ctx.restore(); };
 
   // cloak hangs from the shoulders and reacts to speed and falling
-  if (cloak.color) upper(() => {
+  if (cloak.color) L(() => upper(() => {
     const drag = Math.min(14, Math.abs(p.vx) * 2.6 + (p.dashing ? 8 : 0));
     const capeY = 21 + LIFT - upY - Math.max(0, Math.min(10, p.vy)) * 1.3 + Math.sin(p.animT * .18) * 1.2 + (idle ? breath * .6 : 0);
     ctx.save(); if (cloak.alpha) ctx.globalAlpha *= cloak.alpha;
     ctx.fillStyle = W ? 'rgba(100,150,255,.35)' : cloak.color;
-    ctx.beginPath(); ctx.moveTo(7, -15); ctx.lineTo(8, 14 + LIFT);
-    ctx.quadraticCurveTo(-2, 23, -13 - drag + Math.sin(p.animT * .2) * 2, capeY);
-    ctx.quadraticCurveTo(-19 - drag * .6, 2, -9, -15); ctx.closePath(); ctx.fill();
-    if (cloak.lining) { ctx.strokeStyle = cloak.lining; ctx.lineWidth = 1.2; ctx.stroke(); }
+    // torn paper hem: the cape ends in ragged strips that trail behind
+    const tipX = -13 - drag + Math.sin(p.animT * .2) * 2, n = 6;
+    const hem = []; for (let i = 0; i <= n; i++) { const t = i / n; hem.push([8 + (tipX - 8) * t + (i % 2 ? 1.2 : -.6), 14 + LIFT + (capeY - 14 - LIFT) * t + (i % 2 ? -3.2 - t * 2 : 1)]); }
+    const capePath = () => {
+      ctx.beginPath(); ctx.moveTo(7, -15); ctx.lineTo(8, 14 + LIFT);
+      for (const h of hem) ctx.lineTo(h[0], h[1]);
+      ctx.quadraticCurveTo(-19 - drag * .6, 2, -9, -15); ctx.closePath();
+    };
+    capePath(); ctx.fill();
+    // fold: the far half of the cape turns away from the light
+    ctx.save(); capePath(); ctx.clip();
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.moveTo(-1, -15); ctx.lineTo(-30, -15); ctx.lineTo(-30, 40); ctx.lineTo(tipX * .55, 40); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,240,225,.22)'; ctx.lineWidth = .6; ctx.beginPath(); ctx.moveTo(-1, -15); ctx.lineTo(tipX * .55, 40); ctx.stroke();
     ctx.restore();
-  });
+    if (cloak.lining) { ctx.strokeStyle = cloak.lining; ctx.lineWidth = 1.2; capePath(); ctx.stroke(); }
+    ctx.restore();
+  }));
 
   // far arm swings opposite the near leg; holds the second dagger
-  upper(() => {
+  L(() => upper(() => {
     let a;
     const casting = p.castT > 0;
     if (casting) a = -.25 + Math.sin(p.animT * .5) * .05;                      // casting: free hand thrust forward
@@ -428,7 +475,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     const sh = [FAR_SHOULDER.x, FAR_SHOULDER.y], hand = [sh[0] + Math.cos(a) * FAR_ARM + offExt, sh[1] + Math.sin(a) * FAR_ARM + .5];
     const darkSleeve = W ? sleeve : shade(chest.body, .65);
     armTo(ctx, sh, hand, darkSleeve, W ? glove : shade(gear.hands.color, .7), 3.4);
-    if (casting) {                                                                   // spell light in the palm
+    if (casting && ctx === ctx0) {                                                   // spell light in the palm (not part of the paper)
       const k = Math.min(1, p.castT / 320), r = 4 + (1 - k) * 5, col = p.castCol || '#ffffff';
       const g = ctx.createRadialGradient(hand[0], hand[1], 0, hand[0], hand[1], r * 2.2);
       g.addColorStop(0, '#ffffff'); g.addColorStop(.3, col); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -438,14 +485,13 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
       const oa = offAng !== null ? offAng : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
       ctx.strokeStyle = offAng !== null && offLive ? '#fff4e0' : w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * OFF_DAGGER, hand[1] + s * OFF_DAGGER); ctx.stroke();
     }
-  });
+  }));
 
-  leg(ctx, [FEMALE ? -2.6 : -2, 8 - LIFT + cr * 11.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.9 : 4.2);
-  leg(ctx, [FEMALE ? 2.6 : 2, 8 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 4.1 : 4.5);
+  L(() => leg(ctx, [FEMALE ? -2.6 : -2, 8 - LIFT + cr * 11.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.9 : 4.2));
+  L(() => leg(ctx, [FEMALE ? 2.6 : 2, 8 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 4.1 : 4.5));
 
-  ctx.save(); ctx.translate(0, upY - LIFT);
-  torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
-  headSpace(() => {
+  L(() => upper(() => torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath)));
+  L(() => upper(() => headSpace(() => {
     if (!W) hairBack(ctx, look, head.kind);
     face(ctx, look, p.animT, headY, head.kind === 'hood');
     ctx.save(); ctx.translate(0, headY);
@@ -454,8 +500,9 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     else { headGear(ctx, head, W); hairFront(ctx, look, head.kind); }
     if (head.kind === 'helm') { ctx.save(); ctx.fillStyle = look.eyes; ctx.fillRect(2, -21.3, 1.8, 1.3); ctx.fillRect(4.8, -21.3, 1.8, 1.3); ctx.restore(); }
     ctx.restore();
-  });
+  })));
 
+  ctx.save(); ctx.translate(0, upY - LIFT);
   if (!(p.atk && p.atk.def.off)) slashTrail(ctx, p, w, ang, len, SHOULDER, ARM, ext);
   if (offAng !== null) slashTrail(ctx, p, w, offAng, OFF_DAGGER, FAR_SHOULDER, FAR_ARM, offExt);
   if (p.plunging) {
@@ -466,10 +513,10 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   // weapon arm (upper arm + forearm), weapon, then the near shoulder plate over it
   const c = Math.cos(ang), sn = Math.sin(ang), hx = SHOULDER.x + c * ARM + ext, hy = SHOULDER.y + sn * ARM;
   const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
-  ctx.save(); ctx.translate(ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy); ctx.restore();
-  armTo(ctx, [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5], [hx, hy], sleeve, glove, 3.8);
-  if (!W) pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
-  if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY); hairOverHood(ctx, look); });
   ctx.restore();
+  L(() => upper(() => { ctx.save(); ctx.translate(ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy); ctx.restore(); }));
+  L(() => upper(() => armTo(ctx, [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5], [hx, hy], sleeve, glove, 3.8)));
+  if (!W) L(() => upper(() => pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1)));
+  if (!W && head.kind === 'hood') L(() => upper(() => headSpace(() => { ctx.translate(0, headY); hairOverHood(ctx, look); })));
   ctx.restore();
 }

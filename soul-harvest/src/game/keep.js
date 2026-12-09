@@ -4,7 +4,7 @@ import { drawClash, updateClash } from './combat/clash.js';
 import { SOULS } from './combat/souls.js';
 import { codeMap, loadBinds } from './controls.js';
 import { held, press, release, setBinds } from './core/input.js';
-import { GROUND, S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setCtx, soulInv, soulOrbs } from './core/state.js';
+import { GROUND, RS, S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setCtx, soulInv, soulOrbs } from './core/state.js';
 import { updateCam } from './core/util.js';
 import { Enemy } from './entities/enemy.js';
 import { BOSS_TYPE, ET } from './entities/enemyTypes.js';
@@ -61,6 +61,7 @@ function step(ts) {
   let steps = 0;
   while (acc >= STEP && steps < 6) { simulate(STEP); acc -= STEP; steps++; }
   if (steps === 6) acc = 0;                       // fell far behind (tab was hidden): don't fast-forward
+  ctx.setTransform(RS, 0, 0, RS, 0, 0);            // draw in game units on the RS× canvas
   game.draw();
   if (showHit) {                                   // ?hitbox: show where blades actually cut this step
     if (player.atkBox && player.atkBox.pts) drawPts(ctx, player.atkBox.pts, cam.x, '#00ffcc');

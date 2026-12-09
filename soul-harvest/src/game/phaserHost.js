@@ -1,6 +1,7 @@
 // Phaser owns the loop, scaling and the on-page canvas; the Crimson Keep draws into a canvas texture each frame.
 import Phaser from 'phaser';
 import { startKeep } from './keep.js';
+import { RS } from './core/state.js';
 
 export const VIEW_W = 960, VIEW_H = 390;
 
@@ -9,8 +10,8 @@ export function startPhaser({ parent, loadout, onArmoryKey }) {
   const game = new Phaser.Game({
     type: Phaser.CANVAS,
     parent,
-    width: VIEW_W,
-    height: VIEW_H,
+    width: VIEW_W * RS,
+    height: VIEW_H * RS,
     backgroundColor: '#060008',
     banner: false,
     audio: { noAudio: true },
@@ -19,7 +20,7 @@ export function startPhaser({ parent, loadout, onArmoryKey }) {
     scene: {
       key: 'crimson-keep',
       create() {
-        const tex = this.textures.createCanvas('keep', VIEW_W, VIEW_H);
+        const tex = this.textures.createCanvas('keep', VIEW_W * RS, VIEW_H * RS);
         this.add.image(0, 0, 'keep').setOrigin(0);
         keep = startKeep({ canvas: tex.canvas, loadout, onArmoryKey });
         window.soulHarvest = keep; window.__phaser = this.game; // handles for automated playtests
