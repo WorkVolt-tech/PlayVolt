@@ -1,0 +1,43 @@
+// Rebindable keyboard/touch input: actions, held/tapped state, focus handling.
+import { clashTap } from '../combat/clash.js';
+import { codeMap } from '../controls.js';
+import { S } from './state.js';
+import { player } from '../entities/player.js';
+import { game } from '../game.js';
+import { updatePotions, updateSkillBar } from '../ui/hud.js';
+
+// ── input (rebindable actions; keyboard and touch both call press/release) ──
+export const held = {}, taps = {};
+export function press(action) {
+  if (action === 'armory') { if (S.onArmoryKey) S.onArmoryKey(); return; }
+  if (S.armoryOpen) return;
+  if (S.clash && !S.clash.result) { if (action === 'attack' && !held.attack) clashTap(); held[action] = true; return; }
+  if (!held[action]) taps[action] = true;
+  held[action] = true;
+  if (action === 'restart' && player.dead) S.restart();
+  if (S.gamePaused || player.dead) return;
+  if (action.startsWith('skill')) game.useSkill(Number(action.slice(5)) - 1);
+  if (action === 'hpPotion') player.drinkPotion('hp');
+  if (action === 'mpPotion') player.drinkPotion('mp');
+}
+export function release(action) { held[action] = false; }
+document.addEventListener('keydown', e => {
+  if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.key === 'Escape' && S.armoryOpen) { if (S.onArmoryKey) S.onArmoryKey(); e.preventDefault(); return; }
+  // Tab would move keyboard focus to the Armory button and then out of the page into the browser's
+  // address bar, cutting the game off from the keyboard. Swallow it while playing (it still works in the Armory).
+  if (e.code === 'Tab' && !S.armoryOpen && !S.byCode.Tab) { e.preventDefault(); return; }
+  const acts = S.byCode[e.code]; if (!acts) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  acts.forEach(press);
+});
+document.addEventListener('keyup', e => { const acts = S.byCode[e.code]; if (acts) acts.forEach(release); });
+// If the browser window loses keyboard focus (another app, a system pop-up such as Windows' Sticky Keys
+// prompt, the address bar…), key presses stop reaching the game. Pause and say so instead of silently
+// ignoring input; any click or key press on the page resumes.
+window.addEventListener('blur', () => { for (const k in held) held[k] = false; if (!player.dead) S.focusLost = true; });
+window.addEventListener('focus', () => { S.focusLost = false; });
+document.addEventListener('pointerdown', () => { if (S.focusLost) { S.focusLost = false; window.focus(); } });
+document.addEventListener('keydown', () => { S.focusLost = false; }, true);
+export function setBinds(b) { S.binds = b; S.byCode = codeMap(b); for (const k in held) held[k] = false; updateSkillBar(); updatePotions(); }

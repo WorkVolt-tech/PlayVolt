@@ -1,0 +1,258 @@
+// Game state: waves, spawning, the per-step update of every system, loot and drawing the world.
+import { tryClash } from './combat/clash.js';
+import { POTION_MAX, rankOf } from './combat/skills.js';
+import { SOULS } from './combat/souls.js';
+import { GROUND, S, VH, VW, WORLD_W, ctx, enemyShots, floatTexts, fxs, particles, projectiles, shake, soulInv, soulOrbs } from './core/state.js';
+import { addPart, flash, floatTxt, notif, rectsOverlap, worldToScreen } from './core/util.js';
+import { Enemy, glow, playerBox } from './entities/enemy.js';
+import { BOSS_TYPE, ET } from './entities/enemyTypes.js';
+import { knock, player } from './entities/player.js';
+import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls } from './ui/hud.js';
+import { drawBg, drawMinimap, drawPlatform, platforms } from './world/level.js';
+
+// ── GAME ──────────────────────────────────────────
+export const game = {
+  enemies: [], wave: 0, waveT: 2500, spawnQ: [],
+  equip: [null, null, null, null, null],
+  skillCD: [0, 0, 0, 0, 0],
+  spellPow: 0,
+  get player() { return player; },
+  timers: [],
+  later(ms, fn) { this.timers.push({ t: ms, fn }); },
+
+  useSkill(i) {
+    const sk = this.equip[i]; if (!sk || player.dead) return;
+    if (this.skillCD[i] > 0) return;
+    if (player.mp < sk.mp) { notif('Not enough mana — ' + sk.mp + ' MP'); return; }
+    const k = 1 + .2 * (rankOf(sk.id) - 1);
+    if (sk.use(this, player.x, player.y, player.dir, k) === false) { notif('No enemies in sight'); return; }
+    player.mp -= sk.mp; updateMP(); player.castT = 320; player.castCol = sk.col;
+    this.skillCD[i] = sk.cd;
+    floatTxt(player.x, player.y - 55, sk.icon + ' ' + sk.name, sk.col);
+    const el = document.getElementById('sl' + i); el.classList.add('active'); setTimeout(() => el.classList.remove('active'), 280);
+  },
+
+  // Loot is a chance, not a given: an enemy's own soul ~40%, a second soul type for some, potions sometimes.
+  dropLoot(e) {
+    const at = (dx, item) => soulOrbs.push({ wx: e.wx + dx, y: e.y - 18, vy: -2.5 - Math.random() * 1.5, life: 600, pulse: 0, ...item });
+    if (e.isBoss) {
+      at(0, { soul: SOULS[8] });
+      const unknown = SOULS.filter(x => !soulInv[x.id] && x.id !== 'drain');
+      at(24, { soul: (unknown.length ? unknown : SOULS)[Math.floor(Math.random() * (unknown.length || SOULS.length))] });
+      at(-20, { potion: 'hp' }); at(-36, { potion: 'hp' }); at(38, { potion: 'mp' }); at(52, { potion: 'mp' });
+      return;
+    }
+    let dx = 0;
+    if (Math.random() < .4) { at(dx, { soul: e.type.soul2 && Math.random() < .35 ? e.type.soul2 : e.type.soul }); dx += 18; }
+    if (Math.random() < .1) { at(dx, { potion: 'hp' }); dx += 18; }
+    if (Math.random() < .13) at(dx, { potion: 'mp' });
+  },
+
+  collectSoul(soul) {
+    const before = rankOf(soul.id);
+    player.souls += 1; updateSouls();
+    soulInv[soul.id]++; updateSoulPanel();
+    player.gainXP(soul.xp || 5);
+    const after = rankOf(soul.id);
+    if (before === 0) {
+      const slot = this.equip.findIndex(x => x === null);
+      if (slot >= 0) { this.equip[slot] = soul; notif('✦ New skill: ' + soul.icon + ' ' + soul.name + ' — slot ' + (slot + 1)); }
+      else notif('✦ New skill: ' + soul.icon + ' ' + soul.name + ' — swap it in from the Armory');
+      updateSkillBar();
+    } else if (after > before) { notif('✦ ' + soul.icon + ' ' + soul.name + ' reached rank ' + after + ' (+' + (after - 1) * 20 + '% dmg)'); updateSkillBar(); }
+    else notif(soul.icon + ' ' + soul.name + ' soul +1');
+  },
+
+  collectPotion(kind) {
+    if (player.potions[kind] < POTION_MAX) { player.potions[kind]++; notif(kind === 'hp' ? '🧪 Health potion' : '🧪 Mana potion'); updatePotions(); return true; }
+    // bag full: drink it on the spot if it helps, otherwise leave it on the floor
+    if (kind === 'hp' && player.hp < player.maxHp) { const a = Math.min(player.maxHp - player.hp, Math.round(player.maxHp * .4)); player.hp += a; floatTxt(player.x, player.y - 44, '+' + a + ' HP', '#55ff88'); updateHP(); return true; }
+    if (kind === 'mp' && player.mp < player.maxMp) { const a = Math.min(player.maxMp - player.mp, Math.round(player.maxMp * .5)); player.mp += a; floatTxt(player.x, player.y - 44, '+' + a + ' MP', '#66aaff'); updateMP(); return true; }
+    return false;
+  },
+
+  spawnWave() {
+    this.wave++;
+    document.getElementById('wave-display').textContent = 'WAVE ' + this.wave;
+    const types = [ET.skeleton, ET.bat, ET.ghost, ET.blood_knight, ET.necromancer, ET.gargoyle];
+    const count = 2 + this.wave;
+    for (let i = 0; i < count; i++) {
+      const t = types[Math.floor(Math.random() * Math.min(types.length, 1 + Math.floor(this.wave / 2)))];
+      const sx = Math.random() > .5 ? player.x + VW / 2 + 80 : player.x - VW / 2 - 80;
+      const clampedX = Math.max(t.w / 2, Math.min(WORLD_W - t.w / 2, sx));
+      this.spawnQ.push({ t, wx: clampedX, delay: i * 450 });
+    }
+    if (this.wave % 5 === 0) {
+      const bx = player.x + VW * .5;
+      this.spawnQ.push({ t: BOSS_TYPE, wx: Math.min(WORLD_W - 60, bx), delay: (count + 1) * 450 });
+      setTimeout(() => {
+        document.getElementById('boss-bar').style.display = 'block';
+        document.getElementById('boss-name').textContent = '☩ THE CRIMSON WARDEN ☩';
+        flash('#330000', .6, 10); notif('☩ A POWERFUL ENEMY APPROACHES ☩');
+      }, (count + 1) * 450 + 600);
+    }
+    this.waveT = 0;
+  },
+
+  update(dt) {
+    if (player.dead) return;
+    player.update(dt);
+    if (player.atkBox) for (const e of this.enemies) if (tryClash(e)) return;
+    this.waveT += dt;
+    this.spellPow = player.level * 5 + S.kit.stats.spell;
+    for (const s of this.spawnQ) { s.delay -= dt; if (s.delay <= 0) { this.enemies.push(new Enemy(s.t, s.wx, GROUND - s.t.h / 2 - 2)); s.done = true; } }
+    this.spawnQ = this.spawnQ.filter(s => !s.done);
+    const alive = this.enemies.filter(e => !e.dead);
+    if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
+    for (const e of this.enemies) e.update(dt);
+    // keep enemies from stacking into one blob
+    const live = this.enemies.filter(e => !e.dead && !e.type.flying);
+    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+      const a = live[i], b = live[j], dx = b.wx - a.wx, min = (a.w + b.w) * .42;
+      if (Math.abs(dx) < min && Math.abs(a.y - b.y) < 20) { const push = (min - Math.abs(dx)) * .25 * (dx >= 0 ? 1 : -1); if (!a.isBoss) a.wx -= push; if (!b.isBoss) b.wx += push; }
+    }
+    // enemy projectiles: slow homing, can be slashed out of the air, ducked or dodged
+    for (const o of enemyShots) {
+      if (o.homing) { const want = Math.atan2(player.y - 12 - o.y, player.x - o.wx), cur = Math.atan2(o.vy, o.vx), sp = Math.hypot(o.vx, o.vy);
+        let d = want - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+        const na = cur + Math.max(-o.homing, Math.min(o.homing, d)); o.vx = Math.cos(na) * sp; o.vy = Math.sin(na) * sp; }
+      o.wx += o.vx; o.y += o.vy; o.life--;
+      if (o.y > GROUND + 4 || o.wx < 0 || o.wx > WORLD_W) o.life = 0;
+      if (player.atkBox && rectsOverlap(player.atkBox.wx, player.atkBox.y, player.atkBox.w, player.atkBox.h, o.wx, o.y, o.r * 2, o.r * 2)) {
+        o.life = 0; addPart(o.wx, o.y, o.col, 10, 4); floatTxt(o.wx, o.y - 12, 'CUT', '#ffe2a0'); continue; }
+      const pb = playerBox();
+      if (o.life > 0 && rectsOverlap(pb.x, pb.y, pb.w, pb.h, o.wx, o.y, o.r * 1.6, o.r * 1.6)) { o.life = 0; addPart(o.wx, o.y, o.col, 8, 3); player.takeDmg(o.dmg, o.wx - o.vx * 4); }
+    }
+    for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].life <= 0) enemyShots.splice(i, 1);
+    this.enemies = this.enemies.filter(e => !e.dead || e.deathT > 0);
+
+    // melee hits — hit-stop, knockback, sparks
+    if (player.atkBox) {
+      const ab = player.atkBox;
+      let landed = false;
+      const firstContact = ab.hit.size === 0;
+      for (const e of this.enemies) {
+        if (e.dead || ab.hit.has(e)) continue;
+        if (rectsOverlap(ab.wx, ab.y, ab.w, ab.h, e.wx, e.y, e.w, e.h)) {
+          e.hit(ab.dmg); floatTxt(e.wx, e.y - 32, '-' + ab.dmg, ab.heavy ? '#ff8844' : '#ffcc44'); ab.hit.add(e);
+          knock(e, player.dir, ab.kb); landed = true;
+          addPart(e.wx - player.dir * 6, e.y, '#ffffff', 5, 7); addPart(e.wx, e.y, ab.heavy ? '#ff8833' : '#ffcc66', ab.heavy ? 10 : 5, 6);
+        }
+      }
+      if (landed) {
+        if (firstContact) S.hitStop = Math.max(S.hitStop, ab.stop);   // one freeze per swing, not one per enemy
+        shake.t = Math.max(shake.t, ab.shake);
+        if (ab.heavy) flash('#331100', .18);
+        if (ab.pogo) player.vy = Math.min(player.vy, -4);
+        if (ab.plunge) { player.plunging = false; player.atk = null; player.atkBox = null; player.vy = -8; player.airJumps = 1; player.airDash = true; shake.t = Math.max(shake.t, 6); }
+      }
+    }
+
+    // projectiles
+    for (const p of projectiles) {
+      if (!p.isLightning && !p.isDrain) { p.wx += p.vx; p.y += p.vy; if (p.fire) p.vy += .12; }
+      p.life--;
+      if (p.trail) { p.trail.push({ wx: p.wx, y: p.y }); if (p.trail.length > 6) p.trail.shift(); }
+      if (!p.isLightning && !p.isDrain) {
+        for (const e of this.enemies) {
+          if (e.dead) continue;
+          if (Math.abs(e.wx - p.wx) < e.w / 2 + p.r && Math.abs(e.y - p.y) < e.h / 2 + p.r) {
+            e.hit(p.dmg); floatTxt(e.wx, e.y - 30, '-' + p.dmg, '#cc88ff'); p.life = 0;
+          }
+        }
+      }
+      if (p.y > VH + 20) p.life = 0;
+    }
+
+    // skill effects
+    for (let i = fxs.length - 1; i >= 0; i--) if (!fxs[i].update(dt)) fxs.splice(i, 1);
+
+    // soul orbs
+    for (const o of soulOrbs) {
+      o.vy += .15; o.y += o.vy; o.life--; o.pulse += .1;
+      if (o.y > GROUND - 12) { o.vy *= -.45; o.y = GROUND - 12; }
+      if (Math.abs(player.x - o.wx) < 34 && Math.abs(player.y - o.y) < 40) {
+        if (o.soul) { this.collectSoul(o.soul); o.life = 0; addPart(o.wx, o.y, o.soul.col, 12, 4); }
+        else if (this.collectPotion(o.potion)) { o.life = 0; addPart(o.wx, o.y, o.potion === 'hp' ? '#ff5566' : '#5588ff', 10, 3); }
+      }
+    }
+
+    // cleanup
+    for (let i = particles.length - 1; i >= 0; i--) { particles[i].life--; if (particles[i].life <= 0) particles.splice(i, 1); else { particles[i].wx += particles[i].vx; particles[i].y += particles[i].vy; particles[i].vy += .08; } }
+    for (let i = floatTexts.length - 1; i >= 0; i--) { floatTexts[i].y += floatTexts[i].vy; floatTexts[i].life--; if (floatTexts[i].life <= 0) floatTexts.splice(i, 1); }
+    for (let i = soulOrbs.length - 1; i >= 0; i--) if (soulOrbs[i].life <= 0) soulOrbs.splice(i, 1);
+    for (let i = projectiles.length - 1; i >= 0; i--) if (projectiles[i].life <= 0) projectiles.splice(i, 1);
+    if (S.flashAlpha > 0) S.flashAlpha -= .03;
+    if (shake.t > 0) { shake.t--; shake.x = (Math.random() - .5) * shake.t * .35; shake.y = (Math.random() - .5) * shake.t * .35; }
+  },
+
+  draw() {
+    ctx.save();
+    if (shake.t > 0) ctx.translate(shake.x, shake.y);
+    drawBg();
+    for (const p of platforms) drawPlatform(p);
+
+    // soul orbs
+    for (const o of soulOrbs) {
+      const sx = worldToScreen(o.wx); if (sx < -20 || sx > VW + 20) continue;
+      if (o.life < 120 && Math.floor(o.life / 8) % 2) continue;                       // blink before vanishing
+      const pu = Math.sin(o.pulse) * 4, col = o.soul ? o.soul.col : o.potion === 'hp' ? '#ff3355' : '#3377ff';
+      const gr = ctx.createRadialGradient(sx, o.y, 0, sx, o.y, 16 + pu); gr.addColorStop(0, col); gr.addColorStop(1, 'transparent');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, o.y, 16 + pu, 0, Math.PI * 2); ctx.fill();
+      if (o.soul) { ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.soul.icon, sx, o.y); }
+      else {                                                                            // little round-bottom flask
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, o.y + 2, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(sx - 2, o.y - 6, 4, 5);
+        ctx.fillStyle = '#d8c8a8'; ctx.fillRect(sx - 2.5, o.y - 8, 5, 2.5);
+        ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(sx - 3, o.y, 1.6, 3);
+      }
+    }
+
+    // projectiles
+    for (const p of projectiles) {
+      const sx = worldToScreen(p.wx); if (sx < -20 || sx > VW + 20) continue;
+      ctx.save();
+      if (p.isLightning) {
+        const ex = worldToScreen(p.ex);
+        ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.globalAlpha = Math.min(1, p.life / 12);
+        ctx.beginPath(); ctx.moveTo(sx, p.y);
+        const mx = (sx + ex) * .5 + (Math.random() - .5) * 30, my = (p.y + p.ey) * .5 + (Math.random() - .5) * 30;
+        ctx.quadraticCurveTo(mx, my, ex, p.ey); ctx.stroke(); ctx.globalAlpha *= .3; ctx.lineWidth = 6; ctx.stroke();
+      } else if (p.isDrain) {
+        const ex = worldToScreen(p.ex);
+        ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.globalAlpha = p.life / 16;
+        ctx.beginPath(); ctx.moveTo(sx, p.y); ctx.lineTo(ex, p.ey); ctx.stroke();
+      } else {
+        ctx.fillStyle = p.col; glow(sx, p.y, p.col.length === 7 ? p.col : '#ffffff', p.r * 1.3, .6);
+        if (p.trail) for (let ti = 0; ti < p.trail.length; ti++) { ctx.globalAlpha = (ti / p.trail.length) * .4; ctx.beginPath(); ctx.arc(worldToScreen(p.trail[ti].wx), p.trail[ti].y, p.r * .5, 0, Math.PI * 2); ctx.fill(); }
+        ctx.globalAlpha = 1;
+        if (p.isskull) { ctx.font = (p.r * 2) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('💀', sx, p.y); }
+        else { ctx.beginPath(); ctx.arc(sx, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
+      }
+      ctx.restore();
+    }
+
+    for (const e of this.enemies) e.draw();
+    for (const o of enemyShots) {
+      const sx = worldToScreen(o.wx); if (sx < -20 || sx > VW + 20) continue;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(sx, o.y, o.col, o.r * 1.6, .8); ctx.fillStyle = o.col;
+      ctx.globalAlpha = .35; ctx.beginPath(); ctx.arc(sx - o.vx * 2, o.y - o.vy * 2, o.r * .8, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, o.y, o.r * .4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    player.draw();
+    for (const f of fxs) f.draw();
+
+    // particles
+    for (const p of particles) { const sx = worldToScreen(p.wx); if (sx < -10 || sx > VW + 10) continue; ctx.save(); ctx.globalAlpha = p.life / 30; ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(sx, p.y, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+    // float texts
+    for (const f of floatTexts) { const sx = worldToScreen(f.wx); if (sx < -60 || sx > VW + 60) continue; ctx.save(); ctx.globalAlpha = Math.min(1, f.life / 40); ctx.fillStyle = f.col; ctx.font = 'bold 13px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f.t, sx, f.y); ctx.restore(); }
+
+    if (S.flashAlpha > 0) { ctx.save(); ctx.globalAlpha = S.flashAlpha; ctx.fillStyle = S.flashColor; ctx.fillRect(-20, -20, VW + 40, VH + 40); ctx.restore(); }
+    ctx.restore();
+
+    // combo text (screen space)
+    if (player.combo > 1 && player.comboT > 0) { ctx.save(); ctx.font = 'bold 10px "Cinzel",serif'; ctx.fillStyle = '#ffcc44'; ctx.textAlign = 'left'; ctx.fillText(player.combo === 3 ? '⚡ HEAVY!' : 'COMBO x' + player.combo, worldToScreen(player.x) - 18, player.y - 52); ctx.restore(); }
+
+    drawMinimap();
+  }
+};

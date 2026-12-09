@@ -1,0 +1,28 @@
+// Camera, screen flash/shake, particles, floating text, notifications, glow sprites, small math helpers.
+import { S, VW, WORLD_W, cam, floatTexts, particles, shake } from './state.js';
+import { player } from '../entities/player.js';
+
+// ── camera ────────────────────────────────────────
+export function worldToScreen(wx) { return wx - cam.x; }
+export function updateCam() {
+  const target = player.x - VW / 2;
+  cam.x = Math.max(0, Math.min(WORLD_W - VW, target));
+}
+
+// ── utils ──────────────────────────────────────────
+
+export function flash(c, a, sh = 0) { S.flashColor = c; S.flashAlpha = a; if (sh > 0) shake.t = sh; }
+export function addPart(wx, y, col, n = 6, spd = 3) {
+  for (let i = 0; i < n; i++)
+    particles.push({ wx, y, vx: (Math.random() - .5) * spd, vy: (Math.random() - .5) * spd - 1.5, col, life: 28 + Math.random() * 18, size: 1.5 + Math.random() * 2.5 });
+}
+export function floatTxt(wx, y, t, col) { floatTexts.push({ wx, y, t, col, life: 55, vy: -1.1 }); }
+export let notifTimer = null;
+export function notif(msg) {
+  const e = document.getElementById('notif'); e.textContent = msg; e.style.opacity = 1;
+  clearTimeout(notifTimer); notifTimer = setTimeout(() => e.style.opacity = 0, 2600);
+}
+export function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+  return ax - aw / 2 < bx + bw / 2 && ax + aw / 2 > bx - bw / 2 &&
+         ay - ah / 2 < by + bh / 2 && ay + ah / 2 > by - bh / 2;
+}
