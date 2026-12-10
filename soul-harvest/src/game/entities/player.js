@@ -1,5 +1,5 @@
 // The knight: movement, jumping, dashing, crouching, melee timeline, damage, levelling; and the melee move sets.
-import { defense } from '../combat/attrs.js';
+import { damageTaken, poise } from '../combat/attrs.js';
 import { bbox, sweep } from '../combat/blade.js';
 import { dizzy } from '../combat/clash.js';
 import { held, taps } from '../core/input.js';
@@ -32,14 +32,16 @@ export const player = {
       return;
     }
     if (this.wraith || this.iframes > 0) return;
-    d = Math.max(1, Math.round(d * (1 - defense())));                // VIT: physical defense
+    d = damageTaken(d);                                              // armor DEF blocks a flat part, then VIT a percentage
     this.hp = Math.max(0, this.hp - d);
     this.iframes = 800;
     if (fromX !== undefined) {                                  // knocked back, swing interrupted
       this.hang = null; this.climb = null; this.grabCD = 400;
-      const s = this.x === fromX ? -this.dir : Math.sign(this.x - fromX);
-      this.vx = s * 5.5; this.vy = Math.min(this.vy, -3.5); this.onGround = false;
-      this.atk = null; this.atkBox = null; this.plunging = false; this.squash = .5;
+      const s = this.x === fromX ? -this.dir : Math.sign(this.x - fromX), po = poise();
+      this.vx = s * 5.5 * (1 - po); this.vy = Math.min(this.vy, -3.5 * (1 - po)); if (po < .5) this.onGround = false;   // poise: knocked back less
+      const tank = po >= .3 && d < this.maxHp * .2;                     // with enough poise a light hit doesn't break your swing
+      if (!tank) { this.atk = null; this.atkBox = null; this.plunging = false; } else floatTxt(this.x, this.y - 52, 'POISE', '#c8d8e8');
+      this.squash = .5 * (1 - po);
       S.hitStop = Math.max(S.hitStop, 60); shake.t = Math.max(shake.t, 6);
     }
     floatTxt(this.x, this.y - 38, '-' + d, '#ff4444');

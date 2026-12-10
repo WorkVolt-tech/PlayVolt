@@ -39,6 +39,13 @@ export const lootMult = () => 1 + pts('luk') * .03;
 export const treasureChance = () => Math.min(.25, pts('luk') * .005);
 export const hpBonus = () => pts('vit') * 8;
 export const defense = () => Math.min(.5, pts('vit') * .01);
+export const poise = () => Math.min(.6, pts('vit') * .008 + ((S.kit && S.kit.stats.poise) || 0));   // VIT + heavy armor: stand your ground
+export const armorDef = () => (S.kit && S.kit.stats.def) || 0;
+// A hit against you: armor blocks DEF/2 flat (at least 15% always gets through), then VIT takes its percentage off.
+export function damageTaken(d) {
+  const blocked = Math.max(Math.ceil(d * .15), d - armorDef() / 2);
+  return Math.max(1, Math.round(blocked * (1 - defense())));
+}
 
 // melee damage against one enemy: weapon scaling, armor (cut by STR), and a DEX crit roll
 export function meleeDamage(base, e, type) {
@@ -53,6 +60,6 @@ export function summary(type) {
   return {
     phys: Math.round((physMult(type) - 1) * 100), pen: Math.round(armorPen() * 100), crit: Math.round(critChance() * 1000) / 10, critX: Math.round(critMult() * 100) / 100,
     spell: spellBonus(), mp: mpBonus(), loot: Math.round((lootMult() - 1) * 100), treasure: Math.round(treasureChance() * 1000) / 10,
-    hp: hpBonus(), def: Math.round(defense() * 100), scaling: scalingText(type),
+    hp: hpBonus(), def: Math.round(defense() * 100), armor: armorDef(), poise: Math.round(poise() * 100), scaling: scalingText(type),
   };
 }

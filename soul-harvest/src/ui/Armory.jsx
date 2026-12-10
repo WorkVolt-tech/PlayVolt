@@ -97,7 +97,7 @@ function GearTab({ loadout, onChange, host }) {
                     <button key={it.id} className={'item' + (kit.ids[s.id] === it.id ? ' on' : '') + (has(it.id) ? '' : ' locked')} disabled={!has(it.id)}
                       title={has(it.id) ? '' : w.gearSource(it.id)} onClick={() => setGear(s.id, it.id)}>
                       <span className="item-name">{has(it.id) ? it.name : '🔒 ' + it.name}</span>
-                      <span className="item-stat">{has(it.id) ? statText(it) : w.gearSource(it.id)}</span>
+                      <span className="item-stat">{has(it.id) ? statText(it, s.id) : w.gearSource(it.id)}</span>
                       {it.type && <span className="item-scale">Scales: {scalingText(it.type)}</span>}
                     </button>
                   ))}
@@ -191,11 +191,11 @@ function StatsTab({ host }) {
     dex: `${info.crit}% critical chance`,
     int: `+${info.spell} soul power · +${info.mp} max mana`,
     luk: `crits deal ${info.critX}× · +${info.loot}% souls, potions & gold · ${info.treasure}% treasure pouches`,
-    vit: `+${info.hp} max health · ${info.def}% less damage taken`,
+    vit: `+${info.hp} max health · ${info.def}% less damage taken · ${info.poise}% poise`,
   };
   return (
     <div className="stats-tab">
-      <div className="ap-head"><b>Level {info.level}</b><span className={info.ap ? 'ap-has' : ''}>{info.ap} AP to spend</span><span className="ap-scale">Your weapon scales: {info.scaling}</span></div>
+      <div className="ap-head"><b>Level {info.level}</b><span className="ap-def">🛡 {info.armor} DEF from armor · {info.poise}% poise</span><span className={info.ap ? 'ap-has' : ''}>{info.ap} AP to spend</span><span className="ap-scale">Your weapon scales: {info.scaling}</span></div>
       {ATTRS.map(k => (
         <div key={k} className="attr-row">
           <div className="attr-name"><b>{ATTR_INFO[k].name}</b><span>{ATTR_INFO[k].full}</span></div>

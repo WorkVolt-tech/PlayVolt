@@ -73,12 +73,12 @@ export const ITEMS = {
   ],
   hands: [
     { id: 'cloth_wraps', name: 'Cloth Wraps', color: '#3a2a3a', stats: {} },
-    { id: 'iron_gauntlets', name: 'Iron Gauntlets', color: '#7a7f8a', stats: { dmg: 4 } },
-    { id: 'bloodied_grips', name: 'Bloodied Grips', color: '#6a1018', stats: { dmg: 2, spell: 3 } },
+    { id: 'iron_gauntlets', name: 'Iron Gauntlets', color: '#7a7f8a', stats: { def: 2, dmg: 4 } },
+    { id: 'bloodied_grips', name: 'Bloodied Grips', color: '#6a1018', stats: { def: 1, dmg: 2, spell: 3 } },
     { id: 'gravedigger_gloves', name: 'Gravedigger Gloves', color: '#4a3a24', stats: { dmg: 4, hp: 10 } },
     { id: 'toadhide_gloves', name: 'Toadhide Gloves', color: '#4a5a24', stats: { hp: 15, spell: 5 } },
     { id: 'duelist_gloves', name: 'Duelist Gloves', color: '#3a2a3a', stats: { dmg: 6 } },
-    { id: 'gilded_gauntlets', name: 'Gilded Gauntlets', color: '#c8a040', stats: { dmg: 5, spell: 2 } },
+    { id: 'gilded_gauntlets', name: 'Gilded Gauntlets', color: '#c8a040', stats: { def: 3, dmg: 5, spell: 2 } },
     { id: 'thornhide_grips', name: 'Thornhide Grips', color: '#3a4a26', stats: { dmg: 3, speed: .03 } },
   ],
   feet: [
@@ -100,24 +100,41 @@ export function item(slot, id) {
   return ITEMS[slot].find(i => i.id === id) || ITEMS[slot][0];
 }
 
+// Armor: DEF blocks a flat part of every hit (DEF/2, at least 15% always gets through); heavy pieces add poise
+// (less knockback, and attacks that aren't interrupted). DEF comes from the kind of piece, plus a bit per point of HP it gives.
+const DEF_BASE = {
+  chest: { tunic: 1, robe: 2, mail: 5, plate: 8 },
+  head: { hood: 0, crown: 1, helm: 3 },
+  feet: { leather: 0, swift: 1, greaves: 3 },
+};
+const POISE = { plate: .2, mail: .1, helm: .05, greaves: .05 };
+export function itemDef(slot, it) {
+  if (!it || slot === 'weapon') return 0;
+  return ((DEF_BASE[slot] || {})[it.kind] || 0) + Math.floor(((it.stats && it.stats.hp) || 0) / 10) + ((it.stats && it.stats.def) || 0);
+}
+export const itemPoise = (slot, it) => (slot === 'weapon' || !it ? 0 : POISE[it.kind] || 0);
+
 // Resolve a saved loadout into concrete items + summed stats (unknown ids fall back to defaults).
 export function resolveLoadout(loadout) {
   const look = { ...DEFAULT_LOADOUT.look, ...(loadout && loadout.look) };
   const gearIds = { ...DEFAULT_LOADOUT.gear, ...(loadout && loadout.gear) };
   const gear = {};
-  const stats = { hp: 0, dmg: 0, dmgMult: 1, speed: 0, spell: 0, dashCD: 0 };
+  const stats = { hp: 0, dmg: 0, dmgMult: 1, speed: 0, spell: 0, dashCD: 0, def: 0, poise: 0 };
   for (const s of SLOTS) {
     const it = item(s.id, gearIds[s.id]);
     gear[s.id] = it;
     for (const [k, v] of Object.entries(it.stats || {})) {
-      if (k === 'dmgMult') stats.dmgMult *= v; else stats[k] += v;
+      if (k === 'dmgMult') stats.dmgMult *= v; else if (k !== 'def') stats[k] += v;
     }
+    stats.def += itemDef(s.id, it); stats.poise += itemPoise(s.id, it);
   }
   return { look, gear, stats, ids: Object.fromEntries(SLOTS.map(s => [s.id, gear[s.id].id])) };
 }
 
-export function statText(it) {
+export function statText(it, slot) {
   const s = it.stats || {}, out = [];
+  const df = slot ? itemDef(slot, it) : 0; if (df) out.push(df + ' DEF');
+  if (slot && itemPoise(slot, it)) out.push('heavy');
   if (s.dmgMult && s.dmgMult !== 1) out.push((s.dmgMult > 1 ? '+' : '') + Math.round((s.dmgMult - 1) * 100) + '% dmg');
   if (s.dmg) out.push('+' + s.dmg + ' dmg');
   if (s.hp) out.push((s.hp > 0 ? '+' : '') + s.hp + ' HP');
