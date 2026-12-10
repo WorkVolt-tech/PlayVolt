@@ -309,6 +309,120 @@ const gravekeeper = {
 };
 
 // ═════════════════════════════════════════════════
+// THE TOAD KING — Cursed Swamp (miniboss). A bloated, warty toad wearing a rusted crown.
+//   Tongue lash: puffs its cheeks, then shoots its tongue across the water — if it catches you, it reels you in.
+//   Belly flop: leaps high and lands on you; the splash runs along the ground.
+//   Poison spit: lobs bubbles that burst into rotting puddles.
+//   Phase 2: a second flop straight after the first.
+// ═════════════════════════════════════════════════
+const toadking = {
+  hp: 900, xp: 85, w: 70, h: 50, speed: .5, isBoss: true, armor: true, rest: 900, soul: SOULS[7], label: 'Toad King',
+  attacks: {
+    tongue: { heavy: true, windup: 520, active: 380, recover: 650, dmg: 14, pose: 'tongue',
+      box: e => { const len = 280 * Math.min(1, e.prog * 2.2); return { x: e.wx + e.dir * (30 + len / 2), y: e.y - 2, w: len, h: 16 }; },
+      move: e => { e.vx = 0; if (e.hitDone && !e.reeled) { e.reeled = true; player.vx = -e.dir * 9; player.vy = -3; } },
+      onStart: e => { e.reeled = false; } },
+    flop: { heavy: true, windup: 560, active: 2000, recover: 800, dmg: 22, untilLand: true, pose: 'flop',
+      onStart: e => { const dx = player.x - e.wx; e.vy = -13; e.vx = Math.max(-9, Math.min(9, dx / 24)); },
+      box: e => (e.vy > 0 ? { x: e.wx, y: e.y, w: 70, h: 50 } : null),
+      onLand: e => { if (e.state !== 'active') return; shockwave(e, 160, 16, '#9acc4a'); addPart(e.wx, e.y + e.h / 2, '#5a7a2a', 18, 5); e.state = 'recover'; e.stateT = 0;
+        if (e.phase2 && !e.twice) { e.twice = true; e.again = true; } else e.twice = false; } },
+    spit: { windup: 600, active: 250, recover: 650, dmg: 0, pose: 'tongue',
+      onStart: e => { for (const off of [-80, 0, 80]) { const dx = player.x + off - e.wx, t = 50;
+        shoot(e, 0, 0, { wx: e.wx + e.dir * 30, y: e.y - 8, vx: dx / t, vy: -(.2 * t) / 2 - .5, grav: .2, r: 7, dmg: 11, col: '#9acc4a', draw: globShot, life: 300,
+          onLand: o => groundHazard(o.wx, 'poison', 16, { fromY: o.y - 20, warn: 80, active: 2200, tick: 600, dmg: 6, w: 60 }) }); } } },
+  },
+  ai(e) {
+    const { dist } = e.toPlayer(); const A = toadking.attacks;
+    if (e.again && e.onGround) { e.again = false; e.face(); e.begin(A.flop); return; }
+    e.face();
+    if (e.cool <= 0 && e.onGround) e.begin(dist < 300 && dist > 60 ? pick(e, [[A.tongue, 3], [A.flop, 2], [A.spit, 1]]) : pick(e, [[A.flop, 2], [A.spit, 2]]));
+    else if (dist > 320) e.walk(e.type.speed);
+  },
+  draw(ctx, e) {
+    const pose = e.atk && e.atk.pose, st = e.state, air = !e.onGround, puff = pose === 'tongue' && st === 'windup' ? e.prog : 0;
+    const squash = air ? -.15 : st === 'recover' && pose === 'flop' ? .2 * (1 - e.prog) : Math.sin(e.animT * .08) * .03;
+    ctx.save(); ctx.scale(1 - squash * .5, 1 + squash);
+    ctx.fillStyle = '#3a4a1e'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 26, 18, 14, 8, 0, 0, Math.PI * 2); ctx.fill(); }   // haunches
+    ctx.fillStyle = '#4a5a24'; ctx.beginPath(); ctx.ellipse(0, 4, 36, 22, 0, 0, Math.PI * 2); ctx.fill();                         // body
+    ctx.fillStyle = '#c8c070'; ctx.beginPath(); ctx.ellipse(10, 12 + puff * 2, 22 + puff * 8, 12 + puff * 8, 0, 0, Math.PI); ctx.fill();   // pale belly / throat sac
+    ctx.fillStyle = '#3a4a1e'; for (const [x, y, r] of [[-20, -6, 3], [-8, -14, 2.5], [6, -12, 2], [-26, 6, 2.5], [18, -6, 2]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }   // warts
+    ctx.fillStyle = '#4a5a24'; ctx.beginPath(); ctx.arc(20, -16, 9, 0, 7); ctx.arc(6, -18, 8, 0, 7); ctx.fill();                  // eye bumps
+    const eye = e.phase2 ? '#ff7a2a' : '#ffe040'; ctx.fillStyle = eye; ctx.beginPath(); ctx.arc(22, -17, 4, 0, 7); ctx.arc(8, -19, 3.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1a1a0a'; ctx.fillRect(21, -20, 2, 6); ctx.fillRect(7, -22, 2, 6);
+    ctx.fillStyle = '#a88a3a'; ctx.fillRect(4, -30, 22, 5); for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(5 + i * 6, -30); ctx.lineTo(7 + i * 6, -37); ctx.lineTo(9 + i * 6, -30); ctx.fill(); }   // rusted crown
+    ctx.strokeStyle = '#2a2a10'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(22, 0); ctx.quadraticCurveTo(32, 2, 36, -2); ctx.stroke();   // mouth line
+    ctx.restore();
+    if (pose === 'tongue' && st === 'active' && e.atk.box) {                                   // the tongue
+      const len = 280 * Math.min(1, e.prog * 2.2) / e.size;
+      ctx.strokeStyle = '#c85a6a'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(34, -2); ctx.lineTo(34 + len, -2); ctx.stroke();
+      ctx.fillStyle = '#e87a8a'; ctx.beginPath(); ctx.arc(34 + len, -2, 7, 0, 7); ctx.fill();
+    }
+  },
+};
+
+// ═════════════════════════════════════════════════
+// THE ARTIFICER — Clockwork Tower (miniboss). The tower's mad tinkerer: goggles, a leather apron and an enormous wrench.
+//   Wrench smash: a heavy overhead swing (its blade can lock with yours — clash!).
+//   Turret: sets down a little brass turret that keeps firing bolts until you break it (up to two).
+//   Arc trap: plants a coil — a crackling line along the floor, then a jolt (jump it).
+//   Phase 2: lobs fizzing bombs that burst where they land.
+// ═════════════════════════════════════════════════
+const bombShot = (o, sx) => { glow(sx, o.y, '#ffaa33', 10, .5 + Math.sin(Date.now() * .03) * .3); ctx.fillStyle = '#2a2a2e'; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, 7); ctx.fill(); ctx.fillStyle = '#ffcc66'; ctx.fillRect(sx - 1, o.y - o.r - 4, 2, 4); };
+const turret = {
+  hp: 60, xp: 4, w: 24, h: 26, speed: 0, armor: true, rest: 2200, label: 'Turret', soul: SOULS[5],
+  attacks: { bolt: { windup: 550, active: 60, recover: 400, dmg: 0, track: true,
+    onStart: e => shoot(e, Math.atan2(player.y - 8 - e.y, player.x - e.wx), 4.4, { dmg: 11, r: 4, col: '#ffcc66' }) } },
+  ai(e) { e.face(); e.vx = 0; if (e.cool <= 0 && Math.abs(player.x - e.wx) < 520) e.begin(turret.attacks.bolt); },
+  draw(ctx, e) {
+    ctx.strokeStyle = '#6a4a1e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(-9, 13); ctx.moveTo(0, 2); ctx.lineTo(9, 13); ctx.moveTo(0, 2); ctx.lineTo(0, 13); ctx.stroke();
+    ctx.fillStyle = '#a8783a'; ctx.beginPath(); ctx.arc(0, -2, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = '#5a3a14'; ctx.fillRect(4, -5, 12, 5); const lit = e.state === 'windup'; glow(4, -3, lit ? '#ffcc66' : '#ff7a2a', 5, lit ? .9 : .5);
+  },
+};
+const artificer = {
+  hp: 1000, xp: 95, w: 32, h: 50, speed: 1, isBoss: true, armor: true, rest: 850, soul: SOULS[5], label: 'Artificer',
+  blade: { px: 8, py: -10, arm: 10, len: 36, r0: 20, rest: 1.2, raise: -2.6, follow: 1.5 },
+  attacks: {
+    smash: { swing: true, heavy: true, windup: 650, active: 180, recover: 700, dmg: 20, pose: 'smash',
+      box: e => e.strikeBox(70, 50, -6), onEnd: e => { shake.t = Math.max(shake.t, 6); addPart(e.wx + e.dir * 44, e.y + e.h / 2, '#c8a050', 10, 4); } },
+    turret: { windup: 600, active: 200, recover: 500, dmg: 0, pose: 'kneel',
+      onStart: e => { const t = new Enemy(turret, e.wx + e.dir * 40, e.y + e.h / 2 - 15, { minion: true, lvl: 12 }); t.rise = 0; t.alertT = 30; t.cool = 600; game.enemies.push(t); addPart(t.wx, t.y, '#c8a050', 10, 3); } },
+    arc: { heavy: true, windup: 500, active: 200, recover: 650, dmg: 0, pose: 'kneel',
+      onStart: e => { const y = surfaceAt(player.x, player.y); hazard({ x: player.x, top: y - 14, w: 360, h: 14, floor: y - 7, style: 'beam', warn: 800, active: 350, dmg: 17 }); } },
+    bombs: { windup: 550, active: 300, recover: 600, dmg: 0, pose: 'throw',
+      onStart: e => { for (const off of [-60, 40, 140]) { const dx = player.x + off * e.dir - e.wx, t = 48;
+        shoot(e, 0, 0, { wx: e.wx, y: e.y - 20, vx: dx / t, vy: -(.22 * t) / 2 - .5, grav: .22, r: 6, dmg: 12, col: '#ffaa33', draw: bombShot, life: 300,
+          onLand: o => hazard({ x: o.wx, top: o.y - 60, w: 110, h: 70, style: 'nova', warn: 350, active: 180, dmg: 16 }) }); } } },
+  },
+  ai(e) {
+    const { dist } = e.toPlayer(); e.face(); const A = artificer.attacks;
+    const turrets = game.enemies.filter(m => m.type === turret && !m.dead).length;
+    if (e.cool <= 0) e.begin(dist < 80 ? A.smash : pick(e, [[A.turret, turrets < (e.phase2 ? 2 : 1) ? 3 : 0], [A.arc, 3], [A.bombs, e.phase2 ? 3 : 0], [A.smash, dist < 150 ? 2 : 0]]));
+    else if (dist > 260) e.walk(e.type.speed); else if (dist < 120 && dist > 70) e.vx = -e.dir * .7;
+  },
+  draw(ctx, e) {
+    const pose = e.atk && e.atk.pose, st = e.state, kneel = pose === 'kneel' && st !== 'recover' ? 6 : 0;
+    ctx.translate(0, kneel);
+    ctx.lineCap = 'round'; ctx.lineWidth = 4; legs(ctx, e, '#3a2a1a', 13 - kneel * .6, 12);
+    ctx.fillStyle = '#5a3a1e'; ctx.fillRect(-11, -14, 22, 28); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(-7, -10, 14, 24);   // coat and apron
+    ctx.fillStyle = '#a8783a'; ctx.fillRect(-7, 2, 14, 3); ctx.fillStyle = '#c8a050'; for (const y of [-6, 8]) ctx.fillRect(-9, y, 3, 3);   // tools on the belt
+    ctx.save(); ctx.translate(-12, -6); ctx.rotate(e.animT * .08); ctx.fillStyle = '#8a6a2a'; for (let i = 0; i < 6; i++) { ctx.rotate(Math.PI / 3); ctx.fillRect(-1.5, -8, 3, 3); } ctx.beginPath(); ctx.arc(0, 0, 6, 0, 7); ctx.fill(); ctx.restore();   // spring-gear on its back
+    ctx.fillStyle = '#c8a888'; ctx.beginPath(); ctx.arc(3, -22, 8, 0, 7); ctx.fill();                   // face
+    ctx.fillStyle = '#e8e0d0'; ctx.beginPath(); ctx.moveTo(-6, -26); ctx.quadraticCurveTo(-12, -30, -10, -20); ctx.fill();   // wild white hair
+    ctx.fillStyle = '#3a2a1a'; ctx.fillRect(-4, -25, 15, 5);                                          // goggle strap
+    const lens = e.phase2 ? '#ff5533' : '#66ddff'; glow(8, -23, lens, 5, .8); ctx.fillStyle = lens; ctx.beginPath(); ctx.arc(8, -23, 3.5, 0, 7); ctx.arc(1, -23, 3, 0, 7); ctx.fill();
+    let ang = swingAngle(e, 1.2, -2.6, 1.5);                                                        // giant wrench
+    if (pose === 'throw') ang = st === 'windup' ? lerp(1.2, -2.2, e.prog) : .6; else if (pose === 'kneel') ang = .3;
+    const hx = 8 + Math.cos(ang) * 10, hy = -10 + Math.sin(ang) * 10, tx = hx + Math.cos(ang) * 36, ty = hy + Math.sin(ang) * 36;
+    ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(8, -10); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.strokeStyle = '#8a8a92'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.save(); ctx.translate(tx, ty); ctx.rotate(ang); ctx.fillStyle = st === 'active' && pose === 'smash' ? '#ffffff' : '#a8a8b0';
+    ctx.fillRect(-2, -9, 10, 18); ctx.fillStyle = '#2a2a2e'; ctx.fillRect(4, -4, 6, 8); ctx.restore();   // the jaw of the wrench
+  },
+};
+
+// ═════════════════════════════════════════════════
 // THORNWING — Darkwood. A giant bramble-winged moth that never lands.
 //   Swoop: climbs, then dives across the grove in an arc (get under it or dash through).
 //   Thorn volley: a fan of thorns raining down (slash them or keep moving).
@@ -674,5 +788,5 @@ const devourer = {
   },
 };
 
-export const BOSSES = { roadwarden, hollowstag, gravekeeper, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
+export const BOSSES = { roadwarden, hollowstag, gravekeeper, toadking, artificer, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
 for (const b of Object.values(BOSSES)) for (const [k, a] of Object.entries(b.attacks)) a.name = k;

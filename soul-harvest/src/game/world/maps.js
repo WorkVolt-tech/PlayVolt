@@ -268,13 +268,14 @@ export const MAPS = {
   // ── Cursed Swamp: below the Catacombs. Its boss teaches the Breaker Dash.
   swamp1: {
     name: 'Rotting Mire', region: 'swamp', theme: 'swamp', w: 2800, h: 620, floor: 580, lvl: 10, foe: 1.3,
-    relics: [[1375, 380], [2235, 370], [500, 430]],
+    relics: [[1375, 380], [2235, 370]],
     ground: [[0, 580, 2800, 40], [900, 520, 160, 60], [1700, 510, 180, 70]],          // floor and two mud banks
     plats: [[260, 500, 110], [450, 430, 100], [700, 470, 110], [1100, 440, 120], [1320, 380, 110], [1520, 450, 110], [1950, 440, 120], [2180, 370, 110], [2420, 460, 120]],
     bogs: [[380, 580, 480], [1080, 580, 600], [1900, 580, 700]],
     portals: [
       { id: 'west', x: 40, y: 580, to: 'crypt2', at: 'swamp', label: 'Bone Pit' },
       { id: 'east', x: 2760, y: 580, to: 'swamp2', at: 'west', label: 'Drowned Hollow', need: 'trial_swamp' },
+      { id: 'village', x: 980, y: 520, to: 'swamp3', at: 'west', label: 'Sunken Village' },
     ],
     waystone: { id: 'swamp', x: 200, y: 580, name: 'Mire Lantern' },
     spawns: [
@@ -296,15 +297,31 @@ export const MAPS = {
     chests: [{ id: 'shrine_chest', x: 1580, y: 580, gear: ['feet', 'mire_treads'], gold: 220 }, { id: 'veil_chest', x: 1540, y: 400, gear: ['cloak', 'bogmother_veil'], gold: 0 }],
   },
 
+  swamp3: {
+    name: 'Sunken Village', region: 'swamp', theme: 'swamp', w: 2500, h: 620, floor: 580, lvl: 12, foe: 1.35,
+    relics: [[1600, 400]],
+    ground: [[0, 580, 800, 40], [1550, 580, 950, 40],                                   // two banks; between them, deep water
+      [300, 260, 30, 280], [390, 260, 30, 280], [300, 240, 120, 20],                     // a drowned hut's chimney (Wall Jump)
+      [1550, 400, 160, 20]],                                                             // a hut roof (relic)
+    plats: [[120, 480, 110], [520, 470, 100], [1400, 470, 90], [1750, 480, 110], [330, 300, 60]],
+    sinkers: [[860, 540, 70], [1000, 520, 70], [1140, 540, 70], [1280, 520, 70], [1420, 540, 70]],   // lily pads across the water
+    bogs: [[0, 580, 800], [1550, 580, 400]],
+    portals: [{ id: 'west', x: 40, y: 580, to: 'swamp1', at: 'village', label: 'Rotting Mire' }],
+    spawns: [{ t: 'ghost', x: 600, y: 450 }, { t: 'necromancer', x: 650, y: 580 }, { t: 'skeleton', x: 1700, y: 580 }, { t: 'bat', x: 1100, y: 360 }, { t: 'ghost', x: 1250, y: 420 }],
+    boss: { t: 'toadking', x: 2200, y: 580, hp: 900, name: 'THE TOAD KING', flag: 'toad_king', drop: ['hands', 'toadhide_gloves'], mini: true },
+    chests: [{ id: 'chimney_chest', x: 360, y: 300, gold: 260 }],
+  },
+
   // ── Clockwork Tower: behind the Warden's throne. Ride the gear lifts up; its boss teaches the Ledge Grab.
   clock1: {
     name: 'Gear Works', region: 'clock', theme: 'clock', w: 1400, h: 1400, floor: 1360, lvl: 12, foe: 1.4,
-    relics: [[1225, 690], [1095, 580], [620, 960]],
+    relics: [[1225, 690], [1095, 580]],
     ground: [[0, 1360, 1400, 40], [0, 1140, 90, 220], [900, 200, 500, 30]],     // floor, a sealed pillar (Ledge Grab), the top landing
     plats: [[560, 960, 120], [780, 870, 110], [1180, 690, 90], [1040, 580, 110], [620, 300, 110], [770, 250, 80], [40, 200, 90]],   // last: Soul Glide ledge
     movers: [[400, 1346, 90, 0, -390, 6000], [950, 800, 90, 230, 0, 4500, .5], [800, 560, 90, 0, -260, 5200]],
     portals: [
       { id: 'west', x: 300, y: 1360, to: 'keep3', at: 'tower', label: 'Throne Room' },
+      { id: 'hall', x: 1250, y: 1360, to: 'clock3', at: 'west', label: 'Pendulum Hall' },
       { id: 'top', x: 1360, y: 200, to: 'clock2', at: 'west', label: 'Bell Chamber', need: 'trial_clock' },
     ],
     waystone: { id: 'clocktower', x: 200, y: 1360, name: 'Tower Foot' },
@@ -326,6 +343,19 @@ export const MAPS = {
     ],
     boss: { t: 'clockwork', x: 850, y: 580, size: 1.25, hp: 1500, name: 'THE CLOCKWORK KNIGHT', flag: 'clockwork_knight', drop: ['ability', 'ledge'] },
     chests: [{ id: 'bell_chest', x: 1225, y: 360, gear: ['head', 'brass_helm'], gold: 300 }],
+  },
+
+  clock3: {
+    name: 'Pendulum Hall', region: 'clock', theme: 'clock', w: 2600, h: 620, floor: 580, lvl: 13, foe: 1.4,
+    relics: [[1300, 380]],
+    ground: [[0, 580, 2600, 40], [0, 0, 2600, 90], [2380, 460, 220, 20]],               // floor, vault, roof of a maintenance niche
+    breakables: [{ id: 'hall_niche', x: 2380, y: 480, w: 24, h: 100, dash: true }],      // rune-cracked panel (Breaker Dash)
+    plats: [[1240, 380, 120], [1080, 470, 100], [1420, 470, 100]],
+    pendulums: [[500, 90, 458, 2600], [800, 90, 458, 2600, .5], [1100, 90, 458, 2300, .25], [1700, 90, 458, 2200], [2000, 90, 458, 2200, .5]],
+    portals: [{ id: 'west', x: 40, y: 580, to: 'clock1', at: 'hall', label: 'Gear Works' }],
+    spawns: [{ t: 'skeleton', x: 950, y: 580 }, { t: 'blood_knight', x: 1500, y: 580 }, { t: 'bat', x: 1250, y: 250 }, { t: 'gargoyle', x: 1850, y: 250 }],
+    boss: { t: 'artificer', x: 2200, y: 580, hp: 1000, name: 'THE ARTIFICER', flag: 'artificer', drop: ['weapon', 'tinker_daggers'], mini: true },
+    chests: [{ id: 'niche_cache', x: 2480, y: 580, gold: 300 }],
   },
 
   // ── Frozen Crypt: beyond the Bell Chamber. Ice floors, falling icicles; its boss teaches Soul Glide.

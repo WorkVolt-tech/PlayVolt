@@ -30,6 +30,7 @@ export const ITEMS = {
     { id: 'crimson_blade', name: 'Crimson Blade', type: 'sword', blade: '#ff5a6a', guard: '#c8a040', glow: '#ff2244', trail: ['#ff4466', '#ffe0e4'], stats: { dmgMult: 1.25 } },
     { id: 'reaper_scythe', name: 'Reaper Scythe', type: 'scythe', blade: '#c8ccd8', guard: '#3a2a1a', trail: ['#7fe9ff', '#e8fdff'], stats: { dmgMult: 1 } },
     { id: 'abyss_blade', name: 'Abyss Blade', type: 'sword', blade: '#b088ff', guard: '#2a0a3a', glow: '#8a3aff', trail: ['#9a5aff', '#f0e4ff'], stats: { dmgMult: 1.45 } },
+    { id: 'tinker_daggers', name: 'Tinker Daggers', type: 'daggers', blade: '#d8b870', guard: '#5a3a14', trail: ['#ffcc66', '#fff4d0'], stats: { dmgMult: 1.12, speed: .1 } },
     { id: 'twin_daggers', name: 'Twin Daggers', type: 'daggers', blade: '#cfd6e0', guard: '#6a3a6a', trail: ['#cc88ff', '#f6eaff'], stats: { dmgMult: 1, speed: .08 } },
   ],
   head: [
@@ -68,6 +69,7 @@ export const ITEMS = {
     { id: 'iron_gauntlets', name: 'Iron Gauntlets', color: '#7a7f8a', stats: { dmg: 4 } },
     { id: 'bloodied_grips', name: 'Bloodied Grips', color: '#6a1018', stats: { dmg: 2, spell: 3 } },
     { id: 'gravedigger_gloves', name: 'Gravedigger Gloves', color: '#4a3a24', stats: { dmg: 4, hp: 10 } },
+    { id: 'toadhide_gloves', name: 'Toadhide Gloves', color: '#4a5a24', stats: { hp: 15, spell: 5 } },
     { id: 'gilded_gauntlets', name: 'Gilded Gauntlets', color: '#c8a040', stats: { dmg: 5, spell: 2 } },
     { id: 'thornhide_grips', name: 'Thornhide Grips', color: '#3a4a26', stats: { dmg: 3, speed: .03 } },
   ],

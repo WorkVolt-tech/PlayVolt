@@ -55,7 +55,7 @@ export function surfaceAt(x, y) {
 }
 // Is there solid footing under (x, y)? Used to keep the knight's last safe spot for pit falls.
 export function solidUnder(x, footY) {
-  return platforms.some(p => !p.off && !p.phase && x > p.wx + 4 && x < p.wx + p.w - 4 && Math.abs(footY - p.y) < 2);
+  return platforms.some(p => !p.off && !p.phase && !p.pad && !p.mover && x > p.wx + 4 && x < p.wx + p.w - 4 && Math.abs(footY - p.y) < 2);
 }
 
 // ── region backdrops ──────────────────────────────
@@ -209,6 +209,13 @@ export function drawPlatform(p) {
   const sx = worldToScreen(p.wx);
   if (sx + p.w < 0 || sx > VW || p.y > cam.y + VH + 10 || p.y + p.h < cam.y - 10) return;
   const T = THEMES[level.theme] || THEMES.keep;
+  if (p.pad) {                                                     // lily pad on dark water
+    if (p.off) return;
+    ctx.fillStyle = '#3a6a2a'; ctx.beginPath(); ctx.ellipse(sx + p.w / 2, p.y + 4, p.w / 2, 6, 0, .25, Math.PI * 2 - .25); ctx.lineTo(sx + p.w / 2, p.y + 4); ctx.fill();
+    ctx.fillStyle = '#5a8a3a'; ctx.beginPath(); ctx.ellipse(sx + p.w / 2, p.y + 2, p.w / 2 - 3, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8a8c8'; ctx.beginPath(); ctx.arc(sx + p.w * .3, p.y, 2.5, 0, 7); ctx.fill();
+    return;
+  }
   if (p.phase) {                                                   // phase platform: glowing glass, flickers before it fades, ghostly while gone
     const warn = p.warn && Math.floor(Date.now() / 70) % 2 === 0;
     ctx.save(); ctx.globalAlpha = p.off ? .16 : warn ? .45 : .9;

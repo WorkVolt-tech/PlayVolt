@@ -22,7 +22,7 @@ const PORTAL_W = 36;
 
 export const world = {
   mapId: null, map: null,
-  spawners: [], chests: [], breakables: [], movers: [], bogs: [], ice: [], icicles: [], phases: [], relics: [], npcs: [], portals: [], waystone: null,
+  spawners: [], chests: [], breakables: [], movers: [], bogs: [], ice: [], icicles: [], phases: [], relics: [], sinkers: [], pendulums: [], npcs: [], portals: [], waystone: null,
   prog: null,                       // progress: gold, owned gear, waystones, flags, opened chests, broken walls…
   prompt: null, trans: null, banner: null, deadT: 0, saveT: 0, bossDone: null,
 };
@@ -93,6 +93,8 @@ export function loadMap(id, at) {
     return { p, x, y, dx, dy, period, phase };
   });
   world.phases = (m.phase || []).map(([x, y, w, g]) => { const p = { wx: x, y, w, h: 14, kind: 'plat', phase: g + 1 }; platforms.push(p); return p; });
+  world.sinkers = (m.sinkers || []).map(([x, y, w]) => { const p = { wx: x, y, w, h: 12, kind: 'plat', pad: true }; platforms.push(p); return { p, y0: y, t: 0, gone: 0 }; });
+  world.pendulums = (m.pendulums || []).map(([x, y, len, period, phase = 0]) => ({ x, y, len, period, phase, bx: x, by: y + len }));
   world.clock = 0;
   for (const sp of m.spirit || []) platforms.push({ wx: sp.x, y: sp.y, w: sp.w, h: sp.h, kind: 'solid', spirit: true });
   setWorld(m.w, m.h, m.floor);
@@ -204,6 +206,20 @@ export function updateWorld(dt) {
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;
+  // lily pads: stand on one and it starts to sink; it comes back after a while
+  for (const s of world.sinkers) {
+    const p = s.p;
+    if (s.gone > 0) { if ((s.gone -= dt) <= 0) { p.y = s.y0; p.off = false; s.t = 0; } continue; }
+    const on = player.onGround && Math.abs(player.y + player.h / 2 - p.y) < 2.5 && player.x + player.w / 2 > p.wx && player.x - player.w / 2 < p.wx + p.w;
+    if (on || s.t > 0) s.t += dt;
+    if (s.t > 450) { p.y += 1.2; if (on) player.y += 1.2; if (p.y > s.y0 + 40) { p.off = true; s.gone = 2600; addPart(p.wx + p.w / 2, s.y0, '#7a9a3a', 8, 3); } }
+  }
+  // pendulum blades: swing through the hall; touching the blade hurts
+  for (const pd of world.pendulums) {
+    const a = Math.sin((world.clock / pd.period + pd.phase) * Math.PI * 2) * 1.05;
+    pd.a = a; pd.bx = pd.x + Math.sin(a) * pd.len; pd.by = pd.y + Math.cos(a) * pd.len;
+    if (!player.dead && Math.abs(player.x - pd.bx) < 26 && Math.abs(player.y - pd.by) < 30) player.takeDmg(18, pd.bx - Math.sign(Math.cos(a)) * 0);
+  }
   // phase platforms: two sets take turns being solid (PHASE_MS each); they flicker for the last 450 ms
   const cyc = world.clock % (PHASE_MS * 2), live = cyc < PHASE_MS ? 1 : 2, left = PHASE_MS - (cyc % PHASE_MS);
   for (const p of world.phases) { p.off = p.phase !== live; p.warn = !p.off && left < 450; }
@@ -550,6 +566,15 @@ function drawNpc(n, now) {
 }
 export function drawWorldFront() {
   const now = Date.now();
+  for (const pd of world.pendulums) {                             // pendulums: rod from the pivot, a crescent blade at the end
+    const sx = worldToScreen(pd.x), bx = worldToScreen(pd.bx); if (Math.max(sx, bx) < -60 || Math.min(sx, bx) > VW + 60) continue;
+    ctx.strokeStyle = '#6a4a1e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx, pd.y); ctx.lineTo(bx, pd.by); ctx.stroke();
+    ctx.fillStyle = '#8a6a2a'; ctx.beginPath(); ctx.arc(sx, pd.y, 7, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(bx, pd.by); ctx.rotate(-pd.a);
+    ctx.fillStyle = '#c8c8d0'; ctx.beginPath(); ctx.moveTo(-28, -6); ctx.quadraticCurveTo(0, 30, 28, -6); ctx.quadraticCurveTo(0, 12, -28, -6); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-26, -4); ctx.quadraticCurveTo(0, 28, 26, -4); ctx.stroke();
+    ctx.fillStyle = '#a8783a'; ctx.fillRect(-5, -10, 10, 8); ctx.restore();
+  }
   for (const rl of world.relics) {                                // trial relics: a floating, glowing keepsake
     const sx = worldToScreen(rl.x); if (sx < -20 || sx > VW + 20) continue;
     const y = rl.y - 18 + Math.sin(now * .004 + rl.x) * 3;
