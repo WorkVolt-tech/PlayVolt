@@ -187,3 +187,43 @@ export function itemCard(inst) {
 }
 export const salvageValue = inst => ({ dust: RARITY[inst.rarity].dust, gold: Math.round((4 + inst.lv * 2) * (1 + RARITY[inst.rarity].i)) });
 export const SLOT_ICON = { weapon: '🗡️', head: '⛑️', chest: '🛡️', hands: '🧤', feet: '👢', cloak: '🧣' };
+
+// ── crafting (soul dust from salvage + gold) ──────
+// Reforge: reroll every bonus attribute (and the element) — rarity, level, special and sockets stay.
+// Enchant: reroll one bonus line into a different one. Upgrade: raise rarity one step (up to Legendary; Mythic
+// only drops) — it gains bonus lines, sockets and a special to match. Add socket: up to 3. Fuse: 3 plain marbles of
+// one kind and grade → 1 of the next grade. Forge: make a new piece of any base you have found, at your level.
+const DUST_T = [2, 3, 5, 8, 12, 18];
+export const craftCost = {
+  reforge: inst => ({ dust: DUST_T[RARITY[inst.rarity].i], gold: 0 }),
+  enchant: inst => ({ dust: Math.ceil(DUST_T[RARITY[inst.rarity].i] / 2), gold: 0 }),
+  upgrade: inst => { const i = RARITY[inst.rarity].i; return i >= 4 ? null : { dust: 4 * DUST_T[i + 1], gold: 60 * (i + 1) }; },
+  socket: inst => (inst.sockets.length >= 3 ? null : { dust: 10 * (inst.sockets.length + 1), gold: 40 * (inst.sockets.length + 1) }),
+  fuse: tier => (tier >= 2 ? null : { dust: 4 * (tier + 1), gold: 0 }),
+  forge: lv => ({ dust: 15, gold: 20 * lv }),
+};
+const affixPool = inst => Object.keys(AFFIXES).filter(k => !(AFFIXES[k].weapon && inst.slot !== 'weapon') && !(AFFIXES[k].armor && inst.slot === 'weapon'));
+export function reforgeItem(inst) {
+  const fresh = rollItem(inst.slot, inst.base, inst.lv, { rarity: inst.rarity });
+  inst.affixes = fresh.affixes; inst.elem = fresh.elem;
+}
+// line: index into affixes, or 'elem'
+export function enchantItem(inst, line) {
+  if (line === 'elem') { if (!inst.elem) return false; const keys = Object.keys(ELEMENTS).filter(k => k !== inst.elem.t); inst.elem = { t: keys[ri(0, keys.length - 1)], v: ri(2, 4 + Math.floor(inst.lv * .8)) }; return true; }
+  const a = inst.affixes[line]; if (!a) return false;
+  const pool = affixPool(inst).filter(k => !inst.affixes.some(x => x.k === k));
+  const k = pool.length ? pool[ri(0, pool.length - 1)] : a.k;
+  inst.affixes[line] = { k, v: AFFIXES[k].roll(inst.lv) }; return true;
+}
+export function upgradeItem(inst) {
+  const i = RARITY[inst.rarity].i; if (i >= 4) return false;
+  const r = RARITIES[i + 1]; inst.rarity = r.id;
+  const pool = affixPool(inst).filter(k => !inst.affixes.some(x => x.k === k));
+  while (inst.affixes.length + (inst.elem ? 1 : 0) < r.affix[0] && pool.length) { const k = pool.splice(ri(0, pool.length - 1), 1)[0]; inst.affixes.push({ k, v: AFFIXES[k].roll(inst.lv) }); }
+  while (inst.sockets.length < r.sockets[0]) inst.sockets.push(null);
+  if (!inst.special && r.special && (r.special === 1 || Math.random() < r.special)) {
+    const fits = sp => sp.slot === 'any' || (inst.slot === 'weapon' ? sp.slot === 'weapon' : sp.slot === 'armor');
+    const opts = Object.keys(SPECIALS).filter(k => !SPECIALS[k].mythic && fits(SPECIALS[k])); if (opts.length) inst.special = opts[ri(0, opts.length - 1)];
+  }
+  return true;
+}

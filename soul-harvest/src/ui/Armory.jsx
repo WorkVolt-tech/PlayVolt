@@ -72,6 +72,11 @@ function MarbleBag({ inv, w, onDone }) {
             <Marble g={g} size={12} />{g.name} ×{g.n}{!g.soul && <i> · infuse</i>}
           </button>
         ))}
+        {inv.gems.filter(g => !g.soul && g.n >= 3 && g.tier < 2).map(g => (
+          <button key={'f' + g.t + g.tier} className="mb-chip fuse" onClick={() => { setMsg(w.fuseGems(g.t, g.tier)); onDone(); }} title={`Fuse 3 into 1 of the next grade — ${4 * (g.tier + 1)} soul dust`}>
+            ⚒ Fuse 3 <Marble g={g} size={10} />→<Marble g={{ ...g, tier: g.tier + 1 }} size={10} /> ({4 * (g.tier + 1)} dust)
+          </button>
+        ))}
       </div>
       {sel && (
         <div className="infuse">
@@ -87,6 +92,40 @@ function MarbleBag({ inv, w, onDone }) {
         </div>
       )}
     </div>
+  );
+}
+
+// Forge actions on the selected item: reforge all bonuses, enchant one line, upgrade rarity, add a socket.
+const cost = c => (c ? `${c.dust} dust${c.gold ? ' · ' + c.gold + ' g' : ''}` : '');
+function ForgePanel({ w, it, onDone }) {
+  const [msg, setMsg] = useState(''), [ench, setEnch] = useState(false);
+  const c = w.craftInfo && w.craftInfo(it.uid); if (!c) return null;
+  const go = (op, line) => { const why = w.craftItem(it.uid, op, line); setMsg(why || ''); if (!why) { setEnch(false); onDone(); } };
+  return (
+    <div className="forge">
+      <span className="forge-t">⚒ Forge</span>
+      <div className="inv-actions">
+        {c.lines.length > 0 && <button onClick={() => go('reforge')} title="Reroll every bonus attribute">Reforge ({cost(c.reforge)})</button>}
+        {c.lines.length > 0 && <button className={ench ? 'on' : ''} onClick={() => setEnch(e => !e)} title="Reroll one bonus line into a different one">Enchant… ({cost(c.enchant)})</button>}
+        {c.upgrade && <button onClick={() => go('upgrade')} title="Raise rarity one step">Upgrade rarity ({cost(c.upgrade)})</button>}
+        {c.socket && <button onClick={() => go('socket')}>Add socket ({cost(c.socket)})</button>}
+      </div>
+      {ench && <div className="inv-actions">{c.lines.map(l => <button key={l.line} onClick={() => go('enchant', l.line)}>↻ {l.t}</button>)}</div>}
+      {msg && <span className="ct-msg">{msg}</span>}
+    </div>
+  );
+}
+// Forge a brand-new item from any base you have found (at least Uncommon, rolled at your level).
+function ForgeNew({ w, onDone }) {
+  const [slot, setSlot] = useState(null), [msg, setMsg] = useState('');
+  const c = w.craftInfo && w.craftInfo(w.inventory().items[0] && w.inventory().items[0].uid); if (!c) return null;
+  return (
+    <details className="forge-new">
+      <summary>⚒ Forge a new item ({cost(c.forge)})</summary>
+      <div className="chips">{Object.keys(c.bases).map(s => <button key={s} className={'chip' + (slot === s ? ' on' : '')} onClick={() => setSlot(s)}>{SLOT_NAMES[s]}</button>)}</div>
+      {slot && <div className="chips">{c.bases[slot].map(b => <button key={b.id} className="chip" onClick={() => { const why = w.forgeItem(slot, b.id); setMsg(why || '✦ Forged — it is in your bag'); onDone(); }}>{b.name}</button>)}</div>}
+      {msg && <span className="ct-msg">{msg}</span>}
+    </details>
   );
 }
 
@@ -137,14 +176,16 @@ function Inventory({ w, loadout, onChange }) {
             ))}
             {cur.sockets.map((g, k) => g && <button key={'u' + k} onClick={() => { if (w.unsocketGem(cur.uid, k)) { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); } }}><Marble g={g} size={10} />Remove marble ({40 * (g.tier + 1)} g)</button>)}
           </div>
+          <ForgePanel w={w} it={cur} onDone={() => { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); }} />
           {worn && <><div className="inv-vs">Currently equipped</div><ItemCard it={worn} compact /></>}
         </div>
       )}
       <div className="inv-foot">
-        <span>✦ {inv.dust} soul dust (for crafting, coming later)</span>
+        <span>✦ {inv.dust} soul dust · {inv.gold} g</span>
         <span>🔮 {inv.souls} souls</span>
       </div>
       <MarbleBag inv={inv} w={w} onDone={refresh} />
+      <ForgeNew w={w} onDone={refresh} />
     </div>
   );
 }

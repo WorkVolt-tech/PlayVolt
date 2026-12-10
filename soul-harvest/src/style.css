@@ -367,7 +367,7 @@
 .ct-branches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
 .ct-btab { font-family: 'Cinzel', serif; background: #1a0e22; color: #c8b8d8; border: 1px solid #3a1a4a; border-radius: 5px; padding: 6px 4px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
 .ct-btab span { font-size: 9.5px; color: #8a7aa0; } .ct-btab.on { border-color: #e8c870; color: #f0e4ff; }
-.ct-msg { margin: 0; font-size: 11.5px; color: #ff9a8a; }
+.ct-msg { margin: 0; font-size: 11.5px; color: #ff9a8a; } .ct-msg:empty { display: none; }
 .ct-nodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 7px; }
 .ct-node { border: 1px solid #3a1a4a; border-radius: 6px; background: #120818; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-family: 'Cinzel', serif; }
 .ct-node.locked { opacity: .6; } .ct-node.k-spec { background: linear-gradient(#1e0c1a, #120818); } .ct-node.k-spec .ctn-name { color: #ffd27a; }
@@ -392,3 +392,10 @@
 .mb-chip { background: none; border: 1px solid transparent; border-radius: 4px; padding: 2px 5px; font-family: 'Cinzel', serif; font-size: 10.5px; cursor: pointer; display: inline-flex; align-items: center; }
 .mb-chip i { font-style: normal; color: #8a7aa0; font-size: 9.5px; margin-left: 3px; } .mb-chip.on { border-color: #e8c870; }
 .infuse { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: #c8b8d8; background: #120818; border: 1px solid #3a1a4a; border-radius: 6px; padding: 8px; }
+
+/* crafting */
+.forge { display: flex; flex-direction: column; gap: 5px; border-top: 1px dashed #3a1a4a; padding-top: 6px; }
+.forge-t { font-family: 'Cinzel', serif; font-size: 11px; color: #e8c870; letter-spacing: .06em; }
+.mb-chip.fuse { color: #e8c870; border-color: #5a3a6a; }
+.forge-new { font-family: 'Cinzel', serif; font-size: 11px; color: #c8b8d8; } .forge-new summary { cursor: pointer; color: #e8c870; }
+.forge-new .chips { margin-top: 5px; }

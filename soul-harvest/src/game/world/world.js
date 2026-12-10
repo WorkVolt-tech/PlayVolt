@@ -13,7 +13,7 @@ import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
 import { game } from '../game.js';
 import { item } from '../gear.js';
 import { onKill } from '../loot/effects.js';
-import { EMPTY_BASES, GEMS, RARITY, SOUL_FX, WORLD_BASES, baseItem, gemName, infuseCost, itemBonus, itemCard, itemName, rollGem, rollItem, salvageValue, slotOf } from '../loot/items.js';
+import { AFFIXES, ELEMENTS, EMPTY_BASES, GEMS, RARITY, SOUL_FX, WORLD_BASES, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemName, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
 import { level, platforms } from './level.js';
 import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GEAR, TRIALS } from './maps.js';
@@ -594,6 +594,42 @@ export function infuseGem(t, tier, soul) {
   if (p.dust < c.dust) return `Needs ${c.dust} soul dust`;
   player.souls -= c.souls; p.dust -= c.dust; updateSouls();
   p.gems[gi] = { ...p.gems[gi], soul }; notif(`✦ ${gemName(p.gems[gi])}`); flash(SOUL_FX[soul].col, .25); save(); return '';
+}
+// ── crafting (Armory → Equipment) ──
+function pay(c) {
+  const p = world.prog; if (!c) return 'Not possible';
+  if (p.dust < c.dust) return `Needs ${c.dust} soul dust`;
+  if (p.gold < c.gold) return `Needs ${c.gold} gold`;
+  p.dust -= c.dust; if (c.gold) addGold(-c.gold); return '';
+}
+function crafted(inst, what) { notif(`⚒ ${what}: ${itemName(inst)}`); if (world.prog.eq[inst.slot] === inst.uid && S.reapplyKit) refreshStats(); save(); }
+export function craftInfo(uid) {
+  const inst = instById(uid), p = world.prog; if (!inst) return null;
+  return { dust: p.dust, gold: p.gold, reforge: craftCost.reforge(inst), enchant: craftCost.enchant(inst), upgrade: craftCost.upgrade(inst), socket: craftCost.socket(inst),
+    lines: [...inst.affixes.map((a, i) => ({ line: i, t: AFFIXES[a.k].fmt(a.v) })), ...(inst.elem ? [{ line: 'elem', t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage` }] : [])],
+    forge: craftCost.forge(player.level), bases: Object.fromEntries(Object.entries(WORLD_BASES).map(([s, ids]) => [s, ids.filter(id => p.owned.has(id)).map(id => ({ id, name: baseItem(s, id).name }))])) };
+}
+export function craftItem(uid, op, line) {
+  const inst = instById(uid); if (!inst) return 'No item';
+  const c = craftCost[op] && craftCost[op](inst); if (!c) return op === 'upgrade' ? 'Already Legendary — Mythic gear only drops' : op === 'socket' ? 'Already has 3 sockets' : 'Not possible';
+  const why = pay(c); if (why) return why;
+  if (op === 'reforge') reforgeItem(inst);
+  else if (op === 'enchant') { if (!enchantItem(inst, line)) { world.prog.dust += c.dust; return 'Pick a bonus line'; } }
+  else if (op === 'upgrade') upgradeItem(inst);
+  else if (op === 'socket') inst.sockets.push(null);
+  crafted(inst, { reforge: 'Reforged', enchant: 'Enchanted', upgrade: 'Upgraded', socket: 'Socket added' }[op]); return '';
+}
+export function fuseGems(t, tier) {
+  const p = world.prog, idx = []; p.gems.forEach((g, i) => { if (g.t === t && g.tier === tier && !g.soul && idx.length < 3) idx.push(i); });
+  if (idx.length < 3) return 'Needs 3 plain marbles of the same kind and grade';
+  const why = pay(craftCost.fuse(tier)); if (why) return why;
+  p.gems = p.gems.filter((_, i) => !idx.includes(i)); const g = { t, tier: tier + 1 }; p.gems.push(g); notif(`⚒ Fused: ${gemName(g)}`); save(); return '';
+}
+export function forgeItem(slot, base) {
+  const p = world.prog; if (!WORLD_BASES[slot] || !WORLD_BASES[slot].includes(base) || !p.owned.has(base)) return 'You must find one first';
+  if (p.inv.length >= INV_CAP) return 'Bag full';
+  const why = pay(craftCost.forge(player.level)); if (why) return why;
+  addItem(rollItem(slot, base, player.level, { floor: 'uncommon', luck: lootMult() })); return '';
 }
 export const unsocketCost = g => 40 * (g.tier + 1);
 export function unsocketGem(uid, si) {
