@@ -1,4 +1,5 @@
 // Weapon mastery — an independent progression for each of the 17 weapon categories. Kills made with a weapon
+import { bloodMult } from './attrs.js';
 import { AMMO_KIND, ammo, fireShots, pushShot } from './ranged.js';
 import { addFx } from './skills.js';
 import { S, ctx, shake } from '../core/state.js';
@@ -208,7 +209,7 @@ export const reachBonus = () => (mHas('spear') ? 1.25 : 1);
 export const unstoppable = () => mHas('greatsword');
 export function onMasteryHit(e, dmg) {                         // weapon hit landed
   const t = type(); e.lastWeapon = t;
-  if (mHas('axe') && !e.dead) e.bleed = { left: Math.round(dmg * .4), t: 3000, k: 0 };
+  if (mHas('axe') && !e.dead) e.bleed = { left: Math.round(dmg * .4 * bloodMult()), t: 3000, k: 0 };
   if (mHas('gauntlets') && ++fx.punches % 10 === 0) { wave(1, 150, dmg * 1.2, '#ffd27a'); wave(-1, 150, dmg * 1.2, '#ffd27a'); }
 }
 export function onMasteryKill(e) { if (e && e.lastWeapon === 'scythe' && mHas('scythe')) { const h = Math.round(player.maxHp * .03); player.hp = Math.min(player.maxHp, player.hp + h); if (S.updateHP) S.updateHP(); } }

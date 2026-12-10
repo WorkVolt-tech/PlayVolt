@@ -27,7 +27,8 @@ export const ITEMS = {
   weapon: [
     { id: 'rusty_sword', name: 'Rusty Sword', type: 'sword', blade: '#a89a86', guard: '#5a4a30', trail: ['#e8c890', '#fff6e0'], stats: { dmgMult: .9 } },
     { id: 'knight_sword', name: 'Knight Sword', type: 'sword', blade: '#d8d4cc', guard: '#7a5a22', trail: ['#ffd27a', '#fffaf0'], stats: { dmgMult: 1 } },
-    { id: 'crimson_blade', name: 'Crimson Blade', type: 'sword', blade: '#ff5a6a', guard: '#c8a040', glow: '#ff2244', trail: ['#ff4466', '#ffe0e4'], stats: { dmgMult: 1.25 } },
+    { id: 'crimson_blade', name: 'Crimson Blade', type: 'sword', blade: '#ff5a6a', guard: '#c8a040', glow: '#ff2244', trail: ['#ff4466', '#ffe0e4'], blood: true, stats: { dmgMult: 1.25 } },
+    { id: 'sanguine_cleaver', name: 'Sanguine Cleaver', type: 'axe', blade: '#c8303a', guard: '#3a0a10', glow: '#ff2244', trail: ['#ff3a4a', '#ffe0e4'], blood: true, stats: { dmgMult: .95 } },
     { id: 'reaper_scythe', name: 'Reaper Scythe', type: 'scythe', blade: '#c8ccd8', guard: '#3a2a1a', trail: ['#7fe9ff', '#e8fdff'], stats: { dmgMult: 1 } },
     { id: 'abyss_blade', name: 'Abyss Blade', type: 'sword', blade: '#b088ff', guard: '#2a0a3a', glow: '#8a3aff', trail: ['#9a5aff', '#f0e4ff'], stats: { dmgMult: 1.45 } },
     { id: 'tinker_daggers', name: 'Tinker Daggers', type: 'daggers', blade: '#d8b870', guard: '#5a3a14', trail: ['#ffcc66', '#fff4d0'], stats: { dmgMult: 1.12, speed: .1 } },

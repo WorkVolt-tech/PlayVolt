@@ -1,4 +1,5 @@
 // Skill effects: what each skill does when cast, how its visuals move, and when its damage lands.
+import { bloodMult } from './attrs.js';
 import { SOULS } from './souls.js';
 import { GROUND, S, VH, VW, WORLD_W, cam, ctx, fxs, soulInv } from '../core/state.js';
 import { addPart, flash, floatTxt, worldToScreen } from '../core/util.js';
@@ -125,7 +126,7 @@ export const SKILL_FX = {
         draw() { const k2 = this.t / 380, sx = worldToScreen(player.x); ctx.save(); ctx.globalAlpha = (1 - k2) * .8; ctx.strokeStyle = '#cc0033'; ctx.lineWidth = 6 * (1 - k2) + 1;
           ctx.beginPath(); ctx.ellipse(sx, player.y, 8 + k2 * 130, 6 + k2 * 100, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } });
       for (let a = 0; a < 12; a++) { const ang = a / 12 * Math.PI * 2;
-        missile({ wx: player.x, y: player.y, vx: Math.cos(ang) * 8.5, vy: Math.sin(ang) * 8.5, r: 6, dmg: Math.round((38 + g.spellPow) * k), txt: '#ff4466', life: 700, gravity: .05,
+        missile({ wx: player.x, y: player.y, vx: Math.cos(ang) * 8.5, vy: Math.sin(ang) * 8.5, r: 6, dmg: Math.round((38 + g.spellPow) * k * bloodMult()), txt: '#ff4466', life: 700, gravity: .05,
           impact(m) { burst(m.wx, m.y, ['#cc0033', '#880018', '#ff6688'], 6, 3); },
           draw() { const sx = worldToScreen(this.wx), a2 = Math.atan2(this.vy, this.vx); ctx.save(); ctx.translate(sx, this.y); ctx.rotate(a2);
             ctx.fillStyle = '#9a0020'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.quadraticCurveTo(0, -5, -6, 0); ctx.quadraticCurveTo(0, 5, 8, 0); ctx.fill();

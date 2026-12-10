@@ -1,5 +1,5 @@
 // Ranged & magic weapons — bow, crossbow, staff, wand. Same buttons as melee (Attack, Up+Attack, Down+Attack,
-import { critMult, meleeDamage } from './attrs.js';
+import { bloodMult, critMult, meleeDamage } from './attrs.js';
 import { onMasteryHit, shotMarks } from './mastery.js';
 import { addFx } from './skills.js';
 import { S, ctx, shake } from '../core/state.js';
@@ -197,7 +197,7 @@ function ammoHit(s, e, dmg) {
   else if (t === 'cryo') { e.slowT = 1500; if (!e.isBoss && Math.random() < .15) { e.frozen = Math.max(e.frozen || 0, 900); floatTxt(e.wx, e.y - 52, 'FROZEN', '#9fe0ff'); } }
   else if (t === 'venom') { const p = e.poison || { n: 0 }; e.poison = { t: 3000, n: Math.min(4, p.n + 1), d: Math.max(1, Math.round(dmg * .1)), k: 0 }; }
   else if (t === 'spectral') { const x = Math.round(4 + ((game.spellPow || 0) * .25)); e.hit(x); floatTxt(e.wx + 8, e.y - 20, '+' + x, '#c8a0ff'); }
-  else if (t === 'vampiric') { const h = Math.max(1, Math.round(dmg * .04)); player.hp = Math.min(player.maxHp, player.hp + h); if (S.updateHP) S.updateHP(); }
+  else if (t === 'vampiric') { const x = Math.round(dmg * (bloodMult() - 1)); if (x > 0 && !e.dead) { e.hit(x); floatTxt(e.wx + 8, e.y - 20, '+' + x, '#ff3a5a'); } const h = Math.max(1, Math.round(dmg * .04)); player.hp = Math.min(player.maxHp, player.hp + h); if (S.updateHP) S.updateHP(); }
 }
 function orbBurst(s, enemies) {
   if (s.soul) shotPayload(s, null);

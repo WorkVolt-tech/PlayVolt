@@ -1,5 +1,5 @@
 // Soul-infused weapons. One soul per weapon. The weapon glows in the soul's colour, its swing trail / shots take
-import { TOUGH, meleeDamage } from '../combat/attrs.js';
+import { TOUGH, bloodMult, meleeDamage } from '../combat/attrs.js';
 import { addFx } from '../combat/skills.js';
 import { SOUL } from '../combat/souls.js';
 import { S, ctx, shake } from '../core/state.js';
@@ -77,7 +77,7 @@ const PAYLOAD = {
   bone(x, y, e, D) { for (const o of e ? [e, ...near(x, y, 60, new Set([e]), 2)] : near(x, y, 60, new Set(), 3)) { hurt(o, D * (o === e ? 1 : .6), '#e8d8b0'); o.stun = Math.max(o.stun || 0, 500); knock(o, 0, 0); o.vy = Math.min(o.vy || 0, -4);
       addFx({ t: 0, x: o.wx, y: o.y + o.h / 2, update(dt) { this.t += dt; return this.t < 350; }, draw() { const k = this.t < 100 ? this.t / 100 : 1 - (this.t - 100) / 250, sx = worldToScreen(this.x); ctx.save(); ctx.globalAlpha = Math.max(0, k); ctx.fillStyle = '#e8e4d8';
         for (const dx of [-7, 0, 7]) { ctx.beginPath(); ctx.moveTo(sx + dx - 3, this.y); ctx.lineTo(sx + dx, this.y - 26 * k - (dx ? 0 : 8)); ctx.lineTo(sx + dx + 3, this.y); ctx.fill(); } ctx.restore(); } }); } },
-  blood(x, y, e, D) { let got = 0; for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) got += hurt(o, D, '#ff4466'); addPart(x, y, '#cc0033', 10, 4);
+  blood(x, y, e, D) { let got = 0; for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) got += hurt(o, D * bloodMult(), '#ff4466'); addPart(x, y, '#cc0033', 10, 4);
     const h = Math.max(1, Math.round(got * .35)); if (got) { heal(h); floatTxt(player.x, player.y - 50, '+' + h + ' HP', '#55ff99'); } },
   shadow(x, y, e, D) { const ts = e ? [e] : near(x, y, 60, new Set(), 2); for (const o of ts) hurt(o, D * .8, '#a89aff');
     game.later(280, () => { for (const o of ts) if (!o.dead) { hurt(o, D * .8, '#a89aff'); addPart(o.wx, o.y, '#3a2a6a', 8, 4); } }); },

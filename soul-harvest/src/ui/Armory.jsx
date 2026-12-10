@@ -319,7 +319,8 @@ function ClassTab({ w, onSkills }) {
               <div className="cc-head"><span className="cc-icon">{c.icon}</span><span className="cc-name" style={{ color: c.col }}>{c.name}</span><span className="cc-attrs">{c.attrs}</span></div>
               <p className="cc-blurb">{c.blurb}</p>
               <ul className="cc-branches">{c.branches.map(b => <li key={b.id}><b>{b.name}</b> — {b.role}<span className="cc-act">{b.nodes[0].icon} {b.nodes[0].name}</span></li>)}</ul>
-              <p className="cc-fit">Best with: <b>{c.fit.best.join(', ')}</b></p>
+              <p className="cc-fit">Strong with: <b>{c.aff}</b></p>
+              <p className="cc-fit">Shares attributes with: <b>{c.fit.best.join(', ')}</b> — any weapon works.</p>
               <button className="cc-go" style={{ borderColor: c.col }} onClick={() => { w.pickClass(c.id); setBranch(0); refresh(); }}>Become a {c.name}</button>
             </div>
           ))}
@@ -501,11 +502,11 @@ function StatsTab({ host }) {
     dex: `${wpn('dex')}${info.crit}% critical chance${sk('dex')}`,
     int: `${wpn('int')}+${info.spell} soul power · +${info.mp} max mana${sk('int')}`,
     luk: `${wpn('luk')}crits deal ${info.critX}× · +${info.loot}% souls, potions & gold · ${info.treasure}% treasure pouches${sk('luk')}`,
-    vit: `${wpn('vit')}+${info.hp} max health · ${info.def}% less damage taken · ${info.poise}% poise${sk('vit')}`,
+    vit: `${wpn('vit')}+${info.hp} max health · ${info.def}% less damage taken · ${info.poise}% poise · +${info.blood}% blood damage${sk('vit')}`,
   };
   return (
     <div className="stats-tab">
-      {info.cls && <p className="ap-cls">Your {info.cls.name} skills grow with <b>{info.cls.attrs}</b>. Weapons that share them: <b>{info.cls.fit.best.join(', ')}</b>{info.cls.fit.good.length ? <> · also good: {info.cls.fit.good.join(', ')}</> : null}.</p>}
+      {info.cls && <p className="ap-cls">Your {info.cls.name} skills grow with <b>{info.cls.attrs}</b>. Weapons that share them: <b>{info.cls.fit.best.join(', ')}</b>{info.cls.fit.good.length ? <> · also good: {info.cls.fit.good.join(', ')}</> : null}. Class strength: {info.cls.aff}.</p>}
       <div className="ap-head"><b>Level {info.level}</b><span className="ap-def">🛡 {info.armor} DEF from armor · {info.poise}% poise</span><span className={info.ap ? 'ap-has' : ''}>{info.ap} AP to spend</span><span className="ap-scale">Your weapon scales: {info.scaling}</span></div>
       {ATTRS.map(k => (
         <div key={k} className="attr-row">

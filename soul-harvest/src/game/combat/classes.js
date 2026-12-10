@@ -1,11 +1,12 @@
 // Classes and skill trees (Diablo style). Pick one of three classes; each has three branches. A branch holds an
-import { ATTR_INFO, BASE_ATTR, SCALING, TOUGH, armorPen, critChance, critMult, totalAttr } from './attrs.js';
+import { ATTR_INFO, BASE_ATTR, SCALING, TOUGH, armorPen, bloodMult, critChance, critMult, totalAttr } from './attrs.js';
 import { addFx, burst, missile } from './skills.js';
 import { S, ctx, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, worldToScreen } from '../core/util.js';
 import { glow } from '../entities/enemy.js';
 import { knock, player } from '../entities/player.js';
 import { game } from '../game.js';
+import { FAMILY } from '../loot/items.js';
 import { platforms } from '../world/level.js';
 
 // active skill, two passives, an enhancement that changes its active, and a specialization unlocked by investing
@@ -27,7 +28,7 @@ const X = (id, name, o) => ({ id, name, kind: 'spec', max: 1, need: 10, ...o });
 
 export const CLASSES = {
   gravewarden: {
-    name: 'Gravewarden', icon: '⚒️', col: '#d85a3a', attrs: 'STR · VIT', keys: ['str', 'vit'],
+    name: 'Gravewarden', icon: '⚒️', col: '#d85a3a', attrs: 'STR · VIT', keys: ['str', 'vit'], aff: { fam: 'melee', stats: { dmgPct: 10, stagger: 15 }, text: 'Melee weapons: +10% damage, +15% stagger' },
     blurb: 'A heavy front-liner who hits like a falling tomb and refuses to fall.',
     branches: [
       { id: 'ruin', name: 'Ruin', role: 'Devastating attacks', nodes: [
@@ -44,8 +45,8 @@ export const CLASSES = {
         E('retribution', 'Retribution', { req: 'bastion', desc: r => `While Iron Bastion holds, attackers take ${[50, 75, 100][r - 1] || 50}% of the damage it absorbs.` }),
         X('unbreakable', 'Unbreakable', { desc: () => 'A killing blow leaves you at 1 HP and untouchable for 2 s instead. Once every 90 s.' }),
       ] },
-      { id: 'hunger', name: 'Hunger', role: 'Life stealing', nodes: [
-        A('rend', 'Blood Rend', '🩸', { mp: 14, cd: 3000, base: 34, per: 9, scale: { str: 1, vit: .5 }, desc: r => `A rending slash in front of you for ${dmgTxt('rend', r)}; heals you for ${25 + 5 * r}% of the damage.` }),
+      { id: 'hunger', name: 'Hunger', role: 'Life stealing · blood (VIT)', nodes: [
+        A('rend', 'Blood Rend', '🩸', { mp: 14, cd: 3000, base: 34, per: 9, scale: { str: 1 }, blood: true, desc: r => `A rending slash in front of you for ${dmgTxt('rend', r)}; heals you for ${25 + 5 * r}% of the damage.` }),
         P('leech', 'Leech', { need: 0, stats: r => ({ ls: r }), desc: r => `+${r}% life steal.` }),
         P('carrion', 'Carrion Feast', { need: 3, stats: r => ({ killHeal: 2 * r }), desc: r => `Kills heal ${2 * r}% of your max HP.` }),
         E('veins', 'Open Veins', { req: 'rend', desc: r => `Blood Rend makes foes bleed for another ${[40, 60, 80][r - 1] || 40}% over 3 s.` }),
@@ -54,7 +55,7 @@ export const CLASSES = {
     ],
   },
   duskrunner: {
-    name: 'Duskrunner', icon: '🗡️', col: '#8a6aff', attrs: 'DEX · LUK', keys: ['dex', 'luk'],
+    name: 'Duskrunner', icon: '🗡️', col: '#8a6aff', attrs: 'DEX · LUK', keys: ['dex', 'luk'], aff: { fam: 'firearm', stats: { dmgPct: 10, reload: 15, crit: 3 }, text: 'Firearms & bows: +10% damage, +15% reload speed, +3% crit chance' },
     blurb: 'Quick, precise and hard to pin down — wins with crits, poison and footwork.',
     branches: [
       { id: 'deadeye', name: 'Deadeye', role: 'Precision', nodes: [
@@ -81,7 +82,7 @@ export const CLASSES = {
     ],
   },
   soulweaver: {
-    name: 'Soulweaver', icon: '🔮', col: '#4ac8ff', attrs: 'INT · LUK', keys: ['int', 'luk'],
+    name: 'Soulweaver', icon: '🔮', col: '#4ac8ff', attrs: 'INT · LUK', keys: ['int', 'luk'], aff: { fam: 'magic', stats: { dmgPct: 10, manaCost: 15, castSpeed: 10 }, text: 'Staff & wand: +10% damage, −15% mana cost, +10% cast speed' },
     blurb: 'Bends the souls of the dead into fire, ice and restless spirits.',
     branches: [
       { id: 'pyre', name: 'Pyre', role: 'Burst damage', nodes: [
@@ -148,10 +149,11 @@ export function skillDmg(id, r = treeRank(id)) {
   let d = (n.base + n.per * (Math.max(1, r) - 1)) * attrScale(n.scale);
   if (n.spell) d = (d + ((ks().spell || 0) * .6)) * (1 + (ks().spellPct || 0) / 100);
   else d *= ((ks().dmgMult || 1)) * (1 + (ks().dmgPct || 0) / 100);
+  if (n.blood) d *= bloodMult();                                          // blood skills: VIT adds too
   return Math.round(d);
 }
 function dmgTxt(id, r) { return String(skillDmg(id, r)); }
-export const scaleText = scale => Object.entries(scale || {}).map(([k, v]) => `${ATTR_INFO[k].name} ${v >= 1 ? 'A' : 'C'}`).join(' · ');
+export const scaleText = (scale, blood) => [...Object.entries(scale || {}).map(([k, v]) => `${ATTR_INFO[k].name} ${v >= 1 ? 'A' : 'C'}`), ...(blood ? ['VIT (blood)'] : [])].join(' · ');
 
 // one hit from a class skill: crits (DEX / LUK), armor (cut by STR) for physical skills, skill life steal
 const fx = { ward: null, unbreakCD: 0, deadeye: null, edge: 0, casts: 0, spirits: null };
@@ -178,6 +180,8 @@ export function applyTree(kit) {
   const st = kit.stats;
   for (const k of ['killHeal', 'critDmg', 'dashPct', 'spellPct', 'frozenPct', 'spellLs']) st[k] = st[k] || 0;
   if (!prog || !prog.cls) return kit;
+  const aff = CLASSES[prog.cls].aff;                                      // the class's favoured weapon family
+  if (aff && FAMILY[kit.gear.weapon.type] === aff.fam) for (const [k, v] of Object.entries(aff.stats)) st[k] = (st[k] || 0) + v;
   for (const [id, r] of Object.entries(prog.tree || {})) {
     const n = NODE[id]; if (!n || !r || n.cls !== prog.cls) continue;
     if (n.specials) st.specials = [...(st.specials || []), ...n.specials];
@@ -313,7 +317,7 @@ const CAST = {
     const d = skillDmg('rend', r) * k; let total = 0;
     for (const e of foes()) { const dx = (e.wx - player.x) * player.dir; if (dx > -10 && dx < 110 && Math.abs(e.y - player.y) < 60) {
       const got = skillHit(e, d, 'rend', '#ff3355'); total += got; knock(e, player.dir, 5);
-      const v = treeRank('veins'); if (v && !e.dead) e.bleed = { left: Math.round(got * [.4, .6, .8][v - 1]), t: 3000, k: 0 };
+      const v = treeRank('veins'); if (v && !e.dead) e.bleed = { left: Math.round(got * [.4, .6, .8][v - 1] * bloodMult()), t: 3000, k: 0 };
     } }
     addFx({ t: 0, x: player.x, y: player.y, dir: player.dir, update(dt) { this.t += dt; return this.t < 260; },
       draw() { const kk = this.t / 260, sx = worldToScreen(this.x); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - kk; ctx.strokeStyle = '#ff2244'; ctx.lineWidth = 7;

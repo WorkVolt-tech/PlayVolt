@@ -130,7 +130,7 @@ export const gemTierFor = lv => (lv >= 15 ? 2 : lv >= 8 ? 1 : 0);
 
 // ordinary gear that drops anywhere; signature items come from their boss / chest / quest
 export const WORLD_BASES = {
-  weapon: ['rusty_sword', 'knight_sword', 'twin_daggers', 'reaper_scythe', 'iron_greatsword', 'hunter_spear', 'woodcutter_axe', 'brawler_gauntlets', 'thorn_whip', 'hunter_bow', 'iron_crossbow', 'gnarled_staff', 'ember_wand', 'pocket_glock', 'old_revolver', 'rattler_mg', 'warden_rifle', 'hellmouth_bazooka'],
+  weapon: ['rusty_sword', 'knight_sword', 'twin_daggers', 'reaper_scythe', 'iron_greatsword', 'hunter_spear', 'woodcutter_axe', 'sanguine_cleaver', 'brawler_gauntlets', 'thorn_whip', 'hunter_bow', 'iron_crossbow', 'gnarled_staff', 'ember_wand', 'pocket_glock', 'old_revolver', 'rattler_mg', 'warden_rifle', 'hellmouth_bazooka'],
   head: ['wanderer_hood', 'crimson_hood', 'iron_helm'],
   chest: ['leather_tunic', 'chainmail', 'shadow_robe'],
   hands: ['cloth_wraps', 'iron_gauntlets', 'bloodied_grips'],
@@ -224,6 +224,7 @@ export function itemCard(inst) {
   for (const a of inst.affixes) lines.push({ t: AFFIXES[a.k].fmt(a.v), c: '#8ab8ff' });
   if (inst.elem) lines.push({ t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage — ${ELEMENTS[inst.elem.t].what}`, c: ELEMENTS[inst.elem.t].col });
   if (inst.special) lines.push({ t: `${SPECIALS[inst.special].name}: ${SPECIALS[inst.special].desc}`, c: r.col });
+  if (inst.slot === 'weapon' && (baseItem('weapon', inst.base) || {}).blood) lines.push({ t: 'Blood-forged: +0.6% damage per VIT point', c: '#ff4a5a' });
   if (inst.ammo && AMMO[inst.ammo]) lines.push({ t: `Loaded: ${AMMO[inst.ammo].name} rounds — ${AMMO[inst.ammo].desc}`, c: AMMO[inst.ammo].col });
   if (inst.soul && inst.slot === 'weapon') { const b = baseItem('weapon', inst.base); lines.push({ t: wsoulDesc(b.type, inst.soul), c: WSOUL_COL[inst.soul] }); }
   for (const g of inst.sockets) lines.push(g ? { t: `${gemName(g)}: ${GEMS[g.t].fmt(GEMS[g.t].vals[g.tier])}${g.soul ? ' · ' + SOUL_FX[g.soul].desc(g.tier + 1) : ''}`, c: GEMS[g.t].col, marble: { ...g, scol: g.soul ? SOUL_FX[g.soul].col : null } } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });

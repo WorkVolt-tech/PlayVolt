@@ -1,4 +1,5 @@
 // What your gear does in a fight: elemental damage and its effects, life steal, and special effects.
+import { bloodMult } from '../combat/attrs.js';
 import { classAttackSpeed, classDamageMult, classOnKill, dashPctMult, lsMult, onClassDodge } from '../combat/classes.js';
 import { onMasteryDodge, onMasteryKill } from '../combat/mastery.js';
 import { S, shake } from '../core/state.js';
@@ -82,7 +83,7 @@ function soulProcs(e, dmg) {
 export function soulPhase() { const g = sfx().ghost; if (roll(g, 4, 2)) { floatTxt(player.x, player.y - 46, 'PHASED', '#cfe4ff'); addPart(player.x, player.y, '#aaccff', 8, 3); return true; } return false; }
 function soulOnKill(e) {
   const b = sfx().blood; if (!b || !e) return;
-  for (const x of near(e, 160, 2 + b)) { procHit(x, Math.max(6, Math.round(e.maxHp * .12)), '#ff3355', '🩸'); addPart(x.wx, x.y, '#cc0033', 6, 4); }
+  for (const x of near(e, 160, 2 + b)) { procHit(x, Math.max(6, Math.round(e.maxHp * .12 * bloodMult())), '#ff3355', '🩸'); addPart(x.wx, x.y, '#cc0033', 6, 4); }
   addPart(e.wx, e.y, '#cc0033', 12, 5);
 }
 export function onKill(e) {
@@ -100,7 +101,7 @@ export function guardHit(d) { if (has('guardian') && fx.guard <= 0) { fx.guard =
 export const dashCDMult = () => (has('fleet_foot') ? .65 : 1) * dashPctMult();
 
 function bloodWave(src, dmg) {
-  const r = 120, d = Math.round(dmg * 1.2);
+  const r = 120, d = Math.round(dmg * 1.2 * bloodMult());
   for (const e of game.enemies) if (!e.dead && !e.hidden && Math.abs(e.wx - player.x) < r && Math.abs(e.y - player.y) < 80) { e.hit(d); floatTxt(e.wx, e.y - 40, '-' + d, '#ff2a4a'); }
   addPart(player.x, player.y, '#cc1a2a', 26, 7); floatTxt(player.x, player.y - 64, 'BLOOD HARVEST', '#ff4a5a'); shake.t = Math.max(shake.t, 6);
 }

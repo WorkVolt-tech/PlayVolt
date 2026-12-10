@@ -19,7 +19,7 @@ export const ATTR_INFO = {
   dex: { name: 'DEX', full: 'Dexterity', what: 'Critical chance · finesse weapon damage' },
   int: { name: 'INT', full: 'Intelligence', what: 'Soul ability damage · maximum mana' },
   luk: { name: 'LUK', full: 'Luck', what: 'Critical damage · soul drop rate · loot quality' },
-  vit: { name: 'VIT', full: 'Vitality', what: 'Maximum health · physical defense' },
+  vit: { name: 'VIT', full: 'Vitality', what: 'Maximum health · physical defense · blood damage' },
 };
 // damage per point above base, per weapon type: primary A (1.0), secondary C (0.5). Any weapon can be used by anyone.
 const sc = (p, s, role) => ({ [p]: 1, [s]: .5, role });
@@ -47,6 +47,9 @@ export const mpBonus = () => pts('int') * 4;
 export const lootMult = () => 1 + pts('luk') * .03;
 export const treasureChance = () => Math.min(.25, pts('luk') * .005);
 export const hpBonus = () => pts('vit') * 8;
+// VIT also feeds BLOOD attacks (Blood Nova, Blood Rend, bleeds, blood marbles and weapon souls, Blood Harvest,
+// blood-forged weapons, vampiric rounds) — at 1.2% per point, weaker than a main attribute's 2%, since VIT also gives health and defense.
+export const bloodMult = () => 1 + pts('vit') * .012;
 export const defense = () => Math.min(.5, pts('vit') * .01);
 export const poise = () => Math.min(.6, pts('vit') * .008 + ((S.kit && S.kit.stats.poise) || 0));   // VIT + heavy armor: stand your ground
 export const armorDef = () => (S.kit && S.kit.stats.def) || 0;
@@ -59,6 +62,7 @@ export function damageTaken(d) {
 // melee damage against one enemy: weapon scaling, armor (cut by STR), and a DEX crit roll
 export function meleeDamage(base, e, type) {
   let d = base * physMult(type) * gearDamageMult(e) * (.85 + Math.random() * .3);   // weapons roll within their damage range
+  if (S.kit && S.kit.gear.weapon.blood) d *= 1 + pts('vit') * .006;                     // blood-forged weapons: VIT adds a little to every hit (never as much as a main attribute)
   const tough = e.isBoss ? TOUGH.boss : e.type.armor ? TOUGH.armored : 0;
   const st = (S.kit && S.kit.stats) || {}, magic = type === 'staff' || type === 'wand';
   d *= 1 - Math.max(0, tough - armorPen() - (type === 'axe' ? .25 : 0) - (magic ? (st.mpen || 0) : (st.apen || 0)) / 100);   // axes bite through armor; armor / magic penetration
@@ -69,7 +73,7 @@ export function meleeDamage(base, e, type) {
 export function summary(type) {
   return {
     phys: Math.round((physMult(type) - 1) * 100), byAttr: Object.fromEntries(ATTRS.map(k => [k, Math.round(pts(k) * 2 * ((SCALING[type] || SCALING.sword)[k] || 0))])), pen: Math.round(armorPen() * 100), crit: Math.round(critChance() * 1000) / 10, critX: Math.round(critMult() * 100) / 100,
-    spell: spellBonus(), mp: mpBonus(), loot: Math.round((lootMult() - 1) * 100), treasure: Math.round(treasureChance() * 1000) / 10,
+    spell: spellBonus(), mp: mpBonus(), blood: Math.round((bloodMult() - 1) * 100), loot: Math.round((lootMult() - 1) * 100), treasure: Math.round(treasureChance() * 1000) / 10,
     total: Object.fromEntries(ATTRS.map(k => [k, totalAttr(k)])), gearCrit: Math.round(gearCrit() * 1000) / 10,
     hp: hpBonus(), def: Math.round(defense() * 100), armor: armorDef(), poise: Math.round(poise() * 100), scaling: scalingText(type),
   };
