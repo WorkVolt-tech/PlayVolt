@@ -60,6 +60,7 @@ const THEMES = {
   forest: { sky: ['#050c0a', '#0e2018', '#1a2a1a'], far: '#0a1610', near: '#060c08', plat: '#24180e', top: '#3a5a26', seam: '#140e08', torches: false, moon: 'rgba(200,230,190,.7)' },
   crypt: { sky: ['#060508', '#0e0c12', '#08060a'], far: '#121018', near: '#0a080e', plat: '#26222c', top: '#46404e', seam: '#141018', torches: true, moon: null },
   swamp: { sky: ['#060a06', '#142014', '#2a3a1e'], far: '#0e1a10', near: '#081008', plat: '#22200e', top: '#4a5a22', seam: '#12100a', torches: false, moon: 'rgba(210,230,150,.55)', fog: 'rgba(150,180,110,' },
+  clock: { sky: ['#0c0806', '#22160c', '#3a2414'], far: '#1a120a', near: '#0e0a06', plat: '#3a2a16', top: '#b8863a', seam: '#1e140a', torches: true, moon: null },
   haven: { sky: ['#060a1a', '#141a34', '#2a2238'], far: '#10142a', near: '#0c0e1c', plat: '#2a2632', top: '#56506a', seam: '#1a1822', torches: false, moon: 'rgba(230,230,250,.85)', lanterns: true },
 };
 const PAR_FAR = .18, PAR_NEAR = .42;
@@ -92,6 +93,28 @@ function buildLayers(theme) {
       f.fillStyle = 'rgba(200,190,170,.10)'; for (let k = 0; k < 6; k++) { f.beginPath(); f.arc(x + 50 + (k % 3) * 30, 170 + Math.floor(k / 3) * 34, 6, 0, Math.PI * 2); f.fill(); } f.fillStyle = T.far;
     }
     for (let x = 60; x < near.width; x += 230 + R() * 60) { n.fillRect(x, 0, 34, VH); n.fillRect(x - 6, 0, 46, 18); n.fillRect(x - 6, VH - 60, 46, 16); }
+  } else if (theme === 'swamp') {                                 // drooping willows over the water, then reeds and dead stumps
+    for (let x = 0; x < far.width; x += 70 + R() * 60) {
+      const b = VH - 30, h = 110 + R() * 90, w = 50 + R() * 40;
+      f.fillRect(x + w / 2 - 4, b - h, 8, h); f.beginPath(); f.ellipse(x + w / 2, b - h, w * .7, 26, 0, 0, Math.PI * 2); f.fill();
+      for (let k = 0; k < 7; k++) f.fillRect(x + w / 2 - w * .6 + k * w * .2, b - h, 2, 40 + R() * 50);   // hanging fronds
+    }
+    for (let x = 20; x < near.width; x += 120 + R() * 140) {
+      const b = VH - 20; n.fillRect(x, b - 50 - R() * 40, 10, 120); n.fillRect(x - 6, b - 40, 6, 3);
+      for (let k = 0; k < 9; k++) { const rx = x + 20 + k * 6 + R() * 4, rh = 30 + R() * 40; n.fillRect(rx, b - rh, 2, rh + 20); }
+    }
+  } else if (theme === 'clock') {                                 // huge turning-gear silhouettes and brass pipes
+    const cog = (g, x, y, r, teeth) => {
+      g.beginPath();
+      for (let i = 0; i < teeth * 2; i++) { const a = i / (teeth * 2) * Math.PI * 2, rr = i % 2 ? r : r * 1.14; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+      g.closePath(); g.fill();
+    };
+    for (let x = 40; x < far.width; x += 150 + R() * 90) cog(f, x, 60 + R() * (VH - 120), 30 + R() * 50, 10 + ((R() * 6) | 0));
+    for (let x = 0; x < near.width; x += 260 + R() * 120) {
+      n.fillRect(x, 0, 16, VH); n.fillRect(x - 4, 60 + R() * 80, 24, 10);
+      n.fillRect(x + 16, 90 + R() * 120, 90 + R() * 60, 10);                  // pipe across
+      cog(n, x + 80, VH - 70, 34, 9);
+    }
   } else {                                                        // haven: rooftops with lit windows
     for (let x = 0; x < far.width; x += 60 + R() * 50) { const h = 90 + R() * 80, w = 40 + R() * 40; f.fillRect(x, VH - 40 - h, w, h + 40); f.beginPath(); f.moveTo(x - 6, VH - 40 - h); f.lineTo(x + w / 2, VH - 70 - h - R() * 20); f.lineTo(x + w + 6, VH - 40 - h); f.fill(); }
     for (let x = 20; x < near.width; x += 140 + R() * 90) {
@@ -112,7 +135,7 @@ export function drawBg() {
   g.addColorStop(0, T.sky[0]); g.addColorStop(.6, T.sky[1]); g.addColorStop(1, T.sky[2]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
   const now = Date.now();
-  if (theme !== 'road' && theme !== 'crypt') for (const s of stars) { ctx.globalAlpha = (.4 + Math.sin(now * .001 * s.sp + s.off) * .6) * .7; ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.sz, s.sz); }
+  if (theme !== 'road' && theme !== 'crypt' && theme !== 'clock') for (const s of stars) { ctx.globalAlpha = (.4 + Math.sin(now * .001 * s.sp + s.off) * .6) * .7; ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.sz, s.sz); }
   ctx.globalAlpha = 1;
   const moonX = VW * .8, moonY = theme === 'road' ? 110 : 55;
   if (T.moon) {
@@ -152,6 +175,15 @@ export function drawPlatform(p) {
   const sx = worldToScreen(p.wx);
   if (sx + p.w < 0 || sx > VW || p.y > cam.y + VH + 10 || p.y + p.h < cam.y - 10) return;
   const T = THEMES[level.theme] || THEMES.keep;
+  if (p.mover) {                                                   // gear lift: a brass beam with teeth and a spinning hub
+    ctx.fillStyle = '#6a4a1e'; ctx.fillRect(sx, p.y, p.w, 10); ctx.fillStyle = '#d8a84a'; ctx.fillRect(sx, p.y, p.w, 2);
+    ctx.fillStyle = '#4a3214'; for (let i = 4; i < p.w; i += 9) ctx.fillRect(sx + i, p.y + 10, 4, 3);
+    const hx = sx + p.w / 2, hy = p.y + 5, a = Date.now() * .004 * (p.spin || 1);
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(a); ctx.fillStyle = '#b8863a';
+    for (let k = 0; k < 6; k++) { ctx.rotate(Math.PI / 3); ctx.fillRect(-1.5, -9, 3, 4); }
+    ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#3a2410'; ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    return;
+  }
   ctx.fillStyle = p.kind === 'solid' && p.h > 40 ? T.seam : T.plat; ctx.fillRect(sx, p.y, p.w, p.h);
   ctx.fillStyle = T.top; ctx.fillRect(sx, p.y, p.w, 3);
   ctx.strokeStyle = T.seam; ctx.lineWidth = 1;

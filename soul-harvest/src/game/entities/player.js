@@ -32,6 +32,7 @@ export const player = {
     this.hp = Math.max(0, this.hp - d);
     this.iframes = 800;
     if (fromX !== undefined) {                                  // knocked back, swing interrupted
+      this.hang = null; this.climb = null; this.grabCD = 400;
       const s = this.x === fromX ? -this.dir : Math.sign(this.x - fromX);
       this.vx = s * 5.5; this.vy = Math.min(this.vy, -3.5); this.onGround = false;
       this.atk = null; this.atkBox = null; this.plunging = false; this.squash = .5;
@@ -97,8 +98,29 @@ export const player = {
     if (taps.jump) this.jumpBuf = 130;
     // a press during a swing is held until the next hit can chain, so slow weapons don't drop the combo
     if (taps.attack) { const a = this.atk; if (a && this.buffer > 0) this.queued = 1; this.buffer = a && !this.plunging ? Math.max(240, a.def.a1 + 25 - a.t + 160) : 240; }
-    const dashTap = taps.dash, downTap = taps.down;
+    const dashTap = taps.dash, downTap = taps.down, upTap = taps.up;
     clearTaps();
+
+    // ledge grab (needs the ability): hang from an edge, Up / Jump to climb, Down to let go
+    if (this.climb) {
+      const c = this.climb; c.t += dt; const k = Math.min(1, c.t / 170), e = 1 - (1 - k) * (1 - k);
+      this.x = c.x0 + (c.x1 - c.x0) * e; this.y = c.y0 + (c.y1 - c.y0) * (k < .6 ? e / .84 : 1);
+      this.vx = 0; this.vy = 0; this.jumpBuf = 0;
+      if (k >= 1) { this.y = c.y1; this.climb = null; this.onGround = true; this.squash = .35; }
+      return;
+    }
+    if (this.hang) {
+      const h = this.hang; h.x = h.side > 0 ? h.p.wx : h.p.wx + h.p.w; h.top = h.p.y;   // follows a moving ledge
+      this.vx = 0; this.vy = 0; this.atk = null; this.atkBox = null; this.dir = h.side;
+      this.x = h.x - h.side * (this.w / 2 + 1); this.y = h.top + this.h / 2 - 4;
+      if (this.jumpBuf > 0 || upTap) {                              // pull yourself up
+        this.hang = null; this.jumpBuf = 0;
+        this.climb = { t: 0, x0: this.x, y0: this.y, x1: h.x + h.side * (this.w / 2 + 3), y1: h.top - this.h / 2 - .5 };
+        addPart(h.x, h.top, '#a89880', 4, 2);
+      } else if (downTap || (h.side > 0 ? left && !right : right && !left)) { this.hang = null; this.grabCD = 300; this.vy = 1; }
+      else if (dashTap) { this.hang = null; this.grabCD = 300; }       // dash away from the wall below
+      if (this.hang || this.climb) return;
+    }
 
     // double-tap down (or down + jump) on a floating platform drops through it
     // Drops through only the one-way ledge underfoot; keep holding down after the drop to also pass the ones below.
@@ -158,7 +180,7 @@ export const player = {
           addPart(this.x, this.y + 18, '#9966aa', 6, 3);
         } else if (this.wallT > 0 && S.abilities.has('walljump')) {      // wall jump: kick off the wall you're sliding on
           this.atk = null; this.atkBox = null;
-          this.vy = -10; this.vx = -this.wallDir * 6.2; this.dir = -this.wallDir; this.wallKick = 170; this.wallT = 0; this.jumpBuf = 0;
+          this.vy = -10; this.vx = -this.wallDir * 6.2; this.dir = -this.wallDir; this.wallKick = 170; this.wallT = 0; this.jumpBuf = 0; this.lastKick = this.wallDir;
           this.airJumps = 1; this.airDash = true; this.squash = -.5;
           addPart(this.x + this.wallDir * 10, this.y + 4, '#c8b8a8', 8, 3);
         } else if (this.airJumps > 0) {
@@ -215,9 +237,22 @@ export const player = {
     if (this.mire > 0) this.mire--;
     // wall slide (needs Wall Jump): pressing into a wall in mid-air slows the fall; jumping kicks off it
     if (this.wallT > 0) this.wallT -= dt;
-    if (S.abilities.has('walljump') && !this.onGround && hit.wall && ((hit.wall === 1 && right) || (hit.wall === -1 && left))) {
+    if (this.onGround) this.lastKick = 0;                       // kicks alternate walls (shafts), so one wall can't be scaled alone
+    if (S.abilities.has('walljump') && !this.onGround && hit.wall && hit.wall !== this.lastKick && ((hit.wall === 1 && right) || (hit.wall === -1 && left))) {
       this.wallT = 140; this.wallDir = hit.wall;
       if (this.vy > 2.4) { this.vy = 2.4; if (this.animT % 5 === 0) addPart(this.x + hit.wall * 10, this.y + 10, '#8a7a6a', 1, 1); }
+    }
+    if (this.grabCD > 0) this.grabCD -= dt;
+    if (S.abilities.has('ledge') && !this.onGround && this.vy > -1.5 && !this.dashing && !this.plunging && !(this.grabCD > 0) && (left !== right)) {
+      const side = right ? 1 : -1, reach = this.x + side * this.w / 2, hands = this.y - this.h / 2;
+      for (const p of platforms) {
+        if (p.spirit || p.cracked || p.w < 16) continue;
+        const ex = side > 0 ? p.wx : p.wx + p.w;                     // the edge nearest you
+        if (Math.abs(reach - ex) > 7 || hands < p.y - 8 || hands > p.y + 16) continue;
+        if (platforms.some(q => q !== p && q.kind === 'solid' && q.wx < ex + side * 4 + 12 && q.wx + q.w > ex + side * 4 - 12 && q.y < p.y && q.y + q.h > p.y - this.h)) continue;   // no room up there
+        this.hang = { p, x: ex, top: p.y, side }; this.airJumps = 1; this.airDash = true; this.wallT = 0;
+        addPart(ex, p.y, '#a89880', 3, 1.5); break;
+      }
     }
     if (this.onGround && solidUnder(this.x, this.y + this.h / 2)) this.safe = { x: this.x, y: this.y };   // last firm footing
     if (this.y > MAP_H + 60) {                                    // fell into a pit: hurt, back to the last firm ground
@@ -317,6 +352,7 @@ export const player = {
   swordAngle() {
     if (this.plunging) return 1.57;
     if (S.clash && !S.clash.result) return -.55 + Math.sin(this.animT * .9) * .04;     // blade raised, pressing into the lock
+    if (this.hang) return -1.3;                                   // both hands up on the ledge
     const a = this.atk;
     if (a) return a.def.off ? 1.15 : this.moveAngle(a.def, a.t);
     if (this.dashing) return 2.75;

@@ -463,7 +463,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   });
 
   // far arm swings opposite the near leg; holds the second dagger
-  const casting = p.castT > 0;
+  const casting = p.castT > 0 || !!p.hang;
   if (!casting) upper(() => {
     let a;
     if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
@@ -496,7 +496,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
 
   // spell arm: the off hand swings to the front of the body, reaches out fully and makes the skill's gesture
   if (casting) {
-    const pose = castPose(p.castId, 1 - Math.max(0, p.castT) / CAST_MS);
+    const pose = p.hang ? { a: -1.2, reach: 12, hand: 'claw', glow: 0 } : castPose(p.castId, 1 - Math.max(0, p.castT) / CAST_MS);   // hanging: the off hand grips the ledge
     const sh = [.5, -11.6], hand = [sh[0] + Math.cos(pose.a) * pose.reach, sh[1] + Math.sin(pose.a) * pose.reach];
     (() => { armTo(ctx, sh, hand, W ? sleeve : shade(chest.body, 1.45), W ? glove : gear.hands.color, 3.6, true); gesture(ctx, hand, pose, W ? glove : gear.hands.color); })();
     if (!W) (() => {                                                          // spell light in the hand

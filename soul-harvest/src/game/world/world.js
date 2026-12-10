@@ -21,7 +21,7 @@ const PORTAL_W = 36;
 
 export const world = {
   mapId: null, map: null,
-  spawners: [], chests: [], breakables: [], npcs: [], portals: [], waystone: null,
+  spawners: [], chests: [], breakables: [], movers: [], bogs: [], npcs: [], portals: [], waystone: null,
   prog: null,                       // progress: gold, owned gear, waystones, flags, opened chests, broken walls…
   prompt: null, trans: null, banner: null, deadT: 0, saveT: 0, bossDone: null,
 };
@@ -78,6 +78,11 @@ export function loadMap(id, at) {
     const piece = { wx: b.x, y: b.y, w: b.w, h: b.h, kind: 'solid', cracked: true }; platforms.push(piece); return { ...b, piece, left: b.hp || 1 };
   });
   world.bogs = m.bogs || [];
+  world.movers = (m.movers || []).map(([x, y, w, dx, dy, period, phase = 0]) => {    // gear lifts: one-way ledges gliding back and forth
+    const p = { wx: x, y, w, h: 14, kind: 'plat', mover: true, spin: dx < 0 || dy < 0 ? -1 : 1 }; platforms.push(p);
+    return { p, x, y, dx, dy, period, phase };
+  });
+  world.clock = 0;
   for (const sp of m.spirit || []) platforms.push({ wx: sp.x, y: sp.y, w: sp.w, h: sp.h, kind: 'solid', spirit: true });
   setWorld(m.w, m.h, m.floor);
   level.theme = m.theme;
@@ -92,7 +97,7 @@ export function loadMap(id, at) {
   if (m.boss) spawnBoss(m.boss);
   // place the knight at the portal / waystone he arrives by
   const spot = world.portals.find(p => p.id === at) || (world.waystone && world.waystone.id === at ? world.waystone : null) || world.portals[0] || { x: 200, y: m.floor };
-  Object.assign(player, { x: spot.x + (spot === world.waystone ? 30 : 0), y: spot.y - player.h / 2 - 1, vx: 0, vy: 0, onGround: false, atk: null, atkBox: null, dashing: false, plunging: false, dropPlat: null });
+  Object.assign(player, { x: spot.x + (spot === world.waystone ? 30 : 0), y: spot.y - player.h / 2 - 1, vx: 0, vy: 0, onGround: false, atk: null, atkBox: null, dashing: false, plunging: false, dropPlat: null, hang: null, climb: null });
   player.safe = { x: player.x, y: player.y };
   updateCam(true);
   world.prog.visited.add(id);
@@ -142,6 +147,7 @@ export function collectWorldOrb(o) {
 export const ABILITIES = {
   walljump: { name: 'Wall Jump', how: 'press into a wall in mid-air to slide, then jump to kick off it' },
   breaker: { name: 'Breaker Dash', how: 'dash into rune-cracked stone to shatter it' },
+  ledge: { name: 'Ledge Grab', how: 'jump at an edge and hold toward it to hang, then Up or Jump to climb' },
 };
 function learnAbility(id) {
   if (world.prog.abilities.has(id)) return;
@@ -171,6 +177,16 @@ export function updateWorld(dt) {
     if (s.t >= need && (!seen || s.t >= need * 2)) { spawnFrom(s); addPart(s.sp.x, s.sp.y - 20, '#6a3a8a', 10, 3); }
   }
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
+  // gear lifts move, carrying whoever stands on them
+  world.clock += dt;
+  for (const mv of world.movers) {
+    const k = (1 - Math.cos((world.clock / mv.period + mv.phase) * Math.PI * 2)) / 2, p = mv.p;
+    const nx = mv.x + mv.dx * k, ny = mv.y + mv.dy * k, ddx = nx - p.wx, ddy = ny - p.y;
+    const riding = o => Math.abs(o.y + o.h / 2 - p.y) < 2.5 && o.x + o.w / 2 > p.wx && o.x - o.w / 2 < p.wx + p.w;
+    if (player.onGround && !player.hang && !player.climb && riding(player)) { player.x += ddx; player.y += ddy; }
+    for (const e of game.enemies) if (!e.dead && !e.type.flying && e.onGround && Math.abs(e.y + e.h / 2 - p.y) < 2.5 && e.wx + e.w / 2 > p.wx && e.wx - e.w / 2 < p.wx + p.w) { e.wx += ddx; e.y += ddy; }
+    p.wx = nx; p.y = ny;
+  }
   // boss bar: only while you are near a living boss
   const boss = game.enemies.find(e => e.bossDef && !e.dead), bar = document.getElementById('boss-bar');
   const showBar = !!boss && Math.abs(boss.wx - player.x) < 700 && Math.abs(boss.y - player.y) < 320;

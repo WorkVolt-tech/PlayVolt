@@ -15,6 +15,7 @@
 //   breakables    { id, x, y, w, h, hp } — cracked walls hiding secrets; break them with your weapon
 //   breakables    …dash: true = rune-cracked stone that only a Breaker Dash shatters
 //   spirit        { id, x, y, w, h } — spirit barriers: only passable while Wraith Form is active
+//   movers        [x, y, w, dx, dy, period, phase?] — gear lifts gliding between (x,y) and (x+dx,y+dy)
 //   bogs          [x, y, w] — bog water lying on the ground at y: slows you and slowly rots your HP
 export const REGIONS = {
   haven: { name: 'Haven', lvl: 'Town' },
@@ -23,13 +24,14 @@ export const REGIONS = {
   wood: { name: 'Darkwood', lvl: 'Lv. 5–10' },
   crypt: { name: 'Catacombs', lvl: 'Lv. 8–12' },
   swamp: { name: 'Cursed Swamp', lvl: 'Lv. 10–14' },
+  clock: { name: 'Clockwork Tower', lvl: 'Lv. 12–16' },
   trial: { name: 'Trial of Waves', lvl: 'Survival' },
 };
 
 export const MAPS = {
   haven: {
     name: 'Haven', region: 'haven', theme: 'haven', w: 1600, h: 390, floor: 350, lvl: 1, foe: 1, safe: true,
-    ground: [[0, 350, 1600, 40]],
+    ground: [[0, 350, 1600, 40], [1440, 130, 60, 220]],   // street; the old bell tower (Ledge Grab up)
     plats: [[540, 272, 120], [930, 262, 110]],
     portals: [
       { id: 'trial', x: 1330, y: 350, to: 'trial', at: 'start', label: 'Trial of Waves' },
@@ -40,6 +42,7 @@ export const MAPS = {
       { kind: 'potions', x: 360, y: 350, name: 'Mira · Potions' },
       { kind: 'smith', x: 720, y: 350, name: 'Gorran · Blacksmith' },
     ],
+    chests: [{ id: 'belltower_chest', x: 1470, y: 130, gear: ['hands', 'gilded_gauntlets'], gold: 200 }],
   },
 
   road1: {
@@ -145,7 +148,10 @@ export const MAPS = {
     name: 'Throne of the Warden', region: 'keep', theme: 'keep', w: 1200, h: 390, floor: 350, lvl: 8, foe: 1.2,
     ground: [[0, 350, 1200, 40]],
     plats: [[200, 272, 120], [880, 272, 120], [540, 200, 120]],
-    portals: [{ id: 'west', x: 40, y: 350, to: 'keep2', at: 'throne', label: 'Great Hall' }],
+    portals: [
+      { id: 'west', x: 40, y: 350, to: 'keep2', at: 'throne', label: 'Great Hall' },
+      { id: 'tower', x: 1150, y: 350, to: 'clock1', at: 'west', label: 'Clockwork Tower' },
+    ],
     boss: { t: 'warden', x: 900, y: 350, name: 'THE CRIMSON WARDEN', flag: 'crimson_warden', drop: ['weapon', 'crimson_blade'] },
   },
 
@@ -235,6 +241,34 @@ export const MAPS = {
     boss: { t: 'necromancer', x: 1000, y: 580, size: 1.9, hp: 1300, name: 'THE BOG MOTHER', flag: 'bog_mother', drop: ['ability', 'breaker'] },
     breakables: [{ id: 'shrine_seal', x: 1450, y: 490, w: 22, h: 90, dash: true }],
     chests: [{ id: 'shrine_chest', x: 1580, y: 580, gear: ['feet', 'mire_treads'], gold: 220 }, { id: 'veil_chest', x: 1540, y: 400, gear: ['cloak', 'bogmother_veil'], gold: 0 }],
+  },
+
+  // ── Clockwork Tower: behind the Warden's throne. Ride the gear lifts up; its boss teaches the Ledge Grab.
+  clock1: {
+    name: 'Gear Works', region: 'clock', theme: 'clock', w: 1400, h: 1400, floor: 1360, lvl: 12, foe: 1.4,
+    ground: [[0, 1360, 1400, 40], [0, 1140, 90, 220], [900, 200, 500, 30]],     // floor, a sealed pillar (Ledge Grab), the top landing
+    plats: [[560, 960, 120], [780, 870, 110], [1180, 690, 90], [1040, 580, 110], [620, 300, 110], [770, 250, 80]],
+    movers: [[400, 1346, 90, 0, -390, 6000], [950, 800, 90, 230, 0, 4500, .5], [800, 560, 90, 0, -260, 5200]],
+    portals: [
+      { id: 'west', x: 300, y: 1360, to: 'keep3', at: 'tower', label: 'Throne Room' },
+      { id: 'top', x: 1360, y: 200, to: 'clock2', at: 'west', label: 'Bell Chamber' },
+    ],
+    waystone: { id: 'clocktower', x: 200, y: 1360, name: 'Tower Foot' },
+    spawns: [
+      { t: 'skeleton', x: 700, y: 1360 }, { t: 'blood_knight', x: 1100, y: 1360 }, { t: 'gargoyle', x: 900, y: 1150 },
+      { t: 'bat', x: 600, y: 900 }, { t: 'bat', x: 1100, y: 700 }, { t: 'necromancer', x: 1080, y: 580 }, { t: 'ghost', x: 700, y: 420 },
+      { t: 'blood_knight', x: 1150, y: 200, elite: true, respawn: 120000 },
+    ],
+    chests: [{ id: 'pillar_chest', x: 45, y: 1140, gear: ['cloak', 'clockwork_cape'], gold: 250 }],
+  },
+  clock2: {
+    name: 'Bell Chamber', region: 'clock', theme: 'clock', w: 1300, h: 620, floor: 580, lvl: 13, foe: 1.45,
+    ground: [[0, 580, 1300, 40], [1150, 360, 150, 220]],                         // floor; the bell platform (Ledge Grab up)
+    plats: [[300, 480, 110], [680, 470, 110]],
+    movers: [[460, 400, 80, 120, 0, 3800]],
+    portals: [{ id: 'west', x: 40, y: 580, to: 'clock1', at: 'top', label: 'Gear Works' }],
+    boss: { t: 'blood_knight', x: 850, y: 580, size: 1.7, hp: 1500, name: 'THE CLOCKWORK KNIGHT', flag: 'clockwork_knight', drop: ['ability', 'ledge'] },
+    chests: [{ id: 'bell_chest', x: 1225, y: 360, gear: ['head', 'brass_helm'], gold: 300 }],
   },
 
   // The original arena, kept as the wave-survival challenge (entered from Haven).
