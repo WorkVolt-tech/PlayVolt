@@ -3,6 +3,7 @@ import { bloodMult } from '../combat/attrs.js';
 import { classAttackSpeed, classDamageMult, classOnKill, dashPctMult, lsMult, onClassDodge } from '../combat/classes.js';
 import { onMasteryDodge, onMasteryKill } from '../combat/mastery.js';
 import { FORMS, echoRing, formOf, shards } from '../combat/soulforms.js';
+import { SOUL } from '../combat/souls.js';
 import { S, shake } from '../core/state.js';
 import { addPart, floatTxt } from '../core/util.js';
 import { player } from '../entities/player.js';
@@ -59,7 +60,11 @@ export function onWeaponHit(e, dmg, crit) {
 
 // ── soul-infused marbles: procs. Damage is a share of the hit that triggered it, so it grows with weapon & attributes ──
 const SOUL_CAP = 5;                                   // stacking the same soul tops out at 5 power (e.g. one Radiant + one Clear)
-const sfx = () => { const o = {}; for (const [k, v] of Object.entries(ks().soulFx || {})) o[k] = Math.min(SOUL_CAP, v); return o; };
+const sfx = () => { const o = {};
+  for (const [k, v] of Object.entries(ks().soulFx || {})) { const s = SOUL[k];
+    if (s && s.parents) { const [a, b] = s.parents; if (a === b) o[a] = (o[a] || 0) + v; else { o[a] = (o[a] || 0) + v * .65; o[b] = (o[b] || 0) + v * .65; } }   // creature souls combine their two parents
+    else o[k] = (o[k] || 0) + v; }
+  for (const k in o) o[k] = Math.min(SOUL_CAP, o[k]); return o; };
 const ecMul = () => 1 + (ks().ec || 0) / 100;                     // elemental effect chance
 const roll = (p, base, per) => p && Math.random() * 100 < (base + per * p) * ecMul();
 const near = (e, r, n) => game.enemies.filter(x => x !== e && !x.dead && !x.hidden && Math.hypot(x.wx - e.wx, x.y - e.y) < r).sort((a, b) => Math.hypot(a.wx - e.wx, a.y - e.y) - Math.hypot(b.wx - e.wx, b.y - e.y)).slice(0, n);

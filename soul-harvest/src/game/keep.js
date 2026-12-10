@@ -2,6 +2,7 @@
 import { meleeDamage } from './combat/attrs.js';
 import { drawPts } from './combat/blade.js';
 import { drawClash, updateClash } from './combat/clash.js';
+import { installCreatureSkills } from './combat/creatureSkills.js';
 import { masteryFx } from './combat/mastery.js';
 import { ammo, wshots } from './combat/ranged.js';
 import { SOULS } from './combat/souls.js';
@@ -114,6 +115,7 @@ function setArmoryOpen(v) {
 }
 
 export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape }) {
+  installCreatureSkills();                                  // the 26 creature-soul skills (creatureSkills.js)
   setCtx(canvas.getContext('2d'));
   lastLoadout = loadout; S.kit = applyKit(resolveLoadout(loadout));
   S.ATK = buildMoves(S.kit.gear.weapon, S.kit.stats);

@@ -1,4 +1,5 @@
 // Loot: every piece of gear you find is its own roll — a base item (its look and base stats), an item level,
+import { CREATURE_SOULS } from '../combat/souls.js';
 import { ITEMS, itemDef } from '../gear.js';
 import { WSOUL_COL, wsoulDesc } from './soulweapon.js';
 
@@ -124,6 +125,10 @@ export const SOUL_FX = {
   holy:      { of: 'Light',         col: '#ffe08a', desc: p => `${4 + 2 * p}% chance on hit: light smites the target (+60% vs undead)` },
   void:      { of: 'the Void',      col: '#8a2aff', desc: p => `${4 + 2 * p}% chance on hit: a small rift drags foes in and bursts` },
 };
+for (const s of CREATURE_SOULS) {                         // creature-soul marbles: both parents' effects, at 65% each
+  const [a, b] = s.parents, A = SOUL_FX[a], B = SOUL_FX[b];
+  SOUL_FX[s.id] = { of: s.from, col: s.col, desc: p => (a === b ? A.desc(p) : `${A.desc(Math.max(1, Math.round(p * .65)))} · ${B.desc(Math.max(1, Math.round(p * .65)))}`) };
+}
 // stacking: the same soul in several marbles adds up, capped at power 5 (see loot/effects.js)
 export const infuseCost = tier => ({ souls: 15 * (tier + 1), dust: 6 * (tier + 1) });
 export const gemTierFor = lv => (lv >= 15 ? 2 : lv >= 8 ? 1 : 0);

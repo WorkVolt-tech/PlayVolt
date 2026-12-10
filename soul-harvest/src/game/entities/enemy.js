@@ -60,6 +60,7 @@ export class Enemy {
   hit(d) {
     if (this.dead || this.hidden) return;                          // submerged / blinked out: can't be hit
     if (this.frozen > 0) d = Math.floor(d * 1.4);
+    if (this.hexT > Date.now()) d = Math.round(d * 1.25);            // Bog Hex
     if (this.broken > 0) d = Math.floor(d * 1.5);
     if (this.type.frontGuard && this.state === 'chase' && Math.sign(player.x - this.wx) === this.dir) d = Math.ceil(d * .6);   // shield up while advancing
     this.hp = Math.max(0, this.hp - d);

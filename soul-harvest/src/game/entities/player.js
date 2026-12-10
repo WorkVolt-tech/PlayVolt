@@ -3,6 +3,7 @@ import { damageTaken, poise } from '../combat/attrs.js';
 import { bbox, sweep } from '../combat/blade.js';
 import { dizzy } from '../combat/clash.js';
 import { cheatDeath, wardAbsorb } from '../combat/classes.js';
+import { creatureGuard } from '../combat/creatureSkills.js';
 import { chargeUpdate, fireRateBonus, reachBonus, unstoppable } from '../combat/mastery.js';
 import { autoFire, canFire, fireShots, reloadPose } from '../combat/ranged.js';
 import { formHaste } from '../combat/soulforms.js';
@@ -40,6 +41,7 @@ export const player = {
     }
     if (this.wraith || this.iframes > 0) return;
     if (soulPhase()) { this.iframes = 500; return; }                        // Wraith-infused marble
+    if (creatureGuard(fromX)) { this.iframes = 500; return; }                // Brass Bulwark blocks; Radiant Aegis smites
     d = wardAbsorb(guardHit(damageTaken(d)), fromX);                           // armor DEF blocks a flat part, then VIT a percentage; Iron Bastion soaks the rest
     if (d <= 0) { this.iframes = 400; return; }
     if (this.hp - d <= 0 && cheatDeath()) return;                              // Unbreakable

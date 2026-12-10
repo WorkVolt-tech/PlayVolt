@@ -3,6 +3,7 @@ import { lootMult, meleeDamage, spellBonus } from './combat/attrs.js';
 import { ptsHitRect, ptsNearPoint } from './combat/blade.js';
 import { tryClash } from './combat/clash.js';
 import { ART_MODE, castPlan, drawClass, updateClass } from './combat/classes.js';
+import { updateCreatureGuard } from './combat/creatureSkills.js';
 import { backstabBonus, drawCharge, onMasteryHit, stunBonus } from './combat/mastery.js';
 import { drawAmmo, drawWeaponShots, updateWeaponShots } from './combat/ranged.js';
 import { POTION_MAX, rankOf } from './combat/skills.js';
@@ -145,7 +146,7 @@ export const game = {
       if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
     }
     for (const e of this.enemies) if (e.dead || isActive(e)) e.update(dt);      // far-away enemies sleep
-    updateHazards(dt); updateEffects(dt); updateClass(dt); updateForms(dt);
+    updateHazards(dt); updateEffects(dt); updateClass(dt); updateForms(dt); updateCreatureGuard(dt);
     // keep enemies from stacking into one blob
     const live = this.enemies.filter(e => !e.dead && !e.type.flying && isActive(e));
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
