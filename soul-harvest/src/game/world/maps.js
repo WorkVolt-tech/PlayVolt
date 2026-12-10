@@ -23,6 +23,8 @@
 //   portal.need   boss flag that unseals it (sealMsg shown until then)
 //   relics        [x, y] — a region's trial relics, standing on the surface at y
 //   seals         [x, y, w, h, need] — a barrier that stands until a trial (flag) is done
+//   winds         [x, w, dir, force, period, phase?] — blizzard gusts that come and go
+//   updrafts      [x, y, w, h] — columns of rising light that lift you
 //   bogs          [x, y, w] — bog water lying on the ground at y: slows you and slowly rots your HP
 export const REGIONS = {
   haven: { name: 'Haven', lvl: 'Town' },
@@ -361,7 +363,7 @@ export const MAPS = {
   // ── Frozen Crypt: beyond the Bell Chamber. Ice floors, falling icicles; its boss teaches Soul Glide.
   frost1: {
     name: 'Rime Halls', region: 'frost', theme: 'frost', w: 2600, h: 700, floor: 660, lvl: 14, foe: 1.5,
-    relics: [[2105, 420], [1855, 500], [355, 380]],
+    relics: [[2105, 420], [355, 380]],
     ground: [[0, 660, 2600, 40], [0, 0, 2600, 90]],                                   // floor and an icy ceiling
     plats: [[300, 560, 110], [480, 470, 110], [300, 380, 110], [480, 290, 110],         // a climb on the left…
       [1050, 280, 90],                                                                // …to a shelf only Soul Glide reaches
@@ -371,6 +373,7 @@ export const MAPS = {
     portals: [
       { id: 'west', x: 40, y: 660, to: 'clock2', at: 'frost', label: 'Bell Chamber' },
       { id: 'east', x: 2560, y: 660, to: 'frost2', at: 'west', label: 'Frozen Throne', need: 'trial_frost' },
+      { id: 'pass', x: 1500, y: 660, to: 'frost3', at: 'west', label: 'Howling Pass' },
     ],
     waystone: { id: 'frost', x: 180, y: 660, name: 'Rime Gate' },
     spawns: [
@@ -394,10 +397,25 @@ export const MAPS = {
     chests: [{ id: 'throne_chest', x: 1100, y: 330, gear: ['head', 'frost_crown'], gold: 300 }],
   },
 
+  frost3: {
+    name: 'Howling Pass', region: 'frost', theme: 'frost', w: 2800, h: 620, floor: 580, lvl: 15, foe: 1.5,
+    relics: [[1640, 330]],
+    ground: [[0, 580, 900, 40], [1050, 580, 500, 40], [1700, 580, 1100, 40],             // a ridge broken by two crevasses
+      [1600, 330, 90, 20],                                                               // an outcrop (relic)
+      [2300, 280, 30, 260], [2400, 280, 30, 260], [2300, 260, 130, 20]],                 // a frozen chimney (Wall Jump)
+    plats: [[300, 480, 110], [600, 430, 110], [930, 500, 90], [1250, 450, 110], [1450, 400, 100], [1780, 470, 110], [2330, 330, 70]],
+    ice: [[1050, 580, 500]],
+    winds: [[0, 2290, -1, 1.3, 3600], [2440, 360, -1, 1.3, 3600], [900, 900, 1, 1.5, 2900, .5]],   // (no wind inside the chimney)                       // gusts blowing back down the pass, and a crosswind over the crevasses
+    portals: [{ id: 'west', x: 40, y: 580, to: 'frost1', at: 'pass', label: 'Rime Halls' }],
+    spawns: [{ t: 'ghost', x: 700, y: 440 }, { t: 'skeleton', x: 1300, y: 580 }, { t: 'blood_knight', x: 1900, y: 580 }, { t: 'bat', x: 1150, y: 320 }, { t: 'gargoyle', x: 2000, y: 300 }],
+    boss: { t: 'rimetroll', x: 2600, y: 580, hp: 1100, name: 'THE RIME TROLL', flag: 'rime_troll', drop: ['chest', 'troll_hide'], mini: true },
+    chests: [{ id: 'chimney_ice', x: 2365, y: 330, gold: 320 }],
+  },
+
   // ── Soul Sanctuary: past the Frozen Throne. Phase platforms; the Seraph guards the seal on the Abyss.
   sanc1: {
     name: 'Hall of Echoes', region: 'sanctuary', theme: 'sanctuary', w: 2700, h: 700, floor: 660, lvl: 17, foe: 1.6,
-    relics: [[655, 480], [2455, 470], [1300, 610]],
+    relics: [[655, 480], [1300, 610]],
     ground: [[0, 660, 900, 40], [1950, 660, 750, 40]],                               // two marble floors across a bottomless nave
     plats: [[300, 560, 110], [600, 480, 110], [2150, 560, 110], [2400, 470, 110]],
     phase: [[950, 610, 100, 0], [1100, 560, 100, 1], [1250, 610, 100, 0], [1400, 560, 100, 1], [1550, 610, 100, 0], [1700, 560, 100, 1], [1850, 610, 90, 0],
@@ -405,6 +423,7 @@ export const MAPS = {
     portals: [
       { id: 'west', x: 40, y: 660, to: 'frost2', at: 'east', label: 'Frozen Throne' },
       { id: 'east', x: 2660, y: 660, to: 'sanc2', at: 'west', label: "Seraph's Choir", need: 'trial_sanctuary' },
+      { id: 'spire', x: 2300, y: 660, to: 'sanc3', at: 'west', label: 'Ascension Spire' },
     ],
     waystone: { id: 'sanctuary', x: 180, y: 660, name: 'Echo Altar' },
     spawns: [
@@ -423,6 +442,18 @@ export const MAPS = {
       { id: 'abyss', x: 1340, y: 580, to: 'abyss1', at: 'west', label: 'The Abyss', need: 'seraph', sealMsg: "The Seraph's light seals the way down. Defeat the Seraph." },
     ],
     boss: { t: 'seraph', x: 950, y: 480, size: 1.2, hp: 2400, name: 'THE SERAPH', flag: 'seraph', aura: '#ffe6a0', drop: ['chest', 'seraph_mail'], unseal: 'The seal on the Abyss is broken. The way down is open.' },
+  },
+
+  sanc3: {
+    name: 'Ascension Spire', region: 'sanctuary', theme: 'sanctuary', w: 1300, h: 1500, floor: 1460, lvl: 18, foe: 1.65,
+    relics: [[1180, 640]],
+    ground: [[0, 1460, 1300, 40], [0, 300, 560, 30], [700, 300, 600, 30],                // the spire's foot and its summit floor (open in the middle)
+      [1100, 640, 160, 20]],                                                             // a sill outside the stained window (relic)
+    plats: [[150, 1360, 120], [500, 1250, 120], [900, 1150, 120], [600, 1000, 110], [250, 880, 110], [700, 760, 110], [1000, 640, 80], [400, 560, 100], [150, 440, 110]],
+    updrafts: [[330, 960, 80, 500], [585, 190, 100, 650]],                                 // rising light: ride it up (the second through the summit)
+    portals: [{ id: 'west', x: 60, y: 1460, to: 'sanc1', at: 'spire', label: 'Hall of Echoes' }],
+    spawns: [{ t: 'ghost', x: 700, y: 1200 }, { t: 'bat', x: 400, y: 900 }, { t: 'ghost', x: 900, y: 700 }, { t: 'gargoyle', x: 500, y: 500 }, { t: 'blood_knight', x: 1000, y: 1460 }],
+    boss: { t: 'mirrorknight', x: 900, y: 300, hp: 1300, name: 'THE MIRROR KNIGHT', flag: 'mirror_knight', drop: ['weapon', 'mirror_blade'], mini: true },
   },
 
   // ── The Abyss: the end of the world. The descent needs every ability; the Soul Devourer waits at the bottom.

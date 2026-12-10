@@ -423,6 +423,103 @@ const artificer = {
 };
 
 // ═════════════════════════════════════════════════
+// THE RIME TROLL — Frozen Crypt (miniboss). A hulking white-furred troll with a frost-blue face and tusks.
+//   Boulder: heaves a block of ice in an arc; it shatters into shards where it lands.
+//   Ground pound: beats the ground with both fists — a shockwave, and icicles shake loose from the ceiling.
+//   Leap: bounds onto you with a crash.
+//   Phase 2: two boulders at once, more icicles.
+// ═════════════════════════════════════════════════
+const iceShot = (o, sx) => { ctx.save(); ctx.translate(sx, o.y); ctx.rotate((o.rot || 0) + o.wx * .02); ctx.fillStyle = '#cfefff'; ctx.beginPath(); ctx.moveTo(-o.r, -o.r * .6); ctx.lineTo(o.r * .3, -o.r); ctx.lineTo(o.r, o.r * .2); ctx.lineTo(-o.r * .2, o.r); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.fillRect(-o.r * .4, -o.r * .4, o.r * .5, o.r * .3); ctx.restore(); };
+const rimetroll = {
+  hp: 1100, xp: 105, w: 52, h: 70, speed: .8, isBoss: true, armor: true, rest: 950, soul: SOULS[6], label: 'Rime Troll',
+  attacks: {
+    boulder: { windup: 700, active: 300, recover: 650, dmg: 0, pose: 'heave',
+      onStart: e => { const n = e.phase2 ? 2 : 1;
+        for (let i = 0; i < n; i++) { const dx = player.x + (i ? (Math.random() - .5) * 220 : 0) - e.wx, t = 52;
+          shoot(e, 0, 0, { wx: e.wx, y: e.y - 40, vx: dx / t, vy: -(.24 * t) / 2 - .5, grav: .24, r: 13, dmg: 20, col: '#cfefff', draw: iceShot, life: 300,
+            onLand: o => { addPart(o.wx, o.y, '#cfefff', 14, 4); for (const a of [-2.6, -2.0, -1.1, -.5]) shoot({ wx: o.wx, y: o.y + 4 }, a, 4.2, { dmg: 10, r: 5, grav: .18, col: '#cfefff', draw: iceShot, life: 90 }); } }); } } },
+    pound: { heavy: true, windup: 750, active: 160, recover: 800, dmg: 0, pose: 'pound',
+      onStart: e => { shockwave(e, 170, 17, '#cfefff'); shake.t = Math.max(shake.t, 12); const ceil = Math.max(cam.y, 90), n = e.phase2 ? 6 : 4;
+        for (let i = 0; i < n; i++) { const x = player.x + (i - n / 2 + .5) * 90 + (Math.random() - .5) * 30, fl = floorAt(x); hazard({ x, top: ceil, w: 18, h: fl - ceil, floor: fl, ceil, style: 'icicle', warn: 750 + i * 110, active: 220, dmg: 15 }); } } },
+    leap: { heavy: true, windup: 550, active: 2000, recover: 750, dmg: 22, untilLand: true, pose: 'leap',
+      onStart: e => { const dx = player.x - e.wx; e.vy = -12; e.vx = Math.max(-9, Math.min(9, dx / 22)); },
+      box: e => (e.vy > 0 ? { x: e.wx, y: e.y, w: 56, h: 66 } : null),
+      onLand: e => { if (e.state !== 'active') return; shockwave(e, 120, 14, '#cfefff'); e.state = 'recover'; e.stateT = 0; } },
+  },
+  ai(e) {
+    const { dist } = e.toPlayer(); e.face(); const A = rimetroll.attacks;
+    if (e.cool <= 0 && e.onGround) e.begin(dist < 110 ? pick(e, [[A.pound, 3], [A.leap, 1]]) : pick(e, [[A.boulder, 3], [A.leap, 2], [A.pound, 1]]));
+    else if (dist > 160) e.walk(e.type.speed);
+  },
+  draw(ctx, e) {
+    const pose = e.atk && e.atk.pose, st = e.state, w = e.state === 'windup' ? e.prog : 0;
+    ctx.lineCap = 'round'; ctx.lineWidth = 9; legs(ctx, e, '#b8c8d0', 18, 17);
+    ctx.fillStyle = '#d8e4ea'; ctx.beginPath(); ctx.ellipse(0, -2, 24, 26, 0, 0, Math.PI * 2); ctx.fill();         // shaggy body
+    ctx.fillStyle = '#b8c8d0'; for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.moveTo(-22 + i * 7, 18); ctx.lineTo(-19 + i * 7, 26); ctx.lineTo(-16 + i * 7, 18); ctx.fill(); }   // fur fringe
+    ctx.fillStyle = '#d8e4ea'; ctx.beginPath(); ctx.arc(8, -26, 13, 0, Math.PI * 2); ctx.fill();                  // head
+    ctx.fillStyle = '#5a8ab0'; ctx.beginPath(); ctx.ellipse(13, -24, 8, 7, 0, 0, Math.PI * 2); ctx.fill();         // frost-blue face
+    const eye = e.phase2 ? '#ff6a3a' : '#ffffff'; glow(14, -27, eye, 4, .8); ctx.fillStyle = eye; ctx.fillRect(12, -28, 4, 2);
+    ctx.fillStyle = '#f4f0e0'; ctx.beginPath(); ctx.moveTo(13, -19); ctx.lineTo(16, -12); ctx.lineTo(17, -19); ctx.fill(); ctx.beginPath(); ctx.moveTo(18, -19); ctx.lineTo(21, -13); ctx.lineTo(21, -19); ctx.fill();   // tusks
+    let a1 = .9, a2 = 1.1;                                                                         // the two great arms
+    if (pose === 'heave') { a1 = a2 = st === 'windup' ? lerp(.9, -2.2, ease(w)) : st === 'active' ? -.3 : .6; }
+    else if (pose === 'pound') { a1 = a2 = st === 'windup' ? lerp(.9, -2.4, ease(w)) : st === 'active' ? 1.5 : 1.4; }
+    else if (pose === 'leap' && st === 'active') { a1 = -1.8; a2 = -1.5; }
+    for (const [sx, a] of [[-8, a2], [12, a1]]) {
+      const ex = sx + Math.cos(a) * 26, ey = -14 + Math.sin(a) * 26;
+      ctx.strokeStyle = '#c8d8e0'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(sx, -14); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.fillStyle = '#5a8ab0'; ctx.beginPath(); ctx.arc(ex, ey, 7, 0, 7); ctx.fill();                       // fists
+    }
+    if (pose === 'heave' && st === 'windup') { const bx = 2, by = -14 - 26 * ease(w); ctx.save(); ctx.translate(bx, by); ctx.fillStyle = '#cfefff'; ctx.fillRect(-12, -12, 24, 22); ctx.fillStyle = '#fff'; ctx.fillRect(-8, -8, 8, 5); ctx.restore(); }
+  },
+};
+
+// ═════════════════════════════════════════════════
+// THE MIRROR KNIGHT — Soul Sanctuary (miniboss). A knight of living crystal; every surface of it shows you back to yourself.
+//   Mirror slash: a quick, bright sword stroke (its blade can lock with yours — clash!).
+//   Phantoms: sends mirror images of itself dashing across the floor at you (jump them).
+//   Light lance: a line of light at your height, then a beam (crouch or jump).
+//   Phase 2: blinks behind you before it strikes.
+// ═════════════════════════════════════════════════
+const phantomShot = (o, sx) => { ctx.save(); ctx.globalAlpha = .6; ctx.translate(sx, o.y); ctx.scale(Math.sign(o.vx) || 1, 1); glow(0, 0, '#bfe6ff', 18, .5);
+  ctx.fillStyle = '#d8f0ff'; ctx.beginPath(); ctx.moveTo(-10, 18); ctx.lineTo(-8, -10); ctx.lineTo(0, -22); ctx.lineTo(8, -10); ctx.lineTo(10, 18); ctx.fill();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(6, -4); ctx.lineTo(26, -12); ctx.stroke(); ctx.restore(); };
+const mirrorknight = {
+  hp: 1300, xp: 120, w: 32, h: 56, speed: 1.2, isBoss: true, armor: true, rest: 800, soul: SOULS[5], label: 'Mirror Knight',
+  blade: { px: 8, py: -10, arm: 11, len: 40, rest: 1.2, raise: -2.4, follow: 1.5 },
+  attacks: {
+    slash: { swing: true, heavy: true, windup: 520, active: 160, recover: 600, dmg: 20, pose: 'slash',
+      box: e => e.strikeBox(66, 48, -8), onStart: e => { e.vx = e.dir * 4; },
+      onWindup: e => { if (e.phase2 && Math.random() < .5) { addPart(e.wx, e.y, '#bfe6ff', 14, 4); e.wx = Math.max(40, Math.min(WORLD_W - 40, player.x - player.dir * 50)); e.face(); addPart(e.wx, e.y, '#bfe6ff', 14, 4); } } },
+    phantoms: { windup: 600, active: 300, recover: 650, dmg: 0, pose: 'raise',
+      onStart: e => { const n = e.phase2 ? 3 : 2, y = surfaceAt(player.x, player.y) - 20, from = Math.sign(e.wx - player.x) || 1;
+        for (let i = 0; i < n; i++) game.timers.push({ t: i * 420, fn: () => { if (e.dead) return; shoot(e, 0, 0, { wx: player.x + from * 380, y, vx: -from * 7.5, vy: 0, r: 14, dmg: 16, col: '#bfe6ff', draw: phantomShot, life: 120 }); } }); } },
+    lance: { heavy: true, windup: 350, active: 300, recover: 650, dmg: 0, pose: 'raise',
+      onStart: e => { const y = player.y - 6; hazard({ x: e.wx + e.dir * 450, top: y - 7, w: 900, h: 14, floor: y, style: 'beam', warn: 750, active: 380, dmg: 18 }); } },
+  },
+  ai(e) {
+    const { dist } = e.toPlayer(); e.face(); const A = mirrorknight.attacks;
+    if (e.cool <= 0) e.begin(dist < 80 ? A.slash : pick(e, [[A.phantoms, 3], [A.lance, 2], [A.slash, dist < 200 ? 2 : 0]]));
+    else if (dist > 110) e.walk(e.type.speed);
+  },
+  draw(ctx, e) {
+    const pose = e.atk && e.atk.pose, st = e.state, t = e.animT;
+    ctx.lineCap = 'round'; ctx.lineWidth = 5; legs(ctx, e, '#8ab8d8', 14, 12);
+    const facet = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill(); };
+    facet([[-12, -16], [12, -16], [14, 14], [0, 20], [-14, 14]], '#a8d0ec');                           // crystal torso
+    facet([[-12, -16], [0, -16], [0, 20], [-14, 14]], '#d8f0ff');
+    facet([[-6, -40], [10, -40], [12, -20], [-8, -20]], '#c8e4f8');                                    // faceted helm
+    facet([[2, -40], [10, -40], [12, -20], [4, -20]], '#f0faff');
+    const sh = .4 + Math.sin(t * .1) * .3; ctx.fillStyle = `rgba(255,255,255,${sh})`; ctx.fillRect(-6, -10, 3, 18); ctx.fillRect(4, -36, 2, 10);   // moving glints
+    const eye = e.phase2 ? '#ff6a9a' : '#7ad8ff'; glow(6, -31, eye, 5, .9); ctx.fillStyle = eye; ctx.fillRect(1, -32, 9, 2);
+    const ang = pose === 'raise' && st !== 'recover' ? -1.6 : swingAngle(e, 1.2, -2.4, 1.5);
+    const hx = 8 + Math.cos(ang) * 11, hy = -10 + Math.sin(ang) * 11, tx = hx + Math.cos(ang) * 40, ty = hy + Math.sin(ang) * 40;
+    ctx.strokeStyle = '#8ab8d8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(8, -10); ctx.lineTo(hx, hy); ctx.stroke();
+    glowStroke('#bfe6ff', 4, () => { ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); });
+    ctx.strokeStyle = st === 'active' && pose === 'slash' ? '#ffffff' : '#e0f4ff'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+  },
+};
+
+// ═════════════════════════════════════════════════
 // THORNWING — Darkwood. A giant bramble-winged moth that never lands.
 //   Swoop: climbs, then dives across the grove in an arc (get under it or dash through).
 //   Thorn volley: a fan of thorns raining down (slash them or keep moving).
@@ -788,5 +885,5 @@ const devourer = {
   },
 };
 
-export const BOSSES = { roadwarden, hollowstag, gravekeeper, toadking, artificer, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
+export const BOSSES = { roadwarden, hollowstag, gravekeeper, toadking, artificer, rimetroll, mirrorknight, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
 for (const b of Object.values(BOSSES)) for (const [k, a] of Object.entries(b.attacks)) a.name = k;

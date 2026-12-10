@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 
 // Where each map sits on the world map (column, row). Roads run east; side regions branch up and down.
 const LAYOUT = {
-  trial: [0, 3], haven: [0, 2], road1: [1, 2], wood1: [1, 1], wood2: [2, 1], wood3: [1, 0], crypt3: [2, 4], swamp3: [4, 4], clock3: [7, 2], road2: [2, 2], road3: [3, 2],
+  trial: [0, 3], haven: [0, 2], road1: [1, 2], wood1: [1, 1], wood2: [2, 1], wood3: [1, 0], crypt3: [2, 4], swamp3: [4, 4], clock3: [7, 2], frost3: [8, 0], sanc3: [10, 2], road2: [2, 2], road3: [3, 2],
   crypt1: [2, 3], crypt2: [3, 3], swamp1: [4, 3], swamp2: [5, 3],
   keep1: [4, 2], keep2: [5, 2], keep3: [6, 2], clock1: [6, 1], clock2: [7, 1], frost1: [8, 1], frost2: [9, 1],
   sanc1: [9, 2], sanc2: [9, 3], abyss1: [9, 4], abyss2: [8, 4],

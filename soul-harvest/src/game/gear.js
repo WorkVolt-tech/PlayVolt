@@ -31,6 +31,7 @@ export const ITEMS = {
     { id: 'reaper_scythe', name: 'Reaper Scythe', type: 'scythe', blade: '#c8ccd8', guard: '#3a2a1a', trail: ['#7fe9ff', '#e8fdff'], stats: { dmgMult: 1 } },
     { id: 'abyss_blade', name: 'Abyss Blade', type: 'sword', blade: '#b088ff', guard: '#2a0a3a', glow: '#8a3aff', trail: ['#9a5aff', '#f0e4ff'], stats: { dmgMult: 1.45 } },
     { id: 'tinker_daggers', name: 'Tinker Daggers', type: 'daggers', blade: '#d8b870', guard: '#5a3a14', trail: ['#ffcc66', '#fff4d0'], stats: { dmgMult: 1.12, speed: .1 } },
+    { id: 'mirror_blade', name: 'Mirror Blade', type: 'sword', blade: '#e0f4ff', guard: '#8ab8d8', glow: '#bfe6ff', trail: ['#bfe6ff', '#ffffff'], stats: { dmgMult: 1.35, spell: 8 } },
     { id: 'twin_daggers', name: 'Twin Daggers', type: 'daggers', blade: '#cfd6e0', guard: '#6a3a6a', trail: ['#cc88ff', '#f6eaff'], stats: { dmgMult: 1, speed: .08 } },
   ],
   head: [
@@ -50,6 +51,7 @@ export const ITEMS = {
     { id: 'chainmail', name: 'Chainmail', kind: 'mail', body: '#4a4e58', light: '#6a6f7a', trim: '#5a3a1a', pauldron: '#5a5f6a', stats: { hp: 25 } },
     { id: 'crimson_plate', name: 'Crimson Plate', kind: 'plate', body: '#5a1020', light: '#8a2030', trim: '#c8a040', pauldron: '#7a1828', stats: { hp: 50, speed: -.08 } },
     { id: 'seraph_mail', name: 'Seraph Mail', kind: 'plate', body: '#d8cfb8', light: '#f4ecd8', trim: '#e8c060', pauldron: '#c8bc9a', stats: { hp: 60, spell: 10 } },
+    { id: 'troll_hide', name: 'Troll Hide', kind: 'robe', body: '#c8d8e0', light: '#e8f0f4', trim: '#5a8ab0', pauldron: '#b8c8d0', stats: { hp: 55, speed: -.02 } },
     { id: 'glacier_plate', name: 'Glacier Plate', kind: 'plate', body: '#4a6a8a', light: '#8ab8d8', trim: '#e0f4ff', pauldron: '#5a7a9a', stats: { hp: 45, spell: 5, speed: -.04 } },
     { id: 'shadow_robe', name: 'Shadow Robe', kind: 'robe', body: '#12122a', light: '#24244e', trim: '#6a5acc', pauldron: '#0c0c1e', stats: { spell: 15, hp: -10 } },
   ],

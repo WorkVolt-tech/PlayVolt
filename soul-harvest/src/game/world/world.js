@@ -22,7 +22,7 @@ const PORTAL_W = 36;
 
 export const world = {
   mapId: null, map: null,
-  spawners: [], chests: [], breakables: [], movers: [], bogs: [], ice: [], icicles: [], phases: [], relics: [], sinkers: [], pendulums: [], npcs: [], portals: [], waystone: null,
+  spawners: [], chests: [], breakables: [], movers: [], bogs: [], ice: [], icicles: [], phases: [], relics: [], sinkers: [], pendulums: [], winds: [], updrafts: [], npcs: [], portals: [], waystone: null,
   prog: null,                       // progress: gold, owned gear, waystones, flags, opened chests, broken walls…
   prompt: null, trans: null, banner: null, deadT: 0, saveT: 0, bossDone: null,
 };
@@ -95,6 +95,7 @@ export function loadMap(id, at) {
   world.phases = (m.phase || []).map(([x, y, w, g]) => { const p = { wx: x, y, w, h: 14, kind: 'plat', phase: g + 1 }; platforms.push(p); return p; });
   world.sinkers = (m.sinkers || []).map(([x, y, w]) => { const p = { wx: x, y, w, h: 12, kind: 'plat', pad: true }; platforms.push(p); return { p, y0: y, t: 0, gone: 0 }; });
   world.pendulums = (m.pendulums || []).map(([x, y, len, period, phase = 0]) => ({ x, y, len, period, phase, bx: x, by: y + len }));
+  world.winds = m.winds || []; world.updrafts = m.updrafts || [];
   world.clock = 0;
   for (const sp of m.spirit || []) platforms.push({ wx: sp.x, y: sp.y, w: sp.w, h: sp.h, kind: 'solid', spirit: true });
   setWorld(m.w, m.h, m.floor);
@@ -206,6 +207,13 @@ export function updateWorld(dt) {
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;
+  // blizzard gusts: they come and go; while one blows it pushes you along
+  for (const [x, w, dir, force, period, phase = 0] of world.winds) {
+    const g = Math.max(0, Math.sin((world.clock / period + phase) * Math.PI * 2)); world.gust = Math.max(world.gust || 0, g);
+    if (g > .25 && player.x > x && player.x < x + w && !player.dashing && !player.hang && !player.climb) player.x += dir * force * g * (player.onGround ? .75 : 1);   // shoves you along, whatever your legs are doing
+  }
+  // holy updrafts: columns of light that carry you up
+  for (const [x, y, w, h] of world.updrafts) if (player.x > x && player.x < x + w && player.y > y && player.y < y + h && !player.hang) { player.vy = Math.max(player.vy - 1.8, -6.5); player.onGround = false; }   // stronger than the short-hop gravity
   // lily pads: stand on one and it starts to sink; it comes back after a while
   for (const s of world.sinkers) {
     const p = s.p;
@@ -566,6 +574,17 @@ function drawNpc(n, now) {
 }
 export function drawWorldFront() {
   const now = Date.now();
+  for (const [x, w, dir, , period, phase = 0] of world.winds) {     // gust streaks
+    const g = Math.max(0, Math.sin((world.clock / period + phase) * Math.PI * 2)); if (g < .2) continue;
+    ctx.strokeStyle = `rgba(230,240,255,${g * .45})`; ctx.lineWidth = 1.2;
+    for (let i = 0; i < 26; i++) { const ly = cam.y + ((i * 53.7) % 380) + 20, lx = x + (((i * 137 + now * .6 * dir) % w) + w) % w, sx = worldToScreen(lx); if (sx < -30 || sx > VW + 30) continue; ctx.beginPath(); ctx.moveTo(sx, ly); ctx.lineTo(sx - dir * (18 + g * 20), ly + 1); ctx.stroke(); }
+  }
+  for (const [x, y, w, h] of world.updrafts) {                     // updraft: a column of rising light
+    const sx = worldToScreen(x); if (sx + w < 0 || sx > VW) continue;
+    const g = ctx.createLinearGradient(sx, 0, sx + w, 0); g.addColorStop(0, 'rgba(255,236,170,0)'); g.addColorStop(.5, 'rgba(255,236,170,.14)'); g.addColorStop(1, 'rgba(255,236,170,0)');
+    ctx.fillStyle = g; ctx.fillRect(sx, y, w, h);
+    ctx.fillStyle = 'rgba(255,240,190,.7)'; for (let i = 0; i < 10; i++) { const my = y + h - ((i * 97 + now * .12) % h); ctx.fillRect(sx + ((i * 31) % w), my, 2, 4); }
+  }
   for (const pd of world.pendulums) {                             // pendulums: rod from the pivot, a crescent blade at the end
     const sx = worldToScreen(pd.x), bx = worldToScreen(pd.bx); if (Math.max(sx, bx) < -60 || Math.min(sx, bx) > VW + 60) continue;
     ctx.strokeStyle = '#6a4a1e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx, pd.y); ctx.lineTo(bx, pd.by); ctx.stroke();
