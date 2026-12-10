@@ -322,7 +322,12 @@ export function updateWorld(dt) {
   const opts = [];
   for (const p of world.portals) if (near(p.x, p.y, PORTAL_W)) {
     const sealed = p.need && !world.prog.flags[p.need];             // a sealed portal says what opens it
-    opts.push({ x: p.x, y: p.y, label: sealed ? '🔒 ' + p.label : '↑ ' + p.label, go: () => (sealed ? notif('🔒 ' + (p.sealMsg || sealText(p.need))) : startTransition(p.to, p.at)) });
+    const barred = sealed && p.need.startsWith('sc_');
+    opts.push({ x: p.x, y: p.y, label: (barred ? '⛓ ' : sealed ? '🔒 ' : '↑ ') + p.label, go: () => {
+      if (sealed) { notif((barred ? '⛓ ' : '🔒 ') + (p.sealMsg || sealText(p.need))); return; }
+      if (p.opens && !world.prog.flags[p.opens]) { world.prog.flags[p.opens] = true; notif('⛓ Shortcut unbarred — this door now leads straight back here'); save(); }
+      startTransition(p.to, p.at);
+    } });
   }
   if (ws && near(ws.x, ws.y, 40)) opts.push({ x: ws.x, y: ws.y, label: '↑ Fast travel', go: () => S.openWorldUI && S.openWorldUI({ kind: 'travel' }) });
   for (const n of world.npcs) if (near(n.x, n.y, 44)) opts.push({ x: n.x, y: n.y, label: '↑ ' + n.name, go: () => S.openWorldUI && S.openWorldUI({ kind: n.kind, name: n.name }) });
@@ -493,10 +498,16 @@ export function drawWorldBack() {
     const sx = worldToScreen(p.x); if (sx < -40 || sx > VW + 40) continue;
     ctx.save();
     const sealed = p.need && !world.prog.flags[p.need];
-    glow(sx, p.y - 26, sealed ? '#ff4466' : '#66ddff', 26, .45 + Math.sin(now * .004) * .1);
+    glow(sx, p.y - 26, sealed ? (p.need.startsWith('sc_') ? '#8a8a9a' : '#ff4466') : '#66ddff', 26, .45 + Math.sin(now * .004) * .1);
     ctx.strokeStyle = '#3a6a8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx - 15, p.y); ctx.lineTo(sx - 15, p.y - 34); ctx.arc(sx, p.y - 34, 15, Math.PI, 0); ctx.lineTo(sx + 15, p.y); ctx.stroke();
     ctx.fillStyle = 'rgba(120,220,255,.22)'; ctx.beginPath(); ctx.moveTo(sx - 13, p.y); ctx.lineTo(sx - 13, p.y - 34); ctx.arc(sx, p.y - 34, 13, Math.PI, 0); ctx.lineTo(sx + 13, p.y); ctx.fill();
     for (let k = 0; k < 4; k++) { const a = now * .003 + k * 1.57; ctx.fillStyle = '#bff4ff'; ctx.fillRect(sx + Math.cos(a) * 8 - 1, p.y - 24 + Math.sin(a) * 12, 2, 2); }
+    if (sealed && p.need.startsWith('sc_')) {                         // barred from the other side: iron bars and a chain
+      ctx.strokeStyle = '#3a3a42'; ctx.lineWidth = 3;
+      for (const bx of [-9, -3, 3, 9]) { ctx.beginPath(); ctx.moveTo(sx + bx, p.y); ctx.lineTo(sx + bx, p.y - 42 + Math.abs(bx) * .5); ctx.stroke(); }
+      ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx - 14, p.y - 18); ctx.lineTo(sx + 14, p.y - 18); ctx.stroke();
+      ctx.strokeStyle = '#6a6a72'; ctx.lineWidth = 2; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.ellipse(sx - 10 + k * 7, p.y - 24 + (k % 2) * 3, 3.5, 2.2, 0, 0, Math.PI * 2); ctx.stroke(); }
+    }
     ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(190,240,255,.8)'; ctx.fillText(p.label, sx, p.y - 54);
     ctx.restore();
   }

@@ -21,6 +21,7 @@
 //   phase         [x, y, w, set] — phase platforms: set 0 and set 1 take turns being solid
 //   dark          radius of the light around the knight (pitch-dark maps)
 //   portal.need   boss flag that unseals it (sealMsg shown until then)
+//   portal.opens  using this door sets that flag: one side of a shortcut unbars the other (need: same flag)
 //   relics        [x, y] — a region's trial relics, standing on the surface at y
 //   seals         [x, y, w, h, need] — a barrier that stands until a trial (flag) is done
 //   winds         [x, w, dir, force, period, phase?] — blizzard gusts that come and go
@@ -67,6 +68,7 @@ export const MAPS = {
       { id: 'west', x: 40, y: 350, to: 'haven', at: 'east', label: 'Haven' },
       { id: 'forest', x: 1110, y: 350, to: 'wood1', at: 'west', label: 'Darkwood' },
       { id: 'east', x: 2160, y: 350, to: 'road2', at: 'west', label: 'Old Bridge' },
+      { id: 'sc_in', x: 380, y: 350, to: 'road3', at: 'sc_out', label: 'Watchtower roof (shortcut)', need: 'sc_road', sealMsg: 'Barred from the other side.' },
     ],
     waystone: { id: 'road', x: 240, y: 350, name: 'Crossroads' },
     spawns: [
@@ -109,6 +111,7 @@ export const MAPS = {
     portals: [
       { id: 'west', x: 40, y: 960, to: 'road2', at: 'east', label: 'Old Bridge' },
       { id: 'top', x: 1160, y: 140, to: 'keep1', at: 'west', label: 'Crimson Keep' },
+      { id: 'sc_out', x: 1050, y: 140, to: 'road1', at: 'sc_in', label: 'Shortcut: Crossroads waystone', opens: 'sc_road' },
     ],
     spawns: [
       { t: 'ghost', x: 700, y: 900 }, { t: 'bat', x: 300, y: 700 }, { t: 'bat', x: 900, y: 520 }, { t: 'bat', x: 500, y: 330 },
@@ -129,6 +132,7 @@ export const MAPS = {
     portals: [
       { id: 'west', x: 40, y: 350, to: 'road3', at: 'top', label: 'Watchtower' },
       { id: 'east', x: 1960, y: 350, to: 'keep2', at: 'west', label: 'Great Hall' },
+      { id: 'sc_in', x: 440, y: 350, to: 'keep3', at: 'sc_out', label: 'Throne Room (shortcut)', need: 'sc_keep', sealMsg: 'Barred from the other side.' },
     ],
     waystone: { id: 'keep', x: 300, y: 350, name: 'Keep Gate' },
     spawns: [
@@ -169,6 +173,7 @@ export const MAPS = {
     portals: [
       { id: 'west', x: 40, y: 350, to: 'keep2', at: 'throne', label: 'Great Hall' },
       { id: 'tower', x: 1150, y: 350, to: 'clock1', at: 'west', label: 'Clockwork Tower' },
+      { id: 'sc_out', x: 560, y: 350, to: 'keep1', at: 'sc_in', label: 'Shortcut: Keep Gate waystone', opens: 'sc_keep' },
     ],
     boss: { t: 'warden', x: 900, y: 350, name: 'THE CRIMSON WARDEN', flag: 'crimson_warden', drop: ['weapon', 'crimson_blade'] },
   },
@@ -184,6 +189,7 @@ export const MAPS = {
       { id: 'west', x: 40, y: 580, to: 'road1', at: 'forest', label: 'Crossroads' },
       { id: 'east', x: 2360, y: 580, to: 'wood2', at: 'west', label: 'Hollow Grove', need: 'trial_wood' },
       { id: 'canopy', x: 1200, y: 300, to: 'wood3', at: 'west', label: 'Canopy Walk' },
+      { id: 'sc_in', x: 380, y: 580, to: 'wood2', at: 'sc_out', label: 'Hollow Grove (shortcut)', need: 'sc_wood', sealMsg: 'Barred from the other side.' },
     ],
     waystone: { id: 'darkwood', x: 240, y: 580, name: 'Darkwood Edge' },
     spawns: [
@@ -198,7 +204,10 @@ export const MAPS = {
     name: 'Hollow Grove', region: 'wood', theme: 'forest', w: 1400, h: 900, floor: 860, lvl: 7, foe: 1.1,
     ground: [[0, 860, 1400, 40], [1000, 150, 30, 650], [1100, 150, 30, 650], [1000, 130, 130, 30]],   // floor; a hollow trunk (wall-jump shaft)
     plats: [[150, 780, 120], [350, 700, 110], [150, 620, 110], [350, 540, 110], [580, 600, 120], [780, 700, 110], [1250, 760, 110], [1030, 230, 70]],
-    portals: [{ id: 'west', x: 40, y: 860, to: 'wood1', at: 'east', label: 'Whispering Trees' }],
+    portals: [
+      { id: 'west', x: 40, y: 860, to: 'wood1', at: 'east', label: 'Whispering Trees' },
+      { id: 'sc_out', x: 1300, y: 860, to: 'wood1', at: 'sc_in', label: 'Shortcut: Darkwood Edge waystone', opens: 'sc_wood' },
+    ],
     spawns: [{ t: 'ghost', x: 300, y: 650 }, { t: 'skeleton', x: 380, y: 540 }, { t: 'bat', x: 700, y: 500 }],
     boss: { t: 'thornwing', x: 560, y: 700, size: 1.45, hp: 900, name: 'THORNWING', flag: 'thornwing', drop: ['ability', 'walljump'] },
     chests: [{ id: 'hollow_chest', x: 1065, y: 230, gear: ['head', 'thorn_circlet'], gold: 150 }],   // inside the trunk: Wall Jump up
@@ -230,6 +239,7 @@ export const MAPS = {
       { id: 'west', x: 40, y: 580, to: 'road2', at: 'crypt', label: 'Old Bridge' },
       { id: 'east', x: 2360, y: 580, to: 'crypt2', at: 'west', label: 'Bone Pit', need: 'trial_crypt' },
       { id: 'chapel', x: 1950, y: 580, to: 'crypt3', at: 'west', label: 'Sunken Chapel' },
+      { id: 'sc_in', x: 340, y: 580, to: 'crypt2', at: 'sc_out', label: 'Bone Pit (shortcut)', need: 'sc_crypt', sealMsg: 'Barred from the other side.' },
     ],
     waystone: { id: 'catacombs', x: 200, y: 580, name: 'Ossuary Gate' },
     spawns: [
@@ -245,6 +255,7 @@ export const MAPS = {
     portals: [
       { id: 'west', x: 40, y: 200, to: 'crypt1', at: 'east', label: 'Ossuary' },
       { id: 'swamp', x: 960, y: 960, to: 'swamp1', at: 'west', label: 'Cursed Swamp' },
+      { id: 'sc_out', x: 300, y: 960, to: 'crypt1', at: 'sc_in', label: 'Shortcut: Ossuary Gate waystone', opens: 'sc_crypt' },
     ],
     spawns: [{ t: 'skeleton', x: 480, y: 440 }, { t: 'ghost', x: 600, y: 520 }, { t: 'necromancer', x: 480, y: 600 }, { t: 'bat', x: 800, y: 400 }],
     boss: { t: 'colossus', x: 600, y: 960, hp: 1100, name: 'BONE COLOSSUS', flag: 'bone_colossus', drop: ['cloak', 'grave_mantle'] },
@@ -278,6 +289,7 @@ export const MAPS = {
       { id: 'west', x: 40, y: 580, to: 'crypt2', at: 'swamp', label: 'Bone Pit' },
       { id: 'east', x: 2760, y: 580, to: 'swamp2', at: 'west', label: 'Drowned Hollow', need: 'trial_swamp' },
       { id: 'village', x: 980, y: 520, to: 'swamp3', at: 'west', label: 'Sunken Village' },
+      { id: 'sc_in', x: 340, y: 580, to: 'swamp2', at: 'sc_out', label: 'Drowned Hollow (shortcut)', need: 'sc_swamp', sealMsg: 'Barred from the other side.' },
     ],
     waystone: { id: 'swamp', x: 200, y: 580, name: 'Mire Lantern' },
     spawns: [
@@ -292,7 +304,10 @@ export const MAPS = {
     ground: [[0, 580, 1700, 40], [1450, 470, 250, 20], [1680, 490, 20, 90]],           // floor; the sunken shrine's roof and back wall
     plats: [[200, 490, 110], [420, 420, 110], [650, 470, 120], [900, 420, 110], [1150, 480, 110], [1480, 400, 120]],
     bogs: [[300, 580, 400], [900, 580, 380]],
-    portals: [{ id: 'west', x: 40, y: 580, to: 'swamp1', at: 'east', label: 'Rotting Mire' }],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'swamp1', at: 'east', label: 'Rotting Mire' },
+      { id: 'sc_out', x: 1350, y: 580, to: 'swamp1', at: 'sc_in', label: 'Shortcut: Mire Lantern waystone', opens: 'sc_swamp' },
+    ],
     spawns: [{ t: 'ghost', x: 500, y: 450 }, { t: 'bat', x: 900, y: 320 }],
     boss: { t: 'bogmother', x: 1000, y: 580, size: 1.3, hp: 1300, name: 'THE BOG MOTHER', flag: 'bog_mother', drop: ['ability', 'breaker'] },
     breakables: [{ id: 'shrine_seal', x: 1450, y: 490, w: 22, h: 90, dash: true }],
@@ -325,6 +340,7 @@ export const MAPS = {
       { id: 'west', x: 300, y: 1360, to: 'keep3', at: 'tower', label: 'Throne Room' },
       { id: 'hall', x: 1250, y: 1360, to: 'clock3', at: 'west', label: 'Pendulum Hall' },
       { id: 'top', x: 1360, y: 200, to: 'clock2', at: 'west', label: 'Bell Chamber', need: 'trial_clock' },
+      { id: 'sc_in', x: 600, y: 1360, to: 'clock2', at: 'sc_out', label: 'Bell Chamber (shortcut)', need: 'sc_clock', sealMsg: 'Barred from the other side.' },
     ],
     waystone: { id: 'clocktower', x: 200, y: 1360, name: 'Tower Foot' },
     spawns: [
@@ -342,6 +358,7 @@ export const MAPS = {
     portals: [
       { id: 'west', x: 40, y: 580, to: 'clock1', at: 'top', label: 'Gear Works' },
       { id: 'frost', x: 1090, y: 580, to: 'frost1', at: 'west', label: 'Frozen Crypt' },
+      { id: 'sc_out', x: 300, y: 580, to: 'clock1', at: 'sc_in', label: 'Shortcut: Tower Foot waystone', opens: 'sc_clock' },
     ],
     boss: { t: 'clockwork', x: 850, y: 580, size: 1.25, hp: 1500, name: 'THE CLOCKWORK KNIGHT', flag: 'clockwork_knight', drop: ['ability', 'ledge'] },
     chests: [{ id: 'bell_chest', x: 1225, y: 360, gear: ['head', 'brass_helm'], gold: 300 }],
@@ -374,6 +391,7 @@ export const MAPS = {
       { id: 'west', x: 40, y: 660, to: 'clock2', at: 'frost', label: 'Bell Chamber' },
       { id: 'east', x: 2560, y: 660, to: 'frost2', at: 'west', label: 'Frozen Throne', need: 'trial_frost' },
       { id: 'pass', x: 1500, y: 660, to: 'frost3', at: 'west', label: 'Howling Pass' },
+      { id: 'sc_in', x: 330, y: 660, to: 'frost2', at: 'sc_out', label: 'Frozen Throne (shortcut)', need: 'sc_frost', sealMsg: 'Barred from the other side.' },
     ],
     waystone: { id: 'frost', x: 180, y: 660, name: 'Rime Gate' },
     spawns: [
@@ -392,6 +410,7 @@ export const MAPS = {
     portals: [
       { id: 'west', x: 40, y: 580, to: 'frost1', at: 'east', label: 'Rime Halls' },
       { id: 'east', x: 1460, y: 580, to: 'sanc1', at: 'west', label: 'Soul Sanctuary' },
+      { id: 'sc_out', x: 1300, y: 580, to: 'frost1', at: 'sc_in', label: 'Shortcut: Rime Gate waystone', opens: 'sc_frost' },
     ],
     boss: { t: 'frostwraith', x: 900, y: 420, size: 1.2, hp: 1700, name: 'THE FROST WRAITH', flag: 'frost_wraith', drop: ['ability', 'glide'] },
     chests: [{ id: 'throne_chest', x: 1100, y: 330, gear: ['head', 'frost_crown'], gold: 300 }],
@@ -424,6 +443,7 @@ export const MAPS = {
       { id: 'west', x: 40, y: 660, to: 'frost2', at: 'east', label: 'Frozen Throne' },
       { id: 'east', x: 2660, y: 660, to: 'sanc2', at: 'west', label: "Seraph's Choir", need: 'trial_sanctuary' },
       { id: 'spire', x: 2300, y: 660, to: 'sanc3', at: 'west', label: 'Ascension Spire' },
+      { id: 'sc_in', x: 330, y: 660, to: 'sanc3', at: 'sc_out', label: 'Spire summit (shortcut)', need: 'sc_sanctuary', sealMsg: 'Barred from the other side.' },
     ],
     waystone: { id: 'sanctuary', x: 180, y: 660, name: 'Echo Altar' },
     spawns: [
@@ -451,7 +471,10 @@ export const MAPS = {
       [1100, 640, 160, 20]],                                                             // a sill outside the stained window (relic)
     plats: [[150, 1360, 120], [500, 1250, 120], [900, 1150, 120], [600, 1000, 110], [250, 880, 110], [700, 760, 110], [1000, 640, 80], [400, 560, 100], [150, 440, 110]],
     updrafts: [[330, 960, 80, 500], [585, 190, 100, 650]],                                 // rising light: ride it up (the second through the summit)
-    portals: [{ id: 'west', x: 60, y: 1460, to: 'sanc1', at: 'spire', label: 'Hall of Echoes' }],
+    portals: [
+      { id: 'west', x: 60, y: 1460, to: 'sanc1', at: 'spire', label: 'Hall of Echoes' },
+      { id: 'sc_out', x: 1200, y: 300, to: 'sanc1', at: 'sc_in', label: 'Shortcut: Echo Altar waystone', opens: 'sc_sanctuary' },
+    ],
     spawns: [{ t: 'ghost', x: 700, y: 1200 }, { t: 'bat', x: 400, y: 900 }, { t: 'ghost', x: 900, y: 700 }, { t: 'gargoyle', x: 500, y: 500 }, { t: 'blood_knight', x: 1000, y: 1460 }],
     boss: { t: 'mirrorknight', x: 900, y: 300, hp: 1300, name: 'THE MIRROR KNIGHT', flag: 'mirror_knight', drop: ['weapon', 'mirror_blade'], mini: true },
   },
@@ -470,6 +493,8 @@ export const MAPS = {
     portals: [
       { id: 'west', x: 40, y: 860, to: 'sanc2', at: 'abyss', label: "Seraph's Choir" },
       { id: 'east', x: 2950, y: 300, to: 'abyss2', at: 'west', label: 'Heart of the Abyss', need: 'trial_abyss' },
+      { id: 'sc_in', x: 300, y: 860, to: 'abyss1', at: 'sc_out', label: 'the far shore (shortcut)', need: 'sc_abyss', sealMsg: 'Barred from the other side.' },
+      { id: 'sc_out', x: 2400, y: 300, to: 'abyss1', at: 'sc_in', label: 'Shortcut: Last Light waystone', opens: 'sc_abyss' },
     ],
     waystone: { id: 'abyss', x: 160, y: 860, name: 'Last Light' },
     spawns: [

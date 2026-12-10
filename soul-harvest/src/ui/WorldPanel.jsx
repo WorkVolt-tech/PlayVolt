@@ -25,7 +25,7 @@ function WorldMap({ world }) {
   const lines = [], done = new Set();
   for (const m of info.maps) if (show(m)) for (const l of m.links) {
     const o = byId[l.to], key = [m.id, l.to].sort().join('|');
-    if (!show(o) || done.has(key)) continue; done.add(key);
+    if (!show(o) || done.has(key) || l.to === m.id) continue; done.add(key);   // (a shortcut within one map draws no line)
     const a = pos(m.id), b = pos(l.to);
     lines.push(<line key={key} x1={a.x + NW / 2} y1={a.y + NH / 2} x2={b.x + NW / 2} y2={b.y + NH / 2} className={'wm-link' + (l.sealed ? ' sealed' : '') + (o.visited && m.visited ? '' : ' faint')} />);
   }
