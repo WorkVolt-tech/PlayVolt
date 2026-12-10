@@ -9,14 +9,24 @@ import SkillPicker from './ui/SkillPicker.jsx';
 import WorldPanel from './ui/WorldPanel.jsx';
 import './style.css';
 
+// Souls panel: collapsed by default (it covers the game); the choice is remembered.
+const SOULS_KEY = 'soulHarvest.soulsOpen';
+const soulsOpen = () => { try { return localStorage.getItem(SOULS_KEY) === '1'; } catch (e) { return false; } };
+const saveSoulsOpen = v => { try { localStorage.setItem(SOULS_KEY, v ? '1' : '0'); } catch (e) { /* storage unavailable */ } };
+
 // Static DOM the game writes into directly (HUD, skill bar, popups). Never re-rendered by React.
-const GameDom = memo(function GameDom({ onArmory, onPress, onRelease, onSwap }) {
+const GameDom = memo(function GameDom({ onArmory, onPress, onRelease, onSwap, onCycle }) {
   const tap = a => ({ onPointerDown: e => { e.preventDefault(); onPress(a); }, onPointerUp: () => onRelease(a), onPointerLeave: () => onRelease(a), onPointerCancel: () => onRelease(a) });
   return (
     <>
       <div id="gc">
         <div id="stage" />
-        <div id="soul-panel"><h3>⚗ SOULS</h3><div id="soul-entries" /></div>
+        <div id="soul-panel" className={soulsOpen() ? 'open' : ''}>
+          <button className="soul-toggle" aria-label="Show or hide souls" onClick={e => { const p = e.currentTarget.parentElement; p.classList.toggle('open'); saveSoulsOpen(p.classList.contains('open')); e.currentTarget.blur(); }}>
+            ⚗ SOULS <span className="soul-caret">▾</span>
+          </button>
+          <div id="soul-entries" />
+        </div>
         <div id="boss-bar"><div id="boss-name" /><div id="boss-hp-bg"><div id="boss-hp-fill" /></div></div>
         <div id="msg" />
         <div id="notif" />
@@ -35,7 +45,8 @@ const GameDom = memo(function GameDom({ onArmory, onPress, onRelease, onSwap }) 
       <div id="skillbar">
         <div className="potion hp" data-pot="hp" {...tap('hpPotion')}><span className="pot-flask" /><span className="pot-n">2</span><span className="pot-key">H</span></div>
         {[0, 1].map(i => (
-          <div className="sk" data-sl={i} key={i} {...tap('skill' + (i + 1))}>
+          <div className="sk" data-sl={i} key={i} {...tap('skill' + (i + 1))} title="Mouse wheel: change skill · ⇄: compare all"
+            onWheel={e => onCycle(i, e.deltaY > 0 ? 1 : -1)}>
             <div className="sk-body"><span className="sk-name">empty</span><span className="sk-icon">—</span></div><div className="cd-ov" />
             <button className="sk-swap" title="Swap skill" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); e.currentTarget.blur(); onSwap(i); }}>⇄</button>
           </div>
@@ -66,17 +77,18 @@ function App() {
     host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => setArmory(a => !a), onWorldUI: p => setPanel(p) });
     return () => host.current.destroy();
   }, []);
-  useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || picker !== null || panel !== null); }, [armory, picker, panel]);
+  useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || panel !== null); }, [armory, panel]);   // the skill strip does not pause
   const change = l => { setLoadout(l); saveLoadout(l); if (host.current) host.current.applyLoadout(l); };
   const changeBinds = b => { setBindsState(b); saveBinds(b); if (host.current) host.current.setBinds(b); };
   const openArmory = React.useCallback(() => setArmory(a => !a), []);
   const press = React.useCallback(a => host.current && host.current.press(a), []);
   const release = React.useCallback(a => host.current && host.current.release(a), []);
-  const swap = React.useCallback(i => setPicker(i), []);
+  const swap = React.useCallback(i => setPicker(p => (p === i ? null : i)), []);
+  const cycle = React.useCallback((i, d) => host.current && host.current.cycleEquip(i, d), []);
   return (
     <div id="wrap">
       <div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩</div>
-      <GameDom onArmory={openArmory} onPress={press} onRelease={release} onSwap={swap} />
+      <GameDom onArmory={openArmory} onPress={press} onRelease={release} onSwap={swap} onCycle={cycle} />
       <ControlsLine binds={binds} />
       <Controller onPress={press} onRelease={release} onSwap={swap} onArmory={openArmory} />
       {picker !== null && host.current && <SkillPicker host={host.current} slot={picker} onClose={() => setPicker(null)} />}
