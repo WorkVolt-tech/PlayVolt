@@ -244,3 +244,27 @@
   .sc-stats { font-size:10px; color:#9ab0ff; } .sc-stats b { color:#c8d4ff; font-weight:700; }
   .sc-rank { font-size:9px; color:#ffcc55; } .sc-desc { font-size:10px; color:#a08aa0; line-height:1.2; text-align:center; }
   .sc-tag { position:absolute; top:3px; right:4px; font-family:'Cinzel',serif; font-size:7px; color:#e8c870; letter-spacing:.06em; }
+
+/* ── world map ── */
+.wm-panel { width: min(96vw, 980px); max-width: 980px; }
+.wm-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #d8c8e8; padding: 4px 2px 8px; }
+.wm-stats .wm-ab { color: #9fe0b8; flex-basis: 100%; }
+.wm-scroll { overflow: auto; max-height: min(62vh, 470px); border: 1px solid #3a1a3a; border-radius: 8px; background: radial-gradient(ellipse at center, #1a0e22, #0a040e); -webkit-overflow-scrolling: touch; }
+.wm-svg { display: block; }
+.wm-link { stroke: #8a6aa8; stroke-width: 2.5; }
+.wm-link.faint { stroke: #4a3a5a; stroke-dasharray: 4 4; }
+.wm-link.sealed { stroke: #c83a5a; stroke-dasharray: 6 3; }
+.wm-node rect { fill: #24142e; stroke: #6a4a8a; stroke-width: 1.5; }
+.wm-node.unknown rect { fill: #120a16; stroke: #3a2a4a; stroke-dasharray: 3 3; }
+.wm-node.here rect { stroke: #e8c870; stroke-width: 2.5; fill: #2e1c26; }
+.wm-node text { text-anchor: middle; font-family: 'Cinzel', serif; }
+.wm-name { fill: #f0e0c0; font-size: 10.5px; font-weight: 700; }
+.wm-node.unknown .wm-name { fill: #6a5a7a; }
+.wm-region { fill: #9a88b0; font-size: 8.5px; }
+.wm-icons { fill: #c8b8d8; font-size: 10px; }
+.ws-on { fill: #66ff99; color: #66ff99; } .ws-off { fill: #6a6a72; }
+.boss { fill: #ff5a6a; color: #ff5a6a; } .boss-done { fill: #e8c870; color: #e8c870; }
+.ch { fill: #c8a050; } .ch-done { fill: #e8c870; }
+.wm-you { fill: #ffcc44; animation: wmpulse 1s ease-in-out infinite; } .wm-you-k { color: #ffcc44; }
+@keyframes wmpulse { 50% { opacity: .35; } }
+.map-btn { margin-right: 6px; }

@@ -107,7 +107,7 @@ export const MAPS = {
       { t: 'ghost', x: 700, y: 900 }, { t: 'bat', x: 300, y: 700 }, { t: 'bat', x: 900, y: 520 }, { t: 'bat', x: 500, y: 330 },
       { t: 'skeleton', x: 420, y: 640 }, { t: 'skeleton', x: 640, y: 400 },
     ],
-    boss: { t: 'blood_knight', x: 820, y: 140, name: 'ROAD WARDEN', hp: 560, flag: 'road_warden', drop: ['weapon', 'twin_daggers'], mini: true },
+    boss: { t: 'roadwarden', x: 820, y: 140, name: 'ROAD WARDEN', hp: 560, flag: 'road_warden', drop: ['weapon', 'twin_daggers'], mini: true },
     breakables: [{ id: 'tower_cellar', x: 1050, y: 905, w: 22, h: 55, dash: true }],
     chests: [{ id: 'cellar_chest', x: 1140, y: 960, gear: ['feet', 'warden_greaves'], gold: 120 }],
   },

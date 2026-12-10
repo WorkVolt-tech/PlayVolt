@@ -372,6 +372,22 @@ export function buy(kind, id) {
 export function travelInfo() {
   return Object.entries(WAYSTONE_MAP).map(([id, mapId]) => ({ id, name: MAPS[mapId].waystone.name, region: (REGIONS[MAPS[mapId].region] || {}).name, unlocked: world.prog.waystones.has(id), here: world.mapId === mapId }));
 }
+// Everything the world map shows: which maps you've seen (and the ones next to them), links, waystones, bosses, chests.
+export function mapInfo() {
+  const p = world.prog, seen = id => p.visited.has(id) || world.mapId === id;
+  const near = new Set(); for (const [id, m] of Object.entries(MAPS)) if (seen(id)) for (const q of m.portals || []) near.add(q.to);
+  const maps = Object.entries(MAPS).map(([id, m]) => ({
+    id, name: m.name, region: (REGIONS[m.region] || {}).name, visited: seen(id), here: world.mapId === id, near: !seen(id) && near.has(id),
+    waystone: m.waystone ? (p.waystones.has(m.waystone.id) ? 'on' : 'off') : null,
+    boss: m.boss ? { name: m.boss.name, done: !!p.flags[m.boss.flag], mini: !!m.boss.mini } : null,
+    chests: (m.chests || []).length, opened: (m.chests || []).filter(c => p.chests.has(c.id)).length,
+    links: (m.portals || []).map(q => ({ to: q.to, sealed: !!(q.need && !p.flags[q.need]) })),
+  }));
+  const bosses = maps.filter(m => m.boss), chests = maps.reduce((s, m) => s + m.chests, 0);
+  return { maps, abilities: [...p.abilities].map(a => ABILITIES[a] ? ABILITIES[a].name : a),
+    stats: { visited: maps.filter(m => m.visited).length, total: maps.length, bosses: bosses.filter(m => m.boss.done).length, bossTotal: bosses.length,
+      chests: maps.reduce((s, m) => s + m.opened, 0), chestTotal: chests } };
+}
 export function ownedGear() { return world.prog ? [...world.prog.owned] : []; }
 export function gearSource(id) {
   if (SMITH[id]) return 'Sold by Gorran in Haven · ' + SMITH[id] + ' g';

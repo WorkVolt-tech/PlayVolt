@@ -13,6 +13,7 @@ export const ACTIONS = [
   { id: 'hpPotion', name: 'Health potion' },
   { id: 'mpPotion', name: 'Mana potion' },
   { id: 'armory', name: 'Armory / menu' },
+  { id: 'map', name: 'World map' },
   { id: 'restart', name: 'Restart after death' },
 ];
 
@@ -20,7 +21,7 @@ export const DEFAULT_BINDS = {
   left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], jump: ['Space', ''], down: ['KeyS', 'ArrowDown'],
   attack: ['KeyJ', ''], dash: ['KeyK', ''],   // no Shift: pressing it 5 times opens Windows' Sticky Keys prompt, which steals focus
   skill1: ['Digit1', 'KeyU'], skill2: ['Digit2', 'KeyL'],
-  hpPotion: ['KeyH', ''], mpPotion: ['KeyG', ''], armory: ['KeyI', ''], restart: ['KeyR', ''],
+  hpPotion: ['KeyH', ''], mpPotion: ['KeyG', ''], armory: ['KeyI', ''], map: ['KeyM', ''], restart: ['KeyR', ''],
 };
 
 const NAMES = { Space: 'Space', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift',

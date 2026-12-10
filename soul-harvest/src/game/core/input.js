@@ -10,6 +10,7 @@ import { updatePotions, updateSkillBar } from '../ui/hud.js';
 export const held = {}, taps = {};
 export function press(action) {
   if (action === 'armory') { if (S.onArmoryKey) S.onArmoryKey(); return; }
+  if (action === 'map') { if (!S.armoryOpen && !S.gamePaused && S.openWorldUI && S.mode === 'world') S.openWorldUI({ kind: 'map' }); return; }
   if (S.armoryOpen) return;
   if (S.clash && !S.clash.result) {
     if (action === 'attack' && !held.attack) clashTap();

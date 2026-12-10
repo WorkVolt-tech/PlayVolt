@@ -15,7 +15,7 @@ const soulsOpen = () => { try { return localStorage.getItem(SOULS_KEY) === '1'; 
 const saveSoulsOpen = v => { try { localStorage.setItem(SOULS_KEY, v ? '1' : '0'); } catch (e) { /* storage unavailable */ } };
 
 // Static DOM the game writes into directly (HUD, skill bar, popups). Never re-rendered by React.
-const GameDom = memo(function GameDom({ onArmory, onPress, onRelease, onSwap, onCycle }) {
+const GameDom = memo(function GameDom({ onArmory, onMap, onPress, onRelease, onSwap, onCycle }) {
   const tap = a => ({ onPointerDown: e => { e.preventDefault(); onPress(a); }, onPointerUp: () => onRelease(a), onPointerLeave: () => onRelease(a), onPointerCancel: () => onRelease(a) });
   return (
     <>
@@ -40,6 +40,7 @@ const GameDom = memo(function GameDom({ onArmory, onPress, onRelease, onSwap, on
         <div className="hud-section"><span>🔮</span><span id="souls-display">0</span><span className="souls-word">SOULS</span></div>
         <div className="hud-section"><span className="coin" /><span id="gold-display">0</span></div>
         <div className="hud-section"><span id="wave-display">WAVE 0</span></div>
+        <button className="armory-btn map-btn" onMouseUp={e => e.currentTarget.blur()} onClick={onMap}>🗺 Map</button>
         <button className="armory-btn" onMouseUp={e => e.currentTarget.blur()} onClick={onArmory}>⚔ Armory</button>
       </div>
       <div id="skillbar">
@@ -61,7 +62,7 @@ function ControlsLine({ binds }) {
   const k = a => primaryLabel(binds, a);
   return (
     <div id="controls">
-      {k('left')}/{k('right')} Move · {k('jump')} Jump (x2) · {k('attack')} Attack · {k('up')} Enter portal / talk / open · {k('up')}+{k('attack')} Up attack · {k('up')}+skill: aim up · {k('down')} Crouch, {k('down')}{k('down')} Drop · {k('down')}+{k('attack')} in air: Plunge · {k('dash')} Dash · {k('skill1')}/{k('skill2')} Skills (⇄ to swap) · {k('hpPotion')}/{k('mpPotion')} Potions · {k('armory')} Armory
+      {k('left')}/{k('right')} Move · {k('jump')} Jump (x2) · {k('attack')} Attack · {k('up')} Enter portal / talk / open · {k('up')}+{k('attack')} Up attack · {k('up')}+skill: aim up · {k('down')} Crouch, {k('down')}{k('down')} Drop · {k('down')}+{k('attack')} in air: Plunge · {k('dash')} Dash · {k('skill1')}/{k('skill2')} Skills (⇄ to swap) · {k('hpPotion')}/{k('mpPotion')} Potions · {k('armory')} Armory · {k('map')} Map
     </div>
   );
 }
@@ -81,6 +82,7 @@ function App() {
   const change = l => { setLoadout(l); saveLoadout(l); if (host.current) host.current.applyLoadout(l); };
   const changeBinds = b => { setBindsState(b); saveBinds(b); if (host.current) host.current.setBinds(b); };
   const openArmory = React.useCallback(() => setArmory(a => !a), []);
+  const openMap = React.useCallback(() => setPanel(p => (p && p.kind === 'map' ? null : { kind: 'map' })), []);
   const press = React.useCallback(a => host.current && host.current.press(a), []);
   const release = React.useCallback(a => host.current && host.current.release(a), []);
   const swap = React.useCallback(i => setPicker(p => (p === i ? null : i)), []);
@@ -88,7 +90,7 @@ function App() {
   return (
     <div id="wrap">
       <div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩</div>
-      <GameDom onArmory={openArmory} onPress={press} onRelease={release} onSwap={swap} onCycle={cycle} />
+      <GameDom onArmory={openArmory} onMap={openMap} onPress={press} onRelease={release} onSwap={swap} onCycle={cycle} />
       <ControlsLine binds={binds} />
       <Controller onPress={press} onRelease={release} onSwap={swap} onArmory={openArmory} />
       {picker !== null && host.current && <SkillPicker host={host.current} slot={picker} onClose={() => setPicker(null)} />}

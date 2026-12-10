@@ -99,6 +99,14 @@ export function drawHazards() {
         if (!warn) { ctx.fillStyle = 'rgba(200,240,255,.25)'; ctx.fill(); }
         break;
       }
+      case 'fire': {                                    // a patch of lantern oil burning on the ground
+        const r = h.w / 2;
+        if (warn) { ctx.fillStyle = `rgba(255,140,40,${k * .3})`; ctx.beginPath(); ctx.ellipse(sx, h.floor - 1, r, 3, 0, 0, Math.PI * 2); ctx.fill(); break; }
+        glow(sx, h.floor - 8, '#ff7a1a', r * .7, .45);
+        for (let i = 0; i < 5; i++) { const fx = sx - r + (i + .5) * r * 2 / 5, fh = 10 + Math.sin(now * .02 + i * 1.7 + h.x) * 5;
+          ctx.fillStyle = i % 2 ? '#ffb040' : '#ff6a1a'; ctx.beginPath(); ctx.moveTo(fx - 5, h.floor); ctx.quadraticCurveTo(fx, h.floor - fh * 1.6, fx + 5, h.floor); ctx.fill(); }
+        break;
+      }
       case 'beam': {                                    // a hair-thin line, then a solid beam of frost
         const x0 = worldToScreen(h.x - h.w / 2);
         if (warn) { ctx.fillStyle = `rgba(190,235,255,${.2 + k * .6})`; ctx.fillRect(x0, h.top + h.h / 2 - .5, h.w, 1); break; }
@@ -129,6 +137,62 @@ const featherShot = (o, sx) => { ctx.save(); ctx.translate(sx, o.y); ctx.rotate(
   ctx.beginPath(); ctx.moveTo(12, 0); ctx.quadraticCurveTo(0, -5, -12, 0); ctx.quadraticCurveTo(0, 5, 12, 0); ctx.fill(); ctx.strokeStyle = '#c8a040'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-12, 0); ctx.stroke(); ctx.restore(); };
 const soulShot = (o, sx) => { glow(sx, o.y, '#b05aff', 12, .8); ctx.fillStyle = '#e8d0ff'; ctx.beginPath(); ctx.arc(sx, o.y, o.r * .6, 0, 7); ctx.fill();
   ctx.strokeStyle = 'rgba(176,90,255,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, o.y); ctx.lineTo(sx - o.vx * 4, o.y - o.vy * 4); ctx.stroke(); };
+
+// ═════════════════════════════════════════════════
+// THE ROAD WARDEN — Forgotten Road (miniboss). An iron-masked executioner who has held the Watchtower roof for years.
+//   Executioner's chop: a huge overhead axe blow (its blade can lock with yours — clash!).
+//   Lantern toss: hurls his lantern in an arc; the oil burns on the ground for a few seconds.
+//   Shoulder charge: lowers his head and rushes you (jump over or dash through).
+//   Phase 2: a whirling axe spin that walks toward you.
+// ═════════════════════════════════════════════════
+const roadwarden = {
+  hp: 560, xp: 60, w: 34, h: 54, speed: .9, isBoss: true, armor: true, rest: 1000, soul: SOULS[3], label: 'Road Warden',
+  blade: { px: 8, py: -16, arm: 12, len: 44, r0: 26, rest: 1.25, raise: -2.6, follow: 1.55 },
+  attacks: {
+    chop: { swing: true, heavy: true, windup: 760, active: 180, recover: 720, dmg: 20, pose: 'chop',
+      box: e => e.strikeBox(74, 56, -10), onStart: e => { e.vx = e.dir * 3; },
+      onEnd: e => { shake.t = Math.max(shake.t, 6); addPart(e.wx + e.dir * 50, e.y + e.h / 2, '#8a7a6a', 10, 4); } },
+    lantern: { windup: 600, active: 300, recover: 700, dmg: 0, pose: 'throw',
+      onStart: e => { const dx = player.x - e.wx, t = 46;
+        shoot(e, 0, 0, { wx: e.wx + e.dir * 10, y: e.y - 20, vx: dx / t, vy: -(.22 * t) / 2 - 1, grav: .22, r: 6, dmg: 12, col: '#ffaa33', life: 300,
+          onLand: o => groundHazard(o.wx, 'fire', 18, { fromY: o.y - 20, warn: 60, active: 2600, tick: 500, dmg: 7, w: 70 }) }); } },
+    charge: { heavy: true, windup: 600, active: 650, recover: 850, dmg: 18, pose: 'charge',
+      move: e => { e.vx = e.dir * 7.5; if (e.animT % 3 === 0) addPart(e.wx - e.dir * 12, e.y + e.h / 2, '#6a5a4a', 2, 2); },
+      box: e => ({ x: e.wx + e.dir * 10, y: e.y, w: 36, h: 52 }) },
+    whirl: { heavy: true, windup: 650, active: 1300, recover: 900, dmg: 16, pose: 'whirl',
+      move: e => { e.vx = e.dir * 2.2; if (e.hitDone && (e.whirlT = (e.whirlT || 0) + 16) > 420) { e.hitDone = false; e.whirlT = 0; } if (e.animT % 2 === 0) addPart(e.wx + Math.cos(e.animT * .5) * 40, e.y - 6, '#c8c8d0', 1, 2); },
+      box: e => ({ x: e.wx, y: e.y - 4, w: 96, h: 40 }) },
+  },
+  ai(e) {
+    const { dist, dy } = e.toPlayer(); e.face(); const A = roadwarden.attacks;
+    if (e.cool <= 0) e.begin(dist < 80 ? (e.phase2 && Math.random() < .35 ? A.whirl : A.chop) : dist > 150 && Math.abs(dy) < 30 ? pick(e, [[A.charge, 2], [A.lantern, 2]]) : e.phase2 ? pick(e, [[A.whirl, 1], [A.lantern, 1]]) : A.lantern);
+    else if (dist > 70) e.walk(e.type.speed * (e.phase2 ? 1.3 : 1));
+  },
+  draw(ctx, e) {
+    const pose = e.atk && e.atk.pose, st = e.state;
+    if (pose === 'charge' && st === 'active') ctx.rotate(.2);
+    ctx.lineCap = 'round'; ctx.lineWidth = 6; legs(ctx, e, '#2a2018', 16, 12);
+    ctx.fillStyle = '#3a2a1e'; ctx.fillRect(-14, -16, 28, 30);                                            // leather jerkin
+    ctx.fillStyle = '#5a1a1a'; ctx.beginPath(); ctx.moveTo(-10, -14); ctx.lineTo(10, -14); ctx.lineTo(8, 16); ctx.lineTo(0, 22); ctx.lineTo(-8, 16); ctx.fill();   // tattered tabard
+    ctx.fillStyle = '#2a1a12'; ctx.fillRect(-14, 4, 28, 4);                                                // belt
+    ctx.fillStyle = '#4a4a52'; ctx.beginPath(); ctx.ellipse(-12, -14, 8, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(12, -14, 8, 6, 0, 0, Math.PI * 2); ctx.fill();   // pauldrons
+    ctx.fillStyle = '#5a5a64'; ctx.fillRect(-8, -34, 18, 18); ctx.fillStyle = '#3a3a42'; ctx.fillRect(-8, -34, 18, 4);   // iron mask
+    ctx.fillStyle = '#0a0a0e'; ctx.fillRect(0, -28, 9, 3); ctx.fillRect(2, -22, 2, 4); ctx.fillRect(6, -22, 2, 4);
+    const eye = e.phase2 ? '#ff5533' : '#ffaa44'; glow(5, -27, eye, 4, .8);
+    if (pose !== 'throw' || st === 'windup') { glow(-12, 10, '#ffaa33', 8, .6); ctx.fillStyle = '#2a2018'; ctx.fillRect(-16, 6, 7, 9); ctx.fillStyle = '#ffcc66'; ctx.fillRect(-14, 8, 3, 5); }   // lantern on the hip
+    let ang = swingAngle(e, 1.25, -2.6, 1.55);                                                            // great axe
+    if (pose === 'whirl' && st === 'active') ang = e.animT * .55;
+    else if (pose === 'charge') ang = .5; else if (pose === 'throw') ang = st === 'windup' ? 1.8 : 1.2;
+    const hx = 8 + Math.cos(ang) * 12, hy = -16 + Math.sin(ang) * 12;
+    ctx.strokeStyle = '#3a2a1e'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(8, -16); ctx.lineTo(hx, hy); ctx.stroke();
+    const tx = hx + Math.cos(ang) * 44, ty = hy + Math.sin(ang) * 44;
+    ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(hx - Math.cos(ang) * 8, hy - Math.sin(ang) * 8); ctx.lineTo(tx, ty); ctx.stroke();
+    const nx = -Math.sin(ang), ny = Math.cos(ang), bx = tx - Math.cos(ang) * 6, by = ty - Math.sin(ang) * 6;   // the axe head
+    const head = () => { ctx.moveTo(bx - nx * 2, by - ny * 2); ctx.quadraticCurveTo(bx - nx * 18 + Math.cos(ang) * 8, by - ny * 18 + Math.sin(ang) * 8, bx - nx * 16 - Math.cos(ang) * 14, by - ny * 16 - Math.sin(ang) * 14); ctx.lineTo(bx - Math.cos(ang) * 10, by - Math.sin(ang) * 10); ctx.closePath(); };
+    ctx.fillStyle = st === 'active' && (pose === 'chop' || pose === 'whirl') ? '#ffffff' : '#a8a8b4'; ctx.beginPath(); head(); ctx.fill();
+    ctx.strokeStyle = '#5a5a64'; ctx.lineWidth = 1; ctx.stroke();
+  },
+};
 
 // ═════════════════════════════════════════════════
 // THORNWING — Darkwood. A giant bramble-winged moth that never lands.
@@ -495,5 +559,5 @@ const devourer = {
   },
 };
 
-export const BOSSES = { thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
+export const BOSSES = { roadwarden, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
 for (const b of Object.values(BOSSES)) for (const [k, a] of Object.entries(b.attacks)) a.name = k;

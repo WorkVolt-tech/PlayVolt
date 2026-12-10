@@ -1,4 +1,69 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+
+// Where each map sits on the world map (column, row). Roads run east; side regions branch up and down.
+const LAYOUT = {
+  trial: [0, 3], haven: [0, 2], road1: [1, 2], wood1: [1, 1], wood2: [2, 1], road2: [2, 2], road3: [3, 2],
+  crypt1: [2, 3], crypt2: [3, 3], swamp1: [4, 3], swamp2: [5, 3],
+  keep1: [4, 2], keep2: [5, 2], keep3: [6, 2], clock1: [6, 1], clock2: [7, 1], frost1: [8, 1], frost2: [9, 1],
+  sanc1: [9, 2], sanc2: [9, 3], abyss1: [9, 4], abyss2: [8, 4],
+};
+const CW = 132, CH = 78, NW = 116, NH = 54, PAD = 14;
+
+// The world map: every map you've been to, the unexplored ones next to them, and what's left to find.
+function WorldMap({ world }) {
+  const info = world.mapInfo(), box = useRef(null);
+  const byId = Object.fromEntries(info.maps.map(m => [m.id, m]));
+  const show = m => m && LAYOUT[m.id] && (m.visited || m.near);
+  const pos = id => ({ x: PAD + LAYOUT[id][0] * CW, y: PAD + LAYOUT[id][1] * CH });
+  const cols = Math.max(...Object.values(LAYOUT).map(p => p[0])) + 1, rows = Math.max(...Object.values(LAYOUT).map(p => p[1])) + 1;
+  const W = PAD * 2 + (cols - 1) * CW + NW, H = PAD * 2 + (rows - 1) * CH + NH;
+  const here = info.maps.find(m => m.here);
+  useEffect(() => {                                                   // scroll the current map into view
+    const el = box.current; if (!el || !here || !LAYOUT[here.id]) return;
+    const p = pos(here.id); el.scrollLeft = p.x + NW / 2 - el.clientWidth / 2; el.scrollTop = p.y + NH / 2 - el.clientHeight / 2;
+  }, []);
+  const lines = [], done = new Set();
+  for (const m of info.maps) if (show(m)) for (const l of m.links) {
+    const o = byId[l.to], key = [m.id, l.to].sort().join('|');
+    if (!show(o) || done.has(key)) continue; done.add(key);
+    const a = pos(m.id), b = pos(l.to);
+    lines.push(<line key={key} x1={a.x + NW / 2} y1={a.y + NH / 2} x2={b.x + NW / 2} y2={b.y + NH / 2} className={'wm-link' + (l.sealed ? ' sealed' : '') + (o.visited && m.visited ? '' : ' faint')} />);
+  }
+  const { stats } = info;
+  return (
+    <>
+      <div className="wm-stats">
+        <span>🗺 {stats.visited}/{stats.total} places</span><span>☩ {stats.bosses}/{stats.bossTotal} bosses</span><span>▣ {stats.chests}/{stats.chestTotal} chests</span>
+        <span className="wm-ab">{info.abilities.length ? '✦ ' + info.abilities.join(' · ') : '✦ No abilities yet'}</span>
+      </div>
+      <div className="wm-scroll" ref={box}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="wm-svg">
+          {lines}
+          {info.maps.filter(show).map(m => {
+            const p = pos(m.id), unk = !m.visited;
+            return (
+              <g key={m.id} transform={`translate(${p.x},${p.y})`} className={'wm-node' + (unk ? ' unknown' : '') + (m.here ? ' here' : '')}>
+                <rect width={NW} height={NH} rx="6" />
+                <text x={NW / 2} y="17" className="wm-name">{unk ? '???' : m.name}</text>
+                {!unk && <text x={NW / 2} y="30" className="wm-region">{m.region}</text>}
+                {!unk && (
+                  <text x={NW / 2} y="46" className="wm-icons">
+                    {m.waystone && <tspan className={m.waystone === 'on' ? 'ws-on' : 'ws-off'}>⛩ </tspan>}
+                    {m.boss && <tspan className={m.boss.done ? 'boss-done' : 'boss'}>{m.boss.done ? '✓' : '☠'} </tspan>}
+                    {m.chests > 0 && <tspan className={m.opened === m.chests ? 'ch-done' : 'ch'}>▣{m.opened}/{m.chests}</tspan>}
+                  </text>
+                )}
+                {m.here && <circle cx={NW - 9} cy="9" r="4" className="wm-you" />}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <p className="wp-help wm-legend"><b className="ws-on">⛩</b> waystone (grey: not yet touched) · <b className="boss">☠</b> boss · <b className="boss-done">✓</b> slain · ▣ chests opened · <b className="wm-you-k">●</b> you · red link: sealed</p>
+    </>
+  );
+}
+
 
 // In-world panels opened with Up: Mira's potions, Gorran's forge, and waystone fast travel. The game pauses while open.
 export default function WorldPanel({ world, panel, onClose }) {
@@ -6,7 +71,14 @@ export default function WorldPanel({ world, panel, onClose }) {
   const refresh = () => redraw(n => n + 1);
   if (!world) return null;
   let title, body;
-  if (panel.kind === 'travel') {
+  useEffect(() => {                                                   // M or Esc closes the map
+    if (panel.kind !== 'map') return;
+    const opened = performance.now();                                // ignore the very key press that opened it
+    const k = e => { if (e.timeStamp - opened < 120 && e.code === 'KeyM') return; if (e.code === 'KeyM' || e.key === 'Escape') { e.preventDefault(); onClose(); } };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, [panel.kind]);
+  if (panel.kind === 'map') { title = 'World Map'; body = <WorldMap world={world} />; }
+  else if (panel.kind === 'travel') {
     title = 'Waystones';
     const list = world.travelInfo();
     body = (
@@ -46,7 +118,7 @@ export default function WorldPanel({ world, panel, onClose }) {
   }
   return (
     <div className="picker-back" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="picker world-panel" role="dialog" aria-label={title}>
+      <div className={'picker world-panel' + (panel.kind === 'map' ? ' wm-panel' : '')} role="dialog" aria-label={title}>
         <div className="picker-head"><span>{title}</span><button className="picker-x" onClick={onClose} aria-label="Close">✕</button></div>
         {body}
       </div>
