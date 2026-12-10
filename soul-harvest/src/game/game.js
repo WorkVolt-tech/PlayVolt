@@ -18,6 +18,22 @@ import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, upd
 import { drawBg, drawMinimap, drawPlatform, platforms, resolveGroundCollision, surfaceAt } from './world/level.js';
 import { collectWorldOrb, drawWorldBack, drawWorldFront, isActive } from './world/world.js';
 
+// a soul marble: glass sphere, coloured swirl turning inside, rim shade and a hard glint
+function drawMarble(x, y, r, g, t) {
+  const m = GEMS[g.t];
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y + r + 3, r * .9, 2, 0, 0, Math.PI * 2); ctx.fill();
+  const gr = ctx.createRadialGradient(x - r * .35, y - r * .35, r * .1, x, y, r);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(.25, m.col); gr.addColorStop(1, m.dk);
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r - .5, 0, Math.PI * 2); ctx.clip();
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.2;                    // the swirl
+  for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.ellipse(x, y, r * .75, r * .3, t * .6 + k * Math.PI / 2, -1.2, 1.6); ctx.stroke(); }
+  ctx.restore();
+  ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(x - r * .4, y - r * .4, Math.max(1, r * .22), 0, Math.PI * 2); ctx.fill();
+  if (g.tier === 2) { ctx.strokeStyle = m.col; ctx.globalAlpha = .5 + .3 * Math.sin(t * 2); ctx.beginPath(); ctx.arc(x, y, r + 2, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
+}
+
 // ── GAME ──────────────────────────────────────────
 export const game = {
   enemies: [], wave: 0, waveT: 2500, spawnQ: [],
@@ -240,7 +256,7 @@ export const game = {
         g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, c); ctx.globalAlpha = .55; ctx.fillStyle = g; ctx.fillRect(sx - 2, o.y - bh, 4, bh); ctx.globalAlpha = 1;
         ctx.font = '13px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(SLOT_ICON[o.item.slot] || '✦', sx, o.y); continue;
       }
-      if (o.gem) { const c = GEMS[o.gem.t].col; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(sx, o.y - 6); ctx.lineTo(sx + 5, o.y); ctx.lineTo(sx, o.y + 6); ctx.lineTo(sx - 5, o.y); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(sx - 1, o.y - 3, 2, 2); continue; }
+      if (o.gem) { drawMarble(sx, o.y, 6 + o.gem.tier, o.gem, o.pulse); continue; }
       if (o.soul) { ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.soul.icon, sx, o.y); }
       else {                                                                            // little round-bottom flask
         ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, o.y + 2, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(sx - 2, o.y - 6, 4, 5);

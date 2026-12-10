@@ -59,15 +59,16 @@ export const SPECIALS = {
   devourers_hunger: { name: "Devourer's Hunger", prefix: 'Devouring', slot: 'any', mythic: true, desc: 'Kills grant +8% damage for 6 s, stacking 5 times.' },
 };
 export const GEMS = {
-  ruby: { name: 'Ruby', col: '#ff3a4a', stat: 'dmgPct', vals: [4, 7, 10], fmt: v => `+${v}% physical damage` },
-  sapphire: { name: 'Sapphire', col: '#3a7aff', stat: 'spell', vals: [5, 9, 14], fmt: v => `+${v} soul power` },
-  emerald: { name: 'Emerald', col: '#3ad86a', stat: 'crit', vals: [2, 3.5, 5], fmt: v => `+${v}% critical chance` },
-  topaz: { name: 'Topaz', col: '#ffc83a', stat: 'as', vals: [4, 7, 10], fmt: v => `+${v}% attack speed` },
-  amethyst: { name: 'Amethyst', col: '#b05aff', stat: 'ls', vals: [1, 2, 3], fmt: v => `+${v}% life steal` },
-  diamond: { name: 'Diamond', col: '#e8f4ff', stat: 'def', vals: [2, 4, 6], fmt: v => `+${v} DEF` },
+  ruby: { name: 'Ruby', col: '#ff3a4a', dk: '#7a0a18', stat: 'dmgPct', vals: [4, 7, 10], fmt: v => `+${v}% physical damage` },
+  sapphire: { name: 'Sapphire', col: '#3a7aff', dk: '#0a1e6a', stat: 'spell', vals: [5, 9, 14], fmt: v => `+${v} soul power` },
+  emerald: { name: 'Emerald', col: '#3ad86a', dk: '#0a5a24', stat: 'crit', vals: [2, 3.5, 5], fmt: v => `+${v}% critical chance` },
+  topaz: { name: 'Topaz', col: '#ffc83a', dk: '#8a5a00', stat: 'as', vals: [4, 7, 10], fmt: v => `+${v}% attack speed` },
+  amethyst: { name: 'Amethyst', col: '#b05aff', dk: '#4a1078', stat: 'ls', vals: [1, 2, 3], fmt: v => `+${v}% life steal` },
+  diamond: { name: 'Diamond', col: '#e8f4ff', dk: '#6a8aa8', stat: 'def', vals: [2, 4, 6], fmt: v => `+${v} DEF` },
 };
-export const GEM_TIERS = ['Chipped', 'Flawless', 'Perfect'];
-export const gemName = g => `${GEM_TIERS[g.tier]} ${GEMS[g.t].name}`;
+// gems are soul marbles: glass spheres with the stone's colour swirling inside
+export const GEM_TIERS = ['Cloudy', 'Clear', 'Radiant'];
+export const gemName = g => `${GEM_TIERS[g.tier]} ${GEMS[g.t].name} Marble`;
 export const gemTierFor = lv => (lv >= 15 ? 2 : lv >= 8 ? 1 : 0);
 
 // ordinary gear that drops anywhere; signature items come from their boss / chest / quest
@@ -159,7 +160,7 @@ export function itemCard(inst) {
   for (const a of inst.affixes) lines.push({ t: AFFIXES[a.k].fmt(a.v), c: '#8ab8ff' });
   if (inst.elem) lines.push({ t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage — ${ELEMENTS[inst.elem.t].what}`, c: ELEMENTS[inst.elem.t].col });
   if (inst.special) lines.push({ t: `${SPECIALS[inst.special].name}: ${SPECIALS[inst.special].desc}`, c: r.col });
-  for (const g of inst.sockets) lines.push(g ? { t: `◆ ${gemName(g)}: ${GEMS[g.t].fmt(GEMS[g.t].vals[g.tier])}`, c: GEMS[g.t].col } : { t: '◇ Empty socket', c: '#7a6a8a' });
+  for (const g of inst.sockets) lines.push(g ? { t: `${gemName(g)}: ${GEMS[g.t].fmt(GEMS[g.t].vals[g.tier])}`, c: GEMS[g.t].col, marble: g } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
   return { name: itemName(inst), rarity: r.name, col: r.col, sub: `${r.name} · Level ${inst.lv}`, lines };
 }
 export const salvageValue = inst => ({ dust: RARITY[inst.rarity].dust, gold: Math.round((4 + inst.lv * 2) * (1 + RARITY[inst.rarity].i)) });

@@ -211,7 +211,7 @@ export function collectWorldOrb(o) {
   if (o.gold) { addGold(o.gold); floatTxt(player.x, player.y - 46, '+' + o.gold + ' g', '#ffd24a'); return true; }
   if (o.gear) { if (o.gear[0] === 'ability') learnAbility(o.gear[1]); else unlockGear(o.gear[0], o.gear[1], 'rare'); return true; }
   if (o.item) return addItem(o.item);
-  if (o.gem) { world.prog.gems.push(o.gem); notif(`◆ ${gemName(o.gem)}`); save(); return true; }
+  if (o.gem) { world.prog.gems.push(o.gem); notif(`● ${gemName(o.gem)}`); save(); return true; }
   return false;
 }
 const PHASE_MS = 1700;
@@ -526,7 +526,7 @@ export function inventory() {
   const p = world.prog, gemCount = {};
   for (const g of p.gems) { const k = g.t + ':' + g.tier; gemCount[k] = (gemCount[k] || 0) + 1; }
   return { items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, card: itemCard(i), equipped: p.eq[i.slot] === i.uid, scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
-    gems: Object.entries(gemCount).map(([k, n]) => { const [t, tier] = k.split(':'); return { t, tier: +tier, n, name: gemName({ t, tier: +tier }), col: GEMS[t].col, what: GEMS[t].fmt(GEMS[t].vals[tier]) }; }),
+    gems: Object.entries(gemCount).map(([k, n]) => { const [t, tier] = k.split(':'); return { t, tier: +tier, n, name: gemName({ t, tier: +tier }), col: GEMS[t].col, dk: GEMS[t].dk, what: GEMS[t].fmt(GEMS[t].vals[tier]) }; }),
     dust: p.dust, cap: INV_CAP, gold: p.gold };
 }
 export function equipItem(uid) { const inst = instById(uid); if (!inst) return null; world.prog.eq[inst.slot] = uid; save(); return { slot: inst.slot, base: inst.base }; }

@@ -50,17 +50,24 @@ function Swatches({ colors, value, onPick, label }) {
 
 const SLOT_NAMES = { all: 'All', weapon: 'Weapon', head: 'Head', chest: 'Chest', hands: 'Hands', feet: 'Feet', cloak: 'Cloak' };
 const ICON = { weapon: '🗡️', head: '⛑️', chest: '🛡️', hands: '🧤', feet: '👢', cloak: '🧣' };
+// a soul marble drawn in CSS: glass sphere, colour core, glint; size grows with tier
+const GEM_COL = { ruby: ['#ff3a4a', '#7a0a18'], sapphire: ['#3a7aff', '#0a1e6a'], emerald: ['#3ad86a', '#0a5a24'], topaz: ['#ffc83a', '#8a5a00'], amethyst: ['#b05aff', '#4a1078'], diamond: ['#e8f4ff', '#6a8aa8'] };
+function Marble({ g, size = 14 }) {
+  if (!g || g === 'empty') return <span className="marble empty" style={{ width: size, height: size }} />;
+  const col = g.col || GEM_COL[g.t][0], dk = g.dk || GEM_COL[g.t][1];
+  return <span className={'marble t' + g.tier} style={{ width: size + g.tier * 2, height: size + g.tier * 2, background: `radial-gradient(circle at 32% 30%, #fff 0 8%, ${col} 30%, ${dk} 100%)`, '--mc': col }} />;
+}
 function ItemCard({ it, compact }) {
   const c = it.card;
   return (
     <div className={'icard' + (compact ? ' compact' : '')} style={{ borderColor: c.col }}>
       <div className="icard-name" style={{ color: c.col }}>{c.name}</div>
       <div className="icard-sub">{c.sub}{it.scale ? ' · Scales: ' + it.scale : ''}</div>
-      {c.lines.map((l, k) => <div key={k} className="icard-line" style={{ color: l.c }}>{l.t}</div>)}
+      {c.lines.map((l, k) => <div key={k} className="icard-line" style={{ color: l.c }}>{l.marble && <Marble g={l.marble} size={11} />}{l.t}</div>)}
     </div>
   );
 }
-// Your bag: every item is its own roll. Pick one to see its card; equip, salvage, or set gems in its sockets.
+// Your bag: every item is its own roll. Pick one to see its card; equip, salvage, or set soul marbles in its sockets.
 function Inventory({ w, loadout, onChange }) {
   const [, bump] = useState(0), [filter, setFilter] = useState('all'), [sel, setSel] = useState(null);
   const inv = w.inventory(), refresh = () => bump(x => x + 1);
@@ -80,7 +87,7 @@ function Inventory({ w, loadout, onChange }) {
           <button key={i.uid} className={'inv-item r-' + i.rarity + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => setSel(i.uid)} title={i.card.name}>
             <span className="inv-icon">{ICON[i.slot]}</span>
             <span className="inv-name" style={{ color: i.card.col }}>{i.card.name}</span>
-            <span className="inv-meta">Lv {i.lv}{i.sockets.length ? ' · ' + i.sockets.map(g => (g ? '◆' : '◇')).join('') : ''}</span>
+            <span className="inv-meta">Lv {i.lv}{i.sockets.length > 0 && <span className="inv-socks">{i.sockets.map((g, k) => <Marble key={k} g={g || 'empty'} size={8} />)}</span>}</span>
             {i.equipped && <span className="inv-eq">E</span>}
           </button>
         ))}
@@ -93,16 +100,16 @@ function Inventory({ w, loadout, onChange }) {
             {cur.equipped && (cur.slot === 'head' || cur.slot === 'cloak') && <button onClick={() => { look(w.unequipSlot(cur.slot)); refresh(); }}>Unequip</button>}
             {!cur.equipped && <button onClick={() => { if (w.salvageItem(cur.uid)) { setSel(null); refresh(); } }}>Salvage (+{[1, 2, 4, 8, 16, 32][rarity[cur.rarity]]} dust)</button>}
             {cur.sockets.includes(null) && inv.gems.map(g => (
-              <button key={g.t + g.tier} style={{ borderColor: g.col }} onClick={() => { if (w.socketGem(cur.uid, g.t, g.tier)) { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); } }}>Socket {g.name} ×{g.n}</button>
+              <button key={g.t + g.tier} style={{ borderColor: g.col }} onClick={() => { if (w.socketGem(cur.uid, g.t, g.tier)) { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); } }}><Marble g={g} size={12} />Set {g.name} ×{g.n}</button>
             ))}
-            {cur.sockets.map((g, k) => g && <button key={'u' + k} onClick={() => { if (w.unsocketGem(cur.uid, k)) { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); } }}>Remove gem ({40 * (g.tier + 1)} g)</button>)}
+            {cur.sockets.map((g, k) => g && <button key={'u' + k} onClick={() => { if (w.unsocketGem(cur.uid, k)) { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); } }}><Marble g={g} size={10} />Remove marble ({40 * (g.tier + 1)} g)</button>)}
           </div>
           {worn && <><div className="inv-vs">Currently equipped</div><ItemCard it={worn} compact /></>}
         </div>
       )}
       <div className="inv-foot">
         <span>✦ {inv.dust} soul dust (for crafting, coming later)</span>
-        <span>{inv.gems.length ? inv.gems.map(g => <b key={g.t + g.tier} style={{ color: g.col }}> ◆ {g.name} ×{g.n}</b>) : 'No gems yet — monsters drop them'}</span>
+        <span className="marble-bag">{inv.gems.length ? inv.gems.map(g => <b key={g.t + g.tier} style={{ color: g.col }} title={g.what}><Marble g={g} size={12} />{g.name} ×{g.n}</b>) : 'No marbles yet — monsters drop them'}</span>
       </div>
     </div>
   );

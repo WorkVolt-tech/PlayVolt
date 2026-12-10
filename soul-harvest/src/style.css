@@ -340,3 +340,13 @@
 .inv-actions button.on { color: #e8c870; border-color: #e8c870; }
 .inv-vs { font-size: 10.5px; color: #9a88b0; }
 .inv-foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 10.5px; color: #9a88b0; }
+
+/* soul marbles */
+.marble { display: inline-block; border-radius: 50%; vertical-align: -2px; margin-right: 5px; flex: none; box-shadow: inset -1px -2px 3px rgba(0,0,0,.45), 0 1px 2px rgba(0,0,0,.6); position: relative; }
+.marble::after { content: ''; position: absolute; inset: 22% 14%; border-radius: 50%; border-top: 1px solid rgba(255,255,255,.5); transform: rotate(-25deg); }
+.marble.t2 { box-shadow: inset -1px -2px 3px rgba(0,0,0,.45), 0 0 6px var(--mc); }
+.marble.empty { background: radial-gradient(circle at 35% 30%, #2a1a34, #0a040e); box-shadow: inset 1px 2px 3px rgba(0,0,0,.8), 0 0 0 1px #4a3a5a; }
+.marble.empty::after { display: none; }
+.inv-socks { margin-left: 5px; display: inline-flex; gap: 2px; vertical-align: middle; } .inv-socks .marble { margin-right: 0; }
+.marble-bag { display: flex; flex-wrap: wrap; gap: 8px; } .marble-bag b { font-weight: 400; display: inline-flex; align-items: center; }
+.inv-actions button { display: inline-flex; align-items: center; }
