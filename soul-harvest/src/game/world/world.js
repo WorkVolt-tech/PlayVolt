@@ -21,7 +21,7 @@ const PORTAL_W = 36;
 
 export const world = {
   mapId: null, map: null,
-  spawners: [], chests: [], breakables: [], movers: [], bogs: [], ice: [], icicles: [], npcs: [], portals: [], waystone: null,
+  spawners: [], chests: [], breakables: [], movers: [], bogs: [], ice: [], icicles: [], phases: [], npcs: [], portals: [], waystone: null,
   prog: null,                       // progress: gold, owned gear, waystones, flags, opened chests, broken walls…
   prompt: null, trans: null, banner: null, deadT: 0, saveT: 0, bossDone: null,
 };
@@ -86,6 +86,7 @@ export function loadMap(id, at) {
     const p = { wx: x, y, w, h: 14, kind: 'plat', mover: true, spin: dx < 0 || dy < 0 ? -1 : 1 }; platforms.push(p);
     return { p, x, y, dx, dy, period, phase };
   });
+  world.phases = (m.phase || []).map(([x, y, w, g]) => { const p = { wx: x, y, w, h: 14, kind: 'plat', phase: g + 1 }; platforms.push(p); return p; });
   world.clock = 0;
   for (const sp of m.spirit || []) platforms.push({ wx: sp.x, y: sp.y, w: sp.w, h: sp.h, kind: 'solid', spirit: true });
   setWorld(m.w, m.h, m.floor);
@@ -136,7 +137,13 @@ function onEnemyDeath(e) {
   const gold = Math.round((3 + lv * 1.6) * (e.elite ? 4 : 1) * (e.isBoss ? 12 : 1) * (.7 + Math.random() * .6));
   soulOrbs.push({ wx: e.wx - 10, y: e.y - 18, vy: -3, life: 900, pulse: 0, gold });
   if (e.bossDef) {
+    const firstKill = !world.prog.flags[e.bossDef.flag];
     world.prog.flags[e.bossDef.flag] = true;
+    if (e.bossDef.ending && firstKill) {                              // the last boss: the curse breaks
+      world.ending = { t: 0 }; flash('#ffffff', .8);
+      notif('✦ The Abyss is sealed. The souls are free. — Thank you for playing Soul Harvest ✦');
+    }
+    if (e.bossDef.unseal) notif('✦ ' + e.bossDef.unseal);
     if (e.uniqueDrop) soulOrbs.push({ wx: e.wx + 14, y: e.y - 24, vy: -4, life: 99999, pulse: 0, gear: e.uniqueDrop });
     world.bossDone = 2500;
     save();
@@ -148,6 +155,7 @@ export function collectWorldOrb(o) {
   if (o.gear) { if (o.gear[0] === 'ability') learnAbility(o.gear[1]); else unlockGear(o.gear[0], o.gear[1]); return true; }
   return false;
 }
+const PHASE_MS = 1700;
 export const ABILITIES = {
   walljump: { name: 'Wall Jump', how: 'press into a wall in mid-air to slide, then jump to kick off it' },
   breaker: { name: 'Breaker Dash', how: 'dash into rune-cracked stone to shatter it' },
@@ -184,6 +192,9 @@ export function updateWorld(dt) {
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;
+  // phase platforms: two sets take turns being solid (PHASE_MS each); they flicker for the last 450 ms
+  const cyc = world.clock % (PHASE_MS * 2), live = cyc < PHASE_MS ? 1 : 2, left = PHASE_MS - (cyc % PHASE_MS);
+  for (const p of world.phases) { p.off = p.phase !== live; p.warn = !p.off && left < 450; }
   for (const mv of world.movers) {
     const k = (1 - Math.cos((world.clock / mv.period + mv.phase) * Math.PI * 2)) / 2, p = mv.p;
     const nx = mv.x + mv.dx * k, ny = mv.y + mv.dy * k, ddx = nx - p.wx, ddy = ny - p.y;
@@ -258,7 +269,10 @@ export function updateWorld(dt) {
   world.prompt = null;
   const feet = player.y + player.h / 2, near = (x, y, r) => Math.abs(player.x - x) < r && Math.abs(feet - y) < 24;
   const opts = [];
-  for (const p of world.portals) if (near(p.x, p.y, PORTAL_W)) opts.push({ x: p.x, y: p.y, label: '↑ ' + p.label, go: () => startTransition(p.to, p.at) });
+  for (const p of world.portals) if (near(p.x, p.y, PORTAL_W)) {
+    const sealed = p.need && !world.prog.flags[p.need];             // a sealed portal says what opens it
+    opts.push({ x: p.x, y: p.y, label: sealed ? '🔒 ' + p.label : '↑ ' + p.label, go: () => (sealed ? notif(p.sealMsg || 'Sealed.') : startTransition(p.to, p.at)) });
+  }
   if (ws && near(ws.x, ws.y, 40)) opts.push({ x: ws.x, y: ws.y, label: '↑ Fast travel', go: () => S.openWorldUI && S.openWorldUI({ kind: 'travel' }) });
   for (const n of world.npcs) if (near(n.x, n.y, 44)) opts.push({ x: n.x, y: n.y, label: '↑ ' + n.name, go: () => S.openWorldUI && S.openWorldUI({ kind: n.kind, name: n.name }) });
   for (const c of world.chests) if (!c.open && near(c.x, c.y, 34)) opts.push({ x: c.x, y: c.y, label: '↑ Open', go: () => openChest(c) });
@@ -374,7 +388,8 @@ export function drawWorldBack() {
   for (const p of world.portals) {
     const sx = worldToScreen(p.x); if (sx < -40 || sx > VW + 40) continue;
     ctx.save();
-    glow(sx, p.y - 26, '#66ddff', 26, .45 + Math.sin(now * .004) * .1);
+    const sealed = p.need && !world.prog.flags[p.need];
+    glow(sx, p.y - 26, sealed ? '#ff4466' : '#66ddff', 26, .45 + Math.sin(now * .004) * .1);
     ctx.strokeStyle = '#3a6a8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx - 15, p.y); ctx.lineTo(sx - 15, p.y - 34); ctx.arc(sx, p.y - 34, 15, Math.PI, 0); ctx.lineTo(sx + 15, p.y); ctx.stroke();
     ctx.fillStyle = 'rgba(120,220,255,.22)'; ctx.beginPath(); ctx.moveTo(sx - 13, p.y); ctx.lineTo(sx - 13, p.y - 34); ctx.arc(sx, p.y - 34, 13, Math.PI, 0); ctx.lineTo(sx + 13, p.y); ctx.fill();
     for (let k = 0; k < 4; k++) { const a = now * .003 + k * 1.57; ctx.fillStyle = '#bff4ff'; ctx.fillRect(sx + Math.cos(a) * 8 - 1, p.y - 24 + Math.sin(a) * 12, 2, 2); }
@@ -479,6 +494,23 @@ export function drawWorldFront() {
 }
 // screen-space overlays: map title on arrival, transition fade
 export function drawWorldOverlay() {
+  if (world.map && world.map.dark && !player.dead) {                  // the Abyss: you only see what your soul-light reaches
+    const sx = worldToScreen(player.x), sy = player.y - cam.y, r = world.map.dark;
+    const g = ctx.createRadialGradient(sx, sy, r * .35, sx, sy, r);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(2,0,4,.94)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  }
+  if (world.ending) {                                                 // closing card after the final boss
+    const t = (world.ending.t += 16.7), a = Math.min(1, t / 1500) * Math.min(1, Math.max(0, (9000 - t) / 1500));
+    if (t > 9000) world.ending = null;
+    else {
+      ctx.save(); ctx.globalAlpha = a * .75; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = a; ctx.textAlign = 'center';
+      ctx.fillStyle = '#f4e2a0'; ctx.font = 'bold 26px "Cinzel",serif'; ctx.fillText('THE ABYSS IS SEALED', VW / 2, VH / 2 - 20);
+      ctx.fillStyle = '#c8b8d8'; ctx.font = '12px "Cinzel",serif'; ctx.fillText('The harvested souls rise free. The knight\'s watch is over — for now.', VW / 2, VH / 2 + 8);
+      ctx.fillStyle = '#8a7a9a'; ctx.font = '10px "Cinzel",serif'; ctx.fillText('Soul Harvest · WorkVolt Tech — keep exploring: every secret still waits', VW / 2, VH / 2 + 32);
+      ctx.restore();
+    }
+  }
   const b = world.banner;
   if (b) {
     const a = Math.min(1, b.t / 500, (2600 - b.t) / 300);

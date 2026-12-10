@@ -18,6 +18,9 @@
 //   movers        [x, y, w, dx, dy, period, phase?] — gear lifts gliding between (x,y) and (x+dx,y+dy)
 //   ice           [x, y, w] — slick floor at y (Rime Boots grip)
 //   icicles       [x, y] — hang from a ceiling at y; drop when you pass under, regrow
+//   phase         [x, y, w, set] — phase platforms: set 0 and set 1 take turns being solid
+//   dark          radius of the light around the knight (pitch-dark maps)
+//   portal.need   boss flag that unseals it (sealMsg shown until then)
 //   bogs          [x, y, w] — bog water lying on the ground at y: slows you and slowly rots your HP
 export const REGIONS = {
   haven: { name: 'Haven', lvl: 'Town' },
@@ -28,6 +31,8 @@ export const REGIONS = {
   swamp: { name: 'Cursed Swamp', lvl: 'Lv. 10–14' },
   clock: { name: 'Clockwork Tower', lvl: 'Lv. 12–16' },
   frost: { name: 'Frozen Crypt', lvl: 'Lv. 14–18' },
+  sanctuary: { name: 'Soul Sanctuary', lvl: 'Lv. 17–20' },
+  abyss: { name: 'The Abyss', lvl: 'Lv. 20+' },
   trial: { name: 'Trial of Waves', lvl: 'Survival' },
 };
 
@@ -304,9 +309,70 @@ export const MAPS = {
     plats: [[250, 460, 110], [450, 340, 100], [1050, 330, 100]],     // [1050,330]: Soul Glide shelf
     ice: [[600, 580, 700]],
     icicles: [[650, 90], [820, 90], [990, 90], [1160, 90]],
-    portals: [{ id: 'west', x: 40, y: 580, to: 'frost1', at: 'east', label: 'Rime Halls' }],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'frost1', at: 'east', label: 'Rime Halls' },
+      { id: 'east', x: 1460, y: 580, to: 'sanc1', at: 'west', label: 'Soul Sanctuary' },
+    ],
     boss: { t: 'ghost', x: 900, y: 420, size: 2.2, hp: 1700, name: 'THE FROST WRAITH', flag: 'frost_wraith', drop: ['ability', 'glide'] },
     chests: [{ id: 'throne_chest', x: 1100, y: 330, gear: ['head', 'frost_crown'], gold: 300 }],
+  },
+
+  // ── Soul Sanctuary: past the Frozen Throne. Phase platforms; the Seraph guards the seal on the Abyss.
+  sanc1: {
+    name: 'Hall of Echoes', region: 'sanctuary', theme: 'sanctuary', w: 2700, h: 700, floor: 660, lvl: 17, foe: 1.6,
+    ground: [[0, 660, 900, 40], [1950, 660, 750, 40]],                               // two marble floors across a bottomless nave
+    plats: [[300, 560, 110], [600, 480, 110], [2150, 560, 110], [2400, 470, 110]],
+    phase: [[950, 610, 100, 0], [1100, 560, 100, 1], [1250, 610, 100, 0], [1400, 560, 100, 1], [1550, 610, 100, 0], [1700, 560, 100, 1], [1850, 610, 90, 0],
+      [1100, 380, 90, 0], [1260, 330, 90, 1], [1420, 300, 90, 0]],                     // upper run: to the halo shelf
+    portals: [
+      { id: 'west', x: 40, y: 660, to: 'frost2', at: 'east', label: 'Frozen Throne' },
+      { id: 'east', x: 2660, y: 660, to: 'sanc2', at: 'west', label: "Seraph's Choir" },
+    ],
+    waystone: { id: 'sanctuary', x: 180, y: 660, name: 'Echo Altar' },
+    spawns: [
+      { t: 'ghost', x: 1200, y: 450 }, { t: 'ghost', x: 1650, y: 450 }, { t: 'bat', x: 1400, y: 380 }, { t: 'gargoyle', x: 2200, y: 400 },
+      { t: 'blood_knight', x: 500, y: 660 }, { t: 'necromancer', x: 2300, y: 660 }, { t: 'blood_knight', x: 2550, y: 660 },
+      { t: 'ghost', x: 760, y: 420, elite: true, respawn: 120000 },
+    ],
+    chests: [{ id: 'halo_chest', x: 1465, y: 300, gear: ['head', 'halo_circlet'], gold: 300 }],
+  },
+  sanc2: {
+    name: "Seraph's Choir", region: 'sanctuary', theme: 'sanctuary', w: 1400, h: 620, floor: 580, lvl: 18, foe: 1.7,
+    ground: [[0, 580, 1400, 40]],
+    plats: [[220, 470, 120], [560, 400, 120], [900, 470, 120]],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'sanc1', at: 'east', label: 'Hall of Echoes' },
+      { id: 'abyss', x: 1340, y: 580, to: 'abyss1', at: 'west', label: 'The Abyss', need: 'seraph', sealMsg: "The Seraph's light seals the way down. Defeat the Seraph." },
+    ],
+    boss: { t: 'warden', x: 950, y: 580, size: 1.25, hp: 2400, name: 'THE SERAPH', flag: 'seraph', aura: '#ffe6a0', drop: ['chest', 'seraph_mail'], unseal: 'The seal on the Abyss is broken. The way down is open.' },
+  },
+
+  // ── The Abyss: the end of the world. The descent needs every ability; the Soul Devourer waits at the bottom.
+  abyss1: {
+    name: 'The Descent', region: 'abyss', theme: 'abyss', w: 3000, h: 900, floor: 860, lvl: 20, foe: 1.8, dark: 270,
+    ground: [[0, 860, 1600, 40], [0, 0, 3000, 90],                                    // floor and the void-roof
+      [480, 90, 40, 670],                                                              // 1 · a wall of rune stone: dash through its foot
+      [900, 400, 30, 410], [1000, 400, 600, 460],                                      // 2 · a shaft: wall-jump up to the cliff
+      [1350, 180, 250, 220],                                                           // 3 · a high step: grab the ledge
+      [2300, 300, 700, 600]],                                                          // 4 · across the void: glide to the far shore
+    breakables: [{ id: 'abyss_rune', x: 480, y: 760, w: 40, h: 100, dash: true }],
+    plats: [[250, 760, 100]],
+    portals: [
+      { id: 'west', x: 40, y: 860, to: 'sanc2', at: 'abyss', label: "Seraph's Choir" },
+      { id: 'east', x: 2950, y: 300, to: 'abyss2', at: 'west', label: 'Heart of the Abyss' },
+    ],
+    waystone: { id: 'abyss', x: 160, y: 860, name: 'Last Light' },
+    spawns: [
+      { t: 'ghost', x: 700, y: 760 }, { t: 'blood_knight', x: 750, y: 860 }, { t: 'skeleton', x: 1200, y: 400 }, { t: 'necromancer', x: 1100, y: 400 },
+      { t: 'bat', x: 1900, y: 300 }, { t: 'bat', x: 2100, y: 250 }, { t: 'blood_knight', x: 2600, y: 300 }, { t: 'ghost', x: 2750, y: 200, elite: true, respawn: 120000 },
+    ],
+  },
+  abyss2: {
+    name: 'Heart of the Abyss', region: 'abyss', theme: 'abyss', w: 1500, h: 620, floor: 580, lvl: 22, foe: 1.9, dark: 380,
+    ground: [[0, 580, 1500, 40]],
+    plats: [[250, 470, 110], [650, 420, 120], [1080, 470, 110]],
+    portals: [{ id: 'west', x: 40, y: 580, to: 'abyss1', at: 'east', label: 'The Descent' }],
+    boss: { t: 'warden', x: 1000, y: 580, size: 1.55, hp: 3600, name: 'THE SOUL DEVOURER', flag: 'devourer', aura: '#8a2aff', drop: ['weapon', 'abyss_blade'], ending: true },
   },
 
   // The original arena, kept as the wave-survival challenge (entered from Haven).

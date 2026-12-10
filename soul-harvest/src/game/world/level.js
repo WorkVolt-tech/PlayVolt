@@ -1,6 +1,7 @@
 // Level geometry, collision and region backdrops for the map that is currently loaded.
 import { MAP_H, VH, VW, WORLD_W, cam, ctx } from '../core/state.js';
 import { worldToScreen } from '../core/util.js';
+import { glow } from '../entities/enemy.js';
 import { player } from '../entities/player.js';
 import { game } from '../game.js';
 
@@ -16,7 +17,7 @@ export const level = { theme: 'keep', mini: null, markers: [] };   // markers: p
 export function resolveGroundCollision(wx, y, w, h, vy, skip = null) {
   let newY = y, newVY = vy, onGround = false;
   for (const p of platforms) {
-    if (skip && p.kind === 'plat' && skip(p)) continue;
+    if (p.off || (skip && p.kind === 'plat' && skip(p))) continue;   // off: a phase platform that has faded out
     const el = wx - w / 2, er = wx + w / 2, eb = y + h / 2;
     if (er > p.wx && el < p.wx + p.w && vy >= 0 && eb >= p.y && eb - vy <= p.y + 4) {
       newY = p.y - h / 2; newVY = 0; onGround = true; break;
@@ -44,11 +45,11 @@ export function pushOutSolids(o, xKey = 'x') {
 }
 // Is there something to stand on at x, at foot height footY? (ledge check for walking enemies)
 export function groundAt(x, footY) {
-  return platforms.some(p => x >= p.wx && x <= p.wx + p.w && Math.abs(footY - p.y) < 4);
+  return platforms.some(p => !p.off && x >= p.wx && x <= p.wx + p.w && Math.abs(footY - p.y) < 4);
 }
 // Is there solid footing under (x, y)? Used to keep the knight's last safe spot for pit falls.
 export function solidUnder(x, footY) {
-  return platforms.some(p => x > p.wx + 4 && x < p.wx + p.w - 4 && Math.abs(footY - p.y) < 2);
+  return platforms.some(p => !p.off && !p.phase && x > p.wx + 4 && x < p.wx + p.w - 4 && Math.abs(footY - p.y) < 2);
 }
 
 // ── region backdrops ──────────────────────────────
@@ -62,6 +63,8 @@ const THEMES = {
   swamp: { sky: ['#060a06', '#142014', '#2a3a1e'], far: '#0e1a10', near: '#081008', plat: '#22200e', top: '#4a5a22', seam: '#12100a', torches: false, moon: 'rgba(210,230,150,.55)', fog: 'rgba(150,180,110,' },
   clock: { sky: ['#0c0806', '#22160c', '#3a2414'], far: '#1a120a', near: '#0e0a06', plat: '#3a2a16', top: '#b8863a', seam: '#1e140a', torches: true, moon: null },
   frost: { sky: ['#04080e', '#0c1a2a', '#1a3048'], far: '#0e1c2c', near: '#08121e', plat: '#2a3644', top: '#bfe0f0', seam: '#162230', torches: false, moon: null, snow: true },
+  sanctuary: { sky: ['#0a0a18', '#1c1a34', '#3a3456'], far: '#24203c', near: '#14122a', plat: '#cfc6b4', top: '#f4e2a0', seam: '#8a8270', torches: false, moon: 'rgba(255,240,200,.85)', motes: true },
+  abyss: { sky: ['#000000', '#08020c', '#12041a'], far: '#0e0414', near: '#07020a', plat: '#1a0c22', top: '#6a2a8a', seam: '#0c0410', torches: false, moon: null, dark: true },
   haven: { sky: ['#060a1a', '#141a34', '#2a2238'], far: '#10142a', near: '#0c0e1c', plat: '#2a2632', top: '#56506a', seam: '#1a1822', torches: false, moon: 'rgba(230,230,250,.85)', lanterns: true },
 };
 const PAR_FAR = .18, PAR_NEAR = .42;
@@ -111,6 +114,15 @@ function buildLayers(theme) {
       f.fillRect(x - 12, 40, 58, 22);
     }
     for (let x = 30; x < near.width; x += 90 + R() * 120) { const h = 60 + R() * 110, w = 20 + R() * 26, b = VH - 20; n.beginPath(); n.moveTo(x, b + 20); n.lineTo(x + w * .35, b - h); n.lineTo(x + w * .6, b - h * .6); n.lineTo(x + w, b + 20); n.fill(); }
+  } else if (theme === 'sanctuary') {                             // white colonnades and great arched windows
+    for (let x = 0; x < far.width; x += 160) {
+      f.fillRect(x, 40, 24, VH); f.fillRect(x - 6, 40, 36, 10);
+      f.fillStyle = 'rgba(255,235,180,.10)'; f.beginPath(); f.moveTo(x + 44, VH - 120); f.lineTo(x + 44, 110); f.quadraticCurveTo(x + 92, 50, x + 140, 110); f.lineTo(x + 140, VH - 120); f.fill(); f.fillStyle = T.far;
+    }
+    for (let x = 50; x < near.width; x += 300 + R() * 80) { n.fillRect(x, 0, 30, VH); n.fillRect(x - 8, VH - 50, 46, 14); n.fillRect(x - 8, 30, 46, 12); }
+  } else if (theme === 'abyss') {                                 // twisting void tendrils rising from below
+    for (let x = 0; x < far.width; x += 40 + R() * 60) { f.beginPath(); f.moveTo(x, VH); for (let y = VH; y > VH - 120 - R() * 200; y -= 20) f.lineTo(x + Math.sin(y * .03 + x) * 14, y); f.lineTo(x + 10, VH); f.fill(); }
+    for (let x = 0; x < near.width; x += 160 + R() * 160) { n.beginPath(); n.moveTo(x - 30, VH); n.quadraticCurveTo(x, VH - 200 - R() * 100, x + 30, VH); n.fill(); }
   } else if (theme === 'clock') {                                 // huge turning-gear silhouettes and brass pipes
     const cog = (g, x, y, r, teeth) => {
       g.beginPath();
@@ -143,7 +155,7 @@ export function drawBg() {
   g.addColorStop(0, T.sky[0]); g.addColorStop(.6, T.sky[1]); g.addColorStop(1, T.sky[2]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
   const now = Date.now();
-  if (theme !== 'road' && theme !== 'crypt' && theme !== 'clock' && theme !== 'frost') for (const s of stars) { ctx.globalAlpha = (.4 + Math.sin(now * .001 * s.sp + s.off) * .6) * .7; ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.sz, s.sz); }
+  if (!['road', 'crypt', 'clock', 'frost', 'abyss'].includes(theme)) for (const s of stars) { ctx.globalAlpha = (.4 + Math.sin(now * .001 * s.sp + s.off) * .6) * .7; ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.sz, s.sz); }
   ctx.globalAlpha = 1;
   const moonX = VW * .8, moonY = theme === 'road' ? 110 : 55;
   if (T.moon) {
@@ -155,6 +167,10 @@ export function drawBg() {
   const lift = (Math.max(0, MAP_H - VH) - cam.y) * .15;          // layers sink a little as you climb a tall map
   ctx.drawImage(layers.far, -Math.round(cam.x * PAR_FAR) - 20, Math.round(lift * .6));
   ctx.drawImage(layers.near, -Math.round(cam.x * PAR_NEAR) - 20, Math.round(lift));
+  if (T.motes) for (let i = 0; i < 40; i++) {                     // drifting motes of light
+    const x = ((i * 191.3 - cam.x * .25) % VW + VW) % VW, y = VH - ((i * 57.1 + now * .02 * (1 + i % 3)) % VH), a = .3 + Math.sin(now * .002 + i) * .25;
+    ctx.fillStyle = `rgba(255,236,170,${a})`; ctx.fillRect(x, y, 2, 2);
+  }
   if (T.snow) {                                                    // falling snow, drifting with the camera
     ctx.fillStyle = 'rgba(230,240,255,.7)';
     for (let i = 0; i < 70; i++) { const x = ((i * 137.7 + now * .012 * (1 + i % 3) - cam.x * .5) % VW + VW) % VW, y = ((i * 71.3 + now * .03 * (1 + (i % 4) * .3)) % VH); ctx.fillRect(x, y, i % 5 ? 1.5 : 2.5, i % 5 ? 1.5 : 2.5); }
@@ -187,6 +203,14 @@ export function drawPlatform(p) {
   const sx = worldToScreen(p.wx);
   if (sx + p.w < 0 || sx > VW || p.y > cam.y + VH + 10 || p.y + p.h < cam.y - 10) return;
   const T = THEMES[level.theme] || THEMES.keep;
+  if (p.phase) {                                                   // phase platform: glowing glass, flickers before it fades, ghostly while gone
+    const warn = p.warn && Math.floor(Date.now() / 70) % 2 === 0;
+    ctx.save(); ctx.globalAlpha = p.off ? .16 : warn ? .45 : .9;
+    ctx.fillStyle = p.phase === 1 ? '#bfe6ff' : '#ffe6a8'; ctx.fillRect(sx, p.y, p.w, 8);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(sx, p.y, p.w, 2);
+    if (!p.off) glow(sx + p.w / 2, p.y + 4, p.phase === 1 ? '#9fd8ff' : '#ffd88a', p.w * .6, .25);
+    ctx.restore(); return;
+  }
   if (p.mover) {                                                   // gear lift: a brass beam with teeth and a spinning hub
     ctx.fillStyle = '#6a4a1e'; ctx.fillRect(sx, p.y, p.w, 10); ctx.fillStyle = '#d8a84a'; ctx.fillRect(sx, p.y, p.w, 2);
     ctx.fillStyle = '#4a3214'; for (let i = 4; i < p.w; i += 9) ctx.fillRect(sx + i, p.y + 10, 4, 3);

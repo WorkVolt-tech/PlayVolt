@@ -179,7 +179,7 @@ export const player = {
           this.atk = null; this.atkBox = null;
           this.vy = -10.5; this.onGround = false; this.coyote = 0; this.jumpBuf = 0; this.squash = -.7;
           addPart(this.x, this.y + 18, '#9966aa', 6, 3);
-        } else if (this.wallT > 0 && S.abilities.has('walljump')) {      // wall jump: kick off the wall you're sliding on
+        } else if (this.wallT > 0 && S.abilities.has('walljump') && !(this.airJumps > 0 && this.ledgeNear())) {   // wall jump: kick off the wall you're sliding on
           this.atk = null; this.atkBox = null;
           this.vy = -10; this.vx = -this.wallDir * 6.2; this.dir = -this.wallDir; this.wallKick = 170; this.wallT = 0; this.jumpBuf = 0; this.lastKick = this.wallDir;
           this.airJumps = 1; this.airDash = true; this.squash = -.5;
@@ -251,7 +251,7 @@ export const player = {
     if (S.abilities.has('ledge') && !this.onGround && this.vy > -1.5 && !this.dashing && !this.plunging && !(this.grabCD > 0) && (left !== right)) {
       const side = right ? 1 : -1, reach = this.x + side * this.w / 2, hands = this.y - this.h / 2;
       for (const p of platforms) {
-        if (p.spirit || p.cracked || p.w < 16) continue;
+        if (p.spirit || p.cracked || p.off || p.w < 16) continue;
         const ex = side > 0 ? p.wx : p.wx + p.w;                     // the edge nearest you
         if (Math.abs(reach - ex) > 7 || hands < p.y - 8 || hands > p.y + 16) continue;
         if (platforms.some(q => q !== p && q.kind === 'solid' && q.wx < ex + side * 4 + 12 && q.wx + q.w > ex + side * 4 - 12 && q.y < p.y && q.y + q.h > p.y - this.h)) continue;   // no room up there
@@ -352,6 +352,13 @@ export const player = {
       out.push({ key: 'off', shape, at, pose: at(Math.min(a.t, d.a1)) });
     }
     return out;
+  },
+
+  // the top of the wall beside you is within a double jump + grab: go up for it rather than kicking away
+  ledgeNear() {
+    if (!S.abilities.has('ledge')) return false;
+    const ex = this.x + this.wallDir * (this.w / 2 + 1), hands = this.y - this.h / 2;
+    return platforms.some(p => p.kind === 'solid' && !p.spirit && ex >= p.wx - 2 && ex <= p.wx + p.w + 2 && p.y < hands && hands - p.y < 120);
   },
 
   swordAngle() {

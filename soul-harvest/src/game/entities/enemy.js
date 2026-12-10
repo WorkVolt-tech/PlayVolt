@@ -205,6 +205,7 @@ export class Enemy {
     const windup = this.state === 'windup', shakeX = windup && this.atk && this.atk.shake ? (Math.random() - .5) * 2.5 : 0;
     const bob = this.type.flying ? Math.sin(this.animT * .11) * 1.5 : 0;
     let dy = 0; if (this.rise > 0) { dy = this.rise / 450 * this.h; ctx.beginPath(); ctx.rect(sx - 40, this.y - 80, 80, this.y + this.h / 2 - (this.y - 80)); ctx.clip(); }
+    if (this.bossDef && this.bossDef.aura && !this.dead) glow(sx, this.y, this.bossDef.aura, this.h * .95, .38 + Math.sin(this.animT * .06) * .12);   // a boss's own light
     if (this.elite && !this.dead) {                                       // elite: golden aura and name
       glow(sx, this.y + this.h * .1, '#ffaa22', this.h * .7, .35 + Math.sin(this.animT * .08) * .1);
       ctx.save(); ctx.font = 'bold 9px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffcc55';

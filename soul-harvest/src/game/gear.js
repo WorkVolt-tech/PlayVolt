@@ -29,6 +29,7 @@ export const ITEMS = {
     { id: 'knight_sword', name: 'Knight Sword', type: 'sword', blade: '#d8d4cc', guard: '#7a5a22', trail: ['#ffd27a', '#fffaf0'], stats: { dmgMult: 1 } },
     { id: 'crimson_blade', name: 'Crimson Blade', type: 'sword', blade: '#ff5a6a', guard: '#c8a040', glow: '#ff2244', trail: ['#ff4466', '#ffe0e4'], stats: { dmgMult: 1.25 } },
     { id: 'reaper_scythe', name: 'Reaper Scythe', type: 'scythe', blade: '#c8ccd8', guard: '#3a2a1a', trail: ['#7fe9ff', '#e8fdff'], stats: { dmgMult: 1 } },
+    { id: 'abyss_blade', name: 'Abyss Blade', type: 'sword', blade: '#b088ff', guard: '#2a0a3a', glow: '#8a3aff', trail: ['#9a5aff', '#f0e4ff'], stats: { dmgMult: 1.45 } },
     { id: 'twin_daggers', name: 'Twin Daggers', type: 'daggers', blade: '#cfd6e0', guard: '#6a3a6a', trail: ['#cc88ff', '#f6eaff'], stats: { dmgMult: 1, speed: .08 } },
   ],
   head: [
@@ -36,6 +37,7 @@ export const ITEMS = {
     { id: 'crimson_hood', name: 'Crimson Hood', kind: 'hood', color: '#5a0a1c', trim: '#c8a040', stats: { spell: 5 } },
     { id: 'iron_helm', name: 'Iron Helm', kind: 'helm', color: '#6a6f7a', trim: '#9aa0aa', stats: { hp: 20 } },
     { id: 'bone_crown', name: 'Bone Crown', kind: 'crown', color: '#e8dcc0', trim: '#aa2233', stats: { spell: 10 } },
+    { id: 'halo_circlet', name: 'Halo Circlet', kind: 'crown', color: '#f4e2a0', trim: '#ffffff', stats: { spell: 18, hp: 15 } },
     { id: 'frost_crown', name: 'Frost Crown', kind: 'crown', color: '#cfefff', trim: '#6ab0e0', stats: { spell: 14, hp: 10 } },
     { id: 'brass_helm', name: 'Brass Helm', kind: 'helm', color: '#a8783a', trim: '#e8c070', stats: { hp: 30, spell: 4 } },
     { id: 'thorn_circlet', name: 'Thorn Circlet', kind: 'crown', color: '#4a6a34', trim: '#c8a040', stats: { spell: 8, hp: 10 } },
@@ -45,6 +47,7 @@ export const ITEMS = {
     { id: 'leather_tunic', name: 'Leather Tunic', kind: 'tunic', body: '#221530', light: '#33204a', trim: '#7a5a22', pauldron: '#140820', stats: {} },
     { id: 'chainmail', name: 'Chainmail', kind: 'mail', body: '#4a4e58', light: '#6a6f7a', trim: '#5a3a1a', pauldron: '#5a5f6a', stats: { hp: 25 } },
     { id: 'crimson_plate', name: 'Crimson Plate', kind: 'plate', body: '#5a1020', light: '#8a2030', trim: '#c8a040', pauldron: '#7a1828', stats: { hp: 50, speed: -.08 } },
+    { id: 'seraph_mail', name: 'Seraph Mail', kind: 'plate', body: '#d8cfb8', light: '#f4ecd8', trim: '#e8c060', pauldron: '#c8bc9a', stats: { hp: 60, spell: 10 } },
     { id: 'glacier_plate', name: 'Glacier Plate', kind: 'plate', body: '#4a6a8a', light: '#8ab8d8', trim: '#e0f4ff', pauldron: '#5a7a9a', stats: { hp: 45, spell: 5, speed: -.04 } },
     { id: 'shadow_robe', name: 'Shadow Robe', kind: 'robe', body: '#12122a', light: '#24244e', trim: '#6a5acc', pauldron: '#0c0c1e', stats: { spell: 15, hp: -10 } },
   ],
