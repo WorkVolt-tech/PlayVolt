@@ -26,6 +26,7 @@ export const S = {
   onArmoryKey: null, restart: null,
   foeDmg: 1,            // damage multiplier of the current map's enemies (region level)
   mode: 'world',        // 'world' (explore regions) or 'survival' (the wave arena)
+  abilities: new Set(), // movement abilities learned in the world (e.g. 'walljump')
 };
 
 export const cam = { x: 0, y: 0 };

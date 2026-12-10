@@ -144,6 +144,7 @@ export const player = {
       const maxSpd = 3.7 * (1 + S.kit.stats.speed);
       const target = this.crouching ? 0 : (right ? maxSpd : 0) - (left ? maxSpd : 0);
       if (rooted) this.vx *= .8;
+      else if (this.wallKick > 0) this.wallKick -= dt;          // just kicked off a wall: keep the push for a moment
       else {
         const acc = this.onGround ? (target === 0 ? .6 : .75) : .42;
         this.vx += Math.max(-acc, Math.min(acc, target - this.vx));
@@ -155,6 +156,11 @@ export const player = {
           this.atk = null; this.atkBox = null;
           this.vy = -10.5; this.onGround = false; this.coyote = 0; this.jumpBuf = 0; this.squash = -.7;
           addPart(this.x, this.y + 18, '#9966aa', 6, 3);
+        } else if (this.wallT > 0 && S.abilities.has('walljump')) {      // wall jump: kick off the wall you're sliding on
+          this.atk = null; this.atkBox = null;
+          this.vy = -10; this.vx = -this.wallDir * 6.2; this.dir = -this.wallDir; this.wallKick = 170; this.wallT = 0; this.jumpBuf = 0;
+          this.airJumps = 1; this.airDash = true; this.squash = -.5;
+          addPart(this.x + this.wallDir * 10, this.y + 4, '#c8b8a8', 8, 3);
         } else if (this.airJumps > 0) {
           this.atk = null; this.atkBox = null;
           this.airJumps--; this.vy = -9.5; this.jumpBuf = 0; this.flip = 1; this.squash = -.5;
@@ -205,6 +211,12 @@ export const player = {
     this.y = res.y; this.vy = res.vy; this.onGround = res.onGround;
     const hit = pushOutSolids(this, 'x');
     if (hit.wall && this.dashing) { this.dashing = false; this.vx = 0; }
+    // wall slide (needs Wall Jump): pressing into a wall in mid-air slows the fall; jumping kicks off it
+    if (this.wallT > 0) this.wallT -= dt;
+    if (S.abilities.has('walljump') && !this.onGround && hit.wall && ((hit.wall === 1 && right) || (hit.wall === -1 && left))) {
+      this.wallT = 140; this.wallDir = hit.wall;
+      if (this.vy > 2.4) { this.vy = 2.4; if (this.animT % 5 === 0) addPart(this.x + hit.wall * 10, this.y + 10, '#8a7a6a', 1, 1); }
+    }
     if (this.onGround && solidUnder(this.x, this.y + this.h / 2)) this.safe = { x: this.x, y: this.y };   // last firm footing
     if (this.y > MAP_H + 60) {                                    // fell into a pit: hurt, back to the last firm ground
       const s = this.safe || { x: 200, y: GROUND - 40 };

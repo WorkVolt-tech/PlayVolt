@@ -57,6 +57,8 @@ export function solidUnder(x, footY) {
 const THEMES = {
   keep:  { sky: ['#060008', '#0e0014', '#040006'], far: '#0c0012', near: '#0a000f', plat: '#180820', top: '#2c1040', seam: '#0e0418', torches: true, moon: 'rgba(225,215,195,.82)' },
   road:  { sky: ['#1a1026', '#5a2a3a', '#a0583a'], far: '#2a1828', near: '#140a12', plat: '#2e2018', top: '#5a5a2a', seam: '#1a120c', torches: false, moon: 'rgba(255,190,120,.9)' },
+  forest: { sky: ['#050c0a', '#0e2018', '#1a2a1a'], far: '#0a1610', near: '#060c08', plat: '#24180e', top: '#3a5a26', seam: '#140e08', torches: false, moon: 'rgba(200,230,190,.7)' },
+  crypt: { sky: ['#060508', '#0e0c12', '#08060a'], far: '#121018', near: '#0a080e', plat: '#26222c', top: '#46404e', seam: '#141018', torches: true, moon: null },
   haven: { sky: ['#060a1a', '#141a34', '#2a2238'], far: '#10142a', near: '#0c0e1c', plat: '#2a2632', top: '#56506a', seam: '#1a1822', torches: false, moon: 'rgba(230,230,250,.85)', lanterns: true },
 };
 const PAR_FAR = .18, PAR_NEAR = .42;
@@ -80,6 +82,15 @@ function buildLayers(theme) {
       n.strokeStyle = T.near; n.lineWidth = 3; n.lineCap = 'round';
       for (let k = 0; k < 4; k++) { const by = base - h * (.45 + k * .14), dir = k % 2 ? 1 : -1, len = 18 + R() * 22; n.beginPath(); n.moveTo(x, by); n.lineTo(x + dir * len, by - len * .6); n.lineTo(x + dir * len * 1.3, by - len * .5); n.stroke(); }
     }
+  } else if (theme === 'forest') {                                // pine silhouettes, then huge trunks
+    for (let x = 0; x < far.width; x += 26 + R() * 30) { const h = 120 + R() * 140, w = 24 + R() * 20, b = VH - 30; f.beginPath(); f.moveTo(x, b); f.lineTo(x + w / 2, b - h); f.lineTo(x + w, b); f.fill(); }
+    for (let x = 40; x < near.width; x += 160 + R() * 120) { const w = 26 + R() * 18; n.fillRect(x, 0, w, VH); n.beginPath(); n.moveTo(x - 14, VH); n.lineTo(x, VH - 40); n.lineTo(x + w, VH - 40); n.lineTo(x + w + 14, VH); n.fill(); }
+  } else if (theme === 'crypt') {                                 // stone arches with skull niches, then pillars
+    for (let x = 0; x < far.width; x += 140) {
+      f.fillRect(x, 0, 30, VH); f.beginPath(); f.moveTo(x + 30, 120); f.quadraticCurveTo(x + 85, 40, x + 140, 120); f.lineTo(x + 140, 0); f.lineTo(x + 30, 0); f.fill();
+      f.fillStyle = 'rgba(200,190,170,.10)'; for (let k = 0; k < 6; k++) { f.beginPath(); f.arc(x + 50 + (k % 3) * 30, 170 + Math.floor(k / 3) * 34, 6, 0, Math.PI * 2); f.fill(); } f.fillStyle = T.far;
+    }
+    for (let x = 60; x < near.width; x += 230 + R() * 60) { n.fillRect(x, 0, 34, VH); n.fillRect(x - 6, 0, 46, 18); n.fillRect(x - 6, VH - 60, 46, 16); }
   } else {                                                        // haven: rooftops with lit windows
     for (let x = 0; x < far.width; x += 60 + R() * 50) { const h = 90 + R() * 80, w = 40 + R() * 40; f.fillRect(x, VH - 40 - h, w, h + 40); f.beginPath(); f.moveTo(x - 6, VH - 40 - h); f.lineTo(x + w / 2, VH - 70 - h - R() * 20); f.lineTo(x + w + 6, VH - 40 - h); f.fill(); }
     for (let x = 20; x < near.width; x += 140 + R() * 90) {
@@ -100,13 +111,15 @@ export function drawBg() {
   g.addColorStop(0, T.sky[0]); g.addColorStop(.6, T.sky[1]); g.addColorStop(1, T.sky[2]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
   const now = Date.now();
-  if (theme !== 'road') for (const s of stars) { ctx.globalAlpha = (.4 + Math.sin(now * .001 * s.sp + s.off) * .6) * .7; ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.sz, s.sz); }
+  if (theme !== 'road' && theme !== 'crypt') for (const s of stars) { ctx.globalAlpha = (.4 + Math.sin(now * .001 * s.sp + s.off) * .6) * .7; ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.sz, s.sz); }
   ctx.globalAlpha = 1;
   const moonX = VW * .8, moonY = theme === 'road' ? 110 : 55;
+  if (T.moon) {
   const mg = ctx.createRadialGradient(moonX, moonY, 4, moonX, moonY, 52);
   mg.addColorStop(0, T.moon); mg.addColorStop(.7, 'rgba(180,160,130,.2)'); mg.addColorStop(1, 'transparent');
   ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(moonX, moonY, 52, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = T.moon; ctx.beginPath(); ctx.arc(moonX, moonY, 34, 0, Math.PI * 2); ctx.fill();
+  }
   const lift = (Math.max(0, MAP_H - VH) - cam.y) * .15;          // layers sink a little as you climb a tall map
   ctx.drawImage(layers.far, -Math.round(cam.x * PAR_FAR) - 20, Math.round(lift * .6));
   ctx.drawImage(layers.near, -Math.round(cam.x * PAR_NEAR) - 20, Math.round(lift));
@@ -138,7 +151,7 @@ export function drawPlatform(p) {
   ctx.strokeStyle = T.seam; ctx.lineWidth = 1;
   const step = level.theme === 'road' ? 40 : 28;
   for (let i = step; i < p.w; i += step) { ctx.beginPath(); ctx.moveTo(sx + i, p.y + 3); ctx.lineTo(sx + i, p.y + Math.min(p.h, 40)); ctx.stroke(); }
-  if (level.theme === 'road' && p.kind === 'solid') {             // dry grass tufts
+  if ((level.theme === 'road' || level.theme === 'forest') && p.kind === 'solid') {             // grass tufts
     ctx.strokeStyle = '#7a7a3a';
     for (let i = 6; i < p.w; i += 17) { ctx.beginPath(); ctx.moveTo(sx + i, p.y); ctx.lineTo(sx + i - 2, p.y - 4); ctx.moveTo(sx + i + 2, p.y); ctx.lineTo(sx + i + 3, p.y - 3); ctx.stroke(); }
   }

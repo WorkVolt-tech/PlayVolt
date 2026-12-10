@@ -28,13 +28,13 @@ export const world = {
 // ── progress ──────────────────────────────────────
 function newProgress(equipped) {
   return { gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
-    flags: {}, chests: new Set(), broken: new Set() };
+    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set() };
 }
 export function snapshot() {
   const p = world.prog;
   return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
-    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], time: Date.now() };
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], time: Date.now() };
 }
 export function save() { if (world.prog) writeSave(snapshot()); }
 export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15;
@@ -46,12 +46,14 @@ export function startWorld(equippedIds = []) {
   const d = loadSave();
   if (d) {
     world.prog = { gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
-      waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []) };
+      waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
+      abilities: new Set(d.abilities || []) };
     Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: d.xpNext || player.xpNext, souls: d.souls || 0 });
     for (const s of SOULS) soulInv[s.id] = (d.soulInv && d.soulInv[s.id]) || 0;
     game.equip = (d.equip || [null, null]).map(id => (id && SOUL[id] ? SOUL[id] : null));
     if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
   } else world.prog = newProgress(equippedIds);
+  S.abilities = world.prog.abilities;
   player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp;
   updateHP(); updateMP(); updateXP(); updateSouls(); updateSoulPanel(); updateSkillBar(); updatePotions(); updateGold();
   const ws = world.prog.waystone;
@@ -107,7 +109,7 @@ function spawnFrom(s) {
 function spawnBoss(b) {
   const first = !world.prog.flags[b.flag];
   const t = b.t === 'warden' ? BOSS_TYPE : ET[b.t];
-  const e = new Enemy(t, b.x, b.y - (t.h || 40) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b });
+  const e = new Enemy(t, b.x, b.y - (t.h || 40) * (b.size || 1) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b, size: b.size });
   e.uniqueDrop = first ? b.drop : null;
   game.enemies.push(e);
   document.getElementById('boss-name').textContent = '☩ ' + b.name + ' ☩'; document.getElementById('boss-hp-fill').style.width = '100%';
@@ -132,8 +134,15 @@ function onEnemyDeath(e) {
 // loot orbs the world adds (gold, gear) — returns true when picked up
 export function collectWorldOrb(o) {
   if (o.gold) { addGold(o.gold); floatTxt(player.x, player.y - 46, '+' + o.gold + ' g', '#ffd24a'); return true; }
-  if (o.gear) { unlockGear(o.gear[0], o.gear[1]); return true; }
+  if (o.gear) { if (o.gear[0] === 'ability') learnAbility(o.gear[1]); else unlockGear(o.gear[0], o.gear[1]); return true; }
   return false;
+}
+export const ABILITIES = { walljump: { name: 'Wall Jump', how: 'press into a wall in mid-air to slide, then jump to kick off it' } };
+function learnAbility(id) {
+  if (world.prog.abilities.has(id)) return;
+  world.prog.abilities.add(id);
+  const a = ABILITIES[id]; notif('✦ Ability learned: ' + a.name + ' — ' + a.how);
+  flash('#c8ffdd', .35); save();
 }
 function unlockGear(slot, id) {
   if (world.prog.owned.has(id)) return;
@@ -202,7 +211,7 @@ function openChest(c) {
   c.open = true; world.prog.chests.add(c.id);
   addPart(c.x, c.y - 10, '#ffd24a', 20, 4);
   if (c.gold) { addGold(c.gold); floatTxt(c.x, c.y - 40, '+' + c.gold + ' g', '#ffd24a'); }
-  if (c.gear) unlockGear(c.gear[0], c.gear[1]); else save();
+  if (c.gear) { if (c.gear[0] === 'ability') learnAbility(c.gear[1]); else unlockGear(c.gear[0], c.gear[1]); } else save();
 }
 
 // portals: a short fade, then the next map
@@ -261,7 +270,7 @@ export function ownedGear() { return world.prog ? [...world.prog.owned] : []; }
 export function gearSource(id) {
   if (SMITH[id]) return 'Sold by Gorran in Haven · ' + SMITH[id] + ' g';
   for (const m of Object.values(MAPS)) {
-    if (m.boss && m.boss.drop && m.boss.drop[1] === id) return 'Dropped by ' + m.boss.name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) + ' (' + m.name + ')';
+    if (m.boss && m.boss.drop && m.boss.drop[0] !== 'ability' && m.boss.drop[1] === id) return 'Dropped by ' + m.boss.name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) + ' (' + m.name + ')';
     if ((m.chests || []).some(c => c.gear && c.gear[1] === id)) return 'Hidden somewhere in ' + m.name;
   }
   return 'Not found yet';

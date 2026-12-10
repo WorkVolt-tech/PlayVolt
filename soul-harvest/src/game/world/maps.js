@@ -18,6 +18,8 @@ export const REGIONS = {
   haven: { name: 'Haven', lvl: 'Town' },
   road: { name: 'Forgotten Road', lvl: 'Lv. 1–5' },
   keep: { name: 'Crimson Keep', lvl: 'Lv. 5–10' },
+  wood: { name: 'Darkwood', lvl: 'Lv. 5–10' },
+  crypt: { name: 'Catacombs', lvl: 'Lv. 8–12' },
   trial: { name: 'Trial of Waves', lvl: 'Survival' },
 };
 
@@ -43,6 +45,7 @@ export const MAPS = {
     plats: [[300, 272, 120], [480, 212, 100], [760, 272, 130], [1050, 250, 110], [1230, 190, 90], [1500, 272, 120], [1720, 220, 110], [1920, 272, 120]],
     portals: [
       { id: 'west', x: 40, y: 350, to: 'haven', at: 'east', label: 'Haven' },
+      { id: 'forest', x: 1110, y: 350, to: 'wood1', at: 'west', label: 'Darkwood' },
       { id: 'east', x: 2160, y: 350, to: 'road2', at: 'west', label: 'Old Bridge' },
     ],
     waystone: { id: 'road', x: 240, y: 350, name: 'Crossroads' },
@@ -62,6 +65,7 @@ export const MAPS = {
     ],
     portals: [
       { id: 'west', x: 40, y: 300, to: 'road1', at: 'east', label: 'Crossroads' },
+      { id: 'crypt', x: 1460, y: 580, to: 'crypt1', at: 'west', label: 'Catacombs' },
       { id: 'east', x: 2560, y: 300, to: 'road3', at: 'west', label: 'Watchtower' },
     ],
     spawns: [
@@ -138,6 +142,59 @@ export const MAPS = {
     plats: [[200, 272, 120], [880, 272, 120], [540, 200, 120]],
     portals: [{ id: 'west', x: 40, y: 350, to: 'keep2', at: 'throne', label: 'Great Hall' }],
     boss: { t: 'warden', x: 900, y: 350, name: 'THE CRIMSON WARDEN', flag: 'crimson_warden', drop: ['weapon', 'crimson_blade'] },
+  },
+
+  // ── Darkwood: a dark forest off the Crossroads. Its boss teaches the Wall Jump.
+  wood1: {
+    name: 'Whispering Trees', region: 'wood', theme: 'forest', w: 2400, h: 620, floor: 580, lvl: 6, foe: 1.05,
+    ground: [[0, 580, 2400, 40], [600, 490, 300, 90], [1500, 505, 260, 75]],          // floor and two mossy hills
+    plats: [[200, 500, 110], [380, 420, 110], [560, 340, 100], [760, 300, 120], [980, 380, 110], [1150, 300, 100], [1350, 420, 110],
+      [1550, 400, 120], [1750, 330, 110], [1950, 420, 120], [2150, 500, 110]],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'road1', at: 'forest', label: 'Crossroads' },
+      { id: 'east', x: 2360, y: 580, to: 'wood2', at: 'west', label: 'Hollow Grove' },
+    ],
+    waystone: { id: 'darkwood', x: 240, y: 580, name: 'Darkwood Edge' },
+    spawns: [
+      { t: 'ghost', x: 700, y: 430 }, { t: 'ghost', x: 1700, y: 440 }, { t: 'bat', x: 1000, y: 250 }, { t: 'bat', x: 1800, y: 260 },
+      { t: 'skeleton', x: 1200, y: 580 }, { t: 'skeleton', x: 380, y: 420 }, { t: 'blood_knight', x: 2000, y: 580 }, { t: 'gargoyle', x: 1400, y: 300 },
+      { t: 'blood_knight', x: 2250, y: 580, elite: true, respawn: 120000 },
+    ],
+  },
+  wood2: {
+    name: 'Hollow Grove', region: 'wood', theme: 'forest', w: 1400, h: 900, floor: 860, lvl: 7, foe: 1.1,
+    ground: [[0, 860, 1400, 40], [1000, 150, 30, 650], [1100, 150, 30, 650], [1000, 130, 130, 30]],   // floor; a hollow trunk (wall-jump shaft)
+    plats: [[150, 780, 120], [350, 700, 110], [150, 620, 110], [350, 540, 110], [580, 600, 120], [780, 700, 110], [1250, 760, 110], [1030, 230, 70]],
+    portals: [{ id: 'west', x: 40, y: 860, to: 'wood1', at: 'east', label: 'Whispering Trees' }],
+    spawns: [{ t: 'ghost', x: 300, y: 650 }, { t: 'skeleton', x: 380, y: 540 }, { t: 'bat', x: 700, y: 500 }],
+    boss: { t: 'gargoyle', x: 560, y: 760, size: 1.8, hp: 900, name: 'THORNWING', flag: 'thornwing', drop: ['ability', 'walljump'] },
+    chests: [{ id: 'hollow_chest', x: 1065, y: 230, gear: ['head', 'thorn_circlet'], gold: 150 }],   // inside the trunk: Wall Jump up
+  },
+
+  // ── Catacombs: down from the Old Bridge ravine
+  crypt1: {
+    name: 'Ossuary', region: 'crypt', theme: 'crypt', w: 2400, h: 620, floor: 580, lvl: 8, foe: 1.2,
+    ground: [[0, 580, 700, 40], [800, 580, 600, 40], [1500, 580, 900, 40], [0, 0, 2400, 120]],   // floor with two pits; low ceiling
+    plats: [[300, 470, 110], [520, 400, 110], [1000, 470, 120], [1250, 400, 110], [1650, 470, 120], [1900, 400, 110], [2150, 470, 110]],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'road2', at: 'crypt', label: 'Old Bridge' },
+      { id: 'east', x: 2360, y: 580, to: 'crypt2', at: 'west', label: 'Bone Pit' },
+    ],
+    waystone: { id: 'catacombs', x: 200, y: 580, name: 'Ossuary Gate' },
+    spawns: [
+      { t: 'skeleton', x: 500, y: 580 }, { t: 'skeleton', x: 1100, y: 580 }, { t: 'skeleton', x: 1700, y: 580 }, { t: 'skeleton', x: 2000, y: 580 },
+      { t: 'necromancer', x: 1300, y: 580 }, { t: 'ghost', x: 900, y: 440 }, { t: 'ghost', x: 1800, y: 440 },
+      { t: 'skeleton', x: 2250, y: 580, elite: true, respawn: 120000 },
+    ],
+  },
+  crypt2: {
+    name: 'Bone Pit', region: 'crypt', theme: 'crypt', w: 1200, h: 1000, floor: 960, lvl: 9, foe: 1.25,
+    ground: [[0, 960, 1200, 40], [0, 200, 400, 30], [1060, 250, 30, 650], [1170, 250, 30, 650]],     // floor, entry ledge, bone shaft walls
+    plats: [[450, 280, 110], [650, 360, 110], [450, 440, 110], [250, 520, 110], [450, 600, 110], [700, 680, 110], [900, 760, 110], [700, 840, 110], [1090, 250, 80]],
+    portals: [{ id: 'west', x: 40, y: 200, to: 'crypt1', at: 'east', label: 'Ossuary' }],
+    spawns: [{ t: 'skeleton', x: 480, y: 440 }, { t: 'ghost', x: 600, y: 520 }, { t: 'necromancer', x: 480, y: 600 }, { t: 'bat', x: 800, y: 400 }],
+    boss: { t: 'skeleton', x: 600, y: 960, size: 2, hp: 1100, name: 'BONE COLOSSUS', flag: 'bone_colossus', drop: ['cloak', 'grave_mantle'] },
+    chests: [{ id: 'shaft_chest', x: 1130, y: 250, gold: 300 }],                                  // top of the bone shaft: Wall Jump up
   },
 
   // The original arena, kept as the wave-survival challenge (entered from Haven).

@@ -36,6 +36,7 @@ export const ITEMS = {
     { id: 'crimson_hood', name: 'Crimson Hood', kind: 'hood', color: '#5a0a1c', trim: '#c8a040', stats: { spell: 5 } },
     { id: 'iron_helm', name: 'Iron Helm', kind: 'helm', color: '#6a6f7a', trim: '#9aa0aa', stats: { hp: 20 } },
     { id: 'bone_crown', name: 'Bone Crown', kind: 'crown', color: '#e8dcc0', trim: '#aa2233', stats: { spell: 10 } },
+    { id: 'thorn_circlet', name: 'Thorn Circlet', kind: 'crown', color: '#4a6a34', trim: '#c8a040', stats: { spell: 8, hp: 10 } },
     { id: 'bare', name: 'Bare Head', kind: 'none', stats: {} },
   ],
   chest: [
@@ -49,6 +50,7 @@ export const ITEMS = {
     { id: 'blood_cape', name: 'Blood Cape', color: '#5a0a14', stats: { dmg: 2 } },
     { id: 'royal_cape', name: 'Royal Cape', color: '#1a2a6a', lining: '#c8a040', stats: { hp: 10 } },
     { id: 'ghost_shroud', name: 'Ghost Shroud', color: '#c8cce0', alpha: .7, stats: { dashCD: -200 } },
+    { id: 'grave_mantle', name: 'Grave Mantle', color: '#26241e', lining: '#8a8468', stats: { hp: 15, dmg: 2 } },
     { id: 'no_cape', name: 'No Cloak', color: null, stats: { speed: .04 } },
   ],
   hands: [

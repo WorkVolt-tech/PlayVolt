@@ -47,7 +47,7 @@ export class Enemy {
     this.elite = !!opts.elite; this.name = opts.name || null; this.dmgMul = this.elite ? 1.35 : 1; this.xpMul = mul * (this.elite ? 4 : 1);
     const hp = Math.round((opts.hp || type.hp * mul) * (this.elite ? 3.2 : 1));
     this.hp = hp; this.maxHp = hp;
-    const sz = this.elite ? 1.2 : 1;
+    const sz = opts.size || (this.elite ? 1.2 : 1);
     this.size = sz; this.w = (type.w || 22) * sz; this.h = (type.h || 36) * sz;
     this.isBoss = type.isBoss || !!opts.boss; this.bossDef = opts.boss || null;
     this.state = 'chase'; this.stateT = 0; this.atk = null; this.hitDone = false; this.clashCD = 0; this.broken = 0;
