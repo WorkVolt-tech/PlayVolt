@@ -80,6 +80,13 @@ export class Enemy {
   toPlayer() { const dx = player.x - this.wx, dy = player.y - this.y; return { dx, dy, dist: Math.abs(dx), d2: Math.hypot(dx, dy) }; }
   face() { const dx = player.x - this.wx; if (Math.abs(dx) > 4) this.dir = dx > 0 ? 1 : -1; }
   walk(speed) { this.vx = this.dir * speed; }
+  // stroll back and forth across the platform, turning at edges and walls
+  patrol() {
+    if (!this.patrolDir) this.patrolDir = Math.random() < .5 ? -1 : 1;
+    const ahead = this.wx + this.patrolDir * (this.w / 2 + 6);
+    if (!groundAt(ahead, this.y + this.h / 2) || ahead < this.w || ahead > WORLD_W - this.w) this.patrolDir *= -1;
+    this.dir = this.patrolDir; this.vx = this.patrolDir * this.type.speed * .55;
+  }
   begin(atk) {
     const slow = this.phase2 ? .75 : 1;
     this.atk = { ...atk, windup: atk.windup * slow };
@@ -114,7 +121,14 @@ export class Enemy {
     if (this.clashCD > 0) this.clashCD -= dt;
     if (this.broken > 0) { this.broken -= dt; this.state = 'chase'; this.atk = null; this.vx *= .8; if (t.flying) this.vy = Math.min(this.vy + .3, 2); }
     else if (this.stun <= 0 || t.armor) {
-      if (this.state === 'chase') { if (awake) t.ai(this, dt); else this.vx *= .8; }
+      if (this.state === 'chase') {
+        // Walkers only fight you on their own level. If you're above or below them they patrol their platform
+        // instead of camping the edge over your head (casters and bosses still engage from anywhere).
+        const sameLevel = Math.abs((player.y + player.h / 2) - (this.y + this.h / 2)) < 34;
+        if (awake && (t.flying || t.ranged || this.isBoss || sameLevel)) t.ai(this, dt);
+        else if (!t.flying && this.onGround) this.patrol();
+        else this.vx *= .8;
+      }
       else this.runAttack(dt);
     }
     // physics

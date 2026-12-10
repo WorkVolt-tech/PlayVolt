@@ -138,7 +138,7 @@ export const ET = {
   // Necromancer: keeps its distance and backs away, casts dark orbs that home in slowly (slash them or duck),
   // and every third cast raises a skeleton from the floor.
   necromancer: {
-    hp: 85, speed: .9, xp: 14, w: 22, h: 38, soul: SOULS[7], soul2: SOULS[6], rest: 1300,
+    hp: 85, speed: .9, xp: 14, w: 22, h: 38, soul: SOULS[7], soul2: SOULS[6], rest: 1300, ranged: true,
     attacks: {
       orb: { windup: 650, active: 60, recover: 500, dmg: 0, track: true,
              onStart: e => { const { dx, dy } = e.toPlayer(); const a = Math.atan2(dy - 12, dx); shoot(e, a, 3.4, { dmg: 13, homing: .035, col: '#bb55ff', r: 7 }); e.casts++; } },
