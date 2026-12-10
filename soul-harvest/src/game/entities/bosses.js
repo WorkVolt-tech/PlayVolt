@@ -195,6 +195,120 @@ const roadwarden = {
 };
 
 // ═════════════════════════════════════════════════
+// THE HOLLOW STAG — Darkwood (miniboss). A great stag of bark and moss with glowing antlers.
+//   Ram: paws the ground, lowers its antlers and charges (jump over it, or dash through).
+//   Rear and stomp: rises on its hind legs and crashes down — a shockwave runs along the ground.
+//   Antler toss: if you're above it, it flings its head up to catch you in the air.
+//   Phase 2: charges, wheels around and charges straight back.
+// ═════════════════════════════════════════════════
+const hollowstag = {
+  hp: 650, xp: 70, w: 74, h: 58, speed: 1.1, isBoss: true, armor: true, rest: 900, soul: SOULS[2], label: 'Hollow Stag',
+  attacks: {
+    ram: { heavy: true, windup: 650, active: 900, recover: 850, dmg: 20, pose: 'ram',
+      windupMove: e => { e.vx = 0; if (e.animT % 5 === 0) addPart(e.wx - e.dir * 20, e.y + e.h / 2, '#5a4a2a', 2, 2); },
+      move: e => { e.vx = e.dir * 9; if (e.animT % 2 === 0) addPart(e.wx - e.dir * 30, e.y + e.h / 2, '#6a5a3a', 2, 2);
+        if (e.stuck === e.wx) { e.state = 'recover'; e.stateT = 0; shake.t = Math.max(shake.t, 8); } e.stuck = e.wx; },
+      box: e => ({ x: e.wx + e.dir * 26 * e.size, y: e.y - 6, w: 60 * e.size, h: 54 * e.size }),
+      onEnd: e => { if (e.phase2 && !e.doubled) { e.doubled = true; e.dir = -e.dir; e.cool = 0; e.again = true; } else e.doubled = false; } },
+    stomp: { heavy: true, windup: 750, active: 150, recover: 800, dmg: 0, pose: 'rear',
+      onStart: e => { shockwave(e, 190, 18, '#9aff6a'); addPart(e.wx + e.dir * 20, e.y + e.h / 2, '#5a4a2a', 14, 5); } },
+    toss: { heavy: true, windup: 420, active: 220, recover: 650, dmg: 18, pose: 'toss',
+      box: e => ({ x: e.wx + e.dir * 24, y: e.y - e.h * .9, w: 80, h: 70 }) },
+  },
+  ai(e) {
+    const { dist, dy } = e.toPlayer(); const A = hollowstag.attacks;
+    if (e.again) { e.again = false; e.begin(A.ram); e.dir = Math.sign(player.x - e.wx) || e.dir; return; }   // phase 2: wheels around and charges back
+    e.face();
+    if (e.cool <= 0) e.begin(dy < -40 && dist < 90 ? A.toss : dist < 110 ? pick(e, [[A.stomp, 2], [A.toss, 1]]) : pick(e, [[A.ram, 3], [A.stomp, 1]]));
+    else if (dist > 140) e.walk(e.type.speed); else if (dist < 70) e.vx = -e.dir * .8;
+  },
+  draw(ctx, e) {
+    const pose = e.atk && e.atk.pose, st = e.state, run = pose === 'ram' && st === 'active', moving = Math.abs(e.vx) > .3;
+    let tilt = 0; if (pose === 'rear' && st === 'windup') tilt = -.55 * ease(e.prog); else if (pose === 'rear' && st === 'active') tilt = .1;
+    ctx.rotate(tilt);
+    const ph = e.animT * (run ? .45 : .2);
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#2a2014'; ctx.lineWidth = 5;
+    for (const [x, o] of [[-22, 0], [-14, Math.PI], [16, Math.PI / 2], [24, Math.PI * 1.5]]) {          // four legs
+      const sw = moving || run ? Math.sin(ph + o) * 7 : 0, bend = pose === 'rear' && st !== 'recover' && x > 0 ? -10 : 0;
+      ctx.beginPath(); ctx.moveTo(x, 6); ctx.lineTo(x + sw * .5, 16 + bend); ctx.lineTo(x + sw, 29 + bend); ctx.stroke();
+    }
+    ctx.fillStyle = '#3a2e1c'; ctx.beginPath(); ctx.ellipse(0, 0, 32, 15, 0, 0, Math.PI * 2); ctx.fill();          // body of bark
+    ctx.fillStyle = '#4a6a2a'; ctx.beginPath(); ctx.ellipse(-6, -10, 22, 6, 0, Math.PI, 0); ctx.fill();          // moss on its back
+    ctx.strokeStyle = '#2a2014'; ctx.lineWidth = 1; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-24 + i * 14, -6); ctx.lineTo(-20 + i * 14, 8); ctx.stroke(); }
+    const low = pose === 'ram' ? (st === 'windup' ? e.prog : st === 'active' ? 1 : 1 - e.prog) : 0, up = pose === 'toss' && st !== 'recover' ? (st === 'windup' ? e.prog * .4 : 1) : 0;
+    const nx = 26, ny = -8, hx = nx + 14 + low * 6, hy = ny - 18 + low * 22 - up * 6;
+    ctx.strokeStyle = '#3a2e1c'; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(nx - 4, ny + 2); ctx.lineTo(hx - 4, hy + 4); ctx.stroke();   // neck
+    ctx.fillStyle = '#3a2e1c'; ctx.beginPath(); ctx.ellipse(hx + 4, hy, 11, 7, .3 + low * .6 - up, 0, Math.PI * 2); ctx.fill();   // head
+    const eye = e.phase2 ? '#ffdd44' : '#9aff6a'; glow(hx + 6, hy - 2, eye, 5, .9); ctx.fillStyle = eye; ctx.fillRect(hx + 4, hy - 3, 3, 2);
+    ctx.save(); ctx.translate(hx, hy - 4); ctx.rotate(-.2 + low * 1.1 - up * .9);                          // antlers
+    ctx.strokeStyle = '#d8c8a0'; ctx.lineWidth = 2.5;
+    for (const s of [1, .7]) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-8 * s, -22 * s); ctx.lineTo(-18 * s, -34 * s); ctx.moveTo(-6 * s, -16 * s); ctx.lineTo(4 * s, -30 * s); ctx.moveTo(-12 * s, -27 * s); ctx.lineTo(-26 * s, -26 * s); ctx.stroke(); }
+    for (const [x, y] of [[-18, -34], [4, -30], [-26, -26]]) glow(x, y, '#9aff6a', 5, .6);
+    ctx.restore();
+    ctx.fillStyle = '#4a6a2a'; ctx.beginPath(); ctx.moveTo(-32, -2); ctx.lineTo(-40, -8 + Math.sin(e.animT * .2) * 2); ctx.lineTo(-34, 4); ctx.fill();   // tail
+  },
+};
+
+// ═════════════════════════════════════════════════
+// THE GRAVE KEEPER — Catacombs (miniboss). A hunched gravedigger in a wide hat who tends the dead with his shovel.
+//   Shovel swing: a wide two-handed swing (its blade can lock with yours — clash!).
+//   Clod toss: scoops and flings three clods of grave dirt in arcs.
+//   Burrow: digs down and tunnels after you — a mound of earth follows you, then stops and he bursts out (move off the mound!).
+//   Phase 2: skeletons climb out of the graves he digs.
+// ═════════════════════════════════════════════════
+const clodShot = (o, sx) => { ctx.fillStyle = '#4a3a24'; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, 7); ctx.fill(); ctx.fillStyle = '#6a5a3a'; ctx.fillRect(sx - 3, o.y - 3, 3, 3); };
+const gravekeeper = {
+  hp: 800, xp: 80, w: 32, h: 52, speed: .8, isBoss: true, armor: true, rest: 900, soul: SOULS[1], label: 'Grave Keeper',
+  blade: { px: 8, py: -8, arm: 10, len: 42, r0: 8, rest: 1.1, raise: -2.5, follow: 1.45 },
+  attacks: {
+    swing: { swing: true, heavy: true, windup: 620, active: 190, recover: 650, dmg: 18, pose: 'swing',
+      box: e => e.strikeBox(70, 50, -6), onStart: e => { e.vx = e.dir * 2.5; } },
+    clods: { windup: 550, active: 300, recover: 650, dmg: 0, pose: 'scoop',
+      onStart: e => { for (const off of [-70, 0, 70]) { const dx = player.x + off - e.wx, t = 44;
+        shoot(e, 0, 0, { wx: e.wx + e.dir * 12, y: e.y - 10, vx: dx / t, vy: -(.22 * t) / 2 - .5, grav: .22, r: 6, dmg: 11, col: '#6a5a3a', draw: clodShot, life: 240,
+          onLand: o => addPart(o.wx, o.y, '#5a4a2a', 6, 3) }); } } },
+    burrow: { heavy: true, windup: 520, active: 1200, recover: 700, dmg: 0, pose: 'dig',
+      onStart: e => { e.hidden = true; addPart(e.wx, e.y + e.h / 2, '#5a4a2a', 14, 4); },
+      move: (e, p) => { e.vx = 0; if (p < .62) e.wx = lerp(e.wx, player.x, .09); e.mound = p;
+        if (e.animT % 3 === 0) addPart(e.wx + (Math.random() - .5) * 20, e.y + e.h / 2, '#5a4a2a', 1, p < .62 ? 1.5 : 3); },
+      onEnd: e => { e.hidden = false; e.mound = 0; e.face(); shake.t = Math.max(shake.t, 8);
+        addPart(e.wx, e.y + e.h / 2, '#5a4a2a', 22, 6); shockwave(e, 64, 20, '#8a7a5a');
+        if (e.phase2 && minions() < 2) for (const s of [-1, 1]) summon(ET.skeleton, e.wx + s * 70, e.y + e.h / 2 - 20).rise = 450; } },
+  },
+  ai(e) {
+    const { dist } = e.toPlayer(); e.face(); const A = gravekeeper.attacks;
+    if (e.cool <= 0) e.begin(dist < 80 ? pick(e, [[A.swing, 3], [A.burrow, 1]]) : pick(e, [[A.clods, 3], [A.burrow, 2]]));
+    else if (dist > 90) e.walk(e.type.speed * (e.phase2 ? 1.3 : 1));
+  },
+  draw(ctx, e) {
+    const base = e.h / 2, pose = e.atk && e.atk.pose, st = e.state;
+    if (e.hidden) {                                                       // only the travelling mound of earth shows
+      const settle = (e.mound || 0) > .62, sh = settle ? Math.sin(e.animT * 1.3) * 1.5 : 0;
+      ctx.fillStyle = '#4a3a24'; ctx.beginPath(); ctx.ellipse(sh, base, 26, settle ? 11 : 7, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#6a5a3a'; ctx.fillRect(-8 + sh, base - 6, 4, 3); ctx.fillRect(6 + sh, base - 8, 3, 3);
+      return;
+    }
+    const dig = pose === 'dig' ? (st === 'windup' ? e.prog : 0) : 0;
+    ctx.save(); ctx.beginPath(); ctx.rect(-60, -80, 120, base + 80); ctx.clip(); ctx.translate(0, dig * e.h);
+    ctx.lineCap = 'round'; ctx.lineWidth = 4; legs(ctx, e, '#1a1610', 13, 13);
+    ctx.fillStyle = '#2a2418'; ctx.beginPath(); ctx.moveTo(-12, -16); ctx.lineTo(10, -16); ctx.lineTo(13, 16); ctx.lineTo(-14, 16); ctx.closePath(); ctx.fill();   // long coat
+    ctx.fillStyle = '#3a3222'; ctx.fillRect(-10, -14, 4, 28);
+    ctx.fillStyle = '#8a8070'; ctx.beginPath(); ctx.arc(4, -22, 8, 0, Math.PI * 2); ctx.fill();               // gaunt face
+    ctx.fillStyle = '#1a1610'; ctx.beginPath(); ctx.ellipse(2, -29, 17, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(-6, -40, 16, 11);   // wide hat
+    const eye = e.phase2 ? '#ff6a3a' : '#c8e8ff'; glow(7, -23, eye, 4, .9); ctx.fillStyle = eye; ctx.fillRect(5, -24, 3, 2); ctx.fillRect(0, -24, 2, 2);
+    let ang = swingAngle(e, 1.1, -2.5, 1.45);                                                            // shovel
+    if (pose === 'scoop') ang = st === 'windup' ? lerp(1.1, 2.4, e.prog) : st === 'active' ? lerp(2.4, -.8, ease(e.prog)) : -.8;
+    else if (pose === 'dig') ang = 1.5;
+    const hx = 8 + Math.cos(ang) * 10, hy = -8 + Math.sin(ang) * 10, tx = hx + Math.cos(ang) * 40, ty = hy + Math.sin(ang) * 40;
+    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(8, -8); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - Math.cos(ang) * 8, hy - Math.sin(ang) * 8); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.save(); ctx.translate(tx, ty); ctx.rotate(ang); ctx.fillStyle = st === 'active' && pose === 'swing' ? '#ffffff' : '#8a8a92';
+    ctx.beginPath(); ctx.moveTo(-2, -7); ctx.lineTo(14, -6); ctx.quadraticCurveTo(20, 0, 14, 6); ctx.lineTo(-2, 7); ctx.closePath(); ctx.fill(); ctx.restore();   // spade
+    ctx.restore();
+  },
+};
+
+// ═════════════════════════════════════════════════
 // THORNWING — Darkwood. A giant bramble-winged moth that never lands.
 //   Swoop: climbs, then dives across the grove in an arc (get under it or dash through).
 //   Thorn volley: a fan of thorns raining down (slash them or keep moving).
@@ -560,5 +674,5 @@ const devourer = {
   },
 };
 
-export const BOSSES = { roadwarden, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
+export const BOSSES = { roadwarden, hollowstag, gravekeeper, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
 for (const b of Object.values(BOSSES)) for (const [k, a] of Object.entries(b.attacks)) a.name = k;

@@ -172,6 +172,7 @@ export const MAPS = {
     portals: [
       { id: 'west', x: 40, y: 580, to: 'road1', at: 'forest', label: 'Crossroads' },
       { id: 'east', x: 2360, y: 580, to: 'wood2', at: 'west', label: 'Hollow Grove' },
+      { id: 'canopy', x: 1200, y: 300, to: 'wood3', at: 'west', label: 'Canopy Walk' },
     ],
     waystone: { id: 'darkwood', x: 240, y: 580, name: 'Darkwood Edge' },
     spawns: [
@@ -192,6 +193,21 @@ export const MAPS = {
     chests: [{ id: 'hollow_chest', x: 1065, y: 230, gear: ['head', 'thorn_circlet'], gold: 150 }],   // inside the trunk: Wall Jump up
   },
 
+  wood3: {
+    name: 'Canopy Walk', region: 'wood', theme: 'forest', w: 2400, h: 900, floor: 860, lvl: 8, foe: 1.15,
+    ground: [[0, 860, 2400, 40], [0, 300, 320, 20],                                         // forest floor; the branch you arrive on
+      [880, 520, 30, 290], [980, 520, 30, 290], [880, 500, 130, 20],                         // a hollow between two trunks (Wall Jump)
+      [1700, 560, 700, 300]],                                                                // the stag's mossy rise
+    plats: [[420, 340, 110], [620, 380, 110], [820, 330, 100], [1020, 400, 110], [1220, 450, 110], [1420, 500, 110], [1600, 540, 90],   // branches east
+      [150, 760, 100], [300, 660, 100], [150, 560, 100], [300, 460, 100], [150, 380, 100],   // a way back up from the floor
+      [910, 560, 70]],                                                                       // the nook at the top of the hollow
+    portals: [{ id: 'west', x: 60, y: 300, to: 'wood1', at: 'canopy', label: 'Whispering Trees' }],
+    spawns: [{ t: 'bat', x: 700, y: 280 }, { t: 'bat', x: 1300, y: 380 }, { t: 'ghost', x: 1100, y: 340 }, { t: 'skeleton', x: 1300, y: 860 },
+      { t: 'skeleton', x: 600, y: 860 }, { t: 'gargoyle', x: 1500, y: 360 }],
+    boss: { t: 'hollowstag', x: 2150, y: 560, hp: 650, name: 'THE HOLLOW STAG', flag: 'hollow_stag', drop: ['head', 'stag_crown'], mini: true },
+    chests: [{ id: 'hollow_nook', x: 945, y: 560, gold: 240 }, { id: 'floor_cache', x: 2000, y: 860, gold: 90 }],
+  },
+
   // ── Catacombs: down from the Old Bridge ravine
   crypt1: {
     name: 'Ossuary', region: 'crypt', theme: 'crypt', w: 2400, h: 620, floor: 580, lvl: 8, foe: 1.2,
@@ -200,6 +216,7 @@ export const MAPS = {
     portals: [
       { id: 'west', x: 40, y: 580, to: 'road2', at: 'crypt', label: 'Old Bridge' },
       { id: 'east', x: 2360, y: 580, to: 'crypt2', at: 'west', label: 'Bone Pit' },
+      { id: 'chapel', x: 1950, y: 580, to: 'crypt3', at: 'west', label: 'Sunken Chapel' },
     ],
     waystone: { id: 'catacombs', x: 200, y: 580, name: 'Ossuary Gate' },
     spawns: [
@@ -219,6 +236,21 @@ export const MAPS = {
     spawns: [{ t: 'skeleton', x: 480, y: 440 }, { t: 'ghost', x: 600, y: 520 }, { t: 'necromancer', x: 480, y: 600 }, { t: 'bat', x: 800, y: 400 }],
     boss: { t: 'colossus', x: 600, y: 960, hp: 1100, name: 'BONE COLOSSUS', flag: 'bone_colossus', drop: ['cloak', 'grave_mantle'] },
     chests: [{ id: 'shaft_chest', x: 1130, y: 250, gold: 300 }],                                  // top of the bone shaft: Wall Jump up
+  },
+
+  crypt3: {
+    name: 'Sunken Chapel', region: 'crypt', theme: 'crypt', w: 2000, h: 620, floor: 580, lvl: 10, foe: 1.25,
+    ground: [[0, 580, 2000, 40], [0, 0, 2000, 110],                                         // floor and vault
+      [1100, 360, 140, 30],                                                                  // the choir loft, a balcony 220 up (Ledge Grab)
+      [1100, 390, 24, 130],                                                                  // a stone pillar hangs under its edge (walk under it)
+      [1880, 450, 120, 20]],                                                                 // roof of the ossuary niche
+    breakables: [{ id: 'niche_seal', x: 1880, y: 470, w: 24, h: 110, dash: true }],        // rune stone (Breaker Dash)
+    plats: [[300, 480, 110], [520, 420, 110]],
+    bogs: [[650, 580, 380]],                                                                 // flooded nave
+    portals: [{ id: 'west', x: 40, y: 580, to: 'crypt1', at: 'chapel', label: 'Ossuary' }],
+    spawns: [{ t: 'skeleton', x: 400, y: 580 }, { t: 'ghost', x: 700, y: 440 }, { t: 'necromancer', x: 900, y: 580 }],
+    boss: { t: 'gravekeeper', x: 1500, y: 580, hp: 800, name: 'THE GRAVE KEEPER', flag: 'grave_keeper', drop: ['cloak', 'keeper_coat'], mini: true },
+    chests: [{ id: 'loft_chest', x: 1170, y: 360, gold: 260 }, { id: 'niche_chest', x: 1950, y: 580, gold: 120, gear: ['hands', 'gravedigger_gloves'] }],
   },
 
   // ── Cursed Swamp: below the Catacombs. Its boss teaches the Breaker Dash.
