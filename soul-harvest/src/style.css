@@ -411,3 +411,6 @@
 .ms-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 12.5px; color: #f0e4ff; } .ms-head span { font-size: 10.5px; color: #9a88b0; }
 .ms-u { display: flex; gap: 8px; align-items: baseline; font-size: 11.5px; color: #8a7aa0; } .ms-u.got { color: #d8c8e8; }
 .ms-ulv { flex: 0 0 22px; text-align: center; font-size: 10.5px; color: #e8c870; border: 1px solid #4a3a5a; border-radius: 3px; } .ms-u.got .ms-ulv { border-color: #e8c870; }
+
+.cc-fit { margin: 0; font-size: 10.5px; color: #9a88b0; } .cc-fit b { color: #d8c8e8; font-weight: 400; }
+.ap-cls { margin: 0 0 6px; font-size: 11.5px; color: #b8a8c8; } .ap-cls b { color: #e8c870; font-weight: 400; }

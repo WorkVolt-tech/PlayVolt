@@ -68,7 +68,7 @@ export function meleeDamage(base, e, type) {
 }
 export function summary(type) {
   return {
-    phys: Math.round((physMult(type) - 1) * 100), pen: Math.round(armorPen() * 100), crit: Math.round(critChance() * 1000) / 10, critX: Math.round(critMult() * 100) / 100,
+    phys: Math.round((physMult(type) - 1) * 100), byAttr: Object.fromEntries(ATTRS.map(k => [k, Math.round(pts(k) * 2 * ((SCALING[type] || SCALING.sword)[k] || 0))])), pen: Math.round(armorPen() * 100), crit: Math.round(critChance() * 1000) / 10, critX: Math.round(critMult() * 100) / 100,
     spell: spellBonus(), mp: mpBonus(), loot: Math.round((lootMult() - 1) * 100), treasure: Math.round(treasureChance() * 1000) / 10,
     total: Object.fromEntries(ATTRS.map(k => [k, totalAttr(k)])), gearCrit: Math.round(gearCrit() * 1000) / 10,
     hp: hpBonus(), def: Math.round(defense() * 100), armor: armorDef(), poise: Math.round(poise() * 100), scaling: scalingText(type),

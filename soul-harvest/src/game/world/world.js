@@ -1,6 +1,6 @@
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
 import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
-import { CLASSES, NODE, SP_PER_LEVEL, applyTree, bindTree, branchPts, canLearn, chooseClass, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
+import { CLASSES, NODE, SP_PER_LEVEL, applyTree, bindTree, branchPts, canLearn, chooseClass, classFit, classSkillScale, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
 import { MASTERY, applyMastery, bindMastery, gainMastery, levelOf, resetMasteryFx, unlocks } from '../combat/mastery.js';
 import { wshots } from '../combat/ranged.js';
 import { POTION_MAX, addFx, rankOf } from '../combat/skills.js';
@@ -711,7 +711,7 @@ export function treeInfo() {
     now: (p.tree[n.id] || 0) ? n.desc(p.tree[n.id]) : '', next: (p.tree[n.id] || 0) < n.max ? n.desc((p.tree[n.id] || 0) + 1) : '', why: canLearn(n.id),
     mp: n.mp || 0, cd: n.cd || 0, scale: n.scale ? scaleText(n.scale) : '', dmg: n.base ? skillDmg(n.id, Math.max(1, p.tree[n.id] || 0)) : 0 });
   return { cls: p.cls, sp: p.sp, level: player.level, gold: p.gold, respec: respecCost(), spent: spentPts(),
-    classes: Object.entries(CLASSES).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, attrs: c.attrs, blurb: c.blurb,
+    classes: Object.entries(CLASSES).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, attrs: c.attrs, blurb: c.blurb, fit: classFit(id),
       branches: c.branches.map(b => ({ id: b.id, name: b.name, role: b.role, pts: branchPts(b.id), nodes: b.nodes.map(node) })) })) };
 }
 export function pickClass(cid) { if (world.prog.cls) return false; const ok = chooseClass(cid); if (ok) { markAP(); if (S.reapplyKit) S.reapplyKit(); save(); } return ok; }
@@ -731,7 +731,7 @@ export function resetTree(newCls) {
   player.maxHp = levelHp(); player.hp = Math.min(player.hp, player.maxHp); player.maxMp = levelMp(); player.mp = Math.min(player.mp, player.maxMp); updateHP(); updateMP(); updateSkillBar();
   save(); return true;
 }
-export function attrInfo() { const p = world.prog; return { attrs: { ...p.attrs }, ap: p.ap, level: player.level, resetCost: respecCost(), gold: p.gold, ...summary(S.ATK.type) }; }
+export function attrInfo() { const p = world.prog; return { cls: p.cls ? { name: CLASSES[p.cls].name, attrs: CLASSES[p.cls].attrs, fit: classFit(p.cls), skill: classSkillScale(p.cls) } : null, attrs: { ...p.attrs }, ap: p.ap, level: player.level, resetCost: respecCost(), gold: p.gold, ...summary(S.ATK.type) }; }
 const respecCost = () => 40 * player.level;
 export function spendAP(k, n = 1) {
   const p = world.prog; n = Math.min(n, p.ap); if (!ATTRS.includes(k) || n <= 0) return false;

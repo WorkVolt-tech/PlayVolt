@@ -1,5 +1,5 @@
 // Classes and skill trees (Diablo style). Pick one of three classes; each has three branches. A branch holds an
-import { ATTR_INFO, BASE_ATTR, TOUGH, armorPen, critChance, critMult, totalAttr } from './attrs.js';
+import { ATTR_INFO, BASE_ATTR, SCALING, TOUGH, armorPen, critChance, critMult, totalAttr } from './attrs.js';
 import { addFx, burst, missile } from './skills.js';
 import { S, ctx, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, worldToScreen } from '../core/util.js';
@@ -27,7 +27,7 @@ const X = (id, name, o) => ({ id, name, kind: 'spec', max: 1, need: 10, ...o });
 
 export const CLASSES = {
   gravewarden: {
-    name: 'Gravewarden', icon: '⚒️', col: '#d85a3a', attrs: 'STR · VIT',
+    name: 'Gravewarden', icon: '⚒️', col: '#d85a3a', attrs: 'STR · VIT', keys: ['str', 'vit'],
     blurb: 'A heavy front-liner who hits like a falling tomb and refuses to fall.',
     branches: [
       { id: 'ruin', name: 'Ruin', role: 'Devastating attacks', nodes: [
@@ -54,13 +54,13 @@ export const CLASSES = {
     ],
   },
   duskrunner: {
-    name: 'Duskrunner', icon: '🗡️', col: '#8a6aff', attrs: 'DEX · LUK',
+    name: 'Duskrunner', icon: '🗡️', col: '#8a6aff', attrs: 'DEX · LUK', keys: ['dex', 'luk'],
     blurb: 'Quick, precise and hard to pin down — wins with crits, poison and footwork.',
     branches: [
       { id: 'deadeye', name: 'Deadeye', role: 'Precision', nodes: [
         A('deadeye', 'Deadeye', '🎯', { mp: 16, cd: 9000, desc: r => `Your next ${3 + Math.floor(r / 2)} attacks are critical hits (within 8 s). Crit damage +${5 * r}% while it lasts.` }),
         P('keen', 'Keen Eye', { need: 0, stats: r => ({ crit: 1.5 * r }), desc: r => `+${1.5 * r}% critical chance.` }),
-        P('lethal', 'Lethal Precision', { need: 3, stats: r => ({ critDmg: 6 * r }), desc: r => `+${6 * r}% critical damage.` }),
+        P('lethal', 'Lethal Precision', { need: 3, stats: r => ({ critDmg: 6 * r, attr: { luk: r } }), desc: r => `+${6 * r}% critical damage and +${r} LUK.` }),
         E('focus', "Hunter's Focus", { req: 'deadeye', desc: r => `Deadeye also gives +${[20, 35, 50][r - 1] || 20}% attack speed while it lasts.` }),
         X('killshot', 'Killshot', { desc: () => 'Critical hits have a 15% chance to deal double their damage again.' }),
       ] },
@@ -81,7 +81,7 @@ export const CLASSES = {
     ],
   },
   soulweaver: {
-    name: 'Soulweaver', icon: '🔮', col: '#4ac8ff', attrs: 'INT · LUK',
+    name: 'Soulweaver', icon: '🔮', col: '#4ac8ff', attrs: 'INT · LUK', keys: ['int', 'luk'],
     blurb: 'Bends the souls of the dead into fire, ice and restless spirits.',
     branches: [
       { id: 'pyre', name: 'Pyre', role: 'Burst damage', nodes: [
@@ -112,6 +112,24 @@ export const NODE = {};
 for (const [cid, c] of Object.entries(CLASSES)) for (const b of c.branches) for (const n of b.nodes) NODE[n.id] = { ...n, cls: cid, branch: b.id };
 
 export const SP_PER_LEVEL = 1;
+// which weapons share the class's attributes (any class can use any weapon — these just get the most from your points)
+const WNAME = { sword: 'Sword', greatsword: 'Greatsword', scythe: 'Scythe', daggers: 'Daggers', spear: 'Spear', axe: 'Axe', gauntlets: 'Gauntlets', whip: 'Whip', bow: 'Bow', crossbow: 'Crossbow',
+  glock: 'Glock', revolver: 'Revolver', machinegun: 'Machine gun', rifle: 'Assault rifle', bazooka: 'Bazooka', staff: 'Staff', wand: 'Wand' };
+export function classFit(cid) {
+  const k = CLASSES[cid] && CLASSES[cid].keys; if (!k) return null;
+  const best = [], good = [];
+  for (const [t, s] of Object.entries(SCALING)) {
+    const [p, q] = ATTRS_ORDER.filter(a => s[a]).sort((a, b) => s[b] - s[a]);
+    if (k.includes(p) && k.includes(q)) best.push(WNAME[t]); else if (k.includes(p)) good.push(WNAME[t]);
+  }
+  return { keys: k, best, good };
+}
+const ATTRS_ORDER = ['str', 'dex', 'int', 'luk', 'vit'];
+// how much each attribute currently adds to this class's damaging skills (+%, by its weight in them)
+export function classSkillScale(cid) {
+  const w = {}; for (const b of CLASSES[cid].branches) for (const n of b.nodes) if (n.scale) for (const k in n.scale) w[k] = Math.max(w[k] || 0, n.scale[k]);
+  return Object.fromEntries(ATTRS_ORDER.map(k => [k, Math.round(pts(k) * 2 * (w[k] || 0))]));
+}
 
 // ── state (lives in world.prog: cls, tree {id: rank}, sp) ──
 let prog = null;
@@ -120,12 +138,16 @@ const treeRank = id => (prog && prog.tree && prog.tree[id]) || 0;
 export const hasSpec = id => treeRank(id) > 0;
 export const branchPts = bid => Object.entries((prog && prog.tree) || {}).reduce((n, [id, r]) => n + (NODE[id] && NODE[id].branch === bid ? r : 0), 0);
 
-// ── damage: base × rank × attribute scaling (2% per point above base, primary 1.0 / secondary 0.5) ──
+// ── damage: base × rank × attribute scaling (2% per point above base, primary 1.0 / secondary 0.5), then gear:
+//   physical skills (Slam, Rend, Fan, Shade Dash…) also scale with your weapon's quality (its damage multiplier) and
+//   +% physical damage; spells (Comet, Prison, Spirits) gain soul power from gear and +% skill damage.
+// So a Gravewarden wants STR/VIT *and* a strong weapon; a Soulweaver wants INT/LUK *and* soul-power gear.
 export function attrScale(scale) { let m = 1; for (const k in scale) m += pts(k) * .02 * scale[k]; return m; }
 export function skillDmg(id, r = treeRank(id)) {
   const n = NODE[id]; if (!n || !n.base) return 0;
   let d = (n.base + n.per * (Math.max(1, r) - 1)) * attrScale(n.scale);
-  d *= 1 + (n.spell ? (ks().spellPct || 0) : (ks().dmgPct || 0)) / 100;
+  if (n.spell) d = (d + ((ks().spell || 0) * .6)) * (1 + (ks().spellPct || 0) / 100);
+  else d *= ((ks().dmgMult || 1)) * (1 + (ks().dmgPct || 0) / 100);
   return Math.round(d);
 }
 function dmgTxt(id, r) { return String(skillDmg(id, r)); }
@@ -142,7 +164,7 @@ export function skillHit(e, dmg, id, col = '#ffd080', opts = {}) {
   if (hasSpec('tide') && player.hp < player.maxHp * .5) d *= 1.2;
   if (e.frozen > 0 && ks().frozenPct) d *= 1 + ks().frozenPct / 100;
   const crit = Math.random() < critChance();
-  if (crit) d *= critMult();
+  if (crit) d = killshot(d * critMult());                                   // Killshot works on skills too
   d = Math.max(1, Math.round(d));
   e.hit(d); e.hitFlash = Math.max(e.hitFlash, 90);
   floatTxt(e.wx, e.y - 30, '-' + d, crit ? '#ffffff' : col); if (crit) floatTxt(e.wx, e.y - 44, 'CRIT!', '#fff0a0');
