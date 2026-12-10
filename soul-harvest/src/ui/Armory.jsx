@@ -188,9 +188,9 @@ function StatsTab({ host }) {
   const spend = (k, n) => { if (w.spendAP(k, n)) bump(x => x + 1); };
   const line = {
     str: `+${info.phys}% physical damage with this weapon · ${info.pen}% armor penetration`,
-    dex: `${info.crit}% critical chance (crits deal 1.6×)`,
+    dex: `${info.crit}% critical chance`,
     int: `+${info.spell} soul power · +${info.mp} max mana`,
-    luk: `+${info.loot}% souls, potions & gold · ${info.treasure}% treasure pouches`,
+    luk: `crits deal ${info.critX}× · +${info.loot}% souls, potions & gold · ${info.treasure}% treasure pouches`,
     vit: `+${info.hp} max health · ${info.def}% less damage taken`,
   };
   return (
