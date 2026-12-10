@@ -2,11 +2,12 @@
 import { damageTaken, poise } from '../combat/attrs.js';
 import { bbox, sweep } from '../combat/blade.js';
 import { dizzy } from '../combat/clash.js';
-import { RANGED_IDLE, autoFire, canFire, fireShots } from '../combat/ranged.js';
+import { autoFire, canFire, fireShots } from '../combat/ranged.js';
 import { held, taps } from '../core/input.js';
 import { GROUND, MAP_H, S, WORLD_W, ctx, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, updateCam, worldToScreen } from '../core/util.js';
 import { game } from '../game.js';
+import { restAngle } from '../gear.js';
 import { ARM, FAR_ARM, FAR_SHOULDER, LIFT, OFF_DAGGER, SHOULDER, drawHero } from '../hero.js';
 import { dashCDMult, gearAttackSpeed, guardHit, onDodge } from '../loot/effects.js';
 import { levelUpBanner, showMsg, updateHP, updateMP, updatePotions, updateSkillCD, updateXP } from '../ui/hud.js';
@@ -41,7 +42,8 @@ export const player = {
       this.hang = null; this.climb = null; this.grabCD = 400;
       const s = this.x === fromX ? -this.dir : Math.sign(this.x - fromX), po = poise();
       this.vx = s * 5.5 * (1 - po); this.vy = Math.min(this.vy, -3.5 * (1 - po)); if (po < .5) this.onGround = false;   // poise: knocked back less
-      const tank = po >= .3 && d < this.maxHp * .2;                     // with enough poise a light hit doesn't break your swing
+      const armored = S.ATK.trait.armor && this.atk && !this.atk.def.shot && this.atk.t < this.atk.def.a1 && d < this.maxHp * .35;   // greatsword: the swing keeps going
+      const tank = armored || (po >= .3 && d < this.maxHp * .2);        // with enough poise a light hit doesn't break your swing
       if (!tank) { this.atk = null; this.atkBox = null; this.plunging = false; } else floatTxt(this.x, this.y - 52, 'POISE', '#c8d8e8');
       this.squash = .5 * (1 - po);
       S.hitStop = Math.max(S.hitStop, 60); shake.t = Math.max(shake.t, 6);
@@ -221,7 +223,7 @@ export const player = {
           for (const b of this.blades()) a.prev[b.key] = b.pose;
           const bb = bbox(pts);
           this.atkBox = { pts, wx: (bb.x0 + bb.x1) / 2, y: (bb.y0 + bb.y1) / 2, w: bb.x1 - bb.x0, h: bb.y1 - bb.y0,
-                          dmg: d.dmg, kb: d.kb, stop: d.stop, shake: d.shake, heavy: d.heavy, pogo: d.pogo, pull: d.pull, hit: a.hit };
+                          dmg: d.dmg, kb: d.kb, stop: d.stop, shake: d.shake, heavy: d.heavy, pogo: d.pogo, pull: d.pull, stun: d.stun, launch: d.launch, hit: a.hit };
         } else this.atkBox = null;
         if (a.t >= d.dur) { this.atk = null; this.atkBox = null; }
         else if (this.buffer > 0 && a.t >= d.a1 + 25 && !d.fires) this.startAttack(down);
@@ -356,8 +358,9 @@ export const player = {
     const upY = (this.crouchAmt || 0) * 11.5 - LIFT;
     const w = S.kit.gear.weapon;
     if (!d.off) {
-      const scythe = w.type === 'scythe', len = d.blade;
-      const shape = { dir, arm: ARM, r0: scythe ? len * .55 : 3, r1: len + 2, hook: scythe ? 24 : 0 };
+      const t = w.type, len = d.blade;
+      const r0 = t === 'scythe' ? len * .55 : t === 'spear' ? len * .45 : t === 'axe' ? len * .5 : t === 'whip' ? len * .3 : t === 'gauntlets' ? 0 : 3;
+      const shape = { dir, arm: ARM, r0, r1: len + (t === 'axe' ? 5 : 2), hook: t === 'scythe' ? 24 : t === 'axe' ? 10 : 0 };
       const at = t => ({ x: this.x + dir * SHOULDER.x, y: this.y + upY + SHOULDER.y, a: this.moveAngle(d, t), ext: this.moveExt(d, t) });
       out.push({ key: 'main', shape, at, pose: at(Math.min(a.t, d.a1)) });
     }
@@ -386,11 +389,8 @@ export const player = {
     if (this.dashing) return 2.75;
     if (this.crouching) return .45 + Math.sin(this.animT * .05) * .04;
     if (!this.onGround) return this.vy < 0 ? -1.0 : .4;
-    const rg = RANGED_IDLE[S.kit.gear.weapon.type];
-    if (rg) return (Math.abs(this.vx) > .8 ? rg.run : rg.idle) + Math.sin(Math.abs(this.vx) > .8 ? this.runPhase : this.animT * .05) * .06;
-    const pole = S.kit.gear.weapon.type === 'scythe';
-    if (Math.abs(this.vx) > .8) return (pole ? 2.75 : 2.35) + Math.sin(this.runPhase) * .15;
-    return (pole ? -1.25 : 1.25) + Math.sin(this.animT * .05) * .05;
+    const moving = Math.abs(this.vx) > .8;
+    return restAngle(S.kit.gear.weapon.type, moving, moving ? this.runPhase : this.animT * .05);
   },
 
   draw() {

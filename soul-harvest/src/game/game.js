@@ -182,6 +182,8 @@ export const game = {
           onWeaponHit(e, dmg, roll.crit);                                 // elements, life steal, special effects
           if (back) floatTxt(e.wx, e.y - 46, 'BACKSTAB', '#ff88cc');
           if (ab.pull && !e.isBoss) knock(e, -side, ab.kb * .7); else knock(e, side, ab.kb);
+          if (ab.stun && !e.isBoss) { e.stun = Math.max(e.stun, ab.stun); floatTxt(e.wx, e.y - 58, 'STUN', '#c89aff'); }        // whip: crowd control
+          if (ab.launch && !e.isBoss && !e.type.armor && !e.type.flying) e.vy = -7.5;                                      // uppercut
           landed = true;
           addPart(e.wx - player.dir * 6, e.y, '#ffffff', 5, 7); addPart(e.wx, e.y, ab.heavy ? '#ff8833' : '#ffcc66', ab.heavy ? 10 : 5, 6);
         }

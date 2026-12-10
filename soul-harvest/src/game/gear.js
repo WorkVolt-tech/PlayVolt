@@ -34,6 +34,11 @@ export const ITEMS = {
     { id: 'mirror_blade', name: 'Mirror Blade', type: 'sword', blade: '#e0f4ff', guard: '#8ab8d8', glow: '#bfe6ff', trail: ['#bfe6ff', '#ffffff'], stats: { dmgMult: 1.35, spell: 8 } },
     { id: 'moonsilver_scythe', name: 'Moonsilver Scythe', type: 'scythe', blade: '#d8e4f4', guard: '#2a2a3a', glow: '#bfd8ff', trail: ['#bfd8ff', '#ffffff'], stats: { dmgMult: 1.3 } },
     { id: 'twin_daggers', name: 'Twin Daggers', type: 'daggers', blade: '#cfd6e0', guard: '#6a3a6a', trail: ['#cc88ff', '#f6eaff'], stats: { dmgMult: 1, speed: .08 } },
+    { id: 'iron_greatsword', name: 'Iron Greatsword', type: 'greatsword', blade: '#c8ccd4', guard: '#5a4a2a', trail: ['#ffb060', '#fff4e0'], stats: { dmgMult: 1 } },
+    { id: 'hunter_spear', name: 'Hunter Spear', type: 'spear', blade: '#d0d4dc', guard: '#6a4a2a', trail: ['#e8e0c8', '#ffffff'], stats: { dmgMult: 1 } },
+    { id: 'woodcutter_axe', name: 'Woodcutter Axe', type: 'axe', blade: '#b8bcc4', guard: '#5a3a1e', trail: ['#ff9a5a', '#fff0e0'], stats: { dmgMult: 1 } },
+    { id: 'brawler_gauntlets', name: 'Brawler Gauntlets', type: 'gauntlets', blade: '#9aa0a8', guard: '#4a3a2a', trail: ['#ffd27a', '#fffaf0'], stats: { dmgMult: 1 } },
+    { id: 'thorn_whip', name: 'Thorn Whip', type: 'whip', blade: '#6a3a2a', guard: '#3a2014', trail: ['#c89aff', '#f6eaff'], stats: { dmgMult: 1 } },
     { id: 'hunter_bow', name: "Hunter's Bow", type: 'bow', blade: '#8a5a2a', guard: '#3a2414', trail: ['#e8d0a0', '#fff6e0'], stats: { dmgMult: 1 } },
     { id: 'iron_crossbow', name: 'Iron Crossbow', type: 'crossbow', blade: '#7a7e88', guard: '#5a3a1e', trail: ['#dfe8f0', '#ffffff'], stats: { dmgMult: 1 } },
     { id: 'gnarled_staff', name: 'Gnarled Staff', type: 'staff', blade: '#5a3a22', guard: '#8a7a5a', glow: '#b48aff', trail: ['#b48aff', '#f0e4ff'], stats: { dmgMult: 1, spell: 5 } },
@@ -104,6 +109,16 @@ export const DEFAULT_LOADOUT = {
   look: { body: 'male', skin: '#c09070', hairStyle: 'short', hairColor: '#1a120e', eyes: '#ff3333' },
   gear: { weapon: 'knight_sword', head: 'wanderer_hood', chest: 'leather_tunic', cloak: 'tattered_cape', hands: 'cloth_wraps', feet: 'old_boots' },
 };
+
+// how each weapon is carried when not attacking: length drawn, and its angle standing / running
+export const REST = {
+  sword: { len: 32, idle: 1.25, run: 2.35 }, scythe: { len: 40, idle: -1.25, run: 2.75 }, daggers: { len: 20, idle: 1.25, run: 2.35 },
+  greatsword: { len: 50, idle: -2.35, run: -2.5 }, spear: { len: 54, idle: -1.3, run: 2.8 }, axe: { len: 34, idle: 1.3, run: 2.3 },
+  gauntlets: { len: 6, idle: 1.2, run: 1.5 }, whip: { len: 22, idle: 1.45, run: 1.6 },
+  bow: { len: 22, idle: 1.05, run: 1.3 }, crossbow: { len: 20, idle: .55, run: .7 }, staff: { len: 40, idle: -1.3, run: -1.1 }, wand: { len: 16, idle: 1.15, run: 2.3 },
+  glock: { len: 12, idle: 1.2, run: 1.3 }, revolver: { len: 14, idle: 1.2, run: 1.3 }, machinegun: { len: 24, idle: .5, run: .6 }, rifle: { len: 26, idle: .45, run: .55 }, bazooka: { len: 26, idle: -.15, run: -.1 },
+};
+export const restAngle = (type, moving, phase) => { const r = REST[type] || REST.sword; return moving ? r.run + Math.sin(phase) * (r.run > 2 ? .15 : .06) : r.idle + Math.sin(phase) * .05; };
 
 export function item(slot, id) {
   return ITEMS[slot].find(i => i.id === id) || ITEMS[slot][0];

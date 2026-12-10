@@ -12,6 +12,12 @@ import { RANGED, RANGED_IDLE } from '../combat/ranged.js';
 //   Daggers — fast 4-hit flurry of stabs and cuts with both hands; hits on an enemy's back are backstabs (+75%),
 //             and a jump can cancel any dagger attack.
 
+//   Greatsword — slow, huge sweeps that can't be interrupted while the blade is moving; the finisher flattens a crowd.
+//   Spear      — long thrusts that hit from far away, then a wide sweep.
+//   Axe        — heavy chops that ignore 25% of a foe's armor.
+//   Gauntlets  — a fast 5-punch combo with both fists ending in an uppercut that launches foes.
+//   Whip       — the longest reach; lashes stun foes and the crack drags them toward you.
+
 export const MOVESETS = {
   sword: {
     trait: { clashPow: 1.35 },
@@ -39,6 +45,68 @@ export const MOVESETS = {
     air:    { id: 'air', dur: 420, a0: 60, a1: 310, dmg: 26, lunge: 0, from: -1.57, to: 4.71, kb: 6, stop: 50, shake: 3, blade: 46, pogo: true },
     up:     { id: 'up', dur: 420, a0: 150, a1: 270, dmg: 30, lunge: 0, from: 1.2, to: -3.3, kb: 4, stop: 60, shake: 4, blade: 46 },       // big upward reap
     plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 46, from: 1.57, to: 1.57 },
+  },
+  greatsword: {
+    trait: { clashPow: 1.6, armor: true },
+    combo: [
+      { id: 'G1', dur: 520, a0: 210, a1: 320, dmg: 38, lunge: 5, from: -2.4, to: 1.4, kb: 9, stop: 80, shake: 6, blade: 54 },
+      { id: 'G2', dur: 560, a0: 230, a1: 340, dmg: 42, lunge: 5, from: 1.5, to: -2.3, kb: 10, stop: 85, shake: 6, blade: 54 },
+      { id: 'G3', dur: 780, a0: 330, a1: 450, dmg: 80, lunge: 10, from: -2.9, to: 1.65, kb: 14, stop: 130, shake: 12, blade: 58, heavy: true },
+    ],
+    crouch: { id: 'crouch', dur: 520, a0: 200, a1: 300, dmg: 34, lunge: 2, from: -.4, to: 1.3, kb: 8, stop: 70, shake: 5, blade: 54 },
+    air:    { id: 'air', dur: 560, a0: 120, a1: 380, dmg: 36, lunge: 0, from: -2.6, to: 2.6, kb: 8, stop: 70, shake: 5, blade: 52, pogo: true },
+    up:     { id: 'up', dur: 540, a0: 220, a1: 330, dmg: 38, lunge: 1, from: .9, to: -2.9, kb: 6, stop: 75, shake: 6, blade: 54 },
+    plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 54, from: 1.57, to: 1.57 },
+  },
+  spear: {
+    trait: { clashPow: 1.1 },
+    combo: [
+      { id: 'P1', dur: 300, a0: 90, a1: 160, dmg: 18, lunge: 5, from: .05, to: 0, thrust: 22, kb: 4, stop: 45, shake: 2, blade: 56 },
+      { id: 'P2', dur: 300, a0: 90, a1: 160, dmg: 18, lunge: 5, from: -.12, to: -.06, thrust: 22, kb: 4, stop: 45, shake: 2, blade: 56 },
+      { id: 'P3', dur: 480, a0: 180, a1: 290, dmg: 34, lunge: 7, from: -1.8, to: 1.0, kb: 10, stop: 90, shake: 7, blade: 58, heavy: true },
+    ],
+    crouch: { id: 'crouch', dur: 300, a0: 90, a1: 160, dmg: 17, lunge: 2, from: .38, to: .32, thrust: 20, kb: 4, stop: 40, shake: 2, blade: 56 },
+    air:    { id: 'air', dur: 330, a0: 80, a1: 170, dmg: 18, lunge: 0, from: .95, to: .9, thrust: 18, kb: 4, stop: 40, shake: 2, blade: 54, pogo: true },
+    up:     { id: 'up', dur: 320, a0: 90, a1: 160, dmg: 18, lunge: 0, from: -1.45, to: -1.5, thrust: 18, kb: 3, stop: 40, shake: 2, blade: 54 },
+    plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 54, from: 1.57, to: 1.57 },
+  },
+  axe: {
+    trait: { clashPow: 1.3, pen: .25 },
+    combo: [
+      { id: 'A1', dur: 360, a0: 140, a1: 220, dmg: 28, lunge: 4.5, from: -2.2, to: 1.2, kb: 7, stop: 60, shake: 4, blade: 36 },
+      { id: 'A2', dur: 380, a0: 150, a1: 230, dmg: 30, lunge: 4.5, from: 1.3, to: -2.2, kb: 7, stop: 60, shake: 4, blade: 36 },
+      { id: 'A3', dur: 560, a0: 240, a1: 330, dmg: 56, lunge: 8, from: -2.8, to: 1.6, kb: 12, stop: 110, shake: 10, blade: 38, heavy: true },
+    ],
+    crouch: { id: 'crouch', dur: 360, a0: 130, a1: 210, dmg: 26, lunge: 1.5, from: -.6, to: 1.3, kb: 6, stop: 55, shake: 3, blade: 36 },
+    air:    { id: 'air', dur: 400, a0: 70, a1: 260, dmg: 28, lunge: 0, from: -2.7, to: 2.5, kb: 6, stop: 55, shake: 3, blade: 36, pogo: true },
+    up:     { id: 'up', dur: 380, a0: 140, a1: 220, dmg: 28, lunge: 1, from: .7, to: -2.8, kb: 5, stop: 60, shake: 4, blade: 36 },
+    plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 36, from: 1.57, to: 1.57 },
+  },
+  gauntlets: {
+    trait: { clashPow: .9, jumpCancel: true },
+    combo: [
+      { id: 'F1', dur: 150, a0: 35, a1: 80, dmg: 12, lunge: 3, from: .1, to: 0, thrust: 14, kb: 2, stop: 25, shake: 1, blade: 8 },
+      { id: 'F2', dur: 150, a0: 35, a1: 80, dmg: 12, lunge: 3, from: .15, to: .05, thrust: 14, kb: 2, stop: 25, shake: 1, blade: 9, off: true },
+      { id: 'F3', dur: 190, a0: 50, a1: 105, dmg: 15, lunge: 3, from: -1.1, to: .5, thrust: 5, kb: 3, stop: 30, shake: 2, blade: 8 },
+      { id: 'F4', dur: 190, a0: 50, a1: 105, dmg: 15, lunge: 3, from: -1.0, to: .6, thrust: 5, kb: 3, stop: 30, shake: 2, blade: 9, off: true },
+      { id: 'F5', dur: 360, a0: 120, a1: 200, dmg: 36, lunge: 5, from: 1.3, to: -1.6, thrust: 7, kb: 5, stop: 80, shake: 6, blade: 8, heavy: true, launch: true },
+    ],
+    crouch: { id: 'crouch', dur: 170, a0: 40, a1: 90, dmg: 12, lunge: 2, from: .7, to: .6, thrust: 10, kb: 2, stop: 25, shake: 1, blade: 8 },
+    air:    { id: 'air', dur: 240, a0: 50, a1: 140, dmg: 16, lunge: 0, from: .6, to: .9, thrust: 8, kb: 3, stop: 30, shake: 2, blade: 8, pogo: true, both: true },
+    up:     { id: 'up', dur: 260, a0: 80, a1: 150, dmg: 20, lunge: 0, from: 1.0, to: -1.55, thrust: 6, kb: 3, stop: 40, shake: 3, blade: 8, launch: true },
+    plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 8, from: 1.57, to: 1.57 },
+  },
+  whip: {
+    trait: { clashPow: .5 },
+    combo: [
+      { id: 'W1', dur: 380, a0: 150, a1: 230, dmg: 18, lunge: 1, from: -1.6, to: .3, kb: 3, stop: 40, shake: 2, blade: 82, stun: 550 },
+      { id: 'W2', dur: 380, a0: 150, a1: 230, dmg: 18, lunge: 1, from: .9, to: -.6, kb: 3, stop: 40, shake: 2, blade: 82, stun: 550 },
+      { id: 'W3', dur: 520, a0: 210, a1: 300, dmg: 34, lunge: 2, from: -2.4, to: .1, kb: 6, stop: 80, shake: 5, blade: 92, heavy: true, stun: 900, pull: true },
+    ],
+    crouch: { id: 'crouch', dur: 380, a0: 150, a1: 230, dmg: 17, lunge: 0, from: .1, to: .45, kb: 3, stop: 40, shake: 2, blade: 82, stun: 550 },
+    air:    { id: 'air', dur: 440, a0: 80, a1: 320, dmg: 18, lunge: 0, from: -2.5, to: 2.5, kb: 3, stop: 40, shake: 2, blade: 70, pogo: true, stun: 450 },
+    up:     { id: 'up', dur: 400, a0: 150, a1: 240, dmg: 20, lunge: 0, from: .8, to: -2.6, kb: 3, stop: 40, shake: 2, blade: 82, stun: 550 },
+    plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 22, from: 1.57, to: 1.57 },
   },
   daggers: {
     trait: { clashPow: .8, backstab: 1.75, jumpCancel: true },

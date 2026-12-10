@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ACTIONS, DEFAULT_BINDS, keyLabel, rebind } from '../game/controls.js';
-import { ITEMS, SLOTS, SKIN_TONES, HAIR_COLORS, EYE_COLORS, HAIR_STYLES, BODIES, resolveLoadout, statText } from '../game/gear.js';
+import { ITEMS, SLOTS, SKIN_TONES, HAIR_COLORS, EYE_COLORS, HAIR_STYLES, BODIES, resolveLoadout, restAngle, statText } from '../game/gear.js';
 import { drawHero } from '../game/hero.js';
 import { ATTRS, ATTR_INFO, scalingText } from '../game/combat/attrs.js';
 
@@ -15,7 +15,7 @@ function HeroPreview({ loadout }) {
     const pose = {
       dir: 1, squash: 0, flip: 0, lean: 0, vx: 0, vy: 0, onGround: true, dashing: false, plunging: false,
       atk: null, runPhase: 0, animT: 0, wraith: false,
-      swordAngle() { return (kitRef.current.gear.weapon.type === 'scythe' ? -1.25 : 1.25) + Math.sin(this.animT * .05) * .05; },
+      swordAngle() { return restAngle(kitRef.current.gear.weapon.type, false, this.animT * .05); },
     };
     const frame = () => {
       t++; pose.animT = t;

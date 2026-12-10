@@ -58,7 +58,7 @@ export function damageTaken(d) {
 export function meleeDamage(base, e, type) {
   let d = base * physMult(type) * gearDamageMult(e) * (.85 + Math.random() * .3);   // weapons roll within their damage range
   const tough = e.isBoss ? TOUGH.boss : e.type.armor ? TOUGH.armored : 0;
-  d *= 1 - Math.max(0, tough - armorPen());
+  d *= 1 - Math.max(0, tough - armorPen() - (type === 'axe' ? .25 : 0));               // axes bite through armor
   const crit = Math.random() < critChance();
   if (crit) d *= critMult();
   return { dmg: Math.max(1, Math.round(d)), crit };

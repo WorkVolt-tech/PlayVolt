@@ -1,4 +1,5 @@
-import { RANGED_IDLE, drawRangedWeapon, isRanged } from './combat/ranged.js';
+import { drawRangedWeapon, isRanged } from './combat/ranged.js';
+import { REST } from './gear.js';
 // Soul Harvest — the hooded knight, drawn from his look + equipment.
 // Local space: facing right (+x forward, +y down), body center at (0,0), feet at y = 19.
 
@@ -323,6 +324,7 @@ function weapon(ctx, w, ang, len, live, heavy, pull = 0) {
   const hx = SHOULDER.x + c * ARM, hy = SHOULDER.y + s * ARM;
   if (isRanged(w.type)) { drawRangedWeapon(ctx, w, ang, hx, hy, pull, live); return { hx, hy }; }
   ctx.lineCap = 'round';
+  if (MELEE_DRAW[w.type]) { MELEE_DRAW[w.type](ctx, w, c, s, hx, hy, len, live, heavy); return { hx, hy }; }
   if (w.type === 'scythe') {
     // shaft runs through the hand, curved blade at the far end bending back
     ctx.strokeStyle = w.guard; ctx.lineWidth = 3;
@@ -447,7 +449,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const ang = p.swordAngle();
   const offAng = p.offAngle ? p.offAngle() : null, offExt = p.offExt ? p.offExt() : 0, ext = p.mainExt ? p.mainExt() : 0;
   const offLive = p.atk && p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1;
-  const len = p.atk ? p.atk.def.blade : (RANGED_IDLE[w.type] ? RANGED_IDLE[w.type].len : w.type === 'scythe' ? 40 : w.type === 'daggers' ? 20 : 32);
+  const len = p.atk ? p.atk.def.blade : (REST[w.type] || REST.sword).len;
   const upper = fn => { ctx.save(); ctx.translate(0, upY - LIFT); fn(); ctx.restore(); };
   const headSpace = fn => { ctx.save(); ctx.translate(.6, -14); ctx.scale(HEAD_S, HEAD_S); ctx.translate(-.6, 14); fn(); ctx.restore(); };
 
@@ -474,6 +476,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     const sh = [FAR_SHOULDER.x, FAR_SHOULDER.y], hand = [sh[0] + Math.cos(a) * FAR_ARM + offExt, sh[1] + Math.sin(a) * FAR_ARM + .5];
     const darkSleeve = W ? sleeve : shade(chest.body, .65);
     armTo(ctx, sh, hand, darkSleeve, W ? glove : shade(gear.hands.color, .7), 3.4);
+    if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive);
     if (w.type === 'daggers') {
       const oa = offAng !== null ? offAng : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
       ctx.strokeStyle = offAng !== null && offLive ? '#fff4e0' : w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * OFF_DAGGER, hand[1] + s * OFF_DAGGER); ctx.stroke();
@@ -528,3 +531,53 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   ctx.restore();
   ctx.restore();
 }
+
+// the new melee weapons, drawn along the swing angle from the hand
+function fist(ctx, w, x, y, live) {
+  ctx.fillStyle = live ? '#fff4e0' : w.blade; ctx.beginPath(); ctx.arc(x, y, 3.4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = w.guard; ctx.fillRect(x - 3.4, y + 1.2, 6.8, 1.6);
+  ctx.fillStyle = '#e8e8ec'; for (const k of [-1.6, 0, 1.6]) { ctx.beginPath(); ctx.arc(x + 2.6, y + k, .8, 0, Math.PI * 2); ctx.fill(); }
+}
+const MELEE_DRAW = {
+  greatsword(ctx, w, c, s, hx, hy, len, live, heavy) {
+    if (live) { ctx.save(); ctx.strokeStyle = '#ffaa44'; ctx.globalAlpha *= .3; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(hx + c * 6, hy + s * 6); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke(); ctx.restore(); }
+    ctx.fillStyle = live ? '#fff4e0' : w.blade;
+    const px = -s, py = c, W = 3.4;
+    ctx.beginPath(); ctx.moveTo(hx + c * 5 + px * W, hy + s * 5 + py * W); ctx.lineTo(hx + c * (len - 6) + px * W, hy + s * (len - 6) + py * W); ctx.lineTo(hx + c * len, hy + s * len);
+    ctx.lineTo(hx + c * (len - 6) - px * W, hy + s * (len - 6) - py * W); ctx.lineTo(hx + c * 5 - px * W, hy + s * 5 - py * W); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(hx + c * 7, hy + s * 7); ctx.lineTo(hx + c * (len - 7), hy + s * (len - 7)); ctx.stroke();
+    ctx.strokeStyle = w.guard; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(hx + c * 4 - px * 8, hy + s * 4 - py * 8); ctx.lineTo(hx + c * 4 + px * 8, hy + s * 4 + py * 8); ctx.stroke();
+    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - c * 7, hy - s * 7); ctx.lineTo(hx + c * 3, hy + s * 3); ctx.stroke();
+    if (heavy && live) { ctx.fillStyle = '#ffcc66'; ctx.beginPath(); ctx.arc(hx + c * len, hy + s * len, 2.5, 0, Math.PI * 2); ctx.fill(); }
+  },
+  spear(ctx, w, c, s, hx, hy, len, live) {
+    ctx.strokeStyle = w.guard; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(hx - c * 18, hy - s * 18); ctx.lineTo(hx + c * (len - 8), hy + s * (len - 8)); ctx.stroke();
+    const px = -s, py = c, tx = hx + c * len, ty = hy + s * len;
+    ctx.fillStyle = live ? '#fff4e0' : w.blade;
+    ctx.beginPath(); ctx.moveTo(tx + c * 3, ty + s * 3); ctx.lineTo(tx - c * 7 + px * 3.4, ty - s * 7 + py * 3.4); ctx.lineTo(tx - c * 12, ty - s * 12); ctx.lineTo(tx - c * 7 - px * 3.4, ty - s * 7 - py * 3.4); ctx.fill();
+    ctx.fillStyle = '#8a2a2a'; ctx.fillRect(tx - c * 13 - 1.2, ty - s * 13 - 1.2, 2.4, 2.4);           // a red tassel knot
+  },
+  axe(ctx, w, c, s, hx, hy, len, live) {
+    ctx.strokeStyle = w.guard; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - c * 5, hy - s * 5); ctx.lineTo(hx + c * (len + 2), hy + s * (len + 2)); ctx.stroke();
+    const px = s, py = -c, tx = hx + c * (len - 3), ty = hy + s * (len - 3);                  // the bit faces the swing
+    ctx.fillStyle = live ? '#fff4e0' : w.blade;
+    ctx.beginPath(); ctx.moveTo(tx - c * 4, ty - s * 4); ctx.lineTo(tx - c * 9 + px * 10, ty - s * 9 + py * 10);
+    ctx.quadraticCurveTo(tx + px * 14, ty + py * 14, tx + c * 7 + px * 10, ty + s * 7 + py * 10); ctx.lineTo(tx + c * 4, ty + s * 4); ctx.fill();
+    ctx.fillStyle = shadeCol(w.blade); ctx.beginPath(); ctx.moveTo(tx - c * 3, ty - s * 3); ctx.lineTo(tx - c * 4 - px * 5, ty - s * 4 - py * 5); ctx.lineTo(tx + c * 3 - px * 5, ty + s * 3 - py * 5); ctx.lineTo(tx + c * 3, ty + s * 3); ctx.fill();
+  },
+  gauntlets(ctx, w, c, s, hx, hy, len, live) { fist(ctx, w, hx + c * 1.5, hy + s * 1.5, live); },
+  whip(ctx, w, c, s, hx, hy, len, live) {
+    ctx.strokeStyle = w.guard; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - c * 3, hy - s * 3); ctx.lineTo(hx + c * 6, hy + s * 6); ctx.stroke();   // handle
+    const sx = hx + c * 6, sy = hy + s * 6;
+    ctx.strokeStyle = live ? '#e8d0ff' : w.blade; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(sx, sy);
+    if (len > 40) {                                           // lashing out: a long curve that lags behind the swing
+      const lag = .45, mx = sx + Math.cos(Math.atan2(s, c) - lag) * len * .55, my = sy + Math.sin(Math.atan2(s, c) - lag) * len * .55;
+      ctx.quadraticCurveTo(mx, my, hx + c * len, hy + s * len); ctx.stroke();
+      if (live) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(hx + c * len, hy + s * len, 2, 0, Math.PI * 2); ctx.fill(); }
+    } else {                                                  // coiled at the hip
+      ctx.ellipse(sx + 2, sy + 6, 5, 6, .3, -1.6, 4.4); ctx.stroke();
+    }
+  },
+};
+const shadeCol = h => { const n = parseInt(h.slice(1), 16), f = v => Math.max(0, Math.round(v * .7)); return '#' + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join(''); };
