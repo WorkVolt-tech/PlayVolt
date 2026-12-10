@@ -492,3 +492,11 @@
   .eq-hero .armory-preview { max-width: 120px; }
   .eq-bag .inv-grid { max-height: 150px; }
 }
+
+/* item portraits */
+.inv-item { grid-template-columns: 36px 1fr; }
+.inv-art { grid-row: 1 / span 2; width: 36px; height: 36px; border-radius: 5px; }
+.eq-art { width: 34px; height: 34px; border-radius: 5px; }
+.icard { position: relative; }
+.icard-art { float: left; width: 72px; height: 72px; border-radius: 8px; margin: 0 10px 6px 0; }
+.icard.compact .icard-art { width: 48px; height: 48px; }

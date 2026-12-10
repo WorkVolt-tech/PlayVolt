@@ -573,6 +573,10 @@ export function applyInstances(kit) {
     st.specials.push(...b.specials);
     for (const [k, v] of Object.entries(b.soulFx)) st.soulFx[k] = (st.soulFx[k] || 0) + v;
     if (slot === 'weapon' && inst.ammo) st.ammo = inst.ammo;
+    if (slot === 'weapon') {                                                   // the held weapon shows its element / rarity / special (itemArt.js draws the same)
+      const el = (inst.elem && WEAPON_LOOK[inst.elem.t]) || WEAPON_LOOK[SPECIAL_LOOK[inst.special]], ri = RARITY[inst.rarity].i, w0 = kit.gear.weapon;
+      if (el || ri >= 3) kit.gear = { ...kit.gear, weapon: { ...w0, blade: el ? el[0] : w0.blade, glow: el ? el[1] : (w0.glow || RARITY[inst.rarity].col), trail: el ? [el[1], '#ffffff'] : w0.trail } };
+    }
     if (slot === 'weapon' && inst.soul && SOUL[inst.soul]) {                     // soul-infused weapon: glows in the soul's colour
       st.wsoul = { id: inst.soul, rank: Math.max(1, rankOf(inst.soul)) };
       const col = WSOUL_COL[inst.soul]; kit.gear = { ...kit.gear, weapon: { ...kit.gear.weapon, glow: col, trail: [col, '#ffffff'] } };
@@ -580,6 +584,8 @@ export function applyInstances(kit) {
   }
   return kit;
 }
+const WEAPON_LOOK = { fire: ['#ffb080', '#ff7a2a'], ice: ['#cfeeff', '#7fd4ff'], lightning: ['#fff4a0', '#ffe04a'], poison: ['#b8f080', '#7acc2a'], holy: ['#fff4d0', '#ffe08a'], dark: ['#c8a0ff', '#9a4aff'], blood: ['#ff5a6a', '#ff2a3a'] };
+const SPECIAL_LOOK = { blood_harvest: 'blood', soul_feast: 'blood', thunderstrike: 'lightning', frost_step: 'ice', shadow_strike: 'dark' };
 export function inventory() {
   const p = world.prog, gemCount = {};
   for (const g of p.gems) { const k = g.t + ':' + g.tier + ':' + (g.soul || ''); gemCount[k] = (gemCount[k] || 0) + 1; }

@@ -1,14 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { heldLook, itemArt } from './itemArt.js';
 import { ACTIONS, DEFAULT_BINDS, keyLabel, rebind } from '../game/controls.js';
 import { ITEMS, SLOTS, SKIN_TONES, HAIR_COLORS, EYE_COLORS, HAIR_STYLES, BODIES, resolveLoadout, restAngle, statText } from '../game/gear.js';
 import { drawHero } from '../game/hero.js';
 import { ATTRS, ATTR_INFO, scalingText } from '../game/combat/attrs.js';
 
 // Large animated preview of the knight wearing the current loadout.
-function HeroPreview({ loadout }) {
+function HeroPreview({ loadout, look }) {
   const ref = useRef(null);
-  const kitRef = useRef(resolveLoadout(loadout));
-  kitRef.current = resolveLoadout(loadout);
+  const withLook = () => { const k = resolveLoadout(loadout); if (look) k.gear = { ...k.gear, weapon: { ...k.gear.weapon, ...look } }; return k; };
+  const kitRef = useRef(withLook());
+  kitRef.current = withLook();
   useEffect(() => {
     const cv = ref.current, ctx = cv.getContext('2d');
     let raf, t = 0;
@@ -170,6 +172,7 @@ function ItemCard({ it, compact }) {
   const c = it.card;
   return (
     <div className={'icard' + (compact ? ' compact' : '')} style={{ borderColor: c.col }}>
+      {it.uid && <img className="icard-art" src={itemArt(it, 128)} alt="" />}
       <div className="icard-name" style={{ color: c.col }}>{c.name}</div>
       <div className="icard-sub">{c.sub}{it.scale ? ' · Scales: ' + it.scale : ''}</div>
       {c.lines.map((l, k) => <div key={k} className="icard-line" style={{ color: l.c }}>{l.marble && <Marble g={l.marble} size={11} />}{l.t}</div>)}
@@ -203,14 +206,14 @@ function EquipTab({ w, loadout, onChange }) {
           const e = eqOf(s), pv = trying && cur.slot === s;
           return (
             <button key={s} className={'eq-slot s-' + s + (slot === s ? ' on' : '') + (e ? ' r-' + e.rarity : ' empty') + (pv ? ' pv' : '')} onClick={() => pickSlot(s)}>
-              <span className="eq-ic">{ICON[s]}</span>
+              {e ? <img className="eq-art" src={itemArt(e, 64)} alt="" /> : <span className="eq-ic">{ICON[s]}</span>}
               <span className="eq-sn">{nm}</span>
               <span className="eq-nm" style={e ? { color: e.card.col } : undefined}>{e ? e.card.name : 'Empty'}</span>
             </button>
           );
         })}
         <div className="eq-hero">
-          <HeroPreview loadout={preview} />
+          <HeroPreview loadout={preview} look={heldLook(trying && cur.slot === 'weapon' ? cur : eqOf('weapon'))} />
           {trying && <span className="eq-pv">Preview — not equipped</span>}
         </div>
       </div>
@@ -222,7 +225,7 @@ function EquipTab({ w, loadout, onChange }) {
         <div className="inv-grid">
           {items.map(i => (
             <button key={i.uid} className={'inv-item r-' + i.rarity + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => { setSel(i.uid); setMsg(''); }} title={i.card.name}>
-              <span className="inv-icon">{ICON[i.slot]}</span>
+              <img className="inv-art" src={itemArt(i, 64)} alt="" />
               <span className="inv-name" style={{ color: i.card.col }}>{i.card.name}</span>
               <span className="inv-meta">Lv {i.lv}{i.sockets.length > 0 && <span className="inv-socks">{i.sockets.map((g, k) => <Marble key={k} g={g || 'empty'} size={8} />)}</span>}</span>
               {i.equipped && <span className="inv-eq">Equipped</span>}
