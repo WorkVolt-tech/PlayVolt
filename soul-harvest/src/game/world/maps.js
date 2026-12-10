@@ -16,6 +16,8 @@
 //   breakables    …dash: true = rune-cracked stone that only a Breaker Dash shatters
 //   spirit        { id, x, y, w, h } — spirit barriers: only passable while Wraith Form is active
 //   movers        [x, y, w, dx, dy, period, phase?] — gear lifts gliding between (x,y) and (x+dx,y+dy)
+//   ice           [x, y, w] — slick floor at y (Rime Boots grip)
+//   icicles       [x, y] — hang from a ceiling at y; drop when you pass under, regrow
 //   bogs          [x, y, w] — bog water lying on the ground at y: slows you and slowly rots your HP
 export const REGIONS = {
   haven: { name: 'Haven', lvl: 'Town' },
@@ -25,6 +27,7 @@ export const REGIONS = {
   crypt: { name: 'Catacombs', lvl: 'Lv. 8–12' },
   swamp: { name: 'Cursed Swamp', lvl: 'Lv. 10–14' },
   clock: { name: 'Clockwork Tower', lvl: 'Lv. 12–16' },
+  frost: { name: 'Frozen Crypt', lvl: 'Lv. 14–18' },
   trial: { name: 'Trial of Waves', lvl: 'Survival' },
 };
 
@@ -247,7 +250,7 @@ export const MAPS = {
   clock1: {
     name: 'Gear Works', region: 'clock', theme: 'clock', w: 1400, h: 1400, floor: 1360, lvl: 12, foe: 1.4,
     ground: [[0, 1360, 1400, 40], [0, 1140, 90, 220], [900, 200, 500, 30]],     // floor, a sealed pillar (Ledge Grab), the top landing
-    plats: [[560, 960, 120], [780, 870, 110], [1180, 690, 90], [1040, 580, 110], [620, 300, 110], [770, 250, 80]],
+    plats: [[560, 960, 120], [780, 870, 110], [1180, 690, 90], [1040, 580, 110], [620, 300, 110], [770, 250, 80], [40, 200, 90]],   // last: Soul Glide ledge
     movers: [[400, 1346, 90, 0, -390, 6000], [950, 800, 90, 230, 0, 4500, .5], [800, 560, 90, 0, -260, 5200]],
     portals: [
       { id: 'west', x: 300, y: 1360, to: 'keep3', at: 'tower', label: 'Throne Room' },
@@ -259,16 +262,51 @@ export const MAPS = {
       { t: 'bat', x: 600, y: 900 }, { t: 'bat', x: 1100, y: 700 }, { t: 'necromancer', x: 1080, y: 580 }, { t: 'ghost', x: 700, y: 420 },
       { t: 'blood_knight', x: 1150, y: 200, elite: true, respawn: 120000 },
     ],
-    chests: [{ id: 'pillar_chest', x: 45, y: 1140, gear: ['cloak', 'clockwork_cape'], gold: 250 }],
+    chests: [{ id: 'pillar_chest', x: 45, y: 1140, gear: ['cloak', 'clockwork_cape'], gold: 250 }, { id: 'glide_chest', x: 85, y: 200, gear: ['feet', 'rime_boots'], gold: 200 }],
   },
   clock2: {
     name: 'Bell Chamber', region: 'clock', theme: 'clock', w: 1300, h: 620, floor: 580, lvl: 13, foe: 1.45,
     ground: [[0, 580, 1300, 40], [1150, 360, 150, 220]],                         // floor; the bell platform (Ledge Grab up)
     plats: [[300, 480, 110], [680, 470, 110]],
     movers: [[460, 400, 80, 120, 0, 3800]],
-    portals: [{ id: 'west', x: 40, y: 580, to: 'clock1', at: 'top', label: 'Gear Works' }],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'clock1', at: 'top', label: 'Gear Works' },
+      { id: 'frost', x: 1090, y: 580, to: 'frost1', at: 'west', label: 'Frozen Crypt' },
+    ],
     boss: { t: 'blood_knight', x: 850, y: 580, size: 1.7, hp: 1500, name: 'THE CLOCKWORK KNIGHT', flag: 'clockwork_knight', drop: ['ability', 'ledge'] },
     chests: [{ id: 'bell_chest', x: 1225, y: 360, gear: ['head', 'brass_helm'], gold: 300 }],
+  },
+
+  // ── Frozen Crypt: beyond the Bell Chamber. Ice floors, falling icicles; its boss teaches Soul Glide.
+  frost1: {
+    name: 'Rime Halls', region: 'frost', theme: 'frost', w: 2600, h: 700, floor: 660, lvl: 14, foe: 1.5,
+    ground: [[0, 660, 2600, 40], [0, 0, 2600, 90]],                                   // floor and an icy ceiling
+    plats: [[300, 560, 110], [480, 470, 110], [300, 380, 110], [480, 290, 110],         // a climb on the left…
+      [1050, 280, 90],                                                                // …to a shelf only Soul Glide reaches
+      [820, 560, 120], [1150, 540, 110], [1450, 560, 120], [1800, 500, 110], [2050, 420, 110], [2300, 520, 110]],
+    ice: [[700, 660, 900], [1900, 660, 500]],
+    icicles: [[760, 90], [900, 90], [1060, 90], [1240, 90], [1400, 90], [1980, 90], [2140, 90], [2320, 90]],
+    portals: [
+      { id: 'west', x: 40, y: 660, to: 'clock2', at: 'frost', label: 'Bell Chamber' },
+      { id: 'east', x: 2560, y: 660, to: 'frost2', at: 'west', label: 'Frozen Throne' },
+    ],
+    waystone: { id: 'frost', x: 180, y: 660, name: 'Rime Gate' },
+    spawns: [
+      { t: 'skeleton', x: 900, y: 660 }, { t: 'skeleton', x: 1700, y: 660 }, { t: 'blood_knight', x: 1300, y: 660 }, { t: 'blood_knight', x: 2200, y: 660 },
+      { t: 'ghost', x: 1100, y: 450 }, { t: 'ghost', x: 2000, y: 360 }, { t: 'gargoyle', x: 1600, y: 300 }, { t: 'necromancer', x: 2400, y: 660 },
+      { t: 'blood_knight', x: 2450, y: 660, elite: true, respawn: 120000 },
+    ],
+    chests: [{ id: 'shelf_chest', x: 1095, y: 280, gear: ['chest', 'glacier_plate'], gold: 250 }],
+  },
+  frost2: {
+    name: 'Frozen Throne', region: 'frost', theme: 'frost', w: 1500, h: 620, floor: 580, lvl: 15, foe: 1.55,
+    ground: [[0, 580, 1500, 40], [0, 0, 1500, 90]],
+    plats: [[250, 460, 110], [450, 340, 100], [1050, 330, 100]],     // [1050,330]: Soul Glide shelf
+    ice: [[600, 580, 700]],
+    icicles: [[650, 90], [820, 90], [990, 90], [1160, 90]],
+    portals: [{ id: 'west', x: 40, y: 580, to: 'frost1', at: 'east', label: 'Rime Halls' }],
+    boss: { t: 'ghost', x: 900, y: 420, size: 2.2, hp: 1700, name: 'THE FROST WRAITH', flag: 'frost_wraith', drop: ['ability', 'glide'] },
+    chests: [{ id: 'throne_chest', x: 1100, y: 330, gear: ['head', 'frost_crown'], gold: 300 }],
   },
 
   // The original arena, kept as the wave-survival challenge (entered from Haven).

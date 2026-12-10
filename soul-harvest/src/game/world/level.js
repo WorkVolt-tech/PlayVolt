@@ -61,6 +61,7 @@ const THEMES = {
   crypt: { sky: ['#060508', '#0e0c12', '#08060a'], far: '#121018', near: '#0a080e', plat: '#26222c', top: '#46404e', seam: '#141018', torches: true, moon: null },
   swamp: { sky: ['#060a06', '#142014', '#2a3a1e'], far: '#0e1a10', near: '#081008', plat: '#22200e', top: '#4a5a22', seam: '#12100a', torches: false, moon: 'rgba(210,230,150,.55)', fog: 'rgba(150,180,110,' },
   clock: { sky: ['#0c0806', '#22160c', '#3a2414'], far: '#1a120a', near: '#0e0a06', plat: '#3a2a16', top: '#b8863a', seam: '#1e140a', torches: true, moon: null },
+  frost: { sky: ['#04080e', '#0c1a2a', '#1a3048'], far: '#0e1c2c', near: '#08121e', plat: '#2a3644', top: '#bfe0f0', seam: '#162230', torches: false, moon: null, snow: true },
   haven: { sky: ['#060a1a', '#141a34', '#2a2238'], far: '#10142a', near: '#0c0e1c', plat: '#2a2632', top: '#56506a', seam: '#1a1822', torches: false, moon: 'rgba(230,230,250,.85)', lanterns: true },
 };
 const PAR_FAR = .18, PAR_NEAR = .42;
@@ -103,6 +104,13 @@ function buildLayers(theme) {
       const b = VH - 20; n.fillRect(x, b - 50 - R() * 40, 10, 120); n.fillRect(x - 6, b - 40, 6, 3);
       for (let k = 0; k < 9; k++) { const rx = x + 20 + k * 6 + R() * 4, rh = 30 + R() * 40; n.fillRect(rx, b - rh, 2, rh + 20); }
     }
+  } else if (theme === 'frost') {                                 // frozen columns with icicle fringes, then jagged ice spires
+    for (let x = 0; x < far.width; x += 110 + R() * 60) {
+      f.fillRect(x, 0, 34, VH);
+      for (let k = 0; k < 5; k++) { const ix = x - 10 + k * 13, ih = 20 + R() * 40; f.beginPath(); f.moveTo(ix, 60); f.lineTo(ix + 5, 60 + ih); f.lineTo(ix + 10, 60); f.fill(); }
+      f.fillRect(x - 12, 40, 58, 22);
+    }
+    for (let x = 30; x < near.width; x += 90 + R() * 120) { const h = 60 + R() * 110, w = 20 + R() * 26, b = VH - 20; n.beginPath(); n.moveTo(x, b + 20); n.lineTo(x + w * .35, b - h); n.lineTo(x + w * .6, b - h * .6); n.lineTo(x + w, b + 20); n.fill(); }
   } else if (theme === 'clock') {                                 // huge turning-gear silhouettes and brass pipes
     const cog = (g, x, y, r, teeth) => {
       g.beginPath();
@@ -135,7 +143,7 @@ export function drawBg() {
   g.addColorStop(0, T.sky[0]); g.addColorStop(.6, T.sky[1]); g.addColorStop(1, T.sky[2]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
   const now = Date.now();
-  if (theme !== 'road' && theme !== 'crypt' && theme !== 'clock') for (const s of stars) { ctx.globalAlpha = (.4 + Math.sin(now * .001 * s.sp + s.off) * .6) * .7; ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.sz, s.sz); }
+  if (theme !== 'road' && theme !== 'crypt' && theme !== 'clock' && theme !== 'frost') for (const s of stars) { ctx.globalAlpha = (.4 + Math.sin(now * .001 * s.sp + s.off) * .6) * .7; ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.sz, s.sz); }
   ctx.globalAlpha = 1;
   const moonX = VW * .8, moonY = theme === 'road' ? 110 : 55;
   if (T.moon) {
@@ -147,6 +155,10 @@ export function drawBg() {
   const lift = (Math.max(0, MAP_H - VH) - cam.y) * .15;          // layers sink a little as you climb a tall map
   ctx.drawImage(layers.far, -Math.round(cam.x * PAR_FAR) - 20, Math.round(lift * .6));
   ctx.drawImage(layers.near, -Math.round(cam.x * PAR_NEAR) - 20, Math.round(lift));
+  if (T.snow) {                                                    // falling snow, drifting with the camera
+    ctx.fillStyle = 'rgba(230,240,255,.7)';
+    for (let i = 0; i < 70; i++) { const x = ((i * 137.7 + now * .012 * (1 + i % 3) - cam.x * .5) % VW + VW) % VW, y = ((i * 71.3 + now * .03 * (1 + (i % 4) * .3)) % VH); ctx.fillRect(x, y, i % 5 ? 1.5 : 2.5, i % 5 ? 1.5 : 2.5); }
+  }
   if (T.fog) for (let k = 0; k < 3; k++) {                       // drifting swamp mist (two cheap bands per layer)
     const y = VH * (.55 + k * .14), off = ((now * (.01 + k * .006) - cam.x * (.3 + k * .2)) % 400 + 400) % 400;
     ctx.fillStyle = T.fog + (.07 + k * .03) + ')';

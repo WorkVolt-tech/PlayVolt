@@ -452,7 +452,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
     const drag = Math.min(14, Math.abs(p.vx) * 2.6 + (p.dashing ? 8 : 0));
-    const capeY = 21 + LIFT - upY - Math.max(0, Math.min(10, p.vy)) * 1.3 + Math.sin(p.animT * .18) * 1.2 + (idle ? breath * .6 : 0);
+    const capeY = (p.gliding ? -6 : 21) + LIFT - upY - Math.max(0, Math.min(10, p.vy)) * 1.3 + Math.sin(p.animT * .18) * 1.2 + (idle ? breath * .6 : 0);
     ctx.save(); if (cloak.alpha) ctx.globalAlpha *= cloak.alpha;
     ctx.fillStyle = W ? 'rgba(100,150,255,.35)' : cloak.color;
     ctx.beginPath(); ctx.moveTo(7, -15); ctx.lineTo(8, 14 + LIFT);

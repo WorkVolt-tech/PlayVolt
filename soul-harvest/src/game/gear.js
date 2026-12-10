@@ -36,6 +36,7 @@ export const ITEMS = {
     { id: 'crimson_hood', name: 'Crimson Hood', kind: 'hood', color: '#5a0a1c', trim: '#c8a040', stats: { spell: 5 } },
     { id: 'iron_helm', name: 'Iron Helm', kind: 'helm', color: '#6a6f7a', trim: '#9aa0aa', stats: { hp: 20 } },
     { id: 'bone_crown', name: 'Bone Crown', kind: 'crown', color: '#e8dcc0', trim: '#aa2233', stats: { spell: 10 } },
+    { id: 'frost_crown', name: 'Frost Crown', kind: 'crown', color: '#cfefff', trim: '#6ab0e0', stats: { spell: 14, hp: 10 } },
     { id: 'brass_helm', name: 'Brass Helm', kind: 'helm', color: '#a8783a', trim: '#e8c070', stats: { hp: 30, spell: 4 } },
     { id: 'thorn_circlet', name: 'Thorn Circlet', kind: 'crown', color: '#4a6a34', trim: '#c8a040', stats: { spell: 8, hp: 10 } },
     { id: 'bare', name: 'Bare Head', kind: 'none', stats: {} },
@@ -44,6 +45,7 @@ export const ITEMS = {
     { id: 'leather_tunic', name: 'Leather Tunic', kind: 'tunic', body: '#221530', light: '#33204a', trim: '#7a5a22', pauldron: '#140820', stats: {} },
     { id: 'chainmail', name: 'Chainmail', kind: 'mail', body: '#4a4e58', light: '#6a6f7a', trim: '#5a3a1a', pauldron: '#5a5f6a', stats: { hp: 25 } },
     { id: 'crimson_plate', name: 'Crimson Plate', kind: 'plate', body: '#5a1020', light: '#8a2030', trim: '#c8a040', pauldron: '#7a1828', stats: { hp: 50, speed: -.08 } },
+    { id: 'glacier_plate', name: 'Glacier Plate', kind: 'plate', body: '#4a6a8a', light: '#8ab8d8', trim: '#e0f4ff', pauldron: '#5a7a9a', stats: { hp: 45, spell: 5, speed: -.04 } },
     { id: 'shadow_robe', name: 'Shadow Robe', kind: 'robe', body: '#12122a', light: '#24244e', trim: '#6a5acc', pauldron: '#0c0c1e', stats: { spell: 15, hp: -10 } },
   ],
   cloak: [
@@ -67,6 +69,7 @@ export const ITEMS = {
     { id: 'old_boots', name: 'Old Boots', kind: 'leather', color: '#3a2418', pants: '#2c1e3a', stats: {} },
     { id: 'iron_greaves', name: 'Iron Greaves', kind: 'greaves', color: '#5a5f6a', pants: '#2c2c38', stats: { hp: 10, speed: -.03 } },
     { id: 'swift_boots', name: 'Swift Boots', kind: 'swift', trim: '#b89ae8', color: '#4a3a7a', pants: '#241a3a', stats: { speed: .1 } },
+    { id: 'rime_boots', name: 'Rime Boots', kind: 'swift', trim: '#cfefff', color: '#3a5a7a', pants: '#1a2a3a', stats: { speed: .06, hp: 10 } },   // also: ice doesn't make you slide
     { id: 'mire_treads', name: 'Mire Treads', kind: 'greaves', color: '#3a4a2a', pants: '#1e2a1a', stats: { hp: 15, speed: .04 } },   // also: bog water doesn't slow you
     { id: 'warden_greaves', name: 'Warden Greaves', kind: 'greaves', color: '#7a3030', pants: '#2a1418', stats: { hp: 25, dmg: 2 } },
   ],

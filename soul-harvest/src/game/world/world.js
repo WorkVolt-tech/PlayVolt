@@ -21,7 +21,7 @@ const PORTAL_W = 36;
 
 export const world = {
   mapId: null, map: null,
-  spawners: [], chests: [], breakables: [], movers: [], bogs: [], npcs: [], portals: [], waystone: null,
+  spawners: [], chests: [], breakables: [], movers: [], bogs: [], ice: [], icicles: [], npcs: [], portals: [], waystone: null,
   prog: null,                       // progress: gold, owned gear, waystones, flags, opened chests, broken walls…
   prompt: null, trans: null, banner: null, deadT: 0, saveT: 0, bossDone: null,
 };
@@ -77,7 +77,11 @@ export function loadMap(id, at) {
   world.breakables = (m.breakables || []).filter(b => !world.prog.broken.has(b.id)).map(b => {
     const piece = { wx: b.x, y: b.y, w: b.w, h: b.h, kind: 'solid', cracked: true }; platforms.push(piece); return { ...b, piece, left: b.hp || 1 };
   });
-  world.bogs = m.bogs || [];
+  world.bogs = m.bogs || []; world.ice = m.ice || [];
+  world.icicles = (m.icicles || []).map(([x, y]) => {                // falls to the first solid surface below it
+    const land = Math.min(m.floor, ...platforms.filter(p => p.kind === 'solid' && p.y > y + 4 && x > p.wx && x < p.wx + p.w).map(p => p.y));
+    return { x, y0: y, y, land, vy: 0, state: 'hang', t: 0 };
+  });
   world.movers = (m.movers || []).map(([x, y, w, dx, dy, period, phase = 0]) => {    // gear lifts: one-way ledges gliding back and forth
     const p = { wx: x, y, w, h: 14, kind: 'plat', mover: true, spin: dx < 0 || dy < 0 ? -1 : 1 }; platforms.push(p);
     return { p, x, y, dx, dy, period, phase };
@@ -97,7 +101,7 @@ export function loadMap(id, at) {
   if (m.boss) spawnBoss(m.boss);
   // place the knight at the portal / waystone he arrives by
   const spot = world.portals.find(p => p.id === at) || (world.waystone && world.waystone.id === at ? world.waystone : null) || world.portals[0] || { x: 200, y: m.floor };
-  Object.assign(player, { x: spot.x + (spot === world.waystone ? 30 : 0), y: spot.y - player.h / 2 - 1, vx: 0, vy: 0, onGround: false, atk: null, atkBox: null, dashing: false, plunging: false, dropPlat: null, hang: null, climb: null });
+  Object.assign(player, { x: spot.x + (spot === world.waystone ? 30 : 0), y: spot.y - player.h / 2 - 1, vx: 0, vy: 0, onGround: false, atk: null, atkBox: null, dashing: false, plunging: false, dropPlat: null, hang: null, climb: null, gliding: false });
   player.safe = { x: player.x, y: player.y };
   updateCam(true);
   world.prog.visited.add(id);
@@ -147,6 +151,7 @@ export function collectWorldOrb(o) {
 export const ABILITIES = {
   walljump: { name: 'Wall Jump', how: 'press into a wall in mid-air to slide, then jump to kick off it' },
   breaker: { name: 'Breaker Dash', how: 'dash into rune-cracked stone to shatter it' },
+  glide: { name: 'Soul Glide', how: 'hold Jump while falling to float across wide gaps' },
   ledge: { name: 'Ledge Grab', how: 'jump at an edge and hold toward it to hang, then Up or Jump to climb' },
 };
 function learnAbility(id) {
@@ -217,6 +222,19 @@ export function updateWorld(dt) {
       b.left = 0; breakWall(b); shake.t = Math.max(shake.t, 10); S.hitStop = Math.max(S.hitStop, 70);
       player.dashing = true; player.dashT = Math.max(player.dashT, 60); player.bonk = 0;   // burst on through
     }
+  }
+  // ice floors: slick underfoot (Rime Boots grip)
+  for (const g of world.ice) if (player.onGround && Math.abs(player.y + player.h / 2 - g[1]) < 2 && player.x > g[0] && player.x < g[0] + g[2]) player.ice = 3;
+  // icicles: shiver when you pass under, then drop; they shatter on the floor and regrow
+  for (const c of world.icicles) {
+    c.t += dt;
+    if (c.state === 'hang') { if (c.t > 0 && Math.abs(player.x - c.x) < 46 && player.y > c.y && player.y - c.y < 700) { c.state = 'shake'; c.t = 0; } }
+    else if (c.state === 'shake') { if (c.t > 380) { c.state = 'fall'; c.vy = 0; } }
+    else if (c.state === 'fall') {
+      c.vy = Math.min(c.vy + .55, 13); c.y += c.vy;
+      if (!player.dead && Math.abs(player.x - c.x) < player.w / 2 + 5 && c.y + 18 > player.y - player.h / 2 && c.y < player.y + player.h / 2) { player.takeDmg(16, c.x); c.y = c.land; }
+      if (c.y + 20 >= c.land) { c.state = 'gone'; c.t = -6000; addPart(c.x, c.land - 4, '#cfefff', 10, 3.5); addPart(c.x, c.land - 4, '#ffffff', 5, 2); }
+    } else if (c.state === 'gone' && c.t >= 0) { c.state = 'hang'; c.y = c.y0; c.t = -400; }
   }
   // bog water: slows you (unless you wear Mire Treads) and its rot nibbles at you
   for (const g of world.bogs) {
@@ -432,6 +450,18 @@ function drawNpc(n, now) {
 }
 export function drawWorldFront() {
   const now = Date.now();
+  for (const g of world.ice) {                                    // ice sheen on the floor
+    const sx = worldToScreen(g[0]); if (sx + g[2] < 0 || sx > VW) continue;
+    ctx.fillStyle = 'rgba(190,230,255,.35)'; ctx.fillRect(sx, g[1], g[2], 5); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(sx, g[1], g[2], 1.5);
+    for (let i = 20; i < g[2]; i += 47) ctx.fillRect(sx + i, g[1] + 2, 10, 1);
+  }
+  for (const c of world.icicles) {
+    if (c.state === 'gone') continue;
+    const sx = worldToScreen(c.x) + (c.state === 'shake' ? Math.sin(c.t * .2) * 1.5 : 0); if (sx < -20 || sx > VW + 20) continue;
+    const grow = c.state === 'hang' && c.t < 0 ? Math.max(.2, 1 + c.t / 400) : 1;
+    ctx.fillStyle = '#d8f0ff'; ctx.beginPath(); ctx.moveTo(sx - 6, c.y); ctx.lineTo(sx, c.y + 24 * grow); ctx.lineTo(sx + 6, c.y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(120,180,220,.8)'; ctx.beginPath(); ctx.moveTo(sx + 1, c.y); ctx.lineTo(sx, c.y + 20 * grow); ctx.lineTo(sx + 5, c.y); ctx.closePath(); ctx.fill();
+  }
   for (const g of world.bogs) {                                   // murky water over the ground, with rising bubbles
     const sx = worldToScreen(g[0]); if (sx + g[2] < 0 || sx > VW) continue;
     ctx.fillStyle = 'rgba(40,58,26,.78)'; ctx.fillRect(sx, g[1] - 12, g[2], 12);

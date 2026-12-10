@@ -163,12 +163,13 @@ export const player = {
       if (!atk) { if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1; }
 
       // acceleration-based run with air control
-      const maxSpd = 3.7 * (1 + S.kit.stats.speed) * (this.mire > 0 && S.kit.ids.feet !== 'mire_treads' ? .55 : 1);   // bog water drags at you
+      const maxSpd = 3.7 * (1 + S.kit.stats.speed) * (this.mire > 0 && S.kit.ids.feet !== 'mire_treads' ? .55 : 1) * (this.gliding ? 1.25 : 1);   // bog water drags at you
       const target = this.crouching ? 0 : (right ? maxSpd : 0) - (left ? maxSpd : 0);
       if (rooted) this.vx *= .8;
       else if (this.wallKick > 0) this.wallKick -= dt;          // just kicked off a wall: keep the push for a moment
       else {
-        const acc = this.onGround ? (target === 0 ? .6 : .75) : .42;
+        const slick = this.ice > 0 && S.kit.ids.feet !== 'rime_boots';   // ice: slow to start, slow to stop
+        const acc = this.onGround ? (slick ? .09 : target === 0 ? .6 : .75) : this.gliding ? .3 : .42;
         this.vx += Math.max(-acc, Math.min(acc, target - this.vx));
       }
 
@@ -221,6 +222,9 @@ export const player = {
       if (this.vy < 0 && !jumpHeld) g = 1.15;
       if (this.atk && !this.onGround && this.atk.t < this.atk.def.a1) { g = .22; this.vy = Math.min(this.vy, 3); }
       this.vy = Math.min(this.vy + g, 12);
+      // Soul Glide (ability): hold Jump while falling to float down slowly
+      this.gliding = S.abilities.has('glide') && jumpHeld && this.vy > 1 && !this.onGround && !this.atk && !this.hang && !(this.wallT > 0);
+      if (this.gliding) { this.vy = 1; if (this.animT % 3 === 0) addPart(this.x - this.dir * 8, this.y + 6, Math.random() < .5 ? '#bfe8ff' : '#ffffff', 1, 1); }
     }
     const wasGround = this.onGround, fallV = this.vy;
     this.x += this.vx; this.y += this.vy;
@@ -235,6 +239,7 @@ export const player = {
     if (hit.wall && this.dashing) { this.dashing = false; this.vx = 0; this.bonk = 4; }   // bonk: a Breaker Dash still shatters what it hit
     if (this.bonk > 0) this.bonk--;
     if (this.mire > 0) this.mire--;
+    if (this.ice > 0) this.ice--;
     // wall slide (needs Wall Jump): pressing into a wall in mid-air slows the fall; jumping kicks off it
     if (this.wallT > 0) this.wallT -= dt;
     if (this.onGround) this.lastKick = 0;                       // kicks alternate walls (shafts), so one wall can't be scaled alone
