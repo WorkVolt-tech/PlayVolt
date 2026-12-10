@@ -2,6 +2,7 @@
 import { bloodMult } from '../combat/attrs.js';
 import { classAttackSpeed, classDamageMult, classOnKill, dashPctMult, lsMult, onClassDodge } from '../combat/classes.js';
 import { onMasteryDodge, onMasteryKill } from '../combat/mastery.js';
+import { FORMS, echoRing, formOf, shards } from '../combat/soulforms.js';
 import { S, shake } from '../core/state.js';
 import { addPart, floatTxt } from '../core/util.js';
 import { player } from '../entities/player.js';
@@ -62,7 +63,13 @@ const sfx = () => { const o = {}; for (const [k, v] of Object.entries(ks().soulF
 const ecMul = () => 1 + (ks().ec || 0) / 100;                     // elemental effect chance
 const roll = (p, base, per) => p && Math.random() * 100 < (base + per * p) * ecMul();
 const near = (e, r, n) => game.enemies.filter(x => x !== e && !x.dead && !x.hidden && Math.hypot(x.wx - e.wx, x.y - e.y) < r).sort((a, b) => Math.hypot(a.wx - e.wx, a.y - e.y) - Math.hypot(b.wx - e.wx, b.y - e.y)).slice(0, n);
-const procHit = (x, d, col, label) => { if (x.dead) return; d = Math.max(1, Math.round(d)); x.lastWeapon = S.ATK && S.ATK.type; x.hit(d); floatTxt(x.wx, x.y - 36, (label ? label + ' ' : '') + '-' + d, col); x.hitFlash = Math.max(x.hitFlash || 0, 90); };
+const procHit = (x, d, col, label) => { if (x.dead) return;
+  const f = formOf();                                    // the class flavours marble procs too (soulforms.js)
+  if (f === 'heavy') { d *= 1.15; if (!x.isBoss) x.vx += (Math.sign(x.wx - player.x) || 1) * 2.5; addPart(x.wx, x.y + 12, FORMS.heavy.dark, 5, 3); }
+  else if (f === 'swift') { d *= .8; shards(x.wx, x.y, d * .4, 1, x); }
+  else if (f === 'spectral') { d *= .85; const wx = x.wx, y = x.y, e2 = d * .3; game.later(300, () => echoRing(wx, y, e2, 40)); }
+  d = Math.max(1, Math.round(d)); x.lastWeapon = S.ATK && S.ATK.type; x.hit(d);
+  floatTxt(x.wx, x.y - 36, (label ? label + ' ' : '') + '-' + d, f ? FORMS[f].col : col); x.hitFlash = Math.max(x.hitFlash || 0, 90); };
 function soulProcs(e, dmg) {
   const s = sfx();
   if (roll(s.bat, 4, 2)) { for (const x of [e, ...near(e, 120, 2)]) { procHit(x, dmg * (.25 + .1 * s.bat), '#b88aff', '🦇'); addPart(x.wx, x.y - 6, '#4a1460', 6, 4); } }
