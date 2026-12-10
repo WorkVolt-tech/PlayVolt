@@ -68,7 +68,22 @@ export const GEMS = {
 };
 // gems are soul marbles: glass spheres with the stone's colour swirling inside
 export const GEM_TIERS = ['Cloudy', 'Clear', 'Radiant'];
-export const gemName = g => `${GEM_TIERS[g.tier]} ${GEMS[g.t].name} Marble`;
+export const gemName = g => `${GEM_TIERS[g.tier]} ${GEMS[g.t].name} Marble${g.soul ? ' of ' + SOUL_FX[g.soul].of : ''}`;
+// soul-infused marbles: a marble keeps its stat and gains the soul's effect. power = tier + 1 (Cloudy 1 · Clear 2 · Radiant 3)
+export const SOUL_FX = {
+  bat:       { of: 'the Bat',       col: '#8844bb', desc: p => `${4 + 2 * p}% chance on hit: bats bite foes near the target` },
+  bone:      { of: 'Bone',          col: '#ccaa77', desc: p => `${5 + 2 * p}% chance on hit: a bone spike erupts under the target` },
+  ghost:     { of: 'the Wraith',    col: '#aaccff', desc: p => `${4 + 2 * p}% chance when hit: you phase through it` },
+  blood:     { of: 'Blood',         col: '#cc0033', desc: p => `Kills burst into ${2 + p} blood bolts` },
+  shadow:    { of: 'Shadow',        col: '#5a6a9a', desc: p => `${5 + 2 * p}% chance on hit: a shadow strikes again` },
+  lightning: { of: 'Storms',        col: '#ffdd33', desc: p => `${5 + 2 * p}% chance on hit: lightning chains to ${1 + p} foes` },
+  ice:       { of: 'Frost',         col: '#88ddff', desc: p => `${3 + 2 * p}% chance on hit: freeze the target` },
+  skull:     { of: 'the Grave',     col: '#bbbbbb', desc: p => `${4 + 2 * p}% chance on hit: a skull seeks another foe` },
+  drain:     { of: 'Hunger',        col: '#cc55cc', desc: p => `${3 + p}% chance on hit: heal ${2 + p}% of your max HP` },
+  fire:      { of: 'Embers',        col: '#ff6600', desc: p => `${5 + 2 * p}% chance on hit: the target bursts into flame` },
+};
+// stacking: the same soul in several marbles adds up, capped at power 5 (see loot/effects.js)
+export const infuseCost = tier => ({ souls: 15 * (tier + 1), dust: 6 * (tier + 1) });
 export const gemTierFor = lv => (lv >= 15 ? 2 : lv >= 8 ? 1 : 0);
 
 // ordinary gear that drops anywhere; signature items come from their boss / chest / quest
@@ -138,9 +153,9 @@ function sumStat(inst, stat) {
 }
 // what one item adds to the knight (on top of its base item's own stats, which the look/loadout already counts)
 export function itemBonus(inst) {
-  const out = { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, hp: 0, def: 0, mp: 0, spell: 0, gold: 0, ms: 0, dmgPct: 0, elem: {}, specials: [] };
+  const out = { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, hp: 0, def: 0, mp: 0, spell: 0, gold: 0, ms: 0, dmgPct: 0, elem: {}, specials: [], soulFx: {} };
   for (const a of inst.affixes) { if (a.k in out.attr) out.attr[a.k] += a.v; else out[a.k] += a.v; }
-  for (const g of inst.sockets) if (g) out[GEMS[g.t].stat] += GEMS[g.t].vals[g.tier];
+  for (const g of inst.sockets) if (g) { out[GEMS[g.t].stat] += GEMS[g.t].vals[g.tier]; if (g.soul) out.soulFx[g.soul] = (out.soulFx[g.soul] || 0) + g.tier + 1; }
   if (inst.elem) out.elem[inst.elem.t] = (out.elem[inst.elem.t] || 0) + inst.elem.v;
   if (inst.special) out.specials.push(inst.special);
   return out;
@@ -167,7 +182,7 @@ export function itemCard(inst) {
   for (const a of inst.affixes) lines.push({ t: AFFIXES[a.k].fmt(a.v), c: '#8ab8ff' });
   if (inst.elem) lines.push({ t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage — ${ELEMENTS[inst.elem.t].what}`, c: ELEMENTS[inst.elem.t].col });
   if (inst.special) lines.push({ t: `${SPECIALS[inst.special].name}: ${SPECIALS[inst.special].desc}`, c: r.col });
-  for (const g of inst.sockets) lines.push(g ? { t: `${gemName(g)}: ${GEMS[g.t].fmt(GEMS[g.t].vals[g.tier])}`, c: GEMS[g.t].col, marble: g } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
+  for (const g of inst.sockets) lines.push(g ? { t: `${gemName(g)}: ${GEMS[g.t].fmt(GEMS[g.t].vals[g.tier])}${g.soul ? ' · ' + SOUL_FX[g.soul].desc(g.tier + 1) : ''}`, c: GEMS[g.t].col, marble: { ...g, scol: g.soul ? SOUL_FX[g.soul].col : null } } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
   return { name: itemName(inst), rarity: r.name, col: r.col, sub: `${r.name} · Level ${inst.lv}`, lines };
 }
 export const salvageValue = inst => ({ dust: RARITY[inst.rarity].dust, gold: Math.round((4 + inst.lv * 2) * (1 + RARITY[inst.rarity].i)) });

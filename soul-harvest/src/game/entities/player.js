@@ -10,7 +10,7 @@ import { addPart, flash, floatTxt, notif, updateCam, worldToScreen } from '../co
 import { game } from '../game.js';
 import { restAngle } from '../gear.js';
 import { ARM, FAR_ARM, FAR_SHOULDER, LIFT, OFF_DAGGER, SHOULDER, drawHero } from '../hero.js';
-import { dashCDMult, gearAttackSpeed, guardHit, onDodge } from '../loot/effects.js';
+import { dashCDMult, gearAttackSpeed, guardHit, onDodge, soulPhase } from '../loot/effects.js';
 import { levelUpBanner, showMsg, updateHP, updateMP, updatePotions, updateSkillCD, updateXP } from '../ui/hud.js';
 import { platforms, pushOutSolids, resolveGroundCollision, solidUnder } from '../world/level.js';
 
@@ -36,6 +36,7 @@ export const player = {
       return;
     }
     if (this.wraith || this.iframes > 0) return;
+    if (soulPhase()) { this.iframes = 500; return; }                        // Wraith-infused marble
     d = wardAbsorb(guardHit(damageTaken(d)), fromX);                           // armor DEF blocks a flat part, then VIT a percentage; Iron Bastion soaks the rest
     if (d <= 0) { this.iframes = 400; return; }
     if (this.hp - d <= 0 && cheatDeath()) return;                              // Unbreakable

@@ -55,8 +55,41 @@ const GEM_COL = { ruby: ['#ff3a4a', '#7a0a18'], sapphire: ['#3a7aff', '#0a1e6a']
 function Marble({ g, size = 14 }) {
   if (!g || g === 'empty') return <span className="marble empty" style={{ width: size, height: size }} />;
   const col = g.col || GEM_COL[g.t][0], dk = g.dk || GEM_COL[g.t][1];
-  return <span className={'marble t' + g.tier} style={{ width: size + g.tier * 2, height: size + g.tier * 2, background: `radial-gradient(circle at 32% 30%, #fff 0 8%, ${col} 30%, ${dk} 100%)`, '--mc': col }} />;
+  const bg = g.scol ? `radial-gradient(circle at 32% 30%, #fff 0 8%, ${col} 28%, ${g.scol} 62%, ${dk} 100%)` : `radial-gradient(circle at 32% 30%, #fff 0 8%, ${col} 30%, ${dk} 100%)`;
+  return <span className={'marble t' + g.tier + (g.scol ? ' infused' : '')} style={{ width: size + g.tier * 2, height: size + g.tier * 2, background: bg, '--mc': col, '--sc': g.scol || col }} />;
 }
+// Your marbles; tap a plain one to infuse it with a soul you've collected (costs souls and soul dust).
+function MarbleBag({ inv, w, onDone }) {
+  const [open, setOpen] = useState(null), [msg, setMsg] = useState('');
+  if (!inv.gems.length) return <p className="wp-help">No marbles yet — monsters drop them.</p>;
+  const sel = open && inv.gems.find(g => g.t + g.tier === open && !g.soul);
+  return (
+    <div className="mbag">
+      <div className="marble-bag">
+        {inv.gems.map(g => (
+          <button key={g.t + g.tier + g.soul} className={'mb-chip' + (sel && !g.soul && g.t + g.tier === open ? ' on' : '')} style={{ color: g.col }} title={g.what}
+            onClick={() => { setMsg(''); setOpen(g.soul ? null : (open === g.t + g.tier ? null : g.t + g.tier)); }}>
+            <Marble g={g} size={12} />{g.name} ×{g.n}{!g.soul && <i> · infuse</i>}
+          </button>
+        ))}
+      </div>
+      {sel && (
+        <div className="infuse">
+          <span>Infuse a {sel.name} with a soul — costs {sel.cost.souls} souls and {sel.cost.dust} soul dust (you have {inv.souls} and {inv.dust}). It keeps its {sel.what.split(' · ')[0]}.</span>
+          {inv.infusable.length === 0 ? <span>Collect souls from monsters first.</span> : (
+            <div className="chips">
+              {inv.infusable.map(s => (
+                <button key={s.id} className="chip" style={{ borderColor: s.col }} onClick={() => { const why = w.infuseGem(sel.t, sel.tier, s.id); setMsg(why); if (!why) { setOpen(null); onDone(); } }}>{s.icon} of {s.name}</button>
+              ))}
+            </div>
+          )}
+          {msg && <span className="ct-msg">{msg}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ItemCard({ it, compact }) {
   const c = it.card;
   return (
@@ -100,7 +133,7 @@ function Inventory({ w, loadout, onChange }) {
             {cur.equipped && (cur.slot === 'head' || cur.slot === 'cloak') && <button onClick={() => { look(w.unequipSlot(cur.slot)); refresh(); }}>Unequip</button>}
             {!cur.equipped && <button onClick={() => { if (w.salvageItem(cur.uid)) { setSel(null); refresh(); } }}>Salvage (+{[1, 2, 4, 8, 16, 32][rarity[cur.rarity]]} dust)</button>}
             {cur.sockets.includes(null) && inv.gems.map(g => (
-              <button key={g.t + g.tier} style={{ borderColor: g.col }} onClick={() => { if (w.socketGem(cur.uid, g.t, g.tier)) { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); } }}><Marble g={g} size={12} />Set {g.name} ×{g.n}</button>
+              <button key={g.t + g.tier + g.soul} style={{ borderColor: g.col }} onClick={() => { if (w.socketGem(cur.uid, g.t, g.tier, g.soul)) { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); } }}><Marble g={g} size={12} />Set {g.name} ×{g.n}</button>
             ))}
             {cur.sockets.map((g, k) => g && <button key={'u' + k} onClick={() => { if (w.unsocketGem(cur.uid, k)) { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); } }}><Marble g={g} size={10} />Remove marble ({40 * (g.tier + 1)} g)</button>)}
           </div>
@@ -109,8 +142,9 @@ function Inventory({ w, loadout, onChange }) {
       )}
       <div className="inv-foot">
         <span>✦ {inv.dust} soul dust (for crafting, coming later)</span>
-        <span className="marble-bag">{inv.gems.length ? inv.gems.map(g => <b key={g.t + g.tier} style={{ color: g.col }} title={g.what}><Marble g={g} size={12} />{g.name} ×{g.n}</b>) : 'No marbles yet — monsters drop them'}</span>
+        <span>🔮 {inv.souls} souls</span>
       </div>
+      <MarbleBag inv={inv} w={w} onDone={refresh} />
     </div>
   );
 }

@@ -51,9 +51,35 @@ export function onWeaponHit(e, dmg, crit) {
   if (crit && has('thunderstrike') && !e.dead) { const d = Math.round(dmg * .8); e.hit(d); floatTxt(e.wx, e.y - 60, 'THUNDER -' + d, '#ffee66'); arc({ wx: e.wx, y: e.y - 200 }, e); shake.t = Math.max(shake.t, 5); }
   if (crit && has('frenzy')) fx.frenzy = 3000;
   if (has('echo_blade')) fx.echoes.push({ e, d: Math.max(1, Math.round(dmg * .35)), t: 150 });
+  soulProcs(e, dmg);
+}
+
+// ── soul-infused marbles: procs. Damage is a share of the hit that triggered it, so it grows with weapon & attributes ──
+const SOUL_CAP = 5;                                   // stacking the same soul tops out at 5 power (e.g. one Radiant + one Clear)
+const sfx = () => { const o = {}; for (const [k, v] of Object.entries(ks().soulFx || {})) o[k] = Math.min(SOUL_CAP, v); return o; };
+const roll = (p, base, per) => p && Math.random() * 100 < base + per * p;
+const near = (e, r, n) => game.enemies.filter(x => x !== e && !x.dead && !x.hidden && Math.hypot(x.wx - e.wx, x.y - e.y) < r).sort((a, b) => Math.hypot(a.wx - e.wx, a.y - e.y) - Math.hypot(b.wx - e.wx, b.y - e.y)).slice(0, n);
+const procHit = (x, d, col, label) => { if (x.dead) return; d = Math.max(1, Math.round(d)); x.hit(d); floatTxt(x.wx, x.y - 36, (label ? label + ' ' : '') + '-' + d, col); x.hitFlash = Math.max(x.hitFlash || 0, 90); };
+function soulProcs(e, dmg) {
+  const s = sfx();
+  if (roll(s.bat, 4, 2)) { for (const x of [e, ...near(e, 120, 2)]) { procHit(x, dmg * (.25 + .1 * s.bat), '#b88aff', '🦇'); addPart(x.wx, x.y - 6, '#4a1460', 6, 4); } }
+  if (roll(s.bone, 5, 2) && !e.dead) { procHit(e, dmg * (.5 + .15 * s.bone), '#e8d8b0', '🦴'); addPart(e.wx, e.y + 12, '#e8e4d8', 10, 6); e.stun = Math.max(e.stun || 0, 300); }
+  if (roll(s.shadow, 5, 2) && !e.dead) fx.echoes.push({ e, d: Math.max(1, Math.round(dmg * (.4 + .15 * s.shadow))), t: 120 });
+  if (roll(s.lightning, 5, 2)) { let from = e; for (const x of near(e, 170, 1 + s.lightning)) { procHit(x, dmg * (.3 + .1 * s.lightning), '#ffee66', '⚡'); arc(from, x); from = x; } }
+  if (s.ice && !e.dead && !e.isBoss && !(e.iceCD > Date.now()) && roll(s.ice, 3, 2)) { e.frozen = Math.max(e.frozen || 0, 800 + 100 * s.ice); e.iceCD = Date.now() + 3000; floatTxt(e.wx, e.y - 52, 'FROZEN', '#9fe0ff'); }   // a foe can't be re-frozen for 3 s
+  if (roll(s.skull, 4, 2)) { const t = near(e, 300, 1)[0] || e; procHit(t, dmg * (.45 + .15 * s.skull), '#bbffbb', '💀'); addPart(t.wx, t.y, '#88ff99', 8, 4); }
+  if (roll(s.drain, 3, 1)) { const h = Math.round(player.maxHp * (2 + s.drain) / 100); heal(h); floatTxt(player.x, player.y - 48, '+' + h + ' HP', '#55ff99'); }
+  if (roll(s.fire, 5, 2) && !e.dead) { addPart(e.wx, e.y, '#ff6600', 14, 6); for (const x of [e, ...near(e, 80, 4)]) procHit(x, dmg * (.35 + .12 * s.fire), '#ffaa44', '🔥'); }
+}
+// Ghost marble: chance to phase through a hit entirely
+export function soulPhase() { const g = sfx().ghost; if (roll(g, 4, 2)) { floatTxt(player.x, player.y - 46, 'PHASED', '#cfe4ff'); addPart(player.x, player.y, '#aaccff', 8, 3); return true; } return false; }
+function soulOnKill(e) {
+  const b = sfx().blood; if (!b || !e) return;
+  for (const x of near(e, 160, 2 + b)) { procHit(x, Math.max(6, Math.round(e.maxHp * .12)), '#ff3355', '🩸'); addPart(x.wx, x.y, '#cc0033', 6, 4); }
+  addPart(e.wx, e.y, '#cc0033', 12, 5);
 }
 export function onKill(e) {
-  classOnKill(e);
+  classOnKill(e); soulOnKill(e);
   if (has('soul_feast')) heal(Math.round(player.maxHp * .04));
   if (has('devourers_hunger')) { fx.hunger.n = Math.min(5, fx.hunger.t > 0 ? fx.hunger.n + 1 : 1); fx.hunger.t = 6000; }
 }
