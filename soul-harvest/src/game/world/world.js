@@ -3,6 +3,7 @@ import { addFx } from '../combat/skills.js';
 import { SOUL, SOULS } from '../combat/souls.js';
 import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
+import { BOSSES, hazards } from '../entities/bosses.js';
 import { Enemy, glow } from '../entities/enemy.js';
 import { BOSS_TYPE, ET } from '../entities/enemyTypes.js';
 import { PLAYER_BASE_HP, player } from '../entities/player.js';
@@ -68,7 +69,7 @@ export function loadMap(id, at) {
   const m = MAPS[id]; if (!m) return;
   world.mapId = id; world.map = m;
   game.enemies = []; game.spawnQ = []; game.wave = 0; game.waveT = 1800; game.timers = [];
-  particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0; enemyShots.length = 0; fxs.length = 0; S.clash = null;
+  particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0; enemyShots.length = 0; fxs.length = 0; hazards.length = 0; S.clash = null;
   document.getElementById('boss-bar').style.display = 'none';
   // terrain
   platforms.length = 0;
@@ -120,7 +121,7 @@ function spawnFrom(s) {
 }
 function spawnBoss(b) {
   const first = !world.prog.flags[b.flag];
-  const t = b.t === 'warden' ? BOSS_TYPE : ET[b.t];
+  const t = b.t === 'warden' ? BOSS_TYPE : BOSSES[b.t] || ET[b.t];
   const e = new Enemy(t, b.x, b.y - (t.h || 40) * (b.size || 1) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b, size: b.size });
   e.uniqueDrop = first ? b.drop : null;
   game.enemies.push(e);

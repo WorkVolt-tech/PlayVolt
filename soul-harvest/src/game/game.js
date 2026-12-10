@@ -6,12 +6,13 @@ import { SOULS } from './combat/souls.js';
 import { held } from './core/input.js';
 import { GROUND, MAP_H, S, VH, VW, WORLD_W, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, shake, soulInv, soulOrbs } from './core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, worldToScreen } from './core/util.js';
+import { drawHazards, updateHazards } from './entities/bosses.js';
 import { Enemy, glow, playerBox } from './entities/enemy.js';
 import { BOSS_TYPE, ET } from './entities/enemyTypes.js';
 import { knock, player } from './entities/player.js';
 import { CAST_MS } from './hero.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls } from './ui/hud.js';
-import { drawBg, drawMinimap, drawPlatform, platforms, resolveGroundCollision } from './world/level.js';
+import { drawBg, drawMinimap, drawPlatform, platforms, resolveGroundCollision, surfaceAt } from './world/level.js';
 import { collectWorldOrb, drawWorldBack, drawWorldFront, isActive } from './world/world.js';
 
 // ── GAME ──────────────────────────────────────────
@@ -113,6 +114,7 @@ export const game = {
       if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
     }
     for (const e of this.enemies) if (e.dead || isActive(e)) e.update(dt);      // far-away enemies sleep
+    updateHazards(dt);
     // keep enemies from stacking into one blob
     const live = this.enemies.filter(e => !e.dead && !e.type.flying && isActive(e));
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
@@ -124,7 +126,12 @@ export const game = {
       if (o.homing) { const want = Math.atan2(player.y - 12 - o.y, player.x - o.wx), cur = Math.atan2(o.vy, o.vx), sp = Math.hypot(o.vx, o.vy);
         let d = want - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
         const na = cur + Math.max(-o.homing, Math.min(o.homing, d)); o.vx = Math.cos(na) * sp; o.vy = Math.sin(na) * sp; }
-      o.wx += o.vx; o.y += o.vy; o.life--;
+      if (o.grav) o.vy += o.grav;                                     // lobbed shots arc; rollers run along the floor
+      o.wx += o.vx; o.y += o.vy; o.life--; if (o.spin) o.rot = (o.rot || 0) + o.vx * .08;
+      if (o.grav && o.vy > 0) {
+        const fl = surfaceAt(o.wx, o.y - o.vy - o.r) - o.r;
+        if (o.y >= fl) { o.y = fl; if (o.roll) { o.vy = 0; o.grav = 0; } else { o.life = 0; if (o.onLand) o.onLand(o); } }
+      }
       if (o.y > GROUND + 4 || o.wx < 0 || o.wx > WORLD_W) o.life = 0;
       if (player.atkBox && (player.atkBox.pts ? ptsNearPoint(player.atkBox.pts, o.wx, o.y, o.r + 4)
                                                 : rectsOverlap(player.atkBox.wx, player.atkBox.y, player.atkBox.w, player.atkBox.h, o.wx, o.y, o.r * 2, o.r * 2))) {
@@ -141,7 +148,7 @@ export const game = {
       let landed = false;
       const firstContact = ab.hit.size === 0;
       for (const e of this.enemies) {
-        if (e.dead || ab.hit.has(e)) continue;
+        if (e.dead || e.hidden || ab.hit.has(e)) continue;
         if (!rectsOverlap(ab.wx, ab.y, ab.w + 6, ab.h + 6, e.wx, e.y, e.w, e.h)) continue;        // cheap reject
         if (ab.pts && !ptsHitRect(ab.pts, e.wx, e.y, e.w, e.h)) continue;                       // blade actually crossed it
         {
@@ -253,9 +260,11 @@ export const game = {
       ctx.restore();
     }
 
+    drawHazards();
     for (const e of this.enemies) e.draw();
     for (const o of enemyShots) {
       const sx = worldToScreen(o.wx); if (sx < -20 || sx > VW + 20) continue;
+      if (o.draw) { o.draw(o, sx); continue; }                       // custom shapes: thorns, sawblades, feathers…
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(sx, o.y, o.col, o.r * 1.6, .8); ctx.fillStyle = o.col;
       ctx.globalAlpha = .35; ctx.beginPath(); ctx.arc(sx - o.vx * 2, o.y - o.vy * 2, o.r * .8, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, Math.PI * 2); ctx.fill();

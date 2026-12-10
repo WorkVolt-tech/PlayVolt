@@ -188,7 +188,7 @@ export const MAPS = {
     plats: [[150, 780, 120], [350, 700, 110], [150, 620, 110], [350, 540, 110], [580, 600, 120], [780, 700, 110], [1250, 760, 110], [1030, 230, 70]],
     portals: [{ id: 'west', x: 40, y: 860, to: 'wood1', at: 'east', label: 'Whispering Trees' }],
     spawns: [{ t: 'ghost', x: 300, y: 650 }, { t: 'skeleton', x: 380, y: 540 }, { t: 'bat', x: 700, y: 500 }],
-    boss: { t: 'gargoyle', x: 560, y: 760, size: 1.8, hp: 900, name: 'THORNWING', flag: 'thornwing', drop: ['ability', 'walljump'] },
+    boss: { t: 'thornwing', x: 560, y: 700, size: 1.45, hp: 900, name: 'THORNWING', flag: 'thornwing', drop: ['ability', 'walljump'] },
     chests: [{ id: 'hollow_chest', x: 1065, y: 230, gear: ['head', 'thorn_circlet'], gold: 150 }],   // inside the trunk: Wall Jump up
   },
 
@@ -217,7 +217,7 @@ export const MAPS = {
       { id: 'swamp', x: 960, y: 960, to: 'swamp1', at: 'west', label: 'Cursed Swamp' },
     ],
     spawns: [{ t: 'skeleton', x: 480, y: 440 }, { t: 'ghost', x: 600, y: 520 }, { t: 'necromancer', x: 480, y: 600 }, { t: 'bat', x: 800, y: 400 }],
-    boss: { t: 'skeleton', x: 600, y: 960, size: 2, hp: 1100, name: 'BONE COLOSSUS', flag: 'bone_colossus', drop: ['cloak', 'grave_mantle'] },
+    boss: { t: 'colossus', x: 600, y: 960, hp: 1100, name: 'BONE COLOSSUS', flag: 'bone_colossus', drop: ['cloak', 'grave_mantle'] },
     chests: [{ id: 'shaft_chest', x: 1130, y: 250, gold: 300 }],                                  // top of the bone shaft: Wall Jump up
   },
 
@@ -246,7 +246,7 @@ export const MAPS = {
     bogs: [[300, 580, 400], [900, 580, 380]],
     portals: [{ id: 'west', x: 40, y: 580, to: 'swamp1', at: 'east', label: 'Rotting Mire' }],
     spawns: [{ t: 'ghost', x: 500, y: 450 }, { t: 'bat', x: 900, y: 320 }],
-    boss: { t: 'necromancer', x: 1000, y: 580, size: 1.9, hp: 1300, name: 'THE BOG MOTHER', flag: 'bog_mother', drop: ['ability', 'breaker'] },
+    boss: { t: 'bogmother', x: 1000, y: 580, size: 1.3, hp: 1300, name: 'THE BOG MOTHER', flag: 'bog_mother', drop: ['ability', 'breaker'] },
     breakables: [{ id: 'shrine_seal', x: 1450, y: 490, w: 22, h: 90, dash: true }],
     chests: [{ id: 'shrine_chest', x: 1580, y: 580, gear: ['feet', 'mire_treads'], gold: 220 }, { id: 'veil_chest', x: 1540, y: 400, gear: ['cloak', 'bogmother_veil'], gold: 0 }],
   },
@@ -278,7 +278,7 @@ export const MAPS = {
       { id: 'west', x: 40, y: 580, to: 'clock1', at: 'top', label: 'Gear Works' },
       { id: 'frost', x: 1090, y: 580, to: 'frost1', at: 'west', label: 'Frozen Crypt' },
     ],
-    boss: { t: 'blood_knight', x: 850, y: 580, size: 1.7, hp: 1500, name: 'THE CLOCKWORK KNIGHT', flag: 'clockwork_knight', drop: ['ability', 'ledge'] },
+    boss: { t: 'clockwork', x: 850, y: 580, size: 1.25, hp: 1500, name: 'THE CLOCKWORK KNIGHT', flag: 'clockwork_knight', drop: ['ability', 'ledge'] },
     chests: [{ id: 'bell_chest', x: 1225, y: 360, gear: ['head', 'brass_helm'], gold: 300 }],
   },
 
@@ -313,7 +313,7 @@ export const MAPS = {
       { id: 'west', x: 40, y: 580, to: 'frost1', at: 'east', label: 'Rime Halls' },
       { id: 'east', x: 1460, y: 580, to: 'sanc1', at: 'west', label: 'Soul Sanctuary' },
     ],
-    boss: { t: 'ghost', x: 900, y: 420, size: 2.2, hp: 1700, name: 'THE FROST WRAITH', flag: 'frost_wraith', drop: ['ability', 'glide'] },
+    boss: { t: 'frostwraith', x: 900, y: 420, size: 1.2, hp: 1700, name: 'THE FROST WRAITH', flag: 'frost_wraith', drop: ['ability', 'glide'] },
     chests: [{ id: 'throne_chest', x: 1100, y: 330, gear: ['head', 'frost_crown'], gold: 300 }],
   },
 
@@ -344,7 +344,7 @@ export const MAPS = {
       { id: 'west', x: 40, y: 580, to: 'sanc1', at: 'east', label: 'Hall of Echoes' },
       { id: 'abyss', x: 1340, y: 580, to: 'abyss1', at: 'west', label: 'The Abyss', need: 'seraph', sealMsg: "The Seraph's light seals the way down. Defeat the Seraph." },
     ],
-    boss: { t: 'warden', x: 950, y: 580, size: 1.25, hp: 2400, name: 'THE SERAPH', flag: 'seraph', aura: '#ffe6a0', drop: ['chest', 'seraph_mail'], unseal: 'The seal on the Abyss is broken. The way down is open.' },
+    boss: { t: 'seraph', x: 950, y: 480, size: 1.2, hp: 2400, name: 'THE SERAPH', flag: 'seraph', aura: '#ffe6a0', drop: ['chest', 'seraph_mail'], unseal: 'The seal on the Abyss is broken. The way down is open.' },
   },
 
   // ── The Abyss: the end of the world. The descent needs every ability; the Soul Devourer waits at the bottom.
@@ -372,7 +372,7 @@ export const MAPS = {
     ground: [[0, 580, 1500, 40]],
     plats: [[250, 470, 110], [650, 420, 120], [1080, 470, 110]],
     portals: [{ id: 'west', x: 40, y: 580, to: 'abyss1', at: 'east', label: 'The Descent' }],
-    boss: { t: 'warden', x: 1000, y: 580, size: 1.55, hp: 3600, name: 'THE SOUL DEVOURER', flag: 'devourer', aura: '#8a2aff', drop: ['weapon', 'abyss_blade'], ending: true },
+    boss: { t: 'devourer', x: 1000, y: 460, hp: 3600, name: 'THE SOUL DEVOURER', flag: 'devourer', aura: '#8a2aff', drop: ['weapon', 'abyss_blade'], ending: true },
   },
 
   // The original arena, kept as the wave-survival challenge (entered from Haven).

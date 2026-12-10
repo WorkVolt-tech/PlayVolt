@@ -1,5 +1,5 @@
 // Level geometry, collision and region backdrops for the map that is currently loaded.
-import { MAP_H, VH, VW, WORLD_W, cam, ctx } from '../core/state.js';
+import { GROUND, MAP_H, VH, VW, WORLD_W, cam, ctx } from '../core/state.js';
 import { worldToScreen } from '../core/util.js';
 import { glow } from '../entities/enemy.js';
 import { player } from '../entities/player.js';
@@ -46,6 +46,12 @@ export function pushOutSolids(o, xKey = 'x') {
 // Is there something to stand on at x, at foot height footY? (ledge check for walking enemies)
 export function groundAt(x, footY) {
   return platforms.some(p => !p.off && x >= p.wx && x <= p.wx + p.w && Math.abs(footY - p.y) < 4);
+}
+// The surface you'd land on falling straight down at x from height y (the map floor if nothing else).
+export function surfaceAt(x, y) {
+  let best = GROUND;
+  for (const p of platforms) if (!p.off && x >= p.wx && x <= p.wx + p.w && p.y >= y - 2 && p.y < best) best = p.y;
+  return best;
 }
 // Is there solid footing under (x, y)? Used to keep the knight's last safe spot for pit falls.
 export function solidUnder(x, footY) {

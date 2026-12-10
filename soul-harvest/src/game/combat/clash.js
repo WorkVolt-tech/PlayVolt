@@ -35,7 +35,7 @@ export function startClash(e) {
   player.dir = side; e.dir = -side;                                 // always face to face
   const kind = e.isBoss ? 'boss' : e.type.armor ? 'blood_knight' : 'skeleton';
   S.clash = { e, v: .5, t: 0, max: 3200, push: CLASH_PUSH[kind] * (e.phase2 ? 1.15 : 1), taps: 0, pop: 0,
-            x: (player.x + e.wx) / 2, y: player.y - 28, side, cx: (player.x + e.wx) / 2, name: e.isBoss ? 'CRIMSON WARDEN' : e.type.armor ? 'BLOOD KNIGHT' : 'SKELETON', result: null, endT: 0 };
+            x: (player.x + e.wx) / 2, y: player.y - 28, side, cx: (player.x + e.wx) / 2, name: e.isBoss ? (e.name || e.type.label || 'BOSS').toUpperCase() : e.type.armor ? 'BLOOD KNIGHT' : 'SKELETON', result: null, endT: 0 };
   player.atk = null; player.atkBox = null; player.vx = 0;
   flash('#ffffff', .5, 6); S.hitStop = 0;
   return true;
