@@ -3,13 +3,24 @@ import Phaser from 'phaser';
 import { startKeep } from './keep.js';
 
 export const VIEW_W = 960, VIEW_H = 390;
+// Portrait phones see a narrower slice of the level so the game fills the screen above the controller:
+// the view width is chosen so the game's height uses what the HUD and controller leave free.
+const CONTROLS_H = 300;                     // controller + HUD + margins in CSS px (portrait)
+function wantViewW() {
+  if (!(matchMedia('(pointer: coarse)').matches && matchMedia('(orientation: portrait)').matches)) return VIEW_W;
+  const w = innerWidth, h = (window.visualViewport ? visualViewport.height : innerHeight) - CONTROLS_H;
+  const vw = Math.round(VIEW_H * w / Math.max(200, h) / 20) * 20;   // steps of 20 so browser-bar changes don't thrash
+  return Math.max(420, Math.min(VIEW_W, vw));
+}
+
+function fitStage(vw) { const el = document.getElementById('stage'); if (el) el.style.aspectRatio = vw + '/' + VIEW_H; }
 
 export function startPhaser({ parent, loadout, onArmoryKey }) {
   let keep = null, pending = { loadout: null, armory: null };
   const game = new Phaser.Game({
     type: Phaser.CANVAS,
     parent,
-    width: VIEW_W,
+    width: wantViewW(),
     height: VIEW_H,
     backgroundColor: '#060008',
     banner: false,
@@ -19,15 +30,22 @@ export function startPhaser({ parent, loadout, onArmoryKey }) {
     scene: {
       key: 'crimson-keep',
       create() {
-        const tex = this.textures.createCanvas('keep', VIEW_W, VIEW_H);
+        const vw = wantViewW();
+        const tex = this.textures.createCanvas('keep', vw, VIEW_H);
         this.add.image(0, 0, 'keep').setOrigin(0);
         keep = startKeep({ canvas: tex.canvas, loadout, onArmoryKey });
         window.soulHarvest = keep; window.__phaser = this.game; // handles for automated playtests
         if (pending.loadout) keep.applyLoadout(pending.loadout);
         if (pending.armory !== null) keep.setArmoryOpen(pending.armory);
-        this.keepTex = tex;
+        this.keepTex = tex; this.vw = vw;
+        keep.setViewWidth(vw); fitStage(vw);
       },
       update(time) {
+        const vw = wantViewW();
+        if (vw !== this.vw) {                                    // rotated: change the view width and canvas size
+          this.vw = vw; keep.setViewWidth(vw);
+          this.keepTex.setSize(vw, VIEW_H); this.scale.setGameSize(vw, VIEW_H); fitStage(vw);
+        }
         keep.step(time);
         this.keepTex.refresh();
       },

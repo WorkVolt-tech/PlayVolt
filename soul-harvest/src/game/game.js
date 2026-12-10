@@ -3,6 +3,7 @@ import { ptsHitRect, ptsNearPoint } from './combat/blade.js';
 import { tryClash } from './combat/clash.js';
 import { POTION_MAX, rankOf } from './combat/skills.js';
 import { SOULS } from './combat/souls.js';
+import { held } from './core/input.js';
 import { GROUND, S, VH, VW, WORLD_W, ctx, enemyShots, floatTexts, fxs, particles, projectiles, shake, soulInv, soulOrbs } from './core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, worldToScreen } from './core/util.js';
 import { Enemy, glow, playerBox } from './entities/enemy.js';
@@ -15,8 +16,9 @@ import { drawBg, drawMinimap, drawPlatform, platforms } from './world/level.js';
 // ── GAME ──────────────────────────────────────────
 export const game = {
   enemies: [], wave: 0, waveT: 2500, spawnQ: [],
-  equip: [null, null, null, null, null],
-  skillCD: [0, 0, 0, 0, 0],
+  equip: [null, null],          // two skill slots; the rest of your souls wait in the swap picker
+  skillCD: [0, 0],
+  aimUp: false,
   spellPow: 0,
   get player() { return player; },
   timers: [],
@@ -27,11 +29,12 @@ export const game = {
     if (this.skillCD[i] > 0) return;
     if (player.mp < sk.mp) { notif('Not enough mana — ' + sk.mp + ' MP'); return; }
     const k = 1 + .2 * (rankOf(sk.id) - 1);
+    this.aimUp = !!held.up;                   // hold Up to aim projectile skills upward
     if (sk.use(this, player.x, player.y, player.dir, k) === false) { notif('No enemies in sight'); return; }
     player.mp -= sk.mp; updateMP(); player.castT = CAST_MS; player.castCol = sk.col; player.castId = sk.id;
     this.skillCD[i] = sk.cd;
     floatTxt(player.x, player.y - 55, sk.icon + ' ' + sk.name, sk.col);
-    const el = document.getElementById('sl' + i); el.classList.add('active'); setTimeout(() => el.classList.remove('active'), 280);
+    for (const el of document.querySelectorAll(`[data-sl="${i}"]`)) { el.classList.add('active'); setTimeout(() => el.classList.remove('active'), 280); }
   },
 
   // Loot is a chance, not a given: an enemy's own soul ~40%, a second soul type for some, potions sometimes.
@@ -59,7 +62,7 @@ export const game = {
     if (before === 0) {
       const slot = this.equip.findIndex(x => x === null);
       if (slot >= 0) { this.equip[slot] = soul; notif('✦ New skill: ' + soul.icon + ' ' + soul.name + ' — slot ' + (slot + 1)); }
-      else notif('✦ New skill: ' + soul.icon + ' ' + soul.name + ' — swap it in from the Armory');
+      else notif('✦ New skill: ' + soul.icon + ' ' + soul.name + ' — tap ⇄ on a skill slot to swap it in');
       updateSkillBar();
     } else if (after > before) { notif('✦ ' + soul.icon + ' ' + soul.name + ' reached rank ' + after + ' (+' + (after - 1) * 20 + '% dmg)'); updateSkillBar(); }
     else notif(soul.icon + ' ' + soul.name + ' soul +1');

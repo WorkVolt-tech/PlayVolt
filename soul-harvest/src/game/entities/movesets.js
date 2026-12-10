@@ -21,6 +21,7 @@ export const MOVESETS = {
     ],
     crouch: { id: 'crouch', dur: 270, a0: 60, a1: 145, dmg: 18, lunge: 1.5, from: -.6, to: 1.25, kb: 4, stop: 45, shake: 2, blade: 34 },
     air:    { id: 'air', dur: 330, a0: 50, a1: 190, dmg: 22, lunge: 0, from: -2.7, to: 2.5, kb: 4, stop: 45, shake: 2, blade: 36, pogo: true },
+    up:     { id: 'up', dur: 300, a0: 70, a1: 150, dmg: 22, lunge: 1, from: .7, to: -2.8, kb: 3, stop: 50, shake: 3, blade: 34 },          // rising arc overhead
     plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 36, from: 1.57, to: 1.57 },
   },
   scythe: {
@@ -35,6 +36,7 @@ export const MOVESETS = {
     ],
     crouch: { id: 'crouch', dur: 380, a0: 130, a1: 240, dmg: 22, lunge: 1, from: 3.0, to: .2, kb: 4, stop: 50, shake: 3, blade: 46, pull: true },
     air:    { id: 'air', dur: 420, a0: 60, a1: 310, dmg: 26, lunge: 0, from: -1.57, to: 4.71, kb: 6, stop: 50, shake: 3, blade: 46, pogo: true },
+    up:     { id: 'up', dur: 420, a0: 150, a1: 270, dmg: 30, lunge: 0, from: 1.2, to: -3.3, kb: 4, stop: 60, shake: 4, blade: 46 },       // big upward reap
     plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 46, from: 1.57, to: 1.57 },
   },
   daggers: {
@@ -47,6 +49,7 @@ export const MOVESETS = {
     ],
     crouch: { id: 'crouch', dur: 200, a0: 50, a1: 100, dmg: 10, lunge: 2, from: .75, to: .7, thrust: 11, kb: 2, stop: 30, shake: 1, blade: 20 },
     air:    { id: 'air', dur: 260, a0: 40, a1: 170, dmg: 12, lunge: 0, from: -2.6, to: 2.4, kb: 3, stop: 30, shake: 1, blade: 20, pogo: true, both: true },
+    up:     { id: 'up', dur: 200, a0: 50, a1: 100, dmg: 11, lunge: 0, from: -1.4, to: -1.5, thrust: 12, kb: 2, stop: 30, shake: 1, blade: 20 },   // stab straight up
     plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 20, from: 1.57, to: 1.57 },
   },
 };
@@ -55,5 +58,5 @@ export const MOVESETS = {
 export function buildMoves(w, st) {
   const set = MOVESETS[w.type] || MOVESETS.sword;
   const m = d => ({ ...d, dmg: Math.max(1, Math.round(d.dmg * st.dmgMult + st.dmg)) });
-  return { type: w.type in MOVESETS ? w.type : 'sword', trait: set.trait, combo: set.combo.map(m), crouch: m(set.crouch), air: m(set.air), plunge: { ...set.plunge } };
+  return { type: w.type in MOVESETS ? w.type : 'sword', trait: set.trait, combo: set.combo.map(m), crouch: m(set.crouch), air: m(set.air), up: m(set.up), plunge: { ...set.plunge } };
 }

@@ -13,32 +13,36 @@ export function updateXP() { document.getElementById('xp-fill').style.width = (p
 export function updateSouls() { document.getElementById('souls-display').textContent = player.souls; }
 export function showMsg(t) { const e = document.getElementById('msg'); e.innerHTML = t.replace('\n', '<br>'); e.style.display = 'block'; }
 export function levelUpBanner() { const b = document.getElementById('lvlup'); b.style.opacity = 1; setTimeout(() => b.style.opacity = 0, 2200); notif('✦ LEVEL ' + player.level + ' — Max HP +15, Spell Power +5 ✦'); }
+const slotEls = i => document.querySelectorAll(`[data-sl="${i}"]`);
 export function updateSkillBar() {
-  for (let i = 0; i < 5; i++) {
-    const sk = game.equip[i], el = document.getElementById('sl' + i); if (!el) continue;
+  for (let i = 0; i < 2; i++) for (const el of slotEls(i)) {
+    const sk = game.equip[i];
     const key = primaryLabel(S.binds, 'skill' + (i + 1)), r = sk ? rankOf(sk.id) : 0;
-    el.innerHTML = sk ? `<span class="sk-name">${sk.name}</span><span>${sk.icon}</span><span class="sk-key">${key}</span><span class="sk-cost">${sk.mp} MP</span><span class="sk-rank">${'◆'.repeat(r)}</span><div class="cd-ov"></div>` : `<span class="sk-name">empty</span><span>—</span><span class="sk-key">${key}</span><span class="sk-cost"></span><div class="cd-ov"></div>`;
+    el.querySelector('.sk-body').innerHTML = sk ? `<span class="sk-name">${sk.name}</span><span class="sk-icon">${sk.icon}</span><span class="sk-key">${key}</span><span class="sk-cost">${sk.mp} MP</span><span class="sk-rank">${'◆'.repeat(r)}</span>` : `<span class="sk-name">empty</span><span class="sk-icon">—</span><span class="sk-key">${key}</span><span class="sk-cost"></span>`;
     el.classList.toggle('has', !!sk); el.style.boxShadow = sk ? `0 0 8px ${sk.col}55` : '';
   }
 }
 export function updateMP() {
   const f = document.getElementById('mp-fill'), t = document.getElementById('mp-txt'); if (!f) return;
   f.style.width = (player.mp / player.maxMp * 100) + '%'; t.textContent = Math.floor(player.mp) + '/' + player.maxMp;
-  for (let i = 0; i < 5; i++) { const sk = game.equip[i], el = document.getElementById('sl' + i); if (el) el.classList.toggle('nomp', !!sk && player.mp < sk.mp); }
+  for (let i = 0; i < 2; i++) for (const el of slotEls(i)) { const sk = game.equip[i]; el.classList.toggle('nomp', !!sk && player.mp < sk.mp); }
 }
 export function updatePotions() {
   for (const k of ['hp', 'mp']) {
-    const el = document.getElementById('pot-' + k); if (!el) continue;
-    el.querySelector('.pot-n').textContent = player.potions[k];
-    el.querySelector('.pot-key').textContent = primaryLabel(S.binds, k + 'Potion');
-    el.classList.toggle('empty', player.potions[k] <= 0);
+    for (const el of document.querySelectorAll(`[data-pot="${k}"]`)) {
+      el.querySelector('.pot-n').textContent = player.potions[k];
+      const key = el.querySelector('.pot-key'); if (key) key.textContent = primaryLabel(S.binds, k + 'Potion');
+      el.classList.toggle('empty', player.potions[k] <= 0);
+    }
   }
 }
 export function updateSkillCD(i) {
-  const el = document.getElementById('sl' + i), ov = el && el.querySelector('.cd-ov'), rem = game.skillCD[i];
-  if (!ov) return;
-  if (rem > 0) { el.classList.add('cd'); ov.textContent = (rem / 1000).toFixed(1) + 's'; }
-  else { el.classList.remove('cd'); ov.textContent = ''; }
+  const rem = game.skillCD[i];
+  for (const el of slotEls(i)) {
+    const ov = el.querySelector('.cd-ov'); if (!ov) continue;
+    if (rem > 0) { el.classList.add('cd'); ov.textContent = (rem / 1000).toFixed(1) + 's'; }
+    else { el.classList.remove('cd'); ov.textContent = ''; }
+  }
 }
 export function updateSoulPanel() {
   const cont = document.getElementById('soul-entries'); cont.innerHTML = '';

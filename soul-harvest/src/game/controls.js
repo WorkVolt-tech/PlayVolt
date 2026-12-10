@@ -3,15 +3,13 @@
 export const ACTIONS = [
   { id: 'left', name: 'Move left' },
   { id: 'right', name: 'Move right' },
+  { id: 'up', name: 'Up (aim up / up attack)' },
   { id: 'jump', name: 'Jump' },
   { id: 'down', name: 'Crouch / drop down' },
   { id: 'attack', name: 'Attack' },
   { id: 'dash', name: 'Dash (dodge)' },
   { id: 'skill1', name: 'Skill 1' },
   { id: 'skill2', name: 'Skill 2' },
-  { id: 'skill3', name: 'Skill 3' },
-  { id: 'skill4', name: 'Skill 4' },
-  { id: 'skill5', name: 'Skill 5' },
   { id: 'hpPotion', name: 'Health potion' },
   { id: 'mpPotion', name: 'Mana potion' },
   { id: 'armory', name: 'Armory / menu' },
@@ -19,9 +17,9 @@ export const ACTIONS = [
 ];
 
 export const DEFAULT_BINDS = {
-  left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], jump: ['Space', 'KeyW'], down: ['KeyS', 'ArrowDown'],
+  left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], jump: ['Space', ''], down: ['KeyS', 'ArrowDown'],
   attack: ['KeyJ', ''], dash: ['KeyK', ''],   // no Shift: pressing it 5 times opens Windows' Sticky Keys prompt, which steals focus
-  skill1: ['Digit1', ''], skill2: ['Digit2', ''], skill3: ['Digit3', ''], skill4: ['Digit4', ''], skill5: ['Digit5', ''],
+  skill1: ['Digit1', 'KeyU'], skill2: ['Digit2', 'KeyL'],
   hpPotion: ['KeyH', ''], mpPotion: ['KeyG', ''], armory: ['KeyI', ''], restart: ['KeyR', ''],
 };
 
@@ -45,6 +43,11 @@ export function loadBinds() {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved) for (const a of ACTIONS) if (Array.isArray(saved[a.id])) b[a.id] = [saved[a.id][0] || '', saved[a.id][1] || ''];
     if (saved && saved.dash && saved.dash[0] === 'KeyK' && saved.dash[1] === 'ShiftLeft') b.dash = ['KeyK', ''];   // old default had Shift
+    if (saved && !saved.up) {                       // before Up existed, W was a second jump key: it becomes Up
+      b.jump = b.jump.map(c => (c === 'KeyW' || c === 'ArrowUp' ? '' : c)); if (!b.jump[0]) b.jump = [b.jump[1] || 'Space', ''];
+      b.up = ['KeyW', 'ArrowUp'];
+      for (const a of ACTIONS) if (a.id !== 'up') b[a.id] = b[a.id].map(c => (b.up.includes(c) ? '' : c));
+    }
   } catch (e) { /* storage unavailable */ }
   return b;
 }

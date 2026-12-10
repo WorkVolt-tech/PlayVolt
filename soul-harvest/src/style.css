@@ -26,6 +26,19 @@
   .sk .sk-cost { position:absolute; bottom:2px; left:3px; font-size:7px; color:#7755aa; font-family:'Cinzel',serif; }
   .sk .cd-ov { position:absolute; inset:0; background:rgba(0,0,0,.78); display:flex; align-items:center; justify-content:center; font-size:10px; color:#9966bb; font-family:'Cinzel',serif; opacity:0; transition:opacity .1s; pointer-events:none; }
   .sk.cd .cd-ov { opacity:1; }
+  .sk .sk-body { display:contents; }
+  .sk-swap { position:absolute; top:-1px; left:-1px; width:17px; height:15px; padding:0; border:none; border-radius:0 0 5px 0; background:#3a1640; color:#e8c870; font-size:10px; line-height:15px; cursor:pointer; z-index:2; }
+  .sk-swap:hover { background:#6a2a70; }
+  /* skill swap picker */
+  .picker-back { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; z-index:60; padding:12px; }
+  .picker { width:min(440px, 100%); max-height:90vh; max-height:90dvh; overflow:auto; background:linear-gradient(180deg,#160010,#0c0008); border:1px solid #5a2a4a; border-radius:6px; padding:10px; box-shadow:0 0 40px rgba(120,0,80,.5); }
+  .picker-head { display:flex; justify-content:space-between; align-items:center; font-family:'Cinzel',serif; color:#e8c870; font-size:13px; letter-spacing:.12em; margin-bottom:8px; }
+  .picker-x { background:none; border:1px solid #5a2a4a; color:#e8d5b7; border-radius:4px; width:30px; height:30px; font-size:14px; cursor:pointer; }
+  .picker-empty { font-size:13px; color:#a08aa0; padding:10px 4px; }
+  .picker-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(118px, 1fr)); gap:7px; }
+  .pick { display:flex; flex-direction:column; align-items:center; gap:2px; padding:9px 4px; background:#0e000c; border:1px solid #3a1a3a; border-radius:5px; color:#e8d5b7; cursor:pointer; font-family:'IM Fell English',serif; }
+  .pick.on { background:#2a0c2a; box-shadow:0 0 12px rgba(232,200,112,.45); }
+  .pick-icon { font-size:24px; } .pick-name { font-family:'Cinzel',serif; font-size:10px; } .pick-meta { font-size:10px; color:#9a7aaa; }
   #soul-panel { position:absolute; right:8px; top:8px; width:148px; background:rgba(8,0,12,.88); border:1px solid #3a1a3a; border-radius:4px; padding:8px; font-family:'Cinzel',serif; font-size:9px; color:#9a6aaa; letter-spacing:.08em; pointer-events:none; }
   #soul-panel h3 { font-size:10px; color:#cc88ff; margin-bottom:5px; letter-spacing:.2em; }
   .soul-entry { display:flex; align-items:center; gap:4px; margin-bottom:3px; }
@@ -141,7 +154,7 @@
     body { justify-content:flex-start; padding-top:6px; }
     #soul-panel { transform:scale(.62); transform-origin:top right; }
     #hud { gap:8px; }
-    .sk, .potion { width:46px; height:46px; }
+    #skillbar { display:none; }                    /* skills and potions live on the controller */
     .controller { display:flex; align-items:center; justify-content:space-between; width:100%; padding:10px 10px calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,#0a0008,#120010); border-top:1px solid #1e0814; user-select:none; -webkit-user-select:none; touch-action:none; }
     .cbtn { touch-action:none; -webkit-tap-highlight-color:transparent; font-family:'Cinzel',serif; color:#e8d5b7; border:1px solid #4a2a4a; background:radial-gradient(circle at 40% 35%,#2a1028,#14000f); }
     .cbtn.pressed { filter:brightness(1.8); transform:scale(.94); }
@@ -155,14 +168,37 @@
     .face { position:relative; width:148px; height:148px; flex-shrink:0; }
     .face .cbtn { position:absolute; width:52px; height:52px; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; }
     .face .cbtn b { font-size:15px; } .face .cbtn i { font-style:normal; font-size:8px; letter-spacing:.06em; margin-top:2px; opacity:.85; }
-    .face .y { left:48px; top:0; border-color:#c8a040; } .face .a { left:48px; bottom:0; border-color:#4a8a4a; }
-    .face .x { left:0; top:48px; border-color:#3a5aaa; } .face .b { right:0; top:48px; border-color:#aa3344; }
+    .face { width:168px; height:156px; }
+    .face .a { left:50px; bottom:0; border-color:#4a8a4a; } .face .x { left:0; bottom:54px; width:48px; height:48px; border-color:#3a5aaa; }
+    .face .b { right:0; bottom:24px; width:64px; height:64px; border-color:#aa3344; } .face .b b { font-size:18px; }
+    .face .skb { width:50px; height:50px; top:0; border-color:#c8a040; overflow:visible; font-size:21px; }
+    .face .s1 { left:44px; } .face .s2 { right:2px; }
+    .skb .sk-name, .skb .sk-key, .skb .sk-cost, .skb .sk-rank { display:none; }
+    .skb .cd-ov { border-radius:50%; font-size:10px; }
+    .skb.nomp.has { opacity:.5; }
+    .skb .sk-swap { top:-6px; left:-6px; width:24px; height:24px; border-radius:50%; border:1px solid #c8a040; line-height:22px; font-size:12px; text-align:center; }
+    .mid-pots { display:flex; flex-direction:column; gap:8px; }
+    .cbtn.pot { width:40px; height:40px; border-radius:50%; position:relative; display:flex; align-items:center; justify-content:center; padding:0; }
+    .cbtn.pot .pot-flask { width:13px; height:17px; } .cbtn.pot .pot-n { bottom:0; right:2px; font-size:11px; }
   }
+  /* portrait phones: game on top (narrower, taller view), slim HUD, controller fills the rest */
+  @media (pointer:coarse) and (orientation:portrait) {
+    body { padding-top:0; min-height:100vh; min-height:100dvh; }
+    #wrap { width:100vw; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; }
+    #titlebar { display:none; }
+    #gc { border-width:0 0 1px; }
+    #hud { gap:4px 8px; padding:4px 8px; font-size:10px; justify-content:space-between; }
+    #hud .hud-section { gap:4px; }
+    #hp-bar-bg { width:22vw; } #mp-bar-bg { width:16vw; } #xp-bar-bg { width:12vw; }
+    #hp-txt, #mp-txt, #hud .souls-word { display:none; }
+    .armory-btn { padding:3px 7px; font-size:9px; }
+    .controller { flex:1; padding-top:6px; align-items:center; }
+  }
+  @media (pointer:coarse) and (orientation:portrait) and (max-width:375px) { .controller { zoom:.9; } }
   /* landscape phones: the pad floats over the bottom corners of the game */
   @media (pointer:coarse) and (orientation:landscape) and (max-height:520px) {
-    #wrap { width:min(100vw, calc((100vh - 118px) * 960 / 390)); width:min(100vw, calc((100dvh - 118px) * 960 / 390)); }    /* game + HUD + skills fit the visible height (dvh excludes Safari's bars) */
-    #hud { padding:2px 8px; } #hud .hud-section:nth-child(4) { display:none; }
-    .sk, .potion { width:40px; height:40px; } #skillbar { padding:3px; }
+    #wrap { width:min(100vw, calc((100vh - 64px) * 960 / 390)); width:min(100vw, calc((100dvh - 64px) * 960 / 390)); }    /* game + HUD fit the visible height (dvh excludes Safari's bars) */
+    #wrap { display:flex; flex-direction:column; } #hud { order:-1; padding:2px 8px; border-top:none; border-bottom:1px solid #2a0a1a; } #hud .hud-section:nth-child(4) { display:none; }   /* HUD above the game so the pads only cover game corners */
     .controller { position:fixed; left:0; right:0; bottom:0; background:none; border:none; pointer-events:none; padding:0 calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); z-index:40; }
     .controller > * { pointer-events:auto; }
     .cbtn { opacity:.7; }

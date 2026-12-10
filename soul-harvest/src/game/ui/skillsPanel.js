@@ -18,7 +18,7 @@ export function setEquip(slot, id) {
   const cur = game.equip.findIndex(x => x && x.id === id);
   if (id && cur >= 0) game.equip[cur] = game.equip[slot];          // swap if it was already equipped
   game.equip[slot] = id ? SOUL[id] : null;
-  game.skillCD = [0, 0, 0, 0, 0];
+  game.skillCD = [0, 0];
   updateSkillBar(); updateMP();
 }
 export function dropSources(id) {

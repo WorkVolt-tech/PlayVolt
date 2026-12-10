@@ -19,6 +19,12 @@ export const addFx = f => (fxs.push(f), f);
 export function zap(e, d, col) { if (e.dead) return; e.hit(d); floatTxt(e.wx, e.y - 28, '-' + d, col); e.hitFlash = Math.max(e.hitFlash, 90); }
 export const enemyAt = (x, y, r, skip) => game.enemies.find(e => !e.dead && !(skip && skip.has(e)) && Math.abs(e.wx - x) < e.w / 2 + r && Math.abs(e.y - y) < e.h / 2 + r);
 
+// Hold Up when casting to throw projectiles at a 40° upward angle (and later, to aim guns).
+function aim(vx, vy) {
+  if (!game.aimUp) return { vx, vy };
+  const sp = Math.hypot(vx, vy), a = Math.atan2(vy, Math.abs(vx)) - .7;
+  return { vx: Math.sign(vx || 1) * Math.cos(a) * sp, vy: Math.sin(a) * sp };
+}
 // a flying missile with its own look; hits the first enemy it touches (or several if pierce)
 export function missile(o) {
   o.t = 0; o.hit = new Set(); o.trail = []; o.life = o.life || 1400;
@@ -90,7 +96,7 @@ export const SKILL_FX = {
   },
   // 🦴 three sharpened bones spin out, shattering into shards on impact
   bone(g, k) {
-    for (let i = -1; i <= 1; i++) missile({ wx: player.x + player.dir * 22, y: player.y - 8 + i * 12, vx: player.dir * 9.5, vy: i * .5, r: 6, dmg: Math.round((32 + g.spellPow) * k), txt: '#e8dcc0', delay: (i + 1) * 60,
+    for (let i = -1; i <= 1; i++) missile({ wx: player.x + player.dir * 22, y: player.y - 8 + i * 12, ...aim(player.dir * 9.5, i * .5), r: 6, dmg: Math.round((32 + g.spellPow) * k), txt: '#e8dcc0', delay: (i + 1) * 60,
       impact(m) { burst(m.wx, m.y, ['#efe6d2', '#c8b890', '#ffffff'], 9, 4); },
       draw() { if (this.delay > 0) return; const sx = worldToScreen(this.wx), a = Math.atan2(this.vy, this.vx);
         ctx.save(); ctx.strokeStyle = 'rgba(232,220,192,.25)'; ctx.lineWidth = 3; ctx.beginPath(); this.trail.forEach((p, j) => (j ? ctx.lineTo(worldToScreen(p[0]), p[1]) : ctx.moveTo(worldToScreen(p[0]), p[1]))); ctx.stroke();
@@ -189,7 +195,7 @@ export const SKILL_FX = {
   },
   // 💀 grinning skulls with green ghost-fire tails, drifting toward the nearest foe
   skull(g, k) {
-    for (let i = 0; i < 5; i++) missile({ wx: player.x, y: player.y - 10, vx: player.dir * (6.5 + Math.random() * 2), vy: (Math.random() - .5) * 3, r: 7, dmg: Math.round((24 + g.spellPow) * k), txt: '#bbffbb', delay: i * 110, homing: .06, trailN: 10, life: 1500,
+    for (let i = 0; i < 5; i++) missile({ wx: player.x, y: player.y - 10, ...aim(player.dir * (6.5 + Math.random() * 2), (Math.random() - .5) * 3), r: 7, dmg: Math.round((24 + g.spellPow) * k), txt: '#bbffbb', delay: i * 110, homing: .06, trailN: 10, life: 1500,
       impact(m) { burst(m.wx, m.y, ['#88ff99', '#e8e4d8', '#33aa55'], 10, 4); },
       draw() { if (this.delay > 0) return; const sx = worldToScreen(this.wx);
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -224,7 +230,7 @@ export const SKILL_FX = {
   },
   // 🔥 a spray of roaring fireballs that arc down and explode
   fire(g, k) {
-    for (let i = 0; i < 8; i++) missile({ wx: player.x, y: player.y, vx: player.dir * (5 + Math.random() * 6), vy: -3 + Math.random() * 5, r: 7, dmg: Math.round((30 + g.spellPow) * k), txt: '#ffaa44', delay: i * 70, gravity: .14, life: 1200, seed: Math.random() * 100,
+    for (let i = 0; i < 8; i++) missile({ wx: player.x, y: player.y, ...aim(player.dir * (5 + Math.random() * 6), -3 + Math.random() * 5), r: 7, dmg: Math.round((30 + g.spellPow) * k), txt: '#ffaa44', delay: i * 70, gravity: .14, life: 1200, seed: Math.random() * 100,
       onTick(m) { if (Math.random() < .5) addPart(m.wx, m.y, Math.random() < .5 ? '#ff6600' : '#ffcc33', 1, 1.2); },
       impact(m) {
         addFx({ t: 0, x: m.wx, y: m.y, update(dt) { this.t += dt; return this.t < 320; },

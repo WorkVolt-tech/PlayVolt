@@ -4,7 +4,7 @@ import { drawClash, updateClash } from './combat/clash.js';
 import { SOULS } from './combat/souls.js';
 import { codeMap, loadBinds } from './controls.js';
 import { held, press, release, setBinds } from './core/input.js';
-import { GROUND, S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setCtx, soulInv, soulOrbs } from './core/state.js';
+import { GROUND, S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setCtx, setVW, soulInv, soulOrbs } from './core/state.js';
 import { updateCam } from './core/util.js';
 import { Enemy } from './entities/enemy.js';
 import { BOSS_TYPE, ET } from './entities/enemyTypes.js';
@@ -30,7 +30,7 @@ function restart() {
   S.hitStop = 0;
   SOULS.forEach(s => soulInv[s.id] = 0);
   game.enemies = []; game.wave = 0; game.waveT = 2500; game.spawnQ = [];
-  game.equip = [null, null, null, null, null]; game.skillCD = [0, 0, 0, 0, 0]; game.spellPow = 0;
+  game.equip = [null, null]; game.skillCD = [0, 0]; game.spellPow = 0;
   particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0;
   S.gamePaused = false; game.timers = []; enemyShots.length = 0; S.clash = null; fxs.length = 0;
   document.getElementById('msg').style.display = 'none'; document.getElementById('boss-bar').style.display = 'none';
@@ -105,6 +105,6 @@ export function startKeep({ canvas, loadout, onArmoryKey }) {
   S.binds = loadBinds(); S.byCode = codeMap(S.binds);
   S.onArmoryKey = onArmoryKey; S.restart = restart;
   restart();
-  return { step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, simulate,
-    debug: { game, player, ET, Enemy, GROUND, SOULS, soulInv, soulOrbs, BOSS_TYPE, get clash() { return S.clash; } } };
+  return { setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, simulate,
+    debug: { game, player, ET, Enemy, GROUND, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, get clash() { return S.clash; } } };
 }

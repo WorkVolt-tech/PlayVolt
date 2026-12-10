@@ -5,10 +5,11 @@ import { loadLoadout, saveLoadout } from './game/gear.js';
 import { loadBinds, saveBinds, primaryLabel } from './game/controls.js';
 import Armory from './ui/Armory.jsx';
 import Controller from './ui/Controller.jsx';
+import SkillPicker from './ui/SkillPicker.jsx';
 import './style.css';
 
 // Static DOM the game writes into directly (HUD, skill bar, popups). Never re-rendered by React.
-const GameDom = memo(function GameDom({ onArmory, onPress, onRelease }) {
+const GameDom = memo(function GameDom({ onArmory, onPress, onRelease, onSwap }) {
   const tap = a => ({ onPointerDown: e => { e.preventDefault(); onPress(a); }, onPointerUp: () => onRelease(a), onPointerLeave: () => onRelease(a), onPointerCancel: () => onRelease(a) });
   return (
     <>
@@ -30,11 +31,14 @@ const GameDom = memo(function GameDom({ onArmory, onPress, onRelease }) {
         <button className="armory-btn" onMouseUp={e => e.currentTarget.blur()} onClick={onArmory}>⚔ Armory</button>
       </div>
       <div id="skillbar">
-        <div className="potion hp" id="pot-hp" {...tap('hpPotion')}><span className="pot-flask" /><span className="pot-n">2</span><span className="pot-key">H</span></div>
-        {[0, 1, 2, 3, 4].map(i => (
-          <div className="sk" id={'sl' + i} key={i} {...tap('skill' + (i + 1))}><span className="sk-name">empty</span><span>—</span><span className="sk-key">{i + 1}</span><span className="sk-cost" /><div className="cd-ov" /></div>
+        <div className="potion hp" data-pot="hp" {...tap('hpPotion')}><span className="pot-flask" /><span className="pot-n">2</span><span className="pot-key">H</span></div>
+        {[0, 1].map(i => (
+          <div className="sk" data-sl={i} key={i} {...tap('skill' + (i + 1))}>
+            <div className="sk-body"><span className="sk-name">empty</span><span className="sk-icon">—</span></div><div className="cd-ov" />
+            <button className="sk-swap" title="Swap skill" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); e.currentTarget.blur(); onSwap(i); }}>⇄</button>
+          </div>
         ))}
-        <div className="potion mp" id="pot-mp" {...tap('mpPotion')}><span className="pot-flask" /><span className="pot-n">1</span><span className="pot-key">G</span></div>
+        <div className="potion mp" data-pot="mp" {...tap('mpPotion')}><span className="pot-flask" /><span className="pot-n">1</span><span className="pot-key">G</span></div>
       </div>
     </>
   );
@@ -44,7 +48,7 @@ function ControlsLine({ binds }) {
   const k = a => primaryLabel(binds, a);
   return (
     <div id="controls">
-      {k('left')}/{k('right')} Move · {k('jump')} Jump (x2) · {k('attack')} Attack · {k('down')} Crouch, {k('down')}{k('down')} Drop · {k('down')}+{k('attack')} in air: Plunge · {k('dash')} Dash · {k('skill1')}–{k('skill5')} Skills · {k('hpPotion')}/{k('mpPotion')} Potions · {k('armory')} Armory
+      {k('left')}/{k('right')} Move · {k('jump')} Jump (x2) · {k('attack')} Attack · {k('up')}+{k('attack')} Up attack · {k('up')}+skill: aim up · {k('down')} Crouch, {k('down')}{k('down')} Drop · {k('down')}+{k('attack')} in air: Plunge · {k('dash')} Dash · {k('skill1')}/{k('skill2')} Skills (⇄ to swap) · {k('hpPotion')}/{k('mpPotion')} Potions · {k('armory')} Armory
     </div>
   );
 }
@@ -53,23 +57,26 @@ function App() {
   const [loadout, setLoadout] = useState(loadLoadout);
   const [binds, setBindsState] = useState(loadBinds);
   const [armory, setArmory] = useState(false);
+  const [picker, setPicker] = useState(null);       // skill slot being swapped
   const host = useRef(null);
   useEffect(() => {
     host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => setArmory(a => !a) });
     return () => host.current.destroy();
   }, []);
-  useEffect(() => { if (host.current) host.current.setArmoryOpen(armory); }, [armory]);
+  useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || picker !== null); }, [armory, picker]);
   const change = l => { setLoadout(l); saveLoadout(l); if (host.current) host.current.applyLoadout(l); };
   const changeBinds = b => { setBindsState(b); saveBinds(b); if (host.current) host.current.setBinds(b); };
   const openArmory = React.useCallback(() => setArmory(a => !a), []);
   const press = React.useCallback(a => host.current && host.current.press(a), []);
   const release = React.useCallback(a => host.current && host.current.release(a), []);
+  const swap = React.useCallback(i => setPicker(i), []);
   return (
     <div id="wrap">
       <div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩</div>
-      <GameDom onArmory={openArmory} onPress={press} onRelease={release} />
+      <GameDom onArmory={openArmory} onPress={press} onRelease={release} onSwap={swap} />
       <ControlsLine binds={binds} />
-      <Controller onPress={press} onRelease={release} />
+      <Controller onPress={press} onRelease={release} onSwap={swap} onArmory={openArmory} />
+      {picker !== null && host.current && <SkillPicker host={host.current} slot={picker} onClose={() => setPicker(null)} />}
       {armory && <Armory loadout={loadout} onChange={change} binds={binds} onBinds={changeBinds} host={host.current} onClose={() => setArmory(false)} />}
     </div>
   );

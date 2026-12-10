@@ -85,7 +85,7 @@ export const player = {
     this.clock += dt;
     if (this.flip > 0) this.flip = Math.max(0, this.flip - dt / 380);
     if (this.shock) { this.shock.life -= dt; if (this.shock.life <= 0) this.shock = null; }
-    for (let i = 0; i < 5; i++) if (game.skillCD[i] > 0) { game.skillCD[i] -= dt; updateSkillCD(i); }
+    for (let i = 0; i < game.skillCD.length; i++) if (game.skillCD[i] > 0) { game.skillCD[i] -= dt; updateSkillCD(i); }
     for (let i = game.timers.length - 1; i >= 0; i--) { const tm = game.timers[i]; tm.t -= dt; if (tm.t <= 0) { game.timers.splice(i, 1); tm.fn(); } }
     for (let i = this.ghosts.length - 1; i >= 0; i--) if (--this.ghosts[i].life <= 0) this.ghosts.splice(i, 1);
     this.squash *= .78;
@@ -231,7 +231,8 @@ export const player = {
       return;
     }
     let def;
-    if (!this.onGround) def = S.ATK.air;
+    if (held.up && !down) def = S.ATK.up;                 // Up + Attack: rising slash / upward stab (anti-air)
+    else if (!this.onGround) def = S.ATK.air;
     else if (down) def = S.ATK.crouch;
     else { const n = S.ATK.combo.length; def = S.ATK.combo[this.comboStep % n]; this.comboStep = (this.comboStep + 1) % n; this.combo = this.comboStep === 0 ? n : this.comboStep; }
     this.comboT = def.dur + 380;

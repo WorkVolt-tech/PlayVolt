@@ -108,10 +108,10 @@ function SkillsTab({ host }) {
   const [slot, setSlot] = useState(0);
   const refresh = () => setState(host.getSkills());
   const byId = Object.fromEntries(state.list.map(x => [x.id, x]));
-  const put = id => { host.setEquip(slot, id); refresh(); setSlot(s => Math.min(4, s + 1)); };
+  const put = id => { host.setEquip(slot, id); refresh(); setSlot(s => Math.min(1, s + 1)); };
   return (
     <div className="skills-tab">
-      <p className="arm-help">Pick a slot, then a skill to put in it. Each skill costs mana (MP) per cast. Collect more souls of a skill to rank it up (+20% damage per rank).</p>
+      <p className="arm-help">You can equip 2 skills. Pick a slot, then a skill to put in it (or tap ⇄ on a skill slot during play). Each skill costs mana (MP) per cast. Collect more souls of a skill to rank it up (+20% damage per rank).</p>
       <div className="slot-row">
         {state.equip.map((id, i) => (
           <button key={i} className={'eslot' + (slot === i ? ' sel' : '')} onClick={() => setSlot(i)}>
