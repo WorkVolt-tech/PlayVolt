@@ -1,4 +1,5 @@
 // The knight: movement, jumping, dashing, crouching, melee timeline, damage, levelling; and the melee move sets.
+import { defense } from '../combat/attrs.js';
 import { bbox, sweep } from '../combat/blade.js';
 import { dizzy } from '../combat/clash.js';
 import { held, taps } from '../core/input.js';
@@ -31,6 +32,7 @@ export const player = {
       return;
     }
     if (this.wraith || this.iframes > 0) return;
+    d = Math.max(1, Math.round(d * (1 - defense())));                // VIT: physical defense
     this.hp = Math.max(0, this.hp - d);
     this.iframes = 800;
     if (fromX !== undefined) {                                  // knocked back, swing interrupted
@@ -60,7 +62,7 @@ export const player = {
   gainXP(amount) {
     this.xp += amount;
     while (this.xp >= this.xpNext) {
-      this.xp -= this.xpNext; this.level++; this.xpNext = xpFor(this.level);
+      this.xp -= this.xpNext; this.level++; this.xpNext = xpFor(this.level); if (S.onLevel) S.onLevel();
       this.maxHp += 15; this.hp = Math.min(this.maxHp, this.hp + 20); this.maxMp += 6; this.mp = this.maxMp; updateMP(); levelUpBanner();
     }
     updateXP();

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ACTIONS, DEFAULT_BINDS, keyLabel, rebind } from '../game/controls.js';
 import { ITEMS, SLOTS, SKIN_TONES, HAIR_COLORS, EYE_COLORS, HAIR_STYLES, BODIES, resolveLoadout, statText } from '../game/gear.js';
 import { drawHero } from '../game/hero.js';
+import { ATTRS, ATTR_INFO, scalingText } from '../game/combat/attrs.js';
 
 // Large animated preview of the knight wearing the current loadout.
 function HeroPreview({ loadout }) {
@@ -97,6 +98,7 @@ function GearTab({ loadout, onChange, host }) {
                       title={has(it.id) ? '' : w.gearSource(it.id)} onClick={() => setGear(s.id, it.id)}>
                       <span className="item-name">{has(it.id) ? it.name : '🔒 ' + it.name}</span>
                       <span className="item-stat">{has(it.id) ? statText(it) : w.gearSource(it.id)}</span>
+                      {it.type && <span className="item-scale">Scales: {scalingText(it.type)}</span>}
                     </button>
                   ))}
                 </div>
@@ -180,6 +182,39 @@ function ControlsTab({ binds, onBinds }) {
   );
 }
 
+// Attributes: 5 AP every level, spent here. Shift-click (or the ×5 button) spends five at once.
+function StatsTab({ host }) {
+  const w = host.world(), [, bump] = useState(0), info = w.attrInfo();
+  const spend = (k, n) => { if (w.spendAP(k, n)) bump(x => x + 1); };
+  const line = {
+    str: `+${info.phys}% physical damage with this weapon · ${info.pen}% armor penetration`,
+    dex: `${info.crit}% critical chance (crits deal 1.6×)`,
+    int: `+${info.spell} soul power · +${info.mp} max mana`,
+    luk: `+${info.loot}% souls, potions & gold · ${info.treasure}% treasure pouches`,
+    vit: `+${info.hp} max health · ${info.def}% less damage taken`,
+  };
+  return (
+    <div className="stats-tab">
+      <div className="ap-head"><b>Level {info.level}</b><span className={info.ap ? 'ap-has' : ''}>{info.ap} AP to spend</span><span className="ap-scale">Your weapon scales: {info.scaling}</span></div>
+      {ATTRS.map(k => (
+        <div key={k} className="attr-row">
+          <div className="attr-name"><b>{ATTR_INFO[k].name}</b><span>{ATTR_INFO[k].full}</span></div>
+          <div className="attr-val">{info.attrs[k]}</div>
+          <div className="attr-desc"><span>{ATTR_INFO[k].what}</span><span className="attr-now">{line[k]}</span></div>
+          <div className="attr-btns">
+            <button disabled={!info.ap} onClick={e => spend(k, e.shiftKey ? 5 : 1)} aria-label={'Add a point to ' + ATTR_INFO[k].full}>+</button>
+            <button disabled={info.ap < 2} onClick={() => spend(k, 5)} className="x5">×5</button>
+          </div>
+        </div>
+      ))}
+      <div className="ap-foot">
+        <span>You gain 5 AP every level. No weapon is off-limits — each just scales better with some attributes.</span>
+        <button disabled={info.gold < info.resetCost || Object.values(info.attrs).every(v => v === 5)} onClick={() => { if (w.resetAP()) bump(x => x + 1); }}>Reset points ({info.resetCost} g)</button>
+      </div>
+    </div>
+  );
+}
+
 export default function Armory({ loadout, onChange, binds, onBinds, host, onClose }) {
   const [tab, setTab] = useState('gear');
   return (
@@ -188,13 +223,14 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
         <div className="armory-head">
           <h2>☩ ARMORY ☩</h2>
           <div className="tabs">
-            {[['gear', 'Look & Gear'], ['skills', 'Skills'], ['controls', 'Controls']].map(([id, name]) => (
+            {[['gear', 'Look & Gear'], ['stats', 'Attributes' + (host && host.world && host.world() && host.world().attrInfo().ap ? ' ●' : '')], ['skills', 'Skills'], ['controls', 'Controls']].map(([id, name]) => (
               <button key={id} className={'tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{name}</button>
             ))}
           </div>
           <button className="arm-close" onClick={onClose}>Close</button>
         </div>
         {tab === 'gear' && <GearTab host={host} loadout={loadout} onChange={onChange} />}
+        {tab === 'stats' && host && <StatsTab host={host} />}
         {tab === 'skills' && host && <SkillsTab host={host} />}
         {tab === 'controls' && <ControlsTab binds={binds} onBinds={onBinds} />}
       </div>

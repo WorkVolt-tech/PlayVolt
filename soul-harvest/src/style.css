@@ -298,3 +298,24 @@
 .adv-side { margin-top: 6px; font-size: 12px; color: #f0e0c0; }
 .adv-q { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #2a1a34; color: #d8c8e8; font-size: 11.5px; }
 .adv-q.ready span:last-child { color: #8affb8; } .adv-q.done { opacity: .6; }
+
+/* ── attributes ── */
+.stats-tab { display: flex; flex-direction: column; gap: 6px; padding: 4px 2px; overflow: auto; }
+.ap-head { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; font-size: 13px; color: #f0e0c0; padding-bottom: 4px; }
+.ap-head .ap-has { color: #8affb8; font-weight: 700; } .ap-head .ap-scale { color: #c8a050; font-size: 11.5px; }
+.attr-row { display: grid; grid-template-columns: 92px 34px 1fr auto; gap: 8px; align-items: center; border: 1px solid #3a1a3a; border-radius: 6px; padding: 6px 8px; background: #1a0e22; }
+.attr-name { display: flex; flex-direction: column; } .attr-name b { color: #e8c870; font-size: 14px; } .attr-name span { color: #9a88b0; font-size: 10px; }
+.attr-val { font-size: 18px; color: #f4e8d0; text-align: center; font-family: 'Cinzel', serif; }
+.attr-desc { display: flex; flex-direction: column; font-size: 11px; color: #c8b8d8; } .attr-now { color: #8ae8a8; font-size: 10.5px; }
+.attr-btns { display: flex; gap: 4px; }
+.attr-btns button { min-width: 34px; height: 30px; font-size: 16px; color: #e8c870; background: #2a1634; border: 1px solid #6a4a8a; border-radius: 5px; cursor: pointer; }
+.attr-btns button.x5 { font-size: 11px; }
+.attr-btns button:disabled { opacity: .3; cursor: default; }
+.ap-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 10.5px; color: #9a88b0; padding-top: 4px; }
+.ap-foot button { font-family: 'Cinzel', serif; font-size: 11px; color: #c8a050; background: #1a0e22; border: 1px solid #5a3a2a; border-radius: 4px; padding: 5px 10px; cursor: pointer; }
+.ap-foot button:disabled { opacity: .4; cursor: default; }
+.item-scale { display: block; font-size: 9.5px; color: #c8a050; }
+@media (max-width: 560px) { .attr-row { grid-template-columns: 70px 28px 1fr; } .attr-btns { grid-column: 1 / -1; justify-content: flex-end; } }
+
+.armory-btn.has-ap { position: relative; border-color: #8affb8; }
+.armory-btn.has-ap::after { content: ''; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: #8affb8; box-shadow: 0 0 6px #8affb8; }

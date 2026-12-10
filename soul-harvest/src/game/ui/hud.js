@@ -12,7 +12,7 @@ export function updateHP() { document.getElementById('hp-fill').style.width = (M
 export function updateXP() { document.getElementById('xp-fill').style.width = (player.xp / player.xpNext * 100) + '%'; document.getElementById('level-display').textContent = player.level; }
 export function updateSouls() { document.getElementById('souls-display').textContent = player.souls; }
 export function showMsg(t) { const e = document.getElementById('msg'); e.innerHTML = t.replace('\n', '<br>'); e.style.display = 'block'; }
-export function levelUpBanner() { const b = document.getElementById('lvlup'); b.style.opacity = 1; setTimeout(() => b.style.opacity = 0, 2200); notif('✦ LEVEL ' + player.level + ' — Max HP +15, Spell Power +5 ✦'); }
+export function levelUpBanner() { const b = document.getElementById('lvlup'); b.style.opacity = 1; setTimeout(() => b.style.opacity = 0, 2200); notif('✦ LEVEL ' + player.level + ' — +5 AP to spend in the Armory ✦'); }
 const slotEls = i => document.querySelectorAll(`[data-sl="${i}"]`);
 export function updateSkillBar() {
   for (let i = 0; i < 2; i++) for (const el of slotEls(i)) {

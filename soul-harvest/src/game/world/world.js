@@ -1,4 +1,5 @@
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
+import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, summary, treasureChance } from '../combat/attrs.js';
 import { addFx } from '../combat/skills.js';
 import { SOUL, SOULS } from '../combat/souls.js';
 import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
@@ -30,17 +31,17 @@ export const world = {
 // ── progress ──────────────────────────────────────
 function newProgress(equipped) {
   return { gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
-    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0 };
+    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0 };
 }
 export function snapshot() {
   const p = world.prog;
   return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
-    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, time: Date.now() };
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, time: Date.now() };
 }
 export function save() { if (world.prog) writeSave(snapshot()); }
-export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15 + ((world.prog && world.prog.bonusHp) || 0);
-export const levelMp = () => 60 + (player.level - 1) * 6 + ((world.prog && world.prog.bonusMp) || 0);
+export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15 + ((world.prog && world.prog.bonusHp) || 0) + hpBonus();
+export const levelMp = () => 60 + (player.level - 1) * 6 + ((world.prog && world.prog.bonusMp) || 0) + mpBonus();
 
 // Start the world: continue the saved game, or begin a new one at Haven.
 export function startWorld(equippedIds = []) {
@@ -49,7 +50,8 @@ export function startWorld(equippedIds = []) {
   if (d) {
     world.prog = { gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
-      abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0 };
+      abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
+      attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL };   // older saves: AP for every level already gained
     Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save
     player.xp = Math.min(player.xp, player.xpNext - 1);
     for (const s of SOULS) soulInv[s.id] = (d.soulInv && d.soulInv[s.id]) || 0;
@@ -59,6 +61,10 @@ export function startWorld(equippedIds = []) {
   S.abilities = world.prog.abilities;
   for (const [r, t] of Object.entries(TRIALS)) if (world.prog.flags[t.boss]) world.prog.flags['trial_' + r] = true;   // saves from before trials: a slain boss counts
   S.onXP = () => checkTrials();
+  S.attrs = world.prog.attrs;
+  S.onLevel = () => { world.prog.ap += AP_PER_LEVEL; markAP(); };
+  markAP();
+  player.maxHp = levelHp(); player.hp = Math.min(player.hp, player.maxHp) || player.maxHp; player.maxMp = levelMp(); updateHP(); updateMP();
   player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp;
   updateHP(); updateMP(); updateXP(); updateSouls(); updateSoulPanel(); updateSkillBar(); updatePotions(); updateGold();
   const ws = world.prog.waystone;
@@ -160,7 +166,8 @@ function onEnemyDeath(e) {
     checkTrials();
   }
   const lv = world.map ? world.map.lvl : 5;
-  const gold = Math.round((3 + lv * 1.6) * (e.elite ? 4 : 1) * (e.isBoss ? 12 : 1) * (.7 + Math.random() * .6));
+  let gold = Math.round((3 + lv * 1.6) * (e.elite ? 4 : 1) * (e.isBoss ? 12 : 1) * (.7 + Math.random() * .6) * lootMult());   // LUK: more gold
+  if (!e.isBoss && Math.random() < treasureChance()) { gold *= 5; floatTxt(e.wx, e.y - 50, 'TREASURE!', '#ffd24a'); }   // LUK: treasure pouches
   soulOrbs.push({ wx: e.wx - 10, y: e.y - 18, vy: -3, life: 900, pulse: 0, gold });
   if (e.bossDef) {
     const firstKill = !world.prog.flags[e.bossDef.flag];
@@ -496,6 +503,24 @@ export function questTurnIn(qid) {
   save(); return true;
 }
 export function questList() { return Object.keys(QUESTS).filter(id => world.prog.quests[id]).map(questInfo); }
+
+// ── attributes (Armory) ──
+function markAP() { for (const b of document.querySelectorAll('.armory-btn:not(.map-btn)')) b.classList.toggle('has-ap', world.prog.ap > 0); }
+export function attrInfo() { const p = world.prog; return { attrs: { ...p.attrs }, ap: p.ap, level: player.level, resetCost: respecCost(), gold: p.gold, ...summary(S.ATK.type) }; }
+const respecCost = () => 40 * player.level;
+export function spendAP(k, n = 1) {
+  const p = world.prog; n = Math.min(n, p.ap); if (!ATTRS.includes(k) || n <= 0) return false;
+  p.attrs[k] += n; p.ap -= n; markAP();
+  const hp = levelHp() - player.maxHp, mp = levelMp() - player.maxMp;                 // VIT / INT raise the caps right away
+  player.maxHp += hp; player.hp += Math.max(0, hp); player.maxMp += mp; player.mp += Math.max(0, mp); updateHP(); updateMP();
+  save(); return true;
+}
+export function resetAP() {
+  const p = world.prog, cost = respecCost(); if (p.gold < cost) return false;
+  addGold(-cost); let back = 0; for (const k of ATTRS) { back += p.attrs[k] - BASE_ATTR; p.attrs[k] = BASE_ATTR; } p.ap += back; markAP();
+  player.maxHp = levelHp(); player.hp = Math.min(player.hp, player.maxHp); player.maxMp = levelMp(); player.mp = Math.min(player.mp, player.maxMp); updateHP(); updateMP();
+  save(); return true;
+}
 
 // ── shops and travel (called from the React panels) ──
 export function shopInfo(kind) {

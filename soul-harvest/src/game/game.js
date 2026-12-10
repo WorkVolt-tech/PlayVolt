@@ -1,4 +1,5 @@
 // Game state: waves, spawning, the per-step update of every system, loot and drawing the world.
+import { lootMult, meleeDamage, spellBonus } from './combat/attrs.js';
 import { ptsHitRect, ptsNearPoint } from './combat/blade.js';
 import { tryClash } from './combat/clash.js';
 import { POTION_MAX, rankOf } from './combat/skills.js';
@@ -50,9 +51,10 @@ export const game = {
       return;
     }
     let dx = 0;
-    if (Math.random() < .4) { at(dx, { soul: e.type.soul2 && Math.random() < .35 ? e.type.soul2 : e.type.soul }); dx += 18; }
-    if (Math.random() < .1) { at(dx, { potion: 'hp' }); dx += 18; }
-    if (Math.random() < .13) at(dx, { potion: 'mp' });
+    const L = lootMult();
+    if (Math.random() < Math.min(.9, .4 * L)) { at(dx, { soul: e.type.soul2 && Math.random() < .35 ? e.type.soul2 : e.type.soul }); dx += 18; }
+    if (Math.random() < .1 * L) { at(dx, { potion: 'hp' }); dx += 18; }
+    if (Math.random() < .13 * L) at(dx, { potion: 'mp' });
   },
 
   collectSoul(soul) {
@@ -106,7 +108,7 @@ export const game = {
     player.update(dt);
     if (player.atkBox) for (const e of this.enemies) if (tryClash(e)) return;
     this.waveT += dt;
-    this.spellPow = player.level * 5 + S.kit.stats.spell;
+    this.spellPow = player.level * 5 + S.kit.stats.spell + spellBonus();
     for (const s of this.spawnQ) { s.delay -= dt; if (s.delay <= 0) { this.enemies.push(new Enemy(s.t, s.wx, GROUND - s.t.h / 2 - 2)); s.done = true; } }
     this.spawnQ = this.spawnQ.filter(s => !s.done);
     if (S.mode === 'survival') {                                // waves only run in the Trial; regions use spawn points
@@ -154,8 +156,10 @@ export const game = {
         {
           const side = Math.sign(e.wx - player.x) || player.dir;          // arcs can cut behind you: knock away from the knight
           const back = S.ATK.trait.backstab && !e.isBoss && e.dir === side;   // it is facing away from the knight
-          const dmg = back ? Math.round(ab.dmg * S.ATK.trait.backstab) : ab.dmg;
-          e.hit(dmg); floatTxt(e.wx, e.y - 32, '-' + dmg, back ? '#ff66aa' : ab.heavy ? '#ff8844' : '#ffcc44'); ab.hit.add(e);
+          const roll = meleeDamage(back ? ab.dmg * S.ATK.trait.backstab : ab.dmg, e, S.ATK.type);   // attributes: scaling, armor, crits
+          const dmg = roll.dmg;
+          e.hit(dmg); floatTxt(e.wx, e.y - 32, '-' + dmg, roll.crit ? '#ffffff' : back ? '#ff66aa' : ab.heavy ? '#ff8844' : '#ffcc44'); ab.hit.add(e);
+          if (roll.crit) floatTxt(e.wx, e.y - 46, 'CRIT!', '#fff0a0');
           if (back) floatTxt(e.wx, e.y - 46, 'BACKSTAB', '#ff88cc');
           if (ab.pull && !e.isBoss) knock(e, -side, ab.kb * .7); else knock(e, side, ab.kb);
           landed = true;
