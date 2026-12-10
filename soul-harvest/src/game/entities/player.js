@@ -148,7 +148,8 @@ export const player = {
     // double-tap down (or down + jump) on a floating platform drops through it
     // Drops through only the one-way ledge underfoot; keep holding down after the drop to also pass the ones below.
     const standingOn = () => platforms.find(pl => pl.kind === 'plat' && Math.abs(this.y + this.h / 2 - pl.y) < 1.5 && this.x + this.w / 2 > pl.wx && this.x - this.w / 2 < pl.wx + pl.w);
-    const onPlatform = this.onGround && !!standingOn() && !solidUnder(this.x, this.y + this.h / 2);
+    const feet = this.y + this.h / 2, solidFloor = platforms.some(q => q.kind === 'solid' && !q.off && this.x > q.wx + 4 && this.x < q.wx + q.w - 4 && Math.abs(feet - q.y) < 2);
+    const onPlatform = this.onGround && !!standingOn() && !solidFloor;   // only real solid ground blocks the drop (solidUnder also counts the ledge itself)
     const dropThrough = () => {
       this.dropPlat = standingOn() || null; this.dropHold = true; this.onGround = false; this.coyote = 0; this.y += 3; this.vy = 2; this.crouching = false;
       this.atk = null; this.atkBox = null; addPart(this.x, this.y + 18, '#5a4a6a', 5, 2);
