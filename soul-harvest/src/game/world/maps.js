@@ -26,6 +26,8 @@
 //   seals         [x, y, w, h, need] — a barrier that stands until a trial (flag) is done
 //   winds         [x, w, dir, force, period, phase?] — blizzard gusts that come and go
 //   updrafts      [x, y, w, h] — columns of rising light that lift you
+//   npcs          quest givers: { kind: 'quest', quest, x, y } (see QUESTS); 'free' quests get a cage / ice block around them
+//   qitems        [x, y, quest] — a 'find' quest's lost item (appears once the quest is accepted)
 //   bogs          [x, y, w] — bog water lying on the ground at y: slows you and slowly rots your HP
 export const REGIONS = {
   haven: { name: 'Haven', lvl: 'Town' },
@@ -53,6 +55,7 @@ export const MAPS = {
     waystone: { id: 'haven', x: 1080, y: 350, name: 'Haven' },
     npcs: [
       { kind: 'adventures', x: 200, y: 350, name: "Adventurer's Board" },
+      { kind: 'merchant', x: 1200, y: 350, name: 'Mortimer · Rare Goods', need: 'mortimer' },
       { kind: 'potions', x: 360, y: 350, name: 'Mira · Potions' },
       { kind: 'smith', x: 720, y: 350, name: 'Gorran · Blacksmith' },
     ],
@@ -61,6 +64,7 @@ export const MAPS = {
 
   road1: {
     name: 'Crossroads', region: 'road', theme: 'road', w: 2200, h: 390, floor: 350, lvl: 1, foe: .7,
+    npcs: [{ kind: 'quest', quest: 'aldric', x: 1600, y: 350 }],
     relics: [[1275, 190]],
     ground: [[0, 350, 2200, 40]],
     plats: [[300, 272, 120], [480, 212, 100], [760, 272, 130], [1050, 250, 110], [1230, 190, 90], [1500, 272, 120], [1720, 220, 110], [1920, 272, 120]],
@@ -125,6 +129,7 @@ export const MAPS = {
 
   keep1: {
     name: 'Keep Gate', region: 'keep', theme: 'keep', w: 2000, h: 390, floor: 350, lvl: 5, foe: 1,
+    npcs: [{ kind: 'quest', quest: 'ober', x: 1050, y: 350 }],
     relics: [[725, 170], [1195, 160]],
     ground: [[0, 350, 2000, 40]],
     plats: [[80, 278, 120], [260, 230, 100], [430, 278, 120], [600, 230, 100], [760, 278, 120], [680, 170, 90], [950, 278, 120], [1100, 230, 100],
@@ -181,6 +186,7 @@ export const MAPS = {
   // ── Darkwood: a dark forest off the Crossroads. Its boss teaches the Wall Jump.
   wood1: {
     name: 'Whispering Trees', region: 'wood', theme: 'forest', w: 2400, h: 620, floor: 580, lvl: 6, foe: 1.05,
+    qitems: [[2010, 420, 'aldric']],
     relics: [[1805, 330], [610, 340]],
     ground: [[0, 580, 2400, 40], [600, 490, 300, 90], [1500, 505, 260, 75], [1990, 505, 170, 20], [2140, 525, 20, 55]],   // floor, two mossy hills, a fallen-log den
     plats: [[200, 500, 110], [380, 420, 110], [560, 340, 100], [760, 300, 120], [980, 380, 110], [1150, 300, 100], [1350, 420, 110],
@@ -232,6 +238,7 @@ export const MAPS = {
   // ── Catacombs: down from the Old Bridge ravine
   crypt1: {
     name: 'Ossuary', region: 'crypt', theme: 'crypt', w: 2400, h: 620, floor: 580, lvl: 8, foe: 1.2,
+    npcs: [{ kind: 'quest', quest: 'mortimer', x: 1000, y: 580 }],
     relics: [[1305, 400], [1955, 400]],
     ground: [[0, 580, 700, 40], [800, 580, 600, 40], [1500, 580, 900, 40], [0, 0, 2400, 120]],   // floor with two pits; low ceiling
     plats: [[300, 470, 110], [520, 400, 110], [1000, 470, 120], [1250, 400, 110], [1650, 470, 120], [1900, 400, 110], [2150, 470, 110]],
@@ -281,6 +288,7 @@ export const MAPS = {
   // ── Cursed Swamp: below the Catacombs. Its boss teaches the Breaker Dash.
   swamp1: {
     name: 'Rotting Mire', region: 'swamp', theme: 'swamp', w: 2800, h: 620, floor: 580, lvl: 10, foe: 1.3,
+    npcs: [{ kind: 'quest', quest: 'hagga', x: 1790, y: 510 }],
     relics: [[1375, 380], [2235, 370]],
     ground: [[0, 580, 2800, 40], [900, 520, 160, 60], [1700, 510, 180, 70]],          // floor and two mud banks
     plats: [[260, 500, 110], [450, 430, 100], [700, 470, 110], [1100, 440, 120], [1320, 380, 110], [1520, 450, 110], [1950, 440, 120], [2180, 370, 110], [2420, 460, 120]],
@@ -332,6 +340,7 @@ export const MAPS = {
   // ── Clockwork Tower: behind the Warden's throne. Ride the gear lifts up; its boss teaches the Ledge Grab.
   clock1: {
     name: 'Gear Works', region: 'clock', theme: 'clock', w: 1400, h: 1400, floor: 1360, lvl: 12, foe: 1.4,
+    npcs: [{ kind: 'quest', quest: 'tink', x: 900, y: 1360 }],
     relics: [[1225, 690], [1095, 580]],
     ground: [[0, 1360, 1400, 40], [0, 1140, 90, 220], [900, 200, 500, 30]],     // floor, a sealed pillar (Ledge Grab), the top landing
     plats: [[560, 960, 120], [780, 870, 110], [1180, 690, 90], [1040, 580, 110], [620, 300, 110], [770, 250, 80], [40, 200, 90]],   // last: Soul Glide ledge
@@ -366,6 +375,7 @@ export const MAPS = {
 
   clock3: {
     name: 'Pendulum Hall', region: 'clock', theme: 'clock', w: 2600, h: 620, floor: 580, lvl: 13, foe: 1.4,
+    qitems: [[1130, 470, 'tink']],
     relics: [[1300, 380]],
     ground: [[0, 580, 2600, 40], [0, 0, 2600, 90], [2380, 460, 220, 20]],               // floor, vault, roof of a maintenance niche
     breakables: [{ id: 'hall_niche', x: 2380, y: 480, w: 24, h: 100, dash: true }],      // rune-cracked panel (Breaker Dash)
@@ -380,6 +390,7 @@ export const MAPS = {
   // ── Frozen Crypt: beyond the Bell Chamber. Ice floors, falling icicles; its boss teaches Soul Glide.
   frost1: {
     name: 'Rime Halls', region: 'frost', theme: 'frost', w: 2600, h: 700, floor: 660, lvl: 14, foe: 1.5,
+    npcs: [{ kind: 'quest', quest: 'yorren', x: 1200, y: 660 }],
     relics: [[2105, 420], [355, 380]],
     ground: [[0, 660, 2600, 40], [0, 0, 2600, 90]],                                   // floor and an icy ceiling
     plats: [[300, 560, 110], [480, 470, 110], [300, 380, 110], [480, 290, 110],         // a climb on the left…
@@ -434,6 +445,7 @@ export const MAPS = {
   // ── Soul Sanctuary: past the Frozen Throne. Phase platforms; the Seraph guards the seal on the Abyss.
   sanc1: {
     name: 'Hall of Echoes', region: 'sanctuary', theme: 'sanctuary', w: 2700, h: 700, floor: 660, lvl: 17, foe: 1.6,
+    npcs: [{ kind: 'quest', quest: 'lumen', x: 500, y: 660 }],
     relics: [[655, 480], [1300, 610]],
     ground: [[0, 660, 900, 40], [1950, 660, 750, 40]],                               // two marble floors across a bottomless nave
     plats: [[300, 560, 110], [600, 480, 110], [2150, 560, 110], [2400, 470, 110]],
@@ -533,6 +545,48 @@ export const TRIALS = {
   sanctuary: { name: 'Trial of Echoes', kills: 22, relic: 'Soul Feather', relics: 3, level: 19, boss: 'seraph', unlocks: "the Seraph's Choir", gold: 380 },
   abyss:     { name: 'Into the Dark', kills: 25, relic: 'Void Shard', relics: 3, level: 21, boss: 'devourer', unlocks: 'the Heart of the Abyss', gold: 500 },
 };
+// Side quests from the people you meet out in the world.
+//   find:  bring back something they lost (it only shows up once you've agreed to look)
+//   hunt:  slay a number of one kind of monster, anywhere
+//   free:  break them out of a cage or a block of ice
+export const QUESTS = {
+  aldric: { name: 'The Lost Beads', who: 'Brother Aldric', look: 'pilgrim', kind: 'find', item: 'Prayer Beads', where: 'in Darkwood',
+    intro: 'Bless you, traveller. Thieving bats took my prayer beads into Darkwood. I am too old for those woods… would you look for them?',
+    active: 'The beads are somewhere in Darkwood — up high, I think. The bats like high places.',
+    ready: 'My beads! The road feels shorter already. Take this — and this hood, it kept me warm for forty winters.',
+    done: 'Walk in the light, knight.', reward: { gold: 150, xp: 120, gear: ['head', 'pilgrim_hood'] } },
+  ober: { name: 'A Knight\'s Vengeance', who: 'Sir Ober', look: 'knight', kind: 'hunt', type: 'blood_knight', count: 6,
+    intro: 'Blood Knights cut down my whole company in these halls. My leg is broken. Slay six of them for me — for my brothers.',
+    active: 'More of them still walk. Six, knight. I am counting.',
+    ready: 'Six. It is done. My brothers can rest. Wear my helm — it has no more use on a man who cannot stand.',
+    done: 'I will limp home now. Thank you.', reward: { gold: 220, xp: 260, gear: ['head', 'ober_helm'] } },
+  mortimer: { name: 'The Caged Merchant', who: 'Mortimer', look: 'merchant', kind: 'free', cage: 'cage',
+    intro: 'Psst! You there! The dead locked me in here with my wares. Break these bars and I\'ll make it worth your while!',
+    active: 'The bars! Hit the bars! They\'re old — a few good blows will do it.',
+    ready: 'Free! Ha! I\'m setting up shop in Haven, by the waystone. Come see me — I have things the smith has never heard of.',
+    done: 'Find me in Haven, friend.', reward: { gold: 100, xp: 200, unlock: 'merchant' } },
+  hagga: { name: 'Bones for the Brew', who: 'Old Hagga', look: 'witch', kind: 'hunt', type: 'necromancer', count: 5,
+    intro: 'Heh. A knight in my swamp. Necromancers steal my dead and spoil my brews. Bring down five of them and I\'ll brew you something that thickens the blood.',
+    active: 'Five necromancers, dearie. Their kind are all over the Catacombs and my swamp.',
+    ready: 'Ohh, lovely. Drink this — bog-blood draught. You\'ll find it harder to die now. Heh heh.',
+    done: 'Mind the toads.', reward: { gold: 120, xp: 300, maxHp: 25 } },
+  tink: { name: 'The Missing Mainspring', who: 'Tink', look: 'apprentice', kind: 'find', item: 'Mainspring', where: 'in the Pendulum Hall',
+    intro: 'Oh no, oh no — the great clock\'s mainspring flew off down the Pendulum Hall! The Artificer will dismantle me! Can you fetch it?',
+    active: 'It rolled somewhere in the Pendulum Hall. Watch the blades — they don\'t stop for anyone.',
+    ready: 'The mainspring! You saved my gears. Here, my spare goggles — they see right through smoke.',
+    done: 'Tick, tock, thank you!', reward: { gold: 260, xp: 380, gear: ['head', 'tinker_goggles'] } },
+  yorren: { name: 'Frozen Solid', who: 'Scout Yorren', look: 'scout', kind: 'free', cage: 'ice',
+    intro: 'Mmmph! Mmmph!! (A scout is frozen inside a block of ice. Break it!)',
+    active: 'Mmmph! (Keep hitting the ice!)',
+    ready: '*gasp* I thought I\'d be a statue forever. I mapped these crypts — take my pay, I owe you my life.',
+    done: 'Stay out of the wind, friend.', reward: { gold: 400, xp: 500 } },
+  lumen: { name: 'Rest for the Lingering', who: 'A lingering soul', look: 'soul', kind: 'hunt', type: 'ghost', count: 8,
+    intro: '…the ghosts here were people once… they wail and cannot rest… set eight of them free… and I will give you what little light I have left…',
+    active: '…eight… they drift through every sanctuary hall…',
+    ready: '…they are quiet now… take my light… may it fill you when you need it most…',
+    done: '…', reward: { gold: 200, xp: 650, maxMp: 20 } },
+};
+export const MERCHANT = { traveler_cloak: 450, duelist_gloves: 700, moonsilver_scythe: 1400 };
 export const START = { map: 'haven', at: 'haven' };   // new games begin at Haven's waystone
 // Gear everyone starts with; the rest is bought in Haven or found in the world.
 export const STARTER_GEAR = ['rusty_sword', 'wanderer_hood', 'bare', 'leather_tunic', 'tattered_cape', 'no_cape', 'cloth_wraps', 'old_boots'];

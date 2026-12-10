@@ -285,3 +285,16 @@
 .adv-bar i { display: block; height: 100%; background: linear-gradient(90deg, #a87a2a, #e8c870); }
 .adv li.ok .adv-bar i { background: #5ac88a; }
 .adv-reward { font-size: 10.5px; color: #c8a050; }
+
+/* ── people ── */
+.npc-talk { display: flex; flex-direction: column; gap: 8px; }
+.npc-line { font-style: italic; color: #f0e4d0; font-size: 13px; line-height: 1.5; margin: 2px 0; }
+.npc-quest { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 12px; color: #d8c8e8; border-top: 1px solid #3a1a3a; padding-top: 8px; }
+.npc-quest b { color: #e8c870; }
+.npc-reward { font-size: 11px; color: #c8a050; }
+.npc-btns { display: flex; gap: 8px; }
+.npc-btns .wp-row { flex: 1; justify-content: center; }
+.npc-btns .wp-row.on { border-color: #e8c870; color: #e8c870; }
+.adv-side { margin-top: 6px; font-size: 12px; color: #f0e0c0; }
+.adv-q { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #2a1a34; color: #d8c8e8; font-size: 11.5px; }
+.adv-q.ready span:last-child { color: #8affb8; } .adv-q.done { opacity: .6; }

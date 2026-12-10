@@ -67,7 +67,7 @@ function WorldMap({ world }) {
 
 // Adventures: each region's trial — hunt, find, grow — and what it unseals.
 function Adventures({ world }) {
-  const list = world.adventures();
+  const list = world.adventures(), quests = world.questList ? world.questList() : [];
   if (!list.length) return <p className="wp-help">No adventures yet — set out on the Forgotten Road.</p>;
   const bar = (n, of) => <span className="adv-bar"><i style={{ width: Math.min(100, n / of * 100) + '%' }} /></span>;
   return (
@@ -86,6 +86,26 @@ function Adventures({ world }) {
         </div>
       ))}
       <p className="wp-help">Relics glow gold — look on high ledges and hidden corners. Monsters respawn, so you can always hunt for more.</p>
+      {quests.length > 0 && <div className="adv-side"><b>Side quests</b>
+        {quests.map(q => <div key={q.id} className={'adv-q' + (q.state === 'done' ? ' done' : q.state === 'ready' ? ' ready' : '')}><span>{q.name}</span><span>{q.state === 'done' ? '✓ done' : q.state === 'ready' ? `Return to ${q.who}` : q.progress}</span></div>)}
+      </div>}
+    </div>
+  );
+}
+
+// Talking to someone out in the world: what they say, what they want, and what they'll give.
+function NpcTalk({ world, qid, refresh, onClose }) {
+  const q = world.questInfo(qid);
+  return (
+    <div className="npc-talk">
+      <p className="npc-line">“{q.text}”</p>
+      {q.state !== 'done' && <div className="npc-quest"><b>{q.name}</b><span>{q.state === 'offer' ? (q.kind === 'hunt' ? `Slay ${q.count} ${q.type.replace('_', ' ')}s` : q.kind === 'find' ? `Find the ${q.item} ${q.where}` : '') : q.progress}</span></div>}
+      {q.state !== 'done' && <div className="npc-reward">Reward: {q.rewards}</div>}
+      <div className="npc-btns">
+        {q.state === 'offer' && <button className="wp-row on" onClick={() => { world.questAccept(qid); refresh(); }}>Accept</button>}
+        {q.state === 'ready' && <button className="wp-row on" onClick={() => { world.questTurnIn(qid); refresh(); }}>Turn in</button>}
+        <button className="wp-row" onClick={onClose}>{q.state === 'offer' ? 'Not now' : 'Farewell'}</button>
+      </div>
     </div>
   );
 }
@@ -102,7 +122,8 @@ export default function WorldPanel({ world, panel, onClose }) {
     const k = e => { if (e.timeStamp - opened < 120 && e.code === 'KeyM') return; if (e.code === 'KeyM' || e.key === 'Escape') { e.preventDefault(); onClose(); } };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [panel.kind]);
-  if (panel.kind === 'map' || panel.kind === 'adventures') {
+  if (panel.kind === 'npc') { title = panel.name; body = <NpcTalk world={world} qid={panel.quest} refresh={refresh} onClose={onClose} />; }
+  else if (panel.kind === 'map' || panel.kind === 'adventures') {
     const tab = panel.tab || (panel.kind === 'adventures' ? 'adv' : 'map');
     title = panel.kind === 'adventures' ? panel.name || 'Adventures' : 'World Map';
     body = (
@@ -132,7 +153,7 @@ export default function WorldPanel({ world, panel, onClose }) {
     );
   } else {
     const shop = world.shopInfo(panel.kind);
-    title = panel.name || (panel.kind === 'potions' ? 'Potions' : 'Blacksmith');
+    title = panel.name || (panel.kind === 'potions' ? 'Potions' : panel.kind === 'merchant' ? 'Rare Goods' : 'Blacksmith');
     body = (
       <>
         <div className="wp-gold"><span className="coin" /> {shop.gold} gold</div>

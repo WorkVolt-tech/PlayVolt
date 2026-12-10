@@ -10,13 +10,13 @@ import { BOSSES } from './entities/bosses.js';
 import { Enemy } from './entities/enemy.js';
 import { BOSS_TYPE, ET } from './entities/enemyTypes.js';
 import { buildMoves } from './entities/movesets.js';
-import { PLAYER_BASE_HP, clearTaps, player } from './entities/player.js';
+import { PLAYER_BASE_HP, clearTaps, player, xpFor } from './entities/player.js';
 import { game } from './game.js';
 import { resolveLoadout } from './gear.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from './ui/hud.js';
 import { cycleEquip, getSkills, setEquip } from './ui/skillsPanel.js';
 import { platforms } from './world/level.js';
-import { adventures, buy, drawWorldOverlay, gearSource, loadMap, mapInfo, ownedGear, shopInfo, startWorld, travelInfo, travelTo, updateWorld, world } from './world/world.js';
+import { adventures, buy, drawWorldOverlay, gearSource, loadMap, mapInfo, ownedGear, questAccept, questInfo, questList, questTurnIn, shopInfo, startWorld, travelInfo, travelTo, updateWorld, world } from './world/world.js';
 
 //
 //   core/state.js      shared state           core/util.js     camera, flash, particles, text
@@ -28,7 +28,7 @@ import { adventures, buy, drawWorldOverlay, gearSource, loadMap, mapInfo, ownedG
 //
 // ── restart ───────────────────────────────────────
 function restart() {
-  Object.assign(player, { x: 200, y: GROUND - 40, vx: 0, vy: 0, dir: 1, onGround: false, hp: PLAYER_BASE_HP + S.kit.stats.hp, maxHp: PLAYER_BASE_HP + S.kit.stats.hp, atkCD: 0, dashCD: 0, dashing: false, iframes: 0, wraith: false, atkBox: null, atkT: 0, combo: 0, comboT: 0, animT: 0, level: 1, xp: 0, xpNext: 30, souls: 0, dead: false, healCD: 0, mp: 60, maxMp: 60, potions: { hp: 2, mp: 1 }, potionCD: 0, wraithT: 0,
+  Object.assign(player, { x: 200, y: GROUND - 40, vx: 0, vy: 0, dir: 1, onGround: false, hp: PLAYER_BASE_HP + S.kit.stats.hp, maxHp: PLAYER_BASE_HP + S.kit.stats.hp, atkCD: 0, dashCD: 0, dashing: false, iframes: 0, wraith: false, atkBox: null, atkT: 0, combo: 0, comboT: 0, animT: 0, level: 1, xp: 0, xpNext: xpFor(1), souls: 0, dead: false, healCD: 0, mp: 60, maxMp: 60, potions: { hp: 2, mp: 1 }, potionCD: 0, wraithT: 0,
     atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true, ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null, crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, lastDownTap: -1e9, dodgeT: 0, dodged: false, stunT: 0 });
   S.hitStop = 0;
   SOULS.forEach(s => soulInv[s.id] = 0);
@@ -114,6 +114,6 @@ export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI }) {
   S.openWorldUI = onWorldUI || null;
   restart();
   return { setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
-    world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures },
+    world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList },
     debug: { game, player, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, world, loadMap, platforms, get clash() { return S.clash; } } };
 }

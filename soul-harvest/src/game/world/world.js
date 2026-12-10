@@ -11,7 +11,7 @@ import { game } from '../game.js';
 import { item } from '../gear.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
 import { level, platforms } from './level.js';
-import { MAPS, POTION_PRICE, REGIONS, SMITH, START, STARTER_GEAR, TRIALS } from './maps.js';
+import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GEAR, TRIALS } from './maps.js';
 import { loadSave, writeSave } from './save.js';
 
 // merchants, chests, secret walls and bosses, handles death/respawn, and saves progress.
@@ -22,7 +22,7 @@ const PORTAL_W = 36;
 
 export const world = {
   mapId: null, map: null,
-  spawners: [], chests: [], breakables: [], movers: [], bogs: [], ice: [], icicles: [], phases: [], relics: [], sinkers: [], pendulums: [], winds: [], updrafts: [], npcs: [], portals: [], waystone: null,
+  spawners: [], chests: [], breakables: [], movers: [], bogs: [], ice: [], icicles: [], phases: [], relics: [], qitems: [], sinkers: [], pendulums: [], winds: [], updrafts: [], npcs: [], portals: [], waystone: null,
   prog: null,                       // progress: gold, owned gear, waystones, flags, opened chests, broken walls…
   prompt: null, trans: null, banner: null, deadT: 0, saveT: 0, bossDone: null,
 };
@@ -30,17 +30,17 @@ export const world = {
 // ── progress ──────────────────────────────────────
 function newProgress(equipped) {
   return { gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
-    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set() };
+    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0 };
 }
 export function snapshot() {
   const p = world.prog;
   return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
-    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], time: Date.now() };
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, time: Date.now() };
 }
 export function save() { if (world.prog) writeSave(snapshot()); }
-export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15;
-export const levelMp = () => 60 + (player.level - 1) * 6;
+export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15 + ((world.prog && world.prog.bonusHp) || 0);
+export const levelMp = () => 60 + (player.level - 1) * 6 + ((world.prog && world.prog.bonusMp) || 0);
 
 // Start the world: continue the saved game, or begin a new one at Haven.
 export function startWorld(equippedIds = []) {
@@ -49,7 +49,7 @@ export function startWorld(equippedIds = []) {
   if (d) {
     world.prog = { gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
-      abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []) };
+      abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0 };
     Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save
     player.xp = Math.min(player.xp, player.xpNext - 1);
     for (const s of SOULS) soulInv[s.id] = (d.soulInv && d.soulInv[s.id]) || 0;
@@ -83,6 +83,7 @@ export function loadMap(id, at) {
   });
   world.relics = (m.relics || []).map(([x, y], i) => ({ id: id + '#' + i, x, y })).filter(r => !world.prog.relics.has(r.id));
   for (const [x, y, w, h, need] of m.seals || []) if (!world.prog.flags[need]) platforms.push({ wx: x, y, w, h, kind: 'solid', seal: need });
+  world.qitems = (m.qitems || []).map(([x, y, qid]) => ({ x, y, qid }));
   world.bogs = m.bogs || []; world.ice = m.ice || [];
   world.icicles = (m.icicles || []).map(([x, y]) => {                // falls to the first solid surface below it
     const land = Math.min(m.floor, ...platforms.filter(p => p.kind === 'solid' && p.y > y + 4 && x > p.wx && x < p.wx + p.w).map(p => p.y));
@@ -101,7 +102,13 @@ export function loadMap(id, at) {
   setWorld(m.w, m.h, m.floor);
   level.theme = m.theme;
   S.foeDmg = m.foe || 1; S.mode = m.mode || 'world';
-  world.portals = m.portals || []; world.waystone = m.waystone || null; world.npcs = m.npcs || [];
+  world.portals = m.portals || []; world.waystone = m.waystone || null; world.npcs = (m.npcs || []).filter(n => !n.need || world.prog.quests[n.need] === 'done');
+  for (const n of world.npcs) {                                      // a caged / frozen quest giver: break them out
+    const q = n.kind === 'quest' && QUESTS[n.quest]; if (!q || q.kind !== 'free') continue;
+    const cid = 'cage_' + n.quest; if (world.prog.broken.has(cid)) continue;
+    const b = { id: cid, x: n.x - 24, y: n.y - 58, w: 48, h: 58, hp: q.cage === 'ice' ? 5 : 4, style: q.cage };
+    const piece = { wx: b.x, y: b.y, w: b.w, h: b.h, kind: 'solid', cracked: true }; platforms.push(piece); world.breakables.push({ ...b, piece, left: b.hp });
+  }
   world.chests = (m.chests || []).map(c => ({ ...c, open: world.prog.chests.has(c.id) }));
   level.markers = [...world.portals.map(p => ({ x: p.x, y: p.y, col: '#66ddff' })), ...(world.waystone ? [{ x: world.waystone.x, y: world.waystone.y, col: '#66ff99' }] : [])];
   // enemies
@@ -142,6 +149,10 @@ export function isActive(e) { return e.isBoss || (Math.abs(e.wx - player.x) < 90
 // enemy deaths: boss flags and unique drops; spawners notice on their own
 function onEnemyDeath(e) {
   if (!world.prog || e.minion) return;
+  for (const [qid, q] of Object.entries(QUESTS)) if (q.kind === 'hunt' && world.prog.quests[qid] === 'active' && e.type === ET[q.type]) {
+    const n = world.prog.qkills[qid] = Math.min(q.count, (world.prog.qkills[qid] || 0) + 1);
+    notif(n >= q.count ? `✦ ${q.name}: done — return to ${q.who}` : `${q.name}: ${n}/${q.count}`);
+  }
   const r = world.map && world.map.region, t = TRIALS[r];
   if (t && !e.isBoss && !world.prog.flags['trial_' + r]) {
     const n = world.prog.kills[r] = (world.prog.kills[r] || 0) + 1;
@@ -270,6 +281,14 @@ export function updateWorld(dt) {
       player.dashing = true; player.dashT = Math.max(player.dashT, 60); player.bonk = 0;   // burst on through
     }
   }
+  // lost quest items: only there once you've agreed to look
+  for (const qi of world.qitems) {
+    if (world.prog.quests[qi.qid] !== 'active' || world.prog.qitems.has(qi.qid)) continue;
+    if (Math.abs(player.x - qi.x) < 20 && Math.abs(player.y - (qi.y - 16)) < 30) {
+      world.prog.qitems.add(qi.qid); const q = QUESTS[qi.qid];
+      notif(`✦ Found the ${q.item} — return to ${q.who}`); addPart(qi.x, qi.y - 16, '#9fe0ff', 16, 4); save();
+    }
+  }
   // trial relics: walk into them
   for (let i = world.relics.length - 1; i >= 0; i--) {
     const rl = world.relics[i];
@@ -330,7 +349,10 @@ export function updateWorld(dt) {
     } });
   }
   if (ws && near(ws.x, ws.y, 40)) opts.push({ x: ws.x, y: ws.y, label: '↑ Fast travel', go: () => S.openWorldUI && S.openWorldUI({ kind: 'travel' }) });
-  for (const n of world.npcs) if (near(n.x, n.y, 44)) opts.push({ x: n.x, y: n.y, label: '↑ ' + n.name, go: () => S.openWorldUI && S.openWorldUI({ kind: n.kind, name: n.name }) });
+  for (const n of world.npcs) if (near(n.x, n.y, 44)) {
+    if (n.kind === 'quest') { const q = QUESTS[n.quest]; opts.push({ x: n.x, y: n.y, label: '↑ Talk: ' + q.who, go: () => { questTalk(n.quest); S.openWorldUI && S.openWorldUI({ kind: 'npc', quest: n.quest, name: q.who }); } }); }
+    else opts.push({ x: n.x, y: n.y, label: '↑ ' + n.name, go: () => S.openWorldUI && S.openWorldUI({ kind: n.kind, name: n.name }) });
+  }
   for (const c of world.chests) if (!c.open && near(c.x, c.y, 34)) opts.push({ x: c.x, y: c.y, label: '↑ Open', go: () => openChest(c) });
   if (opts.length) {
     opts.sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x));
@@ -444,12 +466,43 @@ export function respawn() {
   loadMap(WAYSTONE_MAP[ws] || START.map, ws);
 }
 
+// ── side quests ──
+const questMet = (qid) => {
+  const q = QUESTS[qid], p = world.prog;
+  if (q.kind === 'find') return p.qitems.has(qid);
+  if (q.kind === 'hunt') return (p.qkills[qid] || 0) >= q.count;
+  return p.broken.has('cage_' + qid);
+};
+function questTalk(qid) { if (QUESTS[qid].kind === 'free' && !world.prog.quests[qid]) { world.prog.quests[qid] = 'active'; save(); } }   // you agree to help the moment you speak to them
+export function questState(qid) { const s = world.prog.quests[qid]; return s === 'done' ? 'done' : s === 'active' ? (questMet(qid) ? 'ready' : 'active') : 'offer'; }
+export function questInfo(qid) {
+  const q = QUESTS[qid], st = questState(qid), p = world.prog;
+  const progress = q.kind === 'hunt' ? `${p.qkills[qid] || 0}/${q.count} ${ET[q.type].label || q.type}s slain` : q.kind === 'find' ? (p.qitems.has(qid) ? `${q.item} found` : `Find the ${q.item} ${q.where}`) : (questMet(qid) ? 'Freed' : `Break the ${q.cage === 'ice' ? 'ice' : 'cage'}`);
+  const r = q.reward, rw = [r.gold && `${r.gold} gold`, r.xp && `${r.xp} XP`, r.gear && item(r.gear[0], r.gear[1]).name, r.maxHp && `+${r.maxHp} max HP`, r.maxMp && `+${r.maxMp} max MP`, r.unlock && 'a new shop in Haven'].filter(Boolean);
+  const cage = q.kind === 'free' && world.breakables.find(b => b.id === 'cage_' + qid);
+  const untouched = cage && cage.left === cage.hp;                   // a prisoner introduces themselves until you start on the bars
+  return { id: qid, ...q, state: st, text: q[st === 'offer' || (st === 'active' && untouched) ? 'intro' : st], progress, rewards: rw.join(' · ') };
+}
+export function questAccept(qid) { if (questState(qid) !== 'offer') return false; world.prog.quests[qid] = 'active'; notif(`Quest accepted: ${QUESTS[qid].name}`); save(); return true; }
+export function questTurnIn(qid) {
+  if (questState(qid) !== 'ready') return false;
+  const q = QUESTS[qid], r = q.reward; world.prog.quests[qid] = 'done';
+  if (r.gold) addGold(r.gold);
+  if (r.gear) unlockGear(r.gear[0], r.gear[1]);
+  if (r.maxHp) { world.prog.bonusHp += r.maxHp; player.maxHp += r.maxHp; player.hp += r.maxHp; updateHP(); }
+  if (r.maxMp) { world.prog.bonusMp += r.maxMp; player.maxMp += r.maxMp; player.mp += r.maxMp; updateMP(); }
+  notif(`✦ Quest complete: ${q.name}`); flash('#ffe8a0', .3);
+  if (r.xp) player.gainXP(r.xp);
+  save(); return true;
+}
+export function questList() { return Object.keys(QUESTS).filter(id => world.prog.quests[id]).map(questInfo); }
+
 // ── shops and travel (called from the React panels) ──
 export function shopInfo(kind) {
   if (kind === 'potions') return { gold: world.prog.gold, items: ['hp', 'mp'].map(k => ({ id: k, name: k === 'hp' ? 'Health potion' : 'Mana potion', price: POTION_PRICE[k], have: player.potions[k], max: 3 })) };
   const slots = ['weapon', 'head', 'chest', 'cloak', 'hands', 'feet'];
   const items = [];
-  for (const [id, price] of Object.entries(SMITH)) { const slot = slots.find(s => { try { return item(s, id).id === id; } catch (e) { return false; } }); if (slot) items.push({ id, slot, name: item(slot, id).name, price, owned: world.prog.owned.has(id) }); }
+  for (const [id, price] of Object.entries(kind === 'merchant' ? MERCHANT : SMITH)) { const slot = slots.find(s => { try { return item(s, id).id === id; } catch (e) { return false; } }); if (slot) items.push({ id, slot, name: item(slot, id).name, price, owned: world.prog.owned.has(id) }); }
   return { gold: world.prog.gold, items };
 }
 export function buy(kind, id) {
@@ -458,7 +511,7 @@ export function buy(kind, id) {
     const price = POTION_PRICE[id]; if (p.gold < price || player.potions[id] >= 3) return false;
     addGold(-price); player.potions[id]++; updatePotions(); save(); return true;
   }
-  const price = SMITH[id]; if (!price || p.owned.has(id) || p.gold < price) return false;
+  const price = (kind === 'merchant' ? MERCHANT : SMITH)[id]; if (!price || p.owned.has(id) || p.gold < price) return false;
   addGold(-price); p.owned.add(id); save(); return true;
 }
 export function travelInfo() {
@@ -530,6 +583,14 @@ export function drawWorldBack() {
   }
   for (const b of world.breakables) {
     const sx = worldToScreen(b.x) + (b.shakeT > 0 ? Math.sin(b.shakeT * .25) * 2 : 0); if (sx + b.w < 0 || sx > VW) continue;
+    if (b.style === 'cage' || b.style === 'ice') {                  // a quest giver's prison
+      const dmg = b.hp - b.left;
+      if (b.style === 'ice') { ctx.fillStyle = 'rgba(190,230,255,.45)'; ctx.fillRect(sx, b.y, b.w, b.h); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.5; ctx.strokeRect(sx + .5, b.y + .5, b.w - 1, b.h - 1);
+        ctx.beginPath(); for (let k = 0; k < dmg * 2; k++) { const cx = sx + ((k * 17) % b.w), cy = b.y + ((k * 23) % b.h); ctx.moveTo(cx, cy); ctx.lineTo(cx + 8, cy + 10); ctx.lineTo(cx + 3, cy + 18); } ctx.stroke(); }
+      else { ctx.strokeStyle = '#4a4a52'; ctx.lineWidth = 3; for (let bx = 4; bx < b.w; bx += 8) { ctx.beginPath(); ctx.moveTo(sx + bx, b.y + 4); ctx.lineTo(sx + bx + (dmg > 2 && bx % 16 ? 3 : 0), b.y + b.h); ctx.stroke(); }
+        ctx.fillStyle = '#3a3a42'; ctx.fillRect(sx, b.y, b.w, 5); ctx.fillRect(sx, b.y + b.h - 4, b.w, 4); }
+      continue;
+    }
     if (b.dash) {                                                   // rune-cracked stone: heavy, with a faint green seam
       ctx.fillStyle = '#2a2a2e'; ctx.fillRect(sx, b.y, b.w, b.h);
       ctx.fillStyle = '#3a3a40'; for (let y = b.y; y < b.y + b.h; y += 16) ctx.fillRect(sx + ((y / 16) % 2) * 6, y, b.w - 6, 7);
@@ -561,9 +622,48 @@ export function drawWorldBack() {
     ctx.restore();
   }
 }
+const LOOKS = {
+  pilgrim: { robe: '#5a4a3a', hood: '#4a3a2a', skin: '#d8a880', staff: true },
+  knight: { robe: '#7a7f8a', hood: '#5a5f6a', skin: '#d8a880', helm: true, wound: true, sit: true },
+  merchant: { robe: '#6a4a2a', hood: '#2a1a10', skin: '#e0b890', hat: true, pack: true },
+  witch: { robe: '#4a5a32', hood: '#2a3a1e', skin: '#9aa080', pointy: true, cauldron: true },
+  apprentice: { robe: '#5a3a1e', hood: '#8a6a3a', skin: '#e0b890', goggles: true, small: true },
+  scout: { robe: '#8a6a4a', hood: '#6a4a2a', skin: '#d8a880' },
+  soul: { robe: 'rgba(190,230,255,.45)', hood: 'rgba(190,230,255,.35)', skin: 'rgba(230,245,255,.6)', ghost: true },
+};
+function drawPerson(sx, y, L, bob, now) {
+  const k = L.small ? .82 : 1, ty = y - (L.sit ? 8 : 0);
+  ctx.save(); ctx.translate(sx, ty); ctx.scale(k, k);
+  if (L.ghost) { glow(0, -24, '#bfe6ff', 22, .35 + Math.sin(now * .003) * .1); ctx.translate(0, Math.sin(now * .003) * 3 - 4); }
+  if (L.cauldron) { ctx.fillStyle = '#1a1a1e'; ctx.beginPath(); ctx.ellipse(22, -8, 13, 9, 0, 0, Math.PI * 2); ctx.fill(); glow(22, -16, '#9aff4a', 10, .5); ctx.fillStyle = '#7ab83a'; ctx.fillRect(12, -17, 20, 3); }
+  if (L.pack) { ctx.fillStyle = '#4a3420'; ctx.fillRect(-16, -30 + bob, 12, 20); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(-18, -34 + bob, 16, 5); }
+  ctx.fillStyle = L.robe; ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-7, -27 + bob); ctx.lineTo(7, -27 + bob); ctx.lineTo(9, 0); ctx.fill();
+  if (L.wound) { ctx.fillStyle = '#e8e0d0'; ctx.fillRect(-7, -6, 14, 3); ctx.fillStyle = '#aa2a2a'; ctx.fillRect(-2, -6, 4, 3); }
+  ctx.fillStyle = L.skin; ctx.beginPath(); ctx.arc(0, -32 + bob, 5.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = L.hood;
+  if (L.helm) { ctx.fillRect(-6, -39 + bob, 12, 8); ctx.fillStyle = '#2a2a30'; ctx.fillRect(-2, -35 + bob, 6, 2); }
+  else if (L.hat) { ctx.beginPath(); ctx.ellipse(0, -37 + bob, 11, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(-5, -43 + bob, 10, 6); }
+  else if (L.pointy) { ctx.beginPath(); ctx.moveTo(-9, -35 + bob); ctx.lineTo(3, -54 + bob); ctx.lineTo(9, -35 + bob); ctx.fill(); }
+  else { ctx.beginPath(); ctx.arc(0, -33 + bob, 7, Math.PI, 0); ctx.fill(); }
+  if (L.goggles) { ctx.fillStyle = '#66ddff'; ctx.beginPath(); ctx.arc(-2, -33 + bob, 2, 0, 7); ctx.arc(3, -33 + bob, 2, 0, 7); ctx.fill(); }
+  if (L.staff) { ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(12, -44); ctx.stroke(); }
+  ctx.restore();
+}
 function drawNpc(n, now) {
   const sx = worldToScreen(n.x); if (sx < -60 || sx > VW + 60) return;
   const y = n.y, bob = Math.sin(now * .002 + n.x) * .6;
+  if (n.kind === 'quest') {
+    const q = QUESTS[n.quest], st = questState(n.quest);
+    drawPerson(sx, y, LOOKS[q.look] || LOOKS.pilgrim, bob, now);
+    if (st === 'offer' || st === 'ready') {                         // ! = a quest to offer, ? = come back to me
+      const my = y - 66 + Math.sin(now * .005) * 2; glow(sx, my, '#ffe8a0', 10, .6);
+      ctx.font = 'bold 15px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = st === 'ready' ? '#8affb8' : '#ffe070'; ctx.fillText(st === 'ready' ? '?' : '!', sx, my + 5);
+    }
+    ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8c870'; ctx.fillText(q.who, sx, y - 50);
+    return;
+  }
+  if (n.kind === 'merchant') { drawPerson(sx, y, LOOKS.merchant, bob, now); ctx.fillStyle = '#5a3a22'; ctx.fillRect(sx + 14, y - 18, 30, 18); ctx.fillStyle = '#c8a050'; ctx.fillRect(sx + 18, y - 24, 6, 6); ctx.fillStyle = '#8a8aa0'; ctx.fillRect(sx + 28, y - 26, 10, 8);
+    ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8c870'; ctx.fillText(n.name, sx, y - 50); return; }
   if (n.kind === 'adventures') {                                // a notice board pinned with bounties
     ctx.fillStyle = '#3a2418'; ctx.fillRect(sx - 3, y - 40, 4, 40); ctx.fillRect(sx + 25, y - 40, 4, 40);
     ctx.fillStyle = '#5a3a22'; ctx.fillRect(sx - 8, y - 52, 42, 30); ctx.fillStyle = '#2a1a10'; ctx.fillRect(sx - 8, y - 54, 42, 3);
@@ -604,6 +704,12 @@ export function drawWorldFront() {
     ctx.fillStyle = '#c8c8d0'; ctx.beginPath(); ctx.moveTo(-28, -6); ctx.quadraticCurveTo(0, 30, 28, -6); ctx.quadraticCurveTo(0, 12, -28, -6); ctx.fill();
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-26, -4); ctx.quadraticCurveTo(0, 28, 26, -4); ctx.stroke();
     ctx.fillStyle = '#a8783a'; ctx.fillRect(-5, -10, 10, 8); ctx.restore();
+  }
+  for (const qi of world.qitems) {                                // a lost quest item, once you're looking for it
+    if (world.prog.quests[qi.qid] !== 'active' || world.prog.qitems.has(qi.qid)) continue;
+    const sx = worldToScreen(qi.x); if (sx < -20 || sx > VW + 20) continue;
+    const y = qi.y - 16 + Math.sin(now * .005 + qi.x) * 3; glow(sx, y, '#9fe0ff', 14, .6);
+    ctx.fillStyle = '#d8f4ff'; ctx.beginPath(); ctx.arc(sx, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#5aa8d8'; ctx.fillRect(sx - 1, y - 8, 2, 4);
   }
   for (const rl of world.relics) {                                // trial relics: a floating, glowing keepsake
     const sx = worldToScreen(rl.x); if (sx < -20 || sx > VW + 20) continue;
