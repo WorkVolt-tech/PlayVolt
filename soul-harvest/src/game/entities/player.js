@@ -2,7 +2,7 @@
 import { damageTaken, poise } from '../combat/attrs.js';
 import { bbox, sweep } from '../combat/blade.js';
 import { dizzy } from '../combat/clash.js';
-import { RANGED_IDLE, fireShots } from '../combat/ranged.js';
+import { RANGED_IDLE, autoFire, canFire, fireShots } from '../combat/ranged.js';
 import { held, taps } from '../core/input.js';
 import { GROUND, MAP_H, S, WORLD_W, ctx, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, updateCam, worldToScreen } from '../core/util.js';
@@ -205,7 +205,8 @@ export const player = {
         const a = this.atk, d = a.def;
         a.t += dt * (1 + gearAttackSpeed());                          // attack speed from gear (and Frenzy)
         if (d.shot) {                                                  // ranged / magic: loose the shot at the release time
-          if (!a.lunged && a.t >= d.a0) { a.lunged = true; fireShots(this, d); }
+          const fires = d.fires || [d.a0]; a.fired = a.fired || 0;
+          while (a.fired < fires.length && a.t >= fires[a.fired]) { a.fired++; a.lunged = true; fireShots(this, d); }
           this.atkBox = null;
         } else if (!a.lunged && a.t >= d.a0) {
           a.lunged = true;
@@ -223,8 +224,9 @@ export const player = {
                           dmg: d.dmg, kb: d.kb, stop: d.stop, shake: d.shake, heavy: d.heavy, pogo: d.pogo, pull: d.pull, hit: a.hit };
         } else this.atkBox = null;
         if (a.t >= d.dur) { this.atk = null; this.atkBox = null; }
-        else if (this.buffer > 0 && a.t >= d.a1 + 25) this.startAttack(down);
+        else if (this.buffer > 0 && a.t >= d.a1 + 25 && !d.fires) this.startAttack(down);
       }
+      if (!this.atk && ok && held.attack && autoFire()) this.buffer = 1;          // machine gun: hold to keep firing
       if (this.buffer > 0 && !this.atk) this.startAttack(down);
     }
 
@@ -302,6 +304,7 @@ export const player = {
       this.atkBox = null; addPart(this.x, this.y, '#ffcc66', 8, 4);
       return;
     }
+    if (S.ATK.ranged && !canFire()) return;                  // gun empty: reloading
     let def;
     if (held.up && !down) def = S.ATK.up;                 // Up + Attack: rising slash / upward stab (anti-air)
     else if (!this.onGround) def = S.ATK.air;

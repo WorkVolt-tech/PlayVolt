@@ -1,8 +1,8 @@
 // Ranged & magic weapons — bow, crossbow, staff, wand. Same buttons as melee (Attack, Up+Attack, Down+Attack,
-import { meleeDamage } from './attrs.js';
+import { critMult, meleeDamage } from './attrs.js';
 import { S, ctx, shake } from '../core/state.js';
 import { addPart, floatTxt, worldToScreen } from '../core/util.js';
-import { knock } from '../entities/player.js';
+import { knock, player } from '../entities/player.js';
 import { ARM, LIFT, SHOULDER } from '../hero.js';
 import { onWeaponHit } from '../loot/effects.js';
 import { platforms } from '../world/level.js';
@@ -14,6 +14,10 @@ import { platforms } from '../world/level.js';
 //   Crossbow — slow, heavy bolts that fly flat and pierce up to 3 foes; the shot kicks you back a step.
 //   Staff    — a slow soul orb that bursts on impact, hurting everything around it; the finisher fires three.
 //   Wand     — fast little bolts that curve toward the nearest foe ahead.
+// Guns carry a magazine: when it runs dry the knight reloads (and tops up on his own after a pause).
+//   Glock         — quick pistol shots, 12 rounds.          Revolver     — slow, heavy, piercing, +20% crit chance.
+//   Machine gun   — hold Attack: a stream of bullets, 40.   Assault rifle— accurate 3-round bursts.
+//   Bazooka       — one rocket, a big blast, a big kick.
 //
 // aim = angle in the knight's facing space (0 forward, negative up). blade = how long the weapon is drawn.
 
@@ -23,7 +27,22 @@ const BOLT = { kind: 'bolt', spd: 17, grav: 0, life: 60, col: '#dfe8f0', r: 4, p
 const ORB = { kind: 'orb', spd: 7.5, grav: 0, life: 75, col: '#b48aff', r: 7, aoe: 58 };
 const SPARK = { kind: 'spark', spd: 11, grav: 0, life: 50, col: '#ffb060', r: 4, homing: .09 };
 
+const BULLET = { kind: 'bullet', spd: 22, grav: 0, life: 42, col: '#ffe9a0', r: 3, muzzle: 1 };
+const ROCKET = { kind: 'rocket', spd: 5, accel: .45, max: 15, grav: 0, life: 80, col: '#ff8a3a', r: 6, aoe: 95, muzzle: 1 };
+// one gun move = the same shot pointed four ways
+const gun = (base, extra = {}) => ({
+  trait: { clashPow: .6, ...extra },
+  combo: (base.combo || [base]).map((d, i) => ({ id: 'g' + i, aim: 0, ...d })),
+  crouch: { ...base, id: 'crouch', aim: .03 }, air: { ...base, id: 'air', aim: .55 }, up: { ...base, id: 'up', aim: -1.15 },
+});
+
 export const RANGED = {
+  glock: gun({ combo: [{ dur: 170, a0: 40, a1: 60, dmg: 9, blade: 12, shot: BULLET, kb: 2 }, { dur: 170, a0: 40, a1: 60, dmg: 9, blade: 12, aim: -.03, shot: BULLET, kb: 2 }], dur: 170, a0: 40, a1: 60, dmg: 9, blade: 12, shot: BULLET, kb: 2 }, { mag: 12, reload: 900 }),
+  revolver: gun({ dur: 430, a0: 60, a1: 80, dmg: 26, blade: 14, shot: { ...BULLET, pierce: 2, critBonus: .2, spd: 25 }, kb: 7, recoil: 1.5 }, { mag: 6, reload: 1500 }),
+  machinegun: gun({ dur: 95, a0: 20, a1: 40, dmg: 5, blade: 24, shot: { ...BULLET, jitter: .06 }, kb: 1.5 }, { mag: 40, reload: 1800, auto: true }),
+  rifle: gun({ dur: 430, a0: 50, a1: 70, fires: [50, 120, 190], dmg: 9, blade: 26, shot: { ...BULLET, spd: 24 }, kb: 2.5 }, { mag: 24, reload: 1300 }),
+  bazooka: gun({ dur: 650, a0: 140, a1: 160, dmg: 60, blade: 26, shot: ROCKET, kb: 10, recoil: 6, heavy: true }, { mag: 1, reload: 1100 }),
+
   bow: {
     trait: { clashPow: .7 },
     combo: [
@@ -68,23 +87,44 @@ export const RANGED = {
   },
 };
 // what each weapon looks like when held but not attacking
-export const RANGED_IDLE = { bow: { len: 22, idle: 1.05, run: 1.3 }, crossbow: { len: 20, idle: .55, run: .7 }, staff: { len: 40, idle: -1.3, run: -1.1 }, wand: { len: 16, idle: 1.15, run: 2.3 } };
+export const RANGED_IDLE = { glock: { len: 12, idle: 1.2, run: 1.3 }, revolver: { len: 14, idle: 1.2, run: 1.3 }, machinegun: { len: 24, idle: .5, run: .6 }, rifle: { len: 26, idle: .45, run: .55 }, bazooka: { len: 26, idle: -.15, run: -.1 }, bow: { len: 22, idle: 1.05, run: 1.3 }, crossbow: { len: 20, idle: .55, run: .7 }, staff: { len: 40, idle: -1.3, run: -1.1 }, wand: { len: 16, idle: 1.15, run: 2.3 } };
 export const isRanged = type => type in RANGED;
 
 export const wshots = [];
+export const GUNS = new Set(['glock', 'revolver', 'machinegun', 'rifle', 'bazooka']);
+
+// magazine for the gun in hand
+export const ammo = { type: null, left: 0, mag: 0, reloadT: 0, idleT: 0 };
+function syncAmmo() {
+  const t = S.ATK && S.ATK.trait && S.ATK.trait.mag ? S.ATK.type : null;
+  if (ammo.type !== t) { ammo.type = t; ammo.mag = t ? S.ATK.trait.mag : 0; ammo.left = ammo.mag; ammo.reloadT = 0; }
+}
+export function canFire() {
+  syncAmmo();
+  if (!ammo.type) return true;
+  if (ammo.reloadT > 0) return false;
+  if (ammo.left <= 0) { startReload(); return false; }
+  return true;
+}
+function startReload() { if (ammo.reloadT > 0 || ammo.left >= ammo.mag) return; ammo.reloadT = S.ATK.trait.reload; floatTxt(player.x, player.y - 48, 'RELOAD', '#c8d8e8'); }
+export const autoFire = () => !!(S.ATK && S.ATK.trait && S.ATK.trait.auto);
 
 // release the shot(s) of a ranged move from the tip of the weapon
 export function fireShots(p, d) {
-  const sh = d.shot, dir = p.dir, upY = (p.crouchAmt || 0) * 11.5 - LIFT, reach = ARM + d.blade * (sh.kind === 'orb' ? 1 : .6);
+  const sh = d.shot, dir = p.dir, upY = (p.crouchAmt || 0) * 11.5 - LIFT, reach = ARM + d.blade * (sh.muzzle || (sh.kind === 'orb' ? 1 : .6));
+  syncAmmo();
+  if (ammo.type) { if (ammo.left <= 0) return; ammo.left--; ammo.idleT = 0; if (ammo.left <= 0) startReload(); }
   const n = sh.n || 1, col = (S.kit.gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? S.kit.gear.weapon.glow : sh.col;
   for (let i = 0; i < n; i++) {
-    const aim = d.aim + (n > 1 ? (i - (n - 1) / 2) * sh.spread : 0), c = Math.cos(aim), s = Math.sin(aim);
+    const aim = d.aim + (n > 1 ? (i - (n - 1) / 2) * sh.spread : 0) + (sh.jitter ? (Math.random() - .5) * 2 * sh.jitter : 0), c = Math.cos(aim), s = Math.sin(aim);
     const x = p.x + dir * (SHOULDER.x + c * reach), y = p.y + upY + SHOULDER.y + s * reach;
     wshots.push({ ...sh, col, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: d.dmg, kb: d.kb || (sh.kind === 'orb' ? 5 : 3), hit: new Set(), left: sh.pierce || 1, dir, trail: [] });
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
   addPart(p.x + dir * (SHOULDER.x + reach), p.y + upY + SHOULDER.y, col, sh.kind === 'arrow' ? 3 : 6, 3);
-  if (sh.kind === 'bolt') shake.t = Math.max(shake.t, 3);
+  if (sh.kind === 'bolt' || sh.kind === 'bullet') shake.t = Math.max(shake.t, sh.kind === 'bullet' ? 1 : 3);
+  if (sh.kind === 'rocket') { shake.t = Math.max(shake.t, 7); addPart(p.x - dir * 14, p.y - 14, '#9a9a9a', 10, 4); }
+  p.flashT = sh.kind === 'bullet' || sh.kind === 'rocket' ? 60 : 0;
 }
 
 const inSolid = (x, y) => platforms.some(q => q.kind === 'solid' && !q.off && !q.spirit && x > q.wx && x < q.wx + q.w && y > q.y && y < q.y + q.h);
@@ -92,7 +132,9 @@ const inSolid = (x, y) => platforms.some(q => q.kind === 'solid' && !q.off && !q
 function strike(s, e, scale = 1) {
   let base = s.dmg * scale;
   if (s.kind === 'arrow' && Math.abs(s.x - s.x0) > 260) base *= 1.3;              // precision at long range
-  const roll = meleeDamage(base, e, S.ATK.type), dmg = roll.dmg;
+  const roll = meleeDamage(base, e, S.ATK.type);
+  if (!roll.crit && s.critBonus && Math.random() < s.critBonus) { roll.crit = true; roll.dmg = Math.round(roll.dmg * critMult()); }
+  const dmg = roll.dmg;
   e.hit(dmg); floatTxt(e.wx, e.y - 32, '-' + dmg, roll.crit ? '#ffffff' : '#ffcc44');
   if (roll.crit) floatTxt(e.wx, e.y - 46, 'CRIT!', '#fff0a0');
   onWeaponHit(e, dmg, roll.crit);
@@ -101,13 +143,20 @@ function strike(s, e, scale = 1) {
 }
 
 function orbBurst(s, enemies) {
-  addPart(s.x, s.y, s.col, 14, 6); addPart(s.x, s.y, '#ffffff', 6, 4); shake.t = Math.max(shake.t, 4);
+  addPart(s.x, s.y, s.col, s.kind === 'rocket' ? 26 : 14, s.kind === 'rocket' ? 9 : 6); addPart(s.x, s.y, '#ffffff', 6, 4); shake.t = Math.max(shake.t, s.kind === 'rocket' ? 10 : 4);
+  if (s.kind === 'rocket') { addPart(s.x, s.y, '#5a5a5a', 14, 5); S.hitStop = Math.max(S.hitStop, 40); }
   s.boom = 14;
   for (const e of enemies) if (!e.dead && !e.hidden && Math.hypot(e.wx - s.x, e.y - s.y) < s.aoe + e.w / 2) strike(s, e);
 }
 
 export function updateWeaponShots(dt, enemies) {
+  syncAmmo();
+  if (ammo.type) {
+    if (ammo.reloadT > 0 && (ammo.reloadT -= dt) <= 0) { ammo.reloadT = 0; ammo.left = ammo.mag; }
+    else if (!ammo.reloadT && ammo.left < ammo.mag && (ammo.idleT += dt) > 2000) startReload();          // top up after a pause
+  }
   for (const s of wshots) {
+    if (s.accel) { const sp = Math.min(s.max, Math.hypot(s.vx, s.vy) + s.accel), a = Math.atan2(s.vy, s.vx); s.vx = Math.cos(a) * sp; s.vy = Math.sin(a) * sp; if (Math.random() < .7) addPart(s.x - s.vx, s.y, '#8a8a8a', 1, 2); }
     if (s.boom) { s.boom--; continue; }
     if (s.homing) {                                       // wand sparks bend toward the nearest foe ahead
       let best = null, bd = 260;
@@ -117,7 +166,7 @@ export function updateWeaponShots(dt, enemies) {
     s.trail.push([s.x, s.y]); if (s.trail.length > (s.kind === 'orb' ? 8 : 5)) s.trail.shift();
     for (let k = 0; k < 2 && s.life > 0; k++) {          // two half-steps so fast bolts can't skip a thin foe
       s.x += s.vx / 2; s.y += s.vy / 2; s.vy += s.grav / 2;
-      if (inSolid(s.x, s.y)) { if (s.aoe) orbBurst(s, enemies); else addPart(s.x, s.y, '#bba890', 4, 3); s.life = 0; s.stuck = s.kind === 'arrow' || s.kind === 'bolt'; break; }
+      if (inSolid(s.x, s.y)) { if (s.aoe) orbBurst(s, enemies); else addPart(s.x, s.y, s.kind === 'bullet' ? '#ffe9a0' : '#bba890', s.kind === 'bullet' ? 3 : 4, 3); s.life = 0; break; }
       for (const e of enemies) {
         if (e.dead || e.hidden || s.hit.has(e)) continue;
         if (Math.abs(e.wx - s.x) < e.w / 2 + s.r && Math.abs(e.y - s.y) < e.h / 2 + s.r) {
@@ -143,7 +192,18 @@ export function drawWeaponShots() {
       ctx.beginPath(); ctx.arc(sx, s.y, 10 + k * s.aoe, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); continue;
     }
     const a = Math.atan2(s.vy, s.vx);
-    if (s.kind === 'arrow' || s.kind === 'bolt') {
+    if (s.kind === 'bullet') {
+      ctx.globalCompositeOperation = 'lighter'; ctx.translate(sx, s.y); ctx.rotate(a);
+      ctx.strokeStyle = s.col; ctx.globalAlpha = .45; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(0, 0); ctx.stroke();
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(1, 0); ctx.stroke();
+    } else if (s.kind === 'rocket') {
+      ctx.translate(sx, s.y); ctx.rotate(a);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#ffb040'; ctx.globalAlpha = .9;
+      ctx.beginPath(); ctx.moveTo(-8, -2.5); ctx.lineTo(-16 - Math.random() * 6, 0); ctx.lineTo(-8, 2.5); ctx.fill(); ctx.restore();
+      ctx.fillStyle = '#4a5a3a'; ctx.fillRect(-9, -2.6, 12, 5.2);
+      ctx.fillStyle = '#c84a2a'; ctx.beginPath(); ctx.moveTo(3, -2.6); ctx.lineTo(7, 0); ctx.lineTo(3, 2.6); ctx.fill();
+      ctx.fillStyle = '#3a4a2a'; ctx.beginPath(); ctx.moveTo(-9, -2.6); ctx.lineTo(-12, -5); ctx.lineTo(-7, -2.6); ctx.moveTo(-9, 2.6); ctx.lineTo(-12, 5); ctx.lineTo(-7, 2.6); ctx.fill();
+    } else if (s.kind === 'arrow' || s.kind === 'bolt') {
       ctx.globalAlpha = .35; ctx.strokeStyle = s.col; ctx.lineWidth = 1;
       if (s.trail.length) { ctx.beginPath(); ctx.moveTo(worldToScreen(s.trail[0][0]), s.trail[0][1]); ctx.lineTo(sx, s.y); ctx.stroke(); }
       ctx.globalAlpha = 1; ctx.translate(sx, s.y); ctx.rotate(a);
@@ -163,6 +223,16 @@ export function drawWeaponShots() {
     }
     ctx.restore();
   }
+}
+
+// rounds left: a thin bar over the knight's head while a gun is out (only when not full)
+export function drawAmmo() {
+  syncAmmo();
+  if (!ammo.type || (ammo.left >= ammo.mag && !ammo.reloadT)) return;
+  const x = worldToScreen(player.x) - 14, y = player.y - 44, k = ammo.reloadT ? 1 - ammo.reloadT / S.ATK.trait.reload : ammo.left / ammo.mag;
+  ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x - 1, y - 1, 30, 4);
+  ctx.fillStyle = ammo.reloadT ? '#8aa8c8' : ammo.left <= ammo.mag * .25 ? '#ff6a4a' : '#ffe9a0'; ctx.fillRect(x, y, 28 * k, 2);
+  ctx.restore();
 }
 
 // how the four weapons look in the hand. pull = how far the string / charge is drawn (0..1)
@@ -197,6 +267,8 @@ export function drawRangedWeapon(c2, w, ang, hx, hy, pull, live) {
     const r = 3.4 + pull * 2.5, g = c2.createRadialGradient(tx + c * 3, ty + s * 3, 0, tx + c * 3, ty + s * 3, r * 2.6);
     g.addColorStop(0, '#ffffff'); g.addColorStop(.35, tint); g.addColorStop(1, 'rgba(0,0,0,0)');
     c2.save(); c2.globalCompositeOperation = 'lighter'; c2.fillStyle = g; c2.beginPath(); c2.arc(tx + c * 3, ty + s * 3, r * 2.6, 0, Math.PI * 2); c2.fill(); c2.restore();
+  } else if (GUNS.has(w.type)) {
+    drawGun(c2, w, c, s, px, py, hx, hy, live);
   } else {                                                // wand
     const len = 16, tx = hx + c * len, ty = hy + s * len, tint = w.glow || '#ffb060';
     c2.strokeStyle = w.blade; c2.lineWidth = 2.2; c2.beginPath(); c2.moveTo(hx - c * 3, hy - s * 3); c2.lineTo(tx, ty); c2.stroke();
@@ -206,3 +278,32 @@ export function drawRangedWeapon(c2, w, ang, hx, hy, pull, live) {
     c2.save(); c2.globalCompositeOperation = 'lighter'; c2.fillStyle = g; c2.beginPath(); c2.arc(tx, ty, r * 2.5, 0, Math.PI * 2); c2.fill(); c2.restore();
   }
 }
+
+// guns: drawn along the aim from the hand; the muzzle flashes on the shot
+function drawGun(c2, w, c, s, px, py, hx, hy, live) {
+  const P = (a, b) => [hx + c * a + px * b, hy + s * a + py * b];          // a along the barrel, b across (+ = below)
+  const poly = (pts, fill) => { c2.fillStyle = fill; c2.beginPath(); pts.forEach(([a, b], i) => { const [x, y] = P(a, b); if (i) c2.lineTo(x, y); else c2.moveTo(x, y); }); c2.closePath(); c2.fill(); };
+  const metal = w.blade, dark = w.guard;
+  let muzzle = 12;
+  if (w.type === 'glock') {
+    poly([[-2, -2.2], [11, -2.2], [11, .8], [-2, .8]], metal); poly([[-1.5, .8], [2, .8], [1, 5.5], [-2.5, 5]], dark); muzzle = 11.5;
+  } else if (w.type === 'revolver') {
+    poly([[3, -1.6], [15, -1.6], [15, .4], [3, .4]], metal); poly([[-1, -2.6], [4, -2.6], [4, 1.8], [-1, 1.8]], shadeHex(metal)); poly([[-2, .8], [1.5, .8], [0, 6], [-3.5, 5.5]], dark); muzzle = 15;
+  } else if (w.type === 'machinegun') {
+    poly([[-10, -2.4], [16, -2.4], [16, 2], [-10, 2]], metal); poly([[16, -1.2], [25, -1.2], [25, .6], [16, .6]], shadeHex(metal));
+    poly([[2, 2], [8, 2], [8, 8], [2, 8]], dark); poly([[-10, -1.4], [-16, -.6], [-16, 3.6], [-10, 2]], dark); poly([[-2, 2], [1, 2], [0, 6], [-3, 6]], dark); muzzle = 25;
+  } else if (w.type === 'rifle') {
+    poly([[-8, -2], [18, -2], [18, 1.6], [-8, 1.6]], metal); poly([[18, -1], [27, -1], [27, .4], [18, .4]], shadeHex(metal));
+    poly([[3, 1.6], [7, 1.6], [9, 7], [5, 7.4]], dark); poly([[-8, -1.2], [-17, 0], [-17, 4.4], [-8, 1.6]], dark); poly([[-2, 1.6], [1, 1.6], [0, 5.5], [-3, 5.5]], dark);
+    poly([[4, -2], [8, -2], [8, -3.4], [4, -3.4]], '#2a2a2a'); muzzle = 27;
+  } else {                                                    // bazooka: a tube resting on the shoulder
+    poly([[-18, -3.6], [24, -3.6], [24, 3.6], [-18, 3.6]], metal); poly([[22, -4.4], [27, -4.4], [27, 4.4], [22, 4.4]], dark);
+    poly([[-20, -4.4], [-16, -4.4], [-16, 4.4], [-20, 4.4]], dark); poly([[0, 3.6], [3, 3.6], [2, 8], [-1, 8]], dark); poly([[4, -3.6], [8, -3.6], [8, -6], [4, -6]], '#2a2a2a'); muzzle = 27;
+  }
+  if (live) {                                                  // muzzle flash
+    const [mx, my] = P(muzzle + 2, 0), r = w.type === 'bazooka' ? 9 : w.type === 'revolver' ? 6 : 4.5;
+    const g = c2.createRadialGradient(mx, my, 0, mx, my, r * 1.6); g.addColorStop(0, '#ffffff'); g.addColorStop(.35, '#ffd060'); g.addColorStop(1, 'rgba(255,120,0,0)');
+    c2.save(); c2.globalCompositeOperation = 'lighter'; c2.fillStyle = g; c2.beginPath(); c2.arc(mx, my, r * 1.6, 0, Math.PI * 2); c2.fill(); c2.restore();
+  }
+}
+const shadeHex = h => { const n = parseInt(h.slice(1), 16), f = v => Math.max(0, Math.round(v * .7)); return '#' + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join(''); };

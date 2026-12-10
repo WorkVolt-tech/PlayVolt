@@ -73,7 +73,7 @@ export const gemTierFor = lv => (lv >= 15 ? 2 : lv >= 8 ? 1 : 0);
 
 // ordinary gear that drops anywhere; signature items come from their boss / chest / quest
 export const WORLD_BASES = {
-  weapon: ['rusty_sword', 'knight_sword', 'twin_daggers', 'reaper_scythe', 'hunter_bow', 'iron_crossbow', 'gnarled_staff', 'ember_wand'],
+  weapon: ['rusty_sword', 'knight_sword', 'twin_daggers', 'reaper_scythe', 'hunter_bow', 'iron_crossbow', 'gnarled_staff', 'ember_wand', 'pocket_glock', 'old_revolver', 'rattler_mg', 'warden_rifle', 'hellmouth_bazooka'],
   head: ['wanderer_hood', 'crimson_hood', 'iron_helm'],
   chest: ['leather_tunic', 'chainmail', 'shadow_robe'],
   hands: ['cloth_wraps', 'iron_gauntlets', 'bloodied_grips'],
@@ -87,6 +87,9 @@ export const slotOf = id => Object.keys(ITEMS).find(s => ITEMS[s].some(i => i.id
 // weapon base layer: damage range, attack speed, reach
 const W_BASE = { sword: { hit: 20, speed: 1.2, reach: 'Medium' }, scythe: { hit: 24, speed: .85, reach: 'Long' }, daggers: { hit: 12, speed: 1.65, reach: 'Short' },
   bow: { hit: 15, speed: 1.0, reach: 'Long — arrows, stronger from afar' }, crossbow: { hit: 30, speed: .55, reach: 'Long — bolts pierce 3 foes' },
+  glock: { hit: 9, speed: 5.9, reach: 'Long — 12-round pistol' }, revolver: { hit: 26, speed: 2.3, reach: 'Long — 6 rounds, pierces, +20% crit' },
+  machinegun: { hit: 5, speed: 10.5, reach: 'Long — hold to fire, 40 rounds' }, rifle: { hit: 9, speed: 7, reach: 'Long — 3-round bursts, 24 rounds' },
+  bazooka: { hit: 60, speed: 1.5, reach: 'Long — rocket, big blast' },
   staff: { hit: 22, speed: .75, reach: 'Medium — orbs burst around the target' }, wand: { hit: 8, speed: 2.1, reach: 'Medium — sparks seek foes' } };
 export function weaponBase(inst) {
   const b = baseItem('weapon', inst.base), wb = W_BASE[b.type] || W_BASE.sword, m = (b.stats && b.stats.dmgMult) || 1;

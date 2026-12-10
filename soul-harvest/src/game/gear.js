@@ -37,6 +37,11 @@ export const ITEMS = {
     { id: 'hunter_bow', name: "Hunter's Bow", type: 'bow', blade: '#8a5a2a', guard: '#3a2414', trail: ['#e8d0a0', '#fff6e0'], stats: { dmgMult: 1 } },
     { id: 'iron_crossbow', name: 'Iron Crossbow', type: 'crossbow', blade: '#7a7e88', guard: '#5a3a1e', trail: ['#dfe8f0', '#ffffff'], stats: { dmgMult: 1 } },
     { id: 'gnarled_staff', name: 'Gnarled Staff', type: 'staff', blade: '#5a3a22', guard: '#8a7a5a', glow: '#b48aff', trail: ['#b48aff', '#f0e4ff'], stats: { dmgMult: 1, spell: 5 } },
+    { id: 'pocket_glock', name: 'Pocket Glock', type: 'glock', blade: '#3a3e44', guard: '#1e2024', trail: ['#ffe9a0', '#ffffff'], stats: { dmgMult: 1 } },
+    { id: 'old_revolver', name: 'Old Revolver', type: 'revolver', blade: '#8a8e96', guard: '#5a3a1e', trail: ['#ffe9a0', '#ffffff'], stats: { dmgMult: 1 } },
+    { id: 'rattler_mg', name: 'Rattler Machine Gun', type: 'machinegun', blade: '#4a4e48', guard: '#2a2c26', trail: ['#ffe9a0', '#ffffff'], stats: { dmgMult: 1 } },
+    { id: 'warden_rifle', name: 'Warden Rifle', type: 'rifle', blade: '#3e4436', guard: '#5a4228', trail: ['#ffe9a0', '#ffffff'], stats: { dmgMult: 1 } },
+    { id: 'hellmouth_bazooka', name: 'Hellmouth Bazooka', type: 'bazooka', blade: '#4a5a3a', guard: '#2a3020', trail: ['#ff8a3a', '#ffffff'], stats: { dmgMult: 1 } },
     { id: 'ember_wand', name: 'Ember Wand', type: 'wand', blade: '#3a2414', guard: '#c8a040', glow: '#ff9a4a', trail: ['#ff9a4a', '#fff0e0'], stats: { dmgMult: 1, spell: 3 } },
   ],
   head: [

@@ -2,7 +2,7 @@
 import { lootMult, meleeDamage, spellBonus } from './combat/attrs.js';
 import { ptsHitRect, ptsNearPoint } from './combat/blade.js';
 import { tryClash } from './combat/clash.js';
-import { drawWeaponShots, updateWeaponShots } from './combat/ranged.js';
+import { drawAmmo, drawWeaponShots, updateWeaponShots } from './combat/ranged.js';
 import { POTION_MAX, rankOf } from './combat/skills.js';
 import { SOULS } from './combat/souls.js';
 import { held } from './core/input.js';
@@ -303,7 +303,7 @@ export const game = {
       ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, o.y, o.r * .4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
-    player.draw();
+    player.draw(); drawAmmo();
     for (const f of fxs) f.draw();
 
     // particles

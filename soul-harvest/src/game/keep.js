@@ -2,6 +2,7 @@
 import { meleeDamage } from './combat/attrs.js';
 import { drawPts } from './combat/blade.js';
 import { drawClash, updateClash } from './combat/clash.js';
+import { ammo, wshots } from './combat/ranged.js';
 import { SOULS } from './combat/souls.js';
 import { codeMap, loadBinds } from './controls.js';
 import { held, press, release, setBinds } from './core/input.js';
@@ -121,5 +122,5 @@ export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI }) {
   restart();
   return { setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
     world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, spendAP, resetAP, inventory, equipItem, unequipSlot, salvageItem, socketGem, unsocketGem },
-    debug: { game, player, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, get kit() { return S.kit; } } };
+    debug: { game, player, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, wshots, ammo, get kit() { return S.kit; } } };
 }

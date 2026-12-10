@@ -591,6 +591,6 @@ export const START = { map: 'haven', at: 'haven' };   // new games begin at Have
 // Gear everyone starts with; the rest is bought in Haven or found in the world.
 export const STARTER_GEAR = ['rusty_sword', 'wanderer_hood', 'bare', 'leather_tunic', 'tattered_cape', 'no_cape', 'cloth_wraps', 'old_boots'];
 // What Gorran the blacksmith sells (gold)
-export const SMITH = { knight_sword: 150, hunter_bow: 180, ember_wand: 200, crimson_hood: 90, iron_helm: 120, chainmail: 160, shadow_robe: 220, blood_cape: 80, royal_cape: 140, ghost_shroud: 200,
+export const SMITH = { knight_sword: 150, hunter_bow: 180, ember_wand: 200, pocket_glock: 220, crimson_hood: 90, iron_helm: 120, chainmail: 160, shadow_robe: 220, blood_cape: 80, royal_cape: 140, ghost_shroud: 200,
   iron_gauntlets: 90, bloodied_grips: 120, iron_greaves: 110 };
 export const POTION_PRICE = { hp: 25, mp: 25 };
