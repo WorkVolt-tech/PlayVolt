@@ -82,7 +82,7 @@ export const player = {
 
   // motion + combat state
   atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true,
-  crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, clock: 0, lastDownTap: -1e9, dodgeT: 0, dodged: false, stunT: 0,
+  crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, clock: 0, lastDownTap: -1e9, dodgeT: 0, dodged: false, stunT: 0, chillT: 0, dot: null,
   ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null,
 
   update(dt) {
@@ -109,6 +109,8 @@ export const player = {
     this.squash *= .78;
 
     if (this.stunT > 0) { this.stunT -= dt; clearTaps(); }
+    if (this.chillT > 0) { this.chillT -= dt; if (Math.random() < .2) addPart(this.x + (Math.random() - .5) * 16, this.y, '#cfefff', 1, .6); }
+    if (this.dot && (this.dot.t -= dt) > 0) { if ((this.dot.k += dt) >= 600) { this.dot.k = 0; this.hp = Math.max(1, this.hp - this.dot.d); floatTxt(this.x, this.y - 40, '-' + this.dot.d, this.dot.col); updateHP(); } } else this.dot = null;
     const ok = !(this.stunT > 0);
     const left = ok && held.left, right = ok && held.right, down = ok && held.down, jumpHeld = ok && held.jump;
     if (taps.jump) this.jumpBuf = 130;
@@ -179,7 +181,7 @@ export const player = {
       if (!atk) { if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1; }
 
       // acceleration-based run with air control
-      const maxSpd = 3.7 * (1 + S.kit.stats.speed) * (this.mire > 0 && S.kit.ids.feet !== 'mire_treads' ? .55 : 1) * (this.gliding ? 1.25 : 1);   // bog water drags at you
+      const maxSpd = 3.7 * (1 + S.kit.stats.speed) * (this.chillT > 0 ? .6 : 1) * (this.mire > 0 && S.kit.ids.feet !== 'mire_treads' ? .55 : 1) * (this.gliding ? 1.25 : 1);   // bog water drags at you
       const target = this.crouching ? 0 : (right ? maxSpd : 0) - (left ? maxSpd : 0);
       if (rooted) this.vx *= .8;
       else if (this.wallKick > 0) this.wallKick -= dt;          // just kicked off a wall: keep the push for a moment
@@ -321,6 +323,18 @@ export const player = {
     this.comboT = def.dur + 380;
     this.atk = { def, t: 0, hit: new Set(), lunged: false, prev: {} };
     if (this.queued) { this.queued = 0; this.buffer = def.a1 + 25 + 160; }   // one extra fast press carries to the next hit
+  },
+
+  // elemental enemies leave something behind when they hit you
+  afflict(el) {
+    if (this.dead) return;
+    const tick = Math.max(1, Math.round(this.maxHp * .012));
+    if (el === 'ice') { this.chillT = 1500; floatTxt(this.x, this.y - 56, 'CHILLED', '#9fe0ff'); }
+    else if (el === 'venom') { this.dot = { t: 3000, d: tick, k: 0, col: '#aaff66' }; floatTxt(this.x, this.y - 56, 'POISONED', '#aaff66'); }
+    else if (el === 'fire') this.dot = { t: 2000, d: tick, k: 0, col: '#ffaa44' };
+    else if (el === 'lightning') { this.stunT = Math.max(this.stunT, 250); floatTxt(this.x, this.y - 56, 'SHOCKED', '#ffee66'); }
+    else if (el === 'void') { const m = Math.min(this.mp, 8); this.mp -= m; updateMP(); if (m) floatTxt(this.x, this.y - 56, '-' + m + ' MP', '#c080ff'); }
+    else if (el === 'thorn') { this.chillT = Math.max(this.chillT || 0, 700); floatTxt(this.x, this.y - 56, 'SNARED', '#9aff7a'); }
   },
 
   plungeLand() {

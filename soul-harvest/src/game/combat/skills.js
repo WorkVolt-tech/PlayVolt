@@ -244,6 +244,57 @@ export const SKILL_FX = {
         ctx.fillStyle = '#fff6d0'; ctx.beginPath(); ctx.arc(sx, this.y, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
     flash('#440000', .35, 5);
   },
+  // 🐍 three globs arc out and leave bubbling poison pools
+  venom(g, k) {
+    const d = Math.round((12 + g.spellPow * .7) * k);
+    for (let i = 0; i < 3; i++) missile({ wx: player.x, y: player.y - 8, ...aim(player.dir * (4 + i * 2.2), -4 - i * .6), r: 7, dmg: d, txt: '#aaff66', gravity: .2, life: 1400,
+      impact(m) { const x = m.wx, y = Math.min(m.y, GROUND - 4); burst(x, y, ['#7acc2a', '#3a6a14'], 8, 3);
+        addFx({ t: 0, tick: 0, update(dt) { this.t += dt; if ((this.tick += dt) >= 400) { this.tick = 0; for (const e of game.enemies) if (!e.dead && Math.abs(e.wx - x) < 48 && Math.abs(e.y - y) < 50) { zap(e, Math.max(2, Math.round(d * .25)), '#aaff66'); e.poison = { t: 2000, n: 3, d: Math.max(2, Math.round(d * .15)), k: 0 }; } }
+            if (Math.random() < .3) addPart(x + (Math.random() - .5) * 70, y, '#9aff4a', 1, .8); return this.t < 2400; },
+          draw() { ctx.save(); ctx.globalAlpha = .45 * (1 - this.t / 2400) + .15; ctx.fillStyle = '#5aaa1a'; ctx.beginPath(); ctx.ellipse(worldToScreen(x), y + 2, 44, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } }); },
+      draw() { const sx = worldToScreen(this.wx); glow(sx, this.y, '#7acc2a', 9, .7); ctx.fillStyle = '#c8ff8a'; ctx.beginPath(); ctx.arc(sx, this.y, 3.5, 0, Math.PI * 2); ctx.fill(); } });
+  },
+  // 🌿 thorns burst from the ground one after another, rooting what they catch
+  thorn(g, k) {
+    const d = Math.round((20 + g.spellPow) * k), dir = player.dir, hit = new Set();
+    for (let i = 0; i < 6; i++) { const x = player.x + dir * (40 + i * 38), y = GROUND - 2;
+      g.later(i * 70, () => { const ground = player.onGround ? player.y + player.h / 2 : y;
+        for (const e of game.enemies) if (!e.dead && !hit.has(e) && Math.abs(e.wx - x) < 26 && Math.abs(e.y + e.h / 2 - ground) < 60) { hit.add(e); zap(e, d, '#9aff7a'); e.stun = Math.max(e.stun, 900); e.vy = Math.min(e.vy || 0, -3); }
+        addFx({ t: 0, update(dt) { this.t += dt; return this.t < 420; }, draw() { const kk = this.t < 90 ? this.t / 90 : 1 - (this.t - 90) / 330, sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = Math.max(0, kk); ctx.fillStyle = '#3a6a1a';
+          for (const o of [-8, 0, 8]) { ctx.beginPath(); ctx.moveTo(sx + o - 4, ground); ctx.lineTo(sx + o + (o ? o * .3 : 0), ground - (o ? 24 : 34) * kk); ctx.lineTo(sx + o + 4, ground); ctx.fill(); } ctx.restore(); } }); }); }
+  },
+  // ⚙️ brass cogs spin out and bounce along the floor, cutting through foes
+  gear(g, k) {
+    const d = Math.round((16 + g.spellPow * .8) * k);
+    for (let i = 0; i < 4; i++) missile({ wx: player.x, y: player.y - 6, ...aim(player.dir * (6 + i * .8), -2 - i), r: 8, dmg: d, txt: '#ffd27a', delay: i * 90, gravity: .25, life: 1500, pierce: true, seed: i,
+      onTick(m) { if (m.y > GROUND - 10 && m.vy > 0) { m.vy = -Math.abs(m.vy) * .75; m.hit.clear(); addPart(m.wx, GROUND - 4, '#ffcc66', 3, 2); } },
+      draw() { if (this.delay > 0) return; const sx = worldToScreen(this.wx); ctx.save(); ctx.translate(sx, this.y); ctx.rotate(this.t * .02 * Math.sign(this.vx)); ctx.fillStyle = '#d8a040';
+        for (let t = 0; t < 8; t++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-1.5, -8.5, 3, 3); } ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#5a3a10'; ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
+  },
+  // ✨ a lance of light across the screen; the dead suffer most
+  holy(g, k) {
+    const d = Math.round((26 + g.spellPow) * k), x0 = player.x + player.dir * 16, y = player.y - 8, x1 = x0 + player.dir * (g.aimUp ? 300 : 440), y1 = g.aimUp ? y - 220 : y;
+    const UNDEAD = /Skeleton|Ghost|Wraith|Ghoul|Husk|Bones|Walker|Necromancer|Caller|Witch|Wisp/;
+    let n = 0;
+    for (const e of game.enemies) { if (e.dead) continue; const t = Math.max(0, Math.min(1, ((e.wx - x0) * (x1 - x0) + (e.y - y) * (y1 - y)) / ((x1 - x0) ** 2 + (y1 - y) ** 2)));
+      if (Math.hypot(x0 + (x1 - x0) * t - e.wx, y + (y1 - y) * t - e.y) < e.h / 2 + 8) { zap(e, Math.round(d * (UNDEAD.test(e.type.label || '') ? 1.6 : 1)), '#fff0b0'); n++; } }
+    addFx({ t: 0, update(dt) { this.t += dt; return this.t < 320; }, draw() { const kk = 1 - this.t / 320; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = kk;
+      ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 12 * kk + 2; ctx.beginPath(); ctx.moveTo(worldToScreen(x0), y); ctx.lineTo(worldToScreen(x1), y1); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); } });
+    flash('#332a00', .2);
+    void n;
+  },
+  // 🌀 a rift opens on the nearest foe ahead, drags everything near it in, then bursts
+  void(g, k) {
+    const d = Math.round((30 + g.spellPow * 1.1) * k);
+    const t = game.enemies.filter(e => !e.dead && (e.wx - player.x) * player.dir > -20 && Math.abs(e.wx - player.x) < 480).sort((a, b) => Math.abs(a.wx - player.x) - Math.abs(b.wx - player.x))[0];
+    const x = t ? t.wx : player.x + player.dir * 200, y = t ? t.y : player.y - 10;
+    addFx({ t: 0, update(dt) { this.t += dt;
+        for (const e of game.enemies) if (!e.dead && !e.isBoss && Math.hypot(e.wx - x, e.y - y) < 150) { e.vx += Math.sign(x - e.wx) * .6; if (e.type.flying) e.vy += Math.sign(y - e.y) * .4; }
+        if (this.t >= 900 && !this.done) { this.done = true; burst(x, y, ['#8a2aff', '#2a0848', '#e0b0ff'], 22, 6); for (const e of game.enemies) if (!e.dead && Math.hypot(e.wx - x, e.y - y) < 110) zap(e, d, '#d0a0ff'); }
+        return this.t < 1000; },
+      draw() { const kk = Math.min(1, this.t / 200), sx = worldToScreen(x); ctx.save(); ctx.translate(sx, y); ctx.rotate(this.t * .01); ctx.globalCompositeOperation = 'lighter';
+        glow(0, 0, '#8a2aff', 30 * kk, .6); ctx.strokeStyle = '#d0a0ff'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, (10 + i * 8) * kk, i, i + 4); ctx.stroke(); } ctx.restore(); } });
+  },
 };
 
 

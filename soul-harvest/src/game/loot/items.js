@@ -82,6 +82,11 @@ export const SOUL_FX = {
   skull:     { of: 'the Grave',     col: '#bbbbbb', desc: p => `${4 + 2 * p}% chance on hit: a skull seeks another foe` },
   drain:     { of: 'Hunger',        col: '#cc55cc', desc: p => `${3 + p}% chance on hit: heal ${2 + p}% of your max HP` },
   fire:      { of: 'Embers',        col: '#ff6600', desc: p => `${5 + 2 * p}% chance on hit: the target bursts into flame` },
+  venom:     { of: 'Venom',         col: '#7acc2a', desc: p => `${5 + 2 * p}% chance on hit: poison spreads to ${1 + p} foes nearby` },
+  thorn:     { of: 'Thorns',        col: '#5aaa3a', desc: p => `${4 + 2 * p}% chance on hit: thorns root the target` },
+  gear:      { of: 'Gears',         col: '#d8a040', desc: p => `${5 + 2 * p}% chance on hit: a cog ricochets to another foe` },
+  holy:      { of: 'Light',         col: '#ffe08a', desc: p => `${4 + 2 * p}% chance on hit: light smites the target (+60% vs undead)` },
+  void:      { of: 'the Void',      col: '#8a2aff', desc: p => `${4 + 2 * p}% chance on hit: a small rift drags foes in and bursts` },
 };
 // stacking: the same soul in several marbles adds up, capped at power 5 (see loot/effects.js)
 export const infuseCost = tier => ({ souls: 15 * (tier + 1), dust: 6 * (tier + 1) });

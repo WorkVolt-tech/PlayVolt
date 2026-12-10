@@ -21,12 +21,14 @@ import { game } from '../game.js';
 // Damage runs through meleeDamage (weapon scaling, attributes, crits) and grows with the soul's rank.
 
 
-export const WSOUL_COL = { bat: '#a066dd', bone: '#e8d8b0', ghost: '#bfd8ff', blood: '#ff2a4a', shadow: '#6a5aaa', lightning: '#ffe04a', ice: '#9fe8ff', skull: '#7aff9a', drain: '#e070e0', fire: '#ff7a2a' };
+export const WSOUL_COL = { venom: '#8ae03a', thorn: '#6acc4a', gear: '#e8b050', holy: '#fff0a0', void: '#a04aff', bat: '#a066dd', bone: '#e8d8b0', ghost: '#bfd8ff', blood: '#ff2a4a', shadow: '#6a5aaa', lightning: '#ffe04a', ice: '#9fe8ff', skull: '#7aff9a', drain: '#e070e0', fire: '#ff7a2a' };
 export const PAYLOAD_TXT = {
   fire: 'bursts into flame around each foe it hits and sets them burning', ice: 'freezes the foes it hits', lightning: 'chains lightning to 3 more foes',
   bat: 'releases bats that bite nearby foes', bone: 'raises bone spikes that stun', blood: 'heals you for part of the damage',
   shadow: 'strikes again a moment later', skull: 'sends a skull hunting another foe', drain: 'restores HP and mana',
   ghost: 'passes through walls and armor, and makes you untouchable for an instant',
+  venom: 'leaves a poison cloud that poisons every foe in it', thorn: 'raises thorns that root foes in place', gear: 'ricochets a cog through 2 more foes',
+  holy: 'calls down a pillar of light (+60% vs undead)', void: 'opens a small rift that drags foes together and bursts',
 };
 export const SHAPE_TXT = {
   sword: 'Finisher throws a soul wave', greatsword: 'Finisher cracks the ground on both sides', axe: 'Finisher throws a spinning soul axe that comes back',
@@ -84,6 +86,13 @@ const PAYLOAD = {
       draw() { const sx = worldToScreen(this.x); glow(sx, this.y, '#33cc66', 9, .7); ctx.fillStyle = '#e8e4d8'; ctx.beginPath(); ctx.arc(sx, this.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#1a1010'; ctx.fillRect(sx - 3, this.y - 2, 2, 2); ctx.fillRect(sx + 1, this.y - 2, 2, 2); } }); },
   drain(x, y, e, D) { let got = 0; for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) got += hurt(o, D, '#e8a0e8');
     if (got) { heal(Math.round(got * .2)); player.mp = Math.min(player.maxMp, player.mp + Math.max(2, Math.round(got * .08))); if (S.updateMP) S.updateMP(); addPart(player.x, player.y, '#e070e0', 6, 2); } },
+  venom(x, y, e, D) { ring(x, y, '#8ae03a', 55, 500, .4); for (const o of near(x, y, 60, new Set())) { hurt(o, D * (o === e ? .8 : .5), '#aaff66'); o.poison = { t: 3000, n: 3, d: Math.max(2, Math.round(D * .18)), k: 0 }; } },
+  thorn(x, y, e, D) { for (const o of e ? [e, ...near(x, y, 55, new Set([e]), 2)] : near(x, y, 55, new Set(), 3)) { hurt(o, D * (o === e ? 1 : .6), '#9aff7a'); if (!o.isBoss) o.stun = Math.max(o.stun || 0, 1000); addPart(o.wx, o.y + o.h / 2, '#3a6a1a', 8, 4); } },
+  gear(x, y, e, D) { const hit = new Set(e ? [e] : []); if (e) hurt(e, D, '#ffd27a'); let from = { x, y };
+    for (const o of near(x, y, 220, hit, 2)) { zapLine(from, { x: o.wx, y: o.y }, '#e8b050'); hurt(o, D * .75, '#ffd27a'); hit.add(o); from = { x: o.wx, y: o.y }; addPart(o.wx, o.y, '#d8a040', 6, 3); } },
+  holy(x, y, e, D) { for (const o of e ? [e] : near(x, y, 50, new Set(), 2)) { const und = /Skeleton|Ghost|Wraith|Ghoul|Husk|Wisp|Walker|Bones|Necromancer|Caller|Witch|Colossus|Grave/.test(o.type.label || ''); hurt(o, D * (und ? 1.6 : 1), '#fff0b0');
+      addFx({ t: 0, x: o.wx, y: o.y, update(dt) { this.t += dt; return this.t < 300; }, draw() { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - this.t / 300; ctx.fillStyle = '#ffe08a'; ctx.fillRect(worldToScreen(this.x) - 6, this.y - 160, 12, 180); ctx.restore(); } }); } },
+  void(x, y, e, D) { for (const o of near(x, y, 110, new Set())) { if (!o.isBoss) { o.vx += Math.sign(x - o.wx) * 5; } hurt(o, D * (o === e ? 1 : .6), '#d0a0ff'); } ring(x, y, '#a04aff', 70, 400, .8); addPart(x, y, '#8a2aff', 14, 5); },
   ghost(x, y, e, D) { for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) hurt(o, D * 1.1, '#cfe4ff');
     player.iframes = Math.max(player.iframes, 300); addPart(x, y, '#bfd8ff', 8, 3); },
 };

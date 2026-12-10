@@ -1,5 +1,5 @@
 // Enemy and boss definitions: stats, behaviour (ai) and attacks, and how each one is drawn.
-import { SOULS } from '../combat/souls.js';
+import { SOUL, SOULS } from '../combat/souls.js';
 import { GROUND, ctx, shake } from '../core/state.js';
 import { addPart } from '../core/util.js';
 import { Enemy, climb, glow, glowStroke, legs, shockwave, shoot, slashFx, swingAngle } from './enemy.js';
@@ -8,6 +8,8 @@ import { game } from '../game.js';
 import { platforms } from '../world/level.js';
 
 // ── ENEMY TYPES ───────────────────────────────────
+// colours come from the type's palette (pal) so regional variants can reuse a body: pc(e, key, default)
+const pc = (e, k, d) => (e.type.pal && e.type.pal[k]) || d;
 export const ET = {
   // Sword skeleton: walks up, raises its blade and slashes; sometimes lunges. Follows you up onto platforms.
   skeleton: {
@@ -27,18 +29,18 @@ export const ET = {
       else e.vx *= .7;
     },
     draw(ctx, e) {
-      ctx.strokeStyle = '#d4c4a0'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      const bone = pc(e, 'bone', '#d4c4a0'); ctx.strokeStyle = bone; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
       const lean = e.state === 'windup' ? -.12 * e.prog : e.state === 'active' ? .18 : 0;
-      legs(ctx, e, '#d4c4a0');
+      legs(ctx, e, bone);
       ctx.save(); ctx.rotate(lean);
       ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(0, 13); ctx.stroke();
       for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-9, -8 + i * 5); ctx.lineTo(9, -8 + i * 5); ctx.stroke(); }
       ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(-8, 1); ctx.stroke();                       // shield arm
-      ctx.fillStyle = '#d4c4a0'; ctx.beginPath(); ctx.ellipse(0, -22, 8, 9, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = e.state === 'windup' ? '#ff3333' : '#0a0005'; ctx.fillRect(-1, -25, 3, 4); ctx.fillRect(4, -25, 3, 4);
+      ctx.fillStyle = bone; ctx.beginPath(); ctx.ellipse(0, -22, 8, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = e.state === 'windup' ? '#ff3333' : pc(e, 'eye', '#0a0005'); ctx.fillRect(-1, -25, 3, 4); ctx.fillRect(4, -25, 3, 4);
       const B = ET.skeleton.blade, ang = swingAngle(e, B.rest, B.raise, B.follow), hx = Math.cos(ang) * B.arm, hy = B.py + Math.sin(ang) * B.arm;
       ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(hx, hy); ctx.stroke();                      // sword arm
-      ctx.strokeStyle = e.state === 'active' ? '#ffffff' : '#9aaabb'; ctx.lineWidth = 2.2;
+      ctx.strokeStyle = e.state === 'active' ? '#ffffff' : pc(e, 'blade', '#9aaabb'); ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + Math.cos(ang) * 24, hy + Math.sin(ang) * 24); ctx.stroke();
       ctx.restore();
     },
@@ -65,11 +67,11 @@ export const ET = {
     draw(ctx, e) {
       const diving = e.state === 'active', fl = diving ? .9 : Math.sin(e.animT * .35) * .45;
       if (diving) ctx.rotate(Math.atan2(e.vy, Math.abs(e.vx)) * .6);
-      ctx.fillStyle = '#2e0040';
+      ctx.fillStyle = pc(e, 'wing', '#2e0040');
       ctx.save(); ctx.rotate(fl); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-22, -16, -30, 5); ctx.quadraticCurveTo(-18, 2, 0, 6); ctx.fill(); ctx.restore();
       ctx.save(); ctx.rotate(-fl); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(22, -16, 30, 5); ctx.quadraticCurveTo(18, 2, 0, 6); ctx.fill(); ctx.restore();
-      ctx.fillStyle = '#1e0028'; ctx.beginPath(); ctx.ellipse(0, 2, 8, 7, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = e.state === 'windup' || diving ? '#ff6666' : '#ff2222';
+      ctx.fillStyle = pc(e, 'body', '#1e0028'); ctx.beginPath(); ctx.ellipse(0, 2, 8, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = e.state === 'windup' || diving ? '#ff6666' : pc(e, 'eye', '#ff2222');
       ctx.beginPath(); ctx.arc(-3, -1, 2.5, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(3, -1, 2.5, 0, Math.PI * 2); ctx.fill();
     },
   },
@@ -94,9 +96,9 @@ export const ET = {
       const grow = e.state === 'windup' ? 1 + e.prog * .25 : 1, wv = Math.sin(e.animT * .09) * 3;
       ctx.scale(grow, grow);
       if (e.state === 'active') ctx.scale(1.25, .85);
-      const gr = ctx.createRadialGradient(0, 0, 2, 0, 0, 18); gr.addColorStop(0, 'rgba(170,195,255,.9)'); gr.addColorStop(1, 'rgba(70,90,200,0)');
+      const gr = ctx.createRadialGradient(0, 0, 2, 0, 0, 18); gr.addColorStop(0, pc(e, 'g0', 'rgba(170,195,255,.9)')); gr.addColorStop(1, pc(e, 'g1', 'rgba(70,90,200,0)'));
       ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(-12, 8 + wv); ctx.quadraticCurveTo(-12, -18, 0, -20); ctx.quadraticCurveTo(12, -18, 12, 8 + wv); ctx.quadraticCurveTo(6, 4, 0, 8 + wv); ctx.quadraticCurveTo(-6, 4, -12, 8 + wv); ctx.fill();
-      ctx.fillStyle = e.state === 'chase' ? '#001133' : '#ff3355';
+      ctx.fillStyle = e.state === 'chase' ? pc(e, 'eye', '#001133') : '#ff3355';
       ctx.beginPath(); ctx.ellipse(-4, -6, 3, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(4, -6, 3, 4, 0, 0, Math.PI * 2); ctx.fill();
     },
   },
@@ -121,29 +123,29 @@ export const ET = {
     draw(ctx, e) {
       const charging = e.atk && e.atk.move && e.state !== 'recover';
       if (charging) ctx.rotate(.18);
-      ctx.lineCap = 'round'; ctx.lineWidth = 4.5; legs(ctx, e, '#1a0006', 16, 10);
-      ctx.fillStyle = '#220008'; ctx.fillRect(-13, -22, 26, 34); ctx.fillStyle = '#3e000e'; ctx.fillRect(-10, -20, 20, 28);
-      ctx.fillStyle = '#160006'; ctx.fillRect(-13, -22, 26, 12); ctx.fillStyle = '#2a000c'; ctx.fillRect(-10, -22, 20, 8);
-      ctx.fillStyle = e.state === 'windup' ? '#ffdd44' : '#ff0022'; ctx.fillRect(-4, -18, 14, 3);
-      ctx.fillStyle = '#4a0a14'; ctx.beginPath(); ctx.ellipse(-12, -2, 6, 11, 0, 0, Math.PI * 2); ctx.fill();   // shield
-      ctx.strokeStyle = '#aa2233'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.lineCap = 'round'; ctx.lineWidth = 4.5; legs(ctx, e, pc(e, 'leg', '#1a0006'), 16, 10);
+      ctx.fillStyle = pc(e, 'armor', '#220008'); ctx.fillRect(-13, -22, 26, 34); ctx.fillStyle = pc(e, 'armor2', '#3e000e'); ctx.fillRect(-10, -20, 20, 28);
+      ctx.fillStyle = pc(e, 'helm', '#160006'); ctx.fillRect(-13, -22, 26, 12); ctx.fillStyle = pc(e, 'helm2', '#2a000c'); ctx.fillRect(-10, -22, 20, 8);
+      ctx.fillStyle = e.state === 'windup' ? '#ffdd44' : pc(e, 'visor', '#ff0022'); ctx.fillRect(-4, -18, 14, 3);
+      ctx.fillStyle = pc(e, 'shield', '#4a0a14'); ctx.beginPath(); ctx.ellipse(-12, -2, 6, 11, 0, 0, Math.PI * 2); ctx.fill();   // shield
+      ctx.strokeStyle = pc(e, 'trim', '#aa2233'); ctx.lineWidth = 1.2; ctx.stroke();
       const ang = charging ? .2 : swingAngle(e, 1.2, -2.5, 1.5), hx = 6 + Math.cos(ang) * 10, hy = -12 + Math.sin(ang) * 10;
-      ctx.strokeStyle = '#2a000c'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(6, -12); ctx.lineTo(hx, hy); ctx.stroke();
+      ctx.strokeStyle = pc(e, 'helm2', '#2a000c'); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(6, -12); ctx.lineTo(hx, hy); ctx.stroke();
       const kp = () => { ctx.moveTo(hx, hy); ctx.lineTo(hx + Math.cos(ang) * 34, hy + Math.sin(ang) * 34); };
-      glowStroke('#ff0044', 4, kp);
-      ctx.strokeStyle = e.state === 'active' && e.atk && e.atk.swing ? '#ffffff' : '#bb0033'; ctx.lineWidth = 4; ctx.beginPath(); kp(); ctx.stroke();
+      glowStroke(pc(e, 'bladeGlow', '#ff0044'), 4, kp);
+      ctx.strokeStyle = e.state === 'active' && e.atk && e.atk.swing ? '#ffffff' : pc(e, 'blade', '#bb0033'); ctx.lineWidth = 4; ctx.beginPath(); kp(); ctx.stroke();
     },
     fx(e, sx) { slashFx(e, sx, 50, '#ff4455'); },
   },
   // Necromancer: keeps its distance and backs away, casts dark orbs that home in slowly (slash them or duck),
   // and every third cast raises a skeleton from the floor.
   necromancer: {
-    hp: 85, speed: .9, xp: 14, w: 22, h: 38, soul: SOULS[7], soul2: SOULS[6], rest: 1300, ranged: true,
+    hp: 85, speed: .9, xp: 14, w: 22, h: 38, soul: SOULS[7], soul2: SOULS[8], rest: 1300, ranged: true,
     attacks: {
       orb: { windup: 650, active: 60, recover: 500, dmg: 0, track: true,
-             onStart: e => { const { dx, dy } = e.toPlayer(); const a = Math.atan2(dy - 12, dx); shoot(e, a, 3.4, { dmg: 13, homing: .035, col: '#bb55ff', r: 7 }); e.casts++; } },
+             onStart: e => { const { dx, dy } = e.toPlayer(); const a = Math.atan2(dy - 12, dx); shoot(e, a, 3.4, { dmg: 13, homing: .035, col: pc(e, 'orb', '#bb55ff'), r: 7, elem: e.type.elem }); e.casts++; } },
       summon: { windup: 900, active: 60, recover: 700, dmg: 0, heavy: true,
-                onStart: e => { e.casts++; for (const s of [-1, 1]) { const m = new Enemy({ ...ET.skeleton, hp: 32 }, e.wx + s * 34, e.y + e.h / 2 - 20, { minion: true }); m.alertT = 30; m.cool = 900; game.enemies.push(m); } addPart(e.wx, e.y + 18, '#9933cc', 16, 4); } },
+                onStart: e => { e.casts++; for (const s of [-1, 1]) { const m = new Enemy({ ...(e.type.minion ? ET[e.type.minion] : ET.skeleton), hp: 32 }, e.wx + s * 34, e.y + e.h / 2 - 20, { minion: true }); m.alertT = 30; m.cool = 900; game.enemies.push(m); } addPart(e.wx, e.y + 18, '#9933cc', 16, 4); } },
     },
     ai(e) {
       const { dx, dist } = e.toPlayer(); e.face();
@@ -155,14 +157,14 @@ export const ET = {
     },
     draw(ctx, e) {
       const casting = e.state === 'windup', glowR = casting ? 8 + e.prog * 14 : 8;
-      ctx.lineCap = 'round'; ctx.lineWidth = 3; legs(ctx, e, '#0e0820', 13, 10);
-      ctx.fillStyle = '#0e0820'; ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(10, -20); ctx.lineTo(12, 16); ctx.lineTo(-12, 16); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#1a1030'; ctx.fillRect(-7, -18, 14, 30);
-      ctx.fillStyle = '#0e0820'; ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(0, -34); ctx.lineTo(10, -20); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ccaaff'; ctx.fillRect(-1, -26, 3, 2); ctx.fillRect(4, -26, 3, 2);
+      ctx.lineCap = 'round'; ctx.lineWidth = 3; legs(ctx, e, pc(e, 'robe', '#0e0820'), 13, 10);
+      ctx.fillStyle = pc(e, 'robe', '#0e0820'); ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(10, -20); ctx.lineTo(12, 16); ctx.lineTo(-12, 16); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = pc(e, 'robe2', '#1a1030'); ctx.fillRect(-7, -18, 14, 30);
+      ctx.fillStyle = pc(e, 'robe', '#0e0820'); ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(0, -34); ctx.lineTo(10, -20); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = pc(e, 'eye', '#ccaaff'); ctx.fillRect(-1, -26, 3, 2); ctx.fillRect(4, -26, 3, 2);
       const sy = casting ? -30 - e.prog * 6 : -22;
-      ctx.strokeStyle = '#6633aa'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(14, sy); ctx.lineTo(14, 20); ctx.stroke();
-      glow(14, sy, '#cc00ff', glowR / 1.6 + 3); ctx.fillStyle = '#cc66ff'; ctx.beginPath(); ctx.arc(14, sy, casting ? 4 + e.prog * 3 : 4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = pc(e, 'staff', '#6633aa'); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(14, sy); ctx.lineTo(14, 20); ctx.stroke();
+      glow(14, sy, pc(e, 'orb', '#cc00ff'), glowR / 1.6 + 3); ctx.fillStyle = pc(e, 'orb2', '#cc66ff'); ctx.beginPath(); ctx.arc(14, sy, casting ? 4 + e.prog * 3 : 4, 0, Math.PI * 2); ctx.fill();
     },
     fx(e, sx) {
       if (e.state !== 'windup') return;                      // casting circle on the floor
@@ -173,14 +175,14 @@ export const ET = {
   // Gargoyle: hovers high above, shudders, then drops like a stone; the slam sends a shockwave along the floor
   // (jump over it). It takes a moment to lift off again — that's your opening.
   gargoyle: {
-    hp: 105, speed: 1.6, xp: 15, w: 28, h: 34, soul: SOULS[9], soul2: SOULS[5], flying: true, rest: 1000,
+    hp: 105, speed: 1.6, xp: 15, w: 28, h: 34, soul: SOULS[9], flying: true, rest: 1000,
     attacks: {
       slam: { windup: 520, active: 2000, recover: 900, dmg: 19, heavy: true, shake: true, untilLand: true,
               windupMove: e => { e.vx *= .85; e.vy = -.6; },
               move: e => { e.vy = Math.min(12, e.vy + 1.1); e.vx *= .9;
                 const ground = e.vy > 0 && platforms.find(p => e.wx > p.wx && e.wx < p.wx + p.w && Math.abs(e.y + e.h / 2 - p.y) < 8 && (p.kind === 'solid' || p.y > player.y - 10));
                 if (ground || e.y + e.h / 2 >= GROUND - 1) {
-                  e.vy = 0; e.y = (ground ? ground.y : GROUND) - e.h / 2; shockwave(e, 90, 15, '#ffaa55'); e.state = 'recover'; e.stateT = 0; } },
+                  e.vy = 0; e.y = (ground ? ground.y : GROUND) - e.h / 2; shockwave(e, 90, 15, pc(e, 'wave', '#ffaa55')); e.state = 'recover'; e.stateT = 0; } },
               box: e => ({ x: e.wx, y: e.y + 4, w: 30, h: 34 }),
               recoverMove: (e, p) => { if (p > .5) e.vy = -1.8; } },
     },
@@ -193,10 +195,10 @@ export const ET = {
     },
     draw(ctx, e) {
       const falling = e.state === 'active', wing = falling ? -.9 : e.state === 'windup' ? .6 : Math.sin(e.animT * .2) * .3;
-      ctx.fillStyle = '#222230'; ctx.fillRect(-14, -18, 28, 36);
-      ctx.fillStyle = '#1a1a28'; ctx.save(); ctx.rotate(-wing); ctx.beginPath(); ctx.moveTo(0, -10); ctx.quadraticCurveTo(-28, -20, -32, 10); ctx.quadraticCurveTo(-16, 4, 0, 0); ctx.fill(); ctx.restore();
+      ctx.fillStyle = pc(e, 'body', '#222230'); ctx.fillRect(-14, -18, 28, 36);
+      ctx.fillStyle = pc(e, 'wing', '#1a1a28'); ctx.save(); ctx.rotate(-wing); ctx.beginPath(); ctx.moveTo(0, -10); ctx.quadraticCurveTo(-28, -20, -32, 10); ctx.quadraticCurveTo(-16, 4, 0, 0); ctx.fill(); ctx.restore();
       ctx.save(); ctx.rotate(wing); ctx.beginPath(); ctx.moveTo(0, -10); ctx.quadraticCurveTo(28, -20, 32, 10); ctx.quadraticCurveTo(16, 4, 0, 0); ctx.fill(); ctx.restore();
-      ctx.fillStyle = '#3a3a48'; ctx.fillRect(-12, -18, 24, 12); ctx.fillStyle = e.state === 'chase' ? '#ff6600' : '#ffdd55'; ctx.fillRect(-1, -14, 3, 3); ctx.fillRect(5, -14, 3, 3);
+      ctx.fillStyle = pc(e, 'head', '#3a3a48'); ctx.fillRect(-12, -18, 24, 12); ctx.fillStyle = e.state === 'chase' ? pc(e, 'eye', '#ff6600') : '#ffdd55'; ctx.fillRect(-1, -14, 3, 3); ctx.fillRect(5, -14, 3, 3);
       ctx.fillStyle = '#2a2a36'; ctx.fillRect(-12, 16, 6, 4); ctx.fillRect(6, 16, 6, 4);   // talons
     },
   },
@@ -253,4 +255,59 @@ for (const a of Object.values(BOSS_TYPE.attacks)) a.drawFx = (e, sx) => slashFx(
 // display names (elite tags, boss bar)
 const LABELS = { skeleton: 'Skeleton', bat: 'Bat', ghost: 'Ghost', blood_knight: 'Blood Knight', necromancer: 'Necromancer', gargoyle: 'Gargoyle' };
 for (const [k, t] of Object.entries(ET)) t.label = LABELS[k] || k;
+
+// ── regional variants ─────────────────────────────
+// Same fighting style as their base creature, recoloured, retuned, with an element: their hits chill, poison, shock…
+// (see player.afflict) and they drop souls that match what they are — a Frost Skeleton drops Bone and/or Frost souls.
+const V = (id, base, label, o) => { ET[id] = { ...ET[base], base, label, ...o, hp: Math.round(ET[base].hp * (o.hpMul || 1)), speed: ET[base].speed * (o.spdMul || 1), soul: SOUL[o.souls[0]], soul2: o.souls[1] ? SOUL[o.souls[1]] : undefined }; };
+// Darkwood
+V('bramble_husk', 'skeleton', 'Bramble Husk', { souls: ['thorn', 'bone'], elem: 'thorn', hpMul: 1.15, pal: { bone: '#8a7a42', eye: '#9aff5a', blade: '#5a8a3a' } });
+V('forest_wisp', 'ghost', 'Forest Wisp', { souls: ['ghost', 'thorn'], elem: 'thorn', pal: { g0: 'rgba(170,255,160,.9)', g1: 'rgba(50,150,50,0)', eye: '#0a2a0a' } });
+V('briar_bat', 'bat', 'Briar Bat', { souls: ['bat', 'thorn'], elem: 'thorn', pal: { wing: '#2a4a1a', body: '#1a3010', eye: '#b8ff5a' } });
+// Catacombs
+V('crypt_ghoul', 'skeleton', 'Crypt Ghoul', { souls: ['bone', 'drain'], spdMul: 1.3, hpMul: 1.1, pal: { bone: '#9aa08a', eye: '#d8ff6a', blade: '#6a6a5a' } });
+// Cursed Swamp
+V('rot_walker', 'skeleton', 'Rot Walker', { souls: ['bone', 'venom'], elem: 'venom', hpMul: 1.2, spdMul: .9, pal: { bone: '#7a8a52', eye: '#aaff44', blade: '#5a7a2a' } });
+V('plague_bat', 'bat', 'Plague Bat', { souls: ['bat', 'venom'], elem: 'venom', pal: { wing: '#2a4a14', body: '#1a300a', eye: '#ccff33' } });
+V('bog_witch', 'necromancer', 'Bog Witch', { souls: ['skull', 'venom'], elem: 'venom', minion: 'rot_walker', pal: { robe: '#1a2a10', robe2: '#2a3a1a', eye: '#ccff66', staff: '#4a6a2a', orb: '#88ff33', orb2: '#c8ff7a' } });
+V('bog_wisp', 'ghost', 'Bog Wisp', { souls: ['ghost', 'venom'], elem: 'venom', pal: { g0: 'rgba(190,255,120,.85)', g1: 'rgba(60,120,20,0)', eye: '#1a2a00' } });
+// Clockwork Tower
+V('brass_sentinel', 'blood_knight', 'Brass Sentinel', { souls: ['gear'], elem: 'gear', hpMul: 1.2, pal: { leg: '#3a2810', armor: '#5a3a14', armor2: '#8a5a20', helm: '#4a3010', helm2: '#6a4818', visor: '#ffcc33', shield: '#7a5a20', trim: '#ffcc66', blade: '#d8b060', bladeGlow: '#ffaa33' } });
+V('tesla_drone', 'gargoyle', 'Tesla Drone', { souls: ['gear', 'lightning'], elem: 'lightning', pal: { body: '#6a4a2a', wing: '#4a3a20', head: '#8a6a3a', eye: '#66ccff', wave: '#88ddff' } });
+V('spark_wisp', 'ghost', 'Spark Wisp', { souls: ['ghost', 'lightning'], elem: 'lightning', pal: { g0: 'rgba(255,240,140,.9)', g1: 'rgba(200,160,40,0)', eye: '#442200' } });
+V('tinker_bones', 'skeleton', 'Tinker Bones', { souls: ['bone', 'gear'], elem: 'gear', pal: { bone: '#c8b088', eye: '#ffcc33', blade: '#d8b060' } });
+V('brass_bat', 'bat', 'Brass Bat', { souls: ['bat', 'gear'], elem: 'gear', pal: { wing: '#6a4a20', body: '#4a3010', eye: '#ffd27a' } });
+// Frozen Crypt
+V('frost_skeleton', 'skeleton', 'Frost Skeleton', { souls: ['bone', 'ice'], elem: 'ice', hpMul: 1.15, pal: { bone: '#cfe8ff', eye: '#66ccff', blade: '#9fe0ff' } });
+V('frost_bat', 'bat', 'Frost Bat', { souls: ['bat', 'ice'], elem: 'ice', pal: { wing: '#2a4a6a', body: '#1a3050', eye: '#9fe0ff' } });
+V('rime_wraith', 'ghost', 'Rime Wraith', { souls: ['ghost', 'ice'], elem: 'ice', hpMul: 1.2, pal: { g0: 'rgba(225,245,255,.95)', g1: 'rgba(120,200,255,0)', eye: '#003355' } });
+V('frostbound_knight', 'blood_knight', 'Frostbound Knight', { souls: ['ice', 'blood'], elem: 'ice', pal: { leg: '#14202e', armor: '#1a2a3a', armor2: '#2a4a6a', helm: '#142230', helm2: '#22384e', visor: '#9fe0ff', shield: '#2a4a6a', trim: '#9fe0ff', blade: '#cfefff', bladeGlow: '#66ccff' } });
+V('frost_gargoyle', 'gargoyle', 'Frost Gargoyle', { souls: ['ice'], elem: 'ice', pal: { body: '#3a4a5a', wing: '#2a3a4a', head: '#5a6a7a', eye: '#9fe0ff', wave: '#bfeaff' } });
+// Soul Sanctuary
+V('radiant_sentinel', 'blood_knight', 'Radiant Sentinel', { souls: ['holy'], elem: 'holy', hpMul: 1.25, pal: { leg: '#8a826a', armor: '#c8c0a8', armor2: '#e8e0c8', helm: '#b8b098', helm2: '#d8d0b8', visor: '#ffe08a', shield: '#e8d8a0', trim: '#ffd27a', blade: '#fff4d0', bladeGlow: '#ffe08a' } });
+V('seraph_wisp', 'ghost', 'Seraph Wisp', { souls: ['ghost', 'holy'], elem: 'holy', pal: { g0: 'rgba(255,245,200,.95)', g1: 'rgba(255,210,120,0)', eye: '#5a4000' } });
+V('marble_gargoyle', 'gargoyle', 'Marble Gargoyle', { souls: ['holy'], elem: 'holy', hpMul: 1.2, pal: { body: '#c8c4bc', wing: '#a8a49c', head: '#e0dcd4', eye: '#ffe08a', wave: '#fff0b0' } });
+// The Abyss
+V('void_wraith', 'ghost', 'Void Wraith', { souls: ['ghost', 'void'], elem: 'void', hpMul: 1.3, pal: { g0: 'rgba(170,90,255,.9)', g1: 'rgba(40,0,80,0)', eye: '#ff44ff' } });
+V('abyssal_knight', 'blood_knight', 'Abyssal Knight', { souls: ['blood', 'void'], elem: 'void', hpMul: 1.3, pal: { leg: '#0a0410', armor: '#120818', armor2: '#24102e', helm: '#0e0614', helm2: '#1a0a24', visor: '#cc44ff', shield: '#24102e', trim: '#8a2aff', blade: '#aa55ff', bladeGlow: '#8a2aff' } });
+V('void_bat', 'bat', 'Void Bat', { souls: ['bat', 'void'], elem: 'void', pal: { wing: '#1a0a2a', body: '#0e0418', eye: '#cc44ff' } });
+V('abyss_caller', 'necromancer', 'Abyss Caller', { souls: ['skull', 'void'], elem: 'void', minion: 'void_husk', pal: { robe: '#0a0410', robe2: '#1a0a24', eye: '#ff66ff', staff: '#4a1a6a', orb: '#8a2aff', orb2: '#d0a0ff' } });
+V('void_husk', 'skeleton', 'Void Husk', { souls: ['bone', 'void'], elem: 'void', hpMul: 1.2, pal: { bone: '#5a4a6a', eye: '#ff44ff', blade: '#8a2aff' } });
+
+// which variant replaces which base creature in each region (2 of every 3 spawn points; the rest stay as they are)
+export const REGION_FOES = {
+  wood: { skeleton: 'bramble_husk', ghost: 'forest_wisp', bat: 'briar_bat' },
+  crypt: { skeleton: 'crypt_ghoul' },
+  swamp: { skeleton: 'rot_walker', bat: 'plague_bat', necromancer: 'bog_witch', ghost: 'bog_wisp' },
+  clock: { blood_knight: 'brass_sentinel', gargoyle: 'tesla_drone', ghost: 'spark_wisp', skeleton: 'tinker_bones', bat: 'brass_bat' },
+  frost: { skeleton: 'frost_skeleton', bat: 'frost_bat', ghost: 'rime_wraith', blood_knight: 'frostbound_knight', gargoyle: 'frost_gargoyle' },
+  sanctuary: { blood_knight: 'radiant_sentinel', ghost: 'seraph_wisp', gargoyle: 'marble_gargoyle' },
+  abyss: { ghost: 'void_wraith', blood_knight: 'abyssal_knight', bat: 'void_bat', necromancer: 'abyss_caller', skeleton: 'void_husk' },
+};
+// what each boss leaves behind (soul ids)
+export const BOSS_SOULS = {
+  roadwarden: ['blood', 'bone'], warden: ['blood', 'drain'], thornwing: ['thorn', 'bat'], hollowstag: ['thorn', 'ghost'], colossus: ['bone', 'skull'], gravekeeper: ['skull', 'drain'],
+  bogmother: ['venom', 'drain'], toadking: ['venom'], clockwork: ['gear', 'lightning'], artificer: ['gear', 'fire'], frostwraith: ['ice', 'ghost'], rimetroll: ['ice', 'bone'],
+  seraph: ['holy', 'lightning'], mirrorknight: ['holy', 'shadow'], devourer: ['void', 'drain'],
+};
 BOSS_TYPE.label = 'Crimson Warden';

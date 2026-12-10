@@ -70,6 +70,11 @@ function soulProcs(e, dmg) {
   if (roll(s.skull, 4, 2)) { const t = near(e, 300, 1)[0] || e; procHit(t, dmg * (.45 + .15 * s.skull), '#bbffbb', '💀'); addPart(t.wx, t.y, '#88ff99', 8, 4); }
   if (roll(s.drain, 3, 1)) { const h = Math.round(player.maxHp * (2 + s.drain) / 100); heal(h); floatTxt(player.x, player.y - 48, '+' + h + ' HP', '#55ff99'); }
   if (roll(s.fire, 5, 2) && !e.dead) { addPart(e.wx, e.y, '#ff6600', 14, 6); for (const x of [e, ...near(e, 80, 4)]) procHit(x, dmg * (.35 + .12 * s.fire), '#ffaa44', '🔥'); }
+  if (roll(s.venom, 5, 2)) for (const x of [e, ...near(e, 110, 1 + s.venom)]) { x.poison = { t: 3000, n: 3, d: Math.max(2, Math.round(dmg * (.08 + .03 * s.venom))), k: 0 }; addPart(x.wx, x.y, '#7acc2a', 4, 2); }
+  if (roll(s.thorn, 4, 2) && !e.dead && !e.isBoss) { e.stun = Math.max(e.stun || 0, 700 + 120 * s.thorn); procHit(e, dmg * (.25 + .08 * s.thorn), '#9aff7a', '🌿'); addPart(e.wx, e.y + e.h / 2, '#3a6a1a', 8, 4); }
+  if (roll(s.gear, 5, 2)) { const t = near(e, 220, 1)[0]; if (t) { procHit(t, dmg * (.4 + .12 * s.gear), '#ffd27a', '⚙️'); addPart(t.wx, t.y, '#d8a040', 6, 4); } }
+  if (roll(s.holy, 4, 2) && !e.dead) { const und = UNDEAD.has(e.type.label) || /Wraith|Ghoul|Husk|Wisp|Walker|Bones/.test(e.type.label || ''); procHit(e, dmg * (.45 + .12 * s.holy) * (und ? 1.6 : 1), '#fff0b0', '✨'); addPart(e.wx, e.y - 30, '#ffe08a', 10, 5); }
+  if (roll(s.void, 4, 2)) { for (const x of [e, ...near(e, 100, 4)]) { if (!x.isBoss) x.vx += Math.sign(e.wx - x.wx) * 4; procHit(x, dmg * (.25 + .08 * s.void), '#d0a0ff'); } addPart(e.wx, e.y, '#8a2aff', 12, 5); }
 }
 // Ghost marble: chance to phase through a hit entirely
 export function soulPhase() { const g = sfx().ghost; if (roll(g, 4, 2)) { floatTxt(player.x, player.y - 46, 'PHASED', '#cfe4ff'); addPart(player.x, player.y, '#aaccff', 8, 3); return true; } return false; }

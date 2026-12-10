@@ -8,7 +8,7 @@ import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectile
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
 import { BOSSES, hazards } from '../entities/bosses.js';
 import { Enemy, glow } from '../entities/enemy.js';
-import { BOSS_TYPE, ET } from '../entities/enemyTypes.js';
+import { BOSS_TYPE, ET, REGION_FOES } from '../entities/enemyTypes.js';
 import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
 import { game } from '../game.js';
 import { item } from '../gear.js';
@@ -159,7 +159,8 @@ export function loadMap(id, at) {
   if (S.mode !== 'survival') save();
 }
 function spawnFrom(s) {
-  const t = ET[s.sp.t]; if (!t) return;
+  const rf = REGION_FOES[world.map.region], i = world.spawners.indexOf(s);
+  const t = ET[(rf && rf[s.sp.t] && i % 3 !== 2) ? rf[s.sp.t] : s.sp.t]; if (!t) return;     // regional variants
   const h = (t.h || 36) * (s.sp.elite ? 1.2 : 1);
   const y = t.flying ? s.sp.y : s.sp.y - h / 2 - 2;
   s.e = new Enemy(t, s.sp.x, y, { lvl: world.map.lvl, elite: s.sp.elite });
@@ -180,7 +181,7 @@ export function isActive(e) { return e.isBoss || (Math.abs(e.wx - player.x) < 90
 // enemy deaths: boss flags and unique drops; spawners notice on their own
 function onEnemyDeath(e) {
   if (!world.prog || e.minion) return;
-  for (const [qid, q] of Object.entries(QUESTS)) if (q.kind === 'hunt' && world.prog.quests[qid] === 'active' && e.type === ET[q.type]) {
+  for (const [qid, q] of Object.entries(QUESTS)) if (q.kind === 'hunt' && world.prog.quests[qid] === 'active' && (e.type === ET[q.type] || e.type.base === q.type)) {
     const n = world.prog.qkills[qid] = Math.min(q.count, (world.prog.qkills[qid] || 0) + 1);
     notif(n >= q.count ? `✦ ${q.name}: done — return to ${q.who}` : `${q.name}: ${n}/${q.count}`);
   }

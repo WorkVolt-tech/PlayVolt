@@ -3,7 +3,7 @@ import { classSkills } from '../combat/classes.js';
 import { RANK_AT, rankOf } from '../combat/skills.js';
 import { SOUL, SOULS } from '../combat/souls.js';
 import { soulInv } from '../core/state.js';
-import { ET } from '../entities/enemyTypes.js';
+import { BOSS_SOULS, ET } from '../entities/enemyTypes.js';
 import { game } from '../game.js';
 import { updateMP, updateSkillBar } from './hud.js';
 
@@ -32,9 +32,11 @@ export function cycleEquip(slot, dir) {
   const i = owned.findIndex(x => game.equip[slot] && x.id === game.equip[slot].id);
   setEquip(slot, owned[(i + dir + owned.length) % owned.length].id);
 }
+const BOSS_NAMES = { roadwarden: 'Road Warden', warden: 'Crimson Warden', thornwing: 'Thornwing', hollowstag: 'Hollow Stag', colossus: 'Bone Colossus', gravekeeper: 'Grave Keeper',
+  bogmother: 'Bog Mother', toadking: 'Toad King', clockwork: 'Clockwork Knight', artificer: 'Artificer', frostwraith: 'Frost Wraith', rimetroll: 'Rime Troll', seraph: 'Seraph', mirrorknight: 'Mirror Knight', devourer: 'Soul Devourer' };
 export function dropSources(id) {
-  const names = { skeleton: 'Skeletons', bat: 'Bats', ghost: 'Ghosts', blood_knight: 'Blood Knights', necromancer: 'Necromancers', gargoyle: 'Gargoyles' };
-  const out = Object.entries(ET).filter(([, t]) => (t.soul && t.soul.id === id) || (t.soul2 && t.soul2.id === id)).map(([k]) => names[k] || k);
-  if (id === 'drain') out.push('the Crimson Warden (boss)');
-  return out.join(', ') || 'the boss';
+  const foes = Object.values(ET).filter(t => (t.soul && t.soul.id === id) || (t.soul2 && t.soul2.id === id)).map(t => (t.label.endsWith('s') ? t.label : /(ch|sh|x)$/.test(t.label) ? t.label + 'es' : t.label + 's'));
+  const bosses = Object.entries(BOSS_SOULS).filter(([, ids]) => ids.includes(id)).map(([k]) => BOSS_NAMES[k] || k);
+  return [...foes, ...(bosses.length ? ['bosses: ' + bosses.join(', ')] : [])].join(', ') || 'unknown';
 }
+

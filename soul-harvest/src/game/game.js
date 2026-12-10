@@ -5,13 +5,13 @@ import { tryClash } from './combat/clash.js';
 import { castPlan, drawClass, updateClass } from './combat/classes.js';
 import { drawAmmo, drawWeaponShots, updateWeaponShots } from './combat/ranged.js';
 import { POTION_MAX, rankOf } from './combat/skills.js';
-import { SOULS } from './combat/souls.js';
+import { SOUL } from './combat/souls.js';
 import { held } from './core/input.js';
 import { GROUND, MAP_H, S, VH, VW, WORLD_W, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, shake, soulInv, soulOrbs } from './core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, worldToScreen } from './core/util.js';
 import { drawHazards, updateHazards } from './entities/bosses.js';
 import { Enemy, glow, playerBox } from './entities/enemy.js';
-import { BOSS_TYPE, ET } from './entities/enemyTypes.js';
+import { BOSS_SOULS, BOSS_TYPE, ET } from './entities/enemyTypes.js';
 import { knock, player } from './entities/player.js';
 import { CAST_MS } from './hero.js';
 import { onWeaponHit, updateEffects } from './loot/effects.js';
@@ -65,15 +65,16 @@ export const game = {
   dropLoot(e) {
     const at = (dx, item) => soulOrbs.push({ wx: e.wx + dx, y: e.y - 18, vy: -2.5 - Math.random() * 1.5, life: 600, pulse: 0, ...item });
     if (e.isBoss) {
-      at(0, { soul: SOULS[8] });
-      const unknown = SOULS.filter(x => !soulInv[x.id] && x.id !== 'drain');
-      at(24, { soul: (unknown.length ? unknown : SOULS)[Math.floor(Math.random() * (unknown.length || SOULS.length))] });
+      const ids = (e.bossDef && BOSS_SOULS[e.bossDef.t]) || ['blood', 'drain'];          // a boss leaves the souls of what it is
+      ids.forEach((id, i) => { at(-8 + i * 24, { soul: SOUL[id] }); at(4 + i * 24, { soul: SOUL[id] }); });
       at(-20, { potion: 'hp' }); at(-36, { potion: 'hp' }); at(38, { potion: 'mp' }); at(52, { potion: 'mp' });
       return;
     }
     let dx = 0;
     const L = lootMult();
-    if (Math.random() < Math.min(.9, .4 * L)) { at(dx, { soul: e.type.soul2 && Math.random() < .35 ? e.type.soul2 : e.type.soul }); dx += 18; }
+    // souls match the creature: its own soul, and (rolled separately) its second soul — a Frost Skeleton can drop Bone, Frost, or both
+    if (e.type.soul && Math.random() < (e.elite ? 1 : Math.min(.9, .4 * L))) { at(dx, { soul: e.type.soul }); dx += 18; }
+    if (e.type.soul2 && Math.random() < (e.elite ? .6 : Math.min(.75, .3 * L))) { at(dx, { soul: e.type.soul2 }); dx += 18; }
     if (Math.random() < .1 * L) { at(dx, { potion: 'hp' }); dx += 18; }
     if (Math.random() < .13 * L) at(dx, { potion: 'mp' });
   },
@@ -161,7 +162,7 @@ export const game = {
                                                 : rectsOverlap(player.atkBox.wx, player.atkBox.y, player.atkBox.w, player.atkBox.h, o.wx, o.y, o.r * 2, o.r * 2))) {
         o.life = 0; addPart(o.wx, o.y, o.col, 10, 4); floatTxt(o.wx, o.y - 12, 'CUT', '#ffe2a0'); continue; }
       const pb = playerBox();
-      if (o.life > 0 && rectsOverlap(pb.x, pb.y, pb.w, pb.h, o.wx, o.y, o.r * 1.6, o.r * 1.6)) { o.life = 0; addPart(o.wx, o.y, o.col, 8, 3); player.takeDmg(o.dmg, o.wx - o.vx * 4); }
+      if (o.life > 0 && rectsOverlap(pb.x, pb.y, pb.w, pb.h, o.wx, o.y, o.r * 1.6, o.r * 1.6)) { o.life = 0; addPart(o.wx, o.y, o.col, 8, 3); const h0 = player.hp; player.takeDmg(o.dmg, o.wx - o.vx * 4); if (player.hp < h0 && o.elem) player.afflict(o.elem); }
     }
     for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].life <= 0) enemyShots.splice(i, 1);
     this.enemies = this.enemies.filter(e => !e.dead || e.deathT > 0);

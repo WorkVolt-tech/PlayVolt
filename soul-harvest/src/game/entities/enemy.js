@@ -180,7 +180,7 @@ export class Enemy {
         else { const b = a.box(this); hit = b && boxHitsPlayer(b); }
         if (hit) {
           if (a.swing && swingsMeet(this)) { startClash(this); return; }
-          this.hitDone = true; player.takeDmg(Math.round(a.dmg * this.dmgMul), this.wx);
+          this.hitDone = true; const h0 = player.hp; player.takeDmg(Math.round(a.dmg * this.dmgMul), this.wx); if (player.hp < h0 && this.type.elem) player.afflict(this.type.elem);
         }
       }
       if (this.stateT >= a.active && !a.untilLand) { this.state = 'recover'; this.stateT = 0; if (a.onEnd) a.onEnd(this); }
@@ -270,7 +270,7 @@ export function shockwave(e, radius, dmg, col) {        // ground slam: hits if 
   shake.t = Math.max(shake.t, 8);
   e.ring = { r: 0, max: radius, col, life: 260 };
   const p = playerBox();
-  if (Math.abs(player.x - e.wx) < radius && Math.abs((p.y + p.h / 2) - (e.y + e.h / 2)) < 20) player.takeDmg(dmg, e.wx);
+  if (Math.abs(player.x - e.wx) < radius && Math.abs((p.y + p.h / 2) - (e.y + e.h / 2)) < 20) { const h0 = player.hp; player.takeDmg(dmg, e.wx); if (player.hp < h0 && e.type.elem) player.afflict(e.type.elem); }
 }
 export function drawRing(e, sx) {
   if (!e.ring) return; const g = e.ring;
