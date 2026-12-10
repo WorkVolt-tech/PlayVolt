@@ -1,0 +1,166 @@
+// Loot: every piece of gear you find is its own roll — a base item (its look and base stats), an item level,
+import { ITEMS, itemDef } from '../gear.js';
+
+// a rarity, random bonus attributes, maybe an element (weapons), maybe a special effect, and sockets for gems.
+// Three players can find the same Knight Sword with completely different attributes.
+
+export const RARITIES = [
+  { id: 'common', name: 'Common', col: '#c8c8c8', affix: [0, 0], special: 0, sockets: [0, 0], w: 50, dust: 1 },
+  { id: 'uncommon', name: 'Uncommon', col: '#5ad85a', affix: [1, 2], special: 0, sockets: [0, 1], w: 28, dust: 2 },
+  { id: 'rare', name: 'Rare', col: '#4a9aff', affix: [2, 3], special: 0, sockets: [0, 1], w: 14, dust: 4 },
+  { id: 'epic', name: 'Epic', col: '#b05aff', affix: [3, 4], special: .35, sockets: [1, 2], w: 6, dust: 8 },
+  { id: 'legendary', name: 'Legendary', col: '#ff9a2a', affix: [4, 5], special: 1, sockets: [1, 2], w: 1.8, dust: 16 },
+  { id: 'mythic', name: 'Mythic', col: '#ff3a5a', affix: [5, 6], special: 'mythic', sockets: [2, 3], w: .2, dust: 32 },
+];
+export const RARITY = Object.fromEntries(RARITIES.map((r, i) => [r.id, { ...r, i }]));
+
+const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const rf = (a, b, step = 1) => Math.round((a + Math.random() * (b - a)) / step) * step;
+// bonus attributes: value ranges grow with item level
+export const AFFIXES = {
+  str: { name: 'STR', roll: lv => ri(1, 2 + Math.floor(lv * .35)), fmt: v => `+${v} STR`, prefix: 'Mighty' },
+  dex: { name: 'DEX', roll: lv => ri(1, 2 + Math.floor(lv * .35)), fmt: v => `+${v} DEX`, prefix: 'Nimble' },
+  int: { name: 'INT', roll: lv => ri(1, 2 + Math.floor(lv * .35)), fmt: v => `+${v} INT`, prefix: 'Wise' },
+  luk: { name: 'LUK', roll: lv => ri(1, 2 + Math.floor(lv * .35)), fmt: v => `+${v} LUK`, prefix: 'Lucky' },
+  vit: { name: 'VIT', roll: lv => ri(1, 2 + Math.floor(lv * .35)), fmt: v => `+${v} VIT`, prefix: 'Sturdy' },
+  crit: { name: 'Crit', roll: lv => rf(1, 2 + lv * .15, .5), fmt: v => `+${v}% critical chance`, prefix: 'Keen' },
+  ls: { name: 'Life steal', roll: () => rf(1, 3.5, .5), fmt: v => `+${v}% life steal`, prefix: 'Vampiric', weapon: true },
+  as: { name: 'Attack speed', roll: lv => ri(3, 5 + Math.floor(lv * .4)), fmt: v => `+${v}% attack speed`, prefix: 'Swift' },
+  hp: { name: 'Max HP', roll: lv => ri(5, 10 + lv * 3), fmt: v => `+${v} max HP`, prefix: 'Hale' },
+  def: { name: 'DEF', roll: lv => ri(1, 2 + Math.floor(lv * .3)), fmt: v => `+${v} DEF`, prefix: 'Guarding', armor: true },
+  mp: { name: 'Max mana', roll: lv => ri(4, 8 + Math.floor(lv * 1.5)), fmt: v => `+${v} max mana`, prefix: 'Mystic' },
+  spell: { name: 'Soul power', roll: lv => ri(2, 4 + Math.floor(lv * .8)), fmt: v => `+${v} soul power`, prefix: 'Soulbound' },
+  gold: { name: 'Gold find', roll: lv => ri(5, 10 + lv), fmt: v => `+${v}% gold found`, prefix: 'Gilded' },
+  ms: { name: 'Move speed', roll: () => ri(2, 6), fmt: v => `+${v}% move speed`, prefix: 'Fleet', armor: true },
+};
+export const ELEMENTS = {
+  fire: { name: 'fire', prefix: 'Burning', col: '#ff7a2a', what: 'sets foes burning' },
+  ice: { name: 'ice', prefix: 'Frozen', col: '#9fe0ff', what: '8% chance to freeze' },
+  lightning: { name: 'lightning', prefix: 'Shocking', col: '#ffee66', what: 'arcs to a second foe' },
+  poison: { name: 'poison', prefix: 'Venomous', col: '#8acc4a', what: 'poison stacks over time' },
+  holy: { name: 'holy', prefix: 'Blessed', col: '#ffe8a0', what: '+60% against the undead' },
+  dark: { name: 'dark', prefix: 'Shadow', col: '#b05aff', what: 'heals you a little' },
+};
+export const SPECIALS = {
+  // weapons
+  blood_harvest: { name: 'Blood Harvest', prefix: 'Bloodthirsty', slot: 'weapon', desc: 'Every fifth successful strike releases a blood wave.' },
+  soul_feast: { name: 'Soul Feast', prefix: 'Ravenous', slot: 'weapon', desc: 'Each kill heals 4% of your max HP.' },
+  thunderstrike: { name: 'Thunderstrike', prefix: 'Stormcalled', slot: 'weapon', desc: 'Critical hits call down lightning on the target.' },
+  frost_step: { name: 'Frost Step', prefix: 'Wintry', slot: 'any', desc: 'Dodging an attack freezes foes around you.' },
+  shadow_strike: { name: 'Shadow Strike', prefix: 'Shadowed', slot: 'weapon', desc: 'Your first hit after a dodge deals +60% damage.' },
+  executioner: { name: 'Executioner', prefix: "Headsman's", slot: 'weapon', desc: '+50% damage to foes below 30% health.' },
+  frenzy: { name: 'Frenzy', prefix: 'Frenzied', slot: 'weapon', desc: 'Critical hits grant +25% attack speed for 3 s.' },
+  // armor
+  second_wind: { name: 'Second Wind', prefix: 'Undying', slot: 'armor', desc: 'Below 30% health you regenerate 2% of max HP each second.' },
+  fleet_foot: { name: 'Fleet Foot', prefix: 'Windborne', slot: 'armor', desc: 'Your dash recovers 35% faster.' },
+  guardian: { name: 'Guardian', prefix: "Warden's", slot: 'armor', desc: 'Every 8 s, the next hit against you is halved.' },
+  // mythic only
+  echo_blade: { name: 'Echo Blade', prefix: 'Echoing', slot: 'weapon', mythic: true, desc: 'Every strike repeats as a ghostly echo for 35% damage.' },
+  devourers_hunger: { name: "Devourer's Hunger", prefix: 'Devouring', slot: 'any', mythic: true, desc: 'Kills grant +8% damage for 6 s, stacking 5 times.' },
+};
+export const GEMS = {
+  ruby: { name: 'Ruby', col: '#ff3a4a', stat: 'dmgPct', vals: [4, 7, 10], fmt: v => `+${v}% physical damage` },
+  sapphire: { name: 'Sapphire', col: '#3a7aff', stat: 'spell', vals: [5, 9, 14], fmt: v => `+${v} soul power` },
+  emerald: { name: 'Emerald', col: '#3ad86a', stat: 'crit', vals: [2, 3.5, 5], fmt: v => `+${v}% critical chance` },
+  topaz: { name: 'Topaz', col: '#ffc83a', stat: 'as', vals: [4, 7, 10], fmt: v => `+${v}% attack speed` },
+  amethyst: { name: 'Amethyst', col: '#b05aff', stat: 'ls', vals: [1, 2, 3], fmt: v => `+${v}% life steal` },
+  diamond: { name: 'Diamond', col: '#e8f4ff', stat: 'def', vals: [2, 4, 6], fmt: v => `+${v} DEF` },
+};
+export const GEM_TIERS = ['Chipped', 'Flawless', 'Perfect'];
+export const gemName = g => `${GEM_TIERS[g.tier]} ${GEMS[g.t].name}`;
+export const gemTierFor = lv => (lv >= 15 ? 2 : lv >= 8 ? 1 : 0);
+
+// ordinary gear that drops anywhere; signature items come from their boss / chest / quest
+export const WORLD_BASES = {
+  weapon: ['rusty_sword', 'knight_sword', 'twin_daggers', 'reaper_scythe'],
+  head: ['wanderer_hood', 'crimson_hood', 'iron_helm'],
+  chest: ['leather_tunic', 'chainmail', 'shadow_robe'],
+  hands: ['cloth_wraps', 'iron_gauntlets', 'bloodied_grips'],
+  feet: ['old_boots', 'iron_greaves', 'swift_boots'],
+  cloak: ['tattered_cape', 'blood_cape', 'royal_cape', 'ghost_shroud'],
+};
+export const EMPTY_BASES = { head: 'bare', cloak: 'no_cape' };         // 'nothing equipped' looks
+export const baseItem = (slot, id) => ITEMS[slot].find(i => i.id === id);
+export const slotOf = id => Object.keys(ITEMS).find(s => ITEMS[s].some(i => i.id === id));
+
+// weapon base layer: damage range, attack speed, reach
+const W_BASE = { sword: { hit: 20, speed: 1.2, reach: 'Medium' }, scythe: { hit: 24, speed: .85, reach: 'Long' }, daggers: { hit: 12, speed: 1.65, reach: 'Short' } };
+export function weaponBase(inst) {
+  const b = baseItem('weapon', inst.base), wb = W_BASE[b.type] || W_BASE.sword, m = (b.stats && b.stats.dmgMult) || 1;
+  const as = sumStat(inst, 'as');
+  return { type: b.type, lo: Math.round(wb.hit * m * .85), hi: Math.round(wb.hit * m * 1.15), speed: Math.round(wb.speed * (1 + as / 100) * 100) / 100, reach: wb.reach };
+}
+
+export function rollRarity({ floor = 'common', luck = 1 } = {}) {
+  const min = RARITY[floor].i;
+  const pool = RARITIES.slice(min).map((r, k) => ({ r, w: r.w * (k + min >= 2 ? luck : 1) }));   // luck makes rare+ likelier
+  let x = Math.random() * pool.reduce((s, p) => s + p.w, 0);
+  for (const p of pool) if ((x -= p.w) <= 0) return p.r.id;
+  return pool[0].r.id;
+}
+
+let uidSeq = Date.now() % 100000;
+export function rollItem(slot, base, lv, { rarity, floor, luck } = {}) {
+  const rar = RARITY[rarity || rollRarity({ floor, luck })];
+  const inst = { uid: 'i' + (uidSeq++).toString(36) + Math.floor(Math.random() * 1e4).toString(36), slot, base, rarity: rar.id, lv: Math.max(1, lv | 0), affixes: [], elem: null, special: null, sockets: [] };
+  const isWeapon = slot === 'weapon';
+  let n = ri(rar.affix[0], rar.affix[1]);
+  if (isWeapon && n > 0 && Math.random() < .45) {                     // an element takes one bonus slot
+    const keys = Object.keys(ELEMENTS); const t = keys[ri(0, keys.length - 1)];
+    inst.elem = { t, v: ri(2, 4 + Math.floor(inst.lv * .8)) }; n--;
+  }
+  const pool = Object.keys(AFFIXES).filter(k => !(AFFIXES[k].weapon && !isWeapon) && !(AFFIXES[k].armor && isWeapon));
+  while (n-- > 0 && pool.length) { const k = pool.splice(ri(0, pool.length - 1), 1)[0]; inst.affixes.push({ k, v: AFFIXES[k].roll(inst.lv) }); }
+  const fits = s => s.slot === 'any' || (isWeapon ? s.slot === 'weapon' : s.slot === 'armor');
+  let spec = null;
+  if (rar.special === 'mythic') spec = Object.keys(SPECIALS).filter(k => SPECIALS[k].mythic && fits(SPECIALS[k]));
+  else if (rar.special && Math.random() < rar.special) spec = Object.keys(SPECIALS).filter(k => !SPECIALS[k].mythic && fits(SPECIALS[k]));
+  if (spec && spec.length) inst.special = spec[ri(0, spec.length - 1)];
+  if (rar.special === 'mythic' && !inst.special) inst.special = 'devourers_hunger';
+  inst.sockets = Array(ri(rar.sockets[0], rar.sockets[1])).fill(null);
+  return inst;
+}
+export function rollGem(lv) { const keys = Object.keys(GEMS); return { t: keys[ri(0, keys.length - 1)], tier: gemTierFor(lv) }; }
+
+function sumStat(inst, stat) {
+  let v = 0;
+  for (const a of inst.affixes) if (a.k === stat) v += a.v;
+  for (const g of inst.sockets) if (g && GEMS[g.t].stat === stat) v += GEMS[g.t].vals[g.tier];
+  return v;
+}
+// what one item adds to the knight (on top of its base item's own stats, which the look/loadout already counts)
+export function itemBonus(inst) {
+  const out = { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, hp: 0, def: 0, mp: 0, spell: 0, gold: 0, ms: 0, dmgPct: 0, elem: {}, specials: [] };
+  for (const a of inst.affixes) { if (a.k in out.attr) out.attr[a.k] += a.v; else out[a.k] += a.v; }
+  for (const g of inst.sockets) if (g) out[GEMS[g.t].stat] += GEMS[g.t].vals[g.tier];
+  if (inst.elem) out.elem[inst.elem.t] = (out.elem[inst.elem.t] || 0) + inst.elem.v;
+  if (inst.special) out.specials.push(inst.special);
+  return out;
+}
+
+export function itemName(inst) {
+  const b = baseItem(inst.slot, inst.base); if (!b) return inst.base;
+  if (inst.special) return `${SPECIALS[inst.special].prefix} ${b.name}`;
+  if (inst.elem) return `${ELEMENTS[inst.elem.t].prefix} ${b.name}`;
+  if (inst.affixes.length) { const top = inst.affixes.reduce((a, c) => (c.v > a.v ? c : a)); return `${AFFIXES[top.k].prefix} ${b.name}`; }
+  return b.name;
+}
+// the item card, Diablo style
+export function itemCard(inst) {
+  const r = RARITY[inst.rarity], b = baseItem(inst.slot, inst.base), lines = [];
+  if (inst.slot === 'weapon') { const w = weaponBase(inst); lines.push({ t: `${w.lo}–${w.hi} physical damage`, c: '#f0e0c0' }, { t: `Attack speed: ${w.speed.toFixed(2)} · Reach: ${w.reach}`, c: '#c8b8d8' }); }
+  else { const d = itemDef(inst.slot, b); if (d) lines.push({ t: `${d} DEF`, c: '#f0e0c0' }); }
+  const bs = (b && b.stats) || {};
+  if (bs.hp) lines.push({ t: `${bs.hp > 0 ? '+' : ''}${bs.hp} max HP`, c: '#c8b8d8' });
+  if (bs.spell) lines.push({ t: `+${bs.spell} soul power`, c: '#c8b8d8' });
+  if (bs.speed) lines.push({ t: `${bs.speed > 0 ? '+' : ''}${Math.round(bs.speed * 100)}% move speed`, c: '#c8b8d8' });
+  if (bs.dmg) lines.push({ t: `+${bs.dmg} damage`, c: '#c8b8d8' });
+  if (!inst.affixes.length && !inst.elem && !inst.special) lines.push({ t: 'No additional attributes', c: '#7a6a8a' });
+  for (const a of inst.affixes) lines.push({ t: AFFIXES[a.k].fmt(a.v), c: '#8ab8ff' });
+  if (inst.elem) lines.push({ t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage — ${ELEMENTS[inst.elem.t].what}`, c: ELEMENTS[inst.elem.t].col });
+  if (inst.special) lines.push({ t: `${SPECIALS[inst.special].name}: ${SPECIALS[inst.special].desc}`, c: r.col });
+  for (const g of inst.sockets) lines.push(g ? { t: `◆ ${gemName(g)}: ${GEMS[g.t].fmt(GEMS[g.t].vals[g.tier])}`, c: GEMS[g.t].col } : { t: '◇ Empty socket', c: '#7a6a8a' });
+  return { name: itemName(inst), rarity: r.name, col: r.col, sub: `${r.name} · Level ${inst.lv}`, lines };
+}
+export const salvageValue = inst => ({ dust: RARITY[inst.rarity].dust, gold: Math.round((4 + inst.lv * 2) * (1 + RARITY[inst.rarity].i)) });
+export const SLOT_ICON = { weapon: '🗡️', head: '⛑️', chest: '🛡️', hands: '🧤', feet: '👢', cloak: '🧣' };

@@ -7,6 +7,7 @@ import { GROUND, MAP_H, S, WORLD_W, ctx, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, updateCam, worldToScreen } from '../core/util.js';
 import { game } from '../game.js';
 import { ARM, FAR_ARM, FAR_SHOULDER, LIFT, OFF_DAGGER, SHOULDER, drawHero } from '../hero.js';
+import { dashCDMult, gearAttackSpeed, guardHit, onDodge } from '../loot/effects.js';
 import { levelUpBanner, showMsg, updateHP, updateMP, updatePotions, updateSkillCD, updateXP } from '../ui/hud.js';
 import { platforms, pushOutSolids, resolveGroundCollision, solidUnder } from '../world/level.js';
 
@@ -28,11 +29,11 @@ export const player = {
     if (this.dead) return;
     if (fromX !== undefined) d = Math.max(1, Math.round(d * S.foeDmg));   // enemies hit harder in higher-level regions
     if (this.dodgeT > 0) {                                   // dash = dodge: attacks during it (and just after) miss
-      if (!this.dodged) { this.dodged = true; floatTxt(this.x, this.y - 40, 'DODGE', '#9fd4ff'); addPart(this.x, this.y, '#9fd4ff', 6, 3); }
+      if (!this.dodged) { this.dodged = true; floatTxt(this.x, this.y - 40, 'DODGE', '#9fd4ff'); addPart(this.x, this.y, '#9fd4ff', 6, 3); onDodge(); }
       return;
     }
     if (this.wraith || this.iframes > 0) return;
-    d = damageTaken(d);                                              // armor DEF blocks a flat part, then VIT a percentage
+    d = guardHit(damageTaken(d));                                              // armor DEF blocks a flat part, then VIT a percentage
     this.hp = Math.max(0, this.hp - d);
     this.iframes = 800;
     if (fromX !== undefined) {                                  // knocked back, swing interrupted
@@ -147,7 +148,7 @@ export const player = {
       if (!this.onGround) this.airDash = false;
       if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1;
       this.atk = null; this.atkBox = null;
-      this.dashing = true; this.dashDir = this.dir; this.dashT = 150; this.dashCD = Math.max(250, 600 + S.kit.stats.dashCD);
+      this.dashing = true; this.dashDir = this.dir; this.dashT = 150; this.dashCD = Math.max(200, (600 + S.kit.stats.dashCD) * dashCDMult());
       this.dodgeT = 300; this.dodged = false;               // whole dash + a short grace after it
       addPart(this.x, this.y + 14, '#556688', 8, 3); flash('#001122', .12);
     }
@@ -201,7 +202,7 @@ export const player = {
       // attack timeline: wind-up → active → recovery (chainable)
       if (this.atk) {
         const a = this.atk, d = a.def;
-        a.t += dt;
+        a.t += dt * (1 + gearAttackSpeed());                          // attack speed from gear (and Frenzy)
         if (!a.lunged && a.t >= d.a0) {
           a.lunged = true;
           if (this.onGround) this.vx = this.dir * d.lunge;

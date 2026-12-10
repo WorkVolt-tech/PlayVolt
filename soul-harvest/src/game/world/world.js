@@ -1,5 +1,5 @@
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
-import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, summary, treasureChance } from '../combat/attrs.js';
+import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
 import { addFx } from '../combat/skills.js';
 import { SOUL, SOULS } from '../combat/souls.js';
 import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
@@ -10,6 +10,8 @@ import { BOSS_TYPE, ET } from '../entities/enemyTypes.js';
 import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
 import { game } from '../game.js';
 import { item } from '../gear.js';
+import { onKill } from '../loot/effects.js';
+import { EMPTY_BASES, GEMS, RARITY, WORLD_BASES, baseItem, gemName, itemBonus, itemCard, itemName, rollGem, rollItem, salvageValue, slotOf } from '../loot/items.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
 import { level, platforms } from './level.js';
 import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GEAR, TRIALS } from './maps.js';
@@ -31,17 +33,28 @@ export const world = {
 // ── progress ──────────────────────────────────────
 function newProgress(equipped) {
   return { gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
-    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0 };
+    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
+}
+// items owned → item instances (new game / saves from before loot): starter & shop gear is common, found gear rare
+const INV_CAP = 40;
+function gearFrom(ids, equipped, rar, lv) {
+  const inv = [], eq = {};
+  for (const id of new Set(ids)) {
+    const slot = slotOf(id); if (!slot || Object.values(EMPTY_BASES).includes(id)) continue;
+    const inst = rollItem(slot, id, lv, { rarity: rar(id) }); inv.push(inst);
+    if (equipped.includes(id) && !eq[slot]) eq[slot] = inst.uid;
+  }
+  return { inv, eq, gems: [], dust: 0 };
 }
 export function snapshot() {
   const p = world.prog;
   return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
-    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, time: Date.now() };
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, time: Date.now() };
 }
 export function save() { if (world.prog) writeSave(snapshot()); }
 export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15 + ((world.prog && world.prog.bonusHp) || 0) + hpBonus();
-export const levelMp = () => 60 + (player.level - 1) * 6 + ((world.prog && world.prog.bonusMp) || 0) + mpBonus();
+export const levelMp = () => 60 + (player.level - 1) * 6 + ((world.prog && world.prog.bonusMp) || 0) + mpBonus() + ((S.kit && S.kit.stats.mp) || 0);
 
 // Start the world: continue the saved game, or begin a new one at Haven.
 export function startWorld(equippedIds = []) {
@@ -51,7 +64,9 @@ export function startWorld(equippedIds = []) {
     world.prog = { gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
       abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
-      attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL };   // older saves: AP for every level already gained
+      attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
+      ...(d.inv ? { inv: d.inv, eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
+        : gearFrom([...STARTER_GEAR, ...(d.owned || []), ...equippedIds], equippedIds, id => (STARTER_GEAR.includes(id) || SMITH[id] || MERCHANT[id] ? 'common' : 'rare'), 8)) };   // older saves: AP for every level already gained
     Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save
     player.xp = Math.min(player.xp, player.xpNext - 1);
     for (const s of SOULS) soulInv[s.id] = (d.soulInv && d.soulInv[s.id]) || 0;
@@ -61,6 +76,7 @@ export function startWorld(equippedIds = []) {
   S.abilities = world.prog.abilities;
   for (const [r, t] of Object.entries(TRIALS)) if (world.prog.flags[t.boss]) world.prog.flags['trial_' + r] = true;   // saves from before trials: a slain boss counts
   S.onXP = () => checkTrials();
+  if (S.reapplyKit) S.reapplyKit();
   S.attrs = world.prog.attrs;
   S.onLevel = () => { world.prog.ap += AP_PER_LEVEL; markAP(); };
   markAP();
@@ -168,7 +184,15 @@ function onEnemyDeath(e) {
   const lv = world.map ? world.map.lvl : 5;
   let gold = Math.round((3 + lv * 1.6) * (e.elite ? 4 : 1) * (e.isBoss ? 12 : 1) * (.7 + Math.random() * .6) * lootMult());   // LUK: more gold
   if (!e.isBoss && Math.random() < treasureChance()) { gold *= 5; floatTxt(e.wx, e.y - 50, 'TREASURE!', '#ffd24a'); }   // LUK: treasure pouches
+  gold = Math.round(gold * (1 + ((S.kit && S.kit.stats.gold) || 0) / 100));                   // gold find from gear
   soulOrbs.push({ wx: e.wx - 10, y: e.y - 18, vy: -3, life: 900, pulse: 0, gold });
+  if (!e.minion) onKill();
+  const L = lootMult();
+  if (!e.isBoss && Math.random() < (e.elite ? .45 : .035) * L) {                               // gear drops — LUK raises the odds and the rarity
+    const slot = Object.keys(WORLD_BASES)[Math.floor(Math.random() * 6)], bases = WORLD_BASES[slot];
+    soulOrbs.push({ wx: e.wx + 8, y: e.y - 22, vy: -4, life: 99999, pulse: 0, item: rollItem(slot, bases[Math.floor(Math.random() * bases.length)], lv, { floor: e.elite ? 'uncommon' : 'common', luck: L }) });
+  }
+  if (Math.random() < (e.isBoss ? 1 : e.elite ? .25 : .015) * L) soulOrbs.push({ wx: e.wx - 4, y: e.y - 20, vy: -3.5, life: 2400, pulse: 0, gem: rollGem(lv) });
   if (e.bossDef) {
     const firstKill = !world.prog.flags[e.bossDef.flag];
     world.prog.flags[e.bossDef.flag] = true;
@@ -185,7 +209,9 @@ function onEnemyDeath(e) {
 // loot orbs the world adds (gold, gear) — returns true when picked up
 export function collectWorldOrb(o) {
   if (o.gold) { addGold(o.gold); floatTxt(player.x, player.y - 46, '+' + o.gold + ' g', '#ffd24a'); return true; }
-  if (o.gear) { if (o.gear[0] === 'ability') learnAbility(o.gear[1]); else unlockGear(o.gear[0], o.gear[1]); return true; }
+  if (o.gear) { if (o.gear[0] === 'ability') learnAbility(o.gear[1]); else unlockGear(o.gear[0], o.gear[1], 'rare'); return true; }
+  if (o.item) return addItem(o.item);
+  if (o.gem) { world.prog.gems.push(o.gem); notif(`◆ ${gemName(o.gem)}`); save(); return true; }
   return false;
 }
 const PHASE_MS = 1700;
@@ -201,11 +227,16 @@ function learnAbility(id) {
   const a = ABILITIES[id]; notif('✦ Ability learned: ' + a.name + ' — ' + a.how);
   flash('#c8ffdd', .35); save();
 }
-function unlockGear(slot, id) {
-  if (world.prog.owned.has(id)) return;
-  world.prog.owned.add(id);
-  notif('✦ Found ' + item(slot, id).name + ' — equip it in the Armory');
-  flash('#ffe0a0', .25); save();
+function unlockGear(slot, id, floor = 'uncommon') {                // a signature item: rolled at a random rarity (never below floor)
+  const lv = world.map ? world.map.lvl : 5;
+  addItem(rollItem(slot, id, lv, { floor, luck: lootMult() }));
+}
+function addItem(inst) {
+  const p = world.prog;
+  if (p.inv.length >= INV_CAP) { notif('🎒 Your bag is full — salvage something in the Armory'); return false; }
+  p.inv.push(inst); p.owned.add(inst.base);
+  const r = RARITY[inst.rarity]; notif(`✦ ${r.name}: ${itemName(inst)}`); if (r.i >= 3) flash(r.col, .25);
+  save(); return true;
 }
 
 // ── per-step world logic ──────────────────────────
@@ -473,6 +504,50 @@ export function respawn() {
   loadMap(WAYSTONE_MAP[ws] || START.map, ws);
 }
 
+// ── inventory (Armory) ──
+const instById = uid => world.prog.inv.find(i => i.uid === uid);
+// add the equipped items' bonuses to a freshly resolved kit (called from keep.applyLoadout)
+export function applyInstances(kit) {
+  const st = kit.stats;
+  Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, dmgPct: 0, gold: 0, mp: 0, elem: {}, specials: [] });
+  if (!world.prog || !world.prog.eq) return kit;
+  for (const [slot, uid] of Object.entries(world.prog.eq)) {
+    const inst = instById(uid); if (!inst || kit.ids[slot] !== inst.base) continue;              // the look and the item must agree
+    const b = itemBonus(inst);
+    for (const k in b.attr) st.attr[k] += b.attr[k];
+    for (const k of ['crit', 'ls', 'as', 'dmgPct', 'gold', 'mp']) st[k] += b[k];
+    st.hp += b.hp; st.def += b.def; st.spell += b.spell; st.speed += b.ms / 100;
+    for (const [t, v] of Object.entries(b.elem)) st.elem[t] = (st.elem[t] || 0) + v;
+    st.specials.push(...b.specials);
+  }
+  return kit;
+}
+export function inventory() {
+  const p = world.prog, gemCount = {};
+  for (const g of p.gems) { const k = g.t + ':' + g.tier; gemCount[k] = (gemCount[k] || 0) + 1; }
+  return { items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, card: itemCard(i), equipped: p.eq[i.slot] === i.uid, scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
+    gems: Object.entries(gemCount).map(([k, n]) => { const [t, tier] = k.split(':'); return { t, tier: +tier, n, name: gemName({ t, tier: +tier }), col: GEMS[t].col, what: GEMS[t].fmt(GEMS[t].vals[tier]) }; }),
+    dust: p.dust, cap: INV_CAP, gold: p.gold };
+}
+export function equipItem(uid) { const inst = instById(uid); if (!inst) return null; world.prog.eq[inst.slot] = uid; save(); return { slot: inst.slot, base: inst.base }; }
+export function unequipSlot(slot) { if (!EMPTY_BASES[slot]) return null; delete world.prog.eq[slot]; save(); return { slot, base: EMPTY_BASES[slot] }; }
+export function salvageItem(uid) {
+  const p = world.prog, inst = instById(uid); if (!inst || p.eq[inst.slot] === uid) return false;
+  const v = salvageValue(inst); p.inv = p.inv.filter(i => i !== inst); p.dust += v.dust; addGold(v.gold);
+  for (const g of inst.sockets) if (g) p.gems.push(g);                       // gems come back out
+  notif(`Salvaged ${itemName(inst)}: +${v.dust} soul dust, +${v.gold} g`); save(); return true;
+}
+export function socketGem(uid, t, tier) {
+  const p = world.prog, inst = instById(uid); if (!inst) return false;
+  const si = inst.sockets.indexOf(null), gi = p.gems.findIndex(g => g.t === t && g.tier === tier); if (si < 0 || gi < 0) return false;
+  inst.sockets[si] = p.gems.splice(gi, 1)[0]; save(); if (S.reapplyKit) S.reapplyKit(); return true;
+}
+export const unsocketCost = g => 40 * (g.tier + 1);
+export function unsocketGem(uid, si) {
+  const p = world.prog, inst = instById(uid), g = inst && inst.sockets[si]; if (!g || p.gold < unsocketCost(g)) return false;
+  addGold(-unsocketCost(g)); p.gems.push(g); inst.sockets[si] = null; save(); if (S.reapplyKit) S.reapplyKit(); return true;
+}
+
 // ── side quests ──
 const questMet = (qid) => {
   const q = QUESTS[qid], p = world.prog;
@@ -495,7 +570,7 @@ export function questTurnIn(qid) {
   if (questState(qid) !== 'ready') return false;
   const q = QUESTS[qid], r = q.reward; world.prog.quests[qid] = 'done';
   if (r.gold) addGold(r.gold);
-  if (r.gear) unlockGear(r.gear[0], r.gear[1]);
+  if (r.gear) unlockGear(r.gear[0], r.gear[1], 'rare');
   if (r.maxHp) { world.prog.bonusHp += r.maxHp; player.maxHp += r.maxHp; player.hp += r.maxHp; updateHP(); }
   if (r.maxMp) { world.prog.bonusMp += r.maxMp; player.maxMp += r.maxMp; player.mp += r.maxMp; updateMP(); }
   notif(`✦ Quest complete: ${q.name}`); flash('#ffe8a0', .3);
@@ -537,7 +612,7 @@ export function buy(kind, id) {
     addGold(-price); player.potions[id]++; updatePotions(); save(); return true;
   }
   const price = (kind === 'merchant' ? MERCHANT : SMITH)[id]; if (!price || p.owned.has(id) || p.gold < price) return false;
-  addGold(-price); p.owned.add(id); save(); return true;
+  addGold(-price); const slot = slotOf(id); addItem(rollItem(slot, id, world.map ? world.map.lvl : 1, { rarity: 'common' })); return true;
 }
 export function travelInfo() {
   return Object.entries(WAYSTONE_MAP).map(([id, mapId]) => ({ id, name: MAPS[mapId].waystone.name, region: (REGIONS[MAPS[mapId].region] || {}).name, unlocked: world.prog.waystones.has(id), here: world.mapId === mapId }));

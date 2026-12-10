@@ -12,6 +12,8 @@ import { Enemy, glow, playerBox } from './entities/enemy.js';
 import { BOSS_TYPE, ET } from './entities/enemyTypes.js';
 import { knock, player } from './entities/player.js';
 import { CAST_MS } from './hero.js';
+import { onWeaponHit, updateEffects } from './loot/effects.js';
+import { GEMS, RARITY, SLOT_ICON } from './loot/items.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls } from './ui/hud.js';
 import { drawBg, drawMinimap, drawPlatform, platforms, resolveGroundCollision, surfaceAt } from './world/level.js';
 import { collectWorldOrb, drawWorldBack, drawWorldFront, isActive } from './world/world.js';
@@ -116,7 +118,7 @@ export const game = {
       if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
     }
     for (const e of this.enemies) if (e.dead || isActive(e)) e.update(dt);      // far-away enemies sleep
-    updateHazards(dt);
+    updateHazards(dt); updateEffects(dt);
     // keep enemies from stacking into one blob
     const live = this.enemies.filter(e => !e.dead && !e.type.flying && isActive(e));
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
@@ -160,6 +162,7 @@ export const game = {
           const dmg = roll.dmg;
           e.hit(dmg); floatTxt(e.wx, e.y - 32, '-' + dmg, roll.crit ? '#ffffff' : back ? '#ff66aa' : ab.heavy ? '#ff8844' : '#ffcc44'); ab.hit.add(e);
           if (roll.crit) floatTxt(e.wx, e.y - 46, 'CRIT!', '#fff0a0');
+          onWeaponHit(e, dmg, roll.crit);                                 // elements, life steal, special effects
           if (back) floatTxt(e.wx, e.y - 46, 'BACKSTAB', '#ff88cc');
           if (ab.pull && !e.isBoss) knock(e, -side, ab.kb * .7); else knock(e, side, ab.kb);
           landed = true;
@@ -200,7 +203,7 @@ export const game = {
       if (o.vy > 0) { const r = resolveGroundCollision(o.wx, o.y, 10, 24, o.vy); if (r.onGround) { o.y = r.y; o.vy = Math.abs(o.vy) > 1.5 ? -o.vy * .45 : 0; } }
       if (o.y > MAP_H) o.life = 0;
       if (Math.abs(player.x - o.wx) < 34 && Math.abs(player.y - o.y) < 40) {
-        if (o.gold || o.gear) { if (collectWorldOrb(o)) { o.life = 0; addPart(o.wx, o.y, '#ffd24a', 8, 3); } }
+        if (o.gold || o.gear || o.item || o.gem) { if (collectWorldOrb(o)) { o.life = 0; addPart(o.wx, o.y, '#ffd24a', 8, 3); } }
         else if (o.soul) { this.collectSoul(o.soul); o.life = 0; addPart(o.wx, o.y, o.soul.col, 12, 4); }
         else if (this.collectPotion(o.potion)) { o.life = 0; addPart(o.wx, o.y, o.potion === 'hp' ? '#ff5566' : '#5588ff', 10, 3); }
       }
@@ -227,11 +230,17 @@ export const game = {
     for (const o of soulOrbs) {
       const sx = worldToScreen(o.wx); if (sx < -20 || sx > VW + 20) continue;
       if (o.life < 120 && Math.floor(o.life / 8) % 2) continue;                       // blink before vanishing
-      const pu = Math.sin(o.pulse) * (o.gold ? 1.5 : 4), col = o.gold ? '#ffaa22' : o.gear ? '#ffe0a0' : o.soul ? o.soul.col : o.potion === 'hp' ? '#ff3355' : '#3377ff';
-      const rr = (o.gold ? 7 : 16) + pu, gr = ctx.createRadialGradient(sx, o.y, 0, sx, o.y, rr); gr.addColorStop(0, col); gr.addColorStop(1, 'transparent');
+      const pu = Math.sin(o.pulse) * (o.gold ? 1.5 : 4), col = o.gold ? '#ffaa22' : o.gear ? '#ffe0a0' : o.item ? RARITY[o.item.rarity].col : o.gem ? GEMS[o.gem.t].col : o.soul ? o.soul.col : o.potion === 'hp' ? '#ff3355' : '#3377ff';
+      const rr = (o.gold ? 7 : o.gem ? 9 : 16) + pu, gr = ctx.createRadialGradient(sx, o.y, 0, sx, o.y, rr); gr.addColorStop(0, col); gr.addColorStop(1, 'transparent');
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, o.y, rr, 0, Math.PI * 2); ctx.fill();
       if (o.gold) { ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(sx, o.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff3b0'; ctx.fillRect(sx - 1.5, o.y - 2.5, 2, 2); continue; }
       if (o.gear) { ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🗡️', sx, o.y); continue; }
+      if (o.item) {                                                       // dropped gear: a beam of its rarity's colour
+        const c = RARITY[o.item.rarity].col, bh = 40 + RARITY[o.item.rarity].i * 14, g = ctx.createLinearGradient(0, o.y - bh, 0, o.y);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, c); ctx.globalAlpha = .55; ctx.fillStyle = g; ctx.fillRect(sx - 2, o.y - bh, 4, bh); ctx.globalAlpha = 1;
+        ctx.font = '13px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(SLOT_ICON[o.item.slot] || '✦', sx, o.y); continue;
+      }
+      if (o.gem) { const c = GEMS[o.gem.t].col; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(sx, o.y - 6); ctx.lineTo(sx + 5, o.y); ctx.lineTo(sx, o.y + 6); ctx.lineTo(sx - 5, o.y); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(sx - 1, o.y - 3, 2, 2); continue; }
       if (o.soul) { ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.soul.icon, sx, o.y); }
       else {                                                                            // little round-bottom flask
         ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, o.y + 2, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(sx - 2, o.y - 6, 4, 5);

@@ -14,10 +14,11 @@ import { buildMoves } from './entities/movesets.js';
 import { PLAYER_BASE_HP, clearTaps, player, xpFor } from './entities/player.js';
 import { game } from './game.js';
 import { resolveLoadout } from './gear.js';
+import { rollGem, rollItem } from './loot/items.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from './ui/hud.js';
 import { cycleEquip, getSkills, setEquip } from './ui/skillsPanel.js';
 import { platforms } from './world/level.js';
-import { adventures, attrInfo, buy, drawWorldOverlay, gearSource, loadMap, mapInfo, ownedGear, questAccept, questInfo, questList, questTurnIn, resetAP, shopInfo, spendAP, startWorld, travelInfo, travelTo, updateWorld, world } from './world/world.js';
+import { adventures, applyInstances, attrInfo, buy, drawWorldOverlay, equipItem, gearSource, inventory, loadMap, mapInfo, ownedGear, questAccept, questInfo, questList, questTurnIn, resetAP, salvageItem, shopInfo, socketGem, spendAP, startWorld, travelInfo, travelTo, unequipSlot, unsocketGem, updateWorld, world } from './world/world.js';
 
 //
 //   core/state.js      shared state           core/util.js     camera, flash, particles, text
@@ -40,6 +41,7 @@ function restart() {
   document.getElementById('msg').style.display = 'none'; document.getElementById('boss-bar').style.display = 'none';
   document.getElementById('wave-display').textContent = 'WAVE 0';
   updateHP(); updateXP(); updateSouls(); updateSkillBar(); updateSoulPanel(); updateMP(); updatePotions();
+  S.reapplyKit = () => lastLoadout && applyLoadout(lastLoadout); S.updateHP = updateHP;
   startWorld(Object.values(S.kit.ids));                // continue the saved game (or begin at Haven)
 }
 
@@ -91,12 +93,15 @@ function step(ts) {
   }
 }
 
+let lastLoadout = null;
 function applyLoadout(l) {
-  const prevHp = S.kit.stats.hp;
-  S.kit = resolveLoadout(l);
+  lastLoadout = l;
+  const prevHp = S.kit.stats.hp, prevMp = S.kit.stats.mp || 0;
+  S.kit = applyInstances(resolveLoadout(l));                          // base items + the bonuses rolled on the equipped copies
   S.ATK = buildMoves(S.kit.gear.weapon, S.kit.stats);
   player.atk = null; player.atkBox = null; player.comboStep = 0;
   player.maxHp = Math.max(1, player.maxHp + S.kit.stats.hp - prevHp);
+  player.maxMp = Math.max(1, player.maxMp + (S.kit.stats.mp || 0) - prevMp); player.mp = Math.min(player.mp, player.maxMp); updateMP();
   player.hp = Math.max(player.dead ? 0 : 1, Math.min(player.hp, player.maxHp));
   updateHP();
 }
@@ -108,13 +113,13 @@ function setArmoryOpen(v) {
 
 export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI }) {
   setCtx(canvas.getContext('2d'));
-  S.kit = resolveLoadout(loadout);
+  lastLoadout = loadout; S.kit = applyInstances(resolveLoadout(loadout));
   S.ATK = buildMoves(S.kit.gear.weapon, S.kit.stats);
   S.binds = loadBinds(); S.byCode = codeMap(S.binds);
   S.onArmoryKey = onArmoryKey; S.restart = () => { world.deadT = 1e9; };   // R when dead: wake at the waystone now
   S.openWorldUI = onWorldUI || null;
   restart();
   return { setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
-    world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, spendAP, resetAP },
-    debug: { game, player, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; } } };
+    world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, spendAP, resetAP, inventory, equipItem, unequipSlot, salvageItem, socketGem, unsocketGem },
+    debug: { game, player, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, get kit() { return S.kit; } } };
 }

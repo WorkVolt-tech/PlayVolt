@@ -48,6 +48,66 @@ function Swatches({ colors, value, onPick, label }) {
   );
 }
 
+const SLOT_NAMES = { all: 'All', weapon: 'Weapon', head: 'Head', chest: 'Chest', hands: 'Hands', feet: 'Feet', cloak: 'Cloak' };
+const ICON = { weapon: '🗡️', head: '⛑️', chest: '🛡️', hands: '🧤', feet: '👢', cloak: '🧣' };
+function ItemCard({ it, compact }) {
+  const c = it.card;
+  return (
+    <div className={'icard' + (compact ? ' compact' : '')} style={{ borderColor: c.col }}>
+      <div className="icard-name" style={{ color: c.col }}>{c.name}</div>
+      <div className="icard-sub">{c.sub}{it.scale ? ' · Scales: ' + it.scale : ''}</div>
+      {c.lines.map((l, k) => <div key={k} className="icard-line" style={{ color: l.c }}>{l.t}</div>)}
+    </div>
+  );
+}
+// Your bag: every item is its own roll. Pick one to see its card; equip, salvage, or set gems in its sockets.
+function Inventory({ w, loadout, onChange }) {
+  const [, bump] = useState(0), [filter, setFilter] = useState('all'), [sel, setSel] = useState(null);
+  const inv = w.inventory(), refresh = () => bump(x => x + 1);
+  const items = inv.items.filter(i => filter === 'all' || i.slot === filter).sort((a, b) => (b.equipped - a.equipped) || ('weapon,head,chest,hands,feet,cloak'.indexOf(a.slot) - 'weapon,head,chest,hands,feet,cloak'.indexOf(b.slot)));
+  const cur = inv.items.find(i => i.uid === sel) || inv.items.find(i => i.equipped && i.slot === 'weapon');
+  const worn = cur && !cur.equipped ? inv.items.find(i => i.equipped && i.slot === cur.slot) : null;
+  const look = r => r && onChange({ ...loadout, gear: { ...loadout.gear, [r.slot]: r.base } });
+  const rarity = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, mythic: 5 };
+  return (
+    <div className="inv">
+      <div className="chips inv-filter">
+        {Object.keys(SLOT_NAMES).map(k => <button key={k} className={'chip' + (filter === k ? ' on' : '')} onClick={() => setFilter(k)}>{SLOT_NAMES[k]}</button>)}
+        <span className="inv-count">{inv.items.length}/{inv.cap}</span>
+      </div>
+      <div className="inv-grid">
+        {items.map(i => (
+          <button key={i.uid} className={'inv-item r-' + i.rarity + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => setSel(i.uid)} title={i.card.name}>
+            <span className="inv-icon">{ICON[i.slot]}</span>
+            <span className="inv-name" style={{ color: i.card.col }}>{i.card.name}</span>
+            <span className="inv-meta">Lv {i.lv}{i.sockets.length ? ' · ' + i.sockets.map(g => (g ? '◆' : '◇')).join('') : ''}</span>
+            {i.equipped && <span className="inv-eq">E</span>}
+          </button>
+        ))}
+      </div>
+      {cur && (
+        <div className="inv-detail">
+          <ItemCard it={cur} />
+          <div className="inv-actions">
+            {!cur.equipped && <button className="on" onClick={() => { look(w.equipItem(cur.uid)); refresh(); }}>Equip</button>}
+            {cur.equipped && (cur.slot === 'head' || cur.slot === 'cloak') && <button onClick={() => { look(w.unequipSlot(cur.slot)); refresh(); }}>Unequip</button>}
+            {!cur.equipped && <button onClick={() => { if (w.salvageItem(cur.uid)) { setSel(null); refresh(); } }}>Salvage (+{[1, 2, 4, 8, 16, 32][rarity[cur.rarity]]} dust)</button>}
+            {cur.sockets.includes(null) && inv.gems.map(g => (
+              <button key={g.t + g.tier} style={{ borderColor: g.col }} onClick={() => { if (w.socketGem(cur.uid, g.t, g.tier)) { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); } }}>Socket {g.name} ×{g.n}</button>
+            ))}
+            {cur.sockets.map((g, k) => g && <button key={'u' + k} onClick={() => { if (w.unsocketGem(cur.uid, k)) { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); } }}>Remove gem ({40 * (g.tier + 1)} g)</button>)}
+          </div>
+          {worn && <><div className="inv-vs">Currently equipped</div><ItemCard it={worn} compact /></>}
+        </div>
+      )}
+      <div className="inv-foot">
+        <span>✦ {inv.dust} soul dust (for crafting, coming later)</span>
+        <span>{inv.gems.length ? inv.gems.map(g => <b key={g.t + g.tier} style={{ color: g.col }}> ◆ {g.name} ×{g.n}</b>) : 'No gems yet — monsters drop them'}</span>
+      </div>
+    </div>
+  );
+}
+
 function GearTab({ loadout, onChange, host }) {
   // Gear must be owned: bought from Gorran in Haven or found in the world. Locked items say where they come from.
   const w = host && host.world ? host.world() : null;
@@ -89,21 +149,7 @@ function GearTab({ loadout, onChange, host }) {
             <Swatches label="Hair colour" colors={HAIR_COLORS} value={loadout.look.hairColor} onPick={v => setLook('hairColor', v)} />
             <Swatches label="Eyes" colors={EYE_COLORS} value={loadout.look.eyes} onPick={v => setLook('eyes', v)} />
             <h3>Equipment</h3>
-            {SLOTS.map(s => (
-              <div className="arm-row slot" key={s.id}>
-                <span className="arm-label">{s.name}</span>
-                <div className="items">
-                  {ITEMS[s.id].map(it => (
-                    <button key={it.id} className={'item' + (kit.ids[s.id] === it.id ? ' on' : '') + (has(it.id) ? '' : ' locked')} disabled={!has(it.id)}
-                      title={has(it.id) ? '' : w.gearSource(it.id)} onClick={() => setGear(s.id, it.id)}>
-                      <span className="item-name">{has(it.id) ? it.name : '🔒 ' + it.name}</span>
-                      <span className="item-stat">{has(it.id) ? statText(it, s.id) : w.gearSource(it.id)}</span>
-                      {it.type && <span className="item-scale">Scales: {scalingText(it.type)}</span>}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
+            {w ? <Inventory w={w} loadout={loadout} onChange={onChange} /> : <p className="wp-help">Start the game to manage your gear.</p>}
           </div>
         </div>
   );

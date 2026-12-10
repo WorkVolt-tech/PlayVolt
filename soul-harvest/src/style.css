@@ -319,3 +319,24 @@
 
 .armory-btn.has-ap { position: relative; border-color: #8affb8; }
 .armory-btn.has-ap::after { content: ''; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: #8affb8; box-shadow: 0 0 6px #8affb8; }
+
+/* ── inventory ── */
+.inv { display: flex; flex-direction: column; gap: 8px; }
+.inv-filter { align-items: center; } .inv-count { margin-left: auto; font-size: 11px; color: #9a88b0; }
+.inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; max-height: 220px; overflow: auto; padding: 2px; }
+.inv-item { position: relative; display: grid; grid-template-columns: 22px 1fr; grid-template-rows: auto auto; column-gap: 5px; text-align: left; background: #1a0e22; border: 1px solid #3a1a4a; border-radius: 5px; padding: 5px 6px; cursor: pointer; font-family: 'Cinzel', serif; }
+.inv-item.sel { outline: 2px solid #e8c870; }
+.inv-icon { grid-row: span 2; font-size: 15px; align-self: center; }
+.inv-name { font-size: 11px; line-height: 1.15; } .inv-meta { font-size: 9.5px; color: #8a7aa0; }
+.inv-eq { position: absolute; top: 2px; right: 4px; font-size: 9px; color: #e8c870; }
+.inv-item.r-uncommon { border-color: #2a5a2a; } .inv-item.r-rare { border-color: #2a4a7a; } .inv-item.r-epic { border-color: #5a2a7a; } .inv-item.r-legendary { border-color: #8a5a1a; box-shadow: 0 0 6px #ff9a2a44; } .inv-item.r-mythic { border-color: #8a1a2a; box-shadow: 0 0 8px #ff3a5a66; }
+.inv-detail { display: flex; flex-direction: column; gap: 6px; }
+.icard { border: 1px solid; border-radius: 6px; background: #120818; padding: 8px 10px; font-family: 'Cinzel', serif; }
+.icard.compact { opacity: .8; transform: scale(.97); transform-origin: top left; }
+.icard-name { font-size: 14px; font-weight: 700; } .icard-sub { font-size: 10.5px; color: #9a88b0; margin-bottom: 4px; }
+.icard-line { font-size: 11.5px; line-height: 1.45; }
+.inv-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.inv-actions button { font-family: 'Cinzel', serif; font-size: 11px; color: #d8c8e8; background: #1a0e22; border: 1px solid #5a3a6a; border-radius: 4px; padding: 5px 9px; cursor: pointer; }
+.inv-actions button.on { color: #e8c870; border-color: #e8c870; }
+.inv-vs { font-size: 10.5px; color: #9a88b0; }
+.inv-foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 10.5px; color: #9a88b0; }

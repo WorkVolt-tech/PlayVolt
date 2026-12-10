@@ -1,5 +1,6 @@
 // Attributes (MapleStory-style AP): 5 points every level, spent by hand.
 import { S } from '../core/state.js';
+import { gearCrit, gearDamageMult } from '../loot/effects.js';
 
 //   STR  physical damage (by weapon scaling) and armor penetration
 //   DEX  critical chance, and finesse (dagger) damage
@@ -18,20 +19,26 @@ export const ATTR_INFO = {
   luk: { name: 'LUK', full: 'Luck', what: 'Critical damage · soul drop rate · loot quality' },
   vit: { name: 'VIT', full: 'Vitality', what: 'Maximum health · physical defense' },
 };
-// physical damage per point above base, per weapon type: S 1.2 · A 1.0 · B .7 · C .4
+// damage per point above base, per weapon type: primary A (1.0), secondary C (0.5). Any weapon can be used by anyone.
+const sc = (p, s, role) => ({ [p]: 1, [s]: .5, role });
 export const SCALING = {
-  sword: { str: 1, dex: .4 },
-  scythe: { str: 1.2, int: .4 },
-  daggers: { dex: 1, str: .4 },
+  sword: sc('str', 'dex', 'Balanced melee'), greatsword: sc('str', 'vit', 'Heavy strikes'), scythe: sc('str', 'int', 'Wide-area attacks'),
+  daggers: sc('dex', 'luk', 'Fast critical strikes'), spear: sc('dex', 'str', 'Long-reach melee'), axe: sc('str', 'vit', 'Armor penetration'),
+  gauntlets: sc('str', 'dex', 'Close-range combos'), whip: sc('dex', 'int', 'Crowd control'), bow: sc('dex', 'luk', 'Precision attacks'),
+  crossbow: sc('dex', 'str', 'Piercing damage'), glock: sc('dex', 'luk', 'Fast shooting'), revolver: sc('dex', 'str', 'Heavy critical shots'),
+  machinegun: sc('str', 'dex', 'Sustained damage'), rifle: sc('dex', 'str', 'Versatile ranged combat'), bazooka: sc('str', 'vit', 'Explosive area damage'),
+  staff: sc('int', 'luk', 'Powerful magic attacks'), wand: sc('int', 'dex', 'Fast magic attacks'),
 };
-const GRADE = v => (v >= 1.2 ? 'S' : v >= 1 ? 'A' : v >= .7 ? 'B' : v >= .4 ? 'C' : '');
-export const scalingText = type => Object.entries(SCALING[type] || SCALING.sword).map(([k, v]) => `${ATTR_INFO[k].name} ${GRADE(v)}`).join(' · ');
+const GRADE = v => (v >= 1 ? 'A' : v >= .5 ? 'C' : '');
+export const scalingText = type => Object.entries(SCALING[type] || SCALING.sword).filter(([k]) => k !== 'role').map(([k, v]) => `${ATTR_INFO[k].name} ${GRADE(v)}`).join(' · ');
 
-const pts = k => Math.max(0, ((S.attrs && S.attrs[k]) || BASE_ATTR) - BASE_ATTR);
+// total attribute = your allocated points + what your equipment adds (skill tree and passive souls join here later)
+export const totalAttr = k => ((S.attrs && S.attrs[k]) || BASE_ATTR) + ((S.kit && S.kit.stats.attr && S.kit.stats.attr[k]) || 0);
+const pts = k => Math.max(0, totalAttr(k) - BASE_ATTR);
 export const TOUGH = { armored: .15, boss: .2 };                 // how much of a hit armored foes / bosses shrug off
-export function physMult(type) { const sc = SCALING[type] || SCALING.sword; let m = 1; for (const k in sc) m += pts(k) * .02 * sc[k]; return m; }
+export function physMult(type) { const s = SCALING[type] || SCALING.sword; let m = 1; for (const k of ATTRS) if (s[k]) m += pts(k) * .02 * s[k]; return m; }
 export const armorPen = () => pts('str') * .01;
-export const critChance = () => Math.min(.6, .05 + pts('dex') * .006);
+export const critChance = () => Math.min(.75, .05 + pts('dex') * .006 + gearCrit());
 export const critMult = () => Math.min(2.2, 1.6 + pts('luk') * .012);   // LUK: crits hit harder (1.6x → 2.2x at 50 points)
 export const spellBonus = () => pts('int') * 3;
 export const mpBonus = () => pts('int') * 4;
@@ -49,7 +56,7 @@ export function damageTaken(d) {
 
 // melee damage against one enemy: weapon scaling, armor (cut by STR), and a DEX crit roll
 export function meleeDamage(base, e, type) {
-  let d = base * physMult(type);
+  let d = base * physMult(type) * gearDamageMult(e) * (.85 + Math.random() * .3);   // weapons roll within their damage range
   const tough = e.isBoss ? TOUGH.boss : e.type.armor ? TOUGH.armored : 0;
   d *= 1 - Math.max(0, tough - armorPen());
   const crit = Math.random() < critChance();
@@ -60,6 +67,7 @@ export function summary(type) {
   return {
     phys: Math.round((physMult(type) - 1) * 100), pen: Math.round(armorPen() * 100), crit: Math.round(critChance() * 1000) / 10, critX: Math.round(critMult() * 100) / 100,
     spell: spellBonus(), mp: mpBonus(), loot: Math.round((lootMult() - 1) * 100), treasure: Math.round(treasureChance() * 1000) / 10,
+    total: Object.fromEntries(ATTRS.map(k => [k, totalAttr(k)])), gearCrit: Math.round(gearCrit() * 1000) / 10,
     hp: hpBonus(), def: Math.round(defense() * 100), armor: armorDef(), poise: Math.round(poise() * 100), scaling: scalingText(type),
   };
 }
