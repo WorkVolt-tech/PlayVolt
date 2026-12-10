@@ -21,6 +21,8 @@
 //   phase         [x, y, w, set] — phase platforms: set 0 and set 1 take turns being solid
 //   dark          radius of the light around the knight (pitch-dark maps)
 //   portal.need   boss flag that unseals it (sealMsg shown until then)
+//   relics        [x, y] — a region's trial relics, standing on the surface at y
+//   seals         [x, y, w, h, need] — a barrier that stands until a trial (flag) is done
 //   bogs          [x, y, w] — bog water lying on the ground at y: slows you and slowly rots your HP
 export const REGIONS = {
   haven: { name: 'Haven', lvl: 'Town' },
@@ -47,6 +49,7 @@ export const MAPS = {
     ],
     waystone: { id: 'haven', x: 1080, y: 350, name: 'Haven' },
     npcs: [
+      { kind: 'adventures', x: 200, y: 350, name: "Adventurer's Board" },
       { kind: 'potions', x: 360, y: 350, name: 'Mira · Potions' },
       { kind: 'smith', x: 720, y: 350, name: 'Gorran · Blacksmith' },
     ],
@@ -55,6 +58,7 @@ export const MAPS = {
 
   road1: {
     name: 'Crossroads', region: 'road', theme: 'road', w: 2200, h: 390, floor: 350, lvl: 1, foe: .7,
+    relics: [[1275, 190]],
     ground: [[0, 350, 2200, 40]],
     plats: [[300, 272, 120], [480, 212, 100], [760, 272, 130], [1050, 250, 110], [1230, 190, 90], [1500, 272, 120], [1720, 220, 110], [1920, 272, 120]],
     portals: [
@@ -71,6 +75,7 @@ export const MAPS = {
 
   road2: {
     name: 'Old Bridge', region: 'road', theme: 'road', w: 2600, h: 620, floor: 580, lvl: 2, foe: .8,
+    relics: [[935, 360]],
     ground: [[0, 300, 700, 320], [1800, 300, 800, 320], [700, 580, 1100, 40]],   // cliffs and the ravine floor
     plats: [
       [700, 300, 260], [1020, 300, 240], [1330, 300, 190], [1580, 300, 220],                     // the broken bridge
@@ -107,6 +112,7 @@ export const MAPS = {
       { t: 'ghost', x: 700, y: 900 }, { t: 'bat', x: 300, y: 700 }, { t: 'bat', x: 900, y: 520 }, { t: 'bat', x: 500, y: 330 },
       { t: 'skeleton', x: 420, y: 640 }, { t: 'skeleton', x: 640, y: 400 },
     ],
+    seals: [[330, 0, 20, 140, 'trial_road']],
     boss: { t: 'roadwarden', x: 820, y: 140, name: 'ROAD WARDEN', hp: 560, flag: 'road_warden', drop: ['weapon', 'twin_daggers'], mini: true },
     breakables: [{ id: 'tower_cellar', x: 1050, y: 905, w: 22, h: 55, dash: true }],
     chests: [{ id: 'cellar_chest', x: 1140, y: 960, gear: ['feet', 'warden_greaves'], gold: 120 }],
@@ -114,6 +120,7 @@ export const MAPS = {
 
   keep1: {
     name: 'Keep Gate', region: 'keep', theme: 'keep', w: 2000, h: 390, floor: 350, lvl: 5, foe: 1,
+    relics: [[725, 170], [1195, 160]],
     ground: [[0, 350, 2000, 40]],
     plats: [[80, 278, 120], [260, 230, 100], [430, 278, 120], [600, 230, 100], [760, 278, 120], [680, 170, 90], [950, 278, 120], [1100, 230, 100],
       [1260, 278, 120], [1150, 160, 90], [1450, 278, 120], [1600, 230, 100], [1760, 278, 120]],
@@ -130,12 +137,13 @@ export const MAPS = {
 
   keep2: {
     name: 'Great Hall', region: 'keep', theme: 'keep', w: 2400, h: 780, floor: 740, lvl: 6, foe: 1.1,
+    relics: [[1700, 300]],
     ground: [[0, 740, 2400, 40], [0, 400, 1950, 30]],   // lower hall and the upper gallery
     plats: [[1980, 660, 100], [2200, 580, 100], [1980, 500, 100], [2200, 420, 100],      // shaft up to the gallery
       [700, 660, 120], [1100, 640, 120], [1500, 660, 120], [1300, 320, 100], [1650, 300, 100]],
     portals: [
       { id: 'west', x: 40, y: 740, to: 'keep1', at: 'east', label: 'Keep Gate' },
-      { id: 'throne', x: 1500, y: 400, to: 'keep3', at: 'west', label: 'Throne Room' },
+      { id: 'throne', x: 1500, y: 400, to: 'keep3', at: 'west', label: 'Throne Room', need: 'trial_keep' },
     ],
     spawns: [
       { t: 'blood_knight', x: 900, y: 740 }, { t: 'blood_knight', x: 1600, y: 740 }, { t: 'skeleton', x: 1250, y: 740 },
@@ -166,12 +174,13 @@ export const MAPS = {
   // ── Darkwood: a dark forest off the Crossroads. Its boss teaches the Wall Jump.
   wood1: {
     name: 'Whispering Trees', region: 'wood', theme: 'forest', w: 2400, h: 620, floor: 580, lvl: 6, foe: 1.05,
+    relics: [[1805, 330], [610, 340]],
     ground: [[0, 580, 2400, 40], [600, 490, 300, 90], [1500, 505, 260, 75], [1990, 505, 170, 20], [2140, 525, 20, 55]],   // floor, two mossy hills, a fallen-log den
     plats: [[200, 500, 110], [380, 420, 110], [560, 340, 100], [760, 300, 120], [980, 380, 110], [1150, 300, 100], [1350, 420, 110],
       [1550, 400, 120], [1750, 330, 110], [1950, 420, 120], [2190, 470, 100]],
     portals: [
       { id: 'west', x: 40, y: 580, to: 'road1', at: 'forest', label: 'Crossroads' },
-      { id: 'east', x: 2360, y: 580, to: 'wood2', at: 'west', label: 'Hollow Grove' },
+      { id: 'east', x: 2360, y: 580, to: 'wood2', at: 'west', label: 'Hollow Grove', need: 'trial_wood' },
       { id: 'canopy', x: 1200, y: 300, to: 'wood3', at: 'west', label: 'Canopy Walk' },
     ],
     waystone: { id: 'darkwood', x: 240, y: 580, name: 'Darkwood Edge' },
@@ -195,6 +204,7 @@ export const MAPS = {
 
   wood3: {
     name: 'Canopy Walk', region: 'wood', theme: 'forest', w: 2400, h: 900, floor: 860, lvl: 8, foe: 1.15,
+    relics: [[1075, 400]],
     ground: [[0, 860, 2400, 40], [0, 300, 320, 20],                                         // forest floor; the branch you arrive on
       [880, 520, 30, 290], [980, 520, 30, 290], [880, 500, 130, 20],                         // a hollow between two trunks (Wall Jump)
       [1700, 560, 700, 300]],                                                                // the stag's mossy rise
@@ -211,11 +221,12 @@ export const MAPS = {
   // ── Catacombs: down from the Old Bridge ravine
   crypt1: {
     name: 'Ossuary', region: 'crypt', theme: 'crypt', w: 2400, h: 620, floor: 580, lvl: 8, foe: 1.2,
+    relics: [[1305, 400], [1955, 400]],
     ground: [[0, 580, 700, 40], [800, 580, 600, 40], [1500, 580, 900, 40], [0, 0, 2400, 120]],   // floor with two pits; low ceiling
     plats: [[300, 470, 110], [520, 400, 110], [1000, 470, 120], [1250, 400, 110], [1650, 470, 120], [1900, 400, 110], [2150, 470, 110]],
     portals: [
       { id: 'west', x: 40, y: 580, to: 'road2', at: 'crypt', label: 'Old Bridge' },
-      { id: 'east', x: 2360, y: 580, to: 'crypt2', at: 'west', label: 'Bone Pit' },
+      { id: 'east', x: 2360, y: 580, to: 'crypt2', at: 'west', label: 'Bone Pit', need: 'trial_crypt' },
       { id: 'chapel', x: 1950, y: 580, to: 'crypt3', at: 'west', label: 'Sunken Chapel' },
     ],
     waystone: { id: 'catacombs', x: 200, y: 580, name: 'Ossuary Gate' },
@@ -240,6 +251,7 @@ export const MAPS = {
 
   crypt3: {
     name: 'Sunken Chapel', region: 'crypt', theme: 'crypt', w: 2000, h: 620, floor: 580, lvl: 10, foe: 1.25,
+    relics: [[575, 420]],
     ground: [[0, 580, 2000, 40], [0, 0, 2000, 110],                                         // floor and vault
       [1100, 360, 140, 30],                                                                  // the choir loft, a balcony 220 up (Ledge Grab)
       [1100, 390, 24, 130],                                                                  // a stone pillar hangs under its edge (walk under it)
@@ -256,12 +268,13 @@ export const MAPS = {
   // ── Cursed Swamp: below the Catacombs. Its boss teaches the Breaker Dash.
   swamp1: {
     name: 'Rotting Mire', region: 'swamp', theme: 'swamp', w: 2800, h: 620, floor: 580, lvl: 10, foe: 1.3,
+    relics: [[1375, 380], [2235, 370], [500, 430]],
     ground: [[0, 580, 2800, 40], [900, 520, 160, 60], [1700, 510, 180, 70]],          // floor and two mud banks
     plats: [[260, 500, 110], [450, 430, 100], [700, 470, 110], [1100, 440, 120], [1320, 380, 110], [1520, 450, 110], [1950, 440, 120], [2180, 370, 110], [2420, 460, 120]],
     bogs: [[380, 580, 480], [1080, 580, 600], [1900, 580, 700]],
     portals: [
       { id: 'west', x: 40, y: 580, to: 'crypt2', at: 'swamp', label: 'Bone Pit' },
-      { id: 'east', x: 2760, y: 580, to: 'swamp2', at: 'west', label: 'Drowned Hollow' },
+      { id: 'east', x: 2760, y: 580, to: 'swamp2', at: 'west', label: 'Drowned Hollow', need: 'trial_swamp' },
     ],
     waystone: { id: 'swamp', x: 200, y: 580, name: 'Mire Lantern' },
     spawns: [
@@ -286,12 +299,13 @@ export const MAPS = {
   // ── Clockwork Tower: behind the Warden's throne. Ride the gear lifts up; its boss teaches the Ledge Grab.
   clock1: {
     name: 'Gear Works', region: 'clock', theme: 'clock', w: 1400, h: 1400, floor: 1360, lvl: 12, foe: 1.4,
+    relics: [[1225, 690], [1095, 580], [620, 960]],
     ground: [[0, 1360, 1400, 40], [0, 1140, 90, 220], [900, 200, 500, 30]],     // floor, a sealed pillar (Ledge Grab), the top landing
     plats: [[560, 960, 120], [780, 870, 110], [1180, 690, 90], [1040, 580, 110], [620, 300, 110], [770, 250, 80], [40, 200, 90]],   // last: Soul Glide ledge
     movers: [[400, 1346, 90, 0, -390, 6000], [950, 800, 90, 230, 0, 4500, .5], [800, 560, 90, 0, -260, 5200]],
     portals: [
       { id: 'west', x: 300, y: 1360, to: 'keep3', at: 'tower', label: 'Throne Room' },
-      { id: 'top', x: 1360, y: 200, to: 'clock2', at: 'west', label: 'Bell Chamber' },
+      { id: 'top', x: 1360, y: 200, to: 'clock2', at: 'west', label: 'Bell Chamber', need: 'trial_clock' },
     ],
     waystone: { id: 'clocktower', x: 200, y: 1360, name: 'Tower Foot' },
     spawns: [
@@ -317,6 +331,7 @@ export const MAPS = {
   // ── Frozen Crypt: beyond the Bell Chamber. Ice floors, falling icicles; its boss teaches Soul Glide.
   frost1: {
     name: 'Rime Halls', region: 'frost', theme: 'frost', w: 2600, h: 700, floor: 660, lvl: 14, foe: 1.5,
+    relics: [[2105, 420], [1855, 500], [355, 380]],
     ground: [[0, 660, 2600, 40], [0, 0, 2600, 90]],                                   // floor and an icy ceiling
     plats: [[300, 560, 110], [480, 470, 110], [300, 380, 110], [480, 290, 110],         // a climb on the left…
       [1050, 280, 90],                                                                // …to a shelf only Soul Glide reaches
@@ -325,7 +340,7 @@ export const MAPS = {
     icicles: [[760, 90], [900, 90], [1060, 90], [1240, 90], [1400, 90], [1980, 90], [2140, 90], [2320, 90]],
     portals: [
       { id: 'west', x: 40, y: 660, to: 'clock2', at: 'frost', label: 'Bell Chamber' },
-      { id: 'east', x: 2560, y: 660, to: 'frost2', at: 'west', label: 'Frozen Throne' },
+      { id: 'east', x: 2560, y: 660, to: 'frost2', at: 'west', label: 'Frozen Throne', need: 'trial_frost' },
     ],
     waystone: { id: 'frost', x: 180, y: 660, name: 'Rime Gate' },
     spawns: [
@@ -352,13 +367,14 @@ export const MAPS = {
   // ── Soul Sanctuary: past the Frozen Throne. Phase platforms; the Seraph guards the seal on the Abyss.
   sanc1: {
     name: 'Hall of Echoes', region: 'sanctuary', theme: 'sanctuary', w: 2700, h: 700, floor: 660, lvl: 17, foe: 1.6,
+    relics: [[655, 480], [2455, 470], [1300, 610]],
     ground: [[0, 660, 900, 40], [1950, 660, 750, 40]],                               // two marble floors across a bottomless nave
     plats: [[300, 560, 110], [600, 480, 110], [2150, 560, 110], [2400, 470, 110]],
     phase: [[950, 610, 100, 0], [1100, 560, 100, 1], [1250, 610, 100, 0], [1400, 560, 100, 1], [1550, 610, 100, 0], [1700, 560, 100, 1], [1850, 610, 90, 0],
       [1100, 380, 90, 0], [1260, 330, 90, 1], [1420, 300, 90, 0]],                     // upper run: to the halo shelf
     portals: [
       { id: 'west', x: 40, y: 660, to: 'frost2', at: 'east', label: 'Frozen Throne' },
-      { id: 'east', x: 2660, y: 660, to: 'sanc2', at: 'west', label: "Seraph's Choir" },
+      { id: 'east', x: 2660, y: 660, to: 'sanc2', at: 'west', label: "Seraph's Choir", need: 'trial_sanctuary' },
     ],
     waystone: { id: 'sanctuary', x: 180, y: 660, name: 'Echo Altar' },
     spawns: [
@@ -382,6 +398,7 @@ export const MAPS = {
   // ── The Abyss: the end of the world. The descent needs every ability; the Soul Devourer waits at the bottom.
   abyss1: {
     name: 'The Descent', region: 'abyss', theme: 'abyss', w: 3000, h: 900, floor: 860, lvl: 20, foe: 1.8, dark: 270,
+    relics: [[300, 760], [1200, 400], [2500, 300]],
     ground: [[0, 860, 1600, 40], [0, 0, 3000, 90],                                    // floor and the void-roof
       [480, 90, 40, 670],                                                              // 1 · a wall of rune stone: dash through its foot
       [900, 400, 30, 410], [1000, 400, 600, 460],                                      // 2 · a shaft: wall-jump up to the cliff
@@ -391,7 +408,7 @@ export const MAPS = {
     plats: [[250, 760, 100]],
     portals: [
       { id: 'west', x: 40, y: 860, to: 'sanc2', at: 'abyss', label: "Seraph's Choir" },
-      { id: 'east', x: 2950, y: 300, to: 'abyss2', at: 'west', label: 'Heart of the Abyss' },
+      { id: 'east', x: 2950, y: 300, to: 'abyss2', at: 'west', label: 'Heart of the Abyss', need: 'trial_abyss' },
     ],
     waystone: { id: 'abyss', x: 160, y: 860, name: 'Last Light' },
     spawns: [
@@ -418,6 +435,18 @@ export const MAPS = {
   },
 };
 
+// Adventures: each boss region has a trial. Hunt its monsters, find its relics and reach its level to unseal the way to the boss.
+export const TRIALS = {
+  road:      { name: 'Clear the Forgotten Road', kills: 12, relic: 'Pilgrim Token', relics: 2, level: 3, boss: 'road_warden', unlocks: 'the Watchtower roof', gold: 100 },
+  keep:      { name: 'Breach the Crimson Keep', kills: 15, relic: 'Warden Seal', relics: 3, level: 6, boss: 'crimson_warden', unlocks: 'the Throne Room', gold: 150 },
+  wood:      { name: 'The Darkwood Hunt', kills: 15, relic: 'Moonpetal', relics: 3, level: 8, boss: 'thornwing', unlocks: 'the Hollow Grove', gold: 180 },
+  crypt:     { name: 'Rites of the Dead', kills: 18, relic: 'Grave Candle', relics: 3, level: 11, boss: 'bone_colossus', unlocks: 'the Bone Pit', gold: 220 },
+  swamp:     { name: "The Witch's Due", kills: 18, relic: 'Witch Charm', relics: 3, level: 13, boss: 'bog_mother', unlocks: 'the Drowned Hollow', gold: 260 },
+  clock:     { name: 'Wind the Great Clock', kills: 20, relic: 'Brass Cog', relics: 3, level: 15, boss: 'clockwork_knight', unlocks: 'the Bell Chamber', gold: 300 },
+  frost:     { name: 'The Long Winter', kills: 20, relic: 'Frost Sigil', relics: 3, level: 17, boss: 'frost_wraith', unlocks: 'the Frozen Throne', gold: 340 },
+  sanctuary: { name: 'Trial of Echoes', kills: 22, relic: 'Soul Feather', relics: 3, level: 19, boss: 'seraph', unlocks: "the Seraph's Choir", gold: 380 },
+  abyss:     { name: 'Into the Dark', kills: 25, relic: 'Void Shard', relics: 3, level: 21, boss: 'devourer', unlocks: 'the Heart of the Abyss', gold: 500 },
+};
 export const START = { map: 'haven', at: 'haven' };   // new games begin at Haven's waystone
 // Gear everyone starts with; the rest is bought in Haven or found in the world.
 export const STARTER_GEAR = ['rusty_sword', 'wanderer_hood', 'bare', 'leather_tunic', 'tattered_cape', 'no_cape', 'cloth_wraps', 'old_boots'];

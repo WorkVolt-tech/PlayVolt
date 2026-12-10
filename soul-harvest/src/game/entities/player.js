@@ -11,6 +11,8 @@ import { platforms, pushOutSolids, resolveGroundCollision, solidUnder } from '..
 
 // ── PLAYER ────────────────────────────────────────
 export const PLAYER_BASE_HP = 120;
+// XP to go from level L to L+1: grows gently so levels keep pace with the regions (rather than 1.4x per level)
+export const xpFor = L => Math.round(30 + 12 * L + .7 * L * L);
 export const player = {
   x: 200, y: GROUND - 40, w: 22, h: 36,
   vx: 0, vy: 0, dir: 1, onGround: false,
@@ -18,7 +20,7 @@ export const player = {
   atkCD: 0, dashCD: 0, dashing: false, dashDir: 1, dashT: 0,
   iframes: 0, wraith: false,
   atkBox: null, atkT: 0, combo: 0, comboT: 0,
-  animT: 0, level: 1, xp: 0, xpNext: 30, souls: 0,
+  animT: 0, level: 1, xp: 0, xpNext: xpFor(1), souls: 0,
   dead: false, healCD: 0, mp: 60, maxMp: 60, potions: { hp: 2, mp: 1 }, potionCD: 0, wraithT: 0,
 
   takeDmg(d, fromX) {
@@ -58,10 +60,11 @@ export const player = {
   gainXP(amount) {
     this.xp += amount;
     while (this.xp >= this.xpNext) {
-      this.xp -= this.xpNext; this.level++; this.xpNext = Math.floor(this.xpNext * 1.4);
+      this.xp -= this.xpNext; this.level++; this.xpNext = xpFor(this.level);
       this.maxHp += 15; this.hp = Math.min(this.maxHp, this.hp + 20); this.maxMp += 6; this.mp = this.maxMp; updateMP(); levelUpBanner();
     }
     updateXP();
+    if (S.onXP) S.onXP();                                         // adventures check level requirements
   },
 
   // motion + combat state

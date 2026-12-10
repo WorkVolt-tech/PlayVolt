@@ -6,12 +6,12 @@ import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen
 import { BOSSES, hazards } from '../entities/bosses.js';
 import { Enemy, glow } from '../entities/enemy.js';
 import { BOSS_TYPE, ET } from '../entities/enemyTypes.js';
-import { PLAYER_BASE_HP, player } from '../entities/player.js';
+import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
 import { game } from '../game.js';
 import { item } from '../gear.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
 import { level, platforms } from './level.js';
-import { MAPS, POTION_PRICE, REGIONS, SMITH, START, STARTER_GEAR } from './maps.js';
+import { MAPS, POTION_PRICE, REGIONS, SMITH, START, STARTER_GEAR, TRIALS } from './maps.js';
 import { loadSave, writeSave } from './save.js';
 
 // merchants, chests, secret walls and bosses, handles death/respawn, and saves progress.
@@ -22,7 +22,7 @@ const PORTAL_W = 36;
 
 export const world = {
   mapId: null, map: null,
-  spawners: [], chests: [], breakables: [], movers: [], bogs: [], ice: [], icicles: [], phases: [], npcs: [], portals: [], waystone: null,
+  spawners: [], chests: [], breakables: [], movers: [], bogs: [], ice: [], icicles: [], phases: [], relics: [], npcs: [], portals: [], waystone: null,
   prog: null,                       // progress: gold, owned gear, waystones, flags, opened chests, broken walls…
   prompt: null, trans: null, banner: null, deadT: 0, saveT: 0, bossDone: null,
 };
@@ -30,13 +30,13 @@ export const world = {
 // ── progress ──────────────────────────────────────
 function newProgress(equipped) {
   return { gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
-    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set() };
+    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set() };
 }
 export function snapshot() {
   const p = world.prog;
   return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
-    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], time: Date.now() };
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], time: Date.now() };
 }
 export function save() { if (world.prog) writeSave(snapshot()); }
 export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15;
@@ -49,13 +49,16 @@ export function startWorld(equippedIds = []) {
   if (d) {
     world.prog = { gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
-      abilities: new Set(d.abilities || []) };
-    Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: d.xpNext || player.xpNext, souls: d.souls || 0 });
+      abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []) };
+    Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save
+    player.xp = Math.min(player.xp, player.xpNext - 1);
     for (const s of SOULS) soulInv[s.id] = (d.soulInv && d.soulInv[s.id]) || 0;
     game.equip = (d.equip || [null, null]).map(id => (id && SOUL[id] ? SOUL[id] : null));
     if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
   } else world.prog = newProgress(equippedIds);
   S.abilities = world.prog.abilities;
+  for (const [r, t] of Object.entries(TRIALS)) if (world.prog.flags[t.boss]) world.prog.flags['trial_' + r] = true;   // saves from before trials: a slain boss counts
+  S.onXP = () => checkTrials();
   player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp;
   updateHP(); updateMP(); updateXP(); updateSouls(); updateSoulPanel(); updateSkillBar(); updatePotions(); updateGold();
   const ws = world.prog.waystone;
@@ -78,6 +81,8 @@ export function loadMap(id, at) {
   world.breakables = (m.breakables || []).filter(b => !world.prog.broken.has(b.id)).map(b => {
     const piece = { wx: b.x, y: b.y, w: b.w, h: b.h, kind: 'solid', cracked: true }; platforms.push(piece); return { ...b, piece, left: b.hp || 1 };
   });
+  world.relics = (m.relics || []).map(([x, y], i) => ({ id: id + '#' + i, x, y })).filter(r => !world.prog.relics.has(r.id));
+  for (const [x, y, w, h, need] of m.seals || []) if (!world.prog.flags[need]) platforms.push({ wx: x, y, w, h, kind: 'solid', seal: need });
   world.bogs = m.bogs || []; world.ice = m.ice || [];
   world.icicles = (m.icicles || []).map(([x, y]) => {                // falls to the first solid surface below it
     const land = Math.min(m.floor, ...platforms.filter(p => p.kind === 'solid' && p.y > y + 4 && x > p.wx && x < p.wx + p.w).map(p => p.y));
@@ -134,6 +139,12 @@ export function isActive(e) { return e.isBoss || (Math.abs(e.wx - player.x) < 90
 // enemy deaths: boss flags and unique drops; spawners notice on their own
 function onEnemyDeath(e) {
   if (!world.prog || e.minion) return;
+  const r = world.map && world.map.region, t = TRIALS[r];
+  if (t && !e.isBoss && !world.prog.flags['trial_' + r]) {
+    const n = world.prog.kills[r] = (world.prog.kills[r] || 0) + 1;
+    if (n <= t.kills && (n === t.kills || n % 5 === 0)) notif(`${t.name}: ${n}/${t.kills} foes slain`);
+    checkTrials();
+  }
   const lv = world.map ? world.map.lvl : 5;
   const gold = Math.round((3 + lv * 1.6) * (e.elite ? 4 : 1) * (e.isBoss ? 12 : 1) * (.7 + Math.random() * .6));
   soulOrbs.push({ wx: e.wx - 10, y: e.y - 18, vy: -3, life: 900, pulse: 0, gold });
@@ -235,6 +246,21 @@ export function updateWorld(dt) {
       player.dashing = true; player.dashT = Math.max(player.dashT, 60); player.bonk = 0;   // burst on through
     }
   }
+  // trial relics: walk into them
+  for (let i = world.relics.length - 1; i >= 0; i--) {
+    const rl = world.relics[i];
+    if (Math.abs(player.x - rl.x) < 20 && Math.abs(player.y - (rl.y - 16)) < 30) {
+      world.relics.splice(i, 1); world.prog.relics.add(rl.id);
+      const r = world.map.region, s = trialProgress(r);
+      notif(`✦ Found a ${s.relic} (${s.found}/${s.relics}) — ${s.name}`); addPart(rl.x, rl.y - 16, '#ffe8a0', 16, 4); flash('#ffe8a0', .2);
+      checkTrials(); save();
+    }
+  }
+  // sealed barriers: say what opens them
+  if (!(world.hintT > 0)) for (const p of platforms) {
+    if (!p.seal || Math.abs(player.x - (p.wx + p.w / 2)) > p.w / 2 + player.w / 2 + 3 || player.y + player.h / 2 < p.y || player.y - player.h / 2 > p.y + p.h) continue;
+    notif('🔒 Sealed — ' + sealText(p.seal)); world.hintT = 5000; break;
+  }
   // ice floors: slick underfoot (Rime Boots grip)
   for (const g of world.ice) if (player.onGround && Math.abs(player.y + player.h / 2 - g[1]) < 2 && player.x > g[0] && player.x < g[0] + g[2]) player.ice = 3;
   // icicles: shiver when you pass under, then drop; they shatter on the floor and regrow
@@ -272,7 +298,7 @@ export function updateWorld(dt) {
   const opts = [];
   for (const p of world.portals) if (near(p.x, p.y, PORTAL_W)) {
     const sealed = p.need && !world.prog.flags[p.need];             // a sealed portal says what opens it
-    opts.push({ x: p.x, y: p.y, label: sealed ? '🔒 ' + p.label : '↑ ' + p.label, go: () => (sealed ? notif(p.sealMsg || 'Sealed.') : startTransition(p.to, p.at)) });
+    opts.push({ x: p.x, y: p.y, label: sealed ? '🔒 ' + p.label : '↑ ' + p.label, go: () => (sealed ? notif('🔒 ' + (p.sealMsg || sealText(p.need))) : startTransition(p.to, p.at)) });
   }
   if (ws && near(ws.x, ws.y, 40)) opts.push({ x: ws.x, y: ws.y, label: '↑ Fast travel', go: () => S.openWorldUI && S.openWorldUI({ kind: 'travel' }) });
   for (const n of world.npcs) if (near(n.x, n.y, 44)) opts.push({ x: n.x, y: n.y, label: '↑ ' + n.name, go: () => S.openWorldUI && S.openWorldUI({ kind: n.kind, name: n.name }) });
@@ -285,6 +311,43 @@ export function updateWorld(dt) {
   S.interact = false;
   if (world.map.safe && player.hp < player.maxHp && (world.saveT % 500) < dt) { player.hp = Math.min(player.maxHp, player.hp + 2); updateHP(); }   // town: slow heal
   if ((world.saveT += dt) > 20000) { world.saveT = 0; if (S.mode !== 'survival') save(); }
+}
+// ── adventures ──
+export function trialProgress(r) {
+  const t = TRIALS[r], p = world.prog;
+  return { region: r, regionName: (REGIONS[r] || {}).name, ...t, done: !!p.flags['trial_' + r], killed: Math.min(t.kills, p.kills[r] || 0),
+    found: [...p.relics].filter(id => relicRegion(id) === r).length, playerLevel: player.level };
+}
+function relicRegion(id) { const m = MAPS[id.split('#')[0]]; return m && m.region; }
+export function trialMissing(r) {                                     // what's still needed, in words
+  const s = trialProgress(r), out = [];
+  if (s.killed < s.kills) out.push(`slay ${s.kills - s.killed} more foes of the ${s.regionName}`);
+  if (s.found < s.relics) out.push(`find ${s.relics - s.found} more ${s.relic}${s.relics - s.found > 1 ? 's' : ''}`);
+  if (s.playerLevel < s.level) out.push(`reach level ${s.level}`);
+  return out;
+}
+function checkTrials() {
+  if (!world.prog) return;
+  for (const r of Object.keys(TRIALS)) {
+    const flag = 'trial_' + r, seen = (world.map && world.map.region === r) || [...world.prog.visited].some(id => MAPS[id] && MAPS[id].region === r);
+    if (world.prog.flags[flag] || !seen) continue;
+    if (trialMissing(r).length) continue;
+    const t = TRIALS[r]; world.prog.flags[flag] = true;
+    const xp = Math.round(xpFor(t.level) * .6);
+    notif(`✦ Adventure complete: ${t.name} — ${t.unlocks} is open! (+${xp} XP, +${t.gold} gold)`); flash('#ffe8a0', .35);
+    addGold(t.gold); player.gainXP(xp);
+    for (let i = platforms.length - 1; i >= 0; i--) if (platforms[i].seal === flag) { addPart(platforms[i].wx + 10, platforms[i].y + platforms[i].h / 2, '#ffcc66', 24, 5); platforms.splice(i, 1); }
+    save();
+  }
+}
+function sealText(need) {
+  const r = need.startsWith('trial_') && need.slice(6);
+  if (!r || !TRIALS[r]) return 'Sealed.';
+  return `${TRIALS[r].name}: ${trialMissing(r).join(', ')} (see Adventures)`;
+}
+export function adventures() {                                        // trials of the regions you've set foot in
+  const seenRegions = new Set([...world.prog.visited].map(id => MAPS[id] && MAPS[id].region));
+  return Object.keys(TRIALS).filter(r => seenRegions.has(r)).map(trialProgress);
 }
 function breakWall(b) {
   platforms.splice(platforms.indexOf(b.piece), 1); world.breakables = world.breakables.filter(x => x !== b);
@@ -466,7 +529,12 @@ export function drawWorldBack() {
 function drawNpc(n, now) {
   const sx = worldToScreen(n.x); if (sx < -60 || sx > VW + 60) return;
   const y = n.y, bob = Math.sin(now * .002 + n.x) * .6;
-  if (n.kind === 'potions') {                                   // stall with bottles
+  if (n.kind === 'adventures') {                                // a notice board pinned with bounties
+    ctx.fillStyle = '#3a2418'; ctx.fillRect(sx - 3, y - 40, 4, 40); ctx.fillRect(sx + 25, y - 40, 4, 40);
+    ctx.fillStyle = '#5a3a22'; ctx.fillRect(sx - 8, y - 52, 42, 30); ctx.fillStyle = '#2a1a10'; ctx.fillRect(sx - 8, y - 54, 42, 3);
+    for (const [px, py, r] of [[-4, -49, -.1], [8, -47, .08], [20, -50, -.05], [2, -37, .06], [16, -36, -.08]]) { ctx.save(); ctx.translate(sx + px + 5, y + py + 6); ctx.rotate(r); ctx.fillStyle = '#e8dcc0'; ctx.fillRect(-5, -6, 10, 12); ctx.fillStyle = '#aa3333'; ctx.fillRect(-1, -6, 2, 2); ctx.restore(); }
+    glow(sx + 13, y - 38, '#ffe8a0', 20, .15 + Math.sin(now * .003) * .05);
+  } else if (n.kind === 'potions') {                                   // stall with bottles
     ctx.fillStyle = '#3a2418'; ctx.fillRect(sx - 34, y - 26, 68, 26); ctx.fillStyle = '#6a1a2a'; ctx.fillRect(sx - 38, y - 44, 76, 8);
     for (let k = 0; k < 5; k++) { ctx.fillStyle = k % 2 ? '#3377ff' : '#ff3355'; ctx.fillRect(sx - 28 + k * 12, y - 34, 6, 8); }
   } else {                                                      // anvil and forge glow
@@ -482,6 +550,21 @@ function drawNpc(n, now) {
 }
 export function drawWorldFront() {
   const now = Date.now();
+  for (const rl of world.relics) {                                // trial relics: a floating, glowing keepsake
+    const sx = worldToScreen(rl.x); if (sx < -20 || sx > VW + 20) continue;
+    const y = rl.y - 18 + Math.sin(now * .004 + rl.x) * 3;
+    glow(sx, y, '#ffe8a0', 14, .55 + Math.sin(now * .006) * .15);
+    ctx.save(); ctx.translate(sx, y); ctx.rotate(Math.sin(now * .002) * .3); ctx.fillStyle = '#ffe8a0';
+    ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 0); ctx.lineTo(0, 7); ctx.lineTo(-5, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(-1, -3, 2, 6); ctx.restore();
+  }
+  for (const p of platforms) {                                     // trial seals: a wall of runes until the region's trial is done
+    if (!p.seal) continue; const sx = worldToScreen(p.wx); if (sx + p.w < 0 || sx > VW) continue;
+    ctx.save(); ctx.globalAlpha = .55 + Math.sin(now * .004) * .15;
+    const g = ctx.createLinearGradient(sx, 0, sx + p.w, 0); g.addColorStop(0, 'rgba(255,180,80,0)'); g.addColorStop(.5, 'rgba(255,200,110,.9)'); g.addColorStop(1, 'rgba(255,180,80,0)');
+    ctx.fillStyle = g; ctx.fillRect(sx - 4, p.y, p.w + 8, p.h); ctx.globalAlpha = .9; ctx.font = '12px serif'; ctx.textAlign = 'center';
+    ctx.fillText('🔒', sx + p.w / 2, Math.max(p.y + 16, Math.min(p.y + p.h - 6, player.y))); ctx.restore();
+  }
   for (const g of world.ice) {                                    // ice sheen on the floor
     const sx = worldToScreen(g[0]); if (sx + g[2] < 0 || sx > VW) continue;
     ctx.fillStyle = 'rgba(190,230,255,.35)'; ctx.fillRect(sx, g[1], g[2], 5); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(sx, g[1], g[2], 1.5);

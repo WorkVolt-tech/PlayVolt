@@ -65,6 +65,31 @@ function WorldMap({ world }) {
 }
 
 
+// Adventures: each region's trial — hunt, find, grow — and what it unseals.
+function Adventures({ world }) {
+  const list = world.adventures();
+  if (!list.length) return <p className="wp-help">No adventures yet — set out on the Forgotten Road.</p>;
+  const bar = (n, of) => <span className="adv-bar"><i style={{ width: Math.min(100, n / of * 100) + '%' }} /></span>;
+  return (
+    <div className="wp-list adv-list">
+      {list.map(a => (
+        <div key={a.region} className={'adv' + (a.done ? ' done' : '')}>
+          <div className="adv-head"><b>{a.name}</b><span>{a.regionName}{a.done ? ' · ✓ complete' : ''}</span></div>
+          {!a.done && (
+            <ul>
+              <li className={a.killed >= a.kills ? 'ok' : ''}>⚔ Slay foes of the {a.regionName} {bar(a.killed, a.kills)} {a.killed}/{a.kills}</li>
+              <li className={a.found >= a.relics ? 'ok' : ''}>✦ Find {a.relic}s {bar(a.found, a.relics)} {a.found}/{a.relics}</li>
+              <li className={a.playerLevel >= a.level ? 'ok' : ''}>▲ Reach level {a.level} {bar(a.playerLevel, a.level)} Lv {a.playerLevel}</li>
+            </ul>
+          )}
+          <div className="adv-reward">{a.done ? `${a.unlocks} is open` : `Unseals ${a.unlocks} · reward ${a.gold} gold + XP`}</div>
+        </div>
+      ))}
+      <p className="wp-help">Relics glow gold — look on high ledges and hidden corners. Monsters respawn, so you can always hunt for more.</p>
+    </div>
+  );
+}
+
 // In-world panels opened with Up: Mira's potions, Gorran's forge, and waystone fast travel. The game pauses while open.
 export default function WorldPanel({ world, panel, onClose }) {
   const [, redraw] = useState(0);
@@ -72,12 +97,24 @@ export default function WorldPanel({ world, panel, onClose }) {
   if (!world) return null;
   let title, body;
   useEffect(() => {                                                   // M or Esc closes the map
-    if (panel.kind !== 'map') return;
+    if (panel.kind !== 'map' && panel.kind !== 'adventures') return;
     const opened = performance.now();                                // ignore the very key press that opened it
     const k = e => { if (e.timeStamp - opened < 120 && e.code === 'KeyM') return; if (e.code === 'KeyM' || e.key === 'Escape') { e.preventDefault(); onClose(); } };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [panel.kind]);
-  if (panel.kind === 'map') { title = 'World Map'; body = <WorldMap world={world} />; }
+  if (panel.kind === 'map' || panel.kind === 'adventures') {
+    const tab = panel.tab || (panel.kind === 'adventures' ? 'adv' : 'map');
+    title = panel.kind === 'adventures' ? panel.name || 'Adventures' : 'World Map';
+    body = (
+      <>
+        <div className="wm-tabs">
+          <button className={tab === 'map' ? 'on' : ''} onClick={() => { panel.tab = 'map'; refresh(); }}>🗺 Map</button>
+          <button className={tab === 'adv' ? 'on' : ''} onClick={() => { panel.tab = 'adv'; refresh(); }}>✦ Adventures</button>
+        </div>
+        {tab === 'map' ? <WorldMap world={world} /> : <Adventures world={world} />}
+      </>
+    );
+  }
   else if (panel.kind === 'travel') {
     title = 'Waystones';
     const list = world.travelInfo();
@@ -118,7 +155,7 @@ export default function WorldPanel({ world, panel, onClose }) {
   }
   return (
     <div className="picker-back" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={'picker world-panel' + (panel.kind === 'map' ? ' wm-panel' : '')} role="dialog" aria-label={title}>
+      <div className={'picker world-panel' + (panel.kind === 'map' || panel.kind === 'adventures' ? ' wm-panel' : '')} role="dialog" aria-label={title}>
         <div className="picker-head"><span>{title}</span><button className="picker-x" onClick={onClose} aria-label="Close">✕</button></div>
         {body}
       </div>

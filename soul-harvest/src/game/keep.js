@@ -16,7 +16,7 @@ import { resolveLoadout } from './gear.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from './ui/hud.js';
 import { cycleEquip, getSkills, setEquip } from './ui/skillsPanel.js';
 import { platforms } from './world/level.js';
-import { buy, drawWorldOverlay, gearSource, loadMap, mapInfo, ownedGear, shopInfo, startWorld, travelInfo, travelTo, updateWorld, world } from './world/world.js';
+import { adventures, buy, drawWorldOverlay, gearSource, loadMap, mapInfo, ownedGear, shopInfo, startWorld, travelInfo, travelTo, updateWorld, world } from './world/world.js';
 
 //
 //   core/state.js      shared state           core/util.js     camera, flash, particles, text
@@ -114,6 +114,6 @@ export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI }) {
   S.openWorldUI = onWorldUI || null;
   restart();
   return { setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
-    world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo },
+    world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures },
     debug: { game, player, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, world, loadMap, platforms, get clash() { return S.clash; } } };
 }
