@@ -320,6 +320,7 @@ function ClassTab({ w, onSkills }) {
               <p className="cc-blurb">{c.blurb}</p>
               <ul className="cc-branches">{c.branches.map(b => <li key={b.id}><b>{b.name}</b> — {b.role}<span className="cc-act">{b.nodes[0].icon} {b.nodes[0].name}</span></li>)}</ul>
               <p className="cc-fit">Strong with: <b>{c.aff}</b></p>
+              <p className="cc-fit" style={{ color: c.formCol }}>{c.form}</p>
               <p className="cc-fit">Shares attributes with: <b>{c.fit.best.join(', ')}</b> — any weapon works.</p>
               <button className="cc-go" style={{ borderColor: c.col }} onClick={() => { w.pickClass(c.id); setBranch(0); refresh(); }}>Become a {c.name}</button>
             </div>

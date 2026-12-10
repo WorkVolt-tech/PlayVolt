@@ -6,6 +6,7 @@ import { castPlan, drawClass, updateClass } from './combat/classes.js';
 import { backstabBonus, drawCharge, onMasteryHit, stunBonus } from './combat/mastery.js';
 import { drawAmmo, drawWeaponShots, updateWeaponShots } from './combat/ranged.js';
 import { POTION_MAX, rankOf } from './combat/skills.js';
+import { FORMS, afterCast, beginCast, cast, drawCastMark, endCast, formSpellPow, updateForms } from './combat/soulforms.js';
 import { SOUL } from './combat/souls.js';
 import { held } from './core/input.js';
 import { GROUND, MAP_H, S, VH, VW, WORLD_W, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, shake, soulInv, soulOrbs } from './core/state.js';
@@ -46,7 +47,7 @@ export const game = {
   spellPow: 0,
   get player() { return player; },
   timers: [],
-  later(ms, fn) { this.timers.push({ t: ms, fn }); },
+  later(ms, fn) { const f = cast.form; this.timers.push({ t: ms, fn: f ? () => { const p = cast.form; cast.form = f; fn(); cast.form = p; } : fn }); },   // scheduled parts of a cast keep its soul form
 
   useSkill(i) {
     const sk = this.equip[i]; if (!sk || player.dead) return;
@@ -55,8 +56,11 @@ export const game = {
     if (!plan.ok) { notif('Not enough mana — ' + sk.mp + ' MP'); return; }
     const k = (sk.cls ? 1 : 1 + .2 * (rankOf(sk.id) - 1)) * plan.mult;
     this.aimUp = !!held.up;                   // hold Up to aim projectile skills upward
-    if (sk.use(this, player.x, player.y, player.dir, k) === false) { notif('No enemies in sight'); return; }
-    plan.pay(); updateMP(); player.castT = CAST_MS; player.castCol = sk.col; player.castId = sk.cls ? 'blood' : sk.id;
+    const form = beginCast(!sk.cls);           // soul skills take the class's form (heavy / swift / spectral)
+    const ok = sk.use(this, player.x, player.y, player.dir, k) !== false, cr = endCast();
+    if (!ok) { notif('No enemies in sight'); return; }
+    if (form && !cr.missiles) afterCast(form, (30 + this.spellPow) * k, () => { beginCast(true); sk.use(this, player.x, player.y, player.dir, k * .35); endCast(); });
+    plan.pay(); updateMP(); player.castT = CAST_MS; player.castCol = form ? FORMS[form].col : sk.col; player.castId = sk.cls ? 'blood' : sk.id; player.castForm = form;
     this.skillCD[i] = Math.round(sk.cd / (1 + (S.kit.stats.castSpeed || 0) / 100));   // casting speed shortens cooldowns
     floatTxt(player.x, player.y - 55, sk.icon + ' ' + sk.name, sk.col);
     for (const el of document.querySelectorAll(`[data-sl="${i}"]`)) { el.classList.add('active'); setTimeout(() => el.classList.remove('active'), 280); }
@@ -132,7 +136,7 @@ export const game = {
     player.update(dt);
     if (player.atkBox) for (const e of this.enemies) if (tryClash(e)) return;
     this.waveT += dt;
-    this.spellPow = Math.round((player.level * 5 + S.kit.stats.spell + spellBonus()) * (1 + (S.kit.stats.spellPct || 0) / 100));
+    this.spellPow = formSpellPow(player.level, S.kit.stats.spell, S.kit.stats.spellPct || 0) ?? Math.round((player.level * 5 + S.kit.stats.spell + spellBonus()) * (1 + (S.kit.stats.spellPct || 0) / 100));   // a class's soul form changes which attributes power soul skills
     for (const s of this.spawnQ) { s.delay -= dt; if (s.delay <= 0) { this.enemies.push(new Enemy(s.t, s.wx, GROUND - s.t.h / 2 - 2)); s.done = true; } }
     this.spawnQ = this.spawnQ.filter(s => !s.done);
     if (S.mode === 'survival') {                                // waves only run in the Trial; regions use spawn points
@@ -140,7 +144,7 @@ export const game = {
       if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
     }
     for (const e of this.enemies) if (e.dead || isActive(e)) e.update(dt);      // far-away enemies sleep
-    updateHazards(dt); updateEffects(dt); updateClass(dt);
+    updateHazards(dt); updateEffects(dt); updateClass(dt); updateForms(dt);
     // keep enemies from stacking into one blob
     const live = this.enemies.filter(e => !e.dead && !e.type.flying && isActive(e));
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
@@ -312,7 +316,7 @@ export const game = {
       ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, o.y, o.r * .4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
-    player.draw(); drawAmmo(); drawClass(); drawCharge();
+    drawCastMark(); player.draw(); drawAmmo(); drawClass(); drawCharge();
     for (const f of fxs) f.draw();
 
     // particles

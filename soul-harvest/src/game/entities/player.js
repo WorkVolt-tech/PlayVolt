@@ -5,6 +5,7 @@ import { dizzy } from '../combat/clash.js';
 import { cheatDeath, wardAbsorb } from '../combat/classes.js';
 import { chargeUpdate, fireRateBonus, reachBonus, unstoppable } from '../combat/mastery.js';
 import { autoFire, canFire, fireShots, reloadPose } from '../combat/ranged.js';
+import { formHaste } from '../combat/soulforms.js';
 import { held, taps } from '../core/input.js';
 import { GROUND, MAP_H, S, WORLD_W, ctx, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, updateCam, worldToScreen } from '../core/util.js';
@@ -183,7 +184,7 @@ export const player = {
       if (!atk) { if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1; }
 
       // acceleration-based run with air control
-      const maxSpd = 3.7 * (1 + S.kit.stats.speed) * (this.chillT > 0 ? .6 : 1) * (this.atk && S.ATK.trait.castSlow && this.atk.t < this.atk.def.a1 ? S.ATK.trait.castSlow : 1) * (this.mire > 0 && S.kit.ids.feet !== 'mire_treads' ? .55 : 1) * (this.gliding ? 1.25 : 1);   // bog water drags at you
+      const maxSpd = 3.7 * (1 + S.kit.stats.speed + formHaste()) * (this.chillT > 0 ? .6 : 1) * (this.atk && S.ATK.trait.castSlow && this.atk.t < this.atk.def.a1 ? S.ATK.trait.castSlow : 1) * (this.mire > 0 && S.kit.ids.feet !== 'mire_treads' ? .55 : 1) * (this.gliding ? 1.25 : 1);   // bog water drags at you
       const target = this.crouching ? 0 : (right ? maxSpd : 0) - (left ? maxSpd : 0);
       if (rooted) this.vx *= .8;
       else if (this.wallKick > 0) this.wallKick -= dt;          // just kicked off a wall: keep the push for a moment

@@ -1,5 +1,6 @@
 // Skill effects: what each skill does when cast, how its visuals move, and when its damage lands.
 import { bloodMult } from './attrs.js';
+import { formMissiles } from './soulforms.js';
 import { SOULS } from './souls.js';
 import { GROUND, S, VH, VW, WORLD_W, cam, ctx, fxs, soulInv } from '../core/state.js';
 import { addPart, flash, floatTxt, worldToScreen } from '../core/util.js';
@@ -27,7 +28,12 @@ function aim(vx, vy) {
   return { vx: Math.sign(vx || 1) * Math.cos(a) * sp, vy: Math.sin(a) * sp };
 }
 // a flying missile with its own look; hits the first enemy it touches (or several if pierce)
-export function missile(o) {
+export function missile(o0) {
+  const list = formMissiles(o0);                    // the caster's class reshapes soul projectiles (soulforms.js)
+  for (const o of list) launch(o);
+  return list[0];
+}
+function launch(o) {
   o.t = 0; o.hit = new Set(); o.trail = []; o.life = o.life || 1400;
   o.update = function (dt) {
     this.t += dt;

@@ -4,6 +4,7 @@ import { CLASSES, NODE, SP_PER_LEVEL, applyTree, bindTree, branchPts, canLearn, 
 import { MASTERY, applyMastery, bindMastery, gainMastery, levelOf, resetMasteryFx, unlocks } from '../combat/mastery.js';
 import { wshots } from '../combat/ranged.js';
 import { POTION_MAX, addFx, rankOf } from '../combat/skills.js';
+import { bindForms, formInfo, formText } from '../combat/soulforms.js';
 import { PASSIVE, PASSIVE_SLOTS_AT, SOUL, SOULS } from '../combat/souls.js';
 import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
@@ -79,7 +80,7 @@ export function startWorld(equippedIds = []) {
     game.equip = (d.equip || [null, null]).map(id => (id && SOUL[id] ? SOUL[id] : id && id.startsWith('c_') && NODE[id.slice(2)] && world.prog.tree[id.slice(2)] ? skillEntry(id.slice(2)) : null));
     if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
   } else world.prog = newProgress(equippedIds);
-  bindTree(world.prog); resetClassFx(); bindMastery(world.prog); resetMasteryFx();
+  bindTree(world.prog); resetClassFx(); bindMastery(world.prog); resetMasteryFx(); bindForms(world.prog);
   S.abilities = world.prog.abilities;
   for (const [r, t] of Object.entries(TRIALS)) if (world.prog.flags[t.boss]) world.prog.flags['trial_' + r] = true;   // saves from before trials: a slain boss counts
   S.onXP = () => checkTrials();
@@ -711,7 +712,7 @@ export function treeInfo() {
     now: (p.tree[n.id] || 0) ? n.desc(p.tree[n.id]) : '', next: (p.tree[n.id] || 0) < n.max ? n.desc((p.tree[n.id] || 0) + 1) : '', why: canLearn(n.id),
     mp: n.mp || 0, cd: n.cd || 0, scale: n.scale ? scaleText(n.scale, n.blood) : '', dmg: n.base ? skillDmg(n.id, Math.max(1, p.tree[n.id] || 0)) : 0 });
   return { cls: p.cls, sp: p.sp, level: player.level, gold: p.gold, respec: respecCost(), spent: spentPts(),
-    classes: Object.entries(CLASSES).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, attrs: c.attrs, blurb: c.blurb, fit: classFit(id), aff: c.aff && c.aff.text,
+    classes: Object.entries(CLASSES).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, attrs: c.attrs, blurb: c.blurb, fit: classFit(id), aff: c.aff && c.aff.text, form: formText(id), formCol: (formInfo(id) || {}).col,
       branches: c.branches.map(b => ({ id: b.id, name: b.name, role: b.role, pts: branchPts(b.id), nodes: b.nodes.map(node) })) })) };
 }
 export function pickClass(cid) { if (world.prog.cls) return false; const ok = chooseClass(cid); if (ok) { markAP(); if (S.reapplyKit) S.reapplyKit(); save(); } return ok; }

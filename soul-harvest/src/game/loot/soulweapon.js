@@ -1,6 +1,7 @@
 // Soul-infused weapons. One soul per weapon. The weapon glows in the soul's colour, its swing trail / shots take
 import { TOUGH, bloodMult, meleeDamage } from '../combat/attrs.js';
 import { addFx } from '../combat/skills.js';
+import { formPayload } from '../combat/soulforms.js';
 import { SOUL } from '../combat/souls.js';
 import { S, ctx, shake } from '../core/state.js';
 import { addPart, floatTxt, worldToScreen } from '../core/util.js';
@@ -96,7 +97,7 @@ const PAYLOAD = {
   ghost(x, y, e, D) { for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) hurt(o, D * 1.1, '#cfe4ff');
     player.iframes = Math.max(player.iframes, 300); addPart(x, y, '#bfd8ff', 8, 3); },
 };
-function payload(x, y, e, D) { const w = ws(); if (w && PAYLOAD[w.id]) PAYLOAD[w.id](x, y, e, D); }
+function payload(x, y, e, D) { const w = ws(); if (w && PAYLOAD[w.id]) formPayload(PAYLOAD[w.id], x, y, e, D); }   // the class reshapes it (soulforms.js)
 
 // ── melee shapes: the finisher of the combo releases the soul in the weapon's own way ──
 const fwd = () => player.dir;
