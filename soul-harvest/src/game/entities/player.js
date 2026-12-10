@@ -2,6 +2,7 @@
 import { damageTaken, poise } from '../combat/attrs.js';
 import { bbox, sweep } from '../combat/blade.js';
 import { dizzy } from '../combat/clash.js';
+import { RANGED_IDLE, fireShots } from '../combat/ranged.js';
 import { held, taps } from '../core/input.js';
 import { GROUND, MAP_H, S, WORLD_W, ctx, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, updateCam, worldToScreen } from '../core/util.js';
@@ -203,13 +204,16 @@ export const player = {
       if (this.atk) {
         const a = this.atk, d = a.def;
         a.t += dt * (1 + gearAttackSpeed());                          // attack speed from gear (and Frenzy)
-        if (!a.lunged && a.t >= d.a0) {
+        if (d.shot) {                                                  // ranged / magic: loose the shot at the release time
+          if (!a.lunged && a.t >= d.a0) { a.lunged = true; fireShots(this, d); }
+          this.atkBox = null;
+        } else if (!a.lunged && a.t >= d.a0) {
           a.lunged = true;
           if (this.onGround) this.vx = this.dir * d.lunge;
           addPart(this.x + this.dir * 30, this.y + d.oy, d.heavy ? '#ffaa44' : '#e8d8b0', d.heavy ? 10 : 5, d.heavy ? 6 : 4);
           if (d.heavy) shake.t = Math.max(shake.t, 3);
         }
-        if (a.t >= d.a0 && a.t - dt <= d.a1) {
+        if (d.shot) { /* no blade to trace */ } else if (a.t >= d.a0 && a.t - dt <= d.a1) {
           // trace every blade from where it was last step to where it is now — hits land only where steel passes
           const pts = [];
           for (const b of this.blades()) sweep(a.prev[b.key] || b.at(d.a0), b.pose, b.shape, pts);
@@ -374,10 +378,13 @@ export const player = {
     if (S.clash && !S.clash.result) return -.55 + Math.sin(this.animT * .9) * .04;     // blade raised, pressing into the lock
     if (this.hang) return -1.3;                                   // both hands up on the ledge
     const a = this.atk;
+    if (a && a.def.shot) return a.def.aim;                        // ranged: point the weapon where the shot goes
     if (a) return a.def.off ? 1.15 : this.moveAngle(a.def, a.t);
     if (this.dashing) return 2.75;
     if (this.crouching) return .45 + Math.sin(this.animT * .05) * .04;
     if (!this.onGround) return this.vy < 0 ? -1.0 : .4;
+    const rg = RANGED_IDLE[S.kit.gear.weapon.type];
+    if (rg) return (Math.abs(this.vx) > .8 ? rg.run : rg.idle) + Math.sin(Math.abs(this.vx) > .8 ? this.runPhase : this.animT * .05) * .06;
     const pole = S.kit.gear.weapon.type === 'scythe';
     if (Math.abs(this.vx) > .8) return (pole ? 2.75 : 2.35) + Math.sin(this.runPhase) * .15;
     return (pole ? -1.25 : 1.25) + Math.sin(this.animT * .05) * .05;

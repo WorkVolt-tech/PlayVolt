@@ -1,3 +1,4 @@
+import { RANGED_IDLE, drawRangedWeapon, isRanged } from './combat/ranged.js';
 // Soul Harvest — the hooded knight, drawn from his look + equipment.
 // Local space: facing right (+x forward, +y down), body center at (0,0), feet at y = 19.
 
@@ -317,9 +318,10 @@ function armTo(ctx, sh, hand, sleeve, glove, w, long = false) {
   ctx.fillStyle = glove; ctx.beginPath(); ctx.arc(hand[0], hand[1], 2.3, 0, Math.PI * 2); ctx.fill();
 }
 
-function weapon(ctx, w, ang, len, live, heavy) {
+function weapon(ctx, w, ang, len, live, heavy, pull = 0) {
   const c = Math.cos(ang), s = Math.sin(ang);
   const hx = SHOULDER.x + c * ARM, hy = SHOULDER.y + s * ARM;
+  if (isRanged(w.type)) { drawRangedWeapon(ctx, w, ang, hx, hy, pull, live); return { hx, hy }; }
   ctx.lineCap = 'round';
   if (w.type === 'scythe') {
     // shaft runs through the hand, curved blade at the far end bending back
@@ -351,7 +353,7 @@ function weapon(ctx, w, ang, len, live, heavy) {
 }
 
 function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
-  const a = p.atk; if (!a || a.def.id === 'plunge' || a.t < a.def.a0) return;
+  const a = p.atk; if (!a || a.def.id === 'plunge' || a.def.shot || a.t < a.def.a0) return;
   const d = a.def, sg = Math.sign(d.to - d.from), start = d.from - sg * .4;
   const fade = a.t <= d.a1 ? 1 : Math.max(0, 1 - (a.t - d.a1) / 120);
   if (fade <= 0) return;
@@ -445,7 +447,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const ang = p.swordAngle();
   const offAng = p.offAngle ? p.offAngle() : null, offExt = p.offExt ? p.offExt() : 0, ext = p.mainExt ? p.mainExt() : 0;
   const offLive = p.atk && p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1;
-  const len = p.atk ? p.atk.def.blade : (w.type === 'scythe' ? 40 : w.type === 'daggers' ? 20 : 32);
+  const len = p.atk ? p.atk.def.blade : (RANGED_IDLE[w.type] ? RANGED_IDLE[w.type].len : w.type === 'scythe' ? 40 : w.type === 'daggers' ? 20 : 32);
   const upper = fn => { ctx.save(); ctx.translate(0, upY - LIFT); fn(); ctx.restore(); };
   const headSpace = fn => { ctx.save(); ctx.translate(.6, -14); ctx.scale(HEAD_S, HEAD_S); ctx.translate(-.6, 14); fn(); ctx.restore(); };
 
@@ -518,7 +520,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   // weapon arm (upper arm + forearm), weapon, then the near shoulder plate over it
   const c = Math.cos(ang), sn = Math.sin(ang), hx = SHOULDER.x + c * ARM + ext, hy = SHOULDER.y + sn * ARM;
   const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
-  ctx.save(); ctx.translate(ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy); ctx.restore();
+  const pull = p.atk && p.atk.def.shot ? (p.atk.t < p.atk.def.a0 ? Math.min(1, p.atk.t / p.atk.def.a0) : 0) : 0;
+  ctx.save(); ctx.translate(ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull); ctx.restore();
   armTo(ctx, [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5], [hx, hy], sleeve, glove, 3.8);
   if (!W) pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
   if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY); hairOverHood(ctx, look); });

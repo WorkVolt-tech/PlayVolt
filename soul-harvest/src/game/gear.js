@@ -34,6 +34,10 @@ export const ITEMS = {
     { id: 'mirror_blade', name: 'Mirror Blade', type: 'sword', blade: '#e0f4ff', guard: '#8ab8d8', glow: '#bfe6ff', trail: ['#bfe6ff', '#ffffff'], stats: { dmgMult: 1.35, spell: 8 } },
     { id: 'moonsilver_scythe', name: 'Moonsilver Scythe', type: 'scythe', blade: '#d8e4f4', guard: '#2a2a3a', glow: '#bfd8ff', trail: ['#bfd8ff', '#ffffff'], stats: { dmgMult: 1.3 } },
     { id: 'twin_daggers', name: 'Twin Daggers', type: 'daggers', blade: '#cfd6e0', guard: '#6a3a6a', trail: ['#cc88ff', '#f6eaff'], stats: { dmgMult: 1, speed: .08 } },
+    { id: 'hunter_bow', name: "Hunter's Bow", type: 'bow', blade: '#8a5a2a', guard: '#3a2414', trail: ['#e8d0a0', '#fff6e0'], stats: { dmgMult: 1 } },
+    { id: 'iron_crossbow', name: 'Iron Crossbow', type: 'crossbow', blade: '#7a7e88', guard: '#5a3a1e', trail: ['#dfe8f0', '#ffffff'], stats: { dmgMult: 1 } },
+    { id: 'gnarled_staff', name: 'Gnarled Staff', type: 'staff', blade: '#5a3a22', guard: '#8a7a5a', glow: '#b48aff', trail: ['#b48aff', '#f0e4ff'], stats: { dmgMult: 1, spell: 5 } },
+    { id: 'ember_wand', name: 'Ember Wand', type: 'wand', blade: '#3a2414', guard: '#c8a040', glow: '#ff9a4a', trail: ['#ff9a4a', '#fff0e0'], stats: { dmgMult: 1, spell: 3 } },
   ],
   head: [
     { id: 'wanderer_hood', name: 'Wanderer Hood', kind: 'hood', color: '#140820', stats: {} },

@@ -1,4 +1,5 @@
 // Melee move sets — each weapon type has its own fighting style, not a re-timed copy of the sword.
+import { RANGED, RANGED_IDLE } from '../combat/ranged.js';
 
 // Times are ms: a0..a1 is when the blade cuts. Angles are in the knight's facing space
 // (0 = forward, -π/2 = up, π/2 = down); the blade sweeps from `from` to `to` (a wind-up pulls it .4 rad back first).
@@ -56,7 +57,8 @@ export const MOVESETS = {
 
 // Gear stats scale damage; the weapon type picks the move set.
 export function buildMoves(w, st) {
-  const set = MOVESETS[w.type] || MOVESETS.sword;
+  const ranged = RANGED[w.type], set = ranged || MOVESETS[w.type] || MOVESETS.sword;
   const m = d => ({ ...d, dmg: Math.max(1, Math.round(d.dmg * st.dmgMult + st.dmg)) });
-  return { type: w.type in MOVESETS ? w.type : 'sword', trait: set.trait, combo: set.combo.map(m), crouch: m(set.crouch), air: m(set.air), up: m(set.up), plunge: { ...set.plunge } };
+  return { type: ranged || w.type in MOVESETS ? w.type : 'sword', ranged: !!ranged, trait: set.trait, combo: set.combo.map(m), crouch: m(set.crouch), air: m(set.air), up: m(set.up),
+    plunge: { ...(set.plunge || MOVESETS.sword.plunge), blade: ranged ? RANGED_IDLE[w.type].len : (set.plunge || MOVESETS.sword.plunge).blade } };
 }

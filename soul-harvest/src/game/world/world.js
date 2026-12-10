@@ -1,5 +1,6 @@
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
 import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
+import { wshots } from '../combat/ranged.js';
 import { addFx } from '../combat/skills.js';
 import { SOUL, SOULS } from '../combat/souls.js';
 import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
@@ -94,7 +95,7 @@ export function loadMap(id, at) {
   const m = MAPS[id]; if (!m) return;
   world.mapId = id; world.map = m;
   game.enemies = []; game.spawnQ = []; game.wave = 0; game.waveT = 1800; game.timers = [];
-  particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0; enemyShots.length = 0; fxs.length = 0; hazards.length = 0; S.clash = null;
+  particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0; wshots.length = 0; enemyShots.length = 0; fxs.length = 0; hazards.length = 0; S.clash = null;
   document.getElementById('boss-bar').style.display = 'none';
   // terrain
   platforms.length = 0;

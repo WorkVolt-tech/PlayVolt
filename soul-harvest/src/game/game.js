@@ -2,6 +2,7 @@
 import { lootMult, meleeDamage, spellBonus } from './combat/attrs.js';
 import { ptsHitRect, ptsNearPoint } from './combat/blade.js';
 import { tryClash } from './combat/clash.js';
+import { drawWeaponShots, updateWeaponShots } from './combat/ranged.js';
 import { POTION_MAX, rankOf } from './combat/skills.js';
 import { SOULS } from './combat/souls.js';
 import { held } from './core/input.js';
@@ -194,6 +195,8 @@ export const game = {
       }
     }
 
+    updateWeaponShots(dt, this.enemies);                // arrows, bolts, orbs and sparks from ranged weapons
+
     // projectiles
     for (const p of projectiles) {
       if (!p.isLightning && !p.isDrain) { p.wx += p.vx; p.y += p.vy; if (p.fire) p.vy += .12; }
@@ -265,6 +268,7 @@ export const game = {
       }
     }
 
+    drawWeaponShots();
     // projectiles
     for (const p of projectiles) {
       const sx = worldToScreen(p.wx); if (sx < -20 || sx > VW + 20) continue;

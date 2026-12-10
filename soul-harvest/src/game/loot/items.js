@@ -73,7 +73,7 @@ export const gemTierFor = lv => (lv >= 15 ? 2 : lv >= 8 ? 1 : 0);
 
 // ordinary gear that drops anywhere; signature items come from their boss / chest / quest
 export const WORLD_BASES = {
-  weapon: ['rusty_sword', 'knight_sword', 'twin_daggers', 'reaper_scythe'],
+  weapon: ['rusty_sword', 'knight_sword', 'twin_daggers', 'reaper_scythe', 'hunter_bow', 'iron_crossbow', 'gnarled_staff', 'ember_wand'],
   head: ['wanderer_hood', 'crimson_hood', 'iron_helm'],
   chest: ['leather_tunic', 'chainmail', 'shadow_robe'],
   hands: ['cloth_wraps', 'iron_gauntlets', 'bloodied_grips'],
@@ -85,7 +85,9 @@ export const baseItem = (slot, id) => ITEMS[slot].find(i => i.id === id);
 export const slotOf = id => Object.keys(ITEMS).find(s => ITEMS[s].some(i => i.id === id));
 
 // weapon base layer: damage range, attack speed, reach
-const W_BASE = { sword: { hit: 20, speed: 1.2, reach: 'Medium' }, scythe: { hit: 24, speed: .85, reach: 'Long' }, daggers: { hit: 12, speed: 1.65, reach: 'Short' } };
+const W_BASE = { sword: { hit: 20, speed: 1.2, reach: 'Medium' }, scythe: { hit: 24, speed: .85, reach: 'Long' }, daggers: { hit: 12, speed: 1.65, reach: 'Short' },
+  bow: { hit: 15, speed: 1.0, reach: 'Long — arrows, stronger from afar' }, crossbow: { hit: 30, speed: .55, reach: 'Long — bolts pierce 3 foes' },
+  staff: { hit: 22, speed: .75, reach: 'Medium — orbs burst around the target' }, wand: { hit: 8, speed: 2.1, reach: 'Medium — sparks seek foes' } };
 export function weaponBase(inst) {
   const b = baseItem('weapon', inst.base), wb = W_BASE[b.type] || W_BASE.sword, m = (b.stats && b.stats.dmgMult) || 1;
   const as = sumStat(inst, 'as');
