@@ -33,7 +33,34 @@ export const AFFIXES = {
   spell: { name: 'Soul power', roll: lv => ri(2, 4 + Math.floor(lv * .8)), fmt: v => `+${v} soul power`, prefix: 'Soulbound' },
   gold: { name: 'Gold find', roll: lv => ri(5, 10 + lv), fmt: v => `+${v}% gold found`, prefix: 'Gilded' },
   ms: { name: 'Move speed', roll: () => ri(2, 6), fmt: v => `+${v}% move speed`, prefix: 'Fleet', armor: true },
+  // weapon bonuses — some only roll on certain weapon families (fam), reload / magazine only on guns
+  critDmg: { name: 'Crit damage', roll: lv => ri(5, 10 + lv), fmt: v => `+${v}% critical damage`, prefix: 'Brutal', weapon: true },
+  ec: { name: 'Element chance', roll: lv => ri(10, 20 + lv), fmt: v => `+${v}% elemental effect chance`, prefix: 'Charged', weapon: true },
+  stagger: { name: 'Stagger', roll: lv => ri(10, 20 + lv), fmt: v => `+${v}% stagger power`, prefix: 'Crushing', weapon: true },
+  apen: { name: 'Armor penetration', roll: lv => ri(3, 6 + Math.floor(lv * .4)), fmt: v => `+${v}% armor penetration`, prefix: 'Sundering', fam: ['melee', 'firearm'] },
+  mpen: { name: 'Magic penetration', roll: lv => ri(3, 6 + Math.floor(lv * .4)), fmt: v => `+${v}% magic penetration`, prefix: 'Arcane', fam: ['magic'] },
+  reload: { name: 'Reload speed', roll: lv => ri(8, 15 + Math.floor(lv * .6)), fmt: v => `+${v}% reload speed`, prefix: 'Quickloading', guns: true },
+  mag: { name: 'Magazine', roll: lv => ri(15, 25 + lv), fmt: v => `+${v}% magazine capacity`, prefix: 'Extended', guns: true },
+  pierce: { name: 'Piercing', roll: () => ri(1, 2), fmt: v => `+${v} projectile pierce`, prefix: 'Penetrating', fam: ['firearm', 'magic'] },
+  radius: { name: 'Blast radius', roll: lv => ri(10, 20 + Math.floor(lv * .6)), fmt: v => `+${v}% explosion radius`, prefix: 'Volatile', fam: ['firearm', 'magic'] },
+  manaCost: { name: 'Mana cost', roll: lv => ri(5, 10 + Math.floor(lv * .4)), fmt: v => `-${v}% mana cost`, prefix: 'Frugal', fam: ['magic'] },
+  castSpeed: { name: 'Cast speed', roll: lv => ri(5, 10 + Math.floor(lv * .5)), fmt: v => `+${v}% casting speed`, prefix: 'Quickcast', fam: ['magic'] },
 };
+// weapon families: what a weapon is for the purpose of family-only bonuses (bows count with firearms: they shoot)
+export const FAMILY = { sword: 'melee', greatsword: 'melee', scythe: 'melee', daggers: 'melee', spear: 'melee', axe: 'melee', gauntlets: 'melee', whip: 'melee',
+  bow: 'firearm', crossbow: 'firearm', glock: 'firearm', revolver: 'firearm', machinegun: 'firearm', rifle: 'firearm', bazooka: 'firearm', staff: 'magic', wand: 'magic' };
+export const GUN_TYPES = new Set(['glock', 'revolver', 'machinegun', 'rifle', 'bazooka']);
+export const FAMILY_NAME = { melee: 'Melee', firearm: 'Firearms', magic: 'Magic' };
+// can this bonus roll on this item?
+export function affixFits(k, slot, base) {
+  const a = AFFIXES[k], isW = slot === 'weapon';
+  if (a.armor) return !isW;
+  if (a.weapon || a.fam || a.guns) { if (!isW) return false; } else return true;
+  const t = (baseItem('weapon', base) || {}).type;
+  if (a.fam && !a.fam.includes(FAMILY[t])) return false;
+  if (a.guns && !GUN_TYPES.has(t)) return false;
+  return true;
+}
 export const ELEMENTS = {
   fire: { name: 'fire', prefix: 'Burning', col: '#ff7a2a', what: 'sets foes burning' },
   ice: { name: 'ice', prefix: 'Frozen', col: '#9fe0ff', what: '8% chance to freeze' },
@@ -138,7 +165,7 @@ export function rollItem(slot, base, lv, { rarity, floor, luck } = {}) {
     const keys = Object.keys(ELEMENTS); const t = keys[ri(0, keys.length - 1)];
     inst.elem = { t, v: ri(2, 4 + Math.floor(inst.lv * .8)) }; n--;
   }
-  const pool = Object.keys(AFFIXES).filter(k => !(AFFIXES[k].weapon && !isWeapon) && !(AFFIXES[k].armor && isWeapon));
+  const pool = Object.keys(AFFIXES).filter(k => affixFits(k, slot, base));
   while (n-- > 0 && pool.length) { const k = pool.splice(ri(0, pool.length - 1), 1)[0]; inst.affixes.push({ k, v: AFFIXES[k].roll(inst.lv) }); }
   const fits = s => s.slot === 'any' || (isWeapon ? s.slot === 'weapon' : s.slot === 'armor');
   let spec = null;
@@ -159,7 +186,7 @@ function sumStat(inst, stat) {
 }
 // what one item adds to the knight (on top of its base item's own stats, which the look/loadout already counts)
 export function itemBonus(inst) {
-  const out = { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, hp: 0, def: 0, mp: 0, spell: 0, gold: 0, ms: 0, dmgPct: 0, elem: {}, specials: [], soulFx: {} };
+  const out = { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, hp: 0, def: 0, mp: 0, spell: 0, gold: 0, ms: 0, dmgPct: 0, elem: {}, specials: [], soulFx: {}, critDmg: 0, ec: 0, stagger: 0, apen: 0, mpen: 0, reload: 0, mag: 0, pierce: 0, radius: 0, manaCost: 0, castSpeed: 0 };
   for (const a of inst.affixes) { if (a.k in out.attr) out.attr[a.k] += a.v; else out[a.k] += a.v; }
   for (const g of inst.sockets) if (g) { out[GEMS[g.t].stat] += GEMS[g.t].vals[g.tier]; if (g.soul) out.soulFx[g.soul] = (out.soulFx[g.soul] || 0) + g.tier + 1; }
   if (inst.elem) out.elem[inst.elem.t] = (out.elem[inst.elem.t] || 0) + inst.elem.v;
@@ -190,7 +217,7 @@ export function itemCard(inst) {
   if (inst.special) lines.push({ t: `${SPECIALS[inst.special].name}: ${SPECIALS[inst.special].desc}`, c: r.col });
   if (inst.soul && inst.slot === 'weapon') { const b = baseItem('weapon', inst.base); lines.push({ t: wsoulDesc(b.type, inst.soul), c: WSOUL_COL[inst.soul] }); }
   for (const g of inst.sockets) lines.push(g ? { t: `${gemName(g)}: ${GEMS[g.t].fmt(GEMS[g.t].vals[g.tier])}${g.soul ? ' · ' + SOUL_FX[g.soul].desc(g.tier + 1) : ''}`, c: GEMS[g.t].col, marble: { ...g, scol: g.soul ? SOUL_FX[g.soul].col : null } } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
-  return { name: itemName(inst), rarity: r.name, col: r.col, sub: `${r.name} · Level ${inst.lv}`, lines };
+  return { name: itemName(inst), rarity: r.name, col: r.col, sub: `${r.name}${inst.slot === 'weapon' ? ' ' + FAMILY_NAME[FAMILY[(baseItem('weapon', inst.base) || {}).type]] : ''} · Level ${inst.lv}`, lines };
 }
 export const salvageValue = inst => ({ dust: RARITY[inst.rarity].dust, gold: Math.round((4 + inst.lv * 2) * (1 + RARITY[inst.rarity].i)) });
 export const SLOT_ICON = { weapon: '🗡️', head: '⛑️', chest: '🛡️', hands: '🧤', feet: '👢', cloak: '🧣' };
@@ -209,7 +236,7 @@ export const craftCost = {
   fuse: tier => (tier >= 2 ? null : { dust: 4 * (tier + 1), gold: 0 }),
   forge: lv => ({ dust: 15, gold: 20 * lv }),
 };
-const affixPool = inst => Object.keys(AFFIXES).filter(k => !(AFFIXES[k].weapon && inst.slot !== 'weapon') && !(AFFIXES[k].armor && inst.slot === 'weapon'));
+const affixPool = inst => Object.keys(AFFIXES).filter(k => affixFits(k, inst.slot, inst.base));
 export function reforgeItem(inst) {
   const fresh = rollItem(inst.slot, inst.base, inst.lv, { rarity: inst.rarity });
   inst.affixes = fresh.affixes; inst.elem = fresh.elem;

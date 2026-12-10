@@ -181,7 +181,7 @@ export const player = {
       if (!atk) { if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1; }
 
       // acceleration-based run with air control
-      const maxSpd = 3.7 * (1 + S.kit.stats.speed) * (this.chillT > 0 ? .6 : 1) * (this.mire > 0 && S.kit.ids.feet !== 'mire_treads' ? .55 : 1) * (this.gliding ? 1.25 : 1);   // bog water drags at you
+      const maxSpd = 3.7 * (1 + S.kit.stats.speed) * (this.chillT > 0 ? .6 : 1) * (this.atk && S.ATK.trait.castSlow && this.atk.t < this.atk.def.a1 ? S.ATK.trait.castSlow : 1) * (this.mire > 0 && S.kit.ids.feet !== 'mire_treads' ? .55 : 1) * (this.gliding ? 1.25 : 1);   // bog water drags at you
       const target = this.crouching ? 0 : (right ? maxSpd : 0) - (left ? maxSpd : 0);
       if (rooted) this.vx *= .8;
       else if (this.wallKick > 0) this.wallKick -= dt;          // just kicked off a wall: keep the push for a moment
@@ -212,7 +212,7 @@ export const player = {
       // attack timeline: wind-up → active → recovery (chainable)
       if (this.atk) {
         const a = this.atk, d = a.def;
-        a.t += dt * (1 + gearAttackSpeed());                          // attack speed from gear (and Frenzy)
+        a.t += dt * (1 + gearAttackSpeed() + (S.ATK.trait.mana ? (S.kit.stats.castSpeed || 0) / 100 : 0));   // casting speed speeds staff / wand casts                          // attack speed from gear (and Frenzy)
         if (d.shot) {                                                  // ranged / magic: loose the shot at the release time
           const fires = d.fires || [d.a0]; a.fired = a.fired || 0;
           while (a.fired < fires.length && a.t >= fires[a.fired]) { a.fired++; a.lunged = true; fireShots(this, d); }

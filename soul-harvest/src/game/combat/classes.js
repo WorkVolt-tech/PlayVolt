@@ -208,10 +208,11 @@ export function skillEntry(id) {
 }
 
 // mana / HP cost of a cast, and Inferno Heart's free 4th cast. Returns { ok, mult } (mult = damage multiplier)
+export const manaOf = sk => Math.max(1, Math.round(sk.mp * (1 - ((S.kit && S.kit.stats.manaCost) || 0) / 100)));   // mana cost reduction
 export function castPlan(sk) {
   if (hasSpec('inferno') && (fx.casts + 1) % 4 === 0) return { ok: true, mult: 1.5, pay() { fx.casts++; floatTxt(player.x, player.y - 64, 'INFERNO HEART', '#ff8a3a'); } };
-  if (player.mp >= sk.mp) return { ok: true, mult: 1, pay() { player.mp -= sk.mp; fx.casts++; } };
-  const hpCost = Math.round(sk.mp * 1.5);
+  if (player.mp >= manaOf(sk)) return { ok: true, mult: 1, pay() { player.mp -= manaOf(sk); fx.casts++; } };
+  const hpCost = Math.round(manaOf(sk) * 1.5);
   if (hasSpec('lich') && player.hp > hpCost + 1) return { ok: true, mult: 1, pay() { player.hp -= hpCost; fx.casts++; if (S.updateHP) S.updateHP(); floatTxt(player.x, player.y - 64, 'LICH PACT', '#9affc8'); } };
   return { ok: false };
 }

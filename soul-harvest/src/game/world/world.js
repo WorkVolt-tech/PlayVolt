@@ -517,6 +517,7 @@ export function respawn() {
 // ── inventory (Armory) ──
 const instById = uid => world.prog.inv.find(i => i.uid === uid);
 // add the equipped items' bonuses to a freshly resolved kit (called from keep.applyLoadout)
+const WEAPON_KEYS = ['crit', 'ls', 'as', 'dmgPct', 'gold', 'mp', 'critDmg', 'ec', 'stagger', 'apen', 'mpen', 'reload', 'mag', 'pierce', 'radius', 'manaCost', 'castSpeed'];
 export function applyKit(kit) { return applyPassiveSouls(applyTree(applyInstances(kit))); }
 // equipped passive souls → kit stats (strength = the soul's rank)
 function applyPassiveSouls(kit) {
@@ -552,13 +553,13 @@ export function refreshStats() {
 }
 export function applyInstances(kit) {
   const st = kit.stats;
-  Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, dmgPct: 0, gold: 0, mp: 0, elem: {}, specials: [], soulFx: {}, wsoul: null });
+  Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, elem: {}, specials: [], soulFx: {}, wsoul: null }); for (const k of WEAPON_KEYS) st[k] = 0;
   if (!world.prog || !world.prog.eq) return kit;
   for (const [slot, uid] of Object.entries(world.prog.eq)) {
     const inst = instById(uid); if (!inst || kit.ids[slot] !== inst.base) continue;              // the look and the item must agree
     const b = itemBonus(inst);
     for (const k in b.attr) st.attr[k] += b.attr[k];
-    for (const k of ['crit', 'ls', 'as', 'dmgPct', 'gold', 'mp']) st[k] += b[k];
+    for (const k of WEAPON_KEYS) st[k] = (st[k] || 0) + b[k];
     st.hp += b.hp; st.def += b.def; st.spell += b.spell; st.speed += b.ms / 100;
     for (const [t, v] of Object.entries(b.elem)) st.elem[t] = (st.elem[t] || 0) + v;
     st.specials.push(...b.specials);

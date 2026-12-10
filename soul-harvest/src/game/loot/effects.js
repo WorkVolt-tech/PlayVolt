@@ -39,7 +39,7 @@ export function onWeaponHit(e, dmg, crit) {
     let d = Math.round(v * intMul()); if (t === 'holy' && UNDEAD.has(e.type.label)) d = Math.round(d * 1.6);
     e.hit(d); floatTxt(e.wx + 10, e.y - 20, '+' + d, ELEMENTS[t].col);
     if (t === 'fire') e.burn = { t: 2000, d: Math.max(1, Math.round(v * .5)), k: 0 };
-    if (t === 'ice' && Math.random() < .08 && !e.isBoss) { e.frozen = 1500; floatTxt(e.wx, e.y - 52, 'FROZEN', '#9fe0ff'); }
+    if (t === 'ice' && Math.random() < .08 * ecMul() && !e.isBoss) { e.frozen = 1500; floatTxt(e.wx, e.y - 52, 'FROZEN', '#9fe0ff'); }
     if (t === 'poison') { const p = e.poison || { n: 0 }; e.poison = { t: 3000, n: Math.min(3, p.n + 1), d: Math.max(1, Math.round(v * .4)), k: 0 }; }
     if (t === 'dark') heal(Math.max(1, Math.round(d * .3)));
     if (t === 'lightning') {
@@ -57,7 +57,8 @@ export function onWeaponHit(e, dmg, crit) {
 // ── soul-infused marbles: procs. Damage is a share of the hit that triggered it, so it grows with weapon & attributes ──
 const SOUL_CAP = 5;                                   // stacking the same soul tops out at 5 power (e.g. one Radiant + one Clear)
 const sfx = () => { const o = {}; for (const [k, v] of Object.entries(ks().soulFx || {})) o[k] = Math.min(SOUL_CAP, v); return o; };
-const roll = (p, base, per) => p && Math.random() * 100 < base + per * p;
+const ecMul = () => 1 + (ks().ec || 0) / 100;                     // elemental effect chance
+const roll = (p, base, per) => p && Math.random() * 100 < (base + per * p) * ecMul();
 const near = (e, r, n) => game.enemies.filter(x => x !== e && !x.dead && !x.hidden && Math.hypot(x.wx - e.wx, x.y - e.y) < r).sort((a, b) => Math.hypot(a.wx - e.wx, a.y - e.y) - Math.hypot(b.wx - e.wx, b.y - e.y)).slice(0, n);
 const procHit = (x, d, col, label) => { if (x.dead) return; d = Math.max(1, Math.round(d)); x.hit(d); floatTxt(x.wx, x.y - 36, (label ? label + ' ' : '') + '-' + d, col); x.hitFlash = Math.max(x.hitFlash || 0, 90); };
 function soulProcs(e, dmg) {

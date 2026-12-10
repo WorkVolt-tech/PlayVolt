@@ -15,6 +15,8 @@ import { platforms } from '../world/level.js';
 //   Crossbow — slow, heavy bolts that fly flat and pierce up to 3 foes; the shot kicks you back a step.
 //   Staff    — a slow soul orb that bursts on impact, hurting everything around it; the finisher fires three.
 //   Wand     — fast little bolts that curve toward the nearest foe ahead.
+// Staff and wand attacks cost mana (staff 4 per orb, double on the finisher; wand 1 per spark). With too little
+// mana they still fire, but fizzle: 40% damage and no blast.
 // Guns carry a magazine: when it runs dry the knight reloads (and tops up on his own after a pause).
 //   Glock         — quick pistol shots, 12 rounds.          Revolver     — slow, heavy, piercing, +20% crit chance.
 //   Machine gun   — hold Attack: a stream of bullets, 40.   Assault rifle— accurate 3-round bursts.
@@ -65,7 +67,7 @@ export const RANGED = {
     up: { id: 'up', dur: 640, a0: 260, a1: 290, dmg: 30, aim: -1.15, blade: 20, shot: BOLT, kb: 6 },
   },
   staff: {
-    trait: { clashPow: .7 },
+    trait: { clashPow: .7, mana: 4, castSlow: .55 },              // heavy hits, big blasts — costs real mana and roots you a little while casting
     combo: [
       { id: 'o1', dur: 480, a0: 230, a1: 260, dmg: 22, aim: -.05, blade: 40, shot: ORB },
       { id: 'o2', dur: 480, a0: 230, a1: 260, dmg: 22, aim: .02, blade: 40, shot: ORB },
@@ -76,7 +78,7 @@ export const RANGED = {
     up: { id: 'up', dur: 500, a0: 230, a1: 260, dmg: 22, aim: -1.15, blade: 40, shot: ORB },
   },
   wand: {
-    trait: { clashPow: .7 },
+    trait: { clashPow: .7, mana: 1 },                             // cheap, fast, cast on the move
     combo: [
       { id: 'w1', dur: 200, a0: 70, a1: 95, dmg: 8, aim: 0, blade: 16, shot: SPARK },
       { id: 'w2', dur: 200, a0: 70, a1: 95, dmg: 8, aim: -.06, blade: 16, shot: SPARK },
@@ -98,7 +100,9 @@ export const GUNS = new Set(['glock', 'revolver', 'machinegun', 'rifle', 'bazook
 export const ammo = { type: null, left: 0, mag: 0, reloadT: 0, idleT: 0 };
 function syncAmmo() {
   const t = S.ATK && S.ATK.trait && S.ATK.trait.mag ? S.ATK.type : null;
-  if (ammo.type !== t) { ammo.type = t; ammo.mag = t ? S.ATK.trait.mag : 0; ammo.left = ammo.mag; ammo.reloadT = 0; }
+  const mag = t ? Math.max(1, Math.round(S.ATK.trait.mag * (1 + (S.kit.stats.mag || 0) / 100))) : 0;   // + magazine capacity
+  if (ammo.type !== t) { ammo.type = t; ammo.mag = mag; ammo.left = ammo.mag; ammo.reloadT = 0; }
+  else if (ammo.mag !== mag) { ammo.left = Math.min(mag, ammo.left + Math.max(0, mag - ammo.mag)); ammo.mag = mag; }
 }
 export function canFire() {
   syncAmmo();
@@ -107,7 +111,8 @@ export function canFire() {
   if (ammo.left <= 0) { startReload(); return false; }
   return true;
 }
-function startReload() { if (ammo.reloadT > 0 || ammo.left >= ammo.mag) return; ammo.reloadT = S.ATK.trait.reload; floatTxt(player.x, player.y - 48, 'RELOAD', '#c8d8e8'); }
+function startReload() { if (ammo.reloadT > 0 || ammo.left >= ammo.mag) return; ammo.reloadT = reloadTime(); floatTxt(player.x, player.y - 48, 'RELOAD', '#c8d8e8'); }
+export const reloadTime = () => Math.round(S.ATK.trait.reload / (1 + (S.kit.stats.reload || 0) / 100));   // reload speed bonus
 export const autoFire = () => !!(S.ATK && S.ATK.trait && S.ATK.trait.auto);
 
 // release the shot(s) of a ranged move from the tip of the weapon
@@ -115,12 +120,18 @@ export function fireShots(p, d) {
   const sh = d.shot, dir = p.dir, upY = (p.crouchAmt || 0) * 11.5 - LIFT, reach = ARM + d.blade * (sh.muzzle || (sh.kind === 'orb' ? 1 : .6));
   syncAmmo();
   if (ammo.type) { if (ammo.left <= 0) return; ammo.left--; ammo.idleT = 0; if (ammo.left <= 0) startReload(); }
+  const st = S.kit.stats; let weak = false;
+  if (S.ATK.trait.mana) {                                   // staff / wand: mana per cast
+    const cost = S.ATK.trait.mana * (d.heavy ? 2 : 1) * (1 - (st.manaCost || 0) / 100);
+    if (p.mp >= cost) { p.mp -= cost; if (S.updateMP) S.updateMP(); } else { weak = true; if (!p.fizzleT || p.fizzleT < Date.now()) { floatTxt(p.x, p.y - 48, 'NO MANA', '#6a8aff'); p.fizzleT = Date.now() + 1200; } }
+  }
   const n = sh.n || 1, col = (S.kit.gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? S.kit.gear.weapon.glow : sh.col;
   for (let i = 0; i < n; i++) {
     const aim = d.aim + (n > 1 ? (i - (n - 1) / 2) * sh.spread : 0) + (sh.jitter ? (Math.random() - .5) * 2 * sh.jitter : 0), c = Math.cos(aim), s = Math.sin(aim);
     const x = p.x + dir * (SHOULDER.x + c * reach), y = p.y + upY + SHOULDER.y + s * reach;
     const soul = soulShot(d);
-    wshots.push({ ...sh, col: soul ? soul.col : col, soul, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: d.dmg, kb: d.kb || (sh.kind === 'orb' ? 5 : 3), hit: new Set(), left: sh.pierce || 1, dir, trail: [] });
+    const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
+    wshots.push({ ...sh, aoe, r: weak ? sh.r * .6 : sh.r, col: soul ? soul.col : col, soul: weak ? null : soul, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.round(d.dmg * (weak ? .4 : 1)), kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
   addPart(p.x + dir * (SHOULDER.x + reach), p.y + upY + SHOULDER.y, col, sh.kind === 'arrow' ? 3 : 6, 3);

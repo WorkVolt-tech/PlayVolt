@@ -56,7 +56,7 @@ export const game = {
     this.aimUp = !!held.up;                   // hold Up to aim projectile skills upward
     if (sk.use(this, player.x, player.y, player.dir, k) === false) { notif('No enemies in sight'); return; }
     plan.pay(); updateMP(); player.castT = CAST_MS; player.castCol = sk.col; player.castId = sk.cls ? 'blood' : sk.id;
-    this.skillCD[i] = sk.cd;
+    this.skillCD[i] = Math.round(sk.cd / (1 + (S.kit.stats.castSpeed || 0) / 100));   // casting speed shortens cooldowns
     floatTxt(player.x, player.y - 55, sk.icon + ' ' + sk.name, sk.col);
     for (const el of document.querySelectorAll(`[data-sl="${i}"]`)) { el.classList.add('active'); setTimeout(() => el.classList.remove('active'), 280); }
   },
@@ -185,7 +185,8 @@ export const game = {
           if (roll.crit) floatTxt(e.wx, e.y - 46, 'CRIT!', '#fff0a0');
           onWeaponHit(e, dmg, roll.crit);                                 // elements, life steal, special effects
           if (back) floatTxt(e.wx, e.y - 46, 'BACKSTAB', '#ff88cc');
-          if (ab.pull && !e.isBoss) knock(e, -side, ab.kb * .7); else knock(e, side, ab.kb);
+          const kb = ab.kb * (1 + (S.kit.stats.stagger || 0) / 100);    // stagger power
+          if (ab.pull && !e.isBoss) knock(e, -side, kb * .7); else knock(e, side, kb);
           if (ab.stun && !e.isBoss) { e.stun = Math.max(e.stun, ab.stun); floatTxt(e.wx, e.y - 58, 'STUN', '#c89aff'); }        // whip: crowd control
           if (ab.launch && !e.isBoss && !e.type.armor && !e.type.flying) e.vy = -7.5;                                      // uppercut
           landed = true;
