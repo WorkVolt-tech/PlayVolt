@@ -1,4 +1,5 @@
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
+import { addFx } from '../combat/skills.js';
 import { SOUL, SOULS } from '../combat/souls.js';
 import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
@@ -179,10 +180,19 @@ export function updateWorld(dt) {
   if (ab) for (const b of world.breakables) {
     if (b.left <= 0 || ab.hit.has(b) || !rectsOverlap(ab.wx, ab.y, ab.w, ab.h, b.x + b.w / 2, b.y + b.h / 2, b.w + 6, b.h)) continue;
     ab.hit.add(b);
+    b.shakeT = 140;
     if (b.dash) { addPart(b.x + b.w / 2, player.y, '#8aa070', 4, 2); floatTxt(b.x + b.w / 2, player.y - 30, S.abilities.has('breaker') ? 'dash into it' : 'too solid', '#b8d090'); continue; }
-    b.left--;
+    b.left--; rubble(b, 5, player.y);
     addPart(b.x + b.w / 2, player.y, '#8a7a6a', 10, 4); floatTxt(b.x + b.w / 2, player.y - 30, b.left > 0 ? 'crack' : 'CRUMBLES', '#d8c8a8');
     if (b.left <= 0) breakWall(b);
+  }
+  for (const b of world.breakables) if (b.shakeT > 0) b.shakeT -= dt;
+  // spirit barriers: tell the player what opens them
+  if (world.hintT > 0) world.hintT -= dt;
+  if (!player.wraith && !(world.hintT > 0)) for (const p of platforms) {
+    if (!p.spirit || Math.abs(player.x - (p.wx + p.w / 2)) > p.w / 2 + player.w / 2 + 3 || player.y + player.h / 2 < p.y || player.y - player.h / 2 > p.y + p.h) continue;
+    notif(soulInv.ghost > 0 ? 'Spirit barrier — cast Wraith Form 👻 to pass through' : 'Spirit barrier — only a Wraith can pass. Ghosts carry the Wraith Form soul 👻');
+    world.hintT = 6000; break;
   }
   if ((player.dashing || player.bonk > 0) && S.abilities.has('breaker')) for (const b of world.breakables) {
     if (b.left <= 0 || !b.dash) continue;
@@ -230,7 +240,29 @@ export function updateWorld(dt) {
 function breakWall(b) {
   platforms.splice(platforms.indexOf(b.piece), 1); world.breakables = world.breakables.filter(x => x !== b);
   world.prog.broken.add(b.id); notif('A hidden passage opens…');
-  addPart(b.x + b.w / 2, b.y + b.h / 2, b.dash ? '#7a9a5a' : '#6a5a4a', 30, 6); save();
+  rubble(b, 0);                                                       // the whole wall comes apart in chunks
+  for (let i = 0; i < 18; i++) addPart(b.x + Math.random() * b.w, b.y + Math.random() * b.h, i % 2 ? '#5a5048' : '#8a8070', 1, 2.5);   // dust
+  shake.t = Math.max(shake.t, 8); save();
+}
+// stone chunks that fly off a wall, tumble, bounce on the floor and fade. n = 0: the whole wall; n > 0: a few chips at height y
+function rubble(b, n, y) {
+  const dir = Math.sign(b.x + b.w / 2 - player.x) || 1, floor = b.y + b.h, cols = b.dash ? ['#3a3a40', '#2a2a2e', '#4a4a52'] : ['#2e1c3a', '#3e2c48', '#4e3c56'];
+  const bits = [];
+  if (n) for (let i = 0; i < n; i++) bits.push({ x: b.x + (dir > 0 ? 2 : b.w - 2), y: y + (Math.random() - .5) * 20, s: 2 + Math.random() * 3 });
+  else for (let yy = b.y; yy < floor; yy += 10) for (let xx = b.x; xx < b.x + b.w; xx += 8) bits.push({ x: xx + 4, y: yy + 5, s: 4 + Math.random() * 5 });
+  for (const c of bits) Object.assign(c, { vx: (n ? -dir : dir) * (1 + Math.random() * (n ? 2 : 4.5)) + (Math.random() - .5) * 1.5, vy: -1 - Math.random() * (n ? 2.5 : 4.5), r: Math.random() * 3, vr: (Math.random() - .5) * .4, c: cols[(Math.random() * 3) | 0] });
+  const life = n ? 900 : 1700;
+  addFx({ t: 0,
+    update(dt) {
+      this.t += dt;
+      for (const c of bits) { c.vy += .35; c.x += c.vx; c.y += c.vy; c.r += c.vr; if (c.y > floor - c.s / 2) { c.y = floor - c.s / 2; c.vy *= -.3; c.vx *= .6; c.vr *= .5; } }
+      return this.t < life;
+    },
+    draw() {
+      ctx.save(); ctx.globalAlpha = Math.min(1, (life - this.t) / 400);
+      for (const c of bits) { const sx = worldToScreen(c.x); if (sx < -10 || sx > VW + 10) continue; ctx.save(); ctx.translate(sx, c.y); ctx.rotate(c.r); ctx.fillStyle = c.c; ctx.fillRect(-c.s / 2, -c.s / 2, c.s, c.s * .8); ctx.restore(); }
+      ctx.restore();
+    } });
 }
 function openChest(c) {
   c.open = true; world.prog.chests.add(c.id);
@@ -333,7 +365,7 @@ export function drawWorldBack() {
     else { ctx.fillStyle = '#5a3418'; ctx.fillRect(sx - 12, c.y - 17, 24, 5); glow(sx, c.y - 8, '#ffcc55', 12, .25 + Math.sin(now * .005) * .1); }
   }
   for (const b of world.breakables) {
-    const sx = worldToScreen(b.x); if (sx + b.w < 0 || sx > VW) continue;
+    const sx = worldToScreen(b.x) + (b.shakeT > 0 ? Math.sin(b.shakeT * .25) * 2 : 0); if (sx + b.w < 0 || sx > VW) continue;
     if (b.dash) {                                                   // rune-cracked stone: heavy, with a faint green seam
       ctx.fillStyle = '#2a2a2e'; ctx.fillRect(sx, b.y, b.w, b.h);
       ctx.fillStyle = '#3a3a40'; for (let y = b.y; y < b.y + b.h; y += 16) ctx.fillRect(sx + ((y / 16) % 2) * 6, y, b.w - 6, 7);
@@ -346,6 +378,13 @@ export function drawWorldBack() {
     ctx.strokeStyle = 'rgba(200,180,150,.35)'; ctx.lineWidth = 1; ctx.beginPath();
     for (let y = b.y + 12; y < b.y + b.h; y += 22) { ctx.moveTo(sx + 4, y); ctx.lineTo(sx + b.w / 2, y + 7); ctx.lineTo(sx + b.w - 5, y + 2); }
     ctx.stroke();
+    const dmg = (b.hp || 1) - b.left;                                 // each hit opens more cracks
+    if (dmg > 0) {
+      ctx.strokeStyle = 'rgba(255,230,190,.55)'; ctx.lineWidth = 1.2; ctx.beginPath();
+      for (let k = 0; k < dmg * 2; k++) { const cy = b.y + ((k * 37) % b.h), cx = sx + ((k * 13) % b.w); ctx.moveTo(cx, cy); ctx.lineTo(cx + ((k % 2) ? 6 : -5), cy + 9); ctx.lineTo(cx + ((k % 3) - 1) * 4, cy + 18); }
+      ctx.stroke();
+      if (dmg >= (b.hp || 1) - 1) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(sx + b.w / 2 - 3, b.y + b.h * .3, 6, b.h * .3); }   // about to give: a dark hole shows
+    }
   }
   for (const p of platforms) {
     if (!p.spirit) continue;
@@ -354,6 +393,7 @@ export function drawWorldBack() {
     const g = ctx.createLinearGradient(sx, 0, sx + p.w, 0); g.addColorStop(0, 'rgba(120,170,255,0)'); g.addColorStop(.5, 'rgba(170,210,255,.9)'); g.addColorStop(1, 'rgba(120,170,255,0)');
     ctx.fillStyle = g; ctx.fillRect(sx, p.y, p.w, p.h);
     ctx.fillStyle = '#e8f2ff'; for (let y = p.y + ((now * .05) % 30); y < p.y + p.h; y += 30) ctx.fillRect(sx + p.w / 2 - 1, y, 2, 8);
+    ctx.globalAlpha = player.wraith ? .3 : .85; ctx.font = '14px serif'; ctx.textAlign = 'center'; ctx.fillText('👻', sx + p.w / 2, Math.max(p.y + 20, Math.min(p.y + p.h - 10, player.y)));   // the seal's sigil, at your eye level
     ctx.restore();
   }
 }

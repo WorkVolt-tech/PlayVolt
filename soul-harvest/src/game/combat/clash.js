@@ -7,7 +7,8 @@ import { player } from '../entities/player.js';
 
 // ── blade lock (sword clash) ──────────────────────
 // When the knight's swing meets an enemy's sword swing, time freezes into a clash: mash Attack to push.
-// Win → the enemy is BROKEN (stunned ~1.8 s, takes +50% damage). Lose → knocked back, dazed and hurt.
+// First to drive the lock all the way to the other end wins: Win → the enemy is BROKEN (stunned ~1.8 s, takes +50% damage);
+// Lose → knocked back, dazed and hurt. If neither side breaks through in time, both are thrown apart. Dash to disengage.
 export const CLASH_PUSH = { skeleton: .17, blood_knight: .3, boss: .36 };     // how hard each enemy pushes back (bar / second)
 export function dizzy(x, y, t) {
   ctx.save(); ctx.fillStyle = '#ffdd55'; ctx.font = '9px serif'; ctx.textAlign = 'center';
@@ -20,24 +21,30 @@ export function tryClash(e) {
   if (!(e.state === 'active' || lateWindup) || e.hitDone) return false;
   // the blades themselves have to touch
   if (!player.atkBox.pts || !e.blade || !ptsMeet(player.atkBox.pts, e.blade, 9)) return false;
+  if (Math.sign(e.wx - player.x) !== player.dir) return false;   // only a foe in front of you can lock blades with you
   return startClash(e);
 }
 // the enemy's blade is about to land while the knight is mid-swing and facing it → blades meet instead
 export function swingsMeet(e) {
   const a = player.atk;
-  return !S.clash && e.clashCD <= 0 && a && a.def.id !== 'plunge' && a.t >= a.def.a0 * .4 && a.t <= a.def.a1 + 40 && player.dir === -e.dir;
+  return !S.clash && e.clashCD <= 0 && a && a.def.id !== 'plunge' && a.t >= a.def.a0 * .4 && a.t <= a.def.a1 + 40 && player.dir === -e.dir
+    && Math.sign(e.wx - player.x) === player.dir;                   // facing each other, not back to back
 }
 export function startClash(e) {
+  const side = Math.sign(e.wx - player.x) || player.dir;
+  player.dir = side; e.dir = -side;                                 // always face to face
   const kind = e.isBoss ? 'boss' : e.type.armor ? 'blood_knight' : 'skeleton';
   S.clash = { e, v: .5, t: 0, max: 3200, push: CLASH_PUSH[kind] * (e.phase2 ? 1.15 : 1), taps: 0, pop: 0,
-            x: (player.x + e.wx) / 2, y: player.y - 28, side: Math.sign(e.wx - player.x) || 1, cx: (player.x + e.wx) / 2, name: e.isBoss ? 'CRIMSON WARDEN' : e.type.armor ? 'BLOOD KNIGHT' : 'SKELETON', result: null, endT: 0 };
+            x: (player.x + e.wx) / 2, y: player.y - 28, side, cx: (player.x + e.wx) / 2, name: e.isBoss ? 'CRIMSON WARDEN' : e.type.armor ? 'BLOOD KNIGHT' : 'SKELETON', result: null, endT: 0 };
   player.atk = null; player.atkBox = null; player.vx = 0;
   flash('#ffffff', .5, 6); S.hitStop = 0;
   return true;
 }
 export function clashTap() {
   if (!S.clash || S.clash.result) return;
-  S.clash.v = Math.min(1, S.clash.v + .065 * (S.ATK.trait.clashPow || 1));   // the sword holds a lock best S.clash.taps++; S.clash.pop = 1;
+  S.clash.v = Math.min(1, S.clash.v + .065 * (S.ATK.trait.clashPow || 1));   // the sword holds a lock best
+  S.clash.taps++; S.clash.pop = 1;
+  if (S.clash.v >= 1) endClash('win');                                // reached their end: you overpowered them
   for (let i = 0; i < 3; i++) addPart(S.clash.cx, S.clash.y, Math.random() < .5 ? '#ffd27a' : '#ffffff', 1, 3);
 }
 export function updateClash(dt) {
@@ -46,25 +53,40 @@ export function updateClash(dt) {
     const side = c.side, shift = (c.v - .5) * 26;
     player.x += (c.x - side * 22 + side * shift - player.x) * .3;
     c.e.wx += (c.x + side * (c.e.w / 2 + 14) + side * shift - c.e.wx) * .3;
+    player.dir = side; c.e.dir = -side;
     player.animT++; c.e.animT++;
     c.cx = player.x + side * 26;                                   // where the blades actually meet
   }
   if (!c.result) {
     c.v -= c.push * dt / 1000 * (1 + c.t / 6000);                   // the enemy pushes harder the longer it lasts
     if (Math.random() < .25) addPart(c.cx + (Math.random() - .5) * 6, c.y, Math.random() < .5 ? '#ffaa33' : '#ffeeaa', 1, 2.5);
-    if (c.v >= 1 || c.v <= 0 || c.t >= c.max) endClash(c.v >= .5);
+    if (c.v >= 1) endClash('win'); else if (c.v <= 0) endClash('lose'); else if (c.t >= c.max) endClash('draw');
   } else if ((c.endT -= dt) <= 0) S.clash = null;
   for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.life--; if (p.life <= 0) particles.splice(i, 1); else { p.wx += p.vx; p.y += p.vy; p.vy += .08; } }
   for (let i = floatTexts.length - 1; i >= 0; i--) { floatTexts[i].y += floatTexts[i].vy; floatTexts[i].life--; if (floatTexts[i].life <= 0) floatTexts.splice(i, 1); }
   if (S.flashAlpha > 0) S.flashAlpha -= .03;
 }
-export function endClash(won) {
-  const c = S.clash, e = c.e, side = Math.sign(e.wx - player.x) || 1;
-  c.result = won ? 'win' : 'lose'; c.endT = 450;
+// Dash during a lock: slip out of it backwards (no winner, no damage)
+export function clashDodge() {
+  const c = S.clash; if (!c || c.result) return;
+  endClash('escape');
+}
+export function endClash(result) {
+  const c = S.clash, e = c.e, side = c.side;
+  c.result = result; c.endT = result === 'escape' ? 220 : 450;
   e.clashCD = 2500; e.state = 'chase'; e.atk = null; e.cool = Math.max(e.cool, 600);
+  if (result === 'escape') {                                          // dash out backwards, still facing the foe
+    Object.assign(player, { dashing: true, dashDir: -side, dashT: 150, dodgeT: 300, dodged: false, dashCD: 450, atk: null, atkBox: null });
+    e.vx = side * 2; floatTxt(player.x, player.y - 44, 'DISENGAGE', '#9fd4ff'); addPart(c.cx, c.y, '#9fd4ff', 8, 4);
+    return;
+  }
   shake.t = Math.max(shake.t, 10); S.hitStop = 90;
-  for (let i = 0; i < 4; i++) addPart(c.x, c.y, '#ffffff', 6, 9);
-  if (won) {
+  for (let i = 0; i < 4; i++) addPart(c.cx, c.y, '#ffffff', 6, 9);
+  if (result === 'draw') {                                            // nobody broke through: both thrown apart
+    player.vx = -side * 5; e.vx = side * 5; floatTxt(c.cx, c.y - 26, 'STALEMATE', '#d8d0c0');
+    return;
+  }
+  if (result === 'win') {
     e.broken = e.isBoss ? 1400 : 1800; e.vx = side * (e.isBoss ? 4 : 7); e.hitFlash = 200;
     floatTxt(e.wx, e.y - e.h / 2 - 20, 'BROKEN!', '#ffdd55'); flash('#ffffff', .35);
     player.vx = -side * 2.5;
@@ -76,7 +98,7 @@ export function endClash(won) {
 }
 export function drawClash() {
   const c = S.clash; if (!c) return;
-  const sx = worldToScreen(c.cx), cy = c.y - cam.y, fade = c.result ? c.endT / 450 : 1;
+  const sx = worldToScreen(c.cx), cy = c.y - cam.y, fade = c.result ? Math.max(0, c.endT / 450) : 1;
   ctx.save();
   // vignette: the fighters stay fully visible in a clear circle, the rest of the screen dims
   const vg = ctx.createRadialGradient(sx, cy + 10, 70, sx, cy + 10, 330);
@@ -106,6 +128,8 @@ export function drawClash() {
     const key = window.matchMedia && matchMedia('(pointer:coarse)').matches ? 'B' : primaryLabel(S.binds, 'attack');
     ctx.textAlign = 'center'; ctx.font = 'bold ' + (16 + c.pop * 5) + 'px "Cinzel",serif'; ctx.fillStyle = Math.floor(c.t / 150) % 2 ? '#ffffff' : '#ffdd66';
     ctx.shadowColor = '#000'; ctx.shadowBlur = 6; ctx.fillText('CLASH!  MASH ' + key + '!', VW / 2, by + 40);
+    const dk = window.matchMedia && matchMedia('(pointer:coarse)').matches ? 'X' : primaryLabel(S.binds, 'dash');
+    ctx.font = '10px "Cinzel",serif'; ctx.fillStyle = 'rgba(200,225,255,.8)'; ctx.shadowBlur = 4; ctx.fillText('Push to their end to win  ·  ' + dk + ' to disengage', VW / 2, by + 60);
   }
   ctx.restore();
 }

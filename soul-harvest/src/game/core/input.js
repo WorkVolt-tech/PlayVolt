@@ -1,5 +1,5 @@
 // Rebindable keyboard/touch input: actions, held/tapped state, focus handling.
-import { clashTap } from '../combat/clash.js';
+import { clashDodge, clashTap } from '../combat/clash.js';
 import { codeMap } from '../controls.js';
 import { S } from './state.js';
 import { player } from '../entities/player.js';
@@ -11,7 +11,11 @@ export const held = {}, taps = {};
 export function press(action) {
   if (action === 'armory') { if (S.onArmoryKey) S.onArmoryKey(); return; }
   if (S.armoryOpen) return;
-  if (S.clash && !S.clash.result) { if (action === 'attack' && !held.attack) clashTap(); held[action] = true; return; }
+  if (S.clash && !S.clash.result) {
+    if (action === 'attack' && !held.attack) clashTap();
+    else if (action === 'dash' && !held.dash) clashDodge();          // dash cancels the lock
+    held[action] = true; return;
+  }
   if (!held[action]) taps[action] = true;
   held[action] = true;
   if (action === 'restart' && player.dead) S.restart();
