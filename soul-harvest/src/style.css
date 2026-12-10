@@ -206,3 +206,9 @@
     .mid { position:fixed; top:8px; right:10px; }
     #titlebar { display:none; }
   }
+
+  /* Armory: male / female choice */
+  .body-pick { display:flex; gap:8px; margin:2px 0 10px; }
+  .body-btn { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; padding:9px 6px; font-family:'Cinzel',serif; font-size:12px; letter-spacing:.1em; color:#c8b0d8; background:#0e000c; border:1px solid #3a1a3a; border-radius:5px; cursor:pointer; }
+  .body-btn .body-sym { font-size:18px; line-height:1; }
+  .body-btn.on { color:#e8c870; border-color:#c8a040; background:#2a0c2a; box-shadow:0 0 12px rgba(232,200,112,.35); }

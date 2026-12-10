@@ -64,13 +64,13 @@ function GearTab({ loadout, onChange }) {
           </div>
           <div className="armory-right">
             <h3>Appearance</h3>
-            <div className="arm-row">
-              <span className="arm-label">Body</span>
-              <div className="chips">
-                {BODIES.map(b => (
-                  <button key={b.id} className={'chip' + ((loadout.look.body || 'male') === b.id ? ' on' : '')} onClick={() => setLook('body', b.id)}>{b.name}</button>
-                ))}
-              </div>
+            <div className="body-pick" role="radiogroup" aria-label="Body">
+              {BODIES.map(b => (
+                <button key={b.id} role="radio" aria-checked={(loadout.look.body || 'male') === b.id}
+                  className={'body-btn' + ((loadout.look.body || 'male') === b.id ? ' on' : '')} onClick={() => setLook('body', b.id)}>
+                  <span className="body-sym">{b.id === 'female' ? '♀' : '♂'}</span>{b.name}
+                </button>
+              ))}
             </div>
             <Swatches label="Skin" colors={SKIN_TONES} value={loadout.look.skin} onPick={v => setLook('skin', v)} />
             <div className="arm-row">

@@ -191,13 +191,13 @@ let FEMALE = false;
 function torsoPath(ctx) {
   ctx.beginPath();
   if (FEMALE) {
-    ctx.moveTo(-4.6, -14); ctx.lineTo(3.4, -14);
-    ctx.quadraticCurveTo(5, -12.6, 5.4, -10);                   // collar into the chest
-    ctx.quadraticCurveTo(7, -6.4, 4.6, -4);                     // bust
-    ctx.quadraticCurveTo(3.4, -1.8, 3.6, 1.6);                  // waist
-    ctx.quadraticCurveTo(5.4, 5, 5.2, 10);                      // hip
-    ctx.lineTo(-5.4, 10); ctx.quadraticCurveTo(-5.8, 5, -4.2, 1.6);
-    ctx.quadraticCurveTo(-3.6, -3, -4.8, -8); ctx.quadraticCurveTo(-5.2, -12, -4.6, -14);
+    ctx.moveTo(-4.4, -14); ctx.lineTo(3.2, -14);
+    ctx.quadraticCurveTo(4.8, -12.8, 5.4, -10.4);               // collar into the chest
+    ctx.quadraticCurveTo(8.2, -7, 5.2, -3.6);                   // bust
+    ctx.quadraticCurveTo(2.8, -1.6, 3.1, 1.8);                  // narrow waist
+    ctx.quadraticCurveTo(6.6, 5, 6.3, 10);                      // full hip
+    ctx.lineTo(-6.4, 10); ctx.quadraticCurveTo(-6.8, 5, -3.8, 1.8);
+    ctx.quadraticCurveTo(-3.2, -3, -4.6, -8); ctx.quadraticCurveTo(-5, -12, -4.4, -14);
   } else {
     ctx.moveTo(-5.2, -14.2); ctx.lineTo(4.4, -14.2);
     ctx.quadraticCurveTo(6.8, -10, 5.6, -3.5);                  // chest
@@ -258,6 +258,13 @@ function torso(ctx, chest, breath) {
   ctx.fillStyle = k === 'robe' ? shade(chest.trim, .7) : '#c8a040'; ctx.fillRect(2.6, 5.9, 1.8, 2.4);   // buckle
   if (k === 'robe') { ctx.fillStyle = chest.trim; ctx.beginPath(); ctx.moveTo(-3.6, 8); ctx.lineTo(-4.8, 13); ctx.lineTo(-3, 13); ctx.closePath(); ctx.fill(); }   // sash tail
   pauldron(ctx, chest, FEMALE ? -2.6 : -3, -12.6, FEMALE ? .7 : .8);                                                 // far shoulder
+  if (FEMALE && chest.kind !== 'robe') {                    // A-line hem flaring over the hips
+    const top = chest.kind === 'plate' ? chest.light : chest.body;
+    ctx.fillStyle = shade(top, .9); ctx.beginPath(); ctx.moveTo(-5.6, 8); ctx.lineTo(5.6, 8); ctx.lineTo(8.6, 15.5); ctx.lineTo(-8.8, 15.5); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = chest.trim; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(-8.8, 15.2); ctx.lineTo(8.6, 15.2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = .5;
+    for (const x of [-3, 0, 3]) { ctx.beginPath(); ctx.moveTo(x * .9, 8.4); ctx.lineTo(x * 1.5, 15); ctx.stroke(); }   // pleats
+  }
 }
 
 // Shoulder protection by armour type: layered plate lames, mail-with-leather cap, leather pad, cloth.
@@ -292,6 +299,7 @@ function face(ctx, look, t, headY, brim) {
   if (blink) { ctx.fillRect(2.2, -20.9, 1.3, .45); ctx.fillRect(4.6, -20.9, 1.5, .45); }
   else { ctx.fillRect(2.2, -21.6, 1.3, 1.4); ctx.fillRect(4.6, -21.6, 1.5, 1.5); }
   ctx.restore();
+  if (FEMALE) { ctx.fillStyle = '#b8485a'; ctx.fillRect(4.6, -17.4, 1.9, .9); }          // lips
   if (FEMALE && !blink) {                                     // lashes flick out at the outer corners
     ctx.strokeStyle = 'rgba(20,12,10,.85)'; ctx.lineWidth = .5; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(6.1, -21.7); ctx.lineTo(7.1, -22.6); ctx.moveTo(2.2, -21.7); ctx.lineTo(1.5, -22.5); ctx.stroke();
