@@ -172,7 +172,11 @@ export class Enemy {
       if (a.box && !this.hitDone) {
         // sword swings hit only where the traced blade passes; other attacks (charges, slams, bites) use their body box
         let hit;
-        if (a.swing && this.type.blade) { const pb = playerBox(); hit = this.blade && ptsHitRect(this.blade, pb.x, pb.y, pb.w, pb.h, 2); }
+        if (a.swing && this.type.blade) {
+          const pb = playerBox(); hit = this.blade && ptsHitRect(this.blade, pb.x, pb.y, pb.w, pb.h, 2);
+          // point blank: hugging a big swinger, the weapon's arc can pass around you — the haft and hands still connect
+          if (!hit && this.stateT > a.active * .25) hit = boxHitsPlayer({ x: this.wx + this.dir * (this.w / 2 + 8), y: this.y, w: 20 + this.w * .3, h: this.h * .8 });
+        }
         else { const b = a.box(this); hit = b && boxHitsPlayer(b); }
         if (hit) {
           if (a.swing && swingsMeet(this)) { startClash(this); return; }

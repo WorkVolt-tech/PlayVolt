@@ -207,12 +207,12 @@ for (const t of Object.values(ET)) if (t.fx) { const fx = t.fx; for (const a of 
 // Below half health it gets faster, fires more bolts and calls bats.
 export const BOSS_TYPE = {
   hp: 900, speed: 1.2, xp: 80, w: 44, h: 60, isBoss: true, soul: SOULS[8], armor: true, rest: 900,
-  blade: { px: 14, py: -14, arm: 14, len: 56, r0: 26, hook: 30, rest: 1.45, raise: -2.6, follow: 1.6 },   // scythe
+  blade: { px: 14, py: -14, arm: 14, len: 56, r0: 12, hook: 30, rest: 1.45, raise: -2.6, follow: 1.6 },   // scythe
   attacks: {
     reap: { swing: true, heavy: true, windup: 650, active: 200, recover: 650, dmg: 24, box: e => e.strikeBox(92, 64, -6),
             onStart: e => { e.vx = e.dir * 4; } },
     leap: { heavy: true, windup: 550, active: 2000, recover: 800, dmg: 26, untilLand: true, shake: true,
-            onStart: e => { const dx = player.x - e.wx; e.vy = -12; e.vx = Math.max(-9, Math.min(9, dx / 26)); },
+            onStart: e => { const dx = player.x - e.wx; e.vy = -12; e.vx = Math.max(-9, Math.min(9, dx / 22)); },   // air drag included: lands where you stood
             move: e => { e.vx *= .995; },
             box: e => (e.vy > 0 ? { x: e.wx, y: e.y + 10, w: 44, h: 50 } : null),
             onLand: e => { if (e.state === 'active') { shockwave(e, 130, 18, '#ff3355'); e.state = 'recover'; e.stateT = 0; } } },

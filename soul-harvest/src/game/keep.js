@@ -6,6 +6,7 @@ import { codeMap, loadBinds } from './controls.js';
 import { held, press, release, setBinds } from './core/input.js';
 import { GROUND, S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setCtx, setVW, soulInv, soulOrbs } from './core/state.js';
 import { updateCam } from './core/util.js';
+import { BOSSES } from './entities/bosses.js';
 import { Enemy } from './entities/enemy.js';
 import { BOSS_TYPE, ET } from './entities/enemyTypes.js';
 import { buildMoves } from './entities/movesets.js';
@@ -114,5 +115,5 @@ export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI }) {
   restart();
   return { setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
     world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo },
-    debug: { game, player, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, world, loadMap, platforms, get clash() { return S.clash; } } };
+    debug: { game, player, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, world, loadMap, platforms, get clash() { return S.clash; } } };
 }

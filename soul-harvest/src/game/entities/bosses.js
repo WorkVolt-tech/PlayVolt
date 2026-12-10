@@ -206,8 +206,8 @@ const thornwing = {
   attacks: {
     swoop: { heavy: true, windup: 650, active: 1100, recover: 600, dmg: 20,
       windupMove: (e, p) => { e.vy = -2.2; e.vx = -e.dir * 1.2; },
-      onStart: e => { e.sw = { x0: e.wx, y0: e.y, dir: e.dir, depth: Math.max(80, Math.min(260, player.y - e.y + 10)) }; },
-      move: (e, p) => { const s = e.sw; e.vx = 0; e.vy = 0; e.wx = s.x0 + s.dir * 560 * p; e.y = s.y0 + Math.sin(p * Math.PI) * s.depth; if (e.animT % 2 === 0) addPart(e.wx, e.y, '#6a8a2a', 1, 2); },
+      onStart: e => { e.sw = { x0: e.wx, y0: e.y, dir: e.dir, len: Math.max(260, Math.min(760, 2 * Math.abs(player.x - e.wx))), depth: Math.max(80, Math.min(300, player.y - e.y + 4)) }; },
+      move: (e, p) => { const s = e.sw; e.vx = 0; e.vy = 0; e.wx = s.x0 + s.dir * s.len * p; e.y = s.y0 + Math.sin(p * Math.PI) * s.depth; if (e.animT % 2 === 0) addPart(e.wx, e.y, '#6a8a2a', 1, 2); },
       box: e => ({ x: e.wx, y: e.y, w: 70 * e.size, h: 34 * e.size }) },
     volley: { windup: 700, active: 400, recover: 650, dmg: 0, track: true,
       onStart: e => { const n = e.phase2 ? 9 : 6, base = Math.atan2(player.y - e.y, player.x - e.wx);
@@ -360,7 +360,7 @@ const bogmother = {
 // ═════════════════════════════════════════════════
 const clockwork = {
   hp: 1500, xp: 120, w: 46, h: 72, speed: 1, isBoss: true, armor: true, rest: 800, soul: SOULS[5], label: 'Clockwork Knight',
-  blade: { px: 12, py: -8, arm: 12, len: 58, rest: .15, raise: -.5, follow: .05 },
+  blade: { px: 12, py: -8, arm: 12, len: 58, rest: .25, raise: -.35, follow: .45 },   // jab angles down at a knight half its height
   attacks: {
     charge: { heavy: true, windup: 750, active: 950, recover: 1400, dmg: 24, pose: 'charge',
       windupMove: e => { e.vx = -e.dir * .6; if (e.animT % 2 === 0) addPart(e.wx - e.dir * 20, e.y - 20, '#e8e0d0', 1, 2); },
@@ -397,7 +397,7 @@ const clockwork = {
     ctx.fillStyle = '#d8a84a'; ctx.beginPath(); ctx.moveTo(-6, -44); ctx.lineTo(0, -54); ctx.lineTo(6, -44); ctx.fill();   // crest
     let ang = .15 + Math.sin(e.animT * .05) * .04;                                                 // lance
     if (pose === 'charge') ang = st === 'windup' ? lerp(.15, .05, e.prog) : .05;
-    else if (pose === 'thrust') ang = swingAngle(e, .15, -.5, .05);
+    else if (pose === 'thrust') ang = swingAngle(e, .25, -.35, .45);
     else if (pose === 'throw') ang = st === 'windup' ? lerp(.15, -1.8, e.prog) : -.3;
     const reach = pose === 'thrust' && st === 'active' ? 14 : 0, hx = 12 + Math.cos(ang) * (12 + reach), hy = -8 + Math.sin(ang) * (12 + reach);
     ctx.strokeStyle = '#6a4a1e'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(12, -8); ctx.lineTo(hx, hy); ctx.stroke();
@@ -516,10 +516,11 @@ const devourer = {
   hp: 3600, xp: 250, w: 110, h: 100, flying: true, isBoss: true, armor: true, rest: 750, soul: SOULS[8], label: 'Soul Devourer',
   attacks: {
     devour: { heavy: true, windup: 700, active: 1700, recover: 900, dmg: 34, pose: 'mouth',
-      move: e => { e.vx = 0; e.vy = 0; const dx = e.wx - player.x;
+      windupMove: e => { e.vx *= .85; hoverTo(e, e.wx, player.y - 14 * e.size, .5, 3.5); },     // sinks until its maw is level with you
+      move: e => { e.vx = 0; e.vy = (player.y - 14 * e.size - e.y) * .1; const dx = e.wx - player.x;
         if (Math.abs(dx) < 520 && !player.dashing) player.vx += Math.sign(dx) * .55;
         if (e.animT % 2 === 0) addPart(player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 40, '#b05aff', 1, 3); },
-      box: e => ({ x: e.wx + e.dir * 34, y: e.y + 10, w: 60, h: 60 }) },
+      box: e => ({ x: e.wx + e.dir * 38 * e.size, y: e.y + 14 * e.size, w: 70 * e.size, h: 54 * e.size }) },
     tentacles: { windup: 600, active: 200, recover: 700, dmg: 0, pose: 'eye',
       onStart: e => { const xs = e.phase2 ? [-240, -160, -80, 0, 80, 160, 240] : [-150, 0, 150, 300 * (Math.random() < .5 ? -1 : 1)];
         xs.forEach((dx, i) => groundHazard(player.x + dx, 'tentacle', 150, { warn: 700 + (e.phase2 ? Math.abs(dx) * 1.6 : i * 90), active: 420, dmg: 22, w: 32 })); } },
