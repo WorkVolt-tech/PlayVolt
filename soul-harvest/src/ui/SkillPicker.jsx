@@ -23,7 +23,7 @@ export default function SkillPicker({ host, slot, onClose }) {
   return createPortal(
     <div className="skill-strip" role="dialog" aria-label={'Choose skill for slot ' + (slot + 1)}>
       <div className="strip-head">
-        <span>Skill {slot + 1} — tap a skill to equip</span>
+        <span>Slot {slot + 1}</span>
         <button className="strip-x" onClick={onClose} aria-label="Close">✕</button>
       </div>
       {owned.length === 0
@@ -34,13 +34,12 @@ export default function SkillPicker({ host, slot, onClose }) {
               {owned.map(s => {
                 const inThis = data.equip[slot] === s.id, inOther = data.equip[1 - slot] === s.id;
                 return (
-                  <button key={s.id} className={'strip-card' + (inThis ? ' on' : '')} style={{ borderColor: s.col }} onClick={() => pick(s.id)}>
+                  <button key={s.id} className={'strip-card' + (inThis ? ' on' : '')} style={{ borderColor: s.col }} onClick={() => pick(s.id)}
+                    title={`${s.name} — ${s.desc} (${s.mp} MP, ${(s.cd / 1000).toFixed(1)} s)`}>
                     <span className="sc-icon">{s.icon}</span>
                     <span className="sc-name">{s.name}</span>
-                    <span className="sc-stats"><b>{s.mp}</b> MP · <b>{(s.cd / 1000).toFixed(1)}s</b></span>
-                    <span className="sc-rank">{'◆'.repeat(s.rank)} R{s.rank}{s.rank > 1 ? ' · +' + (s.rank - 1) * 20 + '% dmg' : ''}</span>
-                    <span className="sc-desc">{s.desc}</span>
-                    {(inThis || inOther) && <span className="sc-tag">{inThis ? 'equipped' : 'in slot ' + (2 - slot)}</span>}
+                    <span className="sc-stats">{s.mp} MP · {(s.cd / 1000).toFixed(1)}s <i>{'◆'.repeat(s.rank)}</i></span>
+                    {(inThis || inOther) && <span className="sc-tag">{inThis ? '✓' : (2 - slot)}</span>}
                   </button>
                 );
               })}
