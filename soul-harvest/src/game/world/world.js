@@ -13,7 +13,7 @@ import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
 import { game } from '../game.js';
 import { item } from '../gear.js';
 import { onKill } from '../loot/effects.js';
-import { AFFIXES, ELEMENTS, EMPTY_BASES, GEMS, RARITY, SOUL_FX, WORLD_BASES, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemName, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
+import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemName, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
 import { WSOUL_COL, wsoulCost } from '../loot/soulweapon.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
 import { level, platforms } from './level.js';
@@ -553,7 +553,7 @@ export function refreshStats() {
 }
 export function applyInstances(kit) {
   const st = kit.stats;
-  Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, elem: {}, specials: [], soulFx: {}, wsoul: null }); for (const k of WEAPON_KEYS) st[k] = 0;
+  Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, elem: {}, specials: [], soulFx: {}, wsoul: null, ammo: null }); for (const k of WEAPON_KEYS) st[k] = 0;
   if (!world.prog || !world.prog.eq) return kit;
   for (const [slot, uid] of Object.entries(world.prog.eq)) {
     const inst = instById(uid); if (!inst || kit.ids[slot] !== inst.base) continue;              // the look and the item must agree
@@ -564,6 +564,7 @@ export function applyInstances(kit) {
     for (const [t, v] of Object.entries(b.elem)) st.elem[t] = (st.elem[t] || 0) + v;
     st.specials.push(...b.specials);
     for (const [k, v] of Object.entries(b.soulFx)) st.soulFx[k] = (st.soulFx[k] || 0) + v;
+    if (slot === 'weapon' && inst.ammo) st.ammo = inst.ammo;
     if (slot === 'weapon' && inst.soul && SOUL[inst.soul]) {                     // soul-infused weapon: glows in the soul's colour
       st.wsoul = { id: inst.soul, rank: Math.max(1, rankOf(inst.soul)) };
       const col = WSOUL_COL[inst.soul]; kit.gear = { ...kit.gear, weapon: { ...kit.gear.weapon, glow: col, trail: [col, '#ffffff'] } };
@@ -574,7 +575,7 @@ export function applyInstances(kit) {
 export function inventory() {
   const p = world.prog, gemCount = {};
   for (const g of p.gems) { const k = g.t + ':' + g.tier + ':' + (g.soul || ''); gemCount[k] = (gemCount[k] || 0) + 1; }
-  return { items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, card: itemCard(i), equipped: p.eq[i.slot] === i.uid, scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
+  return { items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, card: itemCard(i), family: i.slot === 'weapon' ? FAMILY[baseItem('weapon', i.base).type] : null, equipped: p.eq[i.slot] === i.uid, scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
     gems: Object.entries(gemCount).map(([k, n]) => { const [t, tier, soul] = k.split(':'); const g = { t, tier: +tier, soul: soul || null };
       return { ...g, n, name: gemName(g), col: GEMS[t].col, dk: GEMS[t].dk, scol: soul ? SOUL_FX[soul].col : null, what: GEMS[t].fmt(GEMS[t].vals[tier]) + (soul ? ' · ' + SOUL_FX[soul].desc(+tier + 1) : ''), cost: soul ? null : infuseCost(+tier) }; }),
     souls: player.souls, infusable: SOULS.filter(s => soulInv[s.id] > 0).map(s => ({ id: s.id, icon: s.icon, col: s.col, name: SOUL_FX[s.id].of })),
@@ -602,6 +603,15 @@ export function infuseWeapon(uid, soul) {
   if (world.prog.dust < c.dust) return `Needs ${c.dust} soul dust`;
   player.souls -= c.souls; world.prog.dust -= c.dust; updateSouls(); inst.soul = soul;
   notif(`✦ ${SOUL[soul].icon} ${itemName(inst)} now holds a ${SOUL[soul].name} soul`); flash(WSOUL_COL[soul], .3);
+  if (world.prog.eq.weapon === uid) refreshStats(); save(); return '';
+}
+// load special ammunition into a firearm (bows / crossbows included)
+export function loadAmmo(uid, kind) {
+  const inst = instById(uid); if (!inst || inst.slot !== 'weapon' || FAMILY[(baseItem('weapon', inst.base) || {}).type] !== 'firearm') return 'Only firearms';
+  if (kind && !AMMO[kind]) return 'Unknown ammo';
+  if (inst.ammo === kind) return '';
+  if (kind) { const why = pay(ammoCost); if (why) return why; }
+  inst.ammo = kind || null; notif(kind ? `✦ ${itemName(inst)}: ${AMMO[kind].name} rounds loaded` : `${itemName(inst)}: standard rounds`);
   if (world.prog.eq.weapon === uid) refreshStats(); save(); return '';
 }
 // infuse a plain marble with a soul you have collected: costs souls (the 🔮 counter) and soul dust

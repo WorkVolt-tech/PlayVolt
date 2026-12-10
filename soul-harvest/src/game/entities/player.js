@@ -3,7 +3,7 @@ import { damageTaken, poise } from '../combat/attrs.js';
 import { bbox, sweep } from '../combat/blade.js';
 import { dizzy } from '../combat/clash.js';
 import { cheatDeath, wardAbsorb } from '../combat/classes.js';
-import { autoFire, canFire, fireShots } from '../combat/ranged.js';
+import { autoFire, canFire, fireShots, reloadPose } from '../combat/ranged.js';
 import { held, taps } from '../core/input.js';
 import { GROUND, MAP_H, S, WORLD_W, ctx, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, updateCam, worldToScreen } from '../core/util.js';
@@ -404,6 +404,7 @@ export const player = {
     if (S.clash && !S.clash.result) return -.55 + Math.sin(this.animT * .9) * .04;     // blade raised, pressing into the lock
     if (this.hang) return -1.3;                                   // both hands up on the ledge
     const a = this.atk;
+    const rp = !a && reloadPose(); if (rp !== null && rp !== false) return rp;            // gun reload animation
     if (a && a.def.shot) return a.def.aim;                        // ranged: point the weapon where the shot goes
     if (a) return a.def.off ? 1.15 : this.moveAngle(a.def, a.t);
     if (this.dashing) return 2.75;

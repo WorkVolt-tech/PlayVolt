@@ -79,7 +79,7 @@ export class Enemy {
   // ── helpers used by the AI scripts
   toPlayer() { const dx = player.x - this.wx, dy = player.y - this.y; return { dx, dy, dist: Math.abs(dx), d2: Math.hypot(dx, dy) }; }
   face() { const dx = player.x - this.wx; if (Math.abs(dx) > 4) this.dir = dx > 0 ? 1 : -1; }
-  walk(speed) { this.vx = this.dir * speed; }
+  walk(speed) { this.vx = this.dir * speed * (this.slowT > 0 ? .55 : 1); }   // cryogenic rounds slow
   // stroll back and forth across the platform, turning at edges and walls
   patrol() {
     if (!this.patrolDir) this.patrolDir = Math.random() < .5 ? -1 : 1;
@@ -106,6 +106,7 @@ export class Enemy {
     if (this.hitFlash > 0) this.hitFlash -= dt;
     if (this.ring && (this.ring.life -= dt) <= 0) this.ring = null;
     if (this.rise > 0) { this.rise -= dt; return; }                      // summoned minions climb out of the ground
+    if (this.slowT > 0) this.slowT -= dt;
     if (this.frozen > 0) { this.frozen -= dt; return; }
     if (this.cool > 0) this.cool -= dt;
     if (this.jumpCD > 0) this.jumpCD -= dt;

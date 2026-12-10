@@ -51,6 +51,15 @@ export const FAMILY = { sword: 'melee', greatsword: 'melee', scythe: 'melee', da
   bow: 'firearm', crossbow: 'firearm', glock: 'firearm', revolver: 'firearm', machinegun: 'firearm', rifle: 'firearm', bazooka: 'firearm', staff: 'magic', wand: 'magic' };
 export const GUN_TYPES = new Set(['glock', 'revolver', 'machinegun', 'rifle', 'bazooka']);
 export const FAMILY_NAME = { melee: 'Melee', firearm: 'Firearms', magic: 'Magic' };
+// special ammunition for firearms (bows and crossbows too) — ammo itself is unlimited; you choose what it is
+export const AMMO = {
+  incendiary: { name: 'Incendiary', col: '#ff7a2a', desc: 'burns enemies' },
+  cryo: { name: 'Cryogenic', col: '#9fe8ff', desc: 'slows enemies; 15% chance to freeze' },
+  venom: { name: 'Venom', col: '#8ae03a', desc: 'poisons enemies (stacks)' },
+  spectral: { name: 'Spectral', col: '#c8a0ff', desc: 'deals extra soul damage (grows with soul power)' },
+  vampiric: { name: 'Vampiric', col: '#ff3a5a', desc: 'heals you for 4% of the damage' },
+};
+export const ammoCost = { dust: 8, gold: 60 };
 // can this bonus roll on this item?
 export function affixFits(k, slot, base) {
   const a = AFFIXES[k], isW = slot === 'weapon';
@@ -215,6 +224,7 @@ export function itemCard(inst) {
   for (const a of inst.affixes) lines.push({ t: AFFIXES[a.k].fmt(a.v), c: '#8ab8ff' });
   if (inst.elem) lines.push({ t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage — ${ELEMENTS[inst.elem.t].what}`, c: ELEMENTS[inst.elem.t].col });
   if (inst.special) lines.push({ t: `${SPECIALS[inst.special].name}: ${SPECIALS[inst.special].desc}`, c: r.col });
+  if (inst.ammo && AMMO[inst.ammo]) lines.push({ t: `Loaded: ${AMMO[inst.ammo].name} rounds — ${AMMO[inst.ammo].desc}`, c: AMMO[inst.ammo].col });
   if (inst.soul && inst.slot === 'weapon') { const b = baseItem('weapon', inst.base); lines.push({ t: wsoulDesc(b.type, inst.soul), c: WSOUL_COL[inst.soul] }); }
   for (const g of inst.sockets) lines.push(g ? { t: `${gemName(g)}: ${GEMS[g.t].fmt(GEMS[g.t].vals[g.tier])}${g.soul ? ' · ' + SOUL_FX[g.soul].desc(g.tier + 1) : ''}`, c: GEMS[g.t].col, marble: { ...g, scol: g.soul ? SOUL_FX[g.soul].col : null } } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
   return { name: itemName(inst), rarity: r.name, col: r.col, sub: `${r.name}${inst.slot === 'weapon' ? ' ' + FAMILY_NAME[FAMILY[(baseItem('weapon', inst.base) || {}).type]] : ''} · Level ${inst.lv}`, lines };

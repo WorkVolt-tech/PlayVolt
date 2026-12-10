@@ -1,10 +1,13 @@
 // Ranged & magic weapons — bow, crossbow, staff, wand. Same buttons as melee (Attack, Up+Attack, Down+Attack,
 import { critMult, meleeDamage } from './attrs.js';
+import { addFx } from './skills.js';
 import { S, ctx, shake } from '../core/state.js';
 import { addPart, floatTxt, worldToScreen } from '../core/util.js';
 import { knock, player } from '../entities/player.js';
+import { game } from '../game.js';
 import { ARM, LIFT, SHOULDER } from '../hero.js';
 import { onWeaponHit } from '../loot/effects.js';
+import { AMMO, FAMILY } from '../loot/items.js';
 import { shotPayload, soulShot } from '../loot/soulweapon.js';
 import { platforms } from '../world/level.js';
 
@@ -111,7 +114,19 @@ export function canFire() {
   if (ammo.left <= 0) { startReload(); return false; }
   return true;
 }
-function startReload() { if (ammo.reloadT > 0 || ammo.left >= ammo.mag) return; ammo.reloadT = reloadTime(); floatTxt(player.x, player.y - 48, 'RELOAD', '#c8d8e8'); }
+function startReload() { if (ammo.reloadT > 0 || ammo.left >= ammo.mag) return; ammo.reloadT = ammo.reloadMax = reloadTime(); dropMag(); floatTxt(player.x, player.y - 48, 'RELOAD', '#c8d8e8'); }
+// a spent magazine (or shell, or rocket tube cap) tumbling out of the gun
+function dropMag() {
+  const x0 = player.x + player.dir * 10, y0 = player.y - 2, vx = -player.dir * 1.2; let t = 0, y = y0, vy = -1.5, x = x0, rot = 0;
+  addFx({ update(dt) { t += dt; vy += .35; y += vy; x += vx; rot += .2; return t < 700 && y < player.y + 30; },
+    draw() { ctx.save(); ctx.translate(worldToScreen(x), y); ctx.rotate(rot); ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-2, -4, 4, 8); ctx.fillStyle = '#c8a050'; ctx.fillRect(-2, -4, 4, 1.5); ctx.restore(); } });
+}
+// how the gun is held mid-reload: tipped down to pull the magazine, then brought back up (0 = not reloading)
+export function reloadPose() {
+  if (!ammo.type || !(ammo.reloadT > 0)) return null;
+  const k = 1 - ammo.reloadT / (ammo.reloadMax || 1);
+  return k < .35 ? .2 + k / .35 * .9 : k < .75 ? 1.1 + Math.sin(k * 40) * .05 : 1.1 - (k - .75) / .25 * .9;
+}
 export const reloadTime = () => Math.round(S.ATK.trait.reload / (1 + (S.kit.stats.reload || 0) / 100));   // reload speed bonus
 export const autoFire = () => !!(S.ATK && S.ATK.trait && S.ATK.trait.auto);
 
@@ -131,7 +146,8 @@ export function fireShots(p, d) {
     const x = p.x + dir * (SHOULDER.x + c * reach), y = p.y + upY + SHOULDER.y + s * reach;
     const soul = soulShot(d);
     const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
-    wshots.push({ ...sh, aoe, r: weak ? sh.r * .6 : sh.r, col: soul ? soul.col : col, soul: weak ? null : soul, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.round(d.dmg * (weak ? .4 : 1)), kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
+    const am = FAMILY[S.ATK.type] === 'firearm' && st.ammo && AMMO[st.ammo];
+    wshots.push({ ...sh, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: soul ? soul.col : am ? am.col : col, soul: weak ? null : soul, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.round(d.dmg * (weak ? .4 : 1)), kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
   addPart(p.x + dir * (SHOULDER.x + reach), p.y + upY + SHOULDER.y, col, sh.kind === 'arrow' ? 3 : 6, 3);
@@ -151,11 +167,22 @@ function strike(s, e, scale = 1) {
   e.hit(dmg); floatTxt(e.wx, e.y - 32, '-' + dmg, roll.crit ? '#ffffff' : '#ffcc44');
   if (roll.crit) floatTxt(e.wx, e.y - 46, 'CRIT!', '#fff0a0');
   onWeaponHit(e, dmg, roll.crit);
+  if (s.ammo) ammoHit(s, e, dmg);
   if (s.soul && !s.soul.big) shotPayload(s, e);
   knock(e, Math.sign(e.wx - s.x) || s.dir, s.kb);
   addPart(e.wx, e.y, s.col, 5, 5);
 }
 
+// special ammunition, on each enemy a round hits
+function ammoHit(s, e, dmg) {
+  if (e.dead && s.ammo !== 'vampiric') return;
+  const t = s.ammo;
+  if (t === 'incendiary') e.burn = { t: 2500, d: Math.max(1, Math.round(dmg * .15)), k: 0 };
+  else if (t === 'cryo') { e.slowT = 1500; if (!e.isBoss && Math.random() < .15) { e.frozen = Math.max(e.frozen || 0, 900); floatTxt(e.wx, e.y - 52, 'FROZEN', '#9fe0ff'); } }
+  else if (t === 'venom') { const p = e.poison || { n: 0 }; e.poison = { t: 3000, n: Math.min(4, p.n + 1), d: Math.max(1, Math.round(dmg * .1)), k: 0 }; }
+  else if (t === 'spectral') { const x = Math.round(4 + ((game.spellPow || 0) * .25)); e.hit(x); floatTxt(e.wx + 8, e.y - 20, '+' + x, '#c8a0ff'); }
+  else if (t === 'vampiric') { const h = Math.max(1, Math.round(dmg * .04)); player.hp = Math.min(player.maxHp, player.hp + h); if (S.updateHP) S.updateHP(); }
+}
 function orbBurst(s, enemies) {
   if (s.soul) shotPayload(s, null);
   addPart(s.x, s.y, s.col, s.kind === 'rocket' ? 26 : 14, s.kind === 'rocket' ? 9 : 6); addPart(s.x, s.y, '#ffffff', 6, 4); shake.t = Math.max(shake.t, s.kind === 'rocket' ? 10 : 4);
@@ -167,7 +194,7 @@ function orbBurst(s, enemies) {
 export function updateWeaponShots(dt, enemies) {
   syncAmmo();
   if (ammo.type) {
-    if (ammo.reloadT > 0 && (ammo.reloadT -= dt) <= 0) { ammo.reloadT = 0; ammo.left = ammo.mag; }
+    if (ammo.reloadT > 0 && (ammo.reloadT -= dt) <= 0) { ammo.reloadT = 0; ammo.left = ammo.mag; addPart(player.x + player.dir * 12, player.y - 6, '#ffe9a0', 3, 1.5); }   // click
     else if (!ammo.reloadT && ammo.left < ammo.mag && (ammo.idleT += dt) > 2000) startReload();          // top up after a pause
   }
   for (const s of wshots) {

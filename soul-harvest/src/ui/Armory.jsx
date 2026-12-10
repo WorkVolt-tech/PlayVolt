@@ -112,6 +112,7 @@ function ForgePanel({ w, it, onDone }) {
       </div>
       {ench && <div className="inv-actions">{c.lines.map(l => <button key={l.line} onClick={() => go('enchant', l.line)}>↻ {l.t}</button>)}</div>}
       {it.slot === 'weapon' && <WeaponSoul w={w} it={it} onDone={onDone} setMsg={setMsg} />}
+      {it.family === 'firearm' && <AmmoPick w={w} it={it} onDone={onDone} setMsg={setMsg} />}
       {msg && <span className="ct-msg">{msg}</span>}
     </div>
   );
@@ -130,6 +131,23 @@ function WeaponSoul({ w, it, onDone, setMsg }) {
           {souls.map(s => <button key={s.id} disabled={it.soul === s.id} style={{ borderColor: s.col }} onClick={() => { const why = w.infuseWeapon(it.uid, s.id); setMsg(why || ''); if (!why) { setOpen(false); onDone(); } }}>{s.icon} {s.name.replace(/^the /, '')}</button>)}
         </div>
       ))}
+    </>
+  );
+}
+
+// Firearms: choose what the (unlimited) ammunition is.
+const AMMO_UI = { incendiary: ['🔥', 'Incendiary'], cryo: ['❄️', 'Cryogenic'], venom: ['🐍', 'Venom'], spectral: ['👻', 'Spectral'], vampiric: ['🩸', 'Vampiric'] };
+function AmmoPick({ w, it, onDone, setMsg }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="inv-actions"><button className={open ? 'on' : ''} onClick={() => setOpen(o => !o)}>🎯 Ammunition: {it.ammo ? AMMO_UI[it.ammo][1] : 'Standard'}… (8 dust · 60 g)</button></div>
+      {open && (
+        <div className="inv-actions">
+          <button disabled={!it.ammo} onClick={() => { setMsg(w.loadAmmo(it.uid, null) || ''); setOpen(false); onDone(); }}>Standard</button>
+          {Object.entries(AMMO_UI).map(([k, [ic, nm]]) => <button key={k} disabled={it.ammo === k} onClick={() => { const why = w.loadAmmo(it.uid, k); setMsg(why || ''); if (!why) { setOpen(false); onDone(); } }}>{ic} {nm}</button>)}
+        </div>
+      )}
     </>
   );
 }

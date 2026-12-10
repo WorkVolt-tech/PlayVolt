@@ -19,7 +19,7 @@ import { rollGem, rollItem } from './loot/items.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from './ui/hud.js';
 import { cycleEquip, getSkills, setEquip } from './ui/skillsPanel.js';
 import { platforms } from './world/level.js';
-import { adventures, applyKit, attrInfo, buy, craftInfo, craftItem, drawWorldOverlay, equipItem, forgeItem, fuseGems, gearSource, infuseGem, infuseWeapon, inventory, learnNode, loadMap, mapInfo, ownedGear, passiveInfo, pickClass, questAccept, questInfo, questList, questTurnIn, resetAP, resetTree, salvageItem, setPassive, shopInfo, socketGem, spendAP, startWorld, travelInfo, travelTo, treeInfo, unequipSlot, unsocketGem, updateWorld, world } from './world/world.js';
+import { adventures, applyKit, attrInfo, buy, craftInfo, craftItem, drawWorldOverlay, equipItem, forgeItem, fuseGems, gearSource, infuseGem, infuseWeapon, inventory, learnNode, loadAmmo, loadMap, mapInfo, ownedGear, passiveInfo, pickClass, questAccept, questInfo, questList, questTurnIn, resetAP, resetTree, salvageItem, setPassive, shopInfo, socketGem, spendAP, startWorld, travelInfo, travelTo, treeInfo, unequipSlot, unsocketGem, updateWorld, world } from './world/world.js';
 
 //
 //   core/state.js      shared state           core/util.js     camera, flash, particles, text
@@ -121,6 +121,6 @@ export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape })
   S.openWorldUI = onWorldUI || null; S.onEscape = onEscape || null;
   restart();
   return { setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
-    world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, spendAP, resetAP, inventory, equipItem, unequipSlot, salvageItem, socketGem, unsocketGem, infuseGem, infuseWeapon, craftInfo, craftItem, fuseGems, forgeItem, treeInfo, pickClass, learnNode, resetTree, passiveInfo, setPassive },
+    world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, spendAP, resetAP, inventory, equipItem, unequipSlot, salvageItem, socketGem, unsocketGem, infuseGem, infuseWeapon, loadAmmo, craftInfo, craftItem, fuseGems, forgeItem, treeInfo, pickClass, learnNode, resetTree, passiveInfo, setPassive },
     debug: { game, player, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, wshots, ammo, get kit() { return S.kit; } } };
 }
