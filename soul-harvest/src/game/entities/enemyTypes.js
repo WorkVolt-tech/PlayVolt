@@ -4,6 +4,7 @@ import { GROUND, ctx, shake } from '../core/state.js';
 import { addPart } from '../core/util.js';
 import { Enemy, climb, glow, glowStroke, legs, shockwave, shoot, slashFx, swingAngle } from './enemy.js';
 import { player } from './player.js';
+import { applyBodies } from './variantBodies.js';
 import { game } from '../game.js';
 import { platforms } from '../world/level.js';
 
@@ -293,6 +294,8 @@ V('abyssal_knight', 'blood_knight', 'Abyssal Knight', { souls: ['blood', 'void']
 V('void_bat', 'bat', 'Void Bat', { souls: ['bat', 'void'], elem: 'void', pal: { wing: '#1a0a2a', body: '#0e0418', eye: '#cc44ff' } });
 V('abyss_caller', 'necromancer', 'Abyss Caller', { souls: ['skull', 'void'], elem: 'void', minion: 'void_husk', pal: { robe: '#0a0410', robe2: '#1a0a24', eye: '#ff66ff', staff: '#4a1a6a', orb: '#8a2aff', orb2: '#d0a0ff' } });
 V('void_husk', 'skeleton', 'Void Husk', { souls: ['bone', 'void'], elem: 'void', hpMul: 1.2, pal: { bone: '#5a4a6a', eye: '#ff44ff', blade: '#8a2aff' } });
+
+applyBodies(ET);   // each variant gets its own silhouette (variantBodies.js)
 
 // which variant replaces which base creature in each region (2 of every 3 spawn points; the rest stay as they are)
 export const REGION_FOES = {
