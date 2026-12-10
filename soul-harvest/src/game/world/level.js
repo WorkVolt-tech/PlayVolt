@@ -25,20 +25,26 @@ export function resolveGroundCollision(wx, y, w, h, vy, skip = null) {
   return { y: newY, vy: newVY, onGround };
 }
 // Solid pieces also block from the sides and from below. o has {x or wx, y, w, h, vx, vy}; returns which sides hit.
+// Anything found overlapping a solid is pushed out the shortest way (up, down, left or right) — so a bat that dips
+// into the floor pops back up instead of being shoved sideways to the far end of the floor.
 export function pushOutSolids(o, xKey = 'x') {
-  const hit = { wall: 0, ceil: false };
+  const hit = { wall: 0, ceil: false, floor: false };
   for (const p of platforms) {
     if (p.kind !== 'solid' || (p.spirit && o === player && player.wraith)) continue;   // Wraith Form passes spirit barriers
     const x = o[xKey], l = x - o.w / 2, r = x + o.w / 2, t = o.y - o.h / 2, b = o.y + o.h / 2;
     if (r <= p.wx || l >= p.wx + p.w || b <= p.y + 1 || t >= p.y + p.h) continue;
-    const prevT = t - o.vy;
-    if (prevT >= p.y + p.h - 2 && o.vy < 0) { o.y = p.y + p.h + o.h / 2; o.vy = 0; hit.ceil = true; continue; }    // head bump
-    if (b - p.y < 6) continue;                                   // standing on it (ground collision handles that)
-    const pushL = r - p.wx, pushR = p.wx + p.w - l;
-    if (pushL < pushR) { o[xKey] = p.wx - o.w / 2; hit.wall = 1; } else { o[xKey] = p.wx + p.w + o.w / 2; hit.wall = -1; }
-    if ((hit.wall === 1 && o.vx > 0) || (hit.wall === -1 && o.vx < 0)) o.vx = 0;
+    const up = b - p.y, down = p.y + p.h - t, left = r - p.wx, right = p.wx + p.w - l;
+    const m = Math.min(up, down, left, right);
+    if (m === up) { o.y = p.y - o.h / 2; if (o.vy > 0) o.vy = 0; hit.floor = true; }
+    else if (m === down) { o.y = p.y + p.h + o.h / 2; if (o.vy < 0) o.vy = 0; hit.ceil = true; }
+    else if (m === left) { o[xKey] = p.wx - o.w / 2; hit.wall = 1; if (o.vx > 0) o.vx = 0; }
+    else { o[xKey] = p.wx + p.w + o.w / 2; hit.wall = -1; if (o.vx < 0) o.vx = 0; }
   }
   return hit;
+}
+// Is there something to stand on at x, at foot height footY? (ledge check for walking enemies)
+export function groundAt(x, footY) {
+  return platforms.some(p => x >= p.wx && x <= p.wx + p.w && Math.abs(footY - p.y) < 4);
 }
 // Is there solid footing under (x, y)? Used to keep the knight's last safe spot for pit falls.
 export function solidUnder(x, footY) {

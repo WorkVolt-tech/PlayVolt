@@ -1,11 +1,11 @@
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
 import { ptsHitRect, sweep } from '../combat/blade.js';
 import { dizzy, startClash, swingsMeet } from '../combat/clash.js';
-import { MAP_H, S, VW, WORLD_W, ctx, enemyShots, shake } from '../core/state.js';
+import { GROUND, MAP_H, S, VW, WORLD_W, ctx, enemyShots, shake } from '../core/state.js';
 import { addPart, flash, notif, rectsOverlap, worldToScreen } from '../core/util.js';
 import { player } from './player.js';
 import { game } from '../game.js';
-import { pushOutSolids, resolveGroundCollision } from '../world/level.js';
+import { groundAt, pushOutSolids, resolveGroundCollision } from '../world/level.js';
 
 // ── ENEMY CLASS ───────────────────────────────────
 // Every attack is telegraphed: wind-up (pose + "!" warning) → active (a real hit area) → recover (a punish window).
@@ -123,6 +123,12 @@ export class Enemy {
     } else {
       this.vy += .5; this.vy = Math.min(this.vy, 13);
     }
+    // walkers stop at ledges and wait for you instead of stepping off (a hit can still knock them off)
+    if (this.knockT > 0) this.knockT -= dt;
+    if (!t.flying && this.onGround && this.vx && !(this.knockT > 0)) {
+      const ahead = this.wx + Math.sign(this.vx) * (this.w / 2 + 2) + this.vx;
+      if (!groundAt(ahead, this.y + this.h / 2)) this.vx = 0;
+    }
     this.wx += this.vx; this.y += this.vy;
     this.wx = Math.max(this.w / 2, Math.min(WORLD_W - this.w / 2, this.wx));
     if (!t.flying) {
@@ -134,7 +140,7 @@ export class Enemy {
       if (this.onGround && !was && this.atk && this.atk.onLand) this.atk.onLand(this);
       this.vx *= this.onGround ? .8 : .96;
     } else {
-      this.y = Math.max(20, Math.min(MAP_H - 20, this.y));
+      this.y = Math.max(20, Math.min(GROUND - this.h / 2, this.y));   // flyers never sink below the lowest floor
       pushOutSolids(this, 'wx');
     }
     if (this.isBoss) { const pct = Math.ceil(this.hp / this.maxHp * 200) / 2; if (pct !== this.barPct) { this.barPct = pct; const f = document.getElementById('boss-hp-fill'); if (f) f.style.width = pct + '%'; } }

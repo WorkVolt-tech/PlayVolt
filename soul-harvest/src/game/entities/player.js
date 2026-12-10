@@ -339,6 +339,7 @@ export function clearTaps() { for (const k in taps) delete taps[k]; }
 export function knock(e, dir, kb) {
   const heavy = e.isBoss || e.type.armor;
   e.vx = dir * kb * (e.isBoss ? .25 : e.type.armor ? .4 : 1);
+  e.knockT = 300;                                          // knocked: may be pushed off a ledge
   e.stun = heavy ? 80 : 160 + kb * 14;
   e.hitFlash = 110;
   if (!e.type.flying && !heavy && kb >= 8) e.vy = -4.5;
