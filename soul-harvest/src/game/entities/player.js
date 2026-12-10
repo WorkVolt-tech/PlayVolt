@@ -2,6 +2,7 @@
 import { damageTaken, poise } from '../combat/attrs.js';
 import { bbox, sweep } from '../combat/blade.js';
 import { dizzy } from '../combat/clash.js';
+import { cheatDeath, wardAbsorb } from '../combat/classes.js';
 import { autoFire, canFire, fireShots } from '../combat/ranged.js';
 import { held, taps } from '../core/input.js';
 import { GROUND, MAP_H, S, WORLD_W, ctx, shake } from '../core/state.js';
@@ -35,7 +36,9 @@ export const player = {
       return;
     }
     if (this.wraith || this.iframes > 0) return;
-    d = guardHit(damageTaken(d));                                              // armor DEF blocks a flat part, then VIT a percentage
+    d = wardAbsorb(guardHit(damageTaken(d)), fromX);                           // armor DEF blocks a flat part, then VIT a percentage; Iron Bastion soaks the rest
+    if (d <= 0) { this.iframes = 400; return; }
+    if (this.hp - d <= 0 && cheatDeath()) return;                              // Unbreakable
     this.hp = Math.max(0, this.hp - d);
     this.iframes = 800;
     if (fromX !== undefined) {                                  // knocked back, swing interrupted

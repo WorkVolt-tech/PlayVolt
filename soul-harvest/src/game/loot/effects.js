@@ -1,4 +1,5 @@
 // What your gear does in a fight: elemental damage and its effects, life steal, and special effects.
+import { classAttackSpeed, classDamageMult, classOnKill, dashPctMult, lsMult, onClassDodge } from '../combat/classes.js';
 import { S, shake } from '../core/state.js';
 import { addPart, floatTxt } from '../core/util.js';
 import { player } from '../entities/player.js';
@@ -18,20 +19,21 @@ const intMul = () => 1 + Math.max(0, ((S.attrs && S.attrs.int) || 5) + ((ks().at
 
 // damage multiplier from gear before the hit lands
 export function gearDamageMult(e) {
-  let m = 1 + (ks().dmgPct || 0) / 100;
+  let m = (1 + (ks().dmgPct || 0) / 100) * classDamageMult(e);
+  if (e.frozen > 0 && ks().frozenPct) m *= 1 + ks().frozenPct / 100;
   if (has('executioner') && e.hp < e.maxHp * .3) m *= 1.5;
   if (fx.shadow > 0) m *= 1.6;
   if (fx.hunger.t > 0) m *= 1 + fx.hunger.n * .08;
   return m;
 }
 export const gearCrit = () => (ks().crit || 0) / 100;
-export const gearAttackSpeed = () => (ks().as || 0) / 100 + (fx.frenzy > 0 ? .25 : 0);
+export const gearAttackSpeed = () => (ks().as || 0) / 100 + (fx.frenzy > 0 ? .25 : 0) + classAttackSpeed();
 
 // after a melee hit lands
 export function onWeaponHit(e, dmg, crit) {
   const st = ks();
   if (fx.shadow > 0) fx.shadow = 0;                                  // shadow strike is spent
-  if (st.ls) heal(Math.max(1, Math.round(dmg * st.ls / 100)));
+  if (st.ls) heal(Math.max(1, Math.round(dmg * st.ls * lsMult() / 100)));
   for (const [t, v] of Object.entries(st.elem || {})) {
     if (!v || e.dead) continue;
     let d = Math.round(v * intMul()); if (t === 'holy' && UNDEAD.has(e.type.label)) d = Math.round(d * 1.6);
@@ -50,17 +52,19 @@ export function onWeaponHit(e, dmg, crit) {
   if (crit && has('frenzy')) fx.frenzy = 3000;
   if (has('echo_blade')) fx.echoes.push({ e, d: Math.max(1, Math.round(dmg * .35)), t: 150 });
 }
-export function onKill() {
+export function onKill(e) {
+  classOnKill(e);
   if (has('soul_feast')) heal(Math.round(player.maxHp * .04));
   if (has('devourers_hunger')) { fx.hunger.n = Math.min(5, fx.hunger.t > 0 ? fx.hunger.n + 1 : 1); fx.hunger.t = 6000; }
 }
 export function onDodge() {
+  onClassDodge();
   if (has('shadow_strike')) fx.shadow = 1500;
   if (has('frost_step')) for (const e of game.enemies) if (!e.dead && !e.isBoss && Math.abs(e.wx - player.x) < 100 && Math.abs(e.y - player.y) < 70) { e.frozen = 1200; addPart(e.wx, e.y, '#cfefff', 8, 3); }
 }
 // incoming damage: Guardian halves one hit every 8 s
 export function guardHit(d) { if (has('guardian') && fx.guard <= 0) { fx.guard = 8000; floatTxt(player.x, player.y - 56, 'GUARDED', '#c8d8e8'); return Math.max(1, Math.round(d / 2)); } return d; }
-export const dashCDMult = () => (has('fleet_foot') ? .65 : 1);
+export const dashCDMult = () => (has('fleet_foot') ? .65 : 1) * dashPctMult();
 
 function bloodWave(src, dmg) {
   const r = 120, d = Math.round(dmg * 1.2);

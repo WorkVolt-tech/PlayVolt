@@ -17,7 +17,7 @@ const slotEls = i => document.querySelectorAll(`[data-sl="${i}"]`);
 export function updateSkillBar() {
   for (let i = 0; i < 2; i++) for (const el of slotEls(i)) {
     const sk = game.equip[i];
-    const key = primaryLabel(S.binds, 'skill' + (i + 1)), r = sk ? rankOf(sk.id) : 0;
+    const key = primaryLabel(S.binds, 'skill' + (i + 1)), r = sk ? (sk.cls ? sk.rank : rankOf(sk.id)) : 0;
     el.querySelector('.sk-body').innerHTML = sk ? `<span class="sk-name">${sk.name}</span><span class="sk-icon">${sk.icon}</span><span class="sk-key">${key}</span><span class="sk-cost">${sk.mp} MP</span><span class="sk-rank">${'◆'.repeat(r)}</span>` : `<span class="sk-name">empty</span><span class="sk-icon">—</span><span class="sk-key">${key}</span><span class="sk-cost"></span>`;
     el.classList.toggle('has', !!sk); el.style.boxShadow = sk ? `0 0 8px ${sk.col}55` : '';
   }

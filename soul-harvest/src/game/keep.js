@@ -19,7 +19,7 @@ import { rollGem, rollItem } from './loot/items.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from './ui/hud.js';
 import { cycleEquip, getSkills, setEquip } from './ui/skillsPanel.js';
 import { platforms } from './world/level.js';
-import { adventures, applyInstances, attrInfo, buy, drawWorldOverlay, equipItem, gearSource, inventory, loadMap, mapInfo, ownedGear, questAccept, questInfo, questList, questTurnIn, resetAP, salvageItem, shopInfo, socketGem, spendAP, startWorld, travelInfo, travelTo, unequipSlot, unsocketGem, updateWorld, world } from './world/world.js';
+import { adventures, applyKit, attrInfo, buy, drawWorldOverlay, equipItem, gearSource, inventory, learnNode, loadMap, mapInfo, ownedGear, pickClass, questAccept, questInfo, questList, questTurnIn, resetAP, resetTree, salvageItem, shopInfo, socketGem, spendAP, startWorld, travelInfo, travelTo, treeInfo, unequipSlot, unsocketGem, updateWorld, world } from './world/world.js';
 
 //
 //   core/state.js      shared state           core/util.js     camera, flash, particles, text
@@ -98,7 +98,7 @@ let lastLoadout = null;
 function applyLoadout(l) {
   lastLoadout = l;
   const prevHp = S.kit.stats.hp, prevMp = S.kit.stats.mp || 0;
-  S.kit = applyInstances(resolveLoadout(l));                          // base items + the bonuses rolled on the equipped copies
+  S.kit = applyKit(resolveLoadout(l));                          // base items + the bonuses rolled on the equipped copies
   S.ATK = buildMoves(S.kit.gear.weapon, S.kit.stats);
   player.atk = null; player.atkBox = null; player.comboStep = 0;
   player.maxHp = Math.max(1, player.maxHp + S.kit.stats.hp - prevHp);
@@ -114,13 +114,13 @@ function setArmoryOpen(v) {
 
 export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI }) {
   setCtx(canvas.getContext('2d'));
-  lastLoadout = loadout; S.kit = applyInstances(resolveLoadout(loadout));
+  lastLoadout = loadout; S.kit = applyKit(resolveLoadout(loadout));
   S.ATK = buildMoves(S.kit.gear.weapon, S.kit.stats);
   S.binds = loadBinds(); S.byCode = codeMap(S.binds);
   S.onArmoryKey = onArmoryKey; S.restart = () => { world.deadT = 1e9; };   // R when dead: wake at the waystone now
   S.openWorldUI = onWorldUI || null;
   restart();
   return { setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
-    world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, spendAP, resetAP, inventory, equipItem, unequipSlot, salvageItem, socketGem, unsocketGem },
+    world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, spendAP, resetAP, inventory, equipItem, unequipSlot, salvageItem, socketGem, unsocketGem, treeInfo, pickClass, learnNode, resetTree },
     debug: { game, player, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, wshots, ammo, get kit() { return S.kit; } } };
 }

@@ -75,7 +75,7 @@ function App() {
   const [panel, setPanel] = useState(null);         // world panel: shop / fast travel
   const host = useRef(null);
   useEffect(() => {
-    host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => setArmory(a => !a), onWorldUI: p => setPanel(p) });
+    host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => setArmory(a => !a), onWorldUI: p => (p && p.kind === 'class' ? setArmory('class') : setPanel(p)) });
     return () => host.current.destroy();
   }, []);
   useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || panel !== null); }, [armory, panel]);   // the skill strip does not pause
@@ -95,7 +95,7 @@ function App() {
       <Controller onPress={press} onRelease={release} onSwap={swap} onArmory={openArmory} />
       {picker !== null && host.current && <SkillPicker host={host.current} slot={picker} onClose={() => setPicker(null)} />}
       {panel && host.current && <WorldPanel world={host.current.world()} panel={panel} onClose={() => setPanel(null)} />}
-      {armory && <Armory loadout={loadout} onChange={change} binds={binds} onBinds={changeBinds} host={host.current} onClose={() => setArmory(false)} />}
+      {armory && <Armory startTab={typeof armory === 'string' ? armory : undefined} loadout={loadout} onChange={change} binds={binds} onBinds={changeBinds} host={host.current} onClose={() => setArmory(false)} />}
     </div>
   );
 }

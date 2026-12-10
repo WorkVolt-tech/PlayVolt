@@ -162,6 +162,78 @@ function GearTab({ loadout, onChange, host }) {
   );
 }
 
+// Class: pick one of three classes, then spend skill points (1 per level) in its three branches.
+const KIND = { active: 'Active skill', passive: 'Passive', enhance: 'Enhancement', spec: 'Specialization' };
+function ClassTab({ w, onSkills }) {
+  const [, bump] = useState(0), [branch, setBranch] = useState(0), [msg, setMsg] = useState(''), [respec, setRespec] = useState(false);
+  const t = w.treeInfo(), refresh = () => bump(x => x + 1);
+  if (!t.cls) {
+    return (
+      <div className="class-tab">
+        <p className="arm-help">Choose your class. Each has three branches — put your points where you like, so two of the same class can play very differently. You get 1 skill point per level; attributes stay separate. You can change class later when you respec (costs gold).</p>
+        <div className="class-pick">
+          {t.classes.map(c => (
+            <div key={c.id} className="class-card" style={{ borderColor: c.col }}>
+              <div className="cc-head"><span className="cc-icon">{c.icon}</span><span className="cc-name" style={{ color: c.col }}>{c.name}</span><span className="cc-attrs">{c.attrs}</span></div>
+              <p className="cc-blurb">{c.blurb}</p>
+              <ul className="cc-branches">{c.branches.map(b => <li key={b.id}><b>{b.name}</b> — {b.role}<span className="cc-act">{b.nodes[0].icon} {b.nodes[0].name}</span></li>)}</ul>
+              <button className="cc-go" style={{ borderColor: c.col }} onClick={() => { w.pickClass(c.id); setBranch(0); refresh(); }}>Become a {c.name}</button>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  const c = t.classes.find(x => x.id === t.cls), b = c.branches[Math.min(branch, 2)];
+  const learn = id => { const why = w.learnNode(id); setMsg(why); refresh(); };
+  return (
+    <div className="class-tab">
+      <div className="ct-head">
+        <span className="ct-name" style={{ color: c.col }}>{c.icon} {c.name}</span>
+        <span className="ct-sp">{t.sp} skill point{t.sp === 1 ? '' : 's'} to spend</span>
+        <button className="ct-respec" onClick={() => setRespec(r => !r)}>Respec…</button>
+      </div>
+      {respec && (
+        <div className="ct-respec-box">
+          <span>Refund all {t.spent} points for {t.respec} g (you have {t.gold} g). You may switch class too:</span>
+          <div className="chips">
+            {t.classes.map(x => <button key={x.id} className="chip" disabled={t.gold < t.respec} onClick={() => { if (w.resetTree(x.id)) { setRespec(false); setBranch(0); setMsg(''); refresh(); } }}>{x.icon} {x.name}{x.id === t.cls ? ' (keep)' : ''}</button>)}
+          </div>
+        </div>
+      )}
+      <div className="ct-branches" role="tablist">
+        {c.branches.map((x, i) => (
+          <button key={x.id} role="tab" aria-selected={branch === i} className={'ct-btab' + (branch === i ? ' on' : '')} onClick={() => setBranch(i)}>
+            <b>{x.name}</b><span>{x.role} · {x.pts} pts</span>
+          </button>
+        ))}
+      </div>
+      {msg && <p className="ct-msg">{msg}</p>}
+      <div className="ct-nodes">
+        {b.nodes.map(n => {
+          const locked = n.why && n.why !== 'Max rank' && n.why !== 'No skill points';
+          return (
+            <div key={n.id} className={'ct-node k-' + n.kind + (n.rank ? ' has' : '') + (locked && !n.rank ? ' locked' : '')} style={n.rank ? { borderColor: c.col } : undefined}>
+              <div className="ctn-top">
+                <span className="ctn-kind">{KIND[n.kind]}{n.need ? ` · needs ${n.need} pts` : ''}</span>
+                <span className="ctn-rank">{n.rank}/{n.max}</span>
+              </div>
+              <div className="ctn-name">{n.icon} {n.name}</div>
+              {n.rank > 0 && <div className="ctn-now">{n.now}</div>}
+              {n.next && <div className="ctn-next">{n.rank ? 'Next: ' : ''}{n.next}</div>}
+              {n.kind === 'active' && <div className="ctn-meta">{n.mp} MP · {(n.cd / 1000).toFixed(1)} s{n.scale ? ' · Scales: ' + n.scale : ''}</div>}
+              {n.rank < n.max && (
+                <button className="ctn-learn" disabled={!!n.why} title={n.why} onClick={() => learn(n.id)}>{n.why ? (n.why === 'No skill points' ? 'No points' : '🔒 ' + n.why) : n.rank ? 'Rank up' : 'Learn'}</button>
+              )}
+              {n.kind === 'active' && n.rank > 0 && <button className="ctn-equip" onClick={onSkills}>Equip in Skills →</button>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // Skills: equip any learned skill into any slot; see ranks and where to find the rest.
 function SkillsTab({ host }) {
   const [state, setState] = useState(() => host.getSkills());
@@ -171,7 +243,7 @@ function SkillsTab({ host }) {
   const put = id => { host.setEquip(slot, id); refresh(); setSlot(s => Math.min(1, s + 1)); };
   return (
     <div className="skills-tab">
-      <p className="arm-help">You can equip 2 skills. Pick a slot, then a skill to put in it (or tap ⇄ on a skill slot during play). Each skill costs mana (MP) per cast. Collect more souls of a skill to rank it up (+20% damage per rank).</p>
+      <p className="arm-help">You can equip 2 skills: your class skills (learned in the Class tab) and soul skills. Pick a slot, then a skill (or tap ⇄ on a skill slot during play). Soul skills rank up as you collect more of their souls (+20% damage per rank).</p>
       <div className="slot-row">
         {state.equip.map((id, i) => (
           <button key={i} className={'eslot' + (slot === i ? ' sel' : '')} onClick={() => setSlot(i)}>
@@ -191,7 +263,7 @@ function SkillsTab({ host }) {
               <span className="skill-text">
                 <span className="skill-name">{x.name}{known && <span className="skill-rank"> · Rank {x.rank}{inSlot >= 0 ? ' · slot ' + (inSlot + 1) : ''}</span>}</span>
                 <span className="skill-desc">{x.desc} · {x.mp} MP</span>
-                <span className="skill-from">{known ? (x.next ? `Souls ${x.count}/${x.next} to rank ${x.rank + 1}` : 'Max rank') : 'Drops from: ' + x.from}</span>
+                <span className="skill-from">{x.cls ? `Class skill · rank ${x.rank}/5` : known ? (x.next ? `Souls ${x.count}/${x.next} to rank ${x.rank + 1}` : 'Max rank') : 'Drops from: ' + x.from}</span>
               </span>
             </button>
           );
@@ -268,15 +340,17 @@ function StatsTab({ host }) {
   );
 }
 
-export default function Armory({ loadout, onChange, binds, onBinds, host, onClose }) {
-  const [tab, setTab] = useState('gear');
+export default function Armory({ loadout, onChange, binds, onBinds, host, onClose, startTab }) {
+  const [tab, setTab] = useState(startTab || 'gear');
+  const w = host && host.world && host.world();
+  const tree = w && w.treeInfo ? w.treeInfo() : null;
   return (
     <div className="armory" role="dialog" aria-label="Armory">
       <div className="armory-card">
         <div className="armory-head">
           <h2>☩ ARMORY ☩</h2>
           <div className="tabs">
-            {[['gear', 'Look & Gear'], ['stats', 'Attributes' + (host && host.world && host.world() && host.world().attrInfo().ap ? ' ●' : '')], ['skills', 'Skills'], ['controls', 'Controls']].map(([id, name]) => (
+            {[['gear', 'Look & Gear'], ['stats', 'Attributes' + (w && w.attrInfo().ap ? ' ●' : '')], ['class', 'Class' + (tree && (!tree.cls || tree.sp) ? ' ●' : '')], ['skills', 'Skills'], ['controls', 'Controls']].map(([id, name]) => (
               <button key={id} className={'tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{name}</button>
             ))}
           </div>
@@ -284,6 +358,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
         </div>
         {tab === 'gear' && <GearTab host={host} loadout={loadout} onChange={onChange} />}
         {tab === 'stats' && host && <StatsTab host={host} />}
+        {tab === 'class' && w && <ClassTab w={w} onSkills={() => setTab('skills')} />}
         {tab === 'skills' && host && <SkillsTab host={host} />}
         {tab === 'controls' && <ControlsTab binds={binds} onBinds={onBinds} />}
       </div>

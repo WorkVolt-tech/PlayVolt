@@ -2,6 +2,7 @@
 import { lootMult, meleeDamage, spellBonus } from './combat/attrs.js';
 import { ptsHitRect, ptsNearPoint } from './combat/blade.js';
 import { tryClash } from './combat/clash.js';
+import { castPlan, drawClass, updateClass } from './combat/classes.js';
 import { drawAmmo, drawWeaponShots, updateWeaponShots } from './combat/ranged.js';
 import { POTION_MAX, rankOf } from './combat/skills.js';
 import { SOULS } from './combat/souls.js';
@@ -49,11 +50,12 @@ export const game = {
   useSkill(i) {
     const sk = this.equip[i]; if (!sk || player.dead) return;
     if (this.skillCD[i] > 0) return;
-    if (player.mp < sk.mp) { notif('Not enough mana — ' + sk.mp + ' MP'); return; }
-    const k = 1 + .2 * (rankOf(sk.id) - 1);
+    const plan = castPlan(sk);                 // mana (or HP with Lich Pact; free 4th cast with Inferno Heart)
+    if (!plan.ok) { notif('Not enough mana — ' + sk.mp + ' MP'); return; }
+    const k = (sk.cls ? 1 : 1 + .2 * (rankOf(sk.id) - 1)) * plan.mult;
     this.aimUp = !!held.up;                   // hold Up to aim projectile skills upward
     if (sk.use(this, player.x, player.y, player.dir, k) === false) { notif('No enemies in sight'); return; }
-    player.mp -= sk.mp; updateMP(); player.castT = CAST_MS; player.castCol = sk.col; player.castId = sk.id;
+    plan.pay(); updateMP(); player.castT = CAST_MS; player.castCol = sk.col; player.castId = sk.cls ? 'blood' : sk.id;
     this.skillCD[i] = sk.cd;
     floatTxt(player.x, player.y - 55, sk.icon + ' ' + sk.name, sk.col);
     for (const el of document.querySelectorAll(`[data-sl="${i}"]`)) { el.classList.add('active'); setTimeout(() => el.classList.remove('active'), 280); }
@@ -127,7 +129,7 @@ export const game = {
     player.update(dt);
     if (player.atkBox) for (const e of this.enemies) if (tryClash(e)) return;
     this.waveT += dt;
-    this.spellPow = player.level * 5 + S.kit.stats.spell + spellBonus();
+    this.spellPow = Math.round((player.level * 5 + S.kit.stats.spell + spellBonus()) * (1 + (S.kit.stats.spellPct || 0) / 100));
     for (const s of this.spawnQ) { s.delay -= dt; if (s.delay <= 0) { this.enemies.push(new Enemy(s.t, s.wx, GROUND - s.t.h / 2 - 2)); s.done = true; } }
     this.spawnQ = this.spawnQ.filter(s => !s.done);
     if (S.mode === 'survival') {                                // waves only run in the Trial; regions use spawn points
@@ -135,7 +137,7 @@ export const game = {
       if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
     }
     for (const e of this.enemies) if (e.dead || isActive(e)) e.update(dt);      // far-away enemies sleep
-    updateHazards(dt); updateEffects(dt);
+    updateHazards(dt); updateEffects(dt); updateClass(dt);
     // keep enemies from stacking into one blob
     const live = this.enemies.filter(e => !e.dead && !e.type.flying && isActive(e));
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
@@ -305,7 +307,7 @@ export const game = {
       ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, o.y, o.r * .4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
-    player.draw(); drawAmmo();
+    player.draw(); drawAmmo(); drawClass();
     for (const f of fxs) f.draw();
 
     // particles

@@ -1,4 +1,5 @@
 // Attributes (MapleStory-style AP): 5 points every level, spent by hand.
+import { classCritDmg, forcedCrit, killshot } from './classes.js';
 import { S } from '../core/state.js';
 import { gearCrit, gearDamageMult } from '../loot/effects.js';
 
@@ -39,7 +40,7 @@ export const TOUGH = { armored: .15, boss: .2 };                 // how much of 
 export function physMult(type) { const s = SCALING[type] || SCALING.sword; let m = 1; for (const k of ATTRS) if (s[k]) m += pts(k) * .02 * s[k]; return m; }
 export const armorPen = () => pts('str') * .01;
 export const critChance = () => Math.min(.75, .05 + pts('dex') * .006 + gearCrit());
-export const critMult = () => Math.min(2.2, 1.6 + pts('luk') * .012);   // LUK: crits hit harder (1.6x → 2.2x at 50 points)
+export const critMult = () => Math.min(2.2, 1.6 + pts('luk') * .012) + ((S.kit && S.kit.stats.critDmg) || 0) / 100 + classCritDmg();   // LUK: 1.6x → 2.2x at 50 points; gear / tree add on top
 export const spellBonus = () => pts('int') * 3;
 export const mpBonus = () => pts('int') * 4;
 export const lootMult = () => 1 + pts('luk') * .03;
@@ -59,8 +60,8 @@ export function meleeDamage(base, e, type) {
   let d = base * physMult(type) * gearDamageMult(e) * (.85 + Math.random() * .3);   // weapons roll within their damage range
   const tough = e.isBoss ? TOUGH.boss : e.type.armor ? TOUGH.armored : 0;
   d *= 1 - Math.max(0, tough - armorPen() - (type === 'axe' ? .25 : 0));               // axes bite through armor
-  const crit = Math.random() < critChance();
-  if (crit) d *= critMult();
+  const crit = forcedCrit() || Math.random() < critChance();
+  if (crit) d = killshot(d * critMult());
   return { dmg: Math.max(1, Math.round(d)), crit };
 }
 export function summary(type) {

@@ -1,6 +1,6 @@
 // Skill effects: what each skill does when cast, how its visuals move, and when its damage lands.
 import { SOULS } from './souls.js';
-import { GROUND, VH, VW, WORLD_W, cam, ctx, fxs, soulInv } from '../core/state.js';
+import { GROUND, S, VH, VW, WORLD_W, cam, ctx, fxs, soulInv } from '../core/state.js';
 import { addPart, flash, floatTxt, worldToScreen } from '../core/util.js';
 import { glow } from '../entities/enemy.js';
 import { knock, player } from '../entities/player.js';
@@ -16,7 +16,7 @@ export const nearest = (g, px, py, n) => visible(g).sort((a, b) => Math.hypot(a.
 // Each cast spawns effect objects with update(dt) → still alive? and draw(). Damage is dealt by the effect
 // when it actually arrives (a bat bites, a bolt lands, the frost ring reaches a foe), not on the key press.
 export const addFx = f => (fxs.push(f), f);
-export function zap(e, d, col) { if (e.dead) return; e.hit(d); floatTxt(e.wx, e.y - 28, '-' + d, col); e.hitFlash = Math.max(e.hitFlash, 90); }
+export function zap(e, d, col) { if (e.dead) return; e.hit(d); floatTxt(e.wx, e.y - 28, '-' + d, col); e.hitFlash = Math.max(e.hitFlash, 90); const ls = S.kit && S.kit.stats.spellLs; if (ls && !player.dead) { player.hp = Math.min(player.maxHp, player.hp + Math.round(d * ls / 100)); updateHP(); } }
 export const enemyAt = (x, y, r, skip) => game.enemies.find(e => !e.dead && !(skip && skip.has(e)) && Math.abs(e.wx - x) < e.w / 2 + r && Math.abs(e.y - y) < e.h / 2 + r);
 
 // Hold Up when casting to throw projectiles at a 40° upward angle (and later, to aim guns).
@@ -39,7 +39,7 @@ export function missile(o) {
     this.trail.push([this.wx, this.y]); if (this.trail.length > (this.trailN || 8)) this.trail.shift();
     if (this.onTick) this.onTick(this);
     const e = enemyAt(this.wx, this.y, this.r, this.hit);
-    if (e) { this.hit.add(e); zap(e, this.dmg, this.txt || '#ffcc88'); if (this.impact) this.impact(this, e); if (!this.pierce) return false; }
+    if (e) { this.hit.add(e); if (this.dmg) zap(e, this.dmg, this.txt || '#ffcc88'); if (this.impact) this.impact(this, e); if (!this.pierce) return false; }
     if (this.y > GROUND - 2) { if (this.impact) this.impact(this, null); return false; }
     this.life -= dt;
     return this.life > 0 && this.wx > 0 && this.wx < WORLD_W && this.y > -40;
