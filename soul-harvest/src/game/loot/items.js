@@ -203,6 +203,19 @@ export function itemBonus(inst) {
   return out;
 }
 
+// the numbers on an item, by label — the Equipment screen compares these against what you wear
+const STAT_LABEL = { hp: 'Max HP', mp: 'Max MP', def: 'DEF', spell: 'Soul power', ms: 'Move speed %', dmgPct: 'Damage %', gold: 'Gold find %' };
+export function itemStats(inst) {
+  const b = baseItem(inst.slot, inst.base), out = {}, add = (k, v) => { if (v) out[k] = Math.round(((out[k] || 0) + v) * 100) / 100; };
+  if (inst.slot === 'weapon') { const w = weaponBase(inst); add('Damage', Math.round((w.lo + w.hi) / 2)); add('Attacks per second', w.speed); add('Reach', w.reach); }
+  else add('DEF', itemDef(inst.slot, b));
+  const bs = (b && b.stats) || {};
+  add('Max HP', bs.hp); add('Soul power', bs.spell); add('Move speed %', Math.round((bs.speed || 0) * 100)); add('Flat damage', bs.dmg);
+  for (const a of inst.affixes) { if (a.k === 'as' && inst.slot === 'weapon') continue; add(STAT_LABEL[a.k] || (AFFIXES[a.k] && AFFIXES[a.k].name) || a.k, a.v); }
+  for (const g of inst.sockets) if (g) { const k = GEMS[g.t].stat; add(STAT_LABEL[k] || (AFFIXES[k] && AFFIXES[k].name) || k, GEMS[g.t].vals[g.tier]); }
+  if (inst.elem) { const n = ELEMENTS[inst.elem.t].name; add(n[0].toUpperCase() + n.slice(1) + ' damage', inst.elem.v); }
+  return out;
+}
 export function itemName(inst) {
   const b = baseItem(inst.slot, inst.base); if (!b) return inst.base;
   if (inst.special) return `${SPECIALS[inst.special].prefix} ${b.name}`;

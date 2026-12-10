@@ -176,75 +176,109 @@ function ItemCard({ it, compact }) {
     </div>
   );
 }
-// Your bag: every item is its own roll. Pick one to see its card; equip, salvage, or set soul marbles in its sockets.
-function Inventory({ w, loadout, onChange }) {
-  const [, bump] = useState(0), [filter, setFilter] = useState('all'), [sel, setSel] = useState(null);
+// Equipment (Diablo style): your character in the middle with a slot for each piece around them, your bag beside it.
+// Tap a slot or an item: its card, how it compares with what you wear (▲ better / ▼ worse), and — if it isn't
+// equipped — your character shown wearing it, before you commit.
+const DOLL = [['head', 'Head'], ['cloak', 'Cloak'], ['weapon', 'Weapon'], ['chest', 'Chest'], ['hands', 'Hands'], ['feet', 'Feet']];
+const SLOT_ORDER = 'weapon,head,chest,hands,feet,cloak';
+export function statDiff(a = {}, b = {}) {
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => ({ k, d: Math.round(((a[k] || 0) - (b[k] || 0)) * 100) / 100 })).filter(x => x.d);
+}
+function EquipTab({ w, loadout, onChange }) {
+  const [, bump] = useState(0), [slot, setSlot] = useState('all'), [sel, setSel] = useState(null), [msg, setMsg] = useState('');
   const inv = w.inventory(), refresh = () => bump(x => x + 1);
-  const items = inv.items.filter(i => filter === 'all' || i.slot === filter).sort((a, b) => (b.equipped - a.equipped) || ('weapon,head,chest,hands,feet,cloak'.indexOf(a.slot) - 'weapon,head,chest,hands,feet,cloak'.indexOf(b.slot)));
-  const cur = inv.items.find(i => i.uid === sel) || inv.items.find(i => i.equipped && i.slot === 'weapon');
-  const worn = cur && !cur.equipped ? inv.items.find(i => i.equipped && i.slot === cur.slot) : null;
+  const eqOf = s => inv.items.find(i => i.equipped && i.slot === s);
+  const cur = inv.items.find(i => i.uid === sel) || null;
+  const worn = cur ? eqOf(cur.slot) : null, trying = Boolean(cur && !cur.equipped);
+  const preview = trying ? { ...loadout, gear: { ...loadout.gear, [cur.slot]: cur.base } } : loadout;
   const look = r => r && onChange({ ...loadout, gear: { ...loadout.gear, [r.slot]: r.base } });
-  const rarity = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, mythic: 5 };
+  const items = inv.items.filter(i => slot === 'all' || i.slot === slot).sort((a, b) => (b.equipped - a.equipped) || (SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot)) || (RAR[b.rarity] - RAR[a.rarity]));
+  const pickSlot = s => { setSlot(s); const e = eqOf(s); setSel(e ? e.uid : null); setMsg(''); };
+  const diff = trying ? statDiff(cur.stats, worn && worn.stats) : [];
+  const resync = () => { if (cur) look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); };
   return (
-    <div className="inv">
-      <div className="chips inv-filter">
-        {Object.keys(SLOT_NAMES).map(k => <button key={k} className={'chip' + (filter === k ? ' on' : '')} onClick={() => setFilter(k)}>{SLOT_NAMES[k]}</button>)}
-        <span className="inv-count">{inv.items.length}/{inv.cap}</span>
-      </div>
-      <div className="inv-grid">
-        {items.map(i => (
-          <button key={i.uid} className={'inv-item r-' + i.rarity + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => setSel(i.uid)} title={i.card.name}>
-            <span className="inv-icon">{ICON[i.slot]}</span>
-            <span className="inv-name" style={{ color: i.card.col }}>{i.card.name}</span>
-            <span className="inv-meta">Lv {i.lv}{i.sockets.length > 0 && <span className="inv-socks">{i.sockets.map((g, k) => <Marble key={k} g={g || 'empty'} size={8} />)}</span>}</span>
-            {i.equipped && <span className="inv-eq">E</span>}
-          </button>
-        ))}
-      </div>
-      {cur && (
-        <div className="inv-detail">
-          <ItemCard it={cur} />
-          <div className="inv-actions">
-            {!cur.equipped && <button className="on" onClick={() => { look(w.equipItem(cur.uid)); refresh(); }}>Equip</button>}
-            {cur.equipped && (cur.slot === 'head' || cur.slot === 'cloak') && <button onClick={() => { look(w.unequipSlot(cur.slot)); refresh(); }}>Unequip</button>}
-            {!cur.equipped && <button onClick={() => { if (w.salvageItem(cur.uid)) { setSel(null); refresh(); } }}>Salvage (+{[1, 2, 4, 8, 16, 32][rarity[cur.rarity]]} dust)</button>}
-            {cur.sockets.includes(null) && inv.gems.map(g => (
-              <button key={g.t + g.tier + g.soul} style={{ borderColor: g.col }} onClick={() => { if (w.socketGem(cur.uid, g.t, g.tier, g.soul)) { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); } }}><Marble g={g} size={12} />Set {g.name} ×{g.n}</button>
-            ))}
-            {cur.sockets.map((g, k) => g && <button key={'u' + k} onClick={() => { if (w.unsocketGem(cur.uid, k)) { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); } }}><Marble g={g} size={10} />Remove marble ({40 * (g.tier + 1)} g)</button>)}
-          </div>
-          <ForgePanel w={w} it={cur} onDone={() => { look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); }} />
-          {worn && <><div className="inv-vs">Currently equipped</div><ItemCard it={worn} compact /></>}
+    <div className="eq-tab">
+      <div className="eq-doll">
+        {DOLL.map(([s, nm]) => {
+          const e = eqOf(s), pv = trying && cur.slot === s;
+          return (
+            <button key={s} className={'eq-slot s-' + s + (slot === s ? ' on' : '') + (e ? ' r-' + e.rarity : ' empty') + (pv ? ' pv' : '')} onClick={() => pickSlot(s)}>
+              <span className="eq-ic">{ICON[s]}</span>
+              <span className="eq-sn">{nm}</span>
+              <span className="eq-nm" style={e ? { color: e.card.col } : undefined}>{e ? e.card.name : 'Empty'}</span>
+            </button>
+          );
+        })}
+        <div className="eq-hero">
+          <HeroPreview loadout={preview} />
+          {trying && <span className="eq-pv">Preview — not equipped</span>}
         </div>
-      )}
-      <div className="inv-foot">
-        <span>✦ {inv.dust} soul dust · {inv.gold} g</span>
-        <span>🔮 {inv.souls} souls</span>
       </div>
+      <div className="eq-bag">
+        <div className="chips inv-filter">
+          {Object.keys(SLOT_NAMES).map(k => <button key={k} className={'chip' + (slot === k ? ' on' : '')} onClick={() => setSlot(k)}>{SLOT_NAMES[k]}</button>)}
+          <span className="inv-count">{inv.items.length}/{inv.cap}</span>
+        </div>
+        <div className="inv-grid">
+          {items.map(i => (
+            <button key={i.uid} className={'inv-item r-' + i.rarity + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => { setSel(i.uid); setMsg(''); }} title={i.card.name}>
+              <span className="inv-icon">{ICON[i.slot]}</span>
+              <span className="inv-name" style={{ color: i.card.col }}>{i.card.name}</span>
+              <span className="inv-meta">Lv {i.lv}{i.sockets.length > 0 && <span className="inv-socks">{i.sockets.map((g, k) => <Marble key={k} g={g || 'empty'} size={8} />)}</span>}</span>
+              {i.equipped && <span className="inv-eq">Equipped</span>}
+            </button>
+          ))}
+          {items.length === 0 && <p className="wp-help">Nothing for this slot yet — monsters, chests and Gorran in Haven have gear.</p>}
+        </div>
+        {cur ? (
+          <div className="eq-detail">
+            <ItemCard it={cur} />
+            {trying && (
+              <div className="eq-cmp">
+                <div className="eq-cmp-h">{worn ? <>Compared with your <b style={{ color: worn.card.col }}>{worn.card.name}</b></> : 'Nothing equipped in this slot'}</div>
+                {diff.length ? diff.map(x => <div key={x.k} className={'eq-d ' + (x.d > 0 ? 'up' : 'down')}>{x.d > 0 ? '▲' : '▼'} {x.k} {x.d > 0 ? '+' : ''}{x.d}</div>) : <div className="eq-d">Same numbers — see the bonuses above</div>}
+              </div>
+            )}
+            <div className="inv-actions">
+              {trying && <button className="on eq-go" onClick={() => { look(w.equipItem(cur.uid)); setMsg('Equipped.'); refresh(); }}>Equip</button>}
+              {cur.equipped && (cur.slot === 'head' || cur.slot === 'cloak') && <button onClick={() => { look(w.unequipSlot(cur.slot)); refresh(); }}>Unequip</button>}
+              {trying && <button onClick={() => { if (w.salvageItem(cur.uid)) { setSel(null); refresh(); } }}>Salvage (+{[1, 2, 4, 8, 16, 32][RAR[cur.rarity]]} dust)</button>}
+              {cur.sockets.includes(null) && inv.gems.map(g => (
+                <button key={g.t + g.tier + g.soul} style={{ borderColor: g.col }} onClick={() => { if (w.socketGem(cur.uid, g.t, g.tier, g.soul)) resync(); }}><Marble g={g} size={12} />Set {g.name} ×{g.n}</button>
+              ))}
+              {cur.sockets.map((g, k) => g && <button key={'u' + k} onClick={() => { if (w.unsocketGem(cur.uid, k)) resync(); }}><Marble g={g} size={10} />Remove marble ({40 * (g.tier + 1)} g)</button>)}
+            </div>
+            {msg && <span className="ct-msg">{msg}</span>}
+            <details className="eq-forge"><summary>⚒ Forge{cur.slot === 'weapon' ? ', soul & ammo' : ''}</summary><ForgePanel w={w} it={cur} onDone={resync} /></details>
+          </div>
+        ) : <p className="wp-help eq-hint">Tap a slot or an item. Items you haven't equipped are shown on your character as a preview, with ▲▼ against what you wear.</p>}
+        <div className="inv-foot"><span>✦ {inv.dust} soul dust · {inv.gold} g</span><span>🔮 {inv.souls} souls</span></div>
+      </div>
+    </div>
+  );
+}
+const RAR = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, mythic: 5 };
+// Marbles & Forge: your soul marbles (infuse, fuse) and forging new pieces.
+function ForgeTab({ w }) {
+  const [, bump] = useState(0), inv = w.inventory(), refresh = () => bump(x => x + 1);
+  return (
+    <div className="forge-tab">
+      <div className="inv-foot"><span>✦ {inv.dust} soul dust · {inv.gold} g</span><span>🔮 {inv.souls} souls</span></div>
+      <h3>Soul marbles</h3>
       <MarbleBag inv={inv} w={w} onDone={refresh} />
+      <h3>Forge</h3>
       <ForgeNew w={w} onDone={refresh} />
+      <p className="wp-help">Set marbles into an item's sockets, and reforge or upgrade a single item, from Equipment.</p>
     </div>
   );
 }
 
-function GearTab({ loadout, onChange, host }) {
-  // Gear must be owned: bought from Gorran in Haven or found in the world. Locked items say where they come from.
-  const w = host && host.world ? host.world() : null;
-  const owned = new Set(w ? w.ownedGear() : []);
-  const has = id => !w || owned.has(id);
+function LookTab({ loadout, onChange }) {
   const setLook = (k, v) => onChange({ ...loadout, look: { ...loadout.look, [k]: v } });
-  const setGear = (slot, id) => onChange({ ...loadout, gear: { ...loadout.gear, [slot]: id } });
-  const kit = resolveLoadout(loadout);
   return (
         <div className="armory-body">
           <div className="armory-left">
             <HeroPreview loadout={loadout} />
-            <div className="arm-stats">
-              <div>Max HP {kit.stats.hp >= 0 ? '+' : ''}{kit.stats.hp}</div>
-              <div>Damage ×{kit.stats.dmgMult.toFixed(2)}{kit.stats.dmg ? ' +' + kit.stats.dmg : ''}</div>
-              <div>Speed {kit.stats.speed >= 0 ? '+' : ''}{Math.round(kit.stats.speed * 100)}%</div>
-              <div>Spell +{kit.stats.spell}</div>
-            </div>
           </div>
           <div className="armory-right">
             <h3>Appearance</h3>
@@ -267,8 +301,6 @@ function GearTab({ loadout, onChange, host }) {
             </div>
             <Swatches label="Hair colour" colors={HAIR_COLORS} value={loadout.look.hairColor} onPick={v => setLook('hairColor', v)} />
             <Swatches label="Eyes" colors={EYE_COLORS} value={loadout.look.eyes} onPick={v => setLook('eyes', v)} />
-            <h3>Equipment</h3>
-            {w ? <Inventory w={w} loadout={loadout} onChange={onChange} /> : <p className="wp-help">Start the game to manage your gear.</p>}
           </div>
         </div>
   );
@@ -573,19 +605,35 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
   const [tab, setTab] = useState(startTab || 'gear');
   const w = host && host.world && host.world();
   const tree = w && w.treeInfo ? w.treeInfo() : null;
+  // four groups so the tab rows fit a phone: Character · Powers · Souls · Controls
+  const groups = [
+    { id: 'char', name: 'Character', tabs: [['gear', 'Equipment'], ['look', 'Appearance'], ['stats', 'Attributes']] },
+    { id: 'power', name: 'Powers', tabs: [['class', 'Class'], ['skills', 'Skills'], ['mastery', 'Mastery']] },
+    { id: 'souls', name: 'Souls', tabs: [['wsoul', 'Weapon Soul'], ['forge', 'Marbles & Forge']] },
+    { id: 'ctl', name: 'Controls', tabs: [['controls', 'Controls']] },
+  ];
+  const group = groups.find(gp => gp.tabs.some(t => t[0] === tab)) || groups[0];
+  const dot = { stats: Boolean(w && w.attrInfo().ap), class: Boolean(tree && (!tree.cls || tree.sp)) };
   return (
     <div className="armory" role="dialog" aria-label="Armory">
       <div className="armory-card">
         <div className="armory-head">
           <h2>☩ ARMORY ☩</h2>
-          <div className="tabs">
-            {[['gear', 'Look & Gear'], ['stats', 'Attributes' + (w && w.attrInfo().ap ? ' ●' : '')], ['class', 'Class' + (tree && (!tree.cls || tree.sp) ? ' ●' : '')], ['wsoul', 'Weapon Soul'], ['skills', 'Skills'], ['mastery', 'Mastery'], ['controls', 'Controls']].map(([id, name]) => (
-              <button key={id} className={'tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{name}</button>
+          <div className="tabs tab-groups">
+            {groups.map(gp => (
+              <button key={gp.id} className={'tab' + (gp === group ? ' on' : '')} onClick={() => setTab(gp.tabs[0][0])}>{gp.name}{gp.tabs.some(t => dot[t[0]]) ? ' ●' : ''}</button>
             ))}
           </div>
           <button className="arm-close" onClick={onClose}>Close</button>
         </div>
-        {tab === 'gear' && <GearTab host={host} loadout={loadout} onChange={onChange} />}
+        {group.tabs.length > 1 && (
+          <div className="tabs sub-tabs">
+            {group.tabs.map(([id, name]) => <button key={id} className={'tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{name}{dot[id] ? ' ●' : ''}</button>)}
+          </div>
+        )}
+        {tab === 'gear' && (w ? <EquipTab w={w} loadout={loadout} onChange={onChange} /> : <p className="wp-help">Start the game to manage your gear.</p>)}
+        {tab === 'look' && <LookTab loadout={loadout} onChange={onChange} />}
+        {tab === 'forge' && w && <ForgeTab w={w} />}
         {tab === 'stats' && host && <StatsTab host={host} />}
         {tab === 'class' && w && <ClassTab w={w} onSkills={() => setTab('skills')} />}
         {tab === 'wsoul' && w && w.weaponSoulInfo && <WeaponSoulTab w={w} onGear={() => setTab('gear')} />}
