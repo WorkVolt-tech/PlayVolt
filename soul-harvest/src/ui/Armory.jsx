@@ -529,6 +529,46 @@ function StatsTab({ host }) {
   );
 }
 
+// Weapon Soul: pick which soul lives in your equipped weapon — it gives the weapon its personality.
+function WeaponSoulTab({ w, onGear }) {
+  const [, setN] = useState(0), [msg, setMsg] = useState(''), [pick, setPick] = useState(null);
+  const i = w.weaponSoulInfo(), cur = i.options.find(o => o.id === i.cur), sel = i.options.find(o => o.id === (pick || i.cur));
+  if (!i.uid) return (<div className="ws-tab"><p className="wp-help">Equip a weapon from your inventory first — souls live in weapons you own.</p><button className="ws-go" onClick={onGear}>Open Equipment</button></div>);
+  const short = i.souls < i.cost.souls ? `Needs ${i.cost.souls} souls (you have ${i.souls})` : i.dust < i.cost.dust ? `Needs ${i.cost.dust} soul dust (you have ${i.dust}) — salvage spare gear for dust` : '';
+  const owned = i.options.filter(o => o.n > 0), locked = i.options.filter(o => !o.n);
+  const infuse = id => { const why = w.infuseWeapon(i.uid, id); setMsg(why || 'The soul settles into your weapon.'); if (!why) setPick(null); setN(n => n + 1); };
+  return (
+    <div className="ws-tab">
+      <div className="ws-weapon" style={cur ? { borderColor: cur.col } : undefined}>
+        <div className="ws-wname">{i.name}</div>
+        <div className="ws-wsoul">{cur ? <><b style={{ color: cur.col }}>{cur.icon} {cur.name} soul</b> — {i.shape}, which {cur.does}.</> : <>No soul yet. {i.shape} once it holds one.</>}</div>
+        {Boolean(i.form) && <div className="ws-form">{i.form}</div>}
+      </div>
+      <h3>Your souls <span className="ws-cost">Infusing costs {i.cost.souls} souls · {i.cost.dust} soul dust (you have {i.souls} · {i.dust})</span></h3>
+      {owned.length === 0 && <p className="wp-help">Defeat monsters to collect their souls — each kind drops its own.</p>}
+      <div className="ws-grid">
+        {owned.map(o => (
+          <button key={o.id} className={'ws-soul' + (o.id === i.cur ? ' cur' : '') + (sel && sel.id === o.id ? ' sel' : '')} style={{ borderColor: o.col }} onClick={() => setPick(o.id)}>
+            <span className="ws-ic">{o.icon}</span><span className="ws-nm" style={{ color: o.col }}>{o.name}</span><span className="ws-n">×{o.n} · R{o.rank}</span>
+          </button>
+        ))}
+      </div>
+      {sel && (
+        <div className="ws-detail" style={{ borderColor: sel.col }}>
+          <b style={{ color: sel.col }}>{sel.icon} {sel.name} soul in your {i.name}:</b> {i.shape}, which {sel.does}. Grows stronger with the soul's rank (R{sel.rank}).
+          {sel.id === i.cur ? <div className="ws-note">This soul is already in your weapon.</div>
+            : <button className="ws-go" disabled={Boolean(short)} title={short} onClick={() => infuse(sel.id)}>✦ Infuse {sel.name}{short ? ` — ${short}` : ''}</button>}
+        </div>
+      )}
+      {msg && <p className="ct-msg">{msg}</p>}
+      {locked.length > 0 && (
+        <details className="ws-locked"><summary>Souls you haven't found ({locked.length})</summary>
+          {locked.map(o => <div key={o.id} className="ws-lk"><span>{o.icon} <b>{o.name}</b> — {o.does}.</span><i>Dropped by: {o.from}</i></div>)}
+        </details>
+      )}
+    </div>
+  );
+}
 export default function Armory({ loadout, onChange, binds, onBinds, host, onClose, startTab }) {
   const [tab, setTab] = useState(startTab || 'gear');
   const w = host && host.world && host.world();
@@ -539,7 +579,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
         <div className="armory-head">
           <h2>☩ ARMORY ☩</h2>
           <div className="tabs">
-            {[['gear', 'Look & Gear'], ['stats', 'Attributes' + (w && w.attrInfo().ap ? ' ●' : '')], ['class', 'Class' + (tree && (!tree.cls || tree.sp) ? ' ●' : '')], ['skills', 'Skills'], ['mastery', 'Mastery'], ['controls', 'Controls']].map(([id, name]) => (
+            {[['gear', 'Look & Gear'], ['stats', 'Attributes' + (w && w.attrInfo().ap ? ' ●' : '')], ['class', 'Class' + (tree && (!tree.cls || tree.sp) ? ' ●' : '')], ['wsoul', 'Weapon Soul'], ['skills', 'Skills'], ['mastery', 'Mastery'], ['controls', 'Controls']].map(([id, name]) => (
               <button key={id} className={'tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{name}</button>
             ))}
           </div>
@@ -548,6 +588,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
         {tab === 'gear' && <GearTab host={host} loadout={loadout} onChange={onChange} />}
         {tab === 'stats' && host && <StatsTab host={host} />}
         {tab === 'class' && w && <ClassTab w={w} onSkills={() => setTab('skills')} />}
+        {tab === 'wsoul' && w && w.weaponSoulInfo && <WeaponSoulTab w={w} onGear={() => setTab('gear')} />}
         {tab === 'skills' && host && <SkillsTab host={host} />}
         {tab === 'mastery' && w && w.masteryInfo && <MasteryTab w={w} />}
         {tab === 'controls' && <ControlsTab binds={binds} onBinds={onBinds} />}

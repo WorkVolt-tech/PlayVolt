@@ -134,7 +134,9 @@ export const player = {
       const h = this.hang; h.x = h.side > 0 ? h.p.wx : h.p.wx + h.p.w; h.top = h.p.y;   // follows a moving ledge
       this.vx = 0; this.vy = 0; this.atk = null; this.atkBox = null; this.dir = h.side;
       this.x = h.x - h.side * (this.w / 2 + 1); this.y = h.top + this.h / 2 - 4;
-      if (this.jumpBuf > 0 || upTap) {                              // pull yourself up
+      const toward = h.side > 0 ? right && !left : left && !right;
+      h.held = toward ? (h.held || 0) + dt : 0;
+      if (this.jumpBuf > 0 || upTap || h.auto || h.held >= 260) {   // pull yourself up (one-way ledges at once; others if you keep pushing in)
         this.hang = null; this.jumpBuf = 0;
         this.climb = { t: 0, x0: this.x, y0: this.y, x1: h.x + h.side * (this.w / 2 + 3), y1: h.top - this.h / 2 - .5 };
         addPart(h.x, h.top, '#a89880', 4, 2);
@@ -285,7 +287,7 @@ export const player = {
         const ex = side > 0 ? p.wx : p.wx + p.w;                     // the edge nearest you
         if (Math.abs(reach - ex) > 7 || hands < p.y - 8 || hands > p.y + 16) continue;
         if (platforms.some(q => q !== p && q.kind === 'solid' && q.wx < ex + side * 4 + 12 && q.wx + q.w > ex + side * 4 - 12 && q.y < p.y && q.y + q.h > p.y - this.h)) continue;   // no room up there
-        this.hang = { p, x: ex, top: p.y, side }; this.airJumps = 1; this.airDash = true; this.wallT = 0;
+        this.hang = { p, x: ex, top: p.y, side, auto: p.kind !== 'solid' }; this.airJumps = 1; this.airDash = true; this.wallT = 0;   // floating one-way ledges mantle you straight up — never leave you hanging
         addPart(ex, p.y, '#a89880', 3, 1.5); break;
       }
     }

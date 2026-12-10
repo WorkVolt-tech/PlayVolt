@@ -4,7 +4,7 @@ import { ART_MODE, CLASSES, NODE, SP_PER_LEVEL, applyTree, bindTree, branchPts, 
 import { MASTERY, applyMastery, bindMastery, gainMastery, levelOf, resetMasteryFx, unlocks } from '../combat/mastery.js';
 import { wshots } from '../combat/ranged.js';
 import { POTION_MAX, addFx, rankOf } from '../combat/skills.js';
-import { bindForms, formInfo, formText } from '../combat/soulforms.js';
+import { bindForms, formInfo, formOf, formText } from '../combat/soulforms.js';
 import { PASSIVE, PASSIVE_SLOTS_AT, SOUL, SOULS } from '../combat/souls.js';
 import { WEAPON_LABEL, artLine, weaponType } from '../combat/weaponarts.js';
 import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
@@ -17,8 +17,9 @@ import { game } from '../game.js';
 import { item } from '../gear.js';
 import { onKill } from '../loot/effects.js';
 import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemName, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
-import { WSOUL_COL, wsoulCost } from '../loot/soulweapon.js';
+import { PAYLOAD_TXT, SHAPE_TXT, WSOUL_COL, wsoulCost } from '../loot/soulweapon.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
+import { dropSources } from '../ui/skillsPanel.js';
 import { level, platforms } from './level.js';
 import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GEAR, TRIALS } from './maps.js';
 import { loadSave, writeSave } from './save.js';
@@ -602,6 +603,19 @@ export function socketGem(uid, t, tier, soul = null) {
   inst.sockets[si] = p.gems.splice(gi, 1)[0]; save(); if (S.reapplyKit) S.reapplyKit(); return true;
 }
 // infuse a weapon with a soul (replaces any soul it had)
+// the Weapon Soul tab: your equipped weapon and every soul — what it would do on this weapon, owned or not
+const FORM_PAYLOAD = { heavy: 'Gravewarden: the soul hits harder and cracks the ground around the foe', swift: 'Duskrunner: the soul splits — shards also hit 2 nearby foes', spectral: 'Soulweaver: the soul strikes, then pulses again a moment later' };
+export function weaponSoulInfo() {
+  const p = world.prog, uid = p.eq.weapon, inst = uid && instById(uid);
+  const base = inst ? baseItem('weapon', inst.base) : null, type = base ? base.type : null, c = wsoulCost;
+  const f = formOf();
+  return {
+    uid: inst ? uid : null, name: inst ? itemName(inst) : null, type, shape: type ? SHAPE_TXT[type] : '',
+    form: f ? FORM_PAYLOAD[f] : '', cur: inst && inst.soul ? inst.soul : null, cost: c, souls: player.souls, dust: p.dust,
+    options: SOULS.map(s => ({ id: s.id, icon: s.icon, name: s.name.replace(/^the /i, ''), col: WSOUL_COL[s.id] || s.col, n: soulInv[s.id] || 0, rank: soulInv[s.id] ? rankOf(s.id) : 0,
+      does: PAYLOAD_TXT[s.id], from: dropSources(s.id) })),
+  };
+}
 export function infuseWeapon(uid, soul) {
   const inst = instById(uid), c = wsoulCost; if (!inst || inst.slot !== 'weapon') return 'Only weapons';
   if (!SOUL[soul] || !soulInv[soul]) return 'Collect that soul first';

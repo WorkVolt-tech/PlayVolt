@@ -52,6 +52,8 @@ export function updateSoulPanel() {
     const div = document.createElement('div'); div.className = 'soul-entry';
     div.title = hi ? (hi - n) + ' more for rank ' + (r + 1) : 'max rank';
     div.innerHTML = `<span class="se-icon">${s.icon}</span><span class="se-rank">R${r}</span><div class="se-bar"><div class="se-fill" style="width:${pct}%;background:${s.col}"></div></div><span class="se-count">${hi ? n + '/' + hi : 'MAX'}</span>`;
+    div.style.cursor = 'pointer'; div.onclick = () => S.openWorldUI && S.openWorldUI({ kind: 'wsoul' });   // tap a soul: put it in your weapon
     cont.appendChild(div);
   });
+  if (cont.children.length) { const b = document.createElement('button'); b.className = 'soul-infuse'; b.textContent = '✦ Put a soul in your weapon'; b.onclick = e => { e.currentTarget.blur(); if (S.openWorldUI) S.openWorldUI({ kind: 'wsoul' }); }; cont.appendChild(b); }
 }
