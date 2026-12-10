@@ -11,6 +11,7 @@ import { game } from '../game.js';
 import { restAngle } from '../gear.js';
 import { ARM, FAR_ARM, FAR_SHOULDER, LIFT, OFF_DAGGER, SHOULDER, drawHero } from '../hero.js';
 import { dashCDMult, gearAttackSpeed, guardHit, onDodge, soulPhase } from '../loot/effects.js';
+import { onFinisher } from '../loot/soulweapon.js';
 import { levelUpBanner, showMsg, updateHP, updateMP, updatePotions, updateSkillCD, updateXP } from '../ui/hud.js';
 import { platforms, pushOutSolids, resolveGroundCollision, solidUnder } from '../world/level.js';
 
@@ -216,6 +217,7 @@ export const player = {
           this.atkBox = null;
         } else if (!a.lunged && a.t >= d.a0) {
           a.lunged = true;
+          if (d.heavy) onFinisher(d);                                  // soul-infused weapon: the finisher releases the soul
           if (this.onGround) this.vx = this.dir * d.lunge;
           addPart(this.x + this.dir * 30, this.y + d.oy, d.heavy ? '#ffaa44' : '#e8d8b0', d.heavy ? 10 : 5, d.heavy ? 6 : 4);
           if (d.heavy) shake.t = Math.max(shake.t, 3);

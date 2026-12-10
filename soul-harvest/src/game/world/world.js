@@ -14,6 +14,7 @@ import { game } from '../game.js';
 import { item } from '../gear.js';
 import { onKill } from '../loot/effects.js';
 import { AFFIXES, ELEMENTS, EMPTY_BASES, GEMS, RARITY, SOUL_FX, WORLD_BASES, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemName, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
+import { WSOUL_COL, wsoulCost } from '../loot/soulweapon.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
 import { level, platforms } from './level.js';
 import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GEAR, TRIALS } from './maps.js';
@@ -550,7 +551,7 @@ export function refreshStats() {
 }
 export function applyInstances(kit) {
   const st = kit.stats;
-  Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, dmgPct: 0, gold: 0, mp: 0, elem: {}, specials: [], soulFx: {} });
+  Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, dmgPct: 0, gold: 0, mp: 0, elem: {}, specials: [], soulFx: {}, wsoul: null });
   if (!world.prog || !world.prog.eq) return kit;
   for (const [slot, uid] of Object.entries(world.prog.eq)) {
     const inst = instById(uid); if (!inst || kit.ids[slot] !== inst.base) continue;              // the look and the item must agree
@@ -561,6 +562,10 @@ export function applyInstances(kit) {
     for (const [t, v] of Object.entries(b.elem)) st.elem[t] = (st.elem[t] || 0) + v;
     st.specials.push(...b.specials);
     for (const [k, v] of Object.entries(b.soulFx)) st.soulFx[k] = (st.soulFx[k] || 0) + v;
+    if (slot === 'weapon' && inst.soul && SOUL[inst.soul]) {                     // soul-infused weapon: glows in the soul's colour
+      st.wsoul = { id: inst.soul, rank: Math.max(1, rankOf(inst.soul)) };
+      const col = WSOUL_COL[inst.soul]; kit.gear = { ...kit.gear, weapon: { ...kit.gear.weapon, glow: col, trail: [col, '#ffffff'] } };
+    }
   }
   return kit;
 }
@@ -585,6 +590,17 @@ export function socketGem(uid, t, tier, soul = null) {
   const p = world.prog, inst = instById(uid); if (!inst) return false;
   const si = inst.sockets.indexOf(null), gi = p.gems.findIndex(g => g.t === t && g.tier === tier && (g.soul || null) === (soul || null)); if (si < 0 || gi < 0) return false;
   inst.sockets[si] = p.gems.splice(gi, 1)[0]; save(); if (S.reapplyKit) S.reapplyKit(); return true;
+}
+// infuse a weapon with a soul (replaces any soul it had)
+export function infuseWeapon(uid, soul) {
+  const inst = instById(uid), c = wsoulCost; if (!inst || inst.slot !== 'weapon') return 'Only weapons';
+  if (!SOUL[soul] || !soulInv[soul]) return 'Collect that soul first';
+  if (inst.soul === soul) return 'Already holds that soul';
+  if (player.souls < c.souls) return `Needs ${c.souls} souls`;
+  if (world.prog.dust < c.dust) return `Needs ${c.dust} soul dust`;
+  player.souls -= c.souls; world.prog.dust -= c.dust; updateSouls(); inst.soul = soul;
+  notif(`✦ ${SOUL[soul].icon} ${itemName(inst)} now holds a ${SOUL[soul].name} soul`); flash(WSOUL_COL[soul], .3);
+  if (world.prog.eq.weapon === uid) refreshStats(); save(); return '';
 }
 // infuse a plain marble with a soul you have collected: costs souls (the 🔮 counter) and soul dust
 export function infuseGem(t, tier, soul) {

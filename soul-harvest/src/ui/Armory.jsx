@@ -111,10 +111,29 @@ function ForgePanel({ w, it, onDone }) {
         {c.socket && <button onClick={() => go('socket')}>Add socket ({cost(c.socket)})</button>}
       </div>
       {ench && <div className="inv-actions">{c.lines.map(l => <button key={l.line} onClick={() => go('enchant', l.line)}>↻ {l.t}</button>)}</div>}
+      {it.slot === 'weapon' && <WeaponSoul w={w} it={it} onDone={onDone} setMsg={setMsg} />}
       {msg && <span className="ct-msg">{msg}</span>}
     </div>
   );
 }
+// Infuse the weapon with a soul: its finisher (or some of its shots) becomes that soul's attack.
+function WeaponSoul({ w, it, onDone, setMsg }) {
+  const [open, setOpen] = useState(false);
+  const souls = w.inventory().infusable;
+  return (
+    <>
+      <div className="inv-actions">
+        <button className={open ? 'on' : ''} onClick={() => setOpen(o => !o)}>{it.soul ? '✦ Change weapon soul…' : '✦ Infuse weapon with a soul…'} (40 souls · 20 dust)</button>
+      </div>
+      {open && (souls.length === 0 ? <span className="ct-msg">Collect souls from monsters first.</span> : (
+        <div className="inv-actions">
+          {souls.map(s => <button key={s.id} disabled={it.soul === s.id} style={{ borderColor: s.col }} onClick={() => { const why = w.infuseWeapon(it.uid, s.id); setMsg(why || ''); if (!why) { setOpen(false); onDone(); } }}>{s.icon} {s.name.replace(/^the /, '')}</button>)}
+        </div>
+      ))}
+    </>
+  );
+}
+
 // Forge a brand-new item from any base you have found (at least Uncommon, rolled at your level).
 function ForgeNew({ w, onDone }) {
   const [slot, setSlot] = useState(null), [msg, setMsg] = useState('');

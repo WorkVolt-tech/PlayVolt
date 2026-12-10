@@ -5,6 +5,7 @@ import { addPart, floatTxt, worldToScreen } from '../core/util.js';
 import { knock, player } from '../entities/player.js';
 import { ARM, LIFT, SHOULDER } from '../hero.js';
 import { onWeaponHit } from '../loot/effects.js';
+import { shotPayload, soulShot } from '../loot/soulweapon.js';
 import { platforms } from '../world/level.js';
 
 // Attack in the air), but the weapon looses a shot at the release time `a0` instead of sweeping a blade.
@@ -118,7 +119,8 @@ export function fireShots(p, d) {
   for (let i = 0; i < n; i++) {
     const aim = d.aim + (n > 1 ? (i - (n - 1) / 2) * sh.spread : 0) + (sh.jitter ? (Math.random() - .5) * 2 * sh.jitter : 0), c = Math.cos(aim), s = Math.sin(aim);
     const x = p.x + dir * (SHOULDER.x + c * reach), y = p.y + upY + SHOULDER.y + s * reach;
-    wshots.push({ ...sh, col, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: d.dmg, kb: d.kb || (sh.kind === 'orb' ? 5 : 3), hit: new Set(), left: sh.pierce || 1, dir, trail: [] });
+    const soul = soulShot(d);
+    wshots.push({ ...sh, col: soul ? soul.col : col, soul, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: d.dmg, kb: d.kb || (sh.kind === 'orb' ? 5 : 3), hit: new Set(), left: sh.pierce || 1, dir, trail: [] });
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
   addPart(p.x + dir * (SHOULDER.x + reach), p.y + upY + SHOULDER.y, col, sh.kind === 'arrow' ? 3 : 6, 3);
@@ -138,11 +140,13 @@ function strike(s, e, scale = 1) {
   e.hit(dmg); floatTxt(e.wx, e.y - 32, '-' + dmg, roll.crit ? '#ffffff' : '#ffcc44');
   if (roll.crit) floatTxt(e.wx, e.y - 46, 'CRIT!', '#fff0a0');
   onWeaponHit(e, dmg, roll.crit);
+  if (s.soul && !s.soul.big) shotPayload(s, e);
   knock(e, Math.sign(e.wx - s.x) || s.dir, s.kb);
   addPart(e.wx, e.y, s.col, 5, 5);
 }
 
 function orbBurst(s, enemies) {
+  if (s.soul) shotPayload(s, null);
   addPart(s.x, s.y, s.col, s.kind === 'rocket' ? 26 : 14, s.kind === 'rocket' ? 9 : 6); addPart(s.x, s.y, '#ffffff', 6, 4); shake.t = Math.max(shake.t, s.kind === 'rocket' ? 10 : 4);
   if (s.kind === 'rocket') { addPart(s.x, s.y, '#5a5a5a', 14, 5); S.hitStop = Math.max(S.hitStop, 40); }
   s.boom = 14;
@@ -166,7 +170,7 @@ export function updateWeaponShots(dt, enemies) {
     s.trail.push([s.x, s.y]); if (s.trail.length > (s.kind === 'orb' ? 8 : 5)) s.trail.shift();
     for (let k = 0; k < 2 && s.life > 0; k++) {          // two half-steps so fast bolts can't skip a thin foe
       s.x += s.vx / 2; s.y += s.vy / 2; s.vy += s.grav / 2;
-      if (inSolid(s.x, s.y)) { if (s.aoe) orbBurst(s, enemies); else addPart(s.x, s.y, s.kind === 'bullet' ? '#ffe9a0' : '#bba890', s.kind === 'bullet' ? 3 : 4, 3); s.life = 0; break; }
+      if (inSolid(s.x, s.y) && !(s.soul && s.soul.id === 'ghost')) {   /* wraith shots pass through walls */ if (s.aoe) orbBurst(s, enemies); else addPart(s.x, s.y, s.kind === 'bullet' ? '#ffe9a0' : '#bba890', s.kind === 'bullet' ? 3 : 4, 3); s.life = 0; break; }
       for (const e of enemies) {
         if (e.dead || e.hidden || s.hit.has(e)) continue;
         if (Math.abs(e.wx - s.x) < e.w / 2 + s.r && Math.abs(e.y - s.y) < e.h / 2 + s.r) {

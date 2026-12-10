@@ -1,5 +1,6 @@
 // Loot: every piece of gear you find is its own roll — a base item (its look and base stats), an item level,
 import { ITEMS, itemDef } from '../gear.js';
+import { WSOUL_COL, wsoulDesc } from './soulweapon.js';
 
 // a rarity, random bonus attributes, maybe an element (weapons), maybe a special effect, and sockets for gems.
 // Three players can find the same Knight Sword with completely different attributes.
@@ -182,6 +183,7 @@ export function itemCard(inst) {
   for (const a of inst.affixes) lines.push({ t: AFFIXES[a.k].fmt(a.v), c: '#8ab8ff' });
   if (inst.elem) lines.push({ t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage — ${ELEMENTS[inst.elem.t].what}`, c: ELEMENTS[inst.elem.t].col });
   if (inst.special) lines.push({ t: `${SPECIALS[inst.special].name}: ${SPECIALS[inst.special].desc}`, c: r.col });
+  if (inst.soul && inst.slot === 'weapon') { const b = baseItem('weapon', inst.base); lines.push({ t: wsoulDesc(b.type, inst.soul), c: WSOUL_COL[inst.soul] }); }
   for (const g of inst.sockets) lines.push(g ? { t: `${gemName(g)}: ${GEMS[g.t].fmt(GEMS[g.t].vals[g.tier])}${g.soul ? ' · ' + SOUL_FX[g.soul].desc(g.tier + 1) : ''}`, c: GEMS[g.t].col, marble: { ...g, scol: g.soul ? SOUL_FX[g.soul].col : null } } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
   return { name: itemName(inst), rarity: r.name, col: r.col, sub: `${r.name} · Level ${inst.lv}`, lines };
 }

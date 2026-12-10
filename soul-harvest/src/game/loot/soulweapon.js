@@ -1,0 +1,148 @@
+// Soul-infused weapons. One soul per weapon. The weapon glows in the soul's colour, its swing trail / shots take
+import { TOUGH, meleeDamage } from '../combat/attrs.js';
+import { addFx } from '../combat/skills.js';
+import { SOUL } from '../combat/souls.js';
+import { S, ctx, shake } from '../core/state.js';
+import { addPart, floatTxt, worldToScreen } from '../core/util.js';
+import { glow } from '../entities/enemy.js';
+import { knock, player } from '../entities/player.js';
+import { game } from '../game.js';
+
+// that colour, and its signature moment becomes a soul attack:
+//
+//   WHAT happens is the soul's PAYLOAD (fire bursts, ice freezes, lightning chains, bats bite, bone spikes erupt,
+//   blood heals, shadow echoes, skulls hunt, drain restores, the wraith passes through everything).
+//   HOW it is delivered is the WEAPON's SHAPE (a sword throws a wave, a greatsword cracks the ground on both sides,
+//   an axe is thrown and comes back, a scythe reaps a full circle, daggers fan out, a spear fires a lance, gauntlets
+//   raise a pillar, a whip lashes up to 3 foes; ranged weapons carry it on their shots, each in their own rhythm).
+//
+// So a Fire sword throws a burning wave, a Fire spear fires a lance that sets a line ablaze, a Fire machine gun
+// lights every 6th bullet… 10 souls × 17 weapon types, every pairing its own attack.
+// Damage runs through meleeDamage (weapon scaling, attributes, crits) and grows with the soul's rank.
+
+
+export const WSOUL_COL = { bat: '#a066dd', bone: '#e8d8b0', ghost: '#bfd8ff', blood: '#ff2a4a', shadow: '#6a5aaa', lightning: '#ffe04a', ice: '#9fe8ff', skull: '#7aff9a', drain: '#e070e0', fire: '#ff7a2a' };
+export const PAYLOAD_TXT = {
+  fire: 'bursts into flame around each foe it hits and sets them burning', ice: 'freezes the foes it hits', lightning: 'chains lightning to 3 more foes',
+  bat: 'releases bats that bite nearby foes', bone: 'raises bone spikes that stun', blood: 'heals you for part of the damage',
+  shadow: 'strikes again a moment later', skull: 'sends a skull hunting another foe', drain: 'restores HP and mana',
+  ghost: 'passes through walls and armor, and makes you untouchable for an instant',
+};
+export const SHAPE_TXT = {
+  sword: 'Finisher throws a soul wave', greatsword: 'Finisher cracks the ground on both sides', axe: 'Finisher throws a spinning soul axe that comes back',
+  scythe: 'Finisher reaps a full circle', daggers: 'Finisher fans out 3 soul knives', spear: 'Finisher fires a piercing lance', gauntlets: 'Finisher raises a soul pillar under the nearest foe',
+  whip: 'Finisher lashes up to 3 foes at once', bow: 'Volley arrows carry the soul', crossbow: 'Every bolt carries the soul', staff: 'Every third orb carries the soul',
+  wand: 'Every third spark carries the soul', glock: 'Every 4th shot carries the soul', revolver: 'Every shot carries the soul', machinegun: 'Every 6th bullet carries the soul',
+  rifle: 'The last round of each burst carries the soul', bazooka: 'Rockets carry the soul and its blast is doubled',
+};
+export const wsoulDesc = (type, soul) => `${SOUL[soul].icon} ${SOUL[soul].name} soul — ${SHAPE_TXT[type] || 'Finisher releases the soul'}, which ${PAYLOAD_TXT[soul]}.`;
+export const wsoulCost = { souls: 40, dust: 20 };
+
+const ws = () => (S.kit && S.kit.stats.wsoul) || null;
+const foes = () => game.enemies.filter(e => !e.dead && !e.hidden);
+const rankMul = () => { const w = ws(); return w ? 1 + .12 * (w.rank - 1) : 1; };
+function hurt(e, base, col) {
+  if (!e || e.dead || e.hidden) return 0;
+  const r = meleeDamage(base, e, S.ATK.type);
+  if (ws() && ws().id === 'ghost' && (e.isBoss || e.type.armor)) r.dmg = Math.round(r.dmg / (1 - (e.isBoss ? TOUGH.boss : TOUGH.armored)));   // the wraith ignores armor
+  const d = r.dmg;
+  e.hit(d); e.hitFlash = Math.max(e.hitFlash || 0, 90);
+  floatTxt(e.wx, e.y - 34, '-' + d, r.crit ? '#ffffff' : col); if (r.crit) floatTxt(e.wx, e.y - 48, 'CRIT!', '#fff0a0');
+  return d;
+}
+const near = (x, y, r, skip, n = 99) => foes().filter(e => !skip.has(e) && Math.hypot(e.wx - x, e.y - y) < r).sort((a, b) => Math.hypot(a.wx - x, a.y - y) - Math.hypot(b.wx - x, b.y - y)).slice(0, n);
+function ring(x, y, col, R, ms = 320, flat = .5) {
+  addFx({ t: 0, update(dt) { this.t += dt; return this.t < ms; },
+    draw() { const k = this.t / ms; ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 4 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(worldToScreen(x), y, 8 + k * R, (8 + k * R) * flat, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } });
+}
+function zapLine(a, b, col) {
+  addFx({ t: 0, pts: Array.from({ length: 8 }, (_, i) => [a.x + (b.x - a.x) * i / 7 + (i && i < 7 ? (Math.random() - .5) * 16 : 0), a.y + (b.y - a.y) * i / 7 + (i && i < 7 ? (Math.random() - .5) * 16 : 0)]),
+    update(dt) { this.t += dt; return this.t < 200; },
+    draw() { ctx.save(); ctx.globalAlpha = 1 - this.t / 200; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); this.pts.forEach(([x, y], i) => (i ? ctx.lineTo(worldToScreen(x), y) : ctx.moveTo(worldToScreen(x), y))); ctx.stroke(); ctx.restore(); } });
+}
+const heal = n => { if (n <= 0 || player.dead) return; player.hp = Math.min(player.maxHp, player.hp + n); if (S.updateHP) S.updateHP(); };
+
+// ── payloads: what the soul does where the attack lands. e = foe hit (or null), D = base damage of the soul attack ──
+const PAYLOAD = {
+  fire(x, y, e, D) { ring(x, y, '#ff7a2a', 60); addPart(x, y, '#ff6600', 10, 5);
+    for (const o of near(x, y, 65, new Set())) { hurt(o, D * (o === e ? 1 : .6), '#ffaa44'); o.burn = { t: 2000, d: Math.max(2, Math.round(D * .12)), k: 0 }; } },
+  ice(x, y, e, D) { ring(x, y, '#bfeaff', 50, 300, .6); for (const o of e ? [e] : near(x, y, 50, new Set(), 2)) { hurt(o, D, '#bfeaff'); if (!o.isBoss) { o.frozen = Math.max(o.frozen || 0, 1400); floatTxt(o.wx, o.y - 56, 'FROZEN', '#9fe0ff'); } } },
+  lightning(x, y, e, D) { const hit = new Set(e ? [e] : []); if (e) hurt(e, D, '#ffee66'); let from = { x, y };
+    for (const o of near(x, y, 190, hit, 3)) { zapLine(from, { x: o.wx, y: o.y }, '#ffe04a'); hurt(o, D * .7, '#ffee66'); hit.add(o); from = { x: o.wx, y: o.y }; } },
+  bat(x, y, e, D) { if (e) hurt(e, D * .6, '#c8a0ff');
+    for (const o of near(x, y, 170, new Set(), 3)) addFx({ t: 0, o, sx: x, sy: y - 10, update(dt) { this.t += dt; if (this.t >= 260 && !this.done) { this.done = true; hurt(this.o, D * .45, '#c8a0ff'); addPart(this.o.wx, this.o.y, '#4a1460', 5, 3); } return this.t < 280; },
+      draw() { const k = Math.min(1, this.t / 260), bx = worldToScreen(this.sx + (this.o.wx - this.sx) * k), by = this.sy + (this.o.y - this.sy) * k - Math.sin(k * Math.PI) * 30; glow(bx, by, '#8a3acc', 6, .6); ctx.fillStyle = '#2a0838'; ctx.fillRect(bx - 4, by - 1, 8, 2); } }); },
+  bone(x, y, e, D) { for (const o of e ? [e, ...near(x, y, 60, new Set([e]), 2)] : near(x, y, 60, new Set(), 3)) { hurt(o, D * (o === e ? 1 : .6), '#e8d8b0'); o.stun = Math.max(o.stun || 0, 500); knock(o, 0, 0); o.vy = Math.min(o.vy || 0, -4);
+      addFx({ t: 0, x: o.wx, y: o.y + o.h / 2, update(dt) { this.t += dt; return this.t < 350; }, draw() { const k = this.t < 100 ? this.t / 100 : 1 - (this.t - 100) / 250, sx = worldToScreen(this.x); ctx.save(); ctx.globalAlpha = Math.max(0, k); ctx.fillStyle = '#e8e4d8';
+        for (const dx of [-7, 0, 7]) { ctx.beginPath(); ctx.moveTo(sx + dx - 3, this.y); ctx.lineTo(sx + dx, this.y - 26 * k - (dx ? 0 : 8)); ctx.lineTo(sx + dx + 3, this.y); ctx.fill(); } ctx.restore(); } }); } },
+  blood(x, y, e, D) { let got = 0; for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) got += hurt(o, D, '#ff4466'); addPart(x, y, '#cc0033', 10, 4);
+    const h = Math.max(1, Math.round(got * .35)); if (got) { heal(h); floatTxt(player.x, player.y - 50, '+' + h + ' HP', '#55ff99'); } },
+  shadow(x, y, e, D) { const ts = e ? [e] : near(x, y, 60, new Set(), 2); for (const o of ts) hurt(o, D * .8, '#a89aff');
+    game.later(280, () => { for (const o of ts) if (!o.dead) { hurt(o, D * .8, '#a89aff'); addPart(o.wx, o.y, '#3a2a6a', 8, 4); } }); },
+  skull(x, y, e, D) { if (e) hurt(e, D * .7, '#bbffbb'); const t = near(x, y, 320, new Set(e ? [e] : []), 1)[0];
+    if (t) addFx({ t: 0, x, y, o: t, update(dt) { this.t += dt; const dx = this.o.wx - this.x, dy = this.o.y - this.y, d = Math.hypot(dx, dy); if (d < 12 || this.o.dead) { if (!this.o.dead) hurt(this.o, D, '#bbffbb'); addPart(this.x, this.y, '#88ff99', 8, 4); return false; } this.x += dx / d * 8; this.y += dy / d * 8; return this.t < 1500; },
+      draw() { const sx = worldToScreen(this.x); glow(sx, this.y, '#33cc66', 9, .7); ctx.fillStyle = '#e8e4d8'; ctx.beginPath(); ctx.arc(sx, this.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#1a1010'; ctx.fillRect(sx - 3, this.y - 2, 2, 2); ctx.fillRect(sx + 1, this.y - 2, 2, 2); } }); },
+  drain(x, y, e, D) { let got = 0; for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) got += hurt(o, D, '#e8a0e8');
+    if (got) { heal(Math.round(got * .2)); player.mp = Math.min(player.maxMp, player.mp + Math.max(2, Math.round(got * .08))); if (S.updateMP) S.updateMP(); addPart(player.x, player.y, '#e070e0', 6, 2); } },
+  ghost(x, y, e, D) { for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) hurt(o, D * 1.1, '#cfe4ff');
+    player.iframes = Math.max(player.iframes, 300); addPart(x, y, '#bfd8ff', 8, 3); },
+};
+function payload(x, y, e, D) { const w = ws(); if (w && PAYLOAD[w.id]) PAYLOAD[w.id](x, y, e, D); }
+
+// ── melee shapes: the finisher of the combo releases the soul in the weapon's own way ──
+const fwd = () => player.dir;
+function traveller(o) {          // a moving hitbox that applies the payload to each foe once
+  o.t = 0; o.hit = new Set();
+  o.update = function (dt) {
+    this.t += dt; this.x += this.vx; this.y += this.vy || 0; if (this.back && this.t > this.back) { this.vx += (player.x > this.x ? 1 : -1) * .9; if (Math.abs(player.x - this.x) < 20 && this.t > this.back + 100) return false; }
+    for (const e of foes()) if (!this.hit.has(e) && Math.abs(e.wx - this.x) < e.w / 2 + this.r && Math.abs(e.y - this.y) < e.h / 2 + this.r) { this.hit.add(e); payload(e.wx, e.y, e, this.D); }
+    if (Math.random() < .6) addPart(this.x, this.y, this.col, 1, 1.5);
+    return this.t < this.life;
+  };
+  return addFx(o);
+}
+const SHAPES = {
+  sword(D, col) { traveller({ x: player.x + fwd() * 24, y: player.y - 4, vx: fwd() * 8, r: 16, D, col, life: 420,
+    draw() { const sx = worldToScreen(this.x); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.globalAlpha = .9; ctx.beginPath(); ctx.arc(sx - Math.sign(this.vx) * 10, this.y, 18, -1.1, 1.1, this.vx < 0); ctx.stroke(); ctx.restore(); } }); },
+  greatsword(D, col) { for (const dir of [-1, 1]) traveller({ x: player.x, y: player.y + 12, vx: dir * 7, r: 14, D, col, life: 320,
+    draw() { const sx = worldToScreen(this.x); ctx.save(); ctx.fillStyle = col; ctx.globalAlpha = .75; ctx.beginPath(); ctx.moveTo(sx - 8, this.y + 8); ctx.lineTo(sx, this.y - 18 - Math.random() * 6); ctx.lineTo(sx + 8, this.y + 8); ctx.fill(); ctx.restore(); } }); shake.t = Math.max(shake.t, 6); },
+  axe(D, col) { traveller({ x: player.x + fwd() * 20, y: player.y - 8, vx: fwd() * 9, r: 14, D, col, life: 1100, back: 330,
+    draw() { const sx = worldToScreen(this.x); ctx.save(); ctx.translate(sx, this.y); ctx.rotate(this.t * .03); glow(0, 0, col, 14, .5); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, -2); ctx.quadraticCurveTo(12, -12, 10, 6); ctx.lineTo(0, 2); ctx.fill(); ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-12, 0); ctx.stroke(); ctx.restore(); } }); },
+  scythe(D, col) { ring(player.x, player.y, col, 110, 360, .55); const hit = new Set(); for (const e of near(player.x, player.y, 115, hit)) payload(e.wx, e.y, e, D); },
+  daggers(D, col) { for (const a of [-.18, 0, .18]) traveller({ x: player.x + fwd() * 14, y: player.y - 8, vx: fwd() * Math.cos(a) * 10, vy: Math.sin(a) * 10, r: 8, D: D * .35, col, life: 380,
+    draw() { const sx = worldToScreen(this.x); glow(sx, this.y, col, 6, .7); ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - 4, this.y - 1, 8, 2); } }); },
+  spear(D, col) { const x0 = player.x + fwd() * 20, x1 = x0 + fwd() * 260, y = player.y - 8;
+    for (const e of foes()) if ((e.wx - x0) * fwd() >= -10 && (e.wx - x1) * fwd() <= 10 && Math.abs(e.y - y) < e.h / 2 + 10) payload(e.wx, e.y, e, D);
+    addFx({ t: 0, update(dt) { this.t += dt; return this.t < 240; }, draw() { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - this.t / 240; ctx.strokeStyle = col; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(worldToScreen(x0), y); ctx.lineTo(worldToScreen(x1), y); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); } }); },
+  gauntlets(D, col) { const t = foes().filter(e => (e.wx - player.x) * fwd() > -10 && Math.abs(e.wx - player.x) < 150).sort((a, b) => Math.abs(a.wx - player.x) - Math.abs(b.wx - player.x))[0];
+    const x = t ? t.wx : player.x + fwd() * 70, y = t ? t.y : player.y; payload(x, y, t || null, D * .9);
+    addFx({ t: 0, update(dt) { this.t += dt; return this.t < 320; }, draw() { const k = this.t / 320; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.fillStyle = col; ctx.fillRect(worldToScreen(x) - 10, y - 70 * Math.min(1, k * 3) + 20, 20, 70 * Math.min(1, k * 3)); ctx.restore(); } }); },
+  whip(D, col) { const ts = foes().filter(e => Math.hypot(e.wx - player.x, e.y - player.y) < 210).sort((a, b) => Math.abs(a.wx - player.x) - Math.abs(b.wx - player.x)).slice(0, 3);
+    for (const e of ts) { zapLine({ x: player.x, y: player.y - 6 }, { x: e.wx, y: e.y }, col); payload(e.wx, e.y, e, D * .8); } },
+};
+
+// called when a melee combo finisher starts cutting
+export function onFinisher(def) {
+  const w = ws(); if (!w || !def.heavy || def.shot) return;
+  const sh = SHAPES[S.ATK.type]; if (!sh) return;
+  sh(Math.round(def.dmg * .32 * rankMul()), WSOUL_COL[w.id]);
+  floatTxt(player.x, player.y - 58, SOUL[w.id].icon, WSOUL_COL[w.id]);
+}
+// ranged: which shots carry the soul (each weapon has its own rhythm)
+const EVERY = { staff: 3, wand: 3, glock: 4, machinegun: 6 };
+let shotN = 0;
+export function soulShot(def) {
+  const w = ws(); if (!w) return null;
+  const t = S.ATK.type;
+  let carry = false;
+  if (t === 'bow') carry = !!def.heavy;                        // the 3-arrow volley
+  else if (t === 'crossbow' || t === 'revolver' || t === 'bazooka') carry = true;
+  else if (t === 'rifle') carry = !!(def.fires && player.atk && player.atk.fired === def.fires.length);   // last round of the burst
+  else if (EVERY[t]) carry = ++shotN % EVERY[t] === 0;
+  return carry ? { id: w.id, col: WSOUL_COL[w.id], big: t === 'bazooka' } : null;
+}
+export function shotPayload(s, e) {
+  const D = Math.round(s.dmg * (s.soul.big ? .45 : .4) * rankMul());
+  if (s.soul.big) { ring(s.x, s.y, s.soul.col, 130, 420, .6); const t = e || near(s.x, s.y, 130, new Set(), 1)[0] || null; payload(t ? t.wx : s.x, t ? t.y : s.y, t, D * 2); }   // doubled blast
+  else payload(e ? e.wx : s.x, e ? e.y : s.y, e, D);
+}
