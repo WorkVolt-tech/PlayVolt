@@ -112,13 +112,13 @@ function setArmoryOpen(v) {
   clearTaps();
 }
 
-export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI }) {
+export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape }) {
   setCtx(canvas.getContext('2d'));
   lastLoadout = loadout; S.kit = applyKit(resolveLoadout(loadout));
   S.ATK = buildMoves(S.kit.gear.weapon, S.kit.stats);
   S.binds = loadBinds(); S.byCode = codeMap(S.binds);
   S.onArmoryKey = onArmoryKey; S.restart = () => { world.deadT = 1e9; };   // R when dead: wake at the waystone now
-  S.openWorldUI = onWorldUI || null;
+  S.openWorldUI = onWorldUI || null; S.onEscape = onEscape || null;
   restart();
   return { setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
     world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, spendAP, resetAP, inventory, equipItem, unequipSlot, salvageItem, socketGem, unsocketGem, treeInfo, pickClass, learnNode, resetTree, passiveInfo, setPassive },

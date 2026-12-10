@@ -74,8 +74,10 @@ function App() {
   const [picker, setPicker] = useState(null);       // skill slot being swapped
   const [panel, setPanel] = useState(null);         // world panel: shop / fast travel
   const host = useRef(null);
+  const open = useRef({ armory: false, picker: null }); open.current = { armory, picker };
   useEffect(() => {
-    host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => setArmory(a => !a), onWorldUI: p => (p && p.kind === 'class' ? setArmory('class') : setPanel(p)) });
+    host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => setArmory(a => !a), onWorldUI: p => (p && p.kind === 'class' ? setArmory('class') : setPanel(p)),
+      onEscape: () => { const o = open.current; if (o.armory) { setArmory(false); return true; } if (o.picker !== null) { setPicker(null); return true; } return false; } });
     return () => host.current.destroy();
   }, []);
   useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || panel !== null); }, [armory, panel]);   // the skill strip does not pause

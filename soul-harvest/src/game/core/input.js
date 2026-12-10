@@ -29,7 +29,10 @@ export function press(action) {
 export function release(action) { held[action] = false; }
 document.addEventListener('keydown', e => {
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
-  if (e.key === 'Escape' && S.armoryOpen) { if (S.onArmoryKey) S.onArmoryKey(); e.preventDefault(); return; }
+  if (e.key === 'Escape') {                       // Escape only ever closes things (Armory, skill strip); world panels close themselves
+    if (S.onEscape && S.onEscape()) { e.preventDefault(); return; }
+    if (S.armoryOpen) { e.preventDefault(); return; }
+  }
   // Tab would move keyboard focus to the Armory button and then out of the page into the browser's
   // address bar, cutting the game off from the keyboard. Swallow it while playing (it still works in the Armory).
   if (e.code === 'Tab' && !S.armoryOpen && !S.byCode.Tab) { e.preventDefault(); return; }

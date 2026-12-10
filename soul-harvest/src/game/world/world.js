@@ -2,7 +2,7 @@
 import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
 import { CLASSES, NODE, SP_PER_LEVEL, applyTree, bindTree, branchPts, canLearn, chooseClass, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
 import { wshots } from '../combat/ranged.js';
-import { addFx, rankOf } from '../combat/skills.js';
+import { POTION_MAX, addFx, rankOf } from '../combat/skills.js';
 import { PASSIVE, PASSIVE_SLOTS_AT, SOUL, SOULS } from '../combat/souls.js';
 import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
@@ -668,7 +668,7 @@ export function resetAP() {
 
 // ── shops and travel (called from the React panels) ──
 export function shopInfo(kind) {
-  if (kind === 'potions') return { gold: world.prog.gold, items: ['hp', 'mp'].map(k => ({ id: k, name: k === 'hp' ? 'Health potion' : 'Mana potion', price: POTION_PRICE[k], have: player.potions[k], max: 3 })) };
+  if (kind === 'potions') return { gold: world.prog.gold, items: ['hp', 'mp'].map(k => ({ id: k, name: k === 'hp' ? 'Health potion' : 'Mana potion', price: POTION_PRICE[k], have: player.potions[k], max: POTION_MAX })) };
   const slots = ['weapon', 'head', 'chest', 'cloak', 'hands', 'feet'];
   const items = [];
   for (const [id, price] of Object.entries(kind === 'merchant' ? MERCHANT : SMITH)) { const slot = slots.find(s => { try { return item(s, id).id === id; } catch (e) { return false; } }); if (slot) items.push({ id, slot, name: item(slot, id).name, price, owned: world.prog.owned.has(id) }); }
@@ -677,7 +677,7 @@ export function shopInfo(kind) {
 export function buy(kind, id) {
   const p = world.prog;
   if (kind === 'potions') {
-    const price = POTION_PRICE[id]; if (p.gold < price || player.potions[id] >= 3) return false;
+    const price = POTION_PRICE[id]; if (p.gold < price || player.potions[id] >= POTION_MAX) return false;
     addGold(-price); player.potions[id]++; updatePotions(); save(); return true;
   }
   const price = (kind === 'merchant' ? MERCHANT : SMITH)[id]; if (!price || p.owned.has(id) || p.gold < price) return false;

@@ -208,6 +208,7 @@
     .dpad { transform:scale(.85); transform-origin:bottom left; } .face { transform:scale(.85); transform-origin:bottom right; }
     .mid { position:fixed; top:8px; right:10px; }
     #titlebar { display:none; }
+    #hud { flex-wrap:nowrap; padding-right:calc(58px + env(safe-area-inset-right)); } #hp-txt, #mp-txt, #hud .souls-word { display:none; } #hud .hud-section:nth-child(7) { flex:1 1 0; min-width:0; } #wave-display { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }   /* long place names shrink instead of pushing the buttons onto a 2nd row */
   }
 
   /* Armory: male / female choice */
