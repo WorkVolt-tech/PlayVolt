@@ -6,6 +6,7 @@ import { loadBinds, saveBinds, primaryLabel } from './game/controls.js';
 import Armory from './ui/Armory.jsx';
 import Controller from './ui/Controller.jsx';
 import SkillPicker from './ui/SkillPicker.jsx';
+import WorldPanel from './ui/WorldPanel.jsx';
 import './style.css';
 
 // Static DOM the game writes into directly (HUD, skill bar, popups). Never re-rendered by React.
@@ -27,6 +28,7 @@ const GameDom = memo(function GameDom({ onArmory, onPress, onRelease, onSwap }) 
         <div className="hud-section"><span className="hud-label">LVL</span><span id="level-display">1</span></div>
         <div className="hud-section"><span className="hud-label">XP</span><div className="bar-bg" id="xp-bar-bg"><div id="xp-fill" style={{ width: '0%' }} /></div></div>
         <div className="hud-section"><span>🔮</span><span id="souls-display">0</span><span className="souls-word">SOULS</span></div>
+        <div className="hud-section"><span className="coin" /><span id="gold-display">0</span></div>
         <div className="hud-section"><span id="wave-display">WAVE 0</span></div>
         <button className="armory-btn" onMouseUp={e => e.currentTarget.blur()} onClick={onArmory}>⚔ Armory</button>
       </div>
@@ -48,7 +50,7 @@ function ControlsLine({ binds }) {
   const k = a => primaryLabel(binds, a);
   return (
     <div id="controls">
-      {k('left')}/{k('right')} Move · {k('jump')} Jump (x2) · {k('attack')} Attack · {k('up')}+{k('attack')} Up attack · {k('up')}+skill: aim up · {k('down')} Crouch, {k('down')}{k('down')} Drop · {k('down')}+{k('attack')} in air: Plunge · {k('dash')} Dash · {k('skill1')}/{k('skill2')} Skills (⇄ to swap) · {k('hpPotion')}/{k('mpPotion')} Potions · {k('armory')} Armory
+      {k('left')}/{k('right')} Move · {k('jump')} Jump (x2) · {k('attack')} Attack · {k('up')} Enter portal / talk / open · {k('up')}+{k('attack')} Up attack · {k('up')}+skill: aim up · {k('down')} Crouch, {k('down')}{k('down')} Drop · {k('down')}+{k('attack')} in air: Plunge · {k('dash')} Dash · {k('skill1')}/{k('skill2')} Skills (⇄ to swap) · {k('hpPotion')}/{k('mpPotion')} Potions · {k('armory')} Armory
     </div>
   );
 }
@@ -58,12 +60,13 @@ function App() {
   const [binds, setBindsState] = useState(loadBinds);
   const [armory, setArmory] = useState(false);
   const [picker, setPicker] = useState(null);       // skill slot being swapped
+  const [panel, setPanel] = useState(null);         // world panel: shop / fast travel
   const host = useRef(null);
   useEffect(() => {
-    host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => setArmory(a => !a) });
+    host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => setArmory(a => !a), onWorldUI: p => setPanel(p) });
     return () => host.current.destroy();
   }, []);
-  useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || picker !== null); }, [armory, picker]);
+  useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || picker !== null || panel !== null); }, [armory, picker, panel]);
   const change = l => { setLoadout(l); saveLoadout(l); if (host.current) host.current.applyLoadout(l); };
   const changeBinds = b => { setBindsState(b); saveBinds(b); if (host.current) host.current.setBinds(b); };
   const openArmory = React.useCallback(() => setArmory(a => !a), []);
@@ -77,6 +80,7 @@ function App() {
       <ControlsLine binds={binds} />
       <Controller onPress={press} onRelease={release} onSwap={swap} onArmory={openArmory} />
       {picker !== null && host.current && <SkillPicker host={host.current} slot={picker} onClose={() => setPicker(null)} />}
+      {panel && host.current && <WorldPanel world={host.current.world()} panel={panel} onClose={() => setPanel(null)} />}
       {armory && <Armory loadout={loadout} onChange={change} binds={binds} onBinds={changeBinds} host={host.current} onClose={() => setArmory(false)} />}
     </div>
   );

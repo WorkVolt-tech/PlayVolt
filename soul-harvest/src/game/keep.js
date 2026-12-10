@@ -14,6 +14,8 @@ import { game } from './game.js';
 import { resolveLoadout } from './gear.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from './ui/hud.js';
 import { getSkills, setEquip } from './ui/skillsPanel.js';
+import { platforms } from './world/level.js';
+import { buy, drawWorldOverlay, gearSource, loadMap, ownedGear, shopInfo, startWorld, travelInfo, travelTo, updateWorld, world } from './world/world.js';
 
 //
 //   core/state.js      shared state           core/util.js     camera, flash, particles, text
@@ -36,6 +38,7 @@ function restart() {
   document.getElementById('msg').style.display = 'none'; document.getElementById('boss-bar').style.display = 'none';
   document.getElementById('wave-display').textContent = 'WAVE 0';
   updateHP(); updateXP(); updateSouls(); updateSkillBar(); updateSoulPanel(); updateMP(); updatePotions();
+  startWorld(Object.values(S.kit.ids));                // continue the saved game (or begin at Haven)
 }
 
 // ── game loop (driven by the Phaser scene) ────────
@@ -49,7 +52,7 @@ const STEP = 1000 / 60;
 let acc = 0;
 function simulate(dt) {
   if (S.gamePaused || S.armoryOpen || S.focusLost) return;
-  if (S.hitStop > 0) S.hitStop -= dt; else if (S.clash && !S.clash.result) updateClash(dt); else { if (S.clash) updateClash(dt); game.update(dt); }
+  if (S.hitStop > 0) S.hitStop -= dt; else if (S.clash && !S.clash.result) updateClash(dt); else { if (S.clash) updateClash(dt); game.update(dt); updateWorld(dt); }
   updateCam();
 }
 function step(ts) {
@@ -62,9 +65,12 @@ function step(ts) {
   while (acc >= STEP && steps < 6) { simulate(STEP); acc -= STEP; steps++; }
   if (steps === 6) acc = 0;                       // fell far behind (tab was hidden): don't fast-forward
   game.draw();
+  drawWorldOverlay();
   if (showHit) {                                   // ?hitbox: show where blades actually cut this step
+    ctx.save(); ctx.translate(0, -Math.round(cam.y));
     if (player.atkBox && player.atkBox.pts) drawPts(ctx, player.atkBox.pts, cam.x, '#00ffcc');
     for (const e of game.enemies) if (e.blade) drawPts(ctx, e.blade, cam.x, '#ff2266');
+    ctx.restore();
   }
   drawClash();
   if (S.focusLost && !S.armoryOpen) {
@@ -98,13 +104,15 @@ function setArmoryOpen(v) {
   clearTaps();
 }
 
-export function startKeep({ canvas, loadout, onArmoryKey }) {
+export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI }) {
   setCtx(canvas.getContext('2d'));
   S.kit = resolveLoadout(loadout);
   S.ATK = buildMoves(S.kit.gear.weapon, S.kit.stats);
   S.binds = loadBinds(); S.byCode = codeMap(S.binds);
-  S.onArmoryKey = onArmoryKey; S.restart = restart;
+  S.onArmoryKey = onArmoryKey; S.restart = () => { world.deadT = 1e9; };   // R when dead: wake at the waystone now
+  S.openWorldUI = onWorldUI || null;
   restart();
   return { setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, simulate,
-    debug: { game, player, ET, Enemy, GROUND, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, get clash() { return S.clash; } } };
+    world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource },
+    debug: { game, player, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, world, loadMap, platforms, get clash() { return S.clash; } } };
 }

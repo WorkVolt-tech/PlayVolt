@@ -2,12 +2,12 @@
 import { bbox, sweep } from '../combat/blade.js';
 import { dizzy } from '../combat/clash.js';
 import { held, taps } from '../core/input.js';
-import { GROUND, S, VH, WORLD_W, ctx, shake } from '../core/state.js';
-import { addPart, flash, floatTxt, notif, worldToScreen } from '../core/util.js';
+import { GROUND, MAP_H, S, WORLD_W, ctx, shake } from '../core/state.js';
+import { addPart, flash, floatTxt, notif, updateCam, worldToScreen } from '../core/util.js';
 import { game } from '../game.js';
 import { ARM, FAR_ARM, FAR_SHOULDER, LIFT, OFF_DAGGER, SHOULDER, drawHero } from '../hero.js';
 import { levelUpBanner, showMsg, updateHP, updateMP, updatePotions, updateSkillCD, updateXP } from '../ui/hud.js';
-import { platforms, resolveGroundCollision } from '../world/level.js';
+import { platforms, pushOutSolids, resolveGroundCollision, solidUnder } from '../world/level.js';
 
 // ── PLAYER ────────────────────────────────────────
 export const PLAYER_BASE_HP = 120;
@@ -23,6 +23,7 @@ export const player = {
 
   takeDmg(d, fromX) {
     if (this.dead) return;
+    if (fromX !== undefined) d = Math.max(1, Math.round(d * S.foeDmg));   // enemies hit harder in higher-level regions
     if (this.dodgeT > 0) {                                   // dash = dodge: attacks during it (and just after) miss
       if (!this.dodged) { this.dodged = true; floatTxt(this.x, this.y - 40, 'DODGE', '#9fd4ff'); addPart(this.x, this.y, '#9fd4ff', 6, 3); }
       return;
@@ -39,7 +40,7 @@ export const player = {
     floatTxt(this.x, this.y - 38, '-' + d, '#ff4444');
     addPart(this.x, this.y, '#cc2222', 8); flash('#330000', .45, 5);
     updateHP();
-    if (this.hp <= 0) { this.hp = 0; this.dead = true; showMsg('YOU DIED\nPress R to restart'); }
+    if (this.hp <= 0) { this.hp = 0; this.dead = true; showMsg('YOU DIED'); }
   },
 
   drinkPotion(kind) {
@@ -100,9 +101,9 @@ export const player = {
     clearTaps();
 
     // double-tap down (or down + jump) on a floating platform drops through it
-    const onPlatform = this.onGround && this.y + this.h / 2 < GROUND - 1;
-    // Drops through only the platform underfoot; keep holding down after the drop to also pass the ones below.
-    const standingOn = () => platforms.find(pl => pl.y < GROUND && Math.abs(this.y + this.h / 2 - pl.y) < 1.5 && this.x + this.w / 2 > pl.wx && this.x - this.w / 2 < pl.wx + pl.w);
+    // Drops through only the one-way ledge underfoot; keep holding down after the drop to also pass the ones below.
+    const standingOn = () => platforms.find(pl => pl.kind === 'plat' && Math.abs(this.y + this.h / 2 - pl.y) < 1.5 && this.x + this.w / 2 > pl.wx && this.x - this.w / 2 < pl.wx + pl.w);
+    const onPlatform = this.onGround && !!standingOn() && !solidUnder(this.x, this.y + this.h / 2);
     const dropThrough = () => {
       this.dropPlat = standingOn() || null; this.dropHold = true; this.onGround = false; this.coyote = 0; this.y += 3; this.vy = 2; this.crouching = false;
       this.atk = null; this.atkBox = null; addPart(this.x, this.y + 18, '#5a4a6a', 5, 2);
@@ -202,8 +203,13 @@ export const player = {
       (this.dropPlat || this.dropHold) ? pl => pl === this.dropPlat || this.dropHold : null);
     if (res.onGround) { this.dropPlat = null; this.dropHold = false; }
     this.y = res.y; this.vy = res.vy; this.onGround = res.onGround;
-    if (this.y + this.h / 2 > GROUND + this.h) { this.y = GROUND - this.h / 2; this.vy = 0; this.onGround = true; }
-    if (this.y > VH + 80) { this.y = GROUND - 40; this.vy = 0; this.takeDmg(15); }
+    const hit = pushOutSolids(this, 'x');
+    if (hit.wall && this.dashing) { this.dashing = false; this.vx = 0; }
+    if (this.onGround && solidUnder(this.x, this.y + this.h / 2)) this.safe = { x: this.x, y: this.y };   // last firm footing
+    if (this.y > MAP_H + 60) {                                    // fell into a pit: hurt, back to the last firm ground
+      const s = this.safe || { x: 200, y: GROUND - 40 };
+      this.x = s.x; this.y = s.y - 4; this.vx = 0; this.vy = 0; this.takeDmg(15); updateCam(true);
+    }
     if (this.onGround) {
       this.coyote = 100; this.airJumps = 1; this.airDash = true; this.flip = 0;
       if (!wasGround) {

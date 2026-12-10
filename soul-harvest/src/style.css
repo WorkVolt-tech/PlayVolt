@@ -212,3 +212,16 @@
   .body-btn { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; padding:9px 6px; font-family:'Cinzel',serif; font-size:12px; letter-spacing:.1em; color:#c8b0d8; background:#0e000c; border:1px solid #3a1a3a; border-radius:5px; cursor:pointer; }
   .body-btn .body-sym { font-size:18px; line-height:1; }
   .body-btn.on { color:#e8c870; border-color:#c8a040; background:#2a0c2a; box-shadow:0 0 12px rgba(232,200,112,.35); }
+
+  /* world panels: shops and fast travel */
+  .coin { display:inline-block; width:10px; height:10px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#fff3b0,#ffcc33 45%,#b8860b); vertical-align:middle; }
+  #gold-display { font-family:'Cinzel',serif; font-size:13px; color:#ffd24a; font-weight:700; }
+  .wp-gold { font-family:'Cinzel',serif; color:#ffd24a; font-size:12px; margin:0 0 8px; }
+  .wp-list { display:flex; flex-direction:column; gap:6px; }
+  .wp-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; background:#0e000c; border:1px solid #3a1a3a; border-radius:5px; color:#e8d5b7; cursor:pointer; text-align:left; font-family:'IM Fell English',serif; font-size:13px; }
+  .wp-row:not(:disabled):hover { border-color:#c8a040; }
+  .wp-row:disabled { opacity:.5; cursor:default; }
+  .wp-row.here { border-color:#4a8a5a; opacity:.8; }
+  .wp-name { font-family:'Cinzel',serif; font-size:12px; } .wp-meta { font-size:11px; color:#a08aa0; text-align:right; }
+  .wp-help { font-size:11px; color:#8a7a8a; margin-top:6px; }
+  .arm-item.locked, .item.locked { opacity:.45; }

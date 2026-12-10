@@ -47,7 +47,11 @@ function Swatches({ colors, value, onPick, label }) {
   );
 }
 
-function GearTab({ loadout, onChange }) {
+function GearTab({ loadout, onChange, host }) {
+  // Gear must be owned: bought from Gorran in Haven or found in the world. Locked items say where they come from.
+  const w = host && host.world ? host.world() : null;
+  const owned = new Set(w ? w.ownedGear() : []);
+  const has = id => !w || owned.has(id);
   const setLook = (k, v) => onChange({ ...loadout, look: { ...loadout.look, [k]: v } });
   const setGear = (slot, id) => onChange({ ...loadout, gear: { ...loadout.gear, [slot]: id } });
   const kit = resolveLoadout(loadout);
@@ -89,9 +93,10 @@ function GearTab({ loadout, onChange }) {
                 <span className="arm-label">{s.name}</span>
                 <div className="items">
                   {ITEMS[s.id].map(it => (
-                    <button key={it.id} className={'item' + (kit.ids[s.id] === it.id ? ' on' : '')} onClick={() => setGear(s.id, it.id)}>
-                      <span className="item-name">{it.name}</span>
-                      <span className="item-stat">{statText(it)}</span>
+                    <button key={it.id} className={'item' + (kit.ids[s.id] === it.id ? ' on' : '') + (has(it.id) ? '' : ' locked')} disabled={!has(it.id)}
+                      title={has(it.id) ? '' : w.gearSource(it.id)} onClick={() => setGear(s.id, it.id)}>
+                      <span className="item-name">{has(it.id) ? it.name : '🔒 ' + it.name}</span>
+                      <span className="item-stat">{has(it.id) ? statText(it) : w.gearSource(it.id)}</span>
                     </button>
                   ))}
                 </div>
@@ -189,7 +194,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
           </div>
           <button className="arm-close" onClick={onClose}>Close</button>
         </div>
-        {tab === 'gear' && <GearTab loadout={loadout} onChange={onChange} />}
+        {tab === 'gear' && <GearTab host={host} loadout={loadout} onChange={onChange} />}
         {tab === 'skills' && host && <SkillsTab host={host} />}
         {tab === 'controls' && <ControlsTab binds={binds} onBinds={onBinds} />}
       </div>

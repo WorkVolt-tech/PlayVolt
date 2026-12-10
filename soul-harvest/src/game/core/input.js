@@ -16,6 +16,7 @@ export function press(action) {
   held[action] = true;
   if (action === 'restart' && player.dead) S.restart();
   if (S.gamePaused || player.dead) return;
+  if (action === 'up') S.interact = true;           // Up: use a portal, talk, open a chest, fast travel
   if (action.startsWith('skill')) game.useSkill(Number(action.slice(5)) - 1);
   if (action === 'hpPotion') player.drinkPotion('hp');
   if (action === 'mpPotion') player.drinkPotion('mp');

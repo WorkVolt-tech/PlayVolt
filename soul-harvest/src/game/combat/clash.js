@@ -1,8 +1,7 @@
 // Blade lock: when swings meet, mash Attack to win the push.
 import { ptsMeet } from './blade.js';
 import { primaryLabel } from '../controls.js';
-import { taps } from '../core/input.js';
-import { S, VH, VW, ctx, floatTexts, particles, shake } from '../core/state.js';
+import { S, VH, VW, cam, ctx, floatTexts, particles, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, worldToScreen } from '../core/util.js';
 import { player } from '../entities/player.js';
 
@@ -77,21 +76,21 @@ export function endClash(won) {
 }
 export function drawClash() {
   const c = S.clash; if (!c) return;
-  const sx = worldToScreen(c.cx), fade = c.result ? c.endT / 450 : 1;
+  const sx = worldToScreen(c.cx), cy = c.y - cam.y, fade = c.result ? c.endT / 450 : 1;
   ctx.save();
   // vignette: the fighters stay fully visible in a clear circle, the rest of the screen dims
-  const vg = ctx.createRadialGradient(sx, c.y + 10, 70, sx, c.y + 10, 330);
+  const vg = ctx.createRadialGradient(sx, cy + 10, 70, sx, cy + 10, 330);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,' + (.6 * fade) + ')');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
   if (!c.result) {
     // small, see-through spark exactly where the blades touch
     ctx.globalCompositeOperation = 'lighter';
     const r = 14 + c.pop * 8 + Math.random() * 3;
-    const g = ctx.createRadialGradient(sx, c.y, 0, sx, c.y, r);
+    const g = ctx.createRadialGradient(sx, cy, 0, sx, cy, r);
     g.addColorStop(0, 'rgba(255,245,210,.9)'); g.addColorStop(.4, 'rgba(255,170,60,.45)'); g.addColorStop(1, 'rgba(255,100,20,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, c.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, cy, r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(255,220,150,.75)'; ctx.lineWidth = 1;
-    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + c.t * .004, l = 8 + (k % 2) * 6 + c.pop * 6; ctx.beginPath(); ctx.moveTo(sx + Math.cos(a) * 4, c.y + Math.sin(a) * 4); ctx.lineTo(sx + Math.cos(a) * l, c.y + Math.sin(a) * l); ctx.stroke(); }
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + c.t * .004, l = 8 + (k % 2) * 6 + c.pop * 6; ctx.beginPath(); ctx.moveTo(sx + Math.cos(a) * 4, cy + Math.sin(a) * 4); ctx.lineTo(sx + Math.cos(a) * l, cy + Math.sin(a) * l); ctx.stroke(); }
     ctx.globalCompositeOperation = 'source-over';
     // tug-of-war bar along the top, away from the action
     const bw = 300, bx = VW / 2 - bw / 2, by = 54;

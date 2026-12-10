@@ -1,12 +1,14 @@
 // Camera, screen flash/shake, particles, floating text, notifications, glow sprites, small math helpers.
-import { S, VW, WORLD_W, cam, floatTexts, particles, shake } from './state.js';
+import { MAP_H, S, VH, VW, WORLD_W, cam, floatTexts, particles, shake } from './state.js';
 import { player } from '../entities/player.js';
 
 // ── camera ────────────────────────────────────────
 export function worldToScreen(wx) { return wx - cam.x; }
-export function updateCam() {
-  const target = player.x - VW / 2;
-  cam.x = Math.max(0, Math.min(WORLD_W - VW, target));
+export function updateCam(snap = false) {
+  cam.x = Math.max(0, Math.min(WORLD_W - VW, player.x - VW / 2));
+  const ty = Math.max(0, Math.min(MAP_H - VH, player.y - VH * .58));          // keep the knight a little below centre
+  cam.y = snap ? ty : cam.y + (ty - cam.y) * .18;
+  if (Math.abs(ty - cam.y) < .3) cam.y = ty;
 }
 
 // ── utils ──────────────────────────────────────────

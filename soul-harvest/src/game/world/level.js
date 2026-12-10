@@ -1,44 +1,112 @@
-// The Crimson Keep level: platforms, background, torches, ground collision, minimap.
-import { GROUND, VH, VW, WORLD_W, cam, ctx } from '../core/state.js';
+// Level geometry, collision and region backdrops for the map that is currently loaded.
+import { MAP_H, VH, VW, WORLD_W, cam, ctx } from '../core/state.js';
 import { worldToScreen } from '../core/util.js';
 import { player } from '../entities/player.js';
 import { game } from '../game.js';
 
-// ── platforms (world coords) ──────────────────────
-export const platforms = [
-  { wx: 0,    y: GROUND, w: WORLD_W, h: 40 },
-  { wx: 80,   y: 278, w: 120, h: 14 },
-  { wx: 260,  y: 230, w: 100, h: 14 },
-  { wx: 80,   y: 182, w: 80,  h: 14 },
-  { wx: 220,  y: 160, w: 90,  h: 14 },
-  { wx: 430,  y: 278, w: 120, h: 14 },
-  { wx: 600,  y: 230, w: 100, h: 14 },
-  { wx: 760,  y: 278, w: 120, h: 14 },
-  { wx: 530,  y: 160, w: 80,  h: 14 },
-  { wx: 680,  y: 190, w: 90,  h: 14 },
-  { wx: 950,  y: 278, w: 120, h: 14 },
-  { wx: 1100, y: 230, w: 100, h: 14 },
-  { wx: 1260, y: 278, w: 120, h: 14 },
-  { wx: 1000, y: 178, w: 80,  h: 14 },
-  { wx: 1150, y: 160, w: 90,  h: 14 },
-  { wx: 1450, y: 278, w: 120, h: 14 },
-  { wx: 1600, y: 230, w: 100, h: 14 },
-  { wx: 1760, y: 278, w: 120, h: 14 },
-  { wx: 1500, y: 178, w: 80,  h: 14 },
-  { wx: 1650, y: 160, w: 90,  h: 14 },
-  { wx: 1950, y: 278, w: 120, h: 14 },
-  { wx: 2100, y: 230, w: 100, h: 14 },
-  { wx: 2000, y: 178, w: 80,  h: 14 },
-  { wx: 2150, y: 155, w: 90,  h: 14 },
-];
+// `platforms` holds only the current map's pieces (world/world.js refills it on every map change):
+//   kind 'plat'  — thin one-way ledge: land on it from above, jump up through it, double-tap down to drop.
+//   kind 'solid' — ground, walls and ceilings: blocks from every side.
 
-// ── background stars ──────────────────────────────
-export const stars = Array.from({ length: 200 }, () => ({
-  wx: Math.random() * WORLD_W, y: Math.random() * 220,
-  sz: Math.random() < .8 ? 1 : 2, sp: .5 + Math.random() * 2, off: Math.random() * Math.PI * 2
-}));
+export const platforms = [];
+export const level = { theme: 'keep', mini: null, markers: [] };   // markers: portals / waystones for the minimap
 
-// ── drawing helpers ───────────────────────────────
+// ── collision ─────────────────────────────────────
+// Landing on top of any piece. `skip` lets the knight drop through the one-way ledge under his feet.
+export function resolveGroundCollision(wx, y, w, h, vy, skip = null) {
+  let newY = y, newVY = vy, onGround = false;
+  for (const p of platforms) {
+    if (skip && p.kind === 'plat' && skip(p)) continue;
+    const el = wx - w / 2, er = wx + w / 2, eb = y + h / 2;
+    if (er > p.wx && el < p.wx + p.w && vy >= 0 && eb >= p.y && eb - vy <= p.y + 4) {
+      newY = p.y - h / 2; newVY = 0; onGround = true; break;
+    }
+  }
+  return { y: newY, vy: newVY, onGround };
+}
+// Solid pieces also block from the sides and from below. o has {x or wx, y, w, h, vx, vy}; returns which sides hit.
+export function pushOutSolids(o, xKey = 'x') {
+  const hit = { wall: 0, ceil: false };
+  for (const p of platforms) {
+    if (p.kind !== 'solid' || (p.spirit && o === player && player.wraith)) continue;   // Wraith Form passes spirit barriers
+    const x = o[xKey], l = x - o.w / 2, r = x + o.w / 2, t = o.y - o.h / 2, b = o.y + o.h / 2;
+    if (r <= p.wx || l >= p.wx + p.w || b <= p.y + 1 || t >= p.y + p.h) continue;
+    const prevT = t - o.vy;
+    if (prevT >= p.y + p.h - 2 && o.vy < 0) { o.y = p.y + p.h + o.h / 2; o.vy = 0; hit.ceil = true; continue; }    // head bump
+    if (b - p.y < 6) continue;                                   // standing on it (ground collision handles that)
+    const pushL = r - p.wx, pushR = p.wx + p.w - l;
+    if (pushL < pushR) { o[xKey] = p.wx - o.w / 2; hit.wall = 1; } else { o[xKey] = p.wx + p.w + o.w / 2; hit.wall = -1; }
+    if ((hit.wall === 1 && o.vx > 0) || (hit.wall === -1 && o.vx < 0)) o.vx = 0;
+  }
+  return hit;
+}
+// Is there solid footing under (x, y)? Used to keep the knight's last safe spot for pit falls.
+export function solidUnder(x, footY) {
+  return platforms.some(p => x > p.wx + 4 && x < p.wx + p.w - 4 && Math.abs(footY - p.y) < 2);
+}
+
+// ── region backdrops ──────────────────────────────
+// Each theme is a sky (drawn every frame, cheap) plus far/near silhouette layers rendered once per map
+// into offscreen canvases and scrolled at different speeds.
+const THEMES = {
+  keep:  { sky: ['#060008', '#0e0014', '#040006'], far: '#0c0012', near: '#0a000f', plat: '#180820', top: '#2c1040', seam: '#0e0418', torches: true, moon: 'rgba(225,215,195,.82)' },
+  road:  { sky: ['#1a1026', '#5a2a3a', '#a0583a'], far: '#2a1828', near: '#140a12', plat: '#2e2018', top: '#5a5a2a', seam: '#1a120c', torches: false, moon: 'rgba(255,190,120,.9)' },
+  haven: { sky: ['#060a1a', '#141a34', '#2a2238'], far: '#10142a', near: '#0c0e1c', plat: '#2a2632', top: '#56506a', seam: '#1a1822', torches: false, moon: 'rgba(230,230,250,.85)', lanterns: true },
+};
+const PAR_FAR = .18, PAR_NEAR = .42;
+let layers = null;
+function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function layerCanvas(par) { const c = document.createElement('canvas'); c.width = Math.ceil(VW + Math.max(0, WORLD_W - VW) * par) + 60; c.height = VH; return c; }
+function buildLayers(theme) {
+  const T = THEMES[theme], R = rng(WORLD_W * 7 + theme.length);
+  const far = layerCanvas(PAR_FAR), near = layerCanvas(PAR_NEAR), f = far.getContext('2d'), n = near.getContext('2d');
+  f.fillStyle = T.far; n.fillStyle = T.near;
+  if (theme === 'keep') {                                         // castle pillars and arches
+    for (let x = 0; x < near.width; x += 200) { n.fillRect(x - 14, 0, 28, VH * .7); n.fillRect(x - 18, 0, 36, 28); n.fillRect(x - 16, 28, 32, 7); }
+    for (let x = 0; x < far.width; x += 120 + R() * 80) { const h = 120 + R() * 140, w = 30 + R() * 30; f.fillRect(x, VH - 40 - h, w, h + 40); f.beginPath(); f.moveTo(x - 4, VH - 40 - h); f.lineTo(x + w / 2, VH - 70 - h); f.lineTo(x + w + 4, VH - 40 - h); f.fill(); }
+  } else if (theme === 'road') {                                  // rolling hills, then dead trees
+    f.beginPath(); f.moveTo(0, VH);
+    for (let x = 0; x <= far.width; x += 20) f.lineTo(x, VH - 120 - Math.sin(x * .006) * 40 - Math.sin(x * .017 + 2) * 18);
+    f.lineTo(far.width, VH); f.fill();
+    for (let x = 30; x < near.width; x += 90 + R() * 140) {
+      const base = VH - 30, h = 70 + R() * 90;
+      n.fillRect(x - 3, base - h, 6, h + 30);
+      n.strokeStyle = T.near; n.lineWidth = 3; n.lineCap = 'round';
+      for (let k = 0; k < 4; k++) { const by = base - h * (.45 + k * .14), dir = k % 2 ? 1 : -1, len = 18 + R() * 22; n.beginPath(); n.moveTo(x, by); n.lineTo(x + dir * len, by - len * .6); n.lineTo(x + dir * len * 1.3, by - len * .5); n.stroke(); }
+    }
+  } else {                                                        // haven: rooftops with lit windows
+    for (let x = 0; x < far.width; x += 60 + R() * 50) { const h = 90 + R() * 80, w = 40 + R() * 40; f.fillRect(x, VH - 40 - h, w, h + 40); f.beginPath(); f.moveTo(x - 6, VH - 40 - h); f.lineTo(x + w / 2, VH - 70 - h - R() * 20); f.lineTo(x + w + 6, VH - 40 - h); f.fill(); }
+    for (let x = 20; x < near.width; x += 140 + R() * 90) {
+      const w = 70 + R() * 50, h = 80 + R() * 50, base = VH - 30;
+      n.fillRect(x, base - h, w, h + 30); n.beginPath(); n.moveTo(x - 8, base - h); n.lineTo(x + w / 2, base - h - 36); n.lineTo(x + w + 8, base - h); n.fill();
+      n.fillStyle = 'rgba(255,190,90,.75)';
+      for (let k = 0; k < 3; k++) if (R() < .7) n.fillRect(x + 10 + k * (w - 26) / 2, base - h + 16 + (k % 2) * 26, 9, 12);
+      n.fillStyle = T.near;
+    }
+  }
+  return { theme, w: WORLD_W, far, near };
+}
+const stars = Array.from({ length: 120 }, (_, i) => ({ x: (i * 97.3) % VW, y: (i * 53.7) % 200, sz: i % 5 ? 1 : 2, sp: .5 + (i % 7) * .25, off: i }));
+export function drawBg() {
+  const theme = level.theme, T = THEMES[theme] || THEMES.keep;
+  if (!layers || layers.theme !== theme || layers.w !== WORLD_W) layers = buildLayers(theme);
+  const g = ctx.createLinearGradient(0, 0, 0, VH);
+  g.addColorStop(0, T.sky[0]); g.addColorStop(.6, T.sky[1]); g.addColorStop(1, T.sky[2]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  const now = Date.now();
+  if (theme !== 'road') for (const s of stars) { ctx.globalAlpha = (.4 + Math.sin(now * .001 * s.sp + s.off) * .6) * .7; ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.sz, s.sz); }
+  ctx.globalAlpha = 1;
+  const moonX = VW * .8, moonY = theme === 'road' ? 110 : 55;
+  const mg = ctx.createRadialGradient(moonX, moonY, 4, moonX, moonY, 52);
+  mg.addColorStop(0, T.moon); mg.addColorStop(.7, 'rgba(180,160,130,.2)'); mg.addColorStop(1, 'transparent');
+  ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(moonX, moonY, 52, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = T.moon; ctx.beginPath(); ctx.arc(moonX, moonY, 34, 0, Math.PI * 2); ctx.fill();
+  const lift = (Math.max(0, MAP_H - VH) - cam.y) * .15;          // layers sink a little as you climb a tall map
+  ctx.drawImage(layers.far, -Math.round(cam.x * PAR_FAR) - 20, Math.round(lift * .6));
+  ctx.drawImage(layers.near, -Math.round(cam.x * PAR_NEAR) - 20, Math.round(lift));
+}
+
+// ── terrain drawing (world space; the caller has already shifted by cam.y) ──
 export function drawTorch(sx, y) {
   ctx.fillStyle = '#3a2008'; ctx.fillRect(sx - 2, y, 4, 12);
   const fl = .7 + Math.sin(Date.now() * .003 + sx) * .3;
@@ -48,65 +116,40 @@ export function drawTorch(sx, y) {
   ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(sx, y, 13, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   ctx.fillStyle = `rgba(255,200,80,${fl})`; ctx.beginPath(); ctx.moveTo(sx - 3, y); ctx.quadraticCurveTo(sx, y - 9, sx + 3, y); ctx.fill();
 }
-
-export function drawBg() {
-  const g = ctx.createLinearGradient(0, 0, 0, VH);
-  g.addColorStop(0, '#060008'); g.addColorStop(.6, '#0e0014'); g.addColorStop(1, '#040006');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
-  ctx.fillStyle = '#0a000f';
-  for (let i = 0; i < Math.ceil(WORLD_W / 200) + 2; i++) {
-    const sx = worldToScreen(i * 200);
-    if (sx < -30 || sx > VW + 30) continue;
-    ctx.fillRect(sx - 14, 0, 28, VH * .7); ctx.fillRect(sx - 18, 0, 36, 28); ctx.fillRect(sx - 16, 28, 32, 7);
-  }
-  const moonX = VW * .8;
-  const mg = ctx.createRadialGradient(moonX, 55, 4, moonX, 55, 52);
-  mg.addColorStop(0, 'rgba(225,215,195,.9)'); mg.addColorStop(.7, 'rgba(180,160,130,.25)'); mg.addColorStop(1, 'transparent');
-  ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(moonX, 55, 52, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(225,215,195,.82)'; ctx.beginPath(); ctx.arc(moonX, 55, 36, 0, Math.PI * 2); ctx.fill();
-  const now = Date.now();
-  for (const s of stars) {
-    const sx = worldToScreen(s.wx);
-    if (sx < -4 || sx > VW + 4) continue;
-    const tw = .4 + Math.sin(now * .001 * s.sp + s.off) * .6;
-    ctx.globalAlpha = tw * .7; ctx.fillStyle = '#fff'; ctx.fillRect(sx, s.y, s.sz, s.sz);
-  }
-  ctx.globalAlpha = 1;
+function drawLantern(sx, y) {
+  ctx.fillStyle = '#1a1622'; ctx.fillRect(sx - 1.5, y - 26, 3, 26);
+  ctx.save(); ctx.globalAlpha = .35;
+  const g = ctx.createRadialGradient(sx, y - 28, 0, sx, y - 28, 22); g.addColorStop(0, 'rgba(255,200,110,1)'); g.addColorStop(1, 'rgba(255,140,40,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, y - 28, 22, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  ctx.fillStyle = '#ffd890'; ctx.fillRect(sx - 3, y - 32, 6, 7); ctx.fillStyle = '#2a2230'; ctx.fillRect(sx - 4, y - 34, 8, 2);
 }
-
 export function drawPlatform(p) {
   const sx = worldToScreen(p.wx);
-  if (sx + p.w < 0 || sx > VW) return;
-  ctx.fillStyle = '#180820'; ctx.fillRect(sx, p.y, p.w, p.h);
-  ctx.fillStyle = '#2c1040'; ctx.fillRect(sx, p.y, p.w, 3);
-  ctx.strokeStyle = '#0e0418'; ctx.lineWidth = 1;
-  for (let i = 0; i < p.w; i += 28) { ctx.beginPath(); ctx.moveTo(sx + i, p.y); ctx.lineTo(sx + i, p.y + p.h); ctx.stroke(); }
-  if (p.h === 14) { drawTorch(sx + 16, p.y - 14); drawTorch(sx + p.w - 16, p.y - 14); }
-}
-
-// ── collision ─────────────────────────────────────
-export function resolveGroundCollision(wx, y, w, h, vy, skip = null) {
-  let newY = y, newVY = vy, onGround = false;
-  for (const p of platforms) {
-    if (skip && p.y < GROUND && skip(p)) continue;
-    const el = wx - w / 2, er = wx + w / 2, eb = y + h / 2;
-    const pl = p.wx, pr = p.wx + p.w, pt = p.y;
-    if (er > pl && el < pr && vy >= 0 && eb >= pt && eb - vy <= pt + 4) {
-      newY = pt - h / 2; newVY = 0; onGround = true; break;
-    }
+  if (sx + p.w < 0 || sx > VW || p.y > cam.y + VH + 10 || p.y + p.h < cam.y - 10) return;
+  const T = THEMES[level.theme] || THEMES.keep;
+  ctx.fillStyle = p.kind === 'solid' && p.h > 40 ? T.seam : T.plat; ctx.fillRect(sx, p.y, p.w, p.h);
+  ctx.fillStyle = T.top; ctx.fillRect(sx, p.y, p.w, 3);
+  ctx.strokeStyle = T.seam; ctx.lineWidth = 1;
+  const step = level.theme === 'road' ? 40 : 28;
+  for (let i = step; i < p.w; i += step) { ctx.beginPath(); ctx.moveTo(sx + i, p.y + 3); ctx.lineTo(sx + i, p.y + Math.min(p.h, 40)); ctx.stroke(); }
+  if (level.theme === 'road' && p.kind === 'solid') {             // dry grass tufts
+    ctx.strokeStyle = '#7a7a3a';
+    for (let i = 6; i < p.w; i += 17) { ctx.beginPath(); ctx.moveTo(sx + i, p.y); ctx.lineTo(sx + i - 2, p.y - 4); ctx.moveTo(sx + i + 2, p.y); ctx.lineTo(sx + i + 3, p.y - 3); ctx.stroke(); }
   }
-  return { y: newY, vy: newVY, onGround };
+  if (T.torches && p.kind === 'plat' && p.w >= 80) { drawTorch(sx + 16, p.y - 14); drawTorch(sx + p.w - 16, p.y - 14); }
+  if (T.lanterns && p.kind === 'solid' && p.h <= 60) for (let i = 120; i < p.w - 40; i += 260) drawLantern(sx + i, p.y);
 }
 
-// ── minimap ───────────────────────────────────────
+// ── minimap: the whole map in miniature, with portals, waystones, foes and you ──
 export function drawMinimap() {
-  const mw = 120, mh = 16, mx = 8, my = VH - 24;
-  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(mx, my, mw, mh);
-  ctx.strokeStyle = '#3a1a3a'; ctx.lineWidth = 1; ctx.strokeRect(mx, my, mw, mh);
-  const px = mx + Math.floor((player.x / WORLD_W) * mw);
-  ctx.fillStyle = '#ffcc44'; ctx.fillRect(px - 2, my + 4, 4, 8);
-  for (const e of game.enemies) { if (e.dead) continue; const ex = mx + Math.floor((e.wx / WORLD_W) * mw); ctx.fillStyle = e.isBoss ? '#ff0033' : '#cc3333'; ctx.fillRect(ex - 1, my + 5, 2, 6); }
-  const cvx = mx + Math.floor((cam.x / WORLD_W) * mw);
-  const cvw = Math.floor((VW / WORLD_W) * mw);
-  ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.strokeRect(cvx, my, cvw, mh);
+  const mw = VW < 700 ? 84 : 120, mh = Math.max(14, Math.min(VW < 700 ? 48 : 64, Math.round(mw * MAP_H / WORLD_W))), mx = 8, my = 8;   // top-left: clear of the action
+  const sx = mw / WORLD_W, sy = mh / MAP_H;
+  ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(mx, my, mw, mh);
+  ctx.fillStyle = 'rgba(160,120,170,.45)';
+  for (const p of platforms) ctx.fillRect(mx + p.wx * sx, my + p.y * sy, Math.max(1, p.w * sx), Math.max(1, Math.min(p.h, 20) * sy));
+  for (const m of level.markers) { ctx.fillStyle = m.col; ctx.fillRect(mx + m.x * sx - 1.5, my + m.y * sy - 3, 3, 4); }
+  for (const e of game.enemies) { if (e.dead) continue; ctx.fillStyle = e.isBoss || e.elite ? '#ffaa00' : '#cc3333'; ctx.fillRect(mx + e.wx * sx - 1, my + e.y * sy - 1, 2, 2); }
+  ctx.fillStyle = '#ffcc44'; ctx.fillRect(mx + player.x * sx - 2, my + player.y * sy - 2, 4, 4);
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.strokeRect(mx + cam.x * sx, my + cam.y * sy, VW * sx, Math.min(mh, VH * sy));
+  ctx.strokeStyle = '#3a1a3a'; ctx.strokeRect(mx, my, mw, mh);
 }

@@ -4,14 +4,15 @@ import { tryClash } from './combat/clash.js';
 import { POTION_MAX, rankOf } from './combat/skills.js';
 import { SOULS } from './combat/souls.js';
 import { held } from './core/input.js';
-import { GROUND, S, VH, VW, WORLD_W, ctx, enemyShots, floatTexts, fxs, particles, projectiles, shake, soulInv, soulOrbs } from './core/state.js';
+import { GROUND, MAP_H, S, VH, VW, WORLD_W, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, shake, soulInv, soulOrbs } from './core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, worldToScreen } from './core/util.js';
 import { Enemy, glow, playerBox } from './entities/enemy.js';
 import { BOSS_TYPE, ET } from './entities/enemyTypes.js';
 import { knock, player } from './entities/player.js';
 import { CAST_MS } from './hero.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls } from './ui/hud.js';
-import { drawBg, drawMinimap, drawPlatform, platforms } from './world/level.js';
+import { drawBg, drawMinimap, drawPlatform, platforms, resolveGroundCollision } from './world/level.js';
+import { collectWorldOrb, drawWorldBack, drawWorldFront, isActive } from './world/world.js';
 
 // ── GAME ──────────────────────────────────────────
 export const game = {
@@ -107,11 +108,13 @@ export const game = {
     this.spellPow = player.level * 5 + S.kit.stats.spell;
     for (const s of this.spawnQ) { s.delay -= dt; if (s.delay <= 0) { this.enemies.push(new Enemy(s.t, s.wx, GROUND - s.t.h / 2 - 2)); s.done = true; } }
     this.spawnQ = this.spawnQ.filter(s => !s.done);
-    const alive = this.enemies.filter(e => !e.dead);
-    if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
-    for (const e of this.enemies) e.update(dt);
+    if (S.mode === 'survival') {                                // waves only run in the Trial; regions use spawn points
+      const alive = this.enemies.filter(e => !e.dead);
+      if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
+    }
+    for (const e of this.enemies) if (e.dead || isActive(e)) e.update(dt);      // far-away enemies sleep
     // keep enemies from stacking into one blob
-    const live = this.enemies.filter(e => !e.dead && !e.type.flying);
+    const live = this.enemies.filter(e => !e.dead && !e.type.flying && isActive(e));
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
       const a = live[i], b = live[j], dx = b.wx - a.wx, min = (a.w + b.w) * .42;
       if (Math.abs(dx) < min && Math.abs(a.y - b.y) < 20) { const push = (min - Math.abs(dx)) * .25 * (dx >= 0 ? 1 : -1); if (!a.isBoss) a.wx -= push; if (!b.isBoss) b.wx += push; }
@@ -183,9 +186,11 @@ export const game = {
     // soul orbs
     for (const o of soulOrbs) {
       o.vy += .15; o.y += o.vy; o.life--; o.pulse += .1;
-      if (o.y > GROUND - 12) { o.vy *= -.45; o.y = GROUND - 12; }
+      if (o.vy > 0) { const r = resolveGroundCollision(o.wx, o.y, 10, 24, o.vy); if (r.onGround) { o.y = r.y; o.vy = Math.abs(o.vy) > 1.5 ? -o.vy * .45 : 0; } }
+      if (o.y > MAP_H) o.life = 0;
       if (Math.abs(player.x - o.wx) < 34 && Math.abs(player.y - o.y) < 40) {
-        if (o.soul) { this.collectSoul(o.soul); o.life = 0; addPart(o.wx, o.y, o.soul.col, 12, 4); }
+        if (o.gold || o.gear) { if (collectWorldOrb(o)) { o.life = 0; addPart(o.wx, o.y, '#ffd24a', 8, 3); } }
+        else if (o.soul) { this.collectSoul(o.soul); o.life = 0; addPart(o.wx, o.y, o.soul.col, 12, 4); }
         else if (this.collectPotion(o.potion)) { o.life = 0; addPart(o.wx, o.y, o.potion === 'hp' ? '#ff5566' : '#5588ff', 10, 3); }
       }
     }
@@ -203,15 +208,19 @@ export const game = {
     ctx.save();
     if (shake.t > 0) ctx.translate(shake.x, shake.y);
     drawBg();
+    ctx.save(); ctx.translate(0, -Math.round(cam.y));             // world space: maps can be taller than the view
     for (const p of platforms) drawPlatform(p);
+    drawWorldBack();
 
     // soul orbs
     for (const o of soulOrbs) {
       const sx = worldToScreen(o.wx); if (sx < -20 || sx > VW + 20) continue;
       if (o.life < 120 && Math.floor(o.life / 8) % 2) continue;                       // blink before vanishing
-      const pu = Math.sin(o.pulse) * 4, col = o.soul ? o.soul.col : o.potion === 'hp' ? '#ff3355' : '#3377ff';
-      const gr = ctx.createRadialGradient(sx, o.y, 0, sx, o.y, 16 + pu); gr.addColorStop(0, col); gr.addColorStop(1, 'transparent');
-      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, o.y, 16 + pu, 0, Math.PI * 2); ctx.fill();
+      const pu = Math.sin(o.pulse) * (o.gold ? 1.5 : 4), col = o.gold ? '#ffaa22' : o.gear ? '#ffe0a0' : o.soul ? o.soul.col : o.potion === 'hp' ? '#ff3355' : '#3377ff';
+      const rr = (o.gold ? 7 : 16) + pu, gr = ctx.createRadialGradient(sx, o.y, 0, sx, o.y, rr); gr.addColorStop(0, col); gr.addColorStop(1, 'transparent');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, o.y, rr, 0, Math.PI * 2); ctx.fill();
+      if (o.gold) { ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(sx, o.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff3b0'; ctx.fillRect(sx - 1.5, o.y - 2.5, 2, 2); continue; }
+      if (o.gear) { ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🗡️', sx, o.y); continue; }
       if (o.soul) { ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.soul.icon, sx, o.y); }
       else {                                                                            // little round-bottom flask
         ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, o.y + 2, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(sx - 2, o.y - 6, 4, 5);
@@ -260,11 +269,13 @@ export const game = {
     // float texts
     for (const f of floatTexts) { const sx = worldToScreen(f.wx); if (sx < -60 || sx > VW + 60) continue; ctx.save(); ctx.globalAlpha = Math.min(1, f.life / 40); ctx.fillStyle = f.col; ctx.font = 'bold 13px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f.t, sx, f.y); ctx.restore(); }
 
+    drawWorldFront();
+    ctx.restore();                                                // back to screen space
     if (S.flashAlpha > 0) { ctx.save(); ctx.globalAlpha = S.flashAlpha; ctx.fillStyle = S.flashColor; ctx.fillRect(-20, -20, VW + 40, VH + 40); ctx.restore(); }
     ctx.restore();
 
     // combo text (screen space)
-    if (player.combo > 1 && player.comboT > 0) { ctx.save(); ctx.font = 'bold 10px "Cinzel",serif'; ctx.fillStyle = '#ffcc44'; ctx.textAlign = 'left'; ctx.fillText(player.combo === 3 ? '⚡ HEAVY!' : 'COMBO x' + player.combo, worldToScreen(player.x) - 18, player.y - 52); ctx.restore(); }
+    if (player.combo > 1 && player.comboT > 0) { ctx.save(); ctx.font = 'bold 10px "Cinzel",serif'; ctx.fillStyle = '#ffcc44'; ctx.textAlign = 'left'; ctx.fillText(player.combo === 3 ? '⚡ HEAVY!' : 'COMBO x' + player.combo, worldToScreen(player.x) - 18, player.y - cam.y - 52); ctx.restore(); }
 
     drawMinimap();
   }

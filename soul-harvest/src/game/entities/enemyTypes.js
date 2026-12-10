@@ -143,7 +143,7 @@ export const ET = {
       orb: { windup: 650, active: 60, recover: 500, dmg: 0, track: true,
              onStart: e => { const { dx, dy } = e.toPlayer(); const a = Math.atan2(dy - 12, dx); shoot(e, a, 3.4, { dmg: 13, homing: .035, col: '#bb55ff', r: 7 }); e.casts++; } },
       summon: { windup: 900, active: 60, recover: 700, dmg: 0, heavy: true,
-                onStart: e => { e.casts++; for (const s of [-1, 1]) { const m = new Enemy({ ...ET.skeleton, hp: 32 }, e.wx + s * 34, GROUND - 20, { minion: true }); m.alertT = 30; m.cool = 900; game.enemies.push(m); } addPart(e.wx, e.y + 18, '#9933cc', 16, 4); } },
+                onStart: e => { e.casts++; for (const s of [-1, 1]) { const m = new Enemy({ ...ET.skeleton, hp: 32 }, e.wx + s * 34, e.y + e.h / 2 - 20, { minion: true }); m.alertT = 30; m.cool = 900; game.enemies.push(m); } addPart(e.wx, e.y + 18, '#9933cc', 16, 4); } },
     },
     ai(e) {
       const { dx, dist } = e.toPlayer(); e.face();
@@ -178,8 +178,9 @@ export const ET = {
       slam: { windup: 520, active: 2000, recover: 900, dmg: 19, heavy: true, shake: true, untilLand: true,
               windupMove: e => { e.vx *= .85; e.vy = -.6; },
               move: e => { e.vy = Math.min(12, e.vy + 1.1); e.vx *= .9;
-                if (e.y + e.h / 2 >= GROUND - 1 || (e.vy > 0 && platforms.some(p => p.y < GROUND && e.wx > p.wx && e.wx < p.wx + p.w && Math.abs(e.y + e.h / 2 - p.y) < 8 && p.y > player.y - 10))) {
-                  e.vy = 0; e.y = Math.min(e.y, GROUND - e.h / 2); shockwave(e, 90, 15, '#ffaa55'); e.state = 'recover'; e.stateT = 0; } },
+                const ground = e.vy > 0 && platforms.find(p => e.wx > p.wx && e.wx < p.wx + p.w && Math.abs(e.y + e.h / 2 - p.y) < 8 && (p.kind === 'solid' || p.y > player.y - 10));
+                if (ground || e.y + e.h / 2 >= GROUND - 1) {
+                  e.vy = 0; e.y = (ground ? ground.y : GROUND) - e.h / 2; shockwave(e, 90, 15, '#ffaa55'); e.state = 'recover'; e.stateT = 0; } },
               box: e => ({ x: e.wx, y: e.y + 4, w: 30, h: 34 }),
               recoverMove: (e, p) => { if (p > .5) e.vy = -1.8; } },
     },
@@ -248,3 +249,8 @@ export const BOSS_TYPE = {
   },
 };
 for (const a of Object.values(BOSS_TYPE.attacks)) a.drawFx = (e, sx) => slashFx(e, sx, 70, '#ff3355');
+
+// display names (elite tags, boss bar)
+const LABELS = { skeleton: 'Skeleton', bat: 'Bat', ghost: 'Ghost', blood_knight: 'Blood Knight', necromancer: 'Necromancer', gargoyle: 'Gargoyle' };
+for (const [k, t] of Object.entries(ET)) t.label = LABELS[k] || k;
+BOSS_TYPE.label = 'Crimson Warden';

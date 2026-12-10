@@ -1,11 +1,11 @@
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
 import { ptsHitRect, sweep } from '../combat/blade.js';
 import { dizzy, startClash, swingsMeet } from '../combat/clash.js';
-import { GROUND, S, VW, WORLD_W, ctx, enemyShots, shake } from '../core/state.js';
+import { MAP_H, S, VW, WORLD_W, ctx, enemyShots, shake } from '../core/state.js';
 import { addPart, flash, notif, rectsOverlap, worldToScreen } from '../core/util.js';
 import { player } from './player.js';
 import { game } from '../game.js';
-import { resolveGroundCollision } from '../world/level.js';
+import { pushOutSolids, resolveGroundCollision } from '../world/level.js';
 
 // ── ENEMY CLASS ───────────────────────────────────
 // Every attack is telegraphed: wind-up (pose + "!" warning) → active (a real hit area) → recover (a punish window).
@@ -42,8 +42,14 @@ export class Enemy {
     this.type = type; this.wx = wx; this.y = y;
     this.vx = 0; this.vy = 0; this.dir = -1; this.onGround = false;
     this.dead = false; this.deathT = 0; this.stun = 0; this.hitFlash = 0; this.animT = 0; this.alertT = 0; this.frozen = 0;
-    this.hp = type.hp; this.maxHp = type.hp;
-    this.w = type.w || 22; this.h = type.h || 36; this.isBoss = type.isBoss || false;
+    // region level scales toughness and reward; elites are bigger, tougher and always drop their soul
+    const lv = opts.lvl || 5, mul = .55 + .09 * lv;
+    this.elite = !!opts.elite; this.name = opts.name || null; this.dmgMul = this.elite ? 1.35 : 1; this.xpMul = mul * (this.elite ? 4 : 1);
+    const hp = Math.round((opts.hp || type.hp * mul) * (this.elite ? 3.2 : 1));
+    this.hp = hp; this.maxHp = hp;
+    const sz = this.elite ? 1.2 : 1;
+    this.size = sz; this.w = (type.w || 22) * sz; this.h = (type.h || 36) * sz;
+    this.isBoss = type.isBoss || !!opts.boss; this.bossDef = opts.boss || null;
     this.state = 'chase'; this.stateT = 0; this.atk = null; this.hitDone = false; this.clashCD = 0; this.broken = 0;
     this.cool = 600 + Math.random() * 700;      // time before the first attack
     this.jumpCD = 0; this.casts = 0; this.minion = !!opts.minion; this.rise = opts.minion ? 450 : 0;
@@ -64,9 +70,10 @@ export class Enemy {
       if (!this.minion) game.dropLoot(this);
       if (this.isBoss) {
         document.getElementById('boss-bar').style.display = 'none';
-        flash('#550000', .8, 14); notif('☩ BOSS SLAIN ☩');
+        flash('#550000', .8, 14); notif('☩ ' + (this.name || 'BOSS') + ' SLAIN ☩');
       }
-      player.gainXP(this.minion ? 2 : (this.type.xp || 8));
+      player.gainXP(this.minion ? 2 : Math.round((this.type.xp || 8) * (this.xpMul || 1)));
+      if (game.onEnemyDeath) game.onEnemyDeath(this);
     }
   }
   // ── helpers used by the AI scripts
@@ -101,8 +108,8 @@ export class Enemy {
       // light enemies lose their attack when hit; armored ones (knight, boss) keep swinging
       if (!t.armor && this.state !== 'chase') { this.state = 'chase'; this.atk = null; this.cool = Math.max(this.cool, 350); }
     }
-    const { dist } = this.toPlayer();
-    if (dist < 520) this.alertT = Math.min(this.alertT + 1, 30);
+    const { dist, dy } = this.toPlayer();
+    if (dist < 520 && Math.abs(dy) < 230) this.alertT = Math.min(this.alertT + 1, 30);     // same floor-ish: notices you
     const awake = this.alertT >= 30 && !player.dead;
     if (this.clashCD > 0) this.clashCD -= dt;
     if (this.broken > 0) { this.broken -= dt; this.state = 'chase'; this.atk = null; this.vx *= .8; if (t.flying) this.vy = Math.min(this.vy + .3, 2); }
@@ -122,11 +129,13 @@ export class Enemy {
       const res = resolveGroundCollision(this.wx, this.y, this.w, this.h, this.vy);
       const was = this.onGround;
       this.y = res.y; this.vy = res.vy; this.onGround = res.onGround;
-      if (this.y + this.h / 2 > GROUND + this.h) { this.y = GROUND - this.h / 2; this.vy = 0; this.onGround = true; }
+      pushOutSolids(this, 'wx');
+      if (this.y > MAP_H + 80) { this.dead = true; this.deathT = 0; this.fell = true; }   // walked off into a pit
       if (this.onGround && !was && this.atk && this.atk.onLand) this.atk.onLand(this);
       this.vx *= this.onGround ? .8 : .96;
     } else {
-      this.y = Math.max(40, Math.min(GROUND - this.h / 2, this.y));
+      this.y = Math.max(20, Math.min(MAP_H - 20, this.y));
+      pushOutSolids(this, 'wx');
     }
     if (this.isBoss) { const pct = Math.ceil(this.hp / this.maxHp * 200) / 2; if (pct !== this.barPct) { this.barPct = pct; const f = document.getElementById('boss-hp-fill'); if (f) f.style.width = pct + '%'; } }
   }
@@ -147,7 +156,7 @@ export class Enemy {
         else { const b = a.box(this); hit = b && boxHitsPlayer(b); }
         if (hit) {
           if (a.swing && swingsMeet(this)) { startClash(this); return; }
-          this.hitDone = true; player.takeDmg(a.dmg, this.wx);
+          this.hitDone = true; player.takeDmg(Math.round(a.dmg * this.dmgMul), this.wx);
         }
       }
       if (this.stateT >= a.active && !a.untilLand) { this.state = 'recover'; this.stateT = 0; if (a.onEnd) a.onEnd(this); }
@@ -161,9 +170,10 @@ export class Enemy {
   traceBlade() {
     const b = this.type.blade, a = this.atk;
     if (!b || !a || !a.swing) { this.bladePrev = null; return; }
-    const pose = { x: this.wx + this.dir * b.px, y: this.y + b.py, a: swingAngle(this, b.rest, b.raise, b.follow), ext: 0 };
+    const k = this.size || 1;                                      // elites are drawn bigger: so is their blade
+    const pose = { x: this.wx + this.dir * b.px * k, y: this.y + b.py * k, a: swingAngle(this, b.rest, b.raise, b.follow), ext: 0 };
     const late = this.state === 'windup' && a.windup - this.stateT < 130;
-    if (this.state === 'active' || late) this.blade = sweep(this.bladePrev, pose, { dir: this.dir, arm: b.arm, r0: b.r0 || 2, r1: b.len, hook: b.hook || 0 });
+    if (this.state === 'active' || late) this.blade = sweep(this.bladePrev, pose, { dir: this.dir, arm: b.arm * k, r0: (b.r0 || 2) * k, r1: b.len * k, hook: (b.hook || 0) * k });
     this.bladePrev = pose;
   }
   draw() {
@@ -175,7 +185,12 @@ export class Enemy {
     const windup = this.state === 'windup', shakeX = windup && this.atk && this.atk.shake ? (Math.random() - .5) * 2.5 : 0;
     const bob = this.type.flying ? Math.sin(this.animT * .11) * 1.5 : 0;
     let dy = 0; if (this.rise > 0) { dy = this.rise / 450 * this.h; ctx.beginPath(); ctx.rect(sx - 40, this.y - 80, 80, this.y + this.h / 2 - (this.y - 80)); ctx.clip(); }
-    ctx.translate(sx + shakeX + (this.hitFlash > 0 ? (Math.random() - .5) * 4 : 0), this.y + bob + dy); ctx.scale(this.dir, 1);
+    if (this.elite && !this.dead) {                                       // elite: golden aura and name
+      glow(sx, this.y + this.h * .1, '#ffaa22', this.h * .7, .35 + Math.sin(this.animT * .08) * .1);
+      ctx.save(); ctx.font = 'bold 9px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffcc55';
+      ctx.fillText('★ Elite ' + (this.name || this.type.label || ''), sx, this.y - this.h / 2 - 14); ctx.restore();
+    }
+    ctx.translate(sx + shakeX + (this.hitFlash > 0 ? (Math.random() - .5) * 4 : 0), this.y + bob + dy); ctx.scale(this.dir * this.size, this.size);
     this.type.draw(ctx, this);
     if (this.hitFlash > 0 || (windup && Math.floor(this.stateT / 70) % 2 === 0 && this.atk.windup >= 300)) {
       // hit flash / wind-up blink: re-draw the same shapes additively (cheap; canvas `filter` stalls badly)

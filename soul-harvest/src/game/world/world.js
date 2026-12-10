@@ -1,0 +1,358 @@
+// The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
+import { SOUL, SOULS } from '../combat/souls.js';
+import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, soulInv, soulOrbs } from '../core/state.js';
+import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
+import { Enemy, glow } from '../entities/enemy.js';
+import { BOSS_TYPE, ET } from '../entities/enemyTypes.js';
+import { PLAYER_BASE_HP, player } from '../entities/player.js';
+import { game } from '../game.js';
+import { item } from '../gear.js';
+import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
+import { level, platforms } from './level.js';
+import { MAPS, POTION_PRICE, REGIONS, SMITH, START, STARTER_GEAR } from './maps.js';
+import { loadSave, writeSave } from './save.js';
+
+// merchants, chests, secret walls and bosses, handles death/respawn, and saves progress.
+// Only the current map exists in memory, and only enemies near the knight are simulated (see isActive).
+
+const WAYSTONE_MAP = Object.fromEntries(Object.entries(MAPS).filter(([, m]) => m.waystone).map(([id, m]) => [m.waystone.id, id]));
+const PORTAL_W = 36;
+
+export const world = {
+  mapId: null, map: null,
+  spawners: [], chests: [], breakables: [], npcs: [], portals: [], waystone: null,
+  prog: null,                       // progress: gold, owned gear, waystones, flags, opened chests, broken walls…
+  prompt: null, trans: null, banner: null, deadT: 0, saveT: 0, bossDone: null,
+};
+
+// ── progress ──────────────────────────────────────
+function newProgress(equipped) {
+  return { gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
+    flags: {}, chests: new Set(), broken: new Set() };
+}
+export function snapshot() {
+  const p = world.prog;
+  return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
+    equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], time: Date.now() };
+}
+export function save() { if (world.prog) writeSave(snapshot()); }
+export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15;
+export const levelMp = () => 60 + (player.level - 1) * 6;
+
+// Start the world: continue the saved game, or begin a new one at Haven.
+export function startWorld(equippedIds = []) {
+  game.onEnemyDeath = onEnemyDeath;                      // (set here, not at import: game.js and this module import each other)
+  const d = loadSave();
+  if (d) {
+    world.prog = { gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
+      waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []) };
+    Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: d.xpNext || player.xpNext, souls: d.souls || 0 });
+    for (const s of SOULS) soulInv[s.id] = (d.soulInv && d.soulInv[s.id]) || 0;
+    game.equip = (d.equip || [null, null]).map(id => (id && SOUL[id] ? SOUL[id] : null));
+    if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
+  } else world.prog = newProgress(equippedIds);
+  player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp;
+  updateHP(); updateMP(); updateXP(); updateSouls(); updateSoulPanel(); updateSkillBar(); updatePotions(); updateGold();
+  const ws = world.prog.waystone;
+  loadMap(WAYSTONE_MAP[ws] || START.map, ws);
+}
+export function updateGold() { const el = document.getElementById('gold-display'); if (el && world.prog) el.textContent = world.prog.gold; }
+function addGold(n) { world.prog.gold = Math.max(0, world.prog.gold + n); updateGold(); }
+
+// ── loading a map ─────────────────────────────────
+export function loadMap(id, at) {
+  const m = MAPS[id]; if (!m) return;
+  world.mapId = id; world.map = m;
+  game.enemies = []; game.spawnQ = []; game.wave = 0; game.waveT = 1800; game.timers = [];
+  particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0; enemyShots.length = 0; fxs.length = 0; S.clash = null;
+  document.getElementById('boss-bar').style.display = 'none';
+  // terrain
+  platforms.length = 0;
+  for (const [x, y, w, h] of m.ground) platforms.push({ wx: x, y, w, h, kind: 'solid' });
+  for (const [x, y, w] of m.plats) platforms.push({ wx: x, y, w, h: 14, kind: 'plat' });
+  world.breakables = (m.breakables || []).filter(b => !world.prog.broken.has(b.id)).map(b => {
+    const piece = { wx: b.x, y: b.y, w: b.w, h: b.h, kind: 'solid', cracked: true }; platforms.push(piece); return { ...b, piece, left: b.hp };
+  });
+  for (const sp of m.spirit || []) platforms.push({ wx: sp.x, y: sp.y, w: sp.w, h: sp.h, kind: 'solid', spirit: true });
+  setWorld(m.w, m.h, m.floor);
+  level.theme = m.theme;
+  S.foeDmg = m.foe || 1; S.mode = m.mode || 'world';
+  world.portals = m.portals || []; world.waystone = m.waystone || null; world.npcs = m.npcs || [];
+  world.chests = (m.chests || []).map(c => ({ ...c, open: world.prog.chests.has(c.id) }));
+  level.markers = [...world.portals.map(p => ({ x: p.x, y: p.y, col: '#66ddff' })), ...(world.waystone ? [{ x: world.waystone.x, y: world.waystone.y, col: '#66ff99' }] : [])];
+  // enemies
+  world.spawners = (m.spawns || []).map(sp => ({ sp, e: null, t: 0 }));
+  for (const s of world.spawners) spawnFrom(s);
+  world.bossDone = null;
+  if (m.boss) spawnBoss(m.boss);
+  // place the knight at the portal / waystone he arrives by
+  const spot = world.portals.find(p => p.id === at) || (world.waystone && world.waystone.id === at ? world.waystone : null) || world.portals[0] || { x: 200, y: m.floor };
+  Object.assign(player, { x: spot.x + (spot === world.waystone ? 30 : 0), y: spot.y - player.h / 2 - 1, vx: 0, vy: 0, onGround: false, atk: null, atkBox: null, dashing: false, plunging: false, dropPlat: null });
+  player.safe = { x: player.x, y: player.y };
+  updateCam(true);
+  world.prog.visited.add(id);
+  const reg = REGIONS[m.region] || { name: '' };
+  document.getElementById('wave-display').textContent = S.mode === 'survival' ? 'WAVE 0' : reg.name === m.name ? m.name : reg.name + ' · ' + m.name;
+  world.banner = { t: 2600, title: m.name, sub: reg.name + (reg.lvl ? ' — ' + reg.lvl : '') };
+  if (S.mode !== 'survival') save();
+}
+function spawnFrom(s) {
+  const t = ET[s.sp.t]; if (!t) return;
+  const h = (t.h || 36) * (s.sp.elite ? 1.2 : 1);
+  const y = t.flying ? s.sp.y : s.sp.y - h / 2 - 2;
+  s.e = new Enemy(t, s.sp.x, y, { lvl: world.map.lvl, elite: s.sp.elite });
+  game.enemies.push(s.e); s.t = 0;
+}
+function spawnBoss(b) {
+  const first = !world.prog.flags[b.flag];
+  const t = b.t === 'warden' ? BOSS_TYPE : ET[b.t];
+  const e = new Enemy(t, b.x, b.y - (t.h || 40) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b });
+  e.uniqueDrop = first ? b.drop : null;
+  game.enemies.push(e);
+  document.getElementById('boss-name').textContent = '☩ ' + b.name + ' ☩'; document.getElementById('boss-hp-fill').style.width = '100%';
+}
+
+// Simulation budget: only enemies near the knight think and move (bosses always do).
+export function isActive(e) { return e.isBoss || (Math.abs(e.wx - player.x) < 900 && Math.abs(e.y - player.y) < 520); }
+
+// enemy deaths: boss flags and unique drops; spawners notice on their own
+function onEnemyDeath(e) {
+  if (!world.prog || e.minion) return;
+  const lv = world.map ? world.map.lvl : 5;
+  const gold = Math.round((3 + lv * 1.6) * (e.elite ? 4 : 1) * (e.isBoss ? 12 : 1) * (.7 + Math.random() * .6));
+  soulOrbs.push({ wx: e.wx - 10, y: e.y - 18, vy: -3, life: 900, pulse: 0, gold });
+  if (e.bossDef) {
+    world.prog.flags[e.bossDef.flag] = true;
+    if (e.uniqueDrop) soulOrbs.push({ wx: e.wx + 14, y: e.y - 24, vy: -4, life: 99999, pulse: 0, gear: e.uniqueDrop });
+    world.bossDone = 2500;
+    save();
+  }
+}
+// loot orbs the world adds (gold, gear) — returns true when picked up
+export function collectWorldOrb(o) {
+  if (o.gold) { addGold(o.gold); floatTxt(player.x, player.y - 46, '+' + o.gold + ' g', '#ffd24a'); return true; }
+  if (o.gear) { unlockGear(o.gear[0], o.gear[1]); return true; }
+  return false;
+}
+function unlockGear(slot, id) {
+  if (world.prog.owned.has(id)) return;
+  world.prog.owned.add(id);
+  notif('✦ Found ' + item(slot, id).name + ' — equip it in the Armory');
+  flash('#ffe0a0', .25); save();
+}
+
+// ── per-step world logic ──────────────────────────
+export function updateWorld(dt) {
+  if (!world.prog) return;
+  if (world.banner && (world.banner.t -= dt) <= 0) world.banner = null;
+  if (world.trans) { stepTransition(dt); return; }
+  if (player.dead) { stepDeath(dt); return; }
+  // respawns: a dead spawn point refills after its timer, preferably out of sight
+  for (const s of world.spawners) {
+    if (s.e && !s.e.dead) continue;
+    s.t += dt;
+    const need = s.sp.respawn || 14000;
+    const seen = Math.abs(s.sp.x - (cam.x + VW / 2)) < VW / 2 + 40 && Math.abs(s.sp.y - (cam.y + VH / 2)) < VH / 2 + 40;
+    if (s.t >= need && (!seen || s.t >= need * 2)) { spawnFrom(s); addPart(s.sp.x, s.sp.y - 20, '#6a3a8a', 10, 3); }
+  }
+  if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
+  // boss bar: only while you are near a living boss
+  const boss = game.enemies.find(e => e.bossDef && !e.dead), bar = document.getElementById('boss-bar');
+  const showBar = !!boss && Math.abs(boss.wx - player.x) < 700 && Math.abs(boss.y - player.y) < 320;
+  if (bar && (bar.style.display === 'block') !== showBar) bar.style.display = showBar ? 'block' : 'none';
+  // secret walls: your weapon breaks them
+  const ab = player.atkBox;
+  if (ab) for (const b of world.breakables) {
+    if (b.left <= 0 || ab.hit.has(b) || !rectsOverlap(ab.wx, ab.y, ab.w, ab.h, b.x + b.w / 2, b.y + b.h / 2, b.w + 6, b.h)) continue;
+    ab.hit.add(b); b.left--;
+    addPart(b.x + b.w / 2, player.y, '#8a7a6a', 10, 4); floatTxt(b.x + b.w / 2, player.y - 30, b.left > 0 ? 'crack' : 'CRUMBLES', '#d8c8a8');
+    if (b.left <= 0) {
+      platforms.splice(platforms.indexOf(b.piece), 1);
+      world.prog.broken.add(b.id); notif('A hidden passage opens…'); addPart(b.x + b.w / 2, b.y + b.h / 2, '#6a5a4a', 30, 6); save();
+    }
+  }
+  // waystones wake up as you pass them: checkpoint + full heal
+  const ws = world.waystone;
+  if (ws && Math.abs(player.x - ws.x) < 40 && Math.abs(player.y + player.h / 2 - ws.y) < 30 && world.prog.waystone !== ws.id) {
+    const isNew = !world.prog.waystones.has(ws.id);
+    world.prog.waystones.add(ws.id); world.prog.waystone = ws.id;
+    player.hp = player.maxHp; player.mp = player.maxMp; updateHP(); updateMP();
+    notif(isNew ? '✦ Waystone awakened: ' + ws.name + ' — checkpoint & fast travel' : 'Checkpoint: ' + ws.name);
+    addPart(ws.x, ws.y - 30, '#66ff99', 16, 3); save();
+  }
+  // what can you interact with right here? (press Up)
+  world.prompt = null;
+  const feet = player.y + player.h / 2, near = (x, y, r) => Math.abs(player.x - x) < r && Math.abs(feet - y) < 24;
+  const opts = [];
+  for (const p of world.portals) if (near(p.x, p.y, PORTAL_W)) opts.push({ x: p.x, y: p.y, label: '↑ ' + p.label, go: () => startTransition(p.to, p.at) });
+  if (ws && near(ws.x, ws.y, 40)) opts.push({ x: ws.x, y: ws.y, label: '↑ Fast travel', go: () => S.openWorldUI && S.openWorldUI({ kind: 'travel' }) });
+  for (const n of world.npcs) if (near(n.x, n.y, 44)) opts.push({ x: n.x, y: n.y, label: '↑ ' + n.name, go: () => S.openWorldUI && S.openWorldUI({ kind: n.kind, name: n.name }) });
+  for (const c of world.chests) if (!c.open && near(c.x, c.y, 34)) opts.push({ x: c.x, y: c.y, label: '↑ Open', go: () => openChest(c) });
+  if (opts.length) {
+    opts.sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x));
+    world.prompt = opts[0];
+    if (S.interact) world.prompt.go();
+  }
+  S.interact = false;
+  if (world.map.safe && player.hp < player.maxHp && (world.saveT % 500) < dt) { player.hp = Math.min(player.maxHp, player.hp + 2); updateHP(); }   // town: slow heal
+  if ((world.saveT += dt) > 20000) { world.saveT = 0; if (S.mode !== 'survival') save(); }
+}
+function openChest(c) {
+  c.open = true; world.prog.chests.add(c.id);
+  addPart(c.x, c.y - 10, '#ffd24a', 20, 4);
+  if (c.gold) { addGold(c.gold); floatTxt(c.x, c.y - 40, '+' + c.gold + ' g', '#ffd24a'); }
+  if (c.gear) unlockGear(c.gear[0], c.gear[1]); else save();
+}
+
+// portals: a short fade, then the next map
+export function startTransition(to, at) { if (!world.trans) world.trans = { t: 0, to, at, loaded: false }; }
+function stepTransition(dt) {
+  const tr = world.trans; tr.t += dt;
+  if (!tr.loaded && tr.t >= 220) { tr.loaded = true; loadMap(tr.to, tr.at); }
+  if (tr.t >= 440) world.trans = null;
+}
+export function travelTo(waystoneId) {
+  if (!world.prog.waystones.has(waystoneId)) return false;
+  world.prog.waystone = waystoneId; startTransition(WAYSTONE_MAP[waystoneId], waystoneId); return true;
+}
+
+// death: back to your last waystone (the Trial sends you home to Haven)
+function stepDeath(dt) {
+  world.deadT += dt;
+  if (world.deadT < 2200) return;
+  world.deadT = 0;
+  const survival = S.mode === 'survival';
+  let lost = 0;
+  if (!survival) { lost = Math.floor(world.prog.gold * .1); addGold(-lost); }
+  respawn();
+  notif(survival ? 'The Trial ends at wave ' + game.wave : 'You wake at the waystone' + (lost ? ' — dropped ' + lost + ' g' : ''));
+  if (survival) loadMap('haven', 'trial');
+}
+export function respawn() {
+  player.dead = false; player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp; player.iframes = 1200;
+  document.getElementById('msg').style.display = 'none';
+  updateHP(); updateMP();
+  const ws = world.prog.waystone;
+  loadMap(WAYSTONE_MAP[ws] || START.map, ws);
+}
+
+// ── shops and travel (called from the React panels) ──
+export function shopInfo(kind) {
+  if (kind === 'potions') return { gold: world.prog.gold, items: ['hp', 'mp'].map(k => ({ id: k, name: k === 'hp' ? 'Health potion' : 'Mana potion', price: POTION_PRICE[k], have: player.potions[k], max: 3 })) };
+  const slots = ['weapon', 'head', 'chest', 'cloak', 'hands', 'feet'];
+  const items = [];
+  for (const [id, price] of Object.entries(SMITH)) { const slot = slots.find(s => { try { return item(s, id).id === id; } catch (e) { return false; } }); if (slot) items.push({ id, slot, name: item(slot, id).name, price, owned: world.prog.owned.has(id) }); }
+  return { gold: world.prog.gold, items };
+}
+export function buy(kind, id) {
+  const p = world.prog;
+  if (kind === 'potions') {
+    const price = POTION_PRICE[id]; if (p.gold < price || player.potions[id] >= 3) return false;
+    addGold(-price); player.potions[id]++; updatePotions(); save(); return true;
+  }
+  const price = SMITH[id]; if (!price || p.owned.has(id) || p.gold < price) return false;
+  addGold(-price); p.owned.add(id); save(); return true;
+}
+export function travelInfo() {
+  return Object.entries(WAYSTONE_MAP).map(([id, mapId]) => ({ id, name: MAPS[mapId].waystone.name, region: (REGIONS[MAPS[mapId].region] || {}).name, unlocked: world.prog.waystones.has(id), here: world.mapId === mapId }));
+}
+export function ownedGear() { return world.prog ? [...world.prog.owned] : []; }
+export function gearSource(id) {
+  if (SMITH[id]) return 'Sold by Gorran in Haven · ' + SMITH[id] + ' g';
+  for (const m of Object.values(MAPS)) {
+    if (m.boss && m.boss.drop && m.boss.drop[1] === id) return 'Dropped by ' + m.boss.name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) + ' (' + m.name + ')';
+    if ((m.chests || []).some(c => c.gear && c.gear[1] === id)) return 'Hidden somewhere in ' + m.name;
+  }
+  return 'Not found yet';
+}
+
+// ── drawing (world space: the caller has shifted by cam.y) ──
+export function drawWorldBack() {
+  if (!world.map) return;
+  const now = Date.now();
+  for (const p of world.portals) {
+    const sx = worldToScreen(p.x); if (sx < -40 || sx > VW + 40) continue;
+    ctx.save();
+    glow(sx, p.y - 26, '#66ddff', 26, .45 + Math.sin(now * .004) * .1);
+    ctx.strokeStyle = '#3a6a8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx - 15, p.y); ctx.lineTo(sx - 15, p.y - 34); ctx.arc(sx, p.y - 34, 15, Math.PI, 0); ctx.lineTo(sx + 15, p.y); ctx.stroke();
+    ctx.fillStyle = 'rgba(120,220,255,.22)'; ctx.beginPath(); ctx.moveTo(sx - 13, p.y); ctx.lineTo(sx - 13, p.y - 34); ctx.arc(sx, p.y - 34, 13, Math.PI, 0); ctx.lineTo(sx + 13, p.y); ctx.fill();
+    for (let k = 0; k < 4; k++) { const a = now * .003 + k * 1.57; ctx.fillStyle = '#bff4ff'; ctx.fillRect(sx + Math.cos(a) * 8 - 1, p.y - 24 + Math.sin(a) * 12, 2, 2); }
+    ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(190,240,255,.8)'; ctx.fillText(p.label, sx, p.y - 54);
+    ctx.restore();
+  }
+  const ws = world.waystone;
+  if (ws) {
+    const sx = worldToScreen(ws.x), on = world.prog.waystones.has(ws.id);
+    if (sx > -40 && sx < VW + 40) {
+      if (on) glow(sx, ws.y - 22, '#66ff99', 22, .35 + Math.sin(now * .003) * .1);
+      ctx.fillStyle = '#2a2a34'; ctx.beginPath(); ctx.moveTo(sx - 9, ws.y); ctx.lineTo(sx - 6, ws.y - 40); ctx.lineTo(sx, ws.y - 48); ctx.lineTo(sx + 6, ws.y - 40); ctx.lineTo(sx + 9, ws.y); ctx.fill();
+      ctx.fillStyle = on ? '#8affb8' : '#4a5a52'; ctx.fillRect(sx - 2, ws.y - 34, 4, 18); ctx.fillRect(sx - 5, ws.y - 28, 10, 3);
+    }
+  }
+  for (const n of world.npcs) drawNpc(n, now);
+  for (const c of world.chests) {
+    const sx = worldToScreen(c.x); if (sx < -30 || sx > VW + 30) continue;
+    ctx.fillStyle = '#4a2a14'; ctx.fillRect(sx - 11, c.y - 13, 22, 13);
+    ctx.fillStyle = '#c8a040'; ctx.fillRect(sx - 11, c.y - 8, 22, 2); ctx.fillRect(sx - 2, c.y - 10, 4, 5);
+    if (c.open) { ctx.fillStyle = '#2a160a'; ctx.fillRect(sx - 11, c.y - 20, 22, 6); }
+    else { ctx.fillStyle = '#5a3418'; ctx.fillRect(sx - 12, c.y - 17, 24, 5); glow(sx, c.y - 8, '#ffcc55', 12, .25 + Math.sin(now * .005) * .1); }
+  }
+  for (const b of world.breakables) {
+    const sx = worldToScreen(b.x); if (sx + b.w < 0 || sx > VW) continue;
+    ctx.fillStyle = '#241430'; ctx.fillRect(sx, b.y, b.w, b.h);
+    ctx.strokeStyle = 'rgba(200,180,150,.35)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let y = b.y + 12; y < b.y + b.h; y += 22) { ctx.moveTo(sx + 4, y); ctx.lineTo(sx + b.w / 2, y + 7); ctx.lineTo(sx + b.w - 5, y + 2); }
+    ctx.stroke();
+  }
+  for (const p of platforms) {
+    if (!p.spirit) continue;
+    const sx = worldToScreen(p.wx); if (sx + p.w < 0 || sx > VW) continue;
+    ctx.save(); ctx.globalAlpha = player.wraith ? .25 : .55 + Math.sin(now * .004) * .15;
+    const g = ctx.createLinearGradient(sx, 0, sx + p.w, 0); g.addColorStop(0, 'rgba(120,170,255,0)'); g.addColorStop(.5, 'rgba(170,210,255,.9)'); g.addColorStop(1, 'rgba(120,170,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(sx, p.y, p.w, p.h);
+    ctx.fillStyle = '#e8f2ff'; for (let y = p.y + ((now * .05) % 30); y < p.y + p.h; y += 30) ctx.fillRect(sx + p.w / 2 - 1, y, 2, 8);
+    ctx.restore();
+  }
+}
+function drawNpc(n, now) {
+  const sx = worldToScreen(n.x); if (sx < -60 || sx > VW + 60) return;
+  const y = n.y, bob = Math.sin(now * .002 + n.x) * .6;
+  if (n.kind === 'potions') {                                   // stall with bottles
+    ctx.fillStyle = '#3a2418'; ctx.fillRect(sx - 34, y - 26, 68, 26); ctx.fillStyle = '#6a1a2a'; ctx.fillRect(sx - 38, y - 44, 76, 8);
+    for (let k = 0; k < 5; k++) { ctx.fillStyle = k % 2 ? '#3377ff' : '#ff3355'; ctx.fillRect(sx - 28 + k * 12, y - 34, 6, 8); }
+  } else {                                                      // anvil and forge glow
+    glow(sx + 30, y - 12, '#ff7722', 16, .5 + Math.sin(now * .01) * .1);
+    ctx.fillStyle = '#2a2a30'; ctx.fillRect(sx + 18, y - 14, 26, 6); ctx.fillRect(sx + 26, y - 8, 10, 8);
+  }
+  // the keeper: robed figure with a hood or apron
+  ctx.fillStyle = n.kind === 'potions' ? '#5a3a6a' : '#4a3a2a';
+  ctx.beginPath(); ctx.moveTo(sx - 8, y); ctx.lineTo(sx - 6, y - 26 + bob); ctx.lineTo(sx + 6, y - 26 + bob); ctx.lineTo(sx + 8, y); ctx.fill();
+  ctx.fillStyle = '#d8a880'; ctx.beginPath(); ctx.arc(sx, y - 31 + bob, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = n.kind === 'potions' ? '#3a2448' : '#6a5a4a'; ctx.fillRect(sx - 6, y - 37 + bob, 12, 4);
+  ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8c870'; ctx.fillText(n.name, sx, y - 46);
+}
+export function drawWorldFront() {
+  const pr = world.prompt;
+  if (pr && !player.dead) {
+    const sx = worldToScreen(player.x), y = player.y - player.h / 2 - 16;
+    ctx.save(); ctx.font = 'bold 10px "Cinzel",serif'; ctx.textAlign = 'center';
+    const w = ctx.measureText(pr.label).width + 12;
+    ctx.fillStyle = 'rgba(10,0,14,.75)'; ctx.fillRect(sx - w / 2, y - 11, w, 15);
+    ctx.fillStyle = '#e8c870'; ctx.fillText(pr.label, sx, y); ctx.restore();
+  }
+}
+// screen-space overlays: map title on arrival, transition fade
+export function drawWorldOverlay() {
+  const b = world.banner;
+  if (b) {
+    const a = Math.min(1, b.t / 500, (2600 - b.t) / 300);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center';
+    ctx.fillStyle = '#e8c870'; ctx.font = 'bold 20px "Cinzel",serif'; ctx.fillText(b.title, VW / 2, 64);
+    ctx.fillStyle = '#b8a0c8'; ctx.font = '11px "Cinzel",serif'; ctx.fillText(b.sub, VW / 2, 82); ctx.restore();
+  }
+  if (world.trans) {
+    const t = world.trans.t, a = t < 220 ? t / 220 : 1 - (t - 220) / 220;
+    ctx.fillStyle = `rgba(0,0,0,${Math.max(0, Math.min(1, a))})`; ctx.fillRect(0, 0, VW, VH);
+  }
+}

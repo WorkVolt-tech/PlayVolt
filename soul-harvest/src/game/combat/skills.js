@@ -1,6 +1,6 @@
 // Skill effects: what each skill does when cast, how its visuals move, and when its damage lands.
 import { SOULS } from './souls.js';
-import { GROUND, VW, WORLD_W, cam, ctx, fxs, soulInv } from '../core/state.js';
+import { GROUND, VH, VW, WORLD_W, cam, ctx, fxs, soulInv } from '../core/state.js';
 import { addPart, flash, floatTxt, worldToScreen } from '../core/util.js';
 import { glow } from '../entities/enemy.js';
 import { knock, player } from '../entities/player.js';
@@ -8,7 +8,7 @@ import { game } from '../game.js';
 import { updateHP } from '../ui/hud.js';
 
 // targeting helpers
-export const onScreen = e => !e.dead && Math.abs(e.wx - (cam.x + VW / 2)) < VW / 2 + 10;
+export const onScreen = e => !e.dead && Math.abs(e.wx - (cam.x + VW / 2)) < VW / 2 + 10 && Math.abs(e.y - (cam.y + VH / 2)) < VH / 2 + 10;
 export const visible = g => g.enemies.filter(onScreen);
 export const nearest = (g, px, py, n) => visible(g).sort((a, b) => Math.hypot(a.wx - px, a.y - py) - Math.hypot(b.wx - px, b.y - py)).slice(0, n);
 
