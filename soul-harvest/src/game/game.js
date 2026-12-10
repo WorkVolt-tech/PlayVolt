@@ -3,6 +3,7 @@ import { lootMult, meleeDamage, spellBonus } from './combat/attrs.js';
 import { ptsHitRect, ptsNearPoint } from './combat/blade.js';
 import { tryClash } from './combat/clash.js';
 import { castPlan, drawClass, updateClass } from './combat/classes.js';
+import { backstabBonus, drawCharge, onMasteryHit, stunBonus } from './combat/mastery.js';
 import { drawAmmo, drawWeaponShots, updateWeaponShots } from './combat/ranged.js';
 import { POTION_MAX, rankOf } from './combat/skills.js';
 import { SOUL } from './combat/souls.js';
@@ -179,15 +180,16 @@ export const game = {
         {
           const side = Math.sign(e.wx - player.x) || player.dir;          // arcs can cut behind you: knock away from the knight
           const back = S.ATK.trait.backstab && !e.isBoss && e.dir === side;   // it is facing away from the knight
-          const roll = meleeDamage(back ? ab.dmg * S.ATK.trait.backstab : ab.dmg, e, S.ATK.type);   // attributes: scaling, armor, crits
+          const roll = meleeDamage((back ? ab.dmg * S.ATK.trait.backstab * backstabBonus() : ab.dmg) * (ab.exec && e.hp < e.maxHp * .5 ? 2 : 1), e, S.ATK.type);   // attributes: scaling, armor, crits
           const dmg = roll.dmg;
-          e.hit(dmg); floatTxt(e.wx, e.y - 32, '-' + dmg, roll.crit ? '#ffffff' : back ? '#ff66aa' : ab.heavy ? '#ff8844' : '#ffcc44'); ab.hit.add(e);
+          e.lastWeapon = S.ATK.type; e.hit(dmg); floatTxt(e.wx, e.y - 32, '-' + dmg, roll.crit ? '#ffffff' : back ? '#ff66aa' : ab.heavy ? '#ff8844' : '#ffcc44'); ab.hit.add(e);
           if (roll.crit) floatTxt(e.wx, e.y - 46, 'CRIT!', '#fff0a0');
           onWeaponHit(e, dmg, roll.crit);                                 // elements, life steal, special effects
+          onMasteryHit(e, dmg);
           if (back) floatTxt(e.wx, e.y - 46, 'BACKSTAB', '#ff88cc');
           const kb = ab.kb * (1 + (S.kit.stats.stagger || 0) / 100);    // stagger power
           if (ab.pull && !e.isBoss) knock(e, -side, kb * .7); else knock(e, side, kb);
-          if (ab.stun && !e.isBoss) { e.stun = Math.max(e.stun, ab.stun); floatTxt(e.wx, e.y - 58, 'STUN', '#c89aff'); }        // whip: crowd control
+          if (ab.stun && !e.isBoss) { e.stun = Math.max(e.stun, ab.stun * stunBonus()); floatTxt(e.wx, e.y - 58, 'STUN', '#c89aff'); }        // whip: crowd control
           if (ab.launch && !e.isBoss && !e.type.armor && !e.type.flying) e.vy = -7.5;                                      // uppercut
           landed = true;
           addPart(e.wx - player.dir * 6, e.y, '#ffffff', 5, 7); addPart(e.wx, e.y, ab.heavy ? '#ff8833' : '#ffcc66', ab.heavy ? 10 : 5, 6);
@@ -310,7 +312,7 @@ export const game = {
       ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, o.y, o.r * .4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
-    player.draw(); drawAmmo(); drawClass();
+    player.draw(); drawAmmo(); drawClass(); drawCharge();
     for (const f of fxs) f.draw();
 
     // particles

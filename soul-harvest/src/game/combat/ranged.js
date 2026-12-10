@@ -1,5 +1,6 @@
 // Ranged & magic weapons — bow, crossbow, staff, wand. Same buttons as melee (Attack, Up+Attack, Down+Attack,
 import { critMult, meleeDamage } from './attrs.js';
+import { onMasteryHit, shotMarks } from './mastery.js';
 import { addFx } from './skills.js';
 import { S, ctx, shake } from '../core/state.js';
 import { addPart, floatTxt, worldToScreen } from '../core/util.js';
@@ -35,6 +36,7 @@ const SPARK = { kind: 'spark', spd: 11, grav: 0, life: 50, col: '#ffb060', r: 4,
 
 const BULLET = { kind: 'bullet', spd: 22, grav: 0, life: 42, col: '#ffe9a0', r: 3, muzzle: 1 };
 const ROCKET = { kind: 'rocket', spd: 5, accel: .45, max: 15, grav: 0, life: 80, col: '#ff8a3a', r: 6, aoe: 95, muzzle: 1 };
+export const AMMO_KIND = { arrow: ARROW, bolt: BOLT, orb: ORB, spark: SPARK, bullet: BULLET, rocket: ROCKET };
 // one gun move = the same shot pointed four ways
 const gun = (base, extra = {}) => ({
   trait: { clashPow: .6, ...extra },
@@ -131,12 +133,19 @@ export const reloadTime = () => Math.round(S.ATK.trait.reload / (1 + (S.kit.stat
 export const autoFire = () => !!(S.ATK && S.ATK.trait && S.ATK.trait.auto);
 
 // release the shot(s) of a ranged move from the tip of the weapon
+// one shot from anywhere (mastery techniques: aimed shots, rain from the sky)
+export function pushShot(x, y, vx, vy, sh, dmg, extra = {}) {
+  const st = S.kit.stats;
+  wshots.push({ ...sh, aoe: sh.aoe ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0, col: extra.spectral ? '#c8a0ff' : sh.col, x, y, x0: x, vx, vy, dmg: Math.round(dmg), kb: 4 * (1 + (st.stagger || 0) / 100),
+    hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir: Math.sign(vx) || player.dir, trail: [], ...extra });
+}
 export function fireShots(p, d) {
   const sh = d.shot, dir = p.dir, upY = (p.crouchAmt || 0) * 11.5 - LIFT, reach = ARM + d.blade * (sh.muzzle || (sh.kind === 'orb' ? 1 : .6));
   syncAmmo();
-  if (ammo.type) { if (ammo.left <= 0) return; ammo.left--; ammo.idleT = 0; if (ammo.left <= 0) startReload(); }
+  const mk = d.mark || shotMarks(d);                       // weapon mastery: special rounds, crits, Lead Storm
+  if (ammo.type && !d.free && !mk.free) { if (ammo.left <= 0) return; ammo.left--; ammo.idleT = 0; if (ammo.left <= 0) startReload(); }
   const st = S.kit.stats; let weak = false;
-  if (S.ATK.trait.mana) {                                   // staff / wand: mana per cast
+  if (S.ATK.trait.mana && !d.free) {                         // staff / wand: mana per cast
     const cost = S.ATK.trait.mana * (d.heavy ? 2 : 1) * (1 - (st.manaCost || 0) / 100);
     if (p.mp >= cost) { p.mp -= cost; if (S.updateMP) S.updateMP(); } else { weak = true; if (!p.fizzleT || p.fizzleT < Date.now()) { floatTxt(p.x, p.y - 48, 'NO MANA', '#6a8aff'); p.fizzleT = Date.now() + 1200; } }
   }
@@ -147,7 +156,7 @@ export function fireShots(p, d) {
     const soul = soulShot(d);
     const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
     const am = FAMILY[S.ATK.type] === 'firearm' && st.ammo && AMMO[st.ammo];
-    wshots.push({ ...sh, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: soul ? soul.col : am ? am.col : col, soul: weak ? null : soul, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.round(d.dmg * (weak ? .4 : 1)), kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
+    wshots.push({ ...sh, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: soul ? soul.col : am ? am.col : col, soul: weak ? null : soul, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1)), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
   addPart(p.x + dir * (SHOULDER.x + reach), p.y + upY + SHOULDER.y, col, sh.kind === 'arrow' ? 3 : 6, 3);
@@ -162,12 +171,19 @@ function strike(s, e, scale = 1) {
   let base = s.dmg * scale;
   if (s.kind === 'arrow' && Math.abs(s.x - s.x0) > 260) base *= 1.3;              // precision at long range
   const roll = meleeDamage(base, e, S.ATK.type);
+  if (!roll.crit && s.crit) { roll.crit = true; roll.dmg = Math.round(roll.dmg * critMult()); }
   if (!roll.crit && s.critBonus && Math.random() < s.critBonus) { roll.crit = true; roll.dmg = Math.round(roll.dmg * critMult()); }
   const dmg = roll.dmg;
-  e.hit(dmg); floatTxt(e.wx, e.y - 32, '-' + dmg, roll.crit ? '#ffffff' : '#ffcc44');
+  e.lastWeapon = S.ATK.type; e.hit(dmg); floatTxt(e.wx, e.y - 32, '-' + dmg, roll.crit ? '#ffffff' : '#ffcc44');
   if (roll.crit) floatTxt(e.wx, e.y - 46, 'CRIT!', '#fff0a0');
   onWeaponHit(e, dmg, roll.crit);
   if (s.ammo) ammoHit(s, e, dmg);
+  onMasteryHit(e, dmg);
+  if (s.spectral && !e.dead) { const x = Math.round(6 + (game.spellPow || 0) * .3); e.hit(x); floatTxt(e.wx + 8, e.y - 20, '+' + x, '#c8a0ff'); }
+  if (s.split && !s.child) for (const a of [-.35, .35]) { const ang = Math.atan2(s.vy, s.vx) + a, sp = Math.hypot(s.vx, s.vy); pushShot(e.wx, e.y, Math.cos(ang) * sp, Math.sin(ang) * sp, { ...ARROW }, s.dmg * .5, { child: true, hit: new Set([e]) }); }
+  if (s.burst) { addPart(e.wx, e.y, '#ffcc88', 10, 4); for (const o of game.enemies) if (o !== e && !o.dead && Math.hypot(o.wx - e.wx, o.y - e.y) < 55) { const v = Math.round(dmg * .5); o.hit(v); floatTxt(o.wx, o.y - 30, '-' + v, '#ffcc88'); } }
+  if (s.chain) { const o = game.enemies.filter(x => x !== e && !x.dead && !x.hidden && Math.hypot(x.wx - e.wx, x.y - e.y) < 150).sort((a, b) => Math.hypot(a.wx - e.wx, a.y - e.y) - Math.hypot(b.wx - e.wx, b.y - e.y))[0];
+    if (o) { const v = Math.round(dmg * .6); o.hit(v); floatTxt(o.wx, o.y - 30, '-' + v, '#ffb060'); for (let i = 0; i <= 5; i++) addPart(e.wx + (o.wx - e.wx) * i / 5, e.y + (o.y - e.y) * i / 5, '#ffb060', 1, 1); } }
   if (s.soul && !s.soul.big) shotPayload(s, e);
   knock(e, Math.sign(e.wx - s.x) || s.dir, s.kb);
   addPart(e.wx, e.y, s.col, 5, 5);
@@ -185,6 +201,11 @@ function ammoHit(s, e, dmg) {
 }
 function orbBurst(s, enemies) {
   if (s.soul) shotPayload(s, null);
+  if (s.cluster) for (const a of [-2.4, -1.57, -.7]) pushShot(s.x, s.y - 4, Math.cos(a) * 5, Math.sin(a) * 5, { ...ORB, r: 5, aoe: 48, grav: .25, col: '#ff8a3a' }, s.dmg * .5, {});
+  if (s.napalm || s.field) { const x = s.x, y = s.y, R = (s.aoe || 60) * .8, col = s.napalm ? '#ff6a1a' : '#b48aff', d = Math.max(1, Math.round(s.dmg * .15)); let t = 0, k = 0;
+    addFx({ update(dt) { t += dt; if ((k += dt) >= 400) { k = 0; for (const e of enemies) if (!e.dead && Math.abs(e.wx - x) < R && Math.abs(e.y - y) < 60) { e.hit(d); floatTxt(e.wx, e.y - 24, '-' + d, col); } }
+        if (Math.random() < .5) addPart(x + (Math.random() - .5) * R * 2, y + 8, col, 1, 1); return t < 2000; },
+      draw() { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .25 * (1 - t / 2000) + .08; ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(worldToScreen(x), y + 10, R, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } }); }
   addPart(s.x, s.y, s.col, s.kind === 'rocket' ? 26 : 14, s.kind === 'rocket' ? 9 : 6); addPart(s.x, s.y, '#ffffff', 6, 4); shake.t = Math.max(shake.t, s.kind === 'rocket' ? 10 : 4);
   if (s.kind === 'rocket') { addPart(s.x, s.y, '#5a5a5a', 14, 5); S.hitStop = Math.max(S.hitStop, 40); }
   s.boom = 14;
@@ -208,7 +229,7 @@ export function updateWeaponShots(dt, enemies) {
     s.trail.push([s.x, s.y]); if (s.trail.length > (s.kind === 'orb' ? 8 : 5)) s.trail.shift();
     for (let k = 0; k < 2 && s.life > 0; k++) {          // two half-steps so fast bolts can't skip a thin foe
       s.x += s.vx / 2; s.y += s.vy / 2; s.vy += s.grav / 2;
-      if (inSolid(s.x, s.y) && !(s.soul && s.soul.id === 'ghost')) {   /* wraith shots pass through walls */ if (s.aoe) orbBurst(s, enemies); else addPart(s.x, s.y, s.kind === 'bullet' ? '#ffe9a0' : '#bba890', s.kind === 'bullet' ? 3 : 4, 3); s.life = 0; break; }
+      if (inSolid(s.x, s.y) && !(s.soul && s.soul.id === 'ghost') && !s.spectral) {   /* wraith shots pass through walls */ if (s.aoe) orbBurst(s, enemies); else addPart(s.x, s.y, s.kind === 'bullet' ? '#ffe9a0' : '#bba890', s.kind === 'bullet' ? 3 : 4, 3); s.life = 0; break; }
       for (const e of enemies) {
         if (e.dead || e.hidden || s.hit.has(e)) continue;
         if (Math.abs(e.wx - s.x) < e.w / 2 + s.r && Math.abs(e.y - s.y) < e.h / 2 + s.r) {

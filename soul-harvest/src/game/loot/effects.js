@@ -1,5 +1,6 @@
 // What your gear does in a fight: elemental damage and its effects, life steal, and special effects.
 import { classAttackSpeed, classDamageMult, classOnKill, dashPctMult, lsMult, onClassDodge } from '../combat/classes.js';
+import { onMasteryDodge, onMasteryKill } from '../combat/mastery.js';
 import { S, shake } from '../core/state.js';
 import { addPart, floatTxt } from '../core/util.js';
 import { player } from '../entities/player.js';
@@ -60,7 +61,7 @@ const sfx = () => { const o = {}; for (const [k, v] of Object.entries(ks().soulF
 const ecMul = () => 1 + (ks().ec || 0) / 100;                     // elemental effect chance
 const roll = (p, base, per) => p && Math.random() * 100 < (base + per * p) * ecMul();
 const near = (e, r, n) => game.enemies.filter(x => x !== e && !x.dead && !x.hidden && Math.hypot(x.wx - e.wx, x.y - e.y) < r).sort((a, b) => Math.hypot(a.wx - e.wx, a.y - e.y) - Math.hypot(b.wx - e.wx, b.y - e.y)).slice(0, n);
-const procHit = (x, d, col, label) => { if (x.dead) return; d = Math.max(1, Math.round(d)); x.hit(d); floatTxt(x.wx, x.y - 36, (label ? label + ' ' : '') + '-' + d, col); x.hitFlash = Math.max(x.hitFlash || 0, 90); };
+const procHit = (x, d, col, label) => { if (x.dead) return; d = Math.max(1, Math.round(d)); x.lastWeapon = S.ATK && S.ATK.type; x.hit(d); floatTxt(x.wx, x.y - 36, (label ? label + ' ' : '') + '-' + d, col); x.hitFlash = Math.max(x.hitFlash || 0, 90); };
 function soulProcs(e, dmg) {
   const s = sfx();
   if (roll(s.bat, 4, 2)) { for (const x of [e, ...near(e, 120, 2)]) { procHit(x, dmg * (.25 + .1 * s.bat), '#b88aff', '🦇'); addPart(x.wx, x.y - 6, '#4a1460', 6, 4); } }
@@ -85,12 +86,12 @@ function soulOnKill(e) {
   addPart(e.wx, e.y, '#cc0033', 12, 5);
 }
 export function onKill(e) {
-  classOnKill(e); soulOnKill(e);
+  classOnKill(e); soulOnKill(e); onMasteryKill(e);
   if (has('soul_feast')) heal(Math.round(player.maxHp * .04));
   if (has('devourers_hunger')) { fx.hunger.n = Math.min(5, fx.hunger.t > 0 ? fx.hunger.n + 1 : 1); fx.hunger.t = 6000; }
 }
 export function onDodge() {
-  onClassDodge();
+  onClassDodge(); onMasteryDodge();
   if (has('shadow_strike')) fx.shadow = 1500;
   if (has('frost_step')) for (const e of game.enemies) if (!e.dead && !e.isBoss && Math.abs(e.wx - player.x) < 100 && Math.abs(e.y - player.y) < 70) { e.frozen = 1200; addPart(e.wx, e.y, '#cfefff', 8, 3); }
 }

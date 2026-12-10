@@ -1,6 +1,7 @@
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
 import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
 import { CLASSES, NODE, SP_PER_LEVEL, applyTree, bindTree, branchPts, canLearn, chooseClass, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
+import { MASTERY, applyMastery, bindMastery, gainMastery, levelOf, resetMasteryFx, unlocks } from '../combat/mastery.js';
 import { wshots } from '../combat/ranged.js';
 import { POTION_MAX, addFx, rankOf } from '../combat/skills.js';
 import { PASSIVE, PASSIVE_SLOTS_AT, SOUL, SOULS } from '../combat/souls.js';
@@ -36,7 +37,7 @@ export const world = {
 // ── progress ──────────────────────────────────────
 function newProgress(equipped) {
   return { gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
-    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, psouls: [null, null, null], ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
+    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, psouls: [null, null, null], mastery: {}, ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
 }
 // items owned → item instances (new game / saves from before loot): starter & shop gear is common, found gear rare
 const INV_CAP = 40;
@@ -53,7 +54,7 @@ export function snapshot() {
   const p = world.prog;
   return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
-    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], time: Date.now() };
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, time: Date.now() };
 }
 export function save() { if (world.prog) writeSave(snapshot()); }
 export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15 + ((world.prog && world.prog.bonusHp) || 0) + hpBonus();
@@ -68,7 +69,7 @@ export function startWorld(equippedIds = []) {
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
       abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
       attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
-      cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null],
+      cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {},
       ...(d.inv ? { inv: d.inv, eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
         : gearFrom([...STARTER_GEAR, ...(d.owned || []), ...equippedIds], equippedIds, id => (STARTER_GEAR.includes(id) || SMITH[id] || MERCHANT[id] ? 'common' : 'rare'), 8)) };   // older saves: AP for every level already gained
     Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save
@@ -78,7 +79,7 @@ export function startWorld(equippedIds = []) {
     game.equip = (d.equip || [null, null]).map(id => (id && SOUL[id] ? SOUL[id] : id && id.startsWith('c_') && NODE[id.slice(2)] && world.prog.tree[id.slice(2)] ? skillEntry(id.slice(2)) : null));
     if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
   } else world.prog = newProgress(equippedIds);
-  bindTree(world.prog); resetClassFx();
+  bindTree(world.prog); resetClassFx(); bindMastery(world.prog); resetMasteryFx();
   S.abilities = world.prog.abilities;
   for (const [r, t] of Object.entries(TRIALS)) if (world.prog.flags[t.boss]) world.prog.flags['trial_' + r] = true;   // saves from before trials: a slain boss counts
   S.onXP = () => checkTrials();
@@ -197,6 +198,7 @@ function onEnemyDeath(e) {
   gold = Math.round(gold * (1 + ((S.kit && S.kit.stats.gold) || 0) / 100));                   // gold find from gear
   soulOrbs.push({ wx: e.wx - 10, y: e.y - 18, vy: -3, life: 900, pulse: 0, gold });
   if (!e.minion) onKill(e);
+  if (e.lastWeapon) gainMastery(e.lastWeapon, Math.max(1, Math.round((e.type.xp || 8) * (e.xpMul || 1) * (e.isBoss ? 3 : 1))));   // weapon mastery XP
   const L = lootMult();
   if (!e.isBoss && Math.random() < (e.elite ? .45 : .035) * L) {                               // gear drops — LUK raises the odds and the rarity
     const slot = Object.keys(WORLD_BASES)[Math.floor(Math.random() * 6)], bases = WORLD_BASES[slot];
@@ -518,7 +520,7 @@ export function respawn() {
 const instById = uid => world.prog.inv.find(i => i.uid === uid);
 // add the equipped items' bonuses to a freshly resolved kit (called from keep.applyLoadout)
 const WEAPON_KEYS = ['crit', 'ls', 'as', 'dmgPct', 'gold', 'mp', 'critDmg', 'ec', 'stagger', 'apen', 'mpen', 'reload', 'mag', 'pierce', 'radius', 'manaCost', 'castSpeed'];
-export function applyKit(kit) { return applyPassiveSouls(applyTree(applyInstances(kit))); }
+export function applyKit(kit) { return applyMastery(applyPassiveSouls(applyTree(applyInstances(kit)))); }
 // equipped passive souls → kit stats (strength = the soul's rank)
 function applyPassiveSouls(kit) {
   const st = kit.stats, p = world.prog; if (!p || !p.psouls) return kit;
@@ -531,6 +533,9 @@ function applyPassiveSouls(kit) {
     }
   });
   return kit;
+}
+export function masteryInfo() {
+  return { equipped: S.ATK && S.ATK.type, list: Object.entries(MASTERY).map(([t, m]) => { const l = levelOf(t); return { type: t, name: m.name, L: l.L, into: l.into, need: l.need, unlocks: unlocks(t) }; }) };
 }
 export function passiveInfo() {
   const p = world.prog;

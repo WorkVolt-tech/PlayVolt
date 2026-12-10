@@ -274,6 +274,36 @@ function GearTab({ loadout, onChange, host }) {
   );
 }
 
+// Weapon mastery: 17 weapon categories, each levelled by fighting with it.
+function MasteryTab({ w }) {
+  const info = w.masteryInfo(), [sel, setSel] = useState(info.equipped || 'sword');
+  const m = info.list.find(x => x.type === sel) || info.list[0];
+  const sorted = [...info.list].sort((a, b) => (b.type === info.equipped) - (a.type === info.equipped) || b.L - a.L || (b.into - a.into));
+  return (
+    <div className="mastery-tab">
+      <p className="arm-help">Every weapon type has its own mastery (1–30), earned by defeating enemies with it. Each level adds +1% damage with that weapon. At 15 you learn a technique and at 30 an ultimate: hold Attack, then release (the machine gun charges them by firing).</p>
+      <div className="ms-grid">
+        {sorted.map(x => (
+          <button key={x.type} className={'ms-w' + (x.type === sel ? ' sel' : '') + (x.type === info.equipped ? ' eq' : '')} onClick={() => setSel(x.type)}>
+            <span className="ms-name">{x.name}{x.type === info.equipped ? ' ✦' : ''}</span>
+            <span className="ms-lv">Lv {x.L}</span>
+            <span className="ms-bar"><i style={{ width: (x.need ? x.into / x.need * 100 : 100) + '%' }} /></span>
+          </button>
+        ))}
+      </div>
+      <div className="ms-detail">
+        <div className="ms-head"><b>{m.name} mastery {m.L}/30</b><span>{m.need ? `${m.into}/${m.need} XP to level ${m.L + 1}` : 'Mastered'} · +{m.L - 1}% damage</span></div>
+        {m.unlocks.map(([lv, name, desc]) => (
+          <div key={lv} className={'ms-u' + (m.L >= lv ? ' got' : '')}>
+            <span className="ms-ulv">{m.L >= lv ? '✓' : lv}</span>
+            <span className="ms-utext"><b>{name}</b>{desc ? ' — ' + desc : ''}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // Class: pick one of three classes, then spend skill points (1 per level) in its three branches.
 const KIND = { active: 'Active skill', passive: 'Passive', enhance: 'Enhancement', spec: 'Specialization' };
 function ClassTab({ w, onSkills }) {
@@ -502,7 +532,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
         <div className="armory-head">
           <h2>☩ ARMORY ☩</h2>
           <div className="tabs">
-            {[['gear', 'Look & Gear'], ['stats', 'Attributes' + (w && w.attrInfo().ap ? ' ●' : '')], ['class', 'Class' + (tree && (!tree.cls || tree.sp) ? ' ●' : '')], ['skills', 'Skills'], ['controls', 'Controls']].map(([id, name]) => (
+            {[['gear', 'Look & Gear'], ['stats', 'Attributes' + (w && w.attrInfo().ap ? ' ●' : '')], ['class', 'Class' + (tree && (!tree.cls || tree.sp) ? ' ●' : '')], ['skills', 'Skills'], ['mastery', 'Mastery'], ['controls', 'Controls']].map(([id, name]) => (
               <button key={id} className={'tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{name}</button>
             ))}
           </div>
@@ -512,6 +542,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
         {tab === 'stats' && host && <StatsTab host={host} />}
         {tab === 'class' && w && <ClassTab w={w} onSkills={() => setTab('skills')} />}
         {tab === 'skills' && host && <SkillsTab host={host} />}
+        {tab === 'mastery' && w && w.masteryInfo && <MasteryTab w={w} />}
         {tab === 'controls' && <ControlsTab binds={binds} onBinds={onBinds} />}
       </div>
     </div>

@@ -3,6 +3,7 @@ import { damageTaken, poise } from '../combat/attrs.js';
 import { bbox, sweep } from '../combat/blade.js';
 import { dizzy } from '../combat/clash.js';
 import { cheatDeath, wardAbsorb } from '../combat/classes.js';
+import { chargeUpdate, fireRateBonus, reachBonus, unstoppable } from '../combat/mastery.js';
 import { autoFire, canFire, fireShots, reloadPose } from '../combat/ranged.js';
 import { held, taps } from '../core/input.js';
 import { GROUND, MAP_H, S, WORLD_W, ctx, shake } from '../core/state.js';
@@ -47,7 +48,7 @@ export const player = {
       this.hang = null; this.climb = null; this.grabCD = 400;
       const s = this.x === fromX ? -this.dir : Math.sign(this.x - fromX), po = poise();
       this.vx = s * 5.5 * (1 - po); this.vy = Math.min(this.vy, -3.5 * (1 - po)); if (po < .5) this.onGround = false;   // poise: knocked back less
-      const armored = S.ATK.trait.armor && this.atk && !this.atk.def.shot && this.atk.t < this.atk.def.a1 && d < this.maxHp * .35;   // greatsword: the swing keeps going
+      const armored = (this.atk && this.atk.def.id === 'tech') || (unstoppable() && this.atk && !this.atk.def.shot) || (S.ATK.trait.armor && this.atk && !this.atk.def.shot && this.atk.t < this.atk.def.a1 && d < this.maxHp * .35);   // greatsword: the swing keeps going
       const tank = armored || (po >= .3 && d < this.maxHp * .2);        // with enough poise a light hit doesn't break your swing
       if (!tank) { this.atk = null; this.atkBox = null; this.plunging = false; } else floatTxt(this.x, this.y - 52, 'POISE', '#c8d8e8');
       this.squash = .5 * (1 - po);
@@ -112,6 +113,7 @@ export const player = {
     if (this.chillT > 0) { this.chillT -= dt; if (Math.random() < .2) addPart(this.x + (Math.random() - .5) * 16, this.y, '#cfefff', 1, .6); }
     if (this.dot && (this.dot.t -= dt) > 0) { if ((this.dot.k += dt) >= 600) { this.dot.k = 0; this.hp = Math.max(1, this.hp - this.dot.d); floatTxt(this.x, this.y - 40, '-' + this.dot.d, this.dot.col); updateHP(); } } else this.dot = null;
     const ok = !(this.stunT > 0);
+    chargeUpdate(dt, ok && !!held.attack);                                    // weapon mastery: hold Attack for techniques
     const left = ok && held.left, right = ok && held.right, down = ok && held.down, jumpHeld = ok && held.jump;
     if (taps.jump) this.jumpBuf = 130;
     // a press during a swing is held until the next hit can chain, so slow weapons don't drop the combo
@@ -212,7 +214,10 @@ export const player = {
       // attack timeline: wind-up → active → recovery (chainable)
       if (this.atk) {
         const a = this.atk, d = a.def;
-        a.t += dt * (1 + gearAttackSpeed() + (S.ATK.trait.mana ? (S.kit.stats.castSpeed || 0) / 100 : 0));   // casting speed speeds staff / wand casts                          // attack speed from gear (and Frenzy)
+        const prevT = a.t;
+        a.t += dt * (1 + gearAttackSpeed() + fireRateBonus() + (S.ATK.trait.mana ? (S.kit.stats.castSpeed || 0) / 100 : 0));
+        if (d.rehit && Math.floor(a.t / d.rehit) !== Math.floor(prevT / d.rehit)) a.hit.clear();     // mastery spins hit again
+        if (d.onCut && !a.cutDone && a.t >= d.a1) { a.cutDone = true; d.onCut(); }   // casting speed speeds staff / wand casts                          // attack speed from gear (and Frenzy)
         if (d.shot) {                                                  // ranged / magic: loose the shot at the release time
           const fires = d.fires || [d.a0]; a.fired = a.fired || 0;
           while (a.fired < fires.length && a.t >= fires[a.fired]) { a.fired++; a.lunged = true; fireShots(this, d); }
@@ -231,7 +236,7 @@ export const player = {
           for (const b of this.blades()) a.prev[b.key] = b.pose;
           const bb = bbox(pts);
           this.atkBox = { pts, wx: (bb.x0 + bb.x1) / 2, y: (bb.y0 + bb.y1) / 2, w: bb.x1 - bb.x0, h: bb.y1 - bb.y0,
-                          dmg: d.dmg, kb: d.kb, stop: d.stop, shake: d.shake, heavy: d.heavy, pogo: d.pogo, pull: d.pull, stun: d.stun, launch: d.launch, hit: a.hit };
+                          dmg: d.dmg, kb: d.kb, stop: d.stop, shake: d.shake, heavy: d.heavy, pogo: d.pogo, pull: d.pull, stun: d.stun, launch: d.launch, exec: d.exec, hit: a.hit };
         } else this.atkBox = null;
         if (a.t >= d.dur) { this.atk = null; this.atkBox = null; }
         else if (this.buffer > 0 && a.t >= d.a1 + 25 && !d.fires) this.startAttack(down);
@@ -378,7 +383,7 @@ export const player = {
     const upY = (this.crouchAmt || 0) * 11.5 - LIFT;
     const w = S.kit.gear.weapon;
     if (!d.off) {
-      const t = w.type, len = d.blade;
+      const t = w.type, len = d.blade * (t === 'spear' && d.id !== 'tech' ? reachBonus() : 1);
       const r0 = t === 'scythe' ? len * .55 : t === 'spear' ? len * .45 : t === 'axe' ? len * .5 : t === 'whip' ? len * .3 : t === 'gauntlets' ? 0 : 3;
       const shape = { dir, arm: ARM, r0, r1: len + (t === 'axe' ? 5 : 2), hook: t === 'scythe' ? 24 : t === 'axe' ? 10 : 0 };
       const at = t => ({ x: this.x + dir * SHOULDER.x, y: this.y + upY + SHOULDER.y, a: this.moveAngle(d, t), ext: this.moveExt(d, t) });

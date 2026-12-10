@@ -48,7 +48,7 @@ function hurt(e, base, col) {
   const r = meleeDamage(base, e, S.ATK.type);
   if (ws() && ws().id === 'ghost' && (e.isBoss || e.type.armor)) r.dmg = Math.round(r.dmg / (1 - (e.isBoss ? TOUGH.boss : TOUGH.armored)));   // the wraith ignores armor
   const d = r.dmg;
-  e.hit(d); e.hitFlash = Math.max(e.hitFlash || 0, 90);
+  e.lastWeapon = S.ATK.type; e.hit(d); e.hitFlash = Math.max(e.hitFlash || 0, 90);
   floatTxt(e.wx, e.y - 34, '-' + d, r.crit ? '#ffffff' : col); if (r.crit) floatTxt(e.wx, e.y - 48, 'CRIT!', '#fff0a0');
   return d;
 }
