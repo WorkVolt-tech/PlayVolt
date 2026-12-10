@@ -131,6 +131,8 @@ const SHAPES = {
     for (const e of ts) { zapLine({ x: player.x, y: player.y - 6 }, { x: e.wx, y: e.y }, col); payload(e.wx, e.y, e, D * .8); } },
 };
 
+// class skills performed with this weapon release its soul once per cast (weaponarts.js)
+export function classSoul(e, D) { const w = ws(); if (!w || !e) return; payload(e.wx, e.y, e, D * rankMul()); }
 // called when a melee combo finisher starts cutting
 export function onFinisher(def) {
   const w = ws(); if (!w || !def.heavy || def.shot) return;

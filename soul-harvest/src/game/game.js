@@ -2,12 +2,13 @@
 import { lootMult, meleeDamage, spellBonus } from './combat/attrs.js';
 import { ptsHitRect, ptsNearPoint } from './combat/blade.js';
 import { tryClash } from './combat/clash.js';
-import { castPlan, drawClass, updateClass } from './combat/classes.js';
+import { ART_MODE, castPlan, drawClass, updateClass } from './combat/classes.js';
 import { backstabBonus, drawCharge, onMasteryHit, stunBonus } from './combat/mastery.js';
 import { drawAmmo, drawWeaponShots, updateWeaponShots } from './combat/ranged.js';
 import { POTION_MAX, rankOf } from './combat/skills.js';
 import { FORMS, afterCast, beginCast, cast, drawCastMark, endCast, formSpellPow, updateForms } from './combat/soulforms.js';
 import { SOUL } from './combat/souls.js';
+import { artPose } from './combat/weaponarts.js';
 import { held } from './core/input.js';
 import { GROUND, MAP_H, S, VH, VW, WORLD_W, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, shake, soulInv, soulOrbs } from './core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, worldToScreen } from './core/util.js';
@@ -60,7 +61,7 @@ export const game = {
     const ok = sk.use(this, player.x, player.y, player.dir, k) !== false, cr = endCast();
     if (!ok) { notif('No enemies in sight'); return; }
     if (form && !cr.missiles) afterCast(form, (30 + this.spellPow) * k, () => { beginCast(true); sk.use(this, player.x, player.y, player.dir, k * .35); endCast(); });
-    plan.pay(); updateMP(); player.castT = CAST_MS; player.castCol = form ? FORMS[form].col : sk.col; player.castId = sk.cls ? 'blood' : sk.id; player.castForm = form;
+    plan.pay(); updateMP(); player.castT = CAST_MS; player.castCol = form ? FORMS[form].col : sk.col; player.castId = sk.cls ? artPose(ART_MODE[sk.node]) : sk.id; player.castForm = form;
     this.skillCD[i] = Math.round(sk.cd / (1 + (S.kit.stats.castSpeed || 0) / 100));   // casting speed shortens cooldowns
     floatTxt(player.x, player.y - 55, sk.icon + ' ' + sk.name, sk.col);
     for (const el of document.querySelectorAll(`[data-sl="${i}"]`)) { el.classList.add('active'); setTimeout(() => el.classList.remove('active'), 280); }

@@ -1,10 +1,11 @@
 // Classes and skill trees (Diablo style). Pick one of three classes; each has three branches. A branch holds an
 import { ATTR_INFO, BASE_ATTR, SCALING, TOUGH, armorPen, bloodMult, critChance, critMult, totalAttr } from './attrs.js';
-import { addFx, burst, missile } from './skills.js';
+import { addFx, burst } from './skills.js';
+import { WEAPON_LABEL, art, artLine, hasTarget, weaponType } from './weaponarts.js';
 import { S, ctx, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, worldToScreen } from '../core/util.js';
 import { glow } from '../entities/enemy.js';
-import { knock, player } from '../entities/player.js';
+import { player } from '../entities/player.js';
 import { game } from '../game.js';
 import { FAMILY } from '../loot/items.js';
 import { platforms } from '../world/level.js';
@@ -110,6 +111,8 @@ export const CLASSES = {
   },
 };
 export const NODE = {};
+// which weapon art each active uses (weaponarts.js)
+export const ART_MODE = { slam: 'area', prison: 'area', bastion: 'area', rend: 'strike', fan: 'strike', comet: 'strike', shade: 'strike', deadeye: 'strike', spirits: 'strike' };
 for (const [cid, c] of Object.entries(CLASSES)) for (const b of c.branches) for (const n of b.nodes) NODE[n.id] = { ...n, cls: cid, branch: b.id };
 
 export const SP_PER_LEVEL = 1;
@@ -229,7 +232,7 @@ const ENTRY = {};
 export function skillEntry(id) {
   const n = NODE[id];
   const e = ENTRY[id] || (ENTRY[id] = { id: 'c_' + id, cls: true, node: id, icon: n.icon, col: CLASSES[n.cls].col, mp: n.mp, cd: n.cd, use: (g, px, py, dir, k) => CAST[id](treeRank(id), k) });
-  e.name = n.name; e.desc = n.desc(Math.max(1, treeRank(id))); e.rank = treeRank(id);
+  e.name = n.name; e.desc = n.desc(Math.max(1, treeRank(id))) + (ART_MODE[id] ? `\n⚔ With your ${WEAPON_LABEL[weaponType()]}: ${artLine(ART_MODE[id])}` : ''); e.rank = treeRank(id);
   return e;
 }
 
@@ -299,87 +302,84 @@ function ring(x, y, col, R, ms = 380, flat = .35) {
     draw() { const k = this.t / ms, sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 5 * (1 - k) + 1;
       ctx.beginPath(); ctx.ellipse(sx, y, 10 + k * R, (10 + k * R) * flat, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } });
 }
+// Every damaging class skill is performed with the weapon you hold (weaponarts.js): the skill decides what happens
+// to the foes it reaches, the weapon decides how it reaches them.
+const run = (id, col) => (e, dmg) => skillHit(e, dmg, id, col);
 const CAST = {
   slam(r, k) {
     const d = skillDmg('slam', r) * k, wave = (mult, delay) => game.later(delay, () => {
-      ring(player.x, player.y + 18, '#ffaa55', 150); shake.t = Math.max(shake.t, 8); addPart(player.x, player.y + 16, '#8a7a6a', 14, 6);
-      for (const e of foes()) if (Math.abs(e.wx - player.x) < 155 && Math.abs(e.y - player.y) < 70) { skillHit(e, d * mult, 'slam', '#ff9a55'); knock(e, Math.sign(e.wx - player.x) || player.dir, 6); e.stun = Math.max(e.stun, 600); }
+      shake.t = Math.max(shake.t, 8); addPart(player.x, player.y + 16, '#8a7a6a', 10, 5);
+      art({ mode: 'area', R: 155, D: d * mult, col: '#ff9a55', label: delay === 0, onHit: e => { if (!e.dead) e.stun = Math.max(e.stun || 0, 600); } }, run('slam', '#ff9a55'));
     });
     wave(1, 0);
-    const a = treeRank('aftershock'); if (a) { const m = [.4, .6, .8][a - 1]; wave(m, 320); wave(m, 640); }
+    const a = treeRank('aftershock'); if (a) { const m = [.4, .6, .8][a - 1]; wave(m, 380); wave(m, 760); }
     S.hitStop = Math.max(S.hitStop, 60); flash('#331100', .2);
   },
   bastion(r, k) {
     fx.ward = { hp: Math.round(skillDmg('bastion', r) * k), max: Math.round(skillDmg('bastion', r) * k), t: 6000, reflect: treeRank('retribution') ? [.5, .75, 1][treeRank('retribution') - 1] : 0 };
     floatTxt(player.x, player.y - 60, 'WARD ' + fx.ward.hp, '#ffd27a'); addPart(player.x, player.y, '#ffd27a', 12, 3);
+    art({ mode: 'area', R: 120, D: fx.ward.hp * .25, col: '#ffd27a', label: false }, run('bastion', '#ffd27a'));   // the ward goes up with a shove in your weapon's style
   },
   rend(r, k) {
-    const d = skillDmg('rend', r) * k; let total = 0;
-    for (const e of foes()) { const dx = (e.wx - player.x) * player.dir; if (dx > -10 && dx < 110 && Math.abs(e.y - player.y) < 60) {
-      const got = skillHit(e, d, 'rend', '#ff3355'); total += got; knock(e, player.dir, 5);
-      const v = treeRank('veins'); if (v && !e.dead) e.bleed = { left: Math.round(got * [.4, .6, .8][v - 1] * bloodMult()), t: 3000, k: 0 };
-    } }
-    addFx({ t: 0, x: player.x, y: player.y, dir: player.dir, update(dt) { this.t += dt; return this.t < 260; },
-      draw() { const kk = this.t / 260, sx = worldToScreen(this.x); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - kk; ctx.strokeStyle = '#ff2244'; ctx.lineWidth = 7;
-        ctx.beginPath(); ctx.arc(sx, this.y - 4, 60, this.dir > 0 ? -1.2 : Math.PI - 1.2 + .4, this.dir > 0 ? 1.0 : Math.PI + 1.2); ctx.stroke(); ctx.restore(); } });
-    if (total) { const h = Math.round(total * (25 + 5 * r) / 100); heal(h); floatTxt(player.x, player.y - 52, '+' + h + ' HP', '#55ff99'); }
-    else return false;
+    if (!hasTarget('strike')) return false;
+    const d = skillDmg('rend', r) * k, v = treeRank('veins'), pct = (25 + 5 * r) / 100; let healed = 0;
+    art({ mode: 'strike', D: d, col: '#ff3355', onHit(e, got) { if (!got) return; const h = Math.round(got * pct); healed += h; heal(h); addPart(player.x, player.y - 10, '#55ff99', 2, 2);
+      if (v && !e.dead) e.bleed = { left: Math.round(got * [.4, .6, .8][v - 1] * bloodMult()), t: 3000, k: 0 }; } }, run('rend', '#ff3355'));
+    game.later(700, () => { if (healed) floatTxt(player.x, player.y - 52, '+' + healed + ' HP', '#55ff99'); });
   },
   deadeye(r) {
     fx.deadeye = { n: 3 + Math.floor(r / 2), t: 8000, bonus: .05 * r, as: treeRank('focus') ? [.2, .35, .5][treeRank('focus') - 1] : 0 };
     floatTxt(player.x, player.y - 60, 'DEADEYE ×' + fx.deadeye.n, '#ffe08a'); flash('#221a00', .15);
+    if (hasTarget('strike')) art({ mode: 'strike', D: markDmg(r), col: '#ffe08a', label: false, still: true }, run('deadeye', '#ffe08a'));   // a marking blow with your weapon
   },
   fan(r, k) {
-    const d = Math.round(skillDmg('fan', r) * k), through = treeRank('lingering');
-    for (let i = 0; i < 5; i++) {
-      const a = (i - 2) * .12, sp = 10;
-      missile({ wx: player.x + player.dir * 12, y: player.y - 10, vx: player.dir * Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 6, dmg: 0, life: 700, left: through + 1, pierce: true,
-        impact(m, e) { if (!e) return; skillHit(e, d, 'fan', '#9aff6a'); e.poison = { t: 3000, n: Math.min(3, ((e.poison && e.poison.n) || 0) + 1), d: Math.max(2, Math.round(d * .35)), k: 0 }; if (--m.left <= 0) m.life = 0; },
-        draw() { const sx = worldToScreen(this.wx); ctx.save(); ctx.translate(sx, this.y); ctx.rotate(Math.atan2(this.vy, this.vx));
-          ctx.fillStyle = '#d8dde4'; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-2, -2); ctx.lineTo(-2, 2); ctx.fill(); ctx.fillStyle = '#3a6a2a'; ctx.fillRect(-7, -1, 5, 2); ctx.restore(); glow(sx, this.y, '#7aff5a', 5, .35); } });
-    }
+    if (!hasTarget('strike')) return false;
+    const d = skillDmg('fan', r) * k, through = treeRank('lingering');
+    const dosed = new Set();   // one poison stack per foe per cast, however many hits the weapon lands
+    art({ mode: 'strike', D: d * 2.2 * (1 + .15 * through), col: '#9aff6a', onHit(e) { if (e.dead || dosed.has(e)) return; dosed.add(e); e.poison = { t: 3000, n: Math.min(3, ((e.poison && e.poison.n) || 0) + 1), d: Math.max(2, Math.round(d * .35)), k: 0 }; addPart(e.wx, e.y, '#7acc2a', 3, 2); } }, run('fan', '#9aff6a'));
   },
   shade(r, k) {
     const d = skillDmg('shade', r) * k, x0 = player.x; let x = player.x;
     for (let s = 0; s < 170; s += 6) { const nx = x + player.dir * 6; if (solidAt(nx, player.y, player.w, player.h - 4)) break; x = nx; }
     const lo = Math.min(x0, x), hi = Math.max(x0, x);
-    for (const e of foes()) if (e.wx > lo - 10 && e.wx < hi + 10 && Math.abs(e.y - player.y) < 50) skillHit(e, d, 'shade', '#c8b0ff');
+    for (const e of foes()) if (e.wx > lo - 10 && e.wx < hi + 10 && Math.abs(e.y - player.y) < 50) { e.lastWeapon = weaponType(); skillHit(e, d * .6, 'shade', '#c8b0ff'); }
     for (let i = 0; i < 5; i++) player.ghosts.push({ x: x0 + (x - x0) * i / 5, y: player.y, dir: player.dir, life: 12 });
     player.x = x; player.iframes = Math.max(player.iframes, 400); player.vx = player.dir * 3;
+    game.later(90, () => { if (hasTarget('strike')) art({ mode: 'strike', D: d * .5, col: '#c8b0ff' }, run('shade', '#c8b0ff')); });   // you come out of the dash with your weapon's strike
     const a = treeRank('afterimage');
     if (a) addFx({ t: 0, update(dt) { this.t += dt; if (this.t >= 500 && !this.done) { this.done = true; ring(x0, player.y, '#c8b0ff', 80, 300, .6);
       for (const e of foes()) if (Math.hypot(e.wx - x0, e.y - player.y) < 80) skillHit(e, d * [.5, .75, 1][a - 1], 'shade', '#c8b0ff'); } return this.t < 520; },
       draw() { if (this.done) return; glow(worldToScreen(x0), player.y - 6, '#8a6aff', 16, .5); } });
   },
   comet(r, k) {
-    const d = skillDmg('comet', r) * k;
-    const t = foes().filter(e => (e.wx - player.x) * player.dir > -20 && Math.abs(e.wx - player.x) < 520).sort((a, b) => Math.abs(a.wx - player.x) - Math.abs(b.wx - player.x))[0];
-    const tx = t ? t.wx : player.x + player.dir * 220, ty = t ? t.y : player.y;
-    addFx({ t: 0, update(dt) { this.t += dt;
-        if (this.t >= 420 && !this.done) { this.done = true; ring(tx, ty + 10, '#ff8a3a', 110, 420, .5); shake.t = Math.max(shake.t, 9); burst(tx, ty, ['#ff6600', '#ffcc33', '#661100'], 24, 7);
-          for (const e of foes()) if (Math.hypot(e.wx - tx, e.y - ty) < 115) { skillHit(e, d, 'comet', '#ffaa44'); knock(e, Math.sign(e.wx - tx) || 1, 7); }
-          const f = treeRank('firestorm'); if (f) addFx({ t: 0, tick: 0, update(dt2) { this.t += dt2; if ((this.tick += dt2) >= 500) { this.tick = 0; for (const e of foes()) if (Math.abs(e.wx - tx) < 90 && Math.abs(e.y - ty) < 50) skillHit(e, d * .15, 'comet', '#ff8a3a'); }
-              if (Math.random() < .5) addPart(tx + (Math.random() - .5) * 170, ty + 14, Math.random() < .5 ? '#ff6600' : '#ffcc33', 1, 1.5); return this.t < (f + 1) * 1000; },
-            draw() { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .35; ctx.fillStyle = '#ff5a1a'; ctx.beginPath(); ctx.ellipse(worldToScreen(tx), ty + 16, 90, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
-        }
-        return this.t < 440; },
-      draw() { if (this.done) return; const kk = this.t / 420, x = worldToScreen(tx - 180 * (1 - kk)), y = ty - 360 * (1 - kk);
-        ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 1; i < 6; i++) glow(x - i * 9, y - i * 18, '#ff6600', 10 - i, .5 - i * .08); glow(x, y, '#ff8a3a', 16, 1); glow(x, y, '#fff0c0', 7, 1); ctx.restore(); } });
+    if (!hasTarget('strike')) return false;
+    const d = skillDmg('comet', r) * k, splashed = new Set(), f = treeRank('firestorm'); let burned = false;
+    art({ mode: 'strike', D: d, col: '#ffaa44', onHit(e) {
+      burst(e.wx, e.y, ['#ff6600', '#ffcc33', '#661100'], 10, 5);
+      for (const o of foes()) if (o !== e && !splashed.has(o) && Math.hypot(o.wx - e.wx, o.y - e.y) < 60) { splashed.add(o); skillHit(o, d * .4, 'comet', '#ff8a3a'); }   // the fire spills onto foes beside it
+      if (!e.dead) e.burn = { t: 2000, d: Math.max(1, Math.round(d * .06)), k: 0 };
+      if (f && !burned) { burned = true; firestorm(e.wx, e.y, d, f); } } }, run('comet', '#ffaa44'));
   },
   prison(r, k) {
-    const d = skillDmg('prison', r) * k, ms = (1.5 + .25 * r) * 1000, hit = foes().filter(e => Math.hypot(e.wx - player.x, e.y - player.y) < 170);
-    ring(player.x, player.y, '#bfeaff', 170, 420, .6); flash('#002233', .25);
-    for (const e of hit) { skillHit(e, d, 'prison', '#bfeaff'); if (!e.isBoss) e.frozen = Math.max(e.frozen, ms); }
-    const p = treeRank('permafrost');
-    if (p) game.later(ms, () => { for (const e of hit) if (!e.dead) { skillHit(e, d * [.4, .6, .8][p - 1], 'prison', '#e8f8ff'); addPart(e.wx, e.y, '#e8f8ff', 10, 4); } });
-    if (!hit.length) return false;
+    if (!hasTarget('area', 170)) return false;
+    const d = skillDmg('prison', r) * k, ms = (1.5 + .25 * r) * 1000, hit = new Set(), p = treeRank('permafrost');
+    flash('#002233', .25); ring(player.x, player.y, '#bfeaff', 170, 420, .6);
+    art({ mode: 'area', R: 170, D: d, col: '#bfeaff', onHit(e) { if (!e.dead && !e.isBoss) e.frozen = Math.max(e.frozen || 0, ms); hit.add(e); } }, run('prison', '#bfeaff'));
+    if (p) game.later(ms + 300, () => { for (const e of hit) if (!e.dead) { skillHit(e, d * [.4, .6, .8][p - 1], 'prison', '#e8f8ff'); addPart(e.wx, e.y, '#e8f8ff', 10, 4); } });
   },
   spirits(r, k) {
     const d = skillDmg('spirits', r) * k, n = 3 + (r >= 3) + (r >= 5), life = 8000 + 2000 * treeRank('restless');
-    fx.spirits = { n, d, t: 0, life, last: new Map() };
+    fx.spirits = { n, d, t: 0, life, last: new Map(), volley: 1500 };
     floatTxt(player.x, player.y - 60, 'WAILING SPIRITS', '#bfe0ff');
   },
 };
+function firestorm(tx, ty, d, f) {
+  addFx({ t: 0, tick: 0, update(dt2) { this.t += dt2; if ((this.tick += dt2) >= 500) { this.tick = 0; for (const e of foes()) if (Math.abs(e.wx - tx) < 90 && Math.abs(e.y - ty) < 50) skillHit(e, d * .15, 'comet', '#ff8a3a'); }
+      if (Math.random() < .5) addPart(tx + (Math.random() - .5) * 170, ty + 14, Math.random() < .5 ? '#ff6600' : '#ffcc33', 1, 1.5); return this.t < (f + 1) * 1000; },
+    draw() { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .35; ctx.fillStyle = '#ff5a1a'; ctx.beginPath(); ctx.ellipse(worldToScreen(tx), ty + 16, 90, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
+}
+// Deadeye's marking blow: DEX/LUK and the weapon's quality
+const markDmg = r => Math.round((16 + 4 * r) * attrScale({ dex: 1, luk: .5 }) * (ks().dmgMult || 1) * (1 + (ks().dmgPct || 0) / 100));
 
 // ── per-frame upkeep (timers, bleeding, spirits) and drawing ──
 export function updateClass(dt) {
@@ -395,9 +395,10 @@ export function updateClass(dt) {
   const sp = fx.spirits;
   if (sp) {
     sp.t += dt; if (sp.t >= sp.life) { fx.spirits = null; return; }
+    if ((sp.volley -= dt) <= 0) { sp.volley = 1500; if (hasTarget('strike')) art({ mode: 'strike', D: sp.d * 1.1, col: '#bfe0ff', label: false, still: true }, run('spirits', '#bfe0ff')); }   // the spirits strike with your weapon's art
     for (let i = 0; i < sp.n; i++) {
       const a = sp.t * .004 + i * Math.PI * 2 / sp.n, x = player.x + Math.cos(a) * 52, y = player.y - 6 + Math.sin(a) * 30;
-      for (const e of foes()) { if (Math.abs(e.wx - x) < e.w / 2 + 8 && Math.abs(e.y - y) < e.h / 2 + 8 && (sp.last.get(e) || 0) <= sp.t) { sp.last.set(e, sp.t + 500); skillHit(e, sp.d, 'spirits', '#bfe0ff'); } }
+      for (const e of foes()) { if (Math.abs(e.wx - x) < e.w / 2 + 8 && Math.abs(e.y - y) < e.h / 2 + 8 && (sp.last.get(e) || 0) <= sp.t) { sp.last.set(e, sp.t + 500); skillHit(e, sp.d * .6, 'spirits', '#bfe0ff'); } }
     }
   }
 }

@@ -1,11 +1,12 @@
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
 import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
-import { CLASSES, NODE, SP_PER_LEVEL, applyTree, bindTree, branchPts, canLearn, chooseClass, classFit, classSkillScale, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
+import { ART_MODE, CLASSES, NODE, SP_PER_LEVEL, applyTree, bindTree, branchPts, canLearn, chooseClass, classFit, classSkillScale, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
 import { MASTERY, applyMastery, bindMastery, gainMastery, levelOf, resetMasteryFx, unlocks } from '../combat/mastery.js';
 import { wshots } from '../combat/ranged.js';
 import { POTION_MAX, addFx, rankOf } from '../combat/skills.js';
 import { bindForms, formInfo, formText } from '../combat/soulforms.js';
 import { PASSIVE, PASSIVE_SLOTS_AT, SOUL, SOULS } from '../combat/souls.js';
+import { WEAPON_LABEL, artLine, weaponType } from '../combat/weaponarts.js';
 import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
 import { BOSSES, hazards } from '../entities/bosses.js';
@@ -709,7 +710,7 @@ function markAP() { for (const b of document.querySelectorAll('.armory-btn:not(.
 export function treeInfo() {
   const p = world.prog;
   const node = n => ({ id: n.id, name: n.name, kind: n.kind, icon: n.icon || '', max: n.max, need: n.need, req: n.req || null, rank: p.tree[n.id] || 0,
-    now: (p.tree[n.id] || 0) ? n.desc(p.tree[n.id]) : '', next: (p.tree[n.id] || 0) < n.max ? n.desc((p.tree[n.id] || 0) + 1) : '', why: canLearn(n.id),
+    art: ART_MODE[n.id] ? `With your ${WEAPON_LABEL[weaponType()]}: ${artLine(ART_MODE[n.id])}` : '', now: (p.tree[n.id] || 0) ? n.desc(p.tree[n.id]) : '', next: (p.tree[n.id] || 0) < n.max ? n.desc((p.tree[n.id] || 0) + 1) : '', why: canLearn(n.id),
     mp: n.mp || 0, cd: n.cd || 0, scale: n.scale ? scaleText(n.scale, n.blood) : '', dmg: n.base ? skillDmg(n.id, Math.max(1, p.tree[n.id] || 0)) : 0 });
   return { cls: p.cls, sp: p.sp, level: player.level, gold: p.gold, respec: respecCost(), spent: spentPts(),
     classes: Object.entries(CLASSES).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, attrs: c.attrs, blurb: c.blurb, fit: classFit(id), aff: c.aff && c.aff.text, form: formText(id), formCol: (formInfo(id) || {}).col,

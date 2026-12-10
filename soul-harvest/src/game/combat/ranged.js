@@ -190,7 +190,7 @@ function strike(s, e, scale = 1) {
 }
 
 // special ammunition, on each enemy a round hits
-function ammoHit(s, e, dmg) {
+export function ammoHit(s, e, dmg) {
   if (e.dead && s.ammo !== 'vampiric') return;
   const t = s.ammo;
   if (t === 'incendiary') e.burn = { t: 2500, d: Math.max(1, Math.round(dmg * .15)), k: 0 };

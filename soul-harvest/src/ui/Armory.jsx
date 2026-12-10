@@ -366,6 +366,7 @@ function ClassTab({ w, onSkills }) {
               <div className="ctn-name">{n.icon} {n.name}</div>
               {n.rank > 0 && <div className="ctn-now">{n.now}</div>}
               {n.next && <div className="ctn-next">{n.rank ? 'Next: ' : ''}{n.next}</div>}
+              {Boolean(n.art) && <div className="ctn-art">⚔ {n.art}</div>}
               {n.kind === 'active' && <div className="ctn-meta">{n.mp} MP · {(n.cd / 1000).toFixed(1)} s{n.scale ? ' · Scales: ' + n.scale : ''}</div>}
               {n.rank < n.max && (
                 <button className="ctn-learn" disabled={!!n.why} title={n.why} onClick={() => learn(n.id)}>{n.why ? (n.why === 'No skill points' ? 'No points' : '🔒 ' + n.why) : n.rank ? 'Rank up' : 'Learn'}</button>
