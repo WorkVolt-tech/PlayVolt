@@ -6,6 +6,7 @@
 
 import { baseItem } from '../game/loot/items.js';
 import { WSOUL_COL } from '../game/loot/soulweapon.js';
+import { itemLook } from '../game/loot/itemLook.js';
 
 const RAR = { common: ['#3a3a3e', '#c8c8c8', 0], uncommon: ['#1e3a22', '#5ad85a', 0], rare: ['#14284a', '#4a9aff', 1], epic: ['#2a1440', '#b05aff', 2], legendary: ['#3a2008', '#ff9a2a', 3], mythic: ['#3a0a14', '#ff3a5a', 4] };
 const EL = { fire: ['#ff7a2a', '#ffd08a'], ice: ['#7fd4ff', '#e8f8ff'], lightning: ['#ffe04a', '#fffbd0'], poison: ['#7acc2a', '#d8ff9a'], holy: ['#ffe08a', '#fff8e0'], dark: ['#9a4aff', '#e0c0ff'] };
@@ -15,10 +16,11 @@ const cache = new Map();
 const HELD = { fire: ['#ffb080', '#ff7a2a'], ice: ['#cfeeff', '#7fd4ff'], lightning: ['#fff4a0', '#ffe04a'], poison: ['#b8f080', '#7acc2a'], holy: ['#fff4d0', '#ffe08a'], dark: ['#c8a0ff', '#9a4aff'], blood: ['#ff5a6a', '#ff2a3a'] };
 export function heldLook(inst) {
   if (!inst || inst.slot !== 'weapon') return null;
-  if (inst.soul && WSOUL_COL[inst.soul]) return { glow: WSOUL_COL[inst.soul], trail: [WSOUL_COL[inst.soul], '#ffffff'] };
+  const look = itemLook(inst);
+  if (inst.soul && WSOUL_COL[inst.soul]) return { look, glow: WSOUL_COL[inst.soul], trail: [WSOUL_COL[inst.soul], '#ffffff'] };
   const el = HELD[(inst.elem && inst.elem.t) || SPECIAL_EL[inst.special]], r = RAR[inst.rarity] || RAR.common;
-  if (el) return { blade: el[0], glow: el[1], trail: [el[1], '#ffffff'] };
-  return r[2] >= 3 ? { glow: r[1] } : null;
+  if (el) return { look, blade: el[0], glow: el[1], trail: [el[1], '#ffffff'] };
+  return r[2] >= 3 ? { look, glow: r[1] } : { look };
 }
 
 // tiny deterministic random from the item's id
@@ -39,7 +41,7 @@ export function itemArt(inst, size = 96) {
   const soulCol = inst.soul ? WSOUL_COL[inst.soul] : null;
   backdrop(g, rar, el, R);
   if (rar[2] >= 3 || el || soulCol) aura(g, soulCol || (el && el[0]) || rar[1], rar[2], R);
-  const look = { blade: hex(b.blade || b.color || '#c8c8c8'), guard: hex(b.guard || b.trim || '#7a5a22'), trim: hex(b.trim || '#c8a040'), el, elKey, rar, R };
+  const look = { blade: hex(b.blade || b.color || '#c8c8c8'), guard: hex(b.guard || b.trim || '#7a5a22'), trim: hex(b.trim || '#c8a040'), el, elKey, rar, R, id: itemLook(inst) };
   if (el) look.blade = mix(look.blade, el[1], .45);
   g.save();
   if (inst.slot === 'weapon') (WEAPON[b.type] || WEAPON.sword)(g, look);
@@ -84,7 +86,7 @@ function blade(g, L, W, look, { curve = 0, fuller = true, tip = 10 } = {}) {
   if (look.rar[2] >= 2) { g.fillStyle = look.el ? look.el[1] : look.rar[1]; g.globalAlpha = .75; for (let i = 0; i < 3 + look.rar[2]; i++) { const x = 8 + i * (L - tip - 14) / (3 + look.rar[2]); g.fillRect(x, -1.2, 2.2, 2.4); } g.globalAlpha = 1; }   // glowing runes
 }
 function hilt(g, look, { guardW = 12, grip = 16, style } = {}) {
-  const R = look.R, st = style ?? Math.floor(R() * 3);
+  const st = style ?? look.id.style;
   g.fillStyle = metal(g, 0, -guardW, 0, guardW, look.guard);
   if (st === 0) g.fillRect(-3, -guardW, 6, guardW * 2);                                            // straight guard
   else if (st === 1) { g.beginPath(); g.moveTo(-3, -guardW); g.quadraticCurveTo(6, -guardW - 4, 4, -guardW - 7); g.lineTo(3, -2); g.lineTo(3, 2); g.lineTo(4, guardW + 7); g.quadraticCurveTo(6, guardW + 4, -3, guardW); g.closePath(); g.fill(); }   // swept
@@ -92,7 +94,7 @@ function hilt(g, look, { guardW = 12, grip = 16, style } = {}) {
   g.fillStyle = '#3a2416'; g.fillRect(-grip - 3, -2.6, grip, 5.2);
   g.strokeStyle = '#1a0e08'; g.lineWidth = .8; for (let x = -grip - 2; x < -4; x += 3) { g.beginPath(); g.moveTo(x, -2.6); g.lineTo(x + 2, 2.6); g.stroke(); }   // wrap
   g.fillStyle = metal(g, 0, -4, 0, 4, look.guard); g.beginPath(); g.arc(-grip - 5, 0, 4, 0, Math.PI * 2); g.fill();
-  gem(g, -grip - 5, 0, 2.2, look.el ? look.el[0] : GEMS[Math.floor(R() * GEMS.length)]);
+  gem(g, -grip - 5, 0, 2.2, look.id.gem);
   if (look.rar[2] >= 1) gem(g, 0, 0, 2.4, look.el ? look.el[0] : look.rar[1]);
 }
 function shaft(g, x0, x1, w, col = '#5a3a22') { const m = g.createLinearGradient(0, -w, 0, w); m.addColorStop(0, mix(col, '#ffffff', .25)); m.addColorStop(1, mix(col, '#000000', .35)); g.fillStyle = m; g.fillRect(x0, -w, x1 - x0, w * 2); }
