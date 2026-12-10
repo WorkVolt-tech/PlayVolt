@@ -1,6 +1,6 @@
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
 import { SOUL, SOULS } from '../combat/souls.js';
-import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, soulInv, soulOrbs } from '../core/state.js';
+import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
 import { Enemy, glow } from '../entities/enemy.js';
 import { BOSS_TYPE, ET } from '../entities/enemyTypes.js';
@@ -74,8 +74,9 @@ export function loadMap(id, at) {
   for (const [x, y, w, h] of m.ground) platforms.push({ wx: x, y, w, h, kind: 'solid' });
   for (const [x, y, w] of m.plats) platforms.push({ wx: x, y, w, h: 14, kind: 'plat' });
   world.breakables = (m.breakables || []).filter(b => !world.prog.broken.has(b.id)).map(b => {
-    const piece = { wx: b.x, y: b.y, w: b.w, h: b.h, kind: 'solid', cracked: true }; platforms.push(piece); return { ...b, piece, left: b.hp };
+    const piece = { wx: b.x, y: b.y, w: b.w, h: b.h, kind: 'solid', cracked: true }; platforms.push(piece); return { ...b, piece, left: b.hp || 1 };
   });
+  world.bogs = m.bogs || [];
   for (const sp of m.spirit || []) platforms.push({ wx: sp.x, y: sp.y, w: sp.w, h: sp.h, kind: 'solid', spirit: true });
   setWorld(m.w, m.h, m.floor);
   level.theme = m.theme;
@@ -137,7 +138,10 @@ export function collectWorldOrb(o) {
   if (o.gear) { if (o.gear[0] === 'ability') learnAbility(o.gear[1]); else unlockGear(o.gear[0], o.gear[1]); return true; }
   return false;
 }
-export const ABILITIES = { walljump: { name: 'Wall Jump', how: 'press into a wall in mid-air to slide, then jump to kick off it' } };
+export const ABILITIES = {
+  walljump: { name: 'Wall Jump', how: 'press into a wall in mid-air to slide, then jump to kick off it' },
+  breaker: { name: 'Breaker Dash', how: 'dash into rune-cracked stone to shatter it' },
+};
 function learnAbility(id) {
   if (world.prog.abilities.has(id)) return;
   world.prog.abilities.add(id);
@@ -170,15 +174,31 @@ export function updateWorld(dt) {
   const boss = game.enemies.find(e => e.bossDef && !e.dead), bar = document.getElementById('boss-bar');
   const showBar = !!boss && Math.abs(boss.wx - player.x) < 700 && Math.abs(boss.y - player.y) < 320;
   if (bar && (bar.style.display === 'block') !== showBar) bar.style.display = showBar ? 'block' : 'none';
-  // secret walls: your weapon breaks them
+  // secret walls: your weapon breaks cracked walls; rune-cracked stone (dash: true) only yields to a Breaker Dash
   const ab = player.atkBox;
   if (ab) for (const b of world.breakables) {
     if (b.left <= 0 || ab.hit.has(b) || !rectsOverlap(ab.wx, ab.y, ab.w, ab.h, b.x + b.w / 2, b.y + b.h / 2, b.w + 6, b.h)) continue;
-    ab.hit.add(b); b.left--;
+    ab.hit.add(b);
+    if (b.dash) { addPart(b.x + b.w / 2, player.y, '#8aa070', 4, 2); floatTxt(b.x + b.w / 2, player.y - 30, S.abilities.has('breaker') ? 'dash into it' : 'too solid', '#b8d090'); continue; }
+    b.left--;
     addPart(b.x + b.w / 2, player.y, '#8a7a6a', 10, 4); floatTxt(b.x + b.w / 2, player.y - 30, b.left > 0 ? 'crack' : 'CRUMBLES', '#d8c8a8');
-    if (b.left <= 0) {
-      platforms.splice(platforms.indexOf(b.piece), 1);
-      world.prog.broken.add(b.id); notif('A hidden passage opens…'); addPart(b.x + b.w / 2, b.y + b.h / 2, '#6a5a4a', 30, 6); save();
+    if (b.left <= 0) breakWall(b);
+  }
+  if ((player.dashing || player.bonk > 0) && S.abilities.has('breaker')) for (const b of world.breakables) {
+    if (b.left <= 0 || !b.dash) continue;
+    const front = player.x + player.dashDir * (player.w / 2 + 6);
+    if (front > b.x - 2 && front < b.x + b.w + 2 && player.y + player.h / 2 > b.y && player.y - player.h / 2 < b.y + b.h) {
+      b.left = 0; breakWall(b); shake.t = Math.max(shake.t, 10); S.hitStop = Math.max(S.hitStop, 70);
+      player.dashing = true; player.dashT = Math.max(player.dashT, 60); player.bonk = 0;   // burst on through
+    }
+  }
+  // bog water: slows you (unless you wear Mire Treads) and its rot nibbles at you
+  for (const g of world.bogs) {
+    const feet = player.y + player.h / 2;
+    if (player.x > g[0] && player.x < g[0] + g[2] && feet > g[1] - 18 && feet < g[1] + 6) {
+      player.mire = 3;
+      world.rotT = (world.rotT || 0) + dt;
+      if (world.rotT > 900) { world.rotT = 0; if (player.iframes <= 0) { player.hp = Math.max(1, player.hp - 3); updateHP(); floatTxt(player.x, player.y - 38, '-3', '#9acc55'); } }
     }
   }
   // waystones wake up as you pass them: checkpoint + full heal
@@ -206,6 +226,11 @@ export function updateWorld(dt) {
   S.interact = false;
   if (world.map.safe && player.hp < player.maxHp && (world.saveT % 500) < dt) { player.hp = Math.min(player.maxHp, player.hp + 2); updateHP(); }   // town: slow heal
   if ((world.saveT += dt) > 20000) { world.saveT = 0; if (S.mode !== 'survival') save(); }
+}
+function breakWall(b) {
+  platforms.splice(platforms.indexOf(b.piece), 1); world.breakables = world.breakables.filter(x => x !== b);
+  world.prog.broken.add(b.id); notif('A hidden passage opens…');
+  addPart(b.x + b.w / 2, b.y + b.h / 2, b.dash ? '#7a9a5a' : '#6a5a4a', 30, 6); save();
 }
 function openChest(c) {
   c.open = true; world.prog.chests.add(c.id);
@@ -309,6 +334,14 @@ export function drawWorldBack() {
   }
   for (const b of world.breakables) {
     const sx = worldToScreen(b.x); if (sx + b.w < 0 || sx > VW) continue;
+    if (b.dash) {                                                   // rune-cracked stone: heavy, with a faint green seam
+      ctx.fillStyle = '#2a2a2e'; ctx.fillRect(sx, b.y, b.w, b.h);
+      ctx.fillStyle = '#3a3a40'; for (let y = b.y; y < b.y + b.h; y += 16) ctx.fillRect(sx + ((y / 16) % 2) * 6, y, b.w - 6, 7);
+      ctx.save(); ctx.globalAlpha = .45 + Math.sin(now * .003) * .2; ctx.strokeStyle = '#9adf6a'; ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.moveTo(sx + b.w / 2, b.y + 4); ctx.lineTo(sx + b.w / 2 - 5, b.y + b.h * .35); ctx.lineTo(sx + b.w / 2 + 4, b.y + b.h * .6); ctx.lineTo(sx + b.w / 2 - 2, b.y + b.h - 4); ctx.stroke();
+      ctx.fillStyle = '#9adf6a'; ctx.fillRect(sx + b.w / 2 - 2, b.y + b.h * .45, 4, 4); ctx.restore();
+      continue;
+    }
     ctx.fillStyle = '#241430'; ctx.fillRect(sx, b.y, b.w, b.h);
     ctx.strokeStyle = 'rgba(200,180,150,.35)'; ctx.lineWidth = 1; ctx.beginPath();
     for (let y = b.y + 12; y < b.y + b.h; y += 22) { ctx.moveTo(sx + 4, y); ctx.lineTo(sx + b.w / 2, y + 7); ctx.lineTo(sx + b.w - 5, y + 2); }
@@ -342,6 +375,13 @@ function drawNpc(n, now) {
   ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8c870'; ctx.fillText(n.name, sx, y - 46);
 }
 export function drawWorldFront() {
+  const now = Date.now();
+  for (const g of world.bogs) {                                   // murky water over the ground, with rising bubbles
+    const sx = worldToScreen(g[0]); if (sx + g[2] < 0 || sx > VW) continue;
+    ctx.fillStyle = 'rgba(40,58,26,.78)'; ctx.fillRect(sx, g[1] - 12, g[2], 12);
+    ctx.fillStyle = 'rgba(150,190,80,.6)'; ctx.fillRect(sx, g[1] - 12, g[2], 2);
+    for (let i = 0; i < g[2] / 40; i++) { const ph = (now * .0012 + i * .37) % 1, bx = sx + ((i * 53) % g[2]); ctx.fillStyle = `rgba(160,200,90,${.6 * (1 - ph)})`; ctx.fillRect(bx, g[1] - 4 - ph * 16, 2, 2); }
+  }
   const pr = world.prompt;
   if (pr && !player.dead) {
     const sx = worldToScreen(player.x), y = player.y - player.h / 2 - 16;

@@ -59,6 +59,7 @@ const THEMES = {
   road:  { sky: ['#1a1026', '#5a2a3a', '#a0583a'], far: '#2a1828', near: '#140a12', plat: '#2e2018', top: '#5a5a2a', seam: '#1a120c', torches: false, moon: 'rgba(255,190,120,.9)' },
   forest: { sky: ['#050c0a', '#0e2018', '#1a2a1a'], far: '#0a1610', near: '#060c08', plat: '#24180e', top: '#3a5a26', seam: '#140e08', torches: false, moon: 'rgba(200,230,190,.7)' },
   crypt: { sky: ['#060508', '#0e0c12', '#08060a'], far: '#121018', near: '#0a080e', plat: '#26222c', top: '#46404e', seam: '#141018', torches: true, moon: null },
+  swamp: { sky: ['#060a06', '#142014', '#2a3a1e'], far: '#0e1a10', near: '#081008', plat: '#22200e', top: '#4a5a22', seam: '#12100a', torches: false, moon: 'rgba(210,230,150,.55)', fog: 'rgba(150,180,110,' },
   haven: { sky: ['#060a1a', '#141a34', '#2a2238'], far: '#10142a', near: '#0c0e1c', plat: '#2a2632', top: '#56506a', seam: '#1a1822', torches: false, moon: 'rgba(230,230,250,.85)', lanterns: true },
 };
 const PAR_FAR = .18, PAR_NEAR = .42;
@@ -123,6 +124,11 @@ export function drawBg() {
   const lift = (Math.max(0, MAP_H - VH) - cam.y) * .15;          // layers sink a little as you climb a tall map
   ctx.drawImage(layers.far, -Math.round(cam.x * PAR_FAR) - 20, Math.round(lift * .6));
   ctx.drawImage(layers.near, -Math.round(cam.x * PAR_NEAR) - 20, Math.round(lift));
+  if (T.fog) for (let k = 0; k < 3; k++) {                       // drifting swamp mist (two cheap bands per layer)
+    const y = VH * (.55 + k * .14), off = ((now * (.01 + k * .006) - cam.x * (.3 + k * .2)) % 400 + 400) % 400;
+    ctx.fillStyle = T.fog + (.07 + k * .03) + ')';
+    for (let x = -off; x < VW; x += 400) { ctx.beginPath(); ctx.ellipse(x + 200, y, 230, 22 + k * 6, 0, 0, Math.PI * 2); ctx.fill(); }
+  }
 }
 
 // ── terrain drawing (world space; the caller has already shifted by cam.y) ──
@@ -151,7 +157,7 @@ export function drawPlatform(p) {
   ctx.strokeStyle = T.seam; ctx.lineWidth = 1;
   const step = level.theme === 'road' ? 40 : 28;
   for (let i = step; i < p.w; i += step) { ctx.beginPath(); ctx.moveTo(sx + i, p.y + 3); ctx.lineTo(sx + i, p.y + Math.min(p.h, 40)); ctx.stroke(); }
-  if ((level.theme === 'road' || level.theme === 'forest') && p.kind === 'solid') {             // grass tufts
+  if ((level.theme === 'road' || level.theme === 'forest' || level.theme === 'swamp') && p.kind === 'solid') {             // grass tufts
     ctx.strokeStyle = '#7a7a3a';
     for (let i = 6; i < p.w; i += 17) { ctx.beginPath(); ctx.moveTo(sx + i, p.y); ctx.lineTo(sx + i - 2, p.y - 4); ctx.moveTo(sx + i + 2, p.y); ctx.lineTo(sx + i + 3, p.y - 3); ctx.stroke(); }
   }

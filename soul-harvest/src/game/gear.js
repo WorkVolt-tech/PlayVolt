@@ -51,17 +51,21 @@ export const ITEMS = {
     { id: 'royal_cape', name: 'Royal Cape', color: '#1a2a6a', lining: '#c8a040', stats: { hp: 10 } },
     { id: 'ghost_shroud', name: 'Ghost Shroud', color: '#c8cce0', alpha: .7, stats: { dashCD: -200 } },
     { id: 'grave_mantle', name: 'Grave Mantle', color: '#26241e', lining: '#8a8468', stats: { hp: 15, dmg: 2 } },
+    { id: 'bogmother_veil', name: 'Bog Mother Veil', color: '#2a3a22', lining: '#7aa04a', stats: { spell: 12, hp: 10 } },
     { id: 'no_cape', name: 'No Cloak', color: null, stats: { speed: .04 } },
   ],
   hands: [
     { id: 'cloth_wraps', name: 'Cloth Wraps', color: '#3a2a3a', stats: {} },
     { id: 'iron_gauntlets', name: 'Iron Gauntlets', color: '#7a7f8a', stats: { dmg: 4 } },
     { id: 'bloodied_grips', name: 'Bloodied Grips', color: '#6a1018', stats: { dmg: 2, spell: 3 } },
+    { id: 'thornhide_grips', name: 'Thornhide Grips', color: '#3a4a26', stats: { dmg: 3, speed: .03 } },
   ],
   feet: [
     { id: 'old_boots', name: 'Old Boots', kind: 'leather', color: '#3a2418', pants: '#2c1e3a', stats: {} },
     { id: 'iron_greaves', name: 'Iron Greaves', kind: 'greaves', color: '#5a5f6a', pants: '#2c2c38', stats: { hp: 10, speed: -.03 } },
     { id: 'swift_boots', name: 'Swift Boots', kind: 'swift', trim: '#b89ae8', color: '#4a3a7a', pants: '#241a3a', stats: { speed: .1 } },
+    { id: 'mire_treads', name: 'Mire Treads', kind: 'greaves', color: '#3a4a2a', pants: '#1e2a1a', stats: { hp: 15, speed: .04 } },   // also: bog water doesn't slow you
+    { id: 'warden_greaves', name: 'Warden Greaves', kind: 'greaves', color: '#7a3030', pants: '#2a1418', stats: { hp: 25, dmg: 2 } },
   ],
 };
 

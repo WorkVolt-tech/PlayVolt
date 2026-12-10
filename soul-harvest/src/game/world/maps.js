@@ -13,13 +13,16 @@
 //   boss          { t, x, y, name, hp, flag, drop: [slot, id] } — unique drop on the first kill only
 //   chests        { id, x, y, gear: [slot, id], gold } — opened once per save
 //   breakables    { id, x, y, w, h, hp } — cracked walls hiding secrets; break them with your weapon
+//   breakables    …dash: true = rune-cracked stone that only a Breaker Dash shatters
 //   spirit        { id, x, y, w, h } — spirit barriers: only passable while Wraith Form is active
+//   bogs          [x, y, w] — bog water lying on the ground at y: slows you and slowly rots your HP
 export const REGIONS = {
   haven: { name: 'Haven', lvl: 'Town' },
   road: { name: 'Forgotten Road', lvl: 'Lv. 1–5' },
   keep: { name: 'Crimson Keep', lvl: 'Lv. 5–10' },
   wood: { name: 'Darkwood', lvl: 'Lv. 5–10' },
   crypt: { name: 'Catacombs', lvl: 'Lv. 8–12' },
+  swamp: { name: 'Cursed Swamp', lvl: 'Lv. 10–14' },
   trial: { name: 'Trial of Waves', lvl: 'Survival' },
 };
 
@@ -80,7 +83,7 @@ export const MAPS = {
 
   road3: {
     name: 'Watchtower', region: 'road', theme: 'road', w: 1200, h: 1000, floor: 960, lvl: 3, foe: .9,
-    ground: [[0, 960, 1200, 40], [280, 140, 920, 30]],
+    ground: [[0, 960, 1200, 40], [280, 140, 920, 30], [1050, 885, 150, 20]],   // floor, top floor, roof of the cellar (Breaker Dash secret)
     plats: [
       [600, 880, 120], [820, 800, 110], [600, 720, 110], [360, 640, 120], [140, 560, 120],
       [360, 480, 110], [600, 400, 110], [380, 320, 100], [160, 230, 110],
@@ -94,6 +97,8 @@ export const MAPS = {
       { t: 'skeleton', x: 420, y: 640 }, { t: 'skeleton', x: 640, y: 400 },
     ],
     boss: { t: 'blood_knight', x: 820, y: 140, name: 'ROAD WARDEN', hp: 560, flag: 'road_warden', drop: ['weapon', 'twin_daggers'], mini: true },
+    breakables: [{ id: 'tower_cellar', x: 1050, y: 905, w: 22, h: 55, dash: true }],
+    chests: [{ id: 'cellar_chest', x: 1140, y: 960, gear: ['feet', 'warden_greaves'], gold: 120 }],
   },
 
   keep1: {
@@ -147,9 +152,9 @@ export const MAPS = {
   // ── Darkwood: a dark forest off the Crossroads. Its boss teaches the Wall Jump.
   wood1: {
     name: 'Whispering Trees', region: 'wood', theme: 'forest', w: 2400, h: 620, floor: 580, lvl: 6, foe: 1.05,
-    ground: [[0, 580, 2400, 40], [600, 490, 300, 90], [1500, 505, 260, 75]],          // floor and two mossy hills
+    ground: [[0, 580, 2400, 40], [600, 490, 300, 90], [1500, 505, 260, 75], [1990, 505, 170, 20], [2140, 525, 20, 55]],   // floor, two mossy hills, a fallen-log den
     plats: [[200, 500, 110], [380, 420, 110], [560, 340, 100], [760, 300, 120], [980, 380, 110], [1150, 300, 100], [1350, 420, 110],
-      [1550, 400, 120], [1750, 330, 110], [1950, 420, 120], [2150, 500, 110]],
+      [1550, 400, 120], [1750, 330, 110], [1950, 420, 120], [2190, 470, 100]],
     portals: [
       { id: 'west', x: 40, y: 580, to: 'road1', at: 'forest', label: 'Crossroads' },
       { id: 'east', x: 2360, y: 580, to: 'wood2', at: 'west', label: 'Hollow Grove' },
@@ -157,9 +162,11 @@ export const MAPS = {
     waystone: { id: 'darkwood', x: 240, y: 580, name: 'Darkwood Edge' },
     spawns: [
       { t: 'ghost', x: 700, y: 430 }, { t: 'ghost', x: 1700, y: 440 }, { t: 'bat', x: 1000, y: 250 }, { t: 'bat', x: 1800, y: 260 },
-      { t: 'skeleton', x: 1200, y: 580 }, { t: 'skeleton', x: 380, y: 420 }, { t: 'blood_knight', x: 2000, y: 580 }, { t: 'gargoyle', x: 1400, y: 300 },
+      { t: 'skeleton', x: 1200, y: 580 }, { t: 'skeleton', x: 380, y: 420 }, { t: 'blood_knight', x: 1850, y: 580 }, { t: 'gargoyle', x: 1400, y: 300 },
       { t: 'blood_knight', x: 2250, y: 580, elite: true, respawn: 120000 },
     ],
+    breakables: [{ id: 'log_den', x: 1990, y: 525, w: 22, h: 55, dash: true }],
+    chests: [{ id: 'den_chest', x: 2080, y: 580, gear: ['hands', 'thornhide_grips'], gold: 160 }],
   },
   wood2: {
     name: 'Hollow Grove', region: 'wood', theme: 'forest', w: 1400, h: 900, floor: 860, lvl: 7, foe: 1.1,
@@ -191,10 +198,43 @@ export const MAPS = {
     name: 'Bone Pit', region: 'crypt', theme: 'crypt', w: 1200, h: 1000, floor: 960, lvl: 9, foe: 1.25,
     ground: [[0, 960, 1200, 40], [0, 200, 400, 30], [1060, 250, 30, 650], [1170, 250, 30, 650]],     // floor, entry ledge, bone shaft walls
     plats: [[450, 280, 110], [650, 360, 110], [450, 440, 110], [250, 520, 110], [450, 600, 110], [700, 680, 110], [900, 760, 110], [700, 840, 110], [1090, 250, 80]],
-    portals: [{ id: 'west', x: 40, y: 200, to: 'crypt1', at: 'east', label: 'Ossuary' }],
+    portals: [
+      { id: 'west', x: 40, y: 200, to: 'crypt1', at: 'east', label: 'Ossuary' },
+      { id: 'swamp', x: 960, y: 960, to: 'swamp1', at: 'west', label: 'Cursed Swamp' },
+    ],
     spawns: [{ t: 'skeleton', x: 480, y: 440 }, { t: 'ghost', x: 600, y: 520 }, { t: 'necromancer', x: 480, y: 600 }, { t: 'bat', x: 800, y: 400 }],
     boss: { t: 'skeleton', x: 600, y: 960, size: 2, hp: 1100, name: 'BONE COLOSSUS', flag: 'bone_colossus', drop: ['cloak', 'grave_mantle'] },
     chests: [{ id: 'shaft_chest', x: 1130, y: 250, gold: 300 }],                                  // top of the bone shaft: Wall Jump up
+  },
+
+  // ── Cursed Swamp: below the Catacombs. Its boss teaches the Breaker Dash.
+  swamp1: {
+    name: 'Rotting Mire', region: 'swamp', theme: 'swamp', w: 2800, h: 620, floor: 580, lvl: 10, foe: 1.3,
+    ground: [[0, 580, 2800, 40], [900, 520, 160, 60], [1700, 510, 180, 70]],          // floor and two mud banks
+    plats: [[260, 500, 110], [450, 430, 100], [700, 470, 110], [1100, 440, 120], [1320, 380, 110], [1520, 450, 110], [1950, 440, 120], [2180, 370, 110], [2420, 460, 120]],
+    bogs: [[380, 580, 480], [1080, 580, 600], [1900, 580, 700]],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'crypt2', at: 'swamp', label: 'Bone Pit' },
+      { id: 'east', x: 2760, y: 580, to: 'swamp2', at: 'west', label: 'Drowned Hollow' },
+    ],
+    waystone: { id: 'swamp', x: 200, y: 580, name: 'Mire Lantern' },
+    spawns: [
+      { t: 'ghost', x: 600, y: 460 }, { t: 'ghost', x: 1400, y: 440 }, { t: 'ghost', x: 2300, y: 450 },
+      { t: 'skeleton', x: 980, y: 520 }, { t: 'skeleton', x: 1780, y: 510 }, { t: 'necromancer', x: 1250, y: 580 }, { t: 'necromancer', x: 2100, y: 580 },
+      { t: 'bat', x: 800, y: 330 }, { t: 'bat', x: 1650, y: 300 }, { t: 'gargoyle', x: 2000, y: 280 },
+      { t: 'necromancer', x: 2550, y: 580, elite: true, respawn: 120000 },
+    ],
+  },
+  swamp2: {
+    name: 'Drowned Hollow', region: 'swamp', theme: 'swamp', w: 1700, h: 620, floor: 580, lvl: 11, foe: 1.35,
+    ground: [[0, 580, 1700, 40], [1450, 470, 250, 20], [1680, 490, 20, 90]],           // floor; the sunken shrine's roof and back wall
+    plats: [[200, 490, 110], [420, 420, 110], [650, 470, 120], [900, 420, 110], [1150, 480, 110], [1480, 400, 120]],
+    bogs: [[300, 580, 400], [900, 580, 380]],
+    portals: [{ id: 'west', x: 40, y: 580, to: 'swamp1', at: 'east', label: 'Rotting Mire' }],
+    spawns: [{ t: 'ghost', x: 500, y: 450 }, { t: 'bat', x: 900, y: 320 }],
+    boss: { t: 'necromancer', x: 1000, y: 580, size: 1.9, hp: 1300, name: 'THE BOG MOTHER', flag: 'bog_mother', drop: ['ability', 'breaker'] },
+    breakables: [{ id: 'shrine_seal', x: 1450, y: 490, w: 22, h: 90, dash: true }],
+    chests: [{ id: 'shrine_chest', x: 1580, y: 580, gear: ['feet', 'mire_treads'], gold: 220 }, { id: 'veil_chest', x: 1540, y: 400, gear: ['cloak', 'bogmother_veil'], gold: 0 }],
   },
 
   // The original arena, kept as the wave-survival challenge (entered from Haven).

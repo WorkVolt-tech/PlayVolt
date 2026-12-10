@@ -141,7 +141,7 @@ export const player = {
       if (!atk) { if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1; }
 
       // acceleration-based run with air control
-      const maxSpd = 3.7 * (1 + S.kit.stats.speed);
+      const maxSpd = 3.7 * (1 + S.kit.stats.speed) * (this.mire > 0 && S.kit.ids.feet !== 'mire_treads' ? .55 : 1);   // bog water drags at you
       const target = this.crouching ? 0 : (right ? maxSpd : 0) - (left ? maxSpd : 0);
       if (rooted) this.vx *= .8;
       else if (this.wallKick > 0) this.wallKick -= dt;          // just kicked off a wall: keep the push for a moment
@@ -210,7 +210,9 @@ export const player = {
     if (res.onGround) { this.dropPlat = null; this.dropHold = false; }
     this.y = res.y; this.vy = res.vy; this.onGround = res.onGround;
     const hit = pushOutSolids(this, 'x');
-    if (hit.wall && this.dashing) { this.dashing = false; this.vx = 0; }
+    if (hit.wall && this.dashing) { this.dashing = false; this.vx = 0; this.bonk = 4; }   // bonk: a Breaker Dash still shatters what it hit
+    if (this.bonk > 0) this.bonk--;
+    if (this.mire > 0) this.mire--;
     // wall slide (needs Wall Jump): pressing into a wall in mid-air slows the fall; jumping kicks off it
     if (this.wallT > 0) this.wallT -= dt;
     if (S.abilities.has('walljump') && !this.onGround && hit.wall && ((hit.wall === 1 && right) || (hit.wall === -1 && left))) {
