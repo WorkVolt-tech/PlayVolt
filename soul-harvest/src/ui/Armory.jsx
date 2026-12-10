@@ -234,6 +234,44 @@ function ClassTab({ w, onSkills }) {
   );
 }
 
+// Passive souls: up to 3 collected souls give constant bonuses (stronger with the soul's rank).
+function PassiveSouls({ host }) {
+  const w = host.world && host.world();
+  const [, bump] = useState(0), [slot, setSlot] = useState(0);
+  if (!w || !w.passiveInfo) return null;
+  const info = w.passiveInfo(), byId = Object.fromEntries(info.souls.map(s => [s.id, s]));
+  const put = id => { if (w.setPassive(slot, id)) { bump(x => x + 1); const next = info.slots.findIndex((s, i) => i > slot && s.open); if (next > 0) setSlot(next); } };
+  return (
+    <div className="psouls">
+      <h3 className="ps-title">Passive souls</h3>
+      <p className="arm-help">A soul set here gives its bonus all the time — the higher its rank, the stronger. Attribute bonuses add to your totals. More slots open at levels 8 and 16.</p>
+      <div className="slot-row">
+        {info.slots.map((s, i) => {
+          const sv = s.id && byId[s.id];
+          return (
+            <button key={i} className={'eslot' + (slot === i ? ' sel' : '') + (s.open ? '' : ' locked')} disabled={!s.open} onClick={() => setSlot(i)}>
+              <span className="eslot-n">{i + 1}</span>
+              <span className="eslot-icon">{s.open ? (sv ? sv.icon : '—') : '🔒'}</span>
+              <span className="eslot-name">{s.open ? (sv ? `${sv.name} · ${sv.now}` : 'empty') : 'Level ' + s.at}</span>
+              {sv && <span className="eslot-clear" role="button" aria-label="Clear slot" onClick={e => { e.stopPropagation(); w.setPassive(i, null); bump(x => x + 1); }}>✕</span>}
+            </button>
+          );
+        })}
+      </div>
+      {info.souls.length === 0 ? <p className="arm-help">No souls yet — defeat enemies to collect them.</p> : (
+        <div className="ps-list">
+          {info.souls.map(s => (
+            <button key={s.id} className={'ps-soul' + (s.slot >= 0 ? ' on' : '')} style={{ borderColor: s.slot >= 0 ? s.col : undefined }} onClick={() => put(s.id)} disabled={!info.slots[slot].open}>
+              <span className="ps-icon">{s.icon}</span>
+              <span className="ps-text"><b>{s.name}</b> <i>{s.soul} · R{s.rank}{s.slot >= 0 ? ' · slot ' + (s.slot + 1) : ''}</i><span>{s.now}{s.next ? ` (rank ${s.rank + 1}: ${s.next})` : ''}</span></span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Skills: equip any learned skill into any slot; see ranks and where to find the rest.
 function SkillsTab({ host }) {
   const [state, setState] = useState(() => host.getSkills());
@@ -254,6 +292,8 @@ function SkillsTab({ host }) {
           </button>
         ))}
       </div>
+      <PassiveSouls host={host} />
+      <h3 className="ps-title">Active skills</h3>
       <div className="skill-list">
         {state.list.map(x => {
           const known = x.rank > 0, inSlot = state.equip.indexOf(x.id);

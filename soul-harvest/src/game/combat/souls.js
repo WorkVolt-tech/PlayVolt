@@ -17,3 +17,20 @@ export const SOULS = [
   { id: 'fire',     name: 'Hellfire',        icon: '🔥', col: '#ff6600', mp: 22, cd: 600,  xp: 13, desc: 'A burst of fire bolts forward', },
 ];
 export const SOUL = Object.fromEntries(SOULS.map(x => [x.id, x]));
+
+// ── passive souls ─────────────────────────────────
+// Any collected soul can also sit in a passive soul slot, where it gives a constant bonus that grows with its rank
+// (more of that soul collected = stronger). Passive attribute points count toward your attribute totals.
+export const PASSIVE = {
+  bat:       { name: 'Night Wings',   stats: r => ({ as: 3 * r }),                 desc: r => `+${3 * r}% attack speed` },
+  bone:      { name: 'Bone Marrow',   stats: r => ({ attr: { str: 2 * r } }),       desc: r => `+${2 * r} STR` },
+  ghost:     { name: 'Ethereal',      stats: r => ({ attr: { luk: 2 * r }, dashPct: 3 * r }), desc: r => `+${2 * r} LUK, dash recovers ${3 * r}% faster` },
+  blood:     { name: 'Bloodlust',     stats: r => ({ ls: r }),                      desc: r => `+${r}% life steal` },
+  shadow:    { name: 'Umbral Grace',  stats: r => ({ attr: { dex: 2 * r } }),       desc: r => `+${2 * r} DEX` },
+  lightning: { name: 'Static Charge', stats: r => ({ crit: 1.5 * r }),             desc: r => `+${1.5 * r}% critical chance` },
+  ice:       { name: 'Frost Skin',    stats: r => ({ def: 2 * r }),                 desc: r => `+${2 * r} DEF` },
+  skull:     { name: 'Grave Mind',    stats: r => ({ attr: { int: 2 * r } }),       desc: r => `+${2 * r} INT` },
+  drain:     { name: 'Vital Siphon',  stats: r => ({ attr: { vit: 2 * r } }),       desc: r => `+${2 * r} VIT` },
+  fire:      { name: 'Ember Soul',    stats: r => ({ elem: { fire: 3 * r } }),      desc: r => `+${3 * r} fire damage on your hits` },
+};
+export const PASSIVE_SLOTS_AT = [1, 8, 16];          // passive soul slots open at these levels

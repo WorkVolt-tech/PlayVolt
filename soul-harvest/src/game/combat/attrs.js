@@ -33,7 +33,7 @@ export const SCALING = {
 const GRADE = v => (v >= 1 ? 'A' : v >= .5 ? 'C' : '');
 export const scalingText = type => Object.entries(SCALING[type] || SCALING.sword).filter(([k]) => k !== 'role').map(([k, v]) => `${ATTR_INFO[k].name} ${GRADE(v)}`).join(' · ');
 
-// total attribute = your allocated points + what your equipment adds (skill tree and passive souls join here later)
+// total attribute = your allocated points + equipment + skill-tree passives + equipped passive souls (all summed into S.kit.stats.attr)
 export const totalAttr = k => ((S.attrs && S.attrs[k]) || BASE_ATTR) + ((S.kit && S.kit.stats.attr && S.kit.stats.attr[k]) || 0);
 const pts = k => Math.max(0, totalAttr(k) - BASE_ATTR);
 export const TOUGH = { armored: .15, boss: .2 };                 // how much of a hit armored foes / bosses shrug off

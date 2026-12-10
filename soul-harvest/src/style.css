@@ -375,3 +375,11 @@
 .ctn-now { font-size: 11.5px; color: #d8c8e8; line-height: 1.4; } .ctn-next { font-size: 11px; color: #9a88b0; line-height: 1.4; } .ctn-meta { font-size: 10px; color: #8ab8d8; }
 .ctn-learn, .ctn-equip { font-family: 'Cinzel', serif; font-size: 11px; background: #1e1028; color: #e8c870; border: 1px solid #e8c870; border-radius: 4px; padding: 5px 8px; cursor: pointer; align-self: flex-start; }
 .ctn-learn:disabled { color: #8a7aa0; border-color: #4a3a5a; cursor: default; } .ctn-equip { color: #c8b8d8; border-color: #5a3a6a; }
+
+/* passive souls */
+.ps-title { margin: 6px 0 2px; font-family: 'Cinzel', serif; font-size: 13px; color: #e8c870; letter-spacing: .08em; }
+.psouls .eslot.locked { opacity: .5; }
+.ps-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 5px; margin-top: 6px; }
+.ps-soul { display: flex; gap: 7px; align-items: center; text-align: left; background: #120818; border: 1px solid #3a1a4a; border-radius: 5px; padding: 5px 7px; cursor: pointer; color: #d8c8e8; font-family: 'Cinzel', serif; }
+.ps-soul.on { background: #1e0c26; } .ps-icon { font-size: 18px; }
+.ps-text { display: flex; flex-direction: column; font-size: 11.5px; line-height: 1.3; } .ps-text i { font-style: normal; font-size: 9.5px; color: #8a7aa0; } .ps-text span { font-size: 10.5px; color: #b8a8c8; }

@@ -2,8 +2,8 @@
 import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
 import { CLASSES, NODE, SP_PER_LEVEL, applyTree, bindTree, branchPts, canLearn, chooseClass, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
 import { wshots } from '../combat/ranged.js';
-import { addFx } from '../combat/skills.js';
-import { SOUL, SOULS } from '../combat/souls.js';
+import { addFx, rankOf } from '../combat/skills.js';
+import { PASSIVE, PASSIVE_SLOTS_AT, SOUL, SOULS } from '../combat/souls.js';
 import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
 import { BOSSES, hazards } from '../entities/bosses.js';
@@ -35,7 +35,7 @@ export const world = {
 // ── progress ──────────────────────────────────────
 function newProgress(equipped) {
   return { gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
-    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
+    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, psouls: [null, null, null], ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
 }
 // items owned → item instances (new game / saves from before loot): starter & shop gear is common, found gear rare
 const INV_CAP = 40;
@@ -52,7 +52,7 @@ export function snapshot() {
   const p = world.prog;
   return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
-    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, time: Date.now() };
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], time: Date.now() };
 }
 export function save() { if (world.prog) writeSave(snapshot()); }
 export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15 + ((world.prog && world.prog.bonusHp) || 0) + hpBonus();
@@ -67,7 +67,7 @@ export function startWorld(equippedIds = []) {
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
       abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
       attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
-      cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0,
+      cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null],
       ...(d.inv ? { inv: d.inv, eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
         : gearFrom([...STARTER_GEAR, ...(d.owned || []), ...equippedIds], equippedIds, id => (STARTER_GEAR.includes(id) || SMITH[id] || MERCHANT[id] ? 'common' : 'rare'), 8)) };   // older saves: AP for every level already gained
     Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save
@@ -81,9 +81,11 @@ export function startWorld(equippedIds = []) {
   S.abilities = world.prog.abilities;
   for (const [r, t] of Object.entries(TRIALS)) if (world.prog.flags[t.boss]) world.prog.flags['trial_' + r] = true;   // saves from before trials: a slain boss counts
   S.onXP = () => checkTrials();
+  S.onSoulRank = () => { if (world.prog.psouls.some(Boolean)) refreshStats(); };
   if (S.reapplyKit) S.reapplyKit();
   S.attrs = world.prog.attrs;
-  S.onLevel = () => { world.prog.ap += AP_PER_LEVEL; if (world.prog.cls) world.prog.sp += SP_PER_LEVEL; markAP(); };
+  S.onLevel = () => { world.prog.ap += AP_PER_LEVEL; if (world.prog.cls) world.prog.sp += SP_PER_LEVEL; markAP();
+    const i = PASSIVE_SLOTS_AT.indexOf(player.level); if (i > 0) notif(`✦ Passive soul slot ${i + 1} opened — Armory → Skills`); refreshStats(); };
   markAP();
   player.maxHp = levelHp(); player.hp = Math.min(player.hp, player.maxHp) || player.maxHp; player.maxMp = levelMp(); updateHP(); updateMP();
   player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp;
@@ -513,7 +515,39 @@ export function respawn() {
 // ── inventory (Armory) ──
 const instById = uid => world.prog.inv.find(i => i.uid === uid);
 // add the equipped items' bonuses to a freshly resolved kit (called from keep.applyLoadout)
-export function applyKit(kit) { return applyTree(applyInstances(kit)); }
+export function applyKit(kit) { return applyPassiveSouls(applyTree(applyInstances(kit))); }
+// equipped passive souls → kit stats (strength = the soul's rank)
+function applyPassiveSouls(kit) {
+  const st = kit.stats, p = world.prog; if (!p || !p.psouls) return kit;
+  p.psouls.forEach((id, i) => {
+    const r = id && rankOf(id); if (!r || player.level < PASSIVE_SLOTS_AT[i]) return;
+    for (const [k, v] of Object.entries(PASSIVE[id].stats(r))) {
+      if (k === 'attr') for (const a in v) st.attr[a] = (st.attr[a] || 0) + v[a];
+      else if (k === 'elem') for (const t in v) st.elem[t] = (st.elem[t] || 0) + v[t];
+      else st[k] = (st[k] || 0) + v;
+    }
+  });
+  return kit;
+}
+export function passiveInfo() {
+  const p = world.prog;
+  return { level: player.level, slots: PASSIVE_SLOTS_AT.map((lv, i) => ({ open: player.level >= lv, at: lv, id: p.psouls[i] || null })),
+    souls: SOULS.filter(s => soulInv[s.id] > 0).map(s => ({ id: s.id, icon: s.icon, col: s.col, soul: s.name, name: PASSIVE[s.id].name, rank: rankOf(s.id),
+      now: PASSIVE[s.id].desc(rankOf(s.id)), next: rankOf(s.id) < 5 ? PASSIVE[s.id].desc(rankOf(s.id) + 1) : '', slot: p.psouls.indexOf(s.id) })) };
+}
+export function setPassive(slot, id) {
+  const p = world.prog; if (slot < 0 || slot > 2 || player.level < PASSIVE_SLOTS_AT[slot]) return false;
+  if (id && !soulInv[id]) return false;
+  const cur = id ? p.psouls.indexOf(id) : -1; if (cur >= 0) p.psouls[cur] = p.psouls[slot] || null;   // already in another slot: swap
+  p.psouls[slot] = id || null;
+  refreshStats(); save(); return true;
+}
+// after anything that changes the kit: re-sum and lift / clamp HP and MP
+export function refreshStats() {
+  if (S.reapplyKit) S.reapplyKit();
+  const hp = levelHp() - player.maxHp, mp = levelMp() - player.maxMp;
+  player.maxHp += hp; player.hp = Math.min(player.maxHp, player.hp + Math.max(0, hp)); player.maxMp += mp; player.mp = Math.min(player.maxMp, player.mp + Math.max(0, mp)); updateHP(); updateMP();
+}
 export function applyInstances(kit) {
   const st = kit.stats;
   Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, dmgPct: 0, gold: 0, mp: 0, elem: {}, specials: [] });

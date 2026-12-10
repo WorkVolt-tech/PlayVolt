@@ -90,6 +90,7 @@ export const game = {
       else notif('✦ New skill: ' + soul.icon + ' ' + soul.name + ' — tap ⇄ on a skill slot to swap it in');
       updateSkillBar();
     } else if (after > before) { notif('✦ ' + soul.icon + ' ' + soul.name + ' reached rank ' + after + ' (+' + (after - 1) * 20 + '% dmg)'); updateSkillBar(); }
+    if (after > before && S.onSoulRank) S.onSoulRank();        // a stronger soul makes its passive stronger too
     else notif(soul.icon + ' ' + soul.name + ' soul +1');
   },
 
