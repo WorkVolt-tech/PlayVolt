@@ -404,9 +404,10 @@ function weaponExtras(ctx, w, ang, len, hx, hy) {
   }
   ctx.restore();
 }
+let CARRY = null;   // set per draw: where the hand is when a heavy weapon rests on the shoulder
 function weaponBase(ctx, w, ang, len, live, heavy, pull = 0) {
   const c = Math.cos(ang), s = Math.sin(ang);
-  const hx = SHOULDER.x + c * ARM, hy = SHOULDER.y + s * ARM;
+  const hx = CARRY ? CARRY[0] : SHOULDER.x + c * ARM, hy = CARRY ? CARRY[1] : SHOULDER.y + s * ARM;
   if (isRanged(w.type)) { drawRangedWeapon(ctx, w, ang, hx, hy, pull, live); return { hx, hy }; }
   ctx.lineCap = 'round';
   if (MELEE_DRAW[w.type]) { MELEE_DRAW[w.type](ctx, w, c, s, hx, hy, len, live, heavy); return { hx, hy }; }
@@ -614,16 +615,22 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     ctx.restore();
   }
   // weapon arm (upper arm + forearm), weapon, then the near shoulder plate over it
-  const c = Math.cos(ang), sn = Math.sin(ang), hx = SHOULDER.x + c * ARM + ext, hy = SHOULDER.y + sn * ARM;
+  // heavy weapons at rest ride on the shoulder: the hand stays in front of the chest and the blade lies back over
+  // the shoulder (arm and weapon point different ways, so the hand isn't flung above the head by the long arm)
+  const carry = !p.atk && !p.dashing && !p.plunging && !casting && (w.type === 'greatsword' || w.type === 'axe') && ang < -1.9 && ang > -3;
+  const c = Math.cos(ang), sn = Math.sin(ang);
+  const hx = carry ? 6.4 : SHOULDER.x + c * ARM + ext, hy = carry ? -10.2 + (p.onGround ? 0 : -.6) : SHOULDER.y + sn * ARM;
+  CARRY = carry ? [hx, hy] : null;
   const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
   const pull = p.atk && p.atk.def.shot ? (p.atk.t < p.atk.def.a0 ? Math.min(1, p.atk.t / p.atk.def.a0) : 0) : 0;
   EDGE = p.atk && p.atk.def.to !== p.atk.def.from ? Math.sign(p.atk.def.to - p.atk.def.from) : 1;
   if (boxGuard) {                                                            // lead fist up at the chin, elbow tucked
+    CARRY = null;
     const gh = [9.6, -12.6 - bob];
     armTo(ctx, [SHOULDER.x - 1, SHOULDER.y - 3.5], gh, W ? sleeve : shade(sleeve, 1.25), glove, 3.8);
     fist(ctx, w, gh[0], gh[1], false, -.5);
   } else {
-    ctx.save(); ctx.translate(ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull); ctx.restore();
+    ctx.save(); ctx.translate(carry ? 0 : ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull); ctx.restore(); CARRY = null;
     armTo(ctx, [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5], [hx, hy], W ? sleeve : shade(sleeve, 1.25), glove, 3.8);   // a shade lighter than the chest so the arm reads against it
   }
   if (!casting && offFront) farArm(true);
