@@ -776,6 +776,8 @@ export function shopInfo(kind) {
   const slots = ['weapon', 'head', 'chest', 'cloak', 'hands', 'feet'];
   const items = [];
   for (const [id, price] of Object.entries(kind === 'merchant' ? MERCHANT : SMITH)) { const slot = slots.find(s => { try { return item(s, id).id === id; } catch (e) { return false; } }); if (slot) items.push({ id, slot, name: item(slot, id).name, price, owned: world.prog.owned.has(id) }); }
+  const order = slots.reduce((o, s, i) => ({ ...o, [s]: i }), {});
+  items.sort((a, b) => (order[a.slot] - order[b.slot]) || (a.price - b.price));   // grouped by slot, cheapest first
   return { gold: world.prog.gold, items };
 }
 export function buy(kind, id) {

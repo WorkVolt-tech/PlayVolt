@@ -111,6 +111,7 @@ function NpcTalk({ world, qid, refresh, onClose }) {
 }
 
 // In-world panels opened with Up: Mira's potions, Gorran's forge, and waystone fast travel. The game pauses while open.
+const SLOT_HEAD = { weapon: 'Weapons', head: 'Head', chest: 'Chest', cloak: 'Cloak', hands: 'Hands', feet: 'Feet' };
 export default function WorldPanel({ world, panel, onClose }) {
   const [, redraw] = useState(0);
   const refresh = () => redraw(n => n + 1);
@@ -158,16 +159,17 @@ export default function WorldPanel({ world, panel, onClose }) {
       <>
         <div className="wp-gold"><span className="coin" /> {shop.gold} gold</div>
         <div className="wp-list">
-          {shop.items.map(it => {
+          {shop.items.map((it, i) => {
             const full = panel.kind === 'potions' && it.have >= it.max;
+            const head = it.slot && (i === 0 || shop.items[i - 1].slot !== it.slot) ? <div key={'h' + it.slot} className="wp-sec">{SLOT_HEAD[it.slot] || it.slot}</div> : null;
             const can = !it.owned && !full && shop.gold >= it.price;
-            return (
-              <button key={it.id} className="wp-row" disabled={!can} onClick={() => { if (world.buy(panel.kind, it.id)) refresh(); }}>
+            return (<React.Fragment key={it.id}>{head}
+              <button className="wp-row" disabled={!can} onClick={() => { if (world.buy(panel.kind, it.id)) refresh(); }}>
                 <span className="wp-name">{it.name}</span>
                 <span className="wp-meta">
                   {it.owned ? 'Owned — equip it in the Armory' : full ? `Bag full (${it.have}/${it.max})` : `${it.price} g` + (panel.kind === 'potions' ? ` · have ${it.have}/${it.max}` : '')}
                 </span>
-              </button>
+              </button></React.Fragment>
             );
           })}
         </div>
