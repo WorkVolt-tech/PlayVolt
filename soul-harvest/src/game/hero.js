@@ -404,6 +404,8 @@ function weaponExtras(ctx, w, ang, len, hx, hy) {
   }
   ctx.restore();
 }
+// two-handed weapons and where the second hand sits along the weapon from the main hand (negative: toward the butt)
+const TWO_HAND = { spear: -11, scythe: -9, axe: -8, greatsword: -5 };
 let CARRY = null;   // set per draw: where the hand is when a heavy weapon rests on the shoulder
 function weaponBase(ctx, w, ang, len, live, heavy, pull = 0) {
   const c = Math.cos(ang), s = Math.sin(ang);
@@ -513,7 +515,10 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   ctx.save();
   ctx.globalAlpha = W ? (.5 + Math.sin(p.animT * .4) * .3) : 1;
   if (shadow) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(sx, y + 20, 12 + p.squash * 4, 3, 0, 0, Math.PI * 2); ctx.fill(); }
-  ctx.translate(sx, y); ctx.scale(p.dir, 1);
+  // a full-circle sweep (scythe finisher / air spin): the whole body turns around once with the blade held out
+  const sp = p.atk && w.type === 'scythe' && p.atk.def.to - p.atk.def.from > 5.5 ? p.atk : null;
+  const spinK = sp ? Math.min(1, Math.max(0, (sp.t - sp.def.a0 * .7) / (sp.def.a1 - sp.def.a0 * .7))) : 0;
+  ctx.translate(sx, y); ctx.scale(p.dir * (sp ? Math.cos(spinK * Math.PI * 2) || .01 : 1), 1);
   const sq = p.squash; ctx.translate(0, 19); ctx.scale(1 + sq * .22, 1 - sq * .22); ctx.translate(0, -19);
   if (p.flip > 0) ctx.rotate((1 - p.flip) * Math.PI * 2);
   ctx.rotate(p.lean);
@@ -535,7 +540,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   if (cr > .01 && p.onGround && !run) { f1 = [f1[0] + (8 - f1[0]) * cr, 19]; f2 = [f2[0] + (-6.5 - f2[0]) * cr, 19]; }   // wide, low stance
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
   const sleeve = W ? 'rgba(80,110,200,.5)' : chest.body, glove = W ? 'rgba(120,150,230,.6)' : gear.hands.color;
-  const ang = p.swordAngle();
+  const ang = sp ? .25 : p.swordAngle();   // spinning: the scythe stays out in front while the body turns
   const offAng = p.offAngle ? p.offAngle() : null, offExt = p.offExt ? p.offExt() : 0, ext = p.mainExt ? p.mainExt() : 0;
   const offLive = p.atk && p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1;
   const len = p.atk ? p.atk.def.blade : (REST[w.type] || REST.sword).len;
@@ -561,13 +566,13 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   // boxer's guard: with gauntlets and nothing else going on, both fists come up to the chin
   const boxGuard = w.type === 'gauntlets' && !p.atk && !p.dashing && !p.plunging && !casting && !p.guarding && !p.climb && !p.cling;
   const bob = boxGuard ? Math.sin(p.animT * .09) * .6 : 0;
-  const farArm = front => upper(() => {
+  const farArm = (front, grip) => upper(() => {
     let a;
     if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (offAng !== null) a = offAng;
     else if (p.atk) a = 2.3; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
-    const sh = [FAR_SHOULDER.x, FAR_SHOULDER.y], hand = boxGuard ? [5.6, -11.6 + bob] : [sh[0] + Math.cos(a) * FAR_ARM + offExt, sh[1] + Math.sin(a) * FAR_ARM + .5];
-    const darkSleeve = W ? sleeve : shade(chest.body, front ? 1.15 : .65);
+    const sh = [FAR_SHOULDER.x, FAR_SHOULDER.y], hand = grip || (boxGuard ? [5.6, -11.6 + bob] : [sh[0] + Math.cos(a) * FAR_ARM + offExt, sh[1] + Math.sin(a) * FAR_ARM + .5]);
+    const darkSleeve = W ? sleeve : shade(chest.body, grip ? .9 : front ? 1.15 : .65);
     armTo(ctx, front ? [sh[0] + 2.5, sh[1] + .6] : sh, hand, darkSleeve, W ? glove : shade(gear.hands.color, front ? 1 : .7), front ? 3.7 : 3.4);
     if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive, boxGuard ? -.55 : Math.atan2(hand[1] - sh[1], hand[0] - sh[0]));
     if (w.type === 'daggers') {
@@ -575,7 +580,9 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
       ctx.strokeStyle = offAng !== null && offLive ? '#fff4e0' : w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * OFF_DAGGER, hand[1] + s * OFF_DAGGER); ctx.stroke();
     }
   });
-  if (!casting && !offFront) farArm(false);
+  // two-handed weapons: the far hand also grips the shaft / hilt, so that arm comes across the front (drawn later)
+  const twoHand = TWO_HAND[w.type] !== undefined && !casting && !p.hang && !p.cling;
+  if (!casting && !offFront && !twoHand) farArm(false);
 
   leg(ctx, [FEMALE ? -2.6 : -2, 4.6 - LIFT + cr * 11.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9);
   leg(ctx, [FEMALE ? 2.6 : 2, 4.6 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1);
@@ -634,6 +641,18 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     armTo(ctx, [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5], [hx, hy], W ? sleeve : shade(sleeve, 1.25), glove, 3.8);   // a shade lighter than the chest so the arm reads against it
   }
   if (!casting && offFront) farArm(true);
+  if (twoHand) {                                                             // second hand on the shaft, as close to its natural grip as the arm reaches
+    const gc = Math.cos(ang), gs = Math.sin(ang), bx = hx, by = hy, sh = [FAR_SHOULDER.x + 2.5, FAR_SHOULDER.y + .6], R = 16.2;
+    let best = null;
+    for (let i = 0; i <= 28; i++) {
+      const t = TWO_HAND[w.type] + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.5;     // search outward from the natural grip
+      if (t > len * .45 || t < -16) continue;
+      const P = [bx + gc * t, by + gs * t];
+      if (Math.hypot(P[0] - sh[0], P[1] - sh[1]) <= R) { best = P; break; }
+    }
+    if (!best) { const P = [bx + gc * TWO_HAND[w.type], by + gs * TWO_HAND[w.type]], d = Math.hypot(P[0] - sh[0], P[1] - sh[1]) || 1; best = [sh[0] + (P[0] - sh[0]) / d * R, sh[1] + (P[1] - sh[1]) / d * R]; }
+    farArm(true, best);
+  }
   if (!W) pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
   if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY); hairOverHood(ctx, look); });
   ctx.restore();

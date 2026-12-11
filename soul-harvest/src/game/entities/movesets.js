@@ -61,9 +61,12 @@ export const MOVESETS = {
   spear: {
     trait: { clashPow: 1.1 },
     combo: [
-      { id: 'P1', dur: 300, a0: 90, a1: 160, dmg: 18, lunge: 5, from: .05, to: 0, thrust: 22, kb: 4, stop: 45, shake: 2, blade: 56 },
-      { id: 'P2', dur: 300, a0: 90, a1: 160, dmg: 18, lunge: 5, from: -.12, to: -.06, thrust: 22, kb: 4, stop: 45, shake: 2, blade: 56 },
-      { id: 'P3', dur: 480, a0: 180, a1: 290, dmg: 34, lunge: 7, from: -1.8, to: 1.0, kb: 10, stop: 90, shake: 7, blade: 58, heavy: true },
+      // all thrusts, two-handed: jab, jab, a quick double thrust, a high thrust, then a lunging power thrust
+      { id: 'P1', name: 'Thrust', dur: 250, a0: 65, a1: 125, dmg: 15, lunge: 3, from: .04, to: 0, thrust: 24, kb: 3, stop: 35, shake: 1, blade: 56 },
+      { id: 'P2', name: 'Thrust', dur: 250, a0: 65, a1: 125, dmg: 15, lunge: 3, from: -.06, to: -.03, thrust: 24, kb: 3, stop: 35, shake: 1, blade: 56 },
+      { id: 'P3', name: 'Double Thrust', dur: 340, a0: 70, a1: 250, dmg: 14, rehit: 125, jabs: 2, lunge: 3, from: .03, to: 0, thrust: 24, kb: 3, stop: 30, shake: 2, blade: 56 },
+      { id: 'P4', name: 'High Thrust', dur: 280, a0: 80, a1: 145, dmg: 19, lunge: 3, from: -.34, to: -.3, thrust: 24, kb: 4, stop: 45, shake: 2, blade: 56 },
+      { id: 'P5', name: 'Lunging Thrust', dur: 480, a0: 170, a1: 270, dmg: 40, lunge: 9, from: .02, to: 0, thrust: 32, kb: 12, stop: 100, shake: 7, blade: 58, heavy: true },
     ],
     crouch: { id: 'crouch', dur: 300, a0: 90, a1: 160, dmg: 17, lunge: 2, from: .38, to: .32, thrust: 20, kb: 4, stop: 40, shake: 2, blade: 56 },
     air:    { id: 'air', dur: 330, a0: 80, a1: 170, dmg: 18, lunge: 0, from: .95, to: .9, thrust: 18, kb: 4, stop: 40, shake: 2, blade: 54, pogo: true },

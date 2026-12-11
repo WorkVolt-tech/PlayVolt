@@ -425,7 +425,11 @@ export const player = {
   moveExt(d, t) {
     if (!d.thrust) return 0;
     if (t < d.a0) return -3 * t / d.a0;
-    if (t <= d.a1) { const k = (t - d.a0) / (d.a1 - d.a0); return d.thrust * (1 - (1 - k) * (1 - k)); }
+    if (t <= d.a1) {
+      const k = (t - d.a0) / (d.a1 - d.a0);
+      if (d.jabs) return d.thrust * Math.abs(Math.sin(Math.PI * k * d.jabs));   // repeated quick thrusts: in, back, in again
+      return d.thrust * (1 - (1 - k) * (1 - k));
+    }
     return Math.max(0, d.thrust * (1 - (t - d.a1) / 90));
   },
   offAngle() {                              // off-hand dagger, when it is the one striking (or both are)
