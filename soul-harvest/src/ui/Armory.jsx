@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { heldLook, itemArt } from './itemArt.js';
 import { ACTIONS, DEFAULT_BINDS, keyLabel, rebind } from '../game/controls.js';
-import { ITEMS, SLOTS, SKIN_TONES, HAIR_COLORS, EYE_COLORS, HAIR_STYLES, BODIES, resolveLoadout, restAngle, statText } from '../game/gear.js';
+import { ITEMS, SLOTS, SKIN_TONES, HAIR_COLORS, EYE_COLORS, HAIR_STYLES, BODIES, REST, resolveLoadout, restAngle, statText } from '../game/gear.js';
 import { drawHero } from '../game/hero.js';
 import { ATTRS, ATTR_INFO, scalingText } from '../game/combat/attrs.js';
 
@@ -25,8 +25,11 @@ function HeroPreview({ loadout, look }) {
       const g = ctx.createRadialGradient(100, 140, 10, 100, 130, 120);
       g.addColorStop(0, '#2a0a24'); g.addColorStop(1, '#0a0008');
       ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
-      ctx.save(); ctx.scale(2.3, 2.3);
-      drawHero(ctx, 42, 74 + Math.sin(t * .05) * .4, pose, kitRef.current);
+      // weapons carried over the shoulder (greatsword, axes, staffs…) reach up past the head: zoom out a little and
+      // stand the knight further right so the whole weapon stays in frame
+      const r = REST[kitRef.current.gear.weapon.type], over = r && r.idle < -1.5 && r.len > 30, sc = !over ? 2.3 : r.len >= 45 ? 1.8 : 1.95;
+      ctx.save(); ctx.scale(sc, sc);
+      drawHero(ctx, 100 / sc + (over ? 9 : -1.5), 240 / sc - 30 + Math.sin(t * .05) * .4, pose, kitRef.current);
       ctx.restore();
       raf = requestAnimationFrame(frame);
     };

@@ -603,12 +603,19 @@ const MELEE_DRAW = {
     ctx.fillStyle = '#8a2a2a'; ctx.fillRect(tx - c * 13 - 1.2, ty - s * 13 - 1.2, 2.4, 2.4);           // a red tassel knot
   },
   axe(ctx, w, c, s, hx, hy, len, live) {
-    ctx.strokeStyle = w.guard; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - c * 5, hy - s * 5); ctx.lineTo(hx + c * (len + 2), hy + s * (len + 2)); ctx.stroke();
-    const px = -s * EDGE, py = c * EDGE, tx = hx + c * (len - 3), ty = hy + s * (len - 3);    // the bit faces the swing
-    ctx.fillStyle = live ? '#fff4e0' : w.blade;
-    ctx.beginPath(); ctx.moveTo(tx - c * 4, ty - s * 4); ctx.lineTo(tx - c * 9 + px * 10, ty - s * 9 + py * 10);
-    ctx.quadraticCurveTo(tx + px * 14, ty + py * 14, tx + c * 7 + px * 10, ty + s * 7 + py * 10); ctx.lineTo(tx + c * 4, ty + s * 4); ctx.fill();
-    ctx.fillStyle = shadeCol(w.blade); ctx.beginPath(); ctx.moveTo(tx - c * 3, ty - s * 3); ctx.lineTo(tx - c * 4 - px * 5, ty - s * 4 - py * 5); ctx.lineTo(tx + c * 3 - px * 5, ty + s * 3 - py * 5); ctx.lineTo(tx + c * 3, ty + s * 3); ctx.fill();
+    // a bearded axe: haft through the eye, a narrow neck flaring into a curved bit (edge side), a short poll behind
+    ctx.strokeStyle = w.guard; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - c * 5, hy - s * 5); ctx.lineTo(hx + c * (len + 3), hy + s * (len + 3)); ctx.stroke();
+    const px = -s * EDGE, py = c * EDGE, T = [hx + c * (len - 3), hy + s * (len - 3)];
+    const P = (a, b) => [T[0] + c * a + px * b, T[1] + s * a + py * b];                 // a: along the haft, b: out to the edge side
+    const blade = live ? '#fff4e0' : w.blade;
+    ctx.fillStyle = shadeCol(w.blade);                                                    // eye + poll
+    ctx.beginPath(); [P(3.5, -1.5), P(3, -4.5), P(-2.5, -4.5), P(-3, -1.5)].forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = blade; ctx.beginPath();
+    let q = P(3, 1.5); ctx.moveTo(q[0], q[1]); q = P(7, 6.5); ctx.lineTo(q[0], q[1]);            // neck → upper horn
+    const cp = P(1, 13.5), lo = P(-10, 7.5); ctx.quadraticCurveTo(cp[0], cp[1], lo[0], lo[1]);   // the curved cutting edge → beard
+    q = P(-3, 1.5); ctx.quadraticCurveTo(...P(-5, 3), q[0], q[1]); ctx.closePath(); ctx.fill();   // beard sweeps back to the neck
+    ctx.strokeStyle = live ? '#ffffff' : 'rgba(255,255,255,.55)'; ctx.lineWidth = .9;          // bright edge
+    q = P(7, 6.5); ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.quadraticCurveTo(cp[0], cp[1], lo[0], lo[1]); ctx.stroke();
   },
   gauntlets(ctx, w, c, s, hx, hy, len, live) { fist(ctx, w, hx + c * 1.5, hy + s * 1.5, live); },
   whip(ctx, w, c, s, hx, hy, len, live) {
