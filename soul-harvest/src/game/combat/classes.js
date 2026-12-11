@@ -313,13 +313,14 @@ export function learn(id) {
 // ascended classes: reach level 50 with no class (an ascended player may switch between the three ascended ones)
 export function ascendWhy(cid, current = prog && prog.cls) {
   const c = CLASSES[cid]; if (!c || !c.ascended) return '';
-  if (current && !CLASSES[current].ascended) return 'Only for those who reached level 50 without a class';
+  if ((current && !CLASSES[current].ascended) || (prog && prog.flags && prog.flags.hadClass)) return 'Only for those who reached level 50 without a class';
   if (player.level < ASCEND_LEVEL) return `Reach level ${ASCEND_LEVEL} without choosing a class`;
   return '';
 }
 export function chooseClass(cid) {
   if (!CLASSES[cid] || !prog || ascendWhy(cid)) return false;
   prog.cls = cid; prog.tree = {}; prog.sp = player.level * SP_PER_LEVEL;   // 1 point per level, including level 1
+  if (!CLASSES[cid].ascended && prog.flags) prog.flags.hadClass = true;   // a regular class closes the ascended path for good
   return true;
 }
 export function spentPts() { return Object.values((prog && prog.tree) || {}).reduce((a, b) => a + b, 0); }

@@ -381,8 +381,9 @@ function ClassTab({ w, onSkills }) {
             </div>
           ))}
         </div>
+        {t.canAscend && (<>
         <h3 className="asc-title">✦ Ascended classes</h3>
-        <p className="arm-help">{t.level >= t.ascendLevel ? 'You reached level ' + t.ascendLevel + ' without a class — the ascended classes answer you. Far stronger than any other.' : `Stay without a class until level ${t.ascendLevel} (you are level ${t.level}) and one of these far stronger classes becomes yours. Choosing a class above closes this path.`}</p>
+        <p className="arm-help">{`You reached level ${t.ascendLevel} without a class — the ascended classes answer you. Far stronger than any other. Choosing a regular class above closes this path for good.`}</p>
         <div className="class-pick">
           {t.classes.filter(c => c.ascended).map(c => (
             <div key={c.id} className={'class-card asc' + (c.locked ? ' locked' : '')} style={{ borderColor: c.col }}>
@@ -396,6 +397,7 @@ function ClassTab({ w, onSkills }) {
             </div>
           ))}
         </div>
+        </>)}
       </div>
     );
   }

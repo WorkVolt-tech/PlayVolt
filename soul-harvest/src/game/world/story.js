@@ -39,7 +39,7 @@ export const CHAPTERS = [
   { n: 8, title: 'The Harvest Ends', flag: 'devourer', goal: 'Defeat the Soul Devourer',
     lore: 'The Devourer unravels. Every soul it ever harvested rises free. The harvest is over.' },
 ];
-export const EPILOGUE = 'The harvest is over — but the dead still wander. Explore every secret, master every weapon, and those who walked to level 50 alone may yet ascend.';
+export const EPILOGUE = 'The harvest is over — but the dead still wander. Explore every secret and master every weapon.';
 
 // where each chapter's boss lives
 const BOSS_MAP = {}; for (const [id, m] of Object.entries(MAPS)) if (m.boss && m.boss.flag) BOSS_MAP[m.boss.flag] = id;
