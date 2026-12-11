@@ -457,6 +457,28 @@ function tuckedElbow(sh, hand, near, headY) {
   };
   return cost(a)<=cost(b)?a:b;
 }
+// Ranged sprite anchors: all coordinates refer to the existing illustrated
+// weapon, never to its projectile or attack calculation. The free arm stays
+// free for one-handed weapons and the resting bow.
+function rangedGripPose(type, hx, hy, ang, pull, attacking) {
+  const c = Math.cos(ang), sn = Math.sin(ang);
+  const at = (a,b=0) => [hx+c*a-sn*b,hy+sn*a+c*b];
+  switch(type) {
+    case 'bow':
+      return attacking && pull > 0 ? { near: at(0), far: at(-2-pull*11) } : null;
+    case 'crossbow':
+      return { near: at(0,1), far: at(8,1) };
+    case 'glock':
+      return attacking ? { near: at(0,2), far: at(2,4) } : null;
+    case 'machinegun':
+      return { near: at(0,3), far: at(11,1.8) };
+    case 'rifle':
+      return { near: at(0,3), far: at(12,1.4) };
+    case 'bazooka':
+      return { near: at(1,5), far: at(10,3.4) };
+    default: return null;
+  }
+}
 function nearGripArm(ctx, sh, hand, sleeve, glove, headY) {
   const elbow=tuckedElbow(sh,hand,true,headY);
   const cy=-14+(-20.6+headY+14)*HEAD_S;
@@ -650,7 +672,10 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const twoHand = TWO_HAND[w.type] !== undefined && !casting && !p.hang && !p.cling;
   const nearSh = [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5];
   const farSh = [FAR_SHOULDER.x, FAR_SHOULDER.y];
-  const grip = twoHand ? twoHandPose(w.type, hx, hy, ang, len, nearSh, farSh, headY, carry) : null;
+  const pull = p.atk && p.atk.def.shot ? (p.atk.t < p.atk.def.a0 ? Math.min(1, p.atk.t / p.atk.def.a0) : 0) : 0;
+  const grip = twoHand ? twoHandPose(w.type, hx, hy, ang, len, nearSh, farSh, headY, carry)
+    : !casting && !p.hang && !p.cling && !p.dashing && !p.plunging
+      ? rangedGripPose(w.type, hx, hy, ang, pull, !!p.atk) : null;
 
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
@@ -738,7 +763,6 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   //   greatsword: on the shoulder · scythe: diagonal, blade up and forward · axe: low across the body, head down
   CARRY = carry ? [hx, hy] : null;
   const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
-  const pull = p.atk && p.atk.def.shot ? (p.atk.t < p.atk.def.a0 ? Math.min(1, p.atk.t / p.atk.def.a0) : 0) : 0;
   EDGE = p.atk && p.atk.def.to !== p.atk.def.from ? Math.sign(p.atk.def.to - p.atk.def.from) : 1;
   if (boxGuard) {                                                            // lead fist up at the chin, elbow tucked
     CARRY = null;
