@@ -233,7 +233,7 @@ export const MAPS = {
     spawns: [{ t: 'bat', x: 700, y: 280 }, { t: 'bat', x: 1300, y: 380 }, { t: 'ghost', x: 1100, y: 340 }, { t: 'skeleton', x: 1300, y: 860 },
       { t: 'skeleton', x: 600, y: 860 }, { t: 'gargoyle', x: 1500, y: 360 }],
     boss: { t: 'hollowstag', x: 2150, y: 560, hp: 650, name: 'THE HOLLOW STAG', flag: 'hollow_stag', drop: ['head', 'stag_crown'], mini: true },
-    chests: [{ id: 'hollow_nook', x: 945, y: 560, gold: 240 }, { id: 'floor_cache', x: 2000, y: 860, gold: 90 }],
+    chests: [{ id: 'hollow_nook', x: 945, y: 560, gold: 240 }, { id: 'floor_cache', x: 2330, y: 560, gold: 90 }],
   },
 
   // ── Catacombs: down from the Old Bridge ravine
