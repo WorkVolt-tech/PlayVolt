@@ -7,6 +7,7 @@ import Armory from './ui/Armory.jsx';
 import Controller from './ui/Controller.jsx';
 import SkillPicker from './ui/SkillPicker.jsx';
 import WorldPanel from './ui/WorldPanel.jsx';
+import VersionAlert from './ui/VersionAlert.jsx';
 import './style.css';
 
 // Souls panel: collapsed by default (it covers the game); the choice is remembered.
@@ -98,6 +99,7 @@ function App() {
       {picker !== null && host.current && <SkillPicker host={host.current} slot={picker} onClose={() => setPicker(null)} />}
       {panel && host.current && <WorldPanel world={host.current.world()} panel={panel} onClose={() => setPanel(null)} />}
       {armory && <Armory startTab={typeof armory === 'string' ? armory : undefined} loadout={loadout} onChange={change} binds={binds} onBinds={changeBinds} host={host.current} onClose={() => setArmory(false)} />}
+      <VersionAlert onBeforeReload={() => { const w = host.current && host.current.world && host.current.world(); if (w && w.save) w.save(); }} />
     </div>
   );
 }

@@ -500,3 +500,13 @@
 .icard { position: relative; }
 .icard-art { float: left; width: 72px; height: 72px; border-radius: 8px; margin: 0 10px 6px 0; }
 .icard.compact .icard-art { width: 48px; height: 48px; }
+
+/* update notice (same look as the other PlayVolt games, in Soul Harvest's colours) */
+.version-alert { position: fixed; top: max(10px, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 100000; width: min(640px, calc(100vw - 20px)); display: flex; align-items: center; gap: 12px; padding: 11px 13px; border: 1px solid #c8a060; border-radius: 12px; background: radial-gradient(circle at 0 0, rgba(255,90,90,.18), transparent 45%), rgba(22,8,18,.97); color: #f0e4d8; box-shadow: 0 12px 34px rgba(0,0,0,.6); font-family: inherit; }
+.version-alert__copy { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.version-alert__copy strong { color: #f0d8a0; font-family: 'Cinzel', serif; font-size: 15px; letter-spacing: .05em; }
+.version-alert__copy span { color: #d8c8c0; font-size: 12px; line-height: 1.4; }
+.version-alert__btns { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
+.version-alert__go { min-height: 38px; padding: 0 14px; border: 1px solid #f0d8a0; border-radius: 8px; background: linear-gradient(110deg, #c8303a, #8a1a2a); color: #fff4e0; font-weight: 700; font-size: 12px; letter-spacing: .05em; cursor: pointer; }
+.version-alert__later { border: none; background: none; color: #a89888; font-size: 11px; cursor: pointer; text-decoration: underline; }
+@media (max-width: 480px) { .version-alert { flex-direction: column; align-items: stretch; } .version-alert__btns { flex-direction: row; justify-content: flex-end; align-items: center; } }
