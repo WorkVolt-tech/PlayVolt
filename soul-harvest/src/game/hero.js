@@ -531,7 +531,7 @@ const HOLD = { greatsword: { hand: [7.2, -8.6], ang: -2.3, g2: -5 }, scythe: { h
 // transforms, not the attack angles, collision reach or weapon geometry.
 // Coordinate units match the existing hero rig (+x forward, +y downward).
 const READY_HOLD = {
-  sword:   { hand:[8,-3.8], ang:.42, runAng:.58 },
+  sword:   { hand:[6,-1.2], ang:-.82, runAng:-.60 }, // fist near hip, blade up and forward
   daggers: { hand:[9,-6.8], ang:-.38, runAng:-.25, offHand:[6.2,-2.8], offAng:.16 },
   whip:    { hand:[7,-.8], ang:1.42, runAng:1.60 },
   staff:   { hand:[8,-5.2], ang:-1.12, runAng:-1.18 },
@@ -824,7 +824,11 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     FLAT = sp ? .14 : 1;
     ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull); ctx.restore(); CARRY = null; FLAT = 1;
     if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
-    else armTo(ctx, nearSh, [hx, hy], W ? sleeve : shade(sleeve, 1.25), glove, 3.8);   // a shade lighter than the chest so the arm reads against it
+    else if (ready && w.type === 'sword') {
+      // Keep the sword arm bent at the side rather than thrust out like a
+      // fencing stance. The fist stays centered on the existing hilt.
+      armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,tuckedElbow(nearSh,[hx,hy],true,headY));
+    } else armTo(ctx, nearSh, [hx, hy], W ? sleeve : shade(sleeve, 1.25), glove, 3.8);
   }
   if (!casting && offFront) farArm(true);
   if (!W && w.type === 'gauntlets') pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
