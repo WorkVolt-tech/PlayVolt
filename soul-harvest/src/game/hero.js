@@ -516,6 +516,27 @@ function gesture(ctx, h, pose, col) {
 
 // p: hero state (dir, squash, flip, lean, vx, vy, onGround, dashing, plunging, atk, runPhase, animT, wraith, swordAngle())
 // kit: resolved loadout { look, gear }
+// A horizontal spin seen slightly from the side: a flat ring around the body at blade height. The blade's path so
+// far is a bright sweep with a fading tail; the half of the ring behind the body is drawn first, the near half after.
+function spinRing(ctx, sx, y, w, k, atk, front, dir) {
+  // the blade points 'forward' while the body turns: on screen it sits at x = cos(2πk), so the ring angle is 2πk
+  const live = atk.t >= atk.def.a0 * .7, rx = 50, ry = 9, cy = y - 7, head = k * Math.PI * 2, tail = Math.min(Math.PI * 1.6, k * Math.PI * 2 + .4);
+  if (!live) return;
+  const col0 = (w.trail && w.trail[0]) || '#cfe8ff', col1 = (w.trail && w.trail[1]) || '#ffffff';
+  ctx.save(); ctx.translate(sx, 0); ctx.scale(dir, 1); ctx.translate(-sx, 0); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  const N = 26;
+  for (let i = 0; i < N; i++) {                                   // the swept band, brightest at the blade
+    const a0 = head - tail * (i + 1) / N, a1 = head - tail * i / N, mid = (a0 + a1) / 2;
+    if ((Math.sin(mid) > 0) !== front) continue;                  // sin > 0: the half nearer the viewer
+    const f = 1 - i / N;
+    ctx.globalAlpha = .65 * f * (front ? 1 : .55); ctx.strokeStyle = i < 3 ? col1 : col0; ctx.lineWidth = 2 + 5 * f;
+    ctx.beginPath(); ctx.ellipse(sx, cy, rx, ry, 0, a0, a1); ctx.stroke();
+  }
+  ctx.globalAlpha = front ? .18 : .1; ctx.strokeStyle = col0; ctx.lineWidth = 1;   // the full circle the blade will cover, faint
+  ctx.beginPath(); ctx.ellipse(sx, cy, rx, ry, 0, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
 export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const { look, gear } = kit, W = p.wraith;
   FEMALE = look.body === 'female';
@@ -527,6 +548,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   // a full-circle sweep (scythe finisher / air spin): the whole body turns around once with the blade held out
   const sp = p.atk && w.type === 'scythe' && p.atk.def.to - p.atk.def.from > 5.5 ? p.atk : null;
   const spinK = sp ? Math.min(1, Math.max(0, (sp.t - sp.def.a0 * .7) / (sp.def.a1 - sp.def.a0 * .7))) : 0;
+  if (sp) spinRing(ctx, sx, y, w, spinK, sp, false, p.dir);              // back half of the ring, behind the body
   ctx.translate(sx, y); ctx.scale(p.dir * (sp ? Math.cos(spinK * Math.PI * 2) || .01 : 1), 1);
   const sq = p.squash; ctx.translate(0, 19); ctx.scale(1 + sq * .22, 1 - sq * .22); ctx.translate(0, -19);
   if (p.flip > 0) ctx.rotate((1 - p.flip) * Math.PI * 2);
@@ -623,7 +645,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     })();
   }
 
-  if (!(p.atk && p.atk.def.off)) slashTrail(ctx, p, w, ang, len, SHOULDER, reachAt(ang), ext);
+  if (!(p.atk && p.atk.def.off) && !sp) slashTrail(ctx, p, w, ang, len, SHOULDER, reachAt(ang), ext);   // a spin draws its own ring
   if (offAng !== null) slashTrail(ctx, p, w, offAng, OFF_DAGGER, FAR_SHOULDER, reachAt(offAng, HIT_FAR_ARM), offExt);
   if (p.plunging) {
     ctx.save(); ctx.strokeStyle = 'rgba(255,200,100,.6)'; ctx.lineWidth = 2;
@@ -669,6 +691,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY); hairOverHood(ctx, look); });
   ctx.restore();
   ctx.restore();
+  if (sp) spinRing(ctx, sx, y, w, spinK, sp, true, p.dir);               // front half of the ring, over the body
 }
 
 // the new melee weapons, drawn along the swing angle from the hand
