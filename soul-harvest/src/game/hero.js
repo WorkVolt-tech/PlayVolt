@@ -318,8 +318,14 @@ function armTo(ctx, sh, hand, sleeve, glove, w, long = false) {
   const elbow = [sh[0] + dx / 2 - dy / n * h, sh[1] + dy / 2 + dx / n * h];
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = sleeve; ctx.lineWidth = w;
   ctx.beginPath(); ctx.moveTo(sh[0], sh[1]); ctx.lineTo(elbow[0], elbow[1]); ctx.lineTo(hand[0], hand[1]); ctx.stroke();
-  ctx.fillStyle = glove; ctx.beginPath(); ctx.arc(hand[0], hand[1], 2.3, 0, Math.PI * 2); ctx.fill();
+  if (HAND_BIG) {                                                  // gauntlets: a wide metal cuff on the forearm and a bigger fist
+    const ex = elbow[0] - hand[0], ey = elbow[1] - hand[1], el = Math.hypot(ex, ey) || 1;
+    ctx.strokeStyle = glove; ctx.lineWidth = w + 2.2; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(hand[0] + ex / el * 1.5, hand[1] + ey / el * 1.5); ctx.lineTo(hand[0] + ex / el * 5.5, hand[1] + ey / el * 5.5); ctx.stroke(); ctx.lineCap = 'round';
+  }
+  ctx.fillStyle = glove; ctx.beginPath(); ctx.arc(hand[0], hand[1], HAND_BIG ? 3.3 : 2.3, 0, Math.PI * 2); ctx.fill();
 }
+let HAND_BIG = false;   // set per hero draw: plate gauntlets on (hands slot) or a gauntlet weapon
 
 let EDGE = 1;   // which side the axe bit / scythe blade faces: the way the current swing turns, so the edge strikes first
 function weapon(ctx, w, ang, len, live, heavy, pull = 0) {
@@ -475,6 +481,7 @@ function gesture(ctx, h, pose, col) {
 export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const { look, gear } = kit, W = p.wraith;
   FEMALE = look.body === 'female';
+  HAND_BIG = /gauntlet/.test((gear.hands && gear.hands.id) || '') || (gear.weapon && gear.weapon.type === 'gauntlets');
   const w = gear.weapon, chest = gear.chest, cloak = gear.cloak, head = gear.head;
   ctx.save();
   ctx.globalAlpha = W ? (.5 + Math.sin(p.animT * .4) * .3) : 1;

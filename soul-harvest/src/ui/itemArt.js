@@ -112,7 +112,9 @@ const WEAPON = {
     g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = .8; g.beginPath(); g.moveTo(-5, 2.5); g.lineTo(4, 2.5); g.stroke();
     if (l.rar[2] >= 2) { g.fillStyle = l.el ? l.el[1] : l.rar[1]; g.globalAlpha = .8; for (let i = 0; i < 3; i++) g.fillRect(-6 + i * 5, 8 + i * .5, 2, 2); g.globalAlpha = 1; }   // runes on the cheek
     g.restore(); gem(g, -40, 0, 2.4, l.id.gem); },
-  gauntlets(g, l) { g.translate(50, 54); g.fillStyle = metal(g, -20, -20, 20, 20, l.blade); g.beginPath(); g.roundRect(-18, -10, 30, 26, 6); g.fill(); for (let i = 0; i < 4; i++) { g.fillStyle = metal(g, 0, -22, 0, -8, l.blade); g.beginPath(); g.roundRect(-17 + i * 7.5, -24, 6.5, 16, 3); g.fill(); } g.fillStyle = metal(g, 0, 0, 0, 12, l.guard); g.fillRect(-20, 14, 34, 10); gem(g, -3, 3, 3.5, l.el ? l.el[0] : l.rar[1]); },
+  gauntlets(g, l) { HANDS.gauntlets(g, l, l.blade, l.guard);                                                     // fist weapon: plate gauntlet with knuckle spikes
+    g.strokeStyle = '#1a1418'; g.lineWidth = 1.2;
+    for (let i = 0; i < 4; i++) { const x = -15 + i * 9.2; g.fillStyle = metal(g, x - 4, 0, x + 4, 0, '#e8e8f0'); g.beginPath(); g.moveTo(x - 4.5, -6); g.lineTo(x - 7, -20); g.lineTo(x + 3, -6); g.closePath(); g.fill(); g.stroke(); } },
   whip(g, l) { g.translate(26, 74); g.rotate(-.5); g.fillStyle = '#3a2416'; g.fillRect(-4, -3, 18, 6); gem(g, -5, 0, 3, l.el ? l.el[0] : l.rar[1]); g.strokeStyle = l.blade; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(14, 0); g.bezierCurveTo(50, -40, 70, 20, 40, 10); g.bezierCurveTo(20, 4, 30, -30, 62, -44); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1; g.stroke(); },
   bow(g, l) { diag(g); g.strokeStyle = metal(g, -40, 0, 40, 0, l.guard === '#7a5a22' ? '#8a5a2a' : l.guard); g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(-36, -4); g.quadraticCurveTo(0, 34, 36, -4); g.stroke(); g.strokeStyle = '#e8e0d0'; g.lineWidth = .8; g.beginPath(); g.moveTo(-36, -4); g.lineTo(36, -4); g.stroke(); shaft(g, -30, 34, .9, '#c8a878'); g.fillStyle = l.blade; g.beginPath(); g.moveTo(40, 0); g.lineTo(34, -3); g.lineTo(34, 3); g.fill(); gem(g, 0, 15, 2.6, l.el ? l.el[0] : l.rar[1]); },
   crossbow(g, l) { diag(g); shaft(g, -34, 28, 3.4, '#6a4a2a'); g.strokeStyle = metal(g, 0, -26, 0, 26, l.blade); g.lineWidth = 3.4; g.beginPath(); g.moveTo(20, -26); g.quadraticCurveTo(30, 0, 20, 26); g.stroke(); g.strokeStyle = '#e8e0d0'; g.lineWidth = .8; g.beginPath(); g.moveTo(20, -26); g.lineTo(6, 0); g.lineTo(20, 26); g.stroke(); shaft(g, 6, 38, 1, '#c8a878'); gem(g, -10, 0, 2.6, l.el ? l.el[0] : l.rar[1]); },
@@ -133,6 +135,32 @@ function gun(g, l, len, h, grip, kind) {
   gem(g, len * .55, h * .1, 2.4, l.el ? l.el[0] : l.rar[1]);
 }
 
+// hands: wraps (cloth bands), gloves (slim leather) and gauntlets (heavy plate: flared cuff, knuckle plates)
+export const handKind = id => (/gauntlet/.test(id) ? 'gauntlets' : /wrap/.test(id) ? 'wraps' : 'gloves');
+const HANDS = {
+  wraps(g, l, c) { g.translate(50, 54); g.rotate(-.12);
+    g.fillStyle = metal(g, -14, -24, 14, 24, c); g.beginPath(); g.roundRect(-13, -20, 24, 40, 8); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1.4; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(-13, -14 + i * 6.5); g.lineTo(11, -18 + i * 6.5); g.stroke(); }
+    g.strokeStyle = c; g.lineWidth = 2.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(-10, 20); g.quadraticCurveTo(-18, 28, -12, 34); g.stroke(); },   // a loose tail
+  gloves(g, l, c, trim) { g.translate(50, 56);
+    g.fillStyle = metal(g, -14, -10, 14, 16, c); g.beginPath(); g.roundRect(-12, -6, 22, 22, 6); g.fill();        // palm
+    for (let i = 0; i < 4; i++) { g.fillStyle = metal(g, 0, -26, 0, -4, c); g.beginPath(); g.roundRect(-11.5 + i * 5.4, -25 + Math.abs(i - 1.5) * 2, 4.6, 21, 2.3); g.fill(); }   // slim fingers
+    g.fillStyle = metal(g, 0, 0, 0, 12, c); g.beginPath(); g.ellipse(13, 2, 4.5, 8, -.6, 0, Math.PI * 2); g.fill();   // thumb
+    g.fillStyle = trim; g.fillRect(-13, 14, 24, 7); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1; g.strokeRect(-13, 14, 24, 7);   // short cuff
+    gem(g, -1, 6, 2.4, l.el ? l.el[0] : l.rar[1]); },
+  gauntlets(g, l, c, trim) { g.translate(50, 52);
+    g.fillStyle = metal(g, -24, 10, 24, 34, trim); g.beginPath(); g.moveTo(-15, 12); g.lineTo(15, 12); g.lineTo(24, 36); g.lineTo(-24, 36); g.closePath(); g.fill();   // wide flared cuff
+    g.fillStyle = metal(g, -22, -12, 22, 16, c); g.beginPath(); g.roundRect(-20, -12, 38, 28, 7); g.fill();       // broad back plate
+    g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-20, 2); g.lineTo(18, 2); g.stroke();
+    for (let i = 0; i < 4; i++) {                                                                                       // thick segmented fingers
+      for (let k = 0; k < 2; k++) { g.fillStyle = metal(g, 0, -34, 0, -12, c); g.beginPath(); g.roundRect(-19 + i * 9.2, -24 - k * 10, 8.4, 11, 2.5); g.fill(); g.strokeStyle = 'rgba(0,0,0,.35)'; g.strokeRect(-19 + i * 9.2, -24 - k * 10, 8.4, 11); }
+      g.fillStyle = '#e8e8f0'; g.globalAlpha = .55; g.fillRect(-18 + i * 9.2, -14, 6.4, 2); g.globalAlpha = 1;      // knuckle shine
+    }
+    g.fillStyle = metal(g, 0, 0, 0, 14, c); g.beginPath(); g.ellipse(21, 0, 6, 11, -.5, 0, Math.PI * 2); g.fill();   // armoured thumb
+    for (let i = 0; i < 3; i++) { g.fillStyle = '#d8d8e0'; g.beginPath(); g.arc(-12 + i * 12, 26, 1.6, 0, Math.PI * 2); g.fill(); }   // rivets
+    gem(g, -1, -2, 3.6, l.el ? l.el[0] : l.rar[1]); },
+};
+
 const ARMOR = {
   head(g, l, b) { g.translate(50, 54); const c = hex(b.color || l.blade);
     if (b.kind === 'hood') { g.fillStyle = metal(g, -24, -30, 24, 30, c); g.beginPath(); g.moveTo(-24, 26); g.quadraticCurveTo(-28, -18, 0, -30); g.quadraticCurveTo(28, -18, 24, 26); g.quadraticCurveTo(0, 14, -24, 26); g.fill(); g.fillStyle = '#05030a'; g.beginPath(); g.ellipse(0, 4, 13, 16, 0, 0, Math.PI * 2); g.fill(); }
@@ -144,7 +172,7 @@ const ARMOR = {
   cloak(g, l, b) { g.translate(50, 50); const c = hex(b.color || l.blade); g.fillStyle = metal(g, -30, -30, 30, 30, c);
     g.beginPath(); g.moveTo(-12, -30); g.lineTo(12, -30); g.quadraticCurveTo(30, 0, 30, 34); g.lineTo(18, 28); g.lineTo(8, 36); g.lineTo(-2, 28); g.lineTo(-12, 36); g.lineTo(-22, 28); g.lineTo(-30, 34); g.quadraticCurveTo(-30, 0, -12, -30); g.fill();
     g.fillStyle = hex(b.trim || '#c8a040'); g.beginPath(); g.arc(0, -28, 4, 0, Math.PI * 2); g.fill(); },
-  hands(g, l, b) { WEAPON.gauntlets(g, { ...l, blade: hex(b.color || l.blade), guard: hex(b.trim || '#5a3a22') }); },
+  hands(g, l, b) { HANDS[handKind(b.id || l.base || '')](g, l, hex(b.color || l.blade), hex(b.trim || '#5a3a22')); },
   feet(g, l, b) { g.translate(50, 54); const c = hex(b.color || l.blade); g.fillStyle = metal(g, -20, -30, 20, 30, c);
     g.beginPath(); g.moveTo(-10, -30); g.lineTo(8, -30); g.lineTo(8, 12); g.lineTo(26, 18); g.quadraticCurveTo(28, 28, 20, 28); g.lineTo(-12, 28); g.closePath(); g.fill();
     g.fillStyle = '#1a0e08'; g.fillRect(-12, 24, 40, 5); trimLine(g, l, b, -10, 8, -24); },
