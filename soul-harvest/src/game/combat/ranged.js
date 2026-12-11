@@ -8,7 +8,7 @@ import { addPart, floatTxt, worldToScreen } from '../core/util.js';
 import { glow } from '../entities/enemy.js';
 import { knock, player } from '../entities/player.js';
 import { game } from '../game.js';
-import { ARM, LIFT, SHOULDER } from '../hero.js';
+import { LIFT, SHOULDER, reachAt } from '../hero.js';
 import { onWeaponHit } from '../loot/effects.js';
 import { AMMO, FAMILY } from '../loot/items.js';
 import { shotPayload, soulShot } from '../loot/soulweapon.js';
@@ -142,7 +142,7 @@ export function pushShot(x, y, vx, vy, sh, dmg, extra = {}) {
     hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir: Math.sign(vx) || player.dir, trail: [], ...extra });
 }
 export function fireShots(p, d) {
-  const sh = d.shot, dir = p.dir, upY = (p.crouchAmt || 0) * 11.5 - LIFT, reach = ARM + d.blade * (sh.muzzle || (sh.kind === 'orb' ? 1 : .6));
+  const sh = d.shot, dir = p.dir, upY = (p.crouchAmt || 0) * 11.5 - LIFT, reach0 = d.blade * (sh.muzzle || (sh.kind === 'orb' ? 1 : .6));
   syncAmmo();
   const mk = d.mark || shotMarks(d);                       // weapon mastery: special rounds, crits, Lead Storm
   if (ammo.type && !d.free && !mk.free) { if (ammo.left <= 0) return; ammo.left--; ammo.idleT = 0; if (ammo.left <= 0) startReload(); }
@@ -153,7 +153,7 @@ export function fireShots(p, d) {
   }
   const n = sh.n || 1, col = (S.kit.gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? S.kit.gear.weapon.glow : sh.col;
   for (let i = 0; i < n; i++) {
-    const aim = d.aim + (n > 1 ? (i - (n - 1) / 2) * sh.spread : 0) + (sh.jitter ? (Math.random() - .5) * 2 * sh.jitter : 0), c = Math.cos(aim), s = Math.sin(aim);
+    const aim = d.aim + (n > 1 ? (i - (n - 1) / 2) * sh.spread : 0) + (sh.jitter ? (Math.random() - .5) * 2 * sh.jitter : 0), c = Math.cos(aim), s = Math.sin(aim), reach = reachAt(aim) + reach0;   // muzzle sits where the drawn hand + weapon put it
     const x = p.x + dir * (SHOULDER.x + c * reach), y = p.y + upY + SHOULDER.y + s * reach;
     const soul = soulShot(d);
     const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
@@ -162,7 +162,7 @@ export function fireShots(p, d) {
     wshots.push({ ...sh, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1)), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
-  addPart(p.x + dir * (SHOULDER.x + reach), p.y + upY + SHOULDER.y, col, sh.kind === 'arrow' ? 3 : 6, 3);
+  addPart(p.x + dir * (SHOULDER.x + reachAt(d.aim) + reach0), p.y + upY + SHOULDER.y, col, sh.kind === 'arrow' ? 3 : 6, 3);
   if (sh.kind === 'bolt' || sh.kind === 'bullet') shake.t = Math.max(shake.t, sh.kind === 'bullet' ? 1 : 3);
   if (sh.kind === 'rocket') { shake.t = Math.max(shake.t, 7); addPart(p.x - dir * 14, p.y - 14, '#9a9a9a', 10, 4); }
   p.flashT = sh.kind === 'bullet' || sh.kind === 'rocket' ? 60 : 0;

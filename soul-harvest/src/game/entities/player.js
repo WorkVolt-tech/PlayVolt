@@ -13,7 +13,7 @@ import { GROUND, MAP_H, S, WORLD_W, ctx, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, updateCam, worldToScreen } from '../core/util.js';
 import { game } from '../game.js';
 import { restAngle } from '../gear.js';
-import { ARM, FAR_ARM, FAR_SHOULDER, LIFT, OFF_DAGGER, SHOULDER, drawHero } from '../hero.js';
+import { FAR_SHOULDER, HIT_ARM, HIT_FAR_ARM, LIFT, OFF_DAGGER, SHOULDER, drawHero } from '../hero.js';
 import { dashCDMult, gearAttackSpeed, guardHit, onDodge, soulPhase } from '../loot/effects.js';
 import { onFinisher } from '../loot/soulweapon.js';
 import { levelUpBanner, showMsg, updateHP, updateMP, updatePotions, updateSkillCD, updateXP } from '../ui/hud.js';
@@ -446,12 +446,12 @@ export const player = {
     if (!d.off) {
       const t = w.type, len = d.blade * (t === 'spear' && d.id !== 'tech' ? reachBonus() : 1);
       const r0 = t === 'scythe' ? len * .55 : t === 'spear' ? len * .45 : t === 'axe' ? len * .5 : t === 'whip' ? len * .3 : t === 'gauntlets' ? 0 : 3;
-      const shape = { dir, arm: ARM, r0, r1: len + (t === 'axe' ? 5 : 2), hook: t === 'scythe' ? 24 : t === 'axe' ? 10 : 0 };
+      const shape = { dir, arm: HIT_ARM, r0, r1: len + (t === 'axe' ? 5 : 2), hook: t === 'scythe' ? 24 : t === 'axe' ? 10 : 0 };
       const at = t => ({ x: this.x + dir * SHOULDER.x, y: this.y + upY + SHOULDER.y, a: this.moveAngle(d, t), ext: this.moveExt(d, t) });
       out.push({ key: 'main', shape, at, pose: at(Math.min(a.t, d.a1)) });
     }
     if (d.off || d.both) {
-      const shape = { dir, arm: FAR_ARM, r0: 2, r1: OFF_DAGGER + 1, hook: 0 };
+      const shape = { dir, arm: HIT_FAR_ARM, r0: 2, r1: OFF_DAGGER + 1, hook: 0 };
       const at = t => ({ x: this.x + dir * FAR_SHOULDER.x, y: this.y + upY + FAR_SHOULDER.y, a: this.moveAngle(d, t) + (d.both ? .35 : 0), ext: this.moveExt(d, t) });
       out.push({ key: 'off', shape, at, pose: at(Math.min(a.t, d.a1)) });
     }
