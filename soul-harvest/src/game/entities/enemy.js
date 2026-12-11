@@ -85,8 +85,22 @@ export class Enemy {
   patrol() {
     if (!this.patrolDir) this.patrolDir = Math.random() < .5 ? -1 : 1;
     const ahead = this.wx + this.patrolDir * (this.w / 2 + 6);
-    if (!groundAt(ahead, this.y + this.h / 2) || ahead < this.w || ahead > WORLD_W - this.w) this.patrolDir *= -1;
+    // turn at ledges, map edges, and walls: if a step barely moved us for a few frames, something is in the way
+    const blocked = this.patrolLastX !== undefined && Math.abs(this.wx - this.patrolLastX) < .05;
+    this.patrolStuck = blocked ? (this.patrolStuck || 0) + 1 : 0;
+    if (!groundAt(ahead, this.y + this.h / 2) || ahead < this.w || ahead > WORLD_W - this.w || this.patrolStuck > 6) { this.patrolDir *= -1; this.patrolStuck = 0; }
+    this.patrolLastX = this.wx;
     this.dir = this.patrolDir; this.vx = this.patrolDir * this.type.speed * .55;
+  }
+  // flyers drift around where they spawned, bobbing, turning at walls or after a stretch
+  idleDrift() {
+    if (this.homeX === undefined) { this.homeX = this.wx; this.homeY = this.y; this.patrolDir = Math.random() < .5 ? -1 : 1; }
+    const blocked = this.patrolLastX !== undefined && Math.abs(this.wx - this.patrolLastX) < .05;
+    this.patrolStuck = blocked ? (this.patrolStuck || 0) + 1 : 0;
+    if (Math.abs(this.wx - this.homeX) > 140 && Math.sign(this.wx - this.homeX) === this.patrolDir || this.patrolStuck > 6) { this.patrolDir *= -1; this.patrolStuck = 0; }
+    this.patrolLastX = this.wx;
+    this.dir = this.patrolDir; this.vx += this.patrolDir * this.type.speed * .06;
+    this.vy += (this.homeY + Math.sin(this.animT * .03) * 14 - this.y) * .01;
   }
   begin(atk) {
     const slow = this.phase2 ? .75 : 1;
@@ -129,6 +143,7 @@ export class Enemy {
         const sameLevel = Math.abs((player.y + player.h / 2) - (this.y + this.h / 2)) < 34;
         if (awake && (t.flying || t.ranged || this.isBoss || sameLevel)) t.ai(this, dt);
         else if (!t.flying && this.onGround) this.patrol();
+        else if (t.flying && !awake) this.idleDrift();
         else this.vx *= .8;
       }
       else this.runAttack(dt);
