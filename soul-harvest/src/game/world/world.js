@@ -1,6 +1,7 @@
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
 import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
 import { ART_MODE, ASCEND_LEVEL, CLASSES, NODE, SP_PER_LEVEL, applyTree, ascendWhy, bindTree, branchPts, canLearn, chooseClass, classFit, classSkillScale, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
+import { DEFENSES, DEFENSE_IDS } from '../combat/defense.js';
 import { MASTERY, applyMastery, bindMastery, gainMastery, levelOf, resetMasteryFx, unlocks } from '../combat/mastery.js';
 import { wshots } from '../combat/ranged.js';
 import { POTION_MAX, addFx, rankOf } from '../combat/skills.js';
@@ -42,7 +43,7 @@ export const world = {
 // ── progress ──────────────────────────────────────
 function newProgress(equipped) {
   return { gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
-    track: null, flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, psouls: [null, null, null], mastery: {}, ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
+    track: null, defenses: ['dash'], defense: 'dash', flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, psouls: [null, null, null], mastery: {}, ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
 }
 // items owned → item instances (new game / saves from before loot): starter & shop gear is common, found gear rare
 const INV_CAP = 40;
@@ -59,7 +60,7 @@ export function snapshot() {
   const p = world.prog;
   return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
-    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, track: p.track || null, guide: p.guide !== false, time: Date.now() };
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
 }
 export function save() { if (world.prog && !world.frozen) writeSave(snapshot()); }
 // the save as a file you can keep, edit and load back (Armory → Controls → Save file)
@@ -82,7 +83,7 @@ export function startWorld(equippedIds = []) {
   if (d) {
     world.prog = { gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
-      guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
+      defenses: d.defenses && d.defenses.length ? d.defenses : ['dash'], defense: d.defense || 'dash', guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
       attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
       cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {},
       ...(d.inv ? { inv: d.inv, eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
@@ -95,7 +96,12 @@ export function startWorld(equippedIds = []) {
     if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
   } else world.prog = newProgress(equippedIds);
   bindTree(world.prog); resetClassFx(); bindMastery(world.prog); resetMasteryFx(); bindForms(world.prog);
-  S.abilities = world.prog.abilities;
+  for (const m of Object.values(MAPS)) {                            // saves from before defenses: already-earned moves
+    if (m.boss && m.boss.defense && world.prog.flags[m.boss.flag] && !world.prog.defenses.includes(m.boss.defense)) world.prog.defenses.push(m.boss.defense);
+    for (const c of m.chests || []) if (c.defense && world.prog.chests.has(c.id) && !world.prog.defenses.includes(c.defense)) world.prog.defenses.push(c.defense);
+  }
+  S.abilities = world.prog.abilities; S.defense = world.prog.defenses.includes(world.prog.defense) ? world.prog.defense : 'dash';
+  setTimeout(defenseLabels, 0);
   for (const [r, t] of Object.entries(TRIALS)) if (world.prog.flags[t.boss]) world.prog.flags['trial_' + r] = true;   // saves from before trials: a slain boss counts
   S.onXP = () => checkTrials();
   S.onSoulRank = () => { if (world.prog.psouls.some(Boolean)) refreshStats(); };
@@ -224,6 +230,7 @@ function onEnemyDeath(e) {
   if (Math.random() < (e.isBoss ? 1 : e.elite ? .25 : .015) * L) soulOrbs.push({ wx: e.wx - 4, y: e.y - 20, vy: -3.5, life: 2400, pulse: 0, gem: rollGem(lv) });
   if (e.bossDef) {
     const firstKill = !world.prog.flags[e.bossDef.flag];
+    if (e.bossDef.defense) learnDefense(e.bossDef.defense);        // a defensive move (combat/defense.js)
     world.prog.flags[e.bossDef.flag] = true;
     const ch = firstKill && CHAPTERS.find(c => c.flag === e.bossDef.flag);
     if (ch && !e.bossDef.ending) { const next = chapterNow(world.prog.flags); world.chapterCard = { t: 0, title: `Chapter ${ch.n} complete — ${ch.title}`, lore: ch.lore, next: next ? `Next — Chapter ${next.n}: ${next.title}` : '' }; }
@@ -252,6 +259,25 @@ export const ABILITIES = {
   glide: { name: 'Soul Glide', how: 'hold Jump while falling to float across wide gaps' },
   ledge: { name: 'Ledge Grab', how: 'jump at an edge and hold toward it to hang, then Up or Jump to climb' },
 };
+// ── defense moves: one on the defense button at a time (Armory → Powers → Defense)
+function learnDefense(id) {
+  const p = world.prog; if (!DEFENSES[id] || p.defenses.includes(id)) return;
+  p.defenses.push(id);
+  const D = DEFENSES[id]; notif(`✦ Defense learned: ${D.icon} ${D.name} — equip it in the Armory (Powers → Defense)`);
+  flash('#c8e8ff', .35); markAP(); save();
+}
+export function defenseInfo() {
+  const p = world.prog;
+  return DEFENSE_IDS.map(id => ({ id, ...DEFENSES[id], owned: p.defenses.includes(id), equipped: S.defense === id }));
+}
+export function setDefense(id) {
+  const p = world.prog; if (!p.defenses.includes(id)) return false;
+  p.defense = id; S.defense = id; player.guarding = false; defenseLabels(); save(); return true;
+}
+function defenseLabels() {                                          // the touch button and the key hint name the equipped move
+  const n = DEFENSES[S.defense] ? DEFENSES[S.defense].name : 'Dash';
+  for (const elId of ['def-btn-label', 'def-key-label']) { const el = document.getElementById(elId); if (el) el.textContent = n; }
+}
 function learnAbility(id) {
   if (world.prog.abilities.has(id)) return;
   world.prog.abilities.add(id);
@@ -500,6 +526,7 @@ function openChest(c) {
   c.open = true; world.prog.chests.add(c.id);
   addPart(c.x, c.y - 10, '#ffd24a', 20, 4);
   if (c.gold) { addGold(c.gold); floatTxt(c.x, c.y - 40, '+' + c.gold + ' g', '#ffd24a'); }
+  if (c.defense) learnDefense(c.defense);
   if (c.gear) { if (c.gear[0] === 'ability') learnAbility(c.gear[1]); else unlockGear(c.gear[0], c.gear[1]); } else save();
 }
 

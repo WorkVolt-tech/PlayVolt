@@ -4,6 +4,7 @@ import { bbox, sweep } from '../combat/blade.js';
 import { dizzy } from '../combat/clash.js';
 import { cheatDeath, wardAbsorb } from '../combat/classes.js';
 import { creatureGuard } from '../combat/creatureSkills.js';
+import { blinkTarget, defenseNow, guardBlock } from '../combat/defense.js';
 import { chargeUpdate, fireRateBonus, reachBonus, unstoppable } from '../combat/mastery.js';
 import { autoFire, canFire, fireShots, reloadPose } from '../combat/ranged.js';
 import { formHaste } from '../combat/soulforms.js';
@@ -36,9 +37,14 @@ export const player = {
     if (this.dead) return;
     if (fromX !== undefined) d = Math.max(1, Math.round(d * S.foeDmg));   // enemies hit harder in higher-level regions
     if (this.dodgeT > 0) {                                   // dash = dodge: attacks during it (and just after) miss
-      if (!this.dodged) { this.dodged = true; floatTxt(this.x, this.y - 40, 'DODGE', '#9fd4ff'); addPart(this.x, this.y, '#9fd4ff', 6, 3); onDodge(); }
+      if (!this.dodged) {
+        this.dodged = true; onDodge(); addPart(this.x, this.y, '#9fd4ff', 6, 3);
+        if (this.stepT > 0) { this.dashCD = 0; this.mp = Math.min(this.maxMp, this.mp + 5); updateMP(); floatTxt(this.x, this.y - 40, 'PERFECT', '#bfffe0'); }   // sidestep
+        else floatTxt(this.x, this.y - 40, 'DODGE', '#9fd4ff');
+      }
       return;
     }
+    if (fromX !== undefined && this.guarding) { const g = guardBlock(this, d, fromX); if (g === 0) { updateMP(); return; } if (g > 0) { d = g; this.iframes = Math.max(this.iframes, 300); fromX = undefined; } }   // Guard
     if (this.wraith || this.iframes > 0) return;
     if (soulPhase()) { this.iframes = 500; return; }                        // Wraith-infused marble
     if (creatureGuard(fromX)) { this.iframes = 500; return; }                // Brass Bulwark blocks; Radiant Aegis smites
@@ -161,21 +167,47 @@ export const player = {
       else this.lastDownTap = this.clock;
     }
 
-    // dash — cancels any attack (Dead Cells style), one air dash per jump
-    if (dashTap && this.dashCD <= 0 && !this.plunging && (this.onGround || this.airDash)) {
-      if (!this.onGround) this.airDash = false;
+    // the defense button (combat/defense.js): Dash by default; Guard / Slide / Sidestep / Blink once found
+    const dmove = defenseNow(), cdOf = base => Math.max(base * .4, (base + S.kit.stats.dashCD) * dashCDMult());
+    this.guarding = dmove === 'guard' && ok && held.dash && !this.atk && !this.hang && !this.climb && !this.dead;
+    if (this.guarding && !this.wasGuarding) { this.guardStart = this.clock; addPart(this.x + this.dir * 14, this.y - 4, '#c8d8e8', 4, 2); }
+    this.wasGuarding = this.guarding;
+    if (this.stepT > 0) this.stepT -= dt;
+    if (dashTap && dmove !== 'guard' && this.dashCD <= 0 && !this.plunging && (this.onGround || this.airDash)) {
+      const grounded = this.onGround;
+      if (!grounded) this.airDash = false;
       if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1;
-      this.atk = null; this.atkBox = null;
-      this.dashing = true; this.dashDir = this.dir; this.dashT = 150; this.dashCD = Math.max(200, (600 + S.kit.stats.dashCD) * dashCDMult());
-      this.dodgeT = 300; this.dodged = false;               // whole dash + a short grace after it
-      addPart(this.x, this.y + 14, '#556688', 8, 3); flash('#001122', .12);
+      this.atk = null; this.atkBox = null; this.dodged = false; this.cling = 0;
+      if (dmove === 'sidestep') {                            // hop back, keep facing
+        this.vx = -this.dir * 5.2; this.vy = grounded ? -3.2 : Math.min(this.vy, -2); this.onGround = false; this.wallKick = 170;
+        this.stepT = 300; this.dodgeT = 300; this.dashCD = cdOf(380);
+        for (let i = 0; i < 3; i++) this.ghosts.push({ x: this.x + this.dir * i * 6, y: this.y, dir: this.dir, life: 10 - i * 2 });
+        addPart(this.x, this.y + 14, '#bfffe0', 6, 2);
+      } else if (dmove === 'blink') {                        // teleport ahead through enemies
+        const tx = blinkTarget(this, 130);
+        for (let i = 0; i < 5; i++) this.ghosts.push({ x: this.x + (tx - this.x) * i / 5, y: this.y, dir: this.dir, life: 14 - i });
+        addPart(this.x, this.y, '#d8b8ff', 12, 3); this.x = tx; addPart(this.x, this.y, '#d8b8ff', 14, 4);
+        this.vx = this.dir * 2; this.vy = Math.min(this.vy, 0); this.dodgeT = 260; this.dashCD = cdOf(950); flash('#1a0a2a', .14);
+      } else if (dmove === 'slide' && grounded) {           // long, low, untouchable
+        this.dashing = true; this.sliding = true; this.dashDir = this.dir; this.dashT = 280; this.dashCD = cdOf(700);
+        this.dodgeT = 300; this.squash = .4;
+        addPart(this.x, this.y + 16, '#8a7a6a', 10, 3);
+      } else {                                               // dash (and Slide in the air: a short air dash)
+        const short = dmove === 'slide';
+        this.dashing = true; this.sliding = false; this.dashDir = this.dir; this.dashT = short ? 110 : 150; this.dashCD = cdOf(short ? 700 : 600);
+        this.dodgeT = short ? 220 : 300;                     // whole dash + a short grace after it
+        addPart(this.x, this.y + 14, '#556688', 8, 3); flash('#001122', .12);
+      }
     }
 
     if (this.dashing) {
       this.dashT -= dt;
-      this.vx = this.dashDir * (6 + 7 * Math.max(0, this.dashT) / 150); this.vy = 0;
+      if (this.sliding) {                                   // slide: hugs the ground, eases out
+        this.vx = this.dashDir * (4.5 + 5 * Math.max(0, this.dashT) / 280); this.vy = Math.max(this.vy, 0); this.squash = Math.max(this.squash, .3);
+        if (this.animT % 3 === 0) addPart(this.x - this.dashDir * 8, this.y + 18, '#8a7a6a', 1, 1.5);
+      } else this.vx = this.dashDir * (6 + 7 * Math.max(0, this.dashT) / 150), this.vy = 0;
       if (this.animT % 2 === 0) this.ghosts.push({ x: this.x, y: this.y, dir: this.dir, life: 12 });
-      if (this.dashT <= 0) { this.dashing = false; this.vx = this.dashDir * 3.6; }
+      if (this.dashT <= 0) { this.dashing = false; this.sliding = false; this.vx = this.dashDir * 3.6; }
     } else if (this.plunging) {
       this.vx *= .8; this.vy = 14;
       this.atkBox = { wx: this.x, y: this.y + 14, w: 30, h: 36, dmg: Math.round(24 * S.kit.stats.dmgMult + S.kit.stats.dmg), kb: 5, stop: 40, shake: 4, plunge: true, hit: this.atk.hit };
@@ -186,11 +218,11 @@ export const player = {
       const atk = this.atk;
       const locked = atk && atk.t < atk.def.a1 && !S.ATK.trait.jumpCancel;   // can't cancel the swing itself (daggers can)
       const rooted = atk && this.onGround;
-      if (!atk) { if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1; }
+      if (!atk && !(this.stepT > 0)) { if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1; }   // a sidestep keeps you facing your foe
 
       // acceleration-based run with air control
       const maxSpd = 3.7 * (1 + S.kit.stats.speed + formHaste()) * (this.chillT > 0 ? .6 : 1) * (this.atk && S.ATK.trait.castSlow && this.atk.t < this.atk.def.a1 ? S.ATK.trait.castSlow : 1) * (this.mire > 0 && S.kit.ids.feet !== 'mire_treads' ? .55 : 1) * (this.gliding ? 1.25 : 1);   // bog water drags at you
-      const target = this.crouching ? 0 : (right ? maxSpd : 0) - (left ? maxSpd : 0);
+      const target = this.crouching || this.guarding ? 0 : (right ? maxSpd : 0) - (left ? maxSpd : 0);
       if (this.cling) { this.vx = this.cling * .6; this.dir = -this.cling; }   // sliding down a wall, facing out (Mega Man X style)
       else if (rooted) this.vx *= .8;
       else if (this.wallKick > 0) this.wallKick -= dt;          // just kicked off a wall: keep the push for a moment
@@ -439,6 +471,7 @@ export const player = {
     if (a && a.def.shot) return a.def.aim;                        // ranged: point the weapon where the shot goes
     if (a) return a.def.off ? 1.15 : this.moveAngle(a.def, a.t);
     if (this.dashing) return 2.75;
+    if (this.guarding) return -.25;                               // blade held across the body
     if (this.crouching) return .45 + Math.sin(this.animT * .05) * .04;
     if (!this.onGround) return this.vy < 0 ? -1.0 : .4;
     const moving = Math.abs(this.vx) > .8;
@@ -463,6 +496,11 @@ export const player = {
     const flicker = this.iframes > 0 && !this.dashing && Math.floor(this.iframes / 80) % 2 === 0 && !this.wraith;
     if (flicker) return;
     drawHero(ctx, worldToScreen(this.x), this.y, this, S.kit);
+    if (this.guarding) {                                          // a pale ward in front; bright in the parry window
+      const sx = worldToScreen(this.x) + this.dir * 16, fresh = this.clock - this.guardStart < 170;
+      ctx.save(); ctx.globalAlpha = fresh ? .85 : .45; ctx.strokeStyle = fresh ? '#ffe8a0' : '#c8d8e8'; ctx.lineWidth = fresh ? 3 : 2;
+      ctx.beginPath(); ctx.arc(sx - this.dir * 10, this.y - 2, 24, this.dir > 0 ? -1.1 : Math.PI - 1.1 + 0, this.dir > 0 ? 1.1 : Math.PI + 1.1); ctx.stroke(); ctx.restore();
+    }
     if (this.stunT > 0) dizzy(worldToScreen(this.x), this.y - 40, this.animT);
   }
 };

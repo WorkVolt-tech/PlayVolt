@@ -53,7 +53,7 @@ export default memo(function Controller({ onPress, onRelease, onSwap, onArmory }
       <div className="face">
         <SkillBtn slot={0} className="s1" onSwap={onSwap} {...p} />
         <SkillBtn slot={1} className="s2" onSwap={onSwap} {...p} />
-        <Btn action="dash" label="Dash" className="x" {...p}><b>X</b><i>Dash</i></Btn>
+        <Btn action="dash" label="Defense" className="x" {...p}><b>X</b><i id="def-btn-label">Dash</i></Btn>
         <Btn action="attack" label="Attack" className="b" {...p}><b>B</b><i>Attack</i></Btn>
         <Btn action="jump" label="Jump" className="a" {...p}><b>A</b><i>Jump</i></Btn>
       </div>

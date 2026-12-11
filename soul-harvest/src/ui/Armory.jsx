@@ -1,3 +1,4 @@
+import { primaryLabel } from '../game/controls.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { heldLook, itemArt } from './itemArt.js';
 import { ACTIONS, DEFAULT_BINDS, keyLabel, rebind } from '../game/controls.js';
@@ -561,6 +562,25 @@ function SaveFile({ w }) {
   );
 }
 
+// Defense: which move sits on the defense button. Unfound moves show where to find them.
+function DefenseTab({ w, binds }) {
+  const [, bump] = useState(0), list = w.defenseInfo(), key = primaryLabel(binds, 'dash');
+  return (
+    <div className="def-tab">
+      <p className="arm-help">One defensive move sits on the defense button (<b>{key}</b>). Swap any time. New moves drop from bosses or hide in hard-to-reach chests.</p>
+      <div className="def-list">
+        {list.map(d => (
+          <div key={d.id} className={'def-card' + (d.equipped ? ' on' : '') + (d.owned ? '' : ' locked')}>
+            <div className="def-head"><span className="def-icon">{d.owned ? d.icon : '🔒'}</span><b>{d.owned ? d.name : '???'}</b>{d.equipped && <span className="def-eq">Equipped</span>}</div>
+            <p>{d.owned ? d.how : `Where: ${d.where}`}</p>
+            {d.owned && !d.equipped && <button onClick={() => { w.setDefense(d.id); bump(x => x + 1); }}>Equip</button>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ControlsTab({ binds, onBinds }) {
   const [wait, setWait] = useState(null);
   useEffect(() => {
@@ -677,7 +697,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
   // four groups so the tab rows fit a phone: Character · Powers · Souls · Controls
   const groups = [
     { id: 'char', name: 'Character', tabs: [['gear', 'Equipment'], ['look', 'Appearance'], ['stats', 'Attributes']] },
-    { id: 'power', name: 'Powers', tabs: [['class', 'Class'], ['skills', 'Skills'], ['mastery', 'Mastery']] },
+    { id: 'power', name: 'Powers', tabs: [['class', 'Class'], ['skills', 'Skills'], ['mastery', 'Mastery'], ['defense', 'Defense']] },
     { id: 'souls', name: 'Souls', tabs: [['wsoul', 'Weapon Soul'], ['forge', 'Marbles & Forge']] },
     { id: 'ctl', name: 'Controls', tabs: [['controls', 'Controls']] },
   ];
@@ -708,6 +728,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
         {tab === 'wsoul' && w && w.weaponSoulInfo && <WeaponSoulTab w={w} onGear={() => setTab('gear')} />}
         {tab === 'skills' && host && <SkillsTab host={host} />}
         {tab === 'mastery' && w && w.masteryInfo && <MasteryTab w={w} />}
+        {tab === 'defense' && w && w.defenseInfo && <DefenseTab w={w} binds={binds} />}
         {tab === 'controls' && <ControlsTab binds={binds} onBinds={onBinds} />}
         {tab === 'controls' && w && w.exportSave && <SaveFile w={w} />}
       </div>

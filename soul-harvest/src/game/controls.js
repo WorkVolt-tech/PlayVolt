@@ -7,7 +7,7 @@ export const ACTIONS = [
   { id: 'jump', name: 'Jump' },
   { id: 'down', name: 'Crouch / drop down' },
   { id: 'attack', name: 'Attack' },
-  { id: 'dash', name: 'Dash (dodge)' },
+  { id: 'dash', name: 'Defense (Dash / Guard / Slide…)' },
   { id: 'skill1', name: 'Skill 1' },
   { id: 'skill2', name: 'Skill 2' },
   { id: 'hpPotion', name: 'Health potion' },

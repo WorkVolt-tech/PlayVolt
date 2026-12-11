@@ -10,8 +10,8 @@
 //   waystone      { id, x, y, name } — checkpoint, heal and fast travel
 //   npcs          { kind, x, y, name } — Haven merchants
 //   spawns        { t, x, y, elite?, respawn? } — y = surface the enemy stands on (flyers: their height)
-//   boss          { t, x, y, name, hp, flag, drop: [slot, id] } — unique drop on the first kill only
-//   chests        { id, x, y, gear: [slot, id], gold } — opened once per save
+//   boss          { t, x, y, name, hp, flag, drop: [slot, id], defense? } — unique drop on the first kill only (defense: a defensive move, combat/defense.js)
+//   chests        { id, x, y, gear: [slot, id], gold, defense? } — opened once per save
 //   breakables    { id, x, y, w, h, hp } — cracked walls hiding secrets; break them with your weapon
 //   breakables    …dash: true = rune-cracked stone that only a Breaker Dash shatters
 //   spirit        { id, x, y, w, h } — spirit barriers: only passable while Wraith Form is active
@@ -123,7 +123,7 @@ export const MAPS = {
       { t: 'skeleton', x: 420, y: 640 }, { t: 'skeleton', x: 640, y: 400 },
     ],
     seals: [[330, 0, 20, 140, 'trial_road']],
-    boss: { t: 'roadwarden', x: 820, y: 140, name: 'ROAD WARDEN', hp: 560, flag: 'road_warden', drop: ['weapon', 'twin_daggers'], mini: true },
+    boss: { t: 'roadwarden', x: 820, y: 140, name: 'ROAD WARDEN', hp: 560, flag: 'road_warden', drop: ['weapon', 'twin_daggers'], defense: 'guard', mini: true },
     breakables: [{ id: 'tower_cellar', x: 1050, y: 905, w: 22, h: 55, dash: true }],
     chests: [{ id: 'cellar_chest', x: 1140, y: 960, gear: ['feet', 'warden_greaves'], gold: 120 }],
   },
@@ -233,7 +233,7 @@ export const MAPS = {
     spawns: [{ t: 'bat', x: 700, y: 280 }, { t: 'bat', x: 1300, y: 380 }, { t: 'ghost', x: 1100, y: 340 }, { t: 'skeleton', x: 1300, y: 860 },
       { t: 'skeleton', x: 600, y: 860 }, { t: 'gargoyle', x: 1500, y: 360 }],
     boss: { t: 'hollowstag', x: 2150, y: 560, hp: 650, name: 'THE HOLLOW STAG', flag: 'hollow_stag', drop: ['head', 'stag_crown'], mini: true },
-    chests: [{ id: 'hollow_nook', x: 945, y: 560, gold: 240 }, { id: 'floor_cache', x: 2330, y: 560, gold: 90 }],
+    chests: [{ id: 'hollow_nook', x: 945, y: 560, gold: 240, defense: 'slide' }, { id: 'floor_cache', x: 2330, y: 560, gold: 90 }],
   },
 
   // ── Catacombs: down from the Old Bridge ravine
@@ -282,7 +282,7 @@ export const MAPS = {
     bogs: [[650, 580, 380]],                                                                 // flooded nave
     portals: [{ id: 'west', x: 40, y: 580, to: 'crypt1', at: 'chapel', label: 'Ossuary' }],
     spawns: [{ t: 'skeleton', x: 400, y: 580 }, { t: 'ghost', x: 700, y: 440 }, { t: 'necromancer', x: 900, y: 580 }],
-    boss: { t: 'gravekeeper', x: 1500, y: 580, hp: 800, name: 'THE GRAVE KEEPER', flag: 'grave_keeper', drop: ['cloak', 'keeper_coat'], mini: true },
+    boss: { t: 'gravekeeper', x: 1500, y: 580, hp: 800, name: 'THE GRAVE KEEPER', flag: 'grave_keeper', drop: ['cloak', 'keeper_coat'], defense: 'sidestep', mini: true },
     chests: [{ id: 'loft_chest', x: 1170, y: 360, gold: 260 }, { id: 'niche_chest', x: 1950, y: 580, gold: 120, gear: ['hands', 'gravedigger_gloves'] }],
   },
 
@@ -440,7 +440,7 @@ export const MAPS = {
     portals: [{ id: 'west', x: 40, y: 580, to: 'frost1', at: 'pass', label: 'Rime Halls' }],
     spawns: [{ t: 'ghost', x: 700, y: 440 }, { t: 'skeleton', x: 1300, y: 580 }, { t: 'blood_knight', x: 1900, y: 580 }, { t: 'bat', x: 1150, y: 320 }, { t: 'gargoyle', x: 2000, y: 300 }],
     boss: { t: 'rimetroll', x: 2600, y: 580, hp: 1100, name: 'THE RIME TROLL', flag: 'rime_troll', drop: ['chest', 'troll_hide'], mini: true },
-    chests: [{ id: 'chimney_ice', x: 2365, y: 330, gold: 320 }],
+    chests: [{ id: 'chimney_ice', x: 2365, y: 330, gold: 320, defense: 'blink' }],
   },
 
   // ── Soul Sanctuary: past the Frozen Throne. Phase platforms; the Seraph guards the seal on the Abyss.

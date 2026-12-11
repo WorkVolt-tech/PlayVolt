@@ -570,3 +570,14 @@
   #quest-tracker .qt-where, #quest-tracker .qt-row b { display:none; }
   .qt-row { padding:3px 7px; }
 }
+
+/* Armory → Powers → Defense */
+.def-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
+.def-card { border:1px solid #3a2a4a; border-radius:6px; padding:10px; background:rgba(20,10,30,.6); display:flex; flex-direction:column; gap:6px; color:#d8c8e8; font-size:12px; }
+.def-card.on { border-color:#8affb8; box-shadow:0 0 0 1px #8affb8 inset; }
+.def-card.locked { opacity:.6; }
+.def-card p { margin:0; line-height:1.45; }
+.def-head { display:flex; align-items:center; gap:8px; } .def-head b { font-family:'Cinzel',serif; color:#f4e2a0; font-size:13px; }
+.def-icon { font-size:18px; } .def-eq { margin-left:auto; font-size:10px; color:#8affb8; border:1px solid #3a6a4a; border-radius:3px; padding:1px 6px; }
+.def-card button { align-self:flex-start; padding:4px 14px; background:#2a1a34; border:1px solid #5a3a6a; color:#e8d8f8; border-radius:4px; cursor:pointer; }
+.def-tab { padding:0 12px 12px; } .def-tab .arm-help { margin:4px 0 10px; }
