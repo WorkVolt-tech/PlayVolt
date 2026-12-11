@@ -13,7 +13,7 @@ import { GROUND, MAP_H, S, WORLD_W, ctx, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, updateCam, worldToScreen } from '../core/util.js';
 import { game } from '../game.js';
 import { restAngle } from '../gear.js';
-import { FAR_SHOULDER, HIT_ARM, HIT_FAR_ARM, LIFT, OFF_DAGGER, SHOULDER, drawHero } from '../hero.js';
+import { FAR_SHOULDER, HIT_ARM, HIT_FAR_ARM, LIFT, OFF_DAGGER, SHOULDER, drawHero, whipMotion } from '../hero.js';
 import { dashCDMult, gearAttackSpeed, guardHit, onDodge, soulPhase } from '../loot/effects.js';
 import { onFinisher } from '../loot/soulweapon.js';
 import { levelUpBanner, showMsg, updateHP, updateMP, updatePotions, updateSkillCD, updateXP } from '../ui/hud.js';
@@ -451,8 +451,18 @@ export const player = {
       const t = w.type, len = d.blade * (t === 'spear' && d.id !== 'tech' ? reachBonus() : 1);
       const r0 = t === 'scythe' ? len * .55 : t === 'spear' ? len * .45 : t === 'axe' ? len * .5 : t === 'whip' ? len * .3 : t === 'gauntlets' ? 0 : 3;
       const shape = { dir, arm: HIT_ARM, r0, r1: len + (t === 'axe' ? 5 : 2), hook: t === 'scythe' ? 24 : t === 'axe' ? 10 : 0 };
-      const at = t => ({ x: this.x + dir * SHOULDER.x, y: this.y + upY + SHOULDER.y, a: this.moveAngle(d, t), ext: this.moveExt(d, t) });
-      out.push({ key: 'main', shape, at, pose: at(Math.min(a.t, d.a1)) });
+      // The whip's active cord is straight, with the same hand anchor
+      // and angle as its new visual timeline. Other melee traces stay unchanged.
+      const whip=t==='whip' && d.id!=='plunge';
+      if(whip) shape.arm=0;
+      const at = time => {
+        if(whip){
+          const m=whipMotion({def:d,t:time},0,0,len);
+          return {x:this.x+dir*m.hand[0],y:this.y+upY+m.hand[1],a:m.angle,ext:0};
+        }
+        return {x:this.x+dir*SHOULDER.x,y:this.y+upY+SHOULDER.y,a:this.moveAngle(d,time),ext:this.moveExt(d,time)};
+      };
+      out.push({ key:'main',shape,at,pose:at(Math.min(a.t,d.a1)) });
     }
     if (d.off || d.both) {
       const shape = { dir, arm: HIT_FAR_ARM, r0: 2, r1: OFF_DAGGER + 1, hook: 0 };
