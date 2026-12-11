@@ -604,6 +604,18 @@ export function salvageItem(uid) {
   for (const g of inst.sockets) if (g) p.gems.push(g);                       // gems come back out
   notif(`Salvaged ${itemName(inst)}: +${v.dust} soul dust, +${v.gold} g`); save(); return true;
 }
+// what an item would become with this marble set in it — nothing changes until socketGem
+export function previewSocket(uid, t, tier, soul = null) {
+  const inst = instById(uid); if (!inst || !inst.sockets.includes(null)) return null;
+  const copy = { ...inst, sockets: [...inst.sockets] }; copy.sockets[copy.sockets.indexOf(null)] = { t, tier, soul: soul || null };
+  const g = GEMS[t], have = soul ? ((S.kit && S.kit.stats.soulFx && S.kit.stats.soulFx[soul]) || 0) : 0, add = soul ? +tier + 1 : 0;
+  const worn = Object.values(world.prog.eq).includes(uid);
+  return {
+    card: itemCard(copy), stats: itemStats(copy), now: itemStats(inst),
+    stat: g.fmt(g.vals[tier]),
+    soul: soul ? { name: SOUL_FX[soul].of, col: SOUL_FX[soul].col, desc: SOUL_FX[soul].desc(Math.min(5, (worn ? have : 0) + add)), from: worn ? have : 0, to: Math.min(5, (worn ? have : 0) + add) } : null,
+  };
+}
 export function socketGem(uid, t, tier, soul = null) {
   const p = world.prog, inst = instById(uid); if (!inst) return false;
   const si = inst.sockets.indexOf(null), gi = p.gems.findIndex(g => g.t === t && g.tier === tier && (g.soul || null) === (soul || null)); if (si < 0 || gi < 0) return false;

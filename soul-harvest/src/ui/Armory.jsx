@@ -191,8 +191,9 @@ export function statDiff(a = {}, b = {}) {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => ({ k, d: Math.round(((a[k] || 0) - (b[k] || 0)) * 100) / 100 })).filter(x => x.d);
 }
 function EquipTab({ w, loadout, onChange }) {
-  const [, bump] = useState(0), [slot, setSlot] = useState('all'), [sel, setSel] = useState(null), [msg, setMsg] = useState('');
+  const [, bump] = useState(0), [slot, setSlot] = useState('all'), [sel, setSel] = useState(null), [msg, setMsg] = useState(''), [pmKey, setPm] = useState(null);
   const inv = w.inventory(), refresh = () => bump(x => x + 1);
+  const gk = g => g.t + ':' + g.tier + ':' + (g.soul || ''), pm = pmKey && inv.gems.find(g => gk(g) === pmKey);
   const eqOf = s => inv.items.find(i => i.equipped && i.slot === s);
   const cur = inv.items.find(i => i.uid === sel) || null;
   const worn = cur ? eqOf(cur.slot) : null, trying = Boolean(cur && !cur.equipped);
@@ -227,7 +228,7 @@ function EquipTab({ w, loadout, onChange }) {
         </div>
         <div className="inv-grid">
           {items.map(i => (
-            <button key={i.uid} className={'inv-item r-' + i.rarity + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => { setSel(i.uid); setMsg(''); }} title={i.card.name}>
+            <button key={i.uid} className={'inv-item r-' + i.rarity + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => { setSel(i.uid); setMsg(''); setPm(null); }} title={i.card.name}>
               <img className="inv-art" src={itemArt(i, 64)} alt="" />
               <span className="inv-name" style={{ color: i.card.col }}>{i.card.name}</span>
               <span className="inv-meta">Lv {i.lv}{i.sockets.length > 0 && <span className="inv-socks">{i.sockets.map((g, k) => <Marble key={k} g={g || 'empty'} size={8} />)}</span>}</span>
@@ -250,10 +251,26 @@ function EquipTab({ w, loadout, onChange }) {
               {cur.equipped && (cur.slot === 'head' || cur.slot === 'cloak') && <button onClick={() => { look(w.unequipSlot(cur.slot)); refresh(); }}>Unequip</button>}
               {trying && <button onClick={() => { if (w.salvageItem(cur.uid)) { setSel(null); refresh(); } }}>Salvage (+{[1, 2, 4, 8, 16, 32][RAR[cur.rarity]]} dust)</button>}
               {cur.sockets.includes(null) && inv.gems.map(g => (
-                <button key={g.t + g.tier + g.soul} style={{ borderColor: g.col }} onClick={() => { if (w.socketGem(cur.uid, g.t, g.tier, g.soul)) resync(); }}><Marble g={g} size={12} />Set {g.name} ×{g.n}</button>
+                <button key={g.t + g.tier + g.soul} className={pmKey === gk(g) ? 'on' : ''} style={{ borderColor: g.col }} onClick={() => setPm(pmKey === gk(g) ? null : gk(g))}><Marble g={g} size={12} />{g.name} ×{g.n}</button>
               ))}
               {cur.sockets.map((g, k) => g && <button key={'u' + k} onClick={() => { if (w.unsocketGem(cur.uid, k)) resync(); }}><Marble g={g} size={10} />Remove marble ({40 * (g.tier + 1)} g)</button>)}
             </div>
+            {pm && cur.sockets.includes(null) && (() => {                     // preview a marble before setting it
+              const pv = w.previewSocket(cur.uid, pm.t, pm.tier, pm.soul); if (!pv) return null;
+              const d = statDiff(pv.stats, pv.now);
+              return (
+                <div className="mp-box" style={{ borderColor: pm.col }}>
+                  <div className="mp-head"><Marble g={pm} size={18} /><span>Preview: <b style={{ color: pm.col }}>{pm.name}</b> in your <b style={{ color: cur.card.col }}>{cur.card.name}</b></span></div>
+                  {d.map(x => <div key={x.k} className={'eq-d ' + (x.d > 0 ? 'up' : 'down')}>{x.d > 0 ? '▲' : '▼'} {x.k} {x.d > 0 ? '+' : ''}{x.d}</div>)}
+                  {pv.soul && <div className="mp-soul" style={{ color: pv.soul.col }}>✦ Soul of {pv.soul.name}: {pv.soul.desc}{pv.soul.from ? ` (power ${pv.soul.from} → ${pv.soul.to}, max 5)` : ''}</div>}
+                  {!pv.soul && <div className="mp-note">A plain marble — infuse it with a soul in Souls → Marbles &amp; Forge to add a soul effect.</div>}
+                  <div className="inv-actions">
+                    <button className="on eq-go" onClick={() => { if (w.socketGem(cur.uid, pm.t, pm.tier, pm.soul)) { setPm(null); setMsg('Marble set.'); resync(); } }}>Set marble</button>
+                    <button onClick={() => setPm(null)}>Cancel</button>
+                  </div>
+                </div>
+              );
+            })()}
             {msg && <span className="ct-msg">{msg}</span>}
             <details className="eq-forge"><summary>⚒ Forge{cur.slot === 'weapon' ? ', soul & ammo' : ''}</summary><ForgePanel w={w} it={cur} onDone={resync} /></details>
           </div>
