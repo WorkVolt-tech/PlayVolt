@@ -84,16 +84,18 @@ export const MOVESETS = {
   },
   gauntlets: {
     trait: { clashPow: .9, jumpCancel: true },
+    // a boxer's combo: jab, jab, cross (rear hand, stepping in), lead uppercut, rear uppercut (launches)
     combo: [
-      { id: 'F1', dur: 150, a0: 35, a1: 80, dmg: 12, lunge: 3, from: .1, to: 0, thrust: 14, kb: 2, stop: 25, shake: 1, blade: 8 },
-      { id: 'F2', dur: 150, a0: 35, a1: 80, dmg: 12, lunge: 3, from: .15, to: .05, thrust: 14, kb: 2, stop: 25, shake: 1, blade: 9, off: true },
-      { id: 'F3', dur: 190, a0: 50, a1: 105, dmg: 15, lunge: 3, from: -1.1, to: .5, thrust: 5, kb: 3, stop: 30, shake: 2, blade: 8 },
-      { id: 'F4', dur: 190, a0: 50, a1: 105, dmg: 15, lunge: 3, from: -1.0, to: .6, thrust: 5, kb: 3, stop: 30, shake: 2, blade: 9, off: true },
-      { id: 'F5', dur: 360, a0: 120, a1: 200, dmg: 36, lunge: 5, from: 1.3, to: -1.6, thrust: 7, kb: 5, stop: 80, shake: 6, blade: 8, heavy: true, launch: true },
+      { id: 'F1', name: 'Jab', dur: 150, a0: 30, a1: 75, dmg: 11, lunge: 2, from: .06, to: 0, thrust: 16, kb: 2, stop: 25, shake: 1, blade: 9 },
+      { id: 'F2', name: 'Jab', dur: 150, a0: 30, a1: 75, dmg: 11, lunge: 2, from: .06, to: 0, thrust: 16, kb: 2, stop: 25, shake: 1, blade: 9 },
+      { id: 'F3', name: 'Cross', dur: 220, a0: 60, a1: 115, dmg: 18, lunge: 4.5, from: .1, to: .02, thrust: 19, kb: 4, stop: 40, shake: 2, blade: 9, off: true },
+      { id: 'F4', name: 'Lead Uppercut', dur: 240, a0: 75, a1: 135, dmg: 18, lunge: 2.5, from: 1.3, to: -1.2, thrust: 4, kb: 3, stop: 40, shake: 2, blade: 9, stun: 350 },
+      { id: 'F5', name: 'Rear Uppercut', dur: 380, a0: 115, a1: 200, dmg: 36, lunge: 3.5, from: 1.35, to: -1.4, thrust: 5, kb: 5, stop: 80, shake: 6, blade: 9, heavy: true, launch: true, off: true },
     ],
-    crouch: { id: 'crouch', dur: 170, a0: 40, a1: 90, dmg: 12, lunge: 2, from: .7, to: .6, thrust: 10, kb: 2, stop: 25, shake: 1, blade: 8 },
+    crouch: { id: 'crouch', name: 'Body Blow', dur: 170, a0: 40, a1: 90, dmg: 12, lunge: 2, from: .7, to: .6, thrust: 12, kb: 2, stop: 25, shake: 1, blade: 9 },
     air:    { id: 'air', dur: 230, a0: 45, a1: 120, dmg: 16, lunge: 0, from: .12, to: .04, thrust: 14, kb: 3, stop: 30, shake: 2, blade: 9, both: true },   // a straight two-fist jab forward (Down + Attack is the plunge)
-    up:     { id: 'up', dur: 260, a0: 80, a1: 150, dmg: 20, lunge: 0, from: 1.0, to: -1.55, thrust: 6, kb: 3, stop: 40, shake: 3, blade: 8, launch: true },
+    // Up + Attack: Rising Dragon — a jumping uppercut that carries you up, hitting all the way (once per jump)
+    up:     { id: 'up', name: 'Rising Dragon', dur: 520, a0: 50, a1: 330, dmg: 13, rehit: 85, lunge: 0, rise: 8.2, drift: 1.8, from: .9, to: -1.5, thrust: 6, kb: 3, stop: 30, shake: 3, blade: 10, launch: true },
     plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 8, from: 1.57, to: 1.57 },
   },
   whip: {

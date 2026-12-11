@@ -271,6 +271,10 @@ export const player = {
           a.lunged = true;
           if (d.heavy) onFinisher(d);                                  // soul-infused weapon: the finisher releases the soul
           if (this.onGround) this.vx = this.dir * d.lunge;
+          if (d.rise && !this.riseUsed) {                             // Rising Dragon: leap up with the fist
+            this.vy = -d.rise; this.vx = this.dir * (d.drift || 0); this.onGround = false; this.riseUsed = true; this.flip = 0;
+            addPart(this.x, this.y + 16, '#ffd27a', 10, 4); shake.t = Math.max(shake.t, 3);
+          }
           addPart(this.x + this.dir * 30, this.y + d.oy, d.heavy ? '#ffaa44' : '#e8d8b0', d.heavy ? 10 : 5, d.heavy ? 6 : 4);
           if (d.heavy) shake.t = Math.max(shake.t, 3);
         }
@@ -347,7 +351,7 @@ export const player = {
       this.x = s.x; this.y = s.y - 4; this.vx = 0; this.vy = 0; this.takeDmg(15); updateCam(true);
     }
     if (this.onGround) {
-      this.coyote = 100; this.airJumps = 1; this.airDash = true; this.flip = 0;
+      this.coyote = 100; this.airJumps = 1; this.airDash = true; this.flip = 0; this.riseUsed = false;
       if (!wasGround) {
         this.squash = Math.min(1, fallV / 11);
         if (fallV > 6) addPart(this.x, this.y + 18, '#5a4a5a', 5, 3);

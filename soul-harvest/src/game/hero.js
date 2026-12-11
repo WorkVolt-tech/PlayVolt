@@ -610,6 +610,20 @@ function fist(ctx, w, x, y, live, ang = 0) {
 function punchTrail(ctx, w, ang, piv, arm, ext, fade, d) {
   const c = Math.cos(ang), s = Math.sin(ang), r = arm + ext + 4, tx = piv.x + c * r, ty = piv.y + s * r;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (d.from - d.to > 1.5) {                                                         // uppercut: a rising crescent
+    const st = d.from, rr = r + 2, ccw = true;
+    ctx.globalAlpha = .55 * fade; ctx.fillStyle = w.trail[0];
+    ctx.beginPath(); ctx.arc(piv.x, piv.y, rr, st, ang, ccw); ctx.arc(piv.x, piv.y, rr - 9, ang, st, !ccw); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = .9 * fade; ctx.strokeStyle = w.trail[1]; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(piv.x, piv.y, rr, Math.max(ang, st - 1.2) + 0, ang, ccw); ctx.stroke();
+  }
+  if (d.rise) {                                                                      // Rising Dragon: a column of fire under the fist
+    const t = performance.now();
+    for (let i = 0; i < 7; i++) {
+      const k = i / 7, yy = ty + 6 + k * 46, wob = Math.sin(t * .02 + i * 1.7) * 3 * (1 - k);
+      ctx.globalAlpha = .55 * fade * (1 - k); ctx.fillStyle = i % 2 ? '#ffb040' : '#ffe8a0';
+      ctx.beginPath(); ctx.ellipse(tx + wob, yy, 6 - k * 3, 8, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
   for (let i = 1; i <= 3; i++) {                                                     // speed ghosts behind the fist
     const k = r - i * 5.5; ctx.globalAlpha = .28 * fade * (1 - i / 4); ctx.fillStyle = w.trail[0];
     ctx.beginPath(); ctx.arc(piv.x + c * k, piv.y + s * k, 4.6 - i * .6, 0, Math.PI * 2); ctx.fill();
