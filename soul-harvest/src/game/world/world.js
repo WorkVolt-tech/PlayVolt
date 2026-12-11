@@ -95,6 +95,17 @@ export function startWorld(equippedIds = []) {
     game.equip = (d.equip || [null, null]).map(id => (id && SOUL[id] ? SOUL[id] : id && id.startsWith('c_') && NODE[id.slice(2)] && world.prog.tree[id.slice(2)] ? skillEntry(id.slice(2)) : null));
     if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
   } else world.prog = newProgress(equippedIds);
+  // TEST PREVIEW ONLY: one real inventory item per implemented weapon category.
+  // Runs after loading either a fresh or existing save; keeps owned gear, equipment
+  // and character progression intact, and does not duplicate categories on reload.
+  const testWeaponTypes = new Set(world.prog.inv.filter(i => i.slot === 'weapon').map(i => baseItem('weapon', i.base)?.type).filter(Boolean));
+  for (const id of WORLD_BASES.weapon) {
+    const b = baseItem('weapon', id);
+    if (!b || testWeaponTypes.has(b.type)) continue;
+    world.prog.inv.push(rollItem('weapon', id, 1, { rarity: 'common' }));
+    world.prog.owned.add(id);
+    testWeaponTypes.add(b.type);
+  }
   bindTree(world.prog); resetClassFx(); bindMastery(world.prog); resetMasteryFx(); bindForms(world.prog);
   for (const m of Object.values(MAPS)) {                            // saves from before defenses: already-earned moves
     if (m.boss && m.boss.defense && world.prog.flags[m.boss.flag] && !world.prog.defenses.includes(m.boss.defense)) world.prog.defenses.push(m.boss.defense);
