@@ -46,7 +46,7 @@ export const REGIONS = {
 export const MAPS = {
   haven: {
     name: 'Haven', region: 'haven', theme: 'haven', w: 1600, h: 390, floor: 350, lvl: 1, foe: 1, safe: true,
-    ground: [[0, 350, 1600, 40], [1440, 130, 60, 220]],   // street; the old bell tower (Ledge Grab up)
+    ground: [[0, 350, 1600, 40], [1440, 130, 60, 150]],   // street; the old bell tower over an archway you walk through (climb it with Wall Jump / Ledge Grab for the chest on top)
     plats: [[540, 272, 120], [930, 262, 110]],
     portals: [
       { id: 'trial', x: 1330, y: 350, to: 'trial', at: 'start', label: 'Trial of Waves' },
