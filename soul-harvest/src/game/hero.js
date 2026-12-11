@@ -405,7 +405,9 @@ function weaponExtras(ctx, w, ang, len, hx, hy) {
   ctx.restore();
 }
 // two-handed weapons and where the second hand sits along the weapon from the main hand (negative: toward the butt)
-const TWO_HAND = { spear: -11, scythe: -9, axe: -8, greatsword: -5 };
+const TWO_HAND = { spear: -11, scythe: -13, axe: 11, greatsword: -5 };   // the axe's main hand is at the end of the haft: the other hand sits further up toward the head
+// resting grip for two-handers: where the main hand sits (in front of the chest/waist) and the weapon's angle
+const HOLD = { greatsword: { hand: [6.4, -10.2], ang: -2.35 }, scythe: { hand: [7.4, -9], ang: -1.12 }, axe: { hand: [7, -4.5], ang: 2.5 } };
 let CARRY = null;   // set per draw: where the hand is when a heavy weapon rests on the shoulder
 function weaponBase(ctx, w, ang, len, live, heavy, pull = 0) {
   const c = Math.cos(ang), s = Math.sin(ang);
@@ -540,7 +542,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   if (cr > .01 && p.onGround && !run) { f1 = [f1[0] + (8 - f1[0]) * cr, 19]; f2 = [f2[0] + (-6.5 - f2[0]) * cr, 19]; }   // wide, low stance
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
   const sleeve = W ? 'rgba(80,110,200,.5)' : chest.body, glove = W ? 'rgba(120,150,230,.6)' : gear.hands.color;
-  const ang = sp ? .25 : p.swordAngle();   // spinning: the scythe stays out in front while the body turns
+  let ang = sp ? .25 : p.swordAngle();   // spinning: the scythe stays out in front while the body turns
   const offAng = p.offAngle ? p.offAngle() : null, offExt = p.offExt ? p.offExt() : 0, ext = p.mainExt ? p.mainExt() : 0;
   const offLive = p.atk && p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1;
   const len = p.atk ? p.atk.def.blade : (REST[w.type] || REST.sword).len;
@@ -622,11 +624,14 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     ctx.restore();
   }
   // weapon arm (upper arm + forearm), weapon, then the near shoulder plate over it
-  // heavy weapons at rest ride on the shoulder: the hand stays in front of the chest and the blade lies back over
-  // the shoulder (arm and weapon point different ways, so the hand isn't flung above the head by the long arm)
-  const carry = !p.atk && !p.dashing && !p.plunging && !casting && (w.type === 'greatsword' || w.type === 'axe') && ang < -1.9 && ang > -3;
+  // two-handers at rest: the hands stay in front of the body and the weapon is set at its own angle (arm and weapon
+  // point different ways, so the long arm doesn't fling the hands over the head).
+  //   greatsword: on the shoulder · scythe: diagonal, blade up and forward · axe: low across the body, head down
+  const hold = !p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling && HOLD[w.type];
+  const carry = !!hold;
+  if (hold) ang = hold.ang + (run ? Math.sin(ph) * .06 : breath * .02);
   const c = Math.cos(ang), sn = Math.sin(ang);
-  const hx = carry ? 6.4 : SHOULDER.x + c * ARM + ext, hy = carry ? -10.2 + (p.onGround ? 0 : -.6) : SHOULDER.y + sn * ARM;
+  const hx = carry ? hold.hand[0] : SHOULDER.x + c * ARM + ext, hy = carry ? hold.hand[1] + (p.onGround ? 0 : -.6) : SHOULDER.y + sn * ARM;
   CARRY = carry ? [hx, hy] : null;
   const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
   const pull = p.atk && p.atk.def.shot ? (p.atk.t < p.atk.def.a0 ? Math.min(1, p.atk.t / p.atk.def.a0) : 0) : 0;
@@ -646,7 +651,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     let best = null;
     for (let i = 0; i <= 28; i++) {
       const t = TWO_HAND[w.type] + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.5;     // search outward from the natural grip
-      if (t > len * .45 || t < -16) continue;
+      if (t > len * .6 || t < -16) continue;
       const P = [bx + gc * t, by + gs * t];
       if (Math.hypot(P[0] - sh[0], P[1] - sh[1]) <= R) { best = P; break; }
     }
