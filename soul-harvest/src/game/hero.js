@@ -5,8 +5,8 @@ import { REST } from './gear.js';
 // Soul Harvest — the hooded knight, drawn from his look + equipment.
 // Local space: facing right (+x forward, +y down), body center at (0,0), feet at y = 19.
 
-export const SHOULDER = { x: 2, y: -8 }, ARM = 9;
-export const FAR_SHOULDER = { x: -3.5, y: -11 }, FAR_ARM = 8.6, OFF_DAGGER = 17;   // off hand (second dagger)
+export const SHOULDER = { x: 2.2, y: -10.6 }, ARM = 12.6;                       // athletic proportions: shoulders at the top of the chest, full-length arms
+export const FAR_SHOULDER = { x: -3.6, y: -12.2 }, FAR_ARM = 12, OFF_DAGGER = 17;   // off hand (second dagger)
 export const LIFT = 6;
 const HEAD_S = .8;   // upper body sits higher (longer legs); head scaled to adult proportions
 
@@ -20,7 +20,7 @@ function lerp2(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1])
 
 // Two-segment leg: hip -> knee -> foot, knee always bends forward; footwear drawn by kind.
 function leg(ctx, hip, foot, pants, feet, f, w) {
-  const SEG = 9.3, dx = foot[0] - hip[0], dy = foot[1] - hip[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
+  const SEG = 9.9, dx = foot[0] - hip[0], dy = foot[1] - hip[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
   const mx = hip[0] + dx / 2, my = hip[1] + dy / 2, h = Math.sqrt(SEG * SEG - (d / 2) * (d / 2));
   let px = -dy / (d || 1), py = dx / (d || 1); if (px < 0) { px = -px; py = -py; }
   const knee = [mx + px * h, my + py * h];
@@ -203,11 +203,11 @@ function torsoPath(ctx) {
     ctx.lineTo(-6.4, 10); ctx.quadraticCurveTo(-6.8, 5, -3.8, 1.8);
     ctx.quadraticCurveTo(-3.2, -3, -4.6, -8); ctx.quadraticCurveTo(-5, -12, -4.4, -14);
   } else {
-    ctx.moveTo(-5.2, -14.2); ctx.lineTo(4.4, -14.2);
-    ctx.quadraticCurveTo(6.8, -10, 5.6, -3.5);                  // chest
-    ctx.quadraticCurveTo(4.4, -.5, 4.6, 2);                     // waist
-    ctx.lineTo(4.8, 10); ctx.lineTo(-4.8, 10); ctx.lineTo(-4.4, 2);
-    ctx.quadraticCurveTo(-5.4, -5, -5.2, -14.2);                // straight back
+    ctx.moveTo(-6.4, -14.2); ctx.lineTo(5.6, -14.2);            // broad shoulders
+    ctx.quadraticCurveTo(7.6, -11, 6.2, -5.5);                  // full chest
+    ctx.quadraticCurveTo(3.6, -1.5, 3.8, 2);                    // tapering to a narrow waist (V shape)
+    ctx.lineTo(4.4, 10); ctx.lineTo(-4.4, 10); ctx.lineTo(-3.8, 2);
+    ctx.quadraticCurveTo(-6.6, -5, -6.4, -14.2);                // back and lats
   }
   ctx.closePath();
 }
@@ -235,7 +235,7 @@ function torso(ctx, chest, breath) {
   ctx.translate(0, 10); ctx.scale(1 + breath * .025, 1 + breath * .03); ctx.translate(0, -10);   // chest swells on the in-breath
   const g = ctx.createLinearGradient(7, -12, -7, 8);
   g.addColorStop(0, chest.light); g.addColorStop(.5, chest.body); g.addColorStop(1, shade(chest.body, .6));
-  torsoPath(ctx); ctx.fillStyle = g; ctx.fill();
+  torsoPath(ctx); ctx.strokeStyle = 'rgba(10,6,14,.5)'; ctx.lineWidth = 1.1; ctx.stroke(); ctx.fillStyle = g; ctx.fill();
   ctx.clip();
   if (k === 'mail') {
     ctx.strokeStyle = 'rgba(15,16,22,.45)'; ctx.lineWidth = .45;
@@ -313,11 +313,17 @@ function face(ctx, look, t, headY, brim) {
 
 // Two-segment arm; elbow bends to the side that keeps it below / behind the hand.
 function armTo(ctx, sh, hand, sleeve, glove, w, long = false) {
-  const SEG = long ? 6.2 : 5.2, dx = hand[0] - sh[0], dy = hand[1] - sh[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
+  const SEG = long ? 7.6 : 7, dx = hand[0] - sh[0], dy = hand[1] - sh[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
   const h = Math.sqrt(SEG * SEG - (d / 2) * (d / 2)), n = Math.hypot(dx, dy) || 1;
   const elbow = [sh[0] + dx / 2 - dy / n * h, sh[1] + dy / 2 + dx / n * h];
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = sleeve; ctx.lineWidth = w;
-  ctx.beginPath(); ctx.moveTo(sh[0], sh[1]); ctx.lineTo(elbow[0], elbow[1]); ctx.lineTo(hand[0], hand[1]); ctx.stroke();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = sleeve;
+  if (!/rgba/.test(sleeve)) {                                                        // dark edge so the arm reads against the body
+    ctx.strokeStyle = 'rgba(10,6,14,.55)'; ctx.lineWidth = w + 2.4; ctx.beginPath(); ctx.moveTo(sh[0], sh[1]); ctx.lineTo(elbow[0], elbow[1]); ctx.lineTo(hand[0], hand[1]); ctx.stroke();
+    ctx.strokeStyle = sleeve;
+  }
+  ctx.fillStyle = sleeve; ctx.beginPath(); ctx.arc(sh[0], sh[1] + .4, w * .78, 0, Math.PI * 2); ctx.fill();          // shoulder (deltoid)
+  ctx.lineWidth = w + 1; ctx.beginPath(); ctx.moveTo(sh[0], sh[1]); ctx.lineTo(elbow[0], elbow[1]); ctx.stroke();   // upper arm, a little thicker
+  ctx.lineWidth = w * .92; ctx.beginPath(); ctx.moveTo(elbow[0], elbow[1]); ctx.lineTo(hand[0], hand[1]); ctx.stroke();   // forearm
   if (HAND_BIG) {                                                  // gauntlets: a wide metal cuff on the forearm and a bigger fist
     const ex = elbow[0] - hand[0], ey = elbow[1] - hand[1], el = Math.hypot(ex, ey) || 1;
     ctx.strokeStyle = glove; ctx.lineWidth = w + 2.2; ctx.lineCap = 'butt';
@@ -530,20 +536,22 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
 
   // far arm swings opposite the near leg; holds the second dagger
   const casting = p.castT > 0 || !!p.hang;
-  if (!casting) upper(() => {
+  const offFront = w.type === 'gauntlets' && p.atk && p.atk.def.off;     // a cross / rear uppercut comes across the front of the body
+  const farArm = front => upper(() => {
     let a;
     if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (offAng !== null) a = offAng;
     else if (p.atk) a = 2.3; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh = [FAR_SHOULDER.x, FAR_SHOULDER.y], hand = [sh[0] + Math.cos(a) * FAR_ARM + offExt, sh[1] + Math.sin(a) * FAR_ARM + .5];
-    const darkSleeve = W ? sleeve : shade(chest.body, .65);
-    armTo(ctx, sh, hand, darkSleeve, W ? glove : shade(gear.hands.color, .7), 3.4);
+    const darkSleeve = W ? sleeve : shade(chest.body, front ? 1.15 : .65);
+    armTo(ctx, front ? [sh[0] + 2.5, sh[1] + .6] : sh, hand, darkSleeve, W ? glove : shade(gear.hands.color, front ? 1 : .7), front ? 3.7 : 3.4);
     if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive, Math.atan2(hand[1] - sh[1], hand[0] - sh[0]));
     if (w.type === 'daggers') {
       const oa = offAng !== null ? offAng : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
       ctx.strokeStyle = offAng !== null && offLive ? '#fff4e0' : w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * OFF_DAGGER, hand[1] + s * OFF_DAGGER); ctx.stroke();
     }
   });
+  if (!casting && !offFront) farArm(false);
 
   leg(ctx, [FEMALE ? -2.6 : -2, 8 - LIFT + cr * 11.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.9 : 4.2);
   leg(ctx, [FEMALE ? 2.6 : 2, 8 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 4.1 : 4.5);
@@ -588,7 +596,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const pull = p.atk && p.atk.def.shot ? (p.atk.t < p.atk.def.a0 ? Math.min(1, p.atk.t / p.atk.def.a0) : 0) : 0;
   EDGE = p.atk && p.atk.def.to !== p.atk.def.from ? Math.sign(p.atk.def.to - p.atk.def.from) : 1;
   ctx.save(); ctx.translate(ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull); ctx.restore();
-  armTo(ctx, [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5], [hx, hy], sleeve, glove, 3.8);
+  armTo(ctx, [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5], [hx, hy], W ? sleeve : shade(sleeve, 1.25), glove, 3.8);   // a shade lighter than the chest so the arm reads against it
+  if (!casting && offFront) farArm(true);
   if (!W) pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
   if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY); hairOverHood(ctx, look); });
   ctx.restore();
