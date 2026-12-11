@@ -356,7 +356,8 @@ function armTo(ctx, sh, hand, sleeve, glove, w, long = false) {
 }
 let HAND_BIG = false;   // set per hero draw: plate gauntlets on (hands slot) or a gauntlet weapon
 
-let EDGE = 1;   // which side the axe bit / scythe blade faces: the way the current swing turns, so the edge strikes first
+let EDGE = 1;
+let FLAT = 1;   // < 1 while the scythe spins horizontally: its blade lies flat, so from the side it's a thin sliver   // which side the axe bit / scythe blade faces: the way the current swing turns, so the edge strikes first
 function weapon(ctx, w, ang, len, live, heavy, pull = 0) {
   const r = weaponBase(ctx, w, ang, len, live, heavy, pull);
   if (w.look) weaponExtras(ctx, w, ang, len, r.hx, r.hy);
@@ -428,6 +429,7 @@ function weaponBase(ctx, w, ang, len, live, heavy, pull = 0) {
     ctx.beginPath(); ctx.moveTo(hx - c * 14, hy - s * 14); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke();
     const tx = hx + c * len, ty = hy + s * len, back = ang + EDGE * Math.PI / 2;
     ctx.save();
+    if (FLAT < 1) { ctx.translate(tx, ty); ctx.rotate(ang); ctx.scale(1, FLAT); ctx.rotate(-ang); ctx.translate(-tx, -ty); }   // blade lying flat (spinning): seen edge-on
     ctx.fillStyle = live ? '#f4fbff' : w.blade;
     ctx.beginPath(); ctx.moveTo(tx, ty);
     ctx.quadraticCurveTo(tx + Math.cos(back) * 18 + c * 6, ty + Math.sin(back) * 18 + s * 6, tx + Math.cos(back) * 24 - c * 14, ty + Math.sin(back) * 24 - s * 14);
@@ -671,7 +673,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     armTo(ctx, [SHOULDER.x - 1, SHOULDER.y - 3.5], gh, W ? sleeve : shade(sleeve, 1.25), glove, 3.8);
     fist(ctx, w, gh[0], gh[1], false, -.5);
   } else {
-    ctx.save(); ctx.translate(carry ? 0 : ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull); ctx.restore(); CARRY = null;
+    FLAT = sp ? .14 : 1;
+    ctx.save(); ctx.translate(carry ? 0 : ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull); ctx.restore(); CARRY = null; FLAT = 1;
     armTo(ctx, [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5], [hx, hy], W ? sleeve : shade(sleeve, 1.25), glove, 3.8);   // a shade lighter than the chest so the arm reads against it
   }
   if (!casting && offFront) farArm(true);
