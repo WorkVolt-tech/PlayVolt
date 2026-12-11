@@ -419,6 +419,7 @@ function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
   const d = a.def, sg = Math.sign(d.to - d.from), start = d.from - sg * .4;
   const fade = a.t <= d.a1 ? 1 : Math.max(0, 1 - (a.t - d.a1) / 120);
   if (fade <= 0) return;
+  if (w.type === 'gauntlets') { punchTrail(ctx, w, ang, piv, arm, ext, fade, d); return; }
   if (d.thrust) {                                       // stab: a straight streak along the blade
     const c = Math.cos(ang), s = Math.sin(ang), r1 = arm + ext + len + 6, r0 = Math.max(arm, r1 - 26 - ext * 1.5);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
@@ -537,7 +538,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     const sh = [FAR_SHOULDER.x, FAR_SHOULDER.y], hand = [sh[0] + Math.cos(a) * FAR_ARM + offExt, sh[1] + Math.sin(a) * FAR_ARM + .5];
     const darkSleeve = W ? sleeve : shade(chest.body, .65);
     armTo(ctx, sh, hand, darkSleeve, W ? glove : shade(gear.hands.color, .7), 3.4);
-    if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive);
+    if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive, Math.atan2(hand[1] - sh[1], hand[0] - sh[0]));
     if (w.type === 'daggers') {
       const oa = offAng !== null ? offAng : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
       ctx.strokeStyle = offAng !== null && offLive ? '#fff4e0' : w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * OFF_DAGGER, hand[1] + s * OFF_DAGGER); ctx.stroke();
@@ -595,10 +596,29 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
 }
 
 // the new melee weapons, drawn along the swing angle from the hand
-function fist(ctx, w, x, y, live) {
-  ctx.fillStyle = live ? '#fff4e0' : w.blade; ctx.beginPath(); ctx.arc(x, y, 3.4, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = w.guard; ctx.fillRect(x - 3.4, y + 1.2, 6.8, 1.6);
-  ctx.fillStyle = '#e8e8ec'; for (const k of [-1.6, 0, 1.6]) { ctx.beginPath(); ctx.arc(x + 2.6, y + k, .8, 0, Math.PI * 2); ctx.fill(); }
+// a plate gauntlet on the hand, pointing along the forearm (ang): flared cuff, armoured fist, knuckle spikes
+function fist(ctx, w, x, y, live, ang = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  ctx.fillStyle = w.guard; ctx.beginPath(); ctx.moveTo(-9, -4.6); ctx.lineTo(-2, -3.8); ctx.lineTo(-2, 3.8); ctx.lineTo(-9, 4.6); ctx.closePath(); ctx.fill();   // cuff
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-8.5, -4, 6, 1);
+  ctx.fillStyle = live ? '#fff4e0' : w.blade; ctx.beginPath(); ctx.roundRect(-3, -4.2, 8.6, 8.4, 2.4); ctx.fill();   // the fist
+  ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(1.4, -4); ctx.lineTo(1.4, 4); ctx.moveTo(3.6, -4); ctx.lineTo(3.6, 4); ctx.stroke();   // finger plates
+  ctx.fillStyle = '#e8e8ec'; for (const k of [-2.6, 0, 2.6]) { ctx.beginPath(); ctx.moveTo(5.4, k - 1.1); ctx.lineTo(7.8, k); ctx.lineTo(5.4, k + 1.1); ctx.closePath(); ctx.fill(); }   // knuckle spikes
+  ctx.restore();
+}
+// punches: fist afterimages along the jab and a burst where it lands (instead of a blade streak)
+function punchTrail(ctx, w, ang, piv, arm, ext, fade, d) {
+  const c = Math.cos(ang), s = Math.sin(ang), r = arm + ext + 4, tx = piv.x + c * r, ty = piv.y + s * r;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 1; i <= 3; i++) {                                                     // speed ghosts behind the fist
+    const k = r - i * 5.5; ctx.globalAlpha = .28 * fade * (1 - i / 4); ctx.fillStyle = w.trail[0];
+    ctx.beginPath(); ctx.arc(piv.x + c * k, piv.y + s * k, 4.6 - i * .6, 0, Math.PI * 2); ctx.fill();
+  }
+  const R = (d.heavy ? 11 : 7) * (1.25 - fade * .5);                                 // impact burst
+  ctx.globalAlpha = .75 * fade; ctx.strokeStyle = w.trail[1]; ctx.lineWidth = d.heavy ? 2.4 : 1.6;
+  ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = ang + (i - 3.5) * .42, r0 = R * .45, r1 = R * (i % 2 ? .8 : 1.15); ctx.moveTo(tx + c * 3 + Math.cos(a) * r0, ty + s * 3 + Math.sin(a) * r0); ctx.lineTo(tx + c * 3 + Math.cos(a) * r1, ty + s * 3 + Math.sin(a) * r1); } ctx.stroke();
+  ctx.globalAlpha = .45 * fade; ctx.fillStyle = w.trail[0]; ctx.beginPath(); ctx.arc(tx + c * 3, ty + s * 3, R * .5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
 }
 const MELEE_DRAW = {
   greatsword(ctx, w, c, s, hx, hy, len, live, heavy) {
@@ -634,7 +654,7 @@ const MELEE_DRAW = {
     ctx.strokeStyle = live ? '#ffffff' : 'rgba(255,255,255,.55)'; ctx.lineWidth = .9;          // bright edge
     q = P(7, 6.5); ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.quadraticCurveTo(cp[0], cp[1], lo[0], lo[1]); ctx.stroke();
   },
-  gauntlets(ctx, w, c, s, hx, hy, len, live) { fist(ctx, w, hx + c * 1.5, hy + s * 1.5, live); },
+  gauntlets(ctx, w, c, s, hx, hy, len, live) { fist(ctx, w, hx + c * 1.5, hy + s * 1.5, live, Math.atan2(s, c)); },
   whip(ctx, w, c, s, hx, hy, len, live) {
     ctx.strokeStyle = w.guard; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - c * 3, hy - s * 3); ctx.lineTo(hx + c * 6, hy + s * 6); ctx.stroke();   // handle
     const sx = hx + c * 6, sy = hy + s * 6;

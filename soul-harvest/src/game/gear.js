@@ -115,7 +115,7 @@ export const DEFAULT_LOADOUT = {
 export const REST = {
   sword: { len: 32, idle: 1.25, run: 2.35 }, scythe: { len: 40, idle: -1.25, run: 2.75 }, daggers: { len: 20, idle: 1.25, run: 2.35 },
   greatsword: { len: 50, idle: -2.35, run: -2.5 }, spear: { len: 54, idle: -1.3, run: 2.8 }, axe: { len: 40, idle: -2.3, run: -2.45 },   // heavy: carried on the shoulder like the greatsword
-  gauntlets: { len: 6, idle: 1.2, run: 1.5 }, whip: { len: 22, idle: 1.45, run: 1.6 },
+  gauntlets: { len: 8, idle: 1.2, run: 1.5 }, whip: { len: 22, idle: 1.45, run: 1.6 },
   bow: { len: 22, idle: 1.05, run: 1.3 }, crossbow: { len: 20, idle: .55, run: .7 }, staff: { len: 40, idle: -1.3, run: -1.1 }, wand: { len: 16, idle: 1.15, run: 2.3 },
   glock: { len: 12, idle: 1.2, run: 1.3 }, revolver: { len: 14, idle: 1.2, run: 1.3 }, machinegun: { len: 24, idle: .5, run: .6 }, rifle: { len: 26, idle: .45, run: .55 }, bazooka: { len: 26, idle: -.15, run: -.1 },
 };

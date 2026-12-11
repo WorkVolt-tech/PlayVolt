@@ -92,7 +92,7 @@ export const MOVESETS = {
       { id: 'F5', dur: 360, a0: 120, a1: 200, dmg: 36, lunge: 5, from: 1.3, to: -1.6, thrust: 7, kb: 5, stop: 80, shake: 6, blade: 8, heavy: true, launch: true },
     ],
     crouch: { id: 'crouch', dur: 170, a0: 40, a1: 90, dmg: 12, lunge: 2, from: .7, to: .6, thrust: 10, kb: 2, stop: 25, shake: 1, blade: 8 },
-    air:    { id: 'air', dur: 240, a0: 50, a1: 140, dmg: 16, lunge: 0, from: .6, to: .9, thrust: 8, kb: 3, stop: 30, shake: 2, blade: 8, pogo: true, both: true },
+    air:    { id: 'air', dur: 230, a0: 45, a1: 120, dmg: 16, lunge: 0, from: .12, to: .04, thrust: 14, kb: 3, stop: 30, shake: 2, blade: 9, both: true },   // a straight two-fist jab forward (Down + Attack is the plunge)
     up:     { id: 'up', dur: 260, a0: 80, a1: 150, dmg: 20, lunge: 0, from: 1.0, to: -1.55, thrust: 6, kb: 3, stop: 40, shake: 3, blade: 8, launch: true },
     plunge: { id: 'plunge', dur: 99999, a0: 0, a1: 99999, blade: 8, from: 1.57, to: 1.57 },
   },
