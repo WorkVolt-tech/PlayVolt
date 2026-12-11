@@ -521,7 +521,17 @@ function nearGripArm(ctx, sh, hand, sleeve, glove, headY) {
 const HOLD = { greatsword: { hand: [7.2, -8.6], ang: -2.3, g2: -5 }, scythe: { hand: [7.6, -8.2], ang: -2.25, g2: -8 }, axe: { hand: [7.6, -8.2], ang: -2.3, g2: -7 },
   // spear and staff stand upright beside you, hand at chest height (the spear only at rest: running, it trails low)
   spear: { hand: [8, -5.5], ang: -1.42, g2: -9, idleOnly: true }, staff: { hand: [8, -5.5], ang: -1.45 } };
-let CARRY = null;   // set per draw: where the hand is when a heavy weapon rests on the shoulder
+// Reference-based ready poses. These change only visual resting/running
+// transforms, not the attack angles, collision reach or weapon geometry.
+// Coordinate units match the existing hero rig (+x forward, +y downward).
+const READY_HOLD = {
+  sword:   { hand:[8,-3.8], ang:.42, runAng:.58 },
+  daggers: { hand:[9,-6.8], ang:-.38, runAng:-.25, offHand:[6.2,-2.8], offAng:.16 },
+  whip:    { hand:[7,-.8], ang:1.42, runAng:1.60 },
+  staff:   { hand:[8,-5.2], ang:-1.12, runAng:-1.18 },
+  wand:    { hand:[8.8,-7.2], ang:-.76, runAng:-.58 },
+};
+let CARRY = null;   // actual visual weapon origin for the current draw
 function weaponBase(ctx, w, ang, len, live, heavy, pull = 0) {
   const c = Math.cos(ang), s = Math.sin(ang);
   const R = reachAt(ang), hx = CARRY ? CARRY[0] : SHOULDER.x + c * R, hy = CARRY ? CARRY[1] : SHOULDER.y + s * R;
@@ -687,9 +697,11 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
 
   // Compute the unchanged weapon transform before drawing the far arm.
   const casting = p.castT > 0 || !!p.hang;
-  const hold = !p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling && HOLD[w.type] && !(HOLD[w.type].idleOnly && (run || !p.onGround)) ? HOLD[w.type] : null;
+  const ready = !p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling
+    && !p.climb && !p.guarding && !p.crouching && p.onGround ? READY_HOLD[w.type] : null;
+  const hold = ready || (!p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling && HOLD[w.type] && !(HOLD[w.type].idleOnly && (run || !p.onGround)) ? HOLD[w.type] : null);
   const carry = !!hold;
-  if (hold) ang = hold.ang + (run ? Math.sin(ph) * .06 : breath * .02);
+  if (hold) ang = (run && hold.runAng !== undefined ? hold.runAng : hold.ang) + (run ? Math.sin(ph) * .06 : breath * .02);
   const c = Math.cos(ang), sn = Math.sin(ang);
   const RA=reachAt(ang);
   let hx=carry?hold.hand[0]:SHOULDER.x+c*RA+ext, hy=carry?hold.hand[1]+(p.onGround?0:-.6):SHOULDER.y+sn*RA;
@@ -731,12 +743,14 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     else if (offAng !== null) a = offAng;
     else if (p.atk) a = 2.3; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh=[FAR_SHOULDER.x,FAR_SHOULDER.y], root=front?[sh[0]+2.5,sh[1]+.6]:sh;
-    const hand=reachableHand(root,grip||(boxGuard?[5.6,-11.6+bob]:[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
+    const restOff=ready && w.type==='daggers' ? [ready.offHand[0],ready.offHand[1]+(run?Math.sin(ph)*.55:breath*.2)] : null;
+    const hand=reachableHand(root,grip||(boxGuard?[5.5,-9.5+bob]:restOff||[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
     const darkSleeve = W ? sleeve : shade(chest.body, grip ? .9 : front ? 1.15 : .65);
-    armTo(ctx, front ? [sh[0] + 2.5, sh[1] + .6] : sh, hand, darkSleeve, W ? glove : shade(gear.hands.color, front ? 1 : .7), front ? 3.7 : 3.4);
+    armTo(ctx, root, hand, darkSleeve, W ? glove : shade(gear.hands.color, front ? 1 : .7), front ? 3.7 : 3.4,
+      false, (restOff || boxGuard) ? tuckedElbow(root,hand,false,headY) : null);
     if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive, boxGuard ? -.55 : Math.atan2(hand[1] - sh[1], hand[0] - sh[0]));
     if (w.type === 'daggers') {
-      const oa = offAng !== null ? offAng : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
+      const oa = offAng !== null ? offAng : restOff ? ready.offAng+(run?Math.sin(ph)*.06:0) : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
       ctx.strokeStyle = offAng !== null && offLive ? '#fff4e0' : w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * OFF_DAGGER, hand[1] + s * OFF_DAGGER); ctx.stroke();
     }
   });
@@ -797,8 +811,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   EDGE = p.atk && p.atk.def.to !== p.atk.def.from ? Math.sign(p.atk.def.to - p.atk.def.from) : 1;
   if (boxGuard) {                                                            // lead fist up at the chin, elbow tucked
     CARRY = null;
-    const gh = [9.6, -12.6 - bob];
-    armTo(ctx, [SHOULDER.x - 1, SHOULDER.y - 3.5], gh, W ? sleeve : shade(sleeve, 1.25), glove, 3.8);
+    const gh = [9.6, -10.6 - bob], sh=[SHOULDER.x-1,SHOULDER.y-3.5];
+    armTo(ctx, sh, gh, W ? sleeve : shade(sleeve, 1.25), glove, 3.8,false,tuckedElbow(sh,gh,true,headY));
     fist(ctx, w, gh[0], gh[1], false, -.5);
   } else {
     FLAT = sp ? .14 : 1;
