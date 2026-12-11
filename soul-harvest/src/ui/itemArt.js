@@ -47,7 +47,7 @@ export function itemArt(inst, size = 96) {
   if (inst.slot === 'weapon') (WEAPON[b.type] || WEAPON.sword)(g, look);
   else (ARMOR[inst.slot] || ARMOR.chest)(g, look, b);
   g.restore();
-  if (el) elementFx(g, elKey, el, R, inst.slot === 'weapon');
+  if (el) elementFx(g, elKey, el, R, inst.slot === 'weapon' ? b.type : null);
   if (soulCol) wisps(g, soulCol, R);
   frame(g, rar);
   const url = cv.toDataURL(); cache.set(key, url); return url;
@@ -152,15 +152,37 @@ const ARMOR = {
 function trimLine(g, l, b, x0, x1, y = -2) { if (!b.trim && l.rar[2] < 2) return; g.strokeStyle = hex(b.trim || l.rar[1]); g.lineWidth = 2; g.beginPath(); g.moveTo(x0 + 2, y); g.lineTo(x1 - 2, y); g.stroke(); }
 
 // ── element effects over the item ──
-function elementFx(g, k, el, R, onLine) {
-  const at = () => { if (!onLine) return [30 + R() * 40, 30 + R() * 40]; const t = .1 + R() * .8; return [22 + 56 * t + (R() - .5) * 12, 78 - 56 * t + (R() - .5) * 12]; };
+// the part of each portrait where the element shows — the part that does the damage
+const D45 = Math.SQRT1_2, diagPt = (x, y) => [50 + (x + y) * D45, 50 + (y - x) * D45];
+const quadPt = (A, B, C, u) => [(1 - u) * (1 - u) * A[0] + 2 * (1 - u) * u * B[0] + u * u * C[0], (1 - u) * (1 - u) * A[1] + 2 * (1 - u) * u * B[1] + u * u * C[1]];
+const GUN_BOX = { glock: [30, 7], revolver: [34, 6], machinegun: [64, 8], rifle: [66, 6], bazooka: [70, 11] };
+function zonePt(type, R) {
+  const u = R(), j = () => (R() - .5);
+  switch (type) {
+    case 'sword': return diagPt(-20 + u * 58, j() * 7);
+    case 'greatsword': return diagPt(-25 + u * 63, j() * 11);
+    case 'daggers': return diagPt(-8 + u * 24, j() * 26);
+    case 'scythe': return diagPt(40 - u * 36, 2 + 26 * Math.pow(u, .8) + j() * 4);
+    case 'spear': return diagPt(26 + u * 20, j() * 6);
+    case 'axe': return diagPt(12 + u * 20, 6 + R() * 12);
+    case 'staff': return diagPt(36 + j() * 10, j() * 10);
+    case 'wand': return diagPt(24 + j() * 6, j() * 6);
+    case 'bow': return diagPt(...quadPt([-36, -4], [0, 34], [36, -4], u < .5 ? .08 + u * .6 : .32 + u * .6));
+    case 'crossbow': return diagPt(...quadPt([20, -26], [30, 0], [20, 26], .1 + u * .8));
+    case 'whip': return [40 + u * 34 + j() * 8, 66 - u * 34 + j() * 10];
+    default: if (GUN_BOX[type]) { const [len, h] = GUN_BOX[type], x = u * len, y = -h + R() * h * 1.6, a = -.18; return [50 - len / 2 + x * Math.cos(a) - y * Math.sin(a), 52 + x * Math.sin(a) + y * Math.cos(a)]; }
+      return [34 + R() * 32, 36 + R() * 32];                                                    // gauntlets and armor: on the piece
+  }
+}
+function elementFx(g, k, el, R, type) {
+  const at = () => zonePt(type, R);
   g.save(); g.globalCompositeOperation = 'lighter';
   if (k === 'fire') for (let i = 0; i < 10; i++) { const [x, y] = at(), h = 6 + R() * 10; const f = g.createLinearGradient(x, y, x, y - h); f.addColorStop(0, '#ff5a1a'); f.addColorStop(1, 'rgba(255,220,120,0)'); g.fillStyle = f; g.beginPath(); g.moveTo(x - 4, y); g.quadraticCurveTo(x - 3, y - h * .6, x, y - h); g.quadraticCurveTo(x + 3, y - h * .6, x + 4, y); g.fill(); }
   else if (k === 'ice') { g.strokeStyle = el[1]; g.lineWidth = 1; for (let i = 0; i < 6; i++) { const [x, y] = at(), r = 2.5 + R() * 3.5; for (let a = 0; a < 3; a++) { const t = a * Math.PI / 3; g.beginPath(); g.moveTo(x - Math.cos(t) * r, y - Math.sin(t) * r); g.lineTo(x + Math.cos(t) * r, y + Math.sin(t) * r); g.stroke(); } } }
   else if (k === 'lightning') { g.strokeStyle = el[1]; g.lineWidth = 1.4; for (let i = 0; i < 4; i++) { let [x, y] = at(); g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 3; j++) { x += (R() - .5) * 16; y += (R() - .5) * 16; g.lineTo(x, y); } g.stroke(); } }
   else if (k === 'poison') { g.fillStyle = el[0]; for (let i = 0; i < 7; i++) { const [x, y0] = at(), y = y0 + 6; g.beginPath(); g.arc(x, y, 1.5 + R() * 2, 0, Math.PI * 2); g.fill(); g.fillRect(x - .7, y - 6, 1.4, 6); } }
-  else if (k === 'holy') { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.strokeStyle = el[1]; g.globalAlpha = .35; g.lineWidth = 3; g.beginPath(); g.moveTo(50 + Math.cos(a) * 10, 50 + Math.sin(a) * 10); g.lineTo(50 + Math.cos(a) * 48, 50 + Math.sin(a) * 48); g.stroke(); } }
-  else if (k === 'dark') { g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 10; i++) { g.fillStyle = `rgba(40,0,70,${.25 + R() * .25})`; g.beginPath(); g.arc(R() * 100, 60 + R() * 40, 8 + R() * 12, 0, Math.PI * 2); g.fill(); } g.globalCompositeOperation = 'lighter'; g.fillStyle = el[0]; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(R() * 100, R() * 100, 1.2, 0, Math.PI * 2); g.fill(); } }
+  else if (k === 'holy') { for (let i = 0; i < 5; i++) { const [x, y] = at(); g.strokeStyle = el[1]; g.globalAlpha = .5; g.lineWidth = 1.2; for (let a = 0; a < 4; a++) { const t = a * Math.PI / 4; g.beginPath(); g.moveTo(x - Math.cos(t) * 5, y - Math.sin(t) * 5); g.lineTo(x + Math.cos(t) * 5, y + Math.sin(t) * 5); g.stroke(); } const q = g.createRadialGradient(x, y, 0, x, y, 7); q.addColorStop(0, el[1]); q.addColorStop(1, 'rgba(255,240,200,0)'); g.globalAlpha = .6; g.fillStyle = q; g.fillRect(x - 7, y - 7, 14, 14); } }   // glints of light on the blade
+  else if (k === 'dark') { g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 8; i++) { const [x, y] = at(); g.fillStyle = `rgba(60,10,100,${.3 + R() * .25})`; g.beginPath(); g.arc(x, y - 3, 4 + R() * 5, 0, Math.PI * 2); g.fill(); } g.globalCompositeOperation = 'lighter'; g.fillStyle = el[0]; for (let i = 0; i < 6; i++) { const [x, y] = at(); g.beginPath(); g.arc(x, y, 1.3, 0, Math.PI * 2); g.fill(); } }   // shadow smoke off the blade
   else if (k === 'blood') { g.globalCompositeOperation = 'source-over'; g.fillStyle = '#c8101e'; for (let i = 0; i < 6; i++) { const [x, y] = at(); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x - 2, y + 6, x, y + 8 + R() * 8); g.quadraticCurveTo(x + 2, y + 6, x, y); g.fill(); } g.globalCompositeOperation = 'lighter'; const r = g.createRadialGradient(50, 50, 4, 50, 50, 40); r.addColorStop(0, 'rgba(255,40,60,.35)'); r.addColorStop(1, 'rgba(255,40,60,0)'); g.fillStyle = r; g.fillRect(0, 0, 100, 100); }
   g.restore();
 }

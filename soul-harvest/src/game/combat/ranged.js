@@ -1,9 +1,11 @@
 // Ranged & magic weapons — bow, crossbow, staff, wand. Same buttons as melee (Attack, Up+Attack, Down+Attack,
 import { bloodMult, critMult, meleeDamage } from './attrs.js';
+import { elemBit } from './elemFx.js';
 import { onMasteryHit, shotMarks } from './mastery.js';
 import { addFx } from './skills.js';
 import { S, ctx, shake } from '../core/state.js';
 import { addPart, floatTxt, worldToScreen } from '../core/util.js';
+import { glow } from '../entities/enemy.js';
 import { knock, player } from '../entities/player.js';
 import { game } from '../game.js';
 import { ARM, LIFT, SHOULDER } from '../hero.js';
@@ -156,7 +158,8 @@ export function fireShots(p, d) {
     const soul = soulShot(d);
     const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
     const am = FAMILY[S.ATK.type] === 'firearm' && st.ammo && AMMO[st.ammo];
-    wshots.push({ ...sh, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: soul ? soul.col : am ? am.col : col, soul: weak ? null : soul, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1)), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
+    const look = S.kit.gear.weapon.look, el = look && (look.soul ? null : look.el), elCol = el && look.elCol;   // the weapon's element rides on its shots
+    wshots.push({ ...sh, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1)), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
   addPart(p.x + dir * (SHOULDER.x + reach), p.y + upY + SHOULDER.y, col, sh.kind === 'arrow' ? 3 : 6, 3);
@@ -273,7 +276,7 @@ export function drawWeaponShots() {
       const L = s.kind === 'bolt' ? 14 : 18;
       ctx.strokeStyle = s.kind === 'bolt' ? '#5a4a3a' : '#8a6a3a'; ctx.lineWidth = s.kind === 'bolt' ? 2.4 : 1.6;
       ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(0, 0); ctx.stroke();
-      ctx.fillStyle = '#d8dde4'; ctx.beginPath(); ctx.moveTo(3, 0); ctx.lineTo(-3, -2.4); ctx.lineTo(-3, 2.4); ctx.fill();       // head
+      ctx.fillStyle = s.elCol ? s.elCol[1] : '#d8dde4'; ctx.beginPath(); ctx.moveTo(3, 0); ctx.lineTo(-3, -2.4); ctx.lineTo(-3, 2.4); ctx.fill();       // head (element-tinted)
       ctx.fillStyle = s.kind === 'bolt' ? '#8a2a2a' : '#e8e0d0';                                                                   // fletching
       ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(-L - 4, -3); ctx.lineTo(-L + 4, 0); ctx.lineTo(-L - 4, 3); ctx.fill();
     } else {
@@ -285,6 +288,13 @@ export function drawWeaponShots() {
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, s.y, s.r * 2.2, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
+    if (s.el && s.elCol) {                                        // the element streams off the shot
+      const t = performance.now(), pts = [...s.trail, [s.x, s.y]], n = Math.min(4, pts.length);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < n; i++) { const [tx, ty] = pts[pts.length - 1 - i * Math.max(1, Math.floor(pts.length / n))] || pts[0]; elemBit(ctx, s.el, s.elCol, worldToScreen(tx), ty, (t * .003 + i * .3) % 1, i, t, 0, 1, .9); }
+      if (s.kind === 'bullet' || s.kind === 'arrow' || s.kind === 'bolt') { ctx.globalAlpha = .5; glow(sx, s.y, s.elCol[0], 6, .5); }
+      ctx.restore();
+    }
   }
 }
 

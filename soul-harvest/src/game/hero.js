@@ -1,5 +1,6 @@
 import { formPose } from './combat/soulforms.js';
-import { drawRangedWeapon, isRanged , RANGED_IDLE } from './combat/ranged.js';
+import { GUNS, drawRangedWeapon, isRanged } from './combat/ranged.js';
+import { elemBit } from './combat/elemFx.js';
 import { REST } from './gear.js';
 // Soul Harvest — the hooded knight, drawn from his look + equipment.
 // Local space: facing right (+x forward, +y down), body center at (0,0), feet at y = 19.
@@ -329,10 +330,28 @@ function weapon(ctx, w, ang, len, live, heavy, pull = 0) {
 // the item's own details on the weapon in your hand (loot/itemLook.js): crossguard style, pommel and guard gems,
 // glowing runes along the blade, and its element (or infused soul) animating along it
 const BLADED = new Set(['sword', 'greatsword', 'daggers', 'axe', 'scythe', 'spear']);
+// where a weapon's element shows: the part that does the damage. u: 0→1 across that part.
+const GUN_LEN = { glock: 11, revolver: 15, machinegun: 25, rifle: 26, bazooka: 26 };
+function zone(w, ang, len, hx, hy) {
+  const c = Math.cos(ang), s = Math.sin(ang), px = -s, py = c, L = (a, b = 0) => [hx + c * a + px * b, hy + s * a + py * b];
+  const quad = (A, B, C, u) => [(1 - u) * (1 - u) * A[0] + 2 * (1 - u) * u * B[0] + u * u * C[0], (1 - u) * (1 - u) * A[1] + 2 * (1 - u) * u * B[1] + u * u * C[1]];
+  switch (w.type) {
+    case 'axe': return u => L(len - 3 + (u - .5) * 14, EDGE * (3 + 7 * Math.sin(u * Math.PI)));                                     // the bit
+    case 'spear': return u => L(len - 9 + u * 11, (u - .5) * 3);                                                                    // the head
+    case 'scythe': return u => L(len - u * 14, EDGE * (3 + u * 18) * (1 - u * .3));                                                  // along the curved blade
+    case 'gauntlets': return u => L(1.5 + Math.cos(u * 6.28) * 3, Math.sin(u * 6.28) * 3);                                          // around the fist
+    case 'staff': return u => L(43 + Math.cos(u * 6.28) * 3, Math.sin(u * 6.28) * 3);                                               // the stone
+    case 'wand': return u => L(16 + (u - .5) * 3, (u - .5) * 2);                                                                     // the tip
+    case 'bow': { const A = L(-3, 15), B = L(6, 0), C = L(-3, -15); return u => quad(A, B, C, u < .5 ? u * .7 : .3 + u * .7); }      // the limbs, not the grip
+    case 'crossbow': { const A = L(7, 10), B = L(13, 0), C = L(7, -10); return u => quad(A, B, C, u); }                              // the prod
+    default:
+      if (GUNS.has(w.type)) return u => L(1 + u * (GUN_LEN[w.type] - 1), -.8);                                                       // along the body
+      return u => L(len * (.3 + u * .65));                                                                                           // blades: sword, greatsword, daggers, whip
+  }
+}
 function weaponExtras(ctx, w, ang, len, hx, hy) {
   const L = w.look, c = Math.cos(ang), s = Math.sin(ang), px = -s, py = c, t = performance.now();
-  const ranged = isRanged(w.type), reach = ranged ? ((RANGED_IDLE[w.type] || {}).len || 16) : len;
-  const at = k => [hx + c * reach * k, hy + s * reach * k];
+  const ranged = isRanged(w.type), Z = zone(w, ang, len, hx, hy);
   ctx.save(); ctx.lineCap = 'round';
   if (BLADED.has(w.type) && w.type !== 'scythe' && w.type !== 'spear') {
     ctx.strokeStyle = w.guard; ctx.lineWidth = 1.6;                                              // crossguard style
@@ -340,26 +359,17 @@ function weaponExtras(ctx, w, ang, len, hx, hy) {
     else if (L.style === 2) { ctx.fillStyle = w.guard; for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + c * 3 + px * 4 * k, hy + s * 3 + py * 4 * k); ctx.lineTo(hx + px * 8 * k, hy + py * 8 * k); ctx.lineTo(hx + c * 1 + px * 4 * k, hy + s * 1 + py * 4 * k); ctx.fill(); } }
     ctx.fillStyle = L.gem; ctx.beginPath(); ctx.arc(hx - c * 4, hy - s * 4, 1.8, 0, Math.PI * 2); ctx.fill();   // pommel gem
     if (L.tier >= 2) { ctx.fillStyle = L.socketGem; ctx.beginPath(); ctx.arc(hx + c * 3, hy + s * 3, 1.6, 0, Math.PI * 2); ctx.fill(); }
-  } else if (ranged || w.type === 'spear' || w.type === 'scythe') { ctx.fillStyle = L.socketGem || L.gem; ctx.beginPath(); ctx.arc(hx + c * 4, hy + s * 4, 1.3, 0, Math.PI * 2); ctx.fill(); }
-  if (L.runes && !ranged) {                                                                       // glowing runes
+  } else { ctx.fillStyle = L.socketGem || L.gem; ctx.beginPath(); ctx.arc(hx + c * 4, hy + s * 4, 1.3, 0, Math.PI * 2); ctx.fill(); }
+  if (L.runes) {                                                                                  // glowing runes on the damaging part
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = L.runeCol;
-    for (let i = 0; i < L.runes; i++) { const k = .25 + i * .6 / L.runes, [x, y] = at(k); ctx.globalAlpha = .55 + .45 * Math.sin(t * .004 + i); ctx.fillRect(x - .9, y - .9, 1.8, 1.8); }
+    for (let i = 0; i < L.runes; i++) { const [x, y] = Z((i + .5) / L.runes); ctx.globalAlpha = .55 + .45 * Math.sin(t * .004 + i); ctx.fillRect(x - .9, y - .9, 1.8, 1.8); }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
   const fx = L.soul ? 'soul' : L.el;
-  if (fx) {                                                                                       // element / soul along the blade (or at the muzzle)
-    const col = L.soul ? [L.soul, '#ffffff'] : L.elCol, n = ranged ? 3 : 5;
+  if (fx) {                                                                                       // element / soul on that part
+    const col = L.soul ? [L.soul, '#ffffff'] : L.elCol, n = ranged ? 4 : 5;
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < n; i++) {
-      const ph = (t * .002 + i * .37) % 1, k = ranged ? .8 + i * .1 : .25 + i * .15, [x, y] = at(k);
-      if (fx === 'fire') { ctx.fillStyle = col[0]; ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.moveTo(x - 2.2, y); ctx.lineTo(x, y - 4 - ph * 7); ctx.lineTo(x + 2.2, y); ctx.fill(); }
-      else if (fx === 'ice') { ctx.strokeStyle = col[1]; ctx.globalAlpha = .5 + .5 * Math.sin(t * .006 + i * 2); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 2.6, y); ctx.lineTo(x + 2.6, y); ctx.moveTo(x, y - 2.6); ctx.lineTo(x, y + 2.6); ctx.stroke(); }
-      else if (fx === 'lightning') { if (Math.floor(t / 90 + i) % 3 === 0) { ctx.strokeStyle = col[1]; ctx.globalAlpha = .9; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + px * 3 + 1, y + py * 3 - 1); ctx.lineTo(x + px * 1 - 1, y + py * 5); ctx.stroke(); } }
-      else if (fx === 'poison' || fx === 'blood') { ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = fx === 'blood' ? '#d01020' : col[0]; ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.arc(x, y + ph * 9, 1.5, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = 'lighter'; }
-      else if (fx === 'holy') { ctx.fillStyle = col[1]; ctx.globalAlpha = .5 + .5 * Math.sin(t * .005 + i); ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill(); }
-      else if (fx === 'dark') { ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(40,0,70,.5)'; ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.arc(x, y - ph * 6, 2 + ph * 2, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = 'lighter'; }
-      else { ctx.fillStyle = col[0]; ctx.globalAlpha = (1 - ph) * .9; ctx.beginPath(); ctx.arc(x + Math.sin(t * .004 + i) * 2, y - ph * 8, 1.6, 0, Math.PI * 2); ctx.fill(); }   // soul wisps
-    }
+    for (let i = 0; i < n; i++) { const ph = (t * .002 + i * .37) % 1, [x, y] = Z((i + .5) / n); elemBit(ctx, fx, col, x, y, ph, i, t, px, py); }
   }
   ctx.restore();
 }
