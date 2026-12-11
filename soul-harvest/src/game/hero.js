@@ -320,6 +320,7 @@ function armTo(ctx, sh, hand, sleeve, glove, w, long = false) {
   ctx.fillStyle = glove; ctx.beginPath(); ctx.arc(hand[0], hand[1], 2.3, 0, Math.PI * 2); ctx.fill();
 }
 
+let EDGE = 1;   // which side the axe bit / scythe blade faces: the way the current swing turns, so the edge strikes first
 function weapon(ctx, w, ang, len, live, heavy, pull = 0) {
   const r = weaponBase(ctx, w, ang, len, live, heavy, pull);
   if (w.look) weaponExtras(ctx, w, ang, len, r.hx, r.hy);
@@ -372,7 +373,7 @@ function weaponBase(ctx, w, ang, len, live, heavy, pull = 0) {
     // shaft runs through the hand, curved blade at the far end bending back
     ctx.strokeStyle = w.guard; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(hx - c * 14, hy - s * 14); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke();
-    const tx = hx + c * len, ty = hy + s * len, back = ang - Math.PI / 2;
+    const tx = hx + c * len, ty = hy + s * len, back = ang + EDGE * Math.PI / 2;
     ctx.save();
     ctx.fillStyle = live ? '#f4fbff' : w.blade;
     ctx.beginPath(); ctx.moveTo(tx, ty);
@@ -567,6 +568,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const c = Math.cos(ang), sn = Math.sin(ang), hx = SHOULDER.x + c * ARM + ext, hy = SHOULDER.y + sn * ARM;
   const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
   const pull = p.atk && p.atk.def.shot ? (p.atk.t < p.atk.def.a0 ? Math.min(1, p.atk.t / p.atk.def.a0) : 0) : 0;
+  EDGE = p.atk && p.atk.def.to !== p.atk.def.from ? Math.sign(p.atk.def.to - p.atk.def.from) : 1;
   ctx.save(); ctx.translate(ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull); ctx.restore();
   armTo(ctx, [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5], [hx, hy], sleeve, glove, 3.8);
   if (!W) pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
@@ -602,7 +604,7 @@ const MELEE_DRAW = {
   },
   axe(ctx, w, c, s, hx, hy, len, live) {
     ctx.strokeStyle = w.guard; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - c * 5, hy - s * 5); ctx.lineTo(hx + c * (len + 2), hy + s * (len + 2)); ctx.stroke();
-    const px = s, py = -c, tx = hx + c * (len - 3), ty = hy + s * (len - 3);                  // the bit faces the swing
+    const px = -s * EDGE, py = c * EDGE, tx = hx + c * (len - 3), ty = hy + s * (len - 3);    // the bit faces the swing
     ctx.fillStyle = live ? '#fff4e0' : w.blade;
     ctx.beginPath(); ctx.moveTo(tx - c * 4, ty - s * 4); ctx.lineTo(tx - c * 9 + px * 10, ty - s * 9 + py * 10);
     ctx.quadraticCurveTo(tx + px * 14, ty + py * 14, tx + c * 7 + px * 10, ty + s * 7 + py * 10); ctx.lineTo(tx + c * 4, ty + s * 4); ctx.fill();
