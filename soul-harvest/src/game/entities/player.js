@@ -379,7 +379,11 @@ export const player = {
     if (S.ATK.ranged && !canFire()) return;                  // gun empty: reloading
     let def;
     if (held.up && !down) def = S.ATK.up;                 // Up + Attack: rising slash / upward stab (anti-air)
-    else if (!this.onGround) def = S.ATK.air;
+    else if (!this.onGround) {
+      def = S.ATK.air;
+      // ranged weapons in the air shoot straight ahead; hold forward (left/right) while shooting to aim diagonally down
+      if (S.ATK.ranged && def.shot && !(held.left || held.right)) def = def.level0 || (def.level0 = { ...def, aim: 0 });   // a level copy of the air shot, made once
+    }
     else if (down) def = S.ATK.crouch;
     else { const n = S.ATK.combo.length; def = S.ATK.combo[this.comboStep % n]; this.comboStep = (this.comboStep + 1) % n; this.combo = this.comboStep === 0 ? n : this.comboStep; }
     this.comboT = def.dur + 380;
