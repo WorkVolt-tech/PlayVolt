@@ -23,7 +23,7 @@ import { platforms } from '../world/level.js';
 //   Wand     — fast little bolts that curve toward the nearest foe ahead.
 // Staff and wand attacks cost mana (staff 4 per orb, double on the finisher; wand 1 per spark). With too little
 // mana they still fire, but fizzle: 40% damage and no blast.
-// Guns carry a magazine: when it runs dry the knight reloads (and tops up on his own after a pause).
+// Guns carry a magazine: when it runs dry the knight reloads (and tops up on his own after a pause — firing cuts a top-up short).
 //   Glock         — quick pistol shots, 12 rounds.          Revolver     — slow, heavy, piercing, +20% crit chance.
 //   Machine gun   — hold Attack: a stream of bullets, 40.   Assault rifle— accurate 3-round bursts.
 //   Bazooka       — one rocket, a big blast, a big kick.
@@ -114,6 +114,9 @@ function syncAmmo() {
 export function canFire() {
   syncAmmo();
   if (!ammo.type) return true;
+  // a reload with rounds still in the magazine (the automatic top-up, or a reload you started) can be cut short:
+  // pulling the trigger keeps the rounds you have and fires. An empty magazine has nothing to fire, so it must finish.
+  if (ammo.reloadT > 0 && ammo.left > 0) { ammo.reloadT = 0; ammo.idleT = 0; }
   if (ammo.reloadT > 0) return false;
   if (ammo.left <= 0) { startReload(); return false; }
   return true;
