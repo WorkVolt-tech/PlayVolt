@@ -410,12 +410,18 @@ function weaponExtras(ctx, w, ang, len, hx, hy) {
   const L = w.look, c = Math.cos(ang), s = Math.sin(ang), px = -s, py = c, t = performance.now();
   const ranged = isRanged(w.type), Z = zone(w, ang, len, hx, hy);
   ctx.save(); ctx.lineCap = 'round';
-  if (BLADED.has(w.type) && w.type !== 'scythe' && w.type !== 'spear') {
+  // Crossguards belong to swords and daggers, not an axe haft.
+  if (w.type === 'sword' || w.type === 'greatsword' || w.type === 'daggers') {
     ctx.strokeStyle = w.guard; ctx.lineWidth = 1.6;                                              // crossguard style
     if (L.style === 1) { for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + c * 3 + px * 5 * k, hy + s * 3 + py * 5 * k); ctx.lineTo(hx + c * 6 + px * 7 * k, hy + s * 6 + py * 7 * k); ctx.stroke(); } }
     else if (L.style === 2) { ctx.fillStyle = w.guard; for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + c * 3 + px * 4 * k, hy + s * 3 + py * 4 * k); ctx.lineTo(hx + px * 8 * k, hy + py * 8 * k); ctx.lineTo(hx + c * 1 + px * 4 * k, hy + s * 1 + py * 4 * k); ctx.fill(); } }
     ctx.fillStyle = L.gem; ctx.beginPath(); ctx.arc(hx - c * 4, hy - s * 4, 1.8, 0, Math.PI * 2); ctx.fill();   // pommel gem
     if (L.tier >= 2) { ctx.fillStyle = L.socketGem; ctx.beginPath(); ctx.arc(hx + c * 3, hy + s * 3, 1.6, 0, Math.PI * 2); ctx.fill(); }
+  } else if (w.type === 'axe') {
+    // A small flush inlay on the axe head's eye, not a floating pommel
+    // or a sword-shaped guard near the hands.
+    ctx.fillStyle = L.socketGem || L.gem;
+    ctx.beginPath(); ctx.arc(hx + c * (len - 3), hy + s * (len - 3), .95, 0, Math.PI * 2); ctx.fill();
   } else { ctx.fillStyle = L.socketGem || L.gem; ctx.beginPath(); ctx.arc(hx + c * 4, hy + s * 4, 1.3, 0, Math.PI * 2); ctx.fill(); }
   if (L.runes) {                                                                                  // glowing runes on the damaging part
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = L.runeCol;
