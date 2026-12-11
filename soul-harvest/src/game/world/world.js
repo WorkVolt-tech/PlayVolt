@@ -247,7 +247,7 @@ export function collectWorldOrb(o) {
 }
 const PHASE_MS = 1700;
 export const ABILITIES = {
-  walljump: { name: 'Wall Jump', how: 'press into a wall in mid-air to slide, then jump to kick off it' },
+  walljump: { name: 'Wall Jump', how: 'hold toward a wall in mid-air to slide down it. Jump while still holding toward it to kick up and grab it again higher — chain kicks to climb. Jump without holding toward it to kick across to the other wall' },
   breaker: { name: 'Breaker Dash', how: 'dash into rune-cracked stone to shatter it' },
   glide: { name: 'Soul Glide', how: 'hold Jump while falling to float across wide gaps' },
   ledge: { name: 'Ledge Grab', how: 'jump at an edge and hold toward it to hang, then Up or Jump to climb' },

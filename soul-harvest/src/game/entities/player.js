@@ -191,7 +191,8 @@ export const player = {
       // acceleration-based run with air control
       const maxSpd = 3.7 * (1 + S.kit.stats.speed + formHaste()) * (this.chillT > 0 ? .6 : 1) * (this.atk && S.ATK.trait.castSlow && this.atk.t < this.atk.def.a1 ? S.ATK.trait.castSlow : 1) * (this.mire > 0 && S.kit.ids.feet !== 'mire_treads' ? .55 : 1) * (this.gliding ? 1.25 : 1);   // bog water drags at you
       const target = this.crouching ? 0 : (right ? maxSpd : 0) - (left ? maxSpd : 0);
-      if (rooted) this.vx *= .8;
+      if (this.cling) { this.vx = this.cling * .6; this.dir = -this.cling; }   // sliding down a wall, facing out (Mega Man X style)
+      else if (rooted) this.vx *= .8;
       else if (this.wallKick > 0) this.wallKick -= dt;          // just kicked off a wall: keep the push for a moment
       else {
         const slick = this.ice > 0 && S.kit.ids.feet !== 'rime_boots';   // ice: slow to start, slow to stop
@@ -205,9 +206,15 @@ export const player = {
           this.atk = null; this.atkBox = null;
           this.vy = -10.5; this.onGround = false; this.coyote = 0; this.jumpBuf = 0; this.squash = -.7;
           addPart(this.x, this.y + 18, '#9966aa', 6, 3);
-        } else if (this.wallT > 0 && S.abilities.has('walljump') && !(this.airJumps > 0 && this.ledgeNear())) {   // wall jump: kick off the wall you're sliding on
-          this.atk = null; this.atkBox = null;
-          this.vy = -10; this.vx = -this.wallDir * 6.2; this.dir = -this.wallDir; this.wallKick = 170; this.wallT = 0; this.jumpBuf = 0; this.lastKick = this.wallDir;
+        } else if ((this.cling || this.wallT > 0) && S.abilities.has('walljump')) {
+          // wall kick (Mega Man X style). Still holding toward the wall: a short kick up and out, and you swing
+          // straight back onto it higher up — chain kicks to climb. Not holding toward it: a long kick across, to
+          // reach the other wall of a shaft and bounce wall to wall.
+          const wd = this.cling || this.wallDir, toward = wd > 0 ? right && !left : left && !right;
+          this.atk = null; this.atkBox = null; this.cling = 0; this.wallT = 0; this.jumpBuf = 0; this.clingCD = toward ? 50 : 120;
+          if (toward) { this.vy = -9.4; this.vx = -wd * 1.8; this.wallKick = 50; this.kickRise = 260; }
+          else { this.vy = -9.6; this.vx = -wd * 5.4; this.wallKick = 130; this.kickRise = 180; }
+          this.dir = -wd;
           this.airJumps = 1; this.airDash = true; this.squash = -.5;
           addPart(this.x + this.wallDir * 10, this.y + 4, '#c8b8a8', 8, 3);
         } else if (this.airJumps > 0) {
@@ -254,11 +261,16 @@ export const player = {
     // gravity: snappy fall, short hop when jump is released, brief hang while slashing in the air
     if (!this.dashing && !this.plunging) {
       let g = this.vy > 0 ? .6 : .5;
-      if (this.vy < 0 && !jumpHeld) g = 1.15;
+      if (this.kickRise > 0) this.kickRise -= dt;
+      if (this.vy < 0 && !jumpHeld && !(this.kickRise > 0)) g = 1.15;   // short hop, except a wall kick always gets its full height
       if (this.atk && !this.onGround && this.atk.t < this.atk.def.a1) { g = .22; this.vy = Math.min(this.vy, 3); }
       this.vy = Math.min(this.vy + g, 12);
       // Soul Glide (ability): hold Jump while falling to float down slowly
-      this.gliding = S.abilities.has('glide') && jumpHeld && this.vy > 1 && !this.onGround && !this.atk && !this.hang && !(this.wallT > 0);
+      this.gliding = S.abilities.has('glide') && jumpHeld && this.vy > 1 && !this.onGround && !this.atk && !this.hang && !this.cling && !(this.wallT > 0);
+      if (this.cling && this.vy > 0) {                           // slow slide down the wall; Down to slide faster
+        this.vy = down ? Math.min(this.vy, 6) : Math.min(this.vy, 1.6);
+        if (this.animT % 6 === 0) addPart(this.x + this.cling * 10, this.y + 12, '#8a7a6a', 1, 1);
+      }
       if (this.gliding) { this.vy = 1; if (this.animT % 3 === 0) addPart(this.x - this.dir * 8, this.y + 6, Math.random() < .5 ? '#bfe8ff' : '#ffffff', 1, 1); }
     }
     const wasGround = this.onGround, fallV = this.vy;
@@ -276,12 +288,15 @@ export const player = {
     if (this.mire > 0) this.mire--;
     if (this.ice > 0) this.ice--;
     // wall slide (needs Wall Jump): pressing into a wall in mid-air slows the fall; jumping kicks off it
+    // wall slide (needs Wall Jump): in mid-air, hold toward a wall you're touching to grab it and slide down slowly;
+    // let go of the direction to drop off. Jump kicks off it (see the jump above).
     if (this.wallT > 0) this.wallT -= dt;
-    if (this.onGround) this.lastKick = 0;                       // kicks alternate walls (shafts), so one wall can't be scaled alone
-    if (S.abilities.has('walljump') && !this.onGround && hit.wall && hit.wall !== this.lastKick && ((hit.wall === 1 && right) || (hit.wall === -1 && left))) {
-      this.wallT = 140; this.wallDir = hit.wall;
-      if (this.vy > 2.4) { this.vy = 2.4; if (this.animT % 5 === 0) addPart(this.x + hit.wall * 10, this.y + 10, '#8a7a6a', 1, 1); }
-    }
+    if (this.clingCD > 0) this.clingCD -= dt;
+    if (S.abilities.has('walljump') && !this.onGround && !this.hang && !this.climb && !this.dashing && !this.plunging && !this.atk && !(this.clingCD > 0)) {
+      const side = right && !left ? 1 : left && !right ? -1 : 0;
+      if (side && this.wallBeside(side)) { if (!this.cling) { if (this.vy > 0) this.vy = 0; addPart(this.x + side * 10, this.y, '#a89880', 3, 1.5); } this.cling = side; this.wallDir = side; this.wallT = 120; }
+      else this.cling = 0;
+    } else this.cling = 0;
     if (this.grabCD > 0) this.grabCD -= dt;
     if (S.abilities.has('ledge') && !this.onGround && this.vy > -1.5 && !this.dashing && !this.plunging && !(this.grabCD > 0) && (left !== right)) {
       const side = right ? 1 : -1, reach = this.x + side * this.w / 2, hands = this.y - this.h / 2;
@@ -403,6 +418,11 @@ export const player = {
     return out;
   },
 
+  // a solid wall right against your side (side = 1 right, -1 left), covering most of your body
+  wallBeside(side) {
+    const edge = this.x + side * this.w / 2, top = this.y - this.h / 2 + 6, bot = this.y + this.h / 2 - 6;
+    return platforms.some(q => q.kind === 'solid' && !q.off && !q.spirit && Math.abs((side > 0 ? q.wx : q.wx + q.w) - edge) < 3 && q.y < bot && q.y + q.h > top);
+  },
   // the top of the wall beside you is within a double jump + grab: go up for it rather than kicking away
   ledgeNear() {
     if (!S.abilities.has('ledge')) return false;
