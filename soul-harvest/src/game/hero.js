@@ -379,9 +379,9 @@ let HAND_BIG = false;   // set per hero draw: plate gauntlets on (hands slot) or
 
 let EDGE = 1;
 let FLAT = 1;   // < 1 while the scythe spins horizontally: its blade lies flat, so from the side it's a thin sliver   // which side the axe bit / scythe blade faces: the way the current swing turns, so the edge strikes first
-function weapon(ctx, w, ang, len, live, heavy, pull = 0) {
-  const r = weaponBase(ctx, w, ang, len, live, heavy, pull);
-  if (w.look) weaponExtras(ctx, w, ang, len, r.hx, r.hy);
+function weapon(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
+  const r = weaponBase(ctx, w, ang, len, live, heavy, pull, lash);
+  if (w.look) weaponExtras(ctx, w, ang, len, r.hx, r.hy, r.curve);
   return r;
 }
 // the item's own details on the weapon in your hand (loot/itemLook.js): crossguard style, pommel and guard gems,
@@ -406,9 +406,9 @@ function zone(w, ang, len, hx, hy) {
       return u => L(len * (.3 + u * .65));                                                                                           // blades: sword, greatsword, daggers, whip
   }
 }
-function weaponExtras(ctx, w, ang, len, hx, hy) {
+function weaponExtras(ctx, w, ang, len, hx, hy, curve = null) {
   const L = w.look, c = Math.cos(ang), s = Math.sin(ang), px = -s, py = c, t = performance.now();
-  const ranged = isRanged(w.type), Z = zone(w, ang, len, hx, hy);
+  const ranged = isRanged(w.type), Z = curve ? u => curve(.45 + .55 * u) : zone(w, ang, len, hx, hy);
   ctx.save(); ctx.lineCap = 'round';
   // Crossguards belong to swords and daggers, not an axe haft.
   if (w.type === 'sword' || w.type === 'greatsword' || w.type === 'daggers') {
@@ -533,17 +533,63 @@ const HOLD = { greatsword: { hand: [7.2, -8.6], ang: -2.3, g2: -5 }, scythe: { h
 const READY_HOLD = {
   sword:   { hand:[6,-1.2], ang:-.82, runAng:-.60 }, // fist near hip, blade up and forward
   daggers: { hand:[9,-6.8], ang:-.38, runAng:-.25, offHand:[6.2,-2.8], offAng:.16 },
-  whip:    { hand:[7,-.8], ang:1.42, runAng:1.60 },
+  whip:    { hand:[4.8,1.0], ang:.94, runAng:1.14 }, // relaxed fist beside hip
   staff:   { hand:[8,-5.2], ang:-1.12, runAng:-1.18 },
   wand:    { hand:[8.8,-7.2], ang:-.76, runAng:-.58 },
 };
+// Original whip animation: anticipate, lead with the hand, unfurl the cord,
+// snap during the existing active damage window, then settle back into slack.
+// Pure timeline; no per-frame physics state or timers.
+const whip01 = n => Math.max(0, Math.min(1,n));
+const whipSmooth = n => {n=whip01(n);return n*n*(3-2*n);};
+const whipMix = (a,b,k) => a+(b-a)*k;
+function whipMotion(atk, ang, ext, len, runPhase=0, running=false) {
+  const idleHand=[4.8,1], idleAngle=.94;
+  const idle={hand:idleHand,angle:idleAngle,extension:0,bend:0,wind:0,snap:0,sway:running?Math.sin(runPhase)*1.6:0,active:false};
+  if(!atk || atk.def.id==='plunge') return idle;
+  const d=atk.def,t=atk.t,sg=Math.sign(d.to-d.from)||1;
+  const start=d.from-sg*.4;
+  const anchor=(a,e)=>[SHOULDER.x+Math.cos(a)*reachAt(a)+e,SHOULDER.y+Math.sin(a)*reachAt(a)];
+  const mixHand=(a,b,k)=>[whipMix(a[0],b[0],k),whipMix(a[1],b[1],k)];
+  const angleMix=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
+  if(t<d.a0) {
+    const k=whip01(t/Math.max(1,d.a0)), lead=whipSmooth(k), wind=Math.sin(Math.PI*k);
+    const h=mixHand(idleHand,anchor(start,ext),lead);
+    h[0]-=7*wind; h[1]-=4*wind;
+    return {hand:h,angle:angleMix(idleAngle,start,lead)-sg*.48*wind,
+      extension:whipSmooth((k-.28)/.72),bend:sg*(.19+.36*wind),wind,snap:0,sway:0,active:false};
+  }
+  if(t<=d.a1) {
+    const k=whip01((t-d.a0)/Math.max(1,d.a1-d.a0));
+    return {hand:anchor(ang,ext),angle:ang,extension:1,bend:sg*(.19*(1-k)-.045*Math.sin(Math.PI*k)),wind:0,
+      snap:Math.sin(Math.PI*whip01(k/.45)),sway:0,active:true};
+  }
+  const k=whip01((t-d.a1)/Math.max(1,(d.dur||d.a1+120)-d.a1)),rel=whipSmooth(k);
+  return {hand:mixHand(anchor(d.to,ext),idleHand,rel),angle:angleMix(d.to,idleAngle,rel),
+    extension:1-rel,bend:-sg*.38*Math.sin(Math.PI*k),wind:0,snap:0,sway:0,active:false};
+}
+// A continuous cubic cord, with its first point exactly at the handle tip.
+// The active tip coincides with the existing blade endpoint at full extension.
+function whipCurve(hx,hy,ang,len,motion) {
+  const c=Math.cos(ang),s=Math.sin(ang),px=-s,py=c;
+  const m=motion||{extension:0,bend:0,wind:0,sway:0};
+  const e=m.extension,b=m.bend,wind=m.wind||0;
+  const A=[hx+c*4,hy+s*4], span=Math.max(8,len-4);
+  const slackEnd=[A[0]+3+(m.sway||0)-wind*11,A[1]+13-wind*14];
+  const full=[hx+c*len,hy+s*len];
+  const D=[whipMix(slackEnd[0],full[0],e),whipMix(slackEnd[1],full[1],e)];
+  const B=[whipMix(A[0]+c*6-wind*12,A[0]+c*span*.31+px*span*b,e),whipMix(A[1]+s*6-wind*13,A[1]+s*span*.31+py*span*b,e)];
+  const C=[whipMix(A[0]+12-wind*21,A[0]+c*span*.72-px*span*b*.72,e),whipMix(A[1]+16-wind*18,A[1]+s*span*.72-py*span*b*.72,e)];
+  const point=u=>{const v=1-u;return [v*v*v*A[0]+3*v*v*u*B[0]+3*v*u*u*C[0]+u*u*u*D[0],v*v*v*A[1]+3*v*v*u*B[1]+3*v*u*u*C[1]+u*u*u*D[1]];};
+  return {A,B,C,D,point};
+}
 let CARRY = null;   // actual visual weapon origin for the current draw
-function weaponBase(ctx, w, ang, len, live, heavy, pull = 0) {
+function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
   const c = Math.cos(ang), s = Math.sin(ang);
   const R = reachAt(ang), hx = CARRY ? CARRY[0] : SHOULDER.x + c * R, hy = CARRY ? CARRY[1] : SHOULDER.y + s * R;
   if (isRanged(w.type)) { drawRangedWeapon(ctx, w, ang, hx, hy, pull, live); return { hx, hy }; }
   ctx.lineCap = 'round';
-  if (MELEE_DRAW[w.type]) { MELEE_DRAW[w.type](ctx, w, c, s, hx, hy, len, live, heavy); return { hx, hy }; }
+  if (MELEE_DRAW[w.type]) { const curve = MELEE_DRAW[w.type](ctx, w, c, s, hx, hy, len, live, heavy, lash); return { hx, hy, curve }; }
   if (w.type === 'scythe') {
     // shaft runs through the hand, curved blade at the far end bending back
     ctx.strokeStyle = w.guard; ctx.lineWidth = 3;
@@ -711,6 +757,12 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const c = Math.cos(ang), sn = Math.sin(ang);
   const RA=reachAt(ang);
   let hx=carry?hold.hand[0]:SHOULDER.x+c*RA+ext, hy=carry?hold.hand[1]+(p.onGround?0:-.6):SHOULDER.y+sn*RA;
+  const lash = w.type==='whip' && !casting && !p.hang && !p.cling && !p.dashing && !p.plunging
+    ? whipMotion(p.atk,ang,ext,len,ph,run) : null;
+  if(lash && (p.atk || ready)){
+    ang=lash.angle+(p.atk?0:run?Math.sin(ph)*.06:breath*.02);
+    hx=lash.hand[0];hy=lash.hand[1];
+  }
   const twoHand = TWO_HAND[w.type] !== undefined && !casting && !p.hang && !p.cling;
   const nearSh = [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5];
   const farSh = [FAR_SHOULDER.x, FAR_SHOULDER.y];
@@ -798,7 +850,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     })();
   }
 
-  if (!(p.atk && p.atk.def.off) && !sp) slashTrail(ctx, p, w, ang, len, SHOULDER, reachAt(ang), ext);   // a spin draws its own ring
+  if (!(p.atk && p.atk.def.off) && !sp && w.type !== 'whip') slashTrail(ctx, p, w, ang, len, SHOULDER, reachAt(ang), ext);   // a spin draws its own ring
   if (offAng !== null) slashTrail(ctx, p, w, offAng, OFF_DAGGER, FAR_SHOULDER, reachAt(offAng, HIT_FAR_ARM), offExt);
   if (p.plunging) {
     ctx.save(); ctx.strokeStyle = 'rgba(255,200,100,.6)'; ctx.lineWidth = 2;
@@ -822,9 +874,9 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     fist(ctx, w, gh[0], gh[1], false, -.5);
   } else {
     FLAT = sp ? .14 : 1;
-    ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull); ctx.restore(); CARRY = null; FLAT = 1;
+    ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore(); CARRY = null; FLAT = 1;
     if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
-    else if (ready && w.type === 'sword') {
+    else if ((ready && w.type === 'sword') || (lash && (ready || p.atk))) {
       // Keep the sword arm bent at the side rather than thrust out like a
       // fencing stance. The fist stays centered on the existing hilt.
       armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,tuckedElbow(nearSh,[hx,hy],true,headY));
@@ -912,18 +964,21 @@ const MELEE_DRAW = {
     q = P(7, 6.5); ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.quadraticCurveTo(cp[0], cp[1], lo[0], lo[1]); ctx.stroke();
   },
   gauntlets(ctx, w, c, s, hx, hy, len, live) { fist(ctx, w, hx + c * 1.5, hy + s * 1.5, live, Math.atan2(s, c)); },
-  whip(ctx, w, c, s, hx, hy, len, live) {
-    ctx.strokeStyle = w.guard; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - c * 3, hy - s * 3); ctx.lineTo(hx + c * 6, hy + s * 6); ctx.stroke();   // handle
-    const sx = hx + c * 6, sy = hy + s * 6;
-    ctx.strokeStyle = live ? '#e8d0ff' : w.blade; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.moveTo(sx, sy);
-    if (len > 40) {                                           // lashing out: a long curve that lags behind the swing
-      const lag = .45, mx = sx + Math.cos(Math.atan2(s, c) - lag) * len * .55, my = sy + Math.sin(Math.atan2(s, c) - lag) * len * .55;
-      ctx.quadraticCurveTo(mx, my, hx + c * len, hy + s * len); ctx.stroke();
-      if (live) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(hx + c * len, hy + s * len, 2, 0, Math.PI * 2); ctx.fill(); }
-    } else {                                                  // coiled at the hip
-      ctx.ellipse(sx + 2, sy + 6, 5, 6, .3, -1.6, 4.4); ctx.stroke();
+  whip(ctx, w, c, s, hx, hy, len, live, heavy, lash) {
+    const ang=Math.atan2(s,c), curve=whipCurve(hx,hy,ang,len,lash||(live?{extension:1,bend:.1,wind:0}:null));
+    ctx.strokeStyle=w.guard;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(hx-c*3,hy-s*3);ctx.lineTo(...curve.A);ctx.stroke();
+    // Two tapered portions create a flexible cord without a rigid sword arc.
+    ctx.lineCap='round';ctx.strokeStyle=w.blade;ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(...curve.A);ctx.bezierCurveTo(...curve.B,...curve.C,...curve.D);ctx.stroke();
+    if(live && lash){
+      const k=lash.snap||0;
+      ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.25+.45*k;
+      ctx.strokeStyle=(w.trail&&w.trail[0])||'#e8d0ff';ctx.lineWidth=2.2+2*k;
+      ctx.beginPath();ctx.moveTo(...curve.point(.68));for(let i=7;i<=10;i++)ctx.lineTo(...curve.point(i/10));ctx.stroke();
+      ctx.globalAlpha=.65+.35*k;ctx.fillStyle=(w.trail&&w.trail[1])||'#ffffff';
+      ctx.beginPath();ctx.arc(...curve.D,1.1+k*1.3,0,Math.PI*2);ctx.fill();ctx.restore();
     }
+    return curve.point;
   },
 };
 const shadeCol = h => { const n = parseInt(h.slice(1), 16), f = v => Math.max(0, Math.round(v * .7)); return '#' + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join(''); };
