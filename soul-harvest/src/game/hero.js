@@ -489,6 +489,16 @@ function tuckedElbow(sh, hand, near, headY) {
 // Ranged sprite anchors: all coordinates refer to the existing illustrated
 // weapon, never to its projectile or attack calculation. The free arm stays
 // free for one-handed weapons and the resting bow.
+// Fictional launcher sprite origin: its underside crosses the shoulder
+// pivot instead of following the extended hand. Shared by shot rendering.
+export function bazookaMount(ang) {
+  const c=Math.cos(ang), s=Math.sin(ang);
+  return [1.6+6*c+3.6*s, -14.6+6*s-3.6*c];
+}
+export function bazookaMuzzle(ang) {
+  const [x,y]=bazookaMount(ang);
+  return [x+29*Math.cos(ang),y+29*Math.sin(ang)];
+}
 function rangedGripPose(type, hx, hy, ang, pull, attacking) {
   const c = Math.cos(ang), sn = Math.sin(ang);
   const at = (a,b=0) => [hx+c*a-sn*b,hy+sn*a+c*b];
@@ -504,7 +514,7 @@ function rangedGripPose(type, hx, hy, ang, pull, attacking) {
     case 'rifle':
       return { near: at(0,3), far: at(12,1.4) };
     case 'bazooka':
-      return { near: at(1,5), far: at(10,3.4) };
+      return { near: at(10,3.4), far: at(1,5.5) };
     default: return null;
   }
 }
@@ -757,6 +767,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const c = Math.cos(ang), sn = Math.sin(ang);
   const RA=reachAt(ang);
   let hx=carry?hold.hand[0]:SHOULDER.x+c*RA+ext, hy=carry?hold.hand[1]+(p.onGround?0:-.6):SHOULDER.y+sn*RA;
+  const mounted = w.type==='bazooka' && !casting && !p.hang && !p.cling && !p.climb && !p.dashing && !p.plunging;
+  if(mounted) [hx,hy]=bazookaMount(ang);
   const lash = w.type==='whip' && !casting && !p.hang && !p.cling && !p.dashing && !p.plunging
     ? whipMotion(p.atk,ang,ext,len,ph,run) : null;
   if(lash && (p.atk || ready)){
@@ -825,6 +837,14 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
 
   ctx.save(); ctx.translate(0, upY - LIFT);
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
+  // Shoulder-mounted tube is above the armor but behind the head.
+  if(mounted){
+    if(!W) pauldron(ctx,chest,FEMALE?1.2:1.6,-12.2,1);
+    CARRY=[hx,hy];
+    const firing=p.atk && !p.atk.def.off && p.atk.t>=p.atk.def.a0 && p.atk.t<=p.atk.def.a1;
+    ctx.save();weapon(ctx,w,ang,len,firing,p.atk&&p.atk.def.heavy,pull);ctx.restore();
+    CARRY=null;
+  }
   headSpace(() => {
     if (!W) hairBack(ctx, look, head.kind);
     face(ctx, look, p.animT, headY, head.kind === 'hood');
@@ -859,7 +879,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   }
   // Shoulder armor belongs to the body layer, below held weapons. Keep the
   // existing gauntlet-only shoulder overlay for punch poses.
-  if (!W && w.type !== 'gauntlets') pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
+  if (!W && !mounted && w.type !== 'gauntlets') pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
   // weapon arm (upper arm + forearm), weapon and foreground grip
   // two-handers at rest: the hands stay in front of the body and the weapon is set at its own angle (arm and weapon
   // point different ways, so the long arm doesn't fling the hands over the head).
@@ -874,7 +894,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     fist(ctx, w, gh[0], gh[1], false, -.5);
   } else {
     FLAT = sp ? .14 : 1;
-    ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore(); CARRY = null; FLAT = 1;
+    if(!mounted){ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
     if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
     else if ((ready && w.type === 'sword') || (lash && (ready || p.atk))) {
       // Keep the sword arm bent at the side rather than thrust out like a
