@@ -338,11 +338,32 @@ function face(ctx, look, t, headY, brim) {
   ctx.restore();
 }
 
+// Identical bone lengths for both arms, regardless of visual depth.
+const ARM_SEG = 11.6, ARM_REACH = ARM_SEG * 2 - .02;
+function reachableHand(sh, hand) {
+  const dx=hand[0]-sh[0], dy=hand[1]-sh[1], d=Math.hypot(dx,dy);
+  return d<=ARM_REACH ? hand : [sh[0]+dx*ARM_REACH/d,sh[1]+dy*ARM_REACH/d];
+}
+// Slide an overextended support grip along its existing grip line. If
+// no separate reachable grip exists, use the normal free-arm pose.
+function reachableSupport(sh, near, far) {
+  const dist=p=>Math.hypot(p[0]-sh[0],p[1]-sh[1]);
+  if(dist(far)<=ARM_REACH) return far;
+  const dx=near[0]-far[0],dy=near[1]-far[1],d=Math.hypot(dx,dy);
+  if(d<=4)return null;
+  const ux=dx/d,uy=dy/d;
+  const at=t=>[far[0]+ux*t,far[1]+uy*t];
+  let lo=0,hi=Math.max(0,Math.min(d-4,(sh[0]-far[0])*ux+(sh[1]-far[1])*uy));
+  if(dist(at(hi))>ARM_REACH)return null;
+  for(let i=0;i<24;i++){const mid=(lo+hi)*.5;if(dist(at(mid))<=ARM_REACH)hi=mid;else lo=mid;}
+  return at(hi);
+}
 // Two-segment arm; elbow bends to the side that keeps it below / behind the hand.
 function armTo(ctx, sh, hand, sleeve, glove, w, long = false, elbowOverride = null) {
-  const SEG = long ? 12 : 11.6, dx = hand[0] - sh[0], dy = hand[1] - sh[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
-  const h = Math.sqrt(SEG * SEG - (d / 2) * (d / 2)), n = Math.hypot(dx, dy) || 1;
-  const elbow = elbowOverride || [sh[0] + dx / 2 - dy / n * h, sh[1] + dy / 2 + dx / n * h];
+  hand=reachableHand(sh,hand);
+  const dx=hand[0]-sh[0],dy=hand[1]-sh[1],d=Math.hypot(dx,dy);
+  const h=Math.sqrt(Math.max(0,ARM_SEG*ARM_SEG-d*d*.25));
+  const elbow=elbowOverride || (d<1e-9 ? [sh[0],sh[1]+ARM_SEG] : [sh[0]+dx/2-dy/d*h,sh[1]+dy/2+dx/d*h]);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   seg(ctx, sh, elbow, w * 1.15, w * .8, sleeve);                 // upper arm (biceps) to the elbow
   seg(ctx, elbow, hand, w * .86, w * .62, sleeve);               // forearm to the wrist
@@ -443,8 +464,10 @@ function twoHandPose(type, hx, hy, ang, len, nearSh, farSh, headY, carry) {
 // The two possible elbow bends share the same hand anchor. Choose the tucked,
 // down/back bend rather than forcing an arm upward across the face.
 function tuckedElbow(sh, hand, near, headY) {
-  const dx=hand[0]-sh[0], dy=hand[1]-sh[1], d=Math.hypot(dx,dy)||.001;
-  const h=Math.sqrt(Math.max(0,11.6*11.6-d*d*.25)), mx=(sh[0]+hand[0])*.5, my=(sh[1]+hand[1])*.5;
+  hand=reachableHand(sh,hand);
+  const dx=hand[0]-sh[0],dy=hand[1]-sh[1],d=Math.hypot(dx,dy);
+  if(d<1e-9)return [sh[0],sh[1]+ARM_SEG];
+  const h=Math.sqrt(Math.max(0,ARM_SEG*ARM_SEG-d*d*.25)), mx=(sh[0]+hand[0])*.5, my=(sh[1]+hand[1])*.5;
   const a=[mx-dy/d*h,my+dx/d*h], b=[mx+dy/d*h,my-dx/d*h];
   const cy=-14+(-20.6+headY+14)*HEAD_S;
   const cost=e=>{
@@ -668,14 +691,21 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const carry = !!hold;
   if (hold) ang = hold.ang + (run ? Math.sin(ph) * .06 : breath * .02);
   const c = Math.cos(ang), sn = Math.sin(ang);
-  const RA = reachAt(ang), hx = carry ? hold.hand[0] : SHOULDER.x + c * RA + ext, hy = carry ? hold.hand[1] + (p.onGround ? 0 : -.6) : SHOULDER.y + sn * RA;
+  const RA=reachAt(ang);
+  let hx=carry?hold.hand[0]:SHOULDER.x+c*RA+ext, hy=carry?hold.hand[1]+(p.onGround?0:-.6):SHOULDER.y+sn*RA;
   const twoHand = TWO_HAND[w.type] !== undefined && !casting && !p.hang && !p.cling;
   const nearSh = [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5];
   const farSh = [FAR_SHOULDER.x, FAR_SHOULDER.y];
   const pull = p.atk && p.atk.def.shot ? (p.atk.t < p.atk.def.a0 ? Math.min(1, p.atk.t / p.atk.def.a0) : 0) : 0;
-  const grip = twoHand ? twoHandPose(w.type, hx, hy, ang, len, nearSh, farSh, headY, carry)
+  let grip = twoHand ? twoHandPose(w.type, hx, hy, ang, len, nearSh, farSh, headY, carry)
     : !casting && !p.hang && !p.cling && !p.dashing && !p.plunging
       ? rangedGripPose(w.type, hx, hy, ang, pull, !!p.atk) : null;
+  // Preserve the original weapon position unless its lead grip exceeds
+  // anatomical reach. In that case translate the visual weapon minimally.
+  const lead=grip?grip.near:[hx,hy], fitted=reachableHand(nearSh,lead);
+  const adjustX=fitted[0]-lead[0],adjustY=fitted[1]-lead[1];
+  hx+=adjustX;hy+=adjustY;
+  if(grip)grip={near:fitted,far:reachableSupport(farSh,fitted,[grip.far[0]+adjustX,grip.far[1]+adjustY])};
 
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
@@ -700,7 +730,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (offAng !== null) a = offAng;
     else if (p.atk) a = 2.3; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
-    const sh = [FAR_SHOULDER.x, FAR_SHOULDER.y], hand = grip || (boxGuard ? [5.6, -11.6 + bob] : [sh[0] + Math.cos(a) * reachAt(a, HIT_FAR_ARM) + offExt, sh[1] + Math.sin(a) * reachAt(a, HIT_FAR_ARM) + .5]);
+    const sh=[FAR_SHOULDER.x,FAR_SHOULDER.y], root=front?[sh[0]+2.5,sh[1]+.6]:sh;
+    const hand=reachableHand(root,grip||(boxGuard?[5.6,-11.6+bob]:[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
     const darkSleeve = W ? sleeve : shade(chest.body, grip ? .9 : front ? 1.15 : .65);
     armTo(ctx, front ? [sh[0] + 2.5, sh[1] + .6] : sh, hand, darkSleeve, W ? glove : shade(gear.hands.color, front ? 1 : .7), front ? 3.7 : 3.4);
     if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive, boxGuard ? -.55 : Math.atan2(hand[1] - sh[1], hand[0] - sh[0]));
@@ -711,7 +742,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   });
   // BACK LAYER: the support arm is physically behind the body and head.
   // Do not draw it again in the foreground. Mirroring the sprite preserves depth.
-  if (grip) upper(() => {
+  if (grip && grip.far) upper(() => {
     armTo(ctx, farSh, grip.far, W ? sleeve : shade(chest.body, .65),
       W ? glove : shade(gear.hands.color, .7), 3.4, false, tuckedElbow(farSh, grip.far, false, headY));
   });
@@ -761,7 +792,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   // two-handers at rest: the hands stay in front of the body and the weapon is set at its own angle (arm and weapon
   // point different ways, so the long arm doesn't fling the hands over the head).
   //   greatsword: on the shoulder · scythe: diagonal, blade up and forward · axe: low across the body, head down
-  CARRY = carry ? [hx, hy] : null;
+  CARRY = [hx, hy];
   const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
   EDGE = p.atk && p.atk.def.to !== p.atk.def.from ? Math.sign(p.atk.def.to - p.atk.def.from) : 1;
   if (boxGuard) {                                                            // lead fist up at the chin, elbow tucked
@@ -771,7 +802,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     fist(ctx, w, gh[0], gh[1], false, -.5);
   } else {
     FLAT = sp ? .14 : 1;
-    ctx.save(); ctx.translate(carry ? 0 : ext, 0); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull); ctx.restore(); CARRY = null; FLAT = 1;
+    ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull); ctx.restore(); CARRY = null; FLAT = 1;
     if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
     else armTo(ctx, nearSh, [hx, hy], W ? sleeve : shade(sleeve, 1.25), glove, 3.8);   // a shade lighter than the chest so the arm reads against it
   }
