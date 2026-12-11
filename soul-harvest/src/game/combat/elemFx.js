@@ -1,5 +1,4 @@
 // One small element particle (flame, frost sparkle, arc, drip, glint, smoke, soul wisp), drawn in whatever space
-import { ctx } from '../core/state.js';
 
 // the caller is in. Used on the held weapon (hero.js weaponExtras) and on projectiles (ranged.js drawShots).
 // ph: 0→1 life phase of this particle · i: its index · t: time in ms · (px, py): a unit vector across the weapon

@@ -25,11 +25,12 @@ export const FORMS = {
   swift: { name: 'Swift', col: '#b090ff', dark: '#2a1a4a', scale: ['dex', 'luk'] },
   spectral: { name: 'Spectral', col: '#6ae8ff', dark: '#0a3a4a', scale: ['int', 'luk'] },
 };
-const BY_CLASS = { gravewarden: 'heavy', duskrunner: 'swift', soulweaver: 'spectral' };
+const BY_CLASS = { gravewarden: 'heavy', duskrunner: 'swift', soulweaver: 'spectral', bloodsovereign: 'heavy', voidlord: 'spectral', soulreaver: 'reaver' };   // Soulreaver: all three, in turn
+let reaverForm = 0; const REAVER = ['heavy', 'swift', 'spectral'];
 let prog = null;
 export function bindForms(p) { prog = p; }
-export const formOf = () => (prog && BY_CLASS[prog.cls]) || null;
-export const formInfo = cls => { const f = BY_CLASS[cls]; return f ? { id: f, ...FORMS[f] } : null; };
+export const formOf = () => { const f = (prog && BY_CLASS[prog.cls]) || null; return f === 'reaver' ? REAVER[reaverForm % 3] : f; };
+export const formInfo = cls => { const f = BY_CLASS[cls]; return f === 'reaver' ? { id: 'reaver', name: 'Reaver', col: '#e8d0ff' } : f ? { id: f, ...FORMS[f] } : null; };
 const pts = k => Math.max(0, totalAttr(k) - BASE_ATTR);
 
 // soul power for soul skills: the class's own attributes replace INT (3 per primary point, 1.5 per secondary)
@@ -41,7 +42,7 @@ export function formSpellPow(level, spell, spellPct) {
 
 // ── cast context: set while a soul skill is being cast (and inside timers it schedules) ──
 export const cast = { form: null, missiles: 0 };
-export function beginCast(isSoul) { cast.form = isSoul ? formOf() : null; cast.missiles = 0; cast.n = 0; return cast.form; }
+export function beginCast(isSoul) { if (isSoul && prog && BY_CLASS[prog.cls] === 'reaver') reaverForm++; cast.form = isSoul ? formOf() : null; cast.missiles = 0; cast.n = 0; return cast.form; }
 export function endCast() { const f = cast.form, m = cast.missiles; cast.form = null; return { form: f, missiles: m }; }
 
 // ── projectiles of soul skills ──
@@ -152,4 +153,4 @@ export function drawCastMark() {
   else { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.5) * .5; glow(sx, player.y, F.col, 22, .4); }
   ctx.restore();
 }
-export const formText = cls => { const f = formInfo(cls); if (!f) return ''; return { heavy: 'Souls take a HEAVY form: they erupt from the ground — bigger, slower hits that knock up and stun (STR · VIT)', swift: 'Souls take a SWIFT form: fast seeking shards that crit and poison (DEX · LUK)', spectral: 'Souls take a SPECTRAL form: glowing spirit-magic that homes in and pulses again (INT · LUK)' }[f.id]; };
+export const formText = cls => { const f = formInfo(cls); if (!f) return ''; return { heavy: 'Souls take a HEAVY form: they erupt from the ground — bigger, slower hits that knock up and stun (STR · VIT)', swift: 'Souls take a SWIFT form: fast seeking shards that crit and poison (DEX · LUK)', spectral: 'Souls take a SPECTRAL form: glowing spirit-magic that homes in and pulses again (INT · LUK)', reaver: 'Souls take EVERY form in turn: heavy, then swift, then spectral (all attributes)' }[f.id]; };

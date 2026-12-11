@@ -1,4 +1,5 @@
 // Classes and skill trees (Diablo style). Pick one of three classes; each has three branches. A branch holds an
+import { ASC_CAST, drawAscended, resetAscended, updateAscended } from './ascended.js';
 import { ATTR_INFO, BASE_ATTR, SCALING, TOUGH, armorPen, bloodMult, critChance, critMult, totalAttr } from './attrs.js';
 import { addFx, burst } from './skills.js';
 import { WEAPON_LABEL, art, artLine, hasTarget, weaponType } from './weaponarts.js';
@@ -109,10 +110,100 @@ export const CLASSES = {
       ] },
     ],
   },
+  // ── ascended classes: only for those who reach level 50 without choosing a class. Far stronger than the three
+  //    above: an innate bonus, every weapon family favoured, and skills two to three times as strong.
+  soulreaver: {
+    name: 'Soulreaver', icon: '💀', col: '#e8d0ff', attrs: 'ALL', keys: ['str', 'dex', 'int'], ascended: true,
+    innate: { stats: { dmgPct: 15, attr: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 } }, text: '+15% damage and +5 to every attribute' },
+    aff: { fam: 'any', stats: { dmgPct: 20, critDmg: 10 }, text: 'Every weapon: +20% damage, +10% critical damage' },
+    blurb: 'Walked fifty levels alone and learned every way to kill. Masters every weapon, every soul.',
+    branches: [
+      { id: 'harvest', name: 'Harvest', role: 'Reaping', nodes: [
+        A('reap', 'Soul Reap', '💀', { mp: 22, cd: 3500, base: 70, per: 18, scale: { str: .7, dex: .7, int: .7 }, desc: r => `A giant spectral scythe sweeps both sides for ${dmgTxt('reap', r)}. Each foe it cuts heals you 3% max HP and gives you a soul.` }),
+        P('apex', 'Apex', { need: 0, stats: r => ({ dmgPct: 8 * r }), desc: r => `+${8 * r}% damage.` }),
+        P('omni', 'Omnivore', { need: 3, stats: r => ({ attr: { str: 2 * r, dex: 2 * r, int: 2 * r } }), desc: r => `+${2 * r} STR, DEX and INT.` }),
+        E('twinreap', 'Twin Reaping', { req: 'reap', desc: r => `Soul Reap sweeps a second time at ${[50, 75, 100][r - 1] || 50}% damage.` }),
+        X('harvester', 'Harvester', { desc: () => 'Every kill: +1% damage for 20 s (stacks to 50) and heals 2% max HP.' }),
+      ] },
+      { id: 'eternity', name: 'Eternity', role: 'Immortality', nodes: [
+        A('eternal', 'Eternal Guard', '🔱', { mp: 26, cd: 15000, base: 14, per: 4, scale: { vit: 1, str: .5 }, desc: r => `Untouchable for ${2 + .5 * r} s; foes near you burn for ${dmgTxt('eternal', r)} every 0.3 s.` }),
+        P('ironsoul', 'Iron Soul', { need: 0, stats: r => ({ def: 4 * r, hp: 20 * r }), desc: r => `+${4 * r} DEF and +${20 * r} max HP.` }),
+        P('endless', 'Endless', { need: 3, stats: r => ({ killHeal: 2 * r, attr: { vit: 2 * r } }), desc: r => `Kills heal ${2 * r}% max HP; +${2 * r} VIT.` }),
+        E('radiance', 'Radiance', { req: 'eternal', desc: r => `Eternal Guard also heals ${[30, 45, 60][r - 1] || 30}% of your max HP over its duration.` }),
+        X('undying', 'Undying', { desc: () => 'A killing blow brings you back at full health instead. Once every 120 s.' }),
+      ] },
+      { id: 'dominion', name: 'Dominion', role: 'Souls & skills', nodes: [
+        A('storm', 'Soul Storm', '🌠', { mp: 30, cd: 6000, base: 26, per: 7, scale: { int: 1, luk: .5, dex: .5 }, spell: true, desc: r => `${10 + 4 * treeRank('tempest')} soul bolts rain on foes around you, ${dmgTxt('storm', r)} each.` }),
+        P('dominance', 'Dominance', { need: 0, stats: r => ({ spellPct: 8 * r }), desc: r => `+${8 * r}% skill damage.` }),
+        P('soulfont', 'Soulfont', { need: 3, stats: r => ({ mp: 20 * r, manaCost: 3 * r }), desc: r => `+${20 * r} max MP; skills cost ${3 * r}% less mana.` }),
+        E('tempest', 'Tempest', { req: 'storm', desc: r => `Soul Storm calls ${4 * r} more bolts.` }),
+        X('ascendant', 'Ascendant', { desc: () => 'Soul skills cost half their mana and deal +40% damage.' }),
+      ] },
+    ],
+  },
+  bloodsovereign: {
+    name: 'Bloodsovereign', icon: '🩸', col: '#ff3a4a', attrs: 'VIT · STR', keys: ['vit', 'str'], ascended: true,
+    innate: { stats: { ls: 3, hp: 80, attr: { vit: 10, str: 5 } }, text: '+3% life steal, +80 max HP, +10 VIT, +5 STR' },
+    aff: { fam: 'melee', stats: { dmgPct: 20, stagger: 20 }, text: 'Melee weapons: +20% damage, +20% stagger' },
+    blurb: 'Fifty levels of blood spilled and drunk. Heals faster than anything can hurt it.',
+    branches: [
+      { id: 'sanguine', name: 'Sanguine', role: 'Blood attacks', nodes: [
+        A('crimson', 'Crimson Tide', '🌊', { mp: 20, cd: 3000, base: 60, per: 16, scale: { str: 1, vit: 1 }, blood: true, desc: r => `Your weapon's strike, then a wave of blood rolls forward through every foe for ${dmgTxt('crimson', r)}; heals you 20% of the damage.` }),
+        P('thirst', 'Thirst', { need: 0, stats: r => ({ ls: 2 * r }), desc: r => `+${2 * r}% life steal.` }),
+        P('vigor', 'Vigor', { need: 3, stats: r => ({ attr: { vit: 3 * r } }), desc: r => `+${3 * r} VIT.` }),
+        E('torrent', 'Torrent', { req: 'crimson', desc: r => `Crimson Tide leaves blood pools for 3 s that hurt foes for ${[15, 25, 35][r - 1] || 15}% of its damage every 0.5 s.` }),
+        X('sovereign', 'Sovereign', { desc: () => 'Life steal is doubled, and you deal +1% damage for every 2% health you are missing (up to +50%).' }),
+      ] },
+      { id: 'immortal', name: 'Immortal', role: 'Survival', nodes: [
+        A('transfuse', 'Transfusion', '💉', { mp: 16, cd: 12000, desc: r => `Heal ${25 + 5 * r}% of your max HP and deal +40% damage for 6 s.` }),
+        P('flesh', 'Living Flesh', { need: 0, stats: r => ({ hp: 30 * r }), desc: r => `+${30 * r} max HP.` }),
+        P('clot', 'Clot', { need: 3, stats: r => ({ def: 3 * r, poise: .05 * r }), desc: r => `+${3 * r} DEF and ${5 * r}% poise.` }),
+        E('overflow', 'Overflow', { req: 'transfuse', desc: r => `Healing past full from Transfusion becomes a ward of up to ${[30, 45, 60][r - 1] || 30}% max HP.` }),
+        X('deathless', 'Deathless', { desc: () => 'A killing blow leaves you at 1 HP and untouchable for 4 s. Once every 60 s.' }),
+      ] },
+      { id: 'thrall', name: 'Thrall', role: 'Blood servants', nodes: [
+        A('thralls', 'Blood Thralls', '🦇', { mp: 28, cd: 14000, base: 16, per: 4, scale: { vit: 1, str: .5 }, blood: true, desc: r => `${3 + treeRank('brood')} blood bats serve you for 12 s, biting the nearest foe for ${dmgTxt('thralls', r)} and healing you 1% max HP per bite.` }),
+        P('kinship', 'Kinship', { need: 0, stats: r => ({ dmgPct: 5 * r }), desc: r => `+${5 * r}% damage.` }),
+        P('hemomancy', 'Hemomancy', { need: 3, stats: r => ({ attr: { vit: 2 * r, str: 2 * r } }), desc: r => `+${2 * r} VIT and STR.` }),
+        E('brood', 'Brood', { req: 'thralls', desc: r => `${r} more blood bat${r > 1 ? 's' : ''}.` }),
+        X('bloodlord', 'Blood Lord', { desc: () => 'Blood Thralls never leave while you have more than half your health, and your thralls\' bites bleed foes.' }),
+      ] },
+    ],
+  },
+  voidlord: {
+    name: 'Voidlord', icon: '🌀', col: '#a06aff', attrs: 'INT · LUK', keys: ['int', 'luk'], ascended: true,
+    innate: { stats: { spellPct: 25, mp: 60, manaCost: 10, attr: { int: 10, luk: 5 } }, text: '+25% skill damage, +60 max MP, −10% mana cost, +10 INT, +5 LUK' },
+    aff: { fam: 'magic', stats: { dmgPct: 20, manaCost: 20, castSpeed: 20 }, text: 'Staff & wand: +20% damage, −20% mana cost, +20% cast speed' },
+    blurb: 'Stayed unbound for fifty levels and heard the void answer. Folds space, stops time.',
+    branches: [
+      { id: 'rift', name: 'Rift', role: 'Black holes', nodes: [
+        A('singularity', 'Singularity', '⚫', { mp: 30, cd: 7000, base: 80, per: 22, scale: { int: 1, luk: .5 }, spell: true, desc: r => `A black hole drags in every foe near it for 2 s, then collapses for ${dmgTxt('singularity', r)}.` }),
+        P('abyss', 'Abyssal Mind', { need: 0, stats: r => ({ spellPct: 6 * r }), desc: r => `+${6 * r}% skill damage.` }),
+        P('mind', 'Vast Mind', { need: 3, stats: r => ({ attr: { int: 3 * r } }), desc: r => `+${3 * r} INT.` }),
+        E('collapse', 'Collapse', { req: 'singularity', desc: r => `Singularity's collapse is ${40 * r} px wider and deals +${20 * r}% damage.` }),
+        X('eventhorizon', 'Event Horizon', { desc: () => 'Foes killed by your void skills tear open a small rift that hits everything near them.' }),
+      ] },
+      { id: 'time', name: 'Time', role: 'Control', nodes: [
+        A('timestop', 'Time Stop', '⏳', { mp: 35, cd: 25000, desc: r => `Everything on screen freezes for ${(2.5 + .25 * r).toFixed(2).replace(/0$/, '')} s (bosses are slowed).` }),
+        P('haste', 'Haste', { need: 0, stats: r => ({ speed: .04 * r, castSpeed: 4 * r }), desc: r => `+${4 * r}% move speed and cast speed.` }),
+        P('insight', 'Insight', { need: 3, stats: r => ({ attr: { luk: 2 * r }, crit: 2 * r }), desc: r => `+${2 * r} LUK and +${2 * r}% critical chance.` }),
+        E('rewind', 'Rewind', { req: 'timestop', desc: r => `Time Stop also restores ${[15, 25, 35][r - 1] || 15}% of your HP and MP.` }),
+        X('chrono', 'Chronomancer', { stats: () => ({ castSpeed: 30, dashPct: 30 }), desc: () => 'Skills come back 30% faster and your dash recovers 30% faster.' }),
+      ] },
+      { id: 'annihilation', name: 'Annihilation', role: 'Beams', nodes: [
+        A('beam', 'Annihilation', '💠', { mp: 32, cd: 5000, base: 14, per: 4, scale: { int: 1, luk: .5 }, spell: true, desc: r => `A beam of void tears forward 600 px for 1.2 s, hitting everything in it for ${dmgTxt('beam', r)} ten times.` }),
+        P('entropy', 'Entropy', { need: 0, stats: r => ({ critDmg: 5 * r }), desc: r => `+${5 * r}% critical damage.` }),
+        P('wellspring', 'Wellspring', { need: 3, stats: r => ({ mp: 25 * r }), desc: r => `+${25 * r} max MP.` }),
+        E('prism', 'Prism', { req: 'beam', desc: r => `Annihilation splits into two more angled beams at ${[50, 75, 100][r - 1] || 50}% damage.` }),
+        X('oblivion', 'Oblivion', { desc: () => 'Every 5th skill you cast deals triple damage.' }),
+      ] },
+    ],
+  },
 };
+export const ASCEND_LEVEL = 50;
 export const NODE = {};
 // which weapon art each active uses (weaponarts.js)
-export const ART_MODE = { slam: 'area', prison: 'area', bastion: 'area', rend: 'strike', fan: 'strike', comet: 'strike', shade: 'strike', deadeye: 'strike', spirits: 'strike' };
+export const ART_MODE = { slam: 'area', prison: 'area', bastion: 'area', rend: 'strike', fan: 'strike', comet: 'strike', shade: 'strike', deadeye: 'strike', spirits: 'strike', reap: 'area', crimson: 'strike' };
 for (const [cid, c] of Object.entries(CLASSES)) for (const b of c.branches) for (const n of b.nodes) NODE[n.id] = { ...n, cls: cid, branch: b.id };
 
 export const SP_PER_LEVEL = 1;
@@ -139,6 +230,7 @@ export function classSkillScale(cid) {
 let prog = null;
 export function bindTree(p) { prog = p; }
 const treeRank = id => (prog && prog.tree && prog.tree[id]) || 0;
+export const nodeRank = treeRank;
 export const hasSpec = id => treeRank(id) > 0;
 export const branchPts = bid => Object.entries((prog && prog.tree) || {}).reduce((n, [id, r]) => n + (NODE[id] && NODE[id].branch === bid ? r : 0), 0);
 
@@ -161,6 +253,7 @@ export const scaleText = (scale, blood) => [...Object.entries(scale || {}).map((
 // one hit from a class skill: crits (DEX / LUK), armor (cut by STR) for physical skills, skill life steal
 const fx = { ward: null, unbreakCD: 0, deadeye: null, edge: 0, casts: 0, spirits: null };
 export const classFx = fx;
+const VOID_SKILLS = new Set(['singularity', 'beam']);
 export function skillHit(e, dmg, id, col = '#ffd080', opts = {}) {
   if (!e || e.dead || e.hidden) return 0;
   const n = NODE[id] || {};
@@ -171,7 +264,7 @@ export function skillHit(e, dmg, id, col = '#ffd080', opts = {}) {
   const crit = Math.random() < critChance();
   if (crit) d = killshot(d * critMult());                                   // Killshot works on skills too
   d = Math.max(1, Math.round(d));
-  e.hit(d); e.hitFlash = Math.max(e.hitFlash, 90);
+  e.lastSkill = id; e.hit(d); e.hitFlash = Math.max(e.hitFlash, 90);
   floatTxt(e.wx, e.y - 30, '-' + d, crit ? '#ffffff' : col); if (crit) floatTxt(e.wx, e.y - 44, 'CRIT!', '#fff0a0');
   if (ks().spellLs) heal(Math.round(d * ks().spellLs / 100));
   return d;
@@ -183,8 +276,11 @@ export function applyTree(kit) {
   const st = kit.stats;
   for (const k of ['killHeal', 'critDmg', 'dashPct', 'spellPct', 'frozenPct', 'spellLs']) st[k] = st[k] || 0;
   if (!prog || !prog.cls) return kit;
-  const aff = CLASSES[prog.cls].aff;                                      // the class's favoured weapon family
-  if (aff && FAMILY[kit.gear.weapon.type] === aff.fam) for (const [k, v] of Object.entries(aff.stats)) st[k] = (st[k] || 0) + v;
+  const C = CLASSES[prog.cls], aff = C.aff;                               // the class's favoured weapon family ('any' = every weapon)
+  if (aff && (aff.fam === 'any' || FAMILY[kit.gear.weapon.type] === aff.fam)) for (const [k, v] of Object.entries(aff.stats)) st[k] = (st[k] || 0) + v;
+  if (C.innate) for (const [k, v] of Object.entries(C.innate.stats)) {     // ascended classes: always-on bonus
+    if (k === 'attr') for (const a in v) st.attr[a] = (st.attr[a] || 0) + v[a]; else st[k] = (st[k] || 0) + v;
+  }
   for (const [id, r] of Object.entries(prog.tree || {})) {
     const n = NODE[id]; if (!n || !r || n.cls !== prog.cls) continue;
     if (n.specials) st.specials = [...(st.specials || []), ...n.specials];
@@ -214,8 +310,15 @@ export function learn(id) {
   prog.tree[id] = treeRank(id) + 1; prog.sp--;
   return '';
 }
+// ascended classes: reach level 50 with no class (an ascended player may switch between the three ascended ones)
+export function ascendWhy(cid, current = prog && prog.cls) {
+  const c = CLASSES[cid]; if (!c || !c.ascended) return '';
+  if (current && !CLASSES[current].ascended) return 'Only for those who reached level 50 without a class';
+  if (player.level < ASCEND_LEVEL) return `Reach level ${ASCEND_LEVEL} without choosing a class`;
+  return '';
+}
 export function chooseClass(cid) {
-  if (!CLASSES[cid] || !prog) return false;
+  if (!CLASSES[cid] || !prog || ascendWhy(cid)) return false;
   prog.cls = cid; prog.tree = {}; prog.sp = player.level * SP_PER_LEVEL;   // 1 point per level, including level 1
   return true;
 }
@@ -231,7 +334,7 @@ export function classSkills() {
 const ENTRY = {};
 export function skillEntry(id) {
   const n = NODE[id];
-  const e = ENTRY[id] || (ENTRY[id] = { id: 'c_' + id, cls: true, node: id, icon: n.icon, col: CLASSES[n.cls].col, mp: n.mp, cd: n.cd, use: (g, px, py, dir, k) => CAST[id](treeRank(id), k) });
+  const e = ENTRY[id] || (ENTRY[id] = { id: 'c_' + id, cls: true, node: id, icon: n.icon, col: CLASSES[n.cls].col, mp: n.mp, cd: n.cd, use: (g, px, py, dir, k) => (CAST[id] || ASC_CAST[id])(treeRank(id), k) });
   e.name = n.name; e.desc = n.desc(Math.max(1, treeRank(id))) + (ART_MODE[id] ? `\n⚔ With your ${WEAPON_LABEL[weaponType()]}: ${artLine(ART_MODE[id])}` : ''); e.rank = treeRank(id);
   return e;
 }
@@ -239,6 +342,12 @@ export function skillEntry(id) {
 // mana / HP cost of a cast, and Inferno Heart's free 4th cast. Returns { ok, mult } (mult = damage multiplier)
 export const manaOf = sk => Math.max(1, Math.round(sk.mp * (1 - ((S.kit && S.kit.stats.manaCost) || 0) / 100)));   // mana cost reduction
 export function castPlan(sk) {
+  const asc = !sk.cls && hasSpec('ascendant') ? { cost: .5, mult: 1.4 } : { cost: 1, mult: 1 };       // Ascendant: soul skills
+  const obl = hasSpec('oblivion') && (fx.casts + 1) % 5 === 0 ? 3 : 1;                                  // Oblivion: every 5th
+  if (asc.cost !== 1 || obl !== 1) {
+    const mp = Math.max(1, Math.round(manaOf(sk) * asc.cost));
+    if (player.mp >= mp) return { ok: true, mult: asc.mult * obl, pay() { player.mp -= mp; fx.casts++; if (obl > 1) floatTxt(player.x, player.y - 64, 'OBLIVION', '#c080ff'); } };
+  }
   if (hasSpec('inferno') && (fx.casts + 1) % 4 === 0) return { ok: true, mult: 1.5, pay() { fx.casts++; floatTxt(player.x, player.y - 64, 'INFERNO HEART', '#ff8a3a'); } };
   if (player.mp >= manaOf(sk)) return { ok: true, mult: 1, pay() { player.mp -= manaOf(sk); fx.casts++; } };
   const hpCost = Math.round(manaOf(sk) * 1.5);
@@ -258,13 +367,21 @@ export function classDamageMult(e) {
   let m = 1;
   if (hasSpec('tide') && player.hp < player.maxHp * .5) m *= 1.2;
   if (fx.edge > 0) { m *= 2; fx.edge = 0; }
+  if (fx.harvest && fx.harvest.n) m *= 1 + fx.harvest.n / 100;                                          // Harvester stacks
+  if (hasSpec('sovereign')) m *= 1 + Math.min(.5, (1 - player.hp / player.maxHp) / 2);                 // Sovereign
+  if (fx.transfuse > 0) m *= 1.4;                                                                       // Transfusion
   return m;
 }
-export const lsMult = () => (hasSpec('tide') && player.hp < player.maxHp * .5 ? 2 : 1);
+export const lsMult = () => (hasSpec('sovereign') || (hasSpec('tide') && player.hp < player.maxHp * .5) ? 2 : 1);
 export function killshot(d) { if (hasSpec('killshot') && Math.random() < .15) { floatTxt(player.x, player.y - 60, 'KILLSHOT', '#ff4a6a'); return d * 2; } return d; }
 export function classOnKill(e) {
   if (!prog || !prog.cls) return;
   if (ks().killHeal) heal(Math.round(player.maxHp * ks().killHeal / 100));
+  if (hasSpec('harvester')) { fx.harvest = { n: Math.min(50, ((fx.harvest && fx.harvest.n) || 0) + 1), t: 20000 }; heal(Math.round(player.maxHp * .02)); }
+  if (hasSpec('eventhorizon') && e && VOID_SKILLS.has(e.lastSkill)) {                                  // a small rift where it died
+    const d = Math.min(300, Math.round(e.maxHp * .4)); ring(e.wx, e.y, '#a06aff', 90, 380, .6); addPart(e.wx, e.y, '#c080ff', 16, 5);
+    for (const o of game.enemies) if (o !== e && !o.dead && Math.hypot(o.wx - e.wx, o.y - e.y) < 90) { if (!o.isBoss) o.vx += Math.sign(e.wx - o.wx) * 4; skillHit(o, d, 'singularity', '#c080ff'); }
+  }
   if (hasSpec('oath')) { player.mp = Math.min(player.maxMp, player.mp + 5); if (S.updateMP) S.updateMP(); }
   if (hasSpec('plague') && e && e.poison && e.poison.t > 0) {
     addPart(e.wx, e.y, '#7aff5a', 16, 5);
@@ -288,6 +405,8 @@ export function wardAbsorb(d, fromX) {
   return d - soak;
 }
 export function cheatDeath() {
+  if (hasSpec('undying') && !(fx.undyingCD > 0)) { fx.undyingCD = 120000; player.hp = player.maxHp; player.iframes = 2000; flash('#e8d0ff', .5); floatTxt(player.x, player.y - 60, 'UNDYING', '#e8d0ff'); if (S.updateHP) S.updateHP(); return true; }
+  if (hasSpec('deathless') && !(fx.deathlessCD > 0)) { fx.deathlessCD = 60000; player.hp = 1; player.iframes = 4000; flash('#ff3a4a', .4); floatTxt(player.x, player.y - 60, 'DEATHLESS', '#ff5a6a'); if (S.updateHP) S.updateHP(); return true; }
   if (!hasSpec('unbreakable') || fx.unbreakCD > 0) return false;
   fx.unbreakCD = 90000; player.hp = 1; player.iframes = 2000; flash('#ffffff', .4); floatTxt(player.x, player.y - 60, 'UNBREAKABLE', '#ffe8a0');
   return true;
@@ -384,6 +503,11 @@ const markDmg = r => Math.round((16 + 4 * r) * attrScale({ dex: 1, luk: .5 }) * 
 // ── per-frame upkeep (timers, bleeding, spirits) and drawing ──
 export function updateClass(dt) {
   if (fx.unbreakCD > 0) fx.unbreakCD -= dt;
+  if (fx.undyingCD > 0) fx.undyingCD -= dt;
+  if (fx.deathlessCD > 0) fx.deathlessCD -= dt;
+  if (fx.transfuse > 0) fx.transfuse -= dt;
+  if (fx.harvest && (fx.harvest.t -= dt) <= 0) fx.harvest = null;
+  updateAscended(dt);
   if (fx.edge > 0) fx.edge -= dt;
   if (fx.ward && (fx.ward.t -= dt) <= 0) fx.ward = null;
   if (fx.deadeye && (fx.deadeye.t -= dt) <= 0) fx.deadeye = null;
@@ -403,6 +527,7 @@ export function updateClass(dt) {
   }
 }
 export function drawClass() {
+  drawAscended();
   const w = fx.ward;
   if (w) {
     const sx = worldToScreen(player.x), k = w.hp / w.max;
@@ -423,4 +548,4 @@ export function drawClass() {
     ctx.restore();
   }
 }
-export function resetClassFx() { fx.ward = null; fx.deadeye = null; fx.edge = 0; fx.spirits = null; }
+export function resetClassFx() { fx.ward = null; fx.deadeye = null; fx.edge = 0; fx.spirits = null; fx.harvest = null; fx.transfuse = 0; resetAscended(); }

@@ -369,7 +369,7 @@ function ClassTab({ w, onSkills }) {
       <div className="class-tab">
         <p className="arm-help">Choose your class. Each has three branches — put your points where you like, so two of the same class can play very differently. You get 1 skill point per level; attributes stay separate. You can change class later when you respec (costs gold).</p>
         <div className="class-pick">
-          {t.classes.map(c => (
+          {t.classes.filter(c => !c.ascended).map(c => (
             <div key={c.id} className="class-card" style={{ borderColor: c.col }}>
               <div className="cc-head"><span className="cc-icon">{c.icon}</span><span className="cc-name" style={{ color: c.col }}>{c.name}</span><span className="cc-attrs">{c.attrs}</span></div>
               <p className="cc-blurb">{c.blurb}</p>
@@ -378,6 +378,21 @@ function ClassTab({ w, onSkills }) {
               <p className="cc-fit" style={{ color: c.formCol }}>{c.form}</p>
               <p className="cc-fit">Shares attributes with: <b>{c.fit.best.join(', ')}</b> — any weapon works.</p>
               <button className="cc-go" style={{ borderColor: c.col }} onClick={() => { w.pickClass(c.id); setBranch(0); refresh(); }}>Become a {c.name}</button>
+            </div>
+          ))}
+        </div>
+        <h3 className="asc-title">✦ Ascended classes</h3>
+        <p className="arm-help">{t.level >= t.ascendLevel ? 'You reached level ' + t.ascendLevel + ' without a class — the ascended classes answer you. Far stronger than any other.' : `Stay without a class until level ${t.ascendLevel} (you are level ${t.level}) and one of these far stronger classes becomes yours. Choosing a class above closes this path.`}</p>
+        <div className="class-pick">
+          {t.classes.filter(c => c.ascended).map(c => (
+            <div key={c.id} className={'class-card asc' + (c.locked ? ' locked' : '')} style={{ borderColor: c.col }}>
+              <div className="cc-head"><span className="cc-icon">{c.icon}</span><span className="cc-name" style={{ color: c.col }}>{c.name}</span><span className="cc-attrs">{c.attrs}</span></div>
+              <p className="cc-blurb">{c.blurb}</p>
+              <p className="cc-fit"><b>Always:</b> {c.innate}</p>
+              <ul className="cc-branches">{c.branches.map(b => <li key={b.id}><b>{b.name}</b> — {b.role}<span className="cc-act">{b.nodes[0].icon} {b.nodes[0].name}</span></li>)}</ul>
+              <p className="cc-fit">Strong with: <b>{c.aff}</b></p>
+              <p className="cc-fit" style={{ color: c.formCol }}>{c.form}</p>
+              <button className="cc-go" style={{ borderColor: c.col }} disabled={Boolean(c.locked)} onClick={() => { if (w.pickClass(c.id)) { setBranch(0); refresh(); } }}>{c.locked ? '🔒 ' + c.locked : `Ascend as a ${c.name}`}</button>
             </div>
           ))}
         </div>
@@ -397,7 +412,7 @@ function ClassTab({ w, onSkills }) {
         <div className="ct-respec-box">
           <span>Refund all {t.spent} points for {t.respec} g (you have {t.gold} g). You may switch class too:</span>
           <div className="chips">
-            {t.classes.map(x => <button key={x.id} className="chip" disabled={t.gold < t.respec} onClick={() => { if (w.resetTree(x.id)) { setRespec(false); setBranch(0); setMsg(''); refresh(); } }}>{x.icon} {x.name}{x.id === t.cls ? ' (keep)' : ''}</button>)}
+            {t.classes.filter(x => Boolean(x.ascended) === Boolean(c.ascended)).map(x => <button key={x.id} className="chip" disabled={t.gold < t.respec} onClick={() => { if (w.resetTree(x.id)) { setRespec(false); setBranch(0); setMsg(''); refresh(); } }}>{x.icon} {x.name}{x.id === t.cls ? ' (keep)' : ''}</button>)}
           </div>
         </div>
       )}

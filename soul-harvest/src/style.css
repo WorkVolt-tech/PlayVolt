@@ -517,3 +517,8 @@
 .mp-head { display: flex; align-items: center; gap: 8px; color: #e8dcd0; }
 .mp-soul { font-size: 12px; line-height: 1.35; }
 .mp-note { color: #a89888; font-size: 11px; }
+
+.asc-title { font-family: 'Cinzel', serif; color: #e8d0ff; letter-spacing: .2em; font-size: 13px; margin: 18px 0 4px; }
+.class-card.asc { background: radial-gradient(circle at 50% 0, rgba(232,208,255,.08), transparent 60%), #120a18; }
+.class-card.asc.locked { opacity: .72; }
+.class-card.asc .cc-go:disabled { cursor: not-allowed; color: #a89898; font-size: 11px; }
