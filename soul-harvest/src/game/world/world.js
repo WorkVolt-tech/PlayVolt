@@ -18,7 +18,7 @@ import { game } from '../game.js';
 import { item } from '../gear.js';
 import { onKill } from '../loot/effects.js';
 import { itemLook } from '../loot/itemLook.js';
-import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemName, itemStats, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
+import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemName, itemStats, normalizeItem, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
 import { PAYLOAD_TXT, SHAPE_TXT, WSOUL_COL, wsoulCost } from '../loot/soulweapon.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
 import { dropSources } from '../ui/skillsPanel.js';
@@ -86,7 +86,7 @@ export function startWorld(equippedIds = []) {
       defenses: d.defenses && d.defenses.length ? d.defenses : ['dash'], defense: d.defense || 'dash', guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
       attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
       cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {},
-      ...(d.inv ? { inv: d.inv, eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
+      ...(d.inv ? { inv: d.inv.map(normalizeItem), eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
         : gearFrom([...STARTER_GEAR, ...(d.owned || []), ...equippedIds], equippedIds, id => (STARTER_GEAR.includes(id) || SMITH[id] || MERCHANT[id] ? 'common' : 'rare'), 8)) };   // older saves: AP for every level already gained
     Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save
     player.xp = Math.min(player.xp, player.xpNext - 1);
