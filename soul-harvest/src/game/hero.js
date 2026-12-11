@@ -543,53 +543,56 @@ const HOLD = { greatsword: { hand: [7.2, -8.6], ang: -2.3, g2: -5 }, scythe: { h
 const READY_HOLD = {
   sword:   { hand:[6,-1.2], ang:-.82, runAng:-.60 }, // fist near hip, blade up and forward
   daggers: { hand:[9,-6.8], ang:-.38, runAng:-.25, offHand:[6.2,-2.8], offAng:.16 },
-  whip:    { hand:[4.8,1.0], ang:.94, runAng:1.14 }, // relaxed fist beside hip
+  whip:    { hand:[5.5,3.4], ang:1.48, runAng:1.64 }, // handle hangs at the hip
   staff:   { hand:[8,-5.2], ang:-1.12, runAng:-1.18 },
   wand:    { hand:[8.8,-7.2], ang:-.76, runAng:-.58 },
 };
-// Original whip animation: anticipate, lead with the hand, unfurl the cord,
-// snap during the existing active damage window, then settle back into slack.
-// Pure timeline; no per-frame physics state or timers.
-const whip01 = n => Math.max(0, Math.min(1,n));
+// Whip uses a linear backward draw followed by a forward drive, not
+// the circular angle interpolation used for swords. Keep normal strikes low.
+const whip01 = n => Math.max(0,Math.min(1,n));
 const whipSmooth = n => {n=whip01(n);return n*n*(3-2*n);};
 const whipMix = (a,b,k) => a+(b-a)*k;
-function whipMotion(atk, ang, ext, len, runPhase=0, running=false) {
-  const idleHand=[4.8,1], idleAngle=.94;
-  const idle={hand:idleHand,angle:idleAngle,extension:0,bend:0,wind:0,snap:0,sway:running?Math.sin(runPhase)*1.6:0,active:false};
-  if(!atk || atk.def.id==='plunge') return idle;
-  const d=atk.def,t=atk.t,sg=Math.sign(d.to-d.from)||1;
-  const start=d.from-sg*.4;
-  const anchor=(a,e)=>[SHOULDER.x+Math.cos(a)*reachAt(a)+e,SHOULDER.y+Math.sin(a)*reachAt(a)];
-  const mixHand=(a,b,k)=>[whipMix(a[0],b[0],k),whipMix(a[1],b[1],k)];
-  const angleMix=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
-  if(t<d.a0) {
-    const k=whip01(t/Math.max(1,d.a0)), lead=whipSmooth(k), wind=Math.sin(Math.PI*k);
-    const h=mixHand(idleHand,anchor(start,ext),lead);
-    h[0]-=7*wind; h[1]-=4*wind;
-    return {hand:h,angle:angleMix(idleAngle,start,lead)-sg*.48*wind,
-      extension:whipSmooth((k-.28)/.72),bend:sg*(.19+.36*wind),wind,snap:0,sway:0,active:false};
+const whipHandMix=(a,b,k)=>[whipMix(a[0],b[0],k),whipMix(a[1],b[1],k)];
+export function whipMotion(atk,ang,ext,len,runPhase=0,running=false) {
+  const idleHand=[5.5,3.4],idleAngle=running?1.64:1.48;
+  const idle={hand:idleHand,angle:idleAngle,extension:0,draw:0,bend:0,snap:0,sway:running?Math.sin(runPhase)*1.2:0,active:false};
+  if(!atk||atk.def.id==='plunge')return idle;
+  const d=atk.def,t=atk.t;
+  // Directional moves still have their distinct targets. Normal combo
+  // strikes and the air lash never swing over the head.
+  const aimedUp=d.id==='up', aimedDown=d.id==='crouch';
+  const target=aimedUp?-.88:aimedDown?.17:.035;
+  const back=[-9,-4.2],backAngle=2.65;
+  const front=[16.8,aimedUp?-11.5:aimedDown?-3.4:-7.6];
+  if(t<d.a0){
+    const k=whip01(t/Math.max(1,d.a0)),draw=whipSmooth(k/.48),drive=whipSmooth((k-.48)/.52);
+    const hand=whipHandMix(whipHandMix(idleHand,back,draw),front,drive);
+    const angle=whipMix(whipMix(idleAngle,backAngle,draw),target,drive);
+    return {hand,angle,extension:whipSmooth((k-.63)/.37),draw:draw*(1-drive),bend:0,snap:0,sway:0,active:false};
   }
-  if(t<=d.a1) {
-    const k=whip01((t-d.a0)/Math.max(1,d.a1-d.a0));
-    return {hand:anchor(ang,ext),angle:ang,extension:1,bend:sg*(.19*(1-k)-.045*Math.sin(Math.PI*k)),wind:0,
-      snap:Math.sin(Math.PI*whip01(k/.45)),sway:0,active:true};
+  if(t<=d.a1){
+    const k=whip01((t-d.a0)/Math.max(1,d.a1-d.a0)), settle=whipSmooth(k);
+    return {hand:[front[0]-1.2*settle,front[1]+.6*settle],angle:target+.045*settle,
+      extension:1,draw:0,bend:0,snap:1-settle,sway:0,active:true};
   }
   const k=whip01((t-d.a1)/Math.max(1,(d.dur||d.a1+120)-d.a1)),rel=whipSmooth(k);
-  return {hand:mixHand(anchor(d.to,ext),idleHand,rel),angle:angleMix(d.to,idleAngle,rel),
-    extension:1-rel,bend:-sg*.38*Math.sin(Math.PI*k),wind:0,snap:0,sway:0,active:false};
+  return {hand:whipHandMix([front[0]-1.2,front[1]+.6],idleHand,rel),
+    angle:whipMix(target+.045,idleAngle,rel),extension:1-rel,draw:0,bend:0,snap:0,sway:0,active:false};
 }
-// A continuous cubic cord, with its first point exactly at the handle tip.
-// The active tip coincides with the existing blade endpoint at full extension.
+// The cord trails low and behind during the draw, then straightens forward.
+// Idle is a single loose, gravity-hanging curve (no rigid floating coil).
 function whipCurve(hx,hy,ang,len,motion) {
-  const c=Math.cos(ang),s=Math.sin(ang),px=-s,py=c;
-  const m=motion||{extension:0,bend:0,wind:0,sway:0};
-  const e=m.extension,b=m.bend,wind=m.wind||0;
-  const A=[hx+c*4,hy+s*4], span=Math.max(8,len-4);
-  const slackEnd=[A[0]+3+(m.sway||0)-wind*11,A[1]+13-wind*14];
+  const c=Math.cos(ang),s=Math.sin(ang);
+  const m=motion||{extension:0,draw:0,sway:0};
+  const e=m.extension,draw=m.draw||0,sway=m.sway||0;
+  const A=[hx+c*4,hy+s*4],span=Math.max(0,len-4);
+  const slackB=[A[0]+1-12*draw,A[1]+6+2*draw];
+  const slackC=[A[0]-1-24*draw+sway,A[1]+12+4*draw];
+  const slackD=[A[0]-4-25*draw+sway,A[1]+17-7*draw];
   const full=[hx+c*len,hy+s*len];
-  const D=[whipMix(slackEnd[0],full[0],e),whipMix(slackEnd[1],full[1],e)];
-  const B=[whipMix(A[0]+c*6-wind*12,A[0]+c*span*.31+px*span*b,e),whipMix(A[1]+s*6-wind*13,A[1]+s*span*.31+py*span*b,e)];
-  const C=[whipMix(A[0]+12-wind*21,A[0]+c*span*.72-px*span*b*.72,e),whipMix(A[1]+16-wind*18,A[1]+s*span*.72-py*span*b*.72,e)];
+  const B=whipHandMix(slackB,[A[0]+c*span/3,A[1]+s*span/3],e);
+  const C=whipHandMix(slackC,[A[0]+c*span*2/3,A[1]+s*span*2/3],e);
+  const D=whipHandMix(slackD,full,e);
   const point=u=>{const v=1-u;return [v*v*v*A[0]+3*v*v*u*B[0]+3*v*u*u*C[0]+u*u*u*D[0],v*v*v*A[1]+3*v*v*u*B[1]+3*v*u*u*C[1]+u*u*u*D[1]];};
   return {A,B,C,D,point};
 }
