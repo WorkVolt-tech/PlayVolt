@@ -6,6 +6,7 @@ import { loadBinds, saveBinds, primaryLabel } from './game/controls.js';
 import Armory from './ui/Armory.jsx';
 import Controller from './ui/Controller.jsx';
 import SkillPicker from './ui/SkillPicker.jsx';
+import QuestTracker from './ui/QuestTracker.jsx';
 import WorldPanel from './ui/WorldPanel.jsx';
 import VersionAlert from './ui/VersionAlert.jsx';
 import './style.css';
@@ -97,7 +98,8 @@ function App() {
       <ControlsLine binds={binds} />
       <Controller onPress={press} onRelease={release} onSwap={swap} onArmory={openArmory} />
       {picker !== null && host.current && <SkillPicker host={host.current} slot={picker} onClose={() => setPicker(null)} />}
-      {panel && host.current && <WorldPanel world={host.current.world()} panel={panel} onClose={() => setPanel(null)} />}
+      <QuestTracker hostRef={host} onOpen={p => setPanel(p)} />
+      {panel && host.current && <WorldPanel world={host.current.world()} panel={panel} onClose={() => setPanel(null)} onClass={() => setArmory('class')} />}
       {armory && <Armory startTab={typeof armory === 'string' ? armory : undefined} loadout={loadout} onChange={change} binds={binds} onBinds={changeBinds} host={host.current} onClose={() => setArmory(false)} />}
       <VersionAlert onBeforeReload={() => { const w = host.current && host.current.world && host.current.world(); if (w && w.save) w.save(); }} />
     </div>

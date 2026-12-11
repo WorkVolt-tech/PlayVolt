@@ -156,6 +156,7 @@
     #controls { display:none; }
     body { justify-content:flex-start; padding-top:6px; }
     #soul-panel { transform:scale(.62); transform-origin:top right; }
+    #quest-tracker { transform:scale(.68); transform-origin:top left; }
     #hud { gap:8px; }
     #skillbar { display:none; }                    /* skills and potions live on the controller */
     .controller { display:flex; align-items:center; justify-content:space-between; width:100%; padding:10px 10px calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,#0a0008,#120010); border-top:1px solid #1e0814; user-select:none; -webkit-user-select:none; touch-action:none; }
@@ -522,3 +523,50 @@
 .class-card.asc { background: radial-gradient(circle at 50% 0, rgba(232,208,255,.08), transparent 60%), #120a18; }
 .class-card.asc.locked { opacity: .72; }
 .class-card.asc .cc-go:disabled { cursor: not-allowed; color: #a89898; font-size: 11px; }
+
+/* quest tracker — under the minimap */
+#quest-tracker { position:absolute; left:8px; top:calc(19% + 6px); width:210px; z-index:5; font-family:'Cinzel',serif; pointer-events:none; }
+#quest-tracker > * { pointer-events:auto; }
+.qt-head { display:flex; align-items:center; gap:6px; background:rgba(8,0,12,.82); border:1px solid #3a1a3a; border-radius:4px; color:#e8c870; font:inherit; font-size:9px; letter-spacing:.1em; padding:3px 8px; cursor:pointer; }
+#quest-tracker:not(.open) .soul-caret { transform:rotate(-90deg); display:inline-block; }
+.qt-row { display:flex; flex-direction:column; align-items:flex-start; gap:1px; width:100%; margin-top:3px; padding:5px 8px; text-align:left; background:rgba(8,0,12,.78); border:1px solid #3a1a3a; border-left:3px solid #ffd27a; border-radius:4px; color:#d8c8e8; font:inherit; cursor:pointer; }
+.qt-row.side { border-left-color:#8affb8; }
+.qt-row b { font-size:10px; color:#f4e2a0; letter-spacing:.04em; }
+.qt-row.side b { color:#c8f0d8; }
+.qt-goal { font-size:10.5px; color:#fff; font-family:system-ui,sans-serif; font-weight:600; }
+.qt-goal.ready { color:#8affb8; }
+.qt-todo { font-size:10px; color:#fff; font-family:system-ui,sans-serif; opacity:.9; }
+.qt-where { font-size:9px; color:#b8a0c8; font-family:system-ui,sans-serif; }
+.qt-step { font-size:9.5px; color:#ffd27a; font-family:system-ui,sans-serif; }
+.qt-row.side .qt-step { color:#8affb8; }
+.qt-none { display:block; margin-top:3px; padding:4px 8px; background:rgba(8,0,12,.7); border-radius:4px; font-size:9px; color:#9a8aa8; font-family:system-ui,sans-serif; }
+.qt-none b { color:#ffe070; }
+/* story (Elder Maren / Map → Story) */
+.story { display:flex; flex-direction:column; gap:10px; color:#d8c8e8; font-size:12.5px; line-height:1.5; }
+.story-pro p { margin:0 0 8px; } .story-pro p:first-child { color:#f4e2a0; font-family:'Cinzel',serif; }
+.story-pro-fold summary { cursor:pointer; color:#b8a0c8; font-size:11.5px; } .story-pro-fold p { margin:6px 0; font-size:11.5px; }
+.story-now { display:flex; flex-direction:column; gap:2px; padding:8px 10px; border:1px solid #6a5020; border-left:3px solid #ffd27a; border-radius:4px; background:rgba(60,40,10,.25); }
+.story-now b { color:#f4e2a0; font-family:'Cinzel',serif; font-size:12px; } .story-now i { color:#ffd27a; font-style:normal; font-size:11.5px; }
+.story-ch { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.story-ch li { display:flex; flex-direction:column; padding:4px 0; border-bottom:1px solid #2a1a34; }
+.story-ch li b { font-family:'Cinzel',serif; font-size:11.5px; } .story-ch li span { font-size:11.5px; color:#b8a0c8; }
+.story-ch li.done b { color:#8affb8; } .story-ch li.now b { color:#ffd27a; } .story-ch li.later { opacity:.5; }
+.story-epi { color:#f4e2a0; font-style:italic; margin:0; }
+.story-go { align-self:center; padding:8px 22px; background:#5a1a2a; border:1px solid #c8a050; color:#f4e2a0; font-family:'Cinzel',serif; font-size:13px; border-radius:4px; cursor:pointer; }
+.adv-q { align-items:center; } .adv-q > span:first-child { flex:1; }
+.adv-q.tracked { border-left:3px solid #8affb8; padding-left:6px; }
+.adv-track { padding:2px 8px; font-size:10px; background:#1a2a20; border:1px solid #3a6a4a; color:#8affb8; border-radius:3px; cursor:pointer; white-space:nowrap; }
+.adv-track:disabled { opacity:.75; cursor:default; }
+/* Armory → Controls → save file */
+.save-file { margin-top:16px; padding-top:12px; border-top:1px solid #2a1a34; color:#d8c8e8; font-size:12px; }
+.save-file h4 { margin:0 0 6px; color:#e8c870; font-family:'Cinzel',serif; }
+.save-file p { margin:0 0 8px; line-height:1.45; }
+.save-btns { display:flex; gap:8px; flex-wrap:wrap; }
+.save-btns button { padding:6px 12px; background:#2a1a34; border:1px solid #5a3a6a; color:#e8d8f8; border-radius:4px; cursor:pointer; }
+.save-guide { display:flex; align-items:center; gap:6px; margin-top:10px; }
+.save-msg { color:#8affb8; margin-top:8px; }
+@media (max-width: 700px) {
+  #quest-tracker { width:190px; transform:scale(.62); transform-origin:top left; }
+  #quest-tracker .qt-where, #quest-tracker .qt-row b { display:none; }
+  .qt-row { padding:3px 7px; }
+}

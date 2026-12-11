@@ -530,6 +530,35 @@ function SkillsTab({ host }) {
 }
 
 // Controls: click a key box, then press the key you want. Esc cancels, Backspace clears.
+// The save: it lives in this browser's storage, not a file. Download it to keep, back up or hand-edit,
+// and load a file back (it is checked before it replaces your progress).
+function SaveFile({ w }) {
+  const [msg, setMsg] = useState(''), [guide, setGuide] = useState(() => (w.guideOn ? w.guideOn() : true)), file = useRef(null);
+  const download = () => {
+    const blob = new Blob([w.exportSave()], { type: 'application/json' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `soul-harvest-save-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setMsg('Saved to your Downloads folder.');
+  };
+  const load = e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    f.text().then(t => { const err = w.importSave(t); if (err) setMsg(err); else { setMsg('Loaded — restarting…'); setTimeout(() => window.location.reload(), 300); } });
+  };
+  return (
+    <div className="save-file">
+      <h4>Save file</h4>
+      <p>Your progress saves automatically inside this browser (its local storage), not as a file in a folder. Download a copy to back it up, move it to another device, or edit it in any text editor — then load it back here.</p>
+      <div className="save-btns">
+        <button onClick={download}>⬇ Download save</button>
+        <button onClick={() => file.current && file.current.click()}>⬆ Load save…</button>
+        <input ref={file} type="file" accept=".json,application/json" hidden onChange={load} />
+      </div>
+      {w.guideOn && <label className="save-guide"><input type="checkbox" checked={guide} onChange={e => { w.guideOn(e.target.checked); setGuide(e.target.checked); }} /> Show quest arrows in the world</label>}
+      {msg && <p className="save-msg">{msg}</p>}
+    </div>
+  );
+}
+
 function ControlsTab({ binds, onBinds }) {
   const [wait, setWait] = useState(null);
   useEffect(() => {
@@ -678,6 +707,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
         {tab === 'skills' && host && <SkillsTab host={host} />}
         {tab === 'mastery' && w && w.masteryInfo && <MasteryTab w={w} />}
         {tab === 'controls' && <ControlsTab binds={binds} onBinds={onBinds} />}
+        {tab === 'controls' && w && w.exportSave && <SaveFile w={w} />}
       </div>
     </div>
   );

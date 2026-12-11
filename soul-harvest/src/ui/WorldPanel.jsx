@@ -68,6 +68,7 @@ function WorldMap({ world }) {
 // Adventures: each region's trial — hunt, find, grow — and what it unseals.
 function Adventures({ world }) {
   const list = world.adventures(), quests = world.questList ? world.questList() : [];
+  const [tracked, setTracked] = useState(() => (world.trackInfo ? world.trackInfo(true).tracked : null));
   if (!list.length) return <p className="wp-help">No adventures yet — set out on the Forgotten Road.</p>;
   const bar = (n, of) => <span className="adv-bar"><i style={{ width: Math.min(100, n / of * 100) + '%' }} /></span>;
   return (
@@ -87,7 +88,11 @@ function Adventures({ world }) {
       ))}
       <p className="wp-help">Relics glow gold — look on high ledges and hidden corners. Monsters respawn, so you can always hunt for more.</p>
       {quests.length > 0 && <div className="adv-side"><b>Side quests</b>
-        {quests.map(q => <div key={q.id} className={'adv-q' + (q.state === 'done' ? ' done' : q.state === 'ready' ? ' ready' : '')}><span>{q.name}</span><span>{q.state === 'done' ? '✓ done' : q.state === 'ready' ? `Return to ${q.who}` : q.progress}</span></div>)}
+        {quests.map(q => { const on = tracked === q.id; return (
+          <div key={q.id} className={'adv-q' + (q.state === 'done' ? ' done' : q.state === 'ready' ? ' ready' : '') + (on ? ' tracked' : '')}>
+            <span>{q.name}</span><span>{q.state === 'done' ? '✓ done' : q.state === 'ready' ? `Return to ${q.who}` : q.progress}</span>
+            {q.state !== 'done' && world.setTrack && <button className="adv-track" disabled={on} onClick={() => { world.setTrack(q.id); setTracked(q.id); }}>{on ? '◆ Tracking' : 'Track'}</button>}
+          </div>); })}
       </div>}
     </div>
   );
@@ -112,7 +117,29 @@ function NpcTalk({ world, qid, refresh, onClose }) {
 
 // In-world panels opened with Up: Mira's potions, Gorran's forge, and waystone fast travel. The game pauses while open.
 const SLOT_HEAD = { weapon: 'Weapons', head: 'Head', chest: 'Chest', cloak: 'Cloak', hands: 'Hands', feet: 'Feet' };
-export default function WorldPanel({ world, panel, onClose }) {
+// Elder Maren / the story so far: what happened, which chapter you are on, and where to go.
+function Story({ world, first, onBegin }) {
+  const s = world.storyInfo(), t = world.trackInfo ? world.trackInfo(true) : null;
+  return (
+    <div className="story">
+      {(first || !s.seen) && <div className="story-pro">{s.prologue.map((l, i) => <p key={i}>{l}</p>)}</div>}
+      {!first && s.seen && <details className="story-pro-fold"><summary>The story so far</summary>{s.prologue.map((l, i) => <p key={i}>{l}</p>)}</details>}
+      {t && t.main && !t.main.done && <div className="story-now"><b>Now — Chapter {t.main.n}: {t.main.title}</b><span>{t.main.goal}{t.main.where ? ` · ${t.main.where}` : ''}</span>{t.main.todo && <span>Left: {t.main.todo}</span>}{t.main.step && <i>{t.main.step}</i>}</div>}
+      <ol className="story-ch">
+        {s.chapters.map(c => (
+          <li key={c.n} className={c.done ? 'done' : c.n === s.current ? 'now' : 'later'}>
+            <b>{c.done ? '✓' : c.n === s.current ? '▶' : '·'} Chapter {c.n} — {c.n <= s.current ? c.title : '???'}</b>
+            {c.done ? <span>{c.lore}</span> : c.n === s.current ? <span>{c.goal}</span> : null}
+          </li>
+        ))}
+      </ol>
+      {s.current > s.chapters.length && <p className="story-epi">{s.epilogue}</p>}
+      {first && <button className="story-go" onClick={onBegin}>Begin the hunt</button>}
+    </div>
+  );
+}
+
+export default function WorldPanel({ world, panel, onClose, onClass }) {
   const [, redraw] = useState(0);
   const refresh = () => redraw(n => n + 1);
   if (!world) return null;
@@ -123,7 +150,13 @@ export default function WorldPanel({ world, panel, onClose }) {
     const k = e => { if (e.timeStamp - opened < 120 && e.code === 'KeyM') return; if (e.code === 'KeyM' || e.key === 'Escape') { e.preventDefault(); onClose(); } };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [panel.kind]);
-  if (panel.kind === 'npc') { title = panel.name; body = <NpcTalk world={world} qid={panel.quest} refresh={refresh} onClose={onClose} />; }
+  if (panel.kind === 'story' || panel.kind === 'elder') {
+    title = panel.first ? 'Soul Harvest' : panel.name || 'The Story';
+    const begin = () => { const cls = world.storySeen(); onClose(); if (cls && onClass) onClass(); };
+    body = <Story world={world} first={!!panel.first} onBegin={begin} />;
+    if (panel.first) panel.onClose = begin;
+  }
+  else if (panel.kind === 'npc') { title = panel.name; body = <NpcTalk world={world} qid={panel.quest} refresh={refresh} onClose={onClose} />; }
   else if (panel.kind === 'map' || panel.kind === 'adventures') {
     const tab = panel.tab || (panel.kind === 'adventures' ? 'adv' : 'map');
     title = panel.kind === 'adventures' ? panel.name || 'Adventures' : 'World Map';
@@ -132,8 +165,9 @@ export default function WorldPanel({ world, panel, onClose }) {
         <div className="wm-tabs">
           <button className={tab === 'map' ? 'on' : ''} onClick={() => { panel.tab = 'map'; refresh(); }}>🗺 Map</button>
           <button className={tab === 'adv' ? 'on' : ''} onClick={() => { panel.tab = 'adv'; refresh(); }}>✦ Adventures</button>
+          {world.storyInfo && <button className={tab === 'story' ? 'on' : ''} onClick={() => { panel.tab = 'story'; refresh(); }}>📜 Story</button>}
         </div>
-        {tab === 'map' ? <WorldMap world={world} /> : <Adventures world={world} />}
+        {tab === 'map' ? <WorldMap world={world} /> : tab === 'story' ? <Story world={world} /> : <Adventures world={world} />}
       </>
     );
   }
@@ -177,9 +211,9 @@ export default function WorldPanel({ world, panel, onClose }) {
     );
   }
   return (
-    <div className="picker-back" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="picker-back" onPointerDown={e => { if (e.target === e.currentTarget) (panel.onClose || onClose)(); }}>
       <div className={'picker world-panel' + (panel.kind === 'map' || panel.kind === 'adventures' ? ' wm-panel' : '')} role="dialog" aria-label={title}>
-        <div className="picker-head"><span>{title}</span><button className="picker-x" onClick={onClose} aria-label="Close">✕</button></div>
+        <div className="picker-head"><span>{title}</span><button className="picker-x" onClick={panel.onClose || onClose} aria-label="Close">✕</button></div>
         {body}
       </div>
     </div>

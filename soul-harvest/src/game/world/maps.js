@@ -55,6 +55,7 @@ export const MAPS = {
     waystone: { id: 'haven', x: 1080, y: 350, name: 'Haven' },
     npcs: [
       { kind: 'adventures', x: 200, y: 350, name: "Adventurer's Board" },
+      { kind: 'elder', x: 880, y: 350, name: 'Elder Maren' },   // the story (world/story.js)
       { kind: 'merchant', x: 1200, y: 350, name: 'Mortimer · Rare Goods', need: 'mortimer' },
       { kind: 'potions', x: 360, y: 350, name: 'Mira · Potions' },
       { kind: 'smith', x: 720, y: 350, name: 'Gorran · Blacksmith' },

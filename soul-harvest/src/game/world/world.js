@@ -23,7 +23,8 @@ import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, upd
 import { dropSources } from '../ui/skillsPanel.js';
 import { level, platforms } from './level.js';
 import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GEAR, TRIALS } from './maps.js';
-import { loadSave, writeSave } from './save.js';
+import { SAVE_VERSION, loadSave, writeSave } from './save.js';
+import { CHAPTERS, EPILOGUE, PROLOGUE, chapterNow, drawGuide, mainObjective, sideObjective } from './story.js';
 
 // merchants, chests, secret walls and bosses, handles death/respawn, and saves progress.
 // Only the current map exists in memory, and only enemies near the knight are simulated (see isActive).
@@ -41,7 +42,7 @@ export const world = {
 // ── progress ──────────────────────────────────────
 function newProgress(equipped) {
   return { gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
-    flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, psouls: [null, null, null], mastery: {}, ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
+    track: null, flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, psouls: [null, null, null], mastery: {}, ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
 }
 // items owned → item instances (new game / saves from before loot): starter & shop gear is common, found gear rare
 const INV_CAP = 40;
@@ -58,9 +59,19 @@ export function snapshot() {
   const p = world.prog;
   return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
-    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, time: Date.now() };
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, track: p.track || null, guide: p.guide !== false, time: Date.now() };
 }
-export function save() { if (world.prog) writeSave(snapshot()); }
+export function save() { if (world.prog && !world.frozen) writeSave(snapshot()); }
+// the save as a file you can keep, edit and load back (Armory → Controls → Save file)
+export function exportSave() { save(); return JSON.stringify(snapshot(), null, 2); }
+export function importSave(text) {
+  let d; try { d = JSON.parse(text); } catch (e) { return 'That file is not a Soul Harvest save (not valid JSON).'; }
+  if (!d || typeof d !== 'object' || d.v !== SAVE_VERSION) return 'That file is not a Soul Harvest save (wrong version).';
+  if (!(d.level >= 1) || typeof d.map !== 'string' || !MAPS[d.map]) return 'That save looks damaged (missing level or map).';
+  world.frozen = true;                                                // don't let the running game overwrite it before the reload
+  if (!writeSave(d)) { world.frozen = false; return 'Could not write the save (browser storage is blocked).'; }
+  return '';
+}
 export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15 + ((world.prog && world.prog.bonusHp) || 0) + hpBonus();
 export const levelMp = () => 60 + (player.level - 1) * 6 + ((world.prog && world.prog.bonusMp) || 0) + mpBonus() + ((S.kit && S.kit.stats.mp) || 0);
 
@@ -71,7 +82,7 @@ export function startWorld(equippedIds = []) {
   if (d) {
     world.prog = { gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
-      abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
+      guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
       attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
       cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {},
       ...(d.inv ? { inv: d.inv, eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
@@ -99,7 +110,8 @@ export function startWorld(equippedIds = []) {
   updateHP(); updateMP(); updateXP(); updateSouls(); updateSoulPanel(); updateSkillBar(); updatePotions(); updateGold();
   const ws = world.prog.waystone;
   loadMap(WAYSTONE_MAP[ws] || START.map, ws);
-  if (!world.prog.cls && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 400);   // first thing: choose a class
+  if (!world.prog.flags.prologue && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'story', first: true }), 400);   // first thing: the story, then a class
+  else if (!world.prog.cls && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 400);
 }
 export function updateGold() { const el = document.getElementById('gold-display'); if (el && world.prog) el.textContent = world.prog.gold; }
 function addGold(n) { world.prog.gold = Math.max(0, world.prog.gold + n); updateGold(); }
@@ -213,6 +225,8 @@ function onEnemyDeath(e) {
   if (e.bossDef) {
     const firstKill = !world.prog.flags[e.bossDef.flag];
     world.prog.flags[e.bossDef.flag] = true;
+    const ch = firstKill && CHAPTERS.find(c => c.flag === e.bossDef.flag);
+    if (ch && !e.bossDef.ending) { const next = chapterNow(world.prog.flags); world.chapterCard = { t: 0, title: `Chapter ${ch.n} complete — ${ch.title}`, lore: ch.lore, next: next ? `Next — Chapter ${next.n}: ${next.title}` : '' }; }
     if (e.bossDef.ending && firstKill) {                              // the last boss: the curse breaks
       world.ending = { t: 0 }; flash('#ffffff', .8);
       notif('✦ The Abyss is sealed. The souls are free. — Thank you for playing Soul Harvest ✦');
@@ -723,7 +737,7 @@ export function questInfo(qid) {
   const untouched = cage && cage.left === cage.hp;                   // a prisoner introduces themselves until you start on the bars
   return { id: qid, ...q, state: st, text: q[st === 'offer' || (st === 'active' && untouched) ? 'intro' : st], progress, rewards: rw.join(' · ') };
 }
-export function questAccept(qid) { if (questState(qid) !== 'offer') return false; world.prog.quests[qid] = 'active'; notif(`Quest accepted: ${QUESTS[qid].name}`); save(); return true; }
+export function questAccept(qid) { if (questState(qid) !== 'offer') return false; world.prog.quests[qid] = 'active'; world.prog.track = qid; notif(`Quest accepted: ${QUESTS[qid].name}`); save(); return true; }
 export function questTurnIn(qid) {
   if (questState(qid) !== 'ready') return false;
   const q = QUESTS[qid], r = q.reward; world.prog.quests[qid] = 'done';
@@ -735,6 +749,23 @@ export function questTurnIn(qid) {
   if (r.xp) player.gainXP(r.xp);
   save(); return true;
 }
+// ── the story and the quest tracker (world/story.js) ──
+export function storyInfo() {
+  const f = world.prog.flags, cur = chapterNow(f);
+  return { prologue: PROLOGUE, epilogue: EPILOGUE, current: cur ? cur.n : 9, seen: !!f.prologue,
+    chapters: CHAPTERS.map(c => ({ n: c.n, title: c.title, goal: c.goal, done: !!f[c.flag], lore: f[c.flag] ? c.lore : '' })) };
+}
+export function storySeen() { const f = world.prog.flags, first = !f.prologue; f.prologue = true; save(); return first && !world.prog.cls; }   // true: show the class choice next
+let trackCache = null, trackAt = 0;
+export function trackInfo(force) {
+  const now = performance.now(); if (!force && trackCache && now - trackAt < 400) return trackCache;
+  const p = world.prog, f = p.flags, main = mainObjective(world.mapId, f, r => (TRIALS[r] ? trialProgress(r) : null));
+  let qid = p.track && (p.quests[p.track] === 'active') ? p.track : null;
+  if (!qid) qid = Object.keys(p.quests).reverse().find(id => p.quests[id] === 'active') || null;
+  const side = qid ? sideObjective(world.mapId, f, p, qid, questInfo(qid)) : null;
+  trackCache = { main, side, tracked: qid }; trackAt = now; return trackCache;
+}
+export function setTrack(qid) { world.prog.track = qid; trackCache = null; save(); }
 export function questList() { return Object.keys(QUESTS).filter(id => world.prog.quests[id]).map(questInfo); }
 
 // ── attributes (Armory) ──
@@ -918,6 +949,7 @@ const LOOKS = {
   merchant: { robe: '#6a4a2a', hood: '#2a1a10', skin: '#e0b890', hat: true, pack: true },
   witch: { robe: '#4a5a32', hood: '#2a3a1e', skin: '#9aa080', pointy: true, cauldron: true },
   apprentice: { robe: '#5a3a1e', hood: '#8a6a3a', skin: '#e0b890', goggles: true, small: true },
+  elder: { robe: '#3a3a5a', hood: '#26264a', skin: '#d8b8a0', staff: true },
   scout: { robe: '#8a6a4a', hood: '#6a4a2a', skin: '#d8a880' },
   soul: { robe: 'rgba(190,230,255,.45)', hood: 'rgba(190,230,255,.35)', skin: 'rgba(230,245,255,.6)', ghost: true },
 };
@@ -954,6 +986,11 @@ function drawNpc(n, now) {
   }
   if (n.kind === 'merchant') { drawPerson(sx, y, LOOKS.merchant, bob, now); ctx.fillStyle = '#5a3a22'; ctx.fillRect(sx + 14, y - 18, 30, 18); ctx.fillStyle = '#c8a050'; ctx.fillRect(sx + 18, y - 24, 6, 6); ctx.fillStyle = '#8a8aa0'; ctx.fillRect(sx + 28, y - 26, 10, 8);
     ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8c870'; ctx.fillText(n.name, sx, y - 50); return; }
+  if (n.kind === 'elder') {                                    // Elder Maren: the story, and what to do next
+    drawPerson(sx, y, LOOKS.elder, bob, now);
+    if (chapterNow(world.prog.flags)) { const my = y - 66 + Math.sin(now * .005) * 2; glow(sx, my, '#ffd27a', 8, .5); ctx.font = 'bold 13px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd27a'; ctx.fillText('✦', sx, my + 5); }
+    ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8c870'; ctx.fillText(n.name, sx, y - 50); return;
+  }
   if (n.kind === 'adventures') {                                // a notice board pinned with bounties
     ctx.fillStyle = '#3a2418'; ctx.fillRect(sx - 3, y - 40, 4, 40); ctx.fillRect(sx + 25, y - 40, 4, 40);
     ctx.fillStyle = '#5a3a22'; ctx.fillRect(sx - 8, y - 52, 42, 30); ctx.fillStyle = '#2a1a10'; ctx.fillRect(sx - 8, y - 54, 42, 3);
@@ -1044,6 +1081,11 @@ export function drawWorldFront() {
   }
 }
 // screen-space overlays: map title on arrival, transition fade
+function wrapText(txt, x, y, w, lh) {
+  let line = '', yy = y;
+  for (const word of txt.split(' ')) { const t = line ? line + ' ' + word : word; if (ctx.measureText(t).width > w && line) { ctx.fillText(line, x, yy); line = word; yy += lh; } else line = t; }
+  if (line) ctx.fillText(line, x, yy);
+}
 export function drawWorldOverlay() {
   if (world.map && world.map.dark && !player.dead) {                  // the Abyss: you only see what your soul-light reaches
     const sx = worldToScreen(player.x), sy = player.y - cam.y, r = world.map.dark;
@@ -1059,6 +1101,18 @@ export function drawWorldOverlay() {
       ctx.fillStyle = '#f4e2a0'; ctx.font = 'bold 26px "Cinzel",serif'; ctx.fillText('THE ABYSS IS SEALED', VW / 2, VH / 2 - 20);
       ctx.fillStyle = '#c8b8d8'; ctx.font = '12px "Cinzel",serif'; ctx.fillText('The harvested souls rise free. The knight\'s watch is over — for now.', VW / 2, VH / 2 + 8);
       ctx.fillStyle = '#8a7a9a'; ctx.font = '10px "Cinzel",serif'; ctx.fillText('Soul Harvest · WorkVolt Tech — keep exploring: every secret still waits', VW / 2, VH / 2 + 32);
+      ctx.restore();
+    }
+  }
+  if (!world.trans && !world.ending && world.prog.flags.prologue && world.prog.guide !== false) { const t = trackInfo(); drawGuide([t.main, t.side]); }
+  if (world.chapterCard) {                                            // a chapter of the story closes
+    const c = world.chapterCard, t = (c.t += 16.7), a = Math.min(1, t / 900) * Math.min(1, Math.max(0, (7000 - t) / 900));
+    if (t > 7000) world.chapterCard = null;
+    else {
+      ctx.save(); ctx.globalAlpha = a * .6; ctx.fillStyle = '#000'; ctx.fillRect(0, VH / 2 - 60, VW, 110); ctx.globalAlpha = a; ctx.textAlign = 'center';
+      ctx.fillStyle = '#f4e2a0'; ctx.font = 'bold 18px "Cinzel",serif'; ctx.fillText(c.title, VW / 2, VH / 2 - 28);
+      ctx.fillStyle = '#d0c0e0'; ctx.font = '11px "Cinzel",serif'; wrapText(c.lore, VW / 2, VH / 2 - 6, Math.min(VW - 40, 620), 15);
+      if (c.next) { ctx.fillStyle = '#8affb8'; ctx.font = 'bold 11px "Cinzel",serif'; ctx.fillText(c.next, VW / 2, VH / 2 + 38); }
       ctx.restore();
     }
   }
