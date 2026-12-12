@@ -79,6 +79,7 @@ export const levelMp = () => 60 + (player.level - 1) * 6 + ((world.prog && world
 
 // Start the world: continue the saved game, or begin a new one at Haven.
 export function startWorld(equippedIds = []) {
+  game.onBossDefeat = recordBossDefeat;
   game.onEnemyDeath = onEnemyDeath;                      // (set here, not at import: game.js and this module import each other)
   const d = loadSave();
   if (d) {
@@ -97,6 +98,7 @@ export function startWorld(equippedIds = []) {
     if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
   } else world.prog = newProgress(equippedIds);
   bindTree(world.prog); resetClassFx(); bindMastery(world.prog); bindSoulProgress(world.prog,save); resetMasteryFx(); bindForms(world.prog);
+  reconcileBossAbilities(world.prog,MAPS);
   for (const m of Object.values(MAPS)) {                            // saves from before defenses: already-earned moves
     if (m.boss && m.boss.defense && world.prog.flags[m.boss.flag] && !world.prog.defenses.includes(m.boss.defense)) world.prog.defenses.push(m.boss.defense);
     for (const c of m.chests || []) if (c.defense && world.prog.chests.has(c.id) && !world.prog.defenses.includes(c.defense)) world.prog.defenses.push(c.defense);
@@ -174,7 +176,7 @@ export function loadMap(id, at) {
   if (m.boss) spawnBoss(m.boss);
   // place the knight at the portal / waystone he arrives by
   const spot = world.portals.find(p => p.id === at) || (world.waystone && world.waystone.id === at ? world.waystone : null) || world.portals[0] || { x: 200, y: m.floor };
-  Object.assign(player, { x: spot.x + (spot === world.waystone ? 30 : 0), y: spot.y - player.h / 2 - 1, vx: 0, vy: 0, onGround: false, atk: null, atkBox: null, dashing: false, plunging: false, dropPlat: null, hang: null, climb: null, gliding: false });
+  Object.assign(player, { x: spot.x + (spot === world.waystone ? 30 : 0), y: spot.y - player.h / 2 - 1, vx: 0, vy: 0, onGround: false, atk: null, atkBox: null, dashing: false, plunging: false, dropPlat: null, hang: null, climb: null, gliding: false, stonePose: null });
   player.safe = { x: player.x, y: player.y };
   transferSummons(player);
   updateCam(true);
@@ -204,7 +206,34 @@ function spawnBoss(b) {
 // Simulation budget: only enemies near the knight think and move (bosses always do).
 export function isActive(e) { return e.isBoss || (Math.abs(e.wx - player.x) < 900 && Math.abs(e.y - player.y) < 520); }
 
-// enemy deaths: boss flags and unique drops; spawners notice on their own
+// Boss-only traversal rewards are proof of a victory in older saves.
+export function reconcileBossAbilities(p,maps=MAPS){
+  const bosses=Object.values(maps).map(m=>m.boss).filter(b=>b?.flag&&b.drop?.[0]==='ability');
+  for(const b of bosses){
+    const id=b.drop[1];
+    if(p.flags[b.flag])p.abilities.add(id);
+    else if(bosses.filter(x=>x.drop[1]===id).length===1&&p.abilities.has(id))p.flags[b.flag]=true;
+  }
+}
+// Save progression before optional loot/XP/mastery callbacks.
+function recordBossDefeat(e){
+  const b=e.bossDef,p=world.prog;
+  if(!p||!b?.flag||e.minion||!e.dead||e.hp!==0||e.fell||e.bossRecorded)return;
+  const firstKill=!p.flags[b.flag],ability=b.drop?.[0]==='ability'?b.drop[1]:null;
+  const newAbility=ability&&!p.abilities.has(ability);
+  p.flags[b.flag]=true;
+  if(ability)p.abilities.add(ability);
+  e.bossRecorded=true;world.bossDone=2500;trackCache=null;
+  save();
+  if(newAbility&&ABILITIES[ability]){const a=ABILITIES[ability];notif('✦ Ability learned: '+a.name+' — '+a.how);flash('#c8ffdd',.35);}
+  const ch=firstKill&&CHAPTERS.find(c=>c.flag===b.flag);
+  if(ch&&!b.ending){const next=chapterNow(p.flags);world.chapterCard={t:0,title:'Chapter '+ch.n+' complete — '+ch.title,lore:ch.lore,next:next?'Next — Chapter '+next.n+': '+next.title:''};}
+  if(b.ending&&firstKill){world.ending={t:0};flash('#ffffff',.8);notif('✦ The Abyss is sealed. The souls are free. — Thank you for playing Soul Harvest ✦');}
+  if(b.defense)learnDefense(b.defense);
+  if(b.unseal)notif('✦ '+b.unseal);
+  if(e.uniqueDrop&&!ability)soulOrbs.push({wx:e.wx+14,y:e.y-24,vy:-4,life:99999,pulse:0,gear:e.uniqueDrop});
+}
+// enemy deaths: regular rewards and counters
 function onEnemyDeath(e) {
   if (!world.prog || e.minion) return;
   for (const [qid, q] of Object.entries(QUESTS)) if (q.kind === 'hunt' && world.prog.quests[qid] === 'active' && (e.type === ET[q.type] || e.type.base === q.type)) {
@@ -230,21 +259,7 @@ function onEnemyDeath(e) {
     soulOrbs.push({ wx: e.wx + 8, y: e.y - 22, vy: -4, life: 99999, pulse: 0, item: rollItem(slot, bases[Math.floor(Math.random() * bases.length)], lv, { floor: e.elite ? 'uncommon' : 'common', luck: L }) });
   }
   if (Math.random() < (e.isBoss ? 1 : e.elite ? .25 : .015) * L) soulOrbs.push({ wx: e.wx - 4, y: e.y - 20, vy: -3.5, life: 2400, pulse: 0, gem: rollGem(lv) });
-  if (e.bossDef) {
-    const firstKill = !world.prog.flags[e.bossDef.flag];
-    if (e.bossDef.defense) learnDefense(e.bossDef.defense);        // a defensive move (combat/defense.js)
-    world.prog.flags[e.bossDef.flag] = true;
-    const ch = firstKill && CHAPTERS.find(c => c.flag === e.bossDef.flag);
-    if (ch && !e.bossDef.ending) { const next = chapterNow(world.prog.flags); world.chapterCard = { t: 0, title: `Chapter ${ch.n} complete — ${ch.title}`, lore: ch.lore, next: next ? `Next — Chapter ${next.n}: ${next.title}` : '' }; }
-    if (e.bossDef.ending && firstKill) {                              // the last boss: the curse breaks
-      world.ending = { t: 0 }; flash('#ffffff', .8);
-      notif('✦ The Abyss is sealed. The souls are free. — Thank you for playing Soul Harvest ✦');
-    }
-    if (e.bossDef.unseal) notif('✦ ' + e.bossDef.unseal);
-    if (e.uniqueDrop) soulOrbs.push({ wx: e.wx + 14, y: e.y - 24, vy: -4, life: 99999, pulse: 0, gear: e.uniqueDrop });
-    world.bossDone = 2500;
-    save();
-  }
+  if(e.bossDef)recordBossDefeat(e);
 }
 // loot orbs the world adds (gold, gear) — returns true when picked up
 export function collectWorldOrb(o) {
@@ -312,6 +327,7 @@ export function updateWorld(dt) {
     const seen = Math.abs(s.sp.x - (cam.x + VW / 2)) < VW / 2 + 40 && Math.abs(s.sp.y - (cam.y + VH / 2)) < VH / 2 + 40;
     if (s.t >= need && (!seen || s.t >= need * 2)) { spawnFrom(s); addPart(s.sp.x, s.sp.y - 20, '#6a3a8a', 10, 3); }
   }
+  for(const e of game.enemies)if(e.bossDef&&e.dead&&e.hp===0&&!e.bossRecorded)recordBossDefeat(e);
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;

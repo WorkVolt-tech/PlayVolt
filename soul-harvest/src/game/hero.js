@@ -771,7 +771,7 @@ function gesture(ctx, h, pose, col) {
   else if (pose.hand === 'claw') { for (const o of [-1.2, -.2, .8]) finger(o, 2.6, .7); finger(-1.8, 1.8, -.9); }   // fingers hooked
 }
 
-// p: hero state (dir, squash, flip, lean, vx, vy, onGround, dashing, plunging, atk, runPhase, animT, wraith, swordAngle())
+// p: hero state, including the transient Stone Saint pose.
 // kit: resolved loadout { look, gear }
 // A horizontal spin seen slightly from the side: a flat ring around the body at blade height. The blade's path so
 // far is a bright sweep with a fading tail; the half of the ring behind the body is drawn first, the near half after.
@@ -794,7 +794,42 @@ function spinRing(ctx, sx, y, w, k, atk, front, dir) {
   ctx.restore();
 }
 
+// Render existing body parts in a tucked pose, not a solid overlay.
+export function stoneCurl(t){
+  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+  return {curl:t<1180?smooth(t/240):1-smooth((t-1180)/250),stone:t<1180?smooth(t/330):1-smooth((t-1180)/180)};
+}
+function stoneColor(v,k){
+  if(typeof v!=='string'||!/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v))return v;
+  const s=v.length===4?v.slice(1).split('').map(x=>x+x).join(''):v.slice(1),rgb=[0,2,4].map(i=>parseInt(s.slice(i,i+2),16));
+  const gray=Math.min(234,76+(rgb[0]*.299+rgb[1]*.587+rgb[2]*.114)*.68);
+  return '#'+rgb.map((n,i)=>Math.max(0,Math.min(255,Math.round(n+(gray+[6,3,-3][i]-n)*k))).toString(16).padStart(2,'0')).join('');
+}
+const stonePalette=(o,k)=>Object.fromEntries(Object.entries(o).map(([key,v])=>[key,stoneColor(v,k)]));
+function drawStoneHero(ctx,sx,y,p,kit,shadow){
+  const {curl:q,stone:k}=stoneCurl(p.stonePose.t),mix=(a,b)=>a+(b-a)*q,look=stonePalette(kit.look,k),gear=kit.gear;
+  const chest=stonePalette(gear.chest,k),boots=stonePalette(gear.feet,k),head=stonePalette(gear.head,k),gloves=stonePalette(gear.hands,k),cloak=stonePalette(gear.cloak,k);
+  FEMALE=look.body==='female';HAND_BIG=false;
+  ctx.save();
+  if(shadow){ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(sx,y+20,12+q*2,3,0,0,Math.PI*2);ctx.fill();}
+  ctx.translate(sx,y);ctx.scale(p.dir,1);
+  const hipY=mix(4.6-LIFT,12),bodyY=mix(-LIFT,6);
+  if(cloak.color){ctx.fillStyle=cloak.color;ctx.beginPath();ctx.moveTo(-5,bodyY-14);ctx.quadraticCurveTo(-18,bodyY+5,-11,19);ctx.lineTo(2,19);ctx.lineTo(6,bodyY-10);ctx.closePath();ctx.fill();}
+  armTo(ctx,[-4,bodyY-10],[mix(-4,6),mix(5,10)],shade(chest.body,.7),shade(gloves.color,.8),3.4,false,[mix(-7,-2),mix(1,14)]);
+  leg(ctx,[-2.6,hipY],[mix(-4,-4),19],shade(boots.pants,.75),boots,.7,3.9);
+  ctx.save();ctx.translate(mix(0,-2),bodyY);ctx.rotate(mix(0,.65));torso(ctx,chest,0);
+  ctx.save();ctx.translate(mix(0,2),mix(0,4));ctx.rotate(mix(0,.36));ctx.translate(.6,-14);ctx.scale(HEAD_S,HEAD_S);ctx.translate(-.6,14);
+  hairBack(ctx,look,head.kind);face(ctx,look,20,0,head.kind==='hood');
+  if(head.kind==='crown'){hairFront(ctx,look,head.kind);headGear(ctx,head,false);}else{headGear(ctx,head,false);hairFront(ctx,look,head.kind);}
+  if(head.kind==='hood')hairOverHood(ctx,look);
+  ctx.restore();ctx.restore();
+  leg(ctx,[2.6,hipY],[mix(4,2),19],boots.pants,boots,1,4.1);
+  armTo(ctx,[mix(2,4),bodyY-10],[mix(5,10),mix(7,8)],shade(chest.body,1.15),gloves.color,3.8,false,[mix(5,12),mix(0,1)]);
+  if(k>.02){ctx.save();ctx.globalAlpha=k*.6;ctx.strokeStyle='#675e58';ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(-3,bodyY-2);ctx.lineTo(0,bodyY+1);ctx.lineTo(-2,bodyY+4);ctx.moveTo(9,10);ctx.lineTo(7,13);ctx.lineTo(9,16);ctx.stroke();ctx.restore();}
+  ctx.restore();
+}
 export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
+  if(p.stonePose){drawStoneHero(ctx,sx,y,p,kit,shadow);return;}
   const { look, gear } = kit, W = p.wraith;
   FEMALE = look.body === 'female';
   HAND_BIG = gear.weapon?.type === 'gauntlets';

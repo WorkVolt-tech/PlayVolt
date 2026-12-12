@@ -141,8 +141,10 @@ export const player = {
 
     if (this.stunT > 0) { this.stunT -= dt; clearTaps(); }
     if (this.chillT > 0) { this.chillT -= dt; if (Math.random() < .2) addPart(this.x + (Math.random() - .5) * 16, this.y, '#cfefff', 1, .6); }
-    if (this.dot && (this.dot.t -= dt) > 0) { if ((this.dot.k += dt) >= 600) { this.dot.k = 0; this.hp = Math.max(1, this.hp - this.dot.d); floatTxt(this.x, this.y - 40, '-' + this.dot.d, this.dot.col); updateHP(); } } else this.dot = null;
-    const ok = !(this.stunT > 0);
+    if (this.dot && (this.dot.t -= dt) > 0) { if ((!this.stonePose||this.stonePose.done) && (this.dot.k += dt) >= 600) { this.dot.k = 0; this.hp = Math.max(1, this.hp - this.dot.d); floatTxt(this.x, this.y - 40, '-' + this.dot.d, this.dot.col); updateHP(); } } else this.dot = null;
+    const petrified=!!this.stonePose&&!this.stonePose.done;
+    if(petrified){this.vx=0;this.atk=null;this.atkBox=null;this.buffer=0;this.queued=0;this.jumpBuf=0;this.guarding=false;this.coyote=0;clearTaps();}
+    const ok = !(this.stunT > 0)&&!petrified;
     chargeUpdate(dt, ok && !!held.attack, S.ATK.type==='staff' && (!!held.up || !!held.down || this.atk?.def.shot?.kind==='summon'));                                    // weapon mastery: hold Attack for techniques
     const left = ok && held.left, right = ok && held.right, down = ok && held.down, jumpHeld = ok && held.jump;
     if (taps.jump) this.jumpBuf = 130;
@@ -559,7 +561,7 @@ export const player = {
       ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#ffbb55'; ctx.lineWidth = 4 * (1 - k) + 1;
       ctx.beginPath(); ctx.ellipse(ssx, this.shock.y, 20 + k * 90, 6 + k * 14, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
-    const flicker = this.iframes > 0 && !this.dashing && Math.floor(this.iframes / 80) % 2 === 0 && !this.wraith;
+    const flicker = this.iframes > 0 && !this.dashing && Math.floor(this.iframes / 80) % 2 === 0 && !this.wraith && !this.stonePose;
     if (flicker) return;
     drawHero(ctx, worldToScreen(this.x), this.y, this, S.kit);
     if (this.guarding) {                                          // a pale ward in front; bright in the parry window

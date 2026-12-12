@@ -237,13 +237,23 @@ const CREATURE_FX = ({
       impact(m, e) { if (e) zap(e, Math.round(d * (UNDEAD.test(e.type.label || '') ? 1.6 : 1)), '#fff4d0'); },
       draw() { const sx = worldToScreen(this.wx); ctx.save(); ctx.translate(sx, this.y); ctx.rotate(Math.atan2(this.vy, this.vx)); ctx.fillStyle = '#fff4d0'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); glow(sx, this.y, '#ffe08a', 6, .4); } }); }
   },
-  // 🗿 stone, then a holy quake
+  // Petrify the actual curled character, then unfold into the quake.
   statue(g, k) {
-    const d = D(g, k, 22, 1.1); player.iframes = Math.max(player.iframes, 1250); player.vx = 0;
-    aura(1300, 16, a => { if (a.t > 1180 && !a.done) { a.done = true;
-      shake.t = Math.max(shake.t, 8); ring(player.x, feet(), '#ffe08a', 170, 420, .3); for (const e of foes()) if (Math.abs(e.wx - player.x) < 170 && Math.abs(e.y - player.y) < 80) { zap(e, Math.round(d * (UNDEAD.test(e.type.label || '') ? 1.6 : 1)), '#fff0a0'); e.vx += Math.sign(e.wx - player.x) * 6; } } },
-      a => { if (a.done) return; const sx = worldToScreen(player.x); ctx.save(); ctx.globalAlpha = .55; ctx.fillStyle = '#c8c4bc'; ctx.fillRect(sx - 11, player.y - 26, 22, 46); ctx.restore(); });
-    floatTxt(player.x, player.y - 60, 'STONE SAINT', '#e0dcd4');
+    const d=D(g,k,22,1.1),pose={t:0,done:false};
+    player.stonePose=pose;player.iframes=Math.max(player.iframes,1250);
+    Object.assign(player,{vx:0,atk:null,atkBox:null,dashing:false,sliding:false,plunging:false,guarding:false,hang:null,climb:null,cling:0,gliding:false,flip:0,buffer:0,queued:0,jumpBuf:0});
+    addPart(player.x,player.y,'#c8c3b8',8,1.5);
+    addFx({t:0,update(dt){
+      if(player.dead)return false;
+      this.t+=dt;pose.t=this.t;
+      if(this.t>=1180&&!pose.done){
+        pose.done=true;shake.t=Math.max(shake.t,8);ring(player.x,feet(),'#ffe08a',170,420,.3);
+        addPart(player.x,player.y+6,'#e0dcd4',18,4);addPart(player.x,feet(),'#fff0a0',12,5);
+        for(const e of foes())if(Math.abs(e.wx-player.x)<170&&Math.abs(e.y-player.y)<80){zap(e,Math.round(d*(UNDEAD.test(e.type.label||'')?1.6:1)),'#fff0a0');e.vx+=Math.sign(e.wx-player.x)*6;}
+      }
+      if(this.t>=1430){if(player.stonePose===pose)player.stonePose=null;return false;}return true;
+    },draw(){}});
+    floatTxt(player.x,player.y-60,'STONE SAINT','#e0dcd4');
   },
   // 🕳️ blink to the farthest foe ahead and tear a rift there
   voidphase(g, k) {
