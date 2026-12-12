@@ -31,7 +31,16 @@ function whipTiming(def) {
   const a0=wind,a1=wind+active;
   return {...def,a0,a1,dur:a1+Math.max(air?100:85,recovery)};
 }
-const chainAt=d=>d.a1+(d.whipStyle==='underhand'||d.whipStyle==='overhand'?85:25);
+const chainAt=d=>d.a1+(d.chainDelay ?? (d.whipStyle==='underhand'||d.whipStyle==='overhand'?85:25));
+// Map re-timed multi-hit moves onto their original hit-reset boundaries.
+function rehitTick(d,t) {
+  const q=d.rehitSource;
+  if(!q)return Math.floor(t/d.rehit);
+  const mapped=t<=d.a0?t*q.a0/Math.max(1,d.a0):
+    t<=d.a1?q.a0+(t-d.a0)*(q.a1-q.a0)/Math.max(1,d.a1-d.a0):
+    q.a1+(t-d.a1);
+  return Math.floor(mapped/q.interval+1e-9);
+}
 // XP to go from level L to L+1: grows gently so levels keep pace with the regions (rather than 1.4x per level)
 export const xpFor = L => Math.round(30 + 12 * L + .7 * L * L);
 export const player = {
@@ -272,7 +281,7 @@ export const player = {
         const a = this.atk, d = a.def;
         const prevT = a.t;
         a.t += dt * (1 + gearAttackSpeed() + fireRateBonus() + (S.ATK.trait.mana ? (S.kit.stats.castSpeed || 0) / 100 : 0));
-        if (d.rehit && Math.floor(a.t / d.rehit) !== Math.floor(prevT / d.rehit)) a.hit.clear();     // mastery spins hit again
+        if (d.rehit && rehitTick(d,a.t) !== rehitTick(d,prevT)) a.hit.clear();     // mastery spins hit again
         if (d.onCut && !a.cutDone && a.t >= d.a1) { a.cutDone = true; d.onCut(); }   // casting speed speeds staff / wand casts                          // attack speed from gear (and Frenzy)
         if (d.shot) {                                                  // ranged / magic: loose the shot at the release time
           const fires = d.fires || [d.a0]; a.fired = a.fired || 0;
