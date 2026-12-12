@@ -27,6 +27,9 @@ export function setFor(inst){
   if(!inst||!['rare','epic'].includes(inst.rarity))return null;
   return Object.keys(SETS).find(id=>SETS[id].pieces.includes(inst.base)&&gearLevel(inst.lv)>=SETS[id].min)||null;
 }
+// Set membership is a display category, not an extra rarity tier.
+export const SET_COLOR='#ffe34d';
+export const itemColor=inst=>setFor(inst)?SET_COLOR:(RARITY[inst.rarity]||RARITY.common).col;
 export function equippedSets(items){
   const seen=new Set(),counts={};
   for(const i of items){const id=setFor(i);if(!id||seen.has(i.slot))continue;seen.add(i.slot);counts[id]=(counts[id]||0)+1;}
@@ -322,14 +325,14 @@ export function itemCard(inst) {
     const pct=label.endsWith(' %'),name=pct?label.slice(0,-2):label;
     lines.push({t:`+${v}${pct?'%':''} ${name}`,c:'#c8b8d8'});
   }
-  if(set){const def=SETS[set];lines.push({t:`${def.name} · ${def.pieces.length}-piece set`,c:'#83db91'});for(const b of def.bonuses)lines.push({t:`${b.n} pieces: ${b.text}`,c:'#83db91'});}
+  if(set){const def=SETS[set];lines.push({t:`${def.name} · ${def.pieces.length}-piece set`,c:SET_COLOR});for(const b of def.bonuses)lines.push({t:`${b.n} pieces: ${b.text}`,c:SET_COLOR});}
   if (inst.elem) lines.push({ t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage — ${ELEMENTS[inst.elem.t].what}`, c: ELEMENTS[inst.elem.t].col });
   if (inst.special) lines.push({ t: `${SPECIALS[inst.special].name}: ${SPECIALS[inst.special].desc}`, c: r.col });
   if (inst.slot === 'weapon' && (baseItem('weapon', inst.base) || {}).blood) lines.push({ t: 'Blood-forged: +0.6% damage per VIT point', c: '#ff4a5a' });
   if (inst.ammo && AMMO[inst.ammo]) lines.push({ t: `Loaded: ${AMMO[inst.ammo].name} rounds — ${AMMO[inst.ammo].desc}`, c: AMMO[inst.ammo].col });
   if (inst.soul && inst.slot === 'weapon') { const b = baseItem('weapon', inst.base); lines.push({ t: wsoulDesc(b.type, inst.soul), c: WSOUL_COL[inst.soul] }); }
   for (const g of inst.sockets) lines.push(g ? { t: `Socket: ${gemName(g)}${g.soul ? ' · ' + SOUL_FX[g.soul].desc(g.tier + 1) : ''}`, c: GEMS[g.t].col, marble: { ...g, scol: g.soul ? SOUL_FX[g.soul].col : null } } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
-  return { name: itemName(inst), rarity: r.name, col: r.col, sub: `${r.name}${inst.slot === 'weapon' ? ' ' + FAMILY_NAME[FAMILY[(baseItem('weapon', inst.base) || {}).type]] : ''} · Requires level ${inst.lv}`, lines };
+  return { name: itemName(inst), rarity: r.name, col: itemColor(inst), sub: `${set?'Set ('+r.name+')':r.name}${inst.slot === 'weapon' ? ' ' + FAMILY_NAME[FAMILY[(baseItem('weapon', inst.base) || {}).type]] : ''} · Requires level ${inst.lv}`, lines };
 }
 export const salvageValue = inst => ({ dust: RARITY[inst.rarity].dust, gold: Math.round((4 + inst.lv * 2) * (1 + RARITY[inst.rarity].i)) });
 export const SLOT_ICON = { weapon: '🗡️', head: '⛑️', chest: '🛡️', hands: '🧤', feet: '👢', cloak: '🧣' };

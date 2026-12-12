@@ -1,5 +1,5 @@
 // The individual look of an item, worked out once from the item itself and its unique id, so the portrait
-import { RARITY } from './items.js';
+import { RARITY, itemColor } from './items.js';
 import { WSOUL_COL } from './soulweapon.js';
 
 // (ui/itemArt.js) and the weapon in your hand (hero.js weaponExtras) show the same piece: crossguard style,
@@ -19,11 +19,11 @@ export function itemLook(inst) {
   return {
     style,                                                   // crossguard: 0 straight · 1 swept · 2 winged
     gem: el ? EL_COL[el][0] : gemPick,                       // pommel gem
-    socketGem: el ? EL_COL[el][0] : r.col,                   // gem set in the guard (rare and up)
+    socketGem: el ? EL_COL[el][0] : itemColor(inst),                   // gem set in the guard (rare and up)
     runes: r.i >= 2 ? 2 + r.i : 0,                           // glowing runes along the blade (rare and up)
-    runeCol: el ? EL_COL[el][1] : r.col,
+    runeCol: el ? EL_COL[el][1] : itemColor(inst),
     el, elCol: el ? EL_COL[el] : null,
-    tier: r.i, rarCol: r.col,
+    tier: r.i, rarCol: itemColor(inst),
     soul: inst.soul ? WSOUL_COL[inst.soul] : null,
   };
 }

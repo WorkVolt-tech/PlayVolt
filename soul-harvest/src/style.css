@@ -601,6 +601,7 @@
 .se-icon .ability-icon,.ps-icon .ability-icon,.ws-ic .ability-icon{width:1.15em;height:1.15em;}
 .ctn-name .ability-icon,.cc-act .ability-icon{margin-right:.15em;}
 
-.eq-sets{display:grid;gap:6px;margin:6px 0;padding:8px;border:1px solid #386445;border-radius:6px;font-size:11px;color:#95e3a3;background:#111e18}.eq-sets b{font-size:12px}.set-on{color:#a5f3b0}.set-off{color:#8d9991}
+.eq-sets{display:grid;gap:6px;margin:6px 0;padding:8px;border:1px solid #887425;border-radius:6px;font-size:11px;color:#ffe34d;background:#241f0d}.eq-sets b{font-size:12px}.set-on{color:#ffe34d}.set-off{color:#a39a79}
+.inv-item.r-set,.eq-slot.r-set{border-color:#d4bb36;box-shadow:0 0 6px #ffe34d33}.inv-item.r-set .inv-meta{color:#ffe34d}
 
 .ap-pending{display:block;font-size:10px;color:#a5e9a8;line-height:1.1}.ap-confirm{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px;border:1px solid #6a4a8a;border-radius:6px;background:#20132a;color:#dbcde9;font-size:12px}.ap-confirm-buttons{display:flex;gap:6px;flex-wrap:wrap}.ap-confirm button{border:1px solid #6a4a8a;background:#2a1634;color:#e8c870;border-radius:5px;padding:8px 12px;cursor:pointer}.ap-confirm .ap-save{background:#573c27;border-color:#c8a050;color:#ffebac;font-weight:bold}.ap-confirm button:disabled{opacity:.4;cursor:default}

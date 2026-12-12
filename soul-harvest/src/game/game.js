@@ -20,7 +20,7 @@ import { BOSS_SOULS, BOSS_TYPE, ET } from './entities/enemyTypes.js';
 import { knock, player } from './entities/player.js';
 import { CAST_MS } from './hero.js';
 import { onWeaponHit, updateEffects } from './loot/effects.js';
-import { GEMS, RARITY, SLOT_ICON } from './loot/items.js';
+import { GEMS, RARITY, SLOT_ICON, itemColor } from './loot/items.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls } from './ui/hud.js';
 import { drawBg, drawMinimap, drawPlatform, platforms, resolveGroundCollision, surfaceAt } from './world/level.js';
 import { collectWorldOrb, drawWorldBack, drawWorldFront, isActive } from './world/world.js';
@@ -268,13 +268,13 @@ export const game = {
     for (const o of soulOrbs) {
       const sx = worldToScreen(o.wx); if (sx < -20 || sx > VW + 20) continue;
       if (o.life < 120 && Math.floor(o.life / 8) % 2) continue;                       // blink before vanishing
-      const pu = Math.sin(o.pulse) * (o.gold ? 1.5 : 4), col = o.gold ? '#ffaa22' : o.gear ? '#ffe0a0' : o.item ? RARITY[o.item.rarity].col : o.gem ? GEMS[o.gem.t].col : o.soul ? o.soul.col : o.potion === 'hp' ? '#ff3355' : '#3377ff';
+      const pu = Math.sin(o.pulse) * (o.gold ? 1.5 : 4), col = o.gold ? '#ffaa22' : o.gear ? '#ffe0a0' : o.item ? itemColor(o.item) : o.gem ? GEMS[o.gem.t].col : o.soul ? o.soul.col : o.potion === 'hp' ? '#ff3355' : '#3377ff';
       const rr = (o.gold ? 7 : o.gem ? 9 : 16) + pu, gr = ctx.createRadialGradient(sx, o.y, 0, sx, o.y, rr); gr.addColorStop(0, col); gr.addColorStop(1, 'transparent');
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, o.y, rr, 0, Math.PI * 2); ctx.fill();
       if (o.gold) { ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(sx, o.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff3b0'; ctx.fillRect(sx - 1.5, o.y - 2.5, 2, 2); continue; }
       if (o.gear) { ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🗡️', sx, o.y); continue; }
       if (o.item) {                                                       // dropped gear: a beam of its rarity's colour
-        const c = RARITY[o.item.rarity].col, bh = 40 + RARITY[o.item.rarity].i * 14, g = ctx.createLinearGradient(0, o.y - bh, 0, o.y);
+        const c = itemColor(o.item), bh = 40 + RARITY[o.item.rarity].i * 14, g = ctx.createLinearGradient(0, o.y - bh, 0, o.y);
         g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, c); ctx.globalAlpha = .55; ctx.fillStyle = g; ctx.fillRect(sx - 2, o.y - bh, 4, bh); ctx.globalAlpha = 1;
         ctx.font = '13px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(SLOT_ICON[o.item.slot] || '✦', sx, o.y); continue;
       }

@@ -4,7 +4,7 @@
 // infused soul (wisps in the soul's colour), and small details seeded from its unique id (crossguard, pommel
 // gem, engravings, length) so no two pieces look exactly alike.
 
-import { baseItem } from '../game/loot/items.js';
+import { baseItem, setFor, SET_COLOR } from '../game/loot/items.js';
 import { WSOUL_COL } from '../game/loot/soulweapon.js';
 import { itemLook } from '../game/loot/itemLook.js';
 
@@ -30,12 +30,13 @@ const hex = c => (c && c[0] === '#' && c.length === 7 ? c : '#c8c8c8');
 
 export function itemArt(inst, size = 96) {
   if (!inst) return '';
-  const key = [inst.uid, inst.base, inst.rarity, inst.elem && inst.elem.t, inst.special, inst.soul, size].join('|');
+  const set=setFor(inst);
+  const key = [inst.uid, inst.base, inst.rarity, set, inst.elem && inst.elem.t, inst.special, inst.soul, size].join('|');
   if (cache.has(key)) return cache.get(key);
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
   const g = cv.getContext('2d'), S = size / 100, R = rng(inst.uid || inst.base);
   g.scale(S, S);
-  const b = baseItem(inst.slot, inst.base) || {}, rar = RAR[inst.rarity] || RAR.common;
+  const b = baseItem(inst.slot, inst.base) || {}, rank = RAR[inst.rarity] || RAR.common, rar = set ? ['#373006',SET_COLOR,rank[2]] : rank;
   const elKey = (inst.elem && inst.elem.t) || SPECIAL_EL[inst.special] || null;
   const el = elKey === 'blood' ? ['#ff2a3a', '#ffb0b8'] : EL[elKey] || null;
   const soulCol = inst.soul ? WSOUL_COL[inst.soul] : null;

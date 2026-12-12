@@ -211,7 +211,7 @@ function EquipTab({ w, loadout, onChange }) {
         {DOLL.map(([s, nm]) => {
           const e = eqOf(s), pv = trying && cur.slot === s;
           return (
-            <button key={s} className={'eq-slot s-' + s + (slot === s ? ' on' : '') + (e ? ' r-' + e.rarity : ' empty') + (pv ? ' pv' : '')} onClick={() => pickSlot(s)}>
+            <button key={s} className={'eq-slot s-' + s + (slot === s ? ' on' : '') + (e ? ' r-' + (e.set?'set':e.rarity) : ' empty') + (pv ? ' pv' : '')} onClick={() => pickSlot(s)}>
               {e ? <img className="eq-art" src={itemArt(e, 64)} alt="" /> : <span className="eq-ic">{ICON[s]}</span>}
               <span className="eq-sn">{nm}</span>
               <span className="eq-nm" style={e ? { color: e.card.col } : undefined}>{e ? e.card.name : 'Empty'}</span>
@@ -231,7 +231,7 @@ function EquipTab({ w, loadout, onChange }) {
         {inv.sets?.length>0&&<div className="eq-sets">{inv.sets.map(s=><div key={s.id}><b>{s.name} · {s.count}/{s.total}</b>{s.bonuses.map(b=><div key={b.n} className={b.active?'set-on':'set-off'}>{b.active?'✓':'○'} {b.n} pieces: {b.text}</div>)}</div>)}</div>}
         <div className="inv-grid">
           {items.map(i => (
-            <button key={i.uid} className={'inv-item r-' + i.rarity + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => { setSel(i.uid); setMsg(''); setPm(null); }} title={i.card.name}>
+            <button key={i.uid} className={'inv-item r-' + (i.set?'set':i.rarity) + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => { setSel(i.uid); setMsg(''); setPm(null); }} title={i.card.name}>
               <img className="inv-art" src={itemArt(i, 64)} alt="" />
               <span className="inv-name" style={{ color: i.card.col }}>{i.card.name}</span>
               <span className="inv-meta">Lv {i.lv}{!i.canEquip?' · 🔒':''}{i.set?' · Set':''}{i.sockets.length > 0 && <span className="inv-socks">{i.sockets.map((g, k) => <Marble key={k} g={g || 'empty'} size={8} />)}</span>}</span>

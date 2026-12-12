@@ -20,7 +20,7 @@ import { game } from '../game.js';
 import { item } from '../gear.js';
 import { onKill } from '../loot/effects.js';
 import { itemLook } from '../loot/itemLook.js';
-import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemName, itemStats, normalizeItem, gearLevel, canEquipItem, equippedSets, regionalSetDrop, setFor, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
+import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemColor, itemName, itemStats, normalizeItem, gearLevel, canEquipItem, equippedSets, regionalSetDrop, setFor, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
 import { PAYLOAD_TXT, SHAPE_TXT, WSOUL_COL, wsoulCost } from '../loot/soulweapon.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
 import { dropSources } from '../ui/skillsPanel.js';
@@ -335,7 +335,7 @@ function addItem(inst) {
   const p = world.prog;
   if (p.inv.length >= INV_CAP) { notif('🎒 Your bag is full — salvage something in the Armory'); return false; }
   p.inv.push(inst); p.owned.add(inst.base);
-  const r = RARITY[inst.rarity]; notif(`✦ ${r.name}: ${itemName(inst)}`); if (r.i >= 3) flash(r.col, .25);
+  const r = RARITY[inst.rarity],set=setFor(inst); notif(`✦ ${set?'Set':r.name}: ${itemName(inst)}`); if (set||r.i >= 3) flash(itemColor(inst), .25);
   save(); return true;
 }
 
