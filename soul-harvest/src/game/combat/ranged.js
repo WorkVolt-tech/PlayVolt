@@ -12,7 +12,7 @@ import { game } from '../game.js';
 import { LIFT, SHOULDER, reachAt, bazookaMuzzle } from '../hero.js';
 import { onWeaponHit } from '../loot/effects.js';
 import { AMMO, FAMILY } from '../loot/items.js';
-import { visible } from '../loot/soulCombatChecks.js';
+import { visible, enemyContact, wallContact } from '../loot/soulCombatChecks.js';
 import { drawSoulShot } from '../loot/weaponSoulVisuals.js';
 import { shotPayload, soulShot } from '../loot/soulweapon.js';
 import { platforms } from '../world/level.js';
@@ -168,7 +168,7 @@ export function fireShots(p, d) {
     const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
     const am = FAMILY[S.ATK.type] === 'firearm' && st.ammo && AMMO[st.ammo];
     const look = S.kit.gear.weapon.look, el = look && (look.soul ? null : look.el), elCol = el && look.elCol;   // the weapon's element rides on its shots
-    wshots.push({ ...sh, weapon:S.ATK.type, wandElement:att?.id, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: sh.staffBolt ? col : att ? att.col : soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.max(1,Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1))), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
+    wshots.push({ ...sh, weapon:S.ATK.type, wandElement:att?.id, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: sh.staffBolt ? col : att ? att.col : soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, ...(sh.staffBolt?{staffLaunch:{x:p.x,y:p.y-4},staffGround:d.id==='soulbolt'}:{}), vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.max(1,Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1))), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
   addPart(p.x + dir * (shoulderShot ? shoulderShot[0] : SHOULDER.x + reachAt(d.aim) + reach0),
@@ -218,10 +218,10 @@ export function ammoHit(s, e, dmg) {
   else if (t === 'spectral') { const x = Math.round(4 + ((game.spellPow || 0) * .25)); e.hit(x); floatTxt(e.wx + 8, e.y - 20, '+' + x, '#c8a0ff'); }
   else if (t === 'vampiric') { const x = Math.round(dmg * (bloodMult() - 1)); if (x > 0 && !e.dead) { e.hit(x); floatTxt(e.wx + 8, e.y - 20, '+' + x, '#ff3a5a'); } const h = Math.max(1, Math.round(dmg * .04)); player.hp = Math.min(player.maxHp, player.hp + h); if (S.updateHP) S.updateHP(); }
 }
-function orbBurst(s, enemies) {
+function orbBurst(s, enemies, direct=null) {
   if(s.boom||s.burstDone)return;
   s.burstDone=true;
-  if (s.soul) shotPayload(s, null);
+  if (s.soul) shotPayload(s,s.staffBolt?direct:null);
   if (s.cluster) for (const a of [-2.4, -1.57, -.7]) pushShot(s.x, s.y - 4, Math.cos(a) * 5, Math.sin(a) * 5, { ...ORB, r: 5, aoe: 48, grav: .25, col: '#ff8a3a' }, s.dmg * .5, {});
   if (s.napalm || s.field) { const x = s.x, y = s.y, R = (s.aoe || 60) * .8, col = s.napalm ? '#ff6a1a' : '#b48aff', d = Math.max(1, Math.round(s.dmg * .15)); let t = 0, k = 0;
     addFx({ update(dt) { t += dt; if ((k += dt) >= 400) { k = 0; for (const e of enemies) if (!e.dead && Math.abs(e.wx - x) < R && Math.abs(e.y - y) < 60) { e.hit(d); floatTxt(e.wx, e.y - 24, '-' + d, col); } }
@@ -230,7 +230,41 @@ function orbBurst(s, enemies) {
   addPart(s.x, s.y, s.col, s.kind === 'rocket' ? 26 : 14, s.kind === 'rocket' ? 9 : 6); addPart(s.x, s.y, '#ffffff', 6, 4); shake.t = Math.max(shake.t, s.kind === 'rocket' ? 10 : 4);
   if (s.kind === 'rocket') { addPart(s.x, s.y, '#5a5a5a', 14, 5); S.hitStop = Math.max(S.hitStop, 40); }
   s.boom = 14;
-  for (const e of enemies) if (!e.dead && !e.hidden && Math.hypot(e.wx - s.x, e.y - s.y) < s.aoe + e.w / 2) strike(s, e);
+  for (const e of enemies) if (!e.dead && !e.hidden && (e===direct||Math.hypot(e.wx-s.x,e.y-s.y)<s.aoe+e.w/2)) strike(s,e);
+}
+
+// Staff bolts can be released beyond a nearby enemy. Sweep from the body
+// to the visible muzzle once, then along the normal projectile path.
+// Only staff bolts use this path; other weapon collision stays unchanged.
+function staffContact(s,enemies,ax,ay,bx,by){
+ const wall=s.soul?.spectral||s.spectral?Infinity:wallContact(platforms,ax,ay,bx,by);
+ let direct=null,t=wall;
+ for(const e of enemies){
+  if(e.dead||e.hidden||s.hit.has(e))continue;
+  const u=enemyContact(e,ax,ay,bx,by,s.r,s.r);
+  if(u<=1&&u<t){t=u;direct=e;}
+ }
+ if(t>1)return false;
+ s.x=ax+(bx-ax)*t;s.y=ay+(by-ay)*t;
+ if(direct)s.hit.add(direct);
+ if(s.aoe)orbBurst(s,enemies,direct);
+ else if(direct)strike(s,direct);
+ else addPart(s.x,s.y,s.col,4,3);
+ s.life=0;return true;
+}
+function aimStaffGround(s,enemies){
+ if(!s.staffGround)return;
+ // A slight downward correction makes the same orb hit short ground foes.
+ // Never turn backwards or aim at enemies above/below the current lane.
+ let target=null,best=Infinity;
+ for(const e of enemies){
+  if(e.dead||e.hidden||e.type?.flying)continue;
+  const dx=(e.wx-s.x)*s.dir,dy=e.y-s.y;
+  if(dx<8||dx>s.spd*s.life||Math.abs(dy)>42)continue;
+  if(wallContact(platforms,s.x,s.y,e.wx,e.y)<1&&!s.soul?.spectral&&!s.spectral)continue;
+  if(dx<best){best=dx;target=e;}
+ }
+ if(target){const a=Math.max(-.12,Math.min(.36,Math.atan2(target.y-s.y,best)));s.vx=s.dir*Math.cos(a)*s.spd;s.vy=Math.sin(a)*s.spd;}
 }
 
 export function updateWeaponShots(dt, enemies) {
@@ -242,6 +276,7 @@ export function updateWeaponShots(dt, enemies) {
   for (const s of wshots) {
     if (s.accel) { const sp = Math.min(s.max, Math.hypot(s.vx, s.vy) + s.accel), a = Math.atan2(s.vy, s.vx); s.vx = Math.cos(a) * sp; s.vy = Math.sin(a) * sp; if (Math.random() < .7) addPart(s.x - s.vx, s.y, '#8a8a8a', 1, 2); }
     if (s.boom) { s.boom--; continue; }
+    if(s.staffBolt&&s.staffLaunch){const start=s.staffLaunch;delete s.staffLaunch;if(staffContact(s,enemies,start.x,start.y,s.x,s.y))continue;aimStaffGround(s,enemies);}
     if (s.homing) {                                       // wand sparks bend toward the nearest foe ahead
       let best = null, bd = 260;
       for (const e of enemies) { if (e.dead || e.hidden || Math.sign(e.wx - s.x) !== Math.sign(s.vx)) continue; const d = Math.hypot(e.wx - s.x, e.y - s.y); if (d < bd) { bd = d; best = e; } }
@@ -249,6 +284,7 @@ export function updateWeaponShots(dt, enemies) {
     }
     s.trail.push([s.x, s.y]); if (s.trail.length > (s.kind === 'orb' ? 8 : 5)) s.trail.shift();
     for (let k = 0; k < 2 && s.life > 0; k++) {          // two half-steps so fast bolts can't skip a thin foe
+      if(s.staffBolt){const nx=s.x+s.vx/2,ny=s.y+s.vy/2;if(staffContact(s,enemies,s.x,s.y,nx,ny))break;s.x=nx;s.y=ny;s.vy+=s.grav/2;continue;}
       s.x += s.vx / 2; s.y += s.vy / 2; s.vy += s.grav / 2;
       if (inSolid(s.x, s.y) && !s.soul?.spectral && !s.spectral) {   /* wraith shots pass through walls */ if (s.aoe) orbBurst(s, enemies); else addPart(s.x, s.y, s.kind === 'bullet' ? '#ffe9a0' : '#bba890', s.kind === 'bullet' ? 3 : 4, 3); s.life = 0; break; }
       for (const e of enemies) {
