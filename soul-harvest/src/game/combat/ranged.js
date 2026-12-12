@@ -159,11 +159,12 @@ export function fireShots(p, d) {
   }
   const shoulderShot = S.ATK.type === 'bazooka' ? bazookaMuzzle(d.aim) : null;
   const n = sh.n || 1, col = sh.staffBolt ? sh.col : att ? att.col : (S.kit.gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? S.kit.gear.weapon.glow : sh.col;
+  const volleySoul=!weak&&S.ATK.type==='bow'?soulShot(d):null;
   for (let i = 0; i < n; i++) {
     const aim = d.aim + (n > 1 ? (i - (n - 1) / 2) * sh.spread : 0) + (sh.jitter ? (Math.random() - .5) * 2 * sh.jitter : 0), c = Math.cos(aim), s = Math.sin(aim), reach = reachAt(aim) + reach0;   // muzzle sits where the drawn hand + weapon put it
     const x = p.x + dir * (shoulderShot ? shoulderShot[0] : SHOULDER.x + c * reach),
       y = p.y + upY + (shoulderShot ? shoulderShot[1] : SHOULDER.y + s * reach);
-    const soul = soulShot(d);
+    const soul=weak?null:S.ATK.type==='bow'?volleySoul:soulShot(d);
     const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
     const am = FAMILY[S.ATK.type] === 'firearm' && st.ammo && AMMO[st.ammo];
     const look = S.kit.gear.weapon.look, el = look && (look.soul ? null : look.el), elCol = el && look.elCol;   // the weapon's element rides on its shots

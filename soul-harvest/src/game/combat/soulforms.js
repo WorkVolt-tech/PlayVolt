@@ -126,11 +126,11 @@ export const formHaste = () => (swift.haste > 0 ? .2 : 0);
 export function updateForms(dt) { if (swift.haste > 0) swift.haste -= dt; }
 
 // ── soul-infused weapons: reshape the payload by class ──
-export function formPayload(run,x,y,e,D,f=formOf()) {
+export function formPayload(run,x,y,e,D,f=formOf(),bonus=true) {
   if (!f) return run(x, y, e, D);
-  if (f === 'heavy') { run(x, y, e, D * 1.25); quake(x, y, D * .3, 55); return; }
-  if (f === 'swift') { run(x, y, e, D * .65); shards(x, y, D * .4, 2, e); return; }
-  run(x, y, e, D * .7); game.later(450, () => echoRing(x, y, D * .5, 60));
+  if (f === 'heavy') { run(x, y, e, D * 1.25); if(bonus)quake(x,y,D*.3,55); return; }
+  if (f === 'swift') { run(x, y, e, D * .65); if(bonus)shards(x,y,D*.4,2,e); return; }
+  run(x,y,e,D*.7);if(bonus)game.later(450,()=>echoRing(x,y,D*.5,60));
 }
 
 // ── how the knight casts, by class ──

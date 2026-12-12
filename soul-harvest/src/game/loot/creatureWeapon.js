@@ -1,3 +1,4 @@
+import { guardSoul } from './soulBalance.js';
 import { applySoulControl } from './soulCombatChecks.js';
 // Creature-specific weapon payloads. No skill casts, mana costs or movement overrides.
 // Damage D is supplied by the weapon's existing proc and class/rank scaling.
@@ -40,7 +41,7 @@ export function createCreatureWeaponPayloads({near,hurt,heal,ring,zapLine,addFx,
  const freeze=(o,t=850)=>{if(!live(o))return;slow(o,1200);applySoulControl(o,'frozen',t);};
  const poison=(o,d,t=1500)=>{if(!live(o))return;const p=o.poison?.t>0?o.poison:null;o.poison={t:Math.max(t,p?.t||0),n:Math.max(1,p?.n||0),d:Math.max(p?.d||0,Math.max(1,Math.round(d))),k:p?.k||0};};
  const pull=(o,x,f=4)=>{if(live(o)&&!o.isBoss)o.vx=(o.vx||0)+Math.sign(x-o.wx)*f;};
- const guard=t=>{if(!player.dead)player.iframes=Math.max(player.iframes||0,t);};
+ const guard=t=>guardSoul(player,t);
  const undead=o=>/Skeleton|Wraith|Ghost|Ghoul|Husk|Wisp|Walker|Bones|Necromancer|Caller|Witch|Colossus|Grave/i.test(o.type?.label||'');
  // Small readable silhouettes, not emoji or generic rectangles. Each is
  // rendered in the soul color; a pale rim preserves contrast on dark maps.

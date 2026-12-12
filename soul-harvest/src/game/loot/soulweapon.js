@@ -4,7 +4,8 @@ import { createCreatureWeaponPayloads, CREATURE_WEAPON_TEXT } from './creatureWe
 import { contact, wallContact, enemyContact, visible, nextSoulShot, applySoulControl } from './soulCombatChecks.js';
 import { platforms } from '../world/level.js';
 import { bloodMult, meleeDamage } from '../combat/attrs.js';
-import { addFx, soulWeaponMultiplier } from '../combat/skills.js';
+import { MELEE_SOUL_SCALE, RANGED_SOUL_SCALE, releaseBudget, claimDamage, claimActivation, guardSoul } from './soulBalance.js';
+import { addFx as enqueueFx, soulWeaponMultiplier } from '../combat/skills.js';
 import { formPayload, formOf } from '../combat/soulforms.js';
 import { CREATURE_SOULS, SOUL } from '../combat/souls.js';
 import { S, ctx, shake, cam, VW, VH } from '../core/state.js';
@@ -48,15 +49,21 @@ export const wsoulCost = { souls: 40, dust: 20 };
 const ws = () => (S.kit && S.kit.stats.wsoul) || null;
 const foes = () => game.enemies.filter(e => !e.dead && !e.hidden);
 const rankMul = (w=ws()) => soulWeaponMultiplier(w?.rank||1);
-function hurt(e,base,col,spectral=false,weapon=S.ATK.type){
+// Scope follows synchronous and delayed soul callbacks, not the currently equipped weapon.
+let activeRelease=null;
+function withRelease(release,fn){const prev=activeRelease;activeRelease=release;try{return fn();}finally{activeRelease=prev;}}
+function addFx(f){const release=activeRelease;if(release&&f.update){const update=f.update;f.update=function(...args){return withRelease(release,()=>update.apply(this,args));};}return enqueueFx(f);}
+function soulLater(ms,fn){const release=activeRelease;game.later(ms,()=>withRelease(release,fn));}
+function hurt(e,base,col,spectral=false,weapon=activeRelease?.weapon||S.ATK.type){
   if(!e||e.dead||e.hidden||player.dead)return 0;
-  const r=meleeDamage(base,e,weapon,{ignoreArmor:spectral});
+  const allowed=claimDamage(activeRelease?.budget,e,base);if(!allowed)return 0;
+  const r=meleeDamage(allowed,e,weapon,{ignoreArmor:spectral});
   const d=r.dmg,before=e.hp;
   e.lastWeapon=weapon;e.hit(d); e.hitFlash = Math.max(e.hitFlash || 0, 90);
   floatTxt(e.wx, e.y - 34, '-' + d, r.crit ? '#ffffff' : col); if (r.crit) floatTxt(e.wx, e.y - 48, 'CRIT!', '#fff0a0');
   return Math.max(0,before-e.hp);
 }
-const near = (x, y, r, skip, n = 99) => foes().filter(e => !skip.has(e) && Math.hypot(e.wx - x, e.y - y) < r).sort((a, b) => Math.hypot(a.wx - x, a.y - y) - Math.hypot(b.wx - x, b.y - y)).slice(0, n);
+const near = (x, y, r, skip, n = 6) => foes().filter(e => !skip.has(e) && Math.hypot(e.wx - x, e.y - y) < r).sort((a, b) => Math.hypot(a.wx - x, a.y - y) - Math.hypot(b.wx - x, b.y - y)).slice(0, n);
 function ring(x, y, col, R, ms = 320, flat = .5) {
   addFx({ t: 0, update(dt) { this.t += dt; return this.t < ms; },
     draw() { const k = this.t / ms; ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 4 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(worldToScreen(x), y, 8 + k * R, (8 + k * R) * flat, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } });
@@ -84,7 +91,7 @@ const PAYLOAD = {
   blood(x, y, e, D) { let got = 0; for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) got += hurt(o, D * bloodMult(), '#ff4466'); addPart(x, y, '#cc0033', 10, 4);
     const h = Math.max(1, Math.round(got * .35)); if (got) { heal(h); floatTxt(player.x, player.y - 50, '+' + h + ' HP', '#55ff99'); } },
   shadow(x, y, e, D) { const ts = e ? [e] : near(x, y, 60, new Set(), 2); for (const o of ts) hurt(o, D * .8, '#a89aff');
-    game.later(280, () => { for (const o of ts) if (!o.dead) { hurt(o, D * .8, '#a89aff'); addPart(o.wx, o.y, '#3a2a6a', 8, 4); } }); },
+    soulLater(280, () => { for (const o of ts) if (!o.dead) { hurt(o, D * .8, '#a89aff'); addPart(o.wx, o.y, '#3a2a6a', 8, 4); } }); },
   skull(x, y, e, D) { if (e) hurt(e, D * .7, '#bbffbb'); const t = near(x, y, 320, new Set(e ? [e] : []), 1)[0];
     if (t) addFx({ t: 0, x, y, o: t, update(dt) { this.t += dt; const dx = this.o.wx - this.x, dy = this.o.y - this.y, d = Math.hypot(dx, dy); if (d < 12 || this.o.dead) { if (!this.o.dead) hurt(this.o, D, '#bbffbb'); addPart(this.x, this.y, '#88ff99', 8, 4); return false; } this.x += dx / d * 8; this.y += dy / d * 8; return this.t < 1500; },
       draw() { const sx = worldToScreen(this.x); glow(sx, this.y, '#33cc66', 9, .7); ctx.fillStyle = '#e8e4d8'; ctx.beginPath(); ctx.arc(sx, this.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#1a1010'; ctx.fillRect(sx - 3, this.y - 2, 2, 2); ctx.fillRect(sx + 1, this.y - 2, 2, 2); } }); },
@@ -98,7 +105,7 @@ const PAYLOAD = {
       addFx({ t: 0, x: o.wx, y: o.y, update(dt) { this.t += dt; return this.t < 300; }, draw() { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - this.t / 300; ctx.fillStyle = '#ffe08a'; ctx.fillRect(worldToScreen(this.x) - 6, this.y - 160, 12, 180); ctx.restore(); } }); } },
   void(x, y, e, D) { for (const o of near(x, y, 110, new Set())) { if (!o.isBoss) { o.vx += Math.sign(x - o.wx) * 5; } hurt(o, D * (o === e ? 1 : .6), '#d0a0ff'); } ring(x, y, '#a04aff', 70, 400, .8); addPart(x, y, '#8a2aff', 14, 5); },
   ghost(x, y, e, D) { for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) hurt(o, D * 1.1, '#cfe4ff', true);
-    player.iframes = Math.max(player.iframes, 300); addPart(x, y, '#bfd8ff', 8, 3); },
+    guardSoul(player,300); addPart(x, y, '#bfd8ff', 8, 3); },
 };
 // Canvas/player are live game bindings and are not initialized at module load.
 let signatures=null,signatureContext=null;
@@ -113,8 +120,16 @@ for(const s of CREATURE_SOULS){
 }
 export function weaponSoulReady(type,id){return Object.prototype.hasOwnProperty.call(SHAPE_TXT,type)&&Object.prototype.hasOwnProperty.call(PAYLOAD,id)&&typeof PAYLOAD[id]==='function'&&!!PAYLOAD_TXT[id]&&!!WSOUL_COL[id];}
 export const soulPassesWalls=id=>id==='ghost'||!!SOUL[id]?.parents?.includes('ghost');
-function snapshotSoul(w=ws()){return w?{...w,weapon:S.ATK.type,form:formOf()}:null;}
-function payload(x,y,e,D,w=ws()){if(w&&PAYLOAD[w.id])formPayload(PAYLOAD[w.id],x,y,e,D,w.form===undefined?formOf():w.form);}   // the class reshapes it (soulforms.js)
+function snapshotSoul(w=ws()){return activeRelease|| (w?{...w,weapon:S.ATK.type,form:formOf()}:null);}
+function payload(x,y,e,D,w=snapshotSoul()){
+ if(!w||!PAYLOAD[w.id]||player.dead)return;
+ if(!w.budget)w.budget=releaseBudget(D);
+ if(!claimActivation(w.budget))return;
+ return withRelease(w,()=>{const form=w.budget.formUsed?null:(w.form===undefined?formOf():w.form);w.budget.formUsed=true;
+  // Keep the form's damage multiplier on every contact; only the bonus quake/shards/echo fires once.
+  formPayload(PAYLOAD[w.id],x,y,e,D,w.form===undefined?formOf():w.form,!!form);
+ });
+}   // the class reshapes it (soulforms.js)
 
 // ── melee shapes: the finisher of the combo releases the soul in the weapon's own way ──
 const fwd = () => player.dir;
@@ -165,12 +180,13 @@ const SHAPES = {
 };
 
 // class skills performed with this weapon release its soul once per cast (weaponarts.js)
-export function classSoul(e, D) { const w = ws(); if (!w || !e) return; payload(e.wx, e.y, e, D * rankMul()); }
+export function classSoul(e,D){const w=snapshotSoul();if(!w||!e)return;const power=D*rankMul(w);w.budget=releaseBudget(power);payload(e.wx,e.y,e,power,w);}
 // called when a melee combo finisher starts cutting
 export function onFinisher(def) {
   const w = ws(); if (!w || !def.heavy || def.shot) return;
   const sh = SHAPES[S.ATK.type]; if (!sh) return;
-  sh(Math.round(def.dmg*.32*rankMul()),WSOUL_COL[w.id],def);
+  const power=Math.max(1,Math.round(def.dmg*(MELEE_SOUL_SCALE[S.ATK.type]||.32)*rankMul(w))),release=snapshotSoul(w);release.budget=releaseBudget(power);
+  withRelease(release,()=>sh(power,WSOUL_COL[w.id],def));
   floatTxt(player.x, player.y - 58, SOUL[w.id].icon, WSOUL_COL[w.id]);
 }
 // ranged: which shots carry the soul (each weapon has its own rhythm)
@@ -188,7 +204,9 @@ export function soulShot(def) {
   return carry ? { id:w.id, rank:w.rank, weapon:t, form:formOf(), col:WSOUL_COL[w.id], big:t==='bazooka', spectral:soulPassesWalls(w.id) } : null;
 }
 export function shotPayload(s, e) {
-  const D = Math.round(s.dmg * (s.soul.big ? .45 : .4) * rankMul(s.soul));
+  const D=Math.max(1,Math.round(s.dmg*(RANGED_SOUL_SCALE[s.soul.weapon]||.4)*rankMul(s.soul)));
+  // Every projectile in a bow volley shares the same release budget; piercing shots reuse theirs.
+  if(!s.soul.budget)s.soul.budget=releaseBudget(D*(s.soul.big?2:s.soul.weapon==='bow'?3:1));
   soulImpact(s.soul.weapon||S.ATK.type,s.soul,e?e.wx:s.x,e?e.y:s.y,s.soul.big?100:s.soul.weapon==='staff'?42:s.soul.weapon==='revolver'?29:22);
   if (s.soul.big) { ring(s.x, s.y, s.soul.col, 130, 420, .6); const t = e || near(s.x, s.y, 130, new Set(), 1)[0] || null; payload(t ? t.wx : s.x, t ? t.y : s.y, t, D*2,s.soul); }   // doubled blast
   else payload(e ? e.wx : s.x,e ? e.y : s.y,e,D,s.soul);
