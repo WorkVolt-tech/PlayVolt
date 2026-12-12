@@ -639,3 +639,49 @@
 .skill-empty{grid-column:1/-1;padding:14px;text-align:center;color:#bba6ca;font:13px system-ui,sans-serif;}
 @media(max-width:600px){.powers-tabs{grid-template-columns:repeat(3,minmax(0,1fr));}.skill-page{padding:8px 10px 10px;gap:5px}.skill-page .arm-help{font-size:11px}.skill-page .skill-catalog{grid-template-columns:1fr;}.skill-slot-wrap .eslot{min-height:56px;padding:5px 13px;}.skill-slot-wrap .eslot-name{font-size:9px}.skill-tools{gap:4px}.skill-filter{flex:1;justify-content:space-between}.skill-filter .tab{flex:1;white-space:nowrap;padding:5px}.skill-search{font-size:16px;min-width:100%;padding:6px}.passive-page .skill-search{min-width:110px;width:auto;}}
 @media(max-height:480px) and (orientation:landscape){.skill-page .arm-help{display:none}.skill-slot-wrap .eslot{min-height:42px;flex-direction:row}.skill-slot-wrap .eslot-effect{display:none}.skill-page .slot-row{margin-bottom:4px}.skill-page .skill-page-top{gap:2px}}
+
+/* Account entrance; intentionally scoped away from game HUD. */
+.sh-auth{position:relative;isolation:isolate;width:100vw;min-height:100vh;min-height:100dvh;display:grid;place-items:center;overflow:hidden;padding:max(24px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:radial-gradient(ellipse at 20% 20%,#432031 0,transparent 42%),radial-gradient(ellipse at 83% 70%,#25152f 0,transparent 50%),#09070e}
+.sh-auth-scene{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:linear-gradient(0deg,#08060c 2%,transparent 45%);opacity:.85}
+.sh-auth-moon{position:absolute;left:12%;top:12%;width:min(34vw,340px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 42% 37%,#f7d5aa 0,#ad745d 36%,#6e3041 72%);box-shadow:0 0 90px #ab4a5355;opacity:.46}
+.sh-auth-keep{position:absolute;left:-5%;bottom:12%;width:55%;height:68%;display:flex;align-items:flex-end;gap:2%;filter:drop-shadow(0 0 30px #130814);opacity:.95}
+.sh-auth-keep i{display:block;position:relative;width:20%;height:48%;background:linear-gradient(90deg,#100a15,#1c101c);clip-path:polygon(0 21%,12% 21%,12% 12%,25% 12%,25% 21%,39% 21%,39% 12%,52% 12%,52% 21%,66% 21%,66% 12%,79% 12%,79% 21%,100% 21%,100% 100%,0 100%)}
+.sh-auth-keep i:nth-child(2),.sh-auth-keep i:nth-child(4){height:75%;clip-path:polygon(0 29%,50% 0,100% 29%,84% 29%,84% 100%,16% 100%,16% 29%)}
+.sh-auth-keep i:nth-child(3){height:100%;clip-path:polygon(0 35%,50% 0,100% 35%,80% 35%,80% 100%,20% 100%,20% 35%)}
+.sh-auth-mist{position:absolute;inset:45% -15% -20%;background:radial-gradient(ellipse at 40% 60%,#6f365044,transparent 58%),linear-gradient(0deg,#08060c,transparent);filter:blur(12px)}
+.sh-auth-card{position:relative;width:min(100%,440px);padding:30px 34px 23px;border:1px solid #8b6650;border-radius:12px;background:linear-gradient(150deg,#241723f5,#110e19fa 55%,#17101cf5);box-shadow:0 22px 90px #000a,0 0 65px #7c334a22,inset 0 0 0 4px #1a111c,inset 0 0 0 5px #5e43434d;text-align:center;color:#e9d9c7}
+.sh-auth-mark{width:58px;height:58px;margin:0 auto 10px;color:#d6b17b;filter:drop-shadow(0 0 12px #c0845340)}
+.sh-auth-mark svg{width:100%;height:100%}
+.sh-auth-kicker,.sh-auth-footer{font:600 10px/1.5 'Cinzel',Georgia,serif;letter-spacing:.2em;color:#bfa181}
+.sh-auth-card h1{font:700 clamp(29px,6vw,40px)/1.1 'Cinzel',Georgia,serif;color:#f2d7a7;letter-spacing:.035em;text-shadow:0 2px 14px #b8845035;margin:9px 0 3px}
+.sh-auth-subtitle{font:500 13px/1.5 'Cinzel',Georgia,serif;letter-spacing:.24em;color:#bc8a83;text-transform:uppercase}
+.sh-auth-rule,.sh-auth-or{display:flex;align-items:center;gap:12px;color:#aa8260;font:600 10px 'Cinzel',Georgia,serif;margin:19px 0}
+.sh-auth-rule:before,.sh-auth-rule:after,.sh-auth-or:before,.sh-auth-or:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#805b505c)}
+.sh-auth-rule:after,.sh-auth-or:after{transform:rotate(180deg)}
+.sh-auth-card h2{font:600 20px/1.3 'Cinzel',Georgia,serif;color:#f0ddc4;margin:0 0 7px}
+.sh-auth-copy,.sh-auth-note{font:400 14px/1.5 system-ui,sans-serif;color:#b9a9bb}
+.sh-auth-copy{margin:0 0 20px}
+.sh-auth-form{display:grid;gap:8px;text-align:left}
+.sh-auth-form label{font:600 12px/1.4 system-ui,sans-serif;color:#dfcbbd;margin-top:5px}
+.sh-auth input{display:block;width:100%;min-width:0;min-height:46px;padding:12px 14px;border:1px solid #5a425b;border-radius:6px;background:#0e0b13;color:#f4e5d8;font:400 16px/1.3 system-ui,sans-serif;outline:none;transition:border-color .15s,box-shadow .15s}
+.sh-auth input::placeholder{color:#84768a}
+.sh-auth input:focus{border-color:#d0a46d;box-shadow:0 0 0 3px #d0a46d20}
+.sh-auth-password{position:relative}
+.sh-auth-password input{padding-right:64px}
+.sh-auth-password button{position:absolute;right:5px;top:5px;bottom:5px;padding:0 10px;border:0;background:transparent;color:#d0b28c;font:600 12px system-ui,sans-serif;cursor:pointer}
+.sh-auth-primary,.sh-auth-guest{width:100%;min-height:48px;border-radius:6px;cursor:pointer;font:700 13px/1.3 'Cinzel',Georgia,serif;letter-spacing:.07em;transition:background .15s,box-shadow .15s}
+.sh-auth-primary{position:relative;margin-top:10px;padding:14px 30px;background:linear-gradient(180deg,#d5b17c,#ae7f4f);border:1px solid #f1d3a1;color:#24131a;box-shadow:0 4px 18px #b17b4630}
+.sh-auth-primary span{position:absolute;right:15px;font-size:19px;line-height:16px}
+.sh-auth-primary:hover:not(:disabled){background:linear-gradient(180deg,#efd0a0,#c59460);box-shadow:0 4px 24px #b17b4655}
+.sh-auth-guest{padding:13px;background:#241a2b;border:1px solid #69536c;color:#e4d2e4}
+.sh-auth-guest:hover:not(:disabled){background:#38273f;border-color:#a58ab0}
+.sh-auth button:disabled{opacity:.5;cursor:wait}
+.sh-auth button:focus-visible{outline:2px solid #e8c890;outline-offset:3px}
+.sh-auth-or{margin:17px 0 13px;color:#a18c9e}
+.sh-auth-note{font-size:11px;margin-top:8px}
+.sh-auth-footer{font-size:9px;letter-spacing:.12em;margin-top:23px;color:#9a8195}
+.sh-auth-footer span{color:#c49b68;margin:0 5px}
+.sh-auth-switch{display:block;margin:12px auto 0;background:none;border:none;color:#d2b18d;font:500 13px system-ui,sans-serif;text-decoration:underline;cursor:pointer}
+.sh-auth-error{margin-top:14px;padding:10px;border:1px solid #a35c66;border-radius:6px;background:#421e2b66;color:#ffc4c8;font:400 13px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+@media(max-width:480px){.sh-auth-card{padding:24px 22px 20px}.sh-auth-mark{width:48px;height:48px}.sh-auth-keep{width:90%;opacity:.55}.sh-auth-moon{width:60vw;left:-15%}.sh-auth-footer{margin-top:17px}}
+@media(max-height:720px){.sh-auth-card{padding-top:20px;padding-bottom:17px}.sh-auth-mark{width:42px;height:42px;margin-bottom:5px}.sh-auth-rule{margin:13px 0}.sh-auth-copy{margin-bottom:12px}.sh-auth-footer{margin-top:14px}}

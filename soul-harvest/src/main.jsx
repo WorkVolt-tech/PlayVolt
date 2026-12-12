@@ -115,14 +115,36 @@ function App({online=false}) {
 
 function AccountGate(){
  const [partyOpen,setPartyOpen]=useState(false);
+ const [showPassword,setShowPassword]=useState(false);
  const [mode,setMode]=useState(LAB?'guest':'loading'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState(''),[session,setSession]=useState(null),[cloud,setCloud]=useState(null),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
  useEffect(()=>{if(LAB)return;db.auth.getSession().then(({data,error})=>{if(error)setMessage(error.message);setSession(data?.session||null);setMode('choose');}).catch(e=>{setMessage(e.message);setMode('choose');});},[]);
  useEffect(()=>{if(!cloud)return;const t=setInterval(()=>setStatus(cloud.status()),1000);return()=>clearInterval(t);},[cloud]);
  const enter=async(user)=>{setBusy(true);setMessage('');try{const c=await openCharacter(user,{importGuest:window.confirm('If this account has no cloud character, import the guest character from this device?')});setCloud(c);setMode('online');}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
  const login=async e=>{e.preventDefault();setBusy(true);try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;setSession(data.session);await enter(data.user);}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
- if(mode==='loading')return <div id="wrap">Checking PlayVolt account…</div>;
+ if(mode==='loading')return <main className="sh-auth"><section className="sh-auth-card" role="status"><p className="sh-auth-kicker">SOUL HARVEST</p><h2>Opening the gates…</h2><p className="sh-auth-copy">Checking your PlayVolt account.</p></section></main>;
  if(mode==='guest'||mode==='online')return <><div style={{display:'flex',justifyContent:'center',gap:12,alignItems:'center',padding:4}}>{cloud?<><span>{cloud.nickname} · {status||cloud.status()}</span><button onClick={()=>setPartyOpen(true)}>Multiplayer</button><button onClick={async()=>{if(!await cloud.flush()){setMessage('Cloud save incomplete. Stay signed in and retry.');return;}const leave=await db.rpc('soul_harvest_party',{action:'leave'});if(leave.error){setMessage('Could not leave party: '+leave.error.message);return;}cloud.close();await db.auth.signOut();location.reload();}}>Sign out</button></>:!LAB&&<button onClick={()=>location.reload()}>PlayVolt account</button>}{message&&<span role="alert">{message}</span>}</div><App online={!!cloud}/>{cloud&&partyOpen&&<PartyLobby user={session?.user} onClose={()=>setPartyOpen(false)}/>}</>
- return <div id="wrap"><section style={{maxWidth:420,margin:'10vh auto',padding:20}}><h1>Soul Harvest</h1><p>Use your existing PlayVolt account to save your character online.</p>{session?<button disabled={busy} onClick={()=>enter(session.user)}>Continue with PlayVolt account</button>:<form onSubmit={login}><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy}>Sign in</button></form>}{session&&<button disabled={busy} onClick={async()=>{await db.auth.signOut();setSession(null);}}>Switch account</button>}<button disabled={busy} onClick={()=>setMode('guest')}>Play as guest</button>{message&&<p role="alert">{message}</p>}</section></div>;
+ return <main className="sh-auth">
+  <div className="sh-auth-scene" aria-hidden="true"><div className="sh-auth-moon"/><div className="sh-auth-keep"><i/><i/><i/><i/><i/></div><div className="sh-auth-mist"/></div>
+  <section className="sh-auth-card" aria-labelledby="sh-auth-title">
+   <div className="sh-auth-mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M32 3 56 16v27L32 61 8 43V16Z" stroke="currentColor" strokeWidth="1.2"/><path d="M32 9v38M23 37h18M29 47h6l-3 9Z" stroke="currentColor" strokeWidth="2"/><path d="M32 9 26 20l6 17 6-17Z" fill="currentColor"/><path d="M16 19c0 11 5 18 11 20M48 19c0 11-5 18-11 20" stroke="currentColor" opacity=".55"/></svg></div>
+   <p className="sh-auth-kicker">A PLAYVOLT ADVENTURE</p>
+   <h1 id="sh-auth-title">Soul Harvest</h1>
+   <p className="sh-auth-subtitle">The Crimson Keep</p>
+   <div className="sh-auth-rule" aria-hidden="true"><span>◆</span></div>
+   <h2>{session?'Welcome back':'Enter the realm'}</h2>
+   <p className="sh-auth-copy">Sign in with your PlayVolt account to continue your journey across devices.</p>
+   {session?<><button className="sh-auth-primary" disabled={busy} onClick={()=>enter(session.user)}>{busy?'Entering the realm…':'Continue adventure'}</button><button className="sh-auth-switch" disabled={busy} onClick={async()=>{await db.auth.signOut();setSession(null);}}>Use another account</button></>:<form className="sh-auth-form" onSubmit={login}>
+    <label htmlFor="sh-email">Email address</label><input id="sh-email" type="email" autoComplete="username" placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)} required/>
+    <label htmlFor="sh-password">Password</label><div className="sh-auth-password"><input id="sh-password" type={showPassword?'text':'password'} autoComplete="current-password" placeholder="Your password" value={password} onChange={e=>setPassword(e.target.value)} required/><button type="button" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?'Hide':'Show'}</button></div>
+    <button className="sh-auth-primary" disabled={busy}>{busy?'Entering the realm…':'Sign in & play'} <span aria-hidden="true">›</span></button>
+   </form>}
+   {message&&<p className="sh-auth-error" role="alert">{message}</p>}
+   <div className="sh-auth-or"><span>OR</span></div>
+   <button className="sh-auth-guest" disabled={busy} onClick={()=>setMode('guest')}>Play as guest</button>
+   <p className="sh-auth-note">Guest progress stays on this device.</p>
+   <p className="sh-auth-footer">ONE ACCOUNT <span>◆</span> THE PLAYVOLT UNIVERSE</p>
+  </section>
+ </main>;
 }
 
 createRoot(document.getElementById('root')).render(<AccountGate />);
