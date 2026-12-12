@@ -73,6 +73,7 @@ export const game = {
 
   // Loot is a chance, not a given: an enemy's own soul ~40%, a second soul type for some, potions sometimes.
   dropLoot(e) {
+    if(S.mode==='practice')return;
     const at = (dx, item) => soulOrbs.push({ wx: e.wx + dx, y: e.y - 18, vy: -2.5 - Math.random() * 1.5, life: 600, pulse: 0, ...item });
     if (e.isBoss) {
       if(e.bossDef?.legendary||e.bossDef?.cursed)return;
@@ -91,6 +92,7 @@ export const game = {
   },
 
   collectSoul(soul) {
+    if(S.mode==='practice')return;
     const before = rankOf(soul.id);
     player.souls += 1; updateSouls();
     soulInv[soul.id]++; updateSoulPanel();

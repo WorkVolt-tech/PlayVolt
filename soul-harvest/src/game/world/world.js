@@ -94,7 +94,7 @@ function achievementMetrics(){
  return {level:player.level,evolved:p.evolution?1:0,visited:p.visited.size,souls:SOULS.filter(s=>soulInv[s.id]>0).length,maxRank:Math.max(0,...SOULS.map(s=>rankOf(s.id))),fused:SOULS.some(s=>s.recipe&&soulInv[s.id]>0)?1:0,mastery:Math.max(0,...Object.keys(MASTERY).map(t=>levelOf(t).L)),campaign:f.devourer||keys.some(k=>/^journey_complete_/.test(k))?1:0,hunts:keys.filter(k=>/^legendary_(ash|blood|thorn|grave|rot|storm|rime|sun|void)$/.test(k)).length,lair:keys.filter(k=>/^lair_clear_\d+$/.test(k)).length,curses:new Set(keys.filter(k=>/^curse_(blood|hollow|citadel|night|abyss)_\d+$/.test(k)).map(k=>k.split('_')[1])).size,secrets:keys.filter(k=>/^secret_(echo|glass|star)$/.test(k)).length,mythic:p.inv.some(i=>i.rarity==='mythic')||keys.some(k=>k.startsWith('mythic_claim_'))?1:0,ng:Math.max(0,...keys.filter(k=>/^journey_complete_[1-7]$/.test(k)).map(k=>Number(k.split('_').pop())))};
 }
 function checkAchievements(announce=true){
- const p=world.prog;if(!p||LAB)return false;
+ const p=world.prog;if(!p||LAB||practice)return false;
  p.achievements ||= new Set();let changed=false;
  for(const a of achievementProgress(achievementMetrics(),p.achievements)){if(a.earned&&!p.achievements.has(a.id)){p.achievements.add(a.id);changed=true;if(announce)notif('Achievement unlocked: '+a.name);}}
  return changed;
@@ -104,8 +104,9 @@ export function equipTitle(id){const p=world.prog;if(LAB)return false;checkAchie
 
 export function save() { if (world.prog && !world.frozen && !practice) {checkAchievements(false);writeSave(snapshot());} }
 // the save as a file you can keep, edit and load back (Armory → Controls → Save file)
-export function exportSave() { save(); return JSON.stringify(snapshot(), null, 2); }
+export function exportSave() { if(practice)return JSON.stringify(practice.saved,null,2);save(); return JSON.stringify(snapshot(), null, 2); }
 export function importSave(text) {
+  if(practice)return 'Leave the Training Lab before importing a save.';
   let d; try { d = JSON.parse(text); } catch (e) { return 'That file is not a Soul Harvest save (not valid JSON).'; }
   if (!d || typeof d !== 'object' || d.v !== SAVE_VERSION) return 'That file is not a Soul Harvest save (wrong version).';
   if(Boolean(d.lab)!==LAB)return 'Test saves cannot be imported into story mode or vice versa.';
@@ -172,7 +173,7 @@ export function startWorld(equippedIds = []) {
   else if (!LAB&&!world.prog.cls && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 400);
 }
 export function updateGold() { const el = document.getElementById('gold-display'); if (el && world.prog) el.textContent = world.prog.gold; }
-function addGold(n) { world.prog.gold = Math.max(0, world.prog.gold + n); updateGold(); }
+function addGold(n) { if(practice)return; world.prog.gold = Math.max(0, world.prog.gold + n); updateGold(); }
 
 // ── loading a map ─────────────────────────────────
 function refreshEncounterDamage(){const m=world.map;if(!m)return;S.foeDmg=S.mode==='curse'?(S.curses.includes('damage')?1.5:1.15)*encounterBalance(m.lvl,player.level,1).damage:S.mode==='lair'?1.1+Math.min(1.2,player.level*.035):S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage; if(S.mode==='world')S.foeDmg*=journeyBalance(S.journey).damage;}
@@ -310,6 +311,7 @@ export function reconcileBossAbilities(p,maps=MAPS){
 }
 // Save progression before optional loot/XP/mastery callbacks.
 function recordBossDefeat(e){
+  if(practice)return;
   const b=e.bossDef,p=world.prog;
   if(!p||!b?.flag||e.minion||!e.dead||e.hp!==0||e.fell||e.bossRecorded)return;
   if(b.lair){completeLair(e);return;}
@@ -356,6 +358,7 @@ export function repairBossEncounter(dt){
 }
 // enemy deaths: regular rewards and counters
 function onEnemyDeath(e) {
+  if(practice)return;
   if (!world.prog || e.minion) return;
   if((world.lair&&e.bossDef?.lair)||e.bossDef?.cursed)return;
   for (const [qid, q] of Object.entries(QUESTS)) if (q.kind === 'hunt' && world.prog.quests[qid] === 'active' && (e.type === ET[q.type] || e.type.base === q.type || e.type.hurtId === q.type)) {
@@ -385,6 +388,7 @@ function onEnemyDeath(e) {
 }
 // loot orbs the world adds (gold, gear) — returns true when picked up
 export function collectWorldOrb(o) {
+  if(practice)return true;
   if (o.gold) { addGold(o.gold); floatTxt(player.x, player.y - 46, '+' + o.gold + ' g', '#ffd24a'); return true; }
   if (o.gear) { if (o.gear[0] === 'ability') learnAbility(o.gear[1]); else unlockGear(o.gear[0], o.gear[1], 'rare'); return true; }
   if (o.item) return addItem(o.item);
@@ -727,6 +731,7 @@ export function trialMissing(r) {                                     // what's 
   return out;
 }
 function checkTrials() {
+  if(practice)return;
   if (!world.prog) return;
   for (const r of Object.keys(TRIALS)) {
     const flag = 'trial_' + r, seen = (world.map && world.map.region === r) || [...world.prog.visited].some(id => MAPS[id] && MAPS[id].region === r);
@@ -798,7 +803,7 @@ export function enterPractice(){
  if(LAB||practice||player.dead||world.trans||!world.waystone)return false;
  const ws=world.waystone;if(Math.abs(player.x-ws.x)>55||Math.abs(player.y+player.h/2-ws.y)>45)return false;
  save();
- practice={map:world.mapId,at:ws.id,prog:structuredClone(world.prog),hp:player.hp,mp:player.mp,potions:{...player.potions},level:player.level,xp:player.xp,xpNext:player.xpNext,souls:player.souls,soulInv:{...soulInv},equip:[...game.equip],skillCD:[...game.skillCD]};
+ practice={saved:structuredClone(snapshot()),map:world.mapId,at:ws.id,prog:structuredClone(world.prog),hp:player.hp,mp:player.mp,potions:{...player.potions},level:player.level,xp:player.xp,xpNext:player.xpNext,souls:player.souls,soulInv:{...soulInv},equip:[...game.equip],skillCD:[...game.skillCD]};
  MAPS.practice_lab={name:'Soul Training Lab',region:'haven',theme:'keep',w:1900,h:390,floor:350,lvl:player.level,foe:1,mode:'practice',ground:[[0,350,1900,40]],plats:[[600,255,100]],portals:[],waystone:{id:'practice_lab',x:160,y:350,name:'Return Waystone'},spawns:[]};
  labRefill=true;loadMap('practice_lab','practice_lab');labTargets('single');notif('Training only — no progress or rewards.');return true;
 }

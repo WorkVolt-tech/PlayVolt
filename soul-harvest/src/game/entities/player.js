@@ -102,6 +102,7 @@ export const player = {
   },
 
   gainXP(amount) {
+    if(S.mode==='practice')return;
     this.xp += amount;
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext; this.level++; this.xpNext = xpFor(this.level);

@@ -65,6 +65,7 @@ export function unlocks(type) {
     [25, 'Mastery', '+10% damage, +10% stagger, +5% crit chance'], [30, m.u[0], m.u[1] + ' (hold Attack longer, release · 20 s cooldown)']];
 }
 export function gainMastery(type, xp) {
+  if(S.mode==='practice')return;
   if (!prog || !MASTERY[type] || xp <= 0) return;
   const before = lvl(type); prog.mastery[type] = (prog.mastery[type] || 0) + xp;
   const after = lvl(type);
