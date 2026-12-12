@@ -1,6 +1,6 @@
 // Data and actions behind the Armory Skills tab.
 import { classSkills } from '../combat/classes.js';
-import { RANK_AT, rankOf } from '../combat/skills.js';
+import { RANK_AT, rankOf, soulEvolution } from '../combat/skills.js';
 import { SOUL, SOULS } from '../combat/souls.js';
 import { soulInv } from '../core/state.js';
 import { BOSS_SOULS, ET } from '../entities/enemyTypes.js';
@@ -13,7 +13,7 @@ export function getSkills() {
     equip: game.equip.map(x => (x ? x.id : null)),
     list: [...classSkills().map(x => ({ id: x.id, cls: true, name: x.name, icon: x.icon, col: x.col, desc: x.desc, mp: x.mp, cd: x.cd, count: 1, rank: x.rank, next: null, from: '' })),
       ...SOULS.map(x => ({ id: x.id, name: x.name, icon: x.icon, col: x.col, desc: x.desc, mp: x.mp, cd: x.cd, count: soulInv[x.id], rank: rankOf(x.id),
-        next: RANK_AT[rankOf(x.id)] || null, from: dropSources(x.id) }))],
+        next: RANK_AT[rankOf(x.id)] || null, evolution:soulEvolution(rankOf(x.id)), from: dropSources(x.id) }))],
   };
 }
 export function setEquip(slot, id) {

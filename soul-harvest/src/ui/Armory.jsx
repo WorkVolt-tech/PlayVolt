@@ -498,7 +498,7 @@ function SkillsTab({host}){
  return <section className="skills-tab skill-page active-page">
   <div className="skill-page-top">
    <h3 className="ps-title">Active skills <span className="skill-tally">{state.equip.filter(Boolean).length}/2 equipped</span></h3>
-   <p className="arm-help">Cast equipped skills using mana. Select a slot, then a skill. Soul skills gain 10% damage per rank, up to rank 10.</p>
+   <p className="arm-help">Cast equipped skills using mana. Select a slot, then a skill. Soul skills gain 10% damage per rank through rank 10, then 15% per evolution through rank 13.</p>
    <div className="slot-row active-slot-row">
     {state.equip.map((id,i)=><div className="skill-slot-wrap" key={i}>
      <button className={'eslot'+(slot===i?' sel':'')} aria-pressed={slot===i} onClick={()=>setSlot(i)}>
@@ -514,7 +514,7 @@ function SkillsTab({host}){
   <div className="skill-catalog skill-list" aria-label="Active skill collection">
    {list.map(x=>{const known=x.rank>0,inSlot=state.equip.indexOf(x.id);return <button key={x.id} className={'skill'+(known?'':' locked')+(inSlot>=0?' on':'')} disabled={!known} onClick={()=>put(x.id)}>
     <span className="skill-icon">{known?<SkillIcon id={x.id} fallback={x.icon}/>: '🔒'}</span>
-    <span className="skill-text"><span className="skill-name">{x.name}{known&&<span className="skill-rank"> · Rank {x.rank}{inSlot>=0?' · Slot '+(inSlot+1):''}</span>}</span>
+    <span className="skill-text"><span className="skill-name">{x.name}{known&&<span className="skill-rank"> · Rank {x.rank}{x.evolution?' · '+x.evolution:''}{inSlot>=0?' · Slot '+(inSlot+1):''}</span>}</span>
      <span className="skill-desc">{x.desc} · {x.mp} MP · {(x.cd/1000).toFixed(1)}s</span>
      <span className="skill-from">{x.cls?'Class skill · rank '+x.rank+'/5':known?(x.next?'Souls '+x.count+'/'+x.next+' to rank '+(x.rank+1):'Max rank'):'Drops from: '+x.from}</span>
     </span>
@@ -698,7 +698,7 @@ function LabTab({w,loadout,onChange,onClose}){
  <div className="lab-selects">
  <label>Weapon<select value={uid} onChange={e=>setUid(e.target.value)}>{info.weapons.map(x=><option key={x.uid} value={x.uid}>{x.name} · {x.type}</option>)}</select></label>
  <label>Soul<select value={soul} onChange={e=>setSoul(e.target.value)}><option value="">No infusion</option>{info.souls.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
- <label>Rank<select value={rank} onChange={e=>setRank(+e.target.value)} disabled={!soul}>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>Rank {i+1}</option>)}</select></label>
+ <label>Rank<select value={rank} onChange={e=>setRank(+e.target.value)} disabled={!soul}>{Array.from({length:13},(_,i)=><option key={i+1} value={i+1}>Rank {i+1}</option>)}</select></label>
  <label>Targets<select value={target} onChange={e=>setTarget(e.target.value)}><option value="single">Single target</option><option value="cluster">Cluster of 5</option><option value="live">3 attacking skeletons</option><option value="air">Ground + air</option><option value="boss">Boss-type target</option></select></label>
  </div>
  <label className="lab-protection"><input type="checkbox" checked={safe} onChange={()=>setSafe(w.labToggleProtection())}/> Auto-refill HP and mana</label>

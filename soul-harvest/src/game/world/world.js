@@ -107,7 +107,7 @@ export function startWorld(equippedIds = []) {
     const p=world.prog;player.level=d?.level||15;player.xpNext=xpFor(player.level);player.xp=Math.min(player.xp,player.xpNext-1);
     p.flags.prologue=true;p.waystone='soul_lab';p.waystones=new Set(['soul_lab']);p.guide=false;p.ap=Math.max(p.ap,100);p.sp=Math.max(p.sp,100);
     for(const base of ITEMS.weapon){if(!p.inv.some(i=>i.slot==='weapon'&&i.base===base.id)){p.inv.push(rollItem('weapon',base.id,1,{rarity:'common'}));p.owned.add(base.id);}}
-    for(const s of SOULS)if(!d||!soulInv[s.id])soulInv[s.id]=120;
+    for(const s of SOULS)if(!d||!soulInv[s.id])soulInv[s.id]=300;
     refillLab();
   }
   bindTree(world.prog); resetClassFx(); bindMastery(world.prog); bindSoulProgress(world.prog,save); resetMasteryFx(); bindForms(world.prog);
@@ -193,7 +193,7 @@ export function loadMap(id, at) {
   for (const s of world.spawners) spawnFrom(s);
   world.bossDone = null; world.bossMissingT=0;
   if (m.boss) spawnBoss(m.boss);
-  if(m.legendary&&!world.prog.flags[m.legendary.flag])spawnLegendary(m.legendary);
+  if(m.legendary&&!world.prog.flags[m.legendary.flag+'_soul_'+Math.floor(Date.now()/86400000)])spawnLegendary(m.legendary);
   // place the knight at the portal / waystone he arrives by
   const spot = world.portals.find(p => p.id === at) || (world.waystone && world.waystone.id === at ? world.waystone : null) || world.portals[0] || { x: 200, y: m.floor };
   Object.assign(player, { x: spot.x + (spot === world.waystone ? 30 : 0), y: spot.y - player.h / 2 - 1, vx: 0, vy: 0, onGround: false, atk: null, atkBox: null, dashing: false, plunging: false, dropPlat: null, hang: null, climb: null, gliding: false, stonePose: null });
@@ -229,15 +229,16 @@ function claimLegendary(h){
  save();
 }
 function completeLegendary(e){
- const h=e.bossDef,p=world.prog;if(p.flags[h.flag]){e.bossRecorded=true;return;}
- e.bossRecorded=true;p.flags[h.flag]=true;
+ const h=e.bossDef,p=world.prog,day=Math.floor(Date.now()/86400000),key=h.flag+'_soul_'+day;if(p.flags[key]){e.bossRecorded=true;return;}
+ e.bossRecorded=true;const first=!p.flags[h.flag];p.flags[h.flag]=true;p.flags[key]=true;
  // The exclusive soul is deposited directly, so it cannot disappear on leaving the map.
- game.collectSoul(SOUL[h.soul]);addGold(250+world.map.lvl*25);save();claimLegendary(h);
+ for(let i=0;i<(first?5:10);i++)game.collectSoul(SOUL[h.soul]);addGold(250+world.map.lvl*25);save();claimLegendary(h);
  notif('Legendary hunt complete: '+h.name+(p.flags[h.flag+'_reward']?'':' — free a bag slot to claim your weapon.'));
 }
 function updateLegendary(dt){
  const h=world.map.legendary,p=world.prog;
- if(p.flags[h.flag]){claimLegendary(h);return;}
+ if(p.flags[h.flag])claimLegendary(h);
+ if(p.flags[h.flag+'_soul_'+Math.floor(Date.now()/86400000)])return;
  const e=game.enemies.find(e=>e.bossDef?.flag===h.flag&&!e.dead);
  if(!e){world.legendaryMissing=(world.legendaryMissing||0)+dt;if(world.legendaryMissing>1200)spawnLegendary(h);return;}
  world.legendaryMissing=0;

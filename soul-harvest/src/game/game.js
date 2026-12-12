@@ -8,7 +8,7 @@ import { ART_MODE, castPlan, drawClass, updateClass } from './combat/classes.js'
 import { updateCreatureGuard } from './combat/creatureSkills.js';
 import { backstabBonus, drawCharge, onMasteryHit, stunBonus } from './combat/mastery.js';
 import { drawAmmo, drawWeaponShots, updateWeaponShots } from './combat/ranged.js';
-import { POTION_MAX, rankOf, soulSkillBonus } from './combat/skills.js';
+import { POTION_MAX, rankOf, soulSkillBonus, soulEvolution } from './combat/skills.js';
 import { FORMS, afterCast, beginCast, cast, drawCastMark, endCast, formSpellPow, updateForms } from './combat/soulforms.js';
 import { SOUL } from './combat/souls.js';
 import { updateSummons, drawSummons, clearSummons } from './combat/summons.js';
@@ -101,7 +101,7 @@ export const game = {
       if (slot >= 0) { this.equip[slot] = soul; notif('✦ New skill: ' + soul.icon + ' ' + soul.name + ' — slot ' + (slot + 1)); }
       else notif('✦ New skill: ' + soul.icon + ' ' + soul.name + ' — tap ⇄ on a skill slot to swap it in');
       updateSkillBar();
-    } else if (after > before) { notif('✦ ' + soul.icon + ' ' + soul.name + ' reached rank ' + after + ' (+' + soulSkillBonus(after) + '% dmg)'); updateSkillBar(); }
+    } else if (after > before) { notif('✦ ' + soul.icon + ' ' + soul.name + ' reached rank ' + after + (soulEvolution(after)?' · '+soulEvolution(after):'') + ' (+' + soulSkillBonus(after) + '% dmg)'); updateSkillBar(); }
     if (after > before && S.onSoulRank) S.onSoulRank();        // a stronger soul makes its passive stronger too
     else notif(soul.icon + ' ' + soul.name + ' soul +1');
   },

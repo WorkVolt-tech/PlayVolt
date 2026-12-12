@@ -6,4 +6,4 @@ export function isLabLocation(loc){
 export const LAB=typeof location!=='undefined'&&isLabLocation(location);
 export const LAB_FUNDS=999999;
 export const labKey=key=>LAB?key+'.lab':key;
-export const labRankCount=rank=>[1,3,6,10,15,25,40,60,85,120][Math.max(0,Math.min(9,Math.trunc(Number(rank)||1)-1))];
+export const labRankCount=rank=>[1,3,6,10,15,25,40,60,85,120,160,220,300][Math.max(0,Math.min(12,Math.trunc(Number(rank)||1)-1))];
