@@ -19,7 +19,7 @@ import { game } from '../game.js';
 import { item } from '../gear.js';
 import { onKill } from '../loot/effects.js';
 import { itemLook } from '../loot/itemLook.js';
-import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemName, itemStats, normalizeItem, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
+import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemName, itemStats, normalizeItem, gearLevel, canEquipItem, equippedSets, regionalSetDrop, setFor, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
 import { PAYLOAD_TXT, SHAPE_TXT, WSOUL_COL, wsoulCost } from '../loot/soulweapon.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
 import { dropSources } from '../ui/skillsPanel.js';
@@ -88,8 +88,8 @@ export function startWorld(equippedIds = []) {
       defenses: d.defenses && d.defenses.length ? d.defenses : ['dash'], defense: d.defense || 'dash', guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
       attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
       cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {}, summonXP: d.summonXP || {}, summonForm: ['heavy','swift','spectral'].includes(d.summonForm)?d.summonForm:null,
-      ...(d.inv ? { inv: d.inv.map(normalizeItem), eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
-        : gearFrom([...STARTER_GEAR, ...(d.owned || []), ...equippedIds], equippedIds, id => (STARTER_GEAR.includes(id) || SMITH[id] || MERCHANT[id] ? 'common' : 'rare'), 8)) };   // older saves: AP for every level already gained
+      ...(d.inv ? { inv: d.inv.map(i=>normalizeItem(i.balanceV===2?i:(Object.values(d.eq||{}).includes(i.uid)?{...i,lv:Math.min(i.lv||1,d.level||1)}:i))), eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
+        : gearFrom([...STARTER_GEAR, ...(d.owned || []), ...equippedIds], equippedIds, id => (STARTER_GEAR.includes(id) || SMITH[id] || MERCHANT[id] ? 'common' : 'rare'), Math.min(8,d.level||1))) };   // older saves: AP for every level already gained
     Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save
     player.xp = Math.min(player.xp, player.xpNext - 1);
     for (const s of SOULS) soulInv[s.id] = (d.soulInv && d.soulInv[s.id]) || 0;
@@ -279,8 +279,8 @@ function onEnemyDeath(e) {
   if (e.lastWeapon) gainMastery(e.lastWeapon, Math.max(1, Math.round((e.type.xp || 8) * (e.xpMul || 1) * (e.isBoss ? 3 : 1))));   // weapon mastery XP
   const L = lootMult();
   if (!e.isBoss && Math.random() < (e.elite ? .45 : .035) * L) {                               // gear drops — LUK raises the odds and the rarity
-    const slot = Object.keys(WORLD_BASES)[Math.floor(Math.random() * 6)], bases = WORLD_BASES[slot];
-    soulOrbs.push({ wx: e.wx + 8, y: e.y - 22, vy: -4, life: 99999, pulse: 0, item: rollItem(slot, bases[Math.floor(Math.random() * bases.length)], lv, { floor: e.elite ? 'uncommon' : 'common', luck: L }) });
+    const setDrop=regionalSetDrop(r,lv),slot=setDrop?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];
+    soulOrbs.push({wx:e.wx+8,y:e.y-22,vy:-4,life:99999,pulse:0,item:rollItem(slot,setDrop?.base||bases[Math.floor(Math.random()*bases.length)],lv,setDrop?{rarity:setDrop.rarity}:{floor:e.elite?'uncommon':'common',luck:L})});
   }
   if (Math.random() < (e.isBoss ? 1 : e.elite ? .25 : .015) * L) soulOrbs.push({ wx: e.wx - 4, y: e.y - 20, vy: -3.5, life: 2400, pulse: 0, gem: rollGem(lv) });
   if(e.bossDef)recordBossDefeat(e);
@@ -607,7 +607,7 @@ export function respawn() {
 // ── inventory (Armory) ──
 const instById = uid => world.prog.inv.find(i => i.uid === uid);
 // add the equipped items' bonuses to a freshly resolved kit (called from keep.applyLoadout)
-const WEAPON_KEYS = ['crit', 'ls', 'as', 'dmgPct', 'gold', 'mp', 'critDmg', 'ec', 'stagger', 'apen', 'mpen', 'reload', 'mag', 'pierce', 'radius', 'manaCost', 'castSpeed'];
+const WEAPON_KEYS = ['crit', 'ls', 'as', 'dmgPct', 'gold', 'mp', 'critDmg', 'ec', 'stagger', 'apen', 'mpen', 'reload', 'mag', 'pierce', 'radius', 'manaCost', 'castSpeed', 'skillPct'];
 export function applyKit(kit) { return applyMastery(applyPassiveSouls(applyTree(applyInstances(kit)))); }
 // equipped passive souls → kit stats (strength = the soul's rank)
 function applyPassiveSouls(kit) {
@@ -648,9 +648,11 @@ export function applyInstances(kit) {
   const st = kit.stats;
   Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, elem: {}, specials: [], soulFx: {}, wsoul: null, ammo: null }); for (const k of WEAPON_KEYS) st[k] = 0;
   if (!world.prog || !world.prog.eq) return kit;
+  const worn=[];
   for (const [slot, uid] of Object.entries(world.prog.eq)) {
-    const inst = instById(uid); if (!inst || kit.ids[slot] !== inst.base) continue;              // the look and the item must agree
-    const b = itemBonus(inst);
+    const inst = instById(uid); if (!canEquipItem(inst,player.level) || kit.ids[slot] !== inst.base) continue;              // the look and the item must agree
+    worn.push(inst);
+    const b = itemBonus(inst); if(slot==='weapon')st.dmgMult*=b.weaponMult||1;
     for (const k in b.attr) st.attr[k] += b.attr[k];
     for (const k of WEAPON_KEYS) st[k] = (st[k] || 0) + b[k];
     st.hp += b.hp; st.def += b.def; st.spell += b.spell; st.speed += b.ms / 100;
@@ -667,6 +669,7 @@ export function applyInstances(kit) {
       const col = WSOUL_COL[inst.soul]; kit.gear = { ...kit.gear, weapon: { ...kit.gear.weapon, glow: col, trail: [col, '#ffffff'] } };
     }
   }
+  for(const s of equippedSets(worn))for(const b of s.bonuses)if(b.active)for(const [key,value] of Object.entries(b.stats))st[key]=(st[key]||0)+value;
   return kit;
 }
 const WEAPON_LOOK = { fire: ['#ffb080', '#ff7a2a'], ice: ['#cfeeff', '#7fd4ff'], lightning: ['#fff4a0', '#ffe04a'], poison: ['#b8f080', '#7acc2a'], holy: ['#fff4d0', '#ffe08a'], dark: ['#c8a0ff', '#9a4aff'], blood: ['#ff5a6a', '#ff2a3a'] };
@@ -674,13 +677,13 @@ const SPECIAL_LOOK = { blood_harvest: 'blood', soul_feast: 'blood', thunderstrik
 export function inventory() {
   const p = world.prog, gemCount = {};
   for (const g of p.gems) { const k = g.t + ':' + g.tier + ':' + (g.soul || ''); gemCount[k] = (gemCount[k] || 0) + 1; }
-  return { items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, card: itemCard(i), stats: itemStats(i), family: i.slot === 'weapon' ? FAMILY[baseItem('weapon', i.base).type] : null, equipped: p.eq[i.slot] === i.uid, scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
+  return { level:player.level, sets:equippedSets(p.inv.filter(i=>p.eq[i.slot]===i.uid&&canEquipItem(i,player.level))), items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, canEquip:canEquipItem(i,player.level), set:setFor(i), card: itemCard(i), stats: itemStats(i), family: i.slot === 'weapon' ? FAMILY[baseItem('weapon', i.base).type] : null, equipped: p.eq[i.slot] === i.uid, scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
     gems: Object.entries(gemCount).map(([k, n]) => { const [t, tier, soul] = k.split(':'); const g = { t, tier: +tier, soul: soul || null };
       return { ...g, n, name: gemName(g), col: GEMS[t].col, dk: GEMS[t].dk, scol: soul ? SOUL_FX[soul].col : null, what: GEMS[t].fmt(GEMS[t].vals[tier]) + (soul ? ' · ' + SOUL_FX[soul].desc(+tier + 1) : ''), cost: soul ? null : infuseCost(+tier) }; }),
     souls: player.souls, infusable: SOULS.filter(s => soulInv[s.id] > 0).map(s => ({ id: s.id, icon: s.icon, col: s.col, name: SOUL_FX[s.id].of })),
     dust: p.dust, cap: INV_CAP, gold: p.gold };
 }
-export function equipItem(uid) { const inst = instById(uid); if (!inst) return null; world.prog.eq[inst.slot] = uid; save(); return { slot: inst.slot, base: inst.base }; }
+export function equipItem(uid) { const inst = instById(uid); if (!canEquipItem(inst,player.level)) return null; world.prog.eq[inst.slot] = uid; save(); return { slot: inst.slot, base: inst.base }; }
 export function unequipSlot(slot) { if (!EMPTY_BASES[slot]) return null; delete world.prog.eq[slot]; save(); return { slot, base: EMPTY_BASES[slot] }; }
 export function salvageItem(uid) {
   const p = world.prog, inst = instById(uid); if (!inst || p.eq[inst.slot] === uid) return false;
@@ -763,7 +766,7 @@ export function craftInfo(uid) {
 }
 export function craftItem(uid, op, line) {
   const inst = instById(uid); if (!inst) return 'No item';
-  const c = craftCost[op] && craftCost[op](inst); if (!c) return op === 'upgrade' ? 'Already Legendary — Mythic gear only drops' : op === 'socket' ? 'Already has 3 sockets' : 'Not possible';
+  const c = craftCost[op] && craftCost[op](inst); if (!c) return op === 'upgrade' ? (setFor(inst)?'Set items cap at Epic':'Already Legendary — Mythic gear only drops') : op === 'socket' ? 'Already has 3 sockets' : 'Not possible';
   const why = pay(c); if (why) return why;
   if (op === 'reforge') reforgeItem(inst);
   else if (op === 'enchant') { if (!enchantItem(inst, line)) { world.prog.dust += c.dust; return 'Pick a bonus line'; } }

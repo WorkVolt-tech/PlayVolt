@@ -125,17 +125,25 @@ export function item(slot, id) {
   return ITEMS[slot].find(i => i.id === id) || ITEMS[slot][0];
 }
 
-// Armor: DEF blocks a flat part of every hit (DEF/2, at least 15% always gets through); heavy pieces add poise
-// (less knockback, and attacks that aren't interrupted). DEF comes from the kind of piece, plus a bit per point of HP it gives.
-const DEF_BASE = {
-  chest: { tunic: 1, robe: 2, mail: 5, plate: 8 },
-  head: { hood: 0, crown: 1, helm: 3 },
-  feet: { leather: 0, swift: 1, greaves: 3 },
-};
-const POISE = { plate: .2, mail: .1, helm: .05, greaves: .05 };
-export function itemDef(slot, it) {
-  if (!it || slot === 'weapon') return 0;
-  return ((DEF_BASE[slot] || {})[it.kind] || 0) + Math.floor(((it.stats && it.stats.hp) || 0) / 10) + ((it.stats && it.stats.def) || 0);
+// All wearable armor protects. Base kind supplies a modest identity;
+ // item instance level and rarity supply most of the power.
+const DEF_BASE={chest:{tunic:5,robe:5,mail:7,plate:8},head:{hood:2,crown:2,helm:3},feet:{leather:2,swift:2,greaves:3}};
+const POISE={plate:.2,mail:.1,helm:.05,greaves:.05};
+export function itemDef(slot,it){
+  if(!it||slot==='weapon'||it.id==='bare'||it.id==='no_cape')return 0;
+  return DEF_BASE[slot]?.[it.kind]??(slot==='hands'?2:slot==='cloak'?1:2);
+}
+// No negative health or movement penalties; preserve small thematic perks.
+export function baseStats(slot,it){
+  const raw=it?.stats||{};
+  if(slot==='weapon')return {dmgMult:Math.max(.95,Math.min(1.25,raw.dmgMult||1)),spell:Math.max(0,raw.spell||0)};
+  if(!it||it.id==='bare'||it.id==='no_cape')return {};
+  const out={};
+  if(slot==='chest')out.hp=18;
+  if(slot==='feet')out.speed=.03;
+  if(raw.spell>0&&['head','chest','cloak'].includes(slot))out.spell=Math.round(raw.spell*.4);
+  if(slot==='cloak'&&raw.dashCD<0)out.dashCD=Math.max(-100,raw.dashCD);
+  return out;
 }
 export const itemPoise = (slot, it) => (slot === 'weapon' || !it ? 0 : POISE[it.kind] || 0);
 
@@ -148,7 +156,7 @@ export function resolveLoadout(loadout) {
   for (const s of SLOTS) {
     const it = item(s.id, gearIds[s.id]);
     gear[s.id] = it;
-    for (const [k, v] of Object.entries(it.stats || {})) {
+    for (const [k, v] of Object.entries(baseStats(s.id,it))) {
       if (k === 'dmgMult') stats.dmgMult *= v; else if (k !== 'def') stats[k] += v;
     }
     stats.def += itemDef(s.id, it); stats.poise += itemPoise(s.id, it);
@@ -157,7 +165,7 @@ export function resolveLoadout(loadout) {
 }
 
 export function statText(it, slot) {
-  const s = it.stats || {}, out = [];
+  const s = baseStats(slot||'weapon',it), out = [];
   const df = slot ? itemDef(slot, it) : 0; if (df) out.push(df + ' DEF');
   if (slot && itemPoise(slot, it)) out.push('heavy');
   if (s.dmgMult && s.dmgMult !== 1) out.push((s.dmgMult > 1 ? '+' : '') + Math.round((s.dmgMult - 1) * 100) + '% dmg');

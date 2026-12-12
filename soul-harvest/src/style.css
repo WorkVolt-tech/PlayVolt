@@ -600,3 +600,5 @@
 .sk-icon .ability-icon,.eslot-icon .ability-icon,.skill-icon .ability-icon,.sc-icon .ability-icon{width:1em;height:1em;}
 .se-icon .ability-icon,.ps-icon .ability-icon,.ws-ic .ability-icon{width:1.15em;height:1.15em;}
 .ctn-name .ability-icon,.cc-act .ability-icon{margin-right:.15em;}
+
+.eq-sets{display:grid;gap:6px;margin:6px 0;padding:8px;border:1px solid #386445;border-radius:6px;font-size:11px;color:#95e3a3;background:#111e18}.eq-sets b{font-size:12px}.set-on{color:#a5f3b0}.set-off{color:#8d9991}

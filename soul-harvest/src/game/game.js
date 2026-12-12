@@ -57,7 +57,7 @@ export const game = {
     if (this.skillCD[i] > 0) return;
     const plan = castPlan(sk);                 // mana (or HP with Lich Pact; free 4th cast with Inferno Heart)
     if (!plan.ok) { notif('Not enough mana — ' + sk.mp + ' MP'); return; }
-    const k = (sk.cls ? 1 : 1 + .2 * (rankOf(sk.id) - 1)) * plan.mult;
+    const k = (sk.cls ? 1 : 1 + .2 * (rankOf(sk.id) - 1)) * plan.mult * (1+Math.min(.5,Math.max(0,S.kit.stats.skillPct||0)/100));
     this.aimUp = !!held.up;                   // hold Up to aim projectile skills upward
     const form = beginCast(!sk.cls);           // soul skills take the class's form (heavy / swift / spectral)
     const ok = sk.use(this, player.x, player.y, player.dir, k) !== false, cr = endCast();

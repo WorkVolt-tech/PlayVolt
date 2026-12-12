@@ -114,7 +114,7 @@ function ForgePanel({ w, it, onDone }) {
       <div className="inv-actions">
         {c.lines.length > 0 && <button onClick={() => go('reforge')} title="Reroll every bonus attribute">Reforge ({cost(c.reforge)})</button>}
         {c.lines.length > 0 && <button className={ench ? 'on' : ''} onClick={() => setEnch(e => !e)} title="Reroll one bonus line into a different one">Enchant… ({cost(c.enchant)})</button>}
-        {c.upgrade && <button onClick={() => go('upgrade')} title="Raise rarity one step">Upgrade rarity ({cost(c.upgrade)})</button>}
+        {c.upgrade && <button onClick={() => go('upgrade')} title="Raise rarity one step (set pieces cap at Epic)">Upgrade rarity ({cost(c.upgrade)})</button>}
         {c.socket && <button onClick={() => go('socket')}>Add socket ({cost(c.socket)})</button>}
       </div>
       {ench && <div className="inv-actions">{c.lines.map(l => <button key={l.line} onClick={() => go('enchant', l.line)}>↻ {l.t}</button>)}</div>}
@@ -228,12 +228,13 @@ function EquipTab({ w, loadout, onChange }) {
           {Object.keys(SLOT_NAMES).map(k => <button key={k} className={'chip' + (slot === k ? ' on' : '')} onClick={() => setSlot(k)}>{SLOT_NAMES[k]}</button>)}
           <span className="inv-count">{inv.items.length}/{inv.cap}</span>
         </div>
+        {inv.sets?.length>0&&<div className="eq-sets">{inv.sets.map(s=><div key={s.id}><b>{s.name} · {s.count}/{s.total}</b>{s.bonuses.map(b=><div key={b.n} className={b.active?'set-on':'set-off'}>{b.active?'✓':'○'} {b.n} pieces: {b.text}</div>)}</div>)}</div>}
         <div className="inv-grid">
           {items.map(i => (
             <button key={i.uid} className={'inv-item r-' + i.rarity + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => { setSel(i.uid); setMsg(''); setPm(null); }} title={i.card.name}>
               <img className="inv-art" src={itemArt(i, 64)} alt="" />
               <span className="inv-name" style={{ color: i.card.col }}>{i.card.name}</span>
-              <span className="inv-meta">Lv {i.lv}{i.sockets.length > 0 && <span className="inv-socks">{i.sockets.map((g, k) => <Marble key={k} g={g || 'empty'} size={8} />)}</span>}</span>
+              <span className="inv-meta">Lv {i.lv}{!i.canEquip?' · 🔒':''}{i.set?' · Set':''}{i.sockets.length > 0 && <span className="inv-socks">{i.sockets.map((g, k) => <Marble key={k} g={g || 'empty'} size={8} />)}</span>}</span>
               {i.equipped && <span className="inv-eq">Equipped</span>}
             </button>
           ))}
@@ -249,7 +250,7 @@ function EquipTab({ w, loadout, onChange }) {
               </div>
             )}
             <div className="inv-actions">
-              {trying && <button className="on eq-go" onClick={() => { look(w.equipItem(cur.uid)); setMsg('Equipped.'); refresh(); }}>Equip</button>}
+              {trying && <button className="on eq-go" disabled={!cur.canEquip} onClick={() => { const r=w.equipItem(cur.uid); if(r){look(r);setMsg('Equipped.');refresh();}else setMsg('Requires level '+cur.lv); }}>{cur.canEquip?'Equip':'Requires level '+cur.lv}</button>}
               {cur.equipped && (cur.slot === 'head' || cur.slot === 'cloak') && <button onClick={() => { look(w.unequipSlot(cur.slot)); refresh(); }}>Unequip</button>}
               {trying && <button onClick={() => { if (w.salvageItem(cur.uid)) { setSel(null); refresh(); } }}>Salvage (+{[1, 2, 4, 8, 16, 32][RAR[cur.rarity]]} dust)</button>}
               {cur.sockets.includes(null) && inv.gems.map(g => (

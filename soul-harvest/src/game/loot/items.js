@@ -1,6 +1,6 @@
 // Loot: every piece of gear you find is its own roll — a base item (its look and base stats), an item level,
 import { CREATURE_SOULS } from '../combat/souls.js';
-import { ITEMS, itemDef } from '../gear.js';
+import { ITEMS, itemDef, baseStats } from '../gear.js';
 import { WSOUL_COL, wsoulDesc } from './soulweapon.js';
 
 // a rarity, random bonus attributes, maybe an element (weapons), maybe a special effect, and sockets for gems.
@@ -14,26 +14,49 @@ export const RARITIES = [
   { id: 'legendary', name: 'Legendary', col: '#ff9a2a', affix: [4, 5], special: 1, sockets: [1, 2], w: 1.8, dust: 16 },
   { id: 'mythic', name: 'Mythic', col: '#ff3a5a', affix: [5, 6], special: 'mythic', sockets: [2, 3], w: .2, dust: 32 },
 ];
-export const RARITY = Object.fromEntries(RARITIES.map((r, i) => [r.id, { ...r, i }]));
+export const RARITY = Object.fromEntries(RARITIES.map((r, i) => [r.id, { ...r, i, power:[1,1.12,1.28,1.50,1.95,2.55][i], affixPower:[1,1,1.05,1.10,1.20,1.35][i] }]));
+export const gearLevel=lv=>Math.max(1,Math.floor(Math.max(1,Number(lv)||1)/5)*5);
+export const canEquipItem=(inst,level)=>!!inst&&gearLevel(inst.lv)<=level;
+export const gearPower=inst=>(1+(gearLevel(inst.lv)-1)*.055)*(RARITY[inst.rarity]||RARITY.common).power;
+export const SETS={
+  crimson:{name:'Crimson Vanguard',min:5,region:'keep',pieces:['crimson_hood','crimson_plate','bloodied_grips','warden_greaves','blood_cape'],bonuses:[{n:2,stats:{def:4},text:'+4 DEF'},{n:3,stats:{hp:25},text:'+25 max HP'},{n:4,stats:{dmgPct:8},text:'+8% attack damage'},{n:5,stats:{skillPct:8},text:'+8% skill power'}]},
+  clockwork:{name:'Clockwork Arsenal',min:10,region:'clock',pieces:['brass_helm','chainmail','gilded_gauntlets','iron_greaves','clockwork_cape'],bonuses:[{n:2,stats:{def:4},text:'+4 DEF'},{n:3,stats:{as:5},text:'+5% attack speed'},{n:4,stats:{reload:10},text:'+10% reload speed'},{n:5,stats:{dmgPct:8},text:'+8% attack damage'}]},
+  frost:{name:'Frozen Choir',min:10,region:'frost',pieces:['frost_crown','glacier_plate','rime_boots','ghost_shroud'],bonuses:[{n:2,stats:{def:4},text:'+4 DEF'},{n:3,stats:{mp:20},text:'+20 max mana'},{n:4,stats:{spell:12,skillPct:8},text:'+12 soul power, +8% skill power'}]}
+};
+export function setFor(inst){
+  if(!inst||!['rare','epic'].includes(inst.rarity))return null;
+  return Object.keys(SETS).find(id=>SETS[id].pieces.includes(inst.base)&&gearLevel(inst.lv)>=SETS[id].min)||null;
+}
+export function equippedSets(items){
+  const seen=new Set(),counts={};
+  for(const i of items){const id=setFor(i);if(!id||seen.has(i.slot))continue;seen.add(i.slot);counts[id]=(counts[id]||0)+1;}
+  return Object.entries(counts).map(([id,count])=>({id,name:SETS[id].name,count,total:SETS[id].pieces.length,bonuses:SETS[id].bonuses.map(b=>({...b,active:count>=b.n}))}));
+}
+export function regionalSetDrop(region,lv){
+  const set=Object.values(SETS).find(s=>s.region===region&&gearLevel(lv)>=s.min);
+  if(!set||Math.random()>=.20)return null;
+  const base=set.pieces[Math.floor(Math.random()*set.pieces.length)];
+  return {slot:slotOf(base),base,rarity:Math.random()<.25?'epic':'rare'};
+}
 
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const rf = (a, b, step = 1) => Math.round((a + Math.random() * (b - a)) / step) * step;
 // bonus attributes: value ranges grow with item level
 export const AFFIXES = {
-  str: { name: 'STR', hi: lv => 2 + Math.floor(lv * .35), fmt: v => `+${v} STR`, prefix: 'Mighty' },
-  dex: { name: 'DEX', hi: lv => 2 + Math.floor(lv * .35), fmt: v => `+${v} DEX`, prefix: 'Nimble' },
-  int: { name: 'INT', hi: lv => 2 + Math.floor(lv * .35), fmt: v => `+${v} INT`, prefix: 'Wise' },
-  luk: { name: 'LUK', hi: lv => 2 + Math.floor(lv * .35), fmt: v => `+${v} LUK`, prefix: 'Lucky' },
-  vit: { name: 'VIT', hi: lv => 2 + Math.floor(lv * .35), fmt: v => `+${v} VIT`, prefix: 'Sturdy' },
+  str: { name: 'STR', hi: lv => 2 + Math.floor(lv * .22), fmt: v => `+${v} STR`, prefix: 'Mighty' },
+  dex: { name: 'DEX', hi: lv => 2 + Math.floor(lv * .22), fmt: v => `+${v} DEX`, prefix: 'Nimble' },
+  int: { name: 'INT', hi: lv => 2 + Math.floor(lv * .22), fmt: v => `+${v} INT`, prefix: 'Wise' },
+  luk: { name: 'LUK', hi: lv => 2 + Math.floor(lv * .22), fmt: v => `+${v} LUK`, prefix: 'Lucky' },
+  vit: { name: 'VIT', hi: lv => 2 + Math.floor(lv * .22), fmt: v => `+${v} VIT`, prefix: 'Sturdy' },
   crit: { name: 'Crit', hi: lv => 2 + lv * .15, step: .5, fmt: v => `+${v}% critical chance`, prefix: 'Keen' },
   ls: { name: 'Life steal', roll: () => rf(1, 3.5, .5), fmt: v => `+${v}% life steal`, prefix: 'Vampiric', weapon: true },
-  as: { name: 'Attack speed', hi: lv => 5 + Math.floor(lv * .4), fmt: v => `+${v}% attack speed`, prefix: 'Swift' },
-  hp: { name: 'Max HP', hi: lv => 10 + lv * 3, fmt: v => `+${v} max HP`, prefix: 'Hale' },
-  def: { name: 'DEF', hi: lv => 2 + Math.floor(lv * .3), fmt: v => `+${v} DEF`, prefix: 'Guarding', armor: true },
+  as: { name: 'Attack speed', hi: lv => 3 + Math.floor(lv * .18), fmt: v => `+${v}% attack speed`, prefix: 'Swift' },
+  hp: { name: 'Max HP', hi: lv => 8 + lv * 1.2, fmt: v => `+${v} max HP`, prefix: 'Hale' },
+  def: { name: 'DEF', hi: lv => 1 + Math.floor(lv * .15), fmt: v => `+${v} DEF`, prefix: 'Guarding', armor: true },
   mp: { name: 'Max mana', hi: lv => 8 + Math.floor(lv * 1.5), fmt: v => `+${v} max mana`, prefix: 'Mystic' },
   spell: { name: 'Soul power', hi: lv => 4 + Math.floor(lv * .8), fmt: v => `+${v} soul power`, prefix: 'Soulbound' },
   gold: { name: 'Gold find', hi: lv => 10 + lv, fmt: v => `+${v}% gold found`, prefix: 'Gilded' },
-  ms: { name: 'Move speed', roll: () => ri(2, 6), fmt: v => `+${v}% move speed`, prefix: 'Fleet', armor: true },
+  ms: { name: 'Move speed', roll: () => ri(2, 4), fmt: v => `+${v}% move speed`, prefix: 'Fleet', armor: true },
   // weapon bonuses — some only roll on certain weapon families (fam), reload / magazine only on guns
   critDmg: { name: 'Crit damage', hi: lv => 10 + lv, fmt: v => `+${v}% critical damage`, prefix: 'Brutal', weapon: true },
   ec: { name: 'Element chance', hi: lv => 20 + lv, fmt: v => `+${v}% elemental effect chance`, prefix: 'Charged', weapon: true },
@@ -47,21 +70,51 @@ export const AFFIXES = {
   manaCost: { name: 'Mana cost', hi: lv => 10 + Math.floor(lv * .4), fmt: v => `-${v}% mana cost`, prefix: 'Frugal', fam: ['magic'] },
   castSpeed: { name: 'Cast speed', hi: lv => 10 + Math.floor(lv * .5), fmt: v => `+${v}% casting speed`, prefix: 'Quickcast', fam: ['magic'] },
 };
-// Item level sets the numbers: each scaling bonus has a level curve (hi) and rolls within 80–100% of it,
-// so a higher-level item of the same kind always rolls at least as high. Flat bonuses (life steal, move speed,
-// pierce) keep their small fixed ranges.
-const band = (a, lv) => { const h = a.hi(lv), step = a.step || 1, lo = Math.max(step, Math.ceil(h * .8 / step) * step); return Math.round(Math.min(h, lo + Math.random() * (h - lo)) / step) * step; };
-for (const a of Object.values(AFFIXES)) if (a.hi) a.roll = lv => band(a, lv);
-export const affixRange = (k, lv) => { const a = AFFIXES[k]; if (!a || !a.hi) return null; const h = a.hi(lv), step = a.step || 1; return [Math.max(step, Math.ceil(h * .8 / step) * step), Math.round(h / step) * step]; };
-export const elemRange = lv => { const h = 4 + Math.floor(lv * .8); return [Math.max(2, Math.ceil(h * .8)), h]; };
-// what the level itself adds: weapons hit harder (+5% damage per level), armour is tougher (+1 DEF per 2 levels, +2 max HP per level)
-export const levelBonus = inst => { const n = Math.max(0, (inst.lv || 1) - 1); return inst.slot === 'weapon' ? { dmgPct: n * 5 } : { def: Math.floor(n / 2), hp: n * 2 }; };
-// older saves rolled anywhere from 1 up: pull their numbers into the band for their level
-export function normalizeItem(inst) {
-  if (!inst || !inst.affixes) return inst;
-  for (const a of inst.affixes) { const r = affixRange(a.k, inst.lv || 1); if (r) a.v = Math.min(r[1], Math.max(r[0], a.v)); }
-  if (inst.elem) { const r = elemRange(inst.lv || 1); inst.elem.v = Math.min(r[1], Math.max(r[0], inst.elem.v)); }
-  return inst;
+// Each affix stays in its slot's budget; rarity increases both base power
+// and the value of secondary affixes, not only their count.
+export function affixRange(k,lv,rarity='common'){
+  const a=AFFIXES[k];if(!a?.hi)return null;
+  const step=a.step||1,hi=Math.max(step,Math.round(a.hi(gearLevel(lv))*(RARITY[rarity]||RARITY.common).affixPower/step)*step);
+  return [Math.max(step,Math.ceil(hi*.8/step)*step),hi];
+}
+function rollAffix(k,lv,rarity){
+  const a=AFFIXES[k],r=affixRange(k,lv,rarity);
+  return r?rf(r[0],r[1],a.step||1):a.roll(lv);
+}
+export const elemRange=(lv,rarity='common')=>{const h=Math.round((4+Math.floor(gearLevel(lv)*.65))*(RARITY[rarity]||RARITY.common).affixPower);return [Math.max(2,Math.ceil(h*.8)),h];};
+// Returns increments above the normalized level-one base in gear.js.
+export function levelBonus(inst){
+  const lv=gearLevel(inst.lv),m=gearPower(inst),b=baseItem(inst.slot,inst.base),bs=baseStats(inst.slot,b);
+  const skillPct=inst.rarity==='mythic'?8:0;
+  if(inst.slot==='weapon')return {weaponMult:m,spell:FAMILY[b?.type]==='magic'?Math.round((4+lv*.55)*m)-4:0,skillPct};
+  const baseDef=itemDef(inst.slot,b);
+  const out={def:Math.max(0,Math.round(baseDef*m)-baseDef),skillPct};
+  if(inst.slot==='chest')out.hp=Math.round((18+(lv-1)*2.4)*(RARITY[inst.rarity]||RARITY.common).power)-bs.hp;
+  if(inst.slot==='hands')out.as=Math.round((3+(lv-1)*.18)*(RARITY[inst.rarity]||RARITY.common).power);
+  if(inst.slot==='feet')out.ms=Math.round((3+(lv-1)*.20)*(RARITY[inst.rarity]||RARITY.common).power)-3;
+  if(inst.slot==='head')out.mp=Math.round((3+(lv-1)*.65)*(RARITY[inst.rarity]||RARITY.common).power);
+  if(inst.slot==='cloak')out.hp=Math.round((5+(lv-1)*.6)*(RARITY[inst.rarity]||RARITY.common).power);
+  return out;
+}
+// Old items retain UID, base, rarity, sockets, soul, ammunition and special.
+export function normalizeItem(inst){
+  if(!inst||!baseItem(inst.slot,inst.base))return inst;
+  inst.lv=gearLevel(inst.lv);
+  inst.rarity=RARITY[inst.rarity]?inst.rarity:'common';
+  const used=new Set(),pool=Object.keys(AFFIXES).filter(k=>affixFits(k,inst.slot,inst.base));
+  let seed=0;for(const ch of String(inst.uid||inst.base))seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0;
+  inst.affixes=(inst.affixes||[]).flatMap((a,j)=>{
+    const available=pool.filter(k=>!used.has(k));
+    if(!available.length)return [];
+    const k=available.includes(a.k)?a.k:available[(seed+j*17)%available.length];
+    used.add(k);const r=affixRange(k,inst.lv,inst.rarity),old=Number(a.v)||0;
+    const fixed=k==='ls'?[1,3.5]:k==='ms'?[2,4]:k==='pierce'?[1,2]:[1,1],range=r||fixed;
+    const v=k===a.k?Math.min(range[1],Math.max(range[0],old)):range[0]+(range[1]-range[0])*.5;
+    const step=AFFIXES[k].step||(k==='ls'?.5:1);
+    return [{k,v:Math.round(v/step)*step}];
+  });
+  if(inst.elem){const r=elemRange(inst.lv,inst.rarity);inst.elem.v=Math.max(r[0],Math.min(r[1],Number(inst.elem.v)||r[0]));}
+  inst.sockets=inst.sockets||[];inst.balanceV=2;return inst;
 }
 // weapon families: what a weapon is for the purpose of family-only bonuses (bows count with firearms: they shoot)
 export const FAMILY = { sword: 'melee', greatsword: 'melee', scythe: 'melee', daggers: 'melee', spear: 'melee', axe: 'melee', gauntlets: 'melee', whip: 'melee',
@@ -77,15 +130,24 @@ export const AMMO = {
   vampiric: { name: 'Vampiric', col: '#ff3a5a', desc: 'heals you for 4% of the damage' },
 };
 export const ammoCost = { dust: 8, gold: 60 };
-// can this bonus roll on this item?
-export function affixFits(k, slot, base) {
-  const a = AFFIXES[k], isW = slot === 'weapon';
-  if (a.armor) return !isW;
-  if (a.weapon || a.fam || a.guns) { if (!isW) return false; } else return true;
-  const t = (baseItem('weapon', base) || {}).type;
-  if (a.fam && !a.fam.includes(FAMILY[t])) return false;
-  if (a.guns && !GUN_TYPES.has(t)) return false;
-  return true;
+// Affixes reinforce the role of the slot and the weapon family.
+const ARMOR_AFFIX={
+  head:['def','vit','int','luk','mp','spell'],
+  chest:['def','hp','vit','str','int','spell','mp'],
+  hands:['def','as','dex','str','crit','vit'],
+  feet:['def','ms','dex','vit','luk'],
+  cloak:['def','hp','mp','luk','gold','vit','spell']
+};
+const WEAPON_AFFIX={
+  melee:['str','dex','vit','crit','ls','as','critDmg','ec','stagger','apen'],
+  firearm:['dex','luk','crit','ls','as','critDmg','ec','stagger','apen','reload','mag','pierce','radius'],
+  magic:['int','luk','mp','spell','crit','as','critDmg','ec','mpen','pierce','radius','manaCost','castSpeed']
+};
+export function affixFits(k,slot,base){
+  if(!AFFIXES[k])return false;
+  if(slot!=='weapon')return !!ARMOR_AFFIX[slot]?.includes(k);
+  const t=baseItem(slot,base)?.type;
+  return !!WEAPON_AFFIX[FAMILY[t]]?.includes(k)&&(!AFFIXES[k].guns||GUN_TYPES.has(t));
 }
 export const ELEMENTS = {
   fire: { name: 'fire', prefix: 'Burning', col: '#ff7a2a', what: 'sets foes burning' },
@@ -163,18 +225,18 @@ export const baseItem = (slot, id) => ITEMS[slot].find(i => i.id === id);
 export const slotOf = id => Object.keys(ITEMS).find(s => ITEMS[s].some(i => i.id === id));
 
 // weapon base layer: damage range, attack speed, reach
-const W_BASE = { sword: { hit: 20, speed: 1.2, reach: 'Medium' }, scythe: { hit: 24, speed: .85, reach: 'Long' }, daggers: { hit: 12, speed: 1.65, reach: 'Short' },
-  greatsword: { hit: 40, speed: .6, reach: 'Long — can\'t be interrupted mid-swing' }, spear: { hit: 18, speed: 1.1, reach: 'Very long — thrusts' },
-  axe: { hit: 30, speed: .85, reach: 'Medium — ignores 25% armor' }, gauntlets: { hit: 13, speed: 2.5, reach: 'Close — 5-punch combo, uppercut' }, whip: { hit: 19, speed: .85, reach: 'Very long — stuns' },
+const W_BASE = { sword: { hit: 20, speed: 1.2, reach: 'Medium' }, scythe: { hit: 26, speed: .85, reach: 'Long' }, daggers: { hit: 9, speed: 1.65, reach: 'Short' },
+  greatsword: { hit: 38, speed: .6, reach: 'Long — can\'t be interrupted mid-swing' }, spear: { hit: 15, speed: 1.1, reach: 'Very long — thrusts' },
+  axe: { hit: 28, speed: .85, reach: 'Medium — ignores 25% armor' }, gauntlets: { hit: 15, speed: 2.5, reach: 'Close — 5-punch combo, uppercut' }, whip: { hit: 18, speed: .85, reach: 'Very long — stuns' },
   bow: { hit: 15, speed: 1.0, reach: 'Long — arrows, stronger from afar' }, crossbow: { hit: 30, speed: .55, reach: 'Long — bolts pierce 3 foes' },
   glock: { hit: 9, speed: 5.9, reach: 'Long — 12-round pistol' }, revolver: { hit: 26, speed: 2.3, reach: 'Long — 6 rounds, pierces, +20% crit' },
   machinegun: { hit: 5, speed: 10.5, reach: 'Long — hold to fire, 40 rounds' }, rifle: { hit: 9, speed: 7, reach: 'Long — 3-round bursts, 24 rounds' },
   bazooka: { hit: 60, speed: 1.5, reach: 'Long — rocket, big blast' },
-  staff: { hit: 22, speed: .75, reach: 'Medium — orbs burst around the target' }, wand: { hit: 8, speed: 2.1, reach: 'Medium — sparks seek foes' } };
+  staff: { hit: 10, speed: .75, reach: 'Medium — orbs burst around the target' }, wand: { hit: 8, speed: 2.1, reach: 'Medium — sparks seek foes' } };
 export function weaponBase(inst) {
-  const b = baseItem('weapon', inst.base), wb = W_BASE[b.type] || W_BASE.sword, m = (b.stats && b.stats.dmgMult) || 1;
-  const as = sumStat(inst, 'as'), lvm = 1 + levelBonus(inst).dmgPct / 100;   // +5% per item level
-  return { type: b.type, lo: Math.round(wb.hit * m * .85 * lvm), hi: Math.round(wb.hit * m * 1.15 * lvm), speed: Math.round(wb.speed * (1 + as / 100) * 100) / 100, reach: wb.reach };
+  const b = baseItem('weapon', inst.base), wb = W_BASE[b.type] || W_BASE.sword, m = baseStats('weapon',b).dmgMult || 1;
+  const as = sumStat(inst, 'as'), lvm = gearPower(inst);
+  return { type: b.type, lo: Math.round(Math.round(wb.hit * m * lvm) * .85), hi: Math.round(Math.round(wb.hit * m * lvm) * 1.15), speed: Math.round(wb.speed * (1 + as / 100) * 100) / 100, reach: wb.reach };
 }
 
 export function rollRarity({ floor = 'common', luck = 1 } = {}) {
@@ -188,15 +250,15 @@ export function rollRarity({ floor = 'common', luck = 1 } = {}) {
 let uidSeq = Date.now() % 100000;
 export function rollItem(slot, base, lv, { rarity, floor, luck } = {}) {
   const rar = RARITY[rarity || rollRarity({ floor, luck })];
-  const inst = { uid: 'i' + (uidSeq++).toString(36) + Math.floor(Math.random() * 1e4).toString(36), slot, base, rarity: rar.id, lv: Math.max(1, lv | 0), affixes: [], elem: null, special: null, sockets: [] };
+  const inst = { uid: 'i' + (uidSeq++).toString(36) + Math.floor(Math.random() * 1e4).toString(36), slot, base, rarity: rar.id, lv: gearLevel(lv), balanceV:2, affixes: [], elem: null, special: null, sockets: [] };
   const isWeapon = slot === 'weapon';
   let n = ri(rar.affix[0], rar.affix[1]);
   if (isWeapon && n > 0 && Math.random() < .45) {                     // an element takes one bonus slot
     const keys = Object.keys(ELEMENTS); const t = keys[ri(0, keys.length - 1)];
-    inst.elem = { t, v: ri(...elemRange(inst.lv)) }; n--;
+    inst.elem = { t, v: ri(...elemRange(inst.lv,inst.rarity)) }; n--;
   }
   const pool = Object.keys(AFFIXES).filter(k => affixFits(k, slot, base));
-  while (n-- > 0 && pool.length) { const k = pool.splice(ri(0, pool.length - 1), 1)[0]; inst.affixes.push({ k, v: AFFIXES[k].roll(inst.lv) }); }
+  while (n-- > 0 && pool.length) { const k = pool.splice(ri(0, pool.length - 1), 1)[0]; inst.affixes.push({ k, v: rollAffix(k,inst.lv,inst.rarity) }); }
   const fits = s => s.slot === 'any' || (isWeapon ? s.slot === 'weapon' : s.slot === 'armor');
   let spec = null;
   if (rar.special === 'mythic') spec = Object.keys(SPECIALS).filter(k => SPECIALS[k].mythic && fits(SPECIALS[k]));
@@ -216,7 +278,7 @@ function sumStat(inst, stat) {
 }
 // what one item adds to the knight (on top of its base item's own stats, which the look/loadout already counts)
 export function itemBonus(inst) {
-  const out = { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, hp: 0, def: 0, mp: 0, spell: 0, gold: 0, ms: 0, dmgPct: 0, elem: {}, specials: [], soulFx: {}, critDmg: 0, ec: 0, stagger: 0, apen: 0, mpen: 0, reload: 0, mag: 0, pierce: 0, radius: 0, manaCost: 0, castSpeed: 0 };
+  const out = { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, hp: 0, def: 0, mp: 0, spell: 0, gold: 0, ms: 0, dmgPct: 0, elem: {}, specials: [], soulFx: {}, critDmg: 0, ec: 0, stagger: 0, apen: 0, mpen: 0, reload: 0, mag: 0, pierce: 0, radius: 0, manaCost: 0, castSpeed: 0, weaponMult: 0, skillPct: 0 };
   for (const a of inst.affixes) { if (a.k in out.attr) out.attr[a.k] += a.v; else out[a.k] += a.v; }
   for (const g of inst.sockets) if (g) { out[GEMS[g.t].stat] += GEMS[g.t].vals[g.tier]; if (g.soul) out.soulFx[g.soul] = (out.soulFx[g.soul] || 0) + g.tier + 1; }
   const lb = levelBonus(inst); for (const k in lb) out[k] += lb[k];               // the item's own level
@@ -225,21 +287,24 @@ export function itemBonus(inst) {
   return out;
 }
 
-// the numbers on an item, by label — the Equipment screen compares these against what you wear
-const STAT_LABEL = { hp: 'Max HP', mp: 'Max MP', def: 'DEF', spell: 'Soul power', ms: 'Move speed %', dmgPct: 'Damage %', gold: 'Gold find %' };
-export function itemStats(inst) {
-  const b = baseItem(inst.slot, inst.base), out = {}, add = (k, v) => { if (v) out[k] = Math.round(((out[k] || 0) + v) * 100) / 100; };
-  if (inst.slot === 'weapon') { const w = weaponBase(inst); add('Damage', Math.round((w.lo + w.hi) / 2)); add('Attacks per second', w.speed); add('Reach', w.reach); }
-  else add('DEF', itemDef(inst.slot, b) + levelBonus(inst).def);
-  const bs = (b && b.stats) || {};
-  add('Max HP', (bs.hp || 0) + (inst.slot === 'weapon' ? 0 : levelBonus(inst).hp)); add('Soul power', bs.spell); add('Move speed %', Math.round((bs.speed || 0) * 100)); add('Flat damage', bs.dmg);
-  for (const a of inst.affixes) { if (a.k === 'as' && inst.slot === 'weapon') continue; add(STAT_LABEL[a.k] || (AFFIXES[a.k] && AFFIXES[a.k].name) || a.k, a.v); }
-  for (const g of inst.sockets) if (g) { const k = GEMS[g.t].stat; add(STAT_LABEL[k] || (AFFIXES[k] && AFFIXES[k].name) || k, GEMS[g.t].vals[g.tier]); }
-  if (inst.elem) { const n = ELEMENTS[inst.elem.t].name; add(n[0].toUpperCase() + n.slice(1) + ' damage', inst.elem.v); }
+// Shared totals for both cards and comparisons. Exactly one line per stat.
+const STAT_LABEL={hp:'Max HP',mp:'Max mana',def:'DEF',spell:'Soul power',ms:'Move speed %',dmgPct:'Damage %',gold:'Gold find %',as:'Attack speed %',skillPct:'Skill power %',crit:'Critical chance %',ls:'Life steal %',critDmg:'Critical damage %',ec:'Element chance %',stagger:'Stagger %',apen:'Armor penetration %',mpen:'Magic penetration %',reload:'Reload speed %',mag:'Magazine capacity %',pierce:'Projectile pierce',radius:'Blast radius %',manaCost:'Mana cost reduction %',castSpeed:'Cast speed %'};
+export function itemStats(inst){
+  const b=baseItem(inst.slot,inst.base),bs=baseStats(inst.slot,b),bonus=itemBonus(inst),out={};
+  const add=(name,v)=>{if(Number.isFinite(v)&&v)out[name]=Math.round(((out[name]||0)+v)*100)/100;};
+  if(inst.slot==='weapon'){const w=weaponBase(inst);add('Base hit damage',Math.round((w.lo+w.hi)/2));}
+  else add('DEF',itemDef(inst.slot,b)+bonus.def);
+  add('Max HP',(bs.hp||0)+bonus.hp);add('Soul power',(bs.spell||0)+bonus.spell);
+  add('Move speed %',Math.round((bs.speed||0)*100)+bonus.ms);add('Faster dash (ms)',-(bs.dashCD||0));
+  for(const [k,v] of Object.entries(bonus.attr))add(k.toUpperCase(),v);
+  for(const [k,v] of Object.entries(bonus))if(STAT_LABEL[k]&&!['hp','def','spell','ms'].includes(k))add(STAT_LABEL[k],v);
+  if(inst.slot==='weapon'&&bonus.def)add('DEF',bonus.def);
+  if(inst.elem)add(ELEMENTS[inst.elem.t].name+' damage',inst.elem.v);
   return out;
 }
 export function itemName(inst) {
   const b = baseItem(inst.slot, inst.base); if (!b) return inst.base;
+  const set=setFor(inst); if(set)return b.name;
   if (inst.special) return `${SPECIALS[inst.special].prefix} ${b.name}`;
   if (inst.elem) return `${ELEMENTS[inst.elem.t].prefix} ${b.name}`;
   if (inst.affixes.length) { const top = inst.affixes.reduce((a, c) => (c.v > a.v ? c : a)); return `${AFFIXES[top.k].prefix} ${b.name}`; }
@@ -248,22 +313,23 @@ export function itemName(inst) {
 // the item card, Diablo style
 export function itemCard(inst) {
   const r = RARITY[inst.rarity], b = baseItem(inst.slot, inst.base), lines = [];
-  if (inst.slot === 'weapon') { const w = weaponBase(inst); lines.push({ t: `${w.lo}–${w.hi} physical damage`, c: '#f0e0c0' }, { t: `Attack speed: ${w.speed.toFixed(2)} · Reach: ${w.reach}`, c: '#c8b8d8' }); }
-  else { const lb = levelBonus(inst), d = itemDef(inst.slot, b) + lb.def; if (d) lines.push({ t: `${d} DEF`, c: '#f0e0c0' }); if (lb.hp) lines.push({ t: `+${lb.hp} max HP (item level ${inst.lv})`, c: '#c8b8d8' }); }
-  const bs = (b && b.stats) || {};
-  if (bs.hp) lines.push({ t: `${bs.hp > 0 ? '+' : ''}${bs.hp} max HP`, c: '#c8b8d8' });
-  if (bs.spell) lines.push({ t: `+${bs.spell} soul power`, c: '#c8b8d8' });
-  if (bs.speed) lines.push({ t: `${bs.speed > 0 ? '+' : ''}${Math.round(bs.speed * 100)}% move speed`, c: '#c8b8d8' });
-  if (bs.dmg) lines.push({ t: `+${bs.dmg} damage`, c: '#c8b8d8' });
-  if (!inst.affixes.length && !inst.elem && !inst.special) lines.push({ t: 'No additional attributes', c: '#7a6a8a' });
-  for (const a of inst.affixes) lines.push({ t: AFFIXES[a.k].fmt(a.v), c: '#8ab8ff' });
+  const stats=itemStats(inst),set=setFor(inst);
+  if(inst.slot==='weapon'){
+    const w=weaponBase(inst);lines.push({t:`${w.lo}–${w.hi} base hit damage`,c:'#f0e0c0'},{t:`Reach: ${w.reach}`,c:'#c8b8d8'});
+  }else if(stats.DEF)lines.push({t:`${stats.DEF} DEF`,c:'#f0e0c0'});
+  for(const [label,v] of Object.entries(stats)){
+    if(label==='Base hit damage'||(label==='DEF'&&inst.slot!=='weapon')||(inst.elem&&label===ELEMENTS[inst.elem.t].name+' damage'))continue;
+    const pct=label.endsWith(' %'),name=pct?label.slice(0,-2):label;
+    lines.push({t:`+${v}${pct?'%':''} ${name}`,c:'#c8b8d8'});
+  }
+  if(set){const def=SETS[set];lines.push({t:`${def.name} · ${def.pieces.length}-piece set`,c:'#83db91'});for(const b of def.bonuses)lines.push({t:`${b.n} pieces: ${b.text}`,c:'#83db91'});}
   if (inst.elem) lines.push({ t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage — ${ELEMENTS[inst.elem.t].what}`, c: ELEMENTS[inst.elem.t].col });
   if (inst.special) lines.push({ t: `${SPECIALS[inst.special].name}: ${SPECIALS[inst.special].desc}`, c: r.col });
   if (inst.slot === 'weapon' && (baseItem('weapon', inst.base) || {}).blood) lines.push({ t: 'Blood-forged: +0.6% damage per VIT point', c: '#ff4a5a' });
   if (inst.ammo && AMMO[inst.ammo]) lines.push({ t: `Loaded: ${AMMO[inst.ammo].name} rounds — ${AMMO[inst.ammo].desc}`, c: AMMO[inst.ammo].col });
   if (inst.soul && inst.slot === 'weapon') { const b = baseItem('weapon', inst.base); lines.push({ t: wsoulDesc(b.type, inst.soul), c: WSOUL_COL[inst.soul] }); }
-  for (const g of inst.sockets) lines.push(g ? { t: `${gemName(g)}: ${GEMS[g.t].fmt(GEMS[g.t].vals[g.tier])}${g.soul ? ' · ' + SOUL_FX[g.soul].desc(g.tier + 1) : ''}`, c: GEMS[g.t].col, marble: { ...g, scol: g.soul ? SOUL_FX[g.soul].col : null } } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
-  return { name: itemName(inst), rarity: r.name, col: r.col, sub: `${r.name}${inst.slot === 'weapon' ? ' ' + FAMILY_NAME[FAMILY[(baseItem('weapon', inst.base) || {}).type]] : ''} · Level ${inst.lv}`, lines };
+  for (const g of inst.sockets) lines.push(g ? { t: `Socket: ${gemName(g)}${g.soul ? ' · ' + SOUL_FX[g.soul].desc(g.tier + 1) : ''}`, c: GEMS[g.t].col, marble: { ...g, scol: g.soul ? SOUL_FX[g.soul].col : null } } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
+  return { name: itemName(inst), rarity: r.name, col: r.col, sub: `${r.name}${inst.slot === 'weapon' ? ' ' + FAMILY_NAME[FAMILY[(baseItem('weapon', inst.base) || {}).type]] : ''} · Requires level ${inst.lv}`, lines };
 }
 export const salvageValue = inst => ({ dust: RARITY[inst.rarity].dust, gold: Math.round((4 + inst.lv * 2) * (1 + RARITY[inst.rarity].i)) });
 export const SLOT_ICON = { weapon: '🗡️', head: '⛑️', chest: '🛡️', hands: '🧤', feet: '👢', cloak: '🧣' };
@@ -277,7 +343,7 @@ const DUST_T = [2, 3, 5, 8, 12, 18];
 export const craftCost = {
   reforge: inst => ({ dust: DUST_T[RARITY[inst.rarity].i], gold: 0 }),
   enchant: inst => ({ dust: Math.ceil(DUST_T[RARITY[inst.rarity].i] / 2), gold: 0 }),
-  upgrade: inst => { const i = RARITY[inst.rarity].i; return i >= 4 ? null : { dust: 4 * DUST_T[i + 1], gold: 60 * (i + 1) }; },
+  upgrade: inst => { const i = RARITY[inst.rarity].i; return i >= 4 || (i===3&&setFor(inst)) ? null : { dust: 4 * DUST_T[i + 1], gold: 60 * (i + 1) }; },
   socket: inst => (inst.sockets.length >= 3 ? null : { dust: 10 * (inst.sockets.length + 1), gold: 40 * (inst.sockets.length + 1) }),
   fuse: tier => (tier >= 2 ? null : { dust: 4 * (tier + 1), gold: 0 }),
   forge: lv => ({ dust: 15, gold: 20 * lv }),
@@ -289,17 +355,17 @@ export function reforgeItem(inst) {
 }
 // line: index into affixes, or 'elem'
 export function enchantItem(inst, line) {
-  if (line === 'elem') { if (!inst.elem) return false; const keys = Object.keys(ELEMENTS).filter(k => k !== inst.elem.t); inst.elem = { t: keys[ri(0, keys.length - 1)], v: ri(...elemRange(inst.lv)) }; return true; }
+  if (line === 'elem') { if (!inst.elem) return false; const keys = Object.keys(ELEMENTS).filter(k => k !== inst.elem.t); inst.elem = { t: keys[ri(0, keys.length - 1)], v: ri(...elemRange(inst.lv,inst.rarity)) }; return true; }
   const a = inst.affixes[line]; if (!a) return false;
   const pool = affixPool(inst).filter(k => !inst.affixes.some(x => x.k === k));
   const k = pool.length ? pool[ri(0, pool.length - 1)] : a.k;
-  inst.affixes[line] = { k, v: AFFIXES[k].roll(inst.lv) }; return true;
+  inst.affixes[line] = { k, v: rollAffix(k,inst.lv,inst.rarity) }; return true;
 }
 export function upgradeItem(inst) {
-  const i = RARITY[inst.rarity].i; if (i >= 4) return false;
-  const r = RARITIES[i + 1]; inst.rarity = r.id;
+  const i = RARITY[inst.rarity].i; if (i >= 4 || (i===3&&setFor(inst))) return false;
+  const r = RARITIES[i + 1]; inst.rarity = r.id; normalizeItem(inst);
   const pool = affixPool(inst).filter(k => !inst.affixes.some(x => x.k === k));
-  while (inst.affixes.length + (inst.elem ? 1 : 0) < r.affix[0] && pool.length) { const k = pool.splice(ri(0, pool.length - 1), 1)[0]; inst.affixes.push({ k, v: AFFIXES[k].roll(inst.lv) }); }
+  while (inst.affixes.length + (inst.elem ? 1 : 0) < r.affix[0] && pool.length) { const k = pool.splice(ri(0, pool.length - 1), 1)[0]; inst.affixes.push({ k, v: rollAffix(k,inst.lv,inst.rarity) }); }
   while (inst.sockets.length < r.sockets[0]) inst.sockets.push(null);
   if (!inst.special && r.special && (r.special === 1 || Math.random() < r.special)) {
     const fits = sp => sp.slot === 'any' || (inst.slot === 'weapon' ? sp.slot === 'weapon' : sp.slot === 'armor');

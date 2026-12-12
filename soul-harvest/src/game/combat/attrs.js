@@ -56,9 +56,10 @@ export const bloodMult = () => 1 + pts('vit') * .012;
 export const defense = () => Math.min(.5, pts('vit') * .01);
 export const poise = () => Math.min(.6, pts('vit') * .008 + ((S.kit && S.kit.stats.poise) || 0));   // VIT + heavy armor: stand your ground
 export const armorDef = () => (S.kit && S.kit.stats.def) || 0;
-// A hit against you: armor blocks DEF/2 flat (at least 15% always gets through), then VIT takes its percentage off.
+// Diminishing armor returns: at most 65% reduction from DEF, then VIT.
+// Keeps late-game armor valuable without making smaller enemy hits meaningless.
 export function damageTaken(d) {
-  const blocked = Math.max(Math.ceil(d * .15), d - armorDef() / 2);
+  const armor=Math.max(0,armorDef());const blocked=d*(1-Math.min(.65,armor/(armor+60)));
   return Math.max(1, Math.round(blocked * (1 - defense())));
 }
 
