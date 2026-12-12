@@ -63,11 +63,45 @@ function gearFrom(ids, equipped, rar, lv) {
 }
 export function snapshot() {
   const p = world.prog;
-  return { v: 1, journey:p.journey||0,essence:p.essence||0,evolution:p.evolution||null, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
+  return { v: 1, journey:p.journey||0,achievements:[...(p.achievements||[])],title:p.title||null,essence:p.essence||0,evolution:p.evolution||null, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
     waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
 }
-export function save() { if (world.prog && !world.frozen) writeSave(snapshot()); }
+
+const ACHIEVEMENTS=[
+ ['first','First Awakening','Reach level 5','Soulbound',m=>m.level,5],
+ ['evolved','Beyond Mortality','Choose an evolution','Ascendant',m=>m.evolved,1],
+ ['veteran','Veteran','Reach level 25','Veteran of Haven',m=>m.level,25],
+ ['explore','Wanderer','Discover 20 maps','Wanderer',m=>m.visited,20],
+ ['explore50','Cartographer','Discover 50 maps','Cartographer',m=>m.visited,50],
+ ['souls','Soul Collector','Collect 15 different souls','Soul Collector',m=>m.souls,15],
+ ['eternal','Eternal Soul','Reach rank 13 with any soul','Eternal',m=>m.maxRank,13],
+ ['fusion','Soul Alchemist','Create a fused soul','Soul Alchemist',m=>m.fused,1],
+ ['master','Weapon Adept','Reach mastery level 10 with a weapon','Weapon Adept',m=>m.mastery,10],
+ ['campaign','The Harvest Ends','Defeat the Soul Devourer','Abyssbreaker',m=>m.campaign,1],
+ ['hunt','Legend Hunter','Complete nine legendary hunts','Legend Hunter',m=>m.hunts,9],
+ ['lair','The Seven','Defeat seven daily Lair bosses','Lair Conqueror',m=>m.lair,7],
+ ['curse','Cursebreaker','Complete all five Cursed Dungeons','Cursebreaker',m=>m.curses,5],
+ ['secret','Hidden Truth','Defeat all three hidden bosses','Keeper of Secrets',m=>m.secrets,3],
+ ['mythic','Mythic Legacy','Own Mythic equipment','Mythic',m=>m.mythic,1],
+ ['ng1','Rebirth','Complete New Game+1','Reborn',m=>m.ng,1],
+ ['ng7','Final Journey','Complete New Game+7','The Undying',m=>m.ng,7],
+];
+export function achievementProgress(m,earned=[]){const have=new Set(earned);return ACHIEVEMENTS.map(([id,name,desc,title,get,goal])=>{const current=Math.min(goal,Math.max(0,Number(get(m))||0));return {id,name,desc,title,current,goal,earned:have.has(id)||current>=goal};});}
+function achievementMetrics(){
+ const p=world.prog,f=p.flags,keys=Object.keys(f).filter(k=>f[k]);
+ return {level:player.level,evolved:p.evolution?1:0,visited:p.visited.size,souls:SOULS.filter(s=>soulInv[s.id]>0).length,maxRank:Math.max(0,...SOULS.map(s=>rankOf(s.id))),fused:SOULS.some(s=>s.recipe&&soulInv[s.id]>0)?1:0,mastery:Math.max(0,...Object.keys(MASTERY).map(t=>levelOf(t).L)),campaign:f.devourer||keys.some(k=>/^journey_complete_/.test(k))?1:0,hunts:keys.filter(k=>/^legendary_(ash|blood|thorn|grave|rot|storm|rime|sun|void)$/.test(k)).length,lair:keys.filter(k=>/^lair_clear_\d+$/.test(k)).length,curses:new Set(keys.filter(k=>/^curse_(blood|hollow|citadel|night|abyss)_\d+$/.test(k)).map(k=>k.split('_')[1])).size,secrets:keys.filter(k=>/^secret_(echo|glass|star)$/.test(k)).length,mythic:p.inv.some(i=>i.rarity==='mythic')||keys.some(k=>k.startsWith('mythic_claim_'))?1:0,ng:Math.max(0,...keys.filter(k=>/^journey_complete_[1-7]$/.test(k)).map(k=>Number(k.split('_').pop())))};
+}
+function checkAchievements(announce=true){
+ const p=world.prog;if(!p||LAB)return false;
+ p.achievements ||= new Set();let changed=false;
+ for(const a of achievementProgress(achievementMetrics(),p.achievements)){if(a.earned&&!p.achievements.has(a.id)){p.achievements.add(a.id);changed=true;if(announce)notif('Achievement unlocked: '+a.name);}}
+ return changed;
+}
+export function achievementInfo(){const p=world.prog;checkAchievements(false);return {lab:LAB,title:p.title||null,list:achievementProgress(LAB?{}:achievementMetrics(),p.achievements||[])};}
+export function equipTitle(id){const p=world.prog;if(LAB)return false;checkAchievements(false);if(id!==null&&(!p.achievements.has(id)||!ACHIEVEMENTS.some(a=>a[0]===id)))return false;p.title=id;save();return true;}
+
+export function save() { if (world.prog && !world.frozen) {checkAchievements(false);writeSave(snapshot());} }
 // the save as a file you can keep, edit and load back (Armory → Controls → Save file)
 export function exportSave() { save(); return JSON.stringify(snapshot(), null, 2); }
 export function importSave(text) {
@@ -88,7 +122,7 @@ export function startWorld(equippedIds = []) {
   game.onEnemyDeath = onEnemyDeath;                      // (set here, not at import: game.js and this module import each other)
   const d = loadSave();
   if (d) {
-    world.prog = { essence:Math.max(0,Math.floor(Number(d.essence)||0)), evolution:['light','dark','neutral'].includes(d.evolution)?d.evolution:null, journey:Math.max(0,Math.min(7,Math.floor(Number(d.journey)||0))), gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
+    world.prog = { achievements:new Set(Array.isArray(d.achievements)?d.achievements:[]),title:typeof d.title==='string'?d.title:null,essence:Math.max(0,Math.floor(Number(d.essence)||0)), evolution:['light','dark','neutral'].includes(d.evolution)?d.evolution:null, journey:Math.max(0,Math.min(7,Math.floor(Number(d.journey)||0))), gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
       defenses: d.defenses && d.defenses.length ? d.defenses : ['dash'], defense: d.defense || 'dash', guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
       attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
@@ -512,6 +546,7 @@ export function updateWorld(dt) {
   if (world.banner && (world.banner.t -= dt) <= 0) world.banner = null;
   if (world.trans) { stepTransition(dt); return; }
   if (player.dead) { stepDeath(dt); return; }
+  world.achievementT=(world.achievementT||0)+dt;if(world.achievementT>=2000){world.achievementT=0;if(checkAchievements())save();}
   // respawns: a dead spawn point refills after its timer, preferably out of sight
   for (const s of world.spawners) {
     if (s.e && !s.e.dead) continue;
@@ -1031,6 +1066,7 @@ export function questTurnIn(qid) {
 // ── the story and the quest tracker (world/story.js) ──
 
 export function newJourneyState(p){
+ checkAchievements(false);
  const journey=(p.journey||0)+1;
  // Retain permanent challenge/reward history, but reset story gates and map exploration.
  const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_|mythic_claim_|secret_|essence_claim_)/.test(k)));
@@ -1413,6 +1449,7 @@ function wrapText(txt, x, y, w, lh) {
   if (line) ctx.fillText(line, x, yy);
 }
 export function drawWorldOverlay() {
+  const title=ACHIEVEMENTS.find(a=>a[0]===world.prog?.title&&world.prog?.achievements?.has(a[0]));if(title&&!player.dead&&!world.ending){ctx.save();ctx.textAlign='center';ctx.font='bold 10px Cinzel,serif';ctx.strokeStyle='#191323';ctx.lineWidth=3;const x=worldToScreen(player.x),y=player.y-cam.y-52;ctx.strokeText(title[3],x,y);ctx.fillStyle='#f4d89a';ctx.fillText(title[3],x,y);ctx.restore();}
   if (world.map && world.map.dark && !player.dead) {                  // the Abyss: you only see what your soul-light reaches
     const sx = worldToScreen(player.x), sy = player.y - cam.y, r = world.map.dark;
     const g = ctx.createRadialGradient(sx, sy, r * .35, sx, sy, r);

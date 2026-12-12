@@ -717,7 +717,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
   const tree = w && w.treeInfo ? w.treeInfo() : null;
   // four groups so the tab rows fit a phone: Character · Powers · Souls · Controls
   const groups = [
-    { id: 'char', name: 'Character', tabs: [['gear', 'Equipment'], ['look', 'Appearance'], ['stats', 'Attributes'], ['evolution','Evolution']] },
+    { id: 'char', name: 'Character', tabs: [['gear', 'Equipment'], ['look', 'Appearance'], ['stats', 'Attributes'], ['evolution','Evolution'], ['achievements','Achievements']] },
     { id: 'power', name: 'Powers', tabs: [['skills', 'Active Skills'], ['passives', 'Passive Skills'], ['class', 'Class'], ['mastery', 'Mastery'], ['defense', 'Defense']] },
     { id: 'souls', name: 'Souls', tabs: [['wsoul', 'Weapon Soul'], ['fusion','Soul Fusion'], ['forge', 'Marbles & Forge']] },
     { id: 'ctl', name: 'Controls', tabs: [['controls', 'Controls']] },
@@ -749,6 +749,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
         {tab==='fusion'&&w?.fusionInfo&&<FusionTab w={w}/>}
         {tab === 'stats' && host && <StatsTab host={host} />}
         {tab==='evolution'&&w?.evolutionInfo&&<EvolutionTab w={w}/>}
+        {tab==='achievements'&&w?.achievementInfo&&<AchievementTab w={w}/>}
         {tab === 'class' && w && <ClassTab w={w} onSkills={() => setTab('skills')} />}
         {tab === 'wsoul' && w && w.weaponSoulInfo && <WeaponSoulTab w={w} onGear={() => setTab('gear')} />}
         {tab === 'skills' && host && <SkillsTab host={host} />}
@@ -765,3 +766,5 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
 function FusionTab({w}){const [,refresh]=useState(0),[msg,setMsg]=useState('');return <section className="skills-tab"><h3>Soul Fusion</h3><p className="arm-help">Level 15 · 10 copies of each parent + 20 soul dust · creates 3 fused souls. Keep at least one parent copy. Fused souls support active and passive slots.</p>{w.fusionInfo().map(r=><div className="ws-detail" key={r.id}><b style={{color:r.col}}>{r.name} · ×{r.count}</b><span>{r.desc}</span><span>{r.parents.map(p=>p.name+' '+p.count+'/11').join(' + ')}</span><button className="ws-go" disabled={!r.ready} onClick={()=>{setMsg(w.fuseSoul(r.id)||'Fusion complete');refresh(v=>v+1);}}>Fuse souls</button></div>)}{msg&&<p>{msg}</p>}</section>}
 
 function EvolutionTab({w}){const [,refresh]=useState(0),info=w.evolutionInfo();return <section className="skills-tab"><h3>Character Evolution</h3><p className="arm-help">Unlock at level 15. Choose one permanent path. Your class and equipment remain unchanged.</p>{info.choices.map(c=><div className="ws-detail" key={c.id}><b style={{color:c.col}}>{c.name}</b><span>{c.desc}</span><button className="ws-go" disabled={info.level<15||!!info.current} onClick={()=>{if(window.confirm('Permanently evolve into '+c.name+'?')){w.chooseEvolution(c.id);refresh(v=>v+1);}}}>{info.current===c.id?'Chosen':info.level<15?'Requires level 15':info.current?'Locked':'Evolve'}</button></div>)}</section>}
+
+function AchievementTab({w}){const [,refresh]=useState(0),[filter,setFilter]=useState('all'),info=w.achievementInfo();const earned=info.list.filter(a=>a.earned).length;return <section className="skills-tab"><h3>Achievements · {earned}/{info.list.length}</h3><p className="arm-help">Titles are cosmetic and stay unlocked through New Game+. {info.lab?'Achievements are disabled in the Test Lab.':''}</p><div className="inv-actions">{['all','earned','locked'].map(f=><button key={f} className={filter===f?'on':''} onClick={()=>setFilter(f)}>{f}</button>)}{info.title&&<button onClick={()=>{w.equipTitle(null);refresh(n=>n+1);}}>Remove title</button>}</div>{info.list.filter(a=>filter==='all'||(filter==='earned'?a.earned:!a.earned)).map(a=><div className="ws-detail" key={a.id}><b>{a.earned?'✦':'🔒'} {a.name}</b><span>{a.desc} · {a.earned?a.goal:a.current}/{a.goal}</span><progress value={a.earned?a.goal:a.current} max={a.goal}/><span>Title: {a.title}</span><button className="ws-go" disabled={info.lab||!a.earned||info.title===a.id} onClick={()=>{w.equipTitle(a.id);refresh(n=>n+1);}}>{info.title===a.id?'Equipped':'Equip title'}</button></div>)}</section>}
