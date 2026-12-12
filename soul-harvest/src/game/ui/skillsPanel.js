@@ -17,6 +17,7 @@ export function getSkills() {
   };
 }
 export function setEquip(slot, id) {
+  if(id&&SOUL[id]&&!rankOf(id))return;
   if (game.equip[slot] && game.equip[slot].id === id) return;
   const cur = game.equip.findIndex(x => x && x.id === id);
   if (id && cur >= 0) {                                              // already in the other slot: the two swap, cooldowns too

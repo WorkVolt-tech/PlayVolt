@@ -315,6 +315,7 @@ function attack(s,e,p,dt,enemies){
 export function updateSummons(dt,p,enemies){
   updateMagicControls(p);
   if(p.dead||S.ATK?.type!=='staff'){if(soldiers.length)clearSummons();return;}
+  for(let i=soldiers.length-1;i>=0;i--)if(!rankOf(soldiers[i].id)){const gone=soldiers.splice(i,1)[0];addPart(gone.x,gone.y,'#a377ff',8,3);}
   while(soldiers.length&&usedCapacity()>soulCapacity(p)){const dismissed=soldiers.pop();addPart(dismissed.x,dismissed.y,'#a377ff',8,3);}
   if(!soldiers.length)return;
   const scale=clamp(dt/16.667,.1,2);boost=Math.max(0,boost-dt);

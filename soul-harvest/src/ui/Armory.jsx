@@ -661,16 +661,16 @@ function WeaponSoulChooser({w,i,onDone}){
   const [pick,setPick]=useState(null),[msg,setMsg]=useState(''),[query,setQuery]=useState('');
   const sel=i.options.find(o=>o.id===pick),owned=i.options.filter(o=>o.n>0&&o.ready),locked=i.options.filter(o=>!o.n&&o.ready);
   const matches=o=>[o.name,o.creature,o.from,o.does].join(' ').toLowerCase().includes(query.trim().toLowerCase());
-  const short=i.souls<i.cost.souls?'Not enough souls':i.dust<i.cost.dust?'Not enough soul dust':'';
+  const short=sel&&sel.n<i.cost.souls?'Need '+(i.cost.souls-sel.n)+' more '+sel.name+' souls':i.dust<i.cost.dust?'Not enough soul dust':'';
   const confirm=()=>{if(!sel||!sel.ready||!sel.n||sel.id===i.cur||short)return;const why=w.infuseWeapon(i.uid,sel.id);setMsg(why||'Weapon soul infused.');if(!why){setPick(null);onDone();}};
   return <div className="ws-tab">
     <div className="ws-weapon"><div className="ws-wname">{i.name}</div><div className="ws-wsoul">{i.shape}.</div>{i.form&&<div className="ws-form">{i.form}</div>}</div>
-    <div className="ws-cost">Cost: {i.cost.souls} general souls · {i.cost.dust} dust. You have {i.souls} general souls · {i.dust} dust. Collected creature souls are not spent.</div>
+    <div className="ws-cost">Cost: {i.cost.souls} copies of the chosen creature soul · {i.cost.dust} Soul Dust. You have {i.dust} dust. General soul currency is not spent.</div>
     <label className="forge-search">Find a soul <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Skill, creature or effect"/></label>
     <div className="forge-soul-count">Collected · {owned.length}/{i.options.filter(o=>o.ready).length} compatible souls</div>
     {owned.length===0&&<p className="wp-help">Defeat monsters to collect their souls.</p>}
     <div className="ws-grid forge-soul-grid">{owned.filter(matches).map(o=><button key={o.id} className={'ws-soul'+(o.id===i.cur?' cur':'')+(o.id===pick?' sel':'')} style={{borderColor:o.col}} onClick={()=>{setPick(o.id);setMsg('');}}>
-      <span className="ws-ic"><SkillIcon id={o.id} fallback={o.icon}/></span><span className="ws-nm" style={{color:o.col}}>{o.name}</span><span className="ws-n">{o.creature||o.from}</span><span className="ws-n">×{o.n} · R{o.rank}</span>
+      <span className="ws-ic"><SkillIcon id={o.id} fallback={o.icon}/></span><span className="ws-nm" style={{color:o.col}}>{o.name}</span><span className="ws-n">{o.creature||o.from}</span><span className="ws-n">×{o.n} · R{o.rank}{o.n<i.cost.souls?' · Need '+(i.cost.souls-o.n)+' more':''}</span>
     </button>)}</div>
     {sel&&<div className="ws-detail" style={{borderColor:sel.col}}>
       <b style={{color:sel.col}}><SkillIcon id={sel.id} fallback={sel.icon}/> {sel.name}</b>
@@ -678,8 +678,10 @@ function WeaponSoulChooser({w,i,onDone}){
       {sel.parents&&<span className="ws-note">Unique creature weapon effect.{sel.parents.includes('ghost')?' Soul-carrying ranged shots also pass through walls.':''} Marble infusions still use parent effects.</span>}
       <span className="ws-note">Rank {sel.rank} · {sel.creature||sel.from}</span>
       {sel.id===i.cur?<span className="ws-note">Already infused in this weapon.</span>:<>
+        <span className="ws-note">{sel.n} → {sel.afterCount} {sel.name} souls · Rank {sel.rank} → {sel.afterRank}</span>
+        {sel.n>=i.cost.souls&&sel.afterRank<sel.rank&&<span className="ws-note">{sel.afterRank===0?'All copies will be consumed: the active/passive skill and summoning become unavailable until you collect another. The infused weapon retains its effect at Rank 1.':'Active, passive, summon and weapon soul rank bonuses will decrease.'}</span>}
         {i.cur&&<span className="ws-note">This replaces the current soul. The previous infusion cost is not refunded.</span>}
-        <div className="forge-confirm"><button className="ws-go" disabled={!!short||!sel.n} onClick={confirm}>Confirm infusion · {i.cost.souls} general souls / {i.cost.dust} dust</button><button className="chip" onClick={()=>setPick(null)}>Cancel</button></div>
+        <div className="forge-confirm"><button className="ws-go" disabled={!!short||!sel.n} onClick={confirm}>Confirm infusion · {i.cost.souls} {sel.name} souls / {i.cost.dust} dust</button><button className="chip" onClick={()=>setPick(null)}>Cancel</button></div>
         {short&&<span className="ws-note">{short}</span>}
       </>}
     </div>}

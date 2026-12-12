@@ -6,7 +6,7 @@ import { ART_MODE, ASCEND_LEVEL, CLASSES, NODE, SP_PER_LEVEL, applyTree, ascendW
 import { DEFENSES, DEFENSE_IDS } from '../combat/defense.js';
 import { MASTERY, applyMastery, bindMastery, gainMastery, levelOf, resetMasteryFx, unlocks } from '../combat/mastery.js';
 import { wshots } from '../combat/ranged.js';
-import { POTION_MAX, addFx, rankOf, SOUL_MAX_RANK, soulPassivePower } from '../combat/skills.js';
+import { POTION_MAX, addFx, rankOf, rankForCount, SOUL_MAX_RANK, soulPassivePower } from '../combat/skills.js';
 import { bindForms, formInfo, formOf, formText } from '../combat/soulforms.js';
 import { PASSIVE, PASSIVE_SLOTS_AT, SOUL, SOULS } from '../combat/souls.js';
 import { WEAPON_LABEL, artLine, weaponType } from '../combat/weaponarts.js';
@@ -94,8 +94,9 @@ export function startWorld(equippedIds = []) {
     Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save
     player.xp = Math.min(player.xp, player.xpNext - 1);
     for (const s of SOULS) soulInv[s.id] = (d.soulInv && d.soulInv[s.id]) || 0;
+    world.prog.psouls=world.prog.psouls.map(id=>id&&rankOf(id)>0?id:null);
     bindTree(world.prog);
-    game.equip = (d.equip || [null, null]).map(id => (id && SOUL[id] ? SOUL[id] : id && id.startsWith('c_') && NODE[id.slice(2)] && world.prog.tree[id.slice(2)] ? skillEntry(id.slice(2)) : null));
+    game.equip = (d.equip || [null, null]).map(id => (id && SOUL[id] && rankOf(id)>0 ? SOUL[id] : id && id.startsWith('c_') && NODE[id.slice(2)] && world.prog.tree[id.slice(2)] ? skillEntry(id.slice(2)) : null));
     if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
   } else world.prog = newProgress(equippedIds);
   bindTree(world.prog); resetClassFx(); bindMastery(world.prog); bindSoulProgress(world.prog,save); resetMasteryFx(); bindForms(world.prog);
@@ -720,7 +721,7 @@ export function weaponSoulInfo(uid=world.prog.eq.weapon) {
   return {
     uid: inst ? uid : null, name: inst ? itemName(inst) : null, type, shape: type ? SHAPE_TXT[type] : '',
     form: f ? FORM_PAYLOAD[f] : '', cur: inst && inst.soul ? inst.soul : null, cost: c, souls: player.souls, dust: p.dust,
-    options: SOULS.map(s => ({ id: s.id, icon: s.icon, name: s.name.replace(/^the /i, ''), col: WSOUL_COL[s.id] || s.col, n: soulInv[s.id] || 0, rank: soulInv[s.id] ? rankOf(s.id) : 0,
+    options: SOULS.map(s => ({ id: s.id, icon: s.icon, name: s.name.replace(/^the /i, ''), col: WSOUL_COL[s.id] || s.col, n: soulInv[s.id] || 0, rank: rankOf(s.id), afterCount: Math.max(0,(soulInv[s.id]||0)-c.souls), afterRank:rankForCount(Math.max(0,(soulInv[s.id]||0)-c.souls)),
       does: PAYLOAD_TXT[s.id], from: dropSources(s.id), creature:s.from||null, parents:s.parents||null, ready:weaponSoulReady(type,s.id) })),
   };
 }
@@ -729,11 +730,16 @@ export function infuseWeapon(uid, soul) {
   if (!SOUL[soul] || !soulInv[soul]) return 'Collect that soul first';
   if(!weaponSoulReady(baseItem('weapon',inst.base)?.type,soul))return 'This soul is not compatible with the weapon';
   if (inst.soul === soul) return 'Already holds that soul';
-  if (player.souls < c.souls) return `Needs ${c.souls} souls`;
+  if ((soulInv[soul]||0) < c.souls) return `Needs ${c.souls} ${SOUL[soul].name} creature souls`;
   if (world.prog.dust < c.dust) return `Needs ${c.dust} soul dust`;
-  player.souls -= c.souls; world.prog.dust -= c.dust; updateSouls(); inst.soul = soul;
+  // Pay from the selected creature's collection, not general soul currency.
+  soulInv[soul] -= c.souls; world.prog.dust -= c.dust; inst.soul = soul;
+  if(rankOf(soul)===0){
+    game.equip=game.equip.map(sk=>sk?.id===soul?null:sk);
+    world.prog.psouls=world.prog.psouls.map(id=>id===soul?null:id);
+  }
   notif(`✦ ${SOUL[soul].icon} ${itemName(inst)} now holds a ${SOUL[soul].name} soul`); flash(WSOUL_COL[soul], .3);
-  if (world.prog.eq.weapon === uid) refreshStats(); save(); return '';
+  refreshStats(); updateSoulPanel(); updateSkillBar(); save(); return '';
 }
 // load special ammunition into a firearm (bows / crossbows included)
 export function loadAmmo(uid, kind) {
