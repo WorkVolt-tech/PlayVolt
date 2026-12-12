@@ -126,10 +126,8 @@ function AccountGate(){
  return <main className="sh-auth">
   <div className="sh-auth-scene" aria-hidden="true"><div className="sh-auth-moon"/><div className="sh-auth-keep"><i/><i/><i/><i/><i/></div><div className="sh-auth-mist"/></div>
   <section className="sh-auth-card" aria-labelledby="sh-auth-title">
-   <div className="sh-auth-mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M32 3 56 16v27L32 61 8 43V16Z" stroke="currentColor" strokeWidth="1.2"/><path d="M32 9v38M23 37h18M29 47h6l-3 9Z" stroke="currentColor" strokeWidth="2"/><path d="M32 9 26 20l6 17 6-17Z" fill="currentColor"/><path d="M16 19c0 11 5 18 11 20M48 19c0 11-5 18-11 20" stroke="currentColor" opacity=".55"/></svg></div>
+   <img className="sh-auth-logo" src={import.meta.env.BASE_URL+'soul-harvest-logo.webp'} alt="Soul Harvest — The Crimson Keep" id="sh-auth-title"/>
    <p className="sh-auth-kicker">A PLAYVOLT ADVENTURE</p>
-   <h1 id="sh-auth-title">Soul Harvest</h1>
-   <p className="sh-auth-subtitle">The Crimson Keep</p>
    <div className="sh-auth-rule" aria-hidden="true"><span>◆</span></div>
    <h2>{session?'Welcome back':'Enter the realm'}</h2>
    <p className="sh-auth-copy">Sign in with your PlayVolt account to continue your journey across devices.</p>
@@ -142,9 +140,17 @@ function AccountGate(){
    <div className="sh-auth-or"><span>OR</span></div>
    <button className="sh-auth-guest" disabled={busy} onClick={()=>setMode('guest')}>Play as guest</button>
    <p className="sh-auth-note">Guest progress stays on this device.</p>
+   <InstallGame/>
    <p className="sh-auth-footer">ONE ACCOUNT <span>◆</span> THE PLAYVOLT UNIVERSE</p>
   </section>
  </main>;
 }
 
+function InstallGame(){
+ const [prompt,setPrompt]=useState(null),[help,setHelp]=useState(false),[installed,setInstalled]=useState(()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true);
+ useEffect(()=>{const onPrompt=e=>{e.preventDefault();setPrompt(e);};const onInstalled=()=>{setInstalled(true);setPrompt(null);};window.addEventListener('beforeinstallprompt',onPrompt);window.addEventListener('appinstalled',onInstalled);return()=>{window.removeEventListener('beforeinstallprompt',onPrompt);window.removeEventListener('appinstalled',onInstalled);};},[]);
+ if(installed)return null;
+ return <div className="sh-install"><button type="button" onClick={async()=>{if(prompt){await prompt.prompt();const result=await prompt.userChoice;if(result.outcome==='accepted')setInstalled(true);setPrompt(null);}else setHelp(v=>!v);}}>Install Soul Harvest</button>{help&&<p>iPhone/iPad: open in Safari, tap Share, then Add to Home Screen. Android: open the browser menu and choose Install app or Add to Home screen. Open the new icon to play without browser tabs.</p>}</div>;
+}
 createRoot(document.getElementById('root')).render(<AccountGate />);
+if('serviceWorker' in navigator&&!LAB){window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('./sw.js',document.baseURI)).catch(e=>console.warn('App installation unavailable',e)));}
