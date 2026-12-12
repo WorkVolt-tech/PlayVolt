@@ -307,7 +307,11 @@ export function legs(ctx, e, col, len = 15, hip = 13) {   // two-segment walking
   const moving = Math.abs(e.vx) > .25 && e.onGround, ph = e.animT * .22;
   const s1 = moving ? Math.sin(ph) * 6 : -4, s2 = moving ? -Math.sin(ph) * 6 : 4;
   ctx.strokeStyle = col;
+  // Align soles to the collision body's bottom, including the variant's lean.
+  const floor = e.h / (2 * e.size), lean = e.type.bodyLean || 0;
   for (const [fx, lift] of [[s2, moving ? Math.max(0, -Math.cos(ph)) * 3 : 0], [s1, moving ? Math.max(0, Math.cos(ph)) * 3 : 0]]) {
-    ctx.beginPath(); ctx.moveTo(0, hip); ctx.lineTo(fx * .5 + 2, hip + len * .5 - lift * .4); ctx.lineTo(fx, hip + len - lift); ctx.stroke();
+    const foot = floor - (fx * Math.sin(lean) + ctx.lineWidth / 2) / Math.cos(lean) - lift;
+    const knee = hip + (foot - hip) * .5 + (len - (floor - hip)) * .12;
+    ctx.beginPath(); ctx.moveTo(0, hip); ctx.lineTo(fx * .5 + 2, knee); ctx.lineTo(fx, foot); ctx.stroke();
   }
 }

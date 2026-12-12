@@ -228,10 +228,21 @@ export function applyBodies(ET) {
   for (const [id, b] of Object.entries(BODIES)) {
     const t = ET[id]; if (!t) continue;
     const base = t.draw;
+    // Grounded variants scale and lean about their soles, not their centres.
+    if (!t.flying) t.bodyLean = b.lean || 0;
     t.draw = (ctx, e) => {
       ctx.save();
-      if (b.scale) ctx.scale(b.scale, b.scale);
-      if (b.lean) ctx.rotate(b.lean);
+      if (!t.flying) {
+        const floor = e.h / (2 * e.size);
+        ctx.beginPath(); ctx.rect(-1000, -1000, 2000, 1000 + floor); ctx.clip();
+        ctx.translate(0, floor);
+        if (b.scale) ctx.scale(b.scale, b.scale);
+        if (b.lean) ctx.rotate(b.lean);
+        ctx.translate(0, -floor);
+      } else {
+        if (b.scale) ctx.scale(b.scale, b.scale);
+        if (b.lean) ctx.rotate(b.lean);
+      }
       if (b.under) { ctx.save(); b.under(ctx, e); ctx.restore(); }
       base(ctx, e);
       ctx.save(); b.over(ctx, e); ctx.restore();

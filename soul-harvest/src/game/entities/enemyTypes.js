@@ -15,7 +15,7 @@ const pc = (e, k, d) => (e.type.pal && e.type.pal[k]) || d;
 export const ET = {
   // Sword skeleton: walks up, raises its blade and slashes; sometimes lunges. Follows you up onto platforms.
   skeleton: {
-    hp: 65, speed: 1.3, xp: 8, w: 20, h: 36, soul: SOULS[1], rest: 900,
+    hp: 65, speed: 1.3, xp: 8, w: 20, h: 62, soul: SOULS[1], rest: 900,
     blade: { px: 0, py: -12, arm: 11, len: 24, rest: .9, raise: -2.3, follow: 1.35 },   // matches draw()
     attacks: {
       slash: { swing: true, windup: 420, active: 140, recover: 480, dmg: 11, box: e => e.strikeBox(44, 34, -6), onStart: e => { e.vx = e.dir * 3; } },
@@ -107,7 +107,7 @@ export const ET = {
   // Blood Knight: armored (keeps attacking when hit, shield blocks 40% from the front while advancing).
   // Big overhead cleave up close; from range it lowers its head and charges.
   blood_knight: {
-    hp: 130, speed: .9, xp: 18, w: 26, h: 40, soul: SOULS[3], armor: true, frontGuard: true, rest: 1100,
+    hp: 130, speed: .9, xp: 18, w: 26, h: 56, soul: SOULS[3], armor: true, frontGuard: true, rest: 1100,
     blade: { px: 6, py: -12, arm: 10, len: 34, rest: 1.2, raise: -2.5, follow: 1.5 },
     attacks: {
       cleave: { swing: true, heavy: true, windup: 700, active: 170, recover: 700, dmg: 22, box: e => e.strikeBox(64, 44, -8), onStart: e => { e.vx = e.dir * 2.5; },
@@ -142,12 +142,12 @@ export const ET = {
   // Necromancer: keeps its distance and backs away, casts dark orbs that home in slowly (slash them or duck),
   // and every third cast raises a skeleton from the floor.
   necromancer: {
-    hp: 85, speed: .9, xp: 14, w: 22, h: 38, soul: SOULS[7], soul2: SOULS[8], rest: 1300, ranged: true,
+    hp: 85, speed: .9, xp: 14, w: 22, h: 54, soul: SOULS[7], soul2: SOULS[8], rest: 1300, ranged: true,
     attacks: {
       orb: { windup: 650, active: 60, recover: 500, dmg: 0, track: true,
              onStart: e => { const { dx, dy } = e.toPlayer(); const a = Math.atan2(dy - 12, dx); shoot(e, a, 3.4, { dmg: 13, homing: .035, col: pc(e, 'orb', '#bb55ff'), r: 7, elem: e.type.elem }); e.casts++; } },
       summon: { windup: 900, active: 60, recover: 700, dmg: 0, heavy: true,
-                onStart: e => { e.casts++; for (const s of [-1, 1]) { const m = new Enemy({ ...(e.type.minion ? ET[e.type.minion] : ET.skeleton), hp: 32 }, e.wx + s * 34, e.y + e.h / 2 - 20, { minion: true }); m.alertT = 30; m.cool = 900; game.enemies.push(m); } addPart(e.wx, e.y + 18, '#9933cc', 16, 4); } },
+                onStart: e => { e.casts++; for (const s of [-1, 1]) { const mt = e.type.minion ? ET[e.type.minion] : ET.skeleton; const m = new Enemy({ ...mt, hp: 32 }, e.wx + s * 34, e.y + e.h / 2 - mt.h / 2, { minion: true }); m.alertT = 30; m.cool = 900; game.enemies.push(m); } addPart(e.wx, e.y + 18, '#9933cc', 16, 4); } },
     },
     ai(e) {
       const { dx, dist } = e.toPlayer(); e.face();
