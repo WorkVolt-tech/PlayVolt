@@ -38,6 +38,16 @@ export function playerBox() {
 }
 export function boxHitsPlayer(b) { const p = playerBox(); return rectsOverlap(b.x, b.y, b.w, b.h, p.x, p.y, p.w, p.h); }
 
+export const ELITE_MUTATIONS=[
+ {id:'berserker',label:'Berserker',color:'#ff6542'},
+ {id:'vampiric',label:'Vampiric',color:'#e74383'},
+ {id:'elemental',label:'Elemental',color:'#69bfff'},
+ {id:'armored',label:'Armored',color:'#e4c77a'},
+ {id:'summoner',label:'Summoner',color:'#8ee482'},
+ {id:'phantom',label:'Phantom',color:'#b69cff'}
+];
+export function eliteMutationAt(x,y,lv){return ELITE_MUTATIONS[Math.abs(Math.floor(x*13+y*7+lv*17))%ELITE_MUTATIONS.length];}
+export function comboLimit(phase,elite=false){return elite?2:phase===3?4:phase===2?3:2;}
 export class Enemy {
   constructor(type, wx, y, opts = {}) {
     this.type = type; this.wx = wx; this.y = y;
@@ -47,7 +57,11 @@ export class Enemy {
     const lv = opts.lvl || (opts.minion&&S.mode!=='survival'?S.regionLevel:5) || 5, mul = .55 + .09 * lv;
     const balance=S.mode==='survival'?{enemyHp:1,bossHp:1}:encounterBalance(lv,player.level);
     const toughness=(type.isBoss||opts.boss)?balance.bossHp:balance.enemyHp;
-    this.elite = !!opts.elite; this.name = opts.name || null; this.dmgMul = this.elite ? 1.35 : 1; this.xpMul = mul * (this.elite ? 4 : 1);
+    this.elite = !!opts.elite;
+    this.mutation=this.elite?eliteMutationAt(wx,y,lv):null;
+    if(this.mutation?.id==='elemental')this.type={...type,elem:type.elem||['fire','frost','lightning'][Math.abs(Math.floor(wx/37))%3]};
+    this.comboCount=0;this.comboGoal=1;this.comboRest=0;this.adaptCD=0;this.breakCount=0;
+    this.name = opts.name || null; this.dmgMul = this.elite ? 1.35 : 1; this.xpMul = mul * (this.elite ? 4 : 1);
     const hp = Math.max(1,Math.round((opts.hp || type.hp * mul) * (this.elite ? 3.2 : 1)*toughness));
     this.hp = hp; this.maxHp = hp;
     const sz = opts.size || (this.elite ? 1.2 : 1);
@@ -60,8 +74,44 @@ export class Enemy {
     this.orbit = Math.random() * Math.PI * 2;
   }
   get phase2() { return this.isBoss && this.hp < this.maxHp * .5; }
+  get phase3() { return this.isBoss && this.hp <= this.maxHp * .25; }
+  get combatPhase(){return this.phase3?3:this.phase2?2:1;}
+  get mutationId(){return this.mutation?.id;}
+  react(dt){
+    if(this.adaptCD>0)this.adaptCD-=dt;
+    if(this.comboRest>0)this.comboRest-=dt;
+    if(this.breakDecay>0){this.breakDecay-=dt;if(this.breakDecay<=0)this.breakCount=0;}
+    if(this.phase3&&!this.phase3Shown){this.phase3Shown=true;notif('☩ Desperation phase — '+(this.name||this.type.label||'Boss'));this.cool=Math.min(this.cool,450);}
+    if(this.mutationId==='summoner'&&this.summonCD>0)this.summonCD-=dt;
+  }
+  adaptiveAttack(){
+    if(!(this.isBoss||this.elite)||this.hidden||this.cool>0||this.adaptCD>0||this.comboRest>0)return false;
+    const {dist,dy}=this.toPlayer();if(dist>410||Math.abs(dy)>130)return false;
+    const healed=(player.potionSerial||0)!==(this.seenPotion||0);
+    this.seenPotion=player.potionSerial||0;
+    // Only react to a recent, actual potion use. No input-reading or instantaneous damage.
+    const punish=healed&&player.clock-(player.lastHealthPotion??-1e9)<900&&dist<330;
+    const ranged=dist>185&&(player.atk||this.rangePressure>1300);
+    const guard=player.guarding&&dist<105&&this.guardPressure>850;
+    const summoner=this.mutationId==='summoner'&&!(this.summonCD>0)&&game.enemies.filter(m=>m.mutationOwner===this&&!m.dead).length<2;
+    if(!punish&&!ranged&&!guard&&!summoner)return false;
+    this.adaptCD=this.isBoss?5200:7000;
+    if(summoner){
+      this.summonCD=12000;
+      this.begin({name:'Call reinforcements',windup:900,active:120,recover:1100,dmg:0,noCombo:true,onStart:e=>{
+        const x=Math.max(40,Math.min(WORLD_W-40,e.wx-e.dir*65));
+        const m=new Enemy({...e.type,hp:Math.max(20,e.type.hp*.45)},x,e.y+e.h/2-(e.type.h||36)/2-2,{minion:true,lvl:S.regionLevel});
+        m.mutationOwner=e;m.rise=0;m.alertT=30;game.enemies.push(m);
+      }});return true;
+    }
+    this.begin({name:punish?'Healing pursuit':guard?'Guard pressure':'Range pressure',heavy:true,windup:guard?900:650,active:120,recover:950,dmg:0,noCombo:true,track:true,onStart:e=>{
+      const a=Math.atan2(player.y-e.y,player.x-e.wx);
+      for(let i=-1;i<=1;i++)shoot(e,a+i*.22,guard?4:5.5,{dmg:guard?14:12,r:5,col:'#ffb36a',life:120});
+    }});return true;
+  }
   hit(d) {
     if (this.dead || this.hidden) return;                          // submerged / blinked out: can't be hit
+    if (this.mutationId==='armored' && this.state!=='recover' && this.broken<=0) d=Math.max(1,Math.round(d*.78));
     if (this.frozen > 0) d = Math.floor(d * 1.4);
     if (this.hexT > Date.now()) d = Math.round(d * 1.25);            // Bog Hex
     if (this.broken > 0) d = Math.floor(d * 1.5);
@@ -107,8 +157,19 @@ export class Enemy {
     this.vy += (this.homeY + Math.sin(this.animT * .03) * 14 - this.y) * .01;
   }
   begin(atk) {
-    const slow = this.phase2 ? .75 : 1;
-    this.atk = { ...atk, windup: atk.windup * slow };
+    const slow = this.phase3?.82:this.phase2?.9:1;
+    if(!this.chaining){
+      this.comboCount=1;this.comboGoal=1;
+      if((this.isBoss||this.mutationId==='berserker')&&!atk.noCombo&&this.comboRest<=0&&atk.box&&!atk.untilLand){
+        this.comboGoal=comboLimit(this.combatPhase,!this.isBoss);
+      }
+    }
+    const tempo=this.mutationId==='berserker'?.88:1;
+    this.atk = { ...atk, windup: Math.max(320,atk.windup * slow * tempo), recover:Math.max(180,atk.recover), original:atk };
+    if(this.mutationId==='phantom'&&!this.chaining&&this.onGround&&this.toPlayer().dist>100&&this.toPlayer().dist<240){
+      // A short, visible advance rather than an invulnerable teleport.
+      this.vx=this.dir*5;
+    }
     this.state = 'windup'; this.stateT = 0; this.hitDone = false; this.bladePrev = null; this.face();
     if (atk.onWindup) atk.onWindup(this);
   }
@@ -129,6 +190,7 @@ export class Enemy {
       }
     }else this.hiddenT=0;
     this.animT++;
+    this.react(dt);
     if (this.hitFlash > 0) this.hitFlash -= dt;
     if (this.ring && (this.ring.life -= dt) <= 0) this.ring = null;
     if (this.rise > 0) { this.rise -= dt; return; }                      // summoned minions climb out of the ground
@@ -143,16 +205,18 @@ export class Enemy {
       if (!t.armor && this.state !== 'chase') { this.state = 'chase'; this.atk = null; this.cool = Math.max(this.cool, 350); }
     }
     const { dist, dy } = this.toPlayer();
+    this.rangePressure=dist>185&&dist<420?Math.min(2400,(this.rangePressure||0)+dt):0;
+    this.guardPressure=player.guarding&&dist<105?Math.min(1800,(this.guardPressure||0)+dt):0;
     if (dist < 520 && Math.abs(dy) < 230) this.alertT = Math.min(this.alertT + 1, 30);     // same floor-ish: notices you
     const awake = this.alertT >= 30 && !player.dead;
     if (this.clashCD > 0) this.clashCD -= dt;
-    if (this.broken > 0) { this.broken -= dt; this.state = 'chase'; this.atk = null; this.vx *= .8; if (t.flying) this.vy = Math.min(this.vy + .3, 2); }
+    if (this.broken > 0) { this.comboCount=0;this.comboGoal=1;this.broken -= dt; this.state = 'chase'; this.atk = null; this.vx *= .8; if (t.flying) this.vy = Math.min(this.vy + .3, 2); }
     else if (this.stun <= 0 || t.armor) {
       if (this.state === 'chase') {
         // Walkers only fight you on their own level. If you're above or below them they patrol their platform
         // instead of camping the edge over your head (casters and bosses still engage from anywhere).
         const sameLevel = Math.abs((player.y + player.h / 2) - (this.y + this.h / 2)) < 34;
-        if (awake && (t.flying || t.ranged || this.isBoss || sameLevel)) t.ai(this, dt);
+        if (awake && (t.flying || t.ranged || this.isBoss || sameLevel)) {if(!this.adaptiveAttack())t.ai(this, dt);}
         else if (!t.flying && this.onGround) this.patrol();
         else if (t.flying && !awake) this.idleDrift();
         else this.vx *= .8;
@@ -208,14 +272,25 @@ export class Enemy {
         else { const b = a.box(this); hit = b && boxHitsPlayer(b); }
         if (hit) {
           if (a.swing && swingsMeet(this)) { startClash(this); return; }
-          this.hitDone = true; const h0 = player.hp; player.takeDmg(Math.round(a.dmg * this.dmgMul), this.wx); if (player.hp < h0 && this.type.elem) player.afflict(this.type.elem);
+          this.hitDone = true; const h0 = player.hp; player.takeDmg(Math.round(a.dmg * this.dmgMul), this.wx); if (player.hp < h0 && this.type.elem) player.afflict(this.type.elem); if(player.hp<h0&&this.mutationId==='vampiric')this.hp=Math.min(this.maxHp,this.hp+Math.max(1,Math.round((h0-player.hp)*.6)));
         }
       }
       if (this.stateT >= a.active && !a.untilLand) { this.state = 'recover'; this.stateT = 0; if (a.onEnd) a.onEnd(this); }
     } else {
       this.vx *= .8; if (this.type.flying) this.vy *= .85;
       if (a.recoverMove) a.recoverMove(this, this.prog);
-      if (this.stateT >= a.recover) { this.state = 'chase'; this.atk = null; this.cool = (this.type.rest || 700) * (this.phase2 ? .6 : 1) * (.7 + Math.random() * .6); }
+      const {dist,dy}=this.toPlayer();
+      if(this.comboCount<this.comboGoal&&this.stateT>=Math.min(a.recover,350)&&dist<120&&Math.abs(dy)<90&&!this.hidden&&!a.noCombo&&!a.untilLand){
+        const pool=(this.type.comboPool?.(this)||Object.values(this.type.attacks||{})).filter(x=>x.box&&!x.untilLand&&!x.noCombo&&x!==a.original&&x.active<=500&&x.windup>=250&&x.recover>=250&&!x.onLand);
+        const next=pool[(this.comboCount-1)%Math.max(1,pool.length)]||a.original;
+        this.comboCount++;this.chaining=true;this.begin(next);this.chaining=false;return;
+      }
+      if (this.stateT >= a.recover) {
+        const chained=this.comboCount>1;
+        this.state='chase';this.atk=null;this.comboCount=0;this.comboGoal=1;
+        this.cool=chained?Math.max(1000,this.type.rest||700):(this.type.rest||700)*(this.phase3?.75:this.phase2?.85:1)*(.85+Math.random()*.3);
+        if(chained)this.comboRest=this.cool;
+      }
     }
   }
   // sample this step's blade sweep (sword-wielders only) — used for hits on the knight and for blade locks
@@ -239,9 +314,9 @@ export class Enemy {
     let dy = 0; if (this.rise > 0) { dy = this.rise / 450 * this.h; ctx.beginPath(); ctx.rect(sx - 40, this.y - 80, 80, this.y + this.h / 2 - (this.y - 80)); ctx.clip(); }
     if (this.bossDef && this.bossDef.aura && !this.dead) glow(sx, this.y, this.bossDef.aura, this.h * .95, .38 + Math.sin(this.animT * .06) * .12);   // a boss's own light
     if (this.elite && !this.dead) {                                       // elite: golden aura and name
-      glow(sx, this.y + this.h * .1, '#ffaa22', this.h * .7, .35 + Math.sin(this.animT * .08) * .1);
-      ctx.save(); ctx.font = 'bold 9px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffcc55';
-      ctx.fillText('★ Elite ' + (this.name || this.type.label || ''), sx, this.y - this.h / 2 - 14); ctx.restore();
+      glow(sx, this.y + this.h * .1, this.mutation?.color||'#ffaa22', this.h * .7, .35 + Math.sin(this.animT * .08) * .1);
+      ctx.save(); ctx.font = 'bold 9px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = this.mutation?.color||'#ffcc55';
+      ctx.fillText('★ '+(this.mutation?.label||'Elite')+' ' + (this.name || this.type.label || ''), sx, this.y - this.h / 2 - 14); ctx.restore();
     }
     ctx.translate(sx + shakeX + (this.hitFlash > 0 ? (Math.random() - .5) * 4 : 0), this.y + bob + dy); ctx.scale(this.dir * this.size, this.size);
     this.type.draw(ctx, this);

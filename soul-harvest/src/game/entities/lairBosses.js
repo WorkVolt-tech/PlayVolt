@@ -113,7 +113,7 @@ function drawBoss(c,e,d){
 }
 export function createLairBoss(id){
  const d=LAIR_BOSSES.find(x=>x.id===id)||LAIR_BOSSES[0];
- return {hp:800,w:d.w,h:d.h,speed:id==='speed'?4.7:id==='beast'?.8:1.6,armor:true,isBoss:true,xp:100,rest:id==='speed'?380:650,hurtId:'lair_'+id,
+ return {hp:800,w:d.w,h:d.h,speed:id==='speed'?4.7:id==='beast'?.8:1.6,armor:true,isBoss:true,xp:100,rest:id==='speed'?380:650,hurtId:'lair_'+id,comboPool:e=>id==='morph'?moves.morph[e.form||0]:moves[id],
   ai(e){
    if(e.form===undefined)e.form=0;
    const {dist,dy}=e.toPlayer();e.face();

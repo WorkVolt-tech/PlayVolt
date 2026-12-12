@@ -87,7 +87,7 @@ export function endClash(result) {
     return;
   }
   if (result === 'win') {
-    e.broken = e.isBoss ? 1400 : 1800; e.vx = side * (e.isBoss ? 4 : 7); e.hitFlash = 200;
+    if(e.isBoss){e.breakCount=(e.breakCount||0)+1;e.breakDecay=10000;e.broken=Math.max(650,1400-(e.breakCount-1)*250);}else e.broken=1800; e.vx = side * (e.isBoss ? 4 : 7); e.hitFlash = 200;
     floatTxt(e.wx, e.y - e.h / 2 - 20, 'BROKEN!', '#ffdd55'); flash('#ffffff', .35);
     player.vx = -side * 2.5;
   } else {
