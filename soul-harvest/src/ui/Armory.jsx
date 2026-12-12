@@ -67,7 +67,8 @@ function Marble({ g, size = 14 }) {
 }
 // Your marbles; tap a plain one to infuse it with a soul you've collected (costs souls and soul dust).
 function MarbleBag({ inv, w, onDone }) {
-  const [open, setOpen] = useState(null), [msg, setMsg] = useState('');
+  const [open,setOpen]=useState(null),[msg,setMsg]=useState(''),[pick,setPick]=useState(null);
+  const chosen=inv.infusable.find(s=>s.id===pick);
   if (!inv.gems.length) return <p className="wp-help">No marbles yet — monsters drop them.</p>;
   const sel = open && inv.gems.find(g => g.t + g.tier === open && !g.soul);
   return (
@@ -75,7 +76,7 @@ function MarbleBag({ inv, w, onDone }) {
       <div className="marble-bag">
         {inv.gems.map(g => (
           <button key={g.t + g.tier + g.soul} className={'mb-chip' + (sel && !g.soul && g.t + g.tier === open ? ' on' : '')} style={{ color: g.col }} title={g.what}
-            onClick={() => { setMsg(''); setOpen(g.soul ? null : (open === g.t + g.tier ? null : g.t + g.tier)); }}>
+            onClick={() => { setMsg('');setPick(null); setOpen(g.soul ? null : (open === g.t + g.tier ? null : g.t + g.tier)); }}>
             <Marble g={g} size={12} />{g.name} ×{g.n}{!g.soul && <i> · infuse</i>}
           </button>
         ))}
@@ -91,13 +92,14 @@ function MarbleBag({ inv, w, onDone }) {
           {inv.infusable.length === 0 ? <span>Collect souls from monsters first.</span> : (
             <div className="chips">
               {inv.infusable.map(s => (
-                <button key={s.id} className="chip" style={{ borderColor: s.col }} onClick={() => { const why = w.infuseGem(sel.t, sel.tier, s.id); setMsg(why); if (!why) { setOpen(null); onDone(); } }}><SkillIcon id={s.id} fallback={s.icon}/> of {s.name}</button>
+                <button key={s.id} className={'chip'+(pick===s.id?' on':'')} style={{borderColor:s.col}} onClick={()=>{setPick(s.id);setMsg('');}}><SkillIcon id={s.id} fallback={s.icon}/> {s.skill} · {s.name}</button>
               ))}
             </div>
           )}
-          {msg && <span className="ct-msg">{msg}</span>}
+          {chosen&&<div className="ws-detail" style={{borderColor:chosen.col}}><b style={{color:chosen.col}}><SkillIcon id={chosen.id} fallback={chosen.icon}/> {chosen.skill} · {chosen.name}</b><span>{chosen.creature} · Rank {chosen.rank}</span><span>{chosen.effects[sel.tier]}</span><span className="ws-note">Keeps the marble's existing stat. {chosen.parents&&chosen.parents[0]!==chosen.parents[1]?'Combines both parent effects at 65% power (displayed chances are approximate).':''}</span><div className="forge-confirm"><button className="ws-go" disabled={inv.souls<sel.cost.souls||inv.dust<sel.cost.dust} onClick={()=>{const why=w.infuseGem(sel.t,sel.tier,chosen.id);setMsg(why||'Marble infused.');if(!why){setPick(null);setOpen(null);onDone();}}}>Confirm marble infusion</button><button className="chip" onClick={()=>setPick(null)}>Cancel</button></div></div>}
         </div>
       )}
+      {msg&&<span className="ct-msg" role="status">{msg}</span>}
     </div>
   );
 }
@@ -118,28 +120,21 @@ function ForgePanel({ w, it, onDone }) {
         {c.socket && <button onClick={() => go('socket')}>Add socket ({cost(c.socket)})</button>}
       </div>
       {ench && <div className="inv-actions">{c.lines.map(l => <button key={l.line} onClick={() => go('enchant', l.line)}>↻ {l.t}</button>)}</div>}
-      {it.slot === 'weapon' && <WeaponSoul w={w} it={it} onDone={onDone} setMsg={setMsg} />}
+      {it.slot === 'weapon' && <WeaponSoul key={it.uid} w={w} it={it} onDone={onDone} setMsg={setMsg} />}
       {it.family === 'firearm' && <AmmoPick w={w} it={it} onDone={onDone} setMsg={setMsg} />}
       {msg && <span className="ct-msg">{msg}</span>}
     </div>
   );
 }
 // Infuse the weapon with a soul: its finisher (or some of its shots) becomes that soul's attack.
-function WeaponSoul({ w, it, onDone, setMsg }) {
-  const [open, setOpen] = useState(false);
-  const souls = w.inventory().infusable;
-  return (
-    <>
-      <div className="inv-actions">
-        <button className={open ? 'on' : ''} onClick={() => setOpen(o => !o)}>{it.soul ? '✦ Change weapon soul…' : '✦ Infuse weapon with a soul…'} (40 souls · 20 dust)</button>
-      </div>
-      {open && (souls.length === 0 ? <span className="ct-msg">Collect souls from monsters first.</span> : (
-        <div className="inv-actions">
-          {souls.map(s => <button key={s.id} disabled={it.soul === s.id} style={{ borderColor: s.col }} onClick={() => { const why = w.infuseWeapon(it.uid, s.id); setMsg(why || ''); if (!why) { setOpen(false); onDone(); } }}><SkillIcon id={s.id} fallback={s.icon}/> {s.name.replace(/^the /, '')}</button>)}
-        </div>
-      ))}
-    </>
-  );
+function WeaponSoul({w,it,onDone,setMsg}){
+  const [open,setOpen]=useState(false);
+  const i=w.weaponSoulInfo(it.uid),cur=i.options.find(o=>o.id===i.cur);
+  return <div className="forge-soul">
+    <div className="ws-wsoul">{cur?<><b style={{color:cur.col}}><SkillIcon id={cur.id} fallback={cur.icon}/> {cur.name}</b> — {cur.does}.</>:<>No soul infused.</>}</div>
+    <button className="ws-go" onClick={()=>setOpen(o=>!o)}>{open?'Hide weapon souls':cur?'Change weapon soul…':'Choose weapon soul…'}</button>
+    {open&&<WeaponSoulChooser key={it.uid} w={w} i={i} onDone={()=>{onDone();setMsg('Weapon soul infused.');}}/>}
+  </div>;
 }
 
 // Firearms: choose what the (unlimited) ammunition is.
@@ -661,44 +656,41 @@ function StatsTab({ host }) {
 }
 
 // Weapon Soul: pick which soul lives in your equipped weapon — it gives the weapon its personality.
-function WeaponSoulTab({ w, onGear }) {
-  const [, setN] = useState(0), [msg, setMsg] = useState(''), [pick, setPick] = useState(null);
-  const i = w.weaponSoulInfo(), cur = i.options.find(o => o.id === i.cur), sel = i.options.find(o => o.id === (pick || i.cur));
-  if (!i.uid) return (<div className="ws-tab"><p className="wp-help">Equip a weapon from your inventory first — souls live in weapons you own.</p><button className="ws-go" onClick={onGear}>Open Equipment</button></div>);
-  const short = i.souls < i.cost.souls ? `Needs ${i.cost.souls} souls (you have ${i.souls})` : i.dust < i.cost.dust ? `Needs ${i.cost.dust} soul dust (you have ${i.dust}) — salvage spare gear for dust` : '';
-  const owned = i.options.filter(o => o.n > 0), locked = i.options.filter(o => !o.n);
-  const infuse = id => { const why = w.infuseWeapon(i.uid, id); setMsg(why || 'The soul settles into your weapon.'); if (!why) setPick(null); setN(n => n + 1); };
-  return (
-    <div className="ws-tab">
-      <div className="ws-weapon" style={cur ? { borderColor: cur.col } : undefined}>
-        <div className="ws-wname">{i.name}</div>
-        <div className="ws-wsoul">{cur ? <><b style={{ color: cur.col }}><SkillIcon id={cur.id} fallback={cur.icon}/> {cur.name} soul</b> — {i.shape}, which {cur.does}.</> : <>No soul yet. {i.shape} once it holds one.</>}</div>
-        {Boolean(i.form) && <div className="ws-form">{i.form}</div>}
-      </div>
-      <h3>Your souls <span className="ws-cost">Infusing costs {i.cost.souls} souls · {i.cost.dust} soul dust (you have {i.souls} · {i.dust})</span></h3>
-      {owned.length === 0 && <p className="wp-help">Defeat monsters to collect their souls — each kind drops its own.</p>}
-      <div className="ws-grid">
-        {owned.map(o => (
-          <button key={o.id} className={'ws-soul' + (o.id === i.cur ? ' cur' : '') + (sel && sel.id === o.id ? ' sel' : '')} style={{ borderColor: o.col }} onClick={() => setPick(o.id)}>
-            <span className="ws-ic"><SkillIcon id={o.id} fallback={o.icon}/></span><span className="ws-nm" style={{ color: o.col }}>{o.name}</span><span className="ws-n">×{o.n} · R{o.rank}</span>
-          </button>
-        ))}
-      </div>
-      {sel && (
-        <div className="ws-detail" style={{ borderColor: sel.col }}>
-          <b style={{ color: sel.col }}><SkillIcon id={sel.id} fallback={sel.icon}/> {sel.name} soul in your {i.name}:</b> {i.shape}, which {sel.does}. Grows stronger with the soul's rank (R{sel.rank}).
-          {sel.id === i.cur ? <div className="ws-note">This soul is already in your weapon.</div>
-            : <button className="ws-go" disabled={Boolean(short)} title={short} onClick={() => infuse(sel.id)}>✦ Infuse {sel.name}{short ? ` — ${short}` : ''}</button>}
-        </div>
-      )}
-      {msg && <p className="ct-msg">{msg}</p>}
-      {locked.length > 0 && (
-        <details className="ws-locked"><summary>Souls you haven't found ({locked.length})</summary>
-          {locked.map(o => <div key={o.id} className="ws-lk"><span><SkillIcon id={o.id} fallback={o.icon}/> <b>{o.name}</b> — {o.does}.</span><i>Dropped by: {o.from}</i></div>)}
-        </details>
-      )}
-    </div>
-  );
+// Shared picker for the selected inventory weapon and the equipped weapon.
+function WeaponSoulChooser({w,i,onDone}){
+  const [pick,setPick]=useState(null),[msg,setMsg]=useState(''),[query,setQuery]=useState('');
+  const sel=i.options.find(o=>o.id===pick),owned=i.options.filter(o=>o.n>0&&o.ready),locked=i.options.filter(o=>!o.n&&o.ready);
+  const matches=o=>[o.name,o.creature,o.from,o.does].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+  const short=i.souls<i.cost.souls?'Not enough souls':i.dust<i.cost.dust?'Not enough soul dust':'';
+  const confirm=()=>{if(!sel||!sel.ready||!sel.n||sel.id===i.cur||short)return;const why=w.infuseWeapon(i.uid,sel.id);setMsg(why||'Weapon soul infused.');if(!why){setPick(null);onDone();}};
+  return <div className="ws-tab">
+    <div className="ws-weapon"><div className="ws-wname">{i.name}</div><div className="ws-wsoul">{i.shape}.</div>{i.form&&<div className="ws-form">{i.form}</div>}</div>
+    <div className="ws-cost">Cost: {i.cost.souls} souls · {i.cost.dust} dust. You have {i.souls} souls · {i.dust} dust.</div>
+    <label className="forge-search">Find a soul <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Skill, creature or effect"/></label>
+    <div className="forge-soul-count">Collected · {owned.length}/{i.options.filter(o=>o.ready).length} compatible souls</div>
+    {owned.length===0&&<p className="wp-help">Defeat monsters to collect their souls.</p>}
+    <div className="ws-grid forge-soul-grid">{owned.filter(matches).map(o=><button key={o.id} className={'ws-soul'+(o.id===i.cur?' cur':'')+(o.id===pick?' sel':'')} style={{borderColor:o.col}} onClick={()=>{setPick(o.id);setMsg('');}}>
+      <span className="ws-ic"><SkillIcon id={o.id} fallback={o.icon}/></span><span className="ws-nm" style={{color:o.col}}>{o.name}</span><span className="ws-n">{o.creature||o.from}</span><span className="ws-n">×{o.n} · R{o.rank}</span>
+    </button>)}</div>
+    {sel&&<div className="ws-detail" style={{borderColor:sel.col}}>
+      <b style={{color:sel.col}}><SkillIcon id={sel.id} fallback={sel.icon}/> {sel.name}</b>
+      <span>{i.shape}, which {sel.does}.</span>
+      {sel.parents&&<span className="ws-note">{sel.parents[0]===sel.parents[1]?'Inherited parent effect at full power':'Hybrid parent effects at 60% damage each; secondary effects follow their parent rules.'}</span>}
+      <span className="ws-note">Rank {sel.rank} · {sel.creature||sel.from}</span>
+      {sel.id===i.cur?<span className="ws-note">Already infused in this weapon.</span>:<>
+        {i.cur&&<span className="ws-note">This replaces the current soul. The previous infusion cost is not refunded.</span>}
+        <div className="forge-confirm"><button className="ws-go" disabled={!!short||!sel.n} onClick={confirm}>Confirm infusion · {i.cost.souls} souls / {i.cost.dust} dust</button><button className="chip" onClick={()=>setPick(null)}>Cancel</button></div>
+        {short&&<span className="ws-note">{short}</span>}
+      </>}
+    </div>}
+    {msg&&<p className="ct-msg" role="status">{msg}</p>}
+    {locked.length>0&&<details className="ws-locked"><summary>Undiscovered compatible souls ({locked.length})</summary>{locked.filter(matches).map(o=><div key={o.id} className="ws-lk"><span><SkillIcon id={o.id} fallback={o.icon}/> <b style={{color:o.col}}>{o.name}</b> — {o.does}.</span><i>Dropped by: {o.from}</i></div>)}</details>}
+  </div>;
+}
+function WeaponSoulTab({w,onGear}){
+  const [,refresh]=useState(0),i=w.weaponSoulInfo(),cur=i.options.find(o=>o.id===i.cur);
+  if(!i.uid)return <div className="ws-tab"><p className="wp-help">Equip a weapon first.</p><button className="ws-go" onClick={onGear}>Open Equipment</button></div>;
+  return <div className="ws-tab"><div className="ws-wsoul">{cur?<><b style={{color:cur.col}}><SkillIcon id={cur.id} fallback={cur.icon}/> {cur.name}</b> currently infused — {cur.does}.</>:<>No soul currently infused.</>}</div><WeaponSoulChooser key={i.uid} w={w} i={i} onDone={()=>refresh(x=>x+1)}/></div>;
 }
 export default function Armory({ loadout, onChange, binds, onBinds, host, onClose, startTab }) {
   const [tab, setTab] = useState(startTab || 'gear');

@@ -200,7 +200,7 @@ function strike(s, e, scale = 1) {
   if (s.burst) { addPart(e.wx, e.y, '#ffcc88', 10, 4); for (const o of game.enemies) if (o !== e && !o.dead && Math.hypot(o.wx - e.wx, o.y - e.y) < 55) { const v = Math.round(dmg * .5); o.hit(v); floatTxt(o.wx, o.y - 30, '-' + v, '#ffcc88'); } }
   if (s.chain) { const o = game.enemies.filter(x => x !== e && !x.dead && !x.hidden && Math.hypot(x.wx - e.wx, x.y - e.y) < 150).sort((a, b) => Math.hypot(a.wx - e.wx, a.y - e.y) - Math.hypot(b.wx - e.wx, b.y - e.y))[0];
     if (o) { const v = Math.round(dmg * .6); o.hit(v); floatTxt(o.wx, o.y - 30, '-' + v, '#ffb060'); for (let i = 0; i <= 5; i++) addPart(e.wx + (o.wx - e.wx) * i / 5, e.y + (o.y - e.y) * i / 5, '#ffb060', 1, 1); } }
-  if (s.soul && !s.soul.big) shotPayload(s, e);
+  if (s.soul && !s.soul.big && !s.aoe) shotPayload(s,e); // explosive shots release their soul once in orbBurst
   knock(e, Math.sign(e.wx - s.x) || s.dir, s.kb*(s.wandElement==='wind'?1.6:1));
   addPart(e.wx, e.y, s.col, 5, 5);
 }
@@ -245,7 +245,7 @@ export function updateWeaponShots(dt, enemies) {
     s.trail.push([s.x, s.y]); if (s.trail.length > (s.kind === 'orb' ? 8 : 5)) s.trail.shift();
     for (let k = 0; k < 2 && s.life > 0; k++) {          // two half-steps so fast bolts can't skip a thin foe
       s.x += s.vx / 2; s.y += s.vy / 2; s.vy += s.grav / 2;
-      if (inSolid(s.x, s.y) && !(s.soul && s.soul.id === 'ghost') && !s.spectral) {   /* wraith shots pass through walls */ if (s.aoe) orbBurst(s, enemies); else addPart(s.x, s.y, s.kind === 'bullet' ? '#ffe9a0' : '#bba890', s.kind === 'bullet' ? 3 : 4, 3); s.life = 0; break; }
+      if (inSolid(s.x, s.y) && !s.soul?.spectral && !s.spectral) {   /* wraith shots pass through walls */ if (s.aoe) orbBurst(s, enemies); else addPart(s.x, s.y, s.kind === 'bullet' ? '#ffe9a0' : '#bba890', s.kind === 'bullet' ? 3 : 4, 3); s.life = 0; break; }
       for (const e of enemies) {
         if (e.dead || e.hidden || s.hit.has(e)) continue;
         if (Math.abs(e.wx - s.x) < e.w / 2 + s.r && Math.abs(e.y - s.y) < e.h / 2 + s.r) {
