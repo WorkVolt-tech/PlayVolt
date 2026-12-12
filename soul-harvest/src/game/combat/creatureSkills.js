@@ -101,11 +101,46 @@ const CREATURE_FX = ({
           a => { ctx.save(); ctx.globalAlpha = .3 * (1 - a.t / 3000); ctx.fillStyle = '#88aa33'; ctx.beginPath(); ctx.ellipse(worldToScreen(x), y, 90, 34, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }); },
       draw() { const sx = worldToScreen(this.wx); ctx.save(); ctx.fillStyle = '#7a9a2a'; ctx.beginPath(); ctx.arc(sx, this.y, 8, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ccff66'; ctx.beginPath(); ctx.arc(sx - 2, this.y - 2, 3, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
   },
-  // 🪰 a fly swarm follows you, poisoning foes near you
+  // A visible swarm of winged plague flies and a faint green miasma follow the caster.
   plague(g, k) {
-    const d = D(g, k, 5, .25);
-    aura(5000, 500, () => { for (const e of around(player.x, player.y, 95)) { poison(e, d * .4); zap(e, Math.round(d * .4), '#bbdd55'); } },
-      a => { ctx.save(); ctx.fillStyle = '#2a2a10'; for (let i = 0; i < 14; i++) { const t = a.t * .004 + i * 1.7, x = worldToScreen(player.x) + Math.cos(t * 1.3 + i) * (40 + (i % 4) * 12), y = player.y - 6 + Math.sin(t * 1.7 + i * 2) * 30; ctx.fillRect(x, y, 2, 2); } ctx.restore(); });
+    const d = D(g, k, 5, .25), radius=95, duration=5000;
+    burst(player.x, player.y-8, ['#aacc44','#d8ff9a','#557a22'], 16, 3);
+    aura(duration, 500, () => {
+      for (const e of around(player.x, player.y, radius)) {
+        const previous=e.poison;
+        poison(e, d * .4);
+        // Refresh duration/stacks without starving the poison tick accumulator.
+        if(e.poison&&previous?.t>0)e.poison.k=previous.k||0;
+        zap(e, Math.round(d * .4), '#bbdd55');
+        if(!e.dead)addPart(e.wx,e.y,'#aacc44',3,1.4);
+      }
+    }, a => {
+      const sx=worldToScreen(player.x),sy=player.y-6;
+      const fade=Math.min(1,Math.max(.15,a.t/180),Math.max(0,(duration-a.t)/350));
+      ctx.save();ctx.globalAlpha*=fade;
+      // Cached soft glow, visible in dark crypts without obscuring the knight.
+      glow(sx,sy,'#83b53b',radius,.25);
+      // Subtle dashed boundary marks the actual damaging radius, centered on player.
+      ctx.save();ctx.globalAlpha*=.32;ctx.strokeStyle='#b9e86c';ctx.lineWidth=1;
+      ctx.setLineDash([3,10]);ctx.lineDashOffset=-a.t*.015;
+      ctx.beginPath();ctx.arc(sx,player.y,radius,0,Math.PI*2);ctx.stroke();ctx.restore();
+      for(let i=0;i<22;i++){
+        const phase=i*2.399963+a.t*(.0025+(i%4)*.00065);
+        const rr=29+(i%5)*13, x=sx+Math.cos(phase)*rr+Math.sin(a.t*.008+i)*6;
+        const y=sy+Math.sin(phase*1.22+i*.3)*(18+(i%4)*12);
+        const wing=.65+Math.abs(Math.sin(a.t*.055+i))*1.8;
+        ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(phase*1.4)*.65);
+        // Pale fluttering wings frame a dark insect body; the green rim gives
+        // contrast on both ice and dark backgrounds. No extra collision objects.
+        ctx.fillStyle='#d8f5b2';ctx.globalAlpha*=.8;
+        ctx.beginPath();ctx.ellipse(-1.8,-1.2,2.5,wing,-.45,0,Math.PI*2);
+        ctx.ellipse(1.8,-1.2,2.5,wing,.45,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#253713';ctx.strokeStyle='#a7d84c';ctx.lineWidth=.85;
+        ctx.beginPath();ctx.ellipse(0,.7,1.5,2.5,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+        ctx.fillStyle='#e7ff9c';ctx.fillRect(-.8,-1.7,1.6,1);ctx.restore();
+      }
+      ctx.restore();
+    });
     floatTxt(player.x, player.y - 60, 'PLAGUE SWARM', '#bbdd55');
   },
   // 🧪 curse the 3 nearest foes
