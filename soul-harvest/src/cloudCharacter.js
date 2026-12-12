@@ -1,0 +1,38 @@
+import {createClient} from '@supabase/supabase-js';
+import {useStore,localStore} from './game/world/save.js';
+const SUPABASE_URL = 'https://eybzbtyfafmqbkulyvog.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5YnpidHlmYWZtcWJrdWx5dm9nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4MjE0MDksImV4cCI6MjA5MDM5NzQwOX0.65mO6dICDWAlS4nh0gBs7tSNobuNMNo103YY0Ylccq8';
+export const db=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const table='soul_harvest_character_saves';
+const clone=x=>JSON.parse(JSON.stringify(x));
+export async function openCharacter(user,{importGuest=false}={}){
+ const {data,error}=await db.from(table).select('character,revision').eq('user_id',user.id).maybeSingle();
+ if(error)throw error;
+ let state=data?.character||null,revision=data?.revision||0,dirty=false,busy=null,blocked=false,status='Cloud ready';
+ const key='soulHarvest.cloud.'+user.id;
+ if(!state&&importGuest)state=localStore.load();
+ if(state?.lab)throw Error('Test Lab saves cannot be uploaded');
+ // Never choose between conflicting saves by timestamps. Keep a separate recovery copy.
+ let recovery=null;try{recovery=JSON.parse(localStorage.getItem(key)||'null');}catch{}
+ if(recovery?.pending&&recovery.revision===revision&&recovery.character){state=recovery.character;dirty=true;}
+ else if(recovery?.pending){status='Cloud changed on another device. Recovery copy retained.';blocked=true;}
+ if(!data&&state)dirty=true;
+ const cache=()=>{try{localStorage.setItem(key,JSON.stringify({character:state,revision,pending:dirty}));}catch{}};
+ const flush=async()=>{
+   if(blocked)return false;if(busy)return busy;if(!dirty||!state)return true;
+   const snap=clone(state);dirty=false;status='Saving…';cache();
+   busy=(async()=>{try{
+     const payload={character:snap,revision:revision+1,updated_at:new Date().toISOString()};
+     const q=revision?db.from(table).update(payload).eq('user_id',user.id).eq('revision',revision):db.from(table).insert({...payload,user_id:user.id});
+     const {data:row,error}=await q.select('revision').maybeSingle();
+     if(error||!row){dirty=true;if(!row&&!error||error?.code==='23505'){blocked=true;status='Save conflict — local recovery copy retained';}else status='Cloud unavailable — retrying';return false;}
+     revision=row.revision;status='Cloud saved';return true;
+   }catch{dirty=true;status='Offline — retrying';return false;}finally{busy=null;cache();}})();return busy;
+ };
+ const store={load:()=>state,save(d){if(d.lab)return false;state=clone(d);dirty=true;cache();return true;},clear(){return false;}};
+ if(blocked)throw Error(status);
+ useStore(store);
+ const timer=setInterval(flush,3000);
+ const visibility=()=>{if(document.visibilityState==='hidden')void flush();};document.addEventListener('visibilitychange',visibility);
+ return {flush,status:()=>status,close:()=>{clearInterval(timer);document.removeEventListener('visibilitychange',visibility);useStore(localStore);},nickname:((await db.from('profiles').select('nickname').eq('id',user.id).maybeSingle()).data?.nickname||'Player')};
+}

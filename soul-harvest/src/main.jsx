@@ -11,6 +11,7 @@ import QuestTracker from './ui/QuestTracker.jsx';
 import WorldPanel from './ui/WorldPanel.jsx';
 import VersionAlert from './ui/VersionAlert.jsx';
 import './style.css';
+import {db,openCharacter} from './cloudCharacter.js';
 
 // Souls panel: collapsed by default (it covers the game); the choice is remembered.
 const SOULS_KEY = 'soulHarvest.soulsOpen';
@@ -108,4 +109,15 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+function AccountGate(){
+ const [mode,setMode]=useState(LAB?'guest':'loading'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState(''),[session,setSession]=useState(null),[cloud,setCloud]=useState(null),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
+ useEffect(()=>{if(LAB)return;db.auth.getSession().then(({data,error})=>{if(error)setMessage(error.message);setSession(data?.session||null);setMode('choose');}).catch(e=>{setMessage(e.message);setMode('choose');});},[]);
+ useEffect(()=>{if(!cloud)return;const t=setInterval(()=>setStatus(cloud.status()),1000);return()=>clearInterval(t);},[cloud]);
+ const enter=async(user)=>{setBusy(true);setMessage('');try{const c=await openCharacter(user,{importGuest:window.confirm('If this account has no cloud character, import the guest character from this device?')});setCloud(c);setMode('online');}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
+ const login=async e=>{e.preventDefault();setBusy(true);try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;setSession(data.session);await enter(data.user);}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
+ if(mode==='loading')return <div id="wrap">Checking PlayVolt account…</div>;
+ if(mode==='guest'||mode==='online')return <><div style={{display:'flex',justifyContent:'center',gap:12,alignItems:'center',padding:4}}>{cloud?<><span>{cloud.nickname} · {status||cloud.status()}</span><button onClick={async()=>{if(!await cloud.flush()){setMessage('Cloud save incomplete. Stay signed in and retry.');return;}cloud.close();await db.auth.signOut();location.reload();}}>Sign out</button></>:!LAB&&<button onClick={()=>location.reload()}>PlayVolt account</button>}{message&&<span role="alert">{message}</span>}</div><App/></>;
+ return <div id="wrap"><section style={{maxWidth:420,margin:'10vh auto',padding:20}}><h1>Soul Harvest</h1><p>Use your existing PlayVolt account to save your character online.</p>{session?<button disabled={busy} onClick={()=>enter(session.user)}>Continue with PlayVolt account</button>:<form onSubmit={login}><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy}>Sign in</button></form>}{session&&<button disabled={busy} onClick={async()=>{await db.auth.signOut();setSession(null);}}>Switch account</button>}<button disabled={busy} onClick={()=>setMode('guest')}>Play as guest</button>{message&&<p role="alert">{message}</p>}</section></div>;
+}
+
+createRoot(document.getElementById('root')).render(<AccountGate />);
