@@ -1,6 +1,7 @@
 // Weapon-shaped soul VFX. Delivery silhouette depends on the weapon;
  // surface detail depends on the actual soul, not just its tint.
 import { BASE_SOUL_STYLE, baseSlash, baseCarrier, baseShotAccent, baseImpact, baseSoulMark } from './baseSoulVisuals.js';
+import { CREATURE_STYLE, creatureMark, creatureSlash, creatureCarrier, creatureShot, creatureImpact } from './creatureSoulVisuals.js';
 const GROUPS={
  flame:['fire'],frost:['ice','rimespear','frostwing','rimeshroud','glacier','avalanche'],
  electric:['lightning','tesla','spark'],nature:['thorn','bramble','wisp','briar'],
@@ -27,7 +28,7 @@ function flame(c,x,y,h,w,t){
  c.fillStyle='#fff1a8';poly(c,[[-w*.28,0],[0,-h*.4],[w*.3,0]]);c.restore();
 }
 function mark(c,material,col,x,y,size,t,i,id){
- if(id&&baseSoulMark(c,id,x,y,size,t,i))return;
+ if(id&&(baseSoulMark(c,id,x,y,size,t,i)||creatureMark(c,id,x,y,size,t,i)))return;
  const a=t*.009+i*2.4;c.save();c.translate(x,y);c.rotate(Math.sin(a)*.55);c.fillStyle=col;c.strokeStyle=col;c.lineWidth=Math.max(.7,size*.15);
  if(material==='flame'){c.rotate(-PI/2);flame(c,0,0,size*2.5,size*.65,t);}
  else if(material==='frost'){poly(c,[[0,-size*1.5],[size*.55,0],[0,size],[-size*.55,0]]);c.strokeStyle='#eafaff';stroke(c,[[0,-size],[0,size*.7]]);}
@@ -47,6 +48,7 @@ export function drawSoulSlash(c,x,y,dir,geo,id,col,t){
  const m=soulMaterial(id),k=clamp(t/geo.ms,0,1);c.save();c.translate(x,y);c.scale(dir,1);c.globalAlpha=fade(t,geo.ms);c.globalCompositeOperation='lighter';
  const h=geo.h*(.94+.06*Math.min(1,k*5)),w=geo.w;
  if(BASE_SOUL_STYLE[id]){baseSlash(c,id,{...geo,h},t);c.restore();return;}
+ if(CREATURE_STYLE[id]){creatureSlash(c,id,{...geo,h},t);c.restore();return;}
  // Broad colored outer body, brighter cutting edge and a pale hot core.
  c.fillStyle=m==='flame'?'#bc3016':col;c.globalAlpha*=.6;crescent(c,w*1.12,h*1.08,1.1);
  c.globalAlpha=fade(t,geo.ms)*.92;c.fillStyle=m==='flame'?'#ff7427':col;crescent(c,w,h,.8);
@@ -60,8 +62,8 @@ export function drawSoulSlash(c,x,y,dir,geo,id,col,t){
  c.restore();
 }
 export function drawSoulMelee(c,type,id,col,x,y,t,opts={}){
- const m=soulMaterial(id),dir=opts.dir||1,life=opts.life||420,k=clamp(t/life,0,1),base=BASE_SOUL_STYLE[id];c.save();c.translate(x,y);c.scale(dir,1);c.globalAlpha=fade(t,life);c.globalCompositeOperation='lighter';
- c.fillStyle=base?.edge||col;c.strokeStyle=base?.edge||col;
+ const m=soulMaterial(id),dir=opts.dir||1,life=opts.life||420,k=clamp(t/life,0,1),base=BASE_SOUL_STYLE[id],creature=CREATURE_STYLE[id];c.save();c.translate(x,y);c.scale(dir,1);c.globalAlpha=fade(t,life);c.globalCompositeOperation='lighter';
+ c.fillStyle=base?.edge||creature?.edge||col;c.strokeStyle=base?.edge||creature?.edge||col;
  if(base)c.globalAlpha*=base.alpha;
  if(type==='axe'){
   c.rotate(t*.024);c.lineWidth=3;stroke(c,[[-15,0],[7,0]]);poly(c,[[2,-3],[6,-14],[17,-9],[19,3],[7,9],[2,3]]);c.fillStyle='#fff0d6';poly(c,[[12,-11],[17,-9],[19,3],[14,5]]);for(let i=0;i<4;i++)mark(c,m,col,9+i*3,-7+i*3,3,t,i,id);
@@ -78,7 +80,7 @@ export function drawSoulMelee(c,type,id,col,x,y,t,opts={}){
   const dx=opts.dx||0,dy=opts.dy||0;c.scale(dir,1);const N=16,pts=Array.from({length:N+1},(_,i)=>{const u=i/N;return [dx*u,dy*u+Math.sin(u*PI)*Math.sin(u*8-t*.025)*18];});c.lineCap='round';c.lineWidth=7;stroke(c,pts);c.strokeStyle='#fff3d1';c.lineWidth=1.6;stroke(c,pts);for(let i=2;i<=N;i+=2)mark(c,m,col,pts[i][0],pts[i][1],3,t,i,id);
  }
  c.restore();
- if(base){c.save();c.translate(x,y);if(type!=='whip')c.scale(dir,1);c.globalAlpha=fade(t,life);baseCarrier(c,id,type,t,{...opts,life});c.restore();}
+ if(base||creature){c.save();c.translate(x,y);if(type!=='whip')c.scale(dir,1);c.globalAlpha=fade(t,life);if(base)baseCarrier(c,id,type,t,{...opts,life});else creatureCarrier(c,id,type,t,{...opts,life});c.restore();}
 }
 // Unique shot silhouettes per weapon, drawn over the original projectile.
 export const SHOT_STYLE={
@@ -89,18 +91,19 @@ export const SHOT_STYLE={
 };
 export function drawSoulShot(c,s,x,y,a,t){
  const soul=s.soul,p=SHOT_STYLE[soul?.weapon];if(!p)return;
- const m=soulMaterial(soul.id),col=BASE_SOUL_STYLE[soul.id]?.edge||soul.col,L=p.length,R=p.r;c.save();c.translate(x,y);c.rotate(a);c.globalCompositeOperation='lighter';c.fillStyle=col;c.strokeStyle=col;c.globalAlpha=.86;
+ const m=soulMaterial(soul.id),col=BASE_SOUL_STYLE[soul.id]?.edge||CREATURE_STYLE[soul.id]?.edge||soul.col,L=p.length,R=p.r;c.save();c.translate(x,y);c.rotate(a);c.globalCompositeOperation='lighter';c.fillStyle=col;c.strokeStyle=col;c.globalAlpha=.86;
  if(p.kind==='orb'){disc(c,0,0,R,R);c.fillStyle='#fff5db';disc(c,0,0,R*.35,R*.35);for(let i=0;i<6;i++){const ang=t*.01+i*PI/3;mark(c,m,col,Math.cos(ang)*R,Math.sin(ang)*R,3,t,i,soul.id);}}
  else if(p.kind==='spark'){c.rotate(t*.016);poly(c,[[0,-R*1.6],[R*.35,-R*.35],[R*1.6,0],[R*.35,R*.35],[0,R*1.6],[-R*.35,R*.35],[-R*1.6,0],[-R*.35,-R*.35]]);mark(c,m,col,-L*.55,0,2.5,t,1,soul.id);}
  else if(p.kind==='rocket'){c.lineWidth=2;stroke(c,[[-L,-R*.8],[-8,-R*.8],[8,0],[-8,R*.8],[-L,R*.8]]);for(let i=0;i<4;i++)mark(c,m,col,-10-i*7,Math.sin(i*2+t*.02)*R*.55,5,t,i,soul.id);}
  else if(p.kind==='arrow'||p.kind==='bolt'){c.lineWidth=p.kind==='bolt'?3:1.8;stroke(c,[[-L,0],[5,0]]);poly(c,[[8,0],[-2,-R],[-2,R]]);for(let i=1;i<5;i++)mark(c,m,col,-i*L/5,Math.sin(i*2+t*.025)*R*.45,2.6,t,i,soul.id);}
  else{const width=p.kind==='slug'?R:R*.7;poly(c,[[-L,0],[-L*.4,-width],[3,-width*.35],[7,0],[3,width*.35],[-L*.4,width]]);c.fillStyle='#fff6d6';poly(c,[[-L*.6,0],[4,-width*.28],[7,0],[4,width*.28]]);for(let i=1;i<=3;i++)mark(c,m,col,-i*L/3,0,p.kind==='slug'?3.4:2,t,i,soul.id);}
- baseShotAccent(c,soul.id,p,t);
+ if(!baseShotAccent(c,soul.id,p,t))creatureShot(c,soul.id,p,t);
  c.restore();
 }
 export function drawSoulImpact(c,type,id,col,x,y,t,ms,radius){
  const m=soulMaterial(id),k=clamp(t/ms,0,1),R=radius*(.25+.75*k);c.save();c.translate(x,y);
- if(BASE_SOUL_STYLE[id]){baseImpact(c,id,type,t,ms,radius);c.restore();return;}c.globalAlpha=fade(t,ms)*.82;c.globalCompositeOperation='lighter';c.strokeStyle=col;c.fillStyle=col;c.lineWidth=2.5*(1-k)+.8;
+ if(BASE_SOUL_STYLE[id]){baseImpact(c,id,type,t,ms,radius);c.restore();return;}
+ if(CREATURE_STYLE[id]){creatureImpact(c,id,type,t,ms,radius);c.restore();return;}c.globalAlpha=fade(t,ms)*.82;c.globalCompositeOperation='lighter';c.strokeStyle=col;c.fillStyle=col;c.lineWidth=2.5*(1-k)+.8;
  if(type==='bazooka'||type==='staff'){for(let j=0;j<2;j++){c.beginPath();c.ellipse(0,0,R*(1-j*.25),R*(type==='bazooka'?.68:.92)*(1-j*.25),0,0,PI*2);c.stroke();}}
  const count=type==='bazooka'?15:type==='greatsword'?11:type==='staff'?9:7;
  for(let i=0;i<count;i++){const a=i*2*PI/count+t*.002,rr=R*(.55+(i%3)*.17),sz=(type==='bazooka'?7:type==='greatsword'?5:3.5)*(1-k*.45);
