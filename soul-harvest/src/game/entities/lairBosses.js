@@ -23,7 +23,7 @@ export const LAIR_WAVES=[
  ['elite:blood_knight','ghost','necromancer','gargoyle','elite:necromancer','skeleton','bat']
 ];
 export function dailyLairBoss(now=Date.now()){
- const day=Math.floor(now/86400000),index=((day%7)+7)%7;
+ const day=Math.floor(now/86400000),index=(((day+3)%7)+7)%7;
  return {...LAIR_BOSSES[index],day,index};
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

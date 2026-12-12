@@ -143,8 +143,9 @@ function addGold(n) { world.prog.gold = Math.max(0, world.prog.gold + n); update
 function refreshEncounterDamage(){const m=world.map;if(!m)return;S.foeDmg=S.mode==='lair'?1.1+Math.min(1.2,player.level*.035):S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage;}
 export function loadMap(id, at) {
   const m = MAPS[id]; if (!m) return;
+  if(m.dailyBoss && m.dailyBoss!==dailyLairBoss().id){loadMap('boss_lair',m.dailyBoss);return;}
   world.mapId = id; world.map = m;
-  world.lair = id==='boss_lair' ? {daily:dailyLairBoss(),wave:0,wait:1600,boss:null,done:false} : null;
+  world.lair = m.mode==='lair' ? {daily:dailyLairBoss(),wave:0,wait:1600,boss:null,done:false} : null;
   game.enemies = []; game.spawnQ = []; game.wave = 0; game.waveT = 1800; game.timers = [];
   particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0; wshots.length = 0; enemyShots.length = 0; fxs.length = 0; hazards.length = 0; S.clash = null;
   document.getElementById('boss-bar').style.display = 'none';
@@ -385,7 +386,7 @@ function updateLair(dt){
   if(game.enemies.some(e=>!e.dead))return;
   if((l.wait-=dt)>0)return;
   if(l.wave<LAIR_WAVES.length){
-    const types=LAIR_WAVES[l.wave++],lv=S.regionLevel;
+    const types=LAIR_WAVES[l.wave++].map((id,i)=>{const swaps={morph:['skeleton','ghost','bat'],beast:['blood_knight','gargoyle','skeleton'],speed:['bat','skeleton','gargoyle'],summon:['skeleton','necromancer','ghost'],magic:['necromancer','ghost','gargoyle'],ranged:['necromancer','blood_knight','gargoyle'],physical:['blood_knight','skeleton','blood_knight']};return (id.startsWith('elite:')?'elite:':'')+swaps[l.daily.id][i%3];}),lv=S.regionLevel;
     for(const [i,id] of types.entries()){
       const elite=id.startsWith('elite:'),t=ET[id.replace('elite:','')],type=elite?challengeType(t,null,true):t;
       const side=i%2?1:-1,dist=220+Math.floor(i/2)*85;
@@ -548,10 +549,11 @@ export function updateWorld(dt) {
   const feet = player.y + player.h / 2, near = (x, y, r) => Math.abs(player.x - x) < r && Math.abs(feet - y) < 24;
   const opts = [];
   for (const p of world.portals) if (near(p.x, p.y, PORTAL_W)) {
-    const sealed = p.need && !world.prog.flags[p.need];             // a sealed portal says what opens it
-    const barred = sealed && p.need.startsWith('sc_');
+    const dailyLocked = p.dailyBoss && p.dailyBoss!==dailyLairBoss().id;
+    const sealed = dailyLocked || (p.need && !world.prog.flags[p.need]);
+    const barred = sealed && p.need?.startsWith('sc_');
     opts.push({ x: p.x, y: p.y, label: (barred ? '⛓ ' : sealed ? '🔒 ' : '↑ ') + p.label, go: () => {
-      if (sealed) { notif((barred ? '⛓ ' : '🔒 ') + (p.sealMsg || sealText(p.need))); return; }
+      if (sealed) { notif(dailyLocked?'This chamber opens on '+p.label.split(' · ')[0]+'.':(barred ? '⛓ ' : '🔒 ') + (p.sealMsg || sealText(p.need))); return; }
       if (p.opens && !world.prog.flags[p.opens]) { world.prog.flags[p.opens] = true; notif('⛓ Shortcut unbarred — this door now leads straight back here'); save(); }
       startTransition(p.to, p.at);
     } });
@@ -667,7 +669,7 @@ function stepDeath(dt) {
   respawn();
   notif(survival ? 'The Trial ends at wave ' + game.wave : 'You wake at the waystone' + (lost ? ' — dropped ' + lost + ' g' : ''));
   if (survival) loadMap('haven', 'trial');
-  if(lair){loadMap('haven','lair');notif('Lair attempt ended — return to challenge the same daily boss.');}
+  if(lair){loadMap('boss_lair','west');notif('Lair attempt ended — return to today’s chamber.');}
 }
 export function respawn() {
   player.dead = false; player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp; player.iframes = 1200;
@@ -1046,12 +1048,12 @@ export function drawWorldBack() {
   for (const p of world.portals) {
     const sx = worldToScreen(p.x); if (sx < -40 || sx > VW + 40) continue;
     ctx.save();
-    const sealed = p.need && !world.prog.flags[p.need];
+    const sealed = (p.dailyBoss && p.dailyBoss!==dailyLairBoss().id) || (p.need && !world.prog.flags[p.need]);
     glow(sx, p.y - 26, sealed ? (p.need.startsWith('sc_') ? '#8a8a9a' : '#ff4466') : '#66ddff', 26, .45 + Math.sin(now * .004) * .1);
     ctx.strokeStyle = '#3a6a8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx - 15, p.y); ctx.lineTo(sx - 15, p.y - 34); ctx.arc(sx, p.y - 34, 15, Math.PI, 0); ctx.lineTo(sx + 15, p.y); ctx.stroke();
     ctx.fillStyle = 'rgba(120,220,255,.22)'; ctx.beginPath(); ctx.moveTo(sx - 13, p.y); ctx.lineTo(sx - 13, p.y - 34); ctx.arc(sx, p.y - 34, 13, Math.PI, 0); ctx.lineTo(sx + 13, p.y); ctx.fill();
     for (let k = 0; k < 4; k++) { const a = now * .003 + k * 1.57; ctx.fillStyle = '#bff4ff'; ctx.fillRect(sx + Math.cos(a) * 8 - 1, p.y - 24 + Math.sin(a) * 12, 2, 2); }
-    if (sealed && p.need.startsWith('sc_')) {                         // barred from the other side: iron bars and a chain
+    if (sealed && p.need?.startsWith('sc_')) {                         // barred from the other side: iron bars and a chain
       ctx.strokeStyle = '#3a3a42'; ctx.lineWidth = 3;
       for (const bx of [-9, -3, 3, 9]) { ctx.beginPath(); ctx.moveTo(sx + bx, p.y); ctx.lineTo(sx + bx, p.y - 42 + Math.abs(bx) * .5); ctx.stroke(); }
       ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx - 14, p.y - 18); ctx.lineTo(sx + 14, p.y - 18); ctx.stroke();

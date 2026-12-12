@@ -635,11 +635,39 @@ for (const [region,from,exit,to,entry,outerName,arenaName,bossType,bossName,hp,f
      chests:[{id:deep+'_weapon',x:3030,y:580,gear:['weapon',gear],rarity:'rare',gold:200+src.lvl*18},{id:deep+'_high',x:1770,y:340,gold:180+src.lvl*10}]};
  }
  REGIONS.lair={name:'Lair of the Seven',lvl:'Daily challenge'};
- MAPS.haven.portals.push({id:'lair',x:80,y:350,to:'boss_lair',at:'west',label:'Lair of the Seven · Daily Boss'});
- MAPS.boss_lair={name:'Lair of the Seven',region:'lair',theme:'abyss',w:1800,h:620,floor:580,lvl:5,foe:1,mode:'lair',ground:[[0,580,1800,40]],
-   plats:[[320,500,130],[800,490,140],[1350,500,130]],
-   portals:[{id:'west',x:40,y:580,to:'haven',at:'lair',label:'Return to Haven'}],spawns:[]};
 
+// Endgame access: the Abyss opens the pilgrimage; the guardian unlocks the hall permanently.
+MAPS.abyss2.portals.push({id:'lair',x:1430,y:580,to:'lair_pilgrimage',at:'west',label:'Path of the Seven',need:'devourer',sealMsg:'Defeat the Soul Devourer first.'});
+MAPS.lair_pilgrimage={name:'Path of the Seven',region:'lair',theme:'abyss',w:8800,h:800,floor:760,lvl:22,foe:1.7,dark:420,
+ ground:[[0,760,2800,40],[2940,760,2800,40],[5880,760,2920,40],[1100,680,350,80],[3750,680,350,80],[6800,680,400,80]],
+ plats:[[260,680,160],[490,600,160],[720,520,160],[1100,600,160],[1450,520,160],[2650,680,200],[2840,650,200],[3100,680,160],[3500,600,160],[4100,600,160],[4400,520,160],[5550,680,200],[5760,650,200],[6050,680,160],[6500,600,160],[7200,600,160],[7500,520,160],[7900,680,160]],
+ portals:[{id:'west',x:40,y:760,to:'abyss2',at:'lair',label:'Heart of the Abyss'},{id:'east',x:8760,y:760,to:'lair_gate',at:'west',label:'The Severed Gate'}],
+ spawns:Array.from({length:24},(_,i)=>{const x=350+i*340,t=['blood_knight','necromancer','gargoyle','ghost'][i%4];const y=(x>=1100&&x<=1450)||(x>=3750&&x<=4100)||(x>=6800&&x<=7200)?680:760;return {t,x,y:['gargoyle','ghost'].includes(t)?y-115:y,elite:i%3===2,respawn:120000};}).filter(e=>!(e.x>2800&&e.x<2940)&&!(e.x>5740&&e.x<5880)),
+ waystone:{id:'lair_pilgrimage',x:160,y:760,name:'Path of the Seven'},
+ chests:[{id:'lair_path_cache',x:4480,y:520,gold:550},{id:'lair_path_cache2',x:7580,y:520,gold:700}]};
+MAPS.lair_gate={name:'The Severed Gate',region:'lair',theme:'keep',w:2200,h:620,floor:580,lvl:23,foe:1.8,ground:[[0,580,2200,40]],plats:[[350,500,150],[850,480,160],[1500,500,160]],
+ portals:[{id:'west',x:40,y:580,to:'lair_pilgrimage',at:'east',label:'Path of the Seven'},{id:'east',x:2160,y:580,to:'boss_lair',at:'west',label:'Hall of the Seven',need:'lair_gate_clear',sealMsg:'Defeat the Gatekeeper to enter.'}],
+ boss:{t:'mirrorknight',x:1460,y:580,name:'THE SEVERED GATEKEEPER',hp:2800,flag:'lair_gate_clear',mini:true,appearance:'abyss',pattern:'tentacle',drop:null}};
+MAPS.haven.portals.push({id:'lair',x:80,y:350,to:'boss_lair',at:'shortcut',label:'Lair of the Seven (shortcut)',need:'lair_gate_clear',sealMsg:'Find the Lair beyond the Soul Devourer and defeat its Gatekeeper.'});
+const LAIR_DOORS=[
+ ['morph','Monday · Vhalor','abyss',2300],
+ ['beast','Tuesday · Grommaw','wood',2600],
+ ['speed','Wednesday · Sylith','clock',2000],
+ ['summon','Thursday · Morvane','crypt',2200],
+ ['magic','Friday · Astrael','sanctuary',2400],
+ ['ranged','Saturday · Kaelix','keep',2500],
+ ['physical','Sunday · Draeven','keep',2300]
+];
+MAPS.boss_lair={name:'Hall of the Seven',region:'lair',theme:'abyss',w:2600,h:620,floor:580,lvl:23,foe:1,ground:[[0,580,2600,40]],plats:[],safe:true,
+ waystone:{id:'lair_hall',x:200,y:580,name:'Hall of the Seven'},
+ portals:[{id:'west',x:40,y:580,to:'lair_gate',at:'east',label:'The Severed Gate'},{id:'shortcut',x:2560,y:580,to:'haven',at:'lair',label:'Return to Haven'}],spawns:[]};
+for(const [i,[key,label,theme,w]] of LAIR_DOORS.entries()){
+ const id='lair_chamber_'+key;
+ MAPS.boss_lair.portals.push({id:key,x:380+i*310,y:580,to:id,at:'west',label,dailyBoss:key});
+ MAPS[id]={name:label.split(' · ')[1]+'’s Chamber',region:'lair',theme,w,h:620,floor:580,lvl:23,foe:1,mode:'lair',dailyBoss:key,ground:[[0,580,w,40]],
+ plats:key==='beast'?[]:key==='ranged'?[[420,500,180],[1050,480,180],[1800,500,180]]:key==='speed'?[[700,500,160],[1300,500,160]]:[[400,500,140],[w/2-70,480,140],[w-540,500,140]],
+ portals:[{id:'west',x:40,y:580,to:'boss_lair',at:key,label:'Return to Hall'}],spawns:[]};
+}
 // Adventures: each boss region has a trial. Hunt its monsters, find its relics and reach its level to unseal the way to the boss.
 export const TRIALS = {
   road:      { name: 'Clear the Forgotten Road', kills: 12, relic: 'Pilgrim Token', relics: 2, level: 3, boss: 'road_warden', unlocks: 'the Watchtower roof', gold: 100 },
