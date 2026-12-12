@@ -11,3 +11,6 @@ export function encounterBalance(regionLevel,playerLevel,baseDamage=1){
     damage:baseDamage*(1+progress*.085)*(1+excess*.025)
   };
 }
+
+// Journey scaling is bounded and anchored to endgame strength, not early story levels.
+export function journeyBalance(journey){const n=Math.max(0,Math.min(7,Math.floor(Number(journey)||0)));return {hp:n?3.2+1.15*n:1,bossHp:n?3.5+1.3*n:1,damage:n?1.5+.28*n:1,xp:n?1+.25*n:1};}

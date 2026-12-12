@@ -1,4 +1,4 @@
-import { encounterBalance } from '../combat/difficulty.js';
+import { encounterBalance, journeyBalance } from '../combat/difficulty.js';
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
 import { ptsHitRect, sweep } from '../combat/blade.js';
 import { dizzy, startClash, swingsMeet } from '../combat/clash.js';
@@ -56,12 +56,12 @@ export class Enemy {
     // region level scales toughness and reward; elites are bigger, tougher and always drop their soul
     const lv = opts.lvl || (opts.minion&&S.mode!=='survival'?S.regionLevel:5) || 5, mul = .55 + .09 * lv;
     const balance=S.mode==='survival'?{enemyHp:1,bossHp:1}:encounterBalance(lv,player.level);
-    const toughness=(type.isBoss||opts.boss)?balance.bossHp:balance.enemyHp;
+    const j=journeyBalance(S.mode==='world'?S.journey:0),toughness=(type.isBoss||opts.boss)?balance.bossHp*j.bossHp:balance.enemyHp*j.hp;
     this.elite = !!opts.elite;
     this.mutation=this.elite?eliteMutationAt(wx,y,lv):null;
     if(this.mutation?.id==='elemental')this.type={...type,elem:type.elem||['fire','frost','lightning'][Math.abs(Math.floor(wx/37))%3]};
     this.comboCount=0;this.comboGoal=1;this.comboRest=0;this.adaptCD=0;this.breakCount=0;
-    this.name = opts.name || null; this.dmgMul = this.elite ? 1.35 : 1; this.xpMul = mul * (this.elite ? 4 : 1);
+    this.name = opts.name || null; this.dmgMul = this.elite ? 1.35 : 1; this.xpMul = mul * (this.elite ? 4 : 1)*j.xp;
     const hp = Math.max(1,Math.round((opts.hp || type.hp * mul) * (this.elite ? 3.2 : 1)*toughness));
     this.hp = hp; this.maxHp = hp;
     const sz = opts.size || (this.elite ? 1.2 : 1);

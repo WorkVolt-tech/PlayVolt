@@ -1,4 +1,4 @@
-import { encounterBalance } from '../combat/difficulty.js';
+import { encounterBalance, journeyBalance } from '../combat/difficulty.js';
 import { transferSummons, bindSoulProgress } from '../combat/summons.js';
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
 import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
@@ -47,7 +47,7 @@ export const world = {
 
 // ── progress ──────────────────────────────────────
 function newProgress(equipped) {
-  return { gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
+  return { journey:0, gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
     track: null, defenses: ['dash'], defense: 'dash', flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, psouls: [null, null, null], mastery: {}, summonXP: {}, ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
 }
 // items owned → item instances (new game / saves from before loot): starter & shop gear is common, found gear rare
@@ -63,7 +63,7 @@ function gearFrom(ids, equipped, rar, lv) {
 }
 export function snapshot() {
   const p = world.prog;
-  return { v: 1, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
+  return { v: 1, journey:p.journey||0, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
     waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
 }
@@ -88,7 +88,7 @@ export function startWorld(equippedIds = []) {
   game.onEnemyDeath = onEnemyDeath;                      // (set here, not at import: game.js and this module import each other)
   const d = loadSave();
   if (d) {
-    world.prog = { gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
+    world.prog = { journey:Math.max(0,Math.min(7,Math.floor(Number(d.journey)||0))), gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
       defenses: d.defenses && d.defenses.length ? d.defenses : ['dash'], defense: d.defense || 'dash', guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
       attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
@@ -140,11 +140,11 @@ export function updateGold() { const el = document.getElementById('gold-display'
 function addGold(n) { world.prog.gold = Math.max(0, world.prog.gold + n); updateGold(); }
 
 // ── loading a map ─────────────────────────────────
-function refreshEncounterDamage(){const m=world.map;if(!m)return;S.foeDmg=S.mode==='curse'?(S.curses.includes('damage')?1.5:1.15)*encounterBalance(m.lvl,player.level,1).damage:S.mode==='lair'?1.1+Math.min(1.2,player.level*.035):S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage;}
+function refreshEncounterDamage(){const m=world.map;if(!m)return;S.foeDmg=S.mode==='curse'?(S.curses.includes('damage')?1.5:1.15)*encounterBalance(m.lvl,player.level,1).damage:S.mode==='lair'?1.1+Math.min(1.2,player.level*.035):S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage; if(S.mode==='world')S.foeDmg*=journeyBalance(S.journey).damage;}
 export function loadMap(id, at) {
   const m = MAPS[id]; if (!m) return;
   if(m.dailyBoss && m.dailyBoss!==dailyLairBoss().id){loadMap('boss_lair',m.dailyBoss);return;}
-  world.mapId = id; world.map = m;
+  world.mapId = id; world.map = m; S.journey=world.prog.journey||0;
   world.curse=m.curse?{def:m.curse,wave:0,wait:1800,boss:null,done:false,week:Math.floor((Date.now()+3*86400000)/604800000),extra:['heal','mana','elite','damage'][Math.floor(Date.now()/86400000)%4]}:null;
   S.curses=world.curse?[...new Set([...m.curse.curses,world.curse.extra])]:[];
   world.lair = m.mode==='lair' ? {daily:dailyLairBoss(),wave:0,wait:1600,boss:null,done:false} : null;
@@ -202,7 +202,7 @@ export function loadMap(id, at) {
   updateCam(true);
   world.prog.visited.add(id);
   const reg = REGIONS[m.region] || { name: '' };
-  document.getElementById('wave-display').textContent = S.mode === 'survival' ? 'WAVE 0' : reg.name === m.name ? m.name : reg.name + ' · ' + m.name;
+  document.getElementById('wave-display').textContent = S.mode === 'survival' ? 'WAVE 0' : (S.journey?'NG+'+S.journey+' · ':'')+(reg.name === m.name ? m.name : reg.name + ' · ' + m.name);
   world.banner = { t: 2600, title: m.name, sub: reg.name + (reg.lvl ? ' — ' + reg.lvl : '') };
   if (S.mode !== 'survival') save();
   if(world.lair){const l=world.lair;l.done=!!world.prog.flags['lair_clear_'+l.daily.day];notif(l.done?'Daily boss already defeated — return tomorrow for a new challenger.':'Lair of the Seven — three waves, then an unknown boss.');document.getElementById('wave-display').textContent=l.done?'DAILY LAIR · CLEARED':'DAILY LAIR · PREPARE';}
@@ -269,7 +269,7 @@ export function reconcileBossAbilities(p,maps=MAPS){
   for(const b of bosses){
     const id=b.drop[1];
     if(p.flags[b.flag])p.abilities.add(id);
-    else if(bosses.filter(x=>x.drop[1]===id).length===1&&p.abilities.has(id))p.flags[b.flag]=true;
+    else if(!p.journey&&bosses.filter(x=>x.drop[1]===id).length===1&&p.abilities.has(id))p.flags[b.flag]=true;
   }
 }
 // Save progression before optional loot/XP/mastery callbacks.
@@ -288,7 +288,7 @@ function recordBossDefeat(e){
   if(newAbility&&ABILITIES[ability]){const a=ABILITIES[ability];notif('✦ Ability learned: '+a.name+' — '+a.how);flash('#c8ffdd',.35);}
   const ch=firstKill&&CHAPTERS.find(c=>c.flag===b.flag);
   if(ch&&!b.ending){const next=chapterNow(p.flags);world.chapterCard={t:0,title:'Chapter '+ch.n+' complete — '+ch.title,lore:ch.lore,next:next?'Next — Chapter '+next.n+': '+next.title:''};}
-  if(b.ending&&firstKill){world.ending={t:0};flash('#ffffff',.8);notif('✦ The Abyss is sealed. The souls are free. — Thank you for playing Soul Harvest ✦');}
+  if(b.ending&&firstKill){if(p.journey){addGold(1000*p.journey);p.flags['journey_complete_'+p.journey]=true;save();}world.ending={t:0};flash('#ffffff',.8);notif('✦ The Abyss is sealed. The souls are free. — Thank you for playing Soul Harvest ✦');}
   if(b.defense)learnDefense(b.defense);
   if(b.unseal)notif('✦ '+b.unseal);
   if(e.uniqueDrop&&!ability)soulOrbs.push({wx:e.wx+14,y:e.y-24,vy:-4,life:99999,pulse:0,gear:e.uniqueDrop});
@@ -639,6 +639,7 @@ export function updateWorld(dt) {
       startTransition(p.to, p.at);
     } });
   }
+  if(world.mapId==='haven'&&!LAB&&near(550,350,44))opts.push({x:550,y:350,label:world.prog.flags.devourer?'↑ Begin New Game+'+(world.prog.journey+1):'🔒 Gate of Rebirth',go:()=>requestNewJourney()});
   if (ws && near(ws.x, ws.y, 40)) opts.push({ x: ws.x, y: ws.y, label: '↑ Fast travel', go: () => S.openWorldUI && S.openWorldUI({ kind: 'travel' }) });
   for (const n of world.npcs) if (near(n.x, n.y, 44)) {
     if (n.kind === 'quest') { const q = QUESTS[n.quest]; opts.push({ x: n.x, y: n.y, label: '↑ Talk: ' + q.who, go: () => { questTalk(n.quest); S.openWorldUI && S.openWorldUI({ kind: 'npc', quest: n.quest, name: q.who }); } }); }
@@ -985,9 +986,30 @@ export function questTurnIn(qid) {
   save(); return true;
 }
 // ── the story and the quest tracker (world/story.js) ──
+
+export function newJourneyState(p){
+ const journey=(p.journey||0)+1;
+ // Retain permanent challenge/reward history, but reset story gates and map exploration.
+ const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_)/.test(k)));
+ flags.prologue=true;
+ return {...p,journey,flags,waystone:START.at,waystones:new Set([START.at]),visited:new Set(),chests:new Set(),broken:new Set(),kills:{},relics:new Set(),quests:{},qkills:{},qitems:new Set(),track:null};
+}
+function requestNewJourney(){
+ const p=world.prog;if(LAB||!p.flags.devourer){notif('Defeat the Soul Devourer to unlock New Game+.');return;}
+ if((p.journey||0)>=7){notif('You have reached New Game+7, the final difficulty.');return;}
+ if(!window.confirm('Begin New Game+'+((p.journey||0)+1)+'? Keep your character, inventory, souls, abilities and currency. Reset story bosses, quests, chests, waystones and map access. This cannot be undone without a backup save.'))return;
+ // Preserve an independently recoverable pre-transition snapshot before modifying progress.
+ const before=snapshot();
+ try{localStorage.setItem('soulHarvest.preJourneyBackup.v1',JSON.stringify(before));}catch(err){notif('Could not back up your save. New Game+ cancelled.');return;}
+ world.prog=newJourneyState(p);trackCache=null;world.ending=null;world.chapterCard=null;world.trans=null;
+ player.hp=player.maxHp;player.mp=player.maxMp;player.iframes=1200;
+ loadMap(START.map,START.at);updateHP();updateMP();save();
+ notif('New Game+'+world.prog.journey+' — a harder journey begins.');
+}
+
 export function storyInfo() {
   const f = world.prog.flags, cur = chapterNow(f);
-  return { prologue: PROLOGUE, epilogue: EPILOGUE, current: cur ? cur.n : 9, seen: !!f.prologue,
+  return { journey:world.prog.journey||0, prologue: PROLOGUE, epilogue: EPILOGUE, current: cur ? cur.n : 9, seen: !!f.prologue,
     chapters: CHAPTERS.map(c => ({ n: c.n, title: c.title, goal: c.goal, done: !!f[c.flag], lore: f[c.flag] ? c.lore : '' })) };
 }
 export function storySeen() { const f = world.prog.flags, first = !f.prologue; f.prologue = true; save(); return first && !world.prog.cls; }   // true: show the class choice next
@@ -1126,6 +1148,7 @@ export function gearSource(id) {
 // ── drawing (world space: the caller has shifted by cam.y) ──
 export function drawWorldBack() {
   if (!world.map) return;
+  if(world.mapId==='haven'&&!LAB){const x=worldToScreen(550),y=350;ctx.save();const unlocked=world.prog.flags.devourer;glow(x,y-35,unlocked?'#c8a0ff':'#55516a',32,.55);ctx.strokeStyle=unlocked?'#c8a0ff':'#55516a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x-19,y);ctx.lineTo(x-19,y-32);ctx.arc(x,y-32,19,Math.PI,0);ctx.lineTo(x+19,y);ctx.stroke();ctx.fillStyle=unlocked?'#e4caff':'#aaa0b0';ctx.font='11px Cinzel,serif';ctx.textAlign='center';ctx.fillText('Gate of Rebirth',x,y-60);ctx.restore();}
   const now = Date.now();
   for (const p of world.portals) {
     const sx = worldToScreen(p.x); if (sx < -40 || sx > VW + 40) continue;
