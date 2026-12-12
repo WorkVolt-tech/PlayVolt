@@ -12,6 +12,7 @@ import { game } from '../game.js';
 import { LIFT, SHOULDER, reachAt, bazookaMuzzle } from '../hero.js';
 import { onWeaponHit } from '../loot/effects.js';
 import { AMMO, FAMILY } from '../loot/items.js';
+import { drawSoulShot } from '../loot/weaponSoulVisuals.js';
 import { shotPayload, soulShot } from '../loot/soulweapon.js';
 import { platforms } from '../world/level.js';
 
@@ -301,6 +302,7 @@ export function drawWeaponShots() {
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, s.y, s.r * 2.2, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
+    if(s.soul)drawSoulShot(ctx,s,sx,s.y,a,performance.now());
     if (s.el && s.elCol) {                                        // the element streams off the shot
       const t = performance.now(), pts = [...s.trail, [s.x, s.y]], n = Math.min(4, pts.length);
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
