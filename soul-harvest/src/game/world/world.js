@@ -63,7 +63,7 @@ function gearFrom(ids, equipped, rar, lv) {
 }
 export function snapshot() {
   const p = world.prog;
-  return { v: 1, journey:p.journey||0, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
+  return { v: 1, journey:p.journey||0,evolution:p.evolution||null, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
     waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
 }
@@ -88,7 +88,7 @@ export function startWorld(equippedIds = []) {
   game.onEnemyDeath = onEnemyDeath;                      // (set here, not at import: game.js and this module import each other)
   const d = loadSave();
   if (d) {
-    world.prog = { journey:Math.max(0,Math.min(7,Math.floor(Number(d.journey)||0))), gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
+    world.prog = { evolution:['light','dark','neutral'].includes(d.evolution)?d.evolution:null, journey:Math.max(0,Math.min(7,Math.floor(Number(d.journey)||0))), gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
       defenses: d.defenses && d.defenses.length ? d.defenses : ['dash'], defense: d.defense || 'dash', guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
       attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
@@ -779,7 +779,10 @@ export function respawn() {
 const instById = uid => world.prog.inv.find(i => i.uid === uid);
 // add the equipped items' bonuses to a freshly resolved kit (called from keep.applyLoadout)
 const WEAPON_KEYS = ['crit', 'ls', 'as', 'dmgPct', 'gold', 'mp', 'critDmg', 'ec', 'stagger', 'apen', 'mpen', 'reload', 'mag', 'pierce', 'radius', 'manaCost', 'castSpeed', 'skillPct'];
-export function applyKit(kit) { return applyMastery(applyPassiveSouls(applyTree(applyInstances(kit)))); }
+const EVOLUTIONS={light:{name:'Lightbound',col:'#ffe6a0',desc:'+30 max HP, +12 soul power, +6 DEF',stats:{hp:30,spell:12,def:6}},dark:{name:'Darkbound',col:'#ce8cff',desc:'+12% damage, +4% life steal',stats:{dmgPct:12,ls:4}},neutral:{name:'Equilibrium',col:'#9ae6dd',desc:'+8% attack speed, +12% movement speed, +20 max mana',stats:{as:8,speed:.12,mp:20}}};
+export function evolutionInfo(){return {level:player.level,current:world.prog.evolution||null,choices:Object.entries(EVOLUTIONS).map(([id,v])=>({id,...v}))};}
+export function chooseEvolution(id){const p=world.prog;if(player.level<15||p.evolution||!EVOLUTIONS[id])return false;p.evolution=id;refreshStats();save();return true;}
+export function applyKit(kit) {const k=applyMastery(applyPassiveSouls(applyTree(applyInstances(kit))));const e=EVOLUTIONS[world.prog?.evolution];if(e){for(const [id,v] of Object.entries(e.stats))k.stats[id]=(k.stats[id]||0)+v;k.evolution={id:world.prog.evolution,col:e.col};}return k;}
 // equipped passive souls → kit stats (strength = the soul's rank)
 function applyPassiveSouls(kit) {
   const st = kit.stats, p = world.prog; if (!p || !p.psouls) return kit;

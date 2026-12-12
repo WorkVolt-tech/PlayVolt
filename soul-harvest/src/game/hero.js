@@ -854,6 +854,11 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   ctx.restore();
 }
 export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
+  if(kit?.evolution){const {id,col}=kit.evolution;ctx.save();ctx.globalAlpha=.5;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(sx,y+23,17,4,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=.7;
+  if(id==='light'){ctx.beginPath();ctx.ellipse(sx,y-28,10,3,0,0,Math.PI*2);ctx.stroke();}
+  else if(id==='dark'){for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(sx+side*8,y-20);ctx.lineTo(sx+side*17,y-30);ctx.lineTo(sx+side*13,y-10);ctx.stroke();}}
+  else{ctx.beginPath();ctx.arc(sx,y-26,5,0,Math.PI*2);ctx.stroke();}
+  ctx.restore();}
   if(p.stonePose){drawStoneHero(ctx,sx,y,p,kit,shadow);return;}
   const { look, gear } = kit, W = p.wraith;
   FEMALE = look.body === 'female';
