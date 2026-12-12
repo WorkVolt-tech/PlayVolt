@@ -1,3 +1,4 @@
+import SkillIcon from './SkillIcon.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -36,7 +37,7 @@ export default function SkillPicker({ host, slot, onClose }) {
                 return (
                   <button key={s.id} className={'strip-card' + (inThis ? ' on' : '')} style={{ borderColor: s.col }} onClick={() => pick(s.id)}
                     title={`${s.name} — ${s.desc} (${s.mp} MP, ${(s.cd / 1000).toFixed(1)} s)`}>
-                    <span className="sc-icon">{s.icon}</span>
+                    <span className="sc-icon"><SkillIcon id={s.id} fallback={s.icon}/></span>
                     <span className="sc-name">{s.name}</span>
                     <span className="sc-stats">{s.mp} MP · {(s.cd / 1000).toFixed(1)}s <i>{'◆'.repeat(s.rank)}</i></span>
                     {(inThis || inOther) && <span className="sc-tag">{inThis ? '✓' : (2 - slot)}</span>}

@@ -1,3 +1,4 @@
+import SkillIcon from './SkillIcon.jsx';
 import { primaryLabel } from '../game/controls.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { heldLook, itemArt } from './itemArt.js';
@@ -90,7 +91,7 @@ function MarbleBag({ inv, w, onDone }) {
           {inv.infusable.length === 0 ? <span>Collect souls from monsters first.</span> : (
             <div className="chips">
               {inv.infusable.map(s => (
-                <button key={s.id} className="chip" style={{ borderColor: s.col }} onClick={() => { const why = w.infuseGem(sel.t, sel.tier, s.id); setMsg(why); if (!why) { setOpen(null); onDone(); } }}>{s.icon} of {s.name}</button>
+                <button key={s.id} className="chip" style={{ borderColor: s.col }} onClick={() => { const why = w.infuseGem(sel.t, sel.tier, s.id); setMsg(why); if (!why) { setOpen(null); onDone(); } }}><SkillIcon id={s.id} fallback={s.icon}/> of {s.name}</button>
               ))}
             </div>
           )}
@@ -134,7 +135,7 @@ function WeaponSoul({ w, it, onDone, setMsg }) {
       </div>
       {open && (souls.length === 0 ? <span className="ct-msg">Collect souls from monsters first.</span> : (
         <div className="inv-actions">
-          {souls.map(s => <button key={s.id} disabled={it.soul === s.id} style={{ borderColor: s.col }} onClick={() => { const why = w.infuseWeapon(it.uid, s.id); setMsg(why || ''); if (!why) { setOpen(false); onDone(); } }}>{s.icon} {s.name.replace(/^the /, '')}</button>)}
+          {souls.map(s => <button key={s.id} disabled={it.soul === s.id} style={{ borderColor: s.col }} onClick={() => { const why = w.infuseWeapon(it.uid, s.id); setMsg(why || ''); if (!why) { setOpen(false); onDone(); } }}><SkillIcon id={s.id} fallback={s.icon}/> {s.name.replace(/^the /, '')}</button>)}
         </div>
       ))}
     </>
@@ -374,7 +375,7 @@ function ClassTab({ w, onSkills }) {
             <div key={c.id} className="class-card" style={{ borderColor: c.col }}>
               <div className="cc-head"><span className="cc-icon">{c.icon}</span><span className="cc-name" style={{ color: c.col }}>{c.name}</span><span className="cc-attrs">{c.attrs}</span></div>
               <p className="cc-blurb">{c.blurb}</p>
-              <ul className="cc-branches">{c.branches.map(b => <li key={b.id}><b>{b.name}</b> — {b.role}<span className="cc-act">{b.nodes[0].icon} {b.nodes[0].name}</span></li>)}</ul>
+              <ul className="cc-branches">{c.branches.map(b => <li key={b.id}><b>{b.name}</b> — {b.role}<span className="cc-act">{<SkillIcon id={'c_'+b.nodes[0].id} fallback={b.nodes[0].icon}/>} {b.nodes[0].name}</span></li>)}</ul>
               <p className="cc-fit">Strong with: <b>{c.aff}</b></p>
               <p className="cc-fit" style={{ color: c.formCol }}>{c.form}</p>
               <p className="cc-fit">Shares attributes with: <b>{c.fit.best.join(', ')}</b> — any weapon works.</p>
@@ -391,7 +392,7 @@ function ClassTab({ w, onSkills }) {
               <div className="cc-head"><span className="cc-icon">{c.icon}</span><span className="cc-name" style={{ color: c.col }}>{c.name}</span><span className="cc-attrs">{c.attrs}</span></div>
               <p className="cc-blurb">{c.blurb}</p>
               <p className="cc-fit"><b>Always:</b> {c.innate}</p>
-              <ul className="cc-branches">{c.branches.map(b => <li key={b.id}><b>{b.name}</b> — {b.role}<span className="cc-act">{b.nodes[0].icon} {b.nodes[0].name}</span></li>)}</ul>
+              <ul className="cc-branches">{c.branches.map(b => <li key={b.id}><b>{b.name}</b> — {b.role}<span className="cc-act">{<SkillIcon id={'c_'+b.nodes[0].id} fallback={b.nodes[0].icon}/>} {b.nodes[0].name}</span></li>)}</ul>
               <p className="cc-fit">Strong with: <b>{c.aff}</b></p>
               <p className="cc-fit" style={{ color: c.formCol }}>{c.form}</p>
               <button className="cc-go" style={{ borderColor: c.col }} disabled={Boolean(c.locked)} onClick={() => { if (w.pickClass(c.id)) { setBranch(0); refresh(); } }}>{c.locked ? '🔒 ' + c.locked : `Ascend as a ${c.name}`}</button>
@@ -436,7 +437,7 @@ function ClassTab({ w, onSkills }) {
                 <span className="ctn-kind">{KIND[n.kind]}{n.need ? ` · needs ${n.need} pts` : ''}</span>
                 <span className="ctn-rank">{n.rank}/{n.max}</span>
               </div>
-              <div className="ctn-name">{n.icon} {n.name}</div>
+              <div className="ctn-name">{n.kind === 'active' ? <SkillIcon id={'c_'+n.id} fallback={n.icon}/> : n.icon} {n.name}</div>
               {n.rank > 0 && <div className="ctn-now">{n.now}</div>}
               {n.next && <div className="ctn-next">{n.rank ? 'Next: ' : ''}{n.next}</div>}
               {Boolean(n.art) && <div className="ctn-art">⚔ {n.art}</div>}
@@ -470,7 +471,7 @@ function PassiveSouls({ host }) {
           return (
             <button key={i} className={'eslot' + (slot === i ? ' sel' : '') + (s.open ? '' : ' locked')} disabled={!s.open} onClick={() => setSlot(i)}>
               <span className="eslot-n">{i + 1}</span>
-              <span className="eslot-icon">{s.open ? (sv ? sv.icon : '—') : '🔒'}</span>
+              <span className="eslot-icon">{s.open ? (sv ? <SkillIcon id={sv.id} fallback={sv.icon}/> : '—') : '🔒'}</span>
               <span className="eslot-name">{s.open ? (sv ? `${sv.name} · ${sv.now}` : 'empty') : 'Level ' + s.at}</span>
               {sv && <span className="eslot-clear" role="button" aria-label="Clear slot" onClick={e => { e.stopPropagation(); w.setPassive(i, null); bump(x => x + 1); }}>✕</span>}
             </button>
@@ -481,7 +482,7 @@ function PassiveSouls({ host }) {
         <div className="ps-list">
           {info.souls.map(s => (
             <button key={s.id} className={'ps-soul' + (s.slot >= 0 ? ' on' : '')} style={{ borderColor: s.slot >= 0 ? s.col : undefined }} onClick={() => put(s.id)} disabled={!info.slots[slot].open}>
-              <span className="ps-icon">{s.icon}</span>
+              <span className="ps-icon"><SkillIcon id={s.id} fallback={s.icon}/></span>
               <span className="ps-text"><b>{s.name}</b> <i>{s.soul} · R{s.rank}{s.slot >= 0 ? ' · slot ' + (s.slot + 1) : ''}</i><span>{s.now}{s.next ? ` (rank ${s.rank + 1}: ${s.next})` : ''}</span></span>
             </button>
           ))}
@@ -505,7 +506,7 @@ function SkillsTab({ host }) {
         {state.equip.map((id, i) => (
           <button key={i} className={'eslot' + (slot === i ? ' sel' : '')} onClick={() => setSlot(i)}>
             <span className="eslot-n">{i + 1}</span>
-            <span className="eslot-icon">{id ? byId[id].icon : '—'}</span>
+            <span className="eslot-icon">{id ? <SkillIcon id={id} fallback={byId[id]?.icon}/> : '—'}</span>
             <span className="eslot-name">{id ? byId[id].name : 'empty'}</span>
             {id && <span className="eslot-clear" role="button" aria-label="Clear slot" onClick={e => { e.stopPropagation(); host.setEquip(i, null); refresh(); }}>✕</span>}
           </button>
@@ -518,7 +519,7 @@ function SkillsTab({ host }) {
           const known = x.rank > 0, inSlot = state.equip.indexOf(x.id);
           return (
             <button key={x.id} className={'skill' + (known ? '' : ' locked') + (inSlot >= 0 ? ' on' : '')} disabled={!known} onClick={() => put(x.id)}>
-              <span className="skill-icon">{known ? x.icon : '🔒'}</span>
+              <span className="skill-icon">{known ? <SkillIcon id={x.id} fallback={x.icon}/> : '🔒'}</span>
               <span className="skill-text">
                 <span className="skill-name">{x.name}{known && <span className="skill-rank"> · Rank {x.rank}{inSlot >= 0 ? ' · slot ' + (inSlot + 1) : ''}</span>}</span>
                 <span className="skill-desc">{x.desc} · {x.mp} MP</span>
@@ -662,7 +663,7 @@ function WeaponSoulTab({ w, onGear }) {
     <div className="ws-tab">
       <div className="ws-weapon" style={cur ? { borderColor: cur.col } : undefined}>
         <div className="ws-wname">{i.name}</div>
-        <div className="ws-wsoul">{cur ? <><b style={{ color: cur.col }}>{cur.icon} {cur.name} soul</b> — {i.shape}, which {cur.does}.</> : <>No soul yet. {i.shape} once it holds one.</>}</div>
+        <div className="ws-wsoul">{cur ? <><b style={{ color: cur.col }}><SkillIcon id={cur.id} fallback={cur.icon}/> {cur.name} soul</b> — {i.shape}, which {cur.does}.</> : <>No soul yet. {i.shape} once it holds one.</>}</div>
         {Boolean(i.form) && <div className="ws-form">{i.form}</div>}
       </div>
       <h3>Your souls <span className="ws-cost">Infusing costs {i.cost.souls} souls · {i.cost.dust} soul dust (you have {i.souls} · {i.dust})</span></h3>
@@ -670,13 +671,13 @@ function WeaponSoulTab({ w, onGear }) {
       <div className="ws-grid">
         {owned.map(o => (
           <button key={o.id} className={'ws-soul' + (o.id === i.cur ? ' cur' : '') + (sel && sel.id === o.id ? ' sel' : '')} style={{ borderColor: o.col }} onClick={() => setPick(o.id)}>
-            <span className="ws-ic">{o.icon}</span><span className="ws-nm" style={{ color: o.col }}>{o.name}</span><span className="ws-n">×{o.n} · R{o.rank}</span>
+            <span className="ws-ic"><SkillIcon id={o.id} fallback={o.icon}/></span><span className="ws-nm" style={{ color: o.col }}>{o.name}</span><span className="ws-n">×{o.n} · R{o.rank}</span>
           </button>
         ))}
       </div>
       {sel && (
         <div className="ws-detail" style={{ borderColor: sel.col }}>
-          <b style={{ color: sel.col }}>{sel.icon} {sel.name} soul in your {i.name}:</b> {i.shape}, which {sel.does}. Grows stronger with the soul's rank (R{sel.rank}).
+          <b style={{ color: sel.col }}><SkillIcon id={sel.id} fallback={sel.icon}/> {sel.name} soul in your {i.name}:</b> {i.shape}, which {sel.does}. Grows stronger with the soul's rank (R{sel.rank}).
           {sel.id === i.cur ? <div className="ws-note">This soul is already in your weapon.</div>
             : <button className="ws-go" disabled={Boolean(short)} title={short} onClick={() => infuse(sel.id)}>✦ Infuse {sel.name}{short ? ` — ${short}` : ''}</button>}
         </div>
@@ -684,7 +685,7 @@ function WeaponSoulTab({ w, onGear }) {
       {msg && <p className="ct-msg">{msg}</p>}
       {locked.length > 0 && (
         <details className="ws-locked"><summary>Souls you haven't found ({locked.length})</summary>
-          {locked.map(o => <div key={o.id} className="ws-lk"><span>{o.icon} <b>{o.name}</b> — {o.does}.</span><i>Dropped by: {o.from}</i></div>)}
+          {locked.map(o => <div key={o.id} className="ws-lk"><span><SkillIcon id={o.id} fallback={o.icon}/> <b>{o.name}</b> — {o.does}.</span><i>Dropped by: {o.from}</i></div>)}
         </details>
       )}
     </div>

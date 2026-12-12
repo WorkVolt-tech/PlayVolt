@@ -1,3 +1,4 @@
+import { skillIconMarkup } from './skillIcons.js';
 // DOM HUD updates: HP/MP/XP bars, souls, skill bar, potions, soul ranks, messages.
 import { RANK_AT, rankOf } from '../combat/skills.js';
 import { SOULS } from '../combat/souls.js';
@@ -18,7 +19,7 @@ export function updateSkillBar() {
   for (let i = 0; i < 2; i++) for (const el of slotEls(i)) {
     const sk = game.equip[i];
     const key = primaryLabel(S.binds, 'skill' + (i + 1)), r = sk ? (sk.cls ? sk.rank : rankOf(sk.id)) : 0;
-    el.querySelector('.sk-body').innerHTML = sk ? `<span class="sk-name">${sk.name}</span><span class="sk-icon">${sk.icon}</span><span class="sk-key">${key}</span><span class="sk-cost">${sk.mp} MP</span><span class="sk-rank">${'◆'.repeat(r)}</span>` : `<span class="sk-name">empty</span><span class="sk-icon">—</span><span class="sk-key">${key}</span><span class="sk-cost"></span>`;
+    el.querySelector('.sk-body').innerHTML = sk ? `<span class="sk-name">${sk.name}</span><span class="sk-icon">${skillIconMarkup(sk.id)}</span><span class="sk-key">${key}</span><span class="sk-cost">${sk.mp} MP</span><span class="sk-rank">${'◆'.repeat(r)}</span>` : `<span class="sk-name">empty</span><span class="sk-icon">—</span><span class="sk-key">${key}</span><span class="sk-cost"></span>`;
     el.classList.toggle('has', !!sk); el.style.boxShadow = sk ? `0 0 8px ${sk.col}55` : '';
   }
 }
@@ -51,7 +52,7 @@ export function updateSoulPanel() {
     const pct = hi ? (n - lo) / (hi - lo) * 100 : 100;
     const div = document.createElement('div'); div.className = 'soul-entry';
     div.title = hi ? (hi - n) + ' more for rank ' + (r + 1) : 'max rank';
-    div.innerHTML = `<span class="se-icon">${s.icon}</span><span class="se-rank">R${r}</span><div class="se-bar"><div class="se-fill" style="width:${pct}%;background:${s.col}"></div></div><span class="se-count">${hi ? n + '/' + hi : 'MAX'}</span>`;
+    div.innerHTML = `<span class="se-icon">${skillIconMarkup(s.id)}</span><span class="se-rank">R${r}</span><div class="se-bar"><div class="se-fill" style="width:${pct}%;background:${s.col}"></div></div><span class="se-count">${hi ? n + '/' + hi : 'MAX'}</span>`;
     div.style.cursor = 'pointer'; div.onclick = () => S.openWorldUI && S.openWorldUI({ kind: 'wsoul' });   // tap a soul: put it in your weapon
     cont.appendChild(div);
   });

@@ -594,3 +594,9 @@
 #magic-controls .magic-buttons{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}
 #magic-controls .chosen{border-color:#bcb8ff;background:#41316e}
 @media(pointer:coarse){#magic-controls{top:34px}#magic-controls button,#magic-controls select{min-height:32px}}
+
+/* Shared original skill artwork; fit existing compact mobile controls. */
+.ability-icon{display:inline-block;width:1.38em;height:1.38em;object-fit:contain;vertical-align:middle;flex-shrink:0;pointer-events:none;user-select:none;}
+.sk-icon .ability-icon,.eslot-icon .ability-icon,.skill-icon .ability-icon,.sc-icon .ability-icon{width:1em;height:1em;}
+.se-icon .ability-icon,.ps-icon .ability-icon,.ws-ic .ability-icon{width:1.15em;height:1.15em;}
+.ctn-name .ability-icon,.cc-act .ability-icon{margin-right:.15em;}
