@@ -675,7 +675,7 @@ function WeaponSoulChooser({w,i,onDone}){
     {sel&&<div className="ws-detail" style={{borderColor:sel.col}}>
       <b style={{color:sel.col}}><SkillIcon id={sel.id} fallback={sel.icon}/> {sel.name}</b>
       <span>{i.shape}, which {sel.does}.</span>
-      {sel.parents&&<span className="ws-note">{sel.parents[0]===sel.parents[1]?'Inherited parent effect at full power':'Hybrid parent effects at 60% damage each; secondary effects follow their parent rules.'}</span>}
+      {sel.parents&&<span className="ws-note">Unique creature weapon effect.{sel.parents.includes('ghost')?' Soul-carrying ranged shots also pass through walls.':''} Marble infusions still use parent effects.</span>}
       <span className="ws-note">Rank {sel.rank} · {sel.creature||sel.from}</span>
       {sel.id===i.cur?<span className="ws-note">Already infused in this weapon.</span>:<>
         {i.cur&&<span className="ws-note">This replaces the current soul. The previous infusion cost is not refunded.</span>}

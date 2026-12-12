@@ -1,4 +1,5 @@
 // Soul-infused weapons. One soul per weapon. The weapon glows in the soul's colour, its swing trail / shots take
+import { createCreatureWeaponPayloads, CREATURE_WEAPON_TEXT } from './creatureWeapon.js';
 import { TOUGH, bloodMult, meleeDamage } from '../combat/attrs.js';
 import { addFx } from '../combat/skills.js';
 import { formPayload } from '../combat/soulforms.js';
@@ -18,7 +19,7 @@ import { game } from '../game.js';
 //   raise a pillar, a whip lashes up to 3 foes; ranged weapons carry it on their shots, each in their own rhythm).
 //
 // 15 base souls and 26 creature variants × 17 weapon types. Creature variants
-// combine parent payloads (60% each; identical parents use one full payload).
+// have dedicated signature payloads, separate from marble parent effects.
 // Damage runs through meleeDamage (weapon scaling, attributes, crits) and grows with the soul's rank.
 
 
@@ -97,11 +98,11 @@ const PAYLOAD = {
   ghost(x, y, e, D) { for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) hurt(o, D * 1.1, '#cfe4ff', true);
     player.iframes = Math.max(player.iframes, 300); addPart(x, y, '#bfd8ff', 8, 3); },
 };
-for (const s of CREATURE_SOULS) {                         // creature souls: both parents' payloads at 60% each
-  const [a, b] = s.parents;
-  PAYLOAD[s.id] = a === b ? PAYLOAD[a] : (x, y, e, D) => { PAYLOAD[a](x, y, e, D * .6); PAYLOAD[b](x, y, e, D * .6); };
-  PAYLOAD_TXT[s.id] = a === b ? PAYLOAD_TXT[a] : `${PAYLOAD_TXT[a]}, and ${PAYLOAD_TXT[b]}`;
-  WSOUL_COL[s.id] = s.col;
+const signatures=createCreatureWeaponPayloads({near,hurt,heal,ring,zapLine,addFx,ctx,worldToScreen,addPart,player,glow});
+for(const s of CREATURE_SOULS){
+  PAYLOAD[s.id]=signatures[s.id];
+  PAYLOAD_TXT[s.id]=CREATURE_WEAPON_TEXT[s.id];
+  WSOUL_COL[s.id]=s.col;
 }
 export function weaponSoulReady(type,id){return Object.prototype.hasOwnProperty.call(SHAPE_TXT,type)&&Object.prototype.hasOwnProperty.call(PAYLOAD,id)&&typeof PAYLOAD[id]==='function'&&!!PAYLOAD_TXT[id]&&!!WSOUL_COL[id];}
 export const soulPassesWalls=id=>id==='ghost'||!!SOUL[id]?.parents?.includes('ghost');
