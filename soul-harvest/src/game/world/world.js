@@ -280,6 +280,7 @@ function recordBossDefeat(e){
   if(b.lair){completeLair(e);return;}
   if(b.cursed){completeCurse(e);return;}
   if(b.legendary){completeLegendary(e);return;}
+  if(b.secret){e.bossRecorded=true;p.flags[b.flag]=true;world.bossDone=2500;addGold(1800);save();notif('Hidden sanctum conquered — claim your Mythic reward in Haven.');return;}
   const firstKill=!p.flags[b.flag],ability=b.drop?.[0]==='ability'?b.drop[1]:null;
   const newAbility=ability&&!p.abilities.has(ability);
   p.flags[b.flag]=true;
@@ -455,9 +456,9 @@ const MYTHIC_REWARDS=[{"slot":"head","base":"mythic_circlet","special":"immortal
 function claimMythicRewards(){
  const p=world.prog;if(LAB||p.inv.length>=INV_CAP)return;
  // Claims persist across restarts and journeys, including a full inventory at the moment of victory.
- const pending=Object.keys(p.flags).filter(k=>p.flags[k]&&(/^journey_complete_[1-7]$/.test(k)||/^curse_abyss_\d+$/.test(k))&&!p.flags['mythic_claim_'+k]);
+ const pending=Object.keys(p.flags).filter(k=>p.flags[k]&&(/^journey_complete_[1-7]$/.test(k)||/^curse_abyss_\d+$/.test(k)||/^secret_(echo|glass|star)$/.test(k))&&!p.flags['mythic_claim_'+k]);
  if(!pending.length)return;
- const k=pending.sort()[0],n=Number(k.split('_').pop()),r=MYTHIC_REWARDS[(n-1+MYTHIC_REWARDS.length)%MYTHIC_REWARDS.length];
+ const k=pending.sort()[0],n=Number(k.split('_').pop()),r=k.startsWith('secret_')?MYTHIC_REWARDS.find(r=>r.base===({secret_echo:'mythic_circlet',secret_glass:'mythic_mantle',secret_star:'mythic_plate'}[k])):MYTHIC_REWARDS[(n-1+MYTHIC_REWARDS.length)%MYTHIC_REWARDS.length];
  const item=rollItem(r.slot,r.base,Math.max(1,Math.min(23,player.level)),{rarity:'mythic'});item.special=r.special;
  p.flags['mythic_claim_'+k]=true;if(!addItem(item))delete p.flags['mythic_claim_'+k];save();
 }
@@ -1002,7 +1003,7 @@ export function questTurnIn(qid) {
 export function newJourneyState(p){
  const journey=(p.journey||0)+1;
  // Retain permanent challenge/reward history, but reset story gates and map exploration.
- const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_|mythic_claim_)/.test(k)));
+ const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_|mythic_claim_|secret_)/.test(k)));
  flags.prologue=true;
  return {...p,journey,flags,waystone:START.at,waystones:new Set([START.at]),visited:new Set(),chests:new Set(),broken:new Set(),kills:{},relics:new Set(),quests:{},qkills:{},qitems:new Set(),track:null};
 }
