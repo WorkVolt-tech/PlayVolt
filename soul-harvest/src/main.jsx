@@ -86,7 +86,7 @@ function App({online=false,initialLook=null}) {
   const host = useRef(null);
   const open = useRef({ armory: false, picker: null }); open.current = { armory, picker };
   useEffect(() => {
-    host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => setArmory(a => a?false:LAB?'lab':true), onWorldUI: p => (p && (p.kind === 'class' || p.kind === 'wsoul') ? setArmory(p.kind) : setPanel(p)),
+    host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a => a?false:LAB?'lab':true), onWorldUI: p => (p && (p.kind === 'class' || p.kind === 'wsoul') ? setArmory(p.kind) : setPanel(p)),
       onEscape: () => { const o = open.current; if (o.armory) { setArmory(false); return true; } if (o.picker !== null) { setPicker(null); return true; } return false; } });
     const stop=online?startPartySync(host.current,setPartyStatus):()=>{};
     return () => {stop();host.current.destroy();};
@@ -94,12 +94,12 @@ function App({online=false,initialLook=null}) {
   useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || panel !== null); }, [armory, panel]);   // the skill strip does not pause
   const change = l => { const next={...l,look:{...l.look,body:loadout.look.body}};if(!LAB)lockAppearance(next.look);setLoadout(next); saveLoadout(next); if (host.current) {host.current.applyLoadout(next);host.current.world()?.save();} };
   const changeBinds = b => { setBindsState(b); saveBinds(b); if (host.current) host.current.setBinds(b); };
-  const openArmory=React.useCallback(()=>setArmory(a=>a?false:LAB?'lab':true),[]);
-  const openMap = React.useCallback(() => setPanel(p => (p && p.kind === 'map' ? null : { kind: 'map' })), []);
+  const openArmory=React.useCallback(()=>host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a=>a?false:LAB?'lab':true),[]);
+  const openMap = React.useCallback(() => host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setPanel(p => (p && p.kind === 'map' ? null : { kind: 'map' })), []);
   const press = React.useCallback(a => host.current && host.current.press(a), []);
   const release = React.useCallback(a => host.current && host.current.release(a), []);
-  const swap = React.useCallback(i => setPicker(p => (p === i ? null : i)), []);
-  const cycle = React.useCallback((i, d) => host.current && host.current.cycleEquip(i, d), []);
+  const swap = React.useCallback(i => {if(host.current?.world()?.practiceInfo())return;setPicker(p => (p === i ? null : i));}, []);
+  const cycle = React.useCallback((i,d)=>{if(!host.current?.world()?.practiceInfo())host.current?.cycleEquip(i,d);},[]);
   return (
     <div id="wrap">
       <div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩ {online&&<small> · {partyStatus}</small>}</div>

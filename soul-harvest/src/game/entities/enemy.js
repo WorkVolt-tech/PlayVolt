@@ -120,6 +120,7 @@ export class Enemy {
     addPart(this.wx, this.y, '#cc3333', 5, 3);
     if (this.hp <= 0) {
       this.hp = 0; this.dead = true; this.deathT = 50;
+      if(S.mode==='practice'){addPart(this.wx,this.y,'#aa3333',16,5);return;}
       if(this.bossDef&&game.onBossDefeat)game.onBossDefeat(this);
       addPart(this.wx, this.y, '#aa3333', 16, 5);
       if (!this.minion) game.dropLoot(this);

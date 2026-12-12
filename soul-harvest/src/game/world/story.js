@@ -16,10 +16,11 @@ import { MAPS, QUESTS, REGIONS } from './maps.js';
 
 
 export const PROLOGUE = [
-  'Three winters ago, something woke beneath the world. The Soul Devourer.',
-  'Since then the dead do not rest. Their souls are torn loose and drawn down into the Abyss — harvested.',
-  'You are Soulbound: the souls you free stay with you, and you can wield them. Haven is the last lit town.',
+  'Three winters ago, the bells of the Crimson Keep rang for the dead. But the dead did not rest. Beneath the world, an ancient hunger awakened: the Soul Devourer.',
+  'The Devourer tears souls from the fallen and draws them into the Abyss. Its Wardens guard the seals that sustain the harvest. Kingdoms have fallen, and Haven is the last town where a light still burns.',
+  'You awaken in Haven with a strange gift. You are Soulbound: instead of losing the souls you free to the Abyss, you can carry them, summon their powers, and infuse your equipment. Every battle can make you stronger.',
   'Elder Maren says the Devourer\'s harvest is held in place by its Wardens. Break them, one by one. Open the Abyss. End the harvest.',
+  'Before leaving Haven, visit any Waystone to enter the Soul Training Lab. Practice your attacks, defenses and soul skills with your own equipment. Then return to the world and begin the hunt.',
 ];
 export const CHAPTERS = [
   { n: 1, title: 'The Fallen Keep', flag: 'crimson_warden', goal: 'Defeat the Crimson Warden',

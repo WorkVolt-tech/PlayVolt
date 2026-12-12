@@ -171,11 +171,16 @@ export default function WorldPanel({ world, panel, onClose, onClass }) {
       </>
     );
   }
+  else if(panel.kind==='practice'){
+    title='Soul Training Lab';const p=world.practiceInfo();body=<div className="wp-list"><p className="wp-help">Practice with your equipped weapon, armor, soul skills and defense. Nothing earned or consumed here carries into the adventure.</p><div className="wp-sec">Choose targets</div>{[['single','Single target — learn weapon reach and combos'],['cluster','Group — practice area attacks'],['air','Flying target — aim upwards'],['live','Live enemies — dodge and counterattack'],['boss','Boss — practice attack patterns']].map(([id,label])=><button key={id} className={'wp-row '+(p?.target===id?'on':'')} onClick={()=>{world.labTargets(id);onClose();}}>{label}</button>)}<button className="wp-row" onClick={()=>{world.labToggleProtection();refresh();}}>Automatic HP / MP refill: {p?.refill?'ON':'OFF'}</button><p className="wp-help">Move and jump to position yourself. Attack repeatedly for combos; hold Attack for unlocked weapon arts. Use Defense to avoid or block damage. Soul skills consume MP and have cooldowns; use potions when needed. Check the control labels for your bindings.</p><button className="story-go" onClick={()=>{if(world.exitPractice())onClose();}}>Return to original Waystone</button></div>;
+  }
   else if (panel.kind === 'travel') {
     title = 'Waystones';
     const list = world.travelInfo();
     body = (
       <div className="wp-list">
+        <div className="wp-sec">Soul Training Lab</div><p className="wp-help">A safe practice arena using your current equipment and skills. Test combos, ranged attacks, defense and boss patterns. No experience, loot or resource loss; return here when finished.</p><button className="wp-row on" onClick={()=>{if(world.enterPractice())onClose();}}>Enter Soul Training Lab</button>
+        <div className="wp-sec">Fast travel</div>
         {list.map(w => (
           <button key={w.id} className={'wp-row' + (w.here ? ' here' : '')} disabled={!w.unlocked || w.here}
             onClick={() => { if (world.travelTo(w.id)) onClose(); }}>

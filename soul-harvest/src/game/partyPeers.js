@@ -5,7 +5,7 @@ import {player} from './entities/player.js';
 import {world} from './world/world.js';
 const peers=new Map();
 export function partyPose(){
- if(!world.mapId||!world.prog||!S.kit?.look)return null;
+ if(world.mapId==='practice_lab'||!world.mapId||!world.prog||!S.kit?.look)return null;
  const k=S.kit,l=k.look,g=k.ids;
  return {map:world.mapId,x:Math.round(player.x),y:Math.round(player.y),dir:player.dir,ground:!!player.onGround,moving:Math.abs(player.vx)>.8,dash:!!player.dashing,dead:!!player.dead,body:l.body,skin:l.skin,hairStyle:l.hairStyle,hairColor:l.hairColor,eyes:l.eyes,weapon:g.weapon,head:g.head,chest:g.chest,cloak:g.cloak,hands:g.hands,feet:g.feet,evolution:world.prog.evolution||null};
 }

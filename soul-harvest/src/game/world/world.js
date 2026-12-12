@@ -34,6 +34,7 @@ import { CHAPTERS, EPILOGUE, PROLOGUE, chapterNow, drawGuide, mainObjective, sid
 // merchants, chests, secret walls and bosses, handles death/respawn, and saves progress.
 // Only the current map exists in memory, and only enemies near the knight are simulated (see isActive).
 
+let practice=null;
 if(LAB)MAPS.soul_lab={name:'Soul Testing Lab',region:'haven',theme:'keep',w:1900,h:390,floor:350,lvl:15,foe:1,ground:[[0,350,1900,40]],plats:[[600,255,100]],portals:[],waystone:{id:'soul_lab',x:160,y:350,name:'Soul Testing Lab'},spawns:[]};
 const WAYSTONE_MAP = Object.fromEntries(Object.entries(MAPS).filter(([, m]) => m.waystone).map(([id, m]) => [m.waystone.id, id]));
 const PORTAL_W = 36;
@@ -101,7 +102,7 @@ function checkAchievements(announce=true){
 export function achievementInfo(){const p=world.prog;checkAchievements(false);return {lab:LAB,title:p.title||null,list:achievementProgress(LAB?{}:achievementMetrics(),p.achievements||[])};}
 export function equipTitle(id){const p=world.prog;if(LAB)return false;checkAchievements(false);if(id!==null&&(!p.achievements.has(id)||!ACHIEVEMENTS.some(a=>a[0]===id)))return false;p.title=id;save();return true;}
 
-export function save() { if (world.prog && !world.frozen) {checkAchievements(false);writeSave(snapshot());} }
+export function save() { if (world.prog && !world.frozen && !practice) {checkAchievements(false);writeSave(snapshot());} }
 // the save as a file you can keep, edit and load back (Armory → Controls → Save file)
 export function exportSave() { save(); return JSON.stringify(snapshot(), null, 2); }
 export function importSave(text) {
@@ -542,6 +543,7 @@ function updateCurse(dt){
 // ── per-step world logic ──────────────────────────
 export function updateWorld(dt) {
   if (!world.prog) return;
+  if(practice&&labRefill&&!player.dead){player.hp=player.maxHp;player.mp=player.maxMp;updateHP();updateMP();}
   if(LAB){refillLab();if(labRefill&&!player.dead){if(player.hp!==player.maxHp){player.hp=player.maxHp;updateHP();}if(player.mp!==player.maxMp){player.mp=player.maxMp;updateMP();}}}
   if (world.banner && (world.banner.t -= dt) <= 0) world.banner = null;
   if (world.trans) { stepTransition(dt); return; }
@@ -673,7 +675,7 @@ export function updateWorld(dt) {
   }
   // waystones wake up as you pass them: checkpoint + full heal
   const ws = world.waystone;
-  if (ws && Math.abs(player.x - ws.x) < 40 && Math.abs(player.y + player.h / 2 - ws.y) < 30 && world.prog.waystone !== ws.id) {
+  if (!practice && ws && Math.abs(player.x - ws.x) < 40 && Math.abs(player.y + player.h / 2 - ws.y) < 30 && world.prog.waystone !== ws.id) {
     const isNew = !world.prog.waystones.has(ws.id);
     world.prog.waystones.add(ws.id); world.prog.waystone = ws.id;
     player.hp = player.maxHp; player.mp = player.maxMp; updateHP(); updateMP();
@@ -695,7 +697,7 @@ export function updateWorld(dt) {
     } });
   }
   if(world.mapId==='haven'&&!LAB&&near(550,350,44))opts.push({x:550,y:350,label:world.prog.flags.devourer?'↑ Begin New Game+'+(world.prog.journey+1):'🔒 Gate of Rebirth',go:()=>requestNewJourney()});
-  if (ws && near(ws.x, ws.y, 40)) opts.push({ x: ws.x, y: ws.y, label: '↑ Fast travel', go: () => S.openWorldUI && S.openWorldUI({ kind: 'travel' }) });
+  if (ws && near(ws.x, ws.y, 40)) opts.push({ x: ws.x, y: ws.y, label: practice?'↑ Training controls':'↑ Fast travel / Training Lab', go: () => S.openWorldUI && S.openWorldUI({ kind: practice?'practice':'travel' }) });
   for (const n of world.npcs) if (near(n.x, n.y, 44)) {
     if (n.kind === 'quest') { const q = QUESTS[n.quest]; opts.push({ x: n.x, y: n.y, label: '↑ Talk: ' + q.who, go: () => { questTalk(n.quest); S.openWorldUI && S.openWorldUI({ kind: 'npc', quest: n.quest, name: q.who }); } }); }
     else opts.push({ x: n.x, y: n.y, label: '↑ ' + n.name, go: () => S.openWorldUI && S.openWorldUI({ kind: n.kind, name: n.name }) });
@@ -790,7 +792,26 @@ function stepTransition(dt) {
   if (!tr.loaded && tr.t >= 220) { tr.loaded = true; loadMap(tr.to, tr.at); }
   if (tr.t >= 440) world.trans = null;
 }
+
+export function practiceInfo(){return practice?{active:true,target:labTargetMode,refill:labRefill}:null;}
+export function enterPractice(){
+ if(LAB||practice||player.dead||world.trans||!world.waystone)return false;
+ const ws=world.waystone;if(Math.abs(player.x-ws.x)>55||Math.abs(player.y+player.h/2-ws.y)>45)return false;
+ save();
+ practice={map:world.mapId,at:ws.id,prog:structuredClone(world.prog),hp:player.hp,mp:player.mp,potions:{...player.potions},level:player.level,xp:player.xp,xpNext:player.xpNext,souls:player.souls,soulInv:{...soulInv},equip:[...game.equip],skillCD:[...game.skillCD]};
+ MAPS.practice_lab={name:'Soul Training Lab',region:'haven',theme:'keep',w:1900,h:390,floor:350,lvl:player.level,foe:1,mode:'practice',ground:[[0,350,1900,40]],plats:[[600,255,100]],portals:[],waystone:{id:'practice_lab',x:160,y:350,name:'Return Waystone'},spawns:[]};
+ labRefill=true;loadMap('practice_lab','practice_lab');labTargets('single');notif('Training only — no progress or rewards.');return true;
+}
+export function exitPractice(){
+ if(!practice)return false;
+ const p=practice;world.prog=p.prog;Object.assign(player,{level:p.level,xp:p.xp,xpNext:p.xpNext,souls:p.souls,dead:false,potions:p.potions,hp:p.hp,mp:p.mp,iframes:1200});Object.assign(soulInv,p.soulInv);game.equip=p.equip;game.skillCD=p.skillCD;
+ bindTree(world.prog);bindMastery(world.prog);bindSoulProgress(world.prog,save);bindForms(world.prog);S.attrs=world.prog.attrs;S.abilities=world.prog.abilities;resetClassFx();resetMasteryFx();
+ S.reapplyKit?.();player.maxHp=levelHp();player.maxMp=levelMp();player.hp=Math.min(p.hp,player.maxHp);player.mp=Math.min(p.mp,player.maxMp);
+ document.getElementById('msg').style.display='none';loadMap(p.map,p.at);practice=null;delete MAPS.practice_lab;trackCache=null;updateHP();updateMP();updateXP();updateSouls();updateSoulPanel();updateSkillBar();updatePotions();updateGold();save();return true;
+}
+
 export function travelTo(waystoneId) {
+  if(practice)return false;
   if (!world.prog.waystones.has(waystoneId)) return false;
   world.prog.waystone = waystoneId; startTransition(WAYSTONE_MAP[waystoneId], waystoneId); return true;
 }
@@ -800,6 +821,7 @@ function stepDeath(dt) {
   world.deadT += dt;
   if (world.deadT < 2200) return;
   world.deadT = 0;
+  if(practice){player.dead=false;document.getElementById('msg').style.display='none';loadMap('practice_lab','practice_lab');labTargets(labTargetMode);return;}
   const cursed=S.mode==='curse',curseSource=world.curse?.def.source;const lair = S.mode==='lair'; const survival = S.mode === 'survival';
   let lost = 0;
   if (!survival && !lair && !cursed) { lost = Math.floor(world.prog.gold * .1); addGold(-lost); }
@@ -1450,6 +1472,7 @@ function wrapText(txt, x, y, w, lh) {
 }
 export function drawWorldOverlay() {
   const title=ACHIEVEMENTS.find(a=>a[0]===world.prog?.title&&world.prog?.achievements?.has(a[0]));if(title&&!player.dead&&!world.ending){ctx.save();ctx.textAlign='center';ctx.font='bold 10px Cinzel,serif';ctx.strokeStyle='#191323';ctx.lineWidth=3;const x=worldToScreen(player.x),y=player.y-cam.y-52;ctx.strokeText(title[3],x,y);ctx.fillStyle='#f4d89a';ctx.fillText(title[3],x,y);ctx.restore();}
+  if(practice){ctx.save();ctx.textAlign='center';ctx.font='bold 10px sans-serif';ctx.fillStyle='#e8c870';ctx.fillText('TRAINING · No rewards · Return Waystone to change targets or exit',VW/2,24);ctx.restore();}
   if (world.map && world.map.dark && !player.dead) {                  // the Abyss: you only see what your soul-light reaches
     const sx = worldToScreen(player.x), sy = player.y - cam.y, r = world.map.dark;
     const g = ctx.createRadialGradient(sx, sy, r * .35, sx, sy, r);
@@ -1467,7 +1490,7 @@ export function drawWorldOverlay() {
       ctx.restore();
     }
   }
-  if (!world.trans && !world.ending && world.prog.flags.prologue && world.prog.guide !== false) { const t = trackInfo(); drawGuide([t.main, t.side]); }
+  if (!practice && !world.trans && !world.ending && world.prog.flags.prologue && world.prog.guide !== false) { const t = trackInfo(); drawGuide([t.main, t.side]); }
   if (world.chapterCard) {                                            // a chapter of the story closes
     const c = world.chapterCard, t = (c.t += 16.7), a = Math.min(1, t / 900) * Math.min(1, Math.max(0, (7000 - t) / 900));
     if (t > 7000) world.chapterCard = null;
@@ -1512,7 +1535,7 @@ export function labEquip(uid,id,rank){
  return {slot:'weapon',base:inst.base};
 }
 export function labTargets(mode='cluster'){
- if(!LAB||world.mapId!=='soul_lab'||!['single','cluster','live','air','boss'].includes(mode))return false;
+ if((!LAB&&!practice)||!['soul_lab','practice_lab'].includes(world.mapId)||!['single','cluster','live','air','boss'].includes(mode))return false;
  labTargetMode=mode;game.enemies=[];game.spawnQ=[];game.timers=[];fxs.length=0;wshots.length=0;projectiles.length=0;enemyShots.length=0;hazards.length=0;
  const add=(type,x,y,hp,stationary=false)=>{
   const t=stationary?{...type,ai(e){e.vx=0;},speed:0,attacks:{},rest:100000}:type;
@@ -1526,4 +1549,4 @@ export function labTargets(mode='cluster'){
  else {for(let i=0;i<3;i++)add(ET.skeleton,start+dir*i*65,330,1500,false);}
  player.dir=dir;player.hp=player.maxHp;player.mp=player.maxMp;player.iframes=0;updateHP();updateMP();return true;
 }
-export function labToggleProtection(){if(!LAB)return false;labRefill=!labRefill;return labRefill;}
+export function labToggleProtection(){if(!LAB&&!practice)return false;labRefill=!labRefill;return labRefill;}
