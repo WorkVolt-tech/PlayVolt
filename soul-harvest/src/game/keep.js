@@ -10,7 +10,7 @@ import { cancelCharge, masteryFx } from './combat/mastery.js';
 import { ammo, wshots } from './combat/ranged.js';
 import { SOULS } from './combat/souls.js';
 import { codeMap, loadBinds } from './controls.js';
-import { held, press, release, setBinds } from './core/input.js';
+import { clearHeld, held, press, release, setBinds } from './core/input.js';
 import { GROUND, S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setCtx, setVW, soulInv, soulOrbs } from './core/state.js';
 import { updateCam } from './core/util.js';
 import { BOSSES } from './entities/bosses.js';
@@ -116,7 +116,7 @@ function applyLoadout(l) {
 function setArmoryOpen(v) {
   cancelCharge();
   S.armoryOpen = !!v;
-  for (const k in held) held[k] = false;
+  clearHeld();
   clearTaps();
 }
 

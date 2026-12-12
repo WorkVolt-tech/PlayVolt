@@ -8,6 +8,7 @@ import Armory,{LookTab} from './ui/Armory.jsx';
 import {characterLook,lockAppearance,loadSave} from './game/world/save.js';
 import {DEFAULT_LOADOUT} from './game/gear.js';
 import Controller from './ui/Controller.jsx';
+import {startGamepad, GAMEPAD_HELP} from './game/gamepad.js';
 import SkillPicker from './ui/SkillPicker.jsx';
 import QuestTracker from './ui/QuestTracker.jsx';
 import WorldPanel from './ui/WorldPanel.jsx';
@@ -79,6 +80,8 @@ function ControlsLine({ binds }) {
 
 function App({online=false,initialLook=null,onMenu}) {
   const [partyStatus,setPartyStatus]=useState('Solo');
+  const [padName,setPadName]=useState('');
+  const padUI=useRef({});
  const [pauseMenu,setPauseMenu]=useState(false),[returning,setReturning]=useState(false),[menuError,setMenuError]=useState('');
   const [loadout, setLoadout] = useState(()=>({ ...loadLoadout(), ...(initialLook?{look:initialLook}: {}) }));
   const [binds, setBindsState] = useState(loadBinds);
@@ -102,11 +105,14 @@ function App({online=false,initialLook=null,onMenu}) {
   const release = React.useCallback(a => host.current && host.current.release(a), []);
   const swap = React.useCallback(i => {if(host.current?.world()?.practiceInfo())return;setPicker(p => (p === i ? null : i));}, []);
   const cycle = React.useCallback((i,d)=>{if(!host.current?.world()?.practiceInfo())host.current?.cycleEquip(i,d);},[]);
+  padUI.current={modal:!!(armory||panel||picker!==null||pauseMenu),close:()=>{if(pauseMenu)setPauseMenu(false);else if(armory)setArmory(false);else if(picker!==null)setPicker(null);else if(panel)setPanel(null);},menu:()=>{if(pauseMenu)setPauseMenu(false);else if(armory||panel||picker!==null){setArmory(false);setPanel(null);setPicker(null);}else if(onMenu)setPauseMenu(true);else openArmory();},armory:openArmory,map:openMap};
+  useEffect(()=>startGamepad({press:a=>host.current?.press(a,'gamepad'),release:a=>host.current?.release(a,'gamepad'),ui:()=>padUI.current,onConnection:setPadName}),[]);
   return (
     <div id="wrap">
       <div className="sh-game-top"><div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩ <small> · {online?partyStatus:'Solo'}</small></div>{onMenu&&<button className="sh-menu-toggle" onClick={()=>setPauseMenu(true)} aria-label="Game menu">☰ Menu</button>}</div>
       <GameDom onArmory={openArmory} onMap={openMap} onPress={press} onRelease={release} onSwap={swap} onCycle={cycle} />
       <ControlsLine binds={binds} />
+      {padName&&<details className="sh-pad-status"><summary>🎮 Controller connected</summary><small>{padName} · {GAMEPAD_HELP}</small></details>}
       <Controller onPress={press} onRelease={release} onSwap={swap} onArmory={openArmory} />
       {picker !== null && host.current && <SkillPicker host={host.current} slot={picker} onClose={() => setPicker(null)} />}
       <QuestTracker hostRef={host} onOpen={p => setPanel(p)} />

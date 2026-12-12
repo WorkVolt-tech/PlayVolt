@@ -8,10 +8,14 @@ import { updatePotions, updateSkillBar } from '../ui/hud.js';
 
 // ── input (rebindable actions; keyboard and touch both call press/release) ──
 export const held = {}, taps = {};
-export function press(action) {
+const sources=new Map();
+export function clearHeld(){sources.clear();for(const k in held)held[k]=false;}
+export function press(action,source='touch') {
   if (action === 'armory') { if (S.onArmoryKey) S.onArmoryKey(); return; }
   if (action === 'map') { if (!S.armoryOpen && !S.gamePaused && S.openWorldUI && S.mode === 'world') S.openWorldUI({ kind: 'map' }); return; }
   if (S.armoryOpen) return;
+  if(!sources.has(action))sources.set(action,new Set());
+  const set=sources.get(action);if(set.has(source))return;set.add(source);
   if (S.clash && !S.clash.result) {
     if (action === 'attack' && !held.attack) clashTap();
     else if (action === 'dash' && !held.dash) clashDodge();          // dash cancels the lock
@@ -26,7 +30,7 @@ export function press(action) {
   if (action === 'hpPotion') player.drinkPotion('hp');
   if (action === 'mpPotion') player.drinkPotion('mp');
 }
-export function release(action) { held[action] = false; }
+export function release(action,source='touch') { const set=sources.get(action);set?.delete(source);held[action]=!!set?.size;if(!held[action])sources.delete(action); }
 document.addEventListener('keydown', e => {
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.key === 'Escape') {                       // Escape only ever closes things (Armory, skill strip); world panels close themselves
@@ -39,14 +43,14 @@ document.addEventListener('keydown', e => {
   const acts = S.byCode[e.code]; if (!acts) return;
   e.preventDefault();
   if (e.repeat) return;
-  acts.forEach(press);
+  acts.forEach(a=>press(a,'key:'+e.code));
 });
-document.addEventListener('keyup', e => { const acts = S.byCode[e.code]; if (acts) acts.forEach(release); });
+document.addEventListener('keyup', e => { const acts = S.byCode[e.code]; if (acts) acts.forEach(a=>release(a,'key:'+e.code)); });
 // If the browser window loses keyboard focus (another app, a system pop-up such as Windows' Sticky Keys
 // prompt, the address bar…), key presses stop reaching the game. Pause and say so instead of silently
 // ignoring input; any click or key press on the page resumes.
-window.addEventListener('blur', () => { for (const k in held) held[k] = false; if (!player.dead) S.focusLost = true; });
+window.addEventListener('blur', () => { clearHeld(); if (!player.dead) S.focusLost = true; });
 window.addEventListener('focus', () => { S.focusLost = false; });
 document.addEventListener('pointerdown', () => { if (S.focusLost) { S.focusLost = false; window.focus(); } });
 document.addEventListener('keydown', () => { S.focusLost = false; }, true);
-export function setBinds(b) { S.binds = b; S.byCode = codeMap(b); for (const k in held) held[k] = false; updateSkillBar(); updatePotions(); }
+export function setBinds(b) { S.binds = b; S.byCode = codeMap(b); clearHeld(); updateSkillBar(); updatePotions(); }

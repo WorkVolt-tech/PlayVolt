@@ -54,8 +54,8 @@ export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape 
   return {
     partyPose(){return keep?.partyPose()||null;},
     setPartyPeers(rows){keep?.setPartyPeers(rows);},
-    press(a) { if (keep) keep.press(a); },
-    release(a) { if (keep) keep.release(a); },
+    press(a,source) { if (keep) keep.press(a,source); },
+    release(a,source) { if (keep) keep.release(a,source); },
     setBinds(b) { if (keep) keep.setBinds(b); },
     getSkills() { return keep ? keep.getSkills() : { equip: [], list: [] }; },
     setEquip(slot, id) { if (keep) keep.setEquip(slot, id); },
