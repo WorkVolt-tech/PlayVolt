@@ -10,12 +10,14 @@ export async function openCharacter(user,{importGuest=false}={}){
  if(error)throw error;
  let state=data?.character||null,revision=data?.revision||0,dirty=false,busy=null,blocked=false,status='Cloud ready';
  const key='soulHarvest.cloud.'+user.id;
- if(!state&&importGuest)state=localStore.load();
+ // Only offer guest import when neither an online save nor a pending account recovery exists.
  if(state?.lab)throw Error('Test Lab saves cannot be uploaded');
  // Never choose between conflicting saves by timestamps. Keep a separate recovery copy.
  let recovery=null;try{recovery=JSON.parse(localStorage.getItem(key)||'null');}catch{}
  if(recovery?.pending&&recovery.revision===revision&&recovery.character){state=recovery.character;dirty=true;}
  else if(recovery?.pending){status='Cloud changed on another device. Recovery copy retained.';blocked=true;}
+ if(blocked)throw Error(status);
+ if(!state){const guest=localStore.load();if(guest&&!guest.lab&&(typeof importGuest==='function'?await importGuest(guest):importGuest))state=guest;}
  if(!data&&state)dirty=true;
  const cache=()=>{try{localStorage.setItem(key,JSON.stringify({character:state,revision,pending:dirty}));}catch{}};
  const flush=async()=>{
