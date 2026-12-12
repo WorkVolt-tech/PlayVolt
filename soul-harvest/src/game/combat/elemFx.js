@@ -1,3 +1,34 @@
+// Held electricity is a short spark travelling along the weapon itself.
+// Keep the larger branching lightningArc for attack releases and impacts.
+const clamp01=v=>Math.max(0,Math.min(1,v));
+export function travellingSpark(path,t,scale=1,seed=0){
+ // Arc-length sampling keeps the pulse moving evenly on a curved whip or bow.
+ const samples=24,points=[],dist=[0];
+ for(let i=0;i<=samples;i++){const p=path(i/samples);points.push(p);if(i)dist.push(dist[i-1]+Math.hypot(p[0]-points[i-1][0],p[1]-points[i-1][1]));}
+ const length=dist[samples];if(length<.5)return null;
+ const travel=Math.max(230,Math.min(700,length*10)),period=travel+310;
+ const cycle=Math.floor((t+seed*173)/period),age=((t+seed*173)%period+period)%period;
+ if(age>=travel)return null;
+ const phase=age/travel,head=phase*length,span=Math.min(length*.38,8*scale),tail=Math.max(0,head-span);
+ if(head-tail<.3)return null;
+ const at=d=>{d=Math.max(0,Math.min(length,d));let i=1;while(i<samples&&dist[i]<d)i++;const f=(d-dist[i-1])/Math.max(.0001,dist[i]-dist[i-1]);return [points[i-1][0]+(points[i][0]-points[i-1][0])*f,points[i-1][1]+(points[i][1]-points[i-1][1])*f];};
+ const n=5,pts=[];
+ for(let i=0;i<=n;i++){const d=tail+(head-tail)*i/n,p=at(d),a=at(d-.8),b=at(d+.8),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.max(.001,Math.hypot(dx,dy)),j=i===0||i===n?0:(i%2?1:-1)*(1.1+.35*Math.sin(cycle*2.3+i+seed))*scale;pts.push([p[0]-dy/l*j,p[1]+dx/l*j]);}
+ const alpha=Math.min(1,phase*12,(1-phase)*8);
+ return {points:pts,alpha,phase,length,head,tail};
+}
+export function drawTravellingSpark(c,path,t,scale=1,seed=0,col='#ffe04a'){
+ const spark=travellingSpark(path,t,scale,seed);if(!spark)return;
+ const pts=spark.points,trace=()=>{c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
+ c.save();c.globalCompositeOperation='source-over';c.lineCap='butt';c.lineJoin='miter';
+ c.strokeStyle=col;c.globalAlpha=spark.alpha*.23;c.lineWidth=2.6*scale;trace();
+ c.globalAlpha=spark.alpha*.94;c.lineWidth=1.25*scale;trace();
+ c.strokeStyle='#fffbd5';c.globalAlpha=spark.alpha*.75;c.lineWidth=.5*scale;trace();
+ // Tiny detached-looking glint at the moving front, not a stationary aura.
+ const [x,y]=pts[pts.length-1];c.fillStyle=col;c.globalAlpha=spark.alpha*.85;c.fillRect(x-.55*scale,y-.55*scale,1.1*scale,1.1*scale);
+ c.restore();
+}
+
 // Angular, branching electric arcs. No filled flame silhouettes, no random
 // frame-to-frame flicker; redraw the jagged path at a controlled cadence.
 export function lightningArc(c,x,y,tx,ty,t=0,seed=0,scale=1,alpha=1,col='#e5b93c'){

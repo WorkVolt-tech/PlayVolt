@@ -1,6 +1,6 @@
 import { formPose } from './combat/soulforms.js';
 import { GUNS, drawRangedWeapon, isRanged } from './combat/ranged.js';
-import { elemBit, lightningArc } from './combat/elemFx.js';
+import { elemBit, lightningArc, drawTravellingSpark } from './combat/elemFx.js';
 import { soulElement } from './loot/dualWeaponVisuals.js';
 import { REST } from './gear.js';
 // Soul Harvest — the hooded knight, drawn from his look + equipment.
@@ -407,6 +407,19 @@ function zone(w, ang, len, hx, hy) {
       return u => L(len * (.3 + u * .65));                                                                                           // blades: sword, greatsword, daggers, whip
   }
 }
+// Electrical path uses the actual held weapon geometry rather than fixed
+// particles at the damage zone. Staff/wand run up the shaft; whip follows links.
+function electricPath(w,ang,len,hx,hy,curve){
+ if(curve)return curve;
+ const c=Math.cos(ang),s=Math.sin(ang),L=(a,b=0)=>[hx+c*a-s*b,hy+s*a+c*b];
+ switch(w.type){
+ case 'staff':return u=>L(-12+55*u);
+ case 'wand':return u=>L(2+14*u);
+ case 'spear':return u=>L(3+(len-1)*u);
+ case 'sword':case 'greatsword':case 'daggers':return u=>L(5+Math.max(1,len-5)*u);
+ default:return zone(w,ang,len,hx,hy);
+ }
+}
 function weaponExtras(ctx, w, ang, len, hx, hy, curve = null) {
   const L = w.look, c = Math.cos(ang), s = Math.sin(ang), px = -s, py = c, t = performance.now();
   const ranged = isRanged(w.type), chain=w.type==='whip'&&curve, Z = curve ? u => curve(.45 + .55 * u) : zone(w, ang, len, hx, hy);
@@ -435,6 +448,11 @@ function weaponExtras(ctx, w, ang, len, hx, hy, curve = null) {
   if(L.soul)layers.push({fx:soulElement(L.soulId),col:[L.soul,'#ffffff'],sc:L.mix?.soul||1});
   layers.sort((a,b)=>b.sc-a.sc);
   for(let j=0;j<layers.length;j++){const {fx,col,sc}=layers[j],n=chain?1:ranged?4:5;
+    if(fx==='lightning'){
+      // One compact pulse at a time, moving from the grip toward the tip.
+      // Separate phases preserve dual-element strength without a dense corona.
+      drawTravellingSpark(ctx,electricPath(w,ang,len,hx,hy,curve),t,sc,j+1,col[0]);continue;
+    }
     ctx.save();ctx.globalCompositeOperation='lighter';
     for(let i=0;i<n;i++){const ph=(t*.002+i*.37+j*.43)%1,[x,y]=chain?curve(1):Z((i+.5)/n);
       const side=layers.length>1?(j===0?-1:1):0,off=side*(chain?1.4:2.4);
