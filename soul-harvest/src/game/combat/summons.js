@@ -182,13 +182,13 @@ export function rallySummons(p,ultimate=false){
 }
 export function staffCast(p,d){
   if(S.ATK?.type!=='staff'||p.dead)return false;
-  if(d.id==='up'){commandSummons('Defend');floatTxt(p.x,p.y-44,'DEFEND','#a4baff');return true;}
   if(d.id==='crouch'){commandSummons('Recall');floatTxt(p.x,p.y-44,'RECALL','#bca0ff');return true;}
+  if(d.id!=='up')return false;
   const choices=owned();
   if(!choices.length){floatTxt(p.x,p.y-44,'HARVEST A SOUL FIRST','#bca0ff');return false;}
   if(!choices.some(s=>s.id===selected))selected=choices[0].id;
   const id=selected,n=cost(id),r=role(id);
-  if(usedCapacity()+n>soulCapacity(p)){commandSummons('Attack');floatTxt(p.x,p.y-44,'SOUL CAPACITY FULL','#bca0ff');return false;}
+  if(usedCapacity()+n>soulCapacity(p)){floatTxt(p.x,p.y-44,'SOUL CAPACITY FULL','#bca0ff');return false;}
   // A soul is a learned archetype, not a consumable. MP pays for each soldier.
   const price=Math.max(1,Math.ceil((6+n*5)*(1-(S.kit.stats.manaCost||0)/100)));
   if(p.mp<price){floatTxt(p.x,p.y-44,'NOT ENOUGH MANA','#a5baff');return false;}
@@ -497,7 +497,7 @@ function updateMagicControls(p){
     }
     const grid=document.createElement('div');grid.className='magic-buttons';
     for(const cmd of [...modes,'Recall']){const b=document.createElement('button');b.type='button';b.textContent=cmd;b.classList.toggle('chosen',mode===cmd);b.onclick=()=>{commandSummons(cmd);uiSig='';b.blur();};grid.appendChild(b);}pane.appendChild(grid);
-    const hint=document.createElement('div');hint.className='magic-label';hint.textContent='Attack: summon · Up+attack: defend · Down+attack: recall';pane.appendChild(hint);
+    const hint=document.createElement('div');hint.className='magic-label';hint.textContent='Attack: soul bolt · Up+attack: summon · Down+attack: recall';pane.appendChild(hint);
     const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Dismiss army';dismiss.onclick=()=>{clearSummons();uiSig='';dismiss.blur();};pane.appendChild(dismiss);
   }
 }

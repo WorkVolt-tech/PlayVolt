@@ -46,7 +46,7 @@ export const MASTERY = {
   machinegun: { name: 'Machine gun', basic: 'Sustained fire', t: ['Overdrive', 'After 1.5 s of firing, +50% fire rate'], s: ['Belt-Fed', '+50% magazine capacity'], u: ['Lead Storm', 'Keep firing 3 s: 4 s of double damage without reloading'] },
   rifle: { name: 'Assault rifle', basic: 'Three-round bursts', t: ['Marksman Shot', 'One aimed shot: triple damage, pierces 5'], s: ['Steady Aim', 'The last round of each burst always crits'], u: ['Killzone', 'Five marksman shots, each at a different foe'] },
   bazooka: { name: 'Bazooka', basic: 'Rockets', t: ['Cluster Rocket', 'The rocket bursts into three bomblets'], s: ['Napalm', 'Explosions leave burning ground'], u: ['Doomsday', 'Five rockets fall from the sky ahead'] },
-  staff: { name: 'Staff', basic: 'Soul soldiers', t: ['Soul Rally', 'Recall soldiers and strengthen their attacks for 4.5 seconds'], s: ['Soul Command', 'Staff mastery strengthens soldier damage'], u: ['Soul Legion', 'Recall and empower the army for 9 seconds'] },
+  staff: { name: 'Staff', basic: 'Soul bolts & soldiers', t: ['Soul Rally', 'Recall soldiers and strengthen their attacks for 4.5 seconds'], s: ['Soul Command', 'Staff mastery strengthens soldier damage'], u: ['Soul Legion', 'Recall and empower the army for 9 seconds'] },
   wand: { name: 'Wand', basic: 'Seeking sparks', t: ['Spark Storm', 'Six homing sparks at once'], s: ['Chain Spark', 'Sparks leap to a second foe'], u: ['Arcane Torrent', 'Two seconds of pouring sparks'] },
 };
 
@@ -89,7 +89,7 @@ export function applyMastery(kit) {
 }
 
 // ── hold-to-charge techniques ─────────────────────
-const fx = { hold: 0, techCD: 0, ultCD: 0, riposte: 0, punches: 0, shots: 0, storm: 0, overdrive: false };
+const fx = { staffCommandHold: false, hold: 0, techCD: 0, ultCD: 0, riposte: 0, punches: 0, shots: 0, storm: 0, overdrive: false };
 export const masteryFx = fx;
 const TECH_HOLD = 450, ULT_HOLD = 1250;
 const type = () => S.ATK && S.ATK.type;
@@ -97,12 +97,16 @@ const finisherDmg = () => { const c = S.ATK.combo; return c[c.length - 1].dmg; }
 const foesNear = (r, n = 99) => game.enemies.filter(e => !e.dead && !e.hidden && Math.hypot(e.wx - player.x, e.y - player.y) < r).sort((a, b) => Math.hypot(a.wx - player.x, a.y - player.y) - Math.hypot(b.wx - player.x, b.y - player.y)).slice(0, n);
 
 // called every frame from the player update with whether Attack is held
-export function chargeUpdate(dt, held) {
+export function chargeUpdate(dt, held, staffCommand=false) {
   if (fx.techCD > 0) fx.techCD -= dt;
   if (fx.ultCD > 0 && (fx.ultCD -= dt) <= 0 && lvl(type()) >= 30) floatTxt(player.x, player.y - 60, 'ULTIMATE READY', '#ffd27a');
   if (fx.riposte > 0) fx.riposte -= dt;
   if (fx.storm > 0) fx.storm -= dt;
   const t = type(); if (!t || player.dead) { fx.hold = 0; return; }
+  if(t==='staff'){
+    if(held&&staffCommand)fx.staffCommandHold=true;
+    if(fx.staffCommandHold){fx.hold=0;if(!held)fx.staffCommandHold=false;return;}
+  }else fx.staffCommandHold=false;
   const L = lvl(t);
   if (t === 'machinegun') {                                         // the machine gun charges by firing
     fx.hold = held ? fx.hold + dt : 0;

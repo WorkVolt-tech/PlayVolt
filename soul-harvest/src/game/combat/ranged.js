@@ -20,7 +20,7 @@ import { platforms } from '../world/level.js';
 //   Bow      — quick two-arrow chain ending in a 3-arrow volley; arrows arc a little and hit harder after flying
 //              a long way (precision: +30% past 260 px).
 //   Crossbow — slow, heavy bolts that fly flat and pierce up to 3 foes; the shot kicks you back a step.
-//   Staff    — summon harvested souls and command the army.
+//   Staff    — slow soul bolts; Up + Attack summons, Down + Attack recalls.
 //   Wand     — fast elemental bolts with selectable attunements.
 // Staff and wand attacks cost mana (staff 4 per orb, double on the finisher; wand 1 per spark). With too little
 // mana they still fire, but fizzle: 40% damage and no blast.
@@ -35,6 +35,8 @@ import { platforms } from '../world/level.js';
 const ARROW = { kind: 'arrow', spd: 13, grav: .05, life: 70, col: '#f4e4c0', r: 4 };
 const BOLT = { kind: 'bolt', spd: 17, grav: 0, life: 60, col: '#dfe8f0', r: 4, pierce: 3 };
 const ORB = { kind: 'orb', spd: 7.5, grav: 0, life: 75, col: '#b48aff', r: 7, aoe: 58 };
+// A small, low-DPS spirit bolt, separate from the heavy orbs used by soul/weapon skills.
+const SOUL_BOLT = { kind:'orb', spd:7, grav:0, life:48, col:'#a48aff', r:5, aoe:19, staffBolt:true };
 const SPARK = { kind: 'spark', spd: 11, grav: 0, life: 50, col: '#ffb060', r: 4, homing: .09 };
 
 const BULLET = { kind: 'bullet', spd: 22, grav: 0, life: 42, col: '#ffe9a0', r: 3, muzzle: 1 };
@@ -76,10 +78,10 @@ export const RANGED = {
   },
   staff: {
     trait: { clashPow: .7, mana: 1, castSlow: .55 },
-    combo: [{ id:'summon',dur:600,a0:290,a1:325,dmg:22,aim:-1.1,blade:40,shot:{kind:'summon'} }],
+    combo: [{ id:'soulbolt',dur:460,a0:210,a1:245,dmg:10,aim:-.04,blade:40,shot:SOUL_BOLT,kb:2 }],
     crouch: { id:'crouch',dur:400,a0:150,a1:185,dmg:0,aim:-.9,blade:40,shot:{kind:'summon'} },
-    air: { id:'air',dur:550,a0:240,a1:275,dmg:20,aim:-1.1,blade:40,shot:{kind:'summon'} },
-    up: { id:'up',dur:400,a0:150,a1:185,dmg:0,aim:-1.2,blade:40,shot:{kind:'summon'} },
+    air: { id:'air',dur:440,a0:180,a1:215,dmg:10,aim:.85,blade:40,shot:SOUL_BOLT,kb:2 },
+    up: { id:'up',dur:600,a0:290,a1:325,dmg:0,aim:-1.2,blade:40,shot:{kind:'summon'} },
   },
   wand: {
     trait: { clashPow: .7, mana: 1 },                             // cheap, fast, cast on the move
@@ -154,7 +156,7 @@ export function fireShots(p, d) {
     if (p.mp >= cost) { p.mp -= cost; if (S.updateMP) S.updateMP(); } else { weak = true; if (!p.fizzleT || p.fizzleT < Date.now()) { floatTxt(p.x, p.y - 48, 'NO MANA', '#6a8aff'); p.fizzleT = Date.now() + 1200; } }
   }
   const shoulderShot = S.ATK.type === 'bazooka' ? bazookaMuzzle(d.aim) : null;
-  const n = sh.n || 1, col = att ? att.col : (S.kit.gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? S.kit.gear.weapon.glow : sh.col;
+  const n = sh.n || 1, col = sh.staffBolt ? sh.col : att ? att.col : (S.kit.gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? S.kit.gear.weapon.glow : sh.col;
   for (let i = 0; i < n; i++) {
     const aim = d.aim + (n > 1 ? (i - (n - 1) / 2) * sh.spread : 0) + (sh.jitter ? (Math.random() - .5) * 2 * sh.jitter : 0), c = Math.cos(aim), s = Math.sin(aim), reach = reachAt(aim) + reach0;   // muzzle sits where the drawn hand + weapon put it
     const x = p.x + dir * (shoulderShot ? shoulderShot[0] : SHOULDER.x + c * reach),
@@ -163,7 +165,7 @@ export function fireShots(p, d) {
     const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
     const am = FAMILY[S.ATK.type] === 'firearm' && st.ammo && AMMO[st.ammo];
     const look = S.kit.gear.weapon.look, el = look && (look.soul ? null : look.el), elCol = el && look.elCol;   // the weapon's element rides on its shots
-    wshots.push({ ...sh, wandElement:att?.id, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: att ? att.col : soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1)), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
+    wshots.push({ ...sh, wandElement:att?.id, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: sh.staffBolt ? col : att ? att.col : soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.max(1,Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1))), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
   addPart(p.x + dir * (shoulderShot ? shoulderShot[0] : SHOULDER.x + reachAt(d.aim) + reach0),

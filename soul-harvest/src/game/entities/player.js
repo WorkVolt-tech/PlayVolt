@@ -142,7 +142,7 @@ export const player = {
     if (this.chillT > 0) { this.chillT -= dt; if (Math.random() < .2) addPart(this.x + (Math.random() - .5) * 16, this.y, '#cfefff', 1, .6); }
     if (this.dot && (this.dot.t -= dt) > 0) { if ((this.dot.k += dt) >= 600) { this.dot.k = 0; this.hp = Math.max(1, this.hp - this.dot.d); floatTxt(this.x, this.y - 40, '-' + this.dot.d, this.dot.col); updateHP(); } } else this.dot = null;
     const ok = !(this.stunT > 0);
-    chargeUpdate(dt, ok && !!held.attack);                                    // weapon mastery: hold Attack for techniques
+    chargeUpdate(dt, ok && !!held.attack, S.ATK.type==='staff' && (!!held.up || !!held.down || this.atk?.def.shot?.kind==='summon'));                                    // weapon mastery: hold Attack for techniques
     const left = ok && held.left, right = ok && held.right, down = ok && held.down, jumpHeld = ok && held.jump;
     if (taps.jump) this.jumpBuf = 130;
     // a press during a swing is held until the next hit can chain, so slow weapons don't drop the combo
@@ -403,7 +403,7 @@ export const player = {
     else if (!this.onGround) {
       def = S.ATK.air;
       // ranged weapons in the air shoot straight ahead; hold forward (left/right) while shooting to aim diagonally down
-      if (S.ATK.ranged && def.shot && !(held.left || held.right)) def = def.level0 || (def.level0 = { ...def, aim: 0 });   // a level copy of the air shot, made once
+      if (S.ATK.type!=='staff' && S.ATK.ranged && def.shot && !(held.left || held.right)) def = def.level0 || (def.level0 = { ...def, aim: 0 });   // a level copy of the air shot, made once
     }
     else if (down) def = S.ATK.crouch;
     else if(S.ATK.type==='whip'){
