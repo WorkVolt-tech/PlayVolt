@@ -12,7 +12,7 @@ import { PASSIVE, PASSIVE_SLOTS_AT, SOUL, SOULS } from '../combat/souls.js';
 import { WEAPON_LABEL, artLine, weaponType } from '../combat/weaponarts.js';
 import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
-import { BOSSES, hazards, challengeType } from '../entities/bosses.js';
+import { BOSSES, hazards, challengeType, distinctMiniBoss } from '../entities/bosses.js';
 import { Enemy, glow } from '../entities/enemy.js';
 import { BOSS_TYPE, ET, REGION_FOES } from '../entities/enemyTypes.js';
 import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
@@ -211,7 +211,8 @@ function spawnFrom(s) {
 function spawnBoss(b) {
   const first = !world.prog.flags[b.flag];
   const t = b.t === 'warden' ? BOSS_TYPE : BOSSES[b.t] || ET[b.t];
-  const e = new Enemy(challengeType(t, b.pattern || ({keep:'fire',wood:'roots',crypt:'bones',swamp:'poison',clock:'steam',frost:'nova',sanctuary:'pillar',abyss:'tentacle'}[world.map.region])), b.x, b.y - (t.h || 40) * (b.size || 1) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b, size: b.size });
+  const body = b.appearance ? distinctMiniBoss(t, b.appearance) : t;
+  const e = new Enemy(challengeType(body, b.pattern || ({keep:'fire',wood:'roots',crypt:'bones',swamp:'poison',clock:'steam',frost:'nova',sanctuary:'pillar',abyss:'tentacle'}[world.map.region])), b.x, b.y - (t.h || 40) * (b.size || 1) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b, size: b.size });
   e.uniqueDrop = first ? b.drop : null;
   game.enemies.push(e);
   document.getElementById('boss-name').textContent = '☩ ' + b.name + ' ☩'; document.getElementById('boss-hp-fill').style.width = '100%';

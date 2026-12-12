@@ -551,7 +551,7 @@ const APPROACHES = [
 for (const [region,from,exit,to,entry,outerName,arenaName,bossType,bossName,hp,foes,pattern] of APPROACHES) {
   const source=MAPS[from], target=MAPS[to], out=source.portals.find(p=>p.id===exit), back=target.portals.find(p=>p.id===entry);
   const outer=region+'_approach', arena=region+'_sentinel', flag='sentinel_'+region;
-  const originalLabel=out.label, floor=580, width=3600, lv=Math.max(source.lvl,target.lvl-1);
+  const originalLabel=out.label, floor=580, width=10800, lv=Math.max(source.lvl,target.lvl-1);
   Object.assign(out,{to:outer,at:'west',label:outerName});
   // Keep the existing trial requirement at the original door. The return door is never locked.
   Object.assign(back,{to:arena,at:'east',label:arenaName});
@@ -561,18 +561,34 @@ for (const [region,from,exit,to,entry,outerName,arenaName,bossType,bossName,hp,f
     spawns.push({t,x,y:flying?floor-115:floor,elite:i===3||i===7,respawn:i===3||i===7?120000:18000});
   }
   const plats=[[260,500,130],[470,430,130],[680,350,130],[950,480,150],[1200,400,150],[1450,320,140],[1700,480,150],[1920,400,140],[2180,320,140],[2430,480,130],[2650,400,150],[2900,320,140],[3170,480,140]];
+  // Three distinct terrain sectors: ramparts, broken crossing and elite stronghold.
+  const ground=[[0,floor,4320,40],[4480,floor,2720,40],[7380,floor,3420,40],
+    [3860,500,280,20],[4140,430,180,20],[4660,500,260,20],
+    [5260,490,320,90],[6060,500,260,80],[7760,490,300,90],[9140,500,260,80]];
+  plats.push([4180,540,110],[4310,500,180],[4480,540,110],
+    [4840,420,140],[5050,350,130],[5360,410,140],[5580,330,140],
+    [5820,410,150],[6100,420,120],[6360,340,140],[6580,420,140],
+    [7000,510,140],[7160,490,220],[7380,540,120],
+    [7630,420,120],[7900,410,130],[8140,330,140],[8380,410,140],
+    [8620,490,140],[8850,420,130],[9080,420,120],[9320,410,140],
+    [9550,330,140],[9800,410,150],[10050,490,140],[10300,420,140]);
+  for(const [i,x] of [3650,4010,4750,5120,5450,5730,5960,6200,6480,6750,6980,7510,7860,8200,8530,8890,9270,9600,9940,10380,10600].entries()){
+    const t=foes[(i+1)%foes.length], flying=['bat','ghost','gargoyle'].includes(t);
+    const surface=ground.filter(([gx,gy,gw])=>x>=gx&&x<=gx+gw).reduce((y,g)=>Math.min(y,g[1]),floor);
+    spawns.push({t,x,y:flying?surface-105:surface,elite:[2,8,14,19].includes(i),respawn:[2,8,14,19].includes(i)?120000:18000});
+  }
   MAPS[outer]={name:outerName,region,theme:source.theme,w:width,h:620,floor,lvl:lv,foe:source.foe,
-    ground:[[0,floor,width,40]],plats,spawns,
+    ground,plats,spawns,
     portals:[{id:'west',x:40,y:floor,to:from,at:exit,label:source.name},{id:'east',x:width-40,y:floor,to:arena,at:'west',label:arenaName}],
     waystone:{id:outer,x:160,y:floor,name:outerName},
-    chests:[{id:outer+'_cache',x:1520,y:320,gold:80+lv*12},{id:outer+'_high_cache',x:2970,y:320,gold:100+lv*14}],
+    chests:[{id:outer+'_cache',x:1520,y:320,gold:80+lv*12},{id:outer+'_high_cache',x:2970,y:320,gold:100+lv*14},{id:outer+'_crossing_cache',x:5110,y:350,gold:140+lv*16},{id:outer+'_bastion_cache',x:8210,y:330,gold:180+lv*18},{id:outer+'_last_cache',x:9620,y:330,gold:200+lv*20}],
     ...(region==='swamp'?{bogs:[[820,floor,220],[2300,floor,240]]}:region==='frost'?{ice:[[900,floor,300],[2400,floor,300]]}:region==='abyss'?{dark:350}:{}),
   };
   MAPS[arena]={name:arenaName,region,theme:source.theme,w:1700,h:620,floor,lvl:lv,foe:target.foe,
     ground:[[0,floor,1700,40]],plats:[[300,500,120],[740,470,140],[1210,500,120]],
     portals:[{id:'west',x:40,y:floor,to:outer,at:'east',label:outerName},{id:'east',x:1660,y:floor,to,at:entry,label:originalLabel,need:flag,sealMsg:'Defeat '+bossName+' to open the passage.'}],
     waystone:{id:arena,x:130,y:floor,name:arenaName},
-    boss:{t:bossType,x:1120,y:floor-(bossType==='devourer'?120:0),name:bossName,hp,flag,mini:true,pattern,drop:null},
+    boss:{t:bossType,x:1120,y:floor-(bossType==='devourer'?120:0),name:bossName,hp,flag,mini:true,pattern,appearance:region,drop:null},
     chests:[{id:arena+'_cache',x:800,y:470,gold:120+lv*16}],
   };
 }

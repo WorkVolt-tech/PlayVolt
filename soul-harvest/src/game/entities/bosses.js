@@ -916,3 +916,50 @@ export function challengeType(type, pattern, elite=false) {
     original(e,dt);
   }};
 }
+
+// Cosmetic armour, masks and magical apparatus keep the original body and weapon motion.
+// Draw behind / over the original rig without changing the damageable silhouette or ground anchor.
+export function distinctMiniBoss(type, id) {
+  const palettes={
+    road:['#532c24','#c99552','#ffca74'],keep:['#390b20','#a72f40','#ff465d'],
+    wood:['#2c4024','#6c8b42','#bcf17b'],crypt:['#3e354d','#b4a58a','#d6c3ff'],
+    swamp:['#354821','#849b3d','#bfff43'],clock:['#493124','#b57532','#ffbf53'],
+    frost:['#29485e','#94c9e6','#d9f8ff'],sanctuary:['#594526','#dfbd69','#fff0b4'],
+    abyss:['#241438','#7553a6','#c78aff']
+  };
+  const [dark,metal,light]=palettes[id]||palettes.road, base=type.draw;
+  const poly=(c,pts,col)=>{c.fillStyle=col;c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();};
+  return {...type,draw(c,e){
+    const t=e.animT, pulse=.65+.35*Math.sin(t*.075), hw=type.w/2, hh=type.h/2;
+    c.save();
+    // Region-specific back silhouette: cloak, thorns, ice, halo or orbiting machinery.
+    if(id==='road'||id==='keep'||id==='crypt'){
+      poly(c,[[-hw*.65,-hh*.62],[-hw*1.05,hh*.73],[-hw*.25,hh*.45],[hw*.3,hh*.7],[hw*.45,-hh*.55]],dark);
+      c.strokeStyle=metal;c.lineWidth=1.7;c.beginPath();c.moveTo(-hw*.6,-hh*.45);c.lineTo(-hw*.95,hh*.68);c.stroke();
+    }else if(id==='wood'||id==='frost'){
+      for(let i=0;i<5;i++){const x=-hw*.75+i*hw*.32,y=-hh*.45;poly(c,[[x-5,y+8],[x-10,y-8-i%2*7],[x+2,y-4],[x+6,y+8]],i%2?metal:dark);}
+    }else if(id==='clock'||id==='sanctuary'||id==='abyss'){
+      c.strokeStyle=metal;c.lineWidth=2;c.globalAlpha*=pulse;c.beginPath();c.ellipse(0,-hh*.18,hw*.95,hh*.85,0,0,Math.PI*2);c.stroke();
+      for(let i=0;i<6;i++){const a=t*.025+i*Math.PI/3,x=Math.cos(a)*hw*.95,y=Math.sin(a)*hh*.85-hh*.18;poly(c,[[x,y-4],[x+4,y],[x,y+4],[x-4,y]],light);}
+    }else if(id==='swamp'){
+      for(let i=0;i<5;i++){const x=(i-2)*hw*.32,y=-hh*.42+Math.sin(t*.07+i)*4;c.fillStyle=dark;c.beginPath();c.arc(x,y,6+i%2*3,0,Math.PI*2);c.fill();c.fillStyle=light;c.beginPath();c.arc(x+1,y-2,2,0,Math.PI*2);c.fill();}
+    }
+    c.restore();base(c,e);
+    if(e.hidden)return;
+    c.save();
+    // Distinct heraldic marks placed on the torso rather than over weapon or feet.
+    const cy=id==='abyss'?0:-hh*.1, r=Math.min(8,hw*.35);
+    c.strokeStyle=metal;c.lineWidth=2;c.fillStyle=dark;c.beginPath();c.moveTo(0,cy-r);c.lineTo(r,cy);c.lineTo(0,cy+r);c.lineTo(-r,cy);c.closePath();c.fill();c.stroke();
+    c.strokeStyle=light;c.lineWidth=1.5;c.beginPath();
+    if(id==='road'){c.moveTo(-r*.5,cy);c.lineTo(r*.5,cy);c.moveTo(0,cy-r*.6);c.lineTo(0,cy+r*.6);}
+    else if(id==='keep'){c.moveTo(-r*.55,cy-r*.4);c.lineTo(0,cy+r*.55);c.lineTo(r*.55,cy-r*.4);}
+    else if(id==='wood'){c.moveTo(0,cy+r*.55);c.lineTo(0,cy-r*.55);c.moveTo(-r*.45,cy);c.lineTo(0,cy-r*.25);c.lineTo(r*.45,cy);}
+    else if(id==='crypt'){c.arc(0,cy-r*.12,r*.33,0,Math.PI*2);c.moveTo(-r*.4,cy+r*.4);c.lineTo(r*.4,cy+r*.4);}
+    else if(id==='swamp'){c.arc(0,cy,r*.45,0,Math.PI*1.7);}
+    else if(id==='clock'){for(let i=0;i<4;i++){const a=i*Math.PI/2;c.moveTo(Math.cos(a)*r*.2,cy+Math.sin(a)*r*.2);c.lineTo(Math.cos(a)*r*.65,cy+Math.sin(a)*r*.65);}}
+    else if(id==='frost'){for(let i=0;i<3;i++){const a=i*Math.PI/3;c.moveTo(-Math.cos(a)*r*.65,cy-Math.sin(a)*r*.65);c.lineTo(Math.cos(a)*r*.65,cy+Math.sin(a)*r*.65);}}
+    else if(id==='sanctuary'){c.moveTo(0,cy-r*.65);c.lineTo(0,cy+r*.65);c.moveTo(-r*.55,cy-r*.15);c.lineTo(r*.55,cy-r*.15);}
+    else{c.arc(0,cy,r*.45,0,Math.PI*2);c.moveTo(0,cy-r*.4);c.lineTo(0,cy+r*.4);}
+    c.stroke();c.restore();
+  }};
+}
