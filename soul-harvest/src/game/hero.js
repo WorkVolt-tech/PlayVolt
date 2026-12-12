@@ -558,8 +558,30 @@ export function whipMotion(atk,ang,ext,len,runPhase=0,running=false) {
   const idle={hand:idleHand,angle:idleAngle,extension:0,draw:0,bend:0,snap:0,sway:running?Math.sin(runPhase)*1.2:0,active:false};
   if(!atk||atk.def.id==='plunge')return idle;
   const d=atk.def,t=atk.t;
+  const style=d.whipStyle || (d.id==='air'?'helicopter':'underhand');
+  if(style==='overhand'||style==='helicopter'){
+    const air=style==='helicopter', raised=air?[6,-28]:[-4,-28], front=air?raised:[16.8,-7.6];
+    const startAngle=air?0:-2.65, endAngle=air?Math.PI*2:.12;
+    const make=(hand,angle,extension,draw,snap,active,flat=1)=>({hand,angle,extension,draw,bend:0,snap,sway:0,active,flat,style});
+    if(t<d.a0){
+      const k=whip01(t/Math.max(1,d.a0)), lift=whipSmooth(k/.55), drive=whipSmooth((k-.55)/.45);
+      // Raise the actual fist above the hood, then drive it forward.
+      // The air strike holds the fist high while the cord circles it.
+      const hand=k<.55?whipHandMix(idleHand,raised,lift):whipHandMix(raised,front,drive);
+      const angle=k<.55?whipMix(idleAngle,startAngle,lift):whipMix(startAngle,air?0:endAngle,drive);
+      return make(hand,angle,whipSmooth((k-.66)/.34),lift*(1-drive),0,false,air?whipMix(1,.24,lift):1);
+    }
+    if(t<=d.a1){
+      const k=whip01((t-d.a0)/Math.max(1,d.a1-d.a0)),settle=whipSmooth(k);
+      if(air)return make([raised[0]+Math.sin(k*2*Math.PI)*1.6,raised[1]+(1-Math.cos(k*2*Math.PI))*.9],k*2*Math.PI,1,0,.65,true,.24);
+      return make([front[0]-1.2*settle,front[1]+.6*settle],endAngle+.045*settle,1,0,1-settle,true);
+    }
+    const k=whip01((t-d.a1)/Math.max(1,(d.dur||d.a1+120)-d.a1)),rel=whipSmooth(k);
+    return make(whipHandMix(air?raised:[front[0]-1.2,front[1]+.6],idleHand,rel),
+      whipMix(air?endAngle:endAngle+.045,air?idleAngle+Math.PI*2:idleAngle,rel),1-rel,0,0,false,air?whipMix(.24,1,rel):1);
+  }
   // Directional moves still have their distinct targets. Normal combo
-  // strikes and the air lash never swing over the head.
+  // strikes never swing over the head.
   const aimedUp=d.id==='up', aimedDown=d.id==='crouch';
   const target=aimedUp?-.88:aimedDown?.17:.035;
   const back=[-9,-4.2],backAngle=2.65;
@@ -582,13 +604,14 @@ export function whipMotion(atk,ang,ext,len,runPhase=0,running=false) {
 // The cord trails low and behind during the draw, then straightens forward.
 // Idle is a single loose, gravity-hanging curve (no rigid floating coil).
 function whipCurve(hx,hy,ang,len,motion) {
-  const c=Math.cos(ang),s=Math.sin(ang);
   const m=motion||{extension:0,draw:0,sway:0};
+  const c=Math.cos(ang),s=Math.sin(ang)*(m.flat||1);
   const e=m.extension,draw=m.draw||0,sway=m.sway||0;
   const A=[hx+c*4,hy+s*4],span=Math.max(0,len-4);
-  const slackB=[A[0]+1-12*draw,A[1]+6+2*draw];
-  const slackC=[A[0]-1-24*draw+sway,A[1]+12+4*draw];
-  const slackD=[A[0]-4-25*draw+sway,A[1]+17-7*draw];
+  const overhead=m.style==='overhand'||m.style==='helicopter';
+  const slackB=[A[0]+1-12*draw,A[1]+6+(overhead?-12:2)*draw];
+  const slackC=[A[0]-1-24*draw+sway,A[1]+12+(overhead?-19:4)*draw];
+  const slackD=[A[0]-4-25*draw+sway,A[1]+17+(overhead?-22:-7)*draw];
   const full=[hx+c*len,hy+s*len];
   const B=whipHandMix(slackB,[A[0]+c*span/3,A[1]+s*span/3],e);
   const C=whipHandMix(slackC,[A[0]+c*span*2/3,A[1]+s*span*2/3],e);
@@ -899,6 +922,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     FLAT = sp ? .14 : 1;
     if(!mounted){ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
     if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
+    else if(lash && (lash.style==='overhand'||lash.style==='helicopter')) nearGripArm(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,headY);
     else if ((ready && w.type === 'sword') || (lash && (ready || p.atk))) {
       // Keep the sword arm bent at the side rather than thrust out like a
       // fencing stance. The fist stays centered on the existing hilt.
@@ -989,11 +1013,16 @@ const MELEE_DRAW = {
   gauntlets(ctx, w, c, s, hx, hy, len, live) { fist(ctx, w, hx + c * 1.5, hy + s * 1.5, live, Math.atan2(s, c)); },
   whip(ctx, w, c, s, hx, hy, len, live, heavy, lash) {
     const ang=Math.atan2(s,c), curve=whipCurve(hx,hy,ang,len,lash||(live?{extension:1,bend:.1,wind:0}:null));
-    ctx.strokeStyle=w.guard;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(hx-c*3,hy-s*3);ctx.lineTo(...curve.A);ctx.stroke();
+    ctx.strokeStyle=w.guard;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(hx-(curve.A[0]-hx)*.75,hy-(curve.A[1]-hy)*.75);ctx.lineTo(...curve.A);ctx.stroke();
     // Two tapered portions create a flexible cord without a rigid sword arc.
     ctx.lineCap='round';ctx.strokeStyle=w.blade;ctx.lineWidth=2;
     ctx.beginPath();ctx.moveTo(...curve.A);ctx.bezierCurveTo(...curve.B,...curve.C,...curve.D);ctx.stroke();
     if(live && lash){
+      // Short projected circular trail, attached to the raised hand.
+      if(lash.style==='helicopter'){
+        ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=(w.trail&&w.trail[0])||'#e8d0ff';ctx.globalAlpha=.28;ctx.lineWidth=2.8;
+        ctx.beginPath();ctx.ellipse(hx,hy,len,len*.24,0,ang-1.35,ang);ctx.stroke();ctx.restore();
+      }
       const k=lash.snap||0;
       ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.25+.45*k;
       ctx.strokeStyle=(w.trail&&w.trail[0])||'#e8d0ff';ctx.lineWidth=2.2+2*k;
