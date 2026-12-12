@@ -796,6 +796,20 @@ function applyPassiveSouls(kit) {
 export function masteryInfo() {
   return { equipped: S.ATK && S.ATK.type, list: Object.entries(MASTERY).map(([t, m]) => { const l = levelOf(t); return { type: t, name: m.name, L: l.L, into: l.into, need: l.need, unlocks: unlocks(t) }; }) };
 }
+
+export function fusionInfo(){
+ return SOULS.filter(s=>s.recipe).map(s=>({id:s.id,name:s.name,desc:s.desc,col:s.col,count:soulInv[s.id]||0,dust:20,parents:s.recipe.map(id=>({id,name:SOUL[id].name,count:soulInv[id]||0,need:10})),ready:player.level>=15&&world.prog.dust>=20&&s.recipe.every(id=>(soulInv[id]||0)>=11)}));
+}
+export function fuseSoul(id){
+ const s=SOUL[id],p=world.prog;if(!s?.recipe)return 'Unknown recipe';
+ if(player.level<15)return 'Requires level 15';
+ if(p.dust<20)return 'Requires 20 soul dust';
+ if(!s.recipe.every(id=>(soulInv[id]||0)>=11))return 'Requires 10 copies of each parent plus one retained copy';
+ for(const id of s.recipe)soulInv[id]-=10;
+ p.dust-=20;for(let i=0;i<3;i++)game.collectSoul(s);
+ refreshStats();save();return '';
+}
+
 export function passiveInfo() {
   const p = world.prog;
   return { level: player.level, slots: PASSIVE_SLOTS_AT.map((lv, i) => ({ open: player.level >= lv, at: lv, id: p.psouls[i] || null })),

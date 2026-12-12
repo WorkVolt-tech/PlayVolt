@@ -718,7 +718,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
   const groups = [
     { id: 'char', name: 'Character', tabs: [['gear', 'Equipment'], ['look', 'Appearance'], ['stats', 'Attributes']] },
     { id: 'power', name: 'Powers', tabs: [['skills', 'Active Skills'], ['passives', 'Passive Skills'], ['class', 'Class'], ['mastery', 'Mastery'], ['defense', 'Defense']] },
-    { id: 'souls', name: 'Souls', tabs: [['wsoul', 'Weapon Soul'], ['forge', 'Marbles & Forge']] },
+    { id: 'souls', name: 'Souls', tabs: [['wsoul', 'Weapon Soul'], ['fusion','Soul Fusion'], ['forge', 'Marbles & Forge']] },
     { id: 'ctl', name: 'Controls', tabs: [['controls', 'Controls']] },
   ];
   if(w?.labInfo?.())groups.unshift({id:'lab',name:'Test Lab',tabs:[['lab','Test Lab']]});
@@ -745,6 +745,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
         {tab === 'gear' && (w ? <EquipTab w={w} loadout={loadout} onChange={onChange} /> : <p className="wp-help">Start the game to manage your gear.</p>)}
         {tab === 'look' && <LookTab loadout={loadout} onChange={onChange} />}
         {tab === 'forge' && w && <ForgeTab w={w} />}
+        {tab==='fusion'&&w?.fusionInfo&&<FusionTab w={w}/>}
         {tab === 'stats' && host && <StatsTab host={host} />}
         {tab === 'class' && w && <ClassTab w={w} onSkills={() => setTab('skills')} />}
         {tab === 'wsoul' && w && w.weaponSoulInfo && <WeaponSoulTab w={w} onGear={() => setTab('gear')} />}
@@ -758,3 +759,5 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
     </div>
   );
 }
+
+function FusionTab({w}){const [,refresh]=useState(0),[msg,setMsg]=useState('');return <section className="skills-tab"><h3>Soul Fusion</h3><p className="arm-help">Level 15 · 10 copies of each parent + 20 soul dust · creates 3 fused souls. Keep at least one parent copy. Fused souls support active and passive slots.</p>{w.fusionInfo().map(r=><div className="ws-detail" key={r.id}><b style={{color:r.col}}>{r.name} · ×{r.count}</b><span>{r.desc}</span><span>{r.parents.map(p=>p.name+' '+p.count+'/11').join(' + ')}</span><button className="ws-go" disabled={!r.ready} onClick={()=>{setMsg(w.fuseSoul(r.id)||'Fusion complete');refresh(v=>v+1);}}>Fuse souls</button></div>)}{msg&&<p>{msg}</p>}</section>}

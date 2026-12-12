@@ -318,4 +318,6 @@ export const rankOf = id => rankForCount(soulInv[id]||0);
 export const POTION_MAX = 5;
 SOULS.forEach(s => soulInv[s.id] = 0);
 
-for (const s of SOULS) s.use = (g, px, py, dir, k) => s.legendary ? SKILL_FX[s.baseSkill](g,k*1.45) : SKILL_FX[s.id](g, k);
+for (const s of SOULS) s.use = (g, px, py, dir, k) => s.recipe ? castFusion(s,g,k) : s.legendary ? SKILL_FX[s.baseSkill](g,k*1.45) : SKILL_FX[s.id](g, k);
+
+function castFusion(s,g,k){const a=SKILL_FX[s.recipe[0]](g,k*.8);const b=SKILL_FX[s.recipe[1]](g,k*.8);return a!==false||b!==false;}
