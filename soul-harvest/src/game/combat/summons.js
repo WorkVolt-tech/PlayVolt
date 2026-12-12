@@ -33,6 +33,13 @@ export function soulLevel(id){
   return {level,xp:level===MAX_SOUL_LEVEL?0:xp,next:level===MAX_SOUL_LEVEL?0:xpNeed(level)};
 }
 export const soulPower=id=>1+.035*(soulLevel(id).level-1);
+// Every summoner level adds one point of base soldier attack power.
+// Keep the level-one baseline, then scale with the owner, soul rank and training.
+export const summonerBonus=level=>Math.max(0,(Number.isFinite(level)?level:1)-1);
+export function soldierBaseDamage(s,p,stats,rally=false){
+  const core=7.7+summonerBonus(p.level)+Math.max(1,rankOf(s.id))*2;
+  return Math.max(1,Math.round((core*(s.cost===2?1.45:1)*(rally?1.35:1)*(stats.dmgMult??1)+(stats.dmg||0)*.35)*soulPower(s.id)));
+}
 function gainSoulXP(s,amount,kill=false){
   if(!progress||!SOUL[s.id]||!soulInv[s.id]||!Number.isFinite(amount)||amount<=0)return;
   const before=soulLevel(s.id).level;
@@ -194,7 +201,7 @@ function attack(s,e,p,dt){
   s.wind+=dt;
   if(s.wind<(ranged?300:220))return true;
   s.wind=0;s.cd=ranged?1100:s.role==='Scout'?720:900;
-  const base=Math.max(1,Math.round(((7+p.level*.7+Math.max(1,rankOf(s.id))*2)*(s.cost===2?1.45:1)*(boost>0?1.35:1)*S.kit.stats.dmgMult+(S.kit.stats.dmg||0)*.35)*soulPower(s.id)));
+  const base=soldierBaseDamage(s,p,S.kit.stats,boost>0);
   const roll=meleeDamage(base,e,'staff'),beforeHP=e.hp;e.lastWeapon='staff';e.hit(roll.dmg);
   gainSoulXP(s,soulCombatXP(e,beforeHP),e.dead===true);
   floatTxt(e.wx,e.y-30,'-'+roll.dmg,'#b8a2ff');e.hitFlash=Math.max(e.hitFlash||0,70);addPart(e.wx,e.y,'#987bff',6,3);
@@ -321,7 +328,7 @@ function updateMagicControls(p){
   const signature=type==='staff'?choices.map(x=>x.id+':'+rankOf(x.id)+':'+soulLevel(x.id).level).join(',')+'|'+selected+'|'+mode+'|'+usedCapacity()+'|'+soulCapacity(p):element;
   const toggle=el.querySelector('.magic-toggle');toggle.textContent=type==='staff'?'Soul Army '+usedCapacity()+'/'+soulCapacity(p)+' ▾':ELEMENTS[element].name+' wand ▾';
   if(signature===uiSig){
-    if(type==='staff'&&selected)showSoulProgress(el,selected);
+    if(type==='staff'&&selected)showSoulProgress(el,selected,p);
     return;
   }
   uiSig=signature;
@@ -337,7 +344,8 @@ function updateMagicControls(p){
     const prog=document.createElement('div');prog.className='magic-label soul-training';
     const xp=document.createElement('span');xp.className='soul-training-text';prog.appendChild(xp);
     const bar=document.createElement('progress');bar.className='soul-training-bar';bar.setAttribute('aria-label','Selected soul combat experience');bar.style.cssText='display:block;width:100%;height:6px;accent-color:#a899ff;margin-top:3px';prog.appendChild(bar);
-    pane.appendChild(prog);showSoulProgress(el,selected);
+    const owner=document.createElement('div');owner.className='soul-owner-power';prog.appendChild(owner);
+    pane.appendChild(prog);showSoulProgress(el,selected,p);
     const grid=document.createElement('div');grid.className='magic-buttons';
     for(const cmd of [...modes,'Recall']){const b=document.createElement('button');b.type='button';b.textContent=cmd;b.classList.toggle('chosen',mode===cmd);b.onclick=()=>{commandSummons(cmd);uiSig='';b.blur();};grid.appendChild(b);}pane.appendChild(grid);
     const hint=document.createElement('div');hint.className='magic-label';hint.textContent='Attack: summon · Up+attack: defend · Down+attack: recall';pane.appendChild(hint);
@@ -345,13 +353,15 @@ function updateMagicControls(p){
   }
 }
 
-function showSoulProgress(el,id){
+function showSoulProgress(el,id,p){
   const box=el.querySelector('.soul-training');
   if(!box)return;
   box.hidden=!id;if(!id)return;
   const l=soulLevel(id),text=l.next?'Lv. '+l.level+' · '+l.xp+'/'+l.next+' XP · Rank '+rankOf(id):'Lv. '+l.level+' MAX · Rank '+rankOf(id);
   const label=box.querySelector('.soul-training-text'),bar=box.querySelector('progress');
   if(label.textContent!==text)label.textContent=text;
+  const owner=box.querySelector('.soul-owner-power'),power='Summoner Lv. '+p.level+' · +'+summonerBonus(p.level)+' base damage';
+  if(owner&&owner.textContent!==power)owner.textContent=power;
   if(bar.max!==(l.next||1))bar.max=l.next||1;
   if(bar.value!==(l.next?l.xp:1))bar.value=l.next?l.xp:1;
 }
