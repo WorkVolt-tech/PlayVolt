@@ -13,7 +13,7 @@ function moveFocus(dir){
  for(const el of els){if(el===active)continue;const q=el.getBoundingClientRect(),dx=q.x+q.width/2-x,dy=q.y+q.height/2-y;const primary=dir==='left'?-dx:dir==='right'?dx:dir==='up'?-dy:dy,cross=dir==='left'||dir==='right'?Math.abs(dy):Math.abs(dx);if(primary>3&&primary+cross*2.5<score){score=primary+cross*2.5;best=el;}}
  if(best)best.focus();else els[(els.indexOf(active)+(dir==='left'||dir==='up'?-1:1)+els.length)%els.length].focus();
 }
-export function startGamepad({press,release,ui,onConnection,getPads=()=>navigator.getGamepads?.()||[],raf=requestAnimationFrame,caf=cancelAnimationFrame}){
+export function startGamepad({press,release,ui,onConnection,getPads=()=>window.__shNativePad?[window.__shNativePad]:(navigator.getGamepads?.()||[]),raf=requestAnimationFrame,caf=cancelAnimationFrame}){
  let frame=0,index=null,previous={},held=new Set(),modalBefore=false,armed=false,disposed=false,repeatAt=0;
  const clear=()=>{for(const a of held)release(a);held.clear();};
  const reset=()=>{clear();previous={};armed=false;repeatAt=0;};
