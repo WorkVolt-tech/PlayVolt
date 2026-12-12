@@ -14,6 +14,7 @@ import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectile
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
 import { BOSSES, hazards, challengeType, distinctMiniBoss } from '../entities/bosses.js';
 import { Enemy, glow } from '../entities/enemy.js';
+import { dailyLairBoss, createLairBoss, LAIR_WAVES } from '../entities/lairBosses.js';
 import { BOSS_TYPE, ET, REGION_FOES } from '../entities/enemyTypes.js';
 import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
 import { game } from '../game.js';
@@ -139,10 +140,11 @@ export function updateGold() { const el = document.getElementById('gold-display'
 function addGold(n) { world.prog.gold = Math.max(0, world.prog.gold + n); updateGold(); }
 
 // ── loading a map ─────────────────────────────────
-function refreshEncounterDamage(){const m=world.map;if(!m)return;S.foeDmg=S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage;}
+function refreshEncounterDamage(){const m=world.map;if(!m)return;S.foeDmg=S.mode==='lair'?1.1+Math.min(1.2,player.level*.035):S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage;}
 export function loadMap(id, at) {
   const m = MAPS[id]; if (!m) return;
   world.mapId = id; world.map = m;
+  world.lair = id==='boss_lair' ? {daily:dailyLairBoss(),wave:0,wait:1600,boss:null,done:false} : null;
   game.enemies = []; game.spawnQ = []; game.wave = 0; game.waveT = 1800; game.timers = [];
   particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0; wshots.length = 0; enemyShots.length = 0; fxs.length = 0; hazards.length = 0; S.clash = null;
   document.getElementById('boss-bar').style.display = 'none';
@@ -173,7 +175,7 @@ export function loadMap(id, at) {
   for (const sp of m.spirit || []) platforms.push({ wx: sp.x, y: sp.y, w: sp.w, h: sp.h, kind: 'solid', spirit: true });
   setWorld(m.w, m.h, m.floor);
   level.theme = m.theme;
-  S.mode=m.mode||'world'; S.regionLevel=m.lvl||1; refreshEncounterDamage();
+  S.mode=m.mode||'world'; S.regionLevel=S.mode==='lair'?Math.max(5,Math.min(35,player.level)):m.lvl||1; refreshEncounterDamage();
   world.portals = m.portals || []; world.waystone = m.waystone || null; world.npcs = (m.npcs || []).filter(n => !n.need || world.prog.quests[n.need] === 'done');
   for (const n of world.npcs) {                                      // a caged / frozen quest giver: break them out
     const q = n.kind === 'quest' && QUESTS[n.quest]; if (!q || q.kind !== 'free') continue;
@@ -199,6 +201,7 @@ export function loadMap(id, at) {
   document.getElementById('wave-display').textContent = S.mode === 'survival' ? 'WAVE 0' : reg.name === m.name ? m.name : reg.name + ' · ' + m.name;
   world.banner = { t: 2600, title: m.name, sub: reg.name + (reg.lvl ? ' — ' + reg.lvl : '') };
   if (S.mode !== 'survival') save();
+  if(world.lair){const l=world.lair;l.done=!!world.prog.flags['lair_clear_'+l.daily.day];notif(l.done?'Daily boss already defeated — return tomorrow for a new challenger.':'Lair of the Seven — three waves, then an unknown boss.');document.getElementById('wave-display').textContent=l.done?'DAILY LAIR · CLEARED':'DAILY LAIR · PREPARE';}
 }
 function spawnFrom(s) {
   const rf = REGION_FOES[world.map.region], i = world.spawners.indexOf(s);
@@ -234,6 +237,7 @@ export function reconcileBossAbilities(p,maps=MAPS){
 function recordBossDefeat(e){
   const b=e.bossDef,p=world.prog;
   if(!p||!b?.flag||e.minion||!e.dead||e.hp!==0||e.fell||e.bossRecorded)return;
+  if(b.lair){completeLair(e);return;}
   const firstKill=!p.flags[b.flag],ability=b.drop?.[0]==='ability'?b.drop[1]:null;
   const newAbility=ability&&!p.abilities.has(ability);
   p.flags[b.flag]=true;
@@ -275,6 +279,7 @@ export function repairBossEncounter(dt){
 // enemy deaths: regular rewards and counters
 function onEnemyDeath(e) {
   if (!world.prog || e.minion) return;
+  if(world.lair&&e.bossDef?.lair)return;
   for (const [qid, q] of Object.entries(QUESTS)) if (q.kind === 'hunt' && world.prog.quests[qid] === 'active' && (e.type === ET[q.type] || e.type.base === q.type || e.type.hurtId === q.type)) {
     const n = world.prog.qkills[qid] = Math.min(q.count, (world.prog.qkills[qid] || 0) + 1);
     notif(n >= q.count ? `✦ ${q.name}: done — return to ${q.who}` : `${q.name}: ${n}/${q.count}`);
@@ -352,6 +357,55 @@ function addItem(inst) {
   save(); return true;
 }
 
+
+function claimLairReward(daily){
+  const p=world.prog,key='lair_reward_'+daily.day;
+  if(p.flags[key]||!p.flags['lair_clear_'+daily.day]||p.inv.length>=INV_CAP)return;
+  const reward=rollItem('weapon',daily.reward,Math.max(5,Math.min(35,player.level)),{rarity:'epic'});
+  p.flags[key]=true; if(!addItem(reward))delete p.flags[key];save();
+}
+function completeLair(e){
+  const l=world.lair,p=world.prog;if(!l||e!==l.boss)return;
+  e.bossRecorded=true;l.done=true;
+  for(const m of game.enemies)if(m!==e&&m.minion){m.dead=true;m.deathT=0;}
+  game.timers.length=0;enemyShots.length=0;hazards.length=0;
+  const key='lair_clear_'+l.daily.day;
+  if(!p.flags[key]){p.flags[key]=true;addGold(350+Math.min(35,player.level)*30);save();}
+  claimLairReward(l.daily);
+  document.getElementById('wave-display').textContent='DAILY LAIR · CLEARED';
+  notif('Lair conquered! '+(p.flags['lair_reward_'+l.daily.day]?'Daily reward claimed.':'Free an inventory slot to claim your epic reward.'));
+}
+function updateLair(dt){
+  const l=world.lair;if(!l)return;
+  if(l.done){claimLairReward(l.daily);return;}
+  if(l.boss){
+    if(l.boss.dead&&!l.boss.bossRecorded){if(l.boss.hp===0&&!l.boss.fell)completeLair(l.boss);else{l.boss=null;l.wait=1000;}}
+    return;
+  }
+  if(game.enemies.some(e=>!e.dead))return;
+  if((l.wait-=dt)>0)return;
+  if(l.wave<LAIR_WAVES.length){
+    const types=LAIR_WAVES[l.wave++],lv=S.regionLevel;
+    for(const [i,id] of types.entries()){
+      const elite=id.startsWith('elite:'),t=ET[id.replace('elite:','')],type=elite?challengeType(t,null,true):t;
+      const side=i%2?1:-1,dist=220+Math.floor(i/2)*85;
+      const x=Math.max(90,Math.min(world.map.w-90,player.x+side*dist));
+      const sz=elite?1.2:1;
+      const y=world.map.floor-t.h*sz/2-(t.flying?75:2);
+      const e=new Enemy(type,x,y,{lvl:lv,elite});e.alertT=30;game.enemies.push(e);
+    }
+    l.wait=2200;document.getElementById('wave-display').textContent='LAIR · WAVE '+l.wave+'/'+LAIR_WAVES.length;
+    notif('Wave '+l.wave+' — survive');return;
+  }
+  const t=createLairBoss(l.daily.id), x=player.x<900?1250:550, lv=S.regionLevel;
+  const e=new Enemy(t,x,world.map.floor-t.h/2-2,{lvl:lv,hp:450+lv*85,name:l.daily.name,boss:{t:l.daily.id,flag:'lair_clear_'+l.daily.day,lair:true}});
+  e.hp=e.maxHp=Math.round((450+lv*85)*l.daily.hp);e.alertT=30;e.cool=1000;l.boss=e;game.enemies.push(e);
+  document.getElementById('boss-name').textContent='☩ '+l.daily.name+' ☩';
+  document.getElementById('boss-hp-fill').style.width='100%';
+  document.getElementById('wave-display').textContent='LAIR · FINAL BOSS';
+  notif('☩ '+l.daily.name+' approaches ☩');
+}
+
 // ── per-step world logic ──────────────────────────
 export function updateWorld(dt) {
   if (!world.prog) return;
@@ -368,6 +422,7 @@ export function updateWorld(dt) {
     if (s.t >= need && (!seen || s.t >= need * 2)) { spawnFrom(s); addPart(s.sp.x, s.sp.y - 20, '#6a3a8a', 10, 3); }
   }
   repairBossEncounter(dt);
+  if(world.lair) updateLair(dt);
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;
@@ -581,11 +636,12 @@ function rubble(b, n, y) {
     } });
 }
 function openChest(c) {
+  if(c.gear&&c.gear[0]!=='ability'&&world.prog.inv.length>=INV_CAP){notif('Your bag is full — salvage an item first.');return;}
   c.open = true; world.prog.chests.add(c.id);
   addPart(c.x, c.y - 10, '#ffd24a', 20, 4);
   if (c.gold) { addGold(c.gold); floatTxt(c.x, c.y - 40, '+' + c.gold + ' g', '#ffd24a'); }
   if (c.defense) learnDefense(c.defense);
-  if (c.gear) { if (c.gear[0] === 'ability') learnAbility(c.gear[1]); else unlockGear(c.gear[0], c.gear[1]); } else save();
+  if (c.gear) { if (c.gear[0] === 'ability') learnAbility(c.gear[1]); else unlockGear(c.gear[0], c.gear[1],c.rarity||'uncommon'); } else save();
 }
 
 // portals: a short fade, then the next map
@@ -605,12 +661,13 @@ function stepDeath(dt) {
   world.deadT += dt;
   if (world.deadT < 2200) return;
   world.deadT = 0;
-  const survival = S.mode === 'survival';
+  const lair = S.mode==='lair'; const survival = S.mode === 'survival';
   let lost = 0;
-  if (!survival) { lost = Math.floor(world.prog.gold * .1); addGold(-lost); }
+  if (!survival && !lair) { lost = Math.floor(world.prog.gold * .1); addGold(-lost); }
   respawn();
   notif(survival ? 'The Trial ends at wave ' + game.wave : 'You wake at the waystone' + (lost ? ' — dropped ' + lost + ' g' : ''));
   if (survival) loadMap('haven', 'trial');
+  if(lair){loadMap('haven','lair');notif('Lair attempt ended — return to challenge the same daily boss.');}
 }
 export function respawn() {
   player.dead = false; player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp; player.iframes = 1200;

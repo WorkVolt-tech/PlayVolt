@@ -593,6 +593,53 @@ for (const [region,from,exit,to,entry,outerName,arenaName,bossType,bossName,hp,f
   };
 }
 
+
+ // Optional expeditions, each with a different terrain route and signature equipment.
+ const EXPEDITIONS=[
+ ['road','Ashfall Quarry','road1','road_sundering_axe','axe', 'skeleton','bat'],
+ ['keep','The Forgotten Armory','keep1','keep_oathblade','greatsword','blood_knight','necromancer'],
+ ['wood','The Thornroot Depths','wood1','wood_briar_lash','whip','skeleton','ghost'],
+ ['crypt','The Hollow Mausoleum','crypt1','crypt_mourning_scythe','scythe','skeleton','necromancer'],
+ ['swamp','The Alchemist’s Ruins','swamp1','swamp_venom_staff','staff','necromancer','ghost'],
+ ['clock','The Lost Machine Vault','clock1','clock_arc_crossbow','crossbow','blood_knight','gargoyle'],
+ ['frost','The Buried Glacier','frost1','frost_glacial_spear','spear','blood_knight','bat'],
+ ['sanctuary','The Fallen Observatory','sanc1','sanc_sunfall_bow','bow','gargoyle','ghost'],
+ ['abyss','The Nameless Cathedra','abyss1','abyss_null_daggers','daggers','blood_knight','necromancer'],
+ ];
+ for(const [region,name,sourceId,gear,weapon,walker,flyer] of EXPEDITIONS){
+   const src=MAPS[sourceId],id=region+'_expedition', deep=region+'_reliquary',floor=760,w=6800;
+   // Add an entrance to an existing surface, never alter its geometry or portal IDs.
+   const g=src.ground.filter(a=>a[1]===src.floor&&a[2]>=200).sort((a,b)=>b[2]-a[2])[0]||src.ground[0];
+   let x=g[0]+Math.min(g[2]-60,Math.max(60,g[2]*.43));
+   for(let k=0;k<12&&src.portals.some(p=>Math.abs(p.x-x)<90&&Math.abs(p.y-g[1])<60);k++)x+=x+100<g[0]+g[2]-40?100:-180;
+   src.portals.push({id:'expedition',x,y:g[1],to:id,at:'west',label:name});
+   const ground=[[0,floor,1800,40],[1920,floor,1780,40],[3820,floor,2980,40],[750,680,360,80],[2600,660,350,100],[4700,680,320,80],[5500,600,380,160]];
+   const plats=[[160,680,120],[370,600,120],[580,520,140],[850,490,150],[1100,570,140],[1400,680,150],[1700,690,180],[1880,650,180],
+     [2200,680,130],[2450,580,140],[2700,500,140],[2950,580,150],[3200,670,150],[3560,690,180],[3740,650,180],
+     [4050,680,130],[4300,600,150],[4550,520,150],[4800,600,140],[5100,680,130],[5350,680,150],[5600,520,140],[5850,440,150],[6100,520,140],[6350,600,150]];
+   const spawns=[];
+   const flying=t=>['bat','ghost','gargoyle'].includes(t);
+   for(let i=0;i<18;i++){const x=350+i*350,t=i%3===1?flyer:walker;
+     const g=ground.filter(a=>x>=a[0]&&x<=a[0]+a[2]);if(!g.length)continue;
+     const y=Math.min(...g.map(a=>a[1]));spawns.push({t,x,y:flying(t)?y-100:y,elite:i%5===4,respawn:i%5===4?120000:25000});}
+   MAPS[id]={name,region,theme:src.theme,w,h:800,floor,lvl:src.lvl+1,foe:src.foe,ground,plats,spawns,
+     portals:[{id:'west',x:40,y:floor,to:sourceId,at:'expedition',label:src.name},{id:'east',x:w-40,y:floor,to:deep,at:'west',label:'Sealed Reliquary'}],
+     waystone:{id,x:150,y:floor,name},
+     chests:[{id:id+'_cliff',x:925,y:490,gold:150+src.lvl*10},{id:id+'_vault',x:5925,y:440,gold:200+src.lvl*15}],
+     ...(region==='swamp'?{bogs:[[3000,floor,350],[4200,floor,280]]}:region==='frost'?{ice:[[3000,floor,400],[4000,floor,500]]}:region==='abyss'?{dark:360}:region==='clock'?{pendulums:[[1500,420,280,2800],[4500,420,280,3400,.5]]}:{})};
+   MAPS[deep]={name:name+' · Reliquary',region,theme:src.theme,w:3200,h:620,floor:580,lvl:src.lvl+2,foe:src.foe,
+     ground:[[0,580,3200,40]],plats:[[300,500,140],[550,420,140],[800,340,150],[1200,500,140],[1450,420,140],[1700,340,140],[2200,500,140],[2450,420,140]],
+     portals:[{id:'west',x:40,y:580,to:id,at:'east',label:name}],
+     spawns:[{t:walker,x:420,y:580,elite:true,respawn:150000},{t:flyer,x:900,y:flying(flyer)?350:580},{t:walker,x:1600,y:580},{t:walker,x:2150,y:580,elite:true,respawn:150000},{t:flyer,x:2500,y:flying(flyer)?350:580}],
+     breakables:[{id:deep+'_wall',x:2820,y:440,w:28,h:140,hp:6}],
+     chests:[{id:deep+'_weapon',x:3030,y:580,gear:['weapon',gear],rarity:'rare',gold:200+src.lvl*18},{id:deep+'_high',x:1770,y:340,gold:180+src.lvl*10}]};
+ }
+ REGIONS.lair={name:'Lair of the Seven',lvl:'Daily challenge'};
+ MAPS.haven.portals.push({id:'lair',x:80,y:350,to:'boss_lair',at:'west',label:'Lair of the Seven · Daily Boss'});
+ MAPS.boss_lair={name:'Lair of the Seven',region:'lair',theme:'abyss',w:1800,h:620,floor:580,lvl:5,foe:1,mode:'lair',ground:[[0,580,1800,40]],
+   plats:[[320,500,130],[800,490,140],[1350,500,130]],
+   portals:[{id:'west',x:40,y:580,to:'haven',at:'lair',label:'Return to Haven'}],spawns:[]};
+
 // Adventures: each boss region has a trial. Hunt its monsters, find its relics and reach its level to unseal the way to the boss.
 export const TRIALS = {
   road:      { name: 'Clear the Forgotten Road', kills: 12, relic: 'Pilgrim Token', relics: 2, level: 3, boss: 'road_warden', unlocks: 'the Watchtower roof', gold: 100 },

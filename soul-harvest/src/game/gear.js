@@ -26,6 +26,22 @@ export const SLOTS = [
 // stats: hp (max HP), dmg (flat melee), dmgMult, speed (fraction), spell (spell power), dashCD (ms, negative = faster)
 export const ITEMS = {
   weapon: [
+    {"id":"road_sundering_axe","name":"Quarry Sundering Axe","type":"axe","blade":"#c8b08c","guard":"#65432b","glow":"#f4b76c","trail":["#f4b76c","#ffffff"],"stats":{"dmgMult":1.06}},
+    {"id":"keep_oathblade","name":"Oathbreaker Greatblade","type":"greatsword","blade":"#aa455c","guard":"#73333a","glow":"#ff6277","trail":["#ff6277","#ffffff"],"stats":{"dmgMult":1.09}},
+    {"id":"wood_briar_lash","name":"Briarheart Lash","type":"whip","blade":"#739e49","guard":"#4a3621","glow":"#aaff78","trail":["#aaff78","#ffffff"],"stats":{"dmgMult":1.07}},
+    {"id":"crypt_mourning_scythe","name":"Mourning Crescent","type":"scythe","blade":"#d8ccbb","guard":"#51425b","glow":"#cdb2ff","trail":["#cdb2ff","#ffffff"],"stats":{"dmgMult":1.08}},
+    {"id":"swamp_venom_staff","name":"Viridian Hexstaff","type":"staff","blade":"#8fbd55","guard":"#456122","glow":"#b1ff55","trail":["#b1ff55","#ffffff"],"stats":{"dmgMult":1.08}},
+    {"id":"clock_arc_crossbow","name":"Arcbolt Repeater","type":"crossbow","blade":"#b98d49","guard":"#4f4e52","glow":"#72ddff","trail":["#72ddff","#ffffff"],"stats":{"dmgMult":1.09}},
+    {"id":"frost_glacial_spear","name":"Glacial Fang","type":"spear","blade":"#a9dcf4","guard":"#315c86","glow":"#d9faff","trail":["#d9faff","#ffffff"],"stats":{"dmgMult":1.1}},
+    {"id":"sanc_sunfall_bow","name":"Sunfall Longbow","type":"bow","blade":"#d8b66c","guard":"#62543b","glow":"#fff2ac","trail":["#fff2ac","#ffffff"],"stats":{"dmgMult":1.11}},
+    {"id":"abyss_null_daggers","name":"Nullfang Twins","type":"daggers","blade":"#8b6ac9","guard":"#37204f","glow":"#c28aff","trail":["#c28aff","#ffffff"],"stats":{"dmgMult":1.12}},
+    {"id":"lair_morph","name":"Chimera's Fang","type":"sword","blade":"#b699d5","guard":"#493557","glow":"#e5aaff","trail":["#e5aaff","#ffffff"],"stats":{"dmgMult":1.12}},
+    {"id":"lair_beast","name":"Titan's Ruin","type":"axe","blade":"#db9865","guard":"#513020","glow":"#ffaf65","trail":["#ffaf65","#ffffff"],"stats":{"dmgMult":1.12}},
+    {"id":"lair_speed","name":"Gale's Talons","type":"daggers","blade":"#a3e4e8","guard":"#35626a","glow":"#bdffff","trail":["#bdffff","#ffffff"],"stats":{"dmgMult":1.12}},
+    {"id":"lair_summon","name":"Grave Sovereign","type":"scythe","blade":"#d5d3aa","guard":"#414a38","glow":"#caff9c","trail":["#caff9c","#ffffff"],"stats":{"dmgMult":1.12}},
+    {"id":"lair_magic","name":"Astral Dominion","type":"staff","blade":"#b7a2f9","guard":"#453875","glow":"#e1d0ff","trail":["#e1d0ff","#ffffff"],"stats":{"dmgMult":1.12}},
+    {"id":"lair_ranged","name":"Deadeye Arbalest","type":"crossbow","blade":"#b7c1cd","guard":"#403e49","glow":"#ffca7b","trail":["#ffca7b","#ffffff"],"stats":{"dmgMult":1.12}},
+    {"id":"lair_physical","name":"Warborn Arsenal","type":"greatsword","blade":"#e0b68f","guard":"#643f38","glow":"#ffdfb4","trail":["#ffdfb4","#ffffff"],"stats":{"dmgMult":1.12}},
     { id: 'rusty_sword', name: 'Rusty Sword', type: 'sword', blade: '#a89a86', guard: '#5a4a30', trail: ['#e8c890', '#fff6e0'], stats: { dmgMult: .9 } },
     { id: 'knight_sword', name: 'Knight Sword', type: 'sword', blade: '#d8d4cc', guard: '#7a5a22', trail: ['#ffd27a', '#fffaf0'], stats: { dmgMult: 1 } },
     { id: 'crimson_blade', name: 'Crimson Blade', type: 'sword', blade: '#ff5a6a', guard: '#c8a040', glow: '#ff2244', trail: ['#ff4466', '#ffe0e4'], blood: true, stats: { dmgMult: 1.25 } },
