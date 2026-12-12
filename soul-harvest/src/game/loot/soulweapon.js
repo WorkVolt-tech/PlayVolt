@@ -118,6 +118,7 @@ for(const s of CREATURE_SOULS){
   PAYLOAD_TXT[s.id]=CREATURE_WEAPON_TEXT[s.id];
   WSOUL_COL[s.id]=s.col;
 }
+for(const s of Object.values(SOUL).filter(s=>s.legendary)){PAYLOAD[s.id]=(...args)=>PAYLOAD[s.baseSkill](...args);PAYLOAD_TXT[s.id]=PAYLOAD_TXT[s.baseSkill];WSOUL_COL[s.id]=s.col;}
 export function weaponSoulReady(type,id){return Object.prototype.hasOwnProperty.call(SHAPE_TXT,type)&&Object.prototype.hasOwnProperty.call(PAYLOAD,id)&&typeof PAYLOAD[id]==='function'&&!!PAYLOAD_TXT[id]&&!!WSOUL_COL[id];}
 export const soulPassesWalls=id=>id==='ghost'||!!SOUL[id]?.parents?.includes('ghost');
 function snapshotSoul(w=ws()){return activeRelease|| (w?{...w,weapon:S.ATK.type,form:formOf(),mix:S.kit?.gear?.weapon?.look?.mix||null}:null);}

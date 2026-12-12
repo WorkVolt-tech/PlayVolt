@@ -26,6 +26,15 @@ export const SLOTS = [
 // stats: hp (max HP), dmg (flat melee), dmgMult, speed (fraction), spell (spell power), dashCD (ms, negative = faster)
 export const ITEMS = {
   weapon: [
+    {"id":"legendary_weapon_ash","name":"Cinderpiercer","type":"spear","blade":"#ef9b61","guard":"#463344","glow":"#ef9b61","trail":["#ef9b61","#ffffff"],"stats":{"dmgMult":1.16}},
+    {"id":"legendary_weapon_blood","name":"Sable Fangs","type":"daggers","blade":"#e75b79","guard":"#463344","glow":"#e75b79","trail":["#e75b79","#ffffff"],"stats":{"dmgMult":1.16}},
+    {"id":"legendary_weapon_thorn","name":"Ancient Rootlash","type":"whip","blade":"#9eda72","guard":"#463344","glow":"#9eda72","trail":["#9eda72","#ffffff"],"stats":{"dmgMult":1.16}},
+    {"id":"legendary_weapon_grave","name":"Pallbearer's Crescent","type":"scythe","blade":"#b5b2df","guard":"#463344","glow":"#b5b2df","trail":["#b5b2df","#ffffff"],"stats":{"dmgMult":1.16}},
+    {"id":"legendary_weapon_rot","name":"Tyrant's Scepter","type":"staff","blade":"#b4db56","guard":"#463344","glow":"#b4db56","trail":["#b4db56","#ffffff"],"stats":{"dmgMult":1.16}},
+    {"id":"legendary_weapon_storm","name":"Thunderlock","type":"crossbow","blade":"#6edbff","guard":"#463344","glow":"#6edbff","trail":["#6edbff","#ffffff"],"stats":{"dmgMult":1.16}},
+    {"id":"legendary_weapon_rime","name":"Winter's End","type":"axe","blade":"#b6e9ff","guard":"#463344","glow":"#b6e9ff","trail":["#b6e9ff","#ffffff"],"stats":{"dmgMult":1.16}},
+    {"id":"legendary_weapon_sun","name":"Judgment of Ash","type":"greatsword","blade":"#ffe0a0","guard":"#463344","glow":"#ffe0a0","trail":["#ffe0a0","#ffffff"],"stats":{"dmgMult":1.16}},
+    {"id":"legendary_weapon_void","name":"End of Eternity","type":"sword","blade":"#c0a0ff","guard":"#463344","glow":"#c0a0ff","trail":["#c0a0ff","#ffffff"],"stats":{"dmgMult":1.16}},
     {"id":"road_sundering_axe","name":"Quarry Sundering Axe","type":"axe","blade":"#c8b08c","guard":"#65432b","glow":"#f4b76c","trail":["#f4b76c","#ffffff"],"stats":{"dmgMult":1.06}},
     {"id":"keep_oathblade","name":"Oathbreaker Greatblade","type":"greatsword","blade":"#aa455c","guard":"#73333a","glow":"#ff6277","trail":["#ff6277","#ffffff"],"stats":{"dmgMult":1.09}},
     {"id":"wood_briar_lash","name":"Briarheart Lash","type":"whip","blade":"#739e49","guard":"#4a3621","glow":"#aaff78","trail":["#aaff78","#ffffff"],"stats":{"dmgMult":1.07}},

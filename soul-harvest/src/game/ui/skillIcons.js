@@ -534,6 +534,15 @@ export const SKILL_ICON_SPECS = {
     "line": "M4 16h26M10 11l20-3M10 21l20 3"
   }
 };
+SKILL_ICON_SPECS['legendary_soul_ash']={base:'#ef9b61',light:'#ffffff',solid:'M16 1 21 10 31 16 21 22 16 31 11 22 1 16 11 10Z',line:'M16 6v20M6 16h20'};
+SKILL_ICON_SPECS['legendary_soul_blood']={base:'#e75b79',light:'#ffffff',solid:'M16 1 21 10 31 16 21 22 16 31 11 22 1 16 11 10Z',line:'M16 6v20M6 16h20'};
+SKILL_ICON_SPECS['legendary_soul_thorn']={base:'#9eda72',light:'#ffffff',solid:'M16 1 21 10 31 16 21 22 16 31 11 22 1 16 11 10Z',line:'M16 6v20M6 16h20'};
+SKILL_ICON_SPECS['legendary_soul_grave']={base:'#b5b2df',light:'#ffffff',solid:'M16 1 21 10 31 16 21 22 16 31 11 22 1 16 11 10Z',line:'M16 6v20M6 16h20'};
+SKILL_ICON_SPECS['legendary_soul_rot']={base:'#b4db56',light:'#ffffff',solid:'M16 1 21 10 31 16 21 22 16 31 11 22 1 16 11 10Z',line:'M16 6v20M6 16h20'};
+SKILL_ICON_SPECS['legendary_soul_storm']={base:'#6edbff',light:'#ffffff',solid:'M16 1 21 10 31 16 21 22 16 31 11 22 1 16 11 10Z',line:'M16 6v20M6 16h20'};
+SKILL_ICON_SPECS['legendary_soul_rime']={base:'#b6e9ff',light:'#ffffff',solid:'M16 1 21 10 31 16 21 22 16 31 11 22 1 16 11 10Z',line:'M16 6v20M6 16h20'};
+SKILL_ICON_SPECS['legendary_soul_sun']={base:'#ffe0a0',light:'#ffffff',solid:'M16 1 21 10 31 16 21 22 16 31 11 22 1 16 11 10Z',line:'M16 6v20M6 16h20'};
+SKILL_ICON_SPECS['legendary_soul_void']={base:'#c0a0ff',light:'#ffffff',solid:'M16 1 21 10 31 16 21 22 16 31 11 22 1 16 11 10Z',line:'M16 6v20M6 16h20'};
 const cache = new Map();
 export function skillIconUrl(id) {
   const s=Object.prototype.hasOwnProperty.call(SKILL_ICON_SPECS,id)?SKILL_ICON_SPECS[id]:null;

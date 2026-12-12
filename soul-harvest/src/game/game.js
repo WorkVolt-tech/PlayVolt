@@ -75,6 +75,7 @@ export const game = {
   dropLoot(e) {
     const at = (dx, item) => soulOrbs.push({ wx: e.wx + dx, y: e.y - 18, vy: -2.5 - Math.random() * 1.5, life: 600, pulse: 0, ...item });
     if (e.isBoss) {
+      if(e.bossDef?.legendary)return;
       const ids = (e.bossDef && BOSS_SOULS[e.bossDef.t]) || ['blood', 'drain'];          // a boss leaves the souls of what it is
       ids.forEach((id, i) => { at(-8 + i * 24, { soul: SOUL[id] }); at(4 + i * 24, { soul: SOUL[id] }); });
       at(-20, { potion: 'hp' }); at(-36, { potion: 'hp' }); at(38, { potion: 'mp' }); at(52, { potion: 'mp' });

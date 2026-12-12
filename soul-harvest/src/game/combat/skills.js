@@ -317,4 +317,4 @@ export const rankOf = id => rankForCount(soulInv[id]||0);
 export const POTION_MAX = 5;
 SOULS.forEach(s => soulInv[s.id] = 0);
 
-for (const s of SOULS) s.use = (g, px, py, dir, k) => SKILL_FX[s.id](g, k);
+for (const s of SOULS) s.use = (g, px, py, dir, k) => s.legendary ? SKILL_FX[s.baseSkill](g,k*1.45) : SKILL_FX[s.id](g, k);

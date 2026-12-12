@@ -191,6 +191,7 @@ export function loadMap(id, at) {
   for (const s of world.spawners) spawnFrom(s);
   world.bossDone = null; world.bossMissingT=0;
   if (m.boss) spawnBoss(m.boss);
+  if(m.legendary&&!world.prog.flags[m.legendary.flag])spawnLegendary(m.legendary);
   // place the knight at the portal / waystone he arrives by
   const spot = world.portals.find(p => p.id === at) || (world.waystone && world.waystone.id === at ? world.waystone : null) || world.portals[0] || { x: 200, y: m.floor };
   Object.assign(player, { x: spot.x + (spot === world.waystone ? 30 : 0), y: spot.y - player.h / 2 - 1, vx: 0, vy: 0, onGround: false, atk: null, atkBox: null, dashing: false, plunging: false, dropPlat: null, hang: null, climb: null, gliding: false, stonePose: null });
@@ -212,6 +213,41 @@ function spawnFrom(s) {
   s.e = new Enemy(s.sp.elite ? challengeType(t, null, true) : t, s.sp.x, y, { lvl: world.map.lvl, elite: s.sp.elite });
   game.enemies.push(s.e); s.t = 0;
 }
+
+function spawnLegendary(h){
+ const t=BOSSES[h.t],body=distinctMiniBoss(t,h.region),type=challengeType(body,({ash:'fire',blood:'fire',thorn:'roots',grave:'bones',rot:'poison',storm:'steam',rime:'nova',sun:'pillar',void:'tentacle'})[h.id]);
+ const e=new Enemy(type,h.x,h.y-t.h/2-2,{lvl:world.map.lvl+2,hp:h.hp,name:h.name,boss:{...h,legendary:true}});
+ e.legendaryHome=h.x;e.legendaryCol=h.col;e.cool=1100;game.enemies.push(e);world.legendaryEnemy=e;world.legendaryMissing=0;
+}
+function claimLegendary(h){
+ const p=world.prog,key=h.flag+'_reward';
+ if(!p.flags[h.flag]||p.flags[key]||p.inv.length>=INV_CAP)return;
+ p.flags[key]=true;
+ if(!addItem(rollItem('weapon',h.reward,world.map.lvl+2,{rarity:'legendary'})))delete p.flags[key];
+ save();
+}
+function completeLegendary(e){
+ const h=e.bossDef,p=world.prog;if(p.flags[h.flag]){e.bossRecorded=true;return;}
+ e.bossRecorded=true;p.flags[h.flag]=true;
+ // The exclusive soul is deposited directly, so it cannot disappear on leaving the map.
+ game.collectSoul(SOUL[h.soul]);addGold(250+world.map.lvl*25);save();claimLegendary(h);
+ notif('Legendary hunt complete: '+h.name+(p.flags[h.flag+'_reward']?'':' — free a bag slot to claim your weapon.'));
+}
+function updateLegendary(dt){
+ const h=world.map.legendary,p=world.prog;
+ if(p.flags[h.flag]){claimLegendary(h);return;}
+ const e=game.enemies.find(e=>e.bossDef?.flag===h.flag&&!e.dead);
+ if(!e){world.legendaryMissing=(world.legendaryMissing||0)+dt;if(world.legendaryMissing>1200)spawnLegendary(h);return;}
+ world.legendaryMissing=0;
+ if(Math.abs(e.wx-h.x)>900||!Number.isFinite(e.y)||e.y>world.map.h+80){
+   Object.assign(e,{wx:h.x,y:h.y-e.h/2-2,vx:0,vy:0,state:'chase',atk:null,hidden:false,alertT:0,cool:1000});
+ }
+ if(Math.abs(player.x-e.wx)<650&&Math.abs(player.y-e.y)<300&&!e.legendaryAnnounced){
+   e.legendaryAnnounced=true;document.getElementById('boss-name').textContent='★ '+h.name+' ★';
+   document.getElementById('boss-hp-fill').style.width=(100*e.hp/e.maxHp)+'%';notif('Legendary enemy nearby: '+h.name);
+ }
+}
+
 function spawnBoss(b) {
   const first = !world.prog.flags[b.flag];
   const t = b.t === 'warden' ? BOSS_TYPE : BOSSES[b.t] || ET[b.t];
@@ -223,7 +259,7 @@ function spawnBoss(b) {
 }
 
 // Simulation budget: only enemies near the knight think and move (bosses always do).
-export function isActive(e) { return e.isBoss || (Math.abs(e.wx - player.x) < 900 && Math.abs(e.y - player.y) < 520); }
+export function isActive(e) { return (e.isBoss&&!e.bossDef?.legendary) || (Math.abs(e.wx - player.x) < 900 && Math.abs(e.y - player.y) < 520); }
 
 // Boss-only traversal rewards are proof of a victory in older saves.
 export function reconcileBossAbilities(p,maps=MAPS){
@@ -239,6 +275,7 @@ function recordBossDefeat(e){
   const b=e.bossDef,p=world.prog;
   if(!p||!b?.flag||e.minion||!e.dead||e.hp!==0||e.fell||e.bossRecorded)return;
   if(b.lair){completeLair(e);return;}
+  if(b.legendary){completeLegendary(e);return;}
   const firstKill=!p.flags[b.flag],ability=b.drop?.[0]==='ability'?b.drop[1]:null;
   const newAbility=ability&&!p.abilities.has(ability);
   p.flags[b.flag]=true;
@@ -423,6 +460,7 @@ export function updateWorld(dt) {
     if (s.t >= need && (!seen || s.t >= need * 2)) { spawnFrom(s); addPart(s.sp.x, s.sp.y - 20, '#6a3a8a', 10, 3); }
   }
   repairBossEncounter(dt);
+  if(world.map.legendary)updateLegendary(dt);
   if(world.lair) updateLair(dt);
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
@@ -460,7 +498,7 @@ export function updateWorld(dt) {
     p.wx = nx; p.y = ny;
   }
   // boss bar: only while you are near a living boss
-  const boss = game.enemies.find(e => e.bossDef && !e.dead), bar = document.getElementById('boss-bar');
+  const boss = game.enemies.find(e => e.bossDef && !e.dead && Math.abs(e.wx-player.x)<700 && Math.abs(e.y-player.y)<320), bar = document.getElementById('boss-bar');
   const showBar = !!boss && Math.abs(boss.wx - player.x) < 700 && Math.abs(boss.y - player.y) < 320;
   if (bar && (bar.style.display === 'block') !== showBar) bar.style.display = showBar ? 'block' : 'none';
   // secret walls: your weapon breaks cracked walls; rune-cracked stone (dash: true) only yields to a Breaker Dash

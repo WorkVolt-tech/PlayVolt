@@ -36,6 +36,7 @@ export function cycleEquip(slot, dir) {
 const BOSS_NAMES = { roadwarden: 'Road Warden', warden: 'Crimson Warden', thornwing: 'Thornwing', hollowstag: 'Hollow Stag', colossus: 'Bone Colossus', gravekeeper: 'Grave Keeper',
   bogmother: 'Bog Mother', toadking: 'Toad King', clockwork: 'Clockwork Knight', artificer: 'Artificer', frostwraith: 'Frost Wraith', rimetroll: 'Rime Troll', seraph: 'Seraph', mirrorknight: 'Mirror Knight', devourer: 'Soul Devourer' };
 export function dropSources(id) {
+  const legendary=SOULS.find(s=>s.id===id&&s.legendary);if(legendary)return legendary.from+' (legendary hunt)';
   const foes = Object.values(ET).filter(t => (t.soul && t.soul.id === id) || (t.soul2 && t.soul2.id === id)).map(t => (t.label.endsWith('s') ? t.label : /(ch|sh|x)$/.test(t.label) ? t.label + 'es' : t.label + 's'));
   const bosses = Object.entries(BOSS_SOULS).filter(([, ids]) => ids.includes(id)).map(([k]) => BOSS_NAMES[k] || k);
   return [...foes, ...(bosses.length ? ['bosses: ' + bosses.join(', ')] : [])].join(', ') || 'unknown';
