@@ -665,7 +665,7 @@ function WeaponSoulChooser({w,i,onDone}){
   const confirm=()=>{if(!sel||!sel.ready||!sel.n||sel.id===i.cur||short)return;const why=w.infuseWeapon(i.uid,sel.id);setMsg(why||'Weapon soul infused.');if(!why){setPick(null);onDone();}};
   return <div className="ws-tab">
     <div className="ws-weapon"><div className="ws-wname">{i.name}</div><div className="ws-wsoul">{i.shape}.</div>{i.form&&<div className="ws-form">{i.form}</div>}</div>
-    <div className="ws-cost">Cost: {i.cost.souls} copies of the chosen creature soul · {i.cost.dust} Soul Dust. You have {i.dust} dust. General soul currency is not spent.</div>
+    <div className="ws-cost">{i.lab?'TEST LAB: free infusions, no soul copies consumed.':<>Cost: {i.cost.souls} copies of the chosen creature soul · {i.cost.dust} Soul Dust. You have {i.dust} dust. General soul currency is not spent.</>}</div>
     <label className="forge-search">Find a soul <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Skill, creature or effect"/></label>
     <div className="forge-soul-count">Collected · {owned.length}/{i.options.filter(o=>o.ready).length} compatible souls</div>
     {owned.length===0&&<p className="wp-help">Defeat monsters to collect their souls.</p>}
@@ -681,7 +681,7 @@ function WeaponSoulChooser({w,i,onDone}){
         <span className="ws-note">{sel.n} → {sel.afterCount} {sel.name} souls · Rank {sel.rank} → {sel.afterRank}</span>
         {sel.n>=i.cost.souls&&sel.afterRank<sel.rank&&<span className="ws-note">{sel.afterRank===0?'All copies will be consumed: the active/passive skill and summoning become unavailable until you collect another. The infused weapon retains its effect at Rank 1.':'Active, passive, summon and weapon soul rank bonuses will decrease.'}</span>}
         {i.cur&&<span className="ws-note">This replaces the current soul. The previous infusion cost is not refunded.</span>}
-        <div className="forge-confirm"><button className="ws-go" disabled={!!short||!sel.n} onClick={confirm}>Confirm infusion · {i.cost.souls} {sel.name} souls / {i.cost.dust} dust</button><button className="chip" onClick={()=>setPick(null)}>Cancel</button></div>
+        <div className="forge-confirm"><button className="ws-go" disabled={!!short||!sel.n} onClick={confirm}>{i.lab?'Apply test infusion':<>Confirm infusion · {i.cost.souls} {sel.name} souls / {i.cost.dust} dust</>}</button><button className="chip" onClick={()=>setPick(null)}>Cancel</button></div>
         {short&&<span className="ws-note">{short}</span>}
       </>}
     </div>}
@@ -694,6 +694,27 @@ function WeaponSoulTab({w,onGear}){
   if(!i.uid)return <div className="ws-tab"><p className="wp-help">Equip a weapon first.</p><button className="ws-go" onClick={onGear}>Open Equipment</button></div>;
   return <div className="ws-tab"><div className="ws-wsoul">{cur?<><b style={{color:cur.col}}><SkillIcon id={cur.id} fallback={cur.icon}/> {cur.name}</b> currently infused — {cur.does}.</>:<>No soul currently infused.</>}</div><WeaponSoulChooser key={i.uid} w={w} i={i} onDone={()=>refresh(x=>x+1)}/></div>;
 }
+function LabTab({w,loadout,onChange,onClose}){
+ const info=w.labInfo(),[uid,setUid]=useState(info.uid||info.weapons[0]?.uid||''),[soul,setSoul]=useState(info.soul||'fire'),[rank,setRank]=useState(info.rank||10),[target,setTarget]=useState(info.target),[safe,setSafe]=useState(info.refill),[msg,setMsg]=useState('');
+ const apply=(close=false)=>{const next=w.labEquip(uid,soul,rank);if(!next){setMsg('Could not equip this combination.');return;}onChange({...loadout,gear:{...loadout.gear,[next.slot]:next.base}});setMsg('Test combination equipped.');if(close){w.labTargets(target);onClose();}};
+ const navigate=()=>{const url=new URL(location.href);url.searchParams.delete('lab');url.searchParams.delete('fps');location.assign(url.href);};
+ return <section className="lab-panel">
+ <h3>SOUL TESTING LAB</h3><p className="wp-help">Isolated test character. Every weapon and all 41 souls. Free infusions, unlimited gold, general souls and dust. Your story save is separate.</p>
+ <div className="lab-selects">
+ <label>Weapon<select value={uid} onChange={e=>setUid(e.target.value)}>{info.weapons.map(x=><option key={x.uid} value={x.uid}>{x.name} · {x.type}</option>)}</select></label>
+ <label>Soul<select value={soul} onChange={e=>setSoul(e.target.value)}><option value="">No infusion</option>{info.souls.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+ <label>Rank<select value={rank} onChange={e=>setRank(+e.target.value)} disabled={!soul}>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>Rank {i+1}</option>)}</select></label>
+ <label>Targets<select value={target} onChange={e=>setTarget(e.target.value)}><option value="single">Single target</option><option value="cluster">Cluster of 5</option><option value="live">3 attacking skeletons</option><option value="air">Ground + air</option><option value="boss">Boss-type target</option></select></label>
+ </div>
+ <label className="lab-protection"><input type="checkbox" checked={safe} onChange={()=>setSafe(w.labToggleProtection())}/> Auto-refill HP and mana</label>
+ <button className="ws-go" onClick={()=>apply(true)}>Equip &amp; test</button>
+ <div className="lab-actions"><button className="chip" onClick={()=>{w.labTargets(target);onClose();}}>Reset targets &amp; resume</button><button className="chip" onClick={()=>apply(false)}>Equip only</button></div>
+ {msg&&<p role="status">{msg}</p>}
+ <p className="wp-help">Melee: complete the combo finisher. Ranged: keep attacking until the soul-carrying shot. FPS is displayed in the arena.</p>
+ <button className="chip" onClick={navigate}>Exit lab → normal story</button>
+ </section>;
+}
+
 export default function Armory({ loadout, onChange, binds, onBinds, host, onClose, startTab }) {
   const [tab, setTab] = useState(startTab || 'gear');
   const w = host && host.world && host.world();
@@ -705,6 +726,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
     { id: 'souls', name: 'Souls', tabs: [['wsoul', 'Weapon Soul'], ['forge', 'Marbles & Forge']] },
     { id: 'ctl', name: 'Controls', tabs: [['controls', 'Controls']] },
   ];
+  if(w?.labInfo?.())groups.unshift({id:'lab',name:'Test Lab',tabs:[['lab','Test Lab']]});
   const group = groups.find(gp => gp.tabs.some(t => t[0] === tab)) || groups[0];
   const dot = { stats: Boolean(w && w.attrInfo().ap), class: Boolean(tree && (!tree.cls || tree.sp)) };
   return (
@@ -724,6 +746,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
             {group.tabs.map(([id, name]) => <button key={id} className={'tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{name}{dot[id] ? ' ●' : ''}</button>)}
           </div>
         )}
+        {tab==='lab'&&w?.labInfo?.()&&<LabTab w={w} loadout={loadout} onChange={onChange} onClose={onClose}/>}
         {tab === 'gear' && (w ? <EquipTab w={w} loadout={loadout} onChange={onChange} /> : <p className="wp-help">Start the game to manage your gear.</p>)}
         {tab === 'look' && <LookTab loadout={loadout} onChange={onChange} />}
         {tab === 'forge' && w && <ForgeTab w={w} />}
@@ -734,7 +757,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
         {tab === 'mastery' && w && w.masteryInfo && <MasteryTab w={w} />}
         {tab === 'defense' && w && w.defenseInfo && <DefenseTab w={w} binds={binds} />}
         {tab === 'controls' && <ControlsTab binds={binds} onBinds={onBinds} />}
-        {tab === 'controls' && w && w.exportSave && <SaveFile w={w} />}
+        {tab === 'controls' && w && w.exportSave && !w.labInfo?.() && <SaveFile w={w} />}
       </div>
     </div>
   );

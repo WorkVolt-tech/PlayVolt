@@ -7,12 +7,13 @@
 //   { v, level, xp, xpNext, gold, souls, soulInv: {id: n}, equip: [id|null, id|null], potions: {hp, mp},
 //     owned: [gearId…], map, waystone, waystones: [id…], visited: [mapId…], flags: {bossFlag: true},
 //     chests: [id…], broken: [id…], time }
+import { LAB, labKey } from './lab.js';
 export const SAVE_VERSION = 1;
-const KEY = 'soulHarvest.save.v1';
+const KEY=labKey('soulHarvest.save.v1');
 
 export const localStore = {
   load() {
-    try { const d = JSON.parse(localStorage.getItem(KEY)); return d && d.v === SAVE_VERSION ? d : null; } catch (e) { return null; }
+    try { const d = JSON.parse(localStorage.getItem(KEY)); return d&&d.v===SAVE_VERSION&&Boolean(d.lab)===LAB?d:null; } catch (e) { return null; }
   },
   save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch (e) { return false; } },
   clear() { try { localStorage.removeItem(KEY); } catch (e) { /* storage unavailable */ } },
@@ -21,5 +22,5 @@ export const localStore = {
 let store = localStore;
 export function useStore(s) { store = s; }            // e.g. an online store once accounts are wired up
 export const loadSave = () => store.load();
-export const writeSave = d => store.save(d);
+export const writeSave=d=>Boolean(d.lab)===LAB&&store.save(d);
 export const clearSave = () => store.clear && store.clear();

@@ -22,7 +22,7 @@ import { rollGem, rollItem } from './loot/items.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from './ui/hud.js';
 import { cycleEquip, getSkills, setEquip } from './ui/skillsPanel.js';
 import { platforms } from './world/level.js';
-import { adventures, applyKit, attrInfo, buy, craftInfo, craftItem, defenseInfo, drawWorldOverlay, equipItem, exportSave, forgeItem, fuseGems, gearSource, importSave, infuseGem, infuseWeapon, inventory, learnNode, loadAmmo, loadMap, mapInfo, masteryInfo, ownedGear, passiveInfo, pickClass, previewSocket, questAccept, questInfo, questList, questTurnIn, resetAP, resetTree, salvageItem, save, allocateAP, setDefense, setPassive, setTrack, shopInfo, socketGem, spendAP, startWorld, storyInfo, storySeen, trackInfo, travelInfo, travelTo, treeInfo, unequipSlot, unsocketGem, updateWorld, weaponSoulInfo, world } from './world/world.js';
+import { labInfo, labEquip, labTargets, labToggleProtection, adventures, applyKit, attrInfo, buy, craftInfo, craftItem, defenseInfo, drawWorldOverlay, equipItem, exportSave, forgeItem, fuseGems, gearSource, importSave, infuseGem, infuseWeapon, inventory, learnNode, loadAmmo, loadMap, mapInfo, masteryInfo, ownedGear, passiveInfo, pickClass, previewSocket, questAccept, questInfo, questList, questTurnIn, resetAP, resetTree, salvageItem, save, allocateAP, setDefense, setPassive, setTrack, shopInfo, socketGem, spendAP, startWorld, storyInfo, storySeen, trackInfo, travelInfo, travelTo, treeInfo, unequipSlot, unsocketGem, updateWorld, weaponSoulInfo, world } from './world/world.js';
 
 //
 //   core/state.js      shared state           core/util.js     camera, flash, particles, text
@@ -53,7 +53,7 @@ function restart() {
 // ── game loop (driven by the Phaser scene) ────────
 let last = 0;
 // Add ?fps to the page address to show frame rate and how long each frame takes to compute + draw.
-const showFps = /[?&]fps\b/.test(location.search);
+const showFps = /[?&](fps\b|lab=1\b)/.test(location.search);
 // Add ?hitbox to see the traced blade points.
 const showHit = /[?&]hitbox\b/.test(location.search);
 const perf = { frames: 0, acc: 0, fps: 0, work: 0, worst: 0, worstShown: 0, t0: 0 };
@@ -126,6 +126,6 @@ export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape })
   S.openWorldUI = onWorldUI || null; S.onEscape = onEscape || null;
   restart();
   return { setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
-    world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, allocateAP, spendAP, resetAP, inventory, equipItem, unequipSlot, salvageItem, socketGem, unsocketGem, infuseGem, infuseWeapon, loadAmmo, craftInfo, craftItem, fuseGems, forgeItem, treeInfo, pickClass, learnNode, resetTree, passiveInfo, setPassive, masteryInfo, weaponSoulInfo, previewSocket, save, exportSave, importSave, storyInfo, storySeen, trackInfo, setTrack, defenseInfo, setDefense, guideOn: v => { if (v !== undefined) { world.prog.guide = v; save(); } return world.prog.guide !== false; } },
+    world: { labInfo,labEquip,labTargets,labToggleProtection,info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, allocateAP, spendAP, resetAP, inventory, equipItem, unequipSlot, salvageItem, socketGem, unsocketGem, infuseGem, infuseWeapon, loadAmmo, craftInfo, craftItem, fuseGems, forgeItem, treeInfo, pickClass, learnNode, resetTree, passiveInfo, setPassive, masteryInfo, weaponSoulInfo, previewSocket, save, exportSave, importSave, storyInfo, storySeen, trackInfo, setTrack, defenseInfo, setDefense, guideOn: v => { if (v !== undefined) { world.prog.guide = v; save(); } return world.prog.guide !== false; } },
     debug: { game, player, soldiers, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, wshots, ammo, masteryFx, get kit() { return S.kit; } } };
 }

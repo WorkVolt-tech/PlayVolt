@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, memo } from 'react';
 import { createRoot } from 'react-dom/client';
 import { startPhaser } from './game/phaserHost.js';
+import { LAB } from './game/world/lab.js';
 import { loadLoadout, saveLoadout } from './game/gear.js';
 import { loadBinds, saveBinds, primaryLabel } from './game/controls.js';
 import Armory from './ui/Armory.jsx';
@@ -79,14 +80,14 @@ function App() {
   const host = useRef(null);
   const open = useRef({ armory: false, picker: null }); open.current = { armory, picker };
   useEffect(() => {
-    host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => setArmory(a => !a), onWorldUI: p => (p && (p.kind === 'class' || p.kind === 'wsoul') ? setArmory(p.kind) : setPanel(p)),
+    host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => setArmory(a => a?false:LAB?'lab':true), onWorldUI: p => (p && (p.kind === 'class' || p.kind === 'wsoul') ? setArmory(p.kind) : setPanel(p)),
       onEscape: () => { const o = open.current; if (o.armory) { setArmory(false); return true; } if (o.picker !== null) { setPicker(null); return true; } return false; } });
     return () => host.current.destroy();
   }, []);
   useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || panel !== null); }, [armory, panel]);   // the skill strip does not pause
   const change = l => { setLoadout(l); saveLoadout(l); if (host.current) host.current.applyLoadout(l); };
   const changeBinds = b => { setBindsState(b); saveBinds(b); if (host.current) host.current.setBinds(b); };
-  const openArmory = React.useCallback(() => setArmory(a => !a), []);
+  const openArmory=React.useCallback(()=>setArmory(a=>a?false:LAB?'lab':true),[]);
   const openMap = React.useCallback(() => setPanel(p => (p && p.kind === 'map' ? null : { kind: 'map' })), []);
   const press = React.useCallback(a => host.current && host.current.press(a), []);
   const release = React.useCallback(a => host.current && host.current.release(a), []);

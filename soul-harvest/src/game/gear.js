@@ -1,3 +1,4 @@
+import { labKey } from './world/lab.js';
 // Soul Harvest — hero appearance and equipment catalog.
 // Every item changes how the knight looks (colors / shapes in hero.js) and may change stats.
 
@@ -179,7 +180,7 @@ export function statText(it, slot) {
   return out.join(' · ') || 'no bonus';
 }
 
-const KEY = 'soulHarvest.loadout.v1';
+const KEY=labKey('soulHarvest.loadout.v1');
 export function loadLoadout() {
   try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.look && v.gear) return v; } catch (e) { /* storage unavailable */ }
   return structuredClone(DEFAULT_LOADOUT);

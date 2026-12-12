@@ -17,7 +17,8 @@ import { Enemy, glow } from '../entities/enemy.js';
 import { BOSS_TYPE, ET, REGION_FOES } from '../entities/enemyTypes.js';
 import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
 import { game } from '../game.js';
-import { item } from '../gear.js';
+import { item, ITEMS } from '../gear.js';
+import { LAB, LAB_FUNDS, labRankCount } from './lab.js';
 import { onKill } from '../loot/effects.js';
 import { itemLook } from '../loot/itemLook.js';
 import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemColor, itemName, itemStats, normalizeItem, gearLevel, canEquipItem, equippedSets, regionalSetDrop, setFor, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
@@ -32,6 +33,7 @@ import { CHAPTERS, EPILOGUE, PROLOGUE, chapterNow, drawGuide, mainObjective, sid
 // merchants, chests, secret walls and bosses, handles death/respawn, and saves progress.
 // Only the current map exists in memory, and only enemies near the knight are simulated (see isActive).
 
+if(LAB)MAPS.soul_lab={name:'Soul Testing Lab',region:'haven',theme:'keep',w:1900,h:390,floor:350,lvl:15,foe:1,ground:[[0,350,1900,40]],plats:[[600,255,100]],portals:[],waystone:{id:'soul_lab',x:160,y:350,name:'Soul Testing Lab'},spawns:[]};
 const WAYSTONE_MAP = Object.fromEntries(Object.entries(MAPS).filter(([, m]) => m.waystone).map(([id, m]) => [m.waystone.id, id]));
 const PORTAL_W = 36;
 
@@ -60,7 +62,7 @@ function gearFrom(ids, equipped, rar, lv) {
 }
 export function snapshot() {
   const p = world.prog;
-  return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
+  return { v: 1, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
     waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
 }
@@ -70,6 +72,7 @@ export function exportSave() { save(); return JSON.stringify(snapshot(), null, 2
 export function importSave(text) {
   let d; try { d = JSON.parse(text); } catch (e) { return 'That file is not a Soul Harvest save (not valid JSON).'; }
   if (!d || typeof d !== 'object' || d.v !== SAVE_VERSION) return 'That file is not a Soul Harvest save (wrong version).';
+  if(Boolean(d.lab)!==LAB)return 'Test saves cannot be imported into story mode or vice versa.';
   if (!(d.level >= 1) || typeof d.map !== 'string' || !MAPS[d.map]) return 'That save looks damaged (missing level or map).';
   world.frozen = true;                                                // don't let the running game overwrite it before the reload
   if (!writeSave(d)) { world.frozen = false; return 'Could not write the save (browser storage is blocked).'; }
@@ -99,6 +102,13 @@ export function startWorld(equippedIds = []) {
     game.equip = (d.equip || [null, null]).map(id => (id && SOUL[id] && rankOf(id)>0 ? SOUL[id] : id && id.startsWith('c_') && NODE[id.slice(2)] && world.prog.tree[id.slice(2)] ? skillEntry(id.slice(2)) : null));
     if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
   } else world.prog = newProgress(equippedIds);
+  if(LAB){
+    const p=world.prog;player.level=d?.level||15;player.xpNext=xpFor(player.level);player.xp=Math.min(player.xp,player.xpNext-1);
+    p.flags.prologue=true;p.waystone='soul_lab';p.waystones=new Set(['soul_lab']);p.guide=false;p.ap=Math.max(p.ap,100);p.sp=Math.max(p.sp,100);
+    for(const base of ITEMS.weapon){if(!p.inv.some(i=>i.slot==='weapon'&&i.base===base.id)){p.inv.push(rollItem('weapon',base.id,1,{rarity:'common'}));p.owned.add(base.id);}}
+    for(const s of SOULS)if(!d||!soulInv[s.id])soulInv[s.id]=120;
+    refillLab();
+  }
   bindTree(world.prog); resetClassFx(); bindMastery(world.prog); bindSoulProgress(world.prog,save); resetMasteryFx(); bindForms(world.prog);
   reconcileBossAbilities(world.prog,MAPS);
   for (const m of Object.values(MAPS)) {                            // saves from before defenses: already-earned moves
@@ -120,9 +130,10 @@ export function startWorld(equippedIds = []) {
   player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp;
   updateHP(); updateMP(); updateXP(); updateSouls(); updateSoulPanel(); updateSkillBar(); updatePotions(); updateGold();
   const ws = world.prog.waystone;
-  loadMap(WAYSTONE_MAP[ws] || START.map, ws);
-  if (!world.prog.flags.prologue && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'story', first: true }), 400);   // first thing: the story, then a class
-  else if (!world.prog.cls && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 400);
+  loadMap(LAB?'soul_lab':WAYSTONE_MAP[ws]||START.map,ws);
+  if(LAB)labTargets('cluster');
+  if (!LAB&&!world.prog.flags.prologue && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'story', first: true }), 400);   // first thing: the story, then a class
+  else if (!LAB&&!world.prog.cls && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 400);
 }
 export function updateGold() { const el = document.getElementById('gold-display'); if (el && world.prog) el.textContent = world.prog.gold; }
 function addGold(n) { world.prog.gold = Math.max(0, world.prog.gold + n); updateGold(); }
@@ -343,6 +354,7 @@ function addItem(inst) {
 // ── per-step world logic ──────────────────────────
 export function updateWorld(dt) {
   if (!world.prog) return;
+  if(LAB){refillLab();if(labRefill&&!player.dead){if(player.hp!==player.maxHp){player.hp=player.maxHp;updateHP();}if(player.mp!==player.maxMp){player.mp=player.maxMp;updateMP();}}}
   if (world.banner && (world.banner.t -= dt) <= 0) world.banner = null;
   if (world.trans) { stepTransition(dt); return; }
   if (player.dead) { stepDeath(dt); return; }
@@ -720,8 +732,8 @@ export function weaponSoulInfo(uid=world.prog.eq.weapon) {
   const f = formOf();
   return {
     uid: inst ? uid : null, name: inst ? itemName(inst) : null, type, shape: type ? SHAPE_TXT[type] : '',
-    form: f ? FORM_PAYLOAD[f] : '', cur: inst && inst.soul ? inst.soul : null, cost: c, souls: player.souls, dust: p.dust,
-    options: SOULS.map(s => ({ id: s.id, icon: s.icon, name: s.name.replace(/^the /i, ''), col: WSOUL_COL[s.id] || s.col, n: soulInv[s.id] || 0, rank: rankOf(s.id), afterCount: Math.max(0,(soulInv[s.id]||0)-c.souls), afterRank:rankForCount(Math.max(0,(soulInv[s.id]||0)-c.souls)),
+    form: f ? FORM_PAYLOAD[f] : '', cur: inst && inst.soul ? inst.soul : null, cost: LAB?{souls:0,dust:0}:c, lab:LAB, souls: player.souls, dust: p.dust,
+    options: SOULS.map(s => ({ id: s.id, icon: s.icon, name: s.name.replace(/^the /i, ''), col: WSOUL_COL[s.id] || s.col, n: soulInv[s.id] || 0, rank: rankOf(s.id), afterCount: Math.max(0,(soulInv[s.id]||0)-(LAB?0:c.souls)), afterRank:rankForCount(Math.max(0,(soulInv[s.id]||0)-(LAB?0:c.souls))),
       does: PAYLOAD_TXT[s.id], from: dropSources(s.id), creature:s.from||null, parents:s.parents||null, ready:weaponSoulReady(type,s.id) })),
   };
 }
@@ -730,10 +742,10 @@ export function infuseWeapon(uid, soul) {
   if (!SOUL[soul] || !soulInv[soul]) return 'Collect that soul first';
   if(!weaponSoulReady(baseItem('weapon',inst.base)?.type,soul))return 'This soul is not compatible with the weapon';
   if (inst.soul === soul) return 'Already holds that soul';
-  if ((soulInv[soul]||0) < c.souls) return `Needs ${c.souls} ${SOUL[soul].name} creature souls`;
-  if (world.prog.dust < c.dust) return `Needs ${c.dust} soul dust`;
+  if (!LAB&&(soulInv[soul]||0) < c.souls) return `Needs ${c.souls} ${SOUL[soul].name} creature souls`;
+  if (!LAB&&world.prog.dust < c.dust) return `Needs ${c.dust} soul dust`;
   // Pay from the selected creature's collection, not general soul currency.
-  soulInv[soul] -= c.souls; world.prog.dust -= c.dust; inst.soul = soul;
+  if(!LAB){soulInv[soul]-=c.souls;world.prog.dust-=c.dust;}inst.soul=soul;
   if(rankOf(soul)===0){
     game.equip=game.equip.map(sk=>sk?.id===soul?null:sk);
     world.prog.psouls=world.prog.psouls.map(id=>id===soul?null:id);
@@ -1233,3 +1245,39 @@ export function drawWorldOverlay() {
     ctx.fillStyle = `rgba(0,0,0,${Math.max(0, Math.min(1, a))})`; ctx.fillRect(0, 0, VW, VH);
   }
 }
+
+let labRefill=true,labTargetMode='cluster';
+function refillLab(){
+ if(!LAB||!world.prog)return;
+ const p=world.prog,changed=player.souls!==LAB_FUNDS||p.gold!==LAB_FUNDS||p.dust!==LAB_FUNDS;
+ player.souls=LAB_FUNDS;p.gold=LAB_FUNDS;p.dust=LAB_FUNDS;
+ if(changed){updateSouls();updateGold();}
+}
+export function labInfo(){
+ if(!LAB||!world.prog)return null;
+ const p=world.prog,inst=instById(p.eq.weapon);
+ return {weapons:p.inv.filter(i=>i.slot==='weapon').map(i=>({uid:i.uid,base:i.base,name:baseItem('weapon',i.base)?.name||i.base,type:baseItem('weapon',i.base)?.type})),souls:SOULS.map(s=>({id:s.id,name:s.name,rank:rankOf(s.id)})),uid:inst?.uid||null,soul:inst?.soul||'',rank:inst?.soul?rankOf(inst.soul):10,target:labTargetMode,refill:labRefill};
+}
+export function labEquip(uid,id,rank){
+ if(!LAB||!world.prog)return null;
+ const inst=instById(uid);if(!inst||inst.slot!=='weapon'||(id&&!weaponSoulReady(baseItem('weapon',inst.base)?.type,id)))return null;
+ if(id)soulInv[id]=labRankCount(rank);
+ inst.soul=id||null;world.prog.eq.weapon=uid;refillLab();refreshStats();updateSoulPanel();updateSkillBar();save();
+ return {slot:'weapon',base:inst.base};
+}
+export function labTargets(mode='cluster'){
+ if(!LAB||world.mapId!=='soul_lab'||!['single','cluster','live','air','boss'].includes(mode))return false;
+ labTargetMode=mode;game.enemies=[];game.spawnQ=[];game.timers=[];fxs.length=0;wshots.length=0;projectiles.length=0;enemyShots.length=0;hazards.length=0;
+ const add=(type,x,y,hp,stationary=false)=>{
+  const t=stationary?{...type,ai(e){e.vx=0;},speed:0,attacks:{},rest:100000}:type;
+  const e=new Enemy(t,x,y,{lvl:15,hp,name:stationary?'Training target':null});e.hp=e.maxHp=hp;game.enemies.push(e);
+ };
+ const dir=player.x<1450?1:-1,start=Math.max(100,Math.min(1750,player.x+dir*125));
+ if(mode==='single')add(ET.skeleton,start,330,20000,true);
+ else if(mode==='cluster'){for(let i=0;i<5;i++)add(ET.skeleton,start+dir*i*37,330,10000,true);}
+ else if(mode==='air'){add(ET.skeleton,start,330,10000,true);add(ET.bat||ET.skeleton,start+dir*65,245,10000,true);}
+ else if(mode==='boss'){const t=BOSS_TYPE;add(t,start+dir*60,350-(t.h||50)/2,25000,false);}
+ else {for(let i=0;i<3;i++)add(ET.skeleton,start+dir*i*65,330,1500,false);}
+ player.dir=dir;player.hp=player.maxHp;player.mp=player.maxMp;player.iframes=0;updateHP();updateMP();return true;
+}
+export function labToggleProtection(){if(!LAB)return false;labRefill=!labRefill;return labRefill;}
