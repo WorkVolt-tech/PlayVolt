@@ -174,6 +174,10 @@ export const SPECIALS = {
   fleet_foot: { name: 'Fleet Foot', prefix: 'Windborne', slot: 'armor', desc: 'Your dash recovers 35% faster.' },
   guardian: { name: 'Guardian', prefix: "Warden's", slot: 'armor', desc: 'Every 8 s, the next hit against you is halved.' },
   // mythic only
+  soul_resonance: {name:'Soul Resonance',prefix:'Resonant',slot:'weapon',mythic:true,desc:'Restore 3% of maximum mana on a successful hit, at most once every 1.5 seconds.'},
+  immortal_resolve: {name:'Immortal Resolve',prefix:'Resolute',slot:'armor',mythic:true,desc:'When a hit would leave you below 25% health, reduce its damage by 65%. 45-second cooldown.'},
+  phantom_veil: {name:'Phantom Veil',prefix:'Veiled',slot:'armor',mythic:true,desc:'A successful dodge grants 0.7 seconds of invulnerability. 8-second cooldown.'},
+  astral_recovery: {name:'Astral Recovery',prefix:'Astral',slot:'armor',mythic:true,desc:'A successful dodge reduces equipped skill cooldowns by 20%. 6-second cooldown.'},
   echo_blade: { name: 'Echo Blade', prefix: 'Echoing', slot: 'weapon', mythic: true, desc: 'Every strike repeats as a ghostly echo for 35% damage.' },
   devourers_hunger: { name: "Devourer's Hunger", prefix: 'Devouring', slot: 'any', mythic: true, desc: 'Kills grant +8% damage for 6 s, stacking 5 times.' },
 };

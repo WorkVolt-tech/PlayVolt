@@ -451,6 +451,16 @@ function updateLair(dt){
 
 const curseLabels={heal:'Health potions −60%',mana:'Mana potions −60%',elite:'Elite strength +25%',damage:'Enemy damage +30%'};
 function curseKey(c){return 'curse_'+c.def.id+'_'+c.week;}
+const MYTHIC_REWARDS=[{"slot":"head","base":"mythic_circlet","special":"immortal_resolve"},{"slot":"chest","base":"mythic_plate","special":"immortal_resolve"},{"slot":"cloak","base":"mythic_mantle","special":"phantom_veil"},{"slot":"hands","base":"mythic_grips","special":"astral_recovery"},{"slot":"feet","base":"mythic_steps","special":"astral_recovery"}];
+function claimMythicRewards(){
+ const p=world.prog;if(LAB||p.inv.length>=INV_CAP)return;
+ // Claims persist across restarts and journeys, including a full inventory at the moment of victory.
+ const pending=Object.keys(p.flags).filter(k=>p.flags[k]&&(/^journey_complete_[1-7]$/.test(k)||/^curse_abyss_\d+$/.test(k))&&!p.flags['mythic_claim_'+k]);
+ if(!pending.length)return;
+ const k=pending.sort()[0],n=Number(k.split('_').pop()),r=MYTHIC_REWARDS[(n-1+MYTHIC_REWARDS.length)%MYTHIC_REWARDS.length];
+ const item=rollItem(r.slot,r.base,Math.max(1,Math.min(23,player.level)),{rarity:'mythic'});item.special=r.special;
+ p.flags['mythic_claim_'+k]=true;if(!addItem(item))delete p.flags['mythic_claim_'+k];save();
+}
 function claimCurse(c){
  const p=world.prog,k=curseKey(c)+'_reward';
  if(!p.flags[curseKey(c)]||p.flags[k]||p.inv.length>=INV_CAP)return;
@@ -506,6 +516,7 @@ export function updateWorld(dt) {
   if(world.map.legendary)updateLegendary(dt);
   if(world.lair) updateLair(dt);
   if(world.curse) updateCurse(dt);
+  if(world.map.safe)claimMythicRewards();
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;
@@ -991,7 +1002,7 @@ export function questTurnIn(qid) {
 export function newJourneyState(p){
  const journey=(p.journey||0)+1;
  // Retain permanent challenge/reward history, but reset story gates and map exploration.
- const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_)/.test(k)));
+ const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_|mythic_claim_)/.test(k)));
  flags.prologue=true;
  return {...p,journey,flags,waystone:START.at,waystones:new Set([START.at]),visited:new Set(),chests:new Set(),broken:new Set(),kills:{},relics:new Set(),quests:{},qkills:{},qitems:new Set(),track:null};
 }
@@ -1138,6 +1149,7 @@ export function mapInfo() {
 }
 export function ownedGear() { return world.prog ? [...world.prog.owned] : []; }
 export function gearSource(id) {
+  if(MYTHIC_REWARDS.some(r=>r.base===id))return 'Mythic reward: weekly Forgotten Abyss or New Game+ completion; claim in Haven';
   if (SMITH[id]) return 'Sold by Gorran in Haven · ' + SMITH[id] + ' g';
   for (const m of Object.values(MAPS)) {
     if (m.boss && m.boss.drop && m.boss.drop[0] !== 'ability' && m.boss.drop[1] === id) return 'Dropped by ' + m.boss.name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) + ' (' + m.name + ')';

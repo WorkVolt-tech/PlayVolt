@@ -17,7 +17,7 @@ import { ELEMENTS } from './items.js';
 const ks = () => (S.kit && S.kit.stats) || {};
 const has = id => (ks().specials || []).includes(id);
 const UNDEAD = new Set(['Skeleton', 'Ghost', 'Necromancer', 'Bone Colossus', 'Grave Keeper', 'Frost Wraith']);
-const fx = { hits: 0, shadow: 0, hunger: { n: 0, t: 0 }, frenzy: 0, guard: 0, regenT: 0, echoes: [] };
+const fx = { resonance:0,resolve:0,veil:0,recovery:0,hits: 0, shadow: 0, hunger: { n: 0, t: 0 }, frenzy: 0, guard: 0, regenT: 0, echoes: [] };
 export const effects = fx;
 
 const heal = n => { if (n <= 0 || player.dead) return; player.hp = Math.min(player.maxHp, player.hp + n); S.updateHP && S.updateHP(); };
@@ -38,6 +38,7 @@ export const gearAttackSpeed = () => (ks().as || 0) / 100 + (fx.frenzy > 0 ? .25
 // after a melee hit lands
 export function onWeaponHit(e, dmg, crit) {
   const st = ks();
+  if(has('soul_resonance')&&fx.resonance<=0&&dmg>0){fx.resonance=1500;player.mp=Math.min(player.maxMp,player.mp+Math.max(1,Math.round(player.maxMp*.03)));S.updateMP?.();}
   if (fx.shadow > 0) fx.shadow = 0;                                  // shadow strike is spent
   if (st.ls) heal(Math.max(1, Math.round(dmg * st.ls * lsMult() / 100)));
   for (const [t, v] of Object.entries(st.elem || {})) {
@@ -107,11 +108,13 @@ export function onKill(e) {
 }
 export function onDodge() {
   onClassDodge(); onMasteryDodge();
+  if(has('phantom_veil')&&fx.veil<=0){fx.veil=8000;player.iframes=Math.max(player.iframes||0,700);}
+  if(has('astral_recovery')&&fx.recovery<=0){fx.recovery=6000;game.skillCD=game.skillCD.map(t=>Math.max(0,t*.8));}
   if (has('shadow_strike')) fx.shadow = 1500;
   if (has('frost_step')) for (const e of game.enemies) if (!e.dead && !e.isBoss && Math.abs(e.wx - player.x) < 100 && Math.abs(e.y - player.y) < 70) { e.frozen = 1200; addPart(e.wx, e.y, '#cfefff', 8, 3); }
 }
 // incoming damage: Guardian halves one hit every 8 s
-export function guardHit(d) { if (has('guardian') && fx.guard <= 0) { fx.guard = 8000; floatTxt(player.x, player.y - 56, 'GUARDED', '#c8d8e8'); return Math.max(1, Math.round(d / 2)); } return d; }
+export function guardHit(d) { if(has('immortal_resolve')&&fx.resolve<=0&&d>0&&player.hp-d<player.maxHp*.25){fx.resolve=45000;d=Math.max(1,Math.round(d*.35));floatTxt(player.x,player.y-56,'RESOLVE','#ff7694');} if (has('guardian') && fx.guard <= 0) { fx.guard = 8000; floatTxt(player.x, player.y - 56, 'GUARDED', '#c8d8e8'); return Math.max(1, Math.round(d / 2)); } return d; }
 export const dashCDMult = () => (has('fleet_foot') ? .65 : 1) * dashPctMult();
 
 function bloodWave(src, dmg) {
@@ -123,7 +126,7 @@ function arc(a,b){const x=a.wx,y=a.y,tx=b.wx,ty=b.y;addFx({t:0,update(dt){this.t
 
 // burning / poisoned foes, timers, Second Wind, echo strikes
 export function updateEffects(dt) {
-  for (const k of ['shadow', 'frenzy', 'guard']) if (fx[k] > 0) fx[k] -= dt;
+  for (const k of ['shadow', 'frenzy', 'guard','resonance','resolve','veil','recovery']) if (fx[k] > 0) fx[k] -= dt;
   if (fx.hunger.t > 0) fx.hunger.t -= dt;
   for (let i = fx.echoes.length - 1; i >= 0; i--) { const x = fx.echoes[i]; if ((x.t -= dt) <= 0) { if (!x.e.dead) { x.e.hit(x.d); floatTxt(x.e.wx - 8, x.e.y - 24, '-' + x.d, '#bfe6ff'); addPart(x.e.wx, x.e.y, '#bfe6ff', 4, 3); } fx.echoes.splice(i, 1); } }
   for (const e of game.enemies) {
