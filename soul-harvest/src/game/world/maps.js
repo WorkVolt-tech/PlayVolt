@@ -534,6 +534,49 @@ export const MAPS = {
   },
 };
 
+
+// Campaign expansion: two connected, hand-configured encounters before each regional boss.
+// Existing map IDs, portal IDs, relic IDs and trial flags stay stable for older saves.
+const APPROACHES = [
+  ['road','road2','east','road3','west','Ashen Barricades','Ruined Garrison','roadwarden','THE EXILED CAPTAIN',240,['skeleton','bat','skeleton'], 'bones'],
+  ['keep','keep2','throne','keep3','west','Crimson Ramparts','Execution Court','mirrorknight','THE EXECUTIONER',520,['blood_knight','skeleton','necromancer'],'fire'],
+  ['wood','wood1','east','wood2','west','Briar Labyrinth','Moonlit Glade','hollowstag','THE BRIAR BEAST',650,['skeleton','bat','ghost'],'roots'],
+  ['crypt','crypt1','east','crypt2','west','Burial Galleries','Oathbreakers Vault','gravekeeper','THE OSSUARY SENTINEL',760,['skeleton','necromancer','ghost'],'bones'],
+  ['swamp','swamp1','east','swamp2','west','Drowned Causeway','Venom Court','toadking','THE PLAGUE MAW',920,['necromancer','skeleton','bat'],'poison'],
+  ['clock','clock1','top','clock2','west','Broken Foundry','Furnace Bastion','artificer','THE IRON ENGINEER',1100,['blood_knight','gargoyle','skeleton'],'steam'],
+  ['frost','frost1','east','frost2','west','Glacial Bastion','Whiteout Arena','rimetroll','THE ICEBOUND GIANT',1300,['blood_knight','bat','ghost'],'nova'],
+  ['sanctuary','sanc1','east','sanc2','west','Fallen Cloister','Judgment Court','mirrorknight','THE GILDED JUDGE',1650,['blood_knight','gargoyle','ghost'],'pillar'],
+  ['abyss','abyss1','east','abyss2','west','Forsaken Depths','Void Bastion','devourer','THE VOID HERALD',2200,['necromancer','blood_knight','ghost'],'tentacle'],
+];
+for (const [region,from,exit,to,entry,outerName,arenaName,bossType,bossName,hp,foes,pattern] of APPROACHES) {
+  const source=MAPS[from], target=MAPS[to], out=source.portals.find(p=>p.id===exit), back=target.portals.find(p=>p.id===entry);
+  const outer=region+'_approach', arena=region+'_sentinel', flag='sentinel_'+region;
+  const originalLabel=out.label, floor=580, width=3600, lv=Math.max(source.lvl,target.lvl-1);
+  Object.assign(out,{to:outer,at:'west',label:outerName});
+  // Keep the existing trial requirement at the original door. The return door is never locked.
+  Object.assign(back,{to:arena,at:'east',label:arenaName});
+  const spawns=[];
+  for(const [i,x] of [420,760,1080,1460,1850,2220,2640,3050,3310].entries()){
+    const t=foes[i%foes.length], flying=['bat','ghost','gargoyle'].includes(t);
+    spawns.push({t,x,y:flying?floor-115:floor,elite:i===3||i===7,respawn:i===3||i===7?120000:18000});
+  }
+  const plats=[[260,500,130],[470,430,130],[680,350,130],[950,480,150],[1200,400,150],[1450,320,140],[1700,480,150],[1920,400,140],[2180,320,140],[2430,480,130],[2650,400,150],[2900,320,140],[3170,480,140]];
+  MAPS[outer]={name:outerName,region,theme:source.theme,w:width,h:620,floor,lvl:lv,foe:source.foe,
+    ground:[[0,floor,width,40]],plats,spawns,
+    portals:[{id:'west',x:40,y:floor,to:from,at:exit,label:source.name},{id:'east',x:width-40,y:floor,to:arena,at:'west',label:arenaName}],
+    waystone:{id:outer,x:160,y:floor,name:outerName},
+    chests:[{id:outer+'_cache',x:1520,y:320,gold:80+lv*12},{id:outer+'_high_cache',x:2970,y:320,gold:100+lv*14}],
+    ...(region==='swamp'?{bogs:[[820,floor,220],[2300,floor,240]]}:region==='frost'?{ice:[[900,floor,300],[2400,floor,300]]}:region==='abyss'?{dark:350}:{}),
+  };
+  MAPS[arena]={name:arenaName,region,theme:source.theme,w:1700,h:620,floor,lvl:lv,foe:target.foe,
+    ground:[[0,floor,1700,40]],plats:[[300,500,120],[740,470,140],[1210,500,120]],
+    portals:[{id:'west',x:40,y:floor,to:outer,at:'east',label:outerName},{id:'east',x:1660,y:floor,to,at:entry,label:originalLabel,need:flag,sealMsg:'Defeat '+bossName+' to open the passage.'}],
+    waystone:{id:arena,x:130,y:floor,name:arenaName},
+    boss:{t:bossType,x:1120,y:floor-(bossType==='devourer'?120:0),name:bossName,hp,flag,mini:true,pattern,drop:null},
+    chests:[{id:arena+'_cache',x:800,y:470,gold:120+lv*16}],
+  };
+}
+
 // Adventures: each boss region has a trial. Hunt its monsters, find its relics and reach its level to unseal the way to the boss.
 export const TRIALS = {
   road:      { name: 'Clear the Forgotten Road', kills: 12, relic: 'Pilgrim Token', relics: 2, level: 3, boss: 'road_warden', unlocks: 'the Watchtower roof', gold: 100 },

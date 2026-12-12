@@ -12,7 +12,7 @@ import { PASSIVE, PASSIVE_SLOTS_AT, SOUL, SOULS } from '../combat/souls.js';
 import { WEAPON_LABEL, artLine, weaponType } from '../combat/weaponarts.js';
 import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
-import { BOSSES, hazards } from '../entities/bosses.js';
+import { BOSSES, hazards, challengeType } from '../entities/bosses.js';
 import { Enemy, glow } from '../entities/enemy.js';
 import { BOSS_TYPE, ET, REGION_FOES } from '../entities/enemyTypes.js';
 import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
@@ -205,13 +205,13 @@ function spawnFrom(s) {
   const t = ET[(rf && rf[s.sp.t] && i % 3 !== 2) ? rf[s.sp.t] : s.sp.t]; if (!t) return;     // regional variants
   const h = (t.h || 36) * (s.sp.elite ? 1.2 : 1);
   const y = t.flying ? s.sp.y : s.sp.y - h / 2 - 2;
-  s.e = new Enemy(t, s.sp.x, y, { lvl: world.map.lvl, elite: s.sp.elite });
+  s.e = new Enemy(s.sp.elite ? challengeType(t, null, true) : t, s.sp.x, y, { lvl: world.map.lvl, elite: s.sp.elite });
   game.enemies.push(s.e); s.t = 0;
 }
 function spawnBoss(b) {
   const first = !world.prog.flags[b.flag];
   const t = b.t === 'warden' ? BOSS_TYPE : BOSSES[b.t] || ET[b.t];
-  const e = new Enemy(t, b.x, b.y - (t.h || 40) * (b.size || 1) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b, size: b.size });
+  const e = new Enemy(challengeType(t, b.pattern || ({keep:'fire',wood:'roots',crypt:'bones',swamp:'poison',clock:'steam',frost:'nova',sanctuary:'pillar',abyss:'tentacle'}[world.map.region])), b.x, b.y - (t.h || 40) * (b.size || 1) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b, size: b.size });
   e.uniqueDrop = first ? b.drop : null;
   game.enemies.push(e);
   document.getElementById('boss-name').textContent = '☩ ' + b.name + ' ☩'; document.getElementById('boss-hp-fill').style.width = '100%';
@@ -274,7 +274,7 @@ export function repairBossEncounter(dt){
 // enemy deaths: regular rewards and counters
 function onEnemyDeath(e) {
   if (!world.prog || e.minion) return;
-  for (const [qid, q] of Object.entries(QUESTS)) if (q.kind === 'hunt' && world.prog.quests[qid] === 'active' && (e.type === ET[q.type] || e.type.base === q.type)) {
+  for (const [qid, q] of Object.entries(QUESTS)) if (q.kind === 'hunt' && world.prog.quests[qid] === 'active' && (e.type === ET[q.type] || e.type.base === q.type || e.type.hurtId === q.type)) {
     const n = world.prog.qkills[qid] = Math.min(q.count, (world.prog.qkills[qid] || 0) + 1);
     notif(n >= q.count ? `✦ ${q.name}: done — return to ${q.who}` : `${q.name}: ${n}/${q.count}`);
   }
