@@ -22,7 +22,7 @@ import { item, ITEMS } from '../gear.js';
 import { LAB, LAB_FUNDS, labRankCount } from './lab.js';
 import { onKill } from '../loot/effects.js';
 import { itemLook } from '../loot/itemLook.js';
-import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemColor, itemName, itemStats, normalizeItem, gearLevel, canEquipItem, equippedSets, regionalSetDrop, setFor, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
+import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, endgamePlan, endgameOptions, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemColor, itemName, itemStats, normalizeItem, gearLevel, canEquipItem, equippedSets, regionalSetDrop, setFor, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
 import { PAYLOAD_TXT, SHAPE_TXT, WSOUL_COL, wsoulCost, weaponSoulReady } from '../loot/soulweapon.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
 import { dropSources } from '../ui/skillsPanel.js';
@@ -63,7 +63,7 @@ function gearFrom(ids, equipped, rar, lv) {
 }
 export function snapshot() {
   const p = world.prog;
-  return { v: 1, journey:p.journey||0,evolution:p.evolution||null, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
+  return { v: 1, journey:p.journey||0,essence:p.essence||0,evolution:p.evolution||null, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
     waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
 }
@@ -88,7 +88,7 @@ export function startWorld(equippedIds = []) {
   game.onEnemyDeath = onEnemyDeath;                      // (set here, not at import: game.js and this module import each other)
   const d = loadSave();
   if (d) {
-    world.prog = { evolution:['light','dark','neutral'].includes(d.evolution)?d.evolution:null, journey:Math.max(0,Math.min(7,Math.floor(Number(d.journey)||0))), gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
+    world.prog = { essence:Math.max(0,Math.floor(Number(d.essence)||0)), evolution:['light','dark','neutral'].includes(d.evolution)?d.evolution:null, journey:Math.max(0,Math.min(7,Math.floor(Number(d.journey)||0))), gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
       defenses: d.defenses && d.defenses.length ? d.defenses : ['dash'], defense: d.defense || 'dash', guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
       attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
@@ -453,6 +453,13 @@ function updateLair(dt){
 const curseLabels={heal:'Health potions −60%',mana:'Mana potions −60%',elite:'Elite strength +25%',damage:'Enemy damage +30%'};
 function curseKey(c){return 'curse_'+c.def.id+'_'+c.week;}
 const MYTHIC_REWARDS=[{"slot":"head","base":"mythic_circlet","special":"immortal_resolve"},{"slot":"chest","base":"mythic_plate","special":"immortal_resolve"},{"slot":"cloak","base":"mythic_mantle","special":"phantom_veil"},{"slot":"hands","base":"mythic_grips","special":"astral_recovery"},{"slot":"feet","base":"mythic_steps","special":"astral_recovery"}];
+function claimEternalEssence(){
+ const p=world.prog;
+ const keys=Object.keys(p.flags).filter(k=>p.flags[k]&&(/^(journey_complete_[1-7]|curse_abyss_\d+|secret_(echo|glass|star))$/.test(k))&&!p.flags['essence_claim_'+k]);
+ if(!keys.length)return;
+ for(const k of keys){p.flags['essence_claim_'+k]=true;p.essence=(p.essence||0)+(k.startsWith('secret_')?3:k.startsWith('journey_')?2:1);}
+ save();notif('Eternal Essence received: '+p.essence+' available.');
+}
 function claimMythicRewards(){
  const p=world.prog;if(LAB||p.inv.length>=INV_CAP)return;
  // Claims persist across restarts and journeys, including a full inventory at the moment of victory.
@@ -517,7 +524,7 @@ export function updateWorld(dt) {
   if(world.map.legendary)updateLegendary(dt);
   if(world.lair) updateLair(dt);
   if(world.curse) updateCurse(dt);
-  if(world.map.safe)claimMythicRewards();
+  if(world.map.safe){claimEternalEssence();claimMythicRewards();}
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;
@@ -954,12 +961,18 @@ function pay(c) {
 function crafted(inst, what) { notif(`⚒ ${what}: ${itemName(inst)}`); if (world.prog.eq[inst.slot] === inst.uid && S.reapplyKit) refreshStats(); save(); }
 export function craftInfo(uid) {
   const inst = instById(uid), p = world.prog; if (!inst) return null;
-  return { dust: p.dust, gold: p.gold, reforge: craftCost.reforge(inst), enchant: craftCost.enchant(inst), upgrade: craftCost.upgrade(inst), socket: craftCost.socket(inst),
+  return { dust: p.dust, gold: p.gold, essence:LAB?LAB_FUNDS:(p.essence||0), endgame:endgameOptions(inst,player.level), reforge: craftCost.reforge(inst), enchant: craftCost.enchant(inst), upgrade: craftCost.upgrade(inst), socket: craftCost.socket(inst),
     lines: [...inst.affixes.map((a, i) => ({ line: i, t: AFFIXES[a.k].fmt(a.v) })), ...(inst.elem ? [{ line: 'elem', t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage` }] : [])],
     forge: craftCost.forge(player.level), bases: Object.fromEntries(Object.entries(WORLD_BASES).map(([s, ids]) => [s, ids.filter(id => p.owned.has(id)).map(id => ({ id, name: baseItem(s, id).name }))])) };
 }
 export function craftItem(uid, op, line) {
   const inst = instById(uid); if (!inst) return 'No item';
+  if(['perfect','refine','ascend','mythicReforge'].includes(op)){
+    const p=world.prog,plan=endgamePlan(inst,op,line,player.level);if(!plan)return 'This operation is not available';
+    const c=plan.cost;if(!LAB&&(p.essence||0)<c.essence)return 'Needs '+c.essence+' Eternal Essence';
+    if(!LAB){if(p.dust<c.dust||p.gold<c.gold)return 'Not enough gold or soul dust';p.dust-=c.dust;p.gold-=c.gold;p.essence-=c.essence;updateGold();}
+    Object.assign(inst,plan.patch);crafted(inst,'Endgame refinement');return '';
+  }
   const c = craftCost[op] && craftCost[op](inst); if (!c) return op === 'upgrade' ? (setFor(inst)?'Set items cap at Epic':'Already Legendary — Mythic gear only drops') : op === 'socket' ? 'Already has 3 sockets' : 'Not possible';
   const why = pay(c); if (why) return why;
   if (op === 'reforge') reforgeItem(inst);
@@ -1020,7 +1033,7 @@ export function questTurnIn(qid) {
 export function newJourneyState(p){
  const journey=(p.journey||0)+1;
  // Retain permanent challenge/reward history, but reset story gates and map exploration.
- const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_|mythic_claim_|secret_)/.test(k)));
+ const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_|mythic_claim_|secret_|essence_claim_)/.test(k)));
  flags.prologue=true;
  return {...p,journey,flags,waystone:START.at,waystones:new Set([START.at]),visited:new Set(),chests:new Set(),broken:new Set(),kills:{},relics:new Set(),quests:{},qkills:{},qitems:new Set(),track:null};
 }

@@ -120,6 +120,7 @@ function ForgePanel({ w, it, onDone }) {
         {c.upgrade && <button onClick={() => go('upgrade')} title="Raise rarity one step (set pieces cap at Epic)">Upgrade rarity ({cost(c.upgrade)})</button>}
         {c.socket && <button onClick={() => go('socket')}>Add socket ({cost(c.socket)})</button>}
       </div>
+      {c.endgame?.length>0&&<div className="forge-soul"><b>Endgame Forge · {c.essence} Eternal Essence</b><p className="arm-help">Preserves the item, sockets and soul. Available from level 20 for Legendary and Mythic equipment.</p><div className="inv-actions">{c.endgame.map(o=><button key={o.op+':'+o.line} disabled={c.essence<o.cost.essence||c.dust<o.cost.dust||c.gold<o.cost.gold} onClick={()=>{if(window.confirm(o.label+'?'))go(o.op,o.line);}}>{o.label} ({o.cost.essence} essence · {cost(o.cost)})</button>)}</div></div>}
       {ench && <div className="inv-actions">{c.lines.map(l => <button key={l.line} onClick={() => go('enchant', l.line)}>↻ {l.t}</button>)}</div>}
       {it.slot === 'weapon' && <WeaponSoul key={it.uid} w={w} it={it} onDone={onDone} setMsg={setMsg} />}
       {it.family === 'firearm' && <AmmoPick w={w} it={it} onDone={onDone} setMsg={setMsg} />}

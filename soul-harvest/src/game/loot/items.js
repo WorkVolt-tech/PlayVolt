@@ -346,6 +346,38 @@ export const SLOT_ICON = { weapon: '🗡️', head: '⛑️', chest: '🛡️', 
 // Enchant: reroll one bonus line into a different one. Upgrade: raise rarity one step (up to Legendary; Mythic
 // only drops) — it gains bonus lines, sockets and a special to match. Add socket: up to 3. Fuse: 3 plain marbles of
 // one kind and grade → 1 of the next grade. Forge: make a new piece of any base you have found, at your level.
+export function endgamePlan(inst,op,line,level){
+ if(!inst||RARITY[inst.rarity].i<4||level<20)return null;
+ const cost={dust:35,gold:500,essence:1};
+ if(op==='perfect'){
+   const a=inst.affixes[line];if(!a)return null;
+   const hi=(affixRange(a.k,inst.lv,inst.rarity)||({ls:[1,3.5],ms:[2,4],pierce:[1,2]}[a.k]))?.[1];
+   if(!Number.isFinite(hi)||a.v>=hi)return null;
+   return {cost,patch:{affixes:inst.affixes.map((x,i)=>i===Number(line)?{...x,v:hi}:x)}};
+ }
+ if(op==='refine'){
+   if(!inst.elem)return null;const hi=elemRange(inst.lv,inst.rarity)[1];
+   if(inst.elem.v>=hi)return null;
+   return {cost,patch:{elem:{...inst.elem,v:hi}}};
+ }
+ if(op==='ascend'){
+   const lv=inst.lv<5?5:inst.lv+5;if(lv>gearLevel(level)||lv>50)return null;
+   return {cost:{dust:70,gold:1200,essence:2},patch:{lv}};
+ }
+ if(op==='mythicReforge'){
+   const s=SPECIALS[line];if(inst.rarity!=='mythic'||!s?.mythic||inst.special===line||!(s.slot==='any'||s.slot===(inst.slot==='weapon'?'weapon':'armor')))return null;
+   return {cost:{dust:100,gold:1500,essence:3},patch:{special:line}};
+ }
+ return null;
+}
+export function endgameOptions(inst,level){
+ const out=[];
+ const add=(op,line,label)=>{const p=endgamePlan(inst,op,line,level);if(p)out.push({op,line,label,cost:p.cost});};
+ inst.affixes.forEach((a,i)=>add('perfect',i,'Perfect '+AFFIXES[a.k].fmt(a.v)));
+ add('refine',null,'Refine existing element');add('ascend',null,'Ascend equipment level');
+ for(const [id,s] of Object.entries(SPECIALS))if(s.mythic)add('mythicReforge',id,'Change special: '+s.name);
+ return out;
+}
 const DUST_T = [2, 3, 5, 8, 12, 18];
 export const craftCost = {
   reforge: inst => ({ dust: DUST_T[RARITY[inst.rarity].i], gold: 0 }),
