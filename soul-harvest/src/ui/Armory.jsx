@@ -618,8 +618,10 @@ function ControlsTab({ binds, onBinds }) {
 
 // Attributes: 5 AP every level, spent here. Shift-click (or the ×5 button) spends five at once.
 function StatsTab({ host }) {
-  const w = host.world(), [, bump] = useState(0), info = w.attrInfo();
-  const spend = (k, n) => { if (w.spendAP(k, n)) bump(x => x + 1); };
+  const w=host.world(),[,bump]=useState(0),[draft,setDraft]=useState({}),[msg,setMsg]=useState(''),info=w.attrInfo(draft);
+  const spend=(k,n)=>{setMsg('');setDraft(prev=>{const available=w.attrInfo(prev).ap,add=Math.min(n,available);return add>0?{...prev,[k]:(prev[k]||0)+add}:prev;});};
+  const undo=k=>{setMsg('');setDraft(prev=>({...prev,[k]:Math.max(0,(prev[k]||0)-1)}));};
+  const commit=()=>{if(w.allocateAP(draft)){setDraft({});setMsg('Attributes saved.');bump(x=>x+1);}else setMsg('Could not save — check your available AP.');};
   const wpn = k => (info.byAttr[k] ? `+${info.byAttr[k]}% damage with this weapon · ` : '');
   const sk = k => (info.cls && info.cls.skill[k] ? ` · +${info.cls.skill[k]}% class skill damage` : '');
   const line = {
@@ -636,17 +638,23 @@ function StatsTab({ host }) {
       {ATTRS.map(k => (
         <div key={k} className="attr-row">
           <div className="attr-name"><b>{ATTR_INFO[k].name}</b><span>{ATTR_INFO[k].full}</span></div>
-          <div className="attr-val">{info.attrs[k]}</div>
+          <div className="attr-val">{info.previewAttrs[k]}{draft[k]>0&&<small className="ap-pending">+{draft[k]}</small>}</div>
           <div className="attr-desc"><span>{ATTR_INFO[k].what}</span><span className="attr-now">{line[k]}</span></div>
           <div className="attr-btns">
+            <button disabled={!(draft[k]>0)} onClick={()=>undo(k)} aria-label={'Undo a pending point in '+ATTR_INFO[k].full}>−</button>
             <button disabled={!info.ap} onClick={e => spend(k, e.shiftKey ? 5 : 1)} aria-label={'Add a point to ' + ATTR_INFO[k].full}>+</button>
-            <button disabled={info.ap < 2} onClick={() => spend(k, 5)} className="x5">×5</button>
+            <button disabled={!info.ap} onClick={() => spend(k, 5)} className="x5">×5</button>
           </div>
         </div>
       ))}
+      <div className="ap-confirm">
+        <span>{info.pending?info.pending+' pending AP · preview only':'No unsaved changes'}</span>
+        <div className="ap-confirm-buttons"><button disabled={!info.pending} onClick={()=>{setDraft({});setMsg('Unsaved changes discarded.');}}>Clear pending</button><button className="ap-save" disabled={!info.pending} onClick={commit}>Save attributes</button></div>
+        {msg&&<span role="status">{msg}</span>}
+      </div>
       <div className="ap-foot">
-        <span>You gain 5 AP every level. No weapon is off-limits — each just scales better with some attributes.</span>
-        <button disabled={info.gold < info.resetCost || Object.values(info.attrs).every(v => v === 5)} onClick={() => { if (w.resetAP()) bump(x => x + 1); }}>Reset points ({info.resetCost} g)</button>
+        <span>+ and − adjust unsaved points for free. Save to apply. Leaving this tab discards unsaved changes. Previously saved points require a reset.</span>
+        <button disabled={!!info.pending||info.gold < info.resetCost || Object.values(info.attrs).every(v => v === 5)} onClick={() => { if (w.resetAP()){setMsg('Saved points reset.');bump(x => x + 1);} }}>Reset points ({info.resetCost} g)</button>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 // The region bosses. Each has its own body, its own attacks and its own rhythm; every attack is telegraphed and
 import { SOULS } from '../combat/souls.js';
-import { VW, WORLD_W, cam, ctx, shake } from '../core/state.js';
+import { S, VW, WORLD_W, cam, ctx, shake } from '../core/state.js';
 import { addPart, worldToScreen } from '../core/util.js';
 import { Enemy, boxHitsPlayer, ease, glow, glowStroke, legs, lerp, shockwave, shoot, swingAngle } from './enemy.js';
 import { ET } from './enemyTypes.js';
@@ -22,7 +22,7 @@ export function updateHazards(dt) {
     if (h.t >= h.warn && !h.fired) { h.fired = true; if (h.onFire) h.onFire(h); }
     if (h.t >= h.warn && h.t < h.warn + h.active && !player.dead) {
       const box = { x: h.x, y: h.top + h.h / 2, w: h.w, h: h.h };
-      if (h.tick) { h.tickT = (h.tickT || 0) - dt; if (h.tickT <= 0 && boxHitsPlayer(box)) { h.tickT = h.tick; player.takeDmg(h.dmg); } }
+      if (h.tick) { h.tickT = (h.tickT || 0) - dt; if (h.tickT <= 0 && boxHitsPlayer(box)) { h.tickT = h.tick; player.takeDmg(Math.max(1,Math.round(h.dmg*S.foeDmg))); } }
       else if (!h.hit && boxHitsPlayer(box)) { h.hit = true; player.takeDmg(h.dmg, h.x); }
     }
     if (h.t > h.warn + h.active + 260) hazards.splice(i, 1);

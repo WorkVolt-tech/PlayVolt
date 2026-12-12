@@ -24,6 +24,7 @@ export const S = {
   flashAlpha: 0, flashColor: '#fff',
   clash: null,          // active blade lock, if any
   onArmoryKey: null, restart: null,
+  regionLevel: 1,
   foeDmg: 1,            // damage multiplier of the current map's enemies (region level)
   mode: 'world',        // 'world' (explore regions) or 'survival' (the wave arena)
   abilities: new Set(), // movement abilities learned in the world (e.g. 'walljump')

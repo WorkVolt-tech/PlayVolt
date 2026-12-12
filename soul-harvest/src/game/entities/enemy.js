@@ -1,3 +1,4 @@
+import { encounterBalance } from '../combat/difficulty.js';
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
 import { ptsHitRect, sweep } from '../combat/blade.js';
 import { dizzy, startClash, swingsMeet } from '../combat/clash.js';
@@ -43,9 +44,11 @@ export class Enemy {
     this.vx = 0; this.vy = 0; this.dir = -1; this.onGround = false;
     this.dead = false; this.deathT = 0; this.stun = 0; this.hitFlash = 0; this.animT = 0; this.alertT = 0; this.frozen = 0;
     // region level scales toughness and reward; elites are bigger, tougher and always drop their soul
-    const lv = opts.lvl || 5, mul = .55 + .09 * lv;
+    const lv = opts.lvl || (opts.minion&&S.mode!=='survival'?S.regionLevel:5) || 5, mul = .55 + .09 * lv;
+    const balance=S.mode==='survival'?{enemyHp:1,bossHp:1}:encounterBalance(lv,player.level);
+    const toughness=(type.isBoss||opts.boss)?balance.bossHp:balance.enemyHp;
     this.elite = !!opts.elite; this.name = opts.name || null; this.dmgMul = this.elite ? 1.35 : 1; this.xpMul = mul * (this.elite ? 4 : 1);
-    const hp = Math.round((opts.hp || type.hp * mul) * (this.elite ? 3.2 : 1));
+    const hp = Math.max(1,Math.round((opts.hp || type.hp * mul) * (this.elite ? 3.2 : 1)*toughness));
     this.hp = hp; this.maxHp = hp;
     const sz = opts.size || (this.elite ? 1.2 : 1);
     this.size = sz; this.w = (type.w || 22) * sz; this.h = (type.h || 36) * sz;

@@ -1,3 +1,4 @@
+import { encounterBalance } from '../combat/difficulty.js';
 import { transferSummons, bindSoulProgress } from '../combat/summons.js';
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
 import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
@@ -112,7 +113,7 @@ export function startWorld(equippedIds = []) {
   S.attrs = world.prog.attrs;
   S.onLevel = () => { world.prog.ap += AP_PER_LEVEL; if (world.prog.cls) world.prog.sp += SP_PER_LEVEL; markAP();
     if (!world.prog.cls && !world.prog.flags.hadClass && player.level === ASCEND_LEVEL) { notif('✦ ASCENSION — the ascended classes answer you'); flash('#e8d0ff', .4); if (S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 900); }   // stayed classless to 50
-    const i = PASSIVE_SLOTS_AT.indexOf(player.level); if (i > 0) notif(`✦ Passive soul slot ${i + 1} opened — Armory → Skills`); refreshStats(); };
+    const i = PASSIVE_SLOTS_AT.indexOf(player.level); if (i > 0) notif(`✦ Passive soul slot ${i + 1} opened — Armory → Skills`); refreshStats(); refreshEncounterDamage(); };
   markAP();
   player.maxHp = levelHp(); player.hp = Math.min(player.hp, player.maxHp) || player.maxHp; player.maxMp = levelMp(); updateHP(); updateMP();
   player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp;
@@ -126,6 +127,7 @@ export function updateGold() { const el = document.getElementById('gold-display'
 function addGold(n) { world.prog.gold = Math.max(0, world.prog.gold + n); updateGold(); }
 
 // ── loading a map ─────────────────────────────────
+function refreshEncounterDamage(){const m=world.map;if(!m)return;S.foeDmg=S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage;}
 export function loadMap(id, at) {
   const m = MAPS[id]; if (!m) return;
   world.mapId = id; world.map = m;
@@ -159,7 +161,7 @@ export function loadMap(id, at) {
   for (const sp of m.spirit || []) platforms.push({ wx: sp.x, y: sp.y, w: sp.w, h: sp.h, kind: 'solid', spirit: true });
   setWorld(m.w, m.h, m.floor);
   level.theme = m.theme;
-  S.foeDmg = m.foe || 1; S.mode = m.mode || 'world';
+  S.mode=m.mode||'world'; S.regionLevel=m.lvl||1; refreshEncounterDamage();
   world.portals = m.portals || []; world.waystone = m.waystone || null; world.npcs = (m.npcs || []).filter(n => !n.need || world.prog.quests[n.need] === 'done');
   for (const n of world.npcs) {                                      // a caged / frozen quest giver: break them out
     const q = n.kind === 'quest' && QUESTS[n.quest]; if (!q || q.kind !== 'free') continue;
@@ -872,14 +874,38 @@ export function resetTree(newCls) {
   player.maxHp = levelHp(); player.hp = Math.min(player.hp, player.maxHp); player.maxMp = levelMp(); player.mp = Math.min(player.mp, player.maxMp); updateHP(); updateMP(); updateSkillBar();
   save(); return true;
 }
-export function attrInfo() { const p = world.prog; return { cls: p.cls ? { name: CLASSES[p.cls].name, attrs: CLASSES[p.cls].attrs, fit: classFit(p.cls), skill: classSkillScale(p.cls), aff: CLASSES[p.cls].aff.text } : null, attrs: { ...p.attrs }, ap: p.ap, level: player.level, resetCost: respecCost(), gold: p.gold, ...summary(S.ATK.type) }; }
-const respecCost = () => 40 * player.level;
-export function spendAP(k, n = 1) {
-  const p = world.prog; n = Math.min(n, p.ap); if (!ATTRS.includes(k) || n <= 0) return false;
-  p.attrs[k] += n; p.ap -= n; markAP();
-  const hp = levelHp() - player.maxHp, mp = levelMp() - player.maxMp;                 // VIT / INT raise the caps right away
-  player.maxHp += hp; player.hp += Math.max(0, hp); player.maxMp += mp; player.mp += Math.max(0, mp); updateHP(); updateMP();
-  save(); return true;
+// A draft is local UI state, never saved or applied until a single validated commit.
+export function validateAllocation(draft,available){
+  if(!draft||typeof draft!=='object'||Array.isArray(draft))return null;
+  let total=0;const values={};
+  for(const [k,n] of Object.entries(draft)){
+    if(!ATTRS.includes(k)||!Number.isSafeInteger(n)||n<0)return null;
+    total+=n;if(!Number.isSafeInteger(total)||total>available)return null;
+    if(n>0)values[k]=n;
+  }
+  return {values,total};
+}
+export function attrInfo(draft={}){
+  const p=world.prog,valid=validateAllocation(draft,p.ap)||{values:{},total:0};
+  const projected={...p.attrs};for(const [k,n] of Object.entries(valid.values))projected[k]+=n;
+  // Synchronous read-only projection for existing derived-stat formulas; the
+  // live attributes reference is restored even if a calculation throws.
+  const original=S.attrs;let derived,cls;
+  try{S.attrs=projected;derived=summary(S.ATK.type);cls=p.cls?{name:CLASSES[p.cls].name,attrs:CLASSES[p.cls].attrs,fit:classFit(p.cls),skill:classSkillScale(p.cls),aff:CLASSES[p.cls].aff.text}:null;}
+  finally{S.attrs=original;}
+  return {cls,attrs:{...p.attrs},previewAttrs:projected,ap:p.ap-valid.total,pending:valid.total,level:player.level,resetCost:respecCost(),gold:p.gold,...derived};
+}
+const respecCost=()=>40*player.level;
+export function allocateAP(draft){
+  const p=world.prog,valid=validateAllocation(draft,p.ap);
+  if(!valid||!valid.total)return false;
+  for(const [k,n] of Object.entries(valid.values))p.attrs[k]+=n;
+  p.ap-=valid.total;markAP();refreshStats();save();return true;
+}
+// Retained for older callers; current Armory submits the whole draft at once.
+export function spendAP(k,n=1){
+  if(!Number.isSafeInteger(n)||n<=0||!ATTRS.includes(k))return false;
+  return allocateAP({[k]:Math.min(n,world.prog.ap)});
 }
 export function resetAP() {
   const p = world.prog, cost = respecCost(); if (p.gold < cost) return false;
