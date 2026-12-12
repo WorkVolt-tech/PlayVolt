@@ -385,7 +385,21 @@ export const player = {
       if (S.ATK.ranged && def.shot && !(held.left || held.right)) def = def.level0 || (def.level0 = { ...def, aim: 0 });   // a level copy of the air shot, made once
     }
     else if (down) def = S.ATK.crouch;
+    else if(S.ATK.type==='whip'){
+      // Two alternating ground hits. Reuse the existing opener and finisher
+      // stats, with distinct animation styles; never mutate the shared moves.
+      const chain=S.ATK.combo,step=this.comboStep%2;
+      const base=chain[step?chain.length-1:0];
+      def={...base,whipStyle:step?'overhand':'underhand'};
+      this.comboStep=(step+1)%2;this.combo=step+1;
+    }
     else { const n = S.ATK.combo.length; def = S.ATK.combo[this.comboStep % n]; this.comboStep = (this.comboStep + 1) % n; this.combo = this.comboStep === 0 ? n : this.comboStep; }
+    if(S.ATK.type==='whip' && def===S.ATK.air){
+      // Enough active time for one readable full revolution; existing
+      // landing cancellation and one-hit-per-target tracking still apply.
+      const a0=Math.max(def.a0,95),a1=Math.max(def.a1,a0+240);
+      def={...def,whipStyle:'helicopter',a0,a1,dur:Math.max(def.dur,a1+100)};
+    }
     this.comboT = def.dur + 380;
     this.atk = { def, t: 0, hit: new Set(), lunged: false, prev: {} };
     if (this.queued) { this.queued = 0; this.buffer = def.a1 + 25 + 160; }   // one extra fast press carries to the next hit
@@ -454,7 +468,7 @@ export const player = {
       // The whip's active cord is straight, with the same hand anchor
       // and angle as its new visual timeline. Other melee traces stay unchanged.
       const whip=t==='whip' && d.id!=='plunge';
-      if(whip) shape.arm=0;
+      if(whip){shape.arm=0;if(d.whipStyle==='helicopter'||d.id==='air')shape.flat=.24;}
       const at = time => {
         if(whip){
           const m=whipMotion({def:d,t:time},0,0,len);
