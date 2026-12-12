@@ -61,7 +61,7 @@ export function snapshot() {
   const p = world.prog;
   return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
-    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
 }
 export function save() { if (world.prog && !world.frozen) writeSave(snapshot()); }
 // the save as a file you can keep, edit and load back (Armory → Controls → Save file)
@@ -86,7 +86,7 @@ export function startWorld(equippedIds = []) {
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
       defenses: d.defenses && d.defenses.length ? d.defenses : ['dash'], defense: d.defense || 'dash', guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
       attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
-      cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {}, summonXP: d.summonXP || {},
+      cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {}, summonXP: d.summonXP || {}, summonForm: ['heavy','swift','spectral'].includes(d.summonForm)?d.summonForm:null,
       ...(d.inv ? { inv: d.inv.map(normalizeItem), eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
         : gearFrom([...STARTER_GEAR, ...(d.owned || []), ...equippedIds], equippedIds, id => (STARTER_GEAR.includes(id) || SMITH[id] || MERCHANT[id] ? 'common' : 'rare'), 8)) };   // older saves: AP for every level already gained
     Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save

@@ -7,6 +7,7 @@ import { platforms, resolveGroundCollision, pushOutSolids } from '../world/level
 import { SOULS, SOUL } from './souls.js';
 import { rankOf } from './skills.js';
 import { meleeDamage } from './attrs.js';
+import { formInfo } from './soulforms.js';
 import { updateMP } from '../ui/hud.js';
 
 export const soldiers=[];
@@ -16,6 +17,31 @@ export const MAX_SOUL_LEVEL=30;
 const xpNeed=l=>20+10*(l-1)+2*(l-1)*(l-1);
 const MAX_SOUL_XP=Array.from({length:MAX_SOUL_LEVEL-1},(_,i)=>xpNeed(i+1)).reduce((a,b)=>a+b,0);
 let progress=null,persistProgress=null;
+// A class modifies an army, not the harvested identity or evolution tree.
+// Purple/blue remains the base palette, with a form-specific silhouette and trim.
+const FORM_PROFILES={
+  neutral:{name:'Neutral',scale:{int:1,luk:.5},damage:1,speed:1,tempo:1,crit:0,trim:'#9f8aff',upkeep:1,abilityRate:1,stagger:0},
+  heavy:{name:'Heavy',scale:{str:1,vit:.5},damage:1.15,speed:.94,tempo:1.1,crit:0,trim:'#b69aff',upkeep:1,abilityRate:1,stagger:180},
+  swift:{name:'Swift',scale:{dex:1,luk:.5},damage:1,speed:1.18,tempo:.85,crit:.08,trim:'#d0a2ff',upkeep:1,abilityRate:1,stagger:0},
+  spectral:{name:'Spectral',scale:{int:1,luk:.5},damage:1.08,speed:1,tempo:1,crit:0,trim:'#83dfff',upkeep:.75,abilityRate:1,stagger:0}
+};
+export function soulFormProfile(cls=progress?.cls,chosen=progress?.summonForm){
+  const f=formInfo(cls)?.id||'neutral';
+  const id=f==='reaver'&&['heavy','swift','spectral'].includes(chosen)?chosen:f==='reaver'?'spectral':f;
+  const base=FORM_PROFILES[id]||FORM_PROFILES.neutral;
+  return {...base,id,cls,capacity:cls==='soulweaver'?1:0,
+    bleed:cls==='bloodsovereign'?.12:0,leech:cls==='bloodsovereign'?.05:0,
+    voidBonus:cls==='voidlord'?1.2:1,abilityRate:cls==='voidlord'?.75:base.abilityRate,
+    label:cls==='soulreaver'?'Reaver · '+base.name:base.name};
+}
+export function setReaverForm(id){
+  if(progress?.cls!=='soulreaver'||!['heavy','swift','spectral'].includes(id))return false;
+  progress.summonForm=id;uiSig='';
+  if(persistProgress)persistProgress();return true;
+}
+export const summonAttributeScale=()=>soulFormProfile().scale;
+export const summonTempo=(s,profile=soulFormProfile())=>(rangedRole(s.role)?1100:s.role==='Scout'?720:900)*profile.tempo;
+export const summonUpkeep=(capacity,profile=soulFormProfile())=>capacity*profile.upkeep;
 export function normalizeSoulXP(raw){
   const clean={};
   for(const {id} of SOULS){
@@ -77,7 +103,9 @@ export const soulPower=id=>(1+.035*(soulLevel(id).level-1))*(1+soulEvolution(id)
 export const summonerBonus=level=>Math.max(0,(Number.isFinite(level)?level:1)-1);
 export function soldierBaseDamage(s,p,stats,rally=false){
   const core=7.7+summonerBonus(p.level)+Math.max(1,rankOf(s.id))*2;
-  return Math.max(1,Math.round((core*(s.cost===2?1.45:1)*(rally?1.35:1)*(stats.dmgMult??1)+(stats.dmg||0)*.35)*soulPower(s.id)));
+  const form=soulFormProfile();
+  const spell=form.id==='spectral'?Math.max(0,stats.spell||0)*.15:0;
+  return Math.max(1,Math.round((core*(s.cost===2?1.45:1)*(rally?1.35:1)*(stats.dmgMult??1)+(stats.dmg||0)*.35+spell)*soulPower(s.id)*form.damage));
 }
 function gainSoulXP(s,amount,kill=false){
   if(!progress||!SOUL[s.id]||!soulInv[s.id]||!Number.isFinite(amount)||amount<=0)return;
@@ -118,7 +146,7 @@ function role(id){
 }
 const rangedRole=r=>r==='Archer'||r==='Mage';
 const cost=id=>SOUL[id]?.parents?2:1;
-export const soulCapacity=p=>Math.min(8,3+Math.floor(Math.max(0,p.level-1)/10));
+export const soulCapacity=p=>Math.min(8,3+Math.floor(Math.max(0,p.level-1)/10))+soulFormProfile().capacity;
 export const usedCapacity=()=>soldiers.reduce((n,s)=>n+s.cost,0);
 const owned=()=>SOULS.filter(s=>soulInv[s.id]>0);
 const validPlatform=q=>!q.off&&!q.spirit&&!q.seal&&q.w>=18;
@@ -165,7 +193,7 @@ export function staffCast(p,d){
   const price=Math.max(1,Math.ceil((6+n*5)*(1-(S.kit.stats.manaCost||0)/100)));
   if(p.mp<price){floatTxt(p.x,p.y-44,'NOT ENOUGH MANA','#a5baff');return false;}
   p.mp-=price;updateMP();
-  const index=Array.from({length:8},(_,i)=>i).find(i=>!soldiers.some(s=>s.index===i))??soldiers.length;
+  const index=Array.from({length:9},(_,i)=>i).find(i=>!soldiers.some(s=>s.index===i))??soldiers.length;
   const s={id,role:r,cost:n,index,x:p.x,y:p.y-15,w:16,h:r==='Guardian'?35:30,dir:p.dir,vx:0,vy:0,phase:'spirit',age:0,off:0,stuck:0,jump:0,cd:350,wind:0,anim:0,trail:[],target:null,ground:false,rank:Math.max(1,rankOf(id))};
   const land=landing(p,s);if(land){s.x=land.x;s.y=land.y;s.phase='rise';}
   s.abilityCD=[1800,4500,8500];
@@ -218,7 +246,7 @@ function moveBody(s,p,tx,ty,dt,scale){
   }
   if(!ground&&s.airGoal!==undefined){steer=s.airGoal-s.x;if(Math.abs(steer)<5)steer=0;}
   else if(ground&&s.vy>=0)s.airGoal=undefined;
-  const speed=s.role==='Scout'?4.8:s.role==='Guardian'?3.6:4.2;
+  const speed=(s.role==='Scout'?4.8:s.role==='Guardian'?3.6:4.2)*soulFormProfile().speed;
   s.vx=approach(s.vx,Math.abs(steer)>7?Math.sign(steer)*speed:0,.8*scale);
   if(Math.abs(steer)>5)s.dir=Math.sign(steer);
   // One-way platform drop: only pass the platform presently beneath the feet.
@@ -238,7 +266,7 @@ function moveBody(s,p,tx,ty,dt,scale){
 function nextAbility(s){
   const list=soulEvolution(s.id).abilities;
   if(!s.abilityCD)s.abilityCD=[1800,4500,8500];
-  for(let i=list.length-1;i>=0;i--)if(s.abilityCD[i]<=0){s.abilityCD[i]=list[i].cd;return {...list[i],tier:i+1};}
+  for(let i=list.length-1;i>=0;i--)if(s.abilityCD[i]<=0){s.abilityCD[i]=Math.round(list[i].cd*soulFormProfile().abilityRate);return {...list[i],tier:i+1};}
   return null;
 }
 function abilityTargets(s,e,p,enemies,ability){
@@ -253,17 +281,29 @@ function attack(s,e,p,dt,enemies){
   s.dir=Math.sign(dx)||s.dir;s.vx=0;
   if(s.cd>0)return true;
   s.wind+=dt;
-  if(s.wind<(ranged?300:220))return true;
-  s.wind=0;s.cd=ranged?1100:s.role==='Scout'?720:900;
+  const form=soulFormProfile();
+  if(s.wind<(ranged?300:220)*form.tempo)return true;
+  s.wind=0;s.cd=summonTempo(s,form);
   const base=soldierBaseDamage(s,p,S.kit.stats,boost>0);
   const ability=nextAbility(s),targets=abilityTargets(s,e,p,enemies,ability);
   for(const target of targets){
     if(target.dead||target.hidden)continue;
-    const roll=meleeDamage(base*(ability?.mult||1)*(target===e?1:.65),target,'staff'),beforeHP=target.hp;
+    const spellMult=ability?Math.max(0,1+(S.kit.stats.spellPct||0)/100)*form.voidBonus:1;
+    const roll=meleeDamage(base*(ability?.mult||1)*spellMult*(target===e?1:.65),target,'staff',{scale:form.scale,critBonus:form.crit}),beforeHP=target.hp;
     target.lastWeapon='staff';target.hit(roll.dmg);
     gainSoulXP(s,soulCombatXP(target,beforeHP),target.dead===true);
     if(target.hp<beforeHP){
-      if(!target.dead&&ability?.stun&&!target.isBoss)target.stun=Math.max(target.stun||0,ability.stun);
+      const dealt=beforeHP-target.hp;
+      const stagger=Math.max(ability?.stun||0,form.stagger);
+      if(!target.dead&&stagger&&!target.isBoss)target.stun=Math.max(target.stun||0,stagger);
+      if(form.bleed&&!target.dead){
+        const left=Math.max(1,Math.round(dealt*form.bleed));
+        // Refresh only if stronger than an existing bleed (never erase a class skill's stronger bleed).
+        if(!target.bleed||target.bleed.left<left)target.bleed={left,t:3000,k:0};
+      }
+      const healPct=form.leech+(ability?Math.max(0,S.kit.stats.spellLs||0)/100:0);
+      if(healPct>0&&!p.dead){const hp=Math.min(p.maxHp,p.hp+Math.floor(dealt*healPct));if(hp>p.hp){p.hp=hp;if(S.updateHP)S.updateHP();}}
+
       if(!target.dead&&ability?.slow)target.slowT=Math.max(target.slowT||0,ability.slow);
       floatTxt(target.wx,target.y-30,'-'+roll.dmg,'#b8a2ff');target.hitFlash=Math.max(target.hitFlash||0,70);addPart(target.wx,target.y,'#987bff',ability?10:6,3);
     }
@@ -275,10 +315,11 @@ function attack(s,e,p,dt,enemies){
 export function updateSummons(dt,p,enemies){
   updateMagicControls(p);
   if(p.dead||S.ATK?.type!=='staff'){if(soldiers.length)clearSummons();return;}
+  while(soldiers.length&&usedCapacity()>soulCapacity(p)){const dismissed=soldiers.pop();addPart(dismissed.x,dismissed.y,'#a377ff',8,3);}
   if(!soldiers.length)return;
   const scale=clamp(dt/16.667,.1,2);boost=Math.max(0,boost-dt);
   upkeep+=dt;
-  if(upkeep>=5000){upkeep-=5000;const charge=usedCapacity();
+  if(upkeep>=5000){upkeep-=5000;const charge=summonUpkeep(usedCapacity());
     if(p.mp>=charge){p.mp-=charge;updateMP();}
     else {const s=soldiers.pop();if(s)addPart(s.x,s.y,'#a377ff',10,3);floatTxt(p.x,p.y-44,'SOUL FADED — LOW MP','#bca0ff');}
   }
@@ -320,7 +361,7 @@ export function updateSummons(dt,p,enemies){
 function aura(x,y,r,alpha=1){
   const g=ctx.createRadialGradient(x,y,1,x,y,r);g.addColorStop(0,'rgba(165,176,255,'+(.30*alpha)+')');g.addColorStop(.55,'rgba(122,64,255,'+(.18*alpha)+')');g.addColorStop(1,'rgba(84,55,200,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
 }
-function head(x,y,r,flame=false,tier=0,roleName='Warrior'){
+function head(x,y,r,flame=false,tier=0,roleName='Warrior',form=soulFormProfile()){
   ctx.save();ctx.translate(x,y);
   if(flame){ctx.fillStyle='#6746ce';ctx.beginPath();ctx.moveTo(-r*1.3,3);ctx.quadraticCurveTo(-r*2,-r,r*.1,-r*2);ctx.quadraticCurveTo(r*2,-r*2,r*1.2,r*.4);ctx.quadraticCurveTo(0,r*2,-r*1.3,3);ctx.fill();}
   ctx.fillStyle='#35215f';ctx.strokeStyle='#ab9cff';ctx.lineWidth=1.2;
@@ -336,11 +377,12 @@ function head(x,y,r,flame=false,tier=0,roleName='Warrior'){
     if(tier>=2){ctx.beginPath();ctx.moveTo(-r,-r*.12);ctx.lineTo(-r*.72,r*.7);ctx.lineTo(0,r*1.08);ctx.lineTo(r*.72,r*.7);ctx.lineTo(r,-r*.12);ctx.stroke();}
     if(tier===3){ctx.fillStyle='#9bdfff';ctx.beginPath();ctx.moveTo(0,-r*1.6);ctx.lineTo(r*.24,-r*1.25);ctx.lineTo(0,-r*.94);ctx.lineTo(-r*.24,-r*1.25);ctx.closePath();ctx.fill();}
   }
+  if(form.id!=='neutral'){ctx.strokeStyle=form.trim;ctx.lineWidth=.9;ctx.beginPath();ctx.moveTo(-r*.85,-r*.5);ctx.lineTo(0,-r*.9);ctx.lineTo(r*.85,-r*.5);ctx.stroke();}
   ctx.fillStyle=tier===3?'#e4fbff':'#a4eeff';ctx.fillRect(-r*.65,-r*.22,r*.45,1.6);ctx.fillRect(r*.2,-r*.22,r*.45,1.6);ctx.restore();
 }
 function limb(x,y,ex,ey,tx,ty,w,col){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.lineTo(tx,ty);ctx.stroke();}
 function body(s,x,y,alpha){
-  const tier=soulEvolution(s.id).tier;
+  const tier=soulEvolution(s.id).tier,form=soulFormProfile();
   const h=s.h,foot=h/2,step=s.ground?Math.sin(s.anim*.018)*Math.min(5,Math.abs(s.vx)*1.3):2;
   ctx.save();ctx.translate(x,y);ctx.scale(s.dir,1);ctx.globalAlpha*=alpha;
   // Spectral armor and trailing cloak, purple core / electric-blue highlights.
@@ -360,7 +402,12 @@ function body(s,x,y,alpha){
     ctx.strokeStyle='#9cd4ff';ctx.beginPath();ctx.moveTo(-4,-5);ctx.lineTo(0,0);ctx.lineTo(4,-5);ctx.stroke();
     if(tier===3){ctx.beginPath();ctx.moveTo(-3,1);ctx.lineTo(0,5);ctx.lineTo(3,1);ctx.stroke();}
   }
-  head(0,-h*.39,5.4,false,tier,s.role);
+  // Keep the physics body unchanged: class-specific armor is purely visual.
+  ctx.strokeStyle=form.trim;ctx.lineWidth=1.1;
+  if(form.id==='heavy'){for(const side of [-1,1]){ctx.fillStyle='#413064';ctx.beginPath();ctx.moveTo(side*4,-h*.31);ctx.lineTo(side*(10+tier),-h*.4);ctx.lineTo(side*(11+tier),-h*.1);ctx.lineTo(side*5,-h*.08);ctx.closePath();ctx.fill();ctx.stroke();}}
+  else if(form.id==='swift'){for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*3,-5);ctx.lineTo(side*8,0);ctx.lineTo(side*3,5);ctx.stroke();}}
+  else if(form.id==='spectral'){ctx.beginPath();ctx.arc(0,-4,4.4,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(-5,3);ctx.lineTo(0,8);ctx.lineTo(5,3);ctx.stroke();}
+  head(0,-h*.39,5.4,false,tier,s.role,form);
   const a=s.strike?1-Math.max(0,s.strike.life/180):s.wind>0?-.8:.75;
   const hx=7+Math.cos(a)*6,hy=-5+Math.sin(a)*5;
   limb(5,-h*.24,8,-3,hx,hy,4,'#9a86ed');
@@ -419,7 +466,7 @@ function updateMagicControls(p){
     const pane=document.createElement('div');pane.className='magic-pane';el.appendChild(pane);el.classList.remove('open');panelType=type;uiSig='';
   }
   const choices=owned();if(type==='staff'&&!choices.some(s=>s.id===selected))selected=choices[0]?.id||null;
-  const signature=type==='staff'?choices.map(x=>x.id+':'+rankOf(x.id)+':'+soulLevel(x.id).level).join(',')+'|'+selected+'|'+mode+'|'+usedCapacity()+'|'+soulCapacity(p):element;
+  const signature=type==='staff'?choices.map(x=>x.id+':'+rankOf(x.id)+':'+soulLevel(x.id).level).join(',')+'|'+selected+'|'+mode+'|'+usedCapacity()+'|'+soulCapacity(p)+'|'+soulFormProfile().label:element;
   const toggle=el.querySelector('.magic-toggle');toggle.textContent=type==='staff'?'Soul Army '+usedCapacity()+'/'+soulCapacity(p)+' ▾':ELEMENTS[element].name+' wand ▾';
   if(signature===uiSig){
     if(type==='staff'&&selected)showSoulProgress(el,selected,p);
@@ -441,7 +488,13 @@ function updateMagicControls(p){
     const owner=document.createElement('div');owner.className='soul-owner-power';prog.appendChild(owner);
     const tier=document.createElement('div');tier.className='soul-evolution';prog.appendChild(tier);
     const skills=document.createElement('div');skills.className='soul-abilities';prog.appendChild(skills);
+    const synergy=document.createElement('div');synergy.className='soul-class-synergy';prog.appendChild(synergy);
     pane.appendChild(prog);showSoulProgress(el,selected,p);
+    if(progress?.cls==='soulreaver'){
+      const f=document.createElement('select');f.setAttribute('aria-label','Reaver army form');
+      for(const id of ['heavy','swift','spectral']){const o=document.createElement('option');o.value=id;o.textContent=FORM_PROFILES[id].name+' form';f.appendChild(o);}
+      f.value=soulFormProfile().id;f.onchange=()=>{setReaverForm(f.value);f.blur();};pane.appendChild(f);
+    }
     const grid=document.createElement('div');grid.className='magic-buttons';
     for(const cmd of [...modes,'Recall']){const b=document.createElement('button');b.type='button';b.textContent=cmd;b.classList.toggle('chosen',mode===cmd);b.onclick=()=>{commandSummons(cmd);uiSig='';b.blur();};grid.appendChild(b);}pane.appendChild(grid);
     const hint=document.createElement('div');hint.className='magic-label';hint.textContent='Attack: summon · Up+attack: defend · Down+attack: recall';pane.appendChild(hint);
@@ -458,6 +511,9 @@ function showSoulProgress(el,id,p){
   if(label.textContent!==text)label.textContent=text;
   const owner=box.querySelector('.soul-owner-power'),power='Summoner Lv. '+p.level+' · +'+summonerBonus(p.level)+' base damage';
   if(owner&&owner.textContent!==power)owner.textContent=power;
+  const form=soulFormProfile(),synergy=box.querySelector('.soul-class-synergy');
+  const txt=form.label+' · '+Object.keys(form.scale).map(k=>k.toUpperCase()).join(' / ');
+  if(synergy&&synergy.textContent!==txt)synergy.textContent=txt;
   const evo=soulEvolution(id),tier=box.querySelector('.soul-evolution'),abilities=box.querySelector('.soul-abilities');
   const tierText=evo.title+' · '+evo.name+' · +'+Math.round(evo.bonus*100)+'% evolution damage';
   const skillText=evo.abilities.length?evo.abilities.map(a=>a.name).join(' · '):'First evolution at Lv. 10';

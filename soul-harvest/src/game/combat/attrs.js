@@ -4,6 +4,7 @@ import { masteryCrit } from './mastery.js';
 import { formCrit } from './soulforms.js';
 import { S } from '../core/state.js';
 import { gearCrit, gearDamageMult } from '../loot/effects.js';
+import { summonAttributeScale } from './summons.js';
 
 //   STR  physical damage (by weapon scaling) and armor penetration
 //   DEX  critical chance, and finesse (dagger) damage
@@ -33,13 +34,14 @@ export const SCALING = {
   staff: sc('int', 'luk', 'Soul soldier attacks'), wand: sc('int', 'dex', 'Elemental magic attacks'),
 };
 const GRADE = v => (v >= 1 ? 'A' : v >= .5 ? 'C' : '');
-export const scalingText = type => Object.entries(SCALING[type] || SCALING.sword).filter(([k]) => k !== 'role').map(([k, v]) => `${ATTR_INFO[k].name} ${GRADE(v)}`).join(' · ');
+const weaponScale=type=>type==='staff'?summonAttributeScale():(SCALING[type]||SCALING.sword);
+export const scalingText = type => Object.entries(weaponScale(type)).filter(([k]) => k !== 'role').map(([k, v]) => `${ATTR_INFO[k].name} ${GRADE(v)}`).join(' · ');
 
 // total attribute = your allocated points + equipment + skill-tree passives + equipped passive souls (all summed into S.kit.stats.attr)
 export const totalAttr = k => ((S.attrs && S.attrs[k]) || BASE_ATTR) + ((S.kit && S.kit.stats.attr && S.kit.stats.attr[k]) || 0);
 const pts = k => Math.max(0, totalAttr(k) - BASE_ATTR);
 export const TOUGH = { armored: .15, boss: .2 };                 // how much of a hit armored foes / bosses shrug off
-export function physMult(type) { const s = SCALING[type] || SCALING.sword; let m = 1; for (const k of ATTRS) if (s[k]) m += pts(k) * .02 * s[k]; return m; }
+export function physMult(type,scale) { const s = scale || weaponScale(type); let m = 1; for (const k of ATTRS) if (s[k]) m += pts(k) * .02 * s[k]; return m; }
 export const armorPen = () => pts('str') * .01;
 export const critChance = () => Math.min(.75, .05 + pts('dex') * .006 + gearCrit());
 export const critMult = () => Math.min(2.2, 1.6 + pts('luk') * .012) + ((S.kit && S.kit.stats.critDmg) || 0) / 100 + classCritDmg();   // LUK: 1.6x → 2.2x at 50 points; gear / tree add on top
@@ -61,19 +63,19 @@ export function damageTaken(d) {
 }
 
 // melee damage against one enemy: weapon scaling, armor (cut by STR), and a DEX crit roll
-export function meleeDamage(base, e, type) {
-  let d = base * physMult(type) * gearDamageMult(e) * (.85 + Math.random() * .3);   // weapons roll within their damage range
+export function meleeDamage(base, e, type, opts={}) {
+  let d = base * physMult(type,opts.scale) * gearDamageMult(e) * (.85 + Math.random() * .3);   // weapons roll within their damage range
   if (S.kit && S.kit.gear.weapon.blood) d *= 1 + pts('vit') * .006;                     // blood-forged weapons: VIT adds a little to every hit (never as much as a main attribute)
   const tough = e.isBoss ? TOUGH.boss : e.type.armor ? TOUGH.armored : 0;
   const st = (S.kit && S.kit.stats) || {}, magic = type === 'staff' || type === 'wand';
   d *= 1 - Math.max(0, tough - armorPen() - (type === 'axe' ? .25 : 0) - (magic ? (st.mpen || 0) : (st.apen || 0)) / 100);   // axes bite through armor; armor / magic penetration
-  const crit = forcedCrit() || masteryCrit() || formCrit() || Math.random() < critChance();
+  const crit = forcedCrit() || masteryCrit() || formCrit() || Math.random() < Math.min(.75,critChance()+(opts.critBonus||0));
   if (crit) d = killshot(d * critMult());
   return { dmg: Math.max(1, Math.round(d)), crit };
 }
 export function summary(type) {
   return {
-    phys: Math.round((physMult(type) - 1) * 100), byAttr: Object.fromEntries(ATTRS.map(k => [k, Math.round(pts(k) * 2 * ((SCALING[type] || SCALING.sword)[k] || 0))])), pen: Math.round(armorPen() * 100), crit: Math.round(critChance() * 1000) / 10, critX: Math.round(critMult() * 100) / 100,
+    phys: Math.round((physMult(type) - 1) * 100), byAttr: Object.fromEntries(ATTRS.map(k => [k, Math.round(pts(k) * 2 * (weaponScale(type)[k] || 0))])), pen: Math.round(armorPen() * 100), crit: Math.round(critChance() * 1000) / 10, critX: Math.round(critMult() * 100) / 100,
     spell: spellBonus(), mp: mpBonus(), blood: Math.round((bloodMult() - 1) * 100), loot: Math.round((lootMult() - 1) * 100), treasure: Math.round(treasureChance() * 1000) / 10,
     total: Object.fromEntries(ATTRS.map(k => [k, totalAttr(k)])), gearCrit: Math.round(gearCrit() * 1000) / 10,
     hp: hpBonus(), def: Math.round(defense() * 100), armor: armorDef(), poise: Math.round(poise() * 100), scaling: scalingText(type),
