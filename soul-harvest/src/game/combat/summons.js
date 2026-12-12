@@ -10,6 +10,46 @@ import { meleeDamage } from './attrs.js';
 import { updateMP } from '../ui/hud.js';
 
 export const soldiers=[];
+// Combat levels are per harvested soul identity, independent of collection rank.
+// Copies of the same soul share progression; dismissal never resets training.
+export const MAX_SOUL_LEVEL=30;
+const xpNeed=l=>20+10*(l-1)+2*(l-1)*(l-1);
+const MAX_SOUL_XP=Array.from({length:MAX_SOUL_LEVEL-1},(_,i)=>xpNeed(i+1)).reduce((a,b)=>a+b,0);
+let progress=null,persistProgress=null;
+export function normalizeSoulXP(raw){
+  const clean={};
+  for(const {id} of SOULS){
+    const x=raw?.[id];
+    if(Number.isFinite(x)&&x>0)clean[id]=Math.min(MAX_SOUL_XP,Math.floor(x));
+  }
+  return clean;
+}
+export function bindSoulProgress(p,saveFn){
+  progress=p;progress.summonXP=normalizeSoulXP(p.summonXP);persistProgress=saveFn;uiSig='';
+}
+export function soulLevel(id){
+  let xp=progress?.summonXP?.[id]||0,level=1;
+  while(level<MAX_SOUL_LEVEL&&xp>=xpNeed(level)){xp-=xpNeed(level);level++;}
+  return {level,xp:level===MAX_SOUL_LEVEL?0:xp,next:level===MAX_SOUL_LEVEL?0:xpNeed(level)};
+}
+export const soulPower=id=>1+.035*(soulLevel(id).level-1);
+function gainSoulXP(s,amount,kill=false){
+  if(!progress||!SOUL[s.id]||!soulInv[s.id]||!Number.isFinite(amount)||amount<=0)return;
+  const before=soulLevel(s.id).level;
+  progress.summonXP[s.id]=Math.min(MAX_SOUL_XP,(progress.summonXP[s.id]||0)+Math.floor(amount));
+  const after=soulLevel(s.id).level;
+  if(after>before){
+    floatTxt(s.x,s.y-38,'SOUL LEVEL '+after,'#c0b6ff');
+    addPart(s.x,s.y,'#9eb5ff',12,3);
+  }
+  if((kill||after>before)&&persistProgress)persistProgress();
+}
+// XP is awarded only for actual HP removed, not misses or invulnerable targets.
+function soulCombatXP(e,beforeHP){
+  if(!(e.hp<beforeHP))return 0;
+  const kill=e.dead===true;
+  return 1+(kill?(e.minion?2:Math.max(2,Math.round((e.type?.xp||8)*(e.xpMul||1)*(e.isBoss?2:1)))):0);
+}
 const modes=['Follow','Attack','Defend'];
 let mode='Follow',selected=null,element='fire',upkeep=0,boost=0,uiSig='',panelType=null;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -154,8 +194,9 @@ function attack(s,e,p,dt){
   s.wind+=dt;
   if(s.wind<(ranged?300:220))return true;
   s.wind=0;s.cd=ranged?1100:s.role==='Scout'?720:900;
-  const base=Math.max(1,Math.round((7+p.level*.7+s.rank*2)*(s.cost===2?1.45:1)*(boost>0?1.35:1)*S.kit.stats.dmgMult+(S.kit.stats.dmg||0)*.35));
-  const roll=meleeDamage(base,e,'staff');e.lastWeapon='staff';e.hit(roll.dmg);
+  const base=Math.max(1,Math.round(((7+p.level*.7+Math.max(1,rankOf(s.id))*2)*(s.cost===2?1.45:1)*(boost>0?1.35:1)*S.kit.stats.dmgMult+(S.kit.stats.dmg||0)*.35)*soulPower(s.id)));
+  const roll=meleeDamage(base,e,'staff'),beforeHP=e.hp;e.lastWeapon='staff';e.hit(roll.dmg);
+  gainSoulXP(s,soulCombatXP(e,beforeHP),e.dead===true);
   floatTxt(e.wx,e.y-30,'-'+roll.dmg,'#b8a2ff');e.hitFlash=Math.max(e.hitFlash||0,70);addPart(e.wx,e.y,'#987bff',6,3);
   s.strike={x:e.wx,y:e.y,life:180,ranged};
   return true;
@@ -277,21 +318,40 @@ function updateMagicControls(p){
     const pane=document.createElement('div');pane.className='magic-pane';el.appendChild(pane);el.classList.remove('open');panelType=type;uiSig='';
   }
   const choices=owned();if(type==='staff'&&!choices.some(s=>s.id===selected))selected=choices[0]?.id||null;
-  const signature=type==='staff'?choices.map(x=>x.id+':'+rankOf(x.id)).join(',')+'|'+selected+'|'+mode+'|'+usedCapacity()+'|'+soulCapacity(p):element;
+  const signature=type==='staff'?choices.map(x=>x.id+':'+rankOf(x.id)+':'+soulLevel(x.id).level).join(',')+'|'+selected+'|'+mode+'|'+usedCapacity()+'|'+soulCapacity(p):element;
   const toggle=el.querySelector('.magic-toggle');toggle.textContent=type==='staff'?'Soul Army '+usedCapacity()+'/'+soulCapacity(p)+' ▾':ELEMENTS[element].name+' wand ▾';
-  if(signature===uiSig)return;uiSig=signature;
+  if(signature===uiSig){
+    if(type==='staff'&&selected)showSoulProgress(el,selected);
+    return;
+  }
+  uiSig=signature;
   const pane=el.querySelector('.magic-pane');pane.innerHTML='';
   const label=document.createElement('div');label.className='magic-label';label.textContent=type==='staff'?'Select a harvested soul':'Elemental attunement';pane.appendChild(label);
   const select=document.createElement('select');select.setAttribute('aria-label',label.textContent);
-  const opts=type==='staff'?choices.map(x=>({id:x.id,name:role(x.id)+' · '+(x.from||x.name)+' ('+cost(x.id)+')'})):Object.entries(ELEMENTS).map(([id,e])=>({id,name:e.name}));
+  const opts=type==='staff'?choices.map(x=>({id:x.id,name:role(x.id)+' Lv.'+soulLevel(x.id).level+' · '+(x.from||x.name)+' ('+cost(x.id)+')'})):Object.entries(ELEMENTS).map(([id,e])=>({id,name:e.name}));
   if(!opts.length)opts.push({id:'',name:'No harvested souls'});
   for(const item of opts){const o=document.createElement('option');o.value=item.id;o.textContent=item.name;select.appendChild(o);}
   select.value=type==='staff'?selected||'':element;select.disabled=!select.value;
   select.onchange=()=>{if(type==='staff')selected=select.value;else setAttunement(select.value);uiSig='';select.blur();};pane.appendChild(select);
   if(type==='staff'){
+    const prog=document.createElement('div');prog.className='magic-label soul-training';
+    const xp=document.createElement('span');xp.className='soul-training-text';prog.appendChild(xp);
+    const bar=document.createElement('progress');bar.className='soul-training-bar';bar.setAttribute('aria-label','Selected soul combat experience');bar.style.cssText='display:block;width:100%;height:6px;accent-color:#a899ff;margin-top:3px';prog.appendChild(bar);
+    pane.appendChild(prog);showSoulProgress(el,selected);
     const grid=document.createElement('div');grid.className='magic-buttons';
     for(const cmd of [...modes,'Recall']){const b=document.createElement('button');b.type='button';b.textContent=cmd;b.classList.toggle('chosen',mode===cmd);b.onclick=()=>{commandSummons(cmd);uiSig='';b.blur();};grid.appendChild(b);}pane.appendChild(grid);
     const hint=document.createElement('div');hint.className='magic-label';hint.textContent='Attack: summon · Up+attack: defend · Down+attack: recall';pane.appendChild(hint);
     const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Dismiss army';dismiss.onclick=()=>{clearSummons();uiSig='';dismiss.blur();};pane.appendChild(dismiss);
   }
+}
+
+function showSoulProgress(el,id){
+  const box=el.querySelector('.soul-training');
+  if(!box)return;
+  box.hidden=!id;if(!id)return;
+  const l=soulLevel(id),text=l.next?'Lv. '+l.level+' · '+l.xp+'/'+l.next+' XP · Rank '+rankOf(id):'Lv. '+l.level+' MAX · Rank '+rankOf(id);
+  const label=box.querySelector('.soul-training-text'),bar=box.querySelector('progress');
+  if(label.textContent!==text)label.textContent=text;
+  if(bar.max!==(l.next||1))bar.max=l.next||1;
+  if(bar.value!==(l.next?l.xp:1))bar.value=l.next?l.xp:1;
 }

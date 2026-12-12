@@ -1,4 +1,4 @@
-import { transferSummons } from '../combat/summons.js';
+import { transferSummons, bindSoulProgress } from '../combat/summons.js';
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
 import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
 import { ART_MODE, ASCEND_LEVEL, CLASSES, NODE, SP_PER_LEVEL, applyTree, ascendWhy, bindTree, branchPts, canLearn, chooseClass, classFit, classSkillScale, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
@@ -44,7 +44,7 @@ export const world = {
 // ── progress ──────────────────────────────────────
 function newProgress(equipped) {
   return { gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
-    track: null, defenses: ['dash'], defense: 'dash', flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, psouls: [null, null, null], mastery: {}, ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
+    track: null, defenses: ['dash'], defense: 'dash', flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, psouls: [null, null, null], mastery: {}, summonXP: {}, ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
 }
 // items owned → item instances (new game / saves from before loot): starter & shop gear is common, found gear rare
 const INV_CAP = 40;
@@ -61,7 +61,7 @@ export function snapshot() {
   const p = world.prog;
   return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
-    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
 }
 export function save() { if (world.prog && !world.frozen) writeSave(snapshot()); }
 // the save as a file you can keep, edit and load back (Armory → Controls → Save file)
@@ -86,7 +86,7 @@ export function startWorld(equippedIds = []) {
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
       defenses: d.defenses && d.defenses.length ? d.defenses : ['dash'], defense: d.defense || 'dash', guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
       attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
-      cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {},
+      cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {}, summonXP: d.summonXP || {},
       ...(d.inv ? { inv: d.inv.map(normalizeItem), eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
         : gearFrom([...STARTER_GEAR, ...(d.owned || []), ...equippedIds], equippedIds, id => (STARTER_GEAR.includes(id) || SMITH[id] || MERCHANT[id] ? 'common' : 'rare'), 8)) };   // older saves: AP for every level already gained
     Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save
@@ -96,7 +96,7 @@ export function startWorld(equippedIds = []) {
     game.equip = (d.equip || [null, null]).map(id => (id && SOUL[id] ? SOUL[id] : id && id.startsWith('c_') && NODE[id.slice(2)] && world.prog.tree[id.slice(2)] ? skillEntry(id.slice(2)) : null));
     if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
   } else world.prog = newProgress(equippedIds);
-  bindTree(world.prog); resetClassFx(); bindMastery(world.prog); resetMasteryFx(); bindForms(world.prog);
+  bindTree(world.prog); resetClassFx(); bindMastery(world.prog); bindSoulProgress(world.prog,save); resetMasteryFx(); bindForms(world.prog);
   for (const m of Object.values(MAPS)) {                            // saves from before defenses: already-earned moves
     if (m.boss && m.boss.defense && world.prog.flags[m.boss.flag] && !world.prog.defenses.includes(m.boss.defense)) world.prog.defenses.push(m.boss.defense);
     for (const c of m.chests || []) if (c.defense && world.prog.chests.has(c.id) && !world.prog.defenses.includes(c.defense)) world.prog.defenses.push(c.defense);
