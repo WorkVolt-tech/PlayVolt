@@ -9,6 +9,7 @@ import { drawAmmo, drawWeaponShots, updateWeaponShots } from './combat/ranged.js
 import { POTION_MAX, rankOf } from './combat/skills.js';
 import { FORMS, afterCast, beginCast, cast, drawCastMark, endCast, formSpellPow, updateForms } from './combat/soulforms.js';
 import { SOUL } from './combat/souls.js';
+import { updateSummons, drawSummons, clearSummons } from './combat/summons.js';
 import { artPose } from './combat/weaponarts.js';
 import { held } from './core/input.js';
 import { GROUND, MAP_H, S, VH, VW, WORLD_W, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, shake, soulInv, soulOrbs } from './core/state.js';
@@ -134,7 +135,7 @@ export const game = {
   },
 
   update(dt) {
-    if (player.dead) return;
+    if (player.dead) { clearSummons(); updateSummons(dt,player,this.enemies); return; }
     player.update(dt);
     if (player.atkBox) for (const e of this.enemies) if (tryClash(e)) return;
     this.waveT += dt;
@@ -145,6 +146,7 @@ export const game = {
       const alive = this.enemies.filter(e => !e.dead);
       if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
     }
+    updateSummons(dt,player,this.enemies);
     for (const e of this.enemies) if (e.dead || isActive(e)) e.update(dt);      // far-away enemies sleep
     updateHazards(dt); updateEffects(dt); updateClass(dt); updateForms(dt); updateCreatureGuard(dt);
     // keep enemies from stacking into one blob
@@ -318,7 +320,7 @@ export const game = {
       ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, o.y, o.r * .4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
-    drawCastMark(); player.draw(); drawAmmo(); drawClass(); drawCharge();
+    drawSummons(); drawCastMark(); player.draw(); drawAmmo(); drawClass(); drawCharge();
     for (const f of fxs) f.draw();
 
     // particles

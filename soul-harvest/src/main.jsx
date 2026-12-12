@@ -23,6 +23,7 @@ const GameDom = memo(function GameDom({ onArmory, onMap, onPress, onRelease, onS
     <>
       <div id="gc">
         <div id="stage" />
+        <div id="magic-controls" hidden />
         <div id="soul-panel" className={soulsOpen() ? 'open' : ''}>
           <button className="soul-toggle" aria-label="Show or hide souls" onClick={e => { const p = e.currentTarget.parentElement; p.classList.toggle('open'); saveSoulsOpen(p.classList.contains('open')); e.currentTarget.blur(); }}>
             ⚗ SOULS <span className="soul-caret">▾</span>

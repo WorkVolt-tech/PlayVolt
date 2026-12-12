@@ -581,3 +581,16 @@
 .def-icon { font-size:18px; } .def-eq { margin-left:auto; font-size:10px; color:#8affb8; border:1px solid #3a6a4a; border-radius:3px; padding:1px 6px; }
 .def-card button { align-self:flex-start; padding:4px 14px; background:#2a1a34; border:1px solid #5a3a6a; color:#e8d8f8; border-radius:4px; cursor:pointer; }
 .def-tab { padding:0 12px 12px; } .def-tab .arm-help { margin:4px 0 10px; }
+
+/* Staff and wand: compact controls inside the stage, no additional HUD row. */
+#magic-controls {position:absolute;top:39px;left:50%;transform:translateX(-50%);z-index:9;max-width:min(230px,48%);font-size:11px;color:#ded3ff;pointer-events:auto;touch-action:manipulation;}
+#magic-controls[hidden]{display:none!important}
+#magic-controls button,#magic-controls select{font:inherit;color:#e0d7ff;background:#20113c;border:1px solid #7050a9;border-radius:5px;padding:5px 8px;cursor:pointer;max-width:100%}
+#magic-controls .magic-toggle{display:block;margin:auto;min-height:28px;background:rgba(26,15,53,.91);white-space:nowrap}
+#magic-controls .magic-pane{display:none;padding:7px;background:rgba(12,6,30,.96);border:1px solid #7658b3;border-radius:5px;gap:5px;min-width:150px}
+#magic-controls.open .magic-pane{display:grid}
+#magic-controls .magic-pane select{width:100%}
+#magic-controls .magic-label{font-size:10px;color:#b6a4e5}
+#magic-controls .magic-buttons{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}
+#magic-controls .chosen{border-color:#bcb8ff;background:#41316e}
+@media(pointer:coarse){#magic-controls{top:34px}#magic-controls button,#magic-controls select{min-height:32px}}

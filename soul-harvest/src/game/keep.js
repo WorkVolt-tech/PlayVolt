@@ -1,3 +1,4 @@
+import { clearSummons, soldiers } from './combat/summons.js';
 // Soul Harvest — The Crimson Keep. Entry point: wires the systems together and runs the fixed-step loop.
 import { meleeDamage } from './combat/attrs.js';
 import { drawPts } from './combat/blade.js';
@@ -33,6 +34,7 @@ import { adventures, applyKit, attrInfo, buy, craftInfo, craftItem, defenseInfo,
 //
 // ── restart ───────────────────────────────────────
 function restart() {
+  clearSummons();
   Object.assign(player, { x: 200, y: GROUND - 40, vx: 0, vy: 0, dir: 1, onGround: false, hp: PLAYER_BASE_HP + S.kit.stats.hp, maxHp: PLAYER_BASE_HP + S.kit.stats.hp, atkCD: 0, dashCD: 0, dashing: false, iframes: 0, wraith: false, atkBox: null, atkT: 0, combo: 0, comboT: 0, animT: 0, level: 1, xp: 0, xpNext: xpFor(1), souls: 0, dead: false, healCD: 0, mp: 60, maxMp: 60, potions: { hp: 2, mp: 1 }, potionCD: 0, wraithT: 0, chillT: 0, dot: null,
     atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true, ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null, crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, lastDownTap: -1e9, dodgeT: 0, dodged: false, stunT: 0 });
   S.hitStop = 0;
@@ -125,5 +127,5 @@ export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape })
   restart();
   return { setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
     world: { info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, spendAP, resetAP, inventory, equipItem, unequipSlot, salvageItem, socketGem, unsocketGem, infuseGem, infuseWeapon, loadAmmo, craftInfo, craftItem, fuseGems, forgeItem, treeInfo, pickClass, learnNode, resetTree, passiveInfo, setPassive, masteryInfo, weaponSoulInfo, previewSocket, save, exportSave, importSave, storyInfo, storySeen, trackInfo, setTrack, defenseInfo, setDefense, guideOn: v => { if (v !== undefined) { world.prog.guide = v; save(); } return world.prog.guide !== false; } },
-    debug: { game, player, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, wshots, ammo, masteryFx, get kit() { return S.kit; } } };
+    debug: { game, player, soldiers, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, wshots, ammo, masteryFx, get kit() { return S.kit; } } };
 }

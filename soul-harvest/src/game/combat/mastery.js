@@ -1,5 +1,6 @@
 // Weapon mastery — an independent progression for each of the 17 weapon categories. Kills made with a weapon
 import { bloodMult } from './attrs.js';
+import { rallySummons } from './summons.js';
 import { AMMO_KIND, ammo, fireShots, pushShot } from './ranged.js';
 import { addFx } from './skills.js';
 import { S, ctx, shake } from '../core/state.js';
@@ -45,7 +46,7 @@ export const MASTERY = {
   machinegun: { name: 'Machine gun', basic: 'Sustained fire', t: ['Overdrive', 'After 1.5 s of firing, +50% fire rate'], s: ['Belt-Fed', '+50% magazine capacity'], u: ['Lead Storm', 'Keep firing 3 s: 4 s of double damage without reloading'] },
   rifle: { name: 'Assault rifle', basic: 'Three-round bursts', t: ['Marksman Shot', 'One aimed shot: triple damage, pierces 5'], s: ['Steady Aim', 'The last round of each burst always crits'], u: ['Killzone', 'Five marksman shots, each at a different foe'] },
   bazooka: { name: 'Bazooka', basic: 'Rockets', t: ['Cluster Rocket', 'The rocket bursts into three bomblets'], s: ['Napalm', 'Explosions leave burning ground'], u: ['Doomsday', 'Five rockets fall from the sky ahead'] },
-  staff: { name: 'Staff', basic: 'Soul orbs', t: ['Meteor Orb', 'A huge orb: double blast, 2.5× damage'], s: ['Lingering Field', 'Orb blasts leave a damaging field'], u: ['Cataclysm', 'Five orbs rain from above'] },
+  staff: { name: 'Staff', basic: 'Soul soldiers', t: ['Soul Rally', 'Recall soldiers and strengthen their attacks for 4.5 seconds'], s: ['Soul Command', 'Staff mastery strengthens soldier damage'], u: ['Soul Legion', 'Recall and empower the army for 9 seconds'] },
   wand: { name: 'Wand', basic: 'Seeking sparks', t: ['Spark Storm', 'Six homing sparks at once'], s: ['Chain Spark', 'Sparks leap to a second foe'], u: ['Arcane Torrent', 'Two seconds of pouring sparks'] },
 };
 
@@ -176,7 +177,7 @@ const TECH = {
   machinegun() {},
   rifle() { fireShots(player, shotDef({ ...kindOf('bullet'), spd: 30, pierce: 5 }, 3)); },
   bazooka() { fireShots(player, shotDef({ ...kindOf('rocket'), cluster: true }, 1.1)); },
-  staff() { fireShots(player, shotDef({ ...kindOf('orb'), r: 13, aoe: kindOf('orb').aoe * 2, spd: 5 }, 2.5)); },
+  staff() { rallySummons(player); },
   wand() { fireShots(player, shotDef({ ...kindOf('spark'), n: 6, spread: .22, homing: .14 }, .9)); },
 };
 const ULT = {
@@ -195,7 +196,7 @@ const ULT = {
   machinegun() {},
   rifle() { const ts = foesNear(640, 5); ts.forEach((e, i) => game.later(i * 150, () => { if (!e.dead) aimed(e, { ...kindOf('bullet'), spd: 30, pierce: 5 }, finisherDmg() * 3, {}); })); },
   bazooka() { rain(5, 300, { ...kindOf('rocket'), spd: 10 }, finisherDmg() * 1.5); },
-  staff() { rain(5, 300, { ...kindOf('orb'), spd: 7 }, finisherDmg() * 2); },
+  staff() { rallySummons(player,true); },
   wand() { for (let i = 0; i < 30; i++) game.later(i * 66, () => fireShots(player, shotDef({ ...kindOf('spark'), homing: .14 }, .8, { aim: player.atk && player.atk.def.shot ? player.atk.def.aim : 0 }))); },
 };
 
@@ -222,7 +223,7 @@ export function shotMarks(d) {
   if (mHas('bow')) out.split = true;
   if (mHas('crossbow')) out.burst = true;
   if (mHas('bazooka')) out.napalm = true;
-  if (mHas('staff')) out.field = true;
+  // Staff mastery now empowers soul soldiers, not orb fields.
   if (mHas('wand')) out.chain = true;
   if (t === 'machinegun' && fx.storm > 0) { out.dmgMul = 2; out.free = true; }
   return out;

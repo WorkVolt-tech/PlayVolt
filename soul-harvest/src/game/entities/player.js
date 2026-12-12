@@ -390,7 +390,7 @@ export const player = {
 
   startAttack(down) {
     this.buffer = 0;
-    if (!this.onGround && down) {
+    if (!this.onGround && down && S.ATK.type!=='staff') {
       this.plunging = true; this.vx *= .3; this.flip = 0;
       this.atk = { def: S.ATK.plunge, t: 0, hit: new Set(), lunged: true, prev: {} };
       this.atkBox = null; addPart(this.x, this.y, '#ffcc66', 8, 4);
@@ -398,7 +398,8 @@ export const player = {
     }
     if (S.ATK.ranged && !canFire()) return;                  // gun empty: reloading
     let def;
-    if (held.up && !down) def = S.ATK.up;                 // Up + Attack: rising slash / upward stab (anti-air)
+    if (S.ATK.type==='staff' && down) def=S.ATK.crouch;
+    else if (held.up && !down) def = S.ATK.up;                 // Up + Attack: rising slash / upward stab (anti-air)
     else if (!this.onGround) {
       def = S.ATK.air;
       // ranged weapons in the air shoot straight ahead; hold forward (left/right) while shooting to aim diagonally down

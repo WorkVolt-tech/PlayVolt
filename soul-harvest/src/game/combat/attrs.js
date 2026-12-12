@@ -30,7 +30,7 @@ export const SCALING = {
   gauntlets: sc('str', 'dex', 'Close-range combos'), whip: sc('dex', 'int', 'Crowd control'), bow: sc('dex', 'luk', 'Precision attacks'),
   crossbow: sc('dex', 'str', 'Piercing damage'), glock: sc('dex', 'luk', 'Fast shooting'), revolver: sc('dex', 'str', 'Heavy critical shots'),
   machinegun: sc('str', 'dex', 'Sustained damage'), rifle: sc('dex', 'str', 'Versatile ranged combat'), bazooka: sc('str', 'vit', 'Explosive area damage'),
-  staff: sc('int', 'luk', 'Powerful magic attacks'), wand: sc('int', 'dex', 'Fast magic attacks'),
+  staff: sc('int', 'luk', 'Soul soldier attacks'), wand: sc('int', 'dex', 'Elemental magic attacks'),
 };
 const GRADE = v => (v >= 1 ? 'A' : v >= .5 ? 'C' : '');
 export const scalingText = type => Object.entries(SCALING[type] || SCALING.sword).filter(([k]) => k !== 'role').map(([k, v]) => `${ATTR_INFO[k].name} ${GRADE(v)}`).join(' · ');

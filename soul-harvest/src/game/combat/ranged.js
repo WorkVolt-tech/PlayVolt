@@ -1,6 +1,7 @@
 // Ranged & magic weapons — bow, crossbow, staff, wand. Same buttons as melee (Attack, Up+Attack, Down+Attack,
 import { bloodMult, critMult, meleeDamage } from './attrs.js';
 import { elemBit } from './elemFx.js';
+import { staffCast, wandAttunement } from './summons.js';
 import { onMasteryHit, shotMarks } from './mastery.js';
 import { addFx } from './skills.js';
 import { S, ctx, shake } from '../core/state.js';
@@ -19,8 +20,8 @@ import { platforms } from '../world/level.js';
 //   Bow      — quick two-arrow chain ending in a 3-arrow volley; arrows arc a little and hit harder after flying
 //              a long way (precision: +30% past 260 px).
 //   Crossbow — slow, heavy bolts that fly flat and pierce up to 3 foes; the shot kicks you back a step.
-//   Staff    — a slow soul orb that bursts on impact, hurting everything around it; the finisher fires three.
-//   Wand     — fast little bolts that curve toward the nearest foe ahead.
+//   Staff    — summon harvested souls and command the army.
+//   Wand     — fast elemental bolts with selectable attunements.
 // Staff and wand attacks cost mana (staff 4 per orb, double on the finisher; wand 1 per spark). With too little
 // mana they still fire, but fizzle: 40% damage and no blast.
 // Guns carry a magazine: when it runs dry the knight reloads (and tops up on his own after a pause — firing cuts a top-up short).
@@ -74,15 +75,11 @@ export const RANGED = {
     up: { id: 'up', dur: 640, a0: 260, a1: 290, dmg: 30, aim: -1.15, blade: 20, shot: BOLT, kb: 6 },
   },
   staff: {
-    trait: { clashPow: .7, mana: 4, castSlow: .55 },              // heavy hits, big blasts — costs real mana and roots you a little while casting
-    combo: [
-      { id: 'o1', dur: 480, a0: 230, a1: 260, dmg: 22, aim: -.05, blade: 40, shot: ORB },
-      { id: 'o2', dur: 480, a0: 230, a1: 260, dmg: 22, aim: .02, blade: 40, shot: ORB },
-      { id: 'o3', dur: 700, a0: 380, a1: 410, dmg: 18, aim: -.02, blade: 40, shot: { ...ORB, n: 3, spread: .22 }, heavy: true },
-    ],
-    crouch: { id: 'crouch', dur: 480, a0: 230, a1: 260, dmg: 22, aim: .08, blade: 40, shot: ORB },
-    air: { id: 'air', dur: 480, a0: 200, a1: 230, dmg: 20, aim: .7, blade: 40, shot: ORB },
-    up: { id: 'up', dur: 500, a0: 230, a1: 260, dmg: 22, aim: -1.15, blade: 40, shot: ORB },
+    trait: { clashPow: .7, mana: 1, castSlow: .55 },
+    combo: [{ id:'summon',dur:600,a0:290,a1:325,dmg:22,aim:-1.1,blade:40,shot:{kind:'summon'} }],
+    crouch: { id:'crouch',dur:400,a0:150,a1:185,dmg:0,aim:-.9,blade:40,shot:{kind:'summon'} },
+    air: { id:'air',dur:550,a0:240,a1:275,dmg:20,aim:-1.1,blade:40,shot:{kind:'summon'} },
+    up: { id:'up',dur:400,a0:150,a1:185,dmg:0,aim:-1.2,blade:40,shot:{kind:'summon'} },
   },
   wand: {
     trait: { clashPow: .7, mana: 1 },                             // cheap, fast, cast on the move
@@ -145,6 +142,8 @@ export function pushShot(x, y, vx, vy, sh, dmg, extra = {}) {
     hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir: Math.sign(vx) || player.dir, trail: [], ...extra });
 }
 export function fireShots(p, d) {
+  if(d.shot?.kind==='summon'){staffCast(p,d);return;}
+  const att=S.ATK.type==='wand'&&d.shot?.kind==='spark'?wandAttunement():null;
   const sh = d.shot, dir = p.dir, upY = (p.crouchAmt || 0) * 11.5 - LIFT, reach0 = d.blade * (sh.muzzle || (sh.kind === 'orb' ? 1 : .6));
   syncAmmo();
   const mk = d.mark || shotMarks(d);                       // weapon mastery: special rounds, crits, Lead Storm
@@ -155,7 +154,7 @@ export function fireShots(p, d) {
     if (p.mp >= cost) { p.mp -= cost; if (S.updateMP) S.updateMP(); } else { weak = true; if (!p.fizzleT || p.fizzleT < Date.now()) { floatTxt(p.x, p.y - 48, 'NO MANA', '#6a8aff'); p.fizzleT = Date.now() + 1200; } }
   }
   const shoulderShot = S.ATK.type === 'bazooka' ? bazookaMuzzle(d.aim) : null;
-  const n = sh.n || 1, col = (S.kit.gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? S.kit.gear.weapon.glow : sh.col;
+  const n = sh.n || 1, col = att ? att.col : (S.kit.gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? S.kit.gear.weapon.glow : sh.col;
   for (let i = 0; i < n; i++) {
     const aim = d.aim + (n > 1 ? (i - (n - 1) / 2) * sh.spread : 0) + (sh.jitter ? (Math.random() - .5) * 2 * sh.jitter : 0), c = Math.cos(aim), s = Math.sin(aim), reach = reachAt(aim) + reach0;   // muzzle sits where the drawn hand + weapon put it
     const x = p.x + dir * (shoulderShot ? shoulderShot[0] : SHOULDER.x + c * reach),
@@ -164,7 +163,7 @@ export function fireShots(p, d) {
     const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
     const am = FAMILY[S.ATK.type] === 'firearm' && st.ammo && AMMO[st.ammo];
     const look = S.kit.gear.weapon.look, el = look && (look.soul ? null : look.el), elCol = el && look.elCol;   // the weapon's element rides on its shots
-    wshots.push({ ...sh, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1)), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
+    wshots.push({ ...sh, wandElement:att?.id, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: att ? att.col : soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1)), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
   addPart(p.x + dir * (shoulderShot ? shoulderShot[0] : SHOULDER.x + reachAt(d.aim) + reach0),
@@ -187,6 +186,12 @@ function strike(s, e, scale = 1) {
   if (roll.crit) floatTxt(e.wx, e.y - 46, 'CRIT!', '#fff0a0');
   onWeaponHit(e, dmg, roll.crit);
   if (s.ammo) ammoHit(s, e, dmg);
+  if(s.wandElement && !e.dead){
+    if(s.wandElement==='fire')e.burn={t:1800,d:Math.max(1,Math.round(dmg*.12)),k:0};
+    if(s.wandElement==='ice')e.slowT=Math.max(e.slowT||0,1200);
+    if(s.wandElement==='earth'&&!e.isBoss)e.stun=Math.max(e.stun||0,250);
+    if(s.wandElement==='lightning'&&!s.chain){const o=game.enemies.find(o=>o!==e&&!o.dead&&!o.hidden&&Math.hypot(o.wx-e.wx,o.y-e.y)<100);if(o){const v=Math.max(1,Math.round(dmg*.30));o.lastWeapon='wand';o.hit(v);floatTxt(o.wx,o.y-30,'-'+v,'#ffe884');addPart(o.wx,o.y,'#ffe884',5,2);}}
+  }
   onMasteryHit(e, dmg);
   if (s.spectral && !e.dead) { const x = Math.round(6 + (game.spellPow || 0) * .3); e.hit(x); floatTxt(e.wx + 8, e.y - 20, '+' + x, '#c8a0ff'); }
   if (s.split && !s.child) for (const a of [-.35, .35]) { const ang = Math.atan2(s.vy, s.vx) + a, sp = Math.hypot(s.vx, s.vy); pushShot(e.wx, e.y, Math.cos(ang) * sp, Math.sin(ang) * sp, { ...ARROW }, s.dmg * .5, { child: true, hit: new Set([e]) }); }
@@ -194,7 +199,7 @@ function strike(s, e, scale = 1) {
   if (s.chain) { const o = game.enemies.filter(x => x !== e && !x.dead && !x.hidden && Math.hypot(x.wx - e.wx, x.y - e.y) < 150).sort((a, b) => Math.hypot(a.wx - e.wx, a.y - e.y) - Math.hypot(b.wx - e.wx, b.y - e.y))[0];
     if (o) { const v = Math.round(dmg * .6); o.hit(v); floatTxt(o.wx, o.y - 30, '-' + v, '#ffb060'); for (let i = 0; i <= 5; i++) addPart(e.wx + (o.wx - e.wx) * i / 5, e.y + (o.y - e.y) * i / 5, '#ffb060', 1, 1); } }
   if (s.soul && !s.soul.big) shotPayload(s, e);
-  knock(e, Math.sign(e.wx - s.x) || s.dir, s.kb);
+  knock(e, Math.sign(e.wx - s.x) || s.dir, s.kb*(s.wandElement==='wind'?1.6:1));
   addPart(e.wx, e.y, s.col, 5, 5);
 }
 
@@ -338,7 +343,7 @@ export function drawRangedWeapon(c2, w, ang, hx, hy, pull, live) {
     c2.beginPath(); c2.moveTo(fx + px * 10 - c * lb, fy + py * 10 - s * lb); c2.lineTo(sx2, sy2); c2.lineTo(fx - px * 10 - c * lb, fy - py * 10 - s * lb); c2.stroke();
     if (cocked) { c2.strokeStyle = '#5a4a3a'; c2.lineWidth = 2; c2.beginPath(); c2.moveTo(hx, hy); c2.lineTo(hx + c * 15, hy + s * 15); c2.stroke(); }
   } else if (w.type === 'staff') {
-    const len = 40, tx = hx + c * len, ty = hy + s * len, tint = w.glow || '#b48aff';
+    const len = 40, tx = hx + c * len, ty = hy + s * len, tint = '#9b79ff';
     c2.strokeStyle = w.blade; c2.lineWidth = 3;
     c2.beginPath(); c2.moveTo(hx - c * 16, hy - s * 16); c2.lineTo(tx, ty); c2.stroke();
     c2.strokeStyle = w.guard; c2.lineWidth = 1.6;                                                                 // claws around the stone
@@ -349,7 +354,7 @@ export function drawRangedWeapon(c2, w, ang, hx, hy, pull, live) {
   } else if (GUNS.has(w.type)) {
     drawGun(c2, w, c, s, px, py, hx, hy, live);
   } else {                                                // wand
-    const len = 16, tx = hx + c * len, ty = hy + s * len, tint = w.glow || '#ffb060';
+    const len = 16, tx = hx + c * len, ty = hy + s * len, tint = wandAttunement().col;
     c2.strokeStyle = w.blade; c2.lineWidth = 2.2; c2.beginPath(); c2.moveTo(hx - c * 3, hy - s * 3); c2.lineTo(tx, ty); c2.stroke();
     c2.strokeStyle = w.guard; c2.lineWidth = 2.8; c2.beginPath(); c2.moveTo(hx + c * 1, hy + s * 1); c2.lineTo(hx + c * 3, hy + s * 3); c2.stroke();
     const r = 2 + pull * 2 + (live ? 2 : 0), g = c2.createRadialGradient(tx, ty, 0, tx, ty, r * 2.5);

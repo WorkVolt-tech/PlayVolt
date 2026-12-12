@@ -1,0 +1,297 @@
+// Soul Harvest — staff-bound soul soldiers and wand elemental attunement.
+// Runtime allies are never written into saves or counted as enemy kills themselves.
+// A recalled soldier retains its identity/cooldown; no mana is charged for reforming.
+import { S, ctx, cam, VW, VH, MAP_H, WORLD_W, soulInv } from '../core/state.js';
+import { addPart, floatTxt, worldToScreen } from '../core/util.js';
+import { platforms, resolveGroundCollision, pushOutSolids } from '../world/level.js';
+import { SOULS, SOUL } from './souls.js';
+import { rankOf } from './skills.js';
+import { meleeDamage } from './attrs.js';
+import { updateMP } from '../ui/hud.js';
+
+export const soldiers=[];
+const modes=['Follow','Attack','Defend'];
+let mode='Follow',selected=null,element='fire',upkeep=0,boost=0,uiSig='',panelType=null;
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const approach=(n,target,step)=>n+clamp(target-n,-step,step);
+const sq=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+export const ELEMENTS={
+  fire:{name:'Fire',col:'#ff8850'},ice:{name:'Ice',col:'#a4e8ff'},lightning:{name:'Lightning',col:'#ffe884'},
+  earth:{name:'Earth',col:'#d5b27d'},wind:{name:'Wind',col:'#b6ffe5'}
+};
+export function wandAttunement(){return {id:element,...ELEMENTS[element]};}
+export function setAttunement(id){if(ELEMENTS[id])element=id;}
+function role(id){
+  if(['brass','bramble','bone','aegis','statue','avalanche','glacier'].includes(id))return 'Guardian';
+  if(['bat','briar','plague','frostwing','gyro','voidbat','shadow','ghoul'].includes(id))return 'Scout';
+  if(['skull','fire','ice','lightning','venom','rimespear','tinker','gear'].includes(id))return 'Archer';
+  if(['blood','drain','rot','abyssal','husk'].includes(id))return 'Warrior';
+  return 'Mage';
+}
+const rangedRole=r=>r==='Archer'||r==='Mage';
+const cost=id=>SOUL[id]?.parents?2:1;
+export const soulCapacity=p=>Math.min(8,3+Math.floor(Math.max(0,p.level-1)/10));
+export const usedCapacity=()=>soldiers.reduce((n,s)=>n+s.cost,0);
+const owned=()=>SOULS.filter(s=>soulInv[s.id]>0);
+const validPlatform=q=>!q.off&&!q.spirit&&!q.seal&&q.w>=18;
+const standing=(x,feet)=>platforms.find(q=>validPlatform(q)&&x>=q.wx-3&&x<=q.wx+q.w+3&&Math.abs(feet-q.y)<5);
+const freeBody=(x,y,w,h,ignore)=>!platforms.some(q=>q!==ignore&&q.kind==='solid'&&!q.off&&x+w/2>q.wx&&x-w/2<q.wx+q.w&&y+h/2>q.y+1&&y-h/2<q.y+q.h);
+function landing(p,s){
+  const feet=p.y+p.h/2;
+  const candidates=[];
+  for(const q of platforms){
+    if(!validPlatform(q)||q.y<feet-9||q.y>feet+135)continue;
+    const preferred=p.x-p.dir*(24+(s.index%4)*19);
+    const x=clamp(preferred,q.wx+9,q.wx+q.w-9);
+    if(Math.abs(x-p.x)>110||!freeBody(x,q.y-s.h/2,s.w,s.h,q))continue;
+    candidates.push({x,y:q.y-s.h/2,score:Math.abs(x-preferred)+Math.abs(q.y-feet)*2.8});
+  }
+  return candidates.sort((a,b)=>a.score-b.score)[0]||null;
+}
+function phase(s,kind){s.phase=kind;s.age=0;s.target=null;s.wind=0;s.vx=0;s.vy=0;}
+function recall(s){if(s.phase==='body'||s.phase==='rise'){phase(s,'dissolve');addPart(s.x,s.y,'#b477ff',10,3);}}
+export function commandSummons(cmd){
+  if(cmd==='Recall'){mode='Follow';soldiers.forEach(recall);}
+  else if(modes.includes(cmd)){mode=cmd;soldiers.forEach(s=>{s.target=null;s.wind=0;});}
+}
+export function clearSummons(){soldiers.length=0;mode='Follow';upkeep=0;boost=0;}
+export function transferSummons(p){
+  if(p.dead||S.ATK?.type!=='staff'){clearSummons();return;}
+  for(const s of soldiers){s.x=p.x-p.dir*(75+s.index*15);s.y=p.y-30;phase(s,'spirit');s.trail=[];}
+}
+export function rallySummons(p,ultimate=false){
+  if(!soldiers.length){floatTxt(p.x,p.y-44,'SUMMON A SOUL FIRST','#bca0ff');return;}
+  commandSummons('Recall');boost=ultimate?9000:4500;
+  floatTxt(p.x,p.y-44,ultimate?'SOUL LEGION':'SOUL RALLY','#a5baff');
+}
+export function staffCast(p,d){
+  if(S.ATK?.type!=='staff'||p.dead)return false;
+  if(d.id==='up'){commandSummons('Defend');floatTxt(p.x,p.y-44,'DEFEND','#a4baff');return true;}
+  if(d.id==='crouch'){commandSummons('Recall');floatTxt(p.x,p.y-44,'RECALL','#bca0ff');return true;}
+  const choices=owned();
+  if(!choices.length){floatTxt(p.x,p.y-44,'HARVEST A SOUL FIRST','#bca0ff');return false;}
+  if(!choices.some(s=>s.id===selected))selected=choices[0].id;
+  const id=selected,n=cost(id),r=role(id);
+  if(usedCapacity()+n>soulCapacity(p)){commandSummons('Attack');floatTxt(p.x,p.y-44,'SOUL CAPACITY FULL','#bca0ff');return false;}
+  // A soul is a learned archetype, not a consumable. MP pays for each soldier.
+  const price=Math.max(1,Math.ceil((6+n*5)*(1-(S.kit.stats.manaCost||0)/100)));
+  if(p.mp<price){floatTxt(p.x,p.y-44,'NOT ENOUGH MANA','#a5baff');return false;}
+  p.mp-=price;updateMP();
+  const index=Array.from({length:8},(_,i)=>i).find(i=>!soldiers.some(s=>s.index===i))??soldiers.length;
+  const s={id,role:r,cost:n,index,x:p.x,y:p.y-15,w:16,h:r==='Guardian'?35:30,dir:p.dir,vx:0,vy:0,phase:'spirit',age:0,off:0,stuck:0,jump:0,cd:350,wind:0,anim:0,trail:[],target:null,ground:false,rank:Math.max(1,rankOf(id))};
+  const land=landing(p,s);if(land){s.x=land.x;s.y=land.y;s.phase='rise';}
+  soldiers.push(s);addPart(s.x,s.y,'#9368ff',12,3);
+  floatTxt(p.x,p.y-44,'SOUL '+r.toUpperCase(),'#bba0ff');return true;
+}
+function lineClear(ax,ay,bx,by){
+  const steps=Math.ceil(Math.hypot(bx-ax,by-ay)/12);
+  for(let i=1;i<steps;i++){const k=i/steps,x=ax+(bx-ax)*k,y=ay+(by-ay)*k;if(platforms.some(q=>q.kind==='solid'&&!q.off&&x>q.wx&&x<q.wx+q.w&&y>q.y&&y<q.y+q.h))return false;}
+  return true;
+}
+function enemyTarget(s,p,enemies){
+  const leash=mode==='Attack'?250:mode==='Defend'?95:165;
+  const range=rangedRole(s.role)?220:145;
+  let best=null,score=Infinity;
+  for(const e of enemies){
+    if(e.dead||e.hidden||Math.hypot(e.wx-p.x,e.y-p.y)>leash||Math.abs(e.y-s.y)>110)continue;
+    const d=Math.hypot(e.wx-s.x,e.y-s.y);
+    if(d>range||d>=score)continue;
+    best=e;score=d;
+  }
+  return best;
+}
+function jumpGoal(s,tx,ty){
+  const foot=s.y+s.h/2;
+  if(ty>=foot-20)return null;
+  // Choose a reachable higher platform; do not jump at unreachable ceilings.
+  let best=null,score=Infinity;
+  for(const q of platforms){
+    const rise=foot-q.y;if(!validPlatform(q)||rise<18||rise>120||q.y<ty-35)continue;
+    const x=clamp(tx,q.wx+9,q.wx+q.w-9);
+    const near=clamp(s.x,q.wx+9,q.wx+q.w-9);
+    const dest=Math.abs(x-s.x)<140?x:near;
+    if(Math.abs(dest-s.x)>145||!freeBody(dest,q.y-s.h/2,s.w,s.h,q))continue;
+    const v=Math.abs(dest-tx)+Math.abs(q.y-ty)*1.1+Math.abs(dest-s.x)*.25;
+    if(v<score){best={x:dest,y:q.y};score=v;}
+  }
+  return best;
+}
+function moveBody(s,p,tx,ty,dt,scale){
+  const feet=s.y+s.h/2,dx=tx-s.x;
+  const ground=standing(s.x,feet);
+  s.jump=Math.max(0,s.jump-dt);
+  let steer=dx;
+  const target=ground&&s.jump<=0?jumpGoal(s,tx,ty):null;
+  if(target){
+    const delta=target.x-s.x;
+    if(Math.abs(delta)<145){s.vy=-11.8;s.jump=650;s.airGoal=target.x;steer=delta;}
+  }
+  if(!ground&&s.airGoal!==undefined){steer=s.airGoal-s.x;if(Math.abs(steer)<5)steer=0;}
+  else if(ground&&s.vy>=0)s.airGoal=undefined;
+  const speed=s.role==='Scout'?4.8:s.role==='Guardian'?3.6:4.2;
+  s.vx=approach(s.vx,Math.abs(steer)>7?Math.sign(steer)*speed:0,.8*scale);
+  if(Math.abs(steer)>5)s.dir=Math.sign(steer);
+  // One-way platform drop: only pass the platform presently beneath the feet.
+  const drop=ground&&ground.kind==='plat'&&ty>feet+35&&Math.abs(dx)<65?ground:null;
+  if(drop)s.drop=drop;
+  if(s.drop&&feet>s.drop.y+10)s.drop=null;
+  s.vy=Math.min(12,s.vy+.55*scale);
+  s.x=clamp(s.x+s.vx*scale,s.w/2,WORLD_W-s.w/2);s.y+=s.vy*scale;
+  const res=resolveGroundCollision(s.x,s.y,s.w,s.h,s.vy*scale,q=>q===s.drop||q.spirit);
+  if(res.onGround){s.y=res.y;s.vy=0;s.airGoal=undefined;}
+  const hit=pushOutSolids(s);s.ground=res.onGround||hit.floor||!!standing(s.x,s.y+s.h/2);
+  // A short obstacle or gap gets a real jump before recall is considered.
+  if(s.ground&&s.jump<=0&&Math.abs(dx)>25&&(hit.wall||(!standing(s.x+Math.sign(dx)*19,s.y+s.h/2)&&ty<=feet+20))){
+    s.vy=-11.2;s.jump=650;s.airGoal=s.x+Math.sign(dx)*90;
+  }
+}
+function attack(s,e,p,dt){
+  if(!e||e.dead||e.hidden)return false;
+  const ranged=rangedRole(s.role),reach=ranged?155:35,dx=e.wx-s.x,dy=e.y-s.y;
+  if(Math.abs(dx)>reach||Math.abs(dy)>(ranged?75:27)||!lineClear(s.x,s.y-6,e.wx,e.y)){s.wind=0;return false;}
+  s.dir=Math.sign(dx)||s.dir;s.vx=0;
+  if(s.cd>0)return true;
+  s.wind+=dt;
+  if(s.wind<(ranged?300:220))return true;
+  s.wind=0;s.cd=ranged?1100:s.role==='Scout'?720:900;
+  const base=Math.max(1,Math.round((7+p.level*.7+s.rank*2)*(s.cost===2?1.45:1)*(boost>0?1.35:1)*S.kit.stats.dmgMult+(S.kit.stats.dmg||0)*.35));
+  const roll=meleeDamage(base,e,'staff');e.lastWeapon='staff';e.hit(roll.dmg);
+  floatTxt(e.wx,e.y-30,'-'+roll.dmg,'#b8a2ff');e.hitFlash=Math.max(e.hitFlash||0,70);addPart(e.wx,e.y,'#987bff',6,3);
+  s.strike={x:e.wx,y:e.y,life:180,ranged};
+  return true;
+}
+export function updateSummons(dt,p,enemies){
+  updateMagicControls(p);
+  if(p.dead||S.ATK?.type!=='staff'){if(soldiers.length)clearSummons();return;}
+  if(!soldiers.length)return;
+  const scale=clamp(dt/16.667,.1,2);boost=Math.max(0,boost-dt);
+  upkeep+=dt;
+  if(upkeep>=5000){upkeep-=5000;const charge=usedCapacity();
+    if(p.mp>=charge){p.mp-=charge;updateMP();}
+    else {const s=soldiers.pop();if(s)addPart(s.x,s.y,'#a377ff',10,3);floatTxt(p.x,p.y-44,'SOUL FADED — LOW MP','#bca0ff');}
+  }
+  for(const s of soldiers){
+    s.age+=dt;s.anim+=dt;s.cd=Math.max(0,s.cd-dt);
+    if(s.strike){s.strike.life-=dt;if(s.strike.life<=0)s.strike=null;}
+    if(s.phase==='dissolve'){if(s.age>=240){phase(s,'spirit');s.y-=12;s.trail=[];}continue;}
+    if(s.phase==='spirit'){
+      const land=landing(p,s),goal=land?{x:land.x,y:land.y-12}:{x:p.x-p.dir*25,y:p.y-35};
+      const dx=goal.x-s.x,dy=goal.y-s.y,dist=Math.hypot(dx,dy),speed=Math.min(dist,Math.max(7,Math.min(26,dist*.085))*scale);
+      s.trail.unshift([s.x,s.y]);if(s.trail.length>9)s.trail.pop();
+      if(dist>.001){s.x+=dx/dist*speed;s.y+=dy/dist*speed;}
+      if(land&&Math.hypot(goal.x-s.x,goal.y-s.y)<8){s.x=land.x;s.y=land.y;phase(s,'rise');s.trail=[];addPart(s.x,s.y+s.h/2,'#806cff',14,3);}
+      continue;
+    }
+    if(s.phase==='rise'){
+      if(!standing(s.x,s.y+s.h/2)){phase(s,'spirit');continue;}
+      if(s.age>=460){phase(s,'body');s.off=0;s.stuck=0;s.ground=true;}
+      continue;
+    }
+    const distance=Math.hypot(s.x-p.x,s.y-p.y);
+    const visible=s.x>=cam.x-25&&s.x<=cam.x+VW+25&&s.y>=cam.y-30&&s.y<=cam.y+VH+30;
+    s.off=visible?0:s.off+dt;
+    if(distance>Math.max(280,VW*.65)||s.off>700||s.y>MAP_H+35){recall(s);continue;}
+    const followX=p.x-p.dir*(25+s.index*19),followY=p.y+p.h/2;
+    let target=distance>190?null:enemyTarget(s,p,enemies);
+    const tx=target?target.wx:followX,ty=target?target.y+target.h/2:followY;
+    const oldX=s.x,oldY=s.y;
+    if(target!==s.target)s.wind=0;s.target=target;
+    const fighting=attack(s,target,p,dt);
+    moveBody(s,p,fighting?s.x:tx,ty,dt,scale);
+    if(!fighting&&distance>90&&Math.hypot(s.x-oldX,s.y-oldY)<.65)s.stuck+=dt;else s.stuck=Math.max(0,s.stuck-dt*2);
+    if(s.stuck>1700)recall(s);
+  }
+}
+function aura(x,y,r,alpha=1){
+  const g=ctx.createRadialGradient(x,y,1,x,y,r);g.addColorStop(0,'rgba(165,176,255,'+(.30*alpha)+')');g.addColorStop(.55,'rgba(122,64,255,'+(.18*alpha)+')');g.addColorStop(1,'rgba(84,55,200,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+}
+function head(x,y,r,flame=false){
+  ctx.save();ctx.translate(x,y);
+  if(flame){ctx.fillStyle='#6746ce';ctx.beginPath();ctx.moveTo(-r*1.3,3);ctx.quadraticCurveTo(-r*2,-r,r*.1,-r*2);ctx.quadraticCurveTo(r*2,-r*2,r*1.2,r*.4);ctx.quadraticCurveTo(0,r*2,-r*1.3,3);ctx.fill();}
+  ctx.fillStyle='#35215f';ctx.strokeStyle='#ab9cff';ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(-r,-r*.5);ctx.quadraticCurveTo(-r,-r*1.45,0,-r*1.4);ctx.quadraticCurveTo(r,-r*1.45,r,-r*.5);ctx.lineTo(r*.64,r*.75);ctx.lineTo(0,r);ctx.lineTo(-r*.64,r*.75);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#a4eeff';ctx.fillRect(-r*.65,-r*.22,r*.45,1.6);ctx.fillRect(r*.2,-r*.22,r*.45,1.6);ctx.restore();
+}
+function limb(x,y,ex,ey,tx,ty,w,col){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.lineTo(tx,ty);ctx.stroke();}
+function body(s,x,y,alpha){
+  const h=s.h,foot=h/2,step=s.ground?Math.sin(s.anim*.018)*Math.min(5,Math.abs(s.vx)*1.3):2;
+  ctx.save();ctx.translate(x,y);ctx.scale(s.dir,1);ctx.globalAlpha*=alpha;
+  // Spectral armor and trailing cloak, purple core / electric-blue highlights.
+  ctx.fillStyle='rgba(96,48,188,.65)';ctx.beginPath();ctx.moveTo(-6,-h*.32);ctx.lineTo(-16-Math.abs(s.vx)*1.5,foot-3);ctx.quadraticCurveTo(-4,foot-8,4,foot-1);ctx.lineTo(6,-h*.25);ctx.closePath();ctx.fill();
+  limb(-3,3,-4+step*.5,foot-5,-5+step,foot,4,'#7159ce');limb(3,3,4-step*.5,foot-5,5-step,foot,4,'#9993ff');
+  limb(-4,-6,-8,0,-5,5,4,'#6250b1');
+  ctx.fillStyle='#4d337f';ctx.strokeStyle='#9f8aff';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-7,-h*.28);ctx.lineTo(7,-h*.28);ctx.lineTo(5,5);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#9edbff';ctx.beginPath();ctx.arc(0,-4,2,0,Math.PI*2);ctx.fill();
+  head(0,-h*.39,5.4);
+  const a=s.strike?1-Math.max(0,s.strike.life/180):s.wind>0?-.8:.75;
+  const hx=7+Math.cos(a)*6,hy=-5+Math.sin(a)*5;
+  limb(5,-h*.24,8,-3,hx,hy,4,'#9a86ed');
+  ctx.strokeStyle='#b9dcff';ctx.lineWidth=2;
+  if(s.role==='Guardian'){
+    ctx.fillStyle='#3f287b';ctx.beginPath();ctx.moveTo(hx+2,hy-7);ctx.lineTo(hx+9,hy-4);ctx.lineTo(hx+7,hy+7);ctx.lineTo(hx+2,hy+11);ctx.lineTo(hx-3,hy+7);ctx.lineTo(hx-5,hy-4);ctx.closePath();ctx.fill();ctx.stroke();
+  }else if(s.role==='Archer'){
+    ctx.beginPath();ctx.moveTo(hx-2,hy-10);ctx.quadraticCurveTo(hx+13,hy,hx-2,hy+10);ctx.stroke();ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(hx-2,hy-10);ctx.lineTo(hx-2,hy+10);ctx.stroke();
+  }else if(s.role==='Mage'){
+    ctx.beginPath();ctx.moveTo(hx,hy+10);ctx.lineTo(hx,hy-12);ctx.stroke();ctx.fillStyle='#a7bdff';ctx.beginPath();ctx.arc(hx,hy-13,3.6,0,Math.PI*2);ctx.fill();
+  }else{
+    ctx.beginPath();ctx.moveTo(hx-2,hy+2);ctx.lineTo(hx+12*Math.cos(a-.6),hy+12*Math.sin(a-.6));ctx.stroke();
+  }
+  ctx.restore();
+}
+export function drawSummons(){
+  for(const s of soldiers){
+    const x=worldToScreen(s.x),y=s.y;
+    if(s.phase==='spirit'){
+      for(let i=s.trail.length-1;i>=0;i--){const [tx,ty]=s.trail[i];aura(worldToScreen(tx),ty,8-i*.4,(1-i/10)*.65);}
+      if(x<-45||x>VW+45||y<cam.y-45||y>cam.y+VH+45)continue;
+      aura(x,y,22);head(x,y+Math.sin(s.anim*.015)*2,7,true);continue;
+    }
+    if(x<-50||x>VW+50)continue;
+    const k=s.phase==='rise'?clamp(s.age/460,0,1):1;
+    const fade=s.phase==='dissolve'?Math.max(0,1-s.age/240):1;
+    ctx.save();ctx.globalAlpha=fade;
+    aura(x,y,27,.85);
+    const feet=y+s.h/2;
+    ctx.strokeStyle='#9669ff';ctx.lineWidth=1.2;ctx.globalAlpha*=s.phase==='body'?.45:.95;
+    ctx.beginPath();ctx.ellipse(x,feet,13+(1-k)*8,4,0,0,Math.PI*2);ctx.stroke();
+    if(s.phase==='rise'){
+      ctx.beginPath();ctx.ellipse(x,feet,8+8*k,3,0,0,Math.PI*2);ctx.stroke();
+      for(let i=0;i<6;i++){const a=i*Math.PI/3+s.anim*.006;ctx.fillStyle='#a9b8ff';ctx.fillRect(x+Math.cos(a)*15,feet-Math.sin(k*Math.PI)*s.h*.7+Math.sin(a)*3,1.7,3);}
+    }
+    ctx.globalAlpha=fade;
+    if(s.phase==='rise'){ctx.save();ctx.beginPath();ctx.rect(x-30,feet-s.h*k-6,60,s.h*k+6);ctx.clip();body(s,x,y+(1-k)*s.h*.65,k);ctx.restore();}
+    else body(s,x,y,1);
+    if(s.strike){ctx.globalAlpha=s.strike.life/180;ctx.strokeStyle='#b4b4ff';ctx.lineWidth=s.strike.ranged?2:3;ctx.beginPath();ctx.moveTo(x+s.dir*8,y-4);ctx.quadraticCurveTo((x+worldToScreen(s.strike.x))/2,y-15,worldToScreen(s.strike.x),s.strike.y);ctx.stroke();}
+    ctx.restore();
+  }
+}
+// Compact optional menu inside the existing game viewport; never adds scroll.
+function updateMagicControls(p){
+  if(typeof document==='undefined')return;
+  const el=document.getElementById('magic-controls');if(!el)return;
+  const type=S.ATK?.type;
+  if(p.dead||!['staff','wand'].includes(type)){el.hidden=true;panelType=null;uiSig='';return;}
+  el.hidden=false;
+  if(panelType!==type){el.innerHTML='';
+    const toggle=document.createElement('button');toggle.className='magic-toggle';toggle.type='button';toggle.onclick=()=>{const open=el.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));toggle.blur();};toggle.setAttribute('aria-expanded','false');el.appendChild(toggle);
+    const pane=document.createElement('div');pane.className='magic-pane';el.appendChild(pane);el.classList.remove('open');panelType=type;uiSig='';
+  }
+  const choices=owned();if(type==='staff'&&!choices.some(s=>s.id===selected))selected=choices[0]?.id||null;
+  const signature=type==='staff'?choices.map(x=>x.id+':'+rankOf(x.id)).join(',')+'|'+selected+'|'+mode+'|'+usedCapacity()+'|'+soulCapacity(p):element;
+  const toggle=el.querySelector('.magic-toggle');toggle.textContent=type==='staff'?'Soul Army '+usedCapacity()+'/'+soulCapacity(p)+' ▾':ELEMENTS[element].name+' wand ▾';
+  if(signature===uiSig)return;uiSig=signature;
+  const pane=el.querySelector('.magic-pane');pane.innerHTML='';
+  const label=document.createElement('div');label.className='magic-label';label.textContent=type==='staff'?'Select a harvested soul':'Elemental attunement';pane.appendChild(label);
+  const select=document.createElement('select');select.setAttribute('aria-label',label.textContent);
+  const opts=type==='staff'?choices.map(x=>({id:x.id,name:role(x.id)+' · '+(x.from||x.name)+' ('+cost(x.id)+')'})):Object.entries(ELEMENTS).map(([id,e])=>({id,name:e.name}));
+  if(!opts.length)opts.push({id:'',name:'No harvested souls'});
+  for(const item of opts){const o=document.createElement('option');o.value=item.id;o.textContent=item.name;select.appendChild(o);}
+  select.value=type==='staff'?selected||'':element;select.disabled=!select.value;
+  select.onchange=()=>{if(type==='staff')selected=select.value;else setAttunement(select.value);uiSig='';select.blur();};pane.appendChild(select);
+  if(type==='staff'){
+    const grid=document.createElement('div');grid.className='magic-buttons';
+    for(const cmd of [...modes,'Recall']){const b=document.createElement('button');b.type='button';b.textContent=cmd;b.classList.toggle('chosen',mode===cmd);b.onclick=()=>{commandSummons(cmd);uiSig='';b.blur();};grid.appendChild(b);}pane.appendChild(grid);
+    const hint=document.createElement('div');hint.className='magic-label';hint.textContent='Attack: summon · Up+attack: defend · Down+attack: recall';pane.appendChild(hint);
+    const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Dismiss army';dismiss.onclick=()=>{clearSummons();uiSig='';dismiss.blur();};pane.appendChild(dismiss);
+  }
+}
