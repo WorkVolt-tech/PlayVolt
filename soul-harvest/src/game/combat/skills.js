@@ -305,8 +305,13 @@ export const SKILL_FX = {
 };
 
 
-// souls needed for each rank (rank 1 = learned); each rank adds 20% damage
-export const RANK_AT = [1, 3, 6, 10, 15];
+// Cumulative creature-soul collection thresholds; rank 1 unlocks the skill.
+export const RANK_AT = [1,3,6,10,15,25,40,60,85,120];
+export const SOUL_MAX_RANK=RANK_AT.length;
+export const soulSkillBonus=rank=>10*Math.max(0,Math.min(SOUL_MAX_RANK,rank)-1);
+// Preserve the old approximate passive/summon/weapon power ceiling while extending progression.
+export const soulPassivePower=rank=>rank>0?1+.5*(Math.min(SOUL_MAX_RANK,rank)-1):0;
+export const soulWeaponMultiplier=rank=>1+.06*Math.max(0,Math.min(SOUL_MAX_RANK,rank)-1);
 export const rankOf = id => { let r = 0; for (const n of RANK_AT) if (soulInv[id] >= n) r++; return r; };
 export const POTION_MAX = 5;
 SOULS.forEach(s => soulInv[s.id] = 0);

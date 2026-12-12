@@ -1,0 +1,3 @@
+# Soul rank progression
+
+Cumulative creature copies: 1, 3, 6, 10, 15, 25, 40, 60, 85, 120. Rank 10 maximum. Active soul skills gain 10% damage per rank above rank 1; weapon payloads gain 6% per rank (maximum +54%, formerly +48% at rank 5). Passive and summon rank-derived values use effective power 1 + 0.5 × (rank − 1), maximum 5.5, formerly 5. Class skill ranks and summon XP/evolutions unchanged. Existing collection counts unchanged; rank is recomputed from counts. Infusions spend 40 general soul currency and 20 dust, not collected creature copies. Existing max-rank souls at 15 copies become rank 5 in the extended curve. Rank gains refresh equipped passive and weapon stats.

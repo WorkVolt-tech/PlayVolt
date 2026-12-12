@@ -5,7 +5,7 @@ import { S, ctx, cam, VW, VH, MAP_H, WORLD_W, soulInv } from '../core/state.js';
 import { addPart, floatTxt, worldToScreen } from '../core/util.js';
 import { platforms, resolveGroundCollision, pushOutSolids } from '../world/level.js';
 import { SOULS, SOUL } from './souls.js';
-import { rankOf } from './skills.js';
+import { rankOf, soulPassivePower } from './skills.js';
 import { meleeDamage } from './attrs.js';
 import { formInfo } from './soulforms.js';
 import { updateMP } from '../ui/hud.js';
@@ -102,7 +102,7 @@ export const soulPower=id=>(1+.035*(soulLevel(id).level-1))*(1+soulEvolution(id)
 // Keep the level-one baseline, then scale with the owner, soul rank and training.
 export const summonerBonus=level=>Math.max(0,(Number.isFinite(level)?level:1)-1);
 export function soldierBaseDamage(s,p,stats,rally=false){
-  const core=7.7+summonerBonus(p.level)+Math.max(1,rankOf(s.id))*2;
+  const core=7.7+summonerBonus(p.level)+soulPassivePower(Math.max(1,rankOf(s.id)))*2;
   const form=soulFormProfile();
   const spell=form.id==='spectral'?Math.max(0,stats.spell||0)*.15:0;
   return Math.max(1,Math.round((core*(s.cost===2?1.45:1)*(rally?1.35:1)*(stats.dmgMult??1)+(stats.dmg||0)*.35+spell)*soulPower(s.id)*form.damage));

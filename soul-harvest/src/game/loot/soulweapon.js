@@ -1,7 +1,7 @@
 // Soul-infused weapons. One soul per weapon. The weapon glows in the soul's colour, its swing trail / shots take
 import { createCreatureWeaponPayloads, CREATURE_WEAPON_TEXT } from './creatureWeapon.js';
 import { TOUGH, bloodMult, meleeDamage } from '../combat/attrs.js';
-import { addFx } from '../combat/skills.js';
+import { addFx, soulWeaponMultiplier } from '../combat/skills.js';
 import { formPayload } from '../combat/soulforms.js';
 import { CREATURE_SOULS, SOUL } from '../combat/souls.js';
 import { S, ctx, shake } from '../core/state.js';
@@ -44,7 +44,7 @@ export const wsoulCost = { souls: 40, dust: 20 };
 
 const ws = () => (S.kit && S.kit.stats.wsoul) || null;
 const foes = () => game.enemies.filter(e => !e.dead && !e.hidden);
-const rankMul = (w=ws()) => w ? 1+.12*(Math.max(1,w.rank||1)-1) : 1;
+const rankMul = (w=ws()) => soulWeaponMultiplier(w?.rank||1);
 function hurt(e, base, col, spectral=false) {
   if (!e || e.dead || e.hidden) return 0;
   const r = meleeDamage(base, e, S.ATK.type);

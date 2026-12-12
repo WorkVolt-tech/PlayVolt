@@ -6,7 +6,7 @@ import { ART_MODE, castPlan, drawClass, updateClass } from './combat/classes.js'
 import { updateCreatureGuard } from './combat/creatureSkills.js';
 import { backstabBonus, drawCharge, onMasteryHit, stunBonus } from './combat/mastery.js';
 import { drawAmmo, drawWeaponShots, updateWeaponShots } from './combat/ranged.js';
-import { POTION_MAX, rankOf } from './combat/skills.js';
+import { POTION_MAX, rankOf, soulSkillBonus } from './combat/skills.js';
 import { FORMS, afterCast, beginCast, cast, drawCastMark, endCast, formSpellPow, updateForms } from './combat/soulforms.js';
 import { SOUL } from './combat/souls.js';
 import { updateSummons, drawSummons, clearSummons } from './combat/summons.js';
@@ -57,7 +57,7 @@ export const game = {
     if (this.skillCD[i] > 0) return;
     const plan = castPlan(sk);                 // mana (or HP with Lich Pact; free 4th cast with Inferno Heart)
     if (!plan.ok) { notif('Not enough mana — ' + sk.mp + ' MP'); return; }
-    const k = (sk.cls ? 1 : 1 + .2 * (rankOf(sk.id) - 1)) * plan.mult * (1+Math.min(.5,Math.max(0,S.kit.stats.skillPct||0)/100));
+    const k = (sk.cls ? 1 : 1+soulSkillBonus(rankOf(sk.id))/100) * plan.mult * (1+Math.min(.5,Math.max(0,S.kit.stats.skillPct||0)/100));
     this.aimUp = !!held.up;                   // hold Up to aim projectile skills upward
     const form = beginCast(!sk.cls);           // soul skills take the class's form (heavy / swift / spectral)
     const ok = sk.use(this, player.x, player.y, player.dir, k) !== false, cr = endCast();
@@ -98,7 +98,7 @@ export const game = {
       if (slot >= 0) { this.equip[slot] = soul; notif('✦ New skill: ' + soul.icon + ' ' + soul.name + ' — slot ' + (slot + 1)); }
       else notif('✦ New skill: ' + soul.icon + ' ' + soul.name + ' — tap ⇄ on a skill slot to swap it in');
       updateSkillBar();
-    } else if (after > before) { notif('✦ ' + soul.icon + ' ' + soul.name + ' reached rank ' + after + ' (+' + (after - 1) * 20 + '% dmg)'); updateSkillBar(); }
+    } else if (after > before) { notif('✦ ' + soul.icon + ' ' + soul.name + ' reached rank ' + after + ' (+' + soulSkillBonus(after) + '% dmg)'); updateSkillBar(); }
     if (after > before && S.onSoulRank) S.onSoulRank();        // a stronger soul makes its passive stronger too
     else notif(soul.icon + ' ' + soul.name + ' soul +1');
   },

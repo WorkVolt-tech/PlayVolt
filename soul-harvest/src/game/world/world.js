@@ -6,7 +6,7 @@ import { ART_MODE, ASCEND_LEVEL, CLASSES, NODE, SP_PER_LEVEL, applyTree, ascendW
 import { DEFENSES, DEFENSE_IDS } from '../combat/defense.js';
 import { MASTERY, applyMastery, bindMastery, gainMastery, levelOf, resetMasteryFx, unlocks } from '../combat/mastery.js';
 import { wshots } from '../combat/ranged.js';
-import { POTION_MAX, addFx, rankOf } from '../combat/skills.js';
+import { POTION_MAX, addFx, rankOf, SOUL_MAX_RANK, soulPassivePower } from '../combat/skills.js';
 import { bindForms, formInfo, formOf, formText } from '../combat/soulforms.js';
 import { PASSIVE, PASSIVE_SLOTS_AT, SOUL, SOULS } from '../combat/souls.js';
 import { WEAPON_LABEL, artLine, weaponType } from '../combat/weaponarts.js';
@@ -108,7 +108,7 @@ export function startWorld(equippedIds = []) {
   setTimeout(defenseLabels, 0);
   for (const [r, t] of Object.entries(TRIALS)) if (world.prog.flags[t.boss]) world.prog.flags['trial_' + r] = true;   // saves from before trials: a slain boss counts
   S.onXP = () => checkTrials();
-  S.onSoulRank = () => { if (world.prog.psouls.some(Boolean)) refreshStats(); };
+  S.onSoulRank = () => { if (world.prog.psouls.some(Boolean)||instById(world.prog.eq.weapon)?.soul) refreshStats(); };
   if (S.reapplyKit) S.reapplyKit();
   S.attrs = world.prog.attrs;
   S.onLevel = () => { world.prog.ap += AP_PER_LEVEL; if (world.prog.cls) world.prog.sp += SP_PER_LEVEL; markAP();
@@ -616,7 +616,7 @@ function applyPassiveSouls(kit) {
   const st = kit.stats, p = world.prog; if (!p || !p.psouls) return kit;
   p.psouls.forEach((id, i) => {
     const r = id && rankOf(id); if (!r || player.level < PASSIVE_SLOTS_AT[i]) return;
-    for (const [k, v] of Object.entries(PASSIVE[id].stats(r))) {
+    for (const [k, v] of Object.entries(PASSIVE[id].stats(soulPassivePower(r)))) {
       if (k === 'attr') for (const a in v) st.attr[a] = (st.attr[a] || 0) + v[a];
       else if (k === 'elem') for (const t in v) st.elem[t] = (st.elem[t] || 0) + v[t];
       else st[k] = (st[k] || 0) + v;
@@ -631,7 +631,7 @@ export function passiveInfo() {
   const p = world.prog;
   return { level: player.level, slots: PASSIVE_SLOTS_AT.map((lv, i) => ({ open: player.level >= lv, at: lv, id: p.psouls[i] || null })),
     souls: SOULS.filter(s => soulInv[s.id] > 0).map(s => ({ id: s.id, icon: s.icon, col: s.col, soul: s.name, name: PASSIVE[s.id].name, rank: rankOf(s.id),
-      now: PASSIVE[s.id].desc(rankOf(s.id)), next: rankOf(s.id) < 5 ? PASSIVE[s.id].desc(rankOf(s.id) + 1) : '', slot: p.psouls.indexOf(s.id) })) };
+      now: PASSIVE[s.id].desc(soulPassivePower(rankOf(s.id))), next: rankOf(s.id) < SOUL_MAX_RANK ? PASSIVE[s.id].desc(soulPassivePower(rankOf(s.id)+1)) : '', slot: p.psouls.indexOf(s.id) })) };
 }
 export function setPassive(slot, id) {
   const p = world.prog; if (slot < 0 || slot > 2 || player.level < PASSIVE_SLOTS_AT[slot]) return false;

@@ -88,7 +88,7 @@ function MarbleBag({ inv, w, onDone }) {
       </div>
       {sel && (
         <div className="infuse">
-          <span>Infuse a {sel.name} with a soul — costs {sel.cost.souls} souls and {sel.cost.dust} soul dust (you have {inv.souls} and {inv.dust}). It keeps its {sel.what.split(' · ')[0]}.</span>
+          <span>Infuse a {sel.name} with a soul — costs {sel.cost.souls} general souls and {sel.cost.dust} soul dust (you have {inv.souls} and {inv.dust}). It keeps its {sel.what.split(' · ')[0]}.</span>
           {inv.infusable.length === 0 ? <span>Collect souls from monsters first.</span> : (
             <div className="chips">
               {inv.infusable.map(s => (
@@ -497,7 +497,7 @@ function SkillsTab({ host }) {
   const put = id => { host.setEquip(slot, id); refresh(); setSlot(s => Math.min(1, s + 1)); };
   return (
     <div className="skills-tab">
-      <p className="arm-help">You can equip 2 skills: your class skills (learned in the Class tab) and soul skills. Pick a slot, then a skill (or tap ⇄ on a skill slot during play). Soul skills rank up as you collect more of their souls (+20% damage per rank).</p>
+      <p className="arm-help">You can equip 2 skills: your class skills (learned in the Class tab) and soul skills. Pick a slot, then a skill (or tap ⇄ on a skill slot during play). Soul skills rank up as you collect more of their souls (+10% damage per rank, maximum Rank 10 at 120 copies).</p>
       <div className="slot-row">
         {state.equip.map((id, i) => (
           <button key={i} className={'eslot' + (slot === i ? ' sel' : '')} onClick={() => setSlot(i)}>
@@ -665,7 +665,7 @@ function WeaponSoulChooser({w,i,onDone}){
   const confirm=()=>{if(!sel||!sel.ready||!sel.n||sel.id===i.cur||short)return;const why=w.infuseWeapon(i.uid,sel.id);setMsg(why||'Weapon soul infused.');if(!why){setPick(null);onDone();}};
   return <div className="ws-tab">
     <div className="ws-weapon"><div className="ws-wname">{i.name}</div><div className="ws-wsoul">{i.shape}.</div>{i.form&&<div className="ws-form">{i.form}</div>}</div>
-    <div className="ws-cost">Cost: {i.cost.souls} souls · {i.cost.dust} dust. You have {i.souls} souls · {i.dust} dust.</div>
+    <div className="ws-cost">Cost: {i.cost.souls} general souls · {i.cost.dust} dust. You have {i.souls} general souls · {i.dust} dust. Collected creature souls are not spent.</div>
     <label className="forge-search">Find a soul <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Skill, creature or effect"/></label>
     <div className="forge-soul-count">Collected · {owned.length}/{i.options.filter(o=>o.ready).length} compatible souls</div>
     {owned.length===0&&<p className="wp-help">Defeat monsters to collect their souls.</p>}
@@ -679,7 +679,7 @@ function WeaponSoulChooser({w,i,onDone}){
       <span className="ws-note">Rank {sel.rank} · {sel.creature||sel.from}</span>
       {sel.id===i.cur?<span className="ws-note">Already infused in this weapon.</span>:<>
         {i.cur&&<span className="ws-note">This replaces the current soul. The previous infusion cost is not refunded.</span>}
-        <div className="forge-confirm"><button className="ws-go" disabled={!!short||!sel.n} onClick={confirm}>Confirm infusion · {i.cost.souls} souls / {i.cost.dust} dust</button><button className="chip" onClick={()=>setPick(null)}>Cancel</button></div>
+        <div className="forge-confirm"><button className="ws-go" disabled={!!short||!sel.n} onClick={confirm}>Confirm infusion · {i.cost.souls} general souls / {i.cost.dust} dust</button><button className="chip" onClick={()=>setPick(null)}>Cancel</button></div>
         {short&&<span className="ws-note">{short}</span>}
       </>}
     </div>}
