@@ -14,14 +14,14 @@ export function sweep(prev, cur, shape, out = []) {
   const p = prev || cur;
   const da = cur.a - p.a, dm = Math.hypot(cur.x - p.x, cur.y - p.y);
   const n = Math.max(1, Math.ceil(Math.abs(da) / ANG_STEP), Math.ceil(dm / RAD_STEP));
-  const { dir, arm, r0, r1, hook } = shape;
+  const { dir, arm, r0, r1, hook } = shape, flat = shape.flat || 1;
   for (let i = 0; i <= n && out.length < MAX_PTS; i++) {
     const t = i / n, a = p.a + da * t, ext = (p.ext || 0) + ((cur.ext || 0) - (p.ext || 0)) * t;
     const px = p.x + (cur.x - p.x) * t + dir * ext, py = p.y + (cur.y - p.y) * t;
     const c = Math.cos(a), s = Math.sin(a);
     for (let r = arm + r0; ; r += RAD_STEP) {
       const rr = Math.min(r, arm + r1);
-      out.push(px + dir * c * rr, py + s * rr);
+      out.push(px + dir * c * rr, py + s * rr * flat);
       if (rr >= arm + r1) break;
     }
     if (hook) {                                   // curved blade bending back from the tip
