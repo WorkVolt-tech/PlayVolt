@@ -287,7 +287,7 @@ export function shockwave(e, radius, dmg, col) {        // ground slam: hits if 
   shake.t = Math.max(shake.t, 8);
   e.ring = { r: 0, max: radius, col, life: 260 };
   const p = playerBox();
-  if (Math.abs(player.x - e.wx) < radius && Math.abs((p.y + p.h / 2) - (e.y + e.h / 2)) < 20) { const h0 = player.hp; player.takeDmg(dmg, e.wx); if (player.hp < h0 && e.type.elem) player.afflict(e.type.elem); }
+  if (Math.abs(player.x - e.wx) < radius && Math.abs((p.y + p.h / 2) - (e.y + e.h / 2)) < 20) { const h0 = player.hp; player.takeDmg(dmg, e.wx); if (player.hp < h0 && e.type?.elem) player.afflict(e.type.elem); }
 }
 export function drawRing(e, sx) {
   if (!e.ring) return; const g = e.ring;

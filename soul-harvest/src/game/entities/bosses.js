@@ -580,7 +580,7 @@ const colossus = {
   attacks: {
     smash: { heavy: true, windup: 850, active: 160, recover: 800, dmg: 26, pose: 'smash',
       box: e => e.strikeBox(120, 70, 20),
-      onStart: e => { shockwave({ wx: e.wx + e.dir * 80, y: e.y, h: e.h }, 230, 16, '#e8dcc0'); e.ring = { r: 0, max: 230, col: '#e8dcc0', life: 260 }; addPart(e.wx + e.dir * 90, e.y + e.h / 2, '#a89880', 14, 5); } },
+      onStart: e => { shockwave({ wx: e.wx + e.dir * 80, y: e.y, h: e.h, type: e.type }, 230, 16, '#e8dcc0'); e.ring = { r: 0, max: 230, col: '#e8dcc0', life: 260 }; addPart(e.wx + e.dir * 90, e.y + e.h / 2, '#a89880', 14, 5); } },
     sweep: { heavy: true, windup: 650, active: 260, recover: 700, dmg: 20, pose: 'sweep',
       box: e => ({ x: e.wx + e.dir * 60, y: e.y + e.h / 2 - 14, w: 190, h: 26 }) },
     rain: { windup: 800, active: 100, recover: 900, dmg: 0, pose: 'roar',
