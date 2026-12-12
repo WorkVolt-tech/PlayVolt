@@ -2,6 +2,7 @@
  // surface detail depends on the actual soul, not just its tint.
 import { BASE_SOUL_STYLE, baseSlash, baseCarrier, baseShotAccent, baseImpact, baseSoulMark } from './baseSoulVisuals.js';
 import { CREATURE_STYLE, creatureMark, creatureSlash, creatureCarrier, creatureShot, creatureImpact } from './creatureSoulVisuals.js';
+import { elemBit, lightningArc } from '../combat/elemFx.js';
 const GROUPS={
  flame:['fire'],frost:['ice','rimespear','frostwing','rimeshroud','glacier','avalanche'],
  electric:['lightning','tesla','spark'],nature:['thorn','bramble','wisp','briar'],
@@ -44,9 +45,26 @@ function mark(c,material,col,x,y,size,t,i,id){
 }
 // Closed crescent with a sharp leading edge and tapered tips; facing is mirrored.
 function crescent(c,w,h,thickness=1){c.beginPath();c.moveTo(-w*.7,-h);c.quadraticCurveTo(w*1.5,-h*.58,w*.65,0);c.quadraticCurveTo(w*1.5,h*.58,-w*.7,h);c.quadraticCurveTo(w*.4,h*.32,w*.65-w*thickness,0);c.quadraticCurveTo(w*.4,-h*.32,-w*.7,-h);c.closePath();c.fill();}
-export function drawSoulSlash(c,x,y,dir,geo,id,col,t){
+// Native element follows the same weapon-shaped path, not a separate damaging attack.
+function nativeBits(c,mix,pts,t,sc=1){if(!mix)return;c.save();for(let i=0;i<pts.length;i++){const [x,y]=pts[i];elemBit(c,mix.el,mix.col,x,y,(t*.002+i*.31)%1,i,t,0,1,mix.element*sc);}c.restore();}
+function boltPath(c,pts,t,sc=1,col='#e5b93c'){for(let i=1;i<pts.length;i++)lightningArc(c,pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1],t,i,sc,.94,col);}
+function carrierPoints(type,t,opts={}){const k=clamp(t/(opts.life||420),0,1);
+ if(type==='axe')return Array.from({length:7},(_,i)=>{const a=i*PI/3+t*.024;return [Math.cos(a)*18,Math.sin(a)*14];});
+ if(type==='daggers')return [[-22,0],[-10,0],[9,0]].map(([x,y])=>[x*Math.cos(opts.angle||0),x*Math.sin(opts.angle||0)]);
+ if(type==='scythe'){const R=22+88*Math.min(1,k*2);return Array.from({length:13},(_,i)=>{const a=i*PI/6+t*.009;return [Math.cos(a)*R,Math.sin(a)*R*.56];});}
+ if(type==='spear')return Array.from({length:9},(_,i)=>[(opts.length||260)*i/8,0]);
+ if(type==='gauntlets')return [[-16,14],[-10,-28*k],[0,-64*Math.min(1,k*4)],[10,-28*k],[16,14]];
+ if(type==='whip')return Array.from({length:9},(_,i)=>{const u=i/8;return [(opts.dx||0)*u,(opts.dy||0)*u+Math.sin(u*PI)*Math.sin(u*8-t*.025)*18];});
+ return [[0,0]];
+}
+
+export function drawSoulSlash(c,x,y,dir,geo,id,col,t,mix=null){
  const m=soulMaterial(id),k=clamp(t/geo.ms,0,1);c.save();c.translate(x,y);c.scale(dir,1);c.globalAlpha=fade(t,geo.ms);c.globalCompositeOperation='lighter';
- const h=geo.h*(.94+.06*Math.min(1,k*5)),w=geo.w;
+ const scale=mix?.soul||1,h=geo.h*(.94+.06*Math.min(1,k*5)),w=geo.w;
+ if(mix){const points=Array.from({length:9},(_,i)=>{const u=i/4-1;return [w*(.65-1.35*u*u)-w*.32,u*h*.88];});nativeBits(c,mix,points,t,1.35);}
+ if(id==='lightning'){const pts=Array.from({length:9},(_,i)=>{const u=i/4-1;return [w*(.65-1.35*u*u),u*h];});boltPath(c,pts,t,1.25*scale);c.restore();return;}
+ // Keep the original outer attack geometry; scale the soul decoration around it.
+ if(mix)c.scale(scale,scale);
  if(BASE_SOUL_STYLE[id]){baseSlash(c,id,{...geo,h},t);c.restore();return;}
  if(CREATURE_STYLE[id]){creatureSlash(c,id,{...geo,h},t);c.restore();return;}
  // Broad colored outer body, brighter cutting edge and a pale hot core.
@@ -63,6 +81,8 @@ export function drawSoulSlash(c,x,y,dir,geo,id,col,t){
 }
 export function drawSoulMelee(c,type,id,col,x,y,t,opts={}){
  const m=soulMaterial(id),dir=opts.dir||1,life=opts.life||420,k=clamp(t/life,0,1),base=BASE_SOUL_STYLE[id],creature=CREATURE_STYLE[id];c.save();c.translate(x,y);c.scale(dir,1);c.globalAlpha=fade(t,life);c.globalCompositeOperation='lighter';
+ if(id==='lightning'){const pts=carrierPoints(type,t,opts),sc=opts.mix?.soul||1;if(type==='whip')c.scale(dir,1);nativeBits(c,opts.mix,pts,t,1.1);boltPath(c,pts,t,1.3*sc);c.restore();return;}
+ if(opts.mix){if(type==='whip')c.scale(dir,1);nativeBits(c,opts.mix,carrierPoints(type,t,opts),t,1.3);if(type==='whip')c.scale(dir,1);if(type==='spear'||type==='whip')c.scale(1,opts.mix.soul);else if(type!=='scythe')c.scale(opts.mix.soul,opts.mix.soul);}
  c.fillStyle=base?.edge||creature?.edge||col;c.strokeStyle=base?.edge||creature?.edge||col;
  if(base)c.globalAlpha*=base.alpha;
  if(type==='axe'){
@@ -80,7 +100,7 @@ export function drawSoulMelee(c,type,id,col,x,y,t,opts={}){
   const dx=opts.dx||0,dy=opts.dy||0;c.scale(dir,1);const N=16,pts=Array.from({length:N+1},(_,i)=>{const u=i/N;return [dx*u,dy*u+Math.sin(u*PI)*Math.sin(u*8-t*.025)*18];});c.lineCap='round';c.lineWidth=7;stroke(c,pts);c.strokeStyle='#fff3d1';c.lineWidth=1.6;stroke(c,pts);for(let i=2;i<=N;i+=2)mark(c,m,col,pts[i][0],pts[i][1],3,t,i,id);
  }
  c.restore();
- if(base||creature){c.save();c.translate(x,y);if(type!=='whip')c.scale(dir,1);c.globalAlpha=fade(t,life);if(base)baseCarrier(c,id,type,t,{...opts,life});else creatureCarrier(c,id,type,t,{...opts,life});c.restore();}
+ if(base||creature){c.save();c.translate(x,y);if(type!=='whip')c.scale(dir,1);c.globalAlpha=fade(t,life)*(opts.mix?Math.min(1,opts.mix.soul):1);if(base)baseCarrier(c,id,type,t,{...opts,life});else creatureCarrier(c,id,type,t,{...opts,life});c.restore();}
 }
 // Unique shot silhouettes per weapon, drawn over the original projectile.
 export const SHOT_STYLE={
@@ -92,6 +112,8 @@ export const SHOT_STYLE={
 export function drawSoulShot(c,s,x,y,a,t){
  const soul=s.soul,p=SHOT_STYLE[soul?.weapon];if(!p)return;
  const m=soulMaterial(soul.id),col=BASE_SOUL_STYLE[soul.id]?.edge||CREATURE_STYLE[soul.id]?.edge||soul.col,L=p.length,R=p.r;c.save();c.translate(x,y);c.rotate(a);c.globalCompositeOperation='lighter';c.fillStyle=col;c.strokeStyle=col;c.globalAlpha=.86;
+ if(soul.id==='lightning'){const sc=soul.mix?.soul||1;if(p.kind==='orb'||p.kind==='spark'){for(let i=0;i<5;i++){const b=i*PI*2/5+t*.008;lightningArc(c,0,0,Math.cos(b)*R*2*sc,Math.sin(b)*R*2*sc,t,i,sc);}}else{boltPath(c,[[-L,0],[-L*.45,-R*sc],[5,0]],t,sc);}c.restore();return;}
+ if(soul.mix)c.scale(1,soul.mix.soul);
  if(p.kind==='orb'){disc(c,0,0,R,R);c.fillStyle='#fff5db';disc(c,0,0,R*.35,R*.35);for(let i=0;i<6;i++){const ang=t*.01+i*PI/3;mark(c,m,col,Math.cos(ang)*R,Math.sin(ang)*R,3,t,i,soul.id);}}
  else if(p.kind==='spark'){c.rotate(t*.016);poly(c,[[0,-R*1.6],[R*.35,-R*.35],[R*1.6,0],[R*.35,R*.35],[0,R*1.6],[-R*.35,R*.35],[-R*1.6,0],[-R*.35,-R*.35]]);mark(c,m,col,-L*.55,0,2.5,t,1,soul.id);}
  else if(p.kind==='rocket'){c.lineWidth=2;stroke(c,[[-L,-R*.8],[-8,-R*.8],[8,0],[-8,R*.8],[-L,R*.8]]);for(let i=0;i<4;i++)mark(c,m,col,-10-i*7,Math.sin(i*2+t*.02)*R*.55,5,t,i,soul.id);}
@@ -100,8 +122,11 @@ export function drawSoulShot(c,s,x,y,a,t){
  if(!baseShotAccent(c,soul.id,p,t))creatureShot(c,soul.id,p,t);
  c.restore();
 }
-export function drawSoulImpact(c,type,id,col,x,y,t,ms,radius){
+export function drawSoulImpact(c,type,id,col,x,y,t,ms,radius,mix=null){
  const m=soulMaterial(id),k=clamp(t/ms,0,1),R=radius*(.25+.75*k);c.save();c.translate(x,y);
+ if(mix){c.globalAlpha=fade(t,ms);nativeBits(c,mix,Array.from({length:7},(_,i)=>[Math.cos(i*PI*2/7)*R*.65,Math.sin(i*PI*2/7)*R*.5]),t,1.4);}
+ if(id==='lightning'){const sc=mix?.soul||1;for(let i=0;i<7;i++){const a=i*PI*2/7+t*.002;lightningArc(c,0,0,Math.cos(a)*R*sc,Math.sin(a)*R*.7*sc,t,i,sc,fade(t,ms));}c.restore();return;}
+ if(mix)c.scale(mix.soul,mix.soul);
  if(BASE_SOUL_STYLE[id]){baseImpact(c,id,type,t,ms,radius);c.restore();return;}
  if(CREATURE_STYLE[id]){creatureImpact(c,id,type,t,ms,radius);c.restore();return;}c.globalAlpha=fade(t,ms)*.82;c.globalCompositeOperation='lighter';c.strokeStyle=col;c.fillStyle=col;c.lineWidth=2.5*(1-k)+.8;
  if(type==='bazooka'||type==='staff'){for(let j=0;j<2;j++){c.beginPath();c.ellipse(0,0,R*(1-j*.25),R*(type==='bazooka'?.68:.92)*(1-j*.25),0,0,PI*2);c.stroke();}}

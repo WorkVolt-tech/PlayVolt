@@ -677,11 +677,11 @@ export function applyInstances(kit) {
     if (slot === 'weapon' && inst.ammo) st.ammo = inst.ammo;
     if (slot === 'weapon') {                                                   // the held weapon shows its element / rarity / special (itemArt.js draws the same)
       const el = (inst.elem && WEAPON_LOOK[inst.elem.t]) || WEAPON_LOOK[SPECIAL_LOOK[inst.special]], ri = RARITY[inst.rarity].i, w0 = kit.gear.weapon;
-      kit.gear = { ...kit.gear, weapon: { ...w0, look: itemLook(inst), ...(el || ri >= 3 ? { blade: el ? el[0] : w0.blade, glow: el ? el[1] : (w0.glow || RARITY[inst.rarity].col), trail: el ? [el[1], '#ffffff'] : w0.trail } : {}) } };   // its own details, drawn in the hand (hero.js weaponExtras)
+      kit.gear = { ...kit.gear, weapon: { ...w0, look: itemLook(inst,inst.soul?Math.max(1,rankOf(inst.soul)):1), ...(el || ri >= 3 ? { blade: el ? el[0] : w0.blade, glow: el ? el[1] : (w0.glow || RARITY[inst.rarity].col), trail: el ? [el[1], '#ffffff'] : w0.trail } : {}) } };   // its own details, drawn in the hand (hero.js weaponExtras)
     }
     if (slot === 'weapon' && inst.soul && SOUL[inst.soul]) {                     // soul-infused weapon: glows in the soul's colour
       st.wsoul = { id: inst.soul, rank: Math.max(1, rankOf(inst.soul)) };
-      const col = WSOUL_COL[inst.soul]; kit.gear = { ...kit.gear, weapon: { ...kit.gear.weapon, glow: col, trail: [col, '#ffffff'] } };
+      const col=WSOUL_COL[inst.soul],w=kit.gear.weapon,L=w.look,dominant=L?.mix&&L.mix.element>L.mix.soul?L.elCol[0]:col;kit.gear={...kit.gear,weapon:{...w,glow:dominant,trail:[dominant,'#ffffff']}};
     }
   }
   for(const s of equippedSets(worn))for(const b of s.bonuses)if(b.active)for(const [key,value] of Object.entries(b.stats))st[key]=(st[key]||0)+value;

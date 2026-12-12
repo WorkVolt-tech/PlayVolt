@@ -1,6 +1,7 @@
 import { formPose } from './combat/soulforms.js';
 import { GUNS, drawRangedWeapon, isRanged } from './combat/ranged.js';
-import { elemBit } from './combat/elemFx.js';
+import { elemBit, lightningArc } from './combat/elemFx.js';
+import { soulElement } from './loot/dualWeaponVisuals.js';
 import { REST } from './gear.js';
 // Soul Harvest — the hooded knight, drawn from his look + equipment.
 // Local space: facing right (+x forward, +y down), body center at (0,0), feet at y = 19.
@@ -429,11 +430,16 @@ function weaponExtras(ctx, w, ang, len, hx, hy, curve = null) {
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
   if(chain&&L.runes){const [x,y]=curve(1);ctx.fillStyle=L.runeCol;ctx.beginPath();ctx.arc(x,y,.8,0,Math.PI*2);ctx.fill();}
-  const fx = L.soul ? 'soul' : L.el;
-  if (fx) {                                                                                       // element / soul on that part
-    const col = L.soul ? [L.soul, '#ffffff'] : L.elCol, n = chain ? 1 : ranged ? 4 : 5;
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < n; i++) { const ph = (t * .002 + i * .37) % 1, [x, y] = chain ? curve(1) : Z((i + .5) / n); elemBit(ctx, fx, col, x, y, ph, i, t, px, py, chain ? .65 : 1); }
+  const layers=[];
+  if(L.el)layers.push({fx:L.el,col:L.elCol,sc:L.mix?.element||1});
+  if(L.soul)layers.push({fx:soulElement(L.soulId),col:[L.soul,'#ffffff'],sc:L.mix?.soul||1});
+  layers.sort((a,b)=>b.sc-a.sc);
+  for(let j=0;j<layers.length;j++){const {fx,col,sc}=layers[j],n=chain?1:ranged?4:5;
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    for(let i=0;i<n;i++){const ph=(t*.002+i*.37+j*.43)%1,[x,y]=chain?curve(1):Z((i+.5)/n);
+      const side=layers.length>1?(j===0?-1:1):0,off=side*(chain?1.4:2.4);
+      elemBit(ctx,fx,col,x+px*off,y+py*off,ph,i+j*7,t,px,py,(chain?.65:1)*sc);}
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -731,6 +737,7 @@ function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
   ctx.globalAlpha = .95 * fade; ctx.strokeStyle = core; ctx.lineWidth = 2.5;
   const tail = Math.abs(ang - start) > 1 ? ang - (ccw ? -1 : 1) : start;
   ctx.beginPath(); ctx.arc(SHOULDER.x, SHOULDER.y, rO, tail, ang, ccw); ctx.stroke();
+  if(w.look?.mix){const L=w.look;for(const [j,fx,col,scale] of [[0,L.el,L.elCol,L.mix.element],[1,soulElement(L.soulId),[L.soul,'#fff'],L.mix.soul]]){const rr=rO-3-j*5;for(let i=0;i<5;i++){const b=tail+(ang-tail)*i/4;elemBit(ctx,fx,col,SHOULDER.x+Math.cos(b)*rr,SHOULDER.y+Math.sin(b)*rr,(i*.21+performance.now()*.002)%1,i+j*5,performance.now(),Math.cos(b),Math.sin(b),scale);}}}
   ctx.restore();
 }
 

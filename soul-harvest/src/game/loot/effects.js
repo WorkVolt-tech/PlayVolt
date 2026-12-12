@@ -4,8 +4,10 @@ import { classAttackSpeed, classDamageMult, classOnKill, dashPctMult, lsMult, on
 import { onMasteryDodge, onMasteryKill } from '../combat/mastery.js';
 import { FORMS, echoRing, formOf, shards } from '../combat/soulforms.js';
 import { SOUL } from '../combat/souls.js';
-import { S, shake } from '../core/state.js';
-import { addPart, floatTxt } from '../core/util.js';
+import { lightningArc } from '../combat/elemFx.js';
+import { addFx } from '../combat/skills.js';
+import { S, shake, ctx } from '../core/state.js';
+import { addPart, floatTxt, worldToScreen } from '../core/util.js';
 import { player } from '../entities/player.js';
 import { game } from '../game.js';
 import { ELEMENTS } from './items.js';
@@ -117,7 +119,7 @@ function bloodWave(src, dmg) {
   for (const e of game.enemies) if (!e.dead && !e.hidden && Math.abs(e.wx - player.x) < r && Math.abs(e.y - player.y) < 80) { e.hit(d); floatTxt(e.wx, e.y - 40, '-' + d, '#ff2a4a'); }
   addPart(player.x, player.y, '#cc1a2a', 26, 7); floatTxt(player.x, player.y - 64, 'BLOOD HARVEST', '#ff4a5a'); shake.t = Math.max(shake.t, 6);
 }
-function arc(a, b) { for (let i = 0; i <= 6; i++) addPart(a.wx + (b.wx - a.wx) * i / 6 + (Math.random() - .5) * 10, a.y + (b.y - a.y) * i / 6 + (Math.random() - .5) * 10, '#ffee66', 1, 1); }
+function arc(a,b){const x=a.wx,y=a.y,tx=b.wx,ty=b.y;addFx({t:0,update(dt){this.t+=dt;return this.t<220;},draw(){lightningArc(ctx,worldToScreen(x),y,worldToScreen(tx),ty,this.t,3,1.15,1-this.t/220);}});}
 
 // burning / poisoned foes, timers, Second Wind, echo strikes
 export function updateEffects(dt) {

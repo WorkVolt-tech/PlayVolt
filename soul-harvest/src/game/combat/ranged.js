@@ -168,7 +168,7 @@ export function fireShots(p, d) {
     const soul=weak?null:S.ATK.type==='bow'?volleySoul:soulShot(d);
     const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
     const am = FAMILY[S.ATK.type] === 'firearm' && st.ammo && AMMO[st.ammo];
-    const look = S.kit.gear.weapon.look, el = look && (look.soul ? null : look.el), elCol = el && look.elCol;   // the weapon's element rides on its shots
+    const look = S.kit.gear.weapon.look, el = look && look.el, elCol = el && look.elCol;   // the weapon's element rides on its shots
     wshots.push({ ...sh, weapon:S.ATK.type, wandElement:att?.id, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: sh.staffBolt ? col : att ? att.col : soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, ...(sh.staffBolt?{staffLaunch:{x:p.x,y:p.y-4},staffGround:d.id==='soulbolt'}:{}), vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.max(1,Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1))), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
@@ -310,7 +310,7 @@ export function drawWeaponShots() {
     if (s.boom) {                                         // staff burst
       const k = 1 - s.boom / 14;
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = s.col; ctx.lineWidth = 4 * (1 - k) + 1;
-      ctx.beginPath(); ctx.arc(sx, s.y, 10 + k * s.aoe, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); continue;
+      ctx.beginPath(); ctx.arc(sx, s.y, 10 + k * s.aoe, 0, Math.PI * 2); ctx.stroke();ctx.restore();if(s.el&&s.elCol){const t=performance.now(),sc=s.soul?.mix?.element||1;ctx.save();for(let i=0;i<6;i++){const a=i*Math.PI/3,R=(10+k*s.aoe)*.7;elemBit(ctx,s.el,s.elCol,sx+Math.cos(a)*R,s.y+Math.sin(a)*R,k,i,t,0,1,sc);}ctx.restore();}continue;
     }
     const a = Math.atan2(s.vy, s.vx);
     if (s.kind === 'bullet') {
@@ -345,10 +345,10 @@ export function drawWeaponShots() {
     ctx.restore();
     if(s.soul&&visible(s.x,s.y,cam,VW,VH))drawSoulShot(ctx,s,sx,s.y,a,performance.now());
     if (s.el && s.elCol) {                                        // the element streams off the shot
-      const t = performance.now(), pts = [...s.trail, [s.x, s.y]], n = Math.min(4, pts.length);
+      const t=performance.now(),pts=[...s.trail,[s.x,s.y]],n=Math.min(4,pts.length),sc=s.soul?.mix?.element||1;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < n; i++) { const [tx, ty] = pts[pts.length - 1 - i * Math.max(1, Math.floor(pts.length / n))] || pts[0]; elemBit(ctx, s.el, s.elCol, worldToScreen(tx), ty, (t * .003 + i * .3) % 1, i, t, 0, 1, .9); }
-      if (s.kind === 'bullet' || s.kind === 'arrow' || s.kind === 'bolt') { ctx.globalAlpha = .5; glow(sx, s.y, s.elCol[0], 6, .5); }
+      for (let i = 0; i < n; i++) { const [tx, ty] = pts[pts.length - 1 - i * Math.max(1, Math.floor(pts.length / n))] || pts[0]; elemBit(ctx, s.el, s.elCol, worldToScreen(tx), ty, (t * .003 + i * .3) % 1, i,t,0,1,.9*sc); }
+      if (s.kind === 'bullet' || s.kind === 'arrow' || s.kind === 'bolt') { ctx.globalAlpha = .5; glow(sx, s.y, s.elCol[0],6*sc,.5); }
       ctx.restore();
     }
   }

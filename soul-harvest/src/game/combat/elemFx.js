@@ -1,3 +1,18 @@
+// Angular, branching electric arcs. No filled flame silhouettes, no random
+// frame-to-frame flicker; redraw the jagged path at a controlled cadence.
+export function lightningArc(c,x,y,tx,ty,t=0,seed=0,scale=1,alpha=1,col='#e5b93c'){
+ const dx=tx-x,dy=ty-y,L=Math.hypot(dx,dy);if(L<.05)return;
+ const nx=-dy/L,ny=dx/L,n=Math.max(3,Math.min(12,Math.ceil(L/9))),tick=Math.floor(t/65),pts=[[x,y]];
+ for(let i=1;i<n;i++){const u=i/n,j=(Math.sin(tick*2.13+seed*3.7+i*7.81)*.65+(i%2?1:-1)*.7)*Math.min(L*.18,6*scale);pts.push([x+dx*u+nx*j,y+dy*u+ny*j]);}pts.push([tx,ty]);
+ const trace=p=>{c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
+ c.save();c.globalCompositeOperation='source-over';c.lineCap='butt';c.lineJoin='miter';c.globalAlpha=alpha*.32;c.strokeStyle=col;c.lineWidth=4*scale;trace(pts);
+ c.globalAlpha=alpha*.95;c.lineWidth=1.65*scale;c.strokeStyle=col;trace(pts);
+ c.globalAlpha=alpha*.8;c.lineWidth=.65*scale;c.strokeStyle='#fffbd5';trace(pts);
+ c.globalAlpha=alpha*.9;c.strokeStyle=col;c.lineWidth=1.1*scale;
+ for(let i=1;i<n;i+=3){const [bx,by]=pts[i],side=i%2?1:-1,r=Math.min(13*scale,L*.32);trace([[bx,by],[bx+nx*r*.5*side+dx/L*r*.2,by+ny*r*.5*side+dy/L*r*.2],[bx+nx*r*.35*side+dx/L*r*.65,by+ny*r*.35*side+dy/L*r*.65],[bx+nx*r*side+dx/L*r*.9,by+ny*r*side+dy/L*r*.9]]);}
+ c.restore();
+}
+
 // One small element particle (flame, frost sparkle, arc, drip, glint, smoke, soul wisp), drawn in whatever space
 
 // the caller is in. Used on the held weapon (hero.js weaponExtras) and on projectiles (ranged.js drawShots).
@@ -6,7 +21,7 @@
 export function elemBit(ctx, fx, col, x, y, ph, i, t, px = 0, py = 1, sc = 1) {
   if (fx === 'fire') { ctx.fillStyle = col[0]; ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.moveTo(x - 2.2 * sc, y); ctx.lineTo(x, y - (4 + ph * 7) * sc); ctx.lineTo(x + 2.2 * sc, y); ctx.fill(); }
   else if (fx === 'ice') { ctx.strokeStyle = col[1]; ctx.globalAlpha = .5 + .5 * Math.sin(t * .006 + i * 2); ctx.lineWidth = 1; const r = 2.6 * sc; ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke(); }
-  else if (fx === 'lightning') { if (Math.floor(t / 90 + i) % 3 === 0) { ctx.strokeStyle = col[1]; ctx.globalAlpha = .9; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (px * 3 + 1) * sc, y + (py * 3 - 1) * sc); ctx.lineTo(x + (px - 1) * sc, y + py * 5 * sc); ctx.stroke(); } }
+  else if(fx==='lightning'){const side=i%2?1:-1;lightningArc(ctx,x-px*4*sc,y-py*4*sc,x+(px*11*side-py*7)*sc,y+(py*11*side+px*7)*sc,t,i,sc,.92,col[0]);}
   else if (fx === 'poison' || fx === 'blood') { const op = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = fx === 'blood' ? '#d01020' : col[0]; ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.arc(x, y + ph * 9 * sc, 1.5 * sc, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = op; }
   else if (fx === 'holy') { ctx.fillStyle = col[1]; ctx.globalAlpha = .5 + .5 * Math.sin(t * .005 + i); ctx.beginPath(); ctx.arc(x, y, 2 * sc, 0, Math.PI * 2); ctx.fill(); }
   else if (fx === 'dark') { const op = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(40,0,70,.5)'; ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.arc(x, y - ph * 6 * sc, (2 + ph * 2) * sc, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = op; }
