@@ -128,10 +128,32 @@ export const MOVESETS = {
   },
 };
 
+// Base melee pacing: wind-up, active swing, recovery, and minimum recovery
+// fraction before chaining. Whip retains its own timing in player.js.
+const MELEE_PACE = {
+  gauntlets:  [1.10,1.15,1.15,.50],
+  daggers:    [1.10,1.15,1.10,.50],
+  spear:      [1.18,1.25,1.20,.60],
+  sword:      [1.25,1.30,1.15,.65],
+  scythe:     [1.20,1.25,1.20,.75],
+  axe:        [1.25,1.35,1.25,.80],
+  greatsword: [1.10,1.20,1.10,.85],
+};
+function paceMelee(type,d) {
+  const profile=MELEE_PACE[type];
+  if(!profile||d.id==='plunge'||d.shot)return d;
+  const [wind,swing,rest,chain]=profile;
+  const a0=Math.round(d.a0*wind);
+  const a1=a0+Math.round((d.a1-d.a0)*swing);
+  const recovery=Math.round((d.dur-d.a1)*rest);
+  const timing=d.rehit?{rehitSource:{a0:d.a0,a1:d.a1,interval:d.rehit}}:{};
+  return {...d,...timing,a0,a1,dur:a1+recovery,chainDelay:Math.min(recovery,Math.max(25,Math.round(recovery*chain)))};
+}
+
 // Gear stats scale damage; the weapon type picks the move set.
 export function buildMoves(w, st) {
   const ranged = RANGED[w.type], set = ranged || MOVESETS[w.type] || MOVESETS.sword;
-  const m = d => ({ ...d, dmg: Math.max(1, Math.round(d.dmg * st.dmgMult + st.dmg)) });
+  const m = d => ({ ...(!ranged ? paceMelee(w.type in MOVESETS ? w.type : 'sword',d) : d), dmg: Math.max(1, Math.round(d.dmg * st.dmgMult + st.dmg)) });
   return { type: ranged || w.type in MOVESETS ? w.type : 'sword', ranged: !!ranged, trait: set.trait, combo: set.combo.map(m), crouch: m(set.crouch), air: m(set.air), up: m(set.up),
     plunge: { ...(set.plunge || MOVESETS.sword.plunge), blade: ranged ? RANGED_IDLE[w.type].len : (set.plunge || MOVESETS.sword.plunge).blade } };
 }
