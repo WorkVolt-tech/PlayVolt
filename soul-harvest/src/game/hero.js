@@ -375,7 +375,7 @@ function armTo(ctx, sh, hand, sleeve, glove, w, long = false, elbowOverride = nu
   }
   ctx.fillStyle = glove; ctx.beginPath(); ctx.arc(hand[0], hand[1], HAND_BIG ? 3.3 : 2.3, 0, Math.PI * 2); ctx.fill();
 }
-let HAND_BIG = false;   // set per hero draw: plate gauntlets on (hands slot) or a gauntlet weapon
+let HAND_BIG = false;   // combat gauntlet weapons only; wearable gloves never enlarge the hands
 
 let EDGE = 1;
 let FLAT = 1;   // < 1 while the scythe spins horizontally: its blade lies flat, so from the side it's a thin sliver   // which side the axe bit / scythe blade faces: the way the current swing turns, so the edge strikes first
@@ -797,7 +797,7 @@ function spinRing(ctx, sx, y, w, k, atk, front, dir) {
 export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const { look, gear } = kit, W = p.wraith;
   FEMALE = look.body === 'female';
-  HAND_BIG = /gauntlet/.test((gear.hands && gear.hands.id) || '') || (gear.weapon && gear.weapon.type === 'gauntlets');
+  HAND_BIG = gear.weapon?.type === 'gauntlets';
   const w = gear.weapon, chest = gear.chest, cloak = gear.cloak, head = gear.head;
   ctx.save();
   ctx.globalAlpha = W ? (.5 + Math.sin(p.animT * .4) * .3) : 1;

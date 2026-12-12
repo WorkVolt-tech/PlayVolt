@@ -135,19 +135,20 @@ function gun(g, l, len, h, grip, kind) {
   gem(g, len * .55, h * .1, 2.4, l.el ? l.el[0] : l.rar[1]);
 }
 
-// hands: wraps (cloth bands), gloves (slim leather) and gauntlets (heavy plate: flared cuff, knuckle plates)
-export const handKind = id => (/gauntlet/.test(id) ? 'gauntlets' : /wrap/.test(id) ? 'wraps' : 'gloves');
+// Wearable hands-slot items are always slim gloves, including legacy item IDs.
+// Only the weapon renderer calls HANDS.gauntlets for the fighting weapon.
+export const handKind = _id => 'gloves';
 const HANDS = {
   wraps(g, l, c) { g.translate(50, 54); g.rotate(-.12);
     g.fillStyle = metal(g, -14, -24, 14, 24, c); g.beginPath(); g.roundRect(-13, -20, 24, 40, 8); g.fill();
     g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1.4; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(-13, -14 + i * 6.5); g.lineTo(11, -18 + i * 6.5); g.stroke(); }
     g.strokeStyle = c; g.lineWidth = 2.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(-10, 20); g.quadraticCurveTo(-18, 28, -12, 34); g.stroke(); },   // a loose tail
   gloves(g, l, c, trim) { g.translate(50, 56);
-    g.fillStyle = metal(g, -14, -10, 14, 16, c); g.beginPath(); g.roundRect(-12, -6, 22, 22, 6); g.fill();        // palm
-    for (let i = 0; i < 4; i++) { g.fillStyle = metal(g, 0, -26, 0, -4, c); g.beginPath(); g.roundRect(-11.5 + i * 5.4, -25 + Math.abs(i - 1.5) * 2, 4.6, 21, 2.3); g.fill(); }   // slim fingers
-    g.fillStyle = metal(g, 0, 0, 0, 12, c); g.beginPath(); g.ellipse(13, 2, 4.5, 8, -.6, 0, Math.PI * 2); g.fill();   // thumb
-    g.fillStyle = trim; g.fillRect(-13, 14, 24, 7); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1; g.strokeRect(-13, 14, 24, 7);   // short cuff
-    gem(g, -1, 6, 2.4, l.el ? l.el[0] : l.rar[1]); },
+    g.fillStyle = metal(g, -14, -10, 14, 16, c); g.beginPath(); g.roundRect(-10, -6, 19, 22, 5); g.fill();        // palm
+    for (let i = 0; i < 4; i++) { g.fillStyle = metal(g, 0, -26, 0, -4, c); g.beginPath(); g.roundRect(-10 + i * 4.7, -25 + Math.abs(i - 1.5) * 2, 4.1, 21, 2); g.fill(); }   // slim fingers
+    g.fillStyle = metal(g, 0, 0, 0, 12, c); g.beginPath(); g.ellipse(10.5, 2, 3.5, 7, -.6, 0, Math.PI * 2); g.fill();   // thumb
+    g.fillStyle = trim; g.fillRect(-10, 14, 19, 4); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1; g.strokeRect(-10, 14, 19, 4);   // short cuff
+    gem(g, -1, 6, 1.6, l.el ? l.el[0] : l.rar[1]); },
   gauntlets(g, l, c, trim) { g.translate(50, 52);
     g.fillStyle = metal(g, -24, 10, 24, 34, trim); g.beginPath(); g.moveTo(-15, 12); g.lineTo(15, 12); g.lineTo(24, 36); g.lineTo(-24, 36); g.closePath(); g.fill();   // wide flared cuff
     g.fillStyle = metal(g, -22, -12, 22, 16, c); g.beginPath(); g.roundRect(-20, -12, 38, 28, 7); g.fill();       // broad back plate
