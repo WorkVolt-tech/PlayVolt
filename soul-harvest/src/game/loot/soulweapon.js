@@ -98,9 +98,14 @@ const PAYLOAD = {
   ghost(x, y, e, D) { for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) hurt(o, D * 1.1, '#cfe4ff', true);
     player.iframes = Math.max(player.iframes, 300); addPart(x, y, '#bfd8ff', 8, 3); },
 };
-const signatures=createCreatureWeaponPayloads({near,hurt,heal,ring,zapLine,addFx,ctx,worldToScreen,addPart,player,glow});
+// Canvas/player are live game bindings and are not initialized at module load.
+let signatures=null,signatureContext=null;
+function signature(id,...args){
+  if(!signatures||signatureContext!==ctx){signatureContext=ctx;signatures=createCreatureWeaponPayloads({near,hurt,heal,ring,zapLine,addFx,ctx,worldToScreen,addPart,player,glow});}
+  return signatures[id](...args);
+}
 for(const s of CREATURE_SOULS){
-  PAYLOAD[s.id]=signatures[s.id];
+  PAYLOAD[s.id]=(...args)=>signature(s.id,...args);
   PAYLOAD_TXT[s.id]=CREATURE_WEAPON_TEXT[s.id];
   WSOUL_COL[s.id]=s.col;
 }

@@ -4,26 +4,26 @@
 // in the existing map-local FX list, so changing rooms clears them.
 export const CREATURE_WEAPON_TEXT={
  bramble:'erupts into a thorn cage around the impact, rooting up to three foes',
- wisp:'releases three seeking wisps that pierce armor and briefly root their targets',
+ wisp:'releases up to three seeking wisps that pierce armor and briefly root their targets',
  briar:'sends thorn-winged bats to up to three foes, bursting into briars on arrival',
  ghoul:'rakes the target three times and restores 20% of actual damage as HP',
  rot:'bursts into a lingering rot cloud that damages and poisons up to three foes per pulse',
  plague:'releases a visible swarm of flies that spreads poison to up to four nearby foes in three waves',
  hex:'marks up to two foes with a poison curse, increasing damage taken by 25% for two seconds',
- miasma:'sends three floating poison bubbles to nearby foes, popping on arrival',
+ miasma:'sends up to three floating poison bubbles to nearby foes, popping on arrival',
  brass:'strikes with a spinning cog and grants a brief 250 ms protective shield',
  tesla:'plants a miniature coil that shocks the nearest foe three times',
  spark:'surrounds the impact with rotating sparks that discharge three times',
  tinker:'places a spring trap that snaps shut after a short delay, launching non-boss foes',
  gyro:'releases a mechanical bat that ricochets between up to four distinct foes',
- rimespear:'launches three piercing ice spears toward distinct nearby foes, freezing normal enemies',
+ rimespear:'launches up to three ice spears at distinct nearby foes, freezing normal enemies',
  frostwing:'sends diving frost bats that chill up to three foes',
  rimeshroud:'releases a spectral frost pulse that pierces armor, chills foes and briefly protects you',
  glacier:'crashes an ice shield into nearby foes, knocking them outward and chilling them',
  avalanche:'drops an ice mass that shatters into a wide freezing shockwave',
  aegis:'strikes with a radiant shield and restores 20% of actual damage as HP',
- seraph:'releases three seeking light feathers, dealing 60% extra damage against undead',
- statue:'petrifies normal foes briefly, then releases a golden stone quake',
+ seraph:'releases up to three seeking light feathers, dealing 60% extra damage against undead',
+ statue:'briefly immobilizes normal foes with stone magic, then releases a golden quake',
  voidphase:'opens paired portals and strikes nearby foes through armor without moving your character',
  abyssal:'unleashes a void crescent that pulls nearby foes inward and siphons life',
  voidbat:'sends void bats to nearby foes, opening small collapsing rifts',
@@ -32,7 +32,7 @@ export const CREATURE_WEAPON_TEXT={
 };
 export function createCreatureWeaponPayloads({near,hurt,heal,ring,zapLine,addFx,ctx,worldToScreen,addPart,player,glow}){
  const live=o=>o&&!o.dead&&!o.hidden;
- const targets=(x,y,e,r,n)=>[...(live(e)?[e]:[]),...near(x,y,r,new Set(e?[e]:[]),n)].slice(0,n);
+ const targets=(x,y,e,r,n)=>[...(live(e)&&Math.hypot(e.wx-x,e.y-y)<r?[e]:[]),...near(x,y,r,new Set(e?[e]:[]),n)].slice(0,n);
  const hit=(o,d,c,spectral=false)=>{if(!live(o)||player.dead)return 0;const before=o.hp;hurt(o,d,c,spectral);return Math.max(0,before-o.hp);};
  const slow=(o,t=1200)=>{if(live(o))o.slowT=Math.max(o.slowT||0,t);};
  const root=(o,t=500)=>{if(live(o)&&!o.isBoss)o.stun=Math.max(o.stun||0,t);};
@@ -111,7 +111,7 @@ export function createCreatureWeaponPayloads({near,hurt,heal,ring,zapLine,addFx,
  voidphase(x,y,e,D){const c='#c080ff';stamp('portal',x-22,y,c,400);stamp('portal',x+22,y,c,400);for(const o of targets(x,y,e,85,3)){hit(o,D*(o===e?.95:.45),c,true);zapLine({x:x-22,y},{x:o.wx,y:o.y},c);} },
  abyssal(x,y,e,D){const c='#aa60ff';let total=0;for(const o of targets(x,y,e,100,3)){pull(o,x,5);total+=hit(o,D*(o===e?.95:.45),c);}heal(Math.round(total*.15));stamp('crescent',x,y,c,400,2);burst(x,y,c,80);},
  voidbat(x,y,e,D){const c='#b080ff';for(const [i,o] of targets(x,y,e,145,3).entries())fly('bat',x,y-12,o,c,220+i*60,v=>{pull(v,x,3);hit(v,D*(i===0?.85:.45),c);stamp('portal',v.wx,v.y,c,350,.8);burst(v.wx,v.y,c,30);});},
- caller(x,y,e,D){const c='#d080ff';pulse(x,y-25,c,'eye',350,3,()=>{const o=targets(x,y,null,155,1)[0];if(o){zapLine({x,y:y-25},{x:o.wx,y:o.y},c);hit(o,D*.38,c);impact(o,c,'spark');}},t=>glyph('eye',x,y-25+Math.sin(t*.006)*4,c,t,1.15));},
+ caller(x,y,e,D){const c='#d080ff';pulse(x,y-25,c,'eye',350,3,()=>{const o=targets(x,y,null,155,1)[0];if(o){fly('spark',x,y-25,o,c,160,v=>{hit(v,D*.38,c);impact(v,c,'spark');},0);}},t=>glyph('eye',x,y-25+Math.sin(t*.006)*4,c,t,1.15));},
  husk(x,y,e,D){const c='#a78adf';for(const o of targets(x,y,e,90,3)){pull(o,x,5);hit(o,D*(o===e?.95:.5),c);root(o,350);stamp('crystal',o.wx,o.y+o.h/2-10,c,450,1.5);}burst(x,y,c,85);}
  };
  return C;
