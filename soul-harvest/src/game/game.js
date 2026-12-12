@@ -1,3 +1,5 @@
+import { enemyRectHit, enemyBladeHit } from './entities/enemyHurtboxes.js';
+import { enemyContact } from './loot/soulCombatChecks.js';
 // Game state: waves, spawning, the per-step update of every system, loot and drawing the world.
 import { lootMult, meleeDamage, spellBonus } from './combat/attrs.js';
 import { ptsHitRect, ptsNearPoint } from './combat/blade.js';
@@ -185,8 +187,8 @@ export const game = {
       const firstContact = ab.hit.size === 0;
       for (const e of this.enemies) {
         if (e.dead || e.hidden || ab.hit.has(e)) continue;
-        if (!rectsOverlap(ab.wx, ab.y, ab.w + 6, ab.h + 6, e.wx, e.y, e.w, e.h)) continue;        // cheap reject
-        if (ab.pts && !ptsHitRect(ab.pts, e.wx, e.y, e.w, e.h)) continue;                       // blade actually crossed it
+        if (!enemyRectHit(e,ab.wx,ab.y,ab.w+6,ab.h+6)) continue;        // cheap reject
+        if(ab.pts&&!enemyBladeHit(e,ab.pts,ptsHitRect))continue;                       // blade actually crossed it
         {
           const side = Math.sign(e.wx - player.x) || player.dir;          // arcs can cut behind you: knock away from the knight
           const back = S.ATK.trait.backstab && !e.isBoss && e.dir === side;   // it is facing away from the knight
@@ -218,18 +220,19 @@ export const game = {
 
     // projectiles
     for (const p of projectiles) {
+      const px=p.wx,py=p.y;
       if (!p.isLightning && !p.isDrain) { p.wx += p.vx; p.y += p.vy; if (p.fire) p.vy += .12; }
       p.life--;
       if (p.trail) { p.trail.push({ wx: p.wx, y: p.y }); if (p.trail.length > 6) p.trail.shift(); }
       if (!p.isLightning && !p.isDrain) {
         for (const e of this.enemies) {
-          if (e.dead) continue;
-          if (Math.abs(e.wx - p.wx) < e.w / 2 + p.r && Math.abs(e.y - p.y) < e.h / 2 + p.r) {
+          if(e.dead||e.hidden)continue;
+          if(enemyContact(e,px,py,p.wx,p.y,p.r,p.r)<=1){
             e.hit(p.dmg); floatTxt(e.wx, e.y - 30, '-' + p.dmg, '#cc88ff'); p.life = 0;
           }
         }
       }
-      if (p.y > VH + 20) p.life = 0;
+      if (p.y > MAP_H + 20) p.life = 0;
     }
 
     // skill effects

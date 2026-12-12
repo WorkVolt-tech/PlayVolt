@@ -297,6 +297,7 @@ V('void_bat', 'bat', 'Void Bat', { souls: ['voidbat', 'void'], elem: 'void', pal
 V('abyss_caller', 'necromancer', 'Abyss Caller', { souls: ['caller', 'void'], elem: 'void', minion: 'void_husk', pal: { robe: '#0a0410', robe2: '#1a0a24', eye: '#ff66ff', staff: '#4a1a6a', orb: '#8a2aff', orb2: '#d0a0ff' } });
 V('void_husk', 'skeleton', 'Void Husk', { souls: ['husk', 'void'], elem: 'void', hpMul: 1.2, pal: { bone: '#5a4a6a', eye: '#ff44ff', blade: '#8a2aff' } });
 
+for(const [id,type] of Object.entries(ET))type.hurtId=id;
 applyBodies(ET);   // each variant gets its own silhouette (variantBodies.js)
 applySignatures(ET);   // …and its own signature attack (variantAttacks.js)
 
@@ -316,4 +317,4 @@ export const BOSS_SOULS = {
   bogmother: ['venom', 'drain'], toadking: ['venom'], clockwork: ['gear', 'lightning'], artificer: ['gear', 'fire'], frostwraith: ['ice', 'ghost'], rimetroll: ['ice', 'bone'],
   seraph: ['holy', 'lightning'], mirrorknight: ['holy', 'shadow'], devourer: ['void', 'drain'],
 };
-BOSS_TYPE.label = 'Crimson Warden';
+BOSS_TYPE.label = 'Crimson Warden'; BOSS_TYPE.hurtId='warden';

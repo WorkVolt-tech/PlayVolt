@@ -227,6 +227,7 @@ export const BODIES = {
 export function applyBodies(ET) {
   for (const [id, b] of Object.entries(BODIES)) {
     const t = ET[id]; if (!t) continue;
+    t.hurtScale=b.scale||1;t.hurtLean=b.lean||0;
     const base = t.draw;
     t.draw = (ctx, e) => {
       ctx.save();

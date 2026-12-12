@@ -1,3 +1,4 @@
+import { enemyHurtboxes } from './entities/enemyHurtboxes.js';
 import { clearSummons, soldiers } from './combat/summons.js';
 // Soul Harvest — The Crimson Keep. Entry point: wires the systems together and runs the fixed-step loop.
 import { meleeDamage } from './combat/attrs.js';
@@ -78,7 +79,7 @@ function step(ts) {
   if (showHit) {                                   // ?hitbox: show where blades actually cut this step
     ctx.save(); ctx.translate(0, -Math.round(cam.y));
     if (player.atkBox && player.atkBox.pts) drawPts(ctx, player.atkBox.pts, cam.x, '#00ffcc');
-    for (const e of game.enemies) if (e.blade) drawPts(ctx, e.blade, cam.x, '#ff2266');
+    for(const e of game.enemies){if(e.dead||e.hidden)continue;if(e.blade)drawPts(ctx,e.blade,cam.x,'#ff2266');ctx.strokeStyle='#00ee99';ctx.lineWidth=1;for(const b of enemyHurtboxes(e))ctx.strokeRect(b.left-cam.x,b.top,b.w,b.h);}
     ctx.restore();
   }
   drawClash();

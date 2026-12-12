@@ -1,3 +1,4 @@
+import { enemyAreaHit } from '../entities/enemyHurtboxes.js';
 // Ranged & magic weapons — bow, crossbow, staff, wand. Same buttons as melee (Attack, Up+Attack, Down+Attack,
 import { bloodMult, critMult, meleeDamage } from './attrs.js';
 import { elemBit } from './elemFx.js';
@@ -230,7 +231,7 @@ function orbBurst(s, enemies, direct=null) {
   addPart(s.x, s.y, s.col, s.kind === 'rocket' ? 26 : 14, s.kind === 'rocket' ? 9 : 6); addPart(s.x, s.y, '#ffffff', 6, 4); shake.t = Math.max(shake.t, s.kind === 'rocket' ? 10 : 4);
   if (s.kind === 'rocket') { addPart(s.x, s.y, '#5a5a5a', 14, 5); S.hitStop = Math.max(S.hitStop, 40); }
   s.boom = 14;
-  for (const e of enemies) if (!e.dead && !e.hidden && (e===direct||Math.hypot(e.wx-s.x,e.y-s.y)<s.aoe+e.w/2)) strike(s,e);
+  for (const e of enemies) if (!e.dead && !e.hidden && (e===direct||enemyAreaHit(e,s.x,s.y,s.aoe))) strike(s,e);
 }
 
 // Staff bolts can be released beyond a nearby enemy. Sweep from the body
@@ -285,13 +286,13 @@ export function updateWeaponShots(dt, enemies) {
     s.trail.push([s.x, s.y]); if (s.trail.length > (s.kind === 'orb' ? 8 : 5)) s.trail.shift();
     for (let k = 0; k < 2 && s.life > 0; k++) {          // two half-steps so fast bolts can't skip a thin foe
       if(s.staffBolt){const nx=s.x+s.vx/2,ny=s.y+s.vy/2;if(staffContact(s,enemies,s.x,s.y,nx,ny))break;s.x=nx;s.y=ny;s.vy+=s.grav/2;continue;}
-      s.x += s.vx / 2; s.y += s.vy / 2; s.vy += s.grav / 2;
+      const px=s.x,py=s.y;s.x+=s.vx/2;s.y+=s.vy/2;s.vy+=s.grav/2;
       if (inSolid(s.x, s.y) && !s.soul?.spectral && !s.spectral) {   /* wraith shots pass through walls */ if (s.aoe) orbBurst(s, enemies); else addPart(s.x, s.y, s.kind === 'bullet' ? '#ffe9a0' : '#bba890', s.kind === 'bullet' ? 3 : 4, 3); s.life = 0; break; }
       for (const e of enemies) {
         if (e.dead || e.hidden || s.hit.has(e)) continue;
-        if (Math.abs(e.wx - s.x) < e.w / 2 + s.r && Math.abs(e.y - s.y) < e.h / 2 + s.r) {
+        if (enemyContact(e,px,py,s.x,s.y,s.r,s.r)<=1) {
           s.hit.add(e);
-          if (s.aoe) { orbBurst(s, enemies); s.life = 0; break; }
+          if (s.aoe) { orbBurst(s, enemies,e); s.life = 0; break; }
           strike(s, e);
           if (--s.left <= 0) { s.life = 0; break; }
         }

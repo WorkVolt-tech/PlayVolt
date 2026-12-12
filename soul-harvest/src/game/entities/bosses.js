@@ -887,4 +887,6 @@ const devourer = {
 };
 
 export const BOSSES = { roadwarden, hollowstag, gravekeeper, toadking, artificer, rimetroll, mirrorknight, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
+for(const [id,type] of Object.entries(BOSSES))type.hurtId=id;
+turret.hurtId='turret';
 for (const b of Object.values(BOSSES)) for (const [k, a] of Object.entries(b.attacks)) a.name = k;
