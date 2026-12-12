@@ -2,11 +2,11 @@
 // ground collision and attack reach still use the original physical w/h.
 // Rectangles approximate the solid silhouette, not aura, weapons or particles.
 export const HURT_PROFILES={
- skeleton:[[0,0,20,36],[0,-22,16,18]],
+ skeleton:[[0,7,20,46],[0,-22,16,18]],
  bat:[[0,2,16,16]],
  ghost:[[0,-5,24,30]],
- blood_knight:[[0,0,26,40],[0,-16,26,12],[-12,-2,12,22]],
- necromancer:[[0,-2,24,36],[0,-25,20,18]],
+ blood_knight:[[0,3,26,50],[0,-16,26,12],[-12,-2,12,22]],
+ necromancer:[[0,3,24,48],[0,-25,20,18]],
  gargoyle:[[0,0,28,36],[0,-12,24,12]],
  warden:[[0,0,44,60],[0,-28,36,24]],
  roadwarden:[[0,0,34,54],[1,-25,18,18],[-12,-14,16,12],[12,-14,16,12]],
@@ -53,7 +53,8 @@ export function enemyHurtboxes(e){
  const b=localZones(e,key).concat(extra[id]||[]),scale=type.hurtScale||1,lean=type.hurtLean||0;
  const bob=type.flying?Math.sin(t*.11)*1.5:0,dy=e.rise>0?e.rise/450*e.h:0;
  return b.map(([x,y,w,h])=>{
-  const q=rotated(x*scale,y*scale,w*scale,h*scale,lean);
+  const floor=type.flying?0:e.h/(2*sz);
+  const q=rotated(x*scale,(y-floor)*scale,w*scale,h*scale,lean,0,floor);
   const cx=e.wx+q[0]*dir*sz,cy=e.y+bob+dy+q[1]*sz,hw=q[2]*sz/2,hh=q[3]*sz/2;
   return {x:cx,y:cy,w:hw*2,h:hh*2,left:cx-hw,right:cx+hw,top:cy-hh,bottom:cy+hh};
  });

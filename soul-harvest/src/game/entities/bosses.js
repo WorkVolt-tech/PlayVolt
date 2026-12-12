@@ -273,7 +273,7 @@ const gravekeeper = {
         if (e.animT % 3 === 0) addPart(e.wx + (Math.random() - .5) * 20, e.y + e.h / 2, '#5a4a2a', 1, p < .62 ? 1.5 : 3); },
       onEnd: e => { e.hidden = false; e.mound = 0; e.face(); shake.t = Math.max(shake.t, 8);
         addPart(e.wx, e.y + e.h / 2, '#5a4a2a', 22, 6); shockwave(e, 64, 20, '#8a7a5a');
-        if (e.phase2 && minions() < 2) for (const s of [-1, 1]) summon(ET.skeleton, e.wx + s * 70, e.y + e.h / 2 - 20).rise = 450; } },
+        if (e.phase2 && minions() < 2) for (const s of [-1, 1]) summon(ET.skeleton, e.wx + s * 70, e.y + e.h / 2 - ET.skeleton.h / 2).rise = 450; } },
   },
   ai(e) {
     const { dist } = e.toPlayer(); e.face(); const A = gravekeeper.attacks;
@@ -586,7 +586,7 @@ const colossus = {
     rain: { windup: 800, active: 100, recover: 900, dmg: 0, pose: 'roar',
       onStart: e => { shake.t = Math.max(shake.t, 10); const n = e.phase2 ? 8 : 5;
         for (let i = 0; i < n; i++) { const x = i === 0 ? player.x : player.x + (Math.random() - .5) * 520; groundHazard(x, 'bones', 30, { warn: 800 + i * 140, active: 140, dmg: 16, w: 36 }); }
-        if (e.phase2 && minions() < 2) for (const s of [-1, 1]) summon(ET.skeleton, e.wx + s * 90, e.y + e.h / 2 - 20).rise = 450; } },
+        if (e.phase2 && minions() < 2) for (const s of [-1, 1]) summon(ET.skeleton, e.wx + s * 90, e.y + e.h / 2 - ET.skeleton.h / 2).rise = 450; } },
   },
   ai(e) {
     const { dist } = e.toPlayer(); e.face(); const A = colossus.attacks;
