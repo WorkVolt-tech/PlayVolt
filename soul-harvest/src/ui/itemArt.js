@@ -120,7 +120,7 @@ const WEAPON = {
   crossbow(g, l) { diag(g); shaft(g, -34, 28, 3.4, '#6a4a2a'); g.strokeStyle = metal(g, 0, -26, 0, 26, l.blade); g.lineWidth = 3.4; g.beginPath(); g.moveTo(20, -26); g.quadraticCurveTo(30, 0, 20, 26); g.stroke(); g.strokeStyle = '#e8e0d0'; g.lineWidth = .8; g.beginPath(); g.moveTo(20, -26); g.lineTo(6, 0); g.lineTo(20, 26); g.stroke(); shaft(g, 6, 38, 1, '#c8a878'); gem(g, -10, 0, 2.6, l.el ? l.el[0] : l.rar[1]); },
   glock(g, l) { gun(g, l, 30, 7, 14, 0); }, revolver(g, l) { gun(g, l, 34, 6, 16, 1); }, machinegun(g, l) { gun(g, l, 64, 8, 14, 2); }, rifle(g, l) { gun(g, l, 66, 6, 14, 3); }, bazooka(g, l) { gun(g, l, 70, 11, 12, 4); },
   staff(g, l) { diag(g); shaft(g, -46, 30, 2.4, '#4a2e1a'); g.strokeStyle = l.guard; g.lineWidth = 2; g.beginPath(); g.arc(36, 0, 9, 0, Math.PI * 2); g.stroke(); gem(g, 36, 0, 6.5, l.el ? l.el[0] : l.rar[1] === '#c8c8c8' ? '#8ab8ff' : l.rar[1]); g.globalCompositeOperation = 'lighter'; gem(g, 36, 0, 3, '#ffffff'); },
-  wand(g, l) { diag(g); g.translate(-10, 0); shaft(g, -24, 30, 1.6, '#3a2416'); g.fillStyle = l.guard; g.fillRect(-26, -2.6, 8, 5.2); gem(g, 34, 0, 4.5, l.el ? l.el[0] : l.rar[1] === '#c8c8c8' ? '#ffb070' : l.rar[1]); },
+  wand(g, l) { diag(g); g.translate(-10, 0); shaft(g, -24, 30, 1.2, '#3a2416'); g.fillStyle = l.guard; g.fillRect(-26, -2.08, 8, 4.16); gem(g, 34, 0, 3.7, l.el ? l.el[0] : l.rar[1] === '#c8c8c8' ? '#ffb070' : l.rar[1]); },
 };
 function gun(g, l, len, h, grip, kind) {
   g.translate(50 - len / 2, 52); g.rotate(-.18);

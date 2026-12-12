@@ -357,9 +357,9 @@ export function drawRangedWeapon(c2, w, ang, hx, hy, pull, live) {
     drawGun(c2, w, c, s, px, py, hx, hy, live);
   } else {                                                // wand
     const len = 16, tx = hx + c * len, ty = hy + s * len, tint = wandAttunement().col;
-    c2.strokeStyle = w.blade; c2.lineWidth = 2.2; c2.beginPath(); c2.moveTo(hx - c * 3, hy - s * 3); c2.lineTo(tx, ty); c2.stroke();
-    c2.strokeStyle = w.guard; c2.lineWidth = 2.8; c2.beginPath(); c2.moveTo(hx + c * 1, hy + s * 1); c2.lineTo(hx + c * 3, hy + s * 3); c2.stroke();
-    const r = 2 + pull * 2 + (live ? 2 : 0), g = c2.createRadialGradient(tx, ty, 0, tx, ty, r * 2.5);
+    c2.strokeStyle = w.blade; c2.lineWidth = 1.65; c2.beginPath(); c2.moveTo(hx - c * 3, hy - s * 3); c2.lineTo(tx, ty); c2.stroke();
+    c2.strokeStyle = w.guard; c2.lineWidth = 2.2; c2.beginPath(); c2.moveTo(hx + c * 1, hy + s * 1); c2.lineTo(hx + c * 3, hy + s * 3); c2.stroke();
+    const r = 1.65 + pull * 1.7 + (live ? 1.7 : 0), g = c2.createRadialGradient(tx, ty, 0, tx, ty, r * 2.5);
     g.addColorStop(0, '#ffffff'); g.addColorStop(.35, tint); g.addColorStop(1, 'rgba(0,0,0,0)');
     c2.save(); c2.globalCompositeOperation = 'lighter'; c2.fillStyle = g; c2.beginPath(); c2.arc(tx, ty, r * 2.5, 0, Math.PI * 2); c2.fill(); c2.restore();
   }

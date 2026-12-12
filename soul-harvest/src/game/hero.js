@@ -422,7 +422,7 @@ function weaponExtras(ctx, w, ang, len, hx, hy, curve = null) {
     // or a sword-shaped guard near the hands.
     ctx.fillStyle = L.socketGem || L.gem;
     ctx.beginPath(); ctx.arc(hx + c * (len - 3), hy + s * (len - 3), .95, 0, Math.PI * 2); ctx.fill();
-  } else { ctx.fillStyle = L.socketGem || L.gem; ctx.beginPath(); ctx.arc(hx + c * 4, hy + s * 4, 1.3, 0, Math.PI * 2); ctx.fill(); }
+  } else { ctx.fillStyle = L.socketGem || L.gem; ctx.beginPath(); ctx.arc(hx + c * 4, hy + s * 4, w.type === 'wand' ? .9 : 1.3, 0, Math.PI * 2); ctx.fill(); }
   if (L.runes) {                                                                                  // glowing runes on the damaging part
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = L.runeCol;
     for (let i = 0; i < L.runes; i++) { const [x, y] = Z((i + .5) / L.runes); ctx.globalAlpha = .55 + .45 * Math.sin(t * .004 + i); ctx.fillRect(x - .9, y - .9, 1.8, 1.8); }
