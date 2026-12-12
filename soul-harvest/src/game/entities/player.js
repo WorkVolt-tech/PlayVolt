@@ -21,6 +21,17 @@ import { platforms, pushOutSolids, resolveGroundCollision, solidUnder } from '..
 
 // ── PLAYER ────────────────────────────────────────
 export const PLAYER_BASE_HP = 120;
+// Whip strikes need time for the cord to load and settle. Keep the crack
+// itself fast, while making both ground swings and the air spin readable.
+function whipTiming(def) {
+  const air=def.whipStyle==='helicopter';
+  const wind=Math.round(def.a0*1.25);
+  const active=Math.round((def.a1-def.a0)*(air?1.25:1.12));
+  const recovery=Math.round(Math.max(0,def.dur-def.a1)*1.25);
+  const a0=wind,a1=wind+active;
+  return {...def,a0,a1,dur:a1+Math.max(air?100:85,recovery)};
+}
+const chainAt=d=>d.a1+(d.whipStyle==='underhand'||d.whipStyle==='overhand'?85:25);
 // XP to go from level L to L+1: grows gently so levels keep pace with the regions (rather than 1.4x per level)
 export const xpFor = L => Math.round(30 + 12 * L + .7 * L * L);
 export const player = {
@@ -126,7 +137,7 @@ export const player = {
     const left = ok && held.left, right = ok && held.right, down = ok && held.down, jumpHeld = ok && held.jump;
     if (taps.jump) this.jumpBuf = 130;
     // a press during a swing is held until the next hit can chain, so slow weapons don't drop the combo
-    if (taps.attack) { const a = this.atk; if (a && this.buffer > 0) this.queued = 1; this.buffer = a && !this.plunging ? Math.max(240, a.def.a1 + 25 - a.t + 160) : 240; }
+    if (taps.attack) { const a = this.atk; if (a && this.buffer > 0) this.queued = 1; this.buffer = a && !this.plunging ? Math.max(240, chainAt(a.def) - a.t + 160) : 240; }
     const dashTap = taps.dash, downTap = taps.down, upTap = taps.up;
     clearTaps();
 
@@ -288,7 +299,7 @@ export const player = {
                           dmg: d.dmg, kb: d.kb, stop: d.stop, shake: d.shake, heavy: d.heavy, pogo: d.pogo, pull: d.pull, stun: d.stun, launch: d.launch, exec: d.exec, hit: a.hit };
         } else this.atkBox = null;
         if (a.t >= d.dur) { this.atk = null; this.atkBox = null; }
-        else if (this.buffer > 0 && a.t >= d.a1 + 25 && !d.fires) this.startAttack(down);
+        else if (this.buffer > 0 && a.t >= chainAt(d) && !d.fires) this.startAttack(down);
       }
       if (!this.atk && ok && held.attack && autoFire()) this.buffer = 1;          // machine gun: hold to keep firing
       if (this.buffer > 0 && !this.atk) this.startAttack(down);
@@ -400,9 +411,10 @@ export const player = {
       const a0=Math.max(def.a0,95),a1=Math.max(def.a1,a0+240);
       def={...def,whipStyle:'helicopter',a0,a1,dur:Math.max(def.dur,a1+100)};
     }
+    if(S.ATK.type==='whip' && !def.shot && def.id!=='plunge') def=whipTiming(def);
     this.comboT = def.dur + 380;
     this.atk = { def, t: 0, hit: new Set(), lunged: false, prev: {} };
-    if (this.queued) { this.queued = 0; this.buffer = def.a1 + 25 + 160; }   // one extra fast press carries to the next hit
+    if (this.queued) { this.queued = 0; this.buffer = chainAt(def) + 160; }   // one extra fast press carries to the next hit
   },
 
   // elemental enemies leave something behind when they hit you
