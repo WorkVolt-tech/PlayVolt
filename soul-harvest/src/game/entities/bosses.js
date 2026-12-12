@@ -754,7 +754,8 @@ const frostwraith = {
     blink: { windup: 450, active: 350, recover: 700, dmg: 0, pose: 'blink',
       onStart: e => { addPart(e.wx, e.y, '#cfefff', 18, 4); e.hidden = true; },
       move: (e, p) => { if (p > .5 && e.hidden) { e.hidden = false; e.wx = player.x + (Math.random() < .5 ? -1 : 1) * 70; e.y = player.y - 20; e.face(); addPart(e.wx, e.y, '#cfefff', 18, 4);
-        hazard({ x: e.wx, top: e.y - 60, w: 200, h: 120, style: 'nova', warn: 520, active: 200, dmg: 20 }); } } },
+        hazard({ x: e.wx, top: e.y - 60, w: 200, h: 120, style: 'nova', warn: 520, active: 200, dmg: 20 }); } },
+      onEnd: e => { e.hidden=false; e.hiddenT=0; } },
   },
   ai(e) {
     const { dist } = e.toPlayer(); e.face(); const A = frostwraith.attacks;

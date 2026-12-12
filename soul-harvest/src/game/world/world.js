@@ -172,7 +172,7 @@ export function loadMap(id, at) {
   // enemies
   world.spawners = (m.spawns || []).map(sp => ({ sp, e: null, t: 0 }));
   for (const s of world.spawners) spawnFrom(s);
-  world.bossDone = null;
+  world.bossDone = null; world.bossMissingT=0;
   if (m.boss) spawnBoss(m.boss);
   // place the knight at the portal / waystone he arrives by
   const spot = world.portals.find(p => p.id === at) || (world.waystone && world.waystone.id === at ? world.waystone : null) || world.portals[0] || { x: 200, y: m.floor };
@@ -232,6 +232,30 @@ function recordBossDefeat(e){
   if(b.defense)learnDefense(b.defense);
   if(b.unseal)notif('✦ '+b.unseal);
   if(e.uniqueDrop&&!ability)soulOrbs.push({wx:e.wx+14,y:e.y-24,vy:-4,life:99999,pulse:0,gear:e.uniqueDrop});
+}
+// Never silently leave an unfinished story boss room empty. Recover the
+// existing fight (HP unchanged), or respawn only if the encounter is absent.
+export function repairBossEncounter(dt){
+  const b=world.map?.boss,p=world.prog;
+  if(!b||!p||p.flags[b.flag]){world.bossMissingT=0;return;}
+  const current=game.enemies.filter(e=>e.bossDef?.flag===b.flag&&!e.minion);
+  const defeated=current.find(e=>e.dead&&e.hp===0&&!e.fell);
+  if(defeated){recordBossDefeat(defeated);world.bossMissingT=0;return;}
+  const living=current.find(e=>!e.dead);
+  if(living){
+    world.bossMissingT=0;
+    const invalid=!Number.isFinite(living.wx)||!Number.isFinite(living.y)||!Number.isFinite(living.vx)||!Number.isFinite(living.vy);
+    const stranded=living.y>world.map.h+80||living.y< -100;
+    if(invalid||stranded){
+      Object.assign(living,{wx:b.x,y:b.y-living.h/2-2,vx:0,vy:0,hidden:false,state:'chase',stateT:0,atk:null,cool:650,broken:0});
+      notif('☩ Boss encounter restored');
+    }
+    return;
+  }
+  world.bossMissingT=(world.bossMissingT||0)+dt;
+  if(world.bossMissingT>=1000){
+    world.bossMissingT=0;spawnBoss(b);notif('☩ Unfinished boss encounter restored');
+  }
 }
 // enemy deaths: regular rewards and counters
 function onEnemyDeath(e) {
@@ -327,7 +351,7 @@ export function updateWorld(dt) {
     const seen = Math.abs(s.sp.x - (cam.x + VW / 2)) < VW / 2 + 40 && Math.abs(s.sp.y - (cam.y + VH / 2)) < VH / 2 + 40;
     if (s.t >= need && (!seen || s.t >= need * 2)) { spawnFrom(s); addPart(s.sp.x, s.sp.y - 20, '#6a3a8a', 10, 3); }
   }
-  for(const e of game.enemies)if(e.bossDef&&e.dead&&e.hp===0&&!e.bossRecorded)recordBossDefeat(e);
+  repairBossEncounter(dt);
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;

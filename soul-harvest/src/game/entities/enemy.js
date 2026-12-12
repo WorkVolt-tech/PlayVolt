@@ -118,6 +118,13 @@ export class Enemy {
   update(dt) {
     this.blade = null;
     if (this.dead) { this.deathT--; return; }
+    // A canceled teleport/submerge must not leave a boss untargetable.
+    if(this.isBoss&&this.hidden){
+      this.hiddenT=(this.hiddenT||0)+dt;
+      if(!this.atk||this.state==='chase'||this.broken>0||this.hiddenT>Math.max(3000,(this.atk?.active||0)+1000)){
+        this.hidden=false;this.hiddenT=0;this.mound=0;
+      }
+    }else this.hiddenT=0;
     this.animT++;
     if (this.hitFlash > 0) this.hitFlash -= dt;
     if (this.ring && (this.ring.life -= dt) <= 0) this.ring = null;

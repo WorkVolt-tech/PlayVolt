@@ -174,6 +174,8 @@ export const game = {
       if (o.life > 0 && rectsOverlap(pb.x, pb.y, pb.w, pb.h, o.wx, o.y, o.r * 1.6, o.r * 1.6)) { o.life = 0; addPart(o.wx, o.y, o.col, 8, 3); const h0 = player.hp; player.takeDmg(o.dmg, o.wx - o.vx * 4); if (player.hp < h0 && o.elem) player.afflict(o.elem); }
     }
     for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].life <= 0) enemyShots.splice(i, 1);
+    // Last chance to register a true kill before removing its corpse.
+    for(const e of this.enemies)if(e.bossDef&&e.dead&&e.hp===0&&!e.fell&&!e.bossRecorded)this.onBossDefeat?.(e);
     this.enemies = this.enemies.filter(e => !e.dead || e.deathT > 0);
 
     // melee hits — hit-stop, knockback, sparks
