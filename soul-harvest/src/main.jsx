@@ -13,6 +13,7 @@ import QuestTracker from './ui/QuestTracker.jsx';
 import WorldPanel from './ui/WorldPanel.jsx';
 import VersionAlert from './ui/VersionAlert.jsx';
 import './style.css';
+import FriendsPanel from './FriendsPanel.jsx';
 import {db,openCharacter} from './cloudCharacter.js';
 import PartyLobby from './PartyLobby.jsx';
 import {startPartySync} from './game/partySync.js';
@@ -118,6 +119,7 @@ function App({online=false,initialLook=null,onMenu}) {
 }
 
 function AccountGate(){
+ const [friendsOpen,setFriendsOpen]=useState(false),[friendCount,setFriendCount]=useState(0);
  const [partyOpen,setPartyOpen]=useState(false),[partyTab,setPartyTab]=useState('browse'),[coop,setCoop]=useState(false);
  const [initialLook,setInitialLook]=useState(null),[nextMode,setNextMode]=useState('guest');
  const begin=target=>{const existing=characterLook();setNextMode(target);if(existing&&['male','female'].includes(existing.body)){lockAppearance(existing);setInitialLook(existing);setMode('menu');}else setMode('create');};
@@ -125,6 +127,7 @@ function AccountGate(){
  const [mode,setMode]=useState(LAB?'guest':'loading'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState(''),[session,setSession]=useState(null),[cloud,setCloud]=useState(null),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
  useEffect(()=>{if(LAB)return;db.auth.getSession().then(({data,error})=>{if(error)setMessage(error.message);setSession(data?.session||null);setMode('choose');}).catch(e=>{setMessage(e.message);setMode('choose');});},[]);
  useEffect(()=>{if(!cloud)return;const t=setInterval(()=>setStatus(cloud.status()),1000);return()=>clearInterval(t);},[cloud]);
+ useEffect(()=>{if(!cloud)return;let active=true;const refresh=async()=>{try{await db.rpc('heartbeat',{p_activity:mode==='game'?'game':'online'});const {data,error}=await db.rpc('my_friends');if(active&&!error)setFriendCount((data||[]).filter(f=>f.kind==='incoming').length);}catch{}};refresh();const t=setInterval(refresh,30000);return()=>{active=false;clearInterval(t);};},[cloud,mode]);
  const enter=async(user)=>{setBusy(true);setMessage('');try{const c=await openCharacter(user,{importGuest:guest=>window.confirm('A local guest character (Level '+(guest.level||1)+') was found. This account has no saved character. Transfer your guest progress to this account?')});setCloud(c);begin('online');}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
  const login=async e=>{e.preventDefault();setBusy(true);try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;setSession(data.session);await enter(data.user);}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
  if(mode==='create')return <CharacterCreator onConfirm={look=>{if(!lockAppearance(look))return;setInitialLook(look);setMode('menu');}}/>;
@@ -140,9 +143,10 @@ function AccountGate(){
  <h2>Main menu</h2><p className="sh-auth-copy">{loadSave()?'Level '+(loadSave().level||1)+' · Your adventure awaits':'Your journey begins here'}</p>
  <button className="sh-auth-primary" disabled={busy} onClick={solo}>{loadSave()?'Continue solo story':'Begin solo story'}</button>
  {cloud?<><button className="sh-auth-guest" disabled={busy} onClick={()=>showParty('browse')}>Play online · Browse rooms</button><div className="sh-menu-pair"><button className="sh-auth-guest" onClick={()=>showParty('create')}>Create room</button><button className="sh-auth-guest" onClick={()=>showParty('join')}>Join by code</button></div><p className="sh-auth-note">Online movement preview · Shared combat is still in development.</p></>:<p className="sh-auth-note">Sign in to access online rooms and cloud saves.</p>}
+ {cloud&&<button className="sh-auth-guest" onClick={()=>setFriendsOpen(true)}>Friends{friendCount>0?' ('+friendCount+' new)':''}</button>}
  <InstallGame/><button className="sh-auth-switch" disabled={busy} onClick={signOut}>{cloud?'Sign out':'Return to login'}</button>
  {message&&<p className="sh-auth-error" role="alert">{message}</p>}
- </section>{partyOpen&&cloud&&<PartyLobby user={session?.user} initialTab={partyTab} onClose={()=>setPartyOpen(false)} onPlay={()=>{setCoop(true);setPartyOpen(false);setMode('game');}}/>}</main>;
+ </section>{friendsOpen&&cloud&&<FriendsPanel onClose={()=>setFriendsOpen(false)} onCount={setFriendCount}/>}{partyOpen&&cloud&&<PartyLobby user={session?.user} initialTab={partyTab} onClose={()=>setPartyOpen(false)} onPlay={()=>{setCoop(true);setPartyOpen(false);setMode('game');}}/>}</main>;
 
  return <main className="sh-auth">
   <div className="sh-auth-scene" aria-hidden="true"><div className="sh-auth-moon"/><div className="sh-auth-keep"><i/><i/><i/><i/><i/></div><div className="sh-auth-mist"/></div>
