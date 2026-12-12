@@ -674,6 +674,14 @@ for(const hunt of LEGENDARY_HUNTS){
  const m=MAPS[hunt.region+'_expedition'];
  m.legendary={...hunt,x:6550,y:m.floor-(hunt.t==='devourer'?120:0),mini:true,appearance:hunt.region};
 }
+// Repeatable optional cursed arenas; weekly first-clear rewards are separate from story flags.
+export const CURSED_DUNGEONS=[{"id":"blood","name":"The Blood Prison","region":"keep","source":"keep_reliquary","lvl":9,"boss":"physical","reward":"crimson_blade","curses":["heal"]},{"id":"hollow","name":"The Hollow Crypt","region":"crypt","source":"crypt_reliquary","lvl":13,"boss":"summon","reward":"moonsilver_scythe","curses":["mana"]},{"id":"citadel","name":"The Shattered Citadel","region":"clock","source":"clock_reliquary","lvl":17,"boss":"ranged","reward":"mirror_blade","curses":["elite"]},{"id":"night","name":"The Endless Night","region":"frost","source":"frost_reliquary","lvl":20,"boss":"speed","reward":"abyss_blade","curses":["damage"]},{"id":"abyss","name":"The Forgotten Abyss","region":"abyss","source":"abyss_reliquary","lvl":23,"boss":"magic","reward":"abyss_null_daggers","curses":["heal","mana","elite","damage"]}];
+for(const d of CURSED_DUNGEONS){
+ const src=MAPS[d.source],id='curse_'+d.id,w=2300;
+ src.portals.push({id:'curse',x:2650,y:580,to:id,at:'west',label:d.name});
+ MAPS[id]={name:d.name,region:d.region,theme:src.theme,w,h:620,floor:580,lvl:d.lvl,foe:1,mode:'curse',curse:d,ground:[[0,580,w,40]],
+ plats:[[400,500,140],[950,480,160],[1600,500,140]],portals:[{id:'west',x:40,y:580,to:d.source,at:'curse',label:'Abandon / leave dungeon'}],spawns:[]};
+}
 // Adventures: each boss region has a trial. Hunt its monsters, find its relics and reach its level to unseal the way to the boss.
 export const TRIALS = {
   road:      { name: 'Clear the Forgotten Road', kills: 12, relic: 'Pilgrim Token', relics: 2, level: 3, boss: 'road_warden', unlocks: 'the Watchtower roof', gold: 100 },

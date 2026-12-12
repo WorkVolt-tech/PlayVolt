@@ -75,7 +75,7 @@ export const game = {
   dropLoot(e) {
     const at = (dx, item) => soulOrbs.push({ wx: e.wx + dx, y: e.y - 18, vy: -2.5 - Math.random() * 1.5, life: 600, pulse: 0, ...item });
     if (e.isBoss) {
-      if(e.bossDef?.legendary)return;
+      if(e.bossDef?.legendary||e.bossDef?.cursed)return;
       const ids = (e.bossDef && BOSS_SOULS[e.bossDef.t]) || ['blood', 'drain'];          // a boss leaves the souls of what it is
       ids.forEach((id, i) => { at(-8 + i * 24, { soul: SOUL[id] }); at(4 + i * 24, { soul: SOUL[id] }); });
       at(-20, { potion: 'hp' }); at(-36, { potion: 'hp' }); at(38, { potion: 'mp' }); at(52, { potion: 'mp' });
@@ -109,8 +109,8 @@ export const game = {
   collectPotion(kind) {
     if (player.potions[kind] < POTION_MAX) { player.potions[kind]++; notif(kind === 'hp' ? '🧪 Health potion' : '🧪 Mana potion'); updatePotions(); return true; }
     // bag full: drink it on the spot if it helps, otherwise leave it on the floor
-    if (kind === 'hp' && player.hp < player.maxHp) { const a = Math.min(player.maxHp - player.hp, Math.round(player.maxHp * .4)); player.hp += a; floatTxt(player.x, player.y - 44, '+' + a + ' HP', '#55ff88'); updateHP(); return true; }
-    if (kind === 'mp' && player.mp < player.maxMp) { const a = Math.min(player.maxMp - player.mp, Math.round(player.maxMp * .5)); player.mp += a; floatTxt(player.x, player.y - 44, '+' + a + ' MP', '#66aaff'); updateMP(); return true; }
+    if (kind === 'hp' && player.hp < player.maxHp) { const a = Math.min(player.maxHp - player.hp, Math.round(player.maxHp * .4*(S.curses?.includes('heal')?.4:1))); player.hp += a; floatTxt(player.x, player.y - 44, '+' + a + ' HP', '#55ff88'); updateHP(); return true; }
+    if (kind === 'mp' && player.mp < player.maxMp) { const a = Math.min(player.maxMp - player.mp, Math.round(player.maxMp * .5*(S.curses?.includes('mana')?.4:1))); player.mp += a; floatTxt(player.x, player.y - 44, '+' + a + ' MP', '#66aaff'); updateMP(); return true; }
     return false;
   },
 

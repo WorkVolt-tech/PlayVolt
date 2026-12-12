@@ -96,8 +96,8 @@ export const player = {
     if (kind === 'mp' && this.mp >= this.maxMp) { notif('Mana already full'); return; }
     this.potions[kind]--; this.potionCD = 400;
     if(kind==='hp'){this.potionSerial=(this.potionSerial||0)+1;this.lastHealthPotion=this.clock;}
-    if (kind === 'hp') { const a = Math.min(this.maxHp - this.hp, Math.max(40, Math.round(this.maxHp * .4))); this.hp += a; floatTxt(this.x, this.y - 44, '+' + a + ' HP', '#55ff88'); addPart(this.x, this.y, '#ff5566', 14, 3); }
-    else { const a = Math.min(this.maxMp - this.mp, Math.max(30, Math.round(this.maxMp * .5))); this.mp += a; floatTxt(this.x, this.y - 44, '+' + a + ' MP', '#66aaff'); addPart(this.x, this.y, '#5588ff', 14, 3); }
+    if (kind === 'hp') { const a = Math.min(this.maxHp - this.hp, Math.max(1,Math.round(Math.max(40, Math.round(this.maxHp * .4))*(S.curses?.includes('heal')?.4:1)))); this.hp += a; floatTxt(this.x, this.y - 44, '+' + a + ' HP', '#55ff88'); addPart(this.x, this.y, '#ff5566', 14, 3); }
+    else { const a = Math.min(this.maxMp - this.mp, Math.max(1,Math.round(Math.max(30, Math.round(this.maxMp * .5))*(S.curses?.includes('mana')?.4:1)))); this.mp += a; floatTxt(this.x, this.y - 44, '+' + a + ' MP', '#66aaff'); addPart(this.x, this.y, '#5588ff', 14, 3); }
     updateHP(); updateMP(); updatePotions();
   },
 

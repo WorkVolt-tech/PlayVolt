@@ -140,11 +140,13 @@ export function updateGold() { const el = document.getElementById('gold-display'
 function addGold(n) { world.prog.gold = Math.max(0, world.prog.gold + n); updateGold(); }
 
 // ── loading a map ─────────────────────────────────
-function refreshEncounterDamage(){const m=world.map;if(!m)return;S.foeDmg=S.mode==='lair'?1.1+Math.min(1.2,player.level*.035):S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage;}
+function refreshEncounterDamage(){const m=world.map;if(!m)return;S.foeDmg=S.mode==='curse'?(S.curses.includes('damage')?1.5:1.15)*encounterBalance(m.lvl,player.level,1).damage:S.mode==='lair'?1.1+Math.min(1.2,player.level*.035):S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage;}
 export function loadMap(id, at) {
   const m = MAPS[id]; if (!m) return;
   if(m.dailyBoss && m.dailyBoss!==dailyLairBoss().id){loadMap('boss_lair',m.dailyBoss);return;}
   world.mapId = id; world.map = m;
+  world.curse=m.curse?{def:m.curse,wave:0,wait:1800,boss:null,done:false,week:Math.floor((Date.now()+3*86400000)/604800000),extra:['heal','mana','elite','damage'][Math.floor(Date.now()/86400000)%4]}:null;
+  S.curses=world.curse?[...new Set([...m.curse.curses,world.curse.extra])]:[];
   world.lair = m.mode==='lair' ? {daily:dailyLairBoss(),wave:0,wait:1600,boss:null,done:false} : null;
   game.enemies = []; game.spawnQ = []; game.wave = 0; game.waveT = 1800; game.timers = [];
   particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0; wshots.length = 0; enemyShots.length = 0; fxs.length = 0; hazards.length = 0; S.clash = null;
@@ -275,6 +277,7 @@ function recordBossDefeat(e){
   const b=e.bossDef,p=world.prog;
   if(!p||!b?.flag||e.minion||!e.dead||e.hp!==0||e.fell||e.bossRecorded)return;
   if(b.lair){completeLair(e);return;}
+  if(b.cursed){completeCurse(e);return;}
   if(b.legendary){completeLegendary(e);return;}
   const firstKill=!p.flags[b.flag],ability=b.drop?.[0]==='ability'?b.drop[1]:null;
   const newAbility=ability&&!p.abilities.has(ability);
@@ -317,7 +320,7 @@ export function repairBossEncounter(dt){
 // enemy deaths: regular rewards and counters
 function onEnemyDeath(e) {
   if (!world.prog || e.minion) return;
-  if(world.lair&&e.bossDef?.lair)return;
+  if((world.lair&&e.bossDef?.lair)||e.bossDef?.cursed)return;
   for (const [qid, q] of Object.entries(QUESTS)) if (q.kind === 'hunt' && world.prog.quests[qid] === 'active' && (e.type === ET[q.type] || e.type.base === q.type || e.type.hurtId === q.type)) {
     const n = world.prog.qkills[qid] = Math.min(q.count, (world.prog.qkills[qid] || 0) + 1);
     notif(n >= q.count ? `✦ ${q.name}: done — return to ${q.who}` : `${q.name}: ${n}/${q.count}`);
@@ -444,6 +447,45 @@ function updateLair(dt){
   notif('☩ '+l.daily.name+' approaches ☩');
 }
 
+
+const curseLabels={heal:'Health potions −60%',mana:'Mana potions −60%',elite:'Elite strength +25%',damage:'Enemy damage +30%'};
+function curseKey(c){return 'curse_'+c.def.id+'_'+c.week;}
+function claimCurse(c){
+ const p=world.prog,k=curseKey(c)+'_reward';
+ if(!p.flags[curseKey(c)]||p.flags[k]||p.inv.length>=INV_CAP)return;
+ const reward=rollItem('weapon',c.def.reward,c.def.lvl,{rarity:c.def.id==='abyss'?'legendary':'epic'});
+ p.flags[k]=true;if(!addItem(reward))delete p.flags[k];save();
+}
+function completeCurse(e){
+ const c=world.curse,p=world.prog;if(!c||c.boss!==e)return;
+ e.bossRecorded=true;c.done=true;for(const m of game.enemies)if(m.minion){m.dead=true;m.deathT=0;}
+ hazards.length=0;enemyShots.length=0;game.timers.length=0;
+ if(!p.flags[curseKey(c)]){p.flags[curseKey(c)]=true;addGold(400+c.def.lvl*35);save();}
+ claimCurse(c);notif('Curse broken — '+c.def.name);document.getElementById('wave-display').textContent='CURSE BROKEN';
+}
+function updateCurse(dt){
+ const c=world.curse;if(!c)return;
+ if(!c.announced){c.announced=true;notif('Active curses: '+S.curses.map(x=>curseLabels[x]).join(' · '));}
+ if(c.done){claimCurse(c);return;}
+ if(c.boss){if(c.boss.dead&&!c.boss.bossRecorded){if(c.boss.hp===0&&!c.boss.fell)completeCurse(c.boss);else{c.boss=null;c.wait=1500;}}return;}
+ if(game.enemies.some(e=>!e.dead))return;
+ if((c.wait-=dt)>0)return;
+ if(c.wave<4){
+   const n=3+ ++c.wave,types=['skeleton','blood_knight','necromancer','ghost','gargoyle','bat'];
+   for(let i=0;i<n;i++){
+     const t=ET[types[Math.floor(Math.random()*types.length)]],elite=i>=n- Math.ceil(c.wave/2);
+     const x=Math.max(90,Math.min(world.map.w-90,player.x+(i%2?1:-1)*(230+Math.floor(i/2)*100)));
+     const e=new Enemy(elite?challengeType(t,null,true):t,x,world.map.floor-t.h*(elite?1.2:1)/2-(t.flying?85:2),{elite,lvl:c.def.lvl});
+     if(elite&&S.curses.includes('elite')){e.hp=e.maxHp=Math.round(e.maxHp*1.25);e.dmgMul*=1.25;}
+     e.alertT=30;game.enemies.push(e);
+   }
+   c.wait=2400;document.getElementById('wave-display').textContent='CURSED · WAVE '+c.wave+'/4';return;
+ }
+ const t=createLairBoss(c.def.boss),x=player.x<1150?1600:650;
+ const e=new Enemy(t,x,world.map.floor-t.h/2-2,{lvl:c.def.lvl,hp:400+c.def.lvl*90,name:'CURSED GUARDIAN',boss:{t:c.def.boss,flag:curseKey(c),cursed:true}});
+ e.alertT=30;c.boss=e;game.enemies.push(e);document.getElementById('boss-name').textContent='☩ CURSED GUARDIAN ☩';document.getElementById('boss-hp-fill').style.width='100%';document.getElementById('wave-display').textContent='CURSED · GUARDIAN';
+}
+
 // ── per-step world logic ──────────────────────────
 export function updateWorld(dt) {
   if (!world.prog) return;
@@ -462,6 +504,7 @@ export function updateWorld(dt) {
   repairBossEncounter(dt);
   if(world.map.legendary)updateLegendary(dt);
   if(world.lair) updateLair(dt);
+  if(world.curse) updateCurse(dt);
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;
@@ -701,12 +744,13 @@ function stepDeath(dt) {
   world.deadT += dt;
   if (world.deadT < 2200) return;
   world.deadT = 0;
-  const lair = S.mode==='lair'; const survival = S.mode === 'survival';
+  const cursed=S.mode==='curse',curseSource=world.curse?.def.source;const lair = S.mode==='lair'; const survival = S.mode === 'survival';
   let lost = 0;
-  if (!survival && !lair) { lost = Math.floor(world.prog.gold * .1); addGold(-lost); }
+  if (!survival && !lair && !cursed) { lost = Math.floor(world.prog.gold * .1); addGold(-lost); }
   respawn();
   notif(survival ? 'The Trial ends at wave ' + game.wave : 'You wake at the waystone' + (lost ? ' — dropped ' + lost + ' g' : ''));
   if (survival) loadMap('haven', 'trial');
+  if(cursed&&curseSource){loadMap(curseSource,'curse');notif('Curse trial failed — try again.');}
   if(lair){loadMap('boss_lair','west');notif('Lair attempt ended — return to today’s chamber.');}
 }
 export function respawn() {
@@ -1087,7 +1131,7 @@ export function drawWorldBack() {
     const sx = worldToScreen(p.x); if (sx < -40 || sx > VW + 40) continue;
     ctx.save();
     const sealed = (p.dailyBoss && p.dailyBoss!==dailyLairBoss().id) || (p.need && !world.prog.flags[p.need]);
-    glow(sx, p.y - 26, sealed ? (p.need.startsWith('sc_') ? '#8a8a9a' : '#ff4466') : '#66ddff', 26, .45 + Math.sin(now * .004) * .1);
+    glow(sx, p.y - 26, sealed ? (p.need?.startsWith('sc_') ? '#8a8a9a' : '#ff4466') : '#66ddff', 26, .45 + Math.sin(now * .004) * .1);
     ctx.strokeStyle = '#3a6a8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx - 15, p.y); ctx.lineTo(sx - 15, p.y - 34); ctx.arc(sx, p.y - 34, 15, Math.PI, 0); ctx.lineTo(sx + 15, p.y); ctx.stroke();
     ctx.fillStyle = 'rgba(120,220,255,.22)'; ctx.beginPath(); ctx.moveTo(sx - 13, p.y); ctx.lineTo(sx - 13, p.y - 34); ctx.arc(sx, p.y - 34, 13, Math.PI, 0); ctx.lineTo(sx + 13, p.y); ctx.fill();
     for (let k = 0; k < 4; k++) { const a = now * .003 + k * 1.57; ctx.fillStyle = '#bff4ff'; ctx.fillRect(sx + Math.cos(a) * 8 - 1, p.y - 24 + Math.sin(a) * 12, 2, 2); }
