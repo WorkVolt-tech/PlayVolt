@@ -4,7 +4,9 @@ import { startPhaser } from './game/phaserHost.js';
 import { LAB } from './game/world/lab.js';
 import { loadLoadout, saveLoadout } from './game/gear.js';
 import { loadBinds, saveBinds, primaryLabel } from './game/controls.js';
-import Armory from './ui/Armory.jsx';
+import Armory,{LookTab} from './ui/Armory.jsx';
+import {characterLook,lockAppearance,loadSave} from './game/world/save.js';
+import {DEFAULT_LOADOUT} from './game/gear.js';
 import Controller from './ui/Controller.jsx';
 import SkillPicker from './ui/SkillPicker.jsx';
 import QuestTracker from './ui/QuestTracker.jsx';
@@ -74,9 +76,9 @@ function ControlsLine({ binds }) {
   );
 }
 
-function App({online=false}) {
+function App({online=false,initialLook=null}) {
   const [partyStatus,setPartyStatus]=useState('Solo');
-  const [loadout, setLoadout] = useState(loadLoadout);
+  const [loadout, setLoadout] = useState(()=>({ ...loadLoadout(), ...(initialLook?{look:initialLook}: {}) }));
   const [binds, setBindsState] = useState(loadBinds);
   const [armory, setArmory] = useState(false);
   const [picker, setPicker] = useState(null);       // skill slot being swapped
@@ -90,7 +92,7 @@ function App({online=false}) {
     return () => {stop();host.current.destroy();};
   }, []);
   useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || panel !== null); }, [armory, panel]);   // the skill strip does not pause
-  const change = l => { setLoadout(l); saveLoadout(l); if (host.current) host.current.applyLoadout(l); };
+  const change = l => { const next={...l,look:{...l.look,body:loadout.look.body}};if(!LAB)lockAppearance(next.look);setLoadout(next); saveLoadout(next); if (host.current) {host.current.applyLoadout(next);host.current.world()?.save();} };
   const changeBinds = b => { setBindsState(b); saveBinds(b); if (host.current) host.current.setBinds(b); };
   const openArmory=React.useCallback(()=>setArmory(a=>a?false:LAB?'lab':true),[]);
   const openMap = React.useCallback(() => setPanel(p => (p && p.kind === 'map' ? null : { kind: 'map' })), []);
@@ -115,14 +117,17 @@ function App({online=false}) {
 
 function AccountGate(){
  const [partyOpen,setPartyOpen]=useState(false);
+ const [initialLook,setInitialLook]=useState(null),[nextMode,setNextMode]=useState('guest');
+ const begin=target=>{const existing=characterLook();setNextMode(target);if(existing&&['male','female'].includes(existing.body)){lockAppearance(existing);setInitialLook(existing);setMode(target);}else setMode('create');};
  const [showPassword,setShowPassword]=useState(false);
  const [mode,setMode]=useState(LAB?'guest':'loading'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState(''),[session,setSession]=useState(null),[cloud,setCloud]=useState(null),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
  useEffect(()=>{if(LAB)return;db.auth.getSession().then(({data,error})=>{if(error)setMessage(error.message);setSession(data?.session||null);setMode('choose');}).catch(e=>{setMessage(e.message);setMode('choose');});},[]);
  useEffect(()=>{if(!cloud)return;const t=setInterval(()=>setStatus(cloud.status()),1000);return()=>clearInterval(t);},[cloud]);
- const enter=async(user)=>{setBusy(true);setMessage('');try{const c=await openCharacter(user,{importGuest:window.confirm('If this account has no cloud character, import the guest character from this device?')});setCloud(c);setMode('online');}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
+ const enter=async(user)=>{setBusy(true);setMessage('');try{const c=await openCharacter(user,{importGuest:window.confirm('If this account has no cloud character, import the guest character from this device?')});setCloud(c);begin('online');}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
  const login=async e=>{e.preventDefault();setBusy(true);try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;setSession(data.session);await enter(data.user);}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
+ if(mode==='create')return <CharacterCreator onConfirm={look=>{if(!lockAppearance(look))return;setInitialLook(look);setMode(nextMode);}}/>;
  if(mode==='loading')return <main className="sh-auth"><section className="sh-auth-card" role="status"><p className="sh-auth-kicker">SOUL HARVEST</p><h2>Opening the gates…</h2><p className="sh-auth-copy">Checking your PlayVolt account.</p></section></main>;
- if(mode==='guest'||mode==='online')return <><div style={{display:'flex',justifyContent:'center',gap:12,alignItems:'center',padding:4}}>{cloud?<><span>{cloud.nickname} · {status||cloud.status()}</span><button onClick={()=>setPartyOpen(true)}>Multiplayer</button><button onClick={async()=>{if(!await cloud.flush()){setMessage('Cloud save incomplete. Stay signed in and retry.');return;}const leave=await db.rpc('soul_harvest_party',{action:'leave'});if(leave.error){setMessage('Could not leave party: '+leave.error.message);return;}cloud.close();await db.auth.signOut();location.reload();}}>Sign out</button></>:!LAB&&<button onClick={()=>location.reload()}>PlayVolt account</button>}{message&&<span role="alert">{message}</span>}</div><App online={!!cloud}/>{cloud&&partyOpen&&<PartyLobby user={session?.user} onClose={()=>setPartyOpen(false)}/>}</>
+ if(mode==='guest'||mode==='online')return <><div style={{display:'flex',justifyContent:'center',gap:12,alignItems:'center',padding:4}}>{cloud?<><span>{cloud.nickname} · {status||cloud.status()}</span><button onClick={()=>setPartyOpen(true)}>Multiplayer</button><button onClick={async()=>{if(!await cloud.flush()){setMessage('Cloud save incomplete. Stay signed in and retry.');return;}const leave=await db.rpc('soul_harvest_party',{action:'leave'});if(leave.error){setMessage('Could not leave party: '+leave.error.message);return;}cloud.close();await db.auth.signOut();location.reload();}}>Sign out</button></>:!LAB&&<button onClick={()=>location.reload()}>PlayVolt account</button>}{message&&<span role="alert">{message}</span>}</div><App online={!!cloud} initialLook={initialLook}/>{cloud&&partyOpen&&<PartyLobby user={session?.user} onClose={()=>setPartyOpen(false)}/>}</>
  return <main className="sh-auth">
   <div className="sh-auth-scene" aria-hidden="true"><div className="sh-auth-moon"/><div className="sh-auth-keep"><i/><i/><i/><i/><i/></div><div className="sh-auth-mist"/></div>
   <section className="sh-auth-card" aria-labelledby="sh-auth-title">
@@ -138,7 +143,7 @@ function AccountGate(){
    </form>}
    {message&&<p className="sh-auth-error" role="alert">{message}</p>}
    <div className="sh-auth-or"><span>OR</span></div>
-   <button className="sh-auth-guest" disabled={busy} onClick={()=>setMode('guest')}>Play as guest</button>
+   <button className="sh-auth-guest" disabled={busy} onClick={()=>begin('guest')}>Play as guest</button>
    <p className="sh-auth-note">Guest progress stays on this device.</p>
    <InstallGame/>
    <p className="sh-auth-footer">ONE ACCOUNT <span>◆</span> THE PLAYVOLT UNIVERSE</p>
@@ -146,6 +151,16 @@ function AccountGate(){
  </main>;
 }
 
+function CharacterCreator({onConfirm}){
+ const [selected,setSelected]=useState(null),[draft,setDraft]=useState(()=>structuredClone(DEFAULT_LOADOUT)),[confirm,setConfirm]=useState(false);
+ const choose=body=>{setSelected(body);setDraft(d=>({...d,look:{...d.look,body}}));setConfirm(false);};
+ return <main className="sh-auth sh-create"><section className="sh-auth-card sh-create-card"><p className="sh-auth-kicker">YOUR JOURNEY BEGINS</p><h1>Create your character</h1><p className="sh-auth-copy">Choose your character's gender. This choice is permanent.</p>
+ <div className="sh-create-choice">{['male','female'].map(body=><button key={body} type="button" aria-pressed={selected===body} className={selected===body?'chosen':''} onClick={()=>choose(body)}>{body==='male'?'♂ Male':'♀ Female'}</button>)}</div>
+ {selected&&<LookTab creating={false} loadout={draft} onChange={l=>setDraft({...l,look:{...l.look,body:selected}})}/>}
+ {selected&&<label className="sh-create-confirm"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> I understand this choice cannot be changed.</label>}
+ <button className="sh-auth-primary" disabled={!selected||!confirm} onClick={()=>onConfirm(draft.look)}>Begin adventure</button>
+ </section></main>;
+}
 function InstallGame(){
  const [prompt,setPrompt]=useState(null),[help,setHelp]=useState(false),[installed,setInstalled]=useState(()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true);
  useEffect(()=>{const onPrompt=e=>{e.preventDefault();setPrompt(e);};const onInstalled=()=>{setInstalled(true);setPrompt(null);};window.addEventListener('beforeinstallprompt',onPrompt);window.addEventListener('appinstalled',onInstalled);return()=>{window.removeEventListener('beforeinstallprompt',onPrompt);window.removeEventListener('appinstalled',onInstalled);};},[]);

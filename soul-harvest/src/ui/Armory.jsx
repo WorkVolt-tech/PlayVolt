@@ -9,7 +9,7 @@ import { drawHero } from '../game/hero.js';
 import { ATTRS, ATTR_INFO, scalingText } from '../game/combat/attrs.js';
 
 // Large animated preview of the knight wearing the current loadout.
-function HeroPreview({ loadout, look }) {
+export function HeroPreview({ loadout, look }) {
   const ref = useRef(null);
   const withLook = () => { const k = resolveLoadout(loadout); if (look) k.gear = { ...k.gear, weapon: { ...k.gear.weapon, ...look } }; return k; };
   const kitRef = useRef(withLook());
@@ -296,7 +296,7 @@ function ForgeTab({ w }) {
   );
 }
 
-function LookTab({ loadout, onChange }) {
+export function LookTab({ loadout, onChange, creating=false }) {
   const setLook = (k, v) => onChange({ ...loadout, look: { ...loadout.look, [k]: v } });
   return (
         <div className="armory-body">
@@ -305,14 +305,14 @@ function LookTab({ loadout, onChange }) {
           </div>
           <div className="armory-right">
             <h3>Appearance</h3>
-            <div className="body-pick" role="radiogroup" aria-label="Body">
+            {creating ? <div className="body-pick" role="radiogroup" aria-label="Body">
               {BODIES.map(b => (
                 <button key={b.id} role="radio" aria-checked={(loadout.look.body || 'male') === b.id}
                   className={'body-btn' + ((loadout.look.body || 'male') === b.id ? ' on' : '')} onClick={() => setLook('body', b.id)}>
                   <span className="body-sym">{b.id === 'female' ? '♀' : '♂'}</span>{b.name}
                 </button>
               ))}
-            </div>
+            </div> : <p className="arm-help">{loadout.look.body==='female'?'Female':'Male'} · Permanent character choice</p>}
             <Swatches label="Skin" colors={SKIN_TONES} value={loadout.look.skin} onPick={v => setLook('skin', v)} />
             <div className="arm-row">
               <span className="arm-label">Hair</span>

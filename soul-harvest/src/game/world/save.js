@@ -20,7 +20,11 @@ export const localStore = {
 };
 
 let store = localStore;
-export function useStore(s) { store = s; }            // e.g. an online store once accounts are wired up
+let appearance=null;
+export function characterLook(){return appearance||store.load()?.appearance||null;}
+export function lockAppearance(look){const old=characterLook();if(!['male','female'].includes(look?.body))return false;if(old&&old.body!==look.body)return false;appearance={...look};return true;}
+
+export function useStore(s) { store = s; appearance=null; }            // e.g. an online store once accounts are wired up
 export const loadSave = () => store.load();
-export const writeSave=d=>Boolean(d.lab)===LAB&&store.save(d);
+export const writeSave=d=>Boolean(d.lab)===LAB&&store.save({...d,...(appearance?{appearance}: {})});
 export const clearSave = () => store.clear && store.clear();
