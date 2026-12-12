@@ -126,14 +126,21 @@ export function chargeUpdate(dt, held, staffCommand=false, blocked=false) {
 function announce(name) { floatTxt(player.x, player.y - 64, name.toUpperCase(), '#ffd27a'); }
 // charging glow around the knight
 export function drawCharge() {
-  const t = type(); if (!t || t === 'machinegun' || fx.hold < 200) return;
-  const L = lvl(t); if (L < 15) return;
-  const ult = L >= 30 && fx.ultCD <= 0 && fx.hold >= ULT_HOLD, ready = fx.hold >= TECH_HOLD && fx.techCD<=0;
+  const t=type();if(!t||t==='machinegun'||fx.hold<80)return;
+  const L=lvl(t);if(L<15)return;
+  const canUlt=L>=30&&fx.ultCD<=0,ult=canUlt&&fx.hold>=ULT_HOLD;
+  const ready=fx.hold>=TECH_HOLD&&fx.techCD<=0;
   const cooling=fx.techCD>0&&!ult;
-  const sx = worldToScreen(player.x), k = Math.min(1, fx.hold / (L >= 30 && fx.ultCD <= 0 ? ULT_HOLD : TECH_HOLD));
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  glow(sx, player.y, ult ? '#ffd27a' : cooling ? '#b45a62' : ready ? '#9fd4ff' : '#6a8aff', 14 + k * 16, .25 + k * .3);
-  ctx.strokeStyle = ult ? '#ffd27a' : cooling?'#b45a62':'#9fd4ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, player.y, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke(); ctx.restore();
+  const max=canUlt?ULT_HOLD:TECH_HOLD,k=Math.min(1,fx.hold/max);
+  const col=ult?'#ffd27a':cooling?'#b45a62':ready?'#9fd4ff':'#6a8aff';
+  const w=44,h=5,x=Math.round(worldToScreen(player.x)-w/2),y=Math.round(player.y+player.h/2+5);
+  ctx.save();
+  ctx.fillStyle='#100b19';ctx.fillRect(x-1,y-1,w+2,h+2);
+  ctx.fillStyle='#33283d';ctx.fillRect(x,y,w,h);
+  ctx.fillStyle=col;ctx.fillRect(x,y,w*k,h);
+  if(canUlt){const mark=Math.round(x+w*TECH_HOLD/ULT_HOLD);ctx.fillStyle='#f0e4d0';ctx.fillRect(mark,y,1,h);}
+  ctx.strokeStyle=ult?'#ffd27a':ready?'#9fd4ff':'#8c8099';ctx.lineWidth=1;ctx.strokeRect(x-.5,y-.5,w+1,h+1);
+  ctx.restore();
 }
 
 // ── melee helpers: a custom move on the knight, using the normal blade sweep ──
