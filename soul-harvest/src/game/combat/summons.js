@@ -32,7 +32,46 @@ export function soulLevel(id){
   while(level<MAX_SOUL_LEVEL&&xp>=xpNeed(level)){xp-=xpNeed(level);level++;}
   return {level,xp:level===MAX_SOUL_LEVEL?0:xp,next:level===MAX_SOUL_LEVEL?0:xpNeed(level)};
 }
-export const soulPower=id=>1+.035*(soulLevel(id).level-1);
+// Evolution is derived from saved combat XP, never collection rank or owner level.
+const EVOLUTION={
+  Warrior:['Warrior','Soul Knight','Abyssal Knight','Dread Champion'],
+  Guardian:['Guardian','Soul Sentinel','Phantom Bastion','Eternal Warden'],
+  Scout:['Scout','Soul Stalker','Void Assassin','Phantom Reaper'],
+  Archer:['Archer','Soul Ranger','Spectral Marksman','Eclipse Hunter'],
+  Mage:['Mage','Soul Acolyte','Astral Sorcerer','Abyssal Archmage']
+};
+const TIERS=['Unevolved','Awakened','Ascendant','Sovereign'];
+const EVOLUTION_BONUS=[0,.15,.30,.50];
+// Each tier adds an automatically used ability, retaining earlier abilities.
+const ABILITIES={
+  Warrior:[
+    {name:'Soul Cleave',mult:1.35,radius:35,max:2,cd:4200},
+    {name:'Abyssal Sweep',mult:1.65,radius:60,max:3,cd:8000},
+    {name:'Dread Rupture',mult:2.25,radius:85,max:5,cd:16000,stun:450}],
+  Guardian:[
+    {name:'Shield Bash',mult:1.25,radius:0,max:1,cd:4200,stun:450},
+    {name:'Phantom Bulwark',mult:1.40,radius:45,max:3,cd:8000,slow:1800},
+    {name:'Eternal Judgment',mult:1.90,radius:80,max:5,cd:16000,stun:700}],
+  Scout:[
+    {name:'Soul Fang',mult:1.60,radius:0,max:1,cd:3800},
+    {name:'Void Ambush',mult:1.90,radius:40,max:2,cd:7600},
+    {name:'Reaper Rush',mult:2.40,radius:65,max:4,cd:15000}],
+  Archer:[
+    {name:'Spirit Arrow',mult:1.40,radius:0,max:1,cd:4200,slow:1000},
+    {name:'Spectral Volley',mult:1.55,radius:65,max:3,cd:8000},
+    {name:'Eclipse Rain',mult:2.00,radius:95,max:5,cd:16000,slow:1600}],
+  Mage:[
+    {name:'Astral Bolt',mult:1.40,radius:35,max:2,cd:4500},
+    {name:'Soul Nova',mult:1.60,radius:65,max:4,cd:8500,slow:1200},
+    {name:'Abyssal Convergence',mult:2.15,radius:100,max:6,cd:17000,stun:450}]
+};
+export const evolutionTier=level=>level>=30?3:level>=20?2:level>=10?1:0;
+export function soulEvolution(id){
+  const level=soulLevel(id).level,tier=evolutionTier(level),r=role(id);
+  return {level,tier,title:TIERS[tier],name:EVOLUTION[r][tier],bonus:EVOLUTION_BONUS[tier],abilities:ABILITIES[r].slice(0,tier)};
+}
+export const soulPower=id=>(1+.035*(soulLevel(id).level-1))*(1+soulEvolution(id).bonus);
+
 // Every summoner level adds one point of base soldier attack power.
 // Keep the level-one baseline, then scale with the owner, soul rank and training.
 export const summonerBonus=level=>Math.max(0,(Number.isFinite(level)?level:1)-1);
@@ -46,8 +85,10 @@ function gainSoulXP(s,amount,kill=false){
   progress.summonXP[s.id]=Math.min(MAX_SOUL_XP,(progress.summonXP[s.id]||0)+Math.floor(amount));
   const after=soulLevel(s.id).level;
   if(after>before){
-    floatTxt(s.x,s.y-38,'SOUL LEVEL '+after,'#c0b6ff');
-    addPart(s.x,s.y,'#9eb5ff',12,3);
+    const evolved=evolutionTier(after)>evolutionTier(before);
+    floatTxt(s.x,s.y-38,evolved?soulEvolution(s.id).name.toUpperCase():'SOUL LEVEL '+after,'#c0b6ff');
+    addPart(s.x,s.y,'#9eb5ff',evolved?28:12,evolved?5:3);
+    if(evolved)for(const copy of soldiers)if(copy.id===s.id)copy.evolutionFlash=1100;
   }
   if((kill||after>before)&&persistProgress)persistProgress();
 }
@@ -127,8 +168,10 @@ export function staffCast(p,d){
   const index=Array.from({length:8},(_,i)=>i).find(i=>!soldiers.some(s=>s.index===i))??soldiers.length;
   const s={id,role:r,cost:n,index,x:p.x,y:p.y-15,w:16,h:r==='Guardian'?35:30,dir:p.dir,vx:0,vy:0,phase:'spirit',age:0,off:0,stuck:0,jump:0,cd:350,wind:0,anim:0,trail:[],target:null,ground:false,rank:Math.max(1,rankOf(id))};
   const land=landing(p,s);if(land){s.x=land.x;s.y=land.y;s.phase='rise';}
-  soldiers.push(s);addPart(s.x,s.y,'#9368ff',12,3);
-  floatTxt(p.x,p.y-44,'SOUL '+r.toUpperCase(),'#bba0ff');return true;
+  s.abilityCD=[1800,4500,8500];
+  const evo=soulEvolution(id);
+  soldiers.push(s);addPart(s.x,s.y,'#9368ff',12+evo.tier*6,3+evo.tier);
+  floatTxt(p.x,p.y-44,evo.name.toUpperCase(),'#bba0ff');return true;
 }
 function lineClear(ax,ay,bx,by){
   const steps=Math.ceil(Math.hypot(bx-ax,by-ay)/12);
@@ -192,7 +235,18 @@ function moveBody(s,p,tx,ty,dt,scale){
     s.vy=-11.2;s.jump=650;s.airGoal=s.x+Math.sign(dx)*90;
   }
 }
-function attack(s,e,p,dt){
+function nextAbility(s){
+  const list=soulEvolution(s.id).abilities;
+  if(!s.abilityCD)s.abilityCD=[1800,4500,8500];
+  for(let i=list.length-1;i>=0;i--)if(s.abilityCD[i]<=0){s.abilityCD[i]=list[i].cd;return {...list[i],tier:i+1};}
+  return null;
+}
+function abilityTargets(s,e,p,enemies,ability){
+  if(!ability||ability.max<=1)return [e];
+  const leash=mode==='Attack'?250:mode==='Defend'?95:165;
+  return [e,...enemies.filter(o=>o!==e&&!o.dead&&!o.hidden&&Math.hypot(o.wx-e.wx,o.y-e.y)<=ability.radius&&Math.hypot(o.wx-p.x,o.y-p.y)<=leash&&lineClear(s.x,s.y-6,o.wx,o.y)).sort((a,b)=>Math.hypot(a.wx-e.wx,a.y-e.y)-Math.hypot(b.wx-e.wx,b.y-e.y)).slice(0,ability.max-1)];
+}
+function attack(s,e,p,dt,enemies){
   if(!e||e.dead||e.hidden)return false;
   const ranged=rangedRole(s.role),reach=ranged?155:35,dx=e.wx-s.x,dy=e.y-s.y;
   if(Math.abs(dx)>reach||Math.abs(dy)>(ranged?75:27)||!lineClear(s.x,s.y-6,e.wx,e.y)){s.wind=0;return false;}
@@ -202,9 +256,19 @@ function attack(s,e,p,dt){
   if(s.wind<(ranged?300:220))return true;
   s.wind=0;s.cd=ranged?1100:s.role==='Scout'?720:900;
   const base=soldierBaseDamage(s,p,S.kit.stats,boost>0);
-  const roll=meleeDamage(base,e,'staff'),beforeHP=e.hp;e.lastWeapon='staff';e.hit(roll.dmg);
-  gainSoulXP(s,soulCombatXP(e,beforeHP),e.dead===true);
-  floatTxt(e.wx,e.y-30,'-'+roll.dmg,'#b8a2ff');e.hitFlash=Math.max(e.hitFlash||0,70);addPart(e.wx,e.y,'#987bff',6,3);
+  const ability=nextAbility(s),targets=abilityTargets(s,e,p,enemies,ability);
+  for(const target of targets){
+    if(target.dead||target.hidden)continue;
+    const roll=meleeDamage(base*(ability?.mult||1)*(target===e?1:.65),target,'staff'),beforeHP=target.hp;
+    target.lastWeapon='staff';target.hit(roll.dmg);
+    gainSoulXP(s,soulCombatXP(target,beforeHP),target.dead===true);
+    if(target.hp<beforeHP){
+      if(!target.dead&&ability?.stun&&!target.isBoss)target.stun=Math.max(target.stun||0,ability.stun);
+      if(!target.dead&&ability?.slow)target.slowT=Math.max(target.slowT||0,ability.slow);
+      floatTxt(target.wx,target.y-30,'-'+roll.dmg,'#b8a2ff');target.hitFlash=Math.max(target.hitFlash||0,70);addPart(target.wx,target.y,'#987bff',ability?10:6,3);
+    }
+  }
+  if(ability){floatTxt(s.x,s.y-42,ability.name.toUpperCase(),'#b8d9ff');s.burst={x:e.wx,y:e.y,life:480,max:480,radius:Math.max(22,ability.radius),tier:ability.tier};}
   s.strike={x:e.wx,y:e.y,life:180,ranged};
   return true;
 }
@@ -220,6 +284,9 @@ export function updateSummons(dt,p,enemies){
   }
   for(const s of soldiers){
     s.age+=dt;s.anim+=dt;s.cd=Math.max(0,s.cd-dt);
+    if(s.abilityCD)s.abilityCD=s.abilityCD.map(t=>Math.max(0,t-dt));
+    s.evolutionFlash=Math.max(0,(s.evolutionFlash||0)-dt);
+    if(s.burst){s.burst.life-=dt;if(s.burst.life<=0)s.burst=null;}
     if(s.strike){s.strike.life-=dt;if(s.strike.life<=0)s.strike=null;}
     if(s.phase==='dissolve'){if(s.age>=240){phase(s,'spirit');s.y-=12;s.trail=[];}continue;}
     if(s.phase==='spirit'){
@@ -244,7 +311,7 @@ export function updateSummons(dt,p,enemies){
     const tx=target?target.wx:followX,ty=target?target.y+target.h/2:followY;
     const oldX=s.x,oldY=s.y;
     if(target!==s.target)s.wind=0;s.target=target;
-    const fighting=attack(s,target,p,dt);
+    const fighting=attack(s,target,p,dt,enemies);
     moveBody(s,p,fighting?s.x:tx,ty,dt,scale);
     if(!fighting&&distance>90&&Math.hypot(s.x-oldX,s.y-oldY)<.65)s.stuck+=dt;else s.stuck=Math.max(0,s.stuck-dt*2);
     if(s.stuck>1700)recall(s);
@@ -253,52 +320,76 @@ export function updateSummons(dt,p,enemies){
 function aura(x,y,r,alpha=1){
   const g=ctx.createRadialGradient(x,y,1,x,y,r);g.addColorStop(0,'rgba(165,176,255,'+(.30*alpha)+')');g.addColorStop(.55,'rgba(122,64,255,'+(.18*alpha)+')');g.addColorStop(1,'rgba(84,55,200,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
 }
-function head(x,y,r,flame=false){
+function head(x,y,r,flame=false,tier=0,roleName='Warrior'){
   ctx.save();ctx.translate(x,y);
   if(flame){ctx.fillStyle='#6746ce';ctx.beginPath();ctx.moveTo(-r*1.3,3);ctx.quadraticCurveTo(-r*2,-r,r*.1,-r*2);ctx.quadraticCurveTo(r*2,-r*2,r*1.2,r*.4);ctx.quadraticCurveTo(0,r*2,-r*1.3,3);ctx.fill();}
   ctx.fillStyle='#35215f';ctx.strokeStyle='#ab9cff';ctx.lineWidth=1.2;
   ctx.beginPath();ctx.moveTo(-r,-r*.5);ctx.quadraticCurveTo(-r,-r*1.45,0,-r*1.4);ctx.quadraticCurveTo(r,-r*1.45,r,-r*.5);ctx.lineTo(r*.64,r*.75);ctx.lineTo(0,r);ctx.lineTo(-r*.64,r*.75);ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.fillStyle='#a4eeff';ctx.fillRect(-r*.65,-r*.22,r*.45,1.6);ctx.fillRect(r*.2,-r*.22,r*.45,1.6);ctx.restore();
+  if(tier){
+    // Recognizable crests survive in both the body and floating-head form.
+    ctx.fillStyle=tier===3?'#24143e':'#57378d';ctx.strokeStyle=tier===3?'#b9ddff':'#b19aff';ctx.lineWidth=.85;
+    ctx.beginPath();ctx.moveTo(-r,-r*.6);
+    if(roleName==='Mage'||roleName==='Archer'){ctx.lineTo(-r*.8,-r*1.5);ctx.lineTo(0,-r*(1.7+tier*.19));ctx.lineTo(r*.8,-r*1.5);}
+    else if(roleName==='Scout'){ctx.lineTo(-r*1.18,-r*1.6);ctx.lineTo(0,-r*1.2);ctx.lineTo(r*1.18,-r*1.6);}
+    else{ctx.lineTo(-r*1.15,-r*(1.2+tier*.28));ctx.lineTo(-r*.38,-r*1.18);ctx.lineTo(0,-r*(1.45+tier*.18));ctx.lineTo(r*.38,-r*1.18);ctx.lineTo(r*1.15,-r*(1.2+tier*.28));}
+    ctx.lineTo(r,-r*.6);ctx.lineTo(0,-r*.93);ctx.closePath();ctx.fill();ctx.stroke();
+    if(tier>=2){ctx.beginPath();ctx.moveTo(-r,-r*.12);ctx.lineTo(-r*.72,r*.7);ctx.lineTo(0,r*1.08);ctx.lineTo(r*.72,r*.7);ctx.lineTo(r,-r*.12);ctx.stroke();}
+    if(tier===3){ctx.fillStyle='#9bdfff';ctx.beginPath();ctx.moveTo(0,-r*1.6);ctx.lineTo(r*.24,-r*1.25);ctx.lineTo(0,-r*.94);ctx.lineTo(-r*.24,-r*1.25);ctx.closePath();ctx.fill();}
+  }
+  ctx.fillStyle=tier===3?'#e4fbff':'#a4eeff';ctx.fillRect(-r*.65,-r*.22,r*.45,1.6);ctx.fillRect(r*.2,-r*.22,r*.45,1.6);ctx.restore();
 }
 function limb(x,y,ex,ey,tx,ty,w,col){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.lineTo(tx,ty);ctx.stroke();}
 function body(s,x,y,alpha){
+  const tier=soulEvolution(s.id).tier;
   const h=s.h,foot=h/2,step=s.ground?Math.sin(s.anim*.018)*Math.min(5,Math.abs(s.vx)*1.3):2;
   ctx.save();ctx.translate(x,y);ctx.scale(s.dir,1);ctx.globalAlpha*=alpha;
   // Spectral armor and trailing cloak, purple core / electric-blue highlights.
-  ctx.fillStyle='rgba(96,48,188,.65)';ctx.beginPath();ctx.moveTo(-6,-h*.32);ctx.lineTo(-16-Math.abs(s.vx)*1.5,foot-3);ctx.quadraticCurveTo(-4,foot-8,4,foot-1);ctx.lineTo(6,-h*.25);ctx.closePath();ctx.fill();
+  ctx.fillStyle=tier>=2?'rgba(66,31,142,.86)':'rgba(96,48,188,.65)';ctx.beginPath();ctx.moveTo(-6,-h*.32);ctx.lineTo(-16-tier*3-Math.abs(s.vx)*1.5,foot-3);ctx.quadraticCurveTo(-4,foot-8,4,foot-1);ctx.lineTo(6,-h*.25);ctx.closePath();ctx.fill();
+  if(tier>=2){ctx.strokeStyle='#8f8aff';ctx.lineWidth=.8;ctx.stroke();}
   limb(-3,3,-4+step*.5,foot-5,-5+step,foot,4,'#7159ce');limb(3,3,4-step*.5,foot-5,5-step,foot,4,'#9993ff');
   limb(-4,-6,-8,0,-5,5,4,'#6250b1');
   ctx.fillStyle='#4d337f';ctx.strokeStyle='#9f8aff';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-7,-h*.28);ctx.lineTo(7,-h*.28);ctx.lineTo(5,5);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.fillStyle='#9edbff';ctx.beginPath();ctx.arc(0,-4,2,0,Math.PI*2);ctx.fill();
-  head(0,-h*.39,5.4);
+  if(tier){
+    const shoulder=7+tier;
+    ctx.fillStyle=tier===3?'#2e1d58':'#60429a';ctx.strokeStyle=tier===3?'#b9dcff':'#a991fa';ctx.lineWidth=.9;
+    for(const side of [-1,1]){
+      ctx.beginPath();ctx.moveTo(side*4,-h*.31);ctx.lineTo(side*shoulder,-h*.35-tier);ctx.lineTo(side*(shoulder+1),-h*.15);ctx.lineTo(side*5,-h*.11);ctx.closePath();ctx.fill();ctx.stroke();
+      if(tier>=2){ctx.beginPath();ctx.moveTo(side*3,4);ctx.lineTo(side*7,5);ctx.lineTo(side*6,10);ctx.lineTo(side*3,9);ctx.closePath();ctx.fill();ctx.stroke();}
+    }
+    ctx.strokeStyle='#9cd4ff';ctx.beginPath();ctx.moveTo(-4,-5);ctx.lineTo(0,0);ctx.lineTo(4,-5);ctx.stroke();
+    if(tier===3){ctx.beginPath();ctx.moveTo(-3,1);ctx.lineTo(0,5);ctx.lineTo(3,1);ctx.stroke();}
+  }
+  head(0,-h*.39,5.4,false,tier,s.role);
   const a=s.strike?1-Math.max(0,s.strike.life/180):s.wind>0?-.8:.75;
   const hx=7+Math.cos(a)*6,hy=-5+Math.sin(a)*5;
   limb(5,-h*.24,8,-3,hx,hy,4,'#9a86ed');
-  ctx.strokeStyle='#b9dcff';ctx.lineWidth=2;
+  ctx.strokeStyle=tier===3?'#e0faff':'#b9dcff';ctx.lineWidth=2+tier*.35;
   if(s.role==='Guardian'){
-    ctx.fillStyle='#3f287b';ctx.beginPath();ctx.moveTo(hx+2,hy-7);ctx.lineTo(hx+9,hy-4);ctx.lineTo(hx+7,hy+7);ctx.lineTo(hx+2,hy+11);ctx.lineTo(hx-3,hy+7);ctx.lineTo(hx-5,hy-4);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#3f287b';ctx.beginPath();ctx.moveTo(hx+2,hy-7);ctx.lineTo(hx+9+tier*1.5,hy-4-tier);ctx.lineTo(hx+7+tier,hy+7);ctx.lineTo(hx+2,hy+11+tier);ctx.lineTo(hx-3-tier,hy+7);ctx.lineTo(hx-5-tier,hy-4-tier);ctx.closePath();ctx.fill();ctx.stroke();if(tier>=2){ctx.beginPath();ctx.moveTo(hx+2,hy-5);ctx.lineTo(hx+5,hy+2);ctx.lineTo(hx+2,hy+7);ctx.lineTo(hx-1,hy+2);ctx.closePath();ctx.stroke();}
   }else if(s.role==='Archer'){
-    ctx.beginPath();ctx.moveTo(hx-2,hy-10);ctx.quadraticCurveTo(hx+13,hy,hx-2,hy+10);ctx.stroke();ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(hx-2,hy-10);ctx.lineTo(hx-2,hy+10);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(hx-2,hy-10);ctx.quadraticCurveTo(hx+13+tier*3,hy,hx-2,hy+10);ctx.stroke();ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(hx-2,hy-10);ctx.lineTo(hx-2,hy+10);ctx.stroke();
   }else if(s.role==='Mage'){
-    ctx.beginPath();ctx.moveTo(hx,hy+10);ctx.lineTo(hx,hy-12);ctx.stroke();ctx.fillStyle='#a7bdff';ctx.beginPath();ctx.arc(hx,hy-13,3.6,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.moveTo(hx,hy+10);ctx.lineTo(hx,hy-12);ctx.stroke();ctx.fillStyle='#a7bdff';ctx.beginPath();ctx.arc(hx,hy-13,3.6+tier*.8,0,Math.PI*2);ctx.fill();
   }else{
-    ctx.beginPath();ctx.moveTo(hx-2,hy+2);ctx.lineTo(hx+12*Math.cos(a-.6),hy+12*Math.sin(a-.6));ctx.stroke();
+    ctx.beginPath();ctx.moveTo(hx-2,hy+2);ctx.lineTo(hx+(12+tier*3)*Math.cos(a-.6),hy+(12+tier*3)*Math.sin(a-.6));ctx.stroke();if(tier>=2){ctx.beginPath();ctx.moveTo(hx-3,hy-2);ctx.lineTo(hx+3,hy+3);ctx.stroke();}
   }
   ctx.restore();
 }
 export function drawSummons(){
   for(const s of soldiers){
-    const x=worldToScreen(s.x),y=s.y;
+    const x=worldToScreen(s.x),y=s.y,evo=soulEvolution(s.id),tier=evo.tier;
     if(s.phase==='spirit'){
       for(let i=s.trail.length-1;i>=0;i--){const [tx,ty]=s.trail[i];aura(worldToScreen(tx),ty,8-i*.4,(1-i/10)*.65);}
       if(x<-45||x>VW+45||y<cam.y-45||y>cam.y+VH+45)continue;
-      aura(x,y,22);head(x,y+Math.sin(s.anim*.015)*2,7,true);continue;
+      aura(x,y,22+tier*5);head(x,y+Math.sin(s.anim*.015)*2,7,true,tier,s.role);continue;
     }
     if(x<-50||x>VW+50)continue;
     const k=s.phase==='rise'?clamp(s.age/460,0,1):1;
     const fade=s.phase==='dissolve'?Math.max(0,1-s.age/240):1;
     ctx.save();ctx.globalAlpha=fade;
-    aura(x,y,27,.85);
+    aura(x,y,27+tier*5,.85);
+    if(s.evolutionFlash>0)aura(x,y,44+s.evolutionFlash*.015,s.evolutionFlash/1100);
     const feet=y+s.h/2;
     ctx.strokeStyle='#9669ff';ctx.lineWidth=1.2;ctx.globalAlpha*=s.phase==='body'?.45:.95;
     ctx.beginPath();ctx.ellipse(x,feet,13+(1-k)*8,4,0,0,Math.PI*2);ctx.stroke();
@@ -307,8 +398,11 @@ export function drawSummons(){
       for(let i=0;i<6;i++){const a=i*Math.PI/3+s.anim*.006;ctx.fillStyle='#a9b8ff';ctx.fillRect(x+Math.cos(a)*15,feet-Math.sin(k*Math.PI)*s.h*.7+Math.sin(a)*3,1.7,3);}
     }
     ctx.globalAlpha=fade;
-    if(s.phase==='rise'){ctx.save();ctx.beginPath();ctx.rect(x-30,feet-s.h*k-6,60,s.h*k+6);ctx.clip();body(s,x,y+(1-k)*s.h*.65,k);ctx.restore();}
+    if(tier>=2){ctx.save();ctx.strokeStyle=tier===3?'#b3d9ff':'#9678ff';ctx.globalAlpha*=.6;ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(x,feet,18+tier*2,6,0,0,Math.PI*2);ctx.stroke();
+      for(let i=0;i<tier*2;i++){const a=i*Math.PI/tier+s.anim*.003;ctx.fillStyle='#a9c8ff';ctx.fillRect(x+Math.cos(a)*(17+tier*2),feet+Math.sin(a)*6,2,2);}ctx.restore();}
+    if(s.phase==='rise'){ctx.save();ctx.beginPath();ctx.rect(x-40,feet-(s.h+10)*k-7,80,(s.h+10)*k+7);ctx.clip();body(s,x,y+(1-k)*s.h*.65,k);ctx.restore();}
     else body(s,x,y,1);
+    if(s.burst){const b=s.burst,k=1-b.life/b.max,bx=worldToScreen(b.x);ctx.save();ctx.globalAlpha=b.life/b.max*.8;ctx.strokeStyle=b.tier===3?'#b8e6ff':'#a490ff';ctx.lineWidth=2+b.tier*.6;ctx.beginPath();ctx.ellipse(bx,b.y,Math.max(3,b.radius*k),Math.max(2,b.radius*k*.36),0,0,Math.PI*2);ctx.stroke();ctx.restore();}
     if(s.strike){ctx.globalAlpha=s.strike.life/180;ctx.strokeStyle='#b4b4ff';ctx.lineWidth=s.strike.ranged?2:3;ctx.beginPath();ctx.moveTo(x+s.dir*8,y-4);ctx.quadraticCurveTo((x+worldToScreen(s.strike.x))/2,y-15,worldToScreen(s.strike.x),s.strike.y);ctx.stroke();}
     ctx.restore();
   }
@@ -335,7 +429,7 @@ function updateMagicControls(p){
   const pane=el.querySelector('.magic-pane');pane.innerHTML='';
   const label=document.createElement('div');label.className='magic-label';label.textContent=type==='staff'?'Select a harvested soul':'Elemental attunement';pane.appendChild(label);
   const select=document.createElement('select');select.setAttribute('aria-label',label.textContent);
-  const opts=type==='staff'?choices.map(x=>({id:x.id,name:role(x.id)+' Lv.'+soulLevel(x.id).level+' · '+(x.from||x.name)+' ('+cost(x.id)+')'})):Object.entries(ELEMENTS).map(([id,e])=>({id,name:e.name}));
+  const opts=type==='staff'?choices.map(x=>({id:x.id,name:soulEvolution(x.id).name+' Lv.'+soulLevel(x.id).level+' · '+(x.from||x.name)+' ('+cost(x.id)+')'})):Object.entries(ELEMENTS).map(([id,e])=>({id,name:e.name}));
   if(!opts.length)opts.push({id:'',name:'No harvested souls'});
   for(const item of opts){const o=document.createElement('option');o.value=item.id;o.textContent=item.name;select.appendChild(o);}
   select.value=type==='staff'?selected||'':element;select.disabled=!select.value;
@@ -345,6 +439,8 @@ function updateMagicControls(p){
     const xp=document.createElement('span');xp.className='soul-training-text';prog.appendChild(xp);
     const bar=document.createElement('progress');bar.className='soul-training-bar';bar.setAttribute('aria-label','Selected soul combat experience');bar.style.cssText='display:block;width:100%;height:6px;accent-color:#a899ff;margin-top:3px';prog.appendChild(bar);
     const owner=document.createElement('div');owner.className='soul-owner-power';prog.appendChild(owner);
+    const tier=document.createElement('div');tier.className='soul-evolution';prog.appendChild(tier);
+    const skills=document.createElement('div');skills.className='soul-abilities';prog.appendChild(skills);
     pane.appendChild(prog);showSoulProgress(el,selected,p);
     const grid=document.createElement('div');grid.className='magic-buttons';
     for(const cmd of [...modes,'Recall']){const b=document.createElement('button');b.type='button';b.textContent=cmd;b.classList.toggle('chosen',mode===cmd);b.onclick=()=>{commandSummons(cmd);uiSig='';b.blur();};grid.appendChild(b);}pane.appendChild(grid);
@@ -362,6 +458,11 @@ function showSoulProgress(el,id,p){
   if(label.textContent!==text)label.textContent=text;
   const owner=box.querySelector('.soul-owner-power'),power='Summoner Lv. '+p.level+' · +'+summonerBonus(p.level)+' base damage';
   if(owner&&owner.textContent!==power)owner.textContent=power;
+  const evo=soulEvolution(id),tier=box.querySelector('.soul-evolution'),abilities=box.querySelector('.soul-abilities');
+  const tierText=evo.title+' · '+evo.name+' · +'+Math.round(evo.bonus*100)+'% evolution damage';
+  const skillText=evo.abilities.length?evo.abilities.map(a=>a.name).join(' · '):'First evolution at Lv. 10';
+  if(tier&&tier.textContent!==tierText)tier.textContent=tierText;
+  if(abilities&&abilities.textContent!==skillText)abilities.textContent=skillText;
   if(bar.max!==(l.next||1))bar.max=l.next||1;
   if(bar.value!==(l.next?l.xp:1))bar.value=l.next?l.xp:1;
 }
