@@ -12,6 +12,17 @@ const ANG_STEP = .14, RAD_STEP = 6, MAX_PTS = 260;
 
 export function sweep(prev, cur, shape, out = []) {
   const p = prev || cur;
+  if(shape.chain&&cur.points){
+    const old=p.points||cur.points,now=cur.points;
+    let displacement=0;
+    for(let j=0;j<now.length;j+=2)displacement=Math.max(displacement,Math.hypot(now[j]-old[j],now[j+1]-old[j+1]));
+    const steps=Math.min(40,Math.max(1,Math.ceil(displacement/3)));
+    for(let k=0;k<=steps;k++){
+      const f=k/steps;
+      for(let j=0;j<now.length;j+=2)out.push(old[j]+(now[j]-old[j])*f,old[j+1]+(now[j+1]-old[j+1])*f);
+    }
+    return out;
+  }
   const da = cur.a - p.a, dm = Math.hypot(cur.x - p.x, cur.y - p.y);
   const n = Math.max(1, Math.ceil(Math.abs(da) / ANG_STEP), Math.ceil(dm / RAD_STEP));
   const { dir, arm, r0, r1, hook } = shape, flat = shape.flat || 1;

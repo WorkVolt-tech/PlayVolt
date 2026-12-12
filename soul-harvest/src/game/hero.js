@@ -554,11 +554,19 @@ const whipSmooth = n => {n=whip01(n);return n*n*(3-2*n);};
 const whipMix = (a,b,k) => a+(b-a)*k;
 const whipHandMix=(a,b,k)=>[whipMix(a[0],b[0],k),whipMix(a[1],b[1],k)];
 export function whipMotion(atk,ang,ext,len,runPhase=0,running=false) {
-  const idleHand=[5.5,3.4],idleAngle=running?1.64:1.48;
-  const idle={hand:idleHand,angle:idleAngle,extension:0,draw:0,bend:0,snap:0,sway:running?Math.sin(runPhase)*1.2:0,active:false};
+  // The weapon arm counter-swings against the free arm, with a lagging wrist.
+  const stride=running?Math.sin(runPhase):0;
+  const idleHand=running?[3.2-9*stride,2.8-3*Math.abs(stride)]:[5.5,3.4];
+  const idleAngle=running?1.64+.36*Math.sin(runPhase-.65):1.48;
+  const idle={hand:idleHand,angle:idleAngle,extension:0,draw:0,bend:0,snap:0,sway:running?Math.sin(runPhase-.9)*5:0,drag:running?5:0,active:false};
   if(!atk||atk.def.id==='plunge')return idle;
   const d=atk.def,t=atk.t;
-  const style=d.whipStyle || (d.id==='air'?'helicopter':'underhand');
+  const style=d.whipStyle || (d.id==='air'?'helicopter':d.id==='tech'&&Math.abs(d.to-d.from)>5.5?'spin':'underhand');
+  if(style==='spin'){
+    const k=whip01((t-d.a0)/Math.max(1,d.a1-d.a0)),a=d.from+(d.to-d.from)*k;
+    const extension=t<d.a0?whipSmooth(t/d.a0):t<=d.a1?1:1-whipSmooth((t-d.a1)/Math.max(1,d.dur-d.a1));
+    return {hand:whipHandMix(idleHand,[5+Math.cos(a)*6,-8+Math.sin(a)*5],extension),angle:whipMix(idleAngle,a,extension),extension,draw:0,sway:0,snap:.5,active:t>=d.a0&&t<=d.a1,style};
+  }
   if(style==='overhand'||style==='helicopter'){
     const air=style==='helicopter', raised=air?[6,-28]:[-4,-28], front=air?raised:[16.8,-7.6];
     const startAngle=air?0:-2.65, endAngle=air?Math.PI*2:.12;
@@ -610,14 +618,39 @@ function whipCurve(hx,hy,ang,len,motion) {
   const A=[hx+c*4,hy+s*4],span=Math.max(0,len-4);
   const overhead=m.style==='overhand'||m.style==='helicopter';
   const slackB=[A[0]+1-12*draw,A[1]+6+(overhead?-12:2)*draw];
-  const slackC=[A[0]-1-24*draw+sway,A[1]+12+(overhead?-19:4)*draw];
-  const slackD=[A[0]-4-25*draw+sway,A[1]+17+(overhead?-22:-7)*draw];
+  const slackC=[A[0]-1-24*draw+sway-(m.drag||0)*.6,A[1]+12+(overhead?-19:4)*draw];
+  const slackD=[A[0]-4-25*draw+sway-(m.drag||0),A[1]+17+(overhead?-22:-7)*draw];
   const full=[hx+c*len,hy+s*len];
-  const B=whipHandMix(slackB,[A[0]+c*span/3,A[1]+s*span/3],e);
-  const C=whipHandMix(slackC,[A[0]+c*span*2/3,A[1]+s*span*2/3],e);
+  // Small travelling flex, preserving the existing extension and tip reach.
+  const flex=e*(m.active?Math.sin((m.snap||0)*Math.PI)*3:Math.sin(e*Math.PI)*5);
+  const B=whipHandMix(slackB,[A[0]+c*span/3-Math.sin(ang)*flex,A[1]+s*span/3+c*flex*(m.flat||1)],e);
+  const C=whipHandMix(slackC,[A[0]+c*span*2/3+Math.sin(ang)*flex*.55,A[1]+s*span*2/3-c*flex*.55*(m.flat||1)],e);
   const D=whipHandMix(slackD,full,e);
   const point=u=>{const v=1-u;return [v*v*v*A[0]+3*v*v*u*B[0]+3*v*u*u*C[0]+u*u*u*D[0],v*v*v*A[1]+3*v*v*u*B[1]+3*v*u*u*C[1]+u*u*u*D[1]];};
   return {A,B,C,D,point};
+}
+// Equal arc-length links follow the centerline even when the chain folds.
+// Preserve the number of extended links through the foreshortened air spin.
+export function whipLinks(curve,len,extension=0){
+  const samples=[curve.point(0)],dist=[0];
+  for(let i=1;i<=64;i++){const q=curve.point(i/64),last=samples[i-1];samples.push(q);dist.push(dist[i-1]+Math.hypot(q[0]-last[0],q[1]-last[1]));}
+  const total=dist[64],n=Math.max(3,Math.ceil(total/4.8),Math.round(4+(Math.max(4,(len-4)/4.8)-4)*extension)),out=[];
+  for(let j=0,k=1;j<=n;j++){const v=total*j/n;while(k<64&&dist[k]<v)k++;const a=dist[k]-dist[k-1],f=a>0?(v-dist[k-1])/a:0;out.push(whipHandMix(samples[k-1],samples[k],f));}
+  return out;
+}
+// World-space chain follows the same fitted grip and body transforms as drawHero.
+export function whipWorldPose(p,d,time,len){
+  const m=whipMotion({def:d,t:time},0,0,len),ext=p.moveExt?p.moveExt(d,time):0;
+  const [hx,hy]=reachableHand([SHOULDER.x-1+ext*.3,SHOULDER.y-3.5],m.hand);
+  const curve=whipCurve(hx,hy,m.angle,len,m),angle=(p.lean||0)+(p.flip>0?(1-p.flip)*Math.PI*2:0);
+  const c=Math.cos(angle),s=Math.sin(angle),sq=p.squash||0,upY=(p.crouchAmt||0)*11.5-LIFT;
+  const points=[];
+  for(let i=0;i<=24;i++){
+    const [x,y0]=curve.point(i/24),y=y0+upY;
+    const rx=(c*x-s*y)*(1+sq*.22),ry=19+(s*x+c*y-19)*(1-sq*.22);
+    points.push(p.x+p.dir*rx,p.y+ry);
+  }
+  return {x:p.x,y:p.y,a:m.angle+angle,time,points};
 }
 let CARRY = null;   // actual visual weapon origin for the current draw
 function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
@@ -1014,9 +1047,19 @@ const MELEE_DRAW = {
   whip(ctx, w, c, s, hx, hy, len, live, heavy, lash) {
     const ang=Math.atan2(s,c), curve=whipCurve(hx,hy,ang,len,lash||(live?{extension:1,bend:.1,wind:0}:null));
     ctx.strokeStyle=w.guard;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(hx-(curve.A[0]-hx)*.75,hy-(curve.A[1]-hy)*.75);ctx.lineTo(...curve.A);ctx.stroke();
-    // Two tapered portions create a flexible cord without a rigid sword arc.
-    ctx.lineCap='round';ctx.strokeStyle=w.blade;ctx.lineWidth=2;
-    ctx.beginPath();ctx.moveTo(...curve.A);ctx.bezierCurveTo(...curve.B,...curve.C,...curve.D);ctx.stroke();
+    // Articulated, alternating broad and edge-on links instead of a solid rope.
+    if(live){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.22;ctx.strokeStyle=(w.trail&&w.trail[0])||'#c89aff';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(...curve.A);ctx.bezierCurveTo(...curve.B,...curve.C,...curve.D);ctx.stroke();ctx.restore();}
+    const links=whipLinks(curve,len,lash?.extension||(live?1:0)),tint=live?((w.trail&&w.trail[0])||'#c89aff'):w.blade;
+    ctx.lineCap='round';
+    for(let i=1;i<links.length;i++){
+      const [ax,ay]=links[i-1],[bx,by]=links[i],dx=bx-ax,dy=by-ay,l=Math.hypot(dx,dy);
+      if(l<.01)continue;
+      ctx.save();ctx.translate((ax+bx)/2,(ay+by)/2);ctx.rotate(Math.atan2(dy,dx));
+      ctx.strokeStyle=w.guard;ctx.lineWidth=2.4;ctx.beginPath();ctx.ellipse(0,0,l*.56,i%2?.72:1.15,0,0,Math.PI*2);ctx.stroke();
+      ctx.strokeStyle=tint;ctx.lineWidth=live?1.35:1.15;ctx.beginPath();ctx.ellipse(0,0,l*.53,i%2?.42:.94,0,0,Math.PI*2);ctx.stroke();
+      if(i%2===0&&l>2){ctx.strokeStyle=live?'#eee5ff':'rgba(255,255,255,.36)';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(-l*.27,-.85);ctx.lineTo(l*.27,-.85);ctx.stroke();}
+      ctx.restore();
+    }
     if(live && lash){
       // Short projected circular trail, attached to the raised hand.
       if(lash.style==='helicopter'){
@@ -1025,8 +1068,6 @@ const MELEE_DRAW = {
       }
       const k=lash.snap||0;
       ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.25+.45*k;
-      ctx.strokeStyle=(w.trail&&w.trail[0])||'#e8d0ff';ctx.lineWidth=2.2+2*k;
-      ctx.beginPath();ctx.moveTo(...curve.point(.68));for(let i=7;i<=10;i++)ctx.lineTo(...curve.point(i/10));ctx.stroke();
       ctx.globalAlpha=.65+.35*k;ctx.fillStyle=(w.trail&&w.trail[1])||'#ffffff';
       ctx.beginPath();ctx.arc(...curve.D,1.1+k*1.3,0,Math.PI*2);ctx.fill();ctx.restore();
     }

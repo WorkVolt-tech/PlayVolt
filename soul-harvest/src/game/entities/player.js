@@ -13,7 +13,7 @@ import { GROUND, MAP_H, S, WORLD_W, ctx, shake } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, updateCam, worldToScreen } from '../core/util.js';
 import { game } from '../game.js';
 import { restAngle } from '../gear.js';
-import { FAR_SHOULDER, HIT_ARM, HIT_FAR_ARM, LIFT, OFF_DAGGER, SHOULDER, drawHero, whipMotion } from '../hero.js';
+import { FAR_SHOULDER, HIT_ARM, HIT_FAR_ARM, LIFT, OFF_DAGGER, SHOULDER, drawHero, whipWorldPose } from '../hero.js';
 import { dashCDMult, gearAttackSpeed, guardHit, onDodge, soulPhase } from '../loot/effects.js';
 import { onFinisher } from '../loot/soulweapon.js';
 import { levelUpBanner, showMsg, updateHP, updateMP, updatePotions, updateSkillCD, updateXP } from '../ui/hud.js';
@@ -117,6 +117,7 @@ export const player = {
 
   update(dt) {
     if (this.dead) return;
+    let whipFrame=null;
     this.animT++;
     if (this.dashCD > 0) this.dashCD -= dt;
     if (this.iframes > 0) this.iframes -= dt;
@@ -298,11 +299,15 @@ export const player = {
           addPart(this.x + this.dir * 30, this.y + d.oy, d.heavy ? '#ffaa44' : '#e8d8b0', d.heavy ? 10 : 5, d.heavy ? 6 : 4);
           if (d.heavy) shake.t = Math.max(shake.t, 3);
         }
-        if (d.shot) { /* no blade to trace */ } else if (a.t >= d.a0 && a.t - dt <= d.a1) {
+        if (d.shot) { /* no blade to trace */ } else if (a.t >= d.a0 && (S.ATK.type==='whip'?prevT:a.t-dt) <= d.a1) {
           // trace every blade from where it was last step to where it is now — hits land only where steel passes
           const pts = [];
-          for (const b of this.blades()) sweep(a.prev[b.key] || b.at(d.a0), b.pose, b.shape, pts);
-          for (const b of this.blades()) a.prev[b.key] = b.pose;
+          for (const b of this.blades()) {
+            const previous=a.prev[b.key]||b.at(d.a0);
+            sweep(previous,b.pose,b.shape,pts);
+            if(b.shape.chain)whipFrame={attack:a,previous,shape:b.shape,len:d.blade};
+            a.prev[b.key]=b.pose;
+          }
           const bb = bbox(pts);
           this.atkBox = { pts, wx: (bb.x0 + bb.x1) / 2, y: (bb.y0 + bb.y1) / 2, w: bb.x1 - bb.x0, h: bb.y1 - bb.y0,
                           dmg: d.dmg, kb: d.kb, stop: d.stop, shake: d.shake, heavy: d.heavy, pogo: d.pogo, pull: d.pull, stun: d.stun, launch: d.launch, exec: d.exec, hit: a.hit };
@@ -386,6 +391,13 @@ export const player = {
     if (this.onGround) this.runPhase += Math.abs(this.vx) * .085;
     if (!this.onGround) this.crouching = false;
     this.crouchAmt += ((this.crouching ? 1 : 0) - this.crouchAmt) * .35;
+    // Refresh after movement so the hitbox matches the rendered chain.
+    if(whipFrame&&this.atkBox&&this.atkBox.hit===whipFrame.attack.hit){
+      const a=whipFrame.attack,pose=whipWorldPose(this,a.def,Math.min(a.t,a.def.a1),whipFrame.len);
+      const pts=sweep(whipFrame.previous,pose,whipFrame.shape,[]),bb=bbox(pts);
+      a.prev.main=pose;
+      if(bb)Object.assign(this.atkBox,{pts,wx:(bb.x0+bb.x1)/2,y:(bb.y0+bb.y1)/2,w:bb.x1-bb.x0,h:bb.y1-bb.y0});
+    }
   },
 
   startAttack(down) {
@@ -485,17 +497,13 @@ export const player = {
     const w = S.kit.gear.weapon;
     if (!d.off) {
       const t = w.type, len = d.blade * (t === 'spear' && d.id !== 'tech' ? reachBonus() : 1);
-      const r0 = t === 'scythe' ? len * .55 : t === 'spear' ? len * .45 : t === 'axe' ? len * .5 : t === 'whip' ? len * .3 : t === 'gauntlets' ? 0 : 3;
+      const r0 = t === 'scythe' ? len * .55 : t === 'spear' ? len * .45 : t === 'axe' ? len * .5 : t === 'whip' ? 4 : t === 'gauntlets' ? 0 : 3;
       const shape = { dir, arm: HIT_ARM, r0, r1: len + (t === 'axe' ? 5 : 2), hook: t === 'scythe' ? 24 : t === 'axe' ? 10 : 0 };
-      // The whip's active cord is straight, with the same hand anchor
-      // and angle as its new visual timeline. Other melee traces stay unchanged.
+      // Trace the full flexible centerline, from the first link to the tip.
       const whip=t==='whip' && d.id!=='plunge';
-      if(whip){shape.arm=0;if(d.whipStyle==='helicopter'||d.id==='air')shape.flat=.24;}
+      if(whip){shape.chain=true;shape.arm=0;}
       const at = time => {
-        if(whip){
-          const m=whipMotion({def:d,t:time},0,0,len);
-          return {x:this.x+dir*m.hand[0],y:this.y+upY+m.hand[1],a:m.angle,ext:0};
-        }
+        if(whip)return whipWorldPose(this,d,time,len);
         return {x:this.x+dir*SHOULDER.x,y:this.y+upY+SHOULDER.y,a:this.moveAngle(d,time),ext:this.moveExt(d,time)};
       };
       out.push({ key:'main',shape,at,pose:at(Math.min(a.t,d.a1)) });
