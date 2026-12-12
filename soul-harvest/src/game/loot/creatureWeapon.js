@@ -1,3 +1,4 @@
+import { applySoulControl } from './soulCombatChecks.js';
 // Creature-specific weapon payloads. No skill casts, mana costs or movement overrides.
 // Damage D is supplied by the weapon's existing proc and class/rank scaling.
 // Each proc is bounded; no recursive weapon-hit procs. All timed objects live
@@ -35,8 +36,8 @@ export function createCreatureWeaponPayloads({near,hurt,heal,ring,zapLine,addFx,
  const targets=(x,y,e,r,n)=>[...(live(e)&&Math.hypot(e.wx-x,e.y-y)<r?[e]:[]),...near(x,y,r,new Set(e?[e]:[]),n)].slice(0,n);
  const hit=(o,d,c,spectral=false)=>{if(!live(o)||player.dead)return 0;const before=o.hp;hurt(o,d,c,spectral);return Math.max(0,before-o.hp);};
  const slow=(o,t=1200)=>{if(live(o))o.slowT=Math.max(o.slowT||0,t);};
- const root=(o,t=500)=>{if(live(o)&&!o.isBoss)o.stun=Math.max(o.stun||0,t);};
- const freeze=(o,t=850)=>{if(!live(o))return;slow(o,1200);if(!o.isBoss&&!(o.iceCD>Date.now())){o.frozen=Math.max(o.frozen||0,t);o.iceCD=Date.now()+3000;}};
+ const root=(o,t=500)=>applySoulControl(o,'stun',t);
+ const freeze=(o,t=850)=>{if(!live(o))return;slow(o,1200);applySoulControl(o,'frozen',t);};
  const poison=(o,d,t=1500)=>{if(!live(o))return;const p=o.poison?.t>0?o.poison:null;o.poison={t:Math.max(t,p?.t||0),n:Math.max(1,p?.n||0),d:Math.max(p?.d||0,Math.max(1,Math.round(d))),k:p?.k||0};};
  const pull=(o,x,f=4)=>{if(live(o)&&!o.isBoss)o.vx=(o.vx||0)+Math.sign(x-o.wx)*f;};
  const guard=t=>{if(!player.dead)player.iframes=Math.max(player.iframes||0,t);};
@@ -98,7 +99,7 @@ export function createCreatureWeaponPayloads({near,hurt,heal,ring,zapLine,addFx,
  brass(x,y,e,D){const c='#e8bd66',o=targets(x,y,e,80,1)[0];if(o){hit(o,D*.95,c);impact(o,c,'cog');}guard(250);stamp('shield',player.x,player.y-9,c,250,1.3);},
  tesla(x,y,e,D){const c='#88ddff';pulse(x,y,c,'coil',300,3,()=>{const o=targets(x,y,null,145,1)[0];if(o){zapLine({x,y:y-12},{x:o.wx,y:o.y},c);hit(o,D*.38,c);}},t=>{glyph('coil',x,y-5,c,t,1.4);glow(worldToScreen(x),y-15,c,13,.45);});},
  spark(x,y,e,D){const c='#fff080';pulse(x,y,c,'spark',220,3,()=>{for(const o of targets(x,y,e,70,2)){hit(o,D*.27,c);zapLine({x,y},{x:o.wx,y:o.y},c);}},t=>{for(let i=0;i<4;i++){const a=t*.009+i*Math.PI/2;glyph('spark',x+Math.cos(a)*38,y+Math.sin(a)*23,c,t,.7);}});},
- tinker(x,y,e,D){const c='#d8b070';pulse(x,y+8,c,'trap',300,1,()=>{for(const o of targets(x,y,e,56,3)){hit(o,D*(o===e?.95:.45),c);if(live(o)&&!o.isBoss){o.vy=Math.min(o.vy||0,-5);root(o,350);}impact(o,c,'trap');}burst(x,y,c,48);});},
+ tinker(x,y,e,D){const c='#d8b070';pulse(x,y+8,c,'trap',300,1,()=>{for(const o of targets(x,y,e,56,3)){hit(o,D*(o===e?.95:.45),c);if(live(o)&&!o.isBoss){if(root(o,350))o.vy=Math.min(o.vy||0,-5);}impact(o,c,'trap');}burst(x,y,c,48);});},
  gyro(x,y,e,D){const c='#e8c070',ts=targets(x,y,e,180,4);let prev={wx:x,y};ts.forEach((o,i)=>{const from=prev;prev=o;addFx({t:0,done:false,update(dt){if(player.dead)return false;this.t+=dt;if(this.t>=140*(i+1)&&!this.done){this.done=true;hit(o,D*(i===0?.7:.38),c);if(live(o))impact(o,c,'cog');}return this.t<140*(i+1);},draw(){if(this.t<140*i)return;const k=Math.min(1,(this.t-140*i)/140);glyph('gyro',from.wx+(o.wx-from.wx)*k,from.y+(o.y-from.y)*k-12*Math.sin(k*Math.PI),c,this.t);}});});},
  rimespear(x,y,e,D){const c='#bfeaff';for(const [i,o] of targets(x,y,e,155,3).entries())fly('spear',x-22,y-15+i*8,o,c,130+i*35,v=>{hit(v,D*(i===0?.95:.4),c);freeze(v,900);impact(v,c);},0);},
  frostwing(x,y,e,D){const c='#9fd8ff';for(const [i,o] of targets(x,y,e,165,3).entries())fly('bat',x,y-25,o,c,220+i*50,v=>{hit(v,D*(i===0?.85:.45),c);slow(v,1600);impact(v,c);},38);},

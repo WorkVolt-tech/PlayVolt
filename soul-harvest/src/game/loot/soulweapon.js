@@ -1,11 +1,13 @@
 // Soul-infused weapons. One soul per weapon. The weapon glows in the soul's colour, its swing trail / shots take
 import { slashGeometry, drawSoulSlash, drawSoulMelee, drawSoulImpact } from './weaponSoulVisuals.js';
 import { createCreatureWeaponPayloads, CREATURE_WEAPON_TEXT } from './creatureWeapon.js';
-import { TOUGH, bloodMult, meleeDamage } from '../combat/attrs.js';
+import { contact, wallContact, enemyContact, visible, nextSoulShot, applySoulControl } from './soulCombatChecks.js';
+import { platforms } from '../world/level.js';
+import { bloodMult, meleeDamage } from '../combat/attrs.js';
 import { addFx, soulWeaponMultiplier } from '../combat/skills.js';
-import { formPayload } from '../combat/soulforms.js';
+import { formPayload, formOf } from '../combat/soulforms.js';
 import { CREATURE_SOULS, SOUL } from '../combat/souls.js';
-import { S, ctx, shake } from '../core/state.js';
+import { S, ctx, shake, cam, VW, VH } from '../core/state.js';
 import { addPart, floatTxt, worldToScreen } from '../core/util.js';
 import { glow } from '../entities/enemy.js';
 import { knock, player } from '../entities/player.js';
@@ -46,14 +48,13 @@ export const wsoulCost = { souls: 40, dust: 20 };
 const ws = () => (S.kit && S.kit.stats.wsoul) || null;
 const foes = () => game.enemies.filter(e => !e.dead && !e.hidden);
 const rankMul = (w=ws()) => soulWeaponMultiplier(w?.rank||1);
-function hurt(e, base, col, spectral=false) {
-  if (!e || e.dead || e.hidden) return 0;
-  const r = meleeDamage(base, e, S.ATK.type);
-  if (spectral && (e.isBoss || e.type.armor)) r.dmg = Math.round(r.dmg / (1 - (e.isBoss ? TOUGH.boss : TOUGH.armored)));   // the wraith ignores armor
-  const d = r.dmg;
-  e.lastWeapon = S.ATK.type; e.hit(d); e.hitFlash = Math.max(e.hitFlash || 0, 90);
+function hurt(e,base,col,spectral=false,weapon=S.ATK.type){
+  if(!e||e.dead||e.hidden||player.dead)return 0;
+  const r=meleeDamage(base,e,weapon,{ignoreArmor:spectral});
+  const d=r.dmg,before=e.hp;
+  e.lastWeapon=weapon;e.hit(d); e.hitFlash = Math.max(e.hitFlash || 0, 90);
   floatTxt(e.wx, e.y - 34, '-' + d, r.crit ? '#ffffff' : col); if (r.crit) floatTxt(e.wx, e.y - 48, 'CRIT!', '#fff0a0');
-  return d;
+  return Math.max(0,before-e.hp);
 }
 const near = (x, y, r, skip, n = 99) => foes().filter(e => !skip.has(e) && Math.hypot(e.wx - x, e.y - y) < r).sort((a, b) => Math.hypot(a.wx - x, a.y - y) - Math.hypot(b.wx - x, b.y - y)).slice(0, n);
 function ring(x, y, col, R, ms = 320, flat = .5) {
@@ -71,13 +72,13 @@ const heal = n => { if (n <= 0 || player.dead) return; player.hp = Math.min(play
 const PAYLOAD = {
   fire(x, y, e, D) { ring(x, y, '#ff7a2a', 60); addPart(x, y, '#ff6600', 10, 5);
     for (const o of near(x, y, 65, new Set())) { hurt(o, D * (o === e ? 1 : .6), '#ffaa44'); if(!o.dead)o.burn={t:2000,d:Math.max(o.burn?.d||0,2,Math.round(D*.12)),k:o.burn?.t>0?(o.burn.k||0):0}; } },
-  ice(x, y, e, D) { ring(x, y, '#bfeaff', 50, 300, .6); for (const o of e ? [e] : near(x, y, 50, new Set(), 2)) { hurt(o, D, '#bfeaff'); if (!o.isBoss) { o.frozen = Math.max(o.frozen || 0, 1400); floatTxt(o.wx, o.y - 56, 'FROZEN', '#9fe0ff'); } } },
+  ice(x, y, e, D) { ring(x, y, '#bfeaff', 50, 300, .6); for (const o of e ? [e] : near(x, y, 50, new Set(), 2)) { hurt(o, D, '#bfeaff'); if (applySoulControl(o,'frozen',1400)) { floatTxt(o.wx, o.y - 56, 'FROZEN', '#9fe0ff'); } } },
   lightning(x, y, e, D) { const hit = new Set(e ? [e] : []); if (e) hurt(e, D, '#ffee66'); let from = { x, y };
     for (const o of near(x, y, 190, hit, 3)) { zapLine(from, { x: o.wx, y: o.y }, '#ffe04a'); hurt(o, D * .7, '#ffee66'); hit.add(o); from = { x: o.wx, y: o.y }; } },
   bat(x, y, e, D) { if (e) hurt(e, D * .6, '#c8a0ff');
     for (const o of near(x, y, 170, new Set(), 3)) addFx({ t: 0, o, sx: x, sy: y - 10, update(dt) { this.t += dt; if (this.t >= 260 && !this.done) { this.done = true; hurt(this.o, D * .45, '#c8a0ff'); addPart(this.o.wx, this.o.y, '#4a1460', 5, 3); } return this.t < 280; },
       draw() { const k = Math.min(1, this.t / 260), bx = worldToScreen(this.sx + (this.o.wx - this.sx) * k), by = this.sy + (this.o.y - this.sy) * k - Math.sin(k * Math.PI) * 30; glow(bx, by, '#8a3acc', 6, .6); ctx.fillStyle = '#2a0838'; ctx.fillRect(bx - 4, by - 1, 8, 2); } }); },
-  bone(x, y, e, D) { for (const o of e ? [e, ...near(x, y, 60, new Set([e]), 2)] : near(x, y, 60, new Set(), 3)) { hurt(o, D * (o === e ? 1 : .6), '#e8d8b0'); o.stun = Math.max(o.stun || 0, 500); knock(o, 0, 0); o.vy = Math.min(o.vy || 0, -4);
+  bone(x, y, e, D) { for (const o of e ? [e, ...near(x, y, 60, new Set([e]), 2)] : near(x, y, 60, new Set(), 3)) { hurt(o, D * (o === e ? 1 : .6), '#e8d8b0'); if(applySoulControl(o,'stun',500)){knock(o,0,0);o.vy=Math.min(o.vy||0,-4);}
       addFx({ t: 0, x: o.wx, y: o.y + o.h / 2, update(dt) { this.t += dt; return this.t < 350; }, draw() { const k = this.t < 100 ? this.t / 100 : 1 - (this.t - 100) / 250, sx = worldToScreen(this.x); ctx.save(); ctx.globalAlpha = Math.max(0, k); ctx.fillStyle = '#e8e4d8';
         for (const dx of [-7, 0, 7]) { ctx.beginPath(); ctx.moveTo(sx + dx - 3, this.y); ctx.lineTo(sx + dx, this.y - 26 * k - (dx ? 0 : 8)); ctx.lineTo(sx + dx + 3, this.y); ctx.fill(); } ctx.restore(); } }); } },
   blood(x, y, e, D) { let got = 0; for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) got += hurt(o, D * bloodMult(), '#ff4466'); addPart(x, y, '#cc0033', 10, 4);
@@ -89,8 +90,8 @@ const PAYLOAD = {
       draw() { const sx = worldToScreen(this.x); glow(sx, this.y, '#33cc66', 9, .7); ctx.fillStyle = '#e8e4d8'; ctx.beginPath(); ctx.arc(sx, this.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#1a1010'; ctx.fillRect(sx - 3, this.y - 2, 2, 2); ctx.fillRect(sx + 1, this.y - 2, 2, 2); } }); },
   drain(x, y, e, D) { let got = 0; for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) got += hurt(o, D, '#e8a0e8');
     if (got) { heal(Math.round(got * .2)); player.mp = Math.min(player.maxMp, player.mp + Math.max(2, Math.round(got * .08))); if (S.updateMP) S.updateMP(); addPart(player.x, player.y, '#e070e0', 6, 2); } },
-  venom(x, y, e, D) { ring(x, y, '#8ae03a', 55, 500, .4); for (const o of near(x, y, 60, new Set())) { hurt(o, D * (o === e ? .8 : .5), '#aaff66'); o.poison = { t: 3000, n: 3, d: Math.max(2, Math.round(D * .18)), k: o.poison?.t>0?(o.poison.k||0):0 }; } },
-  thorn(x, y, e, D) { for (const o of e ? [e, ...near(x, y, 55, new Set([e]), 2)] : near(x, y, 55, new Set(), 3)) { hurt(o, D * (o === e ? 1 : .6), '#9aff7a'); if (!o.isBoss) o.stun = Math.max(o.stun || 0, 1000); addPart(o.wx, o.y + o.h / 2, '#3a6a1a', 8, 4); } },
+  venom(x, y, e, D) { ring(x, y, '#8ae03a', 55, 500, .4); for (const o of near(x, y, 60, new Set())) { hurt(o, D * (o === e ? .8 : .5), '#aaff66'); if(!o.dead)o.poison={t:3000,n:Math.max(3,o.poison?.n||0),d:Math.max(2,o.poison?.d||0,Math.round(D*.18)),k:o.poison?.t>0?(o.poison.k||0):0}; } },
+  thorn(x, y, e, D) { for (const o of e ? [e, ...near(x, y, 55, new Set([e]), 2)] : near(x, y, 55, new Set(), 3)) { hurt(o, D * (o === e ? 1 : .6), '#9aff7a'); applySoulControl(o,'stun',1000); addPart(o.wx, o.y + o.h / 2, '#3a6a1a', 8, 4); } },
   gear(x, y, e, D) { const hit = new Set(e ? [e] : []); if (e) hurt(e, D, '#ffd27a'); let from = { x, y };
     for (const o of near(x, y, 220, hit, 2)) { zapLine(from, { x: o.wx, y: o.y }, '#e8b050'); hurt(o, D * .75, '#ffd27a'); hit.add(o); from = { x: o.wx, y: o.y }; addPart(o.wx, o.y, '#d8a040', 6, 3); } },
   holy(x, y, e, D) { for (const o of e ? [e] : near(x, y, 50, new Set(), 2)) { const und = /Skeleton|Ghost|Wraith|Ghoul|Husk|Wisp|Walker|Bones|Necromancer|Caller|Witch|Colossus|Grave/.test(o.type.label || ''); hurt(o, D * (und ? 1.6 : 1), '#fff0b0');
@@ -112,24 +113,35 @@ for(const s of CREATURE_SOULS){
 }
 export function weaponSoulReady(type,id){return Object.prototype.hasOwnProperty.call(SHAPE_TXT,type)&&Object.prototype.hasOwnProperty.call(PAYLOAD,id)&&typeof PAYLOAD[id]==='function'&&!!PAYLOAD_TXT[id]&&!!WSOUL_COL[id];}
 export const soulPassesWalls=id=>id==='ghost'||!!SOUL[id]?.parents?.includes('ghost');
-function payload(x,y,e,D,w=ws()){if(w&&PAYLOAD[w.id])formPayload(PAYLOAD[w.id],x,y,e,D);}   // the class reshapes it (soulforms.js)
+function snapshotSoul(w=ws()){return w?{...w,weapon:S.ATK.type,form:formOf()}:null;}
+function payload(x,y,e,D,w=ws()){if(w&&PAYLOAD[w.id])formPayload(PAYLOAD[w.id],x,y,e,D,w.form===undefined?formOf():w.form);}   // the class reshapes it (soulforms.js)
 
 // ── melee shapes: the finisher of the combo releases the soul in the weapon's own way ──
 const fwd = () => player.dir;
 function slash(type,D,col,blade){
-  const geo=slashGeometry(type,blade),dir=fwd(),origin=player.x+dir*geo.launch,y=player.y-5,soul={...ws()},hit=new Set();
-  addFx({t:0,x:origin,y,update(dt){if(player.dead)return false;const previous=this.x;this.t=Math.min(geo.ms,this.t+dt);this.x=origin+dir*geo.range*this.t/geo.ms;
-    for(const e of foes()){if(hit.has(e))continue;const left=Math.min(previous,this.x)-geo.w*.65,right=Math.max(previous,this.x)+geo.w*.65;
-      if(e.wx+e.w/2>=left&&e.wx-e.w/2<=right&&Math.abs(e.y-y)<=geo.h+e.h/2){hit.add(e);payload(e.wx,e.y,e,D,soul);soulImpact(type,soul,e.wx,e.y,geo.h*.8);}}
-    return this.t<geo.ms;},draw(){drawSoulSlash(ctx,worldToScreen(this.x),y,dir,geo,soul.id,col,this.t);}});
+  const geo=slashGeometry(type,blade),dir=fwd(),origin=player.x+dir*geo.launch,y=player.y-5,soul=snapshotSoul(),hit=new Set();
+  addFx({t:0,x:origin,y,update(dt){if(player.dead)return false;const previous=this.x;this.t=Math.min(geo.ms,this.t+dt);const next=origin+dir*geo.range*this.t/geo.ms;
+    const wall=soulPassesWalls(soul.id)?Infinity:wallContact(platforms,previous,y,next,y);
+    this.x=Number.isFinite(wall)?previous+(next-previous)*wall:next;
+    for(const e of foes()){if(hit.has(e))continue;const t=enemyContact(e,previous,y,next,y,geo.w*.65,geo.h);
+      if(t<=1&&t<wall){hit.add(e);payload(e.wx,e.y,e,D,soul);soulImpact(type,soul,e.wx,e.y,geo.h*.8);}}
+    if(Number.isFinite(wall)){soulImpact(type,soul,this.x,y,geo.h*.6);return false;}
+    return this.t<geo.ms;},draw(){if(visible(this.x,y,cam,VW,VH,110))drawSoulSlash(ctx,worldToScreen(this.x),y,dir,geo,soul.id,col,this.t);}});
 }
-function soulImpact(type,soul,x,y,r){const ms=type==='bazooka'?540:320;addFx({t:0,update(dt){this.t+=dt;return this.t<ms;},draw(){drawSoulImpact(ctx,type,soul.id,soul.col||WSOUL_COL[soul.id],worldToScreen(x),y,this.t,ms,r);}});}
+function soulImpact(type,soul,x,y,r){const ms=type==='bazooka'?540:320;addFx({t:0,update(dt){this.t+=dt;return this.t<ms;},draw(){if(!visible(x,y,cam,VW,VH,r+30))return;drawSoulImpact(ctx,type,soul.id,soul.col||WSOUL_COL[soul.id],worldToScreen(x),y,this.t,ms,r);}});}
 function traveller(o) {          // a moving hitbox that applies the payload to each foe once
-  o.t = 0; o.hit = new Set(); o.soul=ws()?{...ws()}:null; o.dir=fwd();
+  o.t = 0; o.hit = new Set(); o.soul=snapshotSoul(); o.dir=fwd();
   o.update = function (dt) {
-    this.t += dt; this.x += this.vx; this.y += this.vy || 0; if (this.back && this.t > this.back) { this.vx += (player.x > this.x ? 1 : -1) * .9; if (Math.abs(player.x - this.x) < 20 && this.t > this.back + 100) return false; }
-    for (const e of foes()) if (!this.hit.has(e) && Math.abs(e.wx - this.x) < e.w / 2 + this.r && Math.abs(e.y - this.y) < e.h / 2 + this.r) { this.hit.add(e); payload(e.wx,e.y,e,this.D,this.soul); soulImpact(this.type,this.soul,e.wx,e.y,20); }
-    if (Math.random() < .6) addPart(this.x, this.y, this.col, 1, 1.5);
+    if(player.dead)return false;
+    const step=Math.max(0,Math.min(dt,this.life-this.t))/16.667,px=this.x,py=this.y;this.t+=dt;
+    if(this.back&&this.t>this.back){this.vx+=Math.sign(player.x-this.x)*.9*step;this.vx=Math.max(-13,Math.min(13,this.vx));}
+    const nx=px+this.vx*step,ny=py+(this.vy||0)*step;
+    const wall=soulPassesWalls(this.soul.id)?Infinity:wallContact(platforms,px,py,nx,ny);
+    this.x=Number.isFinite(wall)?px+(nx-px)*wall:nx;this.y=Number.isFinite(wall)?py+(ny-py)*wall:ny;
+    for(const e of foes()){if(this.hit.has(e))continue;const t=enemyContact(e,px,py,nx,ny,this.r,this.r);if(t<=1&&t<wall){this.hit.add(e);payload(e.wx,e.y,e,this.D,this.soul);soulImpact(this.type,this.soul,e.wx,e.y,20);}}
+    if(Number.isFinite(wall)){soulImpact(this.type,this.soul,this.x,this.y,18);return false;}
+    if(this.back&&this.t>this.back+100&&Math.abs(player.x-this.x)<20)return false;
+    if (visible(this.x,this.y,cam,VW,VH)&&Math.random() < .6) addPart(this.x, this.y, this.col, 1, 1.5);
     return this.t < this.life;
   };
   return addFx(o);
@@ -138,13 +150,13 @@ const SHAPES = {
   sword(D,col,def){slash('sword',D,col,def.blade||42);},
   greatsword(D,col,def){slash('greatsword',D,col,def.blade||58);shake.t=Math.max(shake.t,6);},
   axe(D, col) { traveller({ type:'axe', x: player.x + fwd() * 20, y: player.y - 8, vx: fwd() * 9, r: 14, D, col, life: 1100, back: 330,
-    draw(){drawSoulMelee(ctx,'axe',this.soul.id,col,worldToScreen(this.x),this.y,this.t,{dir:this.dir,life:this.life});} }); },
+    draw(){if(!visible(this.x,this.y,cam,VW,VH))return;drawSoulMelee(ctx,'axe',this.soul.id,col,worldToScreen(this.x),this.y,this.t,{dir:this.dir,life:this.life});} }); },
   scythe(D,col){const x=player.x,y=player.y,id=ws().id;addFx({t:0,update(dt){this.t+=dt;return this.t<360;},draw(){drawSoulMelee(ctx,'scythe',id,col,worldToScreen(x),y,this.t,{life:360});}});for(const e of near(x,y,115,new Set()))payload(e.wx,e.y,e,D);},
   daggers(D, col) { for (const a of [-.18, 0, .18]) traveller({ type:'daggers', x: player.x + fwd() * 14, y: player.y - 8, vx: fwd() * Math.cos(a) * 10, vy: Math.sin(a) * 10, r: 8, D: D * .35, col, life: 380,
-    draw(){drawSoulMelee(ctx,'daggers',this.soul.id,col,worldToScreen(this.x),this.y,this.t,{dir:this.dir,angle:a,life:this.life});} }); },
-  spear(D, col) { const dir=fwd(),id=ws().id,x0=player.x+dir*20,x1=x0+dir*260,y=player.y-8;
-    for (const e of foes()) if ((e.wx - x0) * fwd() >= -10 && (e.wx - x1) * fwd() <= 10 && Math.abs(e.y - y) < e.h / 2 + 10) payload(e.wx, e.y, e, D);
-    addFx({t:0,update(dt){this.t+=dt;return this.t<240;},draw(){drawSoulMelee(ctx,'spear',id,col,worldToScreen(x0),y,this.t,{dir,life:240,length:260});}}); },
+    draw(){if(!visible(this.x,this.y,cam,VW,VH))return;drawSoulMelee(ctx,'daggers',this.soul.id,col,worldToScreen(this.x),this.y,this.t,{dir:this.dir,angle:a,life:this.life});} }); },
+  spear(D, col) { const dir=fwd(),id=ws().id,x0=player.x+dir*20,y=player.y-8,wall=soulPassesWalls(id)?Infinity:wallContact(platforms,x0,y,x0+dir*260,y),length=260*Math.min(1,wall),x1=x0+dir*length;
+    for(const e of foes())if(enemyContact(e,x0,y,x1,y,0,10)<=1&&(wall===Infinity||(e.wx-x0)*dir<length))payload(e.wx,e.y,e,D);
+    addFx({t:0,update(dt){this.t+=dt;return this.t<240;},draw(){drawSoulMelee(ctx,'spear',id,col,worldToScreen(x0),y,this.t,{dir,life:240,length:Math.max(1,length)});}}); },
   gauntlets(D, col) { const t = foes().filter(e => (e.wx - player.x) * fwd() > -10 && Math.abs(e.wx - player.x) < 150).sort((a, b) => Math.abs(a.wx - player.x) - Math.abs(b.wx - player.x))[0];
     const id=ws().id,x=t?t.wx:player.x+fwd()*70,y=t?t.y:player.y; payload(x, y, t || null, D * .9);
     addFx({t:0,update(dt){this.t+=dt;return this.t<320;},draw(){drawSoulMelee(ctx,'gauntlets',id,col,worldToScreen(x),y,this.t,{life:320});}}); },
@@ -163,7 +175,8 @@ export function onFinisher(def) {
 }
 // ranged: which shots carry the soul (each weapon has its own rhythm)
 const EVERY = { staff: 3, wand: 3, glock: 4, machinegun: 6 };
-let shotN = 0;
+const shotCounters=Object.create(null);
+export function resetSoulShots(){for(const k of Object.keys(shotCounters))delete shotCounters[k];}
 export function soulShot(def) {
   const w = ws(); if (!w) return null;
   const t = S.ATK.type;
@@ -171,8 +184,8 @@ export function soulShot(def) {
   if (t === 'bow') carry = !!def.heavy;                        // the 3-arrow volley
   else if (t === 'crossbow' || t === 'revolver' || t === 'bazooka') carry = true;
   else if (t === 'rifle') carry = !!(def.fires && player.atk && player.atk.fired === def.fires.length);   // last round of the burst
-  else if (EVERY[t]) carry = ++shotN % EVERY[t] === 0;
-  return carry ? { id:w.id, rank:w.rank, weapon:t, col:WSOUL_COL[w.id], big:t==='bazooka', spectral:soulPassesWalls(w.id) } : null;
+  else if (EVERY[t]) carry = nextSoulShot(shotCounters,t,EVERY[t]);
+  return carry ? { id:w.id, rank:w.rank, weapon:t, form:formOf(), col:WSOUL_COL[w.id], big:t==='bazooka', spectral:soulPassesWalls(w.id) } : null;
 }
 export function shotPayload(s, e) {
   const D = Math.round(s.dmg * (s.soul.big ? .45 : .4) * rankMul(s.soul));

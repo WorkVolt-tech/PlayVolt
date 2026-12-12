@@ -126,8 +126,7 @@ export const formHaste = () => (swift.haste > 0 ? .2 : 0);
 export function updateForms(dt) { if (swift.haste > 0) swift.haste -= dt; }
 
 // ── soul-infused weapons: reshape the payload by class ──
-export function formPayload(run, x, y, e, D) {
-  const f = formOf();
+export function formPayload(run,x,y,e,D,f=formOf()) {
   if (!f) return run(x, y, e, D);
   if (f === 'heavy') { run(x, y, e, D * 1.25); quake(x, y, D * .3, 55); return; }
   if (f === 'swift') { run(x, y, e, D * .65); shards(x, y, D * .4, 2, e); return; }

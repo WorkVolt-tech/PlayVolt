@@ -67,7 +67,7 @@ export function damageTaken(d) {
 export function meleeDamage(base, e, type, opts={}) {
   let d = base * physMult(type,opts.scale) * gearDamageMult(e) * (.85 + Math.random() * .3);   // weapons roll within their damage range
   if (S.kit && S.kit.gear.weapon.blood) d *= 1 + pts('vit') * .006;                     // blood-forged weapons: VIT adds a little to every hit (never as much as a main attribute)
-  const tough = e.isBoss ? TOUGH.boss : e.type.armor ? TOUGH.armored : 0;
+  const tough = opts.ignoreArmor ? 0 : e.isBoss ? TOUGH.boss : e.type?.armor ? TOUGH.armored : 0;
   const st = (S.kit && S.kit.stats) || {}, magic = type === 'staff' || type === 'wand';
   d *= 1 - Math.max(0, tough - armorPen() - (type === 'axe' ? .25 : 0) - (magic ? (st.mpen || 0) : (st.apen || 0)) / 100);   // axes bite through armor; armor / magic penetration
   const crit = forcedCrit() || masteryCrit() || formCrit() || Math.random() < Math.min(.75,critChance()+(opts.critBonus||0));
