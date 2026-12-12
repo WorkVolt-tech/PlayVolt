@@ -609,3 +609,33 @@
 .forge-soul{display:flex;flex-direction:column;gap:8px;padding:8px 0;border-top:1px solid #49304e}.forge-search{display:flex;flex-direction:column;gap:4px;color:#c8b8d8;font-size:12px}.forge-search input{min-width:0;width:100%;box-sizing:border-box;background:#140b1c;color:#eee0ee;border:1px solid #67466b;border-radius:5px;padding:8px}.forge-soul-count{color:#d8c4df;font-size:12px}.forge-soul-grid{max-height:260px;overflow:auto;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));padding:2px}.forge-soul-grid .ws-n{overflow-wrap:anywhere;text-align:center}.forge-confirm{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.forge-confirm .ws-go{white-space:normal}.forge-soul .ws-cost{margin-left:0}
 
 .lab-panel{padding:12px;display:grid;gap:10px;overflow:auto;max-height:65vh}.lab-panel h3{margin:0;color:#f2c477}.lab-selects{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lab-selects label{display:grid;gap:4px;min-width:0;font-size:12px;color:#dbc8a8}.lab-selects select{width:100%;min-width:0;background:#1c1325;color:#f4e4c5;border:1px solid #765c46;border-radius:6px;padding:9px;font-size:14px}.lab-protection{display:flex;gap:8px;align-items:center}.lab-actions{display:flex;gap:6px;flex-wrap:wrap}.lab-panel .ws-go{min-height:42px}.lab-panel .wp-help{margin:0}@media(max-width:460px){.lab-panel{padding:8px;gap:8px}.lab-selects select{font-size:13px}}
+
+/* Separate active and passive pages: only the catalogue scrolls. */
+.armory-card.skill-armory{display:flex;flex-direction:column;overflow:hidden;height:min(660px,100%);min-height:0;}
+.skill-armory>.armory-head,.skill-armory>.sub-tabs{flex:none;}
+.skill-page{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;gap:8px;padding:10px 14px 14px;}
+.skill-page-top{flex:none;min-width:0;}
+.skill-page .ps-title{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 4px;}
+.skill-tally{font:11px system-ui,sans-serif;color:#bba6ca;white-space:nowrap;}
+.skill-page .arm-help{margin:0 0 6px;}
+.skill-page .slot-row{display:grid;gap:6px;margin:0 0 8px;}
+.active-slot-row{grid-template-columns:repeat(2,minmax(0,1fr));}
+.passive-slot-row{grid-template-columns:repeat(3,minmax(0,1fr));}
+.skill-slot-wrap{position:relative;min-width:0;}
+.skill-slot-wrap .eslot{width:100%;height:auto;min-height:62px;padding:7px 15px 7px;gap:3px;}
+.skill-slot-wrap .eslot-name{font-size:10px;line-height:1.2;text-align:center;overflow-wrap:anywhere;}
+.eslot-effect{font:10px system-ui,sans-serif;color:#b9a7c5;text-align:center;line-height:1.2;}
+.skill-slot-wrap .eslot-clear{position:absolute;top:1px;right:2px;background:transparent;border:0;color:#df9caa;padding:4px;cursor:pointer;}
+.skill-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.skill-search{flex:1;min-width:110px;width:100%;font:13px system-ui,sans-serif;color:#e6d7ee;background:#1a0e22;border:1px solid #53345d;border-radius:5px;padding:8px;box-sizing:border-box;}
+.skill-filter{display:flex;gap:3px;flex-wrap:wrap;}
+.skill-filter .tab{font:11px system-ui,sans-serif;padding:6px 8px;min-height:30px;}
+.skill-catalog{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding-right:3px;margin:0;scrollbar-width:thin;}
+.skill-catalog .skill,.skill-catalog .ps-soul{min-width:0;min-height:55px;}
+.skill-catalog .skill-icon,.skill-catalog .ps-icon{flex:0 0 28px;text-align:center;}
+.skill-catalog .skill-name{font-size:11px;}
+.skill-catalog .skill-from,.skill-catalog .skill-desc,.skill-catalog .ps-text{overflow-wrap:anywhere;}
+.skill-catalog .skill-next{color:#947fa6;font-size:10px;}
+.skill-empty{grid-column:1/-1;padding:14px;text-align:center;color:#bba6ca;font:13px system-ui,sans-serif;}
+@media(max-width:600px){.powers-tabs{grid-template-columns:repeat(3,minmax(0,1fr));}.skill-page{padding:8px 10px 10px;gap:5px}.skill-page .arm-help{font-size:11px}.skill-page .skill-catalog{grid-template-columns:1fr;}.skill-slot-wrap .eslot{min-height:56px;padding:5px 13px;}.skill-slot-wrap .eslot-name{font-size:9px}.skill-tools{gap:4px}.skill-filter{flex:1;justify-content:space-between}.skill-filter .tab{flex:1;white-space:nowrap;padding:5px}.skill-search{font-size:16px;min-width:100%;padding:6px}.passive-page .skill-search{min-width:110px;width:auto;}}
+@media(max-height:480px) and (orientation:landscape){.skill-page .arm-help{display:none}.skill-slot-wrap .eslot{min-height:42px;flex-direction:row}.skill-slot-wrap .eslot-effect{display:none}.skill-page .slot-row{margin-bottom:4px}.skill-page .skill-page-top{gap:2px}}

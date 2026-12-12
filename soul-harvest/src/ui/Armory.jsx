@@ -1,4 +1,5 @@
 import SkillIcon from './SkillIcon.jsx';
+import { filterSkills } from './skillFilters.js';
 import { primaryLabel } from '../game/controls.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { heldLook, itemArt } from './itemArt.js';
@@ -451,82 +452,76 @@ function ClassTab({ w, onSkills }) {
 }
 
 // Passive souls: up to 3 collected souls give constant bonuses (stronger with the soul's rank).
-function PassiveSouls({ host }) {
-  const w = host.world && host.world();
-  const [, bump] = useState(0), [slot, setSlot] = useState(0);
-  if (!w || !w.passiveInfo) return null;
-  const info = w.passiveInfo(), byId = Object.fromEntries(info.souls.map(s => [s.id, s]));
-  const put = id => { if (w.setPassive(slot, id)) { bump(x => x + 1); const next = info.slots.findIndex((s, i) => i > slot && s.open); if (next > 0) setSlot(next); } };
-  return (
-    <div className="psouls">
-      <h3 className="ps-title">Passive souls</h3>
-      <p className="arm-help">A soul set here gives its bonus all the time — the higher its rank, the stronger. Attribute bonuses add to your totals. More slots open at levels 8 and 16.</p>
-      <div className="slot-row">
-        {info.slots.map((s, i) => {
-          const sv = s.id && byId[s.id];
-          return (
-            <button key={i} className={'eslot' + (slot === i ? ' sel' : '') + (s.open ? '' : ' locked')} disabled={!s.open} onClick={() => setSlot(i)}>
-              <span className="eslot-n">{i + 1}</span>
-              <span className="eslot-icon">{s.open ? (sv ? <SkillIcon id={sv.id} fallback={sv.icon}/> : '—') : '🔒'}</span>
-              <span className="eslot-name">{s.open ? (sv ? `${sv.name} · ${sv.now}` : 'empty') : 'Level ' + s.at}</span>
-              {sv && <span className="eslot-clear" role="button" aria-label="Clear slot" onClick={e => { e.stopPropagation(); w.setPassive(i, null); bump(x => x + 1); }}>✕</span>}
-            </button>
-          );
-        })}
-      </div>
-      {info.souls.length === 0 ? <p className="arm-help">No souls yet — defeat enemies to collect them.</p> : (
-        <div className="ps-list">
-          {info.souls.map(s => (
-            <button key={s.id} className={'ps-soul' + (s.slot >= 0 ? ' on' : '')} style={{ borderColor: s.slot >= 0 ? s.col : undefined }} onClick={() => put(s.id)} disabled={!info.slots[slot].open}>
-              <span className="ps-icon"><SkillIcon id={s.id} fallback={s.icon}/></span>
-              <span className="ps-text"><b>{s.name}</b> <i>{s.soul} · R{s.rank}{s.slot >= 0 ? ' · slot ' + (s.slot + 1) : ''}</i><span>{s.now}{s.next ? ` (rank ${s.rank + 1}: ${s.next})` : ''}</span></span>
-            </button>
-          ))}
-        </div>
-      )}
+function SkillSearch({query,setQuery,children}){
+ return <div className="skill-tools"><input className="skill-search" type="search" aria-label="Search skills" placeholder="Search skills…" value={query} onChange={e=>setQuery(e.target.value)}/>{children}</div>;
+}
+function PassiveSouls({host}){
+ const w=host.world&&host.world();
+ const [,bump]=useState(0),[slot,setSlot]=useState(0),[query,setQuery]=useState('');
+ if(!w||!w.passiveInfo)return null;
+ const info=w.passiveInfo(),byId=Object.fromEntries(info.souls.map(s=>[s.id,s]));
+ const equipped=info.slots.map(s=>s.id);
+ const list=filterSkills(info.souls,{query,equipped});
+ const put=id=>{if(w.setPassive(slot,id)){bump(x=>x+1);const next=info.slots.findIndex((s,i)=>i>slot&&s.open);if(next>=0)setSlot(next);}};
+ return <section className="skills-tab skill-page passive-page">
+   <div className="skill-page-top">
+    <h3 className="ps-title">Passive skills <span className="skill-tally">{equipped.filter(Boolean).length}/{info.slots.filter(s=>s.open).length} equipped</span></h3>
+    <p className="arm-help">Always-on bonuses. Select a slot, then a soul. Extra slots unlock at levels 8 and 16.</p>
+    <div className="slot-row passive-slot-row">
+      {info.slots.map((s,i)=>{const sv=s.id&&byId[s.id];return <div key={i} className="skill-slot-wrap">
+       <button className={'eslot'+(slot===i?' sel':'')+(s.open?'':' locked')} disabled={!s.open} aria-pressed={slot===i} onClick={()=>setSlot(i)}>
+        <span className="eslot-n">{i+1}</span><span className="eslot-icon">{s.open?(sv?<SkillIcon id={sv.id} fallback={sv.icon}/>: '—'):'🔒'}</span>
+        <span className="eslot-name">{s.open?(sv?.name||'Empty'):'Level '+s.at}</span>
+        {sv&&<span className="eslot-effect">{sv.now}</span>}
+       </button>{sv&&s.open&&<button className="eslot-clear" aria-label={'Clear passive slot '+(i+1)} onClick={()=>{w.setPassive(i,null);bump(x=>x+1);}}>✕</button>}
+      </div>;})}
     </div>
-  );
+    <SkillSearch query={query} setQuery={setQuery}><span className="skill-tally">{list.length} / {info.souls.length} collected</span></SkillSearch>
+   </div>
+   <div className="skill-catalog ps-list" aria-label="Collected passive skills">
+    {list.map(s=><button key={s.id} className={'ps-soul'+(s.slot>=0?' on':'')} style={{borderColor:s.slot>=0?s.col:undefined}} onClick={()=>put(s.id)} disabled={!info.slots[slot]?.open}>
+     <span className="ps-icon"><SkillIcon id={s.id} fallback={s.icon}/></span>
+     <span className="ps-text"><b>{s.name}</b><i>{s.soul} · R{s.rank}{s.slot>=0?' · Slot '+(s.slot+1):''}</i><span>{s.now}</span>{s.next&&<span className="skill-next">Next rank: {s.next}</span>}</span>
+    </button>)}
+    {!list.length&&<p className="skill-empty">{info.souls.length?'No matching passive skills.':'No souls collected yet. Defeat enemies to unlock passive skills.'}</p>}
+   </div>
+ </section>;
 }
 
-// Skills: equip any learned skill into any slot; see ranks and where to find the rest.
-function SkillsTab({ host }) {
-  const [state, setState] = useState(() => host.getSkills());
-  const [slot, setSlot] = useState(0);
-  const refresh = () => setState(host.getSkills());
-  const byId = Object.fromEntries(state.list.map(x => [x.id, x]));
-  const put = id => { host.setEquip(slot, id); refresh(); setSlot(s => Math.min(1, s + 1)); };
-  return (
-    <div className="skills-tab">
-      <p className="arm-help">You can equip 2 skills: your class skills (learned in the Class tab) and soul skills. Pick a slot, then a skill (or tap ⇄ on a skill slot during play). Soul skills rank up as you collect more of their souls (+10% damage per rank, maximum Rank 10 at 120 copies).</p>
-      <div className="slot-row">
-        {state.equip.map((id, i) => (
-          <button key={i} className={'eslot' + (slot === i ? ' sel' : '')} onClick={() => setSlot(i)}>
-            <span className="eslot-n">{i + 1}</span>
-            <span className="eslot-icon">{id ? <SkillIcon id={id} fallback={byId[id]?.icon}/> : '—'}</span>
-            <span className="eslot-name">{id ? byId[id].name : 'empty'}</span>
-            {id && <span className="eslot-clear" role="button" aria-label="Clear slot" onClick={e => { e.stopPropagation(); host.setEquip(i, null); refresh(); }}>✕</span>}
-          </button>
-        ))}
-      </div>
-      <PassiveSouls host={host} />
-      <h3 className="ps-title">Active skills</h3>
-      <div className="skill-list">
-        {state.list.map(x => {
-          const known = x.rank > 0, inSlot = state.equip.indexOf(x.id);
-          return (
-            <button key={x.id} className={'skill' + (known ? '' : ' locked') + (inSlot >= 0 ? ' on' : '')} disabled={!known} onClick={() => put(x.id)}>
-              <span className="skill-icon">{known ? <SkillIcon id={x.id} fallback={x.icon}/> : '🔒'}</span>
-              <span className="skill-text">
-                <span className="skill-name">{x.name}{known && <span className="skill-rank"> · Rank {x.rank}{inSlot >= 0 ? ' · slot ' + (inSlot + 1) : ''}</span>}</span>
-                <span className="skill-desc">{x.desc} · {x.mp} MP</span>
-                <span className="skill-from">{x.cls ? `Class skill · rank ${x.rank}/5` : known ? (x.next ? `Souls ${x.count}/${x.next} to rank ${x.rank + 1}` : 'Max rank') : 'Drops from: ' + x.from}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
+function SkillsTab({host}){
+ const [state,setState]=useState(()=>host.getSkills()),[slot,setSlot]=useState(0),[query,setQuery]=useState(''),[filter,setFilter]=useState('owned');
+ const refresh=()=>setState(host.getSkills());
+ const byId=Object.fromEntries(state.list.map(x=>[x.id,x]));
+ const put=id=>{host.setEquip(slot,id);refresh();setSlot(s=>Math.min(1,s+1));};
+ const owned=state.list.filter(s=>s.rank>0).length,locked=state.list.length-owned;
+ const list=filterSkills(state.list,{query,filter,equipped:state.equip});
+ return <section className="skills-tab skill-page active-page">
+  <div className="skill-page-top">
+   <h3 className="ps-title">Active skills <span className="skill-tally">{state.equip.filter(Boolean).length}/2 equipped</span></h3>
+   <p className="arm-help">Cast equipped skills using mana. Select a slot, then a skill. Soul skills gain 10% damage per rank, up to rank 10.</p>
+   <div className="slot-row active-slot-row">
+    {state.equip.map((id,i)=><div className="skill-slot-wrap" key={i}>
+     <button className={'eslot'+(slot===i?' sel':'')} aria-pressed={slot===i} onClick={()=>setSlot(i)}>
+      <span className="eslot-n">{i+1}</span><span className="eslot-icon">{id?<SkillIcon id={id} fallback={byId[id]?.icon}/>: '—'}</span><span className="eslot-name">{id?(byId[id]?.name||'Unknown skill'):'Empty'}</span>
+      {id&&byId[id]&&<span className="eslot-effect">Rank {byId[id].rank} · {byId[id].mp} MP</span>}
+     </button>{id&&<button className="eslot-clear" aria-label={'Clear active slot '+(i+1)} onClick={()=>{host.setEquip(i,null);refresh();}}>✕</button>}
+    </div>)}
+   </div>
+   <SkillSearch query={query} setQuery={setQuery}><div className="skill-filter" aria-label="Filter active skills">
+    {[['owned','Unlocked',owned],['locked','Locked',locked],['all','All',state.list.length]].map(([id,label,n])=><button key={id} className={'tab'+(filter===id?' on':'')} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label} ({n})</button>)}
+   </div></SkillSearch>
+  </div>
+  <div className="skill-catalog skill-list" aria-label="Active skill collection">
+   {list.map(x=>{const known=x.rank>0,inSlot=state.equip.indexOf(x.id);return <button key={x.id} className={'skill'+(known?'':' locked')+(inSlot>=0?' on':'')} disabled={!known} onClick={()=>put(x.id)}>
+    <span className="skill-icon">{known?<SkillIcon id={x.id} fallback={x.icon}/>: '🔒'}</span>
+    <span className="skill-text"><span className="skill-name">{x.name}{known&&<span className="skill-rank"> · Rank {x.rank}{inSlot>=0?' · Slot '+(inSlot+1):''}</span>}</span>
+     <span className="skill-desc">{x.desc} · {x.mp} MP · {(x.cd/1000).toFixed(1)}s</span>
+     <span className="skill-from">{x.cls?'Class skill · rank '+x.rank+'/5':known?(x.next?'Souls '+x.count+'/'+x.next+' to rank '+(x.rank+1):'Max rank'):'Drops from: '+x.from}</span>
+    </span>
+   </button>;})}
+   {!list.length&&<p className="skill-empty">{query?'No matching skills.':filter==='owned'?'No unlocked active skills yet. See Locked for drop sources.':'No skills in this category.'}</p>}
+  </div>
+ </section>;
 }
 
 // Controls: click a key box, then press the key you want. Esc cancels, Backspace clears.
@@ -722,7 +717,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
   // four groups so the tab rows fit a phone: Character · Powers · Souls · Controls
   const groups = [
     { id: 'char', name: 'Character', tabs: [['gear', 'Equipment'], ['look', 'Appearance'], ['stats', 'Attributes']] },
-    { id: 'power', name: 'Powers', tabs: [['class', 'Class'], ['skills', 'Skills'], ['mastery', 'Mastery'], ['defense', 'Defense']] },
+    { id: 'power', name: 'Powers', tabs: [['skills', 'Active Skills'], ['passives', 'Passive Skills'], ['class', 'Class'], ['mastery', 'Mastery'], ['defense', 'Defense']] },
     { id: 'souls', name: 'Souls', tabs: [['wsoul', 'Weapon Soul'], ['forge', 'Marbles & Forge']] },
     { id: 'ctl', name: 'Controls', tabs: [['controls', 'Controls']] },
   ];
@@ -731,7 +726,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
   const dot = { stats: Boolean(w && w.attrInfo().ap), class: Boolean(tree && (!tree.cls || tree.sp)) };
   return (
     <div className="armory" role="dialog" aria-label="Armory">
-      <div className="armory-card">
+      <div className={'armory-card'+(['skills','passives'].includes(tab)?' skill-armory':'')}>
         <div className="armory-head">
           <h2>☩ ARMORY ☩</h2>
           <div className="tabs tab-groups">
@@ -742,7 +737,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
           <button className="arm-close" onClick={onClose}>Close</button>
         </div>
         {group.tabs.length > 1 && (
-          <div className="tabs sub-tabs">
+          <div className={'tabs sub-tabs'+(group.id==='power'?' powers-tabs':'')}>
             {group.tabs.map(([id, name]) => <button key={id} className={'tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{name}{dot[id] ? ' ●' : ''}</button>)}
           </div>
         )}
@@ -754,6 +749,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
         {tab === 'class' && w && <ClassTab w={w} onSkills={() => setTab('skills')} />}
         {tab === 'wsoul' && w && w.weaponSoulInfo && <WeaponSoulTab w={w} onGear={() => setTab('gear')} />}
         {tab === 'skills' && host && <SkillsTab host={host} />}
+        {tab === 'passives' && host && <PassiveSouls host={host} />}
         {tab === 'mastery' && w && w.masteryInfo && <MasteryTab w={w} />}
         {tab === 'defense' && w && w.defenseInfo && <DefenseTab w={w} binds={binds} />}
         {tab === 'controls' && <ControlsTab binds={binds} onBinds={onBinds} />}
