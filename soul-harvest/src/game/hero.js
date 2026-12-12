@@ -408,7 +408,7 @@ function zone(w, ang, len, hx, hy) {
 }
 function weaponExtras(ctx, w, ang, len, hx, hy, curve = null) {
   const L = w.look, c = Math.cos(ang), s = Math.sin(ang), px = -s, py = c, t = performance.now();
-  const ranged = isRanged(w.type), Z = curve ? u => curve(.45 + .55 * u) : zone(w, ang, len, hx, hy);
+  const ranged = isRanged(w.type), chain=w.type==='whip'&&curve, Z = curve ? u => curve(.45 + .55 * u) : zone(w, ang, len, hx, hy);
   ctx.save(); ctx.lineCap = 'round';
   // Crossguards belong to swords and daggers, not an axe haft.
   if (w.type === 'sword' || w.type === 'greatsword' || w.type === 'daggers') {
@@ -423,16 +423,17 @@ function weaponExtras(ctx, w, ang, len, hx, hy, curve = null) {
     ctx.fillStyle = L.socketGem || L.gem;
     ctx.beginPath(); ctx.arc(hx + c * (len - 3), hy + s * (len - 3), .95, 0, Math.PI * 2); ctx.fill();
   } else { ctx.fillStyle = L.socketGem || L.gem; ctx.beginPath(); ctx.arc(hx + c * 4, hy + s * 4, w.type === 'wand' ? .9 : 1.3, 0, Math.PI * 2); ctx.fill(); }
-  if (L.runes) {                                                                                  // glowing runes on the damaging part
+  if (L.runes && !chain) {                                                                        // glowing runes on the damaging part
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = L.runeCol;
     for (let i = 0; i < L.runes; i++) { const [x, y] = Z((i + .5) / L.runes); ctx.globalAlpha = .55 + .45 * Math.sin(t * .004 + i); ctx.fillRect(x - .9, y - .9, 1.8, 1.8); }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
+  if(chain&&L.runes){const [x,y]=curve(1);ctx.fillStyle=L.runeCol;ctx.beginPath();ctx.arc(x,y,.8,0,Math.PI*2);ctx.fill();}
   const fx = L.soul ? 'soul' : L.el;
   if (fx) {                                                                                       // element / soul on that part
-    const col = L.soul ? [L.soul, '#ffffff'] : L.elCol, n = ranged ? 4 : 5;
+    const col = L.soul ? [L.soul, '#ffffff'] : L.elCol, n = chain ? 1 : ranged ? 4 : 5;
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < n; i++) { const ph = (t * .002 + i * .37) % 1, [x, y] = Z((i + .5) / n); elemBit(ctx, fx, col, x, y, ph, i, t, px, py); }
+    for (let i = 0; i < n; i++) { const ph = (t * .002 + i * .37) % 1, [x, y] = chain ? curve(1) : Z((i + .5) / n); elemBit(ctx, fx, col, x, y, ph, i, t, px, py, chain ? .65 : 1); }
   }
   ctx.restore();
 }
@@ -1066,21 +1067,21 @@ const MELEE_DRAW = {
     const ang=Math.atan2(s,c), curve=whipChain(hx,hy,ang,len,lash||(live?{extension:1,angle:ang}:null));
     ctx.strokeStyle=w.guard;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(hx-(curve.A[0]-hx)*.75,hy-(curve.A[1]-hy)*.75);ctx.lineTo(...curve.A);ctx.stroke();
     // Articulated, alternating broad and edge-on links instead of a solid rope.
-    const links=curve.nodes,tint=live?((w.trail&&w.trail[0])||'#c89aff'):w.blade;
+    const links=curve.nodes;
     ctx.lineCap='round';
     for(let i=1;i<links.length;i++){
       const [ax,ay]=links[i-1],[bx,by]=links[i],dx=bx-ax,dy=by-ay,l=Math.hypot(dx,dy);
       if(l<.01)continue;
       ctx.save();ctx.translate((ax+bx)/2,(ay+by)/2);ctx.rotate(Math.atan2(dy,dx));
-      ctx.strokeStyle=w.guard;ctx.lineWidth=1.7;ctx.beginPath();ctx.ellipse(0,0,l*.49,i%2?.65:1.02,0,0,Math.PI*2);ctx.stroke();
-      ctx.strokeStyle=tint;ctx.lineWidth=live?1.05:.9;ctx.beginPath();ctx.ellipse(0,0,l*.47,i%2?.4:.82,0,0,Math.PI*2);ctx.stroke();
-      if(i%2===0&&l>2){ctx.strokeStyle=live?'#eee5ff':'rgba(255,255,255,.36)';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(-l*.27,-.85);ctx.lineTo(l*.27,-.85);ctx.stroke();}
+      // One physical link, one material color, in every attack phase.
+      ctx.strokeStyle=w.blade;ctx.lineWidth=1.3;ctx.beginPath();ctx.ellipse(0,0,l*.49,i%2?.65:1.02,0,0,Math.PI*2);ctx.stroke();
+      if(i%2===0&&l>2){ctx.strokeStyle='rgba(255,255,255,.28)';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(-l*.27,-.85);ctx.lineTo(l*.27,-.85);ctx.stroke();}
       ctx.restore();
     }
     if(live && lash){
       const k=lash.snap||0;
-      ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.65+.35*k;ctx.fillStyle=(w.trail&&w.trail[1])||'#ffffff';
-      ctx.beginPath();ctx.arc(...curve.D,1.1+k*1.3,0,Math.PI*2);ctx.fill();ctx.restore();
+      ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.65+.35*k;ctx.fillStyle=(w.trail&&w.trail[0])||'#c89aff';
+      ctx.beginPath();ctx.arc(...curve.D,1.1+k*.85,0,Math.PI*2);ctx.fill();ctx.restore();
     }
     return curve.point;
   },
