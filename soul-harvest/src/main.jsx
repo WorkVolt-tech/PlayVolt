@@ -1,0 +1,191 @@
+import React, { useEffect, useRef, useState, memo } from 'react';
+import { createRoot } from 'react-dom/client';
+import { startPhaser } from './game/phaserHost.js';
+import { LAB } from './game/world/lab.js';
+import { loadLoadout, saveLoadout } from './game/gear.js';
+import { loadBinds, saveBinds, primaryLabel } from './game/controls.js';
+import Armory,{LookTab} from './ui/Armory.jsx';
+import {characterLook,lockAppearance,loadSave} from './game/world/save.js';
+import {DEFAULT_LOADOUT} from './game/gear.js';
+import Controller from './ui/Controller.jsx';
+import SkillPicker from './ui/SkillPicker.jsx';
+import QuestTracker from './ui/QuestTracker.jsx';
+import WorldPanel from './ui/WorldPanel.jsx';
+import VersionAlert from './ui/VersionAlert.jsx';
+import './style.css';
+import FriendsPanel from './FriendsPanel.jsx';
+import {db,openCharacter} from './cloudCharacter.js';
+import PartyLobby from './PartyLobby.jsx';
+import {startPartySync} from './game/partySync.js';
+
+// Souls panel: collapsed by default (it covers the game); the choice is remembered.
+const SOULS_KEY = 'soulHarvest.soulsOpen';
+const soulsOpen = () => { try { return localStorage.getItem(SOULS_KEY) === '1'; } catch (e) { return false; } };
+const saveSoulsOpen = v => { try { localStorage.setItem(SOULS_KEY, v ? '1' : '0'); } catch (e) { /* storage unavailable */ } };
+
+// Static DOM the game writes into directly (HUD, skill bar, popups). Never re-rendered by React.
+const GameDom = memo(function GameDom({ onArmory, onMap, onPress, onRelease, onSwap, onCycle }) {
+  const tap = a => ({ onPointerDown: e => { e.preventDefault(); onPress(a); }, onPointerUp: () => onRelease(a), onPointerLeave: () => onRelease(a), onPointerCancel: () => onRelease(a) });
+  return (
+    <>
+      <div id="gc">
+        <div id="stage" />
+        <div id="magic-controls" hidden />
+        <div id="soul-panel" className={soulsOpen() ? 'open' : ''}>
+          <button className="soul-toggle" aria-label="Show or hide souls" onClick={e => { const p = e.currentTarget.parentElement; p.classList.toggle('open'); saveSoulsOpen(p.classList.contains('open')); e.currentTarget.blur(); }}>
+            ⚗ SOULS <span className="soul-caret">▾</span>
+          </button>
+          <div id="soul-entries" />
+        </div>
+        <div id="boss-bar"><div id="boss-name" /><div id="boss-hp-bg"><div id="boss-hp-fill" /></div></div>
+        <div id="msg" />
+        <div id="notif" />
+        <div id="lvlup">✦ LEVEL UP ✦</div>
+      </div>
+      <div id="hud">
+        <div className="hud-section"><span className="hud-label">HP</span><div className="bar-bg" id="hp-bar-bg"><div id="hp-fill" style={{ width: '100%' }} /></div><span id="hp-txt">120/120</span></div>
+        <div className="hud-section"><span className="hud-label">MP</span><div className="bar-bg" id="mp-bar-bg"><div id="mp-fill" style={{ width: '100%' }} /></div><span id="mp-txt">60/60</span></div>
+        <div className="hud-section"><span className="hud-label">LVL</span><span id="level-display">1</span></div>
+        <div className="hud-section"><span className="hud-label">XP</span><div className="bar-bg" id="xp-bar-bg"><div id="xp-fill" style={{ width: '0%' }} /></div></div>
+        <div className="hud-section"><span>🔮</span><span id="souls-display">0</span><span className="souls-word">SOULS</span></div>
+        <div className="hud-section"><span className="coin" /><span id="gold-display">0</span></div>
+        <div className="hud-section"><span id="wave-display">WAVE 0</span></div>
+        <button className="armory-btn map-btn" onMouseUp={e => e.currentTarget.blur()} onClick={onMap}>🗺 Map</button>
+        <button className="armory-btn" onMouseUp={e => e.currentTarget.blur()} onClick={onArmory}>⚔ Armory</button>
+      </div>
+      <div id="skillbar">
+        <div className="potion hp" data-pot="hp" {...tap('hpPotion')}><span className="pot-flask" /><span className="pot-n">2</span><span className="pot-key">H</span></div>
+        {[0, 1].map(i => (
+          <div className="sk" data-sl={i} key={i} {...tap('skill' + (i + 1))} title="Mouse wheel: change skill · ⇄: compare all"
+            onWheel={e => onCycle(i, e.deltaY > 0 ? 1 : -1)}>
+            <div className="sk-body"><span className="sk-name">empty</span><span className="sk-icon">—</span></div><div className="cd-ov" />
+            <button className="sk-swap" title="Swap skill" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); e.currentTarget.blur(); onSwap(i); }}>⇄</button>
+          </div>
+        ))}
+        <div className="potion mp" data-pot="mp" {...tap('mpPotion')}><span className="pot-flask" /><span className="pot-n">1</span><span className="pot-key">G</span></div>
+      </div>
+    </>
+  );
+});
+
+function ControlsLine({ binds }) {
+  const k = a => primaryLabel(binds, a);
+  return (
+    <div id="controls">
+      {k('left')}/{k('right')} Move · {k('jump')} Jump (x2) · {k('attack')} Attack · {k('up')} Enter portal / talk / open · {k('up')}+{k('attack')} Up attack · {k('up')}+skill: aim up · {k('down')} Crouch, {k('down')}{k('down')} Drop · {k('down')}+{k('attack')} in air: Plunge · {k('dash')} Defense (<span id="def-key-label">Dash</span>) · {k('skill1')}/{k('skill2')} Skills (⇄ to swap) · {k('hpPotion')}/{k('mpPotion')} Potions · {k('armory')} Armory · {k('map')} Map
+    </div>
+  );
+}
+
+function App({online=false,initialLook=null,onMenu}) {
+  const [partyStatus,setPartyStatus]=useState('Solo');
+ const [pauseMenu,setPauseMenu]=useState(false),[returning,setReturning]=useState(false),[menuError,setMenuError]=useState('');
+  const [loadout, setLoadout] = useState(()=>({ ...loadLoadout(), ...(initialLook?{look:initialLook}: {}) }));
+  const [binds, setBindsState] = useState(loadBinds);
+  const [armory, setArmory] = useState(false);
+  const [picker, setPicker] = useState(null);       // skill slot being swapped
+  const [panel, setPanel] = useState(null);         // world panel: shop / fast travel
+  const host = useRef(null);
+  const open = useRef({ armory: false, picker: null }); open.current = { armory, picker };
+  useEffect(() => {
+    host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a => a?false:LAB?'lab':true), onWorldUI: p => (p && (p.kind === 'class' || p.kind === 'wsoul') ? setArmory(p.kind) : setPanel(p)),
+      onEscape: () => { const o = open.current; if (o.armory) { setArmory(false); return true; } if (o.picker !== null) { setPicker(null); return true; } if(onMenu){setPauseMenu(v=>!v);return true;} return false; } });
+    const stop=online?startPartySync(host.current,setPartyStatus):()=>{};
+    return () => {stop();host.current.destroy();};
+  }, []);
+  useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || panel !== null || pauseMenu); }, [armory, panel,pauseMenu]);   // the skill strip does not pause
+  const change = l => { const next={...l,look:{...l.look,body:loadout.look.body}};if(!LAB)lockAppearance(next.look);setLoadout(next); saveLoadout(next); if (host.current) {host.current.applyLoadout(next);host.current.world()?.save();} };
+  const changeBinds = b => { setBindsState(b); saveBinds(b); if (host.current) host.current.setBinds(b); };
+  const openArmory=React.useCallback(()=>host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a=>a?false:LAB?'lab':true),[]);
+  const openMap = React.useCallback(() => host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setPanel(p => (p && p.kind === 'map' ? null : { kind: 'map' })), []);
+  const press = React.useCallback(a => host.current && host.current.press(a), []);
+  const release = React.useCallback(a => host.current && host.current.release(a), []);
+  const swap = React.useCallback(i => {if(host.current?.world()?.practiceInfo())return;setPicker(p => (p === i ? null : i));}, []);
+  const cycle = React.useCallback((i,d)=>{if(!host.current?.world()?.practiceInfo())host.current?.cycleEquip(i,d);},[]);
+  return (
+    <div id="wrap">
+      <div className="sh-game-top"><div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩ <small> · {online?partyStatus:'Solo'}</small></div>{onMenu&&<button className="sh-menu-toggle" onClick={()=>setPauseMenu(true)} aria-label="Game menu">☰ Menu</button>}</div>
+      <GameDom onArmory={openArmory} onMap={openMap} onPress={press} onRelease={release} onSwap={swap} onCycle={cycle} />
+      <ControlsLine binds={binds} />
+      <Controller onPress={press} onRelease={release} onSwap={swap} onArmory={openArmory} />
+      {picker !== null && host.current && <SkillPicker host={host.current} slot={picker} onClose={() => setPicker(null)} />}
+      <QuestTracker hostRef={host} onOpen={p => setPanel(p)} />
+      {panel && host.current && <WorldPanel world={host.current.world()} panel={panel} onClose={() => setPanel(null)} onClass={() => setArmory('class')} />}
+      {armory && <Armory startTab={typeof armory === 'string' ? armory : undefined} loadout={loadout} onChange={change} binds={binds} onBinds={changeBinds} host={host.current} onClose={() => setArmory(false)} />}
+      {pauseMenu&&<div className="picker-back"><section className="sh-auth-card sh-pause" role="dialog" aria-label="Game menu"><h2>Paused</h2><button className="sh-auth-primary" onClick={()=>setPauseMenu(false)}>Resume</button><button className="sh-auth-guest" disabled={returning} onClick={async()=>{setReturning(true);setMenuError('');try{const w=host.current?.world();if(!w)throw Error('Game is still loading');if(w.practiceInfo())w.exitPractice();w.save();await onMenu();}catch(e){setMenuError(e.message);setReturning(false);}}}>{returning?'Saving…':'Save & return to main menu'}</button>{menuError&&<p role="alert" className="sh-auth-error">{menuError}</p>}</section></div>}
+      <VersionAlert onBeforeReload={() => { const w = host.current && host.current.world && host.current.world(); if (w && w.save) w.save(); }} />
+    </div>
+  );
+}
+
+function AccountGate(){
+ const [friendsOpen,setFriendsOpen]=useState(false),[friendCount,setFriendCount]=useState(0);
+ const [partyOpen,setPartyOpen]=useState(false),[partyTab,setPartyTab]=useState('browse'),[coop,setCoop]=useState(false);
+ const [initialLook,setInitialLook]=useState(null),[nextMode,setNextMode]=useState('guest');
+ const begin=target=>{const existing=characterLook();setNextMode(target);if(existing&&['male','female'].includes(existing.body)){lockAppearance(existing);setInitialLook(existing);setMode('menu');}else setMode('create');};
+ const [showPassword,setShowPassword]=useState(false);
+ const [mode,setMode]=useState(LAB?'guest':'loading'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState(''),[session,setSession]=useState(null),[cloud,setCloud]=useState(null),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
+ useEffect(()=>{if(LAB)return;db.auth.getSession().then(({data,error})=>{if(error)setMessage(error.message);setSession(data?.session||null);setMode('choose');}).catch(e=>{setMessage(e.message);setMode('choose');});},[]);
+ useEffect(()=>{if(!cloud)return;const t=setInterval(()=>setStatus(cloud.status()),1000);return()=>clearInterval(t);},[cloud]);
+ useEffect(()=>{if(!cloud)return;let active=true;const refresh=async()=>{try{await db.rpc('heartbeat',{p_activity:mode==='game'?'game':'online'});const {data,error}=await db.rpc('my_friends');if(active&&!error)setFriendCount((data||[]).filter(f=>f.kind==='incoming').length);}catch{}};refresh();const t=setInterval(refresh,30000);return()=>{active=false;clearInterval(t);};},[cloud,mode]);
+ const enter=async(user)=>{setBusy(true);setMessage('');try{const c=await openCharacter(user,{importGuest:guest=>window.confirm('A local guest character (Level '+(guest.level||1)+') was found. This account has no saved character. Transfer your guest progress to this account?')});setCloud(c);begin('online');}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
+ const login=async e=>{e.preventDefault();setBusy(true);try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;setSession(data.session);await enter(data.user);}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
+ if(mode==='create')return <CharacterCreator onConfirm={look=>{if(!lockAppearance(look))return;setInitialLook(look);setMode('menu');}}/>;
+ if(mode==='loading')return <main className="sh-auth"><section className="sh-auth-card" role="status"><p className="sh-auth-kicker">SOUL HARVEST</p><h2>Opening the gates…</h2><p className="sh-auth-copy">Checking your PlayVolt account.</p></section></main>;
+ const solo=async()=>{setBusy(true);setMessage('');try{if(cloud){const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;}setCoop(false);setPartyOpen(false);setMode('game');}catch(e){setMessage(e.message);}finally{setBusy(false);}};
+ const signOut=async()=>{setBusy(true);setMessage('');try{if(cloud){if(!await cloud.flush())throw Error('Cloud save incomplete. Retry before signing out.');const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;cloud.close();await db.auth.signOut();}location.reload();}catch(e){setMessage(e.message);setBusy(false);}};
+ const showParty=tab=>{setPartyTab(tab);setPartyOpen(true);};
+ if(mode==='guest'&&LAB)return <App/>;
+ if(mode==='game')return <div className="sh-game-shell"><App online={!!cloud&&coop} initialLook={initialLook} onMenu={async()=>{if(cloud&&!await cloud.flush())throw Error('Cloud save incomplete. Retry before leaving.');setInitialLook(characterLook());setMode('menu');}}/></div>;
+ if(mode==='menu')return <main className="sh-auth"><section className="sh-auth-card sh-main-menu">
+ <img className="sh-auth-logo" src={import.meta.env.BASE_URL+'soul-harvest-logo.webp'} alt="Soul Harvest — The Crimson Keep"/>
+ <p className="sh-auth-kicker">{cloud?cloud.nickname:'Guest adventurer'} · {cloud?(status||cloud.status()):'Local save'}</p>
+ <h2>Main menu</h2><p className="sh-auth-copy">{loadSave()?'Level '+(loadSave().level||1)+' · Your adventure awaits':'Your journey begins here'}</p>
+ <button className="sh-auth-primary" disabled={busy} onClick={solo}>{loadSave()?'Continue solo story':'Begin solo story'}</button>
+ {cloud?<><button className="sh-auth-guest" disabled={busy} onClick={()=>showParty('browse')}>Play online · Browse rooms</button><div className="sh-menu-pair"><button className="sh-auth-guest" onClick={()=>showParty('create')}>Create room</button><button className="sh-auth-guest" onClick={()=>showParty('join')}>Join by code</button></div><p className="sh-auth-note">Online movement preview · Shared combat is still in development.</p></>:<p className="sh-auth-note">Sign in to access online rooms and cloud saves.</p>}
+ {cloud&&<button className="sh-auth-guest" onClick={()=>setFriendsOpen(true)}>Friends{friendCount>0?' ('+friendCount+' new)':''}</button>}
+ <InstallGame/><button className="sh-auth-switch" disabled={busy} onClick={signOut}>{cloud?'Sign out':'Return to login'}</button>
+ {message&&<p className="sh-auth-error" role="alert">{message}</p>}
+ </section>{friendsOpen&&cloud&&<FriendsPanel onClose={()=>setFriendsOpen(false)} onCount={setFriendCount}/>}{partyOpen&&cloud&&<PartyLobby user={session?.user} initialTab={partyTab} onClose={()=>setPartyOpen(false)} onPlay={()=>{setCoop(true);setPartyOpen(false);setMode('game');}}/>}</main>;
+
+ return <main className="sh-auth">
+  <div className="sh-auth-scene" aria-hidden="true"><div className="sh-auth-moon"/><div className="sh-auth-keep"><i/><i/><i/><i/><i/></div><div className="sh-auth-mist"/></div>
+  <section className="sh-auth-card" aria-labelledby="sh-auth-title">
+   <img className="sh-auth-logo" src={import.meta.env.BASE_URL+'soul-harvest-logo.webp'} alt="Soul Harvest — The Crimson Keep" id="sh-auth-title"/>
+   <p className="sh-auth-kicker">A PLAYVOLT ADVENTURE</p>
+   <div className="sh-auth-rule" aria-hidden="true"><span>◆</span></div>
+   <h2>{session?'Welcome back':'Enter the realm'}</h2>
+   <p className="sh-auth-copy">Sign in with your PlayVolt account to continue your journey across devices.</p>
+   {session?<><button className="sh-auth-primary" disabled={busy} onClick={()=>enter(session.user)}>{busy?'Entering the realm…':'Continue adventure'}</button><button className="sh-auth-switch" disabled={busy} onClick={async()=>{await db.auth.signOut();setSession(null);}}>Use another account</button></>:<form className="sh-auth-form" onSubmit={login}>
+    <label htmlFor="sh-email">Email address</label><input id="sh-email" type="email" autoComplete="username" placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)} required/>
+    <label htmlFor="sh-password">Password</label><div className="sh-auth-password"><input id="sh-password" type={showPassword?'text':'password'} autoComplete="current-password" placeholder="Your password" value={password} onChange={e=>setPassword(e.target.value)} required/><button type="button" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?'Hide':'Show'}</button></div>
+    <button className="sh-auth-primary" disabled={busy}>{busy?'Entering the realm…':'Sign in & play'} <span aria-hidden="true">›</span></button>
+   </form>}
+   {message&&<p className="sh-auth-error" role="alert">{message}</p>}
+   <div className="sh-auth-or"><span>OR</span></div>
+   <button className="sh-auth-guest" disabled={busy} onClick={()=>begin('guest')}>Play as guest</button>
+   <p className="sh-auth-note">Guest progress stays on this device.</p>
+   <InstallGame/>
+   <p className="sh-auth-footer">ONE ACCOUNT <span>◆</span> THE PLAYVOLT UNIVERSE</p>
+  </section>
+ </main>;
+}
+
+function CharacterCreator({onConfirm}){
+ const [selected,setSelected]=useState(null),[draft,setDraft]=useState(()=>structuredClone(DEFAULT_LOADOUT)),[confirm,setConfirm]=useState(false);
+ const choose=body=>{setSelected(body);setDraft(d=>({...d,look:{...d.look,body}}));setConfirm(false);};
+ return <main className="sh-auth sh-create"><section className="sh-auth-card sh-create-card"><p className="sh-auth-kicker">YOUR JOURNEY BEGINS</p><h1>Create your character</h1><p className="sh-auth-copy">Choose your character's gender. This choice is permanent.</p>
+ <div className="sh-create-choice">{['male','female'].map(body=><button key={body} type="button" aria-pressed={selected===body} className={selected===body?'chosen':''} onClick={()=>choose(body)}>{body==='male'?'♂ Male':'♀ Female'}</button>)}</div>
+ {selected&&<LookTab creating={false} loadout={draft} onChange={l=>setDraft({...l,look:{...l.look,body:selected}})}/>}
+ {selected&&<label className="sh-create-confirm"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> I understand this choice cannot be changed.</label>}
+ <button className="sh-auth-primary" disabled={!selected||!confirm} onClick={()=>onConfirm(draft.look)}>Begin adventure</button>
+ </section></main>;
+}
+function InstallGame(){
+ const [prompt,setPrompt]=useState(null),[help,setHelp]=useState(false),[installed,setInstalled]=useState(()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true);
+ useEffect(()=>{const onPrompt=e=>{e.preventDefault();setPrompt(e);};const onInstalled=()=>{setInstalled(true);setPrompt(null);};window.addEventListener('beforeinstallprompt',onPrompt);window.addEventListener('appinstalled',onInstalled);return()=>{window.removeEventListener('beforeinstallprompt',onPrompt);window.removeEventListener('appinstalled',onInstalled);};},[]);
+ if(installed)return null;
+ return <div className="sh-install"><button type="button" onClick={async()=>{if(prompt){await prompt.prompt();const result=await prompt.userChoice;if(result.outcome==='accepted')setInstalled(true);setPrompt(null);}else setHelp(v=>!v);}}>Install Soul Harvest</button>{help&&<p>iPhone/iPad: open in Safari, tap Share, then Add to Home Screen. Android: open the browser menu and choose Install app or Add to Home screen. Open the new icon to play without browser tabs.</p>}</div>;
+}
+createRoot(document.getElementById('root')).render(<AccountGate />);
+if('serviceWorker' in navigator&&!LAB){window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('./sw.js',document.baseURI)).catch(e=>console.warn('App installation unavailable',e)));}
