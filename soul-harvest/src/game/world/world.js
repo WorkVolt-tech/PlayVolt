@@ -1,0 +1,1159 @@
+import { transferSummons, bindSoulProgress } from '../combat/summons.js';
+// The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
+import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
+import { ART_MODE, ASCEND_LEVEL, CLASSES, NODE, SP_PER_LEVEL, applyTree, ascendWhy, bindTree, branchPts, canLearn, chooseClass, classFit, classSkillScale, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
+import { DEFENSES, DEFENSE_IDS } from '../combat/defense.js';
+import { MASTERY, applyMastery, bindMastery, gainMastery, levelOf, resetMasteryFx, unlocks } from '../combat/mastery.js';
+import { wshots } from '../combat/ranged.js';
+import { POTION_MAX, addFx, rankOf } from '../combat/skills.js';
+import { bindForms, formInfo, formOf, formText } from '../combat/soulforms.js';
+import { PASSIVE, PASSIVE_SLOTS_AT, SOUL, SOULS } from '../combat/souls.js';
+import { WEAPON_LABEL, artLine, weaponType } from '../combat/weaponarts.js';
+import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
+import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
+import { BOSSES, hazards } from '../entities/bosses.js';
+import { Enemy, glow } from '../entities/enemy.js';
+import { BOSS_TYPE, ET, REGION_FOES } from '../entities/enemyTypes.js';
+import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
+import { game } from '../game.js';
+import { item } from '../gear.js';
+import { onKill } from '../loot/effects.js';
+import { itemLook } from '../loot/itemLook.js';
+import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemName, itemStats, normalizeItem, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
+import { PAYLOAD_TXT, SHAPE_TXT, WSOUL_COL, wsoulCost } from '../loot/soulweapon.js';
+import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
+import { dropSources } from '../ui/skillsPanel.js';
+import { level, platforms } from './level.js';
+import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GEAR, TRIALS } from './maps.js';
+import { SAVE_VERSION, loadSave, writeSave } from './save.js';
+import { CHAPTERS, EPILOGUE, PROLOGUE, chapterNow, drawGuide, mainObjective, sideObjective } from './story.js';
+
+// merchants, chests, secret walls and bosses, handles death/respawn, and saves progress.
+// Only the current map exists in memory, and only enemies near the knight are simulated (see isActive).
+
+const WAYSTONE_MAP = Object.fromEntries(Object.entries(MAPS).filter(([, m]) => m.waystone).map(([id, m]) => [m.waystone.id, id]));
+const PORTAL_W = 36;
+
+export const world = {
+  mapId: null, map: null,
+  spawners: [], chests: [], breakables: [], movers: [], bogs: [], ice: [], icicles: [], phases: [], relics: [], qitems: [], sinkers: [], pendulums: [], winds: [], updrafts: [], npcs: [], portals: [], waystone: null,
+  prog: null,                       // progress: gold, owned gear, waystones, flags, opened chests, broken walls…
+  prompt: null, trans: null, banner: null, deadT: 0, saveT: 0, bossDone: null,
+};
+
+// ── progress ──────────────────────────────────────
+function newProgress(equipped) {
+  return { gold: 0, owned: new Set([...STARTER_GEAR, ...equipped]), waystone: START.at, waystones: new Set([START.at]), visited: new Set(),
+    track: null, defenses: ['dash'], defense: 'dash', flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, psouls: [null, null, null], mastery: {}, summonXP: {}, ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
+}
+// items owned → item instances (new game / saves from before loot): starter & shop gear is common, found gear rare
+const INV_CAP = 40;
+function gearFrom(ids, equipped, rar, lv) {
+  const inv = [], eq = {};
+  for (const id of new Set(ids)) {
+    const slot = slotOf(id); if (!slot || Object.values(EMPTY_BASES).includes(id)) continue;
+    const inst = rollItem(slot, id, lv, { rarity: rar(id) }); inv.push(inst);
+    if (equipped.includes(id) && !eq[slot]) eq[slot] = inst.uid;
+  }
+  return { inv, eq, gems: [], dust: 0 };
+}
+export function snapshot() {
+  const p = world.prog;
+  return { v: 1, level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
+    equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
+}
+export function save() { if (world.prog && !world.frozen) writeSave(snapshot()); }
+// the save as a file you can keep, edit and load back (Armory → Controls → Save file)
+export function exportSave() { save(); return JSON.stringify(snapshot(), null, 2); }
+export function importSave(text) {
+  let d; try { d = JSON.parse(text); } catch (e) { return 'That file is not a Soul Harvest save (not valid JSON).'; }
+  if (!d || typeof d !== 'object' || d.v !== SAVE_VERSION) return 'That file is not a Soul Harvest save (wrong version).';
+  if (!(d.level >= 1) || typeof d.map !== 'string' || !MAPS[d.map]) return 'That save looks damaged (missing level or map).';
+  world.frozen = true;                                                // don't let the running game overwrite it before the reload
+  if (!writeSave(d)) { world.frozen = false; return 'Could not write the save (browser storage is blocked).'; }
+  return '';
+}
+export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15 + ((world.prog && world.prog.bonusHp) || 0) + hpBonus();
+export const levelMp = () => 60 + (player.level - 1) * 6 + ((world.prog && world.prog.bonusMp) || 0) + mpBonus() + ((S.kit && S.kit.stats.mp) || 0);
+
+// Start the world: continue the saved game, or begin a new one at Haven.
+export function startWorld(equippedIds = []) {
+  game.onEnemyDeath = onEnemyDeath;                      // (set here, not at import: game.js and this module import each other)
+  const d = loadSave();
+  if (d) {
+    world.prog = { gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
+      waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
+      defenses: d.defenses && d.defenses.length ? d.defenses : ['dash'], defense: d.defense || 'dash', guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
+      attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
+      cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {}, summonXP: d.summonXP || {}, summonForm: ['heavy','swift','spectral'].includes(d.summonForm)?d.summonForm:null,
+      ...(d.inv ? { inv: d.inv.map(normalizeItem), eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
+        : gearFrom([...STARTER_GEAR, ...(d.owned || []), ...equippedIds], equippedIds, id => (STARTER_GEAR.includes(id) || SMITH[id] || MERCHANT[id] ? 'common' : 'rare'), 8)) };   // older saves: AP for every level already gained
+    Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save
+    player.xp = Math.min(player.xp, player.xpNext - 1);
+    for (const s of SOULS) soulInv[s.id] = (d.soulInv && d.soulInv[s.id]) || 0;
+    bindTree(world.prog);
+    game.equip = (d.equip || [null, null]).map(id => (id && SOUL[id] ? SOUL[id] : id && id.startsWith('c_') && NODE[id.slice(2)] && world.prog.tree[id.slice(2)] ? skillEntry(id.slice(2)) : null));
+    if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
+  } else world.prog = newProgress(equippedIds);
+  bindTree(world.prog); resetClassFx(); bindMastery(world.prog); bindSoulProgress(world.prog,save); resetMasteryFx(); bindForms(world.prog);
+  for (const m of Object.values(MAPS)) {                            // saves from before defenses: already-earned moves
+    if (m.boss && m.boss.defense && world.prog.flags[m.boss.flag] && !world.prog.defenses.includes(m.boss.defense)) world.prog.defenses.push(m.boss.defense);
+    for (const c of m.chests || []) if (c.defense && world.prog.chests.has(c.id) && !world.prog.defenses.includes(c.defense)) world.prog.defenses.push(c.defense);
+  }
+  S.abilities = world.prog.abilities; S.defense = world.prog.defenses.includes(world.prog.defense) ? world.prog.defense : 'dash';
+  setTimeout(defenseLabels, 0);
+  for (const [r, t] of Object.entries(TRIALS)) if (world.prog.flags[t.boss]) world.prog.flags['trial_' + r] = true;   // saves from before trials: a slain boss counts
+  S.onXP = () => checkTrials();
+  S.onSoulRank = () => { if (world.prog.psouls.some(Boolean)) refreshStats(); };
+  if (S.reapplyKit) S.reapplyKit();
+  S.attrs = world.prog.attrs;
+  S.onLevel = () => { world.prog.ap += AP_PER_LEVEL; if (world.prog.cls) world.prog.sp += SP_PER_LEVEL; markAP();
+    if (!world.prog.cls && !world.prog.flags.hadClass && player.level === ASCEND_LEVEL) { notif('✦ ASCENSION — the ascended classes answer you'); flash('#e8d0ff', .4); if (S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 900); }   // stayed classless to 50
+    const i = PASSIVE_SLOTS_AT.indexOf(player.level); if (i > 0) notif(`✦ Passive soul slot ${i + 1} opened — Armory → Skills`); refreshStats(); };
+  markAP();
+  player.maxHp = levelHp(); player.hp = Math.min(player.hp, player.maxHp) || player.maxHp; player.maxMp = levelMp(); updateHP(); updateMP();
+  player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp;
+  updateHP(); updateMP(); updateXP(); updateSouls(); updateSoulPanel(); updateSkillBar(); updatePotions(); updateGold();
+  const ws = world.prog.waystone;
+  loadMap(WAYSTONE_MAP[ws] || START.map, ws);
+  if (!world.prog.flags.prologue && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'story', first: true }), 400);   // first thing: the story, then a class
+  else if (!world.prog.cls && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 400);
+}
+export function updateGold() { const el = document.getElementById('gold-display'); if (el && world.prog) el.textContent = world.prog.gold; }
+function addGold(n) { world.prog.gold = Math.max(0, world.prog.gold + n); updateGold(); }
+
+// ── loading a map ─────────────────────────────────
+export function loadMap(id, at) {
+  const m = MAPS[id]; if (!m) return;
+  world.mapId = id; world.map = m;
+  game.enemies = []; game.spawnQ = []; game.wave = 0; game.waveT = 1800; game.timers = [];
+  particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0; wshots.length = 0; enemyShots.length = 0; fxs.length = 0; hazards.length = 0; S.clash = null;
+  document.getElementById('boss-bar').style.display = 'none';
+  // terrain
+  platforms.length = 0;
+  for (const [x, y, w, h] of m.ground) platforms.push({ wx: x, y, w, h, kind: 'solid' });
+  for (const [x, y, w] of m.plats) platforms.push({ wx: x, y, w, h: 14, kind: 'plat' });
+  world.breakables = (m.breakables || []).filter(b => !world.prog.broken.has(b.id)).map(b => {
+    const piece = { wx: b.x, y: b.y, w: b.w, h: b.h, kind: 'solid', cracked: true }; platforms.push(piece); return { ...b, piece, left: b.hp || 1 };
+  });
+  world.relics = (m.relics || []).map(([x, y], i) => ({ id: id + '#' + i, x, y })).filter(r => !world.prog.relics.has(r.id));
+  for (const [x, y, w, h, need] of m.seals || []) if (!world.prog.flags[need]) platforms.push({ wx: x, y, w, h, kind: 'solid', seal: need });
+  world.qitems = (m.qitems || []).map(([x, y, qid]) => ({ x, y, qid }));
+  world.bogs = m.bogs || []; world.ice = m.ice || [];
+  world.icicles = (m.icicles || []).map(([x, y]) => {                // falls to the first solid surface below it
+    const land = Math.min(m.floor, ...platforms.filter(p => p.kind === 'solid' && p.y > y + 4 && x > p.wx && x < p.wx + p.w).map(p => p.y));
+    return { x, y0: y, y, land, vy: 0, state: 'hang', t: 0 };
+  });
+  world.movers = (m.movers || []).map(([x, y, w, dx, dy, period, phase = 0]) => {    // gear lifts: one-way ledges gliding back and forth
+    const p = { wx: x, y, w, h: 14, kind: 'plat', mover: true, spin: dx < 0 || dy < 0 ? -1 : 1 }; platforms.push(p);
+    return { p, x, y, dx, dy, period, phase };
+  });
+  world.phases = (m.phase || []).map(([x, y, w, g]) => { const p = { wx: x, y, w, h: 14, kind: 'plat', phase: g + 1 }; platforms.push(p); return p; });
+  world.sinkers = (m.sinkers || []).map(([x, y, w]) => { const p = { wx: x, y, w, h: 12, kind: 'plat', pad: true }; platforms.push(p); return { p, y0: y, t: 0, gone: 0 }; });
+  world.pendulums = (m.pendulums || []).map(([x, y, len, period, phase = 0]) => ({ x, y, len, period, phase, bx: x, by: y + len }));
+  world.winds = m.winds || []; world.updrafts = m.updrafts || [];
+  world.clock = 0;
+  for (const sp of m.spirit || []) platforms.push({ wx: sp.x, y: sp.y, w: sp.w, h: sp.h, kind: 'solid', spirit: true });
+  setWorld(m.w, m.h, m.floor);
+  level.theme = m.theme;
+  S.foeDmg = m.foe || 1; S.mode = m.mode || 'world';
+  world.portals = m.portals || []; world.waystone = m.waystone || null; world.npcs = (m.npcs || []).filter(n => !n.need || world.prog.quests[n.need] === 'done');
+  for (const n of world.npcs) {                                      // a caged / frozen quest giver: break them out
+    const q = n.kind === 'quest' && QUESTS[n.quest]; if (!q || q.kind !== 'free') continue;
+    const cid = 'cage_' + n.quest; if (world.prog.broken.has(cid)) continue;
+    const b = { id: cid, x: n.x - 24, y: n.y - 58, w: 48, h: 58, hp: q.cage === 'ice' ? 5 : 4, style: q.cage };
+    const piece = { wx: b.x, y: b.y, w: b.w, h: b.h, kind: 'solid', cracked: true }; platforms.push(piece); world.breakables.push({ ...b, piece, left: b.hp });
+  }
+  world.chests = (m.chests || []).map(c => ({ ...c, open: world.prog.chests.has(c.id) }));
+  level.markers = [...world.portals.map(p => ({ x: p.x, y: p.y, col: '#66ddff' })), ...(world.waystone ? [{ x: world.waystone.x, y: world.waystone.y, col: '#66ff99' }] : [])];
+  // enemies
+  world.spawners = (m.spawns || []).map(sp => ({ sp, e: null, t: 0 }));
+  for (const s of world.spawners) spawnFrom(s);
+  world.bossDone = null;
+  if (m.boss) spawnBoss(m.boss);
+  // place the knight at the portal / waystone he arrives by
+  const spot = world.portals.find(p => p.id === at) || (world.waystone && world.waystone.id === at ? world.waystone : null) || world.portals[0] || { x: 200, y: m.floor };
+  Object.assign(player, { x: spot.x + (spot === world.waystone ? 30 : 0), y: spot.y - player.h / 2 - 1, vx: 0, vy: 0, onGround: false, atk: null, atkBox: null, dashing: false, plunging: false, dropPlat: null, hang: null, climb: null, gliding: false });
+  player.safe = { x: player.x, y: player.y };
+  transferSummons(player);
+  updateCam(true);
+  world.prog.visited.add(id);
+  const reg = REGIONS[m.region] || { name: '' };
+  document.getElementById('wave-display').textContent = S.mode === 'survival' ? 'WAVE 0' : reg.name === m.name ? m.name : reg.name + ' · ' + m.name;
+  world.banner = { t: 2600, title: m.name, sub: reg.name + (reg.lvl ? ' — ' + reg.lvl : '') };
+  if (S.mode !== 'survival') save();
+}
+function spawnFrom(s) {
+  const rf = REGION_FOES[world.map.region], i = world.spawners.indexOf(s);
+  const t = ET[(rf && rf[s.sp.t] && i % 3 !== 2) ? rf[s.sp.t] : s.sp.t]; if (!t) return;     // regional variants
+  const h = (t.h || 36) * (s.sp.elite ? 1.2 : 1);
+  const y = t.flying ? s.sp.y : s.sp.y - h / 2 - 2;
+  s.e = new Enemy(t, s.sp.x, y, { lvl: world.map.lvl, elite: s.sp.elite });
+  game.enemies.push(s.e); s.t = 0;
+}
+function spawnBoss(b) {
+  const first = !world.prog.flags[b.flag];
+  const t = b.t === 'warden' ? BOSS_TYPE : BOSSES[b.t] || ET[b.t];
+  const e = new Enemy(t, b.x, b.y - (t.h || 40) * (b.size || 1) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b, size: b.size });
+  e.uniqueDrop = first ? b.drop : null;
+  game.enemies.push(e);
+  document.getElementById('boss-name').textContent = '☩ ' + b.name + ' ☩'; document.getElementById('boss-hp-fill').style.width = '100%';
+}
+
+// Simulation budget: only enemies near the knight think and move (bosses always do).
+export function isActive(e) { return e.isBoss || (Math.abs(e.wx - player.x) < 900 && Math.abs(e.y - player.y) < 520); }
+
+// enemy deaths: boss flags and unique drops; spawners notice on their own
+function onEnemyDeath(e) {
+  if (!world.prog || e.minion) return;
+  for (const [qid, q] of Object.entries(QUESTS)) if (q.kind === 'hunt' && world.prog.quests[qid] === 'active' && (e.type === ET[q.type] || e.type.base === q.type)) {
+    const n = world.prog.qkills[qid] = Math.min(q.count, (world.prog.qkills[qid] || 0) + 1);
+    notif(n >= q.count ? `✦ ${q.name}: done — return to ${q.who}` : `${q.name}: ${n}/${q.count}`);
+  }
+  const r = world.map && world.map.region, t = TRIALS[r];
+  if (t && !e.isBoss && !world.prog.flags['trial_' + r]) {
+    const n = world.prog.kills[r] = (world.prog.kills[r] || 0) + 1;
+    if (n <= t.kills && (n === t.kills || n % 5 === 0)) notif(`${t.name}: ${n}/${t.kills} foes slain`);
+    checkTrials();
+  }
+  const lv = world.map ? world.map.lvl : 5;
+  let gold = Math.round((3 + lv * 1.6) * (e.elite ? 4 : 1) * (e.isBoss ? 12 : 1) * (.7 + Math.random() * .6) * lootMult());   // LUK: more gold
+  if (!e.isBoss && Math.random() < treasureChance()) { gold *= 5; floatTxt(e.wx, e.y - 50, 'TREASURE!', '#ffd24a'); }   // LUK: treasure pouches
+  gold = Math.round(gold * (1 + ((S.kit && S.kit.stats.gold) || 0) / 100));                   // gold find from gear
+  soulOrbs.push({ wx: e.wx - 10, y: e.y - 18, vy: -3, life: 900, pulse: 0, gold });
+  if (!e.minion) onKill(e);
+  if (e.lastWeapon) gainMastery(e.lastWeapon, Math.max(1, Math.round((e.type.xp || 8) * (e.xpMul || 1) * (e.isBoss ? 3 : 1))));   // weapon mastery XP
+  const L = lootMult();
+  if (!e.isBoss && Math.random() < (e.elite ? .45 : .035) * L) {                               // gear drops — LUK raises the odds and the rarity
+    const slot = Object.keys(WORLD_BASES)[Math.floor(Math.random() * 6)], bases = WORLD_BASES[slot];
+    soulOrbs.push({ wx: e.wx + 8, y: e.y - 22, vy: -4, life: 99999, pulse: 0, item: rollItem(slot, bases[Math.floor(Math.random() * bases.length)], lv, { floor: e.elite ? 'uncommon' : 'common', luck: L }) });
+  }
+  if (Math.random() < (e.isBoss ? 1 : e.elite ? .25 : .015) * L) soulOrbs.push({ wx: e.wx - 4, y: e.y - 20, vy: -3.5, life: 2400, pulse: 0, gem: rollGem(lv) });
+  if (e.bossDef) {
+    const firstKill = !world.prog.flags[e.bossDef.flag];
+    if (e.bossDef.defense) learnDefense(e.bossDef.defense);        // a defensive move (combat/defense.js)
+    world.prog.flags[e.bossDef.flag] = true;
+    const ch = firstKill && CHAPTERS.find(c => c.flag === e.bossDef.flag);
+    if (ch && !e.bossDef.ending) { const next = chapterNow(world.prog.flags); world.chapterCard = { t: 0, title: `Chapter ${ch.n} complete — ${ch.title}`, lore: ch.lore, next: next ? `Next — Chapter ${next.n}: ${next.title}` : '' }; }
+    if (e.bossDef.ending && firstKill) {                              // the last boss: the curse breaks
+      world.ending = { t: 0 }; flash('#ffffff', .8);
+      notif('✦ The Abyss is sealed. The souls are free. — Thank you for playing Soul Harvest ✦');
+    }
+    if (e.bossDef.unseal) notif('✦ ' + e.bossDef.unseal);
+    if (e.uniqueDrop) soulOrbs.push({ wx: e.wx + 14, y: e.y - 24, vy: -4, life: 99999, pulse: 0, gear: e.uniqueDrop });
+    world.bossDone = 2500;
+    save();
+  }
+}
+// loot orbs the world adds (gold, gear) — returns true when picked up
+export function collectWorldOrb(o) {
+  if (o.gold) { addGold(o.gold); floatTxt(player.x, player.y - 46, '+' + o.gold + ' g', '#ffd24a'); return true; }
+  if (o.gear) { if (o.gear[0] === 'ability') learnAbility(o.gear[1]); else unlockGear(o.gear[0], o.gear[1], 'rare'); return true; }
+  if (o.item) return addItem(o.item);
+  if (o.gem) { world.prog.gems.push(o.gem); notif(`● ${gemName(o.gem)}`); save(); return true; }
+  return false;
+}
+const PHASE_MS = 1700;
+export const ABILITIES = {
+  walljump: { name: 'Wall Jump', how: 'hold toward a wall in mid-air to slide down it. Jump while still holding toward it to kick up and grab it again higher — chain kicks to climb. Jump without holding toward it to kick across to the other wall' },
+  breaker: { name: 'Breaker Dash', how: 'dash into rune-cracked stone to shatter it' },
+  glide: { name: 'Soul Glide', how: 'hold Jump while falling to float across wide gaps' },
+  ledge: { name: 'Ledge Grab', how: 'jump at an edge and hold toward it to hang, then Up or Jump to climb' },
+};
+// ── defense moves: one on the defense button at a time (Armory → Powers → Defense)
+function learnDefense(id) {
+  const p = world.prog; if (!DEFENSES[id] || p.defenses.includes(id)) return;
+  p.defenses.push(id);
+  const D = DEFENSES[id]; notif(`✦ Defense learned: ${D.icon} ${D.name} — equip it in the Armory (Powers → Defense)`);
+  flash('#c8e8ff', .35); markAP(); save();
+}
+export function defenseInfo() {
+  const p = world.prog;
+  return DEFENSE_IDS.map(id => ({ id, ...DEFENSES[id], owned: p.defenses.includes(id), equipped: S.defense === id }));
+}
+export function setDefense(id) {
+  const p = world.prog; if (!p.defenses.includes(id)) return false;
+  p.defense = id; S.defense = id; player.guarding = false; defenseLabels(); save(); return true;
+}
+function defenseLabels() {                                          // the touch button and the key hint name the equipped move
+  const n = DEFENSES[S.defense] ? DEFENSES[S.defense].name : 'Dash';
+  for (const elId of ['def-btn-label', 'def-key-label']) { const el = document.getElementById(elId); if (el) el.textContent = n; }
+}
+function learnAbility(id) {
+  if (world.prog.abilities.has(id)) return;
+  world.prog.abilities.add(id);
+  const a = ABILITIES[id]; notif('✦ Ability learned: ' + a.name + ' — ' + a.how);
+  flash('#c8ffdd', .35); save();
+}
+function unlockGear(slot, id, floor = 'uncommon') {                // a signature item: rolled at a random rarity (never below floor)
+  const lv = world.map ? world.map.lvl : 5;
+  addItem(rollItem(slot, id, lv, { floor, luck: lootMult() }));
+}
+function addItem(inst) {
+  const p = world.prog;
+  if (p.inv.length >= INV_CAP) { notif('🎒 Your bag is full — salvage something in the Armory'); return false; }
+  p.inv.push(inst); p.owned.add(inst.base);
+  const r = RARITY[inst.rarity]; notif(`✦ ${r.name}: ${itemName(inst)}`); if (r.i >= 3) flash(r.col, .25);
+  save(); return true;
+}
+
+// ── per-step world logic ──────────────────────────
+export function updateWorld(dt) {
+  if (!world.prog) return;
+  if (world.banner && (world.banner.t -= dt) <= 0) world.banner = null;
+  if (world.trans) { stepTransition(dt); return; }
+  if (player.dead) { stepDeath(dt); return; }
+  // respawns: a dead spawn point refills after its timer, preferably out of sight
+  for (const s of world.spawners) {
+    if (s.e && !s.e.dead) continue;
+    s.t += dt;
+    const need = s.sp.respawn || 14000;
+    const seen = Math.abs(s.sp.x - (cam.x + VW / 2)) < VW / 2 + 40 && Math.abs(s.sp.y - (cam.y + VH / 2)) < VH / 2 + 40;
+    if (s.t >= need && (!seen || s.t >= need * 2)) { spawnFrom(s); addPart(s.sp.x, s.sp.y - 20, '#6a3a8a', 10, 3); }
+  }
+  if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
+  // gear lifts move, carrying whoever stands on them
+  world.clock += dt;
+  // blizzard gusts: they come and go; while one blows it pushes you along
+  for (const [x, w, dir, force, period, phase = 0] of world.winds) {
+    const g = Math.max(0, Math.sin((world.clock / period + phase) * Math.PI * 2)); world.gust = Math.max(world.gust || 0, g);
+    if (g > .25 && player.x > x && player.x < x + w && !player.dashing && !player.hang && !player.climb) player.x += dir * force * g * (player.onGround ? .75 : 1);   // shoves you along, whatever your legs are doing
+  }
+  // holy updrafts: columns of light that carry you up
+  for (const [x, y, w, h] of world.updrafts) if (player.x > x && player.x < x + w && player.y > y && player.y < y + h && !player.hang) { player.vy = Math.max(player.vy - 1.8, -6.5); player.onGround = false; }   // stronger than the short-hop gravity
+  // lily pads: stand on one and it starts to sink; it comes back after a while
+  for (const s of world.sinkers) {
+    const p = s.p;
+    if (s.gone > 0) { if ((s.gone -= dt) <= 0) { p.y = s.y0; p.off = false; s.t = 0; } continue; }
+    const on = player.onGround && Math.abs(player.y + player.h / 2 - p.y) < 2.5 && player.x + player.w / 2 > p.wx && player.x - player.w / 2 < p.wx + p.w;
+    if (on || s.t > 0) s.t += dt;
+    if (s.t > 450) { p.y += 1.2; if (on) player.y += 1.2; if (p.y > s.y0 + 40) { p.off = true; s.gone = 2600; addPart(p.wx + p.w / 2, s.y0, '#7a9a3a', 8, 3); } }
+  }
+  // pendulum blades: swing through the hall; touching the blade hurts
+  for (const pd of world.pendulums) {
+    const a = Math.sin((world.clock / pd.period + pd.phase) * Math.PI * 2) * 1.05;
+    pd.a = a; pd.bx = pd.x + Math.sin(a) * pd.len; pd.by = pd.y + Math.cos(a) * pd.len;
+    if (!player.dead && Math.abs(player.x - pd.bx) < 26 && Math.abs(player.y - pd.by) < 30) player.takeDmg(18, pd.bx - Math.sign(Math.cos(a)) * 0);
+  }
+  // phase platforms: two sets take turns being solid (PHASE_MS each); they flicker for the last 450 ms
+  const cyc = world.clock % (PHASE_MS * 2), live = cyc < PHASE_MS ? 1 : 2, left = PHASE_MS - (cyc % PHASE_MS);
+  for (const p of world.phases) { p.off = p.phase !== live; p.warn = !p.off && left < 450; }
+  for (const mv of world.movers) {
+    const k = (1 - Math.cos((world.clock / mv.period + mv.phase) * Math.PI * 2)) / 2, p = mv.p;
+    const nx = mv.x + mv.dx * k, ny = mv.y + mv.dy * k, ddx = nx - p.wx, ddy = ny - p.y;
+    const riding = o => Math.abs(o.y + o.h / 2 - p.y) < 2.5 && o.x + o.w / 2 > p.wx && o.x - o.w / 2 < p.wx + p.w;
+    if (player.onGround && !player.hang && !player.climb && riding(player)) { player.x += ddx; player.y += ddy; }
+    for (const e of game.enemies) if (!e.dead && !e.type.flying && e.onGround && Math.abs(e.y + e.h / 2 - p.y) < 2.5 && e.wx + e.w / 2 > p.wx && e.wx - e.w / 2 < p.wx + p.w) { e.wx += ddx; e.y += ddy; }
+    p.wx = nx; p.y = ny;
+  }
+  // boss bar: only while you are near a living boss
+  const boss = game.enemies.find(e => e.bossDef && !e.dead), bar = document.getElementById('boss-bar');
+  const showBar = !!boss && Math.abs(boss.wx - player.x) < 700 && Math.abs(boss.y - player.y) < 320;
+  if (bar && (bar.style.display === 'block') !== showBar) bar.style.display = showBar ? 'block' : 'none';
+  // secret walls: your weapon breaks cracked walls; rune-cracked stone (dash: true) only yields to a Breaker Dash
+  const ab = player.atkBox;
+  if (ab) for (const b of world.breakables) {
+    if (b.left <= 0 || ab.hit.has(b) || !rectsOverlap(ab.wx, ab.y, ab.w, ab.h, b.x + b.w / 2, b.y + b.h / 2, b.w + 6, b.h)) continue;
+    ab.hit.add(b);
+    b.shakeT = 140;
+    if (b.dash) { addPart(b.x + b.w / 2, player.y, '#8aa070', 4, 2); floatTxt(b.x + b.w / 2, player.y - 30, S.abilities.has('breaker') ? 'dash into it' : 'too solid', '#b8d090'); continue; }
+    b.left--; rubble(b, 5, player.y);
+    addPart(b.x + b.w / 2, player.y, '#8a7a6a', 10, 4); floatTxt(b.x + b.w / 2, player.y - 30, b.left > 0 ? 'crack' : 'CRUMBLES', '#d8c8a8');
+    if (b.left <= 0) breakWall(b);
+  }
+  for (const b of world.breakables) if (b.shakeT > 0) b.shakeT -= dt;
+  // spirit barriers: tell the player what opens them
+  if (world.hintT > 0) world.hintT -= dt;
+  if (!player.wraith && !(world.hintT > 0)) for (const p of platforms) {
+    if (!p.spirit || Math.abs(player.x - (p.wx + p.w / 2)) > p.w / 2 + player.w / 2 + 3 || player.y + player.h / 2 < p.y || player.y - player.h / 2 > p.y + p.h) continue;
+    notif(soulInv.ghost > 0 ? 'Spirit barrier — cast Wraith Form 👻 to pass through' : 'Spirit barrier — only a Wraith can pass. Ghosts carry the Wraith Form soul 👻');
+    world.hintT = 6000; break;
+  }
+  if ((player.dashing || player.bonk > 0) && S.abilities.has('breaker')) for (const b of world.breakables) {
+    if (b.left <= 0 || !b.dash) continue;
+    const front = player.x + player.dashDir * (player.w / 2 + 6);
+    if (front > b.x - 2 && front < b.x + b.w + 2 && player.y + player.h / 2 > b.y && player.y - player.h / 2 < b.y + b.h) {
+      b.left = 0; breakWall(b); shake.t = Math.max(shake.t, 10); S.hitStop = Math.max(S.hitStop, 70);
+      player.dashing = true; player.dashT = Math.max(player.dashT, 60); player.bonk = 0;   // burst on through
+    }
+  }
+  // lost quest items: only there once you've agreed to look
+  for (const qi of world.qitems) {
+    if (world.prog.quests[qi.qid] !== 'active' || world.prog.qitems.has(qi.qid)) continue;
+    if (Math.abs(player.x - qi.x) < 20 && Math.abs(player.y - (qi.y - 16)) < 30) {
+      world.prog.qitems.add(qi.qid); const q = QUESTS[qi.qid];
+      notif(`✦ Found the ${q.item} — return to ${q.who}`); addPart(qi.x, qi.y - 16, '#9fe0ff', 16, 4); save();
+    }
+  }
+  // trial relics: walk into them
+  for (let i = world.relics.length - 1; i >= 0; i--) {
+    const rl = world.relics[i];
+    if (Math.abs(player.x - rl.x) < 20 && Math.abs(player.y - (rl.y - 16)) < 30) {
+      world.relics.splice(i, 1); world.prog.relics.add(rl.id);
+      const r = world.map.region, s = trialProgress(r);
+      notif(`✦ Found a ${s.relic} (${s.found}/${s.relics}) — ${s.name}`); addPart(rl.x, rl.y - 16, '#ffe8a0', 16, 4); flash('#ffe8a0', .2);
+      checkTrials(); save();
+    }
+  }
+  // sealed barriers: say what opens them
+  if (!(world.hintT > 0)) for (const p of platforms) {
+    if (!p.seal || Math.abs(player.x - (p.wx + p.w / 2)) > p.w / 2 + player.w / 2 + 3 || player.y + player.h / 2 < p.y || player.y - player.h / 2 > p.y + p.h) continue;
+    notif('🔒 Sealed — ' + sealText(p.seal)); world.hintT = 5000; break;
+  }
+  // ice floors: slick underfoot (Rime Boots grip)
+  for (const g of world.ice) if (player.onGround && Math.abs(player.y + player.h / 2 - g[1]) < 2 && player.x > g[0] && player.x < g[0] + g[2]) player.ice = 3;
+  // icicles: shiver when you pass under, then drop; they shatter on the floor and regrow
+  for (const c of world.icicles) {
+    c.t += dt;
+    if (c.state === 'hang') { if (c.t > 0 && Math.abs(player.x - c.x) < 46 && player.y > c.y && player.y - c.y < 700) { c.state = 'shake'; c.t = 0; } }
+    else if (c.state === 'shake') { if (c.t > 380) { c.state = 'fall'; c.vy = 0; } }
+    else if (c.state === 'fall') {
+      c.vy = Math.min(c.vy + .55, 13); c.y += c.vy;
+      if (!player.dead && Math.abs(player.x - c.x) < player.w / 2 + 5 && c.y + 18 > player.y - player.h / 2 && c.y < player.y + player.h / 2) { player.takeDmg(16, c.x); c.y = c.land; }
+      if (c.y + 20 >= c.land) { c.state = 'gone'; c.t = -6000; addPart(c.x, c.land - 4, '#cfefff', 10, 3.5); addPart(c.x, c.land - 4, '#ffffff', 5, 2); }
+    } else if (c.state === 'gone' && c.t >= 0) { c.state = 'hang'; c.y = c.y0; c.t = -400; }
+  }
+  // bog water: slows you (unless you wear Mire Treads) and its rot nibbles at you
+  for (const g of world.bogs) {
+    const feet = player.y + player.h / 2;
+    if (player.x > g[0] && player.x < g[0] + g[2] && feet > g[1] - 18 && feet < g[1] + 6) {
+      player.mire = 3;
+      world.rotT = (world.rotT || 0) + dt;
+      if (world.rotT > 900) { world.rotT = 0; if (player.iframes <= 0) { player.hp = Math.max(1, player.hp - 3); updateHP(); floatTxt(player.x, player.y - 38, '-3', '#9acc55'); } }
+    }
+  }
+  // waystones wake up as you pass them: checkpoint + full heal
+  const ws = world.waystone;
+  if (ws && Math.abs(player.x - ws.x) < 40 && Math.abs(player.y + player.h / 2 - ws.y) < 30 && world.prog.waystone !== ws.id) {
+    const isNew = !world.prog.waystones.has(ws.id);
+    world.prog.waystones.add(ws.id); world.prog.waystone = ws.id;
+    player.hp = player.maxHp; player.mp = player.maxMp; updateHP(); updateMP();
+    notif(isNew ? '✦ Waystone awakened: ' + ws.name + ' — checkpoint & fast travel' : 'Checkpoint: ' + ws.name);
+    addPart(ws.x, ws.y - 30, '#66ff99', 16, 3); save();
+  }
+  // what can you interact with right here? (press Up)
+  world.prompt = null;
+  const feet = player.y + player.h / 2, near = (x, y, r) => Math.abs(player.x - x) < r && Math.abs(feet - y) < 24;
+  const opts = [];
+  for (const p of world.portals) if (near(p.x, p.y, PORTAL_W)) {
+    const sealed = p.need && !world.prog.flags[p.need];             // a sealed portal says what opens it
+    const barred = sealed && p.need.startsWith('sc_');
+    opts.push({ x: p.x, y: p.y, label: (barred ? '⛓ ' : sealed ? '🔒 ' : '↑ ') + p.label, go: () => {
+      if (sealed) { notif((barred ? '⛓ ' : '🔒 ') + (p.sealMsg || sealText(p.need))); return; }
+      if (p.opens && !world.prog.flags[p.opens]) { world.prog.flags[p.opens] = true; notif('⛓ Shortcut unbarred — this door now leads straight back here'); save(); }
+      startTransition(p.to, p.at);
+    } });
+  }
+  if (ws && near(ws.x, ws.y, 40)) opts.push({ x: ws.x, y: ws.y, label: '↑ Fast travel', go: () => S.openWorldUI && S.openWorldUI({ kind: 'travel' }) });
+  for (const n of world.npcs) if (near(n.x, n.y, 44)) {
+    if (n.kind === 'quest') { const q = QUESTS[n.quest]; opts.push({ x: n.x, y: n.y, label: '↑ Talk: ' + q.who, go: () => { questTalk(n.quest); S.openWorldUI && S.openWorldUI({ kind: 'npc', quest: n.quest, name: q.who }); } }); }
+    else opts.push({ x: n.x, y: n.y, label: '↑ ' + n.name, go: () => S.openWorldUI && S.openWorldUI({ kind: n.kind, name: n.name }) });
+  }
+  for (const c of world.chests) if (!c.open && near(c.x, c.y, 34)) opts.push({ x: c.x, y: c.y, label: '↑ Open', go: () => openChest(c) });
+  if (opts.length) {
+    opts.sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x));
+    world.prompt = opts[0];
+    if (S.interact) world.prompt.go();
+  }
+  S.interact = false;
+  if (world.map.safe && player.hp < player.maxHp && (world.saveT % 500) < dt) { player.hp = Math.min(player.maxHp, player.hp + 2); updateHP(); }   // town: slow heal
+  if ((world.saveT += dt) > 20000) { world.saveT = 0; if (S.mode !== 'survival') save(); }
+}
+// ── adventures ──
+export function trialProgress(r) {
+  const t = TRIALS[r], p = world.prog;
+  return { region: r, regionName: (REGIONS[r] || {}).name, ...t, done: !!p.flags['trial_' + r], killed: Math.min(t.kills, p.kills[r] || 0),
+    found: [...p.relics].filter(id => relicRegion(id) === r).length, playerLevel: player.level };
+}
+function relicRegion(id) { const m = MAPS[id.split('#')[0]]; return m && m.region; }
+export function trialMissing(r) {                                     // what's still needed, in words
+  const s = trialProgress(r), out = [];
+  if (s.killed < s.kills) out.push(`slay ${s.kills - s.killed} more foes of the ${s.regionName}`);
+  if (s.found < s.relics) out.push(`find ${s.relics - s.found} more ${s.relic}${s.relics - s.found > 1 ? 's' : ''}`);
+  if (s.playerLevel < s.level) out.push(`reach level ${s.level}`);
+  return out;
+}
+function checkTrials() {
+  if (!world.prog) return;
+  for (const r of Object.keys(TRIALS)) {
+    const flag = 'trial_' + r, seen = (world.map && world.map.region === r) || [...world.prog.visited].some(id => MAPS[id] && MAPS[id].region === r);
+    if (world.prog.flags[flag] || !seen) continue;
+    if (trialMissing(r).length) continue;
+    const t = TRIALS[r]; world.prog.flags[flag] = true;
+    const xp = Math.round(xpFor(t.level) * .6);
+    notif(`✦ Adventure complete: ${t.name} — ${t.unlocks} is open! (+${xp} XP, +${t.gold} gold)`); flash('#ffe8a0', .35);
+    addGold(t.gold); player.gainXP(xp);
+    for (let i = platforms.length - 1; i >= 0; i--) if (platforms[i].seal === flag) { addPart(platforms[i].wx + 10, platforms[i].y + platforms[i].h / 2, '#ffcc66', 24, 5); platforms.splice(i, 1); }
+    save();
+  }
+}
+function sealText(need) {
+  const r = need.startsWith('trial_') && need.slice(6);
+  if (!r || !TRIALS[r]) return 'Sealed.';
+  return `${TRIALS[r].name}: ${trialMissing(r).join(', ')} (see Adventures)`;
+}
+export function adventures() {                                        // trials of the regions you've set foot in
+  const seenRegions = new Set([...world.prog.visited].map(id => MAPS[id] && MAPS[id].region));
+  return Object.keys(TRIALS).filter(r => seenRegions.has(r)).map(trialProgress);
+}
+function breakWall(b) {
+  platforms.splice(platforms.indexOf(b.piece), 1); world.breakables = world.breakables.filter(x => x !== b);
+  world.prog.broken.add(b.id); notif('A hidden passage opens…');
+  rubble(b, 0);                                                       // the whole wall comes apart in chunks
+  for (let i = 0; i < 18; i++) addPart(b.x + Math.random() * b.w, b.y + Math.random() * b.h, i % 2 ? '#5a5048' : '#8a8070', 1, 2.5);   // dust
+  shake.t = Math.max(shake.t, 8); save();
+}
+// stone chunks that fly off a wall, tumble, bounce on the floor and fade. n = 0: the whole wall; n > 0: a few chips at height y
+function rubble(b, n, y) {
+  const dir = Math.sign(b.x + b.w / 2 - player.x) || 1, floor = b.y + b.h, cols = b.dash ? ['#3a3a40', '#2a2a2e', '#4a4a52'] : ['#2e1c3a', '#3e2c48', '#4e3c56'];
+  const bits = [];
+  if (n) for (let i = 0; i < n; i++) bits.push({ x: b.x + (dir > 0 ? 2 : b.w - 2), y: y + (Math.random() - .5) * 20, s: 2 + Math.random() * 3 });
+  else for (let yy = b.y; yy < floor; yy += 10) for (let xx = b.x; xx < b.x + b.w; xx += 8) bits.push({ x: xx + 4, y: yy + 5, s: 4 + Math.random() * 5 });
+  for (const c of bits) Object.assign(c, { vx: (n ? -dir : dir) * (1 + Math.random() * (n ? 2 : 4.5)) + (Math.random() - .5) * 1.5, vy: -1 - Math.random() * (n ? 2.5 : 4.5), r: Math.random() * 3, vr: (Math.random() - .5) * .4, c: cols[(Math.random() * 3) | 0] });
+  const life = n ? 900 : 1700;
+  addFx({ t: 0,
+    update(dt) {
+      this.t += dt;
+      for (const c of bits) { c.vy += .35; c.x += c.vx; c.y += c.vy; c.r += c.vr; if (c.y > floor - c.s / 2) { c.y = floor - c.s / 2; c.vy *= -.3; c.vx *= .6; c.vr *= .5; } }
+      return this.t < life;
+    },
+    draw() {
+      ctx.save(); ctx.globalAlpha = Math.min(1, (life - this.t) / 400);
+      for (const c of bits) { const sx = worldToScreen(c.x); if (sx < -10 || sx > VW + 10) continue; ctx.save(); ctx.translate(sx, c.y); ctx.rotate(c.r); ctx.fillStyle = c.c; ctx.fillRect(-c.s / 2, -c.s / 2, c.s, c.s * .8); ctx.restore(); }
+      ctx.restore();
+    } });
+}
+function openChest(c) {
+  c.open = true; world.prog.chests.add(c.id);
+  addPart(c.x, c.y - 10, '#ffd24a', 20, 4);
+  if (c.gold) { addGold(c.gold); floatTxt(c.x, c.y - 40, '+' + c.gold + ' g', '#ffd24a'); }
+  if (c.defense) learnDefense(c.defense);
+  if (c.gear) { if (c.gear[0] === 'ability') learnAbility(c.gear[1]); else unlockGear(c.gear[0], c.gear[1]); } else save();
+}
+
+// portals: a short fade, then the next map
+export function startTransition(to, at) { if (!world.trans) world.trans = { t: 0, to, at, loaded: false }; }
+function stepTransition(dt) {
+  const tr = world.trans; tr.t += dt;
+  if (!tr.loaded && tr.t >= 220) { tr.loaded = true; loadMap(tr.to, tr.at); }
+  if (tr.t >= 440) world.trans = null;
+}
+export function travelTo(waystoneId) {
+  if (!world.prog.waystones.has(waystoneId)) return false;
+  world.prog.waystone = waystoneId; startTransition(WAYSTONE_MAP[waystoneId], waystoneId); return true;
+}
+
+// death: back to your last waystone (the Trial sends you home to Haven)
+function stepDeath(dt) {
+  world.deadT += dt;
+  if (world.deadT < 2200) return;
+  world.deadT = 0;
+  const survival = S.mode === 'survival';
+  let lost = 0;
+  if (!survival) { lost = Math.floor(world.prog.gold * .1); addGold(-lost); }
+  respawn();
+  notif(survival ? 'The Trial ends at wave ' + game.wave : 'You wake at the waystone' + (lost ? ' — dropped ' + lost + ' g' : ''));
+  if (survival) loadMap('haven', 'trial');
+}
+export function respawn() {
+  player.dead = false; player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp; player.iframes = 1200;
+  document.getElementById('msg').style.display = 'none';
+  updateHP(); updateMP();
+  const ws = world.prog.waystone;
+  loadMap(WAYSTONE_MAP[ws] || START.map, ws);
+}
+
+// ── inventory (Armory) ──
+const instById = uid => world.prog.inv.find(i => i.uid === uid);
+// add the equipped items' bonuses to a freshly resolved kit (called from keep.applyLoadout)
+const WEAPON_KEYS = ['crit', 'ls', 'as', 'dmgPct', 'gold', 'mp', 'critDmg', 'ec', 'stagger', 'apen', 'mpen', 'reload', 'mag', 'pierce', 'radius', 'manaCost', 'castSpeed'];
+export function applyKit(kit) { return applyMastery(applyPassiveSouls(applyTree(applyInstances(kit)))); }
+// equipped passive souls → kit stats (strength = the soul's rank)
+function applyPassiveSouls(kit) {
+  const st = kit.stats, p = world.prog; if (!p || !p.psouls) return kit;
+  p.psouls.forEach((id, i) => {
+    const r = id && rankOf(id); if (!r || player.level < PASSIVE_SLOTS_AT[i]) return;
+    for (const [k, v] of Object.entries(PASSIVE[id].stats(r))) {
+      if (k === 'attr') for (const a in v) st.attr[a] = (st.attr[a] || 0) + v[a];
+      else if (k === 'elem') for (const t in v) st.elem[t] = (st.elem[t] || 0) + v[t];
+      else st[k] = (st[k] || 0) + v;
+    }
+  });
+  return kit;
+}
+export function masteryInfo() {
+  return { equipped: S.ATK && S.ATK.type, list: Object.entries(MASTERY).map(([t, m]) => { const l = levelOf(t); return { type: t, name: m.name, L: l.L, into: l.into, need: l.need, unlocks: unlocks(t) }; }) };
+}
+export function passiveInfo() {
+  const p = world.prog;
+  return { level: player.level, slots: PASSIVE_SLOTS_AT.map((lv, i) => ({ open: player.level >= lv, at: lv, id: p.psouls[i] || null })),
+    souls: SOULS.filter(s => soulInv[s.id] > 0).map(s => ({ id: s.id, icon: s.icon, col: s.col, soul: s.name, name: PASSIVE[s.id].name, rank: rankOf(s.id),
+      now: PASSIVE[s.id].desc(rankOf(s.id)), next: rankOf(s.id) < 5 ? PASSIVE[s.id].desc(rankOf(s.id) + 1) : '', slot: p.psouls.indexOf(s.id) })) };
+}
+export function setPassive(slot, id) {
+  const p = world.prog; if (slot < 0 || slot > 2 || player.level < PASSIVE_SLOTS_AT[slot]) return false;
+  if (id && !soulInv[id]) return false;
+  const cur = id ? p.psouls.indexOf(id) : -1; if (cur >= 0) p.psouls[cur] = p.psouls[slot] || null;   // already in another slot: swap
+  p.psouls[slot] = id || null;
+  refreshStats(); save(); return true;
+}
+// after anything that changes the kit: re-sum and lift / clamp HP and MP
+export function refreshStats() {
+  if (S.reapplyKit) S.reapplyKit();
+  const hp = levelHp() - player.maxHp, mp = levelMp() - player.maxMp;
+  player.maxHp += hp; player.hp = Math.min(player.maxHp, player.hp + Math.max(0, hp)); player.maxMp += mp; player.mp = Math.min(player.maxMp, player.mp + Math.max(0, mp)); updateHP(); updateMP();
+}
+export function applyInstances(kit) {
+  const st = kit.stats;
+  Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, elem: {}, specials: [], soulFx: {}, wsoul: null, ammo: null }); for (const k of WEAPON_KEYS) st[k] = 0;
+  if (!world.prog || !world.prog.eq) return kit;
+  for (const [slot, uid] of Object.entries(world.prog.eq)) {
+    const inst = instById(uid); if (!inst || kit.ids[slot] !== inst.base) continue;              // the look and the item must agree
+    const b = itemBonus(inst);
+    for (const k in b.attr) st.attr[k] += b.attr[k];
+    for (const k of WEAPON_KEYS) st[k] = (st[k] || 0) + b[k];
+    st.hp += b.hp; st.def += b.def; st.spell += b.spell; st.speed += b.ms / 100;
+    for (const [t, v] of Object.entries(b.elem)) st.elem[t] = (st.elem[t] || 0) + v;
+    st.specials.push(...b.specials);
+    for (const [k, v] of Object.entries(b.soulFx)) st.soulFx[k] = (st.soulFx[k] || 0) + v;
+    if (slot === 'weapon' && inst.ammo) st.ammo = inst.ammo;
+    if (slot === 'weapon') {                                                   // the held weapon shows its element / rarity / special (itemArt.js draws the same)
+      const el = (inst.elem && WEAPON_LOOK[inst.elem.t]) || WEAPON_LOOK[SPECIAL_LOOK[inst.special]], ri = RARITY[inst.rarity].i, w0 = kit.gear.weapon;
+      kit.gear = { ...kit.gear, weapon: { ...w0, look: itemLook(inst), ...(el || ri >= 3 ? { blade: el ? el[0] : w0.blade, glow: el ? el[1] : (w0.glow || RARITY[inst.rarity].col), trail: el ? [el[1], '#ffffff'] : w0.trail } : {}) } };   // its own details, drawn in the hand (hero.js weaponExtras)
+    }
+    if (slot === 'weapon' && inst.soul && SOUL[inst.soul]) {                     // soul-infused weapon: glows in the soul's colour
+      st.wsoul = { id: inst.soul, rank: Math.max(1, rankOf(inst.soul)) };
+      const col = WSOUL_COL[inst.soul]; kit.gear = { ...kit.gear, weapon: { ...kit.gear.weapon, glow: col, trail: [col, '#ffffff'] } };
+    }
+  }
+  return kit;
+}
+const WEAPON_LOOK = { fire: ['#ffb080', '#ff7a2a'], ice: ['#cfeeff', '#7fd4ff'], lightning: ['#fff4a0', '#ffe04a'], poison: ['#b8f080', '#7acc2a'], holy: ['#fff4d0', '#ffe08a'], dark: ['#c8a0ff', '#9a4aff'], blood: ['#ff5a6a', '#ff2a3a'] };
+const SPECIAL_LOOK = { blood_harvest: 'blood', soul_feast: 'blood', thunderstrike: 'lightning', frost_step: 'ice', shadow_strike: 'dark' };
+export function inventory() {
+  const p = world.prog, gemCount = {};
+  for (const g of p.gems) { const k = g.t + ':' + g.tier + ':' + (g.soul || ''); gemCount[k] = (gemCount[k] || 0) + 1; }
+  return { items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, card: itemCard(i), stats: itemStats(i), family: i.slot === 'weapon' ? FAMILY[baseItem('weapon', i.base).type] : null, equipped: p.eq[i.slot] === i.uid, scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
+    gems: Object.entries(gemCount).map(([k, n]) => { const [t, tier, soul] = k.split(':'); const g = { t, tier: +tier, soul: soul || null };
+      return { ...g, n, name: gemName(g), col: GEMS[t].col, dk: GEMS[t].dk, scol: soul ? SOUL_FX[soul].col : null, what: GEMS[t].fmt(GEMS[t].vals[tier]) + (soul ? ' · ' + SOUL_FX[soul].desc(+tier + 1) : ''), cost: soul ? null : infuseCost(+tier) }; }),
+    souls: player.souls, infusable: SOULS.filter(s => soulInv[s.id] > 0).map(s => ({ id: s.id, icon: s.icon, col: s.col, name: SOUL_FX[s.id].of })),
+    dust: p.dust, cap: INV_CAP, gold: p.gold };
+}
+export function equipItem(uid) { const inst = instById(uid); if (!inst) return null; world.prog.eq[inst.slot] = uid; save(); return { slot: inst.slot, base: inst.base }; }
+export function unequipSlot(slot) { if (!EMPTY_BASES[slot]) return null; delete world.prog.eq[slot]; save(); return { slot, base: EMPTY_BASES[slot] }; }
+export function salvageItem(uid) {
+  const p = world.prog, inst = instById(uid); if (!inst || p.eq[inst.slot] === uid) return false;
+  const v = salvageValue(inst); p.inv = p.inv.filter(i => i !== inst); p.dust += v.dust; addGold(v.gold);
+  for (const g of inst.sockets) if (g) p.gems.push(g);                       // gems come back out
+  notif(`Salvaged ${itemName(inst)}: +${v.dust} soul dust, +${v.gold} g`); save(); return true;
+}
+// what an item would become with this marble set in it — nothing changes until socketGem
+export function previewSocket(uid, t, tier, soul = null) {
+  const inst = instById(uid); if (!inst || !inst.sockets.includes(null)) return null;
+  const copy = { ...inst, sockets: [...inst.sockets] }; copy.sockets[copy.sockets.indexOf(null)] = { t, tier, soul: soul || null };
+  const g = GEMS[t], have = soul ? ((S.kit && S.kit.stats.soulFx && S.kit.stats.soulFx[soul]) || 0) : 0, add = soul ? +tier + 1 : 0;
+  const worn = Object.values(world.prog.eq).includes(uid);
+  return {
+    card: itemCard(copy), stats: itemStats(copy), now: itemStats(inst),
+    stat: g.fmt(g.vals[tier]),
+    soul: soul ? { name: SOUL_FX[soul].of, col: SOUL_FX[soul].col, desc: SOUL_FX[soul].desc(Math.min(5, (worn ? have : 0) + add)), from: worn ? have : 0, to: Math.min(5, (worn ? have : 0) + add) } : null,
+  };
+}
+export function socketGem(uid, t, tier, soul = null) {
+  const p = world.prog, inst = instById(uid); if (!inst) return false;
+  const si = inst.sockets.indexOf(null), gi = p.gems.findIndex(g => g.t === t && g.tier === tier && (g.soul || null) === (soul || null)); if (si < 0 || gi < 0) return false;
+  inst.sockets[si] = p.gems.splice(gi, 1)[0]; save(); if (S.reapplyKit) S.reapplyKit(); return true;
+}
+// infuse a weapon with a soul (replaces any soul it had)
+// the Weapon Soul tab: your equipped weapon and every soul — what it would do on this weapon, owned or not
+const FORM_PAYLOAD = { heavy: 'Gravewarden: the soul hits harder and cracks the ground around the foe', swift: 'Duskrunner: the soul splits — shards also hit 2 nearby foes', spectral: 'Soulweaver: the soul strikes, then pulses again a moment later' };
+export function weaponSoulInfo() {
+  const p = world.prog, uid = p.eq.weapon, inst = uid && instById(uid);
+  const base = inst ? baseItem('weapon', inst.base) : null, type = base ? base.type : null, c = wsoulCost;
+  const f = formOf();
+  return {
+    uid: inst ? uid : null, name: inst ? itemName(inst) : null, type, shape: type ? SHAPE_TXT[type] : '',
+    form: f ? FORM_PAYLOAD[f] : '', cur: inst && inst.soul ? inst.soul : null, cost: c, souls: player.souls, dust: p.dust,
+    options: SOULS.map(s => ({ id: s.id, icon: s.icon, name: s.name.replace(/^the /i, ''), col: WSOUL_COL[s.id] || s.col, n: soulInv[s.id] || 0, rank: soulInv[s.id] ? rankOf(s.id) : 0,
+      does: PAYLOAD_TXT[s.id], from: dropSources(s.id) })),
+  };
+}
+export function infuseWeapon(uid, soul) {
+  const inst = instById(uid), c = wsoulCost; if (!inst || inst.slot !== 'weapon') return 'Only weapons';
+  if (!SOUL[soul] || !soulInv[soul]) return 'Collect that soul first';
+  if (inst.soul === soul) return 'Already holds that soul';
+  if (player.souls < c.souls) return `Needs ${c.souls} souls`;
+  if (world.prog.dust < c.dust) return `Needs ${c.dust} soul dust`;
+  player.souls -= c.souls; world.prog.dust -= c.dust; updateSouls(); inst.soul = soul;
+  notif(`✦ ${SOUL[soul].icon} ${itemName(inst)} now holds a ${SOUL[soul].name} soul`); flash(WSOUL_COL[soul], .3);
+  if (world.prog.eq.weapon === uid) refreshStats(); save(); return '';
+}
+// load special ammunition into a firearm (bows / crossbows included)
+export function loadAmmo(uid, kind) {
+  const inst = instById(uid); if (!inst || inst.slot !== 'weapon' || FAMILY[(baseItem('weapon', inst.base) || {}).type] !== 'firearm') return 'Only firearms';
+  if (kind && !AMMO[kind]) return 'Unknown ammo';
+  if (inst.ammo === kind) return '';
+  if (kind) { const why = pay(ammoCost); if (why) return why; }
+  inst.ammo = kind || null; notif(kind ? `✦ ${itemName(inst)}: ${AMMO[kind].name} rounds loaded` : `${itemName(inst)}: standard rounds`);
+  if (world.prog.eq.weapon === uid) refreshStats(); save(); return '';
+}
+// infuse a plain marble with a soul you have collected: costs souls (the 🔮 counter) and soul dust
+export function infuseGem(t, tier, soul) {
+  const p = world.prog, c = infuseCost(tier), gi = p.gems.findIndex(g => g.t === t && g.tier === tier && !g.soul);
+  if (gi < 0 || !SOUL_FX[soul] || !soulInv[soul]) return 'Not available';
+  if (player.souls < c.souls) return `Needs ${c.souls} souls`;
+  if (p.dust < c.dust) return `Needs ${c.dust} soul dust`;
+  player.souls -= c.souls; p.dust -= c.dust; updateSouls();
+  p.gems[gi] = { ...p.gems[gi], soul }; notif(`✦ ${gemName(p.gems[gi])}`); flash(SOUL_FX[soul].col, .25); save(); return '';
+}
+// ── crafting (Armory → Equipment) ──
+function pay(c) {
+  const p = world.prog; if (!c) return 'Not possible';
+  if (p.dust < c.dust) return `Needs ${c.dust} soul dust`;
+  if (p.gold < c.gold) return `Needs ${c.gold} gold`;
+  p.dust -= c.dust; if (c.gold) addGold(-c.gold); return '';
+}
+function crafted(inst, what) { notif(`⚒ ${what}: ${itemName(inst)}`); if (world.prog.eq[inst.slot] === inst.uid && S.reapplyKit) refreshStats(); save(); }
+export function craftInfo(uid) {
+  const inst = instById(uid), p = world.prog; if (!inst) return null;
+  return { dust: p.dust, gold: p.gold, reforge: craftCost.reforge(inst), enchant: craftCost.enchant(inst), upgrade: craftCost.upgrade(inst), socket: craftCost.socket(inst),
+    lines: [...inst.affixes.map((a, i) => ({ line: i, t: AFFIXES[a.k].fmt(a.v) })), ...(inst.elem ? [{ line: 'elem', t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage` }] : [])],
+    forge: craftCost.forge(player.level), bases: Object.fromEntries(Object.entries(WORLD_BASES).map(([s, ids]) => [s, ids.filter(id => p.owned.has(id)).map(id => ({ id, name: baseItem(s, id).name }))])) };
+}
+export function craftItem(uid, op, line) {
+  const inst = instById(uid); if (!inst) return 'No item';
+  const c = craftCost[op] && craftCost[op](inst); if (!c) return op === 'upgrade' ? 'Already Legendary — Mythic gear only drops' : op === 'socket' ? 'Already has 3 sockets' : 'Not possible';
+  const why = pay(c); if (why) return why;
+  if (op === 'reforge') reforgeItem(inst);
+  else if (op === 'enchant') { if (!enchantItem(inst, line)) { world.prog.dust += c.dust; return 'Pick a bonus line'; } }
+  else if (op === 'upgrade') upgradeItem(inst);
+  else if (op === 'socket') inst.sockets.push(null);
+  crafted(inst, { reforge: 'Reforged', enchant: 'Enchanted', upgrade: 'Upgraded', socket: 'Socket added' }[op]); return '';
+}
+export function fuseGems(t, tier) {
+  const p = world.prog, idx = []; p.gems.forEach((g, i) => { if (g.t === t && g.tier === tier && !g.soul && idx.length < 3) idx.push(i); });
+  if (idx.length < 3) return 'Needs 3 plain marbles of the same kind and grade';
+  const why = pay(craftCost.fuse(tier)); if (why) return why;
+  p.gems = p.gems.filter((_, i) => !idx.includes(i)); const g = { t, tier: tier + 1 }; p.gems.push(g); notif(`⚒ Fused: ${gemName(g)}`); save(); return '';
+}
+export function forgeItem(slot, base) {
+  const p = world.prog; if (!WORLD_BASES[slot] || !WORLD_BASES[slot].includes(base) || !p.owned.has(base)) return 'You must find one first';
+  if (p.inv.length >= INV_CAP) return 'Bag full';
+  const why = pay(craftCost.forge(player.level)); if (why) return why;
+  addItem(rollItem(slot, base, player.level, { floor: 'uncommon', luck: lootMult() })); return '';
+}
+export const unsocketCost = g => 40 * (g.tier + 1);
+export function unsocketGem(uid, si) {
+  const p = world.prog, inst = instById(uid), g = inst && inst.sockets[si]; if (!g || p.gold < unsocketCost(g)) return false;
+  addGold(-unsocketCost(g)); p.gems.push(g); inst.sockets[si] = null; save(); if (S.reapplyKit) S.reapplyKit(); return true;
+}
+
+// ── side quests ──
+const questMet = (qid) => {
+  const q = QUESTS[qid], p = world.prog;
+  if (q.kind === 'find') return p.qitems.has(qid);
+  if (q.kind === 'hunt') return (p.qkills[qid] || 0) >= q.count;
+  return p.broken.has('cage_' + qid);
+};
+function questTalk(qid) { if (QUESTS[qid].kind === 'free' && !world.prog.quests[qid]) { world.prog.quests[qid] = 'active'; save(); } }   // you agree to help the moment you speak to them
+export function questState(qid) { const s = world.prog.quests[qid]; return s === 'done' ? 'done' : s === 'active' ? (questMet(qid) ? 'ready' : 'active') : 'offer'; }
+export function questInfo(qid) {
+  const q = QUESTS[qid], st = questState(qid), p = world.prog;
+  const progress = q.kind === 'hunt' ? `${p.qkills[qid] || 0}/${q.count} ${ET[q.type].label || q.type}s slain` : q.kind === 'find' ? (p.qitems.has(qid) ? `${q.item} found` : `Find the ${q.item} ${q.where}`) : (questMet(qid) ? 'Freed' : `Break the ${q.cage === 'ice' ? 'ice' : 'cage'}`);
+  const r = q.reward, rw = [r.gold && `${r.gold} gold`, r.xp && `${r.xp} XP`, r.gear && item(r.gear[0], r.gear[1]).name, r.maxHp && `+${r.maxHp} max HP`, r.maxMp && `+${r.maxMp} max MP`, r.unlock && 'a new shop in Haven'].filter(Boolean);
+  const cage = q.kind === 'free' && world.breakables.find(b => b.id === 'cage_' + qid);
+  const untouched = cage && cage.left === cage.hp;                   // a prisoner introduces themselves until you start on the bars
+  return { id: qid, ...q, state: st, text: q[st === 'offer' || (st === 'active' && untouched) ? 'intro' : st], progress, rewards: rw.join(' · ') };
+}
+export function questAccept(qid) { if (questState(qid) !== 'offer') return false; world.prog.quests[qid] = 'active'; world.prog.track = qid; notif(`Quest accepted: ${QUESTS[qid].name}`); save(); return true; }
+export function questTurnIn(qid) {
+  if (questState(qid) !== 'ready') return false;
+  const q = QUESTS[qid], r = q.reward; world.prog.quests[qid] = 'done';
+  if (r.gold) addGold(r.gold);
+  if (r.gear) unlockGear(r.gear[0], r.gear[1], 'rare');
+  if (r.maxHp) { world.prog.bonusHp += r.maxHp; player.maxHp += r.maxHp; player.hp += r.maxHp; updateHP(); }
+  if (r.maxMp) { world.prog.bonusMp += r.maxMp; player.maxMp += r.maxMp; player.mp += r.maxMp; updateMP(); }
+  notif(`✦ Quest complete: ${q.name}`); flash('#ffe8a0', .3);
+  if (r.xp) player.gainXP(r.xp);
+  save(); return true;
+}
+// ── the story and the quest tracker (world/story.js) ──
+export function storyInfo() {
+  const f = world.prog.flags, cur = chapterNow(f);
+  return { prologue: PROLOGUE, epilogue: EPILOGUE, current: cur ? cur.n : 9, seen: !!f.prologue,
+    chapters: CHAPTERS.map(c => ({ n: c.n, title: c.title, goal: c.goal, done: !!f[c.flag], lore: f[c.flag] ? c.lore : '' })) };
+}
+export function storySeen() { const f = world.prog.flags, first = !f.prologue; f.prologue = true; save(); return first && !world.prog.cls; }   // true: show the class choice next
+let trackCache = null, trackAt = 0;
+export function trackInfo(force) {
+  const now = performance.now(); if (!force && trackCache && now - trackAt < 400) return trackCache;
+  const p = world.prog, f = p.flags, main = mainObjective(world.mapId, f, r => (TRIALS[r] ? trialProgress(r) : null));
+  let qid = p.track && (p.quests[p.track] === 'active') ? p.track : null;
+  if (!qid) qid = Object.keys(p.quests).reverse().find(id => p.quests[id] === 'active') || null;
+  const side = qid ? sideObjective(world.mapId, f, p, qid, questInfo(qid)) : null;
+  trackCache = { main, side, tracked: qid }; trackAt = now; return trackCache;
+}
+export function setTrack(qid) { world.prog.track = qid; trackCache = null; save(); }
+export function questList() { return Object.keys(QUESTS).filter(id => world.prog.quests[id]).map(questInfo); }
+
+// ── attributes (Armory) ──
+function markAP() { for (const b of document.querySelectorAll('.armory-btn:not(.map-btn)')) b.classList.toggle('has-ap', world.prog.ap > 0 || world.prog.sp > 0 || !world.prog.cls); }
+
+// ── class & skill tree (Armory → Class) ──
+export function treeInfo() {
+  const p = world.prog;
+  const node = n => ({ id: n.id, name: n.name, kind: n.kind, icon: n.icon || '', max: n.max, need: n.need, req: n.req || null, rank: p.tree[n.id] || 0,
+    art: ART_MODE[n.id] ? `With your ${WEAPON_LABEL[weaponType()]}: ${artLine(ART_MODE[n.id])}` : '', now: (p.tree[n.id] || 0) ? n.desc(p.tree[n.id]) : '', next: (p.tree[n.id] || 0) < n.max ? n.desc((p.tree[n.id] || 0) + 1) : '', why: canLearn(n.id),
+    mp: n.mp || 0, cd: n.cd || 0, scale: n.scale ? scaleText(n.scale, n.blood) : '', dmg: n.base ? skillDmg(n.id, Math.max(1, p.tree[n.id] || 0)) : 0 });
+  return { cls: p.cls, sp: p.sp, level: player.level, gold: p.gold, respec: respecCost(), spent: spentPts(),
+    ascendLevel: ASCEND_LEVEL, canAscend: player.level >= ASCEND_LEVEL && !(p.cls && !CLASSES[p.cls].ascended) && !p.flags.hadClass,
+    classes: Object.entries(CLASSES).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, attrs: c.attrs, blurb: c.blurb, fit: classFit(id), aff: c.aff && c.aff.text, ascended: !!c.ascended, innate: c.innate && c.innate.text, locked: ascendWhy(id, p.cls), form: formText(id), formCol: (formInfo(id) || {}).col,
+      branches: c.branches.map(b => ({ id: b.id, name: b.name, role: b.role, pts: branchPts(b.id), nodes: b.nodes.map(node) })) })) };
+}
+export function pickClass(cid) { if (world.prog.cls) return false; const ok = chooseClass(cid); if (ok) { markAP(); if (S.reapplyKit) S.reapplyKit(); save(); } return ok; }
+export function learnNode(id) {
+  const why = learn(id); if (why) return why;
+  markAP(); if (S.reapplyKit) S.reapplyKit();
+  const hp = levelHp() - player.maxHp, mp = levelMp() - player.maxMp;
+  player.maxHp += hp; player.hp += Math.max(0, hp); player.maxMp += mp; player.mp += Math.max(0, mp); updateHP(); updateMP(); updateSkillBar();
+  save(); return '';
+}
+// respec: refund every point (and optionally switch class) for gold
+export function resetTree(newCls) {
+  const p = world.prog, cost = respecCost(); if (p.gold < cost) return false;
+  if (newCls && CLASSES[newCls] && (ascendWhy(newCls, p.cls) || (p.cls && CLASSES[p.cls].ascended && !CLASSES[newCls].ascended))) return false;   // ascended stay ascended
+  addGold(-cost); p.tree = {}; p.sp = player.level * SP_PER_LEVEL; if (newCls && CLASSES[newCls]) p.cls = newCls;
+  game.equip = game.equip.map(x => (x && x.cls ? null : x)); resetClassFx();
+  markAP(); if (S.reapplyKit) S.reapplyKit();
+  player.maxHp = levelHp(); player.hp = Math.min(player.hp, player.maxHp); player.maxMp = levelMp(); player.mp = Math.min(player.mp, player.maxMp); updateHP(); updateMP(); updateSkillBar();
+  save(); return true;
+}
+export function attrInfo() { const p = world.prog; return { cls: p.cls ? { name: CLASSES[p.cls].name, attrs: CLASSES[p.cls].attrs, fit: classFit(p.cls), skill: classSkillScale(p.cls), aff: CLASSES[p.cls].aff.text } : null, attrs: { ...p.attrs }, ap: p.ap, level: player.level, resetCost: respecCost(), gold: p.gold, ...summary(S.ATK.type) }; }
+const respecCost = () => 40 * player.level;
+export function spendAP(k, n = 1) {
+  const p = world.prog; n = Math.min(n, p.ap); if (!ATTRS.includes(k) || n <= 0) return false;
+  p.attrs[k] += n; p.ap -= n; markAP();
+  const hp = levelHp() - player.maxHp, mp = levelMp() - player.maxMp;                 // VIT / INT raise the caps right away
+  player.maxHp += hp; player.hp += Math.max(0, hp); player.maxMp += mp; player.mp += Math.max(0, mp); updateHP(); updateMP();
+  save(); return true;
+}
+export function resetAP() {
+  const p = world.prog, cost = respecCost(); if (p.gold < cost) return false;
+  addGold(-cost); let back = 0; for (const k of ATTRS) { back += p.attrs[k] - BASE_ATTR; p.attrs[k] = BASE_ATTR; } p.ap += back; markAP();
+  player.maxHp = levelHp(); player.hp = Math.min(player.hp, player.maxHp); player.maxMp = levelMp(); player.mp = Math.min(player.mp, player.maxMp); updateHP(); updateMP();
+  save(); return true;
+}
+
+// ── shops and travel (called from the React panels) ──
+export function shopInfo(kind) {
+  if (kind === 'potions') return { gold: world.prog.gold, items: ['hp', 'mp'].map(k => ({ id: k, name: k === 'hp' ? 'Health potion' : 'Mana potion', price: POTION_PRICE[k], have: player.potions[k], max: POTION_MAX })) };
+  const slots = ['weapon', 'head', 'chest', 'cloak', 'hands', 'feet'];
+  const items = [];
+  for (const [id, price] of Object.entries(kind === 'merchant' ? MERCHANT : SMITH)) { const slot = slots.find(s => { try { return item(s, id).id === id; } catch (e) { return false; } }); if (slot) items.push({ id, slot, name: item(slot, id).name, price, owned: world.prog.owned.has(id) }); }
+  const order = slots.reduce((o, s, i) => ({ ...o, [s]: i }), {});
+  items.sort((a, b) => (order[a.slot] - order[b.slot]) || (a.price - b.price));   // grouped by slot, cheapest first
+  return { gold: world.prog.gold, items };
+}
+export function buy(kind, id) {
+  const p = world.prog;
+  if (kind === 'potions') {
+    const price = POTION_PRICE[id]; if (p.gold < price || player.potions[id] >= POTION_MAX) return false;
+    addGold(-price); player.potions[id]++; updatePotions(); save(); return true;
+  }
+  const price = (kind === 'merchant' ? MERCHANT : SMITH)[id]; if (!price || p.owned.has(id) || p.gold < price) return false;
+  addGold(-price); const slot = slotOf(id); addItem(rollItem(slot, id, world.map ? world.map.lvl : 1, { rarity: 'common' })); return true;
+}
+export function travelInfo() {
+  return Object.entries(WAYSTONE_MAP).map(([id, mapId]) => ({ id, name: MAPS[mapId].waystone.name, region: (REGIONS[MAPS[mapId].region] || {}).name, unlocked: world.prog.waystones.has(id), here: world.mapId === mapId }));
+}
+// Everything the world map shows: which maps you've seen (and the ones next to them), links, waystones, bosses, chests.
+export function mapInfo() {
+  const p = world.prog, seen = id => p.visited.has(id) || world.mapId === id;
+  const near = new Set(); for (const [id, m] of Object.entries(MAPS)) if (seen(id)) for (const q of m.portals || []) near.add(q.to);
+  const maps = Object.entries(MAPS).map(([id, m]) => ({
+    id, name: m.name, region: (REGIONS[m.region] || {}).name, visited: seen(id), here: world.mapId === id, near: !seen(id) && near.has(id),
+    waystone: m.waystone ? (p.waystones.has(m.waystone.id) ? 'on' : 'off') : null,
+    boss: m.boss ? { name: m.boss.name, done: !!p.flags[m.boss.flag], mini: !!m.boss.mini } : null,
+    chests: (m.chests || []).length, opened: (m.chests || []).filter(c => p.chests.has(c.id)).length,
+    links: (m.portals || []).map(q => ({ to: q.to, sealed: !!(q.need && !p.flags[q.need]) })),
+  }));
+  const bosses = maps.filter(m => m.boss), chests = maps.reduce((s, m) => s + m.chests, 0);
+  return { maps, abilities: [...p.abilities].map(a => ABILITIES[a] ? ABILITIES[a].name : a),
+    stats: { visited: maps.filter(m => m.visited).length, total: maps.length, bosses: bosses.filter(m => m.boss.done).length, bossTotal: bosses.length,
+      chests: maps.reduce((s, m) => s + m.opened, 0), chestTotal: chests } };
+}
+export function ownedGear() { return world.prog ? [...world.prog.owned] : []; }
+export function gearSource(id) {
+  if (SMITH[id]) return 'Sold by Gorran in Haven · ' + SMITH[id] + ' g';
+  for (const m of Object.values(MAPS)) {
+    if (m.boss && m.boss.drop && m.boss.drop[0] !== 'ability' && m.boss.drop[1] === id) return 'Dropped by ' + m.boss.name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) + ' (' + m.name + ')';
+    if ((m.chests || []).some(c => c.gear && c.gear[1] === id)) return 'Hidden somewhere in ' + m.name;
+  }
+  return 'Not found yet';
+}
+
+// ── drawing (world space: the caller has shifted by cam.y) ──
+export function drawWorldBack() {
+  if (!world.map) return;
+  const now = Date.now();
+  for (const p of world.portals) {
+    const sx = worldToScreen(p.x); if (sx < -40 || sx > VW + 40) continue;
+    ctx.save();
+    const sealed = p.need && !world.prog.flags[p.need];
+    glow(sx, p.y - 26, sealed ? (p.need.startsWith('sc_') ? '#8a8a9a' : '#ff4466') : '#66ddff', 26, .45 + Math.sin(now * .004) * .1);
+    ctx.strokeStyle = '#3a6a8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx - 15, p.y); ctx.lineTo(sx - 15, p.y - 34); ctx.arc(sx, p.y - 34, 15, Math.PI, 0); ctx.lineTo(sx + 15, p.y); ctx.stroke();
+    ctx.fillStyle = 'rgba(120,220,255,.22)'; ctx.beginPath(); ctx.moveTo(sx - 13, p.y); ctx.lineTo(sx - 13, p.y - 34); ctx.arc(sx, p.y - 34, 13, Math.PI, 0); ctx.lineTo(sx + 13, p.y); ctx.fill();
+    for (let k = 0; k < 4; k++) { const a = now * .003 + k * 1.57; ctx.fillStyle = '#bff4ff'; ctx.fillRect(sx + Math.cos(a) * 8 - 1, p.y - 24 + Math.sin(a) * 12, 2, 2); }
+    if (sealed && p.need.startsWith('sc_')) {                         // barred from the other side: iron bars and a chain
+      ctx.strokeStyle = '#3a3a42'; ctx.lineWidth = 3;
+      for (const bx of [-9, -3, 3, 9]) { ctx.beginPath(); ctx.moveTo(sx + bx, p.y); ctx.lineTo(sx + bx, p.y - 42 + Math.abs(bx) * .5); ctx.stroke(); }
+      ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx - 14, p.y - 18); ctx.lineTo(sx + 14, p.y - 18); ctx.stroke();
+      ctx.strokeStyle = '#6a6a72'; ctx.lineWidth = 2; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.ellipse(sx - 10 + k * 7, p.y - 24 + (k % 2) * 3, 3.5, 2.2, 0, 0, Math.PI * 2); ctx.stroke(); }
+    }
+    ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(190,240,255,.8)'; ctx.fillText(p.label, sx, p.y - 54);
+    ctx.restore();
+  }
+  const ws = world.waystone;
+  if (ws) {
+    const sx = worldToScreen(ws.x), on = world.prog.waystones.has(ws.id);
+    if (sx > -40 && sx < VW + 40) {
+      if (on) glow(sx, ws.y - 22, '#66ff99', 22, .35 + Math.sin(now * .003) * .1);
+      ctx.fillStyle = '#2a2a34'; ctx.beginPath(); ctx.moveTo(sx - 9, ws.y); ctx.lineTo(sx - 6, ws.y - 40); ctx.lineTo(sx, ws.y - 48); ctx.lineTo(sx + 6, ws.y - 40); ctx.lineTo(sx + 9, ws.y); ctx.fill();
+      ctx.fillStyle = on ? '#8affb8' : '#4a5a52'; ctx.fillRect(sx - 2, ws.y - 34, 4, 18); ctx.fillRect(sx - 5, ws.y - 28, 10, 3);
+    }
+  }
+  for (const n of world.npcs) drawNpc(n, now);
+  for (const c of world.chests) {
+    const sx = worldToScreen(c.x); if (sx < -30 || sx > VW + 30) continue;
+    ctx.fillStyle = '#4a2a14'; ctx.fillRect(sx - 11, c.y - 13, 22, 13);
+    ctx.fillStyle = '#c8a040'; ctx.fillRect(sx - 11, c.y - 8, 22, 2); ctx.fillRect(sx - 2, c.y - 10, 4, 5);
+    if (c.open) { ctx.fillStyle = '#2a160a'; ctx.fillRect(sx - 11, c.y - 20, 22, 6); }
+    else { ctx.fillStyle = '#5a3418'; ctx.fillRect(sx - 12, c.y - 17, 24, 5); glow(sx, c.y - 8, '#ffcc55', 12, .25 + Math.sin(now * .005) * .1); }
+  }
+  for (const b of world.breakables) {
+    const sx = worldToScreen(b.x) + (b.shakeT > 0 ? Math.sin(b.shakeT * .25) * 2 : 0); if (sx + b.w < 0 || sx > VW) continue;
+    if (b.style === 'cage' || b.style === 'ice') {                  // a quest giver's prison
+      const dmg = b.hp - b.left;
+      if (b.style === 'ice') { ctx.fillStyle = 'rgba(190,230,255,.45)'; ctx.fillRect(sx, b.y, b.w, b.h); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.5; ctx.strokeRect(sx + .5, b.y + .5, b.w - 1, b.h - 1);
+        ctx.beginPath(); for (let k = 0; k < dmg * 2; k++) { const cx = sx + ((k * 17) % b.w), cy = b.y + ((k * 23) % b.h); ctx.moveTo(cx, cy); ctx.lineTo(cx + 8, cy + 10); ctx.lineTo(cx + 3, cy + 18); } ctx.stroke(); }
+      else { ctx.strokeStyle = '#4a4a52'; ctx.lineWidth = 3; for (let bx = 4; bx < b.w; bx += 8) { ctx.beginPath(); ctx.moveTo(sx + bx, b.y + 4); ctx.lineTo(sx + bx + (dmg > 2 && bx % 16 ? 3 : 0), b.y + b.h); ctx.stroke(); }
+        ctx.fillStyle = '#3a3a42'; ctx.fillRect(sx, b.y, b.w, 5); ctx.fillRect(sx, b.y + b.h - 4, b.w, 4); }
+      continue;
+    }
+    if (b.dash) {                                                   // rune-cracked stone: heavy, with a faint green seam
+      ctx.fillStyle = '#2a2a2e'; ctx.fillRect(sx, b.y, b.w, b.h);
+      ctx.fillStyle = '#3a3a40'; for (let y = b.y; y < b.y + b.h; y += 16) ctx.fillRect(sx + ((y / 16) % 2) * 6, y, b.w - 6, 7);
+      ctx.save(); ctx.globalAlpha = .45 + Math.sin(now * .003) * .2; ctx.strokeStyle = '#9adf6a'; ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.moveTo(sx + b.w / 2, b.y + 4); ctx.lineTo(sx + b.w / 2 - 5, b.y + b.h * .35); ctx.lineTo(sx + b.w / 2 + 4, b.y + b.h * .6); ctx.lineTo(sx + b.w / 2 - 2, b.y + b.h - 4); ctx.stroke();
+      ctx.fillStyle = '#9adf6a'; ctx.fillRect(sx + b.w / 2 - 2, b.y + b.h * .45, 4, 4); ctx.restore();
+      continue;
+    }
+    ctx.fillStyle = '#241430'; ctx.fillRect(sx, b.y, b.w, b.h);
+    ctx.strokeStyle = 'rgba(200,180,150,.35)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let y = b.y + 12; y < b.y + b.h; y += 22) { ctx.moveTo(sx + 4, y); ctx.lineTo(sx + b.w / 2, y + 7); ctx.lineTo(sx + b.w - 5, y + 2); }
+    ctx.stroke();
+    const dmg = (b.hp || 1) - b.left;                                 // each hit opens more cracks
+    if (dmg > 0) {
+      ctx.strokeStyle = 'rgba(255,230,190,.55)'; ctx.lineWidth = 1.2; ctx.beginPath();
+      for (let k = 0; k < dmg * 2; k++) { const cy = b.y + ((k * 37) % b.h), cx = sx + ((k * 13) % b.w); ctx.moveTo(cx, cy); ctx.lineTo(cx + ((k % 2) ? 6 : -5), cy + 9); ctx.lineTo(cx + ((k % 3) - 1) * 4, cy + 18); }
+      ctx.stroke();
+      if (dmg >= (b.hp || 1) - 1) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(sx + b.w / 2 - 3, b.y + b.h * .3, 6, b.h * .3); }   // about to give: a dark hole shows
+    }
+  }
+  for (const p of platforms) {
+    if (!p.spirit) continue;
+    const sx = worldToScreen(p.wx); if (sx + p.w < 0 || sx > VW) continue;
+    ctx.save(); ctx.globalAlpha = player.wraith ? .25 : .55 + Math.sin(now * .004) * .15;
+    const g = ctx.createLinearGradient(sx, 0, sx + p.w, 0); g.addColorStop(0, 'rgba(120,170,255,0)'); g.addColorStop(.5, 'rgba(170,210,255,.9)'); g.addColorStop(1, 'rgba(120,170,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(sx, p.y, p.w, p.h);
+    ctx.fillStyle = '#e8f2ff'; for (let y = p.y + ((now * .05) % 30); y < p.y + p.h; y += 30) ctx.fillRect(sx + p.w / 2 - 1, y, 2, 8);
+    ctx.globalAlpha = player.wraith ? .3 : .85; ctx.font = '14px serif'; ctx.textAlign = 'center'; ctx.fillText('👻', sx + p.w / 2, Math.max(p.y + 20, Math.min(p.y + p.h - 10, player.y)));   // the seal's sigil, at your eye level
+    ctx.restore();
+  }
+}
+const LOOKS = {
+  pilgrim: { robe: '#5a4a3a', hood: '#4a3a2a', skin: '#d8a880', staff: true },
+  knight: { robe: '#7a7f8a', hood: '#5a5f6a', skin: '#d8a880', helm: true, wound: true, sit: true },
+  merchant: { robe: '#6a4a2a', hood: '#2a1a10', skin: '#e0b890', hat: true, pack: true },
+  witch: { robe: '#4a5a32', hood: '#2a3a1e', skin: '#9aa080', pointy: true, cauldron: true },
+  apprentice: { robe: '#5a3a1e', hood: '#8a6a3a', skin: '#e0b890', goggles: true, small: true },
+  elder: { robe: '#3a3a5a', hood: '#26264a', skin: '#d8b8a0', staff: true },
+  scout: { robe: '#8a6a4a', hood: '#6a4a2a', skin: '#d8a880' },
+  soul: { robe: 'rgba(190,230,255,.45)', hood: 'rgba(190,230,255,.35)', skin: 'rgba(230,245,255,.6)', ghost: true },
+};
+function drawPerson(sx, y, L, bob, now) {
+  const k = L.small ? .82 : 1, ty = y - (L.sit ? 8 : 0);
+  ctx.save(); ctx.translate(sx, ty); ctx.scale(k, k);
+  if (L.ghost) { glow(0, -24, '#bfe6ff', 22, .35 + Math.sin(now * .003) * .1); ctx.translate(0, Math.sin(now * .003) * 3 - 4); }
+  if (L.cauldron) { ctx.fillStyle = '#1a1a1e'; ctx.beginPath(); ctx.ellipse(22, -8, 13, 9, 0, 0, Math.PI * 2); ctx.fill(); glow(22, -16, '#9aff4a', 10, .5); ctx.fillStyle = '#7ab83a'; ctx.fillRect(12, -17, 20, 3); }
+  if (L.pack) { ctx.fillStyle = '#4a3420'; ctx.fillRect(-16, -30 + bob, 12, 20); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(-18, -34 + bob, 16, 5); }
+  ctx.fillStyle = L.robe; ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-7, -27 + bob); ctx.lineTo(7, -27 + bob); ctx.lineTo(9, 0); ctx.fill();
+  if (L.wound) { ctx.fillStyle = '#e8e0d0'; ctx.fillRect(-7, -6, 14, 3); ctx.fillStyle = '#aa2a2a'; ctx.fillRect(-2, -6, 4, 3); }
+  ctx.fillStyle = L.skin; ctx.beginPath(); ctx.arc(0, -32 + bob, 5.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = L.hood;
+  if (L.helm) { ctx.fillRect(-6, -39 + bob, 12, 8); ctx.fillStyle = '#2a2a30'; ctx.fillRect(-2, -35 + bob, 6, 2); }
+  else if (L.hat) { ctx.beginPath(); ctx.ellipse(0, -37 + bob, 11, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(-5, -43 + bob, 10, 6); }
+  else if (L.pointy) { ctx.beginPath(); ctx.moveTo(-9, -35 + bob); ctx.lineTo(3, -54 + bob); ctx.lineTo(9, -35 + bob); ctx.fill(); }
+  else { ctx.beginPath(); ctx.arc(0, -33 + bob, 7, Math.PI, 0); ctx.fill(); }
+  if (L.goggles) { ctx.fillStyle = '#66ddff'; ctx.beginPath(); ctx.arc(-2, -33 + bob, 2, 0, 7); ctx.arc(3, -33 + bob, 2, 0, 7); ctx.fill(); }
+  if (L.staff) { ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(12, -44); ctx.stroke(); }
+  ctx.restore();
+}
+function drawNpc(n, now) {
+  const sx = worldToScreen(n.x); if (sx < -60 || sx > VW + 60) return;
+  const y = n.y, bob = Math.sin(now * .002 + n.x) * .6;
+  if (n.kind === 'quest') {
+    const q = QUESTS[n.quest], st = questState(n.quest);
+    drawPerson(sx, y, LOOKS[q.look] || LOOKS.pilgrim, bob, now);
+    if (st === 'offer' || st === 'ready') {                         // ! = a quest to offer, ? = come back to me
+      const my = y - 66 + Math.sin(now * .005) * 2; glow(sx, my, '#ffe8a0', 10, .6);
+      ctx.font = 'bold 15px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = st === 'ready' ? '#8affb8' : '#ffe070'; ctx.fillText(st === 'ready' ? '?' : '!', sx, my + 5);
+    }
+    ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8c870'; ctx.fillText(q.who, sx, y - 50);
+    return;
+  }
+  if (n.kind === 'merchant') { drawPerson(sx, y, LOOKS.merchant, bob, now); ctx.fillStyle = '#5a3a22'; ctx.fillRect(sx + 14, y - 18, 30, 18); ctx.fillStyle = '#c8a050'; ctx.fillRect(sx + 18, y - 24, 6, 6); ctx.fillStyle = '#8a8aa0'; ctx.fillRect(sx + 28, y - 26, 10, 8);
+    ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8c870'; ctx.fillText(n.name, sx, y - 50); return; }
+  if (n.kind === 'elder') {                                    // Elder Maren: the story, and what to do next
+    drawPerson(sx, y, LOOKS.elder, bob, now);
+    if (chapterNow(world.prog.flags)) { const my = y - 66 + Math.sin(now * .005) * 2; glow(sx, my, '#ffd27a', 8, .5); ctx.font = 'bold 13px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd27a'; ctx.fillText('✦', sx, my + 5); }
+    ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8c870'; ctx.fillText(n.name, sx, y - 50); return;
+  }
+  if (n.kind === 'adventures') {                                // a notice board pinned with bounties
+    ctx.fillStyle = '#3a2418'; ctx.fillRect(sx - 3, y - 40, 4, 40); ctx.fillRect(sx + 25, y - 40, 4, 40);
+    ctx.fillStyle = '#5a3a22'; ctx.fillRect(sx - 8, y - 52, 42, 30); ctx.fillStyle = '#2a1a10'; ctx.fillRect(sx - 8, y - 54, 42, 3);
+    for (const [px, py, r] of [[-4, -49, -.1], [8, -47, .08], [20, -50, -.05], [2, -37, .06], [16, -36, -.08]]) { ctx.save(); ctx.translate(sx + px + 5, y + py + 6); ctx.rotate(r); ctx.fillStyle = '#e8dcc0'; ctx.fillRect(-5, -6, 10, 12); ctx.fillStyle = '#aa3333'; ctx.fillRect(-1, -6, 2, 2); ctx.restore(); }
+    glow(sx + 13, y - 38, '#ffe8a0', 20, .15 + Math.sin(now * .003) * .05);
+  } else if (n.kind === 'potions') {                                   // stall with bottles
+    ctx.fillStyle = '#3a2418'; ctx.fillRect(sx - 34, y - 26, 68, 26); ctx.fillStyle = '#6a1a2a'; ctx.fillRect(sx - 38, y - 44, 76, 8);
+    for (let k = 0; k < 5; k++) { ctx.fillStyle = k % 2 ? '#3377ff' : '#ff3355'; ctx.fillRect(sx - 28 + k * 12, y - 34, 6, 8); }
+  } else {                                                      // anvil and forge glow
+    glow(sx + 30, y - 12, '#ff7722', 16, .5 + Math.sin(now * .01) * .1);
+    ctx.fillStyle = '#2a2a30'; ctx.fillRect(sx + 18, y - 14, 26, 6); ctx.fillRect(sx + 26, y - 8, 10, 8);
+  }
+  // the keeper: robed figure with a hood or apron
+  ctx.fillStyle = n.kind === 'potions' ? '#5a3a6a' : '#4a3a2a';
+  ctx.beginPath(); ctx.moveTo(sx - 8, y); ctx.lineTo(sx - 6, y - 26 + bob); ctx.lineTo(sx + 6, y - 26 + bob); ctx.lineTo(sx + 8, y); ctx.fill();
+  ctx.fillStyle = '#d8a880'; ctx.beginPath(); ctx.arc(sx, y - 31 + bob, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = n.kind === 'potions' ? '#3a2448' : '#6a5a4a'; ctx.fillRect(sx - 6, y - 37 + bob, 12, 4);
+  ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8c870'; ctx.fillText(n.name, sx, y - 46);
+}
+export function drawWorldFront() {
+  const now = Date.now();
+  for (const [x, w, dir, , period, phase = 0] of world.winds) {     // gust streaks
+    const g = Math.max(0, Math.sin((world.clock / period + phase) * Math.PI * 2)); if (g < .2) continue;
+    ctx.strokeStyle = `rgba(230,240,255,${g * .45})`; ctx.lineWidth = 1.2;
+    for (let i = 0; i < 26; i++) { const ly = cam.y + ((i * 53.7) % 380) + 20, lx = x + (((i * 137 + now * .6 * dir) % w) + w) % w, sx = worldToScreen(lx); if (sx < -30 || sx > VW + 30) continue; ctx.beginPath(); ctx.moveTo(sx, ly); ctx.lineTo(sx - dir * (18 + g * 20), ly + 1); ctx.stroke(); }
+  }
+  for (const [x, y, w, h] of world.updrafts) {                     // updraft: a column of rising light
+    const sx = worldToScreen(x); if (sx + w < 0 || sx > VW) continue;
+    const g = ctx.createLinearGradient(sx, 0, sx + w, 0); g.addColorStop(0, 'rgba(255,236,170,0)'); g.addColorStop(.5, 'rgba(255,236,170,.14)'); g.addColorStop(1, 'rgba(255,236,170,0)');
+    ctx.fillStyle = g; ctx.fillRect(sx, y, w, h);
+    ctx.fillStyle = 'rgba(255,240,190,.7)'; for (let i = 0; i < 10; i++) { const my = y + h - ((i * 97 + now * .12) % h); ctx.fillRect(sx + ((i * 31) % w), my, 2, 4); }
+  }
+  for (const pd of world.pendulums) {                             // pendulums: rod from the pivot, a crescent blade at the end
+    const sx = worldToScreen(pd.x), bx = worldToScreen(pd.bx); if (Math.max(sx, bx) < -60 || Math.min(sx, bx) > VW + 60) continue;
+    ctx.strokeStyle = '#6a4a1e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx, pd.y); ctx.lineTo(bx, pd.by); ctx.stroke();
+    ctx.fillStyle = '#8a6a2a'; ctx.beginPath(); ctx.arc(sx, pd.y, 7, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(bx, pd.by); ctx.rotate(-pd.a);
+    ctx.fillStyle = '#c8c8d0'; ctx.beginPath(); ctx.moveTo(-28, -6); ctx.quadraticCurveTo(0, 30, 28, -6); ctx.quadraticCurveTo(0, 12, -28, -6); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-26, -4); ctx.quadraticCurveTo(0, 28, 26, -4); ctx.stroke();
+    ctx.fillStyle = '#a8783a'; ctx.fillRect(-5, -10, 10, 8); ctx.restore();
+  }
+  for (const qi of world.qitems) {                                // a lost quest item, once you're looking for it
+    if (world.prog.quests[qi.qid] !== 'active' || world.prog.qitems.has(qi.qid)) continue;
+    const sx = worldToScreen(qi.x); if (sx < -20 || sx > VW + 20) continue;
+    const y = qi.y - 16 + Math.sin(now * .005 + qi.x) * 3; glow(sx, y, '#9fe0ff', 14, .6);
+    ctx.fillStyle = '#d8f4ff'; ctx.beginPath(); ctx.arc(sx, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#5aa8d8'; ctx.fillRect(sx - 1, y - 8, 2, 4);
+  }
+  for (const rl of world.relics) {                                // trial relics: a floating, glowing keepsake
+    const sx = worldToScreen(rl.x); if (sx < -20 || sx > VW + 20) continue;
+    const y = rl.y - 18 + Math.sin(now * .004 + rl.x) * 3;
+    glow(sx, y, '#ffe8a0', 14, .55 + Math.sin(now * .006) * .15);
+    ctx.save(); ctx.translate(sx, y); ctx.rotate(Math.sin(now * .002) * .3); ctx.fillStyle = '#ffe8a0';
+    ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 0); ctx.lineTo(0, 7); ctx.lineTo(-5, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(-1, -3, 2, 6); ctx.restore();
+  }
+  for (const p of platforms) {                                     // trial seals: a wall of runes until the region's trial is done
+    if (!p.seal) continue; const sx = worldToScreen(p.wx); if (sx + p.w < 0 || sx > VW) continue;
+    ctx.save(); ctx.globalAlpha = .55 + Math.sin(now * .004) * .15;
+    const g = ctx.createLinearGradient(sx, 0, sx + p.w, 0); g.addColorStop(0, 'rgba(255,180,80,0)'); g.addColorStop(.5, 'rgba(255,200,110,.9)'); g.addColorStop(1, 'rgba(255,180,80,0)');
+    ctx.fillStyle = g; ctx.fillRect(sx - 4, p.y, p.w + 8, p.h); ctx.globalAlpha = .9; ctx.font = '12px serif'; ctx.textAlign = 'center';
+    ctx.fillText('🔒', sx + p.w / 2, Math.max(p.y + 16, Math.min(p.y + p.h - 6, player.y))); ctx.restore();
+  }
+  for (const g of world.ice) {                                    // ice sheen on the floor
+    const sx = worldToScreen(g[0]); if (sx + g[2] < 0 || sx > VW) continue;
+    ctx.fillStyle = 'rgba(190,230,255,.35)'; ctx.fillRect(sx, g[1], g[2], 5); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(sx, g[1], g[2], 1.5);
+    for (let i = 20; i < g[2]; i += 47) ctx.fillRect(sx + i, g[1] + 2, 10, 1);
+  }
+  for (const c of world.icicles) {
+    if (c.state === 'gone') continue;
+    const sx = worldToScreen(c.x) + (c.state === 'shake' ? Math.sin(c.t * .2) * 1.5 : 0); if (sx < -20 || sx > VW + 20) continue;
+    const grow = c.state === 'hang' && c.t < 0 ? Math.max(.2, 1 + c.t / 400) : 1;
+    ctx.fillStyle = '#d8f0ff'; ctx.beginPath(); ctx.moveTo(sx - 6, c.y); ctx.lineTo(sx, c.y + 24 * grow); ctx.lineTo(sx + 6, c.y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(120,180,220,.8)'; ctx.beginPath(); ctx.moveTo(sx + 1, c.y); ctx.lineTo(sx, c.y + 20 * grow); ctx.lineTo(sx + 5, c.y); ctx.closePath(); ctx.fill();
+  }
+  for (const g of world.bogs) {                                   // murky water over the ground, with rising bubbles
+    const sx = worldToScreen(g[0]); if (sx + g[2] < 0 || sx > VW) continue;
+    ctx.fillStyle = 'rgba(40,58,26,.78)'; ctx.fillRect(sx, g[1] - 12, g[2], 12);
+    ctx.fillStyle = 'rgba(150,190,80,.6)'; ctx.fillRect(sx, g[1] - 12, g[2], 2);
+    for (let i = 0; i < g[2] / 40; i++) { const ph = (now * .0012 + i * .37) % 1, bx = sx + ((i * 53) % g[2]); ctx.fillStyle = `rgba(160,200,90,${.6 * (1 - ph)})`; ctx.fillRect(bx, g[1] - 4 - ph * 16, 2, 2); }
+  }
+  const pr = world.prompt;
+  if (pr && !player.dead) {
+    const sx = worldToScreen(player.x), y = player.y - player.h / 2 - 16;
+    ctx.save(); ctx.font = 'bold 10px "Cinzel",serif'; ctx.textAlign = 'center';
+    const w = ctx.measureText(pr.label).width + 12;
+    ctx.fillStyle = 'rgba(10,0,14,.75)'; ctx.fillRect(sx - w / 2, y - 11, w, 15);
+    ctx.fillStyle = '#e8c870'; ctx.fillText(pr.label, sx, y); ctx.restore();
+  }
+}
+// screen-space overlays: map title on arrival, transition fade
+function wrapText(txt, x, y, w, lh) {
+  let line = '', yy = y;
+  for (const word of txt.split(' ')) { const t = line ? line + ' ' + word : word; if (ctx.measureText(t).width > w && line) { ctx.fillText(line, x, yy); line = word; yy += lh; } else line = t; }
+  if (line) ctx.fillText(line, x, yy);
+}
+export function drawWorldOverlay() {
+  if (world.map && world.map.dark && !player.dead) {                  // the Abyss: you only see what your soul-light reaches
+    const sx = worldToScreen(player.x), sy = player.y - cam.y, r = world.map.dark;
+    const g = ctx.createRadialGradient(sx, sy, r * .35, sx, sy, r);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(2,0,4,.94)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  }
+  if (world.ending) {                                                 // closing card after the final boss
+    const t = (world.ending.t += 16.7), a = Math.min(1, t / 1500) * Math.min(1, Math.max(0, (9000 - t) / 1500));
+    if (t > 9000) world.ending = null;
+    else {
+      ctx.save(); ctx.globalAlpha = a * .75; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = a; ctx.textAlign = 'center';
+      ctx.fillStyle = '#f4e2a0'; ctx.font = 'bold 26px "Cinzel",serif'; ctx.fillText('THE ABYSS IS SEALED', VW / 2, VH / 2 - 20);
+      ctx.fillStyle = '#c8b8d8'; ctx.font = '12px "Cinzel",serif'; ctx.fillText('The harvested souls rise free. The knight\'s watch is over — for now.', VW / 2, VH / 2 + 8);
+      ctx.fillStyle = '#8a7a9a'; ctx.font = '10px "Cinzel",serif'; ctx.fillText('Soul Harvest · WorkVolt Tech — keep exploring: every secret still waits', VW / 2, VH / 2 + 32);
+      ctx.restore();
+    }
+  }
+  if (!world.trans && !world.ending && world.prog.flags.prologue && world.prog.guide !== false) { const t = trackInfo(); drawGuide([t.main, t.side]); }
+  if (world.chapterCard) {                                            // a chapter of the story closes
+    const c = world.chapterCard, t = (c.t += 16.7), a = Math.min(1, t / 900) * Math.min(1, Math.max(0, (7000 - t) / 900));
+    if (t > 7000) world.chapterCard = null;
+    else {
+      ctx.save(); ctx.globalAlpha = a * .6; ctx.fillStyle = '#000'; ctx.fillRect(0, VH / 2 - 60, VW, 110); ctx.globalAlpha = a; ctx.textAlign = 'center';
+      ctx.fillStyle = '#f4e2a0'; ctx.font = 'bold 18px "Cinzel",serif'; ctx.fillText(c.title, VW / 2, VH / 2 - 28);
+      ctx.fillStyle = '#d0c0e0'; ctx.font = '11px "Cinzel",serif'; wrapText(c.lore, VW / 2, VH / 2 - 6, Math.min(VW - 40, 620), 15);
+      if (c.next) { ctx.fillStyle = '#8affb8'; ctx.font = 'bold 11px "Cinzel",serif'; ctx.fillText(c.next, VW / 2, VH / 2 + 38); }
+      ctx.restore();
+    }
+  }
+  const b = world.banner;
+  if (b) {
+    const a = Math.min(1, b.t / 500, (2600 - b.t) / 300);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center';
+    ctx.fillStyle = '#e8c870'; ctx.font = 'bold 20px "Cinzel",serif'; ctx.fillText(b.title, VW / 2, 64);
+    ctx.fillStyle = '#b8a0c8'; ctx.font = '11px "Cinzel",serif'; ctx.fillText(b.sub, VW / 2, 82); ctx.restore();
+  }
+  if (world.trans) {
+    const t = world.trans.t, a = t < 220 ? t / 220 : 1 - (t - 220) / 220;
+    ctx.fillStyle = `rgba(0,0,0,${Math.max(0, Math.min(1, a))})`; ctx.fillRect(0, 0, VW, VH);
+  }
+}

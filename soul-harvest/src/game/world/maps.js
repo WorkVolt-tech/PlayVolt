@@ -1,0 +1,600 @@
+// The world: regions made of maps joined by portals. Only one map is loaded (simulated and drawn) at a time.
+
+//
+// Map fields
+//   w, h, floor   size in game units; floor = y of the lowest ground (maps taller than 390 scroll vertically)
+//   lvl, foe      enemy level (scales HP / XP) and damage multiplier
+//   ground        solid pieces [x, y, w, h] — ground, cliffs, walls, ceilings
+//   plats         one-way ledges [x, y, w]
+//   portals       { id, x, y, to, at, label } — stand in it and press Up; y = the surface it stands on
+//   waystone      { id, x, y, name } — checkpoint, heal and fast travel
+//   npcs          { kind, x, y, name } — Haven merchants
+//   spawns        { t, x, y, elite?, respawn? } — y = surface the enemy stands on (flyers: their height)
+//   boss          { t, x, y, name, hp, flag, drop: [slot, id], defense? } — unique drop on the first kill only (defense: a defensive move, combat/defense.js)
+//   chests        { id, x, y, gear: [slot, id], gold, defense? } — opened once per save
+//   breakables    { id, x, y, w, h, hp } — cracked walls hiding secrets; break them with your weapon
+//   breakables    …dash: true = rune-cracked stone that only a Breaker Dash shatters
+//   spirit        { id, x, y, w, h } — spirit barriers: only passable while Wraith Form is active
+//   movers        [x, y, w, dx, dy, period, phase?] — gear lifts gliding between (x,y) and (x+dx,y+dy)
+//   ice           [x, y, w] — slick floor at y (Rime Boots grip)
+//   icicles       [x, y] — hang from a ceiling at y; drop when you pass under, regrow
+//   phase         [x, y, w, set] — phase platforms: set 0 and set 1 take turns being solid
+//   dark          radius of the light around the knight (pitch-dark maps)
+//   portal.need   boss flag that unseals it (sealMsg shown until then)
+//   portal.opens  using this door sets that flag: one side of a shortcut unbars the other (need: same flag)
+//   relics        [x, y] — a region's trial relics, standing on the surface at y
+//   seals         [x, y, w, h, need] — a barrier that stands until a trial (flag) is done
+//   winds         [x, w, dir, force, period, phase?] — blizzard gusts that come and go
+//   updrafts      [x, y, w, h] — columns of rising light that lift you
+//   npcs          quest givers: { kind: 'quest', quest, x, y } (see QUESTS); 'free' quests get a cage / ice block around them
+//   qitems        [x, y, quest] — a 'find' quest's lost item (appears once the quest is accepted)
+//   bogs          [x, y, w] — bog water lying on the ground at y: slows you and slowly rots your HP
+export const REGIONS = {
+  haven: { name: 'Haven', lvl: 'Town' },
+  road: { name: 'Forgotten Road', lvl: 'Lv. 1–5' },
+  keep: { name: 'Crimson Keep', lvl: 'Lv. 5–10' },
+  wood: { name: 'Darkwood', lvl: 'Lv. 5–10' },
+  crypt: { name: 'Catacombs', lvl: 'Lv. 8–12' },
+  swamp: { name: 'Cursed Swamp', lvl: 'Lv. 10–14' },
+  clock: { name: 'Clockwork Tower', lvl: 'Lv. 12–16' },
+  frost: { name: 'Frozen Crypt', lvl: 'Lv. 14–18' },
+  sanctuary: { name: 'Soul Sanctuary', lvl: 'Lv. 17–20' },
+  abyss: { name: 'The Abyss', lvl: 'Lv. 20+' },
+  trial: { name: 'Trial of Waves', lvl: 'Survival' },
+};
+
+export const MAPS = {
+  haven: {
+    name: 'Haven', region: 'haven', theme: 'haven', w: 1600, h: 390, floor: 350, lvl: 1, foe: 1, safe: true,
+    ground: [[0, 350, 1600, 40], [1440, 130, 60, 150]],   // street; the old bell tower over an archway you walk through (climb it with Wall Jump / Ledge Grab for the chest on top)
+    plats: [[540, 272, 120], [930, 262, 110]],
+    portals: [
+      { id: 'trial', x: 1330, y: 350, to: 'trial', at: 'start', label: 'Trial of Waves' },
+      { id: 'east', x: 1560, y: 350, to: 'road1', at: 'west', label: 'Forgotten Road' },
+    ],
+    waystone: { id: 'haven', x: 1080, y: 350, name: 'Haven' },
+    npcs: [
+      { kind: 'adventures', x: 200, y: 350, name: "Adventurer's Board" },
+      { kind: 'elder', x: 880, y: 350, name: 'Elder Maren' },   // the story (world/story.js)
+      { kind: 'merchant', x: 1200, y: 350, name: 'Mortimer · Rare Goods', need: 'mortimer' },
+      { kind: 'potions', x: 360, y: 350, name: 'Mira · Potions' },
+      { kind: 'smith', x: 720, y: 350, name: 'Gorran · Blacksmith' },
+    ],
+    chests: [{ id: 'belltower_chest', x: 1470, y: 130, gear: ['hands', 'gilded_gauntlets'], gold: 200 }],
+  },
+
+  road1: {
+    name: 'Crossroads', region: 'road', theme: 'road', w: 2200, h: 390, floor: 350, lvl: 1, foe: .7,
+    npcs: [{ kind: 'quest', quest: 'aldric', x: 1600, y: 350 }],
+    relics: [[1275, 190]],
+    ground: [[0, 350, 2200, 40]],
+    plats: [[300, 272, 120], [480, 212, 100], [760, 272, 130], [1050, 250, 110], [1230, 190, 90], [1500, 272, 120], [1720, 220, 110], [1920, 272, 120]],
+    portals: [
+      { id: 'west', x: 40, y: 350, to: 'haven', at: 'east', label: 'Haven' },
+      { id: 'forest', x: 1110, y: 350, to: 'wood1', at: 'west', label: 'Darkwood' },
+      { id: 'east', x: 2160, y: 350, to: 'road2', at: 'west', label: 'Old Bridge' },
+      { id: 'sc_in', x: 380, y: 350, to: 'road3', at: 'sc_out', label: 'Watchtower roof (shortcut)', need: 'sc_road', sealMsg: 'Barred from the other side.' },
+    ],
+    waystone: { id: 'road', x: 240, y: 350, name: 'Crossroads' },
+    spawns: [
+      { t: 'skeleton', x: 700, y: 350 }, { t: 'skeleton', x: 1150, y: 350 }, { t: 'skeleton', x: 1600, y: 350 }, { t: 'skeleton', x: 1950, y: 350 },
+      { t: 'bat', x: 900, y: 200 }, { t: 'bat', x: 1420, y: 180 },
+    ],
+  },
+
+  road2: {
+    name: 'Old Bridge', region: 'road', theme: 'road', w: 2600, h: 620, floor: 580, lvl: 2, foe: .8,
+    relics: [[935, 360]],
+    ground: [[0, 300, 700, 320], [1800, 300, 800, 320], [700, 580, 1100, 40]],   // cliffs and the ravine floor
+    plats: [
+      [700, 300, 260], [1020, 300, 240], [1330, 300, 190], [1580, 300, 220],                     // the broken bridge
+      [900, 505, 80], [980, 430, 80], [900, 360, 70],                                            // climb out on the left
+      [1720, 505, 80], [1640, 430, 80], [1720, 360, 70],                                         // and on the right
+    ],
+    portals: [
+      { id: 'west', x: 40, y: 300, to: 'road1', at: 'east', label: 'Crossroads' },
+      { id: 'crypt', x: 1460, y: 580, to: 'crypt1', at: 'west', label: 'Catacombs' },
+      { id: 'east', x: 2560, y: 300, to: 'road3', at: 'west', label: 'Watchtower' },
+    ],
+    spawns: [
+      { t: 'skeleton', x: 420, y: 300 }, { t: 'skeleton', x: 2050, y: 300 }, { t: 'skeleton', x: 2350, y: 300 },
+      { t: 'bat', x: 1100, y: 220 }, { t: 'bat', x: 1450, y: 230 },
+      { t: 'ghost', x: 1250, y: 520 }, { t: 'ghost', x: 1520, y: 520 },
+      { t: 'skeleton', x: 1350, y: 580, elite: true, respawn: 90000 },
+    ],
+    breakables: [{ id: 'ravine_wall', x: 840, y: 440, w: 30, h: 140, hp: 5 }],
+    chests: [{ id: 'ravine_chest', x: 770, y: 580, gear: ['feet', 'swift_boots'], gold: 60 }],
+  },
+
+  road3: {
+    name: 'Watchtower', region: 'road', theme: 'road', w: 1200, h: 1000, floor: 960, lvl: 3, foe: .9,
+    ground: [[0, 960, 1200, 40], [280, 140, 920, 30], [1050, 885, 150, 20]],   // floor, top floor, roof of the cellar (Breaker Dash secret)
+    plats: [
+      [600, 880, 120], [820, 800, 110], [600, 720, 110], [360, 640, 120], [140, 560, 120],
+      [360, 480, 110], [600, 400, 110], [380, 320, 100], [160, 230, 110],
+    ],
+    portals: [
+      { id: 'west', x: 40, y: 960, to: 'road2', at: 'east', label: 'Old Bridge' },
+      { id: 'top', x: 1160, y: 140, to: 'keep1', at: 'west', label: 'Crimson Keep' },
+      { id: 'sc_out', x: 1050, y: 140, to: 'road1', at: 'sc_in', label: 'Shortcut: Crossroads waystone', opens: 'sc_road' },
+    ],
+    spawns: [
+      { t: 'ghost', x: 700, y: 900 }, { t: 'bat', x: 300, y: 700 }, { t: 'bat', x: 900, y: 520 }, { t: 'bat', x: 500, y: 330 },
+      { t: 'skeleton', x: 420, y: 640 }, { t: 'skeleton', x: 640, y: 400 },
+    ],
+    seals: [[330, 0, 20, 140, 'trial_road']],
+    boss: { t: 'roadwarden', x: 820, y: 140, name: 'ROAD WARDEN', hp: 560, flag: 'road_warden', drop: ['weapon', 'twin_daggers'], defense: 'guard', mini: true },
+    breakables: [{ id: 'tower_cellar', x: 1050, y: 905, w: 22, h: 55, dash: true }],
+    chests: [{ id: 'cellar_chest', x: 1140, y: 960, gear: ['feet', 'warden_greaves'], gold: 120 }],
+  },
+
+  keep1: {
+    name: 'Keep Gate', region: 'keep', theme: 'keep', w: 2000, h: 390, floor: 350, lvl: 5, foe: 1,
+    npcs: [{ kind: 'quest', quest: 'ober', x: 1050, y: 350 }],
+    relics: [[725, 170], [1195, 160]],
+    ground: [[0, 350, 2000, 40]],
+    plats: [[80, 278, 120], [260, 230, 100], [430, 278, 120], [600, 230, 100], [760, 278, 120], [680, 170, 90], [950, 278, 120], [1100, 230, 100],
+      [1260, 278, 120], [1150, 160, 90], [1450, 278, 120], [1600, 230, 100], [1760, 278, 120]],
+    portals: [
+      { id: 'west', x: 40, y: 350, to: 'road3', at: 'top', label: 'Watchtower' },
+      { id: 'east', x: 1960, y: 350, to: 'keep2', at: 'west', label: 'Great Hall' },
+      { id: 'sc_in', x: 440, y: 350, to: 'keep3', at: 'sc_out', label: 'Throne Room (shortcut)', need: 'sc_keep', sealMsg: 'Barred from the other side.' },
+    ],
+    waystone: { id: 'keep', x: 300, y: 350, name: 'Keep Gate' },
+    spawns: [
+      { t: 'skeleton', x: 700, y: 350 }, { t: 'skeleton', x: 1300, y: 350 }, { t: 'blood_knight', x: 1000, y: 350 },
+      { t: 'necromancer', x: 1650, y: 350 }, { t: 'gargoyle', x: 1200, y: 200 },
+    ],
+  },
+
+  keep2: {
+    name: 'Great Hall', region: 'keep', theme: 'keep', w: 2400, h: 780, floor: 740, lvl: 6, foe: 1.1,
+    relics: [[1700, 300]],
+    ground: [[0, 740, 2400, 40], [0, 400, 1950, 30]],   // lower hall and the upper gallery
+    plats: [[1980, 660, 100], [2200, 580, 100], [1980, 500, 100], [2200, 420, 100],      // shaft up to the gallery
+      [700, 660, 120], [1100, 640, 120], [1500, 660, 120], [1300, 320, 100], [1650, 300, 100]],
+    portals: [
+      { id: 'west', x: 40, y: 740, to: 'keep1', at: 'east', label: 'Keep Gate' },
+      { id: 'throne', x: 1500, y: 400, to: 'keep3', at: 'west', label: 'Throne Room', need: 'trial_keep' },
+    ],
+    spawns: [
+      { t: 'blood_knight', x: 900, y: 740 }, { t: 'blood_knight', x: 1600, y: 740 }, { t: 'skeleton', x: 1250, y: 740 },
+      { t: 'gargoyle', x: 1400, y: 600 }, { t: 'blood_knight', x: 2150, y: 740, elite: true, respawn: 120000 },
+      { t: 'necromancer', x: 1200, y: 400 }, { t: 'skeleton', x: 1750, y: 400 }, { t: 'bat', x: 1300, y: 250 },
+      { t: 'necromancer', x: 600, y: 400, elite: true, respawn: 150000 },
+    ],
+    breakables: [{ id: 'hall_wall', x: 260, y: 430, w: 30, h: 310, hp: 6 }],
+    spirit: [{ id: 'gallery_seal', x: 880, y: 0, w: 24, h: 400 }],
+    chests: [
+      { id: 'hall_chest', x: 120, y: 740, gear: ['chest', 'crimson_plate'], gold: 120 },
+      { id: 'seal_chest_a', x: 200, y: 400, gear: ['head', 'bone_crown'], gold: 80 },
+      { id: 'seal_chest_b', x: 420, y: 400, gear: ['weapon', 'reaper_scythe'], gold: 80 },
+    ],
+  },
+
+  keep3: {
+    name: 'Throne of the Warden', region: 'keep', theme: 'keep', w: 1200, h: 390, floor: 350, lvl: 8, foe: 1.2,
+    ground: [[0, 350, 1200, 40]],
+    plats: [[200, 272, 120], [880, 272, 120], [540, 200, 120]],
+    portals: [
+      { id: 'west', x: 40, y: 350, to: 'keep2', at: 'throne', label: 'Great Hall' },
+      { id: 'tower', x: 1150, y: 350, to: 'clock1', at: 'west', label: 'Clockwork Tower' },
+      { id: 'sc_out', x: 560, y: 350, to: 'keep1', at: 'sc_in', label: 'Shortcut: Keep Gate waystone', opens: 'sc_keep' },
+    ],
+    boss: { t: 'warden', x: 900, y: 350, name: 'THE CRIMSON WARDEN', flag: 'crimson_warden', drop: ['weapon', 'crimson_blade'] },
+  },
+
+  // ── Darkwood: a dark forest off the Crossroads. Its boss teaches the Wall Jump.
+  wood1: {
+    name: 'Whispering Trees', region: 'wood', theme: 'forest', w: 2400, h: 620, floor: 580, lvl: 6, foe: 1.05,
+    qitems: [[2010, 420, 'aldric']],
+    relics: [[1805, 330], [610, 340]],
+    ground: [[0, 580, 2400, 40], [600, 490, 300, 90], [1500, 505, 260, 75], [1990, 505, 170, 20], [2140, 525, 20, 55]],   // floor, two mossy hills, a fallen-log den
+    plats: [[200, 500, 110], [380, 420, 110], [560, 340, 100], [760, 300, 120], [980, 380, 110], [1150, 300, 100], [1350, 420, 110],
+      [1550, 400, 120], [1750, 330, 110], [1950, 420, 120], [2190, 470, 100]],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'road1', at: 'forest', label: 'Crossroads' },
+      { id: 'east', x: 2360, y: 580, to: 'wood2', at: 'west', label: 'Hollow Grove', need: 'trial_wood' },
+      { id: 'canopy', x: 1200, y: 300, to: 'wood3', at: 'west', label: 'Canopy Walk' },
+      { id: 'sc_in', x: 380, y: 580, to: 'wood2', at: 'sc_out', label: 'Hollow Grove (shortcut)', need: 'sc_wood', sealMsg: 'Barred from the other side.' },
+    ],
+    waystone: { id: 'darkwood', x: 240, y: 580, name: 'Darkwood Edge' },
+    spawns: [
+      { t: 'ghost', x: 700, y: 430 }, { t: 'ghost', x: 1700, y: 440 }, { t: 'bat', x: 1000, y: 250 }, { t: 'bat', x: 1800, y: 260 },
+      { t: 'skeleton', x: 1200, y: 580 }, { t: 'skeleton', x: 380, y: 420 }, { t: 'blood_knight', x: 1850, y: 580 }, { t: 'gargoyle', x: 1400, y: 300 },
+      { t: 'blood_knight', x: 2250, y: 580, elite: true, respawn: 120000 },
+    ],
+    breakables: [{ id: 'log_den', x: 1990, y: 525, w: 22, h: 55, dash: true }],
+    chests: [{ id: 'den_chest', x: 2080, y: 580, gear: ['hands', 'thornhide_grips'], gold: 160 }],
+  },
+  wood2: {
+    name: 'Hollow Grove', region: 'wood', theme: 'forest', w: 1400, h: 900, floor: 860, lvl: 7, foe: 1.1,
+    ground: [[0, 860, 1400, 40], [1000, 150, 30, 650], [1100, 150, 30, 650], [1000, 130, 130, 30]],   // floor; a hollow trunk (wall-jump shaft)
+    plats: [[150, 780, 120], [350, 700, 110], [150, 620, 110], [350, 540, 110], [580, 600, 120], [780, 700, 110], [1250, 760, 110], [1030, 230, 70]],
+    portals: [
+      { id: 'west', x: 40, y: 860, to: 'wood1', at: 'east', label: 'Whispering Trees' },
+      { id: 'sc_out', x: 1300, y: 860, to: 'wood1', at: 'sc_in', label: 'Shortcut: Darkwood Edge waystone', opens: 'sc_wood' },
+    ],
+    spawns: [{ t: 'ghost', x: 300, y: 650 }, { t: 'skeleton', x: 380, y: 540 }, { t: 'bat', x: 700, y: 500 }],
+    boss: { t: 'thornwing', x: 560, y: 700, size: 1.45, hp: 900, name: 'THORNWING', flag: 'thornwing', drop: ['ability', 'walljump'] },
+    chests: [{ id: 'hollow_chest', x: 1065, y: 230, gear: ['head', 'thorn_circlet'], gold: 150 }],   // inside the trunk: Wall Jump up
+  },
+
+  wood3: {
+    name: 'Canopy Walk', region: 'wood', theme: 'forest', w: 2400, h: 900, floor: 860, lvl: 8, foe: 1.15,
+    relics: [[1075, 400]],
+    ground: [[0, 860, 2400, 40], [0, 300, 320, 20],                                         // forest floor; the branch you arrive on
+      [880, 520, 30, 290], [980, 520, 30, 290], [880, 500, 130, 20],                         // a hollow between two trunks (Wall Jump)
+      [1700, 560, 700, 300]],                                                                // the stag's mossy rise
+    plats: [[420, 340, 110], [620, 380, 110], [820, 330, 100], [1020, 400, 110], [1220, 450, 110], [1420, 500, 110], [1600, 540, 90],   // branches east
+      [150, 760, 100], [300, 660, 100], [150, 560, 100], [300, 460, 100], [150, 380, 100],   // a way back up from the floor
+      [910, 560, 70]],                                                                       // the nook at the top of the hollow
+    portals: [{ id: 'west', x: 60, y: 300, to: 'wood1', at: 'canopy', label: 'Whispering Trees' }],
+    spawns: [{ t: 'bat', x: 700, y: 280 }, { t: 'bat', x: 1300, y: 380 }, { t: 'ghost', x: 1100, y: 340 }, { t: 'skeleton', x: 1300, y: 860 },
+      { t: 'skeleton', x: 600, y: 860 }, { t: 'gargoyle', x: 1500, y: 360 }],
+    boss: { t: 'hollowstag', x: 2150, y: 560, hp: 650, name: 'THE HOLLOW STAG', flag: 'hollow_stag', drop: ['head', 'stag_crown'], mini: true },
+    chests: [{ id: 'hollow_nook', x: 945, y: 560, gold: 240, defense: 'slide' }, { id: 'floor_cache', x: 2330, y: 560, gold: 90 }],
+  },
+
+  // ── Catacombs: down from the Old Bridge ravine
+  crypt1: {
+    name: 'Ossuary', region: 'crypt', theme: 'crypt', w: 2400, h: 620, floor: 580, lvl: 8, foe: 1.2,
+    npcs: [{ kind: 'quest', quest: 'mortimer', x: 1000, y: 580 }],
+    relics: [[1305, 400], [1955, 400]],
+    ground: [[0, 580, 700, 40], [800, 580, 600, 40], [1500, 580, 900, 40], [0, 0, 2400, 120]],   // floor with two pits; low ceiling
+    plats: [[300, 470, 110], [520, 400, 110], [1000, 470, 120], [1250, 400, 110], [1650, 470, 120], [1900, 400, 110], [2150, 470, 110]],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'road2', at: 'crypt', label: 'Old Bridge' },
+      { id: 'east', x: 2360, y: 580, to: 'crypt2', at: 'west', label: 'Bone Pit', need: 'trial_crypt' },
+      { id: 'chapel', x: 1950, y: 580, to: 'crypt3', at: 'west', label: 'Sunken Chapel' },
+      { id: 'sc_in', x: 340, y: 580, to: 'crypt2', at: 'sc_out', label: 'Bone Pit (shortcut)', need: 'sc_crypt', sealMsg: 'Barred from the other side.' },
+    ],
+    waystone: { id: 'catacombs', x: 200, y: 580, name: 'Ossuary Gate' },
+    spawns: [
+      { t: 'skeleton', x: 500, y: 580 }, { t: 'skeleton', x: 1100, y: 580 }, { t: 'skeleton', x: 1700, y: 580 }, { t: 'skeleton', x: 2000, y: 580 },
+      { t: 'necromancer', x: 1300, y: 580 }, { t: 'ghost', x: 900, y: 440 }, { t: 'ghost', x: 1800, y: 440 },
+      { t: 'skeleton', x: 2250, y: 580, elite: true, respawn: 120000 },
+    ],
+  },
+  crypt2: {
+    name: 'Bone Pit', region: 'crypt', theme: 'crypt', w: 1200, h: 1000, floor: 960, lvl: 9, foe: 1.25,
+    ground: [[0, 960, 1200, 40], [0, 200, 400, 30], [1060, 250, 30, 650], [1170, 250, 30, 650]],     // floor, entry ledge, bone shaft walls
+    plats: [[450, 280, 110], [650, 360, 110], [450, 440, 110], [250, 520, 110], [450, 600, 110], [700, 680, 110], [900, 760, 110], [700, 840, 110], [1090, 250, 80]],
+    portals: [
+      { id: 'west', x: 40, y: 200, to: 'crypt1', at: 'east', label: 'Ossuary' },
+      { id: 'swamp', x: 960, y: 960, to: 'swamp1', at: 'west', label: 'Cursed Swamp' },
+      { id: 'sc_out', x: 300, y: 960, to: 'crypt1', at: 'sc_in', label: 'Shortcut: Ossuary Gate waystone', opens: 'sc_crypt' },
+    ],
+    spawns: [{ t: 'skeleton', x: 480, y: 440 }, { t: 'ghost', x: 600, y: 520 }, { t: 'necromancer', x: 480, y: 600 }, { t: 'bat', x: 800, y: 400 }],
+    boss: { t: 'colossus', x: 600, y: 960, hp: 1100, name: 'BONE COLOSSUS', flag: 'bone_colossus', drop: ['cloak', 'grave_mantle'] },
+    chests: [{ id: 'shaft_chest', x: 1130, y: 250, gold: 300 }],                                  // top of the bone shaft: Wall Jump up
+  },
+
+  crypt3: {
+    name: 'Sunken Chapel', region: 'crypt', theme: 'crypt', w: 2000, h: 620, floor: 580, lvl: 10, foe: 1.25,
+    relics: [[575, 420]],
+    ground: [[0, 580, 2000, 40], [0, 0, 2000, 110],                                         // floor and vault
+      [1100, 360, 140, 30],                                                                  // the choir loft, a balcony 220 up (Ledge Grab)
+      [1100, 390, 24, 130],                                                                  // a stone pillar hangs under its edge (walk under it)
+      [1880, 450, 120, 20]],                                                                 // roof of the ossuary niche
+    breakables: [{ id: 'niche_seal', x: 1880, y: 470, w: 24, h: 110, dash: true }],        // rune stone (Breaker Dash)
+    plats: [[300, 480, 110], [520, 420, 110]],
+    bogs: [[650, 580, 380]],                                                                 // flooded nave
+    portals: [{ id: 'west', x: 40, y: 580, to: 'crypt1', at: 'chapel', label: 'Ossuary' }],
+    spawns: [{ t: 'skeleton', x: 400, y: 580 }, { t: 'ghost', x: 700, y: 440 }, { t: 'necromancer', x: 900, y: 580 }],
+    boss: { t: 'gravekeeper', x: 1500, y: 580, hp: 800, name: 'THE GRAVE KEEPER', flag: 'grave_keeper', drop: ['cloak', 'keeper_coat'], defense: 'sidestep', mini: true },
+    chests: [{ id: 'loft_chest', x: 1170, y: 360, gold: 260 }, { id: 'niche_chest', x: 1950, y: 580, gold: 120, gear: ['hands', 'gravedigger_gloves'] }],
+  },
+
+  // ── Cursed Swamp: below the Catacombs. Its boss teaches the Breaker Dash.
+  swamp1: {
+    name: 'Rotting Mire', region: 'swamp', theme: 'swamp', w: 2800, h: 620, floor: 580, lvl: 10, foe: 1.3,
+    npcs: [{ kind: 'quest', quest: 'hagga', x: 1790, y: 510 }],
+    relics: [[1375, 380], [2235, 370]],
+    ground: [[0, 580, 2800, 40], [900, 520, 160, 60], [1700, 510, 180, 70]],          // floor and two mud banks
+    plats: [[260, 500, 110], [450, 430, 100], [700, 470, 110], [1100, 440, 120], [1320, 380, 110], [1520, 450, 110], [1950, 440, 120], [2180, 370, 110], [2420, 460, 120]],
+    bogs: [[380, 580, 480], [1080, 580, 600], [1900, 580, 700]],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'crypt2', at: 'swamp', label: 'Bone Pit' },
+      { id: 'east', x: 2760, y: 580, to: 'swamp2', at: 'west', label: 'Drowned Hollow', need: 'trial_swamp' },
+      { id: 'village', x: 980, y: 520, to: 'swamp3', at: 'west', label: 'Sunken Village' },
+      { id: 'sc_in', x: 340, y: 580, to: 'swamp2', at: 'sc_out', label: 'Drowned Hollow (shortcut)', need: 'sc_swamp', sealMsg: 'Barred from the other side.' },
+    ],
+    waystone: { id: 'swamp', x: 200, y: 580, name: 'Mire Lantern' },
+    spawns: [
+      { t: 'ghost', x: 600, y: 460 }, { t: 'ghost', x: 1400, y: 440 }, { t: 'ghost', x: 2300, y: 450 },
+      { t: 'skeleton', x: 980, y: 520 }, { t: 'skeleton', x: 1780, y: 510 }, { t: 'necromancer', x: 1250, y: 580 }, { t: 'necromancer', x: 2100, y: 580 },
+      { t: 'bat', x: 800, y: 330 }, { t: 'bat', x: 1650, y: 300 }, { t: 'gargoyle', x: 2000, y: 280 },
+      { t: 'necromancer', x: 2550, y: 580, elite: true, respawn: 120000 },
+    ],
+  },
+  swamp2: {
+    name: 'Drowned Hollow', region: 'swamp', theme: 'swamp', w: 1700, h: 620, floor: 580, lvl: 11, foe: 1.35,
+    ground: [[0, 580, 1700, 40], [1450, 470, 250, 20], [1680, 490, 20, 90]],           // floor; the sunken shrine's roof and back wall
+    plats: [[200, 490, 110], [420, 420, 110], [650, 470, 120], [900, 420, 110], [1150, 480, 110], [1480, 400, 120]],
+    bogs: [[300, 580, 400], [900, 580, 380]],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'swamp1', at: 'east', label: 'Rotting Mire' },
+      { id: 'sc_out', x: 1350, y: 580, to: 'swamp1', at: 'sc_in', label: 'Shortcut: Mire Lantern waystone', opens: 'sc_swamp' },
+    ],
+    spawns: [{ t: 'ghost', x: 500, y: 450 }, { t: 'bat', x: 900, y: 320 }],
+    boss: { t: 'bogmother', x: 1000, y: 580, size: 1.3, hp: 1300, name: 'THE BOG MOTHER', flag: 'bog_mother', drop: ['ability', 'breaker'] },
+    breakables: [{ id: 'shrine_seal', x: 1450, y: 490, w: 22, h: 90, dash: true }],
+    chests: [{ id: 'shrine_chest', x: 1580, y: 580, gear: ['feet', 'mire_treads'], gold: 220 }, { id: 'veil_chest', x: 1540, y: 400, gear: ['cloak', 'bogmother_veil'], gold: 0 }],
+  },
+
+  swamp3: {
+    name: 'Sunken Village', region: 'swamp', theme: 'swamp', w: 2500, h: 620, floor: 580, lvl: 12, foe: 1.35,
+    relics: [[1600, 400]],
+    ground: [[0, 580, 800, 40], [1550, 580, 950, 40],                                   // two banks; between them, deep water
+      [300, 260, 30, 280], [390, 260, 30, 280], [300, 240, 120, 20],                     // a drowned hut's chimney (Wall Jump)
+      [1550, 400, 160, 20]],                                                             // a hut roof (relic)
+    plats: [[120, 480, 110], [520, 470, 100], [1400, 470, 90], [1750, 480, 110], [330, 300, 60]],
+    sinkers: [[860, 540, 70], [1000, 520, 70], [1140, 540, 70], [1280, 520, 70], [1420, 540, 70]],   // lily pads across the water
+    bogs: [[0, 580, 800], [1550, 580, 400]],
+    portals: [{ id: 'west', x: 40, y: 580, to: 'swamp1', at: 'village', label: 'Rotting Mire' }],
+    spawns: [{ t: 'ghost', x: 600, y: 450 }, { t: 'necromancer', x: 650, y: 580 }, { t: 'skeleton', x: 1700, y: 580 }, { t: 'bat', x: 1100, y: 360 }, { t: 'ghost', x: 1250, y: 420 }],
+    boss: { t: 'toadking', x: 2200, y: 580, hp: 900, name: 'THE TOAD KING', flag: 'toad_king', drop: ['hands', 'toadhide_gloves'], mini: true },
+    chests: [{ id: 'chimney_chest', x: 360, y: 300, gold: 260 }],
+  },
+
+  // ── Clockwork Tower: behind the Warden's throne. Ride the gear lifts up; its boss teaches the Ledge Grab.
+  clock1: {
+    name: 'Gear Works', region: 'clock', theme: 'clock', w: 1400, h: 1400, floor: 1360, lvl: 12, foe: 1.4,
+    npcs: [{ kind: 'quest', quest: 'tink', x: 900, y: 1360 }],
+    relics: [[1225, 690], [1095, 580]],
+    ground: [[0, 1360, 1400, 40], [0, 1140, 90, 220], [900, 200, 500, 30]],     // floor, a sealed pillar (Ledge Grab), the top landing
+    plats: [[560, 960, 120], [780, 870, 110], [1180, 690, 90], [1040, 580, 110], [620, 300, 110], [770, 250, 80], [40, 200, 90]],   // last: Soul Glide ledge
+    movers: [[400, 1346, 90, 0, -390, 6000], [950, 800, 90, 230, 0, 4500, .5], [800, 560, 90, 0, -260, 5200]],
+    portals: [
+      { id: 'west', x: 300, y: 1360, to: 'keep3', at: 'tower', label: 'Throne Room' },
+      { id: 'hall', x: 1250, y: 1360, to: 'clock3', at: 'west', label: 'Pendulum Hall' },
+      { id: 'top', x: 1360, y: 200, to: 'clock2', at: 'west', label: 'Bell Chamber', need: 'trial_clock' },
+      { id: 'sc_in', x: 600, y: 1360, to: 'clock2', at: 'sc_out', label: 'Bell Chamber (shortcut)', need: 'sc_clock', sealMsg: 'Barred from the other side.' },
+    ],
+    waystone: { id: 'clocktower', x: 200, y: 1360, name: 'Tower Foot' },
+    spawns: [
+      { t: 'skeleton', x: 700, y: 1360 }, { t: 'blood_knight', x: 1100, y: 1360 }, { t: 'gargoyle', x: 900, y: 1150 },
+      { t: 'bat', x: 600, y: 900 }, { t: 'bat', x: 1100, y: 700 }, { t: 'necromancer', x: 1080, y: 580 }, { t: 'ghost', x: 700, y: 420 },
+      { t: 'blood_knight', x: 1150, y: 200, elite: true, respawn: 120000 },
+    ],
+    chests: [{ id: 'pillar_chest', x: 45, y: 1140, gear: ['cloak', 'clockwork_cape'], gold: 250 }, { id: 'glide_chest', x: 85, y: 200, gear: ['feet', 'rime_boots'], gold: 200 }],
+  },
+  clock2: {
+    name: 'Bell Chamber', region: 'clock', theme: 'clock', w: 1300, h: 620, floor: 580, lvl: 13, foe: 1.45,
+    ground: [[0, 580, 1300, 40], [1150, 360, 150, 220]],                         // floor; the bell platform (Ledge Grab up)
+    plats: [[300, 480, 110], [680, 470, 110]],
+    movers: [[460, 400, 80, 120, 0, 3800]],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'clock1', at: 'top', label: 'Gear Works' },
+      { id: 'frost', x: 1090, y: 580, to: 'frost1', at: 'west', label: 'Frozen Crypt' },
+      { id: 'sc_out', x: 300, y: 580, to: 'clock1', at: 'sc_in', label: 'Shortcut: Tower Foot waystone', opens: 'sc_clock' },
+    ],
+    boss: { t: 'clockwork', x: 850, y: 580, size: 1.25, hp: 1500, name: 'THE CLOCKWORK KNIGHT', flag: 'clockwork_knight', drop: ['ability', 'ledge'] },
+    chests: [{ id: 'bell_chest', x: 1225, y: 360, gear: ['head', 'brass_helm'], gold: 300 }],
+  },
+
+  clock3: {
+    name: 'Pendulum Hall', region: 'clock', theme: 'clock', w: 2600, h: 620, floor: 580, lvl: 13, foe: 1.4,
+    qitems: [[1130, 470, 'tink']],
+    relics: [[1300, 380]],
+    ground: [[0, 580, 2600, 40], [0, 0, 2600, 90], [2380, 460, 220, 20]],               // floor, vault, roof of a maintenance niche
+    breakables: [{ id: 'hall_niche', x: 2380, y: 480, w: 24, h: 100, dash: true }],      // rune-cracked panel (Breaker Dash)
+    plats: [[1240, 380, 120], [1080, 470, 100], [1420, 470, 100]],
+    pendulums: [[500, 90, 458, 2600], [800, 90, 458, 2600, .5], [1100, 90, 458, 2300, .25], [1700, 90, 458, 2200], [2000, 90, 458, 2200, .5]],
+    portals: [{ id: 'west', x: 40, y: 580, to: 'clock1', at: 'hall', label: 'Gear Works' }],
+    spawns: [{ t: 'skeleton', x: 950, y: 580 }, { t: 'blood_knight', x: 1500, y: 580 }, { t: 'bat', x: 1250, y: 250 }, { t: 'gargoyle', x: 1850, y: 250 }],
+    boss: { t: 'artificer', x: 2200, y: 580, hp: 1000, name: 'THE ARTIFICER', flag: 'artificer', drop: ['weapon', 'tinker_daggers'], mini: true },
+    chests: [{ id: 'niche_cache', x: 2480, y: 580, gold: 300 }],
+  },
+
+  // ── Frozen Crypt: beyond the Bell Chamber. Ice floors, falling icicles; its boss teaches Soul Glide.
+  frost1: {
+    name: 'Rime Halls', region: 'frost', theme: 'frost', w: 2600, h: 700, floor: 660, lvl: 14, foe: 1.5,
+    npcs: [{ kind: 'quest', quest: 'yorren', x: 1200, y: 660 }],
+    relics: [[2105, 420], [355, 380]],
+    ground: [[0, 660, 2600, 40], [0, 0, 2600, 90]],                                   // floor and an icy ceiling
+    plats: [[300, 560, 110], [480, 470, 110], [300, 380, 110], [480, 290, 110],         // a climb on the left…
+      [1050, 280, 90],                                                                // …to a shelf only Soul Glide reaches
+      [820, 560, 120], [1150, 540, 110], [1450, 560, 120], [1800, 500, 110], [2050, 420, 110], [2300, 520, 110]],
+    ice: [[700, 660, 900], [1900, 660, 500]],
+    icicles: [[760, 90], [900, 90], [1060, 90], [1240, 90], [1400, 90], [1980, 90], [2140, 90], [2320, 90]],
+    portals: [
+      { id: 'west', x: 40, y: 660, to: 'clock2', at: 'frost', label: 'Bell Chamber' },
+      { id: 'east', x: 2560, y: 660, to: 'frost2', at: 'west', label: 'Frozen Throne', need: 'trial_frost' },
+      { id: 'pass', x: 1500, y: 660, to: 'frost3', at: 'west', label: 'Howling Pass' },
+      { id: 'sc_in', x: 330, y: 660, to: 'frost2', at: 'sc_out', label: 'Frozen Throne (shortcut)', need: 'sc_frost', sealMsg: 'Barred from the other side.' },
+    ],
+    waystone: { id: 'frost', x: 180, y: 660, name: 'Rime Gate' },
+    spawns: [
+      { t: 'skeleton', x: 900, y: 660 }, { t: 'skeleton', x: 1700, y: 660 }, { t: 'blood_knight', x: 1300, y: 660 }, { t: 'blood_knight', x: 2200, y: 660 },
+      { t: 'ghost', x: 1100, y: 450 }, { t: 'ghost', x: 2000, y: 360 }, { t: 'gargoyle', x: 1600, y: 300 }, { t: 'necromancer', x: 2400, y: 660 },
+      { t: 'blood_knight', x: 2450, y: 660, elite: true, respawn: 120000 },
+    ],
+    chests: [{ id: 'shelf_chest', x: 1095, y: 280, gear: ['chest', 'glacier_plate'], gold: 250 }],
+  },
+  frost2: {
+    name: 'Frozen Throne', region: 'frost', theme: 'frost', w: 1500, h: 620, floor: 580, lvl: 15, foe: 1.55,
+    ground: [[0, 580, 1500, 40], [0, 0, 1500, 90]],
+    plats: [[250, 460, 110], [450, 340, 100], [1050, 330, 100]],     // [1050,330]: Soul Glide shelf
+    ice: [[600, 580, 700]],
+    icicles: [[650, 90], [820, 90], [990, 90], [1160, 90]],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'frost1', at: 'east', label: 'Rime Halls' },
+      { id: 'east', x: 1460, y: 580, to: 'sanc1', at: 'west', label: 'Soul Sanctuary' },
+      { id: 'sc_out', x: 1300, y: 580, to: 'frost1', at: 'sc_in', label: 'Shortcut: Rime Gate waystone', opens: 'sc_frost' },
+    ],
+    boss: { t: 'frostwraith', x: 900, y: 420, size: 1.2, hp: 1700, name: 'THE FROST WRAITH', flag: 'frost_wraith', drop: ['ability', 'glide'] },
+    chests: [{ id: 'throne_chest', x: 1100, y: 330, gear: ['head', 'frost_crown'], gold: 300 }],
+  },
+
+  frost3: {
+    name: 'Howling Pass', region: 'frost', theme: 'frost', w: 2800, h: 620, floor: 580, lvl: 15, foe: 1.5,
+    relics: [[1640, 330]],
+    ground: [[0, 580, 900, 40], [1050, 580, 500, 40], [1700, 580, 1100, 40],             // a ridge broken by two crevasses
+      [1600, 330, 90, 20],                                                               // an outcrop (relic)
+      [2300, 280, 30, 260], [2400, 280, 30, 260], [2300, 260, 130, 20]],                 // a frozen chimney (Wall Jump)
+    plats: [[300, 480, 110], [600, 430, 110], [930, 500, 90], [1250, 450, 110], [1450, 400, 100], [1780, 470, 110], [2330, 330, 70]],
+    ice: [[1050, 580, 500]],
+    winds: [[0, 2290, -1, 1.3, 3600], [2440, 360, -1, 1.3, 3600], [900, 900, 1, 1.5, 2900, .5]],   // (no wind inside the chimney)                       // gusts blowing back down the pass, and a crosswind over the crevasses
+    portals: [{ id: 'west', x: 40, y: 580, to: 'frost1', at: 'pass', label: 'Rime Halls' }],
+    spawns: [{ t: 'ghost', x: 700, y: 440 }, { t: 'skeleton', x: 1300, y: 580 }, { t: 'blood_knight', x: 1900, y: 580 }, { t: 'bat', x: 1150, y: 320 }, { t: 'gargoyle', x: 2000, y: 300 }],
+    boss: { t: 'rimetroll', x: 2600, y: 580, hp: 1100, name: 'THE RIME TROLL', flag: 'rime_troll', drop: ['chest', 'troll_hide'], mini: true },
+    chests: [{ id: 'chimney_ice', x: 2365, y: 330, gold: 320, defense: 'blink' }],
+  },
+
+  // ── Soul Sanctuary: past the Frozen Throne. Phase platforms; the Seraph guards the seal on the Abyss.
+  sanc1: {
+    name: 'Hall of Echoes', region: 'sanctuary', theme: 'sanctuary', w: 2700, h: 700, floor: 660, lvl: 17, foe: 1.6,
+    npcs: [{ kind: 'quest', quest: 'lumen', x: 500, y: 660 }],
+    relics: [[655, 480], [1300, 610]],
+    ground: [[0, 660, 900, 40], [1950, 660, 750, 40]],                               // two marble floors across a bottomless nave
+    plats: [[300, 560, 110], [600, 480, 110], [2150, 560, 110], [2400, 470, 110]],
+    phase: [[950, 610, 100, 0], [1100, 560, 100, 1], [1250, 610, 100, 0], [1400, 560, 100, 1], [1550, 610, 100, 0], [1700, 560, 100, 1], [1850, 610, 90, 0],
+      [1100, 380, 90, 0], [1260, 330, 90, 1], [1420, 300, 90, 0]],                     // upper run: to the halo shelf
+    portals: [
+      { id: 'west', x: 40, y: 660, to: 'frost2', at: 'east', label: 'Frozen Throne' },
+      { id: 'east', x: 2660, y: 660, to: 'sanc2', at: 'west', label: "Seraph's Choir", need: 'trial_sanctuary' },
+      { id: 'spire', x: 2300, y: 660, to: 'sanc3', at: 'west', label: 'Ascension Spire' },
+      { id: 'sc_in', x: 330, y: 660, to: 'sanc3', at: 'sc_out', label: 'Spire summit (shortcut)', need: 'sc_sanctuary', sealMsg: 'Barred from the other side.' },
+    ],
+    waystone: { id: 'sanctuary', x: 180, y: 660, name: 'Echo Altar' },
+    spawns: [
+      { t: 'ghost', x: 1200, y: 450 }, { t: 'ghost', x: 1650, y: 450 }, { t: 'bat', x: 1400, y: 380 }, { t: 'gargoyle', x: 2200, y: 400 },
+      { t: 'blood_knight', x: 500, y: 660 }, { t: 'necromancer', x: 2300, y: 660 }, { t: 'blood_knight', x: 2550, y: 660 },
+      { t: 'ghost', x: 760, y: 420, elite: true, respawn: 120000 },
+    ],
+    chests: [{ id: 'halo_chest', x: 1465, y: 300, gear: ['head', 'halo_circlet'], gold: 300 }],
+  },
+  sanc2: {
+    name: "Seraph's Choir", region: 'sanctuary', theme: 'sanctuary', w: 1400, h: 620, floor: 580, lvl: 18, foe: 1.7,
+    ground: [[0, 580, 1400, 40]],
+    plats: [[220, 470, 120], [560, 400, 120], [900, 470, 120]],
+    portals: [
+      { id: 'west', x: 40, y: 580, to: 'sanc1', at: 'east', label: 'Hall of Echoes' },
+      { id: 'abyss', x: 1340, y: 580, to: 'abyss1', at: 'west', label: 'The Abyss', need: 'seraph', sealMsg: "The Seraph's light seals the way down. Defeat the Seraph." },
+    ],
+    boss: { t: 'seraph', x: 950, y: 480, size: 1.2, hp: 2400, name: 'THE SERAPH', flag: 'seraph', aura: '#ffe6a0', drop: ['chest', 'seraph_mail'], unseal: 'The seal on the Abyss is broken. The way down is open.' },
+  },
+
+  sanc3: {
+    name: 'Ascension Spire', region: 'sanctuary', theme: 'sanctuary', w: 1300, h: 1500, floor: 1460, lvl: 18, foe: 1.65,
+    relics: [[1180, 640]],
+    ground: [[0, 1460, 1300, 40], [0, 300, 560, 30], [700, 300, 600, 30],                // the spire's foot and its summit floor (open in the middle)
+      [1100, 640, 160, 20]],                                                             // a sill outside the stained window (relic)
+    plats: [[150, 1360, 120], [500, 1250, 120], [900, 1150, 120], [600, 1000, 110], [250, 880, 110], [700, 760, 110], [1000, 640, 80], [400, 560, 100], [150, 440, 110]],
+    updrafts: [[330, 960, 80, 500], [585, 190, 100, 650]],                                 // rising light: ride it up (the second through the summit)
+    portals: [
+      { id: 'west', x: 60, y: 1460, to: 'sanc1', at: 'spire', label: 'Hall of Echoes' },
+      { id: 'sc_out', x: 1200, y: 300, to: 'sanc1', at: 'sc_in', label: 'Shortcut: Echo Altar waystone', opens: 'sc_sanctuary' },
+    ],
+    spawns: [{ t: 'ghost', x: 700, y: 1200 }, { t: 'bat', x: 400, y: 900 }, { t: 'ghost', x: 900, y: 700 }, { t: 'gargoyle', x: 500, y: 500 }, { t: 'blood_knight', x: 1000, y: 1460 }],
+    boss: { t: 'mirrorknight', x: 900, y: 300, hp: 1300, name: 'THE MIRROR KNIGHT', flag: 'mirror_knight', drop: ['weapon', 'mirror_blade'], mini: true },
+  },
+
+  // ── The Abyss: the end of the world. The descent needs every ability; the Soul Devourer waits at the bottom.
+  abyss1: {
+    name: 'The Descent', region: 'abyss', theme: 'abyss', w: 3000, h: 900, floor: 860, lvl: 20, foe: 1.8, dark: 270,
+    relics: [[300, 760], [1200, 400], [2500, 300]],
+    ground: [[0, 860, 1600, 40], [0, 0, 3000, 90],                                    // floor and the void-roof
+      [480, 90, 40, 670],                                                              // 1 · a wall of rune stone: dash through its foot
+      [900, 400, 30, 410], [1000, 400, 600, 460],                                      // 2 · a shaft: wall-jump up to the cliff
+      [1350, 180, 250, 220],                                                           // 3 · a high step: grab the ledge
+      [2300, 300, 700, 600]],                                                          // 4 · across the void: glide to the far shore
+    breakables: [{ id: 'abyss_rune', x: 480, y: 760, w: 40, h: 100, dash: true }],
+    plats: [[250, 760, 100]],
+    portals: [
+      { id: 'west', x: 40, y: 860, to: 'sanc2', at: 'abyss', label: "Seraph's Choir" },
+      { id: 'east', x: 2950, y: 300, to: 'abyss2', at: 'west', label: 'Heart of the Abyss', need: 'trial_abyss' },
+      { id: 'sc_in', x: 300, y: 860, to: 'abyss1', at: 'sc_out', label: 'the far shore (shortcut)', need: 'sc_abyss', sealMsg: 'Barred from the other side.' },
+      { id: 'sc_out', x: 2400, y: 300, to: 'abyss1', at: 'sc_in', label: 'Shortcut: Last Light waystone', opens: 'sc_abyss' },
+    ],
+    waystone: { id: 'abyss', x: 160, y: 860, name: 'Last Light' },
+    spawns: [
+      { t: 'ghost', x: 700, y: 760 }, { t: 'blood_knight', x: 750, y: 860 }, { t: 'skeleton', x: 1200, y: 400 }, { t: 'necromancer', x: 1100, y: 400 },
+      { t: 'bat', x: 1900, y: 300 }, { t: 'bat', x: 2100, y: 250 }, { t: 'blood_knight', x: 2600, y: 300 }, { t: 'ghost', x: 2750, y: 200, elite: true, respawn: 120000 },
+    ],
+  },
+  abyss2: {
+    name: 'Heart of the Abyss', region: 'abyss', theme: 'abyss', w: 1500, h: 620, floor: 580, lvl: 22, foe: 1.9, dark: 380,
+    ground: [[0, 580, 1500, 40]],
+    plats: [[250, 470, 110], [650, 420, 120], [1080, 470, 110]],
+    portals: [{ id: 'west', x: 40, y: 580, to: 'abyss1', at: 'east', label: 'The Descent' }],
+    boss: { t: 'devourer', x: 1000, y: 460, hp: 3600, name: 'THE SOUL DEVOURER', flag: 'devourer', aura: '#8a2aff', drop: ['weapon', 'abyss_blade'], ending: true },
+  },
+
+  // The original arena, kept as the wave-survival challenge (entered from Haven).
+  trial: {
+    name: 'Trial of Waves', region: 'trial', theme: 'keep', w: 2400, h: 390, floor: 350, lvl: 5, foe: 1, mode: 'survival',
+    ground: [[0, 350, 2400, 40]],
+    plats: [[80, 278, 120], [260, 230, 100], [80, 182, 80], [220, 160, 90], [430, 278, 120], [600, 230, 100], [760, 278, 120], [530, 160, 80], [680, 190, 90],
+      [950, 278, 120], [1100, 230, 100], [1260, 278, 120], [1000, 178, 80], [1150, 160, 90], [1450, 278, 120], [1600, 230, 100], [1760, 278, 120],
+      [1500, 178, 80], [1650, 160, 90], [1950, 278, 120], [2100, 230, 100], [2000, 178, 80], [2150, 155, 90]],
+    portals: [{ id: 'start', x: 120, y: 350, to: 'haven', at: 'trial', label: 'Leave the Trial' }],
+  },
+};
+
+// Adventures: each boss region has a trial. Hunt its monsters, find its relics and reach its level to unseal the way to the boss.
+export const TRIALS = {
+  road:      { name: 'Clear the Forgotten Road', kills: 12, relic: 'Pilgrim Token', relics: 2, level: 3, boss: 'road_warden', unlocks: 'the Watchtower roof', gold: 100 },
+  keep:      { name: 'Breach the Crimson Keep', kills: 15, relic: 'Warden Seal', relics: 3, level: 6, boss: 'crimson_warden', unlocks: 'the Throne Room', gold: 150 },
+  wood:      { name: 'The Darkwood Hunt', kills: 15, relic: 'Moonpetal', relics: 3, level: 8, boss: 'thornwing', unlocks: 'the Hollow Grove', gold: 180 },
+  crypt:     { name: 'Rites of the Dead', kills: 18, relic: 'Grave Candle', relics: 3, level: 11, boss: 'bone_colossus', unlocks: 'the Bone Pit', gold: 220 },
+  swamp:     { name: "The Witch's Due", kills: 18, relic: 'Witch Charm', relics: 3, level: 13, boss: 'bog_mother', unlocks: 'the Drowned Hollow', gold: 260 },
+  clock:     { name: 'Wind the Great Clock', kills: 20, relic: 'Brass Cog', relics: 3, level: 15, boss: 'clockwork_knight', unlocks: 'the Bell Chamber', gold: 300 },
+  frost:     { name: 'The Long Winter', kills: 20, relic: 'Frost Sigil', relics: 3, level: 17, boss: 'frost_wraith', unlocks: 'the Frozen Throne', gold: 340 },
+  sanctuary: { name: 'Trial of Echoes', kills: 22, relic: 'Soul Feather', relics: 3, level: 19, boss: 'seraph', unlocks: "the Seraph's Choir", gold: 380 },
+  abyss:     { name: 'Into the Dark', kills: 25, relic: 'Void Shard', relics: 3, level: 21, boss: 'devourer', unlocks: 'the Heart of the Abyss', gold: 500 },
+};
+// Side quests from the people you meet out in the world.
+//   find:  bring back something they lost (it only shows up once you've agreed to look)
+//   hunt:  slay a number of one kind of monster, anywhere
+//   free:  break them out of a cage or a block of ice
+export const QUESTS = {
+  aldric: { name: 'The Lost Beads', who: 'Brother Aldric', look: 'pilgrim', kind: 'find', item: 'Prayer Beads', where: 'in Darkwood',
+    intro: 'Bless you, traveller. Thieving bats took my prayer beads into Darkwood. I am too old for those woods… would you look for them?',
+    active: 'The beads are somewhere in Darkwood — up high, I think. The bats like high places.',
+    ready: 'My beads! The road feels shorter already. Take this — and this hood, it kept me warm for forty winters.',
+    done: 'Walk in the light, knight.', reward: { gold: 150, xp: 120, gear: ['head', 'pilgrim_hood'] } },
+  ober: { name: 'A Knight\'s Vengeance', who: 'Sir Ober', look: 'knight', kind: 'hunt', type: 'blood_knight', count: 6,
+    intro: 'Blood Knights cut down my whole company in these halls. My leg is broken. Slay six of them for me — for my brothers.',
+    active: 'More of them still walk. Six, knight. I am counting.',
+    ready: 'Six. It is done. My brothers can rest. Wear my helm — it has no more use on a man who cannot stand.',
+    done: 'I will limp home now. Thank you.', reward: { gold: 220, xp: 260, gear: ['head', 'ober_helm'] } },
+  mortimer: { name: 'The Caged Merchant', who: 'Mortimer', look: 'merchant', kind: 'free', cage: 'cage',
+    intro: 'Psst! You there! The dead locked me in here with my wares. Break these bars and I\'ll make it worth your while!',
+    active: 'The bars! Hit the bars! They\'re old — a few good blows will do it.',
+    ready: 'Free! Ha! I\'m setting up shop in Haven, by the waystone. Come see me — I have things the smith has never heard of.',
+    done: 'Find me in Haven, friend.', reward: { gold: 100, xp: 200, unlock: 'merchant' } },
+  hagga: { name: 'Bones for the Brew', who: 'Old Hagga', look: 'witch', kind: 'hunt', type: 'necromancer', count: 5,
+    intro: 'Heh. A knight in my swamp. Necromancers steal my dead and spoil my brews. Bring down five of them and I\'ll brew you something that thickens the blood.',
+    active: 'Five necromancers, dearie. Their kind are all over the Catacombs and my swamp.',
+    ready: 'Ohh, lovely. Drink this — bog-blood draught. You\'ll find it harder to die now. Heh heh.',
+    done: 'Mind the toads.', reward: { gold: 120, xp: 300, maxHp: 25 } },
+  tink: { name: 'The Missing Mainspring', who: 'Tink', look: 'apprentice', kind: 'find', item: 'Mainspring', where: 'in the Pendulum Hall',
+    intro: 'Oh no, oh no — the great clock\'s mainspring flew off down the Pendulum Hall! The Artificer will dismantle me! Can you fetch it?',
+    active: 'It rolled somewhere in the Pendulum Hall. Watch the blades — they don\'t stop for anyone.',
+    ready: 'The mainspring! You saved my gears. Here, my spare goggles — they see right through smoke.',
+    done: 'Tick, tock, thank you!', reward: { gold: 260, xp: 380, gear: ['head', 'tinker_goggles'] } },
+  yorren: { name: 'Frozen Solid', who: 'Scout Yorren', look: 'scout', kind: 'free', cage: 'ice',
+    intro: 'Mmmph! Mmmph!! (A scout is frozen inside a block of ice. Break it!)',
+    active: 'Mmmph! (Keep hitting the ice!)',
+    ready: '*gasp* I thought I\'d be a statue forever. I mapped these crypts — take my pay, I owe you my life.',
+    done: 'Stay out of the wind, friend.', reward: { gold: 400, xp: 500 } },
+  lumen: { name: 'Rest for the Lingering', who: 'A lingering soul', look: 'soul', kind: 'hunt', type: 'ghost', count: 8,
+    intro: '…the ghosts here were people once… they wail and cannot rest… set eight of them free… and I will give you what little light I have left…',
+    active: '…eight… they drift through every sanctuary hall…',
+    ready: '…they are quiet now… take my light… may it fill you when you need it most…',
+    done: '…', reward: { gold: 200, xp: 650, maxMp: 20 } },
+};
+export const MERCHANT = { traveler_cloak: 450, duelist_gloves: 700, moonsilver_scythe: 1400 };
+export const START = { map: 'haven', at: 'haven' };   // new games begin at Haven's waystone
+// Gear everyone starts with; the rest is bought in Haven or found in the world.
+export const STARTER_GEAR = ['rusty_sword', 'wanderer_hood', 'bare', 'leather_tunic', 'tattered_cape', 'no_cape', 'cloth_wraps', 'old_boots'];
+// What Gorran the blacksmith sells (gold)
+// Gorran stocks one of every weapon type (so every weapon, gun and its mastery can be tried); finds in the world roll better
+export const SMITH = { knight_sword: 150, hunter_bow: 180, ember_wand: 200, pocket_glock: 220, hunter_spear: 170, woodcutter_axe: 190,
+  brawler_gauntlets: 170, thorn_whip: 190, iron_greatsword: 210, gnarled_staff: 210, iron_crossbow: 230, old_revolver: 260,
+  warden_rifle: 360, rattler_mg: 420, hellmouth_bazooka: 500, sanguine_cleaver: 450, crimson_hood: 90, iron_helm: 120, chainmail: 160, shadow_robe: 220, blood_cape: 80, royal_cape: 140, ghost_shroud: 200,
+  iron_gauntlets: 90, bloodied_grips: 120, iron_greaves: 110 };
+export const POTION_PRICE = { hp: 25, mp: 25 };
