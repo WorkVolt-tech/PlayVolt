@@ -25,11 +25,11 @@ export const PLAYER_BASE_HP = 120;
 // itself fast, while making both ground swings and the air spin readable.
 function whipTiming(def) {
   const air=def.whipStyle==='helicopter';
-  const wind=Math.round(def.a0*1.25);
-  const active=Math.round((def.a1-def.a0)*(air?1.25:1.12));
-  const recovery=Math.round(Math.max(0,def.dur-def.a1)*1.25);
+  const wind=Math.round(def.a0*(air?.72:1.25));
+  const active=Math.round((def.a1-def.a0)*(air?.85:1.12));
+  const recovery=Math.round(Math.max(0,def.dur-def.a1)*(air?.65:1.25));
   const a0=wind,a1=wind+active;
-  return {...def,a0,a1,dur:a1+Math.max(air?100:85,recovery)};
+  return {...def,a0,a1,dur:a1+Math.max(air?60:85,recovery)};
 }
 const chainAt=d=>d.a1+(d.chainDelay ?? (d.whipStyle==='underhand'||d.whipStyle==='overhand'?85:25));
 // Map re-timed multi-hit moves onto their original hit-reset boundaries.
