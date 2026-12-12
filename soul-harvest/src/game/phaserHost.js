@@ -52,6 +52,8 @@ export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape 
     },
   });
   return {
+    partyPose(){return keep?.partyPose()||null;},
+    setPartyPeers(rows){keep?.setPartyPeers(rows);},
     press(a) { if (keep) keep.press(a); },
     release(a) { if (keep) keep.release(a); },
     setBinds(b) { if (keep) keep.setBinds(b); },

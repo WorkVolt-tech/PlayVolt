@@ -13,6 +13,7 @@ import VersionAlert from './ui/VersionAlert.jsx';
 import './style.css';
 import {db,openCharacter} from './cloudCharacter.js';
 import PartyLobby from './PartyLobby.jsx';
+import {startPartySync} from './game/partySync.js';
 
 // Souls panel: collapsed by default (it covers the game); the choice is remembered.
 const SOULS_KEY = 'soulHarvest.soulsOpen';
@@ -73,7 +74,8 @@ function ControlsLine({ binds }) {
   );
 }
 
-function App() {
+function App({online=false}) {
+  const [partyStatus,setPartyStatus]=useState('Solo');
   const [loadout, setLoadout] = useState(loadLoadout);
   const [binds, setBindsState] = useState(loadBinds);
   const [armory, setArmory] = useState(false);
@@ -84,7 +86,8 @@ function App() {
   useEffect(() => {
     host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => setArmory(a => a?false:LAB?'lab':true), onWorldUI: p => (p && (p.kind === 'class' || p.kind === 'wsoul') ? setArmory(p.kind) : setPanel(p)),
       onEscape: () => { const o = open.current; if (o.armory) { setArmory(false); return true; } if (o.picker !== null) { setPicker(null); return true; } return false; } });
-    return () => host.current.destroy();
+    const stop=online?startPartySync(host.current,setPartyStatus):()=>{};
+    return () => {stop();host.current.destroy();};
   }, []);
   useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || panel !== null); }, [armory, panel]);   // the skill strip does not pause
   const change = l => { setLoadout(l); saveLoadout(l); if (host.current) host.current.applyLoadout(l); };
@@ -97,7 +100,7 @@ function App() {
   const cycle = React.useCallback((i, d) => host.current && host.current.cycleEquip(i, d), []);
   return (
     <div id="wrap">
-      <div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩</div>
+      <div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩ {online&&<small> · {partyStatus}</small>}</div>
       <GameDom onArmory={openArmory} onMap={openMap} onPress={press} onRelease={release} onSwap={swap} onCycle={cycle} />
       <ControlsLine binds={binds} />
       <Controller onPress={press} onRelease={release} onSwap={swap} onArmory={openArmory} />
@@ -118,7 +121,7 @@ function AccountGate(){
  const enter=async(user)=>{setBusy(true);setMessage('');try{const c=await openCharacter(user,{importGuest:window.confirm('If this account has no cloud character, import the guest character from this device?')});setCloud(c);setMode('online');}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
  const login=async e=>{e.preventDefault();setBusy(true);try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;setSession(data.session);await enter(data.user);}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
  if(mode==='loading')return <div id="wrap">Checking PlayVolt account…</div>;
- if(mode==='guest'||mode==='online')return <><div style={{display:'flex',justifyContent:'center',gap:12,alignItems:'center',padding:4}}>{cloud?<><span>{cloud.nickname} · {status||cloud.status()}</span><button onClick={()=>setPartyOpen(true)}>Multiplayer</button><button onClick={async()=>{if(!await cloud.flush()){setMessage('Cloud save incomplete. Stay signed in and retry.');return;}const leave=await db.rpc('soul_harvest_party',{action:'leave'});if(leave.error){setMessage('Could not leave party: '+leave.error.message);return;}cloud.close();await db.auth.signOut();location.reload();}}>Sign out</button></>:!LAB&&<button onClick={()=>location.reload()}>PlayVolt account</button>}{message&&<span role="alert">{message}</span>}</div><App/>{cloud&&partyOpen&&<PartyLobby user={session?.user} onClose={()=>setPartyOpen(false)}/>}</>
+ if(mode==='guest'||mode==='online')return <><div style={{display:'flex',justifyContent:'center',gap:12,alignItems:'center',padding:4}}>{cloud?<><span>{cloud.nickname} · {status||cloud.status()}</span><button onClick={()=>setPartyOpen(true)}>Multiplayer</button><button onClick={async()=>{if(!await cloud.flush()){setMessage('Cloud save incomplete. Stay signed in and retry.');return;}const leave=await db.rpc('soul_harvest_party',{action:'leave'});if(leave.error){setMessage('Could not leave party: '+leave.error.message);return;}cloud.close();await db.auth.signOut();location.reload();}}>Sign out</button></>:!LAB&&<button onClick={()=>location.reload()}>PlayVolt account</button>}{message&&<span role="alert">{message}</span>}</div><App online={!!cloud}/>{cloud&&partyOpen&&<PartyLobby user={session?.user} onClose={()=>setPartyOpen(false)}/>}</>
  return <div id="wrap"><section style={{maxWidth:420,margin:'10vh auto',padding:20}}><h1>Soul Harvest</h1><p>Use your existing PlayVolt account to save your character online.</p>{session?<button disabled={busy} onClick={()=>enter(session.user)}>Continue with PlayVolt account</button>:<form onSubmit={login}><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy}>Sign in</button></form>}{session&&<button disabled={busy} onClick={async()=>{await db.auth.signOut();setSession(null);}}>Switch account</button>}<button disabled={busy} onClick={()=>setMode('guest')}>Play as guest</button>{message&&<p role="alert">{message}</p>}</section></div>;
 }
 

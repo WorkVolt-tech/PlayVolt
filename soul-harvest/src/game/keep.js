@@ -1,3 +1,4 @@
+import {partyPose,setPartyPeers,drawPartyPeers} from './partyPeers.js';
 import { enemyHurtboxes } from './entities/enemyHurtboxes.js';
 import { clearSummons, soldiers } from './combat/summons.js';
 // Soul Harvest — The Crimson Keep. Entry point: wires the systems together and runs the fixed-step loop.
@@ -75,6 +76,7 @@ function step(ts) {
   while (acc >= STEP && steps < 6) { simulate(STEP); acc -= STEP; steps++; }
   if (steps === 6) acc = 0;                       // fell far behind (tab was hidden): don't fast-forward
   game.draw();
+  drawPartyPeers();
   drawWorldOverlay();
   if (showHit) {                                   // ?hitbox: show where blades actually cut this step
     ctx.save(); ctx.translate(0, -Math.round(cam.y));
@@ -126,7 +128,7 @@ export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape })
   S.onArmoryKey = onArmoryKey; S.restart = () => { world.deadT = 1e9; };   // R when dead: wake at the waystone now
   S.openWorldUI = onWorldUI || null; S.onEscape = onEscape || null;
   restart();
-  return { setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
+  return { partyPose,setPartyPeers,setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
     world: { fusionInfo, fuseSoul, evolutionInfo, chooseEvolution, achievementInfo, equipTitle, labInfo,labEquip,labTargets,labToggleProtection,info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, allocateAP, spendAP, resetAP, inventory, equipItem, unequipSlot, salvageItem, socketGem, unsocketGem, infuseGem, infuseWeapon, loadAmmo, craftInfo, craftItem, fuseGems, forgeItem, treeInfo, pickClass, learnNode, resetTree, passiveInfo, setPassive, masteryInfo, weaponSoulInfo, previewSocket, save, exportSave, importSave, storyInfo, storySeen, trackInfo, setTrack, defenseInfo, setDefense, guideOn: v => { if (v !== undefined) { world.prog.guide = v; save(); } return world.prog.guide !== false; } },
     debug: { game, player, soldiers, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, wshots, ammo, masteryFx, get kit() { return S.kit; } } };
 }
