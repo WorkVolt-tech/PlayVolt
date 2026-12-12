@@ -38,7 +38,7 @@ export const MASTERY = {
   daggers: { name: 'Dual daggers', basic: 'Four-hit flurry', t: ['Shadow Rush', 'Dash through foes, cutting each one'], s: ['Assassin', 'Backstabs deal another +50%'], u: ['Thousand Cuts', 'Blink between up to 6 foes, striking each'] },
   spear: { name: 'Spear', basic: 'Long thrusts', t: ['Piercing Lunge', 'A charging thrust that passes through foes'], s: ['Long Reach', 'Thrusts reach 25% further'], u: ['Skewer Storm', 'Eight spears rain down ahead of you'] },
   gauntlets: { name: 'Gauntlets', basic: 'Five-punch combo', t: ['Dragon Uppercut', 'A rising uppercut that launches everything near you'], s: ['Combo Breaker', 'Every 10th punch releases a shockwave'], u: ['Hundred Fists', 'A blur of punches ending in a launcher'] },
-  whip: { name: 'Whip', basic: 'Stunning lashes', t: ['Lash Spin', 'Lash all around you, stunning every foe in reach'], s: ['Binding', 'Whip stuns last 50% longer'], u: ["Serpent's Coil", 'Lash up to 6 foes, drag them in and stun them'] },
+  whip: { name: 'Whip', basic: 'Stunning lashes', t: ['Lash Spin', 'Three full rotations, repeatedly striking and stunning foes in reach'], s: ['Binding', 'Whip stuns last 50% longer'], u: ["Serpent's Coil", 'Lash up to 6 foes, drag them in and stun them'] },
   bow: { name: 'Bow', basic: 'Arrows and volleys', t: ['Charged Shot', 'An arrow that pierces everything for triple damage'], s: ['Split Arrows', 'Arrows split into two on hit'], u: ['Arrow Rain', 'A dozen arrows rain on the area ahead'] },
   crossbow: { name: 'Crossbow', basic: 'Piercing bolts', t: ['Bolt Volley', 'Three bolts at once'], s: ['Explosive Bolts', 'Bolts burst on impact'], u: ['Siege Bolt', 'A huge bolt that pierces everything and explodes'] },
   glock: { name: 'Glock', basic: 'Fast shooting', t: ['Double Tap', 'Two quick shots that always crit'], s: ['Hollow Point', 'Every 6th shot is a critical hit'], u: ['Bullet Ballet', 'Spin and fire 12 shots all around you'] },
@@ -98,12 +98,14 @@ const finisherDmg = () => { const c = S.ATK.combo; return c[c.length - 1].dmg; }
 const foesNear = (r, n = 99) => game.enemies.filter(e => !e.dead && !e.hidden && Math.hypot(e.wx - player.x, e.y - player.y) < r).sort((a, b) => Math.hypot(a.wx - player.x, a.y - player.y) - Math.hypot(b.wx - player.x, b.y - player.y)).slice(0, n);
 
 // called every frame from the player update with whether Attack is held
-export function chargeUpdate(dt, held, staffCommand=false) {
+export function chargeUpdate(dt, held, staffCommand=false, blocked=false) {
   if (fx.techCD > 0) fx.techCD -= dt;
   if (fx.ultCD > 0 && (fx.ultCD -= dt) <= 0 && lvl(type()) >= 30) floatTxt(player.x, player.y - 60, 'ULTIMATE READY', '#ffd27a');
   if (fx.riposte > 0) fx.riposte -= dt;
   if (fx.storm > 0) fx.storm -= dt;
-  const t = type(); if (!t || player.dead) { fx.hold = 0; return; }
+  const t = type(); if (!t || player.dead) { cancelCharge(); return; }
+  if(fx.chargeType!==t){cancelCharge();fx.chargeType=t;}
+  if(blocked||player.hang||player.climb||player.dashing||player.plunging){cancelCharge();fx.chargeType=t;return;}
   if(t==='staff'){
     if(held&&staffCommand)fx.staffCommandHold=true;
     if(fx.staffCommandHold){fx.hold=0;if(!held)fx.staffCommandHold=false;return;}
@@ -119,23 +121,25 @@ export function chargeUpdate(dt, held, staffCommand=false) {
   const h = fx.hold; fx.hold = 0;
   if (h >= ULT_HOLD && L >= 30 && fx.ultCD <= 0) { fx.ultCD = 20000; announce(MASTERY[t].u[0]); ULT[t](); }
   else if (h >= TECH_HOLD && L >= 15 && fx.techCD <= 0) { fx.techCD = 2500; announce(MASTERY[t].t[0]); TECH[t](); }
+  else if(h>=TECH_HOLD&&L>=15)floatTxt(player.x,player.y-60,'TECHNIQUE COOLING DOWN','#c89a90');
 }
 function announce(name) { floatTxt(player.x, player.y - 64, name.toUpperCase(), '#ffd27a'); }
 // charging glow around the knight
 export function drawCharge() {
   const t = type(); if (!t || t === 'machinegun' || fx.hold < 200) return;
   const L = lvl(t); if (L < 15) return;
-  const ult = L >= 30 && fx.ultCD <= 0 && fx.hold >= ULT_HOLD, ready = fx.hold >= TECH_HOLD;
+  const ult = L >= 30 && fx.ultCD <= 0 && fx.hold >= ULT_HOLD, ready = fx.hold >= TECH_HOLD && fx.techCD<=0;
+  const cooling=fx.techCD>0&&!ult;
   const sx = worldToScreen(player.x), k = Math.min(1, fx.hold / (L >= 30 && fx.ultCD <= 0 ? ULT_HOLD : TECH_HOLD));
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  glow(sx, player.y, ult ? '#ffd27a' : ready ? '#9fd4ff' : '#6a8aff', 14 + k * 16, .25 + k * .3);
-  ctx.strokeStyle = ult ? '#ffd27a' : '#9fd4ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, player.y, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke(); ctx.restore();
+  glow(sx, player.y, ult ? '#ffd27a' : cooling ? '#b45a62' : ready ? '#9fd4ff' : '#6a8aff', 14 + k * 16, .25 + k * .3);
+  ctx.strokeStyle = ult ? '#ffd27a' : cooling?'#b45a62':'#9fd4ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, player.y, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke(); ctx.restore();
 }
 
 // ── melee helpers: a custom move on the knight, using the normal blade sweep ──
 function move(o) {
-  const d = { id: 'tech', dur: 420, a0: 120, a1: 260, dmg: finisherDmg(), lunge: 3, from: -1.5, to: 1.2, kb: 6, stop: 70, shake: 5, blade: S.ATK.combo[0].blade, heavy: true, ...o };
-  player.atk = { def: d, t: 0, hit: new Set(), lunged: false, prev: {} }; player.atkBox = null; player.buffer = 0;
+  const d = { id: 'tech', oy:0, dur: 420, a0: 120, a1: 260, dmg: finisherDmg(), lunge: 3, from: -1.5, to: 1.2, kb: 6, stop: 70, shake: 5, blade: S.ATK.combo[0].blade, heavy: true, ...o };
+  player.atk = { def: d, t: 0, hit: new Set(), lunged: false, prev: {} }; player.atkBox = null; player.buffer = 0; player.queued=0;
   player.iframes = Math.max(player.iframes, 250);                       // a technique starts with a moment of safety
 }
 function wave(dir, dist, dmgv, col, h = 18) {       // ground shockwave travelling one way
@@ -174,7 +178,7 @@ const TECH = {
   daggers() { dash(190, finisherDmg() * 1.4, '#cc88ff'); move({ dur: 260, a0: 40, a1: 140, from: -1.8, to: 1.3, both: true, dmg: finisherDmg() * .8, lunge: 0 }); },
   spear() { dash(170, finisherDmg() * 1.5, '#e8e0c8'); move({ dur: 360, a0: 60, a1: 200, from: .05, to: 0, thrust: 30, dmg: finisherDmg() * 1.3, lunge: 0 }); },
   gauntlets() { move({ dur: 420, a0: 120, a1: 220, from: 1.3, to: -1.7, thrust: 8, dmg: finisherDmg() * 1.8, launch: true }); for (const e of foesNear(85)) { hurt(e, finisherDmg() * 1.5, '#ffd27a'); if (!e.isBoss && !e.type.armor) e.vy = -8; } player.vy = Math.min(player.vy, -5); },
-  whip() { move({ dur: 560, a0: 120, a1: 440, from: -1.57, to: 4.71, blade: 90, dmg: finisherDmg() * 1.1, stun: 1300, lunge: 0 }); },
+  whip() { move({ dur: 1420, a0: 110, a1: 1310, from: -Math.PI/2, to: -Math.PI/2+Math.PI*6, whipStyle:'spin', blade: 105, dmg: finisherDmg() * .85, rehit: 400, stun: 1300, kb: 1, stop: 22, shake: 4, lunge: 0 }); },
   bow() { fireShots(player, shotDef({ ...kindOf('arrow'), pierce: 99, spd: 18, r: 6 }, 3)); },
   crossbow() { fireShots(player, shotDef({ ...kindOf('bolt'), n: 3, spread: .14 }, 1)); },
   glock() { fireShots(player, shotDef(kindOf('bullet'), 1.2, { crit: true })); game.later(90, () => fireShots(player, shotDef(kindOf('bullet'), 1.2, { crit: true }))); },
@@ -234,4 +238,5 @@ export function shotMarks(d) {
   return out;
 }
 export const fireRateBonus = () => (type() === 'machinegun' && (fx.overdrive || fx.storm > 0) ? .5 : 0);
-export function resetMasteryFx() { fx.hold = 0; fx.storm = 0; fx.overdrive = false; }
+export function cancelCharge(){fx.hold=0;fx.staffCommandHold=false;fx.overdrive=false;}
+export function resetMasteryFx() { cancelCharge(); fx.storm = 0; fx.overdrive = false; }

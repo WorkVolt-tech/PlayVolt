@@ -6,7 +6,7 @@ import { meleeDamage } from './combat/attrs.js';
 import { drawPts } from './combat/blade.js';
 import { drawClash, updateClash } from './combat/clash.js';
 import { installCreatureSkills } from './combat/creatureSkills.js';
-import { masteryFx } from './combat/mastery.js';
+import { cancelCharge, masteryFx } from './combat/mastery.js';
 import { ammo, wshots } from './combat/ranged.js';
 import { SOULS } from './combat/souls.js';
 import { codeMap, loadBinds } from './controls.js';
@@ -114,6 +114,7 @@ function applyLoadout(l) {
   updateHP();
 }
 function setArmoryOpen(v) {
+  cancelCharge();
   S.armoryOpen = !!v;
   for (const k in held) held[k] = false;
   clearTaps();
