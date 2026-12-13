@@ -25,7 +25,7 @@ export default function DuelArena({onExit}){
  const statusLabel=status=>['freeze','root','poison','hex','stagger','burn'].filter(k=>Date.parse(status?.[k]||'')>Date.parse(match?.serverNow||'')).map(k=>({freeze:'❄ Frozen',root:'🌿 Rooted',poison:'☠ Poisoned',hex:'◈ Hexed',stagger:'Staggered',burn:'Burning'})[k]).join(' · ');
  const controlsList=[['left','◀'],['right','▶'],['jump','Jump'],['attack','Attack'],['guard','Guard'],['dash',match?.dashCooldown>0?'Dash '+(match.dashCooldown/1000).toFixed(1)+'s':'Dash']].concat(match?.mag!=null?[['reload','Reload']]:[]);
  return <div className="sh-mp-overlay"><section className="sh-auth-card sh-mp-panel sh-duel-panel" role="dialog" aria-modal="true" aria-label="Friendly duel arena">
-  <header className="sh-mp-header"><div><p className="sh-mp-kicker">SOUL HARVEST · PVP</p><h2>Friendly Duel</h2></div><strong className="sh-duel-clock">{match?match.finished?'Finished':match.countdown>0?'Get ready · '+Math.ceil(match.countdown/1000):timeLabel:'Connecting'}</strong></header>
+  <header className="sh-mp-header"><div><p className="sh-mp-kicker">SOUL HARVEST · PVP</p><h2>Friendly Duel</h2></div><strong className="sh-duel-clock">{match?match.finished?'Finished':match.countdown>0?'Get ready · '+Math.ceil(match.countdown):timeLabel:'Connecting'}</strong></header>
   <nav className="sh-mp-tabs" aria-label="Duel navigation">{[['game','Game'],['info','Info'],['room','Room']].map(([id,label])=><button key={id} aria-pressed={tab===id} disabled={leaving} onClick={()=>navigate(id)}>{label}</button>)}</nav>
   {tab==='game'?match?<div className="sh-duel-game">
    <div className="sh-duel-hud">
