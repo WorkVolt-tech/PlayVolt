@@ -20,31 +20,10 @@ import { game } from '../game.js';
 // weapons (each payload is reshaped), and to the knight's cast animation. Without a class souls keep their neutral form.
 
 
-export const FORMS = {
-  heavy: { name: 'Heavy', col: '#ff5a3a', dark: '#5a1a10', scale: ['str', 'vit'] },
-  swift: { name: 'Swift', col: '#b090ff', dark: '#2a1a4a', scale: ['dex', 'luk'] },
-  spectral: { name: 'Spectral', col: '#6ae8ff', dark: '#0a3a4a', scale: ['int', 'luk'] },
-};
-const BY_CLASS = { gravewarden: 'heavy', duskrunner: 'swift', soulweaver: 'spectral', bloodsovereign: 'heavy', voidlord: 'spectral', soulreaver: 'reaver' };   // Soulreaver: all three, in turn
-let reaverForm = 0; const REAVER = ['heavy', 'swift', 'spectral'];
-let prog = null;
-export function bindForms(p) { prog = p; }
-export const formOf = () => { const f = (prog && BY_CLASS[prog.cls]) || null; return f === 'reaver' ? REAVER[reaverForm % 3] : f; };
-export const formInfo = cls => { const f = BY_CLASS[cls]; return f === 'reaver' ? { id: 'reaver', name: 'Reaver', col: '#e8d0ff' } : f ? { id: f, ...FORMS[f] } : null; };
-const pts = k => Math.max(0, totalAttr(k) - BASE_ATTR);
-
-// soul power for soul skills: the class's own attributes replace INT (3 per primary point, 1.5 per secondary)
-export function formSpellPow(level, spell, spellPct) {
-  const f = formOf(); if (!f) return null;
-  const [p, q] = FORMS[f].scale;
-  return Math.round((level * 5 + spell + pts(p) * 3 + pts(q) * 1.5) * (1 + spellPct / 100));
-}
-
-// ── cast context: set while a soul skill is being cast (and inside timers it schedules) ──
-export const cast = { form: null, missiles: 0 };
-export function beginCast(isSoul) { if (isSoul && prog && BY_CLASS[prog.cls] === 'reaver') reaverForm++; cast.form = isSoul ? formOf() : null; cast.missiles = 0; cast.n = 0; return cast.form; }
-export function endCast() { const f = cast.form, m = cast.missiles; cast.form = null; return { form: f, missiles: m }; }
-
+import {FORMS,createFormRules,formInfo} from './formRules.js';
+export {FORMS,formInfo} from './formRules.js';
+let prog=null;
+export function bindForms(p){prog=p;}
 // ── projectiles of soul skills ──
 // returns the missiles to actually launch (heavy: fewer & bigger, swift: twins, spectral: one ghostly)
 export function formMissiles(o) {
@@ -112,26 +91,11 @@ export function shards(x, y, d, n, skip) {
   }
 }
 
-// skills that are not projectiles get the class's after-effect when cast
-export function afterCast(form, power, redo) {
-  if (!form) return;
-  if (form === 'heavy') { quake(player.x, player.y, power * .45, 130); floatTxt(player.x, player.y - 70, 'GRAVE QUAKE', FORMS.heavy.col); }
-  else if (form === 'swift') { swift.crits = 2; swift.haste = 1500; floatTxt(player.x, player.y - 70, 'AFTERIMAGE', FORMS.swift.col); for (let i = 0; i < 4; i++) player.ghosts.push({ x: player.x - player.dir * i * 10, y: player.y, dir: player.dir, life: 12 }); }
-  else if (form === 'spectral' && redo) game.later(700, () => { /* the echo: the same skill again at 35% */ echo.on = true; redo(); echo.on = false; floatTxt(player.x, player.y - 70, 'ECHO', FORMS.spectral.col); });
-}
-export const swift = { crits: 0, haste: 0 };
-export const echo = { on: false };
-export const formCrit = () => { if (swift.crits > 0) { swift.crits--; return true; } return false; };
-export const formHaste = () => (swift.haste > 0 ? .2 : 0);
-export function updateForms(dt) { if (swift.haste > 0) swift.haste -= dt; }
-
-// ── soul-infused weapons: reshape the payload by class ──
-export function formPayload(run,x,y,e,D,f=formOf(),bonus=true) {
-  if (!f) return run(x, y, e, D);
-  if (f === 'heavy') { run(x, y, e, D * 1.25); if(bonus)quake(x,y,D*.3,55); return; }
-  if (f === 'swift') { run(x, y, e, D * .65); if(bonus)shards(x,y,D*.4,2,e); return; }
-  run(x,y,e,D*.7);if(bonus)game.later(450,()=>echoRing(x,y,D*.5,60));
-}
+// Keep original effect bodies and rendering; form state is independent per fighter.
+export const {formOf,formSpellPow,cast,beginCast,endCast,afterCast,swift,echo,formCrit,formHaste,updateForms,formPayload}=createFormRules({
+ classId:()=>prog?.cls,totalAttr:k=>totalAttr(k),fighter:()=>player,quake,shards,echoRing,
+ later:(...args)=>game.later(...args),text:(...args)=>floatTxt(...args),ghost:g=>player.ghosts.push(g)
+});
 
 // ── how the knight casts, by class ──
 export function formPose(form, k, ease) {
