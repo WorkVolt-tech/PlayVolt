@@ -1,5 +1,6 @@
 import React,{useEffect,useRef} from 'react';
 import {db} from './cloudCharacter.js';
+import {SOUL} from './game/combat/souls.js';
 import {drawHero} from './game/hero.js';
 import {resolveLoadout,loadLoadout,restAngle,REST} from './game/gear.js';
 import {characterLook,loadSave} from './game/world/save.js';
@@ -40,17 +41,19 @@ export default function DuelFighters({match}){
  const height=Math.max(0,Number(other?m.otherY:m.y)||0),vy=Number(other?m.otherVy:m.vy)||0;
  a.y=a.y==null?height:a.y+(height-a.y)*Math.min(1,dt/45);const floor=227-a.y;
  const dashing=!!(other?m.otherDash:m.dash),dashDir=other?m.otherDashDir:m.dashDir;
- const p={dashing,dir:dashing?dashDir:opp>=target?1:-1,onGround:height<1&&vy===0,vx:moving?2:0,vy:-vy/60,runPhase:a.phase,animT:now/16,squash:0,lean:0,flip:0,crouchAmt:0,guarding:guard,atk:dashing?null:ap?.atk||null,swordAngle:()=>dashing?2.75:ap?.angle??(guard?-.25:restAngle(type,moving,a.phase)),mainExt:()=>ap&&!ap.atk.def.off?ap.ext:0,offAngle:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.angle+(ap.atk.def.both?.35:0):null,offExt:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.ext:0};
+ const ward=!!(other?m.otherWard:m.ward),cast=m.cast&&m.cast.host===(other?!m.host:m.host)?m.cast:null,castAge=cast?Math.max(0,Date.now()-Date.parse(cast.at)):999;
+ const p={wraith:ward,castT:castAge<420?420-castAge:0,castId:cast?.skill,castCol:SOUL[cast?.skill]?.col,dashing,dir:dashing?dashDir:opp>=target?1:-1,onGround:height<1&&vy===0,vx:moving?2:0,vy:-vy/60,runPhase:a.phase,animT:now/16,squash:0,lean:0,flip:0,crouchAmt:0,guarding:guard,atk:dashing?null:ap?.atk||null,swordAngle:()=>dashing?2.75:ap?.angle??(guard?-.25:restAngle(type,moving,a.phase)),mainExt:()=>ap&&!ap.atk.def.off?ap.ext:0,offAngle:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.angle+(ap.atk.def.both?.35:0):null,offExt:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.ext:0};
  if(dashing){for(let n=3;n>=1;n--){ctx.save();try{ctx.globalAlpha=.12*(4-n);ctx.translate(a.x-p.dir*n*13,floor);ctx.scale(1.7,1.7);drawHero(ctx,0,-19,p,kit,{shadow:false});}finally{ctx.restore();}}}
  ctx.save();try{ctx.translate(a.x,floor);ctx.scale(1.7,1.7);drawHero(ctx,0,-19,p,kit);if(guard){ctx.strokeStyle='#ffe49f';ctx.beginPath();ctx.ellipse(p.dir*13,-25,17,25,0,0,Math.PI*2);ctx.stroke();}}finally{ctx.restore();}
 
  ctx.fillStyle=other?'#ff9da8':'#a6d8ff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(other?'Opponent':'You',a.x,floor-89);if(ap&&max>1){ctx.fillStyle=step===max?'#ffd16a':'#e4d8ff';ctx.fillText(step===max?'FINISHER':step+' / '+max,a.x,floor-103);}
  });
  for(const shot of m.projectiles||[]){
- const x=Number(shot.x),y=189-Number(shot.y),dir=Number(shot.dir),magic=['staff','wand'].includes(shot.kind),arrow=['bow','crossbow'].includes(shot.kind),rocket=shot.kind==='bazooka';
- ctx.save();ctx.strokeStyle=magic?'#c49aff':arrow?'#dfc9a3':'#ffe6a0';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=rocket?5:magic?3:2;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=magic||rocket?12:3;
+ const x=Number(shot.x),y=189-Number(shot.y),dir=Number(shot.dir),magic=['staff','wand'].includes(shot.kind)||String(shot.kind).startsWith('soul_'),arrow=['bow','crossbow'].includes(shot.kind),rocket=shot.kind==='bazooka';
+ ctx.save();ctx.strokeStyle=magic?(SOUL[String(shot.kind).slice(5)]?.col||'#c49aff'):arrow?'#dfc9a3':'#ffe6a0';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=rocket?5:magic?3:2;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=magic||rocket?12:3;
  ctx.beginPath();ctx.moveTo(x-dir*(rocket?17:arrow?19:10),y);ctx.lineTo(x,y);ctx.stroke();ctx.beginPath();ctx.arc(x,y,magic?5:rocket?4:2,0,Math.PI*2);ctx.fill();ctx.restore();
  }
+ if(m.cast){const e=m.cast,age=Math.max(0,Date.now()-Date.parse(e.at));if(age<650){const color=SOUL[e.skill]?.col||'#c49aff',x=Number(e.x),y=189-Number(e.y),tx=Number(e.tx),ty=189-Number(e.ty);ctx.save();ctx.globalAlpha=1-age/650;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=3;ctx.shadowColor=color;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(x,y,12+age*.065,0,Math.PI*2);ctx.stroke();if(e.hit&&['strike','blink','drain'].includes(e.effect)){ctx.beginPath();ctx.moveTo(x,y);for(let j=1;j<8;j++)ctx.lineTo(x+(tx-x)*j/8,y+(ty-y)*j/8+Math.sin(j*7+age*.03)*8);ctx.lineTo(tx,ty);ctx.stroke();ctx.beginPath();ctx.arc(tx,ty,8+age*.04,0,Math.PI*2);ctx.stroke();}ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(SOUL[e.skill]?.name||e.skill,x,y-32);ctx.restore();}}
  if(m.impact){const p=m.impact,age=Math.max(0,Date.now()-Date.parse(p.at));if(age<350){ctx.save();ctx.strokeStyle='#ffca86';ctx.globalAlpha=1-age/350;ctx.lineWidth=2;for(let n=0;n<8;n++){const a=n*Math.PI/4,r=5+age*.05;ctx.beginPath();ctx.moveTo(Number(p.x)+Math.cos(a)*r,189-Number(p.y)+Math.sin(a)*r);ctx.lineTo(Number(p.x)+Math.cos(a)*(r+8),189-Number(p.y)+Math.sin(a)*(r+8));ctx.stroke();}ctx.restore();}}
  if(m.countdown>0||m.finished){ctx.fillStyle='#ffe4a0';ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.fillText(m.finished?(m.result==='win'?'Victory':m.result==='loss'?'Defeat':'Draw'):String(m.countdown),300,45);}
  frame=requestAnimationFrame(draw);
