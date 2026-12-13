@@ -157,11 +157,13 @@ function tickClass(dt){
 function tickSpirits(dt){
   const sp = fx.spirits;
   if (sp) {
-    sp.t += dt; if (sp.t >= sp.life) { fx.spirits = null; return; }
-    if ((sp.volley -= dt) <= 0) { sp.volley = 1500; if (canSpiritStrike()) spiritStrike(sp.d * 1.1,(e,d)=>skillHit(e,d,'spirits','#bfe0ff')); }   // the spirits strike with your weapon's art
+    sp.t += dt; if (sp.t+1e-7 >= sp.life) { fx.spirits = null; return; }
+    if ((sp.volley -= dt) <= 1e-7) { sp.volley += 1500; if (canSpiritStrike()) spiritStrike(sp.d * 1.1,(e,d)=>skillHit(e,d,'spirits','#bfe0ff')); }   // the spirits strike with your weapon's art
+    const live=targets().filter(e=>!e.dead&&!e.hidden);
+    for(const e of sp.last.keys())if(!live.includes(e))sp.last.delete(e);
     for (let i = 0; i < sp.n; i++) {
       const a = sp.t * .004 + i * Math.PI * 2 / sp.n, x = fighter().x + Math.cos(a) * 52, y = fighter().y - 6 + Math.sin(a) * 30;
-      for (const e of targets().filter(e=>!e.dead&&!e.hidden)) { if (Math.abs(e.wx - x) < e.w / 2 + 8 && Math.abs(e.y - y) < e.h / 2 + 8 && (sp.last.get(e) || 0) <= sp.t) { sp.last.set(e, sp.t + 500); skillHit(e, sp.d * .6, 'spirits', '#bfe0ff'); } }
+      for (const e of live) { if (Math.abs(e.wx - x) < e.w / 2 + 8 && Math.abs(e.y - y) < e.h / 2 + 8 && (sp.last.get(e) || 0) <= sp.t) { sp.last.set(e, sp.t + 500); skillHit(e, sp.d * .6, 'spirits', '#bfe0ff'); } }
     }
   }
 }

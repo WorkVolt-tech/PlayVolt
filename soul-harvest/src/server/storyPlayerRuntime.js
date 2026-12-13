@@ -1,3 +1,4 @@
+import {createSoulweaverActives} from '../game/combat/soulweaverActiveRules.js';
 import {createDuskrunnerActives} from '../game/combat/duskrunnerActiveRules.js';
 import {createGravewardenActives} from '../game/combat/gravewardenActiveRules.js';
 import {createStoryWeaponArts} from './storyWeaponArts.js';
@@ -54,7 +55,7 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
  const masteryActions=route&&!moves.ranged?createStoryMeleeMastery({fighter:f,moves,targets:liveTargets,terrain,hitEnemy,wave,bolt:(...args)=>ranged.spearBolt(...args)}):null;
  const skillTimers=[];
  const forms=createFormRules({classId:()=>progress.cls,totalAttr:attributes.totalAttr,fighter:()=>f,quake:(x,y,d,R)=>resolveFormQuake(liveTargets(),x,y,d,R,formHit,knock),later:(ms,fn)=>skillTimers.push({t:ms,fn})});
- const cr=createClassRules({catalogue,progress:()=>progress,fighter:()=>f,stats,totalAttr:attributes.totalAttr,targets:liveTargets,random,hitEnemy,setStatus,bloodMult:()=>offensive.bloodMult(),armorPen:()=>offensive.armorPen(),critChance:()=>offensive.critChance(),critMult:()=>offensive.critMult()});
+ const cr=createClassRules({catalogue,progress:()=>progress,fighter:()=>f,stats,totalAttr:attributes.totalAttr,targets:liveTargets,random,hitEnemy,setStatus,bloodMult:()=>offensive.bloodMult(),armorPen:()=>offensive.armorPen(),critChance:()=>offensive.critChance(),critMult:()=>offensive.critMult(),canSpiritStrike:()=>classArts?.hasTarget('strike')??false,spiritStrike:(D,hit)=>classArts?.art({mode:'strike',D,col:'#bfe0ff',label:false,still:true},hit)});
  const mr=createMasteryRules({type:()=>moves.type,lvl:()=>L,fighter:()=>f,magazine:()=>ranged?.ammo||{},setStatus,bloodMult:()=>offensive.bloodMult(),wave,technique:t=>moves.ranged?rangedMastery?.technique(t):masteryActions?.technique(t),ultimate:t=>moves.ranged?rangedMastery?.ultimate(t):masteryActions?.ultimate(t)});
  const skillCD=[0,0];
  const formHit=(e,d)=>{if(e.dead)return;hitEnemy(e,Math.max(1,Math.round(d)));e.hitFlash=Math.max(e.hitFlash||0,90);};
@@ -75,9 +76,10 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
  const classArts=route?createStoryWeaponArts({fighter:f,kit,moves,terrain,targets:liveTargets,ammoHit:(s,e,d)=>ranged?.ammoHit(s,e,d),classSoul:(e,d)=>weaponSouls?.classSoul(e,d),random}):null;
  const gravewardenActives=classArts?createGravewardenActives({player:f,fx:cr.fx,treeRank:id=>progress.tree?.[id]||0,skillDmg:cr.skillDmg,skillHit:cr.skillHit,art:classArts.art,hasTarget:classArts.hasTarget,later:classArts.schedule,heal:n=>{if(n>0&&!f.dead)f.hp=Math.min(f.maxHp,f.hp+n);},bloodMult:offensive.bloodMult,setStatus}):null;
  const duskrunnerActives=classArts?createDuskrunnerActives({player:f,fx:cr.fx,treeRank:id=>progress.tree?.[id]||0,skillDmg:cr.skillDmg,skillHit:cr.skillHit,attrScale:cr.attrScale,stats,art:classArts.art,hasTarget:classArts.hasTarget,later:classArts.schedule,addFx:classArts.addFx,targets:liveTargets,weaponType:()=>moves.type,platforms:()=>terrain.platforms,width:()=>terrain.width,setStatus,isCurrent:e=>liveTargets().includes(e)&&!e.dead&&!e.hidden}):null;
- const classActives=classArts?{...gravewardenActives,...duskrunnerActives}:null;
+ const soulweaverActives=classArts?createSoulweaverActives({player:f,fx:cr.fx,treeRank:id=>progress.tree?.[id]||0,skillDmg:cr.skillDmg,skillHit:cr.skillHit,art:classArts.art,hasTarget:classArts.hasTarget,later:classArts.schedule,addFx:classArts.addFx,targets:liveTargets,setStatus}):null;
+ const classActives=classArts?{...gravewardenActives,...duskrunnerActives,...soulweaverActives}:null;
  const skillSlots=skillEffects?createStorySkillSlots({fighter:f,kit,progress,forms,classRules:cr,effects:skillEffects,classActives,spellPower:()=>spellPower,cooldowns:skillCD}):null;
- const cancelSkills=()=>{legendary?.cancel();baseSkills?.cancel();classArts?.cancel();skillTimers.length=0;};
+ const cancelSkills=()=>{legendary?.cancel();baseSkills?.cancel();classArts?.cancel();cr.fx.spirits=null;skillTimers.length=0;};
  let attunement='fire';
  if(route&&(moves.ranged||moves.type==='spear')){
   ranged=createStoryRanged({fighter:f,kit,moves,targets:liveTargets,terrain,random,execution:{
@@ -139,7 +141,7 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
  }
  function tickEffects(dt=STORY_STEP){if(!f.connected||f.dead){weaponSouls?.cancel();ranged?.cancel();summons?.cancel();cancelSkills();masteryTimers.length=0;return;}gr.tickGearEffects(dt);cr.tickClass(dt);gr.tickRecovery(dt);forms.updateForms(dt);
   for(let i=skillTimers.length-1;i>=0;i--)if((skillTimers[i].t-=dt)<=0){const t=skillTimers.splice(i,1)[0];t.fn();}
-  legendary?.tick(dt);baseSkills?.tick(dt);classArts?.tick(dt);
+  legendary?.tick(dt);baseSkills?.tick(dt);classArts?.tick(dt);cr.tickSpirits(dt);
   for(let i=rings.length-1;i>=0;i--){const r=rings[i];if((r.t-=dt)<=0){rings.splice(i,1);resolveFormEcho(liveTargets(),r.x,r.y,r.d,r.r,formHit);}}
   for(let i=waves.length-1;i>=0;i--)if(!advanceMasteryWave(waves[i],dt,liveTargets(),(e,d)=>{if(e.dead)return;e.lastWeapon=moves.type;formHit(e,d);}))waves.splice(i,1);ranged?.tick(dt);summons?.tick(dt);weaponSouls?.advanceEffects(dt);for(let i=0;i<skillCD.length;i++)skillCD[i]=Math.max(0,skillCD[i]-dt);}
  return {fighter:f,moves,input,submit,resolveMelee:()=>melee?.resolve()??false,clearInput,setConnected,tick,tickEffects,resolveDamage,gearEffects:gr.effects,classEffects:cr.fx,masteryEffects:mr.fx,masteryQueue:()=>masteryActions?.snapshot()??null,weaponSoulPending:()=>weaponSouls?.pending()??null,offensiveAttributes:offensive,ammo:ranged?.ammo??null,projectiles:ranged?.shots??null,momentum:mr.momentum,rangedMasteryPending:()=>masteryTimers.length,skillCooldowns:skillCD,skillSupported:i=>skillSlots?.supported(i)??false,legendaryPending:()=>legendary?.pending()??[],baseSkillPending:()=>baseSkills?.pending()??null,classArtPending:()=>classArts?.pending()??null,skillEchoPending:()=>skillTimers.length,soldiers:summons?.army.soldiers??null,selectSummon:id=>summons?.select(id)??false,commandSummons:cmd=>summons?.command(cmd)??false,setSummonForm:id=>summons?.setForm(id)??false,setWandAttunement:id=>{if(moves.type!=='wand'||!f.connected||f.dead||typeof id!=='string'||!Object.hasOwn(WAND_ELEMENTS,id))return false;attunement=id;return true;}};

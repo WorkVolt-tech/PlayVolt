@@ -1,3 +1,4 @@
+import {createSoulweaverActives} from './soulweaverActiveRules.js';
 import {createDuskrunnerActives} from './duskrunnerActiveRules.js';
 import {createGravewardenActives} from './gravewardenActiveRules.js';
 import {createClassCatalogue} from './classCatalogue.js';
@@ -115,7 +116,6 @@ export function skillEntry(id) {
 
 // mana / HP cost of a cast, and Inferno Heart's free 4th cast. Returns { ok, mult } (mult = damage multiplier)
 // ── the nine actives ──────────────────────────────
-const foes = () => game.enemies.filter(e => !e.dead && !e.hidden);
 function ring(x, y, col, R, ms = 380, flat = .35) {
   addFx({ t: 0, update(dt) { this.t += dt; return this.t < ms; },
     draw() { const k = this.t / ms, sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 5 * (1 - k) + 1;
@@ -123,9 +123,9 @@ function ring(x, y, col, R, ms = 380, flat = .35) {
 }
 // Every damaging class skill is performed with the weapon you hold (weaponarts.js): the skill decides what happens
 // to the foes it reaches, the weapon decides how it reaches them.
-const run = (id, col) => (e, dmg) => skillHit(e, dmg, id, col);
 function gravewardenActives(){return createGravewardenActives({player,fx,treeRank,skillDmg,skillHit,art,hasTarget,later:(ms,fn)=>game.later(ms,fn),heal,bloodMult,impact:n=>{shake.t=Math.max(shake.t,n);},hitStop:n=>{S.hitStop=Math.max(S.hitStop,n);},flash,addPart,floatTxt});}
 function duskrunnerActives(){return createDuskrunnerActives({player,fx,treeRank,skillDmg,skillHit,attrScale,stats:ks,art,hasTarget,later:(ms,fn)=>game.later(ms,fn),targets:()=>game.enemies,weaponType,platforms:()=>platforms,width:()=>WORLD_W,ghost:g=>player.ghosts.push(g),ring,addFx,glow,worldToScreen,flash,addPart,floatTxt});}
+function soulweaverActives(){return createSoulweaverActives({player,fx,treeRank,skillDmg,skillHit,art,hasTarget,later:(ms,fn)=>game.later(ms,fn),targets:()=>game.enemies,addFx,ctx,worldToScreen,ring,flash,burst,addPart,floatTxt});}
 const CAST = {
   slam(r,k){return gravewardenActives().slam(r,k);},
   bastion(r,k){return gravewardenActives().bastion(r,k);},
@@ -133,35 +133,10 @@ const CAST = {
   deadeye(r,k){return duskrunnerActives().deadeye(r,k);},
   fan(r,k){return duskrunnerActives().fan(r,k);},
   shade(r,k){return duskrunnerActives().shade(r,k);},
-  comet(r, k) {
-    if (!hasTarget('strike')) return false;
-    const d = skillDmg('comet', r) * k, splashed = new Set(), f = treeRank('firestorm'); let burned = false;
-    art({ mode: 'strike', D: d, col: '#ffaa44', onHit(e) {
-      burst(e.wx, e.y, ['#ff6600', '#ffcc33', '#661100'], 10, 5);
-      for (const o of foes()) if (o !== e && !splashed.has(o) && Math.hypot(o.wx - e.wx, o.y - e.y) < 60) { splashed.add(o); skillHit(o, d * .4, 'comet', '#ff8a3a'); }   // the fire spills onto foes beside it
-      if (!e.dead) e.burn = { t: 2000, d: Math.max(1, Math.round(d * .06)), k: 0 };
-      if (f && !burned) { burned = true; firestorm(e.wx, e.y, d, f); } } }, run('comet', '#ffaa44'));
-  },
-  prison(r, k) {
-    if (!hasTarget('area', 170)) return false;
-    const d = skillDmg('prison', r) * k, ms = (1.5 + .25 * r) * 1000, hit = new Set(), p = treeRank('permafrost');
-    flash('#002233', .25); ring(player.x, player.y, '#bfeaff', 170, 420, .6);
-    art({ mode: 'area', R: 170, D: d, col: '#bfeaff', onHit(e) { if (!e.dead && !e.isBoss) e.frozen = Math.max(e.frozen || 0, ms); hit.add(e); } }, run('prison', '#bfeaff'));
-    if (p) game.later(ms + 300, () => { for (const e of hit) if (!e.dead) { skillHit(e, d * [.4, .6, .8][p - 1], 'prison', '#e8f8ff'); addPart(e.wx, e.y, '#e8f8ff', 10, 4); } });
-  },
-  spirits(r, k) {
-    const d = skillDmg('spirits', r) * k, n = 3 + (r >= 3) + (r >= 5), life = 8000 + 2000 * treeRank('restless');
-    fx.spirits = { n, d, t: 0, life, last: new Map(), volley: 1500 };
-    floatTxt(player.x, player.y - 60, 'WAILING SPIRITS', '#bfe0ff');
-  },
+  comet(r,k){return soulweaverActives().comet(r,k);},
+  prison(r,k){return soulweaverActives().prison(r,k);},
+  spirits(r,k){return soulweaverActives().spirits(r,k);},
 };
-function firestorm(tx, ty, d, f) {
-  addFx({ t: 0, tick: 0, update(dt2) { this.t += dt2; if ((this.tick += dt2) >= 500) { this.tick = 0; for (const e of foes()) if (Math.abs(e.wx - tx) < 90 && Math.abs(e.y - ty) < 50) skillHit(e, d * .15, 'comet', '#ff8a3a'); }
-      if (Math.random() < .5) addPart(tx + (Math.random() - .5) * 170, ty + 14, Math.random() < .5 ? '#ff6600' : '#ffcc33', 1, 1.5); return this.t < (f + 1) * 1000; },
-    draw() { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .35; ctx.fillStyle = '#ff5a1a'; ctx.beginPath(); ctx.ellipse(worldToScreen(tx), ty + 16, 90, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
-}
-// Deadeye's marking blow: DEX/LUK and the weapon's quality
-
 // ── per-frame upkeep (timers, bleeding, spirits) and drawing ──
 export function updateClass(dt){
  classRules.tickClass(dt);
