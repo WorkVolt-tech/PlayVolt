@@ -107,6 +107,28 @@ function advanceEffect(m,e){
  }
  return false;
 }
+// Resolve each player's outgoing casts against the same post-movement state.
+// Within one player's casts, preserve chronological ordering, guard consumption,
+// actual HP removed and status interactions. Across players, apply results together.
+function resolveCombatFrame(m){
+ if(!m.effects.length)return;
+ const before=m.fighters;
+ const branches=[0,1].map(owner=>{
+  const fighters=before.map(f=>attachPosition(JSON.parse(JSON.stringify(f))));
+  const branch={...m,fighters,events:[]};
+  const effects=m.effects.filter(e=>e.owner===owner).filter(e=>advanceEffect(branch,e));
+  return {fighters,effects,events:branch.events};
+ });
+ for(let id=0;id<2;id++){
+  const incoming=branches[1-id].fighters[id],outgoing=branches[id].fighters[id];
+  const healing=Math.max(0,outgoing.hp-before[id].hp);
+  // Lethal incoming damage wins over healing; a dead fighter cannot resurrect.
+  if(!incoming.dead)incoming.hp=Math.min(incoming.maxHp,incoming.hp+healing);
+  Object.assign(before[id],incoming);
+ }
+ m.effects=branches.flatMap(b=>b.effects);
+ m.events.push(...branches.flatMap(b=>b.events));
+}
 export function tickMatch(m){
  if(m.result)return;
  m.tick++;m.events=[];
@@ -131,7 +153,7 @@ export function tickMatch(m){
  }
  // Collect casts for both seats before resolving effects. No client clock/damage.
  for(const f of m.fighters){if(f.edges.cast)startCast(m,f,m.fighters[1-f.id]);f.edges=idle();}
- m.effects=m.effects.filter(e=>advanceEffect(m,e));
+ resolveCombatFrame(m);
  // Use existing shared DOT clock, one advancement per fighter. Preview DOT uses
  // one damage per existing 500ms tick; competitive DOT balance is not final.
  for(const f of m.fighters){if(f.dead)continue;f.hit=d=>{takeDamage(f,d,undefined);f.iframes=0;};stepTargetEffects([f],STEP_MS);delete f.hit;}
