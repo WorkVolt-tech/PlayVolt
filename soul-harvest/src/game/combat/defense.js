@@ -1,4 +1,5 @@
 // The defense button (the old Dash key): one defensive move equipped at a time, swapped in the Armory.
+import * as rules from './defenseRules.js';
 import { S } from '../core/state.js';
 import { addPart, floatTxt } from '../core/util.js';
 import { game } from '../game.js';
@@ -26,33 +27,13 @@ export const DEFENSES = {
 export const DEFENSE_IDS = Object.keys(DEFENSES);
 export const defenseNow = () => (S.defense && DEFENSES[S.defense] ? S.defense : 'dash');
 
-// blink: the farthest point up to `dist` ahead that doesn't end inside a wall
-export function blinkTarget(p, dist) {
-  let x = p.x;
-  for (let s = 6; s <= dist; s += 6) {
-    const nx = p.x + p.dir * s, l = nx - p.w / 2, r = nx + p.w / 2, t = p.y - p.h / 2 + 2, b = p.y + p.h / 2 - 2;
-    if (platforms.some(q => q.kind === 'solid' && !q.off && l < q.wx + q.w && r > q.wx && t < q.y + q.h && b > q.y)) break;
-    x = nx;
-  }
-  return x;
-}
-
-// guard: a hit from the front while guarding. Returns the damage still taken (0 on a parry), or -1 if not blocked.
-export function guardBlock(p, d, fromX) {
-  if (!p.guarding || fromX === undefined) return -1;
-  const side = fromX === p.x ? p.dir : Math.sign(fromX - p.x);
-  if (side !== p.dir) return -1;                                       // hit from behind: the guard doesn't help
-  if (p.clock - p.guardStart < 170) {                                  // parry
+// Existing story adapter supplies current terrain and enemy-specific parry effects.
+export function blinkTarget(p,dist){return rules.blinkTarget(p,platforms,dist);}
+export function guardBlock(p,d,fromX){
+  return rules.guardBlock(p,d,fromX,(p,fromX)=>{
     let best = null, bd = 140;
     for (const e of game.enemies) { if (e.dead) continue; const dd = Math.abs(e.wx - fromX) + Math.abs(e.y - p.y) * .5; if (dd < bd) { bd = dd; best = e; } }
     if (best && !best.isBoss) { best.stun = Math.max(best.stun || 0, 900); best.atk = null; best.state = 'chase'; best.cool = Math.max(best.cool || 0, 900); best.vx = p.dir * 4; }
     else if (best) { best.stun = Math.max(best.stun || 0, 350); }
-    p.mp = Math.min(p.maxMp, p.mp + 6);
-    floatTxt(p.x, p.y - 44, 'PARRY', '#ffe8a0'); addPart(p.x + p.dir * 16, p.y - 4, '#ffe8a0', 14, 4);
-    p.iframes = 250; p.guardStart = -1e9;
-    return 0;
-  }
-  floatTxt(p.x, p.y - 40, 'BLOCK', '#c8d8e8'); addPart(p.x + p.dir * 16, p.y - 4, '#c8d8e8', 6, 3);
-  p.vx = -p.dir * 2.5;
-  return Math.max(1, Math.round(d * .2));
+  },addPart,floatTxt);
 }
