@@ -1,3 +1,4 @@
+import {THORN_TIMING,createThornCast,stepThornCast} from './thornRules.js';
 import {BLOOD_TIMING,createBloodCast,stepBloodCast} from './bloodRules.js';
 import {createAshCast,stepAshCast,refreshAshBurn} from './ashRules.js';
 import {enemyContact,wallContact} from '../loot/soulCombatChecks.js';
@@ -6,7 +7,7 @@ import {SUN_TIMING,createSunCast,stepSunCast} from './sunRules.js';
 import {RIME_TIMING,createRimeCast,stepRimeCast} from './rimeRules.js';
 import {STORM_TIMING,createStormCast,stepStormCast} from './stormRules.js';
 import {ROT_TIMING,createRotCast,stepRotCast} from './rotRules.js';
-import {surfaceAt,pushOutSolids,platforms} from '../world/level.js';
+import {surfaceAt,groundAt,pushOutSolids,platforms} from '../world/level.js';
 import {GRAVE_TIMING,graveTargets,createGraveCast,stepGraveCast} from './graveRules.js';
 // Skill effects: what each skill does when cast, how its visuals move, and when its damage lands.
 import { bloodMult } from './attrs.js';
@@ -614,6 +615,46 @@ SKILL_FX.legendary_soul_blood=(g,k)=>{
     ctx.moveTo(x+state.dir*12,y+(i%2?45:-45));
     ctx.quadraticCurveTo(x+state.dir*BLOOD_TIMING.reach,y,x+state.dir*24,y+(i%2?-45:45));ctx.stroke();
     ctx.strokeStyle='#ffd0da';ctx.lineWidth=2;ctx.stroke();
+   }
+   ctx.restore();
+  }
+ });
+};
+
+// Ancient Rootburst follows actual terrain and preserves the story thorn stun/launch hook.
+SKILL_FX.legendary_soul_thorn=(g,k)=>{
+ const total=Math.round((20+g.spellPow)*k*1.45);
+ const state=createThornCast({x:player.x,footY:player.y+player.h/2,dir:player.dir,minX:0,maxX:WORLD_W,total,
+  surface:(x,y)=>{const floor=surfaceAt(x,y);return groundAt(x,floor)?floor:null;}
+ });
+ if(!state.phases.some(p=>p.valid))return false;
+ addFx({
+  update(dt){
+   return stepThornCast(state,dt,g.enemies,{
+    active:()=>!player.dead&&player.hp>0,
+    feet:e=>e.y+e.h/2,
+    hit:(e,d)=>{const before=e.hp;zap(e,d,'#9aff7a');return {damage:Math.max(0,before-e.hp),guarded:false};},
+    root:e=>{e.stun=Math.max(e.stun||0,900);e.vy=Math.min(e.vy||0,-3);},
+    onErupt:p=>burst(p.x,p.y-8,['#3a6a1a','#9eda72','#c4f5a2'],12,3),
+    onContact:e=>burst(e.wx,e.y,['#5aaa3a','#9eda72'],6,3)
+   });
+  },
+  draw(){
+   ctx.save();
+   for(const p of state.phases){
+    if(!p.valid||state.elapsed>=p.end)continue;
+    const x=worldToScreen(p.x),y=p.y;
+    if(state.elapsed<p.start){
+     ctx.globalAlpha=.22;ctx.fillStyle='#9eda72';ctx.fillRect(x-THORN_TIMING.radius,y-4,THORN_TIMING.radius*2,5);
+     continue;
+    }
+    if(!p.spent)continue;
+    const age=state.elapsed-p.pulseAt,kk=Math.min(1,age/25)*Math.max(0,1-age/THORN_TIMING.window);
+    ctx.globalAlpha=Math.min(1,kk*1.6);ctx.fillStyle='#3a6a1a';ctx.strokeStyle='#9eda72';ctx.lineWidth=1.5;
+    for(const o of [-16,-8,0,8,16]){
+     const height=(o===0?60:45-Math.abs(o))*kk;
+     ctx.beginPath();ctx.moveTo(x+o-5,y);ctx.quadraticCurveTo(x+o+8,y-height*.6,x+o*.45,y-height);ctx.lineTo(x+o+5,y);ctx.closePath();ctx.fill();ctx.stroke();
+    }
    }
    ctx.restore();
   }
