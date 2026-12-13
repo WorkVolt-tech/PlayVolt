@@ -40,5 +40,5 @@ jobs:
         if: always()
         with:
           name: soul-harvest-browser-startup
-          path: soul-harvest/browser-startup.png
+          path: soul-harvest/browser-*.png
           if-no-files-found: ignore

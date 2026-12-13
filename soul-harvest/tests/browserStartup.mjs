@@ -2,10 +2,11 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+let page;
 try{
- const page=await browser.newPage({viewport:{width:1280,height:800}});
+ page=await browser.newPage({viewport:{width:1280,height:800},serviceWorkers:'block'});
  const errors=[];
- page.on('pageerror',e=>errors.push(e.stack||e.message));
+ page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error(e.stack||e.message);});
  // Guest smoke test must not depend on external fonts/auth services.
  await page.route('https://**/*',route=>route.abort());
  await page.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
@@ -16,5 +17,16 @@ try{
  await creator.waitFor({timeout:10000});
  console.log('Guest login and character creation rendered');
  assert.deepEqual(errors,[],'character creation runtime errors');
- await page.screenshot({path:'browser-startup.png'});
-}finally{await browser.close();}
+ await page.getByRole('button',{name:'♂ Male',exact:true}).click();
+ await page.getByRole('checkbox',{name:'I understand this choice cannot be changed.'}).check();
+ await page.getByRole('button',{name:'Begin adventure',exact:true}).click();
+ await page.getByRole('heading',{name:'Main menu',exact:true}).waitFor({timeout:10000});
+ assert.deepEqual(errors,[],'main menu runtime errors');
+ await page.screenshot({path:'browser-menu.png'});
+ await page.getByRole('button',{name:/^(Begin|Continue) solo story$/}).click();
+ await page.waitForFunction(()=>!!window.soulHarvest&&!!document.querySelector('#stage canvas'),{},{timeout:15000});
+ await page.waitForTimeout(1000);
+ assert.deepEqual(errors,[],'gameplay runtime errors');
+ await page.screenshot({path:'browser-gameplay.png'});
+ console.log('Main menu and playable canvas rendered without uncaught errors');
+}finally{if(page)await page.screenshot({path:'browser-startup.png'}).catch(()=>{});await browser.close();}

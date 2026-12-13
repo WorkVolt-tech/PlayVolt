@@ -549,3 +549,5 @@ Read `soul-harvest/AGENTS.md` for the consolidated named blockers and complete o
 
 ## Startup hotfix — 160B preview
 - Owner reported black screen, `Cannot access 'ne' before initialization` in minified bundle index-C1t_rdbN.js. Static source audit identified eager `createMeleeMasteryActions({player,...})` in mastery.js within the cyclic player/mastery imports. Made factory lazy like ranged mastery; corrected stale `kindOf('bolt')` reference to existing AMMO_KIND.bolt. No combat balance changes. Added Chromium smoke gate against built bundle, isolated guest login/character creation (external requests blocked), to catch module evaluation failures that successful bundling misses. Exact minified stack not mapped locally because preview host DNS unavailable in tool container; CI browser results required before declaring fixed. Preview only; no DB/production changes.
+
+- Startup smoke gate extended to select a fresh guest character, confirm appearance, reach Main menu, enter solo gameplay, require Phaser/keep canvas initialization, check uncaught errors after gameplay starts and capture menu/gameplay screenshots. Browser validation pending; no live account writes.
