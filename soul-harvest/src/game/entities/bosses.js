@@ -1,3 +1,4 @@
+import {createEndBossAttacks,applyEndBossForce} from '../combat/endBossAttacks.js';
 import {createFinalRegionAttacks} from '../combat/finalRegionAttacks.js';
 import {createLateBossAttacks} from '../combat/lateBossAttacks.js';
 import {createMidBossAttacks} from '../combat/midBossAttacks.js';
@@ -623,27 +624,20 @@ const frostwraith = {
 //   Wing gust: a blast of wind pushes you back while feathers fly at two heights (jump the low row or duck the high).
 //   Phase 2: pillars come in a sweeping sequence; the gust throws three rows of feathers.
 // ═════════════════════════════════════════════════
+const endBosses=createEndBossAttacks({
+ target:()=>player,random:()=>Math.random(),surfaceAt:(...args)=>surfaceAt(...args),
+ addPart:(...args)=>addPart(...args),shockwave:(...args)=>shockwave(...args),
+ groundHazard:(e,...args)=>groundHazard(...args),
+ force:(e,kind)=>applyEndBossForce(e,player,kind),
+ schedule:(ms,e,event)=>game.timers.push({t:ms,fn:()=>endBosses.execute(e,event)}),
+ shoot:(e,angle,speed,o)=>{
+  const opts={...o};if(o.visual)opts.draw=({feather:featherShot,soul:soulShot})[o.visual];
+  shoot(e,angle,speed,opts);
+ }
+},earlyBosses.groups.gravekeeper);
 const seraph = {
   ...BOSS_STATS.seraph,
-  attacks: {
-    pillars: { windup: 600, active: 200, recover: 650, dmg: 0, pose: 'raise',
-      onStart: e => { if (e.phase2) { const dir = Math.sign(player.x - e.wx) || 1; for (let i = 0; i < 7; i++) groundHazard(e.wx + dir * (i - 1) * 110, 'pillar', 900, { warn: 650 + i * 170, active: 320, dmg: 20, w: 40 }); }
-        else for (let i = -1; i <= 1; i++) groundHazard(player.x + i * 150, 'pillar', 900, { warn: 850, active: 380, dmg: 20, w: 44 }); } },
-    dive: { heavy: true, windup: 700, active: 1600, recover: 1100, dmg: 24, untilLand: true, pose: 'dive',
-      windupMove: e => { e.vy = -3; e.vx *= .8; },
-      onStart: e => { const tx = player.x, ty = floorAt(player.x) - e.h / 2, d = Math.hypot(tx - e.wx, ty - e.y) || 1; e.dv = { vx: (tx - e.wx) / d * 13, vy: (ty - e.y) / d * 13, ty }; e.dir = Math.sign(tx - e.wx) || e.dir; },
-      move: e => { e.vx = e.dv.vx; e.vy = e.dv.vy; if (e.y >= e.dv.ty - 2 || e.stateT > 1400) { e.y = e.dv.ty; e.vx = 0; e.vy = 0; shockwave(e, 120, 14, '#ffe6a0'); e.state = 'recover'; e.stateT = 0; } },
-      box: e => ({ x: e.wx + e.dir * 10, y: e.y + 10, w: 40, h: 60 }) },
-    gust: { windup: 650, active: 700, recover: 600, dmg: 0, pose: 'gust',
-      onStart: e => { const rows = e.phase2 ? [-30, 0, 26] : [-28, 18], skip = Math.floor(Math.random() * rows.length);
-        rows.forEach((oy, i) => { if (i === skip && rows.length > 2) return; for (let k = 0; k < 3; k++) game.timers.push({ t: k * 120, fn: () => { if (e.dead) return; shoot(e, 0, 0, { wx: e.wx + e.dir * 20, y: player.y + oy, vx: e.dir * 6.5, vy: 0, r: 6, dmg: 13, col: '#ffe6a0', draw: featherShot, life: 160 }); } }); }); },
-      move: e => { e.vx = 0; e.vy = 0; if (Math.abs(player.x - e.wx) < 420 && !player.dashing) player.vx += e.dir * .35; if (e.animT % 2 === 0) addPart(e.wx + e.dir * 40, e.y + (Math.random() - .5) * 60, '#fff4d0', 1, 3); } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = seraph.attacks;
-    if (e.state === 'chase') { e.orbit += .011; hoverTo(e, player.x + Math.cos(e.orbit) * 180, Math.min(player.y - 120, floorAt(player.x) - 150), .24, 2.6); }
-    if (e.cool <= 0) e.begin(pick(e, [[A.pillars, 3], [A.dive, dist < 380 ? 3 : 1], [A.gust, 2]]));
-  },
+  ...endBosses.groups.seraph,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, t = e.animT, flap = pose === 'dive' && st === 'active' ? -.8 : pose === 'gust' && st === 'active' ? .9 : Math.sin(t * .12) * .25;
     glow(0, -48, '#ffe6a0', 16, .6); ctx.strokeStyle = '#ffe6a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, -50, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();   // halo
@@ -675,27 +669,7 @@ const seraph = {
 // ═════════════════════════════════════════════════
 const devourer = {
   ...BOSS_STATS.devourer,
-  attacks: {
-    devour: { heavy: true, windup: 700, active: 1700, recover: 900, dmg: 34, pose: 'mouth',
-      windupMove: e => { e.vx *= .85; hoverTo(e, e.wx, player.y - 14 * e.size, .5, 3.5); },     // sinks until its maw is level with you
-      move: e => { e.vx = 0; e.vy = (player.y - 14 * e.size - e.y) * .1; const dx = e.wx - player.x;
-        if (Math.abs(dx) < 520 && !player.dashing) player.vx += Math.sign(dx) * .55;
-        if (e.animT % 2 === 0) addPart(player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 40, '#b05aff', 1, 3); },
-      box: e => ({ x: e.wx + e.dir * 38 * e.size, y: e.y + 14 * e.size, w: 70 * e.size, h: 54 * e.size }) },
-    tentacles: { windup: 600, active: 200, recover: 700, dmg: 0, pose: 'eye',
-      onStart: e => { const xs = e.phase2 ? [-240, -160, -80, 0, 80, 160, 240] : [-150, 0, 150, 300 * (Math.random() < .5 ? -1 : 1)];
-        xs.forEach((dx, i) => groundHazard(player.x + dx, 'tentacle', 150, { warn: 700 + (e.phase2 ? Math.abs(dx) * 1.6 : i * 90), active: 420, dmg: 22, w: 32 })); } },
-    barrage: { windup: 650, active: 900, recover: 700, dmg: 0, pose: 'eye', track: true,
-      onStart: e => { const waves = e.phase2 ? 4 : 3;
-        for (let w = 0; w < waves; w++) game.timers.push({ t: w * 260, fn: () => { if (e.dead) return; for (let i = 0; i < 4; i++) { const a = Math.atan2(player.y - e.y, player.x - e.wx) + (i - 1.5) * .45; shoot(e, a, 3.4, { dmg: 13, r: 6, col: '#b05aff', homing: .025, draw: soulShot, life: 260 }); } } }); },
-      move: e => { e.vx *= .9; e.vy *= .9; } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = devourer.attacks;
-    hoverTo(e, player.x + (e.wx > player.x ? 150 : -150), floorAt(player.x) - 140 + Math.sin(e.animT * .03) * 16, .12, 1.6);
-    if (e.cool <= 0) e.begin(dist < 260 ? pick(e, [[A.devour, 3], [A.tentacles, 2], [A.barrage, 1]]) : pick(e, [[A.barrage, 3], [A.tentacles, 3], [A.devour, 1]]));
-    if (e.phase2 && e.cool > 300) e.cool = 300;                          // phase 2: no rest between attacks
-  },
+  ...endBosses.groups.devourer,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, t = e.animT;
     const open = pose === 'mouth' ? (st === 'windup' ? e.prog : st === 'active' ? 1 : 1 - e.prog) : .15 + Math.sin(t * .05) * .05;
@@ -722,12 +696,8 @@ const devourer = {
 };
 
 // The Archivist seals rows of names; the Sovereign attacks in alternating lanes.
-const archiveSeal={name:'seal of silence',windup:850,active:160,recover:1000,dmg:0,onStart:e=>{const x=player.x;for(let i=-2;i<=2;i++)groundHazard(x+i*95,'bones',110,{warn:650+Math.abs(i)*180,active:400,dmg:26,w:42});}};
-const archivePages={name:'falling pages',windup:650,active:160,recover:850,dmg:0,onStart:e=>{const a=Math.atan2(player.y-e.y,player.x-e.wx);for(let i=-3;i<=3;i++)shoot(e,a+i*.19,4.7,{dmg:19,col:'#e8d29f',r:6});}};
-const archivist={...gravekeeper,...BOSS_STATS.archivist,attacks:{...gravekeeper.attacks,archiveSeal,archivePages},ai(e,dt){if(e.cool<=0&&Math.abs(player.x-e.wx)<500){e.echoTurn=(e.echoTurn||0)+1;if(e.phase2||e.echoTurn%2===0){e.begin(e.echoTurn%2===0?archiveSeal:archivePages);return;}}gravekeeper.ai(e,dt);},draw(c,e){gravekeeper.draw(c,e);c.strokeStyle='#d7bb80';c.lineWidth=2;c.beginPath();c.ellipse(0,-e.type.h*.32,22,10,0,0,Math.PI*2);c.stroke();for(let i=0;i<4;i++){c.save();const a=e.animT*.035+i*Math.PI/2;c.translate(Math.cos(a)*30,Math.sin(a)*18-18);c.rotate(a);c.fillStyle='#dfcaa1';c.fillRect(-5,-7,10,14);c.restore();}}};
-const throneLanes={name:'empty throne decree',windup:1000,active:180,recover:1100,dmg:0,onStart:e=>{const x=player.x;for(let i=-3;i<=3;i++)if(i!==1)groundHazard(x+i*85,'tentacle',150,{warn:850,active:450,dmg:32,w:48});}};
-const crownBurst={name:'shattered crown',windup:800,active:120,recover:900,dmg:0,onStart:e=>{for(let i=0;i<12;i++)shoot(e,i*Math.PI/6,4.8,{dmg:22,col:'#ffd17a',r:7});}};
-const sovereign={...devourer,...BOSS_STATS.sovereign,attacks:{...devourer.attacks,throneLanes,crownBurst},ai(e,dt){if(e.cool<=0){e.echoTurn=(e.echoTurn||0)+1;if(e.phase2||e.echoTurn%2===0){e.begin(e.echoTurn%2===0?throneLanes:crownBurst);return;}}devourer.ai(e,dt);},draw(c,e){devourer.draw(c,e);c.fillStyle='#d2ad68';c.beginPath();c.moveTo(-35,-40);c.lineTo(-43,-65);c.lineTo(-16,-51);c.lineTo(0,-72);c.lineTo(16,-51);c.lineTo(43,-65);c.lineTo(35,-40);c.closePath();c.fill();c.fillStyle='#463344';c.fillRect(-31,-45,62,5);}};
+const archivist={...gravekeeper,...BOSS_STATS.archivist,...endBosses.groups.archivist,draw(c,e){gravekeeper.draw(c,e);c.strokeStyle='#d7bb80';c.lineWidth=2;c.beginPath();c.ellipse(0,-e.type.h*.32,22,10,0,0,Math.PI*2);c.stroke();for(let i=0;i<4;i++){c.save();const a=e.animT*.035+i*Math.PI/2;c.translate(Math.cos(a)*30,Math.sin(a)*18-18);c.rotate(a);c.fillStyle='#dfcaa1';c.fillRect(-5,-7,10,14);c.restore();}}};
+const sovereign={...devourer,...BOSS_STATS.sovereign,...endBosses.groups.sovereign,draw(c,e){devourer.draw(c,e);c.fillStyle='#d2ad68';c.beginPath();c.moveTo(-35,-40);c.lineTo(-43,-65);c.lineTo(-16,-51);c.lineTo(0,-72);c.lineTo(16,-51);c.lineTo(43,-65);c.lineTo(35,-40);c.closePath();c.fill();c.fillStyle='#463344';c.fillRect(-31,-45,62,5);}};
 export const BOSSES = { archivist, sovereign, roadwarden, hollowstag, gravekeeper, toadking, artificer, rimetroll, mirrorknight, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
 for(const [id,type] of Object.entries(BOSSES))type.hurtId=id;
 turret.hurtId='turret';
