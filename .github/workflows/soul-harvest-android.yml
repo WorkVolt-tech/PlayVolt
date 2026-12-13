@@ -24,8 +24,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Install required Android SDK packages
+        run: |
+          sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

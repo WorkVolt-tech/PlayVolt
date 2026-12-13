@@ -1,0 +1,30 @@
+name: Soul Harvest runtime checks
+on:
+  push:
+    branches: ['soul-harvest/crimson-keep-phaser']
+    paths: ['soul-harvest/**', '.github/workflows/soul-harvest-runtime.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: soul-harvest-runtime-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: soul-harvest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Real ESM map integration
+        run: npm run test:map
+      - name: Shared story and class regression
+        if: always()
+        run: npm run test:story
+      - name: Verify browser build
+        if: always()
+        run: npm ci && npm run build

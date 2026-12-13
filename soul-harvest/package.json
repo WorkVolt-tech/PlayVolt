@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:map": "node --test tests/sharedStoryMapRuntime.test.js",
+    "test:story": "node --test tests/sharedStory*.test.js tests/sharedGravewardenActives.test.js tests/sharedDuskrunnerActives.test.js tests/sharedSoulweaverActives.test.js tests/sharedSoulreaverActives.test.js tests/sharedBloodsovereignActives.test.js tests/sharedVoidlordActives.test.js"
   },
   "dependencies": {
     "phaser": "3.90.0",
