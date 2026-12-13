@@ -1,5 +1,5 @@
 import {sharedDamageMultiplier} from '../sharedCombat.js';
-import { chainAt, selectAttack, advanceAttackTime, releaseDueShots } from '../combat/attackRules.js';
+import { tickCombo, tickAttackBuffer, bufferAttack, beginAttack, finishAttack, continueAttack, stepPlunge, endPlunge, advanceAttackTime, releaseDueShots } from '../combat/attackRules.js';
 // The knight: movement, jumping, dashing, crouching, melee timeline, damage, levelling; and the melee move sets.
 import { damageTaken, poise } from '../combat/attrs.js';
 import { bbox, sweep } from '../combat/blade.js';
@@ -111,7 +111,7 @@ export const player = {
     if (this.dashCD > 0) this.dashCD -= dt;
     if (this.iframes > 0) this.iframes -= dt;
     if (this.dodgeT > 0) this.dodgeT -= dt;
-    if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) { this.combo = 0; this.comboStep = 0; } }
+    tickCombo(this,dt);
     if (this.potionCD > 0) this.potionCD -= dt;
     if (this.castT > 0) this.castT -= dt;
     if (this.wraith && this.animT % 4 === 0) this.ghosts.push({ x: this.x, y: this.y, dir: this.dir, life: 10 });
@@ -119,7 +119,7 @@ export const player = {
     if (this.mp < this.maxMp) { this.mp = Math.min(this.maxMp, this.mp + dt * .006); updateMP(); }   // 6 MP / second
     if (this.coyote > 0) this.coyote -= dt;
     if (this.jumpBuf > 0) this.jumpBuf -= dt;
-    if (this.buffer > 0) { this.buffer -= dt; if (this.buffer <= 0) this.queued = 0; }
+    tickAttackBuffer(this,dt);
     this.clock += dt;
     if (this.flip > 0) this.flip = Math.max(0, this.flip - dt / 380);
     if (this.shock) { this.shock.life -= dt; if (this.shock.life <= 0) this.shock = null; }
@@ -138,7 +138,7 @@ export const player = {
     const left = ok && held.left, right = ok && held.right, down = ok && held.down, jumpHeld = ok && held.jump;
     if (taps.jump) this.jumpBuf = 130;
     // a press during a swing is held until the next hit can chain, so slow weapons don't drop the combo
-    if (taps.attack) { const a = this.atk; if (a && this.buffer > 0) this.queued = 1; this.buffer = a && !this.plunging ? Math.max(240, chainAt(a.def) - a.t + 160) : 240; }
+    if(taps.attack)bufferAttack(this);
     const dashTap = taps.dash, downTap = taps.down, upTap = taps.up;
     clearTaps();
 
@@ -221,8 +221,7 @@ export const player = {
       if (this.animT % 2 === 0) this.ghosts.push({ x: this.x, y: this.y, dir: this.dir, life: 12 });
       if (this.dashT <= 0) { this.dashing = false; this.sliding = false; this.vx = this.dashDir * 3.6; }
     } else if (this.plunging) {
-      this.vx *= .8; this.vy = 14;
-      this.atkBox = { wx: this.x, y: this.y + 14, w: 30, h: 36, dmg: Math.round(24 * S.kit.stats.dmgMult + S.kit.stats.dmg), kb: 5, stop: 40, shake: 4, plunge: true, hit: this.atk.hit };
+      stepPlunge(this,S.kit.stats);
       if (this.animT % 2 === 0) this.ghosts.push({ x: this.x, y: this.y, dir: this.dir, life: 10 });
     } else {
       this.crouching = down && this.onGround && !this.dropPlat;
@@ -300,11 +299,9 @@ export const player = {
           this.atkBox = bb ? { pts, wx: (bb.x0 + bb.x1) / 2, y: (bb.y0 + bb.y1) / 2, w: bb.x1 - bb.x0, h: bb.y1 - bb.y0,
                           dmg: d.dmg, kb: d.kb, stop: d.stop, shake: d.shake, heavy: d.heavy, pogo: d.pogo, pull: d.pull, stun: d.stun, launch: d.launch, exec: d.exec, hit: a.hit } : null;
         } else this.atkBox = null;
-        if (a.t >= d.dur) { this.atk = null; }
-        else if (this.buffer > 0 && a.t >= chainAt(d) && !d.fires) this.startAttack(down);
+        finishAttack(this,a,()=>this.startAttack(down));
       }
-      if (!this.atk && ok && held.attack && autoFire()) this.buffer = 1;          // machine gun: hold to keep firing
-      if (this.buffer > 0 && !this.atk) this.startAttack(down);
+      continueAttack(this,ok,held.attack,autoFire,()=>this.startAttack(down));
     }
 
     // gravity: snappy fall, short hop when jump is released, brief hang while slashing in the air
@@ -389,18 +386,8 @@ export const player = {
   },
 
   startAttack(down) {
-    this.buffer = 0;
-    if (!this.onGround && down && S.ATK.type!=='staff') {
-      this.plunging = true; this.vx *= .3; this.flip = 0;
-      this.atk = { def: S.ATK.plunge, t: 0, hit: new Set(), lunged: true, prev: {} };
-      this.atkBox = null; addPart(this.x, this.y, '#ffcc66', 8, 4);
-      return;
-    }
-    if (S.ATK.ranged && !canFire()) return;                  // gun empty: reloading
-    const def=selectAttack(this,S.ATK,held,down);
-    this.comboT = def.dur + 380;
-    this.atk = { def, t: 0, hit: new Set(), lunged: false, prev: {} };
-    if (this.queued) { this.queued = 0; this.buffer = chainAt(def) + 160; }   // one extra fast press carries to the next hit
+    const result=beginAttack(this,S.ATK,held,down,canFire);
+    if(result==='plunge')addPart(this.x,this.y,'#ffcc66',8,4);
   },
 
   // elemental enemies leave something behind when they hit you
@@ -416,7 +403,7 @@ export const player = {
   },
 
   plungeLand() {
-    this.plunging = false; this.atk = null; this.atkBox = null;
+    endPlunge(this);
     shake.t = Math.max(shake.t, 12); S.hitStop = Math.max(S.hitStop, 70); flash('#221100', .25);
     this.shock = { x: this.x, y: this.y + 18, life: 320 };
     for (let i = 0; i < 2; i++) { addPart(this.x - 20, this.y + 16, '#8a7a6a', 8, 5); addPart(this.x + 20, this.y + 16, '#ffaa44', 6, 5); }
