@@ -75,3 +75,17 @@
 .sh-duel-panel details{font:13px/1.4 system-ui,sans-serif;border:1px solid #594457;border-radius:6px;padding:8px}
 .sh-duel-panel details p{margin-top:6px}
 @media(orientation:landscape) and (max-height:500px){.sh-duel-panel.sh-mp-panel.sh-auth-card{width:min(100%,950px);gap:4px;padding:6px 10px}.sh-duel-game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);grid-template-rows:auto minmax(80px,1fr);gap:5px}.sh-duel-hud{grid-column:1}.sh-duel-surface{grid-column:1;grid-row:2}.sh-duel-action-area,.sh-duel-game>.sh-mp-actions{grid-column:2;grid-row:1/3;align-content:start}.sh-duel-controls button{min-height:38px}.sh-duel-skills button{min-height:38px}.sh-duel-clock{font-size:13px}}
+
+/* Finished duels: result and replay/leave actions precede the final arena. */
+.sh-duel-result{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.sh-duel-result-banner{flex:none;text-align:center;padding:12px;border:1px solid #80607d;border-radius:8px;background:#241a2c}
+.sh-duel-result-banner small{font:600 10px/1.2 system-ui,sans-serif;letter-spacing:.12em;color:#c6b5c6}
+.sh-duel-result-banner h3{font:700 clamp(23px,5vw,38px)/1.15 Cinzel,Georgia,serif;margin:4px 0;color:#e9c79a}
+.sh-duel-result-banner p,.sh-duel-result-note{margin:0;font:13px/1.35 system-ui,sans-serif;color:#e9d9c7}
+.sh-duel-result-banner.win{border-color:#79b77c}.sh-duel-result-banner.win h3{color:#b7e2ad}
+.sh-duel-result-banner.loss{border-color:#b96b74}.sh-duel-result-banner.loss h3{color:#efaaa9}
+.sh-duel-result-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none}
+.sh-duel-result-actions button{width:100%;min-width:0;overflow-wrap:anywhere}
+.sh-duel-result-note{text-align:center}
+@media(max-height:460px){.sh-duel-result{gap:4px}.sh-duel-result-banner{padding:5px}.sh-duel-result-banner h3{font-size:21px;margin:2px 0}.sh-duel-result-banner p,.sh-duel-result-note{font-size:11px}}
+@media(orientation:landscape) and (max-height:500px){.sh-duel-result{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(70px,1fr)}.sh-duel-result-banner,.sh-duel-result-actions,.sh-duel-result-note{grid-column:1;align-self:start}.sh-duel-result .sh-duel-hud{grid-column:2;grid-row:1}.sh-duel-result .sh-duel-surface{grid-column:2;grid-row:2/5}}
