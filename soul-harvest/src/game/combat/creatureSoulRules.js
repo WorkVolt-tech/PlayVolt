@@ -1,3 +1,4 @@
+import {createAvalanche,stepAvalanche,AVALANCHE_TIMING} from './avalancheRules.js';
 import {createGlacierCharge,stepGlacierCharge,finishGlacierCharge} from './glacierChargeRules.js';
 import {createGhoulRake,stepGhoulRake,moveRakeLunge} from './ghoulRakeRules.js';
 import {SPARK_RING_TIMING,createSparkRing,sparkPosition,stepSparkRing} from './sparkRingRules.js';
@@ -7,7 +8,7 @@ import {ROT_BOMB_STORY,rotBombContact,createRotBombCloud,stepRotBombCloud} from 
 import {VOID_SWARM_TIMING,createVoidSwarmRift,stepVoidSwarmRift} from './voidSwarmRules.js';
 // Original creature and Echo active rules. Draw callbacks are never called by the authoritative simulation.
 export const CREATURE_ACTIVE_IDS=Object.freeze(["bramble","wisp","briar","ghoul","rot","plague","hex","miasma","brass","tesla","spark","tinker","gyro","rimespear","frostwing","rimeshroud","glacier","avalanche","aegis","seraph","statue","voidphase","abyssal","voidbat","caller","husk","echo_retainer","echo_memory","echo_scribe"]);
-export const CREATURE_REFINEMENT_PENDING=Object.freeze(["avalanche","abyssal"]);
+export const CREATURE_REFINEMENT_PENDING=Object.freeze(["abyssal"]);
 export const STORY_CREATURE_READY=Object.freeze(CREATURE_ACTIVE_IDS.filter(id=>!CREATURE_REFINEMENT_PENDING.includes(id)));
 export function createCreatureSoulRules({player,game,ground,ctx,shake,addFx,burst,drawBat,missile,nearest,zap,addPart,floatTxt,worldToScreen,glow,updateHP,now=Date.now,random=Math.random,isCurrent=e=>!e.dead,setPoison=(e,s)=>{e.poison=s;},ghost=g=>player.ghosts.push(g),moveRiftTarget=()=>{},platforms=()=>[],worldWidth=()=>Infinity}){
 const D = (g, k, base, m = 1) => Math.round((base + g.spellPow * m) * k);
@@ -241,10 +242,20 @@ const CREATURE_FX = ({
     });},draw(){const sx=worldToScreen(player.x+state.dir*18);ctx.save();ctx.globalAlpha=.7;ctx.fillStyle='#bfeaff';ctx.beginPath();ctx.ellipse(sx,player.y-2,6,20,0,0,Math.PI*2);ctx.fill();ctx.restore();}});
   },
   // ⛰️ leap and crash down with a frozen shockwave
-  avalanche(g, k) {
-    const d = D(g, k, 22, 1.1); player.vy = Math.min(player.vy, -9); player.onGround = false;
-    aura(1500, 16, a => { if (a.t > 150 && player.onGround) { a.t = 1e9; shake.t = Math.max(shake.t, 9); ring(player.x, feet(), '#dff4ff', 150, 420, .3); addPart(player.x, feet(), '#dff4ff', 16, 6);
-      for (const e of foes()) if (Math.abs(e.wx - player.x) < 150 && Math.abs(e.y - player.y) < 70) { zap(e, d, '#dff4ff'); if (!e.isBoss) e.frozen = Math.max(e.frozen || 0, 1000); } } }, () => {});
+  avalanche(g,k){
+    const state=createAvalanche(player,D(g,k,22,1.1));if(!state)return false;
+    addFx({state,update(dt){return stepAvalanche(state,dt,player,foes(),{
+      platforms:platforms(),width:worldWidth(),eligible:isCurrent,hit:(e,d)=>zap(e,d,'#dff4ff'),
+      freeze:(e,t)=>{e.frozen=Math.max(e.frozen||0,t);},
+      clearPath:(w,e)=>wallContact(platforms(),w.x,w.y-10,e.wx,w.y-10)>1,
+      onLand:({x,y})=>{shake.t=Math.max(shake.t,9);addPart(x,y,'#dff4ff',16,6);},
+      onLaunch:({x,y})=>ring(x,y,'#dff4ff',48,220,.3)
+    });},draw(){
+      ctx.save();
+      if(!state.waves.length){const x=state.landed?.x??player.x,y=state.landed?.y??feet();ctx.strokeStyle='#bfeaff';ctx.globalAlpha=.55;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(worldToScreen(x),y,24,7,0,0,Math.PI*2);ctx.stroke();}
+      for(const w of state.waves){if(w.done)continue;const x=worldToScreen(w.x),y=w.y;ctx.globalAlpha=.85;ctx.fillStyle='#bfeaff';ctx.strokeStyle='#e8faff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-w.dir*24,y);ctx.lineTo(x-w.dir*8,y-20);ctx.lineTo(x+w.dir*6,y-31);ctx.lineTo(x+w.dir*20,y);ctx.closePath();ctx.fill();ctx.stroke();}
+      ctx.restore();
+    }});
   },
   // 🔆 heal over time; attackers are smitten
   aegis(g, k) {
