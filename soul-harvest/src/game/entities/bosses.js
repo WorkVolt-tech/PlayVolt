@@ -1,3 +1,4 @@
+import {createMidBossAttacks} from '../combat/midBossAttacks.js';
 import {createEarlyBossAttacks} from '../combat/earlyBossAttacks.js';
 import {createChallengeAttacks,challengeAI} from '../combat/eliteEnemyRules.js';
 import {BOSS_STATS} from '../combat/enemyCatalogue.js';
@@ -273,30 +274,26 @@ const gravekeeper = {
 //   Poison spit: lobs bubbles that burst into rotting puddles.
 //   Phase 2: a second flop straight after the first.
 // ═════════════════════════════════════════════════
+const midBosses=createMidBossAttacks({
+ target:()=>player,random:()=>Math.random(),addPart:(...args)=>addPart(...args),
+ shake:n=>{shake.t=Math.max(shake.t,n);},shockwave:(...args)=>shockwave(...args),
+ reel:(e,vx,vy)=>{player.vx=vx;player.vy=vy;},
+ cameraY:()=>cam.y,surfaceAt:(...args)=>surfaceAt(...args),
+ turretCount:()=>game.enemies.filter(m=>m.type===turret&&!m.dead).length,
+ spawnTurret:(e,x,y,opts)=>{
+  const t=new Enemy(turret,x,y,{minion:true,lvl:opts.level});t.rise=opts.rise;t.alertT=opts.alertT;t.cool=opts.cool;game.enemies.push(t);return t;
+ },
+ hazard:(e,o)=>hazard(o),groundHazard:(e,...args)=>groundHazard(...args),
+ shoot:(e,angle,speed,o,origin=e)=>{
+  const opts={...o};
+  if(o.visual)opts.draw=({glob:globShot,bomb:bombShot,ice:iceShot})[o.visual];
+  if(o.landEffect)opts.onLand=s=>midBosses.land(e,s);
+  shoot(origin,angle,speed,opts);
+ }
+});
 const toadking = {
   ...BOSS_STATS.toadking,
-  attacks: {
-    tongue: { heavy: true, windup: 520, active: 380, recover: 650, dmg: 14, pose: 'tongue',
-      box: e => { const len = 280 * Math.min(1, e.prog * 2.2); return { x: e.wx + e.dir * (30 + len / 2), y: e.y - 2, w: len, h: 16 }; },
-      move: e => { e.vx = 0; if (e.hitDone && !e.reeled) { e.reeled = true; player.vx = -e.dir * 9; player.vy = -3; } },
-      onStart: e => { e.reeled = false; } },
-    flop: { heavy: true, windup: 560, active: 2000, recover: 800, dmg: 22, untilLand: true, pose: 'flop',
-      onStart: e => { const dx = player.x - e.wx; e.vy = -13; e.vx = Math.max(-9, Math.min(9, dx / 24)); },
-      box: e => (e.vy > 0 ? { x: e.wx, y: e.y, w: 70, h: 50 } : null),
-      onLand: e => { if (e.state !== 'active') return; shockwave(e, 160, 16, '#9acc4a'); addPart(e.wx, e.y + e.h / 2, '#5a7a2a', 18, 5); e.state = 'recover'; e.stateT = 0;
-        if (e.phase2 && !e.twice) { e.twice = true; e.again = true; } else e.twice = false; } },
-    spit: { windup: 600, active: 250, recover: 650, dmg: 0, pose: 'tongue',
-      onStart: e => { for (const off of [-80, 0, 80]) { const dx = player.x + off - e.wx, t = 50;
-        shoot(e, 0, 0, { wx: e.wx + e.dir * 30, y: e.y - 8, vx: dx / t, vy: -(.2 * t) / 2 - .5, grav: .2, r: 7, dmg: 11, col: '#9acc4a', draw: globShot, life: 300,
-          onLand: o => groundHazard(o.wx, 'poison', 16, { fromY: o.y - 20, warn: 80, active: 2200, tick: 600, dmg: 6, w: 60 }) }); } } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); const A = toadking.attacks;
-    if (e.again && e.onGround) { e.again = false; e.face(); e.begin(A.flop); return; }
-    e.face();
-    if (e.cool <= 0 && e.onGround) e.begin(dist < 300 && dist > 60 ? pick(e, [[A.tongue, 3], [A.flop, 2], [A.spit, 1]]) : pick(e, [[A.flop, 2], [A.spit, 2]]));
-    else if (dist > 320) e.walk(e.type.speed);
-  },
+  ...midBosses.groups.toadking,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, air = !e.onGround, puff = pose === 'tongue' && st === 'windup' ? e.prog : 0;
     const squash = air ? -.15 : st === 'recover' && pose === 'flop' ? .2 * (1 - e.prog) : Math.sin(e.animT * .08) * .03;
@@ -329,9 +326,7 @@ const toadking = {
 const bombShot = (o, sx) => { glow(sx, o.y, '#ffaa33', 10, .5 + Math.sin(Date.now() * .03) * .3); ctx.fillStyle = '#2a2a2e'; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, 7); ctx.fill(); ctx.fillStyle = '#ffcc66'; ctx.fillRect(sx - 1, o.y - o.r - 4, 2, 4); };
 const turret = {
   ...BOSS_STATS.turret,
-  attacks: { bolt: { windup: 550, active: 60, recover: 400, dmg: 0, track: true,
-    onStart: e => shoot(e, Math.atan2(player.y - 8 - e.y, player.x - e.wx), 4.4, { dmg: 11, r: 4, col: '#ffcc66' }) } },
-  ai(e) { e.face(); e.vx = 0; if (e.cool <= 0 && Math.abs(player.x - e.wx) < 520) e.begin(turret.attacks.bolt); },
+  ...midBosses.groups.turret,
   draw(ctx, e) {
     ctx.strokeStyle = '#6a4a1e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(-9, 13); ctx.moveTo(0, 2); ctx.lineTo(9, 13); ctx.moveTo(0, 2); ctx.lineTo(0, 13); ctx.stroke();
     ctx.fillStyle = '#a8783a'; ctx.beginPath(); ctx.arc(0, -2, 9, 0, 7); ctx.fill();
@@ -340,24 +335,7 @@ const turret = {
 };
 const artificer = {
   ...BOSS_STATS.artificer,
-  attacks: {
-    smash: { swing: true, heavy: true, windup: 650, active: 180, recover: 700, dmg: 20, pose: 'smash',
-      box: e => e.strikeBox(70, 50, -6), onEnd: e => { shake.t = Math.max(shake.t, 6); addPart(e.wx + e.dir * 44, e.y + e.h / 2, '#c8a050', 10, 4); } },
-    turret: { windup: 600, active: 200, recover: 500, dmg: 0, pose: 'kneel',
-      onStart: e => { const t = new Enemy(turret, e.wx + e.dir * 40, e.y + e.h / 2 - 15, { minion: true, lvl: 12 }); t.rise = 0; t.alertT = 30; t.cool = 600; game.enemies.push(t); addPart(t.wx, t.y, '#c8a050', 10, 3); } },
-    arc: { heavy: true, windup: 500, active: 200, recover: 650, dmg: 0, pose: 'kneel',
-      onStart: e => { const y = surfaceAt(player.x, player.y); hazard({ x: player.x, top: y - 14, w: 360, h: 14, floor: y - 7, style: 'beam', warn: 800, active: 350, dmg: 17 }); } },
-    bombs: { windup: 550, active: 300, recover: 600, dmg: 0, pose: 'throw',
-      onStart: e => { for (const off of [-60, 40, 140]) { const dx = player.x + off * e.dir - e.wx, t = 48;
-        shoot(e, 0, 0, { wx: e.wx, y: e.y - 20, vx: dx / t, vy: -(.22 * t) / 2 - .5, grav: .22, r: 6, dmg: 12, col: '#ffaa33', draw: bombShot, life: 300,
-          onLand: o => hazard({ x: o.wx, top: o.y - 60, w: 110, h: 70, style: 'nova', warn: 350, active: 180, dmg: 16 }) }); } } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = artificer.attacks;
-    const turrets = game.enemies.filter(m => m.type === turret && !m.dead).length;
-    if (e.cool <= 0) e.begin(dist < 80 ? A.smash : pick(e, [[A.turret, turrets < (e.phase2 ? 2 : 1) ? 3 : 0], [A.arc, 3], [A.bombs, e.phase2 ? 3 : 0], [A.smash, dist < 150 ? 2 : 0]]));
-    else if (dist > 260) e.walk(e.type.speed); else if (dist < 120 && dist > 70) e.vx = -e.dir * .7;
-  },
+  ...midBosses.groups.artificer,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, kneel = pose === 'kneel' && st !== 'recover' ? 6 : 0;
     ctx.translate(0, kneel);
@@ -389,25 +367,7 @@ const artificer = {
 const iceShot = (o, sx) => { ctx.save(); ctx.translate(sx, o.y); ctx.rotate((o.rot || 0) + o.wx * .02); ctx.fillStyle = '#cfefff'; ctx.beginPath(); ctx.moveTo(-o.r, -o.r * .6); ctx.lineTo(o.r * .3, -o.r); ctx.lineTo(o.r, o.r * .2); ctx.lineTo(-o.r * .2, o.r); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.fillRect(-o.r * .4, -o.r * .4, o.r * .5, o.r * .3); ctx.restore(); };
 const rimetroll = {
   ...BOSS_STATS.rimetroll,
-  attacks: {
-    boulder: { windup: 700, active: 300, recover: 650, dmg: 0, pose: 'heave',
-      onStart: e => { const n = e.phase2 ? 2 : 1;
-        for (let i = 0; i < n; i++) { const dx = player.x + (i ? (Math.random() - .5) * 220 : 0) - e.wx, t = 52;
-          shoot(e, 0, 0, { wx: e.wx, y: e.y - 40, vx: dx / t, vy: -(.24 * t) / 2 - .5, grav: .24, r: 13, dmg: 20, col: '#cfefff', draw: iceShot, life: 300,
-            onLand: o => { addPart(o.wx, o.y, '#cfefff', 14, 4); for (const a of [-2.6, -2.0, -1.1, -.5]) shoot({ wx: o.wx, y: o.y + 4 }, a, 4.2, { dmg: 10, r: 5, grav: .18, col: '#cfefff', draw: iceShot, life: 90 }); } }); } } },
-    pound: { heavy: true, windup: 750, active: 160, recover: 800, dmg: 0, pose: 'pound',
-      onStart: e => { shockwave(e, 170, 17, '#cfefff'); shake.t = Math.max(shake.t, 12); const ceil = Math.max(cam.y, 90), n = e.phase2 ? 6 : 4;
-        for (let i = 0; i < n; i++) { const x = player.x + (i - n / 2 + .5) * 90 + (Math.random() - .5) * 30, fl = floorAt(x); hazard({ x, top: ceil, w: 18, h: fl - ceil, floor: fl, ceil, style: 'icicle', warn: 750 + i * 110, active: 220, dmg: 15 }); } } },
-    leap: { heavy: true, windup: 550, active: 2000, recover: 750, dmg: 22, untilLand: true, pose: 'leap',
-      onStart: e => { const dx = player.x - e.wx; e.vy = -12; e.vx = Math.max(-9, Math.min(9, dx / 22)); },
-      box: e => (e.vy > 0 ? { x: e.wx, y: e.y, w: 56, h: 66 } : null),
-      onLand: e => { if (e.state !== 'active') return; shockwave(e, 120, 14, '#cfefff'); e.state = 'recover'; e.stateT = 0; } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = rimetroll.attacks;
-    if (e.cool <= 0 && e.onGround) e.begin(dist < 110 ? pick(e, [[A.pound, 3], [A.leap, 1]]) : pick(e, [[A.boulder, 3], [A.leap, 2], [A.pound, 1]]));
-    else if (dist > 160) e.walk(e.type.speed);
-  },
+  ...midBosses.groups.rimetroll,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, w = e.state === 'windup' ? e.prog : 0;
     ctx.lineCap = 'round'; ctx.lineWidth = 9; legs(ctx, e, '#b8c8d0', 18, 17);
