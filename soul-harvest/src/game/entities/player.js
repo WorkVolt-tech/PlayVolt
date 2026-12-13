@@ -1,3 +1,5 @@
+import {consumePotion} from '../combat/potionRules.js';
+import {stepPlayerMotion} from '../combat/playerMotionRules.js';
 import {moveAngle,moveExt,blades,traceAttack,refreshWhip} from '../combat/bladeRules.js';
 import {takeDamage,afflict,stepStatus,tickDefenseTimers,tickResources} from '../combat/hitRules.js';
 import {sharedDamageMultiplier} from '../sharedCombat.js';
@@ -52,15 +54,11 @@ export const player = {
   },
 
   drinkPotion(kind) {
-    if (this.dead || this.potionCD > 0) return;
-    if (this.potions[kind] <= 0) { notif(kind === 'hp' ? 'No health potions' : 'No mana potions'); return; }
-    if (kind === 'hp' && this.hp >= this.maxHp) { notif('Already at full HP'); return; }
-    if (kind === 'mp' && this.mp >= this.maxMp) { notif('Mana already full'); return; }
-    this.potions[kind]--; this.potionCD = 400;
-    if(kind==='hp'){this.potionSerial=(this.potionSerial||0)+1;this.lastHealthPotion=this.clock;}
-    if (kind === 'hp') { const a = Math.min(this.maxHp - this.hp, Math.max(1,Math.round(Math.max(40, Math.round(this.maxHp * .4))*(S.curses?.includes('heal')?.4:1)))); this.hp += a; floatTxt(this.x, this.y - 44, '+' + a + ' HP', '#55ff88'); addPart(this.x, this.y, '#ff5566', 14, 3); }
-    else { const a = Math.min(this.maxMp - this.mp, Math.max(1,Math.round(Math.max(30, Math.round(this.maxMp * .5))*(S.curses?.includes('mana')?.4:1)))); this.mp += a; floatTxt(this.x, this.y - 44, '+' + a + ' MP', '#66aaff'); addPart(this.x, this.y, '#5588ff', 14, 3); }
-    updateHP(); updateMP(); updatePotions();
+    const r=consumePotion(this,kind,S.curses);
+    if(!r.ok){if(r.reason)notif(r.reason);return;}
+    if(kind==='hp'){floatTxt(this.x,this.y-44,'+'+r.amount+' HP','#55ff88');addPart(this.x,this.y,'#ff5566',14,3);}
+    else {floatTxt(this.x,this.y-44,'+'+r.amount+' MP','#66aaff');addPart(this.x,this.y,'#5588ff',14,3);}
+    updateHP();updateMP();updatePotions();
   },
 
   gainXP(amount) {
@@ -112,28 +110,7 @@ export const player = {
     const dashTap = taps.dash, downTap = taps.down, upTap = taps.up;
     clearTaps();
 
-    if(stepLedge(this,dt,left,right,upTap,downTap,dashTap,addPart))return;
-
-    const {onPlatform,dropThrough}=preparePlatformDrop(this,platforms,downTap,addPart);
-
-    stepDefense(this,dt,defenseNow(),S.kit.stats.dashCD,dashCDMult(),ok,held.dash,dashTap,left,right,platforms,addPart,flash,g=>this.ghosts.push(g));
-
-    if (this.dashing) {
-      stepDash(this,dt,addPart,g=>this.ghosts.push(g));
-    } else if (this.plunging) {
-      stepPlunge(this,S.kit.stats);
-      if (this.animT % 2 === 0) this.ghosts.push({ x: this.x, y: this.y, dir: this.dir, life: 10 });
-    } else {
-      this.crouching = down && this.onGround && !this.dropPlat;
-      if (this.crouching && this.jumpBuf > 0 && onPlatform) { this.jumpBuf = 0; dropThrough(); }
-      const atk = this.atk;
-      const locked = atk && atk.t < atk.def.a1 && !S.ATK.trait.jumpCancel;   // can't cancel the swing itself (daggers can)
-      if (!atk && !(this.stepT > 0)) { if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1; }   // a sidestep keeps you facing your foe
-
-      stepRun(this,dt,left,right,S.kit,S.ATK,formHaste());
-
-      stepJump(this,locked,left,right,S.abilities,addPart);
-
+    if(!stepPlayerMotion(this,dt,{kit:S.kit,moves:S.ATK,abilities:S.abilities,defense:defenseNow(),cdMult:dashCDMult(),haste:formHaste(),platforms,width:WORLD_W,height:MAP_H,ground:GROUND,ok,left,right,down,jumpHeld,dashHeld:held.dash,dashTap,downTap,upTap,particle:addPart,flashFx:flash,ghost:g=>this.ghosts.push(g),visualRandom:Math.random,onPit:d=>{this.takeDmg(d);updateCam(true);},onPlungeLand:()=>this.plungeLand(),attackFrame:()=>{
       // attack timeline: wind-up → active → recovery (chainable)
       if (this.atk) {
         const a = this.atk, d = a.def;
@@ -157,12 +134,7 @@ export const player = {
         finishAttack(this,a,()=>this.startAttack(down));
       }
       continueAttack(this,ok,held.attack,autoFire,()=>this.startAttack(down));
-    }
-
-    stepGravity(this,dt,jumpHeld,down,S.abilities,addPart,Math.random);
-    const {wasGround,fallV}=integrateMovement(this,platforms,WORLD_W,down);
-    detectWallAndLedge(this,dt,left,right,platforms,S.abilities,addPart);
-    finishLanding(this,platforms,WORLD_W,MAP_H,GROUND,wasGround,fallV,d=>{this.takeDmg(d);updateCam(true);},()=>this.plungeLand(),addPart);
+    }}))return;
 
     // body language
     const targetLean = this.onGround && !this.atk ? Math.abs(this.vx) * .045 : (this.dashing ? .25 : 0);

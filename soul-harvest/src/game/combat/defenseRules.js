@@ -73,3 +73,10 @@ export function stepDash(f,dt,particle=noop,ghost=noop){
       if (f.animT % 2 === 0) ghost({ x: f.x, y: f.y, dir: f.dir, life: 12 });
       if (f.dashT <= 0) { f.dashing = false; f.sliding = false; f.vx = f.dashDir * 3.6; }
 }
+
+export function staggerParriedEnemy(p,fromX,targets){
+    let best = null, bd = 140;
+    for (const e of targets) { if (e.dead) continue; const dd = Math.abs(e.wx - fromX) + Math.abs(e.y - p.y) * .5; if (dd < bd) { bd = dd; best = e; } }
+    if (best && !best.isBoss) { best.stun = Math.max(best.stun || 0, 900); best.atk = null; best.state = 'chase'; best.cool = Math.max(best.cool || 0, 900); best.vx = p.dir * 4; }
+    else if (best) { best.stun = Math.max(best.stun || 0, 350); }
+}

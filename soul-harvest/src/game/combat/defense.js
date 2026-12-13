@@ -31,9 +31,6 @@ export const defenseNow = () => (S.defense && DEFENSES[S.defense] ? S.defense : 
 export function blinkTarget(p,dist){return rules.blinkTarget(p,platforms,dist);}
 export function guardBlock(p,d,fromX){
   return rules.guardBlock(p,d,fromX,(p,fromX)=>{
-    let best = null, bd = 140;
-    for (const e of game.enemies) { if (e.dead) continue; const dd = Math.abs(e.wx - fromX) + Math.abs(e.y - p.y) * .5; if (dd < bd) { bd = dd; best = e; } }
-    if (best && !best.isBoss) { best.stun = Math.max(best.stun || 0, 900); best.atk = null; best.state = 'chase'; best.cool = Math.max(best.cool || 0, 900); best.vx = p.dir * 4; }
-    else if (best) { best.stun = Math.max(best.stun || 0, 350); }
+    rules.staggerParriedEnemy(p,fromX,game.enemies);
   },addPart,floatTxt);
 }
