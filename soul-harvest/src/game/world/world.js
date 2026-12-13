@@ -16,7 +16,7 @@ import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen
 import { BOSSES, hazards, challengeType, distinctMiniBoss } from '../entities/bosses.js';
 import { Enemy, glow } from '../entities/enemy.js';
 import { dailyLairBoss, createLairBoss, LAIR_WAVES } from '../entities/lairBosses.js';
-import { BOSS_TYPE, ET, REGION_FOES } from '../entities/enemyTypes.js';
+import { BOSS_SOULS, BOSS_TYPE, ET, REGION_FOES } from '../entities/enemyTypes.js';
 import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
 import { game } from '../game.js';
 import { item, ITEMS } from '../gear.js';
@@ -434,6 +434,42 @@ function learnAbility(id) {
 function unlockGear(slot, id, floor = 'uncommon') {                // a signature item: rolled at a random rarity (never below floor)
   const lv = world.map ? world.map.lvl : 5;
   addItem(rollItem(slot, id, lv, { floor, luck: lootMult() }));
+}
+// Private rewards are delivered to inventory, not contested ground pickups.
+export function grantSharedLoot(claim){
+ const p=world.prog,flag='shared_loot_'+claim.id;
+ if(p.flags[flag])return true;
+ const m=MAPS[claim.map],meta=claim.loot||{};
+ if(!m||!claim.enemy)return false;
+ const sp=/^s\d+$/.test(claim.enemy)?m.spawns?.[Number(claim.enemy.slice(1))]:null;
+ const boss=!!m.boss&&claim.enemy==='boss_'+m.boss.flag;
+ if(!sp&&!boss)return false;
+ const type=sp?ET[meta.type]||ET[sp.t]:null;
+ // Keep the rolled items in the save so a full bag never rerolls or loses a reward.
+ const pending='shared_pending_'+claim.id;
+ let r=p.flags[pending];
+ if(!r){
+  const lv=m.lvl||5,elite=!!sp?.elite,L=lootMult(),souls=[];
+  if(boss){for(const id of BOSS_SOULS[m.boss.t]||['blood','drain'])if(SOUL[id])souls.push(id,id);}
+  else if(type){
+   if(type.soul&&Math.random()<(elite?1:Math.min(.9,.4*L)))souls.push(type.soul.id);
+   if(type.soul2&&Math.random()<(elite?.6:Math.min(.75,.3*L)))souls.push(type.soul2.id);
+  }
+  let gold=Math.round((3+lv*1.6)*(elite?4:1)*(boss?12:1)*(.7+Math.random()*.6)*L*(1+((S.kit?.stats.gold)||0)/100));
+  if(!boss&&Math.random()<treasureChance())gold*=5;
+  let item=null;if(!boss&&Math.random()<(elite?.45:.035)*L){const set=regionalSetDrop(m.region,lv),slot=set?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];item=rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],lv,set?{rarity:set.rarity}:{floor:elite?'uncommon':'common',luck:L});}
+  r={gold,souls,item,gem:Math.random()<(boss?1:elite?.25:.015)*L?rollGem(lv):null,hp:boss?2:Math.random()<.1*L?1:0,mp:boss?2:Math.random()<.13*L?1:0};
+  p.flags[pending]=r;save();
+ }
+ if(r.item&&p.inv.length>=INV_CAP)return false;
+ // Mark before any helper that saves. All rewards are applied synchronously.
+ p.flags[flag]=true;delete p.flags[pending];
+ addGold(r.gold);
+ for(const id of r.souls)if(SOUL[id])game.collectSoul(SOUL[id]);
+ if(r.gem)p.gems.push(r.gem);
+ for(const kind of ['hp','mp'])for(let i=0;i<r[kind];i++)game.collectPotion(kind);
+ if(r.item)addItem(r.item);
+ save();notif('Personal loot received · +'+r.gold+' gold');return true;
 }
 function addItem(inst) {
   const p = world.prog;

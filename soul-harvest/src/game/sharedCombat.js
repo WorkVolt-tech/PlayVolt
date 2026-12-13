@@ -2,7 +2,7 @@
 import {S,enemyShots} from './core/state.js';
 import {hazards} from './entities/bosses.js';
 import {game} from './game.js';
-import {world,save} from './world/world.js';
+import {world,save,grantSharedLoot} from './world/world.js';
 import {player} from './entities/player.js';
 let context=null,queue=[],serial=0,attacks=[],seen=new Map();
 const states=new Set(['chase','windup','active','recover']);
@@ -11,7 +11,7 @@ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,finite(v,lo)));
 export const sharedPreview=()=>new URLSearchParams(location.search).get('sharedCombat')==='1';
 export function resetShared(){context=null;queue=[];attacks=[];seen.clear();serial++;}
 export function beginShared(party,map){if(context?.party!==party||context?.map!==map){resetShared();context={party,map,ready:false};}return serial;}
-export function sharedBatch(){const events=attacks.slice(0,40);return {events,seeds:[...events.map(event=>({key:'attack_event',event})),...game.enemies.filter(e=>e.partyKey&&!e.dead).slice(0,100-events.length).map(e=>({key:e.partyKey,hp:e.sharedBaseHp||e.maxHp,xp:Math.max(1,Math.round((e.type.xp||8)*(e.xpMul||1))),x:e.wx,y:e.y,pose:{dir:e.dir,state:e.state,stateT:e.stateT,animT:e.animT,hidden:!!e.hidden,ground:!!e.onGround,attack:Object.keys(e.type.attacks||{}).find(k=>e.type.attacks[k]===e.atk?.original)||null,windup:e.atk?.windup,active:e.atk?.active,recover:e.atk?.recover,heavy:!!e.atk?.heavy,swing:!!e.atk?.swing,pose:e.atk?.pose||null}}))],hits:queue.slice(0,100)};}
+export function sharedBatch(){const events=attacks.slice(0,40);return {events,seeds:[...events.map(event=>({key:'attack_event',event})),...game.enemies.filter(e=>e.partyKey&&!e.dead).slice(0,100-events.length).map(e=>({key:e.partyKey,hp:e.sharedBaseHp||e.maxHp,xp:Math.max(1,Math.round((e.type.xp||8)*(e.xpMul||1))),loot:{type:e.type.hurtId||null,boss:e.bossDef?.t||null,elite:!!e.elite},x:e.wx,y:e.y,pose:{dir:e.dir,state:e.state,stateT:e.stateT,animT:e.animT,hidden:!!e.hidden,ground:!!e.onGround,attack:Object.keys(e.type.attacks||{}).find(k=>e.type.attacks[k]===e.atk?.original)||null,windup:e.atk?.windup,active:e.atk?.active,recover:e.atk?.recover,heavy:!!e.atk?.heavy,swing:!!e.atk?.swing,pose:e.atk?.pose||null}}))],hits:queue.slice(0,100)};}
 export function applyShared(data,token,hits,events=[]){
  if(token!==serial||!context||data?.party!==context.party||world.mapId!==context.map)return false;
  const sent=new Set(hits.map(h=>h.id));queue=queue.filter(h=>!sent.has(h.id));
@@ -75,7 +75,7 @@ export function applyXPClaims(claims){
   if(typeof claim.id!=='string'||!(/^[0-9a-f-]{36}$/i).test(claim.id)||!Number.isInteger(claim.xp)||claim.xp<=0||claim.xp>175000)continue;
   const key='shared_xp_'+claim.id;
   if(!world.prog.flags[key]){world.prog.flags[key]=true;player.gainXP(claim.xp);}
-  ids.push(claim.id);
+  if(grantSharedLoot(claim))ids.push(claim.id);
  }
  if(ids.length)save();
  return ids;

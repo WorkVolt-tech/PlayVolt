@@ -20,7 +20,7 @@ export function startPartySync(host,onStatus,flushRewards){
        const {error:ackError}=await db.rpc('soul_harvest_ack_combat_xp',{ids});if(ackError)throw ackError;
      }
     }else resetShared();
-    onStatus(combat?'Shared combat test · XP enabled':'Party connected · movement preview');
+    onStatus(combat?'Shared combat test · personal rewards':'Party connected · movement preview');
    }else{resetShared();onStatus(party?'Party connected · movement preview':'Solo');}
   }catch{if(!active)return;failures++;if(failures>=2)host.setPartyPeers([]);onStatus('Party connection interrupted');}
   finally{busy=false;if(active)timer=setTimeout(tick,party?200:3000);}

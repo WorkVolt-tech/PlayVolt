@@ -21,7 +21,7 @@ export async function openCharacter(user,{importGuest=false}={}){
  if(!data&&state)dirty=true;
  const cache=()=>{try{localStorage.setItem(key,JSON.stringify({character:state,revision,pending:dirty}));}catch{}};
  const flush=async()=>{
-   if(blocked)return false;if(busy)return busy;if(!dirty||!state)return true;
+   if(blocked)return false;if(busy){const ok=await busy;if(!ok)return false;return flush();}if(!dirty||!state)return true;
    const snap=clone(state);dirty=false;status='Saving…';cache();
    busy=(async()=>{try{
      const payload={character:snap,revision:revision+1,updated_at:new Date().toISOString()};
