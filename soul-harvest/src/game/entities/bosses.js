@@ -1,3 +1,4 @@
+import {createEarlyBossAttacks} from '../combat/earlyBossAttacks.js';
 import {createChallengeAttacks,challengeAI} from '../combat/eliteEnemyRules.js';
 import {BOSS_STATS} from '../combat/enemyCatalogue.js';
 import {createHazard,advanceHazard,groundHazardOptions} from '../combat/hazardRules.js';
@@ -147,28 +148,22 @@ const soulShot = (o, sx) => { glow(sx, o.y, '#b05aff', 12, .8); ctx.fillStyle = 
 //   Shoulder charge: lowers his head and rushes you (jump over or dash through).
 //   Phase 2: a whirling axe spin that walks toward you.
 // ═════════════════════════════════════════════════
+const earlyBosses=createEarlyBossAttacks({
+ target:()=>player,random:()=>Math.random(),addPart:(...args)=>addPart(...args),
+ shake:n=>{shake.t=Math.max(shake.t,n);},
+ shockwave:(...args)=>shockwave(...args),minionCount:()=>minions(),
+ type:id=>ET[id],summon:(id,x,y)=>summon(ET[id],x,y),
+ groundHazard:(e,...args)=>groundHazard(...args),
+ shoot:(e,angle,speed,o)=>{
+  const opts={...o};
+  if(o.visual==='clod')opts.draw=clodShot;
+  if(o.landEffect)opts.onLand=s=>earlyBosses.land(e,s);
+  shoot(e,angle,speed,opts);
+ }
+});
 const roadwarden = {
   ...BOSS_STATS.roadwarden,
-  attacks: {
-    chop: { swing: true, heavy: true, windup: 760, active: 180, recover: 720, dmg: 20, pose: 'chop',
-      box: e => e.strikeBox(74, 56, -10), onStart: e => { e.vx = e.dir * 3; },
-      onEnd: e => { shake.t = Math.max(shake.t, 6); addPart(e.wx + e.dir * 50, e.y + e.h / 2, '#8a7a6a', 10, 4); } },
-    lantern: { windup: 600, active: 300, recover: 700, dmg: 0, pose: 'throw',
-      onStart: e => { const dx = player.x - e.wx, t = 46;
-        shoot(e, 0, 0, { wx: e.wx + e.dir * 10, y: e.y - 20, vx: dx / t, vy: -(.22 * t) / 2 - 1, grav: .22, r: 6, dmg: 12, col: '#ffaa33', life: 300,
-          onLand: o => groundHazard(o.wx, 'fire', 18, { fromY: o.y - 20, warn: 60, active: 2600, tick: 500, dmg: 7, w: 70 }) }); } },
-    charge: { heavy: true, windup: 600, active: 650, recover: 850, dmg: 18, pose: 'charge',
-      move: e => { e.vx = e.dir * 7.5; if (e.animT % 3 === 0) addPart(e.wx - e.dir * 12, e.y + e.h / 2, '#6a5a4a', 2, 2); },
-      box: e => ({ x: e.wx + e.dir * 10, y: e.y, w: 36, h: 52 }) },
-    whirl: { heavy: true, windup: 650, active: 1300, recover: 900, dmg: 16, pose: 'whirl',
-      move: e => { e.vx = e.dir * 2.2; if (e.hitDone && (e.whirlT = (e.whirlT || 0) + 16) > 420) { e.hitDone = false; e.whirlT = 0; } if (e.animT % 2 === 0) addPart(e.wx + Math.cos(e.animT * .5) * 40, e.y - 6, '#c8c8d0', 1, 2); },
-      box: e => ({ x: e.wx, y: e.y - 4, w: 96, h: 40 }) },
-  },
-  ai(e) {
-    const { dist, dy } = e.toPlayer(); e.face(); const A = roadwarden.attacks;
-    if (e.cool <= 0) e.begin(dist < 80 ? (e.phase2 && Math.random() < .35 ? A.whirl : A.chop) : dist > 150 && Math.abs(dy) < 30 ? pick(e, [[A.charge, 2], [A.lantern, 2]]) : e.phase2 ? pick(e, [[A.whirl, 1], [A.lantern, 1]]) : A.lantern);
-    else if (dist > 70) e.walk(e.type.speed * (e.phase2 ? 1.3 : 1));
-  },
+  ...earlyBosses.groups.roadwarden,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state;
     if (pose === 'charge' && st === 'active') ctx.rotate(.2);
@@ -204,25 +199,7 @@ const roadwarden = {
 // ═════════════════════════════════════════════════
 const hollowstag = {
   ...BOSS_STATS.hollowstag,
-  attacks: {
-    ram: { heavy: true, windup: 650, active: 900, recover: 850, dmg: 20, pose: 'ram',
-      windupMove: e => { e.vx = 0; if (e.animT % 5 === 0) addPart(e.wx - e.dir * 20, e.y + e.h / 2, '#5a4a2a', 2, 2); },
-      move: e => { e.vx = e.dir * 9; if (e.animT % 2 === 0) addPart(e.wx - e.dir * 30, e.y + e.h / 2, '#6a5a3a', 2, 2);
-        if (e.stuck === e.wx) { e.state = 'recover'; e.stateT = 0; shake.t = Math.max(shake.t, 8); } e.stuck = e.wx; },
-      box: e => ({ x: e.wx + e.dir * 26 * e.size, y: e.y - 6, w: 60 * e.size, h: 54 * e.size }),
-      onEnd: e => { if (e.phase2 && !e.doubled) { e.doubled = true; e.dir = -e.dir; e.cool = 0; e.again = true; } else e.doubled = false; } },
-    stomp: { heavy: true, windup: 750, active: 150, recover: 800, dmg: 0, pose: 'rear',
-      onStart: e => { shockwave(e, 190, 18, '#9aff6a'); addPart(e.wx + e.dir * 20, e.y + e.h / 2, '#5a4a2a', 14, 5); } },
-    toss: { heavy: true, windup: 420, active: 220, recover: 650, dmg: 18, pose: 'toss',
-      box: e => ({ x: e.wx + e.dir * 24, y: e.y - e.h * .9, w: 80, h: 70 }) },
-  },
-  ai(e) {
-    const { dist, dy } = e.toPlayer(); const A = hollowstag.attacks;
-    if (e.again) { e.again = false; e.begin(A.ram); e.dir = Math.sign(player.x - e.wx) || e.dir; return; }   // phase 2: wheels around and charges back
-    e.face();
-    if (e.cool <= 0) e.begin(dy < -40 && dist < 90 ? A.toss : dist < 110 ? pick(e, [[A.stomp, 2], [A.toss, 1]]) : pick(e, [[A.ram, 3], [A.stomp, 1]]));
-    else if (dist > 140) e.walk(e.type.speed); else if (dist < 70) e.vx = -e.dir * .8;
-  },
+  ...earlyBosses.groups.hollowstag,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, run = pose === 'ram' && st === 'active', moving = Math.abs(e.vx) > .3;
     let tilt = 0; if (pose === 'rear' && st === 'windup') tilt = -.55 * ease(e.prog); else if (pose === 'rear' && st === 'active') tilt = .1;
@@ -260,26 +237,7 @@ const hollowstag = {
 const clodShot = (o, sx) => { ctx.fillStyle = '#4a3a24'; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, 7); ctx.fill(); ctx.fillStyle = '#6a5a3a'; ctx.fillRect(sx - 3, o.y - 3, 3, 3); };
 const gravekeeper = {
   ...BOSS_STATS.gravekeeper,
-  attacks: {
-    swing: { swing: true, heavy: true, windup: 620, active: 190, recover: 650, dmg: 18, pose: 'swing',
-      box: e => e.strikeBox(70, 50, -6), onStart: e => { e.vx = e.dir * 2.5; } },
-    clods: { windup: 550, active: 300, recover: 650, dmg: 0, pose: 'scoop',
-      onStart: e => { for (const off of [-70, 0, 70]) { const dx = player.x + off - e.wx, t = 44;
-        shoot(e, 0, 0, { wx: e.wx + e.dir * 12, y: e.y - 10, vx: dx / t, vy: -(.22 * t) / 2 - .5, grav: .22, r: 6, dmg: 11, col: '#6a5a3a', draw: clodShot, life: 240,
-          onLand: o => addPart(o.wx, o.y, '#5a4a2a', 6, 3) }); } } },
-    burrow: { heavy: true, windup: 520, active: 1200, recover: 700, dmg: 0, pose: 'dig',
-      onStart: e => { e.hidden = true; addPart(e.wx, e.y + e.h / 2, '#5a4a2a', 14, 4); },
-      move: (e, p) => { e.vx = 0; if (p < .62) e.wx = lerp(e.wx, player.x, .09); e.mound = p;
-        if (e.animT % 3 === 0) addPart(e.wx + (Math.random() - .5) * 20, e.y + e.h / 2, '#5a4a2a', 1, p < .62 ? 1.5 : 3); },
-      onEnd: e => { e.hidden = false; e.mound = 0; e.face(); shake.t = Math.max(shake.t, 8);
-        addPart(e.wx, e.y + e.h / 2, '#5a4a2a', 22, 6); shockwave(e, 64, 20, '#8a7a5a');
-        if (e.phase2 && minions() < 2) for (const s of [-1, 1]) summon(ET.skeleton, e.wx + s * 70, e.y + e.h / 2 - ET.skeleton.h / 2).rise = 450; } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = gravekeeper.attacks;
-    if (e.cool <= 0) e.begin(dist < 80 ? pick(e, [[A.swing, 3], [A.burrow, 1]]) : pick(e, [[A.clods, 3], [A.burrow, 2]]));
-    else if (dist > 90) e.walk(e.type.speed * (e.phase2 ? 1.3 : 1));
-  },
+  ...earlyBosses.groups.gravekeeper,
   draw(ctx, e) {
     const base = e.h / 2, pose = e.atk && e.atk.pose, st = e.state;
     if (e.hidden) {                                                       // only the travelling mound of earth shows
