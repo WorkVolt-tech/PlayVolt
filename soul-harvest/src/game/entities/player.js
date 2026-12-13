@@ -19,8 +19,8 @@ import { FAR_SHOULDER, HIT_ARM, HIT_FAR_ARM, LIFT, OFF_DAGGER, SHOULDER, drawHer
 import { dashCDMult, gearAttackSpeed, guardHit, onDodge, soulPhase } from '../loot/effects.js';
 import { onFinisher } from '../loot/soulweapon.js';
 import { levelUpBanner, showMsg, updateHP, updateMP, updatePotions, updateSkillCD, updateXP } from '../ui/hud.js';
-import { platforms, pushOutSolids, resolveGroundCollision, solidUnder } from '../world/level.js';
-import {stepRun,stepJump,stepGravity,integrateMovement,finishLanding} from '../combat/movementRules.js';
+import { platforms } from '../world/level.js';
+import {stepRun,stepJump,stepGravity,integrateMovement,finishLanding,preparePlatformDrop} from '../combat/movementRules.js';
 
 // ── PLAYER ────────────────────────────────────────
 export const PLAYER_BASE_HP = 120;
@@ -166,19 +166,7 @@ export const player = {
       if (this.hang || this.climb) return;
     }
 
-    // double-tap down (or down + jump) on a floating platform drops through it
-    // Drops through only the one-way ledge underfoot; keep holding down after the drop to also pass the ones below.
-    const standingOn = () => platforms.find(pl => pl.kind === 'plat' && Math.abs(this.y + this.h / 2 - pl.y) < 1.5 && this.x + this.w / 2 > pl.wx && this.x - this.w / 2 < pl.wx + pl.w);
-    const feet = this.y + this.h / 2, solidFloor = platforms.some(q => q.kind === 'solid' && !q.off && this.x > q.wx + 4 && this.x < q.wx + q.w - 4 && Math.abs(feet - q.y) < 2);
-    const onPlatform = this.onGround && !!standingOn() && !solidFloor;   // only real solid ground blocks the drop (solidUnder also counts the ledge itself)
-    const dropThrough = () => {
-      this.dropPlat = standingOn() || null; this.dropHold = true; this.onGround = false; this.coyote = 0; this.y += 3; this.vy = 2; this.crouching = false;
-      this.atk = null; this.atkBox = null; addPart(this.x, this.y + 18, '#5a4a6a', 5, 2);
-    };
-    if (downTap) {
-      if (onPlatform && this.clock - this.lastDownTap < 320 && !this.dashing) { dropThrough(); this.lastDownTap = -1e9; }
-      else this.lastDownTap = this.clock;
-    }
+    const {onPlatform,dropThrough}=preparePlatformDrop(this,platforms,downTap,addPart);
 
     // the defense button (combat/defense.js): Dash by default; Guard / Slide / Sidestep / Blink once found
     const dmove = defenseNow(), cdOf = base => Math.max(base * .4, (base + S.kit.stats.dashCD) * dashCDMult());
@@ -229,7 +217,6 @@ export const player = {
       if (this.crouching && this.jumpBuf > 0 && onPlatform) { this.jumpBuf = 0; dropThrough(); }
       const atk = this.atk;
       const locked = atk && atk.t < atk.def.a1 && !S.ATK.trait.jumpCancel;   // can't cancel the swing itself (daggers can)
-      const rooted = atk && this.onGround;
       if (!atk && !(this.stepT > 0)) { if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1; }   // a sidestep keeps you facing your foe
 
       stepRun(this,dt,left,right,S.kit,S.ATK,formHaste());
