@@ -33,6 +33,15 @@ export default function DuelFighters({match}){
  if(id!==m.id){id=m.id;for(const a of actors)Object.assign(a,{x:null,y:null,phase:0,attackAt:null,wasAttack:false});}
  const bg=ctx.createLinearGradient(0,0,0,220);bg.addColorStop(0,'#17101e');bg.addColorStop(1,'#372436');ctx.fillStyle=bg;ctx.fillRect(0,0,600,270);
  ctx.fillStyle='#261e2c';ctx.fillRect(0,227,600,43);ctx.strokeStyle='#9b8055';ctx.beginPath();ctx.moveTo(0,227);ctx.lineTo(600,227);ctx.stroke();
+ for(const aura of m.auras||[]){
+ const sid=aura.skill,other=aura.host!==m.host,center=sid==='void'?Number(aura.x):Number(other?m.otherX:m.x),height=sid==='void'?Number(aura.y):Number(other?m.otherY:m.y),y=189-height,r=Number(aura.radius),color=SOUL[sid]?.col||'#bbaaff',elapsed=Math.max(0,Date.parse(m.serverNow)-Date.parse(aura.start))+now-m.receivedAt;
+ ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=9;ctx.lineWidth=2;ctx.globalAlpha=.18;ctx.beginPath();ctx.ellipse(center,y,r,Math.min(45,r*.55),0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.65;ctx.setLineDash([5,7]);ctx.stroke();ctx.setLineDash([]);
+ if(sid==='void'){for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(center,y,10+i*8,elapsed*.008+i,elapsed*.008+i+3.8);ctx.stroke();}}
+ else if(sid==='spark'){for(let i=0;i<4;i++){const a=elapsed*.006+i*Math.PI/2;ctx.beginPath();ctx.arc(center+Math.cos(a)*r,y+Math.sin(a)*30,4,0,Math.PI*2);ctx.fill();}}
+ else if(sid==='bramble'){for(let i=0;i<9;i++){const a=i*Math.PI*2/9;const x=center+Math.cos(a)*r*.7,yy=y+Math.sin(a)*29;ctx.beginPath();ctx.moveTo(x-3,yy+5);ctx.lineTo(x,yy-6);ctx.lineTo(x+3,yy+5);ctx.fill();}}
+ else{for(let i=0;i<12;i++){const a=i*2.4+elapsed*.003;ctx.beginPath();ctx.arc(center+Math.cos(a)*r*.65,y+Math.sin(a)*24,2+(i%3),0,Math.PI*2);ctx.fill();}}
+ ctx.restore();
+ }
  if(kits.current)actors.forEach((a,i)=>{
  const other=!!i,target=other?m.otherX:m.x,opp=other?m.x:m.otherX,hit=!!(other?m.otherAttack:m.attack),guard=!!(other?m.otherGuard:m.guard);
  if(a.x===null)a.x=target;const delta=target-a.x;a.x+=delta*Math.min(1,dt/65);const moving=Math.abs(delta)>1.5;a.phase+=moving?dt*.017:0;
