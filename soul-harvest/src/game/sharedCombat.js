@@ -2,7 +2,7 @@
 import {S,enemyShots} from './core/state.js';
 import {hazards} from './entities/bosses.js';
 import {game} from './game.js';
-import {world,save,grantSharedLoot} from './world/world.js';
+import {world,save,grantSharedLoot,grantSharedProgress} from './world/world.js';
 import {player} from './entities/player.js';
 let context=null,queue=[],serial=0,attacks=[],seen=new Map();
 const states=new Set(['chase','windup','active','recover']);
@@ -75,7 +75,7 @@ export function applyXPClaims(claims){
   if(typeof claim.id!=='string'||!(/^[0-9a-f-]{36}$/i).test(claim.id)||!Number.isInteger(claim.xp)||claim.xp<=0||claim.xp>175000)continue;
   const key='shared_xp_'+claim.id;
   if(!world.prog.flags[key]){world.prog.flags[key]=true;player.gainXP(claim.xp);}
-  if(grantSharedLoot(claim))ids.push(claim.id);
+  if(grantSharedProgress(claim)&&grantSharedLoot(claim))ids.push(claim.id);
  }
  if(ids.length)save();
  return ids;

@@ -435,6 +435,55 @@ function unlockGear(slot, id, floor = 'uncommon') {                // a signatur
   const lv = world.map ? world.map.lvl : 5;
   addItem(rollItem(slot, id, lv, { floor, luck: lootMult() }));
 }
+// Progression is awarded only from the player's own server-issued death receipt.
+export function grantSharedProgress(claim){
+ const p=world.prog,m=MAPS[claim.map],key='shared_progress_'+claim.id;
+ if(!p||!m||practice)return false;
+ if(p.flags[key])return true;
+ const b=m.boss;
+ const match=/^s(\d+)$/.exec(claim.enemy||'');
+ if(match){
+  const i=Number(match[1]),sp=m.spawns?.[i];if(!sp)return false;
+  const rf=REGION_FOES[m.region],type=rf?.[sp.t]&&i%3!==2?rf[sp.t]:sp.t,t=ET[type];
+  p.flags[key]=true;
+  for(const [qid,q] of Object.entries(QUESTS))if(q.kind==='hunt'&&p.quests[qid]==='active'&&(type===q.type||t?.base===q.type||t?.hurtId===q.type)){
+   p.qkills[qid]=Math.min(q.count,(p.qkills[qid]||0)+1);
+   notif(q.name+': '+p.qkills[qid]+'/'+q.count);
+  }
+  const r=m.region;if(TRIALS[r]&&!p.flags['trial_'+r])p.kills[r]=(p.kills[r]||0)+1;
+  trackCache=null;checkTrials();save();return true;
+ }
+ if(!b?.flag||claim.enemy!=='boss_'+b.flag||b.lair||b.cursed||b.legendary)return false;
+ // Resolve from the local map catalogue, never from arbitrary client loot metadata.
+ const first=!p.flags[b.flag],ability=b.drop?.[0]==='ability'?b.drop[1]:null;
+ if(first&&b.drop&&!ability&&!b.secret){
+  const pending='shared_signature_'+(p.journey||0)+'_'+b.flag;
+  if(!p.flags[pending])p.flags[pending]=rollItem(b.drop[0],b.drop[1],m.lvl||5,{floor:'rare',luck:lootMult()});
+ }
+ p.flags[key]=true;p.flags[b.flag]=true;
+ if(ability&&!p.abilities.has(ability)){p.abilities.add(ability);if(ABILITIES[ability])notif('✦ Ability learned: '+ABILITIES[ability].name);}
+ if(b.defense)learnDefense(b.defense);
+ if(first&&b.secret){addGold(1800);notif('Hidden sanctum conquered — claim your Mythic reward in Haven.');}
+ if(first&&b.ending){if(p.journey){addGold(1000*p.journey);p.flags['journey_complete_'+p.journey]=true;}if(world.mapId===claim.map)world.ending={t:0};}
+ const ch=first&&CHAPTERS.find(c=>c.flag===b.flag);
+ if(ch&&!b.ending&&world.mapId===claim.map){const next=chapterNow(p.flags);world.chapterCard={t:0,title:'Chapter '+ch.n+' complete — '+ch.title,lore:ch.lore,next:next?'Next — Chapter '+next.n+': '+next.title:''};}
+ if(world.mapId===claim.map){
+  world.bossDone=2500;
+  for(const e of game.enemies)if(e.bossDef?.flag===b.flag){e.bossRecorded=true;e.dead=true;e.hp=0;e.deathT=50;}
+  document.getElementById('boss-bar').style.display='none';
+ }
+ for(let i=platforms.length-1;i>=0;i--)if(platforms[i].seal&&p.flags[platforms[i].seal])platforms.splice(i,1);
+ trackCache=null;checkTrials();save();claimSharedSignatures();
+ if(first){notif('☩ Party victory: '+b.name);if(b.unseal)notif('✦ '+b.unseal);}
+ return true;
+}
+function claimSharedSignatures(){
+ const p=world.prog;if(!p||practice)return;
+ for(const [k,item] of Object.entries(p.flags)){
+  if(!k.startsWith('shared_signature_')||!item||typeof item!=='object'||p.inv.length>=INV_CAP)continue;
+  delete p.flags[k];if(!addItem(item))p.flags[k]=item;save();
+ }
+}
 // Private rewards are delivered to inventory, not contested ground pickups.
 export function grantSharedLoot(claim){
  const p=world.prog,flag='shared_loot_'+claim.id;
@@ -444,7 +493,8 @@ export function grantSharedLoot(claim){
  const sp=/^s\d+$/.test(claim.enemy)?m.spawns?.[Number(claim.enemy.slice(1))]:null;
  const boss=!!m.boss&&claim.enemy==='boss_'+m.boss.flag;
  if(!sp&&!boss)return false;
- const type=sp?ET[meta.type]||ET[sp.t]:null;
+ const rf=REGION_FOES[m.region],idx=sp?Number(claim.enemy.slice(1)):0;
+ const type=sp?ET[rf?.[sp.t]&&idx%3!==2?rf[sp.t]:sp.t]:null;
  // Keep the rolled items in the save so a full bag never rerolls or loses a reward.
  const pending='shared_pending_'+claim.id;
  let r=p.flags[pending];
@@ -635,7 +685,7 @@ export function updateWorld(dt) {
   if(world.lair) updateLair(dt);
   if(world.tower)updateTower(dt);
   if(world.curse) updateCurse(dt);
-  if(world.map.safe){claimEternalEssence();claimMythicRewards();}
+  if(world.map.safe){claimEternalEssence();claimMythicRewards();claimSharedSignatures();}
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;
@@ -1167,7 +1217,7 @@ export function newJourneyState(p){
  checkAchievements(false);
  const journey=(p.journey||0)+1;
  // Retain permanent challenge/reward history, but reset story gates and map exploration.
- const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_|mythic_claim_|secret_|essence_claim_)/.test(k)));
+ const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_|mythic_claim_|secret_|essence_claim_|shared_)/.test(k)));
  flags.prologue=true;
  return {...p,journey,flags,waystone:START.at,waystones:new Set([START.at]),visited:new Set(),chests:new Set(),broken:new Set(),kills:{},relics:new Set(),quests:{},qkills:{},qitems:new Set(),track:null};
 }
