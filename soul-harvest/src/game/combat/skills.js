@@ -65,7 +65,7 @@ export function jagged(x0, y0, x1, y1, segs, amp) {
 }
 export function strokePts(pts, col, w, a) { ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); }
 
-export const SKILL_FX=Object.fromEntries(BASE_ACTIVE_IDS.map(id=>[id,(g,k)=>createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,burst,zap,knock,updateHP,addPart,flash,floatTxt,drawBat,worldToScreen,jagged,strokePts,glow,ctx,game,GROUND,WORLD_W,bloodMult})[id](g,k)]));
+export const SKILL_FX=Object.fromEntries(BASE_ACTIVE_IDS.map(id=>[id,(g,k)=>createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,burst,zap,knock,updateHP,addPart,flash,floatTxt,drawBat,worldToScreen,jagged,strokePts,glow,ctx,game,GROUND,WORLD_W,bloodMult,platforms:()=>platforms})[id](g,k)]));
 
 
 // Cumulative creature-soul collection thresholds; rank 1 unlocks the skill.

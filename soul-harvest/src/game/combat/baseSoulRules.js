@@ -1,7 +1,8 @@
+import {COG_TIMING} from './cogStormRules.js';
 // Original fifteen base soul effects, extracted as a per-cast factory.
 // Rendering callbacks remain in descriptors; authoritative callers never invoke draw().
 export const BASE_ACTIVE_IDS=Object.freeze(["bat","bone","ghost","blood","shadow","lightning","ice","skull","drain","fire","venom","thorn","gear","holy","void"]);
-export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,burst,zap,knock,updateHP,addPart,flash,floatTxt,drawBat,worldToScreen,jagged,strokePts,glow,ctx,game,GROUND,WORLD_W,bloodMult,random=Math.random,setPoison=(e,v)=>{e.poison=v;},isCurrent=e=>!e.dead}){
+export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,burst,zap,knock,updateHP,addPart,flash,floatTxt,drawBat,worldToScreen,jagged,strokePts,glow,ctx,game,GROUND,WORLD_W,bloodMult,random=Math.random,setPoison=(e,v)=>{e.poison=v;},isCurrent=e=>!e.dead,platforms=()=>[]}){
  return {
   // 🦇 a swarm erupts from the cloak, each bat curves to its prey and bites
   bat(g, k) {
@@ -200,12 +201,13 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
           for (const o of [-8, 0, 8]) { ctx.beginPath(); ctx.moveTo(sx + o - 4, ground); ctx.lineTo(sx + o + (o ? o * .3 : 0), ground - (o ? 24 : 34) * kk); ctx.lineTo(sx + o + 4, ground); ctx.fill(); } ctx.restore(); } }); }); }
   },
   // ⚙️ brass cogs spin out and bounce along the floor, cutting through foes
-  gear(g, k) {
-    const d = Math.round((16 + g.spellPow * .8) * k);
-    for (let i = 0; i < 4; i++) missile({ wx: player.x, y: player.y - 6, ...aim(player.dir * (6 + i * .8), -2 - i), r: 8, dmg: d, txt: '#ffd27a', delay: i * 90, gravity: .25, life: 1500, pierce: true, seed: i,
-      onTick(m) { if (m.y > GROUND - 10 && m.vy > 0) { m.vy = -Math.abs(m.vy) * .75; m.hit.clear(); addPart(m.wx, GROUND - 4, '#ffcc66', 3, 2); } },
-      draw() { if (this.delay > 0) return; const sx = worldToScreen(this.wx); ctx.save(); ctx.translate(sx, this.y); ctx.rotate(this.t * .02 * Math.sign(this.vx)); ctx.fillStyle = '#d8a040';
-        for (let t = 0; t < 8; t++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-1.5, -8.5, 3, 3); } ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#5a3a10'; ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
+  gear(g,k){
+    const d=Math.round((16+g.spellPow*.8)*k);
+    for(let i=0;i<4;i++)missile({wx:player.x,y:player.y-6,...aim(player.dir*(6+i*.8),-2-i),r:8,dmg:d,txt:'#ffd27a',delay:i*90,gravity:COG_TIMING.gravity/3600,life:COG_TIMING.life,pierce:true,seed:i,
+      cogFlight:{platforms,eligible:isCurrent,active:()=>!player.dead&&player.hp>0&&player.connected!==false,onBounce:m=>addPart(m.wx,m.y+m.r,'#ffcc66',3,2)},
+      draw(){if(this.delay>0)return;const sx=worldToScreen(this.wx);ctx.save();ctx.translate(sx,this.y);ctx.rotate(this.t*.02*Math.sign(this.vx));ctx.fillStyle='#d8a040';
+        for(let t=0;t<8;t++){ctx.rotate(Math.PI/4);ctx.fillRect(-1.5,-8.5,3,3);}ctx.beginPath();ctx.arc(0,0,6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#5a3a10';ctx.beginPath();ctx.arc(0,0,2,0,Math.PI*2);ctx.fill();ctx.restore();}
+    });
   },
   // ✨ a lance of light across the screen; the dead suffer most
   holy(g, k) {
