@@ -1,5 +1,6 @@
 // Weapon mastery — an independent progression for each of the 17 weapon categories. Kills made with a weapon
-import { createMomentum, registerRound, stepMomentum, clearMomentum } from './momentum.js';
+import {createMomentum} from './momentum.js';
+import {MASTERY,unlocks,levelOfXP,applyMasteryLevel,createMasteryState,createMasteryRules,TECH_HOLD,ULT_HOLD} from './masteryRules.js';
 import { bloodMult } from './attrs.js';
 import { rallySummons } from './summons.js';
 import { AMMO_KIND, ammo, fireShots, pushShot } from './ranged.js';
@@ -23,48 +24,13 @@ import { platforms } from '../world/level.js';
 // elements, marbles and weapon souls all apply to them.
 
 
-export const MAX_MASTERY = 30;
-export const mxpFor = L => Math.round(6 * Math.pow(L, 1.55));            // XP from level L to L+1
-export const TIERS = [1, 5, 10, 15, 20, 25, 30];
-const FAM = { sword: 'melee', greatsword: 'melee', scythe: 'melee', daggers: 'melee', spear: 'melee', axe: 'melee', gauntlets: 'melee', whip: 'melee',
-  bow: 'bow', crossbow: 'bow', glock: 'gun', revolver: 'gun', machinegun: 'gun', rifle: 'gun', bazooka: 'gun', staff: 'magic', wand: 'magic' };
-const L5 = { melee: ['Quick Hands', '+8% attack speed'], gun: ['Quick Reload', '+25% reload speed'], bow: ['Steady Draw', '+1 projectile pierce'], magic: ['Focused Mind', '−15% mana cost'] };
-
-// name · basic · technique (15) · special (20) · ultimate (30)
-export const MASTERY = {
-  sword: { name: 'Sword', basic: 'Three-hit combo', t: ['Rising Slash', 'An upward slash that launches foes and hops you up'], s: ['Riposte', 'After a dodge, your next sword hit is a guaranteed crit'], u: ['Crimson Requiem', 'A storm of slashes all around you, then a crescent wave'] },
-  greatsword: { name: 'Greatsword', basic: 'Heavy sweeps', t: ['Earthsplitter', 'An overhead slam that sends shockwaves both ways'], s: ['Juggernaut', 'No hit can interrupt your swings; +25% stagger'], u: ["Titan's Fall", 'A colossal slam with shockwaves three times as far'] },
-  axe: { name: 'Axe', basic: 'Armor-biting chops', t: ['Whirlwind', 'Spin twice, hitting everything around you'], s: ['Rend', 'Axe hits make foes bleed'], u: ["Executioner's Arc", 'An enormous cleave; double damage to foes below half health'] },
-  scythe: { name: 'Scythe', basic: 'Reaping combo', t: ["Reaper's Pull", 'A wide sweep that drags nearby foes to you'], s: ['Harvest', 'Kills with the scythe heal 3% of your max HP'], u: ["Death's Crescent", 'Two full spins with a giant blade'] },
-  daggers: { name: 'Dual daggers', basic: 'Four-hit flurry', t: ['Shadow Rush', 'Dash through foes, cutting each one'], s: ['Assassin', 'Backstabs deal another +50%'], u: ['Thousand Cuts', 'Blink between up to 6 foes, striking each'] },
-  spear: { name: 'Spear', basic: 'Long thrusts', t: ['Piercing Lunge', 'A charging thrust that passes through foes'], s: ['Long Reach', 'Thrusts reach 25% further'], u: ['Skewer Storm', 'Eight spears rain down ahead of you'] },
-  gauntlets: { name: 'Gauntlets', basic: 'Five-punch combo', t: ['Dragon Uppercut', 'A rising uppercut that launches everything near you'], s: ['Combo Breaker', 'Every 10th punch releases a shockwave'], u: ['Hundred Fists', 'A blur of punches ending in a launcher'] },
-  whip: { name: 'Whip', basic: 'Stunning lashes', t: ['Lash Spin', 'Three full rotations, repeatedly striking and stunning foes in reach'], s: ['Binding', 'Whip stuns last 50% longer'], u: ["Serpent's Coil", 'Lash up to 6 foes, drag them in and stun them'] },
-  bow: { name: 'Bow', basic: 'Arrows and volleys', t: ['Charged Shot', 'An arrow that pierces everything for triple damage'], s: ['Split Arrows', 'Arrows split into two on hit'], u: ['Arrow Rain', 'A dozen arrows rain on the area ahead'] },
-  crossbow: { name: 'Crossbow', basic: 'Piercing bolts', t: ['Bolt Volley', 'Three bolts at once'], s: ['Explosive Bolts', 'Bolts burst on impact'], u: ['Siege Bolt', 'A huge bolt that pierces everything and explodes'] },
-  glock: { name: 'Glock', basic: 'Fast shooting', t: ['Double Tap', 'Two quick shots that always crit'], s: ['Hollow Point', 'Every 6th shot is a critical hit'], u: ['Bullet Ballet', 'Spin and fire 12 shots all around you'] },
-  revolver: { name: 'Revolver', basic: 'Basic shooting', t: ['Fan the Hammer', 'Empty the cylinder in rapid fire'], s: ['Spectral Bullet', 'Every 3rd shot is spectral: through walls, plus soul damage'], u: ["Dead Man's Hand", 'Six automatic critical shots at the nearest foes'] },
-  machinegun: { name: 'Machine gun', basic: 'Sustained fire', t: ['Overdrive', 'After 1.5 s of firing, +50% fire rate'], s: ['Belt-Fed', '+50% magazine capacity'], u: ['Lead Storm', 'Keep firing 3 s: 4 s of double damage without reloading'] },
-  rifle: { name: 'Assault rifle', basic: 'Three-round bursts', t: ['Marksman Shot', 'One aimed shot: triple damage, pierces 5'], s: ['Steady Aim', 'The last round of each burst always crits'], u: ['Killzone', 'Five marksman shots, each at a different foe'] },
-  bazooka: { name: 'Bazooka', basic: 'Rockets', t: ['Cluster Rocket', 'The rocket bursts into three bomblets'], s: ['Napalm', 'Explosions leave burning ground'], u: ['Doomsday', 'Five rockets fall from the sky ahead'] },
-  staff: { name: 'Staff', basic: 'Soul bolts & soldiers', t: ['Soul Rally', 'Recall soldiers and strengthen their attacks for 4.5 seconds'], s: ['Soul Command', 'Staff mastery strengthens soldier damage'], u: ['Soul Legion', 'Recall and empower the army for 9 seconds'] },
-  wand: { name: 'Wand', basic: 'Seeking sparks', t: ['Spark Storm', 'Six homing sparks at once'], s: ['Chain Spark', 'Sparks leap to a second foe'], u: ['Arcane Torrent', 'Two seconds of pouring sparks'] },
-};
+export {MAX_MASTERY,mxpFor,TIERS,MASTERY,unlocks} from './masteryRules.js';
 
 // ── progress (world.prog.mastery: { type: xp total }) ──
 let prog = null;
 export function bindMastery(p) { prog = p; if (!prog.mastery) prog.mastery = {}; }
-export function levelOf(type, xp = (prog && prog.mastery[type]) || 0) {
-  let L = 1, need = mxpFor(1);
-  while (L < MAX_MASTERY && xp >= need) { xp -= need; L++; need = mxpFor(L); }
-  return { L, into: xp, need: L < MAX_MASTERY ? need : 0 };
-}
+export function levelOf(type,xp=(prog&&prog.mastery[type])||0){return levelOfXP(xp);}
 const lvl = type => levelOf(type).L;
-export function unlocks(type) {
-  const m = MASTERY[type], f = L5[FAM[type]];
-  return [[1, m.basic, ''], [5, f[0], f[1]], [10, 'Honed', '+15% critical damage'], [15, m.t[0], m.t[1] + (type==='machinegun'?' (sustained live fire)':' (hold Attack, release)')], [20, m.s[0], m.s[1]],
-    [25, 'Mastery', '+10% damage, +10% stagger, +5% crit chance'], [30, m.u[0], m.u[1] + (type==='machinegun'?' (sustained live fire · 20 s cooldown)':' (hold Attack longer, release · 20 s cooldown)')]];
-}
 export function gainMastery(type, xp) {
   if(S.mode==='practice')return;
   if (!prog || !MASTERY[type] || xp <= 0) return;
@@ -79,56 +45,17 @@ export function gainMastery(type, xp) {
 export const masterySpec = type => lvl(type) >= 20;
 
 // ── passive bonuses for the weapon in hand (merged into the kit) ──
-export function applyMastery(kit) {
-  const st = kit.stats, t = kit.gear.weapon.type; if (!prog || !MASTERY[t]) return kit;
-  const L = lvl(t); st.mastery = { type: t, L };
-  st.dmgPct = (st.dmgPct || 0) + (L - 1);
-  if (L >= 5) { const f = FAM[t]; if (f === 'melee') st.as = (st.as || 0) + 8; else if (f === 'gun') st.reload = (st.reload || 0) + 25; else if (f === 'bow') st.pierce = (st.pierce || 0) + 1; else st.manaCost = (st.manaCost || 0) + 15; }
-  if (L >= 10) st.critDmg = (st.critDmg || 0) + 15;
-  if (L >= 20) { if (t === 'greatsword') st.stagger = (st.stagger || 0) + 25; if (t === 'machinegun') st.mag = (st.mag || 0) + 50; }
-  if (L >= 25) { st.dmgPct += 10; st.stagger = (st.stagger || 0) + 10; st.crit = (st.crit || 0) + 5; }
-  return kit;
-}
+export function applyMastery(kit){return !prog?kit:applyMasteryLevel(kit,lvl(kit.gear.weapon.type));}
 
 // ── hold-to-charge techniques ─────────────────────
-const fx = { staffCommandHold: false, hold: 0, techCD: 0, ultCD: 0, riposte: 0, punches: 0, shots: 0, storm: 0, overdrive: false };
+const fx = createMasteryState();
 export const masteryFx = fx;
 export const momentum=createMomentum();
-export function recordMachineRound(){if(type()==='machinegun')registerRound(momentum);}
-const TECH_HOLD = 450, ULT_HOLD = 1250;
 const type = () => S.ATK && S.ATK.type;
 const finisherDmg = () => { const c = S.ATK.combo; return c[c.length - 1].dmg; };
 const foesNear = (r, n = 99) => game.enemies.filter(e => !e.dead && !e.hidden && Math.hypot(e.wx - player.x, e.y - player.y) < r).sort((a, b) => Math.hypot(a.wx - player.x, a.y - player.y) - Math.hypot(b.wx - player.x, b.y - player.y)).slice(0, n);
 
 // called every frame from the player update with whether Attack is held
-export function chargeUpdate(dt, held, staffCommand=false, blocked=false) {
-  if (fx.techCD > 0) fx.techCD -= dt;
-  if (fx.ultCD > 0 && (fx.ultCD -= dt) <= 0 && lvl(type()) >= 30) floatTxt(player.x, player.y - 60, 'ULTIMATE READY', '#ffd27a');
-  if (fx.riposte > 0) fx.riposte -= dt;
-  if(type()!=='machinegun')momentum.cooldown=Math.max(0,momentum.cooldown-dt);
-  const t = type(); if (!t || player.dead) { cancelCharge(); return; }
-  if(fx.chargeType!==t){cancelCharge();fx.chargeType=t;}
-  if(blocked||player.hang||player.climb||player.dashing||player.plunging){cancelCharge();fx.chargeType=t;return;}
-  if(t==='staff'){
-    if(held&&staffCommand)fx.staffCommandHold=true;
-    if(fx.staffCommandHold){fx.hold=0;if(!held)fx.staffCommandHold=false;return;}
-  }else fx.staffCommandHold=false;
-  const L = lvl(t);
-  if (t === 'machinegun') {                                         // the machine gun charges by firing
-    const was=momentum.overdrive;
-    const activated=stepMomentum(momentum,dt,{level:L,held,reloading:ammo.type===t&&ammo.reloadT>0,reloadGrace:ammo.reloadT>0?Math.max(0,650-((ammo.reloadMax||0)-ammo.reloadT)):0});
-    fx.hold=momentum.charge;fx.overdrive=momentum.overdrive;fx.storm=momentum.storm;
-    if(!was&&fx.overdrive)announce(MASTERY.machinegun.t[0]);
-    if(activated){ammo.reloadT=0;ammo.idleT=0;announce(MASTERY.machinegun.u[0]);}
-
-    return;
-  }
-  if (held) { fx.hold += dt; return; }
-  const h = fx.hold; fx.hold = 0;
-  if (h >= ULT_HOLD && L >= 30 && fx.ultCD <= 0) { fx.ultCD = 20000; announce(MASTERY[t].u[0]); ULT[t](); }
-  else if (h >= TECH_HOLD && L >= 15 && fx.techCD <= 0) { fx.techCD = 2500; announce(MASTERY[t].t[0]); TECH[t](); }
-  else if(h>=TECH_HOLD&&L>=15)floatTxt(player.x,player.y-60,'TECHNIQUE COOLING DOWN','#c89a90');
-}
 function announce(name) { floatTxt(player.x, player.y - 64, name.toUpperCase(), '#ffd27a'); }
 // charging glow around the knight
 export function drawCharge() {
@@ -232,33 +159,9 @@ const ULT = {
 };
 
 // ── specials (level 20) and other hooks ──
-const mHas = t => type() === t && masterySpec(t);
-export function onMasteryDodge() { if (mHas('sword')) fx.riposte = 1500; }
-export function masteryCrit() { if (fx.riposte > 0 && type() === 'sword') { fx.riposte = 0; return true; } return false; }
-export const backstabBonus = () => (mHas('daggers') ? 1.5 : 1);
-export const stunBonus = () => (mHas('whip') ? 1.5 : 1);
-export const reachBonus = () => (mHas('spear') ? 1.25 : 1);
-export const unstoppable = () => mHas('greatsword');
-export function onMasteryHit(e, dmg) {                         // weapon hit landed
-  const t = type(); e.lastWeapon = t;
-  if (mHas('axe') && !e.dead) e.bleed = { left: Math.round(dmg * .4 * bloodMult()), t: 3000, k: 0 };
-  if (mHas('gauntlets') && ++fx.punches % 10 === 0) { wave(1, 150, dmg * 1.2, '#ffd27a'); wave(-1, 150, dmg * 1.2, '#ffd27a'); }
-}
-export function onMasteryKill(e) { if (e && e.lastWeapon === 'scythe' && mHas('scythe')) { const h = Math.round(player.maxHp * .03); player.hp = Math.min(player.maxHp, player.hp + h); if (S.updateHP) S.updateHP(); } }
-// per-shot marks for ranged specials
-export function shotMarks(d) {
-  const t = type(), out = {};
-  if (mHas('glock') && ++fx.shots % 6 === 0) out.crit = true;
-  if (mHas('revolver') && ++fx.shots % 3 === 0) out.spectral = true;
-  if (mHas('rifle') && d.fires && player.atk && player.atk.fired === d.fires.length) out.crit = true;
-  if (mHas('bow')) out.split = true;
-  if (mHas('crossbow')) out.burst = true;
-  if (mHas('bazooka')) out.napalm = true;
-  // Staff mastery now empowers soul soldiers, not orb fields.
-  if (mHas('wand')) out.chain = true;
-  if (t === 'machinegun' && fx.storm > 0) { out.dmgMul = 2; out.free = true; }
-  return out;
-}
-export const fireRateBonus = () => (type() === 'machinegun' && (fx.overdrive || fx.storm > 0) ? .5 : 0);
-export function cancelCharge(){fx.hold=0;fx.staffCommandHold=false;fx.overdrive=false;fx.storm=0;clearMomentum(momentum);}
-export function resetMasteryFx() { cancelCharge(); fx.storm = 0; fx.overdrive = false; }
+// All stateful mastery calculations are shared; existing technique effects remain in this adapter.
+export const {recordMachineRound,chargeUpdate,onMasteryDodge,masteryCrit,backstabBonus,stunBonus,reachBonus,unstoppable,onMasteryHit,onMasteryKill,shotMarks,fireRateBonus,cancelCharge,resetMasteryFx}=createMasteryRules({
+  fx,momentum,type,lvl,fighter:()=>player,magazine:()=>ammo,announce,
+  message:(msg,col)=>floatTxt(player.x,player.y-60,msg,col),
+  technique:t=>TECH[t](),ultimate:t=>ULT[t](),wave,bloodMult:()=>bloodMult(),updateHP:()=>S.updateHP?.()
+});
