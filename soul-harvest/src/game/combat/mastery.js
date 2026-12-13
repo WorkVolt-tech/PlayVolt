@@ -97,14 +97,15 @@ function wave(dir,dist,dmgv,col,h=18){
 function hurt(e, d, col) { if (e.dead) return; d = Math.max(1, Math.round(d)); e.lastWeapon = type(); e.hit(d); floatTxt(e.wx, e.y - 34, '-' + d, col); e.hitFlash = Math.max(e.hitFlash || 0, 90); }
 let rangedActions;
 function rangedMastery(){return rangedActions??=createRangedMasteryActions({player,moves:()=>S.ATK,targets:()=>game.enemies,ammo,fireShots,pushShot,later:(ms,fn)=>game.later(ms,fn),rallySummons});}
-const meleeActions=createMeleeMasteryActions({player,moves:()=>S.ATK,targets:()=>game.enemies,platforms:()=>platforms,wave,hitEnemy:(e,d)=>e.hit(d),
- schedule:(ms,event)=>game.later(ms,()=>meleeActions.execute(event)),targetRef:e=>e,resolveTarget:e=>e,
- bolt:(x,y,vx,vy,d)=>pushShot(x,y,vx,vy,{...kindOf('bolt'),grav:.3,r:7},d,{}),
- ghost:g=>player.ghosts.push(g),addPart,impact:n=>{shake.t=Math.max(shake.t,n);},flash,text:floatTxt});
+let meleeActions;
+function meleeMastery(){return meleeActions??=createMeleeMasteryActions({player,moves:()=>S.ATK,targets:()=>game.enemies,platforms:()=>platforms,wave,hitEnemy:(e,d)=>e.hit(d),
+ schedule:(ms,event)=>game.later(ms,()=>meleeMastery().execute(event)),targetRef:e=>e,resolveTarget:e=>e,
+ bolt:(x,y,vx,vy,d)=>pushShot(x,y,vx,vy,{...AMMO_KIND.bolt,grav:.3,r:7},d,{}),
+ ghost:g=>player.ghosts.push(g),addPart,impact:n=>{shake.t=Math.max(shake.t,n);},flash,text:floatTxt});}
 // ── specials (level 20) and other hooks ──
 // All stateful mastery calculations are shared; existing technique effects remain in this adapter.
 export const {recordMachineRound,chargeUpdate,onMasteryDodge,masteryCrit,backstabBonus,stunBonus,reachBonus,unstoppable,onMasteryHit,onMasteryKill,shotMarks,fireRateBonus,cancelCharge,resetMasteryFx}=createMasteryRules({
   fx,momentum,type,lvl,fighter:()=>player,magazine:()=>ammo,announce,
   message:(msg,col)=>floatTxt(player.x,player.y-60,msg,col),
-  technique:t=>MELEE_MASTERY_TYPES.includes(t)?meleeActions.technique(t):rangedMastery().technique(t),ultimate:t=>MELEE_MASTERY_TYPES.includes(t)?meleeActions.ultimate(t):rangedMastery().ultimate(t),wave,bloodMult:()=>bloodMult(),updateHP:()=>S.updateHP?.()
+  technique:t=>MELEE_MASTERY_TYPES.includes(t)?meleeMastery().technique(t):rangedMastery().technique(t),ultimate:t=>MELEE_MASTERY_TYPES.includes(t)?meleeMastery().ultimate(t):rangedMastery().ultimate(t),wave,bloodMult:()=>bloodMult(),updateHP:()=>S.updateHP?.()
 });

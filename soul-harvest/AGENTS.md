@@ -2,6 +2,9 @@
 
 Scope: soul-harvest/ only. Inherit all root AGENTS.md requirements. This is the current continuation checklist as of Batch 160B (2026-12-13). Read HANDOFF.md for the detailed commit/migration history, then verify latest source and live database before acting. Do not assume documentation is implementation.
 
+## Startup regression gate
+- Never treat a successful Vite build as proof that the game loads. Run the production bundle in Chromium and verify guest entry, character creation, menu and gameplay before reporting a startup fix. Avoid eager reads of cyclic browser imports; initialize shared factories lazily when they require player/game singletons.
+
 ## Continuation prompt
 Continue Soul Harvest in WorkVolt-tech/PlayVolt, root soul-harvest/, branch soul-harvest/crimson-keep-phaser. Read root AGENTS.md, soul-harvest/AGENTS.md and soul-harvest/HANDOFF.md. Reconcile the outstanding register against the actual source and schema. When I say Next or Go, implement the next unfinished task, not a plan or repeated explanation. Make actual commits, verify changes, update the register and handoff. Keep changes on the preview branch; no main merge, production release or permanent shared DB migration without my approval. I will test when the online features are integrated; do not ask me to test every increment.
 
