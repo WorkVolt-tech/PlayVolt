@@ -22,6 +22,8 @@ Continue Soul Harvest in WorkVolt-tech/PlayVolt, root soul-harvest/, branch soul
 
 ## Architecture correction — mandatory multiplayer-first rule (owner decision)
 
+- [x] First extraction: original 17 weapon-family move catalogues, directional/normal combo selection, whip timing, attack clock and scheduled shot releases are browser-independent and consumed by story mode (Batch 93; static inspection passed; Node regression suite committed, not yet executed).
+- [ ] Preserve offline-capable solo execution using exactly the same shared rules as authoritative multiplayer. Internet required for online features, not for the shared rules themselves. Actual offline launch, cached assets and local save behavior still need verification.
 - [ ] Audit and incrementally extract the original story combat rules into one server-executable shared engine. Stop adding duplicate weapon/soul simulations to PvP SQL; do not discard existing work before equivalent functionality is verified.
 - [ ] Evaluate an appropriate authoritative runtime for real-time movement, combat and collision; prove local/server parity with two independent clients before further multiplayer content expansion.
 - [ ] Preserve story content, saves, original controls, existing room/guest/account infrastructure, and all weapon/soul mechanics. Keep SQL persistence and reward/security logic where suitable. Do not claim this architecture migration is already implemented.
