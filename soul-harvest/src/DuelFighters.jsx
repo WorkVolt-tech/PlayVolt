@@ -33,6 +33,17 @@ export default function DuelFighters({match}){
  if(id!==m.id){id=m.id;for(const a of actors)Object.assign(a,{x:null,y:null,phase:0,attackAt:null,wasAttack:false});}
  const bg=ctx.createLinearGradient(0,0,0,220);bg.addColorStop(0,'#17101e');bg.addColorStop(1,'#372436');ctx.fillStyle=bg;ctx.fillRect(0,0,600,270);
  ctx.fillStyle='#261e2c';ctx.fillRect(0,227,600,43);ctx.strokeStyle='#9b8055';ctx.beginPath();ctx.moveTo(0,227);ctx.lineTo(600,227);ctx.stroke();
+ for(const hazard of m.hazards||[]){
+ const x=Number(hazard.x),r=Number(hazard.radius),sid=hazard.skill,clock=Date.parse(m.serverNow),armed=clock>=Date.parse(hazard.start),color=SOUL[sid]?.col||'#acb77b',floor=226;
+ ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=armed?9:0;ctx.lineWidth=2;
+ ctx.globalAlpha=armed?.3:.12;ctx.beginPath();ctx.ellipse(x,floor-2,r,7,0,0,Math.PI*2);ctx.fill();
+ ctx.globalAlpha=armed?.9:.65;ctx.setLineDash(armed?[]:[4,4]);ctx.stroke();ctx.setLineDash([]);
+ if(armed&&sid==='tinker'){ctx.fillRect(x-12,floor-5,24,5);ctx.beginPath();ctx.moveTo(x-8,floor-5);ctx.lineTo(x-4,floor-14);ctx.lineTo(x+2,floor-5);ctx.lineTo(x+6,floor-14);ctx.lineTo(x+10,floor-5);ctx.stroke();}
+ else if(armed&&['briar','avalanche'].includes(sid)){for(let j=-2;j<=2;j++){const px=x+j*r/3;ctx.beginPath();ctx.moveTo(px-5,floor);ctx.lineTo(px,floor-18-Math.abs(Math.sin(j*3+now*.01))*12);ctx.lineTo(px+5,floor);ctx.fill();}}
+ else if(armed&&['venom','rot'].includes(sid)){ctx.globalAlpha=.4;for(let j=0;j<7;j++){const phase=now*.002+j*2.4;ctx.beginPath();ctx.arc(x+Math.cos(phase)*r*.72,floor-8-(Math.sin(phase)+1)*(sid==='rot'?15:5),3+j%4,0,Math.PI*2);ctx.fill();}}
+ else if(sid==='echo_scribe'){ctx.strokeRect(x-12,floor-18,24,16);ctx.beginPath();ctx.moveTo(x-7,floor-13);ctx.lineTo(x+7,floor-13);ctx.moveTo(x-7,floor-8);ctx.lineTo(x+7,floor-8);ctx.stroke();}
+ ctx.restore();
+ }
  for(const aura of m.auras||[]){
  const sid=aura.skill,other=aura.host!==m.host,center=sid==='void'?Number(aura.x):Number(other?m.otherX:m.x),height=sid==='void'?Number(aura.y):Number(other?m.otherY:m.y),y=189-height,r=Number(aura.radius),color=SOUL[sid]?.col||'#bbaaff',elapsed=Math.max(0,Date.parse(m.serverNow)-Date.parse(aura.start))+now-m.receivedAt;
  ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=9;ctx.lineWidth=2;ctx.globalAlpha=.18;ctx.beginPath();ctx.ellipse(center,y,r,Math.min(45,r*.55),0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.65;ctx.setLineDash([5,7]);ctx.stroke();ctx.setLineDash([]);
