@@ -1,3 +1,4 @@
+import {createVoidlordActives} from '../game/combat/voidlordActiveRules.js';
 import {createBloodsovereignActives} from '../game/combat/bloodsovereignActiveRules.js';
 import {createSoulreaverActives} from '../game/combat/soulreaverActiveRules.js';
 import {createSoulweaverActives} from '../game/combat/soulweaverActiveRules.js';
@@ -81,7 +82,8 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
  const soulweaverActives=classArts?createSoulweaverActives({player:f,fx:cr.fx,treeRank:id=>progress.tree?.[id]||0,skillDmg:cr.skillDmg,skillHit:cr.skillHit,art:classArts.art,hasTarget:classArts.hasTarget,later:classArts.schedule,addFx:classArts.addFx,targets:liveTargets,setStatus}):null;
  const soulreaverActives=classArts?createSoulreaverActives({player:f,treeRank:id=>progress.tree?.[id]||0,skillDmg:cr.skillDmg,skillHit:cr.skillHit,art:classArts.art,later:classArts.schedule,addFx:classArts.addFx,targets:liveTargets,heal:n=>{if(n>0&&!f.dead)f.hp=Math.min(f.maxHp,f.hp+n);}}):null;
  const bloodsovereignActives=classArts?createBloodsovereignActives({player:f,fx:cr.fx,treeRank:id=>progress.tree?.[id]||0,skillDmg:cr.skillDmg,skillHit:cr.skillHit,art:classArts.art,addFx:classArts.addFx,targets:liveTargets,heal:n=>{if(n>0&&!f.dead)f.hp=Math.min(f.maxHp,f.hp+n);},setStatus}):null;
- const classActives=classArts?{...gravewardenActives,...duskrunnerActives,...soulweaverActives,...soulreaverActives.handlers,...bloodsovereignActives.handlers}:null;
+ const voidlordActives=classArts?createVoidlordActives({player:f,treeRank:id=>progress.tree?.[id]||0,skillDmg:cr.skillDmg,skillHit:cr.skillHit,targets:liveTargets,addFx:classArts.addFx,heal:n=>{if(n>0&&!f.dead)f.hp=Math.min(f.maxHp,f.hp+n);},platforms:()=>terrain.platforms,width:()=>terrain.width}):null;
+ const classActives=classArts?{...gravewardenActives,...duskrunnerActives,...soulweaverActives,...soulreaverActives.handlers,...bloodsovereignActives.handlers,...voidlordActives}:null;
  const skillSlots=skillEffects?createStorySkillSlots({fighter:f,kit,progress,forms,classRules:cr,effects:skillEffects,classActives,spellPower:()=>spellPower,cooldowns:skillCD}):null;
  const cancelSkills=()=>{legendary?.cancel();baseSkills?.cancel();classArts?.cancel();soulreaverActives?.cancel();bloodsovereignActives?.cancel();cr.fx.spirits=null;skillTimers.length=0;};
  let attunement='fire';

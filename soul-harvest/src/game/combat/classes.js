@@ -8,13 +8,13 @@ import { ASC_CAST, drawAscended, resetAscended, updateAscended } from './ascende
 import { ATTR_INFO, BASE_ATTR, SCALING, TOUGH, armorPen, bloodMult, critChance, critMult, totalAttr } from './attrs.js';
 import { addFx, burst } from './skills.js';
 import { WEAPON_LABEL, art, artLine, hasTarget, weaponType } from './weaponarts.js';
-import { S, ctx, shake } from '../core/state.js';
+import { S, ctx, shake, WORLD_W } from '../core/state.js';
 import { addPart, flash, floatTxt, worldToScreen } from '../core/util.js';
 import { glow } from '../entities/enemy.js';
 import { player } from '../entities/player.js';
 import { game } from '../game.js';
 import { FAMILY } from '../loot/items.js';
-import { platforms,WORLD_W } from '../world/level.js';
+import { platforms } from '../world/level.js';
 
 // active skill, two passives, an enhancement that changes its active, and a specialization unlocked by investing
 // deeply in that branch. 1 skill point (SP) per level. Attributes stay separate — but every class skill scales
