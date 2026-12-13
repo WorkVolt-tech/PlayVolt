@@ -44,9 +44,9 @@ export const wshots = [];
 
 // Solo adapter retains the existing shared export; online fighters use createAmmo separately.
 export const ammo=rules.createAmmo();
-function syncAmmo(){rules.syncAmmo(ammo,S.ATK,S.kit.stats);}
+function syncAmmo(){rules.syncAmmo(ammo,S.ATK,S.kit?.stats||{});}
 function reloadFx(){dropMag();floatTxt(player.x,player.y-48,'RELOAD','#c8d8e8');}
-export function canFire(){return rules.canFire(ammo,S.ATK,S.kit.stats,momentum.storm,reloadFx);}
+export function canFire(){return rules.canFire(ammo,S.ATK,S.kit?.stats||{},momentum.storm,reloadFx);}
 // a spent magazine (or shell, or rocket tube cap) tumbling out of the gun
 function dropMag() {
   const x0 = player.x + player.dir * 10, y0 = player.y - 2, vx = -player.dir * 1.2; let t = 0, y = y0, vy = -1.5, x = x0, rot = 0;
@@ -188,7 +188,7 @@ function aimStaffGround(s,enemies){
 }
 
 export function updateWeaponShots(dt, enemies) {
-  rules.stepAmmo(ammo,S.ATK,S.kit.stats,dt,reloadFx,()=>addPart(player.x+player.dir*12,player.y-6,'#ffe9a0',3,1.5));
+  rules.stepAmmo(ammo,S.ATK,S.kit?.stats||{},dt,reloadFx,()=>addPart(player.x+player.dir*12,player.y-6,'#ffe9a0',3,1.5));
   for (const s of wshots) {
     if (s.accel) { const sp = Math.min(s.max, Math.hypot(s.vx, s.vy) + s.accel), a = Math.atan2(s.vy, s.vx); s.vx = Math.cos(a) * sp; s.vy = Math.sin(a) * sp; if (Math.random() < .7) addPart(s.x - s.vx, s.y, '#8a8a8a', 1, 2); }
     if (s.boom) { s.boom--; continue; }
