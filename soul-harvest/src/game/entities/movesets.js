@@ -1,5 +1,5 @@
 // Melee move sets — each weapon type has its own fighting style, not a re-timed copy of the sword.
-import { RANGED, RANGED_IDLE } from '../combat/ranged.js';
+import { RANGED, RANGED_IDLE } from '../combat/rangedMoves.js';
 
 // Times are ms: a0..a1 is when the blade cuts. Angles are in the knight's facing space
 // (0 = forward, -π/2 = up, π/2 = down); the blade sweeps from `from` to `to` (a wind-up pulls it .4 rad back first).
