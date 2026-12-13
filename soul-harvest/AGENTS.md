@@ -104,5 +104,11 @@ Earlier conversations report gaps; inspect current source before marking missing
 - Startup black screen traced to conditional React hook order, fix committed; device verification pending.
 - Rejected custom controller layout replaced by original component; missing backend actions still open.
 
+## Story progression — owner priority override (Batch 89)
+- [x] Correct ten-chapter journal, Chapter 8 continuation into Echoing Frontier and final campaign presentation after Chapter 10 (code committed; pure logic checks passed; browser/co-op playthrough unverified).
+- [ ] Audit chapter gates, route guidance, quest and boss progression, including existing-save recovery and shared-combat receipts.
+- [ ] Expand Echoing Frontier content and unique environments; audit Tower rewards/leaderboard separately. Preserve existing maps, boss flags, saved progress and NG+ entitlement.
+- Current next task: verify chapter gates and quest guidance against existing maps; resolve specific progression defects, then expand story content. Prior multiplayer and legendary blockers remain open.
+
 ## Suggested continuation order
 Owner may override. Clear named blocked/deferred legendary work (Ash deployment with approval, Blood, Thorn, Legendary Arsenal audit) and three fusion refinements, then resume 2v2 projectile milestone and combat/controller parity. Finish results/lifecycle, co-op, FFA, verified inventory and secure ranked infrastructure, integrated testing, then general gameplay audit. Do not treat any suggestion as approval to deploy. If owner asks for Next, execute next feasible unfinished task; report genuine blockers and actual changes. Update these checkboxes only with evidence.
