@@ -23,7 +23,7 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
  const phase=()=>closed?'closed':match?.result?'finished':match?'playing':'waiting';
  const publicState=()=>({version:SLICE_VERSION,phase:phase(),seats:seats.map(s=>s?{id:s.id,name:s.name,build:{...s.build},connected:!!s.peer}:null),match:match?{...snapshot(match),events:eventLog.map(e=>({...e}))}:null});
  const send=(peer,msg)=>{try{peer.send(msg);}catch{/* transport closes independently */}};
- const broadcast=()=>{commit();const state=publicState();for(const s of seats)if(s?.peer)send(s.peer,{type:'state',state});};
+ const broadcast=(durable=true)=>{if(durable)commit();const state=publicState();for(const s of seats)if(s?.peer)send(s.peer,{type:'state',state});};
  const reject=(peer,error)=>{send(peer,{type:'error',error});return false;};
  function receive(peer,msg){
   if(closed||!msg||typeof msg!=='object'||Array.isArray(msg))return reject(peer,'invalid message');
@@ -50,7 +50,7 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
   }
   if(owned===undefined)return reject(peer,'join required');
   if(msg.type==='input'){
-   if(!match||Object.keys(msg).some(k=>!['type','seq','held'].includes(k)))return reject(peer,'invalid input');
+   if(!match||!seats.every(s=>s?.peer)||Object.keys(msg).some(k=>!['type','seq','held'].includes(k)))return reject(peer,'invalid input');
    return submitInput(match,owned,{seq:msg.seq,held:msg.held})||reject(peer,'input rejected');
   }
   if(msg.type==='leave'&&Object.keys(msg).length===1){
@@ -69,22 +69,25 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
  }
  function tick(){
   if(closed)return;
-  clock++;
+  clock++;let expired=false;
   for(const s of seats){
    if(!s||s.peer||s.disconnectedAt===null||clock-s.disconnectedAt<RECONNECT_TICKS)continue;
-   if(match&&!match.result){const other=seats[1-s.id];match.result={winner:other?.peer?other.id:null,reason:'disconnect',tick:match.tick};}
-   if(!match)seats[s.id]=null;
+   if(match&&!match.result){const other=seats[1-s.id];match.result={winner:other?.peer?other.id:null,reason:'disconnect',tick:match.tick};expired=true;}
+   if(!match){seats[s.id]=null;expired=true;}
   }
+  let advanced=false;
   if(match&&!match.result&&seats.every(s=>s.peer)){
-   tickMatch(match);
+   tickMatch(match);advanced=true;
    for(const [index,event] of match.events.entries())eventLog.push({...event,id:match.tick+':'+index});
    if(eventLog.length>64)eventLog.splice(0,eventLog.length-64);
   }
   // Pause rather than allow free damage against a disconnected player.
   // A finite reconnect deadline still runs on server ticks.
   if(match?.result&&seats.every(s=>!s.peer)){closed=true;commit();return;}
-  if(clock%3===0&&seats.some(s=>s?.peer))broadcast();
-  else if(clock%60===0&&seats.some(Boolean))commit();
+  if(expired)broadcast(true);
+  else if(advanced&&clock%3===0)broadcast(true);
+  else if(match?.result&&advanced)broadcast(true);
+  else if(!advanced&&clock%60===0&&seats.some(s=>s?.peer))broadcast(false);
  }
  return {receive,disconnect,tick,publicState,phase,checkpoint,isIdle:()=>closed||seats.every(s=>!s)};
 }
