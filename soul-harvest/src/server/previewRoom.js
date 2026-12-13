@@ -1,15 +1,29 @@
 // Transport-independent private preview room. Peer identity is supplied by the server,
 // never by the message. A seat can only be resumed with its server-issued credential.
-import {createPreviewMatch,validateBuild,submitInput,clearInput,tickMatch,snapshot,PROFILES,DEFENSES,SLICE_VERSION} from './previewMatch.js';
+import {createPreviewMatch,restorePreviewMatch,validateBuild,submitInput,clearInput,tickMatch,snapshot,PROFILES,DEFENSES,SLICE_VERSION} from './previewMatch.js';
 export const RECONNECT_TICKS=60*20;
-export function createPreviewRoom({token}){
+export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Date.now()}){
  if(typeof token!=='function')throw Error('secure token issuer required');
  const seats=[null,null];let match=null,clock=0,closed=false;
  const peers=new Map(),eventLog=[];
+ const checkpoint=()=>({version:SLICE_VERSION,savedAt:now(),clock,closed,seats:seats.map(s=>s?{id:s.id,name:s.name,build:{...s.build},credential:s.credential,disconnectedAt:s.disconnectedAt}:null),match:match?JSON.parse(JSON.stringify(match)):null,events:eventLog.map(e=>({...e}))});
+ if(restore){
+  if(restore.version!==SLICE_VERSION||!Array.isArray(restore.seats)||restore.seats.length!==2)throw Error('checkpoint version mismatch');
+  clock=restore.clock;closed=!!restore.closed;
+  const elapsedTicks=Math.max(0,Math.floor((now()-restore.savedAt)*60/1000));
+  // Recovered transports are always disconnected, even if their previous socket was open.
+  for(const [id,s] of restore.seats.entries())if(s)seats[id]={...s,id,peer:null,disconnectedAt:s.disconnectedAt??clock};
+  if(restore.match)match=restorePreviewMatch(restore.match);
+  eventLog.push(...(restore.events||[]).slice(-64));
+  clock+=elapsedTicks;
+  for(const s of seats){if(!s||clock-s.disconnectedAt<RECONNECT_TICKS)continue;if(!match)seats[s.id]=null;else if(!match.result)match.result={winner:null,reason:'server-recovery-timeout',tick:match.tick};}
+  if(match?.result)closed=true;
+ }
+ const commit=()=>persist(checkpoint());
  const phase=()=>closed?'closed':match?.result?'finished':match?'playing':'waiting';
  const publicState=()=>({version:SLICE_VERSION,phase:phase(),seats:seats.map(s=>s?{id:s.id,name:s.name,build:{...s.build},connected:!!s.peer}:null),match:match?{...snapshot(match),events:eventLog.map(e=>({...e}))}:null});
  const send=(peer,msg)=>{try{peer.send(msg);}catch{/* transport closes independently */}};
- const broadcast=()=>{const state=publicState();for(const s of seats)if(s?.peer)send(s.peer,{type:'state',state});};
+ const broadcast=()=>{commit();const state=publicState();for(const s of seats)if(s?.peer)send(s.peer,{type:'state',state});};
  const reject=(peer,error)=>{send(peer,{type:'error',error});return false;};
  function receive(peer,msg){
   if(closed||!msg||typeof msg!=='object'||Array.isArray(msg))return reject(peer,'invalid message');
@@ -22,15 +36,15 @@ export function createPreviewRoom({token}){
    const credential=token();
    if(typeof credential!=='string'||credential.length<32||seats.some(s=>s?.credential===credential))throw Error('invalid token issuer');
    seats[id]={id,name:msg.name.trim(),build,credential,peer,disconnectedAt:null};peers.set(peer,id);
-   send(peer,{type:'seat',id,credential,catalogue:Object.keys(PROFILES),defenses:[...DEFENSES]});
    if(seats.every(Boolean))match=createPreviewMatch(seats.map(s=>s.build));
+   commit();send(peer,{type:'seat',id,credential,catalogue:Object.keys(PROFILES),defenses:[...DEFENSES]});
    broadcast();return true;
   }
   if(msg.type==='resume'){
    if(owned!==undefined||typeof msg.credential!=='string'||msg.credential.length>128||Object.keys(msg).some(k=>!['type','credential'].includes(k)))return reject(peer,'invalid resume');
    const seat=seats.find(s=>s&&s.credential===msg.credential);
    if(!seat||seat.peer||seat.disconnectedAt===null||clock-seat.disconnectedAt>=RECONNECT_TICKS)return reject(peer,'cannot resume');
-   seat.peer=peer;seat.disconnectedAt=null;peers.set(peer,seat.id);
+   seat.peer=peer;seat.disconnectedAt=null;peers.set(peer,seat.id);commit();
    send(peer,{type:'seat',id:seat.id,credential:seat.credential,catalogue:Object.keys(PROFILES),defenses:[...DEFENSES]});
    broadcast();return true;
   }
@@ -68,8 +82,9 @@ export function createPreviewRoom({token}){
   }
   // Pause rather than allow free damage against a disconnected player.
   // A finite reconnect deadline still runs on server ticks.
-  if(match?.result&&seats.every(s=>!s.peer)){closed=true;return;}
-  if(clock%3===0)broadcast();
+  if(match?.result&&seats.every(s=>!s.peer)){closed=true;commit();return;}
+  if(clock%3===0&&seats.some(s=>s?.peer))broadcast();
+  else if(clock%60===0&&seats.some(Boolean))commit();
  }
- return {receive,disconnect,tick,publicState,phase,isIdle:()=>closed||seats.every(s=>!s)};
+ return {receive,disconnect,tick,publicState,phase,checkpoint,isIdle:()=>closed||seats.every(s=>!s)};
 }
