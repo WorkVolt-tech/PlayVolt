@@ -1,3 +1,4 @@
+import {moveAngle,moveExt,blades,traceAttack,refreshWhip} from '../combat/bladeRules.js';
 import {takeDamage,afflict,stepStatus,tickDefenseTimers,tickResources} from '../combat/hitRules.js';
 import {sharedDamageMultiplier} from '../sharedCombat.js';
 import { tickCombo, tickAttackBuffer, bufferAttack, beginAttack, finishAttack, continueAttack, stepPlunge, endPlunge, advanceAttackTime, releaseDueShots } from '../combat/attackRules.js';
@@ -151,19 +152,7 @@ export const player = {
           addPart(this.x + this.dir * 30, this.y + d.oy, d.heavy ? '#ffaa44' : '#e8d8b0', d.heavy ? 10 : 5, d.heavy ? 6 : 4);
           if (d.heavy) shake.t = Math.max(shake.t, 3);
         }
-        if (d.shot) { /* no blade to trace */ } else if (a.t >= d.a0 && prevT <= d.a1) {
-          // trace every blade from where it was last step to where it is now — hits land only where steel passes
-          const pts = [];
-          for (const b of this.blades()) {
-            const previous=a.prev[b.key]||b.at(d.a0);
-            sweep(previous,b.pose,b.shape,pts);
-            if(b.shape.chain)whipFrame={attack:a,previous,shape:b.shape,len:d.blade};
-            a.prev[b.key]=b.pose;
-          }
-          const bb = bbox(pts);
-          this.atkBox = bb ? { pts, wx: (bb.x0 + bb.x1) / 2, y: (bb.y0 + bb.y1) / 2, w: bb.x1 - bb.x0, h: bb.y1 - bb.y0,
-                          dmg: d.dmg, kb: d.kb, stop: d.stop, shake: d.shake, heavy: d.heavy, pogo: d.pogo, pull: d.pull, stun: d.stun, launch: d.launch, exec: d.exec, hit: a.hit } : null;
-        } else this.atkBox = null;
+        whipFrame=traceAttack(this,a,prevT,()=>this.blades())||whipFrame;
         finishAttack(this,a,()=>this.startAttack(down));
       }
       continueAttack(this,ok,held.attack,autoFire,()=>this.startAttack(down));
@@ -180,13 +169,7 @@ export const player = {
     if (this.onGround) this.runPhase += Math.abs(this.vx) * .085;
     if (!this.onGround) this.crouching = false;
     this.crouchAmt += ((this.crouching ? 1 : 0) - this.crouchAmt) * .35;
-    // Refresh after movement so the hitbox matches the rendered chain.
-    if(whipFrame&&this.atkBox&&this.atkBox.hit===whipFrame.attack.hit){
-      const a=whipFrame.attack,pose=whipWorldPose(this,a.def,Math.min(a.t,a.def.a1),whipFrame.len);
-      const pts=sweep(whipFrame.previous,pose,whipFrame.shape,[]),bb=bbox(pts);
-      a.prev.main=pose;
-      if(bb)Object.assign(this.atkBox,{pts,wx:(bb.x0+bb.x1)/2,y:(bb.y0+bb.y1)/2,w:bb.x1-bb.x0,h:bb.y1-bb.y0});
-    }
+    refreshWhip(this,whipFrame,whipWorldPose);
   },
 
   startAttack(down) {
@@ -212,55 +195,15 @@ export const player = {
     }
   },
 
-  // blade angle along a move's timeline: wind-up pulls back, the strike eases out, then it holds
-  moveAngle(d, t) {
-    const s = Math.sign(d.to - d.from) || 1, start = d.from - s * .4;
-    if (t < d.a0) { const k = t / d.a0; return d.from + (start - d.from) * (1 - (1 - k) * (1 - k)); }
-    if (t <= d.a1) { const k = (t - d.a0) / (d.a1 - d.a0); return start + (d.to - start) * (1 - Math.pow(1 - k, 3)); }
-    return d.to;
-  },
-  // stabs drive the hand forward
-  moveExt(d, t) {
-    if (!d.thrust) return 0;
-    if (t < d.a0) return -3 * t / d.a0;
-    if (t <= d.a1) {
-      const k = (t - d.a0) / (d.a1 - d.a0);
-      if (d.jabs) return d.thrust * Math.abs(Math.sin(Math.PI * k * d.jabs));   // repeated quick thrusts: in, back, in again
-      return d.thrust * (1 - (1 - k) * (1 - k));
-    }
-    return Math.max(0, d.thrust * (1 - (t - d.a1) / 90));
-  },
+  moveAngle(d,t){return moveAngle(d,t);},
+  moveExt(d,t){return moveExt(d,t);},
   offAngle() {                              // off-hand dagger, when it is the one striking (or both are)
     const a = this.atk; if (!a || !(a.def.off || a.def.both)) return null;
     return this.moveAngle(a.def, a.t) + (a.def.both ? .35 : 0);
   },
   mainExt() { const a = this.atk; return a && !a.def.off ? this.moveExt(a.def, a.t) : 0; },
   offExt() { const a = this.atk; return a && (a.def.off || a.def.both) ? this.moveExt(a.def, a.t) : 0; },
-  // every blade that cuts in the current move, as poses for the sweep tracer (see combat/blade.js)
-  blades() {
-    const a = this.atk, d = a.def, out = [], dir = this.dir;
-    const upY = (this.crouchAmt || 0) * 11.5 - LIFT;
-    const w = S.kit.gear.weapon;
-    if (!d.off) {
-      const t = w.type, len = d.blade * (t === 'spear' && d.id !== 'tech' ? reachBonus() : 1);
-      const r0 = t === 'scythe' ? len * .55 : t === 'spear' ? len * .45 : t === 'axe' ? len * .5 : t === 'whip' ? 4 : t === 'gauntlets' ? 0 : 3;
-      const shape = { dir, arm: HIT_ARM, r0, r1: len + (t === 'axe' ? 5 : 2), hook: t === 'scythe' ? 24 : t === 'axe' ? 10 : 0 };
-      // Trace the full flexible centerline, from the first link to the tip.
-      const whip=t==='whip' && d.id!=='plunge';
-      if(whip){shape.chain=true;shape.arm=0;}
-      const at = time => {
-        if(whip)return whipWorldPose(this,d,time,len);
-        return {x:this.x+dir*SHOULDER.x,y:this.y+upY+SHOULDER.y,a:this.moveAngle(d,time),ext:this.moveExt(d,time)};
-      };
-      out.push({ key:'main',shape,at,pose:at(Math.min(a.t,d.a1)) });
-    }
-    if (d.off || d.both) {
-      const shape = { dir, arm: HIT_FAR_ARM, r0: 2, r1: OFF_DAGGER + 1, hook: 0 };
-      const at = t => ({ x: this.x + dir * FAR_SHOULDER.x, y: this.y + upY + FAR_SHOULDER.y, a: this.moveAngle(d, t) + (d.both ? .35 : 0), ext: this.moveExt(d, t) });
-      out.push({ key: 'off', shape, at, pose: at(Math.min(a.t, d.a1)) });
-    }
-    return out;
-  },
+  blades(){return blades(this,S.kit.gear.weapon.type,reachBonus,{LIFT,HIT_ARM,HIT_FAR_ARM,OFF_DAGGER,SHOULDER,FAR_SHOULDER},whipWorldPose);},
 
   // a solid wall right against your side (side = 1 right, -1 left), covering most of your body
   wallBeside(side){return wallBeside(this,platforms,side);},
