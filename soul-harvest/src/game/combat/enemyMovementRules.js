@@ -1,3 +1,4 @@
+import {constrainStormBloomRoot} from './stormBloomRules.js';
 // Original enemy locomotion, patrol, climb and terrain resolution.
 // Explicit geometry and random source make these rules usable on the server.
 import {targetMetrics} from './enemyAIRules.js';
@@ -28,6 +29,7 @@ export function climbEnemy(e,target){
 }
 export function moveEnemy(e,dt,{groundAt,resolveGroundCollision,pushOutSolids,width,height,ground}){
  const t=e.type;
+    constrainStormBloomRoot(e,dt);
     // physics
     if (t.flying) {
       e.vx *= .9; e.vy *= .9;
