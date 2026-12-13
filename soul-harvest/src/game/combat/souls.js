@@ -52,6 +52,11 @@ export const SOULS = [
 ];
 SOULS.push(...[{"id":"legendary_soul_ash","name":"Cinder Rupture","icon":"✦","col":"#ef9b61","mp":30,"cd":2800,"xp":25,"from":"Ashen Huntsman","legendary":true,"baseSkill":"fire","desc":"Legendary empowered fire attack"},{"id":"legendary_soul_blood","name":"Sable Flurry","icon":"✦","col":"#e75b79","mp":30,"cd":2800,"xp":25,"from":"The Sable Duelist","legendary":true,"baseSkill":"blood","desc":"Legendary empowered blood attack"},{"id":"legendary_soul_thorn","name":"Ancient Rootburst","icon":"✦","col":"#9eda72","mp":30,"cd":2800,"xp":25,"from":"Rootbound Leviathan","legendary":true,"baseSkill":"thorn","desc":"Legendary empowered thorn attack"},{"id":"legendary_soul_grave","name":"Pallbearer's Requiem","icon":"✦","col":"#b5b2df","mp":30,"cd":2800,"xp":25,"from":"The Nameless Pallbearer","legendary":true,"baseSkill":"drain","desc":"Legendary empowered drain attack"},{"id":"legendary_soul_rot","name":"Tyrant's Blight","icon":"✦","col":"#b4db56","mp":30,"cd":2800,"xp":25,"from":"The Mire Tyrant","legendary":true,"baseSkill":"venom","desc":"Legendary empowered venom attack"},{"id":"legendary_soul_storm","name":"Thunderlock Surge","icon":"✦","col":"#6edbff","mp":30,"cd":2800,"xp":25,"from":"The Broken Automaton","legendary":true,"baseSkill":"lightning","desc":"Legendary empowered lightning attack"},{"id":"legendary_soul_rime","name":"Winter's Collapse","icon":"✦","col":"#b6e9ff","mp":30,"cd":2800,"xp":25,"from":"The White Colossus","legendary":true,"baseSkill":"ice","desc":"Legendary empowered ice attack"},{"id":"legendary_soul_sun","name":"Fallen Judgment","icon":"✦","col":"#ffe0a0","mp":30,"cd":2800,"xp":25,"from":"The Fallen Inquisitor","legendary":true,"baseSkill":"holy","desc":"Legendary empowered holy attack"},{"id":"legendary_soul_void","name":"Emperor's Eclipse","icon":"✦","col":"#c0a0ff","mp":30,"cd":2800,"xp":25,"from":"The Hollow Emperor","legendary":true,"baseSkill":"void","desc":"Legendary empowered void attack"}]);
 SOULS.push(...[{"id":"fusion_eclipse","name":"Eclipse Nova","icon":"☯","col":"#d7a5ff","mp":42,"cd":4500,"xp":0,"recipe":["holy","void"],"desc":"Release holy and void abilities together."},{"id":"fusion_tempest","name":"Frostfire Tempest","icon":"✧","col":"#a7deff","mp":38,"cd":3800,"xp":0,"recipe":["fire","ice"],"desc":"Release fire and frost abilities together."},{"id":"fusion_storm","name":"Storm Bloom","icon":"✦","col":"#d1f49b","mp":36,"cd":3800,"xp":0,"recipe":["lightning","thorn"],"desc":"Release lightning and thorn abilities together."}]);
+SOULS.push(
+{id:'echo_retainer',name:'Royal Breaker',icon:'⚔',col:'#e4be79',mp:24,cd:1300,xp:24,from:'Hollow Retainer',parents:['blood','void'],desc:'A golden shockwave strikes foes in front and staggers them.'},
+{id:'echo_memory',name:'Memory Fragments',icon:'✧',col:'#f1ddb0',mp:22,cd:1100,xp:22,from:'Memory Shade',parents:['ghost','holy'],desc:'Five seeking fragments pierce the darkness.'},
+{id:'echo_scribe',name:'Final Inscription',icon:'▤',col:'#d6b8ee',mp:30,cd:1800,xp:26,from:'Ash Scribe',parents:['skull','void'],desc:'Three delayed seals erupt beneath nearby enemies.'}
+);
 export const CREATURE_SOULS = SOULS.filter(s => s.parents);
 export const SOUL = Object.fromEntries(SOULS.map(x => [x.id, x]));
 
@@ -59,6 +64,9 @@ export const SOUL = Object.fromEntries(SOULS.map(x => [x.id, x]));
 // Any collected soul can also sit in a passive soul slot, where it gives a constant bonus that grows with its rank
 // (more of that soul collected = stronger). Passive attribute points count toward your attribute totals.
 export const PASSIVE = {
+ echo_retainer:{name:'Royal Resolve',stats:r=>({def:2*r,dmgPct:2*r}),desc:r=>`+${2*r} DEF and +${2*r}% physical damage`},
+ echo_memory:{name:'Remembered Light',stats:r=>({mp:6*r,crit:r}),desc:r=>`+${6*r} max MP and +${r}% critical chance`},
+ echo_scribe:{name:'Forbidden Lore',stats:r=>({spell:3*r,critDmg:2*r}),desc:r=>`+${3*r} spell power and +${2*r}% critical damage`},
   bat:       { name: 'Night Wings',   stats: r => ({ as: 3 * r }),                 desc: r => `+${3 * r}% attack speed` },
   bone:      { name: 'Bone Marrow',   stats: r => ({ attr: { str: 2 * r } }),       desc: r => `+${2 * r} STR` },
   ghost:     { name: 'Ethereal',      stats: r => ({ attr: { luk: 2 * r }, dashPct: 3 * r }), desc: r => `+${2 * r} LUK, dash recovers ${3 * r}% faster` },

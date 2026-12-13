@@ -298,9 +298,9 @@ V('abyss_caller', 'necromancer', 'Abyss Caller', { souls: ['caller', 'void'], el
 V('void_husk', 'skeleton', 'Void Husk', { souls: ['husk', 'void'], elem: 'void', hpMul: 1.2, pal: { bone: '#5a4a6a', eye: '#ff44ff', blade: '#8a2aff' } });
 
 // Frontier creatures: distinct silhouettes and attack rotations, with established soul drops.
-V('echo_knight','blood_knight','Hollow Retainer',{souls:['abyssal','void'],elem:'void',hpMul:1.65,spdMul:1.15});
-V('echo_wisp','ghost','Memory Shade',{souls:['voidphase','ghost'],elem:'void',hpMul:1.5,spdMul:1.3});
-V('echo_scribe','necromancer','Ash Scribe',{souls:['caller','skull'],elem:'void',hpMul:1.5,minion:'void_husk'});
+V('echo_knight','blood_knight','Hollow Retainer',{souls:['echo_retainer','void'],elem:'void',hpMul:1.65,spdMul:1.15});
+V('echo_wisp','ghost','Memory Shade',{souls:['echo_memory','ghost'],elem:'void',hpMul:1.5,spdMul:1.3});
+V('echo_scribe','necromancer','Ash Scribe',{souls:['echo_scribe','skull'],elem:'void',hpMul:1.5,minion:'void_husk'});
 const echoVolley={name:'memory shards',windup:720,active:90,recover:650,dmg:0,onStart:e=>{const a=Math.atan2(player.y-e.y,player.x-e.wx);for(let i=-1;i<=1;i++)shoot(e,a+i*.25,4.3,{dmg:18,r:5,col:'#e9cb8b'});}};
 const echoRush={name:'royal charge',heavy:true,windup:850,active:470,recover:900,dmg:25,move:e=>{e.vx=e.dir*8;},box:e=>({x:e.wx+e.dir*12,y:e.y,w:38,h:42})};
 ET.echo_knight.ai=e=>{const {dist}=e.toPlayer();e.face();if(e.cool<=0&&dist<240)e.begin(dist<60?ET.blood_knight.attacks.cleave:echoRush);else if(dist>45)e.walk(e.type.speed);};

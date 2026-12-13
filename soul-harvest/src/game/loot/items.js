@@ -19,6 +19,7 @@ export const gearLevel=lv=>Math.max(1,Math.floor(Math.max(1,Number(lv)||1)/5)*5)
 export const canEquipItem=(inst,level)=>!!inst&&gearLevel(inst.lv)<=level;
 export const gearPower=inst=>(1+(gearLevel(inst.lv)-1)*.055)*(RARITY[inst.rarity]||RARITY.common).power;
 export const SETS={
+ echo:{name:'Echoes of Royalty',min:25,region:'echo',pieces:['echo_circlet','echo_plate','echo_mantle','echo_grips','echo_steps'],bonuses:[{n:2,stats:{def:8},text:'+8 DEF'},{n:3,stats:{hp:50,mp:25},text:'+50 HP, +25 MP'},{n:4,stats:{dmgPct:10},text:'+10% physical damage'},{n:5,stats:{skillPct:12},text:'+12% skill power'}]},
   crimson:{name:'Crimson Vanguard',min:5,region:'keep',pieces:['crimson_hood','crimson_plate','bloodied_grips','warden_greaves','blood_cape'],bonuses:[{n:2,stats:{def:4},text:'+4 DEF'},{n:3,stats:{hp:25},text:'+25 max HP'},{n:4,stats:{dmgPct:8},text:'+8% attack damage'},{n:5,stats:{skillPct:8},text:'+8% skill power'}]},
   clockwork:{name:'Clockwork Arsenal',min:10,region:'clock',pieces:['brass_helm','chainmail','gilded_gauntlets','iron_greaves','clockwork_cape'],bonuses:[{n:2,stats:{def:4},text:'+4 DEF'},{n:3,stats:{as:5},text:'+5% attack speed'},{n:4,stats:{reload:10},text:'+10% reload speed'},{n:5,stats:{dmgPct:8},text:'+8% attack damage'}]},
   frost:{name:'Frozen Choir',min:10,region:'frost',pieces:['frost_crown','glacier_plate','rime_boots','ghost_shroud'],bonuses:[{n:2,stats:{def:4},text:'+4 DEF'},{n:3,stats:{mp:20},text:'+20 max mana'},{n:4,stats:{spell:12,skillPct:8},text:'+12 soul power, +8% skill power'}]}

@@ -691,7 +691,7 @@ MAPS.echo_frontier={name:'The Ashen Crossing',region:'echo',theme:'abyss',w:5600
  ground:[[0,760,1750,40],[1880,760,1820,40],[3830,760,1770,40]],plats:[[350,680,160],[650,600,160],[1000,520,180],[1500,680,180],[1720,650,200],[2050,680,150],[2450,600,160],[2850,520,160],[3400,680,200],[3660,650,200],[4100,680,160],[4450,600,180],[4850,520,180]],
  portals:[{id:'west',x:40,y:760,to:'abyss2',at:'echo_frontier',label:'Heart of the Abyss'},{id:'east',x:5560,y:760,to:'echo_archive',at:'west',label:'Archive of Lost Names'}],
  waystone:{id:'echo_frontier',x:160,y:760,name:'The Ashen Crossing'},
- npcs:[{x:320,y:760,kind:'quest',quest:'echo_scout'}],
+ npcs:[{x:320,y:760,kind:'quest',quest:'echo_scout'},{x:460,y:760,kind:'quest',quest:'echo_guard'}],
  spawns:[{t:'echo_knight',x:650,y:760},{t:'echo_wisp',x:1050,y:400},{t:'gargoyle',x:1500,y:570},{t:'echo_scribe',x:2400,y:760,elite:true},{t:'echo_knight',x:2950,y:760},{t:'echo_wisp',x:3450,y:550},{t:'echo_scribe',x:4100,y:760},{t:'echo_knight',x:4900,y:760,elite:true},{t:'gargoyle',x:5300,y:580}],
  chests:[{id:'echo_crossing_cache',x:1080,y:520,gold:900}]};
 MAPS.echo_archive={name:'Archive of Lost Names',region:'echo',theme:'crypt',w:3600,h:620,floor:580,lvl:27,foe:1.6,
@@ -721,6 +721,7 @@ export const TRIALS = {
 //   hunt:  slay a number of one kind of monster, anywhere
 //   free:  break them out of a cage or a block of ice
 export const QUESTS = {
+ echo_guard:{name:'The Last Oath',who:'The Broken Guard',look:'knight',kind:'hunt',type:'echo_knight',count:8,intro:'The retainers still obey a dead king. Break their oath. Defeat eight of them.',active:'Eight retainers. Free them from their oath.',ready:'The oath is broken. Take my circlet, and let the old kingdom rest.',done:'The crown has no claim upon us.',reward:{gold:1400,xp:2200,gear:['head','echo_circlet']}},
   echo_scout:{name:'Names in the Ash',who:'The Forgotten Scout',look:'scout',kind:'hunt',type:'echo_wisp',count:12,
     intro:'The Devourer is gone, but something beyond the breach is erasing the names of the dead. Free twelve wandering souls. Their memories may survive.',
     active:'Twelve wandering ghosts. Let their names return to the world.',

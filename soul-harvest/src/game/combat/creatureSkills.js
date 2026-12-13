@@ -291,4 +291,17 @@ const CREATURE_FX = ({
     for (let i = 0; i < 5; i++) game.later(i * 60, () => { const x = player.x + dir * (40 + i * 40); spikeFx(x, y, '#5a3a7a', 34);
       for (const e of foes()) if (Math.abs(e.wx - x) < 26 && Math.abs(e.y + e.h / 2 - y) < 60) { zap(e, d, '#c080ff'); if (!e.isBoss) e.vx += Math.sign(mid - e.wx) * 3; } });
   },
+  echo_retainer(g,k){
+    const d=D(g,k,24,1.1),dir=player.dir;
+    missile({wx:player.x+dir*18,y:player.y-4,vx:dir*8,vy:0,r:18,dmg:0,txt:'#e4be79',pierce:true,life:700,
+      impact(m,e){if(e){zap(e,d,'#e4be79');if(!e.isBoss)e.stun=Math.max(e.stun||0,450);}},
+      draw(){glow(worldToScreen(this.wx),this.y,'#e4be79',20,.4);}});
+  },
+  echo_memory(g,k){
+    const d=D(g,k,12,.75);for(let i=0;i<5;i++){const a=(i-2)*.18;missile({wx:player.x,y:player.y-12,vx:player.dir*Math.cos(a)*8,vy:Math.sin(a)*8,r:6,dmg:d,homing:.08,life:1100,txt:'#f1ddb0'});}
+  },
+  echo_scribe(g,k){
+    const d=D(g,k,26,1.15),ts=nearest(g,player.x,player.y,3);if(!ts.length)return false;
+    ts.forEach((e,i)=>{const x=e.wx,y=e.y;ring(x,y,'#d6b8ee',55,450+i*120,.6);game.later(450+i*120,()=>{ring(x,y,'#f1ddb0',70,300,.7);for(const o of around(x,y,70))zap(o,d,'#d6b8ee');});});
+  },
 });
