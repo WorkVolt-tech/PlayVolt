@@ -26,9 +26,15 @@ const kit={stats:{speed:0},ids:{}},moves={trait:{}};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function fighter(id,build){
  const f={id,skill:build.skill,defense:build.defense,x:id===0?200:400,y:FLOOR_Y-18,w:22,h:36,vx:0,vy:0,dir:id===0?1:-1,onGround:true,hp:120,maxHp:120,mp:60,maxMp:60,dead:false,clock:0,animT:0,iframes:0,dodgeT:0,dashCD:0,dashT:0,guardStart:-1e9,airJumps:1,airDash:true,coyote:100,jumpBuf:0,wallKick:0,squash:0,stunT:0,chillT:0,frozen:0,root:0,skillCD:0,seq:-1,input:idle(),edges:idle(),lastInputTick:0};
- // Shared soul rules use wx; shared player rules use x.
- Object.defineProperty(f,'wx',{get(){return this.x;},set(v){this.x=v;}});
- return f;
+ return attachPosition(f);
+}
+// Restore the non-enumerable alias after a durable JSON checkpoint.
+function attachPosition(f){Object.defineProperty(f,'wx',{get(){return this.x;},set(v){this.x=v;},configurable:true});return f;}
+export function restorePreviewMatch(saved){
+ if(!saved||!Array.isArray(saved.fighters)||saved.fighters.length!==2||!Number.isSafeInteger(saved.tick))throw Error('invalid checkpoint');
+ const m=JSON.parse(JSON.stringify(saved));
+ for(const f of m.fighters){validateBuild({skill:f.skill,defense:f.defense});attachPosition(f);f.input=idle();f.edges=idle();}
+ return m;
 }
 export function validateBuild(build){
  if(!build||typeof build!=='object'||Array.isArray(build)||Object.keys(build).some(k=>!['skill','defense'].includes(k))||!Object.hasOwn(PROFILES,build.skill)||!DEFENSES.includes(build.defense))throw Error('invalid build');
