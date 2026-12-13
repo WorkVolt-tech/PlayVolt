@@ -1,3 +1,4 @@
+import {targetMetrics,faceTarget} from '../combat/enemyAIRules.js';
 import {interceptSharedHit,updateSharedReplica,emitSharedAttack} from '../sharedCombat.js';
 import { enemyStats, enemyIncomingDamage } from '../combat/enemyRules.js';
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
@@ -127,8 +128,8 @@ export class Enemy {
     }
   }
   // ── helpers used by the AI scripts
-  toPlayer() { const dx = player.x - this.wx, dy = player.y - this.y; return { dx, dy, dist: Math.abs(dx), d2: Math.hypot(dx, dy) }; }
-  face() { const dx = player.x - this.wx; if (Math.abs(dx) > 4) this.dir = dx > 0 ? 1 : -1; }
+  toPlayer() { return targetMetrics(this,player); }
+  face() { faceTarget(this,player); }
   walk(speed) { this.vx = this.dir * speed * (this.slowT > 0 ? .55 : 1); }   // cryogenic rounds slow
   // stroll back and forth across the platform, turning at edges and walls
   patrol() {

@@ -1,3 +1,4 @@
+import {signatureAI} from '../combat/enemyAIRules.js';
 // Signature attacks: every regional creature keeps its base creature's moves (so they stay readable) and adds one
 import { ctx, enemyShots } from '../core/state.js';
 import { addPart, worldToScreen } from '../core/util.js';
@@ -114,11 +115,6 @@ export function applySignatures(ET) {
     const t = ET[id]; if (!t) continue;
     const base = t.ai;
     sig.atk.sig = id; t.signature = sig.atk;
-    t.ai = (e, dt) => {
-      // strict alternation: signature, then a normal attack, then the signature again (when it fits)
-      if (e.cool <= 0 && !e.atk && !e.sigDone) { const info = e.toPlayer(); if (sig.when(e, info)) { e.sigDone = true; e.begin(sig.atk); return; } }
-      base(e, dt);
-      if (e.atk && !e.atk.sig) e.sigDone = false;
-    };
+    t.ai = (e,dt) => signatureAI(e,dt,sig,base,()=>e.toPlayer());
   }
 }

@@ -1,3 +1,4 @@
+import {enemyAI} from '../combat/enemyAIRules.js';
 // Enemy and boss definitions: stats, behaviour (ai) and attacks, and how each one is drawn.
 import { SOUL, SOULS } from '../combat/souls.js';
 import { GROUND, ctx, shake } from '../core/state.js';
@@ -12,6 +13,7 @@ import { platforms } from '../world/level.js';
 // ── ENEMY TYPES ───────────────────────────────────
 // colours come from the type's palette (pal) so regional variants can reuse a body: pc(e, key, default)
 const pc = (e, k, d) => (e.type.pal && e.type.pal[k]) || d;
+const aiDeps=()=>({types:ET,wardenAttacks:BOSS_TYPE.attacks,echoRush,echoVolley,climb,random:Math.random,minionCount:()=>game.enemies.filter(m=>m.minion&&!m.dead).length});
 export const ET = {
   // Sword skeleton: walks up, raises its blade and slashes; sometimes lunges. Follows you up onto platforms.
   skeleton: {
@@ -22,14 +24,7 @@ export const ET = {
       lunge: { swing: true, windup: 520, active: 200, recover: 600, dmg: 13, box: e => e.strikeBox(48, 30, -4),
                onStart: e => { e.vx = e.dir * 6.5; } },
     },
-    ai(e) {
-      const { dist } = e.toPlayer(); e.face();
-      if (climb(e)) return;
-      if (e.cool <= 0 && dist < 46) e.begin(ET.skeleton.attacks.slash);
-      else if (e.cool <= 0 && dist > 75 && dist < 120 && Math.random() < .02) e.begin(ET.skeleton.attacks.lunge);
-      else if (dist > 40) e.walk(e.type.speed);
-      else e.vx *= .7;
-    },
+    ai(e,dt) { enemyAI.skeleton(e,dt,player,aiDeps()); },
     draw(ctx, e) {
       const bone = pc(e, 'bone', '#d4c4a0'); ctx.strokeStyle = bone; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
       const lean = e.state === 'windup' ? -.12 * e.prog : e.state === 'active' ? .18 : 0;
@@ -58,14 +53,7 @@ export const ET = {
               box: e => ({ x: e.wx, y: e.y, w: 22, h: 18 }),
               recoverMove: e => { e.vy = -2.5; } },
     },
-    ai(e, dt) {
-      const { dx, dy, d2 } = e.toPlayer();
-      e.orbit += dt * .0025; e.face();
-      const tx = player.x + Math.cos(e.orbit) * 90, ty = player.y + e.hover + Math.sin(e.orbit * 2) * 14;
-      e.vx += Math.sign(tx - e.wx) * .35; e.vy += Math.sign(ty - e.y) * .3;
-      e.vx = Math.max(-3, Math.min(3, e.vx)); e.vy = Math.max(-2.5, Math.min(2.5, e.vy));
-      if (e.cool <= 0 && d2 < 170 && dy > 20) e.begin(ET.bat.attacks.dive);
-    },
+    ai(e,dt) { enemyAI.bat(e,dt,player,aiDeps()); },
     draw(ctx, e) {
       const diving = e.state === 'active', fl = diving ? .9 : Math.sin(e.animT * .35) * .45;
       if (diving) ctx.rotate(Math.atan2(e.vy, Math.abs(e.vx)) * .6);
@@ -87,13 +75,7 @@ export const ET = {
                move: e => { e.vx = e.dvx; e.vy = e.dvy; },
                box: e => ({ x: e.wx, y: e.y, w: 22, h: 28 }) },
     },
-    ai(e) {
-      const { dx, dy, d2 } = e.toPlayer(); e.face();
-      if (d2 > 110) { e.vx += Math.sign(dx) * .18; e.vy += Math.sign(dy - 10) * .12; }
-      else { e.vx *= .9; e.vy += Math.sin(e.animT * .05) * .05; }
-      e.vx = Math.max(-e.type.speed, Math.min(e.type.speed, e.vx)); e.vy = Math.max(-1, Math.min(1, e.vy));
-      if (e.cool <= 0 && d2 < 150) e.begin(ET.ghost.attacks.phase);
-    },
+    ai(e,dt) { enemyAI.ghost(e,dt,player,aiDeps()); },
     draw(ctx, e) {
       const grow = e.state === 'windup' ? 1 + e.prog * .25 : 1, wv = Math.sin(e.animT * .09) * 3;
       ctx.scale(grow, grow);
@@ -116,12 +98,7 @@ export const ET = {
                 move: e => { e.vx = e.dir * 7.2; if (e.animT % 3 === 0) addPart(e.wx - e.dir * 10, e.y + 18, '#5a3a3a', 2, 2); },
                 box: e => ({ x: e.wx + e.dir * 8, y: e.y, w: 30, h: 38 }) },
     },
-    ai(e) {
-      const { dist, dy } = e.toPlayer(); e.face();
-      if (e.cool <= 0 && dist < 62) e.begin(ET.blood_knight.attacks.cleave);
-      else if (e.cool <= 0 && dist > 130 && dist < 300 && Math.abs(dy) < 30) e.begin(ET.blood_knight.attacks.charge);
-      else if (dist > 50) e.walk(e.type.speed);
-    },
+    ai(e,dt) { enemyAI.blood_knight(e,dt,player,aiDeps()); },
     draw(ctx, e) {
       const charging = e.atk && e.atk.move && e.state !== 'recover';
       if (charging) ctx.rotate(.18);
@@ -149,14 +126,7 @@ export const ET = {
       summon: { windup: 900, active: 60, recover: 700, dmg: 0, heavy: true,
                 onStart: e => { e.casts++; for (const s of [-1, 1]) { const mt = e.type.minion ? ET[e.type.minion] : ET.skeleton; const m = new Enemy({ ...mt, hp: 32 }, e.wx + s * 34, e.y + e.h / 2 - mt.h / 2, { minion: true }); m.alertT = 30; m.cool = 900; game.enemies.push(m); } addPart(e.wx, e.y + 18, '#9933cc', 16, 4); } },
     },
-    ai(e) {
-      const { dx, dist } = e.toPlayer(); e.face();
-      const minions = game.enemies.filter(m => m.minion && !m.dead).length;
-      if (dist < 140) { e.vx = -Math.sign(dx) * e.type.speed * 1.3; if (dist < 80 && e.onGround && e.jumpCD <= 0) { e.vy = -8; e.jumpCD = 1800; } }
-      else if (dist > 300) e.walk(e.type.speed);
-      else e.vx *= .8;
-      if (e.cool <= 0 && dist < 420) e.begin(e.casts % 3 === 2 && minions < 2 ? ET.necromancer.attacks.summon : ET.necromancer.attacks.orb);
-    },
+    ai(e,dt) { enemyAI.necromancer(e,dt,player,aiDeps()); },
     draw(ctx, e) {
       const casting = e.state === 'windup', glowR = casting ? 8 + e.prog * 14 : 8;
       ctx.lineCap = 'round'; ctx.lineWidth = 3; legs(ctx, e, pc(e, 'robe', '#0e0820'), 13, 10);
@@ -188,13 +158,7 @@ export const ET = {
               box: e => ({ x: e.wx, y: e.y + 4, w: 30, h: 34 }),
               recoverMove: (e, p) => { if (p > .5) e.vy = -1.8; } },
     },
-    ai(e) {
-      const { dx, dist } = e.toPlayer(); e.face();
-      const ty = Math.min(player.y - 120, 150);
-      e.vx += Math.sign(dx) * .2; e.vx = Math.max(-e.type.speed, Math.min(e.type.speed, e.vx));
-      e.vy += Math.sign(ty - e.y) * .15; e.vy = Math.max(-2, Math.min(2, e.vy));
-      if (e.cool <= 0 && dist < 26 && e.y < player.y - 50) e.begin(ET.gargoyle.attacks.slam);
-    },
+    ai(e,dt) { enemyAI.gargoyle(e,dt,player,aiDeps()); },
     draw(ctx, e) {
       const falling = e.state === 'active', wing = falling ? -.9 : e.state === 'windup' ? .6 : Math.sin(e.animT * .2) * .3;
       ctx.fillStyle = pc(e, 'body', '#222230'); ctx.fillRect(-14, -18, 28, 36);
@@ -225,15 +189,7 @@ export const BOSS_TYPE = {
                for (let i = 0; i < n; i++) shoot(e, base + (i - (n - 1) / 2) * .2, 4.2, { dmg: 14, col: '#ff2244', r: 7 });
                if (e.phase2 && game.enemies.filter(m => m.minion && !m.dead).length < 3) for (const s of [-1, 1]) { const b = new Enemy(ET.bat, e.wx + s * 60, e.y - 80, { minion: true }); b.rise = 0; b.alertT = 30; game.enemies.push(b); } } },
   },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face();
-    const A = BOSS_TYPE.attacks;
-    if (e.cool <= 0) {
-      if (dist < 90) e.begin(A.reap);
-      else if (dist < 340 && Math.random() < .5) e.begin(A.leap);
-      else e.begin(A.bolts);
-    } else if (dist > 70) e.walk(e.type.speed * (e.phase2 ? 1.4 : 1));
-  },
+  ai(e,dt) { enemyAI.warden(e,dt,player,aiDeps()); },
   draw(ctx, e) {
     const p2 = .8 + Math.sin(e.animT * .08) * .2;
     ctx.lineCap = 'round'; ctx.lineWidth = 6; legs(ctx, e, '#1a0025', 18, 22);
@@ -303,9 +259,9 @@ V('echo_wisp','ghost','Memory Shade',{souls:['echo_memory','ghost'],elem:'void',
 V('echo_scribe','necromancer','Ash Scribe',{souls:['echo_scribe','skull'],elem:'void',hpMul:1.5,minion:'void_husk'});
 const echoVolley={name:'memory shards',windup:720,active:90,recover:650,dmg:0,onStart:e=>{const a=Math.atan2(player.y-e.y,player.x-e.wx);for(let i=-1;i<=1;i++)shoot(e,a+i*.25,4.3,{dmg:18,r:5,col:'#e9cb8b'});}};
 const echoRush={name:'royal charge',heavy:true,windup:850,active:470,recover:900,dmg:25,move:e=>{e.vx=e.dir*8;},box:e=>({x:e.wx+e.dir*12,y:e.y,w:38,h:42})};
-ET.echo_knight.ai=e=>{const {dist}=e.toPlayer();e.face();if(e.cool<=0&&dist<240)e.begin(dist<60?ET.blood_knight.attacks.cleave:echoRush);else if(dist>45)e.walk(e.type.speed);};
-ET.echo_wisp.ai=(e,dt)=>{const {dx,dy,d2}=e.toPlayer();e.face();e.vx=Math.max(-2,Math.min(2,e.vx+Math.sign(dx)*.1));e.vy=Math.max(-1.6,Math.min(1.6,e.vy+Math.sign(dy-25)*.1));if(e.cool<=0&&d2<220)e.begin(echoVolley);};
-ET.echo_scribe.ai=e=>{const {dist,dx}=e.toPlayer();e.face();if(dist<100)e.vx=-Math.sign(dx)*1.4;else if(dist>280)e.walk(e.type.speed);else e.vx*=.8;if(e.cool<=0&&dist<420)e.begin(echoVolley);};
+ET.echo_knight.ai=(e,dt)=>enemyAI.echo_knight(e,dt,player,aiDeps());
+ET.echo_wisp.ai=(e,dt)=>enemyAI.echo_wisp(e,dt,player,aiDeps());
+ET.echo_scribe.ai=(e,dt)=>enemyAI.echo_scribe(e,dt,player,aiDeps());
 ET.echo_knight.draw=(c,e)=>{c.fillStyle='#302a38';c.beginPath();c.moveTo(-10,-24);c.lineTo(-25,24);c.lineTo(10,19);c.lineTo(10,-24);c.fill();c.lineWidth=4;legs(c,e,'#716675',16,10);c.fillStyle='#8f8074';c.fillRect(-12,-23,24,34);c.fillStyle='#1a1724';c.fillRect(-9,-28,18,15);c.fillStyle='#ffe1a0';c.fillRect(-2,-22,9,3);const a=swingAngle(e,1.2,-2.5,1.5);c.strokeStyle='#d9b87c';c.lineWidth=4;c.beginPath();c.moveTo(8,-9);c.lineTo(8+Math.cos(a)*42,-9+Math.sin(a)*42);c.stroke();};
 ET.echo_wisp.draw=(c,e)=>{c.strokeStyle='#e9cb8b';c.lineWidth=2;for(let i=0;i<3;i++){const a=e.animT*.04+i*Math.PI*2/3;c.beginPath();c.ellipse(Math.cos(a)*5,Math.sin(a)*4,12,15,a,0,Math.PI*1.5);c.stroke();}c.fillStyle='#292238';c.beginPath();c.ellipse(0,0,8,12,0,0,Math.PI*2);c.fill();c.fillStyle='#fff2c2';c.fillRect(-3,-5,6,3);};
 ET.echo_scribe.draw=(c,e)=>{c.fillStyle='#383044';c.beginPath();c.moveTo(-10,-24);c.lineTo(-15,25);c.lineTo(15,25);c.lineTo(10,-24);c.fill();c.fillStyle='#bd9d73';c.fillRect(-8,-27,16,13);c.fillStyle='#14101b';c.fillRect(-5,-23,10,4);c.save();c.translate(16,-10+Math.sin(e.animT*.08)*3);c.fillStyle='#ece0b8';c.fillRect(-8,-7,16,14);c.strokeStyle='#6f4c43';c.beginPath();c.moveTo(0,-7);c.lineTo(0,7);c.stroke();c.restore();};
