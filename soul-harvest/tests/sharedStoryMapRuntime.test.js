@@ -26,3 +26,19 @@ test('reject duplicate roster, mixed journey and invalid step',async()=>{
  b.character.progress.journey=0;const map=createStoryMapRuntime('road1',{seats:[a,b]});
  assert.throws(()=>map.tick(50),/fixed map step/);assert.equal(map.snapshot().frame,0);
 });
+
+test('approved account and guest coexist with separate authoritative inputs and real skill damage',async()=>{
+ const g=await guest('guest',650);
+ const starter=(await guest('template')).character.progress;
+ const progress={...starter,soulInv:{bat:1},equip:['bat',null]};
+ const loadAccount=createStoryCharacterLoader({readApprovedCharacter:async id=>({approved:true,userId:id,progress})});
+ const account={character:await loadAccount({id:'account',guest:false,userId:'test-account'}),spawn:{x:650,y:332}};
+ const map=createStoryMapRuntime('road1',{seats:[g,account],random:()=>.5}),first=map.snapshot();
+ assert.equal(first.players[0].guest,false);assert.equal(first.players[1].guest,true);
+ assert.equal(Object.hasOwn(first.players[0],'userId'),false);
+ assert.equal(map.submit('account',{seq:0,held:{skill1:true}}),true);
+ assert.equal(map.submit('guest',{seq:0,held:{left:true}}),true);
+ for(let i=0;i<25;i++)map.tick();
+ const now=map.snapshot();assert.ok(now.players[0].mp<first.players[0].mp);assert.ok(now.players[0].cooldowns[0]>0);assert.ok(now.players[1].x<first.players[1].x);
+ assert.ok(now.enemies.some(e=>e.hp<first.enemies.find(x=>x.key===e.key)?.hp),'real bat cast must damage a shared target');
+});

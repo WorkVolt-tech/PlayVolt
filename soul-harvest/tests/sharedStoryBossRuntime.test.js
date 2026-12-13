@@ -33,8 +33,13 @@ test('boss fall restores encounter with new generation, no reward; grave summons
  e.dead=true;e.fell=true;e.deathT=0;for(let i=0;i<22;i++)r.tick(50);
  assert.equal(kills.length,0);const next=[...r.entities.values()].find(x=>x.isBoss&&!x.dead);assert.equal(next.generation,1);assert.equal(next.hp,next.maxHp);
 });
-test('unsupported dynamic, secret and unextracted bosses stay gated',()=>{
- for(const map of ['road3','crypt3','secret_echo',Object.keys(MAPS).find(k=>MAPS[k].boss&&!SUPPORTED_STORY_BOSSES.includes(MAPS[k].boss.t))]){
-  assert.throws(()=>setup(map));
+test('barrier-gated maps, actual secret and special boss encounters stay gated',()=>{
+ const secrets=Object.keys(MAPS).filter(k=>MAPS[k].boss?.secret);
+ const special=Object.keys(MAPS).filter(k=>MAPS[k].boss&&(MAPS[k].mode||MAPS[k].dailyBoss||MAPS[k].curse||k.startsWith('lair_')));
+ const unsupported=Object.keys(MAPS).filter(k=>MAPS[k].boss&&!SUPPORTED_STORY_BOSSES.includes(MAPS[k].boss.t));
+ assert.ok(secrets.length>0);assert.ok(special.length>0);
+ for(const map of new Set(['road3','crypt3',...secrets,...special,...unsupported])){
+  assert.throws(()=>setup(map),/unsupported (enemy lifecycle map|story terrain|story map)/,map);
  }
+ assert.throws(()=>createStoryEnemyRuntime('unknown_test_map',{party:[],resolveDamage:()=>false}),/unsupported enemy lifecycle map/);
 });
