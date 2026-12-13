@@ -1,5 +1,5 @@
 import {interceptSharedHit,updateSharedReplica,emitSharedAttack} from '../sharedCombat.js';
-import { encounterBalance, journeyBalance } from '../combat/difficulty.js';
+import { enemyStats, enemyIncomingDamage } from '../combat/enemyRules.js';
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
 import { ptsHitRect, sweep } from '../combat/blade.js';
 import { dizzy, startClash, swingsMeet } from '../combat/clash.js';
@@ -55,18 +55,14 @@ export class Enemy {
     this.vx = 0; this.vy = 0; this.dir = -1; this.onGround = false;
     this.dead = false; this.deathT = 0; this.stun = 0; this.hitFlash = 0; this.animT = 0; this.alertT = 0; this.frozen = 0;
     // region level scales toughness and reward; elites are bigger, tougher and always drop their soul
-    const lv = opts.lvl || (opts.minion&&S.mode!=='survival'?S.regionLevel:5) || 5, mul = .55 + .09 * lv;
-    const balance=S.mode==='survival'?{enemyHp:1,bossHp:1}:encounterBalance(lv,player.level);
-    const j=journeyBalance(S.mode==='world'?S.journey:0),toughness=(type.isBoss||opts.boss)?balance.bossHp*j.bossHp:balance.enemyHp*j.hp;
-    this.elite = !!opts.elite;
+    const lv=opts.lvl||(opts.minion&&S.mode!=='survival'?S.regionLevel:5)||5;
+    this.elite=!!opts.elite;
     this.mutation=this.elite?eliteMutationAt(wx,y,lv):null;
     if(this.mutation?.id==='elemental')this.type={...type,elem:type.elem||['fire','frost','lightning'][Math.abs(Math.floor(wx/37))%3]};
     this.comboCount=0;this.comboGoal=1;this.comboRest=0;this.adaptCD=0;this.breakCount=0;
-    this.name = opts.name || null; this.dmgMul = this.elite ? 1.35 : 1; this.xpMul = mul * (this.elite ? 4 : 1)*j.xp;
-    const hp = Math.max(1,Math.round((opts.hp || type.hp * mul) * (this.elite ? 3.2 : 1)*toughness));
-    this.hp = hp; this.maxHp = hp;
-    const sz = opts.size || (this.elite ? 1.2 : 1);
-    this.size = sz; this.w = (type.w || 22) * sz; this.h = (type.h || 36) * sz;
+    this.name=opts.name||null;
+    const stats=enemyStats(type,{level:lv,playerLevel:player.level,journey:S.mode==='world'?S.journey:0,survival:S.mode==='survival',elite:this.elite,boss:!!opts.boss,hp:opts.hp,size:opts.size});
+    Object.assign(this,stats,{maxHp:stats.hp});
     this.isBoss = type.isBoss || !!opts.boss; this.bossDef = opts.boss || null;
     this.state = 'chase'; this.stateT = 0; this.atk = null; this.hitDone = false; this.clashCD = 0; this.broken = 0;
     this.cool = 600 + Math.random() * 700;      // time before the first attack
@@ -111,12 +107,8 @@ export class Enemy {
     }});return true;
   }
   hit(d) {
-    if (this.dead || this.hidden) return;                          // submerged / blinked out: can't be hit
-    if (this.mutationId==='armored' && this.state!=='recover' && this.broken<=0) d=Math.max(1,Math.round(d*.78));
-    if (this.frozen > 0) d = Math.floor(d * 1.4);
-    if (this.hexT > Date.now()) d = Math.round(d * 1.25);            // Bog Hex
-    if (this.broken > 0) d = Math.floor(d * 1.5);
-    if (this.type.frontGuard && this.state === 'chase' && Math.sign(player.x - this.wx) === this.dir) d = Math.ceil(d * .6);   // shield up while advancing
+    if(this.dead||this.hidden)return;
+    d=enemyIncomingDamage(this,d,player.x,Date.now());
     if(interceptSharedHit(this,d))return;
     this.hp = Math.max(0, this.hp - d);
     addPart(this.wx, this.y, '#cc3333', 5, 3);
