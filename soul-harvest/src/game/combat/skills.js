@@ -1,3 +1,4 @@
+import {RIME_TIMING,createRimeCast,stepRimeCast} from './rimeRules.js';
 import {STORM_TIMING,createStormCast,stepStormCast} from './stormRules.js';
 import {ROT_TIMING,createRotCast,stepRotCast} from './rotRules.js';
 import {surfaceAt} from '../world/level.js';
@@ -419,6 +420,48 @@ SKILL_FX.legendary_soul_storm=(g,k)=>{
      const fade=Math.max(0,1-(state.elapsed-c.pulseAt)/STORM_TIMING.window);
      const pts=jagged(x,top,x,bottom,14,14);
      strokePts(pts,'#6688ff',12,.28*fade);strokePts(pts,'#6edbff',5,.85*fade);strokePts(pts,'#ffffff',2,fade);
+    }
+   }
+   ctx.restore();
+  }
+ });
+};
+
+// Reconciled legendary Rime: a telegraphed frost burst and delayed shatter.
+SKILL_FX.legendary_soul_rime=(g,k)=>{
+ const target=visible(g).filter(e=>!e.hidden).sort((a,b)=>Math.hypot(a.wx-player.x,a.y-player.y)-Math.hypot(b.wx-player.x,b.y-player.y))[0];
+ if(!target)return false;
+ const total=Math.round((14+g.spellPow)*k*1.45);
+ const state=createRimeCast({casterX:player.x,targetX:target.wx,minX:0,maxX:WORLD_W,total,groundY:x=>surfaceAt(x,target.y)});
+ addFx({
+  update(dt){
+   return stepRimeCast(state,dt,g.enemies,{
+    active:()=>!player.dead&&player.hp>0,
+    heightAboveGround:e=>state.y-(e.y+e.h/2),
+    hit:(e,d)=>{const before=e.hp;zap(e,d,'#b6e9ff');return {damage:Math.max(0,before-e.hp),guarded:false};},
+    freeze:(e,ms)=>{e.frozen=Math.max(e.frozen||0,ms);},
+    thaw:e=>{e.frozen=0;},
+    onPhase:(p,st)=>burst(st.x,st.y-8,['#ffffff','#b6e9ff','#88ddff'],p.kind==='frost'?12:24,4),
+    onContact:(e,d,p,shattered)=>{burst(e.wx,e.y,['#ffffff','#bfeaff','#88ddff'],shattered?18:8,4);if(shattered)floatTxt(e.wx,e.y-46,'SHATTER','#b6e9ff');}
+   });
+  },
+  draw(){
+   const x=worldToScreen(state.x),y=state.y;
+   ctx.save();
+   for(const p of state.phases){
+    if(state.elapsed>=p.end)continue;
+    const warning=state.elapsed<p.start;
+    const age=p.pulseAt===null?0:state.elapsed-p.pulseAt;
+    const fade=warning?1:Math.max(0,1-age/RIME_TIMING.window);
+    ctx.globalAlpha=warning?.16:.32*fade;ctx.fillStyle='#88ddff';ctx.strokeStyle='#b6e9ff';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(x,y-3,p.radius,Math.max(8,p.radius*.2),0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    if(!warning&&p.spent){
+     ctx.globalAlpha=fade;ctx.fillStyle='#d8f4ff';
+     for(let i=0;i<9;i++){
+      const xx=x+(i-4)*p.radius/4,h=(p.kind==='frost'?28:42)*(1+.2*Math.sin(i*3));
+      const lift=p.kind==='shatter'?age*.12:0;
+      ctx.beginPath();ctx.moveTo(xx-4,y-lift);ctx.lineTo(xx+2,y-h-lift);ctx.lineTo(xx+7,y-lift);ctx.closePath();ctx.fill();
+     }
     }
    }
    ctx.restore();
