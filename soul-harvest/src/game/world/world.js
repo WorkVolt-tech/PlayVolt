@@ -27,7 +27,7 @@ import { dailyLairBoss, createLairBoss, LAIR_WAVES } from '../entities/lairBosse
 import { BOSS_SOULS, BOSS_TYPE, ET, REGION_FOES } from '../entities/enemyTypes.js';
 import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
 import { game } from '../game.js';
-import { item, ITEMS } from '../gear.js';
+import { item, ITEMS, resolveLoadout, DEFAULT_LOADOUT } from '../gear.js';
 import { LAB, LAB_FUNDS, labRankCount } from './lab.js';
 import { onKill } from '../loot/effects.js';
 import { itemLook } from '../loot/itemLook.js';
@@ -929,7 +929,11 @@ const instById = uid => world.prog.inv.find(i => i.uid === uid);
 
 export function evolutionInfo(){return {level:player.level,current:world.prog.evolution||null,choices:Object.entries(EVOLUTIONS).map(([id,v])=>({id,...v}))};}
 export function chooseEvolution(id){const p=world.prog;if(player.level<15||p.evolution||!EVOLUTIONS[id])return false;p.evolution=id;refreshStats();save();return true;}
-export function applyKit(kit) {return applyEvolution(applyMastery(applyPassiveSouls(applyTree(applyInstances(kit)),world.prog,player.level,rankOf)),world.prog?.evolution);}
+export function applyKit(kit) {
+ // Saved inventory instance IDs are the authoritative equipment selection, not device-local appearance settings.
+ const p=world.prog;
+ if(p?.eq&&Array.isArray(p.inv)){const gear={...DEFAULT_LOADOUT.gear,...EMPTY_BASES};for(const [slot,uid] of Object.entries(p.eq)){const inst=p.inv.find(i=>i.uid===uid&&i.slot===slot);if(canEquipItem(inst,player.level)&&baseItem(slot,inst.base))gear[slot]=inst.base;}kit=resolveLoadout({look:kit.look,gear});}
+ return applyEvolution(applyMastery(applyPassiveSouls(applyTree(applyInstances(kit)),world.prog,player.level,rankOf)),world.prog?.evolution);}
 // equipped passive souls → kit stats (strength = the soul's rank)
 export function masteryInfo() {
   return { equipped: S.ATK && S.ATK.type, list: Object.entries(MASTERY).map(([t, m]) => { const l = levelOf(t); return { type: t, name: m.name, L: l.L, into: l.into, need: l.need, unlocks: unlocks(t) }; }) };
@@ -990,8 +994,8 @@ export function inventory() {
     souls: player.souls, infusable: SOULS.filter(s => soulInv[s.id] > 0 && SOUL_FX[s.id]).map(s => ({ id:s.id, icon:s.icon,col:s.col,name:SOUL_FX[s.id].of,skill:s.name,creature:s.from||dropSources(s.id),n:soulInv[s.id],rank:rankOf(s.id),effects:[1,2,3].map(p=>SOUL_FX[s.id].desc(p)),parents:s.parents||null })),
     dust: p.dust, cap: INV_CAP, gold: p.gold };
 }
-export function equipItem(uid) { const inst = instById(uid); if (!canEquipItem(inst,player.level)) return null; world.prog.eq[inst.slot] = uid; save(); return { slot: inst.slot, base: inst.base }; }
-export function unequipSlot(slot) { if (!EMPTY_BASES[slot]) return null; delete world.prog.eq[slot]; save(); return { slot, base: EMPTY_BASES[slot] }; }
+export function equipItem(uid) { const inst = instById(uid); if (!canEquipItem(inst,player.level)) return null; world.prog.eq[inst.slot] = uid; refreshStats(); save(); return { slot: inst.slot, base: inst.base }; }
+export function unequipSlot(slot) { if (!EMPTY_BASES[slot]) return null; delete world.prog.eq[slot]; refreshStats(); save(); return { slot, base: EMPTY_BASES[slot] }; }
 export function salvageItem(uid) {
   const p = world.prog, inst = instById(uid); if (!inst || p.eq[inst.slot] === uid) return false;
   const v = salvageValue(inst); p.inv = p.inv.filter(i => i !== inst); p.dust += v.dust; addGold(v.gold);
