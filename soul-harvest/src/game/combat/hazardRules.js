@@ -41,3 +41,9 @@ export function storyHazardContacts(h,map,party){
  }
  return contacts;
 }
+
+// Exact original ground hazard placement, with explicit terrain and target height.
+export function groundHazardOptions(surfaceAt,targetY,x,style,h,opts={}){
+ const fl=surfaceAt(x,opts.fromY??targetY);
+ return {x,top:fl-h,w:opts.w||26,h,floor:fl,style,...opts};
+}

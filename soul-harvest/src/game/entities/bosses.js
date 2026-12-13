@@ -1,6 +1,6 @@
 import {createChallengeAttacks,challengeAI} from '../combat/eliteEnemyRules.js';
 import {BOSS_STATS} from '../combat/enemyCatalogue.js';
-import {createHazard,advanceHazard} from '../combat/hazardRules.js';
+import {createHazard,advanceHazard,groundHazardOptions} from '../combat/hazardRules.js';
 import {emitSharedAttack} from '../sharedCombat.js';
 // The region bosses. Each has its own body, its own attacks and its own rhythm; every attack is telegraphed and
 import { SOULS } from '../combat/souls.js';
@@ -32,7 +32,7 @@ export function updateHazards(dt) {
 }
 // a hazard standing on the ground under x (height h)
 const floorAt = (x, y = player.y) => surfaceAt(x, y);
-function groundHazard(x, style, h, opts = {}) { const fl = floorAt(x, opts.fromY ?? player.y); hazard({ x, top: fl - h, w: opts.w || 26, h, floor: fl, style, ...opts }); }
+function groundHazard(x,style,h,opts={}){hazard(groundHazardOptions(surfaceAt,player.y,x,style,h,opts));}
 
 export function drawHazards() {
   const now = Date.now();

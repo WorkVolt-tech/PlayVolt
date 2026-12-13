@@ -1,3 +1,6 @@
+import {createStoryEliteAttacks} from './storyEliteAttacks.js';
+import {createStoryHazards} from './storyHazards.js';
+import {createEnemyShot} from '../game/combat/enemyProjectileRules.js';
 // Trusted map-scoped enemy effects. No client-supplied damage or scheduled events.
 // Caller owns authoritative players, enemy generations, terrain and defense.
 import {createStoryBaseAttacks} from './storyBaseAttacks.js';
@@ -5,8 +8,8 @@ import {createStoryRegionalAttacks} from './storyRegionalAttacks.js';
 import {stepStoryEnemyShots} from './storyEnemyShots.js';
 import {climbEnemy} from '../game/combat/enemyMovementRules.js';
 import {snapshotBaseAttack,restoreBaseAttack} from '../game/combat/baseEnemyAttacks.js';
-export function newStoryEffectState(){return {now:0,nextSeq:0,queue:[],shots:[]};}
-export function createStoryEffects({map,terrain,state=newStoryEffectState(),target,sourceKey,getSource,spawnMinion,minionCount,shockwave,random=Math.random}){
+export function newStoryEffectState(){return {now:0,nextSeq:0,queue:[],shots:[],hazards:[]};}
+export function createStoryEffects({map,terrain,state=newStoryEffectState(),target,sourceKey,getSource,spawnMinion,minionCount,shockwave,spawnReinforcement=()=>{throw Error('missing reinforcement adapter')},reinforcementCount=()=>0,random=Math.random}){
  if(!Number.isFinite(state.now)||state.now<0||!Number.isSafeInteger(state.nextSeq)||state.nextSeq<0||!Array.isArray(state.queue)||!Array.isArray(state.shots))throw Error('invalid trusted effect state');
  if(typeof target!=='function'||typeof sourceKey!=='function'||typeof getSource!=='function')throw Error('missing trusted enemy adapters');
  const source=key=>{
@@ -26,7 +29,13 @@ export function createStoryEffects({map,terrain,state=newStoryEffectState(),targ
   if(!Object.hasOwn(base.types,id))throw Error('missing regional type '+id);
   base.types[id].signature=sig.atk;
  }
- const deps={...base,byId,signatures:regional.signatures,climb:climbEnemy,minionCount,random};
+ state.hazards??=[];if(!Array.isArray(state.hazards))throw Error('invalid hazard state');
+ const hazards=createStoryHazards({map,terrain,hazards:state.hazards,target,sourceKey});
+ const elite=createStoryEliteAttacks({target,width:()=>terrain.width,groundHazard:hazards.groundHazard,shoot:(e,ang,speed,opts)=>state.shots.push(createEnemyShot(e,ang,speed,opts)),spawnReinforcement,reinforcementCount});
+ // Register every supported style before restoring a checkpoint.
+ for(const type of Object.values(base.types))elite.sequence(type,null,true);
+ Object.assign(byId,elite.byId);
+ const deps={...base,byId,signatures:regional.signatures,climb:climbEnemy,minionCount,random,elite};
  function advanceTimers(dt){
   if(!Number.isFinite(dt)||dt<0)throw Error('invalid effect time');
   state.now+=dt;
@@ -46,5 +55,5 @@ export function createStoryEffects({map,terrain,state=newStoryEffectState(),targ
    if(o.landEffect)regional.land(source(o.sourceKey),o);
   }});
  }
- return {state,deps,advanceTimers,stepShots,saveAttack:a=>snapshotBaseAttack(a,byId),restoreAttack:s=>restoreBaseAttack(s,byId)};
+ return {state,deps,advanceTimers,stepShots,stepHazards:hazards.tick,saveAttack:a=>snapshotBaseAttack(a,byId),restoreAttack:s=>restoreBaseAttack(s,byId)};
 }
