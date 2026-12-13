@@ -1,3 +1,4 @@
+import * as rules from './ammoRules.js';
 import { enemyAreaHit } from '../entities/enemyHurtboxes.js';
 // Ranged & magic weapons — bow, crossbow, staff, wand. Same buttons as melee (Attack, Up+Attack, Down+Attack,
 import { bloodMult, critMult, meleeDamage } from './attrs.js';
@@ -41,40 +42,20 @@ export { AMMO_KIND, RANGED, RANGED_IDLE, isRanged, GUNS } from './rangedMoves.js
 export const wshots = [];
 
 
-// magazine for the gun in hand
-export const ammo = { type: null, left: 0, mag: 0, reloadT: 0, idleT: 0 };
-function syncAmmo() {
-  const t = S.ATK && S.ATK.trait && S.ATK.trait.mag ? S.ATK.type : null;
-  const mag = t ? Math.max(1, Math.round(S.ATK.trait.mag * (1 + (S.kit.stats.mag || 0) / 100))) : 0;   // + magazine capacity
-  if (ammo.type !== t) { ammo.type = t; ammo.mag = mag; ammo.left = ammo.mag; ammo.reloadT = 0; }
-  else if (ammo.mag !== mag) { ammo.left = Math.min(mag, ammo.left + Math.max(0, mag - ammo.mag)); ammo.mag = mag; }
-}
-export function canFire() {
-  syncAmmo();
-  if (!ammo.type) return true;
-  if(ammo.type==='machinegun'&&momentum.storm>0)return true;
-  // a reload with rounds still in the magazine (the automatic top-up, or a reload you started) can be cut short:
-  // pulling the trigger keeps the rounds you have and fires. An empty magazine has nothing to fire, so it must finish.
-  if (ammo.reloadT > 0 && ammo.left > 0) { ammo.reloadT = 0; ammo.idleT = 0; }
-  if (ammo.reloadT > 0) return false;
-  if (ammo.left <= 0) { startReload(); return false; }
-  return true;
-}
-function startReload() { if (ammo.reloadT > 0 || ammo.left >= ammo.mag) return; ammo.reloadT = ammo.reloadMax = reloadTime(); dropMag(); floatTxt(player.x, player.y - 48, 'RELOAD', '#c8d8e8'); }
+// Solo adapter retains the existing shared export; online fighters use createAmmo separately.
+export const ammo=rules.createAmmo();
+function syncAmmo(){rules.syncAmmo(ammo,S.ATK,S.kit.stats);}
+function reloadFx(){dropMag();floatTxt(player.x,player.y-48,'RELOAD','#c8d8e8');}
+export function canFire(){return rules.canFire(ammo,S.ATK,S.kit.stats,momentum.storm,reloadFx);}
 // a spent magazine (or shell, or rocket tube cap) tumbling out of the gun
 function dropMag() {
   const x0 = player.x + player.dir * 10, y0 = player.y - 2, vx = -player.dir * 1.2; let t = 0, y = y0, vy = -1.5, x = x0, rot = 0;
   addFx({ update(dt) { t += dt; vy += .35; y += vy; x += vx; rot += .2; return t < 700 && y < player.y + 30; },
     draw() { ctx.save(); ctx.translate(worldToScreen(x), y); ctx.rotate(rot); ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-2, -4, 4, 8); ctx.fillStyle = '#c8a050'; ctx.fillRect(-2, -4, 4, 1.5); ctx.restore(); } });
 }
-// how the gun is held mid-reload: tipped down to pull the magazine, then brought back up (0 = not reloading)
-export function reloadPose() {
-  if (!ammo.type || !(ammo.reloadT > 0)) return null;
-  const k = 1 - ammo.reloadT / (ammo.reloadMax || 1);
-  return k < .35 ? .2 + k / .35 * .9 : k < .75 ? 1.1 + Math.sin(k * 40) * .05 : 1.1 - (k - .75) / .25 * .9;
-}
-export const reloadTime = () => Math.round(S.ATK.trait.reload / (1 + (S.kit.stats.reload || 0) / 100));   // reload speed bonus
-export const autoFire = () => !!(S.ATK && S.ATK.trait && S.ATK.trait.auto);
+export function reloadPose(){return rules.reloadPose(ammo);}
+export const reloadTime=()=>rules.reloadTime(S.ATK,S.kit.stats);
+export const autoFire=()=>rules.autoFire(S.ATK);
 
 // release the shot(s) of a ranged move from the tip of the weapon
 // one shot from anywhere (mastery techniques: aimed shots, rain from the sky)
@@ -89,13 +70,11 @@ export function fireShots(p, d) {
   const sh = d.shot, dir = p.dir, upY = (p.crouchAmt || 0) * 11.5 - LIFT, reach0 = d.blade * (sh.muzzle || (sh.kind === 'orb' ? 1 : .6));
   syncAmmo();
   const mk = d.mark || shotMarks(d);                       // weapon mastery: special rounds, crits, Lead Storm
-  if (ammo.type && !d.free && !mk.free) { if (ammo.left <= 0) return; ammo.left--; ammo.idleT = 0; if (ammo.left <= 0) startReload(); }
+  if(!rules.consumeRound(ammo,S.ATK,S.kit.stats,d.free,mk.free,reloadFx))return;
   if(S.ATK.type==='machinegun'&&!d.free)recordMachineRound();
-  const st = S.kit.stats; let weak = false;
-  if (S.ATK.trait.mana && !d.free) {                         // staff / wand: mana per cast
-    const cost = S.ATK.trait.mana * (d.heavy ? 2 : 1) * (1 - (st.manaCost || 0) / 100);
-    if (p.mp >= cost) { p.mp -= cost; if (S.updateMP) S.updateMP(); } else { weak = true; if (!p.fizzleT || p.fizzleT < Date.now()) { floatTxt(p.x, p.y - 48, 'NO MANA', '#6a8aff'); p.fizzleT = Date.now() + 1200; } }
-  }
+  const st=S.kit.stats,{weak,spent}=rules.spendShotMana(p,S.ATK,st,d);
+  if(spent&&S.updateMP)S.updateMP();
+  if(weak&&(!p.fizzleT||p.fizzleT<Date.now())){floatTxt(p.x,p.y-48,'NO MANA','#6a8aff');p.fizzleT=Date.now()+1200;}
   const shoulderShot = S.ATK.type === 'bazooka' ? bazookaMuzzle(d.aim) : null;
   const hot=S.ATK.type==='machinegun'&&(momentum.overdrive||momentum.storm>0);
   const n = sh.n || 1, col = sh.staffBolt ? sh.col : att ? att.col : (S.kit.gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? S.kit.gear.weapon.glow : sh.col;
@@ -209,11 +188,7 @@ function aimStaffGround(s,enemies){
 }
 
 export function updateWeaponShots(dt, enemies) {
-  syncAmmo();
-  if (ammo.type) {
-    if (ammo.reloadT > 0 && (ammo.reloadT -= dt) <= 0) { ammo.reloadT = 0; ammo.left = ammo.mag; addPart(player.x + player.dir * 12, player.y - 6, '#ffe9a0', 3, 1.5); }   // click
-    else if (!ammo.reloadT && ammo.left < ammo.mag && (ammo.idleT += dt) > 2000) startReload();          // top up after a pause
-  }
+  rules.stepAmmo(ammo,S.ATK,S.kit.stats,dt,reloadFx,()=>addPart(player.x+player.dir*12,player.y-6,'#ffe9a0',3,1.5));
   for (const s of wshots) {
     if (s.accel) { const sp = Math.min(s.max, Math.hypot(s.vx, s.vy) + s.accel), a = Math.atan2(s.vy, s.vx); s.vx = Math.cos(a) * sp; s.vy = Math.sin(a) * sp; if (Math.random() < .7) addPart(s.x - s.vx, s.y, '#8a8a8a', 1, 2); }
     if (s.boom) { s.boom--; continue; }
