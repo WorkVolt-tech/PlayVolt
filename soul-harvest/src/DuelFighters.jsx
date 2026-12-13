@@ -52,7 +52,7 @@ export default function DuelFighters({match}){
  if(shot.launch&&Date.parse(shot.launch)>Date.parse(m.serverNow||''))continue;
  const x=Number(shot.x),y=189-Number(shot.y),dir=Number(shot.dir),magic=['staff','wand'].includes(shot.kind)||String(shot.kind).startsWith('soul_'),arrow=['bow','crossbow'].includes(shot.kind),rocket=shot.kind==='bazooka';
  ctx.save();ctx.strokeStyle=magic?(SOUL[String(shot.kind).slice(5)]?.col||'#c49aff'):arrow?'#dfc9a3':'#ffe6a0';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=rocket?5:magic?3:2;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=magic||rocket?12:3;
- const sid=String(shot.kind).slice(5),angle=Math.atan2(-Number(shot.vy||0),dir*Number(shot.speed||380));
+ const sid=String(shot.kind).slice(5),angle=shot.heading!=null?-Number(shot.heading):Math.atan2(-Number(shot.vy||0),dir*Number(shot.speed||380));
  ctx.translate(x,y);ctx.rotate(angle);
  if(['bone','rimespear'].includes(sid)){ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-8,-3);ctx.lineTo(-8,3);ctx.closePath();ctx.fill();}
  else if(sid==='seraph'){ctx.beginPath();ctx.ellipse(0,0,10,2.5,0,0,Math.PI*2);ctx.fill();}
