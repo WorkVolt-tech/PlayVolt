@@ -1,6 +1,5 @@
 // Isolated preview worker entry point. NOT deployed or connected to production.
-// One Durable Object per invite code. In-memory matches are intentionally
-// unranked and disposable in this slice; durable recovery is a release gate.
+// One SQLite-backed Durable Object per invite code. No persistent rewards.
 import {DurableObject} from 'cloudflare:workers';
 import {createPreviewRoom} from './previewRoom.js';
 import {STEP_MS} from './previewMatch.js';
@@ -15,10 +14,18 @@ export default {
  }
 };
 export class PreviewRoom extends DurableObject{
- constructor(ctx,env){super(ctx,env);this.room=createPreviewRoom({token});this.connections=new Set();this.timer=null;this.finishedAt=null;this.createdAt=performance.now();}
+ constructor(ctx,env){
+  super(ctx,env);
+  this.sql=ctx.storage.sql;
+  this.sql.exec('CREATE TABLE IF NOT EXISTS room_checkpoint (id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL)');
+  const row=this.sql.exec('SELECT payload FROM room_checkpoint WHERE id=1').toArray()[0];
+  const saved=row?JSON.parse(row.payload):null;
+  this.room=createPreviewRoom({token,restore:saved?.room??null,persist:room=>this.sql.exec('INSERT INTO room_checkpoint(id,payload) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',JSON.stringify({createdAt:this.createdAt,room}))});
+  this.connections=new Set();this.timer=null;this.finishedAt=null;this.createdAt=saved?.createdAt??Date.now();
+ }
  fetch(request){
   if(this.env.PREVIEW_ENABLED!=='true'||request.headers.get('Origin')!==origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Forbidden',{status:403});
-  if(this.connections.size>=4||this.room.phase()==='closed'||this.finishedAt!==null)return new Response('Room unavailable',{status:409});
+  if(this.connections.size>=4||this.room.phase()==='closed'||this.finishedAt!==null||Date.now()-this.createdAt>300000||this.room.phase()==='waiting'&&Date.now()-this.createdAt>60000)return new Response('Room unavailable',{status:409});
   const [client,server]=Object.values(new WebSocketPair());server.accept();
   const peer={send:m=>{if(server.readyState===1)server.send(JSON.stringify(m));}};
   const c={socket:server,peer,joined:false,opened:performance.now(),rateStart:performance.now(),count:0};
@@ -44,7 +51,7 @@ export class PreviewRoom extends DurableObject{
    const now=performance.now();acc+=Math.min(250,Math.max(0,now-last));last=now;
    while(acc>=STEP_MS){this.room.tick();acc-=STEP_MS;}
    for(const c of this.connections)if(!c.joined&&now-c.opened>10000){c.socket.close(1008,'join timeout');this.connections.delete(c);this.room.disconnect(c.peer);}
-   if((this.room.phase()==='finished'||now-this.createdAt>300000||(this.room.phase()==='waiting'&&now-this.createdAt>60000))&&this.finishedAt===null)this.finishedAt=now;
+   if((this.room.phase()==='finished'||Date.now()-this.createdAt>300000||(this.room.phase()==='waiting'&&Date.now()-this.createdAt>60000))&&this.finishedAt===null)this.finishedAt=now;
    if(this.finishedAt!==null&&now-this.finishedAt>10000){
     for(const c of this.connections){c.socket.close(1000,'match ended');this.room.disconnect(c.peer);}
     this.connections.clear();clearInterval(this.timer);this.timer=null;return;
