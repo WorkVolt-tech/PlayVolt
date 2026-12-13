@@ -1,3 +1,4 @@
+import {STORM_TIMING,createStormCast,stepStormCast} from './stormRules.js';
 import {ROT_TIMING,createRotCast,stepRotCast} from './rotRules.js';
 import {surfaceAt} from '../world/level.js';
 import {GRAVE_TIMING,graveTargets,createGraveCast,stepGraveCast} from './graveRules.js';
@@ -383,6 +384,42 @@ SKILL_FX.legendary_soul_rot=(g,k)=>{
      glow(px,py,'#7acc2a',12+r*.14,.35*fade);}
     const age=state.pulseAt===null?Infinity:state.elapsed-state.pulseAt;
     if(age<300){ctx.globalAlpha=fade*(1-age/300)*.7;ctx.strokeStyle='#d8ff88';ctx.beginPath();ctx.ellipse(x,y-5,r*(.6+.4*age/300),10+age/25,0,0,Math.PI*2);ctx.stroke();}
+   }
+   ctx.restore();
+  }
+ });
+};
+
+// Reconciled legendary Storm: fixed, independently telegraphed lightning columns.
+SKILL_FX.legendary_soul_storm=(g,k)=>{
+ const target=nearest(g,player.x,player.y,1).find(e=>!e.hidden);
+ if(!target)return false;
+ // Keep the former first-target enhanced chain damage as the total column budget.
+ const total=Math.max(8,Math.round((38+g.spellPow)*k*1.45));
+ const state=createStormCast({casterX:player.x,targetX:target.wx,minX:0,maxX:WORLD_W,total});
+ addFx({
+  update(dt){
+   return stepStormCast(state,dt,g.enemies,{
+    active:()=>!player.dead&&player.hp>0,
+    hit:(e,d)=>{const before=e.hp;zap(e,d,'#6edbff');return {damage:Math.max(0,before-e.hp)};},
+    onStrike:c=>burst(c.x,surfaceAt(c.x,target.y)-8,['#ffffff','#6edbff','#88ccff'],12,4),
+    onContact:e=>burst(e.wx,e.y-6,['#ffffff','#6edbff','#88ccff'],8,4)
+   });
+  },
+  draw(){
+   ctx.save();ctx.globalCompositeOperation='lighter';
+   for(const c of state.columns){
+    if(state.elapsed>=c.end)continue;
+    const x=worldToScreen(c.x),top=cam.y-20,bottom=cam.y+VH+20;
+    if(state.elapsed<c.start){
+     ctx.globalAlpha=.14+.12*Math.sin(state.elapsed*.025)**2;
+     ctx.fillStyle='#6edbff';ctx.fillRect(x-STORM_TIMING.radius,top,STORM_TIMING.radius*2,bottom-top);
+     ctx.strokeStyle='#b9eaff';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();
+    }else if(c.spent){
+     const fade=Math.max(0,1-(state.elapsed-c.pulseAt)/STORM_TIMING.window);
+     const pts=jagged(x,top,x,bottom,14,14);
+     strokePts(pts,'#6688ff',12,.28*fade);strokePts(pts,'#6edbff',5,.85*fade);strokePts(pts,'#ffffff',2,fade);
+    }
    }
    ctx.restore();
   }
