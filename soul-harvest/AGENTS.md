@@ -20,6 +20,13 @@ Continue Soul Harvest in WorkVolt-tech/PlayVolt, root soul-harvest/, branch soul
 - Preserve all completed work. Review preview build status and actual user flows; clearly disclose if real device or multiplayer tests cannot be performed.
 - Update this register and HANDOFF.md after each meaningful milestone, preserving a copyable continuation prompt. When owner asks for all blockers, name each individually rather than burying it under generic combat polish.
 
+## Architecture correction — mandatory multiplayer-first rule (owner decision)
+
+- [ ] Audit and incrementally extract the original story combat rules into one server-executable shared engine. Stop adding duplicate weapon/soul simulations to PvP SQL; do not discard existing work before equivalent functionality is verified.
+- [ ] Evaluate an appropriate authoritative runtime for real-time movement, combat and collision; prove local/server parity with two independent clients before further multiplayer content expansion.
+- [ ] Preserve story content, saves, original controls, existing room/guest/account infrastructure, and all weapon/soul mechanics. Keep SQL persistence and reward/security logic where suitable. Do not claim this architecture migration is already implemented.
+- Story progression work remains tracked below; when resuming multiplayer development, shared-engine architecture takes priority over the old duplicated combat roadmap. All outstanding blockers remain open.
+
 ## A. Named blockers and gates (open)
 - [ ] Legendary Ash / Cinder Rupture: earlier combined write rejected; individual SQL committed (7ede5b9), tests committed (42e7fa9), eight rollback assertions passed. Approval and permanent migration pending; generic rendering and live two-client testing outstanding. Do not rerun an old combined patch.
 - [ ] Legendary Blood / Sable Flurry: previous combined GitHub write rejected; specialized active mechanics not integrated. Basic profile and passive exist.
