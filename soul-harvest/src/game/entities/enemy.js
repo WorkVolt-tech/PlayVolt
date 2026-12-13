@@ -1,3 +1,4 @@
+import {interceptSharedHit} from '../sharedCombat.js';
 import { encounterBalance, journeyBalance } from '../combat/difficulty.js';
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
 import { ptsHitRect, sweep } from '../combat/blade.js';
@@ -116,6 +117,7 @@ export class Enemy {
     if (this.hexT > Date.now()) d = Math.round(d * 1.25);            // Bog Hex
     if (this.broken > 0) d = Math.floor(d * 1.5);
     if (this.type.frontGuard && this.state === 'chase' && Math.sign(player.x - this.wx) === this.dir) d = Math.ceil(d * .6);   // shield up while advancing
+    if(interceptSharedHit(this,d))return;
     this.hp = Math.max(0, this.hp - d);
     addPart(this.wx, this.y, '#cc3333', 5, 3);
     if (this.hp <= 0) {

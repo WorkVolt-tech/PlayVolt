@@ -1,3 +1,4 @@
+import {sharedRespawnBlocked,sharedBossBlocked} from '../sharedCombat.js';
 import { encounterBalance, journeyBalance } from '../combat/difficulty.js';
 import { transferSummons, bindSoulProgress } from '../combat/summons.js';
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
@@ -250,7 +251,7 @@ function spawnFrom(s) {
   const h = (t.h || 36) * (s.sp.elite ? 1.2 : 1);
   const y = t.flying ? s.sp.y : s.sp.y - h / 2 - 2;
   s.e = new Enemy(s.sp.elite ? challengeType(t, null, true) : t, s.sp.x, y, { lvl: world.map.lvl, elite: s.sp.elite });
-  game.enemies.push(s.e); s.t = 0;
+  s.e.partyKey='s'+i; game.enemies.push(s.e); s.t = 0;
 }
 
 function spawnLegendary(h){
@@ -293,6 +294,7 @@ function spawnBoss(b) {
   const t = b.t === 'warden' ? BOSS_TYPE : BOSSES[b.t] || ET[b.t];
   const body = b.appearance ? distinctMiniBoss(t, b.appearance) : t;
   const e = new Enemy(challengeType(body, b.pattern || ({keep:'fire',wood:'roots',crypt:'bones',swamp:'poison',clock:'steam',frost:'nova',sanctuary:'pillar',abyss:'tentacle'}[world.map.region])), b.x, b.y - (t.h || 40) * (b.size || 1) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b, size: b.size });
+  e.partyKey='boss_'+b.flag;
   e.uniqueDrop = first ? b.drop : null;
   game.enemies.push(e);
   document.getElementById('boss-name').textContent = '☩ ' + b.name + ' ☩'; document.getElementById('boss-hp-fill').style.width = '100%';
@@ -337,6 +339,7 @@ function recordBossDefeat(e){
 // existing fight (HP unchanged), or respawn only if the encounter is absent.
 export function repairBossEncounter(dt){
   const b=world.map?.boss,p=world.prog;
+  if(b&&sharedBossBlocked(b.flag))return;
   if(!b||!p||p.flags[b.flag]){world.bossMissingT=0;return;}
   const current=game.enemies.filter(e=>e.bossDef?.flag===b.flag&&!e.minion);
   const defeated=current.find(e=>e.dead&&e.hp===0&&!e.fell);
@@ -585,7 +588,7 @@ export function updateWorld(dt) {
   world.achievementT=(world.achievementT||0)+dt;if(world.achievementT>=2000){world.achievementT=0;if(checkAchievements())save();}
   // respawns: a dead spawn point refills after its timer, preferably out of sight
   for (const s of world.spawners) {
-    if (s.e && !s.e.dead) continue;
+    if (s.e && (!s.e.dead||sharedRespawnBlocked(s.e))) continue;
     s.t += dt;
     const need = s.sp.respawn || 14000;
     const seen = Math.abs(s.sp.x - (cam.x + VW / 2)) < VW / 2 + 40 && Math.abs(s.sp.y - (cam.y + VH / 2)) < VH / 2 + 40;
