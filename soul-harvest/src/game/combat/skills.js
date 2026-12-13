@@ -1,9 +1,11 @@
+import {createAshCast,stepAshCast,refreshAshBurn} from './ashRules.js';
+import {enemyContact,wallContact} from '../loot/soulCombatChecks.js';
 import {VOID_TIMING,createVoidCast,stepVoidCast} from './voidRules.js';
 import {SUN_TIMING,createSunCast,stepSunCast} from './sunRules.js';
 import {RIME_TIMING,createRimeCast,stepRimeCast} from './rimeRules.js';
 import {STORM_TIMING,createStormCast,stepStormCast} from './stormRules.js';
 import {ROT_TIMING,createRotCast,stepRotCast} from './rotRules.js';
-import {surfaceAt,pushOutSolids} from '../world/level.js';
+import {surfaceAt,pushOutSolids,platforms} from '../world/level.js';
 import {GRAVE_TIMING,graveTargets,createGraveCast,stepGraveCast} from './graveRules.js';
 // Skill effects: what each skill does when cast, how its visuals move, and when its damage lands.
 import { bloodMult } from './attrs.js';
@@ -549,6 +551,36 @@ SKILL_FX.legendary_soul_void=(g,k)=>{
    ctx.restore();
   }
  });
+};
+
+// Cinder Rupture uses the staged five-bolt spread and existing story power coefficient.
+SKILL_FX.legendary_soul_ash=(g,k)=>{
+ const perBolt=Math.round((30+g.spellPow)*k*1.45);
+ const state=createAshCast({x:player.x,y:player.y,dir:player.dir,total:8*perBolt,aimUp:g.aimUp});
+ addFx({
+  update(dt){
+   return stepAshCast(state,dt,g.enemies,{
+    active:()=>!player.dead&&player.hp>0,
+    wall:(ax,ay,bx,by)=>Math.min(wallContact(platforms,ax,ay,bx,by),by>GROUND-2&&ay<=GROUND-2?(GROUND-2-ay)/(by-ay):Infinity),
+    contact:(e,ax,ay,bx,by)=>enemyContact(e,ax,ay,bx,by,7,7),
+    hit:(e,d)=>{const before=e.hp;zap(e,d,'#ef9b61');return {damage:Math.max(0,before-e.hp),guarded:false};},
+    // Story DOT uses its existing 500ms tick; refresh one dose, never stack.
+    burn:(e,duration,d)=>{e.burn=refreshAshBurn(e.burn,duration,Math.max(1,Math.round(d*.1)));},
+    onImpact:p=>burst(p.x,p.y,['#ff6600','#ef9b61','#ffdd66'],12,5)
+   });
+  },
+  draw(){
+   ctx.save();ctx.globalCompositeOperation='lighter';
+   for(const p of state.bolts){
+    if(!p.launched||p.spent)continue;
+    p.trail.forEach((point,i)=>glow(worldToScreen(point[0]),point[1],'#ff5500',3+i*.8,i/p.trail.length*.6));
+    const x=worldToScreen(p.x);glow(x,p.y,'#ff6600',12,.9);glow(x,p.y,'#ffdd66',6,1);
+    ctx.fillStyle='#fff6d0';ctx.beginPath();ctx.arc(x,p.y,2.6,0,Math.PI*2);ctx.fill();
+   }
+   ctx.restore();
+  }
+ });
+ flash('#440000',.35,5);
 };
 
 for (const s of SOULS) s.use = (g, px, py, dir, k) => s.recipe ? castFusion(s,g,k) : s.legendary ? (SKILL_FX[s.id] ? SKILL_FX[s.id](g,k) : SKILL_FX[s.baseSkill](g,k*1.45)) : SKILL_FX[s.id](g, k);
