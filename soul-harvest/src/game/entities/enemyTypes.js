@@ -314,15 +314,7 @@ applyBodies(ET);   // each variant gets its own silhouette (variantBodies.js)
 applySignatures(ET);   // …and its own signature attack (variantAttacks.js)
 
 // which variant replaces which base creature in each region (2 of every 3 spawn points; the rest stay as they are)
-export const REGION_FOES = {
-  wood: { skeleton: 'bramble_husk', ghost: 'forest_wisp', bat: 'briar_bat' },
-  crypt: { skeleton: 'crypt_ghoul' },
-  swamp: { skeleton: 'rot_walker', bat: 'plague_bat', necromancer: 'bog_witch', ghost: 'bog_wisp' },
-  clock: { blood_knight: 'brass_sentinel', gargoyle: 'tesla_drone', ghost: 'spark_wisp', skeleton: 'tinker_bones', bat: 'brass_bat' },
-  frost: { skeleton: 'frost_skeleton', bat: 'frost_bat', ghost: 'rime_wraith', blood_knight: 'frostbound_knight', gargoyle: 'frost_gargoyle' },
-  sanctuary: { blood_knight: 'radiant_sentinel', ghost: 'seraph_wisp', gargoyle: 'marble_gargoyle' },
-  abyss: { ghost: 'void_wraith', blood_knight: 'abyssal_knight', bat: 'void_bat', necromancer: 'abyss_caller', skeleton: 'void_husk' },
-};
+export {REGION_FOES} from '../world/encounterCatalogue.js';
 // what each boss leaves behind (soul ids)
 export const BOSS_SOULS = {
   archivist:['skull','void'],sovereign:['void','holy'],
