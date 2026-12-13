@@ -1,0 +1,28 @@
+{
+  "main_module": "src/server/previewWorker.js",
+  "compatibility_date": "2026-12-01",
+  "bindings": [
+    {
+      "name": "PREVIEW_ENABLED",
+      "type": "plain_text",
+      "text": "false"
+    },
+    {
+      "name": "PREVIEW_ROOMS",
+      "type": "durable_object_namespace",
+      "class_name": "PreviewRoom"
+    }
+  ],
+  "migrations": {
+    "new_tag": "preview-v1",
+    "new_sqlite_classes": [
+      "PreviewRoom"
+    ]
+  },
+  "observability": {
+    "enabled": false
+  },
+  "annotations": {
+    "workers/message": "Isolated disabled Soul Harvest authoritative preview"
+  }
+}
