@@ -31,6 +31,7 @@ import { level, platforms } from './level.js';
 import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GEAR, TRIALS } from './maps.js';
 import { SAVE_VERSION, loadSave, writeSave } from './save.js';
 import { CHAPTERS, EPILOGUE, PROLOGUE, chapterNow, drawGuide, mainObjective, sideObjective } from './story.js';
+import { campaignState, chapterCompletion } from './storyProgress.js';
 
 // merchants, chests, secret walls and bosses, handles death/respawn, and saves progress.
 // Only the current map exists in memory, and only enemies near the knight are simulated (see isActive).
@@ -323,6 +324,12 @@ export function reconcileBossAbilities(p,maps=MAPS){
     else if(!p.journey&&bosses.filter(x=>x.drop[1]===id).length===1&&p.abilities.has(id))p.flags[b.flag]=true;
   }
 }
+// Present the same chapter transition in solo and shared combat.
+function showChapterCompletion(flags,flag){
+ const card=chapterCompletion(CHAPTERS,flags,flag);if(!card)return;
+ if(card.final){world.chapterCard=null;world.ending={t:0,...card};flash('#ffffff',.8);notif('✦ Campaign complete — the Tower of Ascension awaits.');}
+ else{world.ending=null;world.chapterCard={t:0,...card};}
+}
 // Save progression before optional loot/XP/mastery callbacks.
 function recordBossDefeat(e){
   if(practice)return;
@@ -339,9 +346,8 @@ function recordBossDefeat(e){
   e.bossRecorded=true;world.bossDone=2500;trackCache=null;
   save();
   if(newAbility&&ABILITIES[ability]){const a=ABILITIES[ability];notif('✦ Ability learned: '+a.name+' — '+a.how);flash('#c8ffdd',.35);}
-  const ch=firstKill&&CHAPTERS.find(c=>c.flag===b.flag);
-  if(ch&&!b.ending){const next=chapterNow(p.flags);world.chapterCard={t:0,title:'Chapter '+ch.n+' complete — '+ch.title,lore:ch.lore,next:next?'Next — Chapter '+next.n+': '+next.title:''};}
-  if(b.ending&&firstKill){if(p.journey){addGold(1000*p.journey);p.flags['journey_complete_'+p.journey]=true;save();}world.ending={t:0};flash('#ffffff',.8);notif('✦ The Abyss is sealed. The souls are free. — Thank you for playing Soul Harvest ✦');}
+  if(b.ending&&firstKill&&p.journey){addGold(1000*p.journey);p.flags['journey_complete_'+p.journey]=true;save();}
+  if(firstKill)showChapterCompletion(p.flags,b.flag);
   if(b.defense)learnDefense(b.defense);
   if(b.unseal)notif('✦ '+b.unseal);
   if(e.uniqueDrop&&!ability)soulOrbs.push({wx:e.wx+14,y:e.y-24,vy:-4,life:99999,pulse:0,gear:e.uniqueDrop});
@@ -475,9 +481,8 @@ export function grantSharedProgress(claim){
  if(ability&&!p.abilities.has(ability)){p.abilities.add(ability);if(ABILITIES[ability])notif('✦ Ability learned: '+ABILITIES[ability].name);}
  if(b.defense)learnDefense(b.defense);
  if(first&&b.secret){addGold(1800);notif('Hidden sanctum conquered — claim your Mythic reward in Haven.');}
- if(first&&b.ending){if(p.journey){addGold(1000*p.journey);p.flags['journey_complete_'+p.journey]=true;}if(world.mapId===claim.map)world.ending={t:0};}
- const ch=first&&CHAPTERS.find(c=>c.flag===b.flag);
- if(ch&&!b.ending&&world.mapId===claim.map){const next=chapterNow(p.flags);world.chapterCard={t:0,title:'Chapter '+ch.n+' complete — '+ch.title,lore:ch.lore,next:next?'Next — Chapter '+next.n+': '+next.title:''};}
+ if(first&&b.ending&&p.journey){addGold(1000*p.journey);p.flags['journey_complete_'+p.journey]=true;}
+ if(first&&world.mapId===claim.map)showChapterCompletion(p.flags,b.flag);
  if(world.mapId===claim.map){
   world.bossDone=2500;
   for(const e of game.enemies)if(e.bossDef?.flag===b.flag){e.bossRecorded=true;e.dead=true;e.hp=0;e.deathT=50;}
@@ -1235,7 +1240,9 @@ export function newJourneyState(p){
 function requestNewJourney(){
  const p=world.prog;if(LAB||!p.flags.devourer){notif('Defeat the Soul Devourer to unlock New Game+.');return;}
  if((p.journey||0)>=7){notif('You have reached New Game+7, the final difficulty.');return;}
- if(!window.confirm('Begin New Game+'+((p.journey||0)+1)+'? Keep your character, inventory, souls, abilities and currency. Reset story bosses, quests, chests, waystones and map access. This cannot be undone without a backup save.'))return;
+ const remaining=campaignState(CHAPTERS,p.flags).next;
+ const warning=remaining?' You have not completed Chapter '+remaining.n+' — '+remaining.title+'. Starting over will reset the remaining story route.':'';
+ if(!window.confirm('Begin New Game+'+((p.journey||0)+1)+'? Keep your character, inventory, souls, abilities and currency. Reset story bosses, quests, chests, waystones and map access. This cannot be undone without a backup save.'+warning))return;
  // Preserve an independently recoverable pre-transition snapshot before modifying progress.
  const before=snapshot();
  try{localStorage.setItem('soulHarvest.preJourneyBackup.v1',JSON.stringify(before));}catch(err){notif('Could not back up your save. New Game+ cancelled.');return;}
@@ -1246,8 +1253,8 @@ function requestNewJourney(){
 }
 
 export function storyInfo() {
-  const f = world.prog.flags, cur = chapterNow(f);
-  return { journey:world.prog.journey||0, prologue: PROLOGUE, epilogue: EPILOGUE, current: cur ? cur.n : 9, seen: !!f.prologue,
+  const f = world.prog.flags, state = campaignState(CHAPTERS,f);
+  return { journey:world.prog.journey||0, prologue: PROLOGUE, epilogue: EPILOGUE, current: state.current, complete:state.done, completed:state.completed,total:state.total, seen: !!f.prologue,
     chapters: CHAPTERS.map(c => ({ n: c.n, title: c.title, goal: c.goal, done: !!f[c.flag], lore: f[c.flag] ? c.lore : '' })) };
 }
 export function storySeen() { const f = world.prog.flags, first = !f.prologue; f.prologue = true; save(); return first && !world.prog.cls; }   // true: show the class choice next
@@ -1621,9 +1628,9 @@ export function drawWorldOverlay() {
     if (t > 9000) world.ending = null;
     else {
       ctx.save(); ctx.globalAlpha = a * .75; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = a; ctx.textAlign = 'center';
-      ctx.fillStyle = '#f4e2a0'; ctx.font = 'bold 26px "Cinzel",serif'; ctx.fillText('THE ABYSS IS SEALED', VW / 2, VH / 2 - 20);
-      ctx.fillStyle = '#c8b8d8'; ctx.font = '12px "Cinzel",serif'; ctx.fillText('The harvested souls rise free. The knight\'s watch is over — for now.', VW / 2, VH / 2 + 8);
-      ctx.fillStyle = '#8a7a9a'; ctx.font = '10px "Cinzel",serif'; ctx.fillText('Soul Harvest · WorkVolt Tech — keep exploring: every secret still waits', VW / 2, VH / 2 + 32);
+      ctx.fillStyle = '#f4e2a0'; ctx.font = 'bold 26px "Cinzel",serif'; ctx.fillText(world.ending.title, VW / 2, VH / 2 - 20);
+      ctx.fillStyle = '#c8b8d8'; ctx.font = '12px "Cinzel",serif'; wrapText(world.ending.lore, VW / 2, VH / 2 + 8, Math.min(VW - 36, 620), 15);
+      ctx.fillStyle = '#8a7a9a'; ctx.font = '10px "Cinzel",serif'; wrapText(world.ending.next, VW / 2, VH / 2 + 40, Math.min(VW - 36, 620), 14);
       ctx.restore();
     }
   }
