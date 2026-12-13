@@ -46,7 +46,7 @@ export default function DuelFighters({match}){
  if(dashing){for(let n=3;n>=1;n--){ctx.save();try{ctx.globalAlpha=.12*(4-n);ctx.translate(a.x-p.dir*n*13,floor);ctx.scale(1.7,1.7);drawHero(ctx,0,-19,p,kit,{shadow:false});}finally{ctx.restore();}}}
  ctx.save();try{ctx.translate(a.x,floor);ctx.scale(1.7,1.7);drawHero(ctx,0,-19,p,kit);if(guard){ctx.strokeStyle='#ffe49f';ctx.beginPath();ctx.ellipse(p.dir*13,-25,17,25,0,0,Math.PI*2);ctx.stroke();}}finally{ctx.restore();}
 
- ctx.fillStyle=other?'#ff9da8':'#a6d8ff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(other?'Opponent':'You',a.x,floor-89);if(ap&&max>1){ctx.fillStyle=step===max?'#ffd16a':'#e4d8ff';ctx.fillText(step===max?'FINISHER':step+' / '+max,a.x,floor-103);}
+ ctx.fillStyle=other?'#ff9da8':'#a6d8ff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(other?'Opponent':'You',a.x,floor-89);const statuses=other?m.otherStatus:m.status;const colors={freeze:'#96deff',root:'#81bd51',poison:'#b4da49',hex:'#b683ef'};const active=Object.keys(colors).filter(k=>Date.parse(statuses?.[k]||'')>Date.parse(m.serverNow||''));active.forEach((k,j)=>{ctx.save();ctx.strokeStyle=colors[k];ctx.globalAlpha=.7;ctx.lineWidth=2;ctx.beginPath();if(k==='root')ctx.ellipse(a.x,floor-4,19,5,0,0,Math.PI*2);else ctx.ellipse(a.x,floor-38,23+j*3,36+j*3,0,0,Math.PI*2);ctx.stroke();ctx.restore();});if(ap&&max>1){ctx.fillStyle=step===max?'#ffd16a':'#e4d8ff';ctx.fillText(step===max?'FINISHER':step+' / '+max,a.x,floor-103);}
  });
  for(const shot of m.projectiles||[]){
  const x=Number(shot.x),y=189-Number(shot.y),dir=Number(shot.dir),magic=['staff','wand'].includes(shot.kind)||String(shot.kind).startsWith('soul_'),arrow=['bow','crossbow'].includes(shot.kind),rocket=shot.kind==='bazooka';
