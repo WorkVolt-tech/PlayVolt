@@ -1,8 +1,10 @@
+import {createPartySocket} from './partySocket.js';
 import {db} from '../cloudCharacter.js';
 import {sharedPreview,beginShared,sharedBatch,applyShared,resetShared,applyXPClaims,suspendShared} from './sharedCombat.js';
 export function startPartySync(host,onStatus,flushRewards){
  let active=true,busy=false,timer=null,party=null,failures=0,epoch=0;
  let paused=false,combatBusy=false,rewardBusy=false;
+ const realtime=createPartySocket(host,onStatus);
  async function syncCombat(pose,version){
   if(combatBusy)return;combatBusy=true;
   try{
@@ -29,16 +31,16 @@ export function startPartySync(host,onStatus,flushRewards){
    const pose=host.partyPose();
    const {data,error}=await db.rpc('soul_harvest_sync_pose',{pose_in:pose||null});
    if(error)throw error;if(!active||version!==epoch)return;
-   const previous=party;party=data?.party||null;host.setPartyPeers(data?.peers||[]);
+   const previous=party;party=data?.party||null;realtime.setRoom(party);if(!realtime.isReady())host.setPartyPeers(data?.peers||[]);
    if(previous&&previous!==party)epoch++;
    if(!party&&previous){resetShared();pause();onStatus('Party ended · return to main menu to join again');return;}
    if(sharedPreview()&&party&&pose?.map){
     void syncCombat(pose,epoch);
-   }else{resetShared();resume();onStatus(party?'Party connected · movement preview':'Solo');}
+   }else{resetShared();resume();onStatus(party?(realtime.isReady()?'Party connected · WebSocket':'Party connected · polling fallback'):'Solo');}
    failures=0;
   }catch{if(!active)return;failures++;if(sharedPreview())pause();else if(failures>=2)host.setPartyPeers([]);onStatus('Connection interrupted · reconnecting');}
-  finally{busy=false;if(active)schedule(failures?Math.min(5000,500*2**Math.min(failures,4)):party?Math.max(0,80-(performance.now()-started)):3000);}
+  finally{busy=false;if(active)schedule(failures?Math.min(5000,500*2**Math.min(failures,4)):party?Math.max(0,(realtime.isReady()&&!sharedPreview()?1000:80)-(performance.now()-started)):3000);}
  }
  window.addEventListener('offline',interrupted);window.addEventListener('online',wake);
- tick();return ()=>{active=false;epoch++;clearTimeout(timer);window.removeEventListener('offline',interrupted);window.removeEventListener('online',wake);resetShared();host.setPartyPeers([]);};
+ tick();return ()=>{active=false;realtime.stop();epoch++;clearTimeout(timer);window.removeEventListener('offline',interrupted);window.removeEventListener('online',wake);resetShared();host.setPartyPeers([]);};
 }
