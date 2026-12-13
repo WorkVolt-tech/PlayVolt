@@ -1,8 +1,10 @@
+import {createGyroCast,stepGyroCast} from './gyroRules.js';
+import {wallContact} from '../loot/soulCombatChecks.js';
 import {ROT_BOMB_STORY,rotBombContact,createRotBombCloud,stepRotBombCloud} from './rotBombRules.js';
 import {VOID_SWARM_TIMING,createVoidSwarmRift,stepVoidSwarmRift} from './voidSwarmRules.js';
 // Original creature and Echo active rules. Draw callbacks are never called by the authoritative simulation.
 export const CREATURE_ACTIVE_IDS=Object.freeze(["bramble","wisp","briar","ghoul","rot","plague","hex","miasma","brass","tesla","spark","tinker","gyro","rimespear","frostwing","rimeshroud","glacier","avalanche","aegis","seraph","statue","voidphase","abyssal","voidbat","caller","husk","echo_retainer","echo_memory","echo_scribe"]);
-export const CREATURE_REFINEMENT_PENDING=Object.freeze(["gyro","spark","ghoul","glacier","avalanche","abyssal"]);
+export const CREATURE_REFINEMENT_PENDING=Object.freeze(["spark","ghoul","glacier","avalanche","abyssal"]);
 export const STORY_CREATURE_READY=Object.freeze(CREATURE_ACTIVE_IDS.filter(id=>!CREATURE_REFINEMENT_PENDING.includes(id)));
 export function createCreatureSoulRules({player,game,ground,ctx,shake,addFx,burst,drawBat,missile,nearest,zap,addPart,floatTxt,worldToScreen,glow,updateHP,now=Date.now,random=Math.random,isCurrent=e=>!e.dead,setPoison=(e,s)=>{e.poison=s;},ghost=g=>player.ghosts.push(g),moveRiftTarget=()=>{},platforms=()=>[],worldWidth=()=>Infinity}){
 const D = (g, k, base, m = 1) => Math.round((base + g.spellPow * m) * k);
@@ -186,14 +188,15 @@ const CREATURE_FX = ({
         () => { if (done) return; const sx = worldToScreen(x); ctx.save(); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(sx - 9, y - 3, 18, 3); ctx.strokeStyle = '#d8b070'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let j = 0; j < 4; j++) { ctx.moveTo(sx - 8 + j * 5, y - 3); ctx.lineTo(sx - 6 + j * 5, y - 8); } ctx.stroke(); ctx.restore(); }); }
   },
   // 🪽 a clockwork bat ricochets between foes
-  gyro(g, k) {
-    const d = D(g, k, 14, .8); let t = nearest(g, player.x, player.y, 1)[0]; if (!t) return false;
-    const st = { x: player.x, y: player.y - 10, n: 6, t, hit: new Map() };
-    addFx({ tt: 0, update(dt) { this.tt += dt; const tg = st.t; if (!tg || !isCurrent(tg)) { st.t = foes().filter(e => !st.hit.has(e)).sort((a, b) => Math.hypot(a.wx - st.x, a.y - st.y) - Math.hypot(b.wx - st.x, b.y - st.y))[0]; if (!st.t) return false; return true; }
-        const dx = tg.wx - st.x, dy = tg.y - st.y, dd = Math.hypot(dx, dy); if (dd < 12) { zap(tg, d, '#ffd27a'); addPart(tg.wx, tg.y, '#d8a040', 4, 3); st.hit.set(tg, 1); if (--st.n <= 0) return false;
-          st.t = foes().filter(e => e !== tg && Math.hypot(e.wx - tg.wx, e.y - tg.y) < 260).sort((a, b) => (st.hit.has(a) - st.hit.has(b)) || Math.hypot(a.wx - tg.wx, a.y - tg.y) - Math.hypot(b.wx - tg.wx, b.y - tg.y))[0] || null; return !!st.t; }
-        st.x += dx / dd * 11; st.y += dy / dd * 11; return this.tt < 4000; },
-      draw() { drawBat(worldToScreen(st.x), st.y, this.tt * .08, 1, 1); glow(worldToScreen(st.x), st.y, '#ffd27a', 8, .4); } });
+  gyro(g,k){
+    const d=D(g,k,14,.8),target=nearest(g,player.x,player.y,1)[0];if(!target)return false;
+    const state=createGyroCast({x:player.x,y:player.y-10,target,damage:d});
+    addFx({state,update(dt){return stepGyroCast(state,dt,foes(),{
+      active:()=>!player.dead&&player.hp>0&&player.connected!==false,eligible:e=>!!e&&isCurrent(e),width:worldWidth(),
+      wall:(ax,ay,bx,by)=>wallContact(platforms(),ax,ay,bx,by),
+      hit:(e,v)=>{const hp=e.hp;zap(e,v,'#ffd27a');return e.hp<hp;},
+      onContact:e=>addPart(e.wx,e.y,'#d8a040',4,3)
+    });},draw(){drawBat(worldToScreen(state.x),state.y,state.elapsed*.08,1,state.dir,state.wait>0?.55:1);glow(worldToScreen(state.x),state.y,'#ffd27a',8,.4);}});
   },
   // 🧊 ice spears pierce and freeze the first foe each hits
   rimespear(g, k) {
