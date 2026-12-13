@@ -1,3 +1,5 @@
+import {TEMPEST_TIMING,tempestVolley,applyTempestImpact} from './frostfireTempestRules.js';
+import {rotBombContact} from './rotBombRules.js';
 import {ECLIPSE_TIMING,ECLIPSE_STORY,createEclipseNova,stepEclipseNova,eclipseStoryDamage} from './eclipseNovaRules.js';
 import {wallContact} from '../loot/soulCombatChecks.js';
 import {moveVoidSwarmTarget} from './voidSwarmRules.js';
@@ -6,8 +8,8 @@ import {COG_TIMING} from './cogStormRules.js';
 // Original fifteen base soul effects, extracted as a per-cast factory.
 // Rendering callbacks remain in descriptors; authoritative callers never invoke draw().
 export const BASE_ACTIVE_IDS=Object.freeze(["bat","bone","ghost","blood","shadow","lightning","ice","skull","drain","fire","venom","thorn","gear","holy","void"]);
-export const FUSION_READY_IDS=Object.freeze(['fusion_eclipse']);
-export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,burst,zap,knock,updateHP,addPart,flash,floatTxt,drawBat,worldToScreen,jagged,strokePts,glow,ctx,game,GROUND,WORLD_W,bloodMult,random=Math.random,setPoison=(e,v)=>{e.poison=v;},isCurrent=e=>!e.dead,platforms=()=>[]}){
+export const FUSION_READY_IDS=Object.freeze(['fusion_eclipse','fusion_tempest']);
+export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,burst,zap,knock,updateHP,addPart,flash,floatTxt,drawBat,worldToScreen,jagged,strokePts,glow,ctx,game,GROUND,WORLD_W,bloodMult,random=Math.random,setPoison=(e,v)=>{e.poison=v;},setBurn=(e,v)=>{e.burn=v;},isCurrent=e=>!e.dead,platforms=()=>[]}){
  return {
   fusion_eclipse(g,k){
     const current=e=>!e.dead&&!e.hidden&&isCurrent(e);
@@ -25,6 +27,18 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
       else{ctx.globalAlpha=.8*fade;ctx.strokeStyle='#fff1c0';ctx.lineWidth=3+5*fade;ctx.beginPath();ctx.ellipse(0,0,ECLIPSE_STORY.burstRadius*(1-fade*.65),ECLIPSE_STORY.height*(1-fade*.65),0,0,Math.PI*2);ctx.stroke();glow(0,0,'#ffffff',40*fade,.7);}
       ctx.restore();
     }});
+  },
+  fusion_tempest(g,k){
+    const current=e=>!e.dead&&!e.hidden&&isCurrent(e);
+    for(const bolt of tempestVolley(g.spellPow,k)){
+      const fire=bolt.element==='fire',col=fire?'#ffaa44':'#bfeaff';
+      missile({wx:player.x,y:player.y-10,...aim(player.dir*bolt.speed,bolt.vy),r:bolt.r,dmg:bolt.damage,txt:col,delay:bolt.delay,life:TEMPEST_TIMING.life,element:bolt.element,
+        sweepPierce:true,active:()=>!player.dead&&player.hp>0&&player.connected!==false,
+        sweep:(m,ax,ay,bx,by)=>rotBombContact(m,ax,ay,bx,by,{targets:game.enemies,platforms:platforms(),ground:GROUND,width:WORLD_W,eligible:current}),
+        impact(m,e){if(e)applyTempestImpact(e,m.element,m.lastDamageDealt||0,{eligible:current,setBurn});burst(m.wx,m.y,fire?['#ff6600','#ffcc66']:['#bfeaff','#ffffff'],8,3);},
+        draw(){if(this.delay>0)return;ctx.save();ctx.globalCompositeOperation='lighter';for(const [i,p] of this.trail.entries())glow(worldToScreen(p[0]),p[1],col,3+i*.5,.5);const x=worldToScreen(this.wx);glow(x,this.y,col,12,.8);ctx.fillStyle=fire?'#fff0bb':'#ffffff';ctx.beginPath();ctx.arc(x,this.y,3,0,Math.PI*2);ctx.fill();ctx.restore();}
+      });
+    }
   },
   // 🦇 a swarm erupts from the cloak, each bat curves to its prey and bites
   bat(g, k) {

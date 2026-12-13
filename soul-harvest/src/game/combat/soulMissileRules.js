@@ -12,6 +12,7 @@ export function launchSoulMissile(o,{player,targets,enemyAt,zap,ground,worldWidt
   if(o.gravityWave)o.waveState=createAbyssalWave();
   if(o.cogFlight)o.cogState=createCogFlight();
   o.update = function (dt) {
+    if(this.active&&!this.active())return false;
     this.t += dt;
     if (this.delay > 0) { this.delay -= dt; if (this.delay > 0) return true; this.wx = player.x + player.dir * 14; this.y = player.y - 10; this.vx = Math.abs(this.vx) * player.dir; }
     if (this.homing) {
@@ -30,8 +31,11 @@ export function launchSoulMissile(o,{player,targets,enemyAt,zap,ground,worldWidt
       const result=this.sweep(this,ax,ay,this.wx,this.y);
       if(result){this.wx=ax+(this.wx-ax)*result.fraction;this.y=ay+(this.y-ay)*result.fraction;
         const target=result.target;
-        if(target){this.hit.add(target);if(this.dmg)zap(target,this.dmg,this.txt||'#ffcc88');}
-        this.impact?.(this,target);return false;
+        if(target){this.hit.add(target);const before=target.hp;if(this.dmg)zap(target,this.dmg,this.txt||'#ffcc88');this.lastDamageDealt=Math.max(0,before-Math.max(0,target.hp));}
+        this.impact?.(this,target);
+        if(!(target&&this.sweepPierce&&this.pierce&&this.life>0))return false;
+        // Only opt-in piercing sweeps continue; leave Rot Bomb's terminal behavior intact.
+        this.life-=dt;return this.life>0;
       }
       this.life-=dt;
       const alive=this.life>0&&this.wx>0&&this.wx<worldWidth()&&this.y>-40;
