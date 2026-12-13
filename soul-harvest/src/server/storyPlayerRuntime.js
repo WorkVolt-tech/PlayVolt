@@ -1,3 +1,4 @@
+import {createStorySummons} from './storySummons.js';
 import {createStoryRanged} from './storyRanged.js';
 import {createRangedMasteryActions} from '../game/combat/rangedMasteryActions.js';
 import {wandElement,WAND_ELEMENTS} from '../game/combat/wandElements.js';
@@ -30,13 +31,12 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
  Object.assign(f,{x:spawn.x,y:spawn.y,map:terrain.map,connected:true,safe:{x:spawn.x,y:spawn.y},lastDownTap:-1e9,crouching:false,dropHold:false,dropPlat:null,hang:null,climb:null,squash:0,flip:0,plunging:false,ice:0,mire:0,bonk:0});
  const moves=buildMoves(kit.gear.weapon,kit.stats),stats=()=>kit.stats;
  if(offenseArena&&meleeExecution)throw Error('ambiguous offensive execution');
- if(offenseArena&&moves.type==='staff')throw Error('staff summon execution not integrated');
  const L=kit.stats.mastery?.L||1;
  if(offenseArena&&kit.stats.wsoul&&!weaponSoulReady(moves.type,kit.stats.wsoul.id))throw Error('unsupported weapon soul');
 
  // Do not expose unsupported builds as fully playable. All callbacks here are
  // supplied by the trusted map layer, never by the intent payload.
- let gr,offensive;
+ let gr,offensive,summons=null;
  const route=offenseArena?offenseArena.bind(f,e=>gr.onKill(e)):null;
  const liveTargets=route?.targets||targets,hitEnemy=route?.hitEnemy||((e,d)=>e.hit(d)),setStatus=route?.setStatus||((e,k,s)=>{e[k]=s;});
  const waves=[],rings=[];
@@ -54,7 +54,8 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
   dashPctMult:cr.dashPctMult,onClassDodge:cr.onClassDodge,onMasteryDodge:mr.onMasteryDodge,bloodMult:()=>offensive.bloodMult(),hitEnemy,setStatus,
   formOf:forms.formOf,form:id=>FORMS[id],shards:(x,y,d,n,skip)=>resolveFormShards(liveTargets(),x,y,d,n,skip,{random,critChance:offensive.critChance,critMult:offensive.critMult,hit:formHit}),scheduleEchoRing:(x,y,d,r)=>rings.push({x,y,d,r,t:300}),
   reduceSkillCooldowns:m=>{for(let i=0;i<skillCD.length;i++)skillCD[i]=Math.max(0,skillCD[i]*m);},random,now:()=>f.clock});
- offensive=createAttributeRules({attrs:progress.attrs,kit},{classCritDmg:cr.classCritDmg,forcedCrit:cr.forcedCrit,killshot:cr.killshot,masteryCrit:mr.masteryCrit,formCrit:forms.formCrit,gearCrit:gr.gearCrit,gearDamageMult:gr.gearDamageMult,random});
+ offensive=createAttributeRules({attrs:progress.attrs,kit},{classCritDmg:cr.classCritDmg,forcedCrit:cr.forcedCrit,killshot:cr.killshot,masteryCrit:mr.masteryCrit,formCrit:forms.formCrit,gearCrit:gr.gearCrit,gearDamageMult:gr.gearDamageMult,summonAttributeScale:()=>summons?.army.summonAttributeScale()||{int:1,luk:.5},random});
+ if(route&&moves.type==='staff')summons=createStorySummons({fighter:f,kit,progress,terrain,targets:liveTargets,hitEnemy,setStatus,meleeDamage:offensive.meleeDamage});
  const weaponSouls=route&&kit.stats.wsoul?createStoryWeaponSouls({fighter:f,kit,moves,targets:liveTargets,terrain,hitEnemy,setStatus,now:route.now,formOf:forms.formOf,attributes:offensive,random}):null;
  let spellPower=0;
  const computeSpellPower=()=>forms.formSpellPow(f.level,kit.stats.spell||0,kit.stats.spellPct||0)??Math.round((f.level*5+(kit.stats.spell||0)+offensive.spellBonus())*(1+(kit.stats.spellPct||0)/100));
@@ -64,10 +65,10 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
   ranged=createStoryRanged({fighter:f,kit,moves,targets:liveTargets,terrain,random,execution:{
    momentum:mr.momentum,shotMarks:mr.shotMarks,recordMachineRound:mr.recordMachineRound,meleeDamage:offensive.meleeDamage,critMult:offensive.critMult,bloodMult:offensive.bloodMult,spellPower:()=>spellPower,
    onWeaponHit:gr.onWeaponHit,onMasteryHit:mr.onMasteryHit,hitEnemy,setStatus,now:route.now,
-   staffCast:()=>{throw Error('staff summon execution not integrated');},wandAttunement:()=>wandElement(attunement),soulShot:weaponSouls?.soulShot||(()=>null),shotPayload:weaponSouls?.shotPayload||(()=>{})
+   staffCast:(p,d)=>summons?.cast(d)??false,wandAttunement:()=>wandElement(attunement),soulShot:weaponSouls?.soulShot||(()=>null),shotPayload:weaponSouls?.shotPayload||(()=>{})
   }});
   if(moves.ranged)rangedMastery=createRangedMasteryActions({player:f,moves:()=>moves,targets:liveTargets,ammo:ranged.ammo,
-   fireShots:(p,d)=>ranged.fire(d),pushShot:ranged.pushShot,later:(ms,fn)=>masteryTimers.push({t:ms,fn}),rallySummons:()=>{throw Error('staff summon execution not integrated');},random,isCurrent:e=>liveTargets().includes(e)});
+   fireShots:(p,d)=>ranged.fire(d),pushShot:ranged.pushShot,later:(ms,fn)=>masteryTimers.push({t:ms,fn}),rallySummons:(p,ultimate)=>summons?.rally(ultimate),random,isCurrent:e=>liveTargets().includes(e)});
  }
  const execution=route?{
   speed:()=>1+gr.gearAttackSpeed()+mr.fireRateBonus()+(moves.trait.mana?(kit.stats.castSpeed||0)/100:0),
@@ -85,18 +86,19 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
   for(const k of keys)if(next[k]&&!input.held[k])input.edges[k]=true;
   input.seq=msg.seq;input.held=next;input.lastInputTick=input.tick;return true;
  }
- function setConnected(connected){f.connected=connected===true;clearInput();if(!f.connected){masteryActions?.cancel();weaponSouls?.cancel();ranged?.cancel();masteryTimers.length=0;f.atk=null;f.atkBox=null;}}
+ function setConnected(connected){f.connected=connected===true;clearInput();if(!f.connected){masteryActions?.cancel();weaponSouls?.cancel();ranged?.cancel();summons?.cancel();masteryTimers.length=0;f.atk=null;f.atkBox=null;}}
  function resolveDamage({damage,sourceX,element}){
   if(!Number.isFinite(damage)||damage<=0||(sourceX!==undefined&&!Number.isFinite(sourceX)))throw Error('invalid trusted hit');
   if(!f.connected||f.dead)return false;
   const before=f.hp;
   takeDamage(f,damage,sourceX,{scaleIncoming:d=>Math.max(1,Math.round(d*encounterBalance(regionLevel,f.level,baseDamage).damage*journeyBalance(progress.journey).damage)),onDodge:gr.onDodge,guardBlock:(p,d,x)=>guardBlock(p,d,x,(p,x)=>staggerParriedEnemy(p,x,liveTargets())),soulPhase:gr.soulPhase,damageTaken:attributes.damageTaken,guardHit:gr.guardHit,wardAbsorb:cr.wardAbsorb,cheatDeath:cr.cheatDeath,poise:attributes.poise,unstoppable:mr.unstoppable,hasArmor:()=>moves.trait.armor});
   if(f.hp<before&&element)afflict(f,element);
+  if(f.dead)summons?.cancel();
   return false; // true is reserved for a blade clash, not a defensive parry.
  }
  function tick(dt=STORY_STEP){
   if(!Number.isFinite(dt)||Math.abs(dt-STORY_STEP)>1e-7)throw Error('invalid fixed player step');
-  if(f.dead||!f.connected)return;
+  if(f.dead||!f.connected){summons?.cancel();return;}
   input.tick++;if(input.tick-input.lastInputTick>30)clearInput();
   for(const [key,kind] of [['hpPotion','hp'],['mpPotion','mp']])if(input.edges[key])consumePotion(f,kind);
   f.animT++;tickDefenseTimers(f,dt);tickResources(f,dt);
@@ -114,8 +116,8 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
   if(moved){if(melee)melee.finishPose();else if(!f.onGround)f.crouching=false;}
   spellPower=computeSpellPower();
  }
- function tickEffects(dt=STORY_STEP){if(!f.connected||f.dead){weaponSouls?.cancel();ranged?.cancel();masteryTimers.length=0;return;}gr.tickGearEffects(dt);cr.tickClass(dt);gr.tickRecovery(dt);forms.updateForms(dt);
+ function tickEffects(dt=STORY_STEP){if(!f.connected||f.dead){weaponSouls?.cancel();ranged?.cancel();summons?.cancel();masteryTimers.length=0;return;}gr.tickGearEffects(dt);cr.tickClass(dt);gr.tickRecovery(dt);forms.updateForms(dt);
   for(let i=rings.length-1;i>=0;i--){const r=rings[i];if((r.t-=dt)<=0){rings.splice(i,1);resolveFormEcho(liveTargets(),r.x,r.y,r.d,r.r,formHit);}}
-  for(let i=waves.length-1;i>=0;i--)if(!advanceMasteryWave(waves[i],dt,liveTargets(),(e,d)=>{if(e.dead)return;e.lastWeapon=moves.type;formHit(e,d);}))waves.splice(i,1);ranged?.tick(dt);weaponSouls?.advanceEffects(dt);for(let i=0;i<skillCD.length;i++)skillCD[i]=Math.max(0,skillCD[i]-dt);}
- return {fighter:f,moves,input,submit,resolveMelee:()=>melee?.resolve()??false,clearInput,setConnected,tick,tickEffects,resolveDamage,gearEffects:gr.effects,classEffects:cr.fx,masteryEffects:mr.fx,masteryQueue:()=>masteryActions?.snapshot()??null,weaponSoulPending:()=>weaponSouls?.pending()??null,offensiveAttributes:offensive,ammo:ranged?.ammo??null,projectiles:ranged?.shots??null,momentum:mr.momentum,rangedMasteryPending:()=>masteryTimers.length,setWandAttunement:id=>{if(moves.type!=='wand'||!f.connected||f.dead||typeof id!=='string'||!Object.hasOwn(WAND_ELEMENTS,id))return false;attunement=id;return true;}};
+  for(let i=waves.length-1;i>=0;i--)if(!advanceMasteryWave(waves[i],dt,liveTargets(),(e,d)=>{if(e.dead)return;e.lastWeapon=moves.type;formHit(e,d);}))waves.splice(i,1);ranged?.tick(dt);summons?.tick(dt);weaponSouls?.advanceEffects(dt);for(let i=0;i<skillCD.length;i++)skillCD[i]=Math.max(0,skillCD[i]-dt);}
+ return {fighter:f,moves,input,submit,resolveMelee:()=>melee?.resolve()??false,clearInput,setConnected,tick,tickEffects,resolveDamage,gearEffects:gr.effects,classEffects:cr.fx,masteryEffects:mr.fx,masteryQueue:()=>masteryActions?.snapshot()??null,weaponSoulPending:()=>weaponSouls?.pending()??null,offensiveAttributes:offensive,ammo:ranged?.ammo??null,projectiles:ranged?.shots??null,momentum:mr.momentum,rangedMasteryPending:()=>masteryTimers.length,soldiers:summons?.army.soldiers??null,selectSummon:id=>summons?.select(id)??false,commandSummons:cmd=>summons?.command(cmd)??false,setSummonForm:id=>summons?.setForm(id)??false,setWandAttunement:id=>{if(moves.type!=='wand'||!f.connected||f.dead||typeof id!=='string'||!Object.hasOwn(WAND_ELEMENTS,id))return false;attunement=id;return true;}};
 }
