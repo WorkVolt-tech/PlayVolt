@@ -1,3 +1,4 @@
+import {EVOLUTIONS,applyEquippedInstances,applyPassiveSouls,applyEvolution,storyMaxHp,storyMaxMp} from '../combat/storyCharacterRules.js';
 import {createBreakables,questCageDefinitions,addSeals,addSpiritBarriers,removeOpenedSeals,removeBreakablePiece,strikeBreakables,advanceBarrierShake,dashBreakables} from './barrierRules.js';
 import {createIcicles,markIce,advanceIcicles,advanceBog} from './environmentSurfaceRules.js';
 import {createPendulums,applyWindAndUpdrafts,advancePendulums} from './environmentForceRules.js';
@@ -125,8 +126,8 @@ export function importSave(text) {
   if (!writeSave(d)) { world.frozen = false; return 'Could not write the save (browser storage is blocked).'; }
   return '';
 }
-export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15 + ((world.prog && world.prog.bonusHp) || 0) + hpBonus();
-export const levelMp = () => 60 + (player.level - 1) * 6 + ((world.prog && world.prog.bonusMp) || 0) + mpBonus() + ((S.kit && S.kit.stats.mp) || 0);
+export const levelHp = () => storyMaxHp(player.level,S.kit,world.prog?.bonusHp,hpBonus());
+export const levelMp = () => storyMaxMp(player.level,S.kit,world.prog?.bonusMp,mpBonus());
 
 // Start the world: continue the saved game, or begin a new one at Haven.
 export function startWorld(equippedIds = []) {
@@ -924,24 +925,12 @@ export function respawn() {
 // ── inventory (Armory) ──
 const instById = uid => world.prog.inv.find(i => i.uid === uid);
 // add the equipped items' bonuses to a freshly resolved kit (called from keep.applyLoadout)
-const WEAPON_KEYS = ['crit', 'ls', 'as', 'dmgPct', 'gold', 'mp', 'critDmg', 'ec', 'stagger', 'apen', 'mpen', 'reload', 'mag', 'pierce', 'radius', 'manaCost', 'castSpeed', 'skillPct'];
-const EVOLUTIONS={light:{name:'Lightbound',col:'#ffe6a0',desc:'+30 max HP, +12 soul power, +6 DEF',stats:{hp:30,spell:12,def:6}},dark:{name:'Darkbound',col:'#ce8cff',desc:'+12% damage, +4% life steal',stats:{dmgPct:12,ls:4}},neutral:{name:'Equilibrium',col:'#9ae6dd',desc:'+8% attack speed, +12% movement speed, +20 max mana',stats:{as:8,speed:.12,mp:20}}};
+
+
 export function evolutionInfo(){return {level:player.level,current:world.prog.evolution||null,choices:Object.entries(EVOLUTIONS).map(([id,v])=>({id,...v}))};}
 export function chooseEvolution(id){const p=world.prog;if(player.level<15||p.evolution||!EVOLUTIONS[id])return false;p.evolution=id;refreshStats();save();return true;}
-export function applyKit(kit) {const k=applyMastery(applyPassiveSouls(applyTree(applyInstances(kit))));const e=EVOLUTIONS[world.prog?.evolution];if(e){for(const [id,v] of Object.entries(e.stats))k.stats[id]=(k.stats[id]||0)+v;k.evolution={id:world.prog.evolution,col:e.col};}return k;}
+export function applyKit(kit) {return applyEvolution(applyMastery(applyPassiveSouls(applyTree(applyInstances(kit)),world.prog,player.level,rankOf)),world.prog?.evolution);}
 // equipped passive souls → kit stats (strength = the soul's rank)
-function applyPassiveSouls(kit) {
-  const st = kit.stats, p = world.prog; if (!p || !p.psouls) return kit;
-  p.psouls.forEach((id, i) => {
-    const r = id && rankOf(id); if (!r || player.level < PASSIVE_SLOTS_AT[i]) return;
-    for (const [k, v] of Object.entries(PASSIVE[id].stats(soulPassivePower(r)))) {
-      if (k === 'attr') for (const a in v) st.attr[a] = (st.attr[a] || 0) + v[a];
-      else if (k === 'elem') for (const t in v) st.elem[t] = (st.elem[t] || 0) + v[t];
-      else st[k] = (st[k] || 0) + v;
-    }
-  });
-  return kit;
-}
 export function masteryInfo() {
   return { equipped: S.ATK && S.ATK.type, list: Object.entries(MASTERY).map(([t, m]) => { const l = levelOf(t); return { type: t, name: m.name, L: l.L, into: l.into, need: l.need, unlocks: unlocks(t) }; }) };
 }
@@ -979,33 +968,17 @@ export function refreshStats() {
   player.maxHp += hp; player.hp = Math.min(player.maxHp, player.hp + Math.max(0, hp)); player.maxMp += mp; player.mp = Math.min(player.maxMp, player.mp + Math.max(0, mp)); updateHP(); updateMP();
 }
 export function applyInstances(kit) {
-  const st = kit.stats;
-  Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, elem: {}, specials: [], soulFx: {}, wsoul: null, ammo: null }); for (const k of WEAPON_KEYS) st[k] = 0;
-  if (!world.prog || !world.prog.eq) return kit;
-  const worn=[];
-  for (const [slot, uid] of Object.entries(world.prog.eq)) {
-    const inst = instById(uid); if (!canEquipItem(inst,player.level) || kit.ids[slot] !== inst.base) continue;              // the look and the item must agree
-    worn.push(inst);
-    const b = itemBonus(inst); if(slot==='weapon')st.dmgMult*=b.weaponMult||1;
-    for (const k in b.attr) st.attr[k] += b.attr[k];
-    for (const k of WEAPON_KEYS) st[k] = (st[k] || 0) + b[k];
-    st.hp += b.hp; st.def += b.def; st.spell += b.spell; st.speed += b.ms / 100;
-    for (const [t, v] of Object.entries(b.elem)) st.elem[t] = (st.elem[t] || 0) + v;
-    st.specials.push(...b.specials);
-    for (const [k, v] of Object.entries(b.soulFx)) st.soulFx[k] = (st.soulFx[k] || 0) + v;
-    if (slot === 'weapon' && inst.ammo) st.ammo = inst.ammo;
-    if (slot === 'weapon') {                                                   // the held weapon shows its element / rarity / special (itemArt.js draws the same)
+ return applyEquippedInstances(kit,world.prog,player.level,rankOf,(kit,inst,soulOnly)=>{
+    if (!soulOnly) {                                                   // the held weapon shows its element / rarity / special (itemArt.js draws the same)
       const el = (inst.elem && WEAPON_LOOK[inst.elem.t]) || WEAPON_LOOK[SPECIAL_LOOK[inst.special]], ri = RARITY[inst.rarity].i, w0 = kit.gear.weapon;
       kit.gear = { ...kit.gear, weapon: { ...w0, look: itemLook(inst,inst.soul?Math.max(1,rankOf(inst.soul)):1), ...(el || ri >= 3 ? { blade: el ? el[0] : w0.blade, glow: el ? el[1] : (w0.glow || RARITY[inst.rarity].col), trail: el ? [el[1], '#ffffff'] : w0.trail } : {}) } };   // its own details, drawn in the hand (hero.js weaponExtras)
     }
-    if (slot === 'weapon' && inst.soul && SOUL[inst.soul]) {                     // soul-infused weapon: glows in the soul's colour
-      st.wsoul = { id: inst.soul, rank: Math.max(1, rankOf(inst.soul)) };
-      const col=WSOUL_COL[inst.soul],w=kit.gear.weapon,L=w.look,dominant=L?.mix&&L.mix.element>L.mix.soul?L.elCol[0]:col;kit.gear={...kit.gear,weapon:{...w,glow:dominant,trail:[dominant,'#ffffff']}};
+    else {const col=WSOUL_COL[inst.soul],w=kit.gear.weapon,L=w.look,dominant=L?.mix&&L.mix.element>L.mix.soul?L.elCol[0]:col;kit.gear={...kit.gear,weapon:{...w,glow:dominant,trail:[dominant,'#ffffff']}};
+
     }
-  }
-  for(const s of equippedSets(worn))for(const b of s.bonuses)if(b.active)for(const [key,value] of Object.entries(b.stats))st[key]=(st[key]||0)+value;
-  return kit;
+ });
 }
+
 const WEAPON_LOOK = { fire: ['#ffb080', '#ff7a2a'], ice: ['#cfeeff', '#7fd4ff'], lightning: ['#fff4a0', '#ffe04a'], poison: ['#b8f080', '#7acc2a'], holy: ['#fff4d0', '#ffe08a'], dark: ['#c8a0ff', '#9a4aff'], blood: ['#ff5a6a', '#ff2a3a'] };
 const SPECIAL_LOOK = { blood_harvest: 'blood', soul_feast: 'blood', thunderstrike: 'lightning', frost_step: 'ice', shadow_strike: 'dark' };
 export function inventory() {

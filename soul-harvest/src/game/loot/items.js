@@ -1,7 +1,7 @@
 // Loot: every piece of gear you find is its own roll — a base item (its look and base stats), an item level,
 import { CREATURE_SOULS } from '../combat/souls.js';
 import { ITEMS, itemDef, baseStats } from '../gear.js';
-import { WSOUL_COL, wsoulDesc } from './soulweapon.js';
+import { WSOUL_COL, wsoulDesc } from './soulWeaponCatalogue.js';
 
 // a rarity, random bonus attributes, maybe an element (weapons), maybe a special effect, and sockets for gems.
 // Three players can find the same Knight Sword with completely different attributes.

@@ -26,11 +26,12 @@ import { platforms } from '../world/level.js';
 import {stepRun,stepJump,stepGravity,integrateMovement,finishLanding,preparePlatformDrop,stepLedge,detectWallAndLedge,wallBeside,ledgeNear} from '../combat/movementRules.js';
 
 // ── PLAYER ────────────────────────────────────────
-export const PLAYER_BASE_HP = 120;
+import {PLAYER_BASE_HP,xpFor} from '../combat/storyCharacterRules.js';
+export {PLAYER_BASE_HP,xpFor} from '../combat/storyCharacterRules.js';
 // Whip strikes need time for the cord to load and settle. Keep the crack
 // itself fast, while making both ground swings and the air spin readable.
 // XP to go from level L to L+1: grows gently so levels keep pace with the regions (rather than 1.4x per level)
-export const xpFor = L => Math.round(30 + 12 * L + .7 * L * L);
+
 export const player = {
   x: 200, y: GROUND - 40, w: 22, h: 36,
   vx: 0, vy: 0, dir: 1, onGround: false,
