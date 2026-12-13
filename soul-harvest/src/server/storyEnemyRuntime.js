@@ -14,7 +14,7 @@ import {reactEnemy,stepEnemyState,enemyWaveContact} from '../game/combat/enemySt
 export const SUPPORTED_STORY_BOSSES=Object.freeze(['warden','roadwarden','hollowstag','gravekeeper','toadking','artificer','rimetroll','mirrorknight','thornwing','colossus','bogmother','clockwork','frostwraith','seraph','devourer','archivist','sovereign']);
 export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,resolveDamage,onDefeat=()=>{},onCut=()=>{},checkpoint=null}){
  const m=Object.hasOwn(MAPS,map)?MAPS[map]:null;
- if(!m||(m.boss&&(!SUPPORTED_STORY_BOSSES.includes(m.boss.t)||m.boss.secret))||m.legendary||m.mode||m.dailyBoss||m.curse||['bogs','pendulums','ice','icicles','winds','updrafts'].some(k=>m[k]?.length))throw Error('unsupported enemy lifecycle map '+map);
+ if(!m||(m.boss&&(!SUPPORTED_STORY_BOSSES.includes(m.boss.t)||m.boss.secret))||m.legendary||m.mode||m.dailyBoss||m.curse||['bogs','ice','icicles'].some(k=>m[k]?.length))throw Error('unsupported enemy lifecycle map '+map);
  if(typeof resolveDamage!=='function')throw Error('trusted defense resolver required');
  const terrain=createStoryTerrain(map,checkpoint?.now??0,checkpoint?.terrain??null),encounter=createStoryEncounters(map,{party,journey});
  let players=party,now=0,nextMinion=0;
@@ -104,7 +104,7 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
    if(s.descriptor.boss||!near||now>=s.respawnAt+s.descriptor.respawnMs){s.generation++;spawn(s);}
   }
   // Original world update carries riders after the combat and respawn step.
-  terrain.advanceDynamic(dt,now,eligible(),entities.values());
+  terrain.advanceDynamic(dt,now,eligible(),entities.values(),(p,damage,sourceX,pd)=>resolveDamage(p,{damage,sourceX,kind:'pendulum',hazard:pd}));
   const retained=new Set([...effects.state.queue.map(t=>t.sourceKey),...effects.state.shots.map(s=>s.sourceKey),...effects.state.hazards.map(h=>h.sourceKey),...[...slots.values()].map(s=>s.current)]);
   for(const [k,e] of entities)if(e.dead&&e.deathT<=0&&!retained.has(k))entities.delete(k);
  }

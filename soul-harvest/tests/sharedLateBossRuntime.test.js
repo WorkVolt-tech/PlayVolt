@@ -41,7 +41,7 @@ test('static map support and unsupported terrain/special gates',()=>{
   const a=Object.values(e.type.attacks)[0];e.begin(a);
   assert.equal(r.effects.restoreAttack(r.effects.saveAttack(e.atk)).original,a);
  }
- for(const map of ['sanc3','secret_glass','lair_gate'])assert.throws(()=>setup(map));
+ for(const map of ['secret_glass','lair_gate'])assert.throws(()=>setup(map));
 });
 test('no active target cancels delayed boss shot, without cross-generation transfer',()=>{
  const {r,e,party}=setup('keep_sentinel');e.type.attacks.phantoms.onStart(e);

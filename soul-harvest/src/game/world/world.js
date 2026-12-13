@@ -1,3 +1,4 @@
+import {createPendulums,applyWindAndUpdrafts,advancePendulums} from './environmentForceRules.js';
 import {createPhasePlatforms,createSinkingPads,advancePhasePlatforms,advanceSinkingPads} from './phasePlatformRules.js';
 import {createMovingPlatforms,advanceMovingPlatforms} from './movingPlatformRules.js';
 import {bossChallengePattern} from '../combat/eliteEnemyRules.js';
@@ -214,8 +215,8 @@ export function loadMap(id, at) {
   world.movers = createMovingPlatforms(m.movers,platforms);
   world.phases=createPhasePlatforms(m.phase,platforms);
   world.sinkers=createSinkingPads(m.sinkers,platforms);
-  world.pendulums = (m.pendulums || []).map(([x, y, len, period, phase = 0]) => ({ x, y, len, period, phase, bx: x, by: y + len }));
-  world.winds = m.winds || []; world.updrafts = m.updrafts || [];
+  world.pendulums=createPendulums(m.pendulums);
+  world.winds=m.winds||[]; world.updrafts=m.updrafts||[];
   world.clock = 0;
   for (const sp of m.spirit || []) platforms.push({ wx: sp.x, y: sp.y, w: sp.w, h: sp.h, kind: 'solid', spirit: true });
   setWorld(m.w, m.h, m.floor);
@@ -707,20 +708,11 @@ export function updateWorld(dt) {
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;
   // blizzard gusts: they come and go; while one blows it pushes you along
-  for (const [x, w, dir, force, period, phase = 0] of world.winds) {
-    const g = Math.max(0, Math.sin((world.clock / period + phase) * Math.PI * 2)); world.gust = Math.max(world.gust || 0, g);
-    if (g > .25 && player.x > x && player.x < x + w && !player.dashing && !player.hang && !player.climb) player.x += dir * force * g * (player.onGround ? .75 : 1);   // shoves you along, whatever your legs are doing
-  }
-  // holy updrafts: columns of light that carry you up
-  for (const [x, y, w, h] of world.updrafts) if (player.x > x && player.x < x + w && player.y > y && player.y < y + h && !player.hang) { player.vy = Math.max(player.vy - 1.8, -6.5); player.onGround = false; }   // stronger than the short-hop gravity
+  world.gust=applyWindAndUpdrafts(world.winds,world.updrafts,world.clock,[player],world.gust);
   // lily pads: stand on one and it starts to sink; it comes back after a while
   advanceSinkingPads(world.sinkers,dt,[player],s=>addPart(s.p.wx+s.p.w/2,s.y0,'#7a9a3a',8,3));
   // pendulum blades: swing through the hall; touching the blade hurts
-  for (const pd of world.pendulums) {
-    const a = Math.sin((world.clock / pd.period + pd.phase) * Math.PI * 2) * 1.05;
-    pd.a = a; pd.bx = pd.x + Math.sin(a) * pd.len; pd.by = pd.y + Math.cos(a) * pd.len;
-    if (!player.dead && Math.abs(player.x - pd.bx) < 26 && Math.abs(player.y - pd.by) < 30) player.takeDmg(18, pd.bx - Math.sign(Math.cos(a)) * 0);
-  }
+  advancePendulums(world.pendulums,world.clock,[player],(p,dmg,x)=>p.takeDmg(dmg,x));
   // phase platforms: two sets take turns being solid (PHASE_MS each); they flicker for the last 450 ms
   advancePhasePlatforms(world.phases,world.clock);
   advanceMovingPlatforms(world.movers,world.clock,[player],game.enemies);
