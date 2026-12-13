@@ -1,3 +1,5 @@
+import {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
+export {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
 import {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
 export {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
 import { formPose } from './combat/soulforms.js';
@@ -506,14 +508,6 @@ function tuckedElbow(sh, hand, near, headY) {
 // free for one-handed weapons and the resting bow.
 // Fictional launcher sprite origin: its underside crosses the shoulder
 // pivot instead of following the extended hand. Shared by shot rendering.
-export function bazookaMount(ang) {
-  const c=Math.cos(ang), s=Math.sin(ang);
-  return [1.6+6*c+3.6*s, -14.6+6*s-3.6*c];
-}
-export function bazookaMuzzle(ang) {
-  const [x,y]=bazookaMount(ang);
-  return [x+29*Math.cos(ang),y+29*Math.sin(ang)];
-}
 function rangedGripPose(type, hx, hy, ang, pull, attacking) {
   const c = Math.cos(ang), sn = Math.sin(ang);
   const at = (a,b=0) => [hx+c*a-sn*b,hy+sn*a+c*b];

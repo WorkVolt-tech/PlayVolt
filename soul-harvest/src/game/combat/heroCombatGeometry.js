@@ -136,3 +136,12 @@ export function whipWorldPose(p,d,time,len){
 }
 
 export const HERO_BLADE_GEOMETRY={LIFT,HIT_ARM,HIT_FAR_ARM,OFF_DAGGER,SHOULDER,FAR_SHOULDER};
+
+export function bazookaMount(ang) {
+  const c=Math.cos(ang), s=Math.sin(ang);
+  return [1.6+6*c+3.6*s, -14.6+6*s-3.6*c];
+}
+export function bazookaMuzzle(ang) {
+  const [x,y]=bazookaMount(ang);
+  return [x+29*Math.cos(ang),y+29*Math.sin(ang)];
+}
