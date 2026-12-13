@@ -35,8 +35,8 @@ test('static story geometry matches catalogue and rejects unsupported maps',()=>
  let count=0,blocked=0;
  for(const id of Object.keys(MAPS)){
   const c=storyEncounterCatalogue(id);
-  if(c.special||c.dynamic){assert.throws(()=>createStoryTerrain(id));blocked++;continue;}
-  const t=createStoryTerrain(id);assert.equal(t.width,c.width);assert.equal(t.height,c.height);assert.equal(t.ground,c.floor);assert.deepEqual(t.platforms,c.terrain);
+  if(c.special||c.unsupportedDynamic){assert.throws(()=>createStoryTerrain(id));blocked++;continue;}
+  const t=createStoryTerrain(id);assert.equal(t.width,c.width);assert.equal(t.height,c.height);assert.equal(t.ground,c.floor);assert.deepEqual(t.platforms.slice(0,c.terrain.length),c.terrain);assert.equal(t.movers.length,c.movers.length);
   assert.equal(t.surfaceAt(0,0),collision.surfaceAt(c.terrain,c.floor,0,0));count++;
  }
  assert.ok(count>0);assert.ok(blocked>0);assert.throws(()=>createStoryTerrain('not_a_map'));

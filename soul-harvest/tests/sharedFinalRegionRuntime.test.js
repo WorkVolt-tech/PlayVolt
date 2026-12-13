@@ -52,7 +52,7 @@ test('Bog Mother summons and Frost Wraith canonical ceiling and phase hazards',(
  f.type.attacks.beam.onStart(f);assert.equal(r.state.hazards.length,18);assert.equal(r.state.hazards[16].floor,508);assert.equal(r.state.hazards[17].floor,532);
 });
 test('real campaign maps stay gated until original dynamic terrain is implemented',()=>{
- for(const map of ['swamp2','clock2','frost2']){
+ for(const map of ['swamp2','frost2']){
   const b=MAPS[map].boss;const party=[{id:'a',map,x:b.x,y:b.y-40,hp:100,level:20}];
   assert.throws(()=>createStoryEnemyRuntime(map,{party,resolveDamage:()=>false}),/unsupported/);
  }

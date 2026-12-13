@@ -16,7 +16,7 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
  const m=Object.hasOwn(MAPS,map)?MAPS[map]:null;
  if(!m||(m.boss&&(!SUPPORTED_STORY_BOSSES.includes(m.boss.t)||m.boss.secret))||m.legendary||m.mode||m.dailyBoss||m.curse||['bogs','sinkers','pendulums','ice','icicles','winds','updrafts'].some(k=>m[k]?.length))throw Error('unsupported enemy lifecycle map '+map);
  if(typeof resolveDamage!=='function')throw Error('trusted defense resolver required');
- const terrain=createStoryTerrain(map),encounter=createStoryEncounters(map,{party,journey});
+ const terrain=createStoryTerrain(map,checkpoint?.now??0),encounter=createStoryEncounters(map,{party,journey});
  let players=party,now=0,nextMinion=0;
  const entities=new Map(),slots=new Map(),pinned=new Map();
  const target=e=>pinned.get(e.key)||enemyTarget(e,players,e.isBoss?{range:Infinity,height:Infinity}:undefined);
@@ -103,11 +103,13 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
    const near=eligible().some(p=>Math.abs(p.x-s.descriptor.x)<450&&Math.abs(p.y-s.descriptor.surfaceY)<240);
    if(s.descriptor.boss||!near||now>=s.respawnAt+s.descriptor.respawnMs){s.generation++;spawn(s);}
   }
+  // Original world update carries riders after the combat and respawn step.
+  terrain.advanceMovers(now,eligible(),entities.values());
   const retained=new Set([...effects.state.queue.map(t=>t.sourceKey),...effects.state.shots.map(s=>s.sourceKey),...effects.state.hazards.map(h=>h.sourceKey),...[...slots.values()].map(s=>s.current)]);
   for(const [k,e] of entities)if(e.dead&&e.deathT<=0&&!retained.has(k))entities.delete(k);
  }
  function snapshot(){
   return JSON.parse(JSON.stringify({map,now,nextMinion,partySize:encounter.partySize,playerLevel:encounter.playerLevel,journey,slots:[...slots.values()],entities:[...entities.values()].map(e=>({...e,atk:effects.saveAttack(e.atk)})),effects:effects.state}));
  }
- return {tick,damageEnemy,snapshot,entities,effects};
+ return {tick,damageEnemy,snapshot,entities,effects,terrain};
 }

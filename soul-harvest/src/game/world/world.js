@@ -1,3 +1,4 @@
+import {createMovingPlatforms,advanceMovingPlatforms} from './movingPlatformRules.js';
 import {bossChallengePattern} from '../combat/eliteEnemyRules.js';
 import {regionalEnemy,storySpawnPosition} from './encounterCatalogue.js';
 import {sharedRespawnBlocked,sharedBossBlocked} from '../sharedCombat.js';
@@ -209,10 +210,7 @@ export function loadMap(id, at) {
     const land = Math.min(m.floor, ...platforms.filter(p => p.kind === 'solid' && p.y > y + 4 && x > p.wx && x < p.wx + p.w).map(p => p.y));
     return { x, y0: y, y, land, vy: 0, state: 'hang', t: 0 };
   });
-  world.movers = (m.movers || []).map(([x, y, w, dx, dy, period, phase = 0]) => {    // gear lifts: one-way ledges gliding back and forth
-    const p = { wx: x, y, w, h: 14, kind: 'plat', mover: true, spin: dx < 0 || dy < 0 ? -1 : 1 }; platforms.push(p);
-    return { p, x, y, dx, dy, period, phase };
-  });
+  world.movers = createMovingPlatforms(m.movers,platforms);
   world.phases = (m.phase || []).map(([x, y, w, g]) => { const p = { wx: x, y, w, h: 14, kind: 'plat', phase: g + 1 }; platforms.push(p); return p; });
   world.sinkers = (m.sinkers || []).map(([x, y, w]) => { const p = { wx: x, y, w, h: 12, kind: 'plat', pad: true }; platforms.push(p); return { p, y0: y, t: 0, gone: 0 }; });
   world.pendulums = (m.pendulums || []).map(([x, y, len, period, phase = 0]) => ({ x, y, len, period, phase, bx: x, by: y + len }));
@@ -731,14 +729,7 @@ export function updateWorld(dt) {
   // phase platforms: two sets take turns being solid (PHASE_MS each); they flicker for the last 450 ms
   const cyc = world.clock % (PHASE_MS * 2), live = cyc < PHASE_MS ? 1 : 2, left = PHASE_MS - (cyc % PHASE_MS);
   for (const p of world.phases) { p.off = p.phase !== live; p.warn = !p.off && left < 450; }
-  for (const mv of world.movers) {
-    const k = (1 - Math.cos((world.clock / mv.period + mv.phase) * Math.PI * 2)) / 2, p = mv.p;
-    const nx = mv.x + mv.dx * k, ny = mv.y + mv.dy * k, ddx = nx - p.wx, ddy = ny - p.y;
-    const riding = o => Math.abs(o.y + o.h / 2 - p.y) < 2.5 && o.x + o.w / 2 > p.wx && o.x - o.w / 2 < p.wx + p.w;
-    if (player.onGround && !player.hang && !player.climb && riding(player)) { player.x += ddx; player.y += ddy; }
-    for (const e of game.enemies) if (!e.dead && !e.type.flying && e.onGround && Math.abs(e.y + e.h / 2 - p.y) < 2.5 && e.wx + e.w / 2 > p.wx && e.wx - e.w / 2 < p.wx + p.w) { e.wx += ddx; e.y += ddy; }
-    p.wx = nx; p.y = ny;
-  }
+  advanceMovingPlatforms(world.movers,world.clock,[player],game.enemies);
   // boss bar: only while you are near a living boss
   const boss = game.enemies.find(e => e.bossDef && !e.dead && Math.abs(e.wx-player.x)<700 && Math.abs(e.y-player.y)<320), bar = document.getElementById('boss-bar');
   const showBar = !!boss && Math.abs(boss.wx - player.x) < 700 && Math.abs(boss.y - player.y) < 320;
