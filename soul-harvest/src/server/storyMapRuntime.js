@@ -1,3 +1,4 @@
+import {createStoryClashes} from './storyClashes.js';
 // Internal fixed-roster map coordinator. Only trusted loaded characters/spawns enter here.
 // No network endpoint, client-supplied damage, or durable reward processing.
 import {MAPS} from '../game/world/maps.js';
@@ -20,17 +21,19 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
  const ordered=[...seats].sort((a,b)=>a.character.fighter.id<b.character.fighter.id?-1:a.character.fighter.id>b.character.fighter.id?1:0);
  const party=ordered.map(s=>{const f=s.character.fighter;Object.assign(f,{map,x:s.spawn.x,y:s.spawn.y,connected:true});return f;});
  const players=new Map();let frame=0,stepping=false,faulted=false,events=[];
+ let clashes;
  const enemy=createStoryEnemyRuntime(map,{party,journey,random,
-  resolveDamage:(f,hit)=>{const p=players.get(f.id);return p?.fighter===f?p.resolveDamage(hit):false;},
+  resolveDamage:(f,hit)=>{const p=players.get(f.id);return p?.fighter===f?(clashes?.contact(p,hit)===true||p.resolveDamage(hit)):false;},
   onDefeat:event=>{events.push({...event,frame});}
  });
+ clashes=createStoryClashes({entities:enemy.entities,terrain:enemy.terrain});
  const arena=createStoryOffenseArena(enemy);
  for(const s of ordered){const p=createStoryPlayerRuntime({character:s.character,terrain:enemy.terrain,spawn:s.spawn,regionLevel:m.lvl,baseDamage:m.foe??1,offenseArena:arena,random});players.set(p.fighter.id,p);}
  const living=p=>p.fighter.connected!==false&&!p.fighter.dead&&p.fighter.hp>0;
  function submit(seatId,intent){return !faulted&&!stepping&&players.get(seatId)?.submit(intent)===true;}
  function setConnected(seatId,connected){
   if(faulted||stepping||typeof connected!=='boolean'||!players.has(seatId))return false;
-  players.get(seatId).setConnected(connected);return true;
+  players.get(seatId).setConnected(connected);if(!connected)clashes.release(seatId,true);return true;
  }
  function tick(dt=STORY_STEP){
   if(!Number.isFinite(dt)||Math.abs(dt-STORY_STEP)>1e-7)throw Error('invalid fixed map step');
@@ -38,24 +41,28 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
   if(![...players.values()].some(living))return {frame,advanced:false,defeats:[]};
   stepping=true;events=[];frame++;
   try{
-   for(const p of players.values())if(living(p))p.tick(dt);
-   for(const p of players.values())if(living(p))p.tickSummons(dt);
+   clashes.prune();const paused=new Set();
+   for(const p of players.values())if(living(p)){if(clashes.step(p,dt))paused.add(p);else{p.tick(dt);if(clashes.scan(p))paused.add(p);}}
+   const canAct=p=>living(p)&&!paused.has(p)&&!clashes.locked(p);
+   for(const p of players.values())if(canAct(p))p.tickSummons(dt);
    enemy.tick(dt,party,{
-    afterHazards(){for(const p of players.values())if(living(p))p.tickUpkeep(dt);},
+    enemyLocked:clashes.enemyLocked,
+    afterHazards(){for(const p of players.values())if(canAct(p))p.tickUpkeep(dt);},
     afterShots(){
-     for(const p of players.values())if(living(p))p.resolveMelee();
-     for(const p of players.values())if(living(p))p.tickProjectiles(dt);
+     for(const p of players.values())if(canAct(p))p.resolveMelee();
+     for(const p of players.values())if(canAct(p))p.tickProjectiles(dt);
      // Exactly once per map, with original status ownership.
      arena.tickTargetEffects(dt);
     }
    });
+   clashes.prune();
    return {frame,advanced:true,defeats:events.map(e=>({...e}))};
   }catch(error){faulted=true;throw error;}
   finally{stepping=false;events=[];}
  }
  function snapshot(){
   if(stepping||faulted)throw Error('map snapshot unavailable');
-  return {map,frame,clock:enemy.clock(),players:[...players.values()].map(({fighter:f,input,skillCooldowns})=>({id:f.id,guest:f.guest,connected:f.connected,dead:!!f.dead,x:f.x,y:f.y,vx:f.vx,vy:f.vy,dir:f.dir,hp:f.hp,maxHp:f.maxHp,mp:f.mp,maxMp:f.maxMp,level:f.level,ack:input.seq,cooldowns:[...skillCooldowns]})),enemies:[...enemy.entities.values()].map(e=>({key:e.key,typeId:e.typeId,generation:e.generation,x:e.wx,y:e.y,hp:e.hp,maxHp:e.maxHp,dead:!!e.dead,hidden:!!e.hidden,dir:e.dir,state:e.state}))};
+  return {map,frame,clock:enemy.clock(),clashes:clashes.snapshot(),players:[...players.values()].map(({fighter:f,input,skillCooldowns})=>({id:f.id,guest:f.guest,connected:f.connected,dead:!!f.dead,x:f.x,y:f.y,vx:f.vx,vy:f.vy,dir:f.dir,hp:f.hp,maxHp:f.maxHp,mp:f.mp,maxMp:f.maxMp,level:f.level,ack:input.seq,cooldowns:[...skillCooldowns]})),enemies:[...enemy.entities.values()].map(e=>({key:e.key,typeId:e.typeId,generation:e.generation,x:e.wx,y:e.y,hp:e.hp,maxHp:e.maxHp,dead:!!e.dead,hidden:!!e.hidden,dir:e.dir,state:e.state}))};
  }
  // Diagnostic only: enemy checkpoint is serializable, player closures/inputs/RNG are not restored.
  // Never pass this object to a client or use it as a resumable save.

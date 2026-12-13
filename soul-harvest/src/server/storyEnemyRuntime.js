@@ -90,15 +90,16 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
   now+=dt;effects.advanceTimers(dt);
   for(const e of entities.values()){
    if(e.dead){e.deathT--;recordDeath(e);continue;}
+   if(phases?.enemyLocked?.(e))continue;
    const p=target(e);if(!p)continue;
    pinned.set(e.key,p);e.blade=null;
    try{stepEnemyState(e,dt,{target:p,terrain,ai:(e,dt)=>{const base=(e,dt)=>e.type.ai?e.type.ai(e,dt):stepStoryEnemyAI(e,dt,e.isBoss?[p]:players,effects.deps);if(e.challengeBoss)effects.deps.elite.step(e,dt,effects.deps.elite.sequence(e.type,e.challengePattern,false),false,base);else if(e.challengeElite)effects.deps.elite.step(e,dt,effects.deps.elite.sequence(e.type,null,true),true,base);else base(e,dt);}});}finally{pinned.delete(e.key);}
    if(e.dead)recordDeath(e);
    else if(e.bossDef&&(![e.wx,e.y,e.vx,e.vy].every(Number.isFinite)||e.y< -100||e.y>terrain.height+80))Object.assign(e,{wx:e.homeX,y:e.homeY,vx:0,vy:0,hidden:false,state:'chase',stateT:0,atk:null,cool:650,broken:0});
   }
-  if(!phases)separateGroundEnemies([...entities.values()].filter(e=>!e.dead&&!e.type.flying&&target(e)));
+  if(!phases)separateGroundEnemies([...entities.values()].filter(e=>!e.dead&&!e.type.flying&&!phases?.enemyLocked?.(e)&&target(e)));
   effects.stepHazards(dt,eligible(),(p,dmg,x,h)=>resolveDamage(p,{damage:dmg,sourceX:x,kind:'hazard',hazard:h}));
-  if(phases){phases.afterHazards();separateGroundEnemies([...entities.values()].filter(e=>!e.dead&&!e.type.flying&&target(e)));}
+  if(phases){phases.afterHazards();separateGroundEnemies([...entities.values()].filter(e=>!e.dead&&!e.type.flying&&!phases?.enemyLocked?.(e)&&target(e)));}
   effects.stepShots(eligible(),{onHit:(p,dmg,x,element,o)=>resolveDamage(p,{damage:dmg,sourceX:x,element,kind:'projectile',projectile:o}),onCut});
   if(phases)phases.afterShots();
   for(const s of slots.values())if(s.respawnAt!==null&&now>=s.respawnAt){
