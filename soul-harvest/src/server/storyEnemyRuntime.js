@@ -10,7 +10,7 @@ import {targetMetrics,faceTarget} from '../game/combat/enemyAIRules.js';
 import {walkEnemy,patrolEnemy,driftEnemy,separateGroundEnemies} from '../game/combat/enemyMovementRules.js';
 import {beginEnemyAttack,enemyAttackProgress,advanceEnemyAttack,traceEnemyBlade,resolvePartyEnemyContacts} from '../game/combat/enemyAttackRules.js';
 import {reactEnemy,stepEnemyState,enemyWaveContact} from '../game/combat/enemyStateRules.js';
-export const SUPPORTED_STORY_BOSSES=Object.freeze(['warden','roadwarden','hollowstag','gravekeeper']);
+export const SUPPORTED_STORY_BOSSES=Object.freeze(['warden','roadwarden','hollowstag','gravekeeper','toadking','artificer','rimetroll']);
 export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,resolveDamage,onDefeat=()=>{},onCut=()=>{},checkpoint=null}){
  const m=Object.hasOwn(MAPS,map)?MAPS[map]:null;
  if(!m||(m.boss&&(!SUPPORTED_STORY_BOSSES.includes(m.boss.t)||m.boss.secret))||m.legendary||m.mode||m.dailyBoss||m.curse||['bogs','sinkers','pendulums','ice','icicles','winds','updrafts'].some(k=>m[k]?.length))throw Error('unsupported enemy lifecycle map '+map);
@@ -20,7 +20,7 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
  const entities=new Map(),slots=new Map(),pinned=new Map();
  const target=e=>pinned.get(e.key)||enemyTarget(e,players,e.isBoss?{range:Infinity,height:Infinity}:undefined);
  const eligible=()=>players.filter(p=>p.map===map&&p.connected!==false&&!p.dead&&p.hp>0);
- const effects=createStoryEffects({map,terrain,state:checkpoint?.effects||newStoryEffectState(),target,sourceKey:e=>e.key,getSource:k=>entities.get(k),spawnMinion,minionCount:()=>[...entities.values()].filter(e=>e.minion&&!e.dead).length,shockwave,bossPattern:encounter.boss?{typeId:encounter.boss.type,pattern:bossChallengePattern(m.boss,m.region)}:null,spawnReinforcement,reinforcementCount:e=>[...entities.values()].filter(m=>!m.dead&&m.mutationOwnerKey===e.key).length,random});
+ const effects=createStoryEffects({map,terrain,state:checkpoint?.effects||newStoryEffectState(),target,sourceKey:e=>e.key,getSource:k=>entities.get(k),spawnMinion,minionCount:()=>[...entities.values()].filter(e=>e.minion&&!e.dead).length,shockwave,spawnTurret,turretCount:()=>[...entities.values()].filter(e=>e.typeId==='turret'&&!e.dead).length,reel,bossPattern:encounter.boss?{typeId:encounter.boss.type,pattern:bossChallengePattern(m.boss,m.region)}:null,spawnReinforcement,reinforcementCount:e=>[...entities.values()].filter(m=>!m.dead&&m.mutationOwnerKey===e.key).length,random});
  const typeFor=id=>{if(!Object.hasOwn(effects.deps.types,id))throw Error('unsupported enemy '+id);return effects.deps.types[id];};
  function hydrate(raw){
   const e={...raw};
@@ -35,7 +35,7 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
    begin:{value(a){beginEnemyAttack(this,a)}},traceBlade:{value(){traceEnemyBlade(this)}},
    strikeBox:{value(reach,h,oy=0,back=6){return {x:this.wx+this.dir*(reach-back)/2,y:this.y+oy,w:reach+back,h}}},
    react:{value(dt){reactEnemy(this,dt)}},adaptiveAttack:{value(){const p=target(this);if(!p)return false;this.seenPotions??={};const key='seat:'+String(p.id);this.seenPotion=this.seenPotions[key]||0;const used=effects.deps.elite.choose(this,p);this.seenPotions[key]=this.seenPotion;return used;}},
-   runAttack:{value(dt){advanceEnemyAttack(this,dt,{random,onActive:(e,a)=>resolvePartyEnemyContacts(e,a,eligible(),(e,p,dmg)=>{const h0=p.hp,clash=resolveDamage(p,{damage:dmg,sourceX:e.wx,element:e.type.elem,enemy:e,kind:'melee',attack:a})===true;if(!clash)vampiricRecovery(e,h0,p.hp);return clash;})})}}
+   runAttack:{value(dt){advanceEnemyAttack(this,dt,{random,onActive:(e,a)=>resolvePartyEnemyContacts(e,a,eligible(),(e,p,dmg)=>{const h0=p.hp,clash=resolveDamage(p,{damage:dmg,sourceX:e.wx,element:e.type.elem,enemy:e,kind:'melee',attack:a})===true;if(!clash){vampiricRecovery(e,h0,p.hp);if(a.attackId==='toadking:tongue'){e.reelSeats??=[];if(!e.reelSeats.includes(String(p.id)))e.reelSeats.push(String(p.id));}}return clash;})})}}
   });
   e.atk=effects.restoreAttack(raw.atk||null);entities.set(e.key,e);return e;
  }
@@ -43,9 +43,16 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
   return hydrate({...s,key,typeId,generation,map,vx:0,vy:0,dir:-1,onGround:false,dead:false,deathT:0,stun:0,hitFlash:0,animT:0,alertT:0,frozen:0,comboCount:0,comboGoal:1,comboRest:0,adaptCD:0,breakCount:0,state:'chase',stateT:0,atk:null,hitDone:false,clashCD:0,broken:0,cool:600+random()*700,jumpCD:0,casts:0,rise:0,hover:-60-random()*40,orbit:random()*Math.PI*2,...extra});
  }
  function spawnMinion(id,x,y,opts){
-  const t=typeFor(id),stats=scalePartyEncounter(enemyStats({...t,hp:opts.hpOverride??t.hp},{level:m.lvl,playerLevel:encounter.playerLevel,journey}),encounter.partySize);
+  const t=typeFor(id),stats=scalePartyEncounter(enemyStats({...t,hp:opts.hpOverride??t.hp},{level:opts.level??m.lvl,playerLevel:encounter.playerLevel,journey}),encounter.partySize);
   const {hpOverride,...rest}=opts;
   return fresh({...stats,wx:x,y,homeX:x,homeY:y},id,'minion:'+nextMinion++,0,{minion:true,rise:450,...rest});
+ }
+ function spawnTurret(e,x,y,opts){
+  return spawnMinion('turret',x,y,{...opts,turretOwnerKey:e.key});
+ }
+ function reel(e,vx,vy){
+  const struck=new Set(e.reelSeats||[]);
+  for(const p of eligible())if(struck.has(String(p.id))){p.vx=vx;p.vy=vy;}
  }
  function spawnReinforcement(e,x,y,hpOverride){
   spawnMinion(e.typeId,x,y,{hpOverride,mutationOwnerKey:e.key,inheritedElem:e.type.elem,challengeElite:!!e.challengeElite,rise:0,alertT:30});

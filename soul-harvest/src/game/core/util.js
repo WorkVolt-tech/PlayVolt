@@ -1,3 +1,4 @@
+import {verticalViewAnchor} from './viewRules.js';
 // Camera, screen flash/shake, particles, floating text, notifications, glow sprites, small math helpers.
 import { MAP_H, S, VH, VW, WORLD_W, cam, floatTexts, particles, shake } from './state.js';
 import { player } from '../entities/player.js';
@@ -6,7 +7,7 @@ import { player } from '../entities/player.js';
 export function worldToScreen(wx) { return wx - cam.x; }
 export function updateCam(snap = false) {
   cam.x = Math.max(0, Math.min(WORLD_W - VW, player.x - VW / 2));
-  const ty = Math.max(0, Math.min(MAP_H - VH, player.y - VH * .58));          // keep the knight a little below centre
+  const ty = verticalViewAnchor(player.y,MAP_H,VH);          // keep the knight a little below centre
   cam.y = snap ? ty : cam.y + (ty - cam.y) * .18;
   if (Math.abs(ty - cam.y) < .3) cam.y = ty;
 }

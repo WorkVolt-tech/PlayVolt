@@ -6,7 +6,7 @@ export function createMidBossAttacks(env){
     tongue: { heavy: true, windup: 520, active: 380, recover: 650, dmg: 14, pose: 'tongue',
       box: e => { const len = 280 * Math.min(1, e.prog * 2.2); return { x: e.wx + e.dir * (30 + len / 2), y: e.y - 2, w: len, h: 16 }; },
       move: e => { e.vx = 0; if (e.hitDone && !e.reeled) { e.reeled = true; env.reel(e,-e.dir*9,-3); } },
-      onStart: e => { e.reeled = false; } },
+      onStart: e => { e.reeled = false; e.reelSeats=[]; } },
     flop: { heavy: true, windup: 560, active: 2000, recover: 800, dmg: 22, untilLand: true, pose: 'flop',
       onStart: e => { const dx = env.target(e).x - e.wx; e.vy = -13; e.vx = Math.max(-9, Math.min(9, dx / 24)); },
       box: e => (e.vy > 0 ? { x: e.wx, y: e.y, w: 70, h: 50 } : null),
