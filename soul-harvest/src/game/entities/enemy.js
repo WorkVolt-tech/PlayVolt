@@ -1,3 +1,4 @@
+import {createEnemyShot} from '../combat/enemyProjectileRules.js';
 import {beginEnemyAttack,enemyAttackProgress,advanceEnemyAttack,traceEnemyBlade,enemyStrikeContacts,enemySwingAngle} from '../combat/enemyAttackRules.js';
 import {targetMetrics,faceTarget} from '../combat/enemyAIRules.js';
 import {interceptSharedHit,updateSharedReplica,emitSharedAttack} from '../sharedCombat.js';
@@ -321,7 +322,7 @@ export function drawRing(e, sx) {
   ctx.beginPath(); ctx.ellipse(sx, e.y + e.h / 2, 10 + k * g.max, 4 + k * 8, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
 }
 export function shoot(e, ang, speed, opts) {
-  const shot={ wx: e.wx + Math.cos(ang) * 14, y: e.y - 8 + Math.sin(ang) * 14, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, r: 6, dmg: 12, col: '#bb55ff', life: 220, homing: 0, ...opts };
+  const shot=createEnemyShot(e,ang,speed,opts);
   enemyShots.push(shot);
   const {wx,y,vx,vy,r,dmg,col,life,grav,roll,elem}=shot;emitSharedAttack('shot',e,{x:wx,y,vx,vy,r,dmg,col,life,grav,roll,elem});
 }

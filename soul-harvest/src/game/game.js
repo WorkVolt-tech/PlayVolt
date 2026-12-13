@@ -1,3 +1,4 @@
+import {stepEnemyShots} from './combat/enemyProjectileRules.js';
 import {sharedFollower} from './sharedCombat.js';
 import { enemyRectHit, enemyBladeHit } from './entities/enemyHurtboxes.js';
 import { enemyContact } from './loot/soulCombatChecks.js';
@@ -161,25 +162,13 @@ export const game = {
       const a = live[i], b = live[j], dx = b.wx - a.wx, min = (a.w + b.w) * .42;
       if (Math.abs(dx) < min && Math.abs(a.y - b.y) < 20) { const push = (min - Math.abs(dx)) * .25 * (dx >= 0 ? 1 : -1); if (!a.isBoss) a.wx -= push; if (!b.isBoss) b.wx += push; }
     }
-    // enemy projectiles: slow homing, can be slashed out of the air, ducked or dodged
-    for (const o of enemyShots) {
-      if (o.homing) { const want = Math.atan2(player.y - 12 - o.y, player.x - o.wx), cur = Math.atan2(o.vy, o.vx), sp = Math.hypot(o.vx, o.vy);
-        let d = want - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
-        const na = cur + Math.max(-o.homing, Math.min(o.homing, d)); o.vx = Math.cos(na) * sp; o.vy = Math.sin(na) * sp; }
-      if (o.grav) o.vy += o.grav;                                     // lobbed shots arc; rollers run along the floor
-      o.wx += o.vx; o.y += o.vy; o.life--; if (o.spin) o.rot = (o.rot || 0) + o.vx * .08;
-      if (o.grav && o.vy > 0) {
-        const fl = surfaceAt(o.wx, o.y - o.vy - o.r) - o.r;
-        if (o.y >= fl) { o.y = fl; if (o.roll) { o.vy = 0; o.grav = 0; } else { o.life = 0; if (o.onLand) o.onLand(o); } }
-      }
-      if (o.y > GROUND + 4 || o.wx < 0 || o.wx > WORLD_W) o.life = 0;
-      if (player.atkBox && (player.atkBox.pts ? ptsNearPoint(player.atkBox.pts, o.wx, o.y, o.r + 4)
-                                                : rectsOverlap(player.atkBox.wx, player.atkBox.y, player.atkBox.w, player.atkBox.h, o.wx, o.y, o.r * 2, o.r * 2))) {
-        o.life = 0; addPart(o.wx, o.y, o.col, 10, 4); floatTxt(o.wx, o.y - 12, 'CUT', '#ffe2a0'); continue; }
-      const pb = playerBox();
-      if (o.life > 0 && rectsOverlap(pb.x, pb.y, pb.w, pb.h, o.wx, o.y, o.r * 1.6, o.r * 1.6)) { o.life = 0; addPart(o.wx, o.y, o.col, 8, 3); const h0 = player.hp; player.takeDmg(o.dmg, o.wx - o.vx * 4); if (player.hp < h0 && o.elem) player.afflict(o.elem); }
-    }
-    for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].life <= 0) enemyShots.splice(i, 1);
+    // Shared original enemy projectile travel and contact resolution.
+    stepEnemyShots(enemyShots,{
+      target:()=>player,contacts:()=>[{player,atkBox:player.atkBox,box:playerBox()}],
+      surfaceAt,ground:GROUND,width:WORLD_W,
+      onCut:o=>{addPart(o.wx,o.y,o.col,10,4);floatTxt(o.wx,o.y-12,'CUT','#ffe2a0');},
+      onHit:o=>{addPart(o.wx,o.y,o.col,8,3);const h0=player.hp;player.takeDmg(o.dmg,o.wx-o.vx*4);if(player.hp<h0&&o.elem)player.afflict(o.elem);}
+    });
     // Last chance to register a true kill before removing its corpse.
     for(const e of this.enemies)if(e.bossDef&&e.dead&&e.hp===0&&!e.fell&&!e.bossRecorded)this.onBossDefeat?.(e);
     this.enemies = this.enemies.filter(e => !e.dead || e.deathT > 0);
