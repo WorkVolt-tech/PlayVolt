@@ -90,24 +90,27 @@
 @media(max-height:460px){.sh-duel-result{gap:4px}.sh-duel-result-banner{padding:5px}.sh-duel-result-banner h3{font-size:21px;margin:2px 0}.sh-duel-result-banner p,.sh-duel-result-note{font-size:11px}}
 @media(orientation:landscape) and (max-height:500px){.sh-duel-result{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(70px,1fr)}.sh-duel-result-banner,.sh-duel-result-actions,.sh-duel-result-note{grid-column:1;align-self:start}.sh-duel-result .sh-duel-hud{grid-column:2;grid-row:1}.sh-duel-result .sh-duel-surface{grid-column:2;grid-row:2/5}}
 
-/* Two-thumb input: movement stays left; combat stays right. */
-.sh-duel-controls.sh-duel-thumb-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(8px,4vw,24px);align-items:stretch}
-.sh-duel-move-pad,.sh-duel-attack-pad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-content:end}
-.sh-duel-move-pad .sh-duel-touch-jump{grid-column:1/-1;grid-row:1}
-.sh-duel-move-pad .sh-duel-touch-left{grid-column:1;grid-row:2}
-.sh-duel-move-pad .sh-duel-touch-right{grid-column:2;grid-row:2}
-.sh-duel-controls .sh-duel-touch{min-height:48px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:13px}
-.sh-duel-controls .sh-duel-touch-attack{border-color:#b78c65;background:#53332e}
-.sh-duel-controls .sh-duel-touch[aria-pressed=true]{background:#cba471;color:#201321}
-.sh-duel-skills button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-@media(orientation:landscape) and (max-height:500px){
- .sh-duel-game{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(76px,1fr) auto;gap:4px}
- .sh-duel-game .sh-duel-hud{grid-column:1;grid-row:1}
- .sh-duel-game .sh-duel-surface{grid-column:1;grid-row:2;min-height:76px}
- .sh-duel-action-area{grid-column:1;grid-row:3;grid-template-columns:minmax(0,.95fr) minmax(0,2fr);gap:4px 10px;align-items:center}
- .sh-duel-resources{grid-column:1/-1;font-size:10px}
- .sh-duel-skills{grid-column:1;grid-row:2}
- .sh-duel-controls.sh-duel-thumb-controls{grid-column:2;grid-row:2;gap:12px}
- .sh-duel-controls .sh-duel-touch{min-height:36px;padding:3px 5px;font-size:12px}
- .sh-duel-skills button{min-height:42px;font-size:11px}
+/* Use the same Controller.jsx and style.css geometry as the adventure. Only
+   adapt its container to the duel screen; never redesign the actual buttons. */
+.sh-duel-shared-controller{flex:none;box-sizing:border-box}
+.sh-duel-shared-controller .sk-swap[aria-disabled=true]{opacity:.4;cursor:default}
+.sh-duel-aux{display:flex;justify-content:center;gap:6px;flex:none}
+.sh-duel-aux button{min-height:34px;font-size:11px}
+@media(pointer:coarse){
+ .sh-duel-panel.sh-mp-panel.sh-auth-card{padding-inline:4px}
+ .sh-duel-game{display:flex;flex-direction:column;gap:4px}
+ .sh-duel-game .sh-duel-action-area{display:flex;flex-direction:column;gap:4px}
+ .sh-duel-shared-controller{padding-inline:4px;padding-bottom:4px}
+}
+@media(pointer:coarse) and (orientation:portrait) and (max-width:390px){
+ .sh-duel-shared-controller{zoom:.86}
+}
+@media(pointer:coarse) and (orientation:portrait) and (max-width:340px){
+ .sh-duel-shared-controller{zoom:.75}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:520px){
+ .sh-duel-shared-controller{padding:0 calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))}
+ .sh-duel-shared-controller .mid{top:calc(80px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))}
+ .sh-duel-game .sh-duel-surface{flex:1;min-height:76px}
+ .sh-duel-aux{align-self:center;padding-bottom:4px}
 }
