@@ -20,5 +20,5 @@ export function createStoryWeaponSouls({fighter,kit,moves,targets,terrain,hitEne
  function validate(dt){if(!Number.isFinite(dt)||dt<=0||dt>50)throw Error('invalid weapon soul step');if(!living()){cancel();return false;}return true;}
  function advanceTimers(dt){if(!validate(dt))return;for(let i=timers.length-1;i>=0;i--){const t=timers[i];if((t.t-=dt)<=0){timers.splice(i,1);t.fn();}}}
  function advanceEffects(dt){if(!validate(dt))return;for(let i=effects.length-1;i>=0;i--)if(!effects[i].update(dt))effects.splice(i,1);}
- return {onFinisher:d=>{if(living())engine.onFinisher(d);},advanceTimers,advanceEffects,cancel,pending:()=>({effects:effects.length,timers:timers.length})};
+ return {soulShot:d=>living()?engine.soulShot(d):null,shotPayload:(s,e)=>{if(living())engine.shotPayload(s,e);},onFinisher:d=>{if(living())engine.onFinisher(d);},advanceTimers,advanceEffects,cancel,pending:()=>({effects:effects.length,timers:timers.length})};
 }

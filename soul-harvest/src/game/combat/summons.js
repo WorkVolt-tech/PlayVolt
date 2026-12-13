@@ -1,3 +1,4 @@
+import {WAND_ELEMENTS as ELEMENTS,wandElement} from './wandElements.js';
 // Soul Harvest — staff-bound soul soldiers and wand elemental attunement.
 // Runtime allies are never written into saves or counted as enemy kills themselves.
 // A recalled soldier retains its identity/cooldown; no mana is charged for reforming.
@@ -131,12 +132,9 @@ let mode='Follow',selected=null,element='fire',upkeep=0,boost=0,uiSig='',panelTy
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const approach=(n,target,step)=>n+clamp(target-n,-step,step);
 const sq=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-export const ELEMENTS={
-  fire:{name:'Fire',col:'#ff8850'},ice:{name:'Ice',col:'#a4e8ff'},lightning:{name:'Lightning',col:'#ffe884'},
-  earth:{name:'Earth',col:'#d5b27d'},wind:{name:'Wind',col:'#b6ffe5'}
-};
-export function wandAttunement(){return {id:element,...ELEMENTS[element]};}
-export function setAttunement(id){if(ELEMENTS[id])element=id;}
+export {ELEMENTS};
+export function wandAttunement(){return wandElement(element);}
+export function setAttunement(id){if(Object.hasOwn(ELEMENTS,id))element=id;}
 function role(id){
   if(['brass','bramble','bone','aegis','statue','avalanche','glacier'].includes(id))return 'Guardian';
   if(['bat','briar','plague','frostwing','gyro','voidbat','shadow','ghoul'].includes(id))return 'Scout';

@@ -1,3 +1,4 @@
+import {createRangedMasteryActions} from './rangedMasteryActions.js';
 import {MELEE_MASTERY_TYPES,createMeleeMasteryActions} from './meleeMasteryActions.js';
 import {createMasteryWave,advanceMasteryWave} from './offensiveEffectRules.js';
 // Weapon mastery — an independent progression for each of the 17 weapon categories. Kills made with a weapon
@@ -94,41 +95,8 @@ function wave(dir,dist,dmgv,col,h=18){
  draw(){const x=worldToScreen(w.x0+dir*w.t*.55),y=w.y;ctx.save();ctx.fillStyle=col;ctx.globalAlpha=.8;ctx.beginPath();ctx.moveTo(x-10,y+10);ctx.lineTo(x,y-h-Math.random()*6);ctx.lineTo(x+10,y+10);ctx.fill();ctx.restore();}});
 }
 function hurt(e, d, col) { if (e.dead) return; d = Math.max(1, Math.round(d)); e.lastWeapon = type(); e.hit(d); floatTxt(e.wx, e.y - 34, '-' + d, col); e.hitFlash = Math.max(e.hitFlash || 0, 90); }
-// ranged helpers
-const shotDef = (sh, mult, o = {}) => ({ id: 'tech', dur: 300, a0: 0, a1: 20, dmg: Math.round(finisherDmg() * mult), aim: o.aim ?? (player.atk ? player.atk.def.aim : 0) ?? 0, blade: S.ATK.combo[0].blade, shot: sh, free: true, ...o });
-const kindOf = t => AMMO_KIND[t];
-function aimed(e, sh, dmgv, extra = {}) {
-  const sx = player.x + player.dir * 14, sy = player.y - 10, dx = e.wx - sx, dy = e.y - sy, d = Math.hypot(dx, dy) || 1, sp = sh.spd || 20;
-  pushShot(sx, sy, dx / d * sp, dy / d * sp, sh, dmgv, extra);
-}
-function rain(n, width, sh, dmgv, extra = {}) {
-  const cx = player.x + player.dir * 180;
-  for (let i = 0; i < n; i++) game.later(i * 70, () => { const x = cx + (Math.random() - .5) * width; pushShot(x, player.y - 320, (Math.random() - .5) * 1.5, sh.spd || 12, { ...sh, grav: .2, accel: 0 }, dmgv, extra); });
-}
-
-const TECH = {
-  bow() { fireShots(player, shotDef({ ...kindOf('arrow'), pierce: 99, spd: 18, r: 6 }, 3)); },
-  crossbow() { fireShots(player, shotDef({ ...kindOf('bolt'), n: 3, spread: .14 }, 1)); },
-  glock() { fireShots(player, shotDef(kindOf('bullet'), 1.2, { crit: true })); game.later(90, () => fireShots(player, shotDef(kindOf('bullet'), 1.2, { crit: true }))); },
-  revolver() { const n = Math.max(1, ammo.left); for (let i = 0; i < n; i++) game.later(i * 75, () => fireShots(player, shotDef({ ...kindOf('bullet'), jitter: .06, spd: 25 }, 1, { free: false }))); },
-  machinegun() {},
-  rifle() { fireShots(player, shotDef({ ...kindOf('bullet'), spd: 30, pierce: 5 }, 3)); },
-  bazooka() { fireShots(player, shotDef({ ...kindOf('rocket'), cluster: true }, 1.1)); },
-  staff() { rallySummons(player); },
-  wand() { fireShots(player, shotDef({ ...kindOf('spark'), n: 6, spread: .22, homing: .14 }, .9)); },
-};
-const ULT = {
-  bow() { rain(12, 360, { ...kindOf('arrow'), spd: 12 }, finisherDmg() * 1.6); },
-  crossbow() { fireShots(player, shotDef({ ...kindOf('bolt'), pierce: 99, r: 9, aoe: 90, spd: 19 }, 4)); },
-  glock() { for (let i = 0; i < 12; i++) game.later(i * 50, () => { const a = i / 12 * Math.PI * 2; pushShot(player.x, player.y - 10, Math.cos(a) * 20, Math.sin(a) * 20, kindOf('bullet'), finisherDmg() * 1.5, { crit: true }); }); },
-  revolver() { const ts = foesNear(600, 6); for (let i = 0; i < 6; i++) game.later(i * 120, () => { const e = ts[i % Math.max(1, ts.length)]; if (e && !e.dead) aimed(e, { ...kindOf('bullet'), spd: 28 }, finisherDmg() * 2, { crit: true, spectral: true }); }); },
-  machinegun() {},
-  rifle() { const ts = foesNear(640, 5); ts.forEach((e, i) => game.later(i * 150, () => { if (!e.dead) aimed(e, { ...kindOf('bullet'), spd: 30, pierce: 5 }, finisherDmg() * 3, {}); })); },
-  bazooka() { rain(5, 300, { ...kindOf('rocket'), spd: 10 }, finisherDmg() * 1.5); },
-  staff() { rallySummons(player,true); },
-  wand() { for (let i = 0; i < 30; i++) game.later(i * 66, () => fireShots(player, shotDef({ ...kindOf('spark'), homing: .14 }, .8, { aim: player.atk && player.atk.def.shot ? player.atk.def.aim : 0 }))); },
-};
-
+let rangedActions;
+function rangedMastery(){return rangedActions??=createRangedMasteryActions({player,moves:()=>S.ATK,targets:()=>game.enemies,ammo,fireShots,pushShot,later:(ms,fn)=>game.later(ms,fn),rallySummons});}
 const meleeActions=createMeleeMasteryActions({player,moves:()=>S.ATK,targets:()=>game.enemies,platforms:()=>platforms,wave,hitEnemy:(e,d)=>e.hit(d),
  schedule:(ms,event)=>game.later(ms,()=>meleeActions.execute(event)),targetRef:e=>e,resolveTarget:e=>e,
  bolt:(x,y,vx,vy,d)=>pushShot(x,y,vx,vy,{...kindOf('bolt'),grav:.3,r:7},d,{}),
@@ -138,5 +106,5 @@ const meleeActions=createMeleeMasteryActions({player,moves:()=>S.ATK,targets:()=
 export const {recordMachineRound,chargeUpdate,onMasteryDodge,masteryCrit,backstabBonus,stunBonus,reachBonus,unstoppable,onMasteryHit,onMasteryKill,shotMarks,fireRateBonus,cancelCharge,resetMasteryFx}=createMasteryRules({
   fx,momentum,type,lvl,fighter:()=>player,magazine:()=>ammo,announce,
   message:(msg,col)=>floatTxt(player.x,player.y-60,msg,col),
-  technique:t=>MELEE_MASTERY_TYPES.includes(t)?meleeActions.technique(t):TECH[t](),ultimate:t=>MELEE_MASTERY_TYPES.includes(t)?meleeActions.ultimate(t):ULT[t](),wave,bloodMult:()=>bloodMult(),updateHP:()=>S.updateHP?.()
+  technique:t=>MELEE_MASTERY_TYPES.includes(t)?meleeActions.technique(t):rangedMastery().technique(t),ultimate:t=>MELEE_MASTERY_TYPES.includes(t)?meleeActions.ultimate(t):rangedMastery().ultimate(t),wave,bloodMult:()=>bloodMult(),updateHP:()=>S.updateHP?.()
 });

@@ -17,5 +17,5 @@ export function createStoryRanged({fighter,kit,moves,targets,terrain,execution,r
   r.updateWeaponShots(dt,targets());
   for(let i=effects.length-1;i>=0;i--)if(!effects[i].update(dt))effects.splice(i,1);
  }
- return {ammo:r.ammo,shots:r.wshots,canFire:()=>active()&&r.canFire(),fire:d=>{if(active())r.fireShots(fighter,d);},spearBolt:(x,y,vx,vy,d)=>{if(active())r.pushShot(x,y,vx,vy,{...AMMO_KIND.bolt,grav:.3,r:7},d,{});},tick,cancel,pending:()=>({shots:r.wshots.length,effects:effects.length})};
+ return {ammo:r.ammo,shots:r.wshots,canFire:()=>active()&&r.canFire(),fire:d=>{if(active())r.fireShots(fighter,d);},pushShot:(...args)=>{if(active())r.pushShot(...args);},spearBolt:(x,y,vx,vy,d)=>{if(active())r.pushShot(x,y,vx,vy,{...AMMO_KIND.bolt,grav:.3,r:7},d,{});},tick,cancel,pending:()=>({shots:r.wshots.length,effects:effects.length})};
 }
