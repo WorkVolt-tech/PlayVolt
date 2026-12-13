@@ -1,3 +1,4 @@
+import {takeDamage,afflict,stepStatus,tickDefenseTimers,tickResources} from '../combat/hitRules.js';
 import {sharedDamageMultiplier} from '../sharedCombat.js';
 import { tickCombo, tickAttackBuffer, bufferAttack, beginAttack, finishAttack, continueAttack, stepPlunge, endPlunge, advanceAttackTime, releaseDueShots } from '../combat/attackRules.js';
 // The knight: movement, jumping, dashing, crouching, melee timeline, damage, levelling; and the melee move sets.
@@ -39,40 +40,13 @@ export const player = {
   animT: 0, level: 1, xp: 0, xpNext: xpFor(1), souls: 0,
   dead: false, healCD: 0, mp: 60, maxMp: 60, potions: { hp: 2, mp: 1 }, potionCD: 0, wraithT: 0,
 
-  takeDmg(d, fromX) {
-    if (this.dead) return;
-    if (fromX !== undefined) d = Math.max(1, Math.round(d * S.foeDmg * sharedDamageMultiplier()));   // enemies hit harder in higher-level regions
-    if (this.dodgeT > 0) {                                   // dash = dodge: attacks during it (and just after) miss
-      if (!this.dodged) {
-        this.dodged = true; onDodge(); addPart(this.x, this.y, '#9fd4ff', 6, 3);
-        if (this.stepT > 0) { this.dashCD = 0; this.mp = Math.min(this.maxMp, this.mp + 5); updateMP(); floatTxt(this.x, this.y - 40, 'PERFECT', '#bfffe0'); }   // sidestep
-        else floatTxt(this.x, this.y - 40, 'DODGE', '#9fd4ff');
-      }
-      return;
-    }
-    if (fromX !== undefined && this.guarding) { const g = guardBlock(this, d, fromX); if (g === 0) { updateMP(); return; } if (g > 0) { d = g; this.iframes = Math.max(this.iframes, 300); fromX = undefined; } }   // Guard
-    if (this.wraith || this.iframes > 0) return;
-    if (soulPhase()) { this.iframes = 500; return; }                        // Wraith-infused marble
-    if (creatureGuard(fromX)) { this.iframes = 500; return; }                // Brass Bulwark blocks; Radiant Aegis smites
-    d = wardAbsorb(guardHit(damageTaken(d)), fromX);                           // armor DEF blocks a flat part, then VIT a percentage; Iron Bastion soaks the rest
-    if (d <= 0) { this.iframes = 400; return; }
-    if (this.hp - d <= 0 && cheatDeath()) return;                              // Unbreakable
-    this.hp = Math.max(0, this.hp - d);
-    this.iframes = 800;
-    if (fromX !== undefined) {                                  // knocked back, swing interrupted
-      this.hang = null; this.climb = null; this.grabCD = 400;
-      const s = this.x === fromX ? -this.dir : Math.sign(this.x - fromX), po = poise();
-      this.vx = s * 5.5 * (1 - po); this.vy = Math.min(this.vy, -3.5 * (1 - po)); if (po < .5) this.onGround = false;   // poise: knocked back less
-      const armored = (this.atk && this.atk.def.id === 'tech') || (unstoppable() && this.atk && !this.atk.def.shot) || (S.ATK.trait.armor && this.atk && !this.atk.def.shot && this.atk.t < this.atk.def.a1 && d < this.maxHp * .35);   // greatsword: the swing keeps going
-      const tank = armored || (po >= .3 && d < this.maxHp * .2);        // with enough poise a light hit doesn't break your swing
-      if (!tank) { this.atk = null; this.atkBox = null; this.plunging = false; } else floatTxt(this.x, this.y - 52, 'POISE', '#c8d8e8');
-      this.squash = .5 * (1 - po);
-      S.hitStop = Math.max(S.hitStop, 60); shake.t = Math.max(shake.t, 6);
-    }
-    floatTxt(this.x, this.y - 38, '-' + d, '#ff4444');
-    addPart(this.x, this.y, '#cc2222', 8); flash('#330000', .45, 5);
-    updateHP();
-    if (this.hp <= 0) { this.hp = 0; this.dead = true; showMsg('YOU DIED'); }
+  takeDmg(d,fromX){
+    takeDamage(this,d,fromX,{
+      incomingScale:()=>S.foeDmg*sharedDamageMultiplier(),onDodge,guardBlock,soulPhase,creatureGuard,
+      damageTaken,guardHit,wardAbsorb,cheatDeath,poise,unstoppable,hasArmor:()=>S.ATK.trait.armor,
+      particle:addPart,text:floatTxt,flashFx:flash,updateMP,updateHP,
+      impact:(stop,sh)=>{S.hitStop=Math.max(S.hitStop,stop);shake.t=Math.max(shake.t,sh);},showMsg
+    });
   },
 
   drinkPotion(kind) {
@@ -110,15 +84,9 @@ export const player = {
     if (this.dead) return;
     let whipFrame=null;
     this.animT++;
-    if (this.dashCD > 0) this.dashCD -= dt;
-    if (this.iframes > 0) this.iframes -= dt;
-    if (this.dodgeT > 0) this.dodgeT -= dt;
+    tickDefenseTimers(this,dt);
     tickCombo(this,dt);
-    if (this.potionCD > 0) this.potionCD -= dt;
-    if (this.castT > 0) this.castT -= dt;
-    if (this.wraith && this.animT % 4 === 0) this.ghosts.push({ x: this.x, y: this.y, dir: this.dir, life: 10 });
-    if (this.wraithT > 0) { this.wraithT -= dt; this.iframes = Math.max(this.iframes, 50); if (this.wraithT <= 0) this.wraith = false; }
-    if (this.mp < this.maxMp) { this.mp = Math.min(this.maxMp, this.mp + dt * .006); updateMP(); }   // 6 MP / second
+    tickResources(this,dt,{ghost:g=>this.ghosts.push(g),updateMP});
     if (this.coyote > 0) this.coyote -= dt;
     if (this.jumpBuf > 0) this.jumpBuf -= dt;
     tickAttackBuffer(this,dt);
@@ -130,9 +98,7 @@ export const player = {
     for (let i = this.ghosts.length - 1; i >= 0; i--) if (--this.ghosts[i].life <= 0) this.ghosts.splice(i, 1);
     this.squash *= .78;
 
-    if (this.stunT > 0) { this.stunT -= dt; clearTaps(); }
-    if (this.chillT > 0) { this.chillT -= dt; if (Math.random() < .2) addPart(this.x + (Math.random() - .5) * 16, this.y, '#cfefff', 1, .6); }
-    if (this.dot && (this.dot.t -= dt) > 0) { if ((!this.stonePose||this.stonePose.done) && (this.dot.k += dt) >= 600) { this.dot.k = 0; this.hp = Math.max(1, this.hp - this.dot.d); floatTxt(this.x, this.y - 40, '-' + this.dot.d, this.dot.col); updateHP(); } } else this.dot = null;
+    stepStatus(this,dt,{clearInput:clearTaps,particle:addPart,text:floatTxt,updateHP,visualRandom:Math.random});
     const petrified=!!this.stonePose&&!this.stonePose.done;
     if(petrified){this.vx=0;this.atk=null;this.atkBox=null;this.buffer=0;this.queued=0;this.jumpBuf=0;this.guarding=false;this.coyote=0;clearTaps();}
     const ok = !(this.stunT > 0)&&!petrified;
@@ -229,16 +195,7 @@ export const player = {
   },
 
   // elemental enemies leave something behind when they hit you
-  afflict(el) {
-    if (this.dead) return;
-    const tick = Math.max(1, Math.round(this.maxHp * .012));
-    if (el === 'ice') { this.chillT = 1500; floatTxt(this.x, this.y - 56, 'CHILLED', '#9fe0ff'); }
-    else if (el === 'venom') { this.dot = { t: 3000, d: tick, k: 0, col: '#aaff66' }; floatTxt(this.x, this.y - 56, 'POISONED', '#aaff66'); }
-    else if (el === 'fire') this.dot = { t: 2000, d: tick, k: 0, col: '#ffaa44' };
-    else if (el === 'lightning') { this.stunT = Math.max(this.stunT, 250); floatTxt(this.x, this.y - 56, 'SHOCKED', '#ffee66'); }
-    else if (el === 'void') { const m = Math.min(this.mp, 8); this.mp -= m; updateMP(); if (m) floatTxt(this.x, this.y - 56, '-' + m + ' MP', '#c080ff'); }
-    else if (el === 'thorn') { this.chillT = Math.max(this.chillT || 0, 700); floatTxt(this.x, this.y - 56, 'SNARED', '#9aff7a'); }
-  },
+  afflict(el){afflict(this,el,{text:floatTxt,updateMP});},
 
   plungeLand() {
     endPlunge(this);
