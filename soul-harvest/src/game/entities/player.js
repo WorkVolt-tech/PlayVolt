@@ -6,7 +6,8 @@ import { bbox, sweep } from '../combat/blade.js';
 import { dizzy } from '../combat/clash.js';
 import { cheatDeath, wardAbsorb } from '../combat/classes.js';
 import { creatureGuard } from '../combat/creatureSkills.js';
-import { blinkTarget, defenseNow, guardBlock } from '../combat/defense.js';
+import { defenseNow, guardBlock } from '../combat/defense.js';
+import {stepDefense,stepDash} from '../combat/defenseRules.js';
 import { chargeUpdate, fireRateBonus, reachBonus, unstoppable } from '../combat/mastery.js';
 import { autoFire, canFire, fireShots, reloadPose } from '../combat/ranged.js';
 import { formHaste } from '../combat/soulforms.js';
@@ -20,7 +21,7 @@ import { dashCDMult, gearAttackSpeed, guardHit, onDodge, soulPhase } from '../lo
 import { onFinisher } from '../loot/soulweapon.js';
 import { levelUpBanner, showMsg, updateHP, updateMP, updatePotions, updateSkillCD, updateXP } from '../ui/hud.js';
 import { platforms } from '../world/level.js';
-import {stepRun,stepJump,stepGravity,integrateMovement,finishLanding,preparePlatformDrop} from '../combat/movementRules.js';
+import {stepRun,stepJump,stepGravity,integrateMovement,finishLanding,preparePlatformDrop,stepLedge,detectWallAndLedge,wallBeside,ledgeNear} from '../combat/movementRules.js';
 
 // ── PLAYER ────────────────────────────────────────
 export const PLAYER_BASE_HP = 120;
@@ -143,72 +144,14 @@ export const player = {
     const dashTap = taps.dash, downTap = taps.down, upTap = taps.up;
     clearTaps();
 
-    // ledge grab (needs the ability): hang from an edge, Up / Jump to climb, Down to let go
-    if (this.climb) {
-      const c = this.climb; c.t += dt; const k = Math.min(1, c.t / 170), e = 1 - (1 - k) * (1 - k);
-      this.x = c.x0 + (c.x1 - c.x0) * e; this.y = c.y0 + (c.y1 - c.y0) * (k < .6 ? e / .84 : 1);
-      this.vx = 0; this.vy = 0; this.jumpBuf = 0;
-      if (k >= 1) { this.y = c.y1; this.climb = null; this.onGround = true; this.squash = .35; }
-      return;
-    }
-    if (this.hang) {
-      const h = this.hang; h.x = h.side > 0 ? h.p.wx : h.p.wx + h.p.w; h.top = h.p.y;   // follows a moving ledge
-      this.vx = 0; this.vy = 0; this.atk = null; this.atkBox = null; this.dir = h.side;
-      this.x = h.x - h.side * (this.w / 2 + 1); this.y = h.top + this.h / 2 - 4;
-      const toward = h.side > 0 ? right && !left : left && !right;
-      h.held = toward ? (h.held || 0) + dt : 0;
-      if (this.jumpBuf > 0 || upTap || h.auto || h.held >= 260) {   // pull yourself up (one-way ledges at once; others if you keep pushing in)
-        this.hang = null; this.jumpBuf = 0;
-        this.climb = { t: 0, x0: this.x, y0: this.y, x1: h.x + h.side * (this.w / 2 + 3), y1: h.top - this.h / 2 - .5 };
-        addPart(h.x, h.top, '#a89880', 4, 2);
-      } else if (downTap || (h.side > 0 ? left && !right : right && !left)) { this.hang = null; this.grabCD = 300; this.vy = 1; }
-      else if (dashTap) { this.hang = null; this.grabCD = 300; }       // dash away from the wall below
-      if (this.hang || this.climb) return;
-    }
+    if(stepLedge(this,dt,left,right,upTap,downTap,dashTap,addPart))return;
 
     const {onPlatform,dropThrough}=preparePlatformDrop(this,platforms,downTap,addPart);
 
-    // the defense button (combat/defense.js): Dash by default; Guard / Slide / Sidestep / Blink once found
-    const dmove = defenseNow(), cdOf = base => Math.max(base * .4, (base + S.kit.stats.dashCD) * dashCDMult());
-    this.guarding = dmove === 'guard' && ok && held.dash && !this.atk && !this.hang && !this.climb && !this.dead;
-    if (this.guarding && !this.wasGuarding) { this.guardStart = this.clock; addPart(this.x + this.dir * 14, this.y - 4, '#c8d8e8', 4, 2); }
-    this.wasGuarding = this.guarding;
-    if (this.stepT > 0) this.stepT -= dt;
-    if (dashTap && dmove !== 'guard' && this.dashCD <= 0 && !this.plunging && (this.onGround || this.airDash)) {
-      const grounded = this.onGround;
-      if (!grounded) this.airDash = false;
-      if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1;
-      this.atk = null; this.atkBox = null; this.dodged = false; this.cling = 0;
-      if (dmove === 'sidestep') {                            // hop back, keep facing
-        this.vx = -this.dir * 5.2; this.vy = grounded ? -3.2 : Math.min(this.vy, -2); this.onGround = false; this.wallKick = 170;
-        this.stepT = 300; this.dodgeT = 300; this.dashCD = cdOf(380);
-        for (let i = 0; i < 3; i++) this.ghosts.push({ x: this.x + this.dir * i * 6, y: this.y, dir: this.dir, life: 10 - i * 2 });
-        addPart(this.x, this.y + 14, '#bfffe0', 6, 2);
-      } else if (dmove === 'blink') {                        // teleport ahead through enemies
-        const tx = blinkTarget(this, 130);
-        for (let i = 0; i < 5; i++) this.ghosts.push({ x: this.x + (tx - this.x) * i / 5, y: this.y, dir: this.dir, life: 14 - i });
-        addPart(this.x, this.y, '#d8b8ff', 12, 3); this.x = tx; addPart(this.x, this.y, '#d8b8ff', 14, 4);
-        this.vx = this.dir * 2; this.vy = Math.min(this.vy, 0); this.dodgeT = 260; this.dashCD = cdOf(950); flash('#1a0a2a', .14);
-      } else if (dmove === 'slide' && grounded) {           // long, low, untouchable
-        this.dashing = true; this.sliding = true; this.dashDir = this.dir; this.dashT = 280; this.dashCD = cdOf(700);
-        this.dodgeT = 300; this.squash = .4;
-        addPart(this.x, this.y + 16, '#8a7a6a', 10, 3);
-      } else {                                               // dash (and Slide in the air: a short air dash)
-        const short = dmove === 'slide';
-        this.dashing = true; this.sliding = false; this.dashDir = this.dir; this.dashT = short ? 110 : 150; this.dashCD = cdOf(short ? 700 : 600);
-        this.dodgeT = short ? 220 : 300;                     // whole dash + a short grace after it
-        addPart(this.x, this.y + 14, '#556688', 8, 3); flash('#001122', .12);
-      }
-    }
+    stepDefense(this,dt,defenseNow(),S.kit.stats.dashCD,dashCDMult(),ok,held.dash,dashTap,left,right,platforms,addPart,flash,g=>this.ghosts.push(g));
 
     if (this.dashing) {
-      this.dashT -= dt;
-      if (this.sliding) {                                   // slide: hugs the ground, eases out
-        this.vx = this.dashDir * (4.5 + 5 * Math.max(0, this.dashT) / 280); this.vy = Math.max(this.vy, 0); this.squash = Math.max(this.squash, .3);
-        if (this.animT % 3 === 0) addPart(this.x - this.dashDir * 8, this.y + 18, '#8a7a6a', 1, 1.5);
-      } else this.vx = this.dashDir * (6 + 7 * Math.max(0, this.dashT) / 150), this.vy = 0;
-      if (this.animT % 2 === 0) this.ghosts.push({ x: this.x, y: this.y, dir: this.dir, life: 12 });
-      if (this.dashT <= 0) { this.dashing = false; this.sliding = false; this.vx = this.dashDir * 3.6; }
+      stepDash(this,dt,addPart,g=>this.ghosts.push(g));
     } else if (this.plunging) {
       stepPlunge(this,S.kit.stats);
       if (this.animT % 2 === 0) this.ghosts.push({ x: this.x, y: this.y, dir: this.dir, life: 10 });
@@ -262,28 +205,7 @@ export const player = {
 
     stepGravity(this,dt,jumpHeld,down,S.abilities,addPart,Math.random);
     const {wasGround,fallV}=integrateMovement(this,platforms,WORLD_W,down);
-    // wall slide (needs Wall Jump): pressing into a wall in mid-air slows the fall; jumping kicks off it
-    // wall slide (needs Wall Jump): in mid-air, hold toward a wall you're touching to grab it and slide down slowly;
-    // let go of the direction to drop off. Jump kicks off it (see the jump above).
-    if (this.wallT > 0) this.wallT -= dt;
-    if (this.clingCD > 0) this.clingCD -= dt;
-    if (S.abilities.has('walljump') && !this.onGround && !this.hang && !this.climb && !this.dashing && !this.plunging && !this.atk && !(this.clingCD > 0)) {
-      const side = right && !left ? 1 : left && !right ? -1 : 0;
-      if (side && this.wallBeside(side)) { if (!this.cling) { if (this.vy > 0) this.vy = 0; addPart(this.x + side * 10, this.y, '#a89880', 3, 1.5); } this.cling = side; this.wallDir = side; this.wallT = 120; }
-      else this.cling = 0;
-    } else this.cling = 0;
-    if (this.grabCD > 0) this.grabCD -= dt;
-    if (S.abilities.has('ledge') && !this.onGround && this.vy > -1.5 && !this.dashing && !this.plunging && !(this.grabCD > 0) && (left !== right)) {
-      const side = right ? 1 : -1, reach = this.x + side * this.w / 2, hands = this.y - this.h / 2;
-      for (const p of platforms) {
-        if (p.spirit || p.cracked || p.off || p.w < 16) continue;
-        const ex = side > 0 ? p.wx : p.wx + p.w;                     // the edge nearest you
-        if (Math.abs(reach - ex) > 7 || hands < p.y - 8 || hands > p.y + 16) continue;
-        if (platforms.some(q => q !== p && q.kind === 'solid' && q.wx < ex + side * 4 + 12 && q.wx + q.w > ex + side * 4 - 12 && q.y < p.y && q.y + q.h > p.y - this.h)) continue;   // no room up there
-        this.hang = { p, x: ex, top: p.y, side, auto: p.kind !== 'solid' }; this.airJumps = 1; this.airDash = true; this.wallT = 0;   // floating one-way ledges mantle you straight up — never leave you hanging
-        addPart(ex, p.y, '#a89880', 3, 1.5); break;
-      }
-    }
+    detectWallAndLedge(this,dt,left,right,platforms,S.abilities,addPart);
     finishLanding(this,platforms,WORLD_W,MAP_H,GROUND,wasGround,fallV,d=>{this.takeDmg(d);updateCam(true);},()=>this.plungeLand(),addPart);
 
     // body language
@@ -384,16 +306,8 @@ export const player = {
   },
 
   // a solid wall right against your side (side = 1 right, -1 left), covering most of your body
-  wallBeside(side) {
-    const edge = this.x + side * this.w / 2, top = this.y - this.h / 2 + 6, bot = this.y + this.h / 2 - 6;
-    return platforms.some(q => q.kind === 'solid' && !q.off && !q.spirit && Math.abs((side > 0 ? q.wx : q.wx + q.w) - edge) < 3 && q.y < bot && q.y + q.h > top);
-  },
-  // the top of the wall beside you is within a double jump + grab: go up for it rather than kicking away
-  ledgeNear() {
-    if (!S.abilities.has('ledge')) return false;
-    const ex = this.x + this.wallDir * (this.w / 2 + 1), hands = this.y - this.h / 2;
-    return platforms.some(p => p.kind === 'solid' && !p.spirit && ex >= p.wx - 2 && ex <= p.wx + p.w + 2 && p.y < hands && hands - p.y < 120);
-  },
+  wallBeside(side){return wallBeside(this,platforms,side);},
+  ledgeNear(){return ledgeNear(this,platforms,S.abilities);},
 
   swordAngle() {
     if (this.plunging) return 1.57;
