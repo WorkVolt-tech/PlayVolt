@@ -1,3 +1,4 @@
+import {shapeSoulMissiles} from './soulMissileFormRules.js';
 import {formFoesNear,resolveFormEcho,resolveFormShards,resolveFormQuake} from './offensiveEffectRules.js';
 // Soul forms — the class decides how a soul shows itself. The soul still decides WHAT happens (bone spikes,
 import { BASE_ATTR, critChance, critMult, totalAttr } from './attrs.js';
@@ -27,40 +28,23 @@ let prog=null;
 export function bindForms(p){prog=p;}
 // ── projectiles of soul skills ──
 // returns the missiles to actually launch (heavy: fewer & bigger, swift: twins, spectral: one ghostly)
-export function formMissiles(o) {
-  const f = cast.form; if (!f) return [o];
-  cast.missiles++; cast.n = (cast.n || 0) + 1;
-  const baseDraw = o.draw, baseImpact = o.impact, F = FORMS[f];
-  if (f === 'heavy') {
-    if (cast.n % 3 === 0) return [];                                       // every third one is folded into the others
-    Object.assign(o, { r: o.r * 1.5, vx: o.vx * .8, vy: o.vy * .9, dmg: Math.round(o.dmg * 1.35), heavyForm: true });
-    o.impact = function (m, e) { if (baseImpact) baseImpact.call(this, m, e); quake(m.wx, Math.min(m.y, 9999), m.dmg * .3, 70); };
-    o.draw = function () { if (this.delay > 0) return; const sx = worldToScreen(this.wx);
+export function formMissiles(o){
+ return shapeSoulMissiles(o,{cast,quake,critChance,critMult,hitEnemy:(e,d)=>e.hit(d),setPoison:(e,s)=>{e.poison=s;},critText:(e,x)=>floatTxt(e.wx,e.y-46,'CRIT +'+x,'#fff0a0'),later:(ms,fn)=>game.later(ms,fn),echoRing,decorate:decorateSoulMissile});
+}
+function decorateSoulMissile(projectile,kind,baseDraw){
+ const F=FORMS[kind];
+ switch(kind){
+ case 'heavy': projectile.draw = function () { if (this.delay > 0) return; const sx = worldToScreen(this.wx);
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; this.trail.forEach(([x, y], i) => glow(worldToScreen(x), y, F.col, 4 + i, i / this.trail.length * .35)); ctx.restore();
-      ctx.save(); ctx.translate(sx, this.y); ctx.scale(1.5, 1.5); ctx.translate(-sx, -this.y); if (baseDraw) baseDraw.call(this); ctx.restore(); };
-    return [o];
-  }
-  if (f === 'swift') {
-    const mk = a => { const sp = Math.hypot(o.vx, o.vy), ang = Math.atan2(o.vy, o.vx) + a;
-      const m = { ...o, r: o.r * .7, vx: Math.cos(ang) * sp * 1.45, vy: Math.sin(ang) * sp * 1.45, dmg: Math.round(o.dmg * .45), homing: Math.max(o.homing || 0, .08), gravity: (o.gravity || 0) * .5 };
-      m.impact = function (mm, e) { if (baseImpact) baseImpact.call(this, mm, e); if (e && !e.dead) { if (Math.random() < critChance()) { const x = Math.round(mm.dmg * (critMult() - 1)); e.hit(x); floatTxt(e.wx, e.y - 46, 'CRIT +' + x, '#fff0a0'); } e.poison = { t: 2500, n: Math.min(3, ((e.poison && e.poison.n) || 0) + 1), d: Math.max(1, Math.round(mm.dmg * .12)), k: 0 }; } };
-      m.draw = function () { if (this.delay > 0) return; const sx = worldToScreen(this.wx);
+      ctx.save(); ctx.translate(sx, this.y); ctx.scale(1.5, 1.5); ctx.translate(-sx, -this.y); if (baseDraw) baseDraw.call(this); ctx.restore(); }; break;
+case 'swift': projectile.draw = function () { if (this.delay > 0) return; const sx = worldToScreen(this.wx);
         ctx.save(); ctx.strokeStyle = F.col; ctx.globalAlpha = .55; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, this.y); ctx.lineTo(sx - this.vx * 3, this.y - this.vy * 3); ctx.stroke(); ctx.restore();
-        ctx.save(); ctx.translate(sx, this.y); ctx.scale(.75, .75); ctx.translate(-sx, -this.y); if (baseDraw) baseDraw.call(this); ctx.restore(); };
-      return m; };
-    return [mk(-.1), mk(.1)];
-  }
-  // spectral: slower, homing, passes through, then pulses again where it hit
-  Object.assign(o, { vx: o.vx * .75, vy: o.vy * .75, r: o.r * 1.2, homing: Math.max(o.homing || 0, .06), pierce: true, passes: 2, dmg: Math.round(o.dmg * .65), gravity: (o.gravity || 0) * .3, life: (o.life || 1400) * 1.3 });
-  o.impact = function (m, e) {                                         // passes through one foe, stops at the second; echoes once
-    if (baseImpact) baseImpact.call(this, m, e);
-    if (!m.echoed) { m.echoed = true; const x = m.wx, y = m.y, d = m.dmg * .3; game.later(400, () => { echoRing(x, y, d, 55); }); }
-    if (e && --m.passes <= 0) m.life = 0; };
-  o.draw = function () { if (this.delay > 0) return; const sx = worldToScreen(this.wx);
+        ctx.save(); ctx.translate(sx, this.y); ctx.scale(.75, .75); ctx.translate(-sx, -this.y); if (baseDraw) baseDraw.call(this); ctx.restore(); }; break;
+case 'spectral': projectile.draw = function () { if (this.delay > 0) return; const sx = worldToScreen(this.wx);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(sx, this.y, F.col, this.r * 2.4, .55);
     ctx.strokeStyle = F.col; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(sx, this.y, this.r * 1.6, this.t * .006, this.t * .006 + 4.4); ctx.stroke(); ctx.restore();
-    ctx.save(); ctx.globalAlpha *= .7; if (baseDraw) baseDraw.call(this); ctx.restore(); };
-  return [o];
+    ctx.save(); ctx.globalAlpha *= .7; if (baseDraw) baseDraw.call(this); ctx.restore(); }; break;
+ }
 }
 
 // ── shared pieces ──

@@ -1,0 +1,27 @@
+// Original fixed-frame soul missile flight, delay, homing, contact and impact. No renderer dependencies.
+export const soulEnemyAt=(targets,x,y,r,skip)=>targets.find(e=>!e.dead&&!(skip&&skip.has(e))&&Math.abs(e.wx-x)<e.w/2+r&&Math.abs(e.y-y)<e.h/2+r);
+export function aimSoulMissile(vx, vy, aimUp) {
+  if (!aimUp) return { vx, vy };
+  const sp = Math.hypot(vx, vy), a = Math.atan2(vy, Math.abs(vx)) - .7;
+  return { vx: Math.sign(vx || 1) * Math.cos(a) * sp, vy: Math.sin(a) * sp };
+}
+export function launchSoulMissile(o,{player,targets,enemyAt,zap,ground,worldWidth,addFx}) {
+  o.t = 0; o.hit = new Set(); o.trail = []; o.life = o.life || 1400;
+  o.update = function (dt) {
+    this.t += dt;
+    if (this.delay > 0) { this.delay -= dt; if (this.delay > 0) return true; this.wx = player.x + player.dir * 14; this.y = player.y - 10; this.vx = Math.abs(this.vx) * player.dir; }
+    if (this.homing) {
+      const tg = targets().filter(e => !e.dead && Math.sign(e.wx - this.wx) === Math.sign(this.vx)).sort((a, b) => Math.abs(a.wx - this.wx) - Math.abs(b.wx - this.wx))[0];
+      if (tg) { const want = Math.atan2(tg.y - this.y, tg.wx - this.wx), cur = Math.atan2(this.vy, this.vx), sp = Math.hypot(this.vx, this.vy); let d = want - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; const na = cur + Math.max(-this.homing, Math.min(this.homing, d)); this.vx = Math.cos(na) * sp; this.vy = Math.sin(na) * sp; }
+    }
+    this.vy += this.gravity || 0; this.wx += this.vx; this.y += this.vy;
+    this.trail.push([this.wx, this.y]); if (this.trail.length > (this.trailN || 8)) this.trail.shift();
+    if (this.onTick) this.onTick(this);
+    const e = enemyAt(this.wx, this.y, this.r, this.hit);
+    if (e) { this.hit.add(e); if (this.dmg) zap(e, this.dmg, this.txt || '#ffcc88'); if (this.impact) this.impact(this, e); if (!this.pierce) return false; }
+    if (this.y > ground() - 2) { if (this.impact) this.impact(this, null); return false; }
+    this.life -= dt;
+    return this.life > 0 && this.wx > 0 && this.wx < worldWidth() && this.y > -40;
+  };
+  return addFx(o);
+}

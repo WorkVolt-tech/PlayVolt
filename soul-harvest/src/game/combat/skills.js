@@ -1,3 +1,4 @@
+import {aimSoulMissile,launchSoulMissile,soulEnemyAt} from './soulMissileRules.js';
 import {createLegendaryEffect} from './legendaryActiveRules.js';
 import {THORN_TIMING,createThornCast,stepThornCast} from './thornRules.js';
 import {BLOOD_TIMING,createBloodCast,stepBloodCast} from './bloodRules.js';
@@ -31,40 +32,17 @@ export const nearest = (g, px, py, n) => visible(g).sort((a, b) => Math.hypot(a.
 // when it actually arrives (a bat bites, a bolt lands, the frost ring reaches a foe), not on the key press.
 export const addFx = f => (fxs.push(f), f);
 export function zap(e, d, col) { if (e.dead) return; e.hit(d); floatTxt(e.wx, e.y - 28, '-' + d, col); e.hitFlash = Math.max(e.hitFlash, 90); const ls = S.kit && S.kit.stats.spellLs; if (ls && !player.dead) { player.hp = Math.min(player.maxHp, player.hp + Math.round(d * ls / 100)); updateHP(); } }
-export const enemyAt = (x, y, r, skip) => game.enemies.find(e => !e.dead && !(skip && skip.has(e)) && Math.abs(e.wx - x) < e.w / 2 + r && Math.abs(e.y - y) < e.h / 2 + r);
+export const enemyAt=(x,y,r,skip)=>soulEnemyAt(game.enemies,x,y,r,skip);
 
 // Hold Up when casting to throw projectiles at a 40° upward angle (and later, to aim guns).
-function aim(vx, vy) {
-  if (!game.aimUp) return { vx, vy };
-  const sp = Math.hypot(vx, vy), a = Math.atan2(vy, Math.abs(vx)) - .7;
-  return { vx: Math.sign(vx || 1) * Math.cos(a) * sp, vy: Math.sin(a) * sp };
-}
+function aim(vx,vy){return aimSoulMissile(vx,vy,game.aimUp);}
 // a flying missile with its own look; hits the first enemy it touches (or several if pierce)
 export function missile(o0) {
   const list = formMissiles(o0);                    // the caster's class reshapes soul projectiles (soulforms.js)
   for (const o of list) launch(o);
   return list[0];
 }
-function launch(o) {
-  o.t = 0; o.hit = new Set(); o.trail = []; o.life = o.life || 1400;
-  o.update = function (dt) {
-    this.t += dt;
-    if (this.delay > 0) { this.delay -= dt; if (this.delay > 0) return true; this.wx = player.x + player.dir * 14; this.y = player.y - 10; this.vx = Math.abs(this.vx) * player.dir; }
-    if (this.homing) {
-      const tg = game.enemies.filter(e => !e.dead && Math.sign(e.wx - this.wx) === Math.sign(this.vx)).sort((a, b) => Math.abs(a.wx - this.wx) - Math.abs(b.wx - this.wx))[0];
-      if (tg) { const want = Math.atan2(tg.y - this.y, tg.wx - this.wx), cur = Math.atan2(this.vy, this.vx), sp = Math.hypot(this.vx, this.vy); let d = want - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; const na = cur + Math.max(-this.homing, Math.min(this.homing, d)); this.vx = Math.cos(na) * sp; this.vy = Math.sin(na) * sp; }
-    }
-    this.vy += this.gravity || 0; this.wx += this.vx; this.y += this.vy;
-    this.trail.push([this.wx, this.y]); if (this.trail.length > (this.trailN || 8)) this.trail.shift();
-    if (this.onTick) this.onTick(this);
-    const e = enemyAt(this.wx, this.y, this.r, this.hit);
-    if (e) { this.hit.add(e); if (this.dmg) zap(e, this.dmg, this.txt || '#ffcc88'); if (this.impact) this.impact(this, e); if (!this.pierce) return false; }
-    if (this.y > GROUND - 2) { if (this.impact) this.impact(this, null); return false; }
-    this.life -= dt;
-    return this.life > 0 && this.wx > 0 && this.wx < WORLD_W && this.y > -40;
-  };
-  return addFx(o);
-}
+function launch(o){return launchSoulMissile(o,{player,targets:()=>game.enemies,enemyAt,zap,ground:()=>GROUND,worldWidth:()=>WORLD_W,addFx});}
 export function burst(x, y, cols, n, spd) { for (let i = 0; i < n; i++) addPart(x, y, cols[i % cols.length], 1, spd); }
 
 // little flapping bat (used by Bat Swarm)
