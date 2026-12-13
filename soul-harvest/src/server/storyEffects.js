@@ -1,3 +1,4 @@
+import {createStoryLateBosses} from './storyLateBosses.js';
 import {createStoryMidBosses} from './storyMidBosses.js';
 import {verticalViewAnchor} from '../game/core/viewRules.js';
 import {createStoryEarlyBosses} from './storyEarlyBosses.js';
@@ -42,14 +43,16 @@ export function createStoryEffects({map,terrain,state=newStoryEffectState(),targ
  Object.assign(byId,early.byId);
  const mid=createStoryMidBosses({target,shots:state.shots,sourceKey,spawnTurret,turretCount,shockwave,groundHazard:hazards.groundHazard,hazard:hazards.hazard,surfaceAt:(x,y)=>terrain.surfaceAt(x,y),cameraY:e=>verticalViewAnchor(target(e)?.y??e.y,terrain.height??390),reel,random});
  Object.assign(byId,mid.byId);
- const types={...base.types,...early.types,...mid.types};
+ const late=createStoryLateBosses({target,terrain,shots:state.shots,sourceKey,schedule,spawnMinion,minionCount,shockwave,groundHazard:hazards.groundHazard,hazard:hazards.hazard,random});
+ Object.assign(byId,late.byId);
+ const types={...base.types,...early.types,...mid.types,...late.types};
  // Register map-owned boss challenge definitions before restoring an active attack.
  if(bossPattern){
   if(!Object.hasOwn(types,bossPattern.typeId))throw Error('unsupported boss type');
   elite.sequence(types[bossPattern.typeId],bossPattern.pattern,false);
   Object.assign(byId,elite.byId);
  }
- const deps={...base,types,byId,signatures:regional.signatures,climb:climbEnemy,minionCount,random,elite,early,mid};
+ const deps={...base,types,byId,signatures:regional.signatures,climb:climbEnemy,minionCount,random,elite,early,mid,late};
  function advanceTimers(dt){
   if(!Number.isFinite(dt)||dt<0)throw Error('invalid effect time');
   state.now+=dt;
@@ -60,7 +63,8 @@ export function createStoryEffects({map,terrain,state=newStoryEffectState(),targ
    const e=source(t.sourceKey);
    // Do not retarget a departed map. Target-dependent delayed effects
    // expire when no eligible target remains; fixed-location events still run.
-   if(!(['darkStream','hail'].includes(t.event.kind)&&!target(e)))regional.execute(e,t.event);
+   if(['mirrorPhantom','thornFollowup'].includes(t.event.kind))late.execute(e,t.event);
+   else if(!(['darkStream','hail'].includes(t.event.kind)&&!target(e)))regional.execute(e,t.event);
    state.queue.splice(state.queue.indexOf(t),1);
   }
  }

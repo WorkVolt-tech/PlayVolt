@@ -10,7 +10,7 @@ import {targetMetrics,faceTarget} from '../game/combat/enemyAIRules.js';
 import {walkEnemy,patrolEnemy,driftEnemy,separateGroundEnemies} from '../game/combat/enemyMovementRules.js';
 import {beginEnemyAttack,enemyAttackProgress,advanceEnemyAttack,traceEnemyBlade,resolvePartyEnemyContacts} from '../game/combat/enemyAttackRules.js';
 import {reactEnemy,stepEnemyState,enemyWaveContact} from '../game/combat/enemyStateRules.js';
-export const SUPPORTED_STORY_BOSSES=Object.freeze(['warden','roadwarden','hollowstag','gravekeeper','toadking','artificer','rimetroll']);
+export const SUPPORTED_STORY_BOSSES=Object.freeze(['warden','roadwarden','hollowstag','gravekeeper','toadking','artificer','rimetroll','mirrorknight','thornwing','colossus']);
 export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,resolveDamage,onDefeat=()=>{},onCut=()=>{},checkpoint=null}){
  const m=Object.hasOwn(MAPS,map)?MAPS[map]:null;
  if(!m||(m.boss&&(!SUPPORTED_STORY_BOSSES.includes(m.boss.t)||m.boss.secret))||m.legendary||m.mode||m.dailyBoss||m.curse||['bogs','sinkers','pendulums','ice','icicles','winds','updrafts'].some(k=>m[k]?.length))throw Error('unsupported enemy lifecycle map '+map);
@@ -57,9 +57,9 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
  function spawnReinforcement(e,x,y,hpOverride){
   spawnMinion(e.typeId,x,y,{hpOverride,mutationOwnerKey:e.key,inheritedElem:e.type.elem,challengeElite:!!e.challengeElite,rise:0,alertT:30});
  }
- function shockwave(e,radius,dmg,col){
+ function shockwave(e,radius,dmg,col,origin=e){
   e.ring={r:0,max:radius,col,life:260};
-  for(const p of eligible())if(enemyWaveContact(e,radius,p))resolveDamage(p,{damage:dmg,sourceX:e.wx,element:e.type.elem,enemy:e,kind:'wave'});
+  for(const p of eligible())if(enemyWaveContact(origin,radius,p))resolveDamage(p,{damage:dmg,sourceX:origin.wx,element:e.type.elem,enemy:e,kind:'wave'});
  }
  function spawn(slot){
   const d=slot.descriptor,e=fresh(d,d.type,d.key+':'+slot.generation,slot.generation,{mutation:d.elite?eliteMutationAt(d.wx,d.y,d.level):null,challengeElite:!!d.elite,bossDef:d.boss||null,name:d.boss?.name||null,challengeBoss:!!d.boss,challengePattern:d.boss?bossChallengePattern(d.boss,m.region):null});
