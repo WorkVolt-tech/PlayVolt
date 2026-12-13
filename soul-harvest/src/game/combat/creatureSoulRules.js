@@ -1,9 +1,10 @@
+import {ROT_BOMB_STORY,rotBombContact,createRotBombCloud,stepRotBombCloud} from './rotBombRules.js';
 import {VOID_SWARM_TIMING,createVoidSwarmRift,stepVoidSwarmRift} from './voidSwarmRules.js';
 // Original creature and Echo active rules. Draw callbacks are never called by the authoritative simulation.
 export const CREATURE_ACTIVE_IDS=Object.freeze(["bramble","wisp","briar","ghoul","rot","plague","hex","miasma","brass","tesla","spark","tinker","gyro","rimespear","frostwing","rimeshroud","glacier","avalanche","aegis","seraph","statue","voidphase","abyssal","voidbat","caller","husk","echo_retainer","echo_memory","echo_scribe"]);
-export const CREATURE_REFINEMENT_PENDING=Object.freeze(["rot","gyro","spark","ghoul","glacier","avalanche","abyssal"]);
+export const CREATURE_REFINEMENT_PENDING=Object.freeze(["gyro","spark","ghoul","glacier","avalanche","abyssal"]);
 export const STORY_CREATURE_READY=Object.freeze(CREATURE_ACTIVE_IDS.filter(id=>!CREATURE_REFINEMENT_PENDING.includes(id)));
-export function createCreatureSoulRules({player,game,ground,ctx,shake,addFx,burst,drawBat,missile,nearest,zap,addPart,floatTxt,worldToScreen,glow,updateHP,now=Date.now,random=Math.random,isCurrent=e=>!e.dead,setPoison=(e,s)=>{e.poison=s;},ghost=g=>player.ghosts.push(g),moveRiftTarget=()=>{}}){
+export function createCreatureSoulRules({player,game,ground,ctx,shake,addFx,burst,drawBat,missile,nearest,zap,addPart,floatTxt,worldToScreen,glow,updateHP,now=Date.now,random=Math.random,isCurrent=e=>!e.dead,setPoison=(e,s)=>{e.poison=s;},ghost=g=>player.ghosts.push(g),moveRiftTarget=()=>{},platforms=()=>[],worldWidth=()=>Infinity}){
 const D = (g, k, base, m = 1) => Math.round((base + g.spellPow * m) * k);
 const foes = () => game.enemies.filter(e => !e.dead && !e.hidden);
 const around = (x, y, r) => foes().filter(e => Math.hypot(e.wx - x, e.y - y) < r);
@@ -86,12 +87,22 @@ const CREATURE_FX = ({
   },
   // 🦠 a rotting glob bursts into a big poison cloud
   rot(g, k) {
-    const d = D(g, k, 14, .8);
-    missile({ wx: player.x, y: player.y - 12, vx: player.dir * 6, vy: -6, gravity: .35, r: 9, dmg: Math.round(d * .6), txt: '#aaff44', life: 1600,
-      impact(m) { if (m.burst) return; m.burst = true; m.life = 0; const x = m.wx, y = Math.min(m.y, ground() - 10); ring(x, y, '#9acc33', 90, 400, .5); burst(x, y, ['#9acc33', '#ddff88'], 18, 5);
-        aura(3000, 500, () => { for (const e of around(x, y, 90)) { poison(e, d * .25); zap(e, Math.round(d * .2), '#aaff66'); } },
-          a => { ctx.save(); ctx.globalAlpha = .3 * (1 - a.t / 3000); ctx.fillStyle = '#88aa33'; ctx.beginPath(); ctx.ellipse(worldToScreen(x), y, 90, 34, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }); },
-      draw() { const sx = worldToScreen(this.wx); ctx.save(); ctx.fillStyle = '#7a9a2a'; ctx.beginPath(); ctx.arc(sx, this.y, 8, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ccff66'; ctx.beginPath(); ctx.arc(sx - 2, this.y - 2, 3, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
+    const d=D(g,k,14,.8),t=ROT_BOMB_STORY;
+    missile({wx:player.x,y:player.y-12,vx:player.dir*t.speed,vy:t.launchVy,gravity:t.gravity,r:t.radius,dmg:Math.round(d*.6),txt:'#aaff44',life:t.life,
+      sweep:(m,ax,ay,bx,by)=>rotBombContact(m,ax,ay,bx,by,{targets:foes(),platforms:platforms(),ground:ground(),width:worldWidth(),eligible:isCurrent}),
+      burstOnExpiry:true,
+      impact(m){
+        if(m.burst)return;m.burst=true;m.life=0;
+        const x=m.wx,y=Math.min(m.y,ground()-10),state=createRotBombCloud(x,y,d);
+        ring(x,y,'#9acc33',t.cloudRadius,400,.5);burst(x,y,['#9acc33','#ddff88'],18,5);
+        addFx({state,update(dt){return stepRotBombCloud(state,dt,foes(),{
+          active:()=>!player.dead&&player.hp>0&&player.connected!==false,eligible:isCurrent,
+          poison:(e,v)=>{const old=e.poison;setPoison(e,{t:3000,n:Math.min(3,(old?.n||0)+1),d:Math.max(2,Math.round(v)),k:old?.t>0?old.k||0:0});},
+          hit:(e,v)=>zap(e,v,'#aaff66')
+        });},draw(){ctx.save();ctx.globalAlpha=.3*(1-state.elapsed/t.duration);ctx.fillStyle='#88aa33';ctx.beginPath();ctx.ellipse(worldToScreen(x),y,t.cloudRadius,34,0,0,Math.PI*2);ctx.fill();ctx.restore();}});
+      },
+      draw(){const sx=worldToScreen(this.wx);ctx.save();ctx.fillStyle='#7a9a2a';ctx.beginPath();ctx.arc(sx,this.y,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ccff66';ctx.beginPath();ctx.arc(sx-2,this.y-2,3,0,Math.PI*2);ctx.fill();ctx.restore();}
+    });
   },
   // A visible swarm of winged plague flies and a faint green miasma follow the caster.
   plague(g, k) {
