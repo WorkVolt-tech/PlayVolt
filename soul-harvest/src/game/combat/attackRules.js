@@ -57,3 +57,32 @@ export function releaseDueShots(attack,fire){
   const fires=attack.def.fires||[attack.def.a0];attack.fired=attack.fired||0;
   while(attack.fired<fires.length&&attack.t>=fires[attack.fired]){attack.fired++;attack.lunged=true;fire();}
 }
+
+// Per-fighter lifecycle; callbacks are supplied by the execution environment.
+export function tickCombo(f,dt){if(f.comboT>0){f.comboT-=dt;if(f.comboT<=0){f.combo=0;f.comboStep=0;}}}
+
+export function tickAttackBuffer(f,dt){if(f.buffer>0){f.buffer-=dt;if(f.buffer<=0)f.queued=0;}}
+
+export function bufferAttack(f){const a=f.atk;if(a&&f.buffer>0)f.queued=1;f.buffer=a&&!f.plunging?Math.max(240,chainAt(a.def)-a.t+160):240;}
+
+export function beginAttack(f,moves,input,down,canFire){
+ f.buffer=0;
+ if(!f.onGround&&down&&moves.type!=='staff'){
+  f.plunging=true;f.vx*=.3;f.flip=0;
+  f.atk={def:moves.plunge,t:0,hit:new Set(),lunged:true,prev:{}};
+  f.atkBox=null;return 'plunge';
+ }
+ if(moves.ranged&&!canFire())return 'blocked';
+ const def=selectAttack(f,moves,input,down);
+ f.comboT=def.dur+380;f.atk={def,t:0,hit:new Set(),lunged:false,prev:{}};
+ if(f.queued){f.queued=0;f.buffer=chainAt(def)+160;}
+ return 'attack';
+}
+
+export function finishAttack(f,a,start){if(a.t>=a.def.dur)f.atk=null;else if(f.buffer>0&&a.t>=chainAt(a.def)&&!a.def.fires)start();}
+
+export function continueAttack(f,ok,held,autoFire,start){if(!f.atk&&ok&&held&&autoFire())f.buffer=1;if(f.buffer>0&&!f.atk)start();}
+
+export function stepPlunge(f,stats){f.vx*=.8;f.vy=14;f.atkBox={wx:f.x,y:f.y+14,w:30,h:36,dmg:Math.round(24*stats.dmgMult+stats.dmg),kb:5,stop:40,shake:4,plunge:true,hit:f.atk.hit};}
+
+export function endPlunge(f){f.plunging=false;f.atk=null;f.atkBox=null;}
