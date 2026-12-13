@@ -1,10 +1,11 @@
+import {SPARK_RING_TIMING,createSparkRing,sparkPosition,stepSparkRing} from './sparkRingRules.js';
 import {createGyroCast,stepGyroCast} from './gyroRules.js';
 import {wallContact} from '../loot/soulCombatChecks.js';
 import {ROT_BOMB_STORY,rotBombContact,createRotBombCloud,stepRotBombCloud} from './rotBombRules.js';
 import {VOID_SWARM_TIMING,createVoidSwarmRift,stepVoidSwarmRift} from './voidSwarmRules.js';
 // Original creature and Echo active rules. Draw callbacks are never called by the authoritative simulation.
 export const CREATURE_ACTIVE_IDS=Object.freeze(["bramble","wisp","briar","ghoul","rot","plague","hex","miasma","brass","tesla","spark","tinker","gyro","rimespear","frostwing","rimeshroud","glacier","avalanche","aegis","seraph","statue","voidphase","abyssal","voidbat","caller","husk","echo_retainer","echo_memory","echo_scribe"]);
-export const CREATURE_REFINEMENT_PENDING=Object.freeze(["spark","ghoul","glacier","avalanche","abyssal"]);
+export const CREATURE_REFINEMENT_PENDING=Object.freeze(["ghoul","glacier","avalanche","abyssal"]);
 export const STORY_CREATURE_READY=Object.freeze(CREATURE_ACTIVE_IDS.filter(id=>!CREATURE_REFINEMENT_PENDING.includes(id)));
 export function createCreatureSoulRules({player,game,ground,ctx,shake,addFx,burst,drawBat,missile,nearest,zap,addPart,floatTxt,worldToScreen,glow,updateHP,now=Date.now,random=Math.random,isCurrent=e=>!e.dead,setPoison=(e,s)=>{e.poison=s;},ghost=g=>player.ghosts.push(g),moveRiftTarget=()=>{},platforms=()=>[],worldWidth=()=>Infinity}){
 const D = (g, k, base, m = 1) => Math.round((base + g.spellPow * m) * k);
@@ -173,12 +174,18 @@ const CREATURE_FX = ({
       a => { const sx = worldToScreen(x); ctx.save(); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(sx - 5, y - 30, 10, 30); ctx.strokeStyle = '#d8a040'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse(sx, y - 8 - i * 6, 8 - i, 2, 0, 0, Math.PI * 2); ctx.stroke(); } ctx.restore(); glow(sx, y - 34, '#88ddff', 8 + Math.sin(a.t * .02) * 3, .8); });
   },
   // 💫 sparks circle you
-  spark(g, k) {
-    const d = D(g, k, 6, .3), last = new Map();
-    const pos = (a, i) => { const ang = a.t * .006 + i * Math.PI / 2; return [player.x + Math.cos(ang) * 56, player.y - 6 + Math.sin(ang) * 34]; };
-    aura(6000, 16, a => { for (let i = 0; i < 4; i++) { const [x, y] = pos(a, i);
-      for (const e of foes()) if (Math.abs(e.wx - x) < e.w / 2 + 8 && Math.abs(e.y - y) < e.h / 2 + 8 && (last.get(e) || 0) <= a.t) { last.set(e, a.t + 700); zap(e, d, '#fff080'); if (random() < .25 && !e.isBoss) e.stun = Math.max(e.stun || 0, 300); } } },
-      a => { for (let i = 0; i < 4; i++) { const [x, y] = pos(a, i); glow(worldToScreen(x), y, '#fff080', 7, .8); } });
+  spark(g,k){
+    const state=createSparkRing(D(g,k,6,.3));
+    addFx({state,update(dt){return stepSparkRing(state,dt,player,foes(),{
+      eligible:isCurrent,hit:(e,d)=>{const hp=e.hp;zap(e,d,'#fff080');return e.hp<hp;},
+      onContact:(e,i,damaged)=>{if(damaged&&isCurrent(e)&&random()<.25&&!e.isBoss)e.stun=Math.max(e.stun||0,300);}
+    });},draw(){
+      for(let i=0;i<SPARK_RING_TIMING.count;i++){
+        const [x,y]=sparkPosition(player,state.elapsed,i);
+        const ready=state.readyAt[i]<=state.elapsed+1e-7;
+        glow(worldToScreen(x),y,'#fff080',ready?7:5,ready?.8:.25);
+      }
+    }});
   },
   // 🪤 spring traps
   tinker(g, k) {

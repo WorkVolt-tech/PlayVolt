@@ -11,7 +11,7 @@ function fixture(){
  return {fighter,e,targets,hits,status,runner,step};
 }
 test('all ready original creature handlers advance without browser renderer, unresolved refinements gated',()=>{
- assert.equal(CREATURE_ACTIVE_IDS.length,29);assert.equal(STORY_CREATURE_READY.length,24);
+ assert.equal(CREATURE_ACTIVE_IDS.length,29);assert.equal(STORY_CREATURE_READY.length,25);
  for(const id of STORY_CREATURE_READY){const a=fixture();assert.equal(a.runner.cast(id,30,1),true);a.step(500);assert.ok(a.hits.every(Number.isFinite));}
  for(const id of CREATURE_REFINEMENT_PENDING){const a=fixture();assert.equal(a.runner.cast(id,30,1),false);}
 });
