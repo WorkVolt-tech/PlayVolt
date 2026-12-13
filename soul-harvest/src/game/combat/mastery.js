@@ -1,3 +1,4 @@
+import {MELEE_MASTERY_TYPES,createMeleeMasteryActions} from './meleeMasteryActions.js';
 import {createMasteryWave,advanceMasteryWave} from './offensiveEffectRules.js';
 // Weapon mastery — an independent progression for each of the 17 weapon categories. Kills made with a weapon
 import {createMomentum} from './momentum.js';
@@ -87,25 +88,12 @@ function drawMomentum(){
  if(L>=30&&s.cooldown>0&&!storm){ctx.fillStyle='#d3b8a0';ctx.fillText('Storm '+Math.ceil(s.cooldown/1000)+'s',x+w/2,y+15);}ctx.restore();
 }
 // ── melee helpers: a custom move on the knight, using the normal blade sweep ──
-function move(o) {
-  const d = { id: 'tech', oy:0, dur: 420, a0: 120, a1: 260, dmg: finisherDmg(), lunge: 3, from: -1.5, to: 1.2, kb: 6, stop: 70, shake: 5, blade: S.ATK.combo[0].blade, heavy: true, ...o };
-  player.atk = { def: d, t: 0, hit: new Set(), lunged: false, prev: {} }; player.atkBox = null; player.buffer = 0; player.queued=0;
-  player.iframes = Math.max(player.iframes, 250);                       // a technique starts with a moment of safety
-}
 function wave(dir,dist,dmgv,col,h=18){
  const w=createMasteryWave(player,dir,dist,dmgv);
  addFx({update(dt){return advanceMasteryWave(w,dt,game.enemies,(e,d)=>hurt(e,d,col));},
  draw(){const x=worldToScreen(w.x0+dir*w.t*.55),y=w.y;ctx.save();ctx.fillStyle=col;ctx.globalAlpha=.8;ctx.beginPath();ctx.moveTo(x-10,y+10);ctx.lineTo(x,y-h-Math.random()*6);ctx.lineTo(x+10,y+10);ctx.fill();ctx.restore();}});
 }
 function hurt(e, d, col) { if (e.dead) return; d = Math.max(1, Math.round(d)); e.lastWeapon = type(); e.hit(d); floatTxt(e.wx, e.y - 34, '-' + d, col); e.hitFlash = Math.max(e.hitFlash || 0, 90); }
-function dash(dist, dmgv, col) {
-  const x0 = player.x; let x = x0; const dir = player.dir;
-  for (let s = 0; s < dist; s += 6) { const nx = x + dir * 6; if (platforms.some(q => q.kind === 'solid' && !q.off && !q.spirit && nx > q.wx && nx < q.wx + q.w && player.y > q.y && player.y - 10 < q.y + q.h)) break; x = nx; }
-  const lo = Math.min(x0, x), hi = Math.max(x0, x);
-  for (const e of game.enemies) if (!e.dead && e.wx > lo - 12 && e.wx < hi + 12 && Math.abs(e.y - player.y) < 50) hurt(e, dmgv, col);
-  for (let i = 0; i < 5; i++) player.ghosts.push({ x: x0 + (x - x0) * i / 5, y: player.y, dir, life: 12 });
-  player.x = x; player.iframes = Math.max(player.iframes, 350);
-}
 // ranged helpers
 const shotDef = (sh, mult, o = {}) => ({ id: 'tech', dur: 300, a0: 0, a1: 20, dmg: Math.round(finisherDmg() * mult), aim: o.aim ?? (player.atk ? player.atk.def.aim : 0) ?? 0, blade: S.ATK.combo[0].blade, shot: sh, free: true, ...o });
 const kindOf = t => AMMO_KIND[t];
@@ -119,14 +107,6 @@ function rain(n, width, sh, dmgv, extra = {}) {
 }
 
 const TECH = {
-  sword() { move({ from: 1.3, to: -2.8, dmg: finisherDmg() * 1.6, launch: true }); player.vy = Math.min(player.vy, -6); },
-  greatsword() { move({ dur: 620, a0: 260, a1: 360, from: -2.9, to: 1.6, dmg: finisherDmg() * 1.5, onCut: () => { wave(1, 220, finisherDmg() * .9, '#e8d8b0'); wave(-1, 220, finisherDmg() * .9, '#e8d8b0'); shake.t = Math.max(shake.t, 10); } }); },
-  axe() { move({ dur: 760, a0: 80, a1: 700, from: -1.57, to: 10.99, dmg: finisherDmg() * .9, rehit: 230, lunge: 0 }); },
-  scythe() { for (const e of foesNear(160)) if (!e.isBoss) e.vx += Math.sign(player.x - e.wx) * 7; move({ dur: 520, a0: 140, a1: 360, from: 2.9, to: -1.2, blade: S.ATK.combo[0].blade * 1.3, dmg: finisherDmg() * 1.3 }); },
-  daggers() { dash(190, finisherDmg() * 1.4, '#cc88ff'); move({ dur: 260, a0: 40, a1: 140, from: -1.8, to: 1.3, both: true, dmg: finisherDmg() * .8, lunge: 0 }); },
-  spear() { dash(170, finisherDmg() * 1.5, '#e8e0c8'); move({ dur: 360, a0: 60, a1: 200, from: .05, to: 0, thrust: 30, dmg: finisherDmg() * 1.3, lunge: 0 }); },
-  gauntlets() { move({ dur: 420, a0: 120, a1: 220, from: 1.3, to: -1.7, thrust: 8, dmg: finisherDmg() * 1.8, launch: true }); for (const e of foesNear(85)) { hurt(e, finisherDmg() * 1.5, '#ffd27a'); if (!e.isBoss && !e.type.armor) e.vy = -8; } player.vy = Math.min(player.vy, -5); },
-  whip() { move({ dur: 1420, a0: 110, a1: 1310, from: -Math.PI/2, to: -Math.PI/2+Math.PI*6, whipStyle:'spin', blade: 105, dmg: finisherDmg() * .85, rehit: 400, stun: 1300, kb: 1, stop: 22, shake: 4, lunge: 0 }); },
   bow() { fireShots(player, shotDef({ ...kindOf('arrow'), pierce: 99, spd: 18, r: 6 }, 3)); },
   crossbow() { fireShots(player, shotDef({ ...kindOf('bolt'), n: 3, spread: .14 }, 1)); },
   glock() { fireShots(player, shotDef(kindOf('bullet'), 1.2, { crit: true })); game.later(90, () => fireShots(player, shotDef(kindOf('bullet'), 1.2, { crit: true }))); },
@@ -138,14 +118,6 @@ const TECH = {
   wand() { fireShots(player, shotDef({ ...kindOf('spark'), n: 6, spread: .22, homing: .14 }, .9)); },
 };
 const ULT = {
-  sword() { move({ dur: 1000, a0: 60, a1: 900, from: -1.57, to: 11, dmg: finisherDmg() * 1.1, rehit: 140, lunge: 0, onCut: () => { wave(player.dir, 320, finisherDmg() * 2, '#ff6a7a', 30); } }); flash('#330000', .3); },
-  greatsword() { move({ dur: 900, a0: 520, a1: 640, from: -3, to: 1.65, dmg: finisherDmg() * 3, onCut: () => { wave(1, 520, finisherDmg() * 2, '#ffd27a', 30); wave(-1, 520, finisherDmg() * 2, '#ffd27a', 30); shake.t = Math.max(shake.t, 16); flash('#332200', .35); } }); },
-  axe() { move({ dur: 760, a0: 300, a1: 420, from: -2.9, to: 1.7, blade: S.ATK.combo[0].blade * 1.7, dmg: finisherDmg() * 4, exec: true }); },
-  scythe() { move({ dur: 1100, a0: 100, a1: 1000, from: -1.57, to: 11, blade: S.ATK.combo[0].blade * 1.9, dmg: finisherDmg() * 1.6, rehit: 300, lunge: 0 }); },
-  daggers() { const ts = foesNear(320, 6); ts.forEach((e, i) => game.later(i * 110, () => { if (e.dead) return; player.ghosts.push({ x: player.x, y: player.y, dir: player.dir, life: 12 }); player.x = e.wx - player.dir * 20; player.iframes = Math.max(player.iframes, 300); hurt(e, finisherDmg() * 2.5, '#cc88ff'); addPart(e.wx, e.y, '#cc88ff', 8, 5); })); },
-  spear() { const ts = foesNear(420, 8); for (let i = 0; i < 8; i++) game.later(i * 80, () => { const e = ts[i % Math.max(1, ts.length)]; const x = e ? e.wx : player.x + player.dir * (60 + i * 40); pushShot(x, player.y - 300, 0, 16, { ...kindOf('bolt'), grav: .3, r: 7 }, finisherDmg() * 2, {}); }); },
-  gauntlets() { move({ dur: 1300, a0: 60, a1: 1150, from: .2, to: .0, thrust: 12, dmg: finisherDmg() * .55, rehit: 75, lunge: 0, both: true, onCut: () => { for (const e of foesNear(90)) { if (!e.isBoss) e.vy = -10; hurt(e, finisherDmg() * 3, '#ffd27a'); } } }); },
-  whip() { for (const e of foesNear(280, 6)) { if (!e.isBoss) e.vx += Math.sign(player.x - e.wx) * 9; e.stun = Math.max(e.stun || 0, 2200); hurt(e, finisherDmg() * 2.2, '#c89aff'); addPart(e.wx, e.y, '#c89aff', 8, 4); } shake.t = Math.max(shake.t, 6); },
   bow() { rain(12, 360, { ...kindOf('arrow'), spd: 12 }, finisherDmg() * 1.6); },
   crossbow() { fireShots(player, shotDef({ ...kindOf('bolt'), pierce: 99, r: 9, aoe: 90, spd: 19 }, 4)); },
   glock() { for (let i = 0; i < 12; i++) game.later(i * 50, () => { const a = i / 12 * Math.PI * 2; pushShot(player.x, player.y - 10, Math.cos(a) * 20, Math.sin(a) * 20, kindOf('bullet'), finisherDmg() * 1.5, { crit: true }); }); },
@@ -157,10 +129,14 @@ const ULT = {
   wand() { for (let i = 0; i < 30; i++) game.later(i * 66, () => fireShots(player, shotDef({ ...kindOf('spark'), homing: .14 }, .8, { aim: player.atk && player.atk.def.shot ? player.atk.def.aim : 0 }))); },
 };
 
+const meleeActions=createMeleeMasteryActions({player,moves:()=>S.ATK,targets:()=>game.enemies,platforms:()=>platforms,wave,hitEnemy:(e,d)=>e.hit(d),
+ schedule:(ms,event)=>game.later(ms,()=>meleeActions.execute(event)),targetRef:e=>e,resolveTarget:e=>e,
+ bolt:(x,y,vx,vy,d)=>pushShot(x,y,vx,vy,{...kindOf('bolt'),grav:.3,r:7},d,{}),
+ ghost:g=>player.ghosts.push(g),addPart,impact:n=>{shake.t=Math.max(shake.t,n);},flash,text:floatTxt});
 // ── specials (level 20) and other hooks ──
 // All stateful mastery calculations are shared; existing technique effects remain in this adapter.
 export const {recordMachineRound,chargeUpdate,onMasteryDodge,masteryCrit,backstabBonus,stunBonus,reachBonus,unstoppable,onMasteryHit,onMasteryKill,shotMarks,fireRateBonus,cancelCharge,resetMasteryFx}=createMasteryRules({
   fx,momentum,type,lvl,fighter:()=>player,magazine:()=>ammo,announce,
   message:(msg,col)=>floatTxt(player.x,player.y-60,msg,col),
-  technique:t=>TECH[t](),ultimate:t=>ULT[t](),wave,bloodMult:()=>bloodMult(),updateHP:()=>S.updateHP?.()
+  technique:t=>MELEE_MASTERY_TYPES.includes(t)?meleeActions.technique(t):TECH[t](),ultimate:t=>MELEE_MASTERY_TYPES.includes(t)?meleeActions.ultimate(t):ULT[t](),wave,bloodMult:()=>bloodMult(),updateHP:()=>S.updateHP?.()
 });

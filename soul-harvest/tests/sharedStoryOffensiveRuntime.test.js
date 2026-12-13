@@ -29,9 +29,9 @@ test('concrete player runtime connects original damage and kill effects to arena
  e.hp=5;for(let i=0;i<10;i++)arena.tickTargetEffects(50);
  assert.equal(e.dead,true);assert.equal(a.fighter.hp,66);assert.equal(b.fighter.hp,60);
 });
-test('advanced weapon soul and mastery builds fail closed without real execution adapters',()=>{
+test('weapon soul builds fail closed; original melee mastery initializes',()=>{
  const {make}=setup();
  assert.throws(()=>make('a',{wsoul:{id:'fire',rank:2}}),/weapon soul/);
- assert.throws(()=>make('b',{mastery:{L:15}}),/mastery technique/);
+ assert.ok(make('b',{mastery:{L:15}}));
  assert.ok(make('c'));
 });
