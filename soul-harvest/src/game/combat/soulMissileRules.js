@@ -1,3 +1,4 @@
+import {createAbyssalWave,stepAbyssalWave} from './abyssalCleaveRules.js';
 // Original fixed-frame soul missile flight, delay, homing, contact and impact. No renderer dependencies.
 export const soulEnemyAt=(targets,x,y,r,skip)=>targets.find(e=>!e.dead&&!(skip&&skip.has(e))&&Math.abs(e.wx-x)<e.w/2+r&&Math.abs(e.y-y)<e.h/2+r);
 export function aimSoulMissile(vx, vy, aimUp) {
@@ -7,6 +8,7 @@ export function aimSoulMissile(vx, vy, aimUp) {
 }
 export function launchSoulMissile(o,{player,targets,enemyAt,zap,ground,worldWidth,addFx}) {
   o.t = 0; o.hit = new Set(); o.trail = []; o.life = o.life || 1400;
+  if(o.gravityWave)o.waveState=createAbyssalWave();
   o.update = function (dt) {
     this.t += dt;
     if (this.delay > 0) { this.delay -= dt; if (this.delay > 0) return true; this.wx = player.x + player.dir * 14; this.y = player.y - 10; this.vx = Math.abs(this.vx) * player.dir; }
@@ -14,6 +16,7 @@ export function launchSoulMissile(o,{player,targets,enemyAt,zap,ground,worldWidt
       const tg = targets().filter(e => !e.dead && Math.sign(e.wx - this.wx) === Math.sign(this.vx)).sort((a, b) => Math.abs(a.wx - this.wx) - Math.abs(b.wx - this.wx))[0];
       if (tg) { const want = Math.atan2(tg.y - this.y, tg.wx - this.wx), cur = Math.atan2(this.vy, this.vx), sp = Math.hypot(this.vx, this.vy); let d = want - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; const na = cur + Math.max(-this.homing, Math.min(this.homing, d)); this.vx = Math.cos(na) * sp; this.vy = Math.sin(na) * sp; }
     }
+    if(this.gravityWave)return stepAbyssalWave(this,this.waveState,dt,targets(),{...this.gravityWave,width:worldWidth(),hit:(e,d)=>{if(d)zap(e,d,this.txt||'#c080ff');},impact:(m,e)=>m.impact?.(m,e)});
     const ax=this.wx,ay=this.y;
     this.vy += this.gravity || 0; this.wx += this.vx; this.y += this.vy;
     this.trail.push([this.wx, this.y]); if (this.trail.length > (this.trailN || 8)) this.trail.shift();

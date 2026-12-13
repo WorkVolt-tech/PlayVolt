@@ -1,3 +1,4 @@
+import {ABYSSAL_TIMING} from './abyssalCleaveRules.js';
 import {createAvalanche,stepAvalanche,AVALANCHE_TIMING} from './avalancheRules.js';
 import {createGlacierCharge,stepGlacierCharge,finishGlacierCharge} from './glacierChargeRules.js';
 import {createGhoulRake,stepGhoulRake,moveRakeLunge} from './ghoulRakeRules.js';
@@ -8,7 +9,7 @@ import {ROT_BOMB_STORY,rotBombContact,createRotBombCloud,stepRotBombCloud} from 
 import {VOID_SWARM_TIMING,createVoidSwarmRift,stepVoidSwarmRift} from './voidSwarmRules.js';
 // Original creature and Echo active rules. Draw callbacks are never called by the authoritative simulation.
 export const CREATURE_ACTIVE_IDS=Object.freeze(["bramble","wisp","briar","ghoul","rot","plague","hex","miasma","brass","tesla","spark","tinker","gyro","rimespear","frostwing","rimeshroud","glacier","avalanche","aegis","seraph","statue","voidphase","abyssal","voidbat","caller","husk","echo_retainer","echo_memory","echo_scribe"]);
-export const CREATURE_REFINEMENT_PENDING=Object.freeze(["abyssal"]);
+export const CREATURE_REFINEMENT_PENDING=Object.freeze([]);
 export const STORY_CREATURE_READY=Object.freeze(CREATURE_ACTIVE_IDS.filter(id=>!CREATURE_REFINEMENT_PENDING.includes(id)));
 export function createCreatureSoulRules({player,game,ground,ctx,shake,addFx,burst,drawBat,missile,nearest,zap,addPart,floatTxt,worldToScreen,glow,updateHP,now=Date.now,random=Math.random,isCurrent=e=>!e.dead,setPoison=(e,s)=>{e.poison=s;},ghost=g=>player.ghosts.push(g),moveRiftTarget=()=>{},platforms=()=>[],worldWidth=()=>Infinity}){
 const D = (g, k, base, m = 1) => Math.round((base + g.spellPow * m) * k);
@@ -297,11 +298,13 @@ const CREATURE_FX = ({
     for (const e of around(x, y, 90)) { if (!e.isBoss) e.vx += Math.sign(x - e.wx) * 4; zap(e, d, '#c080ff'); }
   },
   // 🌘 a huge void wave that drags foes along
-  abyssal(g, k) {
-    const d = D(g, k, 20, 1.1);
-    missile({ wx: player.x + player.dir * 20, y: player.y - 4, vx: player.dir * 6, vy: 0, r: 22, dmg: d, txt: '#c080ff', pierce: true, life: 900,
-      onTick(m) { for (const e of around(m.wx, m.y, 70)) if (!e.isBoss && !m.hit.has(e)) e.wx += Math.sign(m.wx - e.wx) * 1.5; },
-      draw() { const sx = worldToScreen(this.wx), s = Math.sign(this.vx) || 1; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .8; ctx.strokeStyle = '#9a3aff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(sx - s * 14, this.y, 30, -1.1, 1.1); ctx.stroke(); ctx.strokeStyle = '#e0b0ff'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); } });
+  abyssal(g,k){
+    const d=D(g,k,20,1.1);
+    missile({wx:player.x,y:player.y-4,vx:player.dir*ABYSSAL_TIMING.speed/60,vy:0,r:22,dmg:d,txt:'#c080ff',pierce:true,life:ABYSSAL_TIMING.duration,
+      gravityWave:{active:()=>!player.dead&&player.hp>0&&player.connected!==false,eligible:isCurrent,move:moveRiftTarget,pullFactor:e=>e.isBoss?0:1,
+        wall:(ax,ay,bx,by)=>wallContact(platforms(),ax,ay,bx,by),clearPath:(m,e)=>wallContact(platforms(),m.wx,m.y,e.wx,e.y)>1},
+      draw(){const sx=worldToScreen(this.wx),s=Math.sign(this.vx)||1;ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.8;ctx.strokeStyle='#9a3aff';ctx.lineWidth=6;ctx.beginPath();ctx.arc(sx-s*14,this.y,30,-1.1,1.1);ctx.stroke();ctx.strokeStyle='#e0b0ff';ctx.lineWidth=2;ctx.stroke();glow(sx,this.y,'#a050ff',12,.5);ctx.restore();}
+    });
   },
   // 🌌 bats open small rifts on 4 foes
   voidbat(g, k) {
