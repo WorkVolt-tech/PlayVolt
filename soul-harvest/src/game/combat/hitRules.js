@@ -34,7 +34,7 @@ export function takeDamage(f,d,fromX,{
       f.vx = s * 5.5 * (1 - po); f.vy = Math.min(f.vy, -3.5 * (1 - po)); if (po < .5) f.onGround = false;   // poise: knocked back less
       const armored = (f.atk && f.atk.def.id === 'tech') || (unstoppable() && f.atk && !f.atk.def.shot) || (hasArmor() && f.atk && !f.atk.def.shot && f.atk.t < f.atk.def.a1 && d < f.maxHp * .35);   // greatsword: the swing keeps going
       const tank = armored || (po >= .3 && d < f.maxHp * .2);        // with enough poise a light hit doesn't break your swing
-      if (!tank) { f.atk = null; f.atkBox = null; f.plunging = false; } else text(f.x, f.y - 52, 'POISE', '#c8d8e8');
+      if (!tank) { f.atk = null; f.atkBox = null; f.plunging = false; f.ghoulRakeEpoch=(f.ghoulRakeEpoch||0)+1; } else text(f.x, f.y - 52, 'POISE', '#c8d8e8');
       f.squash = .5 * (1 - po);
       impact(60,6);
     }

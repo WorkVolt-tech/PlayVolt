@@ -1,3 +1,4 @@
+import {createGhoulRake,stepGhoulRake,moveRakeLunge} from './ghoulRakeRules.js';
 import {SPARK_RING_TIMING,createSparkRing,sparkPosition,stepSparkRing} from './sparkRingRules.js';
 import {createGyroCast,stepGyroCast} from './gyroRules.js';
 import {wallContact} from '../loot/soulCombatChecks.js';
@@ -5,7 +6,7 @@ import {ROT_BOMB_STORY,rotBombContact,createRotBombCloud,stepRotBombCloud} from 
 import {VOID_SWARM_TIMING,createVoidSwarmRift,stepVoidSwarmRift} from './voidSwarmRules.js';
 // Original creature and Echo active rules. Draw callbacks are never called by the authoritative simulation.
 export const CREATURE_ACTIVE_IDS=Object.freeze(["bramble","wisp","briar","ghoul","rot","plague","hex","miasma","brass","tesla","spark","tinker","gyro","rimespear","frostwing","rimeshroud","glacier","avalanche","aegis","seraph","statue","voidphase","abyssal","voidbat","caller","husk","echo_retainer","echo_memory","echo_scribe"]);
-export const CREATURE_REFINEMENT_PENDING=Object.freeze(["ghoul","glacier","avalanche","abyssal"]);
+export const CREATURE_REFINEMENT_PENDING=Object.freeze(["glacier","avalanche","abyssal"]);
 export const STORY_CREATURE_READY=Object.freeze(CREATURE_ACTIVE_IDS.filter(id=>!CREATURE_REFINEMENT_PENDING.includes(id)));
 export function createCreatureSoulRules({player,game,ground,ctx,shake,addFx,burst,drawBat,missile,nearest,zap,addPart,floatTxt,worldToScreen,glow,updateHP,now=Date.now,random=Math.random,isCurrent=e=>!e.dead,setPoison=(e,s)=>{e.poison=s;},ghost=g=>player.ghosts.push(g),moveRiftTarget=()=>{},platforms=()=>[],worldWidth=()=>Infinity}){
 const D = (g, k, base, m = 1) => Math.round((base + g.spellPow * m) * k);
@@ -78,15 +79,18 @@ const CREATURE_FX = ({
       for (const o of around(t.wx, t.y, 55)) { if (o !== t) zap(o, Math.round(d * .5), '#9aff7a'); if (!o.isBoss) o.stun = Math.max(o.stun || 0, 600); } })));
   },
   // 🧟 lunge forward raking three times; each rake heals
-  ghoul(g, k) {
-    const d = D(g, k, 12, .7); player.iframes = Math.max(player.iframes, 350);
-    for (let i = 0; i < 3; i++) game.later(i * 110, () => {
-      player.vx = player.dir * 7; let got = 0;
-      for (const e of ahead(70)) { zap(e, d, '#d8e8b0'); got += d; }
-      if (got) { player.hp = Math.min(player.maxHp, player.hp + Math.round(got * .2)); updateHP(); }
-      addFx({ t: 0, x: player.x, y: player.y, dir: player.dir, update(dt) { this.t += dt; return this.t < 160; },
-        draw() { const sx = worldToScreen(this.x); ctx.save(); ctx.globalAlpha = 1 - this.t / 160; ctx.strokeStyle = '#d8e8b0'; ctx.lineWidth = 2; for (let j = -1; j <= 1; j++) { ctx.beginPath(); ctx.moveTo(sx + this.dir * 10, this.y - 20 + j * 7); ctx.lineTo(sx + this.dir * 50, this.y + 6 + j * 7); ctx.stroke(); } ctx.restore(); } });
-    });
+  ghoul(g,k){
+    const state=createGhoulRake(player,D(g,k,12,.7),foes(),{
+      eligible:isCurrent,move:dx=>moveRakeLunge(player,dx,platforms(),worldWidth())
+    });if(!state)return false;
+    addFx({state,update(dt){return stepGhoulRake(state,dt,player,foes(),{
+      eligible:isCurrent,hit:(e,d)=>zap(e,d,'#d8e8b0'),
+      heal:d=>{if(d>0){player.hp=Math.min(player.maxHp,player.hp+d);updateHP();}},
+      clearPath:(p,e)=>wallContact(platforms(),p.x,p.y,e.wx,e.y)>1,
+      onStrike:(p,dir)=>addFx({t:0,x:p.x,y:p.y,dir,update(dt){this.t+=dt;return this.t<160;},
+        draw(){const sx=worldToScreen(this.x);ctx.save();ctx.globalAlpha=1-this.t/160;ctx.strokeStyle='#d8e8b0';ctx.lineWidth=2;for(let j=-1;j<=1;j++){ctx.beginPath();ctx.moveTo(sx+this.dir*10,this.y-20+j*7);ctx.lineTo(sx+this.dir*50,this.y+6+j*7);ctx.stroke();}ctx.restore();}
+      })
+    });},draw(){}});
   },
   // 🦠 a rotting glob bursts into a big poison cloud
   rot(g, k) {
