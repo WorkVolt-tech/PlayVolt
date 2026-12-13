@@ -106,6 +106,7 @@ Earlier conversations report gaps; inspect current source before marking missing
 
 ## Story progression — owner priority override (Batch 89)
 - [x] Correct ten-chapter journal, Chapter 8 continuation into Echoing Frontier and final campaign presentation after Chapter 10 (code committed; pure logic checks passed; browser/co-op playthrough unverified).
+- [x] Expanded world map connected to live catalogue, ten chapter markers, Echoing Frontier/Tower, optional areas, objective navigation and directional/daily gate display (code committed; logic/static checks passed; actual-catalogue Node tests committed but not executed, preview/browser verification pending).
 - [ ] Audit chapter gates, route guidance, quest and boss progression, including existing-save recovery and shared-combat receipts.
 - [ ] Expand Echoing Frontier content and unique environments; audit Tower rewards/leaderboard separately. Preserve existing maps, boss flags, saved progress and NG+ entitlement.
 - Current next task: verify chapter gates and quest guidance against existing maps; resolve specific progression defects, then expand story content. Prior multiplayer and legendary blockers remain open.
