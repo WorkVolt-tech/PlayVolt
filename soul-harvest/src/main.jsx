@@ -127,7 +127,7 @@ function App({online=false,initialLook=null,onMenu,flushRewards}) {
 
 function AccountGate(){
  const [duelOpen,setDuelOpen]=useState(false);
- const [friendsOpen,setFriendsOpen]=useState(false),[friendCount,setFriendCount]=useState(0),[partyInviteCount,setPartyInviteCount]=useState(0);
+ const [friendsOpen,setFriendsOpen]=useState(false),[friendCount,setFriendCount]=useState(0),[partyInviteCount,setPartyInviteCount]=useState(0),[friendsFromParty,setFriendsFromParty]=useState(false);
  const [partyOpen,setPartyOpen]=useState(false),[partyTab,setPartyTab]=useState('browse'),[coop,setCoop]=useState(false);
  const [initialLook,setInitialLook]=useState(null),[nextMode,setNextMode]=useState('guest');
  const begin=target=>{const existing=characterLook();setNextMode(target);if(existing&&['male','female'].includes(existing.body)){lockAppearance(existing);setInitialLook(existing);setMode('menu');}else setMode('create');};
@@ -154,10 +154,10 @@ function AccountGate(){
  <button className="sh-auth-primary" disabled={busy} onClick={solo}>{loadSave()?'Continue solo story':'Begin solo story'}</button>
  {cloud?<><button className="sh-auth-guest" disabled={busy} onClick={()=>showParty('browse')}>Play online · Browse rooms</button><div className="sh-menu-pair"><button className="sh-auth-guest" onClick={()=>showParty('create')}>Create room</button><button className="sh-auth-guest" onClick={()=>showParty('join')}>Join by code</button></div><p className="sh-auth-note">Online preview · Reopen your party to resume after disconnecting.</p></>:<p className="sh-auth-note">Sign in to access online rooms and cloud saves.</p>}
  {cloud&&<button className="sh-auth-guest" onClick={()=>setDuelOpen(true)}>PvP · Duel lobby (preview)</button>}
- {cloud&&<button className="sh-auth-guest" onClick={()=>setFriendsOpen(true)}>Friends{friendCount>0?' ('+friendCount+' new)':''}{partyInviteCount>0?' · '+partyInviteCount+' party invite'+(partyInviteCount===1?'':'s'):''}</button>}
+ {cloud&&<button className="sh-auth-guest" onClick={()=>{setFriendsFromParty(false);setFriendsOpen(true);}}>Friends{friendCount>0?' ('+friendCount+' new)':''}{partyInviteCount>0?' · '+partyInviteCount+' party invite'+(partyInviteCount===1?'':'s'):''}</button>}
  <InstallGame/><button className="sh-auth-switch" disabled={busy} onClick={signOut}>{cloud?'Sign out':'Return to login'}</button>
  {message&&<p className="sh-auth-error" role="alert">{message}</p>}
- </section>{duelOpen&&cloud&&<DuelLobby onClose={()=>setDuelOpen(false)}/>}{friendsOpen&&cloud&&<FriendsPanel onClose={()=>setFriendsOpen(false)} onCount={setFriendCount} onPartyJoined={()=>{setFriendsOpen(false);setPartyInviteCount(0);showParty('browse');}}/>}{partyOpen&&cloud&&<PartyLobby user={session?.user} initialTab={partyTab} onInvite={()=>{setPartyOpen(false);setFriendsOpen(true);}} onClose={()=>setPartyOpen(false)} onPlay={()=>{setCoop(true);setPartyOpen(false);setMode('game');}}/>}</main>;
+ </section>{duelOpen&&cloud&&<DuelLobby onClose={()=>setDuelOpen(false)}/>}{friendsOpen&&cloud&&<FriendsPanel fromParty={friendsFromParty} initialTab={friendsFromParty?'friend':partyInviteCount>0?'invites':'friend'} onClose={()=>{setFriendsOpen(false);if(friendsFromParty)showParty('browse');setFriendsFromParty(false);}} onCount={setFriendCount} onInviteCount={setPartyInviteCount} onPartyJoined={()=>{setFriendsOpen(false);setFriendsFromParty(false);setPartyInviteCount(0);showParty('browse');}}/>}{partyOpen&&cloud&&<PartyLobby user={session?.user} initialTab={partyTab} onInvite={()=>{setFriendsFromParty(true);setPartyOpen(false);setFriendsOpen(true);}} onClose={()=>setPartyOpen(false)} onPlay={()=>{setCoop(true);setPartyOpen(false);setMode('game');}}/>}</main>;
 
  return <main className="sh-auth">
   <div className="sh-auth-scene" aria-hidden="true"><div className="sh-auth-moon"/><div className="sh-auth-keep"><i/><i/><i/><i/><i/></div><div className="sh-auth-mist"/></div>
