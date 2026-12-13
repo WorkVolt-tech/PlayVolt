@@ -10,7 +10,7 @@ import {targetMetrics,faceTarget} from '../game/combat/enemyAIRules.js';
 import {walkEnemy,patrolEnemy,driftEnemy,separateGroundEnemies} from '../game/combat/enemyMovementRules.js';
 import {beginEnemyAttack,enemyAttackProgress,advanceEnemyAttack,traceEnemyBlade,resolvePartyEnemyContacts} from '../game/combat/enemyAttackRules.js';
 import {reactEnemy,stepEnemyState,enemyWaveContact} from '../game/combat/enemyStateRules.js';
-export const SUPPORTED_STORY_BOSSES=Object.freeze(['warden','roadwarden','hollowstag','gravekeeper','toadking','artificer','rimetroll','mirrorknight','thornwing','colossus']);
+export const SUPPORTED_STORY_BOSSES=Object.freeze(['warden','roadwarden','hollowstag','gravekeeper','toadking','artificer','rimetroll','mirrorknight','thornwing','colossus','bogmother','clockwork','frostwraith']);
 export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,resolveDamage,onDefeat=()=>{},onCut=()=>{},checkpoint=null}){
  const m=Object.hasOwn(MAPS,map)?MAPS[map]:null;
  if(!m||(m.boss&&(!SUPPORTED_STORY_BOSSES.includes(m.boss.t)||m.boss.secret))||m.legendary||m.mode||m.dailyBoss||m.curse||['bogs','sinkers','pendulums','ice','icicles','winds','updrafts'].some(k=>m[k]?.length))throw Error('unsupported enemy lifecycle map '+map);

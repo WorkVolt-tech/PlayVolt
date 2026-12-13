@@ -1,3 +1,4 @@
+import {createStoryFinalRegionBosses} from './storyFinalRegionBosses.js';
 import {createStoryLateBosses} from './storyLateBosses.js';
 import {createStoryMidBosses} from './storyMidBosses.js';
 import {verticalViewAnchor} from '../game/core/viewRules.js';
@@ -45,14 +46,16 @@ export function createStoryEffects({map,terrain,state=newStoryEffectState(),targ
  Object.assign(byId,mid.byId);
  const late=createStoryLateBosses({target,terrain,shots:state.shots,sourceKey,schedule,spawnMinion,minionCount,shockwave,groundHazard:hazards.groundHazard,hazard:hazards.hazard,random});
  Object.assign(byId,late.byId);
- const types={...base.types,...early.types,...mid.types,...late.types};
+ const finalRegion=createStoryFinalRegionBosses({target,terrain,shots:state.shots,sourceKey,schedule,spawnMinion,minionCount,shockwave,groundHazard:hazards.groundHazard,hazard:hazards.hazard,cameraY:e=>verticalViewAnchor(target(e)?.y??e.y,terrain.height??390),random});
+ Object.assign(byId,finalRegion.byId);
+ const types={...base.types,...early.types,...mid.types,...late.types,...finalRegion.types};
  // Register map-owned boss challenge definitions before restoring an active attack.
  if(bossPattern){
   if(!Object.hasOwn(types,bossPattern.typeId))throw Error('unsupported boss type');
   elite.sequence(types[bossPattern.typeId],bossPattern.pattern,false);
   Object.assign(byId,elite.byId);
  }
- const deps={...base,types,byId,signatures:regional.signatures,climb:climbEnemy,minionCount,random,elite,early,mid,late};
+ const deps={...base,types,byId,signatures:regional.signatures,climb:climbEnemy,minionCount,random,elite,early,mid,late,finalRegion};
  function advanceTimers(dt){
   if(!Number.isFinite(dt)||dt<0)throw Error('invalid effect time');
   state.now+=dt;
@@ -63,14 +66,15 @@ export function createStoryEffects({map,terrain,state=newStoryEffectState(),targ
    const e=source(t.sourceKey);
    // Do not retarget a departed map. Target-dependent delayed effects
    // expire when no eligible target remains; fixed-location events still run.
-   if(['mirrorPhantom','thornFollowup'].includes(t.event.kind))late.execute(e,t.event);
+   if(t.event.kind==='clockworkSaw')finalRegion.execute(e,t.event);
+   else if(['mirrorPhantom','thornFollowup'].includes(t.event.kind))late.execute(e,t.event);
    else if(!(['darkStream','hail'].includes(t.event.kind)&&!target(e)))regional.execute(e,t.event);
    state.queue.splice(state.queue.indexOf(t),1);
   }
  }
  function stepShots(party,{onHit,onCut}){
   stepStoryEnemyShots(state.shots,map,party,terrain,{onHit,onCut,onLand:o=>{
-   if(o.landEffect){const e=source(o.sourceKey);if(o.landEffect==='bilePool')regional.land(e,o);else if(['toadking:spit','artificer:bomb','rimetroll:boulder'].includes(o.landEffect))mid.land(e,o);else early.land(e,o);}
+   if(o.landEffect){const e=source(o.sourceKey);if(o.landEffect==='bilePool')regional.land(e,o);else if(o.landEffect==='bogmother:lob')finalRegion.land(e,o);else if(['toadking:spit','artificer:bomb','rimetroll:boulder'].includes(o.landEffect))mid.land(e,o);else early.land(e,o);}
   }});
  }
  return {state,deps,advanceTimers,stepShots,stepHazards:hazards.tick,saveAttack:a=>snapshotBaseAttack(a,byId),restoreAttack:s=>restoreBaseAttack(s,byId)};
