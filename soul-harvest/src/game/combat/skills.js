@@ -392,7 +392,7 @@ SKILL_FX.legendary_soul_rot=(g,k)=>{
 
 // Reconciled legendary Storm: fixed, independently telegraphed lightning columns.
 SKILL_FX.legendary_soul_storm=(g,k)=>{
- const target=nearest(g,player.x,player.y,1).find(e=>!e.hidden);
+ const target=visible(g).filter(e=>!e.hidden).sort((a,b)=>Math.hypot(a.wx-player.x,a.y-player.y)-Math.hypot(b.wx-player.x,b.y-player.y))[0];
  if(!target)return false;
  // Keep the former first-target enhanced chain damage as the total column budget.
  const total=Math.max(8,Math.round((38+g.spellPow)*k*1.45));
