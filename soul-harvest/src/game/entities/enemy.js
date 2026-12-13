@@ -1,3 +1,4 @@
+import {walkEnemy,patrolEnemy,driftEnemy,climbEnemy,moveEnemy} from '../combat/enemyMovementRules.js';
 import {createEnemyShot} from '../combat/enemyProjectileRules.js';
 import {beginEnemyAttack,enemyAttackProgress,advanceEnemyAttack,traceEnemyBlade,enemyStrikeContacts,enemySwingAngle} from '../combat/enemyAttackRules.js';
 import {targetMetrics,faceTarget} from '../combat/enemyAIRules.js';
@@ -132,28 +133,11 @@ export class Enemy {
   // ── helpers used by the AI scripts
   toPlayer() { return targetMetrics(this,player); }
   face() { faceTarget(this,player); }
-  walk(speed) { this.vx = this.dir * speed * (this.slowT > 0 ? .55 : 1); }   // cryogenic rounds slow
+  walk(speed) { walkEnemy(this,speed); }   // cryogenic rounds slow
   // stroll back and forth across the platform, turning at edges and walls
-  patrol() {
-    if (!this.patrolDir) this.patrolDir = Math.random() < .5 ? -1 : 1;
-    const ahead = this.wx + this.patrolDir * (this.w / 2 + 6);
-    // turn at ledges, map edges, and walls: if a step barely moved us for a few frames, something is in the way
-    const blocked = this.patrolLastX !== undefined && Math.abs(this.wx - this.patrolLastX) < .05;
-    this.patrolStuck = blocked ? (this.patrolStuck || 0) + 1 : 0;
-    if (!groundAt(ahead, this.y + this.h / 2) || ahead < this.w || ahead > WORLD_W - this.w || this.patrolStuck > 6) { this.patrolDir *= -1; this.patrolStuck = 0; }
-    this.patrolLastX = this.wx;
-    this.dir = this.patrolDir; this.vx = this.patrolDir * this.type.speed * .55;
-  }
+  patrol() { patrolEnemy(this,{groundAt,width:WORLD_W}); }
   // flyers drift around where they spawned, bobbing, turning at walls or after a stretch
-  idleDrift() {
-    if (this.homeX === undefined) { this.homeX = this.wx; this.homeY = this.y; this.patrolDir = Math.random() < .5 ? -1 : 1; }
-    const blocked = this.patrolLastX !== undefined && Math.abs(this.wx - this.patrolLastX) < .05;
-    this.patrolStuck = blocked ? (this.patrolStuck || 0) + 1 : 0;
-    if (Math.abs(this.wx - this.homeX) > 140 && Math.sign(this.wx - this.homeX) === this.patrolDir || this.patrolStuck > 6) { this.patrolDir *= -1; this.patrolStuck = 0; }
-    this.patrolLastX = this.wx;
-    this.dir = this.patrolDir; this.vx += this.patrolDir * this.type.speed * .06;
-    this.vy += (this.homeY + Math.sin(this.animT * .03) * 14 - this.y) * .01;
-  }
+  idleDrift() { driftEnemy(this); }
   begin(atk) { beginEnemyAttack(this,atk); }
   get prog() { return enemyAttackProgress(this); }
   strikeBox(reach, h, oy = 0, back = 6) { return { x: this.wx + this.dir * (reach - back) / 2, y: this.y + oy, w: reach + back, h }; }
@@ -202,32 +186,7 @@ export class Enemy {
       }
       else this.runAttack(dt);
     }
-    // physics
-    if (t.flying) {
-      this.vx *= .9; this.vy *= .9;
-    } else {
-      this.vy += .5; this.vy = Math.min(this.vy, 13);
-    }
-    // walkers stop at ledges and wait for you instead of stepping off (a hit can still knock them off)
-    if (this.knockT > 0) this.knockT -= dt;
-    if (!t.flying && this.onGround && this.vx && !(this.knockT > 0)) {
-      const ahead = this.wx + Math.sign(this.vx) * (this.w / 2 + 2) + this.vx;
-      if (!groundAt(ahead, this.y + this.h / 2)) this.vx = 0;
-    }
-    this.wx += this.vx; this.y += this.vy;
-    this.wx = Math.max(this.w / 2, Math.min(WORLD_W - this.w / 2, this.wx));
-    if (!t.flying) {
-      const res = resolveGroundCollision(this.wx, this.y, this.w, this.h, this.vy);
-      const was = this.onGround;
-      this.y = res.y; this.vy = res.vy; this.onGround = res.onGround;
-      pushOutSolids(this, 'wx');
-      if (this.y > MAP_H + 80) { this.dead = true; this.deathT = 0; this.fell = true; }   // walked off into a pit
-      if (this.onGround && !was && this.atk && this.atk.onLand) this.atk.onLand(this);
-      this.vx *= this.onGround ? .8 : .96;
-    } else {
-      this.y = Math.max(20, Math.min(GROUND - this.h / 2, this.y));   // flyers never sink below the lowest floor
-      pushOutSolids(this, 'wx');
-    }
+    moveEnemy(this,dt,{groundAt,resolveGroundCollision,pushOutSolids,width:WORLD_W,height:MAP_H,ground:GROUND});
     if (this.isBoss) { const pct = Math.ceil(this.hp / this.maxHp * 200) / 2; if (pct !== this.barPct) { this.barPct = pct; const f = document.getElementById('boss-hp-fill'); if (f) f.style.width = pct + '%'; } }
   }
   runAttack(dt) {
@@ -327,11 +286,7 @@ export function shoot(e, ang, speed, opts) {
   const {wx,y,vx,vy,r,dmg,col,life,grav,roll,elem}=shot;emitSharedAttack('shot',e,{x:wx,y,vx,vy,r,dmg,col,life,grav,roll,elem});
 }
 // ground enemies climb after the player: hop onto the platform above when close enough
-export function climb(e) {
-  const { dx, dy } = e.toPlayer();
-  if (e.onGround && e.jumpCD <= 0 && dy < -45 && Math.abs(dx) < 140 && player.onGround) { e.vy = -10.8; e.vx = Math.sign(dx) * 2.4; e.jumpCD = 1400; return true; }
-  return false;
-}
+export function climb(e) { return climbEnemy(e,player); }
 export function legs(ctx, e, col, len = 15, hip = 13) {   // two-segment walking legs for bipeds
   const moving = Math.abs(e.vx) > .25 && e.onGround, ph = e.animT * .22;
   const s1 = moving ? Math.sin(ph) * 6 : -4, s2 = moving ? -Math.sin(ph) * 6 : 4;

@@ -1,3 +1,4 @@
+import {separateGroundEnemies} from './combat/enemyMovementRules.js';
 import {stepEnemyShots} from './combat/enemyProjectileRules.js';
 import {sharedFollower} from './sharedCombat.js';
 import { enemyRectHit, enemyBladeHit } from './entities/enemyHurtboxes.js';
@@ -156,12 +157,8 @@ export const game = {
     updateSummons(dt,player,this.enemies);
     for (const e of this.enemies) if (e.dead || isActive(e)||sharedFollower(e)) e.update(dt);      // far-away enemies sleep
     updateHazards(dt); updateEffects(dt); updateClass(dt); updateForms(dt); updateCreatureGuard(dt);
-    // keep enemies from stacking into one blob
-    const live = this.enemies.filter(e => !e.dead && !e.type.flying && isActive(e)&&!sharedFollower(e));
-    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
-      const a = live[i], b = live[j], dx = b.wx - a.wx, min = (a.w + b.w) * .42;
-      if (Math.abs(dx) < min && Math.abs(a.y - b.y) < 20) { const push = (min - Math.abs(dx)) * .25 * (dx >= 0 ? 1 : -1); if (!a.isBoss) a.wx -= push; if (!b.isBoss) b.wx += push; }
-    }
+    // Preserve original local ownership and activity filtering.
+    separateGroundEnemies(this.enemies.filter(e=>!e.dead&&!e.type.flying&&isActive(e)&&!sharedFollower(e)));
     // Shared original enemy projectile travel and contact resolution.
     stepEnemyShots(enemyShots,{
       target:()=>player,contacts:()=>[{player,atkBox:player.atkBox,box:playerBox()}],
