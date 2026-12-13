@@ -74,3 +74,6 @@ export function challengeAI(e,dt,sequence,elite,original){
 
  original(e,dt);
 }
+
+// Original campaign boss challenge style, including explicit sentinel overrides.
+export function bossChallengePattern(boss,region){return boss.pattern||({keep:'fire',wood:'roots',crypt:'bones',swamp:'poison',clock:'steam',frost:'nova',sanctuary:'pillar',abyss:'tentacle'}[region]);}

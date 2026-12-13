@@ -2,7 +2,7 @@
 import {enemyTarget} from '../game/combat/enemyRules.js';
 import {enemyAI,signatureAI,targetMetrics} from '../game/combat/enemyAIRules.js';
 export function stepStoryEnemyAI(e,dt,party,deps){
- const target=enemyTarget(e,party);
+ const target=enemyTarget(e,party,e.isBoss?{range:Infinity,height:Infinity}:undefined);
  if(!target)return null;
  const kind=e.typeId||e.type?.hurtId;
  const key=Object.hasOwn(enemyAI,kind)?kind:e.type?.base;

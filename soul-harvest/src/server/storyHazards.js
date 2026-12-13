@@ -2,9 +2,9 @@
 import {createHazard,groundHazardOptions,advanceHazard,storyHazardContacts} from '../game/combat/hazardRules.js';
 export function createStoryHazards({map,terrain,hazards,target,sourceKey}){
  function groundHazard(e,x,style,h,opts={}){
-  const p=target(e);if(!p)return;
+  const p=target(e);if(!p&&opts.fromY==null)return;
   const key=sourceKey(e);if(typeof key!=='string'||!key)throw Error('missing hazard source');
-  hazards.push(createHazard({...groundHazardOptions(terrain.surfaceAt,p.y,x,style,h,opts),sourceKey:key}));
+  hazards.push(createHazard({...groundHazardOptions(terrain.surfaceAt,p?.y??opts.fromY,x,style,h,opts),sourceKey:key}));
  }
  function tick(dt,party,onHit){
   // Preserve original reverse iteration and per-seat contacts.

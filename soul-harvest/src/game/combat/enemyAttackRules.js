@@ -93,6 +93,7 @@ export function resolvePartyEnemyContacts(e,a,party,resolve){
   e.attackContacts[key]=true;
   // Adapter must enforce guard/dodge/clash/element and return trusted outcome.
   if(resolve(e,p,Math.round(a.dmg*e.dmgMul))===true)return true;
+  e.hitDone=true; // original repeated-strike and on-contact abilities observe this
  }
  return false;
 }

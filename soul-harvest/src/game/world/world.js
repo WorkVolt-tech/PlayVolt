@@ -1,3 +1,4 @@
+import {bossChallengePattern} from '../combat/eliteEnemyRules.js';
 import {regionalEnemy,storySpawnPosition} from './encounterCatalogue.js';
 import {sharedRespawnBlocked,sharedBossBlocked} from '../sharedCombat.js';
 import { encounterBalance, journeyBalance } from '../combat/difficulty.js';
@@ -306,7 +307,7 @@ function spawnBoss(b) {
   const first = !world.prog.flags[b.flag];
   const t = b.t === 'warden' ? BOSS_TYPE : BOSSES[b.t] || ET[b.t];
   const body = b.appearance ? distinctMiniBoss(t, b.appearance) : t;
-  const e = new Enemy(challengeType(body, b.pattern || ({keep:'fire',wood:'roots',crypt:'bones',swamp:'poison',clock:'steam',frost:'nova',sanctuary:'pillar',abyss:'tentacle'}[world.map.region])), b.x, b.y - (t.h || 40) * (b.size || 1) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b, size: b.size });
+  const e = new Enemy(challengeType(body, bossChallengePattern(b,world.map.region)), b.x, b.y - (t.h || 40) * (b.size || 1) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b, size: b.size });
   e.partyKey='boss_'+b.flag;
   e.uniqueDrop = first ? b.drop : null;
   game.enemies.push(e);
