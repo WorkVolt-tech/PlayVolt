@@ -1,4 +1,4 @@
-import {partyPose,setPartyPeers,drawPartyPeers} from './partyPeers.js';
+import {partyPose,setPartyPeers,drawPartyPeers,capturePartyActions} from './partyPeers.js';
 import { enemyHurtboxes } from './entities/enemyHurtboxes.js';
 import { clearSummons, soldiers } from './combat/summons.js';
 // Soul Harvest — The Crimson Keep. Entry point: wires the systems together and runs the fixed-step loop.
@@ -73,7 +73,7 @@ function step(ts) {
   // (30, 60, 120, 144 Hz…), so movement, physics and combat timing are identical on every device.
   acc += Math.max(0, Math.min(ts - last, 100)); last = ts;
   let steps = 0;
-  while (acc >= STEP && steps < 6) { simulate(STEP); acc -= STEP; steps++; }
+  while (acc >= STEP && steps < 6) { simulate(STEP); capturePartyActions(); acc -= STEP; steps++; }
   if (steps === 6) acc = 0;                       // fell far behind (tab was hidden): don't fast-forward
   game.draw();
   drawPartyPeers();
