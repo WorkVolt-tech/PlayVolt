@@ -1,3 +1,4 @@
+import {beginEnemyAttack,enemyAttackProgress,advanceEnemyAttack,traceEnemyBlade,enemyStrikeContacts,enemySwingAngle} from '../combat/enemyAttackRules.js';
 import {targetMetrics,faceTarget} from '../combat/enemyAIRules.js';
 import {interceptSharedHit,updateSharedReplica,emitSharedAttack} from '../sharedCombat.js';
 import { enemyStats, enemyIncomingDamage } from '../combat/enemyRules.js';
@@ -49,7 +50,7 @@ export const ELITE_MUTATIONS=[
  {id:'phantom',label:'Phantom',color:'#b69cff'}
 ];
 export function eliteMutationAt(x,y,lv){return ELITE_MUTATIONS[Math.abs(Math.floor(x*13+y*7+lv*17))%ELITE_MUTATIONS.length];}
-export function comboLimit(phase,elite=false){return elite?2:phase===3?4:phase===2?3:2;}
+export {comboLimit} from '../combat/enemyAttackRules.js';
 export class Enemy {
   constructor(type, wx, y, opts = {}) {
     this.type = type; this.wx = wx; this.y = y;
@@ -152,28 +153,8 @@ export class Enemy {
     this.dir = this.patrolDir; this.vx += this.patrolDir * this.type.speed * .06;
     this.vy += (this.homeY + Math.sin(this.animT * .03) * 14 - this.y) * .01;
   }
-  begin(atk) {
-    const slow = this.phase3?.82:this.phase2?.9:1;
-    if(!this.chaining){
-      this.comboCount=1;this.comboGoal=1;
-      if((this.isBoss||this.mutationId==='berserker')&&!atk.noCombo&&this.comboRest<=0&&atk.box&&!atk.untilLand){
-        this.comboGoal=comboLimit(this.combatPhase,!this.isBoss);
-      }
-    }
-    const tempo=this.mutationId==='berserker'?.88:1;
-    this.atk = { ...atk, windup: Math.max(320,atk.windup * slow * tempo), recover:Math.max(180,atk.recover), original:atk };
-    if(this.mutationId==='phantom'&&!this.chaining&&this.onGround&&this.toPlayer().dist>100&&this.toPlayer().dist<240){
-      // A short, visible advance rather than an invulnerable teleport.
-      this.vx=this.dir*5;
-    }
-    this.state = 'windup'; this.stateT = 0; this.hitDone = false; this.sharedAttackSent=false; this.bladePrev = null; this.face();
-    if (atk.onWindup) atk.onWindup(this);
-  }
-  get prog() {                                   // 0→1 progress through the current state
-    const a = this.atk; if (!a) return 0;
-    const dur = this.state === 'windup' ? a.windup : this.state === 'active' ? a.active : a.recover;
-    return Math.min(1, this.stateT / dur);
-  }
+  begin(atk) { beginEnemyAttack(this,atk); }
+  get prog() { return enemyAttackProgress(this); }
   strikeBox(reach, h, oy = 0, back = 6) { return { x: this.wx + this.dir * (reach - back) / 2, y: this.y + oy, w: reach + back, h }; }
   update(dt) {
     this.blade = null;
@@ -249,60 +230,22 @@ export class Enemy {
     if (this.isBoss) { const pct = Math.ceil(this.hp / this.maxHp * 200) / 2; if (pct !== this.barPct) { this.barPct = pct; const f = document.getElementById('boss-hp-fill'); if (f) f.style.width = pct + '%'; } }
   }
   runAttack(dt) {
-    const a = this.atk; this.stateT += dt;
-    if (this.state === 'windup') {
-      if (a.track) this.face();
-      if (a.windupMove) a.windupMove(this, this.prog); else if (this.onGround || this.type.flying) this.vx *= .7;
-      if (this.stateT >= a.windup) { this.state = 'active'; this.stateT = 0; if (a.onStart) a.onStart(this); }
-      this.traceBlade();
-    } else if (this.state === 'active') {
-      if (a.move) a.move(this, this.prog, dt);
-      this.traceBlade();
-      if(a.box&&!this.sharedAttackSent){
-        const b=a.box(this);if(b){this.sharedAttackSent=true;emitSharedAttack('melee',this,{x:b.x,y:b.y-b.h/2,w:b.w,h:b.h,dmg:Math.round(a.dmg*this.dmgMul),warn:0,active:Math.max(180,a.active),style:'nova'});}
+    advanceEnemyAttack(this,dt,{onActive:(e,a)=>{
+      if(a.box&&!e.sharedAttackSent){
+        const b=a.box(e);if(b){e.sharedAttackSent=true;emitSharedAttack('melee',e,{x:b.x,y:b.y-b.h/2,w:b.w,h:b.h,dmg:Math.round(a.dmg*e.dmgMul),warn:0,active:Math.max(180,a.active),style:'nova'});}
       }
-      if (a.box && !this.hitDone) {
-        // sword swings hit only where the traced blade passes; other attacks (charges, slams, bites) use their body box
-        let hit;
-        if (a.swing && this.type.blade) {
-          const pb = playerBox(); hit = this.blade && ptsHitRect(this.blade, pb.x, pb.y, pb.w, pb.h, 2);
-          // point blank: hugging a big swinger, the weapon's arc can pass around you — the haft and hands still connect
-          if (!hit && this.stateT > a.active * .25) hit = boxHitsPlayer({ x: this.wx + this.dir * (this.w / 2 + 8), y: this.y, w: 20 + this.w * .3, h: this.h * .8 });
-        }
-        else { const b = a.box(this); hit = b && boxHitsPlayer(b); }
-        if (hit) {
-          if (a.swing && swingsMeet(this)) { startClash(this); return; }
-          this.hitDone = true; const h0 = player.hp; player.takeDmg(Math.round(a.dmg * this.dmgMul), this.wx); if (player.hp < h0 && this.type.elem) player.afflict(this.type.elem); if(player.hp<h0&&this.mutationId==='vampiric')this.hp=Math.min(this.maxHp,this.hp+Math.max(1,Math.round((h0-player.hp)*.6)));
-        }
+      if(!e.hitDone&&enemyStrikeContacts(e,a,playerBox())){
+        if(a.swing&&swingsMeet(e)){startClash(e);return true;}
+        e.hitDone=true;const h0=player.hp;
+        player.takeDmg(Math.round(a.dmg*e.dmgMul),e.wx);
+        if(player.hp<h0&&e.type.elem)player.afflict(e.type.elem);
+        if(player.hp<h0&&e.mutationId==='vampiric')e.hp=Math.min(e.maxHp,e.hp+Math.max(1,Math.round((h0-player.hp)*.6)));
       }
-      if (this.stateT >= a.active && !a.untilLand) { this.state = 'recover'; this.stateT = 0; if (a.onEnd) a.onEnd(this); }
-    } else {
-      this.vx *= .8; if (this.type.flying) this.vy *= .85;
-      if (a.recoverMove) a.recoverMove(this, this.prog);
-      const {dist,dy}=this.toPlayer();
-      if(this.comboCount<this.comboGoal&&this.stateT>=Math.min(a.recover,350)&&dist<120&&Math.abs(dy)<90&&!this.hidden&&!a.noCombo&&!a.untilLand){
-        const pool=(this.type.comboPool?.(this)||Object.values(this.type.attacks||{})).filter(x=>x.box&&!x.untilLand&&!x.noCombo&&x!==a.original&&x.active<=500&&x.windup>=250&&x.recover>=250&&!x.onLand);
-        const next=pool[(this.comboCount-1)%Math.max(1,pool.length)]||a.original;
-        this.comboCount++;this.chaining=true;this.begin(next);this.chaining=false;return;
-      }
-      if (this.stateT >= a.recover) {
-        const chained=this.comboCount>1;
-        this.state='chase';this.atk=null;this.comboCount=0;this.comboGoal=1;
-        this.cool=chained?Math.max(1000,this.type.rest||700):(this.type.rest||700)*(this.phase3?.75:this.phase2?.85:1)*(.85+Math.random()*.3);
-        if(chained)this.comboRest=this.cool;
-      }
-    }
+      return false;
+    }});
   }
   // sample this step's blade sweep (sword-wielders only) — used for hits on the knight and for blade locks
-  traceBlade() {
-    const b = this.type.blade, a = this.atk;
-    if (!b || !a || !a.swing) { this.bladePrev = null; return; }
-    const k = this.size || 1;                                      // elites are drawn bigger: so is their blade
-    const pose = { x: this.wx + this.dir * b.px * k, y: this.y + b.py * k, a: swingAngle(this, b.rest, b.raise, b.follow), ext: 0 };
-    const late = this.state === 'windup' && a.windup - this.stateT < 130;
-    if (this.state === 'active' || late) this.blade = sweep(this.bladePrev, pose, { dir: this.dir, arm: b.arm * k, r0: (b.r0 || 2) * k, r1: b.len * k, hook: (b.hook || 0) * k });
-    this.bladePrev = pose;
-  }
+  traceBlade() { traceEnemyBlade(this,swingAngle); }
   draw() {
     const sx = worldToScreen(this.wx);
     if (sx < -90 || sx > VW + 90) return;
@@ -353,13 +296,9 @@ export class Enemy {
 
 // ── shared attack pieces ──────────────────────────
 // weapon angle for a sword-like swing: rest → raised behind (wind-up) → swung through (active) → settle
-export function swingAngle(e, rest = .9, raise = -2.3, follow = 1.35) {
-  if (S.clash && !S.clash.result && S.clash.e === e) return -.6 + Math.sin(e.animT * .9) * .05;
-  const a = e.atk; if (!a || !a.swing) return rest + Math.sin(e.animT * .06) * .05;
-  const p = e.prog;
-  if (e.state === 'windup') return lerp(rest, raise, ease(p));
-  if (e.state === 'active') return lerp(raise, follow, ease(p));
-  return lerp(follow, rest, p);
+export function swingAngle(e,rest=.9,raise=-2.3,follow=1.35){
+  if(S.clash&&!S.clash.result&&S.clash.e===e)return -.6+Math.sin(e.animT*.9)*.05;
+  return enemySwingAngle(e,rest,raise,follow);
 }
 export function slashFx(e, sx, r, col) {                // arc trail while a swing is active
   if (e.state !== 'active' || !e.atk.swing || (S.clash && S.clash.e === e)) return;
