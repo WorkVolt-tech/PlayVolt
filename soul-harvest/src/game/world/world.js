@@ -1,3 +1,4 @@
+import {createPhasePlatforms,createSinkingPads,advancePhasePlatforms,advanceSinkingPads} from './phasePlatformRules.js';
 import {createMovingPlatforms,advanceMovingPlatforms} from './movingPlatformRules.js';
 import {bossChallengePattern} from '../combat/eliteEnemyRules.js';
 import {regionalEnemy,storySpawnPosition} from './encounterCatalogue.js';
@@ -211,8 +212,8 @@ export function loadMap(id, at) {
     return { x, y0: y, y, land, vy: 0, state: 'hang', t: 0 };
   });
   world.movers = createMovingPlatforms(m.movers,platforms);
-  world.phases = (m.phase || []).map(([x, y, w, g]) => { const p = { wx: x, y, w, h: 14, kind: 'plat', phase: g + 1 }; platforms.push(p); return p; });
-  world.sinkers = (m.sinkers || []).map(([x, y, w]) => { const p = { wx: x, y, w, h: 12, kind: 'plat', pad: true }; platforms.push(p); return { p, y0: y, t: 0, gone: 0 }; });
+  world.phases=createPhasePlatforms(m.phase,platforms);
+  world.sinkers=createSinkingPads(m.sinkers,platforms);
   world.pendulums = (m.pendulums || []).map(([x, y, len, period, phase = 0]) => ({ x, y, len, period, phase, bx: x, by: y + len }));
   world.winds = m.winds || []; world.updrafts = m.updrafts || [];
   world.clock = 0;
@@ -416,7 +417,7 @@ export function collectWorldOrb(o) {
   if (o.gem) { world.prog.gems.push(o.gem); notif(`● ${gemName(o.gem)}`); save(); return true; }
   return false;
 }
-const PHASE_MS = 1700;
+
 export const ABILITIES = {
   walljump: { name: 'Wall Jump', how: 'hold toward a wall in mid-air to slide down it. Jump while still holding toward it to kick up and grab it again higher — chain kicks to climb. Jump without holding toward it to kick across to the other wall' },
   breaker: { name: 'Breaker Dash', how: 'dash into rune-cracked stone to shatter it' },
@@ -713,13 +714,7 @@ export function updateWorld(dt) {
   // holy updrafts: columns of light that carry you up
   for (const [x, y, w, h] of world.updrafts) if (player.x > x && player.x < x + w && player.y > y && player.y < y + h && !player.hang) { player.vy = Math.max(player.vy - 1.8, -6.5); player.onGround = false; }   // stronger than the short-hop gravity
   // lily pads: stand on one and it starts to sink; it comes back after a while
-  for (const s of world.sinkers) {
-    const p = s.p;
-    if (s.gone > 0) { if ((s.gone -= dt) <= 0) { p.y = s.y0; p.off = false; s.t = 0; } continue; }
-    const on = player.onGround && Math.abs(player.y + player.h / 2 - p.y) < 2.5 && player.x + player.w / 2 > p.wx && player.x - player.w / 2 < p.wx + p.w;
-    if (on || s.t > 0) s.t += dt;
-    if (s.t > 450) { p.y += 1.2; if (on) player.y += 1.2; if (p.y > s.y0 + 40) { p.off = true; s.gone = 2600; addPart(p.wx + p.w / 2, s.y0, '#7a9a3a', 8, 3); } }
-  }
+  advanceSinkingPads(world.sinkers,dt,[player],s=>addPart(s.p.wx+s.p.w/2,s.y0,'#7a9a3a',8,3));
   // pendulum blades: swing through the hall; touching the blade hurts
   for (const pd of world.pendulums) {
     const a = Math.sin((world.clock / pd.period + pd.phase) * Math.PI * 2) * 1.05;
@@ -727,8 +722,7 @@ export function updateWorld(dt) {
     if (!player.dead && Math.abs(player.x - pd.bx) < 26 && Math.abs(player.y - pd.by) < 30) player.takeDmg(18, pd.bx - Math.sign(Math.cos(a)) * 0);
   }
   // phase platforms: two sets take turns being solid (PHASE_MS each); they flicker for the last 450 ms
-  const cyc = world.clock % (PHASE_MS * 2), live = cyc < PHASE_MS ? 1 : 2, left = PHASE_MS - (cyc % PHASE_MS);
-  for (const p of world.phases) { p.off = p.phase !== live; p.warn = !p.off && left < 450; }
+  advancePhasePlatforms(world.phases,world.clock);
   advanceMovingPlatforms(world.movers,world.clock,[player],game.enemies);
   // boss bar: only while you are near a living boss
   const boss = game.enemies.find(e => e.bossDef && !e.dead && Math.abs(e.wx-player.x)<700 && Math.abs(e.y-player.y)<320), bar = document.getElementById('boss-bar');
