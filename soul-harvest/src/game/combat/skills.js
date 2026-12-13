@@ -1,3 +1,4 @@
+import {GRAVE_TIMING,graveTargets,createGraveCast,stepGraveCast} from './graveRules.js';
 // Skill effects: what each skill does when cast, how its visuals move, and when its damage lands.
 import { bloodMult } from './attrs.js';
 import { formMissiles } from './soulforms.js';
@@ -318,6 +319,32 @@ export const rankOf = id => rankForCount(soulInv[id]||0);
 export const POTION_MAX = 5;
 SOULS.forEach(s => soulInv[s.id] = 0);
 
-for (const s of SOULS) s.use = (g, px, py, dir, k) => s.recipe ? castFusion(s,g,k) : s.legendary ? SKILL_FX[s.baseSkill](g,k*1.45) : SKILL_FX[s.id](g, k);
+// Reconciled legendary Grave: retain story power scaling; use the refined three-pulse mechanic.
+SKILL_FX.legendary_soul_grave=(g,k)=>{
+ if(!graveTargets(player,g.enemies).length)return false;
+ const state=createGraveCast(Math.round((22+g.spellPow)*k*1.45));
+ addFx({
+  update(dt){
+   // Keep the effect alive briefly after its final pulse so its confirmed hit can be rendered.
+   if(this.finished){state.elapsed+=dt;return state.elapsed-this.finished<300;}
+   const active=stepGraveCast(state,dt,player,g.enemies,{
+    canCast:()=>!player.dead&&player.hp>0&&!(player.stunT>0)&&!(player.stonePose&&!player.stonePose.done),
+    hit:(e,d)=>zap(e,d,'#b5b2df'),
+    heal:n=>{if(n>0&&!player.dead){player.hp=Math.min(player.maxHp,player.hp+n);updateHP();floatTxt(player.x,player.y-48,'+'+n+' HP','#55ff99');}},
+    onContact:e=>burst(e.wx,e.y,['#b5b2df','#dd77dd','#ffd0e8'],6,3)
+   });
+   if(!active)this.finished=state.elapsed;
+   return true;
+  },
+  draw(){
+   ctx.save();
+   const sx=worldToScreen(player.x);
+   if(!this.finished){ctx.globalAlpha=.24;ctx.strokeStyle='#b5b2df';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(sx,player.y,GRAVE_TIMING.range,GRAVE_TIMING.height,0,0,Math.PI*2);ctx.stroke();}
+   for(const c of state.contacts){const age=state.elapsed-c.t;if(age>=300)continue;ctx.globalAlpha=(1-age/300)*.8;ctx.strokeStyle='#dd77dd';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(worldToScreen(c.x),c.y-4);ctx.quadraticCurveTo((worldToScreen(c.x)+sx)/2,player.y-30,sx,player.y-6);ctx.stroke();}
+   ctx.restore();
+  }
+ });
+};
+for (const s of SOULS) s.use = (g, px, py, dir, k) => s.recipe ? castFusion(s,g,k) : s.legendary ? (SKILL_FX[s.id] ? SKILL_FX[s.id](g,k) : SKILL_FX[s.baseSkill](g,k*1.45)) : SKILL_FX[s.id](g, k);
 
 function castFusion(s,g,k){const a=SKILL_FX[s.recipe[0]](g,k*.8);const b=SKILL_FX[s.recipe[1]](g,k*.8);return a!==false||b!==false;}
