@@ -50,3 +50,28 @@
 .sh-mp-message{flex:none;margin:0;padding:5px 0;font:13px/1.3 system-ui,sans-serif;color:#e9c79a;max-height:3.9em;overflow:auto}
 .sh-mp-panel .sh-mp-player small.sh-mp-ready{color:#a9d6a5;text-align:left}
 @media(max-height:460px){.sh-mp-social-card{padding:6px 8px;gap:4px}.sh-mp-message{font-size:12px}}
+
+/* Duel: render only the chosen tab, reserve room for the actual arena. */
+.sh-duel-panel.sh-mp-panel.sh-auth-card{width:min(100%,780px);height:min(100%,760px)}
+.sh-duel-clock{font:700 16px/1.2 system-ui,sans-serif;color:#e9c79a;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sh-duel-game{display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.sh-duel-hud{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+.sh-duel-fighter-hud{display:grid;align-content:start;gap:3px;font:12px/1.3 system-ui,sans-serif}
+.sh-duel-fighter-hud>div{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.sh-duel-fighter-hud progress,.sh-duel-resources progress{width:100%;height:10px;accent-color:#79b77c}
+.sh-duel-fighter-hud:nth-child(2) progress{accent-color:#d17c78}
+.sh-duel-fighter-hud small{color:#e9c79a;font-size:11px}
+.sh-duel-surface{display:flex;align-items:center;justify-content:center;min-height:80px;flex:1;background:#110d19;border-radius:5px;overflow:hidden}
+.sh-duel-surface canvas{width:100%!important;height:100%!important;max-height:100%;object-fit:contain;box-sizing:border-box}
+.sh-duel-action-area{display:grid;gap:6px;flex:none}
+.sh-duel-resources{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:12px/1.25 system-ui,sans-serif;color:#e9d9c7}
+.sh-duel-resources progress{flex:1;min-width:35px;accent-color:#82a7e1}
+.sh-duel-skills{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sh-duel-skills button{display:grid;align-content:center;gap:2px;min-height:44px;padding:5px;overflow-wrap:anywhere}
+.sh-duel-skills small{font:11px/1.2 system-ui,sans-serif;color:#c6b5c6}
+.sh-duel-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;touch-action:none}
+.sh-duel-controls button{min-height:46px;touch-action:none;user-select:none;-webkit-user-select:none;padding:5px}
+.sh-duel-controls button[aria-pressed=true]{background:#cba471;color:#201321}
+.sh-duel-panel details{font:13px/1.4 system-ui,sans-serif;border:1px solid #594457;border-radius:6px;padding:8px}
+.sh-duel-panel details p{margin-top:6px}
+@media(orientation:landscape) and (max-height:500px){.sh-duel-panel.sh-mp-panel.sh-auth-card{width:min(100%,950px);gap:4px;padding:6px 10px}.sh-duel-game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);grid-template-rows:auto minmax(80px,1fr);gap:5px}.sh-duel-hud{grid-column:1}.sh-duel-surface{grid-column:1;grid-row:2}.sh-duel-action-area,.sh-duel-game>.sh-mp-actions{grid-column:2;grid-row:1/3;align-content:start}.sh-duel-controls button{min-height:38px}.sh-duel-skills button{min-height:38px}.sh-duel-clock{font-size:13px}}
