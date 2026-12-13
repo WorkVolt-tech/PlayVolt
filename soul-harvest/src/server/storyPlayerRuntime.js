@@ -1,3 +1,4 @@
+import {createStoryWeaponArts} from './storyWeaponArts.js';
 import {glacierLocked,clearGlacierInputs} from '../game/combat/glacierChargeRules.js';
 import {createStoryBaseEffects} from './storyBaseEffects.js';
 import {BASE_ACTIVE_IDS} from '../game/combat/baseSoulRules.js';
@@ -70,7 +71,8 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
  const baseSkills=route?createStoryBaseEffects({fighter:f,kit,terrain,targets:liveTargets,forms,hitEnemy,setStatus,bloodMult:offensive.bloodMult,critChance:offensive.critChance,critMult:offensive.critMult,random,now:route.now,quake:(x,y,d,R)=>resolveFormQuake(liveTargets(),x,y,d,R,formHit,knock),echoRing:(x,y,d,R)=>resolveFormEcho(liveTargets(),x,y,d,R,formHit)}):null;
  const skillEffects=legendary?{supported:id=>baseSkills.supported(id),cast:(id,...args)=>baseSkills.supported(id)?baseSkills.cast(id,...args):legendary.cast(id,...args)}:null;
  const skillSlots=skillEffects?createStorySkillSlots({fighter:f,kit,progress,forms,classRules:cr,effects:skillEffects,spellPower:()=>spellPower,cooldowns:skillCD}):null;
- const cancelSkills=()=>{legendary?.cancel();baseSkills?.cancel();skillTimers.length=0;};
+ const classArts=route?createStoryWeaponArts({fighter:f,kit,moves,terrain,targets:liveTargets,ammoHit:(s,e,d)=>ranged?.ammoHit(s,e,d),classSoul:(e,d)=>weaponSouls?.classSoul(e,d),random}):null;
+ const cancelSkills=()=>{legendary?.cancel();baseSkills?.cancel();classArts?.cancel();skillTimers.length=0;};
  let attunement='fire';
  if(route&&(moves.ranged||moves.type==='spear')){
   ranged=createStoryRanged({fighter:f,kit,moves,targets:liveTargets,terrain,random,execution:{
@@ -132,8 +134,8 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
  }
  function tickEffects(dt=STORY_STEP){if(!f.connected||f.dead){weaponSouls?.cancel();ranged?.cancel();summons?.cancel();cancelSkills();masteryTimers.length=0;return;}gr.tickGearEffects(dt);cr.tickClass(dt);gr.tickRecovery(dt);forms.updateForms(dt);
   for(let i=skillTimers.length-1;i>=0;i--)if((skillTimers[i].t-=dt)<=0){const t=skillTimers.splice(i,1)[0];t.fn();}
-  legendary?.tick(dt);baseSkills?.tick(dt);
+  legendary?.tick(dt);baseSkills?.tick(dt);classArts?.tick(dt);
   for(let i=rings.length-1;i>=0;i--){const r=rings[i];if((r.t-=dt)<=0){rings.splice(i,1);resolveFormEcho(liveTargets(),r.x,r.y,r.d,r.r,formHit);}}
   for(let i=waves.length-1;i>=0;i--)if(!advanceMasteryWave(waves[i],dt,liveTargets(),(e,d)=>{if(e.dead)return;e.lastWeapon=moves.type;formHit(e,d);}))waves.splice(i,1);ranged?.tick(dt);summons?.tick(dt);weaponSouls?.advanceEffects(dt);for(let i=0;i<skillCD.length;i++)skillCD[i]=Math.max(0,skillCD[i]-dt);}
- return {fighter:f,moves,input,submit,resolveMelee:()=>melee?.resolve()??false,clearInput,setConnected,tick,tickEffects,resolveDamage,gearEffects:gr.effects,classEffects:cr.fx,masteryEffects:mr.fx,masteryQueue:()=>masteryActions?.snapshot()??null,weaponSoulPending:()=>weaponSouls?.pending()??null,offensiveAttributes:offensive,ammo:ranged?.ammo??null,projectiles:ranged?.shots??null,momentum:mr.momentum,rangedMasteryPending:()=>masteryTimers.length,skillCooldowns:skillCD,skillSupported:i=>skillSlots?.supported(i)??false,legendaryPending:()=>legendary?.pending()??[],baseSkillPending:()=>baseSkills?.pending()??null,skillEchoPending:()=>skillTimers.length,soldiers:summons?.army.soldiers??null,selectSummon:id=>summons?.select(id)??false,commandSummons:cmd=>summons?.command(cmd)??false,setSummonForm:id=>summons?.setForm(id)??false,setWandAttunement:id=>{if(moves.type!=='wand'||!f.connected||f.dead||typeof id!=='string'||!Object.hasOwn(WAND_ELEMENTS,id))return false;attunement=id;return true;}};
+ return {fighter:f,moves,input,submit,resolveMelee:()=>melee?.resolve()??false,clearInput,setConnected,tick,tickEffects,resolveDamage,gearEffects:gr.effects,classEffects:cr.fx,masteryEffects:mr.fx,masteryQueue:()=>masteryActions?.snapshot()??null,weaponSoulPending:()=>weaponSouls?.pending()??null,offensiveAttributes:offensive,ammo:ranged?.ammo??null,projectiles:ranged?.shots??null,momentum:mr.momentum,rangedMasteryPending:()=>masteryTimers.length,skillCooldowns:skillCD,skillSupported:i=>skillSlots?.supported(i)??false,legendaryPending:()=>legendary?.pending()??[],baseSkillPending:()=>baseSkills?.pending()??null,classArtPending:()=>classArts?.pending()??null,skillEchoPending:()=>skillTimers.length,soldiers:summons?.army.soldiers??null,selectSummon:id=>summons?.select(id)??false,commandSummons:cmd=>summons?.command(cmd)??false,setSummonForm:id=>summons?.setForm(id)??false,setWandAttunement:id=>{if(moves.type!=='wand'||!f.connected||f.dead||typeof id!=='string'||!Object.hasOwn(WAND_ELEMENTS,id))return false;attunement=id;return true;}};
 }
