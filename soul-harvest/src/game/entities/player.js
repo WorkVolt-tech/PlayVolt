@@ -1,3 +1,4 @@
+import {glacierLocked,clearGlacierInputs} from '../combat/glacierChargeRules.js';
 import {stepWeaponAttack,stepCombatBodyPose} from '../combat/weaponAttackFrame.js';
 import {knock,resolvePlungeLanding} from '../combat/meleeRules.js';
 export {knock} from '../combat/meleeRules.js';
@@ -104,7 +105,8 @@ export const player = {
     stepStatus(this,dt,{clearInput:clearTaps,particle:addPart,text:floatTxt,updateHP,visualRandom:Math.random});
     const petrified=!!this.stonePose&&!this.stonePose.done;
     if(petrified){this.vx=0;this.atk=null;this.atkBox=null;this.buffer=0;this.queued=0;this.jumpBuf=0;this.guarding=false;this.coyote=0;clearTaps();}
-    const ok = !(this.stunT > 0)&&!petrified;
+    const charging=glacierLocked(this);if(charging){clearGlacierInputs(this);clearTaps();}
+    const ok = !(this.stunT > 0)&&!petrified&&!charging;
     chargeUpdate(dt, !!held.attack, S.ATK.type==='staff' && (!!held.up || !!held.down || this.atk?.def.shot?.kind==='summon'), !ok||!!taps.dash||!!taps.jump);                                    // weapon mastery: hold Attack for techniques
     const left = ok && held.left, right = ok && held.right, down = ok && held.down, jumpHeld = ok && held.jump;
     if (taps.jump) this.jumpBuf = 130;

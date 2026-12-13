@@ -1,3 +1,4 @@
+import {createGlacierCharge,stepGlacierCharge,finishGlacierCharge} from './glacierChargeRules.js';
 import {createGhoulRake,stepGhoulRake,moveRakeLunge} from './ghoulRakeRules.js';
 import {SPARK_RING_TIMING,createSparkRing,sparkPosition,stepSparkRing} from './sparkRingRules.js';
 import {createGyroCast,stepGyroCast} from './gyroRules.js';
@@ -6,7 +7,7 @@ import {ROT_BOMB_STORY,rotBombContact,createRotBombCloud,stepRotBombCloud} from 
 import {VOID_SWARM_TIMING,createVoidSwarmRift,stepVoidSwarmRift} from './voidSwarmRules.js';
 // Original creature and Echo active rules. Draw callbacks are never called by the authoritative simulation.
 export const CREATURE_ACTIVE_IDS=Object.freeze(["bramble","wisp","briar","ghoul","rot","plague","hex","miasma","brass","tesla","spark","tinker","gyro","rimespear","frostwing","rimeshroud","glacier","avalanche","aegis","seraph","statue","voidphase","abyssal","voidbat","caller","husk","echo_retainer","echo_memory","echo_scribe"]);
-export const CREATURE_REFINEMENT_PENDING=Object.freeze(["glacier","avalanche","abyssal"]);
+export const CREATURE_REFINEMENT_PENDING=Object.freeze(["avalanche","abyssal"]);
 export const STORY_CREATURE_READY=Object.freeze(CREATURE_ACTIVE_IDS.filter(id=>!CREATURE_REFINEMENT_PENDING.includes(id)));
 export function createCreatureSoulRules({player,game,ground,ctx,shake,addFx,burst,drawBat,missile,nearest,zap,addPart,floatTxt,worldToScreen,glow,updateHP,now=Date.now,random=Math.random,isCurrent=e=>!e.dead,setPoison=(e,s)=>{e.poison=s;},ghost=g=>player.ghosts.push(g),moveRiftTarget=()=>{},platforms=()=>[],worldWidth=()=>Infinity}){
 const D = (g, k, base, m = 1) => Math.round((base + g.spellPow * m) * k);
@@ -230,10 +231,14 @@ const CREATURE_FX = ({
     floatTxt(player.x, player.y - 60, 'RIME SHROUD', '#dff4ff');
   },
   // 🏔️ charge behind an ice shield
-  glacier(g, k) {
-    const d = D(g, k, 20, 1), hit = new Set(), dir = player.dir; player.iframes = Math.max(player.iframes, 400);
-    aura(380, 16, () => { player.vx = dir * 10; for (const e of foes()) { const dx = (e.wx - player.x) * dir; if (!hit.has(e) && dx > -10 && dx < 40 && Math.abs(e.y - player.y) < 40) { hit.add(e); zap(e, d, '#bfeaff'); if (!e.isBoss) { e.frozen = Math.max(e.frozen || 0, 900); e.vx += dir * 6; } } } addPart(player.x - dir * 10, player.y + 14, '#dff4ff', 2, 2); },
-      () => { const sx = worldToScreen(player.x + dir * 18); ctx.save(); ctx.globalAlpha = .7; ctx.fillStyle = '#bfeaff'; ctx.beginPath(); ctx.ellipse(sx, player.y - 2, 6, 20, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); });
+  glacier(g,k){
+    const state=createGlacierCharge(player,D(g,k,20,1));if(!state)return false;
+    addFx({state,update(dt){return stepGlacierCharge(state,dt,player,foes(),{
+      eligible:isCurrent,platforms:platforms(),width:worldWidth(),hit:(e,d)=>zap(e,d,'#bfeaff'),
+      control:(e,dir,profile)=>{if(!e.isBoss){e.frozen=Math.max(e.frozen||0,profile.freeze);e.vx=(e.vx||0)+dir*profile.knockback;}},
+      clearPath:(p,e)=>wallContact(platforms(),p.x,p.y,e.wx,e.y)>1,
+      onMove:(p,s)=>addPart(p.x-s.dir*10,p.y+14,'#dff4ff',2,2)
+    });},draw(){const sx=worldToScreen(player.x+state.dir*18);ctx.save();ctx.globalAlpha=.7;ctx.fillStyle='#bfeaff';ctx.beginPath();ctx.ellipse(sx,player.y-2,6,20,0,0,Math.PI*2);ctx.fill();ctx.restore();}});
   },
   // ⛰️ leap and crash down with a frozen shockwave
   avalanche(g, k) {
@@ -338,6 +343,6 @@ const CREATURE_FX = ({
   },
 });
 
-function cancel(){guard.brass=null;guard.aegis=null;player.stonePose=null;}
+function cancel(){guard.brass=null;guard.aegis=null;player.stonePose=null;finishGlacierCharge(player);}
 return {handlers:CREATURE_FX,creatureGuard,updateCreatureGuard,cancel,guard};
 }

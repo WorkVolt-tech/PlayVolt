@@ -1,3 +1,4 @@
+import {glacierLocked,clearGlacierInputs} from '../game/combat/glacierChargeRules.js';
 // Trusted equipped-slot coordinator. Only supported shared soul skills are enabled.
 // No client-provided skill ID, rank, spell power, cost, cooldown or target.
 import {SOUL} from '../game/combat/souls.js';
@@ -11,7 +12,7 @@ export function createStorySkillSlots({fighter,kit,progress,forms,classRules,eff
  let aimUp=false;
  function supported(i){const id=progress.equip?.[i];return (LEGENDARY_ACTIVE_IDS.includes(id)||effects.supported?.(id)===true)&&Object.hasOwn(SOUL,id)&&rankForCount(progress.soulInv?.[id]||0)>0;}
  function cast(i,up=false){
-  if((i!==0&&i!==1)||!active()||fighter.stonePose&&!fighter.stonePose.done||!supported(i)||cooldowns[i]>0)return false;
+  if((i!==0&&i!==1)||!active()||glacierLocked(fighter)||fighter.stonePose&&!fighter.stonePose.done||!supported(i)||cooldowns[i]>0)return false;
   const sk=SOUL[progress.equip[i]],rank=rankForCount(progress.soulInv[sk.id]),plan=classRules.castPlan(sk);
   if(!plan.ok)return false;
   const k=skillCastPower(sk,rank,plan,kit.stats),power=spellPower();

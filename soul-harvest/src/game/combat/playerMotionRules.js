@@ -1,9 +1,17 @@
+import {glacierLocked,clearGlacierInputs} from './glacierChargeRules.js';
 // Original locomotion order, with caller-owned attack execution and visuals.
 import {stepRun,stepJump,stepGravity,integrateMovement,finishLanding,preparePlatformDrop,stepLedge,detectWallAndLedge} from './movementRules.js';
 import {stepDefense,stepDash} from './defenseRules.js';
 import {stepPlunge} from './attackRules.js';
 const noop=()=>{};
 export function stepPlayerMotion(f,dt,{kit,moves,abilities,defense,cdMult=1,haste=0,platforms,width,height,ground,ok,left,right,down,jumpHeld,dashHeld,dashTap,downTap,upTap,attackFrame=noop,onPit=noop,onPlungeLand=noop,particle=noop,flashFx=noop,ghost=noop,visualRandom=()=>.5}){
+    if(glacierLocked(f)){
+      clearGlacierInputs(f);
+      stepGravity(f,dt,false,false,abilities,particle,visualRandom);
+      const {wasGround,fallV}=integrateMovement(f,platforms,width,false);
+      finishLanding(f,platforms,width,height,ground,wasGround,fallV,onPit,onPlungeLand,particle);
+      return true;
+    }
     if(stepLedge(f,dt,left,right,upTap,downTap,dashTap,particle))return false;
 
     const {onPlatform,dropThrough}=preparePlatformDrop(f,platforms,downTap,particle);

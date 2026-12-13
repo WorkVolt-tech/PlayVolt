@@ -1,3 +1,4 @@
+import {glacierLocked,clearGlacierInputs} from './glacierChargeRules.js';
 // Original player damage, defensive hit order and elemental status state.
 // Environment supplies existing class, soul and equipment effects and presentation hooks.
 const noop=()=>{};
@@ -20,7 +21,7 @@ export function takeDamage(f,d,fromX,{
     }
     let blocked=false;
     if (fromX !== undefined && f.guarding) { const g = guardBlock(f, d, fromX); if (g === 0) { updateMP(); return; } if (g > 0) { d = g; blocked=true; fromX = undefined; } }   // Guard
-    if (f.wraith || f.iframes > 0) return;
+    if (f.wraith || f.iframes > 0 || glacierLocked(f)) return;
     if (soulPhase()) { f.iframes = 500; return; }                        // Wraith-infused marble
     if (creatureGuard(fromX)) { f.iframes = 500; return; }                // Brass Bulwark blocks; Radiant Aegis smites
     d = wardAbsorb(guardHit(damageTaken(d)), fromX);                           // armor DEF blocks a flat part, then VIT a percentage; Iron Bastion soaks the rest

@@ -1,3 +1,4 @@
+import {glacierLocked,clearGlacierInputs} from './combat/glacierChargeRules.js';
 import {skillCastPower,skillCastCooldown} from './combat/skillCastRules.js';
 import {resolveMeleeContacts} from './combat/meleeRules.js';
 import {separateGroundEnemies} from './combat/enemyMovementRules.js';
@@ -60,7 +61,7 @@ export const game = {
   later(ms, fn) { const f = cast.form; this.timers.push({ t: ms, fn: f ? () => { const p = cast.form; cast.form = f; fn(); cast.form = p; } : fn }); },   // scheduled parts of a cast keep its soul form
 
   useSkill(i) {
-    const sk = this.equip[i]; if (!sk || player.dead || (!sk.cls&&!rankOf(sk.id)) || (player.stonePose&&!player.stonePose.done)) return;
+    const sk = this.equip[i]; if (!sk || player.dead || glacierLocked(player) || (!sk.cls&&!rankOf(sk.id)) || (player.stonePose&&!player.stonePose.done)) return;
     if (this.skillCD[i] > 0) return;
     const plan = castPlan(sk);                 // mana (or HP with Lich Pact; free 4th cast with Inferno Heart)
     if (!plan.ok) { notif('Not enough mana — ' + sk.mp + ' MP'); return; }
