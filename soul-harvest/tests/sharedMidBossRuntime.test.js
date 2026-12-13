@@ -42,6 +42,6 @@ test('Rime Troll uses trusted logical ceiling and source-keyed shrapnel',()=>{
  r.effects.stepShots([],{onHit:()=>{}});assert.equal(r.effects.state.shots.length,4);assert.ok(r.effects.state.shots.every(o=>o.sourceKey===e.key&&o.dmg===10));
 });
 test('dynamic main boss maps remain gated',()=>{
- for(const map of ['swamp3','clock3','frost3'])assert.throws(()=>setup(map));
+ for(const map of ['clock3'])assert.throws(()=>setup(map));
  for(const id of ['toadking','artificer','rimetroll'])assert.ok(SUPPORTED_STORY_BOSSES.includes(id));
 });

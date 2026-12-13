@@ -1,3 +1,4 @@
+import {createIcicles,markIce,advanceIcicles,advanceBog} from './environmentSurfaceRules.js';
 import {createPendulums,applyWindAndUpdrafts,advancePendulums} from './environmentForceRules.js';
 import {createPhasePlatforms,createSinkingPads,advancePhasePlatforms,advanceSinkingPads} from './phasePlatformRules.js';
 import {createMovingPlatforms,advanceMovingPlatforms} from './movingPlatformRules.js';
@@ -208,10 +209,7 @@ export function loadMap(id, at) {
   for (const [x, y, w, h, need] of m.seals || []) if (!world.prog.flags[need]) platforms.push({ wx: x, y, w, h, kind: 'solid', seal: need });
   world.qitems = (m.qitems || []).map(([x, y, qid]) => ({ x, y, qid }));
   world.bogs = m.bogs || []; world.ice = m.ice || [];
-  world.icicles = (m.icicles || []).map(([x, y]) => {                // falls to the first solid surface below it
-    const land = Math.min(m.floor, ...platforms.filter(p => p.kind === 'solid' && p.y > y + 4 && x > p.wx && x < p.wx + p.w).map(p => p.y));
-    return { x, y0: y, y, land, vy: 0, state: 'hang', t: 0 };
-  });
+  world.icicles=createIcicles(m.icicles,platforms,m.floor);
   world.movers = createMovingPlatforms(m.movers,platforms);
   world.phases=createPhasePlatforms(m.phase,platforms);
   world.sinkers=createSinkingPads(m.sinkers,platforms);
@@ -770,28 +768,9 @@ export function updateWorld(dt) {
     if (!p.seal || Math.abs(player.x - (p.wx + p.w / 2)) > p.w / 2 + player.w / 2 + 3 || player.y + player.h / 2 < p.y || player.y - player.h / 2 > p.y + p.h) continue;
     notif('🔒 Sealed — ' + sealText(p.seal)); world.hintT = 5000; break;
   }
-  // ice floors: slick underfoot (Rime Boots grip)
-  for (const g of world.ice) if (player.onGround && Math.abs(player.y + player.h / 2 - g[1]) < 2 && player.x > g[0] && player.x < g[0] + g[2]) player.ice = 3;
-  // icicles: shiver when you pass under, then drop; they shatter on the floor and regrow
-  for (const c of world.icicles) {
-    c.t += dt;
-    if (c.state === 'hang') { if (c.t > 0 && Math.abs(player.x - c.x) < 46 && player.y > c.y && player.y - c.y < 700) { c.state = 'shake'; c.t = 0; } }
-    else if (c.state === 'shake') { if (c.t > 380) { c.state = 'fall'; c.vy = 0; } }
-    else if (c.state === 'fall') {
-      c.vy = Math.min(c.vy + .55, 13); c.y += c.vy;
-      if (!player.dead && Math.abs(player.x - c.x) < player.w / 2 + 5 && c.y + 18 > player.y - player.h / 2 && c.y < player.y + player.h / 2) { player.takeDmg(16, c.x); c.y = c.land; }
-      if (c.y + 20 >= c.land) { c.state = 'gone'; c.t = -6000; addPart(c.x, c.land - 4, '#cfefff', 10, 3.5); addPart(c.x, c.land - 4, '#ffffff', 5, 2); }
-    } else if (c.state === 'gone' && c.t >= 0) { c.state = 'hang'; c.y = c.y0; c.t = -400; }
-  }
-  // bog water: slows you (unless you wear Mire Treads) and its rot nibbles at you
-  for (const g of world.bogs) {
-    const feet = player.y + player.h / 2;
-    if (player.x > g[0] && player.x < g[0] + g[2] && feet > g[1] - 18 && feet < g[1] + 6) {
-      player.mire = 3;
-      world.rotT = (world.rotT || 0) + dt;
-      if (world.rotT > 900) { world.rotT = 0; if (player.iframes <= 0) { player.hp = Math.max(1, player.hp - 3); updateHP(); floatTxt(player.x, player.y - 38, '-3', '#9acc55'); } }
-    }
-  }
+  markIce(world.ice,[player]);
+  advanceIcicles(world.icicles,dt,[player],(p,dmg,x)=>p.takeDmg(dmg,x),c=>{addPart(c.x,c.land-4,'#cfefff',10,3.5);addPart(c.x,c.land-4,'#ffffff',5,2);});
+  world.rotT=advanceBog(world.bogs,dt,player,world.rotT,p=>{updateHP();floatTxt(p.x,p.y-38,'-3','#9acc55');});
   // waystones wake up as you pass them: checkpoint + full heal
   const ws = world.waystone;
   if (!practice && ws && Math.abs(player.x - ws.x) < 40 && Math.abs(player.y + player.h / 2 - ws.y) < 30 && world.prog.waystone !== ws.id) {
