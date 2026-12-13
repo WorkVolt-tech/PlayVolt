@@ -1,3 +1,4 @@
+import {createFinalRegionAttacks} from '../combat/finalRegionAttacks.js';
 import {createLateBossAttacks} from '../combat/lateBossAttacks.js';
 import {createMidBossAttacks} from '../combat/midBossAttacks.js';
 import {createEarlyBossAttacks} from '../combat/earlyBossAttacks.js';
@@ -507,28 +508,21 @@ const colossus = {
 //   Tendril line: swamp tendrils erupt in a line racing toward you (jump between them / outrun them).
 //   Phase 2: calls her swamp ghosts, lobs more globs.
 // ═════════════════════════════════════════════════
+const finalRegionBosses=createFinalRegionAttacks({
+ target:()=>player,random:()=>Math.random(),width:()=>WORLD_W,surfaceAt:(...args)=>surfaceAt(...args),cameraY:()=>cam.y,
+ addPart:(...args)=>addPart(...args),shake:n=>{shake.t=Math.max(shake.t,n);},
+ hazard:(e,o)=>hazard(o),groundHazard:(e,...args)=>groundHazard(...args),shockwave:(...args)=>shockwave(...args),
+ minionCount:()=>minions(),summon:(id,x,y)=>summon(ET[id],x,y),
+ schedule:(ms,e,event)=>game.timers.push({t:ms,fn:()=>finalRegionBosses.execute(e,event)}),
+ shoot:(e,angle,speed,o)=>{
+  const opts={...o};if(o.visual)opts.draw=({glob:globShot,saw:sawShot})[o.visual];
+  if(o.landEffect)opts.onLand=s=>finalRegionBosses.land(e,s);
+  shoot(e,angle,speed,opts);
+ }
+});
 const bogmother = {
   ...BOSS_STATS.bogmother,
-  attacks: {
-    submerge: { windup: 500, active: 700, recover: 450, dmg: 0, pose: 'sink',
-      onStart: e => { e.hidden = true; e.dest = Math.max(80, Math.min(WORLD_W - 80, player.x + (player.x > e.wx ? 170 : -170))); addPart(e.wx, e.y + e.h / 2, '#5a7a2a', 14, 4); },
-      move: (e, p) => { e.vx = 0; e.wx = lerp(e.wx, e.dest, .08); if (e.animT % 3 === 0) addPart(e.wx, e.y + e.h / 2, '#7a9a3a', 1, 2); },
-      onEnd: e => { e.hidden = false; e.face(); addPart(e.wx, e.y + e.h / 2, '#7a9a3a', 18, 5); shockwave(e, 70, 14, '#9acc4a'); } },
-    lob: { windup: 650, active: 300, recover: 650, dmg: 0, pose: 'cast',
-      onStart: e => { const n = e.phase2 ? 5 : 3;
-        for (let i = 0; i < n; i++) { const tx = player.x + (i - (n - 1) / 2) * 90, dx = tx - e.wx, t = 55, vx = dx / t, vy = -(.18 * t) / 2 - 1;
-          shoot(e, 0, 0, { wx: e.wx + e.dir * 14, y: e.y - 30, vx, vy, grav: .18, r: 7, dmg: 12, col: '#9acc4a', draw: globShot, life: 400,
-            onLand: o => groundHazard(o.wx, 'poison', 16, { fromY: o.y - 20, warn: 80, active: 2600, tick: 600, dmg: 6, w: 64 }) }); } } },
-    tendrils: { heavy: true, windup: 600, active: 200, recover: 800, dmg: 0, pose: 'cast',
-      onStart: e => { const dir = Math.sign(player.x - e.wx) || e.dir;
-        for (let i = 1; i <= 7; i++) groundHazard(e.wx + dir * (50 + i * 70), 'tendril', 90, { fromY: e.y, warn: 350 + i * 130, active: 300, dmg: 17, w: 28 });
-        if (e.phase2 && minions() < 2) summon(ET.ghost, e.wx - dir * 60, e.y - 60).rise = 0; } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = bogmother.attacks;
-    if (e.cool <= 0) e.begin(dist < 90 ? A.submerge : pick(e, [[A.lob, 3], [A.tendrils, 3], [A.submerge, 2]]));
-    else if (dist > 260) e.walk(e.type.speed); else if (dist < 120) e.vx = -e.dir * e.type.speed;
-  },
+  ...finalRegionBosses.groups.bogmother,
   draw(ctx, e) {
     const now = e.animT, sink = e.atk && e.atk.pose === 'sink' ? (e.state === 'windup' ? e.prog : e.state === 'active' ? 1 : 1 - e.prog) : 0;
     const base = e.h / 2;
@@ -566,27 +560,7 @@ const bogmother = {
 // ═════════════════════════════════════════════════
 const clockwork = {
   ...BOSS_STATS.clockwork,
-  attacks: {
-    charge: { heavy: true, windup: 750, active: 950, recover: 1400, dmg: 24, pose: 'charge',
-      windupMove: e => { e.vx = -e.dir * .6; if (e.animT % 2 === 0) addPart(e.wx - e.dir * 20, e.y - 20, '#e8e0d0', 1, 2); },
-      move: (e, p) => { e.vx = e.dir * 10.5; if (e.animT % 2 === 0) addPart(e.wx - e.dir * 20, e.y + 30, '#c8a050', 2, 3);
-        if (e.stuck === e.wx) { e.state = 'recover'; e.stateT = 0; shake.t = Math.max(shake.t, 8); } e.stuck = e.wx; },
-      box: e => ({ x: e.wx + e.dir * 30 * e.size, y: e.y - 4, w: 70 * e.size, h: 50 * e.size }),
-      onEnd: () => {}, recoverMove: e => { if (e.animT % 3 === 0) addPart(e.wx + (Math.random() - .5) * 30, e.y - 30, '#ffffff', 1, 2); } },   // overheated: steam pours off it
-    saws: { windup: 600, active: 300, recover: 600, dmg: 0, pose: 'throw',
-      onStart: e => { const n = e.phase2 ? 3 : 2;
-        for (let i = 0; i < n; i++) game.timers.push({ t: i * 260, fn: () => { if (e.dead) return; shoot(e, 0, 0, { wx: e.wx + e.dir * 20, y: e.y - 10, vx: e.dir * (4 + i * .6), vy: -3, grav: .4, roll: true, spin: true, r: 11, dmg: 16, col: '#c8a050', draw: sawShot, life: 260 }); } }); } },
-    thrust: { swing: true, heavy: true, windup: 520, active: 170, recover: 600, dmg: 22, pose: 'thrust',
-      box: e => e.strikeBox(96 * e.size, 30, -8), onStart: e => { e.vx = e.dir * 5; } },
-  },
-  ai(e) {
-    const { dist, dy } = e.toPlayer(); e.face(); const A = clockwork.attacks;
-    if (e.phase2 && (e.ventT = (e.ventT || 0) - 16) <= 0) {             // phase 2: vents hiss open under the floor
-      e.ventT = 2600; for (let i = 0; i < 3; i++) groundHazard(player.x + (i - 1) * 160 + (Math.random() - .5) * 40, 'steam', 110, { warn: 900, active: 500, dmg: 14, w: 30 });
-    }
-    if (e.cool <= 0) e.begin(dist < 100 ? A.thrust : Math.abs(dy) < 40 && dist > 160 ? pick(e, [[A.charge, 3], [A.saws, 2]]) : A.saws);
-    else if (dist > 90) e.walk(e.type.speed * (e.phase2 ? 1.3 : 1));
-  },
+  ...finalRegionBosses.groups.clockwork,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, hot = pose === 'charge' && st === 'recover';
     if (pose === 'charge' && st === 'active') ctx.rotate(.12);
@@ -622,26 +596,7 @@ const clockwork = {
 // ═════════════════════════════════════════════════
 const frostwraith = {
   ...BOSS_STATS.frostwraith,
-  attacks: {
-    storm: { windup: 600, active: 200, recover: 700, dmg: 0, pose: 'raise',
-      onStart: e => { const n = e.phase2 ? 9 : 6, ceil = Math.max(cam.y, 90);
-        for (let i = 0; i < n; i++) { const x = i === 0 ? player.x : player.x + (i - n / 2) * 70 + (Math.random() - .5) * 30;
-          const fl = floorAt(x); hazard({ x, top: ceil, w: 18, h: fl - ceil, floor: fl, ceil, style: 'icicle', warn: 900 + (i % 3) * 160, active: 220, dmg: 16 }); } } },
-    beam: { heavy: true, windup: 300, active: 1400, recover: 700, dmg: 0, pose: 'beam',
-      onStart: e => { const rows = e.phase2 ? [player.y - 12, player.y + 12] : [player.y - 6];
-        for (const y of rows) hazard({ x: e.wx + e.dir * 520, top: y - 7, w: 1000, h: 14, floor: y, style: 'beam', warn: 850, active: 450, dmg: 18 }); },
-      move: e => { e.vx = 0; e.vy = 0; } },
-    blink: { windup: 450, active: 350, recover: 700, dmg: 0, pose: 'blink',
-      onStart: e => { addPart(e.wx, e.y, '#cfefff', 18, 4); e.hidden = true; },
-      move: (e, p) => { if (p > .5 && e.hidden) { e.hidden = false; e.wx = player.x + (Math.random() < .5 ? -1 : 1) * 70; e.y = player.y - 20; e.face(); addPart(e.wx, e.y, '#cfefff', 18, 4);
-        hazard({ x: e.wx, top: e.y - 60, w: 200, h: 120, style: 'nova', warn: 520, active: 200, dmg: 20 }); } },
-      onEnd: e => { e.hidden=false; e.hiddenT=0; } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = frostwraith.attacks;
-    e.orbit += .01; hoverTo(e, player.x + Math.cos(e.orbit) * 220, player.y - 70 + Math.sin(e.orbit * 1.7) * 30, .2, 2.2);
-    if (e.cool <= 0) e.begin(dist < 120 ? pick(e, [[A.blink, 1], [A.storm, 1]]) : pick(e, [[A.storm, 3], [A.beam, 3], [A.blink, 2]]));
-  },
+  ...finalRegionBosses.groups.frostwraith,
   draw(ctx, e) {
     if (e.hidden) return;
     const pose = e.atk && e.atk.pose, st = e.state, t = e.animT;
