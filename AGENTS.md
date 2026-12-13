@@ -168,3 +168,12 @@ Before release, inspect the latest source and live schema, anticipate edge cases
 **Lessons learned (December 2026):** Drop & Block previously cleared only local UI on departure, depended on the URL for room recovery, showed departed lobby members on TV, buried the board under instructions, clipped mobile buttons, required TV scrolling and retained an already-rejected player-count selector. Follow sections 8–10 proactively. Confirmed later audit failures included multiple memberships, starting with an away-but-ready player, and an active match remaining live after everyone left. These are regression cases to test, not assumptions that a documented rule has already fixed the implementation.
 
 > These are repository instructions, not automatic database restrictions or a GitHub-enforced policy. The app must implement and test the requirements. Future coding assistants should read this file at the start of work.
+
+
+## 11. Continuation handoff — mandatory (owner decision, December 2026)
+
+- For substantial ongoing work, maintain a game-local `HANDOFF.md` on the working branch. Refresh it in the same commit as each meaningful milestone, even if the current chat still has room.
+- Include a ready-to-copy new-chat prompt, exact repository/path/branch, dedicated preview URL, shared database project identifier (never credentials), current milestones, actual committed changes and migrations, outstanding tasks in priority order, known defects/risks, verification evidence, untested flows, and production approval status.
+- When conversation capacity appears constrained, or the owner requests a handoff, provide the current prompt and link. Do not claim an exact remaining context limit. The persistent file is the source of truth; reconcile it against latest source and live schema before resuming.
+- The receiving agent must read AGENTS.md and the handoff, inspect the actual latest branch and schema, continue the next unfinished step without repeating completed work, and preserve preview-first release rules.
+- Never mark an untested feature as validated, omit known blockers, or record secrets, session tokens, or private account information. Explicitly track unfinished guest access, build checks, security reviews, and real-device validation.

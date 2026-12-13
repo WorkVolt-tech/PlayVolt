@@ -1,0 +1,26 @@
+# Soul Harvest continuation handoff
+
+## Copy into a new chat
+Continue Soul Harvest development in WorkVolt-tech/PlayVolt, game root soul-harvest/, branch soul-harvest/crimson-keep-phaser. Read root AGENTS.md and soul-harvest/HANDOFF.md from the latest branch first. Verify the actual branch, Supabase schema and current implementation before editing. Continue the next unfinished milestone below, make real commits, verify changes, and refresh this handoff each milestone. Do not merge main or release production without my approval. I will test after all online features are integrated; do not ask me to test each increment.
+
+## Environment
+- Preview: https://soul-harvest-crimson-keep-ph.playvolt-soul-harvest.pages.dev/
+- Cloudflare Pages: playvolt-soul-harvest; React/Vite + Phaser.
+- Shared Game DB: eybzbtyfafmqbkulyvog; shared auth.users and profiles; Soul Harvest private schema and prefixed public RPCs.
+- Latest prior gameplay commit: a4f284d (base active soul skills).
+- Current working branch only; production release not approved.
+
+## Integrated, not fully validated
+- Co-op rooms, movement, shared HP/attacks/XP/loot/story/respawn generations, reconnect, friend invites. Shared combat remains opt-in via sharedCombat=1. Special encounters, durable claims after room deletion, reconnect and guest flows need review.
+- Friendly duel lobby, match timer/history/rematches, existing hero renderer, normalized weapon profiles for 17 types, melee combos, jumping, dash, projectiles/ammo/reload, 15 base active souls (simplified effects).
+- Relevant files: src/DuelArena.jsx, DuelFighters.jsx, DuelLobby.jsx, game/combat/souls.js, game/partySync.js, game/sharedCombat.js. Database: private duel_tick, duel_soul_profile, duel_soul_loadout, duel_matches; public soul_harvest_duel_tick.
+
+## Remaining order
+1. Creature, legendary, fusion and Echo active souls: implement distinct PvP effects, not merely names; preserve costs and slot ownership. Refine base soul effects (freeze, poison, multi-projectile patterns, crowd control).
+2. Passive souls, elemental effects, loadout validation and balance.
+3. Ranked 1v1, 2v2, FFA, leaderboards; secure authoritative results and reward eligibility.
+4. Stabilize co-op and PvP room lifecycle, input timing, mobile layout, guest access per AGENTS.md, and specialized co-op encounters. Review performance of SQL polling and client-trusted saves; do not present ranked as cheat-proof.
+5. Verify preview build, regression tests, two-account/guest tests, network recovery, every weapon/soul, all devices, and security. Obtain owner approval before main/production release.
+
+## Verification and limitations
+Previous migrations and preview branch pushes succeeded; actual frontend builds, live multiplayer and device tests remain unverified. Current PvP is an isolated arena prototype, not the full original combat engine. Numerical PvP profiles are provisional. Account-only online implementation conflicts with repository guest rule; resolve before release. No secrets in this document.
