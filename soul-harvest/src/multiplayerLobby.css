@@ -114,3 +114,15 @@
  .sh-duel-game .sh-duel-surface{flex:1;min-height:76px}
  .sh-duel-aux{align-self:center;padding-bottom:4px}
 }
+
+/* Team lobby: existing multiplayer panel geometry, two clearly labeled teams. */
+.sh-team-notice{margin:0;flex:none;font:12px/1.3 system-ui,sans-serif;color:#c6b5c6}
+.sh-team-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sh-team-column{display:grid;align-content:start;gap:6px;border:1px solid #637da4;border-radius:8px;padding:8px;background:#1a2031}
+.sh-team-column[data-team="2"]{border-color:#aa747b;background:#30212c}
+.sh-team-seat{display:grid;gap:3px;min-height:48px;align-content:center;border:1px solid #5b5062;border-radius:6px;padding:6px;background:#181321;overflow-wrap:anywhere}
+.sh-team-seat strong{font:600 13px/1.3 system-ui,sans-serif;color:#f0ddc4}
+.sh-team-seat small{font:11px/1.2 system-ui,sans-serif;color:#c6b5c6}
+.sh-team-seat.sh-team-you{border-color:#cba471}
+.sh-team-column button{padding-inline:5px}
+@media(max-height:460px){.sh-team-column{padding:5px;gap:4px}.sh-team-seat{min-height:34px;padding:4px}.sh-team-notice{font-size:11px}}
