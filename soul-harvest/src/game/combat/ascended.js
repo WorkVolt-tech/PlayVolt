@@ -1,3 +1,4 @@
+import {createBloodsovereignActives} from './bloodsovereignActiveRules.js';
 import {createSoulreaverActives} from './soulreaverActiveRules.js';
 // The nine actives of the ascended classes (Soulreaver, Bloodsovereign, Voidlord) — see CLASSES in classes.js.
 import { classFx, hasSpec, nodeRank, skillDmg, skillHit } from './classes.js';
@@ -26,32 +27,15 @@ const asc = { thralls: null, eternal: null };
 export function resetAscended() { asc.thralls = null; asc.eternal = null; }
 
 function soulreaverActives(){return createSoulreaverActives({player,asc,treeRank:nodeRank,skillDmg,skillHit,art,later:(ms,fn)=>game.later(ms,fn),addFx,targets:()=>game.enemies,heal,grantSoul:()=>{player.souls=(player.souls||0)+1;updateSouls();},ctx,worldToScreen,glow,impact:n=>{shake.t=Math.max(shake.t,n);},flash,addPart,floatTxt});}
+function bloodsovereignActives(){return createBloodsovereignActives({player,fx:classFx,asc,treeRank:nodeRank,skillDmg,skillHit,art,addFx,targets:()=>game.enemies,heal,ctx,worldToScreen,addPart,floatTxt});}
 export const ASC_CAST = {
   reap(r,k){return soulreaverActives().handlers.reap(r,k);},
   eternal(r,k){return soulreaverActives().handlers.eternal(r,k);},
   storm(r,k){return soulreaverActives().handlers.storm(r,k);},
 
-  // 🌊 weapon strike, then a blood wave through every foe
-  crimson(r, k) {
-    const d = skillDmg('crimson', r) * k, dir = player.dir, x0 = player.x, y = player.y, hit = new Set(), tor = nodeRank('torrent');
-    art({ mode: 'strike', D: d * .5, col: '#ff3a4a', label: true, onHit(e, got) { if (got) heal(Math.round(got * .2)); } }, run('crimson', '#ff3a4a'));
-    addFx({ t: 0, x: x0, update(dt) { this.t += dt; this.x += dir * 7 * dt / 16.7;
-        for (const e of foes()) if (!hit.has(e) && Math.abs(e.wx - this.x) < 26 && Math.abs(e.y - y) < 50) { hit.add(e); const got = skillHit(e, d, 'crimson', '#ff3a4a'); heal(Math.round(got * .2)); if (!e.isBoss) e.vx += dir * 4; }
-        if (tor && Math.floor(this.t / 90) !== Math.floor((this.t - dt) / 90)) pool(this.x, feet(), d * [.15, .25, .35][tor - 1]);
-        return this.t < 750; },
-      draw() { const sx = worldToScreen(this.x), kk = this.t / 750; ctx.save(); ctx.globalAlpha = 1 - kk * .6; ctx.fillStyle = '#b8101e'; ctx.beginPath(); ctx.moveTo(sx - dir * 22, y + 20); ctx.quadraticCurveTo(sx, y - 40, sx + dir * 16, y + 20); ctx.fill(); ctx.fillStyle = '#ff5a6a'; ctx.beginPath(); ctx.moveTo(sx - dir * 8, y + 20); ctx.quadraticCurveTo(sx + dir * 2, y - 22, sx + dir * 12, y + 20); ctx.fill(); ctx.restore(); } });
-  },
-  // 💉 heal and a damage surge; Overflow turns overheal into a ward
-  transfuse(r) {
-    const over = heal(Math.round(player.maxHp * (.25 + .05 * r))), o = nodeRank('overflow');
-    classFx.transfuse = 6000; addPart(player.x, player.y, '#ff3a4a', 16, 4); floatTxt(player.x, player.y - 64, 'TRANSFUSION', '#ff5a6a');
-    if (o && over > 0) { const cap = Math.round(player.maxHp * [.3, .45, .6][o - 1]), hp = Math.min(cap, Math.round(over)); classFx.ward = { hp, max: hp, t: 8000, reflect: 0 }; floatTxt(player.x, player.y - 50, 'WARD ' + hp, '#ffd27a'); }
-  },
-  // 🦇 blood bats that bite the nearest foe and heal you
-  thralls(r, k) {
-    asc.thralls = { n: 3 + nodeRank('brood'), d: skillDmg('thralls', r) * k, t: 12000, cd: [], ang: 0 };
-    floatTxt(player.x, player.y - 64, 'BLOOD THRALLS', '#ff5a6a');
-  },
+  crimson(r,k){return bloodsovereignActives().handlers.crimson(r,k);},
+  transfuse(r,k){return bloodsovereignActives().handlers.transfuse(r,k);},
+  thralls(r,k){return bloodsovereignActives().handlers.thralls(r,k);},
 
   // ⚫ a black hole drags foes in, then collapses
   singularity(r, k) {
@@ -90,30 +74,9 @@ export const ASC_CAST = {
   },
 };
 
-// blood pool left by Torrent
-function pool(x, y, d) {
-  addFx({ t: 0, k2: 0, update(dt) { this.t += dt; if ((this.k2 += dt) >= 500) { this.k2 = 0; for (const e of foes()) if (Math.abs(e.wx - x) < 26 && Math.abs(e.y + e.h / 2 - y) < 30) skillHit(e, d, 'crimson', '#cc2244'); } return this.t < 3000; },
-    draw() { ctx.save(); ctx.globalAlpha = .55 * (1 - this.t / 3000); ctx.fillStyle = '#8a0a18'; ctx.beginPath(); ctx.ellipse(worldToScreen(x), y - 2, 22, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
-}
-
-// per frame: Eternal Guard's burning aura, the blood thralls
 export function updateAscended(dt) {
   soulreaverActives().tick(dt);
-  const th = asc.thralls;
-  if (th) {
-    if (!(hasSpec('bloodlord') && player.hp > player.maxHp * .5)) th.t -= dt;
-    th.ang += dt * .004;
-    if (th.t <= 0 || player.dead) { asc.thralls = null; return; }
-    for (let i = 0; i < th.n; i++) {
-      th.cd[i] = (th.cd[i] || i * 230) - dt; if (th.cd[i] > 0) continue;
-      const x = player.x + Math.cos(th.ang + i * 6.28 / th.n) * 40, y = player.y - 20 + Math.sin(th.ang * 1.3 + i) * 12;
-      const e = foes().filter(o => Math.hypot(o.wx - x, o.y - y) < 220).sort((a, b) => Math.hypot(a.wx - x, a.y - y) - Math.hypot(b.wx - x, b.y - y))[0];
-      if (!e) { th.cd[i] = 200; continue; }
-      th.cd[i] = 700; const got = skillHit(e, th.d, 'thralls', '#ff5a6a'); if (got) heal(Math.round(player.maxHp * .01));
-      if (hasSpec('bloodlord') && !e.dead) e.bleed = { left: Math.round(th.d * .4), t: 2500, k: 0 };
-      addPart(e.wx, e.y, '#c8101e', 4, 3);
-    }
-  }
+  bloodsovereignActives().tick(dt);
 }
 export function drawAscended() {
   const eg = asc.eternal;
