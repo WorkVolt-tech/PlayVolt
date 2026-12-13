@@ -5,8 +5,9 @@ export const RECONNECT_TICKS=60*20;
 export function createPreviewRoom({token}){
  if(typeof token!=='function')throw Error('secure token issuer required');
  const seats=[null,null];let match=null,clock=0,closed=false;
- const peers=new Map();
- const publicState=()=>({version:SLICE_VERSION,phase:closed?'closed':match?.result?'finished':match?'playing':'waiting',seats:seats.map(s=>s?{id:s.id,name:s.name,build:{...s.build},connected:!!s.peer}:null),match:match?snapshot(match):null});
+ const peers=new Map(),eventLog=[];
+ const phase=()=>closed?'closed':match?.result?'finished':match?'playing':'waiting';
+ const publicState=()=>({version:SLICE_VERSION,phase:phase(),seats:seats.map(s=>s?{id:s.id,name:s.name,build:{...s.build},connected:!!s.peer}:null),match:match?{...snapshot(match),events:eventLog.map(e=>({...e}))}:null});
  const send=(peer,msg)=>{try{peer.send(msg);}catch{/* transport closes independently */}};
  const broadcast=()=>{const state=publicState();for(const s of seats)if(s?.peer)send(s.peer,{type:'state',state});};
  const reject=(peer,error)=>{send(peer,{type:'error',error});return false;};
@@ -49,7 +50,7 @@ export function createPreviewRoom({token}){
  function disconnect(peer){
   const id=peers.get(peer);if(id===undefined)return;
   peers.delete(peer);const s=seats[id];s.peer=null;s.disconnectedAt=clock;
-  if(match)clearInput(match,id);
+  if(match)for(const f of match.fighters)clearInput(match,f.id);
   broadcast();
  }
  function tick(){
@@ -60,11 +61,15 @@ export function createPreviewRoom({token}){
    if(match&&!match.result){const other=seats[1-s.id];match.result={winner:other?.peer?other.id:null,reason:'disconnect',tick:match.tick};}
    if(!match)seats[s.id]=null;
   }
-  if(match&&!match.result&&seats.every(s=>s.peer))tickMatch(match);
+  if(match&&!match.result&&seats.every(s=>s.peer)){
+   tickMatch(match);
+   for(const [index,event] of match.events.entries())eventLog.push({...event,id:match.tick+':'+index});
+   if(eventLog.length>64)eventLog.splice(0,eventLog.length-64);
+  }
   // Pause rather than allow free damage against a disconnected player.
   // A finite reconnect deadline still runs on server ticks.
   if(match?.result&&seats.every(s=>!s.peer)){closed=true;return;}
   if(clock%3===0)broadcast();
  }
- return {receive,disconnect,tick,publicState,isIdle:()=>closed||seats.every(s=>!s)};
+ return {receive,disconnect,tick,publicState,phase,isIdle:()=>closed||seats.every(s=>!s)};
 }
