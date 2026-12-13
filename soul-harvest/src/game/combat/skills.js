@@ -1,3 +1,4 @@
+import {SUN_TIMING,createSunCast,stepSunCast} from './sunRules.js';
 import {RIME_TIMING,createRimeCast,stepRimeCast} from './rimeRules.js';
 import {STORM_TIMING,createStormCast,stepStormCast} from './stormRules.js';
 import {ROT_TIMING,createRotCast,stepRotCast} from './rotRules.js';
@@ -463,6 +464,39 @@ SKILL_FX.legendary_soul_rime=(g,k)=>{
       ctx.beginPath();ctx.moveTo(xx-4,y-lift);ctx.lineTo(xx+2,y-h-lift);ctx.lineTo(xx+7,y-lift);ctx.closePath();ctx.fill();
      }
     }
+   }
+   ctx.restore();
+  }
+ });
+};
+
+// Reconciled legendary Sun: two beams retain their cast origin and direction.
+SKILL_FX.legendary_soul_sun=(g,k)=>{
+ const total=Math.round((26+g.spellPow)*k*1.45);
+ const state=createSunCast({casterX:player.x,casterY:player.y,dir:player.dir,minX:0,maxX:WORLD_W,total,slope:g.aimUp?-220/300:0});
+ const undead=/Skeleton|Ghost|Wraith|Ghoul|Husk|Bones|Walker|Necromancer|Caller|Witch|Wisp/;
+ addFx({
+  update(dt){
+   return stepSunCast(state,dt,g.enemies,{
+    active:()=>!player.dead&&player.hp>0,
+    hit:(e,d)=>{const before=e.hp;zap(e,Math.round(d*(undead.test(e.type?.label||'')?1.6:1)),'#fff0b0');return {damage:Math.max(0,before-e.hp)};},
+    onPhase:()=>flash('#332a00',.2),
+    onContact:e=>burst(e.wx,e.y,['#ffffff','#ffe08a','#fff0b0'],8,4)
+   });
+  },
+  draw(){
+   const x0=worldToScreen(state.x0),x1=worldToScreen(state.x1);
+   ctx.save();ctx.globalCompositeOperation='lighter';
+   for(const p of state.phases){
+    if(state.elapsed>=p.end)continue;
+    const warning=state.elapsed<p.start;
+    const fade=warning?1:Math.max(0,1-(state.elapsed-p.pulseAt)/SUN_TIMING.window);
+    if(!warning&&!p.spent)continue;
+    ctx.globalAlpha=warning?.12:.3*fade;ctx.fillStyle='#ffe08a';
+    ctx.beginPath();ctx.moveTo(x0,state.y0-p.height);ctx.lineTo(x1,state.y1-p.height);ctx.lineTo(x1,state.y1+p.height);ctx.lineTo(x0,state.y0+p.height);ctx.closePath();ctx.fill();
+    ctx.globalAlpha=warning?.55:fade;ctx.strokeStyle=warning?'#ffe0a0':'#fff0b0';ctx.lineWidth=warning?1:Math.max(2,p.height*.7*fade);
+    ctx.beginPath();ctx.moveTo(x0,state.y0);ctx.lineTo(x1,state.y1);ctx.stroke();
+    if(!warning){ctx.strokeStyle='#ffffff';ctx.lineWidth=3;ctx.stroke();}
    }
    ctx.restore();
   }
