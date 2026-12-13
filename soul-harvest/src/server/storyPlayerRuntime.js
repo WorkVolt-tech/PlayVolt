@@ -1,3 +1,7 @@
+import {createAttributeRules} from '../game/combat/attributeRules.js';
+import {createFormRules,FORMS} from '../game/combat/formRules.js';
+import {resolveFormEcho,resolveFormShards,createMasteryWave,advanceMasteryWave} from '../game/combat/offensiveEffectRules.js';
+import {resolvePlungeLanding} from '../game/combat/meleeRules.js';
 import {createStoryMelee} from './storyMelee.js';
 // Internal trusted movement/defense slice. Melee is opt-in only with a complete trusted execution adapter.
 import {stepPlayerMotion} from '../game/combat/playerMotionRules.js';
@@ -14,17 +18,45 @@ import {encounterBalance,journeyBalance} from '../game/combat/difficulty.js';
 export const STORY_STEP=1000/60;
 export const STORY_MOVEMENT_INPUTS=Object.freeze(['left','right','up','down','jump','dash','hpPotion','mpPotion']);
 const catalogue=createClassCatalogue();
-export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,baseDamage=1,targets=()=>[],random=Math.random,meleeExecution=null}){
+export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,baseDamage=1,targets=()=>[],random=Math.random,meleeExecution=null,offenseArena=null,advancedMelee=null}){
  const {fighter:f,kit,progress,attributes,abilities,defense}=character||{};
  if(!f||!kit||!progress||!attributes||!(abilities instanceof Set)||!['dash','slide','sidestep','guard','blink'].includes(defense)||!terrain||!Array.isArray(terrain.platforms)||!spawn||![spawn.x,spawn.y,terrain.width,terrain.height,terrain.ground].every(Number.isFinite)||spawn.x<f.w/2||spawn.x>terrain.width-f.w/2||spawn.y<0||spawn.y>terrain.height||!Number.isFinite(regionLevel)||regionLevel<1||!Number.isFinite(baseDamage)||baseDamage<=0)throw Error('trusted character, terrain and spawn required');
  Object.assign(f,{x:spawn.x,y:spawn.y,map:terrain.map,connected:true,safe:{x:spawn.x,y:spawn.y},lastDownTap:-1e9,crouching:false,dropHold:false,dropPlat:null,hang:null,climb:null,squash:0,flip:0,plunging:false,ice:0,mire:0,bonk:0});
  const moves=buildMoves(kit.gear.weapon,kit.stats),stats=()=>kit.stats;
- const melee=meleeExecution?createStoryMelee({fighter:f,kit,moves,targets,execution:meleeExecution}):null;
- const keys=melee?[...STORY_MOVEMENT_INPUTS,'attack']:STORY_MOVEMENT_INPUTS,idle=()=>Object.fromEntries(keys.map(k=>[k,false]));
- const cr=createClassRules({catalogue,progress:()=>progress,fighter:()=>f,stats,totalAttr:attributes.totalAttr,targets,random});
- const mr=createMasteryRules({type:()=>moves.type,lvl:()=>kit.stats.mastery?.L||1,fighter:()=>f});
+ if(offenseArena&&meleeExecution)throw Error('ambiguous offensive execution');
+ if(offenseArena&&moves.ranged)throw Error('ranged execution not integrated');
+ const L=kit.stats.mastery?.L||1;
+ if(offenseArena&&kit.stats.wsoul&&typeof advancedMelee?.finisher!=='function')throw Error('weapon soul finisher execution not integrated');
+ if(offenseArena&&L>=15&&typeof advancedMelee?.technique!=='function')throw Error('mastery technique execution not integrated');
+ if(offenseArena&&L>=30&&typeof advancedMelee?.ultimate!=='function')throw Error('mastery ultimate execution not integrated');
+ // Do not expose unsupported builds as fully playable. All callbacks here are
+ // supplied by the trusted map layer, never by the intent payload.
+ let gr,offensive;
+ const route=offenseArena?offenseArena.bind(f,e=>gr.onKill(e)):null;
+ const liveTargets=route?.targets||targets,hitEnemy=route?.hitEnemy||((e,d)=>e.hit(d)),setStatus=route?.setStatus||((e,k,s)=>{e[k]=s;});
+ const waves=[],rings=[];
+ const forms=createFormRules({classId:()=>progress.cls,totalAttr:attributes.totalAttr,fighter:()=>f});
+ const cr=createClassRules({catalogue,progress:()=>progress,fighter:()=>f,stats,totalAttr:attributes.totalAttr,targets:liveTargets,random,hitEnemy,setStatus,bloodMult:()=>offensive.bloodMult(),armorPen:()=>offensive.armorPen(),critChance:()=>offensive.critChance(),critMult:()=>offensive.critMult()});
+ const mr=createMasteryRules({type:()=>moves.type,lvl:()=>L,fighter:()=>f,setStatus,bloodMult:()=>offensive.bloodMult(),wave:(dir,dist,d)=>waves.push(createMasteryWave(f,dir,dist,d)),technique:t=>advancedMelee?.technique(t,{fighter:f,kit,moves,hitEnemy,targets:liveTargets}),ultimate:t=>advancedMelee?.ultimate(t,{fighter:f,kit,moves,hitEnemy,targets:liveTargets})});
  const skillCD=[0,0];
- const gr=createGearEffectRules({fighter:()=>f,stats,attributes:()=>progress.attrs,targets,soul:id=>SOUL[id],weaponType:()=>moves.type,dashPctMult:cr.dashPctMult,onClassDodge:cr.onClassDodge,onMasteryDodge:mr.onMasteryDodge,reduceSkillCooldowns:m=>{for(let i=0;i<skillCD.length;i++)skillCD[i]=Math.max(0,skillCD[i]*m);},random,now:()=>f.clock});
+ const formHit=(e,d)=>{if(e.dead)return;hitEnemy(e,Math.max(1,Math.round(d)));e.hitFlash=Math.max(e.hitFlash||0,90);};
+ gr=createGearEffectRules({fighter:()=>f,stats,attributes:()=>progress.attrs,targets:liveTargets,soul:id=>SOUL[id],weaponType:()=>moves.type,
+  classDamageMult:cr.classDamageMult,classAttackSpeed:cr.classAttackSpeed,classOnKill:cr.classOnKill,lsMult:cr.lsMult,onMasteryKill:mr.onMasteryKill,
+  dashPctMult:cr.dashPctMult,onClassDodge:cr.onClassDodge,onMasteryDodge:mr.onMasteryDodge,bloodMult:()=>offensive.bloodMult(),hitEnemy,setStatus,
+  formOf:forms.formOf,form:id=>FORMS[id],shards:(x,y,d,n,skip)=>resolveFormShards(liveTargets(),x,y,d,n,skip,{random,critChance:offensive.critChance,critMult:offensive.critMult,hit:formHit}),scheduleEchoRing:(x,y,d,r)=>rings.push({x,y,d,r,t:300}),
+  reduceSkillCooldowns:m=>{for(let i=0;i<skillCD.length;i++)skillCD[i]=Math.max(0,skillCD[i]*m);},random,now:()=>f.clock});
+ offensive=createAttributeRules({attrs:progress.attrs,kit},{classCritDmg:cr.classCritDmg,forcedCrit:cr.forcedCrit,killshot:cr.killshot,masteryCrit:mr.masteryCrit,formCrit:forms.formCrit,gearCrit:gr.gearCrit,gearDamageMult:gr.gearDamageMult,random});
+ let spellPower=0;
+ const computeSpellPower=()=>forms.formSpellPow(f.level,kit.stats.spell||0,kit.stats.spellPct||0)??Math.round((f.level*5+(kit.stats.spell||0)+offensive.spellBonus())*(1+(kit.stats.spellPct||0)/100));
+ spellPower=computeSpellPower();
+ const execution=route?{
+  speed:()=>1+gr.gearAttackSpeed()+mr.fireRateBonus()+(moves.trait.mana?(kit.stats.castSpeed||0)/100:0),
+  chargeUpdate:mr.chargeUpdate,onFinisher:d=>{if(kit.stats.wsoul)advancedMelee.finisher(d,{fighter:f,kit,moves,hitEnemy,targets:liveTargets});},
+  reachBonus:mr.reachBonus,meleeDamage:offensive.meleeDamage,backstabBonus:mr.backstabBonus,stunBonus:mr.stunBonus,hitEnemy,onWeaponHit:gr.onWeaponHit,onMasteryHit:mr.onMasteryHit,
+  onPlungeLand:()=>resolvePlungeLanding(f,liveTargets(),kit.stats,spellPower,hitEnemy)
+ }:meleeExecution;
+ const melee=execution?createStoryMelee({fighter:f,kit,moves,targets:liveTargets,execution}):null;
+ const keys=melee?[...STORY_MOVEMENT_INPUTS,'attack']:STORY_MOVEMENT_INPUTS,idle=()=>Object.fromEntries(keys.map(k=>[k,false]));
  const input={seq:-1,held:idle(),edges:idle(),tick:0,lastInputTick:0};
  function clearInput(){input.held=idle();input.edges=idle();f.guarding=false;f.wasGuarding=false;f.buffer=0;f.queued=0;}
  function submit(msg){
@@ -38,7 +70,7 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
   if(!Number.isFinite(damage)||damage<=0||(sourceX!==undefined&&!Number.isFinite(sourceX)))throw Error('invalid trusted hit');
   if(!f.connected||f.dead)return false;
   const before=f.hp;
-  takeDamage(f,damage,sourceX,{scaleIncoming:d=>Math.max(1,Math.round(d*encounterBalance(regionLevel,f.level,baseDamage).damage*journeyBalance(progress.journey).damage)),onDodge:gr.onDodge,guardBlock:(p,d,x)=>guardBlock(p,d,x,(p,x)=>staggerParriedEnemy(p,x,targets())),soulPhase:gr.soulPhase,damageTaken:attributes.damageTaken,guardHit:gr.guardHit,wardAbsorb:cr.wardAbsorb,cheatDeath:cr.cheatDeath,poise:attributes.poise,unstoppable:mr.unstoppable,hasArmor:()=>moves.trait.armor});
+  takeDamage(f,damage,sourceX,{scaleIncoming:d=>Math.max(1,Math.round(d*encounterBalance(regionLevel,f.level,baseDamage).damage*journeyBalance(progress.journey).damage)),onDodge:gr.onDodge,guardBlock:(p,d,x)=>guardBlock(p,d,x,(p,x)=>staggerParriedEnemy(p,x,liveTargets())),soulPhase:gr.soulPhase,damageTaken:attributes.damageTaken,guardHit:gr.guardHit,wardAbsorb:cr.wardAbsorb,cheatDeath:cr.cheatDeath,poise:attributes.poise,unstoppable:mr.unstoppable,hasArmor:()=>moves.trait.armor});
   if(f.hp<before&&element)afflict(f,element);
   return false; // true is reserved for a blade clash, not a defensive parry.
  }
@@ -58,7 +90,10 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
   melee?.upkeep(dt,h,e,ok);
   const moved=stepPlayerMotion(f,dt,{kit,moves,abilities,defense,cdMult:gr.dashCDMult(),platforms:terrain.platforms,width:terrain.width,height:terrain.height,ground:terrain.ground,ok,left:ok&&h.left,right:ok&&h.right,down:ok&&h.down,jumpHeld:ok&&h.jump,dashHeld:h.dash,dashTap:e.dash,downTap:e.down,upTap:e.up,onPit:damage=>resolveDamage({damage}),attackFrame:(down,ok)=>melee?.advance(dt,h,down,ok),onPlungeLand:()=>melee?.plungeLand()});
   if(moved){if(melee)melee.finishPose();else if(!f.onGround)f.crouching=false;}
+  spellPower=computeSpellPower();
  }
- function tickEffects(dt=STORY_STEP){if(!f.connected||f.dead)return;gr.tickGearEffects(dt);cr.tickClass(dt);gr.tickRecovery(dt);for(let i=0;i<skillCD.length;i++)skillCD[i]=Math.max(0,skillCD[i]-dt);}
- return {fighter:f,moves,input,submit,resolveMelee:()=>melee?.resolve()??false,clearInput,setConnected,tick,tickEffects,resolveDamage,gearEffects:gr.effects,classEffects:cr.fx,masteryEffects:mr.fx};
+ function tickEffects(dt=STORY_STEP){if(!f.connected||f.dead)return;gr.tickGearEffects(dt);cr.tickClass(dt);gr.tickRecovery(dt);forms.updateForms(dt);
+  for(let i=rings.length-1;i>=0;i--){const r=rings[i];if((r.t-=dt)<=0){rings.splice(i,1);resolveFormEcho(liveTargets(),r.x,r.y,r.d,r.r,formHit);}}
+  for(let i=waves.length-1;i>=0;i--)if(!advanceMasteryWave(waves[i],dt,liveTargets(),(e,d)=>{if(e.dead)return;e.lastWeapon=moves.type;formHit(e,d);}))waves.splice(i,1);for(let i=0;i<skillCD.length;i++)skillCD[i]=Math.max(0,skillCD[i]-dt);}
+ return {fighter:f,moves,input,submit,resolveMelee:()=>melee?.resolve()??false,clearInput,setConnected,tick,tickEffects,resolveDamage,gearEffects:gr.effects,classEffects:cr.fx,masteryEffects:mr.fx,offensiveAttributes:offensive};
 }

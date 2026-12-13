@@ -53,7 +53,7 @@ export function applyMasteryLevel(kit,L) {
 
 export const TECH_HOLD=450,ULT_HOLD=1250;
 export function createMasteryState(){return { staffCommandHold: false, hold: 0, techCD: 0, ultCD: 0, riposte: 0, punches: 0, shots: 0, storm: 0, overdrive: false };}
-export function createMasteryRules({fx=createMasteryState(),momentum=createMomentum(),type=()=>null,lvl=()=>1,fighter=()=>({}),magazine=()=>({}),announce=()=>{},message=()=>{},technique=()=>{},ultimate=()=>{},wave=()=>{},bloodMult=()=>1,updateHP=()=>{}}={}){
+export function createMasteryRules({fx=createMasteryState(),momentum=createMomentum(),type=()=>null,lvl=()=>1,fighter=()=>({}),magazine=()=>({}),announce=()=>{},message=()=>{},technique=()=>{},ultimate=()=>{},wave=()=>{},bloodMult=()=>1,updateHP=()=>{},setStatus=(e,k,s)=>{e[k]=s;}}={}){
 function recordMachineRound(){if(type()==='machinegun')registerRound(momentum);}
 function chargeUpdate(dt,held,staffCommand=false,blocked=false) {
   if (fx.techCD > 0) fx.techCD -= dt;
@@ -93,7 +93,7 @@ const reachBonus = () => (mHas('spear') ? 1.25 : 1);
 const unstoppable = () => mHas('greatsword');
 function onMasteryHit(e, dmg) {                         // weapon hit landed
   const t = type(); e.lastWeapon = t;
-  if (mHas('axe') && !e.dead) e.bleed = { left: Math.round(dmg * .4 * bloodMult()), t: 3000, k: 0 };
+  if (mHas('axe') && !e.dead) setStatus(e,'bleed',{ left: Math.round(dmg * .4 * bloodMult()), t: 3000, k: 0 });
   if (mHas('gauntlets') && ++fx.punches % 10 === 0) { wave(1, 150, dmg * 1.2, '#ffd27a'); wave(-1, 150, dmg * 1.2, '#ffd27a'); }
 }
 function onMasteryKill(e) { if (e && e.lastWeapon === 'scythe' && mHas('scythe')) { const h = Math.round(fighter().maxHp * .03); fighter().hp = Math.min(fighter().maxHp, fighter().hp + h); updateHP(); } }

@@ -1,3 +1,4 @@
+import {createMasteryWave,advanceMasteryWave} from './offensiveEffectRules.js';
 // Weapon mastery — an independent progression for each of the 17 weapon categories. Kills made with a weapon
 import {createMomentum} from './momentum.js';
 import {MASTERY,unlocks,levelOfXP,applyMasteryLevel,createMasteryState,createMasteryRules,TECH_HOLD,ULT_HOLD} from './masteryRules.js';
@@ -91,12 +92,10 @@ function move(o) {
   player.atk = { def: d, t: 0, hit: new Set(), lunged: false, prev: {} }; player.atkBox = null; player.buffer = 0; player.queued=0;
   player.iframes = Math.max(player.iframes, 250);                       // a technique starts with a moment of safety
 }
-function wave(dir, dist, dmgv, col, h = 18) {       // ground shockwave travelling one way
-  const x0 = player.x, y = player.y + 10, hit = new Set(); let t = 0;
-  addFx({ update(dt) { t += dt; const x = x0 + dir * t * .55;
-      for (const e of game.enemies) if (!e.dead && !hit.has(e) && Math.abs(e.wx - x) < 22 && Math.abs(e.y - y) < 50) { hit.add(e); hurt(e, dmgv, col); e.vy = Math.min(e.vy || 0, -4); }
-      return t * .55 < dist; },
-    draw() { const x = worldToScreen(x0 + dir * t * .55); ctx.save(); ctx.fillStyle = col; ctx.globalAlpha = .8; ctx.beginPath(); ctx.moveTo(x - 10, y + 10); ctx.lineTo(x, y - h - Math.random() * 6); ctx.lineTo(x + 10, y + 10); ctx.fill(); ctx.restore(); } });
+function wave(dir,dist,dmgv,col,h=18){
+ const w=createMasteryWave(player,dir,dist,dmgv);
+ addFx({update(dt){return advanceMasteryWave(w,dt,game.enemies,(e,d)=>hurt(e,d,col));},
+ draw(){const x=worldToScreen(w.x0+dir*w.t*.55),y=w.y;ctx.save();ctx.fillStyle=col;ctx.globalAlpha=.8;ctx.beginPath();ctx.moveTo(x-10,y+10);ctx.lineTo(x,y-h-Math.random()*6);ctx.lineTo(x+10,y+10);ctx.fill();ctx.restore();}});
 }
 function hurt(e, d, col) { if (e.dead) return; d = Math.max(1, Math.round(d)); e.lastWeapon = type(); e.hit(d); floatTxt(e.wx, e.y - 34, '-' + d, col); e.hitFlash = Math.max(e.hitFlash || 0, 90); }
 function dash(dist, dmgv, col) {

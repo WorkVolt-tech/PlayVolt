@@ -1,3 +1,4 @@
+import {formFoesNear,resolveFormEcho,resolveFormShards} from './offensiveEffectRules.js';
 // Soul forms — the class decides how a soul shows itself. The soul still decides WHAT happens (bone spikes,
 import { BASE_ATTR, critChance, critMult, totalAttr } from './attrs.js';
 import { addFx } from './skills.js';
@@ -64,7 +65,7 @@ export function formMissiles(o) {
 
 // ── shared pieces ──
 function hit(e, d, col, label) { if (!e || e.dead) return; d = Math.max(1, Math.round(d)); e.hit(d); e.hitFlash = Math.max(e.hitFlash || 0, 90); floatTxt(e.wx, e.y - 34, (label ? label + ' ' : '') + '-' + d, col); }
-const foesNear = (x, y, r, n = 99) => game.enemies.filter(e => !e.dead && !e.hidden && Math.hypot(e.wx - x, e.y - y) < r).sort((a, b) => Math.hypot(a.wx - x, a.y - y) - Math.hypot(b.wx - x, b.y - y)).slice(0, n);
+const foesNear=(...args)=>formFoesNear(game.enemies,...args);
 // heavy: the ground cracks and throws foes up
 export function quake(x, y, d, R) {
   const F = FORMS.heavy; shake.t = Math.max(shake.t, 5); addPart(x, y + 8, '#6a4a3a', 10, 5);
@@ -77,7 +78,7 @@ export function quake(x, y, d, R) {
 // spectral: a ghostly ring pulses where the soul struck
 export function echoRing(x, y, d, R) {
   const F = FORMS.spectral;
-  for (const e of foesNear(x, y, R)) hit(e, d, F.col, '✧');
+  resolveFormEcho(game.enemies,x,y,d,R,(e,d)=>hit(e,d,F.col,'✧'));
   addFx({ t: 0, update(dt) { this.t += dt; return this.t < 380; },
     draw() { const k = this.t / 380, sx = worldToScreen(x); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = F.col; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(sx, y, 10 + k * R, 0, Math.PI * 2); ctx.stroke(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + k * 2; ctx.fillStyle = F.col; ctx.fillRect(sx + Math.cos(a) * (10 + k * R) - 1.5, y + Math.sin(a) * (10 + k * R) - 1.5, 3, 3); } ctx.restore(); } });
@@ -85,10 +86,7 @@ export function echoRing(x, y, d, R) {
 // swift: shards fly from the struck point to nearby foes
 export function shards(x, y, d, n, skip) {
   const F = FORMS.swift;
-  for (const e of foesNear(x, y, 200, n + 1).filter(e => e !== skip).slice(0, n)) {
-    const crit = Math.random() < critChance(); hit(e, d * (crit ? critMult() : 1), crit ? '#ffffff' : F.col, crit ? 'CRIT' : '');
-    for (let i = 0; i <= 5; i++) addPart(x + (e.wx - x) * i / 5, y + (e.y - y) * i / 5, F.col, 1, .6);
-  }
+  resolveFormShards(game.enemies,x,y,d,n,skip,{critChance,critMult,hit:(e,d,crit)=>hit(e,d,crit?'#ffffff':F.col,crit?'CRIT':''),onShard:e=>{for(let i=0;i<=5;i++)addPart(x+(e.wx-x)*i/5,y+(e.y-y)*i/5,F.col,1,.6);}});
 }
 
 // Keep original effect bodies and rendering; form state is independent per fighter.

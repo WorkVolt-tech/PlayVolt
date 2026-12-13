@@ -2,10 +2,10 @@
 import {BASE_ATTR,TOUGH} from './attributeRules.js';
 const noop=()=>{};
 export function createClassState(){return { ward: null, unbreakCD: 0, deadeye: null, edge: 0, casts: 0, spirits: null };}
-export function stepBleeds(targets,dt,{text=noop,particle=noop}={}){
+export function stepBleeds(targets,dt,{text=noop,particle=noop,hitEnemy=(e,d)=>e.hit(d)}={}){
   for (const e of targets) {
     const b = e.bleed; if (!b || e.dead) continue;
-    b.t -= dt; if ((b.k += dt) >= 500 && b.left > 0) { b.k = 0; const v = Math.max(1, Math.round(b.left / Math.max(1, Math.ceil(b.t / 500) + 1))); b.left -= v; e.hit(v); text(e.wx, e.y - 24, '-' + v, '#cc2244'); particle(e.wx, e.y, '#aa1133', 2, 2); }
+    b.t -= dt; if ((b.k += dt) >= 500 && b.left > 0) { b.k = 0; const v = Math.max(1, Math.round(b.left / Math.max(1, Math.ceil(b.t / 500) + 1))); b.left -= v; hitEnemy(e,v,b,'bleed'); text(e.wx, e.y - 24, '-' + v, '#cc2244'); particle(e.wx, e.y, '#aa1133', 2, 2); }
     if (b.t <= 0) e.bleed = null;
   }
 }
@@ -13,7 +13,7 @@ export function createClassRules({
  catalogue,fx=createClassState(),progress=()=>null,fighter,stats=()=>({}),totalAttr=()=>BASE_ATTR,
  family=()=>null,targets=()=>[],bloodMult=()=>1,armorPen=()=>0,critChance=()=>.05,critMult=()=>1.6,
  updateHP=noop,updateMP=noop,text=noop,particle=noop,flashFx=noop,ring=noop,impact=noop,random=Math.random,
- updateAscended=noop,canSpiritStrike=()=>false,spiritStrike=noop
+ updateAscended=noop,canSpiritStrike=()=>false,spiritStrike=noop,hitEnemy=(e,d)=>e.hit(d),setStatus=(e,k,s)=>{e[k]=s;}
 }){
  const {CLASSES,NODE}=catalogue;
  const treeRank=id=>progress()?.tree?.[id]||0;
@@ -39,7 +39,7 @@ function skillHit(e, dmg, id, col = '#ffd080', opts = {}) {
   const crit = random() < critChance();
   if (crit) d = killshot(d * critMult());                                   // Killshot works on skills too
   d = Math.max(1, Math.round(d));
-  e.lastSkill = id; e.hit(d); e.hitFlash = Math.max(e.hitFlash, 90);
+  e.lastSkill = id; hitEnemy(e,d); e.hitFlash = Math.max(e.hitFlash, 90);
   text(e.wx, e.y - 30, '-' + d, crit ? '#ffffff' : col); if (crit) text(e.wx, e.y - 44, 'CRIT!', '#fff0a0');
   if (ks().spellLs) heal(Math.round(d * ks().spellLs / 100));
   return d;
@@ -114,7 +114,7 @@ function classOnKill(e) {
   if (hasSpec('oath')) { fighter().mp = Math.min(fighter().maxMp, fighter().mp + 5); updateMP(); }
   if (hasSpec('plague') && e && e.poison && e.poison.t > 0) {
     particle(e.wx, e.y, '#7aff5a', 16, 5);
-    for (const o of targets()) if (o !== e && !o.dead && Math.hypot(o.wx - e.wx, o.y - e.y) < 110) o.poison = { t: 3000, n: 3, d: Math.max(2, e.poison.d), k: 0 };
+    for (const o of targets()) if (o !== e && !o.dead && Math.hypot(o.wx - e.wx, o.y - e.y) < 110) setStatus(o,'poison',{ t: 3000, n: 3, d: Math.max(2, e.poison.d), k: 0 });
   }
   if (hasSpec('shatter') && e && e.frozen > 0) {
     const d = Math.min(200, Math.round(e.maxHp * .6)); particle(e.wx, e.y, '#cfefff', 18, 6); impact(4);

@@ -1,5 +1,5 @@
 import {stepWeaponAttack,stepCombatBodyPose} from '../combat/weaponAttackFrame.js';
-import {knock} from '../combat/meleeRules.js';
+import {knock,resolvePlungeLanding} from '../combat/meleeRules.js';
 export {knock} from '../combat/meleeRules.js';
 import {consumePotion} from '../combat/potionRules.js';
 import {stepPlayerMotion} from '../combat/playerMotionRules.js';
@@ -134,14 +134,7 @@ export const player = {
     shake.t = Math.max(shake.t, 12); S.hitStop = Math.max(S.hitStop, 70); flash('#221100', .25);
     this.shock = { x: this.x, y: this.y + 18, life: 320 };
     for (let i = 0; i < 2; i++) { addPart(this.x - 20, this.y + 16, '#8a7a6a', 8, 5); addPart(this.x + 20, this.y + 16, '#ffaa44', 6, 5); }
-    for (const e of game.enemies) {
-      if (e.dead) continue;
-      const dx = e.wx - this.x;
-      if (Math.abs(dx) < 95 && Math.abs(e.y - this.y) < 55) {
-        const d = Math.round((34 + Math.floor(game.spellPow * .5)) * S.kit.stats.dmgMult + S.kit.stats.dmg);
-        e.hit(d); floatTxt(e.wx, e.y - 32, '-' + d, '#ff8844'); knock(e, dx >= 0 ? 1 : -1, 9);
-      }
-    }
+    resolvePlungeLanding(this,game.enemies,S.kit.stats,game.spellPow,(e,d)=>e.hit(d),(e,d)=>floatTxt(e.wx,e.y-32,'-'+d,'#ff8844'));
   },
 
   moveAngle(d,t){return moveAngle(d,t);},

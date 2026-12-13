@@ -37,3 +37,15 @@ export function resolveMeleeContacts(f,targets,{moves,stats,meleeDamage,backstab
  }
  return landed;
 }
+
+// Original landing shock: damage and knockback, independent of rendering.
+export function resolvePlungeLanding(f,targets,stats,spellPower,hitEnemy,onHit=()=>{}){
+    for (const e of targets) {
+      if (e.dead) continue;
+      const dx = e.wx - f.x;
+      if (Math.abs(dx) < 95 && Math.abs(e.y - f.y) < 55) {
+        const d = Math.round((34 + Math.floor(spellPower * .5)) * stats.dmgMult + stats.dmg);
+        hitEnemy(e,d); onHit(e,d); knock(e, dx >= 0 ? 1 : -1, 9);
+      }
+    }
+}
