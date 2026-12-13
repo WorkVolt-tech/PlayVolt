@@ -1,8 +1,9 @@
+import {VOID_SWARM_TIMING,createVoidSwarmRift,stepVoidSwarmRift} from './voidSwarmRules.js';
 // Original creature and Echo active rules. Draw callbacks are never called by the authoritative simulation.
 export const CREATURE_ACTIVE_IDS=Object.freeze(["bramble","wisp","briar","ghoul","rot","plague","hex","miasma","brass","tesla","spark","tinker","gyro","rimespear","frostwing","rimeshroud","glacier","avalanche","aegis","seraph","statue","voidphase","abyssal","voidbat","caller","husk","echo_retainer","echo_memory","echo_scribe"]);
-export const CREATURE_REFINEMENT_PENDING=Object.freeze(["rot","gyro","voidbat","spark","ghoul","glacier","avalanche","abyssal"]);
+export const CREATURE_REFINEMENT_PENDING=Object.freeze(["rot","gyro","spark","ghoul","glacier","avalanche","abyssal"]);
 export const STORY_CREATURE_READY=Object.freeze(CREATURE_ACTIVE_IDS.filter(id=>!CREATURE_REFINEMENT_PENDING.includes(id)));
-export function createCreatureSoulRules({player,game,ground,ctx,shake,addFx,burst,drawBat,missile,nearest,zap,addPart,floatTxt,worldToScreen,glow,updateHP,now=Date.now,random=Math.random,isCurrent=e=>!e.dead,setPoison=(e,s)=>{e.poison=s;},ghost=g=>player.ghosts.push(g)}){
+export function createCreatureSoulRules({player,game,ground,ctx,shake,addFx,burst,drawBat,missile,nearest,zap,addPart,floatTxt,worldToScreen,glow,updateHP,now=Date.now,random=Math.random,isCurrent=e=>!e.dead,setPoison=(e,s)=>{e.poison=s;},ghost=g=>player.ghosts.push(g),moveRiftTarget=()=>{}}){
 const D = (g, k, base, m = 1) => Math.round((base + g.spellPow * m) * k);
 const foes = () => game.enemies.filter(e => !e.dead && !e.hidden);
 const around = (x, y, r) => foes().filter(e => Math.hypot(e.wx - x, e.y - y) < r);
@@ -263,10 +264,25 @@ const CREATURE_FX = ({
   },
   // 🌌 bats open small rifts on 4 foes
   voidbat(g, k) {
+    // Keep the story bat approach and rank scaling; contacts now seed fixed rifts.
     const d = D(g, k, 15, .9), ts = nearest(g, player.x, player.y, 4); if (!ts.length) return false;
-    ts.forEach((e, i) => game.later(i * 70, () => flyTo(e, 260, (sx, y, t, dir) => { drawBat(sx, y, t * .06, 1, dir); glow(sx, y, '#a050ff', 8, .4); }, t => {
-      const x = t.wx, y = t.y; ring(x, y, '#a050ff', 60, 380, .6);
-      for (const o of around(x, y, 75)) { if (!o.isBoss) o.vx += Math.sign(x - o.wx) * 3; zap(o, Math.round(d * (o === t ? 1 : .5)), '#c080ff'); } })));
+    ts.forEach((e, i) => game.later(i * 70, () => flyTo(e, 260, (sx, y, t, dir) => { drawBat(sx, y, t * .06, 1, dir); glow(sx, y, '#a050ff', 8, .4); }, primary => {
+      const state=createVoidSwarmRift({x:primary.wx,y:primary.y,damage:d});
+      addFx({state,update(dt){return stepVoidSwarmRift(state,dt,foes(),{
+       active:()=>!player.dead&&player.hp>0&&player.connected!==false,eligible:isCurrent,pullFactor:e=>e.isBoss?0:1,move:moveRiftTarget,
+       // Retain the original story full primary / half collateral damage budget.
+       hit:(e,damage)=>zap(e,Math.round(damage*(e===primary?1:.5)),'#c080ff'),
+       onBurst:r=>{ring(r.x,r.y,'#a050ff',VOID_SWARM_TIMING.radius,380,.6);burst(r.x,r.y,['#8a2aff','#a050ff','#e0b0ff'],12,4);}
+      });},draw(){
+       const x=worldToScreen(state.x),y=state.y,t=state.elapsed/VOID_SWARM_TIMING.duration;
+       ctx.save();ctx.globalCompositeOperation='lighter';glow(x,y,'#a050ff',20+10*t,.45);
+       ctx.strokeStyle='#c080ff';ctx.globalAlpha=.65;ctx.lineWidth=2;
+       ctx.beginPath();ctx.ellipse(x,y,VOID_SWARM_TIMING.radius,VOID_SWARM_TIMING.height,0,0,Math.PI*2);ctx.stroke();
+       ctx.translate(x,y);ctx.rotate(state.elapsed*.012);
+       for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(0,0,8+i*7,i,i+3.7);ctx.stroke();}
+       ctx.restore();
+      }});
+    })));
   },
   // 👁️ an eye that fires void bolts
   caller(g, k) {
