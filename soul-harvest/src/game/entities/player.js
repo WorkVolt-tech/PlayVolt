@@ -1,4 +1,5 @@
 import {sharedDamageMultiplier} from '../sharedCombat.js';
+import { chainAt, selectAttack, advanceAttackTime, releaseDueShots } from '../combat/attackRules.js';
 // The knight: movement, jumping, dashing, crouching, melee timeline, damage, levelling; and the melee move sets.
 import { damageTaken, poise } from '../combat/attrs.js';
 import { bbox, sweep } from '../combat/blade.js';
@@ -24,24 +25,6 @@ import { platforms, pushOutSolids, resolveGroundCollision, solidUnder } from '..
 export const PLAYER_BASE_HP = 120;
 // Whip strikes need time for the cord to load and settle. Keep the crack
 // itself fast, while making both ground swings and the air spin readable.
-function whipTiming(def) {
-  const air=def.whipStyle==='helicopter';
-  const wind=Math.round(def.a0*(air?.72:1.25));
-  const active=Math.round((def.a1-def.a0)*(air?.85:1.12));
-  const recovery=Math.round(Math.max(0,def.dur-def.a1)*(air?.65:1.25));
-  const a0=wind,a1=wind+active;
-  return {...def,a0,a1,dur:a1+Math.max(air?60:85,recovery)};
-}
-const chainAt=d=>d.a1+(d.chainDelay ?? (d.whipStyle==='underhand'||d.whipStyle==='overhand'?85:25));
-// Map re-timed multi-hit moves onto their original hit-reset boundaries.
-function rehitTick(d,t) {
-  const q=d.rehitSource;
-  if(!q)return Math.floor(t/d.rehit);
-  const mapped=t<=d.a0?t*q.a0/Math.max(1,d.a0):
-    t<=d.a1?q.a0+(t-d.a0)*(q.a1-q.a0)/Math.max(1,d.a1-d.a0):
-    q.a1+(t-d.a1);
-  return Math.floor(mapped/q.interval+1e-9);
-}
 // XP to go from level L to L+1: grows gently so levels keep pace with the regions (rather than 1.4x per level)
 export const xpFor = L => Math.round(30 + 12 * L + .7 * L * L);
 export const player = {
@@ -288,13 +271,10 @@ export const player = {
       // attack timeline: wind-up → active → recovery (chainable)
       if (this.atk) {
         const a = this.atk, d = a.def;
-        const prevT = a.t;
-        a.t += dt * (1 + gearAttackSpeed() + fireRateBonus() + (S.ATK.trait.mana ? (S.kit.stats.castSpeed || 0) / 100 : 0));
-        if (d.rehit && rehitTick(d,a.t) !== rehitTick(d,prevT)) a.hit.clear();     // mastery spins hit again
+        const prevT=advanceAttackTime(a,dt,1 + gearAttackSpeed() + fireRateBonus() + (S.ATK.trait.mana ? (S.kit.stats.castSpeed || 0) / 100 : 0));
         if (d.onCut && !a.cutDone && a.t >= d.a1) { a.cutDone = true; d.onCut(); }   // casting speed speeds staff / wand casts                          // attack speed from gear (and Frenzy)
         if (d.shot) {                                                  // ranged / magic: loose the shot at the release time
-          const fires = d.fires || [d.a0]; a.fired = a.fired || 0;
-          while (a.fired < fires.length && a.t >= fires[a.fired]) { a.fired++; a.lunged = true; fireShots(this, d); }
+          releaseDueShots(a,()=>fireShots(this,d));
           this.atkBox = null;
         } else if (!a.lunged && a.t >= d.a0) {
           a.lunged = true;
@@ -417,31 +397,7 @@ export const player = {
       return;
     }
     if (S.ATK.ranged && !canFire()) return;                  // gun empty: reloading
-    let def;
-    if (S.ATK.type==='staff' && down) def=S.ATK.crouch;
-    else if (held.up && !down) def = S.ATK.up;                 // Up + Attack: rising slash / upward stab (anti-air)
-    else if (!this.onGround) {
-      def = S.ATK.air;
-      // ranged weapons in the air shoot straight ahead; hold forward (left/right) while shooting to aim diagonally down
-      if (S.ATK.type!=='staff' && S.ATK.ranged && def.shot && !(held.left || held.right)) def = def.level0 || (def.level0 = { ...def, aim: 0 });   // a level copy of the air shot, made once
-    }
-    else if (down) def = S.ATK.crouch;
-    else if(S.ATK.type==='whip'){
-      // Two alternating ground hits. Reuse the existing opener and finisher
-      // stats, with distinct animation styles; never mutate the shared moves.
-      const chain=S.ATK.combo,step=this.comboStep%2;
-      const base=chain[step?chain.length-1:0];
-      def={...base,whipStyle:step?'overhand':'underhand'};
-      this.comboStep=(step+1)%2;this.combo=step+1;
-    }
-    else { const n = S.ATK.combo.length; def = S.ATK.combo[this.comboStep % n]; this.comboStep = (this.comboStep + 1) % n; this.combo = this.comboStep === 0 ? n : this.comboStep; }
-    if(S.ATK.type==='whip' && def===S.ATK.air){
-      // Enough active time for one readable full revolution; existing
-      // landing cancellation and one-hit-per-target tracking still apply.
-      const a0=Math.max(def.a0,95),a1=Math.max(def.a1,a0+240);
-      def={...def,whipStyle:'helicopter',a0,a1,dur:Math.max(def.dur,a1+100)};
-    }
-    if(S.ATK.type==='whip' && !def.shot && def.id!=='plunge') def=whipTiming(def);
+    const def=selectAttack(this,S.ATK,held,down);
     this.comboT = def.dur + 380;
     this.atk = { def, t: 0, hit: new Set(), lunged: false, prev: {} };
     if (this.queued) { this.queued = 0; this.buffer = chainAt(def) + 160; }   // one extra fast press carries to the next hit
