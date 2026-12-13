@@ -1,3 +1,4 @@
+import {createDuskrunnerActives} from './duskrunnerActiveRules.js';
 import {createGravewardenActives} from './gravewardenActiveRules.js';
 import {createClassCatalogue} from './classCatalogue.js';
 import {createClassState,createClassRules,stepBleeds} from './classRules.js';
@@ -12,7 +13,7 @@ import { glow } from '../entities/enemy.js';
 import { player } from '../entities/player.js';
 import { game } from '../game.js';
 import { FAMILY } from '../loot/items.js';
-import { platforms } from '../world/level.js';
+import { platforms,WORLD_W } from '../world/level.js';
 
 // active skill, two passives, an enhancement that changes its active, and a specialization unlocked by investing
 // deeply in that branch. 1 skill point (SP) per level. Attributes stay separate — but every class skill scales
@@ -114,7 +115,6 @@ export function skillEntry(id) {
 
 // mana / HP cost of a cast, and Inferno Heart's free 4th cast. Returns { ok, mult } (mult = damage multiplier)
 // ── the nine actives ──────────────────────────────
-const solidAt = (x, y, w, h) => platforms.some(q => q.kind === 'solid' && !q.off && !q.spirit && x + w / 2 > q.wx && x - w / 2 < q.wx + q.w && y + h / 2 > q.y && y - h / 2 < q.y + q.h);
 const foes = () => game.enemies.filter(e => !e.dead && !e.hidden);
 function ring(x, y, col, R, ms = 380, flat = .35) {
   addFx({ t: 0, update(dt) { this.t += dt; return this.t < ms; },
@@ -125,34 +125,14 @@ function ring(x, y, col, R, ms = 380, flat = .35) {
 // to the foes it reaches, the weapon decides how it reaches them.
 const run = (id, col) => (e, dmg) => skillHit(e, dmg, id, col);
 function gravewardenActives(){return createGravewardenActives({player,fx,treeRank,skillDmg,skillHit,art,hasTarget,later:(ms,fn)=>game.later(ms,fn),heal,bloodMult,impact:n=>{shake.t=Math.max(shake.t,n);},hitStop:n=>{S.hitStop=Math.max(S.hitStop,n);},flash,addPart,floatTxt});}
+function duskrunnerActives(){return createDuskrunnerActives({player,fx,treeRank,skillDmg,skillHit,attrScale,stats:ks,art,hasTarget,later:(ms,fn)=>game.later(ms,fn),targets:()=>game.enemies,weaponType,platforms:()=>platforms,width:()=>WORLD_W,ghost:g=>player.ghosts.push(g),ring,addFx,glow,worldToScreen,flash,addPart,floatTxt});}
 const CAST = {
   slam(r,k){return gravewardenActives().slam(r,k);},
   bastion(r,k){return gravewardenActives().bastion(r,k);},
   rend(r,k){return gravewardenActives().rend(r,k);},
-  deadeye(r) {
-    fx.deadeye = { n: 3 + Math.floor(r / 2), t: 8000, bonus: .05 * r, as: treeRank('focus') ? [.2, .35, .5][treeRank('focus') - 1] : 0 };
-    floatTxt(player.x, player.y - 60, 'DEADEYE ×' + fx.deadeye.n, '#ffe08a'); flash('#221a00', .15);
-    if (hasTarget('strike')) art({ mode: 'strike', D: markDmg(r), col: '#ffe08a', label: false, still: true }, run('deadeye', '#ffe08a'));   // a marking blow with your weapon
-  },
-  fan(r, k) {
-    if (!hasTarget('strike')) return false;
-    const d = skillDmg('fan', r) * k, through = treeRank('lingering');
-    const dosed = new Set();   // one poison stack per foe per cast, however many hits the weapon lands
-    art({ mode: 'strike', D: d * 2.2 * (1 + .15 * through), col: '#9aff6a', onHit(e) { if (e.dead || dosed.has(e)) return; dosed.add(e); e.poison = { t: 3000, n: Math.min(3, ((e.poison && e.poison.n) || 0) + 1), d: Math.max(2, Math.round(d * .35)), k: 0 }; addPart(e.wx, e.y, '#7acc2a', 3, 2); } }, run('fan', '#9aff6a'));
-  },
-  shade(r, k) {
-    const d = skillDmg('shade', r) * k, x0 = player.x; let x = player.x;
-    for (let s = 0; s < 170; s += 6) { const nx = x + player.dir * 6; if (solidAt(nx, player.y, player.w, player.h - 4)) break; x = nx; }
-    const lo = Math.min(x0, x), hi = Math.max(x0, x);
-    for (const e of foes()) if (e.wx > lo - 10 && e.wx < hi + 10 && Math.abs(e.y - player.y) < 50) { e.lastWeapon = weaponType(); skillHit(e, d * .6, 'shade', '#c8b0ff'); }
-    for (let i = 0; i < 5; i++) player.ghosts.push({ x: x0 + (x - x0) * i / 5, y: player.y, dir: player.dir, life: 12 });
-    player.x = x; player.iframes = Math.max(player.iframes, 400); player.vx = player.dir * 3;
-    game.later(90, () => { if (hasTarget('strike')) art({ mode: 'strike', D: d * .5, col: '#c8b0ff' }, run('shade', '#c8b0ff')); });   // you come out of the dash with your weapon's strike
-    const a = treeRank('afterimage');
-    if (a) addFx({ t: 0, update(dt) { this.t += dt; if (this.t >= 500 && !this.done) { this.done = true; ring(x0, player.y, '#c8b0ff', 80, 300, .6);
-      for (const e of foes()) if (Math.hypot(e.wx - x0, e.y - player.y) < 80) skillHit(e, d * [.5, .75, 1][a - 1], 'shade', '#c8b0ff'); } return this.t < 520; },
-      draw() { if (this.done) return; glow(worldToScreen(x0), player.y - 6, '#8a6aff', 16, .5); } });
-  },
+  deadeye(r,k){return duskrunnerActives().deadeye(r,k);},
+  fan(r,k){return duskrunnerActives().fan(r,k);},
+  shade(r,k){return duskrunnerActives().shade(r,k);},
   comet(r, k) {
     if (!hasTarget('strike')) return false;
     const d = skillDmg('comet', r) * k, splashed = new Set(), f = treeRank('firestorm'); let burned = false;
@@ -181,7 +161,6 @@ function firestorm(tx, ty, d, f) {
     draw() { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .35; ctx.fillStyle = '#ff5a1a'; ctx.beginPath(); ctx.ellipse(worldToScreen(tx), ty + 16, 90, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
 }
 // Deadeye's marking blow: DEX/LUK and the weapon's quality
-const markDmg = r => Math.round((16 + 4 * r) * attrScale({ dex: 1, luk: .5 }) * (ks().dmgMult || 1) * (1 + (ks().dmgPct || 0) / 100));
 
 // ── per-frame upkeep (timers, bleeding, spirits) and drawing ──
 export function updateClass(dt){

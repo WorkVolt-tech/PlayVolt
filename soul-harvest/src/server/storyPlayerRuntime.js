@@ -1,3 +1,4 @@
+import {createDuskrunnerActives} from '../game/combat/duskrunnerActiveRules.js';
 import {createGravewardenActives} from '../game/combat/gravewardenActiveRules.js';
 import {createStoryWeaponArts} from './storyWeaponArts.js';
 import {glacierLocked,clearGlacierInputs} from '../game/combat/glacierChargeRules.js';
@@ -72,7 +73,9 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
  const baseSkills=route?createStoryBaseEffects({fighter:f,kit,terrain,targets:liveTargets,forms,hitEnemy,setStatus,bloodMult:offensive.bloodMult,critChance:offensive.critChance,critMult:offensive.critMult,random,now:route.now,quake:(x,y,d,R)=>resolveFormQuake(liveTargets(),x,y,d,R,formHit,knock),echoRing:(x,y,d,R)=>resolveFormEcho(liveTargets(),x,y,d,R,formHit)}):null;
  const skillEffects=legendary?{supported:id=>baseSkills.supported(id),cast:(id,...args)=>baseSkills.supported(id)?baseSkills.cast(id,...args):legendary.cast(id,...args)}:null;
  const classArts=route?createStoryWeaponArts({fighter:f,kit,moves,terrain,targets:liveTargets,ammoHit:(s,e,d)=>ranged?.ammoHit(s,e,d),classSoul:(e,d)=>weaponSouls?.classSoul(e,d),random}):null;
- const classActives=classArts?createGravewardenActives({player:f,fx:cr.fx,treeRank:id=>progress.tree?.[id]||0,skillDmg:cr.skillDmg,skillHit:cr.skillHit,art:classArts.art,hasTarget:classArts.hasTarget,later:classArts.schedule,heal:n=>{if(n>0&&!f.dead)f.hp=Math.min(f.maxHp,f.hp+n);},bloodMult:offensive.bloodMult,setStatus}):null;
+ const gravewardenActives=classArts?createGravewardenActives({player:f,fx:cr.fx,treeRank:id=>progress.tree?.[id]||0,skillDmg:cr.skillDmg,skillHit:cr.skillHit,art:classArts.art,hasTarget:classArts.hasTarget,later:classArts.schedule,heal:n=>{if(n>0&&!f.dead)f.hp=Math.min(f.maxHp,f.hp+n);},bloodMult:offensive.bloodMult,setStatus}):null;
+ const duskrunnerActives=classArts?createDuskrunnerActives({player:f,fx:cr.fx,treeRank:id=>progress.tree?.[id]||0,skillDmg:cr.skillDmg,skillHit:cr.skillHit,attrScale:cr.attrScale,stats,art:classArts.art,hasTarget:classArts.hasTarget,later:classArts.schedule,addFx:classArts.addFx,targets:liveTargets,weaponType:()=>moves.type,platforms:()=>terrain.platforms,width:()=>terrain.width,setStatus,isCurrent:e=>liveTargets().includes(e)&&!e.dead&&!e.hidden}):null;
+ const classActives=classArts?{...gravewardenActives,...duskrunnerActives}:null;
  const skillSlots=skillEffects?createStorySkillSlots({fighter:f,kit,progress,forms,classRules:cr,effects:skillEffects,classActives,spellPower:()=>spellPower,cooldowns:skillCD}):null;
  const cancelSkills=()=>{legendary?.cancel();baseSkills?.cancel();classArts?.cancel();skillTimers.length=0;};
  let attunement='fire';
