@@ -33,6 +33,13 @@ export default function DuelFighters({match}){
  if(id!==m.id){id=m.id;for(const a of actors)Object.assign(a,{x:null,y:null,phase:0,attackAt:null,wasAttack:false});}
  const bg=ctx.createLinearGradient(0,0,0,220);bg.addColorStop(0,'#17101e');bg.addColorStop(1,'#372436');ctx.fillStyle=bg;ctx.fillRect(0,0,600,270);
  ctx.fillStyle='#261e2c';ctx.fillRect(0,227,600,43);ctx.strokeStyle='#9b8055';ctx.beginPath();ctx.moveTo(0,227);ctx.lineTo(600,227);ctx.stroke();
+ for(const pet of m.summons||[]){
+ const x=Number(pet.x),y=189-Number(pet.y),color=SOUL[pet.skill]?.col||'#bd8dff';
+ ctx.save();ctx.translate(x,y);ctx.fillStyle=color;ctx.strokeStyle=color;ctx.shadowColor=color;ctx.shadowBlur=10;ctx.lineWidth=2;
+ if(pet.skill==='tesla'){ctx.fillStyle='#73583b';ctx.fillRect(-5,0,10,36);ctx.fillStyle=color;for(let j=0;j<4;j++){ctx.beginPath();ctx.ellipse(0,j*7,9-j,3,0,0,Math.PI*2);ctx.stroke();}ctx.beginPath();ctx.arc(0,-3,5+Math.sin(now*.014),0,Math.PI*2);ctx.fill();}
+ else{ctx.translate(0,Math.sin(now*.005)*4);ctx.beginPath();ctx.ellipse(0,0,12,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#24132e';ctx.beginPath();ctx.ellipse(0,0,4,7,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f1dfff';ctx.fillRect(-1,-3,2,3);}
+ ctx.restore();
+ }
  for(const hazard of m.hazards||[]){
  const x=Number(hazard.x),r=Number(hazard.radius),sid=hazard.skill,clock=Date.parse(m.serverNow),armed=clock>=Date.parse(hazard.start),color=SOUL[sid]?.col||'#acb77b',floor=226;
  ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=armed?9:0;ctx.lineWidth=2;
@@ -76,6 +83,7 @@ export default function DuelFighters({match}){
  const sid=String(shot.kind).slice(5),angle=shot.heading!=null?-Number(shot.heading):Math.atan2(-Number(shot.vy||0),dir*Number(shot.speed||380));
  ctx.translate(x,y);ctx.rotate(angle);
  if(['bone','rimespear'].includes(sid)){ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-8,-3);ctx.lineTo(-8,3);ctx.closePath();ctx.fill();}
+ else if(['bat','frostwing','voidbat','gyro'].includes(sid)){const flap=Math.sin(now*.035+Number(shot.x)*.05)*5;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-10,-5+flap);ctx.lineTo(-7,4);ctx.lineTo(0,2);ctx.lineTo(7,4);ctx.lineTo(10,-5+flap);ctx.closePath();ctx.fill();ctx.beginPath();ctx.arc(0,0,3,0,Math.PI*2);ctx.fill();}
  else if(sid==='seraph'){ctx.beginPath();ctx.ellipse(0,0,10,2.5,0,0,Math.PI*2);ctx.fill();}
  else if(sid==='gear'){ctx.rotate(now*.012);for(let j=0;j<8;j++){ctx.rotate(Math.PI/4);ctx.fillRect(-1.5,-8,3,3);}ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();}
  else if(sid==='skull'){ctx.beginPath();ctx.arc(0,0,6,0,Math.PI*2);ctx.fill();ctx.fillRect(-4,3,8,4);ctx.fillStyle='#231726';ctx.fillRect(-3,-2,2,3);ctx.fillRect(1,-2,2,3);}
