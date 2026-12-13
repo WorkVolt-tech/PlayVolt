@@ -11,6 +11,20 @@
       "name": "PREVIEW_ROOMS",
       "type": "durable_object_namespace",
       "class_name": "PreviewRoom"
+    },
+    {
+      "name": "PREVIEW_ROOM_CODES",
+      "type": "plain_text",
+      "text": ""
+    },
+    {
+      "name": "PREVIEW_ADMISSION",
+      "type": "ratelimit",
+      "namespace_id": "115001",
+      "simple": {
+        "limit": 12,
+        "period": 60
+      }
     }
   ],
   "migrations": {
