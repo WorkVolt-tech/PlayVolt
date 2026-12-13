@@ -3,13 +3,13 @@
 const noop=()=>{};
 const no=()=>false;
 export function takeDamage(f,d,fromX,{
- incomingScale=()=>1,onDodge=noop,guardBlock=()=>-1,soulPhase=no,creatureGuard=no,
+ scaleIncoming=d=>Math.max(1,Math.round(d)),onDodge=noop,guardBlock=()=>-1,soulPhase=no,creatureGuard=no,
  damageTaken=d=>d,guardHit=d=>d,wardAbsorb=d=>d,cheatDeath=no,poise=()=>0,unstoppable=no,hasArmor=no,
  particle=noop,text=noop,flashFx=noop,updateMP=noop,updateHP=noop,impact=noop,showMsg=noop
 }={}){
 
     if (f.dead) return;
-    if (fromX !== undefined) d = Math.max(1, Math.round(d * incomingScale()));   // enemies hit harder in higher-level regions
+    if (fromX !== undefined) d = scaleIncoming(d);   // enemies hit harder in higher-level regions
     if (f.dodgeT > 0) {                                   // dash = dodge: attacks during it (and just after) miss
       if (!f.dodged) {
         f.dodged = true; onDodge(); particle(f.x, f.y, '#9fd4ff', 6, 3);
