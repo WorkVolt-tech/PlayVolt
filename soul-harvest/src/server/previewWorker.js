@@ -4,12 +4,23 @@ import {DurableObject} from 'cloudflare:workers';
 import {createPreviewRoom} from './previewRoom.js';
 import {STEP_MS} from './previewMatch.js';
 const origin='https://soul-harvest-crimson-keep-ph.playvolt-soul-harvest.pages.dev';
+// Preview-only allowlist: at most two private, high-entropy room IDs.
+// Empty or malformed configuration fails closed before allocating a Durable Object.
+export function allowedPreviewRoom(code,configured){
+ const ids=typeof configured==='string'?configured.split(',').map(s=>s.trim()).filter(Boolean):[];
+ return ids.length>0&&ids.length<=2&&ids.every(id=>/^[a-f0-9]{32}$/.test(id))&&ids.includes(code);
+}
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
 export default {
  async fetch(request,env){
   const url=new URL(request.url),code=url.pathname.match(/^\/preview\/([a-zA-Z0-9_-]{22,64})$/)?.[1];
   if(request.method!=='GET'||!code||request.headers.get('Origin')!==origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Not found',{status:404});
   if(env.PREVIEW_ENABLED!=='true')return new Response('Preview disabled',{status:503});
+  if(!allowedPreviewRoom(code,env.PREVIEW_ROOM_CODES))return new Response('Not found',{status:404});
+  // Bound admission attempts before opening a socket or allocating a room.
+  const ip=request.headers.get('CF-Connecting-IP');
+  if(!ip||!env.PREVIEW_ADMISSION)return new Response('Preview unavailable',{status:503});
+  if(!(await env.PREVIEW_ADMISSION.limit({key:ip})).success)return new Response('Too many attempts',{status:429});
   return env.PREVIEW_ROOMS.getByName(code).fetch(request);
  }
 };
@@ -24,7 +35,7 @@ export class PreviewRoom extends DurableObject{
   this.connections=new Set();this.timer=null;this.finishedAt=null;this.createdAt=saved?.createdAt??Date.now();
  }
  fetch(request){
-  if(this.env.PREVIEW_ENABLED!=='true'||request.headers.get('Origin')!==origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Forbidden',{status:403});
+  if(!allowedPreviewRoom(new URL(request.url).pathname.split('/').at(-1),this.env.PREVIEW_ROOM_CODES)||this.env.PREVIEW_ENABLED!=='true'||request.headers.get('Origin')!==origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Forbidden',{status:403});
   if(this.connections.size>=4||this.room.phase()==='closed'||this.finishedAt!==null||Date.now()-this.createdAt>300000||this.room.phase()==='waiting'&&Date.now()-this.createdAt>60000)return new Response('Room unavailable',{status:409});
   const [client,server]=Object.values(new WebSocketPair());server.accept();
   const peer={send:m=>{if(server.readyState===1)server.send(JSON.stringify(m));}};
