@@ -290,17 +290,18 @@ export function updateWeaponShots(dt, enemies) {
     s.trail.push([s.x, s.y]); if (s.trail.length > (s.kind === 'orb' ? 8 : 5)) s.trail.shift();
     for (let k = 0; k < 2 && s.life > 0; k++) {          // two half-steps so fast bolts can't skip a thin foe
       if(s.staffBolt){const nx=s.x+s.vx/2,ny=s.y+s.vy/2;if(staffContact(s,enemies,s.x,s.y,nx,ny))break;s.x=nx;s.y=ny;s.vy+=s.grav/2;continue;}
-      const px=s.x,py=s.y;s.x+=s.vx/2;s.y+=s.vy/2;s.vy+=s.grav/2;
-      if (inSolid(s.x, s.y) && !s.soul?.spectral && !s.spectral) {   /* wraith shots pass through walls */ if (s.aoe) orbBurst(s, enemies); else addPart(s.x, s.y, s.kind === 'bullet' ? '#ffe9a0' : '#bba890', s.kind === 'bullet' ? 3 : 4, 3); s.life = 0; break; }
-      for (const e of enemies) {
-        if (e.dead || e.hidden || s.hit.has(e)) continue;
-        if (enemyContact(e,px,py,s.x,s.y,s.r,s.r)<=1) {
-          s.hit.add(e);
-          if (s.aoe) { orbBurst(s, enemies,e); s.life = 0; break; }
-          strike(s, e);
-          if (--s.left <= 0) { s.life = 0; break; }
-        }
+      const px=s.x,py=s.y,nx=px+s.vx/2,ny=py+s.vy/2;
+      const wall=s.soul?.spectral||s.spectral?Infinity:wallContact(platforms,px,py,nx,ny);
+      const contacts=[];
+      for(const e of enemies){if(e.dead||e.hidden||s.hit.has(e))continue;const t=enemyContact(e,px,py,nx,ny,s.r,s.r);if(t<=1&&t<wall)contacts.push({e,t});}
+      contacts.sort((a,b)=>a.t-b.t);
+      for(const {e,t} of contacts){if(e.dead||e.hidden||s.hit.has(e))continue;s.x=px+(nx-px)*t;s.y=py+(ny-py)*t;s.hit.add(e);
+        if(s.aoe){orbBurst(s,enemies,e);s.life=0;break;}
+        strike(s,e);if(--s.left<=0){s.life=0;break;}
       }
+      if(s.life<=0)break;
+      if(wall<=1){s.x=px+(nx-px)*wall;s.y=py+(ny-py)*wall;if(s.aoe)orbBurst(s,enemies);else addPart(s.x,s.y,s.kind==='bullet'?'#ffe9a0':'#bba890',4,3);s.life=0;break;}
+      s.x=nx;s.y=ny;s.vy+=s.grav/2;
     }
     if (s.life > 0 && --s.life <= 0 && s.aoe) orbBurst(s, enemies);           // orbs pop at the end of their flight
   }
@@ -319,7 +320,7 @@ export function drawWeaponShots() {
     const a = Math.atan2(s.vy, s.vx);
     if (s.kind === 'bullet') {
       ctx.globalCompositeOperation = 'lighter'; ctx.translate(sx, s.y); ctx.rotate(a);
-      ctx.strokeStyle = s.col; ctx.globalAlpha = .45; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(0, 0); ctx.stroke();
+      ctx.strokeStyle = s.momentumTracer||s.col; ctx.globalAlpha = s.momentumTracer ? .8 : .45; ctx.lineWidth = s.momentumTracer?3.5:2.5; ctx.beginPath(); ctx.moveTo(s.momentumTracer?-24:-16, 0); ctx.lineTo(0, 0); ctx.stroke();
       ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(1, 0); ctx.stroke();
     } else if (s.kind === 'rocket') {
       ctx.translate(sx, s.y); ctx.rotate(a);
@@ -363,7 +364,7 @@ export function drawWeaponShots() {
 export function drawAmmo() {
   syncAmmo();
   if (!ammo.type || (ammo.left >= ammo.mag && !ammo.reloadT)) return;
-  const x = worldToScreen(player.x) - 14, y = player.y - 44, k = ammo.reloadT ? 1 - ammo.reloadT / S.ATK.trait.reload : ammo.left / ammo.mag;
+  const x = worldToScreen(player.x) - 14, y = player.y - 44, k = ammo.reloadT ? 1 - ammo.reloadT / (ammo.reloadMax||S.ATK.trait.reload) : ammo.left / ammo.mag;
   ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x - 1, y - 1, 30, 4);
   ctx.fillStyle = ammo.reloadT ? '#8aa8c8' : ammo.left <= ammo.mag * .25 ? '#ff6a4a' : '#ffe9a0'; ctx.fillRect(x, y, 28 * k, 2);
   ctx.restore();

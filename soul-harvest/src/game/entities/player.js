@@ -306,7 +306,7 @@ export const player = {
           addPart(this.x + this.dir * 30, this.y + d.oy, d.heavy ? '#ffaa44' : '#e8d8b0', d.heavy ? 10 : 5, d.heavy ? 6 : 4);
           if (d.heavy) shake.t = Math.max(shake.t, 3);
         }
-        if (d.shot) { /* no blade to trace */ } else if (a.t >= d.a0 && (S.ATK.type==='whip'?prevT:a.t-dt) <= d.a1) {
+        if (d.shot) { /* no blade to trace */ } else if (a.t >= d.a0 && prevT <= d.a1) {
           // trace every blade from where it was last step to where it is now — hits land only where steel passes
           const pts = [];
           for (const b of this.blades()) {
@@ -316,10 +316,10 @@ export const player = {
             a.prev[b.key]=b.pose;
           }
           const bb = bbox(pts);
-          this.atkBox = { pts, wx: (bb.x0 + bb.x1) / 2, y: (bb.y0 + bb.y1) / 2, w: bb.x1 - bb.x0, h: bb.y1 - bb.y0,
-                          dmg: d.dmg, kb: d.kb, stop: d.stop, shake: d.shake, heavy: d.heavy, pogo: d.pogo, pull: d.pull, stun: d.stun, launch: d.launch, exec: d.exec, hit: a.hit };
+          this.atkBox = bb ? { pts, wx: (bb.x0 + bb.x1) / 2, y: (bb.y0 + bb.y1) / 2, w: bb.x1 - bb.x0, h: bb.y1 - bb.y0,
+                          dmg: d.dmg, kb: d.kb, stop: d.stop, shake: d.shake, heavy: d.heavy, pogo: d.pogo, pull: d.pull, stun: d.stun, launch: d.launch, exec: d.exec, hit: a.hit } : null;
         } else this.atkBox = null;
-        if (a.t >= d.dur) { this.atk = null; this.atkBox = null; }
+        if (a.t >= d.dur) { this.atk = null; }
         else if (this.buffer > 0 && a.t >= chainAt(d) && !d.fires) this.startAttack(down);
       }
       if (!this.atk && ok && held.attack && autoFire()) this.buffer = 1;          // machine gun: hold to keep firing
