@@ -111,3 +111,66 @@ export function preparePlatformDrop(f,platforms,downTap,particle=noop){
 
     return {onPlatform,dropThrough};
 }
+
+export function wallBeside(f,platforms,side){
+    const edge = f.x + side * f.w / 2, top = f.y - f.h / 2 + 6, bot = f.y + f.h / 2 - 6;
+    return platforms.some(q => q.kind === 'solid' && !q.off && !q.spirit && Math.abs((side > 0 ? q.wx : q.wx + q.w) - edge) < 3 && q.y < bot && q.y + q.h > top);
+}
+  // the top of the wall beside you is within a double jump + grab: go up for it rather than kicking away
+export function ledgeNear(f,platforms,abilities){
+    if (!abilities.has('ledge')) return false;
+    const ex = f.x + f.wallDir * (f.w / 2 + 1), hands = f.y - f.h / 2;
+    return platforms.some(p => p.kind === 'solid' && !p.spirit && ex >= p.wx - 2 && ex <= p.wx + p.w + 2 && p.y < hands && hands - p.y < 120);
+}
+
+
+export function stepLedge(f,dt,left,right,upTap,downTap,dashTap,particle=noop){
+    // ledge grab (needs the ability): hang from an edge, Up / Jump to climb, Down to let go
+    if (f.climb) {
+      const c = f.climb; c.t += dt; const k = Math.min(1, c.t / 170), e = 1 - (1 - k) * (1 - k);
+      f.x = c.x0 + (c.x1 - c.x0) * e; f.y = c.y0 + (c.y1 - c.y0) * (k < .6 ? e / .84 : 1);
+      f.vx = 0; f.vy = 0; f.jumpBuf = 0;
+      if (k >= 1) { f.y = c.y1; f.climb = null; f.onGround = true; f.squash = .35; }
+      return true;
+    }
+    if (f.hang) {
+      const h = f.hang; h.x = h.side > 0 ? h.p.wx : h.p.wx + h.p.w; h.top = h.p.y;   // follows a moving ledge
+      f.vx = 0; f.vy = 0; f.atk = null; f.atkBox = null; f.dir = h.side;
+      f.x = h.x - h.side * (f.w / 2 + 1); f.y = h.top + f.h / 2 - 4;
+      const toward = h.side > 0 ? right && !left : left && !right;
+      h.held = toward ? (h.held || 0) + dt : 0;
+      if (f.jumpBuf > 0 || upTap || h.auto || h.held >= 260) {   // pull yourself up (one-way ledges at once; others if you keep pushing in)
+        f.hang = null; f.jumpBuf = 0;
+        f.climb = { t: 0, x0: f.x, y0: f.y, x1: h.x + h.side * (f.w / 2 + 3), y1: h.top - f.h / 2 - .5 };
+        particle(h.x, h.top, '#a89880', 4, 2);
+      } else if (downTap || (h.side > 0 ? left && !right : right && !left)) { f.hang = null; f.grabCD = 300; f.vy = 1; }
+      else if (dashTap) { f.hang = null; f.grabCD = 300; }       // dash away from the wall below
+      if (f.hang || f.climb) return true;
+    }
+
+  return false;
+}
+export function detectWallAndLedge(f,dt,left,right,platforms,abilities,particle=noop){
+    // wall slide (needs Wall Jump): pressing into a wall in mid-air slows the fall; jumping kicks off it
+    // wall slide (needs Wall Jump): in mid-air, hold toward a wall you're touching to grab it and slide down slowly;
+    // let go of the direction to drop off. Jump kicks off it (see the jump above).
+    if (f.wallT > 0) f.wallT -= dt;
+    if (f.clingCD > 0) f.clingCD -= dt;
+    if (abilities.has('walljump') && !f.onGround && !f.hang && !f.climb && !f.dashing && !f.plunging && !f.atk && !(f.clingCD > 0)) {
+      const side = right && !left ? 1 : left && !right ? -1 : 0;
+      if (side && wallBeside(f,platforms,side)) { if (!f.cling) { if (f.vy > 0) f.vy = 0; particle(f.x + side * 10, f.y, '#a89880', 3, 1.5); } f.cling = side; f.wallDir = side; f.wallT = 120; }
+      else f.cling = 0;
+    } else f.cling = 0;
+    if (f.grabCD > 0) f.grabCD -= dt;
+    if (abilities.has('ledge') && !f.onGround && f.vy > -1.5 && !f.dashing && !f.plunging && !(f.grabCD > 0) && (left !== right)) {
+      const side = right ? 1 : -1, reach = f.x + side * f.w / 2, hands = f.y - f.h / 2;
+      for (const p of platforms) {
+        if (p.spirit || p.cracked || p.off || p.w < 16) continue;
+        const ex = side > 0 ? p.wx : p.wx + p.w;                     // the edge nearest you
+        if (Math.abs(reach - ex) > 7 || hands < p.y - 8 || hands > p.y + 16) continue;
+        if (platforms.some(q => q !== p && q.kind === 'solid' && q.wx < ex + side * 4 + 12 && q.wx + q.w > ex + side * 4 - 12 && q.y < p.y && q.y + q.h > p.y - f.h)) continue;   // no room up there
+        f.hang = { p, x: ex, top: p.y, side, auto: p.kind !== 'solid' }; f.airJumps = 1; f.airDash = true; f.wallT = 0;   // floating one-way ledges mantle you straight up — never leave you hanging
+        particle(ex, p.y, '#a89880', 3, 1.5); break;
+      }
+    }
+}
