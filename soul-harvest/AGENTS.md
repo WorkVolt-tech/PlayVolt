@@ -10,6 +10,8 @@ Continue Soul Harvest in WorkVolt-tech/PlayVolt, root soul-harvest/, branch soul
 - Shared Supabase Game DB: eybzbtyfafmqbkulyvog. Use existing auth.users and profiles, game-prefixed objects and private schema. No separate permanent project or credentials in docs.
 
 ## Mandatory workflow
+- **Owner communication rule:** Fix and implement first. Minimize explanations, planning narration, repeated summaries, and unnecessary questions. When the owner says Next or Go, execute the next unfinished task immediately. Keep routine responses to a few lines: what changed, actual verification, any genuine blocker, and preview link when useful. Explain in depth only when explicitly requested. Spend the conversation and token budget on actual implementation, tests, commits, and updating this agent register and HANDOFF.md. Record technical details in the repository rather than repeating them in chat. Never sacrifice accurate blocker reporting or required verification to achieve brevity.
+
 - Fetch current affected files and inspect live schema/RPCs before editing. Surgical changes only; never overwrite current duel_tick with an older cumulative script.
 - Track each task as missing, partial, coded/staged, deployed/untested, validated, deferred, blocked, or audit required. A successful commit, SQL rollback test or static check is not a live gameplay test. Do not invent progress percentages, completion or test results.
 - Maintain individual named blockers, including rejected writes, missing dependencies, permissions, deployment gates, and untested flows. Keep historical resolved failures separate from active blockers. Do not circumvent a tool restriction.
