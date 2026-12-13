@@ -251,9 +251,20 @@ function spawnFrom(s) {
   const h = (t.h || 36) * (s.sp.elite ? 1.2 : 1);
   const y = t.flying ? s.sp.y : s.sp.y - h / 2 - 2;
   s.e = new Enemy(s.sp.elite ? challengeType(t, null, true) : t, s.sp.x, y, { lvl: world.map.lvl, elite: s.sp.elite });
-  s.e.partyKey='s'+i; game.enemies.push(s.e); s.t = 0;
+  s.e.partyKey='s'+i; s.e.sharedHomeX=s.sp.x;s.e.sharedHomeY=y;s.e.sharedRespawnMs=s.sp.respawn||14000;game.enemies.push(s.e); s.t = 0;
 }
 
+// Server generations, not individual client timers, determine shared respawns.
+export function restoreSharedSpawn(key,row){
+ const i=Number(key.slice(1)),s=world.spawners?.[i];if(!s)return;
+ const gen=Number.isInteger(row.generation)?row.generation:0,old=s.e;
+ if(old&&!old.dead&&(!old.sharedManaged||old.sharedGeneration===gen))return;
+ if(old?.sharedManaged&&old.sharedGeneration===gen&&old.dead)return;
+ if(old){old.dead=true;old.deathT=0;game.enemies=game.enemies.filter(e=>e!==old);}
+ spawnFrom(s);if(!s.e||s.e===old)return;
+ Object.assign(s.e,{sharedGeneration:gen,sharedManaged:true,sharedBaseHp:s.e.maxHp,wx:row.x,y:row.y,hp:row.hp,maxHp:row.maxHp});
+ addPart(s.e.wx,s.e.y,'#6a3a8a',10,3);
+}
 function spawnLegendary(h){
  const t=BOSSES[h.t],body=distinctMiniBoss(t,h.region),type=challengeType(body,({ash:'fire',blood:'fire',thorn:'roots',grave:'bones',rot:'poison',storm:'steam',rime:'nova',sun:'pillar',void:'tentacle'})[h.id]);
  const e=new Enemy(type,h.x,h.y-t.h/2-2,{lvl:world.map.lvl+2,hp:h.hp,name:h.name,boss:{...h,legendary:true}});
