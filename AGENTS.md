@@ -177,3 +177,7 @@ Before release, inspect the latest source and live schema, anticipate edge cases
 - When conversation capacity appears constrained, or the owner requests a handoff, provide the current prompt and link. Do not claim an exact remaining context limit. The persistent file is the source of truth; reconcile it against latest source and live schema before resuming.
 - The receiving agent must read AGENTS.md and the handoff, inspect the actual latest branch and schema, continue the next unfinished step without repeating completed work, and preserve preview-first release rules.
 - Never mark an untested feature as validated, omit known blockers, or record secrets, session tokens, or private account information. Explicitly track unfinished guest access, build checks, security reviews, and real-device validation.
+
+### 11a. Soul Harvest continuation register
+
+For work in `soul-harvest/`, read the game-local `soul-harvest/AGENTS.md` and `soul-harvest/HANDOFF.md` on the current working branch before editing. The local AGENTS file records the full named blocker register, staged/deployed distinctions, original controller requirements, and ordered unfinished work. Update both documents with evidence after meaningful milestones. Never omit blocked individual mechanics or conflate coded profiles, rollback checks, deployed changes and real gameplay validation. Keep preview-first and database approval rules intact.
