@@ -1,0 +1,30 @@
+/* Scoped multiplayer lobby: keep primary actions accessible on short displays. */
+.sh-mp-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;box-sizing:border-box;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#100b17ee}
+.sh-mp-panel.sh-auth-card{box-sizing:border-box;width:min(100%,480px);max-height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px;padding:16px;text-align:left;overflow:hidden}
+.sh-mp-panel *{box-sizing:border-box;min-width:0}
+.sh-mp-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.sh-mp-header h2{margin:0}
+.sh-mp-kicker{font:600 10px/1.2 system-ui,sans-serif;letter-spacing:.1em;color:#bf9a72;margin:0 0 4px}
+.sh-mp-tabs{display:flex;gap:4px;padding:3px;border:1px solid #5c475b;border-radius:8px;background:#110d19;flex:none}
+.sh-mp-tabs button,.sh-mp-small{background:#302038;color:#e9d9c7;border:1px solid #80607d;border-radius:6px;padding:9px 12px;min-height:42px;font:600 13px/1.25 system-ui,sans-serif;cursor:pointer}
+.sh-mp-tabs button{flex:1;border-color:transparent;background:transparent}
+.sh-mp-tabs button[aria-pressed=true]{background:#cba471;color:#201321;border-color:#edcda1}
+.sh-mp-content{display:grid;align-content:start;gap:8px;overflow:auto;overscroll-behavior:contain;min-height:0;flex:1}
+.sh-mp-content h3{font:600 16px/1.3 'Cinzel',Georgia,serif;color:#f0ddc4;margin:4px 0 0}
+.sh-mp-content p,.sh-mp-actions p{font:13px/1.4 system-ui,sans-serif;margin:0;color:#ccbdca}
+.sh-mp-code,.sh-mp-player{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid #594457;border-radius:8px;background:#241a2c;overflow-wrap:anywhere}
+.sh-mp-code small,.sh-mp-player small{display:block;font:12px/1.3 system-ui,sans-serif;color:#c6b5c6;margin-top:2px}
+.sh-mp-code strong{display:block;font:700 22px/1.2 system-ui,sans-serif;letter-spacing:.14em;color:#f2d7a7;user-select:all}
+.sh-mp-player strong{font:600 14px/1.3 system-ui,sans-serif;color:#f0ddc4}
+.sh-mp-ready,.sh-mp-wait{font:600 12px/1.2 system-ui,sans-serif;text-align:right;flex:none}
+.sh-mp-ready{color:#a9d6a5}.sh-mp-wait{color:#d5b17c}
+.sh-mp-actions{display:grid;gap:6px;flex:none}
+.sh-mp-panel .sh-auth-primary{margin:0;min-height:44px;padding:10px 12px}
+.sh-mp-join{display:grid;gap:8px}
+.sh-mp-join label{font:600 13px system-ui,sans-serif}
+.sh-mp-join input{width:100%;min-height:46px;padding:10px;border:1px solid #80607d;border-radius:6px;background:#110d19;color:#f2d7a7;font:600 18px system-ui,sans-serif;letter-spacing:.12em}
+.sh-mp-danger{color:#ffd2d2;border-color:#a85960}
+.sh-mp-error{flex:none;margin:0;max-height:3.5em;overflow:auto;font:12px/1.4 system-ui,sans-serif}
+.sh-mp-panel button:disabled{opacity:.55;cursor:default}
+.sh-mp-panel button:focus-visible,.sh-mp-panel input:focus-visible{outline:2px solid #eecb97;outline-offset:2px}
+@media(max-height:460px){.sh-mp-panel.sh-auth-card{gap:5px;padding:8px 12px}.sh-mp-header h2{font-size:16px}.sh-mp-kicker{font-size:9px}.sh-mp-content{gap:4px}.sh-mp-code,.sh-mp-player{padding:5px 8px}.sh-mp-code strong{font-size:17px}.sh-mp-tabs button,.sh-mp-small{min-height:36px;padding:6px 8px}.sh-mp-panel .sh-auth-primary{min-height:40px;padding:8px}.sh-mp-actions p{font-size:11px}}
