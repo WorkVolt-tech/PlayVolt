@@ -10,12 +10,12 @@ const finite=(v,f=0)=>Number.isFinite(v)?v:f;
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,finite(v,lo)));
 export const sharedPreview=()=>new URLSearchParams(location.search).get('sharedCombat')==='1';
 export function resetShared(){context=null;queue=[];attacks=[];seen.clear();serial++;}
-export function beginShared(party,map){if(context?.party!==party||context?.map!==map){resetShared();context={party,map,ready:false};}return serial;}
+export function beginShared(party,map){if(context?.party!==party||context?.map!==map){resetShared();context={party,map,ready:false,suspended:true};}return serial;}
 export function sharedBatch(){const events=attacks.slice(0,40);return {events,seeds:[...events.map(event=>({key:'attack_event',event})),...game.enemies.filter(e=>e.partyKey&&!e.dead).slice(0,100-events.length).map(e=>({key:e.partyKey,generation:e.sharedGeneration||0,homeX:e.sharedHomeX??e.wx,homeY:e.sharedHomeY??e.y,respawn:e.sharedRespawnMs||14000,hp:e.sharedBaseHp||e.maxHp,xp:Math.max(1,Math.round((e.type.xp||8)*(e.xpMul||1))),loot:{type:e.type.hurtId||null,boss:e.bossDef?.t||null,elite:!!e.elite},x:e.wx,y:e.y,pose:{dir:e.dir,state:e.state,stateT:e.stateT,animT:e.animT,hidden:!!e.hidden,ground:!!e.onGround,attack:Object.keys(e.type.attacks||{}).find(k=>e.type.attacks[k]===e.atk?.original)||null,windup:e.atk?.windup,active:e.atk?.active,recover:e.atk?.recover,heavy:!!e.atk?.heavy,swing:!!e.atk?.swing,pose:e.atk?.pose||null}}))],hits:queue.slice(0,100)};}
 export function applyShared(data,token,hits,events=[]){
  if(token!==serial||!context||data?.party!==context.party||world.mapId!==context.map)return false;
  const sent=new Set(hits.map(h=>h.id));queue=queue.filter(h=>!sent.has(h.id));
- const rows=new Map((data.enemies||[]).map(r=>[r.key,r]));context.ready=true;context.size=clamp(data.size,1,4);context.leader=!!data.leader;context.last=performance.now();
+ const rows=new Map((data.enemies||[]).map(r=>[r.key,r]));context.ready=true;context.suspended=false;context.size=clamp(data.size,1,4);context.leader=!!data.leader;context.last=performance.now();
  if(data.leader){const sentEvents=new Set(events.map(e=>e.id));attacks=attacks.filter(e=>!sentEvents.has(e.id));}else{attacks=[];for(const event of data.attacks||[])receiveAttack(event);}
  for(const [key,r] of rows){if(!/^s\d+$/.test(key)||r.hp<=0)continue;restoreSharedSpawn(key,r);}
  for(const e of game.enemies){const r=rows.get(e.partyKey);if(!r)continue;
@@ -32,13 +32,13 @@ export function applyShared(data,token,hits,events=[]){
 }
 export function interceptSharedHit(e,d){
  if(!sharedPreview()||S.mode!=='world'||!context||world.mapId!==context.map||!e.partyKey)return false;
- if(context.ready&&e.sharedManaged&&Number.isFinite(d)&&d>0&&queue.length<1000)queue.push({id:crypto.randomUUID(),key:e.partyKey,generation:e.sharedGeneration||0,damage:Math.min(10000,Math.max(1,Math.round(d)))});
+ if(context.ready&&!context.suspended&&e.sharedManaged&&Number.isFinite(d)&&d>0&&queue.length<1000)queue.push({id:crypto.randomUUID(),key:e.partyKey,generation:e.sharedGeneration||0,damage:Math.min(10000,Math.max(1,Math.round(d)))});
  return true;
 }
 export function sharedRespawnBlocked(e){return sharedPreview()&&!!context&&world.mapId===context.map&&!!e?.sharedManaged;}
 export function sharedBossBlocked(flag){return sharedPreview()&&!!context&&world.mapId===context.map&&context.deadBoss===flag;}
 
-export function sharedFollower(e){return sharedPreview()&&S.mode==='world'&&context?.map===world.mapId&&context.ready&&!context.leader&&!!e?.sharedManaged;}
+export function sharedFollower(e){return sharedPreview()&&S.mode==='world'&&context?.map===world.mapId&&context.ready&&(context.suspended||!context.leader)&&!!e?.sharedManaged;}
 export function updateSharedReplica(e,dt){
  if(!sharedFollower(e)||e.dead)return false;
  const p=e.remotePose;e.blade=null;if(!p)return true;
@@ -49,7 +49,7 @@ export function updateSharedReplica(e,dt){
 
 const styles=new Set(['roots','bones','poison','tentacle','tendril','pillar','icicle','steam','nova','fire','beam']);
 export function emitSharedAttack(kind,source,fields){
- if(!context?.ready||!context.leader||!sharedPreview()||S.mode!=='world'||world.mapId!==context.map||source&&!source.sharedManaged)return;
+ if(!context?.ready||context.suspended||!context.leader||!sharedPreview()||S.mode!=='world'||world.mapId!==context.map||source&&!source.sharedManaged)return;
  if(attacks.length>=240)return;
  const id=crypto.randomUUID();attacks.push({id,kind,...fields});seen.set(id,performance.now());
 }
@@ -82,3 +82,13 @@ export function applyXPClaims(claims){
  if(ids.length)save();
  return ids;
 }
+
+export function suspendShared(){
+ if(!context)return;
+ context.suspended=true;attacks=[];
+ // Retain unacknowledged hit UUIDs; retry is idempotent and generation checked.
+ for(const e of game.enemies)if(e.sharedManaged){e.remotePose={x:e.wx,y:e.y,dir:e.dir,state:'chase',stateT:0,animT:e.animT,hidden:false,ground:e.onGround,atk:null};}
+ for(let i=enemyShots.length-1;i>=0;i--)enemyShots.splice(i,1);
+ hazards.length=0;
+}
+export function sharedSuspended(){return sharedPreview()&&S.mode==='world'&&context?.map===world.mapId&&!!context.suspended;}
