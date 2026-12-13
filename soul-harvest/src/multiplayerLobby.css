@@ -39,3 +39,14 @@
 .sh-mp-choice strong,.sh-mp-choice small{display:block;font:600 14px/1.35 system-ui,sans-serif}
 .sh-mp-choice small{font-size:12px;font-weight:400;color:#c6b5c6;margin-top:3px}
 @media(max-height:460px){.sh-mp-choice{padding:6px 10px;gap:8px}.sh-mp-choice small{margin-top:1px}}
+
+/* Friends and invitations use the same fixed-header/footer room layout. */
+.sh-mp-social-tabs button{padding-inline:5px;font-size:12px;overflow-wrap:anywhere}
+.sh-mp-social-card{display:grid;gap:6px;padding:10px;border:1px solid #594457;border-radius:8px;background:#241a2c;overflow-wrap:anywhere}
+.sh-mp-social-card strong{font:600 14px/1.3 system-ui,sans-serif;color:#f0ddc4}
+.sh-mp-social-card small{font:12px/1.3 system-ui,sans-serif;color:#c6b5c6}
+.sh-mp-button-row{display:flex;flex-wrap:wrap;gap:6px}
+.sh-mp-button-row button{flex:1}
+.sh-mp-message{flex:none;margin:0;padding:5px 0;font:13px/1.3 system-ui,sans-serif;color:#e9c79a;max-height:3.9em;overflow:auto}
+.sh-mp-panel .sh-mp-player small.sh-mp-ready{color:#a9d6a5;text-align:left}
+@media(max-height:460px){.sh-mp-social-card{padding:6px 8px;gap:4px}.sh-mp-message{font-size:12px}}
