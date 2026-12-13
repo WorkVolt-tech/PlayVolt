@@ -72,5 +72,17 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
  // Diagnostic only: enemy checkpoint is serializable, player closures/inputs/RNG are not restored.
  // Never pass this object to a client or use it as a resumable save.
  function checkpoint(){return {version:1,resumable:false,reason:'player timers, effects, RNG and reward ledger not checkpointed',view:snapshot(),enemy:enemy.snapshot()};}
- return {submit,setConnected,tick,snapshot,checkpoint};
+ // Internal replay verification state; not a network snapshot. Pending callback bodies
+ // are reconstructed by replay, not serialized. This proof is diagnostic, not cryptographic.
+ function recoveryState(){
+  if(stepping||faulted)throw Error('map recovery state unavailable');
+  return [...players.values()].map(p=>({
+   id:p.fighter.id,clock:p.fighter.clock,input:p.input,gear:p.gearEffects,
+   cls:{...p.classEffects,spirits:p.classEffects.spirits?{...p.classEffects.spirits,last:[...p.classEffects.spirits.last].map(([e,t])=>[e.key,t])}:null},
+   mastery:p.masteryEffects,masteryQueue:p.masteryQueue(),weaponSoul:p.weaponSoulPending(),
+   rangedMastery:p.rangedMasteryPending(),legendary:p.legendaryPending(),base:p.baseSkillPending(),classArt:p.classArtPending(),ascended:p.ascendedEffects(),echo:p.skillEchoPending(),
+   potions:p.fighter.potions,potionCD:p.fighter.potionCD,iframes:p.fighter.iframes,dodgeT:p.fighter.dodgeT,stunT:p.fighter.stunT,chillT:p.fighter.chillT,dot:p.fighter.dot??null
+  }));
+ }
+ return {submit,setConnected,tick,snapshot,checkpoint,recoveryState};
 }
