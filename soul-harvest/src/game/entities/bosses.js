@@ -886,7 +886,14 @@ const devourer = {
   },
 };
 
-export const BOSSES = { roadwarden, hollowstag, gravekeeper, toadking, artificer, rimetroll, mirrorknight, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
+// The Archivist seals rows of names; the Sovereign attacks in alternating lanes.
+const archiveSeal={name:'seal of silence',windup:850,active:160,recover:1000,dmg:0,onStart:e=>{const x=player.x;for(let i=-2;i<=2;i++)groundHazard(x+i*95,'bones',110,{warn:650+Math.abs(i)*180,active:400,dmg:26,w:42});}};
+const archivePages={name:'falling pages',windup:650,active:160,recover:850,dmg:0,onStart:e=>{const a=Math.atan2(player.y-e.y,player.x-e.wx);for(let i=-3;i<=3;i++)shoot(e,a+i*.19,4.7,{dmg:19,col:'#e8d29f',r:6});}};
+const archivist={...gravekeeper,label:'The Nameless Archivist',attacks:{...gravekeeper.attacks,archiveSeal,archivePages},ai(e,dt){if(e.cool<=0&&Math.abs(player.x-e.wx)<500){e.echoTurn=(e.echoTurn||0)+1;if(e.phase2||e.echoTurn%2===0){e.begin(e.echoTurn%2===0?archiveSeal:archivePages);return;}}gravekeeper.ai(e,dt);},draw(c,e){gravekeeper.draw(c,e);c.strokeStyle='#d7bb80';c.lineWidth=2;c.beginPath();c.ellipse(0,-e.type.h*.32,22,10,0,0,Math.PI*2);c.stroke();for(let i=0;i<4;i++){c.save();const a=e.animT*.035+i*Math.PI/2;c.translate(Math.cos(a)*30,Math.sin(a)*18-18);c.rotate(a);c.fillStyle='#dfcaa1';c.fillRect(-5,-7,10,14);c.restore();}}};
+const throneLanes={name:'empty throne decree',windup:1000,active:180,recover:1100,dmg:0,onStart:e=>{const x=player.x;for(let i=-3;i<=3;i++)if(i!==1)groundHazard(x+i*85,'tentacle',150,{warn:850,active:450,dmg:32,w:48});}};
+const crownBurst={name:'shattered crown',windup:800,active:120,recover:900,dmg:0,onStart:e=>{for(let i=0;i<12;i++)shoot(e,i*Math.PI/6,4.8,{dmg:22,col:'#ffd17a',r:7});}};
+const sovereign={...devourer,label:'The Hollow Sovereign',attacks:{...devourer.attacks,throneLanes,crownBurst},ai(e,dt){if(e.cool<=0){e.echoTurn=(e.echoTurn||0)+1;if(e.phase2||e.echoTurn%2===0){e.begin(e.echoTurn%2===0?throneLanes:crownBurst);return;}}devourer.ai(e,dt);},draw(c,e){devourer.draw(c,e);c.fillStyle='#d2ad68';c.beginPath();c.moveTo(-35,-40);c.lineTo(-43,-65);c.lineTo(-16,-51);c.lineTo(0,-72);c.lineTo(16,-51);c.lineTo(43,-65);c.lineTo(35,-40);c.closePath();c.fill();c.fillStyle='#463344';c.fillRect(-31,-45,62,5);}};
+export const BOSSES = { archivist, sovereign, roadwarden, hollowstag, gravekeeper, toadking, artificer, rimetroll, mirrorknight, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
 for(const [id,type] of Object.entries(BOSSES))type.hurtId=id;
 turret.hurtId='turret';
 for (const b of Object.values(BOSSES)) for (const [k, a] of Object.entries(b.attacks)) a.name = k;

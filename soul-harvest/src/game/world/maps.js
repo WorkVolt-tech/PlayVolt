@@ -692,18 +692,18 @@ MAPS.echo_frontier={name:'The Ashen Crossing',region:'echo',theme:'abyss',w:5600
  portals:[{id:'west',x:40,y:760,to:'abyss2',at:'echo_frontier',label:'Heart of the Abyss'},{id:'east',x:5560,y:760,to:'echo_archive',at:'west',label:'Archive of Lost Names'}],
  waystone:{id:'echo_frontier',x:160,y:760,name:'The Ashen Crossing'},
  npcs:[{x:320,y:760,kind:'quest',quest:'echo_scout'}],
- spawns:[{t:'blood_knight',x:650,y:760},{t:'ghost',x:1050,y:400},{t:'gargoyle',x:1500,y:570},{t:'necromancer',x:2400,y:760,elite:true},{t:'blood_knight',x:2950,y:760},{t:'ghost',x:3450,y:550},{t:'necromancer',x:4100,y:760},{t:'blood_knight',x:4900,y:760,elite:true},{t:'gargoyle',x:5300,y:580}],
+ spawns:[{t:'echo_knight',x:650,y:760},{t:'echo_wisp',x:1050,y:400},{t:'gargoyle',x:1500,y:570},{t:'echo_scribe',x:2400,y:760,elite:true},{t:'echo_knight',x:2950,y:760},{t:'echo_wisp',x:3450,y:550},{t:'echo_scribe',x:4100,y:760},{t:'echo_knight',x:4900,y:760,elite:true},{t:'gargoyle',x:5300,y:580}],
  chests:[{id:'echo_crossing_cache',x:1080,y:520,gold:900}]};
 MAPS.echo_archive={name:'Archive of Lost Names',region:'echo',theme:'crypt',w:3600,h:620,floor:580,lvl:27,foe:1.6,
  ground:[[0,580,3600,40]],plats:[[420,500,160],[780,420,160],[1200,340,180],[1600,500,180],[2100,420,160],[2600,500,180]],
  portals:[{id:'west',x:40,y:580,to:'echo_frontier',at:'east',label:'The Ashen Crossing'},{id:'east',x:3560,y:580,to:'echo_throne',at:'west',label:'The Empty Throne',need:'echo_archivist',sealMsg:'Defeat the Archivist first.'}],
- spawns:[{t:'ghost',x:550,y:370},{t:'necromancer',x:850,y:580},{t:'blood_knight',x:1450,y:580,elite:true}],
- boss:{t:'gravekeeper',x:2850,y:580,name:'THE NAMELESS ARCHIVIST',hp:7400,flag:'echo_archivist',pattern:'bones',appearance:'crypt',drop:null},
+ spawns:[{t:'echo_wisp',x:550,y:370},{t:'echo_scribe',x:850,y:580},{t:'echo_knight',x:1450,y:580,elite:true}],
+ boss:{t:'archivist',x:2850,y:580,name:'THE NAMELESS ARCHIVIST',hp:7400,flag:'echo_archivist',pattern:'bones',appearance:'crypt',drop:['weapon','echo_quill']},
  chests:[{id:'echo_archive_cache',x:1280,y:340,gold:1200}]};
 MAPS.echo_throne={name:'The Empty Throne',region:'echo',theme:'abyss',w:2600,h:620,floor:580,lvl:30,foe:1.8,
  ground:[[0,580,2600,40]],plats:[[420,500,160],[1050,480,180],[1830,500,160]],
  portals:[{id:'west',x:40,y:580,to:'echo_archive',at:'east',label:'Archive of Lost Names'}],
- spawns:[],boss:{t:'devourer',x:1550,y:580,name:'THE HOLLOW SOVEREIGN',hp:10500,flag:'echo_sovereign',pattern:'tentacle',appearance:'abyss',drop:null}};
+ spawns:[],boss:{t:'sovereign',x:1550,y:580,name:'THE HOLLOW SOVEREIGN',hp:10500,flag:'echo_sovereign',pattern:'tentacle',appearance:'abyss',drop:['weapon','echo_crownblade']}};
 // Adventures: each boss region has a trial. Hunt its monsters, find its relics and reach its level to unseal the way to the boss.
 export const TRIALS = {
   road:      { name: 'Clear the Forgotten Road', kills: 12, relic: 'Pilgrim Token', relics: 2, level: 3, boss: 'road_warden', unlocks: 'the Watchtower roof', gold: 100 },
@@ -721,7 +721,7 @@ export const TRIALS = {
 //   hunt:  slay a number of one kind of monster, anywhere
 //   free:  break them out of a cage or a block of ice
 export const QUESTS = {
-  echo_scout:{name:'Names in the Ash',who:'The Forgotten Scout',look:'scout',kind:'hunt',type:'ghost',count:12,
+  echo_scout:{name:'Names in the Ash',who:'The Forgotten Scout',look:'scout',kind:'hunt',type:'echo_wisp',count:12,
     intro:'The Devourer is gone, but something beyond the breach is erasing the names of the dead. Free twelve wandering souls. Their memories may survive.',
     active:'Twelve wandering ghosts. Let their names return to the world.',
     ready:'Their voices are returning. The Archivist must be stopped before the Sovereign can claim them again.',

@@ -297,6 +297,18 @@ V('void_bat', 'bat', 'Void Bat', { souls: ['voidbat', 'void'], elem: 'void', pal
 V('abyss_caller', 'necromancer', 'Abyss Caller', { souls: ['caller', 'void'], elem: 'void', minion: 'void_husk', pal: { robe: '#0a0410', robe2: '#1a0a24', eye: '#ff66ff', staff: '#4a1a6a', orb: '#8a2aff', orb2: '#d0a0ff' } });
 V('void_husk', 'skeleton', 'Void Husk', { souls: ['husk', 'void'], elem: 'void', hpMul: 1.2, pal: { bone: '#5a4a6a', eye: '#ff44ff', blade: '#8a2aff' } });
 
+// Frontier creatures: distinct silhouettes and attack rotations, with established soul drops.
+V('echo_knight','blood_knight','Hollow Retainer',{souls:['abyssal','void'],elem:'void',hpMul:1.65,spdMul:1.15});
+V('echo_wisp','ghost','Memory Shade',{souls:['voidphase','ghost'],elem:'void',hpMul:1.5,spdMul:1.3});
+V('echo_scribe','necromancer','Ash Scribe',{souls:['caller','skull'],elem:'void',hpMul:1.5,minion:'void_husk'});
+const echoVolley={name:'memory shards',windup:720,active:90,recover:650,dmg:0,onStart:e=>{const a=Math.atan2(player.y-e.y,player.x-e.wx);for(let i=-1;i<=1;i++)shoot(e,a+i*.25,4.3,{dmg:18,r:5,col:'#e9cb8b'});}};
+const echoRush={name:'royal charge',heavy:true,windup:850,active:470,recover:900,dmg:25,move:e=>{e.vx=e.dir*8;},box:e=>({x:e.wx+e.dir*12,y:e.y,w:38,h:42})};
+ET.echo_knight.ai=e=>{const {dist}=e.toPlayer();e.face();if(e.cool<=0&&dist<240)e.begin(dist<60?ET.blood_knight.attacks.cleave:echoRush);else if(dist>45)e.walk(e.type.speed);};
+ET.echo_wisp.ai=(e,dt)=>{const {dx,dy,d2}=e.toPlayer();e.face();e.vx=Math.max(-2,Math.min(2,e.vx+Math.sign(dx)*.1));e.vy=Math.max(-1.6,Math.min(1.6,e.vy+Math.sign(dy-25)*.1));if(e.cool<=0&&d2<220)e.begin(echoVolley);};
+ET.echo_scribe.ai=e=>{const {dist,dx}=e.toPlayer();e.face();if(dist<100)e.vx=-Math.sign(dx)*1.4;else if(dist>280)e.walk(e.type.speed);else e.vx*=.8;if(e.cool<=0&&dist<420)e.begin(echoVolley);};
+ET.echo_knight.draw=(c,e)=>{c.fillStyle='#302a38';c.beginPath();c.moveTo(-10,-24);c.lineTo(-25,24);c.lineTo(10,19);c.lineTo(10,-24);c.fill();c.lineWidth=4;legs(c,e,'#716675',16,10);c.fillStyle='#8f8074';c.fillRect(-12,-23,24,34);c.fillStyle='#1a1724';c.fillRect(-9,-28,18,15);c.fillStyle='#ffe1a0';c.fillRect(-2,-22,9,3);const a=swingAngle(e,1.2,-2.5,1.5);c.strokeStyle='#d9b87c';c.lineWidth=4;c.beginPath();c.moveTo(8,-9);c.lineTo(8+Math.cos(a)*42,-9+Math.sin(a)*42);c.stroke();};
+ET.echo_wisp.draw=(c,e)=>{c.strokeStyle='#e9cb8b';c.lineWidth=2;for(let i=0;i<3;i++){const a=e.animT*.04+i*Math.PI*2/3;c.beginPath();c.ellipse(Math.cos(a)*5,Math.sin(a)*4,12,15,a,0,Math.PI*1.5);c.stroke();}c.fillStyle='#292238';c.beginPath();c.ellipse(0,0,8,12,0,0,Math.PI*2);c.fill();c.fillStyle='#fff2c2';c.fillRect(-3,-5,6,3);};
+ET.echo_scribe.draw=(c,e)=>{c.fillStyle='#383044';c.beginPath();c.moveTo(-10,-24);c.lineTo(-15,25);c.lineTo(15,25);c.lineTo(10,-24);c.fill();c.fillStyle='#bd9d73';c.fillRect(-8,-27,16,13);c.fillStyle='#14101b';c.fillRect(-5,-23,10,4);c.save();c.translate(16,-10+Math.sin(e.animT*.08)*3);c.fillStyle='#ece0b8';c.fillRect(-8,-7,16,14);c.strokeStyle='#6f4c43';c.beginPath();c.moveTo(0,-7);c.lineTo(0,7);c.stroke();c.restore();};
 for(const [id,type] of Object.entries(ET))type.hurtId=id;
 applyBodies(ET);   // each variant gets its own silhouette (variantBodies.js)
 applySignatures(ET);   // …and its own signature attack (variantAttacks.js)
@@ -313,6 +325,7 @@ export const REGION_FOES = {
 };
 // what each boss leaves behind (soul ids)
 export const BOSS_SOULS = {
+  archivist:['skull','void'],sovereign:['void','holy'],
   roadwarden: ['blood', 'bone'], warden: ['blood', 'drain'], thornwing: ['thorn', 'bat'], hollowstag: ['thorn', 'ghost'], colossus: ['bone', 'skull'], gravekeeper: ['skull', 'drain'],
   bogmother: ['venom', 'drain'], toadking: ['venom'], clockwork: ['gear', 'lightning'], artificer: ['gear', 'fire'], frostwraith: ['ice', 'ghost'], rimetroll: ['ice', 'bone'],
   seraph: ['holy', 'lightning'], mirrorknight: ['holy', 'shadow'], devourer: ['void', 'drain'],

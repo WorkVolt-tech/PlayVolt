@@ -43,6 +43,8 @@ export const ITEMS = {
     {"id":"clock_arc_crossbow","name":"Arcbolt Repeater","type":"crossbow","blade":"#b98d49","guard":"#4f4e52","glow":"#72ddff","trail":["#72ddff","#ffffff"],"stats":{"dmgMult":1.09}},
     {"id":"frost_glacial_spear","name":"Glacial Fang","type":"spear","blade":"#a9dcf4","guard":"#315c86","glow":"#d9faff","trail":["#d9faff","#ffffff"],"stats":{"dmgMult":1.1}},
     {"id":"sanc_sunfall_bow","name":"Sunfall Longbow","type":"bow","blade":"#d8b66c","guard":"#62543b","glow":"#fff2ac","trail":["#fff2ac","#ffffff"],"stats":{"dmgMult":1.11}},
+    {"id":"echo_quill","name":"Archivist's Quill","type":"staff","blade":"#e5d0a5","guard":"#403246","glow":"#e9cb8b","trail":["#e9cb8b","#ffffff"],"stats":{"dmgMult":1.18}},
+    {"id":"echo_crownblade","name":"Sovereign's Crownblade","type":"greatsword","blade":"#d9b46f","guard":"#30243a","glow":"#ffd17a","trail":["#ffd17a","#ffffff"],"stats":{"dmgMult":1.20}},
     {"id":"abyss_null_daggers","name":"Nullfang Twins","type":"daggers","blade":"#8b6ac9","guard":"#37204f","glow":"#c28aff","trail":["#c28aff","#ffffff"],"stats":{"dmgMult":1.12}},
     {"id":"lair_morph","name":"Chimera's Fang","type":"sword","blade":"#b699d5","guard":"#493557","glow":"#e5aaff","trail":["#e5aaff","#ffffff"],"stats":{"dmgMult":1.12}},
     {"id":"lair_beast","name":"Titan's Ruin","type":"axe","blade":"#db9865","guard":"#513020","glow":"#ffaf65","trail":["#ffaf65","#ffffff"],"stats":{"dmgMult":1.12}},
