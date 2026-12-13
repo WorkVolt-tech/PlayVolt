@@ -1,0 +1,44 @@
+import React,{useEffect,useRef} from 'react';
+import {db} from './cloudCharacter.js';
+import {drawHero} from './game/hero.js';
+import {resolveLoadout,loadLoadout,restAngle,REST} from './game/gear.js';
+import {characterLook,loadSave} from './game/world/save.js';
+const slots=['weapon','head','chest','cloak','hands','feet'];
+const evolutionColors={light:'#ffe6a0',dark:'#ce8cff',neutral:'#9ae6dd'};
+function appearance(){
+ const save=loadSave()||{},local=loadLoadout(),gear={...local.gear};
+ for(const slot of slots){const equipped=save.inv?.find(i=>i.uid===save.eq?.[slot]);if(equipped?.base)gear[slot]=equipped.base;}
+ return {...(characterLook()||local.look),...gear,evolution:save.evolution||null};
+}
+function kitFor(p){
+ const look=Object.fromEntries(['body','skin','hairStyle','hairColor','eyes'].filter(k=>p?.[k]!=null).map(k=>[k,p[k]]));
+ const gear=Object.fromEntries(slots.filter(k=>p?.[k]).map(k=>[k,p[k]]));
+ const kit=resolveLoadout({look,gear});if(evolutionColors[p?.evolution])kit.evolution={id:p.evolution,col:evolutionColors[p.evolution]};return kit;
+}
+function attackPose(type,t){
+ const ranged=['bow','crossbow','glock','revolver','machinegun','rifle','bazooka','staff','wand'].includes(type),thrust=['spear','daggers','gauntlets'].includes(type),blade=REST[type]?.len||30;
+ const def={from:thrust?-.2:-2.1,to:thrust?-.2:1.25,a0:75,a1:185,dur:250,blade,shot:ranged,aim:-.12,thrust:thrust?12:0,both:type==='daggers'};
+ const k=Math.max(0,Math.min(1,(t-75)/110)),angle=ranged?def.aim:thrust?-.2:def.from+(def.to-def.from)*(1-Math.pow(1-k,3));
+ return {atk:{def,t},angle,ext:thrust?Math.sin(k*Math.PI)*12:0};
+}
+export default function DuelFighters({match}){
+ const canvas=useRef(null),latest=useRef(match),kits=useRef(null);latest.current=match;
+ useEffect(()=>{let live=true;const own=appearance();kits.current=[kitFor(own),kitFor(null)];async function sync(send){try{const {data,error}=await db.rpc('soul_harvest_duel_appearance',{appearance:send?own:null});if(live&&!error&&data)kits.current=[kitFor(data.you||own),kitFor(data.other)];}catch{}}sync(true);const t=setInterval(()=>sync(false),1500);return()=>{live=false;clearInterval(t);};},[]);
+ useEffect(()=>{let frame,last=performance.now(),id=null;const actors=[{x:null,phase:0,attackAt:null,wasAttack:false},{x:null,phase:0,attackAt:null,wasAttack:false}];function draw(now){
+ const c=canvas.current,m=latest.current;if(!c||!m){frame=requestAnimationFrame(draw);return;}const ctx=c.getContext('2d'),dt=Math.min(50,now-last);last=now;
+ if(id!==m.id){id=m.id;for(const a of actors)Object.assign(a,{x:null,phase:0,attackAt:null,wasAttack:false});}
+ const bg=ctx.createLinearGradient(0,0,0,220);bg.addColorStop(0,'#17101e');bg.addColorStop(1,'#372436');ctx.fillStyle=bg;ctx.fillRect(0,0,600,220);
+ ctx.fillStyle='#261e2c';ctx.fillRect(0,177,600,43);ctx.strokeStyle='#9b8055';ctx.beginPath();ctx.moveTo(0,177);ctx.lineTo(600,177);ctx.stroke();
+ if(kits.current)actors.forEach((a,i)=>{
+ const other=!!i,target=other?m.otherX:m.x,opp=other?m.x:m.otherX,hit=!!(other?m.otherAttack:m.attack),guard=!!(other?m.otherGuard:m.guard);
+ if(a.x===null)a.x=target;const delta=target-a.x;a.x+=delta*Math.min(1,dt/65);const moving=Math.abs(delta)>1.5;a.phase+=moving?dt*.017:0;
+ if(hit&&!a.wasAttack)a.attackAt=now;a.wasAttack=hit;const kit=kits.current[i],type=kit.gear.weapon.type,t=a.attackAt===null?999:now-a.attackAt,ap=t<250?attackPose(type,t):null;
+ const p={dir:opp>=target?1:-1,onGround:true,vx:moving?2:0,vy:0,runPhase:a.phase,animT:now/16,squash:0,lean:0,flip:0,crouchAmt:0,guarding:guard,atk:ap?.atk||null,swordAngle:()=>ap?.angle??(guard?-.25:restAngle(type,moving,a.phase)),mainExt:()=>ap?.ext||0,offAngle:()=>type==='daggers'&&ap?ap.angle+.35:null,offExt:()=>ap?.ext||0};
+ ctx.save();try{ctx.translate(a.x,177);ctx.scale(1.7,1.7);drawHero(ctx,0,-19,p,kit);if(guard){ctx.strokeStyle='#ffe49f';ctx.beginPath();ctx.ellipse(p.dir*13,-25,17,25,0,0,Math.PI*2);ctx.stroke();}}finally{ctx.restore();}
+ ctx.fillStyle=other?'#ff9da8':'#a6d8ff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(other?'Opponent':'You',a.x,88);
+ });
+ if(m.countdown>0||m.finished){ctx.fillStyle='#ffe4a0';ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.fillText(m.finished?(m.result==='win'?'Victory':m.result==='loss'?'Defeat':'Draw'):String(m.countdown),300,45);}
+ frame=requestAnimationFrame(draw);
+ }frame=requestAnimationFrame(draw);return()=>cancelAnimationFrame(frame);},[]);
+ return <canvas ref={canvas} width={600} height={220} style={{width:'100%',height:'auto',border:'1px solid #746080',display:'block'}} aria-label="Soul Harvest duel arena"/>;
+}
