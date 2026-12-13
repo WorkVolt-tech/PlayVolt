@@ -7,15 +7,15 @@ export default function TeamLobby({onClose,registered=false}){
  const client=useRef(null);
  if(!client.current){let storage;try{storage=window.localStorage;}catch{}client.current=createTeamLobbyClient(db,storage,registered);}
  const [room,setRoom]=useState(null),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[entry,setEntry]=useState('create'),[tab,setTab]=useState('game'),[nickname,setNickname]=useState(''),[code,setCode]=useState(''),[team,setTeam]=useState(null),[copied,setCopied]=useState(false);
- const pending=useRef(false),alive=useRef(false),polling=useRef(false),revision=useRef(0);
+ const pending=useRef(false),alive=useRef(false),polling=useRef(null),revision=useRef(0);
  useEffect(()=>{
   alive.current=true;let stopped=false;
   async function poll(){
    if(stopped||pending.current||polling.current)return;
-   polling.current=true;const v=revision.current;
-   try{const next=await client.current.call('status');if(!stopped&&v===revision.current){setRoom(next);setLoaded(true);}}
+   const v=revision.current;const request=client.current.call('status');polling.current=request;
+   try{const next=await request;if(!stopped&&v===revision.current){setRoom(next);setLoaded(true);setError('');}}
    catch(e){if(!stopped&&v===revision.current){setError(e.message);setLoaded(true);}}
-   finally{polling.current=false;}
+   finally{if(polling.current===request)polling.current=null;}
   }
   void poll();const timer=setInterval(poll,3000);
   const resume=()=>{if(document.visibilityState==='visible')void poll();};
@@ -23,9 +23,9 @@ export default function TeamLobby({onClose,registered=false}){
   return()=>{stopped=true;alive.current=false;clearInterval(timer);window.removeEventListener('focus',resume);window.removeEventListener('online',resume);document.removeEventListener('visibilitychange',resume);};
  },[]);
  async function run(action,options={}){
-  if(pending.current||polling.current)return;
+  if(pending.current)return;
   pending.current=true;revision.current++;setBusy(true);setError('');setCopied(false);
-  try{const next=await client.current.call(action,options);if(alive.current){setRoom(next);setLoaded(true);if(['create','join','leave'].includes(action))setTab('game');}}
+  try{if(polling.current)try{await polling.current;}catch{}if(!alive.current)return;const next=await client.current.call(action,options);if(alive.current){setRoom(next);setLoaded(true);if(['create','join','leave'].includes(action))setTab('game');}}
   catch(e){if(alive.current)setError(e.message);}
   finally{pending.current=false;if(alive.current)setBusy(false);}
  }
