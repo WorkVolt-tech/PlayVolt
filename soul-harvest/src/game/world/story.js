@@ -3,12 +3,14 @@ import { VW, cam, ctx } from '../core/state.js';
 import { worldToScreen } from '../core/util.js';
 import { player } from '../entities/player.js';
 import { MAPS, QUESTS, REGIONS } from './maps.js';
+import { campaignState } from './storyProgress.js';
 
 //
 // Story: the Soul Devourer woke under the world and harvests the souls of the dead; its eight Wardens hold the
 // harvest in place. The knight is Soulbound — able to carry the souls it frees — and Elder Maren in Haven sends it
 // to break the Wardens one by one, open the Abyss and end the harvest. Each chapter = one region's great boss
 // (their flags already exist); beating it plays a chapter card and points at the next.
+// The Echoing Frontier extends the campaign beyond the original eight Wardens.
 //
 // Guide: for the main chapter and the tracked side quest, work out the map to reach, route there through the
 // portals (respecting sealed doors), and say which door to take; an arrow in the world points at that door or
@@ -38,17 +40,17 @@ export const CHAPTERS = [
   { n: 7, title: 'The Last Seal', flag: 'seraph', goal: 'Defeat the Seraph',
     lore: 'The Seraph guarded the seal for the Devourer, not against it. The way into the Abyss stands open.' },
   { n: 8, title: 'The Harvest Ends', flag: 'devourer', goal: 'Defeat the Soul Devourer',
-    lore: 'The Devourer unravels. Every soul it ever harvested rises free. The harvest is over.' },
+    lore: 'The Devourer unravels. The harvested souls rise free, but unfamiliar voices echo beyond the Abyss. Follow them into the Echoing Frontier.' },
 ];
 CHAPTERS.push(
   {n:9,title:'Names in the Ash',flag:'echo_archivist',goal:'Defeat the Nameless Archivist',lore:'The Archive cracks open. The stolen names return, but the Hollow Sovereign waits beyond its doors.'},
   {n:10,title:'The Empty Throne',flag:'echo_sovereign',goal:'Defeat the Hollow Sovereign',lore:'The empty throne shatters. No king may own the memories of the dead. Their names are their own again.'}
 );
-export const EPILOGUE = 'The harvest and the forgotten kingdom have fallen. Explore every secret and master every weapon.';
+export const EPILOGUE = 'The harvest and the forgotten kingdom have fallen. The Tower of Ascension is now open. Explore every secret and master every weapon.';
 
 // where each chapter's boss lives
 const BOSS_MAP = {}; for (const [id, m] of Object.entries(MAPS)) if (m.boss && m.boss.flag) BOSS_MAP[m.boss.flag] = id;
-export const chapterNow = flags => CHAPTERS.find(c => !flags[c.flag]) || null;
+export const chapterNow = flags => campaignState(CHAPTERS, flags).next;
 
 // shortest way from one map to another through portals (sealed doors only if `open`); returns the first portal
 function route(from, to, flags, open = false) {
@@ -87,7 +89,7 @@ function guide(from, flags, toMap, spot) {
 // trial(region) → { done, name, killed, kills, found, relics, relic, level, playerLevel } (world.trialProgress)
 export function mainObjective(from, flags, trial) {
   const c = chapterNow(flags);
-  if (!c) return { done: true, n: 11, title: 'Epilogue', goal: 'Explore every secret', where: '', step: '' };
+  if (!c) return { done: true, n: campaignState(CHAPTERS, flags).current, title: 'Epilogue', goal: 'Explore the Tower of Ascension and every secret', where: '', step: '' };
   const toMap = BOSS_MAP[c.flag], b = MAPS[toMap] && MAPS[toMap].boss, region = MAPS[toMap] && MAPS[toMap].region, t = trial && region && trial(region);
   if (t && !t.done) {                                                 // the boss room is sealed until its region's trial is done
     const gate = Object.entries(MAPS).find(([, m]) => (m.portals || []).some(p => p.need === 'trial_' + region));
