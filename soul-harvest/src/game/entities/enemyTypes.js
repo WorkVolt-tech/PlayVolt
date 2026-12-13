@@ -1,3 +1,4 @@
+import {createBaseEnemyAttacks} from '../combat/baseEnemyAttacks.js';
 import {BASE_ENEMY_STATS,WARDEN_STATS,applyEnemyVariants} from '../combat/enemyCatalogue.js';
 import {enemyAI} from '../combat/enemyAIRules.js';
 // Enemy and boss definitions: stats, behaviour (ai) and attacks, and how each one is drawn.
@@ -15,15 +16,21 @@ import { platforms } from '../world/level.js';
 // colours come from the type's palette (pal) so regional variants can reuse a body: pc(e, key, default)
 const pc = (e, k, d) => (e.type.pal && e.type.pal[k]) || d;
 const aiDeps=()=>({types:ET,wardenAttacks:BOSS_TYPE.attacks,echoRush,echoVolley,climb,random:Math.random,minionCount:()=>game.enemies.filter(m=>m.minion&&!m.dead).length});
+const baseAttacks=createBaseEnemyAttacks({
+ target:()=>player,platforms:()=>platforms,ground:()=>GROUND,shoot,shockwave,addPart,
+ shake:n=>{shake.t=Math.max(shake.t,n);},
+ minionCount:()=>game.enemies.filter(m=>m.minion&&!m.dead).length,
+ type:id=>ET[id],
+ spawnMinion:(id,x,y,opts)=>{
+  const mt=ET[id],m=new Enemy(opts.hpOverride===undefined?mt:{...mt,hp:opts.hpOverride},x,y,{minion:true});
+  const {hpOverride,...state}=opts;Object.assign(m,state);game.enemies.push(m);
+ }
+});
 export const ET = {
   // Sword skeleton: walks up, raises its blade and slashes; sometimes lunges. Follows you up onto platforms.
   skeleton: {
     ...BASE_ENEMY_STATS.skeleton,
-    attacks: {
-      slash: { swing: true, windup: 420, active: 140, recover: 480, dmg: 11, box: e => e.strikeBox(44, 34, -6), onStart: e => { e.vx = e.dir * 3; } },
-      lunge: { swing: true, windup: 520, active: 200, recover: 600, dmg: 13, box: e => e.strikeBox(48, 30, -4),
-               onStart: e => { e.vx = e.dir * 6.5; } },
-    },
+    attacks:baseAttacks.groups.skeleton,
     ai(e,dt) { enemyAI.skeleton(e,dt,player,aiDeps()); },
     draw(ctx, e) {
       const bone = pc(e, 'bone', '#d4c4a0'); ctx.strokeStyle = bone; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
@@ -46,13 +53,7 @@ export const ET = {
   // Bat: circles above, then shakes and dives straight at you; climbs away after.
   bat: {
     ...BASE_ENEMY_STATS.bat,
-    attacks: {
-      dive: { windup: 380, active: 460, recover: 500, dmg: 8, shake: true,
-              onStart: e => { const { dx, dy } = e.toPlayer(); const d = Math.hypot(dx, dy) || 1; e.dvx = dx / d * 7.5; e.dvy = dy / d * 7.5; },
-              move: e => { e.vx = e.dvx; e.vy = e.dvy; },
-              box: e => ({ x: e.wx, y: e.y, w: 22, h: 18 }),
-              recoverMove: e => { e.vy = -2.5; } },
-    },
+    attacks:baseAttacks.groups.bat,
     ai(e,dt) { enemyAI.bat(e,dt,player,aiDeps()); },
     draw(ctx, e) {
       const diving = e.state === 'active', fl = diving ? .9 : Math.sin(e.animT * .35) * .45;
@@ -69,12 +70,7 @@ export const ET = {
   ghost: {
     ...BASE_ENEMY_STATS.ghost,
     alpha: e => e.state === 'chase' ? .45 + Math.sin(e.animT * .05) * .15 : 1,
-    attacks: {
-      phase: { windup: 560, active: 380, recover: 600, dmg: 14, heavy: true,
-               onStart: e => { const { dx, dy } = e.toPlayer(); const d = Math.hypot(dx, dy) || 1; e.dvx = dx / d * 8; e.dvy = dy / d * 8; },
-               move: e => { e.vx = e.dvx; e.vy = e.dvy; },
-               box: e => ({ x: e.wx, y: e.y, w: 22, h: 28 }) },
-    },
+    attacks:baseAttacks.groups.ghost,
     ai(e,dt) { enemyAI.ghost(e,dt,player,aiDeps()); },
     draw(ctx, e) {
       const grow = e.state === 'windup' ? 1 + e.prog * .25 : 1, wv = Math.sin(e.animT * .09) * 3;
@@ -90,13 +86,7 @@ export const ET = {
   // Big overhead cleave up close; from range it lowers its head and charges.
   blood_knight: {
     ...BASE_ENEMY_STATS.blood_knight,
-    attacks: {
-      cleave: { swing: true, heavy: true, windup: 700, active: 170, recover: 700, dmg: 22, box: e => e.strikeBox(64, 44, -8), onStart: e => { e.vx = e.dir * 2.5; },
-                onEnd: e => { shake.t = Math.max(shake.t, 5); addPart(e.wx + e.dir * 44, e.y + 18, '#aa2233', 8, 4); } },
-      charge: { heavy: true, windup: 600, active: 620, recover: 800, dmg: 18, shake: true,
-                move: e => { e.vx = e.dir * 7.2; if (e.animT % 3 === 0) addPart(e.wx - e.dir * 10, e.y + 18, '#5a3a3a', 2, 2); },
-                box: e => ({ x: e.wx + e.dir * 8, y: e.y, w: 30, h: 38 }) },
-    },
+    attacks:baseAttacks.groups.blood_knight,
     ai(e,dt) { enemyAI.blood_knight(e,dt,player,aiDeps()); },
     draw(ctx, e) {
       const charging = e.atk && e.atk.move && e.state !== 'recover';
@@ -119,12 +109,7 @@ export const ET = {
   // and every third cast raises a skeleton from the floor.
   necromancer: {
     ...BASE_ENEMY_STATS.necromancer,
-    attacks: {
-      orb: { windup: 650, active: 60, recover: 500, dmg: 0, track: true,
-             onStart: e => { const { dx, dy } = e.toPlayer(); const a = Math.atan2(dy - 12, dx); shoot(e, a, 3.4, { dmg: 13, homing: .035, col: pc(e, 'orb', '#bb55ff'), r: 7, elem: e.type.elem }); e.casts++; } },
-      summon: { windup: 900, active: 60, recover: 700, dmg: 0, heavy: true,
-                onStart: e => { e.casts++; for (const s of [-1, 1]) { const mt = e.type.minion ? ET[e.type.minion] : ET.skeleton; const m = new Enemy({ ...mt, hp: 32 }, e.wx + s * 34, e.y + e.h / 2 - mt.h / 2, { minion: true }); m.alertT = 30; m.cool = 900; game.enemies.push(m); } addPart(e.wx, e.y + 18, '#9933cc', 16, 4); } },
-    },
+    attacks:baseAttacks.groups.necromancer,
     ai(e,dt) { enemyAI.necromancer(e,dt,player,aiDeps()); },
     draw(ctx, e) {
       const casting = e.state === 'windup', glowR = casting ? 8 + e.prog * 14 : 8;
@@ -147,16 +132,7 @@ export const ET = {
   // (jump over it). It takes a moment to lift off again — that's your opening.
   gargoyle: {
     ...BASE_ENEMY_STATS.gargoyle,
-    attacks: {
-      slam: { windup: 520, active: 2000, recover: 900, dmg: 19, heavy: true, shake: true, untilLand: true,
-              windupMove: e => { e.vx *= .85; e.vy = -.6; },
-              move: e => { e.vy = Math.min(12, e.vy + 1.1); e.vx *= .9;
-                const ground = e.vy > 0 && platforms.find(p => e.wx > p.wx && e.wx < p.wx + p.w && Math.abs(e.y + e.h / 2 - p.y) < 8 && (p.kind === 'solid' || p.y > player.y - 10));
-                if (ground || e.y + e.h / 2 >= GROUND - 1) {
-                  e.vy = 0; e.y = (ground ? ground.y : GROUND) - e.h / 2; shockwave(e, 90, 15, pc(e, 'wave', '#ffaa55')); e.state = 'recover'; e.stateT = 0; } },
-              box: e => ({ x: e.wx, y: e.y + 4, w: 30, h: 34 }),
-              recoverMove: (e, p) => { if (p > .5) e.vy = -1.8; } },
-    },
+    attacks:baseAttacks.groups.gargoyle,
     ai(e,dt) { enemyAI.gargoyle(e,dt,player,aiDeps()); },
     draw(ctx, e) {
       const falling = e.state === 'active', wing = falling ? -.9 : e.state === 'windup' ? .6 : Math.sin(e.animT * .2) * .3;
@@ -174,19 +150,7 @@ for (const t of Object.values(ET)) if (t.fx) { const fx = t.fx; for (const a of 
 // Below half health it gets faster, fires more bolts and calls bats.
 export const BOSS_TYPE = {
   ...WARDEN_STATS,
-  attacks: {
-    reap: { swing: true, heavy: true, windup: 650, active: 200, recover: 650, dmg: 24, box: e => e.strikeBox(92, 64, -6),
-            onStart: e => { e.vx = e.dir * 4; } },
-    leap: { heavy: true, windup: 550, active: 2000, recover: 800, dmg: 26, untilLand: true, shake: true,
-            onStart: e => { const dx = player.x - e.wx; e.vy = -12; e.vx = Math.max(-9, Math.min(9, dx / 22)); },   // air drag included: lands where you stood
-            move: e => { e.vx *= .995; },
-            box: e => (e.vy > 0 ? { x: e.wx, y: e.y + 10, w: 44, h: 50 } : null),
-            onLand: e => { if (e.state === 'active') { shockwave(e, 130, 18, '#ff3355'); e.state = 'recover'; e.stateT = 0; } } },
-    bolts: { heavy: true, windup: 700, active: 60, recover: 700, dmg: 0, track: true,
-             onStart: e => { const n = e.phase2 ? 7 : 5, base = Math.atan2(player.y - e.y, player.x - e.wx);
-               for (let i = 0; i < n; i++) shoot(e, base + (i - (n - 1) / 2) * .2, 4.2, { dmg: 14, col: '#ff2244', r: 7 });
-               if (e.phase2 && game.enemies.filter(m => m.minion && !m.dead).length < 3) for (const s of [-1, 1]) { const b = new Enemy(ET.bat, e.wx + s * 60, e.y - 80, { minion: true }); b.rise = 0; b.alertT = 30; game.enemies.push(b); } } },
-  },
+  attacks:baseAttacks.groups.warden,
   ai(e,dt) { enemyAI.warden(e,dt,player,aiDeps()); },
   draw(ctx, e) {
     const p2 = .8 + Math.sin(e.animT * .08) * .2;
@@ -216,8 +180,8 @@ for (const a of Object.values(BOSS_TYPE.attacks)) a.drawFx = (e, sx) => slashFx(
 // a Frost Skeleton drops its Rime Spears soul and/or a Frost soul.
 applyEnemyVariants(ET);
 
-const echoVolley={name:'memory shards',windup:720,active:90,recover:650,dmg:0,onStart:e=>{const a=Math.atan2(player.y-e.y,player.x-e.wx);for(let i=-1;i<=1;i++)shoot(e,a+i*.25,4.3,{dmg:18,r:5,col:'#e9cb8b'});}};
-const echoRush={name:'royal charge',heavy:true,windup:850,active:470,recover:900,dmg:25,move:e=>{e.vx=e.dir*8;},box:e=>({x:e.wx+e.dir*12,y:e.y,w:38,h:42})};
+const echoVolley=baseAttacks.groups.frontier.volley;
+const echoRush=baseAttacks.groups.frontier.rush;
 ET.echo_knight.ai=(e,dt)=>enemyAI.echo_knight(e,dt,player,aiDeps());
 ET.echo_wisp.ai=(e,dt)=>enemyAI.echo_wisp(e,dt,player,aiDeps());
 ET.echo_scribe.ai=(e,dt)=>enemyAI.echo_scribe(e,dt,player,aiDeps());
