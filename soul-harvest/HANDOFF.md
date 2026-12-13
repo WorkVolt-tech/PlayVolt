@@ -12,11 +12,11 @@ Continue Soul Harvest development in WorkVolt-tech/PlayVolt, game root soul-harv
 
 ## Integrated, not fully validated
 - Co-op rooms, movement, shared HP/attacks/XP/loot/story/respawn generations, reconnect, friend invites. Shared combat remains opt-in via sharedCombat=1. Special encounters, durable claims after room deletion, reconnect and guest flows need review.
-- Friendly duel lobby, match timer/history/rematches, existing hero renderer, normalized weapon profiles for 17 types, melee combos, jumping, dash, projectiles/ammo/reload, 15 base active souls (simplified effects).
+- Friendly duel lobby, match timer/history/rematches, existing hero renderer, normalized weapon profiles for 17 types, melee combos, jumping, dash, projectiles/ammo/reload, 56 active soul profiles (simplified effects; full unique behavior remains unfinished).
 - Relevant files: src/DuelArena.jsx, DuelFighters.jsx, DuelLobby.jsx, game/combat/souls.js, game/partySync.js, game/sharedCombat.js. Database: private duel_tick, duel_soul_profile, duel_soul_loadout, duel_matches; public soul_harvest_duel_tick.
 
 ## Remaining order
-1. Creature, legendary, fusion and Echo active souls: implement distinct PvP effects, not merely names; preserve costs and slot ownership. Refine base soul effects (freeze, poison, multi-projectile patterns, crowd control).
+1. All 56 catalogued active souls now have server-side PvP profiles (15 base + 41 additional creature, Echo, legendary and fusion). Migration soul_harvest_duel_extended_soul_catalogue applied; query confirmed all 41 added profiles resolve. Next implement distinct active-soul effects (freeze, poison, multi-projectile patterns, crowd control, persistent auras, traps, summons and defensive effects). Existing profiles use generic strike/projectile/blink/drain/ward/heal behavior and are NOT full implementations.
 2. Passive souls, elemental effects, loadout validation and balance.
 3. Ranked 1v1, 2v2, FFA, leaderboards; secure authoritative results and reward eligibility.
 4. Stabilize co-op and PvP room lifecycle, input timing, mobile layout, guest access per AGENTS.md, and specialized co-op encounters. Review performance of SQL polling and client-trusted saves; do not present ranked as cheat-proof.
