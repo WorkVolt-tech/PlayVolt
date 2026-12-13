@@ -1,10 +1,11 @@
+import {STORY_ENEMY_STATS} from '../game/combat/enemyCatalogue.js';
 // Server-side campaign encounter provisioning. No client seeds, HP, damage,
 // XP or enemy coordinates are accepted. The trusted registry must provide
 // the actual original enemy definitions; fail closed when a type is missing.
 // Special encounters and dynamic map simulation are separate release gates.
 import {storyEncounterCatalogue,storySpawnPosition} from '../game/world/encounterCatalogue.js';
 import {enemyStats,scalePartyEncounter,enemyTarget} from '../game/combat/enemyRules.js';
-export function createStoryEncounters(mapId,{types,party,journey=0}){
+export function createStoryEncounters(mapId,{types=STORY_ENEMY_STATS,party,journey=0}){
  const catalogue=storyEncounterCatalogue(mapId);
  if(!catalogue||catalogue.special)throw Error('unsupported story map');
  if(!Array.isArray(party)||party.length<1||party.length>4||new Set(party.map(p=>p.id)).size!==party.length)throw Error('invalid trusted party');
@@ -14,7 +15,7 @@ export function createStoryEncounters(mapId,{types,party,journey=0}){
  // individual player builds and progression are not normalized like PvP.
  const playerLevel=Math.max(...present.map(p=>p.level));
  const make=(descriptor)=>{
-  const type=types[descriptor.type];if(!type||!Number.isFinite(type.hp)||type.hp<=0)throw Error('missing trusted enemy type '+descriptor.type);
+  const type=Object.hasOwn(types,descriptor.type)?types[descriptor.type]:null;if(!type||!Number.isFinite(type.hp)||type.hp<=0)throw Error('missing trusted enemy type '+descriptor.type);
   const boss=descriptor.boss;
   const stats=scalePartyEncounter(enemyStats(type,{level:descriptor.level,playerLevel,journey,elite:descriptor.elite,boss:!!boss,hp:boss?.hp,size:boss?.size}),present.length);
   const pos=boss?{x:descriptor.x,y:descriptor.surfaceY-(type.h||40)*(boss.size||1)/2-2}:storySpawnPosition(descriptor,type);

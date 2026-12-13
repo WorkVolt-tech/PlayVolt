@@ -1,3 +1,4 @@
+import {BOSS_STATS} from '../combat/enemyCatalogue.js';
 import {createHazard,advanceHazard} from '../combat/hazardRules.js';
 import {emitSharedAttack} from '../sharedCombat.js';
 // The region bosses. Each has its own body, its own attacks and its own rhythm; every attack is telegraphed and
@@ -146,8 +147,7 @@ const soulShot = (o, sx) => { glow(sx, o.y, '#b05aff', 12, .8); ctx.fillStyle = 
 //   Phase 2: a whirling axe spin that walks toward you.
 // ═════════════════════════════════════════════════
 const roadwarden = {
-  hp: 560, xp: 60, w: 34, h: 54, speed: .9, isBoss: true, armor: true, rest: 1000, soul: SOULS[3], label: 'Road Warden',
-  blade: { px: 8, py: -16, arm: 12, len: 44, r0: 26, rest: 1.25, raise: -2.6, follow: 1.55 },
+  ...BOSS_STATS.roadwarden,
   attacks: {
     chop: { swing: true, heavy: true, windup: 760, active: 180, recover: 720, dmg: 20, pose: 'chop',
       box: e => e.strikeBox(74, 56, -10), onStart: e => { e.vx = e.dir * 3; },
@@ -202,7 +202,7 @@ const roadwarden = {
 //   Phase 2: charges, wheels around and charges straight back.
 // ═════════════════════════════════════════════════
 const hollowstag = {
-  hp: 650, xp: 70, w: 74, h: 58, speed: 1.1, isBoss: true, armor: true, rest: 900, soul: SOULS[2], label: 'Hollow Stag',
+  ...BOSS_STATS.hollowstag,
   attacks: {
     ram: { heavy: true, windup: 650, active: 900, recover: 850, dmg: 20, pose: 'ram',
       windupMove: e => { e.vx = 0; if (e.animT % 5 === 0) addPart(e.wx - e.dir * 20, e.y + e.h / 2, '#5a4a2a', 2, 2); },
@@ -258,8 +258,7 @@ const hollowstag = {
 // ═════════════════════════════════════════════════
 const clodShot = (o, sx) => { ctx.fillStyle = '#4a3a24'; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, 7); ctx.fill(); ctx.fillStyle = '#6a5a3a'; ctx.fillRect(sx - 3, o.y - 3, 3, 3); };
 const gravekeeper = {
-  hp: 800, xp: 80, w: 32, h: 52, speed: .8, isBoss: true, armor: true, rest: 900, soul: SOULS[1], label: 'Grave Keeper',
-  blade: { px: 8, py: -8, arm: 10, len: 42, r0: 8, rest: 1.1, raise: -2.5, follow: 1.45 },
+  ...BOSS_STATS.gravekeeper,
   attacks: {
     swing: { swing: true, heavy: true, windup: 620, active: 190, recover: 650, dmg: 18, pose: 'swing',
       box: e => e.strikeBox(70, 50, -6), onStart: e => { e.vx = e.dir * 2.5; } },
@@ -316,7 +315,7 @@ const gravekeeper = {
 //   Phase 2: a second flop straight after the first.
 // ═════════════════════════════════════════════════
 const toadking = {
-  hp: 900, xp: 85, w: 70, h: 50, speed: .5, isBoss: true, armor: true, rest: 900, soul: SOULS[7], label: 'Toad King',
+  ...BOSS_STATS.toadking,
   attacks: {
     tongue: { heavy: true, windup: 520, active: 380, recover: 650, dmg: 14, pose: 'tongue',
       box: e => { const len = 280 * Math.min(1, e.prog * 2.2); return { x: e.wx + e.dir * (30 + len / 2), y: e.y - 2, w: len, h: 16 }; },
@@ -370,7 +369,7 @@ const toadking = {
 // ═════════════════════════════════════════════════
 const bombShot = (o, sx) => { glow(sx, o.y, '#ffaa33', 10, .5 + Math.sin(Date.now() * .03) * .3); ctx.fillStyle = '#2a2a2e'; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, 7); ctx.fill(); ctx.fillStyle = '#ffcc66'; ctx.fillRect(sx - 1, o.y - o.r - 4, 2, 4); };
 const turret = {
-  hp: 60, xp: 4, w: 24, h: 26, speed: 0, armor: true, rest: 2200, label: 'Turret', soul: SOULS[5],
+  ...BOSS_STATS.turret,
   attacks: { bolt: { windup: 550, active: 60, recover: 400, dmg: 0, track: true,
     onStart: e => shoot(e, Math.atan2(player.y - 8 - e.y, player.x - e.wx), 4.4, { dmg: 11, r: 4, col: '#ffcc66' }) } },
   ai(e) { e.face(); e.vx = 0; if (e.cool <= 0 && Math.abs(player.x - e.wx) < 520) e.begin(turret.attacks.bolt); },
@@ -381,8 +380,7 @@ const turret = {
   },
 };
 const artificer = {
-  hp: 1000, xp: 95, w: 32, h: 50, speed: 1, isBoss: true, armor: true, rest: 850, soul: SOULS[5], label: 'Artificer',
-  blade: { px: 8, py: -10, arm: 10, len: 36, r0: 20, rest: 1.2, raise: -2.6, follow: 1.5 },
+  ...BOSS_STATS.artificer,
   attacks: {
     smash: { swing: true, heavy: true, windup: 650, active: 180, recover: 700, dmg: 20, pose: 'smash',
       box: e => e.strikeBox(70, 50, -6), onEnd: e => { shake.t = Math.max(shake.t, 6); addPart(e.wx + e.dir * 44, e.y + e.h / 2, '#c8a050', 10, 4); } },
@@ -431,7 +429,7 @@ const artificer = {
 // ═════════════════════════════════════════════════
 const iceShot = (o, sx) => { ctx.save(); ctx.translate(sx, o.y); ctx.rotate((o.rot || 0) + o.wx * .02); ctx.fillStyle = '#cfefff'; ctx.beginPath(); ctx.moveTo(-o.r, -o.r * .6); ctx.lineTo(o.r * .3, -o.r); ctx.lineTo(o.r, o.r * .2); ctx.lineTo(-o.r * .2, o.r); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.fillRect(-o.r * .4, -o.r * .4, o.r * .5, o.r * .3); ctx.restore(); };
 const rimetroll = {
-  hp: 1100, xp: 105, w: 52, h: 70, speed: .8, isBoss: true, armor: true, rest: 950, soul: SOULS[6], label: 'Rime Troll',
+  ...BOSS_STATS.rimetroll,
   attacks: {
     boulder: { windup: 700, active: 300, recover: 650, dmg: 0, pose: 'heave',
       onStart: e => { const n = e.phase2 ? 2 : 1;
@@ -484,8 +482,7 @@ const phantomShot = (o, sx) => { ctx.save(); ctx.globalAlpha = .6; ctx.translate
   ctx.fillStyle = '#d8f0ff'; ctx.beginPath(); ctx.moveTo(-10, 18); ctx.lineTo(-8, -10); ctx.lineTo(0, -22); ctx.lineTo(8, -10); ctx.lineTo(10, 18); ctx.fill();
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(6, -4); ctx.lineTo(26, -12); ctx.stroke(); ctx.restore(); };
 const mirrorknight = {
-  hp: 1300, xp: 120, w: 32, h: 56, speed: 1.2, isBoss: true, armor: true, rest: 800, soul: SOULS[5], label: 'Mirror Knight',
-  blade: { px: 8, py: -10, arm: 11, len: 40, rest: 1.2, raise: -2.4, follow: 1.5 },
+  ...BOSS_STATS.mirrorknight,
   attacks: {
     slash: { swing: true, heavy: true, windup: 520, active: 160, recover: 600, dmg: 20, pose: 'slash',
       box: e => e.strikeBox(66, 48, -8), onStart: e => { e.vx = e.dir * 4; },
@@ -527,7 +524,7 @@ const mirrorknight = {
 //   Phase 2: a second volley and roots in a wider spread.
 // ═════════════════════════════════════════════════
 const thornwing = {
-  hp: 900, xp: 90, w: 64, h: 40, flying: true, isBoss: true, armor: true, rest: 900, soul: SOULS[0], label: 'Thornwing',
+  ...BOSS_STATS.thornwing,
   attacks: {
     swoop: { heavy: true, windup: 650, active: 1100, recover: 600, dmg: 20,
       windupMove: (e, p) => { e.vy = -2.2; e.vx = -e.dir * 1.2; },
@@ -576,7 +573,7 @@ const thornwing = {
 //   Phase 2: raises skeletons from the bone pile, and the rain gets heavier.
 // ═════════════════════════════════════════════════
 const colossus = {
-  hp: 1100, xp: 100, w: 70, h: 110, speed: .55, isBoss: true, armor: true, rest: 1000, soul: SOULS[1], label: 'Bone Colossus',
+  ...BOSS_STATS.colossus,
   attacks: {
     smash: { heavy: true, windup: 850, active: 160, recover: 800, dmg: 26, pose: 'smash',
       box: e => e.strikeBox(120, 70, 20),
@@ -627,7 +624,7 @@ const colossus = {
 //   Phase 2: calls her swamp ghosts, lobs more globs.
 // ═════════════════════════════════════════════════
 const bogmother = {
-  hp: 1300, xp: 110, w: 60, h: 76, speed: .6, isBoss: true, armor: true, rest: 900, soul: SOULS[7], label: 'The Bog Mother',
+  ...BOSS_STATS.bogmother,
   attacks: {
     submerge: { windup: 500, active: 700, recover: 450, dmg: 0, pose: 'sink',
       onStart: e => { e.hidden = true; e.dest = Math.max(80, Math.min(WORLD_W - 80, player.x + (player.x > e.wx ? 170 : -170))); addPart(e.wx, e.y + e.h / 2, '#5a7a2a', 14, 4); },
@@ -684,8 +681,7 @@ const bogmother = {
 //   Phase 2: steam vents burst along the floor between moves.
 // ═════════════════════════════════════════════════
 const clockwork = {
-  hp: 1500, xp: 120, w: 46, h: 72, speed: 1, isBoss: true, armor: true, rest: 800, soul: SOULS[5], label: 'Clockwork Knight',
-  blade: { px: 12, py: -8, arm: 12, len: 58, rest: .25, raise: -.35, follow: .45 },   // jab angles down at a knight half its height
+  ...BOSS_STATS.clockwork,
   attacks: {
     charge: { heavy: true, windup: 750, active: 950, recover: 1400, dmg: 24, pose: 'charge',
       windupMove: e => { e.vx = -e.dir * .6; if (e.animT % 2 === 0) addPart(e.wx - e.dir * 20, e.y - 20, '#e8e0d0', 1, 2); },
@@ -741,7 +737,7 @@ const clockwork = {
 //   Phase 2: two beams (head and knee height), bigger storms.
 // ═════════════════════════════════════════════════
 const frostwraith = {
-  hp: 1700, xp: 130, w: 46, h: 84, flying: true, isBoss: true, armor: true, rest: 850, soul: SOULS[6], label: 'Frost Wraith',
+  ...BOSS_STATS.frostwraith,
   attacks: {
     storm: { windup: 600, active: 200, recover: 700, dmg: 0, pose: 'raise',
       onStart: e => { const n = e.phase2 ? 9 : 6, ceil = Math.max(cam.y, 90);
@@ -789,7 +785,7 @@ const frostwraith = {
 //   Phase 2: pillars come in a sweeping sequence; the gust throws three rows of feathers.
 // ═════════════════════════════════════════════════
 const seraph = {
-  hp: 2400, xp: 150, w: 50, h: 76, flying: true, isBoss: true, armor: true, rest: 800, soul: SOULS[5], label: 'The Seraph',
+  ...BOSS_STATS.seraph,
   attacks: {
     pillars: { windup: 600, active: 200, recover: 650, dmg: 0, pose: 'raise',
       onStart: e => { if (e.phase2) { const dir = Math.sign(player.x - e.wx) || 1; for (let i = 0; i < 7; i++) groundHazard(e.wx + dir * (i - 1) * 110, 'pillar', 900, { warn: 650 + i * 170, active: 320, dmg: 20, w: 40 }); }
@@ -839,7 +835,7 @@ const seraph = {
 //   Phase 2: the eye opens fully — it chains attacks back to back and tentacles rise in rings.
 // ═════════════════════════════════════════════════
 const devourer = {
-  hp: 3600, xp: 250, w: 110, h: 100, flying: true, isBoss: true, armor: true, rest: 750, soul: SOULS[8], label: 'Soul Devourer',
+  ...BOSS_STATS.devourer,
   attacks: {
     devour: { heavy: true, windup: 700, active: 1700, recover: 900, dmg: 34, pose: 'mouth',
       windupMove: e => { e.vx *= .85; hoverTo(e, e.wx, player.y - 14 * e.size, .5, 3.5); },     // sinks until its maw is level with you
@@ -889,10 +885,10 @@ const devourer = {
 // The Archivist seals rows of names; the Sovereign attacks in alternating lanes.
 const archiveSeal={name:'seal of silence',windup:850,active:160,recover:1000,dmg:0,onStart:e=>{const x=player.x;for(let i=-2;i<=2;i++)groundHazard(x+i*95,'bones',110,{warn:650+Math.abs(i)*180,active:400,dmg:26,w:42});}};
 const archivePages={name:'falling pages',windup:650,active:160,recover:850,dmg:0,onStart:e=>{const a=Math.atan2(player.y-e.y,player.x-e.wx);for(let i=-3;i<=3;i++)shoot(e,a+i*.19,4.7,{dmg:19,col:'#e8d29f',r:6});}};
-const archivist={...gravekeeper,label:'The Nameless Archivist',attacks:{...gravekeeper.attacks,archiveSeal,archivePages},ai(e,dt){if(e.cool<=0&&Math.abs(player.x-e.wx)<500){e.echoTurn=(e.echoTurn||0)+1;if(e.phase2||e.echoTurn%2===0){e.begin(e.echoTurn%2===0?archiveSeal:archivePages);return;}}gravekeeper.ai(e,dt);},draw(c,e){gravekeeper.draw(c,e);c.strokeStyle='#d7bb80';c.lineWidth=2;c.beginPath();c.ellipse(0,-e.type.h*.32,22,10,0,0,Math.PI*2);c.stroke();for(let i=0;i<4;i++){c.save();const a=e.animT*.035+i*Math.PI/2;c.translate(Math.cos(a)*30,Math.sin(a)*18-18);c.rotate(a);c.fillStyle='#dfcaa1';c.fillRect(-5,-7,10,14);c.restore();}}};
+const archivist={...gravekeeper,...BOSS_STATS.archivist,attacks:{...gravekeeper.attacks,archiveSeal,archivePages},ai(e,dt){if(e.cool<=0&&Math.abs(player.x-e.wx)<500){e.echoTurn=(e.echoTurn||0)+1;if(e.phase2||e.echoTurn%2===0){e.begin(e.echoTurn%2===0?archiveSeal:archivePages);return;}}gravekeeper.ai(e,dt);},draw(c,e){gravekeeper.draw(c,e);c.strokeStyle='#d7bb80';c.lineWidth=2;c.beginPath();c.ellipse(0,-e.type.h*.32,22,10,0,0,Math.PI*2);c.stroke();for(let i=0;i<4;i++){c.save();const a=e.animT*.035+i*Math.PI/2;c.translate(Math.cos(a)*30,Math.sin(a)*18-18);c.rotate(a);c.fillStyle='#dfcaa1';c.fillRect(-5,-7,10,14);c.restore();}}};
 const throneLanes={name:'empty throne decree',windup:1000,active:180,recover:1100,dmg:0,onStart:e=>{const x=player.x;for(let i=-3;i<=3;i++)if(i!==1)groundHazard(x+i*85,'tentacle',150,{warn:850,active:450,dmg:32,w:48});}};
 const crownBurst={name:'shattered crown',windup:800,active:120,recover:900,dmg:0,onStart:e=>{for(let i=0;i<12;i++)shoot(e,i*Math.PI/6,4.8,{dmg:22,col:'#ffd17a',r:7});}};
-const sovereign={...devourer,label:'The Hollow Sovereign',attacks:{...devourer.attacks,throneLanes,crownBurst},ai(e,dt){if(e.cool<=0){e.echoTurn=(e.echoTurn||0)+1;if(e.phase2||e.echoTurn%2===0){e.begin(e.echoTurn%2===0?throneLanes:crownBurst);return;}}devourer.ai(e,dt);},draw(c,e){devourer.draw(c,e);c.fillStyle='#d2ad68';c.beginPath();c.moveTo(-35,-40);c.lineTo(-43,-65);c.lineTo(-16,-51);c.lineTo(0,-72);c.lineTo(16,-51);c.lineTo(43,-65);c.lineTo(35,-40);c.closePath();c.fill();c.fillStyle='#463344';c.fillRect(-31,-45,62,5);}};
+const sovereign={...devourer,...BOSS_STATS.sovereign,attacks:{...devourer.attacks,throneLanes,crownBurst},ai(e,dt){if(e.cool<=0){e.echoTurn=(e.echoTurn||0)+1;if(e.phase2||e.echoTurn%2===0){e.begin(e.echoTurn%2===0?throneLanes:crownBurst);return;}}devourer.ai(e,dt);},draw(c,e){devourer.draw(c,e);c.fillStyle='#d2ad68';c.beginPath();c.moveTo(-35,-40);c.lineTo(-43,-65);c.lineTo(-16,-51);c.lineTo(0,-72);c.lineTo(16,-51);c.lineTo(43,-65);c.lineTo(35,-40);c.closePath();c.fill();c.fillStyle='#463344';c.fillRect(-31,-45,62,5);}};
 export const BOSSES = { archivist, sovereign, roadwarden, hollowstag, gravekeeper, toadking, artificer, rimetroll, mirrorknight, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
 for(const [id,type] of Object.entries(BOSSES))type.hurtId=id;
 turret.hurtId='turret';
