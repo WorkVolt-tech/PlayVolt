@@ -1,3 +1,4 @@
+import {BLOOD_TIMING,createBloodCast,stepBloodCast} from './bloodRules.js';
 import {createAshCast,stepAshCast,refreshAshBurn} from './ashRules.js';
 import {enemyContact,wallContact} from '../loot/soulCombatChecks.js';
 import {VOID_TIMING,createVoidCast,stepVoidCast} from './voidRules.js';
@@ -581,6 +582,42 @@ SKILL_FX.legendary_soul_ash=(g,k)=>{
   }
  });
  flash('#440000',.35,5);
+};
+
+// Sable Flurry retains blood/VIT scaling but replaces radial missiles with four directional strikes.
+SKILL_FX.legendary_soul_blood=(g,k)=>{
+ const total=Math.round((38+g.spellPow)*k*1.45*bloodMult());
+ const state=createBloodCast({dir:player.dir,total});
+ addFx({
+  update(dt){
+   return stepBloodCast(state,dt,player,g.enemies,{
+    active:()=>!player.dead&&player.hp>0&&!(player.stunT>0)&&!(player.stonePose&&!player.stonePose.done)&&!(player.frozen>0),
+    clearPath:(ax,ay,bx,by)=>wallContact(platforms,ax,ay,bx,by)>1,
+    hit:(e,d)=>{const before=e.hp;zap(e,d,'#ff4466');return {damage:Math.max(0,before-e.hp)};},
+    onSlash:p=>burst(p.x+state.dir*30,p.y,['#cc0033','#880018','#ff6688'],8,3),
+    onContact:e=>burst(e.wx,e.y,['#cc0033','#ff6688'],6,3)
+   });
+  },
+  draw(){
+   ctx.save();ctx.globalCompositeOperation='lighter';
+   for(let i=0;i<state.phases.length;i++){
+    const p=state.phases[i];if(state.elapsed>=p.end)continue;
+    if(!p.spent){
+     if(state.elapsed>=p.start||p.start-state.elapsed>220)continue;
+     const x=worldToScreen(player.x),y=player.y;
+     ctx.globalAlpha=.13;ctx.fillStyle='#cc0033';
+     ctx.fillRect(Math.min(x,x+state.dir*BLOOD_TIMING.reach),y-BLOOD_TIMING.height,BLOOD_TIMING.reach,BLOOD_TIMING.height*2);
+     continue;
+    }
+    const age=state.elapsed-p.pulseAt,fade=Math.max(0,1-age/BLOOD_TIMING.window),x=worldToScreen(p.x),y=p.y;
+    ctx.globalAlpha=fade*.8;ctx.strokeStyle='#e75b79';ctx.lineWidth=6*fade+1;ctx.beginPath();
+    ctx.moveTo(x+state.dir*12,y+(i%2?45:-45));
+    ctx.quadraticCurveTo(x+state.dir*BLOOD_TIMING.reach,y,x+state.dir*24,y+(i%2?-45:45));ctx.stroke();
+    ctx.strokeStyle='#ffd0da';ctx.lineWidth=2;ctx.stroke();
+   }
+   ctx.restore();
+  }
+ });
 };
 
 for (const s of SOULS) s.use = (g, px, py, dir, k) => s.recipe ? castFusion(s,g,k) : s.legendary ? (SKILL_FX[s.id] ? SKILL_FX[s.id](g,k) : SKILL_FX[s.baseSkill](g,k*1.45)) : SKILL_FX[s.id](g, k);
