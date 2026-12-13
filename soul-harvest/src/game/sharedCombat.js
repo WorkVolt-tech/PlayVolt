@@ -1,3 +1,4 @@
+import {partyEncounterBalance} from './combat/enemyRules.js';
 // Opt-in shared combat. XP claims are separate from boss progression and loot.
 import {S,enemyShots} from './core/state.js';
 import {hazards} from './entities/bosses.js';
@@ -69,7 +70,7 @@ function receiveAttack(a){
  }
 }
 
-export function sharedDamageMultiplier(){return context?.ready&&context.map===world.mapId&&S.mode==='world'&&sharedPreview()?1+.15*(context.size-1):1;}
+export function sharedDamageMultiplier(){return context?.ready&&context.map===world.mapId&&S.mode==='world'&&sharedPreview()?partyEncounterBalance(context.size).damage:1;}
 export function applyXPClaims(claims){
  if(!context?.ready||context.map!==world.mapId||!world.prog||S.mode!=='world'||!sharedPreview())return [];
  const ids=[];
