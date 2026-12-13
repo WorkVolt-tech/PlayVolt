@@ -125,6 +125,7 @@ function Story({ world, first, onBegin }) {
       {(first || !s.seen) && <div className="story-pro">{s.prologue.map((l, i) => <p key={i}>{l}</p>)}</div>}
       {!first && s.seen && <details className="story-pro-fold"><summary>The story so far</summary>{s.prologue.map((l, i) => <p key={i}>{l}</p>)}</details>}
       {t && t.main && !t.main.done && <div className="story-now"><b>Now — Chapter {t.main.n}: {t.main.title}</b><span>{t.main.goal}{t.main.where ? ` · ${t.main.where}` : ''}</span>{t.main.todo && <span>Left: {t.main.todo}</span>}{t.main.step && <i>{t.main.step}</i>}</div>}
+      <p className="story-epi">{s.completed}/{s.total} chapters completed</p>
       <ol className="story-ch">
         {s.chapters.map(c => (
           <li key={c.n} className={c.done ? 'done' : c.n === s.current ? 'now' : 'later'}>
@@ -133,7 +134,7 @@ function Story({ world, first, onBegin }) {
           </li>
         ))}
       </ol>
-      {s.current > s.chapters.length && <p className="story-epi">{s.epilogue}</p>}
+      {s.complete && <p className="story-epi">{s.epilogue}</p>}
       {first && <button className="story-go" onClick={onBegin}>Begin the hunt</button>}
     </div>
   );
