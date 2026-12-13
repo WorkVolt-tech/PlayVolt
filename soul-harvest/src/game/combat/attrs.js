@@ -18,4 +18,4 @@ import {createAttributeRules} from './attributeRules.js';
 export {ATTRS,BASE_ATTR,AP_PER_LEVEL,ATTR_INFO,SCALING,TOUGH} from './attributeRules.js';
 
 // Solo supplies its existing live state and class/gear/mastery hooks.
-export const {scalingText,totalAttr,TOUGH,physMult,armorPen,critChance,critMult,spellBonus,mpBonus,lootMult,treasureChance,hpBonus,bloodMult,defense,poise,armorDef,damageTaken,meleeDamage,summary}=createAttributeRules(S,{classCritDmg,forcedCrit,killshot,masteryCrit,formCrit,gearCrit,gearDamageMult,summonAttributeScale});
+export const {scalingText,totalAttr,physMult,armorPen,critChance,critMult,spellBonus,mpBonus,lootMult,treasureChance,hpBonus,bloodMult,defense,poise,armorDef,damageTaken,meleeDamage,summary}=createAttributeRules({get attrs(){return S.attrs;},get kit(){return S.kit;}},{classCritDmg:()=>classCritDmg(),forcedCrit:()=>forcedCrit(),killshot:d=>killshot(d),masteryCrit:()=>masteryCrit(),formCrit:()=>formCrit(),gearCrit:()=>gearCrit(),gearDamageMult:e=>gearDamageMult(e),summonAttributeScale:()=>summonAttributeScale()});
