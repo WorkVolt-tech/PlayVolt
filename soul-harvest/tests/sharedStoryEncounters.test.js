@@ -44,7 +44,7 @@ test('original map descriptors, spawn positions and boss identifiers',()=>{
  assert.deepEqual(storySpawnPosition({x:10,surfaceY:100,elite:true},{h:50,flying:true}),{x:10,y:100});
 });
 test('server encounter provisioning uses source map and trusted party; target excludes unavailable members',()=>{
- const types={skeleton:{hp:65,w:20,h:62}};
+ const types={skeleton:{hp:65,w:20,h:62},bat:{hp:38,w:26,h:22,flying:true}};
  const party=Array.from({length:4},(_,i)=>({id:String(i),map:'road1',level:1+i,x:700+i*10,y:317,hp:120,connected:true}));
  const one=createStoryEncounters('road1',{types,party:party.slice(0,1)}),four=createStoryEncounters('road1',{types,party});
  assert.equal(one.enemies[0].wx,700);assert.equal(one.enemies[0].y,317);assert.equal(four.partySize,4);
