@@ -1,3 +1,4 @@
+import {regionalEnemy,storySpawnPosition} from './encounterCatalogue.js';
 import {sharedRespawnBlocked,sharedBossBlocked} from '../sharedCombat.js';
 import { encounterBalance, journeyBalance } from '../combat/difficulty.js';
 import { transferSummons, bindSoulProgress } from '../combat/summons.js';
@@ -249,10 +250,8 @@ export function loadMap(id, at) {
   if(world.lair){const l=world.lair;l.done=!!world.prog.flags['lair_clear_'+l.daily.day];notif(l.done?'Daily boss already defeated — return tomorrow for a new challenger.':'Lair of the Seven — three waves, then an unknown boss.');document.getElementById('wave-display').textContent=l.done?'DAILY LAIR · CLEARED':'DAILY LAIR · PREPARE';}
 }
 function spawnFrom(s) {
-  const rf = REGION_FOES[world.map.region], i = world.spawners.indexOf(s);
-  const t = ET[(rf && rf[s.sp.t] && i % 3 !== 2) ? rf[s.sp.t] : s.sp.t]; if (!t) return;     // regional variants
-  const h = (t.h || 36) * (s.sp.elite ? 1.2 : 1);
-  const y = t.flying ? s.sp.y : s.sp.y - h / 2 - 2;
+  const i=world.spawners.indexOf(s),t=ET[regionalEnemy(world.map.region,s.sp.t,i)];if(!t)return;
+  const {y}=storySpawnPosition({x:s.sp.x,surfaceY:s.sp.y,elite:!!s.sp.elite},t);
   s.e = new Enemy(s.sp.elite ? challengeType(t, null, true) : t, s.sp.x, y, { lvl: world.map.lvl, elite: s.sp.elite });
   s.e.partyKey='s'+i; s.e.sharedHomeX=s.sp.x;s.e.sharedHomeY=y;s.e.sharedRespawnMs=s.sp.respawn||14000;game.enemies.push(s.e); s.t = 0;
 }
@@ -463,7 +462,7 @@ export function grantSharedProgress(claim){
  const match=/^s(\d+)$/.exec(claim.enemy||'');
  if(match){
   const i=Number(match[1]),sp=m.spawns?.[i];if(!sp)return false;
-  const rf=REGION_FOES[m.region],type=rf?.[sp.t]&&i%3!==2?rf[sp.t]:sp.t,t=ET[type];
+  const type=regionalEnemy(m.region,sp.t,i),t=ET[type];
   p.flags[key]=true;
   for(const [qid,q] of Object.entries(QUESTS))if(q.kind==='hunt'&&p.quests[qid]==='active'&&(type===q.type||t?.base===q.type||t?.hurtId===q.type)){
    p.qkills[qid]=Math.min(q.count,(p.qkills[qid]||0)+1);
