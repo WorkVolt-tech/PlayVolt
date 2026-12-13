@@ -109,9 +109,10 @@ Earlier conversations report gaps; inspect current source before marking missing
 ## Story progression — owner priority override (Batch 89)
 - [x] Correct ten-chapter journal, Chapter 8 continuation into Echoing Frontier and final campaign presentation after Chapter 10 (code committed; pure logic checks passed; browser/co-op playthrough unverified).
 - [x] Expanded world map connected to live catalogue, ten chapter markers, Echoing Frontier/Tower, optional areas, objective navigation and directional/daily gate display (code committed; logic/static checks passed; actual-catalogue Node tests committed but not executed, preview/browser verification pending).
-- [ ] Audit chapter gates, route guidance, quest and boss progression, including existing-save recovery and shared-combat receipts.
+- [x] Fix route guidance to respect actual portal prerequisites, skip barred shortcuts and daily chambers, show first blocking gate, guide Chapter 1 road trial, recognize regional enemy variants, validate tracked quests and recover earned trial requirements at load (Batch 91; ten logic and seven static integration checks passed; Node tests committed, not run).
+- [ ] Remaining chapter/quest/boss progression: real playthrough, map/terrain gate audit, shared-combat receipts and existing-save recovery validation.
 - [ ] Expand Echoing Frontier content and unique environments; audit Tower rewards/leaderboard separately. Preserve existing maps, boss flags, saved progress and NG+ entitlement.
-- Current next task: verify chapter gates and quest guidance against existing maps; resolve specific progression defects, then expand story content. Prior multiplayer and legendary blockers remain open.
+- Current next task: expand Echoing Frontier story content; retain outstanding chapter/quest/boss playthrough and shared-combat validation. Prior multiplayer and legendary blockers remain open.
 
 ## Suggested continuation order
 Owner may override. Clear named blocked/deferred legendary work (Ash deployment with approval, Blood, Thorn, Legendary Arsenal audit) and three fusion refinements, then resume 2v2 projectile milestone and combat/controller parity. Finish results/lifecycle, co-op, FFA, verified inventory and secure ranked infrastructure, integrated testing, then general gameplay audit. Do not treat any suggestion as approval to deploy. If owner asks for Next, execute next feasible unfinished task; report genuine blockers and actual changes. Update these checkboxes only with evidence.
