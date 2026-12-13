@@ -32,6 +32,7 @@ import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GE
 import { SAVE_VERSION, loadSave, writeSave } from './save.js';
 import { CHAPTERS, EPILOGUE, PROLOGUE, chapterNow, drawGuide, mainObjective, sideObjective } from './story.js';
 import { campaignState, chapterCompletion } from './storyProgress.js';
+import { trackedQuest } from './storyRoute.js';
 
 // merchants, chests, secret walls and bosses, handles death/respawn, and saves progress.
 // Only the current map exists in memory, and only enemies near the knight are simulated (see isActive).
@@ -171,6 +172,7 @@ export function startWorld(equippedIds = []) {
   const ws = world.prog.waystone;
   loadMap(LAB?'soul_lab':WAYSTONE_MAP[ws]||START.map,ws);
   if(LAB)labTargets('cluster');
+  else checkTrials(); // recover already-earned adventure requirements on loaded saves
   if (!LAB&&!world.prog.flags.prologue && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'story', first: true }), 400);   // first thing: the story, then a class
   else if (!LAB&&!world.prog.cls && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 400);
 }
@@ -1215,9 +1217,9 @@ export function questInfo(qid) {
   const untouched = cage && cage.left === cage.hp;                   // a prisoner introduces themselves until you start on the bars
   return { id: qid, ...q, state: st, text: q[st === 'offer' || (st === 'active' && untouched) ? 'intro' : st], progress, rewards: rw.join(' · ') };
 }
-export function questAccept(qid) { if (questState(qid) !== 'offer') return false; world.prog.quests[qid] = 'active'; world.prog.track = qid; notif(`Quest accepted: ${QUESTS[qid].name}`); save(); return true; }
+export function questAccept(qid) { if (!Object.hasOwn(QUESTS,qid)||questState(qid) !== 'offer') return false; world.prog.quests[qid] = 'active'; world.prog.track = qid; notif(`Quest accepted: ${QUESTS[qid].name}`); save(); return true; }
 export function questTurnIn(qid) {
-  if (questState(qid) !== 'ready') return false;
+  if (!Object.hasOwn(QUESTS,qid)||questState(qid) !== 'ready') return false;
   const q = QUESTS[qid], r = q.reward; world.prog.quests[qid] = 'done';
   if (r.gold) addGold(r.gold);
   if (r.gear) unlockGear(r.gear[0], r.gear[1], 'rare');
@@ -1262,12 +1264,11 @@ let trackCache = null, trackAt = 0;
 export function trackInfo(force) {
   const now = performance.now(); if (!force && trackCache && now - trackAt < 400) return trackCache;
   const p = world.prog, f = p.flags, main = mainObjective(world.mapId, f, r => (TRIALS[r] ? trialProgress(r) : null));
-  let qid = p.track && (p.quests[p.track] === 'active') ? p.track : null;
-  if (!qid) qid = Object.keys(p.quests).reverse().find(id => p.quests[id] === 'active') || null;
+  const qid=trackedQuest(QUESTS,p.quests,p.track);
   const side = qid ? sideObjective(world.mapId, f, p, qid, questInfo(qid)) : null;
   trackCache = { main, side, tracked: qid }; trackAt = now; return trackCache;
 }
-export function setTrack(qid) { world.prog.track = qid; trackCache = null; save(); }
+export function setTrack(qid) { if(qid!==null&&(!Object.hasOwn(QUESTS,qid)||world.prog.quests[qid]!=='active'))return false;world.prog.track=qid;trackCache=null;save();return true; }
 export function questList() { return Object.keys(QUESTS).filter(id => world.prog.quests[id]).map(questInfo); }
 
 // ── attributes (Armory) ──
