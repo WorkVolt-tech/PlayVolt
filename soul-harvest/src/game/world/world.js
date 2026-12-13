@@ -65,7 +65,7 @@ function gearFrom(ids, equipped, rar, lv) {
 export function snapshot() {
   const p = world.prog;
   return { v: 1, journey:p.journey||0,achievements:[...(p.achievements||[])],title:p.title||null,essence:p.essence||0,evolution:p.evolution||null, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
-    equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
+    equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId==='ascension_tower'?'echo_throne':world.mapId,
     waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
 }
 
@@ -183,6 +183,7 @@ export function loadMap(id, at) {
   world.mapId = id; world.map = m; S.journey=world.prog.journey||0;
   world.curse=m.curse?{def:m.curse,wave:0,wait:1800,boss:null,done:false,week:Math.floor((Date.now()+3*86400000)/604800000),extra:['heal','mana','elite','damage'][Math.floor(Date.now()/86400000)%4]}:null;
   S.curses=world.curse?[...new Set([...m.curse.curses,world.curse.extra])]:[];
+  world.tower=m.mode==='tower'?{floor:0,wait:1800,active:false,cleared:0}:null;
   world.lair = m.mode==='lair' ? {daily:dailyLairBoss(),wave:0,wait:1600,boss:null,done:false} : null;
   game.enemies = []; game.spawnQ = []; game.wave = 0; game.waveT = 1800; game.timers = [];
   particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0; wshots.length = 0; enemyShots.length = 0; fxs.length = 0; hazards.length = 0; S.clash = null;
@@ -457,6 +458,35 @@ function completeLair(e){
   document.getElementById('wave-display').textContent='DAILY LAIR · CLEARED';
   notif('Lair conquered! '+(p.flags['lair_reward_'+l.daily.day]?'Daily reward claimed.':'Free an inventory slot to claim your epic reward.'));
 }
+function updateTower(dt){
+ const t=world.tower,p=world.prog;if(!t||player.dead)return;
+ if(t.active){
+   if(game.enemies.some(e=>!e.dead))return;
+   // Falling out of bounds must never count as a completed challenge.
+   if(t.enemies.some(e=>e.fell||e.hp>0)){t.active=false;t.floor--;t.wait=1200;notif('Encounter reset — try this floor again.');return;}
+   t.active=false;t.cleared=t.floor;t.wait=2600;
+   const best=Math.max(0,Number(p.flags.tower_best)||0);
+   if(t.floor>best){p.flags.tower_best=t.floor;
+     if(t.floor%5===0){addGold(300+t.floor*40);p.dust+=Math.min(100,10+t.floor);notif('Milestone: +gold and soul dust');}
+     save();
+   }
+   document.getElementById('wave-display').textContent='TOWER · FLOOR '+t.floor+' CLEARED · BEST '+Math.max(best,t.floor);
+   return;
+ }
+ if((t.wait-=dt)>0)return;
+ const floor=++t.floor,lv=Math.min(100,24+Math.floor(floor/2)),boss=floor%5===0;
+ S.regionLevel=lv;S.foeDmg=encounterBalance(lv,player.level,1).damage*(1+Math.min(4,floor*.025));
+ const types=['echo_knight','echo_wisp','echo_scribe','frost_gargoyle','abyssal_knight','void_bat'];
+ const bossTypes=['archivist','mirrorknight','sovereign','clockwork','frostwraith'];
+ const ids=boss?[bossTypes[(Math.floor(floor/5)-1)%bossTypes.length]]:Array.from({length:Math.min(9,3+Math.floor(floor/3))},(_,i)=>types[(floor+i)%types.length]);
+ t.enemies=ids.map((id,i)=>{
+   const base=boss?BOSSES[id]:ET[id],elite=!boss&&(floor+i)%4===0;
+   const x=Math.max(100,Math.min(world.map.w-100,player.x+(i%2?1:-1)*(220+Math.floor(i/2)*95)));
+   const e=new Enemy(boss||elite?challengeType(base,null,elite):base,x,world.map.floor-base.h*(elite?1.2:1)/2-(base.flying?85:2),{lvl:lv,elite,...(boss?{hp:900+floor*180,name:'TOWER · '+base.label}:{})});
+   e.hp=e.maxHp=Math.round(e.maxHp*(1+Math.min(10,floor*.045)));e.alertT=30;e.cool=850;game.enemies.push(e);return e;
+ });
+ t.active=true;document.getElementById('wave-display').textContent='TOWER · FLOOR '+floor+(boss?' · BOSS':'')+' · BEST '+(p.flags.tower_best||0);notif('Tower floor '+floor+(boss?' — Guardian':''));
+}
 function updateLair(dt){
   const l=world.lair;if(!l)return;
   if(l.done){claimLairReward(l.daily);return;}
@@ -564,6 +594,7 @@ export function updateWorld(dt) {
   repairBossEncounter(dt);
   if(world.map.legendary)updateLegendary(dt);
   if(world.lair) updateLair(dt);
+  if(world.tower)updateTower(dt);
   if(world.curse) updateCurse(dt);
   if(world.map.safe){claimEternalEssence();claimMythicRewards();}
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
@@ -827,13 +858,14 @@ function stepDeath(dt) {
   if (world.deadT < 2200) return;
   world.deadT = 0;
   if(practice){player.dead=false;document.getElementById('msg').style.display='none';loadMap('practice_lab','practice_lab');labTargets(labTargetMode);return;}
-  const cursed=S.mode==='curse',curseSource=world.curse?.def.source;const lair = S.mode==='lair'; const survival = S.mode === 'survival';
+  const tower=S.mode==='tower';const cursed=S.mode==='curse',curseSource=world.curse?.def.source;const lair = S.mode==='lair'; const survival = S.mode === 'survival';
   let lost = 0;
-  if (!survival && !lair && !cursed) { lost = Math.floor(world.prog.gold * .1); addGold(-lost); }
+  if (!survival && !lair && !cursed && !tower) { lost = Math.floor(world.prog.gold * .1); addGold(-lost); }
   respawn();
   notif(survival ? 'The Trial ends at wave ' + game.wave : 'You wake at the waystone' + (lost ? ' — dropped ' + lost + ' g' : ''));
   if (survival) loadMap('haven', 'trial');
   if(cursed&&curseSource){loadMap(curseSource,'curse');notif('Curse trial failed — try again.');}
+  if(tower){loadMap('echo_throne','tower');notif('Tower attempt ended — best floor '+(world.prog.flags.tower_best||0));}
   if(lair){loadMap('boss_lair','west');notif('Lair attempt ended — return to today’s chamber.');}
 }
 export function respawn() {
