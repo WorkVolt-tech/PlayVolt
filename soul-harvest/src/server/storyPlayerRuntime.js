@@ -114,11 +114,11 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
  }
  function consumeClashInput(){input.tick++;if(input.tick-input.lastInputTick>30)clearInput();const edges={attack:!!input.edges.attack,dash:!!input.edges.dash};input.edges=idle();return edges;}
  function setConnected(connected){f.connected=connected===true;clearInput();if(!f.connected)cancelCombat();}
- function resolveDamage({damage,sourceX,element}){
+ function resolveDamage({damage,sourceX,element,enemy,kind}){
   if(!Number.isFinite(damage)||damage<=0||(sourceX!==undefined&&!Number.isFinite(sourceX)))throw Error('invalid trusted hit');
   if(!f.connected||f.dead)return false;
   const before=f.hp;
-  takeDamage(f,damage,sourceX,{scaleIncoming:d=>Math.max(1,Math.round(d*encounterBalance(regionLevel,f.level,baseDamage).damage*journeyBalance(progress.journey).damage)),onDodge:gr.onDodge,guardBlock:(p,d,x)=>guardBlock(p,d,x,(p,x)=>staggerParriedEnemy(p,x,liveTargets())),soulPhase:gr.soulPhase,creatureGuard:x=>baseSkills?.creatureGuard(x)??false,damageTaken:attributes.damageTaken,guardHit:gr.guardHit,wardAbsorb:cr.wardAbsorb,cheatDeath:cr.cheatDeath,poise:attributes.poise,unstoppable:mr.unstoppable,hasArmor:()=>moves.trait.armor});
+  takeDamage(f,damage,sourceX,{scaleIncoming:d=>Math.max(1,Math.round(d*encounterBalance(regionLevel,f.level,baseDamage).damage*journeyBalance(progress.journey).damage)),onDodge:gr.onDodge,guardBlock:(p,d,x)=>guardBlock(p,d,x,(p,x)=>{const ts=liveTargets().filter(e=>!e.dead&&!e.hidden);staggerParriedEnemy(p,x,kind==='melee'&&enemy?ts.filter(e=>e===enemy):ts);}),soulPhase:gr.soulPhase,creatureGuard:x=>baseSkills?.creatureGuard(x)??false,damageTaken:attributes.damageTaken,guardHit:gr.guardHit,wardAbsorb:cr.wardAbsorb,cheatDeath:cr.cheatDeath,poise:attributes.poise,unstoppable:mr.unstoppable,hasArmor:()=>moves.trait.armor});
   if(f.hp<before&&element)afflict(f,element);
   if(f.dead)cancelCombat();
   return false; // true is reserved for a blade clash, not a defensive parry.
@@ -149,7 +149,10 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
  function active(){return f.connected&&!f.dead&&f.hp>0;}
  function cancelCombat(){masteryActions?.cancel();weaponSouls?.cancel();ranged?.cancel();summons?.cancel();cancelSkills();masteryTimers.length=0;waves.length=0;rings.length=0;f.atk=null;f.atkBox=null;}
  function tickSummons(dt=STORY_STEP){if(active())summons?.tick(dt);else cancelCombat();}
- function tickUpkeep(dt=STORY_STEP){if(!active()){cancelCombat();return;} gr.tickGearEffects(dt);cr.tickClass(dt);gr.tickRecovery(dt);forms.updateForms(dt);cr.tickSpirits(dt);}
+ function tickGear(dt=STORY_STEP){if(active())gr.tickGearEffects(dt);else cancelCombat();}
+ function tickClassUpkeep(dt=STORY_STEP){if(active()){gr.tickRecovery(dt);cr.tickClass(dt);}else cancelCombat();}
+ function tickSpiritForms(dt=STORY_STEP){if(active()){cr.tickSpirits(dt);forms.updateForms(dt);}else cancelCombat();}
+ function tickUpkeep(dt=STORY_STEP){tickGear(dt);tickClassUpkeep(dt);tickSpiritForms(dt);}
  function tickSkillEffects(dt){
   if(!active())return;
   for(let i=skillTimers.length-1;i>=0;i--)if((skillTimers[i].t-=dt)<=0){const t=skillTimers.splice(i,1)[0];t.fn();}
@@ -169,5 +172,5 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
   tickSkillEffects(dt);cr.tickSpirits(dt);ranged?.tick(dt);summons?.tick(dt);weaponSouls?.advanceEffects(dt);
   for(let i=0;i<skillCD.length;i++)skillCD[i]=Math.max(0,skillCD[i]-dt);
  }
- return {fighter:f,moves,input,submit,resolveMelee:()=>melee?.resolve()??false,clearInput,consumeClashInput,setConnected,tick,tickEffects,tickSummons,tickUpkeep,tickProjectiles,resolveDamage,gearEffects:gr.effects,classEffects:cr.fx,masteryEffects:mr.fx,masteryQueue:()=>masteryActions?.snapshot()??null,weaponSoulPending:()=>weaponSouls?.pending()??null,offensiveAttributes:offensive,ammo:ranged?.ammo??null,projectiles:ranged?.shots??null,momentum:mr.momentum,rangedMasteryPending:()=>masteryTimers.length,skillCooldowns:skillCD,skillSupported:i=>skillSlots?.supported(i)??false,legendaryPending:()=>legendary?.pending()??[],baseSkillPending:()=>baseSkills?.pending()??null,classArtPending:()=>classArts?.pending()??null,ascendedEffects:()=>soulreaverActives?{eternal:soulreaverActives.state.eternal?{...soulreaverActives.state.eternal}:null,thralls:bloodsovereignActives?.state.thralls?{...bloodsovereignActives.state.thralls,cd:[...bloodsovereignActives.state.thralls.cd]}:null}:null,skillEchoPending:()=>skillTimers.length,soldiers:summons?.army.soldiers??null,selectSummon:id=>summons?.select(id)??false,commandSummons:cmd=>summons?.command(cmd)??false,setSummonForm:id=>summons?.setForm(id)??false,setWandAttunement:id=>{if(moves.type!=='wand'||!f.connected||f.dead||typeof id!=='string'||!Object.hasOwn(WAND_ELEMENTS,id))return false;attunement=id;return true;}};
+ return {fighter:f,moves,input,submit,resolveMelee:()=>melee?.resolve()??false,clearInput,consumeClashInput,setConnected,tick,tickEffects,tickSummons,tickUpkeep,tickGear,tickClassUpkeep,tickSpiritForms,tickProjectiles,resolveDamage,gearEffects:gr.effects,classEffects:cr.fx,masteryEffects:mr.fx,masteryQueue:()=>masteryActions?.snapshot()??null,weaponSoulPending:()=>weaponSouls?.pending()??null,offensiveAttributes:offensive,ammo:ranged?.ammo??null,projectiles:ranged?.shots??null,momentum:mr.momentum,rangedMasteryPending:()=>masteryTimers.length,skillCooldowns:skillCD,skillSupported:i=>skillSlots?.supported(i)??false,legendaryPending:()=>legendary?.pending()??[],baseSkillPending:()=>baseSkills?.pending()??null,classArtPending:()=>classArts?.pending()??null,ascendedEffects:()=>soulreaverActives?{eternal:soulreaverActives.state.eternal?{...soulreaverActives.state.eternal}:null,thralls:bloodsovereignActives?.state.thralls?{...bloodsovereignActives.state.thralls,cd:[...bloodsovereignActives.state.thralls.cd]}:null}:null,skillEchoPending:()=>skillTimers.length,soldiers:summons?.army.soldiers??null,selectSummon:id=>summons?.select(id)??false,commandSummons:cmd=>summons?.command(cmd)??false,setSummonForm:id=>summons?.setForm(id)??false,setWandAttunement:id=>{if(moves.type!=='wand'||!f.connected||f.dead||typeof id!=='string'||!Object.hasOwn(WAND_ELEMENTS,id))return false;attunement=id;return true;}};
 }

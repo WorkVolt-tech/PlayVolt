@@ -5,8 +5,15 @@ export function createClassState(){return { ward: null, unbreakCD: 0, deadeye: n
 export function stepBleeds(targets,dt,{text=noop,particle=noop,hitEnemy=(e,d)=>e.hit(d)}={}){
   for (const e of targets) {
     const b = e.bleed; if (!b || e.dead) continue;
-    b.t -= dt; if ((b.k += dt) >= 500 && b.left > 0) { b.k = 0; const v = Math.max(1, Math.round(b.left / Math.max(1, Math.ceil(b.t / 500) + 1))); b.left -= v; hitEnemy(e,v,b,'bleed'); text(e.wx, e.y - 24, '-' + v, '#cc2244'); particle(e.wx, e.y, '#aa1133', 2, 2); }
-    if (b.t <= 0) e.bleed = null;
+    const span=Math.min(dt,Math.max(0,b.t));b.t-=span;b.k=(b.k||0)+span;
+    // Preserve the finite bleed budget and pay the last remainder on expiry.
+    while(b.left>0&&!e.dead&&e.bleed===b&&(b.k+1e-7>=500||b.t<=1e-7)){
+      b.k=Math.max(0,b.k-500);
+      const pulses=Math.max(1,Math.ceil((b.t+b.k-1e-7)/500)+1);
+      const v=b.t<=1e-7?b.left:Math.min(b.left,Math.max(1,Math.round(b.left/pulses)));
+      b.left-=v;hitEnemy(e,v,b,'bleed');text(e.wx,e.y-24,'-'+v,'#cc2244');particle(e.wx,e.y,'#aa1133',2,2);
+    }
+    if(b.t<=1e-7&&e.bleed===b)e.bleed=null;
   }
 }
 export function createClassRules({

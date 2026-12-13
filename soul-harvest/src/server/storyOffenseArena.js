@@ -23,9 +23,9 @@ export function createStoryOffenseArena(enemyRuntime){
   const x=live(p)?p.x:s.sourceX;
   if(typeof s.ownerSeat==='string')apply(e,d,s.ownerSeat,x,true);
  }
- function tickTargetEffects(dt){
-  if(!Number.isFinite(dt)||dt<=0||dt>50)throw Error('invalid target effect tick');
-  const all=targets();stepTargetEffects(all,dt,{hitEnemy:statusHit});stepBleeds(all,dt,{hitEnemy:statusHit});
- }
- return {bind,tickTargetEffects,targets};
+ function validateStep(dt){if(!Number.isFinite(dt)||dt<=0||dt>50)throw Error('invalid target effect tick');}
+ function tickGearTargetEffects(dt){validateStep(dt);stepTargetEffects(targets(),dt,{hitEnemy:statusHit});}
+ function tickBleeds(dt){validateStep(dt);stepBleeds(targets(),dt,{hitEnemy:statusHit});}
+ function tickTargetEffects(dt){tickGearTargetEffects(dt);tickBleeds(dt);}
+ return {bind,tickTargetEffects,tickGearTargetEffects,tickBleeds,targets};
 }

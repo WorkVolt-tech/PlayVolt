@@ -7,9 +7,12 @@ export function stepTargetEffects(targets,dt,{text=()=>{},particle=()=>{},hitEne
     if (e.dead) continue;
     for (const [key, col] of [['burn', '#ff7a2a'], ['poison', '#8acc4a']]) {
       const s = e[key]; if (!s) continue;
-      s.t -= dt; s.k += dt;
-      if (s.k >= 500) { s.k -= 500; const d = s.d * (s.n || 1); hitEnemy(e,d,s,key); text(e.wx, e.y - 28, '-' + d, col); particle(e.wx, e.y, col, 2, 1.5); }
-      if (s.t <= 0) e[key] = null;
+      // Advance only the remaining lifetime and retain fractional-frame remainder.
+      const span=Math.min(dt,Math.max(0,s.t));s.t-=span;s.k=(s.k||0)+span;
+      while(s.k+1e-7>=500&&!e.dead&&e[key]===s){
+        s.k=Math.max(0,s.k-500);const d=s.d*(s.n||1);hitEnemy(e,d,s,key);text(e.wx,e.y-28,'-'+d,col);particle(e.wx,e.y,col,2,1.5);
+      }
+      if(s.t<=1e-7&&e[key]===s)e[key]=null;
     }
   }
 }

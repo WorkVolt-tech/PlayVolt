@@ -42,7 +42,7 @@ export function advanceEnemyAttack(e,dt,{onActive=()=>false,random=Math.random}=
     } else if (e.state === 'active') {
       if (a.move) a.move(e, e.prog, dt);
       e.traceBlade();
-      if(onActive(e,a)===true)return;
+      if(onActive(e,a)===true||e.dead||e.atk!==a||e.state!=='active')return;
       if (e.stateT >= a.active && !a.untilLand) { e.state = 'recover'; e.stateT = 0; if (a.onEnd) a.onEnd(e); }
     } else {
       e.vx *= .8; if (e.type.flying) e.vy *= .85;
@@ -84,7 +84,9 @@ export function enemyStrikeContacts(e,a,p){
 // One attempt per seat per strike, including blocked/dodged contacts, matching solo hitDone.
 export function resolvePartyEnemyContacts(e,a,party,resolve){
  e.attackContacts??=Object.create(null);
+ const tracked=e.atk===a;
  for(const p of party){
+  if(e.dead||(tracked&&e.atk!==a))return true;
   if(!p||p.id==null||p.map!==e.map||p.connected===false||p.dead||!(p.hp>0))continue;
   const key='seat:'+String(p.id);
   if(Object.hasOwn(e.attackContacts,key))continue;
@@ -94,6 +96,7 @@ export function resolvePartyEnemyContacts(e,a,party,resolve){
   // Adapter must enforce guard/dodge/clash/element and return trusted outcome.
   if(resolve(e,p,Math.round(a.dmg*e.dmgMul))===true)return true;
   e.hitDone=true; // original repeated-strike and on-contact abilities observe this
+  if(e.dead||(tracked&&e.atk!==a))return true;
  }
  return false;
 }

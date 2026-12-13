@@ -47,12 +47,17 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
    for(const p of players.values())if(canAct(p))p.tickSummons(dt);
    enemy.tick(dt,party,{
     enemyLocked:clashes.enemyLocked,
-    afterHazards(){for(const p of players.values())if(canAct(p))p.tickUpkeep(dt);},
+    afterHazards(){
+     for(const p of players.values())if(canAct(p))p.tickGear(dt);
+     arena.tickGearTargetEffects(dt);
+     for(const p of players.values())if(canAct(p))p.tickClassUpkeep(dt);
+     arena.tickBleeds(dt);
+     for(const p of players.values())if(canAct(p))p.tickSpiritForms(dt);
+    },
     afterShots(){
      for(const p of players.values())if(canAct(p))p.resolveMelee();
      for(const p of players.values())if(canAct(p))p.tickProjectiles(dt);
-     // Exactly once per map, with original status ownership.
-     arena.tickTargetEffects(dt);
+     // Target statuses already advanced once in the original upkeep phase.
     }
    });
    clashes.prune();
