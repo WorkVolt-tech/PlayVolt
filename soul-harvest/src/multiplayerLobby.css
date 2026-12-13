@@ -28,3 +28,14 @@
 .sh-mp-panel button:disabled{opacity:.55;cursor:default}
 .sh-mp-panel button:focus-visible,.sh-mp-panel input:focus-visible{outline:2px solid #eecb97;outline-offset:2px}
 @media(max-height:460px){.sh-mp-panel.sh-auth-card{gap:5px;padding:8px 12px}.sh-mp-header h2{font-size:16px}.sh-mp-kicker{font-size:9px}.sh-mp-content{gap:4px}.sh-mp-code,.sh-mp-player{padding:5px 8px}.sh-mp-code strong{font-size:17px}.sh-mp-tabs button,.sh-mp-small{min-height:36px;padding:6px 8px}.sh-mp-panel .sh-auth-primary{min-height:40px;padding:8px}.sh-mp-actions p{font-size:11px}}
+
+/* Co-op lobby shares duel navigation and fixed action footer. */
+.sh-mp-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sh-mp-line h3{margin:0}
+.sh-mp-line small{font:600 12px system-ui,sans-serif;color:#c6b5c6;white-space:nowrap}
+.sh-mp-choice{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #594457;border-radius:8px;background:#241a2c;cursor:pointer}
+.sh-mp-choice:has(input:checked){border-color:#cba471;background:#35283a}
+.sh-mp-choice input{width:18px;height:18px;flex:none;accent-color:#cba471;margin:0}
+.sh-mp-choice strong,.sh-mp-choice small{display:block;font:600 14px/1.35 system-ui,sans-serif}
+.sh-mp-choice small{font-size:12px;font-weight:400;color:#c6b5c6;margin-top:3px}
+@media(max-height:460px){.sh-mp-choice{padding:6px 10px;gap:8px}.sh-mp-choice small{margin-top:1px}}
