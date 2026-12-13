@@ -19,6 +19,7 @@ export const SCALING = {
   staff: sc('int', 'luk', 'Soul soldier attacks'), wand: sc('int', 'dex', 'Elemental magic attacks'),
 };
 const GRADE = v => (v >= 1 ? 'A' : v >= .5 ? 'C' : '');
+export const TOUGH = { armored: .15, boss: .2 };                 // how much of a hit armored foes / bosses shrug off
 export function createAttributeRules(context,{
   classCritDmg=()=>0,forcedCrit=()=>false,killshot=d=>d,masteryCrit=()=>false,formCrit=()=>false,
   gearCrit=()=>0,gearDamageMult=()=>1,summonAttributeScale=()=>SCALING.staff,random=Math.random
@@ -29,7 +30,6 @@ const scalingText = type => Object.entries(weaponScale(type)).filter(([k]) => k 
 // total attribute = your allocated points + equipment + skill-tree passives + equipped passive souls (all summed into context.kit.stats.attr)
 const totalAttr = k => ((context.attrs && context.attrs[k]) || BASE_ATTR) + ((context.kit && context.kit.stats.attr && context.kit.stats.attr[k]) || 0);
 const pts = k => Math.max(0, totalAttr(k) - BASE_ATTR);
-const TOUGH = { armored: .15, boss: .2 };                 // how much of a hit armored foes / bosses shrug off
 function physMult(type,scale) { const s = scale || weaponScale(type); let m = 1; for (const k of ATTRS) if (s[k]) m += pts(k) * .02 * s[k]; return m; }
 const armorPen = () => pts('str') * .01;
 const critChance = () => Math.min(.75, .05 + pts('dex') * .006 + gearCrit());
@@ -72,5 +72,5 @@ function summary(type) {
   };
 }
 
-return {scalingText,totalAttr,TOUGH,physMult,armorPen,critChance,critMult,spellBonus,mpBonus,lootMult,treasureChance,hpBonus,bloodMult,defense,poise,armorDef,damageTaken,meleeDamage,summary};
+return {scalingText,totalAttr,physMult,armorPen,critChance,critMult,spellBonus,mpBonus,lootMult,treasureChance,hpBonus,bloodMult,defense,poise,armorDef,damageTaken,meleeDamage,summary};
 }
