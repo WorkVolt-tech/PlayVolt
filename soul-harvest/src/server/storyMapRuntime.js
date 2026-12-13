@@ -39,11 +39,16 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
   stepping=true;events=[];frame++;
   try{
    for(const p of players.values())if(living(p))p.tick(dt);
-   enemy.tick(dt,party);
-   for(const p of players.values())if(living(p))p.tickEffects(dt);
-   for(const p of players.values())if(living(p))p.resolveMelee();
-   // Exactly once per map, with original status ownership.
-   arena.tickTargetEffects(dt);
+   for(const p of players.values())if(living(p))p.tickSummons(dt);
+   enemy.tick(dt,party,{
+    afterHazards(){for(const p of players.values())if(living(p))p.tickUpkeep(dt);},
+    afterShots(){
+     for(const p of players.values())if(living(p))p.resolveMelee();
+     for(const p of players.values())if(living(p))p.tickProjectiles(dt);
+     // Exactly once per map, with original status ownership.
+     arena.tickTargetEffects(dt);
+    }
+   });
    return {frame,advanced:true,defeats:events.map(e=>({...e}))};
   }catch(error){faulted=true;throw error;}
   finally{stepping=false;events=[];}

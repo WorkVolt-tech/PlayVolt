@@ -84,7 +84,7 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
   e.hp=Math.max(0,e.hp-enemyIncomingDamage(e,damage,sourceX,now));
   if(e.hp===0){e.dead=true;e.deathT=50;recordDeath(e);}return true;
  }
- function tick(dt,nextParty=players){
+ function tick(dt,nextParty=players,phases=null){
   if(!Number.isFinite(dt)||dt<=0||dt>50)throw Error('invalid fixed simulation step');
   players=nextParty;if(!eligible().length)return;
   now+=dt;effects.advanceTimers(dt);
@@ -96,9 +96,11 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
    if(e.dead)recordDeath(e);
    else if(e.bossDef&&(![e.wx,e.y,e.vx,e.vy].every(Number.isFinite)||e.y< -100||e.y>terrain.height+80))Object.assign(e,{wx:e.homeX,y:e.homeY,vx:0,vy:0,hidden:false,state:'chase',stateT:0,atk:null,cool:650,broken:0});
   }
-  separateGroundEnemies([...entities.values()].filter(e=>!e.dead&&!e.type.flying&&target(e)));
+  if(!phases)separateGroundEnemies([...entities.values()].filter(e=>!e.dead&&!e.type.flying&&target(e)));
   effects.stepHazards(dt,eligible(),(p,dmg,x,h)=>resolveDamage(p,{damage:dmg,sourceX:x,kind:'hazard',hazard:h}));
+  if(phases){phases.afterHazards();separateGroundEnemies([...entities.values()].filter(e=>!e.dead&&!e.type.flying&&target(e)));}
   effects.stepShots(eligible(),{onHit:(p,dmg,x,element,o)=>resolveDamage(p,{damage:dmg,sourceX:x,element,kind:'projectile',projectile:o}),onCut});
+  if(phases)phases.afterShots();
   for(const s of slots.values())if(s.respawnAt!==null&&now>=s.respawnAt){
    const near=eligible().some(p=>Math.abs(p.x-s.descriptor.x)<450&&Math.abs(p.y-s.descriptor.surfaceY)<240);
    if(s.descriptor.boss||!near||now>=s.respawnAt+s.descriptor.respawnMs){s.generation++;spawn(s);}
