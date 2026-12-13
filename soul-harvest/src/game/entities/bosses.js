@@ -1,3 +1,4 @@
+import {createHazard,advanceHazard} from '../combat/hazardRules.js';
 import {emitSharedAttack} from '../sharedCombat.js';
 // The region bosses. Each has its own body, its own attacks and its own rhythm; every attack is telegraphed and
 import { SOULS } from '../combat/souls.js';
@@ -16,17 +17,15 @@ import { surfaceAt } from '../world/level.js';
 
 // ── hazards ──────────────────────────────────────
 export const hazards = [];
-export function hazard(o) { const h={ t: 0, warn: 700, active: 300, dmg: 15, hit: false, ...o };hazards.push(h);const {x,top,w,floor,style,ceil,warn,active,dmg,tick}=h;emitSharedAttack('hazard',null,{x,y:top,w,h:h.h,floor,style,ceil,warn,active,dmg,tick}); }
+export function hazard(o) { const h=createHazard(o);hazards.push(h);const {x,top,w,floor,style,ceil,warn,active,dmg,tick}=h;emitSharedAttack('hazard',null,{x,y:top,w,h:h.h,floor,style,ceil,warn,active,dmg,tick}); }
 export function updateHazards(dt) {
   for (let i = hazards.length - 1; i >= 0; i--) {
-    const h = hazards[i]; h.t += dt;
-    if (h.t >= h.warn && !h.fired) { h.fired = true; if (h.onFire) h.onFire(h); }
-    if (h.t >= h.warn && h.t < h.warn + h.active && !player.dead) {
-      const box = { x: h.x, y: h.top + h.h / 2, w: h.w, h: h.h };
-      if (h.tick) { h.tickT = (h.tickT || 0) - dt; if (h.tickT <= 0 && boxHitsPlayer(box)) { h.tickT = h.tick; player.takeDmg(h.dmg,h.x); } }
-      else if (!h.hit && boxHitsPlayer(box)) { h.hit = true; player.takeDmg(h.dmg, h.x); }
-    }
-    if (h.t > h.warn + h.active + 260) hazards.splice(i, 1);
+    const h=hazards[i];
+    // Preserve original solo contact state (h.hit/h.tickT) and damage path.
+    if(advanceHazard(h,dt,[{state:h,eligible:()=>!player.dead,overlaps:boxHitsPlayer}],{
+      onFire:h=>{if(h.onFire)h.onFire(h);},
+      onHit:(_,h)=>player.takeDmg(h.dmg,h.x)
+    }))hazards.splice(i,1);
   }
 }
 // a hazard standing on the ground under x (height h)
