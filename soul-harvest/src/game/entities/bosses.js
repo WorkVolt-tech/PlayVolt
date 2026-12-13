@@ -23,7 +23,7 @@ export function updateHazards(dt) {
     if (h.t >= h.warn && !h.fired) { h.fired = true; if (h.onFire) h.onFire(h); }
     if (h.t >= h.warn && h.t < h.warn + h.active && !player.dead) {
       const box = { x: h.x, y: h.top + h.h / 2, w: h.w, h: h.h };
-      if (h.tick) { h.tickT = (h.tickT || 0) - dt; if (h.tickT <= 0 && boxHitsPlayer(box)) { h.tickT = h.tick; player.takeDmg(Math.max(1,Math.round(h.dmg*S.foeDmg))); } }
+      if (h.tick) { h.tickT = (h.tickT || 0) - dt; if (h.tickT <= 0 && boxHitsPlayer(box)) { h.tickT = h.tick; player.takeDmg(h.dmg,h.x); } }
       else if (!h.hit && boxHitsPlayer(box)) { h.hit = true; player.takeDmg(h.dmg, h.x); }
     }
     if (h.t > h.warn + h.active + 260) hazards.splice(i, 1);

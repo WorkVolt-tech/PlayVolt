@@ -79,7 +79,7 @@ function ControlsLine({ binds }) {
   );
 }
 
-function App({online=false,initialLook=null,onMenu}) {
+function App({online=false,initialLook=null,onMenu,flushRewards}) {
   const [partyStatus,setPartyStatus]=useState('Solo');
   const [padName,setPadName]=useState('');
   const padUI=useRef({});
@@ -94,7 +94,7 @@ function App({online=false,initialLook=null,onMenu}) {
   useEffect(() => {
     host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a => a?false:LAB?'lab':true), onWorldUI: p => (p && (p.kind === 'class' || p.kind === 'wsoul') ? setArmory(p.kind) : setPanel(p)),
       onEscape: () => { const o = open.current; if (o.armory) { setArmory(false); return true; } if (o.picker !== null) { setPicker(null); return true; } if(onMenu){setPauseMenu(v=>!v);return true;} return false; } });
-    const stop=online?startPartySync(host.current,setPartyStatus):()=>{};
+    const stop=online?startPartySync(host.current,setPartyStatus,flushRewards):()=>{};
     return () => {stop();host.current.destroy();};
   }, []);
   useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || panel !== null || pauseMenu); }, [armory, panel,pauseMenu]);   // the skill strip does not pause
@@ -144,7 +144,7 @@ function AccountGate(){
  const signOut=async()=>{setBusy(true);setMessage('');try{if(cloud){if(!await cloud.flush())throw Error('Cloud save incomplete. Retry before signing out.');const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;cloud.close();await db.auth.signOut();}location.reload();}catch(e){setMessage(e.message);setBusy(false);}};
  const showParty=tab=>{setPartyTab(tab);setPartyOpen(true);};
  if(mode==='guest'&&LAB)return <App/>;
- if(mode==='game')return <div className="sh-game-shell"><App online={!!cloud&&coop} initialLook={initialLook} onMenu={async()=>{if(cloud&&!await cloud.flush())throw Error('Cloud save incomplete. Retry before leaving.');setInitialLook(characterLook());setMode('menu');}}/></div>;
+ if(mode==='game')return <div className="sh-game-shell"><App online={!!cloud&&coop} flushRewards={cloud?.flush} initialLook={initialLook} onMenu={async()=>{if(cloud&&!await cloud.flush())throw Error('Cloud save incomplete. Retry before leaving.');setInitialLook(characterLook());setMode('menu');}}/></div>;
  if(mode==='menu')return <main className="sh-auth"><section className="sh-auth-card sh-main-menu">
  <img className="sh-auth-logo" src={import.meta.env.BASE_URL+'soul-harvest-logo.webp'} alt="Soul Harvest — The Crimson Keep"/>
  <p className="sh-auth-kicker">{cloud?cloud.nickname:'Guest adventurer'} · {cloud?(status||cloud.status()):'Local save'}</p>

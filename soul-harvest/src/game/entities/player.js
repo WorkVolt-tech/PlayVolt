@@ -1,3 +1,4 @@
+import {sharedDamageMultiplier} from '../sharedCombat.js';
 // The knight: movement, jumping, dashing, crouching, melee timeline, damage, levelling; and the melee move sets.
 import { damageTaken, poise } from '../combat/attrs.js';
 import { bbox, sweep } from '../combat/blade.js';
@@ -55,7 +56,7 @@ export const player = {
 
   takeDmg(d, fromX) {
     if (this.dead) return;
-    if (fromX !== undefined) d = Math.max(1, Math.round(d * S.foeDmg));   // enemies hit harder in higher-level regions
+    if (fromX !== undefined) d = Math.max(1, Math.round(d * S.foeDmg * sharedDamageMultiplier()));   // enemies hit harder in higher-level regions
     if (this.dodgeT > 0) {                                   // dash = dodge: attacks during it (and just after) miss
       if (!this.dodged) {
         this.dodged = true; onDodge(); addPart(this.x, this.y, '#9fd4ff', 6, 3);
