@@ -29,7 +29,7 @@ export default function DuelFighters({match}){
  useEffect(()=>{let live=true;const own=appearance();kits.current=[kitFor(own),kitFor(null)];async function sync(send){try{const {data,error}=await db.rpc('soul_harvest_duel_appearance',{appearance:send?own:null});if(live&&!error&&data)kits.current=[kitFor(data.you||own),kitFor(data.other)];}catch{}}sync(true);const t=setInterval(()=>sync(false),1500);return()=>{live=false;clearInterval(t);};},[]);
  useEffect(()=>{let frame,last=performance.now(),id=null;const actors=[{x:null,phase:0,attackAt:null,wasAttack:false},{x:null,phase:0,attackAt:null,wasAttack:false}];function draw(now){
  const c=canvas.current,m=latest.current;if(!c||!m){frame=requestAnimationFrame(draw);return;}const ctx=c.getContext('2d'),dt=Math.min(50,now-last);last=now;
- if(id!==m.id){id=m.id;for(const a of actors)Object.assign(a,{x:null,phase:0,attackAt:null,wasAttack:false});}
+ if(id!==m.id){id=m.id;for(const a of actors)Object.assign(a,{x:null,y:null,phase:0,attackAt:null,wasAttack:false});}
  const bg=ctx.createLinearGradient(0,0,0,220);bg.addColorStop(0,'#17101e');bg.addColorStop(1,'#372436');ctx.fillStyle=bg;ctx.fillRect(0,0,600,270);
  ctx.fillStyle='#261e2c';ctx.fillRect(0,227,600,43);ctx.strokeStyle='#9b8055';ctx.beginPath();ctx.moveTo(0,227);ctx.lineTo(600,227);ctx.stroke();
  if(kits.current)actors.forEach((a,i)=>{
@@ -43,9 +43,15 @@ export default function DuelFighters({match}){
  const p={dashing,dir:dashing?dashDir:opp>=target?1:-1,onGround:height<1&&vy===0,vx:moving?2:0,vy:-vy/60,runPhase:a.phase,animT:now/16,squash:0,lean:0,flip:0,crouchAmt:0,guarding:guard,atk:dashing?null:ap?.atk||null,swordAngle:()=>dashing?2.75:ap?.angle??(guard?-.25:restAngle(type,moving,a.phase)),mainExt:()=>ap&&!ap.atk.def.off?ap.ext:0,offAngle:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.angle+(ap.atk.def.both?.35:0):null,offExt:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.ext:0};
  if(dashing){for(let n=3;n>=1;n--){ctx.save();try{ctx.globalAlpha=.12*(4-n);ctx.translate(a.x-p.dir*n*13,floor);ctx.scale(1.7,1.7);drawHero(ctx,0,-19,p,kit,{shadow:false});}finally{ctx.restore();}}}
  ctx.save();try{ctx.translate(a.x,floor);ctx.scale(1.7,1.7);drawHero(ctx,0,-19,p,kit);if(guard){ctx.strokeStyle='#ffe49f';ctx.beginPath();ctx.ellipse(p.dir*13,-25,17,25,0,0,Math.PI*2);ctx.stroke();}}finally{ctx.restore();}
- if(ap&&ap.atk.def.shot&&t<duration*.35){ctx.save();ctx.strokeStyle=['staff','wand'].includes(type)?'#bc91ff':'#ffe6a0';ctx.globalAlpha=.65*(1-t/(duration*.35));ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(a.x+p.dir*28,floor-38);ctx.lineTo(a.x+p.dir*Math.min(profile?.reach||85,Math.abs(opp-a.x)),floor-38);ctx.stroke();ctx.restore();}
+
  ctx.fillStyle=other?'#ff9da8':'#a6d8ff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(other?'Opponent':'You',a.x,floor-89);if(ap&&max>1){ctx.fillStyle=step===max?'#ffd16a':'#e4d8ff';ctx.fillText(step===max?'FINISHER':step+' / '+max,a.x,floor-103);}
  });
+ for(const shot of m.projectiles||[]){
+ const x=Number(shot.x),y=189-Number(shot.y),dir=Number(shot.dir),magic=['staff','wand'].includes(shot.kind),arrow=['bow','crossbow'].includes(shot.kind),rocket=shot.kind==='bazooka';
+ ctx.save();ctx.strokeStyle=magic?'#c49aff':arrow?'#dfc9a3':'#ffe6a0';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=rocket?5:magic?3:2;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=magic||rocket?12:3;
+ ctx.beginPath();ctx.moveTo(x-dir*(rocket?17:arrow?19:10),y);ctx.lineTo(x,y);ctx.stroke();ctx.beginPath();ctx.arc(x,y,magic?5:rocket?4:2,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+ if(m.impact){const p=m.impact,age=Math.max(0,Date.now()-Date.parse(p.at));if(age<350){ctx.save();ctx.strokeStyle='#ffca86';ctx.globalAlpha=1-age/350;ctx.lineWidth=2;for(let n=0;n<8;n++){const a=n*Math.PI/4,r=5+age*.05;ctx.beginPath();ctx.moveTo(Number(p.x)+Math.cos(a)*r,189-Number(p.y)+Math.sin(a)*r);ctx.lineTo(Number(p.x)+Math.cos(a)*(r+8),189-Number(p.y)+Math.sin(a)*(r+8));ctx.stroke();}ctx.restore();}}
  if(m.countdown>0||m.finished){ctx.fillStyle='#ffe4a0';ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.fillText(m.finished?(m.result==='win'?'Victory':m.result==='loss'?'Defeat':'Draw'):String(m.countdown),300,45);}
  frame=requestAnimationFrame(draw);
  }frame=requestAnimationFrame(draw);return()=>cancelAnimationFrame(frame);},[]);
