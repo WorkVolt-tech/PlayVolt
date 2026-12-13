@@ -3,7 +3,7 @@ import { enemyAreaHit } from '../entities/enemyHurtboxes.js';
 import { bloodMult, critMult, meleeDamage } from './attrs.js';
 import { elemBit } from './elemFx.js';
 import { staffCast, wandAttunement } from './summons.js';
-import { onMasteryHit, shotMarks } from './mastery.js';
+import { onMasteryHit, shotMarks, recordMachineRound, momentum } from './mastery.js';
 import { addFx } from './skills.js';
 import { S, ctx, shake, cam, VW, VH } from '../core/state.js';
 import { addPart, floatTxt, worldToScreen } from '../core/util.js';
@@ -116,6 +116,7 @@ function syncAmmo() {
 export function canFire() {
   syncAmmo();
   if (!ammo.type) return true;
+  if(ammo.type==='machinegun'&&momentum.storm>0)return true;
   // a reload with rounds still in the magazine (the automatic top-up, or a reload you started) can be cut short:
   // pulling the trigger keeps the rounds you have and fires. An empty magazine has nothing to fire, so it must finish.
   if (ammo.reloadT > 0 && ammo.left > 0) { ammo.reloadT = 0; ammo.idleT = 0; }
@@ -153,12 +154,14 @@ export function fireShots(p, d) {
   syncAmmo();
   const mk = d.mark || shotMarks(d);                       // weapon mastery: special rounds, crits, Lead Storm
   if (ammo.type && !d.free && !mk.free) { if (ammo.left <= 0) return; ammo.left--; ammo.idleT = 0; if (ammo.left <= 0) startReload(); }
+  if(S.ATK.type==='machinegun'&&!d.free)recordMachineRound();
   const st = S.kit.stats; let weak = false;
   if (S.ATK.trait.mana && !d.free) {                         // staff / wand: mana per cast
     const cost = S.ATK.trait.mana * (d.heavy ? 2 : 1) * (1 - (st.manaCost || 0) / 100);
     if (p.mp >= cost) { p.mp -= cost; if (S.updateMP) S.updateMP(); } else { weak = true; if (!p.fizzleT || p.fizzleT < Date.now()) { floatTxt(p.x, p.y - 48, 'NO MANA', '#6a8aff'); p.fizzleT = Date.now() + 1200; } }
   }
   const shoulderShot = S.ATK.type === 'bazooka' ? bazookaMuzzle(d.aim) : null;
+  const hot=S.ATK.type==='machinegun'&&(momentum.overdrive||momentum.storm>0);
   const n = sh.n || 1, col = sh.staffBolt ? sh.col : att ? att.col : (S.kit.gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? S.kit.gear.weapon.glow : sh.col;
   const volleySoul=!weak&&S.ATK.type==='bow'?soulShot(d):null;
   for (let i = 0; i < n; i++) {
@@ -169,11 +172,12 @@ export function fireShots(p, d) {
     const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
     const am = FAMILY[S.ATK.type] === 'firearm' && st.ammo && AMMO[st.ammo];
     const look = S.kit.gear.weapon.look, el = look && look.el, elCol = el && look.elCol;   // the weapon's element rides on its shots
-    wshots.push({ ...sh, weapon:S.ATK.type, wandElement:att?.id, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: sh.staffBolt ? col : att ? att.col : soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, ...(sh.staffBolt?{staffLaunch:{x:p.x,y:p.y-4},staffGround:d.id==='soulbolt'}:{}), vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.max(1,Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1))), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
+    wshots.push({ ...sh, weapon:S.ATK.type, momentumTracer:hot?(momentum.storm>0?'#ffad52':'#ffdf86'):null, wandElement:att?.id, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: sh.staffBolt ? col : att ? att.col : soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, ...(sh.staffBolt?{staffLaunch:{x:p.x,y:p.y-4},staffGround:d.id==='soulbolt'}:{}), vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.max(1,Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1))), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
   addPart(p.x + dir * (shoulderShot ? shoulderShot[0] : SHOULDER.x + reachAt(d.aim) + reach0),
     p.y + upY + (shoulderShot ? shoulderShot[1] : SHOULDER.y), col, sh.kind === 'arrow' ? 3 : 6, 3);
+  if(hot)addPart(p.x+dir*(SHOULDER.x+reachAt(d.aim)+reach0),p.y+upY+SHOULDER.y,momentum.storm>0?'#ffad52':'#ffdf86',3,4);
   if (sh.kind === 'bolt' || sh.kind === 'bullet') shake.t = Math.max(shake.t, sh.kind === 'bullet' ? 1 : 3);
   if (sh.kind === 'rocket') { shake.t = Math.max(shake.t, 7); addPart(p.x - dir * 14, p.y - 14, '#9a9a9a', 10, 4); }
   p.flashT = sh.kind === 'bullet' || sh.kind === 'rocket' ? 60 : 0;
@@ -326,6 +330,7 @@ export function drawWeaponShots() {
       ctx.fillStyle = '#3a4a2a'; ctx.beginPath(); ctx.moveTo(-9, -2.6); ctx.lineTo(-12, -5); ctx.lineTo(-7, -2.6); ctx.moveTo(-9, 2.6); ctx.lineTo(-12, 5); ctx.lineTo(-7, 2.6); ctx.fill();
     } else if (s.kind === 'arrow' || s.kind === 'bolt') {
       ctx.globalAlpha = .35; ctx.strokeStyle = s.col; ctx.lineWidth = 1;
+      if(s.momentumTracer){ctx.strokeStyle=s.momentumTracer;ctx.lineWidth=2;}
       if (s.trail.length) { ctx.beginPath(); ctx.moveTo(worldToScreen(s.trail[0][0]), s.trail[0][1]); ctx.lineTo(sx, s.y); ctx.stroke(); }
       ctx.globalAlpha = 1; ctx.translate(sx, s.y); ctx.rotate(a);
       const L = s.kind === 'bolt' ? 14 : 18;

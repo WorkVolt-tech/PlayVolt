@@ -1,4 +1,5 @@
 // Weapon mastery — an independent progression for each of the 17 weapon categories. Kills made with a weapon
+import { createMomentum, registerRound, stepMomentum, clearMomentum } from './momentum.js';
 import { bloodMult } from './attrs.js';
 import { rallySummons } from './summons.js';
 import { AMMO_KIND, ammo, fireShots, pushShot } from './ranged.js';
@@ -61,8 +62,8 @@ export function levelOf(type, xp = (prog && prog.mastery[type]) || 0) {
 const lvl = type => levelOf(type).L;
 export function unlocks(type) {
   const m = MASTERY[type], f = L5[FAM[type]];
-  return [[1, m.basic, ''], [5, f[0], f[1]], [10, 'Honed', '+15% critical damage'], [15, m.t[0], m.t[1] + ' (hold Attack, release)'], [20, m.s[0], m.s[1]],
-    [25, 'Mastery', '+10% damage, +10% stagger, +5% crit chance'], [30, m.u[0], m.u[1] + ' (hold Attack longer, release · 20 s cooldown)']];
+  return [[1, m.basic, ''], [5, f[0], f[1]], [10, 'Honed', '+15% critical damage'], [15, m.t[0], m.t[1] + (type==='machinegun'?' (sustained live fire)':' (hold Attack, release)')], [20, m.s[0], m.s[1]],
+    [25, 'Mastery', '+10% damage, +10% stagger, +5% crit chance'], [30, m.u[0], m.u[1] + (type==='machinegun'?' (sustained live fire · 20 s cooldown)':' (hold Attack longer, release · 20 s cooldown)')]];
 }
 export function gainMastery(type, xp) {
   if(S.mode==='practice')return;
@@ -92,6 +93,8 @@ export function applyMastery(kit) {
 // ── hold-to-charge techniques ─────────────────────
 const fx = { staffCommandHold: false, hold: 0, techCD: 0, ultCD: 0, riposte: 0, punches: 0, shots: 0, storm: 0, overdrive: false };
 export const masteryFx = fx;
+export const momentum=createMomentum();
+export function recordMachineRound(){if(type()==='machinegun')registerRound(momentum);}
 const TECH_HOLD = 450, ULT_HOLD = 1250;
 const type = () => S.ATK && S.ATK.type;
 const finisherDmg = () => { const c = S.ATK.combo; return c[c.length - 1].dmg; };
@@ -102,7 +105,7 @@ export function chargeUpdate(dt, held, staffCommand=false, blocked=false) {
   if (fx.techCD > 0) fx.techCD -= dt;
   if (fx.ultCD > 0 && (fx.ultCD -= dt) <= 0 && lvl(type()) >= 30) floatTxt(player.x, player.y - 60, 'ULTIMATE READY', '#ffd27a');
   if (fx.riposte > 0) fx.riposte -= dt;
-  if (fx.storm > 0) fx.storm -= dt;
+  if(type()!=='machinegun')momentum.cooldown=Math.max(0,momentum.cooldown-dt);
   const t = type(); if (!t || player.dead) { cancelCharge(); return; }
   if(fx.chargeType!==t){cancelCharge();fx.chargeType=t;}
   if(blocked||player.hang||player.climb||player.dashing||player.plunging){cancelCharge();fx.chargeType=t;return;}
@@ -112,9 +115,12 @@ export function chargeUpdate(dt, held, staffCommand=false, blocked=false) {
   }else fx.staffCommandHold=false;
   const L = lvl(t);
   if (t === 'machinegun') {                                         // the machine gun charges by firing
-    fx.hold = held ? fx.hold + dt : 0;
-    fx.overdrive = L >= 15 && fx.hold > 1500;
-    if (L >= 30 && fx.hold > 3000 && fx.ultCD <= 0) { fx.ultCD = 20000; fx.storm = 4000; ammo.left = ammo.mag; ammo.reloadT = 0; announce(MASTERY.machinegun.u[0]); }
+    const was=momentum.overdrive;
+    const activated=stepMomentum(momentum,dt,{level:L,held,reloading:ammo.type===t&&ammo.reloadT>0,reloadGrace:ammo.reloadT>0?Math.max(0,650-((ammo.reloadMax||0)-ammo.reloadT)):0});
+    fx.hold=momentum.charge;fx.overdrive=momentum.overdrive;fx.storm=momentum.storm;
+    if(!was&&fx.overdrive)announce(MASTERY.machinegun.t[0]);
+    if(activated){ammo.reloadT=0;ammo.idleT=0;announce(MASTERY.machinegun.u[0]);}
+
     return;
   }
   if (held) { fx.hold += dt; return; }
@@ -126,7 +132,7 @@ export function chargeUpdate(dt, held, staffCommand=false, blocked=false) {
 function announce(name) { floatTxt(player.x, player.y - 64, name.toUpperCase(), '#ffd27a'); }
 // charging glow around the knight
 export function drawCharge() {
-  const t=type();if(!t||t==='machinegun'||fx.hold<80)return;
+  const t=type();if(t==='machinegun'){drawMomentum();return;}if(!t||fx.hold<80)return;
   const L=lvl(t);if(L<15)return;
   const canUlt=L>=30&&fx.ultCD<=0,ult=canUlt&&fx.hold>=ULT_HOLD;
   const ready=fx.hold>=TECH_HOLD&&fx.techCD<=0;
@@ -143,6 +149,15 @@ export function drawCharge() {
   ctx.restore();
 }
 
+function drawMomentum(){
+ const L=lvl('machinegun');if(L<15||player.dead)return;
+ const s=momentum,w=72,h=6,x=Math.round(worldToScreen(player.x)-w/2),y=Math.round(player.y+player.h/2+15);
+ const cap=L>=30?3000:1500,storm=s.storm>0,k=storm?s.storm/4000:s.charge/cap,col=storm?'#ffad52':s.overdrive?'#ffcf65':'#80b9fa';
+ ctx.save();ctx.fillStyle='#100b19';ctx.fillRect(x-1,y-1,w+2,h+2);ctx.fillStyle='#33283d';ctx.fillRect(x,y,w,h);ctx.fillStyle=col;ctx.fillRect(x,y,w*Math.min(1,k),h);
+ if(L>=30&&!storm){ctx.fillStyle='#fff1cc';ctx.fillRect(x+w/2,y,1,h);}
+ ctx.font='bold 8px sans-serif';ctx.textAlign='center';ctx.fillStyle=col;ctx.fillText(storm?'LEAD STORM '+(s.storm/1000).toFixed(1)+'s':s.overdrive?'OVERDRIVE':'MOMENTUM',x+w/2,y-3);
+ if(L>=30&&s.cooldown>0&&!storm){ctx.fillStyle='#d3b8a0';ctx.fillText('Storm '+Math.ceil(s.cooldown/1000)+'s',x+w/2,y+15);}ctx.restore();
+}
 // ── melee helpers: a custom move on the knight, using the normal blade sweep ──
 function move(o) {
   const d = { id: 'tech', oy:0, dur: 420, a0: 120, a1: 260, dmg: finisherDmg(), lunge: 3, from: -1.5, to: 1.2, kb: 6, stop: 70, shake: 5, blade: S.ATK.combo[0].blade, heavy: true, ...o };
@@ -245,5 +260,5 @@ export function shotMarks(d) {
   return out;
 }
 export const fireRateBonus = () => (type() === 'machinegun' && (fx.overdrive || fx.storm > 0) ? .5 : 0);
-export function cancelCharge(){fx.hold=0;fx.staffCommandHold=false;fx.overdrive=false;}
+export function cancelCharge(){fx.hold=0;fx.staffCommandHold=false;fx.overdrive=false;fx.storm=0;clearMomentum(momentum);}
 export function resetMasteryFx() { cancelCharge(); fx.storm = 0; fx.overdrive = false; }
