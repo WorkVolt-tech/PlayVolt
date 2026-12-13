@@ -124,3 +124,9 @@ Previous migrations and preview branch pushes succeeded; actual frontend builds,
 
 ## Current continuation register (Batch 88 — documentation only)
 Read `soul-harvest/AGENTS.md` for the consolidated named blockers and complete outstanding-work checklist (commit 827f04a). It distinguishes historical rejected writes from current missing work, staged SQL, deployed but untested changes, partial combat parity and older features requiring source audit. No gameplay changes or migrations in this documentation update. All prior batches retained; current owner is transferring development to another AI.
+
+## Batch 89 — Story progression (owner priority override)
+- Pure chapter logic and regression tests: 1e8fc97, 83ee254. Ten logic assertions passed in the JS execution harness; six node:test cases committed but not separately run in a local checkout.
+- Story guide/campaign narration: 16345e4; solo/co-op completion and NG+ warning: 8a20a92; journal count and epilogue: c49d906. Nine post-commit static integration checks passed.
+- Corrects old Chapter 8 finale and hardcoded completed chapter 9, continues into existing Chapters 9–10, displays finale only when every chapter flag is complete; retains Devourer NG+ gate and existing journey rewards. No new maps, bosses, database migration or save reset. New Game+ warning is informational.
+- Next: audit actual chapter gates, route guidance, quest prerequisites and existing-save/shared-progress edge cases before expanding Frontier story content. Build/browser and actual playthrough remain unverified; previous blockers unchanged.
