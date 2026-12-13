@@ -1,69 +1,76 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-// Where each map sits on the world map (column, row). Roads run east; side regions branch up and down.
-const LAYOUT = {
-  trial: [0, 3], haven: [0, 2], road1: [1, 2], wood1: [1, 1], wood2: [2, 1], wood3: [1, 0], crypt3: [2, 4], swamp3: [4, 4], clock3: [7, 2], frost3: [8, 0], sanc3: [10, 2], road2: [2, 2], road3: [3, 2],
-  crypt1: [2, 3], crypt2: [3, 3], swamp1: [4, 3], swamp2: [5, 3],
-  keep1: [4, 2], keep2: [5, 2], keep3: [6, 2], clock1: [6, 1], clock2: [7, 1], frost1: [8, 1], frost2: [9, 1],
-  sanc1: [9, 2], sanc2: [9, 3], abyss1: [9, 4], abyss2: [8, 4],
-};
-const CW = 132, CH = 78, NW = 116, NH = 54, PAD = 14;
+import { layoutMaps, mapEdges, isCampaignArea } from '../game/world/mapLayout.js';
 
-// The world map: every map you've been to, the unexplored ones next to them, and what's left to find.
-function WorldMap({ world }) {
-  const info = world.mapInfo(), box = useRef(null);
-  const byId = Object.fromEntries(info.maps.map(m => [m.id, m]));
-  const show = m => m && LAYOUT[m.id] && (m.visited || m.near);
-  const pos = id => ({ x: PAD + LAYOUT[id][0] * CW, y: PAD + LAYOUT[id][1] * CH });
-  const cols = Math.max(...Object.values(LAYOUT).map(p => p[0])) + 1, rows = Math.max(...Object.values(LAYOUT).map(p => p[1])) + 1;
-  const W = PAD * 2 + (cols - 1) * CW + NW, H = PAD * 2 + (rows - 1) * CH + NH;
-  const here = info.maps.find(m => m.here);
-  useEffect(() => {                                                   // scroll the current map into view
-    const el = box.current; if (!el || !here || !LAYOUT[here.id]) return;
-    const p = pos(here.id); el.scrollLeft = p.x + NW / 2 - el.clientWidth / 2; el.scrollTop = p.y + NH / 2 - el.clientHeight / 2;
-  }, []);
-  const lines = [], done = new Set();
-  for (const m of info.maps) if (show(m)) for (const l of m.links) {
-    const o = byId[l.to], key = [m.id, l.to].sort().join('|');
-    if (!show(o) || done.has(key) || l.to === m.id) continue; done.add(key);   // (a shortcut within one map draws no line)
-    const a = pos(m.id), b = pos(l.to);
-    lines.push(<line key={key} x1={a.x + NW / 2} y1={a.y + NH / 2} x2={b.x + NW / 2} y2={b.y + NH / 2} className={'wm-link' + (l.sealed ? ' sealed' : '') + (o.visited && m.visited ? '' : ' faint')} />);
-  }
-  const { stats } = info;
-  return (
-    <>
-      <div className="wm-stats">
-        <span>🗺 {stats.visited}/{stats.total} places</span><span>☩ {stats.bosses}/{stats.bossTotal} bosses</span><span>▣ {stats.chests}/{stats.chestTotal} chests</span>
-        <span className="wm-ab">{info.abilities.length ? '✦ ' + info.abilities.join(' · ') : '✦ No abilities yet'}</span>
-      </div>
-      <div className="wm-scroll" ref={box}>
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="wm-svg">
-          {lines}
-          {info.maps.filter(show).map(m => {
-            const p = pos(m.id), unk = !m.visited;
-            return (
-              <g key={m.id} transform={`translate(${p.x},${p.y})`} className={'wm-node' + (unk ? ' unknown' : '') + (m.here ? ' here' : '')}>
-                <rect width={NW} height={NH} rx="6" />
-                <text x={NW / 2} y="17" className="wm-name">{unk ? '???' : m.name}</text>
-                {!unk && <text x={NW / 2} y="30" className="wm-region">{m.region}</text>}
-                {!unk && (
-                  <text x={NW / 2} y="46" className="wm-icons">
-                    {m.waystone && <tspan className={m.waystone === 'on' ? 'ws-on' : 'ws-off'}>⛩ </tspan>}
-                    {m.boss && <tspan className={m.boss.done ? 'boss-done' : 'boss'}>{m.boss.done ? '✓' : '☠'} </tspan>}
-                    {m.chests > 0 && <tspan className={m.opened === m.chests ? 'ch-done' : 'ch'}>▣{m.opened}/{m.chests}</tspan>}
-                  </text>
-                )}
-                {m.here && <circle cx={NW - 9} cy="9" r="4" className="wm-you" />}
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-      <p className="wp-help wm-legend"><b className="ws-on">⛩</b> waystone (grey: not yet touched) · <b className="boss">☠</b> boss · <b className="boss-done">✓</b> slain · ▣ chests opened · <b className="wm-you-k">●</b> you · red link: sealed</p>
-    </>
-  );
+const CW=158, CH=86, NW=142, NH=66, PAD=14;
+function mapNameLines(name){
+  if(name.length<=22)return [name];
+  let split=name.lastIndexOf(' ',22);if(split<1)split=22;
+  const rest=name.slice(split).trim();
+  return [name.slice(0,split),rest.length>23?rest.slice(0,22)+'…':rest];
 }
 
+// All campaign locations remain visible; discovery does not grant access.
+function WorldMap({world}){
+  const info=world.mapInfo(),box=useRef(null),[all,setAll]=useState(false);
+  const story=info.story,layout=layoutMaps(info.maps);
+  const here=info.maps.find(m=>m.here);
+  const visible=info.maps.filter(m=>all||m.visited||m.near||m.here||isCampaignArea(m.id)||m.id===story.targetMap||m.id===story.bossMap);
+  const byId=Object.fromEntries(visible.map(m=>[m.id,m]));
+  const pos=id=>({x:PAD+layout[id][0]*CW,y:PAD+layout[id][1]*CH});
+  const cols=Math.max(0,...visible.map(m=>layout[m.id][0]))+1,rows=Math.max(0,...visible.map(m=>layout[m.id][1]))+1;
+  const W=PAD*2+(cols-1)*CW+NW,H=PAD*2+(rows-1)*CH+NH;
+  function center(id){const el=box.current;if(!el||!id||!layout[id])return;const p=pos(id);el.scrollLeft=p.x+NW/2-el.clientWidth/2;el.scrollTop=p.y+NH/2-el.clientHeight/2;}
+  useEffect(()=>{center(here?.id);},[here?.id]);
+  const edges=mapEdges(info.maps).filter(e=>byId[e.from]&&byId[e.to]);
+  const chapters=info.maps.filter(m=>m.chapter).sort((a,b)=>a.chapter-b.chapter);
+  const {stats}=info;
+  return <>
+    <div className="wm-stats">
+      <span>🗺 {stats.visited}/{stats.total} places</span><span>☩ {stats.bosses}/{stats.bossTotal} bosses</span><span>▣ {stats.chests}/{stats.chestTotal} chests</span>
+      <span className="wm-ab">{info.abilities.length?'✦ '+info.abilities.join(' · '):'✦ No abilities yet'}</span>
+    </div>
+    <div className="wm-route-summary">
+      <strong>{story.done?'Campaign complete · Endgame':'Chapter '+story.current+' — '+story.next?.title}</strong>
+      <span>{story.completed}/{story.total} chapters complete · {story.goal}</span>
+      {story.step&&<span>{story.step}</span>}{story.todo&&<span>{story.todo}</span>}
+    </div>
+    <div className="wm-map-controls">
+      <button type="button" onClick={()=>center(here?.id)} disabled={!here}>My location</button>
+      <button type="button" onClick={()=>center(story.targetMap)} disabled={!story.targetMap}>Story objective</button>
+      <select aria-label="Jump to chapter" value="" onChange={e=>center(e.target.value)}>
+        <option value="">Jump to chapter</option>
+        {chapters.map(m=><option key={m.id} value={m.id}>Chapter {m.chapter} — {m.name}</option>)}
+        {layout.ascension_tower&&<option value="ascension_tower">Tower of Ascension</option>}
+      </select>
+      <button type="button" aria-pressed={all} onClick={()=>setAll(v=>!v)}>{all?'Show campaign':'Show all areas'}</button>
+    </div>
+    <div className="wm-scroll" ref={box}>
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="wm-svg" aria-label="Campaign world map">
+        {edges.map(e=>{const a=pos(e.from),b=pos(e.to);return <line key={e.key} x1={a.x+NW/2} y1={a.y+NH/2} x2={b.x+NW/2} y2={b.y+NH/2} className={'wm-link'+(byId[e.from].visited&&byId[e.to].visited?'':' faint')+(e.sealed?' sealed':'')}><title>{e.doors.map(d=>(byId[d.from]?.name||d.from)+' → '+(byId[d.to]?.name||d.to)+(d.sealed?' (sealed'+(d.reason?': '+d.reason:'')+')':'')).join('\n')}</title></line>;})}
+        {visible.map(m=>{
+          const p=pos(m.id),campaign=isCampaignArea(m.id),objective=m.id===story.targetMap,known=m.visited||campaign||objective;
+          const name=known?m.name:'???',lines=mapNameLines(name);
+          const label=m.chapter?'Chapter '+m.chapter+(m.boss?.done?' · Complete':''):m.id==='ascension_tower'?'Endgame':known?m.region:'Undiscovered';
+          return <g key={m.id} transform={`translate(${p.x},${p.y})`} className={'wm-node'+(!m.visited?' unknown':'')+(campaign?' campaign':'')+(objective?' objective':'')+(m.here?' here':'')}>
+            <title>{name+' — '+label+(objective?' · Current objective':'')+(m.here?' · You are here':'')}</title>
+            <rect width={NW} height={NH} rx="6"/>
+            <text x={NW/2} y={lines.length===1?21:15} className="wm-name">{lines.map((line,i)=><tspan key={i} x={NW/2} dy={i?12:0}>{line}</tspan>)}</text>
+            <text x={NW/2} y="40" className="wm-region">{label}</text>
+            <text x={NW/2} y="55" className="wm-icons">
+              {objective&&<tspan className="wm-objective-mark">◆ </tspan>}
+              {known&&m.waystone&&<tspan className={m.waystone==='on'?'ws-on':'ws-off'}>⛩ </tspan>}
+              {known&&m.boss&&<tspan className={m.boss.done?'boss-done':'boss'}>{m.boss.done?'✓':'☠'} </tspan>}
+              {known&&m.chests>0&&<tspan className={m.opened===m.chests?'ch-done':'ch'}>▣{m.opened}/{m.chests}</tspan>}
+            </text>
+            {m.here&&<circle cx={NW-9} cy="9" r="4" className="wm-you"/>}
+          </g>;
+        })}
+      </svg>
+    </div>
+    <p className="wp-help wm-legend"><b className="wm-objective-mark">◆</b> story objective · <b className="wm-you-k">●</b> you · <b className="ws-on">⛩</b> waystone · <b className="boss">☠</b> boss · <b className="boss-done">✓</b> slain · ▣ chests · red link: sealed · dim area: unexplored</p>
+  </>;
+}
 
 // Adventures: each region's trial — hunt, find, grow — and what it unseals.
 function Adventures({ world }) {
