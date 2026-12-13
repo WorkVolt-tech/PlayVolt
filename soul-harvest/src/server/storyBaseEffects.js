@@ -1,7 +1,7 @@
 import {moveVoidSwarmTarget} from '../game/combat/voidSwarmRules.js';
 import {pushOutSolids} from '../game/world/collisionRules.js';
 // Internal trusted base-soul casting adapter. Draw callbacks are retained but never executed.
-import {BASE_ACTIVE_IDS,createBaseSoulEffects} from '../game/combat/baseSoulRules.js';
+import {BASE_ACTIVE_IDS,FUSION_READY_IDS,createBaseSoulEffects} from '../game/combat/baseSoulRules.js';
 import {aimSoulMissile} from '../game/combat/soulMissileRules.js';
 import {createStorySoulMissiles} from './storySoulMissiles.js';
 import {verticalViewAnchor} from '../game/core/viewRules.js';
@@ -21,7 +21,7 @@ export function createStoryBaseEffects({fighter,kit,terrain,targets,forms,hitEne
  const g={get enemies(){return live();},get aimUp(){return aimUp;},get spellPow(){return spellPow;},later(ms,fn){const form=forms.cast.form;timers.push({t:ms,fn:()=>{if(!active())return;const prev=forms.cast.form;if(form)forms.cast.form=form;try{fn();}finally{forms.cast.form=prev;}}});}};
  const handlers=createBaseSoulEffects({player:fighter,visible,nearest,addFx,missile:missiles.launch,aim:(vx,vy)=>aimSoulMissile(vx,vy,aimUp),burst:noop,zap,knock:(e,d,k)=>{if(current(e))knock(e,d,k);},updateHP:noop,addPart:noop,flash:noop,floatTxt:noop,drawBat:noop,worldToScreen:x=>x,jagged:()=>[],strokePts:noop,glow:noop,ctx:null,game:g,GROUND:terrain.ground,WORLD_W:terrain.width,random,bloodMult,platforms:()=>terrain.platforms||[],isCurrent:current,setPoison:(e,s)=>{if(current(e))setStatus(e,'poison',s);}});
  const creature=createCreatureSoulRules({player:fighter,game:g,ground:()=>terrain.ground,ctx:null,shake:{t:0},addFx,burst:noop,drawBat:noop,missile:missiles.launch,nearest,zap,addPart:noop,floatTxt:noop,worldToScreen:x=>x,glow:noop,updateHP:noop,now,random,isCurrent:current,setPoison:(e,s)=>{if(current(e))setStatus(e,'poison',s);},ghost:noop,platforms:()=>terrain.platforms||[],worldWidth:()=>terrain.width,moveRiftTarget:(e,dx)=>moveVoidSwarmTarget(e,dx,terrain.width,(o,key)=>pushOutSolids(terrain.platforms||[],o,key))});
- const supported=id=>BASE_ACTIVE_IDS.includes(id)||STORY_CREATURE_READY.includes(id);
+ const supported=id=>BASE_ACTIVE_IDS.includes(id)||FUSION_READY_IDS.includes(id)||STORY_CREATURE_READY.includes(id);
  function cast(id,power,k,up=false){if(!active()||!supported(id)||!Number.isFinite(power)||power<0||!Number.isFinite(k)||k<=0)return false;spellPow=power;aimUp=up===true;return (handlers[id]||creature.handlers[id])(g,k)!==false;}
  function cancel(){effects.length=0;timers.length=0;missiles.cancel();creature.cancel();}
  function tick(dt){if(!Number.isFinite(dt)||Math.abs(dt-1000/60)>1e-7)throw Error('invalid base soul step');if(!active()){cancel();return;}

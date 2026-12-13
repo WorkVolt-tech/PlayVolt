@@ -1,9 +1,31 @@
+import {ECLIPSE_TIMING,ECLIPSE_STORY,createEclipseNova,stepEclipseNova,eclipseStoryDamage} from './eclipseNovaRules.js';
+import {wallContact} from '../loot/soulCombatChecks.js';
+import {moveVoidSwarmTarget} from './voidSwarmRules.js';
+import {pushOutSolids} from '../world/collisionRules.js';
 import {COG_TIMING} from './cogStormRules.js';
 // Original fifteen base soul effects, extracted as a per-cast factory.
 // Rendering callbacks remain in descriptors; authoritative callers never invoke draw().
 export const BASE_ACTIVE_IDS=Object.freeze(["bat","bone","ghost","blood","shadow","lightning","ice","skull","drain","fire","venom","thorn","gear","holy","void"]);
+export const FUSION_READY_IDS=Object.freeze(['fusion_eclipse']);
 export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,burst,zap,knock,updateHP,addPart,flash,floatTxt,drawBat,worldToScreen,jagged,strokePts,glow,ctx,game,GROUND,WORLD_W,bloodMult,random=Math.random,setPoison=(e,v)=>{e.poison=v;},isCurrent=e=>!e.dead,platforms=()=>[]}){
  return {
+  fusion_eclipse(g,k){
+    const current=e=>!e.dead&&!e.hidden&&isCurrent(e);
+    const clearPath=(ax,ay,bx,by)=>wallContact(platforms(),ax,ay,bx,by)>1;
+    const state=createEclipseNova(player,game.enemies,eclipseStoryDamage(g.spellPow,k),{width:WORLD_W,eligible:current,clearPath});
+    addFx({state,update(dt){return stepEclipseNova(state,dt,game.enemies,{
+      active:()=>!player.dead&&player.hp>0&&player.connected!==false,eligible:current,clearPath,
+      move:(e,dx)=>moveVoidSwarmTarget(e,dx,WORLD_W,(o,key)=>pushOutSolids(platforms(),o,key)),
+      hit:(e,d)=>zap(e,d,'#e8c8ff'),onBurst:s=>{burst(s.x,s.y,['#d7a5ff','#ffe6a0','#ffffff'],24,6);flash('#36264b',.2);}
+    });},draw(){
+      const x=worldToScreen(state.x),y=state.y,p=Math.min(1,state.elapsed/ECLIPSE_TIMING.duration),fade=state.spent?Math.max(0,1-(state.elapsed-ECLIPSE_TIMING.duration)/ECLIPSE_TIMING.afterglow):1;
+      ctx.save();ctx.translate(x,y);ctx.globalCompositeOperation='lighter';
+      ctx.globalAlpha=.35*fade;ctx.strokeStyle='#c09aff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,ECLIPSE_STORY.pullRadius,ECLIPSE_STORY.height,0,0,Math.PI*2);ctx.stroke();
+      if(!state.spent){ctx.rotate(state.elapsed*.008);glow(0,0,'#a050ff',22+16*p,.7);for(let i=0;i<4;i++){ctx.strokeStyle=i%2?'#ffe2a0':'#d7a5ff';ctx.globalAlpha=.75;ctx.beginPath();ctx.arc(0,0,12+i*8,i*Math.PI/2,i*Math.PI/2+4);ctx.stroke();}}
+      else{ctx.globalAlpha=.8*fade;ctx.strokeStyle='#fff1c0';ctx.lineWidth=3+5*fade;ctx.beginPath();ctx.ellipse(0,0,ECLIPSE_STORY.burstRadius*(1-fade*.65),ECLIPSE_STORY.height*(1-fade*.65),0,0,Math.PI*2);ctx.stroke();glow(0,0,'#ffffff',40*fade,.7);}
+      ctx.restore();
+    }});
+  },
   // 🦇 a swarm erupts from the cloak, each bat curves to its prey and bites
   bat(g, k) {
     const t = visible(g); if (!t.length) return false;

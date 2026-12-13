@@ -1,4 +1,4 @@
-import {BASE_ACTIVE_IDS,createBaseSoulEffects} from './baseSoulRules.js';
+import {BASE_ACTIVE_IDS,FUSION_READY_IDS,createBaseSoulEffects} from './baseSoulRules.js';
 import {aimSoulMissile,launchSoulMissile,soulEnemyAt} from './soulMissileRules.js';
 import {createLegendaryEffect} from './legendaryActiveRules.js';
 import {THORN_TIMING,createThornCast,stepThornCast} from './thornRules.js';
@@ -65,7 +65,7 @@ export function jagged(x0, y0, x1, y1, segs, amp) {
 }
 export function strokePts(pts, col, w, a) { ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); }
 
-export const SKILL_FX=Object.fromEntries(BASE_ACTIVE_IDS.map(id=>[id,(g,k)=>createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,burst,zap,knock,updateHP,addPart,flash,floatTxt,drawBat,worldToScreen,jagged,strokePts,glow,ctx,game,GROUND,WORLD_W,bloodMult,platforms:()=>platforms})[id](g,k)]));
+export const SKILL_FX=Object.fromEntries([...BASE_ACTIVE_IDS,...FUSION_READY_IDS].map(id=>[id,(g,k)=>createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,burst,zap,knock,updateHP,addPart,flash,floatTxt,drawBat,worldToScreen,jagged,strokePts,glow,ctx,game,GROUND,WORLD_W,bloodMult,platforms:()=>platforms})[id](g,k)]));
 
 
 // Cumulative creature-soul collection thresholds; rank 1 unlocks the skill.
@@ -301,4 +301,4 @@ SKILL_FX.legendary_soul_thorn=(g,k)=>{
 
 for (const s of SOULS) s.use = (g, px, py, dir, k) => s.recipe ? castFusion(s,g,k) : s.legendary ? (SKILL_FX[s.id] ? SKILL_FX[s.id](g,k) : SKILL_FX[s.baseSkill](g,k*1.45)) : SKILL_FX[s.id](g, k);
 
-function castFusion(s,g,k){const a=SKILL_FX[s.recipe[0]](g,k*.8);const b=SKILL_FX[s.recipe[1]](g,k*.8);return a!==false||b!==false;}
+function castFusion(s,g,k){if(FUSION_READY_IDS.includes(s.id))return SKILL_FX[s.id](g,k);const a=SKILL_FX[s.recipe[0]](g,k*.8);const b=SKILL_FX[s.recipe[1]](g,k*.8);return a!==false||b!==false;}
