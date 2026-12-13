@@ -15,10 +15,10 @@ export default {
  }
 };
 export class PreviewRoom extends DurableObject{
- constructor(ctx,env){super(ctx,env);this.room=createPreviewRoom({token});this.connections=new Set();this.timer=null;this.finishedAt=null;}
+ constructor(ctx,env){super(ctx,env);this.room=createPreviewRoom({token});this.connections=new Set();this.timer=null;this.finishedAt=null;this.createdAt=performance.now();}
  fetch(request){
   if(this.env.PREVIEW_ENABLED!=='true'||request.headers.get('Origin')!==origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Forbidden',{status:403});
-  if(this.connections.size>=4||this.room.publicState().phase==='closed'||this.finishedAt!==null)return new Response('Room unavailable',{status:409});
+  if(this.connections.size>=4||this.room.phase()==='closed'||this.finishedAt!==null)return new Response('Room unavailable',{status:409});
   const [client,server]=Object.values(new WebSocketPair());server.accept();
   const peer={send:m=>{if(server.readyState===1)server.send(JSON.stringify(m));}};
   const c={socket:server,peer,joined:false,opened:performance.now(),rateStart:performance.now(),count:0};
@@ -44,10 +44,10 @@ export class PreviewRoom extends DurableObject{
    const now=performance.now();acc+=Math.min(250,Math.max(0,now-last));last=now;
    while(acc>=STEP_MS){this.room.tick();acc-=STEP_MS;}
    for(const c of this.connections)if(!c.joined&&now-c.opened>10000){c.socket.close(1008,'join timeout');this.connections.delete(c);this.room.disconnect(c.peer);}
-   if(this.room.publicState().phase==='finished'&&this.finishedAt===null)this.finishedAt=now;
+   if((this.room.phase()==='finished'||now-this.createdAt>300000||(this.room.phase()==='waiting'&&now-this.createdAt>60000))&&this.finishedAt===null)this.finishedAt=now;
    if(this.finishedAt!==null&&now-this.finishedAt>10000){
     for(const c of this.connections){c.socket.close(1000,'match ended');this.room.disconnect(c.peer);}
-    this.connections.clear();
+    this.connections.clear();clearInterval(this.timer);this.timer=null;return;
    }
    if(this.connections.size===0&&this.room.isIdle()){clearInterval(this.timer);this.timer=null;}
   },STEP_MS);
