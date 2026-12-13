@@ -1,3 +1,4 @@
+import {createBreakables,questCageDefinitions,addSeals,addSpiritBarriers,removeOpenedSeals,removeBreakablePiece,strikeBreakables,advanceBarrierShake,dashBreakables} from './barrierRules.js';
 import {createIcicles,markIce,advanceIcicles,advanceBog} from './environmentSurfaceRules.js';
 import {createPendulums,applyWindAndUpdrafts,advancePendulums} from './environmentForceRules.js';
 import {createPhasePlatforms,createSinkingPads,advancePhasePlatforms,advanceSinkingPads} from './phasePlatformRules.js';
@@ -202,11 +203,9 @@ export function loadMap(id, at) {
   platforms.length = 0;
   for (const [x, y, w, h] of m.ground) platforms.push({ wx: x, y, w, h, kind: 'solid' });
   for (const [x, y, w] of m.plats) platforms.push({ wx: x, y, w, h: 14, kind: 'plat' });
-  world.breakables = (m.breakables || []).filter(b => !world.prog.broken.has(b.id)).map(b => {
-    const piece = { wx: b.x, y: b.y, w: b.w, h: b.h, kind: 'solid', cracked: true }; platforms.push(piece); return { ...b, piece, left: b.hp || 1 };
-  });
+  world.breakables=createBreakables(m.breakables,platforms,world.prog.broken);
   world.relics = (m.relics || []).map(([x, y], i) => ({ id: id + '#' + i, x, y })).filter(r => !world.prog.relics.has(r.id));
-  for (const [x, y, w, h, need] of m.seals || []) if (!world.prog.flags[need]) platforms.push({ wx: x, y, w, h, kind: 'solid', seal: need });
+  addSeals(m.seals,platforms,world.prog.flags);
   world.qitems = (m.qitems || []).map(([x, y, qid]) => ({ x, y, qid }));
   world.bogs = m.bogs || []; world.ice = m.ice || [];
   world.icicles=createIcicles(m.icicles,platforms,m.floor);
@@ -216,17 +215,12 @@ export function loadMap(id, at) {
   world.pendulums=createPendulums(m.pendulums);
   world.winds=m.winds||[]; world.updrafts=m.updrafts||[];
   world.clock = 0;
-  for (const sp of m.spirit || []) platforms.push({ wx: sp.x, y: sp.y, w: sp.w, h: sp.h, kind: 'solid', spirit: true });
+  addSpiritBarriers(m.spirit,platforms);
   setWorld(m.w, m.h, m.floor);
   level.theme = m.theme;
   S.mode=m.mode||'world'; S.regionLevel=S.mode==='lair'?Math.max(5,Math.min(35,player.level)):m.lvl||1; refreshEncounterDamage();
   world.portals = m.portals || []; world.waystone = m.waystone || null; world.npcs = (m.npcs || []).filter(n => !n.need || world.prog.quests[n.need] === 'done');
-  for (const n of world.npcs) {                                      // a caged / frozen quest giver: break them out
-    const q = n.kind === 'quest' && QUESTS[n.quest]; if (!q || q.kind !== 'free') continue;
-    const cid = 'cage_' + n.quest; if (world.prog.broken.has(cid)) continue;
-    const b = { id: cid, x: n.x - 24, y: n.y - 58, w: 48, h: 58, hp: q.cage === 'ice' ? 5 : 4, style: q.cage };
-    const piece = { wx: b.x, y: b.y, w: b.w, h: b.h, kind: 'solid', cracked: true }; platforms.push(piece); world.breakables.push({ ...b, piece, left: b.hp });
-  }
+  world.breakables.push(...createBreakables(questCageDefinitions(world.npcs,QUESTS),platforms,world.prog.broken));
   world.chests = (m.chests || []).map(c => ({ ...c, open: world.prog.chests.has(c.id) }));
   level.markers = [...world.portals.map(p => ({ x: p.x, y: p.y, col: '#66ddff' })), ...(world.waystone ? [{ x: world.waystone.x, y: world.waystone.y, col: '#66ff99' }] : [])];
   // enemies
@@ -488,7 +482,7 @@ export function grantSharedProgress(claim){
   for(const e of game.enemies)if(e.bossDef?.flag===b.flag){e.bossRecorded=true;e.dead=true;e.hp=0;e.deathT=50;}
   document.getElementById('boss-bar').style.display='none';
  }
- for(let i=platforms.length-1;i>=0;i--)if(platforms[i].seal&&p.flags[platforms[i].seal])platforms.splice(i,1);
+ removeOpenedSeals(platforms,p.flags);
  trackCache=null;checkTrials();save();claimSharedSignatures();
  if(first){notif('☩ Party victory: '+b.name);if(b.unseal)notif('✦ '+b.unseal);}
  return true;
@@ -719,17 +713,12 @@ export function updateWorld(dt) {
   const showBar = !!boss && Math.abs(boss.wx - player.x) < 700 && Math.abs(boss.y - player.y) < 320;
   if (bar && (bar.style.display === 'block') !== showBar) bar.style.display = showBar ? 'block' : 'none';
   // secret walls: your weapon breaks cracked walls; rune-cracked stone (dash: true) only yields to a Breaker Dash
-  const ab = player.atkBox;
-  if (ab) for (const b of world.breakables) {
-    if (b.left <= 0 || ab.hit.has(b) || !rectsOverlap(ab.wx, ab.y, ab.w, ab.h, b.x + b.w / 2, b.y + b.h / 2, b.w + 6, b.h)) continue;
-    ab.hit.add(b);
-    b.shakeT = 140;
-    if (b.dash) { addPart(b.x + b.w / 2, player.y, '#8aa070', 4, 2); floatTxt(b.x + b.w / 2, player.y - 30, S.abilities.has('breaker') ? 'dash into it' : 'too solid', '#b8d090'); continue; }
-    b.left--; rubble(b, 5, player.y);
-    addPart(b.x + b.w / 2, player.y, '#8a7a6a', 10, 4); floatTxt(b.x + b.w / 2, player.y - 30, b.left > 0 ? 'crack' : 'CRUMBLES', '#d8c8a8');
-    if (b.left <= 0) breakWall(b);
-  }
-  for (const b of world.breakables) if (b.shakeT > 0) b.shakeT -= dt;
+  strikeBreakables(world.breakables,player.atkBox,{
+    onResist:b=>{addPart(b.x+b.w/2,player.y,'#8aa070',4,2);floatTxt(b.x+b.w/2,player.y-30,S.abilities.has('breaker')?'dash into it':'too solid','#b8d090');},
+    onHit:b=>{rubble(b,5,player.y);addPart(b.x+b.w/2,player.y,'#8a7a6a',10,4);floatTxt(b.x+b.w/2,player.y-30,b.left>0?'crack':'CRUMBLES','#d8c8a8');},
+    onBreak:breakWall
+  });
+  advanceBarrierShake(world.breakables,dt);
   // spirit barriers: tell the player what opens them
   if (world.hintT > 0) world.hintT -= dt;
   if (!player.wraith && !(world.hintT > 0)) for (const p of platforms) {
@@ -737,14 +726,7 @@ export function updateWorld(dt) {
     notif(soulInv.ghost > 0 ? 'Spirit barrier — cast Wraith Form 👻 to pass through' : 'Spirit barrier — only a Wraith can pass. Ghosts carry the Wraith Form soul 👻');
     world.hintT = 6000; break;
   }
-  if ((player.dashing || player.bonk > 0) && S.abilities.has('breaker')) for (const b of world.breakables) {
-    if (b.left <= 0 || !b.dash) continue;
-    const front = player.x + player.dashDir * (player.w / 2 + 6);
-    if (front > b.x - 2 && front < b.x + b.w + 2 && player.y + player.h / 2 > b.y && player.y - player.h / 2 < b.y + b.h) {
-      b.left = 0; breakWall(b); shake.t = Math.max(shake.t, 10); S.hitStop = Math.max(S.hitStop, 70);
-      player.dashing = true; player.dashT = Math.max(player.dashT, 60); player.bonk = 0;   // burst on through
-    }
-  }
+  dashBreakables(world.breakables,player,S.abilities.has('breaker'),b=>{breakWall(b);shake.t=Math.max(shake.t,10);S.hitStop=Math.max(S.hitStop,70);});
   // lost quest items: only there once you've agreed to look
   for (const qi of world.qitems) {
     if (world.prog.quests[qi.qid] !== 'active' || world.prog.qitems.has(qi.qid)) continue;
@@ -835,7 +817,7 @@ function checkTrials() {
     const xp = Math.round(xpFor(t.level) * .6);
     notif(`✦ Adventure complete: ${t.name} — ${t.unlocks} is open! (+${xp} XP, +${t.gold} gold)`); flash('#ffe8a0', .35);
     addGold(t.gold); player.gainXP(xp);
-    for (let i = platforms.length - 1; i >= 0; i--) if (platforms[i].seal === flag) { addPart(platforms[i].wx + 10, platforms[i].y + platforms[i].h / 2, '#ffcc66', 24, 5); platforms.splice(i, 1); }
+    removeOpenedSeals(platforms,{[flag]:true},p=>addPart(p.wx+10,p.y+p.h/2,'#ffcc66',24,5));
     save();
   }
 }
@@ -849,7 +831,7 @@ export function adventures() {                                        // trials 
   return Object.keys(TRIALS).filter(r => seenRegions.has(r)).map(trialProgress);
 }
 function breakWall(b) {
-  platforms.splice(platforms.indexOf(b.piece), 1); world.breakables = world.breakables.filter(x => x !== b);
+  removeBreakablePiece(platforms,b); world.breakables = world.breakables.filter(x => x !== b);
   world.prog.broken.add(b.id); notif('A hidden passage opens…');
   rubble(b, 0);                                                       // the whole wall comes apart in chunks
   for (let i = 0; i < 18; i++) addPart(b.x + Math.random() * b.w, b.y + Math.random() * b.h, i % 2 ? '#5a5048' : '#8a8070', 1, 2.5);   // dust
