@@ -1,0 +1,95 @@
+// Internal enemy-only simulation, NOT a client-facing endpoint.
+import {MAPS} from '../game/world/maps.js';
+import {createStoryTerrain} from './storyTerrain.js';
+import {createStoryEncounters} from './storyEncounters.js';
+import {createStoryEffects,newStoryEffectState} from './storyEffects.js';
+import {stepStoryEnemyAI} from './storyEnemyAI.js';
+import {enemyStats,scalePartyEncounter,enemyTarget,enemyIncomingDamage} from '../game/combat/enemyRules.js';
+import {targetMetrics,faceTarget} from '../game/combat/enemyAIRules.js';
+import {walkEnemy,patrolEnemy,driftEnemy,separateGroundEnemies} from '../game/combat/enemyMovementRules.js';
+import {beginEnemyAttack,enemyAttackProgress,advanceEnemyAttack,traceEnemyBlade,resolvePartyEnemyContacts} from '../game/combat/enemyAttackRules.js';
+import {reactEnemy,stepEnemyState,enemyWaveContact} from '../game/combat/enemyStateRules.js';
+export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,resolveDamage,onDefeat=()=>{},onCut=()=>{},checkpoint=null}){
+ const m=Object.hasOwn(MAPS,map)?MAPS[map]:null;
+ if(!m||m.boss||m.legendary||m.mode||m.dailyBoss||m.curse||m.spawns?.some(s=>s.elite)||['bogs','sinkers','pendulums','ice','icicles','winds','updrafts'].some(k=>m[k]?.length))throw Error('unsupported enemy lifecycle map '+map);
+ if(typeof resolveDamage!=='function')throw Error('trusted defense resolver required');
+ const terrain=createStoryTerrain(map),encounter=createStoryEncounters(map,{party,journey});
+ let players=party,now=0,nextMinion=0;
+ const entities=new Map(),slots=new Map(),pinned=new Map();
+ const target=e=>pinned.get(e.key)||enemyTarget(e,players);
+ const eligible=()=>players.filter(p=>p.map===map&&p.connected!==false&&!p.dead&&p.hp>0);
+ const effects=createStoryEffects({map,terrain,state:checkpoint?.effects||newStoryEffectState(),target,sourceKey:e=>e.key,getSource:k=>entities.get(k),spawnMinion,minionCount:()=>[...entities.values()].filter(e=>e.minion&&!e.dead).length,shockwave,random});
+ const typeFor=id=>{if(!Object.hasOwn(effects.deps.types,id))throw Error('unsupported enemy '+id);return effects.deps.types[id];};
+ function hydrate(raw){
+  const e={...raw};
+  Object.defineProperties(e,{
+   type:{value:typeFor(raw.typeId),enumerable:false,writable:false,configurable:false},phase2:{get(){return this.isBoss&&this.hp<this.maxHp*.5}},phase3:{get(){return this.isBoss&&this.hp<=this.maxHp*.25}},
+   combatPhase:{get(){return this.phase3?3:this.phase2?2:1}},prog:{get(){return enemyAttackProgress(this)}},
+   toPlayer:{value(){const p=target(this);return p?targetMetrics(this,p):{dx:Infinity,dy:Infinity,dist:Infinity,d2:Infinity};}},
+   face:{value(){const p=target(this);if(p)faceTarget(this,p)}},
+   walk:{value(speed){walkEnemy(this,speed)}},patrol:{value(){patrolEnemy(this,terrain,random)}},idleDrift:{value(){driftEnemy(this,random)}},
+   begin:{value(a){beginEnemyAttack(this,a)}},traceBlade:{value(){traceEnemyBlade(this)}},
+   strikeBox:{value(reach,h,oy=0,back=6){return {x:this.wx+this.dir*(reach-back)/2,y:this.y+oy,w:reach+back,h}}},
+   react:{value(dt){reactEnemy(this,dt)}},adaptiveAttack:{value(){return false}},
+   runAttack:{value(dt){advanceEnemyAttack(this,dt,{random,onActive:(e,a)=>resolvePartyEnemyContacts(e,a,eligible(),(e,p,dmg)=>resolveDamage(p,{damage:dmg,sourceX:e.wx,element:e.type.elem,enemy:e,kind:'melee',attack:a})===true)})}}
+  });
+  e.atk=effects.restoreAttack(raw.atk||null);entities.set(e.key,e);return e;
+ }
+ function fresh(s,typeId,key,generation=0,extra={}){
+  return hydrate({...s,key,typeId,generation,map,vx:0,vy:0,dir:-1,onGround:false,dead:false,deathT:0,stun:0,hitFlash:0,animT:0,alertT:0,frozen:0,comboCount:0,comboGoal:1,comboRest:0,adaptCD:0,breakCount:0,state:'chase',stateT:0,atk:null,hitDone:false,clashCD:0,broken:0,cool:600+random()*700,jumpCD:0,casts:0,rise:0,hover:-60-random()*40,orbit:random()*Math.PI*2,...extra});
+ }
+ function spawnMinion(id,x,y,opts){
+  const t=typeFor(id),stats=scalePartyEncounter(enemyStats({...t,hp:opts.hpOverride??t.hp},{level:m.lvl,playerLevel:encounter.playerLevel,journey}),encounter.partySize);
+  const {hpOverride,...rest}=opts;
+  fresh({...stats,wx:x,y,homeX:x,homeY:y},id,'minion:'+nextMinion++,0,{minion:true,rise:450,...rest});
+ }
+ function shockwave(e,radius,dmg,col){
+  e.ring={r:0,max:radius,col,life:260};
+  for(const p of eligible())if(enemyWaveContact(e,radius,p))resolveDamage(p,{damage:dmg,sourceX:e.wx,element:e.type.elem,enemy:e,kind:'wave'});
+ }
+ function spawn(slot){
+  const d=slot.descriptor,e=fresh(d,d.type,d.key+':'+slot.generation,slot.generation);
+  slot.current=e.key;slot.respawnAt=null;return e;
+ }
+ for(const d of encounter.enemies){typeFor(d.type);slots.set(d.key,{descriptor:d,generation:0,current:null,respawnAt:null});}
+ if(checkpoint){
+  if(checkpoint.map!==map||checkpoint.partySize!==encounter.partySize||checkpoint.playerLevel!==encounter.playerLevel||checkpoint.journey!==journey)throw Error('checkpoint encounter policy mismatch');
+  now=checkpoint.now;nextMinion=checkpoint.nextMinion;
+  for(const s of checkpoint.slots){const slot=slots.get(s.descriptor.key);if(!slot)throw Error('unknown checkpoint slot');Object.assign(slot,{generation:s.generation,current:s.current,respawnAt:s.respawnAt});}
+  for(const e of checkpoint.entities)hydrate(e);
+ }else for(const s of slots.values())spawn(s);
+ function recordDeath(e){
+  if(e.deathRecorded)return;e.deathRecorded=true;
+  if(!e.fell&&e.hp===0)onDefeat({key:e.key,typeId:e.typeId,generation:e.generation,minion:!!e.minion,xp:e.minion?2:Math.round((e.type.xp||8)*(e.xpMul||1)),map});
+  if(!e.minion){const slot=slots.get(e.key.slice(0,e.key.lastIndexOf(':')));if(slot?.current===e.key)slot.respawnAt=now+slot.descriptor.respawnMs;}
+ }
+ function damageEnemy(key,damage,sourceX){
+  const e=entities.get(key);if(!e||e.dead||e.hidden||!Number.isFinite(damage)||damage<=0||!Number.isFinite(sourceX))return false;
+  e.hp=Math.max(0,e.hp-enemyIncomingDamage(e,damage,sourceX,now));
+  if(e.hp===0){e.dead=true;e.deathT=50;recordDeath(e);}return true;
+ }
+ function tick(dt,nextParty=players){
+  if(!Number.isFinite(dt)||dt<=0||dt>50)throw Error('invalid fixed simulation step');
+  players=nextParty;if(!eligible().length)return;
+  now+=dt;effects.advanceTimers(dt);
+  for(const e of entities.values()){
+   if(e.dead){e.deathT--;recordDeath(e);continue;}
+   const p=target(e);if(!p)continue;
+   pinned.set(e.key,p);e.blade=null;
+   try{stepEnemyState(e,dt,{target:p,terrain,ai:(e,dt)=>stepStoryEnemyAI(e,dt,players,effects.deps)});}finally{pinned.delete(e.key);}
+   if(e.dead)recordDeath(e);
+  }
+  separateGroundEnemies([...entities.values()].filter(e=>!e.dead&&!e.type.flying&&target(e)));
+  effects.stepShots(eligible(),{onHit:(p,dmg,x,element,o)=>resolveDamage(p,{damage:dmg,sourceX:x,element,kind:'projectile',projectile:o}),onCut});
+  for(const s of slots.values())if(s.respawnAt!==null&&now>=s.respawnAt){
+   const near=eligible().some(p=>Math.abs(p.x-s.descriptor.x)<450&&Math.abs(p.y-s.descriptor.surfaceY)<240);
+   if(!near||now>=s.respawnAt+s.descriptor.respawnMs){s.generation++;spawn(s);}
+  }
+  const retained=new Set([...effects.state.queue.map(t=>t.sourceKey),...effects.state.shots.map(s=>s.sourceKey),...[...slots.values()].map(s=>s.current)]);
+  for(const [k,e] of entities)if(e.dead&&e.deathT<=0&&!retained.has(k))entities.delete(k);
+ }
+ function snapshot(){
+  return JSON.parse(JSON.stringify({map,now,nextMinion,partySize:encounter.partySize,playerLevel:encounter.playerLevel,journey,slots:[...slots.values()],entities:[...entities.values()].map(e=>({...e,atk:effects.saveAttack(e.atk)})),effects:effects.state}));
+ }
+ return {tick,damageEnemy,snapshot,entities,effects};
+}

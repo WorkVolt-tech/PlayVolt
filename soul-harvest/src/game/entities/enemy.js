@@ -1,3 +1,4 @@
+import {reactEnemy,stepEnemyState,enemyWaveContact} from '../combat/enemyStateRules.js';
 import {walkEnemy,patrolEnemy,driftEnemy,climbEnemy,moveEnemy} from '../combat/enemyMovementRules.js';
 import {createEnemyShot} from '../combat/enemyProjectileRules.js';
 import {beginEnemyAttack,enemyAttackProgress,advanceEnemyAttack,traceEnemyBlade,enemyStrikeContacts,enemySwingAngle} from '../combat/enemyAttackRules.js';
@@ -78,13 +79,7 @@ export class Enemy {
   get phase3() { return this.isBoss && this.hp <= this.maxHp * .25; }
   get combatPhase(){return this.phase3?3:this.phase2?2:1;}
   get mutationId(){return this.mutation?.id;}
-  react(dt){
-    if(this.adaptCD>0)this.adaptCD-=dt;
-    if(this.comboRest>0)this.comboRest-=dt;
-    if(this.breakDecay>0){this.breakDecay-=dt;if(this.breakDecay<=0)this.breakCount=0;}
-    if(this.phase3&&!this.phase3Shown){this.phase3Shown=true;notif('☩ Desperation phase — '+(this.name||this.type.label||'Boss'));this.cool=Math.min(this.cool,450);}
-    if(this.mutationId==='summoner'&&this.summonCD>0)this.summonCD-=dt;
-  }
+  react(dt){reactEnemy(this,dt,e=>notif('☩ Desperation phase — '+(e.name||e.type.label||'Boss')));}
   adaptiveAttack(){
     if(!(this.isBoss||this.elite)||this.hidden||this.cool>0||this.adaptCD>0||this.comboRest>0)return false;
     const {dist,dy}=this.toPlayer();if(dist>410||Math.abs(dy)>130)return false;
@@ -145,48 +140,7 @@ export class Enemy {
     this.blade = null;
     if (this.dead) { this.deathT--; return; }
     if(updateSharedReplica(this,dt))return;
-    // A canceled teleport/submerge must not leave a boss untargetable.
-    if(this.isBoss&&this.hidden){
-      this.hiddenT=(this.hiddenT||0)+dt;
-      if(!this.atk||this.state==='chase'||this.broken>0||this.hiddenT>Math.max(3000,(this.atk?.active||0)+1000)){
-        this.hidden=false;this.hiddenT=0;this.mound=0;
-      }
-    }else this.hiddenT=0;
-    this.animT++;
-    this.react(dt);
-    if (this.hitFlash > 0) this.hitFlash -= dt;
-    if (this.ring && (this.ring.life -= dt) <= 0) this.ring = null;
-    if (this.rise > 0) { this.rise -= dt; return; }                      // summoned minions climb out of the ground
-    if (this.slowT > 0) this.slowT -= dt;
-    if (this.frozen > 0) { this.frozen -= dt; return; }
-    if (this.cool > 0) this.cool -= dt;
-    if (this.jumpCD > 0) this.jumpCD -= dt;
-    const t = this.type;
-    if (this.stun > 0) {
-      this.stun -= dt;
-      // light enemies lose their attack when hit; armored ones (knight, boss) keep swinging
-      if (!t.armor && this.state !== 'chase') { this.state = 'chase'; this.atk = null; this.cool = Math.max(this.cool, 350); }
-    }
-    const { dist, dy } = this.toPlayer();
-    this.rangePressure=dist>185&&dist<420?Math.min(2400,(this.rangePressure||0)+dt):0;
-    this.guardPressure=player.guarding&&dist<105?Math.min(1800,(this.guardPressure||0)+dt):0;
-    if (dist < 520 && Math.abs(dy) < 230) this.alertT = Math.min(this.alertT + 1, 30);     // same floor-ish: notices you
-    const awake = this.alertT >= 30 && !player.dead;
-    if (this.clashCD > 0) this.clashCD -= dt;
-    if (this.broken > 0) { this.comboCount=0;this.comboGoal=1;this.broken -= dt; this.state = 'chase'; this.atk = null; this.vx *= .8; if (t.flying) this.vy = Math.min(this.vy + .3, 2); }
-    else if (this.stun <= 0 || t.armor) {
-      if (this.state === 'chase') {
-        // Walkers only fight you on their own level. If you're above or below them they patrol their platform
-        // instead of camping the edge over your head (casters and bosses still engage from anywhere).
-        const sameLevel = Math.abs((player.y + player.h / 2) - (this.y + this.h / 2)) < 34;
-        if (awake && (t.flying || t.ranged || this.isBoss || sameLevel)) {if(!this.adaptiveAttack())t.ai(this, dt);}
-        else if (!t.flying && this.onGround) this.patrol();
-        else if (t.flying && !awake) this.idleDrift();
-        else this.vx *= .8;
-      }
-      else this.runAttack(dt);
-    }
-    moveEnemy(this,dt,{groundAt,resolveGroundCollision,pushOutSolids,width:WORLD_W,height:MAP_H,ground:GROUND});
+    stepEnemyState(this,dt,{target:player,terrain:{groundAt,resolveGroundCollision,pushOutSolids,width:WORLD_W,height:MAP_H,ground:GROUND},ai:(e,dt)=>e.type.ai(e,dt)});
     if (this.isBoss) { const pct = Math.ceil(this.hp / this.maxHp * 200) / 2; if (pct !== this.barPct) { this.barPct = pct; const f = document.getElementById('boss-hp-fill'); if (f) f.style.width = pct + '%'; } }
   }
   runAttack(dt) {
@@ -272,8 +226,7 @@ export function shockwave(e, radius, dmg, col) {        // ground slam: hits if 
   shake.t = Math.max(shake.t, 8);
   e.ring = { r: 0, max: radius, col, life: 260 };
   emitSharedAttack('wave',e,{x:e.wx,y:e.y+e.h/2-20,w:radius*2,h:20,dmg,warn:0,active:180,style:'nova'});
-  const p = playerBox();
-  if (Math.abs(player.x - e.wx) < radius && Math.abs((p.y + p.h / 2) - (e.y + e.h / 2)) < 20) { const h0 = player.hp; player.takeDmg(dmg, e.wx); if (player.hp < h0 && e.type?.elem) player.afflict(e.type.elem); }
+  if (enemyWaveContact(e,radius,player)) { const h0 = player.hp; player.takeDmg(dmg, e.wx); if (player.hp < h0 && e.type?.elem) player.afflict(e.type.elem); }
 }
 export function drawRing(e, sx) {
   if (!e.ring) return; const g = e.ring;
