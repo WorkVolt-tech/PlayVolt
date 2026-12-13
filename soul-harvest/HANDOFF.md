@@ -1,7 +1,7 @@
 # Soul Harvest continuation handoff
 
 ## Copy into a new chat
-Continue Soul Harvest development in WorkVolt-tech/PlayVolt, game root soul-harvest/, branch soul-harvest/crimson-keep-phaser. Read root AGENTS.md and soul-harvest/HANDOFF.md from the latest branch first. Verify the actual branch, Supabase schema and current implementation before editing. Continue the next unfinished milestone below, make real commits, verify changes, and refresh this handoff each milestone. Do not merge main or release production without my approval. I will test after all online features are integrated; do not ask me to test each increment.
+Continue Soul Harvest development in WorkVolt-tech/PlayVolt, game root soul-harvest/, branch soul-harvest/crimson-keep-phaser. Read root AGENTS.md, soul-harvest/AGENTS.md (complete outstanding-work and named blocker register), and soul-harvest/HANDOFF.md from the latest branch first. Verify the actual branch, Supabase schema and current implementation before editing. Continue the next unfinished milestone below, make real commits, verify changes, and refresh this handoff each milestone. Do not merge main or release production without my approval. I will test after all online features are integrated; do not ask me to test each increment.
 
 ## Environment
 - Preview: https://soul-harvest-crimson-keep-ph.playvolt-soul-harvest.pages.dev/
@@ -121,3 +121,6 @@ Continue Soul Harvest development in WorkVolt-tech/PlayVolt, game root soul-harv
 
 ## Verification and limitations
 Previous migrations and preview branch pushes succeeded; actual frontend builds, live multiplayer and device tests remain unverified. Current PvP is an isolated arena prototype, not the full original combat engine. Numerical PvP profiles are provisional. Account-only online implementation conflicts with repository guest rule; resolve before release. No secrets in this document.
+
+## Current continuation register (Batch 88 — documentation only)
+Read `soul-harvest/AGENTS.md` for the consolidated named blockers and complete outstanding-work checklist (commit 827f04a). It distinguishes historical rejected writes from current missing work, staged SQL, deployed but untested changes, partial combat parity and older features requiring source audit. No gameplay changes or migrations in this documentation update. All prior batches retained; current owner is transferring development to another AI.
