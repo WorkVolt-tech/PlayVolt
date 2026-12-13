@@ -9,7 +9,7 @@ import {FORMS} from '../game/combat/formRules.js';
 export function createStorySkillSlots({fighter,kit,progress,forms,classRules,effects,spellPower,cooldowns=[0,0]}){
  const active=()=>fighter.connected!==false&&!fighter.dead&&fighter.hp>0;
  let aimUp=false;
- function supported(i){const id=progress.equip?.[i];return (LEGENDARY_ACTIVE_IDS.includes(id)||BASE_ACTIVE_IDS.includes(id)&&effects.supported?.(id)===true)&&Object.hasOwn(SOUL,id)&&rankForCount(progress.soulInv?.[id]||0)>0;}
+ function supported(i){const id=progress.equip?.[i];return (LEGENDARY_ACTIVE_IDS.includes(id)||effects.supported?.(id)===true)&&Object.hasOwn(SOUL,id)&&rankForCount(progress.soulInv?.[id]||0)>0;}
  function cast(i,up=false){
   if((i!==0&&i!==1)||!active()||fighter.stonePose&&!fighter.stonePose.done||!supported(i)||cooldowns[i]>0)return false;
   const sk=SOUL[progress.equip[i]],rank=rankForCount(progress.soulInv[sk.id]),plan=classRules.castPlan(sk);

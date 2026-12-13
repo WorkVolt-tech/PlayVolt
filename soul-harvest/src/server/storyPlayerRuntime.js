@@ -66,8 +66,8 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
  const computeSpellPower=()=>forms.formSpellPow(f.level,kit.stats.spell||0,kit.stats.spellPct||0)??Math.round((f.level*5+(kit.stats.spell||0)+offensive.spellBonus())*(1+(kit.stats.spellPct||0)/100));
  spellPower=computeSpellPower();
  const legendary=route?createStoryLegendaryEffects({fighter:f,kit,terrain,targets:liveTargets,hitEnemy,setStatus,bloodMult:offensive.bloodMult}):null;
- const baseSkills=route?createStoryBaseEffects({fighter:f,kit,terrain,targets:liveTargets,forms,hitEnemy,setStatus,bloodMult:offensive.bloodMult,critChance:offensive.critChance,critMult:offensive.critMult,random,quake:(x,y,d,R)=>resolveFormQuake(liveTargets(),x,y,d,R,formHit,knock),echoRing:(x,y,d,R)=>resolveFormEcho(liveTargets(),x,y,d,R,formHit)}):null;
- const skillEffects=legendary?{supported:id=>BASE_ACTIVE_IDS.includes(id),cast:(id,...args)=>BASE_ACTIVE_IDS.includes(id)?baseSkills.cast(id,...args):legendary.cast(id,...args)}:null;
+ const baseSkills=route?createStoryBaseEffects({fighter:f,kit,terrain,targets:liveTargets,forms,hitEnemy,setStatus,bloodMult:offensive.bloodMult,critChance:offensive.critChance,critMult:offensive.critMult,random,now:route.now,quake:(x,y,d,R)=>resolveFormQuake(liveTargets(),x,y,d,R,formHit,knock),echoRing:(x,y,d,R)=>resolveFormEcho(liveTargets(),x,y,d,R,formHit)}):null;
+ const skillEffects=legendary?{supported:id=>baseSkills.supported(id),cast:(id,...args)=>baseSkills.supported(id)?baseSkills.cast(id,...args):legendary.cast(id,...args)}:null;
  const skillSlots=skillEffects?createStorySkillSlots({fighter:f,kit,progress,forms,classRules:cr,effects:skillEffects,spellPower:()=>spellPower,cooldowns:skillCD}):null;
  const cancelSkills=()=>{legendary?.cancel();baseSkills?.cancel();skillTimers.length=0;};
  let attunement='fire';
@@ -101,7 +101,7 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
   if(!Number.isFinite(damage)||damage<=0||(sourceX!==undefined&&!Number.isFinite(sourceX)))throw Error('invalid trusted hit');
   if(!f.connected||f.dead)return false;
   const before=f.hp;
-  takeDamage(f,damage,sourceX,{scaleIncoming:d=>Math.max(1,Math.round(d*encounterBalance(regionLevel,f.level,baseDamage).damage*journeyBalance(progress.journey).damage)),onDodge:gr.onDodge,guardBlock:(p,d,x)=>guardBlock(p,d,x,(p,x)=>staggerParriedEnemy(p,x,liveTargets())),soulPhase:gr.soulPhase,damageTaken:attributes.damageTaken,guardHit:gr.guardHit,wardAbsorb:cr.wardAbsorb,cheatDeath:cr.cheatDeath,poise:attributes.poise,unstoppable:mr.unstoppable,hasArmor:()=>moves.trait.armor});
+  takeDamage(f,damage,sourceX,{scaleIncoming:d=>Math.max(1,Math.round(d*encounterBalance(regionLevel,f.level,baseDamage).damage*journeyBalance(progress.journey).damage)),onDodge:gr.onDodge,guardBlock:(p,d,x)=>guardBlock(p,d,x,(p,x)=>staggerParriedEnemy(p,x,liveTargets())),soulPhase:gr.soulPhase,creatureGuard:x=>baseSkills?.creatureGuard(x)??false,damageTaken:attributes.damageTaken,guardHit:gr.guardHit,wardAbsorb:cr.wardAbsorb,cheatDeath:cr.cheatDeath,poise:attributes.poise,unstoppable:mr.unstoppable,hasArmor:()=>moves.trait.armor});
   if(f.hp<before&&element)afflict(f,element);
   if(f.dead){summons?.cancel();cancelSkills();}
   return false; // true is reserved for a blade clash, not a defensive parry.

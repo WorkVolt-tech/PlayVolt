@@ -5,7 +5,7 @@ import {createStorySoulMissiles} from './storySoulMissiles.js';
 import {verticalViewAnchor} from '../game/core/viewRules.js';
 import {knock} from '../game/combat/meleeRules.js';
 const noop=()=>{};
-export function createStoryBaseEffects({fighter,kit,terrain,targets,forms,hitEnemy,setStatus,quake,echoRing,critChance,critMult,bloodMult,random=Math.random}){
+export function createStoryBaseEffects({fighter,kit,terrain,targets,forms,hitEnemy,setStatus,quake,echoRing,critChance,critMult,bloodMult,now=()=>fighter.clock,random=Math.random}){
  if(!fighter||!kit?.stats||!terrain||!forms?.cast||[targets,hitEnemy,setStatus,quake,echoRing,critChance,critMult,bloodMult].some(x=>typeof x!=='function'))throw Error('trusted base skill execution required');
  const effects=[],timers=[],active=()=>fighter.connected!==false&&!fighter.dead&&fighter.hp>0;
  const current=e=>active()&&targets().includes(e)&&!e.dead&&!e.hidden;
@@ -18,12 +18,14 @@ export function createStoryBaseEffects({fighter,kit,terrain,targets,forms,hitEne
  const addFx=o=>{effects.push(o);return o;};
  const g={get enemies(){return live();},get aimUp(){return aimUp;},get spellPow(){return spellPow;},later(ms,fn){const form=forms.cast.form;timers.push({t:ms,fn:()=>{if(!active())return;const prev=forms.cast.form;if(form)forms.cast.form=form;try{fn();}finally{forms.cast.form=prev;}}});}};
  const handlers=createBaseSoulEffects({player:fighter,visible,nearest,addFx,missile:missiles.launch,aim:(vx,vy)=>aimSoulMissile(vx,vy,aimUp),burst:noop,zap,knock:(e,d,k)=>{if(current(e))knock(e,d,k);},updateHP:noop,addPart:noop,flash:noop,floatTxt:noop,drawBat:noop,worldToScreen:x=>x,jagged:()=>[],strokePts:noop,glow:noop,ctx:null,game:g,GROUND:terrain.ground,WORLD_W:terrain.width,random,bloodMult,isCurrent:current,setPoison:(e,s)=>{if(current(e))setStatus(e,'poison',s);}});
- function cast(id,power,k,up=false){if(!active()||!BASE_ACTIVE_IDS.includes(id)||!Number.isFinite(power)||power<0||!Number.isFinite(k)||k<=0)return false;spellPow=power;aimUp=up===true;return handlers[id](g,k)!==false;}
- function cancel(){effects.length=0;timers.length=0;missiles.cancel();}
+ const creature=createCreatureSoulRules({player:fighter,game:g,ground:()=>terrain.ground,ctx:null,shake:{t:0},addFx,burst:noop,drawBat:noop,missile:missiles.launch,nearest,zap,addPart:noop,floatTxt:noop,worldToScreen:x=>x,glow:noop,updateHP:noop,now,random,isCurrent:current,setPoison:(e,s)=>{if(current(e))setStatus(e,'poison',s);},ghost:noop});
+ const supported=id=>BASE_ACTIVE_IDS.includes(id)||STORY_CREATURE_READY.includes(id);
+ function cast(id,power,k,up=false){if(!active()||!supported(id)||!Number.isFinite(power)||power<0||!Number.isFinite(k)||k<=0)return false;spellPow=power;aimUp=up===true;return (handlers[id]||creature.handlers[id])(g,k)!==false;}
+ function cancel(){effects.length=0;timers.length=0;missiles.cancel();creature.cancel();}
  function tick(dt){if(!Number.isFinite(dt)||Math.abs(dt-1000/60)>1e-7)throw Error('invalid base soul step');if(!active()){cancel();return;}
   for(let i=timers.length-1;i>=0;i--)if((timers[i].t-=dt)<=0)timers.splice(i,1)[0].fn();
-  missiles.tick(dt);
+  creature.updateCreatureGuard(dt);missiles.tick(dt);
   for(let i=effects.length-1;i>=0;i--)if(!effects[i].update(dt))effects.splice(i,1);
  }
- return {cast,tick,cancel,pending:()=>({effects:effects.length,timers:timers.length,...missiles.pending()})};
+ return {cast,supported,tick,cancel,creatureGuard:x=>active()&&creature.creatureGuard(x),guard:()=>({...creature.guard}),pending:()=>({effects:effects.length,timers:timers.length,...missiles.pending()})};
 }
