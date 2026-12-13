@@ -1367,18 +1367,24 @@ export function travelInfo() {
 // Everything the world map shows: which maps you've seen (and the ones next to them), links, waystones, bosses, chests.
 export function mapInfo() {
   const p = world.prog, seen = id => p.visited.has(id) || world.mapId === id;
-  const near = new Set(); for (const [id, m] of Object.entries(MAPS)) if (seen(id)) for (const q of m.portals || []) near.add(q.to);
-  const maps = Object.entries(MAPS).map(([id, m]) => ({
-    id, name: m.name, region: (REGIONS[m.region] || {}).name, visited: seen(id), here: world.mapId === id, near: !seen(id) && near.has(id),
-    waystone: m.waystone ? (p.waystones.has(m.waystone.id) ? 'on' : 'off') : null,
-    boss: m.boss ? { name: m.boss.name, done: !!p.flags[m.boss.flag], mini: !!m.boss.mini } : null,
-    chests: (m.chests || []).length, opened: (m.chests || []).filter(c => p.chests.has(c.id)).length,
-    links: (m.portals || []).map(q => ({ to: q.to, sealed: !!(q.need && !p.flags[q.need]) })),
+  const state = campaignState(CHAPTERS,p.flags);
+  const objective = mainObjective(world.mapId,p.flags,r=>TRIALS[r]?trialProgress(r):null);
+  const bossMap = state.next ? Object.keys(MAPS).find(id=>MAPS[id].boss?.flag===state.next.flag) : null;
+  const targetMap = state.done ? 'ascension_tower' : objective?.toMap || bossMap;
+  const chapterByFlag = Object.fromEntries(CHAPTERS.map(c=>[c.flag,c.n]));
+  const today = dailyLairBoss().id;
+  const near = new Set(); for (const [id,m] of Object.entries(MAPS)) if(seen(id)) for(const q of m.portals||[])near.add(q.to);
+  const maps = Object.entries(MAPS).map(([id,m])=>({
+    id,name:m.name,region:(REGIONS[m.region]||{}).name,visited:seen(id),here:world.mapId===id,near:!seen(id)&&near.has(id),
+    chapter:chapterByFlag[m.boss?.flag]||null,
+    waystone:m.waystone?(p.waystones.has(m.waystone.id)?'on':'off'):null,
+    boss:m.boss?{name:m.boss.name,done:!!p.flags[m.boss.flag],mini:!!m.boss.mini}:null,
+    chests:(m.chests||[]).length,opened:(m.chests||[]).filter(c=>p.chests.has(c.id)).length,
+    links:(m.portals||[]).map(q=>({to:q.to,label:q.label,reason:q.sealMsg,sealed:!!((q.need&&!p.flags[q.need])||(q.dailyBoss&&q.dailyBoss!==today))})),
   }));
-  const bosses = maps.filter(m => m.boss), chests = maps.reduce((s, m) => s + m.chests, 0);
-  return { maps, abilities: [...p.abilities].map(a => ABILITIES[a] ? ABILITIES[a].name : a),
-    stats: { visited: maps.filter(m => m.visited).length, total: maps.length, bosses: bosses.filter(m => m.boss.done).length, bossTotal: bosses.length,
-      chests: maps.reduce((s, m) => s + m.opened, 0), chestTotal: chests } };
+  const bosses=maps.filter(m=>m.boss),chests=maps.reduce((s,m)=>s+m.chests,0);
+  return {maps,story:{...state,targetMap,bossMap,goal:objective?.goal,where:objective?.where,step:objective?.step,todo:objective?.todo},abilities:[...p.abilities].map(a=>ABILITIES[a]?ABILITIES[a].name:a),
+    stats:{visited:maps.filter(m=>m.visited).length,total:maps.length,bosses:bosses.filter(m=>m.boss.done).length,bossTotal:bosses.length,chests:maps.reduce((s,m)=>s+m.opened,0),chestTotal:chests}};
 }
 export function ownedGear() { return world.prog ? [...world.prog.owned] : []; }
 export function gearSource(id) {
