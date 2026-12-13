@@ -20,6 +20,7 @@ import { dashCDMult, gearAttackSpeed, guardHit, onDodge, soulPhase } from '../lo
 import { onFinisher } from '../loot/soulweapon.js';
 import { levelUpBanner, showMsg, updateHP, updateMP, updatePotions, updateSkillCD, updateXP } from '../ui/hud.js';
 import { platforms, pushOutSolids, resolveGroundCollision, solidUnder } from '../world/level.js';
+import {stepRun,stepJump,stepGravity,integrateMovement,finishLanding} from '../combat/movementRules.js';
 
 // ── PLAYER ────────────────────────────────────────
 export const PLAYER_BASE_HP = 120;
@@ -231,41 +232,9 @@ export const player = {
       const rooted = atk && this.onGround;
       if (!atk && !(this.stepT > 0)) { if (left && !right) this.dir = -1; else if (right && !left) this.dir = 1; }   // a sidestep keeps you facing your foe
 
-      // acceleration-based run with air control
-      const maxSpd = 3.7 * (1 + S.kit.stats.speed + formHaste()) * (this.chillT > 0 ? .6 : 1) * (this.atk && S.ATK.trait.castSlow && this.atk.t < this.atk.def.a1 ? S.ATK.trait.castSlow : 1) * (this.mire > 0 && S.kit.ids.feet !== 'mire_treads' ? .55 : 1) * (this.gliding ? 1.25 : 1);   // bog water drags at you
-      const target = this.crouching || this.guarding ? 0 : (right ? maxSpd : 0) - (left ? maxSpd : 0);
-      if (this.cling) { this.vx = this.cling * .6; this.dir = -this.cling; }   // sliding down a wall, facing out (Mega Man X style)
-      else if (rooted) this.vx *= .8;
-      else if (this.wallKick > 0) this.wallKick -= dt;          // just kicked off a wall: keep the push for a moment
-      else {
-        const slick = this.ice > 0 && S.kit.ids.feet !== 'rime_boots';   // ice: slow to start, slow to stop
-        const acc = this.onGround ? (slick ? .09 : target === 0 ? .6 : .75) : this.gliding ? .3 : .42;
-        this.vx += Math.max(-acc, Math.min(acc, target - this.vx));
-      }
+      stepRun(this,dt,left,right,S.kit,S.ATK,formHaste());
 
-      // jump: buffered, coyote time, double jump with a flip
-      if (this.jumpBuf > 0 && !locked) {
-        if (this.onGround || this.coyote > 0) {
-          this.atk = null; this.atkBox = null;
-          this.vy = -10.5; this.onGround = false; this.coyote = 0; this.jumpBuf = 0; this.squash = -.7;
-          addPart(this.x, this.y + 18, '#9966aa', 6, 3);
-        } else if ((this.cling || this.wallT > 0) && S.abilities.has('walljump')) {
-          // wall kick (Mega Man X style). Still holding toward the wall: a short kick up and out, and you swing
-          // straight back onto it higher up — chain kicks to climb. Not holding toward it: a long kick across, to
-          // reach the other wall of a shaft and bounce wall to wall.
-          const wd = this.cling || this.wallDir, toward = wd > 0 ? right && !left : left && !right;
-          this.atk = null; this.atkBox = null; this.cling = 0; this.wallT = 0; this.jumpBuf = 0; this.clingCD = toward ? 50 : 120;
-          if (toward) { this.vy = -9.4; this.vx = -wd * 1.8; this.wallKick = 50; this.kickRise = 260; }
-          else { this.vy = -9.6; this.vx = -wd * 5.4; this.wallKick = 130; this.kickRise = 180; }
-          this.dir = -wd;
-          this.airJumps = 1; this.airDash = true; this.squash = -.5;
-          addPart(this.x + this.wallDir * 10, this.y + 4, '#c8b8a8', 8, 3);
-        } else if (this.airJumps > 0) {
-          this.atk = null; this.atkBox = null;
-          this.airJumps--; this.vy = -9.5; this.jumpBuf = 0; this.flip = 1; this.squash = -.5;
-          addPart(this.x, this.y + 16, '#bb88ff', 10, 4);
-        }
-      }
+      stepJump(this,locked,left,right,S.abilities,addPart);
 
       // attack timeline: wind-up → active → recovery (chainable)
       if (this.atk) {
@@ -304,35 +273,8 @@ export const player = {
       continueAttack(this,ok,held.attack,autoFire,()=>this.startAttack(down));
     }
 
-    // gravity: snappy fall, short hop when jump is released, brief hang while slashing in the air
-    if (!this.dashing && !this.plunging) {
-      let g = this.vy > 0 ? .6 : .5;
-      if (this.kickRise > 0) this.kickRise -= dt;
-      if (this.vy < 0 && !jumpHeld && !(this.kickRise > 0)) g = 1.15;   // short hop, except a wall kick always gets its full height
-      if (this.atk && !this.onGround && this.atk.t < this.atk.def.a1) { g = .22; this.vy = Math.min(this.vy, 3); }
-      this.vy = Math.min(this.vy + g, 12);
-      // Soul Glide (ability): hold Jump while falling to float down slowly
-      this.gliding = S.abilities.has('glide') && jumpHeld && this.vy > 1 && !this.onGround && !this.atk && !this.hang && !this.cling && !(this.wallT > 0);
-      if (this.cling && this.vy > 0) {                           // slow slide down the wall; Down to slide faster
-        this.vy = down ? Math.min(this.vy, 6) : Math.min(this.vy, 1.6);
-        if (this.animT % 6 === 0) addPart(this.x + this.cling * 10, this.y + 12, '#8a7a6a', 1, 1);
-      }
-      if (this.gliding) { this.vy = 1; if (this.animT % 3 === 0) addPart(this.x - this.dir * 8, this.y + 6, Math.random() < .5 ? '#bfe8ff' : '#ffffff', 1, 1); }
-    }
-    const wasGround = this.onGround, fallV = this.vy;
-    this.x += this.vx; this.y += this.vy;
-    this.x = Math.max(this.w / 2, Math.min(WORLD_W - this.w / 2, this.x));
-    if (!down) this.dropHold = false;
-    if (this.dropPlat && this.y - this.h / 2 > this.dropPlat.y + this.dropPlat.h) this.dropPlat = null;   // fully below it
-    const res = resolveGroundCollision(this.x, this.y, this.w, this.h, this.vy,
-      (this.dropPlat || this.dropHold) ? pl => pl === this.dropPlat || this.dropHold : null);
-    if (res.onGround) { this.dropPlat = null; this.dropHold = false; }
-    this.y = res.y; this.vy = res.vy; this.onGround = res.onGround;
-    const hit = pushOutSolids(this, 'x');
-    if (hit.wall && this.dashing) { this.dashing = false; this.vx = 0; this.bonk = 4; }   // bonk: a Breaker Dash still shatters what it hit
-    if (this.bonk > 0) this.bonk--;
-    if (this.mire > 0) this.mire--;
-    if (this.ice > 0) this.ice--;
+    stepGravity(this,dt,jumpHeld,down,S.abilities,addPart,Math.random);
+    const {wasGround,fallV}=integrateMovement(this,platforms,WORLD_W,down);
     // wall slide (needs Wall Jump): pressing into a wall in mid-air slows the fall; jumping kicks off it
     // wall slide (needs Wall Jump): in mid-air, hold toward a wall you're touching to grab it and slide down slowly;
     // let go of the direction to drop off. Jump kicks off it (see the jump above).
@@ -355,20 +297,7 @@ export const player = {
         addPart(ex, p.y, '#a89880', 3, 1.5); break;
       }
     }
-    if (this.onGround && solidUnder(this.x, this.y + this.h / 2)) this.safe = { x: this.x, y: this.y };   // last firm footing
-    if (this.y > MAP_H + 60) {                                    // fell into a pit: hurt, back to the last firm ground
-      const s = this.safe || { x: 200, y: GROUND - 40 };
-      this.x = s.x; this.y = s.y - 4; this.vx = 0; this.vy = 0; this.takeDmg(15); updateCam(true);
-    }
-    if (this.onGround) {
-      this.coyote = 100; this.airJumps = 1; this.airDash = true; this.flip = 0; this.riseUsed = false;
-      if (!wasGround) {
-        this.squash = Math.min(1, fallV / 11);
-        if (fallV > 6) addPart(this.x, this.y + 18, '#5a4a5a', 5, 3);
-        if (this.plunging) this.plungeLand();
-        if (this.atk && this.atk.def.id === 'air') { this.atk = null; this.atkBox = null; }
-      }
-    }
+    finishLanding(this,platforms,WORLD_W,MAP_H,GROUND,wasGround,fallV,d=>{this.takeDmg(d);updateCam(true);},()=>this.plungeLand(),addPart);
 
     // body language
     const targetLean = this.onGround && !this.atk ? Math.abs(this.vx) * .045 : (this.dashing ? .25 : 0);
