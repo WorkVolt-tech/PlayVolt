@@ -1,3 +1,4 @@
+import {createChallengeAttacks,challengeAI} from '../combat/eliteEnemyRules.js';
 import {BOSS_STATS} from '../combat/enemyCatalogue.js';
 import {createHazard,advanceHazard} from '../combat/hazardRules.js';
 import {emitSharedAttack} from '../sharedCombat.js';
@@ -896,28 +897,9 @@ for (const b of Object.values(BOSSES)) for (const [k, a] of Object.entries(b.att
 
 // Additional telegraphed patterns. Existing signature moves stay in the rotation.
 // Different regional hazards demand different spacing; each has a punish window.
-export function challengeType(type, pattern, elite=false) {
-  const original=type.ai;
-  const style=pattern||({skeleton:'bones',blood_knight:'fire',necromancer:'pillar',bat:'roots',ghost:'nova',gargoyle:'steam'}[type.base||type.hurtId]||'bones');
-  const sequence=[
-    {name:'delayed pursuit',heavy:true,windup:780,active:180,recover:elite?650:850,dmg:0,track:true,
-      onStart:e=>{const x=player.x;for(const [i,dx] of [0,-85,85].entries())groundHazard(x+dx,style,style==='fire'||style==='poison'?20:65,{warn:500+i*200,active:270,dmg:elite?9:15,w:38});}},
-    {name:'rolling barrage',windup:560,active:240,recover:elite?700:900,dmg:0,
-      onStart:e=>{const x=player.x,dir=Math.sign(x-e.wx)||1;for(let i=0;i<(elite?3:5);i++)groundHazard(x+dir*(i-1)*65,style,style==='fire'||style==='poison'?20:80,{warn:550+i*150,active:260,dmg:elite?8:14,w:34});}},
-    {name:'crossfire',heavy:true,windup:850,active:160,recover:1050,dmg:0,
-      onStart:e=>{const a=Math.atan2(player.y-e.y,player.x-e.wx);for(let i=-1;i<=1;i++)shoot(e,a+i*.32,4.2,{dmg:elite?8:13,r:5,col:'#ffb36a',life:150});}}
-  ];
-  return {...type,ai(e,dt){
-    const {dist,dy}=e.toPlayer();
-    if(e.cool<=0&&dist<360&&Math.abs(dy)<150&&!e.hidden){
-      e.challengeTurn=(e.challengeTurn||0)+1;
-      if(e.challengeTurn%(elite?4:3)===0){
-        const i=(Math.floor(e.challengeTurn/(elite?4:3))-1+(e.phase2?1:0))%sequence.length;
-        e.begin(sequence[i]);return;
-      }
-    }
-    original(e,dt);
-  }};
+export function challengeType(type,pattern,elite=false){
+ const original=type.ai,sequence=createChallengeAttacks(type,pattern,elite,{target:()=>player,shoot,groundHazard:(e,...args)=>groundHazard(...args)});
+ return {...type,ai(e,dt){challengeAI(e,dt,sequence,elite,original);}};
 }
 
 // Cosmetic armour, masks and magical apparatus keep the original body and weapon motion.

@@ -1,3 +1,4 @@
+import {eliteMutationAt,elementalEnemyType,vampiricRecovery,createAdaptiveAttacks} from '../combat/eliteEnemyRules.js';
 import {reactEnemy,stepEnemyState,enemyWaveContact} from '../combat/enemyStateRules.js';
 import {walkEnemy,patrolEnemy,driftEnemy,climbEnemy,moveEnemy} from '../combat/enemyMovementRules.js';
 import {createEnemyShot} from '../combat/enemyProjectileRules.js';
@@ -44,16 +45,16 @@ export function playerBox() {
 }
 export function boxHitsPlayer(b) { const p = playerBox(); return rectsOverlap(b.x, b.y, b.w, b.h, p.x, p.y, p.w, p.h); }
 
-export const ELITE_MUTATIONS=[
- {id:'berserker',label:'Berserker',color:'#ff6542'},
- {id:'vampiric',label:'Vampiric',color:'#e74383'},
- {id:'elemental',label:'Elemental',color:'#69bfff'},
- {id:'armored',label:'Armored',color:'#e4c77a'},
- {id:'summoner',label:'Summoner',color:'#8ee482'},
- {id:'phantom',label:'Phantom',color:'#b69cff'}
-];
-export function eliteMutationAt(x,y,lv){return ELITE_MUTATIONS[Math.abs(Math.floor(x*13+y*7+lv*17))%ELITE_MUTATIONS.length];}
+export {ELITE_MUTATIONS,eliteMutationAt} from '../combat/eliteEnemyRules.js';
 export {comboLimit} from '../combat/enemyAttackRules.js';
+const adaptiveRules=createAdaptiveAttacks({
+ target:()=>player,width:()=>WORLD_W,shoot,
+ reinforcementCount:e=>game.enemies.filter(m=>m.mutationOwner===e&&!m.dead).length,
+ spawnReinforcement:(e,x,y,hp)=>{
+  const m=new Enemy({...e.type,hp},x,y,{minion:true,lvl:S.regionLevel});
+  m.mutationOwner=e;m.rise=0;m.alertT=30;game.enemies.push(m);
+ }
+});
 export class Enemy {
   constructor(type, wx, y, opts = {}) {
     this.type = type; this.wx = wx; this.y = y;
@@ -63,7 +64,7 @@ export class Enemy {
     const lv=opts.lvl||(opts.minion&&S.mode!=='survival'?S.regionLevel:5)||5;
     this.elite=!!opts.elite;
     this.mutation=this.elite?eliteMutationAt(wx,y,lv):null;
-    if(this.mutation?.id==='elemental')this.type={...type,elem:type.elem||['fire','frost','lightning'][Math.abs(Math.floor(wx/37))%3]};
+    this.type=elementalEnemyType(type,this.mutation,wx);
     this.comboCount=0;this.comboGoal=1;this.comboRest=0;this.adaptCD=0;this.breakCount=0;
     this.name=opts.name||null;
     const stats=enemyStats(type,{level:lv,playerLevel:player.level,journey:S.mode==='world'?S.journey:0,survival:S.mode==='survival',elite:this.elite,boss:!!opts.boss,hp:opts.hp,size:opts.size});
@@ -80,31 +81,7 @@ export class Enemy {
   get combatPhase(){return this.phase3?3:this.phase2?2:1;}
   get mutationId(){return this.mutation?.id;}
   react(dt){reactEnemy(this,dt,e=>notif('☩ Desperation phase — '+(e.name||e.type.label||'Boss')));}
-  adaptiveAttack(){
-    if(!(this.isBoss||this.elite)||this.hidden||this.cool>0||this.adaptCD>0||this.comboRest>0)return false;
-    const {dist,dy}=this.toPlayer();if(dist>410||Math.abs(dy)>130)return false;
-    const healed=(player.potionSerial||0)!==(this.seenPotion||0);
-    this.seenPotion=player.potionSerial||0;
-    // Only react to a recent, actual potion use. No input-reading or instantaneous damage.
-    const punish=healed&&player.clock-(player.lastHealthPotion??-1e9)<900&&dist<330;
-    const ranged=dist>185&&(player.atk||this.rangePressure>1300);
-    const guard=player.guarding&&dist<105&&this.guardPressure>850;
-    const summoner=this.mutationId==='summoner'&&!(this.summonCD>0)&&game.enemies.filter(m=>m.mutationOwner===this&&!m.dead).length<2;
-    if(!punish&&!ranged&&!guard&&!summoner)return false;
-    this.adaptCD=this.isBoss?5200:7000;
-    if(summoner){
-      this.summonCD=12000;
-      this.begin({name:'Call reinforcements',windup:900,active:120,recover:1100,dmg:0,noCombo:true,onStart:e=>{
-        const x=Math.max(40,Math.min(WORLD_W-40,e.wx-e.dir*65));
-        const m=new Enemy({...e.type,hp:Math.max(20,e.type.hp*.45)},x,e.y+e.h/2-(e.type.h||36)/2-2,{minion:true,lvl:S.regionLevel});
-        m.mutationOwner=e;m.rise=0;m.alertT=30;game.enemies.push(m);
-      }});return true;
-    }
-    this.begin({name:punish?'Healing pursuit':guard?'Guard pressure':'Range pressure',heavy:true,windup:guard?900:650,active:120,recover:950,dmg:0,noCombo:true,track:true,onStart:e=>{
-      const a=Math.atan2(player.y-e.y,player.x-e.wx);
-      for(let i=-1;i<=1;i++)shoot(e,a+i*.22,guard?4:5.5,{dmg:guard?14:12,r:5,col:'#ffb36a',life:120});
-    }});return true;
-  }
+  adaptiveAttack(){return adaptiveRules.choose(this,player);}
   hit(d) {
     if(this.dead||this.hidden)return;
     d=enemyIncomingDamage(this,d,player.x,Date.now());
@@ -153,7 +130,7 @@ export class Enemy {
         e.hitDone=true;const h0=player.hp;
         player.takeDmg(Math.round(a.dmg*e.dmgMul),e.wx);
         if(player.hp<h0&&e.type.elem)player.afflict(e.type.elem);
-        if(player.hp<h0&&e.mutationId==='vampiric')e.hp=Math.min(e.maxHp,e.hp+Math.max(1,Math.round((h0-player.hp)*.6)));
+        vampiricRecovery(e,h0,player.hp);
       }
       return false;
     }});
