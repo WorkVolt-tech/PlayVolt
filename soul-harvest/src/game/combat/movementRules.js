@@ -92,3 +92,22 @@ export function finishLanding(f,platforms,width,height,ground,wasGround,fallV,on
     }
 
 }
+
+export function preparePlatformDrop(f,platforms,downTap,particle=noop){
+    // double-tap down (or down + jump) on a floating platform drops through it
+    // Drops through only the one-way ledge underfoot; keep holding down after the drop to also pass the ones below.
+    const standingOn = () => platforms.find(pl => pl.kind === 'plat' && Math.abs(f.y + f.h / 2 - pl.y) < 1.5 && f.x + f.w / 2 > pl.wx && f.x - f.w / 2 < pl.wx + pl.w);
+    const feet = f.y + f.h / 2, solidFloor = platforms.some(q => q.kind === 'solid' && !q.off && f.x > q.wx + 4 && f.x < q.wx + q.w - 4 && Math.abs(feet - q.y) < 2);
+    const onPlatform = f.onGround && !!standingOn() && !solidFloor;   // only real solid ground blocks the drop (solidUnder also counts the ledge itself)
+    const dropThrough = () => {
+      f.dropPlat = standingOn() || null; f.dropHold = true; f.onGround = false; f.coyote = 0; f.y += 3; f.vy = 2; f.crouching = false;
+      f.atk = null; f.atkBox = null; particle(f.x, f.y + 18, '#5a4a6a', 5, 2);
+    };
+    if (downTap) {
+      if (onPlatform && f.clock - f.lastDownTap < 320 && !f.dashing) { dropThrough(); f.lastDownTap = -1e9; }
+      else f.lastDownTap = f.clock;
+    }
+
+
+    return {onPlatform,dropThrough};
+}
