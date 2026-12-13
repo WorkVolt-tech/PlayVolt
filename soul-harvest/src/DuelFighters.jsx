@@ -25,9 +25,9 @@ function attackPose(type,t,duration,step=1,max=1){
  const k=Math.max(0,Math.min(1,(t-a0)/(a1-a0))),angle=ranged?def.aim:thrust?-.2:def.from+(def.to-def.from)*(1-Math.pow(1-k,3));
  return {atk:{def,t},angle,ext:thrust?Math.sin(k*Math.PI)*def.thrust:0};
 }
-export default function DuelFighters({match}){
+export default function DuelFighters({match,authoritativePreview=false}){
  const canvas=useRef(null),latest=useRef(match),kits=useRef(null);latest.current={...match,receivedAt:performance.now()};
- useEffect(()=>{let live=true;const own=appearance();kits.current=[kitFor(own),kitFor(null)];async function sync(send){try{const {data,error}=await db.rpc('soul_harvest_duel_appearance',{appearance:send?own:null});if(live&&!error&&data)kits.current=[kitFor(data.you||own),kitFor(data.other)];}catch{}}sync(true);const t=setInterval(()=>sync(false),1500);return()=>{live=false;clearInterval(t);};},[]);
+ useEffect(()=>{if(authoritativePreview){kits.current=[kitFor(null),kitFor(null)];return;}let live=true;const own=appearance();kits.current=[kitFor(own),kitFor(null)];async function sync(send){try{const {data,error}=await db.rpc('soul_harvest_duel_appearance',{appearance:send?own:null});if(live&&!error&&data)kits.current=[kitFor(data.you||own),kitFor(data.other)];}catch{}}sync(true);const t=setInterval(()=>sync(false),1500);return()=>{live=false;clearInterval(t);};},[]);
  useEffect(()=>{let frame,last=performance.now(),id=null;const actors=[{x:null,phase:0,attackAt:null,wasAttack:false},{x:null,phase:0,attackAt:null,wasAttack:false}];function draw(now){
  const c=canvas.current,m=latest.current;if(!c||!m){frame=requestAnimationFrame(draw);return;}const ctx=c.getContext('2d'),dt=Math.min(50,now-last);last=now;
  if(id!==m.id){id=m.id;for(const a of actors)Object.assign(a,{x:null,y:null,phase:0,attackAt:null,wasAttack:false});}
@@ -70,7 +70,7 @@ export default function DuelFighters({match}){
  const dashing=!!(other?m.otherDash:m.dash),dashDir=other?m.otherDashDir:m.dashDir;
  const ward=!!(other?m.otherWard:m.ward),cast=m.cast&&m.cast.host===(other?!m.host:m.host)?m.cast:null,castAge=cast?Math.max(0,Date.now()-Date.parse(cast.at)):999;
  const knock=Number(other?m.otherKnockV:m.knockV)||0,stagger=Date.parse((other?m.otherStatus:m.status)?.stagger||'')>Date.parse(m.serverNow||'');
- const p={wraith:ward,castT:castAge<420?420-castAge:0,castId:cast?.skill,castCol:SOUL[cast?.skill]?.col,dashing,dir:dashing?dashDir:opp>=target?1:-1,onGround:height<1&&vy===0,vx:moving?2:0,vy:-vy/60,runPhase:a.phase,animT:now/16,squash:stagger?.16:0,lean:Math.max(-.3,Math.min(.3,knock/1100)),flip:0,crouchAmt:0,guarding:guard,atk:dashing||stagger?null:ap?.atk||null,swordAngle:()=>dashing?2.75:ap?.angle??(guard?-.25:restAngle(type,moving,a.phase)),mainExt:()=>ap&&!ap.atk.def.off?ap.ext:0,offAngle:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.angle+(ap.atk.def.both?.35:0):null,offExt:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.ext:0};
+ const p={wraith:ward,castT:castAge<420?420-castAge:0,castId:cast?.skill,castCol:SOUL[cast?.skill]?.col,dashing,dir:authoritativePreview?(other?m.otherFacing:m.facing):dashing?dashDir:opp>=target?1:-1,onGround:height<1&&vy===0,vx:moving?2:0,vy:-vy/60,runPhase:a.phase,animT:now/16,squash:stagger?.16:0,lean:Math.max(-.3,Math.min(.3,knock/1100)),flip:0,crouchAmt:0,guarding:guard,atk:dashing||stagger?null:ap?.atk||null,swordAngle:()=>dashing?2.75:ap?.angle??(guard?-.25:restAngle(type,moving,a.phase)),mainExt:()=>ap&&!ap.atk.def.off?ap.ext:0,offAngle:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.angle+(ap.atk.def.both?.35:0):null,offExt:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.ext:0};
  if(dashing){for(let n=3;n>=1;n--){ctx.save();try{ctx.globalAlpha=.12*(4-n);ctx.translate(a.x-p.dir*n*13,floor);ctx.scale(1.7,1.7);drawHero(ctx,0,-19,p,kit,{shadow:false});}finally{ctx.restore();}}}
  ctx.save();try{ctx.translate(a.x,floor);ctx.scale(1.7,1.7);drawHero(ctx,0,-19,p,kit);if(guard){ctx.strokeStyle='#ffe49f';ctx.beginPath();ctx.ellipse(p.dir*13,-25,17,25,0,0,Math.PI*2);ctx.stroke();}}finally{ctx.restore();}
 
