@@ -1,3 +1,5 @@
+import {ROT_TIMING,createRotCast,stepRotCast} from './rotRules.js';
+import {surfaceAt} from '../world/level.js';
 import {GRAVE_TIMING,graveTargets,createGraveCast,stepGraveCast} from './graveRules.js';
 // Skill effects: what each skill does when cast, how its visuals move, and when its damage lands.
 import { bloodMult } from './attrs.js';
@@ -345,6 +347,48 @@ SKILL_FX.legendary_soul_grave=(g,k)=>{
   }
  });
 };
+// Reconciled legendary Rot: existing story venom scaling, one refined stationary cloud.
+SKILL_FX.legendary_soul_rot=(g,k)=>{
+ const target=g.enemies.filter(e=>!e.dead&&!e.hidden).sort((a,b)=>Math.abs(a.wx-player.x)-Math.abs(b.wx-player.x))[0];
+ if(!target)return false;
+ const d=Math.round((12+g.spellPow*.7)*k*1.45);
+ const state=createRotCast({
+  casterX:player.x,targetX:target.wx,minX:0,maxX:WORLD_W,total:3*d,
+  groundY:x=>surfaceAt(x,target.y)
+ });
+ addFx({
+  finished:null,
+  update(dt){
+   if(this.finished!==null){state.elapsed+=dt;return state.elapsed-this.finished<300;}
+   const live=stepRotCast(state,dt,g.enemies,{
+    active:()=>!player.dead&&player.hp>0,
+    heightAboveGround:e=>state.y-(e.y+e.h/2),
+    hit:(e,damage)=>{const before=e.hp;zap(e,damage,'#b4db56');return {damage:Math.max(0,before-e.hp),guarded:false};},
+    // Preserve the prior venom pool's three-stack damage rate as a single dose; refreshing never stacks.
+    poison:(e,duration)=>{e.poison={t:duration,n:1,d:3*Math.max(2,Math.round(d*.15)),k:e.poison?.k||0};},
+    onPulse:st=>burst(st.x,st.y-8,['#7acc2a','#b4db56','#3a6a14'],12,3),
+    onContact:e=>addPart(e.wx,e.y,'#b4db56',5,2)
+   });
+   if(!live)this.finished=state.elapsed;
+   return true;
+  },
+  draw(){
+   const x=worldToScreen(state.x),y=state.y,r=state.radius;
+   const warning=state.elapsed<ROT_TIMING.windup;
+   const fade=this.finished===null?1:Math.max(0,1-(state.elapsed-this.finished)/300);
+   ctx.save();ctx.globalAlpha=fade*(warning?.35:.25);ctx.fillStyle='#5aaa1a';ctx.strokeStyle='#b4db56';ctx.lineWidth=2;
+   ctx.beginPath();ctx.ellipse(x,y-4,r,Math.max(7,r*.13),0,0,Math.PI*2);ctx.fill();ctx.stroke();
+   if(!warning){
+    for(let i=0;i<7;i++){const a=i*Math.PI*2/7+state.elapsed*.001,px=x+Math.cos(a)*r*.72,py=y-12-Math.abs(Math.sin(a))*28;
+     glow(px,py,'#7acc2a',12+r*.14,.35*fade);}
+    const age=state.pulseAt===null?Infinity:state.elapsed-state.pulseAt;
+    if(age<300){ctx.globalAlpha=fade*(1-age/300)*.7;ctx.strokeStyle='#d8ff88';ctx.beginPath();ctx.ellipse(x,y-5,r*(.6+.4*age/300),10+age/25,0,0,Math.PI*2);ctx.stroke();}
+   }
+   ctx.restore();
+  }
+ });
+};
+
 for (const s of SOULS) s.use = (g, px, py, dir, k) => s.recipe ? castFusion(s,g,k) : s.legendary ? (SKILL_FX[s.id] ? SKILL_FX[s.id](g,k) : SKILL_FX[s.baseSkill](g,k*1.45)) : SKILL_FX[s.id](g, k);
 
 function castFusion(s,g,k){const a=SKILL_FX[s.recipe[0]](g,k*.8);const b=SKILL_FX[s.recipe[1]](g,k*.8);return a!==false||b!==false;}
