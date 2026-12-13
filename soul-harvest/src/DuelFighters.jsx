@@ -30,20 +30,22 @@ export default function DuelFighters({match}){
  useEffect(()=>{let frame,last=performance.now(),id=null;const actors=[{x:null,phase:0,attackAt:null,wasAttack:false},{x:null,phase:0,attackAt:null,wasAttack:false}];function draw(now){
  const c=canvas.current,m=latest.current;if(!c||!m){frame=requestAnimationFrame(draw);return;}const ctx=c.getContext('2d'),dt=Math.min(50,now-last);last=now;
  if(id!==m.id){id=m.id;for(const a of actors)Object.assign(a,{x:null,phase:0,attackAt:null,wasAttack:false});}
- const bg=ctx.createLinearGradient(0,0,0,220);bg.addColorStop(0,'#17101e');bg.addColorStop(1,'#372436');ctx.fillStyle=bg;ctx.fillRect(0,0,600,220);
- ctx.fillStyle='#261e2c';ctx.fillRect(0,177,600,43);ctx.strokeStyle='#9b8055';ctx.beginPath();ctx.moveTo(0,177);ctx.lineTo(600,177);ctx.stroke();
+ const bg=ctx.createLinearGradient(0,0,0,220);bg.addColorStop(0,'#17101e');bg.addColorStop(1,'#372436');ctx.fillStyle=bg;ctx.fillRect(0,0,600,270);
+ ctx.fillStyle='#261e2c';ctx.fillRect(0,227,600,43);ctx.strokeStyle='#9b8055';ctx.beginPath();ctx.moveTo(0,227);ctx.lineTo(600,227);ctx.stroke();
  if(kits.current)actors.forEach((a,i)=>{
  const other=!!i,target=other?m.otherX:m.x,opp=other?m.x:m.otherX,hit=!!(other?m.otherAttack:m.attack),guard=!!(other?m.otherGuard:m.guard);
  if(a.x===null)a.x=target;const delta=target-a.x;a.x+=delta*Math.min(1,dt/65);const moving=Math.abs(delta)>1.5;a.phase+=moving?dt*.017:0;
  const profile=other?m.otherWeapon:m.weapon,age=other?m.otherAttackAge:m.attackAge;
  const kit=kits.current[i],type=kit.gear.weapon.type,duration=profile?.duration||250,t=age==null?Infinity:Math.max(0,age+now-m.receivedAt),step=other?m.otherCombo:m.combo,max=other?m.otherComboMax:m.comboMax,ap=t<duration?attackPose(type,t,duration,step,max):null;
- const p={dir:opp>=target?1:-1,onGround:true,vx:moving?2:0,vy:0,runPhase:a.phase,animT:now/16,squash:0,lean:0,flip:0,crouchAmt:0,guarding:guard,atk:ap?.atk||null,swordAngle:()=>ap?.angle??(guard?-.25:restAngle(type,moving,a.phase)),mainExt:()=>ap&&!ap.atk.def.off?ap.ext:0,offAngle:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.angle+(ap.atk.def.both?.35:0):null,offExt:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.ext:0};
- ctx.save();try{ctx.translate(a.x,177);ctx.scale(1.7,1.7);drawHero(ctx,0,-19,p,kit);if(guard){ctx.strokeStyle='#ffe49f';ctx.beginPath();ctx.ellipse(p.dir*13,-25,17,25,0,0,Math.PI*2);ctx.stroke();}}finally{ctx.restore();}
- if(ap&&ap.atk.def.shot&&t<duration*.35){ctx.save();ctx.strokeStyle=['staff','wand'].includes(type)?'#bc91ff':'#ffe6a0';ctx.globalAlpha=.65*(1-t/(duration*.35));ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(a.x+p.dir*28,139);ctx.lineTo(a.x+p.dir*Math.min(profile?.reach||85,Math.abs(opp-a.x)),139);ctx.stroke();ctx.restore();}
- ctx.fillStyle=other?'#ff9da8':'#a6d8ff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(other?'Opponent':'You',a.x,88);if(ap&&max>1){ctx.fillStyle=step===max?'#ffd16a':'#e4d8ff';ctx.fillText(step===max?'FINISHER':step+' / '+max,a.x,74);}
+ const height=Math.max(0,Number(other?m.otherY:m.y)||0),vy=Number(other?m.otherVy:m.vy)||0;
+ a.y=a.y==null?height:a.y+(height-a.y)*Math.min(1,dt/45);const floor=227-a.y;
+ const p={dir:opp>=target?1:-1,onGround:height<1&&vy===0,vx:moving?2:0,vy:-vy/60,runPhase:a.phase,animT:now/16,squash:0,lean:0,flip:0,crouchAmt:0,guarding:guard,atk:ap?.atk||null,swordAngle:()=>ap?.angle??(guard?-.25:restAngle(type,moving,a.phase)),mainExt:()=>ap&&!ap.atk.def.off?ap.ext:0,offAngle:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.angle+(ap.atk.def.both?.35:0):null,offExt:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.ext:0};
+ ctx.save();try{ctx.translate(a.x,floor);ctx.scale(1.7,1.7);drawHero(ctx,0,-19,p,kit);if(guard){ctx.strokeStyle='#ffe49f';ctx.beginPath();ctx.ellipse(p.dir*13,-25,17,25,0,0,Math.PI*2);ctx.stroke();}}finally{ctx.restore();}
+ if(ap&&ap.atk.def.shot&&t<duration*.35){ctx.save();ctx.strokeStyle=['staff','wand'].includes(type)?'#bc91ff':'#ffe6a0';ctx.globalAlpha=.65*(1-t/(duration*.35));ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(a.x+p.dir*28,floor-38);ctx.lineTo(a.x+p.dir*Math.min(profile?.reach||85,Math.abs(opp-a.x)),floor-38);ctx.stroke();ctx.restore();}
+ ctx.fillStyle=other?'#ff9da8':'#a6d8ff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(other?'Opponent':'You',a.x,floor-89);if(ap&&max>1){ctx.fillStyle=step===max?'#ffd16a':'#e4d8ff';ctx.fillText(step===max?'FINISHER':step+' / '+max,a.x,floor-103);}
  });
  if(m.countdown>0||m.finished){ctx.fillStyle='#ffe4a0';ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.fillText(m.finished?(m.result==='win'?'Victory':m.result==='loss'?'Defeat':'Draw'):String(m.countdown),300,45);}
  frame=requestAnimationFrame(draw);
  }frame=requestAnimationFrame(draw);return()=>cancelAnimationFrame(frame);},[]);
- return <canvas ref={canvas} width={600} height={220} style={{width:'100%',height:'auto',border:'1px solid #746080',display:'block'}} aria-label="Soul Harvest duel arena"/>;
+ return <canvas ref={canvas} width={600} height={270} style={{width:'100%',height:'auto',border:'1px solid #746080',display:'block'}} aria-label="Soul Harvest duel arena"/>;
 }
