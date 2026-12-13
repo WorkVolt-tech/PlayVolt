@@ -1,3 +1,4 @@
+import {skillCastPower,skillCastCooldown} from './combat/skillCastRules.js';
 import {resolveMeleeContacts} from './combat/meleeRules.js';
 import {separateGroundEnemies} from './combat/enemyMovementRules.js';
 import {stepEnemyShots} from './combat/enemyProjectileRules.js';
@@ -63,14 +64,14 @@ export const game = {
     if (this.skillCD[i] > 0) return;
     const plan = castPlan(sk);                 // mana (or HP with Lich Pact; free 4th cast with Inferno Heart)
     if (!plan.ok) { notif('Not enough mana — ' + sk.mp + ' MP'); return; }
-    const k = (sk.cls ? 1 : 1+soulSkillBonus(rankOf(sk.id))/100) * plan.mult * (1+Math.min(.5,Math.max(0,S.kit.stats.skillPct||0)/100));
+    const k = skillCastPower(sk,rankOf(sk.id),plan,S.kit.stats);
     this.aimUp = !!held.up;                   // hold Up to aim projectile skills upward
     const form = beginCast(!sk.cls);           // soul skills take the class's form (heavy / swift / spectral)
     const ok = sk.use(this, player.x, player.y, player.dir, k) !== false, cr = endCast();
     if (!ok) { notif('No enemies in sight'); return; }
     if (form && !cr.missiles) afterCast(form, (30 + this.spellPow) * k, () => { beginCast(true); sk.use(this, player.x, player.y, player.dir, k * .35); endCast(); });
     plan.pay(); updateMP(); player.castT = CAST_MS; player.castCol = form ? FORMS[form].col : sk.col; player.castId = sk.cls ? artPose(ART_MODE[sk.node]) : sk.id; player.castForm = form;
-    this.skillCD[i] = Math.round(sk.cd / (1 + (S.kit.stats.castSpeed || 0) / 100));   // casting speed shortens cooldowns
+    this.skillCD[i] = skillCastCooldown(sk,S.kit.stats);   // casting speed shortens cooldowns
     floatTxt(player.x, player.y - 55, sk.icon + ' ' + sk.name, sk.col);
     for (const el of document.querySelectorAll(`[data-sl="${i}"]`)) { el.classList.add('active'); setTimeout(() => el.classList.remove('active'), 280); }
   },
