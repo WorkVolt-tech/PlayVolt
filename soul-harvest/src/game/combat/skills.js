@@ -1,8 +1,9 @@
+import {VOID_TIMING,createVoidCast,stepVoidCast} from './voidRules.js';
 import {SUN_TIMING,createSunCast,stepSunCast} from './sunRules.js';
 import {RIME_TIMING,createRimeCast,stepRimeCast} from './rimeRules.js';
 import {STORM_TIMING,createStormCast,stepStormCast} from './stormRules.js';
 import {ROT_TIMING,createRotCast,stepRotCast} from './rotRules.js';
-import {surfaceAt} from '../world/level.js';
+import {surfaceAt,pushOutSolids} from '../world/level.js';
 import {GRAVE_TIMING,graveTargets,createGraveCast,stepGraveCast} from './graveRules.js';
 // Skill effects: what each skill does when cast, how its visuals move, and when its damage lands.
 import { bloodMult } from './attrs.js';
@@ -497,6 +498,53 @@ SKILL_FX.legendary_soul_sun=(g,k)=>{
     ctx.globalAlpha=warning?.55:fade;ctx.strokeStyle=warning?'#ffe0a0':'#fff0b0';ctx.lineWidth=warning?1:Math.max(2,p.height*.7*fade);
     ctx.beginPath();ctx.moveTo(x0,state.y0);ctx.lineTo(x1,state.y1);ctx.stroke();
     if(!warning){ctx.strokeStyle='#ffffff';ctx.lineWidth=3;ctx.stroke();}
+   }
+   ctx.restore();
+  }
+ });
+};
+
+// Reconciled legendary Void: the refined fixed singularity, with story boss pull immunity.
+SKILL_FX.legendary_soul_void=(g,k)=>{
+ const target=g.enemies.filter(e=>!e.dead&&!e.hidden&&(e.wx-player.x)*player.dir>-20&&Math.abs(e.wx-player.x)<480).sort((a,b)=>Math.abs(a.wx-player.x)-Math.abs(b.wx-player.x))[0];
+ const total=Math.round((30+g.spellPow*1.1)*k*1.45);
+ const state=createVoidCast({casterX:player.x,casterY:player.y,targetX:target?target.wx:player.x+player.dir*200,minX:0,maxX:WORLD_W,total});
+ addFx({
+  update(dt){
+   return stepVoidCast(state,dt,g.enemies,{
+    active:()=>!player.dead&&player.hp>0,
+    pullFactor:e=>e.isBoss?0:1,
+    // Small substeps reuse the original solid collision resolver instead of teleporting through walls.
+    move:(e,dx)=>{
+     const count=Math.max(1,Math.ceil(Math.abs(dx)/4)),step=dx/count;
+     for(let i=0;i<count;i++){
+      e.wx=Math.max(e.w/2,Math.min(WORLD_W-e.w/2,e.wx+step));
+      const contact=pushOutSolids(e,'wx');
+      if(contact.wall)break;
+     }
+    },
+    hit:(e,d)=>{const before=e.hp;zap(e,d,'#c0a0ff');return {damage:Math.max(0,before-e.hp)};},
+    onCollapse:st=>burst(st.x,st.y,['#8a2aff','#2a0848','#e0b0ff'],32,7),
+    onContact:e=>burst(e.wx,e.y,['#d0a0ff','#8a2aff'],10,4)
+   });
+  },
+  draw(){
+   const sx=worldToScreen(state.x),y=state.y;
+   const progress=Math.min(1,state.elapsed/VOID_TIMING.duration);
+   const fade=state.spent?Math.max(0,1-(state.elapsed-state.collapseAt)/VOID_TIMING.window):1;
+   ctx.save();ctx.translate(sx,y);
+   ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.18*fade;
+   ctx.strokeStyle='#c0a0ff';ctx.lineWidth=1.5;
+   ctx.beginPath();ctx.ellipse(0,0,VOID_TIMING.pullRadius,VOID_TIMING.height,0,0,Math.PI*2);ctx.stroke();
+   ctx.globalAlpha=.5*fade;ctx.beginPath();ctx.ellipse(0,0,VOID_TIMING.collapseRadius,VOID_TIMING.height,0,0,Math.PI*2);ctx.stroke();
+   if(!state.spent){
+    ctx.rotate(state.elapsed*.005*(1+progress));glow(0,0,'#8a2aff',22+progress*20,.7);
+    for(let i=0;i<4;i++){ctx.globalAlpha=(.4+progress*.4)*fade;ctx.strokeStyle='#d0a0ff';ctx.lineWidth=1.5+i*.4;ctx.beginPath();ctx.arc(0,0,(18+i*9)*(1-progress*.3),i*Math.PI/2,i*Math.PI/2+4.2);ctx.stroke();}
+    ctx.globalAlpha=.9;ctx.fillStyle='#180826';ctx.beginPath();ctx.arc(0,0,9+progress*6,0,Math.PI*2);ctx.fill();
+   }else{
+    ctx.globalAlpha=.8*fade;ctx.strokeStyle='#e0b0ff';ctx.lineWidth=4*fade+1;
+    ctx.beginPath();ctx.ellipse(0,0,VOID_TIMING.collapseRadius*(1-fade*.7),VOID_TIMING.height*(1-fade*.7),0,0,Math.PI*2);ctx.stroke();
+    glow(0,0,'#c0a0ff',45*fade,.8*fade);
    }
    ctx.restore();
   }
