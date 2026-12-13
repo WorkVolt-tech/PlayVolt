@@ -40,7 +40,11 @@ export const CHAPTERS = [
   { n: 8, title: 'The Harvest Ends', flag: 'devourer', goal: 'Defeat the Soul Devourer',
     lore: 'The Devourer unravels. Every soul it ever harvested rises free. The harvest is over.' },
 ];
-export const EPILOGUE = 'The harvest is over — but the dead still wander. Explore every secret and master every weapon.';
+CHAPTERS.push(
+  {n:9,title:'Names in the Ash',flag:'echo_archivist',goal:'Defeat the Nameless Archivist',lore:'The Archive cracks open. The stolen names return, but the Hollow Sovereign waits beyond its doors.'},
+  {n:10,title:'The Empty Throne',flag:'echo_sovereign',goal:'Defeat the Hollow Sovereign',lore:'The empty throne shatters. No king may own the memories of the dead. Their names are their own again.'}
+);
+export const EPILOGUE = 'The harvest and the forgotten kingdom have fallen. Explore every secret and master every weapon.';
 
 // where each chapter's boss lives
 const BOSS_MAP = {}; for (const [id, m] of Object.entries(MAPS)) if (m.boss && m.boss.flag) BOSS_MAP[m.boss.flag] = id;
@@ -83,7 +87,7 @@ function guide(from, flags, toMap, spot) {
 // trial(region) → { done, name, killed, kills, found, relics, relic, level, playerLevel } (world.trialProgress)
 export function mainObjective(from, flags, trial) {
   const c = chapterNow(flags);
-  if (!c) return { done: true, n: 9, title: 'Epilogue', goal: 'Explore every secret', where: '', step: '' };
+  if (!c) return { done: true, n: 11, title: 'Epilogue', goal: 'Explore every secret', where: '', step: '' };
   const toMap = BOSS_MAP[c.flag], b = MAPS[toMap] && MAPS[toMap].boss, region = MAPS[toMap] && MAPS[toMap].region, t = trial && region && trial(region);
   if (t && !t.done) {                                                 // the boss room is sealed until its region's trial is done
     const gate = Object.entries(MAPS).find(([, m]) => (m.portals || []).some(p => p.need === 'trial_' + region));

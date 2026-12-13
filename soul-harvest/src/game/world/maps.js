@@ -684,6 +684,26 @@ for(const d of CURSED_DUNGEONS){
 }
 export const SECRET_BOSSES=[{"id":"echo","name":"The Unremembered King","source":"crypt_reliquary","region":"crypt","t":"gravekeeper","pattern":"bones","lvl":28,"hp":5600,"reward":"mythic_circlet"},{"id":"glass","name":"The Glass Saint","source":"sanctuary_reliquary","region":"sanctuary","t":"mirrorknight","pattern":"pillar","lvl":30,"hp":6800,"reward":"mythic_mantle"},{"id":"star","name":"The Last Star","source":"abyss_reliquary","region":"abyss","t":"devourer","pattern":"tentacle","lvl":33,"hp":8200,"reward":"mythic_plate"}];
 for(const d of SECRET_BOSSES){const src=MAPS[d.source],id='secret_'+d.id,x=src.w-180,y=src.floor;src.portals.push({id:'secret',x,y,to:id,at:'west',label:'Sealed Echo',need:'devourer',sealMsg:'The final harvest must end first.'});MAPS[id]={name:d.name+' — Hidden Sanctum',region:d.region,theme:src.theme,w:2000,h:620,floor:580,lvl:d.lvl,foe:1.35,ground:[[0,580,2000,40]],plats:[[360,500,150],[900,460,160],[1450,500,150]],portals:[{id:'west',x:40,y:580,to:d.source,at:'secret',label:'Return'}],spawns:[],boss:{t:d.t,x:1100,y:580,hp:d.hp,name:d.name,flag:id,pattern:d.pattern,appearance:d.region,secret:true,reward:d.reward}};}
+// Post-harvest campaign: the Echoing Frontier.
+REGIONS.echo={name:'The Echoing Frontier',lvl:'24–30'};
+MAPS.abyss2.portals.push({id:'echo_frontier',x:1050,y:580,to:'echo_frontier',at:'west',label:'The Echoing Frontier',need:'devourer',sealMsg:'End the original harvest first.'});
+MAPS.echo_frontier={name:'The Ashen Crossing',region:'echo',theme:'abyss',w:5600,h:800,floor:760,lvl:24,foe:1.45,
+ ground:[[0,760,1750,40],[1880,760,1820,40],[3830,760,1770,40]],plats:[[350,680,160],[650,600,160],[1000,520,180],[1500,680,180],[1720,650,200],[2050,680,150],[2450,600,160],[2850,520,160],[3400,680,200],[3660,650,200],[4100,680,160],[4450,600,180],[4850,520,180]],
+ portals:[{id:'west',x:40,y:760,to:'abyss2',at:'echo_frontier',label:'Heart of the Abyss'},{id:'east',x:5560,y:760,to:'echo_archive',at:'west',label:'Archive of Lost Names'}],
+ waystone:{id:'echo_frontier',x:160,y:760,name:'The Ashen Crossing'},
+ npcs:[{x:320,y:760,kind:'quest',quest:'echo_scout'}],
+ spawns:[{t:'blood_knight',x:650,y:760},{t:'ghost',x:1050,y:400},{t:'gargoyle',x:1500,y:570},{t:'necromancer',x:2400,y:760,elite:true},{t:'blood_knight',x:2950,y:760},{t:'ghost',x:3450,y:550},{t:'necromancer',x:4100,y:760},{t:'blood_knight',x:4900,y:760,elite:true},{t:'gargoyle',x:5300,y:580}],
+ chests:[{id:'echo_crossing_cache',x:1080,y:520,gold:900}]};
+MAPS.echo_archive={name:'Archive of Lost Names',region:'echo',theme:'crypt',w:3600,h:620,floor:580,lvl:27,foe:1.6,
+ ground:[[0,580,3600,40]],plats:[[420,500,160],[780,420,160],[1200,340,180],[1600,500,180],[2100,420,160],[2600,500,180]],
+ portals:[{id:'west',x:40,y:580,to:'echo_frontier',at:'east',label:'The Ashen Crossing'},{id:'east',x:3560,y:580,to:'echo_throne',at:'west',label:'The Empty Throne',need:'echo_archivist',sealMsg:'Defeat the Archivist first.'}],
+ spawns:[{t:'ghost',x:550,y:370},{t:'necromancer',x:850,y:580},{t:'blood_knight',x:1450,y:580,elite:true}],
+ boss:{t:'gravekeeper',x:2850,y:580,name:'THE NAMELESS ARCHIVIST',hp:7400,flag:'echo_archivist',pattern:'bones',appearance:'crypt',drop:null},
+ chests:[{id:'echo_archive_cache',x:1280,y:340,gold:1200}]};
+MAPS.echo_throne={name:'The Empty Throne',region:'echo',theme:'abyss',w:2600,h:620,floor:580,lvl:30,foe:1.8,
+ ground:[[0,580,2600,40]],plats:[[420,500,160],[1050,480,180],[1830,500,160]],
+ portals:[{id:'west',x:40,y:580,to:'echo_archive',at:'east',label:'Archive of Lost Names'}],
+ spawns:[],boss:{t:'devourer',x:1550,y:580,name:'THE HOLLOW SOVEREIGN',hp:10500,flag:'echo_sovereign',pattern:'tentacle',appearance:'abyss',drop:null}};
 // Adventures: each boss region has a trial. Hunt its monsters, find its relics and reach its level to unseal the way to the boss.
 export const TRIALS = {
   road:      { name: 'Clear the Forgotten Road', kills: 12, relic: 'Pilgrim Token', relics: 2, level: 3, boss: 'road_warden', unlocks: 'the Watchtower roof', gold: 100 },
@@ -701,6 +721,11 @@ export const TRIALS = {
 //   hunt:  slay a number of one kind of monster, anywhere
 //   free:  break them out of a cage or a block of ice
 export const QUESTS = {
+  echo_scout:{name:'Names in the Ash',who:'The Forgotten Scout',look:'scout',kind:'hunt',type:'ghost',count:12,
+    intro:'The Devourer is gone, but something beyond the breach is erasing the names of the dead. Free twelve wandering souls. Their memories may survive.',
+    active:'Twelve wandering ghosts. Let their names return to the world.',
+    ready:'Their voices are returning. The Archivist must be stopped before the Sovereign can claim them again.',
+    done:'Remember the dead. Do not let the silence win.',reward:{gold:1200,xp:1800}},
   aldric: { name: 'The Lost Beads', who: 'Brother Aldric', look: 'pilgrim', kind: 'find', item: 'Prayer Beads', where: 'in Darkwood',
     intro: 'Bless you, traveller. Thieving bats took my prayer beads into Darkwood. I am too old for those woods… would you look for them?',
     active: 'The beads are somewhere in Darkwood — up high, I think. The bats like high places.',

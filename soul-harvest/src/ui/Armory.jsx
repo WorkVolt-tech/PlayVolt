@@ -191,6 +191,7 @@ export function statDiff(a = {}, b = {}) {
 }
 function EquipTab({ w, loadout, onChange }) {
   const [, bump] = useState(0), [slot, setSlot] = useState('all'), [sel, setSel] = useState(null), [msg, setMsg] = useState(''), [pmKey, setPm] = useState(null);
+  const [query,setQuery]=useState(''),[rarity,setRarity]=useState('all'),[sort,setSort]=useState('equipped');
   const inv = w.inventory(), refresh = () => bump(x => x + 1);
   const gk = g => g.t + ':' + g.tier + ':' + (g.soul || ''), pm = pmKey && inv.gems.find(g => gk(g) === pmKey);
   const eqOf = s => inv.items.find(i => i.equipped && i.slot === s);
@@ -198,7 +199,7 @@ function EquipTab({ w, loadout, onChange }) {
   const worn = cur ? eqOf(cur.slot) : null, trying = Boolean(cur && !cur.equipped);
   const preview = trying ? { ...loadout, gear: { ...loadout.gear, [cur.slot]: cur.base } } : loadout;
   const look = r => r && onChange({ ...loadout, gear: { ...loadout.gear, [r.slot]: r.base } });
-  const items = inv.items.filter(i => slot === 'all' || i.slot === slot).sort((a, b) => (b.equipped - a.equipped) || (SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot)) || (RAR[b.rarity] - RAR[a.rarity]));
+  const items = inv.items.filter(i => (slot === 'all' || i.slot === slot) && (rarity==='all'||i.rarity===rarity) && (!query.trim()||[i.card.name,i.slot,i.base,i.rarity].some(v=>String(v||'').toLowerCase().includes(query.trim().toLowerCase())))).sort((a,b)=> sort==='level'?b.lv-a.lv:sort==='rarity'?RAR[b.rarity]-RAR[a.rarity]:sort==='name'?a.card.name.localeCompare(b.card.name):(b.equipped-a.equipped)||(SLOT_ORDER.indexOf(a.slot)-SLOT_ORDER.indexOf(b.slot))||(RAR[b.rarity]-RAR[a.rarity]));
   const pickSlot = s => { setSlot(s); const e = eqOf(s); setSel(e ? e.uid : null); setMsg(''); };
   const diff = trying ? statDiff(cur.stats, worn && worn.stats) : [];
   const resync = () => { if (cur) look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); };
@@ -226,6 +227,13 @@ function EquipTab({ w, loadout, onChange }) {
           <span className="inv-count">{inv.items.length}/{inv.cap}</span>
         </div>
         {inv.sets?.length>0&&<div className="eq-sets">{inv.sets.map(s=><div key={s.id}><b>{s.name} · {s.count}/{s.total}</b>{s.bonuses.map(b=><div key={b.n} className={b.active?'set-on':'set-off'}>{b.active?'✓':'○'} {b.n} pieces: {b.text}</div>)}</div>)}</div>}
+        <div className="inv-tools">
+          <input type="search" aria-label="Search inventory" placeholder="Search equipment…" value={query} onChange={e=>setQuery(e.target.value)}/>
+          <select aria-label="Filter rarity" value={rarity} onChange={e=>setRarity(e.target.value)}><option value="all">All rarities</option>{Object.keys(RAR).map(r=><option key={r} value={r}>{r[0].toUpperCase()+r.slice(1)}</option>)}</select>
+          <select aria-label="Sort equipment" value={sort} onChange={e=>setSort(e.target.value)}><option value="equipped">Equipped first</option><option value="level">Highest level</option><option value="rarity">Highest rarity</option><option value="name">Name A–Z</option></select>
+          <span>{items.length} shown</span>
+          {(query||rarity!=='all')&&<button onClick={()=>{setQuery('');setRarity('all');}}>Clear filters</button>}
+        </div>
         <div className="inv-grid">
           {items.map(i => (
             <button key={i.uid} className={'inv-item r-' + (i.set?'set':i.rarity) + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => { setSel(i.uid); setMsg(''); setPm(null); }} title={i.card.name}>
@@ -235,7 +243,7 @@ function EquipTab({ w, loadout, onChange }) {
               {i.equipped && <span className="inv-eq">Equipped</span>}
             </button>
           ))}
-          {items.length === 0 && <p className="wp-help">Nothing for this slot yet — monsters, chests and Gorran in Haven have gear.</p>}
+          {items.length === 0 && <p className="wp-help">No matching equipment. Try clearing the search or rarity filter.</p>}
         </div>
         {cur ? (
           <div className="eq-detail">
@@ -718,9 +726,9 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
   // four groups so the tab rows fit a phone: Character · Powers · Souls · Controls
   const groups = [
     { id: 'char', name: 'Character', tabs: [['gear', 'Equipment'], ['look', 'Appearance'], ['stats', 'Attributes'], ['evolution','Evolution'], ['achievements','Achievements']] },
-    { id: 'power', name: 'Powers', tabs: [['skills', 'Active Skills'], ['passives', 'Passive Skills'], ['class', 'Class'], ['mastery', 'Mastery'], ['defense', 'Defense']] },
+    { id: 'power', name: 'Combat', tabs: [['skills', 'Active Skills'], ['passives', 'Passive Skills'], ['class', 'Class'], ['mastery', 'Mastery'], ['defense', 'Defense']] },
     { id: 'souls', name: 'Souls', tabs: [['wsoul', 'Weapon Soul'], ['fusion','Soul Fusion'], ['forge', 'Marbles & Forge']] },
-    { id: 'ctl', name: 'Controls', tabs: [['controls', 'Controls']] },
+    { id: 'ctl', name: 'Settings', tabs: [['controls', 'Controls']] },
   ];
   if(w?.labInfo?.())groups.unshift({id:'lab',name:'Test Lab',tabs:[['lab','Test Lab']]});
   const group = groups.find(gp => gp.tabs.some(t => t[0] === tab)) || groups[0];
