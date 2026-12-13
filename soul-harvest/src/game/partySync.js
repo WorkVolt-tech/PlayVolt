@@ -36,9 +36,9 @@ export function startPartySync(host,onStatus,flushRewards){
    if(!party&&previous){resetShared();pause();onStatus('Party ended · return to main menu to join again');return;}
    if(sharedPreview()&&party&&pose?.map){
     void syncCombat(pose,epoch);
-   }else{resetShared();resume();onStatus(party?(realtime.isReady()?'Party connected · WebSocket':'Party connected · polling fallback'):'Solo');}
+   }else{resetShared();resume();onStatus(party?(realtime.isReady()?realtime.status():'Party connected · polling fallback'):'Solo');}
    failures=0;
-  }catch{if(!active)return;failures++;if(sharedPreview())pause();else if(failures>=2)host.setPartyPeers([]);onStatus('Connection interrupted · reconnecting');}
+  }catch{if(!active)return;failures++;if(sharedPreview())pause();else if(failures>=2&&!realtime.isReady())host.setPartyPeers([]);onStatus('Connection interrupted · reconnecting');}
   finally{busy=false;if(active)schedule(failures?Math.min(5000,500*2**Math.min(failures,4)):party?Math.max(0,(realtime.isReady()&&!sharedPreview()?1000:80)-(performance.now()-started)):3000);}
  }
  window.addEventListener('offline',interrupted);window.addEventListener('online',wake);
