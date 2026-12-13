@@ -6,6 +6,33 @@ import {addPart} from './core/util.js';
 import {world} from './world/world.js';
 import {moveAngle,moveExt} from './combat/bladeRules.js';
 const peers=new Map();
+// Render between confirmed snapshots instead of repeatedly predicting and correcting jumps.
+// Use monotone Hermite interpolation: smooth acceleration without overshooting a landing or apex.
+function axisBetween(a,b,k,span,axis,velocity){
+ const delta=b[axis]-a[axis];if(Math.abs(delta)<.001)return b[axis];
+ const slope=delta/span;
+ const tangent=v=>Number.isFinite(v)?Math.max(0,Math.min(3,(v/16.67)/slope))*delta:delta;
+ let m0=tangent(a[velocity]),m1=tangent(b[velocity]);
+ const norm=Math.hypot(m0/delta,m1/delta);if(norm>3){m0*=3/norm;m1*=3/norm;}
+ const k2=k*k,k3=k2*k;
+ return (2*k3-3*k2+1)*a[axis]+(k3-2*k2+k)*m0+(-2*k3+3*k2)*b[axis]+(k3-k2)*m1;
+}
+function samplePeer(r,now,dt){
+ const q=r.samples;
+ // Playback clock stays monotonic even when network jitter changes the target delay.
+ const target=now-Math.max(100,Math.min(230,r.interval*1.25+25));
+ if(!Number.isFinite(r.playhead))r.playhead=target;
+ r.playhead+=Math.max(0,Math.min(dt*1.25,target-r.playhead));
+ while(q.length>2&&q[1].t<=r.playhead)q.shift();
+ const a=q[0],b=q[1];
+ if(!b||r.playhead<=a.t){r.x=a.x;r.y=a.y;return a;}
+ if(r.playhead>=b.t){r.x=b.x;r.y=b.y;return b;}
+ const span=Math.max(1,b.t-a.t),k=(r.playhead-a.t)/span;
+ r.x=axisBetween(a,b,k,span,'x','vx');
+ r.y=axisBetween(a,b,k,span,'y','vy');
+ return k<.5?a:b;
+}
+
 let events=[],lastAttack=null,lastDash=false,lastGlide=false,lastMap=null,serial=0;
 const session=Math.random().toString(36).slice(2);
 export function capturePartyActions(){
@@ -25,13 +52,13 @@ export function partyPose(){
 }
 export function setPartyPeers(rows){
  const now=performance.now(),seen=new Set();
- for(const r of rows){const p=r.pose;if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.map!==world.mapId)continue;seen.add(r.id);const old=peers.get(r.id);const same=old?.pose.map===p.map;const appearance=JSON.stringify([p.body,p.skin,p.hairStyle,p.hairColor,p.eyes,p.weapon,p.head,p.chest,p.cloak,p.hands,p.feet,p.evolution]);const kit=old?.appearance===appearance?old.kit:resolveLoadout({look:{body:p.body,skin:p.skin,hairStyle:p.hairStyle,hairColor:p.hairColor,eyes:p.eyes},gear:Object.fromEntries(['weapon','head','chest','cloak','hands','feet'].map(k=>[k,p[k]]))});if(p.evolution)kit.evolution={id:p.evolution,col:({light:'#ffe6a0',dark:'#ce8cff',neutral:'#9ae6dd'})[p.evolution]};const changed=!same||p.x!==old.pose.x||p.y!==old.pose.y||p.vx!==old.pose.vx||p.vy!==old.pose.vy||p.moving!==old.pose.moving||p.ground!==old.pose.ground;const snap=!same||Math.hypot(p.x-old.x,p.y-old.y)>160;peers.set(r.id,{name:r.name,pose:p,kit,appearance,x:snap?p.x:old.x,y:snap?p.y:old.y,seen:now,sample:changed?now:old.sample,frame:same?old.frame:now,fx:same?old.fx:0,ghosts:same?old.ghosts:[],actions:same?old.actions:new Set(),attack:same?old.attack:null,attackQueue:same?old.attackQueue:[],attackTime:same?old.attackTime:0,runPhase:same?old.runPhase:0,dashUntil:same?old.dashUntil:0,glideUntil:same?old.glideUntil:0});}
+ for(const r of rows){const p=r.pose;if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.map!==world.mapId)continue;seen.add(r.id);const old=peers.get(r.id);const same=old?.pose.map===p.map;const appearance=JSON.stringify([p.body,p.skin,p.hairStyle,p.hairColor,p.eyes,p.weapon,p.head,p.chest,p.cloak,p.hands,p.feet,p.evolution]);const kit=old?.appearance===appearance?old.kit:resolveLoadout({look:{body:p.body,skin:p.skin,hairStyle:p.hairStyle,hairColor:p.hairColor,eyes:p.eyes},gear:Object.fromEntries(['weapon','head','chest','cloak','hands','feet'].map(k=>[k,p[k]]))});if(p.evolution)kit.evolution={id:p.evolution,col:({light:'#ffe6a0',dark:'#ce8cff',neutral:'#9ae6dd'})[p.evolution]};const changed=!same||p.x!==old.pose.x||p.y!==old.pose.y||p.vx!==old.pose.vx||p.vy!==old.pose.vy||p.moving!==old.pose.moving||p.ground!==old.pose.ground;const snap=!same||Math.hypot(p.x-old.pose.x,p.y-old.pose.y)>320;const samples=snap?[]:old.samples;const last=samples[samples.length-1];const gap=last?now-last.t:80;const interval=snap?80:changed&&gap>10?old.interval*.8+Math.min(200,gap)*.2:old.interval;if(!last||changed||now-last.t>=Math.max(100,interval*1.5)){samples.push({...p,t:now});if(samples.length>24)samples.shift();}peers.set(r.id,{name:r.name,pose:p,kit,appearance,samples,interval,playhead:snap?NaN:old.playhead,x:snap?p.x:old.x,y:snap?p.y:old.y,seen:now,sample:changed?now:old.sample,frame:same?old.frame:now,fx:same?old.fx:0,ghosts:same?old.ghosts:[],actions:same?old.actions:new Set(),attack:same?old.attack:null,attackQueue:same?old.attackQueue:[],attackTime:same?old.attackTime:0,runPhase:same?old.runPhase:0,dashUntil:same?old.dashUntil:0,glideUntil:same?old.glideUntil:0});}
  for(const id of peers.keys())if(!seen.has(id))peers.delete(id);
 }
 export function drawPartyPeers(){
  const now=performance.now();
- for(const [id,r] of peers){if(now-r.seen>2500){peers.delete(id);continue;}const p=r.pose;if(p.map!==world.mapId||p.dead)continue;const dt=Math.min(50,Math.max(0,now-r.frame));r.frame=now;const age=Math.min(140,Math.max(0,now-r.sample));const vx=Number.isFinite(p.vx)?Math.max(-25,Math.min(25,p.vx)):0,vy=Number.isFinite(p.vy)?Math.max(-25,Math.min(25,p.vy)):0;const k=1-Math.exp(-dt/45);r.x+=(p.x+(p.moving||p.dash?vx*age/16.67:0)-r.x)*k;r.y+=(p.y+(p.ground?0:vy*age/16.67)-r.y)*k;const x=r.x-cam.x,y=r.y-cam.y;
- for(const e of Array.isArray(p.actions)?p.actions.slice(-12):[]){
+ for(const [id,r] of peers){if(now-r.seen>2500){peers.delete(id);continue;}const latest=r.pose;if(latest.map!==world.mapId||latest.dead)continue;const dt=Math.min(50,Math.max(0,now-r.frame));r.frame=now;const p=samplePeer(r,now,dt);const vx=Number.isFinite(p.vx)?p.vx:0,vy=Number.isFinite(p.vy)?p.vy:0;const x=r.x-cam.x,y=r.y-cam.y;
+ for(const e of Array.isArray(latest.actions)?latest.actions.slice(-12):[]){
  if(!e||typeof e.id!=='string'||r.actions.has(e.id))continue;r.actions.add(e.id);
  if(e.kind==='attack'&&e.weapon===p.weapon&&e.def&&['from','to','a0','a1','dur','blade'].every(k=>Number.isFinite(e.def[k]))&&e.def.dur>0&&e.def.dur<5000&&e.def.a0>0&&e.def.a1>e.def.a0){if(!Number.isFinite(e.age)||e.age<900)r.attackQueue.push({def:e.def,dir:p.dir});}
  if(e.kind==='dash'){r.dashUntil=now+Math.max(160,Math.min(350,Number(e.duration)||150));for(let j=0;j<5;j++)r.ghosts.push({x:r.x-(p.dir===-1?-1:1)*j*9,y:r.y,dir:p.dir,t:now-j*12});}
