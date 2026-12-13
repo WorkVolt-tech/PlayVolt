@@ -18,7 +18,8 @@ export function takeDamage(f,d,fromX,{
       }
       return;
     }
-    if (fromX !== undefined && f.guarding) { const g = guardBlock(f, d, fromX); if (g === 0) { updateMP(); return; } if (g > 0) { d = g; f.iframes = Math.max(f.iframes, 300); fromX = undefined; } }   // Guard
+    let blocked=false;
+    if (fromX !== undefined && f.guarding) { const g = guardBlock(f, d, fromX); if (g === 0) { updateMP(); return; } if (g > 0) { d = g; blocked=true; fromX = undefined; } }   // Guard
     if (f.wraith || f.iframes > 0) return;
     if (soulPhase()) { f.iframes = 500; return; }                        // Wraith-infused marble
     if (creatureGuard(fromX)) { f.iframes = 500; return; }                // Brass Bulwark blocks; Radiant Aegis smites
@@ -26,7 +27,7 @@ export function takeDamage(f,d,fromX,{
     if (d <= 0) { f.iframes = 400; return; }
     if (f.hp - d <= 0 && cheatDeath()) return;                              // Unbreakable
     f.hp = Math.max(0, f.hp - d);
-    f.iframes = 800;
+    f.iframes = blocked ? 300 : 800;
     if (fromX !== undefined) {                                  // knocked back, swing interrupted
       f.hang = null; f.climb = null; f.grabCD = 400;
       const s = f.x === fromX ? -f.dir : Math.sign(f.x - fromX), po = poise();

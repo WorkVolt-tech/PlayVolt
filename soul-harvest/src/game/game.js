@@ -1,3 +1,4 @@
+import {resolveMeleeContacts} from './combat/meleeRules.js';
 import {separateGroundEnemies} from './combat/enemyMovementRules.js';
 import {stepEnemyShots} from './combat/enemyProjectileRules.js';
 import {sharedFollower} from './sharedCombat.js';
@@ -170,41 +171,13 @@ export const game = {
     for(const e of this.enemies)if(e.bossDef&&e.dead&&e.hp===0&&!e.fell&&!e.bossRecorded)this.onBossDefeat?.(e);
     this.enemies = this.enemies.filter(e => !e.dead || e.deathT > 0);
 
-    // melee hits — hit-stop, knockback, sparks
-    if (player.atkBox) {
-      const ab = player.atkBox;
-      let landed = false;
-      const firstContact = ab.hit.size === 0;
-      for (const e of this.enemies) {
-        if (e.dead || e.hidden || ab.hit.has(e)) continue;
-        if (!enemyRectHit(e,ab.wx,ab.y,ab.w+6,ab.h+6)) continue;        // cheap reject
-        if(ab.pts&&!enemyBladeHit(e,ab.pts,ptsHitRect))continue;                       // blade actually crossed it
-        {
-          const side = Math.sign(e.wx - player.x) || player.dir;          // arcs can cut behind you: knock away from the knight
-          const back = S.ATK.trait.backstab && !e.isBoss && e.dir === side;   // it is facing away from the knight
-          const roll = meleeDamage((back ? ab.dmg * S.ATK.trait.backstab * backstabBonus() : ab.dmg) * (ab.exec && e.hp < e.maxHp * .5 ? 2 : 1), e, S.ATK.type);   // attributes: scaling, armor, crits
-          const dmg = roll.dmg;
-          e.lastWeapon = S.ATK.type; e.hit(dmg); floatTxt(e.wx, e.y - 32, '-' + dmg, roll.crit ? '#ffffff' : back ? '#ff66aa' : ab.heavy ? '#ff8844' : '#ffcc44'); ab.hit.add(e);
-          if (roll.crit) floatTxt(e.wx, e.y - 46, 'CRIT!', '#fff0a0');
-          onWeaponHit(e, dmg, roll.crit);                                 // elements, life steal, special effects
-          onMasteryHit(e, dmg);
-          if (back) floatTxt(e.wx, e.y - 46, 'BACKSTAB', '#ff88cc');
-          const kb = ab.kb * (1 + (S.kit.stats.stagger || 0) / 100);    // stagger power
-          if (ab.pull && !e.isBoss) knock(e, -side, kb * .7); else knock(e, side, kb);
-          if (ab.stun && !e.isBoss) { e.stun = Math.max(e.stun, ab.stun * stunBonus()); floatTxt(e.wx, e.y - 58, 'STUN', '#c89aff'); }        // whip: crowd control
-          if (ab.launch && !e.isBoss && !e.type.armor && !e.type.flying) e.vy = -7.5;                                      // uppercut
-          landed = true;
-          addPart(e.wx - player.dir * 6, e.y, '#ffffff', 5, 7); addPart(e.wx, e.y, ab.heavy ? '#ff8833' : '#ffcc66', ab.heavy ? 10 : 5, 6);
-        }
-      }
-      if (landed) {
-        if (firstContact) S.hitStop = Math.max(S.hitStop, ab.stop);   // one freeze per swing, not one per enemy
-        shake.t = Math.max(shake.t, ab.shake);
-        if (ab.heavy) flash('#331100', .18);
-        if (ab.pogo) player.vy = Math.min(player.vy, -4);
-        if (ab.plunge) { player.plunging = false; player.atk = null; player.atkBox = null; player.vy = -8; player.airJumps = 1; player.airDash = true; shake.t = Math.max(shake.t, 6); }
-      }
-    }
+    // Original blade contact rules; presentation stays in the browser.
+    resolveMeleeContacts(player,this.enemies,{moves:S.ATK,stats:S.kit.stats,meleeDamage,backstabBonus,stunBonus,hitEnemy:(e,d)=>e.hit(d),onWeaponHit,onMasteryHit,
+      onHit:(e,d,crit,back,ab)=>{floatTxt(e.wx,e.y-32,'-'+d,crit?'#ffffff':back?'#ff66aa':ab.heavy?'#ff8844':'#ffcc44');if(crit)floatTxt(e.wx,e.y-46,'CRIT!','#fff0a0');},
+      onBackstab:e=>floatTxt(e.wx,e.y-46,'BACKSTAB','#ff88cc'),onStun:e=>floatTxt(e.wx,e.y-58,'STUN','#c89aff'),
+      onContact:(e,ab)=>{addPart(e.wx-player.dir*6,e.y,'#ffffff',5,7);addPart(e.wx,e.y,ab.heavy?'#ff8833':'#ffcc66',ab.heavy?10:5,6);},
+      onLanded:(ab,first)=>{if(first)S.hitStop=Math.max(S.hitStop,ab.stop);shake.t=Math.max(shake.t,ab.shake);if(ab.heavy)flash('#331100',.18);if(ab.plunge)shake.t=Math.max(shake.t,6);}
+    });
 
     updateWeaponShots(dt, this.enemies);                // arrows, bolts, orbs and sparks from ranged weapons
 

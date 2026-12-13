@@ -23,7 +23,7 @@ test('intent validation, short taps and disconnect',()=>{
  r.setConnected(true);assert.equal(r.submit({seq:1,held:{left:true}}),false);assert.equal(r.submit({seq:2,held:{left:true}}),true);
  assert.throws(()=>r.tick(50),/fixed/);
 });
-test('five original defenses, parry and preserved existing guard immunity bug',()=>{
+test('five original defenses, parry and reduced guard damage',()=>{
  for(const mode of ['dash','slide','sidestep','blink']){
   const r=setup(mode),p=r.fighter;r.submit({seq:0,held:{dash:true}});r.tick();assert.ok(p.dodgeT>0);
   r.resolveDamage({damage:40,sourceX:p.x+20});assert.equal(p.hp,120);
@@ -32,10 +32,9 @@ test('five original defenses, parry and preserved existing guard immunity bug',(
  const e={wx:240,y:282,dead:false,isBoss:false,stun:0,cool:0,atk:{},state:'attack'},r=setup('guard',{targets:[e]}),p=r.fighter;
  p.mp=30;r.submit({seq:0,held:{dash:true}});r.tick();r.resolveDamage({damage:40,sourceX:240});
  assert.equal(p.hp,120);assert.equal(e.stun,900);assert.equal(e.atk,null);assert.ok(p.mp>36);
- // Existing hitRules grants 300ms iframes before applying block damage.
- // Preserve parity and track the discrepancy; fix separately in both modes.
- p.iframes=0;p.clock+=200;r.resolveDamage({damage:40,sourceX:240});assert.equal(p.hp,120);
- p.iframes=0;r.resolveDamage({damage:40,sourceX:180,element:'ice'});assert.equal(p.hp,90);assert.equal(p.chillT,1500);
+ p.iframes=0;p.clock+=200;r.resolveDamage({damage:40,sourceX:240});assert.equal(p.hp,114);assert.equal(p.iframes,300);
+ r.resolveDamage({damage:40,sourceX:240});assert.equal(p.hp,114);
+ p.iframes=0;r.resolveDamage({damage:40,sourceX:180,element:'ice'});assert.equal(p.hp,84);assert.equal(p.chillT,1500);
 });
 test('per-seat potion resources, cooldown and stale input',()=>{
  const a=setup(),b=setup(),p=a.fighter;p.hp=60;b.fighter.hp=60;

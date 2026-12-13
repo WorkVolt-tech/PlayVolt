@@ -1,3 +1,6 @@
+import {stepWeaponAttack,stepCombatBodyPose} from '../combat/weaponAttackFrame.js';
+import {knock} from '../combat/meleeRules.js';
+export {knock} from '../combat/meleeRules.js';
 import {consumePotion} from '../combat/potionRules.js';
 import {stepPlayerMotion} from '../combat/playerMotionRules.js';
 import {moveAngle,moveExt,blades,traceAttack,refreshWhip} from '../combat/bladeRules.js';
@@ -111,37 +114,10 @@ export const player = {
     clearTaps();
 
     if(!stepPlayerMotion(this,dt,{kit:S.kit,moves:S.ATK,abilities:S.abilities,defense:defenseNow(),cdMult:dashCDMult(),haste:formHaste(),platforms,width:WORLD_W,height:MAP_H,ground:GROUND,ok,left,right,down,jumpHeld,dashHeld:held.dash,dashTap,downTap,upTap,particle:addPart,flashFx:flash,ghost:g=>this.ghosts.push(g),visualRandom:Math.random,onPit:d=>{this.takeDmg(d);updateCam(true);},onPlungeLand:()=>this.plungeLand(),attackFrame:()=>{
-      // attack timeline: wind-up → active → recovery (chainable)
-      if (this.atk) {
-        const a = this.atk, d = a.def;
-        const prevT=advanceAttackTime(a,dt,1 + gearAttackSpeed() + fireRateBonus() + (S.ATK.trait.mana ? (S.kit.stats.castSpeed || 0) / 100 : 0));
-        if (d.onCut && !a.cutDone && a.t >= d.a1) { a.cutDone = true; d.onCut(); }   // casting speed speeds staff / wand casts                          // attack speed from gear (and Frenzy)
-        if (d.shot) {                                                  // ranged / magic: loose the shot at the release time
-          releaseDueShots(a,()=>fireShots(this,d));
-          this.atkBox = null;
-        } else if (!a.lunged && a.t >= d.a0) {
-          a.lunged = true;
-          if (d.heavy) onFinisher(d);                                  // soul-infused weapon: the finisher releases the soul
-          if (this.onGround) this.vx = this.dir * d.lunge;
-          if (d.rise && !this.riseUsed) {                             // Rising Dragon: leap up with the fist
-            this.vy = -d.rise; this.vx = this.dir * (d.drift || 0); this.onGround = false; this.riseUsed = true; this.flip = 0;
-            addPart(this.x, this.y + 16, '#ffd27a', 10, 4); shake.t = Math.max(shake.t, 3);
-          }
-          addPart(this.x + this.dir * 30, this.y + d.oy, d.heavy ? '#ffaa44' : '#e8d8b0', d.heavy ? 10 : 5, d.heavy ? 6 : 4);
-          if (d.heavy) shake.t = Math.max(shake.t, 3);
-        }
-        whipFrame=traceAttack(this,a,prevT,()=>this.blades())||whipFrame;
-        finishAttack(this,a,()=>this.startAttack(down));
-      }
-      continueAttack(this,ok,held.attack,autoFire,()=>this.startAttack(down));
+      whipFrame=stepWeaponAttack(this,dt,{speed:1+gearAttackSpeed()+fireRateBonus()+(S.ATK.trait.mana?(S.kit.stats.castSpeed||0)/100:0),down,ok,attackHeld:held.attack,autoFire,start:()=>this.startAttack(down),fireShot:fireShots,onFinisher,getBlades:()=>this.blades(),particle:addPart,impact:n=>{shake.t=Math.max(shake.t,n);}})||whipFrame;
     }}))return;
 
-    // body language
-    const targetLean = this.onGround && !this.atk ? Math.abs(this.vx) * .045 : (this.dashing ? .25 : 0);
-    this.lean += (targetLean - this.lean) * .25;
-    if (this.onGround) this.runPhase += Math.abs(this.vx) * .085;
-    if (!this.onGround) this.crouching = false;
-    this.crouchAmt += ((this.crouching ? 1 : 0) - this.crouchAmt) * .35;
+    stepCombatBodyPose(this);
     refreshWhip(this,whipFrame,whipWorldPose);
   },
 
@@ -226,11 +202,3 @@ export const player = {
 };
 
 export function clearTaps() { for (const k in taps) delete taps[k]; }
-export function knock(e, dir, kb) {
-  const heavy = e.isBoss || e.type.armor;
-  e.vx = dir * kb * (e.isBoss ? .25 : e.type.armor ? .4 : 1);
-  e.knockT = 300;                                          // knocked: may be pushed off a ledge
-  e.stun = heavy ? 80 : 160 + kb * 14;
-  e.hitFlash = 110;
-  if (!e.type.flying && !heavy && kb >= 8) e.vy = -4.5;
-}
