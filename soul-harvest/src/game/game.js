@@ -1,3 +1,4 @@
+import {sharedFollower} from './sharedCombat.js';
 import { enemyRectHit, enemyBladeHit } from './entities/enemyHurtboxes.js';
 import { enemyContact } from './loot/soulCombatChecks.js';
 // Game state: waves, spawning, the per-step update of every system, loot and drawing the world.
@@ -142,7 +143,7 @@ export const game = {
   update(dt) {
     if (player.dead) { clearSummons(); updateSummons(dt,player,this.enemies); return; }
     player.update(dt);
-    if (player.atkBox) for (const e of this.enemies) if (tryClash(e)) return;
+    if (player.atkBox) for (const e of this.enemies) if (!sharedFollower(e)&&tryClash(e)) return;
     this.waveT += dt;
     this.spellPow = formSpellPow(player.level, S.kit.stats.spell, S.kit.stats.spellPct || 0) ?? Math.round((player.level * 5 + S.kit.stats.spell + spellBonus()) * (1 + (S.kit.stats.spellPct || 0) / 100));   // a class's soul form changes which attributes power soul skills
     for (const s of this.spawnQ) { s.delay -= dt; if (s.delay <= 0) { this.enemies.push(new Enemy(s.t, s.wx, GROUND - s.t.h / 2 - 2)); s.done = true; } }
@@ -152,10 +153,10 @@ export const game = {
       if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
     }
     updateSummons(dt,player,this.enemies);
-    for (const e of this.enemies) if (e.dead || isActive(e)) e.update(dt);      // far-away enemies sleep
+    for (const e of this.enemies) if (e.dead || isActive(e)||sharedFollower(e)) e.update(dt);      // far-away enemies sleep
     updateHazards(dt); updateEffects(dt); updateClass(dt); updateForms(dt); updateCreatureGuard(dt);
     // keep enemies from stacking into one blob
-    const live = this.enemies.filter(e => !e.dead && !e.type.flying && isActive(e));
+    const live = this.enemies.filter(e => !e.dead && !e.type.flying && isActive(e)&&!sharedFollower(e));
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
       const a = live[i], b = live[j], dx = b.wx - a.wx, min = (a.w + b.w) * .42;
       if (Math.abs(dx) < min && Math.abs(a.y - b.y) < 20) { const push = (min - Math.abs(dx)) * .25 * (dx >= 0 ? 1 : -1); if (!a.isBoss) a.wx -= push; if (!b.isBoss) b.wx += push; }

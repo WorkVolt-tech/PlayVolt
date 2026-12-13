@@ -1,4 +1,4 @@
-import {interceptSharedHit} from '../sharedCombat.js';
+import {interceptSharedHit,updateSharedReplica} from '../sharedCombat.js';
 import { encounterBalance, journeyBalance } from '../combat/difficulty.js';
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
 import { ptsHitRect, sweep } from '../combat/blade.js';
@@ -185,6 +185,7 @@ export class Enemy {
   update(dt) {
     this.blade = null;
     if (this.dead) { this.deathT--; return; }
+    if(updateSharedReplica(this,dt))return;
     // A canceled teleport/submerge must not leave a boss untargetable.
     if(this.isBoss&&this.hidden){
       this.hiddenT=(this.hiddenT||0)+dt;

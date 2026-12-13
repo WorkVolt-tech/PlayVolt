@@ -14,7 +14,7 @@ export function startPartySync(host,onStatus){
     const {data:combat,error:combatError}=await db.rpc('soul_harvest_combat_sync',{map_in:pose.map,seeds_in:batch.seeds,hits_in:batch.hits});
     if(combatError)throw combatError;if(!active)return;
     if(combat)applyShared(combat,token,batch.hits);else resetShared();
-    onStatus(combat?'Shared HP test · rewards disabled':'Party connected · movement preview');
+    onStatus(combat?'Shared enemy pose test · rewards disabled':'Party connected · movement preview');
    }else{resetShared();onStatus(party?'Party connected · movement preview':'Solo');}
   }catch{if(!active)return;failures++;if(failures>=2)host.setPartyPeers([]);onStatus('Party connection interrupted');}
   finally{busy=false;if(active)timer=setTimeout(tick,party?200:3000);}
