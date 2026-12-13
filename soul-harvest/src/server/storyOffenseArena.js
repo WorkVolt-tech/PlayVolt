@@ -15,7 +15,7 @@ export function createStoryOffenseArena(enemyRuntime){
  function bind(fighter,onKill){
   if(!fighter||typeof fighter.id!=='string'||fighter.map!==map||owners.has(fighter.id)||typeof onKill!=='function')throw Error('invalid offensive seat binding');
   const seat=fighter.id;owners.set(seat,{fighter,onKill});
-  return {targets,hitEnemy:(e,d)=>live(fighter)&&apply(e,d,seat,fighter.x,true),
+  return {targets,now:()=>enemyRuntime.clock?enemyRuntime.clock():fighter.clock,hitEnemy:(e,d)=>live(fighter)&&apply(e,d,seat,fighter.x,true),
    setStatus:(e,k,s)=>{if(live(fighter)&&owns(e)&&!e.dead&&!e.hidden&&['burn','poison','bleed'].includes(k))e[k]={...s,ownerSeat:seat,sourceX:fighter.x};}};
  }
  function statusHit(e,d,s){

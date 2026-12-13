@@ -1,4 +1,4 @@
-import {formFoesNear,resolveFormEcho,resolveFormShards} from './offensiveEffectRules.js';
+import {formFoesNear,resolveFormEcho,resolveFormShards,resolveFormQuake} from './offensiveEffectRules.js';
 // Soul forms — the class decides how a soul shows itself. The soul still decides WHAT happens (bone spikes,
 import { BASE_ATTR, critChance, critMult, totalAttr } from './attrs.js';
 import { addFx } from './skills.js';
@@ -69,7 +69,7 @@ const foesNear=(...args)=>formFoesNear(game.enemies,...args);
 // heavy: the ground cracks and throws foes up
 export function quake(x, y, d, R) {
   const F = FORMS.heavy; shake.t = Math.max(shake.t, 5); addPart(x, y + 8, '#6a4a3a', 10, 5);
-  for (const e of foesNear(x, y, R)) { hit(e, d, F.col); if (!e.isBoss) { e.vy = Math.min(e.vy || 0, -5); e.stun = Math.max(e.stun || 0, 500); knock(e, Math.sign(e.wx - x) || 1, 4); } }
+  resolveFormQuake(game.enemies,x,y,d,R,(e,d)=>hit(e,d,F.col),knock);
   addFx({ t: 0, update(dt) { this.t += dt; return this.t < 420; },
     draw() { const k = this.t / 420, sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = F.dark; ctx.lineWidth = 3;
       for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx, y + 12); for (let i = 1; i <= 4; i++) ctx.lineTo(sx + s * i * R / 4 * Math.min(1, k * 3), y + 12 + (i % 2 ? -3 : 3)); ctx.stroke(); }

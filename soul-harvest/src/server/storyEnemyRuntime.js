@@ -112,5 +112,5 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
  function snapshot(){
   return JSON.parse(JSON.stringify({map,now,nextMinion,partySize:encounter.partySize,playerLevel:encounter.playerLevel,journey,slots:[...slots.values()],entities:[...entities.values()].map(e=>({...e,atk:effects.saveAttack(e.atk)})),effects:effects.state,terrain:terrain.snapshot()}));
  }
- return {tick,damageEnemy,snapshot,entities,effects,terrain};
+ return {tick,damageEnemy,snapshot,entities,effects,terrain,clock:()=>now};
 }

@@ -1,3 +1,5 @@
+import {createStoryWeaponSouls} from './storyWeaponSouls.js';
+import {weaponSoulReady} from '../game/loot/weaponSoulEngine.js';
 import {createStoryMeleeMastery} from './storyMeleeMastery.js';
 import {createAttributeRules} from '../game/combat/attributeRules.js';
 import {createFormRules,FORMS} from '../game/combat/formRules.js';
@@ -27,7 +29,7 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
  if(offenseArena&&meleeExecution)throw Error('ambiguous offensive execution');
  if(offenseArena&&moves.ranged)throw Error('ranged execution not integrated');
  const L=kit.stats.mastery?.L||1;
- if(offenseArena&&kit.stats.wsoul&&typeof advancedMelee?.finisher!=='function')throw Error('weapon soul finisher execution not integrated');
+ if(offenseArena&&kit.stats.wsoul&&!weaponSoulReady(moves.type,kit.stats.wsoul.id))throw Error('unsupported weapon soul');
  if(offenseArena&&L>=30&&moves.type==='spear'&&typeof advancedMelee?.bolt!=='function')throw Error('spear mastery projectile execution not integrated');
  // Do not expose unsupported builds as fully playable. All callbacks here are
  // supplied by the trusted map layer, never by the intent payload.
@@ -48,12 +50,13 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
   formOf:forms.formOf,form:id=>FORMS[id],shards:(x,y,d,n,skip)=>resolveFormShards(liveTargets(),x,y,d,n,skip,{random,critChance:offensive.critChance,critMult:offensive.critMult,hit:formHit}),scheduleEchoRing:(x,y,d,r)=>rings.push({x,y,d,r,t:300}),
   reduceSkillCooldowns:m=>{for(let i=0;i<skillCD.length;i++)skillCD[i]=Math.max(0,skillCD[i]*m);},random,now:()=>f.clock});
  offensive=createAttributeRules({attrs:progress.attrs,kit},{classCritDmg:cr.classCritDmg,forcedCrit:cr.forcedCrit,killshot:cr.killshot,masteryCrit:mr.masteryCrit,formCrit:forms.formCrit,gearCrit:gr.gearCrit,gearDamageMult:gr.gearDamageMult,random});
+ const weaponSouls=route&&kit.stats.wsoul?createStoryWeaponSouls({fighter:f,kit,moves,targets:liveTargets,terrain,hitEnemy,setStatus,now:route.now,formOf:forms.formOf,attributes:offensive,random}):null;
  let spellPower=0;
  const computeSpellPower=()=>forms.formSpellPow(f.level,kit.stats.spell||0,kit.stats.spellPct||0)??Math.round((f.level*5+(kit.stats.spell||0)+offensive.spellBonus())*(1+(kit.stats.spellPct||0)/100));
  spellPower=computeSpellPower();
  const execution=route?{
   speed:()=>1+gr.gearAttackSpeed()+mr.fireRateBonus()+(moves.trait.mana?(kit.stats.castSpeed||0)/100:0),
-  chargeUpdate:mr.chargeUpdate,onFinisher:d=>{if(kit.stats.wsoul)advancedMelee.finisher(d,{fighter:f,kit,moves,hitEnemy,targets:liveTargets});},
+  chargeUpdate:mr.chargeUpdate,onFinisher:d=>weaponSouls?.onFinisher(d),
   reachBonus:mr.reachBonus,meleeDamage:offensive.meleeDamage,backstabBonus:mr.backstabBonus,stunBonus:mr.stunBonus,hitEnemy,onWeaponHit:gr.onWeaponHit,onMasteryHit:mr.onMasteryHit,
   onPlungeLand:()=>resolvePlungeLanding(f,liveTargets(),kit.stats,spellPower,hitEnemy)
  }:meleeExecution;
@@ -67,7 +70,7 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
   for(const k of keys)if(next[k]&&!input.held[k])input.edges[k]=true;
   input.seq=msg.seq;input.held=next;input.lastInputTick=input.tick;return true;
  }
- function setConnected(connected){f.connected=connected===true;clearInput();if(!f.connected)masteryActions?.cancel();}
+ function setConnected(connected){f.connected=connected===true;clearInput();if(!f.connected){masteryActions?.cancel();weaponSouls?.cancel();}}
  function resolveDamage({damage,sourceX,element}){
   if(!Number.isFinite(damage)||damage<=0||(sourceX!==undefined&&!Number.isFinite(sourceX)))throw Error('invalid trusted hit');
   if(!f.connected||f.dead)return false;
@@ -83,7 +86,7 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
   for(const [key,kind] of [['hpPotion','hp'],['mpPotion','mp']])if(input.edges[key])consumePotion(f,kind);
   f.animT++;tickDefenseTimers(f,dt);tickResources(f,dt);
   if(f.coyote>0)f.coyote-=dt;if(f.jumpBuf>0)f.jumpBuf-=dt;
-  masteryActions?.advance(dt);
+  masteryActions?.advance(dt);weaponSouls?.advanceTimers(dt);
   f.clock+=dt;if(f.flip>0)f.flip=Math.max(0,f.flip-dt/380);f.squash*=.78;
   stepStatus(f,dt,{clearInput:()=>{input.edges=idle();}});
   const petrified=!!f.stonePose&&!f.stonePose.done;
@@ -95,8 +98,8 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
   if(moved){if(melee)melee.finishPose();else if(!f.onGround)f.crouching=false;}
   spellPower=computeSpellPower();
  }
- function tickEffects(dt=STORY_STEP){if(!f.connected||f.dead)return;gr.tickGearEffects(dt);cr.tickClass(dt);gr.tickRecovery(dt);forms.updateForms(dt);
+ function tickEffects(dt=STORY_STEP){if(!f.connected||f.dead){weaponSouls?.cancel();return;}gr.tickGearEffects(dt);cr.tickClass(dt);gr.tickRecovery(dt);forms.updateForms(dt);
   for(let i=rings.length-1;i>=0;i--){const r=rings[i];if((r.t-=dt)<=0){rings.splice(i,1);resolveFormEcho(liveTargets(),r.x,r.y,r.d,r.r,formHit);}}
-  for(let i=waves.length-1;i>=0;i--)if(!advanceMasteryWave(waves[i],dt,liveTargets(),(e,d)=>{if(e.dead)return;e.lastWeapon=moves.type;formHit(e,d);}))waves.splice(i,1);for(let i=0;i<skillCD.length;i++)skillCD[i]=Math.max(0,skillCD[i]-dt);}
- return {fighter:f,moves,input,submit,resolveMelee:()=>melee?.resolve()??false,clearInput,setConnected,tick,tickEffects,resolveDamage,gearEffects:gr.effects,classEffects:cr.fx,masteryEffects:mr.fx,masteryQueue:()=>masteryActions?.snapshot()??null,offensiveAttributes:offensive};
+  for(let i=waves.length-1;i>=0;i--)if(!advanceMasteryWave(waves[i],dt,liveTargets(),(e,d)=>{if(e.dead)return;e.lastWeapon=moves.type;formHit(e,d);}))waves.splice(i,1);weaponSouls?.advanceEffects(dt);for(let i=0;i<skillCD.length;i++)skillCD[i]=Math.max(0,skillCD[i]-dt);}
+ return {fighter:f,moves,input,submit,resolveMelee:()=>melee?.resolve()??false,clearInput,setConnected,tick,tickEffects,resolveDamage,gearEffects:gr.effects,classEffects:cr.fx,masteryEffects:mr.fx,masteryQueue:()=>masteryActions?.snapshot()??null,weaponSoulPending:()=>weaponSouls?.pending()??null,offensiveAttributes:offensive};
 }

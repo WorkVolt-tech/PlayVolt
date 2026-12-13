@@ -32,16 +32,16 @@ export const CREATURE_WEAPON_TEXT={
  caller:'summons a temporary floating eye that shoots three void bolts at nearby enemies',
  husk:'raises dark crystal spikes that pull up to three foes toward the impact'
 };
-export function createCreatureWeaponPayloads({near,hurt,heal,ring,zapLine,addFx,ctx,worldToScreen,addPart,player,glow}){
- const live=o=>o&&!o.dead&&!o.hidden;
+export function createCreatureWeaponPayloads({near,hurt,heal,ring,zapLine,addFx,ctx,worldToScreen,addPart,player,glow,now=Date.now,isCurrent=()=>true,setStatus=(e,k,s)=>{e[k]=s;}}){
+ const live=o=>o&&isCurrent(o)&&!o.dead&&!o.hidden;
  const targets=(x,y,e,r,n)=>[...(live(e)&&Math.hypot(e.wx-x,e.y-y)<r?[e]:[]),...near(x,y,r,new Set(e?[e]:[]),n)].slice(0,n);
  const hit=(o,d,c,spectral=false)=>{if(!live(o)||player.dead)return 0;const before=o.hp;hurt(o,d,c,spectral);return Math.max(0,before-o.hp);};
  const slow=(o,t=1200)=>{if(live(o))o.slowT=Math.max(o.slowT||0,t);};
- const root=(o,t=500)=>applySoulControl(o,'stun',t);
- const freeze=(o,t=850)=>{if(!live(o))return;slow(o,1200);applySoulControl(o,'frozen',t);};
- const poison=(o,d,t=1500)=>{if(!live(o))return;const p=o.poison?.t>0?o.poison:null;o.poison={t:Math.max(t,p?.t||0),n:Math.max(1,p?.n||0),d:Math.max(p?.d||0,Math.max(1,Math.round(d))),k:p?.k||0};};
+ const root=(o,t=500)=>applySoulControl(o,'stun',t,now());
+ const freeze=(o,t=850)=>{if(!live(o))return;slow(o,1200);applySoulControl(o,'frozen',t,now());};
+ const poison=(o,d,t=1500)=>{if(!live(o))return;const p=o.poison?.t>0?o.poison:null;setStatus(o,'poison',{t:Math.max(t,p?.t||0),n:Math.max(1,p?.n||0),d:Math.max(p?.d||0,Math.max(1,Math.round(d))),k:p?.k||0});};
  const pull=(o,x,f=4)=>{if(live(o)&&!o.isBoss)o.vx=(o.vx||0)+Math.sign(x-o.wx)*f;};
- const guard=t=>guardSoul(player,t);
+ const guard=t=>guardSoul(player,t,now());
  const undead=o=>/Skeleton|Wraith|Ghost|Ghoul|Husk|Wisp|Walker|Bones|Necromancer|Caller|Witch|Colossus|Grave/i.test(o.type?.label||'');
  // Small readable silhouettes, not emoji or generic rectangles. Each is
  // rendered in the soul color; a pale rim preserves contrast on dark maps.
@@ -95,7 +95,7 @@ export function createCreatureWeaponPayloads({near,hurt,heal,ring,zapLine,addFx,
  ghoul(x,y,e,D){const c='#c5d8a0',o=targets(x,y,e,65,1)[0];if(!o)return;pulse(x,y,c,'claw',110,3,()=>{if(live(o)){const d=hit(o,D*.36,c);heal(Math.round(d*.2));impact(o,c,'claw');}},t=>glyph('claw',o.wx,o.y,c,t,1.15,-.3));},
  rot(x,y,e,D){const c='#93bc33';pulse(x,y,c,'bubble',350,3,()=>{for(const o of targets(x,y,e,70,3)){hit(o,D*.28,c);poison(o,D*.035);}},t=>{glow(worldToScreen(x),y,c,48,.3);for(let i=0;i<6;i++){const a=i*2.4+t*.002;glyph('bubble',x+Math.cos(a)*35,y+Math.sin(a)*18,c,t,.65);}});},
  plague(x,y,e,D){const c='#b8dc55';pulse(x,y,c,'fly',300,3,()=>{for(const o of targets(x,y,e,105,4)){hit(o,D*.18,c);poison(o,D*.045);}},t=>{for(let i=0;i<14;i++){const a=i*2.4+t*.005;glyph('fly',x+Math.cos(a)*(24+i%4*17),y+Math.sin(a*1.2)*27,c,t+i*19,.8);}});},
- hex(x,y,e,D){const c='#a8d65b';for(const o of targets(x,y,e,105,2)){hit(o,D*.62,c);if(live(o)){o.hexT=Math.max(o.hexT||0,Date.now()+2000);poison(o,D*.035);stamp('hex',o.wx,o.y-25,c,650,1.1);}}},
+ hex(x,y,e,D){const c='#a8d65b';for(const o of targets(x,y,e,105,2)){hit(o,D*.62,c);if(live(o)){o.hexT=Math.max(o.hexT||0,now()+2000);poison(o,D*.035);stamp('hex',o.wx,o.y-25,c,650,1.1);}}},
  miasma(x,y,e,D){const c='#c8ff88';for(const [i,o] of targets(x,y,e,130,3).entries())fly('bubble',x,y-5,o,c,280+i*90,v=>{hit(v,D*(i===0?.8:.45),c);poison(v,D*.05);burst(v.wx,v.y,c,28);},18);},
  brass(x,y,e,D){const c='#e8bd66',o=targets(x,y,e,80,1)[0];if(o){hit(o,D*.95,c);impact(o,c,'cog');}guard(250);stamp('shield',player.x,player.y-9,c,250,1.3);},
  tesla(x,y,e,D){const c='#88ddff';pulse(x,y,c,'coil',300,3,()=>{const o=targets(x,y,null,145,1)[0];if(o){zapLine({x,y:y-12},{x:o.wx,y:o.y},c);hit(o,D*.38,c);}},t=>{glyph('coil',x,y-5,c,t,1.4);glow(worldToScreen(x),y-15,c,13,.45);});},

@@ -12,3 +12,6 @@ export function advanceMasteryWave(w,dt,targets,hit){
  for(const e of targets)if(!e.dead&&!w.hit.has(e)&&Math.abs(e.wx-x)<22&&Math.abs(e.y-w.y)<50){w.hit.add(e);hit(e,w.dmg);e.vy=Math.min(e.vy||0,-4);}
  return w.t*.55<w.dist;
 }
+
+// Original heavy-form quake contact and control.
+export function resolveFormQuake(targets,x,y,d,R,hit,knock){for(const e of formFoesNear(targets,x,y,R)){hit(e,d);if(!e.isBoss){e.vy=Math.min(e.vy||0,-5);e.stun=Math.max(e.stun||0,500);knock(e,Math.sign(e.wx-x)||1,4);}}}
