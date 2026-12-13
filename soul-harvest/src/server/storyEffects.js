@@ -1,3 +1,4 @@
+import {createStoryEndBosses} from './storyEndBosses.js';
 import {createStoryFinalRegionBosses} from './storyFinalRegionBosses.js';
 import {createStoryLateBosses} from './storyLateBosses.js';
 import {createStoryMidBosses} from './storyMidBosses.js';
@@ -14,7 +15,7 @@ import {stepStoryEnemyShots} from './storyEnemyShots.js';
 import {climbEnemy} from '../game/combat/enemyMovementRules.js';
 import {snapshotBaseAttack,restoreBaseAttack} from '../game/combat/baseEnemyAttacks.js';
 export function newStoryEffectState(){return {now:0,nextSeq:0,queue:[],shots:[],hazards:[]};}
-export function createStoryEffects({map,terrain,state=newStoryEffectState(),target,sourceKey,getSource,spawnMinion,minionCount,shockwave,spawnReinforcement=()=>{throw Error('missing reinforcement adapter')},reinforcementCount=()=>0,bossPattern=null,spawnTurret=()=>{throw Error('missing turret adapter')},turretCount=()=>0,reel=()=>{throw Error('missing reel adapter')},random=Math.random}){
+export function createStoryEffects({map,terrain,state=newStoryEffectState(),target,sourceKey,getSource,spawnMinion,minionCount,shockwave,spawnReinforcement=()=>{throw Error('missing reinforcement adapter')},reinforcementCount=()=>0,bossPattern=null,spawnTurret=()=>{throw Error('missing turret adapter')},turretCount=()=>0,reel=()=>{throw Error('missing reel adapter')},force=()=>{throw Error('missing force adapter')},random=Math.random}){
  if(!Number.isFinite(state.now)||state.now<0||!Number.isSafeInteger(state.nextSeq)||state.nextSeq<0||!Array.isArray(state.queue)||!Array.isArray(state.shots))throw Error('invalid trusted effect state');
  if(typeof target!=='function'||typeof sourceKey!=='function'||typeof getSource!=='function')throw Error('missing trusted enemy adapters');
  const source=key=>{
@@ -48,14 +49,16 @@ export function createStoryEffects({map,terrain,state=newStoryEffectState(),targ
  Object.assign(byId,late.byId);
  const finalRegion=createStoryFinalRegionBosses({target,terrain,shots:state.shots,sourceKey,schedule,spawnMinion,minionCount,shockwave,groundHazard:hazards.groundHazard,hazard:hazards.hazard,cameraY:e=>verticalViewAnchor(target(e)?.y??e.y,terrain.height??390),random});
  Object.assign(byId,finalRegion.byId);
- const types={...base.types,...early.types,...mid.types,...late.types,...finalRegion.types};
+ const end=createStoryEndBosses({target,terrain,shots:state.shots,sourceKey,schedule,shockwave,groundHazard:hazards.groundHazard,force,gravekeeper:early.types.gravekeeper,random});
+ Object.assign(byId,end.byId);
+ const types={...base.types,...early.types,...mid.types,...late.types,...finalRegion.types,...end.types};
  // Register map-owned boss challenge definitions before restoring an active attack.
  if(bossPattern){
   if(!Object.hasOwn(types,bossPattern.typeId))throw Error('unsupported boss type');
   elite.sequence(types[bossPattern.typeId],bossPattern.pattern,false);
   Object.assign(byId,elite.byId);
  }
- const deps={...base,types,byId,signatures:regional.signatures,climb:climbEnemy,minionCount,random,elite,early,mid,late,finalRegion};
+ const deps={...base,types,byId,signatures:regional.signatures,climb:climbEnemy,minionCount,random,elite,early,mid,late,finalRegion,end};
  function advanceTimers(dt){
   if(!Number.isFinite(dt)||dt<0)throw Error('invalid effect time');
   state.now+=dt;
@@ -66,7 +69,8 @@ export function createStoryEffects({map,terrain,state=newStoryEffectState(),targ
    const e=source(t.sourceKey);
    // Do not retarget a departed map. Target-dependent delayed effects
    // expire when no eligible target remains; fixed-location events still run.
-   if(t.event.kind==='clockworkSaw')finalRegion.execute(e,t.event);
+   if(['seraphFeather','devourBarrage'].includes(t.event.kind))end.execute(e,t.event);
+   else if(t.event.kind==='clockworkSaw')finalRegion.execute(e,t.event);
    else if(['mirrorPhantom','thornFollowup'].includes(t.event.kind))late.execute(e,t.event);
    else if(!(['darkStream','hail'].includes(t.event.kind)&&!target(e)))regional.execute(e,t.event);
    state.queue.splice(state.queue.indexOf(t),1);

@@ -13,7 +13,7 @@ function setup(state=newStoryEffectState()){
  return {...r,add,enemies,minions,waves,setTarget:v=>player=v};
 }
 test('combined registry selects and restores original signature and base attacks',()=>{
- const r=setup(),e=r.add('bramble_husk','s1:0');assert.equal(Object.keys(r.deps.byId).filter(id=>!id.startsWith('adaptive:')&&!id.startsWith('challenge:')&&!['roadwarden:','hollowstag:','gravekeeper:','toadking:','artificer:','turret:','rimetroll:','mirrorknight:','thornwing:','colossus:','bogmother:','clockwork:','frostwraith:'].some(prefix=>id.startsWith(prefix))).length,40);
+ const r=setup(),e=r.add('bramble_husk','s1:0');assert.equal(Object.keys(r.deps.byId).filter(id=>!id.startsWith('adaptive:')&&!id.startsWith('challenge:')&&!['roadwarden:','hollowstag:','gravekeeper:','toadking:','artificer:','turret:','rimetroll:','mirrorknight:','thornwing:','colossus:','bogmother:','clockwork:','frostwraith:','seraph:','devourer:','archivist:','sovereign:'].some(prefix=>id.startsWith(prefix))).length,40);
  assert.equal(stepStoryEnemyAI(e,16,[p],r.deps),p.id);assert.equal(e.atk.attackId,'signature:bramble_husk');
  assert.equal(r.restoreAttack(r.saveAttack(e.atk)).original,e.atk.original);
  e.atk=null; e.cool=0;const near={...p,x:125,y:100};stepStoryEnemyAI(e,16,[near],r.deps);assert.equal(e.atk.attackId,'skeleton:slash');assert.equal(e.sigDone,false);

@@ -1,3 +1,4 @@
+import {applyEndBossForce} from '../game/combat/endBossAttacks.js';
 import {eliteMutationAt,elementalEnemyType,vampiricRecovery,bossChallengePattern} from '../game/combat/eliteEnemyRules.js';
 // Internal enemy-only simulation, NOT a client-facing endpoint.
 import {MAPS} from '../game/world/maps.js';
@@ -10,7 +11,7 @@ import {targetMetrics,faceTarget} from '../game/combat/enemyAIRules.js';
 import {walkEnemy,patrolEnemy,driftEnemy,separateGroundEnemies} from '../game/combat/enemyMovementRules.js';
 import {beginEnemyAttack,enemyAttackProgress,advanceEnemyAttack,traceEnemyBlade,resolvePartyEnemyContacts} from '../game/combat/enemyAttackRules.js';
 import {reactEnemy,stepEnemyState,enemyWaveContact} from '../game/combat/enemyStateRules.js';
-export const SUPPORTED_STORY_BOSSES=Object.freeze(['warden','roadwarden','hollowstag','gravekeeper','toadking','artificer','rimetroll','mirrorknight','thornwing','colossus','bogmother','clockwork','frostwraith']);
+export const SUPPORTED_STORY_BOSSES=Object.freeze(['warden','roadwarden','hollowstag','gravekeeper','toadking','artificer','rimetroll','mirrorknight','thornwing','colossus','bogmother','clockwork','frostwraith','seraph','devourer','archivist','sovereign']);
 export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,resolveDamage,onDefeat=()=>{},onCut=()=>{},checkpoint=null}){
  const m=Object.hasOwn(MAPS,map)?MAPS[map]:null;
  if(!m||(m.boss&&(!SUPPORTED_STORY_BOSSES.includes(m.boss.t)||m.boss.secret))||m.legendary||m.mode||m.dailyBoss||m.curse||['bogs','sinkers','pendulums','ice','icicles','winds','updrafts'].some(k=>m[k]?.length))throw Error('unsupported enemy lifecycle map '+map);
@@ -20,7 +21,7 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
  const entities=new Map(),slots=new Map(),pinned=new Map();
  const target=e=>pinned.get(e.key)||enemyTarget(e,players,e.isBoss?{range:Infinity,height:Infinity}:undefined);
  const eligible=()=>players.filter(p=>p.map===map&&p.connected!==false&&!p.dead&&p.hp>0);
- const effects=createStoryEffects({map,terrain,state:checkpoint?.effects||newStoryEffectState(),target,sourceKey:e=>e.key,getSource:k=>entities.get(k),spawnMinion,minionCount:()=>[...entities.values()].filter(e=>e.minion&&!e.dead).length,shockwave,spawnTurret,turretCount:()=>[...entities.values()].filter(e=>e.typeId==='turret'&&!e.dead).length,reel,bossPattern:encounter.boss?{typeId:encounter.boss.type,pattern:bossChallengePattern(m.boss,m.region)}:null,spawnReinforcement,reinforcementCount:e=>[...entities.values()].filter(m=>!m.dead&&m.mutationOwnerKey===e.key).length,random});
+ const effects=createStoryEffects({map,terrain,state:checkpoint?.effects||newStoryEffectState(),target,sourceKey:e=>e.key,getSource:k=>entities.get(k),spawnMinion,minionCount:()=>[...entities.values()].filter(e=>e.minion&&!e.dead).length,shockwave,spawnTurret,turretCount:()=>[...entities.values()].filter(e=>e.typeId==='turret'&&!e.dead).length,reel,force:(e,kind)=>{for(const p of eligible())applyEndBossForce(e,p,kind);},bossPattern:encounter.boss?{typeId:encounter.boss.type,pattern:bossChallengePattern(m.boss,m.region)}:null,spawnReinforcement,reinforcementCount:e=>[...entities.values()].filter(m=>!m.dead&&m.mutationOwnerKey===e.key).length,random});
  const typeFor=id=>{if(!Object.hasOwn(effects.deps.types,id))throw Error('unsupported enemy '+id);return effects.deps.types[id];};
  function hydrate(raw){
   const e={...raw};
