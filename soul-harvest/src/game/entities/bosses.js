@@ -1,3 +1,4 @@
+import {emitSharedAttack} from '../sharedCombat.js';
 // The region bosses. Each has its own body, its own attacks and its own rhythm; every attack is telegraphed and
 import { SOULS } from '../combat/souls.js';
 import { S, VW, WORLD_W, cam, ctx, shake } from '../core/state.js';
@@ -15,7 +16,7 @@ import { surfaceAt } from '../world/level.js';
 
 // ── hazards ──────────────────────────────────────
 export const hazards = [];
-export function hazard(o) { hazards.push({ t: 0, warn: 700, active: 300, dmg: 15, hit: false, ...o }); }
+export function hazard(o) { const h={ t: 0, warn: 700, active: 300, dmg: 15, hit: false, ...o };hazards.push(h);const {x,top,w,floor,style,ceil,warn,active,dmg,tick}=h;emitSharedAttack('hazard',null,{x,y:top,w,h:h.h,floor,style,ceil,warn,active,dmg,tick}); }
 export function updateHazards(dt) {
   for (let i = hazards.length - 1; i >= 0; i--) {
     const h = hazards[i]; h.t += dt;

@@ -1,4 +1,4 @@
-import {interceptSharedHit,updateSharedReplica} from '../sharedCombat.js';
+import {interceptSharedHit,updateSharedReplica,emitSharedAttack} from '../sharedCombat.js';
 import { encounterBalance, journeyBalance } from '../combat/difficulty.js';
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
 import { ptsHitRect, sweep } from '../combat/blade.js';
@@ -173,7 +173,7 @@ export class Enemy {
       // A short, visible advance rather than an invulnerable teleport.
       this.vx=this.dir*5;
     }
-    this.state = 'windup'; this.stateT = 0; this.hitDone = false; this.bladePrev = null; this.face();
+    this.state = 'windup'; this.stateT = 0; this.hitDone = false; this.sharedAttackSent=false; this.bladePrev = null; this.face();
     if (atk.onWindup) atk.onWindup(this);
   }
   get prog() {                                   // 0→1 progress through the current state
@@ -265,6 +265,9 @@ export class Enemy {
     } else if (this.state === 'active') {
       if (a.move) a.move(this, this.prog, dt);
       this.traceBlade();
+      if(a.box&&!this.sharedAttackSent){
+        const b=a.box(this);if(b){this.sharedAttackSent=true;emitSharedAttack('melee',this,{x:b.x,y:b.y-b.h/2,w:b.w,h:b.h,dmg:Math.round(a.dmg*this.dmgMul),warn:0,active:Math.max(180,a.active),style:'nova'});}
+      }
       if (a.box && !this.hitDone) {
         // sword swings hit only where the traced blade passes; other attacks (charges, slams, bites) use their body box
         let hit;
@@ -376,6 +379,7 @@ export function shockwave(e, radius, dmg, col) {        // ground slam: hits if 
   addPart(e.wx - 20, e.y + e.h / 2, '#6a5a6a', 8, 5); addPart(e.wx + 20, e.y + e.h / 2, '#6a5a6a', 8, 5);
   shake.t = Math.max(shake.t, 8);
   e.ring = { r: 0, max: radius, col, life: 260 };
+  emitSharedAttack('wave',e,{x:e.wx,y:e.y+e.h/2-20,w:radius*2,h:20,dmg,warn:0,active:180,style:'nova'});
   const p = playerBox();
   if (Math.abs(player.x - e.wx) < radius && Math.abs((p.y + p.h / 2) - (e.y + e.h / 2)) < 20) { const h0 = player.hp; player.takeDmg(dmg, e.wx); if (player.hp < h0 && e.type?.elem) player.afflict(e.type.elem); }
 }
@@ -385,7 +389,9 @@ export function drawRing(e, sx) {
   ctx.beginPath(); ctx.ellipse(sx, e.y + e.h / 2, 10 + k * g.max, 4 + k * 8, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
 }
 export function shoot(e, ang, speed, opts) {
-  enemyShots.push({ wx: e.wx + Math.cos(ang) * 14, y: e.y - 8 + Math.sin(ang) * 14, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, r: 6, dmg: 12, col: '#bb55ff', life: 220, homing: 0, ...opts });
+  const shot={ wx: e.wx + Math.cos(ang) * 14, y: e.y - 8 + Math.sin(ang) * 14, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, r: 6, dmg: 12, col: '#bb55ff', life: 220, homing: 0, ...opts };
+  enemyShots.push(shot);
+  const {wx,y,vx,vy,r,dmg,col,life,grav,roll,elem}=shot;emitSharedAttack('shot',e,{x:wx,y,vx,vy,r,dmg,col,life,grav,roll,elem});
 }
 // ground enemies climb after the player: hop onto the platform above when close enough
 export function climb(e) {

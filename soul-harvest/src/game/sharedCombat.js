@@ -1,19 +1,21 @@
 // Opt-in shared HP experiment. Never grants story rewards for server deaths.
-import {S} from './core/state.js';
+import {S,enemyShots} from './core/state.js';
+import {hazards} from './entities/bosses.js';
 import {game} from './game.js';
 import {world} from './world/world.js';
-let context=null,queue=[],serial=0;
+let context=null,queue=[],serial=0,attacks=[],seen=new Map();
 const states=new Set(['chase','windup','active','recover']);
 const finite=(v,f=0)=>Number.isFinite(v)?v:f;
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,finite(v,lo)));
 export const sharedPreview=()=>new URLSearchParams(location.search).get('sharedCombat')==='1';
-export function resetShared(){context=null;queue=[];serial++;}
+export function resetShared(){context=null;queue=[];attacks=[];seen.clear();serial++;}
 export function beginShared(party,map){if(context?.party!==party||context?.map!==map){resetShared();context={party,map,ready:false};}return serial;}
-export function sharedBatch(){return {seeds:game.enemies.filter(e=>e.partyKey&&!e.dead).slice(0,100).map(e=>({key:e.partyKey,hp:e.sharedBaseHp||e.maxHp,x:e.wx,y:e.y,pose:{dir:e.dir,state:e.state,stateT:e.stateT,animT:e.animT,hidden:!!e.hidden,ground:!!e.onGround,attack:Object.keys(e.type.attacks||{}).find(k=>e.type.attacks[k]===e.atk?.original)||null,windup:e.atk?.windup,active:e.atk?.active,recover:e.atk?.recover,heavy:!!e.atk?.heavy,swing:!!e.atk?.swing,pose:e.atk?.pose||null}})),hits:queue.slice(0,100)};}
-export function applyShared(data,token,hits){
+export function sharedBatch(){const events=attacks.slice(0,40);return {events,seeds:[...events.map(event=>({key:'attack_event',event})),...game.enemies.filter(e=>e.partyKey&&!e.dead).slice(0,100-events.length).map(e=>({key:e.partyKey,hp:e.sharedBaseHp||e.maxHp,x:e.wx,y:e.y,pose:{dir:e.dir,state:e.state,stateT:e.stateT,animT:e.animT,hidden:!!e.hidden,ground:!!e.onGround,attack:Object.keys(e.type.attacks||{}).find(k=>e.type.attacks[k]===e.atk?.original)||null,windup:e.atk?.windup,active:e.atk?.active,recover:e.atk?.recover,heavy:!!e.atk?.heavy,swing:!!e.atk?.swing,pose:e.atk?.pose||null}}))],hits:queue.slice(0,100)};}
+export function applyShared(data,token,hits,events=[]){
  if(token!==serial||!context||data?.party!==context.party||world.mapId!==context.map)return false;
  const sent=new Set(hits.map(h=>h.id));queue=queue.filter(h=>!sent.has(h.id));
  const rows=new Map((data.enemies||[]).map(r=>[r.key,r]));context.ready=true;context.leader=!!data.leader;context.last=performance.now();
+ if(data.leader){const sentEvents=new Set(events.map(e=>e.id));attacks=attacks.filter(e=>!sentEvents.has(e.id));}else{attacks=[];for(const event of data.attacks||[])receiveAttack(event);}
  for(const e of game.enemies){const r=rows.get(e.partyKey);if(!r)continue;
   e.sharedBaseHp??=e.maxHp;e.sharedManaged=true;e.maxHp=r.maxHp;e.hp=r.hp;
   if(!data.leader&&!e.dead){
@@ -40,4 +42,26 @@ export function updateSharedReplica(e,dt){
  const k=Math.min(1,dt/65);e.wx+=(p.x-e.wx)*k;e.y+=(p.y-e.y)*k;e.dir=p.dir;e.state=p.state;e.atk=p.atk;e.hidden=p.hidden;e.onGround=p.ground;e.vx=0;e.vy=0;
  e.stateT=p.stateT;e.animT=p.animT;e.hitFlash=Math.max(0,(e.hitFlash||0)-dt);
  return true;
+}
+
+const styles=new Set(['roots','bones','poison','tentacle','tendril','pillar','icicle','steam','nova','fire','beam']);
+export function emitSharedAttack(kind,source,fields){
+ if(!context?.ready||!context.leader||!sharedPreview()||S.mode!=='world'||world.mapId!==context.map||source&&!source.sharedManaged)return;
+ if(attacks.length>=240)return;
+ const id=crypto.randomUUID();attacks.push({id,kind,...fields});seen.set(id,performance.now());
+}
+function receiveAttack(a){
+ if(!a||typeof a.id!=='string'||seen.has(a.id))return;
+ const now=performance.now();for(const [id,t] of seen)if(now-t>30000)seen.delete(id);seen.set(a.id,now);
+ if(!Number.isFinite(a.x)||!Number.isFinite(a.y))return;
+ const x=clamp(a.x,-1000,100000),y=clamp(a.y,-1000,100000),dmg=clamp(a.dmg,0,1000),age=clamp(a.age,0,5000);
+ if(a.kind==='shot'){
+  const life=clamp(a.life,1,600)-Math.floor(age/16.67);if(life<=0)return;
+  const vx=clamp(a.vx,-40,40),vy=clamp(a.vy,-40,40);
+  enemyShots.push({wx:x+vx*age/16.67,y:y+vy*age/16.67,vx,vy,r:clamp(a.r,1,100),dmg,col:typeof a.col==='string'?a.col.slice(0,40):'#bb55ff',life,homing:0,grav:clamp(a.grav,-2,2),roll:!!a.roll,elem:typeof a.elem==='string'?a.elem:null,sharedReplica:true});
+ }else if(['hazard','melee','wave'].includes(a.kind)){
+  const warn=clamp(a.warn,0,10000),active=clamp(a.active,50,10000);
+  if(age>=warn+active+260)return;
+  hazards.push({x,top:y,h:clamp(a.h,1,1000),w:clamp(a.w,1,2000),floor:finite(a.floor,y+finite(a.h,20)),style:styles.has(a.style)?a.style:'nova',ceil:finite(a.ceil,y-200),warn,active,dmg,t:Math.min(age,warn),hit:false,tick:a.tick?clamp(a.tick,100,5000):0,sharedReplica:true});
+ }
 }
