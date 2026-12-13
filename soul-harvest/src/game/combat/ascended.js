@@ -1,3 +1,4 @@
+import {createSoulreaverActives} from './soulreaverActiveRules.js';
 // The nine actives of the ascended classes (Soulreaver, Bloodsovereign, Voidlord) — see CLASSES in classes.js.
 import { classFx, hasSpec, nodeRank, skillDmg, skillHit } from './classes.js';
 import { addFx, drawBat } from './skills.js';
@@ -24,38 +25,11 @@ const run = (id, col) => (e, dmg) => skillHit(e, dmg, id, col);
 const asc = { thralls: null, eternal: null };
 export function resetAscended() { asc.thralls = null; asc.eternal = null; }
 
+function soulreaverActives(){return createSoulreaverActives({player,asc,treeRank:nodeRank,skillDmg,skillHit,art,later:(ms,fn)=>game.later(ms,fn),addFx,targets:()=>game.enemies,heal,grantSoul:()=>{player.souls=(player.souls||0)+1;updateSouls();},ctx,worldToScreen,glow,impact:n=>{shake.t=Math.max(shake.t,n);},flash,addPart,floatTxt});}
 export const ASC_CAST = {
-  // 💀 a giant spectral scythe sweeps both sides; each foe cut heals and gives a soul
-  reap(r, k) {
-    const d = skillDmg('reap', r) * k, sweep = (m, delay) => game.later(delay, () => {
-      shake.t = Math.max(shake.t, 7);
-      const x = player.x, y = player.y;
-      addFx({ t: 0, update(dt) { this.t += dt; return this.t < 360; },
-        draw() { const kk = this.t / 360, sx = worldToScreen(x); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - kk; ctx.strokeStyle = '#e8d0ff'; ctx.lineWidth = 10 * (1 - kk) + 2;
-          ctx.beginPath(); ctx.arc(sx, y - 6, 70 + kk * 120, -Math.PI * .95, Math.PI * .95 * (kk * 2 - 1)); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); } });
-      art({ mode: 'area', R: 220, D: d * m, col: '#e8d0ff', label: delay === 0, onHit(e, got) { if (got) { heal(Math.round(player.maxHp * .03)); player.souls = (player.souls || 0) + 1; updateSouls(); addPart(e.wx, e.y, '#e8d0ff', 6, 3); } } }, run('reap', '#e8d0ff'));
-    });
-    sweep(1, 0);
-    const t = nodeRank('twinreap'); if (t) sweep([.5, .75, 1][t - 1], 320);
-  },
-  // 🔱 untouchable; foes near you burn
-  eternal(r, k) {
-    const ms = (2 + .5 * r) * 1000, d = skillDmg('eternal', r) * k, rad = nodeRank('radiance');
-    player.iframes = Math.max(player.iframes, ms); asc.eternal = { t: ms, tick: 0, d, heal: rad ? [.3, .45, .6][rad - 1] * player.maxHp / (ms / 300) : 0 };
-    flash('#e8d0ff', .25); floatTxt(player.x, player.y - 64, 'ETERNAL GUARD', '#e8d0ff');
-  },
-  // 🌠 soul bolts rain on foes around you
-  storm(r, k) {
-    const d = skillDmg('storm', r) * k, n = 10 + 4 * nodeRank('tempest'), ts = foes().filter(e => Math.abs(e.wx - player.x) < 420 && Math.abs(e.y - player.y) < 260);
-    if (!ts.length) return false;
-    for (let i = 0; i < n; i++) game.later(i * 80, () => {
-      const live = ts.filter(e => !e.dead); const e = live[i % Math.max(1, live.length)]; if (!e) return;
-      const x = e.wx + (Math.random() - .5) * 16, y0 = e.y - 220;
-      addFx({ t: 0, update(dt) { this.t += dt; if (this.t >= 180 && !this.hit) { this.hit = true; if (!e.dead) skillHit(e, d, 'storm', '#e0c8ff'); addPart(x, e.y, '#e8d0ff', 6, 3); } return this.t < 260; },
-        draw() { const kk = Math.min(1, this.t / 180), sx = worldToScreen(x), y = y0 + (e.y - y0) * kk; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#e8d0ff'; ctx.globalAlpha = .8; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, y - 26); ctx.lineTo(sx, y); ctx.stroke(); ctx.restore(); glow(sx, y, '#e8d0ff', 9, .7); } });
-    });
-    floatTxt(player.x, player.y - 64, 'SOUL STORM', '#e8d0ff');
-  },
+  reap(r,k){return soulreaverActives().handlers.reap(r,k);},
+  eternal(r,k){return soulreaverActives().handlers.eternal(r,k);},
+  storm(r,k){return soulreaverActives().handlers.storm(r,k);},
 
   // 🌊 weapon strike, then a blood wave through every foe
   crimson(r, k) {
@@ -124,8 +98,7 @@ function pool(x, y, d) {
 
 // per frame: Eternal Guard's burning aura, the blood thralls
 export function updateAscended(dt) {
-  const eg = asc.eternal;
-  if (eg) { eg.t -= dt; if ((eg.tick += dt) >= 300) { eg.tick = 0; for (const e of foes()) if (Math.abs(e.wx - player.x) < 70 && Math.abs(e.y - player.y) < 60) skillHit(e, eg.d, 'eternal', '#e8d0ff'); if (eg.heal) heal(Math.round(eg.heal)); } if (eg.t <= 0) asc.eternal = null; }
+  soulreaverActives().tick(dt);
   const th = asc.thralls;
   if (th) {
     if (!(hasSpec('bloodlord') && player.hp > player.maxHp * .5)) th.t -= dt;

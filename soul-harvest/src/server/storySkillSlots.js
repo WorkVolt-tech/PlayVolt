@@ -8,7 +8,7 @@ import {BASE_ACTIVE_IDS} from '../game/combat/baseSoulRules.js';
 import {LEGENDARY_ACTIVE_IDS} from '../game/combat/legendaryActiveRules.js';
 import {skillCastPower,skillCastCooldown} from '../game/combat/skillCastRules.js';
 import {FORMS} from '../game/combat/formRules.js';
-const {NODE,CLASSES}=createClassCatalogue();
+const {NODE,CLASSES,ASCEND_LEVEL}=createClassCatalogue();
 export function createStorySkillSlots({fighter,kit,progress,forms,classRules,effects,classActives=null,spellPower,cooldowns=[0,0]}){
  const active=()=>fighter.connected!==false&&!fighter.dead&&fighter.hp>0;
  let aimUp=false;
@@ -19,6 +19,7 @@ export function createStorySkillSlots({fighter,kit,progress,forms,classRules,eff
   if(id.startsWith('c_')){
    const node=id.slice(2),n=NODE[node],rank=progress.tree?.[node];
    if(!n||n.kind!=='active'||n.cls!==progress.cls||!Number.isInteger(rank)||rank<1||rank>n.max||typeof classActives?.[node]!=='function')return null;
+   if(CLASSES[n.cls].ascended&&(!(fighter.level>=ASCEND_LEVEL)||progress.flags?.hadClass))return null;
    return {sk:{id,cls:true,node,mp:n.mp,cd:n.cd,col:CLASSES[n.cls].col},rank};
   }
   if(!(LEGENDARY_ACTIVE_IDS.includes(id)||effects.supported?.(id)===true)||!Object.hasOwn(SOUL,id))return null;
