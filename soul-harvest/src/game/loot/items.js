@@ -1,4 +1,5 @@
 // Loot: every piece of gear you find is its own roll — a base item (its look and base stats), an item level,
+import {GUARDIAN_SOULS,guardianSoul,guardianMarbleId} from './guardianSouls.js';
 import { CREATURE_SOULS } from '../combat/souls.js';
 import { ITEMS, itemDef, baseStats } from '../gear.js';
 import { WSOUL_COL, wsoulDesc } from './soulWeaponCatalogue.js';
@@ -248,6 +249,7 @@ for (const s of CREATURE_SOULS) {                         // creature-soul marbl
   const [a, b] = s.parents, A = SOUL_FX[a], B = SOUL_FX[b];
   SOUL_FX[s.id] = { of: s.from, col: s.col, desc: p => (a === b ? A.desc(p) : `${A.desc(Math.max(1, Math.round(p * .65)))} · ${B.desc(Math.max(1, Math.round(p * .65)))}`) };
 }
+for(const [id,g] of Object.entries(GUARDIAN_SOULS))SOUL_FX[guardianMarbleId(id)]={of:g.name,col:g.col,desc:p=>`8% chance on hit, 5-second cooldown: ${g.desc}`};
 // stacking: the same soul in several marbles adds up, capped at power 5 (see loot/effects.js)
 export const infuseCost = tier => ({ souls: 15 * (tier + 1), dust: 6 * (tier + 1) });
 export const gemTierFor = lv => (lv >= 15 ? 2 : lv >= 8 ? 1 : 0);
@@ -302,7 +304,7 @@ export function rollRarity(options={}){
 }
 
 let uidSeq = Date.now() % 100000;
-export function rollItem(slot, base, lv, { rarity, floor, luck, rollLuck=0, setId=null } = {}) {
+export function rollItem(slot, base, lv, { rarity, floor, luck, rollLuck=0, setId=null, guardian=null } = {}) {
   const rar = RARITY[rarity || rollRarity({ floor, luck })];
   const inst = { uid: 'i' + (uidSeq++).toString(36) + Math.floor(Math.random() * 1e4).toString(36), slot, base, rarity: rar.id, lv: gearLevel(lv), balanceV:2, affixes: [], elem: null, special: null, sockets: [] };
   if(setId&&Object.hasOwn(SETS,setId)&&SETS[setId].pieces.includes(base)&&rar.i>=2&&inst.lv>=SETS[setId].min)inst.setId=setId;
@@ -326,6 +328,12 @@ export function rollItem(slot, base, lv, { rarity, floor, luck, rollLuck=0, setI
   if(rar.id==='mythic'){
    if(isWeapon&&Math.random()<.25){const ids=Object.keys(WSOUL_COL).filter(id=>['venom','thorn','gear','holy','void','bat','bone','ghost','blood','shadow','lightning','ice','skull','drain','fire'].includes(id));inst.soul=ids[ri(0,ids.length-1)];}
    if(!isWeapon){const keys=Object.keys(GEMS),souls=Object.keys(SOUL_FX).filter(id=>['bat','bone','ghost','blood','shadow','lightning','ice','skull','drain','fire','venom','thorn','gear','holy','void'].includes(id));inst.sockets[0]={t:keys[ri(0,keys.length-1)],tier:1,soul:souls[ri(0,souls.length-1)]};}
+  }
+  const g=rar.id==='mythic'?guardianSoul(guardian):null;
+  if(g){
+   inst.guardian=guardian;
+   if(isWeapon)inst.soul=g.base;
+   else inst.sockets[0]={t:'sapphire',tier:2,soul:guardianMarbleId(guardian)};
   }
   return inst;
 }
@@ -388,7 +396,8 @@ export function itemCard(inst) {
   if (inst.special) lines.push({ t: `${SPECIALS[inst.special].name}: ${SPECIALS[inst.special].desc}`, c: r.col });
   if (inst.slot === 'weapon' && (baseItem('weapon', inst.base) || {}).blood) lines.push({ t: 'Blood-forged: +0.6% damage per VIT point', c: '#ff4a5a' });
   if (inst.ammo && AMMO[inst.ammo]) lines.push({ t: `Loaded: ${AMMO[inst.ammo].name} rounds — ${AMMO[inst.ammo].desc}`, c: AMMO[inst.ammo].col });
-  if (inst.soul && inst.slot === 'weapon') { const b = baseItem('weapon', inst.base); lines.push({ t: wsoulDesc(b.type, inst.soul), c: WSOUL_COL[inst.soul] }); }
+  if(inst.guardian&&guardianSoul(inst.guardian)){const g=guardianSoul(inst.guardian);lines.push({t:g.name+': '+g.desc,c:g.col});}
+  if (inst.soul && inst.slot === 'weapon' && !inst.guardian) { const b = baseItem('weapon', inst.base); lines.push({ t: wsoulDesc(b.type, inst.soul), c: WSOUL_COL[inst.soul] }); }
   for (const g of inst.sockets) lines.push(g ? { t: `Socket: ${gemName(g)}${g.soul ? ' · ' + SOUL_FX[g.soul].desc(g.tier + 1) : ''}`, c: GEMS[g.t].col, marble: { ...g, scol: g.soul ? SOUL_FX[g.soul].col : null } } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
   return { name: itemName(inst), rarity: r.name, col: itemColor(inst), sub: `${set?'Set ('+r.name+')':r.name}${inst.slot === 'weapon' ? ' ' + FAMILY_NAME[FAMILY[(baseItem('weapon', inst.base) || {}).type]] : ''} · Requires level ${inst.lv}`, lines };
 }
@@ -482,6 +491,7 @@ export function validApprovedItem(i){
  if(i.elem){const range=elemRange(i.lv,i.rarity);if(i.slot!=='weapon'||!own(ELEMENTS,i.elem.t)||!Number.isFinite(i.elem.v)||i.elem.v<range[0]||i.elem.v>range[1])return false;}
  if(i.special){if(!own(SPECIALS,i.special))return false;const spec=SPECIALS[i.special];if(rar.i<3||spec.mythic&&i.rarity!=='mythic'||!(spec.slot==='any'||spec.slot===(i.slot==='weapon'?'weapon':'armor')))return false;}
  for(const g of i.sockets)if(g!==null&&(!g||!own(GEMS,g.t)||!Number.isInteger(g.tier)||g.tier<0||g.tier>2||g.soul&&!own(SOUL_FX,g.soul)))return false;
+ if(i.guardian&&(!guardianSoul(i.guardian)||i.rarity!=='mythic'||i.slot==='weapon'&&i.soul!==guardianSoul(i.guardian).base))return false;
  if(i.setId&&(!own(SETS,i.setId)||setFor(i)!==i.setId))return false;
  if(i.ammo&&(i.slot!=='weapon'||!own(AMMO,i.ammo)||!GUN_TYPES.has(baseItem(i.slot,i.base).type)))return false;
  return true;
