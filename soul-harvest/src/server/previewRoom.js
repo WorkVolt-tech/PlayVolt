@@ -9,11 +9,12 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
  const story=mode==='story',coop=mode!=='duel',version=story?storyRules.version:coop?COOP_VERSION:SLICE_VERSION;
  const rules=story?storyRules:coop?{create:createCoopMatch,restore:restoreCoopMatch,validate:validateCoopBuild,input:submitCoopInput,clear:clearCoopInput,tick:tickCoopMatch,snapshot:coopSnapshot}:{create:createPreviewMatch,restore:restorePreviewMatch,validate:validateBuild,input:submitInput,clear:clearInput,tick:tickMatch,snapshot};
  const catalogue=story?rules.catalogue:coop?['sword']:Object.keys(PROFILES);
- const seats=[null,null];let match=null,clock=0,closed=false;
+ let seats=Array(story&&restore?restore.seats?.length||2:2).fill(null);if(seats.length<2||seats.length>4)throw Error('invalid room capacity');
+ const reconnectTicks=story?60*45:RECONNECT_TICKS;let match=null,clock=0,closed=false;
  const peers=new Map(),eventLog=[];
  const checkpoint=()=>({version,savedAt:now(),clock,closed,seats:seats.map(s=>s?{id:s.id,name:s.name,build:{...s.build},credential:s.credential,disconnectedAt:s.disconnectedAt}:null),match:match?(story?rules.checkpoint(match):JSON.parse(JSON.stringify(match))):null,events:eventLog.map(e=>({...e}))});
  if(restore){
-  if(restore.version!==version||!Array.isArray(restore.seats)||restore.seats.length!==2)throw Error('checkpoint version mismatch');
+  if(restore.version!==version||!Array.isArray(restore.seats)||restore.seats.length!==seats.length)throw Error('checkpoint version mismatch');
   clock=restore.clock;closed=!!restore.closed;
   const elapsedTicks=Math.max(0,Math.floor((now()-restore.savedAt)*60/1000));
   // Recovered transports are always disconnected, even if their previous socket was open.
@@ -21,7 +22,7 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
   if(restore.match)match=rules.restore(restore.match);
   eventLog.push(...(restore.events||[]).slice(-64));
   clock+=elapsedTicks;
-  for(const s of seats){if(!s||clock-s.disconnectedAt<RECONNECT_TICKS)continue;if(!match)seats[s.id]=null;else if(!match.result)match.result={winner:null,reason:'server-recovery-timeout',tick:match.tick};}
+  for(const s of seats){if(!s||clock-s.disconnectedAt<reconnectTicks)continue;if(!match)seats[s.id]=null;else if(!match.result)match.result={winner:null,reason:'server-recovery-timeout',tick:match.tick};}
   if(match?.result)closed=true;
  }
  const commit=()=>persist(checkpoint());
@@ -34,7 +35,9 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
   if(closed||!msg||typeof msg!=='object'||Array.isArray(msg))return reject(peer,'invalid message');
   const owned=peers.get(peer);
   if(msg.type==='join'){
-   if(owned!==undefined||match||Object.keys(msg).some(k=>!['type','name','build'].includes(k)))return reject(peer,'cannot join');
+   if(owned!==undefined||match||Object.keys(msg).some(k=>!(story?['type','name','build','partySize']:['type','name','build']).includes(k)))return reject(peer,'cannot join');
+   if(story&&msg.partySize!==undefined&&(!Number.isInteger(msg.partySize)||msg.partySize<2||msg.partySize>4))return reject(peer,'invalid party size');
+   if(story&&seats.every(s=>!s)&&msg.partySize!==undefined)seats=Array(msg.partySize).fill(null);
    const id=seats.findIndex(s=>s===null);
    if(id<0||typeof msg.name!=='string'||!msg.name.trim()||msg.name.length>24)return reject(peer,'invalid seat or name');
    let build;try{build=rules.validate(msg.build);}catch{return reject(peer,'invalid build');}
@@ -48,7 +51,7 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
   if(msg.type==='resume'){
    if(owned!==undefined||typeof msg.credential!=='string'||msg.credential.length>128||Object.keys(msg).some(k=>!['type','credential'].includes(k)))return reject(peer,'invalid resume');
    const seat=seats.find(s=>s&&s.credential===msg.credential);
-   if(!seat||seat.peer||seat.disconnectedAt===null||clock-seat.disconnectedAt>=RECONNECT_TICKS)return reject(peer,'cannot resume');
+   if(!seat||seat.peer||seat.disconnectedAt===null||clock-seat.disconnectedAt>=reconnectTicks)return reject(peer,'cannot resume');
    seat.peer=peer;seat.disconnectedAt=null;peers.set(peer,seat.id);commit();
    send(peer,{type:'seat',id:seat.id,credential:seat.credential,catalogue,defenses:[...DEFENSES]});
    broadcast();return true;
@@ -76,7 +79,7 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
   if(closed)return;
   clock++;let expired=false;
   for(const s of seats){
-   if(!s||s.peer||s.disconnectedAt===null||clock-s.disconnectedAt<RECONNECT_TICKS)continue;
+   if(!s||s.peer||s.disconnectedAt===null||clock-s.disconnectedAt<reconnectTicks)continue;
    if(match&&!match.result){const other=seats[1-s.id];match.result={winner:coop?null:other?.peer?other.id:null,reason:'disconnect',tick:match.tick};expired=true;}
    if(!match){seats[s.id]=null;expired=true;}
   }
@@ -90,7 +93,7 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
   // A finite reconnect deadline still runs on server ticks.
   if(match?.result&&seats.every(s=>!s.peer)){closed=true;commit();return;}
   if(expired)broadcast(true);
-  else if(advanced&&clock%3===0)broadcast(!story||clock%60===0||!!match.result);
+  else if(advanced&&clock%3===0)broadcast(!story||clock%300===0||!!match.result);
   else if(match?.result&&advanced)broadcast(true);
   else if(!advanced&&clock%60===0&&seats.some(s=>s?.peer))broadcast(false);
  }
