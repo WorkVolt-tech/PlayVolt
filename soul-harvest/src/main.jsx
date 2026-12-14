@@ -99,7 +99,11 @@ function App({online=false,initialLook=null,onMenu,onLeaveRoom,onLogout,flushRew
     host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a => a?false:LAB?'lab':true), onWorldUI: p => (p && (p.kind === 'class' || p.kind === 'wsoul') ? setArmory(p.kind) : setPanel(p)),
       onEscape: () => { const o = open.current; if (o.armory) { setArmory(false); return true; } if (o.picker !== null) { setPicker(null); return true; } if(onMenu){setPauseMenu(v=>!v);return true;} return false; } });
     const stop=online?startPartySync(host.current,setPartyStatus,flushRewards):()=>{};
-    return () => {stop();host.current.destroy();};
+    // Synchronous local recovery save before reload, including mobile tab suspension.
+    const checkpoint=()=>{try{host.current?.world()?.save();}catch{}};
+    const hidden=()=>{if(document.visibilityState==='hidden')checkpoint();};
+    window.addEventListener('pagehide',checkpoint);document.addEventListener('visibilitychange',hidden);
+    return () => {window.removeEventListener('pagehide',checkpoint);document.removeEventListener('visibilitychange',hidden);stop();host.current.destroy();};
   }, []);
   useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || panel !== null || pauseMenu); }, [armory, panel,pauseMenu]);   // the skill strip does not pause
   const change = l => { const next={...l,look:{...l.look,body:loadout.look.body}};if(!LAB)lockAppearance(next.look);setLoadout(next); saveLoadout(next); if (host.current) {host.current.applyLoadout(next);host.current.world()?.save();} };
