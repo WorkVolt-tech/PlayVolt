@@ -46,3 +46,30 @@ test('all seven class weapon-art primitives remain safe and drawable',()=>{
  assert.equal(sanitizeArt({...base,kind:'unknown'}),null);
  assert.equal(sanitizeArtList(Array.from({length:30},(_,id)=>({...base,kind:'ring',id}))).length,ART_LIMIT);
 });
+
+import {createVisualPlayback,captureVisualEvents,emitVisual,withPlayerVisuals,recordParticle,validateVisual} from '../src/game/combat/visualEvents.js';
+import {stepJump} from '../src/game/combat/movementRules.js';
+import {stepDefense} from '../src/game/combat/defenseRules.js';
+test('source movement rings survive particle spam and local capture excludes receiver replay',()=>{
+ const start=performance.now();emitVisual('airjump',100,200,'#bb88ff');
+ recordParticle(10,10,'#111111',1,1);assert.ok(!captureVisualEvents().some(e=>e[4]==='#111111'));
+ withPlayerVisuals(()=>{for(let i=0;i<200;i++)recordParticle(10,20,'#aabbcc',4,2);});
+ const rows=captureVisualEvents();assert.ok(rows.length<=24);assert.ok(rows.some(e=>e[1]==='airjump'));assert.ok(rows.some(e=>e[1]==='particle'));
+ const calls=[];const ctx={save(){},restore(){},beginPath(){},arc(){},fill(){},stroke(){},ellipse(...a){calls.push(a);}};
+ const p=createVisualPlayback();p.accept(rows,start+10);p.draw(ctx,start+25,0,0);assert.equal(calls.length,1);
+ p.accept(rows,start+30);calls.length=0;p.draw(ctx,start+35,0,0);assert.equal(calls.length,1);
+ calls.length=0;p.draw(ctx,start+800,0,0);assert.equal(calls.length,0);
+ assert.equal(validateVisual([1,'dash',Infinity,0,'#ffffff',1,1,1,0]),null);
+});
+test('movement hooks emit source position for jump, double jump and defense modes',()=>{
+ const events=[],emit=(...a)=>events.push(a),particle=()=>{};
+ const f={x:100,y:200,dir:1,onGround:true,jumpBuf:100,coyote:0,airJumps:1};
+ stepJump(f,false,false,false,new Set(),particle,emit);
+ assert.equal(events.at(-1)[0],'jump');
+ f.jumpBuf=100;stepJump(f,false,false,false,new Set(),particle,emit);assert.equal(events.at(-1)[0],'airjump');
+ for(const mode of ['dash','slide','blink','sidestep']){
+  const p={x:100,y:200,dir:1,onGround:true,airDash:true,dashCD:0,vx:0,vy:0,w:22,h:36};
+  stepDefense(p,16,mode,0,1,true,true,true,false,true,[],particle,()=>{},()=>{},emit);
+  assert.equal(events.at(-1)[0],mode);
+ }
+});
