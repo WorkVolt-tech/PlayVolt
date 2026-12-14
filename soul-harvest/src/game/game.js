@@ -1,3 +1,4 @@
+import {compactAlive,inView} from './core/visualBudget.js';
 import {emitPartyFx} from './partyFx.js';
 import {glacierLocked,clearGlacierInputs} from './combat/glacierChargeRules.js';
 import {skillCastPower,skillCastCooldown} from './combat/skillCastRules.js';
@@ -217,8 +218,8 @@ export const game = {
     }
 
     // cleanup
-    for (let i = particles.length - 1; i >= 0; i--) { particles[i].life--; if (particles[i].life <= 0) particles.splice(i, 1); else { particles[i].wx += particles[i].vx; particles[i].y += particles[i].vy; particles[i].vy += .08; } }
-    for (let i = floatTexts.length - 1; i >= 0; i--) { floatTexts[i].y += floatTexts[i].vy; floatTexts[i].life--; if (floatTexts[i].life <= 0) floatTexts.splice(i, 1); }
+    compactAlive(particles,p=>{if(--p.life<=0)return false;p.wx+=p.vx;p.y+=p.vy;p.vy+=.08;return true;});
+    compactAlive(floatTexts,f=>{f.y+=f.vy;return --f.life>0;});
     for (let i = soulOrbs.length - 1; i >= 0; i--) if (soulOrbs[i].life <= 0) soulOrbs.splice(i, 1);
     for (let i = projectiles.length - 1; i >= 0; i--) if (projectiles[i].life <= 0) projectiles.splice(i, 1);
     if (S.flashAlpha > 0) S.flashAlpha -= .03;
@@ -295,9 +296,9 @@ export const game = {
     for (const f of fxs) f.draw();
 
     // particles
-    for (const p of particles) { const sx = worldToScreen(p.wx); if (sx < -10 || sx > VW + 10) continue; ctx.save(); ctx.globalAlpha = p.life / 30; ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(sx, p.y, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+    for (const p of particles) { const sx = worldToScreen(p.wx); if (!inView(p.wx,p.y,cam,VW,VH,10)) continue; ctx.save(); ctx.globalAlpha = Math.min(1,p.life / 30); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(sx, p.y, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     // float texts
-    for (const f of floatTexts) { const sx = worldToScreen(f.wx); if (sx < -60 || sx > VW + 60) continue; ctx.save(); ctx.globalAlpha = Math.min(1, f.life / 40); ctx.fillStyle = f.col; ctx.font = 'bold 13px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f.t, sx, f.y); ctx.restore(); }
+    for (const f of floatTexts) { const sx = worldToScreen(f.wx); if (!inView(f.wx,f.y,cam,VW,VH,60)) continue; ctx.save(); ctx.globalAlpha = Math.min(1, f.life / 40); ctx.fillStyle = f.col; ctx.font = 'bold 13px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f.t, sx, f.y); ctx.restore(); }
 
     drawWorldFront();
     ctx.restore();                                                // back to screen space
