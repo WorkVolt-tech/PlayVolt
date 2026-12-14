@@ -8,7 +8,7 @@ function reset(){const v=mapVisit();if(v!==visit){visit=v;queue=[];}}
 export function withPlayerVisuals(fn){scope++;try{return fn();}finally{scope--;}}
 export function recordParticle(x,y,col,n,speed){if(scope)emitVisual('particle',x,y,col,n,speed);}
 export function emitVisual(kind,x,y,col,n=1,speed=1,dir=1){
- reset();const e=validateVisual([++serial,kind,x,y,col,n,speed,dir,0]);if(!e)return;
+ reset();if(typeof col==='string'&&/^#[0-9a-f]{3}$/i.test(col))col='#'+col.slice(1).split('').map(c=>c+c).join('');const e=validateVisual([++serial,kind,x,y,col,n,speed,dir,0]);if(!e)return;
  queue.push({e,at:performance.now()});const particle=kind==='particle',cap=particle?16:8;const same=queue.filter(o=>(o.e[1]==='particle')===particle);if(same.length>cap)queue.splice(queue.indexOf(same[0]),1);
 }
 export function validateVisual(e){
