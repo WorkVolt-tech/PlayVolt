@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createStoryInput,createStoryPlayback} from '../src/game/combat/storyPreviewPlayback.js';
+import {createStoryInput,createStoryPlayback,createStoryDiagnostics} from '../src/game/combat/storyPreviewPlayback.js';
 const frame=(tick,x,map='road1')=>({tick,map,width:2200,height:390,fighters:[{id:0,x,y:330,vx:0,vy:0,hp:100},{id:1,x:x+100,y:330,hp:80}],enemies:[{key:'s0',generation:0,x:500+x,y:320,hp:50}]});
 test('input sequence resumes after server ack and multiple input sources release independently',()=>{
  const sent=[],input=createStoryInput(m=>{sent.push(m);return true;});
@@ -17,4 +17,9 @@ test('buffered playback rejects stale frames, bounds prediction and never invent
  assert.equal(s.fighters[1].x,210);assert.equal(s.enemies[0].x,610);assert.equal(s.fighters[0].hp,100);
  assert.ok(p.sample(1000,0,{right:true}).fighters[0].x<=163);
  p.push(frame(0,20,'road2'),1100);assert.equal(p.sample(1100,0,{},false).fighters[0].x,20);
+});
+
+test('diagnostics measure bounded input confirmation, cadence and FPS',()=>{
+ const d=createStoryDiagnostics();d.sent(1,0);d.snapshot(3,1,50);d.snapshot(6,1,100);d.frame(0);d.frame(1000/60);
+ assert.deepEqual(d.stats(120),{fps:60,confirmationMs:50,snapshotHz:20,maxGapMs:50,snapshotAgeMs:20,samples:1});d.reset();assert.equal(d.stats(0).confirmationMs,null);
 });
