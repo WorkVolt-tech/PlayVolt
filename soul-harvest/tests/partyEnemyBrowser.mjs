@@ -66,6 +66,19 @@ try{
  unavailable=false;
  for(const p of [a,b])await until(p,()=>window.__partyEnemyAuditStatus?.startsWith('Shared enemies'));
  assert.deepEqual(await actors(a),await actors(b));
+ // Actual enemy visual snapshot from current leader to follower.
+ await b.evaluate(key=>{const e=window.soulHarvest.debug.game.enemies.find(e=>e.partyKey===key);e.frozen=1600;e.broken=1600;e.marks=[{x:e.wx,y:e.y+20}];e.ring={max:96,life:260,col:'#ff9911'};},key);
+ await until(a,key=>{const e=window.soulHarvest.debug.game.enemies.find(e=>e.partyKey===key);return e?.frozen>0&&e?.broken>0&&e?.marks?.length===1;},key);
+ // Both clients enter the original arena; only its room leader may seed a wave.
+ await b.evaluate(()=>window.soulHarvest.debug.loadMap('trial'));
+ await a.evaluate(()=>window.soulHarvest.debug.loadMap('trial'));
+ for(const p of [a,b])await until(p,()=>window.soulHarvest.debug.game.wave===1&&window.soulHarvest.debug.game.enemies.filter(e=>!e.dead&&e.sharedManaged).length===3);
+ assert.deepEqual(await actors(a),await actors(b));assert.ok(requests.every(r=>r.map!=='trial'||r.id!=='a'||r.seeds===0));
+ for(const p of [a,b])await until(p,()=>window.soulHarvest.debug.game.enemies.filter(e=>!e.dead&&!e.hidden&&!e.sharedSpawnDelay).length===3);
+ await a.evaluate(()=>{for(const e of window.soulHarvest.debug.game.enemies)if(!e.dead)e.hit(10000);});
+ for(const p of [a,b])await until(p,()=>window.soulHarvest.debug.game.wave===2&&window.soulHarvest.debug.game.enemies.filter(e=>!e.dead&&e.sharedManaged).length===4);
+ assert.deepEqual(await actors(a),await actors(b));
+ console.log('TRIAL_SHARED_WAVES '+JSON.stringify({wave1:3,wave2:4,sharedEnemyVisuals:true}));
  assert.deepEqual(errors,[]);
  console.log('ORDINARY_PARTY_ENEMY_AUDIT '+JSON.stringify({enemies:original.length,lateJoin:true,death:true,mapRevisit:true,respawnGeneration:1,hostHandoff:true,disconnectRecovery:true,liveDatabase:false}));
 }finally{await browser.close();}
