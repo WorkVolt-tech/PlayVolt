@@ -1,3 +1,5 @@
+import {drawMasteryCharge} from '../src/game/combat/masteryChargeVisuals.js';
+import {drawStoryEffects} from '../src/game/combat/storyVisualRender.js';
 import {drawClassBuffs,drawAscendedBuffs} from '../src/game/combat/classBuffVisuals.js';
 import {STORY_TEST_CLASSES} from '../src/game/combat/storyTestClasses.js';
 import {drawSpecialClassVisual} from '../src/game/combat/specialClassVisuals.js';
@@ -201,4 +203,29 @@ test('all five original persistent class buffs publish and render server-owned v
   }
   assert.notEqual(first,null,testClassSkill+' did not publish buff');assert.ok(draws>start,testClassSkill+' did not render');
  }
+});
+
+test('mastery charge, technique and ultimate visuals cover all 17 original weapon categories',()=>{
+ const rules=createStoryPreviewRules({map:'road1',seed:()=>42});
+ let draws=0;const numeric=(...args)=>{assert.ok(args.filter(x=>typeof x==='number').every(Number.isFinite),'invalid visual coordinate');draws++;};
+ const ctx=new Proxy({globalAlpha:1},{get:(o,k)=>o[k]??numeric,set:(o,k,v)=>(o[k]=v,true)});
+ for(const weapon of STORY_PREVIEW_WEAPONS){
+  for(const stage of ['technique','ultimate']){
+   const b={weapon,defense:'guard',testMastery:true,...(weapon==='gnarled_staff'?{testSoul:'bone'}:{})};
+   const m=rules.create([b,{weapon:'rusty_sword',defense:'guard'}]);
+   const machine=weapon==='rattler_mg',release=machine?300:stage==='technique'?54:114;
+   let charged=false,activated=false,seen=false,seq=0;
+   for(let i=0;i<release+100;i++){
+    if(i%6===0)rules.input(m,0,{seq:seq++,held:weapon==='gnarled_staff'&&i<12?{up:true,attack:true}:i>=24&&i<release?{attack:true}:{}});
+    rules.tick(m);const f=rules.snapshot(m).fighters[0],c=f.abilityFX.masteryCharge;
+    assert.equal(c.level,30);charged ||= c.hold>=80;
+    if(machine)activated ||= stage==='technique'?c.momentum.overdrive:c.momentum.storm>0;
+    else activated ||= f.visualEvents.some(e=>e.kind==='mastery'&&e.stage===stage);
+    if(i%3===0){drawMasteryCharge(f,c.type,c.level,c,c.momentum,{ctx,worldToScreen:x=>x});drawStoryEffects(ctx,{tick:m.tick,fighters:[f],visualEvents:f.visualEvents},{x:0,y:0},2200,390);}
+    seen ||= f.visualEvents.some(e=>['mastery','muzzle','shot','ghost'].includes(e.kind));
+   }
+   assert.ok(charged,weapon+' charge missing');assert.ok(activated,weapon+' '+stage+' missing');assert.ok(seen,weapon+' visual missing');
+  }
+ }
+ assert.ok(draws>0);
 });
