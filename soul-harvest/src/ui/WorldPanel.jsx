@@ -32,13 +32,13 @@ function WorldMap({world,room}){
       <span className="wm-ab">{info.abilities.length?'✦ '+info.abilities.join(' · '):'✦ No abilities yet'}</span>
     </div>
     <div className="wm-route-summary">
-      <strong>{story.done?'Campaign complete · Endgame':'Chapter '+story.current+' — '+story.next?.title}</strong>
-      <span>{story.completed}/{story.total} chapters complete · {story.goal}</span>
+      <strong>{story.selected==='none'?'No quest tracked':story.selected==='story'?(story.done?'Campaign complete · Endgame':'Chapter '+story.current+' — '+story.next?.title):story.objectiveName}</strong>
+      <span>{story.completed}/{story.total} chapters complete{story.goal?' · '+story.goal:''}</span>
       {story.step&&<span>{story.step}</span>}{story.todo&&<span>{story.todo}</span>}
     </div>
     <div className="wm-map-controls">
       <button type="button" onClick={()=>center(here?.id)} disabled={!here}>My location</button>
-      <button type="button" onClick={()=>center(story.targetMap)} disabled={!story.targetMap}>Story objective</button>
+      <button type="button" onClick={()=>center(story.targetMap)} disabled={!story.targetMap}>Tracked objective</button>
       <select aria-label="Jump to chapter" value="" onChange={e=>center(e.target.value)}>
         <option value="">Jump to chapter</option>
         {chapters.map(m=><option key={m.id} value={m.id}>Chapter {m.chapter} — {m.name}</option>)}
@@ -78,11 +78,17 @@ function WorldMap({world,room}){
 // Adventures: each region's trial — hunt, find, grow — and what it unseals.
 function Adventures({ world }) {
   const list = world.adventures(), quests = world.questList ? world.questList() : [];
-  const [tracked, setTracked] = useState(() => (world.trackInfo ? world.trackInfo(true).tracked : null));
-  if (!list.length) return <p className="wp-help">No adventures yet — set out on the Forgotten Road.</p>;
+  const [tracked, setTracked] = useState(() => world.trackInfo(true).selected);
+  const [guide,setGuide]=useState(()=>world.guideOn?.()!==false);
+  const choose=id=>{if(world.setTrack(id))setTracked(world.trackInfo(true).selected);};
   const bar = (n, of) => <span className="adv-bar"><i style={{ width: Math.min(100, n / of * 100) + '%' }} /></span>;
   return (
     <div className="wp-list adv-list">
+      <div className="adv"><div className="adv-head"><b>Quest tracking</b><span>{tracked==='none'?'None':tracked==='story'?'Story':'Custom objective'}</span></div>
+        <div className="npc-btns"><button className="wp-row" aria-pressed={tracked==='story'} onClick={()=>choose('story')}>{tracked==='story'?'◆ Story tracked':'Track story'}</button><button className="wp-row" aria-pressed={tracked==='none'} onClick={()=>choose('none')}>Stop tracking</button></div>
+        <label className="save-guide"><input type="checkbox" checked={guide} onChange={e=>{world.guideOn?.(e.target.checked);setGuide(e.target.checked);}}/> Show quest arrows in the world</label>
+      </div>
+      {!list.length&&<p className="wp-help">No regional adventures discovered yet.</p>}
       {list.map(a => (
         <div key={a.region} className={'adv' + (a.done ? ' done' : '')}>
           <div className="adv-head"><b>{a.name}</b><span>{a.regionName}{a.done ? ' · ✓ complete' : ''}</span></div>
@@ -93,6 +99,7 @@ function Adventures({ world }) {
               <li className={a.playerLevel >= a.level ? 'ok' : ''}>▲ Reach level {a.level} {bar(a.playerLevel, a.level)} Lv {a.playerLevel}</li>
             </ul>
           )}
+          {!a.done&&<button className="adv-track" aria-pressed={tracked==='trial:'+a.region} onClick={()=>choose(tracked==='trial:'+a.region?'none':'trial:'+a.region)}>{tracked==='trial:'+a.region?'Stop tracking':'Track adventure'}</button>}
           <div className="adv-reward">{a.done ? `${a.unlocks} is open` : `Unseals ${a.unlocks} · reward ${a.gold} gold + XP`}</div>
         </div>
       ))}
@@ -101,7 +108,7 @@ function Adventures({ world }) {
         {quests.map(q => { const on = tracked === q.id; return (
           <div key={q.id} className={'adv-q' + (q.state === 'done' ? ' done' : q.state === 'ready' ? ' ready' : '') + (on ? ' tracked' : '')}>
             <span>{q.name}</span><span>{q.state === 'done' ? '✓ done' : q.state === 'ready' ? `Return to ${q.who}` : q.progress}</span>
-            {q.state !== 'done' && world.setTrack && <button className="adv-track" disabled={on} onClick={() => { world.setTrack(q.id); setTracked(q.id); }}>{on ? '◆ Tracking' : 'Track'}</button>}
+            {q.state !== 'done' && world.setTrack && <button className="adv-track" aria-pressed={on} onClick={() => choose(on?'none':q.id)}>{on ? 'Stop tracking' : 'Track'}</button>}
           </div>); })}
       </div>}
     </div>
@@ -130,11 +137,13 @@ const SLOT_HEAD = { weapon: 'Weapons', head: 'Head', chest: 'Chest', cloak: 'Clo
 // Elder Maren / the story so far: what happened, which chapter you are on, and where to go.
 function Story({ world, first, onBegin }) {
   const s = world.storyInfo(), t = world.trackInfo ? world.trackInfo(true) : null;
+  const [selected,setSelected]=useState(()=>t?.selected);
   return (
     <div className="story">
       {(first || !s.seen) && <div className="story-pro">{s.prologue.map((l, i) => <p key={i}>{l}</p>)}</div>}
       {!first && s.seen && <details className="story-pro-fold"><summary>The story so far</summary>{s.prologue.map((l, i) => <p key={i}>{l}</p>)}</details>}
       {t && t.main && !t.main.done && <div className="story-now"><b>Now — Chapter {t.main.n}: {t.main.title}</b><span>{t.main.goal}{t.main.where ? ` · ${t.main.where}` : ''}</span>{t.main.todo && <span>Left: {t.main.todo}</span>}{t.main.step && <i>{t.main.step}</i>}</div>}
+      {!first&&<button className="wp-row" aria-pressed={selected==='story'} onClick={()=>{const id=selected==='story'?'none':'story';if(world.setTrack(id))setSelected(id);}}>{selected==='story'?'Stop tracking story':'Track story'}</button>}
       <p className="story-epi">{s.completed}/{s.total} chapters completed</p>
       <ol className="story-ch">
         {s.chapters.map(c => (

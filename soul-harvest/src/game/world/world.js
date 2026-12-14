@@ -51,9 +51,9 @@ import { dropSources } from '../ui/skillsPanel.js';
 import { level, platforms } from './level.js';
 import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GEAR, TRIALS } from './maps.js';
 import { SAVE_VERSION, loadSave, writeSave } from './save.js';
-import { CHAPTERS, EPILOGUE, PROLOGUE, chapterNow, drawGuide, mainObjective, sideObjective } from './story.js';
+import { CHAPTERS, EPILOGUE, PROLOGUE, chapterNow, drawGuide, mainObjective, sideObjective, trialObjective } from './story.js';
 import { campaignState, chapterCompletion } from './storyProgress.js';
-import { trackedQuest } from './storyRoute.js';
+import { selectedObjective } from './storyRoute.js';
 
 // merchants, chests, secret walls and bosses, handles death/respawn, and saves progress.
 // Only the current map exists in memory, and only enemies near the knight are simulated (see isActive).
@@ -209,7 +209,7 @@ function refreshEncounterDamage(){const m=world.map;if(!m)return;if(S.mode==='to
 export function loadMap(id, at, resumePosition=null) {
   const m = MAPS[id]; if (!m) return;
   if(m.dailyBoss && m.dailyBoss!==dailyLairBoss().id){loadMap('boss_lair',m.dailyBoss);return;}
-  world.mapId = id; world.map = m; S.journey=world.prog.journey||0;
+  trackCache=null; world.mapId = id; world.map = m; S.journey=world.prog.journey||0;
   world.curse=m.curse?{def:m.curse,wave:0,wait:1800,boss:null,done:false,week:Math.floor((Date.now()+3*86400000)/604800000),extra:['heal','mana','elite','damage'][Math.floor(Date.now()/86400000)%4]}:null;
   S.curses=world.curse?[...new Set([...m.curse.curses,world.curse.extra])]:[];
   world.tower=m.mode==='tower'?{floor:0,wait:1800,active:false,cleared:0}:null;
@@ -1296,7 +1296,7 @@ export function questInfo(qid) {
   const untouched = cage && cage.left === cage.hp;                   // a prisoner introduces themselves until you start on the bars
   return { id: qid, ...q, state: st, text: q[st === 'offer' || (st === 'active' && untouched) ? 'intro' : st], progress, rewards: rw.join(' · ') };
 }
-export function questAccept(qid) { if (!Object.hasOwn(QUESTS,qid)||questState(qid) !== 'offer') return false; world.prog.quests[qid] = 'active'; world.prog.track = qid; notif(`Quest accepted: ${QUESTS[qid].name}`); save(); return true; }
+export function questAccept(qid) { if (!Object.hasOwn(QUESTS,qid)||questState(qid) !== 'offer') return false; world.prog.quests[qid] = 'active'; trackCache=null; notif(`Quest accepted: ${QUESTS[qid].name}`); save(); return true; }
 export function questTurnIn(qid) {
   if (!Object.hasOwn(QUESTS,qid)||questState(qid) !== 'ready') return false;
   const q = QUESTS[qid], r = q.reward; world.prog.quests[qid] = 'done';
@@ -1342,12 +1342,19 @@ export function storySeen() { const f = world.prog.flags, first = !f.prologue; f
 let trackCache = null, trackAt = 0;
 export function trackInfo(force) {
   const now = performance.now(); if (!force && trackCache && now - trackAt < 400) return trackCache;
-  const p = world.prog, f = p.flags, main = mainObjective(world.mapId, f, r => (TRIALS[r] ? trialProgress(r) : null));
-  const qid=trackedQuest(QUESTS,p.quests,p.track);
-  const side = qid ? sideObjective(world.mapId, f, p, qid, questInfo(qid)) : null;
-  trackCache = { main, side, tracked: qid }; trackAt = now; return trackCache;
+  const p = world.prog, f = p.flags, main = mainObjective(world.mapId, f, r => (TRIALS[r] ? trialProgress(r) : null),p);
+  const selected=selectedObjective(QUESTS,p.quests,TRIALS,p.track);
+  const qid=Object.hasOwn(QUESTS,selected)?selected:null;
+  const side=qid?sideObjective(world.mapId,f,p,qid,questInfo(qid)):null;
+  const adventure=selected.startsWith('trial:')?trialObjective(world.mapId,f,trialProgress(selected.slice(6)),p):null;
+  const objective=selected==='none'?null:side||adventure||main;
+  trackCache = { main, side, adventure, objective, selected, tracked: qid }; trackAt = now; return trackCache;
 }
-export function setTrack(qid) { if(qid!==null&&(!Object.hasOwn(QUESTS,qid)||world.prog.quests[qid]!=='active'))return false;world.prog.track=qid;trackCache=null;save();return true; }
+export function setTrack(qid) {
+ const p=world.prog, next=qid===null?'none':qid;
+ if(next!=='story'&&next!=='none'&&selectedObjective(QUESTS,p.quests,TRIALS,next)!==next)return false;
+ p.track=next;trackCache=null;save();return true;
+}
 export function questList() { return Object.keys(QUESTS).filter(id => world.prog.quests[id]).map(questInfo); }
 
 // ── attributes (Armory) ──
@@ -1439,9 +1446,9 @@ export function travelInfo() {
 export function mapInfo() {
   const p = world.prog, seen = id => p.visited.has(id) || world.mapId === id;
   const state = campaignState(CHAPTERS,p.flags);
-  const objective = mainObjective(world.mapId,p.flags,r=>TRIALS[r]?trialProgress(r):null);
+  const objective = trackInfo(true).objective;
   const bossMap = state.next ? Object.keys(MAPS).find(id=>MAPS[id].boss?.flag===state.next.flag) : null;
-  const targetMap = state.done ? 'ascension_tower' : objective?.toMap || bossMap;
+  const targetMap = objective?.toMap || null;
   const chapterByFlag = Object.fromEntries(CHAPTERS.map(c=>[c.flag,c.n]));
   const today = dailyLairBoss().id;
   const near = new Set(); for (const [id,m] of Object.entries(MAPS)) if(seen(id)) for(const q of m.portals||[])near.add(q.to);
@@ -1454,7 +1461,7 @@ export function mapInfo() {
     links:(m.portals||[]).map(q=>({to:q.to,label:q.label,reason:q.sealMsg,sealed:!!((q.need&&!p.flags[q.need])||(q.dailyBoss&&q.dailyBoss!==today))})),
   }));
   const bosses=maps.filter(m=>m.boss),chests=maps.reduce((s,m)=>s+m.chests,0);
-  return {maps,story:{...state,targetMap,bossMap,goal:objective?.goal,where:objective?.where,step:objective?.step,todo:objective?.todo},abilities:[...p.abilities].map(a=>ABILITIES[a]?ABILITIES[a].name:a),
+  return {maps,story:{...state,targetMap,bossMap,selected:trackInfo().selected,objectiveName:objective?.name||objective?.title,goal:objective?.goal||objective?.progress,where:objective?.where,step:objective?.step,todo:objective?.todo},abilities:[...p.abilities].map(a=>ABILITIES[a]?ABILITIES[a].name:a),
     stats:{visited:maps.filter(m=>m.visited).length,total:maps.length,bosses:bosses.filter(m=>m.boss.done).length,bossTotal:bosses.length,chests:maps.reduce((s,m)=>s+m.opened,0),chestTotal:chests}};
 }
 export function ownedGear() { return world.prog ? [...world.prog.owned] : []; }
@@ -1712,7 +1719,7 @@ export function drawWorldOverlay() {
       ctx.restore();
     }
   }
-  if (!practice && !world.trans && !world.ending && world.prog.flags.prologue && world.prog.guide !== false) { const t = trackInfo(); drawGuide([t.main, t.side]); }
+  if (!practice && !world.trans && !world.ending && world.prog.flags.prologue && world.prog.guide !== false) { const t = trackInfo(); drawGuide(t.selected==='story'?[t.main]:[null,t.objective]); }
   if (world.chapterCard) {                                            // a chapter of the story closes
     const c = world.chapterCard, t = (c.t += 16.7), a = Math.min(1, t / 900) * Math.min(1, Math.max(0, (7000 - t) / 900));
     if (t > 7000) world.chapterCard = null;
