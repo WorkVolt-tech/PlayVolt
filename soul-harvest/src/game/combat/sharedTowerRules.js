@@ -2,7 +2,16 @@
 export const TOWER_FOES=Object.freeze(['echo_knight','echo_wisp','echo_scribe','frost_gargoyle','abyssal_knight','void_bat']);
 export const TOWER_BOSSES=Object.freeze(['archivist','mirrorknight','sovereign','clockwork','frostwraith']);
 export const towerCount=floor=>floor%5===0?1:Math.min(9,3+Math.floor(floor/3));
-export const towerLevel=floor=>Math.min(100,24+Math.floor(floor/2));
+// Endgame difficulty starts well above the campaign, then escalates even
+// after enemy level 100. Existing room actors keep their confirmed HP.
+export const towerLevel=floor=>Math.min(100,39+Math.max(1,floor));
+export const towerHpMult=floor=>2+Math.min(12,Math.max(1,floor)*.09);
+export const towerDamageMult=floor=>1.65+Math.min(5,Math.max(1,floor)*.045);
+export function towerLootProfile(floor,boss=false,elite=false,luck=1){
+ const f=Math.max(1,Math.floor(floor)||1),L=Math.max(1,Number.isFinite(luck)?luck:1);
+ return {level:Math.min(100,35+f),chance:boss?1:Math.min(1,(elite?.65:.12)*L),
+ floor:boss?(f>=50?'mythic':'legendary'):elite?'epic':'rare'};
+}
 export const towerKey=(floor,index)=>'boss_tower_f'+floor+'_'+index;
 export function towerSlot(key){
  const m=/^boss_tower_f([1-9]\d{0,5})_([0-8])$/.exec(key||'');
