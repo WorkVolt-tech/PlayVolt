@@ -5,6 +5,7 @@ import {specialSlot,specialPlan,specialLast,specialMap} from '../combat/sharedSp
 import {towerSlot,towerPlan,towerReceiptProgress,towerLevel} from '../combat/sharedTowerRules.js';
 import {trialSlot,TRIAL_TYPES} from '../combat/sharedTrialRules.js';
 import {advanceMapVisit} from '../mapVisit.js';
+import {clampPlayerLevel,normalizePlayerXP} from '../combat/playerLevelRules.js';
 import {EVOLUTIONS,applyEquippedInstances,applyPassiveSouls,applyEvolution,storyMaxHp,storyMaxMp} from '../combat/storyCharacterRules.js';
 import {createBreakables,questCageDefinitions,addSeals,addSpiritBarriers,removeOpenedSeals,removeBreakablePiece,strikeBreakables,advanceBarrierShake,dashBreakables} from './barrierRules.js';
 import {createIcicles,markIce,advanceIcicles,advanceBog} from './environmentSurfaceRules.js';
@@ -147,12 +148,11 @@ export function startWorld(equippedIds = []) {
     world.prog = { achievements:new Set(Array.isArray(d.achievements)?d.achievements:[]),title:typeof d.title==='string'?d.title:null,essence:Math.max(0,Math.floor(Number(d.essence)||0)), evolution:['light','dark','neutral'].includes(d.evolution)?d.evolution:null, journey:Math.max(0,Math.min(7,Math.floor(Number(d.journey)||0))), gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
       defenses: d.defenses && d.defenses.length ? d.defenses : ['dash'], defense: d.defense || 'dash', guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
-      attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
+      attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : (clampPlayerLevel(d.level) - 1) * AP_PER_LEVEL,
       cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {}, summonXP: d.summonXP || {}, summonForm: ['heavy','swift','spectral'].includes(d.summonForm)?d.summonForm:null,
       ...(d.inv ? { inv: d.inv.map(i=>normalizeItem(i.balanceV===2?i:(Object.values(d.eq||{}).includes(i.uid)?{...i,lv:Math.min(i.lv||1,d.level||1)}:i))), eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
         : gearFrom([...STARTER_GEAR, ...(d.owned || []), ...equippedIds], equippedIds, id => (STARTER_GEAR.includes(id) || SMITH[id] || MERCHANT[id] ? 'common' : 'rare'), Math.min(8,d.level||1))) };   // older saves: AP for every level already gained
-    Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save
-    player.xp = Math.min(player.xp, player.xpNext - 1);
+    Object.assign(player, normalizePlayerXP(d.level,d.xp), {souls:d.souls||0}); // Preserve earned stats and inventory on older saves.
     for (const s of SOULS) soulInv[s.id] = (d.soulInv && d.soulInv[s.id]) || 0;
     world.prog.psouls=world.prog.psouls.map(id=>id&&rankOf(id)>0?id:null);
     normalizeClassProgress(world.prog,player.level,CLASSES,LAB&&!CLASSES[world.prog.cls]?.ascended);
@@ -161,7 +161,7 @@ export function startWorld(equippedIds = []) {
     if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
   } else world.prog = newProgress(equippedIds);
   if(LAB){
-    const p=world.prog;player.level=d?.level||15;player.xpNext=xpFor(player.level);player.xp=Math.min(player.xp,player.xpNext-1);
+    const p=world.prog;Object.assign(player,normalizePlayerXP(d?.level||15,player.xp));
     p.flags.prologue=true;p.waystone='soul_lab';p.waystones=new Set(['soul_lab']);p.guide=false;p.ap=Math.max(p.ap,100);p.sp=Math.max(p.sp,100);
     for(const base of ITEMS.weapon){if(!p.inv.some(i=>i.slot==='weapon'&&i.base===base.id)){p.inv.push(rollItem('weapon',base.id,1,{rarity:'common'}));p.owned.add(base.id);}}
     for(const s of SOULS)if(!d||!soulInv[s.id])soulInv[s.id]=300;
