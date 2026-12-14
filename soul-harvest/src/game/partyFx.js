@@ -21,8 +21,7 @@ export function capturePartyFx(){
  return {fx:rows,arts:sanitizeArtList(arts),fxEvents:events.map(({row,at})=>{const copy=row.slice();copy[8]=eventRemaining(row,now-at);return copy;}).filter(r=>r[8]>0)};
 }
 // Remote effects are drawn directly on the canvas, never added to damage-capable arrays.
-export function drawPartyFx(rows,events,elapsed=0,arts=[],abilityFX={}){
- const detailed=new Set([...(abilityFX.soulEffects||[]),...(abilityFX.specialClass||[]),...(abilityFX.weaponEffects||[])].map(o=>o.visualId));
+export function drawPartyFx(rows,events,elapsed=0,arts=[],detailed=new Set()){
  for(const o of sanitizeArtList(arts)){const t=o.t+Math.max(0,elapsed);if(t<o.ms)drawConfirmedArt(ctx,{...o,t},x=>x-cam.x);}
  for(const r of [...rows,...events]){
   if(r[11]&&detailed.has(r[11]))continue;
