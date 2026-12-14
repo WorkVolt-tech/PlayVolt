@@ -1,3 +1,4 @@
+import {drawClassBuffs} from './classBuffVisuals.js';
 import {createSoulweaverActives} from './soulweaverActiveRules.js';
 import {createDuskrunnerActives} from './duskrunnerActiveRules.js';
 import {createGravewardenActives} from './gravewardenActiveRules.js';
@@ -143,28 +144,7 @@ export function updateClass(dt){
  stepBleeds(game.enemies,dt,{text:floatTxt,particle:addPart});
  classRules.tickSpirits(dt);
 }
-export function drawClass() {
-  drawAscended();
-  const w = fx.ward;
-  if (w) {
-    const sx = worldToScreen(player.x), k = w.hp / w.max;
-    ctx.save(); ctx.globalAlpha = .25 + .35 * k; ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2;
-    ctx.beginPath(); for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6; const x = sx + Math.cos(a) * 26, y = player.y - 4 + Math.sin(a) * 30; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
-    ctx.globalAlpha *= .3; ctx.fillStyle = '#ffd27a'; ctx.fill(); ctx.restore();
-  }
-  if (fx.deadeye) { const sx = worldToScreen(player.x); ctx.save(); ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 1.2; ctx.globalAlpha = .7;
-    for (let i = 0; i < fx.deadeye.n; i++) { ctx.beginPath(); ctx.arc(sx - (fx.deadeye.n - 1) * 5 + i * 10, player.y - 50, 3, 0, Math.PI * 2); ctx.stroke(); } ctx.restore(); }
-  const sp = fx.spirits;
-  if (sp) {
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < sp.n; i++) {
-      const a = sp.t * .004 + i * Math.PI * 2 / sp.n, x = worldToScreen(player.x + Math.cos(a) * 52), y = player.y - 6 + Math.sin(a) * 30;
-      glow(x, y, '#7ab8ff', 10, .55); glow(x, y, '#e8f4ff', 4, .9);
-      ctx.fillStyle = 'rgba(200,230,255,.5)'; ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.quadraticCurveTo(x - Math.cos(a + 1.57) * 12, y + 8, x + 4, y); ctx.fill();
-    }
-    ctx.restore();
-  }
-}
+export function drawClass(){drawAscended();drawClassBuffs(fx,player,{ctx,worldToScreen,glow});}
 export function resetClassFx() { fx.ward = null; fx.deadeye = null; fx.edge = 0; fx.spirits = null; fx.harvest = null; fx.transfuse = 0; resetAscended(); }
 
 // The existing story class casts retain their own effect bodies; shared rules own all common class calculations.
