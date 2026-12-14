@@ -1,3 +1,4 @@
+import {drawMasteryCharge} from './masteryChargeVisuals.js';
 import {createRangedMasteryActions} from './rangedMasteryActions.js';
 import {MELEE_MASTERY_TYPES,createMeleeMasteryActions} from './meleeMasteryActions.js';
 import {createMasteryWave,advanceMasteryWave} from './offensiveEffectRules.js';
@@ -61,33 +62,7 @@ const foesNear = (r, n = 99) => game.enemies.filter(e => !e.dead && !e.hidden &&
 // called every frame from the player update with whether Attack is held
 function announce(name) { floatTxt(player.x, player.y - 64, name.toUpperCase(), '#ffd27a'); }
 // charging glow around the knight
-export function drawCharge() {
-  const t=type();if(t==='machinegun'){drawMomentum();return;}if(!t||fx.hold<80)return;
-  const L=lvl(t);if(L<15)return;
-  const canUlt=L>=30&&fx.ultCD<=0,ult=canUlt&&fx.hold>=ULT_HOLD;
-  const ready=fx.hold>=TECH_HOLD&&fx.techCD<=0;
-  const cooling=fx.techCD>0&&!ult;
-  const max=canUlt?ULT_HOLD:TECH_HOLD,k=Math.min(1,fx.hold/max);
-  const col=ult?'#ffd27a':cooling?'#b45a62':ready?'#9fd4ff':'#6a8aff';
-  const w=44,h=5,x=Math.round(worldToScreen(player.x)-w/2),y=Math.round(player.y+player.h/2+5);
-  ctx.save();
-  ctx.fillStyle='#100b19';ctx.fillRect(x-1,y-1,w+2,h+2);
-  ctx.fillStyle='#33283d';ctx.fillRect(x,y,w,h);
-  ctx.fillStyle=col;ctx.fillRect(x,y,w*k,h);
-  if(canUlt){const mark=Math.round(x+w*TECH_HOLD/ULT_HOLD);ctx.fillStyle='#f0e4d0';ctx.fillRect(mark,y,1,h);}
-  ctx.strokeStyle=ult?'#ffd27a':ready?'#9fd4ff':'#8c8099';ctx.lineWidth=1;ctx.strokeRect(x-.5,y-.5,w+1,h+1);
-  ctx.restore();
-}
-
-function drawMomentum(){
- const L=lvl('machinegun');if(L<15||player.dead)return;
- const s=momentum,w=72,h=6,x=Math.round(worldToScreen(player.x)-w/2),y=Math.round(player.y+player.h/2+15);
- const cap=L>=30?3000:1500,storm=s.storm>0,k=storm?s.storm/4000:s.charge/cap,col=storm?'#ffad52':s.overdrive?'#ffcf65':'#80b9fa';
- ctx.save();ctx.fillStyle='#100b19';ctx.fillRect(x-1,y-1,w+2,h+2);ctx.fillStyle='#33283d';ctx.fillRect(x,y,w,h);ctx.fillStyle=col;ctx.fillRect(x,y,w*Math.min(1,k),h);
- if(L>=30&&!storm){ctx.fillStyle='#fff1cc';ctx.fillRect(x+w/2,y,1,h);}
- ctx.font='bold 8px sans-serif';ctx.textAlign='center';ctx.fillStyle=col;ctx.fillText(storm?'LEAD STORM '+(s.storm/1000).toFixed(1)+'s':s.overdrive?'OVERDRIVE':'MOMENTUM',x+w/2,y-3);
- if(L>=30&&s.cooldown>0&&!storm){ctx.fillStyle='#d3b8a0';ctx.fillText('Storm '+Math.ceil(s.cooldown/1000)+'s',x+w/2,y+15);}ctx.restore();
-}
+export function drawCharge(){drawMasteryCharge(player,type(),lvl(type()),fx,momentum,{ctx,worldToScreen});}
 // ── melee helpers: a custom move on the knight, using the normal blade sweep ──
 function wave(dir,dist,dmgv,col,h=18){
  const w=createMasteryWave(player,dir,dist,dmgv);
