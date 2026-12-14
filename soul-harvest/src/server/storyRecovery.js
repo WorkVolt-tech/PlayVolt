@@ -46,7 +46,7 @@ export function createRecoverableStoryMap(map,{seats,seed}={}){
   if(overflow)throw Error('recovery replay budget exceeded');
   return copy({version:STORY_RECOVERY_VERSION,map,seed,frame,roster,commands,proof:{rng:rng.snapshot(),map:runtime.checkpoint(),playerState:runtime.recoveryState()}});
  }
- return {submit,setConnected,tick,snapshot:runtime.snapshot,checkpoint:runtime.checkpoint,recoveryCheckpoint};
+ return {submit,setConnected,tick,snapshot:runtime.snapshot,renderSnapshot:runtime.renderSnapshot,checkpoint:runtime.checkpoint,recoveryCheckpoint};
 }
 // Restore uses fresh server-approved characters. Replayed defeat events are discarded,
 // not sent to a reward system. No wall-clock time elapses while the session is stopped.
