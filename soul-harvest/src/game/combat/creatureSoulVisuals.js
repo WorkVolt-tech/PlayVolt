@@ -59,4 +59,49 @@ export function drawCreatureSoulVisual(id,row,data,{ctx,player,worldToScreen,glo
  break;}
  case 'creature_echo_retainer1': {glow(worldToScreen(this.wx),this.y,'#e4be79',20,.4);
  break;}
+ case 'creature_aura_bramble': {const a=this; const sx = worldToScreen(player.x); ctx.save(); ctx.strokeStyle = '#5a8a2a'; ctx.lineWidth = 2; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + player.animT * .02, x = sx + Math.cos(a) * 24, y = player.y + Math.sin(a) * 26; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7); ctx.stroke(); } ctx.restore(); 
+ break;}
+ case 'creature_aura_plague': {const a=this;const {radius,duration}=data;
+      const sx=worldToScreen(player.x),sy=player.y-6;
+      const fade=Math.min(1,Math.max(.15,a.t/180),Math.max(0,(duration-a.t)/350));
+      ctx.save();ctx.globalAlpha*=fade;
+      // Cached soft glow, visible in dark crypts without obscuring the knight.
+      glow(sx,sy,'#83b53b',radius,.25);
+      // Subtle dashed boundary marks the actual damaging radius, centered on player.
+      ctx.save();ctx.globalAlpha*=.32;ctx.strokeStyle='#b9e86c';ctx.lineWidth=1;
+      ctx.setLineDash([3,10]);ctx.lineDashOffset=-a.t*.015;
+      ctx.beginPath();ctx.arc(sx,player.y,radius,0,Math.PI*2);ctx.stroke();ctx.restore();
+      for(let i=0;i<22;i++){
+        const phase=i*2.399963+a.t*(.0025+(i%4)*.00065);
+        const rr=29+(i%5)*13, x=sx+Math.cos(phase)*rr+Math.sin(a.t*.008+i)*6;
+        const y=sy+Math.sin(phase*1.22+i*.3)*(18+(i%4)*12);
+        const wing=.65+Math.abs(Math.sin(a.t*.055+i))*1.8;
+        ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(phase*1.4)*.65);
+        // Pale fluttering wings frame a dark insect body; the green rim gives
+        // contrast on both ice and dark backgrounds. No extra collision objects.
+        ctx.fillStyle='#d8f5b2';ctx.globalAlpha*=.8;
+        ctx.beginPath();ctx.ellipse(-1.8,-1.2,2.5,wing,-.45,0,Math.PI*2);
+        ctx.ellipse(1.8,-1.2,2.5,wing,.45,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#253713';ctx.strokeStyle='#a7d84c';ctx.lineWidth=.85;
+        ctx.beginPath();ctx.ellipse(0,.7,1.5,2.5,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+        ctx.fillStyle='#e7ff9c';ctx.fillRect(-.8,-1.7,1.6,1);ctx.restore();
+      }
+      ctx.restore();
+    
+ break;}
+ case 'creature_aura_hex': {const a=this;const {ts,nowValue}=data; for (const e of ts) if (!e.dead && e.hexT > nowValue) { const sx = worldToScreen(e.wx); ctx.save(); ctx.globalAlpha = .8; ctx.strokeStyle = '#88cc44'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx, e.y - e.h / 2 - 10, 5, 0, Math.PI * 2); ctx.moveTo(sx - 5, e.y - e.h / 2 - 10); ctx.lineTo(sx + 5, e.y - e.h / 2 - 10); ctx.stroke(); ctx.restore(); } 
+ break;}
+ case 'creature_aura_brass': {const a=this;const {guard}=data; if (!guard.brass) { a.t = 1e9; return; } const sx = worldToScreen(player.x); for (let i = 0; i < guard.brass.n; i++) { const ang = player.animT * .05 + i * Math.PI * 2 / 3; ctx.save(); ctx.translate(sx + Math.cos(ang) * 26, player.y - 4 + Math.sin(ang) * 22); ctx.rotate(ang * 3); ctx.fillStyle = '#d8a040'; for (let j = 0; j < 8; j++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-1.5, -7, 3, 3); } ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } 
+ break;}
+ case 'creature_aura_tesla': {const a=this;const {x,y}=data; const sx = worldToScreen(x); ctx.save(); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(sx - 5, y - 30, 10, 30); ctx.strokeStyle = '#d8a040'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse(sx, y - 8 - i * 6, 8 - i, 2, 0, 0, Math.PI * 2); ctx.stroke(); } ctx.restore(); glow(sx, y - 34, '#88ddff', 8 + Math.sin(a.t * .02) * 3, .8); 
+ break;}
+ case 'creature_aura_tinker': {const a=this;const {x,y,done}=data; if (done) return; const sx = worldToScreen(x); ctx.save(); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(sx - 9, y - 3, 18, 3); ctx.strokeStyle = '#d8b070'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let j = 0; j < 4; j++) { ctx.moveTo(sx - 8 + j * 5, y - 3); ctx.lineTo(sx - 6 + j * 5, y - 8); } ctx.stroke(); ctx.restore(); 
+ break;}
+ case 'creature_aura_rimeshroud': {const a=this; ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(worldToScreen(player.x), player.y, '#bfeaff', 30, .3); ctx.restore(); 
+ break;}
+ case 'creature_aura_aegis': {const a=this; ctx.save(); ctx.globalAlpha = .5 + Math.sin(a.t * .01) * .2; ctx.strokeStyle = '#ffe8a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(worldToScreen(player.x), player.y - 36, 12, 3.5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); glow(worldToScreen(player.x), player.y, '#ffe8a0', 26, .15); 
+ break;}
+ case 'creature_aura_caller': {const a=this; const sx = worldToScreen(player.x - player.dir * 20), y = player.y - 46 + Math.sin(a.t * .006) * 3; ctx.save(); ctx.fillStyle = '#e8d0ff'; ctx.beginPath(); ctx.ellipse(sx, y, 7, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#8a2aff'; ctx.beginPath(); ctx.arc(sx + player.dir * 2, y, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.restore(); glow(sx, y, '#cc44ff', 10, .35); 
+ break;}
+ case 'creature_fly': {const {x0,y0,x1,y1,ms,style}=data,k=Math.min(1,this.t/ms),x=worldToScreen(x0+(x1-x0)*k),y=y0+(y1-y0)*k-Math.sin(k*Math.PI)*30;drawBat(x,y,this.t*.06,1,Math.sign(x1-x0)||1);if(style!=='bat')glow(x,y,style==='frost'?'#9fe0ff':'#a050ff',8,.4);break;}
  }};return draw.call(row);}
