@@ -66,7 +66,7 @@ export function applyShared(data,token,hits,events=[]){
  if(specialMap(context.map)){
   if(!Number.isInteger(data.period)||!Number.isInteger(data.day))return false;
   const tr=specialRoster(input,data.period),now=performance.now();
-  if(context.period!==data.period||context.stage!==tr.stage){context.period=data.period;context.stage=tr.stage;context.pendingPlan=null;context.nextStageAt=null;}
+  if(context.period!==data.period||context.stage!==tr.stage){if(context.stage!==undefined){hazards.length=0;enemyShots.length=0;attacks=[];}context.period=data.period;context.stage=tr.stage;context.pendingPlan=null;context.nextStageAt=null;}
   context.specialPlan=tr.stage?specialPlan(context.map,data.period,tr.stage,specialOptions(tr.anchor)):[];
   context.expected=context.specialPlan.map(d=>d.key);input=tr.current;
   const complete=confirmedEnemyRoster(context.expected,input).complete,cleared=complete&&input.every(r=>r.hp===0);
@@ -119,7 +119,7 @@ export function applyShared(data,token,hits,events=[]){
    const next={visual:enemyVisualState(p),spawnDelay:clamp(p.spawnDelay,0,250000),generation:e.sharedGeneration,x:finite(r.x,e.wx),y:finite(r.y,e.y),dir:p.dir===-1?-1:1,state,stateT:clamp(p.stateT,0,10000),animT:clamp(p.animT,0,1e9),hidden:!!p.hidden,ground:!!p.ground,
      atk:state==='chase'?null:{...(base||{}),original:base||null,windup:clamp(p.windup,100,10000),active:clamp(p.active,1,10000),recover:clamp(p.recover,1,10000),heavy:!!p.heavy,swing:!!p.swing,pose:typeof p.pose==='string'?p.pose:null}};
    e.remotePose=nextEnemyPose(e.remotePose,next,now);
-  }else if(data.leader&&(e.remotePose||firstSnapshot)){e.wx=finite(r.x,e.wx);e.y=finite(r.y,e.y);e.vx=0;e.vy=0;e.remotePose=null;e.atk=null;e.state='chase';e.stateT=0;e.sharedSpawnDelay=clamp(r.pose?.spawnDelay,0,250000);e.hidden=e.sharedSpawnDelay>0||!!r.pose?.hidden;e.cool=600;}
+  }else if(data.leader&&(e.remotePose||firstSnapshot)){e.wx=finite(r.x,e.wx);e.y=finite(r.y,e.y);e.vx=0;e.vy=0;e.remotePose=null;applyEnemyVisualState(e,r.pose);e.atk=null;e.state='chase';e.stateT=0;e.sharedSpawnDelay=clamp(r.pose?.spawnDelay,0,250000);e.hidden=e.sharedSpawnDelay>0||!!r.pose?.hidden;e.cool=600;}
   if(r.hp>0&&e.dead){e.dead=false;e.deathT=0;e.bossRecorded=false;}
   if(r.hp===0&&!e.dead){e.dead=true;e.deathT=firstSnapshot||oldGeneration===undefined?0:50;e.bossRecorded=true;if(e.bossDef){context.deadBoss=e.bossDef.flag;e.atk=null;e.blade=null;e.hidden=false;const bar=document.getElementById('boss-bar');if(bar)bar.style.display='none';}}
  }
