@@ -1,4 +1,4 @@
-import {decorateSoulMissile,drawCastMark} from './soulforms.js';
+import {decorateSoulMissile} from './soulforms.js';
 import {drawConfirmedArt} from './artVisuals.js';
 export {drawConfirmedArt} from './artVisuals.js';
 import {drawMasteryCharge} from './masteryChargeVisuals.js';
@@ -20,6 +20,7 @@ const color=c=>typeof c==='string'&&/^#[0-9a-f]{3,8}$/i.test(c)?c:'#bdaaff';
 export function drawConfirmedAbilities(fighters){
  for(const f of fighters){
   const fx=f.abilityFX;if(!fx)continue;
+  for(const shot of fx.shots||[])drawWeaponShots([shot]);
   const deps={ctx,player:f,worldToScreen,glow,drawBat,jagged,strokePts};
   const charge=fx.masteryCharge;if(charge&&!f.dead)drawMasteryCharge(f,charge.type,charge.level,charge,charge.momentum,deps);
   for(const o of fx.rangedFields||[]){const d=o.data;if(o.visualKind!=='mastery_field'||!d||!Number.isFinite(d.t)||!(d.R>0))continue;ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.25*Math.max(0,1-d.t/d.life)+.08;ctx.fillStyle=color(d.col);ctx.beginPath();ctx.ellipse(worldToScreen(d.x),d.y+10,d.R,8,0,Math.PI*2);ctx.fill();ctx.restore();}
