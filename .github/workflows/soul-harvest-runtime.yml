@@ -37,6 +37,17 @@ jobs:
           VITE_SOUL_HARVEST_STORY_PREVIEW: 'true'
           VITE_SOUL_HARVEST_PREVIEW_WS: 'wss://authority-test.workers.dev'
         run: npm ci && npm run build
+      - name: Bundle isolated authoritative Worker
+        run: |
+          mkdir -p authority-build
+          ./node_modules/.bin/esbuild src/server/previewWorker.js --bundle --platform=neutral --format=esm --external:cloudflare:workers --minify --outfile=authority-build/previewWorker.mjs
+          node --check authority-build/previewWorker.mjs
+          sha256sum authority-build/previewWorker.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soul-harvest-authority-worker
+          path: soul-harvest/authority-build/previewWorker.mjs
+          if-no-files-found: error
       - name: Install browser smoke test runner
         run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
       - name: Boot production bundle in Chromium
