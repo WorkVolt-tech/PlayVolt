@@ -82,8 +82,8 @@ export function affixRange(k,lv,rarity='common'){
   return [Math.max(step,Math.ceil(hi*.8/step)*step),hi];
 }
 // At 200 total LUK, core attribute affixes may roll twice and keep the
-// better value. At 500 LUK this second roll is guaranteed. Never exceed budget.
-export const luckyRollChance=luck=>Number.isFinite(luck)&&luck>=200?Math.min(1,.25+(luck-200)*.0025):0;
+// better value. Start at 5%, add 1 percentage point per 25 LUK, cap at 25%.
+export const luckyRollChance=luck=>Number.isFinite(luck)&&luck>=200?Math.min(.25,(125+luck-200)/2500):0;
 export function rollLuckyAttribute(min,max,step=1,luck=0,random=Math.random){
  const roll=()=>Math.max(min,Math.min(max,Math.round((min+random()*(max-min))/step)*step));
  const first=roll(),chance=luckyRollChance(luck);
