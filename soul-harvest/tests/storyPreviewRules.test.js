@@ -1,3 +1,5 @@
+import {STORY_TEST_CLASSES} from '../src/game/combat/storyTestClasses.js';
+import {drawSpecialClassVisual} from '../src/game/combat/specialClassVisuals.js';
 import {createStoryWeaponArts} from '../src/server/storyWeaponArts.js';
 import {createLegendaryEffect,LEGENDARY_ACTIVE_IDS} from '../src/game/combat/legendaryActiveRules.js';
 import {drawLegendaryVisual} from '../src/game/combat/legendaryVisuals.js';
@@ -159,4 +161,29 @@ test('preview-only infusion and mastery fixtures are validated and never reward 
   notice ||= f.visualEvents.some(e=>e.kind==='text'&&e.label.length>0);
  }
  assert.ok(technique,'mastery technique/ultimate pose missing');assert.ok(notice,'mastery visual announcement missing');
+});
+
+test('all 18 private class skill fixtures are server-owned, valid and reward-free',()=>{
+ const rules=createStoryPreviewRules({map:'road1',seed:()=>42});
+ for(const n of STORY_TEST_CLASSES){
+  const b={weapon:'rusty_sword',defense:'dash',testClassSkill:n.id};
+  assert.deepEqual(rules.validate(b),b);
+  const c=createStoryPreviewCharacter('seat-0',b);
+  assert.equal(c.progress.equip[1],'c_'+n.id);assert.equal(c.fighter.rewardEligible,false);
+ }
+ assert.throws(()=>rules.validate({weapon:'rusty_sword',defense:'dash',testClassSkill:'prism'}),/invalid/);
+});
+test('specialized class casts transmit their actual render state and draw original visual geometry',()=>{
+ const rules=createStoryPreviewRules({map:'road1',seed:()=>42}),base={weapon:'rusty_sword',defense:'dash'};
+ const numeric=(...args)=>{assert.ok(args.filter(x=>typeof x==='number').every(Number.isFinite),'nonfinite draw arg');draws++;};
+ let draws=0;const ctx=new Proxy({canvas:{width:720,height:390},globalAlpha:1},{get:(o,k)=>o[k]??numeric,set:(o,k,v)=>(o[k]=v,true)});
+ for(const [testClassSkill,kind] of [['shade','class_afterimage'],['reap','class_reap'],['crimson','class_crimson'],['singularity','class_singularity'],['timestop','class_timestop'],['beam','class_beam']]){
+  const m=rules.create([{...base,testClassSkill},base]);let seen=false;const start=draws;
+  for(let i=0;i<120;i++){
+   if(i%6===0)rules.input(m,0,{seq:i,held:i===24?{skill2:true}:{}});
+   rules.tick(m);const f=rules.snapshot(m).fighters[0];
+   for(const o of f.abilityFX.specialClass){assert.equal(o.update,undefined);if(o.visualKind===kind)seen=true;drawSpecialClassVisual(o.visualKind,JSON.parse(JSON.stringify(o)),o.data,{ctx,player:f,worldToScreen:x=>x,glow:numeric});}
+  }
+  assert.ok(seen,testClassSkill+' missing visual state');assert.ok(draws>start,testClassSkill+' never drew');
+ }
 });
