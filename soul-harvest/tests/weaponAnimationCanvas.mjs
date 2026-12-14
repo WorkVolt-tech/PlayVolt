@@ -6,6 +6,7 @@ const source=`
 import {ITEMS,DEFAULT_LOADOUT,resolveLoadout} from './src/game/gear.js';
 import {buildMoves} from './src/game/entities/movesets.js';
 import {drawHero} from './src/game/hero.js';
+import {airCarryPose} from './src/game/combat/airCarryPose.js';
 import {normalizeRemoteAttack,remoteHeroPose} from './src/game/combat/remoteAttackPose.js';
 const run=()=>{
  const ids=['rusty_sword','reaper_scythe','twin_daggers','iron_greatsword','hunter_spear','woodcutter_axe','brawler_gauntlets','thorn_whip','hunter_bow','iron_crossbow','gnarled_staff','pocket_glock','old_revolver','rattler_mg','warden_rifle','hellmouth_bazooka','ember_wand'];
@@ -18,6 +19,16 @@ const run=()=>{
   const pose={dir:1,onGround:true,x:130,y:120,vx:0,vy:0,animT:0,runPhase:0,lean:0,flip:0,squash:0,castT:0};
   const paint=(p)=>{ctx.clearRect(0,0,260,240);drawHero(ctx,130,120,p,kit);return hash();};
   const idle=paint(remoteHeroPose(pose,kit));
+  const movement={idle:{},run:{vx:3.7,runPhase:1.2},rise:{onGround:false,vy:-6},fall:{onGround:false,vy:5},glide:{onGround:false,gliding:true,vy:1,vx:2},dash:{dashing:true,vx:8},plunge:{onGround:false,plunging:true,vy:12},guard:{guarding:true},crouch:{crouching:true,crouchAmt:1},hang:{onGround:false,hang:true},cling:{onGround:false,cling:true},climb:{onGround:false,climb:true},landing:{squash:.6}};
+  const motionHashes={};for(const [name,state] of Object.entries(movement)){
+   for(const dir of [1,-1]){const p=remoteHeroPose({...pose,...state,dir},kit);const h=paint(p);if(dir===1)motionHashes[name]=h;}
+  }
+  if(motionHashes.glide===motionHashes.fall||motionHashes.glide===motionHashes.idle)throw Error(id+' missing glide stance');
+  if(motionHashes.plunge===motionHashes.glide)throw Error(id+' missing plunge stance');
+  if(kit.gear.weapon.type==='sword'){
+   const carry=airCarryPose('sword',{...pose,...movement.glide});if(!carry||carry.hand[0]>6||Math.cos(carry.ang)>=0)throw Error('sword glide regressed to forward fencing hold');
+   for(const state of [movement.dash,movement.plunge,movement.guard,movement.hang,movement.cling,movement.climb,{atk:{}}])if(airCarryPose('sword',{...pose,onGround:false,...state}))throw Error('aerial carry overrode action');
+  }
   for(const d of [...moves.combo,...['crouch','air','up','plunge'].map(k=>moves[k]).filter(Boolean)]){
    for(const dir of [1,-1]){
     const def=Object.fromEntries(Object.entries(d).filter(([k])=>['id','from','to','a0','a1','dur','blade','aim','thrust','off','both','whipStyle','jabs','rise','heavy','masteryAction','launch','exec'].includes(k)));
@@ -34,7 +45,7 @@ const run=()=>{
    }
    names.push(d.id);
   }
-  rows.push({weapon:id,frames:n,moves:names});
+  rows.push({weapon:id,frames:n,moves:names,movementFrames:Object.keys(movement).length*2});
  }
  return rows;
 };globalThis.__weaponAnimationResult=run();
