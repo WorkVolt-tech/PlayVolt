@@ -1,3 +1,4 @@
+import {emitPartyFx} from '../partyFx.js';
 import {BASE_ACTIVE_IDS,FUSION_READY_IDS,createBaseSoulEffects} from './baseSoulRules.js';
 import {aimSoulMissile,launchSoulMissile,soulEnemyAt} from './soulMissileRules.js';
 import {createLegendaryEffect} from './legendaryActiveRules.js';
@@ -43,7 +44,7 @@ export function missile(o0) {
   for (const o of list) launch(o);
   return list[0];
 }
-function launch(o){return launchSoulMissile(o,{player,targets:()=>game.enemies,enemyAt,zap,ground:()=>GROUND,worldWidth:()=>WORLD_W,addFx});}
+function launch(o){o.partyMissile=true;const impact=o.impact;if(impact)o.impact=function(m,...args){emitPartyFx('burst',m.wx,m.y,m.txt||m.col,Math.max(10,(m.r||5)*3),320);return impact.call(this,m,...args);};return launchSoulMissile(o,{player,targets:()=>game.enemies,enemyAt,zap,ground:()=>GROUND,worldWidth:()=>WORLD_W,addFx});}
 export function burst(x, y, cols, n, spd) { for (let i = 0; i < n; i++) addPart(x, y, cols[i % cols.length], 1, spd); }
 
 // little flapping bat (used by Bat Swarm)
