@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 const KEY = 'soulHarvest.trackerOpen';
 const isOpen = () => { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } };
 
-export default function QuestTracker({ hostRef, onOpen }) {
+export default function QuestTracker({ hostRef, onOpen, room }) {
   const [gc, setGc] = useState(null), [info, setInfo] = useState(null), [open, setOpen] = useState(isOpen);
   useEffect(() => { setGc(document.getElementById('gc')); }, []);
   useEffect(() => {
@@ -17,13 +17,15 @@ export default function QuestTracker({ hostRef, onOpen }) {
   if (!gc || !info || !info.main) return null;
   const fold = () => { const v = !open; setOpen(v); try { localStorage.setItem(KEY, v ? '1' : '0'); } catch (e) { /* storage unavailable */ } };
   const { main, side } = info;
+  const leader=room?.host,sharedMain=leader?.objective?.main;
   return createPortal(
     <div id="quest-tracker" className={open ? 'open' : ''}>
       <button className="qt-head" onClick={fold} aria-label="Show or hide quests">✦ QUESTS <span className="soul-caret">▾</span></button>
       {open && (
         <>
+          {leader&&<button className="qt-row side" onClick={()=>onOpen({kind:'map',tab:'party'})}><b>Party · {leader.name} (host)</b><span className="qt-goal">{sharedMain?(sharedMain.done?'Campaign complete':`Ch.${sharedMain.n} · ${sharedMain.title}`):'Waiting for host objective'}</span>{sharedMain?.todo&&<span className="qt-todo">{sharedMain.todo}</span>}</button>}
           <button className="qt-row main" onClick={() => onOpen({ kind: 'map', tab: 'story' })}>
-            <b>{main.done ? 'Epilogue' : `Ch.${main.n} · ${main.title}`}</b>
+            <b>{main.done ? 'Epilogue' : `${room?'Your ':''}Ch.${main.n} · ${main.title}`}</b>
             <span className="qt-goal">{main.trial ? `Unseal: ${main.trial}` : main.goal}</span>
             {main.todo && <span className="qt-todo">{main.todo}</span>}
             {main.where && <span className="qt-where">📍 {main.where}</span>}
