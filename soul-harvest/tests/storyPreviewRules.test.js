@@ -64,3 +64,31 @@ test('four-seat story room preserves roster and authority through disconnect and
  const cp=room.checkpoint(),restored=createPreviewRoom({mode:'story',storyRules:rules,restore:cp,token:()=>String(++serial).padStart(32,'0')});
  assert.equal(restored.publicState().seats.length,4);assert.equal(restored.publicState().match.tick,tick+1);
 });
+
+test('all 17 preview weapons publish actual attack poses and bounded cosmetic events',()=>{
+ for(const weapon of STORY_PREVIEW_WEAPONS){
+  const rules=createStoryPreviewRules({map:'road1',seed:()=>42});
+  const m=rules.create([{weapon,defense:'dash'},{weapon:'rusty_sword',defense:'guard'}]);
+  let seq=0,attack=false,events=false,projectiles=false;
+  for(let i=0;i<120;i++){
+   if(i%6===0)rules.input(m,0,{seq:seq++,held:i<20?{}:{attack:true}});
+   rules.tick(m);const f=rules.snapshot(m).fighters[0];
+   if(f.atk){attack=true;assert.ok(Number.isFinite(f.atk.t));assert.ok(Number.isSafeInteger(f.atk.id));}
+   if(f.visualEvents.length)events=true;
+   assert.ok(f.visualEvents.length<=96);if(f.shots.length||f.visualEvents.some(e=>e.kind==='shot'))projectiles=true;
+  }
+  assert.ok(attack,weapon+' attack pose missing');
+  assert.ok(events||projectiles,weapon+' visual stream missing');
+ }
+});
+test('dash and glide preserve original particle and afterimage callbacks',()=>{
+ const rules=createStoryPreviewRules({map:'road1',seed:()=>42,character:(id,build)=>{const c=createStoryPreviewCharacter(id,build);c.abilities.add('glide');c.progress.abilities.push('glide');return c;}});
+ const m=rules.create([{weapon:'rusty_sword',defense:'dash'},{weapon:'rusty_sword',defense:'guard'}]);
+ let seq=0,ghost=false,glide=false,glideParticle=false;
+ for(let i=0;i<150;i++){
+  if(i%6===0)rules.input(m,0,{seq:seq++,held:i<24?{}:i<36?{dash:true}:i<48?{}:{jump:true}});
+  rules.tick(m);const f=rules.snapshot(m).fighters[0];
+  ghost ||= f.visualEvents.some(e=>e.kind==='ghost');glide ||= f.gliding;glideParticle ||= f.visualEvents.some(e=>e.kind==='particle'&&['#ffffff','#bfe8ff'].includes(e.col));
+ }
+ assert.ok(ghost,'dash afterimages missing');assert.ok(glide,'glide state missing');assert.ok(glideParticle,'glide particles missing');
+});
