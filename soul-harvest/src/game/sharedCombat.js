@@ -7,28 +7,36 @@ import {partyEncounterBalance} from './combat/enemyRules.js';
 import {S,enemyShots} from './core/state.js';
 import {hazards} from './entities/bosses.js';
 import {game} from './game.js';
-import {world,save,grantSharedLoot,grantSharedProgress,restoreSharedSpawn} from './world/world.js';
+import {world,save,grantSharedLoot,grantSharedProgress,restoreSharedEnemy,prepareSharedCandidate} from './world/world.js';
 import {player} from './entities/player.js';
+import {expectedEnemyKeys,confirmedEnemyRoster,retainSharedActors} from './combat/sharedEnemyRoster.js';
 let context=null,serial=0,attacks=[],seen=new Map();
 const damageOutbox=createDamageOutbox();
 const states=new Set(['chase','windup','active','recover']);
 const finite=(v,f=0)=>Number.isFinite(v)?v:f;
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,finite(v,lo)));
-export const sharedPreview=()=>new URLSearchParams(location.search).get('sharedCombat')==='1';
+let partyMode=false;
+export const sharedPreview=()=>partyMode;
+export function setSharedPartyMode(active){partyMode=!!active;if(!partyMode)resetShared();}
+export function sharedWorld(){return partyMode&&S.mode==='world';}
+export function pruneSharedEnemies(){if(sharedWorld()&&context?.ready)game.enemies=retainSharedActors(game.enemies,context.expected);}
 export function resetShared({preserveDamage=false}={}){context=null;if(!preserveDamage)damageOutbox.clear();attacks=[];seen.clear();serial++;}
-export function beginShared(party,map){if(context?.party!==party||context?.map!==map){resetShared({preserveDamage:true});damageOutbox.retainParty(party);context={party,map,ready:false,suspended:true,bosses:new Map()};}return serial;}
-export function sharedBatch(){if(context&&!context.ready&&!context.probed){return {events:[],seeds:[],hits:[]};}const now=performance.now();attacks=attacks.filter(e=>now-e.created<5000);const events=attacks.slice(0,40);return {events,seeds:[...events.map(({created,...event})=>({key:'attack_event',event:{...event,queuedAge:Math.max(0,now-created)}})),...game.enemies.filter(e=>e.partyKey&&!e.dead).slice(0,100-events.length).map(e=>({key:e.partyKey,generation:e.sharedGeneration||0,homeX:e.sharedHomeX??e.wx,homeY:e.sharedHomeY??e.y,respawn:e.sharedRespawnMs||14000,hp:e.sharedBaseHp||e.maxHp,xp:Math.max(1,Math.round((e.type.xp||8)*(e.xpMul||1))),loot:{type:e.type.hurtId||null,boss:e.bossDef?.t||null,elite:!!e.elite},x:e.wx,y:e.y,pose:{dir:e.dir,state:e.state,stateT:e.stateT,animT:e.animT,hidden:!!e.hidden,ground:!!e.onGround,attack:Object.keys(e.type.attacks||{}).find(k=>e.type.attacks[k]===e.atk?.original)||null,windup:e.atk?.windup,active:e.atk?.active,recover:e.atk?.recover,heavy:!!e.atk?.heavy,swing:!!e.atk?.swing,pose:e.atk?.pose||null}}))],hits:context?damageOutbox.batch(context.party,context.map):[]};}
+export function beginShared(party,map){if(context?.party!==party||context?.map!==map){resetShared({preserveDamage:true});damageOutbox.retainParty(party);context={party,map,expected:expectedEnemyKeys(world.map),missing:expectedEnemyKeys(world.map),ready:false,suspended:true,bosses:new Map()};}return serial;}
+export function sharedBatch(){if(!context||!context.probed){return {events:[],seeds:[],hits:[]};}if(context.leader&&!context.ready)for(const key of context.missing)prepareSharedCandidate(key);const now=performance.now();attacks=attacks.filter(e=>now-e.created<5000);const events=context.ready&&context.leader?attacks.slice(0,40):[];return {events,seeds:[...events.map(({created,...event})=>({key:'attack_event',event:{...event,queuedAge:Math.max(0,now-created)}})),...game.enemies.filter(e=>context.leader&&!e.dead&&(context.ready?e.sharedManaged&&context.expected.includes(e.partyKey):context.missing.includes(e.partyKey))).slice(0,100-events.length).map(e=>({key:e.partyKey,generation:e.sharedGeneration||0,homeX:e.sharedHomeX??e.wx,homeY:e.sharedHomeY??e.y,respawn:e.sharedRespawnMs||14000,hp:e.sharedBaseHp||e.maxHp,xp:Math.max(1,Math.round((e.type.xp||8)*(e.xpMul||1))),loot:{type:e.type.hurtId||null,boss:e.bossDef?.t||null,elite:!!e.elite},x:e.wx,y:e.y,pose:{dir:e.dir,state:e.state,stateT:e.stateT,animT:e.animT,hidden:!!e.hidden,ground:!!e.onGround,attack:Object.keys(e.type.attacks||{}).find(k=>e.type.attacks[k]===e.atk?.original)||null,windup:e.atk?.windup,active:e.atk?.active,recover:e.atk?.recover,heavy:!!e.atk?.heavy,swing:!!e.atk?.swing,pose:e.atk?.pose||null}}))],hits:context?damageOutbox.batch(context.party,context.map):[]};}
 export function applyShared(data,token,hits,events=[]){
  if(token!==serial||!context||data?.party!==context.party||world.mapId!==context.map)return false;
  if(!Array.isArray(data.enemies))return false;
  context.probed=true;
- if(!context.ready&&!data.enemies.length&&game.enemies.some(e=>e.partyKey&&!e.dead)){context.suspended=true;return true;}
+ const roster=confirmedEnemyRoster(context.expected,data.enemies);
+ context.leader=!!data.leader;context.missing=roster.missing;
+ if(!roster.complete){context.ready=false;context.suspended=true;return true;}
  damageOutbox.acknowledge(context.party,context.map,hits);
  const firstSnapshot=!context.ready;
- const now=performance.now();const rows=new Map((data.enemies||[]).map(r=>[r.key,r]));context.ready=true;context.suspended=false;context.size=clamp(data.size,1,4);context.leader=!!data.leader;context.last=performance.now();
+ const now=performance.now();const rows=roster.rows;context.ready=true;context.suspended=false;context.size=clamp(data.size,1,4);context.leader=!!data.leader;context.last=performance.now();
  for(const row of rows.values()){const boss=bossSnapshot(row);if(!boss)continue;const previous=context.bosses.get(boss.flag);context.bosses.set(boss.flag,boss);if(boss.dead)context.deadBoss=boss.flag;else if(context.deadBoss===boss.flag)context.deadBoss=null;if(!data.leader&&previous?.generation===boss.generation&&previous.phase>0&&boss.phase===3&&previous.phase<3)notif('☩ Desperation phase — '+(world.map?.boss?.name||'Boss'));}
  if(data.leader){const sentEvents=new Set(events.map(e=>e.id));attacks=attacks.filter(e=>!sentEvents.has(e.id));}else{attacks=[];for(const event of data.attacks||[])receiveAttack(event);}
- for(const [key,r] of rows){if(!/^s\d+$/.test(key)||r.hp<=0)continue;restoreSharedSpawn(key,r);}
+ for(const [key,r] of rows)restoreSharedEnemy(key,r);
+ pruneSharedEnemies();
  for(const e of game.enemies){const r=rows.get(e.partyKey);if(!r)continue;
   const oldGeneration=e.sharedGeneration;const oldHp=e.hp;
   e.sharedGeneration=r.generation||0;
@@ -40,20 +48,21 @@ export function applyShared(data,token,hits,events=[]){
      atk:state==='chase'?null:{...(base||{}),windup:clamp(p.windup,100,10000),active:clamp(p.active,1,10000),recover:clamp(p.recover,1,10000),heavy:!!p.heavy,swing:!!p.swing,pose:typeof p.pose==='string'?p.pose:null}};
    e.remotePose=nextEnemyPose(e.remotePose,next,now);if(e.remotePose.duration){e.remotePose.fromX=e.wx;e.remotePose.fromY=e.y;}
   }else if(data.leader&&(e.remotePose||firstSnapshot)){e.wx=finite(r.x,e.wx);e.y=finite(r.y,e.y);e.vx=0;e.vy=0;e.remotePose=null;e.atk=null;e.state='chase';e.stateT=0;e.hidden=false;e.cool=600;}
+  if(r.hp>0&&e.dead){e.dead=false;e.deathT=0;e.bossRecorded=false;}
   if(r.hp===0&&!e.dead){e.dead=true;e.deathT=50;e.bossRecorded=true;if(e.bossDef){context.deadBoss=e.bossDef.flag;e.atk=null;e.blade=null;e.hidden=false;const bar=document.getElementById('boss-bar');if(bar)bar.style.display='none';}}
  }
  return true;
 }
 export function interceptSharedHit(e,d){
- if(!sharedPreview()||S.mode!=='world'||!context||world.mapId!==context.map||!e.partyKey)return false;
- if(context.ready&&!context.suspended&&e.sharedManaged){const hit=makeDamageHit(e,d,crypto.randomUUID());if(hit&&damageOutbox.add(context.party,context.map,hit))e.hitFlash=Math.max(e.hitFlash||0,90);}
+ if(!sharedWorld())return false;
+ if(context?.ready&&!context.suspended&&world.mapId===context.map&&e.partyKey&&e.sharedManaged){const hit=makeDamageHit(e,d,crypto.randomUUID());if(hit&&damageOutbox.add(context.party,context.map,hit))e.hitFlash=Math.max(e.hitFlash||0,90);}
  return true;
 }
 export function pendingSharedDamage(){return damageOutbox.size();}
-export function sharedRespawnBlocked(e){return sharedPreview()&&!!context&&world.mapId===context.map&&!!e?.sharedManaged;}
-export function sharedBossBlocked(flag){return sharedPreview()&&!!context&&world.mapId===context.map&&(context.bosses?.get(flag)?.dead===true||context.deadBoss===flag);}
+export function sharedRespawnBlocked(){return sharedWorld();}
+export function sharedBossBlocked(){return sharedWorld();}
 
-export function sharedFollower(e){return sharedPreview()&&S.mode==='world'&&context?.map===world.mapId&&context.ready&&(context.suspended||!context.leader)&&!!e?.sharedManaged;}
+export function sharedFollower(e){return sharedWorld()&&(!context?.ready||context.map!==world.mapId||context.suspended||!context.leader||!e?.sharedManaged);}
 export function updateSharedReplica(e,dt){
  if(!sharedFollower(e)||e.dead)return false;
  const p=e.remotePose;e.blade=null;if(!p)return true;
