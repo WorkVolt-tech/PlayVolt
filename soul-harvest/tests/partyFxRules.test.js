@@ -73,3 +73,15 @@ test('movement hooks emit source position for jump, double jump and defense mode
   assert.equal(events.at(-1)[0],mode);
  }
 });
+
+import {sanitizeAbilityFX,boundPartyPose,SOUL_VISUALS,WEAPON_VISUALS,CLASS_VISUALS} from '../src/game/partyAbilityRules.js';
+test('detailed visual snapshots admit the real renderer kinds, reject unknown dispatch and bound packet size',()=>{
+ const row=(visualKind,id)=>({visualKind,visualId:id,t:30,x:100,y:200,data:{x:100,y:200,R:40,ms:320,col:'#ffbb55'}});
+ for(const [key,kinds] of [['soulEffects',SOUL_VISUALS],['weaponEffects',WEAPON_VISUALS],['specialClass',CLASS_VISUALS]]){
+  for(const k of kinds)assert.equal(sanitizeAbilityFX({[key]:[row(k,1)]})[key][0].visualKind,k);
+  assert.equal(sanitizeAbilityFX({[key]:[row('malicious',1)]})[key],undefined);
+ }
+ const p=boundPartyPose({weapon:'rusty_sword',weaponVisual:{look:{el:'fire'}},actions:[{kind:'plunge'}],visualEvents:[[1,'dash',100,200,'#a8c5ff',1,1,1,0]],abilityFX:{soulEffects:Array.from({length:20},(_,i)=>({...row('fire1',i),data:{trail:Array.from({length:32},()=>[100,200]),x:10,y:20}}))},fx:Array.from({length:24},(_,i)=>[i,'orb',100,200,1,2,3,'#abcdef',400,0,0]),arts:[]},3500);
+ assert.ok(JSON.stringify(p).length<=3500);assert.equal(p.weaponVisual.look.el,'fire');assert.equal(p.visualEvents[0][1],'dash');assert.equal(p.actions[0].kind,'plunge');
+ assert.equal(sanitizeAbilityFX({classBuffs:[{key:'spirits',n:1e9,t:300,life:600}]}) .classBuffs[0].n,16);
+});
