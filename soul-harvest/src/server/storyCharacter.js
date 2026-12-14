@@ -1,3 +1,4 @@
+import {STORY_TEST_SOULS} from '../game/combat/storyTestSouls.js';
 // Internal trusted story character initialization. Never use an imported local
 // save or the user-writable cloud save as the approved record provider.
 import {resolveLoadout,DEFAULT_LOADOUT,SLOTS} from '../game/gear.js';
@@ -73,9 +74,10 @@ function initializeCharacter(seat,raw){
 
 // Private test fixtures are server-owned, guest-only and never reward-eligible.
 export const STORY_PREVIEW_WEAPONS=Object.freeze(['rusty_sword','reaper_scythe','twin_daggers','iron_greatsword','hunter_spear','woodcutter_axe','brawler_gauntlets','thorn_whip','hunter_bow','iron_crossbow','gnarled_staff','pocket_glock','old_revolver','rattler_mg','warden_rifle','hellmouth_bazooka','ember_wand']);
-export function createStoryPreviewCharacter(id,{weapon='rusty_sword',defense='dash'}={}){
+export function createStoryPreviewCharacter(id,{weapon='rusty_sword',defense='dash',testSoul=null}={}){
  ensure(typeof id==='string'&&/^seat-[0-3]$/.test(id),'invalid preview seat');
  ensure(STORY_PREVIEW_WEAPONS.includes(weapon)&&['dash','guard','slide','sidestep','blink'].includes(defense),'invalid preview build');
  const raw=starter();raw.inv.find(i=>i.slot==='weapon').base=weapon;raw.defenses=['dash','guard','slide','sidestep','blink'];raw.defense=defense;
+ if(testSoul!==null){ensure(STORY_TEST_SOULS.includes(testSoul)&&Object.hasOwn(SOUL,testSoul),'invalid test soul');raw.soulInv[testSoul]=1;raw.equip[0]=testSoul;}
  return initializeCharacter({id,guest:true,userId:null},raw);
 }
