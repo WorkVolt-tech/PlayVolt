@@ -10,7 +10,7 @@
     "test:map": "node --test tests/sharedStoryMapRuntime.test.js",
     "test:story": "node --test tests/sharedStory*.test.js tests/sharedGravewardenActives.test.js tests/sharedDuskrunnerActives.test.js tests/sharedSoulweaverActives.test.js tests/sharedSoulreaverActives.test.js tests/sharedBloodsovereignActives.test.js tests/sharedVoidlordActives.test.js",
     "test:multiplayer": "node --test tests/partyTiming.test.js tests/enemyReplicaRules.test.js tests/damageOutbox.test.js tests/sharedBossRules.test.js tests/partyAppearance.test.js tests/mapVisit.test.js tests/partyFxRules.test.js tests/partyRoster.test.js tests/visualBudget.test.js",
-    "test:authority": "node --test tests/authoritativePreview.test.js tests/authoritativeFairness.test.js tests/authoritativeRecovery.test.js tests/coopAuthority.test.js tests/storyPreviewRules.test.js"
+    "test:authority": "node --test tests/authoritativePreview.test.js tests/authoritativeFairness.test.js tests/authoritativeRecovery.test.js tests/coopAuthority.test.js tests/storyPreviewRules.test.js tests/storyPreviewPlayback.test.js"
   },
   "dependencies": {
     "phaser": "3.90.0",
