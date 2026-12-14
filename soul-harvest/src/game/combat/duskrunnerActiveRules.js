@@ -28,7 +28,7 @@ export function createDuskrunnerActives({player,fx,treeRank,skillDmg,skillHit,at
   player.iframes=Math.max(player.iframes||0,400);player.vx=dir*3;
   later(90,()=>{if(active()&&hasTarget('strike'))art({mode:'strike',D:d*.5,col:'#c8b0ff'},run('shade','#c8b0ff'));});
   const a=treeRank('afterimage');
-  if(a)addFx({t:0,update(dt){if(!active())return false;this.t+=dt;if(this.t>=500&&!this.done){this.done=true;ring(x0,y0,'#c8b0ff',80,300,.6);for(const e of foes())if(Math.hypot(e.wx-x0,e.y-y0)<80)skillHit(e,d*[.5,.75,1][a-1],'shade','#c8b0ff');}return this.t<520;},draw(){if(!this.done)glow(worldToScreen(x0),y0-6,'#8a6aff',16,.5);}});
+  if(a)addFx({t:0,update(dt){if(!active())return false;this.t+=dt;if(this.t>=500&&!this.done){this.done=true;ring(x0,y0,'#c8b0ff',80,300,.6);for(const e of foes())if(Math.hypot(e.wx-x0,e.y-y0)<80)skillHit(e,d*[.5,.75,1][a-1],'shade','#c8b0ff');}return this.t<520;},visualKind:'class_afterimage',visualData(){return {x0,y0,done:!!this.done};},draw(){if(!this.done)glow(worldToScreen(x0),y0-6,'#8a6aff',16,.5);}});
  }
  };
 }
