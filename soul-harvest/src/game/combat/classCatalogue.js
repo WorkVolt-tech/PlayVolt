@@ -13,7 +13,14 @@ export function normalizeClassProgress(p,level,classes,testMode=false){
   if(cls&&!classLevelAllowed(level,!!cls.ascended,testMode)&&p.flags)delete p.flags.hadClass;
   return true;
  }
+ if(cls&&!cls.ascended&&p.flags)p.flags.hadClass=true;
  return false;
+}
+export function visibleClassIds(level,progress,classes,testMode=false){
+ if(!classLevelAllowed(level,false,testMode))return [];
+ const current=classes[progress?.cls];
+ const ascended=classLevelAllowed(level,true)&&!progress?.flags?.hadClass&&(!progress?.cls||current?.ascended);
+ return Object.keys(classes).filter(id=>!classes[id].ascended||ascended||current?.ascended===true&&id===progress.cls);
 }
 // Original class definitions, with optional live UI description callbacks.
 export function createClassCatalogue({dmgTxt=(id,r)=>String(r),treeRank=()=>0}={}){
