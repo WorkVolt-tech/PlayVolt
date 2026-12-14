@@ -6,7 +6,7 @@ const round=v=>Math.round(v*10)/10;
 export const FX_LIMIT=24, EVENT_LIMIT=12;
 export function sanitizeFx(row){
  if(!Array.isArray(row)||!Number.isSafeInteger(row[0])||!kinds.has(row[1])||!Number.isFinite(row[2])||!Number.isFinite(row[3])||Math.abs(row[2])>100000||Math.abs(row[3])>20000)return null;
- return [row[0],row[1],round(row[2]),round(row[3]),round(finite(row[4],-100,100)),round(finite(row[5],-100,100)),round(finite(row[6],1,480,5)),fxColor(row[7]),round(finite(row[8],0,2000)),round(finite(row[9],-100000,100000)),round(finite(row[10],-20000,20000))];
+ return [row[0],row[1],round(row[2]),round(row[3]),round(finite(row[4],-100,100)),round(finite(row[5],-100,100)),round(finite(row[6],1,480,5)),fxColor(row[7]),round(finite(row[8],0,2000)),round(finite(row[9],-100000,100000)),round(finite(row[10],-20000,20000)),...(Number.isSafeInteger(row[11])&&row[11]>0?[row[11]]:[])];
 }
 export function sanitizeFxList(rows,limit=FX_LIMIT){
  if(!Array.isArray(rows))return [];
