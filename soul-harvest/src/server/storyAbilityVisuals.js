@@ -39,3 +39,9 @@ export function soulEffectView(o){
  if(row.visualKind==='lightning1')row.end=row.data?.end;
  return row;
 }
+
+// Timed class buffs carry only the fields the shared draw functions consume.
+export function classBuffViews(fx,asc){
+ const rows=[];for(const [key,o,fields] of [['ward',fx.ward,['hp','max','t']],['deadeye',fx.deadeye,['n','t']],['spirits',fx.spirits,['n','t','life']],['eternal',asc.eternal,['t']],['thralls',asc.thralls,['n','t','ang']]])if(o&&Number.isFinite(o.t)&&(key==='spirits'?o.t<o.life:o.t>0))rows.push({visualId:visualIdentity(o),key,...pick(o,fields)});
+ return rows;
+}
