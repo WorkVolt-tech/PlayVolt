@@ -226,7 +226,7 @@ export const GEMS = {
 };
 // gems are soul marbles: glass spheres with the stone's colour swirling inside
 export const GEM_TIERS = ['Cloudy', 'Clear', 'Radiant'];
-export const gemName = g => `${GEM_TIERS[g.tier]} ${GEMS[g.t].name} Marble${g.soul ? ' of ' + SOUL_FX[g.soul].of : ''}`;
+export const gemName = g => `${GEM_TIERS[g.tier]} ${GEMS[g.t].name} Marble${g.soul ? ' of ' + SOUL_FX[g.soul].of : ''}${guardianFromMarble(g.soul)?' · '+guardianBaseChance(g.procChance)+'%':''}`;
 // soul-infused marbles: a marble keeps its stat and gains the soul's effect. power = tier + 1 (Cloudy 1 · Clear 2 · Radiant 3)
 export const SOUL_FX = {
   bat:       { of: 'the Bat',       col: '#8844bb', desc: p => `${4 + 2 * p}% chance on hit: bats bite foes near the target` },
