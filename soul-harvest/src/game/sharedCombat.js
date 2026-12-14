@@ -3,7 +3,7 @@ import {notif} from './core/util.js';
 import {createDamageOutbox,makeDamageHit} from './combat/damageOutbox.js';
 import {nextEnemyPose,sampleEnemyPose} from './combat/enemyReplicaRules.js';
 import {partyEncounterBalance} from './combat/enemyRules.js';
-// Opt-in shared combat. XP claims are separate from boss progression and loot.
+// Room-scoped shared combat. XP claims are separate from boss progression and loot.
 import {S,enemyShots} from './core/state.js';
 import {hazards} from './entities/bosses.js';
 import {game} from './game.js';
@@ -108,6 +108,7 @@ export function applyXPClaims(claims){
 
 export function suspendShared(){
  if(!context)return;
+ if(context.ready){context.ready=false;context.probed=false;context.leader=false;context.missing=context.expected.slice();}
  context.suspended=true;attacks=[];
  // Retain unacknowledged hit UUIDs; retry is idempotent and generation checked.
  for(const e of game.enemies)if(e.sharedManaged){e.remotePose=nextEnemyPose(null,{generation:e.sharedGeneration,x:e.wx,y:e.y,dir:e.dir,state:'chase',stateT:0,animT:e.animT,hidden:false,ground:e.onGround,atk:null},performance.now());}
