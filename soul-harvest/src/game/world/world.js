@@ -2,7 +2,7 @@ import {resumeMap,safeResumePosition} from './resumeLocation.js';
 import {sharedCombatMap} from '../mapVisit.js';
 import {replaceSharedActor} from '../combat/sharedEnemyRoster.js';
 import {specialSlot,specialPlan,specialLast,specialMap} from '../combat/sharedSpecialRules.js';
-import {towerSlot,towerPlan,towerReceiptProgress,towerLevel} from '../combat/sharedTowerRules.js';
+import {towerSlot,towerPlan,towerReceiptProgress,towerLevel,towerHpMult,towerDamageMult,towerLootProfile} from '../combat/sharedTowerRules.js';
 import {trialSlot,TRIAL_TYPES} from '../combat/sharedTrialRules.js';
 import {advanceMapVisit} from '../mapVisit.js';
 import {clampPlayerLevel,normalizePlayerXP} from '../combat/playerLevelRules.js';
@@ -200,7 +200,7 @@ export function updateGold() { const el = document.getElementById('gold-display'
 function addGold(n) { if(practice)return; world.prog.gold = Math.max(0, world.prog.gold + n); updateGold(); }
 
 // ── loading a map ─────────────────────────────────
-function refreshEncounterDamage(){const m=world.map;if(!m)return;S.foeDmg=S.mode==='curse'?(S.curses.includes('damage')?1.5:1.15)*encounterBalance(m.lvl,player.level,1).damage:S.mode==='lair'?1.1+Math.min(1.2,player.level*.035):S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage; if(S.mode==='world')S.foeDmg*=journeyBalance(S.journey).damage;}
+function refreshEncounterDamage(){const m=world.map;if(!m)return;if(S.mode==='tower'&&world.tower?.floor>0){const floor=world.tower.floor;S.regionLevel=towerLevel(floor);S.foeDmg=encounterBalance(S.regionLevel,player.level,1).damage*towerDamageMult(floor);return;}S.foeDmg=S.mode==='curse'?(S.curses.includes('damage')?1.5:1.15)*encounterBalance(m.lvl,player.level,1).damage:S.mode==='lair'?1.1+Math.min(1.2,player.level*.035):S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage; if(S.mode==='world')S.foeDmg*=journeyBalance(S.journey).damage;}
 export function loadMap(id, at, resumePosition=null) {
   const m = MAPS[id]; if (!m) return;
   if(m.dailyBoss && m.dailyBoss!==dailyLairBoss().id){loadMap('boss_lair',m.dailyBoss);return;}
@@ -356,7 +356,7 @@ export function updateSharedSpecialStage(stage,cleared,period,day){
 export function createSharedTowerEnemy(d){
  const base=d.boss?BOSSES[d.type]:ET[d.type];if(!base)return null;
  const e=new Enemy(d.boss||d.elite?challengeType(base,null,d.elite):base,d.x,d.ground-base.h*(d.elite?1.2:1)/2-(base.flying?85:2),{lvl:d.level,elite:d.elite,...(d.boss?{hp:900+d.floor*180,name:'TOWER · '+base.label}:{})});
- e.hp=e.maxHp=Math.min(2000000,Math.round(e.maxHp*(1+Math.min(10,d.floor*.045))));e.alertT=30;e.cool=850;
+ e.hp=e.maxHp=Math.min(2000000,Math.round(e.maxHp*towerHpMult(d.floor)));e.alertT=30;e.cool=850;
  Object.assign(e,{partyKey:d.key,sharedHomeX:e.wx,sharedHomeY:e.y,sharedTowerType:d.type,sharedTowerAnchor:d.anchor,sharedTowerFloor:d.floor});
  return e;
 }
@@ -372,7 +372,7 @@ export function restoreSharedTowerEnemy(d,row){
 export function updateSharedTowerFloor(floor,cleared){
  const t=world.tower;if(!t)return;
  const changed=t.floor!==floor;t.floor=floor;t.active=!cleared&&floor>0;t.cleared=cleared?floor:Math.max(0,floor-1);
- if(floor>0){const lv=towerLevel(floor);S.regionLevel=lv;S.foeDmg=encounterBalance(lv,player.level,1).damage*(1+Math.min(4,floor*.025));}
+ if(floor>0){const lv=towerLevel(floor);S.regionLevel=lv;S.foeDmg=encounterBalance(lv,player.level,1).damage*towerDamageMult(floor);}
  const bar=document.getElementById('wave-display');
  if(bar)bar.textContent='TOWER · FLOOR '+floor+(cleared?' CLEARED':floor>0&&floor%5===0?' · BOSS':'')+' · BEST '+(world.prog.flags.tower_best||0);
  if(changed&&floor>0)notif('Tower floor '+floor+(floor%5===0?' — Guardian':''));
@@ -480,6 +480,12 @@ export function repairBossEncounter(dt){
   }
 }
 // enemy deaths: regular rewards and counters
+function rollTowerEquipment(floor,boss,elite,luck){
+ const profile=towerLootProfile(floor,boss,elite,luck);
+ if(!boss&&Math.random()>=profile.chance)return null;
+ const slots=Object.keys(WORLD_BASES),slot=slots[Math.floor(Math.random()*slots.length)],bases=WORLD_BASES[slot];
+ return rollItem(slot,bases[Math.floor(Math.random()*bases.length)],profile.level,{floor:profile.floor,luck});
+}
 function onEnemyDeath(e) {
   if(practice)return;
   if (!world.prog || e.minion) return;
@@ -494,7 +500,8 @@ function onEnemyDeath(e) {
     if (n <= t.kills && (n === t.kills || n % 5 === 0)) notif(`${t.name}: ${n}/${t.kills} foes slain`);
     checkTrials();
   }
-  const lv = world.map ? world.map.lvl : 5;
+  const towerFloor=S.mode==='tower'?e.sharedTowerFloor||world.tower?.floor:0;
+  const lv = towerFloor?towerLootProfile(towerFloor).level:world.map ? world.map.lvl : 5;
   let gold = Math.round((3 + lv * 1.6) * (e.elite ? 4 : 1) * (e.isBoss ? 12 : 1) * (.7 + Math.random() * .6) * lootMult());   // LUK: more gold
   if (!e.isBoss && Math.random() < treasureChance()) { gold *= 5; floatTxt(e.wx, e.y - 50, 'TREASURE!', '#ffd24a'); }   // LUK: treasure pouches
   gold = Math.round(gold * (1 + ((S.kit && S.kit.stats.gold) || 0) / 100));                   // gold find from gear
@@ -502,7 +509,8 @@ function onEnemyDeath(e) {
   if (!e.minion) onKill(e);
   if (e.lastWeapon) gainMastery(e.lastWeapon, Math.max(1, Math.round((e.type.xp || 8) * (e.xpMul || 1) * (e.isBoss ? 3 : 1))));   // weapon mastery XP
   const L = lootMult();
-  if (!e.isBoss && Math.random() < (e.elite ? .45 : .035) * L) {                               // gear drops — LUK raises the odds and the rarity
+  if(towerFloor){const item=rollTowerEquipment(towerFloor,e.isBoss,e.elite,L);if(item){if(e.isBoss){world.prog.flags['tower_pending_'+item.uid]=item;save();claimTowerEquipment();}else soulOrbs.push({wx:e.wx+8,y:e.y-22,vy:-4,life:99999,pulse:0,item});}}
+  else if (!e.isBoss && Math.random() < (e.elite ? .45 : .035) * L) {                               // gear drops — LUK raises the odds and the rarity
     const setDrop=regionalSetDrop(r,lv),slot=setDrop?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];
     soulOrbs.push({wx:e.wx+8,y:e.y-22,vy:-4,life:99999,pulse:0,item:rollItem(slot,setDrop?.base||bases[Math.floor(Math.random()*bases.length)],lv,setDrop?{rarity:setDrop.rarity}:{floor:e.elite?'uncommon':'common',luck:L})});
   }
@@ -649,7 +657,7 @@ export function grantSharedLoot(claim){
  const pending='shared_pending_'+claim.id;
  let r=p.flags[pending];
  if(!r){
-  const lv=m.lvl||5,elite=!!(sp?.elite||towerEnemy?.elite||specialEnemy?.elite),L=lootMult(),souls=[];
+  const lv=towerEnemy?towerLootProfile(towerEnemy.floor).level:m.lvl||5,elite=!!(sp?.elite||towerEnemy?.elite||specialEnemy?.elite),L=lootMult(),souls=[];
   if(boss){for(const id of BOSS_SOULS[towerEnemy?.type||m.boss?.t]||['blood','drain'])if(SOUL[id])souls.push(id,id);}
   else if(type){
    if(type.soul&&Math.random()<(elite?1:Math.min(.9,.4*L)))souls.push(type.soul.id);
@@ -657,7 +665,7 @@ export function grantSharedLoot(claim){
   }
   let gold=Math.round((3+lv*1.6)*(elite?4:1)*(boss?12:1)*(.7+Math.random()*.6)*L*(1+((S.kit?.stats.gold)||0)/100));
   if(!boss&&Math.random()<treasureChance())gold*=5;
-  let item=null;if(!boss&&Math.random()<(elite?.45:.035)*L){const set=regionalSetDrop(m.region,lv),slot=set?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];item=rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],lv,set?{rarity:set.rarity}:{floor:elite?'uncommon':'common',luck:L});}
+  let item=null;if(towerEnemy)item=rollTowerEquipment(towerEnemy.floor,boss,elite,L);else if(!boss&&Math.random()<(elite?.45:.035)*L){const set=regionalSetDrop(m.region,lv),slot=set?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];item=rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],lv,set?{rarity:set.rarity}:{floor:elite?'uncommon':'common',luck:L});}
   r={gold,souls,item,gem:Math.random()<(boss?1:elite?.25:.015)*L?rollGem(lv):null,hp:boss?2:Math.random()<.1*L?1:0,mp:boss?2:Math.random()<.13*L?1:0};
   p.flags[pending]=r;save();
  }
@@ -680,6 +688,14 @@ function addItem(inst) {
 }
 
 
+function claimTowerEquipment(){
+ const p=world.prog;if(!p||practice||p.inv.length>=INV_CAP)return;
+ for(const key of Object.keys(p.flags).filter(k=>k.startsWith('tower_pending_'))){
+  if(p.inv.length>=INV_CAP)break;
+  const inst=p.flags[key];if(!inst||typeof inst.uid!=='string')continue;
+  delete p.flags[key];if(!addItem(inst))p.flags[key]=inst;
+ }
+}
 function claimLairReward(daily){
   const p=world.prog,key='lair_reward_'+daily.day;
   if(p.flags[key]||!p.flags['lair_clear_'+daily.day]||p.inv.length>=INV_CAP)return;
@@ -713,17 +729,10 @@ function updateTower(dt){
    return;
  }
  if((t.wait-=dt)>0)return;
- const floor=++t.floor,lv=Math.min(100,24+Math.floor(floor/2)),boss=floor%5===0;
- S.regionLevel=lv;S.foeDmg=encounterBalance(lv,player.level,1).damage*(1+Math.min(4,floor*.025));
- const types=['echo_knight','echo_wisp','echo_scribe','frost_gargoyle','abyssal_knight','void_bat'];
- const bossTypes=['archivist','mirrorknight','sovereign','clockwork','frostwraith'];
- const ids=boss?[bossTypes[(Math.floor(floor/5)-1)%bossTypes.length]]:Array.from({length:Math.min(9,3+Math.floor(floor/3))},(_,i)=>types[(floor+i)%types.length]);
- t.enemies=ids.map((id,i)=>{
-   const base=boss?BOSSES[id]:ET[id],elite=!boss&&(floor+i)%4===0;
-   const x=Math.max(100,Math.min(world.map.w-100,player.x+(i%2?1:-1)*(220+Math.floor(i/2)*95)));
-   const e=new Enemy(boss||elite?challengeType(base,null,elite):base,x,world.map.floor-base.h*(elite?1.2:1)/2-(base.flying?85:2),{lvl:lv,elite,...(boss?{hp:900+floor*180,name:'TOWER · '+base.label}:{})});
-   e.hp=e.maxHp=Math.round(e.maxHp*(1+Math.min(10,floor*.045)));e.alertT=30;e.cool=850;game.enemies.push(e);return e;
- });
+ const floor=++t.floor,lv=towerLevel(floor),boss=floor%5===0;
+ S.regionLevel=lv;S.foeDmg=encounterBalance(lv,player.level,1).damage*towerDamageMult(floor);
+ t.enemies=towerPlan(floor,{x:player.x,width:world.map.w,ground:world.map.floor}).map(createSharedTowerEnemy).filter(Boolean);
+ game.enemies.push(...t.enemies);
  t.active=true;document.getElementById('wave-display').textContent='TOWER · FLOOR '+floor+(boss?' · BOSS':'')+' · BEST '+(p.flags.tower_best||0);notif('Tower floor '+floor+(boss?' — Guardian':''));
 }
 function updateLair(dt){
@@ -835,7 +844,7 @@ export function updateWorld(dt) {
   if(world.lair) updateLair(dt);
   if(world.tower)updateTower(dt);
   if(world.curse) updateCurse(dt);
-  if(world.map.safe){claimEternalEssence();claimMythicRewards();claimSharedSignatures();}
+  if(world.map.safe){claimEternalEssence();claimMythicRewards();claimSharedSignatures();claimTowerEquipment();}
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;
@@ -849,7 +858,7 @@ export function updateWorld(dt) {
   advancePhasePlatforms(world.phases,world.clock);
   advanceMovingPlatforms(world.movers,world.clock,[player],game.enemies);
   // boss bar: only while you are near a living boss
-  const boss = game.enemies.find(e => e.bossDef && !e.dead && Math.abs(e.wx-player.x)<700 && Math.abs(e.y-player.y)<320), bar = document.getElementById('boss-bar');
+  const boss = game.enemies.find(e => (e.bossDef||S.mode==='tower'&&e.isBoss) && !e.dead && Math.abs(e.wx-player.x)<700 && Math.abs(e.y-player.y)<320), bar = document.getElementById('boss-bar');
   const showBar = !!boss && Math.abs(boss.wx - player.x) < 700 && Math.abs(boss.y - player.y) < 320;
   if (bar && (bar.style.display === 'block') !== showBar) bar.style.display = showBar ? 'block' : 'none';
   // secret walls: your weapon breaks cracked walls; rune-cracked stone (dash: true) only yields to a Breaker Dash
