@@ -1,3 +1,5 @@
+import {sharedCombatMap} from '../mapVisit.js';
+import {replaceSharedActor} from '../combat/sharedEnemyRoster.js';
 import {advanceMapVisit} from '../mapVisit.js';
 import {EVOLUTIONS,applyEquippedInstances,applyPassiveSouls,applyEvolution,storyMaxHp,storyMaxMp} from '../combat/storyCharacterRules.js';
 import {createBreakables,questCageDefinitions,addSeals,addSpiritBarriers,removeOpenedSeals,removeBreakablePiece,strikeBreakables,advanceBarrierShake,dashBreakables} from './barrierRules.js';
@@ -7,7 +9,7 @@ import {createPhasePlatforms,createSinkingPads,advancePhasePlatforms,advanceSink
 import {createMovingPlatforms,advanceMovingPlatforms} from './movingPlatformRules.js';
 import {bossChallengePattern} from '../combat/eliteEnemyRules.js';
 import {regionalEnemy,storySpawnPosition} from './encounterCatalogue.js';
-import {sharedRespawnBlocked,sharedBossBlocked} from '../sharedCombat.js';
+import {sharedPreview,sharedRespawnBlocked,sharedBossBlocked} from '../sharedCombat.js';
 import { encounterBalance, journeyBalance } from '../combat/difficulty.js';
 import { transferSummons, bindSoulProgress } from '../combat/summons.js';
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
@@ -233,7 +235,7 @@ export function loadMap(id, at) {
   for (const s of world.spawners) spawnFrom(s);
   world.bossDone = null; world.bossMissingT=0;
   if (m.boss) spawnBoss(m.boss);
-  if(m.legendary&&!world.prog.flags[m.legendary.flag+'_soul_'+Math.floor(Date.now()/86400000)])spawnLegendary(m.legendary);
+  if(m.legendary&&(sharedPreview()||!world.prog.flags[m.legendary.flag+'_soul_'+Math.floor(Date.now()/86400000)]))spawnLegendary(m.legendary);
   // place the knight at the portal / waystone he arrives by
   const spot = world.portals.find(p => p.id === at) || (world.waystone && world.waystone.id === at ? world.waystone : null) || world.portals[0] || { x: 200, y: m.floor };
   Object.assign(player, { x: spot.x + (spot === world.waystone ? 30 : 0), y: spot.y - player.h / 2 - 1, vx: 0, vy: 0, onGround: false, atk: null, atkBox: null, dashing: false, plunging: false, dropPlat: null, hang: null, climb: null, gliding: false, stonePose: null });
@@ -259,8 +261,7 @@ function spawnFrom(s) {
 export function restoreSharedSpawn(key,row){
  const i=Number(key.slice(1)),s=world.spawners?.[i];if(!s)return;
  const gen=Number.isInteger(row.generation)?row.generation:0,old=s.e;
- if(old&&!old.dead&&(!old.sharedManaged||old.sharedGeneration===gen))return;
- if(old?.sharedManaged&&old.sharedGeneration===gen&&old.dead)return;
+ if(!replaceSharedActor(old,row))return;
  if(old){old.dead=true;old.deathT=0;game.enemies=game.enemies.filter(e=>e!==old);}
  spawnFrom(s);if(!s.e||s.e===old)return;
  Object.assign(s.e,{sharedGeneration:gen,sharedManaged:true,sharedBaseHp:s.e.maxHp,wx:row.x,y:row.y,hp:row.hp,maxHp:row.maxHp});
@@ -269,6 +270,7 @@ export function restoreSharedSpawn(key,row){
 function spawnLegendary(h){
  const t=BOSSES[h.t],body=distinctMiniBoss(t,h.region),type=challengeType(body,({ash:'fire',blood:'fire',thorn:'roots',grave:'bones',rot:'poison',storm:'steam',rime:'nova',sun:'pillar',void:'tentacle'})[h.id]);
  const e=new Enemy(type,h.x,h.y-t.h/2-2,{lvl:world.map.lvl+2,hp:h.hp,name:h.name,boss:{...h,legendary:true}});
+ e.partyKey='boss_'+h.flag;e.sharedHomeX=e.wx;e.sharedHomeY=e.y;
  e.legendaryHome=h.x;e.legendaryCol=h.col;e.cool=1100;game.enemies.push(e);world.legendaryEnemy=e;world.legendaryMissing=0;
 }
 function claimLegendary(h){
@@ -287,6 +289,7 @@ function completeLegendary(e){
 }
 function updateLegendary(dt){
  const h=world.map.legendary,p=world.prog;
+ if(sharedPreview()){if(p.flags[h.flag])claimLegendary(h);return;}
  if(p.flags[h.flag])claimLegendary(h);
  if(p.flags[h.flag+'_soul_'+Math.floor(Date.now()/86400000)])return;
  const e=game.enemies.find(e=>e.bossDef?.flag===h.flag&&!e.dead);
@@ -306,12 +309,35 @@ function spawnBoss(b) {
   const t = b.t === 'warden' ? BOSS_TYPE : BOSSES[b.t] || ET[b.t];
   const body = b.appearance ? distinctMiniBoss(t, b.appearance) : t;
   const e = new Enemy(challengeType(body, bossChallengePattern(b,world.map.region)), b.x, b.y - (t.h || 40) * (b.size || 1) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b, size: b.size });
-  e.partyKey='boss_'+b.flag;
+  e.partyKey='boss_'+b.flag;e.sharedHomeX=e.wx;e.sharedHomeY=e.y;
   e.uniqueDrop = first ? b.drop : null;
   game.enemies.push(e);
   document.getElementById('boss-name').textContent = '☩ ' + b.name + ' ☩'; document.getElementById('boss-hp-fill').style.width = '100%';
 }
 
+// Only a map's confirmed shared catalogue can create or restore actors.
+export function prepareSharedCandidate(key){
+ let e=game.enemies.find(e=>e.partyKey===key&&!e.dead);
+ if(e)return e;
+ const m=world.map;if(!m)return null;
+ if(/^s\d+$/.test(key)){
+  const s=world.spawners[Number(key.slice(1))];if(!s)return null;
+  if(s.e)game.enemies=game.enemies.filter(e=>e!==s.e);
+  spawnFrom(s);return s.e;
+ }
+ const b=m.boss,h=m.legendary;
+ if(b&&key==='boss_'+b.flag){game.enemies=game.enemies.filter(e=>e.partyKey!==key);spawnBoss(b);}
+ else if(h&&key==='boss_'+h.flag){game.enemies=game.enemies.filter(e=>e.partyKey!==key);spawnLegendary(h);}
+ return game.enemies.find(e=>e.partyKey===key&&!e.dead)||null;
+}
+export function restoreSharedEnemy(key,row){
+ if(row.hp<=0)return;
+ if(/^s\d+$/.test(key)){restoreSharedSpawn(key,row);return;}
+ const old=game.enemies.find(e=>e.partyKey===key);
+ if(!replaceSharedActor(old,row))return;
+ game.enemies=game.enemies.filter(e=>e.partyKey!==key);
+ const e=prepareSharedCandidate(key);if(e)Object.assign(e,{sharedManaged:true,sharedGeneration:row.generation,sharedBaseHp:e.maxHp,wx:row.x,y:row.y,hp:row.hp,maxHp:row.maxHp});
+}
 // Simulation budget: only enemies near the knight think and move (bosses always do).
 export function isActive(e) { return (e.isBoss&&!e.bossDef?.legendary) || (Math.abs(e.wx - player.x) < 900 && Math.abs(e.y - player.y) < 520); }
 
@@ -470,6 +496,7 @@ export function grantSharedProgress(claim){
   const r=m.region;if(TRIALS[r]&&!p.flags['trial_'+r])p.kills[r]=(p.kills[r]||0)+1;
   trackCache=null;checkTrials();save();return true;
  }
+ if(m.legendary&&claim.enemy==='boss_'+m.legendary.flag){completeLegendary({bossDef:m.legendary});p.flags[key]=true;save();return true;}
  if(!b?.flag||claim.enemy!=='boss_'+b.flag||b.lair||b.cursed||b.legendary)return false;
  // Resolve from the local map catalogue, never from arbitrary client loot metadata.
  const first=!p.flags[b.flag],ability=b.drop?.[0]==='ability'?b.drop[1]:null;
@@ -508,6 +535,7 @@ export function grantSharedLoot(claim){
  if(!m||!claim.enemy)return false;
  const sp=/^s\d+$/.test(claim.enemy)?m.spawns?.[Number(claim.enemy.slice(1))]:null;
  const boss=!!m.boss&&claim.enemy==='boss_'+m.boss.flag;
+ if(m.legendary&&claim.enemy==='boss_'+m.legendary.flag){p.flags[flag]=true;save();return true;}
  if(!sp&&!boss)return false;
  const rf=REGION_FOES[m.region],idx=sp?Number(claim.enemy.slice(1)):0;
  const type=sp?ET[rf?.[sp.t]&&idx%3!==2?rf[sp.t]:sp.t]:null;
@@ -690,7 +718,7 @@ export function updateWorld(dt) {
   world.achievementT=(world.achievementT||0)+dt;if(world.achievementT>=2000){world.achievementT=0;if(checkAchievements())save();}
   // respawns: a dead spawn point refills after its timer, preferably out of sight
   for (const s of world.spawners) {
-    if (s.e && (!s.e.dead||sharedRespawnBlocked(s.e))) continue;
+    if (sharedRespawnBlocked(s.e)||(s.e&&!s.e.dead)) continue;
     s.t += dt;
     const need = s.sp.respawn || 14000;
     const seen = Math.abs(s.sp.x - (cam.x + VW / 2)) < VW / 2 + 40 && Math.abs(s.sp.y - (cam.y + VH / 2)) < VH / 2 + 40;
@@ -873,7 +901,7 @@ function openChest(c) {
 }
 
 // portals: a short fade, then the next map
-export function startTransition(to, at) { if (!world.trans) world.trans = { t: 0, to, at, loaded: false }; }
+export function startTransition(to, at) { if(sharedPreview()&&(!sharedCombatMap(to)||(MAPS[to]?.mode&&MAPS[to].mode!=='world'))){notif('This special encounter is solo-only during co-op verification. Leave the room to enter.');return false;} if (!world.trans) world.trans = { t: 0, to, at, loaded: false };return true; }
 function stepTransition(dt) {
   const tr = world.trans; tr.t += dt;
   if (!tr.loaded && tr.t >= 220) { tr.loaded = true; loadMap(tr.to, tr.at); }
