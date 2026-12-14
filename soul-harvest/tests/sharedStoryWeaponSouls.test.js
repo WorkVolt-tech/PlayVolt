@@ -1,3 +1,4 @@
+import {drawStoryWeaponEffect} from '../src/game/loot/storyWeaponEffectRender.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createStoryWeaponSouls} from '../src/server/storyWeaponSouls.js';
@@ -29,4 +30,23 @@ test('owned statuses and class form bonus use original shared rules',()=>{
  const f=fixture('scythe','fire');f.finish();assert.ok(f.enemies[0].burn);assert.equal(f.enemies[0].burn.ownerSeat,'a');
  const n=fixture('gauntlets','blood'),h=fixture('gauntlets','blood','heavy');n.finish();h.finish();assert.ok(h.hits[0][1]>n.hits[0][1]);assert.ok(n.fighter.hp>50);
  const s=fixture('gauntlets','blood','spectral');s.finish();const count=s.hits.length;s.step(40);assert.ok(s.hits.length>count);
+});
+
+test('all supported weapon soul and melee delivery pairs publish bounded renderable state',()=>{
+ let draws=0;
+ const numeric=(...args)=>{for(const v of args)if(typeof v==='number')assert.ok(Number.isFinite(v),'nonfinite draw argument');draws++;};
+ const ctx=new Proxy({globalAlpha:1},{get:(o,k)=>o[k]??numeric,set:(o,k,v)=>(o[k]=v,true)});
+ const ids=Object.keys(SOUL).filter(id=>weaponSoulReady('sword',id));
+ for(const id of ids)for(const type of types){const f=fixture(type,id);f.finish();let seen=false;
+  for(let i=0;i<100;i++){
+   const rows=f.r.visuals();assert.ok(rows.length<=48);
+   for(const o of rows){assert.equal(o.update,undefined);assert.equal(o.hit,undefined);assert.equal(o.soul,undefined);seen=true;}
+   // Original canvas gradients require CanvasGradient stubs; exercise safe
+   // serialization here, and the actual renderer for primitive impacts below.
+   assert.doesNotThrow(()=>JSON.stringify(rows));f.step(1);
+  }
+  assert.ok(seen,id+' '+type+' missing visual state');
+ }
+ for(const row of [{visualKind:'weapon_ring',t:50,data:{x:20,y:30,R:40,ms:320,flat:.5,col:'#ffffff'}},{visualKind:'weapon_glyph',t:50,data:{kind:'bat',x:20,y:30,col:'#ffffff',ms:320,scale:1}},{visualKind:'weapon_glyph_fly',t:50,data:{kind:'spear',x:20,y:30,x1:100,y1:40,ms:320,arc:20,col:'#ffffff'}}])drawStoryWeaponEffect(ctx,row,x=>x,numeric);
+ assert.ok(draws>0);
 });
