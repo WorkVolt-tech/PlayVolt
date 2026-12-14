@@ -83,8 +83,8 @@ function ControlsLine({ binds }) {
   );
 }
 
-function App({online=false,initialLook=null,onMenu,onLeaveRoom,onLogout,flushRewards}) {
-  const [partyStatus,setPartyStatus]=useState('Solo');
+function App({online=false,selfId=null,initialLook=null,onMenu,onLeaveRoom,onLogout,flushRewards}) {
+  const [partyStatus,setPartyStatus]=useState('Solo'),[roomView,setRoomView]=useState(null);
   const [padName,setPadName]=useState('');
   const padUI=useRef({});
  const [pauseMenu,setPauseMenu]=useState(false),[returning,setReturning]=useState(false),[menuError,setMenuError]=useState('');
@@ -98,7 +98,7 @@ function App({online=false,initialLook=null,onMenu,onLeaveRoom,onLogout,flushRew
   useEffect(() => {
     host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a => a?false:LAB?'lab':true), onWorldUI: p => (p && (p.kind === 'class' || p.kind === 'wsoul') ? setArmory(p.kind) : setPanel(p)),
       onEscape: () => { const o = open.current; if (o.armory) { setArmory(false); return true; } if (o.picker !== null) { setPicker(null); return true; } if(onMenu){setPauseMenu(v=>!v);return true;} return false; } });
-    const stop=online?startPartySync(host.current,setPartyStatus,flushRewards):()=>{};
+    const stop=online?startPartySync(host.current,setPartyStatus,flushRewards,{selfId,onRoom:setRoomView}):()=>{};
     // Synchronous local recovery save before reload, including mobile tab suspension.
     const checkpoint=()=>{try{host.current?.world()?.save();}catch{}};
     const hidden=()=>{if(document.visibilityState==='hidden')checkpoint();};
@@ -125,8 +125,8 @@ function App({online=false,initialLook=null,onMenu,onLeaveRoom,onLogout,flushRew
       {padName&&<details className="sh-pad-status"><summary>🎮 Controller connected</summary><small>{padName} · {GAMEPAD_HELP}</small></details>}
       <Controller onPress={press} onRelease={release} onSwap={swap} onArmory={openArmory} />
       {picker !== null && host.current && <SkillPicker host={host.current} slot={picker} onClose={() => setPicker(null)} />}
-      <QuestTracker hostRef={host} onOpen={p => setPanel(p)} />
-      {panel && host.current && <WorldPanel world={host.current.world()} panel={panel} onClose={() => setPanel(null)} onClass={() => setArmory('class')} />}
+      <QuestTracker room={roomView} hostRef={host} onOpen={p => setPanel(p)} />
+      {panel && host.current && <WorldPanel room={roomView} world={host.current.world()} panel={panel} onClose={() => setPanel(null)} onClass={() => setArmory('class')} />}
       {armory && <Armory startTab={typeof armory === 'string' ? armory : undefined} loadout={loadout} onChange={change} binds={binds} onBinds={changeBinds} host={host.current} onClose={() => setArmory(false)} />}
       {pauseMenu&&<div className="picker-back"><section className="sh-auth-card sh-pause" role="dialog" aria-label="Game menu"><h2>Paused</h2><button className="sh-auth-primary" onClick={()=>setPauseMenu(false)}>Resume</button><button className="sh-auth-guest" disabled={returning} onClick={()=>exit(onMenu)}>{returning?'Saving…':'Save & return to main menu'}</button>{online&&onLeaveRoom&&<button className="sh-auth-guest" disabled={returning} onClick={()=>exit(onLeaveRoom)}>Leave room</button>}{onLogout&&<button className="sh-auth-guest" disabled={returning} onClick={()=>exit(onLogout)}>Log out</button>}{menuError&&<p role="alert" className="sh-auth-error">{menuError}</p>}</section></div>}
       <VersionAlert onBeforeReload={async () => { const w = host.current?.world(); if (w?.practiceInfo())w.exitPractice();w?.save();if(flushRewards&&!await flushRewards())throw Error('Cloud save incomplete. Try updating again.'); }} />
@@ -161,7 +161,7 @@ function AccountGate(){
  const logoutMenu=async()=>{setBusy(true);setMessage('');try{await signOut();}catch(e){setMessage(e.message);setBusy(false);}};
  const showParty=tab=>{setPartyTab(tab);setPartyOpen(true);};
  if(mode==='guest'&&LAB)return <App/>;
- if(mode==='game')return <div className="sh-game-shell"><App online={!!cloud&&coop} flushRewards={cloud?.flush} initialLook={initialLook} onMenu={async()=>{if(cloud&&!await cloud.flush())throw Error('Cloud save incomplete. Retry before leaving.');rememberRoute(cloud?session.user.id:'guest','menu');setInitialLook(characterLook());setMode('menu');}} onLeaveRoom={async()=>{if(!cloud)return;if(!await cloud.flush())throw Error('Cloud save incomplete. Retry before leaving.');const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;rememberRoute(session.user.id,'menu');setCoop(false);setInitialLook(characterLook());setPartyTab('browse');setPartyOpen(true);setMode('menu');}} onLogout={signOut}/></div>;
+ if(mode==='game')return <div className="sh-game-shell"><App selfId={session?.user?.id||null} online={!!cloud&&coop} flushRewards={cloud?.flush} initialLook={initialLook} onMenu={async()=>{if(cloud&&!await cloud.flush())throw Error('Cloud save incomplete. Retry before leaving.');rememberRoute(cloud?session.user.id:'guest','menu');setInitialLook(characterLook());setMode('menu');}} onLeaveRoom={async()=>{if(!cloud)return;if(!await cloud.flush())throw Error('Cloud save incomplete. Retry before leaving.');const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;rememberRoute(session.user.id,'menu');setCoop(false);setInitialLook(characterLook());setPartyTab('browse');setPartyOpen(true);setMode('menu');}} onLogout={signOut}/></div>;
  if(mode==='menu')return <main className="sh-auth"><section className="sh-auth-card sh-main-menu">
  <img className="sh-auth-logo" src={import.meta.env.BASE_URL+'soul-harvest-logo.webp'} alt="Soul Harvest — The Crimson Keep"/>
  <p className="sh-auth-kicker">{cloud?cloud.nickname:'Guest adventurer'} · {cloud?(status||cloud.status()):'Local save'}</p>
