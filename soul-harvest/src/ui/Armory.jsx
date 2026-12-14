@@ -1,3 +1,4 @@
+import {luckyRollChance} from '../game/loot/items.js';
 import SkillIcon from './SkillIcon.jsx';
 import { filterSkills } from './skillFilters.js';
 import { primaryLabel } from '../game/controls.js';
@@ -628,7 +629,7 @@ function StatsTab({ host }) {
     str: `${wpn('str')}${info.pen}% armor penetration${sk('str')}`,
     dex: `${wpn('dex')}${info.crit}% critical chance${sk('dex')}`,
     int: `${wpn('int')}+${info.spell} soul power · +${info.mp} max mana${sk('int')}`,
-    luk: `${wpn('luk')}crits deal ${info.critX}× · +${info.loot}% souls, potions & gold · ${info.treasure}% treasure pouches · ${info.total.luk>=200?Math.round(Math.min(1,.25+(info.total.luk-200)*.0025)*100)+'% chance of a better-of-two attribute roll':'Better attribute rolls unlock at 200 total LUK'}${sk('luk')}`,
+    luk: `${wpn('luk')}crits deal ${info.critX}× · +${info.loot}% souls, potions & gold · ${info.treasure}% treasure pouches · ${info.total.luk>=200?Number((luckyRollChance(info.total.luk)*100).toFixed(2))+'% chance of a better-of-two attribute roll':'Better attribute rolls unlock at 200 total LUK'}${sk('luk')}`,
     vit: `${wpn('vit')}+${info.hp} max health · ${info.def}% less damage taken · ${info.poise}% poise · +${info.blood}% blood damage${sk('vit')}`,
   };
   return (
