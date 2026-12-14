@@ -8,7 +8,7 @@ export function legendaryView(id,e){
 }
 export function missileView(o){
  if(!Number.isFinite(o.wx)||!Number.isFinite(o.y)||!Number.isFinite(o.r)||o.delay>0)return null;
- return {...pick(o,['wx','y','vx','vy','r','t','life','txt','col','kind','element','visualKind']),trail:trail(o.trail)};
+ return {...pick(o,['wx','y','vx','vy','r','t','life','txt','col','kind','element','visualKind']),trail:trail(o.trail),...(soulEffectView(o)||{})};
 }
 export function summonView(s,army){
  const form=army.soulFormProfile();
@@ -17,4 +17,22 @@ export function summonView(s,army){
 export function artView(o){
  if(!o.visual)return null;
  return {...pick(o.visual,['kind','x','y','dir','R','col','a0','a1','w','len','flat','x0','y0','x1','y1']),t:o.t,ms:o.visual.ms};
+}
+
+// Capture only the explicitly authored cosmetic descriptor and primitive drawing fields.
+function visualData(value,depth=0){
+ if(value===null||typeof value==='boolean'||Number.isFinite(value))return value;
+ if(typeof value==='string')return value.slice(0,64);
+ if(depth>=5)return null;
+ if(Array.isArray(value))return value.slice(0,32).map(v=>visualData(v,depth+1));
+ if(value&&Object.getPrototypeOf(value)===Object.prototype)return Object.fromEntries(Object.entries(value).slice(0,24).map(([k,v])=>[k,visualData(v,depth+1)]));
+ return null;
+}
+export function soulEffectView(o){
+ if(typeof o.visualKind!=='string'||typeof o.visualData!=='function'||o.t<0||o.delay>0)return null;
+ const row=pick(o,['visualKind','t','x','y','wx','vx','vy','dir','r','seed','bit','flee','delay','ex','ey','life','element','txt']);
+ for(const k of ['trail','puffs','pts','from','shards'])if(Array.isArray(o[k]))row[k]=visualData(o[k]);
+ row.data=visualData(o.visualData());
+ if(row.visualKind==='lightning1')row.end=row.data?.end;
+ return row;
 }
