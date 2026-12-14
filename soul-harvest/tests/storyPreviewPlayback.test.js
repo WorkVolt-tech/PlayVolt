@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createStoryInput,createStoryPlayback,createStoryDiagnostics,mixAbilityVisuals} from '../src/game/combat/storyPreviewPlayback.js';
+import {createStoryInput,createStoryPlayback,createStoryDiagnostics,mixAbilityVisuals,createStoryHudGate} from '../src/game/combat/storyPreviewPlayback.js';
 const frame=(tick,x,map='road1')=>({tick,map,width:2200,height:390,fighters:[{id:0,x,y:330,vx:0,vy:0,hp:100},{id:1,x:x+100,y:330,hp:80}],enemies:[{key:'s0',generation:0,x:500+x,y:320,hp:50}]});
 test('input sequence resumes after server ack and multiple input sources release independently',()=>{
  const sent=[],input=createStoryInput(m=>{sent.push(m);return true;});
@@ -40,4 +40,26 @@ test('persistent ability interpolation matches identities, not repeated soul or 
  assert.equal(mixAbilityVisuals(a,b,.25).weaponEffects.length,2);
  assert.equal(mixAbilityVisuals(a,{weaponEffects:[]},.75).weaponEffects.length,0);
  assert.equal(a.weaponEffects[0].x,100);assert.equal(b.weaponEffects[0].x,440);
+});
+
+test('HUD cadence does not delay roster, health, death or match result changes',()=>{
+ const gate=createStoryHudGate(),s={phase:'playing',seats:[{id:0,name:'P1',connected:true}],match:{map:'road1',fighters:[{id:0,hp:100,mp:50}]}};
+ assert.equal(gate.accept(s,0),true);assert.equal(gate.accept(s,50),false);assert.equal(gate.accept(s,100),true);
+ s.match.fighters[0].hp=99;assert.equal(gate.accept(s,101),true);
+ s.seats[0].connected=false;assert.equal(gate.accept(s,102),true);
+ s.match.fighters[0].dead=true;assert.equal(gate.accept(s,103),true);
+ s.match.result={reason:'defeat'};assert.equal(gate.accept(s,104),true);
+ gate.reset();assert.equal(gate.accept(s,105),true);
+});
+test('irregular snapshot delivery is bounded and a stalled connection discards stale playback',()=>{
+ const p=createStoryPlayback();let prev=-Infinity;
+ for(let i=0;i<2000;i++){
+  const now=i*50+(i%4===1?25:i%4===2?-12:0);
+  p.push(frame(i*3,100+i*0.5),now);
+  const v=p.sample(now,0,{},true);
+  assert.ok(Number.isFinite(v.fighters[1].x));assert.ok(v.visualTick>=prev);prev=v.visualTick;
+  assert.ok(v.visualTick<=i*3);
+ }
+ p.push(frame(6003,1300),100800);
+ const v=p.sample(100800,0,{},false);assert.equal(v.fighters[1].x,1400);assert.equal(v.visualTick,6003);
 });
