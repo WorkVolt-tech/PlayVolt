@@ -25,7 +25,7 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
   const abort=new AbortController();combatAbort=abort;const deadline=setTimeout(()=>abort.abort(),6000);
   try{
    const token=beginShared(party,pose.map),batch=sharedBatch();
-   const {data:combat,error}=await rpc(pose.map==='ascension_tower'?'soul_harvest_tower_sync':'soul_harvest_combat_sync',{map_in:pose.map,seeds_in:batch.seeds,hits_in:batch.hits}).abortSignal(abort.signal);
+   const {data:combat,error}=await rpc(pose.map==='ascension_tower'?'soul_harvest_tower_sync':pose.map==='boss_lair'||/^(curse_|lair_chamber_)/.test(pose.map)?'soul_harvest_special_sync':'soul_harvest_combat_sync',{map_in:pose.map,seeds_in:batch.seeds,hits_in:batch.hits}).abortSignal(abort.signal);
    if(error)throw error;if(!valid(version)||!sameMapVisit(host.partyPose(),pose))return;
    if(combat){
     if(!applyShared(combat,token,batch.hits,batch.events))throw Error('Invalid combat response');
@@ -61,7 +61,7 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
    if(party&&sharedCombatMap(pose?.map)){
     if(lastCombatAt&&performance.now()-lastCombatAt>1200){pause();onStatus('Shared enemy updates delayed · waiting for server');}
     void syncCombat(pose,epoch);
-   }else{resetShared({preserveDamage:!!party});if(privateTraining()){resume();onStatus('Private training · not shared with room');}else{pause();onStatus(pose?'This encounter is solo-only · leave room to play':'Waiting for area to load');}}
+   }else{resetShared({preserveDamage:!!party});if(privateTraining()){resume();onStatus('Private training · not shared with room');}else{pause();onStatus(pose?'Waiting for shared encounter service':'Waiting for area to load');}}
    failures=0;
   }catch{if(!valid(version))return;failures++;
    if(!privateTraining()){pause();onStatus('Combat reconnecting · waiting for confirmed state');}
