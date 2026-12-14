@@ -42,6 +42,7 @@ function groundHazard(x,style,h,opts={}){hazard(groundHazardOptions(surfaceAt,pl
 export function drawHazards(rows=hazards,{particles=true}={}) {
   const now = Date.now();
   for (const h of rows) {
+    if(h.contactOnly)continue;
     const sx = worldToScreen(h.x); if (h.style !== 'beam' && (sx < -80 || sx > VW + 80)) continue;
     const warn = h.t < h.warn, k = warn ? h.t / h.warn : Math.min(1, (h.t - h.warn) / 90), out = Math.max(0, (h.t - h.warn - h.active) / 260);
     ctx.save(); ctx.globalAlpha = 1 - out;
@@ -698,7 +699,7 @@ const devourer = {
 // The Archivist seals rows of names; the Sovereign attacks in alternating lanes.
 const archivist={...gravekeeper,...BOSS_STATS.archivist,...endBosses.groups.archivist,draw(c,e){gravekeeper.draw(c,e);c.strokeStyle='#d7bb80';c.lineWidth=2;c.beginPath();c.ellipse(0,-e.type.h*.32,22,10,0,0,Math.PI*2);c.stroke();for(let i=0;i<4;i++){c.save();const a=e.animT*.035+i*Math.PI/2;c.translate(Math.cos(a)*30,Math.sin(a)*18-18);c.rotate(a);c.fillStyle='#dfcaa1';c.fillRect(-5,-7,10,14);c.restore();}}};
 const sovereign={...devourer,...BOSS_STATS.sovereign,...endBosses.groups.sovereign,draw(c,e){devourer.draw(c,e);c.fillStyle='#d2ad68';c.beginPath();c.moveTo(-35,-40);c.lineTo(-43,-65);c.lineTo(-16,-51);c.lineTo(0,-72);c.lineTo(16,-51);c.lineTo(43,-65);c.lineTo(35,-40);c.closePath();c.fill();c.fillStyle='#463344';c.fillRect(-31,-45,62,5);}};
-export function bossShotRenderer(id){return ({clod:clodShot,glob:globShot,bomb:bombShot,ice:iceShot,phantom:phantomShot,thorn:thornShot,saw:sawShot,feather:featherShot,soul:soulShot})[id]||null;}
+export function bossShotRenderer(id){const rows={clod:clodShot,glob:globShot,bomb:bombShot,ice:iceShot,phantom:phantomShot,thorn:thornShot,saw:sawShot,feather:featherShot,soul:soulShot};return Object.hasOwn(rows,id)?rows[id]:null;}
 export const BOSSES = { archivist, sovereign, roadwarden, hollowstag, gravekeeper, toadking, artificer, rimetroll, mirrorknight, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
 for(const [id,type] of Object.entries(BOSSES))type.hurtId=id;
 turret.hurtId='turret';
