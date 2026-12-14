@@ -47,7 +47,7 @@ Object.assign(SETS,{
 });
 export function setFor(inst){
  if(!inst||!RARITY[inst.rarity]||RARITY[inst.rarity].i<2)return null;
- if(inst.setId){const set=SETS[inst.setId];return set&&set.pieces.includes(inst.base)&&gearLevel(inst.lv)>=set.min?inst.setId:null;}
+ if(inst.setId){const set=Object.hasOwn(SETS,inst.setId)?SETS[inst.setId]:null;return set&&set.pieces.includes(inst.base)&&gearLevel(inst.lv)>=set.min?inst.setId:null;}
  if(!['rare','epic'].includes(inst.rarity))return null;
  return Object.keys(SETS).find(id=>!SETS[id].weapon&&SETS[id].pieces.includes(inst.base)&&gearLevel(inst.lv)>=SETS[id].min)||null;
 }
@@ -292,7 +292,7 @@ let uidSeq = Date.now() % 100000;
 export function rollItem(slot, base, lv, { rarity, floor, luck, rollLuck=0, setId=null } = {}) {
   const rar = RARITY[rarity || rollRarity({ floor, luck })];
   const inst = { uid: 'i' + (uidSeq++).toString(36) + Math.floor(Math.random() * 1e4).toString(36), slot, base, rarity: rar.id, lv: gearLevel(lv), balanceV:2, affixes: [], elem: null, special: null, sockets: [] };
-  if(setId&&SETS[setId]?.pieces.includes(base)&&rar.i>=2&&inst.lv>=SETS[setId].min)inst.setId=setId;
+  if(setId&&Object.hasOwn(SETS,setId)&&SETS[setId].pieces.includes(base)&&rar.i>=2&&inst.lv>=SETS[setId].min)inst.setId=setId;
   const isWeapon = slot === 'weapon';
   let n = ri(rar.affix[0], rar.affix[1]);
   if (isWeapon && n > 0 && (rar.id==='mythic'||Math.random() < (rar.id==='legendary'?.7:.45))) {                     // an element takes one bonus slot
