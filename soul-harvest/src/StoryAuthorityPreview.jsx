@@ -35,7 +35,7 @@ function StoryCanvas({playback,input,session,diagnostics}){
    ctx.save();ctx.translate(-cam.x,-cam.y);drawStoryEffects(ctx,s,cam,w,h);
    for(const f of s.fighters){if(f.dead)continue;let kit=kits.get(f.weapon);if(!kit){kit=resolveLoadout({gear:{...DEFAULT_LOADOUT.gear,weapon:f.weapon}});kits.set(f.weapon,kit);}
     const lock=(s.clashes||[]).find(c=>c.seat===f.id&&!c.result),pose=remoteHeroPose(f,kit,!!lock);
-    ctx.save();try{drawHero(ctx,f.x,f.y,pose,kit);}catch(error){if(!kit.renderFailed){kit.renderFailed=true;console.error('Weapon renderer failed',f.weapon,error);}ctx.fillStyle='#bbcbd9';ctx.fillRect(f.x-10,f.y-18,20,36);}finally{ctx.restore();}
+    ctx.save();try{const audit=import.meta.env.VITE_SOUL_HARVEST_WEAPON_AUDIT==='true'&&f.id!==seat?window.__weaponRenderAudit:null;audit?.before(ctx,f,pose,kit);drawHero(ctx,f.x,f.y,pose,kit);audit?.after(ctx,f,pose,kit);}catch(error){if(!kit.renderFailed){kit.renderFailed=true;console.error('Weapon renderer failed',f.weapon,error);}ctx.fillStyle='#bbcbd9';ctx.fillRect(f.x-10,f.y-18,20,36);}finally{ctx.restore();}
     ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle=f.id===seat?'#8de5e0':'#ffffff';ctx.fillText(names[f.id]||'Player',f.x,f.y-35);
     drawStoryGuard(ctx,f);drawStoryStatus(ctx,f);
    }
