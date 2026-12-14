@@ -17,8 +17,8 @@ test('fresh visit fences old response even on same-map return',()=>{
  }
  unsubscribe();advanceMapVisit();assert.equal(calls,10000);
 });
-test('private training is invisible and experimental solo combat modes remain isolated',()=>{
+test('all adventure modes can synchronize; private training remains non-rewarding',()=>{
  assert.equal(peerVisible({map:'practice_lab',x:0,y:0},'practice_lab'),false);
- assert.equal(sharedCombatMap('boss_lair'),false);
+ for(const map of ['boss_lair','lair_chamber_morph','lair_chamber_summon','curse_blood','curse_abyss','ascension_tower','trial'])assert.equal(sharedCombatMap(map),true);
  assert.equal(sharedCombatMap('haven'),true);
 });
