@@ -5,8 +5,11 @@ import {nextEnemyPose,sampleEnemyPose} from './combat/enemyReplicaRules.js';
 import {partyEncounterBalance} from './combat/enemyRules.js';
 // Room-scoped shared combat. XP claims are separate from boss progression and loot.
 import {S,enemyShots} from './core/state.js';
-import {hazards} from './entities/bosses.js';
+import {hazards,bossShotRenderer} from './entities/bosses.js';
 import {game} from './game.js';
+import {sharedAdaptiveAttacks} from './entities/enemy.js';
+import {regionalShotRenderer} from './entities/variantAttacks.js';
+import {enemyVisualState,applyEnemyVisualState,enemyAttackIdentity,resolveEnemyAttackIdentity} from './combat/sharedEnemyVisuals.js';
 import {world,save,grantSharedLoot,grantSharedProgress,restoreSharedEnemy,prepareSharedCandidate} from './world/world.js';
 import {player} from './entities/player.js';
 import {expectedEnemyKeys,confirmedEnemyRoster,retainSharedActors} from './combat/sharedEnemyRoster.js';
@@ -22,7 +25,7 @@ export function sharedWorld(){return partyMode&&S.mode==='world';}
 export function pruneSharedEnemies(){if(sharedWorld()&&context?.ready)game.enemies=retainSharedActors(game.enemies,context.expected);}
 export function resetShared({preserveDamage=false}={}){context=null;if(!preserveDamage)damageOutbox.clear();attacks=[];seen.clear();serial++;}
 export function beginShared(party,map){if(context?.party!==party||context?.map!==map){resetShared({preserveDamage:true});damageOutbox.retainParty(party);context={party,map,expected:expectedEnemyKeys(world.map),missing:expectedEnemyKeys(world.map),ready:false,suspended:true,bosses:new Map()};}return serial;}
-export function sharedBatch(){if(!context||!context.probed){return {events:[],seeds:[],hits:[]};}if(context.leader&&!context.ready)for(const key of context.missing)prepareSharedCandidate(key);const now=performance.now();attacks=attacks.filter(e=>now-e.created<5000);const events=context.ready&&context.leader?attacks.slice(0,40):[];return {events,seeds:[...events.map(({created,...event})=>({key:'attack_event',event:{...event,queuedAge:Math.max(0,now-created)}})),...game.enemies.filter(e=>context.leader&&!e.dead&&(context.ready?e.sharedManaged&&context.expected.includes(e.partyKey):context.missing.includes(e.partyKey))).slice(0,100-events.length).map(e=>({key:e.partyKey,generation:e.sharedGeneration||0,homeX:e.sharedHomeX??e.wx,homeY:e.sharedHomeY??e.y,respawn:e.sharedRespawnMs||14000,hp:e.sharedBaseHp||e.maxHp,xp:Math.max(1,Math.round((e.type.xp||8)*(e.xpMul||1))),loot:{type:e.type.hurtId||null,boss:e.bossDef?.t||null,elite:!!e.elite},x:e.wx,y:e.y,pose:{dir:e.dir,state:e.state,stateT:e.stateT,animT:e.animT,hidden:!!e.hidden,ground:!!e.onGround,attack:Object.keys(e.type.attacks||{}).find(k=>e.type.attacks[k]===e.atk?.original)||null,windup:e.atk?.windup,active:e.atk?.active,recover:e.atk?.recover,heavy:!!e.atk?.heavy,swing:!!e.atk?.swing,pose:e.atk?.pose||null}}))],hits:context?damageOutbox.batch(context.party,context.map):[]};}
+export function sharedBatch(){if(!context||!context.probed){return {events:[],seeds:[],hits:[]};}if(context.leader&&!context.ready)for(const key of context.missing)prepareSharedCandidate(key);const now=performance.now();attacks=attacks.filter(e=>now-e.created<5000);const events=context.ready&&context.leader?attacks.slice(0,40):[];return {events,seeds:[...events.map(({created,...event})=>({key:'attack_event',event:{...event,queuedAge:Math.max(0,now-created)}})),...game.enemies.filter(e=>context.leader&&!e.dead&&(context.ready?e.sharedManaged&&context.expected.includes(e.partyKey):context.missing.includes(e.partyKey))).slice(0,100-events.length).map(e=>({key:e.partyKey,generation:e.sharedGeneration||0,homeX:e.sharedHomeX??e.wx,homeY:e.sharedHomeY??e.y,respawn:e.sharedRespawnMs||14000,hp:e.sharedBaseHp||e.maxHp,xp:Math.max(1,Math.round((e.type.xp||8)*(e.xpMul||1))),loot:{type:e.type.hurtId||null,boss:e.bossDef?.t||null,elite:!!e.elite},x:e.wx,y:e.y,pose:{...enemyVisualState(e),attackId:enemyAttackIdentity(e),dir:e.dir,state:e.state,stateT:e.stateT,animT:e.animT,hidden:!!e.hidden,ground:!!e.onGround,attack:Object.keys(e.type.attacks||{}).find(k=>e.type.attacks[k]===e.atk?.original)||null,windup:e.atk?.windup,active:e.atk?.active,recover:e.atk?.recover,heavy:!!e.atk?.heavy,swing:!!e.atk?.swing,pose:e.atk?.pose||null}}))],hits:context?damageOutbox.batch(context.party,context.map):[]};}
 export function applyShared(data,token,hits,events=[]){
  if(token!==serial||!context||data?.party!==context.party||world.mapId!==context.map)return false;
  if(!Array.isArray(data.enemies))return false;
@@ -43,9 +46,9 @@ export function applyShared(data,token,hits,events=[]){
   e.sharedBaseHp??=e.maxHp;e.sharedManaged=true;e.maxHp=r.maxHp;e.hp=r.hp;
   if(oldGeneration===e.sharedGeneration&&oldHp>e.hp)e.hitFlash=Math.max(e.hitFlash||0,100);
   if(!data.leader&&!e.dead){
-   const p=r.pose||{},state=states.has(p.state)?p.state:'chase',base=typeof p.attack==='string'&&Object.hasOwn(e.type.attacks||{},p.attack)?e.type.attacks[p.attack]:null;
-   const next={generation:e.sharedGeneration,x:finite(r.x,e.wx),y:finite(r.y,e.y),dir:p.dir===-1?-1:1,state,stateT:clamp(p.stateT,0,10000),animT:clamp(p.animT,0,1e9),hidden:!!p.hidden,ground:!!p.ground,
-     atk:state==='chase'?null:{...(base||{}),windup:clamp(p.windup,100,10000),active:clamp(p.active,1,10000),recover:clamp(p.recover,1,10000),heavy:!!p.heavy,swing:!!p.swing,pose:typeof p.pose==='string'?p.pose:null}};
+   const p=r.pose||{},state=states.has(p.state)?p.state:'chase',base=resolveEnemyAttackIdentity(e.type,p.attackId,sharedAdaptiveAttacks())||(typeof p.attack==='string'&&Object.hasOwn(e.type.attacks||{},p.attack)?e.type.attacks[p.attack]:null);
+   const next={visual:enemyVisualState(p),generation:e.sharedGeneration,x:finite(r.x,e.wx),y:finite(r.y,e.y),dir:p.dir===-1?-1:1,state,stateT:clamp(p.stateT,0,10000),animT:clamp(p.animT,0,1e9),hidden:!!p.hidden,ground:!!p.ground,
+     atk:state==='chase'?null:{...(base||{}),original:base||null,windup:clamp(p.windup,100,10000),active:clamp(p.active,1,10000),recover:clamp(p.recover,1,10000),heavy:!!p.heavy,swing:!!p.swing,pose:typeof p.pose==='string'?p.pose:null}};
    e.remotePose=nextEnemyPose(e.remotePose,next,now);if(e.remotePose.duration){e.remotePose.fromX=e.wx;e.remotePose.fromY=e.y;}
   }else if(data.leader&&(e.remotePose||firstSnapshot)){e.wx=finite(r.x,e.wx);e.y=finite(r.y,e.y);e.vx=0;e.vy=0;e.remotePose=null;e.atk=null;e.state='chase';e.stateT=0;e.hidden=false;e.cool=600;}
   if(r.hp>0&&e.dead){e.dead=false;e.deathT=0;e.bossRecorded=false;}
@@ -67,7 +70,7 @@ export function updateSharedReplica(e,dt){
  if(!sharedFollower(e)||e.dead)return false;
  const p=e.remotePose;e.blade=null;if(!p)return true;
  const frame=sampleEnemyPose(p,performance.now());e.wx=frame.x;e.y=frame.y;e.dir=p.dir;e.state=p.state;e.atk=p.atk;e.hidden=p.hidden;e.onGround=p.ground;e.vx=frame.vx;e.vy=frame.vy;
- e.stateT=frame.stateT;e.animT=frame.animT;e.hitFlash=Math.max(0,(e.hitFlash||0)-dt);
+ e.stateT=frame.stateT;e.animT=frame.animT;applyEnemyVisualState(e,p.visual,performance.now()-p.received);e.hitFlash=Math.max(0,(e.hitFlash||0)-dt);
  return true;
 }
 
@@ -84,7 +87,7 @@ function receiveAttack(a){
  const x=clamp(a.x,-1000,100000),y=clamp(a.y,-1000,100000),dmg=clamp(a.dmg,0,1000),age=attackAge(a);
  if(a.kind==='shot'){
   const vx=clamp(a.vx,-40,40),vy=clamp(a.vy,-40,40),grav=clamp(a.grav,-2,2);const travel=projectilePlayback(age,clamp(a.life,1,600),vx,vy,grav);if(!travel)return;
-  enemyShots.push({wx:x+travel.dx,y:y+travel.dy,vx,vy:travel.vy,r:clamp(a.r,1,100),dmg,col:typeof a.col==='string'?a.col.slice(0,40):'#bb55ff',life:travel.life,homing:0,grav,roll:!!a.roll,elem:typeof a.elem==='string'?a.elem:null,sharedReplica:true});
+  enemyShots.push({wx:x+travel.dx,y:y+travel.dy,vx,vy:travel.vy,r:clamp(a.r,1,100),dmg,col:typeof a.col==='string'?a.col.slice(0,40):'#bb55ff',life:travel.life,homing:0,grav,roll:!!a.roll,spin:!!a.spin,rot:clamp(a.rot,-100000,100000)+vx*.08*Math.floor(age/16.67),draw:typeof a.visual==='string'?bossShotRenderer(a.visual):regionalShotRenderer(a.visual),elem:typeof a.elem==='string'?a.elem:null,sharedReplica:true});
  }else if(['hazard','melee','wave'].includes(a.kind)){
   const warn=clamp(a.warn,0,10000),active=clamp(a.active,50,10000);
   const playback=hazardPlayback(age,warn,active);if(!playback)return;
