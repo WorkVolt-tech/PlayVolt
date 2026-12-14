@@ -1,3 +1,4 @@
+import {drawBaseSoulVisual} from './baseSoulVisuals.js';
 import {STORM_BLOOM_TIMING,createStormBloom,stepStormBloom} from './stormBloomRules.js';
 import {TEMPEST_TIMING,tempestVolley,applyTempestImpact} from './frostfireTempestRules.js';
 import {rotBombContact} from './rotBombRules.js';
@@ -20,14 +21,7 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
       active:()=>!player.dead&&player.hp>0&&player.connected!==false,eligible:current,clearPath,
       move:(e,dx)=>moveVoidSwarmTarget(e,dx,WORLD_W,(o,key)=>pushOutSolids(platforms(),o,key)),
       hit:(e,d)=>zap(e,d,'#e8c8ff'),onBurst:s=>{burst(s.x,s.y,['#d7a5ff','#ffe6a0','#ffffff'],24,6);flash('#36264b',.2);}
-    });},draw(){
-      const x=worldToScreen(state.x),y=state.y,p=Math.min(1,state.elapsed/ECLIPSE_TIMING.duration),fade=state.spent?Math.max(0,1-(state.elapsed-ECLIPSE_TIMING.duration)/ECLIPSE_TIMING.afterglow):1;
-      ctx.save();ctx.translate(x,y);ctx.globalCompositeOperation='lighter';
-      ctx.globalAlpha=.35*fade;ctx.strokeStyle='#c09aff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,ECLIPSE_STORY.pullRadius,ECLIPSE_STORY.height,0,0,Math.PI*2);ctx.stroke();
-      if(!state.spent){ctx.rotate(state.elapsed*.008);glow(0,0,'#a050ff',22+16*p,.7);for(let i=0;i<4;i++){ctx.strokeStyle=i%2?'#ffe2a0':'#d7a5ff';ctx.globalAlpha=.75;ctx.beginPath();ctx.arc(0,0,12+i*8,i*Math.PI/2,i*Math.PI/2+4);ctx.stroke();}}
-      else{ctx.globalAlpha=.8*fade;ctx.strokeStyle='#fff1c0';ctx.lineWidth=3+5*fade;ctx.beginPath();ctx.ellipse(0,0,ECLIPSE_STORY.burstRadius*(1-fade*.65),ECLIPSE_STORY.height*(1-fade*.65),0,0,Math.PI*2);ctx.stroke();glow(0,0,'#ffffff',40*fade,.7);}
-      ctx.restore();
-    }});
+    });},visualKind:'fusion_eclipse1',visualData(){return {state:{x:state.x,y:state.y,elapsed:state.elapsed,spent:state.spent}};},draw(){drawBaseSoulVisual('fusion_eclipse1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});}});
   },
   fusion_tempest(g,k){
     const current=e=>!e.dead&&!e.hidden&&isCurrent(e);
@@ -37,7 +31,7 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
         sweepPierce:true,active:()=>!player.dead&&player.hp>0&&player.connected!==false,
         sweep:(m,ax,ay,bx,by)=>rotBombContact(m,ax,ay,bx,by,{targets:game.enemies,platforms:platforms(),ground:GROUND,width:WORLD_W,eligible:current}),
         impact(m,e){if(e)applyTempestImpact(e,m.element,m.lastDamageDealt||0,{eligible:current,setBurn});burst(m.wx,m.y,fire?['#ff6600','#ffcc66']:['#bfeaff','#ffffff'],8,3);},
-        draw(){if(this.delay>0)return;ctx.save();ctx.globalCompositeOperation='lighter';for(const [i,p] of this.trail.entries())glow(worldToScreen(p[0]),p[1],col,3+i*.5,.5);const x=worldToScreen(this.wx);glow(x,this.y,col,12,.8);ctx.fillStyle=fire?'#fff0bb':'#ffffff';ctx.beginPath();ctx.arc(x,this.y,3,0,Math.PI*2);ctx.fill();ctx.restore();}
+        visualKind:'fusion_tempest1',visualData(){return {col,fire};},draw(){drawBaseSoulVisual('fusion_tempest1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});}
       });
     }
   },
@@ -51,17 +45,7 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
       clearPath:(z,e)=>wallContact(platforms(),z.x,z.y-10,e.wx,e.y)>1,
       hit:(e,d)=>zap(e,d,'#e3f68b'),
       onStrike:z=>burst(z.x,z.y-8,['#d1f49b','#ffee55','#ffffff'],14,5)
-    });},draw(){
-      ctx.save();
-      for(const z of state.zones){
-        if(!z.valid||state.elapsed>=z.start+STORM_BLOOM_TIMING.window)continue;
-        const x=worldToScreen(z.x),y=z.y,warning=!z.spent,fade=warning?1:Math.max(0,1-(state.elapsed-z.start)/STORM_BLOOM_TIMING.window);
-        ctx.globalAlpha=warning?.4:.8*fade;ctx.strokeStyle='#d1f49b';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-2,STORM_BLOOM_TIMING.radius,7,0,0,Math.PI*2);ctx.stroke();
-        if(!warning){ctx.fillStyle='#397b28';for(const o of [-20,-10,0,10,20]){ctx.beginPath();ctx.moveTo(x+o-5,y);ctx.lineTo(x+o*.55,y-40*fade);ctx.lineTo(x+o+5,y);ctx.closePath();ctx.fill();}
-          ctx.strokeStyle='#fff2a0';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+9,y-120);ctx.lineTo(x-11,y-84);ctx.lineTo(x+8,y-48);ctx.lineTo(x,y-5);ctx.stroke();glow(x,y-22,'#e3f68b',20,fade);}
-      }
-      ctx.restore();
-    }});
+    });},visualKind:'fusion_storm1',visualData(){return {state:{elapsed:state.elapsed,zones:state.zones.map(z=>({x:z.x,y:z.y,valid:z.valid,spent:z.spent,start:z.start}))}};},draw(){drawBaseSoulVisual('fusion_storm1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});}});
   },
   // 🦇 a swarm erupts from the cloak, each bat curves to its prey and bites
   bat(g, k) {
@@ -85,7 +69,7 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
           }
           this.flee += dt; this.x += this.dir * 2.2; this.y -= 2.6; return this.flee < 380;
         },
-        draw() { if (this.t < 0) return; drawBat(worldToScreen(this.x), this.y, this.t + this.seed, 1.15, this.dir, this.bit ? 1 - this.flee / 380 : 1); },
+        visualKind:'bat1',visualData(){return {};},draw(){drawBaseSoulVisual('bat1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});},
       });
     }
   },
@@ -93,38 +77,27 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
   bone(g, k) {
     for (let i = -1; i <= 1; i++) missile({ wx: player.x + player.dir * 22, y: player.y - 8 + i * 12, ...aim(player.dir * 9.5, i * .5), r: 6, dmg: Math.round((32 + g.spellPow) * k), txt: '#e8dcc0', delay: (i + 1) * 60,
       impact(m) { burst(m.wx, m.y, ['#efe6d2', '#c8b890', '#ffffff'], 9, 4); },
-      draw() { if (this.delay > 0) return; const sx = worldToScreen(this.wx), a = Math.atan2(this.vy, this.vx);
-        ctx.save(); ctx.strokeStyle = 'rgba(232,220,192,.25)'; ctx.lineWidth = 3; ctx.beginPath(); this.trail.forEach((p, j) => (j ? ctx.lineTo(worldToScreen(p[0]), p[1]) : ctx.moveTo(worldToScreen(p[0]), p[1]))); ctx.stroke();
-        ctx.translate(sx, this.y); ctx.rotate(a);
-        ctx.fillStyle = '#efe6d2'; ctx.beginPath(); ctx.moveTo(-11, -2.2); ctx.lineTo(8, -2); ctx.lineTo(14, 0); ctx.lineTo(8, 2); ctx.lineTo(-11, 2.2); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.arc(-12, -2.6, 2.8, 0, Math.PI * 2); ctx.arc(-12, 2.6, 2.8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(120,100,70,.5)'; ctx.fillRect(-9, .6, 16, 1.2); ctx.restore(); } });
+      visualKind:'bone1',visualData(){return {};},draw(){drawBaseSoulVisual('bone1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
   },
   // 👻 the knight dissolves into a wraith: blue wisps and after-images while untouchable
   ghost(g) {
     player.wraith = true; player.wraithT = 2500;
     addFx({ t: 0, update(dt) { this.t += dt; return this.t < 420; },
-      draw() { const k = this.t / 420, sx = worldToScreen(player.x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#aaccff'; ctx.lineWidth = 3 * (1 - k) + 1;
-        ctx.beginPath(); ctx.ellipse(sx, player.y, 10 + k * 46, 14 + k * 54, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } });
+      visualKind:'ghost1',visualData(){return {};},draw(){drawBaseSoulVisual('ghost1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
     addFx({ t: 0, update(dt) { this.t += dt; if (player.wraith && random() < .5) addPart(player.x + (random() - .5) * 18, player.y + 10, random() < .5 ? '#aaccff' : '#ffffff', 1, 1.2); return player.wraith; }, draw() {} });
     burst(player.x, player.y, ['#aaccff', '#ffffff', '#5577cc'], 20, 4);
   },
   // 🩸 blood gathers into the knight, then bursts out as a ring of droplets and a shockwave
   blood(g, k) {
     addFx({ t: 0, update(dt) { this.t += dt; return this.t < 220; },
-      draw() { const sx = worldToScreen(player.x), k2 = this.t / 220; ctx.save(); ctx.fillStyle = '#aa0022';
-        for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + this.t * .004, r = 60 * (1 - k2) + 6; ctx.globalAlpha = .4 + k2 * .6; ctx.beginPath(); ctx.arc(sx + Math.cos(a) * r, player.y + Math.sin(a) * r * .8, 2.4, 0, Math.PI * 2); ctx.fill(); }
-        ctx.restore(); } });
+      visualKind:'blood1',visualData(){return {};},draw(){drawBaseSoulVisual('blood1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
     g.later(220, () => {
       addFx({ t: 0, update(dt) { this.t += dt; return this.t < 380; },
-        draw() { const k2 = this.t / 380, sx = worldToScreen(player.x); ctx.save(); ctx.globalAlpha = (1 - k2) * .8; ctx.strokeStyle = '#cc0033'; ctx.lineWidth = 6 * (1 - k2) + 1;
-          ctx.beginPath(); ctx.ellipse(sx, player.y, 8 + k2 * 130, 6 + k2 * 100, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } });
+        visualKind:'blood2',visualData(){return {};},draw(){drawBaseSoulVisual('blood2',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
       for (let a = 0; a < 12; a++) { const ang = a / 12 * Math.PI * 2;
         missile({ wx: player.x, y: player.y, vx: Math.cos(ang) * 8.5, vy: Math.sin(ang) * 8.5, r: 6, dmg: Math.round((38 + g.spellPow) * k * bloodMult()), txt: '#ff4466', life: 700, gravity: .05,
           impact(m) { burst(m.wx, m.y, ['#cc0033', '#880018', '#ff6688'], 6, 3); },
-          draw() { const sx = worldToScreen(this.wx), a2 = Math.atan2(this.vy, this.vx); ctx.save(); ctx.translate(sx, this.y); ctx.rotate(a2);
-            ctx.fillStyle = '#9a0020'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.quadraticCurveTo(0, -5, -6, 0); ctx.quadraticCurveTo(0, 5, 8, 0); ctx.fill();
-            ctx.fillStyle = '#ff5a70'; ctx.beginPath(); ctx.ellipse(1, -1.4, 2.4, 1, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
+          visualKind:'blood3',visualData(){return {};},draw(){drawBaseSoulVisual('blood3',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
       }
       flash('#440000', .4, 8);
     });
@@ -136,19 +109,15 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
     const nx = Math.max(20, Math.min(WORLD_W - 20, t.wx + side * (t.w / 2 + 22)));
     const smoke = (x, y) => addFx({ t: 0, x, y, puffs: Array.from({ length: 9 }, () => [(random() - .5) * 26, (random() - .5) * 30, 5 + random() * 7]),
       update(dt) { this.t += dt; return this.t < 520; },
-      draw() { const k2 = this.t / 520, sx = worldToScreen(this.x); ctx.save(); ctx.fillStyle = '#140a24';
-        for (const [dx, dy, r] of this.puffs) { ctx.globalAlpha = .75 * (1 - k2); ctx.beginPath(); ctx.arc(sx + dx * (1 + k2), this.y + dy * (1 + k2) - k2 * 10, r * (1 + k2 * .8), 0, Math.PI * 2); ctx.fill(); }
-        ctx.restore(); } });
+      visualKind:'shadow1',visualData(){return {};},draw(){drawBaseSoulVisual('shadow1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
     smoke(ox, oy);
     addFx({ t: 0, update(dt) { this.t += dt; return this.t < 260; },
-      draw() { const k2 = this.t / 260; ctx.save(); ctx.globalAlpha = .7 * (1 - k2); ctx.strokeStyle = '#2a1a44'; ctx.lineWidth = 10 * (1 - k2) + 2; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(worldToScreen(ox), oy); ctx.lineTo(worldToScreen(nx), Math.min(oy, t.y)); ctx.stroke(); ctx.restore(); } });
+      visualKind:'shadow2',visualData(){return {ox,oy,nx,t:{y:t.y}};},draw(){drawBaseSoulVisual('shadow2',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
     player.x = nx; player.y = Math.min(player.y, t.y); player.vy = 0; player.dir = -side; player.iframes = Math.max(player.iframes, 300);
     smoke(nx, player.y);
     const d = Math.round((26 + g.spellPow) * k); zap(t, d, '#aa99dd'); knock(t, -side, 6);
     addFx({ t: 0, x: t.wx, y: t.y - 6, dir: -side, update(dt) { this.t += dt; return this.t < 300; },
-      draw() { const k2 = this.t / 300, sx = worldToScreen(this.x); ctx.save(); ctx.globalAlpha = 1 - k2; ctx.strokeStyle = '#d8ccff'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(sx - this.dir * 18, this.y - 16); ctx.quadraticCurveTo(sx + this.dir * 4, this.y - 2, sx + this.dir * 16, this.y + 18); ctx.stroke(); ctx.restore(); } });
+      visualKind:'shadow3',visualData(){return {};},draw(){drawBaseSoulVisual('shadow3',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
     flash('#000011', .3);
   },
   // ⚡ a crackling bolt leaps from the knight's hand to the nearest foe, then on to the next
@@ -164,11 +133,7 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
           if (!this.done) { this.done = true; zap(this.e, d, '#ffee55'); burst(this.e.wx, this.e.y - 6, ['#ffffff', '#ffee55', '#88ccff'], 8, 4); }
           if (!this.pts || random() < .5) this.pts = jagged(this.from[0], this.from[1], this.e.wx, this.e.y - 6, 9, 14);
           return this.t < 260; },
-        draw() { if (this.t < 0 || !this.pts) return; const k2 = this.t / 260, P = this.pts.map(p => [worldToScreen(p[0]), p[1]]);
-          ctx.save(); ctx.lineJoin = 'round'; ctx.globalCompositeOperation = 'lighter';
-          strokePts(P, '#6688ff', 7, .25 * (1 - k2)); strokePts(P, '#ffee55', 3, .8 * (1 - k2)); strokePts(P, '#ffffff', 1.2, 1 - k2);
-          const mid = P[Math.floor(P.length / 2)]; strokePts(jagged(mid[0], mid[1], mid[0] + (random() - .5) * 40, mid[1] + 20 + random() * 20, 4, 6), '#ffee55', 1.2, .7 * (1 - k2));
-          ctx.restore(); } });
+        visualKind:'lightning1',visualData(){return {end:[this.e.wx,this.e.y-6]};},draw(){drawBaseSoulVisual('lightning1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
     });
     flash('#222244', .25);
   },
@@ -181,26 +146,14 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
         for (const e of t) if (!done.has(e) && Math.hypot(e.wx - ox, (e.y - oy) * 1.6) < r) { done.add(e); if (isCurrent(e)) { e.frozen = 2500 + 1500 * (k - 1); zap(e, Math.round((14 + g.spellPow) * k), '#bfeaff'); burst(e.wx, e.y, ['#ffffff', '#bfeaff', '#88ddff'], 10, 3); } }
         if (random() < .6) addPart(ox + (random() - .5) * r * 2, oy - 60 + random() * 40, '#e8f8ff', 1, .6);
         return this.t < dur + 200; },
-      draw() { const k2 = Math.min(1, this.t / dur), r = R * k2, sx = worldToScreen(ox), fade = this.t > dur ? 1 - (this.t - dur) / 200 : 1;
-        ctx.save(); ctx.globalAlpha = .12 * fade; ctx.fillStyle = '#bfeaff'; ctx.beginPath(); ctx.ellipse(sx, oy, r, r * .6, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = .8 * fade; ctx.strokeStyle = '#d8f4ff'; ctx.lineWidth = 3; ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        for (const a of this.shards) { const x = sx + Math.cos(a) * r, y = oy + Math.sin(a) * r * .6; ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 2.5, y); ctx.lineTo(x, y + 3); ctx.lineTo(x - 2.5, y); ctx.closePath(); ctx.fill(); }
-        ctx.restore(); } });
+      visualKind:'ice1',visualData(){return {dur,R,ox,oy};},draw(){drawBaseSoulVisual('ice1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
     flash('#002233', .3);
   },
   // 💀 grinning skulls with green ghost-fire tails, drifting toward the nearest foe
   skull(g, k) {
     for (let i = 0; i < 5; i++) missile({ wx: player.x, y: player.y - 10, ...aim(player.dir * (6.5 + random() * 2), (random() - .5) * 3), r: 7, dmg: Math.round((24 + g.spellPow) * k), txt: '#bbffbb', delay: i * 110, homing: .06, trailN: 10, life: 1500,
       impact(m) { burst(m.wx, m.y, ['#88ff99', '#e8e4d8', '#33aa55'], 10, 4); },
-      draw() { if (this.delay > 0) return; const sx = worldToScreen(this.wx);
-        ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        this.trail.forEach((p, j) => { glow(worldToScreen(p[0]), p[1] + Math.sin(this.t * .02 + j) * 1.5, '#33cc66', 3 + j * .6, j / this.trail.length * .7); });
-        ctx.globalCompositeOperation = 'source-over'; ctx.translate(sx, this.y); if (this.vx < 0) ctx.scale(-1, 1); ctx.rotate(Math.sin(this.t * .015) * .15);
-        ctx.fillStyle = '#e8e4d8'; ctx.beginPath(); ctx.arc(0, -1, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(-3.5, 3, 8, 4);
-        ctx.fillStyle = '#1a1010'; ctx.beginPath(); ctx.arc(-.5, -1.5, 2, 0, Math.PI * 2); ctx.arc(3.6, -1.5, 1.8, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(-2, 4.2, 1, 2.2); ctx.fillRect(.5, 4.2, 1, 2.2); ctx.fillRect(3, 4.2, 1, 2.2);
-        ctx.fillStyle = '#66ff88'; ctx.fillRect(-1, -2, 1.2, 1.2); ctx.fillRect(3.1, -2, 1.2, 1.2);
-        ctx.restore(); } });
+      visualKind:'skull1',visualData(){return {};},draw(){drawBaseSoulVisual('skull1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
   },
   // 💜 crimson tendrils latch onto every foe on screen; life flows back along them as orbs
   drain(g, k) {
@@ -210,17 +163,14 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
       const before = e.hp, d = Math.round((22 + g.spellPow) * k); zap(e, d, '#dd77dd');
       const heal = Math.max(1, Math.round((before - e.hp) * .5)); total += heal; pending += 3;
       addFx({ t: 0, e, ex: e.wx, ey: e.y, update(dt) { this.t += dt; if (isCurrent(this.e)) { this.ex = this.e.wx; this.ey = this.e.y; } return this.t < 650; },
-        draw() { const k2 = this.t / 650, x0 = worldToScreen(this.ex), y0 = this.ey - 4, x1 = worldToScreen(player.x), y1 = player.y - 6, n = 16;
-          ctx.save(); ctx.globalAlpha = (k2 < .2 ? k2 / .2 : 1 - (k2 - .2) / .8) * .8; ctx.strokeStyle = '#aa2266'; ctx.lineWidth = 2.2; ctx.beginPath();
-          for (let i = 0; i <= n; i++) { const s = i / n, w = Math.sin(s * Math.PI * 3 + this.t * .02) * 7 * Math.sin(s * Math.PI); const x = x0 + (x1 - x0) * s, y = y0 + (y1 - y0) * s + w; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-          ctx.stroke(); ctx.restore(); } });
+        visualKind:'drain1',visualData(){return {};},draw(){drawBaseSoulVisual('drain1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
       for (let j = 0; j < 3; j++) addFx({ t: -j * 120 - 80, e, x: e.wx, y: e.y, amt: Math.floor(heal / 3) + (j < heal % 3 ? 1 : 0),
         update(dt) { this.t += dt; if (this.t < 0) { this.x = this.e.wx; this.y = this.e.y; return true; }
           const dx = player.x - this.x, dy = player.y - 6 - this.y, d2 = Math.hypot(dx, dy);
           if (d2 < 10) { player.hp = Math.min(player.maxHp, player.hp + this.amt); updateHP(); addPart(player.x, player.y, '#55ff99', 2, 2);
             if (--pending <= 0 && !shown) { shown = true; floatTxt(player.x, player.y - 48, '+' + total + ' HP', '#55ff99'); } return false; }
           const sp = Math.min(9, 3 + this.t * .02); this.x += dx / d2 * sp; this.y += dy / d2 * sp; return true; },
-        draw() { if (this.t < 0) return; const sx = worldToScreen(this.x); glow(sx, this.y, '#ff3388', 6, .9); ctx.fillStyle = '#ffd0e8'; ctx.beginPath(); ctx.arc(sx, this.y, 2.2, 0, Math.PI * 2); ctx.fill(); } });
+        visualKind:'drain2',visualData(){return {};},draw(){drawBaseSoulVisual('drain2',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
     }
     flash('#220022', .3);
   },
@@ -230,14 +180,9 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
       onTick(m) { if (random() < .5) addPart(m.wx, m.y, random() < .5 ? '#ff6600' : '#ffcc33', 1, 1.2); },
       impact(m) {
         addFx({ t: 0, x: m.wx, y: m.y, update(dt) { this.t += dt; return this.t < 320; },
-          draw() { const k2 = this.t / 320, sx = worldToScreen(this.x); ctx.save(); ctx.globalCompositeOperation = 'lighter';
-            glow(sx, this.y, '#ff6600', 10 + k2 * 22, 1 - k2); glow(sx, this.y, '#ffdd66', 6 + k2 * 10, (1 - k2) * .9); ctx.restore(); } });
+          visualKind:'fire1',visualData(){return {};},draw(){drawBaseSoulVisual('fire1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
         burst(m.wx, m.y, ['#ff6600', '#ffcc33', '#661100'], 12, 5); },
-      draw() { if (this.delay > 0) return; const sx = worldToScreen(this.wx), fl = Math.sin(this.t * .05 + this.seed);
-        ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        this.trail.forEach((p, j) => glow(worldToScreen(p[0]), p[1], '#ff5500', 3 + j * .8, j / this.trail.length * .6));
-        glow(sx, this.y, '#ff6600', 11 + fl * 1.5, .9); glow(sx, this.y, '#ffcc33', 6, 1);
-        ctx.fillStyle = '#fff6d0'; ctx.beginPath(); ctx.arc(sx, this.y, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
+      visualKind:'fire2',visualData(){return {};},draw(){drawBaseSoulVisual('fire2',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
     flash('#440000', .35, 5);
   },
   // 🐍 three globs arc out and leave bubbling poison pools
@@ -247,8 +192,8 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
       impact(m) { const x = m.wx, y = Math.min(m.y, GROUND - 4); burst(x, y, ['#7acc2a', '#3a6a14'], 8, 3);
         addFx({ t: 0, tick: 0, update(dt) { this.t += dt; if ((this.tick += dt) >= 400) { this.tick = 0; for (const e of game.enemies) if (!e.dead && Math.abs(e.wx - x) < 48 && Math.abs(e.y - y) < 50) { zap(e, Math.max(2, Math.round(d * .25)), '#aaff66'); setPoison(e,{ t: 2000, n: 3, d: Math.max(2, Math.round(d * .15)), k: 0 }); } }
             if (random() < .3) addPart(x + (random() - .5) * 70, y, '#9aff4a', 1, .8); return this.t < 2400; },
-          draw() { ctx.save(); ctx.globalAlpha = .45 * (1 - this.t / 2400) + .15; ctx.fillStyle = '#5aaa1a'; ctx.beginPath(); ctx.ellipse(worldToScreen(x), y + 2, 44, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } }); },
-      draw() { const sx = worldToScreen(this.wx); glow(sx, this.y, '#7acc2a', 9, .7); ctx.fillStyle = '#c8ff8a'; ctx.beginPath(); ctx.arc(sx, this.y, 3.5, 0, Math.PI * 2); ctx.fill(); } });
+          visualKind:'venom1',visualData(){return {x,y};},draw(){drawBaseSoulVisual('venom1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} }); },
+      visualKind:'venom2',visualData(){return {};},draw(){drawBaseSoulVisual('venom2',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
   },
   // 🌿 thorns burst from the ground one after another, rooting what they catch
   thorn(g, k) {
@@ -256,16 +201,14 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
     for (let i = 0; i < 6; i++) { const x = player.x + dir * (40 + i * 38), y = GROUND - 2;
       g.later(i * 70, () => { const ground = player.onGround ? player.y + player.h / 2 : y;
         for (const e of game.enemies) if (!e.dead && !hit.has(e) && Math.abs(e.wx - x) < 26 && Math.abs(e.y + e.h / 2 - ground) < 60) { hit.add(e); zap(e, d, '#9aff7a'); e.stun = Math.max(e.stun, 900); e.vy = Math.min(e.vy || 0, -3); }
-        addFx({ t: 0, update(dt) { this.t += dt; return this.t < 420; }, draw() { const kk = this.t < 90 ? this.t / 90 : 1 - (this.t - 90) / 330, sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = Math.max(0, kk); ctx.fillStyle = '#3a6a1a';
-          for (const o of [-8, 0, 8]) { ctx.beginPath(); ctx.moveTo(sx + o - 4, ground); ctx.lineTo(sx + o + (o ? o * .3 : 0), ground - (o ? 24 : 34) * kk); ctx.lineTo(sx + o + 4, ground); ctx.fill(); } ctx.restore(); } }); }); }
+        addFx({ t: 0, update(dt) { this.t += dt; return this.t < 420; }, visualKind:'thorn1',visualData(){return {x,ground};},draw(){drawBaseSoulVisual('thorn1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} }); }); }
   },
   // ⚙️ brass cogs spin out and bounce along the floor, cutting through foes
   gear(g,k){
     const d=Math.round((16+g.spellPow*.8)*k);
     for(let i=0;i<4;i++)missile({wx:player.x,y:player.y-6,...aim(player.dir*(6+i*.8),-2-i),r:8,dmg:d,txt:'#ffd27a',delay:i*90,gravity:COG_TIMING.gravity/3600,life:COG_TIMING.life,pierce:true,seed:i,
       cogFlight:{platforms,eligible:isCurrent,active:()=>!player.dead&&player.hp>0&&player.connected!==false,onBounce:m=>addPart(m.wx,m.y+m.r,'#ffcc66',3,2)},
-      draw(){if(this.delay>0)return;const sx=worldToScreen(this.wx);ctx.save();ctx.translate(sx,this.y);ctx.rotate(this.t*.02*Math.sign(this.vx));ctx.fillStyle='#d8a040';
-        for(let t=0;t<8;t++){ctx.rotate(Math.PI/4);ctx.fillRect(-1.5,-8.5,3,3);}ctx.beginPath();ctx.arc(0,0,6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#5a3a10';ctx.beginPath();ctx.arc(0,0,2,0,Math.PI*2);ctx.fill();ctx.restore();}
+      visualKind:'gear1',visualData(){return {};},draw(){drawBaseSoulVisual('gear1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});}
     });
   },
   // ✨ a lance of light across the screen; the dead suffer most
@@ -275,8 +218,7 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
     let n = 0;
     for (const e of game.enemies) { if (e.dead) continue; const t = Math.max(0, Math.min(1, ((e.wx - x0) * (x1 - x0) + (e.y - y) * (y1 - y)) / ((x1 - x0) ** 2 + (y1 - y) ** 2)));
       if (Math.hypot(x0 + (x1 - x0) * t - e.wx, y + (y1 - y) * t - e.y) < e.h / 2 + 8) { zap(e, Math.round(d * (UNDEAD.test(e.type.label || '') ? 1.6 : 1)), '#fff0b0'); n++; } }
-    addFx({ t: 0, update(dt) { this.t += dt; return this.t < 320; }, draw() { const kk = 1 - this.t / 320; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = kk;
-      ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 12 * kk + 2; ctx.beginPath(); ctx.moveTo(worldToScreen(x0), y); ctx.lineTo(worldToScreen(x1), y1); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); } });
+    addFx({ t: 0, update(dt) { this.t += dt; return this.t < 320; }, visualKind:'holy1',visualData(){return {x0,y,x1,y1};},draw(){drawBaseSoulVisual('holy1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
     flash('#332a00', .2);
     void n;
   },
@@ -289,8 +231,7 @@ export function createBaseSoulEffects({player,visible,nearest,addFx,missile,aim,
         for (const e of game.enemies) if (!e.dead && !e.isBoss && Math.hypot(e.wx - x, e.y - y) < 150) { e.vx += Math.sign(x - e.wx) * .6; if (e.type.flying) e.vy += Math.sign(y - e.y) * .4; }
         if (this.t >= 900 && !this.done) { this.done = true; burst(x, y, ['#8a2aff', '#2a0848', '#e0b0ff'], 22, 6); for (const e of game.enemies) if (!e.dead && Math.hypot(e.wx - x, e.y - y) < 110) zap(e, d, '#d0a0ff'); }
         return this.t < 1000; },
-      draw() { const kk = Math.min(1, this.t / 200), sx = worldToScreen(x); ctx.save(); ctx.translate(sx, y); ctx.rotate(this.t * .01); ctx.globalCompositeOperation = 'lighter';
-        glow(0, 0, '#8a2aff', 30 * kk, .6); ctx.strokeStyle = '#d0a0ff'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, (10 + i * 8) * kk, i, i + 4); ctx.stroke(); } ctx.restore(); } });
+      visualKind:'void1',visualData(){return {x,y};},draw(){drawBaseSoulVisual('void1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,jagged,strokePts,random});} });
   },
 };
 }
