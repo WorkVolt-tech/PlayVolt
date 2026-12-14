@@ -718,12 +718,12 @@
 .gear-quick-title img,.socket-item img{width:40px;height:40px;object-fit:contain;flex:none;}
 .gear-quick-title>div,.socket-item>div{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12px;}
 .gear-quick-title span,.socket-item span,.gear-worn{font-size:11px;color:#ab9aba;}
-.gear-primary,.gear-secondary{display:flex;gap:6px;align-items:center;}
-.gear-primary button,.gear-secondary button{flex:1;min-height:38px;border:1px solid #655076;border-radius:5px;background:#21132c;color:#e1d6ec;font-size:12px;cursor:pointer;}
+.gear-primary,.gear-secondary{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.gear-primary button,.gear-secondary button{flex:0 1 auto;min-height:32px;padding:4px 12px;border:1px solid #655076;border-radius:5px;background:#21132c;color:#e1d6ec;font-size:11px;cursor:pointer;}
 .gear-primary button.on{background:#3e321b;color:#f4d987;border-color:#b89a4a;font-weight:700;}
 .gear-primary button.gear-salvage{border-color:#96606b;color:#f2b6b6;}
 .gear-primary button:disabled{opacity:.5;cursor:not-allowed;}
-.gear-secondary button{min-height:32px;font-size:11px;background:#140c1d;}
+.gear-secondary button{min-height:28px;padding:4px 8px;font-size:10px;background:#140c1d;}
 .gear-details>summary{font-size:12px;color:#d8c3e9;cursor:pointer;padding:7px 0;}
 .manage-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;}
 .manage-heading .wp-help{margin:5px 0;}
@@ -735,4 +735,10 @@
 .socket-row{display:flex;align-items:center;gap:8px;padding:7px;border:1px solid #513a64;border-radius:5px;font-size:11px;}
 .socket-row>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere;}
 .socket-row button{flex:none;min-height:32px;}
-@media(max-width:700px){.gear-primary button{min-height:44px;}.gear-secondary button{min-height:38px;}.manage-tabs .tab{font-size:11px;}}
+@media(max-width:700px){.gear-primary button{min-height:32px;}.gear-secondary button{min-height:30px;}.manage-tabs .tab{font-size:11px;}}
+
+/* Selected stats and compact actions share one card, with no duplicate item header. */
+.gear-quick .eq-detail{gap:5px;}
+.gear-quick .icard{display:flow-root;padding:6px 8px;}
+.gear-quick .icard-art{width:44px;height:44px;margin:0 7px 3px 0;}
+.gear-quick .eq-cmp{padding:5px 7px;}

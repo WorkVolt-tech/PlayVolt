@@ -238,7 +238,15 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
           {(query||rarity!=='all')&&<button onClick={()=>{setQuery('');setRarity('all');}}>Clear filters</button>}
         </div>
         {cur&&<section className="gear-quick" aria-label="Selected equipment actions">
-          <div className="gear-quick-title"><img src={itemArt(cur,64)} alt=""/><div><b style={{color:cur.card.col}}>{cur.card.name}</b><span>Lv {cur.lv}{cur.equipped?' · Equipped':''}</span></div></div>
+          <section className="eq-detail" aria-label="Equipment stats and comparison">
+            <ItemCard it={cur} />
+            {trying && (
+              <div className="eq-cmp">
+                <div className="eq-cmp-h">{worn ? <>Compared with your <b style={{ color: worn.card.col }}>{worn.card.name}</b></> : 'Nothing equipped in this slot'}</div>
+                {diff.length ? diff.map(x => <div key={x.k} className={'eq-d ' + (x.d > 0 ? 'up' : 'down')}>{x.d > 0 ? '▲' : '▼'} {x.k} {x.d > 0 ? '+' : ''}{x.d}</div>) : <div className="eq-d">Same numbers — see the bonuses above</div>}
+              </div>
+            )}
+          </section>
           <div className="gear-primary">
             {trying&&<button className="on eq-go" disabled={!cur.canEquip} onClick={()=>{const r=w.equipItem(cur.uid);if(r){look(r);setMsg('Equipped.');refresh();}else setMsg('Requires level '+cur.lv);}}>{cur.canEquip?'Equip':'Requires level '+cur.lv}</button>}
             {cur.equipped&&(cur.slot==='head'||cur.slot==='cloak')&&<button onClick={()=>{look(w.unequipSlot(cur.slot));refresh();}}>Unequip</button>}
@@ -258,17 +266,7 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
           ))}
           {items.length === 0 && <p className="wp-help">No matching equipment. Try clearing the search or rarity filter.</p>}
         </div>
-        {cur ? (
-          <section className="eq-detail" aria-label="Equipment stats and comparison">
-            <ItemCard it={cur} />
-            {trying && (
-              <div className="eq-cmp">
-                <div className="eq-cmp-h">{worn ? <>Compared with your <b style={{ color: worn.card.col }}>{worn.card.name}</b></> : 'Nothing equipped in this slot'}</div>
-                {diff.length ? diff.map(x => <div key={x.k} className={'eq-d ' + (x.d > 0 ? 'up' : 'down')}>{x.d > 0 ? '▲' : '▼'} {x.k} {x.d > 0 ? '+' : ''}{x.d}</div>) : <div className="eq-d">Same numbers — see the bonuses above</div>}
-              </div>
-            )}
-          </section>
-        ) : <p className="wp-help eq-hint">Tap a slot or an item. Items you haven't equipped are shown on your character as a preview, with ▲▼ against what you wear.</p>}
+        {!cur&&<p className="wp-help eq-hint">Tap a slot or an item. Items you haven't equipped are shown on your character as a preview, with ▲▼ against what you wear.</p>}
         <div className="inv-foot"><span>✦ {inv.dust} soul dust · {inv.gold} g</span><span>🔮 {inv.souls} souls</span></div>
       </div>
     </div>
