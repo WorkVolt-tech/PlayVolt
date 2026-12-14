@@ -1,6 +1,7 @@
 // Isolated preview worker entry point. NOT deployed or connected to production.
 // One SQLite-backed Durable Object per invite code. No persistent rewards.
 import {DurableObject} from 'cloudflare:workers';
+import {createStoryPreviewRules,STORY_PREVIEW_MAPS} from './storyPreviewRules.js';
 import {createPreviewRoom} from './previewRoom.js';
 import {STEP_MS} from './previewMatch.js';
 const origin='https://soul-harvest-crimson-keep-ph.playvolt-soul-harvest.pages.dev';
@@ -13,15 +14,16 @@ export function allowedPreviewRoom(code,configured){
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
 export default {
  async fetch(request,env){
-  const url=new URL(request.url),route=url.pathname.match(/^\/(preview|coop)\/([a-zA-Z0-9_-]{22,64})$/),code=route?.[2];
+  const url=new URL(request.url),route=url.pathname.match(/^\/(preview|coop|story)\/([a-zA-Z0-9_-]{22,64})$/),code=route?.[2];
   if(request.method!=='GET'||!code||request.headers.get('Origin')!==origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Not found',{status:404});
   if(env.PREVIEW_ENABLED!=='true')return new Response('Preview disabled',{status:503});
+  if(route[1]==='story'&&(env.PREVIEW_STORY_ENABLED!=='true'||!STORY_PREVIEW_MAPS.includes(env.PREVIEW_STORY_MAP||'road1')))return new Response('Story preview disabled',{status:503});
   if(!allowedPreviewRoom(code,env.PREVIEW_ROOM_CODES))return new Response('Not found',{status:404});
   // Bound admission attempts before opening a socket or allocating a room.
   const ip=request.headers.get('CF-Connecting-IP');
   if(!ip||!env.PREVIEW_ADMISSION)return new Response('Preview unavailable',{status:503});
   if(!(await env.PREVIEW_ADMISSION.limit({key:ip})).success)return new Response('Too many attempts',{status:429});
-  return env.PREVIEW_ROOMS.getByName(route[1]==='coop'?'coop:'+code:code).fetch(request);
+  return env.PREVIEW_ROOMS.getByName(route[1]==='preview'?code:route[1]+':'+code).fetch(request);
  }
 };
 export class PreviewRoom extends DurableObject{
@@ -32,14 +34,15 @@ export class PreviewRoom extends DurableObject{
   const row=this.sql.exec('SELECT payload FROM room_checkpoint WHERE id=1').toArray()[0];
   const saved=row?JSON.parse(row.payload):null;
   this.mode=saved?.mode??(saved?'duel':null);this.room=null;
-  if(saved)this.initRoom(this.mode,saved.room);
   this.connections=new Set();this.timer=null;this.finishedAt=null;this.createdAt=saved?.createdAt??Date.now();
+  this.storyMap=saved?.storyMap??env.PREVIEW_STORY_MAP??'road1';
+  if(saved)this.initRoom(this.mode,saved.room);
  }
- initRoom(mode,restore=null){this.mode=mode;this.room=createPreviewRoom({token,mode,restore,persist:room=>this.sql.exec('INSERT INTO room_checkpoint(id,payload) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',JSON.stringify({createdAt:this.createdAt,mode:this.mode,room}))});}
+ initRoom(mode,restore=null){this.mode=mode;this.room=createPreviewRoom({token,mode,restore,storyRules:mode==='story'?createStoryPreviewRules({map:this.storyMap}):null,persist:room=>this.sql.exec('INSERT INTO room_checkpoint(id,payload) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',JSON.stringify({createdAt:this.createdAt,mode:this.mode,storyMap:this.storyMap,room}))});}
  fetch(request){
-  const route=new URL(request.url).pathname.match(/^\/(preview|coop)\/([a-zA-Z0-9_-]{22,64})$/);if(!route)return new Response('Not found',{status:404});
+  const route=new URL(request.url).pathname.match(/^\/(preview|coop|story)\/([a-zA-Z0-9_-]{22,64})$/);if(!route)return new Response('Not found',{status:404});
   if(!allowedPreviewRoom(new URL(request.url).pathname.split('/').at(-1),this.env.PREVIEW_ROOM_CODES)||this.env.PREVIEW_ENABLED!=='true'||request.headers.get('Origin')!==origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Forbidden',{status:403});
-  const mode=route[1]==='coop'?'coop':'duel';if(this.mode&&this.mode!==mode)return new Response('Room unavailable',{status:409});if(!this.room)this.initRoom(mode);
+  const mode=route[1]==='preview'?'duel':route[1];if(mode==='story'&&(this.env.PREVIEW_STORY_ENABLED!=='true'||!STORY_PREVIEW_MAPS.includes(this.storyMap)))return new Response('Story preview disabled',{status:503});if(this.mode&&this.mode!==mode)return new Response('Room unavailable',{status:409});if(!this.room)this.initRoom(mode);
   if(this.connections.size>=4||this.room.phase()==='closed'||this.finishedAt!==null||Date.now()-this.createdAt>300000||this.room.phase()==='waiting'&&Date.now()-this.createdAt>60000)return new Response('Room unavailable',{status:409});
   const [client,server]=Object.values(new WebSocketPair());server.accept();
   const peer={send:m=>{if(server.readyState===1)server.send(JSON.stringify(m));}};
