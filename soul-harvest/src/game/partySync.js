@@ -10,6 +10,7 @@ export function startPartySync(host,onStatus,flushRewards){
  const publish=()=>host.setPartyPeers(roster.rows(performance.now()));
  const realtime=createPartySocket({...host,setPartyPeers(rows){roster.socket(rows,performance.now());publish();}},onStatus);
  const valid=version=>active&&version===epoch;
+ const sharedHere=()=>sharedPreview()&&!!party&&sharedCombatMap(host.partyPose()?.map);
  function pause(){if(!paused){paused=true;host.setNetworkPaused(true);}suspendShared();}
  function resume(){if(paused){paused=false;host.setNetworkPaused(false);}}
  function invalidate(){epoch++;poseAbort?.abort();combatAbort?.abort();}
@@ -31,7 +32,7 @@ export function startPartySync(host,onStatus,flushRewards){
   finally{clearTimeout(deadline);if(combatAbort===abort)combatAbort=null;combatBusy=false;}
  }
  const schedule=ms=>{clearTimeout(timer);if(active)timer=setTimeout(tick,ms);};
- function interrupted(){invalidate();roster.clear();realtime.offline();publish();if(sharedPreview()&&party)pause();onStatus('Connection interrupted · reconnecting');if(!busy)schedule(1000);}
+ function interrupted(){invalidate();roster.clear();realtime.offline();publish();if(sharedHere())pause();onStatus('Connection interrupted · reconnecting');if(!busy)schedule(1000);}
  function wake(){if(!active)return;realtime.wake();failures=0;if(!busy)schedule(0);}
  function changedMap(){invalidate();resetShared({preserveDamage:true});roster.clearPolling();host.setPartyPeers([]);realtime.refreshMap();const p=host.partyPose();if(party&&sharedPreview()&&sharedCombatMap(p?.map)){pause();onStatus('Entering area · synchronizing combat');}else resume();if(!busy)schedule(0);}
  const stopMapVisit=onMapVisit(changedMap);
@@ -55,9 +56,9 @@ export function startPartySync(host,onStatus,flushRewards){
    }else{resetShared({preserveDamage:!!party&&sharedPreview()});resume();onStatus(party?(realtime.isReady()?realtime.status():'Party connected · polling fallback'):'Solo');}
    failures=0;
   }catch{if(!valid(version))return;failures++;
-   if(sharedPreview()&&party){pause();onStatus('Combat reconnecting · waiting for confirmed state');}
+   if(sharedHere()){pause();onStatus('Combat reconnecting · waiting for confirmed state');}
    else if(!realtime.isReady()){if(failures>=2){roster.clearPolling();publish();}onStatus('Connection interrupted · reconnecting');}
-  }finally{clearTimeout(deadline);if(poseAbort===abort)poseAbort=null;busy=false;if(active)schedule(!valid(version)?0:failures?Math.min(5000,500*2**Math.min(failures,4)):Math.max(0,posePollInterval({party,ready:realtime.isReady(),shared:sharedPreview(),mixed:roster.mixed(performance.now())})-(performance.now()-started)));}
+  }finally{clearTimeout(deadline);if(poseAbort===abort)poseAbort=null;busy=false;if(active)schedule(!valid(version)?0:failures?Math.min(5000,500*2**Math.min(failures,4)):Math.max(0,posePollInterval({party,ready:realtime.isReady(),shared:sharedHere(),mixed:roster.mixed(performance.now())})-(performance.now()-started)));}
  }
  window.addEventListener('offline',interrupted);window.addEventListener('online',wake);document.addEventListener('visibilitychange',visibility);
  tick();return ()=>{active=false;stopMapVisit();invalidate();realtime.stop();clearTimeout(timer);window.removeEventListener('offline',interrupted);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',visibility);resetShared();roster.clear();host.setPartyPeers([]);resume();};
