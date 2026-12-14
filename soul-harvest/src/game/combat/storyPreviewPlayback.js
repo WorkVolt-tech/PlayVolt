@@ -9,6 +9,26 @@ export function createStoryInput(send){
  const flush=()=>enabled&&send({type:'input',seq:++seq,held:held()});
  return {enable(ack=-1){sources.clear();seq=Math.max(seq,Number.isSafeInteger(ack)?ack:-1);enabled=true;flush();},disable(){sources.clear();if(enabled)flush();enabled=false;},press(id,k){if(!enabled||!STORY_ACTIONS.includes(k)||sources.has(id))return false;sources.set(id,k);return flush();},release(id){if(sources.delete(id))return flush();return false;},clear(){sources.clear();flush();},flush,held};
 }
+
+// Interpolate cosmetic clocks and positions only for the very same confirmed effect.
+// Never pair effects by array index or soul type: several copies can coexist.
+const FX_CLOCKS=['x','y','wx','vx','vy','t','elapsed','age','anim','flee','ex','ey','x0','y0','x1','y1','tx','ty','life','evolutionFlash'];
+function mixVisualFields(p,r,k,depth=0){
+ const v={...(k<.5?p:r)};
+ for(const key of FX_CLOCKS)if(Number.isFinite(p[key])&&Number.isFinite(r[key]))v[key]=lerp(p[key],r[key],k);
+ if(depth<2)for(const key of ['data','state','strike','burst'])if(p[key]&&r[key]&&typeof p[key]==='object'&&typeof r[key]==='object'&&!Array.isArray(p[key])&&!Array.isArray(r[key]))v[key]=mixVisualFields(p[key],r[key],k,depth+1);
+ return v;
+}
+export function mixAbilityVisuals(older,newer,k){
+ if(!older||!newer)return k<.5?older:newer;
+ const v={...(k<.5?older:newer)};
+ for(const key of ['weaponEffects','masteryWaves','soulEffects','legendary','summons','missiles','arts']){
+  const a=older[key]||[],b=newer[key]||[],prev=new Map(a.filter(o=>o.visualId!=null).map(o=>[o.visualId,o])),next=new Map(b.filter(o=>o.visualId!=null).map(o=>[o.visualId,o]));
+  v[key]=(k<.5?a:b).map(o=>{const p=prev.get(o.visualId),r=next.get(o.visualId);return p&&r?mixVisualFields(p,r,k):o;});
+ }
+ return v;
+}
+
 export function createStoryPlayback(){
  let frames=[],visual=null,last=0;
  return {reset(){frames=[];visual=null;last=0;},push(m,now){
@@ -19,7 +39,7 @@ export function createStoryPlayback(){
   const latest=frames.at(-1);if(!latest)return null;
   const t=now-100;let a=frames[0],b=latest;for(let i=1;i<frames.length;i++)if(frames[i].now>=t){b=frames[i];a=frames[i-1];break;}else a=frames[i];
   const k=clamp((t-a.now)/Math.max(1,b.now-a.now),0,1);
-  const mix=(older,newer,key)=>{const map=new Map(older.map(r=>[r[key],r]));return newer.map(r=>{const p=map.get(r[key]);if(!p||p.generation!==r.generation||p.dead!==r.dead)return r;const v={...(k<.5?p:r),x:lerp(p.x,r.x,k),y:lerp(p.y,r.y,k)};for(const n of ['animT','runPhase','lean','squash','flip','crouchAmt','stateT','castT'])if(Number.isFinite(p[n])&&Number.isFinite(r[n]))v[n]=lerp(p[n],r[n],k);if(p.atk&&r.atk&&p.atk.id!=null&&p.atk.id===r.atk.id&&Number.isFinite(p.atk.t)&&Number.isFinite(r.atk.t))v.atk={...r.atk,t:lerp(p.atk.t,r.atk.t,k)};if(Array.isArray(r.shots)){const prev=new Map((p.shots||[]).map(s=>[s.id,s]));v.shots=r.shots.map(s=>{const old=s.id!=null?prev.get(s.id):null;return old?{...s,x:lerp(old.x,s.x,k),y:lerp(old.y,s.y,k)}:s;});}return v;});};
+  const mix=(older,newer,key)=>{const map=new Map(older.map(r=>[r[key],r]));return newer.map(r=>{const p=map.get(r[key]);if(!p||p.generation!==r.generation||p.dead!==r.dead)return r;const v={...(k<.5?p:r),x:lerp(p.x,r.x,k),y:lerp(p.y,r.y,k)};for(const n of ['animT','runPhase','lean','squash','flip','crouchAmt','stateT','castT'])if(Number.isFinite(p[n])&&Number.isFinite(r[n]))v[n]=lerp(p[n],r[n],k);if(p.atk&&r.atk&&p.atk.id!=null&&p.atk.id===r.atk.id&&Number.isFinite(p.atk.t)&&Number.isFinite(r.atk.t))v.atk={...r.atk,t:lerp(p.atk.t,r.atk.t,k)};if(p.abilityFX||r.abilityFX)v.abilityFX=mixAbilityVisuals(p.abilityFX,r.abilityFX,k);if(Array.isArray(r.shots)){const prev=new Map((p.shots||[]).map(s=>[s.id,s]));v.shots=r.shots.map(s=>{const old=s.id!=null?prev.get(s.id):null;return old?{...s,x:lerp(old.x,s.x,k),y:lerp(old.y,s.y,k)}:s;});}return v;});};
   const fighters=mix(a.m.fighters,b.m.fighters,'id'),enemies=mix(a.m.enemies,b.m.enemies,'key');
   const me=latest.m.fighters.find(f=>f.id===seat),dt=clamp(now-last,0,40);last=now;
   if(me){const age=playing?clamp(now-latest.now,0,100):0,dir=Number(!!held.right)-Number(!!held.left);
