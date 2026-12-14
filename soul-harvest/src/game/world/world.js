@@ -357,7 +357,7 @@ export function createSharedTowerEnemy(d){
  const base=d.boss?BOSSES[d.type]:ET[d.type];if(!base)return null;
  const e=new Enemy(d.boss||d.elite?challengeType(base,null,d.elite):base,d.x,d.ground-base.h*(d.elite?1.2:1)/2-(base.flying?85:2),{lvl:d.level,elite:d.elite,...(d.boss?{hp:900+d.floor*180,name:'TOWER · '+base.label}:{})});
  e.hp=e.maxHp=Math.min(2000000,Math.round(e.maxHp*towerHpMult(d.floor)));e.alertT=30;e.cool=850;
- Object.assign(e,{partyKey:d.key,sharedHomeX:e.wx,sharedHomeY:e.y,sharedTowerType:d.type,sharedTowerAnchor:d.anchor,sharedTowerFloor:d.floor});
+ Object.assign(e,{partyKey:d.key,sharedHomeX:e.wx,sharedHomeY:e.y,sharedTowerType:d.type,sharedTowerAnchor:d.anchor,sharedTowerFloor:d.floor,sharedTowerRewardBearer:d.rewardBearer});
  return e;
 }
 export function restoreSharedTowerEnemy(d,row){
@@ -480,8 +480,8 @@ export function repairBossEncounter(dt){
   }
 }
 // enemy deaths: regular rewards and counters
-function rollTowerEquipment(floor,boss,elite,luck){
- const profile=towerLootProfile(floor,boss,elite,luck);
+function rollTowerEquipment(floor,boss,elite,luck,guaranteed=false){
+ const profile=towerLootProfile(floor,boss,elite,luck,guaranteed);
  if(!boss&&Math.random()>=profile.chance)return null;
  const slots=Object.keys(WORLD_BASES),slot=slots[Math.floor(Math.random()*slots.length)],bases=WORLD_BASES[slot];
  return rollItem(slot,bases[Math.floor(Math.random()*bases.length)],profile.level,{floor:profile.floor,luck});
@@ -509,7 +509,7 @@ function onEnemyDeath(e) {
   if (!e.minion) onKill(e);
   if (e.lastWeapon) gainMastery(e.lastWeapon, Math.max(1, Math.round((e.type.xp || 8) * (e.xpMul || 1) * (e.isBoss ? 3 : 1))));   // weapon mastery XP
   const L = lootMult();
-  if(towerFloor){const item=rollTowerEquipment(towerFloor,e.isBoss,e.elite,L);if(item){if(e.isBoss){world.prog.flags['tower_pending_'+item.uid]=item;save();claimTowerEquipment();}else soulOrbs.push({wx:e.wx+8,y:e.y-22,vy:-4,life:99999,pulse:0,item});}}
+  if(towerFloor){const item=rollTowerEquipment(towerFloor,e.isBoss,e.elite,L,e.sharedTowerRewardBearer);if(item){world.prog.flags['tower_pending_'+item.uid]=item;save();claimTowerEquipment();}}
   else if (!e.isBoss && Math.random() < (e.elite ? .45 : .035) * L) {                               // gear drops — LUK raises the odds and the rarity
     const setDrop=regionalSetDrop(r,lv),slot=setDrop?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];
     soulOrbs.push({wx:e.wx+8,y:e.y-22,vy:-4,life:99999,pulse:0,item:rollItem(slot,setDrop?.base||bases[Math.floor(Math.random()*bases.length)],lv,setDrop?{rarity:setDrop.rarity}:{floor:e.elite?'uncommon':'common',luck:L})});
@@ -665,7 +665,7 @@ export function grantSharedLoot(claim){
   }
   let gold=Math.round((3+lv*1.6)*(elite?4:1)*(boss?12:1)*(.7+Math.random()*.6)*L*(1+((S.kit?.stats.gold)||0)/100));
   if(!boss&&Math.random()<treasureChance())gold*=5;
-  let item=null;if(towerEnemy)item=rollTowerEquipment(towerEnemy.floor,boss,elite,L);else if(!boss&&Math.random()<(elite?.45:.035)*L){const set=regionalSetDrop(m.region,lv),slot=set?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];item=rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],lv,set?{rarity:set.rarity}:{floor:elite?'uncommon':'common',luck:L});}
+  let item=null;if(towerEnemy)item=rollTowerEquipment(towerEnemy.floor,boss,elite,L,towerEnemy.rewardBearer);else if(!boss&&Math.random()<(elite?.45:.035)*L){const set=regionalSetDrop(m.region,lv),slot=set?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];item=rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],lv,set?{rarity:set.rarity}:{floor:elite?'uncommon':'common',luck:L});}
   r={gold,souls,item,gem:Math.random()<(boss?1:elite?.25:.015)*L?rollGem(lv):null,hp:boss?2:Math.random()<.1*L?1:0,mp:boss?2:Math.random()<.13*L?1:0};
   p.flags[pending]=r;save();
  }
