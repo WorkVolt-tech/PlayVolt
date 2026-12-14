@@ -23,3 +23,10 @@ test('diagnostics measure bounded input confirmation, cadence and FPS',()=>{
  const d=createStoryDiagnostics();d.sent(1,0);d.snapshot(3,1,50);d.snapshot(6,1,100);d.frame(0);d.frame(1000/60);
  assert.deepEqual(d.stats(120),{fps:60,confirmationMs:50,snapshotHz:20,maxGapMs:50,snapshotAgeMs:20,samples:1});d.reset();assert.equal(d.stats(0).confirmationMs,null);
 });
+
+test('attack time, body pose and shot position interpolate on the same render timeline',()=>{
+ const p=createStoryPlayback(),a=frame(1,100),b=frame(4,120);
+ for(const [m,t] of [[a,20],[b,70]])Object.assign(m.fighters[1],{atk:{id:7,t,def:{dur:200}},runPhase:t/10,shots:[{id:'shot1',x:t,y:50}],visualEvents:[{id:'ghost1',frame:1,kind:'ghost'}]});
+ p.push(a,0);p.push(b,50);const s=p.sample(125,0,{});
+ assert.equal(s.fighters[1].atk.t,45);assert.equal(s.fighters[1].runPhase,4.5);assert.equal(s.fighters[1].shots[0].x,45);assert.equal(s.visualTick,2.5);assert.equal(s.visualEvents.length,1);
+});
