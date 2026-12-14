@@ -8,7 +8,7 @@ import {baseItem,canEquipItem,EMPTY_BASES,FAMILY,RARITY,validApprovedItem} from 
 import {SOUL,PASSIVE,PASSIVE_SLOTS_AT} from '../game/combat/souls.js';
 import {rankForCount} from '../game/combat/soulRankRules.js';
 import {createAttributeRules,ATTRS} from '../game/combat/attributeRules.js';
-import {createClassCatalogue} from '../game/combat/classCatalogue.js';
+import {createClassCatalogue,classLevelAllowed} from '../game/combat/classCatalogue.js';
 import {createClassRules} from '../game/combat/classRules.js';
 import {applyMasteryLevel,levelOfXP,mxpFor,MASTERY} from '../game/combat/masteryRules.js';
 import {applyEquippedInstances,applyPassiveSouls,applyEvolution,storyMaxHp,storyMaxMp,xpFor,EVOLUTIONS} from '../game/combat/storyCharacterRules.js';
@@ -20,12 +20,13 @@ function starter(){
  const gear={...DEFAULT_LOADOUT.gear,weapon:'rusty_sword'},inv=SLOTS.map(({id:slot})=>({uid:'starter:'+slot,slot,base:gear[slot],lv:1,rarity:'common',balanceV:2,affixes:[],sockets:[],elem:null,special:null}));
  return {level:1,xp:0,journey:0,inv,eq:Object.fromEntries(inv.map(i=>[i.slot,i.uid])),attrs:Object.fromEntries(ATTRS.map(k=>[k,5])),cls:null,tree:{},mastery:{},soulInv:{},psouls:[null,null,null],equip:[null,null],abilities:[],defenses:['dash'],defense:'dash',evolution:null,bonusHp:0,bonusMp:0,potions:{hp:2,mp:1},broken:[],flags:{},summonXP:{},summonForm:null};
 }
-function calculate(raw){
+function calculate(raw,testFixture=false){
  ensure(plain(raw)&&!raw.lab&&num(raw.level,1)&&raw.level<=10000&&num(raw.xp)&&raw.xp<xpFor(raw.level)&&num(raw.journey)&&raw.journey<=7,'invalid approved character');
  const p=JSON.parse(JSON.stringify(raw)),level=p.level;
  ensure(Array.isArray(p.inv)&&p.inv.length<=40&&plain(p.eq)&&plain(p.attrs)&&plain(p.tree)&&plain(p.mastery)&&plain(p.soulInv),'missing approved character fields');
  ensure(ATTRS.every(k=>num(p.attrs[k],5)&&p.attrs[k]<=5+(level-1)*5)&&ATTRS.reduce((n,k)=>n+p.attrs[k]-5,0)<=5*(level-1)&&num(p.bonusHp||0)&&num(p.bonusMp||0),'invalid approved attributes');
  ensure(p.cls==null||Object.hasOwn(CLASSES,p.cls),'invalid approved class');
+ ensure(p.cls==null||classLevelAllowed(level,!!CLASSES[p.cls].ascended,testFixture),'class level requirement not met');
  for(const [id,r] of Object.entries(p.tree))ensure(Object.hasOwn(NODE,id)&&NODE[id].cls===p.cls&&num(r,1)&&r<=NODE[id].max,'invalid approved class node');
  for(const [id,n] of Object.entries(p.soulInv))ensure(Object.hasOwn(SOUL,id)&&num(n),'invalid approved soul count');
  for(const [id,n] of Object.entries(p.mastery))ensure(Object.hasOwn(MASTERY,id)&&num(n),'invalid approved mastery');
@@ -67,8 +68,8 @@ export function createStoryCharacterLoader({readApprovedCharacter}){
  };
 }
 
-function initializeCharacter(seat,raw){
-  const {progress,kit,rank,attrs,hp,mp}=calculate(raw);
+function initializeCharacter(seat,raw,testFixture=false){
+  const {progress,kit,rank,attrs,hp,mp}=calculate(raw,testFixture);
   const f={id:seat.id,userId:seat.guest?null:seat.userId,guest:seat.guest,rewardEligible:!seat.guest,level:progress.level,xp:Math.min(progress.xp,xpFor(progress.level)-1),xpNext:xpFor(progress.level),w:22,h:36,hp,maxHp:hp,mp,maxMp:mp,vx:0,vy:0,dir:1,onGround:false,dead:false,clock:0,animT:0,iframes:0,dodgeT:0,dashCD:0,dashT:0,dashing:false,dashDir:1,guardStart:-1e9,airJumps:1,airDash:true,coyote:0,jumpBuf:0,wallKick:0,stunT:0,chillT:0,wraith:false,wraithT:0,atk:null,atkBox:null,potions:{...progress.potions},potionCD:0};
   Object.defineProperty(f,'wx',{get(){return this.x;},set(v){this.x=v;},configurable:true});
   return {fighter:f,kit,progress,rank,attributes:attrs,abilities:new Set(progress.abilities),defense:progress.defense,barrierProgress:{broken:new Set(progress.broken),flags:{...progress.flags}}};
@@ -86,5 +87,5 @@ export function createStoryPreviewCharacter(id,{weapon='rusty_sword',defense='da
  if(testWeaponSoul!==null){ensure(STORY_TEST_SOULS.includes(testWeaponSoul)&&weaponSoulReady(type,testWeaponSoul),'invalid test weapon soul');raw.soulInv[testWeaponSoul]=Math.max(1,raw.soulInv[testWeaponSoul]||0);raw.inv.find(i=>i.slot==='weapon').soul=testWeaponSoul;}
  if(testClassSkill!==null)applyTestClassSkill(raw,testClassSkill);
  if(testMastery){ensure(Object.hasOwn(MASTERY,type),'invalid mastery weapon');raw.mastery[type]=Array.from({length:29},(_,i)=>mxpFor(i+1)).reduce((a,b)=>a+b,0);}
- return initializeCharacter({id,guest:true,userId:null},raw);
+ return initializeCharacter({id,guest:true,userId:null},raw,true);
 }
