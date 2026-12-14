@@ -29,4 +29,15 @@ try{
  assert.deepEqual(errors,[],'gameplay runtime errors');
  await page.screenshot({path:'browser-gameplay.png'});
  console.log('Main menu and playable canvas rendered without uncaught errors');
+ // A manual refresh must restore the guest game, without re-creating its character.
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>!!window.soulHarvest&&!!document.querySelector('#stage canvas'),{},{timeout:15000});
+ assert.equal(await page.getByRole('button',{name:'Play as guest',exact:true}).count(),0);
+ assert.equal(await page.getByRole('dialog',{name:'Armory'}).count(),0);
+ await page.getByRole('button',{name:'Game menu',exact:true}).click();
+ await page.getByRole('button',{name:'Log out',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Save & return to main menu',exact:true}).click();
+ await page.getByRole('heading',{name:'Main menu',exact:true}).waitFor();
+ assert.deepEqual(errors,[],'refresh and session menu runtime errors');
+ console.log('Guest refresh resumes gameplay and explicit menu exit works');
 }finally{if(page)await page.screenshot({path:'browser-startup.png'}).catch(()=>{});await browser.close();}
