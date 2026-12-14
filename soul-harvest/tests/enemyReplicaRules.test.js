@@ -176,13 +176,15 @@ test('250 base cap refunds excess AP once and rejects over-cap allocations',()=>
 });
 test('200 total LUK unlocks better-of-two core attribute roll, bounded by item tier',()=>{
  assert.equal(luckyRollChance(199),0);assert.equal(luckyRollChance(200),.05);
- assert.equal(luckyRollChance(250),.07);assert.equal(luckyRollChance(500),.17);assert.equal(luckyRollChance(700),.25);assert.equal(luckyRollChance(2000),.25);
+ assert.equal(luckyRollChance(210),.06);assert.equal(luckyRollChance(225),.075);assert.equal(luckyRollChance(240),.09);assert.equal(luckyRollChance(250),.10);assert.equal(luckyRollChance(500),.10);assert.equal(luckyRollChance(2000),.10);
  const rng=(...xs)=>()=>xs.shift();
  assert.equal(rollLuckyAttribute(8,12,1,199,rng(0,.1,1)),8);
  assert.equal(rollLuckyAttribute(8,12,1,200,rng(0,.01,1)),12);
  assert.equal(rollLuckyAttribute(8,12,1,200,rng(0,.5,1)),8);
  assert.equal(rollLuckyAttribute(8,12,1,500,rng(0,.2,1)),8);
- assert.equal(rollLuckyAttribute(8,12,1,500,rng(0,.1,1)),12);
+ assert.equal(rollLuckyAttribute(8,12,1,250,rng(0,.09,1)),12);
+ assert.equal(rollLuckyAttribute(8,12,1,500,rng(0,.1,1)),8);
+ assert.equal(rollLuckyAttribute(8,12,1,500,rng(0,.09,1)),12);
  for(let i=0;i<200;i++){
   const gear=rollItem('weapon',WORLD_BASES.weapon[0],100,{rarity:'mythic',rollLuck:500});
   for(const a of gear.affixes)if(['str','dex','int','luk','vit'].includes(a.k)){
