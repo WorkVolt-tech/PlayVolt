@@ -7,10 +7,10 @@ export const towerCount=floor=>floor%5===0?1:Math.min(9,3+Math.floor(floor/3));
 export const towerLevel=floor=>Math.min(100,39+Math.max(1,floor));
 export const towerHpMult=floor=>2+Math.min(12,Math.max(1,floor)*.09);
 export const towerDamageMult=floor=>1.65+Math.min(5,Math.max(1,floor)*.045);
-export function towerLootProfile(floor,boss=false,elite=false,luck=1){
+export function towerLootProfile(floor,boss=false,elite=false,luck=1,guaranteed=false){
  const f=Math.max(1,Math.floor(floor)||1),L=Math.max(1,Number.isFinite(luck)?luck:1);
- return {level:Math.min(100,35+f),chance:boss?1:Math.min(1,(elite?.65:.12)*L),
- floor:boss?(f>=50?'mythic':'legendary'):elite?'epic':'rare'};
+ return {level:Math.min(100,30+f),chance:boss||guaranteed?1:Math.min(1,(elite?.65:.12)*L),
+ floor:boss?(f>=50?'mythic':'legendary'):elite||guaranteed?'epic':'rare'};
 }
 export const towerKey=(floor,index)=>'boss_tower_f'+floor+'_'+index;
 export function towerSlot(key){
@@ -21,7 +21,7 @@ export function towerSlot(key){
 export function towerPlan(floor,{x=1100,width=2200,ground=580}={}){
  if(!Number.isSafeInteger(floor)||floor<1||floor>999999)return [];
  const boss=floor%5===0,anchor=Math.max(100,Math.min(width-100,Number.isFinite(x)?x:1100));
- return Array.from({length:towerCount(floor)},(_,i)=>({key:towerKey(floor,i),floor,index:i,boss,elite:!boss&&(floor+i)%4===0,
+ return Array.from({length:towerCount(floor)},(_,i)=>({key:towerKey(floor,i),floor,index:i,boss,elite:!boss&&(i===0||(floor+i)%4===0),rewardBearer:i===0,
   type:boss?TOWER_BOSSES[(Math.floor(floor/5)-1)%TOWER_BOSSES.length]:TOWER_FOES[(floor+i)%TOWER_FOES.length],
   level:towerLevel(floor),anchor,x:Math.max(100,Math.min(width-100,anchor+(i%2?1:-1)*(220+Math.floor(i/2)*95))),ground}));
 }
