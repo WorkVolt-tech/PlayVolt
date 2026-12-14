@@ -81,8 +81,17 @@ export function affixRange(k,lv,rarity='common'){
   const step=a.step||1,hi=Math.max(step,Math.round(a.hi(gearLevel(lv))*(RARITY[rarity]||RARITY.common).affixPower/step)*step);
   return [Math.max(step,Math.ceil(hi*.8/step)*step),hi];
 }
-function rollAffix(k,lv,rarity){
+// At 200 total LUK, core attribute affixes may roll twice and keep the
+// better value. At 500 LUK this second roll is guaranteed. Never exceed budget.
+export const luckyRollChance=luck=>Number.isFinite(luck)&&luck>=200?Math.min(1,.25+(luck-200)*.0025):0;
+export function rollLuckyAttribute(min,max,step=1,luck=0,random=Math.random){
+ const roll=()=>Math.max(min,Math.min(max,Math.round((min+random()*(max-min))/step)*step));
+ const first=roll(),chance=luckyRollChance(luck);
+ return chance>0&&random()<chance?Math.max(first,roll()):first;
+}
+function rollAffix(k,lv,rarity,rollLuck=0){
   const a=AFFIXES[k],r=affixRange(k,lv,rarity);
+  if(r&&['str','dex','int','luk','vit'].includes(k))return rollLuckyAttribute(r[0],r[1],a.step||1,rollLuck);
   return r?rf(r[0],r[1],a.step||1):a.roll(lv);
 }
 export const elemRange=(lv,rarity='common')=>{const h=Math.round((4+Math.floor(gearLevel(lv)*.65))*(RARITY[rarity]||RARITY.common).affixPower);return [Math.max(2,Math.ceil(h*.8)),h];};
@@ -256,7 +265,7 @@ export function rollRarity({ floor = 'common', luck = 1 } = {}) {
 }
 
 let uidSeq = Date.now() % 100000;
-export function rollItem(slot, base, lv, { rarity, floor, luck } = {}) {
+export function rollItem(slot, base, lv, { rarity, floor, luck, rollLuck=0 } = {}) {
   const rar = RARITY[rarity || rollRarity({ floor, luck })];
   const inst = { uid: 'i' + (uidSeq++).toString(36) + Math.floor(Math.random() * 1e4).toString(36), slot, base, rarity: rar.id, lv: gearLevel(lv), balanceV:2, affixes: [], elem: null, special: null, sockets: [] };
   const isWeapon = slot === 'weapon';
@@ -266,7 +275,7 @@ export function rollItem(slot, base, lv, { rarity, floor, luck } = {}) {
     inst.elem = { t, v: ri(...elemRange(inst.lv,inst.rarity)) }; n--;
   }
   const pool = Object.keys(AFFIXES).filter(k => affixFits(k, slot, base));
-  while (n-- > 0 && pool.length) { const k = pool.splice(ri(0, pool.length - 1), 1)[0]; inst.affixes.push({ k, v: rollAffix(k,inst.lv,inst.rarity) }); }
+  while (n-- > 0 && pool.length) { const k = pool.splice(ri(0, pool.length - 1), 1)[0]; inst.affixes.push({ k, v: rollAffix(k,inst.lv,inst.rarity,rollLuck) }); }
   const fits = s => s.slot === 'any' || (isWeapon ? s.slot === 'weapon' : s.slot === 'armor');
   let spec = null;
   if (rar.special === 'mythic') spec = Object.keys(SPECIALS).filter(k => SPECIALS[k].mythic && fits(SPECIALS[k]));
