@@ -3,7 +3,7 @@
 // server uses generation keys, while the browser uses original objects.
 import {formFoesNear} from './offensiveEffectRules.js';
 export const MELEE_MASTERY_TYPES=Object.freeze(['sword','greatsword','axe','scythe','daggers','spear','gauntlets','whip']);
-export function createMeleeMasteryActions({player,moves,targets,platforms,wave,hitEnemy,schedule,targetRef,resolveTarget,bolt,ghost=()=>{},addPart=()=>{},impact=()=>{},flash=()=>{},text=()=>{}}){
+export function createMeleeMasteryActions({player,moves,targets,platforms,wave,hitEnemy,schedule,targetRef,resolveTarget,bolt,ghost=()=>{},addPart=()=>{},impact=()=>{},flash=()=>{},text=()=>{},onVisualStrike=()=>{}}){
  const finisherDmg=()=>{const c=moves().combo;return c[c.length-1].dmg;};
  const foesNear=(r,n=99)=>formFoesNear(targets(),player.x,player.y,r,n);
  function hurt(e,d,col){if(e.dead)return;d=Math.max(1,Math.round(d));e.lastWeapon=moves().type;hitEnemy(e,d);text(e.wx,e.y-34,'-'+d,col);e.hitFlash=Math.max(e.hitFlash||0,90);}
@@ -40,14 +40,14 @@ export function createMeleeMasteryActions({player,moves,targets,platforms,wave,h
   daggers() { const ts=foesNear(320,6);ts.forEach((e,i)=>schedule(i*110,{kind:'daggerStrike',target:targetRef(e)})); },
   spear() { const ts=foesNear(420,8);for(let i=0;i<8;i++){const e=ts[i%Math.max(1,ts.length)];schedule(i*80,{kind:'spearRain',index:i,target:e?targetRef(e):null});} },
   gauntlets() { move({ dur: 1300, a0: 60, a1: 1150, from: .2, to: .0, thrust: 12, dmg: finisherDmg() * .55, rehit: 75, lunge: 0, both: true, onCut: () => { for (const e of foesNear(90)) { if (!e.isBoss) e.vy = -10; hurt(e, finisherDmg() * 3, '#ffd27a'); } } }); },
-  whip() { for (const e of foesNear(280, 6)) { if (!e.isBoss) e.vx += Math.sign(player.x - e.wx) * 9; e.stun = Math.max(e.stun || 0, 2200); hurt(e, finisherDmg() * 2.2, '#c89aff'); addPart(e.wx, e.y, '#c89aff', 8, 4); } impact(6); },
+  whip() { for (const e of foesNear(280, 6)) { if (!e.isBoss) e.vx += Math.sign(player.x - e.wx) * 9; e.stun = Math.max(e.stun || 0, 2200); onVisualStrike(e.wx,e.y);hurt(e, finisherDmg() * 2.2, '#c89aff'); addPart(e.wx, e.y, '#c89aff', 8, 4); } impact(6); },
 };
  function run(kind,type){if(!MELEE_MASTERY_TYPES.includes(type)||moves().type!==type)throw Error('invalid melee mastery action');(kind==='technique'?TECH:ULT)[type]();if(player.atk?.def.id==='tech')player.atk.def.masteryAction=kind+':'+type;}
  function execute(event){
   if(event.kind==='daggerStrike'){
    const e=resolveTarget(event.target);if(!e||e.dead)return;
    ghost({x:player.x,y:player.y,dir:player.dir,life:12});player.x=e.wx-player.dir*20;player.iframes=Math.max(player.iframes,300);
-   hurt(e,finisherDmg()*2.5,'#cc88ff');addPart(e.wx,e.y,'#cc88ff',8,5);
+   onVisualStrike(e.wx,e.y);hurt(e,finisherDmg()*2.5,'#cc88ff');addPart(e.wx,e.y,'#cc88ff',8,5);
   }else if(event.kind==='spearRain'){
    if(!Number.isInteger(event.index)||event.index<0||event.index>7)throw Error('invalid spear rain index');
    const e=event.target===null?null:resolveTarget(event.target);
