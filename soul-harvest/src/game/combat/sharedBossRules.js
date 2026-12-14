@@ -19,3 +19,9 @@ export function projectilePlayback(age,life,vx,vy,grav){
  if(steps>=life)return null;
  return {life:life-steps,dx:vx*steps,dy:vy*steps+grav*steps*(steps+1)/2,vy:vy+grav*steps};
 }
+
+// Confirmed corpses cannot retain an attack state with a missing descriptor.
+export function settleDefeatedActor(e,deathT=50){
+ Object.assign(e,{hp:0,dead:true,deathT,state:'chase',stateT:0,atk:null,blade:null,bladePrev:null,hidden:false,hitDone:true,vx:0,vy:0});
+}
+export function enemyWindupVisible(e){return !e.dead&&e.state==='windup'&&!!e.atk;}

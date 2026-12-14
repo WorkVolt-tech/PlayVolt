@@ -79,6 +79,14 @@ try{
  for(const p of [a,b])await until(p,()=>window.soulHarvest.debug.game.wave===2&&window.soulHarvest.debug.game.enemies.filter(e=>!e.dead&&e.sharedManaged).length===4);
  assert.deepEqual(await actors(a),await actors(b));
  console.log('TRIAL_SHARED_WAVES '+JSON.stringify({wave1:3,wave2:4,sharedEnemyVisuals:true}));
+ // Bone Pit regression: interrupted windup and confirmed boss death over the room RPC.
+ for(const p of [a,b])await p.evaluate(()=>window.soulHarvest.debug.loadMap('crypt2'));
+ for(const p of [a,b])await until(p,()=>window.soulHarvest.debug.game.enemies.some(e=>e.bossDef?.flag==='bone_colossus'&&e.sharedManaged&&!e.dead));
+ await b.evaluate(()=>{const d=window.soulHarvest.debug,e=d.game.enemies.find(e=>e.bossDef?.flag==='bone_colossus');e.state='windup';e.stateT=0;e.atk=null;e.hitFlash=100;e.draw();e.begin(e.type.attacks.smash);e.hit(1000000);});
+ for(const p of [a,b])await until(p,()=>!window.soulHarvest.debug.game.enemies.some(e=>e.bossDef?.flag==='bone_colossus'&&!e.dead));
+ assert.equal(records.get('crypt2').get('boss_bone_colossus').hp,0);
+ await b.waitForTimeout(1000);
  assert.deepEqual(errors,[]);
+ console.log('BONE_PIT_SHARED_BOSS_DEATH '+JSON.stringify({windup:true,confirmedDeath:true,clients:2}));
  console.log('ORDINARY_PARTY_ENEMY_AUDIT '+JSON.stringify({enemies:original.length,lateJoin:true,death:true,mapRevisit:true,respawnGeneration:1,hostHandoff:true,disconnectRecovery:true,liveDatabase:false}));
 }finally{await browser.close();}

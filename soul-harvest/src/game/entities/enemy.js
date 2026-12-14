@@ -1,3 +1,4 @@
+import {enemyWindupVisible} from '../combat/sharedBossRules.js';
 import { overLevelXP } from '../combat/playerLevelRules.js';
 import {createPixelCache,inView} from '../core/visualBudget.js';
 import {eliteMutationAt,elementalEnemyType,vampiricRecovery,createAdaptiveAttacks} from '../combat/eliteEnemyRules.js';
@@ -150,7 +151,7 @@ export class Enemy {
     if (this.dead && this.deathT <= 0) return;
     ctx.save();
     ctx.globalAlpha = this.dead ? this.deathT / 50 : (this.type.alpha ? this.type.alpha(this) : 1);
-    const windup = this.state === 'windup', shakeX = windup && this.atk && this.atk.shake ? (Math.random() - .5) * 2.5 : 0;
+    const windup = enemyWindupVisible(this), shakeX = windup && this.atk && this.atk.shake ? (Math.random() - .5) * 2.5 : 0;
     const bob = this.type.flying ? Math.sin(this.animT * .11) * 1.5 : 0;
     let dy = 0; if (this.rise > 0) { dy = this.rise / 450 * this.h; ctx.beginPath(); ctx.rect(sx - 40, this.y - 80, 80, this.y + this.h / 2 - (this.y - 80)); ctx.clip(); }
     if (this.bossDef && this.bossDef.aura && !this.dead) glow(sx, this.y, this.bossDef.aura, this.h * .95, .38 + Math.sin(this.animT * .06) * .12);   // a boss's own light
@@ -199,7 +200,7 @@ export function swingAngle(e,rest=.9,raise=-2.3,follow=1.35){
   return enemySwingAngle(e,rest,raise,follow);
 }
 export function slashFx(e, sx, r, col) {                // arc trail while a swing is active
-  if (e.state !== 'active' || !e.atk.swing || (S.clash && S.clash.e === e)) return;
+  if (e.dead || e.state !== 'active' || !e.atk?.swing || (S.clash && S.clash.e === e)) return;
   const p = e.prog, a0 = -2.3, a1 = lerp(-2.3, 1.35, ease(p));
   ctx.save(); ctx.translate(sx, e.y - 10); ctx.scale(e.dir, 1);
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .55 * (1 - p * .5); ctx.fillStyle = col;

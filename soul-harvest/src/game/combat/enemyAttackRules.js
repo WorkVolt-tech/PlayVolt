@@ -33,7 +33,7 @@ export function beginEnemyAttack(e,atk){
     if (atk.onWindup) atk.onWindup(e);
   }
 export function advanceEnemyAttack(e,dt,{onActive=()=>false,random=Math.random}={}){
-    const a = e.atk; e.stateT += dt;
+    const a = e.atk;if(!a){e.state='chase';e.stateT=0;e.blade=null;e.bladePrev=null;return;} e.stateT += dt;
     if (e.state === 'windup') {
       if (a.track) e.face();
       if (a.windupMove) a.windupMove(e, e.prog); else if (e.onGround || e.type.flying) e.vx *= .7;

@@ -88,7 +88,7 @@ export const player = {
   crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, clock: 0, lastDownTap: -1e9, dodgeT: 0, dodged: false, stunT: 0, chillT: 0, dot: null,
   ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null,
 
-  tickClashVitals(dt){tickDefenseTimers(this,dt);tickResources(this,dt,{ghost:g=>this.ghosts.push(g),updateMP});stepStatus(this,dt,{clearInput:clearTaps,particle:addPart,text:floatTxt,updateHP,visualRandom:Math.random});this.clock+=dt;}
+  tickClashVitals(dt){tickDefenseTimers(this,dt);tickResources(this,dt,{ghost:g=>this.ghosts.push(g),updateMP});stepStatus(this,dt,{clearInput:clearTaps,particle:addPart,text:floatTxt,updateHP,visualRandom:Math.random});this.clock+=dt;},
 
   update(dt) {
     if (this.dead) return;

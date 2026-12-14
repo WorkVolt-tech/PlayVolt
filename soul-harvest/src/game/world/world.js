@@ -1,5 +1,6 @@
 import {uniqueGear,selectGuardianUnique} from '../loot/uniqueGear.js';
 import {rollRarity} from '../loot/items.js';
+import {settleDefeatedActor} from '../combat/sharedBossRules.js';
 import {shouldDeferEquipment,equipmentInbox,removeBagItem,BACKPACK_CAP,backpackCount,isEquippedItem,canUnequipToBag} from '../loot/rewardInbox.js';
 import {resumeMap,safeResumePosition} from './resumeLocation.js';
 import {sharedCombatMap} from '../mapVisit.js';
@@ -638,7 +639,7 @@ export function grantSharedProgress(claim,party=null){
  if(first&&world.mapId===claim.map)showChapterCompletion(p.flags,b.flag);
  if(world.mapId===claim.map){
   world.bossDone=2500;
-  for(const e of game.enemies)if(e.bossDef?.flag===b.flag){e.bossRecorded=true;e.dead=true;e.hp=0;e.deathT=50;}
+  for(const e of game.enemies)if(e.bossDef?.flag===b.flag){e.bossRecorded=true;settleDefeatedActor(e,e.dead?e.deathT:50);}
   document.getElementById('boss-bar').style.display='none';
  }
  removeOpenedSeals(platforms,p.flags);

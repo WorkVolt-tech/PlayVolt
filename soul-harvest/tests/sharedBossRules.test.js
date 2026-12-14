@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bossSnapshot,attackAge,hazardPlayback,projectilePlayback} from '../src/game/combat/sharedBossRules.js';
+import {bossSnapshot,attackAge,hazardPlayback,projectilePlayback,settleDefeatedActor,enemyWindupVisible} from '../src/game/combat/sharedBossRules.js';
 test('confirmed boss HP determines phase and death',()=>{
  for(let hp=1000;hp>=0;hp--){
   const b=bossSnapshot({key:'boss_warden',hp,maxHp:1000,generation:1});
@@ -23,4 +23,13 @@ test('projectiles account for queued time, gravity and expiry',()=>{
   assert.ok(Math.abs(p.dy-(-3*i+.2*i*(i+1)/2))<1e-6);
  }
  assert.equal(projectilePlayback(4000,220,2,0,0),null);
+});
+
+test('shared boss dies during any attack phase without retaining stale attack state',()=>{
+ for(const state of ['windup','active','recover']){
+  const e={hp:10,state,stateT:200,atk:{windup:850},blade:[1,2],bladePrev:{},hitFlash:100,hidden:false};
+  settleDefeatedActor(e,50);assert.equal(e.hp,0);assert.equal(e.dead,true);assert.equal(e.atk,null);assert.equal(e.state,'chase');assert.equal(enemyWindupVisible(e),false);
+ }
+ assert.equal(enemyWindupVisible({dead:false,state:'windup',atk:null}),false);
+ assert.equal(enemyWindupVisible({dead:false,state:'windup',atk:{windup:850}}),true);
 });

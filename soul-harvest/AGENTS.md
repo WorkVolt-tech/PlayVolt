@@ -369,3 +369,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Backpack capacity (2026-12-14)
 - The 40-slot cap applies only to unequipped equipment. Worn gear is displayed on the character, never duplicated in the backpack grid. Keep all instances in existing save data and reference equipped items by slot; no migration or deletion. Swapping gear is capacity-neutral; unequipping into a full backpack is refused. All pickup, shop, forge, reward and server validation paths use the same backpack count. Marble storage and pending rewards remain separate.
+
+### Bone Pit repeat crash (2026-12-14)
+- Shared boss death could clear atk but leave state='windup', causing Enemy.draw to dereference null atk. Confirmed death now atomically clears attack, state, blade and motion; render guards tolerate missing attacks; attack advancement recovers to chase if descriptor absent. Apply same transition to progression receipts. Regression covers attack phases and two-browser Bone Pit death. Also corrected missing comma in player.tickClashVitals that blocked production build. Do not claim deployment or live crash resolution until build and browser evidence are available.

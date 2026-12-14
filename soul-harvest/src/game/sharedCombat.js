@@ -1,4 +1,4 @@
-import {bossSnapshot,attackAge,hazardPlayback,projectilePlayback} from './combat/sharedBossRules.js';
+import {bossSnapshot,attackAge,hazardPlayback,projectilePlayback,settleDefeatedActor} from './combat/sharedBossRules.js';
 import {notif} from './core/util.js';
 import {createDamageOutbox,makeDamageHit} from './combat/damageOutbox.js';
 import {nextEnemyPose,sampleEnemyPose} from './combat/enemyReplicaRules.js';
@@ -121,7 +121,7 @@ export function applyShared(data,token,hits,events=[]){
    e.remotePose=nextEnemyPose(e.remotePose,next,now);
   }else if(data.leader&&(e.remotePose||firstSnapshot)){e.wx=finite(r.x,e.wx);e.y=finite(r.y,e.y);e.vx=0;e.vy=0;e.remotePose=null;applyEnemyVisualState(e,r.pose);e.atk=null;e.state='chase';e.stateT=0;e.sharedSpawnDelay=clamp(r.pose?.spawnDelay,0,250000);e.hidden=e.sharedSpawnDelay>0||!!r.pose?.hidden;e.cool=600;}
   if(r.hp>0&&e.dead){e.dead=false;e.deathT=0;e.bossRecorded=false;}
-  if(r.hp===0&&!e.dead){e.dead=true;e.deathT=firstSnapshot||oldGeneration===undefined?0:50;e.bossRecorded=true;if(e.bossDef){context.deadBoss=e.bossDef.flag;e.atk=null;e.blade=null;e.hidden=false;const bar=document.getElementById('boss-bar');if(bar)bar.style.display='none';}}
+  if(r.hp===0&&!e.dead){settleDefeatedActor(e,firstSnapshot||oldGeneration===undefined?0:50);e.bossRecorded=true;if(e.bossDef){context.deadBoss=e.bossDef.flag;const bar=document.getElementById('boss-bar');if(bar)bar.style.display='none';}}
  }
  return true;
 }
