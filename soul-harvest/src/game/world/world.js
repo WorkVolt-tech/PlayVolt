@@ -1,3 +1,4 @@
+import {advanceMapVisit} from '../mapVisit.js';
 import {EVOLUTIONS,applyEquippedInstances,applyPassiveSouls,applyEvolution,storyMaxHp,storyMaxMp} from '../combat/storyCharacterRules.js';
 import {createBreakables,questCageDefinitions,addSeals,addSpiritBarriers,removeOpenedSeals,removeBreakablePiece,strikeBreakables,advanceBarrierShake,dashBreakables} from './barrierRules.js';
 import {createIcicles,markIce,advanceIcicles,advanceBog} from './environmentSurfaceRules.js';
@@ -240,6 +241,7 @@ export function loadMap(id, at) {
   const reg = REGIONS[m.region] || { name: '' };
   document.getElementById('wave-display').textContent = S.mode === 'survival' ? 'WAVE 0' : (S.journey?'NG+'+S.journey+' · ':'')+(reg.name === m.name ? m.name : reg.name + ' · ' + m.name);
   world.banner = { t: 2600, title: m.name, sub: reg.name + (reg.lvl ? ' — ' + reg.lvl : '') };
+  advanceMapVisit();
   if (S.mode !== 'survival') save();
   if(world.lair){const l=world.lair;l.done=!!world.prog.flags['lair_clear_'+l.daily.day];notif(l.done?'Daily boss already defeated — return tomorrow for a new challenger.':'Lair of the Seven — three waves, then an unknown boss.');document.getElementById('wave-display').textContent=l.done?'DAILY LAIR · CLEARED':'DAILY LAIR · PREPARE';}
 }
