@@ -1,3 +1,4 @@
+import {drawAscendedBuffs} from './classBuffVisuals.js';
 import {createVoidlordActives} from './voidlordActiveRules.js';
 import {platforms} from '../world/level.js';
 import {createBloodsovereignActives} from './bloodsovereignActiveRules.js';
@@ -46,9 +47,4 @@ export function updateAscended(dt) {
   soulreaverActives().tick(dt);
   bloodsovereignActives().tick(dt);
 }
-export function drawAscended() {
-  const eg = asc.eternal;
-  if (eg) { const sx = worldToScreen(player.x); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5 + Math.sin(eg.t * .02) * .2; ctx.strokeStyle = '#e8d0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx, player.y, 34, 40, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); glow(sx, player.y, '#e8d0ff', 40, .2); }
-  const th = asc.thralls;
-  if (th) for (let i = 0; i < th.n; i++) { const x = player.x + Math.cos(th.ang + i * 6.28 / th.n) * 40, y = player.y - 20 + Math.sin(th.ang * 1.3 + i) * 12; drawBat(worldToScreen(x), y, th.ang * 8 + i, 1, Math.cos(th.ang + i) > 0 ? -1 : 1); glow(worldToScreen(x), y, '#ff2a3a', 7, .4); }
-}
+export function drawAscended(){drawAscendedBuffs(asc,player,{ctx,worldToScreen,glow,drawBat});}
