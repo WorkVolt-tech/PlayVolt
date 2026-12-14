@@ -1,3 +1,5 @@
+import {drawClashVisual} from '../src/game/combat/clashVisuals.js';
+import {drawStoryStatus,drawEnemyStatus} from '../src/game/combat/storyVisualRender.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createStoryClashes} from '../src/server/storyClashes.js';
@@ -22,4 +24,23 @@ test('loss and disconnect clear lock without granting rewards',()=>{
  const {c,e,a}=fixture();c.scan(a);for(let i=0;i<192&&!c.snapshot()[0]?.result;i++)c.step(a,STEP);
  assert.equal(c.snapshot()[0].result,'lose');assert.equal(a.fighter.hp,87);assert.equal(a.fighter.stunT,650);
  const q=fixture();q.c.scan(q.a);q.a.fighter.connected=false;q.c.prune();assert.equal(q.c.locked(q.a),false);assert.equal(q.e.state,'chase');
+});
+
+test('confirmed clash visuals only show local HUD for the involved player',()=>{
+ const {c,a}=fixture();let events=[];a.visual={particle:(...args)=>events.push(['particle',...args]),text:(...args)=>events.push(['text',...args])};
+ assert.equal(c.scan(a),true);const row=c.snapshot()[0];
+ assert.ok(Number.isFinite(row.cx)&&Number.isFinite(row.y)&&Number.isFinite(row.pop));assert.equal(row.name,'SKELETON');
+ const calls=[];const draw=k=>(...args)=>{assert.ok(args.filter(x=>typeof x==='number').every(Number.isFinite),k+' nonfinite');calls.push([k,...args]);};
+ const ctx=new Proxy({createRadialGradient:()=>({addColorStop:draw('colorStop')})},{get:(o,k)=>o[k]??draw(k),set:(o,k,v)=>(o[k]=v,true)});
+ const opts={ctx,worldToScreen:x=>x,cam:{y:0},VW:720,VH:390};
+ drawClashVisual(row,{...opts,local:false});assert.ok(calls.some(x=>x[0]==='arc'));assert.ok(!calls.some(x=>x[0]==='fillText'||x[0]==='fillRect'));
+ calls.length=0;drawClashVisual(row,{...opts,local:true});assert.ok(calls.some(x=>x[0]==='fillText'&&String(x[1]).includes('CLASH!')));
+ a.press({dash:true});c.step(a,STEP);assert.equal(c.snapshot()[0].result,'escape');assert.ok(events.some(x=>x[0]==='text'&&x.includes('DISENGAGE')));
+});
+test('status overlays draw finite geometry only for living visible entities',()=>{
+ let draws=0;const ctx=new Proxy({},{get:(o,k)=>o[k]??((...args)=>{assert.ok(args.filter(x=>typeof x==='number').every(Number.isFinite));if(['arc','ellipse','fillText'].includes(k))draws++;}),set:(o,k,v)=>(o[k]=v,true)});
+ const f={x:100,y:120,h:36,animT:30,stunT:650,chillT:900,dotActive:true,shock:{x:100,y:138,life:160}};
+ drawStoryStatus(ctx,f);assert.equal(draws,8);const before=draws;drawStoryStatus(ctx,{...f,dead:true});assert.equal(draws,before);
+ const e={y:120,h:40,statusVisuals:['poison','bleed','burn','hex']};drawEnemyStatus(ctx,e,100);assert.equal(draws,before+4);
+ drawEnemyStatus(ctx,{...e,hidden:true},100);assert.equal(draws,before+4);
 });
