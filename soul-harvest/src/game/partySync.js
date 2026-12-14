@@ -6,10 +6,10 @@ import {setSharedPartyMode,beginShared,sharedBatch,applyShared,resetShared,apply
 export function startPartySync(host,onStatus,flushRewards){
  setSharedPartyMode(true);
  let active=true,busy=false,timer=null,party=null,failures=0,epoch=0,ended=false;
- let paused=false,combatBusy=false,rewardBusy=false,poseAbort=null,combatAbort=null;
+ let lastCombatAt=0,paused=false,combatBusy=false,rewardBusy=false,poseAbort=null,combatAbort=null;
  const roster=createPartyRoster();
  const publish=()=>host.setPartyPeers(roster.rows(performance.now()));
- const realtime=createPartySocket({...host,setPartyPeers(rows){roster.socket(rows,performance.now());publish();}},onStatus);
+ const realtime=createPartySocket({...host,setPartyPeers(rows){roster.socket(rows,performance.now());publish();}},()=>{});
  const valid=version=>active&&version===epoch;
  const privateTraining=()=>!!host.world()?.practiceInfo();
  const sharedHere=()=>!!party&&sharedCombatMap(host.partyPose()?.map);
@@ -26,7 +26,7 @@ export function startPartySync(host,onStatus,flushRewards){
    if(combat){
     if(!applyShared(combat,token,batch.hits,batch.events))throw Error('Invalid combat response');
     if(sharedSuspended()){pause();onStatus('Entering area · waiting for shared enemies');return;}
-    resume();const ids=applyXPClaims(combat.xpClaims);
+    lastCombatAt=performance.now();resume();const ids=applyXPClaims(combat.xpClaims);
     if(ids.length&&flushRewards&&!rewardBusy){rewardBusy=true;void (async()=>{try{if(await flushRewards()&&valid(version))await db.rpc('soul_harvest_ack_combat_xp',{ids});}catch{}finally{rewardBusy=false;}})();}
    }else{pause();onStatus('Waiting for confirmed shared enemy state');return;}
    const pending=pendingSharedDamage();onStatus('Shared enemies · '+(combat.leader?'encounter host':'following encounter')+(pending?' · '+pending+' pending hits':''));
@@ -36,7 +36,7 @@ export function startPartySync(host,onStatus,flushRewards){
  const schedule=ms=>{clearTimeout(timer);if(active)timer=setTimeout(tick,ms);};
  function interrupted(){invalidate();roster.clear();realtime.offline();publish();if(!privateTraining())pause();onStatus('Connection interrupted · reconnecting');if(!busy)schedule(1000);}
  function wake(){if(!active)return;realtime.wake();failures=0;if(!busy)schedule(0);}
- function changedMap(){invalidate();resetShared({preserveDamage:true});roster.clearPolling();host.setPartyPeers([]);realtime.refreshMap();const p=host.partyPose();if(privateTraining())resume();else{pause();onStatus('Entering area · synchronizing combat');}if(!busy)schedule(0);}
+ function changedMap(){lastCombatAt=0;invalidate();resetShared({preserveDamage:true});roster.clearPolling();host.setPartyPeers([]);realtime.refreshMap();const p=host.partyPose();if(privateTraining())resume();else{pause();onStatus('Entering area · synchronizing combat');}if(!busy)schedule(0);}
  const stopMapVisit=onMapVisit(changedMap);
  function visibility(){if(document.visibilityState==='visible'&&navigator.onLine!==false)wake();}
  async function tick(){
@@ -54,6 +54,7 @@ export function startPartySync(host,onStatus,flushRewards){
    if(!party){ended=true;if(!privateTraining())pause();onStatus('Party unavailable · return to main menu to join again');failures=0;return;}
    if(party)ended=false;
    if(party&&sharedCombatMap(pose?.map)){
+    if(lastCombatAt&&performance.now()-lastCombatAt>1200){pause();onStatus('Shared enemy updates delayed · waiting for server');}
     void syncCombat(pose,epoch);
    }else{resetShared({preserveDamage:!!party});if(privateTraining()){resume();onStatus('Private training · not shared with room');}else{pause();onStatus(pose?'This encounter is solo-only · leave room to play':'Waiting for area to load');}}
    failures=0;
