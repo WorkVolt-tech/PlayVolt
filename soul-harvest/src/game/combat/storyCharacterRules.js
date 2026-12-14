@@ -26,7 +26,7 @@ export function applyEquippedInstances(kit,progress,level,rankOf,onWeaponLook=()
     if (slot === 'weapon' && inst.ammo) st.ammo = inst.ammo;
     if(slot==='weapon')onWeaponLook(kit,inst,false);
     if (slot === 'weapon' && inst.soul && SOUL[inst.soul]) {
-      st.wsoul={id:inst.soul,rank:Math.max(1,rankOf(inst.soul))};
+      st.wsoul={id:inst.soul,rank:Math.max(1,rankOf(inst.soul)),...(inst.guardian?{guardian:inst.guardian}:{})};
       onWeaponLook(kit,inst,true);
     }
   }
