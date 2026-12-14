@@ -1,3 +1,4 @@
+import {emitVisual} from '../combat/visualEvents.js';
 import {drawPlungeShock,PLUNGE_VISUAL_MS} from '../combat/plungeVisual.js';
 import {glacierLocked,clearGlacierInputs} from '../combat/glacierChargeRules.js';
 import {stepWeaponAttack,stepCombatBodyPose} from '../combat/weaponAttackFrame.js';
@@ -116,7 +117,7 @@ export const player = {
     const dashTap = taps.dash, downTap = taps.down, upTap = taps.up;
     clearTaps();
 
-    if(!stepPlayerMotion(this,dt,{kit:S.kit,moves:S.ATK,abilities:S.abilities,defense:defenseNow(),cdMult:dashCDMult(),haste:formHaste(),platforms,width:WORLD_W,height:MAP_H,ground:GROUND,ok,left,right,down,jumpHeld,dashHeld:held.dash,dashTap,downTap,upTap,particle:addPart,flashFx:flash,ghost:g=>this.ghosts.push(g),visualRandom:Math.random,onPit:d=>{this.takeDmg(d);updateCam(true);},onPlungeLand:()=>this.plungeLand(),attackFrame:()=>{
+    if(!stepPlayerMotion(this,dt,{kit:S.kit,moves:S.ATK,abilities:S.abilities,defense:defenseNow(),cdMult:dashCDMult(),haste:formHaste(),platforms,width:WORLD_W,height:MAP_H,ground:GROUND,ok,left,right,down,jumpHeld,dashHeld:held.dash,dashTap,downTap,upTap,particle:addPart,flashFx:flash,ghost:g=>this.ghosts.push(g),visual:emitVisual,visualRandom:Math.random,onPit:d=>{this.takeDmg(d);updateCam(true);},onPlungeLand:()=>this.plungeLand(),attackFrame:()=>{
       whipFrame=stepWeaponAttack(this,dt,{speed:1+gearAttackSpeed()+fireRateBonus()+(S.ATK.trait.mana?(S.kit.stats.castSpeed||0)/100:0),down,ok,attackHeld:held.attack,autoFire,start:()=>this.startAttack(down),fireShot:fireShots,onFinisher,getBlades:()=>this.blades(),particle:addPart,impact:n=>{shake.t=Math.max(shake.t,n);}})||whipFrame;
     }}))return;
 
