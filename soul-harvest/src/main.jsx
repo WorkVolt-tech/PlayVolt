@@ -124,12 +124,22 @@ function AccountGate(){
  const [initialLook,setInitialLook]=useState(null),[nextMode,setNextMode]=useState('guest');
  const begin=target=>{const existing=characterLook();setNextMode(target);if(existing&&['male','female'].includes(existing.body)){lockAppearance(existing);setInitialLook(existing);setMode('menu');}else setMode('create');};
  const [showPassword,setShowPassword]=useState(false);
+ // Sign in, or create a shared PlayVolt account (auth.users; the database's on_auth_user_created trigger makes the
+ // public.profiles row from the nickname, so it works in every PlayVolt game).
+ const [tab,setTab]=useState('signin'),[nickname,setNickname]=useState(''),[password2,setPassword2]=useState(''),[sentTo,setSentTo]=useState('');
  const [mode,setMode]=useState(LAB?'guest':'loading'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState(''),[session,setSession]=useState(null),[cloud,setCloud]=useState(null),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
  useEffect(()=>{if(LAB)return;db.auth.getSession().then(({data,error})=>{if(error)setMessage(error.message);setSession(data?.session||null);setMode('choose');}).catch(e=>{setMessage(e.message);setMode('choose');});},[]);
  useEffect(()=>{if(!cloud)return;const t=setInterval(()=>setStatus(cloud.status()),1000);return()=>clearInterval(t);},[cloud]);
  useEffect(()=>{if(!cloud)return;let active=true;const refresh=async()=>{try{await db.rpc('heartbeat',{p_activity:mode==='game'?'game':'online'});const {data,error}=await db.rpc('my_friends');if(active&&!error)setFriendCount((data||[]).filter(f=>f.kind==='incoming').length);}catch{}};refresh();const t=setInterval(refresh,30000);return()=>{active=false;clearInterval(t);};},[cloud,mode]);
  const enter=async(user)=>{setBusy(true);setMessage('');try{const c=await openCharacter(user,{importGuest:guest=>window.confirm('A local guest character (Level '+(guest.level||1)+') was found. This account has no saved character. Transfer your guest progress to this account?')});setCloud(c);begin('online');}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
- const login=async e=>{e.preventDefault();setBusy(true);try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;setSession(data.session);await enter(data.user);}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
+ const signup=async e=>{e.preventDefault();setMessage('');const nick=nickname.trim(),mail=email.trim();
+  if(nick.length<2||nick.length>16)return setMessage('Nickname must be 2–16 characters.');
+  if(password.length<6)return setMessage('Password must be at least 6 characters.');
+  if(password!==password2)return setMessage('The two passwords do not match.');
+  setBusy(true);try{const {data,error}=await db.auth.signUp({email:mail,password,options:{data:{nickname:nick},emailRedirectTo:window.location.origin+window.location.pathname}});if(error)throw error;
+   if(data.session){setSession(data.session);await enter(data.user);}else{setSentTo(mail);setPassword('');setPassword2('');}
+  }catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
+ const login=async e=>{e.preventDefault();setMessage('');setBusy(true);try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;setSession(data.session);await enter(data.user);}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
  if(mode==='create')return <CharacterCreator onConfirm={look=>{if(!lockAppearance(look))return;setInitialLook(look);setMode('menu');}}/>;
  if(mode==='loading')return <main className="sh-auth"><section className="sh-auth-card" role="status"><p className="sh-auth-kicker">SOUL HARVEST</p><h2>Opening the gates…</h2><p className="sh-auth-copy">Checking your PlayVolt account.</p></section></main>;
  const solo=async()=>{setBusy(true);setMessage('');try{if(cloud){const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;}setCoop(false);setPartyOpen(false);setMode('game');}catch(e){setMessage(e.message);}finally{setBusy(false);}};
@@ -154,13 +164,18 @@ function AccountGate(){
    <img className="sh-auth-logo" src={import.meta.env.BASE_URL+'soul-harvest-logo.webp'} alt="Soul Harvest — The Crimson Keep" id="sh-auth-title"/>
    <p className="sh-auth-kicker">A PLAYVOLT ADVENTURE</p>
    <div className="sh-auth-rule" aria-hidden="true"><span>◆</span></div>
-   <h2>{session?'Welcome back':'Enter the realm'}</h2>
-   <p className="sh-auth-copy">Sign in with your PlayVolt account to continue your journey across devices.</p>
-   {session?<><button className="sh-auth-primary" disabled={busy} onClick={()=>enter(session.user)}>{busy?'Entering the realm…':'Continue adventure'}</button><button className="sh-auth-switch" disabled={busy} onClick={async()=>{await db.auth.signOut();setSession(null);}}>Use another account</button></>:<form className="sh-auth-form" onSubmit={login}>
+   <h2>{session?'Welcome back':tab==='signup'?'Join the realm':'Enter the realm'}</h2>
+   <p className="sh-auth-copy">{tab==='signup'&&!session?'Create a free PlayVolt account to save your journey across devices.':'Sign in with your PlayVolt account to continue your journey across devices.'}</p>
+   {!session&&sentTo?<div className="sh-auth-sent" role="status"><p className="sh-auth-copy">✉ We sent a confirmation link to <b>{sentTo}</b>. Open it to activate your PlayVolt account, then sign in here.</p><button className="sh-auth-primary" onClick={()=>{setSentTo('');setTab('signin');}}>Back to sign in</button></div>:<>
+   {!session&&<div className="sh-auth-tabs" role="tablist" aria-label="Account"><button type="button" role="tab" aria-selected={tab==='signin'} className={tab==='signin'?'on':''} onClick={()=>{setTab('signin');setMessage('');}}>Sign in</button><button type="button" role="tab" aria-selected={tab==='signup'} className={tab==='signup'?'on':''} onClick={()=>{setTab('signup');setMessage('');}}>Create account</button></div>}
+   {session?<><button className="sh-auth-primary" disabled={busy} onClick={()=>enter(session.user)}>{busy?'Entering the realm…':'Continue adventure'}</button><button className="sh-auth-switch" disabled={busy} onClick={async()=>{await db.auth.signOut();setSession(null);}}>Use another account</button></>:<form className="sh-auth-form" onSubmit={tab==='signup'?signup:login}>
+    {tab==='signup'&&<><label htmlFor="sh-nick">Nickname</label><input id="sh-nick" type="text" autoComplete="nickname" maxLength={16} placeholder="Shown to other players" value={nickname} onChange={e=>setNickname(e.target.value)} required/></>}
     <label htmlFor="sh-email">Email address</label><input id="sh-email" type="email" autoComplete="username" placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)} required/>
-    <label htmlFor="sh-password">Password</label><div className="sh-auth-password"><input id="sh-password" type={showPassword?'text':'password'} autoComplete="current-password" placeholder="Your password" value={password} onChange={e=>setPassword(e.target.value)} required/><button type="button" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?'Hide':'Show'}</button></div>
-    <button className="sh-auth-primary" disabled={busy}>{busy?'Entering the realm…':'Sign in & play'} <span aria-hidden="true">›</span></button>
-   </form>}
+    <label htmlFor="sh-password">Password</label><div className="sh-auth-password"><input id="sh-password" type={showPassword?'text':'password'} autoComplete={tab==='signup'?'new-password':'current-password'} placeholder={tab==='signup'?'At least 6 characters':'Your password'} value={password} onChange={e=>setPassword(e.target.value)} required/><button type="button" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?'Hide':'Show'}</button></div>
+    {tab==='signup'&&<><label htmlFor="sh-password2">Confirm password</label><input id="sh-password2" type={showPassword?'text':'password'} autoComplete="new-password" placeholder="Type it again" value={password2} onChange={e=>setPassword2(e.target.value)} required/></>}
+    <button className="sh-auth-primary" disabled={busy}>{busy?(tab==='signup'?'Creating your account…':'Entering the realm…'):(tab==='signup'?'Create account & play':'Sign in & play')} <span aria-hidden="true">›</span></button>
+    {tab==='signup'&&<p className="sh-auth-note">One PlayVolt account works in every PlayVolt game.</p>}
+   </form>}</>}
    {message&&<p className="sh-auth-error" role="alert">{message}</p>}
    <div className="sh-auth-or"><span>OR</span></div>
    <button className="sh-auth-guest" disabled={busy} onClick={()=>begin('guest')}>Play as guest</button>
