@@ -10,7 +10,7 @@ import Controller from './ui/Controller.jsx';
 import {loadBinds,codeMap} from './game/controls.js';
 import {ITEMS,DEFAULT_LOADOUT,resolveLoadout,restAngle} from './game/gear.js';
 import {drawHero} from './game/hero.js';
-import {moveAngle,moveExt} from './game/combat/bladeRules.js';
+import {remoteHeroPose} from './game/combat/remoteAttackPose.js';
 import {createStoryInput,createStoryPlayback,createStoryDiagnostics,createStoryHudGate,STORY_ACTIONS} from './game/combat/storyPreviewPlayback.js';
 import './multiplayerLobby.css';
 import './storyAuthorityPreview.css';
@@ -34,8 +34,8 @@ function StoryCanvas({playback,input,session,diagnostics}){
    drawOriginalStoryScene(ctx,s,cam,w);
    ctx.save();ctx.translate(-cam.x,-cam.y);drawStoryEffects(ctx,s,cam,w,h);
    for(const f of s.fighters){if(f.dead)continue;let kit=kits.get(f.weapon);if(!kit){kit=resolveLoadout({gear:{...DEFAULT_LOADOUT.gear,weapon:f.weapon}});kits.set(f.weapon,kit);}
-    const lock=(s.clashes||[]).find(c=>c.seat===f.id&&!c.result),a=f.atk,phase=Number(f.runPhase)||now/100,pose={...f,dir:f.dir===-1?-1:1,squash:f.squash||0,lean:f.lean||0,flip:f.flip||0,animT:f.animT||now/16,runPhase:phase,castT:f.castT||0,swordAngle:()=>lock?-.55+Math.sin(f.animT*.9)*.04:a?(a.def.shot?a.def.aim||0:a.def.off?1.15:moveAngle(a.def,a.t)):restAngle(kit.gear.weapon.type,Math.abs(f.vx)>.8,phase),mainExt:()=>a&&!a.def.off?moveExt(a.def,a.t):0,offExt:()=>a&&(a.def.off||a.def.both)?moveExt(a.def,a.t):0,offAngle:()=>a&&(a.def.off||a.def.both)?moveAngle(a.def,a.t)+(a.def.both?.35:0):null};
-    ctx.save();try{drawHero(ctx,f.x,f.y,pose,kit);}catch{ctx.fillStyle='#bbcbd9';ctx.fillRect(f.x-10,f.y-18,20,36);}finally{ctx.restore();}
+    const lock=(s.clashes||[]).find(c=>c.seat===f.id&&!c.result),pose=remoteHeroPose(f,kit,!!lock);
+    ctx.save();try{drawHero(ctx,f.x,f.y,pose,kit);}catch(error){if(!kit.renderFailed){kit.renderFailed=true;console.error('Weapon renderer failed',f.weapon,error);}ctx.fillStyle='#bbcbd9';ctx.fillRect(f.x-10,f.y-18,20,36);}finally{ctx.restore();}
     ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle=f.id===seat?'#8de5e0':'#ffffff';ctx.fillText(names[f.id]||'Player',f.x,f.y-35);
     drawStoryGuard(ctx,f);drawStoryStatus(ctx,f);
    }
