@@ -12,17 +12,18 @@ export function createStoryInput(send){
 
 // Interpolate cosmetic clocks and positions only for the very same confirmed effect.
 // Never pair effects by array index or soul type: several copies can coexist.
-const FX_CLOCKS=['x','y','wx','vx','vy','t','elapsed','age','anim','flee','ex','ey','x0','y0','x1','y1','tx','ty','life','evolutionFlash','ang'];
+const FX_CLOCKS=['x','y','wx','vx','vy','t','elapsed','age','anim','flee','ex','ey','x0','y0','x1','y1','tx','ty','life','evolutionFlash','ang','hold','charge','storm','cooldown','techCD','ultCD'];
 function mixVisualFields(p,r,k,depth=0){
  const v={...(k<.5?p:r)};
  for(const key of FX_CLOCKS)if(Number.isFinite(p[key])&&Number.isFinite(r[key]))v[key]=lerp(p[key],r[key],k);
- if(depth<2)for(const key of ['data','state','strike','burst'])if(p[key]&&r[key]&&typeof p[key]==='object'&&typeof r[key]==='object'&&!Array.isArray(p[key])&&!Array.isArray(r[key]))v[key]=mixVisualFields(p[key],r[key],k,depth+1);
+ if(depth<2)for(const key of ['data','state','strike','burst','momentum'])if(p[key]&&r[key]&&typeof p[key]==='object'&&typeof r[key]==='object'&&!Array.isArray(p[key])&&!Array.isArray(r[key]))v[key]=mixVisualFields(p[key],r[key],k,depth+1);
  return v;
 }
 export function mixAbilityVisuals(older,newer,k){
  if(!older||!newer)return k<.5?older:newer;
  const v={...(k<.5?older:newer)};
- for(const key of ['classBuffs','specialClass','weaponEffects','masteryWaves','soulEffects','legendary','summons','missiles','arts']){
+ if(older.masteryCharge&&newer.masteryCharge&&older.masteryCharge.type===newer.masteryCharge.type)v.masteryCharge=mixVisualFields(older.masteryCharge,newer.masteryCharge,k);
+ for(const key of ['rangedFields','classBuffs','specialClass','weaponEffects','masteryWaves','soulEffects','legendary','summons','missiles','arts']){
   const a=older[key]||[],b=newer[key]||[],prev=new Map(a.filter(o=>o.visualId!=null).map(o=>[o.visualId,o])),next=new Map(b.filter(o=>o.visualId!=null).map(o=>[o.visualId,o]));
   v[key]=(k<.5?a:b).map(o=>{const p=prev.get(o.visualId),r=next.get(o.visualId);return p&&r?mixVisualFields(p,r,k):o;});
  }
