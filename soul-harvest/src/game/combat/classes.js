@@ -122,7 +122,7 @@ export function skillEntry(id) {
 // mana / HP cost of a cast, and Inferno Heart's free 4th cast. Returns { ok, mult } (mult = damage multiplier)
 // ── the nine actives ──────────────────────────────
 function ring(x, y, col, R, ms = 380, flat = .35) {
-  addFx({ t: 0, update(dt) { this.t += dt; return this.t < ms; },
+  addFx({ t: 0, visualKind:'class_ascended_ring',visualData:()=>({x,y,col,R,ms,flat,base:10}), update(dt) { this.t += dt; return this.t < ms; },
     draw() { const k = this.t / ms, sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 5 * (1 - k) + 1;
       ctx.beginPath(); ctx.ellipse(sx, y, 10 + k * R, (10 + k * R) * flat, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } });
 }
