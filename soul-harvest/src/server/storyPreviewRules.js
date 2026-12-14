@@ -1,3 +1,4 @@
+import {STORY_TEST_SOULS} from '../game/combat/storyTestSouls.js';
 // Bridge the real headless campaign engine into a private, reward-free room.
 // Map, starting positions, stats and equipment are resolved on the server.
 import {MAPS} from '../game/world/maps.js';
@@ -9,8 +10,8 @@ const defenses=['dash','guard','slide','sidestep','blink'];
 export function createStoryPreviewRules({map='road1',seed=()=>crypto.getRandomValues(new Uint32Array(1))[0],character=createStoryPreviewCharacter,create=createRecoverableStoryMap,restore=restoreRecoverableStoryMap}={}){
  if(!STORY_PREVIEW_MAPS.includes(map))throw Error('unsupported preview map');
  const validate=b=>{
-  if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).some(k=>!['weapon','defense'].includes(k))||!STORY_PREVIEW_WEAPONS.includes(b.weapon)||!defenses.includes(b.defense))throw Error('invalid story preview build');
-  return {weapon:b.weapon,defense:b.defense};
+  if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).some(k=>!['weapon','defense','testSoul'].includes(k))||!STORY_PREVIEW_WEAPONS.includes(b.weapon)||!defenses.includes(b.defense)||(b.testSoul!==undefined&&!STORY_TEST_SOULS.includes(b.testSoul)))throw Error('invalid story preview build');
+  return {weapon:b.weapon,defense:b.defense,...(b.testSoul?{testSoul:b.testSoul}:{})};
  };
  const seats=builds=>builds.map((b,i)=>({character:character('seat-'+i,validate(b)),spawn:{x:(map==='road1'?240:100)+i*35,y:(map==='road2'?300:MAPS[map].floor)-18}}));
  const wrap=(builds,runtime)=>({builds,runtime,tick:runtime.snapshot().frame,fighters:builds.map((_,id)=>({id})),events:[],result:null});
