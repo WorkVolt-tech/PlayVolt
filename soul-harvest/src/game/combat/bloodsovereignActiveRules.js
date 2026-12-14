@@ -10,7 +10,7 @@ export function createBloodsovereignActives({player,fx,asc={thralls:null},treeRa
    if(!active())return false;this.t+=dt;
    while(this.next<=3000&&this.t+1e-7>=this.next){this.next+=500;for(const e of foes())if(Math.abs(e.wx-x)<26&&Math.abs(e.y+e.h/2-y)<30)skillHit(e,d,'crimson','#cc2244');}
    return this.t+1e-7<3000;
-  },draw(){if(!ctx)return;ctx.save();ctx.globalAlpha=.55*Math.max(0,1-this.t/3000);ctx.fillStyle='#8a0a18';ctx.beginPath();ctx.ellipse(worldToScreen(x),y-2,22,5,0,0,Math.PI*2);ctx.fill();ctx.restore();}});
+  },visualKind:'class_pool',visualData(){return {x,y};},draw(){if(!ctx)return;ctx.save();ctx.globalAlpha=.55*Math.max(0,1-this.t/3000);ctx.fillStyle='#8a0a18';ctx.beginPath();ctx.ellipse(worldToScreen(x),y-2,22,5,0,0,Math.PI*2);ctx.fill();ctx.restore();}});
  }
  const handlers={
  crimson(r,k){
@@ -23,7 +23,7 @@ export function createBloodsovereignActives({player,fx,asc={thralls:null},treeRa
    for(const e of foes())if(!hit.has(e)&&e.wx>=Math.min(from,this.x)-26&&e.wx<=Math.max(from,this.x)+26&&Math.abs(e.y-y)<50){hit.add(e);const got=skillHit(e,d,'crimson','#ff3a4a');heal(Math.round(got*.2));if(!e.isBoss)e.vx+=dir*4;}
    if(tor)while(this.nextPool<=750&&this.t+1e-7>=this.nextPool){pool(x0+dir*7*this.nextPool/16.7,foot,d*[.15,.25,.35][tor-1]);this.nextPool+=90;}
    return this.t+1e-7<750;
-  },draw(){if(!ctx)return;const sx=worldToScreen(this.x),kk=this.t/750;ctx.save();ctx.globalAlpha=1-kk*.6;ctx.fillStyle='#b8101e';ctx.beginPath();ctx.moveTo(sx-dir*22,y+20);ctx.quadraticCurveTo(sx,y-40,sx+dir*16,y+20);ctx.fill();ctx.fillStyle='#ff5a6a';ctx.beginPath();ctx.moveTo(sx-dir*8,y+20);ctx.quadraticCurveTo(sx+dir*2,y-22,sx+dir*12,y+20);ctx.fill();ctx.restore();}});
+  },visualKind:'class_crimson',visualData(){return {dir,y};},draw(){if(!ctx)return;const sx=worldToScreen(this.x),kk=this.t/750;ctx.save();ctx.globalAlpha=1-kk*.6;ctx.fillStyle='#b8101e';ctx.beginPath();ctx.moveTo(sx-dir*22,y+20);ctx.quadraticCurveTo(sx,y-40,sx+dir*16,y+20);ctx.fill();ctx.fillStyle='#ff5a6a';ctx.beginPath();ctx.moveTo(sx-dir*8,y+20);ctx.quadraticCurveTo(sx+dir*2,y-22,sx+dir*12,y+20);ctx.fill();ctx.restore();}});
  },
  transfuse(r){
   const before=player.hp;heal(Math.round(player.maxHp*(.25+.05*r)));const over=Math.round(player.maxHp*(.25+.05*r))-(player.hp-before),o=treeRank('overflow');
