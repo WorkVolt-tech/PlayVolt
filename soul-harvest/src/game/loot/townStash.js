@@ -1,0 +1,13 @@
+import {BACKPACK_CAP,backpackCount,isEquippedItem} from './rewardInbox.js';
+export const STASH_CAP=100;
+export function transferStash(p,uid,direction){
+ if(!p||!Array.isArray(p.inv)||!Array.isArray(p.stash)||!['deposit','withdraw'].includes(direction)||typeof uid!=='string')return 'Invalid transfer.';
+ const deposit=direction==='deposit',from=deposit?p.inv:p.stash,to=deposit?p.stash:p.inv;
+ const i=from.findIndex(it=>it?.uid===uid),item=from[i];
+ if(i<0)return 'Item not found.';
+ if(isEquippedItem(item,p.eq))return 'Unequip this item first.';
+ if(to.some(it=>it?.uid===uid))return 'Duplicate item ID — transfer refused.';
+ if(deposit?p.stash.length>=STASH_CAP:backpackCount(p.inv,p.eq)>=BACKPACK_CAP)return deposit?'Storage chest is full.':'Backpack is full.';
+ // Move the original instance, including all upgrades, sockets and its unique ID.
+ from.splice(i,1);to.push(item);return '';
+}

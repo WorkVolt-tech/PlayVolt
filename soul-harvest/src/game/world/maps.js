@@ -59,6 +59,7 @@ export const MAPS = {
       { kind: 'merchant', x: 1200, y: 350, name: 'Mortimer · Rare Goods', need: 'mortimer' },
       { kind: 'potions', x: 360, y: 350, name: 'Mira · Potions' },
       { kind: 'smith', x: 720, y: 350, name: 'Gorran · Blacksmith' },
+      { kind: 'stash', x: 990, y: 350, name: 'Personal storage chest' },
     ],
     chests: [{ id: 'belltower_chest', x: 1470, y: 130, gear: ['hands', 'gilded_gauntlets'], gold: 200 }],
   },

@@ -166,6 +166,23 @@ function PartyJournal({world,room}){
  if(!room)return <p className="wp-help">Waiting for party membership…</p>;
  return <div className="wp-list">{room.members.map(m=><section className="adv" key={m.id}><div className="adv-head"><b>{m.name}{m.self?' (you)':''}</b><span>{m.host?'Host':m.online?'Member':'Away'}</span></div><p className="wp-help">{maps.find(x=>x.id===m.map)?.name||(m.online?'Location unavailable':'Offline')}</p>{m.objective?<><p className="wp-help">{m.objective.main.done?'Campaign complete':`Chapter ${m.objective.main.n} — ${m.objective.main.title}`}</p><p>{m.objective.main.goal}</p>{m.objective.main.todo&&<p>{m.objective.main.todo}</p>}{m.objective.quests.map(q=><div className="adv-q" key={q.id}><span>{q.name}</span><span>{q.state==='ready'?'Ready to turn in':q.progress}</span></div>)}</>:<p className="wp-help">Quest information unavailable.</p>}</section>)}</div>;
 }
+function TownStash({world}){
+ const [tab,setTab]=useState('deposit'),[query,setQuery]=useState(''),[slot,setSlot]=useState('all'),[selected,setSelected]=useState(null),[message,setMessage]=useState(''),[,refresh]=useState(0);
+ const info=world.stashInfo(),rows=tab==='deposit'?info.bag:info.stored,full=tab==='deposit'?info.used>=info.cap:info.bagUsed>=info.bagCap;
+ const list=rows.filter(i=>(slot==='all'||i.slot===slot)&&i.card.name.toLowerCase().includes(query.trim().toLowerCase()));
+ const item=rows.find(i=>i.uid===selected);
+ const chooseTab=t=>{setTab(t);setSelected(null);setMessage('');};
+ return <div className="stash-panel">
+  <div className="stash-counts"><span>Backpack <b>{info.bagUsed}/{info.bagCap}</b></span><span>Chest <b>{info.used}/{info.cap}</b></span></div>
+  <p className="wp-help">Personal storage in Haven. Your items keep their stats, upgrades and sockets. Equipped items stay on your character.</p>
+  <div className="wm-tabs"><button className={tab==='deposit'?'on':''} onClick={()=>chooseTab('deposit')}>Deposit</button><button className={tab==='withdraw'?'on':''} onClick={()=>chooseTab('withdraw')}>Withdraw</button></div>
+  <div className="stash-filters"><input aria-label="Search storage items" placeholder="Search gear…" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Equipment type" value={slot} onChange={e=>setSlot(e.target.value)}>{[['all','All gear'],['weapon','Weapons'],['head','Head'],['chest','Chest'],['hands','Hands'],['feet','Feet'],['cloak','Cloaks']].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></div>
+  {message&&<p role="status" className="ct-msg">{message}</p>}
+  {full&&<p className="wp-help">{tab==='deposit'?'Chest full. Withdraw an item to make room.':'Backpack full. Deposit or salvage an item first.'}</p>}
+  {item&&<div className="stash-selected"><b style={{color:item.card.col}}>{item.card.name}</b><span>{item.card.sub}</span>{item.card.lines.filter(l=>!l.marble).map((l,i)=><span key={i} style={{color:l.c}}>{l.t}</span>)}<button className="stash-action" disabled={!info.available||full} onClick={()=>{const error=world.moveStash(item.uid,tab);setMessage(error||(tab==='deposit'?'Stored safely.':'Returned to backpack.'));if(!error)setSelected(null);refresh(v=>v+1);}}>{tab==='deposit'?'Deposit item':'Withdraw item'}</button></div>}
+  <div className="stash-items">{list.map(i=><button key={i.uid} className={'stash-item'+(selected===i.uid?' on':'')} onClick={()=>{setSelected(i.uid);setMessage('');}}><b style={{color:i.card.col}}>{i.card.name}</b><span>Lv {i.lv} · {i.slot} · {i.rarity}</span></button>)}{!list.length&&<p className="wp-help">{rows.length?'No matching items.':'No equipment here yet.'}</p>}</div>
+ </div>;
+}
 export default function WorldPanel({ world, panel, onClose, onClass, room }) {
   const [, redraw] = useState(0);
   const refresh = () => redraw(n => n + 1);
@@ -199,6 +216,7 @@ export default function WorldPanel({ world, panel, onClose, onClass, room }) {
       </>
     );
   }
+  else if(panel.kind==='stash'){title='Personal storage chest';body=<TownStash world={world}/>;}
   else if(panel.kind==='practice'){
     title='Soul Training Lab';const p=world.practiceInfo();body=<div className="wp-list"><p className="wp-help">Practice with your equipped weapon, armor, soul skills and defense. Nothing earned or consumed here carries into the adventure.</p><div className="wp-sec">Choose targets</div>{[['single','Single target — learn weapon reach and combos'],['cluster','Group — practice area attacks'],['air','Flying target — aim upwards'],['live','Live enemies — dodge and counterattack'],['boss','Boss — practice attack patterns']].map(([id,label])=><button key={id} className={'wp-row '+(p?.target===id?'on':'')} onClick={()=>{world.labTargets(id);onClose();}}>{label}</button>)}<button className="wp-row" onClick={()=>{world.labToggleProtection();refresh();}}>Automatic HP / MP refill: {p?.refill?'ON':'OFF'}</button><p className="wp-help">Move and jump to position yourself. Attack repeatedly for combos; hold Attack for unlocked weapon arts. Use Defense to avoid or block damage. Soul skills consume MP and have cooldowns; use potions when needed. Check the control labels for your bindings.</p><button className="story-go" onClick={()=>{if(world.exitPractice())onClose();}}>Return to original Waystone</button></div>;
   }

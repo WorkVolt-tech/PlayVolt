@@ -372,3 +372,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Bone Pit repeat crash (2026-12-14)
 - Shared boss death could clear atk but leave state='windup', causing Enemy.draw to dereference null atk. Confirmed death now atomically clears attack, state, blade and motion; render guards tolerate missing attacks; attack advancement recovers to chase if descriptor absent. Apply same transition to progression receipts. Regression covers attack phases and two-browser Bone Pit death. Also corrected missing comma in player.tickClashVitals that blocked production build. Do not claim deployment or live crash resolution until build and browser evidence are available.
+
+### Haven personal stash
+- 100-slot personal equipment chest in Haven near its waystone. Deposit only unequipped backpack gear; withdraw only if bag space exists. Move original instances without rerolling stats or sockets; persist stash in the character snapshot (including NG+ and backups), not room state. Older saves start empty. No fee, no equipped or marble storage, no auto-deposit. Refuse transfers outside the chest, in practice, or when saving fails. Verify mobile UI and two-account isolation before claiming live behavior.

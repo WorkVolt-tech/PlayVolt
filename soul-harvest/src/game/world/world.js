@@ -1,5 +1,6 @@
 import {uniqueGear,selectGuardianUnique} from '../loot/uniqueGear.js';
 import {rollRarity} from '../loot/items.js';
+import {STASH_CAP,transferStash} from '../loot/townStash.js';
 import {settleDefeatedActor} from '../combat/sharedBossRules.js';
 import {shouldDeferEquipment,equipmentInbox,removeBagItem,BACKPACK_CAP,backpackCount,isEquippedItem,canUnequipToBag} from '../loot/rewardInbox.js';
 import {resumeMap,safeResumePosition} from './resumeLocation.js';
@@ -87,14 +88,14 @@ function gearFrom(ids, equipped, rar, lv) {
     const inst = rollItem(slot, id, lv, { rarity: rar(id) }); inv.push(inst);
     if (equipped.includes(id) && !eq[slot]) eq[slot] = inst.uid;
   }
-  return { inv, eq, gems: [], dust: 0 };
+  return { inv, eq, stash: [], gems: [], dust: 0 };
 }
 export function snapshot() {
   const p = world.prog;
   return { v: 1, journey:p.journey||0,achievements:[...(p.achievements||[])],title:p.title||null,essence:p.essence||0,evolution:p.evolution||null, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
     equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: player.dead?(WAYSTONE_MAP[p.waystone]||START.map):world.mapId==='ascension_tower'&&!sharedPreview()?'echo_throne':world.mapId,
     position:player.dead?null:safeResumePosition(player.onGround?player:player.safe,world.map,platforms,player.w,player.h),
-    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, stash:p.stash||[], gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
 }
 
 const ACHIEVEMENTS=[
@@ -119,7 +120,7 @@ const ACHIEVEMENTS=[
 export function achievementProgress(m,earned=[]){const have=new Set(earned);return ACHIEVEMENTS.map(([id,name,desc,title,get,goal])=>{const current=Math.min(goal,Math.max(0,Number(get(m))||0));return {id,name,desc,title,current,goal,earned:have.has(id)||current>=goal};});}
 function achievementMetrics(){
  const p=world.prog,f=p.flags,keys=Object.keys(f).filter(k=>f[k]);
- return {level:player.level,evolved:p.evolution?1:0,visited:p.visited.size,souls:SOULS.filter(s=>soulInv[s.id]>0).length,maxRank:Math.max(0,...SOULS.map(s=>rankOf(s.id))),fused:SOULS.some(s=>s.recipe&&soulInv[s.id]>0)?1:0,mastery:Math.max(0,...Object.keys(MASTERY).map(t=>levelOf(t).L)),campaign:f.devourer||keys.some(k=>/^journey_complete_/.test(k))?1:0,hunts:keys.filter(k=>/^legendary_(ash|blood|thorn|grave|rot|storm|rime|sun|void)$/.test(k)).length,lair:keys.filter(k=>/^lair_clear_\d+$/.test(k)).length,curses:new Set(keys.filter(k=>/^curse_(blood|hollow|citadel|night|abyss)_\d+$/.test(k)).map(k=>k.split('_')[1])).size,secrets:keys.filter(k=>/^secret_(echo|glass|star)$/.test(k)).length,mythic:p.inv.some(i=>i.rarity==='mythic')||keys.some(k=>k.startsWith('mythic_claim_'))?1:0,ng:Math.max(0,...keys.filter(k=>/^journey_complete_[1-7]$/.test(k)).map(k=>Number(k.split('_').pop())))};
+ return {level:player.level,evolved:p.evolution?1:0,visited:p.visited.size,souls:SOULS.filter(s=>soulInv[s.id]>0).length,maxRank:Math.max(0,...SOULS.map(s=>rankOf(s.id))),fused:SOULS.some(s=>s.recipe&&soulInv[s.id]>0)?1:0,mastery:Math.max(0,...Object.keys(MASTERY).map(t=>levelOf(t).L)),campaign:f.devourer||keys.some(k=>/^journey_complete_/.test(k))?1:0,hunts:keys.filter(k=>/^legendary_(ash|blood|thorn|grave|rot|storm|rime|sun|void)$/.test(k)).length,lair:keys.filter(k=>/^lair_clear_\d+$/.test(k)).length,curses:new Set(keys.filter(k=>/^curse_(blood|hollow|citadel|night|abyss)_\d+$/.test(k)).map(k=>k.split('_')[1])).size,secrets:keys.filter(k=>/^secret_(echo|glass|star)$/.test(k)).length,mythic:[...p.inv,...(p.stash||[])].some(i=>i.rarity==='mythic')||keys.some(k=>k.startsWith('mythic_claim_'))?1:0,ng:Math.max(0,...keys.filter(k=>/^journey_complete_[1-7]$/.test(k)).map(k=>Number(k.split('_').pop())))};
 }
 function checkAchievements(announce=true){
  const p=world.prog;if(!p||LAB||practice)return false;
@@ -130,7 +131,7 @@ function checkAchievements(announce=true){
 export function achievementInfo(){const p=world.prog;checkAchievements(false);return {lab:LAB,title:p.title||null,list:achievementProgress(LAB?{}:achievementMetrics(),p.achievements||[])};}
 export function equipTitle(id){const p=world.prog;if(LAB)return false;checkAchievements(false);if(id!==null&&(!p.achievements.has(id)||!ACHIEVEMENTS.some(a=>a[0]===id)))return false;p.title=id;save();return true;}
 
-export function save() { if (world.prog && !world.frozen && !practice) {checkAchievements(false);writeSave(snapshot());} }
+export function save() { if (world.prog && !world.frozen && !practice) {checkAchievements(false);return writeSave(snapshot());}return false; }
 // the save as a file you can keep, edit and load back (Armory → Controls → Save file)
 export function exportSave() { if(practice)return JSON.stringify(practice.saved,null,2);save(); return JSON.stringify(snapshot(), null, 2); }
 export function importSave(text) {
@@ -157,7 +158,7 @@ export function startWorld(equippedIds = []) {
       defenses: d.defenses && d.defenses.length ? d.defenses : ['dash'], defense: d.defense || 'dash', guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
       attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : (clampPlayerLevel(d.level) - 1) * AP_PER_LEVEL,
       cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {}, summonXP: d.summonXP || {}, summonForm: ['heavy','swift','spectral'].includes(d.summonForm)?d.summonForm:null,
-      ...(d.inv ? { inv: d.inv.map(i=>normalizeItem(i.balanceV===2?i:(Object.values(d.eq||{}).includes(i.uid)?{...i,lv:Math.min(i.lv||1,d.level||1)}:i))), eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
+      ...(d.inv ? { inv: d.inv.map(i=>normalizeItem(i.balanceV===2?i:(Object.values(d.eq||{}).includes(i.uid)?{...i,lv:Math.min(i.lv||1,d.level||1)}:i))), eq: d.eq || {}, stash:Array.isArray(d.stash)?d.stash.map(normalizeItem):[], gems: d.gems || [], dust: d.dust || 0 }
         : gearFrom([...STARTER_GEAR, ...(d.owned || []), ...equippedIds], equippedIds, id => (STARTER_GEAR.includes(id) || SMITH[id] || MERCHANT[id] ? 'common' : 'rare'), Math.min(8,d.level||1))) };   // older saves: AP for every level already gained
     Object.assign(player, normalizePlayerXP(d.level,d.xp), {souls:d.souls||0});
     enforceAttributeCap(world.prog);
@@ -243,7 +244,7 @@ export function loadMap(id, at, resumePosition=null) {
   world.portals = m.portals || []; world.waystone = m.waystone || null; world.npcs = (m.npcs || []).filter(n => !n.need || world.prog.quests[n.need] === 'done');
   world.breakables.push(...createBreakables(questCageDefinitions(world.npcs,QUESTS),platforms,world.prog.broken));
   world.chests = (m.chests || []).map(c => ({ ...c, open: world.prog.chests.has(c.id) }));
-  level.markers = [...world.portals.map(p => ({ x: p.x, y: p.y, col: '#66ddff' })), ...(world.waystone ? [{ x: world.waystone.x, y: world.waystone.y, col: '#66ff99' }] : [])];
+  level.markers = [...world.portals.map(p => ({ x: p.x, y: p.y, col: '#66ddff' })), ...(world.waystone ? [{ x: world.waystone.x, y: world.waystone.y, col: '#66ff99' }] : []),...world.npcs.filter(n=>n.kind==='stash').map(n=>({x:n.x,y:n.y,col:'#e8c870'}))];
   // enemies
   world.spawners = (m.spawns || []).map(sp => ({ sp, e: null, t: 0 }));
   for (const s of world.spawners) spawnFrom(s);
@@ -1174,6 +1175,20 @@ export function applyInstances(kit) {
 
 const WEAPON_LOOK = { fire: ['#ffb080', '#ff7a2a'], ice: ['#cfeeff', '#7fd4ff'], lightning: ['#fff4a0', '#ffe04a'], poison: ['#b8f080', '#7acc2a'], holy: ['#fff4d0', '#ffe08a'], dark: ['#c8a0ff', '#9a4aff'], blood: ['#ff5a6a', '#ff2a3a'] };
 const SPECIAL_LOOK = { blood_harvest: 'blood', soul_feast: 'blood', thunderstrike: 'lightning', frost_step: 'ice', shadow_strike: 'dark' };
+const stashAvailable=()=>world.mapId==='haven'&&!LAB&&!practice&&!world.frozen&&!player.dead&&world.npcs.some(n=>n.kind==='stash'&&Math.abs(player.x-n.x)<65&&Math.abs(player.y+player.h/2-n.y)<35);
+export function stashInfo(){
+ const p=world.prog;
+ const describe=i=>({uid:i.uid,slot:i.slot,lv:i.lv,rarity:i.rarity,card:baseItem(i.slot,i.base)?itemCard(i):{name:i.base||'Unknown item',sub:'Older equipment',col:'#aaa',lines:[]}});
+ return {available:stashAvailable(),cap:STASH_CAP,used:(p.stash||[]).length,bagUsed:bagUsed(p),bagCap:INV_CAP,bag:p.inv.filter(i=>!isEquippedItem(i,p.eq)).map(describe),stored:(p.stash||[]).map(describe)};
+}
+export function moveStash(uid,direction){
+ if(!stashAvailable())return 'Visit the storage chest in Haven.';
+ const p=world.prog;p.stash??=[];
+ const beforeInv=[...p.inv],beforeStash=[...p.stash],error=transferStash(p,uid,direction);
+ if(error)return error;
+ if(!save()){p.inv=beforeInv;p.stash=beforeStash;return 'Could not save the transfer. No items moved.';}
+ return '';
+}
 export function inventory() {
   const p = world.prog, gemCount = {};
   for (const g of p.gems) { const k = g.t + ':' + g.tier + ':' + (g.soul || '')+':'+(guardianFromMarble(g.soul)?guardianBaseChance(g.procChance):''); gemCount[k] = (gemCount[k] || 0) + 1; }
@@ -1620,6 +1635,14 @@ function drawPerson(sx, y, L, bob, now) {
 function drawNpc(n, now) {
   const sx = worldToScreen(n.x); if (sx < -60 || sx > VW + 60) return;
   const y = n.y, bob = Math.sin(now * .002 + n.x) * .6;
+  if(n.kind==='stash'){
+    ctx.save();glow(sx,y-17,'#e8c870',24,.20);
+    ctx.fillStyle='#39251b';ctx.fillRect(sx-21,y-20,42,20);
+    ctx.fillStyle='#795030';ctx.fillRect(sx-23,y-27,46,9);
+    ctx.fillStyle='#c6a35a';ctx.fillRect(sx-22,y-18,44,3);ctx.fillRect(sx-16,y-26,3,26);ctx.fillRect(sx+13,y-26,3,26);ctx.fillRect(sx-4,y-20,8,9);
+    ctx.fillStyle='#21160f';ctx.fillRect(sx-1,y-17,2,4);
+    ctx.font='10px "Cinzel",serif';ctx.textAlign='center';ctx.fillStyle='#e8c870';ctx.fillText('Personal storage',sx,y-37);ctx.restore();return;
+  }
   if (n.kind === 'quest') {
     const q = QUESTS[n.quest], st = questState(n.quest);
     drawPerson(sx, y, LOOKS[q.look] || LOOKS.pilgrim, bob, now);
