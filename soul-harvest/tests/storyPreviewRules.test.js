@@ -133,7 +133,7 @@ test('all nine legendary original renderers accept public projections of actual 
 });
 test('class weapon art projections cover original slash, thrust, ring, whip and ranged attacks',()=>{
  for(const type of ['sword','spear','whip','staff','bow','axe','glock']){
-  const f={x:240,y:300,dir:1,connected:true,hp:100,dead:false},e={wx:280,y:300,w:24,h:36,hp:1000,dead:false,hidden:false};
+  const f={x:240,y:300,dir:1,connected:true,hp:100,dead:false},e={wx:280,y:300,w:24,h:36,hp:1000,dead:false,hidden:false,vx:0,vy:0,type:{armor:false,flying:false}};
   const arts=createStoryWeaponArts({fighter:f,kit:{stats:{}},moves:{type},terrain:{width:2200,ground:350},targets:()=>[e],ammoHit:()=>{},classSoul:()=>{},random:()=>.5});
   arts.art({mode:'strike',D:10,col:'#ffffff'},()=>1);arts.art({mode:'area',D:10,col:'#ffffff'},()=>1);let seen=false;
   for(let i=0;i<35;i++){arts.tick(1000/60);const v=arts.visuals();seen ||= v.arts.length>0||v.missiles.length>0;assert.doesNotThrow(()=>JSON.stringify(v));}
