@@ -3,13 +3,13 @@ import {onMapVisit,sameMapVisit,sharedCombatMap} from './mapVisit.js';
 import {createPartySocket} from './partySocket.js';
 import {db} from '../cloudCharacter.js';
 import {setSharedPartyMode,beginShared,sharedBatch,applyShared,resetShared,applyXPClaims,suspendShared,pendingSharedDamage,sharedSuspended} from './sharedCombat.js';
-export function startPartySync(host,onStatus,flushRewards){
+export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.rpc(name,args),socketFactory=createPartySocket}={}){
  setSharedPartyMode(true);
  let active=true,busy=false,timer=null,party=null,failures=0,epoch=0,ended=false;
  let lastCombatAt=0,paused=false,combatBusy=false,rewardBusy=false,poseAbort=null,combatAbort=null;
  const roster=createPartyRoster();
  const publish=()=>host.setPartyPeers(roster.rows(performance.now()));
- const realtime=createPartySocket({...host,setPartyPeers(rows){roster.socket(rows,performance.now());publish();}},()=>{});
+ const realtime=socketFactory({...host,setPartyPeers(rows){roster.socket(rows,performance.now());publish();}},()=>{});
  const valid=version=>active&&version===epoch;
  const privateTraining=()=>!!host.world()?.practiceInfo();
  const sharedHere=()=>!!party&&sharedCombatMap(host.partyPose()?.map);
@@ -21,13 +21,13 @@ export function startPartySync(host,onStatus,flushRewards){
   const abort=new AbortController();combatAbort=abort;const deadline=setTimeout(()=>abort.abort(),6000);
   try{
    const token=beginShared(party,pose.map),batch=sharedBatch();
-   const {data:combat,error}=await db.rpc('soul_harvest_combat_sync',{map_in:pose.map,seeds_in:batch.seeds,hits_in:batch.hits}).abortSignal(abort.signal);
+   const {data:combat,error}=await rpc('soul_harvest_combat_sync',{map_in:pose.map,seeds_in:batch.seeds,hits_in:batch.hits}).abortSignal(abort.signal);
    if(error)throw error;if(!valid(version)||!sameMapVisit(host.partyPose(),pose))return;
    if(combat){
     if(!applyShared(combat,token,batch.hits,batch.events))throw Error('Invalid combat response');
     if(sharedSuspended()){pause();onStatus('Entering area · waiting for shared enemies');return;}
     lastCombatAt=performance.now();resume();const ids=applyXPClaims(combat.xpClaims);
-    if(ids.length&&flushRewards&&!rewardBusy){rewardBusy=true;void (async()=>{try{if(await flushRewards()&&valid(version))await db.rpc('soul_harvest_ack_combat_xp',{ids});}catch{}finally{rewardBusy=false;}})();}
+    if(ids.length&&flushRewards&&!rewardBusy){rewardBusy=true;void (async()=>{try{if(await flushRewards()&&valid(version))await rpc('soul_harvest_ack_combat_xp',{ids});}catch{}finally{rewardBusy=false;}})();}
    }else{pause();onStatus('Waiting for confirmed shared enemy state');return;}
    const pending=pendingSharedDamage();onStatus('Shared enemies · '+(combat.leader?'encounter host':'following encounter')+(pending?' · '+pending+' pending hits':''));
   }catch{if(valid(version)){pause();onStatus('Combat reconnecting · waiting for confirmed state');}}
@@ -45,7 +45,7 @@ export function startPartySync(host,onStatus,flushRewards){
   try{
    if(navigator.onLine===false)throw Error('Offline');
    const pose=host.partyPose();
-   const {data,error}=await db.rpc('soul_harvest_sync_pose',{pose_in:pose||null}).abortSignal(abort.signal);
+   const {data,error}=await rpc('soul_harvest_sync_pose',{pose_in:pose||null}).abortSignal(abort.signal);
    if(error)throw error;if(!valid(version)||!sameMapVisit(host.partyPose(),pose))return;
    const previous=party;party=data?.party||null;
    if(previous&&previous!==party){epoch++;combatAbort?.abort();roster.clear();host.setPartyPeers([]);resetShared();}
