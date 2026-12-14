@@ -1,5 +1,6 @@
 // Original weapon soul payloads, release budgets, and weapon-specific delivery.
 // Renderer hooks are optional and never run in authoritative simulation.
+import {guardianSoul} from './guardianSouls.js';
 import {visualMix} from './dualWeaponVisuals.js';
 import {slashGeometry} from './soulDeliveryGeometry.js';
 import {createCreatureWeaponPayloads,CREATURE_WEAPON_TEXT} from './creatureWeapon.js';
@@ -84,6 +85,18 @@ function signature(id,...args){
 }
 for(const s of CREATURE_SOULS)PAYLOAD[s.id]=(...args)=>signature(s.id,...args);
 for(const s of Object.values(SOUL).filter(s=>s.legendary))PAYLOAD[s.id]=(...args)=>PAYLOAD[s.baseSkill](...args);
+// Each guardian has its own combat pattern. Reuse the existing release
+// budget, hit validation, and replicated ring/arc visual events.
+function guardianPayload(id,x,y,e,D){
+ const g=guardianSoul(id);if(!g)return;
+ const ts=()=>near(x,y,id==='sovereign'?150:110,new Set(),5);
+ ring(x,y,g.col,120,420,.7);
+ if(id==='archivist'){for(const o of ts())hurt(o,D*.7,g.col);soulLater(360,()=>{ring(x,y,g.col,140,300);for(const o of ts())hurt(o,D*.9,g.col);});}
+ else if(id==='mirrorknight'){const o=e||ts()[0];if(o){hurt(o,D*.8,g.col,true);soulLater(240,()=>{ring(x,y,g.col,80);hurt(o,D*.8,g.col,true);});}guardSoul(player,500,now());}
+ else if(id==='sovereign'){for(const o of ts()){if(!o.isBoss)o.vx+=(Math.sign(x-o.wx)||0)*6;hurt(o,D*.55,g.col);}soulLater(300,()=>{ring(x,y,g.col,150,420);for(const o of ts())hurt(o,D*1.05,g.col);});}
+ else if(id==='clockwork'){let from={x,y};for(const o of (e?[e,...near(x,y,220,new Set([e]),3)]:near(x,y,220,new Set(),4))){zapLine(from,{x:o.wx,y:o.y},g.col);hurt(o,D*1.35,g.col);from={x:o.wx,y:o.y};}}
+ else if(id==='frostwraith'){for(const o of ts()){hurt(o,D*.6,g.col);control(o,'frozen',1500);}soulLater(350,()=>{ring(x,y,g.col,130,420);for(const o of ts())hurt(o,D,g.col);});}
+}
 function snapshotSoul(w=ws()){return activeRelease|| (w?{...w,weapon:moves().type,form:formOf(),mix:kit()?.gear?.weapon?.look?.mix||null}:null);}
 function payload(x,y,e,D,w=snapshotSoul()){
  if(!w||!PAYLOAD[w.id]||player.dead||(e&&!isCurrent(e)))return;
@@ -91,7 +104,7 @@ function payload(x,y,e,D,w=snapshotSoul()){
  if(!claimActivation(w.budget))return;
  return withRelease(w,()=>{const form=w.budget.formUsed?null:(w.form===undefined?formOf():w.form);w.budget.formUsed=true;
   // Keep the form's damage multiplier on every contact; only the bonus quake/shards/echo fires once.
-  formPayload(PAYLOAD[w.id],x,y,e,D,w.form===undefined?formOf():w.form,!!form);
+  const special=guardianSoul(w.guardian);if(special&&!w.budget.guardianUsed){w.budget.guardianUsed=true;formPayload((...args)=>guardianPayload(w.guardian,...args),x,y,e,D,w.form===undefined?formOf():w.form,!!form);}else if(!special)formPayload(PAYLOAD[w.id],x,y,e,D,w.form===undefined?formOf():w.form,!!form);
  });
 }   // the class reshapes it (soulforms.js)
 
@@ -165,7 +178,7 @@ function soulShot(def) {
   else if (t === 'crossbow' || t === 'revolver' || t === 'bazooka') carry = true;
   else if (t === 'rifle') carry = !!(def.fires && player.atk && player.atk.fired === def.fires.length);   // last round of the burst
   else if (EVERY[t]) carry = nextSoulShot(shotCounters,t,EVERY[t]);
-  return carry ? { id:w.id, rank:w.rank, weapon:t, form:formOf(), mix:visualMix(kit()?.gear?.weapon?.look,t,def.dmg,w.rank), col:WSOUL_COL[w.id], big:t==='bazooka', spectral:soulPassesWalls(w.id) } : null;
+  return carry ? { id:w.id, rank:w.rank, ...(w.guardian?{guardian:w.guardian}:{}), weapon:t, form:formOf(), mix:visualMix(kit()?.gear?.weapon?.look,t,def.dmg,w.rank), col:WSOUL_COL[w.id], big:t==='bazooka', spectral:soulPassesWalls(w.id) } : null;
 }
 function shotPayload(s, e) {
   const D=Math.max(1,Math.round(s.dmg*(RANGED_SOUL_SCALE[s.soul.weapon]||.4)*rankMul(s.soul)));
