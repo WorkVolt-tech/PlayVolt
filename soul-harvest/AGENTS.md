@@ -378,3 +378,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Skill facing audit
 - Directional damage and visuals must follow the cast direction or actual projectile velocity, including the remote receiver. Abyssal Cleave previously always rendered a right-facing arc; mirror the arc angles, not just its center. Rime Spears follow their velocity angle. Delayed missiles retain their original launch direction even if the caster turns; keep intentional homing, target-driven and radial effects unchanged. Exercise all catalogue soul/class skills with mirrored targets and both facings in the ordinary two-browser audit; verify Abyssal Cleave on actual Canvas2D in both directions. Do not mark full visual audit passed before CI completes.
+
+### World map path visibility
+- Physical portal graph is the source of truth. Route every inter-area edge through half-cell lanes around unrelated room boxes; don't draw straight through intermediate rooms. Highlight direct paths from selected/current area, show their actual names and directional lock status, distinguish shortcuts. Bone Pit directly connects to Ossuary (shortcut), Rotting Mire, and Oathbreakers Vault. Preserve existing world gates, entrances and saves. Tests must cover all portal pairs, not just the campaign chain.

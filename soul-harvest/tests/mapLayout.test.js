@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAPS} from '../src/game/world/maps.js';
-import {layoutMaps,mapEdges,isCampaignArea} from '../src/game/world/mapLayout.js';
+import {layoutMaps,mapEdges,isCampaignArea,routeMapEdges} from '../src/game/world/mapLayout.js';
 const catalogue=Object.entries(MAPS).map(([id,m])=>({id,links:(m.portals||[]).map(p=>({to:p.to,sealed:Boolean(p.need||p.dailyBoss)}))}));
 test('every actual catalogue location has a unique stable map position',()=>{
  const layout=layoutMaps(catalogue);
@@ -25,4 +25,18 @@ test('frontier and tower seals survive unrestricted return portals',()=>{
 test('future locations are placed automatically',()=>{
  const maps=[...catalogue,{id:'future_test_area',links:[{to:'echo_throne',sealed:false}]}];
  assert.ok(layoutMaps(maps).future_test_area);
+});
+
+test('every portal pair routes around unrelated room boxes, including Bone Pit exits',()=>{
+ const maps=Object.entries(MAPS).map(([id,m])=>({id,links:m.portals}));
+ const layout=layoutMaps(maps),edges=mapEdges(maps),routes=routeMapEdges(layout,edges);
+ assert.equal(Object.keys(routes).length,edges.length);
+ for(const e of edges){
+  const r=routes[e.key];assert.deepEqual(r[0],layout[e.from]);assert.deepEqual(r.at(-1),layout[e.to]);
+  for(let i=1;i<r.length;i++)assert.equal(Math.abs(r[i][0]-r[i-1][0])+Math.abs(r[i][1]-r[i-1][1]),.5);
+  for(const [id,p] of Object.entries(layout))if(id!==e.from&&id!==e.to)assert.ok(!r.some(q=>q[0]===p[0]&&q[1]===p[1]),e.key+' obscured by '+id);
+ }
+ for(const target of ['crypt1','swamp1','crypt_sentinel'])assert.ok(routes[['crypt2',target].sort().join('|')],target);
+ assert.ok(routes['crypt1|crypt2'].some(p=>p[1]!==layout.crypt2[1]),'Ossuary shortcut must bypass intervening rooms');
+ assert.ok(routes['crypt2|swamp1'].some(p=>p[1]!==layout.crypt2[1]),'Rotting Mire connection must bypass intervening rooms');
 });

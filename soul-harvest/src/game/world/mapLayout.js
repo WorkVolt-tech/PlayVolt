@@ -35,3 +35,30 @@ export function mapEdges(maps){
 }
 
 export function isCampaignArea(id){return Object.hasOwn(anchors,id)&&id!=='trial'||Object.keys(approach).some(r=>id===r+'_approach'||id===r+'_sentinel')||['echo_frontier','echo_archive','echo_throne','ascension_tower'].includes(id);}
+
+ // Route through the half-cell lanes between room boxes. A connection must
+ // never disappear under an unrelated map node or masquerade as a different door.
+ // Coordinates returned in layout units; the UI projects them to room centers.
+ export function routeMapEdges(layout,edges){
+  const occupied=new Set(Object.values(layout).map(([x,y])=>(2*x)+','+(2*y)));
+  const maxX=Math.max(0,...Object.values(layout).map(p=>p[0]))*2+1,maxY=Math.max(0,...Object.values(layout).map(p=>p[1]))*2+1;
+  const key=(x,y)=>x+','+y,segment=(a,b)=>[a,b].sort().join('|'),used=new Set(),out={};
+  const distance=e=>Math.abs(layout[e.from][0]-layout[e.to][0])+Math.abs(layout[e.from][1]-layout[e.to][1]);
+  const sorted=edges.filter(e=>layout[e.from]&&layout[e.to]).slice().sort((a,b)=>Number(a.doors.some(d=>d.shortcut))-Number(b.doors.some(d=>d.shortcut))||distance(a)-distance(b)||a.key.localeCompare(b.key));
+  for(const e of sorted){
+   const [ax,ay]=layout[e.from].map(x=>x*2),[bx,by]=layout[e.to].map(x=>x*2),start=key(ax,ay),end=key(bx,by);
+   function search(avoidUsed){
+    const q=[[ax,ay]],prev=new Map([[start,null]]);
+    for(let i=0;i<q.length;i++){
+     const [x,y]=q[i],k=key(x,y);
+     if(k===end){const route=[];for(let at=end;at!==null;at=prev.get(at))route.push(at);return route.reverse();}
+     const dirs=[[1,0],[-1,0],[0,1],[0,-1]].sort((a,b)=>Math.abs(x+a[0]-bx)+Math.abs(y+a[1]-by)-Math.abs(x+b[0]-bx)-Math.abs(y+b[1]-by));
+     for(const [dx,dy] of dirs){const xx=x+dx,yy=y+dy,n=key(xx,yy);if(xx< -1||yy< -1||xx>maxX||yy>maxY||prev.has(n)||(occupied.has(n)&&n!==end))continue;
+      if(avoidUsed&&used.has(segment(k,n))&&k!==start&&n!==end)continue;prev.set(n,k);q.push([xx,yy]);}
+    }return null;
+   }
+   const route=search(true)||search(false);if(!route)throw Error('Disconnected world map route '+e.key);
+   for(let i=1;i<route.length;i++)used.add(segment(route[i-1],route[i]));
+   out[e.key]=route.map(k=>k.split(',').map(n=>Number(n)/2));
+  }return out;
+ }
