@@ -159,7 +159,7 @@ const CREATURE_FX = ({
   hex(g, k) {
     const d = D(g, k, 10, .6), ts = nearest(g, player.x, player.y, 3); if (!ts.length) return false;
     for (const e of ts) { e.hexT = now() + 6000; poison(e, d * .5); zap(e, Math.round(d * .5), '#88cc44'); line(player.x, player.y - 12, e.wx, e.y, '#88cc44', 200); floatTxt(e.wx, e.y - 50, 'HEXED', '#aaff66'); }
-    aura(6000, 1e9, () => {}, () => { for (const e of ts) if (!e.dead && e.hexT > now()) { const sx = worldToScreen(e.wx); ctx.save(); ctx.globalAlpha = .8; ctx.strokeStyle = '#88cc44'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx, e.y - e.h / 2 - 10, 5, 0, Math.PI * 2); ctx.moveTo(sx - 5, e.y - e.h / 2 - 10); ctx.lineTo(sx + 5, e.y - e.h / 2 - 10); ctx.stroke(); ctx.restore(); } }, 'creature_aura_hex',()=>({ts:ts.map(e=>({wx:e.wx,y:e.y,h:e.h,dead:e.dead,hexT:e.hexT})),nowValue:now()}));
+    aura(6000, 1e9, () => {}, () => { for (const e of ts) if (!e.dead && e.hexT > now()) { const sx = worldToScreen(e.wx); ctx.save(); ctx.globalAlpha = .8; ctx.strokeStyle = '#88cc44'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx, e.y - e.h / 2 - 10, 5, 0, Math.PI * 2); ctx.moveTo(sx - 5, e.y - e.h / 2 - 10); ctx.lineTo(sx + 5, e.y - e.h / 2 - 10); ctx.stroke(); ctx.restore(); } }, 'creature_aura_hex',()=>({ts:ts.map(e=>({wx:e.wx,y:e.y,h:e.h,dead:e.dead,hexT:Math.max(0,e.hexT-now())})),nowValue:0}));
   },
   // 🫧 bubbles drift ahead and pop in poison
   miasma(g, k) {
