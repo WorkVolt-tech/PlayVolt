@@ -812,6 +812,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   hx+=adjustX;hy+=adjustY;
   if(grip)grip={near:fitted,far:reachableSupport(farSh,fitted,[grip.far[0]+adjustX,grip.far[1]+adjustY])};
 
+  if(import.meta.env.VITE_SOUL_HARVEST_WEAPON_AUDIT==='true')globalThis.__partyWeaponPoseAudit?.({remote:p.partyRemote===true,weapon:w.type,dir:p.dir,angle:ang,ready:!!ready,casting,crouching:!!p.crouching,castT:p.castT||0});
+
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
     const drag = Math.min(14, Math.abs(p.vx) * 2.6 + (p.dashing ? 8 : 0));

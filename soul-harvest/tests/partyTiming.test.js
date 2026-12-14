@@ -107,3 +107,9 @@ test('attack playback uses sender phase, expires stale attack and never resurrec
  assert.equal(samplePartyVisualPose(a,b,.5,140).attackState.t,120);
  assert.equal(samplePartyVisualPose(b,null,0,270).attackState,null);
 });
+
+test('malformed attack descriptor cannot crash sampled peer renderer',()=>{
+ const a={t:100,weapon:'knight_sword',attackState:{id:'a',weapon:'knight_sword',t:10}};
+ const b={...a,t:180,attackState:{...a.attackState,t:80}};
+ assert.equal(samplePartyVisualPose(a,b,.5,140).attackState,null);
+});

@@ -22,6 +22,36 @@ async function client(){
 }
 try{
  const sender=await client(),receiver=await client();
+ // Reproduce the owner's exact residual-crouch sword discrepancy on the
+ // original hero renderer, using two independent browser canvases.
+ await sender.evaluate(()=>{const d=window.soulHarvest.debug;d.loadMap('haven');d.game.enemies=[];});
+ await receiver.evaluate(()=>{const d=window.soulHarvest.debug;d.loadMap('haven');d.game.enemies=[];});
+ for(const dir of [-1,1]){
+  const {pose,local}=await sender.evaluate(dir=>{
+   const h=window.soulHarvest,d=h.debug,p=d.player;Object.assign(p,{x:300,y:d.GROUND-p.h/2,dir,onGround:true,vx:0,vy:0,atk:null,castT:0,dead:false,iframes:0,crouching:false,crouchAmt:.0001,lean:0,squash:0,flip:0,dashing:false,plunging:false,guarding:false,hang:null,cling:0,climb:false,wraith:false,stonePose:null,animT:100});
+   let local=null;window.__partyWeaponPoseAudit=row=>{if(!row.remote&&row.weapon==='sword')local=row;};
+   try{h.step(performance.now());return {pose:h.partyPose(),local};}finally{delete window.__partyWeaponPoseAudit;}
+  },dir);
+  assert.ok(local?.ready&&local.angle<0,'original sword ready stance not sampled');
+  for(const transport of ['ws','rpc']){
+   const result=await receiver.evaluate(({pose,transport})=>{
+    const h=window.soulHarvest;let remote=null;window.__partyWeaponPoseAudit=row=>{if(row.remote)remote=row;};
+    if(transport==='rpc'){delete pose.crouching;delete pose.attackState;delete pose.animT;delete pose.castSeq;}
+    try{h.setPartyPeers([]);h.setPartyPeers([{id:'pose-test',name:'Pose test',pose,transport,stream:'pose-test',seq:1,received:performance.now()}]);h.step(performance.now());return remote;}finally{delete window.__partyWeaponPoseAudit;h.setPartyPeers([]);}
+   },{pose,transport});
+   assert.ok(result?.ready&&result.angle<0,'remote sword lost its ready stance: '+JSON.stringify(result));
+   assert.equal(result.dir,dir);assert.equal(result.crouching,false);
+   assert.ok(Math.abs(result.angle-local.angle)<.03,'local and remote sword angles disagree');
+  }
+  const cast=await receiver.evaluate(pose=>{
+   const h=window.soulHarvest;let remote=null;window.__partyWeaponPoseAudit=row=>{if(row.remote)remote=row;};
+   const draw=(cast,received)=>{h.setPartyPeers([]);h.setPartyPeers([{id:'pose-test',name:'Pose test',pose:{...pose,cast,castId:'fire',castSeq:3},transport:'ws',stream:'cast-test',seq:1,received}]);h.step(performance.now());return remote;};
+   try{return {active:draw(250,performance.now()),expired:draw(250,performance.now()-500)};}finally{delete window.__partyWeaponPoseAudit;h.setPartyPeers([]);}
+  },pose);
+  assert.ok(cast.active?.casting&&!cast.active.ready);
+  assert.ok(cast.expired?.ready&&!cast.expired.casting&&cast.expired.angle<0);
+ }
+ console.log('PARTY_READY_POSE_AUDIT both facings, WS and legacy RPC, cast expiry, actual hero draw');
  const cases=await sender.evaluate(()=>{
   const h=window.soulHarvest,d=h.debug,p=d.world.prog;d.player.level=50;p.cls=null;p.tree={};p.flags.hadClass=false;
   const souls=d.SOULS.filter(s=>typeof s.use==='function').map(s=>({id:s.id,cls:null}));

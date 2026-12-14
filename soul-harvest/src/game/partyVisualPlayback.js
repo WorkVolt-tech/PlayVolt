@@ -37,7 +37,7 @@ export function samplePartyVisualPose(a,b,k,at){
  // Preserve explicit null: a current sender knows it has finished the attack.
  if(Object.hasOwn(chosen,'attackState')){
   p.attackState=liveAttack(chosen,at);
-  if(a!==b&&f>0&&f<1&&a.attackState?.id&&a.attackState.id===b.attackState?.id&&a.attackState.weapon===b.attackState.weapon&&a.attackState.weapon===p.weapon&&Number.isFinite(a.attackState.t)&&Number.isFinite(b.attackState.t)){
+  if(a!==b&&f>0&&f<1&&a.attackState?.id&&a.attackState.id===b.attackState?.id&&a.attackState.weapon===b.attackState.weapon&&a.attackState.weapon===p.weapon&&Number.isFinite(a.attackState.t)&&Number.isFinite(b.attackState.t)&&Number.isFinite(a.attackState.def?.dur)&&Number.isFinite(b.attackState.def?.dur)){
    const t=lerp(a.attackState.t,b.attackState.t,f);
    p.attackState=t<a.attackState.def.dur?{...a.attackState,t}:null;
   }
