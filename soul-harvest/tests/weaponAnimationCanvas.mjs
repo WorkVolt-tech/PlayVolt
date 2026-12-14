@@ -8,7 +8,7 @@ import {buildMoves} from './src/game/entities/movesets.js';
 import {drawHero} from './src/game/hero.js';
 import {airCarryPose} from './src/game/combat/airCarryPose.js';
 import {weaponVisual,resolvePeerKit} from './src/game/partyAppearance.js';
-import {EL_COL} from './src/game/loot/itemLook.js';
+const EL_COL={fire:['#ff7a2a','#ffd08a'],ice:['#7fd4ff','#e8f8ff'],lightning:['#ffe04a','#fffbd0'],poison:['#7acc2a','#d8ff9a'],holy:['#ffe08a','#fff8e0'],dark:['#9a4aff','#e0c0ff'],blood:['#ff2a3a','#ffb0b8']};
 import {normalizeRemoteAttack,remoteHeroPose} from './src/game/combat/remoteAttackPose.js';
 const run=()=>{
  const ids=['rusty_sword','reaper_scythe','twin_daggers','iron_greatsword','hunter_spear','woodcutter_axe','brawler_gauntlets','thorn_whip','hunter_bow','iron_crossbow','gnarled_staff','pocket_glock','old_revolver','rattler_mg','warden_rifle','hellmouth_bazooka','ember_wand'];
