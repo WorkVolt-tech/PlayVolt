@@ -195,10 +195,5 @@ applySignatures(ET);   // …and its own signature attack (variantAttacks.js)
 // which variant replaces which base creature in each region (2 of every 3 spawn points; the rest stay as they are)
 export {REGION_FOES} from '../world/encounterCatalogue.js';
 // what each boss leaves behind (soul ids)
-export const BOSS_SOULS = {
-  archivist:['skull','void'],sovereign:['void','holy'],
-  roadwarden: ['blood', 'bone'], warden: ['blood', 'drain'], thornwing: ['thorn', 'bat'], hollowstag: ['thorn', 'ghost'], colossus: ['bone', 'skull'], gravekeeper: ['skull', 'drain'],
-  bogmother: ['venom', 'drain'], toadking: ['venom'], clockwork: ['gear', 'lightning'], artificer: ['gear', 'fire'], frostwraith: ['ice', 'ghost'], rimetroll: ['ice', 'bone'],
-  seraph: ['holy', 'lightning'], mirrorknight: ['holy', 'shadow'], devourer: ['void', 'drain'],
-};
+export {BOSS_SOULS} from '../combat/enemyCatalogue.js';
 BOSS_TYPE.label = 'Crimson Warden'; BOSS_TYPE.hurtId='warden';
