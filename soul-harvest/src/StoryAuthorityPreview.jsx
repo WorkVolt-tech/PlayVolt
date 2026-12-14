@@ -12,6 +12,7 @@ import {ITEMS,DEFAULT_LOADOUT,resolveLoadout,restAngle} from './game/gear.js';
 import {drawHero} from './game/hero.js';
 import {remoteHeroPose} from './game/combat/remoteAttackPose.js';
 import {createStoryInput,createStoryPlayback,createStoryDiagnostics,createStoryHudGate,STORY_ACTIONS} from './game/combat/storyPreviewPlayback.js';
+import {sendDecision} from './game/partyTiming.js';
 import './multiplayerLobby.css';
 import './storyAuthorityPreview.css';
 const endpoint=import.meta.env.VITE_SOUL_HARVEST_PREVIEW_WS||'';
@@ -47,9 +48,9 @@ function StoryCanvas({playback,input,session,diagnostics}){
 }
 export default function StoryAuthorityPreview(){
  const [room,setRoom]=useState(()=>new URLSearchParams(location.search).get('room')||''),[name,setName]=useState(''),[weapon,setWeapon]=useState('rusty_sword'),[defense,setDefense]=useState('dash'),[testSoul,setTestSoul]=useState(''),[testWeaponSoul,setTestWeaponSoul]=useState(''),[testMastery,setTestMastery]=useState(false),[testClassSkill,setTestClassSkill]=useState(''),[status,setStatus]=useState('idle'),[state,setState]=useState(null),[seat,setSeat]=useState(null),[error,setError]=useState(''),[partySize,setPartySize]=useState(2),[metrics,setMetrics]=useState(null);
- const wsRef=useRef(null),credential=useRef(null),seatRef=useRef(null),ready=useRef(false),manual=useRef(false),playback=useRef(createStoryPlayback()),session=useRef({seat:null,playing:false,names:[]}),retry=useRef(null),input=useRef(null),roomRef=useRef(''),diagnostics=useRef(createStoryDiagnostics()),hudGate=useRef(createStoryHudGate()),showMetrics=new URLSearchParams(location.search).get('fps')==='1';
- if(!input.current)input.current=createStoryInput(msg=>{const ws=wsRef.current;if(ws?.readyState!==1||!ready.current||ws.bufferedAmount>4096)return false;ws.send(JSON.stringify({...msg,held:Object.fromEntries(Object.entries(msg.held).filter(([,v])=>v))}));diagnostics.current.sent(msg.seq,performance.now());return true;});
- function close(){manual.current=true;clearTimeout(retry.current);ready.current=false;input.current.disable();session.current.playing=false;const ws=wsRef.current;wsRef.current=null;ws?.close();}
+ const wsRef=useRef(null),credential=useRef(null),seatRef=useRef(null),ready=useRef(false),manual=useRef(false),playback=useRef(createStoryPlayback()),session=useRef({seat:null,playing:false,names:[]}),retry=useRef(null),blockedSince=useRef(null),input=useRef(null),roomRef=useRef(''),diagnostics=useRef(createStoryDiagnostics()),hudGate=useRef(createStoryHudGate()),showMetrics=new URLSearchParams(location.search).get('fps')==='1';
+ if(!input.current)input.current=createStoryInput(msg=>{const ws=wsRef.current;if(ws?.readyState!==1||!ready.current)return false;const decision=sendDecision(ws.bufferedAmount,performance.now(),blockedSince.current);blockedSince.current=decision.blockedSince;if(decision.reconnect){ready.current=false;session.current.playing=false;ws.close(4000,'congested');return false;}if(!decision.send)return false;ws.send(JSON.stringify({...msg,held:Object.fromEntries(Object.entries(msg.held).filter(([,v])=>v))}));diagnostics.current.sent(msg.seq,performance.now());return true;});
+ function close(){blockedSince.current=null;manual.current=true;clearTimeout(retry.current);ready.current=false;input.current.disable();session.current.playing=false;const ws=wsRef.current;wsRef.current=null;ws?.close();}
  function open(code,resume=false){
   if(!STORY_AUTHORITY_ENABLED||!codePattern.test(code)||(!resume&&!name.trim()))return;
   close();manual.current=false;roomRef.current=code;playback.current.reset();diagnostics.current.reset();hudGate.current.reset();setStatus('connecting');setError('');
@@ -66,7 +67,7 @@ export default function StoryAuthorityPreview(){
     if(can&&!ready.current){ready.current=true;input.current.enable(f.seq);}else if(!can&&ready.current){input.current.disable();ready.current=false;}
    }
   };
-  ws.onclose=()=>{if(!current())return;ready.current=false;input.current.disable();session.current.playing=false;setStatus('disconnected');};
+  ws.onclose=()=>{if(!current())return;blockedSince.current=null;ready.current=false;input.current.disable();session.current.playing=false;setStatus('disconnected');};
   ws.onerror=()=>{if(current())setError('Connection unavailable. The private story server may still be disabled.');};
  }
  useEffect(()=>{const map=codeMap(loadBinds()),down=e=>{if(e.repeat||e.target?.closest?.('input,select,textarea,button,[contenteditable]'))return;const k=(map[e.code]||[]).find(k=>STORY_ACTIONS.includes(k));if(k&&ready.current){e.preventDefault();input.current.press('key:'+e.code,k);}},up=e=>input.current.release('key:'+e.code),blur=()=>input.current.clear(),hidden=()=>{if(document.hidden)blur();};const t=setInterval(()=>input.current.flush(),200),mt=setInterval(()=>{if(showMetrics)setMetrics(diagnostics.current.stats(performance.now()));},1000);
