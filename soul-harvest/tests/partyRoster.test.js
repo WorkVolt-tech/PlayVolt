@@ -23,3 +23,18 @@ test('adaptive poll cadence',()=>{
  assert.equal(posePollInterval({party:'p',ready:true,shared:false,mixed:false}),1000);
  assert.equal(posePollInterval({party:'p',ready:false,shared:false,mixed:false}),80);
 });
+
+import {roomOverview,cleanObjective} from '../src/game/partyCampaignView.js';
+test('campaign room shows cross-map members and follows authenticated host transfer',()=>{
+ const members=[{id:'a',name:'A',online:true},{id:'b',name:'B',online:true},{id:'c',name:'C',online:false}];
+ const objective=n=>({main:{n,title:'Chapter '+n,goal:'Hunt',inventory:{gold:100000}},quests:[{id:'aldric',name:'Lost Beads',state:'active',progress:'Find beads'},{id:'done',state:'done'}]});
+ const self={map:'road1',objective:objective(1)},peers=[{id:'b',pose:{map:'wood1',objective:objective(2)}},{id:'outsider',pose:{map:'haven',objective:objective(99)}}];
+ const before=roomOverview({id:'party',host_id:'a',members},peers,'a',self);
+ assert.equal(before.host.map,'road1');assert.equal(before.host.objective.main.n,1);
+ assert.equal(before.members.find(m=>m.id==='b').map,'wood1');assert.equal(before.members.find(m=>m.id==='c').map,null);
+ assert.equal(before.members.some(m=>m.id==='outsider'),false);
+ assert.equal(before.host.objective.quests.length,1);assert.equal(before.host.objective.main.inventory,undefined);
+ const after=roomOverview({id:'party',host_id:'b',members:members.slice(1)},peers,'c',null);
+ assert.equal(after.host.id,'b');assert.equal(after.host.objective.main.n,2);
+ assert.equal(cleanObjective({main:{n:NaN}}),null);
+});
