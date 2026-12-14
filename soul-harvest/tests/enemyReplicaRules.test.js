@@ -152,12 +152,14 @@ test('Tower difficulty and equipment improve by floor, with guaranteed guardian 
   assert.ok(towerLootProfile(f).level>=towerLootProfile(f-1).level);
   assert.ok(towerLootProfile(f).level<=100);
  }
- assert.deepEqual(towerLootProfile(5,true),{level:40,chance:1,floor:'legendary'});
- assert.deepEqual(towerLootProfile(50,true),{level:85,chance:1,floor:'mythic'});
- assert.deepEqual(towerLootProfile(65,true),{level:100,chance:1,floor:'mythic'});
+ assert.deepEqual(towerLootProfile(5,true),{level:35,chance:1,floor:'legendary'});
+ assert.deepEqual(towerLootProfile(50,true),{level:80,chance:1,floor:'mythic'});
+ assert.deepEqual(towerLootProfile(70,true),{level:100,chance:1,floor:'mythic'});
  assert.equal(towerLootProfile(1,false,false).chance,.12);
  assert.equal(towerLootProfile(1,false,true).chance,.65);
  assert.equal(towerLootProfile(1,false,true,10).chance,1);
  assert.equal(towerLootProfile(1,false,false).floor,'rare');
  assert.equal(towerLootProfile(1,false,true).floor,'epic');
+ assert.deepEqual(towerLootProfile(1,false,true,1,true),{level:31,chance:1,floor:'epic'});
+ for(let floor=1;floor<=500;floor++){const plan=towerPlan(floor);assert.equal(plan.filter(d=>d.rewardBearer).length,1);assert.ok(plan[0].boss||plan[0].elite);}
 });
