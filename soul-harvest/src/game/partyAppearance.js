@@ -1,9 +1,9 @@
 // Cosmetic-only network data; no stats, inventory identifiers or reward authority.
 import {resolveLoadout,DEFAULT_LOADOUT,HAIR_STYLES} from './gear.js';
 const slots=['weapon','head','chest','cloak','hands','feet'];
-const color=(v,fallback=null)=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v:fallback;
+const color=(v,fallback=null)=>typeof v==='string'?(/^#[0-9a-f]{6}$/i.test(v)?v:/^#[0-9a-f]{3}$/i.test(v)?'#'+v.slice(1).split('').map(c=>c+c).join(''):fallback):fallback;
 const num=(v,min,max,fallback=0)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):fallback;
-const pair=v=>Array.isArray(v)&&v.length===2&&v.every(c=>color(c))?v.slice():null;
+const pair=v=>Array.isArray(v)&&v.length===2&&v.every(c=>color(c))?v.map(c=>color(c)):null;
 const elements=new Set(['fire','ice','lightning','poison','holy','dark','blood']);
 export function weaponVisual(w){
  if(!w)return null;
