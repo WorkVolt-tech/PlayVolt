@@ -241,3 +241,41 @@ test('Mythic rarity reaches exactly 5% at 250 total Luck, preserving Tower floor
   near(rarityProbabilities({floor:'mythic',luck}).mythic,1);
  }
 });
+
+import {GUARDIAN_SOULS,guardianMarbleId,guardianFromMarble} from '../src/game/loot/guardianSouls.js';
+import {createWeaponSoulEngine} from '../src/game/loot/weaponSoulEngine.js';
+import {createGearEffectRules} from '../src/game/loot/gearEffectRules.js';
+test('Tower guardian Mythics carry their own soul in every gear slot',()=>{
+ for(let floor=5;floor<=125;floor+=5){
+  const id=towerPlan(floor)[0].type,g=GUARDIAN_SOULS[id];assert.ok(g);
+  for(const [slot,bases] of Object.entries(WORLD_BASES)){
+   const item=rollItem(slot,bases[0],100,{rarity:'mythic',guardian:id});
+   assert.equal(item.guardian,id);assert.ok(validApprovedItem(item));
+   if(slot==='weapon')assert.equal(item.soul,g.base);
+   else{assert.equal(item.sockets[0].tier,2);assert.equal(guardianFromMarble(item.sockets[0].soul),id);}
+   assert.equal(rollItem(slot,bases[0],100,{rarity:'legendary',guardian:id}).guardian,undefined);
+  }
+ }
+});
+test('each guardian weapon signature deals damage through bounded existing release and distinct follow-up',()=>{
+ for(const [id,g] of Object.entries(GUARDIAN_SOULS)){
+  const player={x:0,y:0,dir:1,hp:100,maxHp:100,mp:100,maxMp:100,dead:false},foes=[0,20,40,60].map(wx=>({wx,y:0,hp:1000,maxHp:1000,type:{label:'Dummy'},vx:0,isBoss:false,dead:false}));
+  const delayed=[],fx=[];
+  const engine=createWeaponSoulEngine({player,kit:()=>({stats:{wsoul:{id:g.base,rank:1,guardian:id}}}),moves:()=>({type:'sword'}),targets:()=>foes,platforms:()=>[],meleeDamage:d=>({dmg:Math.round(d),crit:false}),bloodMult:()=>1,formOf:()=>null,formPayload:(fn,x,y,e,d)=>fn(x,y,e,d),enqueueFx:f=>fx.push(f),later:(ms,fn)=>delayed.push(fn),knock:()=>{},hitEnemy:(e,d)=>{e.hp-=d;}});
+  engine.classSoul(foes[0],100);
+  for(const fn of delayed)fn();
+  assert.ok(foes[0].hp<1000,id);assert.ok(foes.every(e=>e.hp>=840),id);
+  if(id!=='clockwork')assert.ok(delayed.length>0,id);
+  if(id==='mirrorknight')assert.ok(player.iframes>=500);
+  if(id==='clockwork')assert.ok(foes.every(e=>e.hp<1000));
+ }
+});
+test('guardian armor procs respect a common five-second cooldown',()=>{
+ for(const id of Object.keys(GUARDIAN_SOULS)){
+  const player={x:0,y:0,hp:100,maxHp:100,mp:100,maxMp:100},e={wx:20,y:0,hp:1000,type:{label:'Dummy'},vx:0},delayed=[];
+  const rules=createGearEffectRules({fighter:()=>player,stats:()=>({soulFx:{[guardianMarbleId(id)]:3}}),targets:()=>[e],random:()=>0,later:(ms,fn)=>delayed.push(fn),hitEnemy:(o,d)=>{o.hp-=d;}});
+  rules.onWeaponHit(e,100,false);for(const fn of delayed.splice(0))fn();
+  const after=e.hp;assert.ok(after<1000,id);rules.onWeaponHit(e,100,false);assert.equal(e.hp,after);
+  rules.tickGearEffects(5000);rules.onWeaponHit(e,100,false);assert.ok(e.hp<after,id);
+ }
+});
