@@ -1,3 +1,4 @@
+import {recordParticle} from '../combat/visualEvents.js';
 import {visualLimits,inView} from './visualBudget.js';
 import {verticalViewAnchor} from './viewRules.js';
 // Camera, screen flash/shake, particles, floating text, notifications, glow sprites, small math helpers.
@@ -17,6 +18,7 @@ export function updateCam(snap = false) {
 
 export function flash(c, a, sh = 0) { S.flashColor = c; S.flashAlpha = a; if (sh > 0) shake.t = sh; }
 export function addPart(wx, y, col, n = 6, spd = 3) {
+  recordParticle(wx,y,col,n,spd);
   const b=visualLimits(S.visualTier||0);
   if(!inView(wx,y,cam,VW,VH,180))return;
   n=Math.min(Math.ceil(n*b.density),Math.max(0,b.particles-particles.length));
