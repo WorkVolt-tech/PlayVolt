@@ -1,3 +1,4 @@
+import {drawStoryWeaponEffect} from '../loot/storyWeaponEffectRender.js';
 import {drawBaseSoulVisual} from './baseSoulVisuals.js';
 import {drawCreatureSoulVisual} from './creatureSoulVisuals.js';
 // Client-only rendering of server-confirmed ability poses. No effect updates or hit logic.
@@ -33,6 +34,7 @@ export function drawConfirmedAbilities(fighters){
   const deps={ctx,player:f,worldToScreen,glow,drawBat,jagged,strokePts};
   const drawSoul=o=>{if(!o.visualKind||!o.data)return false;const row={...o};if(o.visualKind.startsWith('creature_'))drawCreatureSoulVisual(o.visualKind,row,o.data,deps);else drawBaseSoulVisual(o.visualKind,row,o.data,deps);return true;};
   for(const o of fx.soulEffects||[])drawSoul(o);
+  for(const o of fx.weaponEffects||[])drawStoryWeaponEffect(ctx,o,worldToScreen,glow);
   for(const w of fx.masteryWaves||[]){const x=worldToScreen(w.x);ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=color(w.col);ctx.globalAlpha=.8;ctx.beginPath();ctx.moveTo(x-w.dir*24,w.y);ctx.lineTo(x-w.dir*8,w.y-w.height);ctx.lineTo(x+w.dir*8,w.y-w.height*.65);ctx.lineTo(x+w.dir*15,w.y);ctx.closePath();ctx.fill();ctx.restore();}
   for(const l of fx.legendary||[])drawLegendaryVisual(l.id,l.state,l.finished,f,{ctx,worldToScreen,cam,VH,glow,jagged,strokePts});
   for(const o of fx.arts||[])drawConfirmedArt(ctx,o,worldToScreen);
