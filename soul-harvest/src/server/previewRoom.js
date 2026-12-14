@@ -29,7 +29,14 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
  const phase=()=>closed?'closed':match?.result?'finished':match?'playing':'waiting';
  const publicState=()=>({version,phase:phase(),seats:seats.map(s=>s?{id:s.id,name:s.name,build:{...s.build},connected:!!s.peer}:null),match:match?{...rules.snapshot(match),events:eventLog.map(e=>({...e}))}:null});
  const send=(peer,msg)=>{try{peer.send(msg);}catch{/* transport closes independently */}};
- const broadcast=(durable=true)=>{if(durable)commit();const state=publicState();for(const s of seats)if(s?.peer)send(s.peer,{type:'state',state});};
+ // Reuse one serialized packet for real sockets. In-process test peers can still consume objects.
+ let batching=false,pendingBroadcast=false;
+ const publish=()=>{const msg={type:'state',state:publicState()};let wire;
+  for(const s of seats)if(s?.peer){if(typeof s.peer.sendSerialized==='function'){try{s.peer.sendSerialized(wire??=JSON.stringify(msg,story?roundVisualNumber:undefined));}catch{/* socket closes independently */}}else send(s.peer,msg);}
+ };
+ // Only round outgoing story presentation values (sub-millipixel precision), never checkpoints or physics.
+ function roundVisualNumber(key,value){return typeof value==='number'&&Number.isFinite(value)&&!Number.isInteger(value)&&Math.abs(value)<1e9?Math.round(value*1000)/1000:value;}
+ const broadcast=(durable=true)=>{if(durable)commit();if(batching){pendingBroadcast=true;return;}publish();};
  const reject=(peer,error)=>{send(peer,{type:'error',error});return false;};
  function receive(peer,msg){
   if(closed||!msg||typeof msg!=='object'||Array.isArray(msg))return reject(peer,'invalid message');
@@ -97,6 +104,7 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
   else if(match?.result&&advanced)broadcast(true);
   else if(!advanced&&clock%60===0&&seats.some(s=>s?.peer))broadcast(false);
  }
+ function tickBatch(steps){if(!Number.isInteger(steps)||steps<0||steps>5||batching)throw Error('invalid room tick batch');batching=true;try{for(let i=0;i<steps;i++)tick();}finally{batching=false;}if(pendingBroadcast){pendingBroadcast=false;publish();}}
  function inputAck(peer){const id=peers.get(peer);if(id===undefined||!match)return -1;const f=rules.snapshot(match).fighters.find(f=>f.id===id);return Number.isSafeInteger(f?.seq)?f.seq:-1;}
- return {receive,disconnect,tick,publicState,phase,checkpoint,inputAck,inputClock:()=>clock,isIdle:()=>closed||seats.every(s=>!s)};
+ return {receive,disconnect,tick,tickBatch,publicState,phase,checkpoint,inputAck,inputClock:()=>clock,isIdle:()=>closed||seats.every(s=>!s)};
 }
