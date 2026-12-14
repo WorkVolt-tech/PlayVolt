@@ -45,7 +45,7 @@ function head(x,y,r,flame=false,tier=0,roleName='Warrior',form=soulFormProfile()
 }
 function limb(x,y,ex,ey,tx,ty,w,col){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.lineTo(tx,ty);ctx.stroke();}
 function body(s,x,y,alpha){
-  const tier=soulEvolution(s.id).tier,form=soulFormProfile();
+  const tier=s.tier??soulEvolution(s.id).tier,form=s.form||soulFormProfile();
   const h=s.h,foot=h/2,step=s.ground?Math.sin(s.anim*.018)*Math.min(5,Math.abs(s.vx)*1.3):2;
   ctx.save();ctx.translate(x,y);ctx.scale(s.dir,1);ctx.globalAlpha*=alpha;
   // Spectral armor and trailing cloak, purple core / electric-blue highlights.
@@ -86,13 +86,13 @@ function body(s,x,y,alpha){
   }
   ctx.restore();
 }
-export function drawSummons(){
-  for(const s of soldiers){
-    const x=worldToScreen(s.x),y=s.y,evo=soulEvolution(s.id),tier=evo.tier;
+export function drawSummons(rows=soldiers){
+  for(const s of rows){
+    const x=worldToScreen(s.x),y=s.y,tier=s.tier??soulEvolution(s.id).tier;
     if(s.phase==='spirit'){
       for(let i=s.trail.length-1;i>=0;i--){const [tx,ty]=s.trail[i];aura(worldToScreen(tx),ty,8-i*.4,(1-i/10)*.65);}
       if(x<-45||x>VW+45||y<cam.y-45||y>cam.y+VH+45)continue;
-      aura(x,y,22+tier*5);head(x,y+Math.sin(s.anim*.015)*2,7,true,tier,s.role);continue;
+      aura(x,y,22+tier*5);head(x,y+Math.sin(s.anim*.015)*2,7,true,tier,s.role,s.form||soulFormProfile());continue;
     }
     if(x<-50||x>VW+50)continue;
     const k=s.phase==='rise'?clamp(s.age/460,0,1):1;
