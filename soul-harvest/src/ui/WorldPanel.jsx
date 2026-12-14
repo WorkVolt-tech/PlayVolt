@@ -24,7 +24,7 @@ function WorldMap({world,room}){
   const pos=id=>({x:PAD+layout[id][0]*CW,y:PAD+layout[id][1]*CH});
   function center(id){const el=box.current;if(!el||!id||!layout[id])return;const p=pos(id);el.scrollLeft=p.x+NW/2-el.clientWidth/2;el.scrollTop=p.y+NH/2-el.clientHeight/2;}
   useEffect(()=>{center(here?.id);setSelectedMap(null);},[here?.id]);
-  useEffect(()=>{if(selectedMap)center(selectedMap);},[selectedMap]);
+  useEffect(()=>{center(selectedMap||here?.id);},[selectedMap,direct,all]);
   const allEdges=mapEdges(info.maps),edges=allEdges.filter(e=>byId[e.from]&&byId[e.to]&&(!direct||e.from===selected?.id||e.to===selected?.id));
   const routes=useMemo(()=>routeMapEdges(layout,allEdges),[layout]);
   const routePoints=edges.flatMap(e=>routes[e.key]||[]);

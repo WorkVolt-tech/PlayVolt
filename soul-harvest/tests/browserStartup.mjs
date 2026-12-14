@@ -31,6 +31,28 @@ try{
  console.log('Main menu and playable canvas rendered without uncaught errors');
  await page.getByRole('button',{name:'Begin the hunt',exact:true}).click();
  assert.equal(await page.getByRole('dialog',{name:'Armory'}).count(),0);
+ // Verify the actual rendered world map, for every room (including optional and hidden areas).
+ await page.keyboard.press('m');
+ const mapDialog=page.getByRole('dialog',{name:'World Map',exact:true});
+ await mapDialog.waitFor();
+ await mapDialog.getByRole('button',{name:'Show all areas',exact:true}).click();
+ const catalogue=await page.evaluate(()=>window.soulHarvest.world.mapInfo().maps);
+ assert.equal(await mapDialog.locator('[data-area]').count(),catalogue.length);
+ for(const m of catalogue){
+  await mapDialog.locator('[data-area="'+m.id+'"]').dispatchEvent('click');
+  await page.waitForFunction(name=>document.querySelector('.wm-exits-head b')?.textContent===name,m.name);
+  const displayed=await mapDialog.locator('[data-door]').evaluateAll(rows=>rows.map(r=>[r.dataset.door,r.dataset.destination]).sort((a,b)=>a[0].localeCompare(b[0])));
+  assert.deepEqual(displayed,m.links.map(l=>[l.id,l.to]).sort((a,b)=>a[0].localeCompare(b[0])),m.id);
+ }
+ const paths=await mapDialog.locator('[data-path]').evaluateAll(rows=>rows.map(r=>r.dataset.path));
+ assert.equal(new Set(paths).size,paths.length);
+ assert.ok(paths.includes('sanc1|sanc3')&&paths.includes('sanc1|sanc3|shortcut'));
+ await mapDialog.locator('[data-area="crypt2"]').dispatchEvent('click');
+ await page.waitForFunction(()=>document.querySelector('.wm-exits-head b')?.textContent==='Bone Pit');
+ await mapDialog.getByRole('button',{name:'Direct paths only',exact:true}).click();
+ assert.deepEqual((await mapDialog.locator('[data-area]').evaluateAll(rows=>rows.map(r=>r.dataset.area))).sort(),['crypt1','crypt2','crypt_sentinel','swamp1']);
+ await mapDialog.getByRole('button',{name:'Close',exact:true}).click();
+ console.log('WORLD_MAP_ALL_AREAS '+JSON.stringify({areas:catalogue.length,doors:catalogue.reduce((n,m)=>n+m.links.length,0),paths:paths.length}));
  // A manual refresh must restore the active map, not the previous waystone.
  const checkpoint=await page.evaluate(()=>{const d=window.soulHarvest.debug,ws=d.world.prog.waystone;d.loadMap('road1');return ws;});
  await page.waitForFunction(()=>window.soulHarvest.partyPose()?.map==='road1');
