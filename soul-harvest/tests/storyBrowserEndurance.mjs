@@ -6,7 +6,7 @@ import {createPreviewRoom} from '../src/server/previewRoom.js';
 import {createStoryPreviewRules} from '../src/server/storyPreviewRules.js';
 const code='1234567890abcdef1234567890abcdef',url='http://127.0.0.1:4173/?storyAuthority=1&room='+code;
 const wsURL='wss://authority-test.workers.dev/story/'+code;
-const duration=60000,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const duration=180000,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const errors=[],clients=[],timers=new Set();
 let serial=0,serverError=null,checkpoint,commits=0;
@@ -18,22 +18,23 @@ let tickTimer,lastTick=performance.now(),carry=0;
 try{
  for(let i=0;i<4;i++){
   const mobile=i%2===1,context=await browser.newContext({viewport:mobile?{width:844,height:390}:{width:1000,height:650},hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
-  const page=await context.newPage(),c={page,i,mobile,ack:[],gaps:[],pending:new Map(),last:0,lastTick:-1,lastWire:0,packets:0,maxWire:0};
+  const page=await context.newPage(),c={page,i,mobile,ack:[],ackTimes:[],gaps:[],pending:new Map(),last:0,lastTick:-1,lastWire:0,packets:0,maxWire:0};
   clients.push(c);
   page.on('pageerror',e=>errors.push('client '+i+': '+e.message));
+  page.on('console',m=>{if(m.type()==='error'&&m.text().includes('Weapon renderer failed'))errors.push(m.text());});
   await page.addInitScript(()=>{window.__enduranceFrames=[];let last=performance.now();function frame(now){const d=now-last;last=now;if(d>0)window.__enduranceFrames.push(d);requestAnimationFrame(frame);}requestAnimationFrame(frame);});
   await context.route('https://**/*',r=>r.abort());
   await context.routeWebSocket(wsURL,ws=>{
-   let closed=false,outDue=0,inDue=0;
+   c.socket=ws;let closed=false,outDue=0,inDue=0;
    const schedule=(fn,dir)=>{const now=performance.now(),jitter=(Math.floor(now/1000)%7===0?95:15)+i*12;const due=Math.max(now+jitter,dir==='out'?outDue:inDue);if(dir==='out')outDue=due;else inDue=due;defer(()=>{if(!closed)fn();},Math.max(0,due-now));};
    const peer={send:m=>schedule(()=>ws.send(JSON.stringify(m)),'out'),sendSerialized:wire=>{
     schedule(()=>{const m=JSON.parse(wire).state.match,now=performance.now();
-     if(m&&m.tick>c.lastTick){if(c.last)c.gaps.push(now-c.last);c.last=now;c.lastTick=m.tick;c.packets++;c.maxWire=Math.max(c.maxWire,wire.length);const ack=m.fighters.find(f=>f.id===i)?.seq;for(const [seq,t] of c.pending)if(seq<=ack){c.ack.push(now-t);c.pending.delete(seq);}}
+     if(m&&m.tick>c.lastTick){if(c.last)c.gaps.push(now-c.last);c.last=now;c.lastTick=m.tick;c.packets++;c.maxWire=Math.max(c.maxWire,wire.length);const ack=m.fighters.find(f=>f.id===i)?.seq;for(const [seq,t] of c.pending)if(seq<=ack){c.ack.push(now-t);c.ackTimes.push({at:now,ms:now-t});c.pending.delete(seq);}}
      ws.send(wire);
     },'out');
    }};
    ws.onMessage(raw=>{const m=JSON.parse(raw);if(m.type==='input')c.pending.set(m.seq,performance.now());schedule(()=>{if(!room.receive(peer,m)&&m.type!=='input')throw Error('room rejected '+m.type);},'in');});
-   ws.onClose(()=>{closed=true;room.disconnect(peer);});
+   ws.onClose(()=>{closed=true;c.pending.clear();room.disconnect(peer);});
   });
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.getByLabel('Nickname').fill('Endurance '+i);
@@ -53,7 +54,7 @@ try{
  // Controlled combat near the starting safe area, using original gameplay input.
  const control=async(c,k,down)=>{if(c.mobile){const b=c.page.getByRole('button',{name:k==='j'?'Attack':k==='a'?'Left':'Skill 2',exact:true});await b.dispatchEvent(down?'pointerdown':'pointerup',{pointerId:k==='j'?7:k==='a'?8:9,pointerType:'touch',bubbles:true});}else await c.page.keyboard[down?'down':'up'](k);};
  await Promise.all(clients.map(c=>control(c,'a',true)));await sleep(600);await Promise.all(clients.map(c=>control(c,'a',false)));
- let cycles=0;
+ let cycles=0,recoveryMs=null;
  while(performance.now()-begin<duration){
   if(serverError)throw serverError;
   assert.equal(room.phase(),'playing','encounter ended during endurance');
@@ -61,20 +62,30 @@ try{
   await Promise.all(clients.map(c=>control(c,'j',false)));
   if(cycles++%5===0){await Promise.all(clients.map(c=>control(c,'2',true)));await sleep(100);await Promise.all(clients.map(c=>control(c,'2',false)));}
   await sleep(300);
+  if(recoveryMs===null&&performance.now()-begin>=60000){
+   const c=clients[3],started=performance.now();c.socket.close({code:1001,reason:'endurance reconnect'});
+   await until(()=>room.publicState().seats[3]?.connected===false,'disconnect not observed');
+   const paused=room.publicState().match.tick;await sleep(500);assert.equal(room.publicState().match.tick,paused,'simulation advanced during outage');
+   await c.page.getByRole('button',{name:'Reconnect'}).click();
+   await until(()=>room.publicState().seats.every(s=>s?.connected)&&room.publicState().match.tick>paused,'endurance reconnect failed');
+   recoveryMs=Math.round(performance.now()-started);
+   for(const client of clients){client.last=0;client.pending.clear();if(!client.mobile)await client.page.locator('canvas').click();}
+  }
  }
  const elapsed=performance.now()-begin,final=room.publicState().match;
- assert.ok(final.tick>=3000,'simulation fell more than 10 seconds behind wall time');
- assert.ok(commits>=10&&JSON.stringify(checkpoint).length<1900000,'checkpoint budget');
+ assert.ok(final.tick>=9900,'simulation fell more than 15 seconds behind wall time');
+ assert.ok(recoveryMs!==null,'recovery test did not execute');
+ assert.ok(commits>=30&&JSON.stringify(checkpoint).length<1900000,'checkpoint budget');
  const pct=(a,p)=>{const v=[...a].sort((x,y)=>x-y);return Math.round(v[Math.min(v.length-1,Math.floor(v.length*p))]||0);};
  const metrics=[];
  for(const c of clients){
   const frames=await c.page.evaluate(()=>window.__enduranceFrames);
-  assert.ok(c.packets>500&&c.ack.length>=20,'client did not receive sustained traffic');
+  assert.ok(c.packets>2500&&c.ack.length>=100,'client did not receive sustained traffic');
   assert.equal(final.fighters[c.i].weapon,weapons[c.i]);
   assert.ok(c.maxWire<65536);
-  assert.ok(frames.length>300,'canvas browser frame clock stopped');
-  metrics.push({seat:c.i,weapon:weapons[c.i],snapshots:c.packets,ackP50Ms:pct(c.ack,.5),ackP95Ms:pct(c.ack,.95),snapshotGapP95Ms:pct(c.gaps,.95),rafP95Ms:pct(frames,.95),rafMaxMs:Math.round(Math.max(...frames)),maxWireChars:c.maxWire});
+  assert.ok(frames.length>900,'canvas browser frame clock stopped');
+  metrics.push({seat:c.i,weapon:weapons[c.i],snapshots:c.packets,ackP50Ms:pct(c.ack,.5),ackP95Ms:pct(c.ack,.95),firstMinuteAckP95Ms:pct(c.ackTimes.filter(x=>x.at>=begin&&x.at<begin+60000).map(x=>x.ms),.95),lastMinuteAckP95Ms:pct(c.ackTimes.filter(x=>x.at>=begin+120000).map(x=>x.ms),.95),snapshotGapP95Ms:pct(c.gaps,.95),rafP95Ms:pct(frames,.95),rafMaxMs:Math.round(Math.max(...frames)),maxWireChars:c.maxWire});
  }
  assert.deepEqual(errors,[]);if(serverError)throw serverError;
- console.log('STORY_BROWSER_ENDURANCE '+JSON.stringify({elapsedMs:Math.round(elapsed),ticks:final.tick,commits,metrics}));
+ console.log('STORY_BROWSER_ENDURANCE '+JSON.stringify({elapsedMs:Math.round(elapsed),ticks:final.tick,commits,recoveryMs,metrics}));
 }finally{clearInterval(tickTimer);for(const t of timers)clearTimeout(t);await browser.close();}
