@@ -10,9 +10,10 @@ import {game} from './game.js';
 import {sharedAdaptiveAttacks} from './entities/enemy.js';
 import {regionalShotRenderer} from './entities/variantAttacks.js';
 import {enemyVisualState,applyEnemyVisualState,enemyAttackIdentity,resolveEnemyAttackIdentity} from './combat/sharedEnemyVisuals.js';
-import {world,save,grantSharedLoot,grantSharedProgress,restoreSharedEnemy,prepareSharedCandidate,createSharedTrialEnemy,restoreSharedTrialEnemy,createSharedTowerEnemy,restoreSharedTowerEnemy,updateSharedTowerFloor} from './world/world.js';
+import {world,save,grantSharedLoot,grantSharedProgress,restoreSharedEnemy,prepareSharedCandidate,createSharedTrialEnemy,restoreSharedTrialEnemy,createSharedTowerEnemy,restoreSharedTowerEnemy,updateSharedTowerFloor,createSharedSpecialEnemy,restoreSharedSpecialEnemy,updateSharedSpecialStage} from './world/world.js';
 import {player} from './entities/player.js';
 import {expectedEnemyKeys,confirmedEnemyRoster,retainSharedActors} from './combat/sharedEnemyRoster.js';
+import {specialMap,specialPlan,specialRoster,specialLast} from './combat/sharedSpecialRules.js';
 import {towerPlan,towerRoster} from './combat/sharedTowerRules.js';
 import {trialPlan,trialRoster} from './combat/sharedTrialRules.js';
 let context=null,serial=0,attacks=[],seen=new Map();
@@ -23,11 +24,21 @@ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,finite(v,lo)));
 let partyMode=false;
 export const sharedPreview=()=>partyMode;
 export function setSharedPartyMode(active){partyMode=!!active;if(!partyMode)resetShared();}
-export function sharedWorld(){return partyMode&&(S.mode==='world'||S.mode==='survival'||S.mode==='tower');}
+export function sharedWorld(){return partyMode&&(S.mode==='world'||S.mode==='survival'||S.mode==='tower'||S.mode==='lair'||S.mode==='curse');}
 export function sharedEnemyVisible(e){return !sharedWorld()||!!(context?.ready&&context.map===world.mapId&&e.sharedManaged);}
 export function pruneSharedEnemies(){if(sharedWorld()&&context?.ready)game.enemies=retainSharedActors(game.enemies,context.expected);}
 export function resetShared({preserveDamage=false}={}){context=null;if(!preserveDamage)damageOutbox.clear();attacks=[];seen.clear();serial++;}
 export function beginShared(party,map){if(context?.party!==party||context?.map!==map){resetShared({preserveDamage:true});damageOutbox.retainParty(party);context={party,map,expected:expectedEnemyKeys(world.map),missing:expectedEnemyKeys(world.map),ready:false,suspended:true,bosses:new Map()};}return serial;}
+function specialOptions(anchor=player.x){return {x:anchor,width:world.map.w,ground:world.map.floor,boss:world.map.curse?.boss,level:world.map.lvl};}
+function specialCandidates(now){
+ if(!specialMap(context.map)||!context.leader)return null;
+ if(!context.ready)return (context.specialPlan||[]).filter(d=>context.missing.includes(d.key)).map(createSharedSpecialEnemy).filter(Boolean);
+ if(context.nextStageAt!=null&&now>=context.nextStageAt){
+  if(!context.pendingPlan)context.pendingPlan=specialPlan(context.map,context.period,(context.stage||0)+1,specialOptions());
+  return context.pendingPlan.map(createSharedSpecialEnemy).filter(Boolean);
+ }
+ return null;
+}
 function towerCandidates(now){
  if(context.map!=='ascension_tower'||!context.leader)return null;
  if(!context.ready)return (context.towerPlan||[]).filter(d=>context.missing.includes(d.key)).map(createSharedTowerEnemy).filter(Boolean);
@@ -46,12 +57,23 @@ function trialCandidates(now){
  }
  return null;
 }
-export function sharedBatch(){if(!context||!context.probed){return {events:[],seeds:[],hits:[]};}if(context.map!=='trial'&&context.map!=='ascension_tower'&&context.leader&&!context.ready)for(const key of context.missing)prepareSharedCandidate(key);const now=performance.now();attacks=attacks.filter(e=>now-e.created<5000);const events=context.ready&&context.leader?attacks.slice(0,40):[];let candidates=towerCandidates(now)??trialCandidates(now)??game.enemies.filter(e=>context.leader&&!e.dead&&(context.ready?e.sharedManaged&&context.expected.includes(e.partyKey):context.missing.includes(e.partyKey)));const cap=100-events.length;if(candidates.length>cap&&context.ready&&!context.pendingPlan){const start=(context.seedCursor||0)%candidates.length;candidates=candidates.slice(start).concat(candidates.slice(0,start));context.seedCursor=start+cap;}return {events,seeds:[...events.map(({created,...event})=>({key:'attack_event',event:{...event,queuedAge:Math.max(0,now-created)}})),...candidates.slice(0,cap).map(e=>({key:e.partyKey,generation:e.sharedGeneration||0,homeX:e.sharedHomeX??e.wx,homeY:e.sharedHomeY??e.y,respawn:e.sharedRespawnMs||14000,hp:e.sharedBaseHp||e.maxHp,xp:Math.max(1,Math.round((e.type.xp||8)*(e.xpMul||1))),loot:{type:e.sharedTowerType||e.type.hurtId||null,boss:e.bossDef?.t||null,elite:!!e.elite},x:e.wx,y:e.y,pose:{...enemyVisualState(e),...(e.sharedTowerType?{towerType:e.sharedTowerType,towerAnchor:e.sharedTowerAnchor,towerFloor:e.sharedTowerFloor}:{}),...(e.sharedTrialType?{trialType:e.sharedTrialType,trialAnchor:e.sharedTrialAnchor,trialView:e.sharedTrialView,spawnDelay:e.sharedSpawnDelay||0}:{}),attackId:enemyAttackIdentity(e),dir:e.dir,state:e.state,stateT:e.stateT,animT:e.animT,hidden:!!e.hidden,ground:!!e.onGround,attack:Object.keys(e.type.attacks||{}).find(k=>e.type.attacks[k]===e.atk?.original)||null,windup:e.atk?.windup,active:e.atk?.active,recover:e.atk?.recover,heavy:!!e.atk?.heavy,swing:!!e.atk?.swing,pose:e.atk?.pose||null}}))],hits:context?damageOutbox.batch(context.party,context.map):[]};}
+export function sharedBatch(){if(!context||!context.probed){return {events:[],seeds:[],hits:[]};}if(context.map!=='trial'&&context.map!=='ascension_tower'&&!specialMap(context.map)&&context.leader&&!context.ready)for(const key of context.missing)prepareSharedCandidate(key);const now=performance.now();attacks=attacks.filter(e=>now-e.created<5000);const events=context.ready&&context.leader?attacks.slice(0,40):[];let candidates=specialCandidates(now)??towerCandidates(now)??trialCandidates(now)??game.enemies.filter(e=>context.leader&&!e.dead&&(context.ready?e.sharedManaged&&context.expected.includes(e.partyKey):context.missing.includes(e.partyKey)));const cap=100-events.length;if(candidates.length>cap&&context.ready&&!context.pendingPlan){const start=(context.seedCursor||0)%candidates.length;candidates=candidates.slice(start).concat(candidates.slice(0,start));context.seedCursor=start+cap;}return {events,seeds:[...events.map(({created,...event})=>({key:'attack_event',event:{...event,queuedAge:Math.max(0,now-created)}})),...candidates.slice(0,cap).map(e=>({key:e.partyKey,generation:e.sharedGeneration||0,homeX:e.sharedHomeX??e.wx,homeY:e.sharedHomeY??e.y,respawn:e.sharedRespawnMs||14000,hp:e.sharedBaseHp||e.maxHp,xp:Math.max(1,Math.round((e.type.xp||8)*(e.xpMul||1))),loot:{type:e.sharedSpecialType||e.sharedTowerType||e.type.hurtId||null,boss:e.bossDef?.t||null,elite:!!e.elite},x:e.wx,y:e.y,pose:{...enemyVisualState(e),...(e.sharedSpecialType?{specialType:e.sharedSpecialType,specialAnchor:e.sharedSpecialAnchor}:{}),...(e.sharedTowerType?{towerType:e.sharedTowerType,towerAnchor:e.sharedTowerAnchor,towerFloor:e.sharedTowerFloor}:{}),...(e.sharedTrialType?{trialType:e.sharedTrialType,trialAnchor:e.sharedTrialAnchor,trialView:e.sharedTrialView,spawnDelay:e.sharedSpawnDelay||0}:{}),attackId:enemyAttackIdentity(e),dir:e.dir,state:e.state,stateT:e.stateT,animT:e.animT,hidden:!!e.hidden,ground:!!e.onGround,attack:Object.keys(e.type.attacks||{}).find(k=>e.type.attacks[k]===e.atk?.original)||null,windup:e.atk?.windup,active:e.atk?.active,recover:e.atk?.recover,heavy:!!e.atk?.heavy,swing:!!e.atk?.swing,pose:e.atk?.pose||null}}))],hits:context?damageOutbox.batch(context.party,context.map):[]};}
 export function applyShared(data,token,hits,events=[]){
  if(token!==serial||!context||data?.party!==context.party||world.mapId!==context.map)return false;
  if(!Array.isArray(data.enemies))return false;
  context.probed=true;
  let input=data.enemies;
+ if(specialMap(context.map)){
+  if(!Number.isInteger(data.period)||!Number.isInteger(data.day))return false;
+  const tr=specialRoster(input,data.period),now=performance.now();
+  if(context.period!==data.period||context.stage!==tr.stage){context.period=data.period;context.stage=tr.stage;context.pendingPlan=null;context.nextStageAt=null;}
+  context.specialPlan=tr.stage?specialPlan(context.map,data.period,tr.stage,specialOptions(tr.anchor)):[];
+  context.expected=context.specialPlan.map(d=>d.key);input=tr.current;
+  const complete=confirmedEnemyRoster(context.expected,input).complete,cleared=complete&&input.every(r=>r.hp===0);
+  if(cleared&&tr.stage<specialLast(context.map))context.nextStageAt??=now+(tr.stage?(world.lair?2200:2400):1800);
+  else context.nextStageAt=null;
+  updateSharedSpecialStage(tr.stage,cleared,data.period,data.day);
+ }
  if(context.map==='ascension_tower'){
   const tr=towerRoster(input),now=performance.now();
   if(context.floor!==tr.floor){context.floor=tr.floor;context.pendingPlan=null;context.nextFloorAt=null;}
@@ -79,9 +101,10 @@ export function applyShared(data,token,hits,events=[]){
  damageOutbox.acknowledge(context.party,context.map,hits);
  const firstSnapshot=!context.ready;
  const now=performance.now();const rows=roster.rows;context.ready=true;context.suspended=false;context.size=clamp(data.size,1,4);context.leader=!!data.leader;context.last=performance.now();
- for(const row of rows.values()){if(context.map==='trial'||context.map==='ascension_tower')continue;const boss=bossSnapshot(row);if(!boss)continue;const previous=context.bosses.get(boss.flag);context.bosses.set(boss.flag,boss);if(boss.dead)context.deadBoss=boss.flag;else if(context.deadBoss===boss.flag)context.deadBoss=null;if(!data.leader&&previous?.generation===boss.generation&&previous.phase>0&&boss.phase===3&&previous.phase<3)notif('☩ Desperation phase — '+(world.map?.boss?.name||'Boss'));}
+ for(const row of rows.values()){if(context.map==='trial'||context.map==='ascension_tower'||specialMap(context.map))continue;const boss=bossSnapshot(row);if(!boss)continue;const previous=context.bosses.get(boss.flag);context.bosses.set(boss.flag,boss);if(boss.dead)context.deadBoss=boss.flag;else if(context.deadBoss===boss.flag)context.deadBoss=null;if(!data.leader&&previous?.generation===boss.generation&&previous.phase>0&&boss.phase===3&&previous.phase<3)notif('☩ Desperation phase — '+(world.map?.boss?.name||'Boss'));}
  if(data.leader){const sentEvents=new Set(events.map(e=>e.id));attacks=attacks.filter(e=>!sentEvents.has(e.id));}else{attacks=[];for(const event of data.attacks||[])receiveAttack(event);}
- if(context.map==='ascension_tower'){for(const d of context.towerPlan)restoreSharedTowerEnemy(d,rows.get(d.key));}
+ if(specialMap(context.map)){for(const d of context.specialPlan)restoreSharedSpecialEnemy(d,rows.get(d.key));}
+ else if(context.map==='ascension_tower'){for(const d of context.towerPlan)restoreSharedTowerEnemy(d,rows.get(d.key));}
  else if(context.map==='trial'){for(const d of context.trialPlan)restoreSharedTrialEnemy(d,rows.get(d.key));}
  else for(const [key,r] of rows)restoreSharedEnemy(key,r);
  if(firstSnapshot)game.enemies=game.enemies.filter(e=>rows.get(e.partyKey)?.hp>0);
