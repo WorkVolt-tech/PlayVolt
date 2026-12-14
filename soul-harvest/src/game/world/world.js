@@ -12,7 +12,7 @@ import { encounterBalance, journeyBalance } from '../combat/difficulty.js';
 import { transferSummons, bindSoulProgress } from '../combat/summons.js';
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
 import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
-import {normalizeClassProgress,classLevelAllowed} from '../combat/classCatalogue.js';
+import {normalizeClassProgress,classLevelAllowed,visibleClassIds} from '../combat/classCatalogue.js';
 import { ART_MODE, ASCEND_LEVEL, CLASS_UNLOCK_LEVEL, CLASSES, NODE, SP_PER_LEVEL, applyTree, ascendWhy, bindTree, branchPts, canLearn, chooseClass, classFit, classSkillScale, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
 import { DEFENSES, DEFENSE_IDS } from '../combat/defense.js';
 import { MASTERY, applyMastery, bindMastery, gainMastery, levelOf, resetMasteryFx, unlocks } from '../combat/mastery.js';
@@ -185,7 +185,7 @@ export function startWorld(equippedIds = []) {
   loadMap(LAB?'soul_lab':WAYSTONE_MAP[ws]||START.map,ws);
   if(LAB)labTargets('cluster');
   else checkTrials(); // recover already-earned adventure requirements on loaded saves
-  if (!LAB&&!world.prog.flags.prologue && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'story', first: true }), 400);   // first thing: the story, then a class
+  if (!LAB&&!world.prog.flags.prologue && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'story', first: true }), 400);   // first thing: the story; class selection waits until level 25
   else if (!LAB&&!world.prog.cls && player.level>=CLASS_UNLOCK_LEVEL && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 400);
 }
 export function updateGold() { const el = document.getElementById('gold-display'); if (el && world.prog) el.textContent = world.prog.gold; }
@@ -1202,7 +1202,7 @@ export function treeInfo() {
     mp: n.mp || 0, cd: n.cd || 0, scale: n.scale ? scaleText(n.scale, n.blood) : '', dmg: n.base ? skillDmg(n.id, Math.max(1, p.tree[n.id] || 0)) : 0 });
   return { cls: p.cls, sp: p.sp, level: player.level, gold: p.gold, respec: respecCost(), spent: spentPts(),
     classUnlockLevel: CLASS_UNLOCK_LEVEL, canChooseClass: classLevelAllowed(player.level,false,LAB), ascendLevel: ASCEND_LEVEL, canAscend: player.level >= ASCEND_LEVEL && !(p.cls && !CLASSES[p.cls].ascended) && !p.flags.hadClass,
-    classes: Object.entries(CLASSES).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, attrs: c.attrs, blurb: c.blurb, fit: classFit(id), aff: c.aff && c.aff.text, ascended: !!c.ascended, innate: c.innate && c.innate.text, locked: ascendWhy(id, p.cls), form: formText(id), formCol: (formInfo(id) || {}).col,
+    classes: visibleClassIds(player.level,p,CLASSES,LAB).map(id=>[id,CLASSES[id]]).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, attrs: c.attrs, blurb: c.blurb, fit: classFit(id), aff: c.aff && c.aff.text, ascended: !!c.ascended, innate: c.innate && c.innate.text, locked: ascendWhy(id, p.cls), form: formText(id), formCol: (formInfo(id) || {}).col,
       branches: c.branches.map(b => ({ id: b.id, name: b.name, role: b.role, pts: branchPts(b.id), nodes: b.nodes.map(node) })) })) };
 }
 export function pickClass(cid) { if (world.prog.cls) return false; const ok = chooseClass(cid); if (ok) { markAP(); if (S.reapplyKit) S.reapplyKit(); save(); } return ok; }
