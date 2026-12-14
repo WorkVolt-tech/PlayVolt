@@ -9,13 +9,13 @@ const noop=()=>{};
 export function createRangedCombat({player,kit,moves,targets,platforms,ammo=rules.createAmmo(),wshots=[],momentum,shotMarks,recordMachineRound,
  meleeDamage,critMult,bloodMult,spellPower,onWeaponHit,onMasteryHit,knock,staffCast,wandAttunement,soulShot=()=>null,shotPayload=noop,
  hitEnemy=(e,d)=>e.hit(d),setStatus=(e,k,s)=>{e[k]=s;},now=Date.now,random=Math.random,visualRandom=()=>.5,
- addFx,context=()=>null,worldToScreen=x=>x,addPart=noop,floatTxt=noop,impact=noop,hitStop=noop,updateHP=noop,updateMP=noop,reloadFx=noop}){
+ addFx,context=()=>null,worldToScreen=x=>x,addPart=noop,floatTxt=noop,impact=noop,hitStop=noop,updateHP=noop,updateMP=noop,reloadFx=noop,onShot=noop}){
  function syncAmmo(){rules.syncAmmo(ammo,moves(),kit()?.stats||{});}
  function canFire(){return rules.canFire(ammo,moves(),kit()?.stats||{},momentum.storm,reloadFx);}
 function pushShot(x, y, vx, vy, sh, dmg, extra = {}) {
   const st = kit().stats;
   wshots.push({ ...sh, aoe: sh.aoe ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0, col: extra.spectral ? '#c8a0ff' : sh.col, x, y, x0: x, vx, vy, dmg: Math.round(dmg), kb: 4 * (1 + (st.stagger || 0) / 100),
-    hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir: Math.sign(vx) || player.dir, trail: [], ...extra });
+    hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir: Math.sign(vx) || player.dir, trail: [], ...extra });onShot(wshots.at(-1));
 }
 function fireShots(p, d) {
   if(d.shot?.kind==='summon'){staffCast(p,d);return;}
@@ -40,7 +40,7 @@ function fireShots(p, d) {
     const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
     const am = FAMILY[moves().type] === 'firearm' && st.ammo && AMMO[st.ammo];
     const look = kit().gear.weapon.look, el = look && look.el, elCol = el && look.elCol;   // the weapon's element rides on its shots
-    wshots.push({ ...sh, weapon:moves().type, momentumTracer:hot?(momentum.storm>0?'#ffad52':'#ffdf86'):null, wandElement:att?.id, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: sh.staffBolt ? col : att ? att.col : soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, ...(sh.staffBolt?{staffLaunch:{x:p.x,y:p.y-4},staffGround:d.id==='soulbolt'}:{}), vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.max(1,Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1))), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });
+    wshots.push({ ...sh, weapon:moves().type, momentumTracer:hot?(momentum.storm>0?'#ffad52':'#ffdf86'):null, wandElement:att?.id, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: sh.staffBolt ? col : att ? att.col : soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, ...(sh.staffBolt?{staffLaunch:{x:p.x,y:p.y-4},staffGround:d.id==='soulbolt'}:{}), vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.max(1,Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1))), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });onShot(wshots.at(-1));
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
   addPart(p.x + dir * (shoulderShot ? shoulderShot[0] : SHOULDER.x + reachAt(d.aim) + reach0),
