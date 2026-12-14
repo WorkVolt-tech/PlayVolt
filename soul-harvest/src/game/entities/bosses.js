@@ -39,15 +39,15 @@ export function updateHazards(dt) {
 const floorAt = (x, y = player.y) => surfaceAt(x, y);
 function groundHazard(x,style,h,opts={}){hazard(groundHazardOptions(surfaceAt,player.y,x,style,h,opts));}
 
-export function drawHazards() {
+export function drawHazards(rows=hazards,{particles=true}={}) {
   const now = Date.now();
-  for (const h of hazards) {
+  for (const h of rows) {
     const sx = worldToScreen(h.x); if (h.style !== 'beam' && (sx < -80 || sx > VW + 80)) continue;
     const warn = h.t < h.warn, k = warn ? h.t / h.warn : Math.min(1, (h.t - h.warn) / 90), out = Math.max(0, (h.t - h.warn - h.active) / 260);
     ctx.save(); ctx.globalAlpha = 1 - out;
     switch (h.style) {
       case 'roots': {                                   // cracks glow, then thorned roots burst up
-        if (warn) { ctx.fillStyle = `rgba(150,230,90,${.25 + k * .5})`; ctx.fillRect(sx - h.w / 2, h.floor - 3, h.w, 3); if (Math.random() < .3) addPart(h.x + (Math.random() - .5) * h.w, h.floor, '#6a5a2a', 1, 1.5); break; }
+        if (warn) { ctx.fillStyle = `rgba(150,230,90,${.25 + k * .5})`; ctx.fillRect(sx - h.w / 2, h.floor - 3, h.w, 3); if (particles && Math.random() < .3) addPart(h.x + (Math.random() - .5) * h.w, h.floor, '#6a5a2a', 1, 1.5); break; }
         for (let i = -1; i <= 1; i++) {
           const hh = h.h * k * (i ? .7 : 1), bx = sx + i * 8;
           ctx.fillStyle = '#3a2a14'; ctx.beginPath(); ctx.moveTo(bx - 6, h.floor); ctx.quadraticCurveTo(bx + i * 6, h.floor - hh * .6, bx + i * 3, h.floor - hh); ctx.lineTo(bx + 6, h.floor); ctx.fill();
@@ -94,7 +94,7 @@ export function drawHazards() {
       }
       case 'steam': {                                   // a vent hisses, then blasts a jet of steam
         ctx.fillStyle = '#6a4a1e'; ctx.fillRect(sx - 12, h.floor - 4, 24, 4);
-        if (warn) { if (Math.random() < .4) addPart(h.x + (Math.random() - .5) * 10, h.floor - 4, '#e8e0d0', 1, 1.2); break; }
+        if (warn) { if (particles && Math.random() < .4) addPart(h.x + (Math.random() - .5) * 10, h.floor - 4, '#e8e0d0', 1, 1.2); break; }
         const g = ctx.createLinearGradient(0, h.floor, 0, h.floor - h.h); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sx - 10, h.floor); ctx.lineTo(sx - h.w / 2 - 6, h.floor - h.h); ctx.lineTo(sx + h.w / 2 + 6, h.floor - h.h); ctx.lineTo(sx + 10, h.floor); ctx.fill();
         break;
