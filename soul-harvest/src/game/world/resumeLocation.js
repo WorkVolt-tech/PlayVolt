@@ -1,8 +1,8 @@
 // A session resume is distinct from death/fast-travel checkpoint selection.
 // Older saves already contain map; the optional grounded position is new.
-export function resumeMap(save,maps,checkpoint,start){
+export function resumeMap(save,maps,checkpoint,start,allowTower=false){
  const id=save?.map;
- return typeof id==='string'&&Object.hasOwn(maps,id)&&(!maps[id].mode||maps[id].mode==='world'||id==='trial')?id:checkpoint||start;
+ return typeof id==='string'&&Object.hasOwn(maps,id)&&(!maps[id].mode||maps[id].mode==='world'||id==='trial'||(allowTower&&id==='ascension_tower'))?id:checkpoint||start;
 }
 export function safeResumePosition(p,map,platforms,w=22,h=36){
  if(!p||!map||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<w/2||p.x>map.w-w/2||p.y<h/2||p.y>map.h-h/2)return null;
