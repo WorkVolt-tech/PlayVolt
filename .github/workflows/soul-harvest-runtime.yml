@@ -50,6 +50,8 @@ jobs:
           if-no-files-found: error
       - name: Install browser smoke test runner
         run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Render all weapon attack poses in Chromium
+        run: node tests/weaponAnimationCanvas.mjs
       - name: Boot production bundle in Chromium
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-preview.log 2>&1 &
