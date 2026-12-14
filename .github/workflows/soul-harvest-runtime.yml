@@ -35,6 +35,7 @@ jobs:
         if: always()
         env:
           VITE_SOUL_HARVEST_STORY_PREVIEW: 'true'
+          VITE_SOUL_HARVEST_WEAPON_AUDIT: 'true'
           VITE_SOUL_HARVEST_PREVIEW_WS: 'wss://authority-test.workers.dev'
         run: npm ci && npm run build
       - name: Bundle isolated authoritative Worker
@@ -64,6 +65,12 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node tests/storyAuthorityBrowser.mjs
+      - name: All 17 weapons on the receiving multiplayer canvas
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-remote-weapons.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/remoteWeaponCanvas.mjs
       - name: Export verified public Worker bundle for deployment
         if: github.ref == 'refs/heads/soul-harvest/crimson-keep-phaser'
         run: |
