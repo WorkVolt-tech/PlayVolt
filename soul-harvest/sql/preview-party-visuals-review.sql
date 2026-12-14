@@ -34,6 +34,7 @@ begin
  clean:=clean||jsonb_strip_nulls(jsonb_build_object(
   'mapVisit',case when jsonb_typeof(pose_in->'mapVisit')='number' then greatest(0,least(100000000,(pose_in->>'mapVisit')::numeric)) end,
   'climb',coalesce(pose_in->>'climb'='true',false),
+  'stonePose',case when jsonb_typeof(pose_in->'stonePose'->'t')='number' then jsonb_build_object('t',greatest(0,least(1600,(pose_in->'stonePose'->>'t')::numeric))) end,
   'squash',case when jsonb_typeof(pose_in->'squash')='number' then greatest(-1,least(1,(pose_in->>'squash')::numeric)) end,
   'runPhase',case when jsonb_typeof(pose_in->'runPhase')='number' then greatest(0,least(10000000,(pose_in->>'runPhase')::numeric)) end,
   'castCol',case when pose_in->>'castCol' ~ '^#[a-fA-F0-9]{6} where user_id=u and party_id=pid;
@@ -50,7 +51,7 @@ end;$function$
   'fxEvents',(select coalesce(jsonb_agg(e order by ord),'[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(pose_in->'fxEvents')='array' then pose_in->'fxEvents' else '[]'::jsonb end) with ordinality t(e,ord) where ord<=12 and jsonb_typeof(e)='array' and octet_length(e::text)<=200),
   'visualEvents',(select coalesce(jsonb_agg(e order by ord),'[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(pose_in->'visualEvents')='array' then pose_in->'visualEvents' else '[]'::jsonb end) with ordinality t(e,ord) where ord<=24 and jsonb_typeof(e)='array' and octet_length(e::text)<=180),
   'abilityFX',case when jsonb_typeof(pose_in->'abilityFX')='object' and octet_length((pose_in->'abilityFX')::text)<=4800 then
-    (select coalesce(jsonb_object_agg(key,value),'{}'::jsonb) from jsonb_each(pose_in->'abilityFX') where key in ('soulEffects','specialClass','weaponEffects','legendary','summons','masteryWaves','rangedFields','classBuffs','masteryCharge')) end,
+    (select coalesce(jsonb_object_agg(key,value),'{}'::jsonb) from jsonb_each(pose_in->'abilityFX') where key in ('shots','soulEffects','specialClass','weaponEffects','legendary','summons','masteryWaves','rangedFields','classBuffs','masteryCharge')) end,
   'arts',(select coalesce(jsonb_agg(e order by ord),'[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(pose_in->'arts')='array' then pose_in->'arts' else '[]'::jsonb end) with ordinality t(e,ord) where ord<=8 and jsonb_typeof(e)='object' and octet_length(e::text)<=400)
  ));
  update soul_harvest_private.members set pose=clean,pose_at=now(),seen_at=now() where user_id=u and party_id=pid;
