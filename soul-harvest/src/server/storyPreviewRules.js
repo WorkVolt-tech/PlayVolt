@@ -1,3 +1,4 @@
+import {validTestClassSkill} from '../game/combat/storyTestClasses.js';
 import {weaponSoulReady} from '../game/loot/weaponSoulEngine.js';
 import {baseItem} from '../game/loot/items.js';
 import {STORY_TEST_SOULS} from '../game/combat/storyTestSouls.js';
@@ -12,9 +13,10 @@ const defenses=['dash','guard','slide','sidestep','blink'];
 export function createStoryPreviewRules({map='road1',seed=()=>crypto.getRandomValues(new Uint32Array(1))[0],character=createStoryPreviewCharacter,create=createRecoverableStoryMap,restore=restoreRecoverableStoryMap}={}){
  if(!STORY_PREVIEW_MAPS.includes(map))throw Error('unsupported preview map');
  const validate=b=>{
-  if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).some(k=>!['weapon','defense','testSoul','testWeaponSoul','testMastery'].includes(k))||!STORY_PREVIEW_WEAPONS.includes(b.weapon)||!defenses.includes(b.defense)||(b.testSoul!==undefined&&!STORY_TEST_SOULS.includes(b.testSoul)))throw Error('invalid story preview build');
+  if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).some(k=>!['weapon','defense','testSoul','testWeaponSoul','testMastery','testClassSkill'].includes(k))||!STORY_PREVIEW_WEAPONS.includes(b.weapon)||!defenses.includes(b.defense)||(b.testSoul!==undefined&&!STORY_TEST_SOULS.includes(b.testSoul)))throw Error('invalid story preview build');
   if(b.testWeaponSoul!==undefined&&(!STORY_TEST_SOULS.includes(b.testWeaponSoul)||!weaponSoulReady(baseItem('weapon',b.weapon).type,b.testWeaponSoul))||b.testMastery!==undefined&&typeof b.testMastery!=='boolean')throw Error('invalid story preview build');
-  return {weapon:b.weapon,defense:b.defense,...(b.testSoul?{testSoul:b.testSoul}:{}),...(b.testWeaponSoul?{testWeaponSoul:b.testWeaponSoul}:{}),...(b.testMastery?{testMastery:true}:{})};
+  if(b.testClassSkill!==undefined&&!validTestClassSkill(b.testClassSkill))throw Error('invalid story preview build');
+  return {weapon:b.weapon,defense:b.defense,...(b.testSoul?{testSoul:b.testSoul}:{}),...(b.testWeaponSoul?{testWeaponSoul:b.testWeaponSoul}:{}),...(b.testMastery?{testMastery:true}:{}),...(b.testClassSkill?{testClassSkill:b.testClassSkill}:{})};
  };
  const seats=builds=>builds.map((b,i)=>({character:character('seat-'+i,validate(b)),spawn:{x:(map==='road1'?240:100)+i*35,y:(map==='road2'?300:MAPS[map].floor)-18}}));
  const wrap=(builds,runtime)=>({builds,runtime,tick:runtime.snapshot().frame,fighters:builds.map((_,id)=>({id})),events:[],result:null});
