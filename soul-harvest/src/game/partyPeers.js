@@ -14,7 +14,8 @@ import {drawHero} from './hero.js';
 import {S,cam,ctx,VW,VH} from './core/state.js';
 import {player} from './entities/player.js';
 import {addPart} from './core/util.js';
-import {world} from './world/world.js';
+import {world,trackInfo,questList} from './world/world.js';
+import {cleanObjective} from './partyCampaignView.js';
 import {normalizeRemoteAttack,remoteHeroPose} from './combat/remoteAttackPose.js';
 import {moveAngle,moveExt} from './combat/bladeRules.js';
 import {mapVisit,peerVisible,shareableMap} from './mapVisit.js';
@@ -62,11 +63,20 @@ export function capturePartyActions(){
  lastAttack=player.atk;lastDash=!!player.dashing;lastGlide=!!player.gliding;
  events=events.filter(e=>now-e.at<1400).slice(-12);
 }
+let objectiveCache=null,objectiveAt=-Infinity,objectiveVisit=-1;
+function partyObjective(){
+ const now=performance.now(),visit=mapVisit();
+ if(visit!==objectiveVisit||now-objectiveAt>=1000){
+  objectiveAt=now;objectiveVisit=visit;
+  objectiveCache=cleanObjective({main:trackInfo()?.main,quests:questList().filter(q=>q.state==='active'||q.state==='ready')});
+ }
+ return objectiveCache;
+}
 export function partyPose(){
  resetLocalVisit();
  if(!shareableMap(world.mapId)||!world.prog||!S.kit?.look)return null;
  const k=S.kit,l=k.look,g=k.ids;
- return boundPartyPose({...capturePartyFx(),abilityFX:capturePartyAbilities(),visualEvents:captureVisualEvents(),mapVisit:mapVisit(),weaponVisual:weaponVisual(k.gear.weapon),attackState:player.atk&&attackEvent?{id:attackEvent.id,def:attackEvent.def,t:player.atk.t,dir:player.dir,weapon:g.weapon}:null,actions:events.map(({at,...e})=>({...e,age:Math.round(performance.now()-at)})),map:world.mapId,x:Math.round(player.x*10)/10,y:Math.round(player.y*10)/10,vx:player.vx,vy:player.vy,glide:!!player.gliding,plunge:!!player.plunging,guard:!!player.guarding,wraith:!!player.wraith,hang:!!player.hang,cling:!!player.cling,wallSide:player.cling===-1?-1:player.cling===1?1:0,climb:!!player.climb,squash:player.squash||0,runPhase:player.runPhase||0,crouch:player.crouchAmt||0,lean:player.lean||0,flip:player.flip||0,angle:player.swordAngle(),cast:player.castT||0,castCol:player.castCol,castId:player.castId,castForm:player.castForm,dir:player.dir,ground:!!player.onGround,moving:Math.abs(player.vx)>.8,dash:!!player.dashing,dead:!!player.dead,stunT:Math.max(0,player.stunT||0),guardFresh:player.guarding&&player.clock-player.guardStart<170,ghostPoses:player.ghosts.slice(-12).map(g=>({x:g.x,y:g.y,dir:g.dir,life:g.life})),stonePose:player.stonePose?{t:player.stonePose.t}:null,body:l.body,skin:l.skin,hairStyle:l.hairStyle,hairColor:l.hairColor,eyes:l.eyes,weapon:g.weapon,head:g.head,chest:g.chest,cloak:g.cloak,hands:g.hands,feet:g.feet,evolution:world.prog.evolution||null});
+ return boundPartyPose({objective:partyObjective(),...capturePartyFx(),abilityFX:capturePartyAbilities(),visualEvents:captureVisualEvents(),mapVisit:mapVisit(),weaponVisual:weaponVisual(k.gear.weapon),attackState:player.atk&&attackEvent?{id:attackEvent.id,def:attackEvent.def,t:player.atk.t,dir:player.dir,weapon:g.weapon}:null,actions:events.map(({at,...e})=>({...e,age:Math.round(performance.now()-at)})),map:world.mapId,x:Math.round(player.x*10)/10,y:Math.round(player.y*10)/10,vx:player.vx,vy:player.vy,glide:!!player.gliding,plunge:!!player.plunging,guard:!!player.guarding,wraith:!!player.wraith,hang:!!player.hang,cling:!!player.cling,wallSide:player.cling===-1?-1:player.cling===1?1:0,climb:!!player.climb,squash:player.squash||0,runPhase:player.runPhase||0,crouch:player.crouchAmt||0,lean:player.lean||0,flip:player.flip||0,angle:player.swordAngle(),cast:player.castT||0,castCol:player.castCol,castId:player.castId,castForm:player.castForm,dir:player.dir,ground:!!player.onGround,moving:Math.abs(player.vx)>.8,dash:!!player.dashing,dead:!!player.dead,stunT:Math.max(0,player.stunT||0),guardFresh:player.guarding&&player.clock-player.guardStart<170,ghostPoses:player.ghosts.slice(-12).map(g=>({x:g.x,y:g.y,dir:g.dir,life:g.life})),stonePose:player.stonePose?{t:player.stonePose.t}:null,body:l.body,skin:l.skin,hairStyle:l.hairStyle,hairColor:l.hairColor,eyes:l.eyes,weapon:g.weapon,head:g.head,chest:g.chest,cloak:g.cloak,hands:g.hands,feet:g.feet,evolution:world.prog.evolution||null});
 }
 export function setPartyPeers(rows){
  resetLocalVisit();const now=performance.now(),seen=new Set();
