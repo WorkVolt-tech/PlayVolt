@@ -5,6 +5,7 @@ import {specialSlot,specialPlan,specialLast,specialMap} from '../combat/sharedSp
 import {towerSlot,towerPlan,towerReceiptProgress,towerLevel,towerHpMult,towerDamageMult,towerLootProfile} from '../combat/sharedTowerRules.js';
 import {trialSlot,TRIAL_TYPES} from '../combat/sharedTrialRules.js';
 import {advanceMapVisit} from '../mapVisit.js';
+import {MAX_BASE_ATTR,enforceAttributeCap,validateAttributeAllocation} from '../combat/attributeRules.js';
 import {clampPlayerLevel,normalizePlayerXP} from '../combat/playerLevelRules.js';
 import {EVOLUTIONS,applyEquippedInstances,applyPassiveSouls,applyEvolution,storyMaxHp,storyMaxMp} from '../combat/storyCharacterRules.js';
 import {createBreakables,questCageDefinitions,addSeals,addSpiritBarriers,removeOpenedSeals,removeBreakablePiece,strikeBreakables,advanceBarrierShake,dashBreakables} from './barrierRules.js';
@@ -18,7 +19,7 @@ import {sharedPreview,sharedRespawnBlocked,sharedBossBlocked} from '../sharedCom
 import { encounterBalance, journeyBalance } from '../combat/difficulty.js';
 import { transferSummons, bindSoulProgress } from '../combat/summons.js';
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
-import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
+import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, totalAttr, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
 import {normalizeClassProgress,classLevelAllowed,visibleClassIds} from '../combat/classCatalogue.js';
 import { ART_MODE, ASCEND_LEVEL, CLASS_UNLOCK_LEVEL, CLASSES, NODE, SP_PER_LEVEL, applyTree, ascendWhy, bindTree, branchPts, canLearn, chooseClass, classFit, classSkillScale, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
 import { DEFENSES, DEFENSE_IDS } from '../combat/defense.js';
@@ -152,7 +153,8 @@ export function startWorld(equippedIds = []) {
       cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {}, summonXP: d.summonXP || {}, summonForm: ['heavy','swift','spectral'].includes(d.summonForm)?d.summonForm:null,
       ...(d.inv ? { inv: d.inv.map(i=>normalizeItem(i.balanceV===2?i:(Object.values(d.eq||{}).includes(i.uid)?{...i,lv:Math.min(i.lv||1,d.level||1)}:i))), eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
         : gearFrom([...STARTER_GEAR, ...(d.owned || []), ...equippedIds], equippedIds, id => (STARTER_GEAR.includes(id) || SMITH[id] || MERCHANT[id] ? 'common' : 'rare'), Math.min(8,d.level||1))) };   // older saves: AP for every level already gained
-    Object.assign(player, normalizePlayerXP(d.level,d.xp), {souls:d.souls||0}); // Preserve earned stats and inventory on older saves.
+    Object.assign(player, normalizePlayerXP(d.level,d.xp), {souls:d.souls||0});
+    enforceAttributeCap(world.prog);
     for (const s of SOULS) soulInv[s.id] = (d.soulInv && d.soulInv[s.id]) || 0;
     world.prog.psouls=world.prog.psouls.map(id=>id&&rankOf(id)>0?id:null);
     normalizeClassProgress(world.prog,player.level,CLASSES,LAB&&!CLASSES[world.prog.cls]?.ascended);
@@ -285,7 +287,7 @@ function claimLegendary(h){
  const p=world.prog,key=h.flag+'_reward';
  if(!p.flags[h.flag]||p.flags[key]||p.inv.length>=INV_CAP)return;
  p.flags[key]=true;
- if(!addItem(rollItem('weapon',h.reward,world.map.lvl+2,{rarity:'legendary'})))delete p.flags[key];
+ if(!addItem(rollItem('weapon',h.reward,world.map.lvl+2,{rarity:'legendary',rollLuck:totalAttr('luk')})))delete p.flags[key];
  save();
 }
 function completeLegendary(e){
@@ -484,7 +486,7 @@ function rollTowerEquipment(floor,boss,elite,luck,guaranteed=false){
  const profile=towerLootProfile(floor,boss,elite,luck,guaranteed);
  if(!boss&&Math.random()>=profile.chance)return null;
  const slots=Object.keys(WORLD_BASES),slot=slots[Math.floor(Math.random()*slots.length)],bases=WORLD_BASES[slot];
- return rollItem(slot,bases[Math.floor(Math.random()*bases.length)],profile.level,{floor:profile.floor,luck});
+ return rollItem(slot,bases[Math.floor(Math.random()*bases.length)],profile.level,{floor:profile.floor,luck,rollLuck:totalAttr('luk')});
 }
 function onEnemyDeath(e) {
   if(practice)return;
@@ -512,7 +514,7 @@ function onEnemyDeath(e) {
   if(towerFloor){const item=rollTowerEquipment(towerFloor,e.isBoss,e.elite,L,e.sharedTowerRewardBearer);if(item){world.prog.flags['tower_pending_'+item.uid]=item;save();claimTowerEquipment();}}
   else if (!e.isBoss && Math.random() < (e.elite ? .45 : .035) * L) {                               // gear drops — LUK raises the odds and the rarity
     const setDrop=regionalSetDrop(r,lv),slot=setDrop?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];
-    soulOrbs.push({wx:e.wx+8,y:e.y-22,vy:-4,life:99999,pulse:0,item:rollItem(slot,setDrop?.base||bases[Math.floor(Math.random()*bases.length)],lv,setDrop?{rarity:setDrop.rarity}:{floor:e.elite?'uncommon':'common',luck:L})});
+    soulOrbs.push({wx:e.wx+8,y:e.y-22,vy:-4,life:99999,pulse:0,item:rollItem(slot,setDrop?.base||bases[Math.floor(Math.random()*bases.length)],lv,setDrop?{rarity:setDrop.rarity,rollLuck:totalAttr('luk')}:{floor:e.elite?'uncommon':'common',luck:L,rollLuck:totalAttr('luk')})});
   }
   if (Math.random() < (e.isBoss ? 1 : e.elite ? .25 : .015) * L) soulOrbs.push({ wx: e.wx - 4, y: e.y - 20, vy: -3.5, life: 2400, pulse: 0, gem: rollGem(lv) });
   if(e.bossDef)recordBossDefeat(e);
@@ -560,7 +562,7 @@ function learnAbility(id) {
 }
 function unlockGear(slot, id, floor = 'uncommon') {                // a signature item: rolled at a random rarity (never below floor)
   const lv = world.map ? world.map.lvl : 5;
-  addItem(rollItem(slot, id, lv, { floor, luck: lootMult() }));
+  addItem(rollItem(slot, id, lv, { floor, luck: lootMult(), rollLuck:totalAttr('luk') }));
 }
 // Progression is awarded only from the player's own server-issued death receipt.
 export function grantSharedProgress(claim,party=null){
@@ -613,7 +615,7 @@ export function grantSharedProgress(claim,party=null){
  const first=!p.flags[b.flag],ability=b.drop?.[0]==='ability'?b.drop[1]:null;
  if(first&&b.drop&&!ability&&!b.secret){
   const pending='shared_signature_'+(p.journey||0)+'_'+b.flag;
-  if(!p.flags[pending])p.flags[pending]=rollItem(b.drop[0],b.drop[1],m.lvl||5,{floor:'rare',luck:lootMult()});
+  if(!p.flags[pending])p.flags[pending]=rollItem(b.drop[0],b.drop[1],m.lvl||5,{floor:'rare',luck:lootMult(),rollLuck:totalAttr('luk')});
  }
  p.flags[key]=true;p.flags[b.flag]=true;
  if(ability&&!p.abilities.has(ability)){p.abilities.add(ability);if(ABILITIES[ability])notif('✦ Ability learned: '+ABILITIES[ability].name);}
@@ -665,7 +667,7 @@ export function grantSharedLoot(claim){
   }
   let gold=Math.round((3+lv*1.6)*(elite?4:1)*(boss?12:1)*(.7+Math.random()*.6)*L*(1+((S.kit?.stats.gold)||0)/100));
   if(!boss&&Math.random()<treasureChance())gold*=5;
-  let item=null;if(towerEnemy)item=rollTowerEquipment(towerEnemy.floor,boss,elite,L,towerEnemy.rewardBearer);else if(!boss&&Math.random()<(elite?.45:.035)*L){const set=regionalSetDrop(m.region,lv),slot=set?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];item=rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],lv,set?{rarity:set.rarity}:{floor:elite?'uncommon':'common',luck:L});}
+  let item=null;if(towerEnemy)item=rollTowerEquipment(towerEnemy.floor,boss,elite,L,towerEnemy.rewardBearer);else if(!boss&&Math.random()<(elite?.45:.035)*L){const set=regionalSetDrop(m.region,lv),slot=set?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];item=rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],lv,set?{rarity:set.rarity,rollLuck:totalAttr('luk')}:{floor:elite?'uncommon':'common',luck:L,rollLuck:totalAttr('luk')});}
   r={gold,souls,item,gem:Math.random()<(boss?1:elite?.25:.015)*L?rollGem(lv):null,hp:boss?2:Math.random()<.1*L?1:0,mp:boss?2:Math.random()<.13*L?1:0};
   p.flags[pending]=r;save();
  }
@@ -699,7 +701,7 @@ function claimTowerEquipment(){
 function claimLairReward(daily){
   const p=world.prog,key='lair_reward_'+daily.day;
   if(p.flags[key]||!p.flags['lair_clear_'+daily.day]||p.inv.length>=INV_CAP)return;
-  const reward=rollItem('weapon',daily.reward,Math.max(5,Math.min(35,player.level)),{rarity:'epic'});
+  const reward=rollItem('weapon',daily.reward,Math.max(5,Math.min(35,player.level)),{rarity:'epic',rollLuck:totalAttr('luk')});
   p.flags[key]=true; if(!addItem(reward))delete p.flags[key];save();
 }
 function completeLair(e){
@@ -783,13 +785,13 @@ function claimMythicRewards(){
  const pending=Object.keys(p.flags).filter(k=>p.flags[k]&&(/^journey_complete_[1-7]$/.test(k)||/^curse_abyss_\d+$/.test(k)||/^secret_(echo|glass|star)$/.test(k))&&!p.flags['mythic_claim_'+k]);
  if(!pending.length)return;
  const k=pending.sort()[0],n=Number(k.split('_').pop()),r=k.startsWith('secret_')?MYTHIC_REWARDS.find(r=>r.base===({secret_echo:'mythic_circlet',secret_glass:'mythic_mantle',secret_star:'mythic_plate'}[k])):MYTHIC_REWARDS[(n-1+MYTHIC_REWARDS.length)%MYTHIC_REWARDS.length];
- const item=rollItem(r.slot,r.base,Math.max(1,Math.min(23,player.level)),{rarity:'mythic'});item.special=r.special;
+ const item=rollItem(r.slot,r.base,Math.max(1,Math.min(23,player.level)),{rarity:'mythic',rollLuck:totalAttr('luk')});item.special=r.special;
  p.flags['mythic_claim_'+k]=true;if(!addItem(item))delete p.flags['mythic_claim_'+k];save();
 }
 function claimCurse(c){
  const p=world.prog,k=curseKey(c)+'_reward';
  if(!p.flags[curseKey(c)]||p.flags[k]||p.inv.length>=INV_CAP)return;
- const reward=rollItem('weapon',c.def.reward,c.def.lvl,{rarity:c.def.id==='abyss'?'legendary':'epic'});
+ const reward=rollItem('weapon',c.def.reward,c.def.lvl,{rarity:c.def.id==='abyss'?'legendary':'epic',rollLuck:totalAttr('luk')});
  p.flags[k]=true;if(!addItem(reward))delete p.flags[k];save();
 }
 function completeCurse(e){
@@ -1368,16 +1370,7 @@ export function resetTree(newCls) {
   save(); return true;
 }
 // A draft is local UI state, never saved or applied until a single validated commit.
-export function validateAllocation(draft,available){
-  if(!draft||typeof draft!=='object'||Array.isArray(draft))return null;
-  let total=0;const values={};
-  for(const [k,n] of Object.entries(draft)){
-    if(!ATTRS.includes(k)||!Number.isSafeInteger(n)||n<0)return null;
-    total+=n;if(!Number.isSafeInteger(total)||total>available)return null;
-    if(n>0)values[k]=n;
-  }
-  return {values,total};
-}
+export function validateAllocation(draft,available,attrs=world.prog?.attrs||{}){return validateAttributeAllocation(draft,available,attrs);}
 export function attrInfo(draft={}){
   const p=world.prog,valid=validateAllocation(draft,p.ap)||{values:{},total:0};
   const projected={...p.attrs};for(const [k,n] of Object.entries(valid.values))projected[k]+=n;
@@ -1386,7 +1379,7 @@ export function attrInfo(draft={}){
   const original=S.attrs;let derived,cls;
   try{S.attrs=projected;derived=summary(S.ATK.type);cls=p.cls?{name:CLASSES[p.cls].name,attrs:CLASSES[p.cls].attrs,fit:classFit(p.cls),skill:classSkillScale(p.cls),aff:CLASSES[p.cls].aff.text}:null;}
   finally{S.attrs=original;}
-  return {cls,attrs:{...p.attrs},previewAttrs:projected,ap:p.ap-valid.total,pending:valid.total,level:player.level,resetCost:respecCost(),gold:p.gold,...derived};
+  return {cls,attrCap:MAX_BASE_ATTR,attrs:{...p.attrs},previewAttrs:projected,ap:p.ap-valid.total,pending:valid.total,level:player.level,resetCost:respecCost(),gold:p.gold,...derived};
 }
 const respecCost=()=>40*player.level;
 export function allocateAP(draft){
@@ -1398,7 +1391,7 @@ export function allocateAP(draft){
 // Retained for older callers; current Armory submits the whole draft at once.
 export function spendAP(k,n=1){
   if(!Number.isSafeInteger(n)||n<=0||!ATTRS.includes(k))return false;
-  return allocateAP({[k]:Math.min(n,world.prog.ap)});
+  return allocateAP({[k]:Math.max(0,Math.min(n,world.prog.ap,MAX_BASE_ATTR-world.prog.attrs[k]))});
 }
 export function resetAP() {
   const p = world.prog, cost = respecCost(); if (p.gold < cost) return false;
