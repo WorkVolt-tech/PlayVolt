@@ -1,7 +1,7 @@
 // Internal trusted story character initialization. Never use an imported local
 // save or the user-writable cloud save as the approved record provider.
 import {resolveLoadout,DEFAULT_LOADOUT,SLOTS} from '../game/gear.js';
-import {baseItem,canEquipItem,EMPTY_BASES,FAMILY,RARITY} from '../game/loot/items.js';
+import {baseItem,canEquipItem,EMPTY_BASES,FAMILY,RARITY,validApprovedItem} from '../game/loot/items.js';
 import {SOUL,PASSIVE,PASSIVE_SLOTS_AT} from '../game/combat/souls.js';
 import {rankForCount} from '../game/combat/soulRankRules.js';
 import {createAttributeRules,ATTRS} from '../game/combat/attributeRules.js';
@@ -18,10 +18,10 @@ function starter(){
  return {level:1,xp:0,journey:0,inv,eq:Object.fromEntries(inv.map(i=>[i.slot,i.uid])),attrs:Object.fromEntries(ATTRS.map(k=>[k,5])),cls:null,tree:{},mastery:{},soulInv:{},psouls:[null,null,null],equip:[null,null],abilities:[],defenses:['dash'],defense:'dash',evolution:null,bonusHp:0,bonusMp:0,potions:{hp:2,mp:1},broken:[],flags:{},summonXP:{},summonForm:null};
 }
 function calculate(raw){
- ensure(plain(raw)&&!raw.lab&&num(raw.level,1)&&num(raw.xp)&&num(raw.journey)&&raw.journey<=7,'invalid approved character');
+ ensure(plain(raw)&&!raw.lab&&num(raw.level,1)&&raw.level<=10000&&num(raw.xp)&&raw.xp<xpFor(raw.level)&&num(raw.journey)&&raw.journey<=7,'invalid approved character');
  const p=JSON.parse(JSON.stringify(raw)),level=p.level;
- ensure(Array.isArray(p.inv)&&plain(p.eq)&&plain(p.attrs)&&plain(p.tree)&&plain(p.mastery)&&plain(p.soulInv),'missing approved character fields');
- ensure(ATTRS.every(k=>num(p.attrs[k],5))&&num(p.bonusHp||0)&&num(p.bonusMp||0),'invalid approved attributes');
+ ensure(Array.isArray(p.inv)&&p.inv.length<=40&&plain(p.eq)&&plain(p.attrs)&&plain(p.tree)&&plain(p.mastery)&&plain(p.soulInv),'missing approved character fields');
+ ensure(ATTRS.every(k=>num(p.attrs[k],5)&&p.attrs[k]<=5+(level-1)*5)&&ATTRS.reduce((n,k)=>n+p.attrs[k]-5,0)<=5*(level-1)&&num(p.bonusHp||0)&&num(p.bonusMp||0),'invalid approved attributes');
  ensure(p.cls==null||Object.hasOwn(CLASSES,p.cls),'invalid approved class');
  for(const [id,r] of Object.entries(p.tree))ensure(Object.hasOwn(NODE,id)&&NODE[id].cls===p.cls&&num(r,1)&&r<=NODE[id].max,'invalid approved class node');
  for(const [id,n] of Object.entries(p.soulInv))ensure(Object.hasOwn(SOUL,id)&&num(n),'invalid approved soul count');
@@ -33,7 +33,7 @@ function calculate(raw){
  ensure(Array.isArray(p.equip)&&p.equip.length===2&&p.equip.every(id=>id===null||(typeof id==='string'&&(Object.hasOwn(SOUL,id)&&p.soulInv[id]>0||id.startsWith('c_')&&NODE[id.slice(2)]?.kind==='active'&&NODE[id.slice(2)].cls===p.cls&&p.tree[id.slice(2)]>0))),'invalid approved active skills');
  ensure(plain(p.potions)&&['hp','mp'].every(k=>num(p.potions[k])&&p.potions[k]<=5)&&Array.isArray(p.broken)&&p.broken.every(x=>typeof x==='string')&&plain(p.flags),'invalid approved progression');
  const rank=id=>rankForCount(p.soulInv[id]||0),inv=new Map();
- for(const i of p.inv){ensure(plain(i)&&typeof i.uid==='string'&&!inv.has(i.uid)&&SLOTS.some(s=>s.id===i.slot)&&baseItem(i.slot,i.base)&&Object.hasOwn(RARITY,i.rarity)&&num(i.lv,1)&&Array.isArray(i.affixes)&&Array.isArray(i.sockets),'invalid approved item');inv.set(i.uid,i);}
+ for(const i of p.inv){ensure(plain(i)&&typeof i.uid==='string'&&!inv.has(i.uid)&&SLOTS.some(s=>s.id===i.slot)&&baseItem(i.slot,i.base)&&Object.hasOwn(RARITY,i.rarity)&&num(i.lv,1)&&validApprovedItem(i)&&(!i.soul||(i.slot==='weapon'&&Object.hasOwn(SOUL,i.soul)&&p.soulInv[i.soul]>0)),'invalid approved item');inv.set(i.uid,i);}
  const gear={};
  for(const [slot,uid] of Object.entries(p.eq))ensure(SLOTS.some(s=>s.id===slot)&&inv.get(uid)?.slot===slot&&canEquipItem(inv.get(uid),level),'invalid approved equipment');
  for(const {id:slot} of SLOTS){const i=inv.get(p.eq[slot]);ensure(i||EMPTY_BASES[slot],'missing equipped '+slot);gear[slot]=i?i.base:EMPTY_BASES[slot];}
