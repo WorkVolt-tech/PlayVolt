@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createStoryPreviewRules} from '../src/server/storyPreviewRules.js';
+import {createStoryPreviewCharacter,STORY_PREVIEW_WEAPONS} from '../src/server/storyCharacter.js';
+import {createPreviewRoom} from '../src/server/previewRoom.js';
+test('every preview weapon uses the original story character catalogue without rewards',()=>{
+ for(const weapon of STORY_PREVIEW_WEAPONS){
+  const c=createStoryPreviewCharacter('seat-0',{weapon,defense:'guard'});
+  assert.equal(c.kit.ids.weapon,weapon);assert.equal(c.fighter.guest,true);
+  assert.equal(c.fighter.rewardEligible,false);assert.equal(c.fighter.userId,null);
+  assert.ok(c.fighter.maxHp>0);
+ }
+});
+test('original Crossroads enemies, terrain and stats through private room adapter',()=>{
+ const rules=createStoryPreviewRules({map:'road1',seed:()=>42});
+ const builds=[{weapon:'thorn_whip',defense:'dash'},{weapon:'hunter_bow',defense:'guard'}];
+ assert.throws(()=>rules.validate({...builds[0],damage:100000}),/invalid/);
+ assert.throws(()=>createStoryPreviewRules({map:'unknown'}),/unsupported/);
+ const m=rules.create(builds),start=rules.snapshot(m);
+ assert.equal(start.map,'road1');assert.equal(start.width,2200);assert.equal(start.enemies.length,6);
+ assert.equal(start.fighters[0].weapon,'thorn_whip');
+ assert.equal(rules.input(m,0,{seq:0,held:{right:true}}),true);
+ assert.equal(rules.input(m,0,{seq:0,held:{right:true}}),false);
+ for(let i=0;i<12;i++)rules.tick(m);
+ assert.ok(rules.snapshot(m).fighters[0].x>start.fighters[0].x);
+ const restored=rules.restore(rules.checkpoint(m));
+ assert.deepEqual(rules.snapshot(restored),rules.snapshot(m));
+});
+test('story room forwards authenticated seat input and pauses on disconnect',()=>{
+ let serial=0;
+ const rules=createStoryPreviewRules({map:'road1',seed:()=>42});
+ const room=createPreviewRoom({mode:'story',storyRules:rules,token:()=>String(++serial).padStart(32,'0')});
+ const a={send:()=>{}},b={send:()=>{}};
+ assert.ok(room.receive(a,{type:'join',name:'A',build:{weapon:'rusty_sword',defense:'dash'}}));
+ assert.ok(room.receive(b,{type:'join',name:'B',build:{weapon:'thorn_whip',defense:'guard'}}));
+ assert.ok(room.receive(a,{type:'input',seq:0,held:{right:true}}));
+ room.tick();const frame=room.publicState().match.tick;
+ room.disconnect(a);for(let i=0;i<30;i++)room.tick();
+ assert.equal(room.publicState().match.tick,frame);
+});
