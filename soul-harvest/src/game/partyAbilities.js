@@ -27,15 +27,16 @@ export function capturePartyAbilities(){
 // Render one closed descriptor at a time. A malformed peer must never leak
 // a transform/save stack frame into the local renderer or hide other effects.
 export function drawPartyAbilities(raw,f){
- if(!raw||f.dead)return;
+ const rendered=new Set();if(!raw||f.dead||!Object.keys(raw).length)return rendered;
  const save=ctx.save,restore=ctx.restore;let depth=0;
  save.call(ctx);ctx.translate(0,-cam.y);
  try{
   ctx.save=function(){depth++;save.call(ctx);};ctx.restore=function(){if(depth>0){depth--;restore.call(ctx);}};
-  const draw=abilityFX=>{try{drawConfirmedAbilities([{...f,abilityFX}]);}catch{}finally{while(depth>0){restore.call(ctx);depth--;}}};
+  const draw=abilityFX=>{ctx.save();try{drawConfirmedAbilities([{...f,abilityFX}]);return true;}catch{return false;}finally{while(depth>0){restore.call(ctx);depth--;}}};
   for(const [key,value] of Object.entries(raw)){
    if(key==='masteryCharge'){draw({masteryCharge:value});continue;}
-   if(Array.isArray(value))for(const row of value)draw({[key]:[row]});
+   if(Array.isArray(value))for(const row of value)if(draw({[key]:[row]})&&row.visualId)rendered.add(row.visualId);
   }
  }finally{ctx.save=save;ctx.restore=restore;restore.call(ctx);}
+ return rendered;
 }
