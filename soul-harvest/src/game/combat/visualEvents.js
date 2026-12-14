@@ -3,16 +3,16 @@ const LIMIT=24,life=700,finite=(n,b)=>Number.isFinite(n)&&Math.abs(n)<=b;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),round=n=>Math.round(n*10)/10;
 const colors=/^#[0-9a-f]{6}$/i;
 const kinds=new Set(['particle','jump','airjump','wallkick','dash','blink','slide','sidestep','land']);
-let visit=-1,serial=0,queue=[],scope=0;
+let visit=-1,serial=Math.floor(Math.random()*1e9),queue=[],scope=0;
 function reset(){const v=mapVisit();if(v!==visit){visit=v;queue=[];}}
 export function withPlayerVisuals(fn){scope++;try{return fn();}finally{scope--;}}
 export function recordParticle(x,y,col,n,speed){if(scope)emitVisual('particle',x,y,col,n,speed);}
 export function emitVisual(kind,x,y,col,n=1,speed=1,dir=1){
  reset();const e=validateVisual([++serial,kind,x,y,col,n,speed,dir,0]);if(!e)return;
- queue.push({e,at:performance.now()});if(queue.length>LIMIT)queue.shift();
+ queue.push({e,at:performance.now()});const particle=kind==='particle',cap=particle?16:8;const same=queue.filter(o=>(o.e[1]==='particle')===particle);if(same.length>cap)queue.splice(queue.indexOf(same[0]),1);
 }
 export function validateVisual(e){
- if(!Array.isArray(e)||!Number.isSafeInteger(e[0])||!kinds.has(e[1])||!finite(e[2],30000)||!finite(e[3],10000)||!colors.test(e[4])||!finite(e[5],1000)||!finite(e[6],1000)||!finite(e[8],1000)||e[8]<0)return null;
+ if(!Array.isArray(e)||!Number.isSafeInteger(e[0])||!kinds.has(e[1])||!finite(e[2],30000)||!finite(e[3],10000)||typeof e[4]!=='string'||!colors.test(e[4])||!finite(e[5],1000)||!finite(e[6],1000)||!finite(e[8],1000)||e[8]<0)return null;
  return [e[0],e[1],round(e[2]),round(e[3]),e[4],Math.round(clamp(e[5],1,18)),round(clamp(e[6],0,12)),e[7]===-1?-1:1,round(e[8])];
 }
 export function captureVisualEvents(now=performance.now()){
