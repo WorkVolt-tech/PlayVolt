@@ -1,0 +1,49 @@
+// Server-only reward service. A persisted session outbox is the sole event source.
+import {MAPS} from '../game/world/maps.js';
+import {storySpawnDescriptor} from '../game/world/encounterCatalogue.js';
+import {STORY_ENEMY_STATS,BOSS_SOULS} from '../game/combat/enemyCatalogue.js';
+import {WORLD_BASES,baseItem,rollItem,rollGem,regionalSetDrop} from '../game/loot/items.js';
+import {SOUL} from '../game/combat/souls.js';
+import {xpFor} from '../game/combat/storyCharacterRules.js';
+import {rewardReceiptKey,applyStoryReward,claimStoryStash} from './storyRewardRules.js';
+export function resolveStoryDefeat(event){
+ const m=Object.hasOwn(MAPS,event?.map)?MAPS[event.map]:null;
+ if(!m||event.minion||!Number.isSafeInteger(event.generation)||event.generation<0||!Number.isInteger(event.xp)||event.xp<1||event.xp>175000)return null;
+ const key=event.key, suffix=':'+event.generation;
+ if(typeof key!=='string'||!key.endsWith(suffix))return null;
+ const slot=key.slice(0,-suffix.length),boss=m.boss;
+ if(boss&&slot==='boss_'+boss.flag&&event.typeId===boss.t&&!boss.lair&&!boss.cursed&&!boss.legendary&&!boss.secret){
+  return {map:event.map,key,generation:event.generation,xp:event.xp,level:m.lvl,region:m.region,typeId:boss.t,bossFlag:boss.flag,ability:boss.drop?.[0]==='ability'?boss.drop[1]:null,signature:boss.drop?.[0]!=='ability'?boss.drop:null,defense:boss.defense||null,ending:!!boss.ending};
+ }
+ const i=/^s(\d+)$/.exec(slot);if(!i)return null;
+ const d=storySpawnDescriptor(event.map,Number(i[1]));if(!d||d.type!==event.typeId)return null;
+ return {map:event.map,key,generation:event.generation,xp:event.xp,level:m.lvl,region:m.region,typeId:d.type,elite:d.elite};
+}
+function rollRewards(e,random){
+ const boss=!!e.bossFlag,lv=e.level,t=STORY_ENEMY_STATS[e.typeId],souls=[],items=[];
+ if(boss){for(const s of BOSS_SOULS[e.typeId]||['blood','drain'])if(SOUL[s])souls.push(s,s);}
+ else if(t){if(t.soul&&random()<(e.elite?1:.4))souls.push(t.soul.id);if(t.soul2&&random()<(e.elite?.6:.3))souls.push(t.soul2.id);}
+ let gold=Math.round((3+lv*1.6)*(e.elite?4:1)*(boss?12:1)*(.7+random()*.6));
+ if(boss&&e.signature&&baseItem(...e.signature))items.push(rollItem(e.signature[0],e.signature[1],lv,{floor:'rare'}));
+ if(!boss&&random()<(e.elite?.45:.035)){const set=regionalSetDrop(e.region,lv),slots=Object.keys(WORLD_BASES),slot=set?.slot||slots[Math.floor(random()*slots.length)],bases=WORLD_BASES[slot];items.push(rollItem(slot,set?.base||bases[Math.floor(random()*bases.length)],lv,set?{rarity:set.rarity}:{floor:e.elite?'uncommon':'common'}));}
+ return {gold,souls,items,gem:random()<(boss?1:e.elite?.25:.015)?rollGem(lv):null,potions:{hp:boss?2:random()<.1?1:0,mp:boss?2:random()<.13?1:0}};
+}
+export function createStoryRewardService({store,random=Math.random,roll=rollRewards}={}){
+ if(typeof store?.transact!=='function'||typeof random!=='function'||typeof roll!=='function')throw Error('trusted reward store required');
+ return {
+  async settle({session,userId,event}){
+   if(typeof userId!=='string'||!userId||userId.length>128)throw Error('approved account required');
+   const e=resolveStoryDefeat(event);if(!e)return {ignored:true};
+   const receipt=rewardReceiptKey(session,e);
+   // Roll once outside the atomic callback; if it retries, the same loot is used.
+   // A committed receipt always wins over newly rolled values.
+   const loot=roll(e,random);
+   const next=await store.transact(userId,record=>{
+    if(record?.userId!==userId||record.approved!==true)throw Error('approved character unavailable');
+    return applyStoryReward(record,{receipt,event:e,loot},xpFor);
+   });
+   return next.receipts[receipt];
+  },
+  async claimStash(userId){return store.transact(userId,r=>{if(r?.userId!==userId)throw Error('account mismatch');return claimStoryStash(r);});}
+ };
+}
