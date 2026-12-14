@@ -34,7 +34,9 @@ async function client(name,mobile=false){
  await p.goto(url,{waitUntil:'domcontentloaded'});
  await p.getByRole('heading',{name:'Cooperative story'}).waitFor({timeout:15000});
  await p.getByLabel('Nickname').fill(name);
- await p.getByLabel('Weapon').selectOption(mobile?'thorn_whip':'rusty_sword');
+ await p.getByLabel('Weapon',{exact:true}).selectOption(mobile?'thorn_whip':'rusty_sword');
+ await p.getByLabel('Test weapon infusion',{exact:true}).selectOption(mobile?'bone':'fire');
+ await p.getByLabel('Test mastery',{exact:true}).selectOption('30');
  await p.getByLabel('Test soul (Skill 1)').selectOption(mobile?'plague':'fusion_eclipse');
  await p.getByRole('button',{name:'Join private test'}).click();
  return p;
