@@ -2,46 +2,56 @@ import {createPartySocket} from './partySocket.js';
 import {db} from '../cloudCharacter.js';
 import {sharedPreview,beginShared,sharedBatch,applyShared,resetShared,applyXPClaims,suspendShared,pendingSharedDamage} from './sharedCombat.js';
 export function startPartySync(host,onStatus,flushRewards){
- let active=true,busy=false,timer=null,party=null,failures=0,epoch=0;
- let paused=false,combatBusy=false,rewardBusy=false;
+ let active=true,busy=false,timer=null,party=null,failures=0,epoch=0,ended=false;
+ let paused=false,combatBusy=false,rewardBusy=false,poseAbort=null,combatAbort=null;
  const realtime=createPartySocket(host,onStatus);
+ const valid=version=>active&&version===epoch;
+ function pause(){if(!paused){paused=true;host.setNetworkPaused(true);}suspendShared();}
+ function resume(){if(paused){paused=false;host.setNetworkPaused(false);}}
+ function invalidate(){epoch++;poseAbort?.abort();combatAbort?.abort();}
  async function syncCombat(pose,version){
   if(combatBusy)return;combatBusy=true;
-  const abort=new AbortController(),deadline=setTimeout(()=>abort.abort(),6000);
+  const abort=new AbortController();combatAbort=abort;const deadline=setTimeout(()=>abort.abort(),6000);
   try{
    const token=beginShared(party,pose.map),batch=sharedBatch();
    const {data:combat,error}=await db.rpc('soul_harvest_combat_sync',{map_in:pose.map,seeds_in:batch.seeds,hits_in:batch.hits}).abortSignal(abort.signal);
-   if(error)throw error;if(!active||version!==epoch||host.partyPose()?.map!==pose.map)return;
+   if(error)throw error;if(!valid(version)||host.partyPose()?.map!==pose.map)return;
    if(combat){
-    if(!applyShared(combat,token,batch.hits,batch.events))throw Error('Invalid or outdated combat response');
+    if(!applyShared(combat,token,batch.hits,batch.events))throw Error('Invalid combat response');
     resume();const ids=applyXPClaims(combat.xpClaims);
-    if(ids.length&&flushRewards&&!rewardBusy){rewardBusy=true;void (async()=>{try{if(await flushRewards()&&active&&version===epoch)await db.rpc('soul_harvest_ack_combat_xp',{ids});}catch{}finally{rewardBusy=false;}})();}
+    if(ids.length&&flushRewards&&!rewardBusy){rewardBusy=true;void (async()=>{try{if(await flushRewards()&&valid(version))await db.rpc('soul_harvest_ack_combat_xp',{ids});}catch{}finally{rewardBusy=false;}})();}
    }else{resetShared({preserveDamage:true});resume();}
    const pending=pendingSharedDamage();onStatus(combat?'Shared combat test · personal rewards'+(pending?' · '+pending+' pending hits':''):'Party connected · movement preview');
-  }catch{if(active&&version===epoch){suspendShared();onStatus('Combat reconnecting · movement connected');}}finally{clearTimeout(deadline);combatBusy=false;}
+  }catch{if(valid(version)){pause();onStatus('Combat reconnecting · waiting for confirmed state');}}
+  finally{clearTimeout(deadline);if(combatAbort===abort)combatAbort=null;combatBusy=false;}
  }
  const schedule=ms=>{clearTimeout(timer);if(active)timer=setTimeout(tick,ms);};
- function pause(){if(!paused){paused=true;host.setArmoryOpen(true);}suspendShared();host.setPartyPeers([]);}
- function resume(){if(paused){paused=false;host.setArmoryOpen(false);}}
- function interrupted(){epoch++;if(sharedPreview())pause();onStatus('Connection interrupted · reconnecting');if(!busy)schedule(1000);}
- function wake(){if(!busy)schedule(0);}
+ function interrupted(){invalidate();realtime.offline();host.setPartyPeers([]);if(sharedPreview()&&party)pause();onStatus('Connection interrupted · reconnecting');if(!busy)schedule(1000);}
+ function wake(){if(!active)return;realtime.wake();failures=0;if(!busy)schedule(0);}
+ function visibility(){if(document.visibilityState==='visible'&&navigator.onLine!==false)wake();}
  async function tick(){
-  if(!active||busy)return;busy=true;const version=epoch,started=performance.now();
+  if(!active||busy)return;busy=true;const version=epoch,started=performance.now(),abort=new AbortController();poseAbort=abort;
+  const deadline=setTimeout(()=>abort.abort(),5000);
   try{
    if(navigator.onLine===false)throw Error('Offline');
    const pose=host.partyPose();
-   const {data,error}=await db.rpc('soul_harvest_sync_pose',{pose_in:pose||null});
-   if(error)throw error;if(!active||version!==epoch)return;
-   const previous=party;party=data?.party||null;realtime.setRoom(party);if(!realtime.isReady())host.setPartyPeers(data?.peers||[]);
-   if(previous&&previous!==party)epoch++;
-   if(!party&&previous){resetShared();pause();onStatus('Party ended · return to main menu to join again');return;}
+   const {data,error}=await db.rpc('soul_harvest_sync_pose',{pose_in:pose||null}).abortSignal(abort.signal);
+   if(error)throw error;if(!valid(version))return;
+   const previous=party;party=data?.party||null;
+   if(previous&&previous!==party){epoch++;combatAbort?.abort();host.setPartyPeers([]);resetShared();}
+   realtime.setRoom(party);
+   if(!realtime.isReady())host.setPartyPeers(data?.peers||[]);
+   if(!party&&(previous||ended)){ended=true;pause();onStatus('Party ended · return to main menu to join again');failures=0;return;}
+   if(party)ended=false;
    if(sharedPreview()&&party&&pose?.map){
     void syncCombat(pose,epoch);
    }else{resetShared({preserveDamage:!!party&&sharedPreview()});resume();onStatus(party?(realtime.isReady()?realtime.status():'Party connected · polling fallback'):'Solo');}
    failures=0;
-  }catch{if(!active)return;failures++;if(sharedPreview())pause();else if(failures>=2&&!realtime.isReady())host.setPartyPeers([]);onStatus('Connection interrupted · reconnecting');}
-  finally{busy=false;if(active)schedule(failures?Math.min(5000,500*2**Math.min(failures,4)):party?Math.max(0,(realtime.isReady()&&!sharedPreview()?1000:80)-(performance.now()-started)):3000);}
+  }catch{if(!valid(version))return;failures++;
+   if(sharedPreview()&&party){pause();onStatus('Combat reconnecting · waiting for confirmed state');}
+   else if(!realtime.isReady()){if(failures>=2)host.setPartyPeers([]);onStatus('Connection interrupted · reconnecting');}
+  }finally{clearTimeout(deadline);if(poseAbort===abort)poseAbort=null;busy=false;if(active)schedule(failures?Math.min(5000,500*2**Math.min(failures,4)):party?Math.max(0,(realtime.isReady()&&!sharedPreview()?1000:80)-(performance.now()-started)):3000);}
  }
- window.addEventListener('offline',interrupted);window.addEventListener('online',wake);
- tick();return ()=>{active=false;realtime.stop();epoch++;clearTimeout(timer);window.removeEventListener('offline',interrupted);window.removeEventListener('online',wake);resetShared();host.setPartyPeers([]);};
+ window.addEventListener('offline',interrupted);window.addEventListener('online',wake);document.addEventListener('visibilitychange',visibility);
+ tick();return ()=>{active=false;invalidate();realtime.stop();clearTimeout(timer);window.removeEventListener('offline',interrupted);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',visibility);resetShared();host.setPartyPeers([]);resume();};
 }
