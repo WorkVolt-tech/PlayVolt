@@ -23,6 +23,7 @@ export function sanitizeAbilityFX(raw,maxChars=3600){
  const result={};let used=2,count=0;
  const push=(key,o)=>{const row=clean(o);if(!row||length(row)>2000||used+length(row)+32>maxChars||count>=18)return; (result[key]??=[]).push(row);used+=length(row)+32;count++;};
  for(const [key,cap,ok] of [
+  ['shots',10,o=>['arrow','bolt','bullet','rocket','orb','spark'].includes(o.kind)&&Number.isFinite(o.x)&&Number.isFinite(o.y)&&Number.isFinite(o.vx)&&Number.isFinite(o.vy)&&Number.isFinite(o.r)&&o.r>0&&Array.isArray(o.trail)],
   ['classBuffs',5,o=>BUFFS.has(o.key)&&Number.isFinite(o.t)],
   ['summons',6,o=>Number.isFinite(o.x)&&Number.isFinite(o.y)&&Number.isFinite(o.h)&&o.h>0&&['spirit','rise','body','dissolve'].includes(o.phase)&&Array.isArray(o.trail)],
   ['legendary',3,o=>LEGENDARY.has(o.id)&&plain(o.state)],
