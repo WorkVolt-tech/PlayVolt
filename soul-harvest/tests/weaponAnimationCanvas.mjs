@@ -7,6 +7,8 @@ import {ITEMS,DEFAULT_LOADOUT,resolveLoadout} from './src/game/gear.js';
 import {buildMoves} from './src/game/entities/movesets.js';
 import {drawHero} from './src/game/hero.js';
 import {airCarryPose} from './src/game/combat/airCarryPose.js';
+import {weaponVisual,resolvePeerKit} from './src/game/partyAppearance.js';
+import {EL_COL} from './src/game/loot/itemLook.js';
 import {normalizeRemoteAttack,remoteHeroPose} from './src/game/combat/remoteAttackPose.js';
 const run=()=>{
  const ids=['rusty_sword','reaper_scythe','twin_daggers','iron_greatsword','hunter_spear','woodcutter_axe','brawler_gauntlets','thorn_whip','hunter_bow','iron_crossbow','gnarled_staff','pocket_glock','old_revolver','rattler_mg','warden_rifle','hellmouth_bazooka','ember_wand'];
@@ -47,9 +49,25 @@ const run=()=>{
   }
   rows.push({weapon:id,frames:n,moves:names,movementFrames:Object.keys(movement).length*2});
  }
+ // Real equipped look -> wire serialization -> receiver kit -> shared canvas.
+ const elements=[];
+ for(const [el,col] of Object.entries(EL_COL)){
+  const local=resolveLoadout({gear:{...DEFAULT_LOADOUT.gear,weapon:'rusty_sword'}});
+  local.gear.weapon={...local.gear.weapon,blade:col[0],glow:col[1],trail:[col[0],'#ffffff'],look:{style:0,gem:col[0],socketGem:col[0],runes:0,tier:0,el,elCol:col}};
+  const packet=JSON.parse(JSON.stringify(weaponVisual(local.gear.weapon)));
+  const kit=resolvePeerKit({...DEFAULT_LOADOUT.look,...DEFAULT_LOADOUT.gear,weapon:'rusty_sword',weaponVisual:packet});
+  if(kit.gear.weapon.look.el!==el)throw Error('remote element stripped '+el);
+  const d=buildMoves(kit.gear.weapon,kit.stats).combo[0],f={dir:1,onGround:true,x:130,y:120,vx:0,vy:0,animT:0,runPhase:0,lean:0,flip:0,squash:0,castT:0,atk:{def:d,t:(d.a0+d.a1)/2}};
+  const colors=new Set(),fill=ctx.fill.bind(ctx),stroke=ctx.stroke.bind(ctx);
+  ctx.fill=function(...args){colors.add(this.fillStyle);return fill(...args);};ctx.stroke=function(...args){colors.add(this.strokeStyle);return stroke(...args);};
+  try{ctx.clearRect(0,0,260,240);drawHero(ctx,130,120,remoteHeroPose(f,kit),kit);}finally{ctx.fill=fill;ctx.stroke=stroke;}
+  if(!col.some(c=>colors.has(c)))throw Error('element never rendered '+el);
+  elements.push(el);
+ }
+ globalThis.__elementSwingResult=elements;
  return rows;
 };globalThis.__weaponAnimationResult=run();
 `;
 const bundle=await build({stdin:{contents:source,resolveDir:process.cwd(),sourcefile:'weapon-animation-check.js'},bundle:true,write:false,format:'iife',platform:'browser'});
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-try{const page=await browser.newPage();await page.setContent('<html><body></body></html>');const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addScriptTag({content:bundle.outputFiles[0].text});const rows=await page.evaluate(()=>globalThis.__weaponAnimationResult);assert.deepEqual(errors,[]);assert.equal(rows?.length,17);console.log('WEAPON_CANVAS '+JSON.stringify(rows));}finally{await browser.close();}
+try{const page=await browser.newPage();await page.setContent('<html><body></body></html>');const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addScriptTag({content:bundle.outputFiles[0].text});const rows=await page.evaluate(()=>globalThis.__weaponAnimationResult);assert.deepEqual(errors,[]);assert.equal(rows?.length,17);console.log('WEAPON_CANVAS '+JSON.stringify(rows));const elements=await page.evaluate(()=>globalThis.__elementSwingResult);assert.equal(elements?.length,7);console.log('REMOTE_ELEMENT_SWINGS '+JSON.stringify(elements));}finally{await browser.close();}
