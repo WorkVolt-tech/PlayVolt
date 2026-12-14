@@ -27,9 +27,13 @@ function whipHandMotion(atk,ang,ext,len,runPhase=0,running=false) {
   const d=atk.def,t=atk.t;
   const style=d.whipStyle || (d.id==='air'?'helicopter':d.id==='tech'&&Math.abs(d.to-d.from)>5.5?'spin':'underhand');
   if(style==='spin'){
-    const k=whip01((t-d.a0)/Math.max(1,d.a1-d.a0)),a=d.from+(d.to-d.from)*k;
-    const extension=t<d.a0?whipSmooth(t/d.a0):t<=d.a1?1:1-whipSmooth((t-d.a1)/Math.max(1,d.dur-d.a1));
-    return {hand:whipHandMix(idleHand,[5+Math.cos(a)*6,-8+Math.sin(a)*5],extension),angle:whipMix(idleAngle,a,extension),extension,draw:0,sway:0,snap:.5,active:t>=d.a0&&t<=d.a1,style};
+    const k=whip01((t-d.a0)/Math.max(1,d.a1-d.a0)),turn=d.to-d.from;
+    const wind=whipSmooth(t/Math.max(1,d.a0)),recover=whipSmooth((t-d.a1)/Math.max(1,d.dur-d.a1));
+    // Five full sweeps with an explosive opening, continuous recovery (no reverse spin).
+    const a=t<d.a0?whipMix(idleAngle,d.from,wind):t<=d.a1?d.from+turn*k:whipMix(d.to,idleAngle+Math.round((d.to-idleAngle)/(Math.PI*2))*Math.PI*2,recover);
+    const extension=t<d.a0?whipSmooth((t/Math.max(1,d.a0)-.48)/.52):t<=d.a1?1:1-recover;
+    const drive=t<d.a0?wind:t<=d.a1?1:1-recover;
+    return {hand:whipHandMix(idleHand,[7+Math.cos(a)*8,-9+Math.sin(a)*7],drive),angle:a,extension,draw:0,sway:0,snap:Math.max(0,1-k*4),active:t>=d.a0&&t<=d.a1,style};
   }
   if(style==='overhand'||style==='helicopter'){
     const air=style==='helicopter', raised=air?[6,-28]:[-4,-28], front=air?raised:[16.8,-7.6];
@@ -82,15 +86,15 @@ export function whipMotion(atk,ang,ext,len,runPhase=0,running=false){
 const WHIP_JOINTS=20;
 export function whipChain(hx,hy,ang,len,motion){
   const m=motion||{extension:0,draw:0,sway:0};
-  const flat=m.flat||1,extension=whip01(m.extension||0),span=Math.max(0,len-4),step=m.def?span/WHIP_JOINTS:Math.min(4,span);
+  const flat=m.flat||1,extension=whip01(m.extension||0),span=Math.max(0,len-4),step=span/WHIP_JOINTS;
   const A=[hx+Math.cos(ang)*4,hy+Math.sin(ang)*4*flat],nodes=[A];
   // At rest the extra chain is gathered at the grip; feed it out as the wrist
   // drives. Every exposed link has its own orientation and a bounded length.
-  const exposed=whipMix(Math.min(span,18),span,extension);
+  const exposed=span*extension;
   const air=m.style==='helicopter',spin=m.style==='spin',over=m.style==='overhand';
   for(let i=0;i<WHIP_JOINTS;i++){
     const u=(i+.5)/WHIP_JOINTS;
-    const lag=(air||spin?58:over?48:44)*u;
+    const lag=(spin?24:air?58:over?48:44)*u;
     const delayed=m.def?whipHandMotion({def:m.def,t:Math.max(0,m.time-lag)},0,0,len):m;
     // At the end of the windup, the proximal links snap forward before the tip.
     // During recovery the tip keeps moving after the hand starts to relax.
@@ -118,7 +122,7 @@ export function whipChain(hx,hy,ang,len,motion){
     const n=whip01(u)*Math.min(WHIP_JOINTS,step>0?exposed/step:0),j=Math.min(WHIP_JOINTS-1,Math.floor(n));
     return whipHandMix(nodes[j],nodes[j+1],n-j);
   };
-  return {A,D,nodes,point};
+  return {A,D,nodes,point,exposed};
 }
 // World-space chain follows the same fitted grip and body transforms as drawHero.
 export function whipWorldPose(p,d,time,len){

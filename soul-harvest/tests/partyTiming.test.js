@@ -113,3 +113,14 @@ test('malformed attack descriptor cannot crash sampled peer renderer',()=>{
  const b={...a,t:180,attackState:{...a.attackState,t:80}};
  assert.equal(samplePartyVisualPose(a,b,.5,140).attackState,null);
 });
+
+import {whipMotion,whipChain} from '../src/game/combat/heroCombatGeometry.js';
+test('whip fully retracts, deploys, sweeps five times and retracts without reverse rotation',()=>{
+ const d={id:'tech',whipStyle:'spin',a0:110,a1:1310,dur:1420,from:-Math.PI/2,to:-Math.PI/2+Math.PI*10,blade:105};
+ const chain=t=>{const m=whipMotion({def:d,t},0,0,d.blade);return {m,c:whipChain(...m.hand,m.angle,d.blade,m)};};
+ const idle=whipMotion(null,0,0,22);assert.equal(whipChain(...idle.hand,idle.angle,22,idle).exposed,0);
+ assert.equal(chain(0).c.exposed,0);assert.equal(chain(d.a0).c.exposed,101);assert.equal(chain(d.dur).c.exposed,0);
+ assert.ok(Math.abs(chain(d.a1).m.angle-chain(d.a0).m.angle-10*Math.PI)<1e-8);
+ assert.ok(chain(d.a1+20).m.angle>=d.to-1);assert.ok(chain(d.a1+20).m.angle<=d.to+1);
+ for(let t=d.a0+60;t<d.a1;t+=20){const {c}=chain(t);assert.ok(Math.hypot(c.D[0]-c.A[0],c.D[1]-c.A[1])>80);assert.equal(c.nodes.length,21);}
+});

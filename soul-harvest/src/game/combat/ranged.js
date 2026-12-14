@@ -141,8 +141,8 @@ export function drawRangedWeapon(c2, w, ang, hx, hy, pull, live) {
   const c = Math.cos(ang), s = Math.sin(ang), px = -s, py = c;       // along the aim, and across it
   c2.lineCap = 'round';
   if (w.type === 'bow') {
-    const tip = 15, bend = 6, nock = 2 + pull * 11;
-    c2.strokeStyle = w.blade; c2.lineWidth = 2.6;
+    const tip = 17, bend = 9, nock = 2 + pull * 11;
+    c2.strokeStyle = w.blade; c2.lineWidth = 3.1;
     c2.beginPath(); c2.moveTo(hx + px * tip - c * 3, hy + py * tip - s * 3); c2.quadraticCurveTo(hx + c * bend, hy + s * bend, hx - px * tip - c * 3, hy - py * tip - s * 3); c2.stroke();
     c2.strokeStyle = w.guard; c2.lineWidth = 3.2; c2.beginPath(); c2.moveTo(hx - px * 2.5, hy - py * 2.5); c2.lineTo(hx + px * 2.5, hy + py * 2.5); c2.stroke();   // grip
     c2.strokeStyle = 'rgba(240,235,220,.85)'; c2.lineWidth = .8;
@@ -165,6 +165,7 @@ export function drawRangedWeapon(c2, w, ang, hx, hy, pull, live) {
     c2.beginPath(); c2.moveTo(hx - c * 16, hy - s * 16); c2.lineTo(tx, ty); c2.stroke();
     c2.strokeStyle = w.guard; c2.lineWidth = 1.6;                                                                 // claws around the stone
     for (const k of [-1, 1]) { c2.beginPath(); c2.moveTo(tx - c * 4, ty - s * 4); c2.quadraticCurveTo(tx + px * k * 6, ty + py * k * 6, tx + c * 6 + px * k * 2, ty + s * 6 + py * k * 2); c2.stroke(); }
+    c2.strokeStyle=w.guard;c2.lineWidth=1.6;c2.beginPath();c2.arc(tx+c*3,ty+s*3,5.3,0,Math.PI*2);c2.stroke();
     const r = 3.4 + pull * 2.5, g = c2.createRadialGradient(tx + c * 3, ty + s * 3, 0, tx + c * 3, ty + s * 3, r * 2.6);
     g.addColorStop(0, '#ffffff'); g.addColorStop(.35, tint); g.addColorStop(1, 'rgba(0,0,0,0)');
     c2.save(); c2.globalCompositeOperation = 'lighter'; c2.fillStyle = g; c2.beginPath(); c2.arc(tx + c * 3, ty + s * 3, r * 2.6, 0, Math.PI * 2); c2.fill(); c2.restore();
@@ -201,6 +202,11 @@ function drawGun(c2, w, c, s, px, py, hx, hy, live) {
     poly([[-18, -3.6], [24, -3.6], [24, 3.6], [-18, 3.6]], metal); poly([[22, -4.4], [27, -4.4], [27, 4.4], [22, 4.4]], dark);
     poly([[-20, -4.4], [-16, -4.4], [-16, 4.4], [-20, 4.4]], dark); poly([[0, 3.6], [3, 3.6], [2, 8], [-1, 8]], dark); poly([[4, -3.6], [8, -3.6], [8, -6], [4, -6]], '#2a2a2a'); muzzle = 27;
   }
+  // Portrait-like hard metal upper rail, muzzle rim, cylinder or receiver detail.
+  const railStart=w.type==='glock'?-1:w.type==='revolver'?3:w.type==='bazooka'?-15:-7;
+  c2.strokeStyle='rgba(255,255,255,.46)';c2.lineWidth=.7;c2.beginPath();c2.moveTo(...P(railStart,w.type==='bazooka'?-3:-1.8));c2.lineTo(...P(muzzle-1,w.type==='bazooka'?-3:-1.8));c2.stroke();
+  if(w.type==='revolver'){c2.fillStyle=dark;c2.beginPath();c2.arc(...P(1,-.2),2,0,Math.PI*2);c2.fill();c2.strokeStyle=metal;c2.lineWidth=.6;c2.stroke();}
+  if(w.type==='machinegun'||w.type==='rifle'){c2.strokeStyle='rgba(0,0,0,.65)';c2.lineWidth=.65;for(let j=0;j<4;j++){c2.beginPath();c2.moveTo(...P(10+j*1.5,-1.6));c2.lineTo(...P(10+j*1.5,1));c2.stroke();}}
   if (live) {                                                  // muzzle flash
     const [mx, my] = P(muzzle + 2, 0), r = w.type === 'bazooka' ? 9 : w.type === 'revolver' ? 6 : 4.5;
     const g = c2.createRadialGradient(mx, my, 0, mx, my, r * 1.6); g.addColorStop(0, '#ffffff'); g.addColorStop(.35, '#ffd060'); g.addColorStop(1, 'rgba(255,120,0,0)');

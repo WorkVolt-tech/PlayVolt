@@ -16,6 +16,12 @@ export function drawMasteryCharge(player,t,L,fx,momentum,{ctx,worldToScreen}) {
   if(canUlt){const mark=Math.round(x+w*TECH_HOLD/ULT_HOLD);ctx.fillStyle='#f0e4d0';ctx.fillRect(mark,y,1,h);}
   ctx.strokeStyle=ult?'#ffd27a':ready?'#9fd4ff':'#8c8099';ctx.lineWidth=1;ctx.strokeRect(x-.5,y-.5,w+1,h+1);
   ctx.restore();
+  if(t==='whip'&&!cooling&&!player.dead){
+   const px=worldToScreen(player.x)+player.dir*8,py=player.y-2,phase=fx.hold*.018,R=7+12*k;
+   ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=col;ctx.globalAlpha=.3+.5*k;ctx.lineWidth=1+1.7*k;
+   for(let i=0;i<3;i++){const a=phase+i*Math.PI*2/3;ctx.beginPath();ctx.ellipse(px,py,R+i*2,R*.7+i,0,a,a+1.25);ctx.stroke();}
+   ctx.globalAlpha=.8*k;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(px,py,1.2+2.2*k,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
 }
 
 function drawMomentum(player,L,momentum,{ctx,worldToScreen}){

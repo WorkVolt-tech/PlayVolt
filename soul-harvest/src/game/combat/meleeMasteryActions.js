@@ -30,7 +30,7 @@ export function createMeleeMasteryActions({player,moves,targets,platforms,wave,h
   daggers() { dash(190, finisherDmg() * 1.4, '#cc88ff'); move({ dur: 260, a0: 40, a1: 140, from: -1.8, to: 1.3, both: true, dmg: finisherDmg() * .8, lunge: 0 }); },
   spear() { dash(170, finisherDmg() * 1.5, '#e8e0c8'); move({ dur: 360, a0: 60, a1: 200, from: .05, to: 0, thrust: 30, dmg: finisherDmg() * 1.3, lunge: 0 }); },
   gauntlets() { move({ dur: 420, a0: 120, a1: 220, from: 1.3, to: -1.7, thrust: 8, dmg: finisherDmg() * 1.8, launch: true }); for (const e of foesNear(85)) { hurt(e, finisherDmg() * 1.5, '#ffd27a'); if (!e.isBoss && !e.type.armor) e.vy = -8; } player.vy = Math.min(player.vy, -5); },
-  whip() { move({ dur: 1420, a0: 110, a1: 1310, from: -Math.PI/2, to: -Math.PI/2+Math.PI*6, whipStyle:'spin', blade: 105, dmg: finisherDmg() * .85, rehit: 400, stun: 1300, kb: 1, stop: 22, shake: 4, lunge: 0 }); },
+  whip() { move({ dur: 1420, a0: 110, a1: 1310, from: -Math.PI/2, to: -Math.PI/2+Math.PI*10, whipStyle:'spin', blade: 105, dmg: finisherDmg() * .85, rehit: 400, stun: 1300, kb: 1, stop: 22, shake: 4, lunge: 0 }); },
 };
  const ULT = {
   sword() { move({ dur: 1000, a0: 60, a1: 900, from: -1.57, to: 11, dmg: finisherDmg() * 1.1, rehit: 140, lunge: 0, onCut: () => { wave(player.dir, 320, finisherDmg() * 2, '#ff6a7a', 30); } }); flash('#330000', .3); },

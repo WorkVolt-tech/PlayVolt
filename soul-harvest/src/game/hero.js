@@ -1,3 +1,4 @@
+import {traceBlade,traceSpear,traceScythe,drawWhipGrip,drawWhipTip} from './combat/weaponSilhouette.js';
 import {wallGripPose} from './combat/wallGripPose.js';
 import {airCarryPose} from './combat/airCarryPose.js';
 import {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
@@ -575,10 +576,7 @@ function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
     ctx.save();
     if (FLAT < 1) { ctx.translate(tx, ty); ctx.rotate(ang); ctx.scale(1, FLAT); ctx.rotate(-ang); ctx.translate(-tx, -ty); }   // blade lying flat (spinning): seen edge-on
     ctx.fillStyle = live ? '#f4fbff' : w.blade;
-    ctx.beginPath(); ctx.moveTo(tx, ty);
-    ctx.quadraticCurveTo(tx + Math.cos(back) * 18 + c * 6, ty + Math.sin(back) * 18 + s * 6, tx + Math.cos(back) * 24 - c * 14, ty + Math.sin(back) * 24 - s * 14);
-    ctx.quadraticCurveTo(tx + Math.cos(back) * 12 + c * 1, ty + Math.sin(back) * 12 + s * 1, tx - c * 3, ty - s * 3);
-    ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.translate(tx,ty);ctx.rotate(ang);ctx.scale(1,EDGE);traceScythe(ctx,22,25);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-4.8,18.25,-22,25);ctx.stroke();ctx.restore();
     return { hx, hy };
   }
   ctx.save();
@@ -586,17 +584,29 @@ function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
     ctx.strokeStyle = w.glow || '#ffaa00'; ctx.globalAlpha *= live ? .35 : .22; ctx.lineWidth = live ? 9 : 6;
     ctx.beginPath(); ctx.moveTo(hx + c * 3, hy + s * 3); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke(); ctx.globalAlpha /= live ? .35 : .22;
   }
-  ctx.strokeStyle = live ? '#fff4e0' : w.blade; ctx.lineWidth = heavy ? 4 : w.type === 'daggers' ? 2.6 : 3;
-  ctx.beginPath(); ctx.moveTo(hx + c * 3, hy + s * 3); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke();
   ctx.restore();
-  ctx.strokeStyle = w.guard; ctx.lineWidth = 3;
-  const gw = w.type === 'daggers' ? 3 : 5;
-  ctx.beginPath(); ctx.moveTo(hx + c * 3 - s * gw, hy + s * 3 + c * gw); ctx.lineTo(hx + c * 3 + s * gw, hy + s * 3 - c * gw); ctx.stroke();
-  ctx.strokeStyle = '#3a2a1a';
-  ctx.beginPath(); ctx.moveTo(hx - c * 3, hy - s * 3); ctx.lineTo(hx + c * 2, hy + s * 2); ctx.stroke();
+  drawHeldBlade(ctx,w,hx,hy,ang,len,live,heavy);
   return { hx, hy };
 }
 
+// The portrait and held weapon use the same blade and point outline.
+function drawHeldBlade(ctx,w,hx,hy,ang,len,live,heavy=false){
+ ctx.save();ctx.translate(hx,hy);ctx.rotate(ang);
+ const big=w.type==='greatsword',dag=w.type==='daggers',start=big?5:3,L=Math.max(5,len-start);
+ const W=big?4.5:dag?2.4:3.1,tip=Math.min(L*.42,big?8:dag?4:6);
+ const metal=ctx.createLinearGradient(0,-W,0,W);
+ metal.addColorStop(0,'#f6f2e8');metal.addColorStop(.35,live?'#fff4e0':w.blade);metal.addColorStop(.55,w.blade);metal.addColorStop(1,shadeCol(w.blade));
+ ctx.save();ctx.translate(start,0);traceBlade(ctx,L,W,{tip});ctx.fillStyle=metal;ctx.fill();ctx.strokeStyle='rgba(15,8,14,.7)';ctx.lineWidth=.65;ctx.stroke();
+ ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(1,-W+.5);ctx.lineTo(L-tip,-W*.8+.5);ctx.stroke();
+ if(!dag){ctx.strokeStyle='rgba(0,0,0,.36)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(Math.max(2,L-tip-2),0);ctx.stroke();}
+ ctx.restore();
+ const guard=big?7.5:dag?3.6:5.6,grip=big?8:dag?4.8:5.8;
+ ctx.fillStyle='#382518';ctx.fillRect(-grip,-1.4,grip+start,2.8);
+ ctx.strokeStyle='#1b100c';ctx.lineWidth=.45;for(let x=-grip+1;x<start-1;x+=2){ctx.beginPath();ctx.moveTo(x,-1.3);ctx.lineTo(x+1,1.3);ctx.stroke();}
+ ctx.fillStyle=w.guard;ctx.fillRect(start-1.2,-guard,2.4,guard*2);ctx.beginPath();ctx.ellipse(-grip,0,1.8,2.05,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='rgba(255,255,255,.45)';ctx.fillRect(start-1,-guard+.5,.8,guard*2-1);
+ ctx.restore();
+}
 function elementalSwingBits(ctx,w,point,fade=1){
  const L=w.look;if(!L||(!L.el&&!L.soul))return;
  const layers=[];if(L.el&&L.elCol)layers.push([L.el,L.elCol,L.mix?.element||1]);
@@ -846,7 +856,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive, boxGuard ? -.55 : Math.atan2(hand[1] - sh[1], hand[0] - sh[0]));
     if (w.type === 'daggers') {
       const oa = offAng !== null ? offAng : restOff ? (ready||aerial).offAng+(run?Math.sin(ph)*.06:0) : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
-      ctx.strokeStyle = offAng !== null && offLive ? '#fff4e0' : w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * OFF_DAGGER, hand[1] + s * OFF_DAGGER); ctx.stroke();
+      drawHeldBlade(ctx,w,hand[0],hand[1],oa,OFF_DAGGER,offAng!==null&&offLive);
     }
   });
   // BACK LAYER: the support arm is physically behind the body and head.
@@ -981,22 +991,14 @@ function punchTrail(ctx, w, ang, piv, arm, ext, fade, d) {
   ctx.restore();
 }
 const MELEE_DRAW = {
-  greatsword(ctx, w, c, s, hx, hy, len, live, heavy) {
-    if (live) { ctx.save(); ctx.strokeStyle = '#ffaa44'; ctx.globalAlpha *= .3; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(hx + c * 6, hy + s * 6); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke(); ctx.restore(); }
-    ctx.fillStyle = live ? '#fff4e0' : w.blade;
-    const px = -s, py = c, W = 3.4;
-    ctx.beginPath(); ctx.moveTo(hx + c * 5 + px * W, hy + s * 5 + py * W); ctx.lineTo(hx + c * (len - 6) + px * W, hy + s * (len - 6) + py * W); ctx.lineTo(hx + c * len, hy + s * len);
-    ctx.lineTo(hx + c * (len - 6) - px * W, hy + s * (len - 6) - py * W); ctx.lineTo(hx + c * 5 - px * W, hy + s * 5 - py * W); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(hx + c * 7, hy + s * 7); ctx.lineTo(hx + c * (len - 7), hy + s * (len - 7)); ctx.stroke();
-    ctx.strokeStyle = w.guard; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(hx + c * 4 - px * 8, hy + s * 4 - py * 8); ctx.lineTo(hx + c * 4 + px * 8, hy + s * 4 + py * 8); ctx.stroke();
-    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - c * 7, hy - s * 7); ctx.lineTo(hx + c * 3, hy + s * 3); ctx.stroke();
-    if (heavy && live) { ctx.fillStyle = '#ffcc66'; ctx.beginPath(); ctx.arc(hx + c * len, hy + s * len, 2.5, 0, Math.PI * 2); ctx.fill(); }
+  greatsword(ctx,w,c,s,hx,hy,len,live,heavy){
+    drawHeldBlade(ctx,w,hx,hy,Math.atan2(s,c),len,live,heavy);
   },
   spear(ctx, w, c, s, hx, hy, len, live) {
     ctx.strokeStyle = w.guard; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(hx - c * 18, hy - s * 18); ctx.lineTo(hx + c * (len - 8), hy + s * (len - 8)); ctx.stroke();
     const px = -s, py = c, tx = hx + c * len, ty = hy + s * len;
     ctx.fillStyle = live ? '#fff4e0' : w.blade;
-    ctx.beginPath(); ctx.moveTo(tx + c * 3, ty + s * 3); ctx.lineTo(tx - c * 7 + px * 3.4, ty - s * 7 + py * 3.4); ctx.lineTo(tx - c * 12, ty - s * 12); ctx.lineTo(tx - c * 7 - px * 3.4, ty - s * 7 - py * 3.4); ctx.fill();
+    ctx.save();ctx.translate(tx-c*12,ty-s*12);ctx.rotate(Math.atan2(s,c));traceSpear(ctx,15,4.4);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(14,0);ctx.stroke();ctx.restore();
     ctx.fillStyle = '#8a2a2a'; ctx.fillRect(tx - c * 13 - 1.2, ty - s * 13 - 1.2, 2.4, 2.4);           // a red tassel knot
   },
   axe(ctx, w, c, s, hx, hy, len, live) {
@@ -1017,9 +1019,10 @@ const MELEE_DRAW = {
   gauntlets(ctx, w, c, s, hx, hy, len, live) { fist(ctx, w, hx + c * 1.5, hy + s * 1.5, live, Math.atan2(s, c)); },
   whip(ctx, w, c, s, hx, hy, len, live, heavy, lash) {
     const ang=Math.atan2(s,c), curve=whipChain(hx,hy,ang,len,lash||(live?{extension:1,angle:ang}:null));
-    ctx.strokeStyle=w.guard;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(hx-(curve.A[0]-hx)*.75,hy-(curve.A[1]-hy)*.75);ctx.lineTo(...curve.A);ctx.stroke();
+    ctx.save();ctx.translate(hx,hy);ctx.rotate(ang);drawWhipGrip(ctx,w.guard,w.blade,{tip:curve.exposed<.4});ctx.restore();
     // Articulated, alternating broad and edge-on links instead of a solid rope.
     const links=curve.nodes;
+    if(curve.exposed>.4){const j=Math.max(1,links.findLastIndex((n,i)=>i>0&&Math.hypot(n[0]-links[i-1][0],n[1]-links[i-1][1])>.01));const a=links[j-1],b=links[j];drawWhipTip(ctx,w.blade,b[0],b[1],Math.atan2(b[1]-a[1],b[0]-a[0]),3.5);}
     ctx.lineCap='round';
     for(let i=1;i<links.length;i++){
       const [ax,ay]=links[i-1],[bx,by]=links[i],dx=bx-ax,dy=by-ay,l=Math.hypot(dx,dy);
@@ -1029,6 +1032,18 @@ const MELEE_DRAW = {
       ctx.strokeStyle=w.blade;ctx.lineWidth=1.3;ctx.beginPath();ctx.ellipse(0,0,l*.49,i%2?.65:1.02,0,0,Math.PI*2);ctx.stroke();
       if(i%2===0&&l>2){ctx.strokeStyle='rgba(255,255,255,.28)';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(-l*.27,-.85);ctx.lineTo(l*.27,-.85);ctx.stroke();}
       ctx.restore();
+    }
+    if(lash?.style==='spin'&&lash.def&&lash.time>=lash.def.a0){
+      const d=lash.def,t=lash.time-d.a0,fade=Math.max(0,1-Math.max(0,lash.time-d.a1)/110);
+      if(fade>0){
+       // Curved motion ribbons sampled from the same rotating whip, not an unrelated ring.
+       const col=w.trail?.[0]||'#c89aff',core=w.trail?.[1]||'#ffffff';
+       ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+       const history=[];for(let i=0;i<=12;i++){const prev=Math.max(d.a0,lash.time-i*9);const m=whipMotion({def:d,t:prev},ang,0,len);const hand=[hx+m.hand[0]-lash.hand[0],hy+m.hand[1]-lash.hand[1]];history.push(whipChain(...hand,m.angle,len,m).D);}
+       for(let i=1;i<history.length;i++){const a=history[i-1],b=history[i],alpha=fade*(1-i/history.length);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.globalAlpha=.42*alpha;ctx.strokeStyle=col;ctx.lineWidth=13*alpha+2;ctx.stroke();ctx.globalAlpha=.92*alpha;ctx.strokeStyle=core;ctx.lineWidth=2.2*alpha+.7;ctx.stroke();}
+       if(t<180){const q=t/180,R=15+len*.72*q;ctx.globalAlpha=(1-q)*.68;ctx.strokeStyle=col;ctx.lineWidth=5*(1-q)+1;ctx.beginPath();ctx.ellipse(hx,hy,R,R*.86,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=(1-q)*.8;ctx.strokeStyle=core;ctx.lineWidth=1.8;ctx.beginPath();for(let i=0;i<12;i++){const a=i*Math.PI/6+q;ctx.moveTo(hx+Math.cos(a)*R*.72,hy+Math.sin(a)*R*.72);ctx.lineTo(hx+Math.cos(a)*R,hy+Math.sin(a)*R);}ctx.stroke();}
+       ctx.restore();
+      }
     }
     if(live && lash){
       const k=lash.snap||0;
