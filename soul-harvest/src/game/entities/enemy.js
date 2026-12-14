@@ -120,6 +120,7 @@ export class Enemy {
     this.blade = null;
     if (this.dead) { this.deathT--; return; }
     const replica=updateSharedReplica(this,dt);
+    if(!replica&&this.sharedSpawnDelay>0){this.sharedSpawnDelay=Math.max(0,this.sharedSpawnDelay-dt);this.hidden=this.sharedSpawnDelay>0;return;}
     if(!replica)stepEnemyState(this,dt,{target:player,terrain:{groundAt,resolveGroundCollision,pushOutSolids,width:WORLD_W,height:MAP_H,ground:GROUND},ai:(e,dt)=>e.type.ai(e,dt)});
     if (this.isBoss) { const pct = Math.ceil(this.hp / this.maxHp * 200) / 2; if (pct !== this.barPct) { this.barPct = pct; const f = document.getElementById('boss-hp-fill'); if (f) f.style.width = pct + '%'; } }
   }
@@ -141,6 +142,7 @@ export class Enemy {
   // sample this step's blade sweep (sword-wielders only) — used for hits on the knight and for blade locks
   traceBlade() { traceEnemyBlade(this,swingAngle); }
   draw() {
+    if(this.sharedSpawnDelay>0)return;
     const sx = worldToScreen(this.wx);
     if (!inView(this.wx,this.y,cam,VW,VH,Math.max(160,this.w||0,this.h||0))) return;
     if (this.dead && this.deathT <= 0) return;
