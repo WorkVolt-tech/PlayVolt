@@ -24,7 +24,7 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
  let clashes;
  const enemy=createStoryEnemyRuntime(map,{party,journey,random,
   resolveDamage:(f,hit)=>{const p=players.get(f.id);return p?.fighter===f?(clashes?.contact(p,hit)===true||p.resolveDamage(hit)):false;},
-  onDefeat:event=>{events.push({...event,frame});}
+  onDefeat:event=>{const eligibleSeats=party.filter(f=>f.rewardEligible&&f.connected!==false&&!f.dead&&f.hp>0&&f.map===map&&Math.abs(f.x-event.x)<900&&Math.abs(f.y-event.y)<520).map(f=>f.id);events.push({...event,frame,journey,eligibleSeats});}
  });
  clashes=createStoryClashes({entities:enemy.entities,terrain:enemy.terrain});
  const arena=createStoryOffenseArena(enemy);
