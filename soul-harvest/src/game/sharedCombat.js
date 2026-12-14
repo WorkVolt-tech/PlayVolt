@@ -71,7 +71,7 @@ export function applyShared(data,token,hits,events=[]){
    const p=r.pose||{},state=states.has(p.state)?p.state:'chase',base=resolveEnemyAttackIdentity(e.type,p.attackId,sharedAdaptiveAttacks())||(typeof p.attack==='string'&&Object.hasOwn(e.type.attacks||{},p.attack)?e.type.attacks[p.attack]:null);
    const next={visual:enemyVisualState(p),spawnDelay:clamp(p.spawnDelay,0,250000),generation:e.sharedGeneration,x:finite(r.x,e.wx),y:finite(r.y,e.y),dir:p.dir===-1?-1:1,state,stateT:clamp(p.stateT,0,10000),animT:clamp(p.animT,0,1e9),hidden:!!p.hidden,ground:!!p.ground,
      atk:state==='chase'?null:{...(base||{}),original:base||null,windup:clamp(p.windup,100,10000),active:clamp(p.active,1,10000),recover:clamp(p.recover,1,10000),heavy:!!p.heavy,swing:!!p.swing,pose:typeof p.pose==='string'?p.pose:null}};
-   e.remotePose=nextEnemyPose(e.remotePose,next,now);if(e.remotePose.duration){e.remotePose.fromX=e.wx;e.remotePose.fromY=e.y;}
+   e.remotePose=nextEnemyPose(e.remotePose,next,now);
   }else if(data.leader&&(e.remotePose||firstSnapshot)){e.wx=finite(r.x,e.wx);e.y=finite(r.y,e.y);e.vx=0;e.vy=0;e.remotePose=null;e.atk=null;e.state='chase';e.stateT=0;e.sharedSpawnDelay=clamp(r.pose?.spawnDelay,0,250000);e.hidden=e.sharedSpawnDelay>0||!!r.pose?.hidden;e.cool=600;}
   if(r.hp>0&&e.dead){e.dead=false;e.deathT=0;e.bossRecorded=false;}
   if(r.hp===0&&!e.dead){e.dead=true;e.deathT=50;e.bossRecorded=true;if(e.bossDef){context.deadBoss=e.bossDef.flag;e.atk=null;e.blade=null;e.hidden=false;const bar=document.getElementById('boss-bar');if(bar)bar.style.display='none';}}
@@ -92,7 +92,7 @@ export function updateSharedReplica(e,dt){
  if(!sharedFollower(e)||e.dead)return false;
  const p=e.remotePose;e.blade=null;if(!p)return true;
  const frame=sampleEnemyPose(p,performance.now());e.wx=frame.x;e.y=frame.y;e.dir=p.dir;e.state=p.state;e.atk=p.atk;e.hidden=p.hidden;e.onGround=p.ground;e.vx=frame.vx;e.vy=frame.vy;
- e.stateT=frame.stateT;e.animT=frame.animT;e.sharedSpawnDelay=p.spawnDelay||0;applyEnemyVisualState(e,p.visual,performance.now()-p.received);e.hitFlash=Math.max(0,(e.hitFlash||0)-dt);
+ e.stateT=frame.stateT;e.animT=frame.animT;e.sharedSpawnDelay=p.spawnDelay||0;applyEnemyVisualState(e,p.visual,performance.now()-p.received);if(!p.visual){e.vx=frame.vx;e.vy=frame.vy;}e.hitFlash=Math.max(0,(e.hitFlash||0)-dt);
  return true;
 }
 
