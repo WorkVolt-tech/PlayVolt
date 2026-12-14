@@ -77,7 +77,7 @@ function MarbleBag({ inv, w, onDone }) {
     <div className="mbag">
       <div className="marble-bag">
         {inv.gems.map(g => (
-          <button key={g.t + g.tier + g.soul} className={'mb-chip' + (sel && !g.soul && g.t + g.tier === open ? ' on' : '')} style={{ color: g.col }} title={g.what}
+          <button key={g.t + g.tier + g.soul + (g.procChance||'')} className={'mb-chip' + (sel && !g.soul && g.t + g.tier === open ? ' on' : '')} style={{ color: g.col }} title={g.what}
             onClick={() => { setMsg('');setPick(null); setOpen(g.soul ? null : (open === g.t + g.tier ? null : g.t + g.tier)); }}>
             <Marble g={g} size={12} />{g.name} ×{g.n}{!g.soul && <i> · infuse</i>}
           </button>
@@ -194,7 +194,7 @@ function EquipTab({ w, loadout, onChange }) {
   const [, bump] = useState(0), [slot, setSlot] = useState('all'), [sel, setSel] = useState(null), [msg, setMsg] = useState(''), [pmKey, setPm] = useState(null);
   const [query,setQuery]=useState(''),[rarity,setRarity]=useState('all'),[sort,setSort]=useState('equipped');
   const inv = w.inventory(), refresh = () => bump(x => x + 1);
-  const gk = g => g.t + ':' + g.tier + ':' + (g.soul || ''), pm = pmKey && inv.gems.find(g => gk(g) === pmKey);
+  const gk = g => g.t + ':' + g.tier + ':' + (g.soul || '')+':'+(g.procChance||''), pm = pmKey && inv.gems.find(g => gk(g) === pmKey);
   const eqOf = s => inv.items.find(i => i.equipped && i.slot === s);
   const cur = inv.items.find(i => i.uid === sel) || null;
   const worn = cur ? eqOf(cur.slot) : null, trying = Boolean(cur && !cur.equipped);
@@ -260,12 +260,12 @@ function EquipTab({ w, loadout, onChange }) {
               {cur.equipped && (cur.slot === 'head' || cur.slot === 'cloak') && <button onClick={() => { look(w.unequipSlot(cur.slot)); refresh(); }}>Unequip</button>}
               {trying && <button onClick={() => { if (w.salvageItem(cur.uid)) { setSel(null); refresh(); } }}>Salvage (+{[1, 2, 4, 8, 16, 32][RAR[cur.rarity]]} dust)</button>}
               {cur.sockets.includes(null) && inv.gems.map(g => (
-                <button key={g.t + g.tier + g.soul} className={pmKey === gk(g) ? 'on' : ''} style={{ borderColor: g.col }} onClick={() => setPm(pmKey === gk(g) ? null : gk(g))}><Marble g={g} size={12} />{g.name} ×{g.n}</button>
+                <button key={g.t + g.tier + g.soul + (g.procChance||'')} className={pmKey === gk(g) ? 'on' : ''} style={{ borderColor: g.col }} onClick={() => setPm(pmKey === gk(g) ? null : gk(g))}><Marble g={g} size={12} />{g.name} ×{g.n}</button>
               ))}
               {cur.sockets.map((g, k) => g && <button key={'u' + k} onClick={() => { if (w.unsocketGem(cur.uid, k)) resync(); }}><Marble g={g} size={10} />Remove marble ({40 * (g.tier + 1)} g)</button>)}
             </div>
             {pm && cur.sockets.includes(null) && (() => {                     // preview a marble before setting it
-              const pv = w.previewSocket(cur.uid, pm.t, pm.tier, pm.soul); if (!pv) return null;
+              const pv = w.previewSocket(cur.uid, pm.t, pm.tier, pm.soul,pm.procChance); if (!pv) return null;
               const d = statDiff(pv.stats, pv.now);
               return (
                 <div className="mp-box" style={{ borderColor: pm.col }}>
@@ -274,7 +274,7 @@ function EquipTab({ w, loadout, onChange }) {
                   {pv.soul && <div className="mp-soul" style={{ color: pv.soul.col }}>✦ Soul of {pv.soul.name}: {pv.soul.desc}{pv.soul.from ? ` (power ${pv.soul.from} → ${pv.soul.to}, max 5)` : ''}</div>}
                   {!pv.soul && <div className="mp-note">A plain marble — infuse it with a soul in Souls → Marbles &amp; Forge to add a soul effect.</div>}
                   <div className="inv-actions">
-                    <button className="on eq-go" onClick={() => { if (w.socketGem(cur.uid, pm.t, pm.tier, pm.soul)) { setPm(null); setMsg('Marble set.'); resync(); } }}>Set marble</button>
+                    <button className="on eq-go" onClick={() => { if (w.socketGem(cur.uid, pm.t, pm.tier, pm.soul,pm.procChance)) { setPm(null); setMsg('Marble set.'); resync(); } }}>Set marble</button>
                     <button onClick={() => setPm(null)}>Cancel</button>
                   </div>
                 </div>
