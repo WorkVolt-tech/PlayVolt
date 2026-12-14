@@ -35,7 +35,13 @@ export function createStoryPlayback(){
  return {reset(){frames=[];visual=null;last=0;},push(m,now){
   if(!m||!Number.isFinite(now)||!Number.isSafeInteger(m.tick)||!Array.isArray(m.fighters)||!Array.isArray(m.enemies))return false;
   const prev=frames.at(-1);if(prev&&m.map!==prev.m.map){frames=[];visual=null;last=0;}else if(prev&&m.tick<prev.m.tick)return false;else if(prev&&m.tick===prev.m.tick)return false;
-  frames.push({m,now});if(frames.length>8)frames.shift();return true;
+  // Anchor playback to simulation time rather than irregular WebSocket arrival time.
+  // Limit clock correction; after a stall discard the obsolete buffer instead of replaying a backlog.
+  const prior=frames.at(-1);
+  if(prior&&(now-prior.arrival>250||Math.abs(now-(prior.now+(m.tick-prior.m.tick)*1000/60))>250)){frames=[];visual=null;}
+  const p=frames.at(-1),expected=p?p.now+(m.tick-p.m.tick)*1000/60:now;
+  const stamp=p?Math.max(p.now+1,expected+clamp(now-expected,-5,5)):now;
+  frames.push({m,now:stamp,arrival:now});if(frames.length>8)frames.shift();return true;
  },sample(now,seat,held={},playing=true){
   const latest=frames.at(-1);if(!latest)return null;
   const t=now-100;let a=frames[0],b=latest;for(let i=1;i<frames.length;i++)if(frames[i].now>=t){b=frames[i];a=frames[i-1];break;}else a=frames[i];
@@ -44,7 +50,7 @@ export function createStoryPlayback(){
   const fighters=mix(a.m.fighters,b.m.fighters,'id'),enemies=mix(a.m.enemies,b.m.enemies,'key');
   const oldClashes=new Map((a.m.clashes||[]).map(c=>[c.seat,c]));const clashes=(k<.5?a.m.clashes||[]:b.m.clashes||[]).map(c=>{const p=oldClashes.get(c.seat),r=(b.m.clashes||[]).find(v=>v.seat===c.seat);if(!p||!r||p.enemyKey!==r.enemyKey||p.result!==r.result)return c;return {...c,...Object.fromEntries(['v','t','endT','pop','cx','y'].filter(n=>Number.isFinite(p[n])&&Number.isFinite(r[n])).map(n=>[n,lerp(p[n],r[n],k)]))};});
   const me=latest.m.fighters.find(f=>f.id===seat),dt=clamp(now-last,0,40);last=now;
-  if(me){const age=playing?clamp(now-latest.now,0,100):0,dir=Number(!!held.right)-Number(!!held.left);
+  if(me){const age=playing?clamp(now-latest.arrival,0,100):0,dir=Number(!!held.right)-Number(!!held.left);
    const vx=playing&&!me.dead&&!me.atk&&!me.guarding&&!me.dashing&&!(latest.m.clashes||[]).some(c=>c.seat===seat&&!c.result)?dir*(Math.max(3.7,Math.abs(me.vx||0))):me.vx||0;
    const target={x:clamp(me.x+vx*age/16.67,11,latest.m.width-11),y:clamp(me.y+(me.vy||0)*age/16.67,0,latest.m.height)};
    if(!visual||!playing||me.dead||Math.hypot(visual.x-target.x,visual.y-target.y)>90)visual=target;
@@ -70,4 +76,11 @@ export function createStoryDiagnostics(){
  frame(now){if(lastFrame!==null){const dt=now-lastFrame;if(dt>0&&dt<250)fps=smooth(fps,1000/dt);}lastFrame=now;},
  stats(now){return {fps:Math.round(fps),confirmationMs:ackSamples?Math.round(ackMs):null,snapshotHz:interval?Math.round(1000/interval):0,maxGapMs:Math.round(gap),snapshotAgeMs:lastSnapshot?Math.max(0,Math.round(now-lastSnapshot.now)):null,samples};}
  };
+}
+
+// Canvas consumes every snapshot; React only needs immediate state transitions and a bounded HUD cadence.
+export function createStoryHudGate(interval=100){
+ let key=null,last=-Infinity;
+ return {reset(){key=null;last=-Infinity;},accept(s,now){const next=JSON.stringify([s.phase,s.seats.map(v=>v?[v.id,v.name,v.connected]:null),s.match?.result?.reason??null,s.match?.map??null,s.match?.fighters.map(f=>[f.id,!!f.dead,Math.ceil(f.hp),Math.floor(f.mp)])??null]);
+ if(next!==key||now-last>=interval){key=next;last=now;return true;}return false;}};
 }
