@@ -15,13 +15,13 @@ export function stepRun(f,dt,left,right,kit,moves,haste){
       }
 
 }
-export function stepJump(f,locked,left,right,abilities,particle=noop){
+export function stepJump(f,locked,left,right,abilities,particle=noop,visual=noop){
       // jump: buffered, coyote time, double jump with a flip
       if (f.jumpBuf > 0 && !locked) {
         if (f.onGround || f.coyote > 0) {
           f.atk = null; f.atkBox = null;
           f.vy = -10.5; f.onGround = false; f.coyote = 0; f.jumpBuf = 0; f.squash = -.7;
-          particle(f.x, f.y + 18, '#9966aa', 6, 3);
+          particle(f.x, f.y + 18, '#9966aa', 6, 3);visual('jump',f.x,f.y+18,'#9966aa',1,1,f.dir);
         } else if ((f.cling || f.wallT > 0) && abilities.has('walljump')) {
           // wall kick (Mega Man X style). Still holding toward the wall: a short kick up and out, and you swing
           // straight back onto it higher up — chain kicks to climb. Not holding toward it: a long kick across, to
@@ -32,11 +32,11 @@ export function stepJump(f,locked,left,right,abilities,particle=noop){
           else { f.vy = -9.6; f.vx = -wd * 5.4; f.wallKick = 130; f.kickRise = 180; }
           f.dir = -wd;
           f.airJumps = 1; f.airDash = true; f.squash = -.5;
-          particle(f.x + f.wallDir * 10, f.y + 4, '#c8b8a8', 8, 3);
+          particle(f.x + f.wallDir * 10, f.y + 4, '#c8b8a8', 8, 3);visual('wallkick',f.x+wd*10,f.y+4,'#c8b8a8',1,1,-wd);
         } else if (f.airJumps > 0) {
           f.atk = null; f.atkBox = null;
           f.airJumps--; f.vy = -9.5; f.jumpBuf = 0; f.flip = 1; f.squash = -.5;
-          particle(f.x, f.y + 16, '#bb88ff', 10, 4);
+          particle(f.x, f.y + 16, '#bb88ff', 10, 4);visual('airjump',f.x,f.y+16,'#bb88ff',1,1,f.dir);
         }
       }
 
