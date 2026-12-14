@@ -1,0 +1,33 @@
+// Deterministic roster for each shared Tower floor. Retain original solo rules.
+export const TOWER_FOES=Object.freeze(['echo_knight','echo_wisp','echo_scribe','frost_gargoyle','abyssal_knight','void_bat']);
+export const TOWER_BOSSES=Object.freeze(['archivist','mirrorknight','sovereign','clockwork','frostwraith']);
+export const towerCount=floor=>floor%5===0?1:Math.min(9,3+Math.floor(floor/3));
+export const towerLevel=floor=>Math.min(100,24+Math.floor(floor/2));
+export const towerKey=(floor,index)=>'boss_tower_f'+floor+'_'+index;
+export function towerSlot(key){
+ const m=/^boss_tower_f([1-9]\d{0,5})_([0-8])$/.exec(key||'');
+ if(!m)return null;const floor=Number(m[1]),index=Number(m[2]);
+ return index<towerCount(floor)?{floor,index}:null;
+}
+export function towerPlan(floor,{x=1100,width=2200,ground=580}={}){
+ if(!Number.isSafeInteger(floor)||floor<1||floor>999999)return [];
+ const boss=floor%5===0,anchor=Math.max(100,Math.min(width-100,Number.isFinite(x)?x:1100));
+ return Array.from({length:towerCount(floor)},(_,i)=>({key:towerKey(floor,i),floor,index:i,boss,elite:!boss&&(floor+i)%4===0,
+  type:boss?TOWER_BOSSES[(Math.floor(floor/5)-1)%TOWER_BOSSES.length]:TOWER_FOES[(floor+i)%TOWER_FOES.length],
+  level:towerLevel(floor),anchor,x:Math.max(100,Math.min(width-100,anchor+(i%2?1:-1)*(220+Math.floor(i/2)*95))),ground}));
+}
+export function towerRoster(rows){
+ let floor=0;for(const r of rows||[]){const s=towerSlot(r.key);if(s)floor=Math.max(floor,s.floor);}
+ const current=(rows||[]).filter(r=>towerSlot(r.key)?.floor===floor&&floor>0);
+ const anchor=current.find(r=>Number.isFinite(r.pose?.towerAnchor))?.pose.towerAnchor;
+ return {floor,current,anchor};
+}
+// Only personal server kill receipts qualify for a complete floor. Duplicate
+// receipt/slot delivery cannot grant another milestone; room id separates runs.
+export function towerReceiptProgress(flags,party,slot){
+ if(typeof party!=='string'||!slot||!towerSlot(towerKey(slot.floor,slot.index)))return false;
+ const key='tower_receipts_'+party+'_'+slot.floor;
+ const mask=(Number(flags[key])||0)|(1<<slot.index);
+ flags[key]=mask;
+ return mask===(1<<towerCount(slot.floor))-1;
+}
