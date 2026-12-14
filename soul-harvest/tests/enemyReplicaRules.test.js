@@ -140,3 +140,24 @@ test('every daily lair and curse uses a stable shared catalogue and original sta
   }
  }
 });
+
+import {towerLevel,towerHpMult,towerDamageMult,towerLootProfile} from '../src/game/combat/sharedTowerRules.js';
+test('Tower difficulty and equipment improve by floor, with guaranteed guardian rewards',()=>{
+ assert.equal(towerLevel(1),40);assert.equal(towerLevel(61),100);
+ assert.ok(towerHpMult(1)>2);assert.ok(towerDamageMult(1)>1.6);
+ for(let f=2;f<=500;f++){
+  assert.ok(towerLevel(f)>=towerLevel(f-1));
+  assert.ok(towerHpMult(f)>=towerHpMult(f-1));
+  assert.ok(towerDamageMult(f)>=towerDamageMult(f-1));
+  assert.ok(towerLootProfile(f).level>=towerLootProfile(f-1).level);
+  assert.ok(towerLootProfile(f).level<=100);
+ }
+ assert.deepEqual(towerLootProfile(5,true),{level:40,chance:1,floor:'legendary'});
+ assert.deepEqual(towerLootProfile(50,true),{level:85,chance:1,floor:'mythic'});
+ assert.deepEqual(towerLootProfile(65,true),{level:100,chance:1,floor:'mythic'});
+ assert.equal(towerLootProfile(1,false,false).chance,.12);
+ assert.equal(towerLootProfile(1,false,true).chance,.65);
+ assert.equal(towerLootProfile(1,false,true,10).chance,1);
+ assert.equal(towerLootProfile(1,false,false).floor,'rare');
+ assert.equal(towerLootProfile(1,false,true).floor,'epic');
+});
