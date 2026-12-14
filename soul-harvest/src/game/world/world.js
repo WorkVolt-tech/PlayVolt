@@ -1,5 +1,6 @@
 import {uniqueGear,selectGuardianUnique} from '../loot/uniqueGear.js';
 import {rollRarity} from '../loot/items.js';
+import {shouldDeferEquipment,equipmentInbox,removeBagItem} from '../loot/rewardInbox.js';
 import {resumeMap,safeResumePosition} from './resumeLocation.js';
 import {sharedCombatMap} from '../mapVisit.js';
 import {replaceSharedActor} from '../combat/sharedEnemyRoster.js';
@@ -49,7 +50,7 @@ import { PAYLOAD_TXT, SHAPE_TXT, WSOUL_COL, wsoulCost, weaponSoulReady } from '.
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
 import { dropSources } from '../ui/skillsPanel.js';
 import { level, platforms } from './level.js';
-import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GEAR, TRIALS } from './maps.js';
+import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GEAR, TRIALS, CURSED_DUNGEONS } from './maps.js';
 import { SAVE_VERSION, loadSave, writeSave } from './save.js';
 import { CHAPTERS, EPILOGUE, PROLOGUE, chapterNow, drawGuide, mainObjective, sideObjective, trialObjective } from './story.js';
 import { campaignState, chapterCompletion } from './storyProgress.js';
@@ -286,24 +287,23 @@ function spawnLegendary(h){
  e.partyKey='boss_'+h.flag;e.sharedHomeX=e.wx;e.sharedHomeY=e.y;
  e.legendaryHome=h.x;e.legendaryCol=h.col;e.cool=1100;game.enemies.push(e);world.legendaryEnemy=e;world.legendaryMissing=0;
 }
-function claimLegendary(h){
+function claimLegendary(h,manual=false){
  const p=world.prog,key=h.flag+'_reward';
- if(!p.flags[h.flag]||p.flags[key]||p.inv.length>=INV_CAP)return;
+ if(!p.flags[h.flag]||p.flags[key])return;
  p.flags[key]=true;
- if(!addItem(rollItem('weapon',h.reward,world.map.lvl+2,{rarity:'legendary',rollLuck:totalAttr('luk')})))delete p.flags[key];
+ (manual?addItem:deliverEquipment)(rollItem('weapon',h.reward,(Object.values(MAPS).find(m=>m.legendary?.flag===h.flag)?.lvl||world.map.lvl)+2,{rarity:'legendary',rollLuck:totalAttr('luk')}));
  save();
 }
 function completeLegendary(e){
  const h=e.bossDef,p=world.prog,day=Math.floor(Date.now()/86400000),key=h.flag+'_soul_'+day;if(p.flags[key]){e.bossRecorded=true;return;}
  e.bossRecorded=true;const first=!p.flags[h.flag];p.flags[h.flag]=true;p.flags[key]=true;
  // The exclusive soul is deposited directly, so it cannot disappear on leaving the map.
- for(let i=0;i<(first?5:10);i++)game.collectSoul(SOUL[h.soul]);addGold(250+world.map.lvl*25);save();claimLegendary(h);
+ for(let i=0;i<(first?5:10);i++)game.collectSoul(SOUL[h.soul]);addGold(250+world.map.lvl*25);save();if(first)claimLegendary(h);
  notif('Legendary hunt complete: '+h.name+(p.flags[h.flag+'_reward']?'':' — free a bag slot to claim your weapon.'));
 }
 function updateLegendary(dt){
  const h=world.map.legendary,p=world.prog;
- if(sharedPreview()){if(p.flags[h.flag])claimLegendary(h);return;}
- if(p.flags[h.flag])claimLegendary(h);
+ if(sharedPreview())return;
  if(p.flags[h.flag+'_soul_'+Math.floor(Date.now()/86400000)])return;
  const e=game.enemies.find(e=>e.bossDef?.flag===h.flag&&!e.dead);
  if(!e){world.legendaryMissing=(world.legendaryMissing||0)+dt;if(world.legendaryMissing>1200)spawnLegendary(h);return;}
@@ -356,7 +356,7 @@ export function updateSharedSpecialStage(stage,cleared,period,day){
  const final=specialLast(world.mapId);obj.wave=Math.min(stage,final-1);obj.done=stage===final&&cleared;
  const bar=document.getElementById('wave-display');
  if(bar)bar.textContent=obj.done?(l?'DAILY LAIR · CLEARED':'CURSE BROKEN'):stage===final?(l?'LAIR · FINAL BOSS':'CURSED · GUARDIAN'):(l?'LAIR':'CURSED')+' · WAVE '+stage+'/'+(final-1);
- if(obj.done){if(l)claimLairReward(l.daily);else claimCurse(c);}
+ // Equipment is awarded by the individual victory receipt, not every state update.
 }
 export function createSharedTowerEnemy(d){
  const base=d.boss?BOSSES[d.type]:ET[d.type];if(!base)return null;
@@ -523,7 +523,7 @@ function onEnemyDeath(e) {
   if (!e.minion) onKill(e);
   if (e.lastWeapon) gainMastery(e.lastWeapon, Math.max(1, Math.round((e.type.xp || 8) * (e.xpMul || 1) * (e.isBoss ? 3 : 1))));   // weapon mastery XP
   const L = lootMult();
-  if(towerFloor){const item=rollTowerEquipment(towerFloor,e.isBoss,e.elite,L,e.sharedTowerRewardBearer);if(item){world.prog.flags['tower_pending_'+item.uid]=item;save();claimTowerEquipment();}}
+  if(towerFloor){const item=rollTowerEquipment(towerFloor,e.isBoss,e.elite,L,e.sharedTowerRewardBearer);if(item){deliverEquipment(item);}}
   else if (!e.isBoss && Math.random() < (e.elite ? .45 : .035) * L) {                               // gear drops — LUK raises the odds and the rarity
     const setDrop=regionalSetDrop(r,lv,L,e.elite?'uncommon':'common'),slot=setDrop?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];
     soulOrbs.push({wx:e.wx+8,y:e.y-22,vy:-4,life:99999,pulse:0,item:rollItem(slot,setDrop?.base||bases[Math.floor(Math.random()*bases.length)],lv,setDrop?{rarity:setDrop.rarity,setId:setDrop.setId,rollLuck:totalAttr('luk')}:{floor:e.elite?'uncommon':'common',luck:L,rollLuck:totalAttr('luk')})});
@@ -574,7 +574,7 @@ function learnAbility(id) {
 }
 function unlockGear(slot, id, floor = 'uncommon') {                // a signature item: rolled at a random rarity (never below floor)
   const lv = world.map ? world.map.lvl : 5;
-  addItem(rollItem(slot, id, lv, { floor, luck: lootMult(), rollLuck:totalAttr('luk') }));
+  deliverEquipment(rollItem(slot, id, lv, { floor, luck: lootMult(), rollLuck:totalAttr('luk') }));
 }
 // Progression is awarded only from the player's own server-issued death receipt.
 export function grantSharedProgress(claim,party=null){
@@ -627,7 +627,7 @@ export function grantSharedProgress(claim,party=null){
  const first=!p.flags[b.flag],ability=b.drop?.[0]==='ability'?b.drop[1]:null;
  if(first&&b.drop&&!ability&&!b.secret){
   const pending='shared_signature_'+(p.journey||0)+'_'+b.flag;
-  if(!p.flags[pending])p.flags[pending]=rollItem(b.drop[0],b.drop[1],m.lvl||5,{floor:'rare',luck:lootMult(),rollLuck:totalAttr('luk')});
+  if(!p.flags[pending]){p.flags[pending]=rollItem(b.drop[0],b.drop[1],m.lvl||5,{floor:'rare',luck:lootMult(),rollLuck:totalAttr('luk')});if(!shouldDeferEquipment(p.inv.length,INV_CAP,S.armoryOpen)){const item=p.flags[pending];delete p.flags[pending];if(!addItem(item))p.flags[pending]=item;}}
  }
  p.flags[key]=true;p.flags[b.flag]=true;
  if(ability&&!p.abilities.has(ability)){p.abilities.add(ability);if(ABILITIES[ability])notif('✦ Ability learned: '+ABILITIES[ability].name);}
@@ -641,16 +641,9 @@ export function grantSharedProgress(claim,party=null){
   document.getElementById('boss-bar').style.display='none';
  }
  removeOpenedSeals(platforms,p.flags);
- trackCache=null;checkTrials();save();claimSharedSignatures();
+ trackCache=null;checkTrials();save();
  if(first){notif('☩ Party victory: '+b.name);if(b.unseal)notif('✦ '+b.unseal);}
  return true;
-}
-function claimSharedSignatures(){
- const p=world.prog;if(!p||practice)return;
- for(const [k,item] of Object.entries(p.flags)){
-  if(!k.startsWith('shared_signature_')||!item||typeof item!=='object'||p.inv.length>=INV_CAP)continue;
-  delete p.flags[k];if(!addItem(item))p.flags[k]=item;save();
- }
 }
 // Private rewards are delivered to inventory, not contested ground pickups.
 export function grantSharedLoot(claim){
@@ -669,7 +662,7 @@ export function grantSharedLoot(claim){
  const type=specialEnemy&&!specialEnemy.boss?ET[specialEnemy.type]:towerEnemy&&!towerEnemy.boss?ET[towerEnemy.type]:sp?ET[rf?.[sp.t]&&idx%3!==2?rf[sp.t]:sp.t]:trialType&&trialType!=='warden'?ET[trialType]:null;
  // Keep the rolled items in the save so a full bag never rerolls or loses a reward.
  const pending='shared_pending_'+claim.id;
- let r=p.flags[pending];
+ let r=p.flags[pending];const alreadyPending=!!r;
  if(!r){
   const lv=towerEnemy?towerLootProfile(towerEnemy.floor).level:m.lvl||5,elite=!!(sp?.elite||towerEnemy?.elite||specialEnemy?.elite),L=lootMult(),souls=[];
   if(boss){for(const id of BOSS_SOULS[towerEnemy?.type||m.boss?.t]||['blood','drain'])if(SOUL[id])souls.push(id,id);}
@@ -683,14 +676,18 @@ export function grantSharedLoot(claim){
   r={gold,souls,item,gem:Math.random()<(boss?1:elite?.25:.015)*L?rollGem(lv):null,hp:boss?2:Math.random()<.1*L?1:0,mp:boss?2:Math.random()<.13*L?1:0};
   p.flags[pending]=r;save();
  }
- if(r.item&&p.inv.length>=INV_CAP)return false;
+ return deliverSharedRoll(claim.id,r,!!p.flags[pending]&&alreadyPending);
+}
+function deliverSharedRoll(id,r,defer=false,manual=false){
+ const p=world.prog,flag='shared_loot_'+id,pending='shared_pending_'+id;
+ if(p.flags[flag])return true;
  // Mark before any helper that saves. All rewards are applied synchronously.
  p.flags[flag]=true;delete p.flags[pending];
  addGold(r.gold);
  for(const id of r.souls)if(SOUL[id])game.collectSoul(SOUL[id]);
  if(r.gem)p.gems.push(r.gem);
  for(const kind of ['hp','mp'])for(let i=0;i<r[kind];i++)game.collectPotion(kind);
- if(r.item)addItem(r.item);
+ if(r.item){if(manual)addItem(r.item);else deliverEquipment(r.item,defer);}
  save();notif('Personal loot received · +'+r.gold+' gold');return true;
 }
 function addItem(inst) {
@@ -702,19 +699,46 @@ function addItem(inst) {
 }
 
 
-function claimTowerEquipment(){
- const p=world.prog;if(!p||practice||p.inv.length>=INV_CAP)return;
- for(const key of Object.keys(p.flags).filter(k=>k.startsWith('tower_pending_'))){
-  if(p.inv.length>=INV_CAP)break;
-  const inst=p.flags[key];if(!inst||typeof inst.uid!=='string')continue;
-  delete p.flags[key];if(!addItem(inst))p.flags[key]=inst;
- }
+// New guaranteed equipment can enter the bag only when there is room and no inventory editing.
+function deliverEquipment(inst,forceDefer=false){
+ const p=world.prog;
+ if(!forceDefer&&!shouldDeferEquipment(p.inv.length,INV_CAP,S.armoryOpen))return addItem(inst);
+ p.flags['bag_pending_'+inst.uid]=inst;save();
+ notif('Equipment saved in Pending rewards — claim it from the Armory.');
+ return true;
 }
-function claimLairReward(daily){
+function pendingRewardEntries(){
+ const p=world.prog,f=p.flags,rows=equipmentInbox(f).map(({key,item})=>({key,name:baseItem(item.slot,item.base)?itemName(item):item.base}));
+ for(const [key,r] of Object.entries(f))if(key.startsWith('shared_pending_')&&r?.item&&!f['shared_loot_'+key.slice(15)])rows.push({key,name:baseItem(r.item.slot,r.item.base)?itemName(r.item):r.item.base});
+ for(const m of Object.values(MAPS))if(m.legendary&&f[m.legendary.flag]&&!f[m.legendary.flag+'_reward'])rows.push({key:'legacy:'+m.legendary.flag,name:m.legendary.name+' reward'});
+ for(const key of Object.keys(f)){
+  if(!f[key])continue;
+  if(/^lair_clear_\d+$/.test(key)&&!f['lair_reward_'+key.slice(11)])rows.push({key:'legacy:'+key,name:'Daily Lair reward'});
+  const curse=/^curse_([a-z]+)_(\d+)$/.exec(key);
+  if(curse&&!f[key+'_reward']&&CURSED_DUNGEONS.some(d=>d.id===curse[1]))rows.push({key:'legacy:'+key,name:'Cursed Dungeon reward'});
+  if(/^(journey_complete_[1-7]|curse_abyss_\d+|secret_(echo|glass|star))$/.test(key)&&!f['mythic_claim_'+key]&&!LAB)rows.push({key:'mythic:'+key,name:'Mythic reward'});
+ }
+ return rows;
+}
+export function claimPendingReward(key){
+ const p=world.prog;
+ if(practice||p.inv.length>=INV_CAP||!pendingRewardEntries().some(r=>r.key===key))return false;
+ const existing=equipmentInbox(p.flags).find(r=>r.key===key);
+ if(existing){delete p.flags[key];if(!addItem(existing.item)){p.flags[key]=existing.item;return false;}return true;}
+ if(key.startsWith('shared_pending_'))return deliverSharedRoll(key.slice(15),p.flags[key],false,true);
+ if(key.startsWith('mythic:'))return claimMythicRewards(key.slice(7));
+ const flag=key.slice(7);
+ if(flag.startsWith('legendary_')){const h=Object.values(MAPS).find(m=>m.legendary?.flag===flag)?.legendary;if(h)claimLegendary(h,true);return !!p.flags[flag+'_reward'];}
+ if(flag.startsWith('lair_clear_')){const day=Number(flag.slice(11));claimLairReward(dailyLairBoss(day*86400000),true);return !!p.flags['lair_reward_'+day];}
+ const match=/^curse_([a-z]+)_(\d+)$/.exec(flag),def=match&&CURSED_DUNGEONS.find(d=>d.id===match[1]);
+ if(def){claimCurse({def,week:Number(match[2])},true);return !!p.flags[flag+'_reward'];}
+ return false;
+}
+function claimLairReward(daily,manual=false){
   const p=world.prog,key='lair_reward_'+daily.day;
-  if(p.flags[key]||!p.flags['lair_clear_'+daily.day]||p.inv.length>=INV_CAP)return;
+  if(p.flags[key]||!p.flags['lair_clear_'+daily.day])return;
   const reward=rollItem('weapon',daily.reward,Math.max(5,Math.min(35,player.level)),{rarity:'epic',rollLuck:totalAttr('luk')});
-  p.flags[key]=true; if(!addItem(reward))delete p.flags[key];save();
+  p.flags[key]=true; if(!(manual?addItem:deliverEquipment)(reward))delete p.flags[key];save();
 }
 function completeLair(e){
   const l=world.lair,p=world.prog;if(!l||e!==l.boss)return;
@@ -751,7 +775,7 @@ function updateTower(dt){
 }
 function updateLair(dt){
   const l=world.lair;if(!l||sharedPreview())return;
-  if(l.done){claimLairReward(l.daily);return;}
+  if(l.done)return;
   if(l.boss){
     if(l.boss.dead&&!l.boss.bossRecorded){if(l.boss.hp===0&&!l.boss.fell)completeLair(l.boss);else{l.boss=null;l.wait=1000;}}
     return;
@@ -791,20 +815,20 @@ function claimEternalEssence(){
  for(const k of keys){p.flags['essence_claim_'+k]=true;p.essence=(p.essence||0)+(k.startsWith('secret_')?3:k.startsWith('journey_')?2:1);}
  save();notif('Eternal Essence received: '+p.essence+' available.');
 }
-function claimMythicRewards(){
+function claimMythicRewards(selected){
  const p=world.prog;if(LAB||p.inv.length>=INV_CAP)return;
  // Claims persist across restarts and journeys, including a full inventory at the moment of victory.
  const pending=Object.keys(p.flags).filter(k=>p.flags[k]&&(/^journey_complete_[1-7]$/.test(k)||/^curse_abyss_\d+$/.test(k)||/^secret_(echo|glass|star)$/.test(k))&&!p.flags['mythic_claim_'+k]);
- if(!pending.length)return;
- const k=pending.sort()[0],n=Number(k.split('_').pop()),r=k.startsWith('secret_')?MYTHIC_REWARDS.find(r=>r.base===({secret_echo:'mythic_circlet',secret_glass:'mythic_mantle',secret_star:'mythic_plate'}[k])):MYTHIC_REWARDS[(n-1+MYTHIC_REWARDS.length)%MYTHIC_REWARDS.length];
+ if(!pending.includes(selected))return false;
+ const k=selected,n=Number(k.split('_').pop()),r=k.startsWith('secret_')?MYTHIC_REWARDS.find(r=>r.base===({secret_echo:'mythic_circlet',secret_glass:'mythic_mantle',secret_star:'mythic_plate'}[k])):MYTHIC_REWARDS[(n-1+MYTHIC_REWARDS.length)%MYTHIC_REWARDS.length];
  const item=rollItem(r.slot,r.base,Math.max(1,Math.min(23,player.level)),{rarity:'mythic',rollLuck:totalAttr('luk')});item.special=r.special;
- p.flags['mythic_claim_'+k]=true;if(!addItem(item))delete p.flags['mythic_claim_'+k];save();
+ p.flags['mythic_claim_'+k]=true;if(!addItem(item))delete p.flags['mythic_claim_'+k];save();return !!p.flags['mythic_claim_'+k];
 }
-function claimCurse(c){
+function claimCurse(c,manual=false){
  const p=world.prog,k=curseKey(c)+'_reward';
- if(!p.flags[curseKey(c)]||p.flags[k]||p.inv.length>=INV_CAP)return;
+ if(!p.flags[curseKey(c)]||p.flags[k])return;
  const reward=rollItem('weapon',c.def.reward,c.def.lvl,{rarity:c.def.id==='abyss'?'legendary':'epic',rollLuck:totalAttr('luk')});
- p.flags[k]=true;if(!addItem(reward))delete p.flags[k];save();
+ p.flags[k]=true;if(!(manual?addItem:deliverEquipment)(reward))delete p.flags[k];save();
 }
 function completeCurse(e){
  const c=world.curse,p=world.prog;if(!c||c.boss!==e)return;
@@ -816,7 +840,7 @@ function completeCurse(e){
 function updateCurse(dt){
  const c=world.curse;if(!c||sharedPreview())return;
  if(!c.announced){c.announced=true;notif('Active curses: '+S.curses.map(x=>curseLabels[x]).join(' · '));}
- if(c.done){claimCurse(c);return;}
+ if(c.done)return;
  if(c.boss){if(c.boss.dead&&!c.boss.bossRecorded){if(c.boss.hp===0&&!c.boss.fell)completeCurse(c.boss);else{c.boss=null;c.wait=1500;}}return;}
  if(game.enemies.some(e=>!e.dead))return;
  if((c.wait-=dt)>0)return;
@@ -858,7 +882,7 @@ export function updateWorld(dt) {
   if(world.lair) updateLair(dt);
   if(world.tower)updateTower(dt);
   if(world.curse) updateCurse(dt);
-  if(world.map.safe){claimEternalEssence();claimMythicRewards();claimSharedSignatures();claimTowerEquipment();}
+  if(world.map.safe)claimEternalEssence();
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;
@@ -1155,13 +1179,13 @@ export function inventory() {
     gems: Object.entries(gemCount).map(([k, n]) => { const [t, tier, soul,rate] = k.split(':'); const g = { t, tier: +tier, soul: soul || null,...(rate?{procChance:Number(rate)}:{}) };
       return { ...g, n, name: gemName(g), col: GEMS[t].col, dk: GEMS[t].dk, scol: soul ? SOUL_FX[soul].col : null, what: GEMS[t].fmt(GEMS[t].vals[tier]) + (soul ? ' · ' + SOUL_FX[soul].desc(+tier + 1,g.procChance) : ''), cost: soul ? null : infuseCost(+tier) }; }),
     souls: player.souls, infusable: SOULS.filter(s => soulInv[s.id] > 0 && SOUL_FX[s.id]).map(s => ({ id:s.id, icon:s.icon,col:s.col,name:SOUL_FX[s.id].of,skill:s.name,creature:s.from||dropSources(s.id),n:soulInv[s.id],rank:rankOf(s.id),effects:[1,2,3].map(p=>SOUL_FX[s.id].desc(p)),parents:s.parents||null })),
-    dust: p.dust, cap: INV_CAP, gold: p.gold };
+    dust: p.dust, used: p.inv.length, pending: pendingRewardEntries(), cap: INV_CAP, gold: p.gold };
 }
 export function equipItem(uid) { const inst = instById(uid); if (!canEquipItem(inst,player.level)) return null; world.prog.eq[inst.slot] = uid; refreshStats(); save(); return { slot: inst.slot, base: inst.base }; }
 export function unequipSlot(slot) { if (!EMPTY_BASES[slot]) return null; delete world.prog.eq[slot]; refreshStats(); save(); return { slot, base: EMPTY_BASES[slot] }; }
 export function salvageItem(uid) {
-  const p = world.prog, inst = instById(uid); if (!inst || p.eq[inst.slot] === uid) return false;
-  const v = salvageValue(inst); p.inv = p.inv.filter(i => i !== inst); p.dust += v.dust; addGold(v.gold);
+  const p = world.prog, inst = removeBagItem(p.inv,p.eq,uid); if (!inst) return false;
+  const v = salvageValue(inst); p.dust += v.dust; addGold(v.gold);
   for (const g of inst.sockets) if (g) p.gems.push(g);                       // gems come back out
   notif(`Salvaged ${itemName(inst)}: +${v.dust} soul dust, +${v.gold} g`); save(); return true;
 }
@@ -1314,7 +1338,7 @@ export function newJourneyState(p){
  checkAchievements(false);
  const journey=(p.journey||0)+1;
  // Retain permanent challenge/reward history, but reset story gates and map exploration.
- const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_|mythic_claim_|secret_|essence_claim_|shared_)/.test(k)));
+ const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_|mythic_claim_|secret_|essence_claim_|shared_|bag_pending_|tower_pending_)/.test(k)));
  flags.prologue=true;
  return {...p,journey,flags,waystone:START.at,waystones:new Set([START.at]),visited:new Set(),chests:new Set(),broken:new Set(),kills:{},relics:new Set(),quests:{},qkills:{},qitems:new Set(),track:null};
 }
@@ -1437,6 +1461,7 @@ export function buy(kind, id) {
     addGold(-price); player.potions[id]++; updatePotions(); save(); return true;
   }
   const price = (kind === 'merchant' ? MERCHANT : SMITH)[id]; if (!price || p.owned.has(id) || p.gold < price) return false;
+  if(p.inv.length>=INV_CAP){notif('Your bag is full — free a slot before buying equipment.');return false;}
   addGold(-price); const slot = slotOf(id); addItem(rollItem(slot, id, world.map ? world.map.lvl : 1, { rarity: 'common' })); return true;
 }
 export function travelInfo() {

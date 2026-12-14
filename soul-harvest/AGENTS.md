@@ -347,3 +347,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Quest navigation audit (2026-12-14)
 - Preserve Lair of the Seven unlocks; never route through a locked shortcut. Guide the chosen story, side quest or regional adventure only; accepting quests must not change selection. Persist the guide toggle and explicit stop-tracking choice. Relic/hunt guidance must prioritize currently reachable normal areas. Added route and selection regression tests; full browser/device verification still required.
+
+### Inventory capacity and deferred loot (2026-12-14)
+- Salvage must free one actual slot and preserve equipped gear and returned marbles. Do not auto-fill freed slots from pending multiplayer, tower, or boss rewards. Deferred equipment remains in saved Pending rewards and can be claimed individually; keep those records across journeys. Report actual capacity and salvage result. Regression tests added; deployment and browser verification required.

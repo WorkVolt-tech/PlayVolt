@@ -194,6 +194,7 @@ function EquipTab({ w, loadout, onChange }) {
   const [, bump] = useState(0), [slot, setSlot] = useState('all'), [sel, setSel] = useState(null), [msg, setMsg] = useState(''), [pmKey, setPm] = useState(null);
   const [query,setQuery]=useState(''),[rarity,setRarity]=useState('all'),[sort,setSort]=useState('equipped');
   const inv = w.inventory(), refresh = () => bump(x => x + 1);
+  useEffect(()=>{const timer=setInterval(refresh,1000);return()=>clearInterval(timer);},[w]);
   const gk = g => g.t + ':' + g.tier + ':' + (g.soul || '')+':'+(g.procChance||''), pm = pmKey && inv.gems.find(g => gk(g) === pmKey);
   const eqOf = s => inv.items.find(i => i.equipped && i.slot === s);
   const cur = inv.items.find(i => i.uid === sel) || null;
@@ -225,8 +226,11 @@ function EquipTab({ w, loadout, onChange }) {
       <div className="eq-bag">
         <div className="chips inv-filter">
           {Object.keys(SLOT_NAMES).map(k => <button key={k} className={'chip' + (slot === k ? ' on' : '')} onClick={() => setSlot(k)}>{SLOT_NAMES[k]}</button>)}
-          <span className="inv-count">{inv.items.length}/{inv.cap}</span>
+          <span className="inv-count">{inv.used??inv.items.length}/{inv.cap}</span>
         </div>
+        {msg&&<p role="status" className="ct-msg">{msg}</p>}
+        {inv.pending?.length>0&&<details className="forge-new"><summary>Pending rewards ({inv.pending.length})</summary><p className="wp-help">Saved outside your bag. Claim only the equipment you want when a slot is free.</p>{inv.pending.map(r=><div key={r.key} className="adv-q"><span>{r.name}</span><button className="adv-track" disabled={(inv.used??inv.items.length)>=inv.cap} onClick={()=>{setMsg(w.claimPendingReward(r.key)?'Reward claimed.':'Cannot claim — check bag space.');refresh();}}>Claim</button></div>)}</details>}
+        {inv.used>inv.items.length&&<p className="wp-help">{inv.used-inv.items.length} older equipment record(s) cannot be displayed; retained to protect your save.</p>}
         {inv.sets?.length>0&&<div className="eq-sets">{inv.sets.map(s=><div key={s.id}><b>{s.name} · {s.count}/{s.total}</b>{s.bonuses.map(b=><div key={b.n} className={b.active?'set-on':'set-off'}>{b.active?'✓':'○'} {b.n} pieces: {b.text}</div>)}</div>)}</div>}
         <div className="inv-tools">
           <input type="search" aria-label="Search inventory" placeholder="Search equipment…" value={query} onChange={e=>setQuery(e.target.value)}/>
@@ -258,7 +262,7 @@ function EquipTab({ w, loadout, onChange }) {
             <div className="inv-actions">
               {trying && <button className="on eq-go" disabled={!cur.canEquip} onClick={() => { const r=w.equipItem(cur.uid); if(r){look(r);setMsg('Equipped.');refresh();}else setMsg('Requires level '+cur.lv); }}>{cur.canEquip?'Equip':'Requires level '+cur.lv}</button>}
               {cur.equipped && (cur.slot === 'head' || cur.slot === 'cloak') && <button onClick={() => { look(w.unequipSlot(cur.slot)); refresh(); }}>Unequip</button>}
-              {trying && <button onClick={() => { if (w.salvageItem(cur.uid)) { setSel(null); refresh(); } }}>Salvage (+{[1, 2, 4, 8, 16, 32][RAR[cur.rarity]]} dust)</button>}
+              {trying && <button onClick={() => { if (w.salvageItem(cur.uid)) { setSel(null); setPm(null);const after=w.inventory();setMsg('Salvaged · '+(after.cap-(after.used??after.items.length))+' free slots');refresh(); } else {setMsg('Could not salvage this item.');refresh();} }}>Salvage (+{[1, 2, 4, 8, 16, 32][RAR[cur.rarity]]} dust)</button>}
               {cur.sockets.includes(null) && inv.gems.map(g => (
                 <button key={g.t + g.tier + g.soul + (g.procChance||'')} className={pmKey === gk(g) ? 'on' : ''} style={{ borderColor: g.col }} onClick={() => setPm(pmKey === gk(g) ? null : gk(g))}><Marble g={g} size={12} />{g.name} ×{g.n}</button>
               ))}
@@ -280,7 +284,6 @@ function EquipTab({ w, loadout, onChange }) {
                 </div>
               );
             })()}
-            {msg && <span className="ct-msg">{msg}</span>}
             <details className="eq-forge"><summary>⚒ Forge{cur.slot === 'weapon' ? ', soul & ammo' : ''}</summary><ForgePanel w={w} it={cur} onDone={resync} /></details>
           </div>
         ) : <p className="wp-help eq-hint">Tap a slot or an item. Items you haven't equipped are shown on your character as a preview, with ▲▼ against what you wear.</p>}
