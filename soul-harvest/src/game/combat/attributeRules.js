@@ -1,6 +1,22 @@
 // Original attribute and damage formulas. Explicit fighter context and effect hooks; no browser dependencies.
 export const ATTRS = ['str', 'dex', 'int', 'luk', 'vit'];
-export const BASE_ATTR = 5, AP_PER_LEVEL = 5;
+export const BASE_ATTR = 5, AP_PER_LEVEL = 5, MAX_BASE_ATTR=250;
+// Refund excess allocated points on old saves; gear and passive bonuses are separate.
+export function enforceAttributeCap(p){
+ let refund=0;
+ for(const k of ATTRS){const n=Number(p.attrs[k]);const v=Number.isFinite(n)?Math.max(BASE_ATTR,Math.floor(n)):BASE_ATTR;refund+=Math.max(0,v-MAX_BASE_ATTR);p.attrs[k]=Math.min(MAX_BASE_ATTR,v);}
+ p.ap=Math.max(0,Number(p.ap)||0)+refund;return refund;
+}
+export function validateAttributeAllocation(draft,available,attrs={}){
+ if(!draft||typeof draft!=='object'||Array.isArray(draft)||!Number.isFinite(available)||available<0)return null;
+ let total=0;const values={};
+ for(const [k,n] of Object.entries(draft)){
+  if(!ATTRS.includes(k)||!Number.isSafeInteger(n)||n<0||(attrs[k]??BASE_ATTR)+n>MAX_BASE_ATTR)return null;
+  total+=n;if(!Number.isSafeInteger(total)||total>available)return null;
+  if(n>0)values[k]=n;
+ }
+ return {values,total};
+}
 export const ATTR_INFO = {
   str: { name: 'STR', full: 'Strength', what: 'Physical damage · armor penetration' },
   dex: { name: 'DEX', full: 'Dexterity', what: 'Critical chance · finesse weapon damage' },
