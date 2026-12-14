@@ -280,12 +280,25 @@ export function weaponBase(inst) {
   return { type: b.type, lo: Math.round(Math.round(wb.hit * m * lvm) * .85), hi: Math.round(Math.round(wb.hit * m * lvm) * 1.15), speed: Math.round(wb.speed * (1 + as / 100) * 100) / 100, reach: wb.reach };
 }
 
-export function rollRarity({ floor = 'common', luck = 1 } = {}) {
-  const min = RARITY[floor].i;
-  const pool = RARITIES.slice(min).map((r, k) => ({ r, w: r.w * (k + min >= 2 ? luck : 1) }));   // luck makes rare+ likelier
-  let x = Math.random() * pool.reduce((s, p) => s + p.w, 0);
-  for (const p of pool) if ((x -= p.w) <= 0) return p.r.id;
-  return pool[0].r.id;
+// Luck is the existing loot multiplier: 1 at 5 LUK and 8.35 at 250 LUK.
+// Give Mythic an extra, gradual chance; calibrate ordinary gear to exactly 5%
+// at the allocation cap. Keep the relative distribution of non-Mythic tiers
+// and honor minimum rarity floors (including guaranteed Mythic guardians).
+const MAX_RARITY_LUCK=1+(250-5)*.03;
+const baselineRarityPool=(floor,luck)=>RARITIES.slice(RARITY[floor].i).map(r=>({id:r.id,w:r.w*(RARITY[r.id].i>=2?luck:1)}));
+export function rarityProbabilities({floor='common',luck=1}={}){
+ const L=Math.min(MAX_RARITY_LUCK,Math.max(1,Number.isFinite(luck)?luck:1));
+ const pool=baselineRarityPool(floor,L),sum=pool.reduce((n,r)=>n+r.w,0);
+ const capPool=baselineRarityPool('common',MAX_RARITY_LUCK);
+ const capBase=capPool.find(r=>r.id==='mythic').w/capPool.reduce((n,r)=>n+r.w,0);
+ const bonus=Math.max(0,(.05-capBase)/(1-capBase))*(L-1)/(MAX_RARITY_LUCK-1);
+ return Object.fromEntries(pool.map(r=>[r.id,r.w/sum*(1-bonus)+(r.id==='mythic'?bonus:0)]));
+}
+export function rollRarity(options={}){
+ const entries=Object.entries(rarityProbabilities(options));
+ let x=Math.random();
+ for(const [id,p] of entries)if((x-=p)<=0)return id;
+ return entries.at(-1)[0];
 }
 
 let uidSeq = Date.now() % 100000;
