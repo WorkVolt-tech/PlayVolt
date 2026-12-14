@@ -47,3 +47,20 @@ test('story room forwards authenticated seat input and pauses on disconnect',()=
  assert.ok(Array.isArray(s.enemyShots)&&Array.isArray(s.hazards));assert.ok(s.enemyShots.length<=96&&s.hazards.length<=64);
  assert.doesNotThrow(()=>JSON.stringify(s));
  });
+
+test('four-seat story room preserves roster and authority through disconnect and replay',()=>{
+ let serial=0,saved;const rules=createStoryPreviewRules({map:'road1',seed:()=>42}),room=createPreviewRoom({mode:'story',storyRules:rules,token:()=>String(++serial).padStart(32,'0'),persist:v=>saved=v});
+ const peers=Array.from({length:4},()=>({send:()=>{}}));
+ const builds=['rusty_sword','thorn_whip','hunter_bow','ember_wand'].map(weapon=>({weapon,defense:'dash'}));
+ for(let i=0;i<4;i++){assert.ok(room.receive(peers[i],{type:'join',name:'P'+i,build:builds[i],...(i===0?{partySize:4}:{})}));if(i<3)assert.equal(room.phase(),'waiting');}
+ assert.equal(room.phase(),'playing');assert.equal(room.publicState().match.fighters.length,4);
+ assert.equal(room.receive({send:()=>{}},{type:'join',name:'Extra',build:builds[0]}),false);
+ for(let i=0;i<4;i++)assert.ok(room.receive(peers[i],{type:'input',seq:0,held:{right:true}}));
+ for(let i=0;i<60;i++)room.tick();
+ room.disconnect(peers[3]);const tick=room.publicState().match.tick;
+ for(let i=0;i<60*25;i++)room.tick();assert.equal(room.publicState().match.tick,tick);
+ const credential=saved.seats[3].credential,newPeer={send:()=>{}};
+ assert.ok(room.receive(newPeer,{type:'resume',credential}));room.tick();assert.equal(room.publicState().match.tick,tick+1);
+ const cp=room.checkpoint(),restored=createPreviewRoom({mode:'story',storyRules:rules,restore:cp,token:()=>String(++serial).padStart(32,'0')});
+ assert.equal(restored.publicState().seats.length,4);assert.equal(restored.publicState().match.tick,tick+1);
+});
