@@ -40,3 +40,30 @@ test('sampled equipment gates attacks and stale backlog is never replayed',()=>{
  assert.equal(eligiblePeerAttack(whip,p,1870),false);
  assert.equal(eligiblePeerAttack({...whip,kind:'dash'},p,1100),false);
 });
+
+import {detectWallAndLedge,stepRun,stepGravity,stepJump} from '../src/game/combat/movementRules.js';
+import {wallGripPose} from '../src/game/combat/wallGripPose.js';
+test('wall grip faces the actual wall on either side, slides slowly and kicks away',()=>{
+ const abilities=new Set(['walljump','glide']),kit={stats:{speed:0},ids:{}},moves={trait:{}};
+ for(const side of [-1,1]){
+  const p={x:100,y:100,w:22,h:36,dir:-side,vx:0,vy:4,onGround:false,animT:1,cling:0,wallT:0,clingCD:0,jumpBuf:0,coyote:0,airJumps:0};
+  const wall=[{kind:'solid',wx:side===1?111:59,y:0,w:30,h:250}];
+  const left=side===-1,right=side===1;
+  detectWallAndLedge(p,16.67,left,right,wall,abilities);
+  assert.equal(p.cling,side);assert.equal(p.dir,side);assert.equal(p.vy,0);
+  stepRun(p,16.67,left,right,kit,moves,0);
+  assert.equal(p.dir,side);assert.equal(p.vx,side*.6);
+  for(let i=0;i<15;i++)stepGravity(p,16.67,true,false,abilities);
+  assert.equal(p.vy,1.6);assert.equal(p.gliding,false);
+  const local=wallGripPose(p,'sword'),remote=wallGripPose({...p,cling:true,wallSide:side,dir:-side},'sword');
+  assert.deepEqual(remote,local);assert.equal(local.side,side);
+  assert.ok(local.hand[0]+2.3>=10.9);assert.ok(local.nearFoot[0]+4.8>=10);
+  assert.equal(wallGripPose({...p,cling:true,dir:side},'sword').side,side);
+  assert.equal(wallGripPose({...p,onGround:true},'sword'),null);
+  assert.equal(wallGripPose({...p,hang:true},'sword'),null);
+  p.jumpBuf=100;
+  stepJump(p,false,false,false,abilities);
+  assert.equal(p.cling,0);assert.equal(p.dir,-side);assert.equal(p.vx,-side*5.4);assert.ok(p.vy<0);
+  assert.equal(wallGripPose(p,'sword'),null);
+ }
+});
