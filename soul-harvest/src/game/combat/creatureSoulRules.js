@@ -28,14 +28,14 @@ function line(x0, y0, x1, y1, col, ms = 140) {
     visualKind:'creature_line',visualData(){return {x0,y0,x1,y1,col,ms};},draw(){drawCreatureSoulVisual('creature_line',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});} });
 }
 // a creature that flies from you to a foe, then does something there
-function flyTo(e, ms, draw, arrive) {
+function flyTo(e, ms, draw, arrive,style='bat') {
   const x0 = player.x, y0 = player.y - 10;
-  addFx({ t: 0, update(dt) { this.t += dt; if (this.t >= ms && !this.done) { this.done = true; if (isCurrent(e)) arrive(e); } return this.t < ms; },
+  addFx({ t: 0,visualKind:'creature_fly',visualData:()=>({x0,y0,x1:e.wx,y1:e.y,ms,style}),update(dt) { this.t += dt; if (this.t >= ms && !this.done) { this.done = true; if (isCurrent(e)) arrive(e); } return this.t < ms; },
     draw() { const k = Math.min(1, this.t / ms), x = x0 + (e.wx - x0) * k, y = y0 + (e.y - y0) * k - Math.sin(k * Math.PI) * 30; draw(worldToScreen(x), y, this.t, Math.sign(e.wx - x0) || 1); } });
 }
 // a timed effect that follows you
-function aura(ms, tickMs, tick, draw) {
-  return addFx({ t: 0, k: 0, update(dt) { this.t += dt; if ((this.k += dt) >= tickMs) { this.k = 0; tick(this); } return this.t < ms && !player.dead; }, draw() { draw(this); } });
+function aura(ms, tickMs, tick, draw,visualKind=null,visualData=()=>({})) {
+  return addFx({ t: 0, k: 0, visualKind,visualData,update(dt) { this.t += dt; if ((this.k += dt) >= tickMs) { this.k = 0; tick(this); } return this.t < ms && !player.dead; }, draw() { draw(this); } });
 }
 const spikeFx = (x, y, col, h = 30) => addFx({ t: 0, update(dt) { this.t += dt; return this.t < 380; },
   visualKind:'creature_spike',visualData(){return {x,y,col,h};},draw(){drawCreatureSoulVisual('creature_spike',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});} });
@@ -63,7 +63,7 @@ const CREATURE_FX = ({
   bramble(g, k) {
     const d = D(g, k, 6, .3);
     aura(4000, 400, () => { for (const e of around(player.x, player.y, 46)) { zap(e, d, '#9aff7a'); if (!e.isBoss) e.stun = Math.max(e.stun || 0, 600); } },
-      () => { const sx = worldToScreen(player.x); ctx.save(); ctx.strokeStyle = '#5a8a2a'; ctx.lineWidth = 2; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + player.animT * .02, x = sx + Math.cos(a) * 24, y = player.y + Math.sin(a) * 26; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7); ctx.stroke(); } ctx.restore(); });
+      () => { const sx = worldToScreen(player.x); ctx.save(); ctx.strokeStyle = '#5a8a2a'; ctx.lineWidth = 2; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + player.animT * .02, x = sx + Math.cos(a) * 24, y = player.y + Math.sin(a) * 26; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7); ctx.stroke(); } ctx.restore(); }, 'creature_aura_bramble',()=>({}));
     floatTxt(player.x, player.y - 60, 'BRAMBLE GUARD', '#9aff7a');
   },
   // 🍃 seeking wisps that root
@@ -152,14 +152,14 @@ const CREATURE_FX = ({
         ctx.fillStyle='#e7ff9c';ctx.fillRect(-.8,-1.7,1.6,1);ctx.restore();
       }
       ctx.restore();
-    });
+    }, 'creature_aura_plague',()=>({radius,duration}));
     floatTxt(player.x, player.y - 60, 'PLAGUE SWARM', '#bbdd55');
   },
   // 🧪 curse the 3 nearest foes
   hex(g, k) {
     const d = D(g, k, 10, .6), ts = nearest(g, player.x, player.y, 3); if (!ts.length) return false;
     for (const e of ts) { e.hexT = now() + 6000; poison(e, d * .5); zap(e, Math.round(d * .5), '#88cc44'); line(player.x, player.y - 12, e.wx, e.y, '#88cc44', 200); floatTxt(e.wx, e.y - 50, 'HEXED', '#aaff66'); }
-    aura(6000, 1e9, () => {}, () => { for (const e of ts) if (!e.dead && e.hexT > now()) { const sx = worldToScreen(e.wx); ctx.save(); ctx.globalAlpha = .8; ctx.strokeStyle = '#88cc44'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx, e.y - e.h / 2 - 10, 5, 0, Math.PI * 2); ctx.moveTo(sx - 5, e.y - e.h / 2 - 10); ctx.lineTo(sx + 5, e.y - e.h / 2 - 10); ctx.stroke(); ctx.restore(); } });
+    aura(6000, 1e9, () => {}, () => { for (const e of ts) if (!e.dead && e.hexT > now()) { const sx = worldToScreen(e.wx); ctx.save(); ctx.globalAlpha = .8; ctx.strokeStyle = '#88cc44'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx, e.y - e.h / 2 - 10, 5, 0, Math.PI * 2); ctx.moveTo(sx - 5, e.y - e.h / 2 - 10); ctx.lineTo(sx + 5, e.y - e.h / 2 - 10); ctx.stroke(); ctx.restore(); } }, 'creature_aura_hex',()=>({ts:ts.map(e=>({wx:e.wx,y:e.y,h:e.h,dead:e.dead,hexT:e.hexT})),nowValue:now()}));
   },
   // 🫧 bubbles drift ahead and pop in poison
   miasma(g, k) {
@@ -171,13 +171,13 @@ const CREATURE_FX = ({
   // 🔩 a cog shield blocks 3 hits and fires back
   brass(g, k) {
     guard.brass = { n: 3, t: 8000, d: D(g, k, 18, 1) }; floatTxt(player.x, player.y - 60, 'BRASS BULWARK', '#ffd27a');
-    aura(8000, 1e9, () => {}, a => { if (!guard.brass) { a.t = 1e9; return; } const sx = worldToScreen(player.x); for (let i = 0; i < guard.brass.n; i++) { const ang = player.animT * .05 + i * Math.PI * 2 / 3; ctx.save(); ctx.translate(sx + Math.cos(ang) * 26, player.y - 4 + Math.sin(ang) * 22); ctx.rotate(ang * 3); ctx.fillStyle = '#d8a040'; for (let j = 0; j < 8; j++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-1.5, -7, 3, 3); } ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
+    aura(8000, 1e9, () => {}, a => { if (!guard.brass) { a.t = 1e9; return; } const sx = worldToScreen(player.x); for (let i = 0; i < guard.brass.n; i++) { const ang = player.animT * .05 + i * Math.PI * 2 / 3; ctx.save(); ctx.translate(sx + Math.cos(ang) * 26, player.y - 4 + Math.sin(ang) * 22); ctx.rotate(ang * 3); ctx.fillStyle = '#d8a040'; for (let j = 0; j < 8; j++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-1.5, -7, 3, 3); } ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } }, 'creature_aura_brass',()=>({guard:{brass:guard.brass?{n:guard.brass.n}:null}}));
   },
   // 📡 a coil turret zaps the nearest foe
   tesla(g, k) {
     const d = D(g, k, 10, .6), x = player.x, y = feet();
     aura(6000, 600, () => { const t = foes().filter(e => Math.hypot(e.wx - x, e.y - y) < 280).sort((a, b) => Math.abs(a.wx - x) - Math.abs(b.wx - x))[0]; if (t) { zap(t, d, '#aee8ff'); line(x, y - 34, t.wx, t.y, '#aee8ff'); } },
-      a => { const sx = worldToScreen(x); ctx.save(); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(sx - 5, y - 30, 10, 30); ctx.strokeStyle = '#d8a040'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse(sx, y - 8 - i * 6, 8 - i, 2, 0, 0, Math.PI * 2); ctx.stroke(); } ctx.restore(); glow(sx, y - 34, '#88ddff', 8 + Math.sin(a.t * .02) * 3, .8); });
+      a => { const sx = worldToScreen(x); ctx.save(); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(sx - 5, y - 30, 10, 30); ctx.strokeStyle = '#d8a040'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse(sx, y - 8 - i * 6, 8 - i, 2, 0, 0, Math.PI * 2); ctx.stroke(); } ctx.restore(); glow(sx, y - 34, '#88ddff', 8 + Math.sin(a.t * .02) * 3, .8); }, 'creature_aura_tesla',()=>({x,y}));
   },
   // 💫 sparks circle you
   spark(g,k){
@@ -192,7 +192,7 @@ const CREATURE_FX = ({
     const d = D(g, k, 18, 1), y = feet();
     for (let i = 1; i <= 3; i++) { const x = player.x + player.dir * i * 55; let done = false;
       aura(8000, 60, a => { if (done) return; const e = foes().find(o => Math.abs(o.wx - x) < o.w / 2 + 10 && Math.abs(o.y + o.h / 2 - y) < 24); if (e) { done = true; zap(e, d, '#ffd27a'); if (!e.isBoss) { e.vy = -8; e.stun = Math.max(e.stun || 0, 500); } addPart(x, y, '#d8a040', 8, 4); a.t = 1e9; } },
-        () => { if (done) return; const sx = worldToScreen(x); ctx.save(); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(sx - 9, y - 3, 18, 3); ctx.strokeStyle = '#d8b070'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let j = 0; j < 4; j++) { ctx.moveTo(sx - 8 + j * 5, y - 3); ctx.lineTo(sx - 6 + j * 5, y - 8); } ctx.stroke(); ctx.restore(); }); }
+        () => { if (done) return; const sx = worldToScreen(x); ctx.save(); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(sx - 9, y - 3, 18, 3); ctx.strokeStyle = '#d8b070'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let j = 0; j < 4; j++) { ctx.moveTo(sx - 8 + j * 5, y - 3); ctx.lineTo(sx - 6 + j * 5, y - 8); } ctx.stroke(); ctx.restore(); }, 'creature_aura_tinker',()=>({x,y,done})); }
   },
   // 🪽 a clockwork bat ricochets between foes
   gyro(g,k){
@@ -216,13 +216,13 @@ const CREATURE_FX = ({
   frostwing(g, k) {
     const d = D(g, k, 15, .9), ts = nearest(g, player.x, player.y, 4); if (!ts.length) return false;
     ts.forEach((e, i) => game.later(i * 70, () => flyTo(e, 240, (sx, y, t, dir) => { drawBat(sx, y, t * .06, 1, dir); glow(sx, y, '#9fe0ff', 8, .4); }, t => {
-      zap(t, d, '#bfeaff'); t.slowT = Math.max(t.slowT || 0, 2000); if (!t.isBoss && random() < .25) { t.frozen = Math.max(t.frozen || 0, 800); floatTxt(t.wx, t.y - 52, 'FROZEN', '#9fe0ff'); } addPart(t.wx, t.y, '#dff4ff', 8, 3); })));
+      zap(t, d, '#bfeaff'); t.slowT = Math.max(t.slowT || 0, 2000); if (!t.isBoss && random() < .25) { t.frozen = Math.max(t.frozen || 0, 800); floatTxt(t.wx, t.y - 52, 'FROZEN', '#9fe0ff'); } addPart(t.wx, t.y, '#dff4ff', 8, 3); }, 'frost')));
   },
   // 🥶 untouchable; foes you pass through freeze
   rimeshroud(g, k) {
     const d = D(g, k, 12, .7), done = new Set(); player.wraith = true; player.wraithT = 2000;
     aura(2000, 50, () => { for (const e of foes()) if (!done.has(e) && Math.abs(e.wx - player.x) < e.w / 2 + 14 && Math.abs(e.y - player.y) < e.h / 2 + 14) { done.add(e); zap(e, d, '#dff4ff'); if (!e.isBoss) e.frozen = Math.max(e.frozen || 0, 1500); } },
-      () => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(worldToScreen(player.x), player.y, '#bfeaff', 30, .3); ctx.restore(); });
+      () => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(worldToScreen(player.x), player.y, '#bfeaff', 30, .3); ctx.restore(); }, 'creature_aura_rimeshroud',()=>({}));
     floatTxt(player.x, player.y - 60, 'RIME SHROUD', '#dff4ff');
   },
   // 🏔️ charge behind an ice shield
@@ -250,7 +250,7 @@ const CREATURE_FX = ({
   aegis(g, k) {
     guard.aegis = { t: 4000, d: D(g, k, 14, .8) }; floatTxt(player.x, player.y - 60, 'RADIANT AEGIS', '#ffe8a0');
     aura(4000, 250, () => { player.hp = Math.min(player.maxHp, player.hp + Math.max(1, Math.round(player.maxHp * .01))); updateHP(); },
-      a => { ctx.save(); ctx.globalAlpha = .5 + Math.sin(a.t * .01) * .2; ctx.strokeStyle = '#ffe8a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(worldToScreen(player.x), player.y - 36, 12, 3.5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); glow(worldToScreen(player.x), player.y, '#ffe8a0', 26, .15); });
+      a => { ctx.save(); ctx.globalAlpha = .5 + Math.sin(a.t * .01) * .2; ctx.strokeStyle = '#ffe8a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(worldToScreen(player.x), player.y - 36, 12, 3.5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); glow(worldToScreen(player.x), player.y, '#ffe8a0', 26, .15); }, 'creature_aura_aegis',()=>({}));
   },
   // 🪶 a fan of seeking feathers of light
   seraph(g, k) {
@@ -306,14 +306,14 @@ const CREATURE_FX = ({
        hit:(e,damage)=>zap(e,Math.round(damage*(e===primary?1:.5)),'#c080ff'),
        onBurst:r=>{ring(r.x,r.y,'#a050ff',VOID_SWARM_TIMING.radius,380,.6);burst(r.x,r.y,['#8a2aff','#a050ff','#e0b0ff'],12,4);}
       });},visualKind:'creature_voidbat1',visualData(){return {state:{x:state.x,y:state.y,elapsed:state.elapsed}};},draw(){drawCreatureSoulVisual('creature_voidbat1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});}});
-    })));
+    }, 'void')));
   },
   // 👁️ an eye that fires void bolts
   caller(g, k) {
     const d = D(g, k, 10, .6);
     aura(6000, 700, () => { const t = nearest(g, player.x, player.y, 1)[0]; if (!t) return; const ex = player.x - player.dir * 20, ey = player.y - 46, a = Math.atan2(t.y - ey, t.wx - ex);
         missile({ wx: ex, y: ey, vx: Math.cos(a) * 8, vy: Math.sin(a) * 8, r: 6, dmg: d, txt: '#d080ff', homing: .06, life: 1000 }); },
-      a => { const sx = worldToScreen(player.x - player.dir * 20), y = player.y - 46 + Math.sin(a.t * .006) * 3; ctx.save(); ctx.fillStyle = '#e8d0ff'; ctx.beginPath(); ctx.ellipse(sx, y, 7, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#8a2aff'; ctx.beginPath(); ctx.arc(sx + player.dir * 2, y, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.restore(); glow(sx, y, '#cc44ff', 10, .35); });
+      a => { const sx = worldToScreen(player.x - player.dir * 20), y = player.y - 46 + Math.sin(a.t * .006) * 3; ctx.save(); ctx.fillStyle = '#e8d0ff'; ctx.beginPath(); ctx.ellipse(sx, y, 7, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#8a2aff'; ctx.beginPath(); ctx.arc(sx + player.dir * 2, y, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.restore(); glow(sx, y, '#cc44ff', 10, .35); }, 'creature_aura_caller',()=>({}));
     floatTxt(player.x, player.y - 60, 'ABYSSAL EYE', '#d080ff');
   },
   // ☠️ void spikes in a line that pull foes to the middle
