@@ -16,7 +16,7 @@ export function createSoulweaverActives({player,fx,treeRank,skillDmg,skillHit,ar
     }
     if(ctx&&visualRandom()<.5)addPart(tx+(visualRandom()-.5)*170,ty+14,visualRandom()<.5?'#ff6600':'#ffcc33',1,1.5);
     return this.t+1e-7<duration;
-  },draw(){if(!ctx)return;ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.35;ctx.fillStyle='#ff5a1a';ctx.beginPath();ctx.ellipse(worldToScreen(tx),ty+16,90,9,0,0,Math.PI*2);ctx.fill();ctx.restore();}});
+  },visualKind:'class_firestorm',visualData(){return {tx,ty};},draw(){if(!ctx)return;ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.35;ctx.fillStyle='#ff5a1a';ctx.beginPath();ctx.ellipse(worldToScreen(tx),ty+16,90,9,0,0,Math.PI*2);ctx.fill();ctx.restore();}});
  }
  return {
  comet(r,k){
