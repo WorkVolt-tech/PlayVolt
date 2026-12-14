@@ -76,7 +76,7 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
  }else for(const s of slots.values())spawn(s);
  function recordDeath(e){
   if(e.deathRecorded)return;e.deathRecorded=true;
-  if(!e.fell&&e.hp===0)onDefeat({key:e.key,typeId:e.typeId,generation:e.generation,minion:!!e.minion,xp:e.minion?2:Math.round((e.type.xp||8)*(e.xpMul||1)),map,...(e.bossDef?{bossFlag:e.bossDef.flag,drop:e.bossDef.drop??null,defense:e.bossDef.defense??null}:{})});
+  if(!e.fell&&e.hp===0)onDefeat({key:e.key,typeId:e.typeId,generation:e.generation,x:e.wx,y:e.y,minion:!!e.minion,xp:e.minion?2:Math.round((e.type.xp||8)*(e.xpMul||1)),map,...(e.bossDef?{bossFlag:e.bossDef.flag,drop:e.bossDef.drop??null,defense:e.bossDef.defense??null}:{})});
   if(!e.minion){const slot=slots.get(e.key.slice(0,e.key.lastIndexOf(':')));if(slot?.current===e.key){if(e.bossDef){if(e.fell||e.hp>0)slot.respawnAt=now+1000;}else slot.respawnAt=now+slot.descriptor.respawnMs;}}
  }
  function damageEnemy(key,damage,sourceX){
