@@ -42,3 +42,30 @@ test('same room roster must include all catalogue slots including dead bosses an
  const a={partyKey:'s0'},b={partyKey:'s1'};
  assert.deepEqual(retainSharedActors([a,{},b,{partyKey:'s0'},{partyKey:'unknown'}],keys),[a,b]);
 });
+
+import {trialPlan,trialRoster,trialKey,trialSlot} from '../src/game/combat/sharedTrialRules.js';
+import {enemyVisualState,applyEnemyVisualState,enemyAttackIdentity,resolveEnemyAttackIdentity} from '../src/game/combat/sharedEnemyVisuals.js';
+test('Trial wave slots are stable across device viewport and rejoin; boss every fifth wave',()=>{
+ const plan=trialPlan('room',5,{x:400,view:640});
+ assert.equal(plan.length,8);assert.equal(plan.at(-1).type,'warden');assert.equal(plan.at(-1).delay,3600);
+ assert.deepEqual(plan.map(d=>d.key),trialPlan('room',5,{x:1200,view:960}).map(d=>d.key));
+ assert.deepEqual(plan.map(d=>d.type),trialPlan('room',5,{x:1200,view:960}).map(d=>d.type));
+ const rows=plan.map(d=>({key:d.key,pose:{trialAnchor:d.anchor,trialView:d.view}}));
+ const tr=trialRoster([{key:trialKey(4,0)},...rows]);
+ assert.equal(tr.wave,5);assert.equal(tr.current.length,8);assert.deepEqual(trialPlan('room',tr.wave,{x:tr.anchor,view:tr.view}),plan);
+ assert.equal(trialSlot('boss_trial_w999999_0'),null);assert.equal(trialSlot('boss_trial_w5_8'),null);
+});
+test('replicas preserve original signature and challenge art and timed enemy effects',()=>{
+ const drawFx=()=>{},signature={drawFx},challenge={attackId:'challenge:fire:boss:1',drawFx},base={move:()=>{},drawFx};
+ const type={attacks:{slash:base},signature,sharedChallengeAttacks:[challenge]};
+ for(const [a,id] of [[base,'base:slash'],[signature,'signature'],[challenge,challenge.attackId]]){
+  assert.equal(enemyAttackIdentity({type,atk:{original:a}}),id);assert.equal(resolveEnemyAttackIdentity(type,id),a);
+ }
+ assert.equal(resolveEnemyAttackIdentity(type,'base:constructor'),null);
+ const original={vx:2,vy:-4,mound:.8,rise:200,frozen:600,broken:1000,marks:[{x:120,y:300}],ring:{max:90,col:'#ffaa55',life:260}};
+ const packet=JSON.parse(JSON.stringify(enemyVisualState(original))),peer={};
+ applyEnemyVisualState(peer,packet,80);
+ assert.equal(peer.vx,2);assert.equal(peer.rise,120);assert.equal(peer.frozen,520);assert.equal(peer.broken,920);assert.deepEqual(peer.marks,original.marks);assert.deepEqual(peer.ring,{max:90,col:'#ffaa55',life:180});
+ applyEnemyVisualState(peer,packet,300);assert.equal(peer.ring,null);
+ applyEnemyVisualState(peer,{},0);assert.equal(peer.vx,0);assert.equal(peer.marks,null);
+});
