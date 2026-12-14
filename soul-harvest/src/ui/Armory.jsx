@@ -372,7 +372,7 @@ const KIND = { active: 'Active skill', passive: 'Passive', enhance: 'Enhancement
 function ClassTab({ w, onSkills }) {
   const [, bump] = useState(0), [branch, setBranch] = useState(0), [msg, setMsg] = useState(''), [respec, setRespec] = useState(false);
   const t = w.treeInfo(), refresh = () => bump(x => x + 1);
-  if (!t.canChooseClass) return <div className="class-tab"><h3>🔒 Classes unlock at level {t.classUnlockLevel}</h3><p className="arm-help">Current level: {t.level}. Continue your adventure to unlock class selection. Your skill points will be available when you choose a class.</p><progress value={Math.min(t.level,t.classUnlockLevel)} max={t.classUnlockLevel}/></div>;
+  if (!t.canChooseClass) return null;
   if (!t.cls) {
     return (
       <div className="class-tab">
@@ -721,19 +721,20 @@ function LabTab({w,loadout,onChange,onClose}){
 }
 
 export default function Armory({ loadout, onChange, binds, onBinds, host, onClose, startTab }) {
-  const [tab, setTab] = useState(startTab || 'gear');
+  const [selectedTab, setTab] = useState(startTab || 'gear');
   const w = host && host.world && host.world();
   const tree = w && w.treeInfo ? w.treeInfo() : null;
+  const tab = selectedTab==='class'&&!tree?.canChooseClass?'gear':selectedTab;
   // four groups so the tab rows fit a phone: Character · Powers · Souls · Controls
   const groups = [
     { id: 'char', name: 'Character', tabs: [['gear', 'Equipment'], ['look', 'Appearance'], ['stats', 'Attributes'], ['evolution','Evolution'], ['achievements','Achievements']] },
-    { id: 'power', name: 'Combat', tabs: [['skills', 'Active Skills'], ['passives', 'Passive Skills'], ['class', 'Class'], ['mastery', 'Mastery'], ['defense', 'Defense']] },
+    { id: 'power', name: 'Combat', tabs: [['skills', 'Active Skills'], ['passives', 'Passive Skills'], ...(tree?.canChooseClass?[['class', 'Class']]:[]), ['mastery', 'Mastery'], ['defense', 'Defense']] },
     { id: 'souls', name: 'Souls', tabs: [['wsoul', 'Weapon Soul'], ['fusion','Soul Fusion'], ['forge', 'Marbles & Forge']] },
     { id: 'ctl', name: 'Settings', tabs: [['controls', 'Controls']] },
   ];
   if(w?.labInfo?.())groups.unshift({id:'lab',name:'Test Lab',tabs:[['lab','Test Lab']]});
   const group = groups.find(gp => gp.tabs.some(t => t[0] === tab)) || groups[0];
-  const dot = { stats: Boolean(w && w.attrInfo().ap), class: Boolean(tree && (!tree.cls || tree.sp)) };
+  const dot = { stats: Boolean(w && w.attrInfo().ap), class: Boolean(tree?.canChooseClass && (!tree.cls || tree.sp)) };
   return (
     <div className="armory" role="dialog" aria-label="Armory">
       <div className={'armory-card'+(['skills','passives'].includes(tab)?' skill-armory':'')}>
