@@ -22,13 +22,14 @@ function WorldMap({world,room}){
   const visible=info.maps.filter(m=>teammates.some(t=>t.map===m.id)||all||m.visited||m.near||m.here||m.id===selected?.id||adjacent.has(m.id)||isCampaignArea(m.id)||m.id===story.targetMap||m.id===story.bossMap);
   const byId=Object.fromEntries(visible.map(m=>[m.id,m]));
   const pos=id=>({x:PAD+layout[id][0]*CW,y:PAD+layout[id][1]*CH});
-  const cols=Math.max(0,...visible.map(m=>layout[m.id][0]))+1,rows=Math.max(0,...visible.map(m=>layout[m.id][1]))+1;
-  const W=PAD*2+(cols-1)*CW+NW+CW/2,H=PAD*2+(rows-1)*CH+NH+CH/2;
   function center(id){const el=box.current;if(!el||!id||!layout[id])return;const p=pos(id);el.scrollLeft=p.x+NW/2-el.clientWidth/2;el.scrollTop=p.y+NH/2-el.clientHeight/2;}
   useEffect(()=>{center(here?.id);setSelectedMap(null);},[here?.id]);
   useEffect(()=>{if(selectedMap)center(selectedMap);},[selectedMap]);
   const allEdges=mapEdges(info.maps),edges=allEdges.filter(e=>byId[e.from]&&byId[e.to]);
   const routes=useMemo(()=>routeMapEdges(layout,allEdges),[layout]);
+  const routePoints=edges.flatMap(e=>routes[e.key]||[]);
+  const maxX=Math.max(0,...visible.map(m=>layout[m.id][0]),...routePoints.map(p=>p[0])),maxY=Math.max(0,...visible.map(m=>layout[m.id][1]),...routePoints.map(p=>p[1]));
+  const W=PAD*2+maxX*CW+NW,H=PAD*2+maxY*CH+NH;
   const connected=e=>e.from===selected?.id||e.to===selected?.id;
   const edgeLocked=e=>{const outgoing=e.doors.filter(d=>d.from===selected?.id);return outgoing.length?outgoing.every(d=>d.sealed):e.sealed;};
   const chapters=info.maps.filter(m=>m.chapter).sort((a,b)=>a.chapter-b.chapter);
