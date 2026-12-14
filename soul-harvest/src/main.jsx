@@ -83,7 +83,7 @@ function ControlsLine({ binds }) {
   );
 }
 
-function App({online=false,initialLook=null,onMenu,flushRewards}) {
+function App({online=false,initialLook=null,onMenu,onLeaveRoom,onLogout,flushRewards}) {
   const [partyStatus,setPartyStatus]=useState('Solo');
   const [padName,setPadName]=useState('');
   const padUI=useRef({});
@@ -112,6 +112,7 @@ function App({online=false,initialLook=null,onMenu,flushRewards}) {
   const cycle = React.useCallback((i,d)=>{if(!host.current?.world()?.practiceInfo())host.current?.cycleEquip(i,d);},[]);
   padUI.current={modal:!!(armory||panel||picker!==null||pauseMenu),close:()=>{if(pauseMenu)setPauseMenu(false);else if(armory)setArmory(false);else if(picker!==null)setPicker(null);else if(panel)setPanel(null);},menu:()=>{if(pauseMenu)setPauseMenu(false);else if(armory||panel||picker!==null){setArmory(false);setPanel(null);setPicker(null);}else if(onMenu)setPauseMenu(true);else openArmory();},armory:openArmory,map:openMap};
   useEffect(()=>startGamepad({press:a=>host.current?.press(a,'gamepad'),release:a=>host.current?.release(a,'gamepad'),ui:()=>padUI.current,onConnection:setPadName}),[]);
+  const exit=async(action)=>{if(returning)return;setReturning(true);setMenuError('');try{const w=host.current?.world();if(!w)throw Error('Game is still loading');if(w.practiceInfo())w.exitPractice();w.save();await action();}catch(e){setMenuError(e.message||String(e));setReturning(false);}};
   return (
     <div id="wrap">
       <div className="sh-game-top"><div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩ <small> · {online?partyStatus:'Solo'}</small></div>{onMenu&&<button className="sh-menu-toggle" onClick={()=>setPauseMenu(true)} aria-label="Game menu">☰ Menu</button>}</div>
@@ -123,34 +124,40 @@ function App({online=false,initialLook=null,onMenu,flushRewards}) {
       <QuestTracker hostRef={host} onOpen={p => setPanel(p)} />
       {panel && host.current && <WorldPanel world={host.current.world()} panel={panel} onClose={() => setPanel(null)} onClass={() => setArmory('class')} />}
       {armory && <Armory startTab={typeof armory === 'string' ? armory : undefined} loadout={loadout} onChange={change} binds={binds} onBinds={changeBinds} host={host.current} onClose={() => setArmory(false)} />}
-      {pauseMenu&&<div className="picker-back"><section className="sh-auth-card sh-pause" role="dialog" aria-label="Game menu"><h2>Paused</h2><button className="sh-auth-primary" onClick={()=>setPauseMenu(false)}>Resume</button><button className="sh-auth-guest" disabled={returning} onClick={async()=>{setReturning(true);setMenuError('');try{const w=host.current?.world();if(!w)throw Error('Game is still loading');if(w.practiceInfo())w.exitPractice();w.save();await onMenu();}catch(e){setMenuError(e.message);setReturning(false);}}}>{returning?'Saving…':'Save & return to main menu'}</button>{menuError&&<p role="alert" className="sh-auth-error">{menuError}</p>}</section></div>}
-      <VersionAlert onBeforeReload={() => { const w = host.current && host.current.world && host.current.world(); if (w && w.save) w.save(); }} />
+      {pauseMenu&&<div className="picker-back"><section className="sh-auth-card sh-pause" role="dialog" aria-label="Game menu"><h2>Paused</h2><button className="sh-auth-primary" onClick={()=>setPauseMenu(false)}>Resume</button><button className="sh-auth-guest" disabled={returning} onClick={()=>exit(onMenu)}>{returning?'Saving…':'Save & return to main menu'}</button>{online&&onLeaveRoom&&<button className="sh-auth-guest" disabled={returning} onClick={()=>exit(onLeaveRoom)}>Leave room</button>}{onLogout&&<button className="sh-auth-guest" disabled={returning} onClick={()=>exit(onLogout)}>Log out</button>}{menuError&&<p role="alert" className="sh-auth-error">{menuError}</p>}</section></div>}
+      <VersionAlert onBeforeReload={async () => { const w = host.current?.world(); if (w?.practiceInfo())w.exitPractice();w?.save();if(flushRewards&&!await flushRewards())throw Error('Cloud save incomplete. Try updating again.'); }} />
     </div>
   );
 }
 
+// Only resume a game in the same browser tab and for the same authenticated account.
+const routeKey='soulHarvest.resume';
+function rememberRoute(user,mode){try{sessionStorage.setItem(routeKey,JSON.stringify({user,mode}));}catch{}}
+function readRoute(user){try{const r=JSON.parse(sessionStorage.getItem(routeKey)||'null');return r?.user===user&&['solo','party','menu'].includes(r.mode)?r.mode:'menu';}catch{return 'menu';}}
+function clearRoute(){try{sessionStorage.removeItem(routeKey);}catch{}}
 function AccountGate(){
  const [duelOpen,setDuelOpen]=useState(false),[teamOpen,setTeamOpen]=useState(false);
  const [friendsOpen,setFriendsOpen]=useState(false),[friendCount,setFriendCount]=useState(0),[partyInviteCount,setPartyInviteCount]=useState(0),[friendsFromParty,setFriendsFromParty]=useState(false);
  const [partyOpen,setPartyOpen]=useState(false),[partyTab,setPartyTab]=useState('browse'),[coop,setCoop]=useState(false);
  const [initialLook,setInitialLook]=useState(null),[nextMode,setNextMode]=useState('guest');
- const begin=target=>{const existing=characterLook();setNextMode(target);if(existing&&['male','female'].includes(existing.body)){lockAppearance(existing);setInitialLook(existing);setMode('menu');}else setMode('create');};
+ const begin=(target,destination='menu')=>{const existing=characterLook();setNextMode(target);if(existing&&['male','female'].includes(existing.body)){lockAppearance(existing);setInitialLook(existing);setMode(destination);}else setMode('create');};
  const [showPassword,setShowPassword]=useState(false);
  const [mode,setMode]=useState(LAB?'guest':'loading'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState(''),[session,setSession]=useState(null),[cloud,setCloud]=useState(null),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
- useEffect(()=>{if(LAB)return;db.auth.getSession().then(({data,error})=>{if(error)setMessage(error.message);setSession(data?.session||null);setMode('choose');}).catch(e=>{setMessage(e.message);setMode('choose');});},[]);
+ useEffect(()=>{if(LAB)return;db.auth.getSession().then(async({data,error})=>{if(error)throw error;const active=data?.session||null;setSession(active);if(active?.user){await enter(active.user,true);}else if(readRoute('guest')==='solo'&&characterLook()){setCoop(false);begin('guest','game');}else setMode('choose');}).catch(e=>{setMessage(e.message);setMode('choose');});},[]);
  useEffect(()=>{if(!cloud)return;const t=setInterval(()=>setStatus(cloud.status()),1000);return()=>clearInterval(t);},[cloud]);
  useEffect(()=>{if(!cloud)return;let active=true;const refresh=async()=>{try{await db.rpc('heartbeat',{p_activity:mode==='game'?'game':'online'});const {data,error}=await db.rpc('my_friends');if(active&&!error)setFriendCount((data||[]).filter(f=>f.kind==='incoming').length);}catch{}};refresh();const t=setInterval(refresh,30000);return()=>{active=false;clearInterval(t);};},[cloud,mode]);
- const enter=async(user)=>{setBusy(true);setMessage('');try{const c=await openCharacter(user,{importGuest:guest=>window.confirm('A local guest character (Level '+(guest.level||1)+') was found. This account has no saved character. Transfer your guest progress to this account?')});setCloud(c);begin('online');}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
+ const enter=async(user,restore=false)=>{setBusy(true);setMessage('');try{const c=await openCharacter(user,{importGuest:guest=>window.confirm('A local guest character (Level '+(guest.level||1)+') was found. This account has no saved character. Transfer your guest progress to this account?')});setCloud(c);let route=restore?readRoute(user.id):'menu';if(route==='party'){try{const {data,error}=await db.rpc('soul_harvest_party',{action:'status'});if(error||!data?.id){route='menu';setMessage(error?'Party unavailable. Reopen the room to reconnect.':'Your previous room has ended.');}}catch{route='menu';setMessage('Party unavailable. Reopen the room to reconnect.');}}setCoop(route==='party');rememberRoute(user.id,route);begin('online',route==='menu'?'menu':'game');}catch(e){setMessage(e.message||String(e));setMode('choose');}finally{setBusy(false);}};
  const login=async e=>{e.preventDefault();setBusy(true);try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;setSession(data.session);await enter(data.user);}catch(e){setMessage(e.message||String(e));}finally{setBusy(false);}};
  useEffect(()=>{if(!cloud)return;let active=true;const refresh=async()=>{try{const {data,error}=await db.rpc('soul_harvest_party_invite',{action:'list'});if(active&&!error)setPartyInviteCount((data||[]).length);}catch{}};refresh();const t=setInterval(refresh,5000);return()=>{active=false;clearInterval(t);};},[cloud,mode]);
  if(mode==='create')return <CharacterCreator onConfirm={look=>{if(!lockAppearance(look))return;setInitialLook(look);setMode('menu');}}/>;
  if(mode==='loading')return <main className="sh-auth"><section className="sh-auth-card" role="status"><p className="sh-auth-kicker">SOUL HARVEST</p><h2>Opening the gates…</h2><p className="sh-auth-copy">Checking your PlayVolt account.</p></section></main>;
 
- const solo=async()=>{setBusy(true);setMessage('');try{if(cloud){const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;}setCoop(false);setPartyOpen(false);setMode('game');}catch(e){setMessage(e.message);}finally{setBusy(false);}};
- const signOut=async()=>{setBusy(true);setMessage('');try{if(cloud){if(!await cloud.flush())throw Error('Cloud save incomplete. Retry before signing out.');const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;cloud.close();await db.auth.signOut();}location.reload();}catch(e){setMessage(e.message);setBusy(false);}};
+ const solo=async()=>{setBusy(true);setMessage('');try{if(cloud){const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;}setCoop(false);setPartyOpen(false);rememberRoute(cloud?session.user.id:'guest','solo');setMode('game');}catch(e){setMessage(e.message);}finally{setBusy(false);}};
+ const signOut=async()=>{if(cloud){if(!await cloud.flush())throw Error('Cloud save incomplete. Retry before signing out.');const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;}if(session){const {error}=await db.auth.signOut({scope:'local'});if(error)throw error;}cloud?.close();clearRoute();location.reload();};
+ const logoutMenu=async()=>{setBusy(true);setMessage('');try{await signOut();}catch(e){setMessage(e.message);setBusy(false);}};
  const showParty=tab=>{setPartyTab(tab);setPartyOpen(true);};
  if(mode==='guest'&&LAB)return <App/>;
- if(mode==='game')return <div className="sh-game-shell"><App online={!!cloud&&coop} flushRewards={cloud?.flush} initialLook={initialLook} onMenu={async()=>{if(cloud&&!await cloud.flush())throw Error('Cloud save incomplete. Retry before leaving.');setInitialLook(characterLook());setMode('menu');}}/></div>;
+ if(mode==='game')return <div className="sh-game-shell"><App online={!!cloud&&coop} flushRewards={cloud?.flush} initialLook={initialLook} onMenu={async()=>{if(cloud&&!await cloud.flush())throw Error('Cloud save incomplete. Retry before leaving.');rememberRoute(cloud?session.user.id:'guest','menu');setInitialLook(characterLook());setMode('menu');}} onLeaveRoom={async()=>{if(!cloud)return;if(!await cloud.flush())throw Error('Cloud save incomplete. Retry before leaving.');const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;rememberRoute(session.user.id,'menu');setCoop(false);setInitialLook(characterLook());setPartyTab('browse');setPartyOpen(true);setMode('menu');}} onLogout={signOut}/></div>;
  if(mode==='menu')return <main className="sh-auth"><section className="sh-auth-card sh-main-menu">
  <img className="sh-auth-logo" src={import.meta.env.BASE_URL+'soul-harvest-logo.webp'} alt="Soul Harvest — The Crimson Keep"/>
  <p className="sh-auth-kicker">{cloud?cloud.nickname:'Guest adventurer'} · {cloud?(status||cloud.status()):'Local save'}</p>
@@ -160,9 +167,9 @@ function AccountGate(){
  {cloud&&<button className="sh-auth-guest" onClick={()=>setDuelOpen(true)}>PvP · Duel lobby (preview)</button>}
  {TEAM_LOBBY_ENABLED&&<button className="sh-auth-guest" disabled={busy} onClick={()=>setTeamOpen(true)}>PvP · 2v2 team lobby (preview)</button>}
  {cloud&&<button className="sh-auth-guest" onClick={()=>{setFriendsFromParty(false);setFriendsOpen(true);}}>Friends{friendCount>0?' ('+friendCount+' new)':''}{partyInviteCount>0?' · '+partyInviteCount+' party invite'+(partyInviteCount===1?'':'s'):''}</button>}
- <InstallGame/><button className="sh-auth-switch" disabled={busy} onClick={signOut}>{cloud?'Sign out':'Return to login'}</button>
+ <InstallGame/><button className="sh-auth-switch" disabled={busy} onClick={logoutMenu}>{cloud?'Log out':'Return to login'}</button>
  {message&&<p className="sh-auth-error" role="alert">{message}</p>}
- </section>{TEAM_LOBBY_ENABLED&&teamOpen&&<TeamLobby registered={!!session?.user&&!session.user.is_anonymous} onClose={()=>setTeamOpen(false)}/>}{duelOpen&&cloud&&<DuelLobby onClose={()=>setDuelOpen(false)}/>}{friendsOpen&&cloud&&<FriendsPanel fromParty={friendsFromParty} initialTab={friendsFromParty?'friend':partyInviteCount>0?'invites':'friend'} onClose={()=>{setFriendsOpen(false);if(friendsFromParty)showParty('browse');setFriendsFromParty(false);}} onCount={setFriendCount} onInviteCount={setPartyInviteCount} onPartyJoined={()=>{setFriendsOpen(false);setFriendsFromParty(false);setPartyInviteCount(0);showParty('browse');}}/>}{partyOpen&&cloud&&<PartyLobby user={session?.user} initialTab={partyTab} onInvite={()=>{setFriendsFromParty(true);setPartyOpen(false);setFriendsOpen(true);}} onClose={()=>setPartyOpen(false)} onPlay={()=>{setCoop(true);setPartyOpen(false);setMode('game');}}/>}</main>;
+ </section>{TEAM_LOBBY_ENABLED&&teamOpen&&<TeamLobby registered={!!session?.user&&!session.user.is_anonymous} onClose={()=>setTeamOpen(false)}/>}{duelOpen&&cloud&&<DuelLobby onClose={()=>setDuelOpen(false)}/>}{friendsOpen&&cloud&&<FriendsPanel fromParty={friendsFromParty} initialTab={friendsFromParty?'friend':partyInviteCount>0?'invites':'friend'} onClose={()=>{setFriendsOpen(false);if(friendsFromParty)showParty('browse');setFriendsFromParty(false);}} onCount={setFriendCount} onInviteCount={setPartyInviteCount} onPartyJoined={()=>{setFriendsOpen(false);setFriendsFromParty(false);setPartyInviteCount(0);showParty('browse');}}/>}{partyOpen&&cloud&&<PartyLobby user={session?.user} initialTab={partyTab} onInvite={()=>{setFriendsFromParty(true);setPartyOpen(false);setFriendsOpen(true);}} onClose={()=>setPartyOpen(false)} onPlay={()=>{setCoop(true);setPartyOpen(false);rememberRoute(session.user.id,'party');setMode('game');}}/>}</main>;
 
  return <main className="sh-auth">
   <div className="sh-auth-scene" aria-hidden="true"><div className="sh-auth-moon"/><div className="sh-auth-keep"><i/><i/><i/><i/><i/></div><div className="sh-auth-mist"/></div>
@@ -172,7 +179,7 @@ function AccountGate(){
    <div className="sh-auth-rule" aria-hidden="true"><span>◆</span></div>
    <h2>{session?'Welcome back':'Enter the realm'}</h2>
    <p className="sh-auth-copy">Sign in with your PlayVolt account to continue your journey across devices.</p>
-   {session?<><button className="sh-auth-primary" disabled={busy} onClick={()=>enter(session.user)}>{busy?'Entering the realm…':'Continue adventure'}</button><button className="sh-auth-switch" disabled={busy} onClick={async()=>{await db.auth.signOut();setSession(null);}}>Use another account</button></>:<form className="sh-auth-form" onSubmit={login}>
+   {session?<><button className="sh-auth-primary" disabled={busy} onClick={()=>enter(session.user)}>{busy?'Entering the realm…':'Continue adventure'}</button><button className="sh-auth-switch" disabled={busy} onClick={async()=>{const {error}=await db.auth.signOut({scope:'local'});if(error){setMessage(error.message);return;}clearRoute();setSession(null);}}>Use another account</button></>:<form className="sh-auth-form" onSubmit={login}>
     <label htmlFor="sh-email">Email address</label><input id="sh-email" type="email" autoComplete="username" placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)} required/>
     <label htmlFor="sh-password">Password</label><div className="sh-auth-password"><input id="sh-password" type={showPassword?'text':'password'} autoComplete="current-password" placeholder="Your password" value={password} onChange={e=>setPassword(e.target.value)} required/><button type="button" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?'Hide':'Show'}</button></div>
     <button className="sh-auth-primary" disabled={busy}>{busy?'Entering the realm…':'Sign in & play'} <span aria-hidden="true">›</span></button>
