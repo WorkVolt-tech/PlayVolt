@@ -1,7 +1,7 @@
 import {onMapVisit,sameMapVisit,sharedCombatMap} from './mapVisit.js';
 import {createPartySocket} from './partySocket.js';
 import {db} from '../cloudCharacter.js';
-import {sharedPreview,beginShared,sharedBatch,applyShared,resetShared,applyXPClaims,suspendShared,pendingSharedDamage} from './sharedCombat.js';
+import {sharedPreview,beginShared,sharedBatch,applyShared,resetShared,applyXPClaims,suspendShared,pendingSharedDamage,sharedSuspended} from './sharedCombat.js';
 export function startPartySync(host,onStatus,flushRewards){
  let active=true,busy=false,timer=null,party=null,failures=0,epoch=0,ended=false;
  let paused=false,combatBusy=false,rewardBusy=false,poseAbort=null,combatAbort=null;
@@ -19,6 +19,7 @@ export function startPartySync(host,onStatus,flushRewards){
    if(error)throw error;if(!valid(version)||!sameMapVisit(host.partyPose(),pose))return;
    if(combat){
     if(!applyShared(combat,token,batch.hits,batch.events))throw Error('Invalid combat response');
+    if(sharedSuspended()){pause();onStatus('Entering area · waiting for shared enemies');return;}
     resume();const ids=applyXPClaims(combat.xpClaims);
     if(ids.length&&flushRewards&&!rewardBusy){rewardBusy=true;void (async()=>{try{if(await flushRewards()&&valid(version))await db.rpc('soul_harvest_ack_combat_xp',{ids});}catch{}finally{rewardBusy=false;}})();}
    }else{resetShared({preserveDamage:true});resume();}
