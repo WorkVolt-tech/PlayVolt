@@ -22,7 +22,8 @@ export function capturePartyFx(){
 }
 // Remote effects are drawn directly on the canvas, never added to damage-capable arrays.
 export function drawPartyFx(rows,events,elapsed=0,arts=[],detailed=new Set()){
- for(const o of sanitizeArtList(arts)){const t=o.t+Math.max(0,elapsed);if(t<o.ms)drawConfirmedArt(ctx,{...o,t},x=>x-cam.x);}
+ const audit=import.meta.env.VITE_SOUL_HARVEST_WEAPON_AUDIT==='true'?globalThis.__partyAbilityAudit:null;
+ for(const o of sanitizeArtList(arts)){const t=o.t+Math.max(0,elapsed);if(t>=o.ms)continue;const before=audit?.before?.(ctx,'arts',o);let error=null;ctx.save();try{drawConfirmedArt(ctx,{...o,t},x=>x-cam.x);}catch(e){error=e.message;}finally{ctx.restore();audit?.after?.(ctx,'arts',o,before,error);}}
  for(const r of [...rows,...events]){
   if(r[11]&&detailed.has(r[11]))continue;
   const [,kind,wx,wy,vx,vy,radius,col,life,ex,ey]=r;
