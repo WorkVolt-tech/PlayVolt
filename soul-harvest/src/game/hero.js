@@ -596,6 +596,15 @@ function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
   return { hx, hy };
 }
 
+function elementalSwingBits(ctx,w,point,fade=1){
+ const L=w.look;if(!L||(!L.el&&!L.soul))return;
+ const layers=[];if(L.el&&L.elCol)layers.push([L.el,L.elCol,L.mix?.element||1]);
+ if(L.soul)layers.push([soulElement(L.soulId),[L.soul,'#ffffff'],L.mix?.soul||1]);
+ const now=performance.now();
+ ctx.save();try{ctx.globalCompositeOperation='lighter';ctx.globalAlpha=fade;
+ for(const [j,[fx,col,scale]] of layers.entries())for(let i=0;i<5;i++){const [x,y,nx,ny]=point(i/4,j);elemBit(ctx,fx,col,x,y,(i*.21+now*.002)%1,i+j*5,now,nx,ny,scale);}
+ }finally{ctx.restore();}
+}
 function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
   const a = p.atk; if (!a || a.def.id === 'plunge' || a.def.shot || a.t < a.def.a0) return;
   const d = a.def, sg = Math.sign(d.to - d.from), start = d.from - sg * .4;
@@ -608,6 +617,7 @@ function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
     ctx.globalAlpha = .5 * fade; ctx.strokeStyle = w.trail[0]; ctx.lineWidth = 6;
     ctx.beginPath(); ctx.moveTo(piv.x + c * r0, piv.y + s * r0); ctx.lineTo(piv.x + c * r1, piv.y + s * r1); ctx.stroke();
     ctx.globalAlpha = .95 * fade; ctx.strokeStyle = w.trail[1]; ctx.lineWidth = 1.6; ctx.stroke(); ctx.restore();
+    elementalSwingBits(ctx,w,(u,j)=>{const r=r0+(r1-r0)*u;return [piv.x+c*r-s*j*4,piv.y+s*r+c*j*4,-s,c];},fade);
     return;
   }
   const SHOULDER = piv;
@@ -619,7 +629,7 @@ function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
   ctx.globalAlpha = .95 * fade; ctx.strokeStyle = core; ctx.lineWidth = 2.5;
   const tail = Math.abs(ang - start) > 1 ? ang - (ccw ? -1 : 1) : start;
   ctx.beginPath(); ctx.arc(SHOULDER.x, SHOULDER.y, rO, tail, ang, ccw); ctx.stroke();
-  if(w.look?.mix){const L=w.look;for(const [j,fx,col,scale] of [[0,L.el,L.elCol,L.mix.element],[1,soulElement(L.soulId),[L.soul,'#fff'],L.mix.soul]]){const rr=rO-3-j*5;for(let i=0;i<5;i++){const b=tail+(ang-tail)*i/4;elemBit(ctx,fx,col,SHOULDER.x+Math.cos(b)*rr,SHOULDER.y+Math.sin(b)*rr,(i*.21+performance.now()*.002)%1,i+j*5,performance.now(),Math.cos(b),Math.sin(b),scale);}}}
+  elementalSwingBits(ctx,w,(u,j)=>{const b=tail+(ang-tail)*u,rr=rO-3-j*5;return [SHOULDER.x+Math.cos(b)*rr,SHOULDER.y+Math.sin(b)*rr,Math.cos(b),Math.sin(b)];},fade);
   ctx.restore();
 }
 
