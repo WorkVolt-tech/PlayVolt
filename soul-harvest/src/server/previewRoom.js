@@ -3,15 +3,15 @@
 import {createPreviewMatch,restorePreviewMatch,validateBuild,submitInput,clearInput,tickMatch,snapshot,PROFILES,DEFENSES,SLICE_VERSION} from './previewMatch.js';
 import {createCoopMatch,restoreCoopMatch,validateCoopBuild,submitCoopInput,clearCoopInput,tickCoopMatch,coopSnapshot,COOP_VERSION} from './coopMatch.js';
 export const RECONNECT_TICKS=60*20;
-export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Date.now(),mode='duel'}){
+export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Date.now(),mode='duel',storyRules=null}){
  if(typeof token!=='function')throw Error('secure token issuer required');
- if(!['duel','coop'].includes(mode))throw Error('invalid room mode');
- const coop=mode==='coop',version=coop?COOP_VERSION:SLICE_VERSION;
- const rules=coop?{create:createCoopMatch,restore:restoreCoopMatch,validate:validateCoopBuild,input:submitCoopInput,clear:clearCoopInput,tick:tickCoopMatch,snapshot:coopSnapshot}:{create:createPreviewMatch,restore:restorePreviewMatch,validate:validateBuild,input:submitInput,clear:clearInput,tick:tickMatch,snapshot};
- const catalogue=coop?['sword']:Object.keys(PROFILES);
+ if(!['duel','coop','story'].includes(mode)||mode==='story'&&!storyRules)throw Error('invalid room mode');
+ const story=mode==='story',coop=mode!=='duel',version=story?storyRules.version:coop?COOP_VERSION:SLICE_VERSION;
+ const rules=story?storyRules:coop?{create:createCoopMatch,restore:restoreCoopMatch,validate:validateCoopBuild,input:submitCoopInput,clear:clearCoopInput,tick:tickCoopMatch,snapshot:coopSnapshot}:{create:createPreviewMatch,restore:restorePreviewMatch,validate:validateBuild,input:submitInput,clear:clearInput,tick:tickMatch,snapshot};
+ const catalogue=story?rules.catalogue:coop?['sword']:Object.keys(PROFILES);
  const seats=[null,null];let match=null,clock=0,closed=false;
  const peers=new Map(),eventLog=[];
- const checkpoint=()=>({version,savedAt:now(),clock,closed,seats:seats.map(s=>s?{id:s.id,name:s.name,build:{...s.build},credential:s.credential,disconnectedAt:s.disconnectedAt}:null),match:match?JSON.parse(JSON.stringify(match)):null,events:eventLog.map(e=>({...e}))});
+ const checkpoint=()=>({version,savedAt:now(),clock,closed,seats:seats.map(s=>s?{id:s.id,name:s.name,build:{...s.build},credential:s.credential,disconnectedAt:s.disconnectedAt}:null),match:match?(story?rules.checkpoint(match):JSON.parse(JSON.stringify(match))):null,events:eventLog.map(e=>({...e}))});
  if(restore){
   if(restore.version!==version||!Array.isArray(restore.seats)||restore.seats.length!==2)throw Error('checkpoint version mismatch');
   clock=restore.clock;closed=!!restore.closed;
@@ -41,7 +41,7 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
    const credential=token();
    if(typeof credential!=='string'||credential.length<32||seats.some(s=>s?.credential===credential))throw Error('invalid token issuer');
    seats[id]={id,name:msg.name.trim(),build,credential,peer,disconnectedAt:null};peers.set(peer,id);
-   if(seats.every(Boolean))match=rules.create(seats.map(s=>s.build));
+   if(seats.every(Boolean)){try{match=rules.create(seats.map(s=>s.build));}catch{seats[id]=null;peers.delete(peer);return reject(peer,'encounter unavailable');}}
    commit();send(peer,{type:'seat',id,credential,catalogue,defenses:[...DEFENSES]});
    broadcast();return true;
   }
@@ -90,7 +90,7 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
   // A finite reconnect deadline still runs on server ticks.
   if(match?.result&&seats.every(s=>!s.peer)){closed=true;commit();return;}
   if(expired)broadcast(true);
-  else if(advanced&&clock%3===0)broadcast(true);
+  else if(advanced&&clock%3===0)broadcast(!story||clock%60===0||!!match.result);
   else if(match?.result&&advanced)broadcast(true);
   else if(!advanced&&clock%60===0&&seats.some(s=>s?.peer))broadcast(false);
  }
