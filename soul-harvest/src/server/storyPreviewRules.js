@@ -22,6 +22,6 @@ export function createStoryPreviewRules({map='road1',seed=()=>crypto.getRandomVa
   checkpoint,input(m,id,intent){return !m.result&&m.runtime.submit('seat-'+id,intent);},
   clear(m,id){m.runtime.setConnected('seat-'+id,false);m.runtime.setConnected('seat-'+id,true);},
   tick(m){const step=m.runtime.tick();m.tick=step.frame;m.events=step.defeats.map(e=>({kind:'defeat',key:e.key,frame:e.frame}));const s=m.runtime.snapshot();if(s.players.every(p=>p.dead))m.result={reason:'defeat',tick:m.tick};else if(m.tick>=10800)m.result={reason:'timeout',tick:m.tick};},
-  snapshot(m){const s=m.runtime.renderSnapshot();return {version:STORY_PREVIEW_VERSION,map:s.map,width:MAPS[map].w,height:MAPS[map].h,terrain:s.terrain,tick:s.frame,fighters:s.players.map((p,id)=>({...p,...s.poses.find(v=>v.id===p.id),id,weapon:m.builds[id].weapon,defense:m.builds[id].defense,seq:p.ack})),enemies:s.enemies,result:m.result};}
+  snapshot(m){const s=m.runtime.renderSnapshot();return {version:STORY_PREVIEW_VERSION,map:s.map,width:MAPS[map].w,height:MAPS[map].h,terrain:s.terrain,tick:s.frame,fighters:s.players.map((p,id)=>({...p,...s.poses.find(v=>v.id===p.id),id,weapon:m.builds[id].weapon,defense:m.builds[id].defense,seq:p.ack})),enemies:s.enemies.map(e=>({...e,...s.enemyPoses.find(p=>p.key===e.key)})),enemyShots:s.enemyShots,hazards:s.hazards,result:m.result};}
  };
 }
