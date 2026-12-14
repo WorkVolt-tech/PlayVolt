@@ -6,7 +6,7 @@ import {skillCastPower,skillCastCooldown} from './combat/skillCastRules.js';
 import {resolveMeleeContacts} from './combat/meleeRules.js';
 import {separateGroundEnemies} from './combat/enemyMovementRules.js';
 import {stepEnemyShots} from './combat/enemyProjectileRules.js';
-import {sharedFollower,pruneSharedEnemies} from './sharedCombat.js';
+import {sharedFollower,pruneSharedEnemies,sharedWorld} from './sharedCombat.js';
 import { enemyRectHit, enemyBladeHit } from './entities/enemyHurtboxes.js';
 import { enemyContact } from './loot/soulCombatChecks.js';
 // Game state: waves, spawning, the per-step update of every system, loot and drawing the world.
@@ -157,12 +157,12 @@ export const game = {
     this.spellPow = formSpellPow(player.level, S.kit.stats.spell, S.kit.stats.spellPct || 0) ?? Math.round((player.level * 5 + S.kit.stats.spell + spellBonus()) * (1 + (S.kit.stats.spellPct || 0) / 100));   // a class's soul form changes which attributes power soul skills
     for (const s of this.spawnQ) { s.delay -= dt; if (s.delay <= 0) { this.enemies.push(new Enemy(s.t, s.wx, GROUND - s.t.h / 2 - 2)); s.done = true; } }
     this.spawnQ = this.spawnQ.filter(s => !s.done);
-    if (S.mode === 'survival') {                                // waves only run in the Trial; regions use spawn points
+    if (S.mode === 'survival'&&!sharedWorld()) {                                // waves only run in the Trial; regions use spawn points
       const alive = this.enemies.filter(e => !e.dead);
       if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
     }
     withPlayerVisuals(()=>updateSummons(dt,player,this.enemies));
-    for (const e of this.enemies) if (e.dead || isActive(e)||sharedFollower(e)) e.update(dt);      // far-away enemies sleep
+    for (const e of this.enemies) if (e.dead || e.sharedSpawnDelay>0 || isActive(e)||sharedFollower(e)) e.update(dt);      // far-away enemies sleep
     pruneSharedEnemies(); // No client-only reinforcements or unregistered enemies in a shared encounter.
     updateHazards(dt); withPlayerVisuals(()=>{updateEffects(dt); updateClass(dt); updateForms(dt); updateCreatureGuard(dt);});
     // Preserve original local ownership and activity filtering.
