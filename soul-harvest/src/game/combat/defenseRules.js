@@ -28,7 +28,7 @@ export function guardBlock(p, d, fromX, onParry=noop, particle=noop, text=noop) 
   return Math.max(1, Math.round(d * .2));
 }
 
-export function stepDefense(f,dt,dmove,dashCD,cdMult,ok,dashHeld,dashTap,left,right,platforms,particle=noop,flashFx=noop,ghost=noop){
+export function stepDefense(f,dt,dmove,dashCD,cdMult,ok,dashHeld,dashTap,left,right,platforms,particle=noop,flashFx=noop,ghost=noop,visual=noop){
     // the defense button (combat/defense.js): Dash by default; Guard / Slide / Sidestep / Blink once found
     const cdOf = base => Math.max(base * .4, (base + dashCD) * cdMult);
     f.guarding = dmove === 'guard' && ok && dashHeld && !f.atk && !f.hang && !f.climb && !f.dead;
@@ -44,21 +44,21 @@ export function stepDefense(f,dt,dmove,dashCD,cdMult,ok,dashHeld,dashTap,left,ri
         f.vx = -f.dir * 5.2; f.vy = grounded ? -3.2 : Math.min(f.vy, -2); f.onGround = false; f.wallKick = 170;
         f.stepT = 300; f.dodgeT = 300; f.dashCD = cdOf(380);
         for (let i = 0; i < 3; i++) ghost({ x: f.x + f.dir * i * 6, y: f.y, dir: f.dir, life: 10 - i * 2 });
-        particle(f.x, f.y + 14, '#bfffe0', 6, 2);
+        particle(f.x, f.y + 14, '#bfffe0', 6, 2);visual('sidestep',f.x,f.y,'#bfffe0',1,1,-f.dir);
       } else if (dmove === 'blink') {                        // teleport ahead through enemies
         const tx = blinkTarget(f,platforms,130);
         for (let i = 0; i < 5; i++) ghost({ x: f.x + (tx - f.x) * i / 5, y: f.y, dir: f.dir, life: 14 - i });
-        particle(f.x, f.y, '#d8b8ff', 12, 3); f.x = tx; particle(f.x, f.y, '#d8b8ff', 14, 4);
+        particle(f.x, f.y, '#d8b8ff', 12, 3);visual('blink',f.x,f.y,'#d8b8ff',1,1,f.dir); f.x = tx; particle(f.x, f.y, '#d8b8ff', 14, 4);visual('blink',f.x,f.y,'#d8b8ff',1,1,f.dir);
         f.vx = f.dir * 2; f.vy = Math.min(f.vy, 0); f.dodgeT = 260; f.dashCD = cdOf(950); flashFx('#1a0a2a', .14);
       } else if (dmove === 'slide' && grounded) {           // long, low, untouchable
         f.dashing = true; f.sliding = true; f.dashDir = f.dir; f.dashT = 280; f.dashCD = cdOf(700);
         f.dodgeT = 300; f.squash = .4;
-        particle(f.x, f.y + 16, '#8a7a6a', 10, 3);
+        particle(f.x, f.y + 16, '#8a7a6a', 10, 3);visual('slide',f.x,f.y+16,'#8a7a6a',1,1,f.dir);
       } else {                                               // dash (and Slide in the air: a short air dash)
         const short = dmove === 'slide';
         f.dashing = true; f.sliding = false; f.dashDir = f.dir; f.dashT = short ? 110 : 150; f.dashCD = cdOf(short ? 700 : 600);
         f.dodgeT = short ? 220 : 300;                     // whole dash + a short grace after it
-        particle(f.x, f.y + 14, '#556688', 8, 3); flashFx('#001122', .12);
+        particle(f.x, f.y + 14, '#556688', 8, 3);visual('dash',f.x-f.dir*8,f.y,'#a8c5ff',1,1,f.dir); flashFx('#001122', .12);
       }
     }
 
