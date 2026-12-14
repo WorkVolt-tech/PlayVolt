@@ -7,6 +7,7 @@ import {ITEMS,DEFAULT_LOADOUT,resolveLoadout} from './src/game/gear.js';
 import {buildMoves} from './src/game/entities/movesets.js';
 import {drawHero} from './src/game/hero.js';
 import {airCarryPose} from './src/game/combat/airCarryPose.js';
+import {wallGripPose} from './src/game/combat/wallGripPose.js';
 import {weaponVisual,resolvePeerKit} from './src/game/partyAppearance.js';
 const EL_COL={fire:['#ff7a2a','#ffd08a'],ice:['#7fd4ff','#e8f8ff'],lightning:['#ffe04a','#fffbd0'],poison:['#7acc2a','#d8ff9a'],holy:['#ffe08a','#fff8e0'],dark:['#9a4aff','#e0c0ff'],blood:['#ff2a3a','#ffb0b8']};
 import {normalizeRemoteAttack,remoteHeroPose} from './src/game/combat/remoteAttackPose.js';
@@ -24,6 +25,15 @@ const run=()=>{
   const movement={idle:{},run:{vx:3.7,runPhase:1.2},rise:{onGround:false,vy:-6},fall:{onGround:false,vy:5},glide:{onGround:false,gliding:true,vy:1,vx:2},dash:{dashing:true,vx:8},plunge:{onGround:false,plunging:true,vy:12},guard:{guarding:true},crouch:{crouching:true,crouchAmt:1},hang:{onGround:false,hang:true},cling:{onGround:false,cling:true},climb:{onGround:false,climb:true},landing:{squash:.6}};
   const motionHashes={};for(const [name,state] of Object.entries(movement)){
    for(const dir of [1,-1]){const p=remoteHeroPose({...pose,...state,dir},kit);const h=paint(p);if(dir===1)motionHashes[name]=h;}
+  }
+  for(const side of [-1,1]){
+   const contact={...pose,onGround:false,cling:side,dir:side,vy:1.6};
+   const local=remoteHeroPose(contact,kit);
+   const remote=remoteHeroPose({...contact,cling:true,wallSide:side,dir:-side,flip:.5,lean:.2,squash:.4},kit);
+   const wall=wallGripPose(remote,kit.gear.weapon.type);
+   if(!wall||wall.side!==side||wall.hand[0]+2.3<10.9||wall.nearFoot[0]+4.8<10||Math.cos(wall.carry.ang)>=0)throw Error(id+' invalid wall contact');
+   if(paint(local)!==paint(remote))throw Error(id+' wall side or bracing pose diverges on receiving canvas');
+   if(paint(local)===paint(remoteHeroPose({...contact,cling:0},kit)))throw Error(id+' wall pose is ordinary airborne pose');
   }
   if(motionHashes.glide===motionHashes.fall||motionHashes.glide===motionHashes.idle)throw Error(id+' missing glide stance');
   if(motionHashes.plunge===motionHashes.glide)throw Error(id+' missing plunge stance');
