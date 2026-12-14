@@ -174,8 +174,8 @@ export function startWorld(equippedIds = []) {
   if (S.reapplyKit) S.reapplyKit();
   S.attrs = world.prog.attrs;
   S.onLevel = () => { world.prog.ap += AP_PER_LEVEL; if (world.prog.cls) world.prog.sp += SP_PER_LEVEL; markAP();
-    if (!LAB&&!world.prog.cls && player.level === CLASS_UNLOCK_LEVEL) { notif('✦ CLASSES UNLOCKED — choose your class'); if (S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 900); }
-    if (!world.prog.cls && !world.prog.flags.hadClass && player.level === ASCEND_LEVEL) { notif('✦ ASCENSION — the ascended classes answer you'); flash('#e8d0ff', .4); if (S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 900); }   // stayed classless to 50
+    if (!LAB&&!world.prog.cls && player.level === CLASS_UNLOCK_LEVEL) { notif('✦ CLASSES UNLOCKED — Armory → Combat → Class'); }
+    if (!world.prog.cls && !world.prog.flags.hadClass && player.level === ASCEND_LEVEL) { notif('✦ ASCENSION — the ascended classes answer you'); flash('#e8d0ff', .4); }   // stayed classless to 50
     const i = PASSIVE_SLOTS_AT.indexOf(player.level); if (i > 0) notif(`✦ Passive soul slot ${i + 1} opened — Armory → Skills`); refreshStats(); refreshEncounterDamage(); };
   markAP();
   player.maxHp = levelHp(); player.hp = Math.min(player.hp, player.maxHp) || player.maxHp; player.maxMp = levelMp(); updateHP(); updateMP();
@@ -186,7 +186,7 @@ export function startWorld(equippedIds = []) {
   if(LAB)labTargets('cluster');
   else checkTrials(); // recover already-earned adventure requirements on loaded saves
   if (!LAB&&!world.prog.flags.prologue && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'story', first: true }), 400);   // first thing: the story; class selection waits until level 25
-  else if (!LAB&&!world.prog.cls && player.level>=CLASS_UNLOCK_LEVEL && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 400);
+
 }
 export function updateGold() { const el = document.getElementById('gold-display'); if (el && world.prog) el.textContent = world.prog.gold; }
 function addGold(n) { if(practice)return; world.prog.gold = Math.max(0, world.prog.gold + n); updateGold(); }
@@ -1179,7 +1179,7 @@ export function storyInfo() {
   return { journey:world.prog.journey||0, prologue: PROLOGUE, epilogue: EPILOGUE, current: state.current, complete:state.done, completed:state.completed,total:state.total, seen: !!f.prologue,
     chapters: CHAPTERS.map(c => ({ n: c.n, title: c.title, goal: c.goal, done: !!f[c.flag], lore: f[c.flag] ? c.lore : '' })) };
 }
-export function storySeen() { const f = world.prog.flags, first = !f.prologue; f.prologue = true; save(); return first && !world.prog.cls && classLevelAllowed(player.level,false,LAB); }   // show class choice only after unlocking
+export function storySeen() { const f = world.prog.flags, first = !f.prologue; f.prologue = true; save(); return false; }   // never force open the class menu after the story
 let trackCache = null, trackAt = 0;
 export function trackInfo(force) {
   const now = performance.now(); if (!force && trackCache && now - trackAt < 400) return trackCache;
