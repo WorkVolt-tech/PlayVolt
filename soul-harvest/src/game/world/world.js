@@ -928,7 +928,8 @@ export function exitPractice(){
 export function travelTo(waystoneId) {
   if(practice)return false;
   if (!world.prog.waystones.has(waystoneId)) return false;
-  world.prog.waystone = waystoneId; startTransition(WAYSTONE_MAP[waystoneId], waystoneId); return true;
+  if(!startTransition(WAYSTONE_MAP[waystoneId],waystoneId))return false;
+  world.prog.waystone = waystoneId; return true;
 }
 
 // death: back to your last waystone (the Trial sends you home to Haven)
