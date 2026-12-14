@@ -1,3 +1,4 @@
+import {drawClassBuffs,drawAscendedBuffs} from './classBuffVisuals.js';
 import {drawSpecialClassVisual} from './specialClassVisuals.js';
 import {drawStoryWeaponEffect} from '../loot/storyWeaponEffectRender.js';
 import {drawBaseSoulVisual} from './baseSoulVisuals.js';
@@ -33,6 +34,8 @@ export function drawConfirmedAbilities(fighters){
  for(const f of fighters){
   const fx=f.abilityFX;if(!fx)continue;
   const deps={ctx,player:f,worldToScreen,glow,drawBat,jagged,strokePts};
+  const buffs=Object.fromEntries((fx.classBuffs||[]).map(o=>[o.key,o]));
+  drawClassBuffs(buffs,f,deps);drawAscendedBuffs(buffs,f,deps);
   const drawSoul=o=>{if(!o.visualKind||!o.data)return false;const row={...o};if(o.visualKind.startsWith('creature_'))drawCreatureSoulVisual(o.visualKind,row,o.data,deps);else drawBaseSoulVisual(o.visualKind,row,o.data,deps);return true;};
   for(const o of fx.soulEffects||[])drawSoul(o);
   for(const o of fx.specialClass||[])drawSpecialClassVisual(o.visualKind,{...o},o.data,deps);
