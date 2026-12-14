@@ -6,7 +6,7 @@ import {skillCastPower,skillCastCooldown} from './combat/skillCastRules.js';
 import {resolveMeleeContacts} from './combat/meleeRules.js';
 import {separateGroundEnemies} from './combat/enemyMovementRules.js';
 import {stepEnemyShots} from './combat/enemyProjectileRules.js';
-import {sharedFollower,pruneSharedEnemies,sharedWorld} from './sharedCombat.js';
+import {sharedFollower,pruneSharedEnemies,sharedWorld,sharedEnemyVisible} from './sharedCombat.js';
 import { enemyRectHit, enemyBladeHit } from './entities/enemyHurtboxes.js';
 import { enemyContact } from './loot/soulCombatChecks.js';
 // Game state: waves, spawning, the per-step update of every system, loot and drawing the world.
@@ -286,7 +286,7 @@ export const game = {
     }
 
     drawHazards();
-    for (const e of this.enemies) e.draw();
+    for (const e of this.enemies) if(sharedEnemyVisible(e))e.draw();
     for (const o of enemyShots) {
       const sx = worldToScreen(o.wx); if (sx < -20 || sx > VW + 20) continue;
       if (o.draw) { o.draw(o, sx); continue; }                       // custom shapes: thorns, sawblades, feathers…
