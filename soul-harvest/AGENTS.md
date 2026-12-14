@@ -353,3 +353,5 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Armory organization (2026-12-14)
 - Equipment capacity counts equipment instances only, never loose or socketed marbles. Keep Equip and Salvage immediately accessible in a dedicated primary action strip, no marble collection, socket actions or forge actions mixed into it. Separate Souls > Marbles (collection/infusion and sockets) from Forge, with selected-item shortcuts and mobile-friendly controls. Preserve all existing item, marble and forge mechanics; browser/mobile verification pending.
+
+- Owner clarification: selected equipment stats, attributes, bonuses and equipped-item comparisons must remain visible by default. Only marble management controls belong on a separate screen; do not collapse equipment stats. Preserve the primary Equip/Salvage action strip.

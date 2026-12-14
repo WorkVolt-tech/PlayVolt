@@ -259,7 +259,7 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
           {items.length === 0 && <p className="wp-help">No matching equipment. Try clearing the search or rarity filter.</p>}
         </div>
         {cur ? (
-          <details className="eq-detail gear-details"><summary>Equipment stats &amp; comparison</summary>
+          <section className="eq-detail" aria-label="Equipment stats and comparison">
             <ItemCard it={cur} />
             {trying && (
               <div className="eq-cmp">
@@ -267,7 +267,7 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
                 {diff.length ? diff.map(x => <div key={x.k} className={'eq-d ' + (x.d > 0 ? 'up' : 'down')}>{x.d > 0 ? '▲' : '▼'} {x.k} {x.d > 0 ? '+' : ''}{x.d}</div>) : <div className="eq-d">Same numbers — see the bonuses above</div>}
               </div>
             )}
-          </details>
+          </section>
         ) : <p className="wp-help eq-hint">Tap a slot or an item. Items you haven't equipped are shown on your character as a preview, with ▲▼ against what you wear.</p>}
         <div className="inv-foot"><span>✦ {inv.dust} soul dust · {inv.gold} g</span><span>🔮 {inv.souls} souls</span></div>
       </div>
