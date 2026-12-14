@@ -82,7 +82,7 @@ SKILL_FX.legendary_soul_grave=(g,k)=>{
  const effect=createLegendaryEffect('legendary_soul_grave',g,k,{player,visible,zap,addPart,burst,flash,updateHP,floatTxt,surfaceAt,groundAt,pushOutSolids,platforms,worldWidth:WORLD_W,ground:GROUND,bloodMult});
  if(!effect)return false;
  const {state}=effect;
- addFx({...effect,
+ addFx({...effect,legendaryVisualId:'legendary_soul_grave',
   draw(){drawLegendaryVisual('legendary_soul_grave',state,this.finished,player,{ctx,worldToScreen,cam,VH,glow,jagged,strokePts});}
  });
 };
@@ -91,7 +91,7 @@ SKILL_FX.legendary_soul_rot=(g,k)=>{
  const effect=createLegendaryEffect('legendary_soul_rot',g,k,{player,visible,zap,addPart,burst,flash,updateHP,floatTxt,surfaceAt,groundAt,pushOutSolids,platforms,worldWidth:WORLD_W,ground:GROUND,bloodMult});
  if(!effect)return false;
  const {state}=effect;
- addFx({...effect,
+ addFx({...effect,legendaryVisualId:'legendary_soul_rot',
   draw(){drawLegendaryVisual('legendary_soul_rot',state,this.finished,player,{ctx,worldToScreen,cam,VH,glow,jagged,strokePts});}
  });
 };
@@ -101,7 +101,7 @@ SKILL_FX.legendary_soul_storm=(g,k)=>{
  const effect=createLegendaryEffect('legendary_soul_storm',g,k,{player,visible,zap,addPart,burst,flash,updateHP,floatTxt,surfaceAt,groundAt,pushOutSolids,platforms,worldWidth:WORLD_W,ground:GROUND,bloodMult});
  if(!effect)return false;
  const {state}=effect;
- addFx({...effect,
+ addFx({...effect,legendaryVisualId:'legendary_soul_storm',
   draw(){drawLegendaryVisual('legendary_soul_storm',state,this.finished,player,{ctx,worldToScreen,cam,VH,glow,jagged,strokePts});}
  });
 };
@@ -111,7 +111,7 @@ SKILL_FX.legendary_soul_rime=(g,k)=>{
  const effect=createLegendaryEffect('legendary_soul_rime',g,k,{player,visible,zap,addPart,burst,flash,updateHP,floatTxt,surfaceAt,groundAt,pushOutSolids,platforms,worldWidth:WORLD_W,ground:GROUND,bloodMult});
  if(!effect)return false;
  const {state}=effect;
- addFx({...effect,
+ addFx({...effect,legendaryVisualId:'legendary_soul_rime',
   draw(){drawLegendaryVisual('legendary_soul_rime',state,this.finished,player,{ctx,worldToScreen,cam,VH,glow,jagged,strokePts});}
  });
 };
@@ -121,7 +121,7 @@ SKILL_FX.legendary_soul_sun=(g,k)=>{
  const effect=createLegendaryEffect('legendary_soul_sun',g,k,{player,visible,zap,addPart,burst,flash,updateHP,floatTxt,surfaceAt,groundAt,pushOutSolids,platforms,worldWidth:WORLD_W,ground:GROUND,bloodMult});
  if(!effect)return false;
  const {state}=effect;
- addFx({...effect,
+ addFx({...effect,legendaryVisualId:'legendary_soul_sun',
   draw(){drawLegendaryVisual('legendary_soul_sun',state,this.finished,player,{ctx,worldToScreen,cam,VH,glow,jagged,strokePts});}
  });
 };
@@ -131,7 +131,7 @@ SKILL_FX.legendary_soul_void=(g,k)=>{
  const effect=createLegendaryEffect('legendary_soul_void',g,k,{player,visible,zap,addPart,burst,flash,updateHP,floatTxt,surfaceAt,groundAt,pushOutSolids,platforms,worldWidth:WORLD_W,ground:GROUND,bloodMult});
  if(!effect)return false;
  const {state}=effect;
- addFx({...effect,
+ addFx({...effect,legendaryVisualId:'legendary_soul_void',
   draw(){drawLegendaryVisual('legendary_soul_void',state,this.finished,player,{ctx,worldToScreen,cam,VH,glow,jagged,strokePts});}
  });
 };
@@ -141,7 +141,7 @@ SKILL_FX.legendary_soul_ash=(g,k)=>{
  const effect=createLegendaryEffect('legendary_soul_ash',g,k,{player,visible,zap,addPart,burst,flash,updateHP,floatTxt,surfaceAt,groundAt,pushOutSolids,platforms,worldWidth:WORLD_W,ground:GROUND,bloodMult});
  if(!effect)return false;
  const {state}=effect;
- addFx({...effect,
+ addFx({...effect,legendaryVisualId:'legendary_soul_ash',
   draw(){drawLegendaryVisual('legendary_soul_ash',state,this.finished,player,{ctx,worldToScreen,cam,VH,glow,jagged,strokePts});}
  });
  flash('#440000',.35,5);
@@ -152,7 +152,7 @@ SKILL_FX.legendary_soul_blood=(g,k)=>{
  const effect=createLegendaryEffect('legendary_soul_blood',g,k,{player,visible,zap,addPart,burst,flash,updateHP,floatTxt,surfaceAt,groundAt,pushOutSolids,platforms,worldWidth:WORLD_W,ground:GROUND,bloodMult});
  if(!effect)return false;
  const {state}=effect;
- addFx({...effect,
+ addFx({...effect,legendaryVisualId:'legendary_soul_blood',
   draw(){drawLegendaryVisual('legendary_soul_blood',state,this.finished,player,{ctx,worldToScreen,cam,VH,glow,jagged,strokePts});}
  });
 };
@@ -162,7 +162,7 @@ SKILL_FX.legendary_soul_thorn=(g,k)=>{
  const effect=createLegendaryEffect('legendary_soul_thorn',g,k,{player,visible,zap,addPart,burst,flash,updateHP,floatTxt,surfaceAt,groundAt,pushOutSolids,platforms,worldWidth:WORLD_W,ground:GROUND,bloodMult});
  if(!effect)return false;
  const {state}=effect;
- addFx({...effect,
+ addFx({...effect,legendaryVisualId:'legendary_soul_thorn',
   draw(){drawLegendaryVisual('legendary_soul_thorn',state,this.finished,player,{ctx,worldToScreen,cam,VH,glow,jagged,strokePts});}
  });
 };
