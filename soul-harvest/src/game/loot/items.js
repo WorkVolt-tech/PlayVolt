@@ -11,8 +11,8 @@ export const RARITIES = [
   { id: 'uncommon', name: 'Uncommon', col: '#5ad85a', affix: [1, 2], special: 0, sockets: [0, 1], w: 28, dust: 2 },
   { id: 'rare', name: 'Rare', col: '#4a9aff', affix: [2, 3], special: 0, sockets: [0, 1], w: 14, dust: 4 },
   { id: 'epic', name: 'Epic', col: '#b05aff', affix: [3, 4], special: .35, sockets: [1, 2], w: 6, dust: 8 },
-  { id: 'legendary', name: 'Legendary', col: '#ff9a2a', affix: [4, 5], special: 1, sockets: [1, 2], w: 1.8, dust: 16 },
-  { id: 'mythic', name: 'Mythic', col: '#ff3a5a', affix: [5, 6], special: 'mythic', sockets: [2, 3], w: .2, dust: 32 },
+  { id: 'legendary', name: 'Legendary', col: '#ff9a2a', affix: [4, 5], special: 1, sockets: [1, 2], w: 2.5, dust: 16 },
+  { id: 'mythic', name: 'Mythic', col: '#ff3a5a', affix: [5, 6], special: 'mythic', sockets: [2, 3], w: .35, dust: 32 },
 ];
 export const RARITY = Object.fromEntries(RARITIES.map((r, i) => [r.id, { ...r, i, power:[1,1.12,1.28,1.50,1.95,2.55][i], affixPower:[1,1,1.05,1.10,1.20,1.35][i] }]));
 export const gearLevel=lv=>Math.max(1,Math.floor(Math.max(1,Number(lv)||1)/5)*5);
@@ -24,23 +24,47 @@ export const SETS={
   clockwork:{name:'Clockwork Arsenal',min:10,region:'clock',pieces:['brass_helm','chainmail','gilded_gauntlets','iron_greaves','clockwork_cape'],bonuses:[{n:2,stats:{def:4},text:'+4 DEF'},{n:3,stats:{as:5},text:'+5% attack speed'},{n:4,stats:{reload:10},text:'+10% reload speed'},{n:5,stats:{dmgPct:8},text:'+8% attack damage'}]},
   frost:{name:'Frozen Choir',min:10,region:'frost',pieces:['frost_crown','glacier_plate','rime_boots','ghost_shroud'],bonuses:[{n:2,stats:{def:4},text:'+4 DEF'},{n:3,stats:{mp:20},text:'+20 max mana'},{n:4,stats:{spell:12,skillPct:8},text:'+12 soul power, +8% skill power'}]}
 };
+// Mixed sets intentionally share some armor appearances. Each actual drop
+// carries one set identity; legacy four armor sets retain automatic membership.
+Object.assign(SETS,{
+ blood_duelist:{"name":"Blood Duelist","min":5,"region":"keep","weapon":"crimson_blade","pieces":["crimson_blade","duelist_gloves","blood_cape"],"bonuses":[{"n":2,"stats":{"as":8},"text":"+8% attack speed"},{"n":3,"stats":{"ls":3,"dmgPct":8},"text":"+3% life steal, +8% damage"}]},
+ iron_colossus:{"name":"Iron Colossus","min":5,"region":"keep","weapon":"iron_greatsword","pieces":["iron_greatsword","iron_helm","chainmail","iron_greaves"],"bonuses":[{"n":2,"stats":{"def":6},"text":"+6 DEF"},{"n":3,"stats":{"hp":45},"text":"+45 HP"},{"n":4,"stats":{"dmgPct":12},"text":"+12% damage"}]},
+ night_stalker:{"name":"Night Stalker","min":10,"region":"crypt","weapon":"twin_daggers","pieces":["twin_daggers","shadow_robe","swift_boots"],"bonuses":[{"n":2,"stats":{"crit":5},"text":"+5% critical chance"},{"n":3,"stats":{"as":10,"critDmg":15},"text":"+10% attack speed, +15% critical damage"}]},
+ grave_reaper:{"name":"Grave Reaper","min":10,"region":"crypt","weapon":"reaper_scythe","pieces":["reaper_scythe","bone_crown","grave_mantle","gravedigger_gloves"],"bonuses":[{"n":2,"stats":{"ls":2},"text":"+2% life steal"},{"n":3,"stats":{"spell":12},"text":"+12 soul power"},{"n":4,"stats":{"skillPct":10},"text":"+10% skill power"}]},
+ thorn_lancer:{"name":"Thorn Lancer","min":5,"region":"wood","weapon":"hunter_spear","pieces":["hunter_spear","thornhide_grips","traveler_cloak"],"bonuses":[{"n":2,"stats":{"apen":8},"text":"+8% armor penetration"},{"n":3,"stats":{"dmgPct":10},"text":"+10% damage"}]},
+ ravager:{"name":"Ravager","min":10,"region":"swamp","weapon":"sanguine_cleaver","pieces":["sanguine_cleaver","troll_hide","mire_treads"],"bonuses":[{"n":2,"stats":{"hp":40},"text":"+40 HP"},{"n":3,"stats":{"stagger":15,"dmgPct":8},"text":"+15% stagger, +8% damage"}]},
+ iron_fist:{"name":"Iron Fist","min":5,"region":"keep","weapon":"brawler_gauntlets","pieces":["brawler_gauntlets","iron_gauntlets","iron_greaves"],"bonuses":[{"n":2,"stats":{"as":8},"text":"+8% attack speed"},{"n":3,"stats":{"stagger":15,"dmgPct":7},"text":"+15% stagger, +7% damage"}]},
+ thornbinder:{"name":"Thornbinder","min":5,"region":"wood","weapon":"thorn_whip","pieces":["thorn_whip","thorn_circlet","thornhide_grips"],"bonuses":[{"n":2,"stats":{"stagger":12},"text":"+12% stagger power"},{"n":3,"stats":{"as":8,"skillPct":6},"text":"+8% attack speed, +6% skill power"}]},
+ wildwood_archer:{"name":"Wildwood Archer","min":5,"region":"wood","weapon":"hunter_bow","pieces":["hunter_bow","stag_crown","traveler_cloak","swift_boots"],"bonuses":[{"n":2,"stats":{"crit":5},"text":"+5% critical chance"},{"n":3,"stats":{"as":8},"text":"+8% attack speed"},{"n":4,"stats":{"critDmg":20},"text":"+20% critical damage"}]},
+ siege_marksman:{"name":"Siege Marksman","min":10,"region":"clock","weapon":"iron_crossbow","pieces":["iron_crossbow","brass_helm","gilded_gauntlets"],"bonuses":[{"n":2,"stats":{"apen":10},"text":"+10% armor penetration"},{"n":3,"stats":{"pierce":1,"dmgPct":8},"text":"+1 projectile pierce, +8% damage"}]},
+ quickdraw:{"name":"Quickdraw","min":10,"region":"clock","weapon":"pocket_glock","pieces":["pocket_glock","tinker_goggles","duelist_gloves"],"bonuses":[{"n":2,"stats":{"reload":12},"text":"+12% reload speed"},{"n":3,"stats":{"as":10,"mag":10},"text":"+10% attack speed, +10% magazine"}]},
+ deadeye:{"name":"Deadeye","min":10,"region":"clock","weapon":"old_revolver","pieces":["old_revolver","keeper_coat","iron_gauntlets"],"bonuses":[{"n":2,"stats":{"crit":5},"text":"+5% critical chance"},{"n":3,"stats":{"critDmg":20,"reload":8},"text":"+20% critical damage, +8% reload speed"}]},
+ bulletstorm:{"name":"Bulletstorm","min":15,"region":"clock","weapon":"rattler_mg","pieces":["rattler_mg","brass_helm","chainmail","gilded_gauntlets"],"bonuses":[{"n":2,"stats":{"mag":15},"text":"+15% magazine"},{"n":3,"stats":{"reload":12},"text":"+12% reload speed"},{"n":4,"stats":{"dmgPct":10},"text":"+10% damage"}]},
+ warden_sharpshooter:{"name":"Warden Sharpshooter","min":20,"region":"echo","weapon":"warden_rifle","pieces":["warden_rifle","echo_circlet","echo_grips","echo_steps"],"bonuses":[{"n":2,"stats":{"crit":5},"text":"+5% critical chance"},{"n":3,"stats":{"reload":12},"text":"+12% reload speed"},{"n":4,"stats":{"apen":12,"dmgPct":8},"text":"+12% armor penetration, +8% damage"}]},
+ hellfire:{"name":"Hellfire Artillery","min":20,"region":"abyss","weapon":"hellmouth_bazooka","pieces":["hellmouth_bazooka","iron_helm","echo_plate"],"bonuses":[{"n":2,"stats":{"radius":12},"text":"+12% blast radius"},{"n":3,"stats":{"reload":10,"dmgPct":10},"text":"+10% reload speed, +10% damage"}]},
+ soul_conductor:{"name":"Soul Conductor","min":15,"region":"sanctuary","weapon":"gnarled_staff","pieces":["gnarled_staff","halo_circlet","seraph_mail","royal_cape"],"bonuses":[{"n":2,"stats":{"mp":35},"text":"+35 mana"},{"n":3,"stats":{"spell":15},"text":"+15 soul power"},{"n":4,"stats":{"skillPct":10,"manaCost":8},"text":"+10% skill power, -8% mana cost"}]},
+ ember_sage:{"name":"Ember Sage","min":10,"region":"swamp","weapon":"ember_wand","pieces":["ember_wand","pilgrim_hood","bogmother_veil"],"bonuses":[{"n":2,"stats":{"castSpeed":10},"text":"+10% cast speed"},{"n":3,"stats":{"spell":15,"mpen":8},"text":"+15 soul power, +8% magic penetration"}]}
+});
 export function setFor(inst){
-  if(!inst||!['rare','epic'].includes(inst.rarity))return null;
-  return Object.keys(SETS).find(id=>SETS[id].pieces.includes(inst.base)&&gearLevel(inst.lv)>=SETS[id].min)||null;
+ if(!inst||!RARITY[inst.rarity]||RARITY[inst.rarity].i<2)return null;
+ if(inst.setId){const set=SETS[inst.setId];return set&&set.pieces.includes(inst.base)&&gearLevel(inst.lv)>=set.min?inst.setId:null;}
+ if(!['rare','epic'].includes(inst.rarity))return null;
+ return Object.keys(SETS).find(id=>!SETS[id].weapon&&SETS[id].pieces.includes(inst.base)&&gearLevel(inst.lv)>=SETS[id].min)||null;
 }
 // Set membership is a display category, not an extra rarity tier.
 export const SET_COLOR='#ffe34d';
-export const itemColor=inst=>setFor(inst)?SET_COLOR:(RARITY[inst.rarity]||RARITY.common).col;
+export const itemColor=inst=>setFor(inst)&&RARITY[inst.rarity].i<4?SET_COLOR:(RARITY[inst.rarity]||RARITY.common).col;
 export function equippedSets(items){
-  const seen=new Set(),counts={};
-  for(const i of items){const id=setFor(i);if(!id||seen.has(i.slot))continue;seen.add(i.slot);counts[id]=(counts[id]||0)+1;}
-  return Object.entries(counts).map(([id,count])=>({id,name:SETS[id].name,count,total:SETS[id].pieces.length,bonuses:SETS[id].bonuses.map(b=>({...b,active:count>=b.n}))}));
+  const seen=new Set(),counts={},weapons=new Set();
+  for(const i of items){const id=setFor(i);if(!id||seen.has(i.slot))continue;seen.add(i.slot);counts[id]=(counts[id]||0)+1;if(i.slot==='weapon'&&i.base===SETS[id].weapon)weapons.add(id);}
+  return Object.entries(counts).map(([id,count])=>({id,name:SETS[id].name,count,total:SETS[id].pieces.length,requiresWeapon:!!SETS[id].weapon,bonuses:SETS[id].bonuses.map(b=>({...b,active:count>=b.n&&(!SETS[id].weapon||weapons.has(id))}))}));
 }
-export function regionalSetDrop(region,lv){
-  const set=Object.values(SETS).find(s=>s.region===region&&gearLevel(lv)>=s.min);
-  if(!set||Math.random()>=.20)return null;
+export function regionalSetDrop(region,lv,luck=1,floor='rare'){
+  const choices=Object.entries(SETS).filter(([,s])=>(region==='tower'||s.region===region)&&gearLevel(lv)>=s.min);
+  if(!choices.length||Math.random()>=.20)return null;
+  const [setId,set]=choices[Math.floor(Math.random()*choices.length)];
   const base=set.pieces[Math.floor(Math.random()*set.pieces.length)];
-  return {slot:slotOf(base),base,rarity:Math.random()<.25?'epic':'rare'};
+  return {slot:slotOf(base),base,setId,rarity:rollRarity({floor:RARITY[floor].i>=2?floor:'rare',luck})};
 }
 
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -265,12 +289,13 @@ export function rollRarity({ floor = 'common', luck = 1 } = {}) {
 }
 
 let uidSeq = Date.now() % 100000;
-export function rollItem(slot, base, lv, { rarity, floor, luck, rollLuck=0 } = {}) {
+export function rollItem(slot, base, lv, { rarity, floor, luck, rollLuck=0, setId=null } = {}) {
   const rar = RARITY[rarity || rollRarity({ floor, luck })];
   const inst = { uid: 'i' + (uidSeq++).toString(36) + Math.floor(Math.random() * 1e4).toString(36), slot, base, rarity: rar.id, lv: gearLevel(lv), balanceV:2, affixes: [], elem: null, special: null, sockets: [] };
+  if(setId&&SETS[setId]?.pieces.includes(base)&&rar.i>=2&&inst.lv>=SETS[setId].min)inst.setId=setId;
   const isWeapon = slot === 'weapon';
   let n = ri(rar.affix[0], rar.affix[1]);
-  if (isWeapon && n > 0 && Math.random() < .45) {                     // an element takes one bonus slot
+  if (isWeapon && n > 0 && (rar.id==='mythic'||Math.random() < (rar.id==='legendary'?.7:.45))) {                     // an element takes one bonus slot
     const keys = Object.keys(ELEMENTS); const t = keys[ri(0, keys.length - 1)];
     inst.elem = { t, v: ri(...elemRange(inst.lv,inst.rarity)) }; n--;
   }
@@ -283,6 +308,12 @@ export function rollItem(slot, base, lv, { rarity, floor, luck, rollLuck=0 } = {
   if (spec && spec.length) inst.special = spec[ri(0, spec.length - 1)];
   if (rar.special === 'mythic' && !inst.special) inst.special = 'devourers_hunger';
   inst.sockets = Array(ri(rar.sockets[0], rar.sockets[1])).fill(null);
+  // Mythic weapons always have an element; some carry a native rank-one
+  // weapon soul. Mythic armor includes an infused marble in an existing socket.
+  if(rar.id==='mythic'){
+   if(isWeapon&&Math.random()<.25){const ids=Object.keys(WSOUL_COL).filter(id=>['venom','thorn','gear','holy','void','bat','bone','ghost','blood','shadow','lightning','ice','skull','drain','fire'].includes(id));inst.soul=ids[ri(0,ids.length-1)];}
+   if(!isWeapon){const keys=Object.keys(GEMS),souls=Object.keys(SOUL_FX).filter(id=>['bat','bone','ghost','blood','shadow','lightning','ice','skull','drain','fire','venom','thorn','gear','holy','void'].includes(id));inst.sockets[0]={t:keys[ri(0,keys.length-1)],tier:1,soul:souls[ri(0,souls.length-1)]};}
+  }
   return inst;
 }
 export function rollGem(lv) { const keys = Object.keys(GEMS); return { t: keys[ri(0, keys.length - 1)], tier: gemTierFor(lv) }; }
@@ -321,7 +352,7 @@ export function itemStats(inst){
 }
 export function itemName(inst) {
   const b = baseItem(inst.slot, inst.base); if (!b) return inst.base;
-  const set=setFor(inst); if(set)return b.name;
+  const set=setFor(inst); if(set)return SETS[set].weapon?`${SETS[set].name} · ${b.name}`:b.name;
   if (inst.special) return `${SPECIALS[inst.special].prefix} ${b.name}`;
   if (inst.elem) return `${ELEMENTS[inst.elem.t].prefix} ${b.name}`;
   if (inst.affixes.length) { const top = inst.affixes.reduce((a, c) => (c.v > a.v ? c : a)); return `${AFFIXES[top.k].prefix} ${b.name}`; }
@@ -339,7 +370,7 @@ export function itemCard(inst) {
     const pct=label.endsWith(' %'),name=pct?label.slice(0,-2):label;
     lines.push({t:`+${v}${pct?'%':''} ${name}`,c:'#c8b8d8'});
   }
-  if(set){const def=SETS[set];lines.push({t:`${def.name} · ${def.pieces.length}-piece set`,c:SET_COLOR});for(const b of def.bonuses)lines.push({t:`${b.n} pieces: ${b.text}`,c:SET_COLOR});}
+  if(set){const def=SETS[set];lines.push({t:`${def.name} · ${def.pieces.length}-piece set`,c:SET_COLOR});if(def.weapon)lines.push({t:`Set bonuses require ${baseItem('weapon',def.weapon)?.name||def.weapon} from this set`,c:SET_COLOR});for(const b of def.bonuses)lines.push({t:`${b.n} pieces: ${b.text}`,c:SET_COLOR});}
   if (inst.elem) lines.push({ t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage — ${ELEMENTS[inst.elem.t].what}`, c: ELEMENTS[inst.elem.t].col });
   if (inst.special) lines.push({ t: `${SPECIALS[inst.special].name}: ${SPECIALS[inst.special].desc}`, c: r.col });
   if (inst.slot === 'weapon' && (baseItem('weapon', inst.base) || {}).blood) lines.push({ t: 'Blood-forged: +0.6% damage per VIT point', c: '#ff4a5a' });
@@ -438,6 +469,7 @@ export function validApprovedItem(i){
  if(i.elem){const range=elemRange(i.lv,i.rarity);if(i.slot!=='weapon'||!own(ELEMENTS,i.elem.t)||!Number.isFinite(i.elem.v)||i.elem.v<range[0]||i.elem.v>range[1])return false;}
  if(i.special){if(!own(SPECIALS,i.special))return false;const spec=SPECIALS[i.special];if(rar.i<3||spec.mythic&&i.rarity!=='mythic'||!(spec.slot==='any'||spec.slot===(i.slot==='weapon'?'weapon':'armor')))return false;}
  for(const g of i.sockets)if(g!==null&&(!g||!own(GEMS,g.t)||!Number.isInteger(g.tier)||g.tier<0||g.tier>2||g.soul&&!own(SOUL_FX,g.soul)))return false;
+ if(i.setId&&(!own(SETS,i.setId)||setFor(i)!==i.setId))return false;
  if(i.ammo&&(i.slot!=='weapon'||!own(AMMO,i.ammo)||!GUN_TYPES.has(baseItem(i.slot,i.base).type)))return false;
  return true;
 }
