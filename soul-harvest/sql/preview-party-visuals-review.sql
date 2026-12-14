@@ -49,6 +49,8 @@ end;$function$
   'fx',(select coalesce(jsonb_agg(e order by ord),'[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(pose_in->'fx')='array' then pose_in->'fx' else '[]'::jsonb end) with ordinality t(e,ord) where ord<=24 and jsonb_typeof(e)='array' and octet_length(e::text)<=200),
   'fxEvents',(select coalesce(jsonb_agg(e order by ord),'[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(pose_in->'fxEvents')='array' then pose_in->'fxEvents' else '[]'::jsonb end) with ordinality t(e,ord) where ord<=12 and jsonb_typeof(e)='array' and octet_length(e::text)<=200),
   'visualEvents',(select coalesce(jsonb_agg(e order by ord),'[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(pose_in->'visualEvents')='array' then pose_in->'visualEvents' else '[]'::jsonb end) with ordinality t(e,ord) where ord<=24 and jsonb_typeof(e)='array' and octet_length(e::text)<=180),
+  'abilityFX',case when jsonb_typeof(pose_in->'abilityFX')='object' and octet_length((pose_in->'abilityFX')::text)<=4800 then
+    (select coalesce(jsonb_object_agg(key,value),'{}'::jsonb) from jsonb_each(pose_in->'abilityFX') where key in ('soulEffects','specialClass','weaponEffects','legendary','summons','masteryWaves','rangedFields','classBuffs','masteryCharge')) end,
   'arts',(select coalesce(jsonb_agg(e order by ord),'[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(pose_in->'arts')='array' then pose_in->'arts' else '[]'::jsonb end) with ordinality t(e,ord) where ord<=8 and jsonb_typeof(e)='object' and octet_length(e::text)<=400)
  ));
  update soul_harvest_private.members set pose=clean,pose_at=now(),seen_at=now() where user_id=u and party_id=pid;
