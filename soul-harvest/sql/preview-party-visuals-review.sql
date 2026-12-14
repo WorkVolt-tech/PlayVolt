@@ -33,6 +33,7 @@ begin
  -- inventory, rewards, or arbitrary root properties admitted.
  clean:=clean||jsonb_strip_nulls(jsonb_build_object(
   'mapVisit',case when jsonb_typeof(pose_in->'mapVisit')='number' then greatest(0,least(100000000,(pose_in->>'mapVisit')::numeric)) end,
+  'wallSide',case when pose_in->>'wallSide'='-1' then -1 when pose_in->>'wallSide'='1' then 1 else 0 end,
   'climb',coalesce(pose_in->>'climb'='true',false),
   'stunT',case when jsonb_typeof(pose_in->'stunT')='number' then greatest(0,least(30000,(pose_in->>'stunT')::numeric)) end,
   'guardFresh',coalesce(pose_in->>'guardFresh'='true',false),
