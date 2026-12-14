@@ -72,7 +72,7 @@ export class PreviewRoom extends DurableObject{
   let last=performance.now(),acc=0;
   this.timer=setInterval(()=>{
    const now=performance.now(),step=boundedClockStep(acc,now-last,STEP_MS);acc=step.remainder;last=now;
-   try{this.room.tickBatch(step.steps);}catch{this.failRoom();return;}
+   try{if(this.mode==='story')this.room.tickBatch(step.steps);else for(let i=0;i<step.steps;i++)this.room.tick();}catch{this.failRoom();return;}
    for(const c of this.connections)if(!c.joined&&now-c.opened>10000){c.socket.close(1008,'join timeout');this.connections.delete(c);this.room.disconnect(c.peer);}
    if((this.room.phase()==='finished'||Date.now()-this.createdAt>(this.mode==='story'?420000:300000)||(this.room.phase()==='waiting'&&Date.now()-this.createdAt>(this.mode==='story'?120000:60000)))&&this.finishedAt===null)this.finishedAt=now;
    if(this.finishedAt!==null&&now-this.finishedAt>10000){
