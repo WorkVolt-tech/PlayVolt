@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAPS} from '../src/game/world/maps.js';
-import {layoutMaps,mapEdges,isCampaignArea,routeMapEdges} from '../src/game/world/mapLayout.js';
+import {layoutMaps,mapEdges,isCampaignArea,routeMapEdges,areaPaths} from '../src/game/world/mapLayout.js';
 const catalogue=Object.entries(MAPS).map(([id,m])=>({id,links:(m.portals||[]).map(p=>({to:p.to,sealed:Boolean(p.need||p.dailyBoss)}))}));
 test('every actual catalogue location has a unique stable map position',()=>{
  const layout=layoutMaps(catalogue);
@@ -39,4 +39,16 @@ test('every portal pair routes around unrelated room boxes, including Bone Pit e
  for(const target of ['crypt1','swamp1','crypt_sentinel'])assert.ok(routes[['crypt2',target].sort().join('|')],target);
  assert.ok(routes['crypt1|crypt2'].some(p=>p[1]!==layout.crypt2[1]),'Ossuary shortcut must bypass intervening rooms');
  assert.ok(routes['crypt2|swamp1'].some(p=>p[1]!==layout.crypt2[1]),'Rotting Mire connection must bypass intervening rooms');
+});
+
+test('all physical doors are represented exactly once, including parallel and internal shortcuts',()=>{
+ const maps=Object.entries(MAPS).map(([id,m])=>({id,name:m.name,links:m.portals}));
+ const edges=mapEdges(maps),actual=new Set(edges.flatMap(e=>e.doors.map(d=>d.from+'|'+d.id)));
+ for(const m of maps){const paths=areaPaths(maps,m.id);assert.equal(paths.length,m.links.length);
+  for(const p of paths){assert.equal(p.destination,MAPS[p.to].name);assert.equal(p.internal,p.to===m.id);assert.equal(actual.has(m.id+'|'+p.id),!p.internal);}
+ }
+ assert.equal(actual.size,maps.reduce((n,m)=>n+m.links.filter(p=>p.to!==m.id).length,0));
+ const sanctuary=edges.filter(e=>e.from==='sanc1'&&e.to==='sanc3');assert.equal(sanctuary.length,2);
+ assert.ok(sanctuary.some(e=>e.doors.every(d=>d.shortcut)));assert.ok(sanctuary.some(e=>e.doors.every(d=>!d.shortcut)));
+ const r=routeMapEdges(layoutMaps(maps),edges);assert.notDeepEqual(r['sanc1|sanc3'],r['sanc1|sanc3|shortcut']);
 });

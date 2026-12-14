@@ -381,3 +381,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### World map path visibility
 - Physical portal graph is the source of truth. Route every inter-area edge through half-cell lanes around unrelated room boxes; don't draw straight through intermediate rooms. Highlight direct paths from selected/current area, show their actual names and directional lock status, distinguish shortcuts. Bone Pit directly connects to Ossuary (shortcut), Rotting Mire, and Oathbreakers Vault. Preserve existing world gates, entrances and saves. Tests must cover all portal pairs, not just the campaign chain.
+
+### Full world map audit
+- All 86 catalogue areas, 190 directional doors, 93 distinct inter-area pairs and the two internal Descent shortcut doors checked against canonical names and reciprocal destinations. Parallel Hall of Echoes/Ascension Spire normal and shortcut paths must remain distinct. Direct paths view limits the graph to selected area and its actual neighboring doors; list all individual exits above the graph including same-area shortcuts. Show all areas names every node. Do not claim browser verification before CI evidence.

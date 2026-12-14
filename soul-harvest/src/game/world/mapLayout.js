@@ -25,9 +25,10 @@ export function layoutMaps(maps){
 }
 
 export function mapEdges(maps){
- const byId=new Map(maps.map(m=>[m.id,m])),groups=new Map();
+ const byId=new Map(maps.map(m=>[m.id,m])),groups=new Map(),kinds=new Map();
+ for(const m of maps)for(const l of m.links||[]){if(!byId.has(l.to)||l.to===m.id)continue;const key=[m.id,l.to].sort().join('|');if(!kinds.has(key))kinds.set(key,new Set());kinds.get(key).add(Boolean(l.shortcut));}
  for(const m of maps)for(const l of m.links||[]){if(!byId.has(l.to)||l.to===m.id)continue;
-  const pair=[m.id,l.to].sort(),key=pair.join('|');
+  const pair=[m.id,l.to].sort(),pairKey=pair.join('|'),key=pairKey+(kinds.get(pairKey).size>1&&l.shortcut?'|shortcut':'');
   if(!groups.has(key))groups.set(key,{key,from:pair[0],to:pair[1],doors:[]});
   groups.get(key).doors.push({...l,from:m.id});
  }
@@ -62,3 +63,9 @@ export function isCampaignArea(id){return Object.hasOwn(anchors,id)&&id!=='trial
    out[e.key]=route.map(k=>k.split(',').map(n=>Number(n)/2));
   }return out;
  }
+
+// All direct exits, including internal shortcuts, are retained individually.
+export function areaPaths(maps,id){
+ const byId=new Map(maps.map(m=>[m.id,m]));
+ return (byId.get(id)?.links||[]).map(l=>({...l,internal:l.to===id,destination:byId.get(l.to)?.name||l.destination||l.to}));
+}

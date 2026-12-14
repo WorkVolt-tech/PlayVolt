@@ -750,3 +750,5 @@
 
 /* World paths stay outside unrelated room rectangles; selected outgoing links are traced above the rest. */
 .wm-link{fill:none;stroke-linejoin:round;stroke-linecap:round;}.wm-link.shortcut{stroke:#b8a17a;stroke-dasharray:7 5;}.wm-link.active{stroke:#f0d080;stroke-width:3.5;}.wm-link.active.shortcut{stroke-dasharray:8 5;}.wm-link.sealed{stroke:#c84f68;stroke-dasharray:6 4;}.wm-link.active.sealed{stroke:#ef7488;}.wm-link-halo{fill:none;stroke:#100815;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;}
+
+.wm-exits{max-height:168px;overflow:auto;border:1px solid #574066;border-radius:6px;margin:0 0 8px;padding:7px 9px;}.wm-exit button{max-width:100%;}.wm-exits-head{position:sticky;top:0;background:#1a0e22;z-index:1;}
