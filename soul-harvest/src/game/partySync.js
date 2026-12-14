@@ -25,7 +25,7 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
   const abort=new AbortController();combatAbort=abort;const deadline=setTimeout(()=>abort.abort(),6000);
   try{
    const token=beginShared(party,pose.map),batch=sharedBatch();
-   const {data:combat,error}=await rpc('soul_harvest_combat_sync',{map_in:pose.map,seeds_in:batch.seeds,hits_in:batch.hits}).abortSignal(abort.signal);
+   const {data:combat,error}=await rpc(pose.map==='ascension_tower'?'soul_harvest_tower_sync':'soul_harvest_combat_sync',{map_in:pose.map,seeds_in:batch.seeds,hits_in:batch.hits}).abortSignal(abort.signal);
    if(error)throw error;if(!valid(version)||!sameMapVisit(host.partyPose(),pose))return;
    if(combat){
     if(!applyShared(combat,token,batch.hits,batch.events))throw Error('Invalid combat response');
