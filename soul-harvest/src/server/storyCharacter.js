@@ -60,9 +60,22 @@ export function createStoryCharacterLoader({readApprovedCharacter}){
    const record=await readApprovedCharacter(seat.userId);
    ensure(record&&record.userId===seat.userId&&record.approved===true,'approved server character unavailable');raw=record.progress;
   }
+  return initializeCharacter(seat,raw);
+ };
+}
+
+function initializeCharacter(seat,raw){
   const {progress,kit,rank,attrs,hp,mp}=calculate(raw);
   const f={id:seat.id,userId:seat.guest?null:seat.userId,guest:seat.guest,rewardEligible:!seat.guest,level:progress.level,xp:Math.min(progress.xp,xpFor(progress.level)-1),xpNext:xpFor(progress.level),w:22,h:36,hp,maxHp:hp,mp,maxMp:mp,vx:0,vy:0,dir:1,onGround:false,dead:false,clock:0,animT:0,iframes:0,dodgeT:0,dashCD:0,dashT:0,dashing:false,dashDir:1,guardStart:-1e9,airJumps:1,airDash:true,coyote:0,jumpBuf:0,wallKick:0,stunT:0,chillT:0,wraith:false,wraithT:0,atk:null,atkBox:null,potions:{...progress.potions},potionCD:0};
   Object.defineProperty(f,'wx',{get(){return this.x;},set(v){this.x=v;},configurable:true});
   return {fighter:f,kit,progress,rank,attributes:attrs,abilities:new Set(progress.abilities),defense:progress.defense,barrierProgress:{broken:new Set(progress.broken),flags:{...progress.flags}}};
- };
+}
+
+// Private test fixtures are server-owned, guest-only and never reward-eligible.
+export const STORY_PREVIEW_WEAPONS=Object.freeze(['rusty_sword','reaper_scythe','twin_daggers','iron_greatsword','hunter_spear','woodcutter_axe','brawler_gauntlets','thorn_whip','hunter_bow','iron_crossbow','gnarled_staff','pocket_glock','old_revolver','rattler_mg','warden_rifle','hellmouth_bazooka','ember_wand']);
+export function createStoryPreviewCharacter(id,{weapon='rusty_sword',defense='dash'}={}){
+ ensure(typeof id==='string'&&/^seat-[0-3]$/.test(id),'invalid preview seat');
+ ensure(STORY_PREVIEW_WEAPONS.includes(weapon)&&['dash','guard','slide','sidestep','blink'].includes(defense),'invalid preview build');
+ const raw=starter();raw.inv.find(i=>i.slot==='weapon').base=weapon;raw.defenses=['dash','guard','slide','sidestep','blink'];raw.defense=defense;
+ return initializeCharacter({id,guest:true,userId:null},raw);
 }
