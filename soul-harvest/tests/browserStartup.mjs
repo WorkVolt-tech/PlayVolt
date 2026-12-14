@@ -31,11 +31,16 @@ try{
  console.log('Main menu and playable canvas rendered without uncaught errors');
  await page.getByRole('button',{name:'Begin the hunt',exact:true}).click();
  assert.equal(await page.getByRole('dialog',{name:'Armory'}).count(),0);
- // A manual refresh must restore the guest game, without re-creating its character.
+ // A manual refresh must restore the active map, not the previous waystone.
+ const checkpoint=await page.evaluate(()=>{const d=window.soulHarvest.debug,ws=d.world.prog.waystone;d.loadMap('road1');return ws;});
+ await page.waitForFunction(()=>window.soulHarvest.partyPose()?.map==='road1');
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>!!window.soulHarvest&&!!document.querySelector('#stage canvas'),{},{timeout:15000});
  assert.equal(await page.getByRole('button',{name:'Play as guest',exact:true}).count(),0);
  assert.equal(await page.getByRole('dialog',{name:'Armory'}).count(),0);
+ assert.equal(await page.evaluate(()=>window.soulHarvest.partyPose()?.map),'road1');
+ assert.equal(await page.evaluate(()=>window.soulHarvest.debug.world.prog.waystone),checkpoint);
+ console.log('REFRESH_MAP_RESTORED road1');
  await page.getByRole('button',{name:'Game menu',exact:true}).click();
  await page.getByRole('button',{name:'Log out',exact:true}).waitFor();
  await page.getByRole('button',{name:'Save & return to main menu',exact:true}).click();
