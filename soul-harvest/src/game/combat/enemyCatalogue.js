@@ -68,3 +68,10 @@ V('echo_scribe','necromancer','Ash Scribe',{souls:['echo_scribe','skull'],elem:'
  return ET;
 }
 export const STORY_ENEMY_STATS=Object.freeze({...applyEnemyVariants({...BASE_ENEMY_STATS}),...BOSS_STATS,warden:WARDEN_STATS});
+
+export const BOSS_SOULS = {
+  archivist:['skull','void'],sovereign:['void','holy'],
+  roadwarden: ['blood', 'bone'], warden: ['blood', 'drain'], thornwing: ['thorn', 'bat'], hollowstag: ['thorn', 'ghost'], colossus: ['bone', 'skull'], gravekeeper: ['skull', 'drain'],
+  bogmother: ['venom', 'drain'], toadking: ['venom'], clockwork: ['gear', 'lightning'], artificer: ['gear', 'fire'], frostwraith: ['ice', 'ghost'], rimetroll: ['ice', 'bone'],
+  seraph: ['holy', 'lightning'], mirrorknight: ['holy', 'shadow'], devourer: ['void', 'drain'],
+};
