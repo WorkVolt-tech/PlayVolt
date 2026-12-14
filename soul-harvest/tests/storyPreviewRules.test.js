@@ -229,3 +229,22 @@ test('mastery charge, technique and ultimate visuals cover all 17 original weapo
  }
  assert.ok(draws>0);
 });
+
+test('three-minute four-seat accelerated runtime bounds network packets and recovery while coalescing catch-up',()=>{
+ let serial=0,saved,packets=0,bytes=0,rawBytes=0,maxBytes=0,prevTick=-1,lastWire,commits=0;
+ const rules=createStoryPreviewRules({map:'road1',seed:()=>42});
+ const room=createPreviewRoom({mode:'story',storyRules:rules,token:()=>String(++serial).padStart(32,'0'),persist:v=>{saved=v;commits++;}});
+ const peers=Array.from({length:4},(_,i)=>({send(){},sendSerialized(wire){if(i===0){lastWire=wire;const m=JSON.parse(wire).state.match;if(!m)return;assert.ok(m.tick>=prevTick);prevTick=m.tick;packets++;bytes+=wire.length;maxBytes=Math.max(maxBytes,wire.length);rawBytes+=JSON.stringify({type:'state',state:room.publicState()}).length;}else assert.equal(wire,lastWire);}}));
+ const weapons=['rusty_sword','thorn_whip','hunter_bow','ember_wand'],skills=['bastion','eternal','thralls','beam'];
+ for(let i=0;i<4;i++)assert.ok(room.receive(peers[i],{type:'join',name:'P'+i,build:{weapon:weapons[i],defense:'guard',testMastery:true,testClassSkill:skills[i]},...(i===0?{partySize:4}:{})}));
+ for(let t=0;t<10800;t+=5){
+  if(t%15===0)for(let i=0;i<4;i++)assert.ok(room.receive(peers[i],{type:'input',seq:t/15,held:{attack:t%120<90,skill2:t%600===0,...(t<120?{left:true}:{})}}));
+  const before=packets;room.tickBatch(5);assert.ok(packets-before<=1);
+  if(room.phase()!=='playing')break;
+ }
+ const final=room.publicState().match;
+ assert.equal(final.tick,10800,'three minutes of actual simulation');
+ assert.ok(packets<=2161);assert.ok(maxBytes<65536);assert.ok(bytes<rawBytes);assert.ok(JSON.stringify(saved).length<1900000);
+ assert.ok(commits>=30);
+ console.log('STORY_ENDURANCE '+JSON.stringify({ticks:final.tick,packets,averageWireChars:Math.round(bytes/packets),averageRawChars:Math.round(rawBytes/packets),maxBytes,checkpoints:commits,checkpointChars:JSON.stringify(saved).length}));
+});
