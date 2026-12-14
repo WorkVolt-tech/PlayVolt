@@ -11,7 +11,7 @@ const bounded=(v,a,b)=>Math.max(a,Math.min(b,v));
 function clean(v,key='',depth=0,budget={left:320}){
  if(--budget.left<0||depth>6)return null;
  if(v===null||typeof v==='boolean')return v;
- if(typeof v==='number'){if(!Number.isFinite(v))return null;if(['n','count','tier','index'].includes(key))return Math.round(bounded(v,0,key==='tier'?3:16));if(['R','r','radius','length','h','height','w'].includes(key))return bounded(v,0,1000);return Math.round(bounded(v,-100000,100000)*100)/100;}
+ if(typeof v==='number'){if(!Number.isFinite(v))return null;if(key==='visualId')return Number.isSafeInteger(v)&&v>0?v:null;if(key==='scale')return bounded(v,0,4);if(key==='flat')return bounded(v,0,2);if(['n','count','tier','index'].includes(key))return Math.round(bounded(v,0,key==='tier'?3:16));if(['R','r','radius','length','h','height','w'].includes(key))return bounded(v,0,1000);return Math.round(bounded(v,-100000,100000)*100)/100;}
  if(typeof v==='string')return v.length<=64?v:null;
  if(Array.isArray(v))return v.slice(0,32).map(n=>clean(n,'',depth+1,budget));
  if(!plain(v))return null;
