@@ -1,5 +1,6 @@
 import {sharedCombatMap} from '../mapVisit.js';
 import {replaceSharedActor} from '../combat/sharedEnemyRoster.js';
+import {trialSlot,TRIAL_TYPES} from '../combat/sharedTrialRules.js';
 import {advanceMapVisit} from '../mapVisit.js';
 import {EVOLUTIONS,applyEquippedInstances,applyPassiveSouls,applyEvolution,storyMaxHp,storyMaxMp} from '../combat/storyCharacterRules.js';
 import {createBreakables,questCageDefinitions,addSeals,addSpiritBarriers,removeOpenedSeals,removeBreakablePiece,strikeBreakables,advanceBarrierShake,dashBreakables} from './barrierRules.js';
@@ -316,6 +317,21 @@ function spawnBoss(b) {
 }
 
 // Only a map's confirmed shared catalogue can create or restore actors.
+export function createSharedTrialEnemy(d){
+ const t=d.type==='warden'?BOSS_TYPE:ET[d.type];if(!t)return null;
+ const e=new Enemy(t,d.x,d.floor-t.h/2-2);
+ Object.assign(e,{partyKey:d.key,sharedHomeX:e.wx,sharedHomeY:e.y,sharedTrialType:d.type,sharedTrialAnchor:d.anchor,sharedTrialView:d.view,sharedSpawnDelay:d.delay,hidden:d.delay>0});
+ return e;
+}
+export function restoreSharedTrialEnemy(d,row){
+ if(row.hp<=0)return;
+ let e=game.enemies.find(e=>e.partyKey===d.key);
+ if(!replaceSharedActor(e,row))return;
+ game.enemies=game.enemies.filter(e=>e.partyKey!==d.key);
+ e=createSharedTrialEnemy(d);if(!e)return;
+ Object.assign(e,{sharedManaged:true,sharedGeneration:row.generation,sharedBaseHp:e.maxHp,wx:row.x,y:row.y,hp:row.hp,maxHp:row.maxHp,sharedSpawnDelay:Math.max(0,Number(row.pose?.spawnDelay)||0),hidden:!!row.pose?.hidden});
+ game.enemies.push(e);
+}
 export function prepareSharedCandidate(key){
  let e=game.enemies.find(e=>e.partyKey===key&&!e.dead);
  if(e)return e;
@@ -484,6 +500,13 @@ export function grantSharedProgress(claim){
  if(!p||!m||practice)return false;
  if(p.flags[key])return true;
  const b=m.boss;
+ const trial=claim.map==='trial'&&trialSlot(claim.enemy),trialType=claim.loot?.type;
+ if(trial){
+  if(![...TRIAL_TYPES,'warden'].includes(trialType))return false;
+  p.flags[key]=true;
+  for(const [qid,q] of Object.entries(QUESTS))if(q.kind==='hunt'&&p.quests[qid]==='active'&&trialType===q.type)p.qkills[qid]=Math.min(q.count,(p.qkills[qid]||0)+1);
+  trackCache=null;save();return true;
+ }
  const match=/^s(\d+)$/.exec(claim.enemy||'');
  if(match){
   const i=Number(match[1]),sp=m.spawns?.[i];if(!sp)return false;
@@ -534,17 +557,18 @@ export function grantSharedLoot(claim){
  const m=MAPS[claim.map],meta=claim.loot||{};
  if(!m||!claim.enemy)return false;
  const sp=/^s\d+$/.test(claim.enemy)?m.spawns?.[Number(claim.enemy.slice(1))]:null;
- const boss=!!m.boss&&claim.enemy==='boss_'+m.boss.flag;
+ const trial=claim.map==='trial'&&trialSlot(claim.enemy),trialType=trial&&[...TRIAL_TYPES,'warden'].includes(meta.type)?meta.type:null;
+ const boss=!!m.boss&&claim.enemy==='boss_'+m.boss.flag||trialType==='warden';
  if(m.legendary&&claim.enemy==='boss_'+m.legendary.flag){p.flags[flag]=true;save();return true;}
- if(!sp&&!boss)return false;
+ if(!sp&&!boss&&!trialType)return false;
  const rf=REGION_FOES[m.region],idx=sp?Number(claim.enemy.slice(1)):0;
- const type=sp?ET[rf?.[sp.t]&&idx%3!==2?rf[sp.t]:sp.t]:null;
+ const type=sp?ET[rf?.[sp.t]&&idx%3!==2?rf[sp.t]:sp.t]:trialType&&trialType!=='warden'?ET[trialType]:null;
  // Keep the rolled items in the save so a full bag never rerolls or loses a reward.
  const pending='shared_pending_'+claim.id;
  let r=p.flags[pending];
  if(!r){
   const lv=m.lvl||5,elite=!!sp?.elite,L=lootMult(),souls=[];
-  if(boss){for(const id of BOSS_SOULS[m.boss.t]||['blood','drain'])if(SOUL[id])souls.push(id,id);}
+  if(boss){for(const id of BOSS_SOULS[m.boss?.t]||['blood','drain'])if(SOUL[id])souls.push(id,id);}
   else if(type){
    if(type.soul&&Math.random()<(elite?1:Math.min(.9,.4*L)))souls.push(type.soul.id);
    if(type.soul2&&Math.random()<(elite?.6:Math.min(.75,.3*L)))souls.push(type.soul2.id);
@@ -901,7 +925,7 @@ function openChest(c) {
 }
 
 // portals: a short fade, then the next map
-export function startTransition(to, at) { if(sharedPreview()&&(!sharedCombatMap(to)||(MAPS[to]?.mode&&MAPS[to].mode!=='world'))){notif('This special encounter is solo-only during co-op verification. Leave the room to enter.');return false;} if (!world.trans) world.trans = { t: 0, to, at, loaded: false };return true; }
+export function startTransition(to, at) { if(sharedPreview()&&(!sharedCombatMap(to)||(MAPS[to]?.mode&&MAPS[to].mode!=='world'&&to!=='trial'))){notif('This special encounter is solo-only during co-op verification. Leave the room to enter.');return false;} if (!world.trans) world.trans = { t: 0, to, at, loaded: false };return true; }
 function stepTransition(dt) {
   const tr = world.trans; tr.t += dt;
   if (!tr.loaded && tr.t >= 220) { tr.loaded = true; loadMap(tr.to, tr.at); }
