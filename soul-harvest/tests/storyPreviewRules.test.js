@@ -140,3 +140,23 @@ test('class weapon art projections cover original slash, thrust, ring, whip and 
   assert.ok(seen,type+' missing class art projection');
  }
 });
+
+test('preview-only infusion and mastery fixtures are validated and never reward eligible',()=>{
+ const b={weapon:'rusty_sword',defense:'dash',testWeaponSoul:'fire',testMastery:true};
+ const rules=createStoryPreviewRules({map:'road1',seed:()=>42});
+ assert.deepEqual(rules.validate(b),b);
+ const c=createStoryPreviewCharacter('seat-0',b);
+ assert.equal(c.kit.stats.wsoul.id,'fire');assert.equal(c.kit.stats.mastery.L,30);assert.equal(c.fighter.rewardEligible,false);
+ assert.throws(()=>rules.validate({...b,testWeaponSoul:'echo_retainer'}),/invalid/);
+ assert.throws(()=>rules.validate({...b,testMastery:100}),/invalid/);
+ const m=rules.create([b,{weapon:'thorn_whip',defense:'guard'}]);
+ let technique=false,notice=false,seq=0;
+ for(let i=0;i<160;i++){
+  if(i%6===0)rules.input(m,0,{seq:seq++,held:i>=12&&i<102?{attack:true}:{}});
+  rules.tick(m);
+  const f=rules.snapshot(m).fighters[0];
+  technique ||= f.atk?.def?.id==='tech';
+  notice ||= f.visualEvents.some(e=>e.kind==='text'&&e.label.length>0);
+ }
+ assert.ok(technique,'mastery technique/ultimate pose missing');assert.ok(notice,'mastery visual announcement missing');
+});
