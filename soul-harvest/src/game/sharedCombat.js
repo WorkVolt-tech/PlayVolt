@@ -23,6 +23,7 @@ let partyMode=false;
 export const sharedPreview=()=>partyMode;
 export function setSharedPartyMode(active){partyMode=!!active;if(!partyMode)resetShared();}
 export function sharedWorld(){return partyMode&&(S.mode==='world'||S.mode==='survival');}
+export function sharedEnemyVisible(e){return !sharedWorld()||!!(context?.ready&&context.map===world.mapId&&e.sharedManaged);}
 export function pruneSharedEnemies(){if(sharedWorld()&&context?.ready)game.enemies=retainSharedActors(game.enemies,context.expected);}
 export function resetShared({preserveDamage=false}={}){context=null;if(!preserveDamage)damageOutbox.clear();attacks=[];seen.clear();serial++;}
 export function beginShared(party,map){if(context?.party!==party||context?.map!==map){resetShared({preserveDamage:true});damageOutbox.retainParty(party);context={party,map,expected:expectedEnemyKeys(world.map),missing:expectedEnemyKeys(world.map),ready:false,suspended:true,bosses:new Map()};}return serial;}
@@ -61,6 +62,7 @@ export function applyShared(data,token,hits,events=[]){
  if(data.leader){const sentEvents=new Set(events.map(e=>e.id));attacks=attacks.filter(e=>!sentEvents.has(e.id));}else{attacks=[];for(const event of data.attacks||[])receiveAttack(event);}
  if(context.map==='trial'){for(const d of context.trialPlan)restoreSharedTrialEnemy(d,rows.get(d.key));}
  else for(const [key,r] of rows)restoreSharedEnemy(key,r);
+ if(firstSnapshot)game.enemies=game.enemies.filter(e=>rows.get(e.partyKey)?.hp>0);
  pruneSharedEnemies();
  for(const e of game.enemies){const r=rows.get(e.partyKey);if(!r)continue;
   const oldGeneration=e.sharedGeneration;const oldHp=e.hp;
@@ -74,7 +76,7 @@ export function applyShared(data,token,hits,events=[]){
    e.remotePose=nextEnemyPose(e.remotePose,next,now);
   }else if(data.leader&&(e.remotePose||firstSnapshot)){e.wx=finite(r.x,e.wx);e.y=finite(r.y,e.y);e.vx=0;e.vy=0;e.remotePose=null;e.atk=null;e.state='chase';e.stateT=0;e.sharedSpawnDelay=clamp(r.pose?.spawnDelay,0,250000);e.hidden=e.sharedSpawnDelay>0||!!r.pose?.hidden;e.cool=600;}
   if(r.hp>0&&e.dead){e.dead=false;e.deathT=0;e.bossRecorded=false;}
-  if(r.hp===0&&!e.dead){e.dead=true;e.deathT=50;e.bossRecorded=true;if(e.bossDef){context.deadBoss=e.bossDef.flag;e.atk=null;e.blade=null;e.hidden=false;const bar=document.getElementById('boss-bar');if(bar)bar.style.display='none';}}
+  if(r.hp===0&&!e.dead){e.dead=true;e.deathT=firstSnapshot||oldGeneration===undefined?0:50;e.bossRecorded=true;if(e.bossDef){context.deadBoss=e.bossDef.flag;e.atk=null;e.blade=null;e.hidden=false;const bar=document.getElementById('boss-bar');if(bar)bar.style.display='none';}}
  }
  return true;
 }
