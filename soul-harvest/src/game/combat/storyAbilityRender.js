@@ -1,3 +1,4 @@
+import {decorateSoulMissile,drawCastMark} from './soulforms.js';
 import {drawConfirmedArt} from './artVisuals.js';
 export {drawConfirmedArt} from './artVisuals.js';
 import {drawMasteryCharge} from './masteryChargeVisuals.js';
@@ -24,7 +25,7 @@ export function drawConfirmedAbilities(fighters){
   for(const o of fx.rangedFields||[]){const d=o.data;if(o.visualKind!=='mastery_field'||!d||!Number.isFinite(d.t)||!(d.R>0))continue;ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.25*Math.max(0,1-d.t/d.life)+.08;ctx.fillStyle=color(d.col);ctx.beginPath();ctx.ellipse(worldToScreen(d.x),d.y+10,d.R,8,0,Math.PI*2);ctx.fill();ctx.restore();}
   const buffs=Object.fromEntries((fx.classBuffs||[]).map(o=>[o.key,o]));
   drawClassBuffs(buffs,f,deps);drawAscendedBuffs(buffs,f,deps);
-  const drawSoul=o=>{if(!o.visualKind||!o.data)return false;const row={...o};if(o.visualKind.startsWith('creature_'))drawCreatureSoulVisual(o.visualKind,row,o.data,deps);else drawBaseSoulVisual(o.visualKind,row,o.data,deps);return true;};
+  const drawSoul=o=>{if(!o.visualKind||!o.data)return false;const row={...o};const draw=function(){if(o.visualKind.startsWith('creature_'))drawCreatureSoulVisual(o.visualKind,row,o.data,deps);else drawBaseSoulVisual(o.visualKind,row,o.data,deps);};if(['heavy','swift','spectral'].includes(o.visualForm)&&Number.isFinite(row.wx)&&Number.isFinite(row.y)&&Number.isFinite(row.r)){row.trail=Array.isArray(row.trail)?row.trail:[];decorateSoulMissile(row,o.visualForm,draw);row.draw();}else draw();return true;};
   for(const o of fx.soulEffects||[])drawSoul(o);
   for(const o of fx.specialClass||[])drawSpecialClassVisual(o.visualKind,{...o},o.data,deps);
   for(const o of fx.weaponEffects||[])drawStoryWeaponEffect(ctx,o,worldToScreen,glow);
