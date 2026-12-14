@@ -97,3 +97,28 @@ test('refresh uses saved map rather than checkpoint and only restores supported 
  assert.equal(safeResumePosition({x:320,y:160},m,floor),null);
  assert.equal(safeResumePosition(p,m,[...floor,{wx:310,y:290,w:20,h:60,kind:'solid'}]),null);
 });
+
+import {towerPlan,towerCount,towerSlot,towerRoster,towerReceiptProgress} from '../src/game/combat/sharedTowerRules.js';
+test('Tower catalogue preserves original escalation and five-floor guardian rotation',()=>{
+ assert.equal(towerPlan(1).length,3);assert.equal(towerPlan(3).length,4);assert.equal(towerPlan(1001).length,9);
+ for(const [floor,type] of [[5,'archivist'],[10,'mirrorknight'],[15,'sovereign'],[20,'clockwork'],[25,'frostwraith'],[30,'archivist']]){
+  const plan=towerPlan(floor);assert.equal(plan.length,1);assert.equal(plan[0].type,type);assert.equal(plan[0].boss,true);
+ }
+ for(let i=1;i<=1000;i++){
+  const plan=towerPlan(i,{x:450});
+  assert.equal(plan.length,towerCount(i));assert.equal(new Set(plan.map(d=>d.key)).size,plan.length);
+  for(const d of plan){assert.deepEqual(towerSlot(d.key),{floor:i,index:d.index});assert.ok(d.x>=100&&d.x<=2100);}
+  const rows=plan.map(d=>({key:d.key,pose:{towerAnchor:d.anchor}}));
+  const roster=towerRoster(rows);
+  assert.equal(roster.floor,i);assert.deepEqual(towerPlan(i,{x:roster.anchor}),plan);
+ }
+ assert.equal(towerSlot('boss_tower_f5_1'),null);assert.equal(towerSlot('boss_tower_f0_0'),null);
+ const flags={};assert.equal(towerReceiptProgress(flags,'room',{floor:1,index:0}),false);
+ assert.equal(towerReceiptProgress(flags,'room',{floor:1,index:0}),false);
+ assert.equal(towerReceiptProgress(flags,'room',{floor:1,index:1}),false);
+ assert.equal(towerReceiptProgress(flags,'other',{floor:1,index:2}),false);
+ assert.equal(towerReceiptProgress(flags,'room',{floor:1,index:2}),true);
+ assert.equal(towerReceiptProgress(flags,'room',{floor:5,index:0}),true);
+ assert.equal(resumeMap({map:'ascension_tower'},{ascension_tower:{mode:'tower'},haven:{}},'haven','haven',true),'ascension_tower');
+ assert.equal(resumeMap({map:'ascension_tower'},{ascension_tower:{mode:'tower'},haven:{}},'haven','haven'),'haven');
+});
