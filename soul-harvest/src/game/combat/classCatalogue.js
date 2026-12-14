@@ -1,3 +1,20 @@
+// Shared normal-progression unlock thresholds. Isolated test fixtures may bypass them.
+export const CLASS_UNLOCK_LEVEL=25;
+export const ASCENDED_CLASS_UNLOCK_LEVEL=50;
+export function classLevelAllowed(level,ascended=false,testMode=false){
+ return testMode===true||(Number.isSafeInteger(level)&&level>=(ascended?ASCENDED_CLASS_UNLOCK_LEVEL:CLASS_UNLOCK_LEVEL));
+}
+// Repair premature class selections from older normal saves. All earned points
+// can be allocated again when the player chooses a class at the correct level.
+export function normalizeClassProgress(p,level,classes,testMode=false){
+ const cls=p.cls&&Object.hasOwn(classes,p.cls)?classes[p.cls]:null;
+ if((p.cls&&!cls)||(cls&&!classLevelAllowed(level,!!cls.ascended,testMode))||(!p.cls&&Object.keys(p.tree||{}).length)){
+  p.cls=null;p.tree={};p.sp=0;
+  if(cls&&!classLevelAllowed(level,!!cls.ascended,testMode)&&p.flags)delete p.flags.hadClass;
+  return true;
+ }
+ return false;
+}
 // Original class definitions, with optional live UI description callbacks.
 export function createClassCatalogue({dmgTxt=(id,r)=>String(r),treeRank=()=>0}={}){
 const A = (id, name, icon, o) => ({ id, name, icon, kind: 'active', max: 5, need: 0, ...o });
@@ -177,7 +194,7 @@ const CLASSES = {
     ],
   },
 };
-const ASCEND_LEVEL = 50;
+const ASCEND_LEVEL = ASCENDED_CLASS_UNLOCK_LEVEL;
 const NODE = {};
 // which weapon art each active uses (weaponarts.js)
 const ART_MODE = { slam: 'area', prison: 'area', bastion: 'area', rend: 'strike', fan: 'strike', comet: 'strike', shade: 'strike', deadeye: 'strike', spirits: 'strike', reap: 'area', crimson: 'strike' };
