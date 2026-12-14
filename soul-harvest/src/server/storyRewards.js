@@ -8,16 +8,16 @@ import {xpFor} from '../game/combat/storyCharacterRules.js';
 import {rewardReceiptKey,applyStoryReward,claimStoryStash} from './storyRewardRules.js';
 export function resolveStoryDefeat(event){
  const m=Object.hasOwn(MAPS,event?.map)?MAPS[event.map]:null;
- if(!m||event.minion||!Number.isSafeInteger(event.generation)||event.generation<0||!Number.isInteger(event.xp)||event.xp<1||event.xp>175000)return null;
+ if(!m||!Number.isInteger(event.journey)||event.journey<0||event.journey>7||event.minion||!Number.isSafeInteger(event.generation)||event.generation<0||!Number.isInteger(event.xp)||event.xp<1||event.xp>175000)return null;
  const key=event.key, suffix=':'+event.generation;
  if(typeof key!=='string'||!key.endsWith(suffix))return null;
  const slot=key.slice(0,-suffix.length),boss=m.boss;
  if(boss&&slot==='boss_'+boss.flag&&event.typeId===boss.t&&!boss.lair&&!boss.cursed&&!boss.legendary&&!boss.secret){
-  return {map:event.map,key,generation:event.generation,xp:event.xp,level:m.lvl,region:m.region,typeId:boss.t,bossFlag:boss.flag,ability:boss.drop?.[0]==='ability'?boss.drop[1]:null,signature:boss.drop?.[0]!=='ability'?boss.drop:null,defense:boss.defense||null,ending:!!boss.ending};
+  return {map:event.map,key,generation:event.generation,journey:event.journey,xp:event.xp,level:m.lvl,region:m.region,typeId:boss.t,bossFlag:boss.flag,ability:boss.drop?.[0]==='ability'?boss.drop[1]:null,signature:boss.drop?.[0]!=='ability'?boss.drop:null,defense:boss.defense||null,ending:!!boss.ending};
  }
  const i=/^s(\d+)$/.exec(slot);if(!i)return null;
  const d=storySpawnDescriptor(event.map,Number(i[1]));if(!d||d.type!==event.typeId)return null;
- return {map:event.map,key,generation:event.generation,xp:event.xp,level:m.lvl,region:m.region,typeId:d.type,elite:d.elite};
+ return {map:event.map,key,generation:event.generation,journey:event.journey,xp:event.xp,level:m.lvl,region:m.region,typeId:d.type,elite:d.elite};
 }
 function rollRewards(e,random){
  const boss=!!e.bossFlag,lv=e.level,t=STORY_ENEMY_STATS[e.typeId],souls=[],items=[];
@@ -40,6 +40,8 @@ export function createStoryRewardService({store,random=Math.random,roll=rollRewa
    const loot=roll(e,random);
    const next=await store.transact(userId,record=>{
     if(record?.userId!==userId||record.approved!==true)throw Error('approved character unavailable');
+    if(Object.hasOwn(record.receipts||{},receipt))return record;
+    if(record.progress.journey!==e.journey)throw Error('reward journey mismatch');
     return applyStoryReward(record,{receipt,event:e,loot},xpFor);
    });
    return next.receipts[receipt];
