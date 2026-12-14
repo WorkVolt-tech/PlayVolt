@@ -279,3 +279,30 @@ test('guardian armor procs respect a common five-second cooldown',()=>{
   rules.tickGearEffects(5000);rules.onWeaponHit(e,100,false);assert.ok(e.hp<after,id);
  }
 });
+
+import {guardianBaseChance,guardianRollChance,guardianActivationChance} from '../src/game/loot/guardianSouls.js';
+import {itemBonus,gemName} from '../src/game/loot/items.js';
+test('guardian marble rolls are persistent, 8–12%, and Luck adds at most three percentage points',()=>{
+ for(let i=0;i<5;i++)assert.equal(guardianRollChance(()=>i/5+.01),8+i);
+ assert.equal(guardianBaseChance(undefined),8);
+ assert.equal(guardianActivationChance(8,5),.08);
+ assert.equal(guardianActivationChance(12,5),.12);
+ assert.equal(guardianActivationChance(8,250),.11);
+ assert.equal(guardianActivationChance(12,250),.15);
+ assert.equal(guardianActivationChance(12,1000),.15);
+ for(let i=0;i<50;i++){
+  const item=rollItem('chest','leather_tunic',100,{rarity:'mythic',guardian:'archivist'});
+  const g=item.sockets[0],rate=g.procChance;
+  assert.ok(rate>=8&&rate<=12);assert.ok(validApprovedItem(item));
+  assert.ok(gemName(g).endsWith(rate+'%'));
+  assert.equal(itemBonus(JSON.parse(JSON.stringify(item))).guardianRates[g.soul],rate);
+  g.procChance=13;assert.equal(validApprovedItem(item),false);
+ }
+});
+test('guardian activation uses rolled rate and personal effective Luck rather than the old flat rate',()=>{
+ for(const [base,luk,bonus,trigger,expected] of [[8,5,0,.09,false],[12,5,0,.09,true],[8,200,50,.10,true],[12,250,0,.151,false],[12,250,0,.149,true]]){
+  const p={x:0,y:0,hp:100,maxHp:100,mp:100,maxMp:100},e={wx:20,y:0,hp:1000,type:{label:'Dummy'},vx:0};
+  const key=guardianMarbleId('clockwork'),rules=createGearEffectRules({fighter:()=>p,attributes:()=>({luk}),stats:()=>({attr:{luk:bonus},soulFx:{[key]:3},guardianRates:{[key]:base}}),targets:()=>[e],random:()=>trigger,hitEnemy:(o,d)=>{o.hp-=d;}});
+  rules.onWeaponHit(e,100,false);assert.equal(e.hp<1000,expected);
+ }
+});
