@@ -1,4 +1,5 @@
 // Trusted internal reward transaction. Never expose this as a browser RPC.
+import {awardPlayerXP} from '../game/combat/playerLevelRules.js';
 export const INVENTORY_CAP=40;
 const copy=o=>JSON.parse(JSON.stringify(o));
 const integer=(n,min=0)=>Number.isSafeInteger(n)&&n>=min;
@@ -17,8 +18,7 @@ export function applyStoryReward(record,{receipt,event,loot},xpFor,{apPerLevel=5
  const boss=event.bossFlag;
  const first=!boss||!p.flags[boss];
  if(first){
-  p.xp+=event.xp;let levels=0;
-  while(p.xp>=xpFor(p.level)){const need=xpFor(p.level);if(!integer(need,1)||++levels>1000)throw Error('invalid XP curve');p.xp-=need;p.level++;p.ap+=apPerLevel;if(p.cls)p.sp+=spPerLevel;}
+  awardPlayerXP(p,event.xp,()=>{p.ap+=apPerLevel;if(p.cls)p.sp+=spPerLevel;},xpFor);
   p.gold+=loot.gold;
   for(const s of loot.souls)p.soulInv[s]=(p.soulInv[s]||0)+1;
   for(const item of loot.items){if(!id(item.uid)||p.inv.some(i=>i.uid===item.uid)||p.rewardStash.some(i=>i.uid===item.uid))throw Error('duplicate item identity');if(p.inv.length<INVENTORY_CAP)p.inv.push(item);else p.rewardStash.push(item);}
