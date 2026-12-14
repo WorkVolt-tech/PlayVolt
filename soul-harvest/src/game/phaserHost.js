@@ -16,7 +16,7 @@ function wantViewW() {
 function fitStage(vw) { const el = document.getElementById('stage'); if (el) el.style.aspectRatio = vw + '/' + VIEW_H; }
 
 export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape }) {
-  let keep = null, pending = { loadout: null, armory: null };
+  let keep = null, pending = { loadout: null, armory: null, network: false };
   const game = new Phaser.Game({
     type: Phaser.CANVAS,
     parent,
@@ -37,6 +37,7 @@ export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape 
         window.soulHarvest = keep; window.__phaser = this.game; // handles for automated playtests
         if (pending.loadout) keep.applyLoadout(pending.loadout);
         if (pending.armory !== null) keep.setArmoryOpen(pending.armory);
+        keep.setNetworkPaused(pending.network);
         this.keepTex = tex; this.vw = vw;
         keep.setViewWidth(vw); fitStage(vw);
       },
@@ -62,6 +63,7 @@ export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape 
     cycleEquip(slot, dir) { if (keep) keep.cycleEquip(slot, dir); },
     applyLoadout(l) { if (keep) keep.applyLoadout(l); else pending.loadout = l; },
     setArmoryOpen(v) { if (keep) keep.setArmoryOpen(v); else pending.armory = v; },
+    setNetworkPaused(v) { pending.network=!!v;keep?.setNetworkPaused(v); },
     world() { return keep ? keep.world : null; },
     destroy() { game.destroy(true); },
   };
