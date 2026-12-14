@@ -29,6 +29,8 @@ try{
  assert.deepEqual(errors,[],'gameplay runtime errors');
  await page.screenshot({path:'browser-gameplay.png'});
  console.log('Main menu and playable canvas rendered without uncaught errors');
+ await page.getByRole('button',{name:'Begin the hunt',exact:true}).click();
+ assert.equal(await page.getByRole('dialog',{name:'Armory'}).count(),0);
  // A manual refresh must restore the guest game, without re-creating its character.
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>!!window.soulHarvest&&!!document.querySelector('#stage canvas'),{},{timeout:15000});
