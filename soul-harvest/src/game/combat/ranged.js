@@ -73,8 +73,8 @@ export const fireShots=(...args)=>rangedCombat().fireShots(...args);
 export const ammoHit=(...args)=>rangedCombat().ammoHit(...args);
 export const updateWeaponShots=(...args)=>rangedCombat().updateWeaponShots(...args);
 
-export function drawWeaponShots() {
-  for (const s of wshots) {
+export function drawWeaponShots(rows=wshots) {
+  for (const s of rows) {
     if(!inView(s.x,s.y,cam,VW,VH,Math.max(100,s.boom?(s.aoe||0)+40:0)))continue;
     const sx = worldToScreen(s.x);
     ctx.save();
