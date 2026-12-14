@@ -36,11 +36,11 @@ function hurt(e,base,col,spectral=false,weapon=activeRelease?.weapon||moves().ty
 }
 const near = (x, y, r, skip, n = 6) => foes().filter(e => !skip.has(e) && Math.hypot(e.wx - x, e.y - y) < r).sort((a, b) => Math.hypot(a.wx - x, a.y - y) - Math.hypot(b.wx - x, b.y - y)).slice(0, n);
 function ring(x, y, col, R, ms = 320, flat = .5) {
-  addFx({ t: 0, update(dt) { this.t += dt; return this.t < ms; },
+  addFx({ t: 0,visualKind:'weapon_ring',visualData:()=>({x,y,col,R,ms,flat}), update(dt) { this.t += dt; return this.t < ms; },
     draw() { const k = this.t / ms; context().save(); context().globalAlpha = 1 - k; context().strokeStyle = col; context().lineWidth = 4 * (1 - k) + 1; context().beginPath(); context().ellipse(worldToScreen(x), y, 8 + k * R, (8 + k * R) * flat, 0, 0, Math.PI * 2); context().stroke(); context().restore(); } });
 }
 function zapLine(a,b,col){
- const x=a.x,y=a.y,tx=b.x,ty=b.y;addFx({t:0,update(dt){this.t+=dt;return this.t<240;},draw(){lightningArc(context(),worldToScreen(x),y,worldToScreen(tx),ty,this.t,1,1.25,1-this.t/240,col);}});
+ const x=a.x,y=a.y,tx=b.x,ty=b.y;addFx({t:0,visualKind:'weapon_lightning',visualData:()=>({x,y,tx,ty,col}),update(dt){this.t+=dt;return this.t<240;},draw(){lightningArc(context(),worldToScreen(x),y,worldToScreen(tx),ty,this.t,1,1.25,1-this.t/240,col);}});
 }
 const heal = n => { if (n <= 0 || player.dead) return; player.hp = Math.min(player.maxHp, player.hp + n); updateHP(); };
 
@@ -52,17 +52,17 @@ const PAYLOAD = {
   lightning(x, y, e, D) { const hit = new Set(e ? [e] : []); if (e) hurt(e, D, '#ffee66'); let from = { x, y };
     for (const o of near(x, y, 190, hit, 3)) { zapLine(from, { x: o.wx, y: o.y }, '#ffe04a'); hurt(o, D * .7, '#ffee66'); hit.add(o); from = { x: o.wx, y: o.y }; } },
   bat(x, y, e, D) { if (e) hurt(e, D * .6, '#c8a0ff');
-    for (const o of near(x, y, 170, new Set(), 3)) addFx({ t: 0, o, sx: x, sy: y - 10, update(dt) { this.t += dt; if (this.t >= 260 && !this.done) { this.done = true; hurt(this.o, D * .45, '#c8a0ff'); addPart(this.o.wx, this.o.y, '#4a1460', 5, 3); } return this.t < 280; },
+    for (const o of near(x, y, 170, new Set(), 3)) addFx({ t: 0,visualKind:'weapon_bat',visualData(){return {x0:this.sx,y0:this.sy,x1:this.o.wx,y1:this.o.y};}, o, sx: x, sy: y - 10, update(dt) { this.t += dt; if (this.t >= 260 && !this.done) { this.done = true; hurt(this.o, D * .45, '#c8a0ff'); addPart(this.o.wx, this.o.y, '#4a1460', 5, 3); } return this.t < 280; },
       draw() { const k = Math.min(1, this.t / 260), bx = worldToScreen(this.sx + (this.o.wx - this.sx) * k), by = this.sy + (this.o.y - this.sy) * k - Math.sin(k * Math.PI) * 30; glow(bx, by, '#8a3acc', 6, .6); context().fillStyle = '#2a0838'; context().fillRect(bx - 4, by - 1, 8, 2); } }); },
   bone(x, y, e, D) { for (const o of e ? [e, ...near(x, y, 60, new Set([e]), 2)] : near(x, y, 60, new Set(), 3)) { hurt(o, D * (o === e ? 1 : .6), '#e8d8b0'); if(control(o,'stun',500)){knock(o,0,0);o.vy=Math.min(o.vy||0,-4);}
-      addFx({ t: 0, x: o.wx, y: o.y + o.h / 2, update(dt) { this.t += dt; return this.t < 350; }, draw() { const k = this.t < 100 ? this.t / 100 : 1 - (this.t - 100) / 250, sx = worldToScreen(this.x); context().save(); context().globalAlpha = Math.max(0, k); context().fillStyle = '#e8e4d8';
+      addFx({ t: 0,visualKind:'weapon_bone',visualData:()=>({}), x: o.wx, y: o.y + o.h / 2, update(dt) { this.t += dt; return this.t < 350; }, draw() { const k = this.t < 100 ? this.t / 100 : 1 - (this.t - 100) / 250, sx = worldToScreen(this.x); context().save(); context().globalAlpha = Math.max(0, k); context().fillStyle = '#e8e4d8';
         for (const dx of [-7, 0, 7]) { context().beginPath(); context().moveTo(sx + dx - 3, this.y); context().lineTo(sx + dx, this.y - 26 * k - (dx ? 0 : 8)); context().lineTo(sx + dx + 3, this.y); context().fill(); } context().restore(); } }); } },
   blood(x, y, e, D) { let got = 0; for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) got += hurt(o, D * bloodMult(), '#ff4466'); addPart(x, y, '#cc0033', 10, 4);
     const h = Math.max(1, Math.round(got * .35)); if (got) { heal(h); floatTxt(player.x, player.y - 50, '+' + h + ' HP', '#55ff99'); } },
   shadow(x, y, e, D) { const ts = e ? [e] : near(x, y, 60, new Set(), 2); for (const o of ts) hurt(o, D * .8, '#a89aff');
     soulLater(280, () => { for (const o of ts) if (!o.dead) { hurt(o, D * .8, '#a89aff'); addPart(o.wx, o.y, '#3a2a6a', 8, 4); } }); },
   skull(x, y, e, D) { if (e) hurt(e, D * .7, '#bbffbb'); const t = near(x, y, 320, new Set(e ? [e] : []), 1)[0];
-    if (t) addFx({ t: 0, x, y, o: t, update(dt) { this.t += dt; const dx = this.o.wx - this.x, dy = this.o.y - this.y, d = Math.hypot(dx, dy); if (d < 12 || this.o.dead) { if (!this.o.dead) hurt(this.o, D, '#bbffbb'); addPart(this.x, this.y, '#88ff99', 8, 4); return false; } this.x += dx / d * 8; this.y += dy / d * 8; return this.t < 1500; },
+    if (t) addFx({ t: 0,visualKind:'weapon_skull',visualData:()=>({}), x, y, o: t, update(dt) { this.t += dt; const dx = this.o.wx - this.x, dy = this.o.y - this.y, d = Math.hypot(dx, dy); if (d < 12 || this.o.dead) { if (!this.o.dead) hurt(this.o, D, '#bbffbb'); addPart(this.x, this.y, '#88ff99', 8, 4); return false; } this.x += dx / d * 8; this.y += dy / d * 8; return this.t < 1500; },
       draw() { const sx = worldToScreen(this.x); glow(sx, this.y, '#33cc66', 9, .7); context().fillStyle = '#e8e4d8'; context().beginPath(); context().arc(sx, this.y, 5, 0, Math.PI * 2); context().fill(); context().fillStyle = '#1a1010'; context().fillRect(sx - 3, this.y - 2, 2, 2); context().fillRect(sx + 1, this.y - 2, 2, 2); } }); },
   drain(x, y, e, D) { let got = 0; for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) got += hurt(o, D, '#e8a0e8');
     if (got) { heal(Math.round(got * .2)); player.mp = Math.min(player.maxMp, player.mp + Math.max(2, Math.round(got * .08))); updateMP(); addPart(player.x, player.y, '#e070e0', 6, 2); } },
@@ -71,7 +71,7 @@ const PAYLOAD = {
   gear(x, y, e, D) { const hit = new Set(e ? [e] : []); if (e) hurt(e, D, '#ffd27a'); let from = { x, y };
     for (const o of near(x, y, 220, hit, 2)) { zapLine(from, { x: o.wx, y: o.y }, '#e8b050'); hurt(o, D * .75, '#ffd27a'); hit.add(o); from = { x: o.wx, y: o.y }; addPart(o.wx, o.y, '#d8a040', 6, 3); } },
   holy(x, y, e, D) { for (const o of e ? [e] : near(x, y, 50, new Set(), 2)) { const und = /Skeleton|Ghost|Wraith|Ghoul|Husk|Wisp|Walker|Bones|Necromancer|Caller|Witch|Colossus|Grave/.test(o.type.label || ''); hurt(o, D * (und ? 1.6 : 1), '#fff0b0');
-      addFx({ t: 0, x: o.wx, y: o.y, update(dt) { this.t += dt; return this.t < 300; }, draw() { context().save(); context().globalCompositeOperation = 'lighter'; context().globalAlpha = 1 - this.t / 300; context().fillStyle = '#ffe08a'; context().fillRect(worldToScreen(this.x) - 6, this.y - 160, 12, 180); context().restore(); } }); } },
+      addFx({ t: 0,visualKind:'weapon_holy',visualData:()=>({}), x: o.wx, y: o.y, update(dt) { this.t += dt; return this.t < 300; }, draw() { context().save(); context().globalCompositeOperation = 'lighter'; context().globalAlpha = 1 - this.t / 300; context().fillStyle = '#ffe08a'; context().fillRect(worldToScreen(this.x) - 6, this.y - 160, 12, 180); context().restore(); } }); } },
   void(x, y, e, D) { for (const o of near(x, y, 110, new Set())) { if (!o.isBoss) { o.vx += Math.sign(x - o.wx) * 5; } hurt(o, D * (o === e ? 1 : .6), '#d0a0ff'); } ring(x, y, '#a04aff', 70, 400, .8); addPart(x, y, '#8a2aff', 14, 5); },
   ghost(x, y, e, D) { for (const o of e ? [e] : near(x, y, 60, new Set(), 2)) hurt(o, D * 1.1, '#cfe4ff', true);
     guardSoul(player,300,now()); addPart(x, y, '#bfd8ff', 8, 3); },
@@ -99,7 +99,7 @@ function payload(x,y,e,D,w=snapshotSoul()){
 const fwd = () => player.dir;
 function slash(type,D,col,blade){
   const geo=slashGeometry(type,blade),dir=fwd(),origin=player.x+dir*geo.launch,y=player.y-5,soul=snapshotSoul(),hit=new Set();
-  addFx({t:0,x:origin,y,update(dt){if(player.dead)return false;const previous=this.x;this.t=Math.min(geo.ms,this.t+dt);const next=origin+dir*geo.range*this.t/geo.ms;
+  addFx({t:0,x:origin,y,visualKind:'weapon_slash',visualData:()=>({dir,geo,id:soul.id,col,mix:soul.mix}),update(dt){if(player.dead)return false;const previous=this.x;this.t=Math.min(geo.ms,this.t+dt);const next=origin+dir*geo.range*this.t/geo.ms;
     const wall=soulPassesWalls(soul.id)?Infinity:wallContact(platforms(),previous,y,next,y);
     this.x=Number.isFinite(wall)?previous+(next-previous)*wall:next;
     for(const e of foes()){if(hit.has(e))continue;const t=enemyContact(e,previous,y,next,y,geo.w*.65,geo.h);
@@ -107,9 +107,9 @@ function slash(type,D,col,blade){
     if(Number.isFinite(wall)){soulImpact(type,soul,this.x,y,geo.h*.6);return false;}
     return this.t<geo.ms;},draw(){if(canSee(this.x,y,110))drawSoulSlash(context(),worldToScreen(this.x),y,dir,geo,soul.id,col,this.t,soul.mix);}});
 }
-function soulImpact(type,soul,x,y,r){const ms=type==='bazooka'?540:320;addFx({t:0,update(dt){this.t+=dt;return this.t<ms;},draw(){if(!canSee(x,y,r+30))return;drawSoulImpact(context(),type,soul.id,soul.col||WSOUL_COL[soul.id],worldToScreen(x),y,this.t,ms,r,soul.mix);}});}
+function soulImpact(type,soul,x,y,r){const ms=type==='bazooka'?540:320;addFx({t:0,visualKind:'weapon_impact',visualData:()=>({type,id:soul.id,col:soul.col||WSOUL_COL[soul.id],x,y,ms,r,mix:soul.mix}),update(dt){this.t+=dt;return this.t<ms;},draw(){if(!canSee(x,y,r+30))return;drawSoulImpact(context(),type,soul.id,soul.col||WSOUL_COL[soul.id],worldToScreen(x),y,this.t,ms,r,soul.mix);}});}
 function traveller(o) {          // a moving hitbox that applies the payload to each foe once
-  o.t = 0; o.hit = new Set(); o.soul=snapshotSoul(); o.dir=fwd();
+  o.t = 0; o.hit = new Set(); o.soul=snapshotSoul(); o.dir=fwd();o.visualKind='weapon_carrier';o.visualData=()=>({type:o.type,id:o.soul.id,col:o.col,opts:{dir:o.dir,life:o.life,angle:o.angle||0,mix:o.soul.mix}});
   o.update = function (dt) {
     if(player.dead)return false;
     const step=Math.max(0,Math.min(dt,this.life-this.t))/16.667,px=this.x,py=this.y;this.t+=dt;
@@ -130,17 +130,17 @@ const SHAPES = {
   greatsword(D,col,def){slash('greatsword',D,col,def.blade||58);impact(6);},
   axe(D, col) { traveller({ type:'axe', x: player.x + fwd() * 20, y: player.y - 8, vx: fwd() * 9, r: 14, D, col, life: 1100, back: 330,
     draw(){if(!canSee(this.x,this.y))return;drawSoulMelee(context(),'axe',this.soul.id,col,worldToScreen(this.x),this.y,this.t,{dir:this.dir,life:this.life,mix:this.soul.mix});} }); },
-  scythe(D,col){const x=player.x,y=player.y,id=ws().id,mix=snapshotSoul()?.mix;addFx({t:0,update(dt){this.t+=dt;return this.t<360;},draw(){drawSoulMelee(context(),'scythe',id,col,worldToScreen(x),y,this.t,{life:360,mix});}});for(const e of near(x,y,115,new Set()))payload(e.wx,e.y,e,D);},
-  daggers(D, col) { for (const a of [-.18, 0, .18]) traveller({ type:'daggers', x: player.x + fwd() * 14, y: player.y - 8, vx: fwd() * Math.cos(a) * 10, vy: Math.sin(a) * 10, r: 8, D: D * .35, col, life: 380,
+  scythe(D,col){const x=player.x,y=player.y,id=ws().id,mix=snapshotSoul()?.mix;addFx({t:0,x,y,visualKind:'weapon_carrier',visualData:()=>({type:'scythe',id,col,opts:{life:360,mix}}),update(dt){this.t+=dt;return this.t<360;},draw(){drawSoulMelee(context(),'scythe',id,col,worldToScreen(x),y,this.t,{life:360,mix});}});for(const e of near(x,y,115,new Set()))payload(e.wx,e.y,e,D);},
+  daggers(D, col) { for (const a of [-.18, 0, .18]) traveller({ type:'daggers',angle:a, x: player.x + fwd() * 14, y: player.y - 8, vx: fwd() * Math.cos(a) * 10, vy: Math.sin(a) * 10, r: 8, D: D * .35, col, life: 380,
     draw(){if(!canSee(this.x,this.y))return;drawSoulMelee(context(),'daggers',this.soul.id,col,worldToScreen(this.x),this.y,this.t,{dir:this.dir,angle:a,life:this.life,mix:this.soul.mix});} }); },
   spear(D, col) { const dir=fwd(),id=ws().id,mix=snapshotSoul()?.mix,x0=player.x+dir*20,y=player.y-8,wall=soulPassesWalls(id)?Infinity:wallContact(platforms(),x0,y,x0+dir*260,y),length=260*Math.min(1,wall),x1=x0+dir*length;
     for(const e of foes())if(enemyContact(e,x0,y,x1,y,0,10)<=1&&(wall===Infinity||(e.wx-x0)*dir<length))payload(e.wx,e.y,e,D);
-    addFx({t:0,update(dt){this.t+=dt;return this.t<240;},draw(){drawSoulMelee(context(),'spear',id,col,worldToScreen(x0),y,this.t,{dir,life:240,length:Math.max(1,length),mix});}}); },
+    addFx({t:0,x:x0,y,visualKind:'weapon_carrier',visualData:()=>({type:'spear',id,col,opts:{dir,life:240,length:Math.max(1,length),mix}}),update(dt){this.t+=dt;return this.t<240;},draw(){drawSoulMelee(context(),'spear',id,col,worldToScreen(x0),y,this.t,{dir,life:240,length:Math.max(1,length),mix});}}); },
   gauntlets(D, col) { const t = foes().filter(e => (e.wx - player.x) * fwd() > -10 && Math.abs(e.wx - player.x) < 150).sort((a, b) => Math.abs(a.wx - player.x) - Math.abs(b.wx - player.x))[0];
     const id=ws().id,mix=snapshotSoul()?.mix,x=t?t.wx:player.x+fwd()*70,y=t?t.y:player.y; payload(x, y, t || null, D * .9);
-    addFx({t:0,update(dt){this.t+=dt;return this.t<320;},draw(){drawSoulMelee(context(),'gauntlets',id,col,worldToScreen(x),y,this.t,{life:320,mix});}}); },
+    addFx({t:0,x,y,visualKind:'weapon_carrier',visualData:()=>({type:'gauntlets',id,col,opts:{life:320,mix}}),update(dt){this.t+=dt;return this.t<320;},draw(){drawSoulMelee(context(),'gauntlets',id,col,worldToScreen(x),y,this.t,{life:320,mix});}}); },
   whip(D, col) { const ts = foes().filter(e => Math.hypot(e.wx - player.x, e.y - player.y) < 210).sort((a, b) => Math.abs(a.wx - player.x) - Math.abs(b.wx - player.x)).slice(0, 3);
-    const x=player.x,y=player.y-6,id=ws().id,mix=snapshotSoul()?.mix;for(const e of ts){const dx=e.wx-x,dy=e.y-y;addFx({t:0,update(dt){this.t+=dt;return this.t<250;},draw(){drawSoulMelee(context(),'whip',id,col,worldToScreen(x),y,this.t,{dx,dy,life:250,mix});}});payload(e.wx,e.y,e,D*.8);} },
+    const x=player.x,y=player.y-6,id=ws().id,mix=snapshotSoul()?.mix;for(const e of ts){const dx=e.wx-x,dy=e.y-y;addFx({t:0,x,y,visualKind:'weapon_carrier',visualData:()=>({type:'whip',id,col,opts:{dx,dy,life:250,mix}}),update(dt){this.t+=dt;return this.t<250;},draw(){drawSoulMelee(context(),'whip',id,col,worldToScreen(x),y,this.t,{dx,dy,life:250,mix});}});payload(e.wx,e.y,e,D*.8);} },
 };
 
 // class skills performed with this weapon release its soul once per cast (weaponarts.js)
