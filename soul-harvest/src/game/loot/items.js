@@ -413,3 +413,22 @@ export function upgradeItem(inst) {
   }
   return true;
 }
+
+// Strict validation for newly approved server records, not legacy save migration.
+export function validApprovedItem(i){
+ const own=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
+ if(!i||typeof i.uid!=='string'||!i.uid||i.uid.length>160||!own(ITEMS,i.slot)||!baseItem(i.slot,i.base)||!own(RARITY,i.rarity)||!Number.isSafeInteger(i.lv)||i.lv<1||i.lv>10000||!Array.isArray(i.affixes)||!Array.isArray(i.sockets)||i.sockets.length>3)return false;
+ const rar=RARITY[i.rarity],seen=new Set();
+ if(i.affixes.length+Number(!!i.elem)>rar.affix[1])return false;
+ for(const a of i.affixes){
+  if(!a||!own(AFFIXES,a.k)||seen.has(a.k)||!affixFits(a.k,i.slot,i.base)||!Number.isFinite(a.v))return false;
+  const range=affixRange(a.k,i.lv,i.rarity)||({ls:[1,3.5],ms:[2,4],pierce:[1,2]})[a.k];
+  if(!range||a.v<range[0]||a.v>range[1])return false;
+  seen.add(a.k);
+ }
+ if(i.elem){const range=elemRange(i.lv,i.rarity);if(i.slot!=='weapon'||!own(ELEMENTS,i.elem.t)||!Number.isFinite(i.elem.v)||i.elem.v<range[0]||i.elem.v>range[1])return false;}
+ if(i.special){if(!own(SPECIALS,i.special))return false;const spec=SPECIALS[i.special];if(rar.i<3||spec.mythic&&i.rarity!=='mythic'||!(spec.slot==='any'||spec.slot===(i.slot==='weapon'?'weapon':'armor')))return false;}
+ for(const g of i.sockets)if(g!==null&&(!g||!own(GEMS,g.t)||!Number.isInteger(g.tier)||g.tier<0||g.tier>2||g.soul&&!own(SOUL_FX,g.soul)))return false;
+ if(i.ammo&&(i.slot!=='weapon'||!own(AMMO,i.ammo)||!GUN_TYPES.has(baseItem(i.slot,i.base).type)))return false;
+ return true;
+}
