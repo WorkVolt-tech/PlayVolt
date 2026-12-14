@@ -454,11 +454,8 @@ function ClassTab({ w, onSkills }) {
           const locked = n.why && n.why !== 'Max rank' && n.why !== 'No skill points';
           return (
             <div key={n.id} className={'ct-node k-' + n.kind + (n.rank ? ' has' : '') + (locked && !n.rank ? ' locked' : '')} style={n.rank ? { borderColor: c.col } : undefined}>
-              <div className="ctn-top">
-                <span className="ctn-kind">{KIND[n.kind]}{n.need ? ` · needs ${n.need} pts` : ''}</span>
-                <span className="ctn-rank">{n.rank}/{n.max}</span>
-              </div>
-              <div className="ctn-name">{n.kind === 'active' ? <SkillIcon id={'c_'+n.id} fallback={n.icon}/> : n.icon} {n.name}</div>
+              <div className="ctn-top"><div className="ctn-name">{n.kind === 'active' ? <SkillIcon id={'c_'+n.id} fallback={n.icon}/> : n.icon} {n.name}</div><span className="ctn-rank">Rank {n.rank}/{n.max}</span></div>
+              <div className="ctn-kind">{KIND[n.kind]}{n.need ? ` · needs ${n.need} pts` : ''}</div>
               {n.rank > 0 && <div className="ctn-now">{n.now}</div>}
               {n.next && <div className="ctn-next">{n.rank ? 'Next: ' : ''}{n.next}</div>}
               {Boolean(n.art) && <div className="ctn-art">⚔ {n.art}</div>}
@@ -496,7 +493,7 @@ function PassiveSouls({host}){
        <button className={'eslot'+(slot===i?' sel':'')+(s.open?'':' locked')} disabled={!s.open} aria-pressed={slot===i} onClick={()=>setSlot(i)}>
         <span className="eslot-n">{i+1}</span><span className="eslot-icon">{s.open?(sv?<SkillIcon id={sv.id} fallback={sv.icon}/>: '—'):'🔒'}</span>
         <span className="eslot-name">{s.open?(sv?.name||'Empty'):'Level '+s.at}</span>
-        {sv&&<span className="eslot-effect">{sv.now}</span>}
+        {sv&&<span className="eslot-effect">Rank {sv.rank}</span>}
        </button>{sv&&s.open&&<button className="eslot-clear" aria-label={'Clear passive slot '+(i+1)} onClick={()=>{w.setPassive(i,null);bump(x=>x+1);}}>✕</button>}
       </div>;})}
     </div>
@@ -505,7 +502,7 @@ function PassiveSouls({host}){
    <div className="skill-catalog ps-list" aria-label="Collected passive skills">
     {list.map(s=><button key={s.id} className={'ps-soul'+(s.slot>=0?' on':'')} style={{borderColor:s.slot>=0?s.col:undefined}} onClick={()=>put(s.id)} disabled={!info.slots[slot]?.open}>
      <span className="ps-icon"><SkillIcon id={s.id} fallback={s.icon}/></span>
-     <span className="ps-text"><b>{s.name}</b><i>{s.soul} · R{s.rank}{s.slot>=0?' · Slot '+(s.slot+1):''}</i><span>{s.now}</span>{s.next&&<span className="skill-next">Next rank: {s.next}</span>}</span>
+     <span className="ps-text"><span className="skill-heading"><b className="skill-name">{s.name}</b><b className="skill-rank">Rank {s.rank}</b></span><i>{s.soul}{s.slot>=0?' · Slot '+(s.slot+1):''}</i><span className="skill-desc">{s.now}</span>{s.next&&<span className="skill-next">Next rank: {s.next}</span>}</span>
     </button>)}
     {!list.length&&<p className="skill-empty">{info.souls.length?'No matching passive skills.':'No souls collected yet. Defeat enemies to unlock passive skills.'}</p>}
    </div>
@@ -538,8 +535,9 @@ function SkillsTab({host}){
   <div className="skill-catalog skill-list" aria-label="Active skill collection">
    {list.map(x=>{const known=x.rank>0,inSlot=state.equip.indexOf(x.id);return <button key={x.id} className={'skill'+(known?'':' locked')+(inSlot>=0?' on':'')} disabled={!known} onClick={()=>put(x.id)}>
     <span className="skill-icon">{known?<SkillIcon id={x.id} fallback={x.icon}/>: '🔒'}</span>
-    <span className="skill-text"><span className="skill-name">{x.name}{known&&<span className="skill-rank"> · Rank {x.rank}{x.evolution?' · '+x.evolution:''}{inSlot>=0?' · Slot '+(inSlot+1):''}</span>}</span>
-     <span className="skill-desc">{x.desc} · {x.mp} MP · {(x.cd/1000).toFixed(1)}s</span>
+    <span className="skill-text"><span className="skill-heading"><span className="skill-name">{x.name}</span><span className="skill-rank">{known?`Rank ${x.rank}${x.cls?"/5":""}`:"Locked"}</span></span>
+     <span className="skill-meta">{x.mp} MP · {(x.cd/1000).toFixed(1)}s{x.evolution?' · '+x.evolution:''}{inSlot>=0?' · Slot '+(inSlot+1):''}</span>
+     <span className="skill-desc">{x.desc}</span>
      <span className="skill-from">{x.cls?'Class skill · rank '+x.rank+'/5':known?(x.next?'Souls '+x.count+'/'+x.next+' to rank '+(x.rank+1):'Max rank'):'Drops from: '+x.from}</span>
     </span>
    </button>;})}

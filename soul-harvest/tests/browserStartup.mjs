@@ -31,6 +31,25 @@ try{
  console.log('Main menu and playable canvas rendered without uncaught errors');
  await page.getByRole('button',{name:'Begin the hunt',exact:true}).click();
  assert.equal(await page.getByRole('dialog',{name:'Armory'}).count(),0);
+ // Check actual skill cards with long descriptions and all ranks at phone and desktop widths.
+ await page.evaluate(()=>{const d=window.soulHarvest.debug;d.player.level=50;d.world.prog.cls='soulreaver';d.world.prog.tree={reap:3,eternal:3,storm:3};d.world.prog.sp=40;for(const s of d.SOULS)d.soulInv[s.id]=3;});
+ await page.getByRole('button',{name:'⚔ Armory',exact:true}).click();
+ const arm=page.getByRole('dialog',{name:'Armory',exact:true});
+ await arm.getByRole('button',{name:/^Combat/}).click();
+ for(const size of [{width:390,height:844},{width:844,height:390},{width:1280,height:800}]){
+  await page.setViewportSize(size);
+  for(const [tab,selector] of [['Active Skills','.skill-catalog .skill'],['Passive Skills','.skill-catalog .ps-soul'],['Class','.ct-node']]){
+   await arm.getByRole('button',{name:new RegExp('^'+tab)}).click();
+   await arm.locator(selector).first().waitFor();
+   const result=await arm.locator(selector).evaluateAll(cards=>cards.map(card=>{
+    const name=card.querySelector('.skill-name,.ctn-name'),rank=card.querySelector('.skill-rank,.ctn-rank'),b=card.getBoundingClientRect();
+    return {name:name?.textContent,ok:[name,rank,...card.querySelectorAll('.skill-desc,.ctn-now,.ctn-next')].every(el=>{if(!el)return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1&&el.scrollHeight<=el.clientHeight+2;})};
+   }));
+   assert.ok(result.length&&result.every(r=>r.ok),JSON.stringify({size,tab,failures:result.filter(r=>!r.ok)}));
+  }
+ }
+ await arm.getByRole('button',{name:'Close',exact:true}).click();
+ console.log('SKILL_LAYOUT_AUDIT active, passive and class cards at phone portrait, landscape and desktop widths');
  // Verify the actual rendered world map, for every room (including optional and hidden areas).
  await page.keyboard.press('m');
  const mapDialog=page.getByRole('dialog',{name:'World Map',exact:true});

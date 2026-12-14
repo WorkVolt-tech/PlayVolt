@@ -752,3 +752,21 @@
 .wm-link{fill:none;stroke-linejoin:round;stroke-linecap:round;}.wm-link.shortcut{stroke:#b8a17a;stroke-dasharray:7 5;}.wm-link.active{stroke:#f0d080;stroke-width:3.5;}.wm-link.active.shortcut{stroke-dasharray:8 5;}.wm-link.sealed{stroke:#c84f68;stroke-dasharray:6 4;}.wm-link.active.sealed{stroke:#ef7488;}.wm-link-halo{fill:none;stroke:#100815;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;}
 
 .wm-exits{max-height:168px;overflow:auto;border:1px solid #574066;border-radius:6px;margin:0 0 8px;padding:7px 9px;}.wm-exit button{max-width:100%;}.wm-exits-head{position:sticky;top:0;background:#1a0e22;z-index:1;}
+
+/* Skill cards grow with content; names and ranks never share the description's line. */
+.skill-catalog{grid-auto-rows:max-content;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));}
+.skill-catalog .skill,.skill-catalog .ps-soul{height:auto;max-height:none;align-items:flex-start;overflow:visible;box-sizing:border-box;padding:8px;}
+.skill-catalog .skill-text,.skill-catalog .ps-text{min-width:0;flex:1 1 0;width:0;gap:3px;white-space:normal;}
+.skill-heading,.ctn-top{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;min-width:0;}
+.skill-heading .skill-name,.ctn-top .ctn-name{min-width:0;flex:1 1 auto;overflow-wrap:anywhere;white-space:normal;line-height:1.3;font-size:12px;font-weight:700;}
+.skill-heading .skill-rank,.ps-text .skill-heading .skill-rank,.ctn-rank{flex:0 0 auto;white-space:nowrap;font:600 10px/1.4 system-ui,sans-serif;color:#f3cf77;letter-spacing:0;text-transform:none;}
+.skill-catalog .skill-desc,.ctn-now,.ctn-next{font:11px/1.4 system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;overflow:visible;max-height:none;}
+.skill-meta,.ctn-kind{font:10px/1.3 system-ui,sans-serif;color:#b6a1c5;overflow-wrap:anywhere;text-transform:none;}
+.skill-catalog .skill-from{font:10px/1.3 system-ui,sans-serif;color:#b6a1c5;}
+.skill-slot-wrap .eslot-effect{white-space:normal;overflow-wrap:anywhere;max-width:100%;}
+.ct-nodes{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));grid-auto-rows:max-content;}
+.ct-node{min-width:0;overflow-wrap:anywhere;align-self:start;}
+.ctn-top{font-size:12px;text-transform:none;letter-spacing:0;}
+.ctn-learn,.ctn-equip{max-width:100%;white-space:normal;}
+@media(max-width:600px){.skill-page .skill-catalog,.ct-nodes{grid-template-columns:minmax(0,1fr);}.skill-heading .skill-name,.ctn-top .ctn-name{font-size:12px;}.skill-catalog .skill-desc,.ctn-now,.ctn-next{font-size:11px;}.skill-catalog .skill,.skill-catalog .ps-soul{padding:7px;gap:6px;}}
+@media(max-height:480px) and (orientation:landscape){.skill-slot-wrap .eslot-effect{display:block;flex:0 0 auto;}.skill-slot-wrap .eslot-name{min-width:0;}}

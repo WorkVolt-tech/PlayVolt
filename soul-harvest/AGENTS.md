@@ -384,3 +384,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Full world map audit
 - All 86 catalogue areas, 190 directional doors, 93 distinct inter-area pairs and the two internal Descent shortcut doors checked against canonical names and reciprocal destinations. Parallel Hall of Echoes/Ascension Spire normal and shortcut paths must remain distinct. Direct paths view limits the graph to selected area and its actual neighboring doors; list all individual exits above the graph including same-area shortcuts. Show all areas names every node. Do not claim browser verification before CI evidence.
+
+### Skill card readability
+- Keep skill names and ranks in a separate wrapping header with a nonshrinking rank label. Full descriptions grow vertically in readable system font; no clipping, ellipses or fixed-height rows. Keep equipped passive slots compact (name and rank, full bonuses in catalogue). Active mana/cooldown/evolution metadata separate from descriptions. Apply to active, passive and class tree screens. Verify actual rendered cards at phone portrait, phone landscape and desktop sizes; preserve skill mechanics and text.
