@@ -41,10 +41,9 @@ begin
   'stonePose',case when jsonb_typeof(pose_in->'stonePose'->'t')='number' then jsonb_build_object('t',greatest(0,least(1600,(pose_in->'stonePose'->>'t')::numeric))) end,
   'squash',case when jsonb_typeof(pose_in->'squash')='number' then greatest(-1,least(1,(pose_in->>'squash')::numeric)) end,
   'runPhase',case when jsonb_typeof(pose_in->'runPhase')='number' then greatest(0,least(10000000,(pose_in->>'runPhase')::numeric)) end,
-  'castCol',case when pose_in->>'castCol' ~ '^#[a-fA-F0-9]{6} where user_id=u and party_id=pid;
- return jsonb_build_object('party',pid,'peers',(select coalesce(jsonb_agg(jsonb_build_object('id',a.user_id,'name',left(coalesce(pr.nickname,'Player'),40),'pose',a.pose)),'[]'::jsonb) from soul_harvest_private.members a left join public.profiles pr on pr.id=a.user_id where a.party_id=pid and a.user_id<>u and a.pose_at>now()-interval '3 seconds' and a.pose->>'map'=m));
-end;$function$
- then pose_in->>'castCol' end,
+  'castCol',case when pose_in->>'castCol' ~ '^#[a-fA-F0-9]{6}$' then pose_in->>'castCol' end,
+  'objective',case when jsonb_typeof(pose_in->'objective')='object' and octet_length((pose_in->'objective')::text)<=2400 then
+    (select coalesce(jsonb_object_agg(key,value),'{}'::jsonb) from jsonb_each(pose_in->'objective') where key in ('main','quests')) end,
   'castId',left(pose_in->>'castId',48),'castForm',left(pose_in->>'castForm',48),
   'weaponVisual',case when jsonb_typeof(pose_in->'weaponVisual')='object' and octet_length((pose_in->'weaponVisual')::text)<=1300 then
     (select coalesce(jsonb_object_agg(key,value),'{}'::jsonb) from jsonb_each(pose_in->'weaponVisual') where key in ('blade','glow','trail'))
@@ -59,6 +58,6 @@ end;$function$
   'arts',(select coalesce(jsonb_agg(e order by ord),'[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(pose_in->'arts')='array' then pose_in->'arts' else '[]'::jsonb end) with ordinality t(e,ord) where ord<=8 and jsonb_typeof(e)='object' and octet_length(e::text)<=400)
  ));
  update soul_harvest_private.members set pose=clean,pose_at=now(),seen_at=now() where user_id=u and party_id=pid;
- return jsonb_build_object('party',pid,'peers',(select coalesce(jsonb_agg(jsonb_build_object('id',a.user_id,'name',left(coalesce(pr.nickname,'Player'),40),'pose',a.pose)),'[]'::jsonb) from soul_harvest_private.members a left join public.profiles pr on pr.id=a.user_id where a.party_id=pid and a.user_id<>u and a.pose_at>now()-interval '3 seconds' and a.pose->>'map'=m));
+ return jsonb_build_object('party',pid,'peers',(select coalesce(jsonb_agg(jsonb_build_object('id',a.user_id,'name',left(coalesce(pr.nickname,'Player'),40),'pose',case when a.pose->>'map'=m then a.pose else jsonb_build_object('map',a.pose->>'map','x',a.pose->'x','y',a.pose->'y','objective',a.pose->'objective') end)),'[]'::jsonb) from soul_harvest_private.members a left join public.profiles pr on pr.id=a.user_id where a.party_id=pid and a.user_id<>u and a.pose_at>now()-interval '3 seconds'));
 end;$function$
 ;
