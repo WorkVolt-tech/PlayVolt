@@ -372,6 +372,7 @@ const KIND = { active: 'Active skill', passive: 'Passive', enhance: 'Enhancement
 function ClassTab({ w, onSkills }) {
   const [, bump] = useState(0), [branch, setBranch] = useState(0), [msg, setMsg] = useState(''), [respec, setRespec] = useState(false);
   const t = w.treeInfo(), refresh = () => bump(x => x + 1);
+  if (!t.canChooseClass) return <div className="class-tab"><h3>🔒 Classes unlock at level {t.classUnlockLevel}</h3><p className="arm-help">Current level: {t.level}. Continue your adventure to unlock class selection. Your skill points will be available when you choose a class.</p><progress value={Math.min(t.level,t.classUnlockLevel)} max={t.classUnlockLevel}/></div>;
   if (!t.cls) {
     return (
       <div className="class-tab">
@@ -385,7 +386,7 @@ function ClassTab({ w, onSkills }) {
               <p className="cc-fit">Strong with: <b>{c.aff}</b></p>
               <p className="cc-fit" style={{ color: c.formCol }}>{c.form}</p>
               <p className="cc-fit">Shares attributes with: <b>{c.fit.best.join(', ')}</b> — any weapon works.</p>
-              <button className="cc-go" style={{ borderColor: c.col }} onClick={() => { w.pickClass(c.id); setBranch(0); refresh(); }}>Become a {c.name}</button>
+              <button className="cc-go" style={{ borderColor: c.col }} disabled={Boolean(c.locked)} onClick={() => { if (w.pickClass(c.id)) { setBranch(0); refresh(); } }}>Become a {c.name}</button>
             </div>
           ))}
         </div>
