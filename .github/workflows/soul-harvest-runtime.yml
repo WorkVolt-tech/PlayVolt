@@ -59,6 +59,12 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node tests/browserStartup.mjs
+      - name: Regular party stomp sender and receiving canvas
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-party-fx.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/partyImpactBrowser.mjs
       - name: Two-client authoritative story browser integration
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-authority.log 2>&1 &
