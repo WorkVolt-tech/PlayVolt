@@ -66,7 +66,7 @@ export function drawCharge(){drawMasteryCharge(player,type(),lvl(type()),fx,mome
 // ── melee helpers: a custom move on the knight, using the normal blade sweep ──
 function wave(dir,dist,dmgv,col,h=18){
  const w=createMasteryWave(player,dir,dist,dmgv);
- addFx({update(dt){return advanceMasteryWave(w,dt,game.enemies,(e,d)=>hurt(e,d,col));},
+ addFx({partyMasteryWave:()=>({x:w.x0+dir*w.t*.55,y:w.y,dir,col,height:h}),update(dt){return advanceMasteryWave(w,dt,game.enemies,(e,d)=>hurt(e,d,col));},
  draw(){const x=worldToScreen(w.x0+dir*w.t*.55),y=w.y;ctx.save();ctx.fillStyle=col;ctx.globalAlpha=.8;ctx.beginPath();ctx.moveTo(x-10,y+10);ctx.lineTo(x,y-h-Math.random()*6);ctx.lineTo(x+10,y+10);ctx.fill();ctx.restore();}});
 }
 function hurt(e, d, col) { if (e.dead) return; d = Math.max(1, Math.round(d)); e.lastWeapon = type(); e.hit(d); floatTxt(e.wx, e.y - 34, '-' + d, col); e.hitFlash = Math.max(e.hitFlash || 0, 90); }
