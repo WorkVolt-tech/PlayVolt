@@ -116,8 +116,8 @@ export class Enemy {
   update(dt) {
     this.blade = null;
     if (this.dead) { this.deathT--; return; }
-    if(updateSharedReplica(this,dt))return;
-    stepEnemyState(this,dt,{target:player,terrain:{groundAt,resolveGroundCollision,pushOutSolids,width:WORLD_W,height:MAP_H,ground:GROUND},ai:(e,dt)=>e.type.ai(e,dt)});
+    const replica=updateSharedReplica(this,dt);
+    if(!replica)stepEnemyState(this,dt,{target:player,terrain:{groundAt,resolveGroundCollision,pushOutSolids,width:WORLD_W,height:MAP_H,ground:GROUND},ai:(e,dt)=>e.type.ai(e,dt)});
     if (this.isBoss) { const pct = Math.ceil(this.hp / this.maxHp * 200) / 2; if (pct !== this.barPct) { this.barPct = pct; const f = document.getElementById('boss-hp-fill'); if (f) f.style.width = pct + '%'; } }
   }
   runAttack(dt) {
