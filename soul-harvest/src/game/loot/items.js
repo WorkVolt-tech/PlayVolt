@@ -82,8 +82,8 @@ export function affixRange(k,lv,rarity='common'){
   return [Math.max(step,Math.ceil(hi*.8/step)*step),hi];
 }
 // At 200 total LUK, core attribute affixes may roll twice and keep the
-// better value. Start at 5%, add 1 percentage point per 25 LUK, cap at 25%.
-export const luckyRollChance=luck=>Number.isFinite(luck)&&luck>=200?Math.min(.25,(125+luck-200)/2500):0;
+// better value. From 200 to 250 total LUK, scale 5% to 10%; gear cannot increase the bonus beyond 10%.
+export const luckyRollChance=luck=>Number.isFinite(luck)&&luck>=200?Math.min(.10,(luck-150)/1000):0;
 export function rollLuckyAttribute(min,max,step=1,luck=0,random=Math.random){
  const roll=()=>Math.max(min,Math.min(max,Math.round((min+random()*(max-min))/step)*step));
  const first=roll(),chance=luckyRollChance(luck);
