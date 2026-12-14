@@ -1,3 +1,4 @@
+import {drawPlungeShock,PLUNGE_VISUAL_MS} from '../combat/plungeVisual.js';
 import {glacierLocked,clearGlacierInputs} from '../combat/glacierChargeRules.js';
 import {stepWeaponAttack,stepCombatBodyPose} from '../combat/weaponAttackFrame.js';
 import {knock,resolvePlungeLanding} from '../combat/meleeRules.js';
@@ -134,7 +135,7 @@ export const player = {
   plungeLand() {
     endPlunge(this);
     shake.t = Math.max(shake.t, 12); S.hitStop = Math.max(S.hitStop, 70); flash('#221100', .25);
-    this.shock = { x: this.x, y: this.y + 18, life: 320 };
+    this.shock = { x: this.x, y: this.y + 18, life: PLUNGE_VISUAL_MS };
     for (let i = 0; i < 2; i++) { addPart(this.x - 20, this.y + 16, '#8a7a6a', 8, 5); addPart(this.x + 20, this.y + 16, '#ffaa44', 6, 5); }
     resolvePlungeLanding(this,game.enemies,S.kit.stats,game.spellPow,(e,d)=>e.hit(d),(e,d)=>floatTxt(e.wx,e.y-32,'-'+d,'#ff8844'));
   },
@@ -180,9 +181,7 @@ export const player = {
     }
     // plunge shockwave
     if (this.shock) {
-      const k = 1 - this.shock.life / 320, ssx = worldToScreen(this.shock.x);
-      ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#ffbb55'; ctx.lineWidth = 4 * (1 - k) + 1;
-      ctx.beginPath(); ctx.ellipse(ssx, this.shock.y, 20 + k * 90, 6 + k * 14, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      drawPlungeShock(ctx,worldToScreen(this.shock.x),this.shock.y,this.shock.life);
     }
     const flicker = this.iframes > 0 && !this.dashing && Math.floor(this.iframes / 80) % 2 === 0 && !this.wraith && !this.stonePose;
     if (flicker) return;
