@@ -20,7 +20,7 @@ export function stepWeaponAttack(f,dt,{speed,down,ok,attackHeld,autoFire,start,f
             f.vy = -d.rise; f.vx = f.dir * (d.drift || 0); f.onGround = false; f.riseUsed = true; f.flip = 0;
             particle(f.x, f.y + 16, '#ffd27a', 10, 4); impact(3);
           }
-          particle(f.x + f.dir * 30, f.y + d.oy, d.heavy ? '#ffaa44' : '#e8d8b0', d.heavy ? 10 : 5, d.heavy ? 6 : 4);
+          particle(f.x + f.dir * 30, f.y + (Number.isFinite(d.oy)?d.oy:-8), d.heavy ? '#ffaa44' : '#e8d8b0', d.heavy ? 10 : 5, d.heavy ? 6 : 4);
           if (d.heavy) impact(3);
         }
         whipFrame=traceAttack(f,a,prevT,getBlades)||whipFrame;
