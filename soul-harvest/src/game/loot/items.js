@@ -1,5 +1,5 @@
 // Loot: every piece of gear you find is its own roll — a base item (its look and base stats), an item level,
-import {GUARDIAN_SOULS,guardianSoul,guardianMarbleId} from './guardianSouls.js';
+import {GUARDIAN_SOULS,guardianSoul,guardianMarbleId,guardianFromMarble,guardianBaseChance,guardianRollChance} from './guardianSouls.js';
 import { CREATURE_SOULS } from '../combat/souls.js';
 import { ITEMS, itemDef, baseStats } from '../gear.js';
 import { WSOUL_COL, wsoulDesc } from './soulWeaponCatalogue.js';
@@ -249,7 +249,7 @@ for (const s of CREATURE_SOULS) {                         // creature-soul marbl
   const [a, b] = s.parents, A = SOUL_FX[a], B = SOUL_FX[b];
   SOUL_FX[s.id] = { of: s.from, col: s.col, desc: p => (a === b ? A.desc(p) : `${A.desc(Math.max(1, Math.round(p * .65)))} · ${B.desc(Math.max(1, Math.round(p * .65)))}`) };
 }
-for(const [id,g] of Object.entries(GUARDIAN_SOULS))SOUL_FX[guardianMarbleId(id)]={of:g.name,col:g.col,desc:p=>`8% chance on hit, 5-second cooldown: ${g.desc}`};
+for(const [id,g] of Object.entries(GUARDIAN_SOULS))SOUL_FX[guardianMarbleId(id)]={of:g.name,col:g.col,desc:(p,base)=>`${guardianBaseChance(base)}% base chance on hit, 5-second cooldown: ${g.desc}`};
 // stacking: the same soul in several marbles adds up, capped at power 5 (see loot/effects.js)
 export const infuseCost = tier => ({ souls: 15 * (tier + 1), dust: 6 * (tier + 1) });
 export const gemTierFor = lv => (lv >= 15 ? 2 : lv >= 8 ? 1 : 0);
@@ -333,7 +333,7 @@ export function rollItem(slot, base, lv, { rarity, floor, luck, rollLuck=0, setI
   if(g){
    inst.guardian=guardian;
    if(isWeapon)inst.soul=g.base;
-   else inst.sockets[0]={t:'sapphire',tier:2,soul:guardianMarbleId(guardian)};
+   else inst.sockets[0]={t:'sapphire',tier:2,soul:guardianMarbleId(guardian),procChance:guardianRollChance()};
   }
   return inst;
 }
@@ -347,9 +347,9 @@ function sumStat(inst, stat) {
 }
 // what one item adds to the knight (on top of its base item's own stats, which the look/loadout already counts)
 export function itemBonus(inst) {
-  const out = { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, hp: 0, def: 0, mp: 0, spell: 0, gold: 0, ms: 0, dmgPct: 0, elem: {}, specials: [], soulFx: {}, critDmg: 0, ec: 0, stagger: 0, apen: 0, mpen: 0, reload: 0, mag: 0, pierce: 0, radius: 0, manaCost: 0, castSpeed: 0, weaponMult: 0, skillPct: 0 };
+  const out = { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, hp: 0, def: 0, mp: 0, spell: 0, gold: 0, ms: 0, dmgPct: 0, elem: {}, specials: [], soulFx: {}, guardianRates:{}, critDmg: 0, ec: 0, stagger: 0, apen: 0, mpen: 0, reload: 0, mag: 0, pierce: 0, radius: 0, manaCost: 0, castSpeed: 0, weaponMult: 0, skillPct: 0 };
   for (const a of inst.affixes) { if (a.k in out.attr) out.attr[a.k] += a.v; else out[a.k] += a.v; }
-  for (const g of inst.sockets) if (g) { out[GEMS[g.t].stat] += GEMS[g.t].vals[g.tier]; if (g.soul) out.soulFx[g.soul] = (out.soulFx[g.soul] || 0) + g.tier + 1; }
+  for (const g of inst.sockets) if (g) { out[GEMS[g.t].stat] += GEMS[g.t].vals[g.tier]; if (g.soul) out.soulFx[g.soul] = (out.soulFx[g.soul] || 0) + g.tier + 1; if(guardianFromMarble(g.soul))out.guardianRates[g.soul]=Math.max(out.guardianRates[g.soul]||0,guardianBaseChance(g.procChance)); }
   const lb = levelBonus(inst); for (const k in lb) out[k] += lb[k];               // the item's own level
   if (inst.elem) out.elem[inst.elem.t] = (out.elem[inst.elem.t] || 0) + inst.elem.v;
   if (inst.special) out.specials.push(inst.special);
@@ -398,7 +398,7 @@ export function itemCard(inst) {
   if (inst.ammo && AMMO[inst.ammo]) lines.push({ t: `Loaded: ${AMMO[inst.ammo].name} rounds — ${AMMO[inst.ammo].desc}`, c: AMMO[inst.ammo].col });
   if(inst.guardian&&guardianSoul(inst.guardian)){const g=guardianSoul(inst.guardian);lines.push({t:g.name+': '+g.desc,c:g.col});}
   if (inst.soul && inst.slot === 'weapon' && !inst.guardian) { const b = baseItem('weapon', inst.base); lines.push({ t: wsoulDesc(b.type, inst.soul), c: WSOUL_COL[inst.soul] }); }
-  for (const g of inst.sockets) lines.push(g ? { t: `Socket: ${gemName(g)}${g.soul ? ' · ' + SOUL_FX[g.soul].desc(g.tier + 1) : ''}`, c: GEMS[g.t].col, marble: { ...g, scol: g.soul ? SOUL_FX[g.soul].col : null } } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
+  for (const g of inst.sockets) lines.push(g ? { t: `Socket: ${gemName(g)}${g.soul ? ' · ' + SOUL_FX[g.soul].desc(g.tier + 1,g.procChance) : ''}`, c: GEMS[g.t].col, marble: { ...g, scol: g.soul ? SOUL_FX[g.soul].col : null } } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
   return { name: itemName(inst), rarity: r.name, col: itemColor(inst), sub: `${set?'Set ('+r.name+')':r.name}${inst.slot === 'weapon' ? ' ' + FAMILY_NAME[FAMILY[(baseItem('weapon', inst.base) || {}).type]] : ''} · Requires level ${inst.lv}`, lines };
 }
 export const salvageValue = inst => ({ dust: RARITY[inst.rarity].dust, gold: Math.round((4 + inst.lv * 2) * (1 + RARITY[inst.rarity].i)) });
@@ -490,7 +490,7 @@ export function validApprovedItem(i){
  }
  if(i.elem){const range=elemRange(i.lv,i.rarity);if(i.slot!=='weapon'||!own(ELEMENTS,i.elem.t)||!Number.isFinite(i.elem.v)||i.elem.v<range[0]||i.elem.v>range[1])return false;}
  if(i.special){if(!own(SPECIALS,i.special))return false;const spec=SPECIALS[i.special];if(rar.i<3||spec.mythic&&i.rarity!=='mythic'||!(spec.slot==='any'||spec.slot===(i.slot==='weapon'?'weapon':'armor')))return false;}
- for(const g of i.sockets)if(g!==null&&(!g||!own(GEMS,g.t)||!Number.isInteger(g.tier)||g.tier<0||g.tier>2||g.soul&&!own(SOUL_FX,g.soul)))return false;
+ for(const g of i.sockets)if(g!==null&&(!g||!own(GEMS,g.t)||!Number.isInteger(g.tier)||g.tier<0||g.tier>2||g.soul&&!own(SOUL_FX,g.soul)||g.procChance!==undefined&&(!guardianFromMarble(g.soul)||g.procChance!==guardianBaseChance(g.procChance))))return false;
  if(i.guardian&&(!guardianSoul(i.guardian)||i.rarity!=='mythic'||i.slot==='weapon'&&i.soul!==guardianSoul(i.guardian).base))return false;
  if(i.setId&&(!own(SETS,i.setId)||setFor(i)!==i.setId))return false;
  if(i.ammo&&(i.slot!=='weapon'||!own(AMMO,i.ammo)||!GUN_TYPES.has(baseItem(i.slot,i.base).type)))return false;
