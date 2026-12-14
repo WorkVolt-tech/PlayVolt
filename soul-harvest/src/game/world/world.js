@@ -1,3 +1,4 @@
+import {resumeMap,safeResumePosition} from './resumeLocation.js';
 import {sharedCombatMap} from '../mapVisit.js';
 import {replaceSharedActor} from '../combat/sharedEnemyRoster.js';
 import {trialSlot,TRIAL_TYPES} from '../combat/sharedTrialRules.js';
@@ -81,7 +82,8 @@ function gearFrom(ids, equipped, rar, lv) {
 export function snapshot() {
   const p = world.prog;
   return { v: 1, journey:p.journey||0,achievements:[...(p.achievements||[])],title:p.title||null,essence:p.essence||0,evolution:p.evolution||null, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
-    equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId==='ascension_tower'?'echo_throne':world.mapId,
+    equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: player.dead?(WAYSTONE_MAP[p.waystone]||START.map):world.mapId==='ascension_tower'?'echo_throne':world.mapId,
+    position:player.dead?null:safeResumePosition(player.onGround?player:player.safe,world.map,platforms,player.w,player.h),
     waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
 }
 
@@ -185,7 +187,8 @@ export function startWorld(equippedIds = []) {
   player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp;
   updateHP(); updateMP(); updateXP(); updateSouls(); updateSoulPanel(); updateSkillBar(); updatePotions(); updateGold();
   const ws = world.prog.waystone;
-  loadMap(LAB?'soul_lab':WAYSTONE_MAP[ws]||START.map,ws);
+  const destination=LAB?'soul_lab':resumeMap(d,MAPS,WAYSTONE_MAP[ws],START.map);
+  loadMap(destination,ws,!LAB&&d?.map===destination?d.position:null);
   if(LAB)labTargets('cluster');
   else checkTrials(); // recover already-earned adventure requirements on loaded saves
   if (!LAB&&!world.prog.flags.prologue && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'story', first: true }), 400);   // first thing: the story; class selection waits until level 25
@@ -196,7 +199,7 @@ function addGold(n) { if(practice)return; world.prog.gold = Math.max(0, world.pr
 
 // ── loading a map ─────────────────────────────────
 function refreshEncounterDamage(){const m=world.map;if(!m)return;S.foeDmg=S.mode==='curse'?(S.curses.includes('damage')?1.5:1.15)*encounterBalance(m.lvl,player.level,1).damage:S.mode==='lair'?1.1+Math.min(1.2,player.level*.035):S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage; if(S.mode==='world')S.foeDmg*=journeyBalance(S.journey).damage;}
-export function loadMap(id, at) {
+export function loadMap(id, at, resumePosition=null) {
   const m = MAPS[id]; if (!m) return;
   if(m.dailyBoss && m.dailyBoss!==dailyLairBoss().id){loadMap('boss_lair',m.dailyBoss);return;}
   world.mapId = id; world.map = m; S.journey=world.prog.journey||0;
@@ -240,6 +243,8 @@ export function loadMap(id, at) {
   // place the knight at the portal / waystone he arrives by
   const spot = world.portals.find(p => p.id === at) || (world.waystone && world.waystone.id === at ? world.waystone : null) || world.portals[0] || { x: 200, y: m.floor };
   Object.assign(player, { x: spot.x + (spot === world.waystone ? 30 : 0), y: spot.y - player.h / 2 - 1, vx: 0, vy: 0, onGround: false, atk: null, atkBox: null, dashing: false, plunging: false, dropPlat: null, hang: null, climb: null, gliding: false, stonePose: null });
+  const savedPosition=safeResumePosition(resumePosition,m,platforms,player.w,player.h);
+  if(savedPosition)Object.assign(player,savedPosition);
   player.safe = { x: player.x, y: player.y };
   transferSummons(player);
   updateCam(true);
@@ -248,7 +253,7 @@ export function loadMap(id, at) {
   document.getElementById('wave-display').textContent = S.mode === 'survival' ? 'WAVE 0' : (S.journey?'NG+'+S.journey+' · ':'')+(reg.name === m.name ? m.name : reg.name + ' · ' + m.name);
   world.banner = { t: 2600, title: m.name, sub: reg.name + (reg.lvl ? ' — ' + reg.lvl : '') };
   advanceMapVisit();
-  if (S.mode !== 'survival') save();
+  save();
   if(world.lair){const l=world.lair;l.done=!!world.prog.flags['lair_clear_'+l.daily.day];notif(l.done?'Daily boss already defeated — return tomorrow for a new challenger.':'Lair of the Seven — three waves, then an unknown boss.');document.getElementById('wave-display').textContent=l.done?'DAILY LAIR · CLEARED':'DAILY LAIR · PREPARE';}
 }
 function spawnFrom(s) {
@@ -848,7 +853,7 @@ export function updateWorld(dt) {
   }
   S.interact = false;
   if (world.map.safe && player.hp < player.maxHp && (world.saveT % 500) < dt) { player.hp = Math.min(player.maxHp, player.hp + 2); updateHP(); }   // town: slow heal
-  if ((world.saveT += dt) > 20000) { world.saveT = 0; if (S.mode !== 'survival') save(); }
+  if ((world.saveT += dt) > 20000) { world.saveT = 0; save(); }
 }
 // ── adventures ──
 export function trialProgress(r) {
