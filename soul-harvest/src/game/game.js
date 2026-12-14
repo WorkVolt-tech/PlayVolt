@@ -13,6 +13,7 @@ import { enemyContact } from './loot/soulCombatChecks.js';
 import { lootMult, meleeDamage, spellBonus } from './combat/attrs.js';
 import { ptsHitRect, ptsNearPoint } from './combat/blade.js';
 import { tryClash } from './combat/clash.js';
+import {activeClash,clashEnemyLocked} from './combat/clashRules.js';
 import { ART_MODE, castPlan, drawClass, updateClass } from './combat/classes.js';
 import { updateCreatureGuard } from './combat/creatureSkills.js';
 import { backstabBonus, drawCharge, onMasteryHit, stunBonus } from './combat/mastery.js';
@@ -151,8 +152,9 @@ export const game = {
   update(dt) {
     if (player.dead) { clearSummons(); updateSummons(dt,player,this.enemies); return; }
     pruneSharedEnemies();
-    withPlayerVisuals(()=>player.update(dt));
-    if (player.atkBox) for (const e of this.enemies) if (!sharedFollower(e)&&tryClash(e)) return;
+    const online=sharedWorld();
+    if(!(online&&activeClash(S.clash)))withPlayerVisuals(()=>player.update(dt));
+    if (player.atkBox) for (const e of this.enemies) if (!sharedFollower(e)&&tryClash(e)){if(!online)return;break;}
     this.waveT += dt;
     this.spellPow = formSpellPow(player.level, S.kit.stats.spell, S.kit.stats.spellPct || 0) ?? Math.round((player.level * 5 + S.kit.stats.spell + spellBonus()) * (1 + (S.kit.stats.spellPct || 0) / 100));   // a class's soul form changes which attributes power soul skills
     for (const s of this.spawnQ) { s.delay -= dt; if (s.delay <= 0) { this.enemies.push(new Enemy(s.t, s.wx, GROUND - s.t.h / 2 - 2)); s.done = true; } }
@@ -162,11 +164,11 @@ export const game = {
       if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
     }
     withPlayerVisuals(()=>updateSummons(dt,player,this.enemies));
-    for (const e of this.enemies) if (e.dead || e.sharedSpawnDelay>0 || isActive(e)||sharedFollower(e)) e.update(dt);      // far-away enemies sleep
+    for (const e of this.enemies) if (!(online&&clashEnemyLocked(S.clash,e))&&(e.dead || e.sharedSpawnDelay>0 || isActive(e)||sharedFollower(e))) e.update(dt);      // far-away enemies sleep
     pruneSharedEnemies(); // No client-only reinforcements or unregistered enemies in a shared encounter.
     updateHazards(dt); withPlayerVisuals(()=>{updateEffects(dt); updateClass(dt); updateForms(dt); updateCreatureGuard(dt);});
     // Preserve original local ownership and activity filtering.
-    separateGroundEnemies(this.enemies.filter(e=>!e.dead&&!e.type.flying&&isActive(e)&&!sharedFollower(e)));
+    separateGroundEnemies(this.enemies.filter(e=>!e.dead&&!e.type.flying&&isActive(e)&&!sharedFollower(e)&&!(online&&clashEnemyLocked(S.clash,e))));
     // Shared original enemy projectile travel and contact resolution.
     stepEnemyShots(enemyShots,{
       target:()=>player,contacts:()=>[{player,atkBox:player.atkBox,box:playerBox()}],

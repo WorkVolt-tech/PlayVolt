@@ -6,6 +6,8 @@ import { clearSummons, soldiers } from './combat/summons.js';
 import { meleeDamage } from './combat/attrs.js';
 import { drawPts } from './combat/blade.js';
 import { drawClash, updateClash } from './combat/clash.js';
+import {sharedWorld} from './sharedCombat.js';
+import {activeClash} from './combat/clashRules.js';
 import { installCreatureSkills } from './combat/creatureSkills.js';
 import { cancelCharge, masteryFx } from './combat/mastery.js';
 import { ammo, wshots } from './combat/ranged.js';
@@ -65,7 +67,13 @@ let acc = 0, networkPaused = false;
 const visualBudget=createVisualBudget();
 function simulate(dt) {
   if (S.gamePaused || S.armoryOpen || S.focusLost || networkPaused) return;
-  if (S.hitStop > 0) S.hitStop -= dt; else if (S.clash && !S.clash.result) updateClash(dt); else { if (S.clash) updateClash(dt); game.update(dt); updateWorld(dt); }
+  if(sharedWorld()){
+    // Hit-stop and blade locks never suspend the online map. Only the involved actors lock.
+    S.hitStop=0;
+    if(activeClash(S.clash))player.tickClashVitals(dt);
+    if(S.clash)updateClash(dt);
+    game.update(dt);updateWorld(dt);
+  }else if (S.hitStop > 0) S.hitStop -= dt; else if (S.clash && !S.clash.result) updateClash(dt); else { if (S.clash) updateClash(dt); game.update(dt); updateWorld(dt); }
   updateCam();
 }
 function step(ts) {

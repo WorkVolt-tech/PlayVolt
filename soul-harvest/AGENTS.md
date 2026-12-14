@@ -363,3 +363,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Ground shadow (2026-12-14)
 - World player and party peers project the black contact shadow onto the nearest active terrain below their feet, never draw a sprite-attached shadow in the air. Respect ledges, drops, moving/disabled platforms, pits and vertical camera offset. Keep portrait shadows and intentional combat afterimages unchanged. Regression tests cover terrain selection and projection.
+
+### Blade clashes (2026-12-14)
+- Only sword/blades, greatsword, daggers, axe and scythe can start blade locks, via either detection path. Online combat must not pause unrelated enemies, players, projectiles or hazards for a clash or impact. Participants remain vulnerable to outside damage; a damaging hit on the player interrupts the lock, and enemy death releases it. Preserve solo freeze behavior. Server-authority and legacy shared-client paths both enforce this rule; live two-player verification required.

@@ -13,7 +13,7 @@ import { tickCombo, tickAttackBuffer, bufferAttack, beginAttack, finishAttack, c
 // The knight: movement, jumping, dashing, crouching, melee timeline, damage, levelling; and the melee move sets.
 import { damageTaken, poise } from '../combat/attrs.js';
 import { bbox, sweep } from '../combat/blade.js';
-import { dizzy } from '../combat/clash.js';
+import { dizzy,cancelOnlineClash } from '../combat/clash.js';
 import { cheatDeath, wardAbsorb } from '../combat/classes.js';
 import { creatureGuard } from '../combat/creatureSkills.js';
 import { defenseNow, guardBlock } from '../combat/defense.js';
@@ -53,12 +53,14 @@ export const player = {
   dead: false, healCD: 0, mp: 60, maxMp: 60, potions: { hp: 2, mp: 1 }, potionCD: 0, wraithT: 0,
 
   takeDmg(d,fromX){
+    const hpBefore=this.hp;
     takeDamage(this,d,fromX,{
       scaleIncoming:d=>Math.max(1,Math.round(d*S.foeDmg*sharedDamageMultiplier())),onDodge,guardBlock,soulPhase,creatureGuard,
       damageTaken,guardHit,wardAbsorb,cheatDeath,poise,unstoppable,hasArmor:()=>S.ATK.trait.armor,
       particle:addPart,text:floatTxt,flashFx:flash,updateMP,updateHP,
       impact:(stop,sh)=>{S.hitStop=Math.max(S.hitStop,stop);shake.t=Math.max(shake.t,sh);},showMsg
     });
+    if(this.hp<hpBefore)cancelOnlineClash();
   },
 
   drinkPotion(kind) {
@@ -85,6 +87,8 @@ export const player = {
   atk: null, comboStep: 0, buffer: 0, coyote: 0, jumpBuf: 0, airJumps: 1, airDash: true,
   crouching: false, crouchAmt: 0, dropPlat: null, dropHold: false, clock: 0, lastDownTap: -1e9, dodgeT: 0, dodged: false, stunT: 0, chillT: 0, dot: null,
   ghosts: [], squash: 0, lean: 0, flip: 0, runPhase: 0, plunging: false, shock: null,
+
+  tickClashVitals(dt){tickDefenseTimers(this,dt);tickResources(this,dt,{ghost:g=>this.ghosts.push(g),updateMP});stepStatus(this,dt,{clearInput:clearTaps,particle:addPart,text:floatTxt,updateHP,visualRandom:Math.random});this.clock+=dt;}
 
   update(dt) {
     if (this.dead) return;

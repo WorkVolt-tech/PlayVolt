@@ -8,7 +8,7 @@ function fixture(){
  const e={key:'e:0',wx:150,y:80,w:20,h:40,hp:100,dir:-1,animT:0,clashCD:0,state:'active',stateT:20,type:{armor:false},atk:{swing:true,box:()=>{},windup:400},blade:[125,80],cool:0};
  const entities=new Map([[e.key,e]]),terrain={width:1000,platforms:[]};
  const c=createStoryClashes({entities,terrain});
- const make=id=>{const f={id,x:100,y:80,w:22,h:36,hp:100,dir:1,animT:0,connected:true,atk:{def:{id:'slash',a0:100,a1:300},t:100},atkBox:{pts:[125,80]}};let input={};return {fighter:f,moves:{trait:{}},press:v=>input=v,consumeClashInput:()=>{const v=input;input={};return v;},resolveDamage:({damage})=>{f.hp-=damage;}};};
+ const make=id=>{const f={id,x:100,y:80,w:22,h:36,hp:100,dir:1,animT:0,connected:true,atk:{def:{id:'slash',a0:100,a1:300},t:100},atkBox:{pts:[125,80]}};let input={};return {fighter:f,moves:{type:'sword',trait:{}},press:v=>input=v,consumeClashInput:()=>{const v=input;input={};return v;},resolveDamage:({damage})=>{f.hp-=damage;}};};
  return {c,e,a:make('a'),b:make('b'),entities};
 }
 test('one enemy generation locks one seat, other seat continues, attack edges win',()=>{
@@ -43,4 +43,18 @@ test('status overlays draw finite geometry only for living visible entities',()=
  drawStoryStatus(ctx,f);assert.equal(draws,8);const before=draws;drawStoryStatus(ctx,{...f,dead:true});assert.equal(draws,before);
  const e={y:120,h:40,statusVisuals:['poison','bleed','burn','hex']};drawEnemyStatus(ctx,e,100);assert.equal(draws,before+4);
  drawEnemyStatus(ctx,{...e,hidden:true},100);assert.equal(draws,before+4);
+});
+
+test('only five blade families clash via either contact path',()=>{
+ for(const type of ['sword','greatsword','daggers','axe','scythe','spear','gauntlets','whip','staff','bow','crossbow','wand','rifle','pistol','machinegun','bazooka','rapier']){
+  const allowed=['sword','greatsword','daggers','axe','scythe'].includes(type);
+  const q=fixture();q.a.moves.type=type;assert.equal(q.c.scan(q.a),allowed,type);
+  const z=fixture();z.a.moves.type=type;assert.equal(z.c.contact(z.a,{kind:'melee',attack:{swing:true},enemy:z.e}),allowed,type);
+ }
+});
+test('outside damage interrupts only affected lock; other actors stay active',()=>{
+ const {c,e,a,b}=fixture();assert.equal(c.scan(a),true);assert.equal(c.locked(b),false);
+ e.hp-=12;c.prune();assert.equal(c.locked(a),true); // teammate can damage the locked enemy
+ a.fighter.hp-=10;c.prune();assert.equal(c.locked(a),false);assert.equal(c.enemyLocked(e),false);
+ const q=fixture();q.c.scan(q.a);q.e.hp=0;q.e.dead=true;q.c.prune();assert.equal(q.c.locked(q.a),false);
 });

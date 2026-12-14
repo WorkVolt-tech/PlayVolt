@@ -1,5 +1,10 @@
 // Original blade-lock mechanics. Presentation and multiplayer ownership are adapters.
 import {ptsMeet} from './blade.js';
+// Only these melee weapon types support blade locks. Other families retain normal combat.
+const CLASH_WEAPONS=new Set(['greatsword','sword','daggers','axe','scythe']);
+export const canBladeClash=type=>CLASH_WEAPONS.has(type);
+export const activeClash=c=>Boolean(c&&!c.result);
+export const clashEnemyLocked=(c,e)=>activeClash(c)&&c.e===e;
 export const CLASH_PUSH={skeleton:.17,blood_knight:.3,boss:.36};
 export function bladesMeet(p,e){
  if(!p.atkBox||e.dead||e.hidden||e.clashCD>0||!e.atk||!e.atk.swing||!e.atk.box)return false;

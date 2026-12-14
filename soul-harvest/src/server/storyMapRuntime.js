@@ -23,7 +23,7 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
  const players=new Map();let frame=0,stepping=false,faulted=false,events=[];
  let clashes;
  const enemy=createStoryEnemyRuntime(map,{party,journey,random,
-  resolveDamage:(f,hit)=>{const p=players.get(f.id);return p?.fighter===f?(clashes?.contact(p,hit)===true||p.resolveDamage(hit)):false;},
+  resolveDamage:(f,hit)=>{const p=players.get(f.id);if(p?.fighter!==f)return false;if(clashes?.contact(p,hit)===true)return true;const before=f.hp;const result=p.resolveDamage(hit);if(f.hp<before&&clashes?.locked(p))clashes.release(f.id,true);return result;},
   onDefeat:event=>{const eligibleSeats=party.filter(f=>f.rewardEligible&&f.connected!==false&&!f.dead&&f.hp>0&&f.map===map&&Math.abs(f.x-event.x)<900&&Math.abs(f.y-event.y)<520).map(f=>f.id);events.push({...event,frame,journey,eligibleSeats});}
  });
  clashes=createStoryClashes({entities:enemy.entities,terrain:enemy.terrain});
