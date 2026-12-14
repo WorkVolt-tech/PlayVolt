@@ -3,14 +3,15 @@ import {createSnapshotClock,sendDecision} from './partyTiming.js';
 const endpoint='wss://soul-harvest-realtime-preview.ancmarx.workers.dev/room';
 const mono=()=>performance.now();
 export function createPartySocket(host,onStatus){
- let socket=null,room=null,ready=false,stopped=false,seq=0,attempt=0,next=0,peers=new Map(),clocks=new Map(),sendTimer=null,authTimer=null,retryTimer=null,started=0,lastPong=0,pingAt=-Infinity,blockedSince=null,rtt=0,linkStatus='',stream='',lastReport=0,discarded=0;
+ let socket=null,room=null,ready=false,stopped=false,offline=false,seq=0,attempt=0,next=0,peers=new Map(),clocks=new Map(),sendTimer=null,authTimer=null,retryTimer=null,started=0,lastPong=0,pingAt=-Infinity,blockedSince=null,rtt=0,linkStatus='',stream='',lastReport=0,discarded=0;
  const status=message=>{if(message!==linkStatus){linkStatus=message;onStatus(message);}};
  const publish=()=>host.setPartyPeers([...peers.values()]);
  const close=()=>{clearInterval(sendTimer);clearInterval(authTimer);clearTimeout(retryTimer);sendTimer=authTimer=retryTimer=null;ready=false;peers.clear();clocks.clear();lastPong=rtt=0;pingAt=-Infinity;blockedSince=null;linkStatus='';const s=socket;socket=null;if(s){s.onopen=s.onmessage=s.onerror=s.onclose=null;try{s.close()}catch{}}};
- const reconnect=(reason)=>{close();if(stopped||!room)return;status('Party reconnecting · '+reason);const delay=Math.min(15000,500*2**Math.min(attempt++,5));next=mono()+delay;retryTimer=setTimeout(connect,delay+5);};
+ const reconnect=(reason)=>{close();if(stopped||offline||!room)return;status('Party reconnecting · '+reason);const delay=Math.min(15000,500*2**Math.min(attempt++,5));next=mono()+delay;retryTimer=setTimeout(connect,delay+5);};
  const auth=async(s,type)=>{const {data}=await db.auth.getSession();if(s!==socket||s.readyState!==1)return;if(!data.session?.access_token){reconnect('session expired');return;}s.send(JSON.stringify({type,token:data.session.access_token}));};
  function connect(){
-  if(stopped||!room||socket||mono()<next)return;
+  if(stopped||offline||!room||socket||mono()<next)return;
+  clearTimeout(retryTimer);retryTimer=null;
   let s;try{s=new WebSocket(endpoint+'?party='+encodeURIComponent(room));}catch{reconnect('socket unavailable');return;}
   socket=s;started=mono();stream=crypto.randomUUID();seq=0;
   retryTimer=setTimeout(()=>{if(s===socket&&!ready)reconnect('handshake timeout');},10000);
@@ -49,5 +50,5 @@ export function createPartySocket(host,onStatus){
   s.onerror=()=>{if(s===socket)reconnect('socket error');};
   s.onclose=()=>{if(s===socket)reconnect('connection closed');};
  }
- return {setRoom(id){if(id!==room){close();room=id;attempt=0;next=0;}connect();},isReady:()=>ready,status:()=>linkStatus||'Party connected · WebSocket',stop(){stopped=true;close();}};
+ return {setRoom(id){if(id!==room){close();room=id;attempt=0;next=0;publish();}connect();},offline(){offline=true;close();publish();},wake(){offline=false;next=0;attempt=0;connect();},isReady:()=>ready,status:()=>linkStatus||'Party connected · WebSocket',stop(){stopped=true;close();}};
 }
