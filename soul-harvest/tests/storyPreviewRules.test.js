@@ -1,3 +1,4 @@
+import {drawClassBuffs,drawAscendedBuffs} from '../src/game/combat/classBuffVisuals.js';
 import {STORY_TEST_CLASSES} from '../src/game/combat/storyTestClasses.js';
 import {drawSpecialClassVisual} from '../src/game/combat/specialClassVisuals.js';
 import {createStoryWeaponArts} from '../src/server/storyWeaponArts.js';
@@ -185,5 +186,19 @@ test('specialized class casts transmit their actual render state and draw origin
    for(const o of f.abilityFX.specialClass){assert.equal(o.update,undefined);if(o.visualKind===kind)seen=true;drawSpecialClassVisual(o.visualKind,JSON.parse(JSON.stringify(o)),o.data,{ctx,player:f,worldToScreen:x=>x,glow:numeric});}
   }
   assert.ok(seen,testClassSkill+' missing visual state');assert.ok(draws>start,testClassSkill+' never drew');
+ }
+});
+
+test('all five original persistent class buffs publish and render server-owned visual state',()=>{
+ const rules=createStoryPreviewRules({map:'road1',seed:()=>42}),base={weapon:'rusty_sword',defense:'dash'};
+ let draws=0;const numeric=(...args)=>{assert.ok(args.filter(x=>typeof x==='number').every(Number.isFinite));draws++;};
+ const ctx=new Proxy({globalAlpha:1},{get:(o,k)=>o[k]??numeric,set:(o,k,v)=>(o[k]=v,true)});
+ for(const [testClassSkill,key] of [['bastion','ward'],['deadeye','deadeye'],['spirits','spirits'],['eternal','eternal'],['thralls','thralls']]){
+  const m=rules.create([{...base,testClassSkill},base]);let first=null,start=draws;
+  for(let i=0;i<90;i++){if(i%6===0)rules.input(m,0,{seq:i,held:i===24?{skill2:true}:{}});rules.tick(m);const f=rules.snapshot(m).fighters[0],rows=f.abilityFX.classBuffs;
+   for(const o of rows){assert.equal(o.d,undefined);assert.equal(o.last,undefined);assert.equal(o.cd,undefined);if(o.key===key){if(first===null)first=o.visualId;else assert.equal(o.visualId,first);}}
+   const buffs=Object.fromEntries(rows.map(o=>[o.key,o])),deps={ctx,worldToScreen:x=>x,glow:numeric,drawBat:numeric};drawClassBuffs(buffs,f,deps);drawAscendedBuffs(buffs,f,deps);
+  }
+  assert.notEqual(first,null,testClassSkill+' did not publish buff');assert.ok(draws>start,testClassSkill+' did not render');
  }
 });
