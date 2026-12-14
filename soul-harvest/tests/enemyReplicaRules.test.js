@@ -122,3 +122,21 @@ test('Tower catalogue preserves original escalation and five-floor guardian rota
  assert.equal(resumeMap({map:'ascension_tower'},{ascension_tower:{mode:'tower'},haven:{}},'haven','haven',true),'ascension_tower');
  assert.equal(resumeMap({map:'ascension_tower'},{ascension_tower:{mode:'tower'},haven:{}},'haven','haven'),'haven');
 });
+
+import {specialPlan,specialSlot,specialRoster,specialLast} from '../src/game/combat/sharedSpecialRules.js';
+test('every daily lair and curse uses a stable shared catalogue and original stage counts',()=>{
+ const lairs=['morph','beast','speed','summon','magic','ranged','physical'];
+ const curses={blood:'physical',hollow:'summon',citadel:'ranged',night:'speed',abyss:'magic'};
+ for(const [map,boss,counts] of [...lairs.map(id=>['lair_chamber_'+id,id,[4,6,7,1]]),...Object.entries(curses).map(([id,boss])=>['curse_'+id,boss,[4,5,6,7,1]])]){
+  assert.equal(specialLast(map),counts.length);
+  for(let i=0;i<counts.length;i++){
+   const stage=i+1,period=20000,plan=specialPlan(map,period,stage,{x:700,boss});
+   assert.equal(plan.length,counts[i]);assert.ok(plan.every(d=>d.type&&d.boss===(stage===counts.length)));
+   assert.equal(new Set(plan.map(d=>d.key)).size,plan.length);
+   if(stage===counts.length)assert.equal(plan[0].type,boss);
+   for(const d of plan)assert.deepEqual(specialSlot(d.key),{period,stage,index:d.index});
+   const roster=specialRoster([{key:'boss_special_p19999_s5_0'},...plan.map(d=>({key:d.key,pose:{specialAnchor:d.anchor}}))],period);
+   assert.equal(roster.stage,stage);assert.deepEqual(specialPlan(map,period,stage,{x:roster.anchor,boss}),plan);
+  }
+ }
+});
