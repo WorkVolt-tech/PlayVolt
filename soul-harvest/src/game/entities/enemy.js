@@ -57,6 +57,7 @@ const adaptiveRules=createAdaptiveAttacks({
   m.mutationOwner=e;m.rise=0;m.alertT=30;game.enemies.push(m);
  }
 });
+export const sharedAdaptiveAttacks=()=>adaptiveRules.byId;
 export class Enemy {
   constructor(type, wx, y, opts = {}) {
     this.type = type; this.wx = wx; this.y = y;
@@ -215,7 +216,10 @@ export function drawRing(e, sx) {
 export function shoot(e, ang, speed, opts) {
   const shot=createEnemyShot(e,ang,speed,opts);
   enemyShots.push(shot);
-  const {wx,y,vx,vy,r,dmg,col,life,grav,roll,elem}=shot;emitSharedAttack('shot',e,{x:wx,y,vx,vy,r,dmg,col,life,grav,roll,elem});
+  publishEnemyShot(e,shot);
+}
+export function publishEnemyShot(e,shot){
+ const {wx,y,vx,vy,r,dmg,col,life,grav,roll,elem,visual,spin,rot}=shot;emitSharedAttack('shot',e,{x:wx,y,vx,vy,r,dmg,col,life,grav,roll,elem,visual,spin,rot});
 }
 // ground enemies climb after the player: hop onto the platform above when close enough
 export function climb(e) { return climbEnemy(e,player); }
