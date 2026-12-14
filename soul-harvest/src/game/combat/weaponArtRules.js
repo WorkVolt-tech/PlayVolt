@@ -31,25 +31,25 @@ const around = (x, y, R, h = 90) => foes().filter(e => Math.abs(e.wx - x) < R &&
 const closestTo = (list, x) => list.slice().sort((a, b) => Math.abs(a.wx - x) - Math.abs(b.wx - x));
 function hasTarget(mode, R) { const x = player.x, y = player.y; return mode === 'area' ? around(x, y, R || 160).length > 0 : ahead(x, y, player.dir, artReach(), 110).length > 0; }
 
-function fx(ms, draw) { addFx({ t: 0, update(dt) { this.t += dt; return this.t < ms; }, draw() { draw(this.t / ms); } }); }
+function fx(ms, draw,visual=null) { addFx({ t: 0,visual:visual?{...visual,ms}:null, update(dt) { this.t += dt; return this.t < ms; }, draw() { draw(this.t / ms); } }); }
 function slash(x, y, dir, R, col, a0 = -1.1, a1 = 1.0, ms = 240, w = 6) {
   fx(ms, k => { const sx = worldToScreen(x); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = w * (1 - k * .5);
-    ctx.beginPath(); if (dir > 0) ctx.arc(sx, y, R, a0, a1); else ctx.arc(sx, y, R, Math.PI - a1, Math.PI - a0); ctx.stroke(); ctx.restore(); });
+    ctx.beginPath(); if (dir > 0) ctx.arc(sx, y, R, a0, a1); else ctx.arc(sx, y, R, Math.PI - a1, Math.PI - a0); ctx.stroke(); ctx.restore(); },{kind:'slash',x,y,dir,R,col,a0,a1,w});
 }
 function thrust(x, y, dir, len, col, ms = 200) {
   fx(ms, k => { const sx = worldToScreen(x), e = len * Math.min(1, k * 3); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx + dir * e, y); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(sx + dir * (e + 10), y); ctx.lineTo(sx + dir * e, y - 5); ctx.lineTo(sx + dir * e, y + 5); ctx.fill(); ctx.restore(); });
+    ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx + dir * e, y); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(sx + dir * (e + 10), y); ctx.lineTo(sx + dir * e, y - 5); ctx.lineTo(sx + dir * e, y + 5); ctx.fill(); ctx.restore(); },{kind:'thrust',x,y,dir,len,col});
 }
 function ringFx(x, y, R, col, ms = 360, flat = .4) {
-  fx(ms, k => { const sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 5 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(sx, y, 8 + k * R, (8 + k * R) * flat, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); });
+  fx(ms, k => { const sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 5 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(sx, y, 8 + k * R, (8 + k * R) * flat, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); },{kind:'ring',x,y,R,col,flat});
 }
 function tracer(x0, y0, x1, y1, col, ms = 110) {
-  fx(ms, k => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(worldToScreen(x0), y0); ctx.lineTo(worldToScreen(x1), y1); ctx.stroke(); ctx.restore(); });
+  fx(ms, k => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(worldToScreen(x0), y0); ctx.lineTo(worldToScreen(x1), y1); ctx.stroke(); ctx.restore(); },{kind:'tracer',x0,y0,x1,y1,col});
   addPart(x0, y0, '#fff2b0', 2, 2);
 }
 // a projectile drawn as an arrow, bolt, bullet, rocket, orb, axe or spark
 function shot(o) {
-  return missile({ wx: o.x, y: o.y, vx: o.vx, vy: o.vy, r: o.r || 7, dmg: 0, life: o.life || 900, pierce: true, left: o.pierce || 1, homing: o.homing || 0, gravity: o.grav || 0, trailN: 6,
+  return missile({ visualKind:o.kind,txt:o.col,wx: o.x, y: o.y, vx: o.vx, vy: o.vy, r: o.r || 7, dmg: 0, life: o.life || 900, pierce: true, left: o.pierce || 1, homing: o.homing || 0, gravity: o.grav || 0, trailN: 6,
     onTick: o.tick,
     impact(m, e) { if (!e) { if (o.end && !m.ended) { m.ended = true; o.end(m.wx, m.y); } return; } o.hit(e, m); if (--m.left <= 0) { m.life = 0; if (o.end && !m.ended) { m.ended = true; o.end(m.wx, m.y); } } },
     draw() { drawShot(this, o.kind, o.col); } });
@@ -89,7 +89,7 @@ const STRIKE = {
   gauntlets(c, x, y, d) { [.35, .35, .5].forEach((m, i) => later(i * 110, () => { const px = player.x, dd = player.dir; addPart(px + dd * 34, player.y - 6, c.col, 4, 3);
     for (const e of ahead(px, player.y, dd, 95)) { c.hit(e, m, i === 2 ? 2 : 2); if (i === 2 && !e.isBoss) e.vy = Math.min(e.vy || 0, -6); } if (i === 2) slash(px + dd * 20, player.y, dd, 30, c.col, -2.2, -.4, 200, 5); })); },
   whip(c, x, y, d) { fx(260, k => { const sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = c.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, y - 8);
-      ctx.quadraticCurveTo(sx + d * 110, y - 60 * (1 - k), sx + d * 225, y - 4); ctx.stroke(); ctx.restore(); });
+      ctx.quadraticCurveTo(sx + d * 110, y - 60 * (1 - k), sx + d * 225, y - 4); ctx.stroke(); ctx.restore(); },{kind:'whip',x,y,dir:d,col:c.col});
     addPart(x + d * 220, y - 4, '#ffffff', 5, 4);
     for (const e of ahead(x, y, d, 230, 55)) { const far = (e.wx - x) * d > 140; c.hit(e, far ? 1.25 : .6, far ? 3 : 1); } },
   bow(c, x, y, d) { const t = closestTo(ahead(x, y, d, 520, 160), x)[0]; const tx = t ? t.wx : x + d * 220, ty = t ? t.y : y;
@@ -120,7 +120,7 @@ const AREA = {
   daggers(c, x, y, R) { const ts = closestTo(around(x, y, R * 1.2, 100), x).slice(0, 4); if (!ts.length) { slash(x, y, 1, 40, c.col, -Math.PI, Math.PI); return; }
     const x0 = player.x; ts.forEach((e, i) => later(i * 90, () => { if (!isCurrent(e)) return; ghost({ x: player.x, y: player.y, dir: player.dir, life: 10 }); player.x = e.wx - Math.sign(e.wx - x0 || 1) * 18; player.iframes = Math.max(player.iframes, 200); thrust(player.x, player.y - 4, Math.sign(e.wx - player.x) || 1, 30, c.col, 120); c.hit(e, .9, 2); }));
     later(ts.length * 90 + 40, () => { ghost({ x: player.x, y: player.y, dir: player.dir, life: 10 }); }); },
-  spear(c, x, y, R) { fx(320, k => { const sx = worldToScreen(x), a = k * Math.PI * 2; ctx.save(); ctx.globalAlpha = 1 - k * .7; ctx.strokeStyle = c.col; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx - Math.cos(a) * 90, y - Math.sin(a) * 30); ctx.lineTo(sx + Math.cos(a) * 90, y + Math.sin(a) * 30); ctx.stroke(); ctx.restore(); });
+  spear(c, x, y, R) { fx(320, k => { const sx = worldToScreen(x), a = k * Math.PI * 2; ctx.save(); ctx.globalAlpha = 1 - k * .7; ctx.strokeStyle = c.col; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx - Math.cos(a) * 90, y - Math.sin(a) * 30); ctx.lineTo(sx + Math.cos(a) * 90, y + Math.sin(a) * 30); ctx.stroke(); ctx.restore(); },{kind:'pinwheel',x,y,col:c.col});
     for (const e of around(x, y, R * .7, 70)) c.hit(e, 1, 9); },
   axe(c, x, y, R) { const last = new Map();
     addFx({ t: 0, update(dt) { this.t += dt; for (let i = 0; i < 2; i++) { const a = this.t * .012 + i * Math.PI, ax = player.x + Math.cos(a) * 70, ay = player.y - 6 + Math.sin(a) * 26;
@@ -140,7 +140,7 @@ const AREA = {
   machinegun(c, x, y, R) { for (let i = 0; i < 12; i++) later(i * 50, () => { player.dir = i < 6 ? 1 : -1; gunShot(c, player.x, player.y, player.dir, .2, null, (random() - .5) * .14); }); },
   rifle(c, x, y, R) { [1, -1].forEach((d, k) => { for (let i = 0; i < 3; i++) later(k * 260 + i * 75, () => { player.dir = d; gunShot(c, player.x, player.y, d, .35, null, 0, 2); }); }); },
   bazooka(c, x, y, R) { player.vy = Math.min(player.vy, -9); player.onGround = false; blast(x, y + 10, R * 1.05 * radiusMul(), c.col, (e, m) => c.hit(e, 1.1 * m, 8)); addPart(x, y + 14, '#9a9a9a', 14, 5); },
-  staff(c, x, y, R) { ringFx(x, y, R * radiusMul(), c.col, 420, .55); fx(260, k => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(worldToScreen(x), y, c.col, 40 * (1 - k), .6); ctx.restore(); });
+  staff(c, x, y, R) { ringFx(x, y, R * radiusMul(), c.col, 420, .55); fx(260, k => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(worldToScreen(x), y, c.col, 40 * (1 - k), .6); ctx.restore(); },{kind:'nova',x,y,col:c.col});
     for (const e of around(x, y, R * radiusMul(), 90)) c.hit(e, 1, 6); },
   wand(c, x, y, R) { const ts = closestTo(around(x, y, R * 1.6, 140), x).slice(0, 6);
     ts.forEach((e, i) => later(i * 60, () => { const d = Math.sign(e.wx - player.x) || 1; shot({ x: player.x + d * 12, y: player.y - 14, vx: d * 6, vy: -3, kind: 'spark', col: c.col, homing: .2, life: 1200, hit: f => c.hit(f, .8, 1) }); })); },
