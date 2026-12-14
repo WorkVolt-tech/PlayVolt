@@ -704,7 +704,7 @@ MAPS.echo_throne={name:'The Empty Throne',region:'echo',theme:'abyss',w:2600,h:6
  ground:[[0,580,2600,40]],plats:[[420,500,160],[1050,480,180],[1830,500,160]],
  portals:[{id:'west',x:40,y:580,to:'echo_archive',at:'east',label:'Archive of Lost Names'}],
  spawns:[],boss:{t:'sovereign',x:1550,y:580,name:'THE HOLLOW SOVEREIGN',hp:10500,flag:'echo_sovereign',pattern:'tentacle',appearance:'abyss',drop:['weapon','echo_crownblade']}};
-// Repeatable solo Tower of Ascension, unlocked after the original campaign.
+// Repeatable Tower of Ascension, unlocked after the original campaign.
 REGIONS.tower={name:'Tower of Ascension',lvl:'Endless challenge'};
 MAPS.echo_throne.portals.push({id:'tower',x:2460,y:580,to:'ascension_tower',at:'west',label:'Tower of Ascension',need:'echo_sovereign',sealMsg:'Defeat the Hollow Sovereign first.'});
 MAPS.ascension_tower={name:'Tower of Ascension',region:'tower',theme:'clock',w:2200,h:620,floor:580,lvl:25,foe:1,mode:'tower',
