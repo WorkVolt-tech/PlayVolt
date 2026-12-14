@@ -6,7 +6,9 @@ import {player} from './entities/player.js';
 import {addPart} from './core/util.js';
 import {world} from './world/world.js';
 import {moveAngle,moveExt} from './combat/bladeRules.js';
-const peers=new Map();
+import {mapVisit,peerVisible,shareableMap} from './mapVisit.js';
+const peers=new Map();let localVisit=-1;
+function resetLocalVisit(){const v=mapVisit();if(localVisit!==v){localVisit=v;peers.clear();events=[];lastAttack=null;attackEvent=null;lastDash=lastGlide=false;}}
 // Render between confirmed snapshots instead of repeatedly predicting and correcting jumps.
 // Use monotone Hermite interpolation: smooth acceleration without overshooting a landing or apex.
 function axisBetween(a,b,k,span,axis,velocity){
@@ -37,7 +39,7 @@ function samplePeer(r,now,dt){
 let events=[],lastAttack=null,attackEvent=null,lastDash=false,lastGlide=false,lastMap=null,serial=0;
 const session=Math.random().toString(36).slice(2);
 export function capturePartyActions(){
- const now=performance.now();
+ resetLocalVisit();const now=performance.now();
  if(lastMap!==world.mapId){events=[];lastAttack=null;attackEvent=null;lastDash=false;lastGlide=false;lastMap=world.mapId;}
  const emit=(kind,extra={})=>{const e={id:session+':'+(++serial),kind,at:now,x:player.x,y:player.y,dir:player.dir,...extra};events.push(e);return e;};
  if(player.atk&&player.atk!==lastAttack){const d=player.atk.def;const def={};for(const k of ['from','to','a0','a1','dur','blade','thrust','jabs','off','both','heavy','aim','whipStyle','id'])if(d[k]!==undefined)def[k]=d[k];if(d.shot)def.shot=true;attackEvent=emit('attack',{def,weapon:S.kit?.ids.weapon});}
@@ -47,17 +49,18 @@ export function capturePartyActions(){
  events=events.filter(e=>now-e.at<1400).slice(-12);
 }
 export function partyPose(){
- if(world.mapId==='practice_lab'||!world.mapId||!world.prog||!S.kit?.look)return null;
+ resetLocalVisit();
+ if(!shareableMap(world.mapId)||!world.prog||!S.kit?.look)return null;
  const k=S.kit,l=k.look,g=k.ids;
- return {weaponVisual:weaponVisual(k.gear.weapon),attackState:player.atk&&attackEvent?{id:attackEvent.id,def:attackEvent.def,t:player.atk.t,dir:player.dir,weapon:g.weapon}:null,actions:events.map(({at,...e})=>({...e,age:Math.round(performance.now()-at)})),map:world.mapId,x:Math.round(player.x*10)/10,y:Math.round(player.y*10)/10,vx:player.vx,vy:player.vy,glide:!!player.gliding,plunge:!!player.plunging,guard:!!player.guarding,wraith:!!player.wraith,hang:!!player.hang,cling:!!player.cling,crouch:player.crouchAmt||0,lean:player.lean||0,flip:player.flip||0,angle:player.swordAngle(),cast:player.castT||0,dir:player.dir,ground:!!player.onGround,moving:Math.abs(player.vx)>.8,dash:!!player.dashing,dead:!!player.dead,body:l.body,skin:l.skin,hairStyle:l.hairStyle,hairColor:l.hairColor,eyes:l.eyes,weapon:g.weapon,head:g.head,chest:g.chest,cloak:g.cloak,hands:g.hands,feet:g.feet,evolution:world.prog.evolution||null};
+ return {mapVisit:mapVisit(),weaponVisual:weaponVisual(k.gear.weapon),attackState:player.atk&&attackEvent?{id:attackEvent.id,def:attackEvent.def,t:player.atk.t,dir:player.dir,weapon:g.weapon}:null,actions:events.map(({at,...e})=>({...e,age:Math.round(performance.now()-at)})),map:world.mapId,x:Math.round(player.x*10)/10,y:Math.round(player.y*10)/10,vx:player.vx,vy:player.vy,glide:!!player.gliding,plunge:!!player.plunging,guard:!!player.guarding,wraith:!!player.wraith,hang:!!player.hang,cling:!!player.cling,crouch:player.crouchAmt||0,lean:player.lean||0,flip:player.flip||0,angle:player.swordAngle(),cast:player.castT||0,dir:player.dir,ground:!!player.onGround,moving:Math.abs(player.vx)>.8,dash:!!player.dashing,dead:!!player.dead,body:l.body,skin:l.skin,hairStyle:l.hairStyle,hairColor:l.hairColor,eyes:l.eyes,weapon:g.weapon,head:g.head,chest:g.chest,cloak:g.cloak,hands:g.hands,feet:g.feet,evolution:world.prog.evolution||null};
 }
 export function setPartyPeers(rows){
- const now=performance.now(),seen=new Set();
- for(const r of rows){const p=r.pose;if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.map!==world.mapId)continue;seen.add(r.id);const old=peers.get(r.id);const transport=r.transport||'rpc';const same=old?.pose.map===p.map&&old.transport===transport&&old.stream===r.stream;if(same&&transport==='ws'&&old.seq===r.seq)continue;const received=Number.isFinite(r.received)?r.received:now;const appearance=appearanceKey(p);const kit=old?.appearance===appearance?old.kit:resolvePeerKit(p);const changed=!same||p.x!==old.pose.x||p.y!==old.pose.y||p.vx!==old.pose.vx||p.vy!==old.pose.vy||p.moving!==old.pose.moving||p.ground!==old.pose.ground;const snap=!same||(transport==='ws'&&received-(old.samples.at(-1)?.t??received)>350)||Math.hypot(p.x-old.pose.x,p.y-old.pose.y)>320;const samples=snap?[]:old.samples;const last=samples[samples.length-1];const gap=last?received-last.t:80;const interval=snap?(transport==='ws'?34:80):gap>10?old.interval*.85+Math.min(200,gap)*.15:old.interval;if(!last||received>last.t&&(transport==='ws'||changed||received-last.t>=Math.max(100,interval*1.5))){samples.push({...p,t:received});while(samples.length>2&&(samples.length>24||received-samples[0].t>500))samples.shift();}peers.set(r.id,{name:r.name,pose:p,kit,appearance,renderAppearance:same?old.renderAppearance:null,renderKit:same?old.renderKit:null,transport,stream:r.stream,seq:r.seq,samples,interval,playhead:snap?NaN:old.playhead,x:snap?p.x:old.x,y:snap?p.y:old.y,seen:Number.isFinite(r.seen)&&transport==='ws'?r.seen:now,sample:changed?received:old.sample,frame:same?old.frame:now,fx:same?old.fx:0,ghosts:same?old.ghosts:[],actions:same?old.actions:new Set(),attack:same?old.attack:null,attackQueue:same?old.attackQueue:[],attackTime:same?old.attackTime:0,runPhase:same?old.runPhase:0,dashUntil:same?old.dashUntil:0,glideUntil:same?old.glideUntil:0});}
+ resetLocalVisit();const now=performance.now(),seen=new Set();
+ for(const r of rows){const p=r.pose;if(!peerVisible(p,world.mapId))continue;seen.add(r.id);const old=peers.get(r.id);const transport=r.transport||'rpc';const same=old?.pose.map===p.map&&old.pose.mapVisit===p.mapVisit&&old.transport===transport&&old.stream===r.stream;if(same&&transport==='ws'&&old.seq===r.seq)continue;const received=Number.isFinite(r.received)?r.received:now;const appearance=appearanceKey(p);const kit=old?.appearance===appearance?old.kit:resolvePeerKit(p);const changed=!same||p.x!==old.pose.x||p.y!==old.pose.y||p.vx!==old.pose.vx||p.vy!==old.pose.vy||p.moving!==old.pose.moving||p.ground!==old.pose.ground;const snap=!same||(transport==='ws'&&received-(old.samples.at(-1)?.t??received)>350)||Math.hypot(p.x-old.pose.x,p.y-old.pose.y)>320;const samples=snap?[]:old.samples;const last=samples[samples.length-1];const gap=last?received-last.t:80;const interval=snap?(transport==='ws'?34:80):gap>10?old.interval*.85+Math.min(200,gap)*.15:old.interval;if(!last||received>last.t&&(transport==='ws'||changed||received-last.t>=Math.max(100,interval*1.5))){samples.push({...p,t:received});while(samples.length>2&&(samples.length>24||received-samples[0].t>500))samples.shift();}peers.set(r.id,{name:r.name,pose:p,kit,appearance,renderAppearance:same?old.renderAppearance:null,renderKit:same?old.renderKit:null,transport,stream:r.stream,seq:r.seq,samples,interval,playhead:snap?NaN:old.playhead,x:snap?p.x:old.x,y:snap?p.y:old.y,seen:Number.isFinite(r.seen)&&transport==='ws'?r.seen:now,sample:changed?received:old.sample,frame:same?old.frame:now,fx:same?old.fx:0,ghosts:same?old.ghosts:[],actions:same?old.actions:new Set(),attack:same?old.attack:null,attackQueue:same?old.attackQueue:[],attackTime:same?old.attackTime:0,runPhase:same?old.runPhase:0,dashUntil:same?old.dashUntil:0,glideUntil:same?old.glideUntil:0});}
  for(const id of peers.keys())if(!seen.has(id))peers.delete(id);
 }
 export function drawPartyPeers(){
- const now=performance.now();
+ resetLocalVisit();const now=performance.now();
  for(const [id,r] of peers){if(now-r.seen>2500){peers.delete(id);continue;}const latest=r.pose;if(latest.map!==world.mapId||latest.dead)continue;const dt=Math.min(50,Math.max(0,now-r.frame));r.frame=now;const p=samplePeer(r,now,dt);const key=appearanceKey(p);if(r.renderAppearance!==key){r.renderKit=key===r.appearance?r.kit:resolvePeerKit(p);r.renderAppearance=key;}const kit=r.renderKit;const vx=Number.isFinite(p.vx)?p.vx:0,vy=Number.isFinite(p.vy)?p.vy:0;const x=r.x-cam.x,y=r.y-cam.y;
  for(const e of Array.isArray(latest.actions)?latest.actions.slice(-12):[]){
  if(!e||typeof e.id!=='string'||r.actions.has(e.id))continue;r.actions.add(e.id);
