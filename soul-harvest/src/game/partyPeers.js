@@ -1,3 +1,5 @@
+import {drawPartyFx} from './partyFx.js';
+import {sanitizeFxList,interpolateFx,EVENT_LIMIT} from './partyFxRules.js';
 import {restAngle} from './gear.js';
 import {weaponVisual,appearanceKey,resolvePeerKit} from './partyAppearance.js';
 import {drawHero} from './hero.js';
@@ -33,7 +35,7 @@ function samplePeer(r,now,dt){
  const span=Math.max(1,b.t-a.t),k=(r.playhead-a.t)/span;
  r.x=axisBetween(a,b,k,span,'x','vx');
  r.y=axisBetween(a,b,k,span,'y','vy');
- const p=k<.5?a:b;if(a.attackState?.id&&a.attackState.id===b.attackState?.id)return {...p,attackState:{...a.attackState,t:a.attackState.t+(b.attackState.t-a.attackState.t)*k}};return p;
+ const p={...(k<.5?a:b),fx:interpolateFx(a.fx,b.fx,k)};if(a.attackState?.id&&a.attackState.id===b.attackState?.id)return {...p,attackState:{...a.attackState,t:a.attackState.t+(b.attackState.t-a.attackState.t)*k}};return p;
 }
 
 let events=[],lastAttack=null,attackEvent=null,lastDash=false,lastGlide=false,lastMap=null,serial=0;
@@ -52,7 +54,7 @@ export function partyPose(){
  resetLocalVisit();
  if(!shareableMap(world.mapId)||!world.prog||!S.kit?.look)return null;
  const k=S.kit,l=k.look,g=k.ids;
- return {mapVisit:mapVisit(),weaponVisual:weaponVisual(k.gear.weapon),attackState:player.atk&&attackEvent?{id:attackEvent.id,def:attackEvent.def,t:player.atk.t,dir:player.dir,weapon:g.weapon}:null,actions:events.map(({at,...e})=>({...e,age:Math.round(performance.now()-at)})),map:world.mapId,x:Math.round(player.x*10)/10,y:Math.round(player.y*10)/10,vx:player.vx,vy:player.vy,glide:!!player.gliding,plunge:!!player.plunging,guard:!!player.guarding,wraith:!!player.wraith,hang:!!player.hang,cling:!!player.cling,crouch:player.crouchAmt||0,lean:player.lean||0,flip:player.flip||0,angle:player.swordAngle(),cast:player.castT||0,dir:player.dir,ground:!!player.onGround,moving:Math.abs(player.vx)>.8,dash:!!player.dashing,dead:!!player.dead,body:l.body,skin:l.skin,hairStyle:l.hairStyle,hairColor:l.hairColor,eyes:l.eyes,weapon:g.weapon,head:g.head,chest:g.chest,cloak:g.cloak,hands:g.hands,feet:g.feet,evolution:world.prog.evolution||null};
+ return {mapVisit:mapVisit(),weaponVisual:weaponVisual(k.gear.weapon),attackState:player.atk&&attackEvent?{id:attackEvent.id,def:attackEvent.def,t:player.atk.t,dir:player.dir,weapon:g.weapon}:null,actions:events.map(({at,...e})=>({...e,age:Math.round(performance.now()-at)})),map:world.mapId,x:Math.round(player.x*10)/10,y:Math.round(player.y*10)/10,vx:player.vx,vy:player.vy,glide:!!player.gliding,plunge:!!player.plunging,guard:!!player.guarding,wraith:!!player.wraith,hang:!!player.hang,cling:!!player.cling,crouch:player.crouchAmt||0,lean:player.lean||0,flip:player.flip||0,angle:player.swordAngle(),cast:player.castT||0,castCol:player.castCol,castId:player.castId,castForm:player.castForm,dir:player.dir,ground:!!player.onGround,moving:Math.abs(player.vx)>.8,dash:!!player.dashing,dead:!!player.dead,body:l.body,skin:l.skin,hairStyle:l.hairStyle,hairColor:l.hairColor,eyes:l.eyes,weapon:g.weapon,head:g.head,chest:g.chest,cloak:g.cloak,hands:g.hands,feet:g.feet,evolution:world.prog.evolution||null};
 }
 export function setPartyPeers(rows){
  resetLocalVisit();const now=performance.now(),seen=new Set();
@@ -61,7 +63,7 @@ export function setPartyPeers(rows){
 }
 export function drawPartyPeers(){
  resetLocalVisit();const now=performance.now();
- for(const [id,r] of peers){if(now-r.seen>2500){peers.delete(id);continue;}const latest=r.pose;if(latest.map!==world.mapId||latest.dead)continue;const dt=Math.min(50,Math.max(0,now-r.frame));r.frame=now;const p=samplePeer(r,now,dt);const key=appearanceKey(p);if(r.renderAppearance!==key){r.renderKit=key===r.appearance?r.kit:resolvePeerKit(p);r.renderAppearance=key;}const kit=r.renderKit;const vx=Number.isFinite(p.vx)?p.vx:0,vy=Number.isFinite(p.vy)?p.vy:0;const x=r.x-cam.x,y=r.y-cam.y;
+ for(const [id,r] of peers){if(now-r.seen>2500){peers.delete(id);continue;}const latest=r.pose;if(latest.map!==world.mapId||latest.dead)continue;const dt=Math.min(50,Math.max(0,now-r.frame));r.frame=now;const p=samplePeer(r,now,dt);drawPartyFx(sanitizeFxList(p.fx),sanitizeFxList(p.fxEvents,EVENT_LIMIT),Math.max(0,now-p.t));const key=appearanceKey(p);if(r.renderAppearance!==key){r.renderKit=key===r.appearance?r.kit:resolvePeerKit(p);r.renderAppearance=key;}const kit=r.renderKit;const vx=Number.isFinite(p.vx)?p.vx:0,vy=Number.isFinite(p.vy)?p.vy:0;const x=r.x-cam.x,y=r.y-cam.y;
  for(const e of Array.isArray(latest.actions)?latest.actions.slice(-12):[]){
  if(!e||typeof e.id!=='string'||r.actions.has(e.id))continue;r.actions.add(e.id);
  if(r.transport!=='ws'&&e.kind==='attack'&&e.weapon===p.weapon&&e.def&&['from','to','a0','a1','dur','blade'].every(k=>Number.isFinite(e.def[k]))&&e.def.dur>0&&e.def.dur<5000&&e.def.a0>0&&e.def.a1>e.def.a0){if(!Number.isFinite(e.age)||e.age<900)r.attackQueue.push({def:e.def,dir:p.dir});}
@@ -76,7 +78,7 @@ export function drawPartyPeers(){
  if(r.attackQueue.length>3)r.attackQueue.splice(0,r.attackQueue.length-3);
  const live=p.attackState;const attack=r.transport==='ws'?(live&&live.weapon===p.weapon&&live.def&&['from','to','a0','a1','dur','blade'].every(k=>Number.isFinite(live.def[k]))&&live.def.a1>live.def.a0&&Number.isFinite(live.t)?{def:live.def,t:live.t}:null):r.attack?{def:r.attack.def,t:r.attackTime}:null;
  if(p.moving&&p.ground)r.runPhase+=dt*.012*Math.max(.6,Math.min(2,Math.abs(vx)/3.7));
- const phase=r.runPhase,pose={dir:((r.transport==='ws'?live?.dir:r.attack?.dir)??p.dir)===-1?-1:1,onGround:p.ground,vx:Number.isFinite(p.vx)?vx:p.moving?2:0,vy,dashing:dash,gliding:glide,plunging:p.plunge,guarding:p.guard,wraith:p.wraith,hang:p.hang,cling:p.cling,castT:Number(p.cast)||0,runPhase:phase,animT:now/16,squash:0,lean:Number(p.lean)||0,flip:Number(p.flip)||0,crouchAmt:Number(p.crouch)||0,crouching:!!p.crouch,atk:attack,swordAngle:()=>attack?(attack.def.shot?attack.def.aim||0:attack.def.off?1.15:moveAngle(attack.def,attack.t)):Number.isFinite(p.angle)?p.angle:restAngle(kit.gear.weapon.type,p.moving,phase),mainExt:()=>attack&&!attack.def.off?moveExt(attack.def,attack.t):0,offExt:()=>attack&&(attack.def.off||attack.def.both)?moveExt(attack.def,attack.t):0,offAngle:()=>attack&&(attack.def.off||attack.def.both)?moveAngle(attack.def,attack.t)+(attack.def.both?.35:0):null};
+ const phase=r.runPhase,pose={dir:((r.transport==='ws'?live?.dir:r.attack?.dir)??p.dir)===-1?-1:1,onGround:p.ground,vx:Number.isFinite(p.vx)?vx:p.moving?2:0,vy,dashing:dash,gliding:glide,plunging:p.plunge,guarding:p.guard,wraith:p.wraith,hang:p.hang,cling:p.cling,castT:Number(p.cast)||0,castCol:typeof p.castCol==='string'&&/^#[0-9a-f]{6}$/i.test(p.castCol)?p.castCol:'#ffffff',castId:typeof p.castId==='string'?p.castId.slice(0,48):null,castForm:typeof p.castForm==='string'?p.castForm.slice(0,48):null,runPhase:phase,animT:now/16,squash:0,lean:Number(p.lean)||0,flip:Number(p.flip)||0,crouchAmt:Number(p.crouch)||0,crouching:!!p.crouch,atk:attack,swordAngle:()=>attack?(attack.def.shot?attack.def.aim||0:attack.def.off?1.15:moveAngle(attack.def,attack.t)):Number.isFinite(p.angle)?p.angle:restAngle(kit.gear.weapon.type,p.moving,phase),mainExt:()=>attack&&!attack.def.off?moveExt(attack.def,attack.t):0,offExt:()=>attack&&(attack.def.off||attack.def.both)?moveExt(attack.def,attack.t):0,offAngle:()=>attack&&(attack.def.off||attack.def.both)?moveAngle(attack.def,attack.t)+(attack.def.both?.35:0):null};
  if(now-r.fx>=33){r.fx=now;if(glide)addPart(r.x-pose.dir*8,r.y+6,Math.random()<.5?'#bfe8ff':'#ffffff',1,1);if(dash||p.plunge||p.wraith)r.ghosts.push({x:r.x,y:r.y,dir:pose.dir,t:now});}
  r.ghosts=r.ghosts.filter(g=>now-g.t<240);for(const g of r.ghosts){ctx.save();ctx.globalAlpha=.5*(1-(now-g.t)/240);ctx.translate(g.x-cam.x,g.y-cam.y);ctx.scale(g.dir,1);ctx.fillStyle='#4a6acc';ctx.beginPath();ctx.moveTo(-10,-16);ctx.quadraticCurveTo(-20,4,-14,20);ctx.lineTo(10,20);ctx.quadraticCurveTo(14,4,10,-16);ctx.closePath();ctx.fill();ctx.fillRect(-6,-26,12,12);ctx.restore();}
  if(x< -80||x>VW+80||y< -80||y>VH+80)continue;
