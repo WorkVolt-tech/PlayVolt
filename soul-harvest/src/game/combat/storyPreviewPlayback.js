@@ -23,7 +23,7 @@ export function mixAbilityVisuals(older,newer,k){
  if(!older||!newer)return k<.5?older:newer;
  const v={...(k<.5?older:newer)};
  if(older.masteryCharge&&newer.masteryCharge&&older.masteryCharge.type===newer.masteryCharge.type)v.masteryCharge=mixVisualFields(older.masteryCharge,newer.masteryCharge,k);
- for(const key of ['rangedFields','classBuffs','specialClass','weaponEffects','masteryWaves','soulEffects','legendary','summons','missiles','arts']){
+ for(const key of ['shots','rangedFields','classBuffs','specialClass','weaponEffects','masteryWaves','soulEffects','legendary','summons','missiles','arts']){
   const a=older[key]||[],b=newer[key]||[],prev=new Map(a.filter(o=>o.visualId!=null).map(o=>[o.visualId,o])),next=new Map(b.filter(o=>o.visualId!=null).map(o=>[o.visualId,o]));
   v[key]=(k<.5?a:b).map(o=>{const p=prev.get(o.visualId),r=next.get(o.visualId);return p&&r?mixVisualFields(p,r,k):o;});
  }

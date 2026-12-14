@@ -67,3 +67,43 @@ test('wall grip faces the actual wall on either side, slides slowly and kicks aw
   assert.equal(wallGripPose(p,'sword'),null);
  }
 });
+
+import {partyCrouching,samplePartyVisualPose,partyAttackState} from '../src/game/partyVisualPlayback.js';
+import {remoteHeroPose} from '../src/game/combat/remoteAttackPose.js';
+import {resolveLoadout} from '../src/game/gear.js';
+test('sender crouch flag and both facing directions preserve upright idle ready pose',()=>{
+ const kit=resolveLoadout({gear:{weapon:'knight_sword'}});
+ for(const dir of [-1,1]){
+  const p={dir,ground:true,crouch:.00000001,crouching:false,angle:1.25,cast:0,attackState:null};
+  assert.equal(partyCrouching(p),false);
+  assert.equal(partyCrouching({...p,crouching:undefined}),false);
+  assert.equal(partyCrouching({...p,crouching:undefined,crouch:.7,angle:.45}),true);
+  assert.equal(partyCrouching({...p,crouching:true}),true);
+  const f=remoteHeroPose({dir,onGround:true,crouching:partyCrouching(p),angle:p.angle,atk:partyAttackState(p,100)},kit);
+  assert.equal(f.dir,dir);assert.equal(f.crouching,false);assert.equal(f.atk,null);assert.equal(f.swordAngle(),1.25);
+ }
+});
+test('same cast interpolates smoothly; different and expired casts never hold the weapon down',()=>{
+ const a={t:100,cast:420,castSeq:1,castId:'fire',castForm:'heavy',crouch:.4,animT:10},b={...a,t:180,cast:340,crouch:.0,animT:15};
+ const p=samplePartyVisualPose(a,b,.5,140);assert.equal(p.cast,380);assert.equal(p.animT,12.5);assert.equal(p.crouch,.2);
+ assert.equal(samplePartyVisualPose(b,null,0,520).cast,0);
+ const next={...b,cast:420,castSeq:2};assert.equal(samplePartyVisualPose(a,next,.75,160).cast,420);
+ assert.equal(samplePartyVisualPose({...a,cast:0},b,.25,120).cast,0);
+});
+test('same visual identity interpolates skill clocks and shots; unrelated effects never merge',()=>{
+ const a={t:100,abilityFX:{shots:[{visualId:1,x:10,y:10}],soulEffects:[{visualId:2,t:20,wx:10,data:{elapsed:20}},{visualId:3,t:30}]}};
+ const b={t:180,abilityFX:{shots:[{visualId:1,x:50,y:30}],soulEffects:[{visualId:2,t:100,wx:50,data:{elapsed:100}},{visualId:4,t:1}]}};
+ const p=samplePartyVisualPose(a,b,.5,140);
+ assert.equal(p.abilityFX.shots[0].x,30);assert.equal(p.abilityFX.soulEffects[0].t,60);assert.equal(p.abilityFX.soulEffects[0].data.elapsed,60);assert.equal(p.abilityFX.soulEffects[1].visualId,4);assert.equal(p.abilityFX.soulEffects[1].t,1);
+ assert.equal(a.abilityFX.soulEffects[0].t,20);
+});
+test('attack playback uses sender phase, expires stale attack and never resurrects explicit idle',()=>{
+ const def={a0:60,a1:150,dur:240,blade:32,from:-1,to:1},e={id:'s',kind:'attack',weapon:'knight_sword',dir:-1,age:80,def};
+ const p={t:100,weapon:e.weapon,dir:1,actions:[e]};
+ assert.equal(partyAttackState(p,140).t,120);
+ assert.equal(partyAttackState(p,300),null);
+ assert.equal(partyAttackState({...p,attackState:null},140),null);
+ const a={...p,attackState:{...e,t:80}},b={...p,t:180,attackState:{...e,t:160}};
+ assert.equal(samplePartyVisualPose(a,b,.5,140).attackState.t,120);
+ assert.equal(samplePartyVisualPose(b,null,0,270).attackState,null);
+});

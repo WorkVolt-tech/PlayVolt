@@ -74,7 +74,7 @@ export const game = {
     const ok = withPlayerVisuals(()=>sk.use(this, player.x, player.y, player.dir, k)) !== false, cr = endCast();
     if (!ok) { notif('No enemies in sight'); return; }
     if (form && !cr.missiles) afterCast(form, (30 + this.spellPow) * k, () => { beginCast(true); sk.use(this, player.x, player.y, player.dir, k * .35); endCast(); });
-    plan.pay(); updateMP(); player.castT = CAST_MS; player.castCol = form ? FORMS[form].col : sk.col; player.castId = sk.cls ? artPose(ART_MODE[sk.node]) : sk.id; player.castForm = form;emitPartyFx('cast',player.x,player.y+15,player.castCol,42,CAST_MS);
+    plan.pay(); updateMP(); player.castT = CAST_MS; player.castSeq=(player.castSeq||0)+1; player.castCol = form ? FORMS[form].col : sk.col; player.castId = sk.cls ? artPose(ART_MODE[sk.node]) : sk.id; player.castForm = form;emitPartyFx('cast',player.x,player.y+15,player.castCol,42,CAST_MS);
     this.skillCD[i] = skillCastCooldown(sk,S.kit.stats);   // casting speed shortens cooldowns
     floatTxt(player.x, player.y - 55, sk.icon + ' ' + sk.name, sk.col);
     for (const el of document.querySelectorAll(`[data-sl="${i}"]`)) { el.classList.add('active'); setTimeout(() => el.classList.remove('active'), 280); }
