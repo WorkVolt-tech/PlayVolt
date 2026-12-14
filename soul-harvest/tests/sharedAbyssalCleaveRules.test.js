@@ -41,3 +41,11 @@ test('trusted story scheduler delivers delayed rank-scaled wave, cancels on disc
  const a=fixture();assert.equal(a.runner.supported('abyssal'),true);assert.equal(a.runner.cast('abyssal',30,1),true);a.step(8);assert.equal(a.hits.length,0);a.step(43);assert.deepEqual(a.hits,[53]);
  const b=fixture();b.runner.cast('abyssal',30,1);b.step(5);b.fighter.connected=false;b.step(60);assert.equal(b.hits.length,0);
 });
+
+test('Abyssal wave travel and contacts mirror horizontally',()=>{
+ for(const dir of [-1,1]){
+  const m={...wave(),wx:500,vx:dir*280/60},s=createAbyssalWave(),a=enemy(500+dir*30),hits=[];
+  for(let i=0;i<60&&!s.done;i++)stepAbyssalWave(m,s,STEP,[a],{width:1000,move:(e,d)=>e.wx+=d,hit:(e,d)=>hits.push(d)});
+  assert.ok(Math.abs(m.wx-(500+dir*230))<1e-7);assert.deepEqual(hits,[53]);
+ }
+});

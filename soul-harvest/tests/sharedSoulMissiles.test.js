@@ -28,3 +28,13 @@ test('swift twins use original critical and poison hooks; spectral echo cancels 
  const a=fixture('spectral');const m=a.runner.launch(missile());assert.equal(m.passes,2);assert.equal(m.dmg,65);
  for(let i=0;i<10;i++)a.runner.tick(1000/60);assert.equal(a.runner.pending().timers,1);a.fighter.connected=false;a.runner.tick(1000/60);assert.equal(a.runner.pending().timers,0);assert.equal(a.echoes.length,0);
 });
+
+test('delayed directional missiles keep their original trajectory after the caster turns',()=>{
+ for(const dir of [-1,1]){
+  const f=fixture();f.fighter.x=500;f.fighter.dir=dir;
+  const m={...missile(),wx:500,vx:dir*10,delay:50};
+  f.runner.launch(m);f.fighter.dir=-dir;
+  for(let i=0;i<4;i++)f.runner.tick(1000/60);
+  assert.equal(Math.sign(m.vx),dir);assert.ok((m.wx-500)*dir>14);
+ }
+});

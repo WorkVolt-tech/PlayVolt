@@ -32,7 +32,7 @@ export function drawCreatureSoulVisual(id,row,data,{ctx,player,worldToScreen,glo
  break;}
  case 'creature_gyro1': {const {state}=data;drawBat(worldToScreen(state.x),state.y,state.elapsed*.08,1,state.dir,state.wait>0?.55:1);glow(worldToScreen(state.x),state.y,'#ffd27a',8,.4);
  break;}
- case 'creature_rimespear1': { if (this.delay > 0) return; const sx = worldToScreen(this.wx); ctx.save(); ctx.translate(sx, this.y); ctx.scale(Math.sign(this.vx) || 1, 1); ctx.fillStyle = '#dff4ff'; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-10, -3); ctx.lineTo(-10, 3); ctx.fill(); ctx.restore(); glow(sx, this.y, '#9fe0ff', 7, .4); 
+ case 'creature_rimespear1': { if (this.delay > 0) return; const sx = worldToScreen(this.wx); ctx.save(); ctx.translate(sx, this.y); ctx.rotate(Math.atan2(this.vy||0,this.vx||0)); ctx.fillStyle = '#dff4ff'; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-10, -3); ctx.lineTo(-10, 3); ctx.fill(); ctx.restore(); glow(sx, this.y, '#9fe0ff', 7, .4); 
  break;}
  case 'creature_glacier1': {const {state}=data;const sx=worldToScreen(player.x+state.dir*18);ctx.save();ctx.globalAlpha=.7;ctx.fillStyle='#bfeaff';ctx.beginPath();ctx.ellipse(sx,player.y-2,6,20,0,0,Math.PI*2);ctx.fill();ctx.restore();
  break;}
@@ -45,7 +45,7 @@ export function drawCreatureSoulVisual(id,row,data,{ctx,player,worldToScreen,glo
  break;}
  case 'creature_seraph1': { const sx = worldToScreen(this.wx); ctx.save(); ctx.translate(sx, this.y); ctx.rotate(Math.atan2(this.vy, this.vx)); ctx.fillStyle = '#fff4d0'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); glow(sx, this.y, '#ffe08a', 6, .4); 
  break;}
- case 'creature_abyssal1': {const sx=worldToScreen(this.wx),s=Math.sign(this.vx)||1;ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.8;ctx.strokeStyle='#9a3aff';ctx.lineWidth=6;ctx.beginPath();ctx.arc(sx-s*14,this.y,30,-1.1,1.1);ctx.stroke();ctx.strokeStyle='#e0b0ff';ctx.lineWidth=2;ctx.stroke();glow(sx,this.y,'#a050ff',12,.5);ctx.restore();
+ case 'creature_abyssal1': {const sx=worldToScreen(this.wx),s=Math.sign(this.vx)||1;ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.8;ctx.strokeStyle='#9a3aff';ctx.lineWidth=6;ctx.beginPath();ctx.arc(sx-s*14,this.y,30,s>0?-1.1:Math.PI-1.1,s>0?1.1:Math.PI+1.1);ctx.stroke();ctx.strokeStyle='#e0b0ff';ctx.lineWidth=2;ctx.stroke();glow(sx,this.y,'#a050ff',12,.5);ctx.restore();
  break;}
  case 'creature_voidbat1': {const {state}=data;
        const x=worldToScreen(state.x),y=state.y,t=state.elapsed/VOID_SWARM_TIMING.duration;

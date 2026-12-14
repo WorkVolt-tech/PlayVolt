@@ -6,6 +6,7 @@ const source=`
 import {ITEMS,DEFAULT_LOADOUT,resolveLoadout} from './src/game/gear.js';
 import {buildMoves} from './src/game/entities/movesets.js';
 import {drawHero} from './src/game/hero.js';
+import {drawCreatureSoulVisual} from './src/game/combat/creatureSoulVisuals.js';
 import {airCarryPose} from './src/game/combat/airCarryPose.js';
 import {wallGripPose} from './src/game/combat/wallGripPose.js';
 import {weaponVisual,resolvePeerKit} from './src/game/partyAppearance.js';
@@ -92,10 +93,13 @@ const run=()=>{
   if(!col.some(c=>colors.has(c)))throw Error('element never rendered '+el);
   elements.push(el);
  }
+ // Draw actual shared skill renderer on both sides; the arc's pixel centroid must be in front of the wave.
+ const cleave=[];for(const dir of [-1,1]){ctx.clearRect(0,0,260,240);drawCreatureSoulVisual('creature_abyssal1',{wx:130,y:120,vx:dir*4,vy:0},{},{ctx,player:{dir},worldToScreen:x=>x,glow:()=>{},drawBat:()=>{}});const pixels=ctx.getImageData(0,0,260,240).data;let n=0,sum=0;for(let i=3;i<pixels.length;i+=4){if(pixels[i]>0){n++;sum+=Math.floor(i/4)%260;}}if(!n||(sum/n-130)*dir<=0)throw Error('Abyssal crescent drawn backward '+dir);cleave.push({dir,pixels:n,centroid:sum/n});}
+ globalThis.__cleaveDirectionResult=cleave;
  globalThis.__elementSwingResult=elements;
  return rows;
 };globalThis.__weaponAnimationResult=run();
 `;
-const bundle=await build({stdin:{contents:source,resolveDir:process.cwd(),sourcefile:'weapon-animation-check.js'},bundle:true,write:false,format:'iife',platform:'browser'});
+const bundle=await build({stdin:{contents:source,resolveDir:process.cwd(),sourcefile:'weapon-animation-check.js'},bundle:true,write:false,format:'iife',platform:'browser',define:{'import.meta.env':'{}'}});
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-try{const page=await browser.newPage();await page.setContent('<html><body></body></html>');const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addScriptTag({content:bundle.outputFiles[0].text});const rows=await page.evaluate(()=>globalThis.__weaponAnimationResult);assert.deepEqual(errors,[]);assert.equal(rows?.length,17);console.log('WEAPON_CANVAS '+JSON.stringify(rows));const elements=await page.evaluate(()=>globalThis.__elementSwingResult);assert.equal(elements?.length,7);console.log('REMOTE_ELEMENT_SWINGS '+JSON.stringify(elements));const whip=await page.evaluate(()=>globalThis.__whipRetractResult);assert.equal(whip?.length,2);console.log('WHIP_RETRACT_SPIN_CANVAS '+JSON.stringify(whip));}finally{await browser.close();}
+try{const page=await browser.newPage();await page.setContent('<html><body></body></html>');const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addScriptTag({content:bundle.outputFiles[0].text});const rows=await page.evaluate(()=>globalThis.__weaponAnimationResult);assert.deepEqual(errors,[]);assert.equal(rows?.length,17);console.log('WEAPON_CANVAS '+JSON.stringify(rows));const elements=await page.evaluate(()=>globalThis.__elementSwingResult);assert.equal(elements?.length,7);console.log('REMOTE_ELEMENT_SWINGS '+JSON.stringify(elements));const whip=await page.evaluate(()=>globalThis.__whipRetractResult);assert.equal(whip?.length,2);console.log('WHIP_RETRACT_SPIN_CANVAS '+JSON.stringify(whip));const cleave=await page.evaluate(()=>globalThis.__cleaveDirectionResult);assert.equal(cleave?.length,2);console.log('ABYSSAL_CLEAVE_DIRECTION_CANVAS '+JSON.stringify(cleave));}finally{await browser.close();}

@@ -375,3 +375,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Haven personal stash
 - 100-slot personal equipment chest in Haven near its waystone. Deposit only unequipped backpack gear; withdraw only if bag space exists. Move original instances without rerolling stats or sockets; persist stash in the character snapshot (including NG+ and backups), not room state. Older saves start empty. No fee, no equipped or marble storage, no auto-deposit. Refuse transfers outside the chest, in practice, or when saving fails. Verify mobile UI and two-account isolation before claiming live behavior.
+
+### Skill facing audit
+- Directional damage and visuals must follow the cast direction or actual projectile velocity, including the remote receiver. Abyssal Cleave previously always rendered a right-facing arc; mirror the arc angles, not just its center. Rime Spears follow their velocity angle. Delayed missiles retain their original launch direction even if the caster turns; keep intentional homing, target-driven and radial effects unchanged. Exercise all catalogue soul/class skills with mirrored targets and both facings in the ordinary two-browser audit; verify Abyssal Cleave on actual Canvas2D in both directions. Do not mark full visual audit passed before CI completes.

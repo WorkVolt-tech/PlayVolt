@@ -9,12 +9,14 @@ export function aimSoulMissile(vx, vy, aimUp) {
 }
 export function launchSoulMissile(o,{player,targets,enemyAt,zap,ground,worldWidth,addFx}) {
   o.t = 0; o.hit = new Set(); o.trail = []; o.life = o.life || 1400;
+  // Each projectile owns its launch direction; turning after casting cannot reverse a delayed volley.
+  const launchDir=Math.sign(o.vx)||(player.dir===-1?-1:1);
   if(o.gravityWave)o.waveState=createAbyssalWave();
   if(o.cogFlight)o.cogState=createCogFlight();
   o.update = function (dt) {
     if(this.active&&!this.active())return false;
     this.t += dt;
-    if (this.delay > 0) { this.delay -= dt; if (this.delay > 0) return true; this.wx = player.x + player.dir * 14; this.y = player.y - 10; this.vx = Math.abs(this.vx) * player.dir; }
+    if (this.delay > 0) { this.delay -= dt; if (this.delay > 0) return true; this.wx = player.x + launchDir * 14; this.y = player.y - 10; }
     if (this.homing) {
       const tg = targets().filter(e => !e.dead && Math.sign(e.wx - this.wx) === Math.sign(this.vx)).sort((a, b) => Math.abs(a.wx - this.wx) - Math.abs(b.wx - this.wx))[0];
       if (tg) { const want = Math.atan2(tg.y - this.y, tg.wx - this.wx), cur = Math.atan2(this.vy, this.vx), sp = Math.hypot(this.vx, this.vy); let d = want - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; const na = cur + Math.max(-this.homing, Math.min(this.homing, d)); this.vx = Math.cos(na) * sp; this.vy = Math.sin(na) * sp; }

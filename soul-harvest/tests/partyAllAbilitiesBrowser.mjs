@@ -63,15 +63,17 @@ try{
   const h=window.soulHarvest,d=h.debug;d.loadMap('haven');d.game.enemies=[];
   window.__partyAbilityAudit=null;
  });
- for(const item of cases){
+ // Every catalogue skill is exercised on both facings, not just the default right-facing pose.
+ const directionalCases=cases.flatMap(item=>[-1,1].map(dir=>({...item,dir})));
+ for(const item of directionalCases){
   try{
-   const output=await sender.evaluate(({id,cls})=>{
+   const output=await sender.evaluate(({id,cls,dir})=>{
     const h=window.soulHarvest,d=h.debug,g=d.game,p=d.player,prog=d.world.prog;
     prog.cls=cls;prog.tree=cls?{[id.slice(2)]:1}:{};p.level=50;
     d.loadMap('haven');g.enemies=[];g.equip=[null,null];g.skillCD=[0,0];
-    Object.assign(p,{x:300,y:d.GROUND-p.h/2,vx:0,vy:0,onGround:true,dir:1,dead:false,hp:10000,maxHp:10000,mp:10000,maxMp:10000,iframes:1e6,stunT:0,chillT:0,castT:0,castForm:null,wraith:false,wraithT:0,stonePose:null,glacierCharge:null,ghosts:[]});
+    Object.assign(p,{x:dir===1?300:500,y:d.GROUND-p.h/2,vx:0,vy:0,onGround:true,dir,dead:false,hp:10000,maxHp:10000,mp:10000,maxMp:10000,iframes:1e6,stunT:0,chillT:0,castT:0,castForm:null,wraith:false,wraithT:0,stonePose:null,glacierCharge:null,ghosts:[]});
     for(const dx of [48,95,155,205]){
-     const e=new d.Enemy(d.ET.skeleton,p.x+dx,d.GROUND-d.ET.skeleton.h/2);
+     const e=new d.Enemy(d.ET.skeleton,p.x+dir*dx,d.GROUND-d.ET.skeleton.h/2);
      Object.assign(e,{hp:1000000,maxHp:1000000,stun:1000000});g.enemies.push(e);
     }
     if(!cls)d.soulInv[id]=3;
@@ -118,8 +120,9 @@ try{
     }}finally{window.__partyAbilityAudit=null;h.setPartyPeers([]);}
     return {report,fail};
    },{packets:output.packets});
-   const row={id:item.id,cls:item.cls,source:output.localKinds,receiver:rendered.report,unmapped:output.unmapped,other:output.other,errors:rendered.fail};
+   const row={id:item.id,cls:item.cls,dir:item.dir,source:output.localKinds,receiver:rendered.report,unmapped:output.unmapped,other:output.other,errors:rendered.fail};
    results.push(row);console.log('PARTY_SKILL_VISUAL '+JSON.stringify(row));
+   if(item.id==='abyssal'){const waves=output.packets.flatMap(p=>p.abilityFX?.soulEffects||[]).filter(o=>o.visualKind==='creature_abyssal1');if(!waves.length||waves.some(o=>Math.sign(o.vx)!==item.dir))failures.push({id:item.id,dir:item.dir,reason:'Abyssal wave packet direction mismatch'});}
    if(rendered.fail.length)failures.push({id:item.id,reason:'receiver renderer error',details:rendered.fail});
    const visibleKinds=new Set(Object.entries(rendered.report).filter(([,r])=>r.pixels>0).map(([k])=>k.slice(k.indexOf(':')+1)));
    for(const kind of output.localKinds){const id=kind.startsWith('art:')?kind.slice(4):kind;if(!visibleKinds.has(id))failures.push({id:item.id,reason:'source effect not visibly reproduced',kind});}
@@ -128,6 +131,6 @@ try{
    for(const [kind,row] of Object.entries(rendered.report))if(!row.pixels)failures.push({id:item.id,reason:'no visible pixels',kind});
   }catch(e){failures.push({id:item.id,reason:e.message});console.log('PARTY_SKILL_ERROR '+JSON.stringify(failures.at(-1)));}
  }
- console.log('PARTY_SKILL_AUDIT '+JSON.stringify({catalogue:cases.length,completed:results.length,failures,errors}));
+ console.log('PARTY_SKILL_AUDIT '+JSON.stringify({catalogue:cases.length,facings:2,expected:directionalCases.length,completed:results.length,failures,errors}));
  assert.deepEqual(errors,[]);assert.deepEqual(failures,[]);
 }finally{await browser.close();}
