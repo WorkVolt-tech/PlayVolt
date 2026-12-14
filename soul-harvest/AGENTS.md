@@ -360,3 +360,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Map naming audit (2026-12-14)
 - Portal signs, interaction prompts, world-map exit labels and guide destinations use the actual destination map name. Preserve shortcut, daily UTC and challenge-exit notes. Map IDs, entrance IDs, progression locks and geometry are unchanged. Regional adventures name the immediate gate they open; waystones display the actual map plus their landmark. Verify reciprocal entrances and canonical names for every area, including generated expansions.
+
+### Ground shadow (2026-12-14)
+- World player and party peers project the black contact shadow onto the nearest active terrain below their feet, never draw a sprite-attached shadow in the air. Respect ledges, drops, moving/disabled platforms, pits and vertical camera offset. Keep portrait shadows and intentional combat afterimages unchanged. Regression tests cover terrain selection and projection.

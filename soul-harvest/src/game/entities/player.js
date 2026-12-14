@@ -31,6 +31,7 @@ import { dashCDMult, gearAttackSpeed, guardHit, onDodge, soulPhase } from '../lo
 import { onFinisher } from '../loot/soulweapon.js';
 import { levelUpBanner, showMsg, updateHP, updateMP, updatePotions, updateSkillCD, updateXP } from '../ui/hud.js';
 import { platforms } from '../world/level.js';
+import {drawGroundShadow} from '../world/groundShadow.js';
 import {stepRun,stepJump,stepGravity,integrateMovement,finishLanding,preparePlatformDrop,stepLedge,detectWallAndLedge,wallBeside,ledgeNear} from '../combat/movementRules.js';
 
 // ── PLAYER ────────────────────────────────────────
@@ -185,7 +186,9 @@ export const player = {
     }
     const flicker = this.iframes > 0 && !this.dashing && Math.floor(this.iframes / 80) % 2 === 0 && !this.wraith && !this.stonePose;
     if (flicker) return;
-    drawHero(ctx, worldToScreen(this.x), this.y, this, S.kit);
+    const sx=worldToScreen(this.x);
+    drawGroundShadow(ctx,platforms,this.x,this.y+this.h/2,sx,0,{wraith:this.wraith,skip:pl=>pl===this.dropPlat||this.dropHold});
+    drawHero(ctx, sx, this.y, this, S.kit,{shadow:false});
     if (this.guarding) {                                          // a pale ward in front; bright in the parry window
       const sx = worldToScreen(this.x) + this.dir * 16, fresh = this.clock - this.guardStart < 170;
       ctx.save(); ctx.globalAlpha = fresh ? .85 : .45; ctx.strokeStyle = fresh ? '#ffe8a0' : '#c8d8e8'; ctx.lineWidth = fresh ? 3 : 2;

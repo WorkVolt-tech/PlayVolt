@@ -10,6 +10,8 @@ import {sanitizeArtList} from './partyArtRules.js';
 import {sanitizeFxList,EVENT_LIMIT} from './partyFxRules.js';
 import {weaponVisual,appearanceKey,resolvePeerKit} from './partyAppearance.js';
 import {drawHero} from './hero.js';
+import {platforms} from './world/level.js';
+import {drawGroundShadow} from './world/groundShadow.js';
 import {S,cam,ctx,VW,VH} from './core/state.js';
 import {player} from './entities/player.js';
 import {addPart} from './core/util.js';
@@ -105,6 +107,6 @@ export function drawPartyPeers(){
  const visible=inView(r.x,r.y,cam,VW,VH,100);if(visible&&now-r.fx>=33+16*(S.visualTier||0)){r.fx=now;if(glide&&!Array.isArray(latest.visualEvents))addPart(r.x-pose.dir*8,r.y+6,Math.random()<.5?'#bfe8ff':'#ffffff',1,1);if(!Array.isArray(latest.ghostPoses)&&(dash||p.plunge||p.wraith))r.ghosts.push({x:r.x,y:r.y,dir:pose.dir,t:now});}
  r.ghosts=r.ghosts.filter(g=>now-g.t<240).slice(-visualLimits(S.visualTier||0).ghosts);const remoteGhosts=Array.isArray(p.ghostPoses)?p.ghostPoses.slice(-12).filter(g=>g&&Number.isFinite(g.x)&&Number.isFinite(g.y)&&Number.isFinite(g.life)&&g.life>0&&g.life<=16).map(g=>({...g,dir:g.dir===-1?-1:1})):r.ghosts;for(const g of remoteGhosts){if(!inView(g.x,g.y,cam,VW,VH,80))continue;ctx.save();ctx.globalAlpha=Number.isFinite(g.life)?g.life/12*.35:.5*(1-(now-g.t)/240);ctx.translate(g.x-cam.x,g.y-cam.y);ctx.scale(g.dir,1);ctx.fillStyle='#4a6acc';ctx.beginPath();ctx.moveTo(-10,-16);ctx.quadraticCurveTo(-20,4,-14,20);ctx.lineTo(10,20);ctx.quadraticCurveTo(14,4,10,-16);ctx.closePath();ctx.fill();ctx.fillRect(-6,-26,12,12);ctx.restore();}
  if(x< -80||x>VW+80||y< -80||y>VH+80)continue;
- ctx.save();try{ctx.save();try{ctx.translate(0,-cam.y);drawCastMark({...pose,x:r.x,y:r.y});}finally{ctx.restore();}drawHero(ctx,x,y,pose,kit);if(p.guard){ctx.save();ctx.globalAlpha=p.guardFresh?.85:.45;ctx.strokeStyle=p.guardFresh?'#ffe8a0':'#c8d8e8';ctx.lineWidth=p.guardFresh?3:2;ctx.beginPath();ctx.arc(x+pose.dir*6,y-2,24,pose.dir>0?-1.1:Math.PI-1.1,pose.dir>0?1.1:Math.PI+1.1);ctx.stroke();ctx.restore();}if(p.stunT>0)dizzy(x,y-40,pose.animT);ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#151024';ctx.strokeText(r.name,x,y-43);ctx.fillStyle='#8de5e0';ctx.fillText(r.name,x,y-43);}catch{ /* malformed appearance must never interrupt the local simulation */ }finally{ctx.restore();}
+ ctx.save();try{ctx.save();try{ctx.translate(0,-cam.y);drawCastMark({...pose,x:r.x,y:r.y});}finally{ctx.restore();}drawGroundShadow(ctx,platforms,r.x,r.y+player.h/2,x,-cam.y,{wraith:pose.wraith});drawHero(ctx,x,y,pose,kit,{shadow:false});if(p.guard){ctx.save();ctx.globalAlpha=p.guardFresh?.85:.45;ctx.strokeStyle=p.guardFresh?'#ffe8a0':'#c8d8e8';ctx.lineWidth=p.guardFresh?3:2;ctx.beginPath();ctx.arc(x+pose.dir*6,y-2,24,pose.dir>0?-1.1:Math.PI-1.1,pose.dir>0?1.1:Math.PI+1.1);ctx.stroke();ctx.restore();}if(p.stunT>0)dizzy(x,y-40,pose.animT);ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#151024';ctx.strokeText(r.name,x,y-43);ctx.fillStyle='#8de5e0';ctx.fillText(r.name,x,y-43);}catch{ /* malformed appearance must never interrupt the local simulation */ }finally{ctx.restore();}
  }
 }
