@@ -1,3 +1,4 @@
+import {visualIdentity} from '../server/storyAbilityVisuals.js';
 import {ctx,cam,VW,VH,projectiles,fxs} from './core/state.js';
 import {wshots} from './combat/ranged.js';
 import {mapVisit} from './mapVisit.js';
@@ -12,17 +13,19 @@ export function emitPartyFx(kind,x,y,col,r=25,duration=320){
 }
 export function capturePartyFx(){
  ensureVisit();const now=performance.now(),rows=[],arts=[];
- const add=(o,kind,x,y,r,col,life,ex=0,ey=0)=>{if(rows.length>=FX_LIMIT)return;const row=sanitizeFx([id(o),kind,x,y,o.vx,o.vy,r,col,life,ex,ey]);if(row)rows.push(row);};
+ const add=(o,kind,x,y,r,col,life,ex=0,ey=0,visualId)=>{if(rows.length>=FX_LIMIT)return;const row=sanitizeFx([id(o),kind,x,y,o.vx,o.vy,r,col,life,ex,ey,visualId]);if(row)rows.push(row);};
  for(const s of wshots){if(s.life<=0&&!s.boom)continue;add(s,s.boom?'burst':['bullet','rocket','arrow','bolt'].includes(s.kind)?s.kind:'orb',s.x,s.y,s.boom?Math.max(8,s.aoe||30)*(1-s.boom/14)+10:s.r||4,s.elCol?.[0]||s.col, s.boom?s.boom*16.67:Math.max(0,(s.life||1)*16.67));}
  for(const p of projectiles){if(p.life<=0)continue;add(p,p.isLightning||p.isDrain?'beam':'orb',p.wx,p.y,p.r||4,p.col,p.life*16.67,p.ex,p.ey);}
- for(const f of fxs){if(f.visual&&arts.length<ART_LIMIT)arts.push({...f.visual,id:id(f),t:f.t});if(!f.partyMissile||f.delay>0||f.life<=0)continue;add(f,['arrow','bolt','bullet','rocket','orb'].includes(f.visualKind)?f.visualKind:'missile',f.wx,f.y,f.r||5,f.txt||f.col,f.life);}
+ for(const f of fxs){if(f.visual&&arts.length<ART_LIMIT)arts.push({...f.visual,id:id(f),t:f.t});if(!f.partyMissile||f.delay>0||f.life<=0)continue;add(f,['arrow','bolt','bullet','rocket','orb'].includes(f.visualKind)?f.visualKind:'missile',f.wx,f.y,f.r||5,f.txt||f.col,f.life,0,0,visualIdentity(f));}
  events=events.filter(e=>now-e.at<e.row[8]+120);
  return {fx:rows,arts:sanitizeArtList(arts),fxEvents:events.map(({row,at})=>{const copy=row.slice();copy[8]=eventRemaining(row,now-at);return copy;}).filter(r=>r[8]>0)};
 }
 // Remote effects are drawn directly on the canvas, never added to damage-capable arrays.
-export function drawPartyFx(rows,events,elapsed=0,arts=[]){
+export function drawPartyFx(rows,events,elapsed=0,arts=[],abilityFX={}){
+ const detailed=new Set([...(abilityFX.soulEffects||[]),...(abilityFX.specialClass||[]),...(abilityFX.weaponEffects||[])].map(o=>o.visualId));
  for(const o of sanitizeArtList(arts)){const t=o.t+Math.max(0,elapsed);if(t<o.ms)drawConfirmedArt(ctx,{...o,t},x=>x-cam.x);}
  for(const r of [...rows,...events]){
+  if(r[11]&&detailed.has(r[11]))continue;
   const [,kind,wx,wy,vx,vy,radius,col,life,ex,ey]=r;
   if(life<=0||eventRemaining(r,elapsed)<=0)continue;
   const x=wx-cam.x,y=wy-cam.y;
