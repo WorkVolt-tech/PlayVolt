@@ -190,12 +190,11 @@ const SLOT_ORDER = 'weapon,head,chest,hands,feet,cloak';
 export function statDiff(a = {}, b = {}) {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => ({ k, d: Math.round(((a[k] || 0) - (b[k] || 0)) * 100) / 100 })).filter(x => x.d);
 }
-function EquipTab({ w, loadout, onChange }) {
-  const [, bump] = useState(0), [slot, setSlot] = useState('all'), [sel, setSel] = useState(null), [msg, setMsg] = useState(''), [pmKey, setPm] = useState(null);
+function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
+  const [, bump] = useState(0), [slot, setSlot] = useState('all'), [sel, setSel] = useState(initialItem||null), [msg, setMsg] = useState('');
   const [query,setQuery]=useState(''),[rarity,setRarity]=useState('all'),[sort,setSort]=useState('equipped');
   const inv = w.inventory(), refresh = () => bump(x => x + 1);
   useEffect(()=>{const timer=setInterval(refresh,1000);return()=>clearInterval(timer);},[w]);
-  const gk = g => g.t + ':' + g.tier + ':' + (g.soul || '')+':'+(g.procChance||''), pm = pmKey && inv.gems.find(g => gk(g) === pmKey);
   const eqOf = s => inv.items.find(i => i.equipped && i.slot === s);
   const cur = inv.items.find(i => i.uid === sel) || null;
   const worn = cur ? eqOf(cur.slot) : null, trying = Boolean(cur && !cur.equipped);
@@ -204,7 +203,6 @@ function EquipTab({ w, loadout, onChange }) {
   const items = inv.items.filter(i => (slot === 'all' || i.slot === slot) && (rarity==='all'||i.rarity===rarity) && (!query.trim()||[i.card.name,i.slot,i.base,i.rarity].some(v=>String(v||'').toLowerCase().includes(query.trim().toLowerCase())))).sort((a,b)=> sort==='level'?b.lv-a.lv:sort==='rarity'?RAR[b.rarity]-RAR[a.rarity]:sort==='name'?a.card.name.localeCompare(b.card.name):(b.equipped-a.equipped)||(SLOT_ORDER.indexOf(a.slot)-SLOT_ORDER.indexOf(b.slot))||(RAR[b.rarity]-RAR[a.rarity]));
   const pickSlot = s => { setSlot(s); const e = eqOf(s); setSel(e ? e.uid : null); setMsg(''); };
   const diff = trying ? statDiff(cur.stats, worn && worn.stats) : [];
-  const resync = () => { if (cur) look({ slot: cur.slot, base: loadout.gear[cur.slot] }); refresh(); };
   return (
     <div className="eq-tab">
       <div className="eq-doll">
@@ -226,7 +224,7 @@ function EquipTab({ w, loadout, onChange }) {
       <div className="eq-bag">
         <div className="chips inv-filter">
           {Object.keys(SLOT_NAMES).map(k => <button key={k} className={'chip' + (slot === k ? ' on' : '')} onClick={() => setSlot(k)}>{SLOT_NAMES[k]}</button>)}
-          <span className="inv-count">{inv.used??inv.items.length}/{inv.cap}</span>
+          <span className="inv-count" title="Equipment only — marbles are stored separately">{inv.used??inv.items.length}/{inv.cap} gear</span>
         </div>
         {msg&&<p role="status" className="ct-msg">{msg}</p>}
         {inv.pending?.length>0&&<details className="forge-new"><summary>Pending rewards ({inv.pending.length})</summary><p className="wp-help">Saved outside your bag. Claim only the equipment you want when a slot is free.</p>{inv.pending.map(r=><div key={r.key} className="adv-q"><span>{r.name}</span><button className="adv-track" disabled={(inv.used??inv.items.length)>=inv.cap} onClick={()=>{setMsg(w.claimPendingReward(r.key)?'Reward claimed.':'Cannot claim — check bag space.');refresh();}}>Claim</button></div>)}</details>}
@@ -239,19 +237,29 @@ function EquipTab({ w, loadout, onChange }) {
           <span>{items.length} shown</span>
           {(query||rarity!=='all')&&<button onClick={()=>{setQuery('');setRarity('all');}}>Clear filters</button>}
         </div>
+        {cur&&<section className="gear-quick" aria-label="Selected equipment actions">
+          <div className="gear-quick-title"><img src={itemArt(cur,64)} alt=""/><div><b style={{color:cur.card.col}}>{cur.card.name}</b><span>Lv {cur.lv}{cur.equipped?' · Equipped':''}</span></div></div>
+          <div className="gear-primary">
+            {trying&&<button className="on eq-go" disabled={!cur.canEquip} onClick={()=>{const r=w.equipItem(cur.uid);if(r){look(r);setMsg('Equipped.');refresh();}else setMsg('Requires level '+cur.lv);}}>{cur.canEquip?'Equip':'Requires level '+cur.lv}</button>}
+            {cur.equipped&&(cur.slot==='head'||cur.slot==='cloak')&&<button onClick={()=>{look(w.unequipSlot(cur.slot));refresh();}}>Unequip</button>}
+            {trying&&<button className="gear-salvage" onClick={()=>{if(w.salvageItem(cur.uid)){setSel(null);const after=w.inventory();setMsg('Salvaged · '+Math.max(0,after.cap-(after.used??after.items.length))+' free slots');}else setMsg('Could not salvage this item.');refresh();}}>Salvage</button>}
+            {cur.equipped&&cur.slot!=='head'&&cur.slot!=='cloak'&&<span className="gear-worn">Currently equipped</span>}
+          </div>
+          <div className="gear-secondary"><button onClick={()=>onMarbles(cur.uid)}>Sockets &amp; marbles ({cur.sockets.filter(Boolean).length}/{cur.sockets.length})</button><button onClick={()=>onForge(cur.uid)}>Forge / upgrade</button></div>
+        </section>}
         <div className="inv-grid">
           {items.map(i => (
-            <button key={i.uid} className={'inv-item r-' + (i.set?'set':i.rarity) + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => { setSel(i.uid); setMsg(''); setPm(null); }} title={i.card.name}>
+            <button key={i.uid} className={'inv-item r-' + (i.set?'set':i.rarity) + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => { setSel(i.uid); setMsg(''); }} title={i.card.name}>
               <img className="inv-art" src={itemArt(i, 64)} alt="" />
               <span className="inv-name" style={{ color: i.card.col }}>{i.card.name}</span>
-              <span className="inv-meta">Lv {i.lv}{!i.canEquip?' · 🔒':''}{i.set?' · Set':''}{i.sockets.length > 0 && <span className="inv-socks">{i.sockets.map((g, k) => <Marble key={k} g={g || 'empty'} size={8} />)}</span>}</span>
+              <span className="inv-meta">Lv {i.lv}{!i.canEquip?' · 🔒':''}{i.set?' · Set':''}{i.sockets.length>0&&' · '+i.sockets.filter(Boolean).length+'/'+i.sockets.length+' sockets'}</span>
               {i.equipped && <span className="inv-eq">Equipped</span>}
             </button>
           ))}
           {items.length === 0 && <p className="wp-help">No matching equipment. Try clearing the search or rarity filter.</p>}
         </div>
         {cur ? (
-          <div className="eq-detail">
+          <details className="eq-detail gear-details"><summary>Equipment stats &amp; comparison</summary>
             <ItemCard it={cur} />
             {trying && (
               <div className="eq-cmp">
@@ -259,33 +267,7 @@ function EquipTab({ w, loadout, onChange }) {
                 {diff.length ? diff.map(x => <div key={x.k} className={'eq-d ' + (x.d > 0 ? 'up' : 'down')}>{x.d > 0 ? '▲' : '▼'} {x.k} {x.d > 0 ? '+' : ''}{x.d}</div>) : <div className="eq-d">Same numbers — see the bonuses above</div>}
               </div>
             )}
-            <div className="inv-actions">
-              {trying && <button className="on eq-go" disabled={!cur.canEquip} onClick={() => { const r=w.equipItem(cur.uid); if(r){look(r);setMsg('Equipped.');refresh();}else setMsg('Requires level '+cur.lv); }}>{cur.canEquip?'Equip':'Requires level '+cur.lv}</button>}
-              {cur.equipped && (cur.slot === 'head' || cur.slot === 'cloak') && <button onClick={() => { look(w.unequipSlot(cur.slot)); refresh(); }}>Unequip</button>}
-              {trying && <button onClick={() => { if (w.salvageItem(cur.uid)) { setSel(null); setPm(null);const after=w.inventory();setMsg('Salvaged · '+(after.cap-(after.used??after.items.length))+' free slots');refresh(); } else {setMsg('Could not salvage this item.');refresh();} }}>Salvage (+{[1, 2, 4, 8, 16, 32][RAR[cur.rarity]]} dust)</button>}
-              {cur.sockets.includes(null) && inv.gems.map(g => (
-                <button key={g.t + g.tier + g.soul + (g.procChance||'')} className={pmKey === gk(g) ? 'on' : ''} style={{ borderColor: g.col }} onClick={() => setPm(pmKey === gk(g) ? null : gk(g))}><Marble g={g} size={12} />{g.name} ×{g.n}</button>
-              ))}
-              {cur.sockets.map((g, k) => g && <button key={'u' + k} onClick={() => { if (w.unsocketGem(cur.uid, k)) resync(); }}><Marble g={g} size={10} />Remove marble ({40 * (g.tier + 1)} g)</button>)}
-            </div>
-            {pm && cur.sockets.includes(null) && (() => {                     // preview a marble before setting it
-              const pv = w.previewSocket(cur.uid, pm.t, pm.tier, pm.soul,pm.procChance); if (!pv) return null;
-              const d = statDiff(pv.stats, pv.now);
-              return (
-                <div className="mp-box" style={{ borderColor: pm.col }}>
-                  <div className="mp-head"><Marble g={pm} size={18} /><span>Preview: <b style={{ color: pm.col }}>{pm.name}</b> in your <b style={{ color: cur.card.col }}>{cur.card.name}</b></span></div>
-                  {d.map(x => <div key={x.k} className={'eq-d ' + (x.d > 0 ? 'up' : 'down')}>{x.d > 0 ? '▲' : '▼'} {x.k} {x.d > 0 ? '+' : ''}{x.d}</div>)}
-                  {pv.soul && <div className="mp-soul" style={{ color: pv.soul.col }}>✦ Soul of {pv.soul.name}: {pv.soul.desc}{pv.soul.from ? ` (power ${pv.soul.from} → ${pv.soul.to}, max 5)` : ''}</div>}
-                  {!pv.soul && <div className="mp-note">A plain marble — infuse it with a soul in Souls → Marbles &amp; Forge to add a soul effect.</div>}
-                  <div className="inv-actions">
-                    <button className="on eq-go" onClick={() => { if (w.socketGem(cur.uid, pm.t, pm.tier, pm.soul,pm.procChance)) { setPm(null); setMsg('Marble set.'); resync(); } }}>Set marble</button>
-                    <button onClick={() => setPm(null)}>Cancel</button>
-                  </div>
-                </div>
-              );
-            })()}
-            <details className="eq-forge"><summary>⚒ Forge{cur.slot === 'weapon' ? ', soul & ammo' : ''}</summary><ForgePanel w={w} it={cur} onDone={resync} /></details>
-          </div>
+          </details>
         ) : <p className="wp-help eq-hint">Tap a slot or an item. Items you haven't equipped are shown on your character as a preview, with ▲▼ against what you wear.</p>}
         <div className="inv-foot"><span>✦ {inv.dust} soul dust · {inv.gold} g</span><span>🔮 {inv.souls} souls</span></div>
       </div>
@@ -293,19 +275,48 @@ function EquipTab({ w, loadout, onChange }) {
   );
 }
 const RAR = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, mythic: 5 };
-// Marbles & Forge: your soul marbles (infuse, fuse) and forging new pieces.
-function ForgeTab({ w }) {
-  const [, bump] = useState(0), inv = w.inventory(), refresh = () => bump(x => x + 1);
-  return (
-    <div className="forge-tab">
-      <div className="inv-foot"><span>✦ {inv.dust} soul dust · {inv.gold} g</span><span>🔮 {inv.souls} souls</span></div>
-      <h3>Soul marbles</h3>
-      <MarbleBag inv={inv} w={w} onDone={refresh} />
-      <h3>Forge</h3>
-      <ForgeNew w={w} onDone={refresh} />
-      <p className="wp-help">Set marbles into an item's sockets, and reforge or upgrade a single item, from Equipment.</p>
-    </div>
-  );
+// Marble storage and socket management are separate from equipment actions.
+const marbleKey=g=>JSON.stringify([g.t,g.tier,g.soul||null,g.procChance||null]);
+function ItemPicker({items,uid,onPick}){
+ return <label className="manage-item">Equipment<select aria-label="Choose equipment" value={uid||''} onChange={e=>onPick(e.target.value)}><option value="">Select equipment</option>{items.map(it=><option key={it.uid} value={it.uid}>{it.equipped?'Equipped · ':''}{it.card.name} · Lv {it.lv}</option>)}</select></label>;
+}
+function MarblesTab({w,initialItem,onGear,onForge}){
+ const [,bump]=useState(0),[mode,setMode]=useState(initialItem?'sockets':'collection'),[uid,setUid]=useState(initialItem||''),[selected,setSelected]=useState(''),[query,setQuery]=useState(''),[msg,setMsg]=useState('');
+ const refresh=()=>bump(v=>v+1),inv=w.inventory();
+ useEffect(()=>{const timer=setInterval(refresh,1000);return()=>clearInterval(timer);},[w]);
+ const items=[...inv.items].sort((a,b)=>Number(b.equipped)-Number(a.equipped)||a.card.name.localeCompare(b.card.name));
+ const it=items.find(x=>x.uid===uid),gem=inv.gems.find(g=>marbleKey(g)===selected),empty=it?.sockets.includes(null);
+ const filtered=inv.gems.filter(g=>!query.trim()||[g.name,g.what].some(v=>String(v||'').toLowerCase().includes(query.trim().toLowerCase())));
+ const pv=it&&gem&&empty?w.previewSocket(it.uid,gem.t,gem.tier,gem.soul,gem.procChance):null;
+ const loose=inv.gems.reduce((n,g)=>n+g.n,0);
+ const changeMode=v=>{setMode(v);setMsg('');setSelected('');setQuery('');};
+ return <section className="forge-tab marble-manager">
+  <div className="manage-heading"><div><h3>Marbles · {loose} loose</h3><p className="wp-help">Separate storage — no equipment slots used.</p></div><button className="chip" onClick={()=>onGear(uid)}>Equipment</button></div>
+  <div className="tabs manage-tabs"><button className={'tab'+(mode==='collection'?' on':'')} aria-pressed={mode==='collection'} onClick={()=>changeMode('collection')}>Collection &amp; infusion</button><button className={'tab'+(mode==='sockets'?' on':'')} aria-pressed={mode==='sockets'} onClick={()=>changeMode('sockets')}>Socket equipment</button></div>
+  <div className="inv-foot"><span>✦ {inv.dust} soul dust · {inv.gold} g</span><span>🔮 {inv.souls} souls</span></div>
+  {mode==='collection'?<MarbleBag inv={inv} w={w} onDone={refresh}/>:<>
+    <ItemPicker items={items} uid={uid} onPick={v=>{setUid(v);setSelected('');setMsg('');}}/>
+    {!it?<p className="wp-help">Choose an item to manage its sockets.</p>:<>
+      <div className="socket-item"><img src={itemArt(it,64)} alt=""/><div><b style={{color:it.card.col}}>{it.card.name}</b><span>{it.sockets.filter(Boolean).length}/{it.sockets.length} sockets occupied</span></div></div>
+      {!it.sockets.length?<div className="socket-empty"><p className="wp-help">This item has no sockets.</p><button className="chip" onClick={()=>onForge(it.uid)}>Add a socket at the forge</button></div>:<div className="socket-list">{it.sockets.map((g,index)=><div key={index} className="socket-row"><Marble g={g||'empty'} size={20}/><span>Socket {index+1} · {g?((inv.gems.find(x=>marbleKey(x)===marbleKey(g))?.name)||g.t+' · grade '+(g.tier+1)):'Empty'}</span>{g&&<button className="chip" disabled={inv.gold<40*(g.tier+1)} onClick={()=>{setMsg(w.unsocketGem(it.uid,index)?'Marble returned to collection.':'Cannot remove this marble.');setSelected('');refresh();}}>Remove ({40*(g.tier+1)} g)</button>}</div>)}</div>}
+      {empty&&<div className="socket-select"><h3>Choose a marble</h3><input type="search" aria-label="Search marbles" placeholder="Search by marble or effect…" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Choose marble" value={selected} onChange={e=>{setSelected(e.target.value);setMsg('');}}><option value="">Select marble</option>{filtered.map(g=><option key={marbleKey(g)} value={marbleKey(g)}>{g.name} ×{g.n}{g.procChance?' · '+g.procChance+'%':''}</option>)}</select>{!filtered.length&&<p className="wp-help">No matching loose marbles.</p>}</div>}
+      {pv&&<div className="mp-box" style={{borderColor:gem.col}}><div className="mp-head"><Marble g={gem} size={18}/><b>{gem.name}</b></div><span>{gem.what}</span>{statDiff(pv.stats,pv.now).map(x=><div key={x.k} className={'eq-d '+(x.d>0?'up':'down')}>{x.d>0?'▲':'▼'} {x.k} {x.d>0?'+':''}{x.d}</div>)}{pv.soul&&<div className="mp-soul">Soul of {pv.soul.name}: {pv.soul.desc}</div>}<div className="inv-actions"><button className="on eq-go" onClick={()=>{const ok=w.socketGem(it.uid,gem.t,gem.tier,gem.soul,gem.procChance);setMsg(ok?'Marble set.':'Cannot set this marble.');if(ok)setSelected('');refresh();}}>Set marble in next empty socket</button><button onClick={()=>setSelected('')}>Cancel</button></div></div>}
+    </>}
+  </>}
+  {msg&&<p role="status" className="ct-msg">{msg}</p>}
+ </section>;
+}
+function ForgeTab({w,initialItem,onGear,onMarbles}){
+ const [,bump]=useState(0),[uid,setUid]=useState(initialItem||'');
+ const refresh=()=>bump(v=>v+1),inv=w.inventory(),it=inv.items.find(x=>x.uid===uid);
+ const items=[...inv.items].sort((a,b)=>Number(b.equipped)-Number(a.equipped)||a.card.name.localeCompare(b.card.name));
+ return <section className="forge-tab">
+  <div className="manage-heading"><h3>Forge &amp; upgrades</h3><button className="chip" onClick={()=>onGear(uid)}>Equipment</button></div>
+  <div className="inv-foot"><span>✦ {inv.dust} soul dust · {inv.gold} g</span><span>🔮 {inv.souls} souls</span></div>
+  <ItemPicker items={items} uid={uid} onPick={setUid}/>
+  {it&&<><ItemCard it={it}/><ForgePanel key={it.uid} w={w} it={it} onDone={refresh}/><button className="chip" onClick={()=>onMarbles(it.uid)}>Manage sockets &amp; marbles</button></>}
+  <ForgeNew w={w} onDone={refresh}/>
+ </section>;
 }
 
 export function LookTab({ loadout, onChange, creating=false }) {
@@ -725,7 +736,8 @@ function LabTab({w,loadout,onChange,onClose}){
 }
 
 export default function Armory({ loadout, onChange, binds, onBinds, host, onClose, startTab }) {
-  const [selectedTab, setTab] = useState(startTab || 'gear');
+  const [selectedTab, setTab] = useState(startTab || 'gear'),[managedItem,setManagedItem]=useState(null);
+  const openItem=(tab,uid)=>{setManagedItem(uid||null);setTab(tab);};
   const w = host && host.world && host.world();
   const tree = w && w.treeInfo ? w.treeInfo() : null;
   const tab = selectedTab==='class'&&!tree?.canChooseClass?'gear':selectedTab;
@@ -733,7 +745,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
   const groups = [
     { id: 'char', name: 'Character', tabs: [['gear', 'Equipment'], ['look', 'Appearance'], ['stats', 'Attributes'], ['evolution','Evolution'], ['achievements','Achievements']] },
     { id: 'power', name: 'Combat', tabs: [['skills', 'Active Skills'], ['passives', 'Passive Skills'], ...(tree?.canChooseClass?[['class', 'Class']]:[]), ['mastery', 'Mastery'], ['defense', 'Defense']] },
-    { id: 'souls', name: 'Souls', tabs: [['wsoul', 'Weapon Soul'], ['fusion','Soul Fusion'], ['forge', 'Marbles & Forge']] },
+    { id: 'souls', name: 'Souls', tabs: [['wsoul', 'Weapon Soul'], ['fusion','Soul Fusion'], ['marbles', 'Marbles'], ['forge', 'Forge']] },
     { id: 'ctl', name: 'Settings', tabs: [['controls', 'Controls']] },
   ];
   if(w?.labInfo?.())groups.unshift({id:'lab',name:'Test Lab',tabs:[['lab','Test Lab']]});
@@ -757,9 +769,10 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
           </div>
         )}
         {tab==='lab'&&w?.labInfo?.()&&<LabTab w={w} loadout={loadout} onChange={onChange} onClose={onClose}/>}
-        {tab === 'gear' && (w ? <EquipTab w={w} loadout={loadout} onChange={onChange} /> : <p className="wp-help">Start the game to manage your gear.</p>)}
+        {tab === 'gear' && (w ? <EquipTab w={w} loadout={loadout} onChange={onChange} initialItem={managedItem} onMarbles={uid=>openItem('marbles',uid)} onForge={uid=>openItem('forge',uid)} /> : <p className="wp-help">Start the game to manage your gear.</p>)}
         {tab === 'look' && <LookTab loadout={loadout} onChange={onChange} />}
-        {tab === 'forge' && w && <ForgeTab w={w} />}
+        {tab === 'marbles' && w && <MarblesTab w={w} initialItem={managedItem} onGear={uid=>openItem('gear',uid)} onForge={uid=>openItem('forge',uid)}/>}
+        {tab === 'forge' && w && <ForgeTab w={w} initialItem={managedItem} onGear={uid=>openItem('gear',uid)} onMarbles={uid=>openItem('marbles',uid)}/>}
         {tab==='fusion'&&w?.fusionInfo&&<FusionTab w={w}/>}
         {tab === 'stats' && host && <StatsTab host={host} />}
         {tab==='evolution'&&w?.evolutionInfo&&<EvolutionTab w={w}/>}

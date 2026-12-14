@@ -350,3 +350,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Inventory capacity and deferred loot (2026-12-14)
 - Salvage must free one actual slot and preserve equipped gear and returned marbles. Do not auto-fill freed slots from pending multiplayer, tower, or boss rewards. Deferred equipment remains in saved Pending rewards and can be claimed individually; keep those records across journeys. Report actual capacity and salvage result. Regression tests added; deployment and browser verification required.
+
+### Armory organization (2026-12-14)
+- Equipment capacity counts equipment instances only, never loose or socketed marbles. Keep Equip and Salvage immediately accessible in a dedicated primary action strip, no marble collection, socket actions or forge actions mixed into it. Separate Souls > Marbles (collection/infusion and sockets) from Forge, with selected-item shortcuts and mobile-friendly controls. Preserve all existing item, marble and forge mechanics; browser/mobile verification pending.
