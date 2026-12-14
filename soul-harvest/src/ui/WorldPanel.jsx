@@ -11,11 +11,12 @@ function mapNameLines(name){
 }
 
 // All campaign locations remain visible; discovery does not grant access.
-function WorldMap({world}){
+function WorldMap({world,room}){
   const info=world.mapInfo(),box=useRef(null),[all,setAll]=useState(false);
   const story=info.story,layout=layoutMaps(info.maps);
   const here=info.maps.find(m=>m.here);
-  const visible=info.maps.filter(m=>all||m.visited||m.near||m.here||isCampaignArea(m.id)||m.id===story.targetMap||m.id===story.bossMap);
+  const teammates=(room?.members||[]).filter(m=>!m.self&&m.map);
+  const visible=info.maps.filter(m=>teammates.some(t=>t.map===m.id)||all||m.visited||m.near||m.here||isCampaignArea(m.id)||m.id===story.targetMap||m.id===story.bossMap);
   const byId=Object.fromEntries(visible.map(m=>[m.id,m]));
   const pos=id=>({x:PAD+layout[id][0]*CW,y:PAD+layout[id][1]*CH});
   const cols=Math.max(0,...visible.map(m=>layout[m.id][0]))+1,rows=Math.max(0,...visible.map(m=>layout[m.id][1]))+1;
@@ -45,11 +46,12 @@ function WorldMap({world}){
       </select>
       <button type="button" aria-pressed={all} onClick={()=>setAll(v=>!v)}>{all?'Show campaign':'Show all areas'}</button>
     </div>
+    {teammates.length>0&&<div className="wm-map-controls">{teammates.map(t=><button key={t.id} onClick={()=>center(t.map)} disabled={!layout[t.map]}>{t.host?'♛ ':''}{t.name} · {info.maps.find(m=>m.id===t.map)?.name||'Outside world'}</button>)}</div>}
     <div className="wm-scroll" ref={box}>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="wm-svg" aria-label="Campaign world map">
         {edges.map(e=>{const a=pos(e.from),b=pos(e.to);return <line key={e.key} x1={a.x+NW/2} y1={a.y+NH/2} x2={b.x+NW/2} y2={b.y+NH/2} className={'wm-link'+(byId[e.from].visited&&byId[e.to].visited?'':' faint')+(e.sealed?' sealed':'')}><title>{e.doors.map(d=>(byId[d.from]?.name||d.from)+' → '+(byId[d.to]?.name||d.to)+(d.sealed?' (sealed'+(d.reason?': '+d.reason:'')+')':'')).join('\n')}</title></line>;})}
         {visible.map(m=>{
-          const p=pos(m.id),campaign=isCampaignArea(m.id),objective=m.id===story.targetMap,known=m.visited||campaign||objective;
+          const p=pos(m.id),campaign=isCampaignArea(m.id),objective=m.id===story.targetMap,known=m.visited||campaign||objective||teammates.some(t=>t.map===m.id);
           const name=known?m.name:'???',lines=mapNameLines(name);
           const label=m.chapter?'Chapter '+m.chapter+(m.boss?.done?' · Complete':''):m.id==='ascension_tower'?'Endgame':known?m.region:'Undiscovered';
           return <g key={m.id} transform={`translate(${p.x},${p.y})`} className={'wm-node'+(!m.visited?' unknown':'')+(campaign?' campaign':'')+(objective?' objective':'')+(m.here?' here':'')}>
@@ -64,6 +66,7 @@ function WorldMap({world}){
               {known&&m.chests>0&&<tspan className={m.opened===m.chests?'ch-done':'ch'}>▣{m.opened}/{m.chests}</tspan>}
             </text>
             {m.here&&<circle cx={NW-9} cy="9" r="4" className="wm-you"/>}
+            {teammates.filter(t=>t.map===m.id).map((t,i)=><g key={t.id}><circle cx={9+i*11} cy="9" r="4" fill={t.host?'#ffd27a':'#79d6ff'}/><title>{t.name}{t.host?' · Host':''}</title></g>)}
           </g>;
         })}
       </svg>
@@ -147,7 +150,12 @@ function Story({ world, first, onBegin }) {
   );
 }
 
-export default function WorldPanel({ world, panel, onClose, onClass }) {
+function PartyJournal({world,room}){
+ const maps=world.mapInfo().maps;
+ if(!room)return <p className="wp-help">Waiting for party membership…</p>;
+ return <div className="wp-list">{room.members.map(m=><section className="adv" key={m.id}><div className="adv-head"><b>{m.name}{m.self?' (you)':''}</b><span>{m.host?'Host':m.online?'Member':'Away'}</span></div><p className="wp-help">{maps.find(x=>x.id===m.map)?.name||(m.online?'Location unavailable':'Offline')}</p>{m.objective?<><p className="wp-help">{m.objective.main.done?'Campaign complete':`Chapter ${m.objective.main.n} — ${m.objective.main.title}`}</p><p>{m.objective.main.goal}</p>{m.objective.main.todo&&<p>{m.objective.main.todo}</p>}{m.objective.quests.map(q=><div className="adv-q" key={q.id}><span>{q.name}</span><span>{q.state==='ready'?'Ready to turn in':q.progress}</span></div>)}</>:<p className="wp-help">Quest information unavailable.</p>}</section>)}</div>;
+}
+export default function WorldPanel({ world, panel, onClose, onClass, room }) {
   const [, redraw] = useState(0);
   const refresh = () => redraw(n => n + 1);
   if (!world) return null;
@@ -173,9 +181,10 @@ export default function WorldPanel({ world, panel, onClose, onClass }) {
         <div className="wm-tabs">
           <button className={tab === 'map' ? 'on' : ''} onClick={() => { panel.tab = 'map'; refresh(); }}>🗺 Map</button>
           <button className={tab === 'adv' ? 'on' : ''} onClick={() => { panel.tab = 'adv'; refresh(); }}>✦ Adventures</button>
+          {room&&<button className={tab === 'party'?'on':''} onClick={()=>{panel.tab='party';refresh();}}>Party</button>}
           {world.storyInfo && <button className={tab === 'story' ? 'on' : ''} onClick={() => { panel.tab = 'story'; refresh(); }}>📜 Story</button>}
         </div>
-        {tab === 'map' ? <WorldMap world={world} /> : tab === 'story' ? <Story world={world} /> : <Adventures world={world} />}
+        {tab === 'map' ? <WorldMap world={world} room={room} /> : tab === 'party' ? <PartyJournal world={world} room={room}/> : tab === 'story' ? <Story world={world} /> : <Adventures world={world} />}
       </>
     );
   }
