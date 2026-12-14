@@ -4,10 +4,10 @@
 export const TRIAL_TYPES=Object.freeze(['skeleton','bat','ghost','blood_knight','necromancer','gargoyle']);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function trialKey(wave,index){return 'boss_trial_w'+wave+'_'+index;}
-export function trialSlot(key){const m=/^boss_trial_w([1-9]\d{0,5})_(0|[1-9]\d{0,5})$/.exec(key||'');if(!m)return null;const wave=Number(m[1]),index=Number(m[2]);return index<2+wave+(wave%5===0?1:0)?{wave,index}:null;}
+export function trialSlot(key){const m=/^boss_trial_w([1-9]\d{0,5})_(0|[1-9]\d{0,5})$/.exec(key||'');if(!m)return null;const wave=Number(m[1]),index=Number(m[2]);return wave<=512&&index<2+wave+(wave%5===0?1:0)?{wave,index}:null;}
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0;}
 export function trialPlan(party,wave,{x=1200,view=960,width=2400,floor=350}={}){
- if(!Number.isSafeInteger(wave)||wave<1||wave>999999)return [];
+ if(!Number.isSafeInteger(wave)||wave<1||wave>512)return [];
  const count=2+wave,pool=Math.min(TRIAL_TYPES.length,1+Math.floor(wave/2)),anchor=clamp(Number.isFinite(x)?x:1200,0,width),v=clamp(Number.isFinite(view)?view:960,300,1500);
  const descriptor=i=>{
   const boss=i===count,seed=hash(String(party)+':'+wave+':'+i);
