@@ -1,3 +1,4 @@
+import {mapVisit} from './mapVisit.js';
 import {db} from '../cloudCharacter.js';
 import {createSnapshotClock,sendDecision} from './partyTiming.js';
 const endpoint='wss://soul-harvest-realtime-preview.ancmarx.workers.dev/room';
@@ -24,7 +25,7 @@ export function createPartySocket(host,onStatus){
      if(decision.reconnect){reconnect('send congestion');return;}
      if(decision.send){
       if(now-pingAt>=2000){pingAt=now;s.send(JSON.stringify({type:'ping',t:now}));}
-      const p=host.partyPose();if(p)s.send(JSON.stringify({type:'pose',seq:++seq,pose:{...p,netTime:now,netStream:stream}}));
+      const p=host.partyPose()||{map:'practice_lab',mapVisit:mapVisit(),x:0,y:0,away:true};s.send(JSON.stringify({type:'pose',seq:++seq,pose:{...p,netTime:now,netStream:stream}}));
      }
      let removed=false;for(const [id,row] of peers)if(now-row.seen>2500){peers.delete(id);clocks.delete(id);removed=true;}if(removed)publish();
      if(now-lastReport>=4000){status('Party connected · WebSocket · '+Math.round(rtt)+' ms'+(discarded?' · '+discarded+' late poses dropped':''));discarded=0;lastReport=now;}
@@ -50,5 +51,5 @@ export function createPartySocket(host,onStatus){
   s.onerror=()=>{if(s===socket)reconnect('socket error');};
   s.onclose=()=>{if(s===socket)reconnect('connection closed');};
  }
- return {setRoom(id){if(id!==room){close();room=id;attempt=0;next=0;publish();}connect();},offline(){offline=true;close();publish();},wake(){offline=false;next=0;attempt=0;connect();},isReady:()=>ready,status:()=>linkStatus||'Party connected · WebSocket',stop(){stopped=true;close();}};
+ return {refreshMap(){if(ready)publish();},setRoom(id){if(id!==room){close();room=id;attempt=0;next=0;publish();}connect();},offline(){offline=true;close();publish();},wake(){offline=false;next=0;attempt=0;connect();},isReady:()=>ready,status:()=>linkStatus||'Party connected · WebSocket',stop(){stopped=true;close();}};
 }
