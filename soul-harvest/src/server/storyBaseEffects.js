@@ -1,4 +1,4 @@
-import {missileView} from './storyAbilityVisuals.js';
+import {missileView,soulEffectView} from './storyAbilityVisuals.js';
 import {STORY_CREATURE_READY,createCreatureSoulRules} from '../game/combat/creatureSoulRules.js';
 import {moveVoidSwarmTarget} from '../game/combat/voidSwarmRules.js';
 import {pushOutSolids} from '../game/world/collisionRules.js';
@@ -31,5 +31,5 @@ export function createStoryBaseEffects({fighter,kit,terrain,targets,forms,hitEne
   creature.updateCreatureGuard(dt);missiles.tick(dt);
   for(let i=effects.length-1;i>=0;i--)if(!effects[i].update(dt))effects.splice(i,1);
  }
- return {cast,supported,tick,cancel,visuals:()=>missiles.missiles.slice(0,32).map(missileView).filter(Boolean),creatureGuard:x=>active()&&creature.creatureGuard(x),guard:()=>({...creature.guard}),pending:()=>({effects:effects.length,timers:timers.length,...missiles.pending()})};
+ return {cast,supported,tick,cancel,visuals:()=>missiles.missiles.slice(0,32).map(missileView).filter(Boolean),effectVisuals:()=>effects.slice(0,48).map(soulEffectView).filter(Boolean),creatureGuard:x=>active()&&creature.creatureGuard(x),guard:()=>({...creature.guard}),pending:()=>({effects:effects.length,timers:timers.length,...missiles.pending()})};
 }
