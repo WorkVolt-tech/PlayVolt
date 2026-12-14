@@ -34,6 +34,9 @@ begin
  clean:=clean||jsonb_strip_nulls(jsonb_build_object(
   'mapVisit',case when jsonb_typeof(pose_in->'mapVisit')='number' then greatest(0,least(100000000,(pose_in->>'mapVisit')::numeric)) end,
   'climb',coalesce(pose_in->>'climb'='true',false),
+  'stunT',case when jsonb_typeof(pose_in->'stunT')='number' then greatest(0,least(30000,(pose_in->>'stunT')::numeric)) end,
+  'guardFresh',coalesce(pose_in->>'guardFresh'='true',false),
+  'ghostPoses',(select coalesce(jsonb_agg(e order by ord),'[]'::jsonb) from jsonb_array_elements(case when jsonb_typeof(pose_in->'ghostPoses')='array' then pose_in->'ghostPoses' else '[]'::jsonb end) with ordinality t(e,ord) where ord<=12 and jsonb_typeof(e)='object' and octet_length(e::text)<=128),
   'stonePose',case when jsonb_typeof(pose_in->'stonePose'->'t')='number' then jsonb_build_object('t',greatest(0,least(1600,(pose_in->'stonePose'->>'t')::numeric))) end,
   'squash',case when jsonb_typeof(pose_in->'squash')='number' then greatest(-1,least(1,(pose_in->>'squash')::numeric)) end,
   'runPhase',case when jsonb_typeof(pose_in->'runPhase')='number' then greatest(0,least(10000000,(pose_in->>'runPhase')::numeric)) end,
