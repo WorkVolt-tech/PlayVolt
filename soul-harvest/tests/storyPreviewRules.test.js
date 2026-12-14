@@ -213,10 +213,10 @@ test('mastery charge, technique and ultimate visuals cover all 17 original weapo
   for(const stage of ['technique','ultimate']){
    const b={weapon,defense:'guard',testMastery:true,...(weapon==='gnarled_staff'?{testSoul:'bone'}:{})};
    const m=rules.create([b,{weapon:'rusty_sword',defense:'guard'}]);
-   const machine=weapon==='rattler_mg',release=machine?300:stage==='technique'?54:114;
+   const machine=weapon==='rattler_mg',start=weapon==='gnarled_staff'?66:24,release=machine?300:start+(stage==='technique'?30:90);
    let charged=false,activated=false,seen=false,seq=0;
    for(let i=0;i<release+100;i++){
-    if(i%6===0)rules.input(m,0,{seq:seq++,held:weapon==='gnarled_staff'&&i<12?{up:true,attack:true}:i>=24&&i<release?{attack:true}:{}});
+    if(i%6===0)rules.input(m,0,{seq:seq++,held:weapon==='gnarled_staff'&&i<12?{up:true,attack:true}:i>=start&&i<release?{attack:true}:{}});
     rules.tick(m);const f=rules.snapshot(m).fighters[0],c=f.abilityFX.masteryCharge;
     assert.equal(c.level,30);charged ||= c.hold>=80;
     if(machine)activated ||= stage==='technique'?c.momentum.overdrive:c.momentum.storm>0;
