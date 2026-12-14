@@ -1,4 +1,4 @@
-import {artView,missileView} from './storyAbilityVisuals.js';
+import {artView,missileView,soulEffectView} from './storyAbilityVisuals.js';
 // Internal per-seat class weapon art scheduler. No client-supplied art descriptors.
 // Class skills use the original untransformed projectile pipeline (beginCast(false)).
 import {createWeaponArtRules} from '../game/combat/weaponArtRules.js';
@@ -22,5 +22,5 @@ export function createStoryWeaponArts({fighter,kit,moves,terrain,targets,ammoHit
   for(let i=timers.length-1;i>=0;i--)if((timers[i].t-=dt)<=0){const t=timers.splice(i,1)[0];t.fn();}
   for(let i=effects.length-1;i>=0;i--)if(!effects[i].update(dt))effects.splice(i,1);
  }
- return {visuals:()=>({arts:effects.slice(0,32).map(artView).filter(Boolean),missiles:effects.slice(0,32).map(missileView).filter(Boolean)}),art:(o,run)=>active()?rules.art(o,run):false,hasTarget:(mode,R)=>active()&&rules.hasTarget(mode,R),schedule,addFx,tick,cancel,pending:()=>({effects:effects.length,timers:timers.length})};
+ return {visuals:()=>({special:effects.slice(0,48).map(soulEffectView).filter(o=>o?.visualKind.startsWith('class_')),arts:effects.slice(0,32).map(artView).filter(Boolean),missiles:effects.slice(0,32).map(missileView).filter(Boolean)}),art:(o,run)=>active()?rules.art(o,run):false,hasTarget:(mode,R)=>active()&&rules.hasTarget(mode,R),schedule,addFx,tick,cancel,pending:()=>({effects:effects.length,timers:timers.length})};
 }
