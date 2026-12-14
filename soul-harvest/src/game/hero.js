@@ -1,3 +1,4 @@
+import {airCarryPose} from './combat/airCarryPose.js';
 import {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
 export {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
 import {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
@@ -749,6 +750,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const headY = idle ? -breath * .25 + Math.sin(p.animT * .045 - .6) * .15 : 0;
   let f1, f2;
   if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
+  else if (p.gliding && !p.onGround && !p.plunging && !p.atk) { f1 = [-8, 16]; f2 = [2, 13]; }
   else if (!p.onGround) { f1 = [-6, 14]; f2 = [5, 12]; }
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
   else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
@@ -767,7 +769,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const casting = p.castT > 0 || !!p.hang;
   const ready = !p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling
     && !p.climb && !p.guarding && !p.crouching && p.onGround ? READY_HOLD[w.type] : null;
-  const hold = ready || (!p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling && HOLD[w.type] && !(HOLD[w.type].idleOnly && (run || !p.onGround)) ? HOLD[w.type] : null);
+  const aerial = airCarryPose(w.type,p);
+  const hold = ready || aerial || (!p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling && HOLD[w.type] && !(HOLD[w.type].idleOnly && (run || !p.onGround)) ? HOLD[w.type] : null);
   const carry = !!hold;
   if (hold) ang = (run && hold.runAng !== undefined ? hold.runAng : hold.ang) + (run ? Math.sin(ph) * .06 : breath * .02);
   const c = Math.cos(ang), sn = Math.sin(ang);
@@ -777,7 +780,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   if(mounted) [hx,hy]=bazookaMount(ang);
   const lash = w.type==='whip' && !casting && !p.hang && !p.cling && !p.dashing && !p.plunging
     ? whipMotion(p.atk,ang,ext,len,ph,run) : null;
-  if(lash && (p.atk || ready)){
+  if(lash && (p.atk || ready || aerial)){
     ang=lash.angle+(p.atk?0:run?Math.sin(ph)*.06:breath*.02);
     hx=lash.hand[0];hy=lash.hand[1];
   }
@@ -815,18 +818,18 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const bob = boxGuard ? Math.sin(p.animT * .09) * .6 : 0;
   const farArm = (front, grip) => upper(() => {
     let a;
-    if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
+    if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (p.gliding && !p.onGround && !p.atk) a = 2.35; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (offAng !== null) a = offAng;
     else if (p.atk) a = 2.3; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh=[FAR_SHOULDER.x,FAR_SHOULDER.y], root=front?[sh[0]+2.5,sh[1]+.6]:sh;
-    const restOff=ready && w.type==='daggers' ? [ready.offHand[0],ready.offHand[1]+(run?Math.sin(ph)*.55:breath*.2)] : null;
+    const restOff=(ready||aerial)?.offHand && w.type==='daggers' ? [(ready||aerial).offHand[0],(ready||aerial).offHand[1]+(run?Math.sin(ph)*.55:breath*.2)] : null;
     const hand=reachableHand(root,grip||(boxGuard?[5.5,-9.5+bob]:restOff||[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
     const darkSleeve = W ? sleeve : shade(chest.body, grip ? .9 : front ? 1.15 : .65);
     armTo(ctx, root, hand, darkSleeve, W ? glove : shade(gear.hands.color, front ? 1 : .7), front ? 3.7 : 3.4,
       false, (restOff || boxGuard) ? tuckedElbow(root,hand,false,headY) : null);
     if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive, boxGuard ? -.55 : Math.atan2(hand[1] - sh[1], hand[0] - sh[0]));
     if (w.type === 'daggers') {
-      const oa = offAng !== null ? offAng : restOff ? ready.offAng+(run?Math.sin(ph)*.06:0) : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
+      const oa = offAng !== null ? offAng : restOff ? (ready||aerial).offAng+(run?Math.sin(ph)*.06:0) : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
       ctx.strokeStyle = offAng !== null && offLive ? '#fff4e0' : w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * OFF_DAGGER, hand[1] + s * OFF_DAGGER); ctx.stroke();
     }
   });
@@ -903,7 +906,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     if(!mounted){ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
     if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
     else if(lash && (lash.style==='overhand'||lash.style==='helicopter')) nearGripArm(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,headY);
-    else if ((ready && w.type === 'sword') || (lash && (ready || p.atk))) {
+    else if (((ready||aerial) && w.type === 'sword') || (lash && (ready || aerial || p.atk))) {
       // Keep the sword arm bent at the side rather than thrust out like a
       // fencing stance. The fist stays centered on the existing hilt.
       armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,tuckedElbow(nearSh,[hx,hy],true,headY));
