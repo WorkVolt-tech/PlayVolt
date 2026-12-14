@@ -1,6 +1,6 @@
 // Original gear, elemental and marble-soul rules with per-fighter state.
 // The authoritative environment supplies eligible targets, clock, RNG and effect adapters.
-import {GUARDIAN_SOULS,guardianMarbleId} from './guardianSouls.js';
+import {GUARDIAN_SOULS,guardianMarbleId,guardianActivationChance} from './guardianSouls.js';
 export function createGearEffectState(){return {guardianCooldown:0, resonance:0,resolve:0,veil:0,recovery:0,hits: 0, shadow: 0, hunger: { n: 0, t: 0 }, frenzy: 0, guard: 0, regenT: 0, echoes: [] };}
 // Target DOT is advanced once per target per simulation tick, NOT once per attacker.
 export function stepTargetEffects(targets,dt,{text=()=>{},particle=()=>{},hitEnemy=(e,d)=>e.hit(d)}={}){
@@ -93,8 +93,11 @@ const procHit = (x, d, col, label) => { if (x.dead) return;
 function guardianProc(e,dmg,s){
  if(e.dead||e.hidden||fighter().dead||dmg<=0||(fx.guardianCooldown||0)>0)return;
  const ids=Object.keys(GUARDIAN_SOULS).filter(id=>s[guardianMarbleId(id)]>0);
- if(!ids.length||random()>=.08)return;
- const id=ids[Math.min(ids.length-1,Math.floor(random()*ids.length))],g=GUARDIAN_SOULS[id];fx.guardianCooldown=5000;
+ if(!ids.length)return;
+ const id=ids[Math.min(ids.length-1,Math.floor(random()*ids.length))],g=GUARDIAN_SOULS[id];
+ const luk=(Number(attributes()?.luk)||5)+(Number(ks().attr?.luk)||0);
+ if(random()>=guardianActivationChance(ks().guardianRates?.[guardianMarbleId(id)],luk))return;
+ fx.guardianCooldown=5000;
  const victims=[e,...near(e,130,3)],hit=(o,scale)=>{if(targets().includes(o)&&!o.hidden&&!fighter().dead)procHit(o,dmg*scale,g.col,g.name);};
  if(id==='archivist'){for(const o of victims)hit(o,.45);later(360,()=>{for(const o of victims)hit(o,.55);});}
  else if(id==='mirrorknight'){hit(e,.5);later(240,()=>hit(e,.5));fighter().iframes=Math.max(fighter().iframes||0,500);}
