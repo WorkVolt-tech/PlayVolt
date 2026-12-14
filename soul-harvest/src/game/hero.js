@@ -1022,7 +1022,7 @@ const MELEE_DRAW = {
     ctx.save();ctx.translate(hx,hy);ctx.rotate(ang);drawWhipGrip(ctx,w.guard,w.blade,{tip:curve.exposed<.4});ctx.restore();
     // Articulated, alternating broad and edge-on links instead of a solid rope.
     const links=curve.nodes;
-    if(curve.exposed>.4){const j=Math.max(1,links.findLastIndex((n,i)=>i>0&&Math.hypot(n[0]-links[i-1][0],n[1]-links[i-1][1])>.01));const a=links[j-1],b=links[j];drawWhipTip(ctx,w.blade,b[0],b[1],Math.atan2(b[1]-a[1],b[0]-a[0]),3.5);}
+    if(curve.exposed>.4){let j=links.length-1;while(j>1&&Math.hypot(links[j][0]-links[j-1][0],links[j][1]-links[j-1][1])<.01)j--;const a=links[j-1],b=links[j];drawWhipTip(ctx,w.blade,b[0],b[1],Math.atan2(b[1]-a[1],b[0]-a[0]),3.5);}
     ctx.lineCap='round';
     for(let i=1;i<links.length;i++){
       const [ax,ay]=links[i-1],[bx,by]=links[i],dx=bx-ax,dy=by-ay,l=Math.hypot(dx,dy);
@@ -1039,7 +1039,7 @@ const MELEE_DRAW = {
        // Curved motion ribbons sampled from the same rotating whip, not an unrelated ring.
        const col=w.trail?.[0]||'#c89aff',core=w.trail?.[1]||'#ffffff';
        ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
-       const history=[];for(let i=0;i<=12;i++){const prev=Math.max(d.a0,lash.time-i*9);const m=whipMotion({def:d,t:prev},ang,0,len);const hand=[hx+m.hand[0]-lash.hand[0],hy+m.hand[1]-lash.hand[1]];history.push(whipChain(...hand,m.angle,len,m).D);}
+       const history=[curve.D];for(let i=1;i<=6;i++){const prev=Math.max(d.a0,lash.time-i*18);const m=whipMotion({def:d,t:prev},ang,0,len);const hand=[hx+m.hand[0]-lash.hand[0],hy+m.hand[1]-lash.hand[1]];history.push(whipChain(...hand,m.angle,len,m).D);}
        for(let i=1;i<history.length;i++){const a=history[i-1],b=history[i],alpha=fade*(1-i/history.length);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.globalAlpha=.42*alpha;ctx.strokeStyle=col;ctx.lineWidth=13*alpha+2;ctx.stroke();ctx.globalAlpha=.92*alpha;ctx.strokeStyle=core;ctx.lineWidth=2.2*alpha+.7;ctx.stroke();}
        if(t<180){const q=t/180,R=15+len*.72*q;ctx.globalAlpha=(1-q)*.68;ctx.strokeStyle=col;ctx.lineWidth=5*(1-q)+1;ctx.beginPath();ctx.ellipse(hx,hy,R,R*.86,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=(1-q)*.8;ctx.strokeStyle=core;ctx.lineWidth=1.8;ctx.beginPath();for(let i=0;i<12;i++){const a=i*Math.PI/6+q;ctx.moveTo(hx+Math.cos(a)*R*.72,hy+Math.sin(a)*R*.72);ctx.lineTo(hx+Math.cos(a)*R,hy+Math.sin(a)*R);}ctx.stroke();}
        ctx.restore();

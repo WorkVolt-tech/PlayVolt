@@ -59,6 +59,24 @@ const run=()=>{
   }
   rows.push({weapon:id,frames:n,moves:names,movementFrames:Object.keys(movement).length*2});
  }
+ // Verify the actual whip renderer rather than only testing its geometry.
+ const whipKit=resolveLoadout({gear:{...DEFAULT_LOADOUT.gear,weapon:'thorn_whip'}});
+ const whipPose={dir:1,onGround:true,x:130,y:120,vx:0,vy:0,animT:0,runPhase:0,lean:0,flip:0,squash:0,castT:0};
+ const spin={id:'tech',whipStyle:'spin',a0:110,a1:1310,dur:1420,from:-Math.PI/2,to:-Math.PI/2+Math.PI*10,blade:105,heavy:true};
+ let linkCount=0,wideStrokes=0;
+ const ellipse=ctx.ellipse.bind(ctx),stroke=ctx.stroke.bind(ctx);
+ ctx.ellipse=function(x,y,rx,ry,...args){if((ry===.65||ry===1.02)&&Math.abs(this.lineWidth-1.3)<.001)linkCount++;return ellipse(x,y,rx,ry,...args);};
+ ctx.stroke=function(...args){if(this.globalCompositeOperation==='lighter'&&this.lineWidth>=5)wideStrokes++;return stroke(...args);};
+ const drawWhip=(atk,dir)=>{linkCount=wideStrokes=0;ctx.clearRect(0,0,260,240);drawHero(ctx,130,120,remoteHeroPose({...whipPose,dir,atk},whipKit),whipKit);return {links:linkCount,ribbons:wideStrokes,hash:hash()};};
+ const whipAudit=[];
+ try{for(const dir of [1,-1]){
+  const idle=drawWhip(null,dir),start=drawWhip({def:spin,t:0},dir),release=drawWhip({def:spin,t:170},dir),active=drawWhip({def:spin,t:350},dir),finish=drawWhip({def:spin,t:1420},dir);
+  if(idle.links||start.links||finish.links)throw Error('whip must hide chain at rest/recovery');
+  if(release.links!==20||active.links!==20||release.ribbons<1||active.ribbons<1)throw Error('whip spin did not draw articulated links and strong sweep ribbons');
+  if(active.hash===release.hash||active.hash===idle.hash)throw Error('whip spin frames did not change');
+  whipAudit.push({dir,idle,release,active,finish});
+ }}finally{ctx.ellipse=ellipse;ctx.stroke=stroke;}
+ globalThis.__whipRetractResult=whipAudit;
  // Real equipped look -> wire serialization -> receiver kit -> shared canvas.
  const elements=[];
  for(const [el,col] of Object.entries(EL_COL)){
@@ -80,4 +98,4 @@ const run=()=>{
 `;
 const bundle=await build({stdin:{contents:source,resolveDir:process.cwd(),sourcefile:'weapon-animation-check.js'},bundle:true,write:false,format:'iife',platform:'browser'});
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-try{const page=await browser.newPage();await page.setContent('<html><body></body></html>');const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addScriptTag({content:bundle.outputFiles[0].text});const rows=await page.evaluate(()=>globalThis.__weaponAnimationResult);assert.deepEqual(errors,[]);assert.equal(rows?.length,17);console.log('WEAPON_CANVAS '+JSON.stringify(rows));const elements=await page.evaluate(()=>globalThis.__elementSwingResult);assert.equal(elements?.length,7);console.log('REMOTE_ELEMENT_SWINGS '+JSON.stringify(elements));}finally{await browser.close();}
+try{const page=await browser.newPage();await page.setContent('<html><body></body></html>');const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addScriptTag({content:bundle.outputFiles[0].text});const rows=await page.evaluate(()=>globalThis.__weaponAnimationResult);assert.deepEqual(errors,[]);assert.equal(rows?.length,17);console.log('WEAPON_CANVAS '+JSON.stringify(rows));const elements=await page.evaluate(()=>globalThis.__elementSwingResult);assert.equal(elements?.length,7);console.log('REMOTE_ELEMENT_SWINGS '+JSON.stringify(elements));const whip=await page.evaluate(()=>globalThis.__whipRetractResult);assert.equal(whip?.length,2);console.log('WHIP_RETRACT_SPIN_CANVAS '+JSON.stringify(whip));}finally{await browser.close();}
