@@ -1,3 +1,4 @@
+import {drawCreatureSoulVisual} from './creatureSoulVisuals.js';
 import {ABYSSAL_TIMING} from './abyssalCleaveRules.js';
 import {createAvalanche,stepAvalanche,AVALANCHE_TIMING} from './avalancheRules.js';
 import {createGlacierCharge,stepGlacierCharge,finishGlacierCharge} from './glacierChargeRules.js';
@@ -20,12 +21,11 @@ const UNDEAD = /Skeleton|Wraith|Ghoul|Husk|Wisp|Walker|Bones|Ghost|Necromancer|C
 const poison = (e, d) => { if (e.dead) return; setPoison(e,{ t: 3000, n: Math.min(3, ((e.poison && e.poison.n) || 0) + 1), d: Math.max(2, Math.round(d)), k: 0 }); };
 function ring(x, y, col, R, ms = 360, flat = .4) {
   addFx({ t: 0, update(dt) { this.t += dt; return this.t < ms; },
-    draw() { const k = this.t / ms, sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 4 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(sx, y, 8 + k * R, (8 + k * R) * flat, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } });
+    visualKind:'creature_ring',visualData(){return {x,y,col,R,ms,flat};},draw(){drawCreatureSoulVisual('creature_ring',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});} });
 }
 function line(x0, y0, x1, y1, col, ms = 140) {
   addFx({ t: 0, update(dt) { this.t += dt; return this.t < ms; },
-    draw() { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - this.t / ms; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(worldToScreen(x0), y0);
-      const n = 5; for (let i = 1; i <= n; i++) ctx.lineTo(worldToScreen(x0 + (x1 - x0) * i / n) + (i < n ? (random() - .5) * 10 : 0), y0 + (y1 - y0) * i / n + (i < n ? (random() - .5) * 10 : 0)); ctx.stroke(); ctx.restore(); } });
+    visualKind:'creature_line',visualData(){return {x0,y0,x1,y1,col,ms};},draw(){drawCreatureSoulVisual('creature_line',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});} });
 }
 // a creature that flies from you to a foe, then does something there
 function flyTo(e, ms, draw, arrive) {
@@ -38,8 +38,7 @@ function aura(ms, tickMs, tick, draw) {
   return addFx({ t: 0, k: 0, update(dt) { this.t += dt; if ((this.k += dt) >= tickMs) { this.k = 0; tick(this); } return this.t < ms && !player.dead; }, draw() { draw(this); } });
 }
 const spikeFx = (x, y, col, h = 30) => addFx({ t: 0, update(dt) { this.t += dt; return this.t < 380; },
-  draw() { const kk = this.t < 80 ? this.t / 80 : 1 - (this.t - 80) / 300, sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = Math.max(0, kk); ctx.fillStyle = col;
-    for (const o of [-7, 0, 7]) { ctx.beginPath(); ctx.moveTo(sx + o - 4, y); ctx.lineTo(sx + o, y - (o ? h * .7 : h) * kk); ctx.lineTo(sx + o + 4, y); ctx.fill(); } ctx.restore(); } });
+  visualKind:'creature_spike',visualData(){return {x,y,col,h};},draw(){drawCreatureSoulVisual('creature_spike',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});} });
 const feet = () => player.y + player.h / 2;
 
 // shared state for the two defensive souls (read by player.takeDmg through creatureGuard)
@@ -52,7 +51,7 @@ function creatureGuard(fromX) {
   const b = guard.brass; if (!b || b.n <= 0 || b.t <= 0) return false;       // Brass Bulwark: the hit is blocked and a cog flies back
   b.n--; floatTxt(player.x, player.y - 50, 'BLOCKED', '#ffd27a'); addPart(player.x, player.y, '#d8a040', 8, 3);
   const t = foes().sort((a, c) => Math.abs(a.wx - (fromX ?? player.x)) - Math.abs(c.wx - (fromX ?? player.x)))[0];
-  if (t) { const dir = Math.sign(t.wx - player.x) || player.dir; missile({ wx: player.x, y: player.y - 8, vx: dir * 9, vy: 0, r: 8, dmg: b.d, txt: '#ffd27a', life: 900, draw() { const sx = worldToScreen(this.wx); ctx.save(); ctx.translate(sx, this.y); ctx.rotate(this.t * .03); ctx.fillStyle = '#d8a040'; for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-2, -9, 4, 4); } ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } }); }
+  if (t) { const dir = Math.sign(t.wx - player.x) || player.dir; missile({ wx: player.x, y: player.y - 8, vx: dir * 9, vy: 0, r: 8, dmg: b.d, txt: '#ffd27a', life: 900, visualKind:'creature_guardCog',visualData(){return {};},draw(){drawCreatureSoulVisual('creature_guardCog',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});} }); }
   if (b.n <= 0) guard.brass = null;
   return true;
 }
@@ -72,7 +71,7 @@ const CREATURE_FX = ({
     const d = D(g, k, 14, .8);
     for (let i = 0; i < 3; i++) missile({ wx: player.x, y: player.y - 14, vx: player.dir * 4, vy: (i - 1) * 1.5, r: 8, dmg: d, txt: '#9aff8a', homing: .1, life: 1800, delay: i * 120,
       impact(m, e) { if (e && !e.isBoss) e.stun = Math.max(e.stun || 0, 800); addPart(m.wx, m.y, '#9aff8a', 6, 3); },
-      draw() { if (this.delay > 0) return; const sx = worldToScreen(this.wx); ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(sx, this.y, '#9aff8a', 12, .7); glow(sx, this.y, '#ffffff', 3, .9); ctx.restore(); } });
+      visualKind:'creature_wisp1',visualData(){return {};},draw(){drawCreatureSoulVisual('creature_wisp1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});} });
   },
   // 🌱 bats fly to 4 foes and burst into thorns
   briar(g, k) {
@@ -91,7 +90,7 @@ const CREATURE_FX = ({
       heal:d=>{if(d>0){player.hp=Math.min(player.maxHp,player.hp+d);updateHP();}},
       clearPath:(p,e)=>wallContact(platforms(),p.x,p.y,e.wx,e.y)>1,
       onStrike:(p,dir)=>addFx({t:0,x:p.x,y:p.y,dir,update(dt){this.t+=dt;return this.t<160;},
-        draw(){const sx=worldToScreen(this.x);ctx.save();ctx.globalAlpha=1-this.t/160;ctx.strokeStyle='#d8e8b0';ctx.lineWidth=2;for(let j=-1;j<=1;j++){ctx.beginPath();ctx.moveTo(sx+this.dir*10,this.y-20+j*7);ctx.lineTo(sx+this.dir*50,this.y+6+j*7);ctx.stroke();}ctx.restore();}
+        visualKind:'creature_ghoul1',visualData(){return {};},draw(){drawCreatureSoulVisual('creature_ghoul1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});}
       })
     });},draw(){}});
   },
@@ -109,9 +108,9 @@ const CREATURE_FX = ({
           active:()=>!player.dead&&player.hp>0&&player.connected!==false,eligible:isCurrent,
           poison:(e,v)=>{const old=e.poison;setPoison(e,{t:3000,n:Math.min(3,(old?.n||0)+1),d:Math.max(2,Math.round(v)),k:old?.t>0?old.k||0:0});},
           hit:(e,v)=>zap(e,v,'#aaff66')
-        });},draw(){ctx.save();ctx.globalAlpha=.3*(1-state.elapsed/t.duration);ctx.fillStyle='#88aa33';ctx.beginPath();ctx.ellipse(worldToScreen(x),y,t.cloudRadius,34,0,0,Math.PI*2);ctx.fill();ctx.restore();}});
+        });},visualKind:'creature_rot1',visualData(){return {state:{elapsed:state.elapsed},t:{duration:t.duration,cloudRadius:t.cloudRadius},x,y};},draw(){drawCreatureSoulVisual('creature_rot1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});}});
       },
-      draw(){const sx=worldToScreen(this.wx);ctx.save();ctx.fillStyle='#7a9a2a';ctx.beginPath();ctx.arc(sx,this.y,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ccff66';ctx.beginPath();ctx.arc(sx-2,this.y-2,3,0,Math.PI*2);ctx.fill();ctx.restore();}
+      visualKind:'creature_rot2',visualData(){return {};},draw(){drawCreatureSoulVisual('creature_rot2',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});}
     });
   },
   // A visible swarm of winged plague flies and a faint green miasma follow the caster.
@@ -167,7 +166,7 @@ const CREATURE_FX = ({
     const d = D(g, k, 11, .6);
     for (let i = 0; i < 5; i++) missile({ wx: player.x, y: player.y - 10, vx: player.dir * (2 + i * .5), vy: -.4 + (i % 2) * .5, r: 9, dmg: d, txt: '#c8ff88', life: 1800, delay: i * 90,
       impact(m, e) { burst(m.wx, m.y, ['#c8ff88', '#88cc44'], 8, 3); for (const o of around(m.wx, m.y, 45)) { poison(o, d * .3); if (o !== e) zap(o, Math.round(d * .4), '#c8ff88'); } },
-      draw() { if (this.delay > 0) return; const sx = worldToScreen(this.wx); ctx.save(); ctx.strokeStyle = '#c8ff88'; ctx.lineWidth = 1.5; ctx.globalAlpha = .85; ctx.beginPath(); ctx.arc(sx, this.y + Math.sin(this.t * .01) * 3, 8, 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = 'rgba(200,255,136,.25)'; ctx.fill(); ctx.restore(); } });
+      visualKind:'creature_miasma1',visualData(){return {};},draw(){drawCreatureSoulVisual('creature_miasma1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});} });
   },
   // 🔩 a cog shield blocks 3 hits and fires back
   brass(g, k) {
@@ -186,13 +185,7 @@ const CREATURE_FX = ({
     addFx({state,update(dt){return stepSparkRing(state,dt,player,foes(),{
       eligible:isCurrent,hit:(e,d)=>{const hp=e.hp;zap(e,d,'#fff080');return e.hp<hp;},
       onContact:(e,i,damaged)=>{if(damaged&&isCurrent(e)&&random()<.25&&!e.isBoss)e.stun=Math.max(e.stun||0,300);}
-    });},draw(){
-      for(let i=0;i<SPARK_RING_TIMING.count;i++){
-        const [x,y]=sparkPosition(player,state.elapsed,i);
-        const ready=state.readyAt[i]<=state.elapsed+1e-7;
-        glow(worldToScreen(x),y,'#fff080',ready?7:5,ready?.8:.25);
-      }
-    }});
+    });},visualKind:'creature_spark1',visualData(){return {state:{elapsed:state.elapsed,readyAt:[...state.readyAt]}};},draw(){drawCreatureSoulVisual('creature_spark1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});}});
   },
   // 🪤 spring traps
   tinker(g, k) {
@@ -210,14 +203,14 @@ const CREATURE_FX = ({
       wall:(ax,ay,bx,by)=>wallContact(platforms(),ax,ay,bx,by),
       hit:(e,v)=>{const hp=e.hp;zap(e,v,'#ffd27a');return e.hp<hp;},
       onContact:e=>addPart(e.wx,e.y,'#d8a040',4,3)
-    });},draw(){drawBat(worldToScreen(state.x),state.y,state.elapsed*.08,1,state.dir,state.wait>0?.55:1);glow(worldToScreen(state.x),state.y,'#ffd27a',8,.4);}});
+    });},visualKind:'creature_gyro1',visualData(){return {state:{x:state.x,y:state.y,elapsed:state.elapsed,dir:state.dir,wait:state.wait}};},draw(){drawCreatureSoulVisual('creature_gyro1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});}});
   },
   // 🧊 ice spears pierce and freeze the first foe each hits
   rimespear(g, k) {
     const d = D(g, k, 13, .8);
     for (let i = 0; i < 3; i++) missile({ wx: player.x, y: player.y - 10 + (i - 1) * 8, vx: player.dir * 11, vy: (i - 1) * .4, r: 7, dmg: d, txt: '#bfeaff', pierce: true, life: 900, delay: i * 70,
       impact(m, e) { if (e && !m.froze && !e.isBoss) { m.froze = true; e.frozen = Math.max(e.frozen || 0, 1200); floatTxt(e.wx, e.y - 52, 'FROZEN', '#9fe0ff'); } },
-      draw() { if (this.delay > 0) return; const sx = worldToScreen(this.wx); ctx.save(); ctx.translate(sx, this.y); ctx.scale(Math.sign(this.vx) || 1, 1); ctx.fillStyle = '#dff4ff'; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-10, -3); ctx.lineTo(-10, 3); ctx.fill(); ctx.restore(); glow(sx, this.y, '#9fe0ff', 7, .4); } });
+      visualKind:'creature_rimespear1',visualData(){return {};},draw(){drawCreatureSoulVisual('creature_rimespear1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});} });
   },
   // 🌨️ icy bats dive and chill
   frostwing(g, k) {
@@ -240,7 +233,7 @@ const CREATURE_FX = ({
       control:(e,dir,profile)=>{if(!e.isBoss){e.frozen=Math.max(e.frozen||0,profile.freeze);e.vx=(e.vx||0)+dir*profile.knockback;}},
       clearPath:(p,e)=>wallContact(platforms(),p.x,p.y,e.wx,e.y)>1,
       onMove:(p,s)=>addPart(p.x-s.dir*10,p.y+14,'#dff4ff',2,2)
-    });},draw(){const sx=worldToScreen(player.x+state.dir*18);ctx.save();ctx.globalAlpha=.7;ctx.fillStyle='#bfeaff';ctx.beginPath();ctx.ellipse(sx,player.y-2,6,20,0,0,Math.PI*2);ctx.fill();ctx.restore();}});
+    });},visualKind:'creature_glacier1',visualData(){return {state:{dir:state.dir}};},draw(){drawCreatureSoulVisual('creature_glacier1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});}});
   },
   // ⛰️ leap and crash down with a frozen shockwave
   avalanche(g,k){
@@ -251,12 +244,7 @@ const CREATURE_FX = ({
       clearPath:(w,e)=>wallContact(platforms(),w.x,w.y-10,e.wx,w.y-10)>1,
       onLand:({x,y})=>{shake.t=Math.max(shake.t,9);addPart(x,y,'#dff4ff',16,6);},
       onLaunch:({x,y})=>ring(x,y,'#dff4ff',48,220,.3)
-    });},draw(){
-      ctx.save();
-      if(!state.waves.length){const x=state.landed?.x??player.x,y=state.landed?.y??feet();ctx.strokeStyle='#bfeaff';ctx.globalAlpha=.55;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(worldToScreen(x),y,24,7,0,0,Math.PI*2);ctx.stroke();}
-      for(const w of state.waves){if(w.done)continue;const x=worldToScreen(w.x),y=w.y;ctx.globalAlpha=.85;ctx.fillStyle='#bfeaff';ctx.strokeStyle='#e8faff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-w.dir*24,y);ctx.lineTo(x-w.dir*8,y-20);ctx.lineTo(x+w.dir*6,y-31);ctx.lineTo(x+w.dir*20,y);ctx.closePath();ctx.fill();ctx.stroke();}
-      ctx.restore();
-    }});
+    });},visualKind:'creature_avalanche1',visualData(){return {state:{landed:state.landed?{x:state.landed.x,y:state.landed.y}:null,waves:state.waves.map(w=>({x:w.x,y:w.y,dir:w.dir,done:w.done}))}};},draw(){drawCreatureSoulVisual('creature_avalanche1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});}});
   },
   // 🔆 heal over time; attackers are smitten
   aegis(g, k) {
@@ -269,7 +257,7 @@ const CREATURE_FX = ({
     const d = D(g, k, 10, .6);
     for (let i = 0; i < 7; i++) { const a = (i - 3) * .15; missile({ wx: player.x, y: player.y - 12, vx: player.dir * Math.cos(a) * 8, vy: Math.sin(a) * 8, r: 6, dmg: 0, homing: .04, life: 1200, txt: '#fff4d0',
       impact(m, e) { if (e) zap(e, Math.round(d * (UNDEAD.test(e.type.label || '') ? 1.6 : 1)), '#fff4d0'); },
-      draw() { const sx = worldToScreen(this.wx); ctx.save(); ctx.translate(sx, this.y); ctx.rotate(Math.atan2(this.vy, this.vx)); ctx.fillStyle = '#fff4d0'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); glow(sx, this.y, '#ffe08a', 6, .4); } }); }
+      visualKind:'creature_seraph1',visualData(){return {};},draw(){drawCreatureSoulVisual('creature_seraph1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});} }); }
   },
   // Petrify the actual curled character, then unfold into the quake.
   statue(g, k) {
@@ -303,7 +291,7 @@ const CREATURE_FX = ({
     missile({wx:player.x,y:player.y-4,vx:player.dir*ABYSSAL_TIMING.speed/60,vy:0,r:22,dmg:d,txt:'#c080ff',pierce:true,life:ABYSSAL_TIMING.duration,
       gravityWave:{active:()=>!player.dead&&player.hp>0&&player.connected!==false,eligible:isCurrent,move:moveRiftTarget,pullFactor:e=>e.isBoss?0:1,
         wall:(ax,ay,bx,by)=>wallContact(platforms(),ax,ay,bx,by),clearPath:(m,e)=>wallContact(platforms(),m.wx,m.y,e.wx,e.y)>1},
-      draw(){const sx=worldToScreen(this.wx),s=Math.sign(this.vx)||1;ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.8;ctx.strokeStyle='#9a3aff';ctx.lineWidth=6;ctx.beginPath();ctx.arc(sx-s*14,this.y,30,-1.1,1.1);ctx.stroke();ctx.strokeStyle='#e0b0ff';ctx.lineWidth=2;ctx.stroke();glow(sx,this.y,'#a050ff',12,.5);ctx.restore();}
+      visualKind:'creature_abyssal1',visualData(){return {};},draw(){drawCreatureSoulVisual('creature_abyssal1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});}
     });
   },
   // 🌌 bats open small rifts on 4 foes
@@ -317,15 +305,7 @@ const CREATURE_FX = ({
        // Retain the original story full primary / half collateral damage budget.
        hit:(e,damage)=>zap(e,Math.round(damage*(e===primary?1:.5)),'#c080ff'),
        onBurst:r=>{ring(r.x,r.y,'#a050ff',VOID_SWARM_TIMING.radius,380,.6);burst(r.x,r.y,['#8a2aff','#a050ff','#e0b0ff'],12,4);}
-      });},draw(){
-       const x=worldToScreen(state.x),y=state.y,t=state.elapsed/VOID_SWARM_TIMING.duration;
-       ctx.save();ctx.globalCompositeOperation='lighter';glow(x,y,'#a050ff',20+10*t,.45);
-       ctx.strokeStyle='#c080ff';ctx.globalAlpha=.65;ctx.lineWidth=2;
-       ctx.beginPath();ctx.ellipse(x,y,VOID_SWARM_TIMING.radius,VOID_SWARM_TIMING.height,0,0,Math.PI*2);ctx.stroke();
-       ctx.translate(x,y);ctx.rotate(state.elapsed*.012);
-       for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(0,0,8+i*7,i,i+3.7);ctx.stroke();}
-       ctx.restore();
-      }});
+      });},visualKind:'creature_voidbat1',visualData(){return {state:{x:state.x,y:state.y,elapsed:state.elapsed}};},draw(){drawCreatureSoulVisual('creature_voidbat1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});}});
     })));
   },
   // 👁️ an eye that fires void bolts
@@ -346,7 +326,7 @@ const CREATURE_FX = ({
     const d=D(g,k,24,1.1),dir=player.dir;
     missile({wx:player.x+dir*18,y:player.y-4,vx:dir*8,vy:0,r:18,dmg:0,txt:'#e4be79',pierce:true,life:700,
       impact(m,e){if(e){zap(e,d,'#e4be79');if(!e.isBoss)e.stun=Math.max(e.stun||0,450);}},
-      draw(){glow(worldToScreen(this.wx),this.y,'#e4be79',20,.4);}});
+      visualKind:'creature_echo_retainer1',visualData(){return {};},draw(){drawCreatureSoulVisual('creature_echo_retainer1',this,this.visualData(),{ctx,player,worldToScreen,glow,drawBat,random});}});
   },
   echo_memory(g,k){
     const d=D(g,k,12,.75);for(let i=0;i<5;i++){const a=(i-2)*.18;missile({wx:player.x,y:player.y-12,vx:player.dir*Math.cos(a)*8,vy:Math.sin(a)*8,r:6,dmg:d,homing:.08,life:1100,txt:'#f1ddb0'});}
