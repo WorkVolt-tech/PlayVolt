@@ -1,0 +1,34 @@
+// Display-only prediction: never send coordinates or predict HP/damage.
+// Bound extrapolation and correction, and reset on map change or reconnection.
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,k)=>a+(b-a)*k;
+export const STORY_ACTIONS=Object.freeze(['left','right','up','down','jump','dash','attack','hpPotion','mpPotion','skill1','skill2']);
+export function createStoryInput(send){
+ const sources=new Map();let enabled=false,seq=-1;
+ const held=()=>Object.fromEntries(STORY_ACTIONS.map(k=>[k,[...sources.values()].includes(k)]));
+ const flush=()=>enabled&&send({type:'input',seq:++seq,held:held()});
+ return {enable(ack=-1){sources.clear();seq=Math.max(seq,Number.isSafeInteger(ack)?ack:-1);enabled=true;flush();},disable(){sources.clear();if(enabled)flush();enabled=false;},press(id,k){if(!enabled||!STORY_ACTIONS.includes(k)||sources.has(id))return false;sources.set(id,k);return flush();},release(id){if(sources.delete(id))return flush();return false;},clear(){sources.clear();flush();},flush,held};
+}
+export function createStoryPlayback(){
+ let frames=[],visual=null,last=0;
+ return {reset(){frames=[];visual=null;last=0;},push(m,now){
+  if(!m||!Number.isFinite(now)||!Number.isSafeInteger(m.tick)||!Array.isArray(m.fighters)||!Array.isArray(m.enemies))return false;
+  const prev=frames.at(-1);if(prev&&m.map!==prev.m.map){frames=[];visual=null;last=0;}else if(prev&&m.tick<prev.m.tick)return false;else if(prev&&m.tick===prev.m.tick)return false;
+  frames.push({m,now});if(frames.length>8)frames.shift();return true;
+ },sample(now,seat,held={},playing=true){
+  const latest=frames.at(-1);if(!latest)return null;
+  const t=now-100;let a=frames[0],b=latest;for(let i=1;i<frames.length;i++)if(frames[i].now>=t){b=frames[i];a=frames[i-1];break;}else a=frames[i];
+  const k=clamp((t-a.now)/Math.max(1,b.now-a.now),0,1);
+  const mix=(older,newer,key)=>{const map=new Map(older.map(r=>[r[key],r]));return newer.map(r=>{const p=map.get(r[key]);return p&&p.generation===r.generation&&p.dead===r.dead?{...r,x:lerp(p.x,r.x,k),y:lerp(p.y,r.y,k)}:r;});};
+  const fighters=mix(a.m.fighters,b.m.fighters,'id'),enemies=mix(a.m.enemies,b.m.enemies,'key');
+  const me=latest.m.fighters.find(f=>f.id===seat),dt=clamp(now-last,0,40);last=now;
+  if(me){const age=playing?clamp(now-latest.now,0,100):0,dir=Number(!!held.right)-Number(!!held.left);
+   const vx=playing&&!me.dead&&!me.atk&&!me.guarding&&!me.dashing?dir*(Math.max(3.7,Math.abs(me.vx||0))):me.vx||0;
+   const target={x:clamp(me.x+vx*age/16.67,11,latest.m.width-11),y:clamp(me.y+(me.vy||0)*age/16.67,0,latest.m.height)};
+   if(!visual||!playing||me.dead||Math.hypot(visual.x-target.x,visual.y-target.y)>90)visual=target;
+   else{const f=1-Math.exp(-dt/36);visual={x:lerp(visual.x,target.x,f),y:lerp(visual.y,target.y,f)};}
+   const i=fighters.findIndex(f=>f.id===seat);if(i>=0)fighters[i]={...me,...visual};
+  }
+  return {...latest.m,fighters,enemies};
+ }};
+}
