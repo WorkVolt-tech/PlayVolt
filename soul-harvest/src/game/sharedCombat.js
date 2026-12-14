@@ -113,7 +113,7 @@ function receiveAttack(a){
  }else if(['hazard','melee','wave'].includes(a.kind)){
   const warn=clamp(a.warn,0,10000),active=clamp(a.active,50,10000);
   const playback=hazardPlayback(age,warn,active);if(!playback)return;
-  hazards.push({x,top:y,h:clamp(a.h,1,1000),w:clamp(a.w,1,2000),floor:finite(a.floor,y+finite(a.h,20)),style:styles.has(a.style)?a.style:'nova',ceil:finite(a.ceil,y-200),warn,active,dmg,...playback,tick:a.tick?clamp(a.tick,100,5000):0,sharedReplica:true});
+  hazards.push({x,top:y,h:clamp(a.h,1,1000),w:clamp(a.w,1,2000),floor:finite(a.floor,y+finite(a.h,20)),style:styles.has(a.style)?a.style:'nova',ceil:finite(a.ceil,y-200),warn,active,dmg,...playback,tick:a.tick?clamp(a.tick,100,5000):0,contactOnly:a.kind!=='hazard',sharedReplica:true});
  }
 }
 
