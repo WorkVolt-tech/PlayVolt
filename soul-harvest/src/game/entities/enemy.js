@@ -1,3 +1,4 @@
+import { overLevelXP } from '../combat/playerLevelRules.js';
 import {createPixelCache,inView} from '../core/visualBudget.js';
 import {eliteMutationAt,elementalEnemyType,vampiricRecovery,createAdaptiveAttacks} from '../combat/eliteEnemyRules.js';
 import {reactEnemy,stepEnemyState,enemyWaveContact} from '../combat/enemyStateRules.js';
@@ -65,6 +66,7 @@ export class Enemy {
     this.dead = false; this.deathT = 0; this.stun = 0; this.hitFlash = 0; this.animT = 0; this.alertT = 0; this.frozen = 0;
     // region level scales toughness and reward; elites are bigger, tougher and always drop their soul
     const lv=opts.lvl||(opts.minion&&S.mode!=='survival'?S.regionLevel:5)||5;
+    this.lvl=lv;                                                    // for over-level XP falloff
     this.elite=!!opts.elite;
     this.mutation=this.elite?eliteMutationAt(wx,y,lv):null;
     this.type=elementalEnemyType(type,this.mutation,wx);
@@ -101,7 +103,7 @@ export class Enemy {
         document.getElementById('boss-bar').style.display = 'none';
         flash('#550000', .8, 14); notif('☩ ' + (this.name || 'BOSS') + ' SLAIN ☩');
       }
-      player.gainXP(this.minion ? 2 : Math.round((this.type.xp || 8) * (this.xpMul || 1)));
+      player.gainXP(overLevelXP(this.minion ? 2 : Math.round((this.type.xp || 8) * (this.xpMul || 1)), this.lvl, player.level));
       if (game.onEnemyDeath) game.onEnemyDeath(this);
     }
   }

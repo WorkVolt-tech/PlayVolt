@@ -9,7 +9,8 @@ const loot={gold:200,souls:['bone','bone'],items:[{uid:'bossitem'}],potions:{hp:
 test('XP, AP, SP, one-time boss drops and full inventory are atomic across 10000 repeated deliveries',()=>{
  const receipt=rewardReceiptKey('session',boss);
  let record=applyStoryReward(fresh(),{receipt,event:boss,loot},xpFor);
- assert.equal(record.progress.level,3);assert.equal(record.progress.ap,10);assert.equal(record.progress.sp,2);
+ // 120 XP from level 1 reaches level 2 on the current curve (xpFor(1)=86, xpFor(2)=112); 5 AP and 1 SP per level
+ assert.equal(record.progress.level,2);assert.equal(record.progress.ap,5);assert.equal(record.progress.sp,1);
  assert.equal(record.progress.gold,200);assert.equal(record.progress.soulInv.bone,2);
  assert.equal(record.progress.defenses.includes('guard'),true);assert.equal(record.progress.potions.hp,5);
  assert.equal(record.progress.inv.length,40);assert.equal(record.progress.rewardStash.length,1);
