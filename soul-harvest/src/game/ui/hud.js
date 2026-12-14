@@ -1,3 +1,4 @@
+import {MAX_PLAYER_LEVEL} from '../combat/playerLevelRules.js';
 import { skillIconMarkup } from './skillIcons.js';
 // DOM HUD updates: HP/MP/XP bars, souls, skill bar, potions, soul ranks, messages.
 import { RANK_AT, rankOf } from '../combat/skills.js';
@@ -10,10 +11,10 @@ import { game } from '../game.js';
 
 // ── HUD helpers ───────────────────────────────────
 export function updateHP() { document.getElementById('hp-fill').style.width = (Math.max(0, player.hp) / player.maxHp * 100) + '%'; document.getElementById('hp-txt').textContent = Math.max(0, Math.round(player.hp)) + '/' + player.maxHp; }
-export function updateXP() { document.getElementById('xp-fill').style.width = (player.xp / player.xpNext * 100) + '%'; document.getElementById('level-display').textContent = player.level; }
+export function updateXP() { const max=player.level>=MAX_PLAYER_LEVEL;document.getElementById('xp-fill').style.width = (max?100:player.xp / player.xpNext * 100) + '%'; const label=document.getElementById('level-display');label.textContent = player.level;label.title=max?'Maximum level reached':'';document.getElementById('xp-fill').parentElement.title=max?'MAX LEVEL':''; }
 export function updateSouls() { document.getElementById('souls-display').textContent = player.souls; }
 export function showMsg(t) { const e = document.getElementById('msg'); e.innerHTML = t.replace('\n', '<br>'); e.style.display = 'block'; }
-export function levelUpBanner() { const b = document.getElementById('lvlup'); b.style.opacity = 1; setTimeout(() => b.style.opacity = 0, 2200); notif('✦ LEVEL ' + player.level + ' — +5 AP to spend in the Armory ✦'); }
+export function levelUpBanner() { const b = document.getElementById('lvlup'); b.style.opacity = 1; setTimeout(() => b.style.opacity = 0, 2200); notif('✦ LEVEL ' + player.level + (player.level===MAX_PLAYER_LEVEL?' · MAX LEVEL':'') + ' — +5 AP to spend in the Armory ✦'); }
 const slotEls = i => document.querySelectorAll(`[data-sl="${i}"]`);
 export function updateSkillBar() {
   for (let i = 0; i < 2; i++) for (const el of slotEls(i)) {
