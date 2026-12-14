@@ -46,7 +46,8 @@ export class PreviewRoom extends DurableObject{
   const mode=route[1]==='preview'?'duel':route[1];if(mode==='story'&&(this.env.PREVIEW_STORY_ENABLED!=='true'||!STORY_PREVIEW_MAPS.includes(this.storyMap)))return new Response('Story preview disabled',{status:503});if(this.mode&&this.mode!==mode)return new Response('Room unavailable',{status:409});if(!this.room)this.initRoom(mode);
   if(this.failed||this.connections.size>=(mode==='story'?6:4)||this.room.phase()==='closed'||this.finishedAt!==null||Date.now()-this.createdAt>(this.mode==='story'?420000:300000)||this.room.phase()==='waiting'&&Date.now()-this.createdAt>(this.mode==='story'?120000:60000))return new Response('Room unavailable',{status:409});
   const [client,server]=Object.values(new WebSocketPair());server.accept();
-  const peer={send:m=>{if(server.readyState!==1)return;const bytes=server.bufferedAmount||0;if(bytes>262144){server.close(1013,'slow connection');return;}if(m.type==='state'&&bytes>65536)return;server.send(JSON.stringify(m));}};
+  const sendWire=(wire,isState)=>{if(server.readyState!==1)return;const bytes=server.bufferedAmount||0;if(bytes>262144){server.close(1013,'slow connection');return;}if(isState&&bytes>65536)return;server.send(wire);};
+  const peer={send:m=>sendWire(JSON.stringify(m),m.type==='state'),sendSerialized:wire=>sendWire(wire,true)};
   const c={socket:server,peer,joined:false,opened:performance.now(),rateStart:performance.now(),count:0,budget:createInputBudget(),invalid:0};
   this.connections.add(c);
   const close=()=>{if(this.connections.delete(c)&&!this.failed){try{this.room.disconnect(peer);}catch{this.failRoom();}}};
@@ -71,7 +72,7 @@ export class PreviewRoom extends DurableObject{
   let last=performance.now(),acc=0;
   this.timer=setInterval(()=>{
    const now=performance.now(),step=boundedClockStep(acc,now-last,STEP_MS);acc=step.remainder;last=now;
-   try{for(let i=0;i<step.steps;i++)this.room.tick();}catch{this.failRoom();return;}
+   try{this.room.tickBatch(step.steps);}catch{this.failRoom();return;}
    for(const c of this.connections)if(!c.joined&&now-c.opened>10000){c.socket.close(1008,'join timeout');this.connections.delete(c);this.room.disconnect(c.peer);}
    if((this.room.phase()==='finished'||Date.now()-this.createdAt>(this.mode==='story'?420000:300000)||(this.room.phase()==='waiting'&&Date.now()-this.createdAt>(this.mode==='story'?120000:60000)))&&this.finishedAt===null)this.finishedAt=now;
    if(this.finishedAt!==null&&now-this.finishedAt>10000){
