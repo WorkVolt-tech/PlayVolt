@@ -1,5 +1,6 @@
 import {ctx,cam,fxs,S} from './core/state.js';
-import {soulEffectView,legendaryView,summonView,classBuffViews} from '../server/storyAbilityVisuals.js';
+import {wshots} from './combat/ranged.js';
+import {visualIdentity,soulEffectView,legendaryView,summonView,classBuffViews} from '../server/storyAbilityVisuals.js';
 import {soldiers,soulFormProfile,soulEvolution} from './combat/summons.js';
 import {classFx} from './combat/classes.js';
 import {ascendedVisualState} from './combat/ascended.js';
@@ -7,7 +8,12 @@ import {masteryFx,momentum,levelOf} from './combat/mastery.js';
 import {drawConfirmedAbilities} from './combat/storyAbilityRender.js';
 import {sanitizeAbilityFX,SOUL_VISUALS,CLASS_VISUALS,WEAPON_VISUALS} from './partyAbilityRules.js';
 export function capturePartyAbilities(){
- const raw={soulEffects:[],specialClass:[],weaponEffects:[],legendary:[],summons:[],masteryWaves:[],rangedFields:[],classBuffs:[]};
+ const raw={shots:[],soulEffects:[],specialClass:[],weaponEffects:[],legendary:[],summons:[],masteryWaves:[],rangedFields:[],classBuffs:[]};
+ for(const s of wshots.slice(-10)){
+  if(s.life<=0&&!s.boom)continue;
+  const soul=s.soul?{id:s.soul.id,weapon:s.soul.weapon,col:s.soul.col,mix:s.soul.mix?{element:s.soul.mix.element,soul:s.soul.mix.soul,el:s.soul.mix.el,col:s.soul.mix.col}:null}:null;
+  raw.shots.push({visualId:visualIdentity(s),kind:s.kind,x:s.x,y:s.y,vx:s.vx,vy:s.vy,r:s.r,col:s.col,boom:s.boom||0,aoe:s.aoe||0,el:s.el||null,elCol:s.elCol||null,soul,momentumTracer:s.momentumTracer||null,trail:(s.trail||[]).slice(-6)});
+ }
  for(const f of fxs){
   try{
    if(f.legendaryVisualId&&raw.legendary.length<3)raw.legendary.push(legendaryView(f.legendaryVisualId,f));
