@@ -5,7 +5,7 @@ import {soulPassivePower} from './soulRankRules.js';
 const WEAPON_KEYS = ['crit', 'ls', 'as', 'dmgPct', 'gold', 'mp', 'critDmg', 'ec', 'stagger', 'apen', 'mpen', 'reload', 'mag', 'pierce', 'radius', 'manaCost', 'castSpeed', 'skillPct'];
 export const EVOLUTIONS={light:{name:'Lightbound',col:'#ffe6a0',desc:'+30 max HP, +12 soul power, +6 DEF',stats:{hp:30,spell:12,def:6}},dark:{name:'Darkbound',col:'#ce8cff',desc:'+12% damage, +4% life steal',stats:{dmgPct:12,ls:4}},neutral:{name:'Equilibrium',col:'#9ae6dd',desc:'+8% attack speed, +12% movement speed, +20 max mana',stats:{as:8,speed:.12,mp:20}}};
 export const PLAYER_BASE_HP = 120;
-export const xpFor = L => Math.round(30 + 12 * L + .7 * L * L);
+export {xpFor,MAX_PLAYER_LEVEL} from './playerLevelRules.js';
 export const storyMaxHp=(level,kit,bonusHp,hpBonus)=>PLAYER_BASE_HP+kit.stats.hp+(level-1)*15+(bonusHp||0)+hpBonus;
 export const storyMaxMp=(level,kit,bonusMp,mpBonus)=>60+(level-1)*6+(bonusMp||0)+mpBonus+(kit?.stats.mp||0);
 export function applyEquippedInstances(kit,progress,level,rankOf,onWeaponLook=()=>{}) {
