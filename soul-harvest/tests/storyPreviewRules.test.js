@@ -1,3 +1,4 @@
+import {STORY_TEST_SOULS} from '../src/game/combat/storyTestSouls.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createStoryPreviewRules} from '../src/server/storyPreviewRules.js';
@@ -91,4 +92,26 @@ test('dash and glide preserve original particle and afterimage callbacks',()=>{
   ghost ||= f.visualEvents.some(e=>e.kind==='ghost');glide ||= f.gliding;glideParticle ||= f.visualEvents.some(e=>e.kind==='particle'&&['#ffffff','#bfe8ff'].includes(e.col));
  }
  assert.ok(ghost,'dash afterimages missing');assert.ok(glide,'glide state missing');assert.ok(glideParticle,'glide particles missing');
+});
+
+test('private test souls are allowlisted and reward-free; actual casts publish ability state',()=>{
+ const rules=createStoryPreviewRules({map:'road1',seed:()=>42}),b={weapon:'rusty_sword',defense:'dash'};
+ for(const testSoul of STORY_TEST_SOULS){const c=createStoryPreviewCharacter('seat-0',{...b,testSoul});assert.equal(c.progress.equip[0],testSoul);assert.equal(c.fighter.rewardEligible,false);}
+ assert.throws(()=>rules.validate({...b,testSoul:'forged'}),/invalid/);
+ for(const testSoul of ['legendary_soul_sun','legendary_soul_ash','legendary_soul_void','bone','fire']){
+  const m=rules.create([{...b,testSoul},b]);let seen=false;
+  for(let i=0;i<120;i++){if(i%6===0)rules.input(m,0,{seq:i,held:i===24?{skill1:true}:{}});rules.tick(m);
+   const f=rules.snapshot(m).fighters[0],fx=f.abilityFX;
+   if(testSoul.startsWith('legendary_'))seen ||= fx.legendary.some(o=>o.id===testSoul);
+   else seen ||= fx.missiles.length>0;
+   assert.ok(fx.missiles.length<=32&&fx.legendary.length<=12);
+   assert.doesNotThrow(()=>JSON.stringify(fx));
+  }
+  assert.ok(seen,testSoul+' missing visual state');
+ }
+});
+test('real staff summon publishes original model pose without leaking combat references',()=>{
+ const rules=createStoryPreviewRules({map:'road1',seed:()=>42}),m=rules.create([{weapon:'gnarled_staff',defense:'dash',testSoul:'bone'},{weapon:'rusty_sword',defense:'guard'}]);let summon;
+ for(let i=0;i<120;i++){if(i%6===0)rules.input(m,0,{seq:i,held:i>=24&&i<36?{up:true,attack:true}:{}});rules.tick(m);summon ||= rules.snapshot(m).fighters[0].abilityFX.summons[0];}
+ assert.ok(summon,'staff summon missing');assert.equal(summon.id,'bone');assert.equal(typeof summon.tier,'number');assert.ok(summon.form.id);assert.equal(summon.target,undefined);
 });
