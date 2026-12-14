@@ -97,7 +97,7 @@ function orbBurst(s, enemies, direct=null) {
   if (s.soul) shotPayload(s,s.staffBolt?direct:null);
   if (s.cluster) for (const a of [-2.4, -1.57, -.7]) pushShot(s.x, s.y - 4, Math.cos(a) * 5, Math.sin(a) * 5, { ...ORB, r: 5, aoe: 48, grav: .25, col: '#ff8a3a' }, s.dmg * .5, {});
   if (s.napalm || s.field) { const x = s.x, y = s.y, R = (s.aoe || 60) * .8, col = s.napalm ? '#ff6a1a' : '#b48aff', d = Math.max(1, Math.round(s.dmg * .15)); let t = 0, k = 0;
-    addFx({ update(dt) { t += dt; if ((k += dt) >= 400) { k = 0; for (const e of targets()) if (!e.dead && Math.abs(e.wx - x) < R && Math.abs(e.y - y) < 60) { hitEnemy(e,d); floatTxt(e.wx, e.y - 24, '-' + d, col); } }
+    addFx({ visualKind:'mastery_field',visualData:()=>({x,y,R,col,t,life:2000}),update(dt) { t += dt; if ((k += dt) >= 400) { k = 0; for (const e of targets()) if (!e.dead && Math.abs(e.wx - x) < R && Math.abs(e.y - y) < 60) { hitEnemy(e,d); floatTxt(e.wx, e.y - 24, '-' + d, col); } }
         if (visualRandom() < .5) addPart(x + (visualRandom() - .5) * R * 2, y + 8, col, 1, 1); return t < 2000; },
       draw() { context().save(); context().globalCompositeOperation = 'lighter'; context().globalAlpha = .25 * (1 - t / 2000) + .08; context().fillStyle = col; context().beginPath(); context().ellipse(worldToScreen(x), y + 10, R, 8, 0, 0, Math.PI * 2); context().fill(); context().restore(); } }); }
   addPart(s.x, s.y, s.col, s.kind === 'rocket' ? 26 : 14, s.kind === 'rocket' ? 9 : 6); addPart(s.x, s.y, '#ffffff', 6, 4); impact(s.kind === 'rocket' ? 10 : 4);
