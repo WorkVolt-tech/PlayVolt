@@ -1,3 +1,4 @@
+import {drawConfirmedAbilities} from './combat/storyAbilityRender.js';
 import {drawWeaponShots} from './combat/ranged.js';
 // Reuse the actual story renderer without constructing a local combat runtime.
 // The old render helpers read shared canvas/camera state; scope those values
@@ -30,6 +31,7 @@ export function drawOriginalStoryScene(canvasCtx,s,camera,width){
     const e=createEnemyRenderView(row,type);if(e.isBoss&&m.boss)e.bossDef=m.boss;
     canvasCtx.save();try{Enemy.prototype.draw.call(e);if(!e.dead&&!e.hidden&&e.atk?.swing&&type.fx)type.fx(e,e.wx-cam.x);}finally{canvasCtx.restore();}
    }
+   drawConfirmedAbilities(s.fighters);
    drawWeaponShots(s.fighters.flatMap(f=>(f.shots||[]).filter(o=>Number.isFinite(o.x)&&Number.isFinite(o.y)&&o.r>0).map(o=>({...o,trail:o.trail||[],aoe:o.aoe||0}))));
    for(const o of s.enemyShots||[]){if(!Number.isFinite(o.wx)||!Number.isFinite(o.y)||!Number.isFinite(o.r)||o.r<=0||o.wx<cam.x-80||o.wx>cam.x+width+80||o.y<cam.y-80||o.y>cam.y+VH+80)continue;
     const x=o.wx-cam.x,r=Math.min(100,o.r),col=/^#[0-9a-f]{6}$/i.test(o.col||'')?o.col:'#bb55ff';
