@@ -1,3 +1,5 @@
+import {drawBaseSoulVisual} from './baseSoulVisuals.js';
+import {drawCreatureSoulVisual} from './creatureSoulVisuals.js';
 // Client-only rendering of server-confirmed ability poses. No effect updates or hit logic.
 import {drawLegendaryVisual} from './legendaryVisuals.js';
 import {drawSummons} from './summons.js';
@@ -5,7 +7,7 @@ import {drawWeaponShots} from './ranged.js';
 import {ctx,cam,VH} from '../core/state.js';
 import {worldToScreen} from '../core/util.js';
 import {glow} from '../entities/enemy.js';
-import {jagged,strokePts} from './skills.js';
+import {drawBat,jagged,strokePts} from './skills.js';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const color=c=>typeof c==='string'&&/^#[0-9a-f]{3,8}$/i.test(c)?c:'#bdaaff';
 export function drawConfirmedArt(c,o,toScreen=x=>x){
@@ -28,10 +30,14 @@ export function drawConfirmedArt(c,o,toScreen=x=>x){
 export function drawConfirmedAbilities(fighters){
  for(const f of fighters){
   const fx=f.abilityFX;if(!fx)continue;
+  const deps={ctx,player:f,worldToScreen,glow,drawBat,jagged,strokePts};
+  const drawSoul=o=>{if(!o.visualKind||!o.data)return false;const row={...o};if(o.visualKind.startsWith('creature_'))drawCreatureSoulVisual(o.visualKind,row,o.data,deps);else drawBaseSoulVisual(o.visualKind,row,o.data,deps);return true;};
+  for(const o of fx.soulEffects||[])drawSoul(o);
   for(const l of fx.legendary||[])drawLegendaryVisual(l.id,l.state,l.finished,f,{ctx,worldToScreen,cam,VH,glow,jagged,strokePts});
   for(const o of fx.arts||[])drawConfirmedArt(ctx,o,worldToScreen);
   drawSummons(fx.summons||[]);
   for(const m of fx.missiles||[]){
+   if(drawSoul(m))continue;
    const kind=m.visualKind||m.kind,col=color(m.col||m.txt);
    if(kind==='axe'){ctx.save();ctx.translate(worldToScreen(m.wx),m.y);ctx.rotate(m.t*.03);ctx.fillStyle='#9aa0aa';ctx.fillRect(-1.5,-9,3,18);ctx.fillStyle='#d8dde4';ctx.beginPath();ctx.moveTo(1,-9);ctx.quadraticCurveTo(10,-4,1,1);ctx.fill();ctx.restore();continue;}
    drawWeaponShots([{...m,x:m.wx,col,kind:kind||'orb',r:clamp(m.r,1,60),trail:m.trail||[]}]);
