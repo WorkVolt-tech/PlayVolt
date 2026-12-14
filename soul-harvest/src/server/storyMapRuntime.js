@@ -68,7 +68,7 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
  // Only serializable, cosmetic fields are exposed to the renderer.
  function renderSnapshot(){
   const num=(v,f=0)=>Number.isFinite(v)?v:f;
-  const attack=f=>{const a=f.atk,d=a?.def;if(!d||!Number.isFinite(a.t))return null;const def={};for(const k of ['id','from','to','a0','a1','dur','blade','aim','thrust','off','both','whipStyle','jabs','rise','heavy'])if(typeof d[k]==='string'||typeof d[k]==='boolean'||Number.isFinite(d[k]))def[k]=d[k];if(d.shot)def.shot={kind:d.shot.kind};return {t:a.t,def};};
+  const attack=f=>{const a=f.atk,d=a?.def;if(!d||!Number.isFinite(a.t))return null;const def={};for(const k of ['id','from','to','a0','a1','dur','blade','aim','thrust','off','both','whipStyle','jabs','rise','heavy','masteryAction','launch','exec'])if(typeof d[k]==='string'||typeof d[k]==='boolean'||Number.isFinite(d[k]))def[k]=d[k];if(d.shot)def.shot={kind:d.shot.kind};return {t:a.t,def};};
   const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>typeof o[k]==='boolean'||typeof o[k]==='string'||Number.isFinite(o[k])).map(k=>[k,o[k]]));
   const enemyPoses=[...enemy.entities.values()].slice(0,128).map(e=>({key:e.key,...pick(e,['vx','vy','w','h','size','onGround','stateT','animT','deathT','rise','hitFlash','frozen','broken','elite','isBoss','minion','mound','casts']),atk:e.atk?pick(e.atk,['attackId','windup','active','recover','swing','shake','heavy','pose']):null,mutation:e.mutation?pick(e.mutation,['color','label','id']):null,ring:e.ring?pick(e.ring,['r','max','col','life']):null}));
   const enemyShots=enemy.effects.state.shots.slice(0,96).map(o=>pick(o,['wx','y','vx','vy','r','col','rot','spin','life']));
