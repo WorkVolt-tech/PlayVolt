@@ -1,3 +1,4 @@
+import {withPlayerVisuals,drawLocalMovement} from './combat/visualEvents.js';
 import {compactAlive,inView} from './core/visualBudget.js';
 import {emitPartyFx} from './partyFx.js';
 import {glacierLocked,clearGlacierInputs} from './combat/glacierChargeRules.js';
@@ -60,7 +61,7 @@ export const game = {
   spellPow: 0,
   get player() { return player; },
   timers: [],
-  later(ms, fn) { const f = cast.form; this.timers.push({ t: ms, fn: f ? () => { const p = cast.form; cast.form = f; fn(); cast.form = p; } : fn }); },   // scheduled parts of a cast keep its soul form
+  later(ms, fn) { const f = cast.form; this.timers.push({ t: ms, fn: f ? () => { const p = cast.form; cast.form = f; try{withPlayerVisuals(fn);}finally{cast.form = p;} } : ()=>withPlayerVisuals(fn) }); },   // scheduled parts of a cast keep its soul form
 
   useSkill(i) {
     const sk = this.equip[i]; if (!sk || player.dead || glacierLocked(player) || (!sk.cls&&!rankOf(sk.id)) || (player.stonePose&&!player.stonePose.done)) return;
@@ -70,7 +71,7 @@ export const game = {
     const k = skillCastPower(sk,rankOf(sk.id),plan,S.kit.stats);
     this.aimUp = !!held.up;                   // hold Up to aim projectile skills upward
     const form = beginCast(!sk.cls);           // soul skills take the class's form (heavy / swift / spectral)
-    const ok = sk.use(this, player.x, player.y, player.dir, k) !== false, cr = endCast();
+    const ok = withPlayerVisuals(()=>sk.use(this, player.x, player.y, player.dir, k)) !== false, cr = endCast();
     if (!ok) { notif('No enemies in sight'); return; }
     if (form && !cr.missiles) afterCast(form, (30 + this.spellPow) * k, () => { beginCast(true); sk.use(this, player.x, player.y, player.dir, k * .35); endCast(); });
     plan.pay(); updateMP(); player.castT = CAST_MS; player.castCol = form ? FORMS[form].col : sk.col; player.castId = sk.cls ? artPose(ART_MODE[sk.node]) : sk.id; player.castForm = form;emitPartyFx('cast',player.x,player.y+15,player.castCol,42,CAST_MS);
@@ -149,7 +150,7 @@ export const game = {
 
   update(dt) {
     if (player.dead) { clearSummons(); updateSummons(dt,player,this.enemies); return; }
-    player.update(dt);
+    withPlayerVisuals(()=>player.update(dt));
     if (player.atkBox) for (const e of this.enemies) if (!sharedFollower(e)&&tryClash(e)) return;
     this.waveT += dt;
     this.spellPow = formSpellPow(player.level, S.kit.stats.spell, S.kit.stats.spellPct || 0) ?? Math.round((player.level * 5 + S.kit.stats.spell + spellBonus()) * (1 + (S.kit.stats.spellPct || 0) / 100));   // a class's soul form changes which attributes power soul skills
@@ -159,9 +160,9 @@ export const game = {
       const alive = this.enemies.filter(e => !e.dead);
       if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
     }
-    updateSummons(dt,player,this.enemies);
+    withPlayerVisuals(()=>updateSummons(dt,player,this.enemies));
     for (const e of this.enemies) if (e.dead || isActive(e)||sharedFollower(e)) e.update(dt);      // far-away enemies sleep
-    updateHazards(dt); updateEffects(dt); updateClass(dt); updateForms(dt); updateCreatureGuard(dt);
+    updateHazards(dt); withPlayerVisuals(()=>{updateEffects(dt); updateClass(dt); updateForms(dt); updateCreatureGuard(dt);});
     // Preserve original local ownership and activity filtering.
     separateGroundEnemies(this.enemies.filter(e=>!e.dead&&!e.type.flying&&isActive(e)&&!sharedFollower(e)));
     // Shared original enemy projectile travel and contact resolution.
@@ -176,14 +177,14 @@ export const game = {
     this.enemies = this.enemies.filter(e => !e.dead || e.deathT > 0);
 
     // Original blade contact rules; presentation stays in the browser.
-    resolveMeleeContacts(player,this.enemies,{moves:S.ATK,stats:S.kit.stats,meleeDamage,backstabBonus,stunBonus,hitEnemy:(e,d)=>e.hit(d),onWeaponHit,onMasteryHit,
+    withPlayerVisuals(()=>resolveMeleeContacts(player,this.enemies,{moves:S.ATK,stats:S.kit.stats,meleeDamage,backstabBonus,stunBonus,hitEnemy:(e,d)=>e.hit(d),onWeaponHit,onMasteryHit,
       onHit:(e,d,crit,back,ab)=>{floatTxt(e.wx,e.y-32,'-'+d,crit?'#ffffff':back?'#ff66aa':ab.heavy?'#ff8844':'#ffcc44');if(crit)floatTxt(e.wx,e.y-46,'CRIT!','#fff0a0');},
       onBackstab:e=>floatTxt(e.wx,e.y-46,'BACKSTAB','#ff88cc'),onStun:e=>floatTxt(e.wx,e.y-58,'STUN','#c89aff'),
       onContact:(e,ab)=>{addPart(e.wx-player.dir*6,e.y,'#ffffff',5,7);addPart(e.wx,e.y,ab.heavy?'#ff8833':'#ffcc66',ab.heavy?10:5,6);},
       onLanded:(ab,first)=>{if(first)S.hitStop=Math.max(S.hitStop,ab.stop);shake.t=Math.max(shake.t,ab.shake);if(ab.heavy)flash('#331100',.18);if(ab.plunge)shake.t=Math.max(shake.t,6);}
-    });
+    }));
 
-    updateWeaponShots(dt, this.enemies);                // arrows, bolts, orbs and sparks from ranged weapons
+    withPlayerVisuals(()=>updateWeaponShots(dt, this.enemies));                // arrows, bolts, orbs and sparks from ranged weapons
 
     // projectiles
     for (const p of projectiles) {
@@ -203,7 +204,7 @@ export const game = {
     }
 
     // skill effects
-    for (let i = fxs.length - 1; i >= 0; i--) if (!fxs[i].update(dt)) fxs.splice(i, 1);
+    for (let i = fxs.length - 1; i >= 0; i--) if (!withPlayerVisuals(()=>fxs[i].update(dt))) fxs.splice(i, 1);
 
     // soul orbs
     for (const o of soulOrbs) {
@@ -292,7 +293,7 @@ export const game = {
       ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, o.y, o.r * .4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
-    drawSummons(); drawCastMark(); player.draw(); drawAmmo(); drawClass(); drawCharge();
+    drawLocalMovement(ctx,performance.now(),cam.x,0); drawSummons(); drawCastMark(); player.draw(); drawAmmo(); drawClass(); drawCharge();
     for (const f of fxs) f.draw();
 
     // particles
