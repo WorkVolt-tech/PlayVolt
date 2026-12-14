@@ -15,9 +15,9 @@ export function sanitizeFxList(rows,limit=FX_LIMIT){
  return result;
 }
 export function interpolateFx(before,after,k){
- const old=new Map(sanitizeFxList(before).map(r=>[r[0],r]));
+ const a=sanitizeFxList(before),b=sanitizeFxList(after),old=new Map(a.map(r=>[r[0],r])),next=new Map(b.map(r=>[r[0],r]));
  const alpha=finite(k,0,1);
- return sanitizeFxList(after).map(r=>{const p=old.get(r[0]);if(!p||p[1]!==r[1])return r;
-  return [r[0],r[1],p[2]+(r[2]-p[2])*alpha,p[3]+(r[3]-p[3])*alpha,...r.slice(4)];});
+ return (alpha<.5?a:b).map(r=>{const p=old.get(r[0]),q=next.get(r[0]);if(!p||!q||p[1]!==q[1])return r;
+  return [r[0],r[1],p[2]+(q[2]-p[2])*alpha,p[3]+(q[3]-p[3])*alpha,...r.slice(4)];});
 }
 export function eventRemaining(row,elapsed){return Math.max(0,row[8]-Math.max(0,elapsed));}
