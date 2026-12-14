@@ -217,3 +217,27 @@ test('new Mythic gear has native enchantments and valid item budgets',()=>{
  }
  assert.equal(RARITY.mythic.w,.35);assert.equal(RARITY.legendary.w,2.5);
 });
+
+import {rarityProbabilities} from '../src/game/loot/items.js';
+test('Mythic rarity reaches exactly 5% at 250 total Luck, preserving Tower floors',()=>{
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10,`${a} != ${b}`);
+ near(rarityProbabilities({luck:1}).mythic,.35/100.85);
+ near(rarityProbabilities({luck:8.35}).mythic,.05);
+ near(rarityProbabilities({luck:1000}).mythic,.05);
+ let previous=0;
+ for(let luk=5;luk<=250;luk++){
+  const p=rarityProbabilities({luck:1+(luk-5)*.03});
+  assert.ok(p.mythic>=previous);previous=p.mythic;
+  near(Object.values(p).reduce((a,b)=>a+b,0),1);
+ }
+ for(const luck of [1,4,8.35,100]){
+  let previous=0;
+  for(const floor of ['common','uncommon','rare','epic','legendary','mythic']){
+   const p=rarityProbabilities({floor,luck});
+   near(Object.values(p).reduce((a,b)=>a+b,0),1);
+   assert.ok(p.mythic>=previous);previous=p.mythic;
+   assert.equal(Object.keys(p)[0],floor);
+  }
+  near(rarityProbabilities({floor:'mythic',luck}).mythic,1);
+ }
+});
