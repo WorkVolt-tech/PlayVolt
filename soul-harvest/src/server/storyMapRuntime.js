@@ -39,7 +39,7 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
   if(!Number.isFinite(dt)||Math.abs(dt-STORY_STEP)>1e-7)throw Error('invalid fixed map step');
   if(faulted||stepping)throw Error('map runtime unavailable');
   if(![...players.values()].some(living))return {frame,advanced:false,defeats:[]};
-  stepping=true;events=[];frame++;
+  stepping=true;events=[];frame++;for(const p of players.values())p.visual.advance(frame);
   try{
    clashes.prune();const paused=new Set();
    for(const p of players.values())if(living(p)){if(clashes.step(p,dt))paused.add(p);else{p.tick(dt);if(clashes.scan(p))paused.add(p);}}
@@ -60,7 +60,7 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
      // Target statuses already advanced once in the original upkeep phase.
     }
    });
-   clashes.prune();
+   clashes.prune();for(const p of players.values())p.visual.advance(frame);
    return {frame,advanced:true,defeats:events.map(e=>({...e}))};
   }catch(error){faulted=true;throw error;}
   finally{stepping=false;events=[];}
@@ -73,7 +73,7 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
   const enemyPoses=[...enemy.entities.values()].slice(0,128).map(e=>({key:e.key,...pick(e,['vx','vy','w','h','size','onGround','stateT','animT','deathT','rise','hitFlash','frozen','broken','elite','isBoss','minion','mound','casts']),atk:e.atk?pick(e.atk,['attackId','windup','active','recover','swing','shake','heavy','pose']):null,mutation:e.mutation?pick(e.mutation,['color','label','id']):null,ring:e.ring?pick(e.ring,['r','max','col','life']):null}));
   const enemyShots=enemy.effects.state.shots.slice(0,96).map(o=>pick(o,['wx','y','vx','vy','r','col','rot','spin','life']));
   const hazards=enemy.effects.state.hazards.slice(0,64).map(o=>pick(o,['x','top','w','h','floor','ceil','style','t','warn','active']));
-  return {...snapshot(),enemyPoses,enemyShots,hazards,poses:[...players.values()].map(({fighter:f,projectiles})=>({id:f.id,onGround:!!f.onGround,dashing:!!f.dashing,gliding:!!f.gliding,guarding:!!f.guarding,plunging:!!f.plunging,wraith:!!f.wraith,crouchAmt:num(f.crouchAmt),lean:num(f.lean),flip:num(f.flip),squash:num(f.squash),animT:num(f.animT),runPhase:num(f.runPhase),castT:num(f.castT),castCol:f.castCol,atk:attack(f),shots:(projectiles||[]).slice(0,32).map(s=>({x:num(s.x),y:num(s.y),vx:num(s.vx),vy:num(s.vy),r:num(s.r,3),kind:s.kind,col:s.col,boom:num(s.boom)}))})),terrain:enemy.terrain.platforms.slice(0,256).map(p=>({x:p.wx,y:p.y,...pick(p,['w','h','kind','pad','phase','warn','off','mover','spin','cracked'])}))};
+  return {...snapshot(),enemyPoses,enemyShots,hazards,poses:[...players.values()].map(({fighter:f,projectiles,visual})=>({id:f.id,onGround:!!f.onGround,dashing:!!f.dashing,gliding:!!f.gliding,guarding:!!f.guarding,plunging:!!f.plunging,wraith:!!f.wraith,crouchAmt:num(f.crouchAmt),lean:num(f.lean),flip:num(f.flip),squash:num(f.squash),animT:num(f.animT),runPhase:num(f.runPhase),castT:num(f.castT),castCol:f.castCol,castId:f.castId,castForm:f.castForm,clock:f.clock,guardStart:f.guardStart,hang:!!f.hang,cling:f.cling||0,climb:!!f.climb,crouching:!!f.crouching,iframes:num(f.iframes),flashT:num(f.flashT),atk:attack(f)?{...attack(f),id:visual.attackId()}:null,visualEvents:visual.events(),shots:(projectiles||[]).slice(0,32).map(visual.shot)})),terrain:enemy.terrain.platforms.slice(0,256).map(p=>({x:p.wx,y:p.y,...pick(p,['w','h','kind','pad','phase','warn','off','mover','spin','cracked'])}))};
  }
  function snapshot(){
   if(stepping||faulted)throw Error('map snapshot unavailable');
