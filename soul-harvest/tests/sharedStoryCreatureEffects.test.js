@@ -33,14 +33,16 @@ test('Hex uses authoritative clock and poison route; stale target flight cannot 
 test('all original base, creature and supported fusion casts expose finite visual-only draw state',()=>{
  for(const id of [...BASE_ACTIVE_IDS,...STORY_CREATURE_READY,...FUSION_READY_IDS]){
   const a=fixture();a.fighter.animT=0;
+  // Keep projectile flight observable instead of spawning inside a point-blank enemy.
+  if(['bone','fire','skull','venom','gear','fusion_tempest','wisp','rot','miasma','rimespear','seraph','abyssal','echo_retainer','echo_memory'].includes(id)){a.targets[0].wx=260;a.targets[1].wx=310;}
   let draws=0,seen=new Set();
   const numeric=(...args)=>{for(const v of args)if(typeof v==='number')assert.ok(Number.isFinite(v),id+' invalid draw argument '+v);draws++;};
   const ctx=new Proxy({globalAlpha:1},{get:(o,k)=>o[k]??numeric,set:(o,k,v)=>(o[k]=v,true)});
   const deps={ctx,player:a.fighter,worldToScreen:x=>x,glow:numeric,drawBat:numeric,jagged:(x,y,x1,y1)=>[[x,y],[x1,y1]],strokePts:numeric,random:()=>.5};
   assert.ok(a.runner.cast(id,30,1),id+' cast rejected');
   for(let i=0;i<420;i++){
-   a.step(1);a.fighter.animT+=STEP;
-   if(i%3!==0)continue;
+   if(i>0){a.step(1);a.fighter.animT+=STEP;}
+   if(i%3!==0&&i>30)continue;
    const effects=a.runner.effectVisuals(),missiles=a.runner.visuals();
    for(const o of [...effects,...missiles]){
     assert.equal(o.update,undefined);assert.equal(o.e,undefined);assert.equal(o.hit,undefined);
