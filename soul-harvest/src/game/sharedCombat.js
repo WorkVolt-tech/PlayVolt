@@ -1,3 +1,4 @@
+import {nextEnemyPose,sampleEnemyPose} from './combat/enemyReplicaRules.js';
 import {partyEncounterBalance} from './combat/enemyRules.js';
 // Opt-in shared combat. XP claims are separate from boss progression and loot.
 import {S,enemyShots} from './core/state.js';
@@ -16,16 +17,19 @@ export function sharedBatch(){const events=attacks.slice(0,40);return {events,se
 export function applyShared(data,token,hits,events=[]){
  if(token!==serial||!context||data?.party!==context.party||world.mapId!==context.map)return false;
  const sent=new Set(hits.map(h=>h.id));queue=queue.filter(h=>!sent.has(h.id));
- const rows=new Map((data.enemies||[]).map(r=>[r.key,r]));context.ready=true;context.suspended=false;context.size=clamp(data.size,1,4);context.leader=!!data.leader;context.last=performance.now();
+ const now=performance.now();const rows=new Map((data.enemies||[]).map(r=>[r.key,r]));context.ready=true;context.suspended=false;context.size=clamp(data.size,1,4);context.leader=!!data.leader;context.last=performance.now();
  if(data.leader){const sentEvents=new Set(events.map(e=>e.id));attacks=attacks.filter(e=>!sentEvents.has(e.id));}else{attacks=[];for(const event of data.attacks||[])receiveAttack(event);}
  for(const [key,r] of rows){if(!/^s\d+$/.test(key)||r.hp<=0)continue;restoreSharedSpawn(key,r);}
  for(const e of game.enemies){const r=rows.get(e.partyKey);if(!r)continue;
+  const oldGeneration=e.sharedGeneration;const oldHp=e.hp;
   e.sharedGeneration=r.generation||0;
   e.sharedBaseHp??=e.maxHp;e.sharedManaged=true;e.maxHp=r.maxHp;e.hp=r.hp;
+  if(oldGeneration===e.sharedGeneration&&oldHp>e.hp)e.hitFlash=Math.max(e.hitFlash||0,100);
   if(!data.leader&&!e.dead){
    const p=r.pose||{},state=states.has(p.state)?p.state:'chase',base=typeof p.attack==='string'&&Object.hasOwn(e.type.attacks||{},p.attack)?e.type.attacks[p.attack]:null;
-   e.remotePose={x:finite(r.x,e.wx),y:finite(r.y,e.y),dir:p.dir===-1?-1:1,state,stateT:clamp(p.stateT,0,10000),animT:clamp(p.animT,0,1e9),hidden:!!p.hidden,ground:!!p.ground,
+   const next={generation:e.sharedGeneration,x:finite(r.x,e.wx),y:finite(r.y,e.y),dir:p.dir===-1?-1:1,state,stateT:clamp(p.stateT,0,10000),animT:clamp(p.animT,0,1e9),hidden:!!p.hidden,ground:!!p.ground,
      atk:state==='chase'?null:{...(base||{}),windup:clamp(p.windup,100,10000),active:clamp(p.active,1,10000),recover:clamp(p.recover,1,10000),heavy:!!p.heavy,swing:!!p.swing,pose:typeof p.pose==='string'?p.pose:null}};
+   e.remotePose=nextEnemyPose(e.remotePose,next,now);if(e.remotePose.duration){e.remotePose.fromX=e.wx;e.remotePose.fromY=e.y;}
   }else if(data.leader&&e.remotePose){e.remotePose=null;e.atk=null;e.state='chase';e.stateT=0;e.hidden=false;e.cool=600;}
   if(r.hp===0&&!e.dead){e.dead=true;e.deathT=50;e.bossRecorded=true;if(e.bossDef)context.deadBoss=e.bossDef.flag;}
  }
@@ -43,8 +47,8 @@ export function sharedFollower(e){return sharedPreview()&&S.mode==='world'&&cont
 export function updateSharedReplica(e,dt){
  if(!sharedFollower(e)||e.dead)return false;
  const p=e.remotePose;e.blade=null;if(!p)return true;
- const k=Math.min(1,dt/65);e.wx+=(p.x-e.wx)*k;e.y+=(p.y-e.y)*k;e.dir=p.dir;e.state=p.state;e.atk=p.atk;e.hidden=p.hidden;e.onGround=p.ground;e.vx=0;e.vy=0;
- e.stateT=p.stateT;e.animT=p.animT;e.hitFlash=Math.max(0,(e.hitFlash||0)-dt);
+ const frame=sampleEnemyPose(p,performance.now());e.wx=frame.x;e.y=frame.y;e.dir=p.dir;e.state=p.state;e.atk=p.atk;e.hidden=p.hidden;e.onGround=p.ground;e.vx=frame.vx;e.vy=frame.vy;
+ e.stateT=frame.stateT;e.animT=frame.animT;e.hitFlash=Math.max(0,(e.hitFlash||0)-dt);
  return true;
 }
 
@@ -88,7 +92,7 @@ export function suspendShared(){
  if(!context)return;
  context.suspended=true;attacks=[];
  // Retain unacknowledged hit UUIDs; retry is idempotent and generation checked.
- for(const e of game.enemies)if(e.sharedManaged){e.remotePose={x:e.wx,y:e.y,dir:e.dir,state:'chase',stateT:0,animT:e.animT,hidden:false,ground:e.onGround,atk:null};}
+ for(const e of game.enemies)if(e.sharedManaged){e.remotePose=nextEnemyPose(null,{generation:e.sharedGeneration,x:e.wx,y:e.y,dir:e.dir,state:'chase',stateT:0,animT:e.animT,hidden:false,ground:e.onGround,atk:null},performance.now());}
  for(let i=enemyShots.length-1;i>=0;i--)enemyShots.splice(i,1);
  hazards.length=0;
 }
