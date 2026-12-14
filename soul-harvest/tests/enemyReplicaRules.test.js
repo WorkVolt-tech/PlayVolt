@@ -192,3 +192,28 @@ test('200 total LUK unlocks better-of-two core attribute roll, bounded by item t
   }
  }
 });
+
+import {SETS,setFor,slotOf,equippedSets,regionalSetDrop,validApprovedItem,RARITY} from '../src/game/loot/items.js';
+test('mixed sets cover every weapon type, require the named weapon, and preserve independent set identity',()=>{
+ const mixed=Object.entries(SETS).filter(([,s])=>s.weapon);
+ assert.equal(mixed.length,17);
+ for(const [id,s] of mixed){
+  assert.equal(slotOf(s.weapon),'weapon');
+  assert.ok(s.pieces.length>=3&&s.pieces.length<=4);
+  const slots=s.pieces.map(slotOf);assert.ok(slots.every(Boolean));assert.equal(new Set(slots).size,slots.length);
+  const items=s.pieces.map((base,i)=>rollItem(slots[i],base,100,{rarity:'legendary',setId:id}));
+  assert.ok(items.every(i=>setFor(i)===id&&validApprovedItem(i)));
+  const all=equippedSets(items).find(s=>s.id===id);assert.ok(all.bonuses.every(b=>b.active));
+  assert.ok(equippedSets(items.slice(1)).find(s=>s.id===id).bonuses.every(b=>!b.active));
+ }
+ for(let i=0;i<200;i++){const s=regionalSetDrop('tower',100,1,'mythic');if(s){assert.equal(s.rarity,'mythic');assert.ok(SETS[s.setId].pieces.includes(s.base));}}
+});
+test('new Mythic gear has native enchantments and valid item budgets',()=>{
+ for(let i=0;i<100;i++){
+  const w=rollItem('weapon',WORLD_BASES.weapon[i%WORLD_BASES.weapon.length],100,{rarity:'mythic'});
+  const armor=rollItem('chest','leather_tunic',100,{rarity:'mythic'});
+  assert.ok(w.elem&&w.special&&validApprovedItem(w));
+  assert.ok(armor.special&&armor.sockets[0]?.soul&&validApprovedItem(armor));
+ }
+ assert.equal(RARITY.mythic.w,.35);assert.equal(RARITY.legendary.w,2.5);
+});
