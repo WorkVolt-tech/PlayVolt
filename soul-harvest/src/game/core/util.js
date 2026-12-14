@@ -1,3 +1,4 @@
+import {visualLimits,inView} from './visualBudget.js';
 import {verticalViewAnchor} from './viewRules.js';
 // Camera, screen flash/shake, particles, floating text, notifications, glow sprites, small math helpers.
 import { MAP_H, S, VH, VW, WORLD_W, cam, floatTexts, particles, shake } from './state.js';
@@ -16,10 +17,13 @@ export function updateCam(snap = false) {
 
 export function flash(c, a, sh = 0) { S.flashColor = c; S.flashAlpha = a; if (sh > 0) shake.t = sh; }
 export function addPart(wx, y, col, n = 6, spd = 3) {
+  const b=visualLimits(S.visualTier||0);
+  if(!inView(wx,y,cam,VW,VH,180))return;
+  n=Math.min(Math.ceil(n*b.density),Math.max(0,b.particles-particles.length));
   for (let i = 0; i < n; i++)
     particles.push({ wx, y, vx: (Math.random() - .5) * spd, vy: (Math.random() - .5) * spd - 1.5, col, life: 28 + Math.random() * 18, size: 1.5 + Math.random() * 2.5 });
 }
-export function floatTxt(wx, y, t, col) { floatTexts.push({ wx, y, t, col, life: 55, vy: -1.1 }); }
+export function floatTxt(wx, y, t, col) { const cap=visualLimits(S.visualTier||0).text;if(floatTexts.length>=cap)floatTexts.splice(0,floatTexts.length-cap+1);floatTexts.push({ wx, y, t, col, life: 55, vy: -1.1 }); }
 export let notifTimer = null;
 export function notif(msg) {
   const e = document.getElementById('notif'); e.textContent = msg; e.style.opacity = 1;
