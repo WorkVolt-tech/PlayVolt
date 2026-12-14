@@ -9,7 +9,7 @@ export function createPartySocket(host,onStatus){
  const status=message=>{if(message!==linkStatus){linkStatus=message;onStatus(message);}};
  const publish=()=>host.setPartyPeers([...peers.values()]);
  const close=()=>{clearInterval(sendTimer);clearInterval(authTimer);clearTimeout(retryTimer);sendTimer=authTimer=retryTimer=null;ready=false;peers.clear();clocks.clear();lastPong=rtt=0;pingAt=-Infinity;blockedSince=null;linkStatus='';const s=socket;socket=null;if(s){s.onopen=s.onmessage=s.onerror=s.onclose=null;try{s.close()}catch{}}};
- const reconnect=(reason)=>{close();if(stopped||offline||!room)return;status('Party reconnecting · '+reason);const delay=Math.min(15000,500*2**Math.min(attempt++,5));next=mono()+delay;retryTimer=setTimeout(connect,delay+5);};
+ const reconnect=(reason)=>{close();publish();if(stopped||offline||!room)return;status('Party reconnecting · '+reason);const delay=Math.min(15000,500*2**Math.min(attempt++,5));next=mono()+delay;retryTimer=setTimeout(connect,delay+5);};
  const auth=async(s,type)=>{const {data}=await db.auth.getSession();if(s!==socket||s.readyState!==1)return;if(!data.session?.access_token){reconnect('session expired');return;}s.send(JSON.stringify({type,token:data.session.access_token}));};
  function connect(){
   if(stopped||offline||!room||socket||mono()<next)return;
