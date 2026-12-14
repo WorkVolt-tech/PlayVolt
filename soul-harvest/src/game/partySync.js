@@ -1,14 +1,18 @@
+import {roomOverview} from './partyCampaignView.js';
 import {createPartyRoster,posePollInterval} from './partyRoster.js';
 import {onMapVisit,sameMapVisit,sharedCombatMap} from './mapVisit.js';
 import {createPartySocket} from './partySocket.js';
 import {db} from '../cloudCharacter.js';
 import {setSharedPartyMode,beginShared,sharedBatch,applyShared,resetShared,applyXPClaims,suspendShared,pendingSharedDamage,sharedSuspended} from './sharedCombat.js';
-export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.rpc(name,args),socketFactory=createPartySocket}={}){
+export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.rpc(name,args),socketFactory=createPartySocket,onRoom=null,selfId=null}={}){
  setSharedPartyMode(true);
  let active=true,busy=false,timer=null,party=null,failures=0,epoch=0,ended=false;
  let lastCombatAt=0,paused=false,combatBusy=false,rewardBusy=false,poseAbort=null,combatAbort=null;
  const roster=createPartyRoster();
- const publish=()=>host.setPartyPeers(roster.rows(performance.now()));
+ let roomInfo=null,roomBusy=false,roomAt=-Infinity,viewAt=-Infinity,viewKey='',roomAbort=null;
+ function publishRoom(force=false){if(!onRoom)return;const now=performance.now();if(!force&&now-viewAt<350)return;viewAt=now;const view=roomOverview(roomInfo,roster.rows(now),selfId,host.partyPose());const key=JSON.stringify(view);if(key!==viewKey){viewKey=key;onRoom(view);}}
+ const publish=()=>{host.setPartyPeers(roster.rows(performance.now()));publishRoom();};
+ async function refreshRoom(){if(!onRoom||!party||roomBusy||performance.now()-roomAt<1800)return;roomBusy=true;roomAt=performance.now();const expected=party,abort=new AbortController();roomAbort=abort;const timer=setTimeout(()=>abort.abort(),4000);try{const {data,error}=await rpc('soul_harvest_party',{action:'status'}).abortSignal(abort.signal);if(!error&&active&&party===expected){roomInfo=data?.id===party?data:null;publishRoom(true);}}catch{}finally{clearTimeout(timer);if(roomAbort===abort)roomAbort=null;roomBusy=false;}}
  const realtime=socketFactory({...host,setPartyPeers(rows){roster.socket(rows,performance.now());publish();}},()=>{});
  const valid=version=>active&&version===epoch;
  const privateTraining=()=>!!host.world()?.practiceInfo();
@@ -49,10 +53,11 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
    if(error)throw error;if(!valid(version)||!sameMapVisit(host.partyPose(),pose))return;
    const previous=party;party=data?.party||null;
    if(previous&&previous!==party){epoch++;combatAbort?.abort();roster.clear();host.setPartyPeers([]);resetShared();}
+   if(previous!==party){roomInfo=null;roomAt=-Infinity;publishRoom(true);}
    realtime.setRoom(party);
    roster.polling(party?data?.peers||[]:[],performance.now());publish();
    if(!party){ended=true;if(!privateTraining())pause();onStatus('Party unavailable · return to main menu to join again');failures=0;return;}
-   if(party)ended=false;
+   if(party){ended=false;void refreshRoom();}
    if(party&&sharedCombatMap(pose?.map)){
     if(lastCombatAt&&performance.now()-lastCombatAt>1200){pause();onStatus('Shared enemy updates delayed · waiting for server');}
     void syncCombat(pose,epoch);
@@ -64,5 +69,5 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
   }finally{clearTimeout(deadline);if(poseAbort===abort)poseAbort=null;busy=false;if(active)schedule(!valid(version)?0:failures?Math.min(5000,500*2**Math.min(failures,4)):Math.max(0,posePollInterval({party,ready:realtime.isReady(),shared:sharedHere(),mixed:roster.mixed(performance.now())})-(performance.now()-started)));}
  }
  window.addEventListener('offline',interrupted);window.addEventListener('online',wake);document.addEventListener('visibilitychange',visibility);
- pause();onStatus('Synchronizing shared enemies');tick();return ()=>{active=false;stopMapVisit();invalidate();realtime.stop();clearTimeout(timer);window.removeEventListener('offline',interrupted);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',visibility);setSharedPartyMode(false);roster.clear();host.setPartyPeers([]);resume();};
+ pause();onStatus('Synchronizing shared enemies');tick();return ()=>{active=false;stopMapVisit();invalidate();realtime.stop();clearTimeout(timer);window.removeEventListener('offline',interrupted);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',visibility);roomAbort?.abort();roomInfo=null;onRoom?.(null);setSharedPartyMode(false);roster.clear();host.setPartyPeers([]);resume();};
 }
