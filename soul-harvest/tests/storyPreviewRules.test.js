@@ -38,3 +38,12 @@ test('story room forwards authenticated seat input and pauses on disconnect',()=
  room.disconnect(a);for(let i=0;i<30;i++)room.tick();
  assert.equal(room.publicState().match.tick,frame);
 });
+
+ test('story visual snapshots contain terrain and original enemy poses without simulation objects',()=>{
+ const rules=createStoryPreviewRules({map:'road1',seed:()=>42});
+ const match=rules.create([{weapon:'rusty_sword',defense:'dash'},{weapon:'thorn_whip',defense:'guard'}]);
+ const s=rules.snapshot(match);assert.ok(s.terrain.length>0);assert.ok(s.enemies.length>0);
+ for(const e of s.enemies){assert.ok(Number.isFinite(e.animT));assert.ok(Number.isFinite(e.w)&&e.w>0);assert.ok(Number.isFinite(e.h)&&e.h>0);assert.equal(Object.hasOwn(e,'type'),false);}
+ assert.ok(Array.isArray(s.enemyShots)&&Array.isArray(s.hazards));assert.ok(s.enemyShots.length<=96&&s.hazards.length<=64);
+ assert.doesNotThrow(()=>JSON.stringify(s));
+ });
