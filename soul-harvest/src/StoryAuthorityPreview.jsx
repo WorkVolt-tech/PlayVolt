@@ -1,3 +1,4 @@
+import {drawOriginalStoryScene} from './game/storyAuthorityRender.js';
 import React,{useEffect,useRef,useState} from 'react';
 import Controller from './ui/Controller.jsx';
 import {loadBinds,codeMap} from './game/controls.js';
@@ -24,10 +25,8 @@ function StoryCanvas({playback,input,session}){
    const w=canvas.width,h=canvas.height,me=s.fighters.find(f=>f.id===seat);if(!me)return;
    const target={x:clamp(me.x-w/2,0,Math.max(0,s.width-w)),y:clamp(me.y-h*.65,0,Math.max(0,s.height-h))};
    if(!cam||Math.hypot(target.x-cam.x,target.y-cam.y)>300)cam=target;else{cam.x+=(target.x-cam.x)*.18;cam.y+=(target.y-cam.y)*.18;}
-   ctx.fillStyle='#151c2c';ctx.fillRect(0,0,w,h);
+   drawOriginalStoryScene(ctx,s,cam,w);
    ctx.save();ctx.translate(-cam.x,-cam.y);
-   for(const p of s.terrain||[]){ctx.fillStyle=p.kind==='plat'?'#65706b':'#333b43';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.fillStyle='#a4a58a';ctx.fillRect(p.x,p.y,p.w,3);}
-   for(const e of s.enemies){if(e.dead||e.hidden||Math.abs(e.x-me.x)>w+100)continue;ctx.save();ctx.translate(e.x,e.y);ctx.fillStyle=e.state==='windup'?'#ffad66':'#c8bbab';ctx.fillRect(-10,-23,20,44);ctx.fillStyle='#231924';ctx.fillRect(-6,-19,4,4);ctx.fillRect(3,-19,4,4);ctx.fillStyle='#2a1c29';ctx.fillRect(-24,-36,48,4);ctx.fillStyle='#d45b5b';ctx.fillRect(-24,-36,48*clamp(e.hp/e.maxHp,0,1),4);ctx.font='10px sans-serif';ctx.textAlign='center';ctx.fillStyle='#ddd';ctx.fillText(e.typeId||e.key,0,-42);ctx.restore();}
    for(const f of s.fighters){if(f.dead)continue;let kit=kits.get(f.weapon);if(!kit){kit=resolveLoadout({gear:{...DEFAULT_LOADOUT.gear,weapon:f.weapon}});kits.set(f.weapon,kit);}
     const a=f.atk,phase=Number(f.runPhase)||now/100,pose={...f,dir:f.dir===-1?-1:1,squash:f.squash||0,lean:f.lean||0,flip:f.flip||0,animT:f.animT||now/16,runPhase:phase,castT:f.castT||0,swordAngle:()=>a?(a.def.shot?a.def.aim||0:a.def.off?1.15:moveAngle(a.def,a.t)):restAngle(kit.gear.weapon.type,Math.abs(f.vx)>.8,phase),mainExt:()=>a&&!a.def.off?moveExt(a.def,a.t):0,offExt:()=>a&&(a.def.off||a.def.both)?moveExt(a.def,a.t):0,offAngle:()=>a&&(a.def.off||a.def.both)?moveAngle(a.def,a.t):null};
     ctx.save();try{drawHero(ctx,f.x,f.y,pose,kit);}catch{ctx.fillStyle='#bbcbd9';ctx.fillRect(f.x-10,f.y-18,20,36);}finally{ctx.restore();}
