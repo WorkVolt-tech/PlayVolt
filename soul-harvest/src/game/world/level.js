@@ -114,12 +114,12 @@ function buildLayers(theme) {
       n.fillStyle = T.near;
     }
   }
-  return { theme, w: WORLD_W, far, near };
+  return { theme, w: WORLD_W, vw:VW, far, near };
 }
 const stars = Array.from({ length: 120 }, (_, i) => ({ x: (i * 97.3) % VW, y: (i * 53.7) % 200, sz: i % 5 ? 1 : 2, sp: .5 + (i % 7) * .25, off: i }));
 export function drawBg() {
   const theme = level.theme, T = THEMES[theme] || THEMES.keep;
-  if (!layers || layers.theme !== theme || layers.w !== WORLD_W) layers = buildLayers(theme);
+  if (!layers || layers.theme !== theme || layers.w !== WORLD_W || layers.vw !== VW) layers = buildLayers(theme);
   const g = ctx.createLinearGradient(0, 0, 0, VH);
   g.addColorStop(0, T.sky[0]); g.addColorStop(.6, T.sky[1]); g.addColorStop(1, T.sky[2]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
