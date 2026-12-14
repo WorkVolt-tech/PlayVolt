@@ -6,7 +6,7 @@ import {skillCastPower,skillCastCooldown} from './combat/skillCastRules.js';
 import {resolveMeleeContacts} from './combat/meleeRules.js';
 import {separateGroundEnemies} from './combat/enemyMovementRules.js';
 import {stepEnemyShots} from './combat/enemyProjectileRules.js';
-import {sharedFollower} from './sharedCombat.js';
+import {sharedFollower,pruneSharedEnemies} from './sharedCombat.js';
 import { enemyRectHit, enemyBladeHit } from './entities/enemyHurtboxes.js';
 import { enemyContact } from './loot/soulCombatChecks.js';
 // Game state: waves, spawning, the per-step update of every system, loot and drawing the world.
@@ -150,6 +150,7 @@ export const game = {
 
   update(dt) {
     if (player.dead) { clearSummons(); updateSummons(dt,player,this.enemies); return; }
+    pruneSharedEnemies();
     withPlayerVisuals(()=>player.update(dt));
     if (player.atkBox) for (const e of this.enemies) if (!sharedFollower(e)&&tryClash(e)) return;
     this.waveT += dt;
@@ -162,6 +163,7 @@ export const game = {
     }
     withPlayerVisuals(()=>updateSummons(dt,player,this.enemies));
     for (const e of this.enemies) if (e.dead || isActive(e)||sharedFollower(e)) e.update(dt);      // far-away enemies sleep
+    pruneSharedEnemies(); // No client-only reinforcements or unregistered enemies in a shared encounter.
     updateHazards(dt); withPlayerVisuals(()=>{updateEffects(dt); updateClass(dt); updateForms(dt); updateCreatureGuard(dt);});
     // Preserve original local ownership and activity filtering.
     separateGroundEnemies(this.enemies.filter(e=>!e.dead&&!e.type.flying&&isActive(e)&&!sharedFollower(e)));
