@@ -210,5 +210,12 @@ function InstallGame(){
  if(installed)return null;
  return <div className="sh-install"><button type="button" onClick={async()=>{if(prompt){await prompt.prompt();const result=await prompt.userChoice;if(result.outcome==='accepted')setInstalled(true);setPrompt(null);}else setHelp(v=>!v);}}>Install Soul Harvest</button>{help&&<p>iPhone/iPad: open in Safari, tap Share, then Add to Home Screen. Android: open the browser menu and choose Install app or Add to Home screen. Open the new icon to play without browser tabs.</p>}</div>;
 }
+// CI build only. Exercise the real ordinary room controller with an isolated RPC fixture.
+if(import.meta.env.VITE_SOUL_HARVEST_WEAPON_AUDIT==='true')window.__partyEnemyAuditStart=()=>{
+ const h=window.soulHarvest;if(!h)throw Error('Game not initialized');
+ const rpc=(name,args)=>({abortSignal:()=>window.__partyEnemyAuditRPC(name,args)});
+ const socketFactory=()=>({setRoom(){},refreshMap(){},offline(){},wake(){},stop(){},isReady:()=>false,status:()=>''});
+ return startPartySync({...h,world:()=>h.world},s=>window.__partyEnemyAuditStatus=s,null,{rpc,socketFactory});
+};
 createRoot(document.getElementById('root')).render(STORY_AUTHORITY_ENABLED&&new URLSearchParams(location.search).get('storyAuthority')==='1'?<StoryAuthorityPreview/>:AUTHORITATIVE_PREVIEW_ENABLED&&new URLSearchParams(location.search).get('authoritativePreview')==='1'?<AuthoritativePreview/>:<AccountGate />);
 if('serviceWorker' in navigator&&!LAB){window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('./sw.js',document.baseURI)).catch(e=>console.warn('App installation unavailable',e)));}
