@@ -1,6 +1,7 @@
 // Original gear, elemental and marble-soul rules with per-fighter state.
 // The authoritative environment supplies eligible targets, clock, RNG and effect adapters.
-export function createGearEffectState(){return { resonance:0,resolve:0,veil:0,recovery:0,hits: 0, shadow: 0, hunger: { n: 0, t: 0 }, frenzy: 0, guard: 0, regenT: 0, echoes: [] };}
+import {GUARDIAN_SOULS,guardianMarbleId} from './guardianSouls.js';
+export function createGearEffectState(){return {guardianCooldown:0, resonance:0,resolve:0,veil:0,recovery:0,hits: 0, shadow: 0, hunger: { n: 0, t: 0 }, frenzy: 0, guard: 0, regenT: 0, echoes: [] };}
 // Target DOT is advanced once per target per simulation tick, NOT once per attacker.
 export function stepTargetEffects(targets,dt,{text=()=>{},particle=()=>{},hitEnemy=(e,d)=>e.hit(d)}={}){
   for (const e of targets) {
@@ -89,8 +90,22 @@ const procHit = (x, d, col, label) => { if (x.dead) return;
   else if (f === 'spectral') { d *= .85; const wx = x.wx, y = x.y, e2 = d * .3; scheduleEchoRing(wx,y,e2,40); }
   d = Math.max(1, Math.round(d)); x.lastWeapon = weaponType(); hitEnemy(x,d);
   text(x.wx, x.y - 36, (label ? label + ' ' : '') + '-' + d, f ? form(f).col : col); x.hitFlash = Math.max(x.hitFlash || 0, 90); };
+function guardianProc(e,dmg,s){
+ if(e.dead||e.hidden||fighter().dead||dmg<=0||(fx.guardianCooldown||0)>0)return;
+ const ids=Object.keys(GUARDIAN_SOULS).filter(id=>s[guardianMarbleId(id)]>0);
+ if(!ids.length||random()>=.08)return;
+ const id=ids[Math.min(ids.length-1,Math.floor(random()*ids.length))],g=GUARDIAN_SOULS[id];fx.guardianCooldown=5000;
+ const victims=[e,...near(e,130,3)],hit=(o,scale)=>{if(targets().includes(o)&&!o.hidden&&!fighter().dead)procHit(o,dmg*scale,g.col,g.name);};
+ if(id==='archivist'){for(const o of victims)hit(o,.45);later(360,()=>{for(const o of victims)hit(o,.55);});}
+ else if(id==='mirrorknight'){hit(e,.5);later(240,()=>hit(e,.5));fighter().iframes=Math.max(fighter().iframes||0,500);}
+ else if(id==='sovereign'){for(const o of victims){if(!o.isBoss)o.vx+=(Math.sign(e.wx-o.wx)||0)*5;hit(o,.4);}later(300,()=>{for(const o of victims)hit(o,.6);});}
+ else if(id==='clockwork'){let from={wx:e.wx, y:e.y-120};for(const o of [e,...near(e,220,3)]){arc(from,o);hit(o,.9);from=o;}}
+ else if(id==='frostwraith'){for(const o of victims){hit(o,.4);if(!o.isBoss&&!o.dead&&!(o.iceCD>now())){o.frozen=Math.max(o.frozen||0,1500);o.iceCD=now()+3000;}}later(350,()=>{for(const o of victims)hit(o,.6);});}
+ particle(e.wx,e.y,g.col,14,4);
+}
 function soulProcs(e, dmg) {
   const s = sfx();
+  guardianProc(e,dmg,s);
   if (roll(s.bat, 4, 2)) { for (const x of [e, ...near(e, 120, 2)]) { procHit(x, dmg * (.25 + .1 * s.bat), '#b88aff', '🦇'); particle(x.wx, x.y - 6, '#4a1460', 6, 4); } }
   if (roll(s.bone, 5, 2) && !e.dead) { procHit(e, dmg * (.5 + .15 * s.bone), '#e8d8b0', '🦴'); particle(e.wx, e.y + 12, '#e8e4d8', 10, 6); e.stun = Math.max(e.stun || 0, 300); }
   if (roll(s.shadow, 5, 2) && !e.dead) fx.echoes.push({ e, d: Math.max(1, Math.round(dmg * (.4 + .15 * s.shadow))), t: 120 });
@@ -135,7 +150,7 @@ function bloodWave(src, dmg) {
 }
 
 function tickGearEffects(dt){
-  for (const k of ['shadow', 'frenzy', 'guard','resonance','resolve','veil','recovery']) if (fx[k] > 0) fx[k] -= dt;
+  for (const k of ['shadow', 'frenzy', 'guard','resonance','resolve','veil','recovery','guardianCooldown']) if (fx[k] > 0) fx[k] -= dt;
   if (fx.hunger.t > 0) fx.hunger.t -= dt;
   for (let i = fx.echoes.length - 1; i >= 0; i--) { const x = fx.echoes[i]; if ((x.t -= dt) <= 0) { if (!x.e.dead) { hitEnemy(x.e,x.d); text(x.e.wx - 8, x.e.y - 24, '-' + x.d, '#bfe6ff'); particle(x.e.wx, x.e.y, '#bfe6ff', 4, 3); } fx.echoes.splice(i, 1); } }
 }
