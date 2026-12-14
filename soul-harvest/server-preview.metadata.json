@@ -25,6 +25,16 @@
         "limit": 12,
         "period": 60
       }
+    },
+    {
+      "name": "PREVIEW_STORY_ENABLED",
+      "type": "plain_text",
+      "text": "false"
+    },
+    {
+      "name": "PREVIEW_STORY_MAP",
+      "type": "plain_text",
+      "text": "road1"
     }
   ],
   "migrations": {
