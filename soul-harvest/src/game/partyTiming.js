@@ -28,3 +28,15 @@ export function sendDecision(buffered,now,blockedSince){
  const since=blockedSince??now;
  return {send:false,blockedSince:since,reconnect:now-since>=900};
 }
+
+// RPC attack events follow the displayed snapshot, not a newer equipment pose.
+// Discard stale strikes on weapon changes and keep the sender's actual facing.
+export function reconcilePeerAttackWeapon(r,weapon){
+ if(r.attack&&r.attack.weapon!==weapon){r.attack=null;r.attackTime=0;}
+ r.attackQueue=r.attackQueue.filter(e=>e.weapon===weapon);
+}
+export function eligiblePeerAttack(e,p,now){
+ if(e.kind!=='attack'||e.weapon!==p.weapon)return false;
+ const elapsed=Number.isFinite(p.t)?Math.max(0,now-p.t):0;
+ return !Number.isFinite(e.age)||e.age+elapsed<900;
+}
