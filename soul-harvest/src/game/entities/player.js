@@ -34,6 +34,7 @@ import { platforms } from '../world/level.js';
 import {stepRun,stepJump,stepGravity,integrateMovement,finishLanding,preparePlatformDrop,stepLedge,detectWallAndLedge,wallBeside,ledgeNear} from '../combat/movementRules.js';
 
 // ── PLAYER ────────────────────────────────────────
+import {awardPlayerXP} from '../combat/playerLevelRules.js';
 import {PLAYER_BASE_HP,xpFor} from '../combat/storyCharacterRules.js';
 export {PLAYER_BASE_HP,xpFor} from '../combat/storyCharacterRules.js';
 // Whip strikes need time for the cord to load and settle. Keep the crack
@@ -69,14 +70,12 @@ export const player = {
 
   gainXP(amount) {
     if(S.mode==='practice')return;
-    this.xp += amount;
-    while (this.xp >= this.xpNext) {
-      this.xp -= this.xpNext; this.level++; this.xpNext = xpFor(this.level);
+    awardPlayerXP(this,amount,()=>{
       // World refreshStats already computes the new HP/MP caps from level.
       if(S.onLevel){S.onLevel();this.hp=Math.min(this.maxHp,this.hp+5);}
       else {this.maxHp+=15;this.maxMp+=6;this.hp=Math.min(this.maxHp,this.hp+20);}
       this.mp=this.maxMp;updateHP();updateMP();levelUpBanner();
-    }
+    });
     updateXP();
     if (S.onXP) S.onXP();                                         // adventures check level requirements
   },
