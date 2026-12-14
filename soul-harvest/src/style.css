@@ -699,3 +699,9 @@
 
 /* Campaign map navigation and objective markers */
 .wm-route-summary{display:grid;gap:4px;margin:0 0 8px;padding:8px 10px;border-left:2px solid #e8c870;background:#1a0e22;font-size:11px;color:#d8c8e8}.wm-route-summary strong{color:#f0d995;font-size:12px}.wm-map-controls{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.wm-map-controls button,.wm-map-controls select{font:11px 'Cinzel',serif;color:#e1d4eb;background:#21132c;border:1px solid #694783;border-radius:5px;padding:7px;min-height:32px;max-width:100%}.wm-map-controls select{flex:1 1 130px;width:0}.wm-map-controls button[aria-pressed=true]{border-color:#e8c870;color:#e8c870}.wm-node.unknown.campaign .wm-name{fill:#b7a1cc}.wm-node.objective rect{stroke:#a5e7b4;stroke-width:2.5;stroke-dasharray:none}.wm-node.objective .wm-name{fill:#d4f5dc}.wm-objective-mark{fill:#a5e7b4;color:#a5e7b4}.wm-node.here rect{stroke:#e8c870;stroke-width:2.5}.wm-scroll{max-height:min(52vh,470px)}
+
+/* The session menu must remain accessible above mobile touch controls and within the camera safe area. */
+.sh-game-top{padding-top:max(4px,env(safe-area-inset-top));justify-content:flex-end;position:relative;z-index:42;flex-shrink:0}
+.sh-menu-toggle{min-height:36px;min-width:64px;touch-action:manipulation}
+.sh-pause{max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto}
+@media(max-height:500px) and (orientation:landscape){.sh-game-top{position:absolute;top:max(4px,env(safe-area-inset-top));right:max(6px,env(safe-area-inset-right));padding:0;background:none}.sh-game-top #titlebar{display:none}.sh-menu-toggle{min-height:30px;padding:4px 9px}.sh-pause{gap:6px;padding:12px}.sh-pause h2{margin:0;font-size:18px}}
