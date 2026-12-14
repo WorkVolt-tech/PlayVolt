@@ -163,3 +163,29 @@ test('Tower difficulty and equipment improve by floor, with guaranteed guardian 
  assert.deepEqual(towerLootProfile(1,false,true,1,true),{level:31,chance:1,floor:'epic'});
  for(let floor=1;floor<=500;floor++){const plan=towerPlan(floor);assert.equal(plan.filter(d=>d.rewardBearer).length,1);assert.ok(plan[0].boss||plan[0].elite);}
 });
+
+import {MAX_BASE_ATTR,enforceAttributeCap,validateAttributeAllocation} from '../src/game/combat/attributeRules.js';
+import {luckyRollChance,rollLuckyAttribute,rollItem,affixRange,WORLD_BASES} from '../src/game/loot/items.js';
+test('250 base cap refunds excess AP once and rejects over-cap allocations',()=>{
+ const p={attrs:{str:300,dex:5,int:5,luk:400,vit:249},ap:7};
+ assert.equal(MAX_BASE_ATTR,250);assert.equal(enforceAttributeCap(p),200);assert.equal(p.ap,207);
+ assert.equal(p.attrs.str,250);assert.equal(p.attrs.luk,250);assert.equal(enforceAttributeCap(p),0);
+ assert.equal(validateAttributeAllocation({luk:1},p.ap,p.attrs),null);
+ assert.equal(validateAttributeAllocation({vit:2},p.ap,p.attrs),null);
+ assert.deepEqual(validateAttributeAllocation({vit:1,int:20},p.ap,p.attrs),{values:{vit:1,int:20},total:21});
+});
+test('200 total LUK unlocks better-of-two core attribute roll, bounded by item tier',()=>{
+ assert.equal(luckyRollChance(199),0);assert.equal(luckyRollChance(200),.25);
+ assert.equal(luckyRollChance(250),.375);assert.equal(luckyRollChance(500),1);
+ const rng=(...xs)=>()=>xs.shift();
+ assert.equal(rollLuckyAttribute(8,12,1,199,rng(0,.1,1)),8);
+ assert.equal(rollLuckyAttribute(8,12,1,200,rng(0,.1,1)),12);
+ assert.equal(rollLuckyAttribute(8,12,1,200,rng(0,.5,1)),8);
+ assert.equal(rollLuckyAttribute(8,12,1,500,rng(1,.9,0)),12);
+ for(let i=0;i<200;i++){
+  const gear=rollItem('weapon',WORLD_BASES.weapon[0],100,{rarity:'mythic',rollLuck:500});
+  for(const a of gear.affixes)if(['str','dex','int','luk','vit'].includes(a.k)){
+   const [lo,hi]=affixRange(a.k,gear.lv,gear.rarity);assert.ok(a.v>=lo&&a.v<=hi);
+  }
+ }
+});
