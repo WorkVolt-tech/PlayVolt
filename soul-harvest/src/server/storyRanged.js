@@ -3,12 +3,12 @@
 import {createRangedCombat} from '../game/combat/rangedCombatRules.js';
 import {knock} from '../game/combat/meleeRules.js';
 import {AMMO_KIND} from '../game/combat/rangedMoves.js';
-export function createStoryRanged({fighter,kit,moves,targets,terrain,execution,random=Math.random}){
+export function createStoryRanged({fighter,kit,moves,targets,terrain,execution,visual=null,random=Math.random}){
  const required=['shotMarks','recordMachineRound','meleeDamage','critMult','bloodMult','spellPower','onWeaponHit','onMasteryHit','hitEnemy','setStatus','now','staffCast','wandAttunement'];
  if(!fighter||!kit||!moves||!terrain||!Array.isArray(terrain.platforms)||typeof targets!=='function'||!execution?.momentum||required.some(k=>typeof execution[k]!=='function'))throw Error('complete trusted ranged execution required');
  if(kit.stats.wsoul&&(!execution.soulShot||!execution.shotPayload))throw Error('trusted weapon soul execution required');
  const effects=[];
- const r=createRangedCombat({player:fighter,kit:()=>kit,moves:()=>moves,targets,platforms:()=>terrain.platforms,...execution,knock,random,addFx:o=>{effects.push(o);return o;}});
+ const r=createRangedCombat({player:fighter,kit:()=>kit,moves:()=>moves,targets,platforms:()=>terrain.platforms,...execution,knock,random,addPart:visual?.particle,floatTxt:visual?.text,onShot:visual?.launched,addFx:o=>{effects.push(o);return o;}});
  const active=()=>fighter.connected!==false&&!fighter.dead;
  function cancel(){r.wshots.length=0;effects.length=0;}
  function tick(dt){
