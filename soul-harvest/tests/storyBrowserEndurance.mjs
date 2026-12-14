@@ -40,13 +40,13 @@ try{
   if(i===0)await page.getByLabel('Party size (first player)').selectOption('4');
   await page.getByLabel('Weapon',{exact:true}).selectOption(weapons[i]);
   await page.getByLabel('Test mastery',{exact:true}).selectOption('30');
-  await page.getByLabel('Test class (Skill 2)').selectOption(classes[i]);
+  await page.getByLabel('Test class skill (Skill 2)').selectOption(classes[i]);
   await page.getByLabel('Defense',{exact:true}).selectOption('guard');
   await page.getByRole('button',{name:'Join private test'}).click();
   await until(()=>room.publicState().seats[i]?.connected,'seat did not join');
  }
  await until(()=>room.phase()==='playing','four-player room did not start');
- for(const c of clients){await c.page.getByLabel('Authoritative story combat view').waitFor();await c.page.evaluate(()=>{window.__enduranceFrames=[];});}
+ for(const c of clients){await c.page.getByLabel('Authoritative story combat view').waitFor();if(!c.mobile)await c.page.locator('canvas').click();await c.page.evaluate(()=>{window.__enduranceFrames=[];});}
  lastTick=performance.now();
  tickTimer=setInterval(()=>{try{const now=performance.now();carry+=Math.min(100,now-lastTick);lastTick=now;const n=Math.min(5,Math.floor(carry/(1000/60)));if(n){carry-=n*1000/60;room.tickBatch(n);}}catch(e){serverError=e;}},8);
  const begin=performance.now();
