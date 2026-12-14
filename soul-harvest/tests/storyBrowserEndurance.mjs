@@ -23,6 +23,8 @@ try{
   page.on('pageerror',e=>errors.push('client '+i+': '+e.message));
   page.on('console',m=>{if(m.type()==='error'&&m.text().includes('Weapon renderer failed'))errors.push(m.text());});
   await page.addInitScript(()=>{window.__enduranceFrames=[];let last=performance.now();function frame(now){const d=now-last;last=now;if(d>0)window.__enduranceFrames.push(d);requestAnimationFrame(frame);}requestAnimationFrame(frame);});
+  // Simulate a persistently full browser send buffer without flooding the server.
+  await page.addInitScript(()=>{const descriptor=Object.getOwnPropertyDescriptor(WebSocket.prototype,'bufferedAmount');Object.defineProperty(WebSocket.prototype,'bufferedAmount',{...descriptor,get(){return window.__forceSendBacklog?8192:descriptor.get.call(this);}});});
   await context.route('https://**/*',r=>r.abort());
   await context.routeWebSocket(wsURL,ws=>{
    c.socket=ws;let closed=false,outDue=0,inDue=0;
@@ -63,8 +65,9 @@ try{
   if(cycles++%5===0){await Promise.all(clients.map(c=>control(c,'2',true)));await sleep(100);await Promise.all(clients.map(c=>control(c,'2',false)));}
   await sleep(300);
   if(recoveryMs===null&&performance.now()-begin>=60000){
-   const c=clients[3],started=performance.now();c.socket.close({code:1001,reason:'endurance reconnect'});
+   const c=clients[3],started=performance.now();await c.page.evaluate(()=>{window.__forceSendBacklog=true;});
    await until(()=>room.publicState().seats[3]?.connected===false,'disconnect not observed');
+   await c.page.evaluate(()=>{window.__forceSendBacklog=false;});
    const paused=room.publicState().match.tick;await sleep(500);assert.equal(room.publicState().match.tick,paused,'simulation advanced during outage');
    await c.page.getByRole('button',{name:'Reconnect'}).click();
    await until(()=>room.publicState().seats.every(s=>s?.connected)&&room.publicState().match.tick>paused,'endurance reconnect failed');
