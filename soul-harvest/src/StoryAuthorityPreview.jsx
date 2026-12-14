@@ -11,7 +11,7 @@ import {loadBinds,codeMap} from './game/controls.js';
 import {ITEMS,DEFAULT_LOADOUT,resolveLoadout,restAngle} from './game/gear.js';
 import {drawHero} from './game/hero.js';
 import {moveAngle,moveExt} from './game/combat/bladeRules.js';
-import {createStoryInput,createStoryPlayback,createStoryDiagnostics,STORY_ACTIONS} from './game/combat/storyPreviewPlayback.js';
+import {createStoryInput,createStoryPlayback,createStoryDiagnostics,createStoryHudGate,STORY_ACTIONS} from './game/combat/storyPreviewPlayback.js';
 import './multiplayerLobby.css';
 import './storyAuthorityPreview.css';
 const endpoint=import.meta.env.VITE_SOUL_HARVEST_PREVIEW_WS||'';
@@ -47,12 +47,12 @@ function StoryCanvas({playback,input,session,diagnostics}){
 }
 export default function StoryAuthorityPreview(){
  const [room,setRoom]=useState(()=>new URLSearchParams(location.search).get('room')||''),[name,setName]=useState(''),[weapon,setWeapon]=useState('rusty_sword'),[defense,setDefense]=useState('dash'),[testSoul,setTestSoul]=useState(''),[testWeaponSoul,setTestWeaponSoul]=useState(''),[testMastery,setTestMastery]=useState(false),[testClassSkill,setTestClassSkill]=useState(''),[status,setStatus]=useState('idle'),[state,setState]=useState(null),[seat,setSeat]=useState(null),[error,setError]=useState(''),[partySize,setPartySize]=useState(2),[metrics,setMetrics]=useState(null);
- const wsRef=useRef(null),credential=useRef(null),seatRef=useRef(null),ready=useRef(false),manual=useRef(false),playback=useRef(createStoryPlayback()),session=useRef({seat:null,playing:false,names:[]}),retry=useRef(null),input=useRef(null),roomRef=useRef(''),diagnostics=useRef(createStoryDiagnostics()),showMetrics=new URLSearchParams(location.search).get('fps')==='1';
+ const wsRef=useRef(null),credential=useRef(null),seatRef=useRef(null),ready=useRef(false),manual=useRef(false),playback=useRef(createStoryPlayback()),session=useRef({seat:null,playing:false,names:[]}),retry=useRef(null),input=useRef(null),roomRef=useRef(''),diagnostics=useRef(createStoryDiagnostics()),hudGate=useRef(createStoryHudGate()),showMetrics=new URLSearchParams(location.search).get('fps')==='1';
  if(!input.current)input.current=createStoryInput(msg=>{const ws=wsRef.current;if(ws?.readyState!==1||!ready.current||ws.bufferedAmount>4096)return false;ws.send(JSON.stringify({...msg,held:Object.fromEntries(Object.entries(msg.held).filter(([,v])=>v))}));diagnostics.current.sent(msg.seq,performance.now());return true;});
  function close(){manual.current=true;clearTimeout(retry.current);ready.current=false;input.current.disable();session.current.playing=false;const ws=wsRef.current;wsRef.current=null;ws?.close();}
  function open(code,resume=false){
   if(!STORY_AUTHORITY_ENABLED||!codePattern.test(code)||(!resume&&!name.trim()))return;
-  close();manual.current=false;roomRef.current=code;playback.current.reset();diagnostics.current.reset();setStatus('connecting');setError('');
+  close();manual.current=false;roomRef.current=code;playback.current.reset();diagnostics.current.reset();hudGate.current.reset();setStatus('connecting');setError('');
   if(!resume){credential.current=null;seatRef.current=null;setSeat(null);setState(null);}
   const ws=new WebSocket(endpoint+'/story/'+code);wsRef.current=ws;
   const current=()=>wsRef.current===ws&&!manual.current;
@@ -60,8 +60,8 @@ export default function StoryAuthorityPreview(){
   ws.onmessage=e=>{if(!current())return;let m;try{m=JSON.parse(e.data)}catch{return;}
    if(m.type==='seat'){credential.current=m.credential;seatRef.current=m.id;setSeat(m.id);setStatus('connected');}
    else if(m.type==='error'){setError(m.error||'Server rejected request');if(seatRef.current===null)ws.close();}
-   else if(m.type==='state'&&m.state?.version==='story-coop-v1'){const s=m.state;setState(s);const f=s.match?.fighters.find(x=>x.id===seatRef.current);const can=s.phase==='playing'&&s.seats.every(x=>x?.connected)&&!!f&&!f.dead;
-    if(s.match){const now=performance.now();playback.current.push(s.match,now);diagnostics.current.snapshot(s.match.tick,f?.seq,now);}
+   else if(m.type==='state'&&m.state?.version==='story-coop-v1'){const s=m.state;const now=performance.now();if(hudGate.current.accept(s,now))setState(s);const f=s.match?.fighters.find(x=>x.id===seatRef.current);const can=s.phase==='playing'&&s.seats.every(x=>x?.connected)&&!!f&&!f.dead;
+    if(s.match){playback.current.push(s.match,now);diagnostics.current.snapshot(s.match.tick,f?.seq,now);}
     session.current={seat:seatRef.current,playing:can,names:s.seats.map(x=>x?.name)};
     if(can&&!ready.current){ready.current=true;input.current.enable(f.seq);}else if(!can&&ready.current){input.current.disable();ready.current=false;}
    }
