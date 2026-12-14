@@ -3,7 +3,7 @@ const finite=(v,d=0)=>Number.isFinite(v)?v:d;
 const color=(v)=>typeof v==='string'&&/^#[0-9a-f]{3,8}$/i.test(v)?v:'#ffffff';
 export function createStoryVisualStream(f){
  let serial=0,frame=0,events=[],lastAttack=null,attackId=0;const shots=new WeakMap();
- function emit(kind,fields){events.push({id:f.id+':'+(++serial),kind,frame,...fields});if(events.length>96)events.shift();}
+ function emit(kind,fields){events.push({id:f.id+':'+(++serial),kind,frame,...fields});if(events.length>48)events.shift();}
  const particle=(x,y,col,n=1,speed=1)=>{if(Number.isFinite(x)&&Number.isFinite(y))emit('particle',{x,y,col:color(col),n:Math.min(24,Math.max(1,Math.round(finite(n,1)))),speed:Math.max(0,Math.min(12,finite(speed,1)))});};
  const ghost=g=>{if(Number.isFinite(g?.x)&&Number.isFinite(g?.y))emit('ghost',{x:g.x,y:g.y,dir:g.dir===-1?-1:1,life:Math.max(1,Math.min(20,finite(g.life,12)))});};
  const text=(x,y,label,col)=>{if(Number.isFinite(x)&&Number.isFinite(y))emit('text',{x,y,label:String(label).slice(0,24),col:color(col)});};
