@@ -4,7 +4,7 @@ import {stepRun,stepJump,stepGravity,integrateMovement,finishLanding,preparePlat
 import {stepDefense,stepDash} from './defenseRules.js';
 import {stepPlunge} from './attackRules.js';
 const noop=()=>{};
-export function stepPlayerMotion(f,dt,{kit,moves,abilities,defense,cdMult=1,haste=0,platforms,width,height,ground,ok,left,right,down,jumpHeld,dashHeld,dashTap,downTap,upTap,attackFrame=noop,onPit=noop,onPlungeLand=noop,particle=noop,flashFx=noop,ghost=noop,visualRandom=()=>.5}){
+export function stepPlayerMotion(f,dt,{kit,moves,abilities,defense,cdMult=1,haste=0,platforms,width,height,ground,ok,left,right,down,jumpHeld,dashHeld,dashTap,downTap,upTap,attackFrame=noop,onPit=noop,onPlungeLand=noop,particle=noop,flashFx=noop,ghost=noop,visual=noop,visualRandom=()=>.5}){
     if(glacierLocked(f)){
       clearGlacierInputs(f);
       stepGravity(f,dt,false,false,abilities,particle,visualRandom);
@@ -16,7 +16,7 @@ export function stepPlayerMotion(f,dt,{kit,moves,abilities,defense,cdMult=1,hast
 
     const {onPlatform,dropThrough}=preparePlatformDrop(f,platforms,downTap,particle);
 
-    stepDefense(f,dt,defense,kit.stats.dashCD,cdMult,ok,dashHeld,dashTap,left,right,platforms,particle,flashFx,ghost);
+    stepDefense(f,dt,defense,kit.stats.dashCD,cdMult,ok,dashHeld,dashTap,left,right,platforms,particle,flashFx,ghost,visual);
 
     if (f.dashing) {
       stepDash(f,dt,particle,ghost);
@@ -32,7 +32,7 @@ export function stepPlayerMotion(f,dt,{kit,moves,abilities,defense,cdMult=1,hast
 
       stepRun(f,dt,left,right,kit,moves,haste);
 
-      stepJump(f,locked,left,right,abilities,particle);
+      stepJump(f,locked,left,right,abilities,particle,visual);
 
       attackFrame(down,ok);
     }
