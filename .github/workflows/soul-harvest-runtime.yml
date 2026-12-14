@@ -25,6 +25,12 @@ jobs:
       - name: Shared story and class regression
         if: always()
         run: npm run test:story
+      - name: Authoritative combat and security regression
+        if: always()
+        run: npm run test:authority
+      - name: Multiplayer synchronization regression
+        if: always()
+        run: npm run test:multiplayer
       - name: Verify browser build
         if: always()
         run: npm ci && npm run build
