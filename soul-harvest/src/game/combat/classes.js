@@ -2,7 +2,9 @@ import {drawClassBuffs} from './classBuffVisuals.js';
 import {createSoulweaverActives} from './soulweaverActiveRules.js';
 import {createDuskrunnerActives} from './duskrunnerActiveRules.js';
 import {createGravewardenActives} from './gravewardenActiveRules.js';
-import {createClassCatalogue} from './classCatalogue.js';
+import {createClassCatalogue,CLASS_UNLOCK_LEVEL,classLevelAllowed} from './classCatalogue.js';
+import {LAB} from '../world/lab.js';
+export {CLASS_UNLOCK_LEVEL};
 import {createClassState,createClassRules,stepBleeds} from './classRules.js';
 // Classes and skill trees (Diablo style). Pick one of three classes; each has three branches. A branch holds an
 import { ASC_CAST, drawAscended, resetAscended, updateAscended } from './ascended.js';
@@ -73,6 +75,7 @@ export const classFx = fx;
 // ── tree actions ──────────────────────────────────
 export function canLearn(id) {
   const n = NODE[id]; if (!n || !prog || prog.cls !== n.cls) return 'Not your class';
+  if (!classLevelAllowed(player.level,!!CLASSES[n.cls].ascended,LAB&&!CLASSES[n.cls].ascended)) return 'Class level requirement not met';
   const r = treeRank(id);
   if (r >= n.max) return 'Max rank';
   if (prog.sp <= 0) return 'No skill points';
@@ -87,7 +90,8 @@ export function learn(id) {
 }
 // ascended classes: reach level 50 with no class (an ascended player may switch between the three ascended ones)
 export function ascendWhy(cid, current = prog && prog.cls) {
-  const c = CLASSES[cid]; if (!c || !c.ascended) return '';
+  const c = CLASSES[cid]; if (!c) return 'Unknown class';
+  if (!c.ascended) return classLevelAllowed(player.level,false,LAB) ? '' : `Reach level ${CLASS_UNLOCK_LEVEL} to unlock classes`;
   if ((current && !CLASSES[current].ascended) || (prog && prog.flags && prog.flags.hadClass)) return 'Only for those who reached level 50 without a class';
   if (player.level < ASCEND_LEVEL) return `Reach level ${ASCEND_LEVEL} without choosing a class`;
   return '';
