@@ -71,6 +71,13 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node tests/remoteWeaponCanvas.mjs
+      - name: Four-browser real-time multiplayer endurance
+        timeout-minutes: 5
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-endurance.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/storyBrowserEndurance.mjs
       - name: Export verified public Worker bundle for deployment
         if: github.ref == 'refs/heads/soul-harvest/crimson-keep-phaser'
         run: |
