@@ -62,6 +62,11 @@ try{
  const skill=b.getByRole('button',{name:'Skill 1',exact:true});assert.equal(await skill.isEnabled(),true);
  await skill.dispatchEvent('pointerdown',{pointerId:8,pointerType:'touch',bubbles:true});await b.waitForTimeout(100);await skill.dispatchEvent('pointerup',{pointerId:8,pointerType:'touch',bubbles:true});
  await until(()=>room.publicState().match.fighters[1].abilityFX.soulEffects.some(o=>o.visualKind==='creature_aura_plague'),'touch creature effect missing');await b.waitForTimeout(350);
+ await a.locator('canvas').click();await a.keyboard.down('j');
+ await until(()=>room.publicState().match.fighters[0].abilityFX.masteryCharge?.hold>=450,'mastery charge not confirmed');
+ await a.keyboard.up('j');
+ await until(()=>room.publicState().match.fighters[0].visualEvents.some(e=>e.kind==='mastery'&&e.stage==='technique'),'mastery technique not confirmed');
+ await b.waitForTimeout(180);
  assert.ok(accepted>0);assert.ok(checkpoint);
  for(const p of [a,b])assert.equal(await p.locator('canvas').evaluate(c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return a.some((v,i)=>i%4===3&&v>0);}),true,'canvas did not paint');
  await a.screenshot({path:'browser-authority-desktop.png'});await b.screenshot({path:'browser-authority-mobile.png'});
