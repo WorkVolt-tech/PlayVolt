@@ -10,7 +10,7 @@ export const storyMaxHp=(level,kit,bonusHp,hpBonus)=>PLAYER_BASE_HP+kit.stats.hp
 export const storyMaxMp=(level,kit,bonusMp,mpBonus)=>60+(level-1)*6+(bonusMp||0)+mpBonus+(kit?.stats.mp||0);
 export function applyEquippedInstances(kit,progress,level,rankOf,onWeaponLook=()=>{}) {
   const st = kit.stats;
-  Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, elem: {}, specials: [], soulFx: {}, wsoul: null, ammo: null }); for (const k of WEAPON_KEYS) st[k] = 0;
+  Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, elem: {}, specials: [], soulFx: {}, guardianRates:{}, wsoul: null, ammo: null }); for (const k of WEAPON_KEYS) st[k] = 0;
   if (!progress || !progress.eq) return kit;
   const worn=[];
   for (const [slot, uid] of Object.entries(progress.eq)) {
@@ -23,6 +23,7 @@ export function applyEquippedInstances(kit,progress,level,rankOf,onWeaponLook=()
     for (const [t, v] of Object.entries(b.elem)) st.elem[t] = (st.elem[t] || 0) + v;
     st.specials.push(...b.specials);
     for (const [k, v] of Object.entries(b.soulFx)) st.soulFx[k] = (st.soulFx[k] || 0) + v;
+    for(const [k,v] of Object.entries(b.guardianRates||{}))st.guardianRates[k]=Math.max(st.guardianRates[k]||0,v);
     if (slot === 'weapon' && inst.ammo) st.ammo = inst.ammo;
     if(slot==='weapon')onWeaponLook(kit,inst,false);
     if (slot === 'weapon' && inst.soul && SOUL[inst.soul]) {
