@@ -231,3 +231,10 @@ Earlier conversations report gaps; inspect current source before marking missing
 
 ## Suggested continuation order
 Owner may override. Clear named blocked/deferred legendary work (Ash deployment with approval, Blood, Thorn, Legendary Arsenal audit) and three fusion refinements, then resume 2v2 projectile milestone and combat/controller parity. Finish results/lifecycle, co-op, FFA, verified inventory and secure ranked infrastructure, integrated testing, then general gameplay audit. Do not treat any suggestion as approval to deploy. If owner asks for Next, execute next feasible unfinished task; report genuine blockers and actual changes. Update these checkboxes only with evidence.
+
+
+## 2026-12-13 — Authority Phase 7 activation gate (partial)
+- Confirmed preview Pages deployment 6c0ab83db1e39191a66dacd385635fb63e1c0216 successful; permanent alias unchanged. No production deployment or database writes.
+- Real GitHub Actions run 49195606389 (commit 60d352a) passed 3 map + 104 story/class + 41 authority/security + 22 multiplayer tests (170 total); Vite build and Chromium guest login, character creation, menu and solo canvas passed. This is not live multiplayer validation.
+- Commits 7a3077c and 0ba8b7d add a two-context Chromium test against the actual headless room via intercepted WebSocket transport, desktop keyboard and touch movement, render, disconnect/reconnect. Run 49195740635 queued when checked; verify its result and fix failures before activation. Mocked transport is not a deployed Worker test.
+- Activation blocked pending two-browser gate and isolated Worker module deployment. Existing authoritative Worker still PREVIEW_ENABLED=false and missing story/admission bindings; Pages preview has no story activation env vars. Do not enable broad access; allowlisted private room only, no account rewards. Existing two-seat three-minute preview does not meet four-player or extended-session requirements. Need actual live Worker smoke test, latency/FPS measurements and longer multiplayer sessions before production. Do not claim complete Phase 7 or ask owner to test every increment.
