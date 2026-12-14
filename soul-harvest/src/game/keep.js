@@ -60,9 +60,9 @@ const showFps = /[?&](fps\b|lab=1\b)/.test(location.search);
 const showHit = /[?&]hitbox\b/.test(location.search);
 const perf = { frames: 0, acc: 0, fps: 0, work: 0, worst: 0, worstShown: 0, t0: 0 };
 const STEP = 1000 / 60;
-let acc = 0;
+let acc = 0, networkPaused = false;
 function simulate(dt) {
-  if (S.gamePaused || S.armoryOpen || S.focusLost) return;
+  if (S.gamePaused || S.armoryOpen || S.focusLost || networkPaused) return;
   if (S.hitStop > 0) S.hitStop -= dt; else if (S.clash && !S.clash.result) updateClash(dt); else { if (S.clash) updateClash(dt); game.update(dt); updateWorld(dt); }
   updateCam();
 }
@@ -113,6 +113,10 @@ function applyLoadout(l) {
   player.hp = Math.max(player.dead ? 0 : 1, Math.min(player.hp, player.maxHp));
   updateHP();
 }
+function setNetworkPaused(v) {
+  if(networkPaused===!!v)return;
+  networkPaused=!!v;acc=0;cancelCharge();clearHeld();clearTaps();
+}
 function setArmoryOpen(v) {
   cancelCharge();
   S.armoryOpen = !!v;
@@ -121,6 +125,7 @@ function setArmoryOpen(v) {
 }
 
 export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape }) {
+  networkPaused=false;acc=0;setPartyPeers([]);
   installCreatureSkills();                                  // the 26 creature-soul skills (creatureSkills.js)
   setCtx(canvas.getContext('2d'));
   lastLoadout = loadout; S.kit = applyKit(resolveLoadout(loadout));
@@ -129,7 +134,7 @@ export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape })
   S.onArmoryKey = onArmoryKey; S.restart = () => { world.deadT = 1e9; };   // R when dead: wake at the waystone now
   S.openWorldUI = onWorldUI || null; S.onEscape = onEscape || null;
   restart();
-  return { partyPose,setPartyPeers,setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
+  return { partyPose,setPartyPeers,setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, setNetworkPaused, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
     world: { practiceInfo, enterPractice, exitPractice, fusionInfo, fuseSoul, evolutionInfo, chooseEvolution, achievementInfo, equipTitle, labInfo,labEquip,labTargets,labToggleProtection,info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, allocateAP, spendAP, resetAP, inventory, equipItem, unequipSlot, salvageItem, socketGem, unsocketGem, infuseGem, infuseWeapon, loadAmmo, craftInfo, craftItem, fuseGems, forgeItem, treeInfo, pickClass, learnNode, resetTree, passiveInfo, setPassive, masteryInfo, weaponSoulInfo, previewSocket, save, exportSave, importSave, storyInfo, storySeen, trackInfo, setTrack, defenseInfo, setDefense, guideOn: v => { if (v !== undefined) { world.prog.guide = v; save(); } return world.prog.guide !== false; } },
     debug: { game, player, soldiers, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, wshots, ammo, masteryFx, get kit() { return S.kit; } } };
 }
