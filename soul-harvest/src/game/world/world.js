@@ -1,6 +1,7 @@
 import {resumeMap,safeResumePosition} from './resumeLocation.js';
 import {sharedCombatMap} from '../mapVisit.js';
 import {replaceSharedActor} from '../combat/sharedEnemyRoster.js';
+import {towerSlot,towerPlan,towerReceiptProgress,towerLevel} from '../combat/sharedTowerRules.js';
 import {trialSlot,TRIAL_TYPES} from '../combat/sharedTrialRules.js';
 import {advanceMapVisit} from '../mapVisit.js';
 import {EVOLUTIONS,applyEquippedInstances,applyPassiveSouls,applyEvolution,storyMaxHp,storyMaxMp} from '../combat/storyCharacterRules.js';
@@ -82,7 +83,7 @@ function gearFrom(ids, equipped, rar, lv) {
 export function snapshot() {
   const p = world.prog;
   return { v: 1, journey:p.journey||0,achievements:[...(p.achievements||[])],title:p.title||null,essence:p.essence||0,evolution:p.evolution||null, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
-    equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: player.dead?(WAYSTONE_MAP[p.waystone]||START.map):world.mapId==='ascension_tower'?'echo_throne':world.mapId,
+    equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: player.dead?(WAYSTONE_MAP[p.waystone]||START.map):world.mapId==='ascension_tower'&&!sharedPreview()?'echo_throne':world.mapId,
     position:player.dead?null:safeResumePosition(player.onGround?player:player.safe,world.map,platforms,player.w,player.h),
     waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
 }
@@ -187,7 +188,7 @@ export function startWorld(equippedIds = []) {
   player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp;
   updateHP(); updateMP(); updateXP(); updateSouls(); updateSoulPanel(); updateSkillBar(); updatePotions(); updateGold();
   const ws = world.prog.waystone;
-  const destination=LAB?'soul_lab':resumeMap(d,MAPS,WAYSTONE_MAP[ws],START.map);
+  const destination=LAB?'soul_lab':resumeMap(d,MAPS,WAYSTONE_MAP[ws],START.map,sharedPreview());
   loadMap(destination,ws,!LAB&&d?.map===destination?d.position:null);
   if(LAB)labTargets('cluster');
   else checkTrials(); // recover already-earned adventure requirements on loaded saves
@@ -266,7 +267,7 @@ function spawnFrom(s) {
 // Server generations, not individual client timers, determine shared respawns.
 export function restoreSharedSpawn(key,row){
  const i=Number(key.slice(1)),s=world.spawners?.[i];if(!s)return;
- const gen=Number.isInteger(row.generation)?row.generation:0,old=s.e;
+ const gen=Number.isInteger(row.generation)?row.generation:0,old=game.enemies.includes(s.e)?s.e:null;
  if(!replaceSharedActor(old,row))return;
  if(old){old.dead=true;old.deathT=0;game.enemies=game.enemies.filter(e=>e!==old);}
  spawnFrom(s);if(!s.e||s.e===old)return;
@@ -322,6 +323,30 @@ function spawnBoss(b) {
 }
 
 // Only a map's confirmed shared catalogue can create or restore actors.
+export function createSharedTowerEnemy(d){
+ const base=d.boss?BOSSES[d.type]:ET[d.type];if(!base)return null;
+ const e=new Enemy(d.boss||d.elite?challengeType(base,null,d.elite):base,d.x,d.ground-base.h*(d.elite?1.2:1)/2-(base.flying?85:2),{lvl:d.level,elite:d.elite,...(d.boss?{hp:900+d.floor*180,name:'TOWER · '+base.label}:{})});
+ e.hp=e.maxHp=Math.min(2000000,Math.round(e.maxHp*(1+Math.min(10,d.floor*.045))));e.alertT=30;e.cool=850;
+ Object.assign(e,{partyKey:d.key,sharedHomeX:e.wx,sharedHomeY:e.y,sharedTowerType:d.type,sharedTowerAnchor:d.anchor,sharedTowerFloor:d.floor});
+ return e;
+}
+export function restoreSharedTowerEnemy(d,row){
+ if(!row||row.hp<=0)return;
+ const old=game.enemies.find(e=>e.partyKey===d.key);
+ if(!replaceSharedActor(old,row))return;
+ game.enemies=game.enemies.filter(e=>e.partyKey!==d.key);
+ const e=createSharedTowerEnemy(d);if(!e)return;
+ Object.assign(e,{sharedManaged:true,sharedGeneration:row.generation,sharedBaseHp:e.maxHp,wx:row.x,y:row.y,hp:row.hp,maxHp:row.maxHp});
+ game.enemies.push(e);
+}
+export function updateSharedTowerFloor(floor,cleared){
+ const t=world.tower;if(!t)return;
+ const changed=t.floor!==floor;t.floor=floor;t.active=!cleared&&floor>0;t.cleared=cleared?floor:Math.max(0,floor-1);
+ if(floor>0){const lv=towerLevel(floor);S.regionLevel=lv;S.foeDmg=encounterBalance(lv,player.level,1).damage*(1+Math.min(4,floor*.025));}
+ const bar=document.getElementById('wave-display');
+ if(bar)bar.textContent='TOWER · FLOOR '+floor+(cleared?' CLEARED':floor>0&&floor%5===0?' · BOSS':'')+' · BEST '+(world.prog.flags.tower_best||0);
+ if(changed&&floor>0)notif('Tower floor '+floor+(floor%5===0?' — Guardian':''));
+}
 export function createSharedTrialEnemy(d){
  const t=d.type==='warden'?BOSS_TYPE:ET[d.type];if(!t)return null;
  const e=new Enemy(t,d.x,d.floor-t.h/2-2);
@@ -500,11 +525,22 @@ function unlockGear(slot, id, floor = 'uncommon') {                // a signatur
   addItem(rollItem(slot, id, lv, { floor, luck: lootMult() }));
 }
 // Progression is awarded only from the player's own server-issued death receipt.
-export function grantSharedProgress(claim){
+export function grantSharedProgress(claim,party=null){
  const p=world.prog,m=MAPS[claim.map],key='shared_progress_'+claim.id;
  if(!p||!m||practice)return false;
  if(p.flags[key])return true;
  const b=m.boss;
+ const tower=claim.map==='ascension_tower'&&towerSlot(claim.enemy);
+ if(tower){
+  const d=towerPlan(tower.floor)[tower.index];if(!d||!party)return false;
+  p.flags[key]=true;
+  if(!d.boss){const type=ET[d.type];for(const [qid,q] of Object.entries(QUESTS))if(q.kind==='hunt'&&p.quests[qid]==='active'&&(d.type===q.type||type?.base===q.type||type?.hurtId===q.type))p.qkills[qid]=Math.min(q.count,(p.qkills[qid]||0)+1);}
+  if(towerReceiptProgress(p.flags,party,tower)){
+   const best=Math.max(0,Number(p.flags.tower_best)||0);
+   if(tower.floor>best){p.flags.tower_best=tower.floor;if(tower.floor%5===0){addGold(300+tower.floor*40);p.dust+=Math.min(100,10+tower.floor);notif('Tower milestone: +gold and soul dust');}}
+  }
+  trackCache=null;save();return true;
+ }
  const trial=claim.map==='trial'&&trialSlot(claim.enemy),trialType=claim.loot?.type;
  if(trial){
   if(![...TRIAL_TYPES,'warden'].includes(trialType))return false;
@@ -563,17 +599,18 @@ export function grantSharedLoot(claim){
  if(!m||!claim.enemy)return false;
  const sp=/^s\d+$/.test(claim.enemy)?m.spawns?.[Number(claim.enemy.slice(1))]:null;
  const trial=claim.map==='trial'&&trialSlot(claim.enemy),trialType=trial&&[...TRIAL_TYPES,'warden'].includes(meta.type)?meta.type:null;
- const boss=!!m.boss&&claim.enemy==='boss_'+m.boss.flag||trialType==='warden';
+ const tower=claim.map==='ascension_tower'&&towerSlot(claim.enemy),towerEnemy=tower?towerPlan(tower.floor)[tower.index]:null;
+ const boss=!!m.boss&&claim.enemy==='boss_'+m.boss.flag||trialType==='warden'||!!towerEnemy?.boss;
  if(m.legendary&&claim.enemy==='boss_'+m.legendary.flag){p.flags[flag]=true;save();return true;}
- if(!sp&&!boss&&!trialType)return false;
+ if(!sp&&!boss&&!trialType&&!towerEnemy)return false;
  const rf=REGION_FOES[m.region],idx=sp?Number(claim.enemy.slice(1)):0;
- const type=sp?ET[rf?.[sp.t]&&idx%3!==2?rf[sp.t]:sp.t]:trialType&&trialType!=='warden'?ET[trialType]:null;
+ const type=towerEnemy&&!towerEnemy.boss?ET[towerEnemy.type]:sp?ET[rf?.[sp.t]&&idx%3!==2?rf[sp.t]:sp.t]:trialType&&trialType!=='warden'?ET[trialType]:null;
  // Keep the rolled items in the save so a full bag never rerolls or loses a reward.
  const pending='shared_pending_'+claim.id;
  let r=p.flags[pending];
  if(!r){
-  const lv=m.lvl||5,elite=!!sp?.elite,L=lootMult(),souls=[];
-  if(boss){for(const id of BOSS_SOULS[m.boss?.t]||['blood','drain'])if(SOUL[id])souls.push(id,id);}
+  const lv=m.lvl||5,elite=!!(sp?.elite||towerEnemy?.elite),L=lootMult(),souls=[];
+  if(boss){for(const id of BOSS_SOULS[towerEnemy?.type||m.boss?.t]||['blood','drain'])if(SOUL[id])souls.push(id,id);}
   else if(type){
    if(type.soul&&Math.random()<(elite?1:Math.min(.9,.4*L)))souls.push(type.soul.id);
    if(type.soul2&&Math.random()<(elite?.6:Math.min(.75,.3*L)))souls.push(type.soul2.id);
@@ -621,7 +658,7 @@ function completeLair(e){
   notif('Lair conquered! '+(p.flags['lair_reward_'+l.daily.day]?'Daily reward claimed.':'Free an inventory slot to claim your epic reward.'));
 }
 function updateTower(dt){
- const t=world.tower,p=world.prog;if(!t||player.dead)return;
+ const t=world.tower,p=world.prog;if(!t||player.dead||sharedPreview())return;
  if(t.active){
    if(game.enemies.some(e=>!e.dead))return;
    // Falling out of bounds must never count as a completed challenge.
@@ -930,7 +967,7 @@ function openChest(c) {
 }
 
 // portals: a short fade, then the next map
-export function startTransition(to, at) { if(sharedPreview()&&(!sharedCombatMap(to)||(MAPS[to]?.mode&&MAPS[to].mode!=='world'&&to!=='trial'))){notif('This special encounter is solo-only during co-op verification. Leave the room to enter.');return false;} if (!world.trans) world.trans = { t: 0, to, at, loaded: false };return true; }
+export function startTransition(to, at) { if(sharedPreview()&&(!sharedCombatMap(to)||(MAPS[to]?.mode&&MAPS[to].mode!=='world'&&to!=='trial'&&to!=='ascension_tower'))){notif('This special encounter is solo-only during co-op verification. Leave the room to enter.');return false;} if (!world.trans) world.trans = { t: 0, to, at, loaded: false };return true; }
 function stepTransition(dt) {
   const tr = world.trans; tr.t += dt;
   if (!tr.loaded && tr.t >= 220) { tr.loaded = true; loadMap(tr.to, tr.at); }
