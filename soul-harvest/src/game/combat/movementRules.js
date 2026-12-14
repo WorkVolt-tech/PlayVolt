@@ -5,7 +5,7 @@ export function stepRun(f,dt,left,right,kit,moves,haste){
       // acceleration-based run with air control
       const maxSpd = 3.7 * (1 + kit.stats.speed + haste) * (f.chillT > 0 ? .6 : 1) * (f.atk && moves.trait.castSlow && f.atk.t < f.atk.def.a1 ? moves.trait.castSlow : 1) * (f.mire > 0 && kit.ids.feet !== 'mire_treads' ? .55 : 1) * (f.gliding ? 1.25 : 1);   // bog water drags at you
       const target = f.crouching || f.guarding ? 0 : (right ? maxSpd : 0) - (left ? maxSpd : 0);
-      if (f.cling) { f.vx = f.cling * .6; f.dir = -f.cling; }   // sliding down a wall, facing out (Mega Man X style)
+      if (f.cling) { f.vx = f.cling * .6; f.dir = f.cling; }   // face the wall while braced; wall kick turns away separately
       else if (f.atk && f.onGround) f.vx *= .8;
       else if (f.wallKick > 0) f.wallKick -= dt;          // just kicked off a wall: keep the push for a moment
       else {
@@ -158,7 +158,7 @@ export function detectWallAndLedge(f,dt,left,right,platforms,abilities,particle=
     if (f.clingCD > 0) f.clingCD -= dt;
     if (abilities.has('walljump') && !f.onGround && !f.hang && !f.climb && !f.dashing && !f.plunging && !f.atk && !(f.clingCD > 0)) {
       const side = right && !left ? 1 : left && !right ? -1 : 0;
-      if (side && wallBeside(f,platforms,side)) { if (!f.cling) { if (f.vy > 0) f.vy = 0; particle(f.x + side * 10, f.y, '#a89880', 3, 1.5); } f.cling = side; f.wallDir = side; f.wallT = 120; }
+      if (side && wallBeside(f,platforms,side)) { if (!f.cling) { if (f.vy > 0) f.vy = 0; particle(f.x + side * 10, f.y, '#a89880', 3, 1.5); } f.cling = side; f.wallDir = side; f.wallT = 120; f.dir = side; f.gliding = false; }
       else f.cling = 0;
     } else f.cling = 0;
     if (f.grabCD > 0) f.grabCD -= dt;
@@ -169,7 +169,7 @@ export function detectWallAndLedge(f,dt,left,right,platforms,abilities,particle=
         const ex = side > 0 ? p.wx : p.wx + p.w;                     // the edge nearest you
         if (Math.abs(reach - ex) > 7 || hands < p.y - 8 || hands > p.y + 16) continue;
         if (platforms.some(q => q !== p && q.kind === 'solid' && q.wx < ex + side * 4 + 12 && q.wx + q.w > ex + side * 4 - 12 && q.y < p.y && q.y + q.h > p.y - f.h)) continue;   // no room up there
-        f.hang = { p, x: ex, top: p.y, side, auto: p.kind !== 'solid' }; f.airJumps = 1; f.airDash = true; f.wallT = 0;   // floating one-way ledges mantle you straight up — never leave you hanging
+        f.hang = { p, x: ex, top: p.y, side, auto: p.kind !== 'solid' }; f.cling = 0; f.dir = side; f.airJumps = 1; f.airDash = true; f.wallT = 0;   // floating one-way ledges mantle you straight up — never leave you hanging
         particle(ex, p.y, '#a89880', 3, 1.5); break;
       }
     }
