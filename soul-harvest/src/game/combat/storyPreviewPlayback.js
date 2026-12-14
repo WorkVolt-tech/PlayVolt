@@ -42,15 +42,16 @@ export function createStoryPlayback(){
   const k=clamp((t-a.now)/Math.max(1,b.now-a.now),0,1);
   const mix=(older,newer,key)=>{const map=new Map(older.map(r=>[r[key],r]));return newer.map(r=>{const p=map.get(r[key]);if(!p||p.generation!==r.generation||p.dead!==r.dead)return r;const v={...(k<.5?p:r),x:lerp(p.x,r.x,k),y:lerp(p.y,r.y,k)};for(const n of ['animT','runPhase','lean','squash','flip','crouchAmt','stateT','castT'])if(Number.isFinite(p[n])&&Number.isFinite(r[n]))v[n]=lerp(p[n],r[n],k);if(p.atk&&r.atk&&p.atk.id!=null&&p.atk.id===r.atk.id&&Number.isFinite(p.atk.t)&&Number.isFinite(r.atk.t))v.atk={...r.atk,t:lerp(p.atk.t,r.atk.t,k)};if(p.abilityFX||r.abilityFX)v.abilityFX=mixAbilityVisuals(p.abilityFX,r.abilityFX,k);if(Array.isArray(r.shots)){const prev=new Map((p.shots||[]).map(s=>[s.id,s]));v.shots=r.shots.map(s=>{const old=s.id!=null?prev.get(s.id):null;return old?{...s,x:lerp(old.x,s.x,k),y:lerp(old.y,s.y,k)}:s;});}return v;});};
   const fighters=mix(a.m.fighters,b.m.fighters,'id'),enemies=mix(a.m.enemies,b.m.enemies,'key');
+  const oldClashes=new Map((a.m.clashes||[]).map(c=>[c.seat,c]));const clashes=(k<.5?a.m.clashes||[]:b.m.clashes||[]).map(c=>{const p=oldClashes.get(c.seat),r=(b.m.clashes||[]).find(v=>v.seat===c.seat);if(!p||!r||p.enemyKey!==r.enemyKey||p.result!==r.result)return c;return {...c,...Object.fromEntries(['v','t','endT','pop','cx','y'].filter(n=>Number.isFinite(p[n])&&Number.isFinite(r[n])).map(n=>[n,lerp(p[n],r[n],k)]))};});
   const me=latest.m.fighters.find(f=>f.id===seat),dt=clamp(now-last,0,40);last=now;
   if(me){const age=playing?clamp(now-latest.now,0,100):0,dir=Number(!!held.right)-Number(!!held.left);
-   const vx=playing&&!me.dead&&!me.atk&&!me.guarding&&!me.dashing?dir*(Math.max(3.7,Math.abs(me.vx||0))):me.vx||0;
+   const vx=playing&&!me.dead&&!me.atk&&!me.guarding&&!me.dashing&&!(latest.m.clashes||[]).some(c=>c.seat===seat&&!c.result)?dir*(Math.max(3.7,Math.abs(me.vx||0))):me.vx||0;
    const target={x:clamp(me.x+vx*age/16.67,11,latest.m.width-11),y:clamp(me.y+(me.vy||0)*age/16.67,0,latest.m.height)};
    if(!visual||!playing||me.dead||Math.hypot(visual.x-target.x,visual.y-target.y)>90)visual=target;
    else{const f=1-Math.exp(-dt/36);visual={x:lerp(visual.x,target.x,f),y:lerp(visual.y,target.y,f)};}
    const i=fighters.findIndex(f=>f.id===seat);if(i>=0)fighters[i]={...fighters[i],...visual,hp:me.hp,mp:me.mp,dead:me.dead};
   }
-  return {...latest.m,fighters,enemies,visualTick:lerp(a.m.tick,b.m.tick,k),visualEvents:latest.m.fighters.flatMap(f=>f.visualEvents||[])};
+  return {...latest.m,fighters,enemies,clashes,visualTick:lerp(a.m.tick,b.m.tick,k),visualEvents:latest.m.fighters.flatMap(f=>f.visualEvents||[])};
  }};
 }
 
