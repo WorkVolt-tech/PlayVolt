@@ -8,11 +8,11 @@ export function rewardReceiptKey(session,event){
  return JSON.stringify([session,event.map,event.key,event.generation]);
 }
 export function applyStoryReward(record,{receipt,event,loot},xpFor,{apPerLevel=5,spPerLevel=1}={}){
- if(!record||record.approved!==true||!id(record.userId)||!integer(record.revision,1)||!record.progress||!id(receipt)||!integer(event.xp,1)||event.xp>175000||!integer(loot.gold)||!Array.isArray(loot.souls)||!Array.isArray(loot.items))throw Error('invalid trusted reward');
+ if(!record||record.approved!==true||!id(record.userId)||!integer(record.revision,1)||!record.progress||(typeof receipt!=='string'||!receipt||receipt.length>512)||!integer(event.xp,1)||event.xp>175000||!integer(loot.gold)||!Array.isArray(loot.souls)||!Array.isArray(loot.items))throw Error('invalid trusted reward');
  const key=receipt;
  if(Object.hasOwn(record.receipts||{},key))return record;
  const next=copy(record),p=next.progress;
- if(!integer(p.level,1)||!integer(p.xp)||!Array.isArray(p.inv)||!p.flags||!p.soulInv||!Array.isArray(p.abilities)||!Array.isArray(p.defenses))throw Error('invalid approved progress');
+ if(!integer(p.level,1)||!integer(p.xp)||!Array.isArray(p.inv)||!p.flags||!p.soulInv||!Array.isArray(p.abilities)||!Array.isArray(p.defenses)||!p.potions)throw Error('invalid approved progress');
  next.receipts??={};p.rewardStash??=[];p.gems??=[];p.ap??=0;p.sp??=0;p.gold??=0;p.kills??={};
  const boss=event.bossFlag;
  const first=!boss||!p.flags[boss];
