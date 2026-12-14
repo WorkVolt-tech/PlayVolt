@@ -23,7 +23,7 @@ export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,re
   let record=initial,closed=false,busy=false,pending=clone(record.pendingRewards||[]);
   const accounts=new Map(seats.filter(s=>s.character.fighter.rewardEligible&&!s.character.fighter.guest).map(s=>[s.character.fighter.id,s.character.fighter.userId]));
   function available(){if(closed||busy||!Number.isFinite(clock())||clock()>=record.leaseUntil)throw Error('session ownership unavailable');}
-  async function persist(release){
+  async function persist(release,hold=false){
    available();busy=true;
    try{
     const cp=runtime.recoveryCheckpoint();
@@ -36,12 +36,13 @@ export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,re
     record=validate(next,record.id);
     if(release||clock()>=record.leaseUntil)closed=true;
     return {revision:record.revision,epoch:record.epoch,frame:record.checkpoint.frame,closed};
-   }catch(e){closed=true;throw e;}finally{busy=false;}
+   }catch(e){closed=true;throw e;}finally{if(!hold||closed)busy=false;}
   }
   async function flushRewards(){
    if(!rewards||typeof rewards.settle!=='function')throw Error('reward service unavailable');
-   await persist(false);available();busy=true;
+   await persist(false,true);
    try{
+    if(closed||clock()>=record.leaseUntil)throw Error('session ownership unavailable');
     const results=[];for(const entry of record.pendingRewards||[])results.push(await rewards.settle({session:record.id,...entry}));
     const next=await store.transact(record.id,(raw,now)=>{const old=validate(raw,record.id);if(old.owner!==record.owner||old.epoch!==record.epoch||old.revision!==record.revision||now>=old.leaseUntil)throw Error('stale reward acknowledgement');return bounded({...old,revision:old.revision+1,leaseUntil:now+leaseMs,pendingRewards:[]});});
     record=validate(next,record.id);pending=[];return results;
@@ -62,7 +63,7 @@ export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,re
   const runtime=createRecoverableStoryMap(map,{seats,seed}),cp=runtime.recoveryCheckpoint();
   const record=await store.transact(id,(old,now)=>{
    if(old!==null)throw Error('session already exists');
-   return bounded({version:STORY_SESSION_STORAGE_VERSION,id,revision:1,epoch:1,owner,leaseUntil:now+leaseMs,checkpoint:cp});
+   return bounded({version:STORY_SESSION_STORAGE_VERSION,id,revision:1,epoch:1,owner,leaseUntil:now+leaseMs,checkpoint:cp,pendingRewards:[]});
   });
   return wrap(runtime,validate(record,id),seats);
  }
