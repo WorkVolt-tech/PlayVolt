@@ -619,16 +619,16 @@ function ControlsTab({ binds, onBinds }) {
 // Attributes: 5 AP every level, spent here. Shift-click (or the ×5 button) spends five at once.
 function StatsTab({ host }) {
   const w=host.world(),[,bump]=useState(0),[draft,setDraft]=useState({}),[msg,setMsg]=useState(''),info=w.attrInfo(draft);
-  const spend=(k,n)=>{setMsg('');setDraft(prev=>{const available=w.attrInfo(prev).ap,add=Math.min(n,available);return add>0?{...prev,[k]:(prev[k]||0)+add}:prev;});};
+  const spend=(k,n)=>{setMsg('');setDraft(prev=>{const current=w.attrInfo(prev),add=Math.max(0,Math.min(n,current.ap,current.attrCap-current.previewAttrs[k]));return add>0?{...prev,[k]:(prev[k]||0)+add}:prev;});};
   const undo=k=>{setMsg('');setDraft(prev=>({...prev,[k]:Math.max(0,(prev[k]||0)-1)}));};
-  const commit=()=>{if(w.allocateAP(draft)){setDraft({});setMsg('Attributes saved.');bump(x=>x+1);}else setMsg('Could not save — check your available AP.');};
+  const commit=()=>{if(w.allocateAP(draft)){setDraft({});setMsg('Attributes saved.');bump(x=>x+1);}else setMsg('Could not save — check available AP and the attribute cap.');};
   const wpn = k => (info.byAttr[k] ? `+${info.byAttr[k]}% damage with this weapon · ` : '');
   const sk = k => (info.cls && info.cls.skill[k] ? ` · +${info.cls.skill[k]}% class skill damage` : '');
   const line = {
     str: `${wpn('str')}${info.pen}% armor penetration${sk('str')}`,
     dex: `${wpn('dex')}${info.crit}% critical chance${sk('dex')}`,
     int: `${wpn('int')}+${info.spell} soul power · +${info.mp} max mana${sk('int')}`,
-    luk: `${wpn('luk')}crits deal ${info.critX}× · +${info.loot}% souls, potions & gold · ${info.treasure}% treasure pouches${sk('luk')}`,
+    luk: `${wpn('luk')}crits deal ${info.critX}× · +${info.loot}% souls, potions & gold · ${info.treasure}% treasure pouches · ${info.total.luk>=200?Math.round(Math.min(1,.25+(info.total.luk-200)*.0025)*100)+'% chance of a better-of-two attribute roll':'Better attribute rolls unlock at 200 total LUK'}${sk('luk')}`,
     vit: `${wpn('vit')}+${info.hp} max health · ${info.def}% less damage taken · ${info.poise}% poise · +${info.blood}% blood damage${sk('vit')}`,
   };
   return (
@@ -638,12 +638,12 @@ function StatsTab({ host }) {
       {ATTRS.map(k => (
         <div key={k} className="attr-row">
           <div className="attr-name"><b>{ATTR_INFO[k].name}</b><span>{ATTR_INFO[k].full}</span></div>
-          <div className="attr-val">{info.previewAttrs[k]}{draft[k]>0&&<small className="ap-pending">+{draft[k]}</small>}</div>
+          <div className="attr-val">{info.previewAttrs[k]} / {info.attrCap}{info.total[k]>info.previewAttrs[k]&&<small> · {info.total[k]} total</small>}{draft[k]>0&&<small className="ap-pending">+{draft[k]}</small>}</div>
           <div className="attr-desc"><span>{ATTR_INFO[k].what}</span><span className="attr-now">{line[k]}</span></div>
           <div className="attr-btns">
             <button disabled={!(draft[k]>0)} onClick={()=>undo(k)} aria-label={'Undo a pending point in '+ATTR_INFO[k].full}>−</button>
-            <button disabled={!info.ap} onClick={e => spend(k, e.shiftKey ? 5 : 1)} aria-label={'Add a point to ' + ATTR_INFO[k].full}>+</button>
-            <button disabled={!info.ap} onClick={() => spend(k, 5)} className="x5">×5</button>
+            <button disabled={!info.ap||info.previewAttrs[k]>=info.attrCap} onClick={e => spend(k, e.shiftKey ? 5 : 1)} aria-label={'Add a point to ' + ATTR_INFO[k].full}>+</button>
+            <button disabled={!info.ap||info.previewAttrs[k]>=info.attrCap} onClick={() => spend(k, 5)} className="x5">×5</button>
           </div>
         </div>
       ))}
