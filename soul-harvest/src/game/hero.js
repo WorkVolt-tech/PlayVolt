@@ -1,3 +1,4 @@
+import {wallGripPose} from './combat/wallGripPose.js';
 import {airCarryPose} from './combat/airCarryPose.js';
 import {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
 export {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
@@ -38,11 +39,11 @@ function seg(ctx, a, b, wa, wb, col, edge = true) {
   ctx.fillStyle = col; path(wa / 2, wb / 2); ctx.fill();
 }
 // Two-segment leg: hip -> knee -> foot, knee always bends forward; footwear drawn by kind.
-function leg(ctx, hip, foot, pants, feet, f, w) {
+function leg(ctx, hip, foot, pants, feet, f, w, kneeOverride = null) {
   const SEG = 12.1, dx = foot[0] - hip[0], dy = foot[1] - hip[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
   const mx = hip[0] + dx / 2, my = hip[1] + dy / 2, h = Math.sqrt(SEG * SEG - (d / 2) * (d / 2));
   let px = -dy / (d || 1), py = dx / (d || 1); if (px < 0) { px = -px; py = -py; }
-  const knee = [mx + px * h, my + py * h];
+  const knee = kneeOverride || [mx + px * h, my + py * h];
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   seg(ctx, hip, knee, w * 1.18, w * .82, pants);                 // thigh, tapering to the knee
   seg(ctx, knee, foot, w * .86, w * .56, pants);                 // calf to a slim ankle
@@ -734,6 +735,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   else{ctx.beginPath();ctx.arc(sx,y-26,5,0,Math.PI*2);ctx.stroke();}
   ctx.restore();}
   if(p.stonePose){drawStoneHero(ctx,sx,y,p,kit,shadow);return;}
+  const wall=wallGripPose(p,kit.gear.weapon.type);
+  if(wall)p={...p,dir:wall.side,lean:0,flip:0,squash:0,gliding:false,crouchAmt:0,castT:0};
   const { look, gear } = kit, W = p.wraith;
   FEMALE = look.body === 'female';
   HAND_BIG = gear.weapon?.type === 'gauntlets';
@@ -759,7 +762,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const upY = (idle ? -breath * .9 * (1 - cr * .6) : run ? -Math.abs(Math.sin(ph)) * 1.5 : 0) + cr * 11.5;
   const headY = idle ? -breath * .25 + Math.sin(p.animT * .045 - .6) * .15 : 0;
   let f1, f2;
-  if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
+  if (wall) { f1 = [wall.nearFoot[0]-1,wall.nearFoot[1]]; f2 = [wall.rearFoot[0]+1,wall.rearFoot[1]]; }
+  else if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
   else if (p.gliding && !p.onGround && !p.plunging && !p.atk) { f1 = [-8, 16]; f2 = [2, 13]; }
   else if (!p.onGround) { f1 = [-6, 14]; f2 = [5, 12]; }
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
@@ -780,7 +784,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const ready = !p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling
     && !p.climb && !p.guarding && !p.crouching && p.onGround ? READY_HOLD[w.type] : null;
   const aerial = airCarryPose(w.type,p);
-  const hold = ready || aerial || (!p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling && HOLD[w.type] && !(HOLD[w.type].idleOnly && (run || !p.onGround)) ? HOLD[w.type] : null);
+  const hold = wall?.carry || ready || aerial || (!p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling && HOLD[w.type] && !(HOLD[w.type].idleOnly && (run || !p.onGround)) ? HOLD[w.type] : null);
   const carry = !!hold;
   if (hold) ang = (run && hold.runAng !== undefined ? hold.runAng : hold.ang) + (run ? Math.sin(ph) * .06 : breath * .02);
   const c = Math.cos(ang), sn = Math.sin(ang);
@@ -849,10 +853,10 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     armTo(ctx, farSh, grip.far, W ? sleeve : shade(chest.body, .65),
       W ? glove : shade(gear.hands.color, .7), 3.4, false, tuckedElbow(farSh, grip.far, false, headY));
   });
-  else if (!casting && !offFront) farArm(false);
+  else if (!wall && !casting && !offFront) farArm(false);
 
   leg(ctx, [FEMALE ? -2.6 : -2, 4.6 - LIFT + cr * 11.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9);
-  leg(ctx, [FEMALE ? 2.6 : 2, 4.6 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1);
+  leg(ctx, [FEMALE ? 2.6 : 2, 4.6 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1, wall?.knee);
 
   ctx.save(); ctx.translate(0, upY - LIFT);
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
@@ -916,11 +920,16 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     if(!mounted){ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
     if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
     else if(lash && (lash.style==='overhand'||lash.style==='helicopter')) nearGripArm(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,headY);
-    else if (((ready||aerial) && w.type === 'sword') || (lash && (ready || aerial || p.atk))) {
+    else if (wall || ((ready||aerial) && w.type === 'sword') || (lash && (ready || aerial || p.atk))) {
       // Keep the sword arm bent at the side rather than thrust out like a
       // fencing stance. The fist stays centered on the existing hilt.
       armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,tuckedElbow(nearSh,[hx,hy],true,headY));
     } else armTo(ctx, nearSh, [hx, hy], W ? sleeve : shade(sleeve, 1.25), glove, 3.8);
+  }
+  if (wall) {
+    const sh=[FAR_SHOULDER.x+2,-11.6];
+    // Free palm stays on the wall; the other hand keeps the weapon away from the surface.
+    armTo(ctx,sh,wall.hand,W?sleeve:shade(sleeve,.9),glove,3.5,false,[2.8,-1.5]);
   }
   if (!casting && offFront) farArm(true);
   if (!W && w.type === 'gauntlets') pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
