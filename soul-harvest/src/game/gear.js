@@ -1,3 +1,4 @@
+import {registerUniqueGear} from './loot/uniqueGear.js';
 import { labKey } from './world/lab.js';
 // Soul Harvest — hero appearance and equipment catalog.
 // Every item changes how the knight looks (colors / shapes in hero.js) and may change stats.
@@ -143,6 +144,8 @@ export const ITEMS = {
     { id: 'warden_greaves', name: 'Warden Greaves', kind: 'greaves', color: '#7a3030', pants: '#2a1418', stats: { hp: 25, dmg: 2 } },
   ],
 };
+
+registerUniqueGear(ITEMS);
 
 export const DEFAULT_LOADOUT = {
   look: { body: 'male', skin: '#c09070', hairStyle: 'short', hairColor: '#1a120e', eyes: '#ff3333' },

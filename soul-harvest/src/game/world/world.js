@@ -1,3 +1,5 @@
+import {uniqueGear,selectGuardianUnique} from '../loot/uniqueGear.js';
+import {rollRarity} from '../loot/items.js';
 import {resumeMap,safeResumePosition} from './resumeLocation.js';
 import {sharedCombatMap} from '../mapVisit.js';
 import {replaceSharedActor} from '../combat/sharedEnemyRoster.js';
@@ -487,6 +489,13 @@ function rollTowerEquipment(floor,boss,elite,luck,guaranteed=false){
  const guardian=boss?towerPlan(floor)[0]?.type:null;
  const profile=towerLootProfile(floor,boss,elite,luck,guaranteed);
  if(!boss&&Math.random()>=profile.chance)return null;
+ if(boss){
+  const rarity=rollRarity({floor:profile.floor,luck}),named=selectGuardianUnique(guardian,rarity);
+  if(named)return rollItem(named.slot,named.id,profile.level,{rarity,guardian,rollLuck:totalAttr('luk')});
+  const set=regionalSetDrop('tower',profile.level,luck,profile.floor);
+  const slots=Object.keys(WORLD_BASES),slot=set?.slot||slots[Math.floor(Math.random()*slots.length)],bases=WORLD_BASES[slot];
+  return rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],profile.level,{rarity,setId:set?.setId,luck,rollLuck:totalAttr('luk'),guardian});
+ }
  const set=regionalSetDrop('tower',profile.level,luck,profile.floor);
  const slots=Object.keys(WORLD_BASES),slot=set?.slot||slots[Math.floor(Math.random()*slots.length)],bases=WORLD_BASES[slot];
  return rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],profile.level,{floor:profile.floor,rarity:set?.rarity,setId:set?.setId,luck,rollLuck:totalAttr('luk'),guardian});
@@ -1450,6 +1459,7 @@ export function mapInfo() {
 }
 export function ownedGear() { return world.prog ? [...world.prog.owned] : []; }
 export function gearSource(id) {
+  const named=uniqueGear(id);if(named)return 'Tower of Ascension · '+({archivist:'Archivist',mirrorknight:'Mirror Knight',sovereign:'Hollow Sovereign',clockwork:'Clockwork Guardian',frostwraith:'Frost Wraith'}[named.guardian])+' · '+named.rarity+' unique drop';
   if(MYTHIC_REWARDS.some(r=>r.base===id))return 'Mythic reward: weekly Forgotten Abyss or New Game+ completion; claim in Haven';
   if (SMITH[id]) return 'Sold by Gorran in Haven · ' + SMITH[id] + ' g';
   for (const m of Object.values(MAPS)) {

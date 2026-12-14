@@ -1,3 +1,4 @@
+import {uniqueGear} from './uniqueGear.js';
 // Loot: every piece of gear you find is its own roll — a base item (its look and base stats), an item level,
 import {GUARDIAN_SOULS,guardianSoul,guardianMarbleId,guardianFromMarble,guardianBaseChance,guardianRollChance} from './guardianSouls.js';
 import { CREATURE_SOULS } from '../combat/souls.js';
@@ -305,7 +306,8 @@ export function rollRarity(options={}){
 
 let uidSeq = Date.now() % 100000;
 export function rollItem(slot, base, lv, { rarity, floor, luck, rollLuck=0, setId=null, guardian=null } = {}) {
-  const rar = RARITY[rarity || rollRarity({ floor, luck })];
+  const named=uniqueGear(base);
+  const rar = RARITY[named?.rarity || rarity || rollRarity({ floor, luck })];
   const inst = { uid: 'i' + (uidSeq++).toString(36) + Math.floor(Math.random() * 1e4).toString(36), slot, base, rarity: rar.id, lv: gearLevel(lv), balanceV:2, affixes: [], elem: null, special: null, sockets: [] };
   if(setId&&Object.hasOwn(SETS,setId)&&SETS[setId].pieces.includes(base)&&rar.i>=2&&inst.lv>=SETS[setId].min)inst.setId=setId;
   const isWeapon = slot === 'weapon';
@@ -329,11 +331,16 @@ export function rollItem(slot, base, lv, { rarity, floor, luck, rollLuck=0, setI
    if(isWeapon&&Math.random()<.25){const ids=Object.keys(WSOUL_COL).filter(id=>['venom','thorn','gear','holy','void','bat','bone','ghost','blood','shadow','lightning','ice','skull','drain','fire'].includes(id));inst.soul=ids[ri(0,ids.length-1)];}
    if(!isWeapon){const keys=Object.keys(GEMS),souls=Object.keys(SOUL_FX).filter(id=>['bat','bone','ghost','blood','shadow','lightning','ice','skull','drain','fire','venom','thorn','gear','holy','void'].includes(id));inst.sockets[0]={t:keys[ri(0,keys.length-1)],tier:1,soul:souls[ri(0,souls.length-1)]};}
   }
+  if(named){
+   inst.special=named.special;
+   if(named.element){if(!inst.elem)inst.affixes.pop();inst.elem={t:named.element,v:ri(...elemRange(inst.lv,inst.rarity))};}
+   guardian=named.guardian;
+  }
   const g=rar.id==='mythic'?guardianSoul(guardian):null;
   if(g){
    inst.guardian=guardian;
    if(isWeapon)inst.soul=g.base;
-   else inst.sockets[0]={t:'sapphire',tier:2,soul:guardianMarbleId(guardian),procChance:guardianRollChance()};
+   if(!isWeapon||named)inst.sockets[0]={t:'sapphire',tier:2,soul:guardianMarbleId(guardian),procChance:guardianRollChance()};
   }
   return inst;
 }
@@ -373,6 +380,7 @@ export function itemStats(inst){
 }
 export function itemName(inst) {
   const b = baseItem(inst.slot, inst.base); if (!b) return inst.base;
+  if(uniqueGear(inst.base))return b.name;
   const set=setFor(inst); if(set)return SETS[set].weapon?`${SETS[set].name} · ${b.name}`:b.name;
   if (inst.special) return `${SPECIALS[inst.special].prefix} ${b.name}`;
   if (inst.elem) return `${ELEMENTS[inst.elem.t].prefix} ${b.name}`;
@@ -393,6 +401,7 @@ export function itemCard(inst) {
   }
   if(set){const def=SETS[set];lines.push({t:`${def.name} · ${def.pieces.length}-piece set`,c:SET_COLOR});if(def.weapon)lines.push({t:`Set bonuses require ${baseItem('weapon',def.weapon)?.name||def.weapon} from this set`,c:SET_COLOR});for(const b of def.bonuses)lines.push({t:`${b.n} pieces: ${b.text}`,c:SET_COLOR});}
   if (inst.elem) lines.push({ t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage — ${ELEMENTS[inst.elem.t].what}`, c: ELEMENTS[inst.elem.t].col });
+  if(uniqueGear(inst.base))lines.push({t:'Unique · Tower of Ascension guardian exclusive',c:r.col});
   if (inst.special) lines.push({ t: `${SPECIALS[inst.special].name}: ${SPECIALS[inst.special].desc}`, c: r.col });
   if (inst.slot === 'weapon' && (baseItem('weapon', inst.base) || {}).blood) lines.push({ t: 'Blood-forged: +0.6% damage per VIT point', c: '#ff4a5a' });
   if (inst.ammo && AMMO[inst.ammo]) lines.push({ t: `Loaded: ${AMMO[inst.ammo].name} rounds — ${AMMO[inst.ammo].desc}`, c: AMMO[inst.ammo].col });
@@ -428,7 +437,7 @@ export function endgamePlan(inst,op,line,level){
    return {cost:{dust:70,gold:1200,essence:2},patch:{lv}};
  }
  if(op==='mythicReforge'){
-   const s=SPECIALS[line];if(inst.rarity!=='mythic'||!s?.mythic||inst.special===line||!(s.slot==='any'||s.slot===(inst.slot==='weapon'?'weapon':'armor')))return null;
+   const s=SPECIALS[line];if(uniqueGear(inst.base)||inst.rarity!=='mythic'||!s?.mythic||inst.special===line||!(s.slot==='any'||s.slot===(inst.slot==='weapon'?'weapon':'armor')))return null;
    return {cost:{dust:100,gold:1500,essence:3},patch:{special:line}};
  }
  return null;
@@ -457,7 +466,7 @@ export function reforgeItem(inst) {
 }
 // line: index into affixes, or 'elem'
 export function enchantItem(inst, line) {
-  if (line === 'elem') { if (!inst.elem) return false; const keys = Object.keys(ELEMENTS).filter(k => k !== inst.elem.t); inst.elem = { t: keys[ri(0, keys.length - 1)], v: ri(...elemRange(inst.lv,inst.rarity)) }; return true; }
+  if (line === 'elem') { if (!inst.elem) return false; const keys = Object.keys(ELEMENTS).filter(k => k !== inst.elem.t); inst.elem = { t: uniqueGear(inst.base)?.element||keys[ri(0, keys.length - 1)], v: ri(...elemRange(inst.lv,inst.rarity)) }; return true; }
   const a = inst.affixes[line]; if (!a) return false;
   const pool = affixPool(inst).filter(k => !inst.affixes.some(x => x.k === k));
   const k = pool.length ? pool[ri(0, pool.length - 1)] : a.k;
@@ -480,6 +489,8 @@ export function upgradeItem(inst) {
 export function validApprovedItem(i){
  const own=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
  if(!i||typeof i.uid!=='string'||!i.uid||i.uid.length>160||!own(ITEMS,i.slot)||!baseItem(i.slot,i.base)||!own(RARITY,i.rarity)||!Number.isSafeInteger(i.lv)||i.lv<1||i.lv>10000||!Array.isArray(i.affixes)||!Array.isArray(i.sockets)||i.sockets.length>3)return false;
+ const named=uniqueGear(i.base);
+ if(named&&(i.slot!==named.slot||i.rarity!==named.rarity||i.special!==named.special||named.element&&i.elem?.t!==named.element||named.rarity==='mythic'&&i.guardian!==named.guardian))return false;
  const rar=RARITY[i.rarity],seen=new Set();
  if(i.affixes.length+Number(!!i.elem)>rar.affix[1])return false;
  for(const a of i.affixes){

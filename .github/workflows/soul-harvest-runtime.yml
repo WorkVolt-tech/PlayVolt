@@ -31,6 +31,9 @@ jobs:
       - name: Multiplayer synchronization regression
         if: always()
         run: npm run test:multiplayer
+      - name: Guardian named loot regression
+        if: always()
+        run: node --test tests/uniqueGear.test.js
       - name: Verify browser build
         if: always()
         env:
