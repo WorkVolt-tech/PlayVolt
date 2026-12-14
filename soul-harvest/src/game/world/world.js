@@ -41,6 +41,7 @@ import { item, ITEMS, resolveLoadout, DEFAULT_LOADOUT } from '../gear.js';
 import { LAB, LAB_FUNDS, labRankCount } from './lab.js';
 import { onKill } from '../loot/effects.js';
 import { itemLook } from '../loot/itemLook.js';
+import {guardianFromMarble,guardianBaseChance} from '../loot/guardianSouls.js';
 import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, endgamePlan, endgameOptions, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemColor, itemName, itemStats, normalizeItem, gearLevel, canEquipItem, equippedSets, regionalSetDrop, setFor, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
 import { PAYLOAD_TXT, SHAPE_TXT, WSOUL_COL, wsoulCost, weaponSoulReady } from '../loot/soulweapon.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
@@ -1140,10 +1141,10 @@ const WEAPON_LOOK = { fire: ['#ffb080', '#ff7a2a'], ice: ['#cfeeff', '#7fd4ff'],
 const SPECIAL_LOOK = { blood_harvest: 'blood', soul_feast: 'blood', thunderstrike: 'lightning', frost_step: 'ice', shadow_strike: 'dark' };
 export function inventory() {
   const p = world.prog, gemCount = {};
-  for (const g of p.gems) { const k = g.t + ':' + g.tier + ':' + (g.soul || ''); gemCount[k] = (gemCount[k] || 0) + 1; }
+  for (const g of p.gems) { const k = g.t + ':' + g.tier + ':' + (g.soul || '')+':'+(guardianFromMarble(g.soul)?guardianBaseChance(g.procChance):''); gemCount[k] = (gemCount[k] || 0) + 1; }
   return { level:player.level, sets:equippedSets(p.inv.filter(i=>p.eq[i.slot]===i.uid&&canEquipItem(i,player.level))), items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, canEquip:canEquipItem(i,player.level), set:setFor(i), card: itemCard(i), stats: itemStats(i), family: i.slot === 'weapon' ? FAMILY[baseItem('weapon', i.base).type] : null, equipped: p.eq[i.slot] === i.uid, scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
-    gems: Object.entries(gemCount).map(([k, n]) => { const [t, tier, soul] = k.split(':'); const g = { t, tier: +tier, soul: soul || null };
-      return { ...g, n, name: gemName(g), col: GEMS[t].col, dk: GEMS[t].dk, scol: soul ? SOUL_FX[soul].col : null, what: GEMS[t].fmt(GEMS[t].vals[tier]) + (soul ? ' · ' + SOUL_FX[soul].desc(+tier + 1) : ''), cost: soul ? null : infuseCost(+tier) }; }),
+    gems: Object.entries(gemCount).map(([k, n]) => { const [t, tier, soul,rate] = k.split(':'); const g = { t, tier: +tier, soul: soul || null,...(rate?{procChance:Number(rate)}:{}) };
+      return { ...g, n, name: gemName(g), col: GEMS[t].col, dk: GEMS[t].dk, scol: soul ? SOUL_FX[soul].col : null, what: GEMS[t].fmt(GEMS[t].vals[tier]) + (soul ? ' · ' + SOUL_FX[soul].desc(+tier + 1,g.procChance) : ''), cost: soul ? null : infuseCost(+tier) }; }),
     souls: player.souls, infusable: SOULS.filter(s => soulInv[s.id] > 0 && SOUL_FX[s.id]).map(s => ({ id:s.id, icon:s.icon,col:s.col,name:SOUL_FX[s.id].of,skill:s.name,creature:s.from||dropSources(s.id),n:soulInv[s.id],rank:rankOf(s.id),effects:[1,2,3].map(p=>SOUL_FX[s.id].desc(p)),parents:s.parents||null })),
     dust: p.dust, cap: INV_CAP, gold: p.gold };
 }
@@ -1156,20 +1157,20 @@ export function salvageItem(uid) {
   notif(`Salvaged ${itemName(inst)}: +${v.dust} soul dust, +${v.gold} g`); save(); return true;
 }
 // what an item would become with this marble set in it — nothing changes until socketGem
-export function previewSocket(uid, t, tier, soul = null) {
+export function previewSocket(uid, t, tier, soul = null, procChance) {
   const inst = instById(uid); if (!inst || !inst.sockets.includes(null)) return null;
-  const copy = { ...inst, sockets: [...inst.sockets] }; copy.sockets[copy.sockets.indexOf(null)] = { t, tier, soul: soul || null };
+  const copy = { ...inst, sockets: [...inst.sockets] }; copy.sockets[copy.sockets.indexOf(null)] = { t, tier, soul: soul || null,...(guardianFromMarble(soul)?{procChance:guardianBaseChance(procChance)}:{}) };
   const g = GEMS[t], have = soul ? ((S.kit && S.kit.stats.soulFx && S.kit.stats.soulFx[soul]) || 0) : 0, add = soul ? +tier + 1 : 0;
   const worn = Object.values(world.prog.eq).includes(uid);
   return {
     card: itemCard(copy), stats: itemStats(copy), now: itemStats(inst),
     stat: g.fmt(g.vals[tier]),
-    soul: soul ? { name: SOUL_FX[soul].of, col: SOUL_FX[soul].col, desc: SOUL_FX[soul].desc(Math.min(5, (worn ? have : 0) + add)), from: worn ? have : 0, to: Math.min(5, (worn ? have : 0) + add) } : null,
+    soul: soul ? { name: SOUL_FX[soul].of, col: SOUL_FX[soul].col, desc: SOUL_FX[soul].desc(Math.min(5, (worn ? have : 0) + add),procChance), from: worn ? have : 0, to: Math.min(5, (worn ? have : 0) + add) } : null,
   };
 }
-export function socketGem(uid, t, tier, soul = null) {
+export function socketGem(uid, t, tier, soul = null, procChance) {
   const p = world.prog, inst = instById(uid); if (!inst) return false;
-  const si = inst.sockets.indexOf(null), gi = p.gems.findIndex(g => g.t === t && g.tier === tier && (g.soul || null) === (soul || null)); if (si < 0 || gi < 0) return false;
+  const si = inst.sockets.indexOf(null), gi = p.gems.findIndex(g => g.t === t && g.tier === tier && (g.soul || null) === (soul || null)&&(!guardianFromMarble(soul)||guardianBaseChance(g.procChance)===guardianBaseChance(procChance))); if (si < 0 || gi < 0) return false;
   inst.sockets[si] = p.gems.splice(gi, 1)[0]; save(); if (S.reapplyKit) S.reapplyKit(); return true;
 }
 // infuse a weapon with a soul (replaces any soul it had)
