@@ -61,7 +61,7 @@ export default function StoryAuthorityPreview(){
   ws.onmessage=e=>{if(!current())return;let m;try{m=JSON.parse(e.data)}catch{return;}
    if(m.type==='seat'){credential.current=m.credential;seatRef.current=m.id;setSeat(m.id);setStatus('connected');}
    else if(m.type==='error'){setError(m.error||'Server rejected request');if(seatRef.current===null)ws.close();}
-   else if(m.type==='state'&&m.state?.version==='story-coop-v1'){const s=m.state;const now=performance.now();if(hudGate.current.accept(s,now))setState(s);const f=s.match?.fighters.find(x=>x.id===seatRef.current);const can=s.phase==='playing'&&s.seats.every(x=>x?.connected)&&!!f&&!f.dead;
+   else if(m.type==='state'&&m.state?.version==='story-coop-v1'){const s=m.state;const now=performance.now();if(hudGate.current.accept(s,now))setState(s);const f=s.match?.fighters.find(x=>x.id===seatRef.current);const can=ws.readyState===1&&s.phase==='playing'&&s.seats.every(x=>x?.connected)&&!!f&&!f.dead;
     if(s.match){playback.current.push(s.match,now);diagnostics.current.snapshot(s.match.tick,f?.seq,now);}
     session.current={seat:seatRef.current,playing:can,names:s.seats.map(x=>x?.name)};
     if(can&&!ready.current){ready.current=true;input.current.enable(f.seq);}else if(!can&&ready.current){input.current.disable();ready.current=false;}
