@@ -18,10 +18,10 @@ export function createStoryPreviewRules({map='road1',seed=()=>crypto.getRandomVa
  return {
   version:STORY_PREVIEW_VERSION,catalogue:STORY_PREVIEW_WEAPONS,
   validate,create(builds){const list=builds.map(validate);return wrap(list,create(map,{seats:seats(list),seed:seed()}));},
-  restore(saved){if(saved?.record?.map!==map||!Array.isArray(saved.builds)||saved.builds.length!==2)throw Error('invalid story preview checkpoint');const list=saved.builds.map(validate),m=wrap(list,restore(saved.record,{seats:seats(list)}));m.result=saved.result??null;return m;},
+  restore(saved){if(saved?.record?.map!==map||!Array.isArray(saved.builds)||saved.builds.length<2||saved.builds.length>4)throw Error('invalid story preview checkpoint');const list=saved.builds.map(validate),m=wrap(list,restore(saved.record,{seats:seats(list)}));m.result=saved.result??null;return m;},
   checkpoint,input(m,id,intent){return !m.result&&m.runtime.submit('seat-'+id,intent);},
   clear(m,id){m.runtime.setConnected('seat-'+id,false);m.runtime.setConnected('seat-'+id,true);},
-  tick(m){const step=m.runtime.tick();m.tick=step.frame;m.events=step.defeats.map(e=>({kind:'defeat',key:e.key,frame:e.frame}));const s=m.runtime.snapshot();if(s.players.every(p=>p.dead))m.result={reason:'defeat',tick:m.tick};else if(m.tick>=10800)m.result={reason:'timeout',tick:m.tick};},
+  tick(m){const step=m.runtime.tick();m.tick=step.frame;m.events=step.defeats.map(e=>({kind:'defeat',key:e.key,frame:e.frame}));const s=m.runtime.snapshot();if(s.players.every(p=>p.dead))m.result={reason:'defeat',tick:m.tick};else if(m.tick>=14400||m.runtime.commandCount()>=15000)m.result={reason:'timeout',tick:m.tick};},
   snapshot(m){const s=m.runtime.renderSnapshot();return {version:STORY_PREVIEW_VERSION,map:s.map,width:MAPS[map].w,height:MAPS[map].h,terrain:s.terrain,tick:s.frame,fighters:s.players.map((p,id)=>({...p,...s.poses.find(v=>v.id===p.id),id,weapon:m.builds[id].weapon,defense:m.builds[id].defense,seq:p.ack})),enemies:s.enemies.map(e=>({...e,...s.enemyPoses.find(p=>p.key===e.key)})),enemyShots:s.enemyShots,hazards:s.hazards,result:m.result};}
  };
 }
