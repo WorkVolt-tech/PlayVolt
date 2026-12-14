@@ -38,10 +38,19 @@ export function drawPartyAbilities(raw,f){
  save.call(ctx);ctx.translate(0,-cam.y);
  try{
   ctx.save=function(){depth++;save.call(ctx);};ctx.restore=function(){if(depth>0){depth--;restore.call(ctx);}};
-  const draw=abilityFX=>{ctx.save();try{drawConfirmedAbilities([{...f,abilityFX}]);return true;}catch{return false;}finally{while(depth>0){restore.call(ctx);depth--;}}};
+  // CI only: inspect actual Canvas2D pixels before and after each receiver effect.
+  const audit=import.meta.env.VITE_SOUL_HARVEST_WEAPON_AUDIT==='true'?globalThis.__partyAbilityAudit:null;
+  const draw=(abilityFX,key,row)=>{ctx.save();let before,error=null;try{
+    before=audit?.before?.(ctx,key,row);
+    drawConfirmedAbilities([{...f,abilityFX}]);return true;
+   }catch(e){error=e;return false;}finally{
+    while(depth>0){restore.call(ctx);depth--;}
+    audit?.after?.(ctx,key,row,before,error?.message||null);
+   }};
+
   for(const [key,value] of Object.entries(raw)){
-   if(key==='masteryCharge'){draw({masteryCharge:value});continue;}
-   if(Array.isArray(value))for(const row of value)if(draw({[key]:[row]})&&row.visualId)rendered.add(row.visualId);
+   if(key==='masteryCharge'){draw({masteryCharge:value},key,value);continue;}
+   if(Array.isArray(value))for(const row of value)if(draw({[key]:[row]},key,row)&&row.visualId)rendered.add(row.visualId);
   }
  }finally{ctx.save=save;ctx.restore=restore;restore.call(ctx);}
  return rendered;
