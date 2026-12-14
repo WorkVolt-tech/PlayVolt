@@ -956,9 +956,9 @@ export function updateWorld(dt) {
   for (const p of world.portals) if (near(p.x, p.y, PORTAL_W)) {
     const dailyLocked = p.dailyBoss && p.dailyBoss!==dailyLairBoss().id;
     const sealed = dailyLocked || (p.need && !world.prog.flags[p.need]);
-    const barred = sealed && p.need?.startsWith('sc_');
+    const barred = sealed && p.shortcut;
     opts.push({ x: p.x, y: p.y, label: (barred ? '⛓ ' : sealed ? '🔒 ' : '↑ ') + p.label, go: () => {
-      if (sealed) { notif(dailyLocked?'This chamber opens on '+p.label.split(' · ')[0]+'.':(barred ? '⛓ ' : '🔒 ') + (p.sealMsg || sealText(p.need))); return; }
+      if (sealed) { notif(dailyLocked?'This chamber opens on '+p.weekday+' (UTC).':(barred ? '⛓ ' : '🔒 ') + (p.sealMsg || sealText(p.need))); return; }
       if (p.opens && !world.prog.flags[p.opens]) { world.prog.flags[p.opens] = true; notif('⛓ Shortcut unbarred — this door now leads straight back here'); save(); }
       startTransition(p.to, p.at);
     } });
@@ -1465,7 +1465,7 @@ export function buy(kind, id) {
   addGold(-price); const slot = slotOf(id); addItem(rollItem(slot, id, world.map ? world.map.lvl : 1, { rarity: 'common' })); return true;
 }
 export function travelInfo() {
-  return Object.entries(WAYSTONE_MAP).map(([id, mapId]) => ({ id, name: MAPS[mapId].waystone.name, region: (REGIONS[MAPS[mapId].region] || {}).name, unlocked: world.prog.waystones.has(id), here: world.mapId === mapId }));
+  return Object.entries(WAYSTONE_MAP).map(([id, mapId]) => ({ id, name: MAPS[mapId].waystone.name, mapName:MAPS[mapId].name, region: (REGIONS[MAPS[mapId].region] || {}).name, unlocked: world.prog.waystones.has(id), here: world.mapId === mapId }));
 }
 // Everything the world map shows: which maps you've seen (and the ones next to them), links, waystones, bosses, chests.
 export function mapInfo() {
@@ -1483,7 +1483,7 @@ export function mapInfo() {
     waystone:m.waystone?(p.waystones.has(m.waystone.id)?'on':'off'):null,
     boss:m.boss?{name:m.boss.name,done:!!p.flags[m.boss.flag],mini:!!m.boss.mini}:null,
     chests:(m.chests||[]).length,opened:(m.chests||[]).filter(c=>p.chests.has(c.id)).length,
-    links:(m.portals||[]).map(q=>({to:q.to,label:q.label,reason:q.sealMsg,sealed:!!((q.need&&!p.flags[q.need])||(q.dailyBoss&&q.dailyBoss!==today))})),
+    links:(m.portals||[]).map(q=>({id:q.id,to:q.to,label:q.label,destination:MAPS[q.to]?.name,shortcut:!!q.shortcut,dailyBoss:q.dailyBoss||null,weekday:q.weekday||null,x:q.x,y:q.y,reason:q.dailyBoss&&q.dailyBoss!==today?'Opens '+q.weekday+' (UTC)':q.need&&!p.flags[q.need]?(q.sealMsg||sealText(q.need)):null,sealed:!!((q.need&&!p.flags[q.need])||(q.dailyBoss&&q.dailyBoss!==today))})),
   }));
   const bosses=maps.filter(m=>m.boss),chests=maps.reduce((s,m)=>s+m.chests,0);
   return {maps,story:{...state,targetMap,bossMap,selected:trackInfo().selected,objectiveName:objective?.name||objective?.title,goal:objective?.goal||objective?.progress,where:objective?.where,step:objective?.step,todo:objective?.todo},abilities:[...p.abilities].map(a=>ABILITIES[a]?ABILITIES[a].name:a),
@@ -1520,7 +1520,13 @@ export function drawWorldBack() {
       ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx - 14, p.y - 18); ctx.lineTo(sx + 14, p.y - 18); ctx.stroke();
       ctx.strokeStyle = '#6a6a72'; ctx.lineWidth = 2; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.ellipse(sx - 10 + k * 7, p.y - 24 + (k % 2) * 3, 3.5, 2.2, 0, 0, Math.PI * 2); ctx.stroke(); }
     }
-    ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(190,240,255,.8)'; ctx.fillText(p.label, sx, p.y - 54);
+    ctx.font = '10px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(190,240,255,.95)';
+    const words=(p.destinationName||p.label).split(' '),lines=[];let line='';
+    for(const word of words){const next=line?line+' '+word:word;if(line&&ctx.measureText(next).width>150){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);
+    const note=p.destinationName&&p.label.slice(p.destinationName.length).replace(/^ · /,'');
+    if(note)lines.push(note);
+    ctx.strokeStyle='rgba(5,3,10,.9)';ctx.lineWidth=3;
+    lines.forEach((text,i)=>{const y=p.y-54-(lines.length-1-i)*12;ctx.strokeText(text,sx,y);ctx.fillText(text,sx,y);});
     ctx.restore();
   }
   const ws = world.waystone;

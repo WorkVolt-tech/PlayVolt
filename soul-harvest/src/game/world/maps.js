@@ -780,3 +780,23 @@ export const SMITH = { knight_sword: 150, hunter_bow: 180, ember_wand: 200, pock
   warden_rifle: 360, rattler_mg: 420, hellmouth_bazooka: 500, sanguine_cleaver: 450, crimson_hood: 90, iron_helm: 120, chainmail: 160, shadow_robe: 220, blood_cape: 80, royal_cape: 140, ghost_shroud: 200,
   iron_gauntlets: 90, bloodied_grips: 120, iron_greaves: 110 };
 export const POTION_PRICE = { hp: 25, mp: 25 };
+
+// Resolve sign names only after every map and approach has been registered.
+// Portal IDs, coordinates, destinations and gates are save-compatible.
+export function labelWorldPortals(maps){
+ for(const [id,map] of Object.entries(maps))for(const p of map.portals||[]){
+  const target=maps[p.to];if(!target)continue;
+  const old=p.label||'',shortcut=Boolean(p.opens||p.need?.startsWith('sc_')||p.id==='sc_in'||p.id==='sc_out'||/shortcut/i.test(old)||p.id==='shortcut');
+  p.destinationName=target.name;
+  p.shortcut=shortcut;
+  if(p.dailyBoss)p.weekday=old.split(' · ')[0];
+  const note=p.dailyBoss?p.weekday+' UTC':shortcut?(id===p.to?(p.id==='sc_in'?'Shortcut to far shore':'Shortcut to waystone'):'Shortcut'):map.mode==='tower'?'Ends attempt':map.mode==='curse'?'Leave dungeon':map.mode==='survival'?'Leave trial':null;
+  p.label=target.name+(note?' · '+note:'');
+ }
+}
+labelWorldPortals(MAPS);
+// Adventures unlock the entrance of the approach, not the distant final boss room.
+for(const [region,t] of Object.entries(TRIALS)){
+ const gate=Object.values(MAPS).flatMap(m=>m.portals||[]).find(p=>p.need==='trial_'+region);
+ if(gate)t.unlocks=MAPS[gate.to].name;
+}

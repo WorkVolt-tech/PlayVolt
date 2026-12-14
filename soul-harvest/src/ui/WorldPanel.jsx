@@ -14,7 +14,7 @@ function mapNameLines(name){
 function WorldMap({world,room}){
   const info=world.mapInfo(),box=useRef(null),[all,setAll]=useState(false);
   const story=info.story,layout=layoutMaps(info.maps);
-  const here=info.maps.find(m=>m.here);
+  const here=info.maps.find(m=>m.here),[selectedMap,setSelectedMap]=useState(null);
   const teammates=(room?.members||[]).filter(m=>!m.self&&m.map);
   const visible=info.maps.filter(m=>teammates.some(t=>t.map===m.id)||all||m.visited||m.near||m.here||isCampaignArea(m.id)||m.id===story.targetMap||m.id===story.bossMap);
   const byId=Object.fromEntries(visible.map(m=>[m.id,m]));
@@ -22,7 +22,8 @@ function WorldMap({world,room}){
   const cols=Math.max(0,...visible.map(m=>layout[m.id][0]))+1,rows=Math.max(0,...visible.map(m=>layout[m.id][1]))+1;
   const W=PAD*2+(cols-1)*CW+NW,H=PAD*2+(rows-1)*CH+NH;
   function center(id){const el=box.current;if(!el||!id||!layout[id])return;const p=pos(id);el.scrollLeft=p.x+NW/2-el.clientWidth/2;el.scrollTop=p.y+NH/2-el.clientHeight/2;}
-  useEffect(()=>{center(here?.id);},[here?.id]);
+  useEffect(()=>{center(here?.id);setSelectedMap(null);},[here?.id]);
+  const selected=info.maps.find(m=>m.id===selectedMap)||here;
   const edges=mapEdges(info.maps).filter(e=>byId[e.from]&&byId[e.to]);
   const chapters=info.maps.filter(m=>m.chapter).sort((a,b)=>a.chapter-b.chapter);
   const {stats}=info;
@@ -37,9 +38,9 @@ function WorldMap({world,room}){
       {story.step&&<span>{story.step}</span>}{story.todo&&<span>{story.todo}</span>}
     </div>
     <div className="wm-map-controls">
-      <button type="button" onClick={()=>center(here?.id)} disabled={!here}>My location</button>
-      <button type="button" onClick={()=>center(story.targetMap)} disabled={!story.targetMap}>Tracked objective</button>
-      <select aria-label="Jump to chapter" value="" onChange={e=>center(e.target.value)}>
+      <button type="button" onClick={()=>{setSelectedMap(null);center(here?.id);}} disabled={!here}>My location</button>
+      <button type="button" onClick={()=>{setSelectedMap(story.targetMap);center(story.targetMap);}} disabled={!story.targetMap}>Tracked objective</button>
+      <select aria-label="Jump to chapter" value="" onChange={e=>{setSelectedMap(e.target.value);center(e.target.value);}}>
         <option value="">Jump to chapter</option>
         {chapters.map(m=><option key={m.id} value={m.id}>Chapter {m.chapter} — {m.name}</option>)}
         {layout.ascension_tower&&<option value="ascension_tower">Tower of Ascension</option>}
@@ -49,12 +50,12 @@ function WorldMap({world,room}){
     {teammates.length>0&&<div className="wm-map-controls">{teammates.map(t=><button key={t.id} onClick={()=>center(t.map)} disabled={!layout[t.map]}>{t.host?'♛ ':''}{t.name} · {info.maps.find(m=>m.id===t.map)?.name||'Outside world'}</button>)}</div>}
     <div className="wm-scroll" ref={box}>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="wm-svg" aria-label="Campaign world map">
-        {edges.map(e=>{const a=pos(e.from),b=pos(e.to);return <line key={e.key} x1={a.x+NW/2} y1={a.y+NH/2} x2={b.x+NW/2} y2={b.y+NH/2} className={'wm-link'+(byId[e.from].visited&&byId[e.to].visited?'':' faint')+(e.sealed?' sealed':'')}><title>{e.doors.map(d=>(byId[d.from]?.name||d.from)+' → '+(byId[d.to]?.name||d.to)+(d.sealed?' (sealed'+(d.reason?': '+d.reason:'')+')':'')).join('\n')}</title></line>;})}
+        {edges.map(e=>{const a=pos(e.from),b=pos(e.to);return <line key={e.key} x1={a.x+NW/2} y1={a.y+NH/2} x2={b.x+NW/2} y2={b.y+NH/2} className={'wm-link'+(byId[e.from].visited&&byId[e.to].visited?'':' faint')+(e.sealed?' sealed':'')}><title>{e.doors.map(d=>(byId[d.from]?.name||d.from)+' → '+(d.label||byId[d.to]?.name||d.to)+(d.sealed?' (sealed'+(d.reason?': '+d.reason:'')+')':'')).join('\n')}</title></line>;})}
         {visible.map(m=>{
           const p=pos(m.id),campaign=isCampaignArea(m.id),objective=m.id===story.targetMap,known=m.visited||campaign||objective||teammates.some(t=>t.map===m.id);
           const name=known?m.name:'???',lines=mapNameLines(name);
           const label=m.chapter?'Chapter '+m.chapter+(m.boss?.done?' · Complete':''):m.id==='ascension_tower'?'Endgame':known?m.region:'Undiscovered';
-          return <g key={m.id} transform={`translate(${p.x},${p.y})`} className={'wm-node'+(!m.visited?' unknown':'')+(campaign?' campaign':'')+(objective?' objective':'')+(m.here?' here':'')}>
+          return <g key={m.id} role="button" tabIndex={0} aria-label={'Show paths for '+name} onClick={()=>setSelectedMap(m.id)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelectedMap(m.id);}}} transform={`translate(${p.x},${p.y})`} className={'wm-node'+(!m.visited?' unknown':'')+(campaign?' campaign':'')+(objective?' objective':'')+(m.here?' here':'')+(selected?.id===m.id?' picked':'')}>
             <title>{name+' — '+label+(objective?' · Current objective':'')+(m.here?' · You are here':'')}</title>
             <rect width={NW} height={NH} rx="6"/>
             <text x={NW/2} y={lines.length===1?21:15} className="wm-name">{lines.map((line,i)=><tspan key={i} x={NW/2} dy={i?12:0}>{line}</tspan>)}</text>
@@ -71,6 +72,7 @@ function WorldMap({world,room}){
         })}
       </svg>
     </div>
+    {selected&&<section className="wm-exits" aria-label="Area paths"><div className="wm-exits-head"><b>{selected.name}</b><span>{selected.here?'Current area':selected.region}</span></div><p className="wp-help">Paths from this area · select a destination to locate it on the map.</p>{selected.links.length?selected.links.map(l=><div key={l.id} className="wm-exit"><button type="button" onClick={()=>{setSelectedMap(l.to);if(!byId[l.to])setAll(true);else center(l.to);}}>{l.sealed?'🔒':'→'} {l.label}</button>{l.sealed&&<span>{l.reason||'Sealed'}</span>}</div>):<p className="wp-help">No connected doors.</p>}</section>}
     <p className="wp-help wm-legend"><b className="wm-objective-mark">◆</b> story objective · <b className="wm-you-k">●</b> you · <b className="ws-on">⛩</b> waystone · <b className="boss">☠</b> boss · <b className="boss-done">✓</b> slain · ▣ chests · red link: sealed · dim area: unexplored</p>
   </>;
 }
@@ -210,7 +212,7 @@ export default function WorldPanel({ world, panel, onClose, onClass, room }) {
         {list.map(w => (
           <button key={w.id} className={'wp-row' + (w.here ? ' here' : '')} disabled={!w.unlocked || w.here}
             onClick={() => { if (world.travelTo(w.id)) onClose(); }}>
-            <span className="wp-name">{w.unlocked ? w.name : '???'}</span>
+            <span className="wp-name">{w.unlocked ? (w.mapName&&w.mapName!==w.name?w.mapName+' · '+w.name:w.name) : '???'}</span>
             <span className="wp-meta">{w.here ? 'You are here' : w.unlocked ? w.region : 'Not yet found'}</span>
           </button>
         ))}

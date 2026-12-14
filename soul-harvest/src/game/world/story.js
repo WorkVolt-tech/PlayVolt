@@ -66,7 +66,7 @@ const itemMap = qid => Object.entries(MAPS).find(([, m]) => (m.qitems || []).som
 // a target → where it is and how to get there from here
 function guide(from, flags, toMap, spot, seen = new Set()) {
   if (!toMap || !MAPS[toMap]) return null;
-  const m = MAPS[toMap], where = `${m.name} · ${(REGIONS[m.region] || {}).name || ''}`;
+  const m = MAPS[toMap], region=REGIONS[m.region]?.name, where = region&&region!==m.name?`${m.name} · ${region}`:m.name;
   const r = route(from,toMap,flags)||route(from,toMap,flags,true);
   if (!r) return { where, step: 'No open route. Check the quest prerequisites or continue the story.', toMap };
   if (r.here) return { where, step: spot ? (spot.x > player.x ? 'It\'s here — ahead →' : 'It\'s here — ← behind you') : 'It\'s here', toMap, point: spot, here: true };

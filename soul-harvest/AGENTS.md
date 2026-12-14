@@ -357,3 +357,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 - Owner clarification: selected equipment stats, attributes, bonuses and equipped-item comparisons must remain visible by default. Only marble management controls belong on a separate screen; do not collapse equipment stats. Preserve the primary Equip/Salvage action strip.
 
 - Owner clarification: show selected equipment stats and comparison immediately above the compact Equip/Salvage buttons, inside the same card. Avoid duplicate item headings or full-width oversized action buttons on mobile. Keep marble controls separate.
+
+### Map naming audit (2026-12-14)
+- Portal signs, interaction prompts, world-map exit labels and guide destinations use the actual destination map name. Preserve shortcut, daily UTC and challenge-exit notes. Map IDs, entrance IDs, progression locks and geometry are unchanged. Regional adventures name the immediate gate they open; waystones display the actual map plus their landmark. Verify reciprocal entrances and canonical names for every area, including generated expansions.

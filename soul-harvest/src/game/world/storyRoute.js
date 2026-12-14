@@ -12,7 +12,7 @@ export function findRoute(maps,from,to,flags={},allowLocked=false){
   for(const p of maps[curr.id].portals||[]){
    if(!maps[p.to]||p.dailyBoss)continue;
    const locked=Boolean(p.need&&!flags[p.need]);
-   if(locked&&(!allowLocked||(p.need.startsWith('sc_')||p.id==='sc_in'||/shortcut/i.test(p.label||''))))continue;
+   if(locked&&(!allowLocked||(p.shortcut||p.need.startsWith('sc_')||p.id==='sc_in'||/shortcut/i.test(p.label||''))))continue;
    const cost=curr.cost+1+(locked?penalty:0);
    if(cost>=(best.get(p.to)??Infinity))continue;
    best.set(p.to,cost);queue.push({id:p.to,cost,path:[...curr.path,{from:curr.id,portal:p,locked}]});
