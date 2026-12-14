@@ -1,6 +1,7 @@
 // Trusted internal reward transaction. Never expose this as a browser RPC.
 import {awardPlayerXP} from '../game/combat/playerLevelRules.js';
-export const INVENTORY_CAP=40;
+import {BACKPACK_CAP,backpackCount} from '../game/loot/rewardInbox.js';
+export const INVENTORY_CAP=BACKPACK_CAP;
 const copy=o=>JSON.parse(JSON.stringify(o));
 const integer=(n,min=0)=>Number.isSafeInteger(n)&&n>=min;
 const id=s=>typeof s==='string'&&s.length>0&&s.length<=160;
@@ -21,7 +22,7 @@ export function applyStoryReward(record,{receipt,event,loot},xpFor,{apPerLevel=5
   awardPlayerXP(p,event.xp,()=>{p.ap+=apPerLevel;if(p.cls)p.sp+=spPerLevel;},xpFor);
   p.gold+=loot.gold;
   for(const s of loot.souls)p.soulInv[s]=(p.soulInv[s]||0)+1;
-  for(const item of loot.items){if(!id(item.uid)||p.inv.some(i=>i.uid===item.uid)||p.rewardStash.some(i=>i.uid===item.uid))throw Error('duplicate item identity');if(p.inv.length<INVENTORY_CAP)p.inv.push(item);else p.rewardStash.push(item);}
+  for(const item of loot.items){if(!id(item.uid)||p.inv.some(i=>i.uid===item.uid)||p.rewardStash.some(i=>i.uid===item.uid))throw Error('duplicate item identity');if(backpackCount(p.inv,p.eq)<INVENTORY_CAP)p.inv.push(item);else p.rewardStash.push(item);}
   if(loot.gem)p.gems.push(loot.gem);
   for(const k of ['hp','mp'])p.potions[k]=Math.min(5,(p.potions[k]||0)+(loot.potions?.[k]||0));
   if(boss){p.flags[boss]=true;if(event.ability&&!p.abilities.includes(event.ability))p.abilities.push(event.ability);if(event.defense&&!p.defenses.includes(event.defense))p.defenses.push(event.defense);}
@@ -33,6 +34,6 @@ export function applyStoryReward(record,{receipt,event,loot},xpFor,{apPerLevel=5
 }
 export function claimStoryStash(record){
  if(!record?.approved||!Array.isArray(record.progress?.inv))throw Error('invalid approved progress');
- const next=copy(record),p=next.progress;const count=Math.max(0,Math.min(INVENTORY_CAP-p.inv.length,p.rewardStash?.length||0));
+ const next=copy(record),p=next.progress;const count=Math.max(0,Math.min(INVENTORY_CAP-backpackCount(p.inv,p.eq),p.rewardStash?.length||0));
  if(!count)return record;p.inv.push(...p.rewardStash.splice(0,count));next.revision++;return next;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {shouldDeferEquipment,equipmentInbox,removeBagItem} from '../src/game/loot/rewardInbox.js';
+import {shouldDeferEquipment,equipmentInbox,removeBagItem,backpackCount,backpackItems,canUnequipToBag} from '../src/game/loot/rewardInbox.js';
 test('full bag or open Armory defers gear without replacing salvaged slots',()=>{
  const items=Array.from({length:40},(_,i)=>({uid:'i'+i,slot:'weapon'})),flags={};
  assert.equal(shouldDeferEquipment(items.length,40),true);
@@ -16,4 +16,15 @@ test('full bag or open Armory defers gear without replacing salvaged slots',()=>
 test('legacy reward queues remain outside the inventory',()=>{
  const item={uid:'x'};
  assert.equal(equipmentInbox({tower_pending_x:item,shared_signature_y:{uid:'y'},bag_pending_z:{uid:'z'},shared_loot_a:true,other:item}).length,3);
+});
+
+test('backpack excludes worn equipment; swaps never consume extra space',()=>{
+ const items=Array.from({length:40},(_,i)=>({uid:'i'+i,slot:i<6?['weapon','head','chest','hands','feet','cloak'][i]:'weapon'}));
+ const eq=Object.fromEntries(items.slice(0,6).map(i=>[i.slot,i.uid]));
+ assert.equal(backpackCount(items,eq),34);assert.equal(backpackItems(items,eq).length,34);
+ for(let i=40;i<46;i++)items.push({uid:'i'+i,slot:'weapon'});
+ assert.equal(backpackCount(items,eq),40);assert.equal(canUnequipToBag(items,eq,'head'),false);
+ eq.weapon='i6';assert.equal(backpackCount(items,eq),40);assert.ok(backpackItems(items,eq).some(i=>i.uid==='i0'));assert.ok(!backpackItems(items,eq).some(i=>i.uid==='i6'));
+ removeBagItem(items,eq,'i7');assert.equal(backpackCount(items,eq),39);assert.equal(canUnequipToBag(items,eq,'head'),true);
+ delete eq.head;assert.equal(backpackCount(items,eq),40);
 });

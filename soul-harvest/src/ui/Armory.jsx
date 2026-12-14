@@ -192,7 +192,7 @@ export function statDiff(a = {}, b = {}) {
 }
 function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
   const [, bump] = useState(0), [slot, setSlot] = useState('all'), [sel, setSel] = useState(initialItem||null), [msg, setMsg] = useState('');
-  const [query,setQuery]=useState(''),[rarity,setRarity]=useState('all'),[sort,setSort]=useState('equipped');
+  const [query,setQuery]=useState(''),[rarity,setRarity]=useState('all'),[sort,setSort]=useState('type');
   const inv = w.inventory(), refresh = () => bump(x => x + 1);
   useEffect(()=>{const timer=setInterval(refresh,1000);return()=>clearInterval(timer);},[w]);
   const eqOf = s => inv.items.find(i => i.equipped && i.slot === s);
@@ -200,7 +200,8 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
   const worn = cur ? eqOf(cur.slot) : null, trying = Boolean(cur && !cur.equipped);
   const preview = trying ? { ...loadout, gear: { ...loadout.gear, [cur.slot]: cur.base } } : loadout;
   const look = r => r && onChange({ ...loadout, gear: { ...loadout.gear, [r.slot]: r.base } });
-  const items = inv.items.filter(i => (slot === 'all' || i.slot === slot) && (rarity==='all'||i.rarity===rarity) && (!query.trim()||[i.card.name,i.slot,i.base,i.rarity].some(v=>String(v||'').toLowerCase().includes(query.trim().toLowerCase())))).sort((a,b)=> sort==='level'?b.lv-a.lv:sort==='rarity'?RAR[b.rarity]-RAR[a.rarity]:sort==='name'?a.card.name.localeCompare(b.card.name):(b.equipped-a.equipped)||(SLOT_ORDER.indexOf(a.slot)-SLOT_ORDER.indexOf(b.slot))||(RAR[b.rarity]-RAR[a.rarity]));
+  const backpack=inv.items.filter(i=>!i.equipped), used=inv.used??backpack.length;
+  const items = backpack.filter(i => (slot === 'all' || i.slot === slot) && (rarity==='all'||i.rarity===rarity) && (!query.trim()||[i.card.name,i.slot,i.base,i.rarity].some(v=>String(v||'').toLowerCase().includes(query.trim().toLowerCase())))).sort((a,b)=> sort==='level'?b.lv-a.lv:sort==='rarity'?RAR[b.rarity]-RAR[a.rarity]:sort==='name'?a.card.name.localeCompare(b.card.name):(SLOT_ORDER.indexOf(a.slot)-SLOT_ORDER.indexOf(b.slot))||(RAR[b.rarity]-RAR[a.rarity]));
   const pickSlot = s => { setSlot(s); const e = eqOf(s); setSel(e ? e.uid : null); setMsg(''); };
   const diff = trying ? statDiff(cur.stats, worn && worn.stats) : [];
   return (
@@ -224,17 +225,17 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
       <div className="eq-bag">
         <div className="chips inv-filter">
           {Object.keys(SLOT_NAMES).map(k => <button key={k} className={'chip' + (slot === k ? ' on' : '')} onClick={() => setSlot(k)}>{SLOT_NAMES[k]}</button>)}
-          <span className="inv-count" title="Equipment only — marbles are stored separately">{inv.used??inv.items.length}/{inv.cap} gear</span>
+          <span className="inv-count" title="Backpack only — equipped gear and marbles are separate">{used}/{inv.cap} backpack</span>
         </div>
         {msg&&<p role="status" className="ct-msg">{msg}</p>}
-        {inv.pending?.length>0&&<details className="forge-new"><summary>Pending rewards ({inv.pending.length})</summary><p className="wp-help">Saved outside your bag. Claim only the equipment you want when a slot is free.</p>{inv.pending.map(r=><div key={r.key} className="adv-q"><span>{r.name}</span><button className="adv-track" disabled={(inv.used??inv.items.length)>=inv.cap} onClick={()=>{setMsg(w.claimPendingReward(r.key)?'Reward claimed.':'Cannot claim — check bag space.');refresh();}}>Claim</button></div>)}</details>}
-        {inv.used>inv.items.length&&<p className="wp-help">{inv.used-inv.items.length} older equipment record(s) cannot be displayed; retained to protect your save.</p>}
+        {inv.pending?.length>0&&<details className="forge-new"><summary>Pending rewards ({inv.pending.length})</summary><p className="wp-help">Saved outside your bag. Claim only the equipment you want when a slot is free.</p>{inv.pending.map(r=><div key={r.key} className="adv-q"><span>{r.name}</span><button className="adv-track" disabled={used>=inv.cap} onClick={()=>{setMsg(w.claimPendingReward(r.key)?'Reward claimed.':'Cannot claim — check bag space.');refresh();}}>Claim</button></div>)}</details>}
+        {used>backpack.length&&<p className="wp-help">{used-backpack.length} older backpack record(s) cannot be displayed; retained to protect your save.</p>}
         {inv.sets?.length>0&&<div className="eq-sets">{inv.sets.map(s=><div key={s.id}><b>{s.name} · {s.count}/{s.total}</b>{s.bonuses.map(b=><div key={b.n} className={b.active?'set-on':'set-off'}>{b.active?'✓':'○'} {b.n} pieces: {b.text}</div>)}</div>)}</div>}
         <div className="inv-tools">
           <input type="search" aria-label="Search inventory" placeholder="Search equipment…" value={query} onChange={e=>setQuery(e.target.value)}/>
           <select aria-label="Filter rarity" value={rarity} onChange={e=>setRarity(e.target.value)}><option value="all">All rarities</option>{Object.keys(RAR).map(r=><option key={r} value={r}>{r[0].toUpperCase()+r.slice(1)}</option>)}</select>
-          <select aria-label="Sort equipment" value={sort} onChange={e=>setSort(e.target.value)}><option value="equipped">Equipped first</option><option value="level">Highest level</option><option value="rarity">Highest rarity</option><option value="name">Name A–Z</option></select>
-          <span>{items.length} shown</span>
+          <select aria-label="Sort equipment" value={sort} onChange={e=>setSort(e.target.value)}><option value="type">Type / rarity</option><option value="level">Highest level</option><option value="rarity">Highest rarity</option><option value="name">Name A–Z</option></select>
+          <span>{items.length} of {used} backpack items</span>
           {(query||rarity!=='all')&&<button onClick={()=>{setQuery('');setRarity('all');}}>Clear filters</button>}
         </div>
         {cur&&<section className="gear-quick" aria-label="Selected equipment actions">
@@ -249,7 +250,7 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
           </section>
           <div className="gear-primary">
             {trying&&<button className="on eq-go" disabled={!cur.canEquip} onClick={()=>{const r=w.equipItem(cur.uid);if(r){look(r);setMsg('Equipped.');refresh();}else setMsg('Requires level '+cur.lv);}}>{cur.canEquip?'Equip':'Requires level '+cur.lv}</button>}
-            {cur.equipped&&(cur.slot==='head'||cur.slot==='cloak')&&<button onClick={()=>{look(w.unequipSlot(cur.slot));refresh();}}>Unequip</button>}
+            {cur.equipped&&(cur.slot==='head'||cur.slot==='cloak')&&<button disabled={used>=inv.cap} title={used>=inv.cap?'Free a backpack slot first':'Return item to backpack'} onClick={()=>{const r=w.unequipSlot(cur.slot);if(r){look(r);setMsg('Returned to backpack.');}else setMsg('Backpack full — free a slot first.');refresh();}}>Unequip</button>}
             {trying&&<button className="gear-salvage" onClick={()=>{if(w.salvageItem(cur.uid)){setSel(null);const after=w.inventory();setMsg('Salvaged · '+Math.max(0,after.cap-(after.used??after.items.length))+' free slots');}else setMsg('Could not salvage this item.');refresh();}}>Salvage</button>}
             {cur.equipped&&cur.slot!=='head'&&cur.slot!=='cloak'&&<span className="gear-worn">Currently equipped</span>}
           </div>
@@ -261,10 +262,10 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
               <img className="inv-art" src={itemArt(i, 64)} alt="" />
               <span className="inv-name" style={{ color: i.card.col }}>{i.card.name}</span>
               <span className="inv-meta">Lv {i.lv}{!i.canEquip?' · 🔒':''}{i.set?' · Set':''}{i.sockets.length>0&&' · '+i.sockets.filter(Boolean).length+'/'+i.sockets.length+' sockets'}</span>
-              {i.equipped && <span className="inv-eq">Equipped</span>}
+              
             </button>
           ))}
-          {items.length === 0 && <p className="wp-help">No matching equipment. Try clearing the search or rarity filter.</p>}
+          {items.length === 0 && <p className="wp-help">{backpack.length?'No matching equipment. Try clearing the filters.':'Your backpack is empty. Equipped gear is on your character.'}</p>}
         </div>
         {!cur&&<p className="wp-help eq-hint">Tap a slot or an item. Items you haven't equipped are shown on your character as a preview, with ▲▼ against what you wear.</p>}
         <div className="inv-foot"><span>✦ {inv.dust} soul dust · {inv.gold} g</span><span>🔮 {inv.souls} souls</span></div>

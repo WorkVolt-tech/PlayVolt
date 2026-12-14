@@ -1,6 +1,6 @@
 import {uniqueGear,selectGuardianUnique} from '../loot/uniqueGear.js';
 import {rollRarity} from '../loot/items.js';
-import {shouldDeferEquipment,equipmentInbox,removeBagItem} from '../loot/rewardInbox.js';
+import {shouldDeferEquipment,equipmentInbox,removeBagItem,BACKPACK_CAP,backpackCount,isEquippedItem,canUnequipToBag} from '../loot/rewardInbox.js';
 import {resumeMap,safeResumePosition} from './resumeLocation.js';
 import {sharedCombatMap} from '../mapVisit.js';
 import {replaceSharedActor} from '../combat/sharedEnemyRoster.js';
@@ -77,7 +77,8 @@ function newProgress(equipped) {
     track: null, defenses: ['dash'], defense: 'dash', flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, psouls: [null, null, null], mastery: {}, summonXP: {}, ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
 }
 // items owned → item instances (new game / saves from before loot): starter & shop gear is common, found gear rare
-const INV_CAP = 40;
+const INV_CAP = BACKPACK_CAP;
+const bagUsed=p=>backpackCount(p.inv,p.eq);
 function gearFrom(ids, equipped, rar, lv) {
   const inv = [], eq = {};
   for (const id of new Set(ids)) {
@@ -627,7 +628,7 @@ export function grantSharedProgress(claim,party=null){
  const first=!p.flags[b.flag],ability=b.drop?.[0]==='ability'?b.drop[1]:null;
  if(first&&b.drop&&!ability&&!b.secret){
   const pending='shared_signature_'+(p.journey||0)+'_'+b.flag;
-  if(!p.flags[pending]){p.flags[pending]=rollItem(b.drop[0],b.drop[1],m.lvl||5,{floor:'rare',luck:lootMult(),rollLuck:totalAttr('luk')});if(!shouldDeferEquipment(p.inv.length,INV_CAP,S.armoryOpen)){const item=p.flags[pending];delete p.flags[pending];if(!addItem(item))p.flags[pending]=item;}}
+  if(!p.flags[pending]){p.flags[pending]=rollItem(b.drop[0],b.drop[1],m.lvl||5,{floor:'rare',luck:lootMult(),rollLuck:totalAttr('luk')});if(!shouldDeferEquipment(bagUsed(p),INV_CAP,S.armoryOpen)){const item=p.flags[pending];delete p.flags[pending];if(!addItem(item))p.flags[pending]=item;}}
  }
  p.flags[key]=true;p.flags[b.flag]=true;
  if(ability&&!p.abilities.has(ability)){p.abilities.add(ability);if(ABILITIES[ability])notif('✦ Ability learned: '+ABILITIES[ability].name);}
@@ -692,7 +693,7 @@ function deliverSharedRoll(id,r,defer=false,manual=false){
 }
 function addItem(inst) {
   const p = world.prog;
-  if (p.inv.length >= INV_CAP) { notif('🎒 Your bag is full — salvage something in the Armory'); return false; }
+  if (bagUsed(p) >= INV_CAP) { notif('🎒 Your bag is full — salvage something in the Armory'); return false; }
   p.inv.push(inst); p.owned.add(inst.base);
   const r = RARITY[inst.rarity],set=setFor(inst); notif(`✦ ${set?'Set':r.name}: ${itemName(inst)}`); if (set||r.i >= 3) flash(itemColor(inst), .25);
   save(); return true;
@@ -702,7 +703,7 @@ function addItem(inst) {
 // New guaranteed equipment can enter the bag only when there is room and no inventory editing.
 function deliverEquipment(inst,forceDefer=false){
  const p=world.prog;
- if(!forceDefer&&!shouldDeferEquipment(p.inv.length,INV_CAP,S.armoryOpen))return addItem(inst);
+ if(!forceDefer&&!shouldDeferEquipment(bagUsed(p),INV_CAP,S.armoryOpen))return addItem(inst);
  p.flags['bag_pending_'+inst.uid]=inst;save();
  notif('Equipment saved in Pending rewards — claim it from the Armory.');
  return true;
@@ -722,7 +723,7 @@ function pendingRewardEntries(){
 }
 export function claimPendingReward(key){
  const p=world.prog;
- if(practice||p.inv.length>=INV_CAP||!pendingRewardEntries().some(r=>r.key===key))return false;
+ if(practice||bagUsed(p)>=INV_CAP||!pendingRewardEntries().some(r=>r.key===key))return false;
  const existing=equipmentInbox(p.flags).find(r=>r.key===key);
  if(existing){delete p.flags[key];if(!addItem(existing.item)){p.flags[key]=existing.item;return false;}return true;}
  if(key.startsWith('shared_pending_'))return deliverSharedRoll(key.slice(15),p.flags[key],false,true);
@@ -816,7 +817,7 @@ function claimEternalEssence(){
  save();notif('Eternal Essence received: '+p.essence+' available.');
 }
 function claimMythicRewards(selected){
- const p=world.prog;if(LAB||p.inv.length>=INV_CAP)return;
+ const p=world.prog;if(LAB||bagUsed(p)>=INV_CAP)return;
  // Claims persist across restarts and journeys, including a full inventory at the moment of victory.
  const pending=Object.keys(p.flags).filter(k=>p.flags[k]&&(/^journey_complete_[1-7]$/.test(k)||/^curse_abyss_\d+$/.test(k)||/^secret_(echo|glass|star)$/.test(k))&&!p.flags['mythic_claim_'+k]);
  if(!pending.includes(selected))return false;
@@ -1045,7 +1046,7 @@ function rubble(b, n, y) {
     } });
 }
 function openChest(c) {
-  if(c.gear&&c.gear[0]!=='ability'&&world.prog.inv.length>=INV_CAP){notif('Your bag is full — salvage an item first.');return;}
+  if(c.gear&&c.gear[0]!=='ability'&&bagUsed(world.prog)>=INV_CAP){notif('Your bag is full — salvage an item first.');return;}
   c.open = true; world.prog.chests.add(c.id);
   addPart(c.x, c.y - 10, '#ffd24a', 20, 4);
   if (c.gold) { addGold(c.gold); floatTxt(c.x, c.y - 40, '+' + c.gold + ' g', '#ffd24a'); }
@@ -1175,14 +1176,14 @@ const SPECIAL_LOOK = { blood_harvest: 'blood', soul_feast: 'blood', thunderstrik
 export function inventory() {
   const p = world.prog, gemCount = {};
   for (const g of p.gems) { const k = g.t + ':' + g.tier + ':' + (g.soul || '')+':'+(guardianFromMarble(g.soul)?guardianBaseChance(g.procChance):''); gemCount[k] = (gemCount[k] || 0) + 1; }
-  return { level:player.level, sets:equippedSets(p.inv.filter(i=>p.eq[i.slot]===i.uid&&canEquipItem(i,player.level))), items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, canEquip:canEquipItem(i,player.level), set:setFor(i), card: itemCard(i), stats: itemStats(i), family: i.slot === 'weapon' ? FAMILY[baseItem('weapon', i.base).type] : null, equipped: p.eq[i.slot] === i.uid, scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
+  return { level:player.level, sets:equippedSets(p.inv.filter(i=>p.eq[i.slot]===i.uid&&canEquipItem(i,player.level))), items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, canEquip:canEquipItem(i,player.level), set:setFor(i), card: itemCard(i), stats: itemStats(i), family: i.slot === 'weapon' ? FAMILY[baseItem('weapon', i.base).type] : null, equipped: isEquippedItem(i,p.eq), scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
     gems: Object.entries(gemCount).map(([k, n]) => { const [t, tier, soul,rate] = k.split(':'); const g = { t, tier: +tier, soul: soul || null,...(rate?{procChance:Number(rate)}:{}) };
       return { ...g, n, name: gemName(g), col: GEMS[t].col, dk: GEMS[t].dk, scol: soul ? SOUL_FX[soul].col : null, what: GEMS[t].fmt(GEMS[t].vals[tier]) + (soul ? ' · ' + SOUL_FX[soul].desc(+tier + 1,g.procChance) : ''), cost: soul ? null : infuseCost(+tier) }; }),
     souls: player.souls, infusable: SOULS.filter(s => soulInv[s.id] > 0 && SOUL_FX[s.id]).map(s => ({ id:s.id, icon:s.icon,col:s.col,name:SOUL_FX[s.id].of,skill:s.name,creature:s.from||dropSources(s.id),n:soulInv[s.id],rank:rankOf(s.id),effects:[1,2,3].map(p=>SOUL_FX[s.id].desc(p)),parents:s.parents||null })),
-    dust: p.dust, used: p.inv.length, pending: pendingRewardEntries(), cap: INV_CAP, gold: p.gold };
+    dust: p.dust, used: bagUsed(p), equippedCount:p.inv.filter(i=>isEquippedItem(i,p.eq)).length, pending: pendingRewardEntries(), cap: INV_CAP, gold: p.gold };
 }
 export function equipItem(uid) { const inst = instById(uid); if (!canEquipItem(inst,player.level)) return null; world.prog.eq[inst.slot] = uid; refreshStats(); save(); return { slot: inst.slot, base: inst.base }; }
-export function unequipSlot(slot) { if (!EMPTY_BASES[slot]) return null; delete world.prog.eq[slot]; refreshStats(); save(); return { slot, base: EMPTY_BASES[slot] }; }
+export function unequipSlot(slot) { const p=world.prog;if (!EMPTY_BASES[slot]) return null; if(!canUnequipToBag(p.inv,p.eq,slot,INV_CAP)){notif('Your backpack is full — free a slot before unequipping.');return null;} delete p.eq[slot]; refreshStats(); save(); return { slot, base: EMPTY_BASES[slot] }; }
 export function salvageItem(uid) {
   const p = world.prog, inst = removeBagItem(p.inv,p.eq,uid); if (!inst) return false;
   const v = salvageValue(inst); p.dust += v.dust; addGold(v.gold);
@@ -1293,7 +1294,7 @@ export function fuseGems(t, tier) {
 }
 export function forgeItem(slot, base) {
   const p = world.prog; if (!WORLD_BASES[slot] || !WORLD_BASES[slot].includes(base) || !p.owned.has(base)) return 'You must find one first';
-  if (p.inv.length >= INV_CAP) return 'Bag full';
+  if (bagUsed(p) >= INV_CAP) return 'Bag full';
   const why = pay(craftCost.forge(player.level)); if (why) return why;
   addItem(rollItem(slot, base, player.level, { floor: 'uncommon', luck: lootMult() })); return '';
 }
@@ -1461,7 +1462,7 @@ export function buy(kind, id) {
     addGold(-price); player.potions[id]++; updatePotions(); save(); return true;
   }
   const price = (kind === 'merchant' ? MERCHANT : SMITH)[id]; if (!price || p.owned.has(id) || p.gold < price) return false;
-  if(p.inv.length>=INV_CAP){notif('Your bag is full — free a slot before buying equipment.');return false;}
+  if(bagUsed(p)>=INV_CAP){notif('Your bag is full — free a slot before buying equipment.');return false;}
   addGold(-price); const slot = slotOf(id); addItem(rollItem(slot, id, world.map ? world.map.lvl : 1, { rarity: 'common' })); return true;
 }
 export function travelInfo() {

@@ -3,6 +3,7 @@ import {weaponSoulReady} from '../game/loot/weaponSoulEngine.js';
 import {STORY_TEST_SOULS} from '../game/combat/storyTestSouls.js';
 // Internal trusted story character initialization. Never use an imported local
 // save or the user-writable cloud save as the approved record provider.
+import {BACKPACK_CAP,backpackCount} from '../game/loot/rewardInbox.js';
 import {resolveLoadout,DEFAULT_LOADOUT,SLOTS} from '../game/gear.js';
 import {baseItem,canEquipItem,EMPTY_BASES,FAMILY,RARITY,validApprovedItem} from '../game/loot/items.js';
 import {SOUL,PASSIVE,PASSIVE_SLOTS_AT} from '../game/combat/souls.js';
@@ -23,7 +24,7 @@ function starter(){
 function calculate(raw,testFixture=false){
  ensure(plain(raw)&&!raw.lab&&num(raw.level,1)&&raw.level<=10000&&num(raw.xp)&&raw.xp<xpFor(raw.level)&&num(raw.journey)&&raw.journey<=7,'invalid approved character');
  const p=JSON.parse(JSON.stringify(raw)),level=p.level;
- ensure(Array.isArray(p.inv)&&p.inv.length<=40&&plain(p.eq)&&plain(p.attrs)&&plain(p.tree)&&plain(p.mastery)&&plain(p.soulInv),'missing approved character fields');
+ ensure(Array.isArray(p.inv)&&plain(p.eq)&&backpackCount(p.inv,p.eq)<=BACKPACK_CAP&&plain(p.attrs)&&plain(p.tree)&&plain(p.mastery)&&plain(p.soulInv),'missing approved character fields');
  ensure(ATTRS.every(k=>num(p.attrs[k],5)&&p.attrs[k]<=5+(level-1)*5)&&ATTRS.reduce((n,k)=>n+p.attrs[k]-5,0)<=5*(level-1)&&num(p.bonusHp||0)&&num(p.bonusMp||0),'invalid approved attributes');
  ensure(p.cls==null||Object.hasOwn(CLASSES,p.cls),'invalid approved class');
  ensure(p.cls==null||classLevelAllowed(level,!!CLASSES[p.cls].ascended,testFixture),'class level requirement not met');

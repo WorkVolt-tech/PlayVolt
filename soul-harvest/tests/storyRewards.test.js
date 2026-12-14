@@ -57,3 +57,8 @@ test('level 100 cap applies to multi-level XP awards, restored saves and persona
  assert.equal(more.progress.level,100);assert.equal(more.progress.xp,0);assert.equal(more.progress.ap,5);assert.equal(more.progress.sp,1);
  assert.equal(more.progress.gold,210);assert.equal(more.progress.soulInv.bone,3);
 });
+
+test('equipped instances leave backpack room for trusted reward and stash claims',()=>{
+ const q=fresh();q.progress.inv[0].slot='weapon';q.progress.eq={weapon:'existing0'};q.progress.rewardStash=[{uid:'extra'}];
+ const result=claimStoryStash(q);assert.equal(result.progress.inv.length,41);assert.equal(result.progress.rewardStash.length,0);assert.equal(result.progress.eq.weapon,'existing0');
+});

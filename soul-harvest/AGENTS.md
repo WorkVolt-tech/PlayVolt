@@ -366,3 +366,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Blade clashes (2026-12-14)
 - Only sword/blades, greatsword, daggers, axe and scythe can start blade locks, via either detection path. Online combat must not pause unrelated enemies, players, projectiles or hazards for a clash or impact. Participants remain vulnerable to outside damage; a damaging hit on the player interrupts the lock, and enemy death releases it. Preserve solo freeze behavior. Server-authority and legacy shared-client paths both enforce this rule; live two-player verification required.
+
+### Backpack capacity (2026-12-14)
+- The 40-slot cap applies only to unequipped equipment. Worn gear is displayed on the character, never duplicated in the backpack grid. Keep all instances in existing save data and reference equipped items by slot; no migration or deletion. Swapping gear is capacity-neutral; unequipping into a full backpack is refused. All pickup, shop, forge, reward and server validation paths use the same backpack count. Marble storage and pending rewards remain separate.
