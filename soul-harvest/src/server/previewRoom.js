@@ -94,5 +94,6 @@ export function createPreviewRoom({token,restore=null,persist=()=>{},now=()=>Dat
   else if(match?.result&&advanced)broadcast(true);
   else if(!advanced&&clock%60===0&&seats.some(s=>s?.peer))broadcast(false);
  }
- return {receive,disconnect,tick,publicState,phase,checkpoint,isIdle:()=>closed||seats.every(s=>!s)};
+ function inputAck(peer){const id=peers.get(peer);if(id===undefined||!match)return -1;const f=rules.snapshot(match).fighters.find(f=>f.id===id);return Number.isSafeInteger(f?.seq)?f.seq:-1;}
+ return {receive,disconnect,tick,publicState,phase,checkpoint,inputAck,inputClock:()=>clock,isIdle:()=>closed||seats.every(s=>!s)};
 }
