@@ -1,3 +1,4 @@
+import {drawStoryEffects,drawStoryGuard} from './game/combat/storyVisualRender.js';
 import {drawOriginalStoryScene} from './game/storyAuthorityRender.js';
 import React,{useEffect,useRef,useState} from 'react';
 import Controller from './ui/Controller.jsx';
@@ -26,12 +27,12 @@ function StoryCanvas({playback,input,session,diagnostics}){
    const target={x:clamp(me.x-w/2,0,Math.max(0,s.width-w)),y:clamp(me.y-h*.65,0,Math.max(0,s.height-h))};
    if(!cam||Math.hypot(target.x-cam.x,target.y-cam.y)>300)cam=target;else{cam.x+=(target.x-cam.x)*.18;cam.y+=(target.y-cam.y)*.18;}
    drawOriginalStoryScene(ctx,s,cam,w);
-   ctx.save();ctx.translate(-cam.x,-cam.y);
+   ctx.save();ctx.translate(-cam.x,-cam.y);drawStoryEffects(ctx,s,cam,w,h);
    for(const f of s.fighters){if(f.dead)continue;let kit=kits.get(f.weapon);if(!kit){kit=resolveLoadout({gear:{...DEFAULT_LOADOUT.gear,weapon:f.weapon}});kits.set(f.weapon,kit);}
-    const a=f.atk,phase=Number(f.runPhase)||now/100,pose={...f,dir:f.dir===-1?-1:1,squash:f.squash||0,lean:f.lean||0,flip:f.flip||0,animT:f.animT||now/16,runPhase:phase,castT:f.castT||0,swordAngle:()=>a?(a.def.shot?a.def.aim||0:a.def.off?1.15:moveAngle(a.def,a.t)):restAngle(kit.gear.weapon.type,Math.abs(f.vx)>.8,phase),mainExt:()=>a&&!a.def.off?moveExt(a.def,a.t):0,offExt:()=>a&&(a.def.off||a.def.both)?moveExt(a.def,a.t):0,offAngle:()=>a&&(a.def.off||a.def.both)?moveAngle(a.def,a.t):null};
+    const a=f.atk,phase=Number(f.runPhase)||now/100,pose={...f,dir:f.dir===-1?-1:1,squash:f.squash||0,lean:f.lean||0,flip:f.flip||0,animT:f.animT||now/16,runPhase:phase,castT:f.castT||0,swordAngle:()=>a?(a.def.shot?a.def.aim||0:a.def.off?1.15:moveAngle(a.def,a.t)):restAngle(kit.gear.weapon.type,Math.abs(f.vx)>.8,phase),mainExt:()=>a&&!a.def.off?moveExt(a.def,a.t):0,offExt:()=>a&&(a.def.off||a.def.both)?moveExt(a.def,a.t):0,offAngle:()=>a&&(a.def.off||a.def.both)?moveAngle(a.def,a.t)+(a.def.both?.35:0):null};
     ctx.save();try{drawHero(ctx,f.x,f.y,pose,kit);}catch{ctx.fillStyle='#bbcbd9';ctx.fillRect(f.x-10,f.y-18,20,36);}finally{ctx.restore();}
     ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle=f.id===seat?'#8de5e0':'#ffffff';ctx.fillText(names[f.id]||'Player',f.x,f.y-35);
-    for(const shot of f.shots||[]){ctx.fillStyle=/^#[0-9a-f]{6}$/i.test(shot.col||'')?shot.col:'#ffdca0';ctx.beginPath();ctx.arc(shot.x,shot.y,clamp(shot.r||3,2,30),0,Math.PI*2);ctx.fill();}
+    drawStoryGuard(ctx,f);
    }
    ctx.restore();
   };raf=requestAnimationFrame(draw);return()=>{alive=false;cancelAnimationFrame(raf);};
