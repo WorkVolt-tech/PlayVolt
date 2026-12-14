@@ -1,3 +1,4 @@
+import {createVisualBudget,visualLimits} from './core/visualBudget.js';
 import {partyPose,setPartyPeers,drawPartyPeers,capturePartyActions} from './partyPeers.js';
 import { enemyHurtboxes } from './entities/enemyHurtboxes.js';
 import { clearSummons, soldiers } from './combat/summons.js';
@@ -61,6 +62,7 @@ const showHit = /[?&]hitbox\b/.test(location.search);
 const perf = { frames: 0, acc: 0, fps: 0, work: 0, worst: 0, worstShown: 0, t0: 0 };
 const STEP = 1000 / 60;
 let acc = 0, networkPaused = false;
+const visualBudget=createVisualBudget();
 function simulate(dt) {
   if (S.gamePaused || S.armoryOpen || S.focusLost || networkPaused) return;
   if (S.hitStop > 0) S.hitStop -= dt; else if (S.clash && !S.clash.result) updateClash(dt); else { if (S.clash) updateClash(dt); game.update(dt); updateWorld(dt); }
@@ -71,7 +73,9 @@ function step(ts) {
   if (showFps) { if (!perf.t0) perf.t0 = ts; perf.frames++; if (ts - perf.t0 >= 1000) { perf.fps = perf.frames; perf.worstShown = perf.worst; perf.frames = 0; perf.worst = 0; perf.t0 = ts; } }
   // Fixed timestep: the simulation always advances in 1/60 s steps, however fast the screen refreshes
   // (30, 60, 120, 144 Hz…), so movement, physics and combat timing are identical on every device.
-  acc += Math.max(0, Math.min(ts - last, 100)); last = ts;
+  const frameTime=ts-last;S.visualTier=visualBudget.sample(frameTime);const cap=visualLimits(S.visualTier).particles;
+  if(particles.length>cap)particles.splice(0,particles.length-cap);
+  acc += Math.max(0, Math.min(frameTime, 100)); last = ts;
   let steps = 0;
   while (acc >= STEP && steps < 6) { simulate(STEP); capturePartyActions(); acc -= STEP; steps++; }
   if (steps === 6) acc = 0;                       // fell far behind (tab was hidden): don't fast-forward
@@ -95,7 +99,7 @@ function step(ts) {
     const work = performance.now() - w0; perf.work = perf.work * .9 + work * .1; perf.worst = Math.max(perf.worst, work);
     ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(VW - 178, VH - 34, 172, 28);
     ctx.fillStyle = perf.fps < 50 ? '#ff6666' : '#88ff99'; ctx.font = '11px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText(perf.fps + ' fps  work ' + perf.work.toFixed(1) + 'ms', VW - 172, VH - 31);
+    ctx.fillText(perf.fps + ' fps  work ' + perf.work.toFixed(1) + 'ms Q' + S.visualTier, VW - 172, VH - 31);
     ctx.fillText('worst ' + perf.worstShown.toFixed(1) + 'ms  foes ' + game.enemies.filter(e => !e.dead).length, VW - 172, VH - 18);
     ctx.restore();
   }
@@ -125,7 +129,7 @@ function setArmoryOpen(v) {
 }
 
 export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape }) {
-  networkPaused=false;acc=0;setPartyPeers([]);
+  networkPaused=false;acc=0;last=0;visualBudget.reset();S.visualTier=0;setPartyPeers([]);
   installCreatureSkills();                                  // the 26 creature-soul skills (creatureSkills.js)
   setCtx(canvas.getContext('2d'));
   lastLoadout = loadout; S.kit = applyKit(resolveLoadout(loadout));
