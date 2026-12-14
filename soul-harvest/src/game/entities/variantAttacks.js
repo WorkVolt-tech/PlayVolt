@@ -2,7 +2,7 @@ import {signatureAI} from '../combat/enemyAIRules.js';
 // Signature attacks: every regional creature keeps its base creature's moves (so they stay readable) and adds one
 import { ctx, enemyShots } from '../core/state.js';
 import { addPart, worldToScreen } from '../core/util.js';
-import { glow } from './enemy.js';
+import { publishEnemyShot, glow } from './enemy.js';
 import { player } from './player.js';
 import { game } from '../game.js';
 
@@ -19,6 +19,7 @@ const D = {
   rift: col => (o, sx) => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, o.y, o.r * (1.2 - o.life / 30), 0, Math.PI * 2); ctx.stroke(); ctx.restore(); glow(sx, o.y, col, o.r, .6); },
   wave: col => (o, sx) => { const s = Math.sign(o.vx) || 1; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(sx - s * 10, o.y, 18, s > 0 ? -1 : Math.PI - 1, s > 0 ? 1 : Math.PI + 1); ctx.stroke(); ctx.restore(); },
 };
+export function regionalShotRenderer(visual){return visual&&typeof visual==='object'&&Object.hasOwn(D,visual.kind)&&typeof visual.col==='string'?D[visual.kind](visual.col.slice(0,40)):null;}
 const markFx = col => (e, sx) => { if (e.state !== 'windup' || !e.marks) return; ctx.save(); ctx.globalAlpha = .4 + .5 * e.prog; ctx.strokeStyle = col; ctx.lineWidth = 2;
   for (const m of e.marks) { ctx.beginPath(); ctx.ellipse(worldToScreen(m.x), m.y, 14 + 8 * (1 - e.prog), 4, 0, 0, Math.PI * 2); ctx.stroke(); } ctx.restore(); };
 const aimLineFx = col => (e, sx) => { if (e.state !== 'windup' || !e.marks) return; const m = e.marks[0]; ctx.save(); ctx.globalAlpha = .2 + .5 * e.prog; ctx.strokeStyle = col; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(sx, e.y); ctx.lineTo(worldToScreen(m.x), m.y); ctx.stroke(); ctx.restore(); };
@@ -28,7 +29,7 @@ const regional=createRegionalAttacks({
  emit:(e,o)=>{
   if(o.visual)o.draw=D[o.visual.kind](o.visual.col);
   if(o.landEffect)o.onLand=s=>regional.land(e,s);
-  enemyShots.push(o);
+  enemyShots.push(o);publishEnemyShot(e,o);
  },
  schedule:(ms,e,event)=>game.later(ms,()=>regional.execute(e,event))
 });
