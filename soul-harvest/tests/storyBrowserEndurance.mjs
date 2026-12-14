@@ -23,8 +23,6 @@ try{
   page.on('pageerror',e=>errors.push('client '+i+': '+e.message));
   page.on('console',m=>{if(m.type()==='error'&&m.text().includes('Weapon renderer failed'))errors.push(m.text());});
   await page.addInitScript(()=>{window.__enduranceFrames=[];let last=performance.now();function frame(now){const d=now-last;last=now;if(d>0)window.__enduranceFrames.push(d);requestAnimationFrame(frame);}requestAnimationFrame(frame);});
-  // Simulate a persistently full browser send buffer without flooding the server.
-  await page.addInitScript(()=>{const descriptor=Object.getOwnPropertyDescriptor(WebSocket.prototype,'bufferedAmount');Object.defineProperty(WebSocket.prototype,'bufferedAmount',{...descriptor,get(){return window.__forceSendBacklog?8192:descriptor.get.call(this);}});});
   await context.route('https://**/*',r=>r.abort());
   await context.routeWebSocket(wsURL,ws=>{
    c.socket=ws;let closed=false,outDue=0,inDue=0;
@@ -39,6 +37,21 @@ try{
    ws.onClose(()=>{closed=true;c.pending.clear();room.disconnect(peer);});
   });
   await page.goto(url,{waitUntil:'domcontentloaded'});
+  // Install after Playwright's transport shim, on the actual socket instance.
+  await page.evaluate(()=>{
+   const Original=window.WebSocket;
+   window.__backlogAudit={reads:0,closes:[]};
+   window.WebSocket=new Proxy(Original,{construct(target,args){
+    const ws=Reflect.construct(target,args);
+    let owner=ws,descriptor;
+    while(owner&&!descriptor){descriptor=Object.getOwnPropertyDescriptor(owner,'bufferedAmount');owner=Object.getPrototypeOf(owner);}
+    const amount=descriptor?.get?()=>descriptor.get.call(ws):()=>descriptor?.value??0;
+    Object.defineProperty(ws,'bufferedAmount',{configurable:true,get(){if(window.__forceSendBacklog){window.__backlogAudit.reads++;return 8192;}return amount();}});
+    const close=ws.close.bind(ws);
+    ws.close=(...params)=>{window.__backlogAudit.closes.push(params);return close(...params);};
+    return ws;
+   }});
+  });
   await page.getByLabel('Nickname').fill('Endurance '+i);
   if(i===0)await page.getByLabel('Party size (first player)').selectOption('4');
   await page.getByLabel('Weapon',{exact:true}).selectOption(weapons[i]);
@@ -66,7 +79,9 @@ try{
   await sleep(300);
   if(recoveryMs===null&&performance.now()-begin>=60000){
    const c=clients[3],started=performance.now();await c.page.evaluate(()=>{window.__forceSendBacklog=true;});
-   await until(()=>room.publicState().seats[3]?.connected===false,'disconnect not observed');
+   await until(async()=>{const a=await c.page.evaluate(()=>window.__backlogAudit);return a.closes.some(v=>v[0]===4000&&v[1]==='congested');},'client did not close congested socket');
+   const audit=await c.page.evaluate(()=>window.__backlogAudit);assert.ok(audit.reads>=2,'full-buffer sampling did not execute');console.log('STORY_CONGESTION '+JSON.stringify(audit));
+   await until(()=>room.publicState().seats[3]?.connected===false,'server did not observe client close');
    await c.page.evaluate(()=>{window.__forceSendBacklog=false;});
    const paused=room.publicState().match.tick;await sleep(500);assert.equal(room.publicState().match.tick,paused,'simulation advanced during outage');
    await c.page.getByRole('button',{name:'Reconnect'}).click();
