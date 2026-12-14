@@ -483,11 +483,12 @@ export function repairBossEncounter(dt){
 }
 // enemy deaths: regular rewards and counters
 function rollTowerEquipment(floor,boss,elite,luck,guaranteed=false){
+ const guardian=boss?towerPlan(floor)[0]?.type:null;
  const profile=towerLootProfile(floor,boss,elite,luck,guaranteed);
  if(!boss&&Math.random()>=profile.chance)return null;
  const set=regionalSetDrop('tower',profile.level,luck,profile.floor);
  const slots=Object.keys(WORLD_BASES),slot=set?.slot||slots[Math.floor(Math.random()*slots.length)],bases=WORLD_BASES[slot];
- return rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],profile.level,{floor:profile.floor,rarity:set?.rarity,setId:set?.setId,luck,rollLuck:totalAttr('luk')});
+ return rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],profile.level,{floor:profile.floor,rarity:set?.rarity,setId:set?.setId,luck,rollLuck:totalAttr('luk'),guardian});
 }
 function onEnemyDeath(e) {
   if(practice)return;
@@ -1187,6 +1188,7 @@ export function weaponSoulInfo(uid=world.prog.eq.weapon) {
 }
 export function infuseWeapon(uid, soul) {
   const inst = instById(uid), c = wsoulCost; if (!inst || inst.slot !== 'weapon') return 'Only weapons';
+  if(inst.guardian)return 'This Mythic weapon holds a permanent guardian soul.';
   if (!SOUL[soul] || !soulInv[soul]) return 'Collect that soul first';
   if(!weaponSoulReady(baseItem('weapon',inst.base)?.type,soul))return 'This soul is not compatible with the weapon';
   if (inst.soul === soul) return 'Already holds that soul';
