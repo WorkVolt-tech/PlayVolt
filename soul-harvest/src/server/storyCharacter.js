@@ -27,6 +27,7 @@ function calculate(raw,testFixture=false){
  ensure(ATTRS.every(k=>num(p.attrs[k],5)&&p.attrs[k]<=5+(level-1)*5)&&ATTRS.reduce((n,k)=>n+p.attrs[k]-5,0)<=5*(level-1)&&num(p.bonusHp||0)&&num(p.bonusMp||0),'invalid approved attributes');
  ensure(p.cls==null||Object.hasOwn(CLASSES,p.cls),'invalid approved class');
  ensure(p.cls==null||classLevelAllowed(level,!!CLASSES[p.cls].ascended,testFixture),'class level requirement not met');
+ ensure(testFixture||!p.cls||!CLASSES[p.cls].ascended||!p.flags?.hadClass,'ascended class requires classless progression');
  for(const [id,r] of Object.entries(p.tree))ensure(Object.hasOwn(NODE,id)&&NODE[id].cls===p.cls&&num(r,1)&&r<=NODE[id].max,'invalid approved class node');
  for(const [id,n] of Object.entries(p.soulInv))ensure(Object.hasOwn(SOUL,id)&&num(n),'invalid approved soul count');
  for(const [id,n] of Object.entries(p.mastery))ensure(Object.hasOwn(MASTERY,id)&&num(n),'invalid approved mastery');
