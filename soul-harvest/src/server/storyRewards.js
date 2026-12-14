@@ -25,7 +25,7 @@ function rollRewards(e,random){
  else if(t){if(t.soul&&random()<(e.elite?1:.4))souls.push(t.soul.id);if(t.soul2&&random()<(e.elite?.6:.3))souls.push(t.soul2.id);}
  let gold=Math.round((3+lv*1.6)*(e.elite?4:1)*(boss?12:1)*(.7+random()*.6));
  if(boss&&e.signature&&baseItem(...e.signature))items.push(rollItem(e.signature[0],e.signature[1],lv,{floor:'rare'}));
- if(!boss&&random()<(e.elite?.45:.035)){const set=regionalSetDrop(e.region,lv),slots=Object.keys(WORLD_BASES),slot=set?.slot||slots[Math.floor(random()*slots.length)],bases=WORLD_BASES[slot];items.push(rollItem(slot,set?.base||bases[Math.floor(random()*bases.length)],lv,set?{rarity:set.rarity}:{floor:e.elite?'uncommon':'common'}));}
+ if(!boss&&random()<(e.elite?.45:.035)){const set=regionalSetDrop(e.region,lv),slots=Object.keys(WORLD_BASES),slot=set?.slot||slots[Math.floor(random()*slots.length)],bases=WORLD_BASES[slot];items.push(rollItem(slot,set?.base||bases[Math.floor(random()*bases.length)],lv,set?{rarity:set.rarity,setId:set.setId}:{floor:e.elite?'uncommon':'common'}));}
  return {gold,souls,items,gem:random()<(boss?1:e.elite?.25:.015)?rollGem(lv):null,potions:{hp:boss?2:random()<.1?1:0,mp:boss?2:random()<.13?1:0}};
 }
 export function createStoryRewardService({store,random=Math.random,roll=rollRewards}={}){
