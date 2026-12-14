@@ -1,3 +1,4 @@
+import {inView} from '../core/visualBudget.js';
 import {createRangedCombat} from './rangedCombatRules.js';
 import {stepProjectiles} from './projectileRules.js';
 import * as rules from './ammoRules.js';
@@ -74,6 +75,7 @@ export const updateWeaponShots=(...args)=>rangedCombat().updateWeaponShots(...ar
 
 export function drawWeaponShots() {
   for (const s of wshots) {
+    if(!inView(s.x,s.y,cam,VW,VH,Math.max(100,s.boom?(s.aoe||0)+40:0)))continue;
     const sx = worldToScreen(s.x);
     ctx.save();
     if (s.boom) {                                         // staff burst
