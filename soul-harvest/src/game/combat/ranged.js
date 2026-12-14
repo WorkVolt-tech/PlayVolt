@@ -53,7 +53,7 @@ export function canFire(){return rules.canFire(ammo,S.ATK,S.kit?.stats||{},momen
 // a spent magazine (or shell, or rocket tube cap) tumbling out of the gun
 function dropMag() {
   const x0 = player.x + player.dir * 10, y0 = player.y - 2, vx = -player.dir * 1.2; let t = 0, y = y0, vy = -1.5, x = x0, rot = 0;
-  addFx({ update(dt) { t += dt; vy += .35; y += vy; x += vx; rot += .2; return t < 700 && y < player.y + 30; },
+  addFx({ visualKind:'class_reload_mag',visualData:()=>({x,y,rot}),update(dt) { t += dt; this.t=t; vy += .35; y += vy; x += vx; rot += .2; return t < 700 && y < player.y + 30; },
     draw() { ctx.save(); ctx.translate(worldToScreen(x), y); ctx.rotate(rot); ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-2, -4, 4, 8); ctx.fillStyle = '#c8a050'; ctx.fillRect(-2, -4, 4, 1.5); ctx.restore(); } });
 }
 export function reloadPose(){return rules.reloadPose(ammo);}
