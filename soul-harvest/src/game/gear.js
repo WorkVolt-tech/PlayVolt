@@ -160,7 +160,7 @@ export const REST = {
 export const restAngle = (type, moving, phase) => { const r = REST[type] || REST.sword; return moving ? r.run + Math.sin(phase) * (r.run > 2 ? .15 : .06) : r.idle + Math.sin(phase) * .05; };
 
 export function item(slot, id) {
-  return ITEMS[slot].find(i => i.id === id) || ITEMS[slot][0];
+  return ITEMS[slot].find(i => i.id === id) || ITEMS[slot].find(i => i.id === DEFAULT_LOADOUT.gear[slot]) || ITEMS[slot][0];
 }
 
 // All wearable armor protects. Base kind supplies a modest identity;
