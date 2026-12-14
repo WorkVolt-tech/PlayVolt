@@ -1,0 +1,44 @@
+// Actual Chromium Canvas2D draw-path verification, not merely attack packet assertions.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {build} from 'esbuild';
+const source=`
+import {ITEMS,DEFAULT_LOADOUT,resolveLoadout} from './src/game/gear.js';
+import {buildMoves} from './src/game/entities/movesets.js';
+import {drawHero} from './src/game/hero.js';
+import {normalizeRemoteAttack,remoteHeroPose} from './src/game/combat/remoteAttackPose.js';
+const run=()=>{
+ const ids=['rusty_sword','reaper_scythe','twin_daggers','iron_greatsword','hunter_spear','woodcutter_axe','brawler_gauntlets','thorn_whip','hunter_bow','iron_crossbow','gnarled_staff','pocket_glock','old_revolver','rattler_mg','warden_rifle','hellmouth_bazooka','ember_wand'];
+ const rows=[],canvas=document.createElement('canvas');canvas.width=260;canvas.height=240;const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ const hash=()=>{const b=ctx.getImageData(0,0,260,240).data;let h=2166136261;for(let i=0;i<b.length;i++)h=Math.imul(h^b[i],16777619);return h>>>0;};
+ for(const id of ids){
+  const kit=resolveLoadout({gear:{...DEFAULT_LOADOUT.gear,weapon:id}}),moves=buildMoves(kit.gear.weapon,kit.stats);
+  if(kit.ids.weapon!==id)throw Error('wrong equipped weapon '+id);
+  let n=0;const names=[];
+  const pose={dir:1,onGround:true,x:130,y:120,vx:0,vy:0,animT:0,runPhase:0,lean:0,flip:0,squash:0,castT:0};
+  const paint=(p)=>{ctx.clearRect(0,0,260,240);drawHero(ctx,130,120,p,kit);return hash();};
+  const idle=paint(remoteHeroPose(pose,kit));
+  for(const d of [...moves.combo,...['crouch','air','up','plunge'].map(k=>moves[k]).filter(Boolean)]){
+   for(const dir of [1,-1]){
+    const def=Object.fromEntries(Object.entries(d).filter(([k])=>['id','from','to','a0','a1','dur','blade','aim','thrust','off','both','whipStyle','jabs','rise','heavy','masteryAction','launch','exec'].includes(k)));
+    if(d.shot)def.shot=true;
+    const a=normalizeRemoteAttack(def,(d.a0+d.a1)/2);
+    if(!a)throw Error(id+' rejected '+d.id+' '+JSON.stringify(def));
+    const hashes=new Set();
+    for(const t of [0,d.a0*.5,d.a0,(d.a0+d.a1)/2,d.a1,Math.min(d.dur-1,d.a1+25)]){
+     const p=remoteHeroPose({...pose,dir,onGround:d.id!=='air'&&d.id!=='plunge',plunging:d.id==='plunge',crouching:d.id==='crouch',crouchAmt:d.id==='crouch'?1:0,atk:{def,t}},kit);
+     if(!p.atk||!Number.isFinite(p.swordAngle())||!Number.isFinite(p.mainExt())||!Number.isFinite(p.offExt()))throw Error(id+' nonfinite '+d.id);
+     hashes.add(paint(p));n++;
+    }
+    if(dir===1&&hashes.size===1&&hashes.has(idle))throw Error(id+' invisible attack '+d.id);
+   }
+   names.push(d.id);
+  }
+  rows.push({weapon:id,frames:n,moves:names});
+ }
+ return rows;
+};globalThis.__weaponAnimationResult=run();
+`;
+const bundle=await build({stdin:{contents:source,resolveDir:process.cwd(),sourcefile:'weapon-animation-check.js'},bundle:true,write:false,format:'iife',platform:'browser'});
+const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+try{const page=await browser.newPage();await page.setContent('<html><body></body></html>');const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addScriptTag({content:bundle.outputFiles[0].text});const rows=await page.evaluate(()=>globalThis.__weaponAnimationResult);assert.deepEqual(errors,[]);assert.equal(rows?.length,17);console.log('WEAPON_CANVAS '+JSON.stringify(rows));}finally{await browser.close();}
