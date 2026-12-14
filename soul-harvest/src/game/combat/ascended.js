@@ -20,7 +20,7 @@ import { updateSouls } from '../ui/hud.js';
 
 const heal = n => { if (n <= 0 || player.dead) return 0; const before = player.hp; player.hp = Math.min(player.maxHp, player.hp + n); if (S.updateHP) S.updateHP(); return n - (player.hp - before); };   // returns overheal
 function ring(x, y, col, R, ms = 380, flat = .35) {
-  addFx({ t: 0, update(dt) { this.t += dt; return this.t < ms; },
+  addFx({ t: 0, visualKind:'class_ascended_ring',visualData:()=>({x,y,col,R,ms,flat}), update(dt) { this.t += dt; return this.t < ms; },
     draw() { const k = this.t / ms, sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 5 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(sx, y, 8 + k * R, (8 + k * R) * flat, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } });
 }
 const asc = { thralls: null, eternal: null };
