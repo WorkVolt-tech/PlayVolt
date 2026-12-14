@@ -16,7 +16,7 @@ import { ELEMENTS } from './items.js';
 
 import {createGearEffectRules,stepTargetEffects} from './gearEffectRules.js';
 
-function arc(a,b){const x=a.wx,y=a.y,tx=b.wx,ty=b.y;addFx({t:0,update(dt){this.t+=dt;return this.t<220;},draw(){lightningArc(ctx,worldToScreen(x),y,worldToScreen(tx),ty,this.t,3,1.15,1-this.t/220);}});}
+function arc(a,b){const x=a.wx,y=a.y,tx=b.wx,ty=b.y;addFx({t:0,visualKind:'weapon_element_arc',visualData:()=>({x,y,tx,ty}),update(dt){this.t+=dt;return this.t<220;},draw(){lightningArc(ctx,worldToScreen(x),y,worldToScreen(tx),ty,this.t,3,1.15,1-this.t/220);}});}
 
 
 // Keep original story export and effect order. Online fighters instantiate separate rules.
