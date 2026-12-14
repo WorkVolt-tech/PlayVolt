@@ -52,7 +52,7 @@ try{
     for(let i=0;i<=180;i++){
      if(i)g.update(1000/60);
      const pose=h.partyPose();if(!pose)throw Error('no party pose');
-     const kinds=Object.entries(pose.abilityFX||{}).flatMap(([key,rows])=>Array.isArray(rows)?rows.map(o=>key+':'+(o.visualKind||o.key||o.id||o.kind||key)):[]);
+     const kinds=[...Object.entries(pose.abilityFX||{}).flatMap(([key,rows])=>Array.isArray(rows)?rows.map(o=>key+':'+(o.visualKind||o.key||o.id||o.kind||key)):[]),...(pose.arts||[]).map(o=>'arts:'+o.kind)];
      for(const f of d.fxs){
       if(f.t<0||f.delay>0)continue;
       if(f.visualKind)localKinds.add(f.visualKind);
@@ -91,6 +91,8 @@ try{
    const row={id:item.id,cls:item.cls,source:output.localKinds,receiver:rendered.report,unmapped:output.unmapped,other:output.other,errors:rendered.fail};
    results.push(row);console.log('PARTY_SKILL_VISUAL '+JSON.stringify(row));
    if(rendered.fail.length)failures.push({id:item.id,reason:'receiver renderer error',details:rendered.fail});
+   const visibleKinds=new Set(Object.entries(rendered.report).filter(([,r])=>r.pixels>0).map(([k])=>k.slice(k.indexOf(':')+1)));
+   for(const kind of output.localKinds){const id=kind.startsWith('art:')?kind.slice(4):kind;if(!visibleKinds.has(id))failures.push({id:item.id,reason:'source effect not visibly reproduced',kind});}
    if(output.unmapped.length)failures.push({id:item.id,reason:'unmapped source renderer',details:output.unmapped});
    if(!output.other&&!Object.values(rendered.report).some(r=>r.pixels>0))failures.push({id:item.id,reason:'no visible effect'});
    for(const [kind,row] of Object.entries(rendered.report))if(!row.pixels)failures.push({id:item.id,reason:'no visible pixels',kind});
