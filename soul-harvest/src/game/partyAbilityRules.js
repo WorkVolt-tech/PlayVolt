@@ -1,8 +1,8 @@
 // Client-supplied visual state only. Closed renderer dispatch, bounded payload,
 // no callbacks, target references, inventory or gameplay state.
 export const SOUL_VISUALS=new Set('fusion_eclipse1 fusion_tempest1 fusion_storm1 bat1 bone1 ghost1 blood1 blood2 blood3 shadow1 shadow2 shadow3 lightning1 ice1 skull1 drain1 drain2 fire1 fire2 venom1 venom2 thorn1 gear1 holy1 void1 creature_ring creature_line creature_spike creature_guardCog creature_wisp1 creature_ghoul1 creature_rot1 creature_rot2 creature_miasma1 creature_spark1 creature_gyro1 creature_rimespear1 creature_glacier1 creature_avalanche1 creature_seraph1 creature_abyssal1 creature_voidbat1 creature_echo_retainer1 creature_aura_bramble creature_aura_plague creature_aura_hex creature_aura_brass creature_aura_tesla creature_aura_tinker creature_aura_rimeshroud creature_aura_aegis creature_aura_caller creature_fly'.split(' '));
-export const CLASS_VISUALS=new Set('class_afterimage class_firestorm class_storm class_reap class_crimson class_pool class_beam class_timestop class_singularity'.split(' '));
-export const WEAPON_VISUALS=new Set('weapon_slash weapon_carrier weapon_impact weapon_ring weapon_lightning weapon_bat weapon_bone weapon_skull weapon_holy weapon_glyph weapon_glyph_fly weapon_gyro weapon_glyph_pulse'.split(' '));
+export const CLASS_VISUALS=new Set('class_afterimage class_firestorm class_storm class_reap class_crimson class_pool class_beam class_timestop class_singularity class_form_quake class_form_echo class_ascended_ring class_reload_mag'.split(' '));
+export const WEAPON_VISUALS=new Set('weapon_slash weapon_carrier weapon_impact weapon_ring weapon_lightning weapon_bat weapon_bone weapon_skull weapon_holy weapon_glyph weapon_glyph_fly weapon_gyro weapon_glyph_pulse weapon_element_arc'.split(' '));
 const LEGENDARY=new Set('grave rot storm rime sun void ash blood thorn'.split(' ').map(s=>'legendary_soul_'+s));
 const BUFFS=new Set(['ward','deadeye','spirits','eternal','thralls']);
 const TYPES=new Set('sword greatsword scythe daggers spear axe gauntlets whip bow crossbow glock revolver machinegun rifle bazooka staff wand'.split(' '));
