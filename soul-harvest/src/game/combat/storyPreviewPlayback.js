@@ -32,3 +32,20 @@ export function createStoryPlayback(){
   return {...latest.m,fighters,enemies};
  }};
 }
+
+// Bounded diagnostics: input-to-confirmation includes server tick and snapshot delay.
+export function createStoryDiagnostics(){
+ let pending=new Map(),lastFrame=null,lastSnapshot=null,fps=0,interval=0,ackMs=0,ackSamples=0,gap=0,samples=0;
+ const smooth=(old,n)=>old?old*.85+n*.15:n;
+ return {reset(){pending.clear();lastFrame=null;lastSnapshot=null;fps=interval=ackMs=ackSamples=gap=samples=0;},
+ sent(seq,now){if(!Number.isSafeInteger(seq)||!Number.isFinite(now))return;pending.set(seq,now);if(pending.size>128)pending.delete(pending.keys().next().value);},
+ snapshot(tick,ack,now){if(!Number.isFinite(now)||!Number.isSafeInteger(tick))return;
+  if(lastSnapshot&&tick>lastSnapshot.tick){const dt=now-lastSnapshot.now;if(dt>0){interval=smooth(interval,dt);gap=Math.max(gap,dt);samples++;}}
+  if(!lastSnapshot||tick>lastSnapshot.tick)lastSnapshot={tick,now};
+  if(Number.isSafeInteger(ack)&&pending.has(ack)){const elapsed=now-pending.get(ack);if(elapsed>=0&&elapsed<5000){ackMs=smooth(ackMs,elapsed);ackSamples++;}}
+  for(const seq of pending.keys())if(seq<=ack)pending.delete(seq);
+ },
+ frame(now){if(lastFrame!==null){const dt=now-lastFrame;if(dt>0&&dt<250)fps=smooth(fps,1000/dt);}lastFrame=now;},
+ stats(now){return {fps:Math.round(fps),confirmationMs:ackSamples?Math.round(ackMs):null,snapshotHz:interval?Math.round(1000/interval):0,maxGapMs:Math.round(gap),snapshotAgeMs:lastSnapshot?Math.max(0,Math.round(now-lastSnapshot.now)):null,samples};}
+ };
+}
