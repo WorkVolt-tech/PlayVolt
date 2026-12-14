@@ -39,3 +39,20 @@ test('settlement retries return prior receipt; another journey cannot receive de
  await assert.rejects(()=>service.settle({session:'second',userId:'test',event:boss}),/journey/);
  assert.equal(record.progress.gold,200);
 });
+
+import {MAX_PLAYER_LEVEL,normalizePlayerXP,awardPlayerXP} from '../src/game/combat/playerLevelRules.js';
+test('level 100 cap applies to multi-level XP awards, restored saves and personal multiplayer loot',()=>{
+ assert.equal(MAX_PLAYER_LEVEL,100);
+ const p={level:98,xp:0,xpNext:xpFor(98)},levels=[];
+ awardPlayerXP(p,1e9,level=>levels.push(level));
+ assert.deepEqual(levels,[99,100]);assert.equal(p.level,100);assert.equal(p.xp,0);
+ assert.equal(awardPlayerXP(p,1e9,()=>assert.fail('extra level reward')),0);
+ assert.deepEqual(normalizePlayerXP(150,99999),{level:100,xp:0,xpNext:xpFor(100)});
+ assert.equal(normalizePlayerXP(99,999999).xp,xpFor(99)-1);
+ const r=fresh();Object.assign(r.progress,{level:99,xp:xpFor(99)-1,ap:0,sp:0});
+ const next=applyStoryReward(r,{receipt:'cap-boss',event:boss,loot},xpFor);
+ assert.equal(next.progress.level,100);assert.equal(next.progress.xp,0);assert.equal(next.progress.ap,5);assert.equal(next.progress.sp,1);
+ const more=applyStoryReward(next,{receipt:'cap-ordinary',event:{...boss,bossFlag:null,region:'road'},loot:{gold:10,souls:['bone'],items:[]}},xpFor);
+ assert.equal(more.progress.level,100);assert.equal(more.progress.xp,0);assert.equal(more.progress.ap,5);assert.equal(more.progress.sp,1);
+ assert.equal(more.progress.gold,210);assert.equal(more.progress.soulInv.bone,3);
+});
