@@ -1,6 +1,7 @@
 import {resumeMap,safeResumePosition} from './resumeLocation.js';
 import {sharedCombatMap} from '../mapVisit.js';
 import {replaceSharedActor} from '../combat/sharedEnemyRoster.js';
+import {specialSlot,specialPlan,specialLast,specialMap} from '../combat/sharedSpecialRules.js';
 import {towerSlot,towerPlan,towerReceiptProgress,towerLevel} from '../combat/sharedTowerRules.js';
 import {trialSlot,TRIAL_TYPES} from '../combat/sharedTrialRules.js';
 import {advanceMapVisit} from '../mapVisit.js';
@@ -323,6 +324,35 @@ function spawnBoss(b) {
 }
 
 // Only a map's confirmed shared catalogue can create or restore actors.
+export function createSharedSpecialEnemy(d){
+ const base=d.boss?createLairBoss(d.type):ET[d.type];if(!base)return null;
+ const daily=d.lair?dailyLairBoss(d.period*86400000):null;
+ const lv=d.level,elite=d.elite;
+ const e=new Enemy(elite?challengeType(base,null,true):base,d.x,d.ground-base.h*(elite?1.2:1)/2-(base.flying?85:2),{lvl:lv,elite,...(d.boss?{hp:d.lair?450+lv*85:400+lv*90,name:d.lair?daily.name:'CURSED GUARDIAN',boss:{t:d.type,flag:d.key,lair:d.lair,cursed:!d.lair}}:{})});
+ if(d.boss&&daily)e.hp=e.maxHp=Math.round((450+lv*85)*daily.hp);
+ if(elite&&!d.lair&&S.curses.includes('elite')){e.hp=e.maxHp=Math.round(e.maxHp*1.25);e.dmgMul*=1.25;}
+ e.alertT=30;e.cool=1000;
+ Object.assign(e,{partyKey:d.key,sharedHomeX:e.wx,sharedHomeY:e.y,sharedSpecialType:d.type,sharedSpecialAnchor:d.anchor});
+ return e;
+}
+export function restoreSharedSpecialEnemy(d,row){
+ if(!row||row.hp<=0)return;
+ const old=game.enemies.find(e=>e.partyKey===d.key);
+ if(!replaceSharedActor(old,row))return;
+ game.enemies=game.enemies.filter(e=>e.partyKey!==d.key);
+ const e=createSharedSpecialEnemy(d);if(!e)return;
+ Object.assign(e,{sharedManaged:true,sharedGeneration:row.generation,sharedBaseHp:e.maxHp,wx:row.x,y:row.y,hp:row.hp,maxHp:row.maxHp});
+ game.enemies.push(e);
+}
+export function updateSharedSpecialStage(stage,cleared,period,day){
+ const l=world.lair,c=world.curse,obj=l||c;if(!obj)return;
+ if(c&&Number.isInteger(day)){c.week=period;c.extra=['heal','mana','elite','damage'][day%4];S.curses=[...new Set([...c.def.curses,c.extra])];refreshEncounterDamage();}
+ if(l&&Number.isInteger(day))l.daily=dailyLairBoss(day*86400000);
+ const final=specialLast(world.mapId);obj.wave=Math.min(stage,final-1);obj.done=stage===final&&cleared;
+ const bar=document.getElementById('wave-display');
+ if(bar)bar.textContent=obj.done?(l?'DAILY LAIR · CLEARED':'CURSE BROKEN'):stage===final?(l?'LAIR · FINAL BOSS':'CURSED · GUARDIAN'):(l?'LAIR':'CURSED')+' · WAVE '+stage+'/'+(final-1);
+ if(obj.done){if(l)claimLairReward(l.daily);else claimCurse(c);}
+}
 export function createSharedTowerEnemy(d){
  const base=d.boss?BOSSES[d.type]:ET[d.type];if(!base)return null;
  const e=new Enemy(d.boss||d.elite?challengeType(base,null,d.elite):base,d.x,d.ground-base.h*(d.elite?1.2:1)/2-(base.flying?85:2),{lvl:d.level,elite:d.elite,...(d.boss?{hp:900+d.floor*180,name:'TOWER · '+base.label}:{})});
@@ -530,6 +560,15 @@ export function grantSharedProgress(claim,party=null){
  if(!p||!m||practice)return false;
  if(p.flags[key])return true;
  const b=m.boss;
+ const special=specialMap(claim.map)&&specialSlot(claim.enemy);
+ if(special){
+  const d=specialPlan(claim.map,special.period,special.stage,{boss:m.curse?.boss,level:m.lvl,width:m.w,ground:m.floor})[special.index];if(!d)return false;
+  p.flags[key]=true;
+  if(d.boss&&d.lair){const daily=dailyLairBoss(d.period*86400000),flag='lair_clear_'+daily.day;if(!p.flags[flag]){p.flags[flag]=true;addGold(350+Math.min(35,player.level)*30);}claimLairReward(daily);}
+  else if(d.boss){const c={def:m.curse,week:d.period};if(!p.flags[curseKey(c)]){p.flags[curseKey(c)]=true;addGold(400+c.def.lvl*35);}claimCurse(c);}
+  else{const type=ET[d.type];for(const [qid,q] of Object.entries(QUESTS))if(q.kind==='hunt'&&p.quests[qid]==='active'&&(d.type===q.type||type?.base===q.type||type?.hurtId===q.type))p.qkills[qid]=Math.min(q.count,(p.qkills[qid]||0)+1);}
+  trackCache=null;save();return true;
+ }
  const tower=claim.map==='ascension_tower'&&towerSlot(claim.enemy);
  if(tower){
   const d=towerPlan(tower.floor)[tower.index];if(!d||!party)return false;
@@ -600,16 +639,17 @@ export function grantSharedLoot(claim){
  const sp=/^s\d+$/.test(claim.enemy)?m.spawns?.[Number(claim.enemy.slice(1))]:null;
  const trial=claim.map==='trial'&&trialSlot(claim.enemy),trialType=trial&&[...TRIAL_TYPES,'warden'].includes(meta.type)?meta.type:null;
  const tower=claim.map==='ascension_tower'&&towerSlot(claim.enemy),towerEnemy=tower?towerPlan(tower.floor)[tower.index]:null;
- const boss=!!m.boss&&claim.enemy==='boss_'+m.boss.flag||trialType==='warden'||!!towerEnemy?.boss;
+ const special=specialMap(claim.map)&&specialSlot(claim.enemy),specialEnemy=special?specialPlan(claim.map,special.period,special.stage,{boss:m.curse?.boss,level:m.lvl,width:m.w,ground:m.floor})[special.index]:null;
+ const boss=!!m.boss&&claim.enemy==='boss_'+m.boss.flag||trialType==='warden'||!!towerEnemy?.boss||!!specialEnemy?.boss;
  if(m.legendary&&claim.enemy==='boss_'+m.legendary.flag){p.flags[flag]=true;save();return true;}
- if(!sp&&!boss&&!trialType&&!towerEnemy)return false;
+ if(!sp&&!boss&&!trialType&&!towerEnemy&&!specialEnemy)return false;
  const rf=REGION_FOES[m.region],idx=sp?Number(claim.enemy.slice(1)):0;
- const type=towerEnemy&&!towerEnemy.boss?ET[towerEnemy.type]:sp?ET[rf?.[sp.t]&&idx%3!==2?rf[sp.t]:sp.t]:trialType&&trialType!=='warden'?ET[trialType]:null;
+ const type=specialEnemy&&!specialEnemy.boss?ET[specialEnemy.type]:towerEnemy&&!towerEnemy.boss?ET[towerEnemy.type]:sp?ET[rf?.[sp.t]&&idx%3!==2?rf[sp.t]:sp.t]:trialType&&trialType!=='warden'?ET[trialType]:null;
  // Keep the rolled items in the save so a full bag never rerolls or loses a reward.
  const pending='shared_pending_'+claim.id;
  let r=p.flags[pending];
  if(!r){
-  const lv=m.lvl||5,elite=!!(sp?.elite||towerEnemy?.elite),L=lootMult(),souls=[];
+  const lv=m.lvl||5,elite=!!(sp?.elite||towerEnemy?.elite||specialEnemy?.elite),L=lootMult(),souls=[];
   if(boss){for(const id of BOSS_SOULS[towerEnemy?.type||m.boss?.t]||['blood','drain'])if(SOUL[id])souls.push(id,id);}
   else if(type){
    if(type.soul&&Math.random()<(elite?1:Math.min(.9,.4*L)))souls.push(type.soul.id);
@@ -687,7 +727,7 @@ function updateTower(dt){
  t.active=true;document.getElementById('wave-display').textContent='TOWER · FLOOR '+floor+(boss?' · BOSS':'')+' · BEST '+(p.flags.tower_best||0);notif('Tower floor '+floor+(boss?' — Guardian':''));
 }
 function updateLair(dt){
-  const l=world.lair;if(!l)return;
+  const l=world.lair;if(!l||sharedPreview())return;
   if(l.done){claimLairReward(l.daily);return;}
   if(l.boss){
     if(l.boss.dead&&!l.boss.bossRecorded){if(l.boss.hp===0&&!l.boss.fell)completeLair(l.boss);else{l.boss=null;l.wait=1000;}}
@@ -751,7 +791,7 @@ function completeCurse(e){
  claimCurse(c);notif('Curse broken — '+c.def.name);document.getElementById('wave-display').textContent='CURSE BROKEN';
 }
 function updateCurse(dt){
- const c=world.curse;if(!c)return;
+ const c=world.curse;if(!c||sharedPreview())return;
  if(!c.announced){c.announced=true;notif('Active curses: '+S.curses.map(x=>curseLabels[x]).join(' · '));}
  if(c.done){claimCurse(c);return;}
  if(c.boss){if(c.boss.dead&&!c.boss.bossRecorded){if(c.boss.hp===0&&!c.boss.fell)completeCurse(c.boss);else{c.boss=null;c.wait=1500;}}return;}
@@ -967,7 +1007,7 @@ function openChest(c) {
 }
 
 // portals: a short fade, then the next map
-export function startTransition(to, at) { if(sharedPreview()&&(!sharedCombatMap(to)||(MAPS[to]?.mode&&MAPS[to].mode!=='world'&&to!=='trial'&&to!=='ascension_tower'))){notif('This special encounter is solo-only during co-op verification. Leave the room to enter.');return false;} if (!world.trans) world.trans = { t: 0, to, at, loaded: false };return true; }
+export function startTransition(to, at) { if(sharedPreview()&&!sharedCombatMap(to)){notif('This area is not available in the shared encounter service.');return false;} if (!world.trans) world.trans = { t: 0, to, at, loaded: false };return true; }
 function stepTransition(dt) {
   const tr = world.trans; tr.t += dt;
   if (!tr.loaded && tr.t >= 220) { tr.loaded = true; loadMap(tr.to, tr.at); }
