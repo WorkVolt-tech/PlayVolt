@@ -14,7 +14,7 @@ export function emitPartyFx(kind,x,y,col,r=25,duration=320){
 export function capturePartyFx(){
  ensureVisit();const now=performance.now(),rows=[],arts=[];
  const add=(o,kind,x,y,r,col,life,ex=0,ey=0,visualId)=>{if(rows.length>=FX_LIMIT)return;const row=sanitizeFx([id(o),kind,x,y,o.vx,o.vy,r,col,life,ex,ey,visualId]);if(row)rows.push(row);};
- for(const s of wshots){if(s.life<=0&&!s.boom)continue;add(s,s.boom?'burst':['bullet','rocket','arrow','bolt'].includes(s.kind)?s.kind:'orb',s.x,s.y,s.boom?Math.max(8,s.aoe||30)*(1-s.boom/14)+10:s.r||4,s.elCol?.[0]||s.col, s.boom?s.boom*16.67:Math.max(0,(s.life||1)*16.67));}
+ for(const s of wshots){if(s.life<=0&&!s.boom)continue;add(s,s.boom?'burst':['bullet','rocket','arrow','bolt'].includes(s.kind)?s.kind:'orb',s.x,s.y,s.boom?Math.max(8,s.aoe||30)*(1-s.boom/14)+10:s.r||4,s.elCol?.[0]||s.col, s.boom?s.boom*16.67:Math.max(0,(s.life||1)*16.67),0,0,visualIdentity(s));}
  for(const p of projectiles){if(p.life<=0)continue;add(p,p.isLightning||p.isDrain?'beam':'orb',p.wx,p.y,p.r||4,p.col,p.life*16.67,p.ex,p.ey);}
  for(const f of fxs){if(f.visual&&arts.length<ART_LIMIT)arts.push({...f.visual,id:id(f),t:f.t});if(!f.partyMissile||f.delay>0||f.life<=0)continue;add(f,['arrow','bolt','bullet','rocket','orb'].includes(f.visualKind)?f.visualKind:'missile',f.wx,f.y,f.r||5,f.txt||f.col,f.life,0,0,visualIdentity(f));}
  events=events.filter(e=>now-e.at<e.row[8]+120);
