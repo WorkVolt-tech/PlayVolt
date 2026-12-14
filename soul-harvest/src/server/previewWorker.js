@@ -1,5 +1,6 @@
 // Isolated preview worker entry point. NOT deployed or connected to production.
 // One SQLite-backed Durable Object per invite code. No persistent rewards.
+import {createInputBudget,safePreviewEnvelope,boundedClockStep} from './previewSecurity.js';
 import {DurableObject} from 'cloudflare:workers';
 import {createStoryPreviewRules,STORY_PREVIEW_MAPS} from './storyPreviewRules.js';
 import {createPreviewRoom} from './previewRoom.js';
@@ -43,31 +44,34 @@ export class PreviewRoom extends DurableObject{
   const route=new URL(request.url).pathname.match(/^\/(preview|coop|story)\/([a-zA-Z0-9_-]{22,64})$/);if(!route)return new Response('Not found',{status:404});
   if(!allowedPreviewRoom(new URL(request.url).pathname.split('/').at(-1),this.env.PREVIEW_ROOM_CODES)||this.env.PREVIEW_ENABLED!=='true'||request.headers.get('Origin')!==origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Forbidden',{status:403});
   const mode=route[1]==='preview'?'duel':route[1];if(mode==='story'&&(this.env.PREVIEW_STORY_ENABLED!=='true'||!STORY_PREVIEW_MAPS.includes(this.storyMap)))return new Response('Story preview disabled',{status:503});if(this.mode&&this.mode!==mode)return new Response('Room unavailable',{status:409});if(!this.room)this.initRoom(mode);
-  if(this.connections.size>=4||this.room.phase()==='closed'||this.finishedAt!==null||Date.now()-this.createdAt>300000||this.room.phase()==='waiting'&&Date.now()-this.createdAt>60000)return new Response('Room unavailable',{status:409});
+  if(this.failed||this.connections.size>=4||this.room.phase()==='closed'||this.finishedAt!==null||Date.now()-this.createdAt>300000||this.room.phase()==='waiting'&&Date.now()-this.createdAt>60000)return new Response('Room unavailable',{status:409});
   const [client,server]=Object.values(new WebSocketPair());server.accept();
-  const peer={send:m=>{if(server.readyState===1)server.send(JSON.stringify(m));}};
-  const c={socket:server,peer,joined:false,opened:performance.now(),rateStart:performance.now(),count:0};
+  const peer={send:m=>{if(server.readyState!==1)return;const bytes=server.bufferedAmount||0;if(bytes>262144){server.close(1013,'slow connection');return;}if(m.type==='state'&&bytes>65536)return;server.send(JSON.stringify(m));}};
+  const c={socket:server,peer,joined:false,opened:performance.now(),rateStart:performance.now(),count:0,budget:createInputBudget(),invalid:0};
   this.connections.add(c);
-  const close=()=>{if(this.connections.delete(c))this.room.disconnect(peer);};
+  const close=()=>{if(this.connections.delete(c)&&!this.failed){try{this.room.disconnect(peer);}catch{this.failRoom();}}};
   server.addEventListener('close',close);server.addEventListener('error',close);
   server.addEventListener('message',event=>{
    if(!this.connections.has(c))return;
    const now=performance.now();if(now-c.rateStart>=1000){c.rateStart=now;c.count=0;}
    if(++c.count>90||typeof event.data!=='string'||event.data.length>2048){server.close(1008,'message limit');close();return;}
-   let msg;try{msg=JSON.parse(event.data);}catch{server.close(1008,'invalid message');close();return;}
-   const accepted=this.room.receive(peer,msg);
-   if(accepted&&(msg.type==='join'||msg.type==='resume'))c.joined=true;
+   const msg=safePreviewEnvelope(event.data);if(!msg){server.close(1008,'invalid message');close();return;}
+   if(msg.type==='input'&&(!c.joined||!c.budget.accept(msg,now,this.room.inputClock()))){if(++c.invalid>=20){server.close(1008,'input limit');close();}return;}
+   let accepted;try{accepted=this.room.receive(peer,msg);}catch{this.failRoom();return;}
+   if(accepted&&msg.type==='input'){c.budget.commit(msg);c.invalid=0;}
+   if(accepted&&(msg.type==='join'||msg.type==='resume')){c.joined=true;c.budget.reset(this.room.inputAck(peer));}
    if(accepted&&msg.type==='leave'){server.close(1000,'left');close();}
   });
   this.startTimer();
   return new Response(null,{status:101,webSocket:client});
  }
+ failRoom(){this.failed=true;this.finishedAt=performance.now();if(this.timer!==null){clearInterval(this.timer);this.timer=null;}for(const c of this.connections){try{c.socket.close(1011,'room unavailable');}catch{}}this.connections.clear();}
  startTimer(){
   if(this.timer!==null)return;
   let last=performance.now(),acc=0;
   this.timer=setInterval(()=>{
-   const now=performance.now();acc+=Math.min(250,Math.max(0,now-last));last=now;
-   while(acc>=STEP_MS){this.room.tick();acc-=STEP_MS;}
+   const now=performance.now(),step=boundedClockStep(acc,now-last,STEP_MS);acc=step.remainder;last=now;
+   try{for(let i=0;i<step.steps;i++)this.room.tick();}catch{this.failRoom();return;}
    for(const c of this.connections)if(!c.joined&&now-c.opened>10000){c.socket.close(1008,'join timeout');this.connections.delete(c);this.room.disconnect(c.peer);}
    if((this.room.phase()==='finished'||Date.now()-this.createdAt>300000||(this.room.phase()==='waiting'&&Date.now()-this.createdAt>60000))&&this.finishedAt===null)this.finishedAt=now;
    if(this.finishedAt!==null&&now-this.finishedAt>10000){
