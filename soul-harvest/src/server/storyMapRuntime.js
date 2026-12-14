@@ -65,6 +65,12 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
   }catch(error){faulted=true;throw error;}
   finally{stepping=false;events=[];}
  }
+ // Only serializable, cosmetic fields are exposed to the renderer.
+ function renderSnapshot(){
+  const num=(v,f=0)=>Number.isFinite(v)?v:f;
+  const attack=f=>{const a=f.atk,d=a?.def;if(!d||!Number.isFinite(a.t))return null;const def={};for(const k of ['id','from','to','a0','a1','dur','blade','aim','thrust','off','both','whipStyle','jabs','rise','heavy'])if(typeof d[k]==='string'||typeof d[k]==='boolean'||Number.isFinite(d[k]))def[k]=d[k];if(d.shot)def.shot={kind:d.shot.kind};return {t:a.t,def};};
+  return {...snapshot(),poses:[...players.values()].map(({fighter:f,projectiles})=>({id:f.id,onGround:!!f.onGround,dashing:!!f.dashing,gliding:!!f.gliding,guarding:!!f.guarding,plunging:!!f.plunging,wraith:!!f.wraith,crouchAmt:num(f.crouchAmt),lean:num(f.lean),flip:num(f.flip),squash:num(f.squash),animT:num(f.animT),runPhase:num(f.runPhase),castT:num(f.castT),castCol:f.castCol,atk:attack(f),shots:(projectiles||[]).slice(0,32).map(s=>({x:num(s.x),y:num(s.y),vx:num(s.vx),vy:num(s.vy),r:num(s.r,3),kind:s.kind,col:s.col,boom:num(s.boom)}))})),terrain:enemy.terrain.platforms.filter(p=>!p.off).slice(0,256).map(p=>({x:p.wx,y:p.y,w:p.w,h:p.h,kind:p.kind}))};
+ }
  function snapshot(){
   if(stepping||faulted)throw Error('map snapshot unavailable');
   return {map,frame,clock:enemy.clock(),clashes:clashes.snapshot(),players:[...players.values()].map(({fighter:f,input,skillCooldowns})=>({id:f.id,guest:f.guest,connected:f.connected,dead:!!f.dead,x:f.x,y:f.y,vx:f.vx,vy:f.vy,dir:f.dir,hp:f.hp,maxHp:f.maxHp,mp:f.mp,maxMp:f.maxMp,level:f.level,ack:input.seq,cooldowns:[...skillCooldowns]})),enemies:[...enemy.entities.values()].map(e=>({key:e.key,typeId:e.typeId,generation:e.generation,x:e.wx,y:e.y,hp:e.hp,maxHp:e.maxHp,dead:!!e.dead,hidden:!!e.hidden,dir:e.dir,state:e.state}))};
@@ -84,5 +90,5 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
    potions:p.fighter.potions,potionCD:p.fighter.potionCD,iframes:p.fighter.iframes,dodgeT:p.fighter.dodgeT,stunT:p.fighter.stunT,chillT:p.fighter.chillT,dot:p.fighter.dot??null
   }));
  }
- return {submit,setConnected,tick,snapshot,checkpoint,recoveryState};
+ return {submit,setConnected,tick,snapshot,renderSnapshot,checkpoint,recoveryState};
 }
