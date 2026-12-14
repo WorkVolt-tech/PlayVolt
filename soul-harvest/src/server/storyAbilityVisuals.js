@@ -33,7 +33,7 @@ function visualData(value,depth=0){
 }
 export function soulEffectView(o){
  if(typeof o.visualKind!=='string'||typeof o.visualData!=='function'||o.t<0||o.delay>0)return null;
- const row={visualId:visualIdentity(o),...pick(o,['visualKind','t','x','y','wx','vx','vy','dir','r','seed','bit','flee','delay','ex','ey','life','element','txt'])};
+ const row={visualId:visualIdentity(o),...pick(o,['visualKind','t','x','y','wx','vx','vy','dir','r','seed','bit','flee','delay','ex','ey','life','element','txt','visualForm'])};
  for(const k of ['trail','puffs','pts','from','shards'])if(Array.isArray(o[k]))row[k]=visualData(o[k]);
  row.data=visualData(o.visualData());
  if(row.visualKind==='lightning1')row.end=row.data?.end;
