@@ -1,3 +1,7 @@
+import {createStoryWeaponArts} from '../src/server/storyWeaponArts.js';
+import {createLegendaryEffect,LEGENDARY_ACTIVE_IDS} from '../src/game/combat/legendaryActiveRules.js';
+import {drawLegendaryVisual} from '../src/game/combat/legendaryVisuals.js';
+import {legendaryView} from '../src/server/storyAbilityVisuals.js';
 import {STORY_TEST_SOULS} from '../src/game/combat/storyTestSouls.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -114,4 +118,25 @@ test('real staff summon publishes original model pose without leaking combat ref
  const rules=createStoryPreviewRules({map:'road1',seed:()=>42}),m=rules.create([{weapon:'gnarled_staff',defense:'dash',testSoul:'bone'},{weapon:'rusty_sword',defense:'guard'}]);let summon;
  for(let i=0;i<120;i++){if(i%6===0)rules.input(m,0,{seq:i,held:i>=24&&i<36?{up:true,attack:true}:{}});rules.tick(m);summon ||= rules.snapshot(m).fighters[0].abilityFX.summons[0];}
  assert.ok(summon,'staff summon missing');assert.equal(summon.id,'bone');assert.equal(typeof summon.tier,'number');assert.ok(summon.form.id);assert.equal(summon.target,undefined);
+});
+
+test('all nine legendary original renderers accept public projections of actual effect state',()=>{
+ const player={x:240,y:300,dir:1,w:22,h:36,hp:100,maxHp:100,dead:false},enemy={wx:290,y:300,w:24,h:40,hp:100000,dead:false,hidden:false,type:{label:'Skeleton'}};
+ let draws=0;
+ const ctx=new Proxy({}, {get:(o,k)=>o[k]??((...args)=>{assert.ok(args.filter(x=>typeof x==='number').every(Number.isFinite),String(k)+' contains nonfinite coordinate');draws++;}),set:(o,k,v)=>(o[k]=v,true)});
+ const deps={player,visible:g=>g.enemies,zap:()=>{},surfaceAt:()=>350,groundAt:()=>true,pushOutSolids:()=>({wall:false}),platforms:[],worldWidth:2200,ground:350,bloodMult:()=>1};
+ const render={ctx,worldToScreen:x=>x,cam:{x:0,y:0},VH:390,glow:()=>{},jagged:(x,y,x1,y1)=>[[x,y],[x1,y1]],strokePts:()=>{}};
+ for(const id of LEGENDARY_ACTIVE_IDS){const e=createLegendaryEffect(id,{enemies:[enemy],spellPow:30,aimUp:false},1,deps);assert.ok(e,id+' cast failed');const start=draws;
+  for(let i=0;i<55;i++){if(!e.update(1000/60))break;const row=legendaryView(id,e);assert.doesNotThrow(()=>JSON.stringify(row));drawLegendaryVisual(id,row.state,row.finished,player,render);}
+  assert.ok(draws>start,id+' did not render');
+ }
+});
+test('class weapon art projections cover original slash, thrust, ring, whip and ranged attacks',()=>{
+ for(const type of ['sword','spear','whip','staff','bow','axe','glock']){
+  const f={x:240,y:300,dir:1,connected:true,hp:100,dead:false},e={wx:280,y:300,w:24,h:36,hp:1000,dead:false,hidden:false};
+  const arts=createStoryWeaponArts({fighter:f,kit:{stats:{}},moves:{type},terrain:{width:2200,ground:350},targets:()=>[e],ammoHit:()=>{},classSoul:()=>{},random:()=>.5});
+  arts.art({mode:'strike',D:10,col:'#ffffff'},()=>1);arts.art({mode:'area',D:10,col:'#ffffff'},()=>1);let seen=false;
+  for(let i=0;i<35;i++){arts.tick(1000/60);const v=arts.visuals();seen ||= v.arts.length>0||v.missiles.length>0;assert.doesNotThrow(()=>JSON.stringify(v));}
+  assert.ok(seen,type+' missing class art projection');
+ }
 });
