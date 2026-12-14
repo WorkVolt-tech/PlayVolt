@@ -1,3 +1,4 @@
+import {createPixelCache,inView} from '../core/visualBudget.js';
 import {eliteMutationAt,elementalEnemyType,vampiricRecovery,createAdaptiveAttacks} from '../combat/eliteEnemyRules.js';
 import {reactEnemy,stepEnemyState,enemyWaveContact} from '../combat/enemyStateRules.js';
 import {walkEnemy,patrolEnemy,driftEnemy,climbEnemy,moveEnemy} from '../combat/enemyMovementRules.js';
@@ -9,7 +10,7 @@ import { enemyStats, enemyIncomingDamage } from '../combat/enemyRules.js';
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
 import { ptsHitRect, sweep } from '../combat/blade.js';
 import { dizzy, startClash, swingsMeet } from '../combat/clash.js';
-import { GROUND, MAP_H, S, VW, WORLD_W, ctx, enemyShots, shake } from '../core/state.js';
+import { GROUND, MAP_H, S, VW, VH, cam, WORLD_W, ctx, enemyShots, shake } from '../core/state.js';
 import { addPart, flash, notif, rectsOverlap, worldToScreen } from '../core/util.js';
 import { player } from './player.js';
 import { game } from '../game.js';
@@ -21,16 +22,17 @@ import { groundAt, pushOutSolids, resolveGroundCollision } from '../world/level.
 // dodged (dash), jumped, ducked (crouch) or out-spaced. Light enemies are interrupted by hits; armored ones are not.
 // Canvas shadowBlur is very slow on iPhones (it blurs on the CPU every frame), so glows are pre-drawn once
 // into small sprites and stamped with drawImage.
-export const glowCache = new Map();
+export const glowCache = createPixelCache();
 export function glow(x, y, col, r, alpha = 1) {
-  r = Math.max(2, Math.round(r)); const key = col + r;
+  if(!Number.isFinite(r)||r<=0)return;
+  r=Math.max(2,Math.min(512,Math.round(r)));const bucket=Math.max(2,Math.min(128,Math.round(r/2)*2));const key=col+':'+bucket;
   let g = glowCache.get(key);
   if (!g) {
-    g = document.createElement('canvas'); g.width = g.height = r * 4; const c = g.getContext('2d');
-    const gr = c.createRadialGradient(r * 2, r * 2, 0, r * 2, r * 2, r * 2); gr.addColorStop(0, col); gr.addColorStop(.35, col + '99'); gr.addColorStop(1, col + '00');
-    c.fillStyle = gr; c.fillRect(0, 0, r * 4, r * 4); glowCache.set(key, g);
+    g = document.createElement('canvas'); g.width = g.height = bucket * 4; const c = g.getContext('2d');
+    const gr = c.createRadialGradient(bucket * 2,bucket * 2,0,bucket * 2,bucket * 2,bucket * 2); gr.addColorStop(0, col); gr.addColorStop(.35, col + '99'); gr.addColorStop(1, col + '00');
+    c.fillStyle = gr; c.fillRect(0,0,bucket*4,bucket*4);glowCache.set(key,g,g.width*g.height);
   }
-  const a = ctx.globalAlpha; ctx.globalAlpha = a * alpha; ctx.drawImage(g, x - r * 2, y - r * 2); ctx.globalAlpha = a;
+  const a = ctx.globalAlpha; ctx.globalAlpha = a * alpha; ctx.drawImage(g,x-r*2,y-r*2,r*4,r*4); ctx.globalAlpha = a;
 }
 // a glowing stroke without shadowBlur: wide faint pass, then the real line
 export function glowStroke(col, w, path) {
@@ -139,7 +141,7 @@ export class Enemy {
   traceBlade() { traceEnemyBlade(this,swingAngle); }
   draw() {
     const sx = worldToScreen(this.wx);
-    if (sx < -90 || sx > VW + 90) return;
+    if (!inView(this.wx,this.y,cam,VW,VH,Math.max(160,this.w||0,this.h||0))) return;
     if (this.dead && this.deathT <= 0) return;
     ctx.save();
     ctx.globalAlpha = this.dead ? this.deathT / 50 : (this.type.alpha ? this.type.alpha(this) : 1);
