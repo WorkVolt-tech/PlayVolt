@@ -32,6 +32,7 @@ export function press(action,source='touch') {
 }
 export function release(action,source='touch') { const set=sources.get(action);set?.delete(source);held[action]=!!set?.size;if(!held[action])sources.delete(action); }
 document.addEventListener('keydown', e => {
+  if (!S.byCode) return; // Other game modes own their keyboard input before the solo engine starts.
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.key === 'Escape') {                       // Escape only ever closes things (Armory, skill strip); world panels close themselves
     if (S.onEscape && S.onEscape()) { e.preventDefault(); return; }
@@ -45,7 +46,7 @@ document.addEventListener('keydown', e => {
   if (e.repeat) return;
   acts.forEach(a=>press(a,'key:'+e.code));
 });
-document.addEventListener('keyup', e => { const acts = S.byCode[e.code]; if (acts) acts.forEach(a=>release(a,'key:'+e.code)); });
+document.addEventListener('keyup', e => { const acts = S.byCode?.[e.code]; if (acts) acts.forEach(a=>release(a,'key:'+e.code)); });
 // If the browser window loses keyboard focus (another app, a system pop-up such as Windows' Sticky Keys
 // prompt, the address bar…), key presses stop reaching the game. Pause and say so instead of silently
 // ignoring input; any click or key press on the page resumes.
