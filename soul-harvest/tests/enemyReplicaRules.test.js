@@ -16,7 +16,7 @@ test('enemy replicas stay within confirmed positions and attack phase',()=>{
 });
 test('new generation and long network gap reset interpolation',()=>{
  const p=nextEnemyPose(null,{generation:1,x:0,y:0,state:'chase',stateT:0,animT:0},0);
- for(const [gen,now] of [[2,80],[1,500]]){
+ for(const [gen,now] of [[2,80],[1,950]]){
   const n=nextEnemyPose(p,{generation:gen,x:50,y:20,state:'chase',stateT:0,animT:0},now);
   assert.equal(n.duration,0);assert.equal(sampleEnemyPose(n,now).x,50);
  }
@@ -68,4 +68,32 @@ test('replicas preserve original signature and challenge art and timed enemy eff
  assert.equal(peer.vx,2);assert.equal(peer.rise,120);assert.equal(peer.frozen,520);assert.equal(peer.broken,920);assert.deepEqual(peer.marks,original.marks);assert.deepEqual(peer.ring,{max:90,col:'#ffaa55',life:180});
  applyEnemyVisualState(peer,packet,300);assert.equal(peer.ring,null);
  applyEnemyVisualState(peer,{},0);assert.equal(peer.vx,0);assert.equal(peer.marks,null);
+});
+
+test('irregular enemy snapshots start at displayed location without position or animation rewind',()=>{
+ let p=nextEnemyPose(null,{generation:1,x:0,y:0,state:'chase',stateT:0,animT:0},0);
+ let now=0;
+ for(const gap of [80,260,90,310,70,150,60]){
+  now+=gap;
+  const displayed=sampleEnemyPose(p,now);
+  const next=nextEnemyPose(p,{generation:1,x:p.x+20,y:0,state:'chase',stateT:0,animT:Math.floor(now/16.67)},now);
+  assert.equal(sampleEnemyPose(next,now).x,displayed.x);
+  assert.ok(sampleEnemyPose(next,now).animT>=displayed.animT);
+  assert.ok(next.duration>0&&next.duration<=380);
+  p=next;
+ }
+ const duplicate=nextEnemyPose(p,{generation:1,x:p.x,y:p.y,state:p.state,stateT:p.stateT,animT:p.animT},now+20);
+ assert.equal(duplicate.fromX,sampleEnemyPose(p,now+20).x);
+ assert.ok(duplicate.duration<=p.duration);
+});
+import {resumeMap,safeResumePosition} from '../src/game/world/resumeLocation.js';
+test('refresh uses saved map rather than checkpoint and only restores supported safe coordinates',()=>{
+ const m={w:1000,h:390,ground:[[0,350,1000,40]],plats:[[300,230,150]]},maps={haven:m,road1:m,trial:{...m,mode:'survival'},practice_lab:{...m,mode:'practice'}};
+ assert.equal(resumeMap({map:'road1'},maps,'haven','haven'),'road1');
+ assert.equal(resumeMap({map:'trial'},maps,'haven','haven'),'trial');
+ for(const map of ['practice_lab','missing','constructor'])assert.equal(resumeMap({map},maps,'haven','haven'),'haven');
+ const floor=[{wx:0,y:350,w:1000,h:40,kind:'solid'}],p={x:320,y:331};
+ assert.deepEqual(safeResumePosition(p,m,floor),p);
+ assert.equal(safeResumePosition({x:320,y:160},m,floor),null);
+ assert.equal(safeResumePosition(p,m,[...floor,{wx:310,y:290,w:20,h:60,kind:'solid'}]),null);
 });
