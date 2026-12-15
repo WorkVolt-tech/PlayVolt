@@ -93,6 +93,34 @@ function ControlsLine({ binds }) {
 function App({online=false,selfId=null,initialLook=null,onMenu,onLeaveRoom,onLogout,flushRewards}) {
   const [partyStatus,setPartyStatus]=useState('Solo'),[roomView,setRoomView]=useState(null);
   const [padName,setPadName]=useState('');
+  const [keyboardFull,setKeyboardFull]=useState(false);
+  const fullscreenWrap=useRef(null), fullscreenActive=useRef(false), nativeFullscreen=useRef(false);
+  const exitKeyboardFull=()=>{
+    fullscreenActive.current=false;
+    setKeyboardFull(false);
+    if(document.fullscreenElement===fullscreenWrap.current)document.exitFullscreen?.().catch(()=>{});
+  };
+  const toggleKeyboardFull=e=>{
+    e.currentTarget.blur();
+    if(fullscreenActive.current){exitKeyboardFull();return;}
+    // Release only touch actions; held physical keyboard/gamepad sources remain independent.
+    for(const action of ['left','right','up','down','jump','attack','dash','skill1','skill2','hpPotion','mpPotion'])host.current?.release(action,'touch');
+    fullscreenWrap.current?.querySelectorAll('.controller .pressed').forEach(b=>b.classList.remove('pressed'));
+    fullscreenActive.current=true;
+    setKeyboardFull(true);
+    const el=fullscreenWrap.current;
+    if(el?.requestFullscreen){
+      try{Promise.resolve(el.requestFullscreen()).catch(()=>{});}catch{}
+    }
+  };
+  useEffect(()=>{
+    const sync=()=>{
+      if(document.fullscreenElement===fullscreenWrap.current && fullscreenWrap.current){nativeFullscreen.current=true;}
+      else if(nativeFullscreen.current){nativeFullscreen.current=false;fullscreenActive.current=false;setKeyboardFull(false);}
+    };
+    document.addEventListener('fullscreenchange',sync);
+    return()=>document.removeEventListener('fullscreenchange',sync);
+  },[]);
   const padUI=useRef({});
  const [pauseMenu,setPauseMenu]=useState(false),[returning,setReturning]=useState(false),[menuError,setMenuError]=useState('');
   const [loadout, setLoadout] = useState(()=>({ ...loadLoadout(), ...(initialLook?{look:initialLook}: {}) }));
@@ -104,7 +132,7 @@ function App({online=false,selfId=null,initialLook=null,onMenu,onLeaveRoom,onLog
   const open = useRef({ armory: false, picker: null }); open.current = { armory, picker };
   useEffect(() => {
     host.current = startPhaser({ parent: 'stage', loadout, onEquipmentSwitch:gear=>equipmentChange.current?.(gear), onArmoryKey: () => host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a => a?false:LAB?'lab':true), onWorldUI: p => (p && (p.kind === 'class' || p.kind === 'wsoul') ? setArmory(p.kind) : setPanel(p)),
-      onEscape: () => { const o = open.current; if (o.armory) { setArmory(false); return true; } if (o.picker !== null) { setPicker(null); return true; } if(onMenu){setPauseMenu(v=>!v);return true;} return false; } });
+      onEscape: () => { const o = open.current; if (o.armory) { setArmory(false); return true; } if (o.picker !== null) { setPicker(null); return true; } if(fullscreenActive.current){exitKeyboardFull();return true;} if(onMenu){setPauseMenu(v=>!v);return true;} return false; } });
     const stop=online?startPartySync(host.current,setPartyStatus,flushRewards,{selfId,onRoom:setRoomView}):()=>{};
     // Synchronous local recovery save before reload, including mobile tab suspension.
     const checkpoint=()=>{try{host.current?.world()?.save();}catch{}};
@@ -126,8 +154,18 @@ function App({online=false,selfId=null,initialLook=null,onMenu,onLeaveRoom,onLog
   useEffect(()=>startGamepad({press:a=>host.current?.press(a,'gamepad'),release:a=>host.current?.release(a,'gamepad'),ui:()=>padUI.current,onConnection:setPadName}),[]);
   const exit=async(action)=>{if(returning)return;setReturning(true);setMenuError('');try{const w=host.current?.world();if(!w)throw Error('Game is still loading');if(w.practiceInfo())w.exitPractice();w.save();await action();}catch(e){setMenuError(e.message||String(e));setReturning(false);}};
   return (
-    <div id="wrap">
-      <div className="sh-game-top"><div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩ <small> · {online?partyStatus:'Solo'}</small></div><QuickEquipmentSwitch hostRef={host} binds={binds} disabled={!!(armory||panel||picker!==null||pauseMenu)}/>{onMenu&&<button className="sh-menu-toggle" onClick={()=>setPauseMenu(true)} aria-label="Game menu">☰ Menu</button>}</div>
+    <div id="wrap" ref={fullscreenWrap} className={keyboardFull?'sh-keyboard-fullscreen':''}>
+      <style>{`
+        #wrap.sh-keyboard-fullscreen { position:fixed; inset:0; width:100%; max-width:none; height:100%; height:100dvh; min-height:0; display:flex; flex-direction:column; background:#060008; overflow:hidden; padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); z-index:100; }
+        #wrap.sh-keyboard-fullscreen .sh-game-top { position:relative; inset:auto; flex:none; padding: max(4px,env(safe-area-inset-top)) 6px 4px; }
+        #wrap.sh-keyboard-fullscreen #gc { flex:1 1 0; min-height:0; border-width:0; }
+        #wrap.sh-keyboard-fullscreen #stage { height:100%; width:100%; aspect-ratio:auto!important; }
+        #wrap.sh-keyboard-fullscreen #hud { flex:none; order:0; padding-right:8px; flex-wrap:wrap; }
+        #wrap.sh-keyboard-fullscreen #controls, #wrap.sh-keyboard-fullscreen #skillbar, #wrap.sh-keyboard-fullscreen .controller, #wrap.sh-keyboard-fullscreen .sh-pad-status { display:none!important; }
+        .sh-fullscreen-toggle { flex:none; white-space:nowrap; min-width:0; }
+        @media(max-width:500px){ .sh-fullscreen-toggle { padding:4px 7px; font-size:10px; } }
+      `}</style>
+      <div className="sh-game-top"><div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩ <small> · {online?partyStatus:'Solo'}</small></div><QuickEquipmentSwitch hostRef={host} binds={binds} disabled={!!(armory||panel||picker!==null||pauseMenu)}/><button type="button" className="sh-menu-toggle sh-fullscreen-toggle" aria-pressed={keyboardFull} aria-label={keyboardFull?'Exit fullscreen and restore touch controls':'Fullscreen keyboard mode'} onClick={toggleKeyboardFull}>{keyboardFull?'⤡ Exit fullscreen':'⤢ Fullscreen'}</button>{onMenu&&<button className="sh-menu-toggle" onClick={()=>setPauseMenu(true)} aria-label="Game menu">☰ Menu</button>}</div>
       <GameDom onArmory={openArmory} onMap={openMap} onPress={press} onRelease={release} onSwap={swap} onCycle={cycle} />
       <ControlsLine binds={binds} />
       {padName&&<details className="sh-pad-status"><summary>🎮 Controller connected</summary><small>{padName} · {GAMEPAD_HELP}</small></details>}
