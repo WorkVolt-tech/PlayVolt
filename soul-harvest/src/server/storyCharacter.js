@@ -72,7 +72,7 @@ export function createStoryCharacterLoader({readApprovedCharacter}){
  };
 }
 
-function initializeCharacter(seat,raw,testFixture=false){
+export function initializeCharacter(seat,raw,testFixture=false){
   const {progress,kit,rank,attrs,hp,mp}=calculate(raw,testFixture);
   const f={id:seat.id,userId:seat.guest?null:seat.userId,guest:seat.guest,rewardEligible:!seat.guest,level:progress.level,xp:Math.min(progress.xp,xpFor(progress.level)-1),xpNext:xpFor(progress.level),w:22,h:36,hp,maxHp:hp,mp,maxMp:mp,vx:0,vy:0,dir:1,onGround:false,dead:false,clock:0,animT:0,iframes:0,dodgeT:0,dashCD:0,dashT:0,dashing:false,dashDir:1,guardStart:-1e9,airJumps:1,airDash:true,coyote:0,jumpBuf:0,wallKick:0,stunT:0,chillT:0,wraith:false,wraithT:0,atk:null,atkBox:null,potions:{...progress.potions},potionCD:0};
   Object.defineProperty(f,'wx',{get(){return this.x;},set(v){this.x=v;},configurable:true});

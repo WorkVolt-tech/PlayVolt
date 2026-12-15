@@ -21,7 +21,8 @@ export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,re
  if(typeof store?.transact!=='function'||typeof clock!=='function'||!Number.isInteger(leaseMs)||leaseMs<1000||leaseMs>60000)throw Error('trusted session store required');
  function checkIds(id,owner){if(!validId(id)||!validId(owner))throw Error('invalid session or owner');}
  function wrap(runtime,initial,seats){
-  let record=initial,closed=false,busy=false,pending=clone(record.pendingRewards||[]);
+  let record=initial,closed=false,busy=false,pending=clone(record.pendingRewards||[]),pendingBarriers=clone(record.pendingBarriers||[]);
+  const seen=new Set(runtime.snapshot().barriers?.broken||[]);
   const accounts=new Map(seats.filter(s=>s.character.fighter.rewardEligible&&!s.character.fighter.guest).map(s=>[s.character.fighter.id,s.character.fighter.userId]));
   const claimed=clone(record.claimedChests||{});
   for(const s of seats){const id=s.character.fighter.id;if(accounts.has(id)){const saved=s.character.progress.chestClaims||{};claimed[id]={...Object.fromEntries(Object.keys(saved).map(k=>[k,true])),...claimed[id]};}}
@@ -34,15 +35,24 @@ export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,re
      const old=validate(raw,record.id);
      if(old.owner!==record.owner||old.epoch!==record.epoch||old.revision!==record.revision||now>=old.leaseUntil)throw Error('stale session ownership');
      if(cp.frame<old.checkpoint.frame||cp.commands.length<old.checkpoint.commands.length)throw Error('checkpoint rollback');
-     return bounded({...old,revision:old.revision+1,owner:release?null:old.owner,leaseUntil:release?0:now+leaseMs,checkpoint:cp,pendingRewards:pending,claimedChests:claimed});
+     return bounded({...old,revision:old.revision+1,owner:release?null:old.owner,leaseUntil:release?0:now+leaseMs,checkpoint:cp,pendingRewards:pending,pendingBarriers,claimedChests:claimed});
     });
     record=validate(next,record.id);
     if(release||clock()>=record.leaseUntil)closed=true;
     return {revision:record.revision,epoch:record.epoch,frame:record.checkpoint.frame,closed};
    }catch(e){closed=true;throw e;}finally{if(!hold||closed)busy=false;}
   }
+  function collectBarriers(){if(!barriers)return;const s=runtime.snapshot();for(const id of s.barriers?.broken||[]){if(seen.has(id))continue;seen.add(id);for(const p of s.players){const userId=accounts.get(p.id);if(userId&&p.connected&&!p.dead)pendingBarriers.push({userId,map:s.map,journey:record.checkpoint.roster.find(r=>r.id===p.id).progress.journey,broken:[id]});}}}
+  async function saveProgress(release=false){
+   collectBarriers();if(!pendingBarriers.length)return persist(release);
+   await persist(false,true);
+   try{for(const entry of record.pendingBarriers||[])await barriers.settle(entry);
+    const next=await store.transact(record.id,(raw,now)=>{const old=validate(raw,record.id);if(old.owner!==record.owner||old.epoch!==record.epoch||old.revision!==record.revision||now>=old.leaseUntil)throw Error('stale barrier acknowledgement');return bounded({...old,revision:old.revision+1,pendingBarriers:[],owner:release?null:old.owner,leaseUntil:release?0:now+leaseMs});});record=validate(next,record.id);pendingBarriers=[];if(release)closed=true;return {revision:record.revision,epoch:record.epoch,frame:record.checkpoint.frame,closed};
+   }catch(e){closed=true;throw e;}finally{busy=false;}
+  }
   async function flushRewards(){
    if(!rewards||typeof rewards.settle!=='function')throw Error('reward service unavailable');
+   await saveProgress(false);
    await persist(false,true);
    try{
     if(closed||clock()>=record.leaseUntil)throw Error('session ownership unavailable');
@@ -54,13 +64,17 @@ export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,re
   return {
    submit(id,intent){available();return runtime.submit(id,intent);},
    setConnected(id,value){available();return runtime.setConnected(id,value);},
-   tick(dt){available();const out=runtime.tick(dt);if(rewards){for(const event of out.defeats||[])if(!event.minion)for(const seatId of event.eligibleSeats||[]){const userId=accounts.get(seatId);if(userId)pending.push({userId,event:clone(event)});}if(pending.length>1024){closed=true;throw Error('reward outbox capacity exceeded');}}return out;},
+   tick(dt){available();const out=runtime.tick(dt);collectBarriers();if(rewards){for(const event of out.defeats||[])if(!event.minion)for(const seatId of event.eligibleSeats||[]){const userId=accounts.get(seatId);if(userId)pending.push({userId,event:clone(event)});}if(pending.length>1024){closed=true;throw Error('reward outbox capacity exceeded');}}return out;},
    flushRewards,
    async flushBarriers(){
     available();if(!barriers||typeof barriers.settle!=='function')throw Error('barrier service unavailable');
     const snapshot=runtime.snapshot(),broken=snapshot.barriers?.broken||[];
     await persist(false,true);
     try{const results=[];for(const p of snapshot.players){const userId=accounts.get(p.id);if(userId&&p.connected&&!p.dead)results.push(await barriers.settle({userId,map:snapshot.map,journey:record.checkpoint.roster.find(s=>s.id===p.id).progress.journey,broken}));}return results;}catch(e){closed=true;throw e;}finally{busy=false;}
+   },
+   async turnInRescue(id,qid){
+    available();if(typeof barriers?.turnIn!=='function')throw Error('rescue service unavailable');const userId=accounts.get(id),event=runtime.rescueIntent(id,qid);if(!userId||!event)return null;
+    await saveProgress(false);await persist(false,true);try{return await barriers.turnIn({userId,...event});}catch(e){closed=true;throw e;}finally{busy=false;}
    },
    async openChest(id,chestId){
     available();if(!chests||typeof chests.settle!=='function')throw Error('chest service unavailable');
@@ -74,7 +88,7 @@ export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,re
     }catch(e){closed=true;throw e;}finally{busy=false;}
    },
    snapshot(){available();return {...runtime.snapshot(),claimedChests:clone(claimed)};},
-   save:()=>persist(false),close:()=>persist(true),
+   save:()=>saveProgress(false),close:()=>saveProgress(true),
    ownership:()=>({revision:record.revision,epoch:record.epoch,leaseUntil:record.leaseUntil,closed})
   };
  }
@@ -95,7 +109,7 @@ export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,re
    return bounded({...old,revision:old.revision+1,epoch:old.epoch+1,owner,leaseUntil:now+leaseMs});
   }),id);
   // Failed replay keeps claim fenced until expiry; never overwrites last checkpoint.
-  const runtime=restoreRecoverableStoryMap(record.checkpoint,{seats});
+  const runtime=restoreRecoverableStoryMap(record.checkpoint,{seats,approvedSessionReplay:true});
   if(clock()>=record.leaseUntil)throw Error('session lease expired during recovery');
   return wrap(runtime,record,seats);
  }

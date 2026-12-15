@@ -1,3 +1,4 @@
+import {initializeCharacter} from './storyCharacter.js';
 // Internal bounded recovery by deterministic input replay. Never accept this record from clients.
 // This is an opt-in preview prototype, not durable storage or reward processing.
 import {createStoryMapRuntime} from './storyMapRuntime.js';
@@ -46,13 +47,19 @@ export function createRecoverableStoryMap(map,{seats,seed}={}){
   if(overflow)throw Error('recovery replay budget exceeded');
   return copy({version:STORY_RECOVERY_VERSION,map,seed,frame,roster,commands,proof:{rng:rng.snapshot(),map:runtime.checkpoint(),playerState:runtime.recoveryState()}});
  }
- return {submit,setConnected,tick,commandCount:()=>commands.length,snapshot:runtime.snapshot,renderSnapshot:runtime.renderSnapshot,checkpoint:runtime.checkpoint,chestIntent:runtime.chestIntent,recoveryCheckpoint};
+ return {submit,setConnected,tick,commandCount:()=>commands.length,snapshot:runtime.snapshot,renderSnapshot:runtime.renderSnapshot,checkpoint:runtime.checkpoint,chestIntent:runtime.chestIntent,rescueIntent:runtime.rescueIntent,recoveryCheckpoint};
 }
 // Restore uses fresh server-approved characters. Replayed defeat events are discarded,
 // not sent to a reward system. No wall-clock time elapses while the session is stopped.
-export function restoreRecoverableStoryMap(record,{seats}={}){
+export function restoreRecoverableStoryMap(record,{seats,approvedSessionReplay=false}={}){
  if(!record||record.version!==STORY_RECOVERY_VERSION||!validSeed(record.seed)||!Number.isInteger(record.frame)||record.frame<0||record.frame>STORY_RECOVERY_MAX_FRAMES||!Array.isArray(record.commands)||record.commands.length>STORY_RECOVERY_MAX_COMMANDS||!record.proof)throw Error('invalid recovery checkpoint');
- if(canonical(rosterOf(seats))!==canonical(record.roster))throw Error('recovery character or roster mismatch');
+ if(canonical(rosterOf(seats))!==canonical(record.roster)){
+  if(!approvedSessionReplay)throw Error('recovery character or roster mismatch');
+  const fresh=rosterOf(seats),identity=r=>r.map(s=>({id:s.id,userId:s.userId,guest:s.guest,journey:s.progress.journey,spawn:s.spawn}));
+  if(canonical(identity(fresh))!==canonical(identity(record.roster)))throw Error('recovery seat identity or journey mismatch');
+  // Replay the server-owned original roster, not the newly rewarded build. Never use client checkpoints.
+  seats=record.roster.map(s=>({spawn:s.spawn,character:initializeCharacter({id:s.id,userId:s.userId,guest:s.guest},s.progress)}));
+ }
  const session=createRecoverableStoryMap(record.map,{seats,seed:record.seed});
  let at=0;
  for(const cmd of record.commands){

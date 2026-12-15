@@ -99,6 +99,7 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
    potions:p.fighter.potions,potionCD:p.fighter.potionCD,iframes:p.fighter.iframes,dodgeT:p.fighter.dodgeT,stunT:p.fighter.stunT,chillT:p.fighter.chillT,dot:p.fighter.dot??null
   }));
  }
+ function rescueIntent(seatId,qid){if(faulted||stepping)return null;const f=players.get(seatId)?.fighter,n=m.npcs?.find(n=>n.quest===qid);if(!f||!n||!f.rewardEligible||f.guest||!f.connected||f.dead||f.hp<=0||Math.abs(f.x-n.x)>45||Math.abs(f.y+f.h/2-n.y)>60||!enemy.terrain.barriers?.snapshot().broken.includes('cage_'+qid))return null;return {map,journey,qid};}
  function chestIntent(seatId,id){if(faulted||stepping)return null;const p=players.get(seatId);return authorizeChest({map,id,fighter:p?.fighter,platforms:enemy.terrain.platforms,journey});}
- return {submit,setConnected,tick,snapshot,renderSnapshot,checkpoint,recoveryState,chestIntent};
+ return {submit,setConnected,tick,snapshot,renderSnapshot,checkpoint,recoveryState,chestIntent,rescueIntent};
 }
