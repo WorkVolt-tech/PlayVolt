@@ -17,7 +17,7 @@ function validate(record,id){
  if(!record||record.version!==STORY_SESSION_STORAGE_VERSION||record.id!==id||!Number.isSafeInteger(record.revision)||record.revision<1||!Number.isSafeInteger(record.epoch)||record.epoch<1||!(record.owner===null||validId(record.owner))||!Number.isFinite(record.leaseUntil)||!record.checkpoint)throw Error('invalid stored session');
  return record;
 }
-export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,rewards=null,chests=null}={}){
+export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,rewards=null,chests=null,barriers=null}={}){
  if(typeof store?.transact!=='function'||typeof clock!=='function'||!Number.isInteger(leaseMs)||leaseMs<1000||leaseMs>60000)throw Error('trusted session store required');
  function checkIds(id,owner){if(!validId(id)||!validId(owner))throw Error('invalid session or owner');}
  function wrap(runtime,initial,seats){
@@ -56,6 +56,12 @@ export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,re
    setConnected(id,value){available();return runtime.setConnected(id,value);},
    tick(dt){available();const out=runtime.tick(dt);if(rewards){for(const event of out.defeats||[])if(!event.minion)for(const seatId of event.eligibleSeats||[]){const userId=accounts.get(seatId);if(userId)pending.push({userId,event:clone(event)});}if(pending.length>1024){closed=true;throw Error('reward outbox capacity exceeded');}}return out;},
    flushRewards,
+   async flushBarriers(){
+    available();if(!barriers||typeof barriers.settle!=='function')throw Error('barrier service unavailable');
+    const snapshot=runtime.snapshot(),broken=snapshot.barriers?.broken||[];
+    await persist(false,true);
+    try{const results=[];for(const p of snapshot.players){const userId=accounts.get(p.id);if(userId&&p.connected&&!p.dead)results.push(await barriers.settle({userId,map:snapshot.map,journey:record.checkpoint.roster.find(s=>s.id===p.id).progress.journey,broken}));}return results;}catch(e){closed=true;throw e;}finally{busy=false;}
+   },
    async openChest(id,chestId){
     available();if(!chests||typeof chests.settle!=='function')throw Error('chest service unavailable');
     const userId=accounts.get(id),event=runtime.chestIntent(id,chestId);if(!userId||!event)return null;

@@ -12,11 +12,11 @@ import {walkEnemy,patrolEnemy,driftEnemy,separateGroundEnemies} from '../game/co
 import {beginEnemyAttack,enemyAttackProgress,advanceEnemyAttack,traceEnemyBlade,resolvePartyEnemyContacts} from '../game/combat/enemyAttackRules.js';
 import {reactEnemy,stepEnemyState,enemyWaveContact} from '../game/combat/enemyStateRules.js';
 export const SUPPORTED_STORY_BOSSES=Object.freeze(['warden','roadwarden','hollowstag','gravekeeper','toadking','artificer','rimetroll','mirrorknight','thornwing','colossus','bogmother','clockwork','frostwraith','seraph','devourer','archivist','sovereign']);
-export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,resolveDamage,onDefeat=()=>{},onCut=()=>{},checkpoint=null}){
+export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,resolveDamage,onDefeat=()=>{},onCut=()=>{},checkpoint=null,barrierProgress=null}){
  const m=Object.hasOwn(MAPS,map)?MAPS[map]:null;
  if(!m||(m.boss&&(!SUPPORTED_STORY_BOSSES.includes(m.boss.t)))||m.mode||m.dailyBoss||m.curse)throw Error('unsupported enemy lifecycle map '+map);
  if(typeof resolveDamage!=='function')throw Error('trusted defense resolver required');
- const terrain=createStoryTerrain(map,checkpoint?.now??0,checkpoint?.terrain??null),encounter=createStoryEncounters(map,{party,journey});
+ const terrain=createStoryTerrain(map,checkpoint?.now??0,checkpoint?.terrain??null,barrierProgress),encounter=createStoryEncounters(map,{party,journey});
  let players=party,now=0,nextMinion=0;
  const entities=new Map(),slots=new Map(),pinned=new Map();
  const target=e=>pinned.get(e.key)||enemyTarget(e,players,e.isBoss?{range:Infinity,height:Infinity}:undefined);

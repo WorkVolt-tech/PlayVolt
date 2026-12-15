@@ -21,11 +21,14 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
  // Stable order independent of roster arrival order. No mid-map roster changes yet.
  const ordered=[...seats].sort((a,b)=>a.character.fighter.id<b.character.fighter.id?-1:a.character.fighter.id>b.character.fighter.id?1:0);
  const party=ordered.map(s=>{const f=s.character.fighter;Object.assign(f,{map,x:s.spawn.x,y:s.spawn.y,connected:true});return f;});
+ // Shared geometry is conservative: pre-open only barriers cleared by every seat.
+ const progress=ordered.map(s=>s.character.progress);
+ const barrierProgress={broken:new Set((progress[0].broken||[]).filter(id=>progress.every(p=>p.broken?.includes(id)))),flags:Object.fromEntries(Object.entries(progress[0].flags||{}).filter(([k,v])=>v&&progress.every(p=>p.flags?.[k])))};
  const players=new Map();let frame=0,stepping=false,faulted=false,events=[];
  let clashes;
- const enemy=createStoryEnemyRuntime(map,{party,journey,random,
+ const enemy=createStoryEnemyRuntime(map,{party,journey,random,barrierProgress,
   resolveDamage:(f,hit)=>{const p=players.get(f.id);if(p?.fighter!==f)return false;if(clashes?.contact(p,hit)===true)return true;const before=f.hp;const result=p.resolveDamage(hit);if(f.hp<before&&clashes?.locked(p))clashes.release(f.id,true);return result;},
-  onDefeat:event=>{const eligibleSeats=party.filter(f=>f.rewardEligible&&f.connected!==false&&!f.dead&&f.hp>0&&f.map===map&&Math.abs(f.x-event.x)<900&&Math.abs(f.y-event.y)<520).map(f=>f.id);events.push({...event,frame,journey,eligibleSeats});}
+  onDefeat:event=>{const eligibleSeats=party.filter(f=>f.rewardEligible&&f.connected!==false&&!f.dead&&f.hp>0&&f.map===map&&Math.abs(f.x-event.x)<900&&Math.abs(f.y-event.y)<520).map(f=>f.id);events.push({...event,frame,journey,eligibleSeats});if(event.bossFlag&&!event.minion)enemy.terrain.barriers?.unlock({[event.bossFlag]:true});}
  });
  clashes=createStoryClashes({entities:enemy.entities,terrain:enemy.terrain});
  const arena=createStoryOffenseArena(enemy);
@@ -61,6 +64,7 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
      // Target statuses already advanced once in the original upkeep phase.
     }
    });
+   enemy.terrain.barriers?.advance(dt);
    clashes.prune();for(const p of players.values())p.visual.advance(frame);
    return {frame,advanced:true,defeats:events.map(e=>({...e}))};
   }catch(error){faulted=true;throw error;}
@@ -78,7 +82,7 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
  }
  function snapshot(){
   if(stepping||faulted)throw Error('map snapshot unavailable');
-  return {map,frame,clock:enemy.clock(),clashes:clashes.snapshot(),players:[...players.values()].map(({fighter:f,input,skillCooldowns})=>({id:f.id,guest:f.guest,connected:f.connected,dead:!!f.dead,x:f.x,y:f.y,vx:f.vx,vy:f.vy,dir:f.dir,hp:f.hp,maxHp:f.maxHp,mp:f.mp,maxMp:f.maxMp,level:f.level,ack:input.seq,cooldowns:[...skillCooldowns]})),enemies:[...enemy.entities.values()].map(e=>({key:e.key,typeId:e.typeId,generation:e.generation,x:e.wx,y:e.y,hp:e.hp,maxHp:e.maxHp,dead:!!e.dead,hidden:!!e.hidden,dir:e.dir,state:e.state}))};
+  return {map,frame,barriers:enemy.terrain.barriers?.snapshot()??null,clock:enemy.clock(),clashes:clashes.snapshot(),players:[...players.values()].map(({fighter:f,input,skillCooldowns})=>({id:f.id,guest:f.guest,connected:f.connected,dead:!!f.dead,x:f.x,y:f.y,vx:f.vx,vy:f.vy,dir:f.dir,hp:f.hp,maxHp:f.maxHp,mp:f.mp,maxMp:f.maxMp,level:f.level,ack:input.seq,cooldowns:[...skillCooldowns]})),enemies:[...enemy.entities.values()].map(e=>({key:e.key,typeId:e.typeId,generation:e.generation,x:e.wx,y:e.y,hp:e.hp,maxHp:e.maxHp,dead:!!e.dead,hidden:!!e.hidden,dir:e.dir,state:e.state}))};
  }
  // Diagnostic only: enemy checkpoint is serializable, player closures/inputs/RNG are not restored.
  // Never pass this object to a client or use it as a resumable save.
