@@ -60,6 +60,26 @@ const run=()=>{
   }
   rows.push({weapon:id,frames:n,moves:names,movementFrames:Object.keys(movement).length*2});
  }
+ // Verify the staff grip on the real hero canvas, including receiving-client poses.
+ const staffKit=resolveLoadout({gear:{...DEFAULT_LOADOUT.gear,weapon:'gnarled_staff'}}),staffMoves=buildMoves(staffKit.gear.weapon,staffKit.stats);
+ const staffPose={dir:1,onGround:true,x:130,y:120,vx:0,vy:0,animT:0,runPhase:0,lean:0,flip:0,squash:0,castT:0};
+ const staffStates={idle:{},run:{vx:3.7,runPhase:1.2},rise:{onGround:false,vy:-6},fall:{onGround:false,vy:5},glide:{onGround:false,gliding:true,vy:1,vx:2},dash:{dashing:true,vx:8},guard:{guarding:true},crouch:{crouching:true,crouchAmt:1},cast:{castT:150,castId:'fire'},hang:{onGround:false,hang:true},climb:{onGround:false,climb:true},wall:{onGround:false,cling:true}};
+ const staffRows=[];let staffAudit=null;globalThis.__partyWeaponPoseAudit=v=>{if(v.weapon==='staff')staffAudit=v;};
+ try{
+  for(const [name,state] of Object.entries(staffStates))for(const dir of [-1,1])for(const remote of [false,true]){
+   staffAudit=null;ctx.clearRect(0,0,260,240);drawHero(ctx,130,120,remoteHeroPose({...staffPose,...state,dir,partyRemote:remote},staffKit),staffKit);
+   const a=staffAudit;if(!a||!a.carrying||a.gripY<1||!Number.isFinite(a.gripX)||a.dir!==dir)throw Error('Staff held too high '+name+' '+JSON.stringify(a));
+   if(a.remote!==remote)throw Error('Staff peer audit missing');
+   if(['idle','run','rise','fall','glide'].includes(name)&&a.gripY<2.8)throw Error('Staff hip grip regressed '+name);
+   if(state.onGround!==false){const bottom=a.bodyY+a.gripY+Math.max(-16*Math.sin(a.angle),40*Math.sin(a.angle),43*Math.sin(a.angle)+6);if(bottom>18)throw Error('Staff clips floor '+name+' '+bottom);}
+   staffRows.push({name,dir,remote,gripY:a.gripY,angle:a.angle});
+  }
+  for(const d of staffMoves.combo)for(const dir of [-1,1]){
+   staffAudit=null;const def={...d,shot:!!d.shot};drawHero(ctx,130,120,remoteHeroPose({...staffPose,dir,atk:{def,t:d.a0}},staffKit),staffKit);
+   if(!staffAudit||staffAudit.carrying||Math.abs(staffAudit.angle-d.aim)>1e-8)throw Error('Staff firing aim changed');
+  }
+ }finally{delete globalThis.__partyWeaponPoseAudit;}
+ globalThis.__staffGripResult=staffRows;
  // Verify the actual whip renderer rather than only testing its geometry.
  const whipKit=resolveLoadout({gear:{...DEFAULT_LOADOUT.gear,weapon:'thorn_whip'}});
  const whipPose={dir:1,onGround:true,x:130,y:120,vx:0,vy:0,animT:0,runPhase:0,lean:0,flip:0,squash:0,castT:0};
@@ -100,6 +120,6 @@ const run=()=>{
  return rows;
 };globalThis.__weaponAnimationResult=run();
 `;
-const bundle=await build({stdin:{contents:source,resolveDir:process.cwd(),sourcefile:'weapon-animation-check.js'},bundle:true,write:false,format:'iife',platform:'browser',define:{'import.meta.env':'{}'}});
+const bundle=await build({stdin:{contents:source,resolveDir:process.cwd(),sourcefile:'weapon-animation-check.js'},bundle:true,write:false,format:'iife',platform:'browser',define:{'import.meta.env':'{"VITE_SOUL_HARVEST_WEAPON_AUDIT":"true"}'}});
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-try{const page=await browser.newPage();await page.setContent('<html><body></body></html>');const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addScriptTag({content:bundle.outputFiles[0].text});const rows=await page.evaluate(()=>globalThis.__weaponAnimationResult);assert.deepEqual(errors,[]);assert.equal(rows?.length,17);console.log('WEAPON_CANVAS '+JSON.stringify(rows));const elements=await page.evaluate(()=>globalThis.__elementSwingResult);assert.equal(elements?.length,7);console.log('REMOTE_ELEMENT_SWINGS '+JSON.stringify(elements));const whip=await page.evaluate(()=>globalThis.__whipRetractResult);assert.equal(whip?.length,2);console.log('WHIP_RETRACT_SPIN_CANVAS '+JSON.stringify(whip));const cleave=await page.evaluate(()=>globalThis.__cleaveDirectionResult);assert.equal(cleave?.length,2);console.log('ABYSSAL_CLEAVE_DIRECTION_CANVAS '+JSON.stringify(cleave));}finally{await browser.close();}
+try{const page=await browser.newPage();await page.setContent('<html><body></body></html>');const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addScriptTag({content:bundle.outputFiles[0].text});const rows=await page.evaluate(()=>globalThis.__weaponAnimationResult);assert.deepEqual(errors,[]);assert.equal(rows?.length,17);console.log('WEAPON_CANVAS '+JSON.stringify(rows));const staff=await page.evaluate(()=>globalThis.__staffGripResult);assert.equal(staff?.length,48);console.log('STAFF_LOW_GRIP_CANVAS '+JSON.stringify(staff));const elements=await page.evaluate(()=>globalThis.__elementSwingResult);assert.equal(elements?.length,7);console.log('REMOTE_ELEMENT_SWINGS '+JSON.stringify(elements));const whip=await page.evaluate(()=>globalThis.__whipRetractResult);assert.equal(whip?.length,2);console.log('WHIP_RETRACT_SPIN_CANVAS '+JSON.stringify(whip));const cleave=await page.evaluate(()=>globalThis.__cleaveDirectionResult);assert.equal(cleave?.length,2);console.log('ABYSSAL_CLEAVE_DIRECTION_CANVAS '+JSON.stringify(cleave));}finally{await browser.close();}

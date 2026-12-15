@@ -7,5 +7,5 @@ export function wallGripPose(p,type){
   p.cling===-1||p.cling===1?p.cling:p.dir===-1?-1:1;
  const bulky=['greatsword','scythe','axe','staff','spear','bazooka','rifle','machinegun','crossbow'].includes(type);
  return {side,hand:[8.7,-8],nearFoot:[5.3,15.2],rearFoot:[-5,19],
-  knee:[1,6.3],carry:{hand:[-4,0],ang:bulky?-2.45:2.55}};
+  knee:[1,6.3],carry:{hand:type==='staff'?[-4,4]:[-4,0],ang:bulky?-2.45:2.55}};
 }

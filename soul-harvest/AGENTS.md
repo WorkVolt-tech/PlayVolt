@@ -423,3 +423,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Gameplay equipment-switch binding
 - Level 50 quick switch explicitly names target set and shows configured key (default X). Keyboard and touch button share the same guarded input action, real saved set swap and current React/engine gear update. Existing custom X bindings are preserved; new action can be rebound in Settings. No switching during blocked input, active clash, network pause or map fade. Browser regression tests both button and key at level 50 and lock at 49. Fix atlas inspector's undefined exitRows from previous runtime failure; retain actual exit data.
+
+### Lower staff carry position
+- Staff-only grip moves from y=-5.2/-5.5 to y=3.5 (8.7–9 game units lower) with a slightly forward tilt at idle/run/air. Lower the held staff while casting with the free hand, guarding, dashing and wall contact; floor-bound upright carry is clamped in crouch. Hand and weapon share the same fitted grip; both local and remote render through drawHero. Preserve genuine weapon attack angle, projectile origin, damage and reach. Real Chromium canvas tests inspect staff grips in 12 movement/cast states, both facings and peer/local flags, plus firing aim.
