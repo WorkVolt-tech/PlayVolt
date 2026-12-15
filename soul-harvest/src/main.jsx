@@ -1,7 +1,7 @@
 import { setAdmin } from './game/world/admin.js';
 import StoryAuthorityPreview,{STORY_AUTHORITY_ENABLED} from './StoryAuthorityPreview.jsx';
 import AuthoritativePreview,{AUTHORITATIVE_PREVIEW_ENABLED} from './AuthoritativePreview.jsx';
-import React, { useEffect, useRef, useState, memo } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, memo } from 'react';
 import { createRoot } from 'react-dom/client';
 import { startPhaser } from './game/phaserHost.js';
 import { LAB } from './game/world/lab.js';
@@ -141,15 +141,16 @@ function App({online=false,selfId=null,initialLook=null,onMenu,onLeaveRoom,onLog
     window.addEventListener('pagehide',checkpoint);document.addEventListener('visibilitychange',hidden);
     return () => {window.removeEventListener('pagehide',checkpoint);document.removeEventListener('visibilitychange',hidden);stop();host.current.destroy();};
   }, []);
-  useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || panel !== null || pauseMenu); }, [armory, panel,pauseMenu]);   // the skill strip does not pause
+  // Skill selection leaves the world running, but must own input until it closes.
+  useLayoutEffect(()=>{host.current?.setPanelInputBlocked(!!(armory||panel!==null||picker!==null||pauseMenu));host.current?.setArmoryOpen(armory||panel!==null||pauseMenu);},[armory,panel,picker,pauseMenu]);
   const change = l => { const next={...l,look:{...l.look,body:loadout.look.body}};if(!LAB)lockAppearance(next.look);setLoadout(next); saveLoadout(next); if (host.current) {host.current.applyLoadout(next);host.current.world()?.save();} };
   equipmentChange.current=gear=>change({...loadout,gear});
   const changeBinds = b => { setBindsState(b); saveBinds(b); if (host.current) host.current.setBinds(b); };
-  const openArmory=React.useCallback(()=>host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a=>a?false:LAB?'lab':true),[]);
-  const openMap = React.useCallback(() => host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setPanel(p => (p && p.kind === 'map' ? null : { kind: 'map' })), []);
+  const openArmory=React.useCallback(()=>{host.current?.stopUIInput();return host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a=>a?false:LAB?'lab':true);},[]);
+  const openMap = React.useCallback(() => {host.current?.stopUIInput();return host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setPanel(p => (p && p.kind === 'map' ? null : { kind: 'map' }));}, []);
   const press = React.useCallback((a,id) => host.current?.press(a,id===undefined?'touch':'touch:'+id), []);
   const release = React.useCallback((a,id) => host.current?.release(a,id===undefined?'touch':'touch:'+id), []);
-  const swap = React.useCallback(i => {if(host.current?.world()?.practiceInfo())return;setPicker(p => (p === i ? null : i));}, []);
+  const swap = React.useCallback(i => {if(host.current?.world()?.practiceInfo())return;host.current?.setPanelInputBlocked(true);setPicker(p => (p === i ? null : i));}, []);
   const cycle = React.useCallback((i,d)=>{if(!host.current?.world()?.practiceInfo())host.current?.cycleEquip(i,d);},[]);
   padUI.current={modal:!!(armory||panel||picker!==null||pauseMenu),close:()=>{if(pauseMenu)setPauseMenu(false);else if(armory)setArmory(false);else if(picker!==null)setPicker(null);else if(panel)setPanel(null);},menu:()=>{if(pauseMenu)setPauseMenu(false);else if(armory||panel||picker!==null){setArmory(false);setPanel(null);setPicker(null);}else if(onMenu)setPauseMenu(true);else openArmory();},armory:openArmory,map:openMap};
   useEffect(()=>startGamepad({press:a=>host.current?.press(a,'gamepad'),release:a=>host.current?.release(a,'gamepad'),ui:()=>padUI.current,onConnection:setPadName}),[]);

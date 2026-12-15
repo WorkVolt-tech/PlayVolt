@@ -13,7 +13,7 @@ import { cancelCharge, masteryFx } from './combat/mastery.js';
 import { ammo, wshots } from './combat/ranged.js';
 import { SOULS } from './combat/souls.js';
 import { codeMap, loadBinds } from './controls.js';
-import { clearHeld, held, press, release, setBinds } from './core/input.js';
+import { clearHeld, held, press, release, setBinds, stopUIInput, setUIInputBlocked } from './core/input.js';
 import { GROUND, S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setCtx, setVW, soulInv, soulOrbs } from './core/state.js';
 import { updateCam, notif } from './core/util.js';
 import { BOSSES } from './entities/bosses.js';
@@ -130,17 +130,17 @@ function applyLoadout(l) {
 }
 function setNetworkPaused(v) {
   if(networkPaused===!!v)return;
-  networkPaused=!!v;acc=0;cancelCharge();clearHeld();clearTaps();
+  networkPaused=!!v;S.networkInputBlocked=networkPaused;acc=0;cancelCharge();stopUIInput();
 }
 function setArmoryOpen(v) {
   cancelCharge();
   S.armoryOpen = !!v;
-  clearHeld();
-  clearTaps();
+  stopUIInput();
 }
+function setPanelInputBlocked(v){cancelCharge();setUIInputBlocked(v);}
 
 export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape, onEquipmentSwitch }) {
-  networkPaused=false;acc=0;last=0;inputMap=null;clearHeld();visualBudget.reset();S.visualTier=0;setPartyPeers([]);
+  networkPaused=false;S.networkInputBlocked=false;S.uiInputBlocked=false;acc=0;last=0;inputMap=null;clearHeld();visualBudget.reset();S.visualTier=0;setPartyPeers([]);
   installCreatureSkills();                                  // the 26 creature-soul skills (creatureSkills.js)
   setCtx(canvas.getContext('2d'));
   lastLoadout = loadout; S.kit = applyKit(resolveLoadout(loadout));
@@ -157,7 +157,7 @@ export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape, o
   };
   S.openWorldUI = onWorldUI || null; S.onEscape = onEscape || null;
   restart();
-  return { partyPose,setPartyPeers,setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, setNetworkPaused, restart, press, release, clearHeld, setBinds, getSkills, setEquip, cycleEquip, simulate,
+  return { partyPose,setPartyPeers,setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, setNetworkPaused, setPanelInputBlocked, stopUIInput, restart, press, release, clearHeld, setBinds, getSkills, setEquip, cycleEquip, simulate,
     world: { adminInfo, adminSetClass, adminResetTree, adminGiveSP, adminSetAttr, adminGiveAP, adminResetAttrs, leaveUnavailableLair, practiceInfo, enterPractice, exitPractice, fusionInfo, fuseSoul, evolutionInfo, chooseEvolution, achievementInfo, equipTitle, labInfo,labEquip,labTargets,labToggleProtection,info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, allocateAP, spendAP, resetAP, inventory, equipmentSetInfo, assignOtherEquipmentSet, switchEquipmentSet, stashInfo, moveStash, claimPendingReward, equipItem, unequipSlot, salvageItem, salvageItems, socketGem, unsocketGem, infuseGem, infuseWeapon, loadAmmo, craftInfo, craftItem, fuseGems, forgeItem, treeInfo, pickClass, learnNode, resetTree, passiveInfo, setPassive, masteryInfo, weaponSoulInfo, previewSocket, save, exportSave, importSave, storyInfo, storySeen, trackInfo, setTrack, defenseInfo, setDefense, guideOn: v => { if (v !== undefined) { world.prog.guide = v; save(); } return world.prog.guide !== false; } },
-    debug: { game, player, soldiers, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, wshots, ammo, masteryFx, get kit() { return S.kit; } } };
+    debug: { game, player, get inputState(){return {...held,blocked:S.uiInputBlocked};}, soldiers, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, wshots, ammo, masteryFx, get kit() { return S.kit; } } };
 }

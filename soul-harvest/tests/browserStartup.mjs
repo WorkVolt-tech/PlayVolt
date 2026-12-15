@@ -42,6 +42,28 @@ try{
  }
  await page.evaluate(home=>{Date.now=window.__lairRealNow;delete window.__lairRealNow;window.soulHarvest.debug.loadMap(home);},home);
  console.log('ALL_SEVEN_DAILY_CHAMBER_RENDER_AUDIT');
+ // Reproduce the reported running -> icon strip -> release -> close sequence.
+ for(const code of ['KeyD','KeyA']){
+  await page.keyboard.down(code);await page.waitForFunction(code=>!!window.soulHarvest.debug.inputState[code==='KeyD'?'right':'left'],code);
+  await page.locator('#skillbar .sk-swap').first().click();
+  const strip=page.getByRole('dialog',{name:'Choose skill for slot 1'});await strip.waitFor();
+  assert.equal(await page.evaluate(()=>window.soulHarvest.debug.inputState.blocked),true);
+  assert.equal(await page.evaluate(()=>!!(window.soulHarvest.debug.inputState.left||window.soulHarvest.debug.inputState.right)),false);
+  await page.keyboard.up(code);
+  await page.keyboard.down(code);await page.keyboard.up(code);
+  assert.equal(await page.evaluate(()=>!!(window.soulHarvest.debug.inputState.left||window.soulHarvest.debug.inputState.right)),false);
+  await strip.getByRole('button',{name:'Close',exact:true}).click();
+  await page.waitForFunction(()=>!window.soulHarvest.debug.inputState.blocked);
+  assert.equal(await page.evaluate(()=>!!(window.soulHarvest.debug.inputState.left||window.soulHarvest.debug.inputState.right)),false);
+  await page.keyboard.down(code);await page.waitForFunction(code=>!!window.soulHarvest.debug.inputState[code==='KeyD'?'right':'left'],code);await page.keyboard.up(code);
+ }
+ // Simulate lost release entirely: close strip while original key is still physically held.
+ await page.keyboard.down('KeyD');await page.locator('#skillbar .sk-swap').first().click();
+ await page.getByRole('dialog',{name:'Choose skill for slot 1'}).getByRole('button',{name:'Close',exact:true}).click();
+ await page.keyboard.down('KeyD'); // repeat must not re-arm
+ assert.equal(await page.evaluate(()=>!!window.soulHarvest.debug.inputState.right),false);
+ await page.keyboard.up('KeyD');
+ console.log('SKILL_STRIP_INPUT_RESET both directions and held-key repeat');
  // Level 50 equipment switch: real keyboard and gameplay button use the same path.
  await page.evaluate(()=>{window.soulHarvest.debug.player.level=49;});
  await page.keyboard.press('x');

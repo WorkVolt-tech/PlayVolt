@@ -21,7 +21,7 @@ function wantViewW() {
 function fitStage(vw) { const el = document.getElementById('stage'); if (el) el.style.aspectRatio = vw + '/' + VIEW_H; }
 
 export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape, onEquipmentSwitch }) {
-  let keep = null, pending = { loadout: null, armory: null, network: false };
+  let keep = null, pending = { loadout: null, armory: null, panelInput:false, network: false };
   const game = new Phaser.Game({
     type: Phaser.CANVAS,
     parent,
@@ -42,7 +42,7 @@ export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape,
         window.soulHarvest = keep; window.__phaser = this.game; // handles for automated playtests
         if (pending.loadout) keep.applyLoadout(pending.loadout);
         if (pending.armory !== null) keep.setArmoryOpen(pending.armory);
-        keep.setNetworkPaused(pending.network);
+        keep.setNetworkPaused(pending.network);keep.setPanelInputBlocked(pending.panelInput);
         this.keepTex = tex; this.vw = vw;
         keep.setViewWidth(vw); fitStage(vw);
         this.stageSize = '';
@@ -70,6 +70,8 @@ export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape,
     press(a,source) { if (keep) return keep.press(a,source); },
     release(a,source) { if (keep) keep.release(a,source); },
     clearHeld() { keep?.clearHeld(); },
+    stopUIInput(){keep?.stopUIInput();},
+    setPanelInputBlocked(v){pending.panelInput=!!v;keep?.setPanelInputBlocked(v);},
     setBinds(b) { if (keep) keep.setBinds(b); },
     getSkills() { return keep ? keep.getSkills() : { equip: [], list: [] }; },
     setEquip(slot, id) { if (keep) keep.setEquip(slot, id); },
