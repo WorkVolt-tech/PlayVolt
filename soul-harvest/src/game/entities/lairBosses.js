@@ -1,3 +1,4 @@
+import {lairDay,lairBossIndex} from '../combat/lairCalendar.js';
 // Daily lair: seven original combat archetypes and animated, floor-anchored bodies.
 import { Enemy, shoot, glow, legs } from './enemy.js';
 import { ET } from './enemyTypes.js';
@@ -22,10 +23,8 @@ export const LAIR_WAVES=[
  ['blood_knight','necromancer','bat','gargoyle','skeleton','elite:skeleton'],
  ['elite:blood_knight','ghost','necromancer','gargoyle','elite:necromancer','skeleton','bat']
 ];
-export function dailyLairBoss(now=Date.now()){
- const day=Math.floor(now/86400000),index=(((day+3)%7)+7)%7;
- return {...LAIR_BOSSES[index],day,index};
-}
+export function lairBossForDay(day){const index=lairBossIndex(day);return {...LAIR_BOSSES[index],day,index};}
+export function dailyLairBoss(now=Date.now()){return lairBossForDay(lairDay(now));}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const box=(e,reach,h,oy=0)=>({x:e.wx+e.dir*reach*.45,y:e.y+oy,w:reach,h});
 const aim=e=>Math.atan2(player.y-e.y,player.x-e.wx);

@@ -7,7 +7,7 @@ import {setSharedPartyMode,beginShared,sharedBatch,applyShared,resetShared,apply
 export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.rpc(name,args),socketFactory=createPartySocket,onRoom=null,selfId=null}={}){
  setSharedPartyMode(true);
  let active=true,busy=false,timer=null,party=null,failures=0,epoch=0,ended=false;
- let lastCombatAt=0,paused=false,combatBusy=false,rewardBusy=false,poseAbort=null,combatAbort=null;
+ let rejectedLairAt=null,lastCombatAt=0,paused=false,combatBusy=false,rewardBusy=false,poseAbort=null,combatAbort=null;
  const roster=createPartyRoster();
  let roomInfo=null,roomBusy=false,roomAt=-Infinity,viewAt=-Infinity,viewKey='',roomAbort=null;
  function publishRoom(force=false){if(!onRoom)return;const now=performance.now();if(!force&&now-viewAt<350)return;viewAt=now;const view=roomOverview(roomInfo,roster.rows(now),selfId,host.partyPose());const key=JSON.stringify(view);if(key!==viewKey){viewKey=key;onRoom(view);}}
@@ -28,11 +28,14 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
    const {data:combat,error}=await rpc(pose.map==='ascension_tower'?'soul_harvest_tower_sync':pose.map==='boss_lair'||/^(curse_|lair_chamber_)/.test(pose.map)?'soul_harvest_special_sync':'soul_harvest_combat_sync',{map_in:pose.map,seeds_in:batch.seeds,hits_in:batch.hits}).abortSignal(abort.signal);
    if(error)throw error;if(!valid(version)||!sameMapVisit(host.partyPose(),pose))return;
    if(combat){
+    rejectedLairAt=null;
     if(!applyShared(combat,token,batch.hits,batch.events))throw Error('Invalid combat response');
     if(sharedSuspended()){pause();onStatus('Entering area · waiting for shared enemies');return;}
     lastCombatAt=performance.now();resume();const ids=applyXPClaims(combat.xpClaims);
     if(ids.length&&flushRewards&&!rewardBusy){rewardBusy=true;void (async()=>{try{if(await flushRewards()&&valid(version))await rpc('soul_harvest_ack_combat_xp',{ids});}catch{}finally{rewardBusy=false;}})();}
-   }else{pause();onStatus('Waiting for confirmed shared enemy state');return;}
+   }else{pause();
+    if(pose.map.startsWith('lair_chamber_')){rejectedLairAt??=performance.now();if(performance.now()-rejectedLairAt>=4000&&host.world()?.leaveUnavailableLair?.()){rejectedLairAt=null;onStatus('Daily chamber unavailable · returned to hall');return;}}
+    onStatus('Waiting for confirmed shared enemy state');return;}
    const pending=pendingSharedDamage();onStatus('Shared enemies · '+(combat.leader?'encounter host':'following encounter')+(pending?' · '+pending+' pending hits':''));
   }catch{if(valid(version)){pause();onStatus('Combat reconnecting · waiting for confirmed state');}}
   finally{clearTimeout(deadline);if(combatAbort===abort)combatAbort=null;combatBusy=false;}
@@ -40,7 +43,7 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
  const schedule=ms=>{clearTimeout(timer);if(active)timer=setTimeout(tick,ms);};
  function interrupted(){invalidate();roster.clear();realtime.offline();publish();if(!privateTraining())pause();onStatus('Connection interrupted · reconnecting');if(!busy)schedule(1000);}
  function wake(){if(!active)return;realtime.wake();failures=0;if(!busy)schedule(0);}
- function changedMap(){lastCombatAt=0;invalidate();resetShared({preserveDamage:true});roster.clearPolling();host.setPartyPeers([]);realtime.refreshMap();const p=host.partyPose();if(privateTraining())resume();else{pause();onStatus('Entering area · synchronizing combat');}if(!busy)schedule(0);}
+ function changedMap(){rejectedLairAt=null;lastCombatAt=0;invalidate();resetShared({preserveDamage:true});roster.clearPolling();host.setPartyPeers([]);realtime.refreshMap();const p=host.partyPose();if(privateTraining())resume();else{pause();onStatus('Entering area · synchronizing combat');}if(!busy)schedule(0);}
  const stopMapVisit=onMapVisit(changedMap);
  function visibility(){if(document.visibilityState==='visible'&&navigator.onLine!==false)wake();}
  async function tick(){

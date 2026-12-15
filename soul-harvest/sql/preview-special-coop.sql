@@ -10,8 +10,8 @@ declare u uuid:=auth.uid(); p uuid; leader uuid; n integer; s jsonb; k text; h i
 begin
  if u is null or coalesce((auth.jwt()->>'is_anonymous')::boolean,false) then raise exception 'Sign in required';end if;
  if map_in is null or map_in !~ '^(boss_lair|lair_chamber_(morph|beast|speed|summon|magic|ranged|physical)|curse_(blood|hollow|citadel|night|abyss))$' then return null;end if;
- day_no:=floor(extract(epoch from now())/86400)::integer;
  is_lair:=map_in='boss_lair' or map_in like 'lair_chamber_%';
+ day_no:=case when is_lair then (now() at time zone 'America/Toronto')::date-date '1970-01-01' else floor(extract(epoch from now())/86400)::integer end;
  allowed_lair:='lair_chamber_'||(array['morph','beast','speed','summon','magic','ranged','physical'])[1+(day_no+3)%7];
  if is_lair and map_in<>'boss_lair' and map_in<>allowed_lair then return null;end if;
  period_no:=case when is_lair then day_no else (day_no+3)/7 end;

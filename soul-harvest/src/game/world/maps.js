@@ -808,7 +808,7 @@ export function labelWorldPortals(maps){
   p.destinationName=target.name;
   p.shortcut=shortcut;
   if(p.dailyBoss)p.weekday=old.split(' · ')[0];
-  const note=p.dailyBoss?p.weekday+' UTC':shortcut?(id===p.to?(p.id==='sc_in'?'Shortcut to far shore':'Shortcut to waystone'):'Shortcut'):map.mode==='tower'?'Ends attempt':map.mode==='curse'?'Leave dungeon':map.mode==='survival'?'Leave trial':null;
+  const note=p.dailyBoss?p.weekday+' ET':shortcut?(id===p.to?(p.id==='sc_in'?'Shortcut to far shore':'Shortcut to waystone'):'Shortcut'):map.mode==='tower'?'Ends attempt':map.mode==='curse'?'Leave dungeon':map.mode==='survival'?'Leave trial':null;
   p.label=target.name+(note?' · '+note:'');
  }
 }

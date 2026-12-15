@@ -396,3 +396,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### NPC and expedition doorway separation
 - Generated expedition entrances must stand on solid floor with 60-unit edge margin, 160-unit NPC clearance and 120-unit clearance from nearby doors, waystones and chests. Select nearest viable site rather than shifting blindly. Audit every map's NPC/door separation. Keep NPC quest positions, portal IDs, destinations, gates and reciprocal entrances unchanged. Hall of Echoes Lumen and Rime Halls Yorren were too close to generated doors; separate entrances without moving quest NPCs.
+
+### Daily Lair clock and dark transition
+- Use America/Toronto calendar midnight for Lair, including DST, on client and preview special_sync SQL; preserve UTC curse and legendary periods. Historical day IDs resolve directly to boss index. Network pause must not freeze a loaded portal fade; finish its presentation while combat remains paused. Repeated null chamber confirmations return to the Hall after four seconds rather than fabricate encounters/rewards. Verify SQL and browser deployment separately.

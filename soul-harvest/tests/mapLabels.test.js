@@ -20,7 +20,7 @@ test('shortcuts, daily doors and challenge exits retain their specific labels',(
  assert.equal(door('haven','east').label,'Crossroads');
  assert.equal(door('haven','lair').label,'Hall of the Seven · Shortcut');
  assert.equal(door('clock1','west').label,'Throne of the Warden');
- assert.equal(door('boss_lair','morph').label,'Vhalor’s Chamber · Monday UTC');
+ assert.equal(door('boss_lair','morph').label,'Vhalor’s Chamber · Monday ET');
  assert.equal(door('abyss1','sc_in').label,'The Descent · Shortcut to far shore');
  assert.equal(door('ascension_tower','west').label,'The Empty Throne · Ends attempt');
  assert.equal(TRIALS.keep.unlocks,'Crimson Ramparts');

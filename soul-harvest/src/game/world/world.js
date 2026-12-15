@@ -39,7 +39,7 @@ import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectile
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
 import { BOSSES, hazards, challengeType, distinctMiniBoss } from '../entities/bosses.js';
 import { Enemy, glow } from '../entities/enemy.js';
-import { dailyLairBoss, createLairBoss, LAIR_WAVES } from '../entities/lairBosses.js';
+import { dailyLairBoss, lairBossForDay, createLairBoss, LAIR_WAVES } from '../entities/lairBosses.js';
 import { BOSS_SOULS, BOSS_TYPE, ET, REGION_FOES } from '../entities/enemyTypes.js';
 import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
 import { game } from '../game.js';
@@ -337,7 +337,7 @@ function spawnBoss(b) {
 // Only a map's confirmed shared catalogue can create or restore actors.
 export function createSharedSpecialEnemy(d){
  const base=d.boss?createLairBoss(d.type):ET[d.type];if(!base)return null;
- const daily=d.lair?dailyLairBoss(d.period*86400000):null;
+ const daily=d.lair?lairBossForDay(d.period):null;
  const lv=d.level,elite=d.elite;
  const e=new Enemy(elite?challengeType(base,null,true):base,d.x,d.ground-base.h*(elite?1.2:1)/2-(base.flying?85:2),{lvl:lv,elite,...(d.boss?{hp:d.lair?450+lv*85:400+lv*90,name:d.lair?daily.name:'CURSED GUARDIAN',boss:{t:d.type,flag:d.key,lair:d.lair,cursed:!d.lair}}:{})});
  if(d.boss&&daily)e.hp=e.maxHp=Math.round((450+lv*85)*daily.hp);
@@ -358,7 +358,7 @@ export function restoreSharedSpecialEnemy(d,row){
 export function updateSharedSpecialStage(stage,cleared,period,day){
  const l=world.lair,c=world.curse,obj=l||c;if(!obj)return;
  if(c&&Number.isInteger(day)){c.week=period;c.extra=['heal','mana','elite','damage'][day%4];S.curses=[...new Set([...c.def.curses,c.extra])];refreshEncounterDamage();}
- if(l&&Number.isInteger(day))l.daily=dailyLairBoss(day*86400000);
+ if(l&&Number.isInteger(day))l.daily=lairBossForDay(day);
  const final=specialLast(world.mapId);obj.wave=Math.min(stage,final-1);obj.done=stage===final&&cleared;
  const bar=document.getElementById('wave-display');
  if(bar)bar.textContent=obj.done?(l?'DAILY LAIR · CLEARED':'CURSE BROKEN'):stage===final?(l?'LAIR · FINAL BOSS':'CURSED · GUARDIAN'):(l?'LAIR':'CURSED')+' · WAVE '+stage+'/'+(final-1);
@@ -592,7 +592,7 @@ export function grantSharedProgress(claim,party=null){
  if(special){
   const d=specialPlan(claim.map,special.period,special.stage,{boss:m.curse?.boss,level:m.lvl,width:m.w,ground:m.floor})[special.index];if(!d)return false;
   p.flags[key]=true;
-  if(d.boss&&d.lair){const daily=dailyLairBoss(d.period*86400000),flag='lair_clear_'+daily.day;if(!p.flags[flag]){p.flags[flag]=true;addGold(350+Math.min(35,player.level)*30);}claimLairReward(daily);}
+  if(d.boss&&d.lair){const daily=lairBossForDay(d.period),flag='lair_clear_'+daily.day;if(!p.flags[flag]){p.flags[flag]=true;addGold(350+Math.min(35,player.level)*30);}claimLairReward(daily);}
   else if(d.boss){const c={def:m.curse,week:d.period};if(!p.flags[curseKey(c)]){p.flags[curseKey(c)]=true;addGold(400+c.def.lvl*35);}claimCurse(c);}
   else{const type=ET[d.type];for(const [qid,q] of Object.entries(QUESTS))if(q.kind==='hunt'&&p.quests[qid]==='active'&&(d.type===q.type||type?.base===q.type||type?.hurtId===q.type))p.qkills[qid]=Math.min(q.count,(p.qkills[qid]||0)+1);}
   trackCache=null;save();return true;
@@ -735,7 +735,7 @@ export function claimPendingReward(key){
  if(key.startsWith('mythic:'))return claimMythicRewards(key.slice(7));
  const flag=key.slice(7);
  if(flag.startsWith('legendary_')){const h=Object.values(MAPS).find(m=>m.legendary?.flag===flag)?.legendary;if(h)claimLegendary(h,true);return !!p.flags[flag+'_reward'];}
- if(flag.startsWith('lair_clear_')){const day=Number(flag.slice(11));claimLairReward(dailyLairBoss(day*86400000),true);return !!p.flags['lair_reward_'+day];}
+ if(flag.startsWith('lair_clear_')){const day=Number(flag.slice(11));claimLairReward(lairBossForDay(day),true);return !!p.flags['lair_reward_'+day];}
  const match=/^curse_([a-z]+)_(\d+)$/.exec(flag),def=match&&CURSED_DUNGEONS.find(d=>d.id===match[1]);
  if(def){claimCurse({def,week:Number(match[2])},true);return !!p.flags[flag+'_reward'];}
  return false;
@@ -964,7 +964,7 @@ export function updateWorld(dt) {
     const sealed = dailyLocked || (p.need && !world.prog.flags[p.need]);
     const barred = sealed && p.shortcut;
     opts.push({ x: p.x, y: p.y, label: (barred ? '⛓ ' : sealed ? '🔒 ' : '↑ ') + p.label, go: () => {
-      if (sealed) { notif(dailyLocked?'This chamber opens on '+p.weekday+' (UTC).':(barred ? '⛓ ' : '🔒 ') + (p.sealMsg || sealText(p.need))); return; }
+      if (sealed) { notif(dailyLocked?'This chamber opens on '+p.weekday+' (Eastern time).':(barred ? '⛓ ' : '🔒 ') + (p.sealMsg || sealText(p.need))); return; }
       if (p.opens && !world.prog.flags[p.opens]) { world.prog.flags[p.opens] = true; notif('⛓ Shortcut unbarred — this door now leads straight back here'); save(); }
       startTransition(p.to, p.at);
     } });
@@ -1061,6 +1061,8 @@ function openChest(c) {
 
 // portals: a short fade, then the next map
 export function startTransition(to, at) { if(sharedPreview()&&!sharedCombatMap(to)){notif('This area is not available in the shared encounter service.');return false;} if (!world.trans) world.trans = { t: 0, to, at, loaded: false };return true; }
+export function finishLoadedTransition(dt){if(world.trans?.loaded){world.trans.t+=dt;if(world.trans.t>=440)world.trans=null;}}
+export function leaveUnavailableLair(){if(!world.map?.dailyBoss)return false;const at=world.map.dailyBoss;world.trans=null;loadMap('boss_lair',at);notif('Daily chamber unavailable — returned to Hall of the Seven. Check today’s open door.');return true;}
 function stepTransition(dt) {
   const tr = world.trans; tr.t += dt;
   if (!tr.loaded && tr.t >= 220) { tr.loaded = true; loadMap(tr.to, tr.at); }
@@ -1516,7 +1518,7 @@ export function mapInfo() {
     waystone:m.waystone?(p.waystones.has(m.waystone.id)?'on':'off'):null,
     boss:m.boss?{name:m.boss.name,done:!!p.flags[m.boss.flag],mini:!!m.boss.mini}:null,
     chests:(m.chests||[]).length,opened:(m.chests||[]).filter(c=>p.chests.has(c.id)).length,
-    links:(m.portals||[]).map(q=>({id:q.id,to:q.to,label:q.label,destination:MAPS[q.to]?.name,shortcut:!!q.shortcut,dailyBoss:q.dailyBoss||null,weekday:q.weekday||null,x:q.x,y:q.y,reason:q.dailyBoss&&q.dailyBoss!==today?'Opens '+q.weekday+' (UTC)':q.need&&!p.flags[q.need]?(q.sealMsg||sealText(q.need)):null,sealed:!!((q.need&&!p.flags[q.need])||(q.dailyBoss&&q.dailyBoss!==today))})),
+    links:(m.portals||[]).map(q=>({id:q.id,to:q.to,label:q.label,destination:MAPS[q.to]?.name,shortcut:!!q.shortcut,dailyBoss:q.dailyBoss||null,weekday:q.weekday||null,x:q.x,y:q.y,reason:q.dailyBoss&&q.dailyBoss!==today?'Opens '+q.weekday+' (Eastern time)':q.need&&!p.flags[q.need]?(q.sealMsg||sealText(q.need)):null,sealed:!!((q.need&&!p.flags[q.need])||(q.dailyBoss&&q.dailyBoss!==today))})),
   }));
   const bosses=maps.filter(m=>m.boss),chests=maps.reduce((s,m)=>s+m.chests,0);
   return {maps,story:{...state,targetMap,bossMap,selected:trackInfo().selected,objectiveName:objective?.name||objective?.title,goal:objective?.goal||objective?.progress,where:objective?.where,step:objective?.step,todo:objective?.todo},abilities:[...p.abilities].map(a=>ABILITIES[a]?ABILITIES[a].name:a),

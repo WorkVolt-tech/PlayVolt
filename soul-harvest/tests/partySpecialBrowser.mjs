@@ -1,3 +1,4 @@
+import {lairDay,lairBossIndex} from '../src/game/combat/lairCalendar.js';
 // Real ordinary room lifecycle + browser enemy actors. RPC fixture models the
 // deployed transaction contract, without touching shared accounts or database.
 import assert from 'node:assert/strict';
@@ -5,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {chromium} from 'playwright';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
 const records=new Map(),seenHits=new Set(),errors=[],requests=[];let unavailable=false,leader='a';const claims={a:[],b:[]};
-const day=Math.floor(Date.now()/86400000),week=Math.floor((day+3)/7),daily=['morph','beast','speed','summon','magic','ranged','physical'][(day+3)%7],lair='lair_chamber_'+daily;
+const day=lairDay(),utcDay=Math.floor(Date.now()/86400000),week=Math.floor((utcDay+3)/7),daily=['morph','beast','speed','summon','magic','ranged','physical'][lairBossIndex(day)],lair='lair_chamber_'+daily;
 async function client(id){
  const c=await browser.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'}),p=await c.newPage();
  p.on('pageerror',e=>errors.push(e.message));await p.route('https://**/*',r=>r.abort());
@@ -25,7 +26,7 @@ async function client(id){
    const row=rows.get(hit.key);
    if(row&&row.generation===hit.generation&&row.hp>0&&!seenHits.has(hit.id)){seenHits.add(hit.id);row.hp=Math.max(0,row.hp-hit.damage);if(row.hp===0&&args.map_in!=='boss_lair')for(const member of ['a','b'])claims[member].push({id:randomUUID(),map:args.map_in,enemy:row.key,generation:row.generation,xp:20,loot:{type:row.pose.specialType}});}
   }
-  return {data:{party:'room-fixture',leader:id===leader,size:2,period:args.map_in.startsWith('curse_')?week:day,day,enemies:[...rows.values()],attacks:[],xpClaims:claims[id]},error:null};
+  return {data:{party:'room-fixture',leader:id===leader,size:2,period:args.map_in.startsWith('curse_')?week:day,day:args.map_in.startsWith('curse_')?utcDay:day,enemies:[...rows.values()],attacks:[],xpClaims:claims[id]},error:null};
  });
  await p.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
  await p.getByRole('button',{name:'Play as guest',exact:true}).click();
