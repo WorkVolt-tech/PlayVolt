@@ -37,8 +37,11 @@ export function applyEquippedInstances(kit,progress,level,rankOf,onWeaponLook=()
 
 export function applyPassiveSouls(kit,p,level,rankOf) {
   const st = kit.stats; if (!p || !p.psouls) return kit;
-  p.psouls.forEach((id, i) => {
-    const r = id && rankOf(id); if (!r || level < PASSIVE_SLOTS_AT[i]) return;
+  const seen=new Set();
+  p.psouls.slice(0,PASSIVE_SLOTS_AT.length).forEach((id, i) => {
+    if(!id||!Object.hasOwn(PASSIVE,id)||seen.has(id)||level<PASSIVE_SLOTS_AT[i])return;
+    const r=rankOf(id);if(!Number.isFinite(r)||r<=0)return;
+    seen.add(id);
     for (const [k, v] of Object.entries(PASSIVE[id].stats(soulPassivePower(r)))) {
       if (k === 'attr') for (const a in v) st.attr[a] = (st.attr[a] || 0) + v[a];
       else if (k === 'elem') for (const t in v) st.elem[t] = (st.elem[t] || 0) + v[t];

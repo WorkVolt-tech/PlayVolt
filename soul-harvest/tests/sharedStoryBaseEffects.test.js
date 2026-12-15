@@ -23,3 +23,17 @@ test('Wraith and class-shaped delayed Blood casts, lifecycle cancellation',()=>{
  const a=fixture();a.runner.cast('ghost',30,1);assert.equal(a.fighter.wraith,true);assert.equal(a.fighter.wraithT,2500);
  const b=fixture();b.forms.cast.form='heavy';b.runner.cast('blood',30,1);b.forms.cast.form=null;for(let i=0;i<15;i++)b.runner.tick(STEP);assert.equal(b.forms.cast.missiles,12);assert.equal(b.forms.cast.form,null);b.fighter.connected=false;b.runner.tick(STEP);assert.equal(b.runner.pending().missiles,0);
 });
+
+test('all three fusion handlers run headlessly and cancel on disconnect',()=>{
+ for(const id of ['fusion_eclipse','fusion_tempest','fusion_storm']){
+  const a=fixture();assert.equal(a.runner.supported(id),true);assert.equal(a.runner.cast(id,30,1),true);
+  for(let i=0;i<100;i++)a.runner.tick(STEP);
+  assert.ok(a.hits.length>0,id);assert.ok(a.hits.every(d=>Number.isFinite(d)&&d>0));
+  a.fighter.connected=false;a.runner.tick(STEP);assert.equal(a.runner.pending().effects,0);assert.equal(a.runner.pending().missiles,0);
+ }
+});
+test('delayed Blood damage keeps original spell power after another cast',()=>{
+ const a=fixture(),b=fixture();a.runner.cast('blood',30,1);b.runner.cast('blood',30,1);
+ a.runner.cast('ghost',900,1);for(let i=0;i<90;i++){a.runner.tick(STEP);b.runner.tick(STEP);}
+ assert.ok(b.hits.length>0);assert.deepEqual(a.hits,b.hits);
+});
