@@ -82,3 +82,6 @@ test('clean overview keeps every normal passage, optional shortcuts, and distinc
  }
  for(const m of maps){const direct=visibleMapEdges(edges,{direct:true,selected:m.id});assert.equal(direct.length,edges.filter(e=>e.from===m.id||e.to===m.id).length);}
 });
+
+import {regionalMap} from '../src/game/world/mapLayout.js';
+test('region atlas retains all local rooms and real boundary connections',()=>{const maps=Object.entries(MAPS).map(([id,m])=>({id,region:m.region,width:m.w,links:m.portals}));for(const region of new Set(maps.map(m=>m.region)))for(const shortcuts of [false,true]){const r=regionalMap(maps,region,shortcuts);assert.ok(maps.filter(m=>m.region===region).every(m=>r.ids.has(m.id)));assert.equal(new Set(Object.values(r.layout).map(String)).size,r.nodes.length);assert.ok(r.edges.every(e=>r.inside.has(e.from)||r.inside.has(e.to)));const paths=routeMapEdges(r.layout,r.edges);assert.equal(Object.keys(paths).length,r.edges.length);}});

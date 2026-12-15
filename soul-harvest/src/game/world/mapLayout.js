@@ -62,7 +62,9 @@ export function isCampaignArea(id){return Object.hasOwn(anchors,id)&&id!=='trial
       if(avoidUsed&&used.has(segment(k,n))&&k!==start&&n!==end)continue;prev.set(n,k);q.push([xx,yy]);}
     }return null;
    }
-   const route=search(true)||search(false);if(!route)throw Error('Disconnected world map route '+e.key);
+   const shortest=search(false),unshared=search(true);
+   // Avoid long detours just to dodge a shared lane; display lanes already separate them.
+   const route=unshared&&(!shortest||unshared.length<=shortest.length+2)?unshared:shortest;if(!route)throw Error('Disconnected world map route '+e.key);
    for(let i=1;i<route.length;i++)used.add(segment(route[i-1],route[i]));
    out[e.key]=route.map(k=>k.split(',').map(n=>Number(n)/2));
   }return out;
@@ -182,3 +184,14 @@ export function separateMapRoutes(routes,edges,{cw=180,ch=108,pad=100,nw=142,nh=
  }
  return {points:result,lanes:Object.fromEntries(assigned),maxLane};
 }
+
+ // Region atlas: show a small connected section of the world, plus its real
+ // boundary doors. No fictitious links and no rearrangement of playable rooms.
+ export function regionalMap(maps,region,shortcuts=false){
+  const inside=new Set(maps.filter(m=>m.region===region).map(m=>m.id)),edges=mapEdges(maps).filter(e=>(inside.has(e.from)||inside.has(e.to))&&(shortcuts||!isShortcutEdge(e)));
+  const ids=new Set([...inside,...edges.flatMap(e=>[e.from,e.to])]);
+  const nodes=maps.filter(m=>ids.has(m.id));
+  // Start from the region's own rooms rather than a boundary room.
+  const ordered=[...nodes.filter(m=>inside.has(m.id)),...nodes.filter(m=>!inside.has(m.id))];
+  return {inside,ids,edges,nodes,layout:cleanOverviewLayout(ordered,edges)};
+ }

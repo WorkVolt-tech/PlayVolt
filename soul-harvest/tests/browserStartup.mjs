@@ -74,6 +74,9 @@ try{
  await page.keyboard.press('m');
  const mapDialog=page.getByRole('dialog',{name:'World Map',exact:true});
  await mapDialog.waitFor();
+ assert.ok(await mapDialog.locator('[data-area]').count()<20,'regional map opens by default');
+ assert.equal(await mapDialog.locator('.wm-inspector').count(),0);
+ await mapDialog.getByRole('button',{name:'Options ▾',exact:true}).click();
  await mapDialog.getByRole('button',{name:'Show all areas',exact:true}).click();
  const catalogue=await page.evaluate(()=>window.soulHarvest.world.mapInfo().maps);
  assert.equal(await mapDialog.locator('[data-area]').count(),catalogue.length);
@@ -119,6 +122,11 @@ try{
  assert.deepEqual(check.wrong,[]);
  assert.ok(check.checked>180);
  await page.screenshot({path:'browser-world-map-fit.png'});
+ await mapDialog.getByRole('button',{name:'My location',exact:true}).click();
+ assert.ok(await mapDialog.locator('[data-area]').count()<20);
+ await mapDialog.getByRole('button',{name:'Options ▴',exact:true}).click();
+ for(const size of [{width:1280,height:800},{width:390,height:844},{width:844,height:390}]){await page.setViewportSize(size);const bounds=await mapDialog.evaluate(el=>{const map=el.querySelector('.wm-map-stage').getBoundingClientRect(),dialog=el.getBoundingClientRect();return {ratio:map.height/dialog.height,scroll:el.scrollHeight-el.clientHeight};});assert.ok(bounds.ratio>.5&&bounds.scroll<=2,JSON.stringify({size,bounds}));}
+ await page.setViewportSize({width:1280,height:800});
  await mapDialog.getByRole('button',{name:'Close',exact:true}).click();
  console.log('WORLD_MAP_ZOOM_AND_DIRECTIONS '+JSON.stringify(check));
  console.log('WORLD_MAP_ALL_AREAS '+JSON.stringify({areas:catalogue.length,doors:catalogue.reduce((n,m)=>n+m.links.length,0),paths:paths.length}));

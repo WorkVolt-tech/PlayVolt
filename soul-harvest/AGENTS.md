@@ -417,3 +417,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Storage chest UI cleanup
 - Do not show equipment sets or equipped items in the chest. Deposit list contains only unassigned backpack equipment; withdrawal lists all stored items, including older records. Counts retain actual backpack usage, including inactive-set gear. Use a bounded scrollable grid and persistent bottom details/action panel, with independent stats scrolling and close control. Selecting from the end of a long list must not require scrolling back to transfer. Keep capacity and transfer rules unchanged.
+
+### Regional world atlas redesign
+- Default to the player's region with actual boundary doors; entire world remains available via region selector / Fit entire map, direct paths and shortcuts retained. Map canvas uses most of the modal, details only on demand, compact toolbar/zoom, drag pan. Prefer short routes over long avoidance detours, separate shared lanes. Regional layout is presentation only; never change portal destinations, gates or saves. Browser checks cover all areas and desktop/phone viewport proportions; do not claim visual verification before CI.

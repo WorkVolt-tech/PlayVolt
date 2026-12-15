@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {EquipmentTile} from './EquipmentPicker.jsx';
 import {itemArt} from './itemArt.js';
 
-import { cleanOverviewLayout, visibleMapEdges, separateMapRoutes, isShortcutEdge, directAreaLayout, doorSide, mapEdges, isCampaignArea, routeMapEdges, areaPaths } from '../game/world/mapLayout.js';
+import { cleanOverviewLayout, regionalMap, visibleMapEdges, separateMapRoutes, isShortcutEdge, directAreaLayout, doorSide, mapEdges, isCampaignArea, routeMapEdges, areaPaths } from '../game/world/mapLayout.js';
 
 const CW=180, CH=108, NW=142, NH=66, PAD=100;
 function mapNameLines(name){
@@ -13,85 +13,69 @@ function mapNameLines(name){
 }
 
 // All campaign locations remain visible; discovery does not grant access.
+const REGION_COLORS=['#d6b875','#9cba89','#ba8b94','#79ad91','#ada0c4','#8fb3a2','#d1a777','#91b9d2','#b7a7df','#947dbe','#d9ac7a','#ca9b9c','#83b8bf','#c5b07b'];
 function WorldMap({world,room}){
-  const info=world.mapInfo(),box=useRef(null),[all,setAll]=useState(false),[direct,setDirect]=useState(false),[shortcuts,setShortcuts]=useState(false),[zoom,setZoom]=useState(1),[fitRequest,setFitRequest]=useState(0);
-  const zoomAnchor=useRef(null),lastFit=useRef(0);
-  const story=info.story;
-  const topology=info.maps.map(m=>m.id+':'+m.width+':'+m.links.map(l=>[l.id,l.to,l.x,l.y,!!l.shortcut].join(',')).join(';')).join('|');
-  const globalLayout=useMemo(()=>cleanOverviewLayout(info.maps),[topology]);
-  const here=info.maps.find(m=>m.here),[selectedMap,setSelectedMap]=useState(null);
-  const selected=info.maps.find(m=>m.id===selectedMap)||here;
-  const exits=areaPaths(info.maps,selected?.id),adjacent=new Set(exits.map(l=>l.to));
-  const layout=useMemo(()=>direct&&selected?directAreaLayout(info.maps,selected.id):globalLayout,[direct,selected?.id,globalLayout]);
-  const teammates=(room?.members||[]).filter(m=>!m.self&&m.map);
-  const visible=info.maps.filter(m=>direct?(m.id===selected?.id||adjacent.has(m.id)):teammates.some(t=>t.map===m.id)||all||m.visited||m.near||m.here||m.id===selected?.id||adjacent.has(m.id)||isCampaignArea(m.id)||m.id===story.targetMap||m.id===story.bossMap);
-  const byId=Object.fromEntries(visible.map(m=>[m.id,m]));
-  const pos=id=>({x:PAD+layout[id][0]*CW,y:PAD+layout[id][1]*CH});
-  useEffect(()=>{setSelectedMap(null);},[here?.id]);
-  const allEdges=mapEdges(info.maps),edges=visibleMapEdges(allEdges,{direct,selected:selected?.id,shortcuts,visibleIds:new Set(visible.map(m=>m.id))});
-  const routes=useMemo(()=>routeMapEdges(layout,visibleMapEdges(allEdges,{direct,selected:selected?.id,shortcuts})),[layout,topology,direct,shortcuts,direct?selected?.id:null]);
-  const displayRoutes=useMemo(()=>separateMapRoutes(routes,edges,{cw:CW,ch:CH,pad:PAD,nw:NW,nh:NH}).points,[routes,edges.map(e=>e.key).join('|')]);
-  const routePoints=edges.flatMap(e=>routes[e.key]||[]);
-  const xs=[...visible.map(m=>layout[m.id][0]),...routePoints.map(p=>p[0])],ys=[...visible.map(m=>layout[m.id][1]),...routePoints.map(p=>p[1])];
-  const minX=Math.min(...xs,0),minY=Math.min(...ys,0),maxX=Math.max(...xs,0),maxY=Math.max(...ys,0);
-  // Tight bounds around visible geometry (including outer routing lanes).
-  const left=PAD+Math.min(...xs,0)*CW-46,top=PAD+Math.min(...ys,0)*CH-46;
-  const W=(maxX-minX)*CW+NW+92,H=(maxY-minY)*CH+NH+92;
-  function center(id){const el=box.current;if(!el||!id||!layout[id])return;const p=pos(id);el.scrollLeft=(p.x+NW/2-left)*zoom-el.clientWidth/2;el.scrollTop=(p.y+NH/2-top)*zoom-el.clientHeight/2;}
-  function zoomTo(value){const el=box.current;if(!el)return;const next=Math.max(.025,Math.min(2.5,value));if(next===zoom)return;zoomAnchor.current={x:(el.scrollLeft+el.clientWidth/2)/zoom,y:(el.scrollTop+el.clientHeight/2)/zoom};setZoom(next);}
-  function fitMap(){setAll(true);setDirect(false);setFitRequest(n=>n+1);}
-  useEffect(()=>{const el=box.current;if(!el)return;
-    if(fitRequest!==lastFit.current){lastFit.current=fitRequest;zoomAnchor.current=null;setZoom(Math.max(.025,Math.min(1,(el.clientWidth-4)/W,(el.clientHeight-4)/H)));el.scrollLeft=0;el.scrollTop=0;return;}
-    center(selectedMap||here?.id);
-  },[selectedMap,direct,all,here?.id,fitRequest]);
-  useEffect(()=>{const el=box.current,a=zoomAnchor.current;if(el&&a){el.scrollLeft=a.x*zoom-el.clientWidth/2;el.scrollTop=a.y*zoom-el.clientHeight/2;zoomAnchor.current=null;}},[zoom]);
-  useEffect(()=>{const el=box.current;if(!el)return;const wheel=e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoomTo(zoom*Math.exp(-e.deltaY*.006));}};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel);},[zoom]);
-  const connected=e=>e.from===selected?.id||e.to===selected?.id;
-  const edgeLocked=e=>{const outgoing=e.doors.filter(d=>d.from===selected?.id);return outgoing.length?outgoing.every(d=>d.sealed):e.sealed;};
-  const chapters=info.maps.filter(m=>m.chapter).sort((a,b)=>a.chapter-b.chapter);
-  const {stats}=info;
-  return <>
-    <div className="wm-stats">
-      <span>🗺 {stats.visited}/{stats.total} places</span><span>☩ {stats.bosses}/{stats.bossTotal} bosses</span><span>▣ {stats.chests}/{stats.chestTotal} chests</span>
-      <span className="wm-ab">{info.abilities.length?'✦ '+info.abilities.join(' · '):'✦ No abilities yet'}</span>
-    </div>
-    <div className="wm-route-summary">
-      <strong>{story.selected==='none'?'No quest tracked':story.selected==='story'?(story.done?'Campaign complete · Endgame':'Chapter '+story.current+' — '+story.next?.title):story.objectiveName}</strong>
-      <span>{story.completed}/{story.total} chapters complete{story.goal?' · '+story.goal:''}</span>
-      {story.step&&<span>{story.step}</span>}{story.todo&&<span>{story.todo}</span>}
-    </div>
-    <div className="wm-map-controls">
-      <button type="button" onClick={()=>{setSelectedMap(null);center(here?.id);}} disabled={!here}>My location</button>
-      <button type="button" onClick={()=>{setSelectedMap(story.targetMap);center(story.targetMap);}} disabled={!story.targetMap}>Tracked objective</button>
-      <select aria-label="Jump to chapter" value="" onChange={e=>{setSelectedMap(e.target.value);center(e.target.value);}}>
-        <option value="">Jump to chapter</option>
-        {chapters.map(m=><option key={m.id} value={m.id}>Chapter {m.chapter} — {m.name}</option>)}
-        {layout.ascension_tower&&<option value="ascension_tower">Tower of Ascension</option>}
-      </select>
-      <button type="button" aria-pressed={all} onClick={()=>setAll(v=>!v)}>{all?'Show campaign':'Show all areas'}</button>
-      {!direct&&<button type="button" aria-pressed={shortcuts} onClick={()=>setShortcuts(v=>!v)}>{shortcuts?'Hide shortcuts':'Show shortcuts'}</button>}
-      <button type="button" aria-pressed={direct} onClick={()=>{setDirect(v=>!v);setFitRequest(n=>n+1);}}>{direct?'Show overview':'Direct paths only'}</button>
-    </div>
-    {teammates.length>0&&<div className="wm-map-controls">{teammates.map(t=><button key={t.id} onClick={()=>{setSelectedMap(t.map);center(t.map);}} disabled={!globalLayout[t.map]}>{t.host?'♛ ':''}{t.name} · {info.maps.find(m=>m.id===t.map)?.name||'Outside world'}</button>)}</div>}
-    {selected&&<section className="wm-exits" aria-label="Area paths"><div className="wm-exits-head"><b>{selected.name}</b><span>{selected.here?'Current area':selected.region}</span></div><p className="wp-help">All direct doors, including shortcuts · select a destination to locate it.</p>{exits.length?exits.map(l=><div key={l.id} className="wm-exit" data-door={l.id} data-destination={l.to}><button type="button" onClick={()=>{setSelectedMap(l.to);center(l.to);}}>{l.sealed?'🔒 ':''}{doorSide(selected,l)==='left'?'← ':doorSide(selected,l)==='right'?'→ ':''}{l.label}{l.internal?' (within this area)':''}</button>{doorSide(selected,l)&&<span className="wm-door-side">{doorSide(selected,l)==='left'?'Left side':'Right side'}{Number.isFinite(selected.floor)&&l.y<selected.floor-80?' · upper level':''}</span>}{l.sealed&&<span>{l.reason||'Sealed'}</span>}</div>):<p className="wp-help">No connected doors.</p>}</section>}
-    <div className="wm-zoom-controls" aria-label="Map zoom"><button type="button" aria-label="Zoom out" onClick={()=>zoomTo(zoom/1.3)} disabled={zoom<=.025}>−</button><button type="button" aria-label="Reset map zoom" onClick={()=>zoomTo(1)}>{Math.round(zoom*100)}%</button><button type="button" aria-label="Zoom in" onClick={()=>zoomTo(zoom*1.3)} disabled={zoom>=2.5}>+</button><button type="button" onClick={fitMap}>Fit entire map</button></div>
-    <div className="wm-scroll" ref={box}>
-      <svg width={W*zoom} height={H*zoom} viewBox={`${left} ${top} ${W} ${H}`} className="wm-svg" aria-label="Campaign world map">
-        {edges.slice().sort((a,b)=>Number(connected(a))-Number(connected(b))).map(e=>{
-          const points=displayRoutes[e.key].map(p=>p.join(',')).join(' ');
-          const shortcut=isShortcutEdge(e),active=connected(e);
-          return <g key={e.key} data-path={e.key} data-shortcut={shortcut?'true':'false'}><title>{e.doors.map(d=>(byId[d.from]?.name||d.from)+' → '+(d.label||byId[d.to]?.name||d.to)+(d.sealed?' (sealed'+(d.reason?': '+d.reason:'')+')':'')).join('\n')}</title>
-            <polyline points={points} className={active?"wm-link-halo":"wm-link-underpass"}/>
-            <polyline points={points} className={'wm-link'+(byId[e.from].visited&&byId[e.to].visited?'':' faint')+(shortcut?' shortcut':'')+(active?' active':'')+(edgeLocked(e)?' sealed':'')}/>
-          </g>;
-        })}
+ const info=world.mapInfo(),here=info.maps.find(m=>m.here),story=info.story,box=useRef(null),drag=useRef(null),dragged=useRef(false);
+ const [all,setAll]=useState(false),[direct,setDirect]=useState(false),[shortcuts,setShortcuts]=useState(false),[zoom,setZoom]=useState(1),[autoFit,setAutoFit]=useState(true);
+ const [region,setRegion]=useState(here?.region||info.maps[0]?.region),[selectedMap,setSelectedMap]=useState(here?.id),[details,setDetails]=useState(false),[more,setMore]=useState(false);
+ const zoomAnchor=useRef(null),focusRequest=useRef(null);
+ const topology=info.maps.map(m=>m.id+':'+m.region+':'+m.width+':'+m.links.map(l=>[l.id,l.to,l.x,l.y,!!l.shortcut].join(',')).join(';')).join('|');
+ const regions=[...new Set(info.maps.map(m=>m.region))],regionColor=name=>REGION_COLORS[Math.max(0,regions.indexOf(name))%REGION_COLORS.length];
+ const selected=info.maps.find(m=>m.id===selectedMap)||here,exits=areaPaths(info.maps,selected?.id),adjacent=new Set(exits.map(l=>l.to));
+ const teammates=(room?.members||[]).filter(m=>!m.self&&m.map);
+ const globalLayout=useMemo(()=>all?cleanOverviewLayout(info.maps):null,[topology,all]);
+ const regional=useMemo(()=>regionalMap(info.maps,region,shortcuts),[topology,region,shortcuts]);
+ const layout=useMemo(()=>direct&&selected?directAreaLayout(info.maps,selected.id):all?globalLayout:regional.layout,[direct,selected?.id,all,globalLayout,regional]);
+ const visible=info.maps.filter(m=>direct?(m.id===selected?.id||adjacent.has(m.id)):all||regional.ids.has(m.id));
+ const byId=Object.fromEntries(visible.map(m=>[m.id,m])),pos=id=>({x:PAD+layout[id][0]*CW,y:PAD+layout[id][1]*CH});
+ const allEdges=mapEdges(info.maps),edges=direct||all?visibleMapEdges(allEdges,{direct,selected:selected?.id,shortcuts,visibleIds:new Set(visible.map(m=>m.id))}):regional.edges;
+ // Lock state is live, while region layout is topology-only.
+ const liveEdges=edges.map(e=>allEdges.find(l=>l.key===e.key)||e);
+ const routeKey=edges.map(e=>e.key).join('|');
+ const routes=useMemo(()=>routeMapEdges(layout,edges),[layout,topology,routeKey]);
+ const displayRoutes=useMemo(()=>separateMapRoutes(routes,edges,{cw:CW,ch:CH,pad:PAD,nw:NW,nh:NH}).points,[routes,routeKey]);
+ const routePoints=edges.flatMap(e=>routes[e.key]||[]);
+ const xs=[...visible.map(m=>layout[m.id][0]),...routePoints.map(p=>p[0])],ys=[...visible.map(m=>layout[m.id][1]),...routePoints.map(p=>p[1])];
+ const minX=Math.min(...xs,0),minY=Math.min(...ys,0),maxX=Math.max(...xs,0),maxY=Math.max(...ys,0);
+ const left=PAD+minX*CW-46,top=PAD+minY*CH-46,W=(maxX-minX)*CW+NW+92,H=(maxY-minY)*CH+NH+92;
+ const center=(id,scale=zoom)=>{const el=box.current;if(!el||!layout[id])return;const p=pos(id);el.scrollLeft=(p.x+NW/2-left)*scale-el.clientWidth/2;el.scrollTop=(p.y+NH/2-top)*scale-el.clientHeight/2;};
+ function selectArea(id,navigate){const m=info.maps.find(m=>m.id===id);if(!m)return;setSelectedMap(id);setDetails(true);if(!all&&!direct&&navigate&&m.region!==region){setRegion(m.region);setAutoFit(true);}else if(navigate){focusRequest.current=id;}}
+ function goRegion(name){setRegion(name);setAll(false);setDirect(false);setDetails(false);setAutoFit(true);setSelectedMap((here?.region===name?here:info.maps.find(m=>m.region===name))?.id);}
+ function fitMap(){setAll(true);setDirect(false);setAutoFit(true);setDetails(false);}
+ function zoomTo(value){const el=box.current;if(!el)return;const next=Math.max(.025,Math.min(2.5,value));if(next===zoom)return;setAutoFit(false);zoomAnchor.current={x:(el.scrollLeft+el.clientWidth/2)/zoom,y:(el.scrollTop+el.clientHeight/2)/zoom};setZoom(next);}
+ useEffect(()=>{const el=box.current;if(!el||!autoFit)return;const fit=()=>{const scale=Math.max(.025,Math.min(1.25,(el.clientWidth-6)/W,(el.clientHeight-6)/H));setZoom(scale);el.scrollLeft=0;el.scrollTop=0;};fit();const observer=new ResizeObserver(fit);observer.observe(el);return()=>observer.disconnect();},[autoFit,W,H]);
+ useEffect(()=>{const el=box.current,a=zoomAnchor.current;if(el&&a){el.scrollLeft=a.x*zoom-el.clientWidth/2;el.scrollTop=a.y*zoom-el.clientHeight/2;zoomAnchor.current=null;}if(focusRequest.current){center(focusRequest.current);focusRequest.current=null;}},[zoom,selectedMap,region,direct,all]);
+ useEffect(()=>{const el=box.current;if(!el)return;const wheel=e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoomTo(zoom*Math.exp(-e.deltaY*.006));}};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel);},[zoom]);
+ const connected=e=>e.from===selected?.id||e.to===selected?.id;
+ const edgeLocked=e=>{const outgoing=e.doors.filter(d=>d.from===selected?.id);return outgoing.length?outgoing.every(d=>d.sealed):e.sealed;};
+ const chapters=info.maps.filter(m=>m.chapter).sort((a,b)=>a.chapter-b.chapter),{stats}=info;
+ const title=direct?'Direct paths':all?'Entire world':region;
+ const storyTitle=story.selected==='none'?'No quest tracked':story.selected==='story'?(story.done?'Campaign complete':'Chapter '+story.current+' — '+story.next?.title):story.objectiveName;
+ return <div className="wm-atlas">
+  <div className="wm-atlas-top"><div><strong>{title}</strong><span>{visible.length} areas · {stats.visited}/{stats.total} discovered</span></div><button type="button" className="wm-detail-toggle" aria-expanded={details} onClick={()=>setDetails(v=>!v)}>{details?'Hide details':'Area details'}</button></div>
+  <div className="wm-atlas-toolbar">
+   <select aria-label="Map region" value={all?'__world':region||''} onChange={e=>e.target.value==='__world'?fitMap():goRegion(e.target.value)}><option value="__world">Entire world</option>{regions.map(r=><option key={r} value={r}>{r}</option>)}</select>
+   <button type="button" onClick={()=>{if(here){goRegion(here.region);setSelectedMap(here.id);}}} disabled={!here}>My location</button>
+   <button type="button" onClick={()=>selectArea(story.targetMap,true)} disabled={!story.targetMap}>Tracked objective</button>
+   <button type="button" aria-pressed={direct} onClick={()=>{setDirect(v=>!v);setAutoFit(true);}}>{direct?'Show overview':'Direct paths only'}</button>
+   <button type="button" aria-expanded={more} onClick={()=>setMore(v=>!v)}>Options {more?'▴':'▾'}</button>
+  </div>
+  {more&&<div className="wm-atlas-options wm-map-controls"><button type="button" aria-pressed={all} onClick={()=>all?goRegion(region):fitMap()}>{all?'Show campaign':'Show all areas'}</button>{!direct&&<button type="button" aria-pressed={shortcuts} onClick={()=>setShortcuts(v=>!v)}>{shortcuts?'Hide shortcuts':'Show shortcuts'}</button>}<select aria-label="Jump to chapter" value="" onChange={e=>selectArea(e.target.value,true)}><option value="">Jump to chapter</option>{chapters.map(m=><option key={m.id} value={m.id}>Chapter {m.chapter} — {m.name}</option>)}<option value="ascension_tower">Tower of Ascension</option></select>{teammates.map(t=><button key={t.id} onClick={()=>selectArea(t.map,true)}>{t.name}</button>)}</div>}
+  <div className="wm-atlas-workspace">
+   <div className="wm-map-stage">
+    <div className="wm-scroll" ref={box} onPointerDown={e=>{dragged.current=false;if(e.pointerType==='mouse'&&e.button===0)drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,left:e.currentTarget.scrollLeft,top:e.currentTarget.scrollTop};}} onPointerMove={e=>{const d=drag.current;if(!d||d.id!==e.pointerId||!(e.buttons&1))return;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>5||dragged.current){dragged.current=true;e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.scrollLeft=d.left+d.x-e.clientX;e.currentTarget.scrollTop=d.top+d.y-e.clientY;}}} onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}}>
+     <svg width={W*zoom} height={H*zoom} viewBox={`${left} ${top} ${W} ${H}`} className="wm-svg" aria-label="Campaign world map">
+      {liveEdges.slice().sort((a,b)=>Number(connected(a))-Number(connected(b))).map(e=>{
+       const points=displayRoutes[e.key].map(p=>p.join(',')).join(' '),shortcut=isShortcutEdge(e),active=connected(e)&&details;
+       return <g key={e.key} data-path={e.key} data-shortcut={shortcut?'true':'false'}><title>{e.doors.map(d=>(byId[d.from]?.name||d.from)+' → '+(d.label||byId[d.to]?.name||d.to)+(d.sealed?' (sealed)':'')).join('\n')}</title><polyline points={points} className={active?'wm-link-halo':'wm-link-underpass'}/><polyline points={points} className={'wm-link'+(byId[e.from].visited&&byId[e.to].visited?'':' faint')+(shortcut?' shortcut':'')+(active?' active':'')+(edgeLocked(e)?' sealed':'')}/></g>;
+      })}
         {visible.map(m=>{
           const p=pos(m.id),campaign=isCampaignArea(m.id),objective=m.id===story.targetMap,known=all||m.visited||campaign||objective||adjacent.has(m.id)||m.id===selected?.id||teammates.some(t=>t.map===m.id);
           const name=known?m.name:'???',lines=mapNameLines(name);
           const label=m.chapter?'Chapter '+m.chapter+(m.boss?.done?' · Complete':''):m.id==='ascension_tower'?'Endgame':known?m.region:'Undiscovered';
-          return <g key={m.id} data-area={m.id} role="button" tabIndex={0} aria-label={'Show paths for '+name} onClick={()=>setSelectedMap(m.id)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelectedMap(m.id);}}} transform={`translate(${p.x},${p.y})`} className={'wm-node'+(!m.visited?' unknown':'')+(campaign?' campaign':'')+(objective?' objective':'')+(m.here?' here':'')+(selected?.id===m.id?' picked':'')}>
+          return <g key={m.id} data-area={m.id} role="button" tabIndex={0} aria-label={'Show paths for '+name} onClick={()=>{if(!dragged.current)selectArea(m.id,false);}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectArea(m.id,false);}}} transform={`translate(${p.x},${p.y})`} className={'wm-node'+(!m.visited?' unknown':'')+(campaign?' campaign':'')+(objective?' objective':'')+(m.here?' here':'')+(selected?.id===m.id?' picked':'')+(!all&&!direct&&m.region!==region?' boundary':'')}>
             <title>{name+' — '+label+(objective?' · Current objective':'')+(m.here?' · You are here':'')}</title>
-            <rect width={NW} height={NH} rx="6"/>
+            <rect width={NW} height={NH} rx="7"/><rect className="wm-node-stripe" x="4" y="9" width="3" height={NH-18} rx="1.5" style={{fill:regionColor(m.region)}}/>
             <text x={NW/2} y={lines.length===1?21:15} className="wm-name">{lines.map((line,i)=><tspan key={i} x={NW/2} dy={i?12:0}>{line}</tspan>)}</text>
             <text x={NW/2} y="40" className="wm-region">{label}</text>
             <text x={NW/2} y="55" className="wm-icons">
@@ -104,11 +88,15 @@ function WorldMap({world,room}){
             {teammates.filter(t=>t.map===m.id).map((t,i)=><g key={t.id}><circle cx={9+i*11} cy="9" r="4" fill={t.host?'#ffd27a':'#79d6ff'}/><title>{t.name}{t.host?' · Host':''}</title></g>)}
           </g>;
         })}
-      </svg>
+     </svg>
     </div>
-
-    <p className="wp-help wm-legend"><b className="wm-objective-mark">◆</b> story objective · <b className="wm-you-k">●</b> you · <b className="ws-on">⛩</b> waystone · <b className="boss">☠</b> boss · <b className="boss-done">✓</b> slain · ▣ chests · gold: selected passage · dashed: shortcut or sealed route (red) · dim: unexplored · crossings are not junctions. Shortcuts are optional in overview and always shown in direct paths.</p>
-  </>;
+    <div className="wm-zoom-controls" aria-label="Map zoom"><button type="button" aria-label="Zoom out" onClick={()=>zoomTo(zoom/1.3)} disabled={zoom<=.025}>−</button><button type="button" aria-label="Reset map zoom" onClick={()=>zoomTo(1)}>{Math.round(zoom*100)}%</button><button type="button" aria-label="Zoom in" onClick={()=>zoomTo(zoom*1.3)} disabled={zoom>=2.5}>+</button><button type="button" onClick={()=>setAutoFit(true)}>Fit view</button><button type="button" onClick={fitMap}>Fit entire map</button></div>
+   </div>
+   {details&&selected&&<aside className="wm-inspector" aria-label="Area paths"><div className="wm-exits-head"><b>{selected.name}</b><button type="button" aria-label="Close area details" onClick={()=>setDetails(false)}>✕</button></div><p className="wp-help">{selected.here?'You are here':selected.region} · {selected.visited?'Visited':'Unexplored'}</p><div className="wm-exits">{exitRows}</div>{selected.boss&&<p className="wp-help">Boss: {selected.boss.name} · {selected.boss.done?'Defeated':'Alive'}</p>}<p className="wp-help">Chests: {selected.opened}/{selected.chests}</p><button type="button" className="wm-detail-toggle" onClick={()=>{goRegion(selected.region);setSelectedMap(selected.id);setDetails(true);}}>Open this region</button></aside>}
+  </div>
+  <div className="wm-atlas-footer"><span title={story.step||story.goal||''}>◆ {storyTitle}{story.step?' · '+story.step:''}</span><button type="button" onClick={()=>setMore(v=>!v)} title="Map options">☩ {stats.bosses}/{stats.bossTotal} · ▣ {stats.chests}/{stats.chestTotal}</button></div>
+  {more&&<div className="wm-atlas-legend">● You · ◆ Objective · ⛩ Waystone · ☠ Boss · ✓ Defeated · dashed shortcut · red sealed · dim unexplored. Door directions are shown in area details. {info.abilities.join(' · ')}</div>}
+ </div>;
 }
 
 // Adventures: each region's trial — hunt, find, grow — and what it unseals.
@@ -304,7 +292,7 @@ export default function WorldPanel({ world, panel, onClose, onClass, room }) {
   }
   return (
     <div className="picker-back" onPointerDown={e => { if (e.target === e.currentTarget) (panel.onClose || onClose)(); }}>
-      <div className={'picker world-panel' + (panel.kind === 'map' || panel.kind === 'adventures' ? ' wm-panel' : panel.kind==='stash'?' stash-dialog':'')} role="dialog" aria-label={title}>
+      <div className={'picker world-panel' + (panel.kind === 'map' || panel.kind === 'adventures' ? ' wm-panel'+(panel.kind==='map'&&(!panel.tab||panel.tab==='map')?' wm-atlas-dialog':'') : panel.kind==='stash'?' stash-dialog':'')} role="dialog" aria-label={title}>
         <div className="picker-head"><span>{title}</span><button className="picker-x" onClick={panel.onClose || onClose} aria-label="Close">✕</button></div>
         {body}
       </div>
