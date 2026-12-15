@@ -14,7 +14,10 @@ export {MAX_SOUL_LEVEL,ELEMENTS};
 let progress=null,element='fire',uiSig='',panelType=null,uiElapsed=100;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const army=createSummonRules({weaponType:()=>S.ATK?.type,stats:()=>S.kit.stats,rankOf:id=>rankOf(id),platforms:()=>platforms,worldWidth:()=>WORLD_W,mapHeight:()=>MAP_H,viewWidth:()=>VW,isVisible:s=>s.x>=cam.x-25&&s.x<=cam.x+VW+25&&s.y>=cam.y-30&&s.y<=cam.y+VH+30,resolveGroundCollision:(...args)=>resolveGroundCollision(...args),pushOutSolids:s=>pushOutSolids(s),meleeDamage:(...args)=>meleeDamage(...args),hitEnemy:(target,damage)=>target.hit(damage),addPart:(...args)=>addPart(...args),floatTxt:(...args)=>floatTxt(...args),updateMP:()=>updateMP(),updateHP:()=>S.updateHP?.()});
-export const {soldiers,soulFormProfile,summonAttributeScale,summonTempo,summonUpkeep,normalizeSoulXP,soulLevel,evolutionTier,soulEvolution,soulPower,summonerBonus,soldierBaseDamage,soulCapacity,usedCapacity,commandSummons,clearSummons,transferSummons,rallySummons,staffCast}=army;
+export const {soldiers,soulFormProfile,summonAttributeScale,summonTempo,summonUpkeep,normalizeSoulXP,soulLevel,evolutionTier,soulEvolution,soulPower,summonerBonus,soldierBaseDamage,soulCapacity,usedCapacity,commandSummons,clearSummons,transferSummons,rallySummons,staffCast,damageSoldier,combatTargets}=army;
+// Regular enemies can acquire the nearest corporeal soldier; bosses keep their original targeting.
+export function summonEnemyTarget(e,p){if(e.isBoss)return p;let best=p,dist=Math.hypot(e.wx-p.x,e.y-p.y);for(const s of combatTargets()){const d=Math.hypot(e.wx-s.x,e.y-s.y);if(d<dist&&d<520){best=s;dist=d;}}return best;}
+export const summonEnemyActive=e=>combatTargets().some(s=>Math.abs(e.wx-s.x)<600&&Math.abs(e.y-s.y)<420);
 const {FORM_PROFILES,modes,owned,cost}=army;
 export function bindSoulProgress(p,saveFn){progress=p;army.bindSoulProgress(p,saveFn);uiSig='';}
 export function setReaverForm(id){const ok=army.setReaverForm(id);if(ok)uiSig='';return ok;}
@@ -106,6 +109,7 @@ export function drawSummons(rows=soldiers){
     aura(x,y,27+tier*5,.85);
     if(s.evolutionFlash>0)aura(x,y,44+s.evolutionFlash*.015,s.evolutionFlash/1100);
     const feet=y+s.h/2;
+    if(s.phase==='body'&&s.maxHp>0){const hp=clamp(s.hp/s.maxHp,0,1),w=28;ctx.fillStyle='#24142d';ctx.fillRect(x-w/2,y-s.h/2-10,w,4);ctx.fillStyle=hp>.35?'#8bdcab':'#e67b8d';ctx.fillRect(x-w/2+1,y-s.h/2-9,(w-2)*hp,2);}
     ctx.strokeStyle='#9669ff';ctx.lineWidth=1.2;ctx.globalAlpha*=s.phase==='body'?.45:.95;
     ctx.beginPath();ctx.ellipse(x,feet,13+(1-k)*8,4,0,0,Math.PI*2);ctx.stroke();
     if(s.phase==='rise'){
@@ -164,8 +168,8 @@ function updateMagicControls(p){
       f.value=soulFormProfile().id;f.onchange=()=>{setReaverForm(f.value);f.blur();};pane.appendChild(f);
     }
     const grid=document.createElement('div');grid.className='magic-buttons';
-    for(const cmd of [...modes,'Recall']){const b=document.createElement('button');b.type='button';b.textContent=cmd;b.classList.toggle('chosen',army.mode===cmd);b.onclick=()=>{commandSummons(cmd);uiSig='';b.blur();};grid.appendChild(b);}pane.appendChild(grid);
-    const hint=document.createElement('div');hint.className='magic-label';hint.textContent='Attack: soul bolt · Up+attack: summon · Down+attack: recall';pane.appendChild(hint);
+    for(const cmd of [...modes,'Recall']){const b=document.createElement('button');b.type='button';b.textContent=({Follow:'Stay close',Attack:'Aggressive',Defend:'Protect me',Recall:'Recall'})[cmd];b.title=({Follow:'Stay with you and attack nearby enemies',Attack:'Seek and attack enemies within a wide area',Defend:'Guard you against immediate threats',Recall:'Recall soldiers to you'})[cmd];b.classList.toggle('chosen',army.mode===cmd);b.onclick=()=>{commandSummons(cmd);uiSig='';b.blur();};grid.appendChild(b);}pane.appendChild(grid);
+    const hint=document.createElement('div');hint.className='magic-label';hint.textContent='Aggressive: seek enemies · Stay close: nearby enemies · Protect me: immediate threats. Soldiers can fall in combat. Up+attack: summon · Down+attack: recall';pane.appendChild(hint);
     const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Dismiss army';dismiss.onclick=()=>{clearSummons();uiSig='';dismiss.blur();};pane.appendChild(dismiss);
   }
 }

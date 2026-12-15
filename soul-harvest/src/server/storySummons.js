@@ -21,7 +21,7 @@ export function createStorySummons({fighter,kit,progress,terrain,targets,hitEnem
  // Progress is the trusted in-memory character copy, not a durable ledger.
  army.bindSoulProgress(progress,null);
  const cancel=()=>army.clearSummons();
- return {army,cancel,visuals:()=>army.soldiers.slice(0,9).map(s=>summonView(s,army)),cast:d=>active()&&army.staffCast(fighter,d),rally:ultimate=>{if(active())army.rallySummons(fighter,ultimate===true);},
+ return {army,cancel,damageSoldier:army.damageSoldier,combatTargets:()=>army.combatTargets().map(s=>Object.assign(Object.create(s),{id:'summon:'+fighter.id+':'+s.combatId,map:fighter.map,ownerSeat:fighter.id,summon:s,connected:fighter.connected,onGround:s.ground,crouching:false,atkBox:null})),visuals:()=>army.soldiers.slice(0,9).map(s=>summonView(s,army)),cast:d=>active()&&army.staffCast(fighter,d),rally:ultimate=>{if(active())army.rallySummons(fighter,ultimate===true);},
   select:id=>active()&&typeof id==='string'&&army.select(id),
   command:cmd=>{if(!active()||!['Follow','Attack','Defend','Recall','Dismiss'].includes(cmd))return false;if(cmd==='Dismiss')cancel();else army.commandSummons(cmd);return true;},
   setForm:id=>active()&&army.setReaverForm(id),

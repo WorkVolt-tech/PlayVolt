@@ -25,3 +25,6 @@ test('low mana and lost ownership dismiss only the affected army',()=>{
  for(let i=0;i<100;i++)a.army.updateSummons(50,a.p,[]);
  assert.equal(a.army.soldiers.length,0);assert.equal(b.army.soldiers.length,1);delete b.counts.bat;b.army.updateSummons(16,b.p,[]);assert.equal(b.army.soldiers.length,0);
 });
+
+test('soldier health is finite, damage persists through recall, and defeated soldiers free capacity',()=>{const {army,p}=fixture();army.select('bat');army.staffCast(p,{id:'up'});for(let i=0;i<15;i++)army.updateSummons(50,p,[]);const s=army.soldiers[0],hp=s.hp;assert.ok(hp>0);assert.equal(army.damageSoldier(s,10),true);assert.equal(s.hp,hp-10);army.commandSummons('Recall');for(let i=0;i<40;i++)army.updateSummons(50,p,[]);assert.equal(s.hp,hp-10);assert.equal(army.damageSoldier(s,1e6),true);assert.equal(army.soldiers.length,0);assert.equal(army.usedCapacity(),0);});
+test('aggressive behavior is saved and stays active without camera recall',()=>{const {army,p,progress}=fixture();army.commandSummons('Attack');assert.equal(progress.summonMode,'Attack');army.select('bat');army.staffCast(p,{id:'up'});const e={wx:600,y:85,w:20,h:30,hp:10000,dead:false,type:{xp:8}};for(let i=0;i<500;i++)army.updateSummons(16.667,p,[e]);assert.ok(e.hp<10000);assert.equal(army.soldiers.length,1);});

@@ -31,7 +31,7 @@ export const ET = {
   skeleton: {
     ...BASE_ENEMY_STATS.skeleton,
     attacks:baseAttacks.groups.skeleton,
-    ai(e,dt) { enemyAI.skeleton(e,dt,player,aiDeps()); },
+    ai(e,dt) { enemyAI.skeleton(e,dt,e.combatTarget(),aiDeps()); },
     draw(ctx, e) {
       const bone = pc(e, 'bone', '#d4c4a0'); ctx.strokeStyle = bone; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
       const lean = e.state === 'windup' ? -.12 * e.prog : e.state === 'active' ? .18 : 0;
@@ -54,7 +54,7 @@ export const ET = {
   bat: {
     ...BASE_ENEMY_STATS.bat,
     attacks:baseAttacks.groups.bat,
-    ai(e,dt) { enemyAI.bat(e,dt,player,aiDeps()); },
+    ai(e,dt) { enemyAI.bat(e,dt,e.combatTarget(),aiDeps()); },
     draw(ctx, e) {
       const diving = e.state === 'active', fl = diving ? .9 : Math.sin(e.animT * .35) * .45;
       if (diving) ctx.rotate(Math.atan2(e.vy, Math.abs(e.vx)) * .6);
@@ -71,7 +71,7 @@ export const ET = {
     ...BASE_ENEMY_STATS.ghost,
     alpha: e => e.state === 'chase' ? .45 + Math.sin(e.animT * .05) * .15 : 1,
     attacks:baseAttacks.groups.ghost,
-    ai(e,dt) { enemyAI.ghost(e,dt,player,aiDeps()); },
+    ai(e,dt) { enemyAI.ghost(e,dt,e.combatTarget(),aiDeps()); },
     draw(ctx, e) {
       const grow = e.state === 'windup' ? 1 + e.prog * .25 : 1, wv = Math.sin(e.animT * .09) * 3;
       ctx.scale(grow, grow);
@@ -87,7 +87,7 @@ export const ET = {
   blood_knight: {
     ...BASE_ENEMY_STATS.blood_knight,
     attacks:baseAttacks.groups.blood_knight,
-    ai(e,dt) { enemyAI.blood_knight(e,dt,player,aiDeps()); },
+    ai(e,dt) { enemyAI.blood_knight(e,dt,e.combatTarget(),aiDeps()); },
     draw(ctx, e) {
       const charging = e.atk && e.atk.move && e.state !== 'recover';
       if (charging) ctx.rotate(.18);
@@ -110,7 +110,7 @@ export const ET = {
   necromancer: {
     ...BASE_ENEMY_STATS.necromancer,
     attacks:baseAttacks.groups.necromancer,
-    ai(e,dt) { enemyAI.necromancer(e,dt,player,aiDeps()); },
+    ai(e,dt) { enemyAI.necromancer(e,dt,e.combatTarget(),aiDeps()); },
     draw(ctx, e) {
       const casting = e.state === 'windup', glowR = casting ? 8 + e.prog * 14 : 8;
       ctx.lineCap = 'round'; ctx.lineWidth = 3; legs(ctx, e, pc(e, 'robe', '#0e0820'), 13, 10);
@@ -133,7 +133,7 @@ export const ET = {
   gargoyle: {
     ...BASE_ENEMY_STATS.gargoyle,
     attacks:baseAttacks.groups.gargoyle,
-    ai(e,dt) { enemyAI.gargoyle(e,dt,player,aiDeps()); },
+    ai(e,dt) { enemyAI.gargoyle(e,dt,e.combatTarget(),aiDeps()); },
     draw(ctx, e) {
       const falling = e.state === 'active', wing = falling ? -.9 : e.state === 'windup' ? .6 : Math.sin(e.animT * .2) * .3;
       ctx.fillStyle = pc(e, 'body', '#222230'); ctx.fillRect(-14, -18, 28, 36);
@@ -151,7 +151,7 @@ for (const t of Object.values(ET)) if (t.fx) { const fx = t.fx; for (const a of 
 export const BOSS_TYPE = {
   ...WARDEN_STATS,
   attacks:baseAttacks.groups.warden,
-  ai(e,dt) { enemyAI.warden(e,dt,player,aiDeps()); },
+  ai(e,dt) { enemyAI.warden(e,dt,e.combatTarget(),aiDeps()); },
   draw(ctx, e) {
     const p2 = .8 + Math.sin(e.animT * .08) * .2;
     ctx.lineCap = 'round'; ctx.lineWidth = 6; legs(ctx, e, '#1a0025', 18, 22);
@@ -182,9 +182,9 @@ applyEnemyVariants(ET);
 
 const echoVolley=baseAttacks.groups.frontier.volley;
 const echoRush=baseAttacks.groups.frontier.rush;
-ET.echo_knight.ai=(e,dt)=>enemyAI.echo_knight(e,dt,player,aiDeps());
-ET.echo_wisp.ai=(e,dt)=>enemyAI.echo_wisp(e,dt,player,aiDeps());
-ET.echo_scribe.ai=(e,dt)=>enemyAI.echo_scribe(e,dt,player,aiDeps());
+ET.echo_knight.ai=(e,dt)=>enemyAI.echo_knight(e,dt,e.combatTarget(),aiDeps());
+ET.echo_wisp.ai=(e,dt)=>enemyAI.echo_wisp(e,dt,e.combatTarget(),aiDeps());
+ET.echo_scribe.ai=(e,dt)=>enemyAI.echo_scribe(e,dt,e.combatTarget(),aiDeps());
 ET.echo_knight.draw=(c,e)=>{c.fillStyle='#302a38';c.beginPath();c.moveTo(-10,-24);c.lineTo(-25,24);c.lineTo(10,19);c.lineTo(10,-24);c.fill();c.lineWidth=4;legs(c,e,'#716675',16,10);c.fillStyle='#8f8074';c.fillRect(-12,-23,24,34);c.fillStyle='#1a1724';c.fillRect(-9,-28,18,15);c.fillStyle='#ffe1a0';c.fillRect(-2,-22,9,3);const a=swingAngle(e,1.2,-2.5,1.5);c.strokeStyle='#d9b87c';c.lineWidth=4;c.beginPath();c.moveTo(8,-9);c.lineTo(8+Math.cos(a)*42,-9+Math.sin(a)*42);c.stroke();};
 ET.echo_wisp.draw=(c,e)=>{c.strokeStyle='#e9cb8b';c.lineWidth=2;for(let i=0;i<3;i++){const a=e.animT*.04+i*Math.PI*2/3;c.beginPath();c.ellipse(Math.cos(a)*5,Math.sin(a)*4,12,15,a,0,Math.PI*1.5);c.stroke();}c.fillStyle='#292238';c.beginPath();c.ellipse(0,0,8,12,0,0,Math.PI*2);c.fill();c.fillStyle='#fff2c2';c.fillRect(-3,-5,6,3);};
 ET.echo_scribe.draw=(c,e)=>{c.fillStyle='#383044';c.beginPath();c.moveTo(-10,-24);c.lineTo(-15,25);c.lineTo(15,25);c.lineTo(10,-24);c.fill();c.fillStyle='#bd9d73';c.fillRect(-8,-27,16,13);c.fillStyle='#14101b';c.fillRect(-5,-23,10,4);c.save();c.translate(16,-10+Math.sin(e.animT*.08)*3);c.fillStyle='#ece0b8';c.fillRect(-8,-7,16,14);c.strokeStyle='#6f4c43';c.beginPath();c.moveTo(0,-7);c.lineTo(0,7);c.stroke();c.restore();};

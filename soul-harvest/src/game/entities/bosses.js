@@ -1,3 +1,5 @@
+import {combatTargets,damageSoldier} from '../combat/summons.js';
+import {attackBoxOverlap} from '../combat/enemyAttackRules.js';
 import {createEndBossAttacks,applyEndBossForce} from '../combat/endBossAttacks.js';
 import {createFinalRegionAttacks} from '../combat/finalRegionAttacks.js';
 import {createLateBossAttacks} from '../combat/lateBossAttacks.js';
@@ -29,9 +31,11 @@ export function updateHazards(dt) {
   for (let i = hazards.length - 1; i >= 0; i--) {
     const h=hazards[i];
     // Preserve original solo contact state (h.hit/h.tickT) and damage path.
-    if(advanceHazard(h,dt,[{state:h,eligible:()=>!player.dead,overlaps:boxHitsPlayer}],{
+    h.soldierContacts??=Object.create(null);
+    const contacts=[{state:h,eligible:()=>!player.dead,overlaps:boxHitsPlayer},...combatTargets().map(s=>({soldier:s,state:h.soldierContacts[s.combatId]??={hit:false},eligible:()=>s.hp>0,overlaps:b=>attackBoxOverlap(b,s)}))];
+    if(advanceHazard(h,dt,contacts,{
       onFire:h=>{if(h.onFire)h.onFire(h);},
-      onHit:(_,h)=>player.takeDmg(h.dmg,h.x)
+      onHit:(c,h)=>c.soldier?damageSoldier(c.soldier,h.dmg):player.takeDmg(h.dmg,h.x)
     }))hazards.splice(i,1);
   }
 }

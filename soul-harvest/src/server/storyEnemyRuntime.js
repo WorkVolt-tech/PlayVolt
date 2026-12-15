@@ -12,15 +12,16 @@ import {walkEnemy,patrolEnemy,driftEnemy,separateGroundEnemies} from '../game/co
 import {beginEnemyAttack,enemyAttackProgress,advanceEnemyAttack,traceEnemyBlade,resolvePartyEnemyContacts} from '../game/combat/enemyAttackRules.js';
 import {reactEnemy,stepEnemyState,enemyWaveContact} from '../game/combat/enemyStateRules.js';
 export const SUPPORTED_STORY_BOSSES=Object.freeze(['warden','roadwarden','hollowstag','gravekeeper','toadking','artificer','rimetroll','mirrorknight','thornwing','colossus','bogmother','clockwork','frostwraith','seraph','devourer','archivist','sovereign']);
-export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,resolveDamage,onDefeat=()=>{},onCut=()=>{},checkpoint=null,barrierProgress=null}){
+export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,resolveDamage,onDefeat=()=>{},onCut=()=>{},checkpoint=null,barrierProgress=null,summonTargets=()=>[]}){
  const m=Object.hasOwn(MAPS,map)?MAPS[map]:null;
  if(!m||(m.boss&&(!SUPPORTED_STORY_BOSSES.includes(m.boss.t)))||m.mode||m.dailyBoss||m.curse)throw Error('unsupported enemy lifecycle map '+map);
  if(typeof resolveDamage!=='function')throw Error('trusted defense resolver required');
  const terrain=createStoryTerrain(map,checkpoint?.now??0,checkpoint?.terrain??null,barrierProgress),encounter=createStoryEncounters(map,{party,journey});
  let players=party,now=0,nextMinion=0;
  const entities=new Map(),slots=new Map(),pinned=new Map();
- const target=e=>pinned.get(e.key)||enemyTarget(e,players,e.isBoss?{range:Infinity,height:Infinity}:undefined);
+ const target=e=>pinned.get(e.key)||enemyTarget(e,e.isBoss?players:combatants(),e.isBoss?{range:Infinity,height:Infinity}:undefined);
  const eligible=()=>players.filter(p=>p.map===map&&p.connected!==false&&!p.dead&&p.hp>0);
+ const combatants=()=>[...eligible(),...summonTargets().filter(s=>s.map===map&&s.connected!==false&&s.hp>0)];
  const effects=createStoryEffects({map,terrain,state:checkpoint?.effects||newStoryEffectState(),target,sourceKey:e=>e.key,getSource:k=>entities.get(k),spawnMinion,minionCount:()=>[...entities.values()].filter(e=>e.minion&&!e.dead).length,shockwave,spawnTurret,turretCount:()=>[...entities.values()].filter(e=>e.typeId==='turret'&&!e.dead).length,reel,force:(e,kind)=>{for(const p of eligible())applyEndBossForce(e,p,kind);},bossPatterns:[encounter.boss,encounter.hunt].filter(Boolean).map(d=>({typeId:d.type,pattern:bossChallengePattern(d.boss,m.region)})),spawnReinforcement,reinforcementCount:e=>[...entities.values()].filter(m=>!m.dead&&m.mutationOwnerKey===e.key).length,random});
  const typeFor=id=>{if(!Object.hasOwn(effects.deps.types,id))throw Error('unsupported enemy '+id);return effects.deps.types[id];};
  function hydrate(raw){
@@ -36,7 +37,7 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
    begin:{value(a){beginEnemyAttack(this,a)}},traceBlade:{value(){traceEnemyBlade(this)}},
    strikeBox:{value(reach,h,oy=0,back=6){return {x:this.wx+this.dir*(reach-back)/2,y:this.y+oy,w:reach+back,h}}},
    react:{value(dt){reactEnemy(this,dt)}},adaptiveAttack:{value(){const p=target(this);if(!p)return false;this.seenPotions??={};const key='seat:'+String(p.id);this.seenPotion=this.seenPotions[key]||0;const used=effects.deps.elite.choose(this,p);this.seenPotions[key]=this.seenPotion;return used;}},
-   runAttack:{value(dt){advanceEnemyAttack(this,dt,{random,onActive:(e,a)=>resolvePartyEnemyContacts(e,a,eligible(),(e,p,dmg)=>{const h0=p.hp,clash=resolveDamage(p,{damage:dmg,sourceX:e.wx,element:e.type.elem,enemy:e,kind:'melee',attack:a})===true;if(!clash){vampiricRecovery(e,h0,p.hp);if(a.attackId==='toadking:tongue'){e.reelSeats??=[];if(!e.reelSeats.includes(String(p.id)))e.reelSeats.push(String(p.id));}}return clash;})})}}
+   runAttack:{value(dt){advanceEnemyAttack(this,dt,{random,onActive:(e,a)=>resolvePartyEnemyContacts(e,a,combatants(),(e,p,dmg)=>{const h0=p.hp,clash=resolveDamage(p,{damage:dmg,sourceX:e.wx,element:e.type.elem,enemy:e,kind:'melee',attack:a})===true;if(!clash){vampiricRecovery(e,h0,p.hp);if(!p.summon&&a.attackId==='toadking:tongue'){e.reelSeats??=[];if(!e.reelSeats.includes(String(p.id)))e.reelSeats.push(String(p.id));}}return clash;})})}}
   });
   e.atk=effects.restoreAttack(raw.atk||null);entities.set(e.key,e);return e;
  }
@@ -60,7 +61,7 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
  }
  function shockwave(e,radius,dmg,col,origin=e){
   e.ring={r:0,max:radius,col,life:260};
-  for(const p of eligible())if(enemyWaveContact(origin,radius,p))resolveDamage(p,{damage:dmg,sourceX:origin.wx,element:e.type.elem,enemy:e,kind:'wave'});
+  for(const p of combatants())if(enemyWaveContact(origin,radius,p))resolveDamage(p,{damage:dmg,sourceX:origin.wx,element:e.type.elem,enemy:e,kind:'wave'});
  }
  function spawn(slot){
   const d=slot.descriptor,e=fresh(d,d.type,d.key+':'+slot.generation,slot.generation,{mutation:d.elite?eliteMutationAt(d.wx,d.y,d.level):null,challengeElite:!!d.elite,bossDef:d.boss||null,name:d.boss?.name||null,challengeBoss:!!d.boss,challengePattern:d.boss?bossChallengePattern(d.boss,m.region):null});
@@ -93,14 +94,14 @@ export function createStoryEnemyRuntime(map,{party,journey=0,random=Math.random,
    if(phases?.enemyLocked?.(e))continue;
    const p=target(e);if(!p)continue;
    pinned.set(e.key,p);e.blade=null;
-   try{stepEnemyState(e,dt,{target:p,terrain,ai:(e,dt)=>{const base=(e,dt)=>e.type.ai?e.type.ai(e,dt):stepStoryEnemyAI(e,dt,e.isBoss?[p]:players,effects.deps);if(e.challengeBoss)effects.deps.elite.step(e,dt,effects.deps.elite.sequence(e.type,e.challengePattern,false),false,base);else if(e.challengeElite)effects.deps.elite.step(e,dt,effects.deps.elite.sequence(e.type,null,true),true,base);else base(e,dt);}});}finally{pinned.delete(e.key);}
+   try{stepEnemyState(e,dt,{target:p,terrain,ai:(e,dt)=>{const base=(e,dt)=>e.type.ai?e.type.ai(e,dt):stepStoryEnemyAI(e,dt,[p],effects.deps);if(e.challengeBoss)effects.deps.elite.step(e,dt,effects.deps.elite.sequence(e.type,e.challengePattern,false),false,base);else if(e.challengeElite)effects.deps.elite.step(e,dt,effects.deps.elite.sequence(e.type,null,true),true,base);else base(e,dt);}});}finally{pinned.delete(e.key);}
    if(e.dead)recordDeath(e);
    else if(e.bossDef&&(![e.wx,e.y,e.vx,e.vy].every(Number.isFinite)||e.y< -100||e.y>terrain.height+80))Object.assign(e,{wx:e.homeX,y:e.homeY,vx:0,vy:0,hidden:false,state:'chase',stateT:0,atk:null,cool:650,broken:0});
   }
   if(!phases)separateGroundEnemies([...entities.values()].filter(e=>!e.dead&&!e.type.flying&&!phases?.enemyLocked?.(e)&&target(e)));
-  effects.stepHazards(dt,eligible(),(p,dmg,x,h)=>resolveDamage(p,{damage:dmg,sourceX:x,kind:'hazard',hazard:h}));
+  effects.stepHazards(dt,combatants(),(p,dmg,x,h)=>resolveDamage(p,{damage:dmg,sourceX:x,kind:'hazard',hazard:h}));
   if(phases){phases.afterHazards();separateGroundEnemies([...entities.values()].filter(e=>!e.dead&&!e.type.flying&&!phases?.enemyLocked?.(e)&&target(e)));}
-  effects.stepShots(eligible(),{onHit:(p,dmg,x,element,o)=>resolveDamage(p,{damage:dmg,sourceX:x,element,kind:'projectile',projectile:o}),onCut});
+  effects.stepShots(combatants(),{onHit:(p,dmg,x,element,o)=>resolveDamage(p,{damage:dmg,sourceX:x,element,kind:'projectile',projectile:o}),onCut});
   if(phases)phases.afterShots();
   for(const s of slots.values())if(s.respawnAt!==null&&now>=s.respawnAt){
    const near=eligible().some(p=>Math.abs(p.x-s.descriptor.x)<450&&Math.abs(p.y-s.descriptor.surfaceY)<240);

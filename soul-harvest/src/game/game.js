@@ -22,7 +22,7 @@ import { drawAmmo, drawWeaponShots, updateWeaponShots } from './combat/ranged.js
 import { POTION_MAX, rankOf, soulSkillBonus, soulEvolution } from './combat/skills.js';
 import { FORMS, afterCast, beginCast, cast, drawCastMark, endCast, formSpellPow, updateForms } from './combat/soulforms.js';
 import { SOUL } from './combat/souls.js';
-import { updateSummons, drawSummons, clearSummons } from './combat/summons.js';
+import { updateSummons, drawSummons, clearSummons, combatTargets, damageSoldier, summonEnemyActive } from './combat/summons.js';
 import { artPose } from './combat/weaponarts.js';
 import { held } from './core/input.js';
 import { GROUND, MAP_H, S, VH, VW, WORLD_W, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, shake, soulInv, soulOrbs } from './core/state.js';
@@ -165,17 +165,17 @@ export const game = {
       if (alive.length === 0 && this.spawnQ.length === 0 && this.waveT > 2200) this.spawnWave();
     }
     withPlayerVisuals(()=>updateSummons(dt,player,this.enemies));
-    for (const e of this.enemies) if (!(online&&clashEnemyLocked(S.clash,e))&&(e.dead || e.sharedSpawnDelay>0 || isActive(e)||sharedFollower(e))) e.update(dt);      // far-away enemies sleep
+    for (const e of this.enemies) if (!(online&&clashEnemyLocked(S.clash,e))&&(e.dead || e.sharedSpawnDelay>0 || isActive(e)||summonEnemyActive(e)||sharedFollower(e))) e.update(dt);      // far-away enemies sleep
     pruneSharedEnemies(); // No client-only reinforcements or unregistered enemies in a shared encounter.
     updateHazards(dt); withPlayerVisuals(()=>{updateEffects(dt); updateClass(dt); updateForms(dt); updateCreatureGuard(dt);});
     // Preserve original local ownership and activity filtering.
     separateGroundEnemies(this.enemies.filter(e=>!e.dead&&!e.type.flying&&isActive(e)&&!sharedFollower(e)&&!(online&&clashEnemyLocked(S.clash,e))));
     // Shared original enemy projectile travel and contact resolution.
     stepEnemyShots(enemyShots,{
-      target:()=>player,contacts:()=>[{player,atkBox:player.atkBox,box:playerBox()}],
+      target:()=>player,contacts:o=>[{player,atkBox:player.atkBox,box:playerBox()},...combatTargets().map(s=>({soldier:s,box:s}))].sort((a,b)=>Math.hypot(a.box.x-o.wx,a.box.y-o.y)-Math.hypot(b.box.x-o.wx,b.box.y-o.y)),
       surfaceAt,ground:GROUND,width:WORLD_W,
       onCut:o=>{addPart(o.wx,o.y,o.col,10,4);floatTxt(o.wx,o.y-12,'CUT','#ffe2a0');},
-      onHit:o=>{addPart(o.wx,o.y,o.col,8,3);const h0=player.hp;player.takeDmg(o.dmg,o.wx-o.vx*4);if(player.hp<h0&&o.elem)player.afflict(o.elem);}
+      onHit:(o,c)=>{addPart(o.wx,o.y,o.col,8,3);if(c.soldier){damageSoldier(c.soldier,o.dmg);return;}const h0=player.hp;player.takeDmg(o.dmg,o.wx-o.vx*4);if(player.hp<h0&&o.elem)player.afflict(o.elem);}
     });
     // Last chance to register a true kill before removing its corpse.
     for(const e of this.enemies)if(e.bossDef&&e.dead&&e.hp===0&&!e.fell&&!e.bossRecorded)this.onBossDefeat?.(e);

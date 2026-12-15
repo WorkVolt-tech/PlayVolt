@@ -1,3 +1,4 @@
+import {combatTargets,damageSoldier,summonEnemyTarget} from '../combat/summons.js';
 import {enemyWindupVisible} from '../combat/sharedBossRules.js';
 import { overLevelXP } from '../combat/playerLevelRules.js';
 import {createPixelCache,inView} from '../core/visualBudget.js';
@@ -109,8 +110,9 @@ export class Enemy {
     }
   }
   // ── helpers used by the AI scripts
-  toPlayer() { return targetMetrics(this,player); }
-  face() { faceTarget(this,player); }
+  combatTarget(){return summonEnemyTarget(this,player);}
+  toPlayer() { return targetMetrics(this,this.combatTarget()); }
+  face() { faceTarget(this,this.combatTarget()); }
   walk(speed) { walkEnemy(this,speed); }   // cryogenic rounds slow
   // stroll back and forth across the platform, turning at edges and walls
   patrol() { patrolEnemy(this,{groundAt,width:WORLD_W}); }
@@ -124,7 +126,7 @@ export class Enemy {
     if (this.dead) { this.deathT--; return; }
     const replica=updateSharedReplica(this,dt);
     if(!replica&&this.sharedSpawnDelay>0){this.sharedSpawnDelay=Math.max(0,this.sharedSpawnDelay-dt);this.hidden=this.sharedSpawnDelay>0;return;}
-    if(!replica)stepEnemyState(this,dt,{target:player,terrain:{groundAt,resolveGroundCollision,pushOutSolids,width:WORLD_W,height:MAP_H,ground:GROUND},ai:(e,dt)=>e.type.ai(e,dt)});
+    if(!replica)stepEnemyState(this,dt,{target:this.combatTarget(),terrain:{groundAt,resolveGroundCollision,pushOutSolids,width:WORLD_W,height:MAP_H,ground:GROUND},ai:(e,dt)=>e.type.ai(e,dt)});
     if (this.isBoss) { const pct = Math.ceil(this.hp / this.maxHp * 200) / 2; if (pct !== this.barPct) { this.barPct = pct; const f = document.getElementById('boss-hp-fill'); if (f) f.style.width = pct + '%'; } }
   }
   runAttack(dt) {
@@ -132,6 +134,8 @@ export class Enemy {
       if(a.box&&!e.sharedAttackSent){
         const b=a.box(e);if(b){e.sharedAttackSent=true;emitSharedAttack('melee',e,{x:b.x,y:b.y-b.h/2,w:b.w,h:b.h,dmg:Math.round(a.dmg*e.dmgMul),warn:0,active:Math.max(180,a.active),style:'nova'});}
       }
+      e.attackContacts??=Object.create(null);
+      for(const s of combatTargets()){const key='summon:'+s.combatId;if(!e.attackContacts[key]&&enemyStrikeContacts(e,a,s)){e.attackContacts[key]=true;damageSoldier(s,Math.round(a.dmg*e.dmgMul));}}
       if(!e.hitDone&&enemyStrikeContacts(e,a,playerBox())){
         if(a.swing&&swingsMeet(e)){startClash(e);return true;}
         e.hitDone=true;const h0=player.hp;
@@ -211,6 +215,7 @@ export function shockwave(e, radius, dmg, col) {        // ground slam: hits if 
   shake.t = Math.max(shake.t, 8);
   e.ring = { r: 0, max: radius, col, life: 260 };
   emitSharedAttack('wave',e,{x:e.wx,y:e.y+e.h/2-20,w:radius*2,h:20,dmg,warn:0,active:180,style:'nova'});
+  for(const s of combatTargets())if(enemyWaveContact(e,radius,s))damageSoldier(s,dmg);
   if (enemyWaveContact(e,radius,player)) { const h0 = player.hp; player.takeDmg(dmg, e.wx); if (player.hp < h0 && e.type?.elem) player.afflict(e.type.elem); }
 }
 export function drawRing(e, sx) {

@@ -26,8 +26,8 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
  const barrierProgress={broken:new Set((progress[0].broken||[]).filter(id=>progress.every(p=>p.broken?.includes(id)))),flags:Object.fromEntries(Object.entries(progress[0].flags||{}).filter(([k,v])=>v&&progress.every(p=>p.flags?.[k])))};
  const players=new Map();let frame=0,stepping=false,faulted=false,events=[];
  let clashes;
- const enemy=createStoryEnemyRuntime(map,{party,journey,random,barrierProgress,
-  resolveDamage:(f,hit)=>{const p=players.get(f.id);if(p?.fighter!==f)return false;if(clashes?.contact(p,hit)===true)return true;const before=f.hp;const result=p.resolveDamage(hit);if(f.hp<before&&clashes?.locked(p))clashes.release(f.id,true);return result;},
+ const enemy=createStoryEnemyRuntime(map,{party,journey,random,barrierProgress,summonTargets:()=>[...players.values()].flatMap(p=>p.summonTargets()),
+  resolveDamage:(f,hit)=>{if(f.summon){players.get(f.ownerSeat)?.damageSummon(f.summon,hit.damage);return false;}const p=players.get(f.id);if(p?.fighter!==f)return false;if(clashes?.contact(p,hit)===true)return true;const before=f.hp;const result=p.resolveDamage(hit);if(f.hp<before&&clashes?.locked(p))clashes.release(f.id,true);return result;},
   onDefeat:event=>{const eligibleSeats=party.filter(f=>f.rewardEligible&&f.connected!==false&&!f.dead&&f.hp>0&&f.map===map&&Math.abs(f.x-event.x)<900&&Math.abs(f.y-event.y)<520).map(f=>f.id);events.push({...event,frame,journey,eligibleSeats});if(event.bossFlag&&!event.minion)enemy.terrain.barriers?.unlock({[event.bossFlag]:true});}
  });
  clashes=createStoryClashes({entities:enemy.entities,terrain:enemy.terrain});
@@ -96,7 +96,7 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
    cls:{...p.classEffects,spirits:p.classEffects.spirits?{...p.classEffects.spirits,last:[...p.classEffects.spirits.last].map(([e,t])=>[e.key,t])}:null},
    mastery:p.masteryEffects,masteryQueue:p.masteryQueue(),weaponSoul:p.weaponSoulPending(),
    rangedMastery:p.rangedMasteryPending(),legendary:p.legendaryPending(),base:p.baseSkillPending(),classArt:p.classArtPending(),ascended:p.ascendedEffects(),echo:p.skillEchoPending(),
-   potions:p.fighter.potions,potionCD:p.fighter.potionCD,iframes:p.fighter.iframes,dodgeT:p.fighter.dodgeT,stunT:p.fighter.stunT,chillT:p.fighter.chillT,dot:p.fighter.dot??null
+   summons:p.summonTargets().map(s=>({id:s.id,x:s.x,y:s.y,hp:s.hp,maxHp:s.maxHp})),potions:p.fighter.potions,potionCD:p.fighter.potionCD,iframes:p.fighter.iframes,dodgeT:p.fighter.dodgeT,stunT:p.fighter.stunT,chillT:p.fighter.chillT,dot:p.fighter.dot??null
   }));
  }
  function rescueIntent(seatId,qid){if(faulted||stepping)return null;const f=players.get(seatId)?.fighter,n=m.npcs?.find(n=>n.quest===qid);if(!f||!n||!f.rewardEligible||f.guest||!f.connected||f.dead||f.hp<=0||Math.abs(f.x-n.x)>45||Math.abs(f.y+f.h/2-n.y)>60||!enemy.terrain.barriers?.snapshot().broken.includes('cage_'+qid))return null;return {map,journey,qid};}
