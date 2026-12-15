@@ -669,7 +669,7 @@ MAPS.lair_gate={name:'The Severed Gate',region:'lair',theme:'keep',w:2200,h:620,
 MAPS.haven.portals.push({id:'lair',x:80,y:350,to:'boss_lair',at:'shortcut',label:'Lair of the Seven (shortcut)',need:'lair_gate_clear',sealMsg:'Find the Lair beyond the Soul Devourer and defeat its Gatekeeper.'});
 const LAIR_DOORS=[
  ['morph','Monday · Vhalor','abyss',2300],
- ['beast','Tuesday · Grommaw','wood',2600],
+ ['beast','Tuesday · Grommaw','forest',2600],
  ['speed','Wednesday · Sylith','clock',2000],
  ['summon','Thursday · Morvane','crypt',2200],
  ['magic','Friday · Astrael','sanctuary',2400],

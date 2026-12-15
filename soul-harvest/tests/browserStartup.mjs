@@ -31,6 +31,17 @@ try{
  console.log('Main menu and playable canvas rendered without uncaught errors');
  await page.getByRole('button',{name:'Begin the hunt',exact:true}).click();
  assert.equal(await page.getByRole('dialog',{name:'Armory'}).count(),0);
+ // Exercise each daily chamber's real renderer on its Eastern-calendar day,
+ // including Grommaw's Tuesday backdrop (previously an undefined theme).
+ const home=await page.evaluate(()=>window.soulHarvest.debug.world.mapId);
+ for(const [i,boss] of ['morph','beast','speed','summon','magic','ranged','physical'].entries()){
+  await page.evaluate(({i,boss})=>{const d=window.soulHarvest.debug;window.__lairRealNow??=Date.now;Date.now=()=>Date.UTC(2026,11,14+i,17);d.loadMap('boss_lair');d.loadMap('lair_chamber_'+boss,'west');},{i,boss});
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(()=>window.soulHarvest.debug.world.mapId),'lair_chamber_'+boss);
+  assert.deepEqual(errors,[],'daily chamber renderer: '+boss);
+ }
+ await page.evaluate(home=>{Date.now=window.__lairRealNow;delete window.__lairRealNow;window.soulHarvest.debug.loadMap(home);},home);
+ console.log('ALL_SEVEN_DAILY_CHAMBER_RENDER_AUDIT');
  // Level 50 equipment switch: real keyboard and gameplay button use the same path.
  await page.evaluate(()=>{window.soulHarvest.debug.player.level=49;});
  await page.keyboard.press('x');

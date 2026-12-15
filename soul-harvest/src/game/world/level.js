@@ -36,11 +36,14 @@ const THEMES = {
   abyss: { sky: ['#000000', '#08020c', '#12041a'], far: '#0e0414', near: '#07020a', plat: '#1a0c22', top: '#6a2a8a', seam: '#0c0410', torches: false, moon: null, dark: true },
   haven: { sky: ['#060a1a', '#141a34', '#2a2238'], far: '#10142a', near: '#0c0e1c', plat: '#2a2632', top: '#56506a', seam: '#1a1822', torches: false, moon: 'rgba(230,230,250,.85)', lanterns: true },
 };
+// Region IDs and renderer theme IDs are not always identical.
+const renderTheme=theme=>theme==='wood'?'forest':Object.hasOwn(THEMES,theme)?theme:'keep';
 const PAR_FAR = .18, PAR_NEAR = .42;
 let layers = null;
 function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 function layerCanvas(par) { const c = document.createElement('canvas'); c.width = Math.ceil(VW + Math.max(0, WORLD_W - VW) * par) + 60; c.height = VH; return c; }
 function buildLayers(theme) {
+  theme=renderTheme(theme);
   const T = THEMES[theme], R = rng(WORLD_W * 7 + theme.length);
   const far = layerCanvas(PAR_FAR), near = layerCanvas(PAR_NEAR), f = far.getContext('2d'), n = near.getContext('2d');
   f.fillStyle = T.far; n.fillStyle = T.near;
@@ -118,7 +121,7 @@ function buildLayers(theme) {
 }
 const stars = Array.from({ length: 120 }, (_, i) => ({ x: (i * 97.3) % VW, y: (i * 53.7) % 200, sz: i % 5 ? 1 : 2, sp: .5 + (i % 7) * .25, off: i }));
 export function drawBg() {
-  const theme = level.theme, T = THEMES[theme] || THEMES.keep;
+  const theme = renderTheme(level.theme), T = THEMES[theme];
   if (!layers || layers.theme !== theme || layers.w !== WORLD_W || layers.vw !== VW) layers = buildLayers(theme);
   const g = ctx.createLinearGradient(0, 0, 0, VH);
   g.addColorStop(0, T.sky[0]); g.addColorStop(.6, T.sky[1]); g.addColorStop(1, T.sky[2]);
@@ -171,7 +174,7 @@ function drawLantern(sx, y) {
 export function drawPlatform(p) {
   const sx = worldToScreen(p.wx);
   if (sx + p.w < 0 || sx > VW || p.y > cam.y + VH + 10 || p.y + p.h < cam.y - 10) return;
-  const T = THEMES[level.theme] || THEMES.keep;
+  const theme=renderTheme(level.theme), T = THEMES[theme];
   if (p.pad) {                                                     // lily pad on dark water
     if (p.off) return;
     ctx.fillStyle = '#3a6a2a'; ctx.beginPath(); ctx.ellipse(sx + p.w / 2, p.y + 4, p.w / 2, 6, 0, .25, Math.PI * 2 - .25); ctx.lineTo(sx + p.w / 2, p.y + 4); ctx.fill();
@@ -199,9 +202,9 @@ export function drawPlatform(p) {
   ctx.fillStyle = p.kind === 'solid' && p.h > 40 ? T.seam : T.plat; ctx.fillRect(sx, p.y, p.w, p.h);
   ctx.fillStyle = T.top; ctx.fillRect(sx, p.y, p.w, 3);
   ctx.strokeStyle = T.seam; ctx.lineWidth = 1;
-  const step = level.theme === 'road' ? 40 : 28;
+  const step = theme === 'road' ? 40 : 28;
   for (let i = step; i < p.w; i += step) { ctx.beginPath(); ctx.moveTo(sx + i, p.y + 3); ctx.lineTo(sx + i, p.y + Math.min(p.h, 40)); ctx.stroke(); }
-  if ((level.theme === 'road' || level.theme === 'forest' || level.theme === 'swamp') && p.kind === 'solid') {             // grass tufts
+  if ((theme === 'road' || theme === 'forest' || theme === 'swamp') && p.kind === 'solid') {             // grass tufts
     ctx.strokeStyle = '#7a7a3a';
     for (let i = 6; i < p.w; i += 17) { ctx.beginPath(); ctx.moveTo(sx + i, p.y); ctx.lineTo(sx + i - 2, p.y - 4); ctx.moveTo(sx + i + 2, p.y); ctx.lineTo(sx + i + 3, p.y - 3); ctx.stroke(); }
   }
