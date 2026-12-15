@@ -118,3 +118,67 @@ export function areaPaths(maps,id){
   for(const side of ['left','right'])groups[side].forEach((target,i)=>{out[target]=[side==='left'?0:4,center+2*i-(groups[side].length-1)];});
   return out;
  }
+
+export const isShortcutEdge=e=>e.doors.some(d=>d.shortcut);
+// Normal doors form a branching campaign tree. Allocate distinct branch rows,
+// keep the largest continuation horizontal, and follow the parent door side.
+export function cleanOverviewLayout(maps,edges=mapEdges(maps)){
+ const graph=new Map(maps.map(m=>[m.id,[]]));
+ for(const e of edges.filter(e=>!isShortcutEdge(e))){
+  graph.get(e.from)?.push({id:e.to,side:e.doors.find(d=>d.from===e.from)?.side});
+  graph.get(e.to)?.push({id:e.from,side:e.doors.find(d=>d.from===e.to)?.side});
+ }
+ const used=new Set(),occupied=new Set(),pos={};let row=0;
+ function build(id,side){
+  used.add(id);const children=[];
+  for(const d of graph.get(id)||[])if(!used.has(d.id))children.push(build(d.id,d.side));
+  return {id,side,children,size:1+children.reduce((s,c)=>s+c.size,0)};
+ }
+ function place(n,x){
+  let y;for(const child of n.children.sort((a,b)=>b.size-a.size||a.id.localeCompare(b.id))){
+   const childRow=place(child,x+(child.side==='left'?-1:1));if(y===undefined)y=childRow;
+  }
+  if(y===undefined||occupied.has(x+','+y))y=row++;
+  pos[n.id]=[x,y];occupied.add(x+','+y);return y;
+ }
+ for(const id of ['haven',...maps.map(m=>m.id)])if(graph.has(id)&&!used.has(id)){place(build(id),0);row++;}
+ const minX=Math.min(0,...Object.values(pos).map(p=>p[0]));
+ return Object.fromEntries(Object.entries(pos).map(([id,[x,y]])=>[id,[x-minX,y]]));
+}
+export function visibleMapEdges(edges,{direct=false,selected=null,shortcuts=false,visibleIds=null}={}){
+ return edges.filter(e=>(!visibleIds||visibleIds.has(e.from)&&visibleIds.has(e.to))&&(direct?(e.from===selected||e.to===selected):shortcuts||!isShortcutEdge(e)));
+}
+// Assign separate lanes to routes that share segments. Offset the entire route
+// instead of introducing little zigzags at each shared segment. Coordinates are
+// in display pixels; the room centers retain their actual x coordinates.
+export function separateMapRoutes(routes,edges,{cw=180,ch=108,pad=100,nw=142,nh=66}={}){
+ const segments=new Map(),conflicts=new Map(edges.map(e=>[e.key,new Set()]));
+ for(const e of edges){
+  const r=routes[e.key];if(!r)continue;
+  for(let i=1;i<r.length;i++){
+   const key=[String(r[i-1]),String(r[i])].sort().join('|');
+   if(!segments.has(key))segments.set(key,[]);
+   for(const k of segments.get(key)){conflicts.get(k).add(e.key);conflicts.get(e.key).add(k);}
+   segments.get(key).push(e.key);
+  }
+ }
+ const assigned=new Map(),order=[...edges].sort((a,b)=>conflicts.get(b.key).size-conflicts.get(a.key).size||a.key.localeCompare(b.key));
+ for(const e of order){const taken=new Set([...conflicts.get(e.key)].map(k=>assigned.get(k)));let lane=0;while(taken.has(lane))lane++;assigned.set(e.key,lane);}
+ const maxLane=Math.max(0,...assigned.values()),step=Math.min(7,18/Math.max(1,Math.ceil(maxLane/2)));
+ const shift=i=>i===0?0:Math.ceil(i/2)*(i%2?1:-1)*step;
+ const result={};
+ for(const e of edges){
+  const r=routes[e.key];if(!r?.length)continue;
+  const offset=shift(assigned.get(e.key)),px=([x,y])=>[pad+nw/2+x*cw,pad+nh/2+y*ch];
+  const points=r.map((p,i)=>{
+   const [x,y]=px(p),prev=r[i-1],next=r[i+1];
+   const horizontal=(prev&&prev[1]===p[1])||(next&&next[1]===p[1]);
+   const vertical=(prev&&prev[0]===p[0])||(next&&next[0]===p[0]);
+   return [x+(vertical?offset:0),y+(horizontal?offset:0)];
+  });
+  // Omit redundant collinear points, except the first and last half-step:
+  // they encode the actual doorway direction for the regression checks.
+  result[e.key]=points.filter((p,i)=>i<=1||i>=points.length-2||!((points[i-1][0]===p[0]&&points[i+1][0]===p[0])||(points[i-1][1]===p[1]&&points[i+1][1]===p[1])));
+ }
+ return {points:result,lanes:Object.fromEntries(assigned),maxLane};
+}

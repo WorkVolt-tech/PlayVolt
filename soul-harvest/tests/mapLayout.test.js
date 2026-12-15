@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAPS} from '../src/game/world/maps.js';
-import {layoutMaps,mapEdges,isCampaignArea,routeMapEdges,areaPaths,directionalLayout,directAreaLayout,doorSide} from '../src/game/world/mapLayout.js';
+import {layoutMaps,mapEdges,isCampaignArea,routeMapEdges,areaPaths,directionalLayout,directAreaLayout,doorSide,cleanOverviewLayout,visibleMapEdges,separateMapRoutes,isShortcutEdge} from '../src/game/world/mapLayout.js';
 const catalogue=Object.entries(MAPS).map(([id,m])=>({id,links:(m.portals||[]).map(p=>({to:p.to,sealed:Boolean(p.need||p.dailyBoss)}))}));
 test('every actual catalogue location has a unique stable map position',()=>{
  const layout=layoutMaps(catalogue);
@@ -62,4 +62,23 @@ test('direction-aware map and local diagrams match physical door sides',()=>{
   const side=e.doors.find(d=>d.from===id)?.side;if(side)assert.equal(next[0]-point[0],side==='left'?-.5:.5,e.key+' '+id);
  }for(const [id,p] of Object.entries(layout))if(id!==e.from&&id!==e.to)assert.ok(!r.some(q=>String(q)===String(p)),e.key+' overlap '+id);}
  for(const m of maps){const local=directAreaLayout(maps,m.id);const seen=new Set([m.id]);for(const d of m.links.slice().sort((a,b)=>Number(!!a.shortcut)-Number(!!b.shortcut)||a.x-b.x||a.y-b.y)){if(seen.has(d.to))continue;seen.add(d.to);assert.equal(Math.sign(local[d.to][0]-local[m.id][0]),doorSide(m,d)==='left'?-1:1);}}
+});
+
+test('clean overview keeps every normal passage, optional shortcuts, and distinct shared lanes',()=>{
+ const maps=Object.entries(MAPS).map(([id,m])=>({id,width:m.w,links:m.portals}));
+ const edges=mapEdges(maps),normal=visibleMapEdges(edges),layout=cleanOverviewLayout(maps,edges);
+ assert.equal(new Set(Object.values(layout).map(String)).size,maps.length);
+ assert.equal(normal.length,edges.filter(e=>!isShortcutEdge(e)).length);
+ assert.deepEqual(visibleMapEdges(edges,{shortcuts:true}),edges);
+ const old=routeMapEdges(directionalLayout(maps),edges),routes=routeMapEdges(layout,normal);
+ const bends=r=>Object.values(r).reduce((sum,p)=>sum+p.slice(2).filter((v,i)=>{const a=p[i],b=p[i+1];return (b[0]-a[0])*(v[1]-b[1])!==(b[1]-a[1])*(v[0]-b[0]);}).length,0);
+ assert.ok(bends(routes)<bends(old));
+ for(const include of [false,true]){
+  const chosen=visibleMapEdges(edges,{shortcuts:include}),raw=routeMapEdges(layout,chosen),display=separateMapRoutes(raw,chosen);
+  const used=new Map();for(const e of chosen){
+   const r=raw[e.key];assert.ok(display.points[e.key].length>=2);
+   for(let i=1;i<r.length;i++){const key=[String(r[i-1]),String(r[i])].sort().join('|');const lanes=used.get(key)||new Set();assert.ok(!lanes.has(display.lanes[e.key]),key);lanes.add(display.lanes[e.key]);used.set(key,lanes);}
+  }
+ }
+ for(const m of maps){const direct=visibleMapEdges(edges,{direct:true,selected:m.id});assert.equal(direct.length,edges.filter(e=>e.from===m.id||e.to===m.id).length);}
 });

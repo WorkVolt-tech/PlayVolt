@@ -83,6 +83,8 @@ try{
   const displayed=await mapDialog.locator('[data-door]').evaluateAll(rows=>rows.map(r=>[r.dataset.door,r.dataset.destination]).sort((a,b)=>a[0].localeCompare(b[0])));
   assert.deepEqual(displayed,m.links.map(l=>[l.id,l.to]).sort((a,b)=>a[0].localeCompare(b[0])),m.id);
  }
+ assert.equal(await mapDialog.locator('[data-shortcut="true"]').count(),0);
+ await mapDialog.getByRole('button',{name:'Show shortcuts',exact:true}).click();
  const paths=await mapDialog.locator('[data-path]').evaluateAll(rows=>rows.map(r=>r.dataset.path));
  assert.equal(new Set(paths).size,paths.length);
  assert.ok(paths.includes('sanc1|sanc3')&&paths.includes('sanc1|sanc3|shortcut'));

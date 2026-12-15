@@ -402,3 +402,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### World map zoom and physical direction
 - Map display only: derive left/right from real portal x and room width; improve regional node positions via bounded deterministic optimization, route each path from its actual doorway side. Contradictory shortcuts/loops may require bending lines instead of moving entire regions. Direct paths view uses a compact local diagram placing destinations on the correct side (regular passage preferred when parallel). Add zoom controls, Ctrl/Cmd-wheel and Fit entire map, preserving scroll center for manual zoom. No world geometry, travel gates, quest or save changes. Test all endpoints and local diagrams; browser check remains required.
+
+### Clean world map overview
+- Organize normal passages into a tree of campaign continuations and separate side-branch rows. Hide shortcut lines by default in overview; explicit Show shortcuts restores every route, and direct-path mode always includes shortcuts. Keep physical doorway direction at the route endpoints. Shared segments receive distinct display lanes; crossing strokes have dark underpasses so they do not imply junctions. Unexplored normal routes use dim solid strokes, not shortcut dashes. No portal, progression or save changes. Structural checks and browser zoom/shortcut checks required.

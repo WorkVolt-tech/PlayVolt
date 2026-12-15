@@ -779,3 +779,6 @@
 /* World map zoom and directional exit labels. */
 .wm-scroll{height:min(48vh,470px);max-height:none;min-height:180px;overscroll-behavior:contain;touch-action:pan-x pan-y;}.wm-svg{max-width:none;max-height:none;flex:none;}.wm-zoom-controls{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:6px 0;}.wm-zoom-controls button{font:12px system-ui,sans-serif;background:#21132c;color:#e8d8ef;border:1px solid #694783;border-radius:5px;padding:5px 10px;min-height:34px;cursor:pointer;}.wm-zoom-controls button:disabled{opacity:.45;cursor:default;}.wm-door-side{color:#e8c870!important;flex:0 0 auto!important;min-width:0!important;}.wm-exits{max-height:125px;}
 @media(max-height:480px){.wm-scroll{height:48vh;min-height:130px;}.wm-exits{max-height:84px;}}
+
+/* Keep ordinary world routes clear; crossings get a visible break, not a false junction. */
+.wm-link.faint{stroke:#695579;stroke-dasharray:none;opacity:.8;}.wm-link.faint.shortcut{stroke-dasharray:7 5;}.wm-link.faint.sealed{stroke:#c84f68;stroke-dasharray:6 4;}.wm-link.active.faint{stroke:#f0d080;opacity:1;}.wm-link.active.sealed{stroke:#ef7488;}.wm-link-underpass{fill:none;stroke:#100815;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;}.wm-link-halo{stroke-width:6;}.wm-link{stroke-width:2.3;}.wm-link.active{stroke-width:3;}
