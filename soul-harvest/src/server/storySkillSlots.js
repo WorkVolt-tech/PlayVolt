@@ -11,7 +11,6 @@ import {FORMS} from '../game/combat/formRules.js';
 const {NODE,CLASSES,ASCEND_LEVEL}=createClassCatalogue();
 export function createStorySkillSlots({fighter,kit,progress,forms,classRules,effects,classActives=null,spellPower,cooldowns=[0,0]}){
  const active=()=>fighter.connected!==false&&!fighter.dead&&fighter.hp>0;
- let aimUp=false;
  function entry(i){
   if(i!==0&&i!==1)return null;
   const id=progress.equip?.[i];
@@ -31,14 +30,16 @@ export function createStorySkillSlots({fighter,kit,progress,forms,classRules,eff
   const {sk,rank}=entry(i),plan=classRules.castPlan(sk);
   if(!plan.ok)return false;
   const k=skillCastPower(sk,rank,plan,kit.stats),power=spellPower();
-  aimUp=up===true;
+  const aimUp=up===true,dir=fighter.dir;
   const form=forms.beginCast(!sk.cls);let ok=false,result;
   try{ok=sk.cls?classActives[sk.node](rank,k)!==false:effects.cast(sk.id,power,k,aimUp);}finally{result=forms.endCast();}
   if(!ok)return false;
   if(form&&!result.missiles)forms.afterCast(form,(30+power)*k,()=>{
    if(!active())return;
-   forms.beginCast(true);
-   try{effects.cast(sk.id,spellPower(),k*.35,aimUp);}finally{forms.endCast();}
+   const currentDir=fighter.dir;
+   fighter.dir=dir;
+   forms.beginEcho(form);
+   try{effects.cast(sk.id,power,k*.35,aimUp);}finally{forms.endCast();fighter.dir=currentDir;}
   });
   plan.pay();fighter.castT=420;fighter.castCol=form?FORMS[form].col:sk.col;fighter.castId=sk.id;fighter.castForm=form;
   cooldowns[i]=skillCastCooldown(sk,kit.stats);return true;

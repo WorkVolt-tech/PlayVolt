@@ -24,6 +24,8 @@ function formSpellPow(level, spell, spellPct) {
 // ── cast context: set while a soul skill is being cast (and inside timers it schedules) ──
 const cast = { form: null, missiles: 0 };
 function beginCast(isSoul) { if (isSoul && BY_CLASS[classId()] === 'reaver') reaverForm++; cast.form = isSoul ? formOf() : null; cast.missiles = 0; cast.n = 0; return cast.form; }
+// Echoes retain the initiating form without advancing the Reaver cycle.
+function beginEcho(form) { cast.form = form; cast.missiles = 0; cast.n = 0; return form; }
 function endCast() { const f = cast.form, m = cast.missiles; cast.form = null; return { form: f, missiles: m }; }
 
 
@@ -32,7 +34,7 @@ function afterCast(form, power, redo) {
   if (!form) return;
   if (form === 'heavy') { quake(fighter().x, fighter().y, power * .45, 130); text(fighter().x, fighter().y - 70, 'GRAVE QUAKE', FORMS.heavy.col); }
   else if (form === 'swift') { swift.crits = 2; swift.haste = 1500; text(fighter().x, fighter().y - 70, 'AFTERIMAGE', FORMS.swift.col); for (let i = 0; i < 4; i++) ghost({ x: fighter().x - fighter().dir * i * 10, y: fighter().y, dir: fighter().dir, life: 12 }); }
-  else if (form === 'spectral' && redo) later(700, () => { /* the echo: the same skill again at 35% */ echo.on = true; redo(); echo.on = false; text(fighter().x, fighter().y - 70, 'ECHO', FORMS.spectral.col); });
+  else if (form === 'spectral' && redo) later(700, () => { /* the echo: the same skill again at 35% */ echo.on = true; try { redo(); } finally { echo.on = false; } text(fighter().x, fighter().y - 70, 'ECHO', FORMS.spectral.col); });
 }
 const swift = { crits: 0, haste: 0 };
 const echo = { on: false };
@@ -49,5 +51,5 @@ function formPayload(run,x,y,e,D,f=formOf(),bonus=true) {
 }
 
 
-return {formOf,formSpellPow,cast,beginCast,endCast,afterCast,swift,echo,formCrit,formHaste,updateForms,formPayload};
+return {formOf,formSpellPow,cast,beginCast,beginEcho,endCast,afterCast,swift,echo,formCrit,formHaste,updateForms,formPayload};
 }
