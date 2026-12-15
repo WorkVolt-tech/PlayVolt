@@ -10,7 +10,7 @@ const poses={
  whip:{hand:[5.5,3.4],rise:1.48,fall:1.64,glide:1.9},
  bow:{hand:[6,0],rise:1.05,fall:1.3,glide:1.3},
  crossbow:{hand:[7,-3],rise:.55,fall:.7,glide:.85},
- staff:{hand:[8,3.5],rise:-.95,fall:-1.02,glide:-1.06},
+ staff:{hand:[8,6.5],rise:-.95,fall:-1.02,glide:-1.06},
  wand:{hand:[6,-2],rise:-.76,fall:1.15,glide:1.6},
  glock:{hand:[6,0],rise:1.2,fall:1.3,glide:1.45},
  revolver:{hand:[6,0],rise:1.2,fall:1.3,glide:1.45},

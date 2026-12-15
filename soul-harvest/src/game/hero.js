@@ -1,7 +1,7 @@
 import {traceBlade,traceSpear,traceScythe,drawWhipGrip,drawWhipTip} from './combat/weaponSilhouette.js';
 import {wallGripPose} from './combat/wallGripPose.js';
 import {airCarryPose} from './combat/airCarryPose.js';
-import {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
+import {bazookaMount,bazookaMuzzle,staffCarryOrigin} from './combat/heroCombatGeometry.js';
 export {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
 import {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
 export {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
@@ -548,7 +548,7 @@ function nearGripArm(ctx, sh, hand, sleeve, glove, headY) {
 // all three ride over the shoulder: main hand in front of the chest, the weapon lying back over the shoulder; g2 = second hand along it
 const HOLD = { greatsword: { hand: [7.2, -8.6], ang: -2.3, g2: -5 }, scythe: { hand: [7.6, -8.2], ang: -2.25, g2: -8 }, axe: { hand: [7.6, -8.2], ang: -2.3, g2: -7 },
   // Spear stays at chest height; staff rests near the hip (without changing firing aim).
-  spear: { hand: [8, -5.5], ang: -1.42, g2: -9, idleOnly: true }, staff: { hand: [8, 3.5], ang: -.95 } };
+  spear: { hand: [8, -5.5], ang: -1.42, g2: -9, idleOnly: true }, staff: { hand: [8, 6.5], ang: -.95 } };
 // Reference-based ready poses. These change only visual resting/running
 // transforms, not the attack angles, collision reach or weapon geometry.
 // Coordinate units match the existing hero rig (+x forward, +y downward).
@@ -556,7 +556,7 @@ const READY_HOLD = {
   sword:   { hand:[6,-1.2], ang:-.82, runAng:-.60 }, // fist near hip, blade up and forward
   daggers: { hand:[9,-6.8], ang:-.38, runAng:-.25, offHand:[6.2,-2.8], offAng:.16 },
   whip:    { hand:[5.5,3.4], ang:1.48, runAng:1.64 }, // handle hangs at the hip
-  staff:   { hand:[8,3.5], ang:-.95, runAng:-1.02 },
+  staff:   { hand:[8,6.5], ang:-.95, runAng:-1.02 },
   wand:    { hand:[8.8,-7.2], ang:-.76, runAng:-.58 },
 };
 // Whip uses a linear backward draw followed by a forward drive, not
@@ -797,7 +797,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   // Carry the staff low even while the free hand casts a soul skill or grips a ledge.
   // Actual weapon attacks retain the original aiming transform and projectile origin.
   const staffCarry = w.type==='staff'&&!p.atk&&!p.plunging&&!wall&&!ready&&!aerial
-    ? (p.dashing||p.climb?{hand:[5,3.5],ang:-2.35}:HOLD.staff) : null;
+    ? (p.dashing||p.climb?{hand:[5,6.5],ang:-2.35}:HOLD.staff) : null;
   const hold = wall?.carry || ready || aerial || staffCarry || (!p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling && HOLD[w.type] && !(HOLD[w.type].idleOnly && (run || !p.onGround)) ? HOLD[w.type] : null);
   const carry = !!hold;
   if (hold) ang = (run && hold.runAng !== undefined ? hold.runAng : hold.ang) + (run ? Math.sin(ph) * .06 : breath * .02);
@@ -812,8 +812,6 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     ang=lash.angle+(p.atk?0:run?Math.sin(ph)*.06:breath*.02);
     hx=lash.hand[0];hy=lash.hand[1];
   }
-  // Avoid planting the lowered shaft through the ground in a full crouch.
-  if(w.type==='staff'&&carry&&p.onGround){const shaftBottom=Math.max(-16*Math.sin(ang),40*Math.sin(ang),43*Math.sin(ang)+6);hy=Math.min(hy,19-1.5-(upY-LIFT)-shaftBottom);}
   const twoHand = TWO_HAND[w.type] !== undefined && !casting && !p.hang && !p.cling;
   const nearSh = [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5];
   const farSh = [FAR_SHOULDER.x, FAR_SHOULDER.y];
@@ -828,7 +826,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   hx+=adjustX;hy+=adjustY;
   if(grip)grip={near:fitted,far:reachableSupport(farSh,fitted,[grip.far[0]+adjustX,grip.far[1]+adjustY])};
 
-  if(import.meta.env.VITE_SOUL_HARVEST_WEAPON_AUDIT==='true')globalThis.__partyWeaponPoseAudit?.({remote:p.partyRemote===true,weapon:w.type,dir:p.dir,angle:ang,gripX:hx,gripY:hy,bodyY:upY-LIFT,carrying:carry,ready:!!ready,casting,crouching:!!p.crouching,castT:p.castT||0});
+  const staffOrigin=w.type==='staff'&&carry?staffCarryOrigin(hx,hy,ang,upY-LIFT,p.onGround,!!wall):null;
+  if(import.meta.env.VITE_SOUL_HARVEST_WEAPON_AUDIT==='true')globalThis.__partyWeaponPoseAudit?.({remote:p.partyRemote===true,weapon:w.type,dir:p.dir,angle:ang,gripX:hx,gripY:hy,bodyY:upY-LIFT,weaponOrigin:staffOrigin,carrying:carry,ready:!!ready,casting,crouching:!!p.crouching,castT:p.castT||0});
 
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
@@ -925,7 +924,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   // two-handers at rest: the hands stay in front of the body and the weapon is set at its own angle (arm and weapon
   // point different ways, so the long arm doesn't fling the hands over the head).
   //   greatsword: on the shoulder · scythe: diagonal, blade up and forward · axe: low across the body, head down
-  CARRY = [hx, hy];
+  CARRY = staffOrigin?[staffOrigin.x,staffOrigin.y]:[hx,hy];
   const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
   EDGE = p.atk && p.atk.def.to !== p.atk.def.from ? Math.sign(p.atk.def.to - p.atk.def.from) : 1;
   if (boxGuard) {                                                            // lead fist up at the chin, elbow tucked

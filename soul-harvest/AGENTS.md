@@ -426,3 +426,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Lower staff carry position
 - Staff-only grip moves from y=-5.2/-5.5 to y=3.5 (8.7–9 game units lower) with a slightly forward tilt at idle/run/air. Lower the held staff while casting with the free hand, guarding, dashing and wall contact; floor-bound upright carry is clamped in crouch. Hand and weapon share the same fitted grip; both local and remote render through drawHero. Preserve genuine weapon attack angle, projectile origin, damage and reach. Real Chromium canvas tests inspect staff grips in 12 movement/cast states, both facings and peer/local flags, plus firing aim.
+
+### Ground-level staff carry
+- Lower the full staff, not just the hand. Slide the unchanged shaft through the reachable hand along its axis, aligning the lower endpoint to y=17 (feet y=19; 3-unit shaft stroke), in grounded carry including crouch. Retain natural lower carry in air and wall clearance. Staff head, ornament, glow and hand remain attached. Actual weapon attacks keep unchanged angle, range and projectile origin. Check staff bottom and grip alignment on rendered canvas, both facings and local/peer poses.

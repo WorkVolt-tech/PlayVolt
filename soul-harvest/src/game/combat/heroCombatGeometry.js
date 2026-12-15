@@ -149,3 +149,13 @@ export function bazookaMuzzle(ang) {
   const [x,y]=bazookaMount(ang);
   return [x+29*Math.cos(ang),y+29*Math.sin(ang)];
 }
+
+ // Staff art extends 16 units below its origin and 40 above. Slide the
+ // entire unchanged staff along its own shaft through the fitted hand.
+ // Grounded carry targets the bottom of the shaft (not the grip) at feet level.
+ export function staffCarryOrigin(hx,hy,angle,bodyY,grounded,wall=false){
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const shift=wall?0:grounded&&s<-.25?Math.max(-12,Math.min(25,(17-bodyY-hy)/(-s)-16)):8;
+  const x=hx-c*shift,y=hy-s*shift;
+  return {x,y,shift,bottomY:bodyY+y-16*s,tipY:bodyY+y+43*s};
+ }

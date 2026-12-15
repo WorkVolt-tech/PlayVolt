@@ -70,9 +70,13 @@ const run=()=>{
    staffAudit=null;ctx.clearRect(0,0,260,240);drawHero(ctx,130,120,remoteHeroPose({...staffPose,...state,dir,partyRemote:remote},staffKit),staffKit);
    const a=staffAudit;if(!a||!a.carrying||a.gripY<1||!Number.isFinite(a.gripX)||a.dir!==dir)throw Error('Staff held too high '+name+' '+JSON.stringify(a));
    if(a.remote!==remote)throw Error('Staff peer audit missing');
-   if(['idle','run','rise','fall','glide'].includes(name)&&a.gripY<2.8)throw Error('Staff hip grip regressed '+name);
-   if(state.onGround!==false){const bottom=a.bodyY+a.gripY+Math.max(-16*Math.sin(a.angle),40*Math.sin(a.angle),43*Math.sin(a.angle)+6);if(bottom>18)throw Error('Staff clips floor '+name+' '+bottom);}
-   staffRows.push({name,dir,remote,gripY:a.gripY,angle:a.angle});
+   if(['idle','run','rise','fall','glide'].includes(name)&&a.gripY<5.8)throw Error('Staff hip grip regressed '+name);
+   if(!a.weaponOrigin)throw Error('Missing staff art origin '+name);
+   const o=a.weaponOrigin,c=Math.cos(a.angle),s=Math.sin(a.angle);
+   if(Math.abs(o.x+c*o.shift-a.gripX)>1e-7||Math.abs(o.y+s*o.shift-a.gripY)>1e-7||o.shift< -16||o.shift>40)throw Error('Staff detached from hand '+name);
+   if(state.onGround!==false&&Math.abs(o.bottomY-17)>.1)throw Error('Staff butt not at ground '+name+' '+o.bottomY);
+   if(['idle','run'].includes(name)&&o.tipY> -17)throw Error('Staff crystal too low '+name);
+   staffRows.push({name,dir,remote,gripY:a.gripY,angle:a.angle,buttY:o.bottomY,tipY:o.tipY});
   }
   for(const d of staffMoves.combo)for(const dir of [-1,1]){
    staffAudit=null;const def={...d,shot:!!d.shot};drawHero(ctx,130,120,remoteHeroPose({...staffPose,dir,atk:{def,t:d.a0}},staffKit),staffKit);
