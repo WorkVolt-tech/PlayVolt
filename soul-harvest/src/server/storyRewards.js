@@ -58,6 +58,20 @@ export function createStoryRewardService({store,random=Math.random,roll=rollRewa
    });
    return next.receipts[receipt];
   },
+  // Internal account action: claim an earned secret-boss Mythic exactly once.
+  async claimSecretMythic(userId,flag){
+   const rewards={secret_echo:['head','mythic_circlet','immortal_resolve'],secret_glass:['cloak','mythic_mantle','phantom_veil'],secret_star:['chest','mythic_plate','immortal_resolve']};
+   if(typeof userId!=='string'||!Object.hasOwn(rewards,flag))throw Error('invalid secret reward');
+   let item;
+   return store.transact(userId,record=>{
+    if(record?.userId!==userId||record.approved!==true)throw Error('approved account required');
+    const p=record.progress,key='mythic_claim_'+flag;if(!p.flags[flag])throw Error('secret boss not defeated');if(p.flags[key])return record;
+    const [slot,base,special]=rewards[flag],{rollLuck}=approvedEquipmentLuck(p);
+    if(!item){item=rollItem(slot,base,Math.max(1,Math.min(23,p.level)),{rarity:'mythic',rollLuck});item.special=special;}
+    const next=JSON.parse(JSON.stringify(record)),q=next.progress;q.rewardStash??=[];
+    q.rewardStash.push(item);q.flags[key]=true;next.revision++;return next;
+   });
+  },
   async claimStash(userId){return store.transact(userId,r=>{if(r?.userId!==userId)throw Error('account mismatch');return claimStoryStash(r);});}
  };
 }
