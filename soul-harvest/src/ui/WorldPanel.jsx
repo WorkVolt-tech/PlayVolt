@@ -190,7 +190,8 @@ function TownStash({world}){
  const chooseTab=t=>{setTab(t);setSelected(null);setMessage('');};
  return <div className="stash-panel">
   <div className="stash-counts"><span>Backpack <b>{info.bagUsed}/{info.bagCap}</b></span><span>Chest <b>{info.used}/{info.cap}</b></span></div>
-  <p className="wp-help">Personal storage in Haven. Your items keep their stats, upgrades and sockets. Equipped items stay on your character.</p>
+  <p className="wp-help">Personal storage in Haven. Your items keep their stats, upgrades and sockets. Equipped items stay on your character. {info.level<50?'Unlock 100 storage slots at level 50.':'100-slot storage unlocked.'}</p>
+  {info.used>info.cap&&<p className="wp-help">Existing items are safe. Withdraw until you are below capacity before depositing again.</p>}
   <div className="wm-tabs"><button className={tab==='deposit'?'on':''} onClick={()=>chooseTab('deposit')}>Deposit</button><button className={tab==='withdraw'?'on':''} onClick={()=>chooseTab('withdraw')}>Withdraw</button></div>
   <div className="stash-filters"><input aria-label="Search storage items" placeholder="Search gear…" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Equipment type" value={slot} onChange={e=>setSlot(e.target.value)}>{[['all','All gear'],['weapon','Weapons'],['head','Head'],['chest','Chest'],['hands','Hands'],['feet','Feet'],['cloak','Cloaks']].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></div>
   {message&&<p role="status" className="ct-msg">{message}</p>}

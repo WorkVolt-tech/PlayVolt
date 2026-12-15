@@ -773,3 +773,5 @@
 
 /* Dismiss item inspection independently of equipment actions. */
 .gear-detail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;color:#bca9ce;font:11px system-ui,sans-serif;}.gear-detail-close{flex:0 0 auto;min-height:32px;padding:4px 9px;border:1px solid #765c87;border-radius:5px;background:#21152b;color:#eee0f4;font:12px system-ui,sans-serif;cursor:pointer;}.gear-detail-close:focus-visible{outline:2px solid #e8c870;outline-offset:2px;}
+
+.equipment-loadouts{grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 6px;padding:5px 8px;border:1px solid #574066;border-radius:5px;}.equipment-loadouts .chip{min-height:32px;padding:5px 9px;font-size:11px;}.equipment-loadouts .chip:disabled{opacity:.55;cursor:default;}.equipment-loadouts span{font:11px/1.3 system-ui,sans-serif;color:#bca9ce;}

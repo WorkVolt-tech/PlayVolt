@@ -207,6 +207,10 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
   const diff = trying ? statDiff(cur.stats, worn && worn.stats) : [];
   return (
     <div className="eq-tab">
+      <div className="equipment-loadouts" aria-label="Equipment sets">
+        {[0,1].map(index=><button type="button" key={index} className={'chip'+(inv.loadouts.active===index?' on':'')} aria-pressed={inv.loadouts.active===index} disabled={index===1&&!inv.loadouts.unlocked} onClick={()=>{const result=w.switchEquipmentSet(index);if(result.error){setMsg(result.error);return;}if(result.gear){onChange({...loadout,gear:result.gear});setSel(null);setMsg(result.missing?.length?'Set switched. Unavailable items replaced by current gear where possible.':'Equipment set '+(index+1)+' active.');refresh();}}}>{index===1&&!inv.loadouts.unlocked?'🔒 Set 2 · Lv 50':'Set '+(index+1)}{inv.loadouts.active===index?' · Active':''}</button>)}
+        <span>{inv.loadouts.unlocked?'Changes saved to the active set. Inactive items stay in your backpack.':'Second equipment set unlocks at level 50.'}</span>
+      </div>
       <div className="eq-doll">
         {DOLL.map(([s, nm]) => {
           const e = eqOf(s), pv = trying && cur.slot === s;

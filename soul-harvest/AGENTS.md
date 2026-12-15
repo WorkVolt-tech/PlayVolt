@@ -390,3 +390,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Dismiss equipment inspection
 - Equipment details have an explicit Close control; tapping the selected backpack item or worn slot again also dismisses inspection. Clear selection and hero preview only, never mutate inventory or equipment. Preserve filters and keep Armory open. Browser regression checks dismissal without salvage or equip.
+
+### Level 50 equipment sets and town chest
+- Two presets of equipment instance IDs, second unlocks at level 50; first activation copies current gear. Only active set is worn; inactive items remain in backpack and count normally. A preset never duplicates gear; a removed or unavailable referenced item falls back to currently worn gear if valid, with a notice. Switching updates the entire kit and cannot overflow backpack or refill HP/MP. Persist active index and inactive references in character snapshot; older saves start with Set 1. Town storage cap 50 at levels 1–49 and 100 at 50+, enforce in transfer logic; retain any legacy over-cap items and allow withdrawals. No skill, attribute or class change.
