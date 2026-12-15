@@ -27,7 +27,7 @@ function WorldMap({world,room}){
   const pos=id=>({x:PAD+layout[id][0]*CW,y:PAD+layout[id][1]*CH});
   useEffect(()=>{setSelectedMap(null);},[here?.id]);
   const allEdges=mapEdges(info.maps),edges=allEdges.filter(e=>byId[e.from]&&byId[e.to]&&(!direct||e.from===selected?.id||e.to===selected?.id));
-  const routes=useMemo(()=>routeMapEdges(layout,direct?allEdges.filter(e=>e.from===selected?.id||e.to===selected?.id):allEdges),[layout,topology,direct,selected?.id]);
+  const routes=useMemo(()=>routeMapEdges(layout,direct?allEdges.filter(e=>e.from===selected?.id||e.to===selected?.id):allEdges),[layout,topology,direct,direct?selected?.id:null]);
   const routePoints=edges.flatMap(e=>routes[e.key]||[]);
   const xs=[...visible.map(m=>layout[m.id][0]),...routePoints.map(p=>p[0])],ys=[...visible.map(m=>layout[m.id][1]),...routePoints.map(p=>p[1])];
   const minX=Math.min(...xs,0),minY=Math.min(...ys,0),maxX=Math.max(...xs,0),maxY=Math.max(...ys,0);
@@ -66,7 +66,7 @@ function WorldMap({world,room}){
         {layout.ascension_tower&&<option value="ascension_tower">Tower of Ascension</option>}
       </select>
       <button type="button" aria-pressed={all} onClick={()=>setAll(v=>!v)}>{all?'Show campaign':'Show all areas'}</button>
-      <button type="button" aria-pressed={direct} onClick={()=>setDirect(v=>!v)}>{direct?'Show overview':'Direct paths only'}</button>
+      <button type="button" aria-pressed={direct} onClick={()=>{setDirect(v=>!v);setFitRequest(n=>n+1);}}>{direct?'Show overview':'Direct paths only'}</button>
     </div>
     {teammates.length>0&&<div className="wm-map-controls">{teammates.map(t=><button key={t.id} onClick={()=>{setSelectedMap(t.map);center(t.map);}} disabled={!globalLayout[t.map]}>{t.host?'♛ ':''}{t.name} · {info.maps.find(m=>m.id===t.map)?.name||'Outside world'}</button>)}</div>}
     {selected&&<section className="wm-exits" aria-label="Area paths"><div className="wm-exits-head"><b>{selected.name}</b><span>{selected.here?'Current area':selected.region}</span></div><p className="wp-help">All direct doors from this area · select a destination to locate it.</p>{exits.length?exits.map(l=><div key={l.id} className="wm-exit" data-door={l.id} data-destination={l.to}><button type="button" onClick={()=>{setSelectedMap(l.to);center(l.to);}}>{l.sealed?'🔒 ':''}{doorSide(selected,l)==='left'?'← ':doorSide(selected,l)==='right'?'→ ':''}{l.label}{l.internal?' (within this area)':''}</button>{doorSide(selected,l)&&<span className="wm-door-side">{doorSide(selected,l)==='left'?'Left side':'Right side'}{Number.isFinite(selected.floor)&&l.y<selected.floor-80?' · upper level':''}</span>}{l.sealed&&<span>{l.reason||'Sealed'}</span>}</div>):<p className="wp-help">No connected doors.</p>}</section>}

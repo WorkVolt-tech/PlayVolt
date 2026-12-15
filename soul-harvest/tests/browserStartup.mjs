@@ -90,7 +90,35 @@ try{
  await page.waitForFunction(()=>document.querySelector('.wm-exits-head b')?.textContent==='Bone Pit');
  await mapDialog.getByRole('button',{name:'Direct paths only',exact:true}).click();
  assert.deepEqual((await mapDialog.locator('[data-area]').evaluateAll(rows=>rows.map(r=>r.dataset.area))).sort(),['crypt1','crypt2','crypt_sentinel','swamp1']);
+ // Zoom out, zoom in, fit all areas, and confirm every real door side from the SVG.
+ const mapSvg=mapDialog.locator('.wm-svg');
+ const initialWidth=Number(await mapSvg.getAttribute('width'));
+ await mapDialog.getByRole('button',{name:'Zoom out',exact:true}).click();
+ assert.ok(Number(await mapSvg.getAttribute('width'))<initialWidth);
+ await mapDialog.getByRole('button',{name:'Zoom in',exact:true}).click();
+ assert.ok(Math.abs(Number(await mapSvg.getAttribute('width'))-initialWidth)<1);
+ await mapDialog.getByRole('button',{name:'Fit entire map',exact:true}).click();
+ await page.waitForFunction(()=>{const box=document.querySelector('.wm-scroll'),svg=box?.querySelector('svg');return !!svg&&svg.getBoundingClientRect().width<=box.clientWidth+1&&svg.getBoundingClientRect().height<=box.clientHeight+1;});
+ assert.equal(await mapDialog.locator('[data-area]').count(),catalogue.length);
+ const check=await mapDialog.locator('.wm-svg').evaluate((svg,maps)=>{
+  const nodes=Object.fromEntries([...svg.querySelectorAll('[data-area]')].map(n=>[n.dataset.area,n.transform.baseVal.getItem(0).matrix.e+71]));
+  let checked=0,wrong=[];
+  for(const edge of svg.querySelectorAll('[data-path]')){
+   const [from,to,kind]=edge.dataset.path.split('|'),points=edge.querySelector('polyline:last-child').points;
+   for(const [id,dst,first,second] of [[from,to,0,1],[to,from,points.numberOfItems-1,points.numberOfItems-2]]){
+    const m=maps.find(m=>m.id===id),links=m.links.filter(l=>l.to===dst),door=links.length>1?links.find(l=>Boolean(l.shortcut)===(kind==='shortcut')):links[0];
+    if(!door)continue;
+    checked++;const expected=door.x<m.width/2?-1:1;
+    const dx=points.getItem(second).x-points.getItem(first).x;
+    if(Math.sign(dx)!==expected||Math.abs(points.getItem(first).x-nodes[id])>1)wrong.push(edge.dataset.path+' '+id);
+   }
+  }return {checked,wrong};
+ },catalogue);
+ assert.deepEqual(check.wrong,[]);
+ assert.ok(check.checked>180);
+ await page.screenshot({path:'browser-world-map-fit.png'});
  await mapDialog.getByRole('button',{name:'Close',exact:true}).click();
+ console.log('WORLD_MAP_ZOOM_AND_DIRECTIONS '+JSON.stringify(check));
  console.log('WORLD_MAP_ALL_AREAS '+JSON.stringify({areas:catalogue.length,doors:catalogue.reduce((n,m)=>n+m.links.length,0),paths:paths.length}));
  // A manual refresh must restore the active map, not the previous waystone.
  const checkpoint=await page.evaluate(()=>{const d=window.soulHarvest.debug,ws=d.world.prog.waystone;d.loadMap('road1');return ws;});
