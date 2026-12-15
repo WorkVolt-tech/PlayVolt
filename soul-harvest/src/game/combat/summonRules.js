@@ -10,7 +10,7 @@ export function createSummonRules({weaponType,stats,rankOf,platforms,worldWidth,
 const soldiers=[];
 // Combat levels are per harvested soul identity, independent of collection rank.
 // Copies of the same soul share progression; dismissal never resets training.
-let progress=null,persistProgress=null;
+let progress=null,persistProgress=null,trainingSavePending=false;
 // A class modifies an army, not the harvested identity or evolution tree.
 // Purple/blue remains the base palette, with a form-specific silhouette and trim.
 const FORM_PROFILES={
@@ -45,7 +45,7 @@ function normalizeSoulXP(raw){
   return clean;
 }
 function bindSoulProgress(p,saveFn){
-  progress=p;progress.summonXP=normalizeSoulXP(p.summonXP);persistProgress=saveFn;
+  progress=p;progress.summonXP=normalizeSoulXP(p.summonXP);persistProgress=saveFn;trainingSavePending=false;
 }
 function soulLevel(id){
   let xp=progress?.summonXP?.[id]||0,level=1;
@@ -112,7 +112,7 @@ function gainSoulXP(s,amount,kill=false){
     addPart(s.x,s.y,'#9eb5ff',evolved?28:12,evolved?5:3);
     if(evolved)for(const copy of soldiers)if(copy.id===s.id)copy.evolutionFlash=1100;
   }
-  if((kill||after>before)&&persistProgress)persistProgress();
+  if((kill||after>before)&&persistProgress)trainingSavePending=true;
 }
 // XP is awarded only for actual HP removed, not misses or invulnerable targets.
 function soulCombatXP(e,beforeHP){
@@ -152,11 +152,11 @@ function landing(p,s){
   }
   return candidates.sort((a,b)=>a.score-b.score)[0]||null;
 }
-function phase(s,kind){s.phase=kind;s.age=0;s.target=null;s.wind=0;s.vx=0;s.vy=0;s.airGoal=undefined;s.airJumps=1;s.climb=0;s.gliding=false;s.jump=0;s.drop=null;s.strike=null;}
+function phase(s,kind){s.phase=kind;s.age=0;s.target=null;s.targetScan=0;s.wind=0;s.vx=0;s.vy=0;s.airGoal=undefined;s.airJumps=1;s.climb=0;s.gliding=false;s.jump=0;s.drop=null;s.strike=null;}
 function recall(s){if(s.phase==='body'||s.phase==='rise'){phase(s,'dissolve');addPart(s.x,s.y,'#b477ff',10,3);}}
 function commandSummons(cmd){
   if(cmd==='Recall'){mode='Follow';soldiers.forEach(recall);}
-  else if(modes.includes(cmd)){mode=cmd;soldiers.forEach(s=>{s.target=null;s.wind=0;});}
+  else if(modes.includes(cmd)){mode=cmd;soldiers.forEach(s=>{s.target=null;s.targetScan=0;s.wind=0;});}
 }
 function clearSummons(){soldiers.length=0;mode='Follow';upkeep=0;boost=0;}
 function transferSummons(p){
@@ -182,25 +182,43 @@ function staffCast(p,d){
   if(p.mp<price){floatTxt(p.x,p.y-44,'NOT ENOUGH MANA','#a5baff');return false;}
   p.mp-=price;updateMP();
   const index=Array.from({length:9},(_,i)=>i).find(i=>!soldiers.some(s=>s.index===i))??soldiers.length;
-  const s={id,role:r,cost:n,index,x:p.x,y:p.y-15,w:16,h:r==='Guardian'?35:30,dir:p.dir,vx:0,vy:0,phase:'spirit',age:0,off:0,stuck:0,jump:0,cd:350,wind:0,anim:0,trail:[],target:null,ground:false,rank:Math.max(1,rankOf(id))};
+  const s={id,role:r,cost:n,index,x:p.x,y:p.y-15,w:16,h:r==='Guardian'?35:30,dir:p.dir,vx:0,vy:0,phase:'spirit',age:0,off:0,stuck:0,jump:0,cd:350,wind:0,anim:0,trail:[],target:null,targetScan:index*17,airJumps:1,ground:false,rank:Math.max(1,rankOf(id))};
   const land=landing(p,s);if(land){s.x=land.x;s.y=land.y;s.phase='rise';}
   s.abilityCD=[1800,4500,8500];
   const evo=soulEvolution(id);
   soldiers.push(s);addPart(s.x,s.y,'#9368ff',12+evo.tier*6,3+evo.tier);
   floatTxt(p.x,p.y-44,evo.name.toUpperCase(),'#bba0ff');return true;
 }
+// Exact segment/AABB intersection: one bounded geometry pass, never a distance-sized loop.
 function lineClear(ax,ay,bx,by){
-  const steps=Math.ceil(Math.hypot(bx-ax,by-ay)/12);
-  for(let i=1;i<steps;i++){const k=i/steps,x=ax+(bx-ax)*k,y=ay+(by-ay)*k;if(platforms().some(q=>q.kind==='solid'&&!q.off&&x>q.wx&&x<q.wx+q.w&&y>q.y&&y<q.y+q.h))return false;}
+  if(![ax,ay,bx,by].every(Number.isFinite))return false;
+  const dx=bx-ax,dy=by-ay;
+  for(const q of platforms()){
+    if(q.kind!=='solid'||q.off||![q.wx,q.y,q.w,q.h].every(Number.isFinite))continue;
+    if(Math.max(ax,bx)<=q.wx||Math.min(ax,bx)>=q.wx+q.w||Math.max(ay,by)<=q.y||Math.min(ay,by)>=q.y+q.h)continue;
+    let lo=0,hi=1;
+    for(const [v,d,min,max] of [[ax,dx,q.wx,q.wx+q.w],[ay,dy,q.y,q.y+q.h]]){
+      if(Math.abs(d)<1e-9){if(v<=min||v>=max){lo=1;hi=0;break;}continue;}
+      const a=(min-v)/d,b=(max-v)/d;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+      if(hi<=lo)break;
+    }
+    if(hi>lo&&hi>0&&lo<1)return false;
+  }
   return true;
 }
-function enemyTarget(s,p,enemies){
+function eligibleTarget(s,p,e){
+  if(!e||e.dead||e.hidden||!Number.isFinite(e.hp)||e.hp<=0||![e.wx,e.y].every(Number.isFinite))return false;
   const leash=mode==='Attack'?410:mode==='Defend'?145:300,range=rangedRole(s.role)?340:300;
+  return Math.abs(e.y-s.y)<=230&&Math.hypot(e.wx-p.x,e.y-p.y)<=leash&&Math.hypot(e.wx-s.x,e.y-s.y)<=range;
+}
+function enemyTarget(s,p,enemies){
   let best=null,score=Infinity;
   for(const e of enemies){
-    if(e.dead||e.hidden||!(e.hp>0)||Math.hypot(e.wx-p.x,e.y-p.y)>leash||Math.abs(e.y-s.y)>230)continue;
-    const d=Math.hypot(e.wx-s.x,e.y-s.y),v=d+(lineClear(s.x,s.y,e.wx,e.y)?0:45)-(e===s.target?30:0);
-    if(d>range||v>=score)continue;best=e;score=v;
+    if(!eligibleTarget(s,p,e))continue;
+    const d=Math.hypot(e.wx-s.x,e.y-s.y)-(e===s.target?30:0);
+    if(d>=score)continue;
+    const v=d+(lineClear(s.x,s.y,e.wx,e.y)?0:45);
+    if(v<score){best=e;score=v;}
   }
   return best;
 }
@@ -252,7 +270,7 @@ function moveBody(s,p,tx,ty,dt,scale,engaging=false){
     s.climb=Math.sign(dx)||s.dir;s.dir=s.climb;s.vy=-3.8;s.vx=0;
   }else{
     s.vy=Math.min(12,s.vy+.55*scale);
-    if(!ground&&s.vy>1.8&&(Math.abs(steer)>20||engaging&&Math.abs(ty-feet)<80)){s.gliding=true;s.vy=1.8;}
+    if(!ground&&s.vy>1.8&&(Math.abs(steer)>20||engaging&&ty<feet&&Math.abs(ty-feet)<80)){s.gliding=true;s.vy=1.8;}
   }
   s.x=clamp(s.x+s.vx*scale,s.w/2,worldWidth()-s.w/2);s.y+=s.vy*scale;
   const res=resolveGroundCollision(s.x,s.y,s.w,s.h,s.vy*scale,q=>q===s.drop||q.spirit);
@@ -268,7 +286,7 @@ function nextAbility(s){
 }
 function abilityTargets(s,e,p,enemies,ability){
   if(!ability||ability.max<=1)return [e];
-  const leash=mode==='Attack'?250:mode==='Defend'?95:165;
+  const leash=mode==='Attack'?410:mode==='Defend'?145:300;
   return [e,...enemies.filter(o=>o!==e&&!o.dead&&!o.hidden&&Math.hypot(o.wx-e.wx,o.y-e.y)<=ability.radius&&Math.hypot(o.wx-p.x,o.y-p.y)<=leash&&lineClear(s.x,s.y-6,o.wx,o.y)).sort((a,b)=>Math.hypot(a.wx-e.wx,a.y-e.y)-Math.hypot(b.wx-e.wx,b.y-e.y)).slice(0,ability.max-1)];
 }
 function attack(s,e,p,dt,enemies){
@@ -315,7 +333,8 @@ function updateSummons(dt,p,enemies){
   if(p.dead||weaponType()!=='staff'){if(soldiers.length)clearSummons();return;}
   for(let i=soldiers.length-1;i>=0;i--)if(!rankOf(soldiers[i].id)){const gone=soldiers.splice(i,1)[0];addPart(gone.x,gone.y,'#a377ff',8,3);}
   while(soldiers.length&&usedCapacity()>soulCapacity(p)){const dismissed=soldiers.pop();addPart(dismissed.x,dismissed.y,'#a377ff',8,3);}
-  if(!soldiers.length)return;
+  if(!soldiers.length||!Number.isFinite(dt)||dt<=0||![p.x,p.y,p.h].every(Number.isFinite))return;
+  const roster=new Set(enemies);
   const scale=clamp(dt/16.667,.1,2);boost=Math.max(0,boost-dt);
   upkeep+=dt;
   if(upkeep>=5000){upkeep-=5000;const charge=summonUpkeep(usedCapacity());
@@ -323,6 +342,7 @@ function updateSummons(dt,p,enemies){
     else {const s=soldiers.pop();if(s)addPart(s.x,s.y,'#a377ff',10,3);floatTxt(p.x,p.y-44,'SOUL FADED — LOW MP','#bca0ff');}
   }
   for(const s of soldiers){
+    if(![s.x,s.y,s.vx,s.vy].every(Number.isFinite)){s.x=p.x;s.y=p.y-15;phase(s,'spirit');s.trail=[];}
     s.age+=dt;s.anim+=dt;s.cd=Math.max(0,s.cd-dt);
     if(s.abilityCD)s.abilityCD=s.abilityCD.map(t=>Math.max(0,t-dt));
     s.evolutionFlash=Math.max(0,(s.evolutionFlash||0)-dt);
@@ -347,7 +367,10 @@ function updateSummons(dt,p,enemies){
     s.off=visible?0:s.off+dt;
     if(distance>Math.max(280,viewWidth()*.65)||s.off>700||s.y>mapHeight()+35){recall(s);continue;}
     const followX=p.x-p.dir*(25+s.index*19),followY=p.y+p.h/2;
-    let target=distance>(mode==='Attack'?410:320)?null:enemyTarget(s,p,enemies);
+    let target=roster.has(s.target)&&eligibleTarget(s,p,s.target)?s.target:null;
+    s.targetScan=(s.targetScan||0)-dt;
+    if(distance>(mode==='Attack'?410:320))target=null;
+    else if(s.targetScan<=0){target=enemyTarget(s,p,enemies);s.targetScan=120+(s.index%4)*13;}
     const tx=target?target.wx:followX,ty=target?target.y+s.h/2:followY;
     const oldX=s.x,oldY=s.y;
     if(target!==s.target)s.wind=0;s.target=target;
@@ -356,6 +379,8 @@ function updateSummons(dt,p,enemies){
     if(!fighting&&(target||distance>90)&&Math.hypot(s.x-oldX,s.y-oldY)<.65)s.stuck+=dt;else s.stuck=Math.max(0,s.stuck-dt*2);
     if(s.stuck>1700)recall(s);
   }
+  // One progression write per army update, even when several soldiers kill at once.
+  if(trainingSavePending&&persistProgress){trainingSavePending=false;persistProgress();}
 }
 
 return {soldiers,soulFormProfile,setReaverForm,summonAttributeScale,summonTempo,summonUpkeep,normalizeSoulXP,bindSoulProgress,soulLevel,evolutionTier,soulEvolution,soulPower,summonerBonus,soldierBaseDamage,soulCapacity,usedCapacity,commandSummons,clearSummons,transferSummons,rallySummons,staffCast,updateSummons,FORM_PROFILES,modes,owned,cost,get mode(){return mode;},get selected(){return selected;},select:id=>{if(id!==null&&!owned().some(s=>s.id===id))return false;selected=id;return true;}};

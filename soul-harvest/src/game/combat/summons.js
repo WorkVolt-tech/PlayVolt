@@ -11,17 +11,18 @@ import { updateMP } from '../ui/hud.js';
 
 import {createSummonRules,MAX_SOUL_LEVEL} from './summonRules.js';
 export {MAX_SOUL_LEVEL,ELEMENTS};
-let progress=null,element='fire',uiSig='',panelType=null;
+let progress=null,element='fire',uiSig='',panelType=null,uiElapsed=100;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const army=createSummonRules({weaponType:()=>S.ATK?.type,stats:()=>S.kit.stats,rankOf:id=>rankOf(id),platforms:()=>platforms,worldWidth:()=>WORLD_W,mapHeight:()=>MAP_H,viewWidth:()=>VW,isVisible:s=>s.x>=cam.x-25&&s.x<=cam.x+VW+25&&s.y>=cam.y-30&&s.y<=cam.y+VH+30,resolveGroundCollision:(...args)=>resolveGroundCollision(...args),pushOutSolids:s=>pushOutSolids(s),meleeDamage:(...args)=>meleeDamage(...args),hitEnemy:(target,damage)=>target.hit(damage),addPart:(...args)=>addPart(...args),floatTxt:(...args)=>floatTxt(...args),updateMP:()=>updateMP(),updateHP:()=>S.updateHP?.()});
 export const {soldiers,soulFormProfile,summonAttributeScale,summonTempo,summonUpkeep,normalizeSoulXP,soulLevel,evolutionTier,soulEvolution,soulPower,summonerBonus,soldierBaseDamage,soulCapacity,usedCapacity,commandSummons,clearSummons,transferSummons,rallySummons,staffCast}=army;
 const {FORM_PROFILES,modes,owned,cost}=army;
 export function bindSoulProgress(p,saveFn){progress=p;army.bindSoulProgress(p,saveFn);uiSig='';}
 export function setReaverForm(id){const ok=army.setReaverForm(id);if(ok)uiSig='';return ok;}
-export function updateSummons(dt,p,enemies){updateMagicControls(p);army.updateSummons(dt,p,enemies);}
+export function updateSummons(dt,p,enemies){army.updateSummons(dt,p,enemies);uiElapsed+=Number.isFinite(dt)?dt:0;const type=S.ATK?.type;if(uiElapsed>=100||type!==panelType||p.dead){uiElapsed=0;updateMagicControls(p);}}
 export function wandAttunement(){return wandElement(element);}
 export function setAttunement(id){if(Object.hasOwn(ELEMENTS,id))element=id;}
 function aura(x,y,r,alpha=1){
+  if(![x,y,r,alpha].every(Number.isFinite)||r<=1||alpha<=0)return;
   const g=ctx.createRadialGradient(x,y,1,x,y,r);g.addColorStop(0,'rgba(165,176,255,'+(.30*alpha)+')');g.addColorStop(.55,'rgba(122,64,255,'+(.18*alpha)+')');g.addColorStop(1,'rgba(84,55,200,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
 }
 function head(x,y,r,flame=false,tier=0,roleName='Warrior',form=soulFormProfile()){
@@ -90,10 +91,12 @@ function body(s,x,y,alpha){
 }
 export function drawSummons(rows=soldiers){
   for(const s of rows){
-    const x=worldToScreen(s.x),y=s.y,tier=s.tier??soulEvolution(s.id).tier;
+    const x=worldToScreen(s.x),y=s.y;
+    if(![x,y,s.h].every(Number.isFinite)||x<-85||x>VW+85||y<cam.y-85||y>cam.y+VH+85)continue;
+    const tier=s.tier??soulEvolution(s.id).tier;
     if(s.phase==='spirit'){
-      for(let i=s.trail.length-1;i>=0;i--){const [tx,ty]=s.trail[i];aura(worldToScreen(tx),ty,8-i*.4,(1-i/10)*.65);}
-      if(x<-45||x>VW+45||y<cam.y-45||y>cam.y+VH+45)continue;
+      const stride=rows.length>=5?3:1;
+      for(let i=(s.trail?.length||0)-1;i>=0;i-=stride){const [tx,ty]=s.trail[i],sx=worldToScreen(tx);if(Number.isFinite(sx)&&Number.isFinite(ty)&&sx>=-12&&sx<=VW+12&&ty>=cam.y-12&&ty<=cam.y+VH+12)aura(sx,ty,8-i*.4,(1-i/10)*.65);}
       aura(x,y,22+tier*5);head(x,y+Math.sin(s.anim*.015)*2,7,true,tier,s.role,s.form||soulFormProfile());continue;
     }
     if(x<-50||x>VW+50)continue;
@@ -124,7 +127,7 @@ function updateMagicControls(p){
   if(typeof document==='undefined')return;
   const el=document.getElementById('magic-controls');if(!el)return;
   const type=S.ATK?.type;
-  if(p.dead||!['staff','wand'].includes(type)){el.hidden=true;panelType=null;uiSig='';return;}
+  if(p.dead||!['staff','wand'].includes(type)){el.hidden=true;panelType=type;uiSig='';return;}
   el.hidden=false;
   if(panelType!==type){el.innerHTML='';
     const toggle=document.createElement('button');toggle.className='magic-toggle';toggle.type='button';toggle.onclick=()=>{const open=el.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));toggle.blur();};toggle.setAttribute('aria-expanded','false');el.appendChild(toggle);
