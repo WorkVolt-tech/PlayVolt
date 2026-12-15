@@ -217,7 +217,7 @@ function torsoPath(ctx) {
   // shoulders y -14, waist y ~0, hips y 6.2 (legs attach just above)
   ctx.beginPath();
   if (FEMALE) {
-    ctx.moveTo(-4.4, -14); ctx.lineTo(3, -14);
+    ctx.moveTo(-4.4, -13.4); ctx.quadraticCurveTo(-2.8, -15, -.6, -14.5); ctx.quadraticCurveTo(1.5, -14.8, 3, -14);
     ctx.quadraticCurveTo(4.6, -12.8, 5.2, -10.6);               // collar into the chest
     ctx.quadraticCurveTo(8, -7.4, 5, -4.2);                     // bust
     ctx.quadraticCurveTo(2.8, -2.4, 3, .4);                     // narrow waist
@@ -225,12 +225,12 @@ function torsoPath(ctx) {
     ctx.lineTo(-6, 6.2); ctx.quadraticCurveTo(-6.8, 3, -3.8, .4);
     ctx.quadraticCurveTo(-3.2, -3.6, -4.6, -8); ctx.quadraticCurveTo(-5, -12, -4.4, -14);
   } else {
-    ctx.moveTo(-5.6, -14.4); ctx.lineTo(3.4, -14.6);            // trapezius to the collarbone
+    ctx.moveTo(-5.6, -13.5); ctx.quadraticCurveTo(-3.8, -15.2, -.8, -14.8); ctx.quadraticCurveTo(1.8, -15.3, 3.4, -14.6);            // trapezius to the collarbone
     ctx.quadraticCurveTo(7.6, -12.8, 6.9, -8.2);                // pectoral
     ctx.quadraticCurveTo(6.6, -6.4, 5.2, -6);                   // under the pec
     ctx.quadraticCurveTo(5.6, -2.6, 4.2, .8);                   // abdomen tapering to the waist
     ctx.quadraticCurveTo(4.8, 3.6, 4.5, 6.2);                   // front of the hip
-    ctx.lineTo(-4.7, 6.2);
+    ctx.quadraticCurveTo(0, 7.1, -4.7, 6.2);
     ctx.quadraticCurveTo(-6.2, 3.2, -4.4, -.6);                 // glute into the lower back
     ctx.quadraticCurveTo(-7, -5.8, -6.3, -11);                  // lats
     ctx.quadraticCurveTo(-6.2, -13.4, -5.6, -14.4);
@@ -286,7 +286,7 @@ function torso(ctx, chest, breath) {
   }
   ctx.restore();
   const beltCol = k === 'robe' ? chest.trim : k === 'plate' ? shade(chest.body, .55) : shade(chest.trim, .75);
-  ctx.fillStyle = beltCol; ctx.fillRect(-4.6, 1.6, 9.4, 1.8);                             // belt / sash at the waist
+  ctx.fillStyle = beltCol; ctx.beginPath(); ctx.moveTo(-4.6,1.6); ctx.quadraticCurveTo(0,2.6,4.8,1.4); ctx.lineTo(4.8,3.1); ctx.quadraticCurveTo(0,4.2,-4.6,3.4); ctx.closePath(); ctx.fill();                             // belt / sash at the waist
   ctx.fillStyle = k === 'robe' ? shade(chest.trim, .7) : '#c8a040'; ctx.fillRect(2.6, 1.3, 1.8, 2.4);   // buckle
   if (k === 'robe') { ctx.fillStyle = chest.trim; ctx.beginPath(); ctx.moveTo(-3.6, 3.4); ctx.lineTo(-4.8, 9); ctx.lineTo(-3, 9); ctx.closePath(); ctx.fill(); }   // sash tail
   pauldron(ctx, chest, FEMALE ? -2.6 : -3, -12.6, FEMALE ? .7 : .8);                                                 // far shoulder
@@ -765,17 +765,38 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   if (p.hang) ctx.translate(0, 17.5);                           // hanging: the body drops below the ledge so the hands grip its edge
 
   const run = p.onGround && Math.abs(p.vx) > .8 && !p.atk, ph = p.runPhase;
+  // Visual-only locomotion: grounded stance, passing pose and airborne tuck.
+  // Do not move weapon anchors or alter special-action/hit geometry.
+  const freeMotion = !wall && !p.atk && !p.dashing && !p.plunging && !p.gliding && !p.hang && !p.cling && !p.climb && !p.guarding && !p.crouching && !(p.crouchAmt > .01) && !(p.castT > 0);
+  const gait = freeMotion && run;
+  const air = freeMotion && !p.onGround;
+  const speedBlend = Math.min(1,Math.abs(p.vx)/3.7);
+  const stride = (phase) => {
+    const u = ((phase / (Math.PI*2) + .25) % 1 + 1) % 1;
+    const reach = 9 + 3*speedBlend;
+    if(u < .52) return [reach*(1-2*u/.52),19];
+    const t=(u-.52)/.48, e=t*t*(3-2*t);
+    return [reach*(2*e-1),19-(6+2*speedBlend)*Math.sin(Math.PI*t)];
+  };
   const idle = p.onGround && !run && !p.atk && !p.dashing;
   // breathing (idle) and stride bob (running) lift the upper body; legs stay planted
   const breath = idle ? (Math.sin(p.animT * .045) + 1) / 2 : run ? .4 : 0;
   const cr = p.crouchAmt || 0;                                  // 0 standing … 1 fully crouched
   const upY = (idle ? -breath * .9 * (1 - cr * .6) : run ? -Math.abs(Math.sin(ph)) * 1.5 : 0) + cr * 11.5;
-  const headY = idle ? -breath * .25 + Math.sin(p.animT * .045 - .6) * .15 : 0;
+  const headY = idle ? -breath * .45 + Math.sin(p.animT * .045 - .6) * .22 : gait ? .38*Math.cos(ph*2-.5) : air ? Math.max(-.6,Math.min(.6,p.vy*.08)) : 0;
+  const hipBob = gait ? -Math.abs(Math.sin(ph))*1.25 : air ? -.5 : 0;
   let f1, f2;
   if (wall) { f1 = [wall.nearFoot[0]-1,wall.nearFoot[1]]; f2 = [wall.rearFoot[0]+1,wall.rearFoot[1]]; }
   else if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
   else if (p.gliding && !p.onGround && !p.plunging && !p.atk) { f1 = [-8, 16]; f2 = [2, 13]; }
+  else if (air) {
+    const v=Math.max(-1,Math.min(1,p.vy/7));
+    const tuck=1-Math.abs(v);
+    f1=[-7+2*v,13+5*Math.max(0,v)-2*tuck];
+    f2=[6-2*v,12+6*Math.max(0,v)-4*tuck];
+  }
   else if (!p.onGround) { f1 = [-6, 14]; f2 = [5, 12]; }
+  else if (gait) { f1=stride(ph); f2=stride(ph+Math.PI); }
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
   else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
   else { f1 = [-4, 19]; f2 = [4, 19]; }
@@ -851,7 +872,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     let a;
     if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (p.gliding && !p.onGround && !p.atk) a = 2.35; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (offAng !== null) a = offAng;
-    else if (p.atk) a = 2.3; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
+    else if (p.atk) a = 2.3; else if (gait) a = 1.57 - Math.cos(ph) * .95 * speedBlend; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh=[FAR_SHOULDER.x,FAR_SHOULDER.y], root=front?[sh[0]+2.5,sh[1]+.6]:sh;
     const restOff=(ready||aerial)?.offHand && w.type==='daggers' ? [(ready||aerial).offHand[0],(ready||aerial).offHand[1]+(run?Math.sin(ph)*.55:breath*.2)] : null;
     const hand=reachableHand(root,grip||(boxGuard?[5.5,-9.5+bob]:restOff||[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
@@ -872,8 +893,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   });
   else if (!wall && !casting && !offFront) farArm(false);
 
-  leg(ctx, [FEMALE ? -2.6 : -2, 4.6 - LIFT + cr * 11.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9);
-  leg(ctx, [FEMALE ? 2.6 : 2, 4.6 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1, wall?.knee);
+  leg(ctx, [FEMALE ? -2.6 : -2, 4.6 - LIFT + cr * 11.5 + hipBob], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9);
+  leg(ctx, [FEMALE ? 2.6 : 2, 4.6 - LIFT + cr * 11.5 + hipBob], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1, wall?.knee);
 
   ctx.save(); ctx.translate(0, upY - LIFT);
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
