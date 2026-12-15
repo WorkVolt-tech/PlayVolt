@@ -1,3 +1,4 @@
+import {soulDropChance} from '../game/loot/soulDropRules.js';
 import {equipmentDropChance} from '../game/loot/equipmentDropRules.js';
 import {approvedEquipmentLuck} from './storyCharacter.js';
 // Server-only reward service. A persisted session outbox is the sole event source.
@@ -25,7 +26,7 @@ function rollRewards(e,random,progress){
  const {luck,rollLuck}=approvedEquipmentLuck(progress);
  const boss=!!e.bossFlag,lv=e.level,t=STORY_ENEMY_STATS[e.typeId],souls=[],items=[];
  if(boss){for(const s of BOSS_SOULS[e.typeId]||['blood','drain'])if(SOUL[s])souls.push(s,s);}
- else if(t){if(t.soul&&random()<(e.elite?1:.4))souls.push(t.soul.id);if(t.soul2&&random()<(e.elite?.6:.3))souls.push(t.soul2.id);}
+ else if(t){if(t.soul&&random()<soulDropChance({elite:e.elite,tower:e.region==='tower',luck:rollLuck}))souls.push(t.soul.id);if(t.soul2&&random()<soulDropChance({elite:e.elite,tower:e.region==='tower',luck:rollLuck,secondary:true}))souls.push(t.soul2.id);}
  let gold=Math.round((3+lv*1.6)*(e.elite?4:1)*(boss?12:1)*(.7+random()*.6));
  if(boss&&e.signature&&baseItem(...e.signature))items.push(rollItem(e.signature[0],e.signature[1],lv,{floor:'rare',luck,rollLuck}));
  if(!boss&&random()<equipmentDropChance({elite:e.elite,luck})){const set=regionalSetDrop(e.region,lv,luck,e.elite?'uncommon':'common'),slots=Object.keys(WORLD_BASES),slot=set?.slot||slots[Math.floor(random()*slots.length)],bases=WORLD_BASES[slot];items.push(rollItem(slot,set?.base||bases[Math.floor(random()*bases.length)],lv,set?{rarity:set.rarity,setId:set.setId,rollLuck}:{floor:e.elite?'uncommon':'common',luck,rollLuck}));}

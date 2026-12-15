@@ -1,3 +1,4 @@
+import {soulDropChance} from './loot/soulDropRules.js';
 import {withPlayerVisuals,drawLocalMovement} from './combat/visualEvents.js';
 import {compactAlive,inView} from './core/visualBudget.js';
 import {emitPartyFx} from './partyFx.js';
@@ -10,7 +11,7 @@ import {sharedFollower,pruneSharedEnemies,sharedWorld,sharedEnemyVisible} from '
 import { enemyRectHit, enemyBladeHit } from './entities/enemyHurtboxes.js';
 import { enemyContact } from './loot/soulCombatChecks.js';
 // Game state: waves, spawning, the per-step update of every system, loot and drawing the world.
-import { lootMult, meleeDamage, spellBonus } from './combat/attrs.js';
+import { lootMult, meleeDamage, spellBonus, totalAttr } from './combat/attrs.js';
 import { ptsHitRect, ptsNearPoint } from './combat/blade.js';
 import { tryClash } from './combat/clash.js';
 import {activeClash,clashEnemyLocked} from './combat/clashRules.js';
@@ -95,8 +96,8 @@ export const game = {
     let dx = 0;
     const L = lootMult();
     // souls match the creature: its own soul, and (rolled separately) its second soul — a Frost Skeleton can drop Bone, Frost, or both
-    if (e.type.soul && Math.random() < (e.elite ? 1 : Math.min(.9, .4 * L))) { at(dx, { soul: e.type.soul }); dx += 18; }
-    if (e.type.soul2 && Math.random() < (e.elite ? .6 : Math.min(.75, .3 * L))) { at(dx, { soul: e.type.soul2 }); dx += 18; }
+    if (e.type.soul && Math.random() < soulDropChance({elite:e.elite,tower:S.mode==='tower',luck:totalAttr('luk')})) { at(dx, { soul: e.type.soul }); dx += 18; }
+    if (e.type.soul2 && Math.random() < soulDropChance({elite:e.elite,tower:S.mode==='tower',luck:totalAttr('luk'),secondary:true})) { at(dx, { soul: e.type.soul2 }); dx += 18; }
     if (Math.random() < .1 * L) { at(dx, { potion: 'hp' }); dx += 18; }
     if (Math.random() < .13 * L) at(dx, { potion: 'mp' });
   },

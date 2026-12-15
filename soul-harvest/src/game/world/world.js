@@ -1,3 +1,4 @@
+import {soulDropChance} from '../loot/soulDropRules.js';
 import {equipmentDropChance} from '../loot/equipmentDropRules.js';
 import {uniqueGear,selectGuardianUnique} from '../loot/uniqueGear.js';
 import {rollRarity} from '../loot/items.js';
@@ -674,8 +675,8 @@ export function grantSharedLoot(claim){
   const lv=towerEnemy?towerLootProfile(towerEnemy.floor).level:m.lvl||5,elite=!!(sp?.elite||towerEnemy?.elite||specialEnemy?.elite),L=lootMult(),souls=[];
   if(boss){for(const id of BOSS_SOULS[towerEnemy?.type||m.boss?.t]||['blood','drain'])if(SOUL[id])souls.push(id,id);}
   else if(type){
-   if(type.soul&&Math.random()<(elite?1:Math.min(.9,.4*L)))souls.push(type.soul.id);
-   if(type.soul2&&Math.random()<(elite?.6:Math.min(.75,.3*L)))souls.push(type.soul2.id);
+   if(type.soul&&Math.random()<soulDropChance({elite,tower:!!towerEnemy,luck:totalAttr('luk')}))souls.push(type.soul.id);
+   if(type.soul2&&Math.random()<soulDropChance({elite,tower:!!towerEnemy,luck:totalAttr('luk'),secondary:true}))souls.push(type.soul2.id);
   }
   let gold=Math.round((3+lv*1.6)*(elite?4:1)*(boss?12:1)*(.7+Math.random()*.6)*L*(1+((S.kit?.stats.gold)||0)/100));
   if(!boss&&Math.random()<treasureChance())gold*=5;
