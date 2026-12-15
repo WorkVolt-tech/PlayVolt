@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
-import { layoutMaps, mapEdges, isCampaignArea, routeMapEdges, areaPaths } from '../game/world/mapLayout.js';
+import { directionalLayout, directAreaLayout, doorSide, mapEdges, isCampaignArea, routeMapEdges, areaPaths } from '../game/world/mapLayout.js';
 
 const CW=180, CH=108, NW=142, NH=66, PAD=100;
 function mapNameLines(name){
@@ -12,24 +12,37 @@ function mapNameLines(name){
 
 // All campaign locations remain visible; discovery does not grant access.
 function WorldMap({world,room}){
-  const info=world.mapInfo(),box=useRef(null),[all,setAll]=useState(false),[direct,setDirect]=useState(false);
+  const info=world.mapInfo(),box=useRef(null),[all,setAll]=useState(false),[direct,setDirect]=useState(false),[zoom,setZoom]=useState(1),[fitRequest,setFitRequest]=useState(0);
+  const zoomAnchor=useRef(null),lastFit=useRef(0);
   const story=info.story;
-  const layout=useMemo(()=>layoutMaps(info.maps),[info.maps.map(m=>m.id+':'+m.links.map(l=>l.to).join(',')).join('|')]);
+  const topology=info.maps.map(m=>m.id+':'+m.width+':'+m.links.map(l=>[l.id,l.to,l.x,l.y,!!l.shortcut].join(',')).join(';')).join('|');
+  const globalLayout=useMemo(()=>directionalLayout(info.maps),[topology]);
   const here=info.maps.find(m=>m.here),[selectedMap,setSelectedMap]=useState(null);
   const selected=info.maps.find(m=>m.id===selectedMap)||here;
   const exits=areaPaths(info.maps,selected?.id),adjacent=new Set(exits.map(l=>l.to));
+  const layout=useMemo(()=>direct&&selected?directAreaLayout(info.maps,selected.id):globalLayout,[direct,selected?.id,globalLayout]);
   const teammates=(room?.members||[]).filter(m=>!m.self&&m.map);
   const visible=info.maps.filter(m=>direct?(m.id===selected?.id||adjacent.has(m.id)):teammates.some(t=>t.map===m.id)||all||m.visited||m.near||m.here||m.id===selected?.id||adjacent.has(m.id)||isCampaignArea(m.id)||m.id===story.targetMap||m.id===story.bossMap);
   const byId=Object.fromEntries(visible.map(m=>[m.id,m]));
   const pos=id=>({x:PAD+layout[id][0]*CW,y:PAD+layout[id][1]*CH});
-  function center(id){const el=box.current;if(!el||!id||!layout[id])return;const p=pos(id);el.scrollLeft=p.x+NW/2-el.clientWidth/2;el.scrollTop=p.y+NH/2-el.clientHeight/2;}
-  useEffect(()=>{center(here?.id);setSelectedMap(null);},[here?.id]);
-  useEffect(()=>{center(selectedMap||here?.id);},[selectedMap,direct,all]);
+  useEffect(()=>{setSelectedMap(null);},[here?.id]);
   const allEdges=mapEdges(info.maps),edges=allEdges.filter(e=>byId[e.from]&&byId[e.to]&&(!direct||e.from===selected?.id||e.to===selected?.id));
-  const routes=useMemo(()=>routeMapEdges(layout,allEdges),[layout]);
+  const routes=useMemo(()=>routeMapEdges(layout,direct?allEdges.filter(e=>e.from===selected?.id||e.to===selected?.id):allEdges),[layout,topology,direct,selected?.id]);
   const routePoints=edges.flatMap(e=>routes[e.key]||[]);
-  const maxX=Math.max(0,...visible.map(m=>layout[m.id][0]),...routePoints.map(p=>p[0])),maxY=Math.max(0,...visible.map(m=>layout[m.id][1]),...routePoints.map(p=>p[1]));
-  const W=PAD*2+maxX*CW+NW,H=PAD*2+maxY*CH+NH;
+  const xs=[...visible.map(m=>layout[m.id][0]),...routePoints.map(p=>p[0])],ys=[...visible.map(m=>layout[m.id][1]),...routePoints.map(p=>p[1])];
+  const minX=Math.min(...xs,0),minY=Math.min(...ys,0),maxX=Math.max(...xs,0),maxY=Math.max(...ys,0);
+  // Tight bounds around visible geometry (including outer routing lanes).
+  const left=PAD+Math.min(...xs,0)*CW-28,top=PAD+Math.min(...ys,0)*CH-28;
+  const W=(maxX-minX)*CW+NW+56,H=(maxY-minY)*CH+NH+56;
+  function center(id){const el=box.current;if(!el||!id||!layout[id])return;const p=pos(id);el.scrollLeft=(p.x+NW/2-left)*zoom-el.clientWidth/2;el.scrollTop=(p.y+NH/2-top)*zoom-el.clientHeight/2;}
+  function zoomTo(value){const el=box.current;if(!el)return;const next=Math.max(.025,Math.min(2.5,value));if(next===zoom)return;zoomAnchor.current={x:(el.scrollLeft+el.clientWidth/2)/zoom,y:(el.scrollTop+el.clientHeight/2)/zoom};setZoom(next);}
+  function fitMap(){setAll(true);setDirect(false);setFitRequest(n=>n+1);}
+  useEffect(()=>{const el=box.current;if(!el)return;
+    if(fitRequest!==lastFit.current){lastFit.current=fitRequest;zoomAnchor.current=null;setZoom(Math.max(.025,Math.min(1,(el.clientWidth-4)/W,(el.clientHeight-4)/H)));el.scrollLeft=0;el.scrollTop=0;return;}
+    center(selectedMap||here?.id);
+  },[selectedMap,direct,all,here?.id,fitRequest]);
+  useEffect(()=>{const el=box.current,a=zoomAnchor.current;if(el&&a){el.scrollLeft=a.x*zoom-el.clientWidth/2;el.scrollTop=a.y*zoom-el.clientHeight/2;zoomAnchor.current=null;}},[zoom]);
+  useEffect(()=>{const el=box.current;if(!el)return;const wheel=e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoomTo(zoom*Math.exp(-e.deltaY*.006));}};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel);},[zoom]);
   const connected=e=>e.from===selected?.id||e.to===selected?.id;
   const edgeLocked=e=>{const outgoing=e.doors.filter(d=>d.from===selected?.id);return outgoing.length?outgoing.every(d=>d.sealed):e.sealed;};
   const chapters=info.maps.filter(m=>m.chapter).sort((a,b)=>a.chapter-b.chapter);
@@ -55,10 +68,11 @@ function WorldMap({world,room}){
       <button type="button" aria-pressed={all} onClick={()=>setAll(v=>!v)}>{all?'Show campaign':'Show all areas'}</button>
       <button type="button" aria-pressed={direct} onClick={()=>setDirect(v=>!v)}>{direct?'Show overview':'Direct paths only'}</button>
     </div>
-    {teammates.length>0&&<div className="wm-map-controls">{teammates.map(t=><button key={t.id} onClick={()=>{setSelectedMap(t.map);center(t.map);}} disabled={!layout[t.map]}>{t.host?'♛ ':''}{t.name} · {info.maps.find(m=>m.id===t.map)?.name||'Outside world'}</button>)}</div>}
-    {selected&&<section className="wm-exits" aria-label="Area paths"><div className="wm-exits-head"><b>{selected.name}</b><span>{selected.here?'Current area':selected.region}</span></div><p className="wp-help">All direct doors from this area · select a destination to locate it.</p>{exits.length?exits.map(l=><div key={l.id} className="wm-exit" data-door={l.id} data-destination={l.to}><button type="button" onClick={()=>{setSelectedMap(l.to);center(l.to);}}>{l.sealed?'🔒':'→'} {l.label}{l.internal?' (within this area)':''}</button>{l.sealed&&<span>{l.reason||'Sealed'}</span>}</div>):<p className="wp-help">No connected doors.</p>}</section>}
+    {teammates.length>0&&<div className="wm-map-controls">{teammates.map(t=><button key={t.id} onClick={()=>{setSelectedMap(t.map);center(t.map);}} disabled={!globalLayout[t.map]}>{t.host?'♛ ':''}{t.name} · {info.maps.find(m=>m.id===t.map)?.name||'Outside world'}</button>)}</div>}
+    {selected&&<section className="wm-exits" aria-label="Area paths"><div className="wm-exits-head"><b>{selected.name}</b><span>{selected.here?'Current area':selected.region}</span></div><p className="wp-help">All direct doors from this area · select a destination to locate it.</p>{exits.length?exits.map(l=><div key={l.id} className="wm-exit" data-door={l.id} data-destination={l.to}><button type="button" onClick={()=>{setSelectedMap(l.to);center(l.to);}}>{l.sealed?'🔒 ':''}{doorSide(selected,l)==='left'?'← ':doorSide(selected,l)==='right'?'→ ':''}{l.label}{l.internal?' (within this area)':''}</button>{doorSide(selected,l)&&<span className="wm-door-side">{doorSide(selected,l)==='left'?'Left side':'Right side'}{Number.isFinite(selected.floor)&&l.y<selected.floor-80?' · upper level':''}</span>}{l.sealed&&<span>{l.reason||'Sealed'}</span>}</div>):<p className="wp-help">No connected doors.</p>}</section>}
+    <div className="wm-zoom-controls" aria-label="Map zoom"><button type="button" aria-label="Zoom out" onClick={()=>zoomTo(zoom/1.3)} disabled={zoom<=.025}>−</button><button type="button" aria-label="Reset map zoom" onClick={()=>zoomTo(1)}>{Math.round(zoom*100)}%</button><button type="button" aria-label="Zoom in" onClick={()=>zoomTo(zoom*1.3)} disabled={zoom>=2.5}>+</button><button type="button" onClick={fitMap}>Fit entire map</button></div>
     <div className="wm-scroll" ref={box}>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="wm-svg" aria-label="Campaign world map">
+      <svg width={W*zoom} height={H*zoom} viewBox={`${left} ${top} ${W} ${H}`} className="wm-svg" aria-label="Campaign world map">
         {edges.slice().sort((a,b)=>Number(connected(a))-Number(connected(b))).map(e=>{
           const points=routes[e.key].map(([x,y])=>[PAD+NW/2+x*CW,PAD+NH/2+y*CH].join(',')).join(' ');
           const shortcut=e.doors.some(d=>d.shortcut),active=connected(e);
@@ -89,7 +103,7 @@ function WorldMap({world,room}){
       </svg>
     </div>
 
-    <p className="wp-help wm-legend"><b className="wm-objective-mark">◆</b> story objective · <b className="wm-you-k">●</b> you · <b className="ws-on">⛩</b> waystone · <b className="boss">☠</b> boss · <b className="boss-done">✓</b> slain · ▣ chests · gold link: selected passage · dashed link: shortcut · red link: sealed · dim area: unexplored</p>
+    <p className="wp-help wm-legend"><b className="wm-objective-mark">◆</b> story objective · <b className="wm-you-k">●</b> you · <b className="ws-on">⛩</b> waystone · <b className="boss">☠</b> boss · <b className="boss-done">✓</b> slain · ▣ chests · gold link: selected passage · dashed link: shortcut · red link: sealed · dim area: unexplored · paths leave each room from its physical doorway side</p>
   </>;
 }
 

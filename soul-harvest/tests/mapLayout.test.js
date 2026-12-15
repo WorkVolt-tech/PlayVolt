@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAPS} from '../src/game/world/maps.js';
-import {layoutMaps,mapEdges,isCampaignArea,routeMapEdges,areaPaths} from '../src/game/world/mapLayout.js';
+import {layoutMaps,mapEdges,isCampaignArea,routeMapEdges,areaPaths,directionalLayout,directAreaLayout,doorSide} from '../src/game/world/mapLayout.js';
 const catalogue=Object.entries(MAPS).map(([id,m])=>({id,links:(m.portals||[]).map(p=>({to:p.to,sealed:Boolean(p.need||p.dailyBoss)}))}));
 test('every actual catalogue location has a unique stable map position',()=>{
  const layout=layoutMaps(catalogue);
@@ -51,4 +51,15 @@ test('all physical doors are represented exactly once, including parallel and in
  const sanctuary=edges.filter(e=>e.from==='sanc1'&&e.to==='sanc3');assert.equal(sanctuary.length,2);
  assert.ok(sanctuary.some(e=>e.doors.every(d=>d.shortcut)));assert.ok(sanctuary.some(e=>e.doors.every(d=>!d.shortcut)));
  const r=routeMapEdges(layoutMaps(maps),edges);assert.notDeepEqual(r['sanc1|sanc3'],r['sanc1|sanc3|shortcut']);
+});
+
+test('direction-aware map and local diagrams match physical door sides',()=>{
+ const maps=Object.entries(MAPS).map(([id,m])=>({id,width:m.w,links:m.portals}));
+ const layout=directionalLayout(maps),edges=mapEdges(maps),routes=routeMapEdges(layout,edges);
+ assert.equal(new Set(Object.values(layout).map(String)).size,maps.length);
+ assert.deepEqual(layout,directionalLayout(maps));
+ for(const e of edges){const r=routes[e.key];for(const [id,point,next] of [[e.from,r[0],r[1]],[e.to,r.at(-1),r.at(-2)]]){
+  const side=e.doors.find(d=>d.from===id)?.side;if(side)assert.equal(next[0]-point[0],side==='left'?-.5:.5,e.key+' '+id);
+ }for(const [id,p] of Object.entries(layout))if(id!==e.from&&id!==e.to)assert.ok(!r.some(q=>String(q)===String(p)),e.key+' overlap '+id);}
+ for(const m of maps){const local=directAreaLayout(maps,m.id);const seen=new Set([m.id]);for(const d of m.links.slice().sort((a,b)=>Number(!!a.shortcut)-Number(!!b.shortcut)||a.x-b.x||a.y-b.y)){if(seen.has(d.to))continue;seen.add(d.to);assert.equal(Math.sign(local[d.to][0]-local[m.id][0]),doorSide(m,d)==='left'?-1:1);}}
 });

@@ -1513,7 +1513,7 @@ export function mapInfo() {
   const today = dailyLairBoss().id;
   const near = new Set(); for (const [id,m] of Object.entries(MAPS)) if(seen(id)) for(const q of m.portals||[])near.add(q.to);
   const maps = Object.entries(MAPS).map(([id,m])=>({
-    id,name:m.name,region:(REGIONS[m.region]||{}).name,visited:seen(id),here:world.mapId===id,near:!seen(id)&&near.has(id),
+    id,name:m.name,width:m.w,floor:m.floor,region:(REGIONS[m.region]||{}).name,visited:seen(id),here:world.mapId===id,near:!seen(id)&&near.has(id),
     chapter:chapterByFlag[m.boss?.flag]||null,
     waystone:m.waystone?(p.waystones.has(m.waystone.id)?'on':'off'):null,
     boss:m.boss?{name:m.boss.name,done:!!p.flags[m.boss.flag],mini:!!m.boss.mini}:null,

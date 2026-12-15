@@ -399,3 +399,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Daily Lair clock and dark transition
 - Use America/Toronto calendar midnight for Lair, including DST, on client and preview special_sync SQL; preserve UTC curse and legendary periods. Historical day IDs resolve directly to boss index. Network pause must not freeze a loaded portal fade; finish its presentation while combat remains paused. Repeated null chamber confirmations return to the Hall after four seconds rather than fabricate encounters/rewards. Verify SQL and browser deployment separately.
+
+### World map zoom and physical direction
+- Map display only: derive left/right from real portal x and room width; improve regional node positions via bounded deterministic optimization, route each path from its actual doorway side. Contradictory shortcuts/loops may require bending lines instead of moving entire regions. Direct paths view uses a compact local diagram placing destinations on the correct side (regular passage preferred when parallel). Add zoom controls, Ctrl/Cmd-wheel and Fit entire map, preserving scroll center for manual zoom. No world geometry, travel gates, quest or save changes. Test all endpoints and local diagrams; browser check remains required.

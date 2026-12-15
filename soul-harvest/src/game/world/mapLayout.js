@@ -30,7 +30,7 @@ export function mapEdges(maps){
  for(const m of maps)for(const l of m.links||[]){if(!byId.has(l.to)||l.to===m.id)continue;
   const pair=[m.id,l.to].sort(),pairKey=pair.join('|'),key=pairKey+(kinds.get(pairKey).size>1&&l.shortcut?'|shortcut':'');
   if(!groups.has(key))groups.set(key,{key,from:pair[0],to:pair[1],doors:[]});
-  groups.get(key).doors.push({...l,from:m.id});
+  groups.get(key).doors.push({...l,from:m.id,side:doorSide(m,l)});
  }
  return [...groups.values()].map(e=>({...e,sealed:[e.from,e.to].some(id=>{const d=e.doors.filter(l=>l.from===id);return d.length>0&&d.every(l=>l.sealed);})}));
 }
@@ -48,13 +48,17 @@ export function isCampaignArea(id){return Object.hasOwn(anchors,id)&&id!=='trial
   const sorted=edges.filter(e=>layout[e.from]&&layout[e.to]).slice().sort((a,b)=>Number(a.doors.some(d=>d.shortcut))-Number(b.doors.some(d=>d.shortcut))||distance(a)-distance(b)||a.key.localeCompare(b.key));
   for(const e of sorted){
    const [ax,ay]=layout[e.from].map(x=>x*2),[bx,by]=layout[e.to].map(x=>x*2),start=key(ax,ay),end=key(bx,by);
+   const sideFor=id=>e.doors.find(d=>d.from===id)?.side;
+   const aSide=sideFor(e.from),bSide=sideFor(e.to),aDx=aSide==='left'?-1:aSide==='right'?1:0,bDx=bSide==='left'?-1:bSide==='right'?1:0;
    function search(avoidUsed){
     const q=[[ax,ay]],prev=new Map([[start,null]]);
     for(let i=0;i<q.length;i++){
      const [x,y]=q[i],k=key(x,y);
      if(k===end){const route=[];for(let at=end;at!==null;at=prev.get(at))route.push(at);return route.reverse();}
      const dirs=[[1,0],[-1,0],[0,1],[0,-1]].sort((a,b)=>Math.abs(x+a[0]-bx)+Math.abs(y+a[1]-by)-Math.abs(x+b[0]-bx)-Math.abs(y+b[1]-by));
-     for(const [dx,dy] of dirs){const xx=x+dx,yy=y+dy,n=key(xx,yy);if(xx< -1||yy< -1||xx>maxX||yy>maxY||prev.has(n)||(occupied.has(n)&&n!==end))continue;
+     for(const [dx,dy] of dirs){const xx=x+dx,yy=y+dy,n=key(xx,yy);
+      if(k===start&&aDx&&(dx!==aDx||dy!==0))continue;
+      if(n===end&&bDx&&(x!==bx+bDx||y!==by))continue;if(xx< -2||yy< -2||xx>maxX+1||yy>maxY+1||prev.has(n)||(occupied.has(n)&&n!==end))continue;
       if(avoidUsed&&used.has(segment(k,n))&&k!==start&&n!==end)continue;prev.set(n,k);q.push([xx,yy]);}
     }return null;
    }
@@ -69,3 +73,48 @@ export function areaPaths(maps,id){
  const byId=new Map(maps.map(m=>[m.id,m]));
  return (byId.get(id)?.links||[]).map(l=>({...l,internal:l.to===id,destination:byId.get(l.to)?.name||l.destination||l.to}));
 }
+
+ // Real door position measured from the physical room, never inferred from the map drawing.
+ export function doorSide(map,door){
+  const width=map?.width??map?.w;
+  return Number.isFinite(width)&&width>0&&Number.isFinite(door?.x)?(door.x<width/2?'left':'right'):null;
+ }
+ // Improve the existing regional layout without changing the topology. Keep movement
+ // bounded to each node's original neighborhood so region clusters stay recognizable.
+ export function directionalLayout(maps){
+  const original=layoutMaps(maps),pos=Object.fromEntries(Object.entries(original).map(([id,p])=>[id,[...p]]));
+  const links=maps.flatMap(m=>(m.links||[]).filter(d=>d.to!==m.id&&pos[d.to]&&doorSide(m,d)).map(d=>({from:m.id,to:d.to,side:doorSide(m,d)==='left'?-1:1,weight:d.shortcut?1:4})));
+  if(!links.length)return pos;
+  const incident=new Map(maps.map(m=>[m.id,links.filter(d=>d.from===m.id||d.to===m.id)]));
+  const score=d=>{const a=pos[d.from],b=pos[d.to],dx=b[0]-a[0],dy=b[1]-a[1];return (dx*d.side>0?0:8*d.weight)+Math.abs(dx)*.38+Math.abs(dy)*.55;};
+  const drift=id=>Math.abs(pos[id][0]-original[id][0])+Math.abs(pos[id][1]-original[id][1]);
+  const occupied=new Map(Object.entries(pos).map(([id,p])=>[String(p),id]));
+  for(let pass=0;pass<5;pass++){
+   let improved=false;
+   for(const id of Object.keys(pos)){
+    const from=pos[id],origin=original[id];let best=0,chosen=null;
+    for(let dx=-3;dx<=3;dx++)for(let dy=-3;dy<=3;dy++){
+     const to=[origin[0]+dx,origin[1]+dy];if(to[0]<0||to[1]<0||String(to)===String(from))continue;
+     const other=occupied.get(String(to));
+     if(other&&(Math.abs(from[0]-original[other][0])>3||Math.abs(from[1]-original[other][1])>3))continue;
+     const affected=[...new Set([...(incident.get(id)||[]),...(incident.get(other)||[])])];
+     const cost=()=>affected.reduce((sum,d)=>sum+score(d),0)+.9*(drift(id)+(other?drift(other):0));
+     const before=cost();pos[id]=to;if(other)pos[other]=from;const gain=before-cost();pos[id]=from;if(other)pos[other]=to;
+     if(gain>best+1e-7){best=gain;chosen={to,other};}
+    }
+    if(chosen){const {to,other}=chosen;occupied.delete(String(from));pos[id]=to;occupied.set(String(to),id);if(other){pos[other]=from;occupied.set(String(from),other);}improved=true;}
+   }
+   if(!improved)break;
+  }
+  return pos;
+ }
+ // Local view is a true exit diagram, not a crop of the sprawling global map.
+ export function directAreaLayout(maps,id){
+  const m=maps.find(m=>m.id===id);if(!m)return {};
+  const groups={left:[],right:[]},seen=new Set([id]);
+  const doors=(m.links||[]).slice().sort((a,b)=>Number(!!a.shortcut)-Number(!!b.shortcut)||a.x-b.x||a.y-b.y);
+  for(const d of doors){if(seen.has(d.to)||!maps.some(m=>m.id===d.to))continue;seen.add(d.to);groups[doorSide(m,d)||'right'].push(d.to);}
+  const center=Math.max(groups.left.length,groups.right.length,1)-1,out={[id]:[2,center]};
+  for(const side of ['left','right'])groups[side].forEach((target,i)=>{out[target]=[side==='left'?0:4,center+2*i-(groups[side].length-1)];});
+  return out;
+ }
