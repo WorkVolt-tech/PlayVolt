@@ -1,6 +1,6 @@
 import {uniqueGear,selectGuardianUnique} from '../loot/uniqueGear.js';
 import {rollRarity} from '../loot/items.js';
-import {LOADOUT_LEVEL,readEquipmentLoadouts,planEquipmentSwitch} from '../loot/equipmentLoadouts.js';
+import {LOADOUT_LEVEL,readEquipmentLoadouts,planEquipmentSwitch,equipmentSets,equipmentMembership,planAlternateItem} from '../loot/equipmentLoadouts.js';
 import {stashCapacity,transferStash} from '../loot/townStash.js';
 import {settleDefeatedActor} from '../combat/sharedBossRules.js';
 import {shouldDeferEquipment,equipmentInbox,removeBagItem,planSalvage,BACKPACK_CAP,backpackCount,isEquippedItem,canUnequipToBag} from '../loot/rewardInbox.js';
@@ -1183,8 +1183,8 @@ const SPECIAL_LOOK = { blood_harvest: 'blood', soul_feast: 'blood', thunderstrik
 const stashAvailable=()=>world.mapId==='haven'&&!LAB&&!practice&&!world.frozen&&!player.dead&&world.npcs.some(n=>n.kind==='stash'&&Math.abs(player.x-n.x)<65&&Math.abs(player.y+player.h/2-n.y)<35);
 export function stashInfo(){
  const p=world.prog;
- const describe=i=>({...i,equipped:isEquippedItem(i,p.eq),reserved:Object.values(p.equipmentLoadouts?.alternate||{}).includes(i.uid),card:baseItem(i.slot,i.base)?itemCard(i):{name:i.base||'Unknown item',sub:'Older equipment',col:'#aaa',lines:[]}});
- return {available:stashAvailable(),cap:stashCapacity(player.level),level:player.level,used:(p.stash||[]).length,bagUsed:bagUsed(p),bagCap:INV_CAP,equipped:p.inv.filter(i=>isEquippedItem(i,p.eq)).map(describe),bag:p.inv.filter(i=>!isEquippedItem(i,p.eq)).map(describe),stored:(p.stash||[]).map(describe)};
+ const describe=i=>({...i,loadoutSets:equipmentMembership(p,player.level,i.uid),equipped:isEquippedItem(i,p.eq),reserved:Object.values(p.equipmentLoadouts?.alternate||{}).includes(i.uid),card:baseItem(i.slot,i.base)?itemCard(i):{name:i.base||'Unknown item',sub:'Older equipment',col:'#aaa',lines:[]}});
+ return {available:stashAvailable(),cap:stashCapacity(player.level),level:player.level,loadouts:equipmentSets(p,player.level),used:(p.stash||[]).length,bagUsed:bagUsed(p),bagCap:INV_CAP,equipped:p.inv.filter(i=>isEquippedItem(i,p.eq)).map(describe),bag:p.inv.filter(i=>!isEquippedItem(i,p.eq)).map(describe),stored:(p.stash||[]).map(describe)};
 }
 export function moveStash(uid,direction){
  if(!stashAvailable())return 'Visit the storage chest in Haven.';
@@ -1193,6 +1193,14 @@ export function moveStash(uid,direction){
  if(error)return error;
  if(!save()){p.inv=beforeInv;p.stash=beforeStash;return 'Could not save the transfer. No items moved.';}
  return '';
+}
+export function equipmentSetInfo(){return world.prog?equipmentSets(world.prog,player.level):{active:0,unlocked:false,sets:[null,null]};}
+export function assignOtherEquipmentSet(uid){
+ const p=world.prog;if(!p||practice||world.frozen||player.dead)return {error:'Equipment sets unavailable.'};
+ const plan=planAlternateItem(p,player.level,uid,canEquipItem);if(plan.error)return plan;
+ const old=p.equipmentLoadouts;p.equipmentLoadouts=plan;
+ if(!save()){p.equipmentLoadouts=old;return {error:'Could not save equipment set.'};}
+ return {target:2-plan.active};
 }
 export function switchEquipmentSet(target){
  const p=world.prog;
@@ -1210,7 +1218,7 @@ export function switchEquipmentSet(target){
 export function inventory() {
   const p = world.prog, gemCount = {};
   for (const g of p.gems) { const k = g.t + ':' + g.tier + ':' + (g.soul || '')+':'+(guardianFromMarble(g.soul)?guardianBaseChance(g.procChance):''); gemCount[k] = (gemCount[k] || 0) + 1; }
-  return { level:player.level, loadouts:{...readEquipmentLoadouts(p,player.level),unlocked:player.level>=LOADOUT_LEVEL}, sets:equippedSets(p.inv.filter(i=>p.eq[i.slot]===i.uid&&canEquipItem(i,player.level))), items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, reserved:Object.values(p.equipmentLoadouts?.alternate||{}).includes(i.uid),salvage:salvageValue(i),canEquip:canEquipItem(i,player.level), set:setFor(i), card: itemCard(i), stats: itemStats(i), family: i.slot === 'weapon' ? FAMILY[baseItem('weapon', i.base).type] : null, equipped: isEquippedItem(i,p.eq), scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
+  return { level:player.level, loadouts:equipmentSets(p,player.level), sets:equippedSets(p.inv.filter(i=>p.eq[i.slot]===i.uid&&canEquipItem(i,player.level))), items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, loadoutSets:equipmentMembership(p,player.level,i.uid),reserved:Object.values(p.equipmentLoadouts?.alternate||{}).includes(i.uid),salvage:salvageValue(i),canEquip:canEquipItem(i,player.level), set:setFor(i), card: itemCard(i), stats: itemStats(i), family: i.slot === 'weapon' ? FAMILY[baseItem('weapon', i.base).type] : null, equipped: isEquippedItem(i,p.eq), scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
     gems: Object.entries(gemCount).map(([k, n]) => { const [t, tier, soul,rate] = k.split(':'); const g = { t, tier: +tier, soul: soul || null,...(rate?{procChance:Number(rate)}:{}) };
       return { ...g, n, name: gemName(g), col: GEMS[t].col, dk: GEMS[t].dk, scol: soul ? SOUL_FX[soul].col : null, what: GEMS[t].fmt(GEMS[t].vals[tier]) + (soul ? ' · ' + SOUL_FX[soul].desc(+tier + 1,g.procChance) : ''), cost: soul ? null : infuseCost(+tier) }; }),
     souls: player.souls, infusable: SOULS.filter(s => soulInv[s.id] > 0 && SOUL_FX[s.id]).map(s => ({ id:s.id, icon:s.icon,col:s.col,name:SOUL_FX[s.id].of,skill:s.name,creature:s.from||dropSources(s.id),n:soulInv[s.id],rank:rankOf(s.id),effects:[1,2,3].map(p=>SOUL_FX[s.id].desc(p)),parents:s.parents||null })),

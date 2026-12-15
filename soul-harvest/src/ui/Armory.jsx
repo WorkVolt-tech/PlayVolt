@@ -1,6 +1,6 @@
 import {luckyRollChance} from '../game/loot/items.js';
 import SkillIcon from './SkillIcon.jsx';
-import EquipmentPicker from './EquipmentPicker.jsx';
+import EquipmentPicker,{EquipmentSetCards} from './EquipmentPicker.jsx';
 import { filterSkills } from './skillFilters.js';
 import { primaryLabel } from '../game/controls.js';
 import React, { useEffect, useRef, useState } from 'react';
@@ -211,8 +211,9 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
   return (
     <div className="eq-tab">
       <div className="equipment-loadouts" aria-label="Equipment sets">
-        {[0,1].map(index=><button type="button" key={index} className={'chip'+(inv.loadouts.active===index?' on':'')} aria-pressed={inv.loadouts.active===index} disabled={index===1&&!inv.loadouts.unlocked} onClick={()=>{const result=w.switchEquipmentSet(index);if(result.error){setMsg(result.error);return;}if(result.gear){onChange({...loadout,gear:result.gear});setSel(null);setMsg(result.missing?.length?'Set switched. Unavailable items replaced by current gear where possible.':'Equipment set '+(index+1)+' active.');refresh();}}}>{index===1&&!inv.loadouts.unlocked?'🔒 Set 2 · Lv 50':'Set '+(index+1)}{inv.loadouts.active===index?' · Active':''}</button>)}
-        <span>{inv.loadouts.unlocked?'Changes saved to the active set. Inactive items stay in your backpack.':'Second equipment set unlocks at level 50.'}</span>
+        <EquipmentSetCards items={inv.items} loadouts={inv.loadouts} selected={sel} onPick={uid=>{setBulk(false);setSel(old=>old===uid?null:uid);setMsg('');}}/>
+        <button type="button" className="chip on" disabled={!inv.loadouts.unlocked} onClick={()=>{const result=w.switchEquipmentSet(1-inv.loadouts.active);if(result.error){setMsg(result.error);return;}if(result.gear){onChange({...loadout,gear:result.gear});setSel(null);setMarked([]);setReview(false);setBulk(false);setMsg(result.missing?.length?'Set switched. Unavailable items replaced by current gear where possible.':'Equipment set '+(2-inv.loadouts.active)+' active.');refresh();}}}>{inv.loadouts.unlocked?'⇄ Switch to Set '+(2-inv.loadouts.active):'🔒 Set 2 · Lv 50'}</button>
+        <span>{inv.loadouts.unlocked?'Tap gear to inspect, then use Assign to Set '+(2-inv.loadouts.active)+'. The same item may belong to both sets. Inactive-only gear still uses backpack space.':'Second equipment set unlocks at level 50.'}</span>
       </div>
       <div className="eq-doll">
         {DOLL.map(([s, nm]) => {
@@ -265,7 +266,7 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
             {trying&&<button disabled={cur.reserved} title={cur.reserved?'Saved in another equipment set':''} className="gear-salvage" onClick={()=>{if(w.salvageItem(cur.uid)){setSel(null);const after=w.inventory();setMsg('Salvaged · '+Math.max(0,after.cap-(after.used??after.items.length))+' free slots');}else setMsg('Could not salvage this item.');refresh();}}>Salvage</button>}
             {cur.equipped&&cur.slot!=='head'&&cur.slot!=='cloak'&&<span className="gear-worn">Currently equipped</span>}
           </div>
-          <div className="gear-secondary"><button onClick={()=>onMarbles(cur.uid)}>Sockets &amp; marbles ({cur.sockets.filter(Boolean).length}/{cur.sockets.length})</button><button onClick={()=>onForge(cur.uid)}>Forge / upgrade</button></div>
+          <div className="gear-secondary">{inv.loadouts.unlocked&&<button disabled={!cur.canEquip||cur.loadoutSets?.includes(2-inv.loadouts.active)} onClick={()=>{const r=w.assignOtherEquipmentSet(cur.uid);setMsg(r.error||('Assigned to Set '+r.target+' · active set unchanged.'));refresh();}}>{cur.loadoutSets?.includes(2-inv.loadouts.active)?'✓ In Set '+(2-inv.loadouts.active):'Assign to Set '+(2-inv.loadouts.active)}</button>}<button onClick={()=>onMarbles(cur.uid)}>Sockets &amp; marbles ({cur.sockets.filter(Boolean).length}/{cur.sockets.length})</button><button onClick={()=>onForge(cur.uid)}>Forge / upgrade</button></div>
         </section>}
         <div className="inv-grid">
           {items.map(i => (
@@ -303,7 +304,7 @@ function MarblesTab({w,initialItem,onGear,onForge}){
   <div className="tabs manage-tabs"><button className={'tab'+(mode==='collection'?' on':'')} aria-pressed={mode==='collection'} onClick={()=>changeMode('collection')}>Collection &amp; infusion</button><button className={'tab'+(mode==='sockets'?' on':'')} aria-pressed={mode==='sockets'} onClick={()=>changeMode('sockets')}>Socket equipment</button></div>
   <div className="inv-foot"><span>✦ {inv.dust} soul dust · {inv.gold} g</span><span>🔮 {inv.souls} souls</span></div>
   {mode==='collection'?<MarbleBag inv={inv} w={w} onDone={refresh}/>:<>
-    <ItemPicker items={items} uid={uid} onPick={v=>{setUid(v);setSelected('');setMsg('');}}/>
+    <ItemPicker items={items} loadouts={inv.loadouts} uid={uid} onPick={v=>{setUid(v);setSelected('');setMsg('');}}/>
     {!it?<p className="wp-help">Choose an item to manage its sockets.</p>:<>
       <div className="socket-item"><img src={itemArt(it,64)} alt=""/><div><b style={{color:it.card.col}}>{it.card.name}</b><span>{it.sockets.filter(Boolean).length}/{it.sockets.length} sockets occupied</span></div></div>
       {!it.sockets.length?<div className="socket-empty"><p className="wp-help">This item has no sockets.</p><button className="chip" onClick={()=>onForge(it.uid)}>Add a socket at the forge</button></div>:<div className="socket-list">{it.sockets.map((g,index)=><div key={index} className="socket-row"><Marble g={g||'empty'} size={20}/><span>Socket {index+1} · {g?((inv.gems.find(x=>marbleKey(x)===marbleKey(g))?.name)||g.t+' · grade '+(g.tier+1)):'Empty'}</span>{g&&<button className="chip" disabled={inv.gold<40*(g.tier+1)} onClick={()=>{setMsg(w.unsocketGem(it.uid,index)?'Marble returned to collection.':'Cannot remove this marble.');setSelected('');refresh();}}>Remove ({40*(g.tier+1)} g)</button>}</div>)}</div>}
@@ -321,7 +322,7 @@ function ForgeTab({w,initialItem,onGear,onMarbles}){
  return <section className="forge-tab">
   <div className="manage-heading"><h3>Forge &amp; upgrades</h3><button className="chip" onClick={()=>onGear(uid)}>Equipment</button></div>
   <div className="inv-foot"><span>✦ {inv.dust} soul dust · {inv.gold} g</span><span>🔮 {inv.souls} souls</span></div>
-  <ItemPicker items={items} uid={uid} onPick={setUid}/>
+  <ItemPicker items={items} loadouts={inv.loadouts} uid={uid} onPick={setUid}/>
   {it&&<><ItemCard it={it}/><ForgePanel key={it.uid} w={w} it={it} onDone={refresh}/><button className="chip" onClick={()=>onMarbles(it.uid)}>Manage sockets &amp; marbles</button></>}
   <ForgeNew w={w} onDone={refresh}/>
  </section>;
@@ -716,8 +717,8 @@ function WeaponSoulChooser({w,i,onDone}){
   </div>;
 }
 function WeaponSoulTab({w,onGear}){
-  const [,refresh]=useState(0),[uid,setUid]=useState(()=>w.weaponSoulInfo().uid||''),items=w.inventory().items.filter(i=>i.slot==='weapon'),i=w.weaponSoulInfo(uid),cur=i.options.find(o=>o.id===i.cur);
-  return <div className="ws-tab"><ItemPicker items={items} uid={uid} onPick={setUid}/>{!i.uid?<p className="wp-help">Select a weapon to infuse.</p>:<><div className="ws-wsoul">{cur?<><b style={{color:cur.col}}><SkillIcon id={cur.id} fallback={cur.icon}/> {cur.name}</b> currently infused — {cur.does}.</>:<>No soul currently infused.</>}</div><WeaponSoulChooser key={i.uid} w={w} i={i} onDone={()=>refresh(x=>x+1)}/></>}</div>;
+  const [,refresh]=useState(0),[uid,setUid]=useState(()=>w.weaponSoulInfo().uid||''),inv=w.inventory(),items=inv.items.filter(i=>i.slot==='weapon'),i=w.weaponSoulInfo(uid),cur=i.options.find(o=>o.id===i.cur);
+  return <div className="ws-tab"><ItemPicker items={items} loadouts={inv.loadouts} uid={uid} onPick={setUid}/>{!i.uid?<p className="wp-help">Select a weapon to infuse.</p>:<><div className="ws-wsoul">{cur?<><b style={{color:cur.col}}><SkillIcon id={cur.id} fallback={cur.icon}/> {cur.name}</b> currently infused — {cur.does}.</>:<>No soul currently infused.</>}</div><WeaponSoulChooser key={i.uid} w={w} i={i} onDone={()=>refresh(x=>x+1)}/></>}</div>;
 }
 function LabTab({w,loadout,onChange,onClose}){
  const info=w.labInfo(),[uid,setUid]=useState(info.uid||info.weapons[0]?.uid||''),[soul,setSoul]=useState(info.soul||'fire'),[rank,setRank]=useState(info.rank||10),[target,setTarget]=useState(info.target),[safe,setSafe]=useState(info.refill),[msg,setMsg]=useState('');

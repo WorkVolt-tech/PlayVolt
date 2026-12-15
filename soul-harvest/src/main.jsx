@@ -74,6 +74,12 @@ const GameDom = memo(function GameDom({ onArmory, onMap, onPress, onRelease, onS
   );
 });
 
+function QuickEquipmentSwitch({hostRef,onSwitch,disabled}){
+ const [info,setInfo]=useState({unlocked:false,active:0}),[error,setError]=useState('');
+ useEffect(()=>{const sync=()=>{const s=hostRef.current?.world()?.equipmentSetInfo();if(s)setInfo(old=>old.active===s.active&&old.unlocked===s.unlocked?old:{active:s.active,unlocked:s.unlocked});};sync();const timer=setInterval(sync,500);return()=>clearInterval(timer);},[hostRef]);
+ if(!info.unlocked)return null;
+ return <div className="quick-set-wrap"><button type="button" className="armory-btn" disabled={disabled} aria-label={'Switch equipment to Set '+(2-info.active)} onClick={()=>{const r=hostRef.current?.world()?.switchEquipmentSet(1-info.active);if(!r||r.error){setError(r?.error||'Equipment unavailable');return;}setError('');if(r.gear){setInfo(old=>({...old,active:1-info.active}));onSwitch(r.gear);}}}>⇄ Set {info.active+1}</button>{error&&<small role="status" className="quick-set-error" onClick={()=>setError('')}>{error}</small>}</div>;
+}
 function ControlsLine({ binds }) {
   const k = a => primaryLabel(binds, a);
   return (
@@ -119,7 +125,7 @@ function App({online=false,selfId=null,initialLook=null,onMenu,onLeaveRoom,onLog
   const exit=async(action)=>{if(returning)return;setReturning(true);setMenuError('');try{const w=host.current?.world();if(!w)throw Error('Game is still loading');if(w.practiceInfo())w.exitPractice();w.save();await action();}catch(e){setMenuError(e.message||String(e));setReturning(false);}};
   return (
     <div id="wrap">
-      <div className="sh-game-top"><div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩ <small> · {online?partyStatus:'Solo'}</small></div>{onMenu&&<button className="sh-menu-toggle" onClick={()=>setPauseMenu(true)} aria-label="Game menu">☰ Menu</button>}</div>
+      <div className="sh-game-top"><div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩ <small> · {online?partyStatus:'Solo'}</small></div><QuickEquipmentSwitch hostRef={host} disabled={!!(armory||panel||picker!==null||pauseMenu)} onSwitch={gear=>change({...loadout,gear})}/>{onMenu&&<button className="sh-menu-toggle" onClick={()=>setPauseMenu(true)} aria-label="Game menu">☰ Menu</button>}</div>
       <GameDom onArmory={openArmory} onMap={openMap} onPress={press} onRelease={release} onSwap={swap} onCycle={cycle} />
       <ControlsLine binds={binds} />
       {padName&&<details className="sh-pad-status"><summary>🎮 Controller connected</summary><small>{padName} · {GAMEPAD_HELP}</small></details>}

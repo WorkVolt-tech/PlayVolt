@@ -29,3 +29,22 @@ export function planEquipmentSwitch(p,level,target,canEquip){
  if(backpackCount(p.inv,next)>BACKPACK_CAP)return {error:'Free a backpack slot before switching equipment sets.'};
  return {eq:next,equipmentLoadouts:{active:target,alternate:current},missing};
 }
+
+export function equipmentSets(p,level){
+ const state=readEquipmentLoadouts(p,level),current={...p.eq};
+ const sets=[null,null];sets[state.active]=current;
+ if(level>=LOADOUT_LEVEL)sets[1-state.active]=state.alternate;
+ return {...state,unlocked:level>=LOADOUT_LEVEL,sets};
+}
+export function equipmentMembership(p,level,uid){
+ return equipmentSets(p,level).sets.flatMap((set,index)=>set&&Object.values(set).includes(uid)?[index+1]:[]);
+}
+export function planAlternateItem(p,level,uid,canEquip){
+ if(level<LOADOUT_LEVEL)return {error:'Unlocks at level 50.'};
+ const item=p.inv.find(i=>i.uid===uid);
+ if(!item||!SLOTS.includes(item.slot)||!canEquip(item,level))return {error:'Choose usable equipment from your character or backpack.'};
+ const state=readEquipmentLoadouts(p,level);
+ const alternate={...(state.alternate||Object.fromEntries(SLOTS.map(s=>[s,p.eq[s]||null])))};
+ alternate[item.slot]=uid;
+ return {active:state.active,alternate};
+}

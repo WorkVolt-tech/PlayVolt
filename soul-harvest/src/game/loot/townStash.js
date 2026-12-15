@@ -7,6 +7,7 @@ export function transferStash(p,uid,direction,level=p?.level??1){
  const i=from.findIndex(it=>it?.uid===uid),item=from[i];
  if(i<0)return 'Item not found.';
  if(isEquippedItem(item,p.eq))return 'Unequip this item first.';
+ if(deposit&&Object.values(p.equipmentLoadouts?.alternate||{}).includes(uid))return 'Remove this item from the saved equipment set first.';
  if(to.some(it=>it?.uid===uid))return 'Duplicate item ID — transfer refused.';
  if(deposit?p.stash.length>=stashCapacity(level):backpackCount(p.inv,p.eq)>=BACKPACK_CAP)return deposit?'Storage chest is full.':'Backpack is full.';
  // Move the original instance, including all upgrades, sockets and its unique ID.

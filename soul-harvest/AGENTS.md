@@ -411,3 +411,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Visible currently equipped gear
 - Visual selectors group currently worn items at the top, outside the scrollable backpack list, with an explicit Equipped label. Weapon soul shows worn weapon first; marble/forge show all worn slots. Haven chest shows worn gear separately for inspection only; cannot deposit it or count it toward either capacity. Keep worn gear out of actual backpack inventory and protect both equipment sets from salvage.
+
+### Equipment sets visible and reusable
+- Show both saved gear presets with individual item artwork in armory, storage and upgrade selectors. The active set and saved inactive set are separate; shared UID membership is displayed, never clone items. Assign selected worn or backpack item to the other set without switching, preserving the active gear. Explicit Switch button in Armory and compact quick switch in gameplay HUD after level 50. Inactive-only gear remains backpack capacity; no deposit or salvage of gear referenced by either set. Browser and multiplayer verification required.
