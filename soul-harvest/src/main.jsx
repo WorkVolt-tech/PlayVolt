@@ -1,3 +1,4 @@
+import { setAdmin } from './game/world/admin.js';
 import StoryAuthorityPreview,{STORY_AUTHORITY_ENABLED} from './StoryAuthorityPreview.jsx';
 import AuthoritativePreview,{AUTHORITATIVE_PREVIEW_ENABLED} from './AuthoritativePreview.jsx';
 import React, { useEffect, useRef, useState, memo } from 'react';
@@ -190,7 +191,7 @@ function AccountGate(){
  const [friendsOpen,setFriendsOpen]=useState(false),[friendCount,setFriendCount]=useState(0),[partyInviteCount,setPartyInviteCount]=useState(0),[friendsFromParty,setFriendsFromParty]=useState(false);
  const [partyOpen,setPartyOpen]=useState(false),[partyTab,setPartyTab]=useState('browse'),[coop,setCoop]=useState(false);
  const [initialLook,setInitialLook]=useState(null),[nextMode,setNextMode]=useState('guest');
- const begin=(target,destination='menu')=>{const existing=characterLook();setNextMode(target);if(existing&&['male','female'].includes(existing.body)){lockAppearance(existing);setInitialLook(existing);setMode(destination);}else setMode('create');};
+ const begin=(target,destination='menu')=>{if(target==='guest')setAdmin(false);const existing=characterLook();setNextMode(target);if(existing&&['male','female'].includes(existing.body)){lockAppearance(existing);setInitialLook(existing);setMode(destination);}else setMode('create');};
  const [showPassword,setShowPassword]=useState(false);
  // Sign in, or create a shared PlayVolt account (auth.users; the database's on_auth_user_created trigger makes the
  // public.profiles row from the nickname, so it works in every PlayVolt game).
@@ -199,7 +200,10 @@ function AccountGate(){
  useEffect(()=>{if(LAB)return;db.auth.getSession().then(async({data,error})=>{if(error)throw error;const active=data?.session||null;setSession(active);if(active?.user){await enter(active.user,true);}else if(readRoute('guest')==='solo'&&characterLook()){setCoop(false);begin('guest','game');}else setMode('choose');}).catch(e=>{setMessage(e.message);setMode('choose');});},[]);
  useEffect(()=>{if(!cloud)return;const t=setInterval(()=>setStatus(cloud.status()),1000);return()=>clearInterval(t);},[cloud]);
  useEffect(()=>{if(!cloud)return;let active=true;const refresh=async()=>{try{await db.rpc('heartbeat',{p_activity:mode==='game'?'game':'online'});const {data,error}=await db.rpc('my_friends');if(active&&!error)setFriendCount((data||[]).filter(f=>f.kind==='incoming').length);}catch{}};refresh();const t=setInterval(refresh,30000);return()=>{active=false;clearInterval(t);};},[cloud,mode]);
- const enter=async(user,restore=false)=>{setBusy(true);setMessage('');try{const c=await openCharacter(user,{importGuest:guest=>window.confirm('A local guest character (Level '+(guest.level||1)+') was found. This account has no saved character. Transfer your guest progress to this account?')});setCloud(c);let route=restore?readRoute(user.id):'menu';if(route==='party'){try{const {data,error}=await db.rpc('soul_harvest_party',{action:'status'});if(error||!data?.id){route='menu';setMessage(error?'Party unavailable. Reopen the room to reconnect.':'Your previous room has ended.');}}catch{route='menu';setMessage('Party unavailable. Reopen the room to reconnect.');}}setCoop(route==='party');rememberRoute(user.id,route);begin('online',route==='menu'?'menu':'game');}catch(e){setMessage(e.message||String(e));setMode('choose');}finally{setBusy(false);}};
+ const enter=async(user,restore=false)=>{setBusy(true);setMessage('');try{const c=await openCharacter(user,{importGuest:guest=>window.confirm('A local guest character (Level '+(guest.level||1)+') was found. This account has no saved character. Transfer your guest progress to this account?')});
+  // admin tools only when the server says so (public.am_i_admin checks auth.uid() against public.admins)
+  try{const {data:isAdmin}=await db.rpc('am_i_admin');setAdmin(isAdmin===true);}catch{setAdmin(false);}
+  setCloud(c);let route=restore?readRoute(user.id):'menu';if(route==='party'){try{const {data,error}=await db.rpc('soul_harvest_party',{action:'status'});if(error||!data?.id){route='menu';setMessage(error?'Party unavailable. Reopen the room to reconnect.':'Your previous room has ended.');}}catch{route='menu';setMessage('Party unavailable. Reopen the room to reconnect.');}}setCoop(route==='party');rememberRoute(user.id,route);begin('online',route==='menu'?'menu':'game');}catch(e){setMessage(e.message||String(e));setMode('choose');}finally{setBusy(false);}};
  const signup=async e=>{e.preventDefault();setMessage('');const nick=nickname.trim(),mail=email.trim();
   if(nick.length<2||nick.length>16)return setMessage('Nickname must be 2–16 characters.');
   if(password.length<6)return setMessage('Password must be at least 6 characters.');
@@ -213,7 +217,7 @@ function AccountGate(){
  if(mode==='loading')return <main className="sh-auth"><section className="sh-auth-card" role="status"><p className="sh-auth-kicker">SOUL HARVEST</p><h2>Opening the gates…</h2><p className="sh-auth-copy">Checking your PlayVolt account.</p></section></main>;
 
  const solo=async()=>{setBusy(true);setMessage('');try{if(cloud){const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;}setCoop(false);setPartyOpen(false);rememberRoute(cloud?session.user.id:'guest','solo');setMode('game');}catch(e){setMessage(e.message);}finally{setBusy(false);}};
- const signOut=async()=>{if(cloud){if(!await cloud.flush())throw Error('Cloud save incomplete. Retry before signing out.');const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;}if(session){const {error}=await db.auth.signOut({scope:'local'});if(error)throw error;}cloud?.close();clearRoute();location.reload();};
+ const signOut=async()=>{setAdmin(false);if(cloud){if(!await cloud.flush())throw Error('Cloud save incomplete. Retry before signing out.');const {error}=await db.rpc('soul_harvest_party',{action:'leave'});if(error)throw error;}if(session){const {error}=await db.auth.signOut({scope:'local'});if(error)throw error;}cloud?.close();clearRoute();location.reload();};
  const logoutMenu=async()=>{setBusy(true);setMessage('');try{await signOut();}catch(e){setMessage(e.message);setBusy(false);}};
  const showParty=tab=>{setPartyTab(tab);setPartyOpen(true);};
  if(mode==='guest'&&LAB)return <App/>;

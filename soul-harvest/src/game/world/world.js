@@ -47,6 +47,7 @@ import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
 import { game } from '../game.js';
 import { item, ITEMS, resolveLoadout, DEFAULT_LOADOUT } from '../gear.js';
 import { LAB, LAB_FUNDS, labRankCount } from './lab.js';
+import { admin } from './admin.js';
 import { onKill } from '../loot/effects.js';
 import { itemLook } from '../loot/itemLook.js';
 import {guardianFromMarble,guardianBaseChance} from '../loot/guardianSouls.js';
@@ -1440,9 +1441,40 @@ export function treeInfo() {
     art: ART_MODE[n.id] ? `With your ${WEAPON_LABEL[weaponType()]}: ${artLine(ART_MODE[n.id])}` : '', now: (p.tree[n.id] || 0) ? n.desc(p.tree[n.id]) : '', next: (p.tree[n.id] || 0) < n.max ? n.desc((p.tree[n.id] || 0) + 1) : '', why: canLearn(n.id),
     mp: n.mp || 0, cd: n.cd || 0, scale: n.scale ? scaleText(n.scale, n.blood) : '', dmg: n.base ? skillDmg(n.id, Math.max(1, p.tree[n.id] || 0)) : 0 });
   return { cls: p.cls, sp: p.sp, level: player.level, gold: p.gold, respec: respecCost(), spent: spentPts(),
-    classUnlockLevel: CLASS_UNLOCK_LEVEL, canChooseClass: classLevelAllowed(player.level,false,LAB), ascendLevel: ASCEND_LEVEL, canAscend: player.level >= ASCEND_LEVEL && !(p.cls && !CLASSES[p.cls].ascended) && !p.flags.hadClass,
-    classes: visibleClassIds(player.level,p,CLASSES,LAB).map(id=>[id,CLASSES[id]]).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, attrs: c.attrs, blurb: c.blurb, fit: classFit(id), aff: c.aff && c.aff.text, ascended: !!c.ascended, innate: c.innate && c.innate.text, locked: ascendWhy(id, p.cls), form: formText(id), formCol: (formInfo(id) || {}).col,
+    classUnlockLevel: CLASS_UNLOCK_LEVEL, canChooseClass: admin.on || classLevelAllowed(player.level,false,LAB), admin: admin.on, ascendLevel: ASCEND_LEVEL, canAscend: player.level >= ASCEND_LEVEL && !(p.cls && !CLASSES[p.cls].ascended) && !p.flags.hadClass,
+    classes: (admin.on?Object.keys(CLASSES):visibleClassIds(player.level,p,CLASSES,LAB)).map(id=>[id,CLASSES[id]]).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, attrs: c.attrs, blurb: c.blurb, fit: classFit(id), aff: c.aff && c.aff.text, ascended: !!c.ascended, innate: c.innate && c.innate.text, locked: ascendWhy(id, p.cls), form: formText(id), formCol: (formInfo(id) || {}).col,
       branches: c.branches.map(b => ({ id: b.id, name: b.name, role: b.role, pts: branchPts(b.id), nodes: b.nodes.map(node) })) })) };
+}
+// ── admin tools (world/admin.js): only when the server confirmed this account is an admin ──
+export function adminInfo() {
+  if (!admin.on) return null;
+  const p = world.prog;
+  return { cls: p.cls, sp: p.sp, ap: p.ap, attrs: { ...p.attrs }, cap: MAX_BASE_ATTR,
+    classes: Object.entries(CLASSES).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, ascended: !!c.ascended })) };
+}
+function adminRefresh() {
+  markAP(); if (S.reapplyKit) S.reapplyKit(); refreshStats();
+  player.maxHp = levelHp(); player.hp = Math.min(Math.max(player.hp, 1), player.maxHp); player.maxMp = levelMp(); player.mp = Math.min(player.mp, player.maxMp);
+  updateHP(); updateMP(); updateSkillBar(); save();
+}
+// switch to any class (regular or ascended) at any level, free; the skill tree starts fresh with full points
+export function adminSetClass(cid) {
+  if (!admin.on || !CLASSES[cid]) return false;
+  const p = world.prog; p.cls = cid; p.tree = {}; p.sp = player.level * SP_PER_LEVEL;
+  game.equip = game.equip.map(x => (x && x.cls ? null : x)); resetClassFx(); adminRefresh(); return true;
+}
+export function adminResetTree() { if (!admin.on || !world.prog.cls) return false; world.prog.tree = {}; world.prog.sp = player.level * SP_PER_LEVEL; game.equip = game.equip.map(x => (x && x.cls ? null : x)); resetClassFx(); adminRefresh(); return true; }
+export function adminGiveSP(n) { if (!admin.on || !Number.isSafeInteger(n)) return false; world.prog.sp = Math.max(0, world.prog.sp + n); adminRefresh(); return true; }
+// add or remove points on one attribute directly (no AP needed), between 1 and the attribute cap
+export function adminSetAttr(k, delta) {
+  if (!admin.on || !ATTRS.includes(k) || !Number.isSafeInteger(delta)) return false;
+  const p = world.prog; p.attrs[k] = Math.max(1, Math.min(MAX_BASE_ATTR, p.attrs[k] + delta)); adminRefresh(); return true;
+}
+export function adminGiveAP(n) { if (!admin.on || !Number.isSafeInteger(n)) return false; world.prog.ap = Math.max(0, world.prog.ap + n); adminRefresh(); return true; }
+// every attribute back to its starting value, all points refunded as AP, no gold cost
+export function adminResetAttrs() {
+  if (!admin.on) return false; const p = world.prog; let back = 0;
+  for (const k of ATTRS) { back += p.attrs[k] - BASE_ATTR; p.attrs[k] = BASE_ATTR; } p.ap = Math.max(0, p.ap + back); adminRefresh(); return true;
 }
 export function pickClass(cid) { if (world.prog.cls) return false; const ok = chooseClass(cid); if (ok) { markAP(); if (S.reapplyKit) S.reapplyKit(); save(); } return ok; }
 export function learnNode(id) {

@@ -393,7 +393,54 @@ function MasteryTab({ w }) {
 
 // Class: pick one of three classes, then spend skill points (1 per level) in its three branches.
 const KIND = { active: 'Active skill', passive: 'Passive', enhance: 'Enhancement', spec: 'Specialization' };
-function ClassTab({ w, onSkills }) {
+// ── Admin tools (only when the server confirmed this account is an admin; see game/world/admin.js) ──
+function AdminClassBar({ w, onChange }) {
+  const a = w.adminInfo && w.adminInfo(); if (!a) return null;
+  const act = f => { if (f()) onChange(); };
+  return (
+    <div className="admin-bar" aria-label="Admin class tools">
+      <div className="admin-head"><b>ADMIN</b> Switch to any class, any level — free. Skill points: <b>{a.sp}</b></div>
+      <div className="admin-row">
+        {a.classes.map(c => <button key={c.id} className={c.id === a.cls ? 'on' : ''} style={{ borderColor: c.col }} onClick={() => act(() => w.adminSetClass(c.id))}>{c.icon} {c.name}{c.ascended ? ' ✦' : ''}</button>)}
+      </div>
+      <div className="admin-row">
+        <button onClick={() => act(() => w.adminGiveSP(10))}>+10 SP</button>
+        <button onClick={() => act(() => w.adminGiveSP(100))}>+100 SP</button>
+        <button onClick={() => act(() => w.adminGiveSP(-10))}>−10 SP</button>
+        <button disabled={!a.cls} onClick={() => act(() => w.adminResetTree())}>Free respec</button>
+      </div>
+    </div>
+  );
+}
+function AdminStatsBar({ w, onChange }) {
+  const a = w.adminInfo && w.adminInfo(); if (!a) return null;
+  const act = f => { if (f()) onChange(); };
+  return (
+    <div className="admin-bar" aria-label="Admin attribute tools">
+      <div className="admin-head"><b>ADMIN</b> Add or remove points freely (no AP needed). Unspent AP: <b>{a.ap}</b></div>
+      {Object.entries(a.attrs).map(([k, v]) => (
+        <div key={k} className="admin-attr">
+          <span className="admin-k">{k.toUpperCase()}</span>
+          <button aria-label={`Remove 10 ${k}`} onClick={() => act(() => w.adminSetAttr(k, -10))}>−10</button>
+          <button aria-label={`Remove 1 ${k}`} onClick={() => act(() => w.adminSetAttr(k, -1))}>−1</button>
+          <b className="admin-v">{v}</b>
+          <button aria-label={`Add 1 ${k}`} onClick={() => act(() => w.adminSetAttr(k, 1))}>+1</button>
+          <button aria-label={`Add 10 ${k}`} onClick={() => act(() => w.adminSetAttr(k, 10))}>+10</button>
+        </div>
+      ))}
+      <div className="admin-row">
+        <button onClick={() => act(() => w.adminGiveAP(50))}>+50 AP</button>
+        <button onClick={() => act(() => w.adminGiveAP(-50))}>−50 AP</button>
+        <button onClick={() => act(() => w.adminResetAttrs())}>Free reset (refund all to AP)</button>
+      </div>
+    </div>
+  );
+}
+function ClassTab(props) {
+  const [k, setK] = useState(0);
+  return <><AdminClassBar w={props.w} onChange={() => setK(x => x + 1)} /><ClassTabMain key={k} {...props} /></>;
+}
+function ClassTabMain({ w, onSkills }) {
   const [, bump] = useState(0), [branch, setBranch] = useState(0), [msg, setMsg] = useState(''), [respec, setRespec] = useState(false);
   const t = w.treeInfo(), refresh = () => bump(x => x + 1);
   if (!t.canChooseClass) return null;
@@ -639,7 +686,11 @@ function ControlsTab({ binds, onBinds }) {
 }
 
 // Attributes: 5 AP every level, spent here. Shift-click (or the ×5 button) spends five at once.
-function StatsTab({ host }) {
+function StatsTab(props) {
+  const [k, setK] = useState(0), w = props.host.world();
+  return <><AdminStatsBar w={w} onChange={() => setK(x => x + 1)} /><StatsTabMain key={k} {...props} /></>;
+}
+function StatsTabMain({ host }) {
   const w=host.world(),[,bump]=useState(0),[draft,setDraft]=useState({}),[msg,setMsg]=useState(''),info=w.attrInfo(draft);
   const spend=(k,n)=>{setMsg('');setDraft(prev=>{const current=w.attrInfo(prev),add=Math.max(0,Math.min(n,current.ap,current.attrCap-current.previewAttrs[k]));return add>0?{...prev,[k]:(prev[k]||0)+add}:prev;});};
   const undo=k=>{setMsg('');setDraft(prev=>({...prev,[k]:Math.max(0,(prev[k]||0)-1)}));};

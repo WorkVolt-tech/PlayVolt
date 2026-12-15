@@ -815,3 +815,13 @@
 @media(max-height:500px){.picker.world-panel.wm-atlas-dialog{height:96dvh;max-height:96dvh;padding:5px;}.wm-atlas{gap:3px;}.wm-atlas-top strong{font-size:13px;}.wm-atlas-top span{font-size:10px;}.wm-atlas-footer button{min-height:20px;}.wm-atlas-dialog>.picker-head,.wm-atlas-dialog>.wm-tabs{margin-bottom:3px;}.wm-atlas-options button,.wm-atlas-options select{min-height:26px;padding:3px 5px;}.wm-inspector{flex-basis:200px;}}
 
 .quick-set-button{display:flex;align-items:center;gap:5px;min-height:30px;font:600 11px system-ui,sans-serif;letter-spacing:0;border-color:#b99b5c;background:#302337;color:#ffe3a2;white-space:nowrap;}.quick-set-button kbd{font:10px system-ui,sans-serif;border:1px solid #8d765a;border-radius:3px;padding:2px 4px;}.quick-set-button:disabled{opacity:.5;}@media(max-width:500px){.quick-set-button{font-size:10px;padding:4px 6px;}}
+
+/* Admin tools (server-verified admin accounts only) */
+.admin-bar{margin:0 0 12px;padding:10px;border:1px dashed #e8a040;border-radius:8px;background:rgba(60,30,0,.35);display:grid;gap:8px;font-size:12px;color:#f0dcc0}
+.admin-head b:first-child{background:#e8a040;color:#1a0a00;border-radius:3px;padding:1px 6px;margin-right:6px;letter-spacing:.08em}
+.admin-row{display:flex;flex-wrap:wrap;gap:6px}
+.admin-bar button{min-height:32px;padding:4px 10px;border:1px solid #7a5a3a;border-radius:5px;background:#2a1a10;color:#f4e2c0;cursor:pointer;font-size:12px}
+.admin-bar button.on{background:#5a3a10;box-shadow:inset 0 0 0 1px #f4c060}
+.admin-bar button:disabled{opacity:.45;cursor:default}
+.admin-attr{display:grid;grid-template-columns:44px repeat(2,minmax(38px,auto)) 44px repeat(2,minmax(38px,auto));align-items:center;gap:6px}
+.admin-k{font-weight:700;color:#e8c870}.admin-v{text-align:center;font-size:14px}
