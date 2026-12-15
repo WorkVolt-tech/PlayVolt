@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {EquipmentTile} from './EquipmentPicker.jsx';
+import {itemArt} from './itemArt.js';
 
 import { cleanOverviewLayout, visibleMapEdges, separateMapRoutes, isShortcutEdge, directAreaLayout, doorSide, mapEdges, isCampaignArea, routeMapEdges, areaPaths } from '../game/world/mapLayout.js';
 
@@ -212,8 +214,8 @@ function TownStash({world}){
   <div className="stash-filters"><input aria-label="Search storage items" placeholder="Search gear…" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Equipment type" value={slot} onChange={e=>setSlot(e.target.value)}>{[['all','All gear'],['weapon','Weapons'],['head','Head'],['chest','Chest'],['hands','Hands'],['feet','Feet'],['cloak','Cloaks']].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></div>
   {message&&<p role="status" className="ct-msg">{message}</p>}
   {full&&<p className="wp-help">{tab==='deposit'?'Chest full. Withdraw an item to make room.':'Backpack full. Deposit or salvage an item first.'}</p>}
-  {item&&<div className="stash-selected"><b style={{color:item.card.col}}>{item.card.name}</b><span>{item.card.sub}</span>{item.card.lines.filter(l=>!l.marble).map((l,i)=><span key={i} style={{color:l.c}}>{l.t}</span>)}<button className="stash-action" disabled={!info.available||full} onClick={()=>{const error=world.moveStash(item.uid,tab);setMessage(error||(tab==='deposit'?'Stored safely.':'Returned to backpack.'));if(!error)setSelected(null);refresh(v=>v+1);}}>{tab==='deposit'?'Deposit item':'Withdraw item'}</button></div>}
-  <div className="stash-items">{list.map(i=><button key={i.uid} className={'stash-item'+(selected===i.uid?' on':'')} onClick={()=>{setSelected(i.uid);setMessage('');}}><b style={{color:i.card.col}}>{i.card.name}</b><span>Lv {i.lv} · {i.slot} · {i.rarity}</span></button>)}{!list.length&&<p className="wp-help">{rows.length?'No matching items.':'No equipment here yet.'}</p>}</div>
+  {item&&<div className="stash-selected">{item.base&&<img className="stash-selected-art" src={itemArt(item,96)} alt=""/>}<button className="chip" onClick={()=>setSelected(null)}>Close details</button><b style={{color:item.card.col}}>{item.card.name}</b><span>{item.card.sub}</span>{item.card.lines.map((l,i)=><span key={i} style={{color:l.c}}>{l.t}</span>)}<button className="stash-action" disabled={!info.available||full} onClick={()=>{const error=world.moveStash(item.uid,tab);setMessage(error||(tab==='deposit'?'Stored safely.':'Returned to backpack.'));if(!error)setSelected(null);refresh(v=>v+1);}}>{tab==='deposit'?'Deposit item':'Withdraw item'}</button></div>}
+  <div className="stash-items">{list.map(i=><EquipmentTile key={i.uid} item={i} selected={selected===i.uid} onClick={()=>{setSelected(previous=>previous===i.uid?null:i.uid);setMessage('');}}/>)}{!list.length&&<p className="wp-help">{rows.length?'No matching items.':'No equipment here yet.'}</p>}</div>
  </div>;
 }
 export default function WorldPanel({ world, panel, onClose, onClass, room }) {

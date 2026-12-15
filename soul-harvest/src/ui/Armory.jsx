@@ -1,5 +1,6 @@
 import {luckyRollChance} from '../game/loot/items.js';
 import SkillIcon from './SkillIcon.jsx';
+import EquipmentPicker from './EquipmentPicker.jsx';
 import { filterSkills } from './skillFilters.js';
 import { primaryLabel } from '../game/controls.js';
 import React, { useEffect, useRef, useState } from 'react';
@@ -192,7 +193,7 @@ export function statDiff(a = {}, b = {}) {
 }
 function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
   const [, bump] = useState(0), [slot, setSlot] = useState('all'), [sel, setSel] = useState(initialItem||null), [msg, setMsg] = useState('');
-  const [query,setQuery]=useState(''),[rarity,setRarity]=useState('all'),[sort,setSort]=useState('type');
+  const [query,setQuery]=useState(''),[rarity,setRarity]=useState('all'),[sort,setSort]=useState('type'),[bulk,setBulk]=useState(false),[marked,setMarked]=useState([]),[review,setReview]=useState(false);
   const inv = w.inventory(), refresh = () => bump(x => x + 1);
   useEffect(()=>{const timer=setInterval(refresh,1000);return()=>clearInterval(timer);},[w]);
   const eqOf = s => inv.items.find(i => i.equipped && i.slot === s);
@@ -202,6 +203,8 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
   const look = r => r && onChange({ ...loadout, gear: { ...loadout.gear, [r.slot]: r.base } });
   const backpack=inv.items.filter(i=>!i.equipped), used=inv.used??backpack.length;
   const items = backpack.filter(i => (slot === 'all' || i.slot === slot) && (rarity==='all'||i.rarity===rarity) && (!query.trim()||[i.card.name,i.slot,i.base,i.rarity].some(v=>String(v||'').toLowerCase().includes(query.trim().toLowerCase())))).sort((a,b)=> sort==='level'?b.lv-a.lv:sort==='rarity'?RAR[b.rarity]-RAR[a.rarity]:sort==='name'?a.card.name.localeCompare(b.card.name):(SLOT_ORDER.indexOf(a.slot)-SLOT_ORDER.indexOf(b.slot))||(RAR[b.rarity]-RAR[a.rarity]));
+  const chosen=backpack.filter(i=>marked.includes(i.uid)&&!i.reserved),total=chosen.reduce((n,i)=>n+(i.salvage?.dust||0),0),gold=chosen.reduce((n,i)=>n+(i.salvage?.gold||0),0);
+  const toggleBulk=()=>{setBulk(v=>!v);setMarked([]);setReview(false);setSel(null);};
   const dismissItem = () => setSel(null);
   const pickSlot = s => { setSlot(s); const e = eqOf(s); setSel(previous => e && previous !== e.uid ? e.uid : null); setMsg(''); };
   const diff = trying ? statDiff(cur.stats, worn && worn.stats) : [];
@@ -243,7 +246,9 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
           <span>{items.length} of {used} backpack items</span>
           {(query||rarity!=='all')&&<button onClick={()=>{setQuery('');setRarity('all');}}>Clear filters</button>}
         </div>
-        {cur&&<section className="gear-quick" aria-label="Selected equipment actions">
+        <div className="bulk-tools"><button className="chip" aria-pressed={bulk} onClick={toggleBulk}>{bulk?'Cancel selection':'Multi-select salvage'}</button>{bulk&&<><button className="chip" onClick={()=>{setMarked([...new Set([...marked,...items.filter(i=>!i.reserved&&['common','uncommon','rare'].includes(i.rarity)).map(i=>i.uid)])]);setReview(false);}}>Select visible common–rare</button><button className="chip" onClick={()=>{setMarked([]);setReview(false);}}>Clear</button><b>{chosen.length} selected · +{total} dust · +{gold} g</b><button className="chip" disabled={!chosen.length} onClick={()=>setReview(true)}>Review salvage</button></>}</div>
+        {bulk&&review&&<section className="bulk-review"><b>Salvage {chosen.length} items permanently?</b><p className="wp-help">+{total} soul dust · +{gold} gold. Socketed marbles are returned. Gear in either loadout is protected.</p><div className="bulk-review-list">{chosen.map(i=><span key={i.uid} style={{color:i.card.col}}>{i.card.name}</span>)}</div><button className="chip" onClick={()=>{const result=w.salvageItems(chosen.map(i=>i.uid));setMsg(result.error||('Salvaged '+result.count+' items · +'+result.dust+' dust · +'+result.gold+' g'));if(!result.error){setMarked([]);setReview(false);setBulk(false);}refresh();}}>Confirm salvage</button><button className="chip" onClick={()=>setReview(false)}>Back</button></section>}
+        {!bulk&&cur&&<section className="gear-quick" aria-label="Selected equipment actions">
           <div className="gear-detail-head"><span>Equipment details</span><button type="button" className="gear-detail-close" aria-label="Close item details" onClick={dismissItem}>✕ Close</button></div>
           <section className="eq-detail" aria-label="Equipment stats and comparison">
             <ItemCard it={cur} />
@@ -257,17 +262,17 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
           <div className="gear-primary">
             {trying&&<button className="on eq-go" disabled={!cur.canEquip} onClick={()=>{const r=w.equipItem(cur.uid);if(r){look(r);setMsg('Equipped.');refresh();}else setMsg('Requires level '+cur.lv);}}>{cur.canEquip?'Equip':'Requires level '+cur.lv}</button>}
             {cur.equipped&&(cur.slot==='head'||cur.slot==='cloak')&&<button disabled={used>=inv.cap} title={used>=inv.cap?'Free a backpack slot first':'Return item to backpack'} onClick={()=>{const r=w.unequipSlot(cur.slot);if(r){look(r);setMsg('Returned to backpack.');}else setMsg('Backpack full — free a slot first.');refresh();}}>Unequip</button>}
-            {trying&&<button className="gear-salvage" onClick={()=>{if(w.salvageItem(cur.uid)){setSel(null);const after=w.inventory();setMsg('Salvaged · '+Math.max(0,after.cap-(after.used??after.items.length))+' free slots');}else setMsg('Could not salvage this item.');refresh();}}>Salvage</button>}
+            {trying&&<button disabled={cur.reserved} title={cur.reserved?'Saved in another equipment set':''} className="gear-salvage" onClick={()=>{if(w.salvageItem(cur.uid)){setSel(null);const after=w.inventory();setMsg('Salvaged · '+Math.max(0,after.cap-(after.used??after.items.length))+' free slots');}else setMsg('Could not salvage this item.');refresh();}}>Salvage</button>}
             {cur.equipped&&cur.slot!=='head'&&cur.slot!=='cloak'&&<span className="gear-worn">Currently equipped</span>}
           </div>
           <div className="gear-secondary"><button onClick={()=>onMarbles(cur.uid)}>Sockets &amp; marbles ({cur.sockets.filter(Boolean).length}/{cur.sockets.length})</button><button onClick={()=>onForge(cur.uid)}>Forge / upgrade</button></div>
         </section>}
         <div className="inv-grid">
           {items.map(i => (
-            <button key={i.uid} className={'inv-item r-' + (i.set?'set':i.rarity) + (cur && cur.uid === i.uid ? ' sel' : '')} aria-pressed={cur?.uid===i.uid} onClick={() => { setSel(previous=>previous===i.uid?null:i.uid); setMsg(''); }} title={i.card.name}>
+            <button key={i.uid} className={'inv-item r-' + (i.set?'set':i.rarity) + ((bulk?marked.includes(i.uid):cur?.uid===i.uid) ? ' sel' : '')} disabled={bulk&&i.reserved} aria-pressed={bulk?marked.includes(i.uid):cur?.uid===i.uid} onClick={() => { if(bulk){setMarked(previous=>previous.includes(i.uid)?previous.filter(id=>id!==i.uid):[...previous,i.uid]);setReview(false);}else setSel(previous=>previous===i.uid?null:i.uid); setMsg(''); }} title={i.card.name}>
               <img className="inv-art" src={itemArt(i, 64)} alt="" />
               <span className="inv-name" style={{ color: i.card.col }}>{i.card.name}</span>
-              <span className="inv-meta">Lv {i.lv}{!i.canEquip?' · 🔒':''}{i.set?' · Set':''}{i.sockets.length>0&&' · '+i.sockets.filter(Boolean).length+'/'+i.sockets.length+' sockets'}</span>
+              <span className="inv-meta">{bulk?(i.reserved?"Protected · ":marked.includes(i.uid)?"✓ Selected · ":"○ "):i.reserved?"Saved set · ":""}Lv {i.lv}{!i.canEquip?' · 🔒':''}{i.set?' · Set':''}{i.sockets.length>0&&' · '+i.sockets.filter(Boolean).length+'/'+i.sockets.length+' sockets'}</span>
               
             </button>
           ))}
@@ -282,9 +287,7 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
 const RAR = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, mythic: 5 };
 // Marble storage and socket management are separate from equipment actions.
 const marbleKey=g=>JSON.stringify([g.t,g.tier,g.soul||null,g.procChance||null]);
-function ItemPicker({items,uid,onPick}){
- return <label className="manage-item">Equipment<select aria-label="Choose equipment" value={uid||''} onChange={e=>onPick(e.target.value)}><option value="">Select equipment</option>{items.map(it=><option key={it.uid} value={it.uid}>{it.equipped?'Equipped · ':''}{it.card.name} · Lv {it.lv}</option>)}</select></label>;
-}
+const ItemPicker=EquipmentPicker;
 function MarblesTab({w,initialItem,onGear,onForge}){
  const [,bump]=useState(0),[mode,setMode]=useState(initialItem?'sockets':'collection'),[uid,setUid]=useState(initialItem||''),[selected,setSelected]=useState(''),[query,setQuery]=useState(''),[msg,setMsg]=useState('');
  const refresh=()=>bump(v=>v+1),inv=w.inventory();
@@ -713,9 +716,8 @@ function WeaponSoulChooser({w,i,onDone}){
   </div>;
 }
 function WeaponSoulTab({w,onGear}){
-  const [,refresh]=useState(0),i=w.weaponSoulInfo(),cur=i.options.find(o=>o.id===i.cur);
-  if(!i.uid)return <div className="ws-tab"><p className="wp-help">Equip a weapon first.</p><button className="ws-go" onClick={onGear}>Open Equipment</button></div>;
-  return <div className="ws-tab"><div className="ws-wsoul">{cur?<><b style={{color:cur.col}}><SkillIcon id={cur.id} fallback={cur.icon}/> {cur.name}</b> currently infused — {cur.does}.</>:<>No soul currently infused.</>}</div><WeaponSoulChooser key={i.uid} w={w} i={i} onDone={()=>refresh(x=>x+1)}/></div>;
+  const [,refresh]=useState(0),[uid,setUid]=useState(()=>w.weaponSoulInfo().uid||''),items=w.inventory().items.filter(i=>i.slot==='weapon'),i=w.weaponSoulInfo(uid),cur=i.options.find(o=>o.id===i.cur);
+  return <div className="ws-tab"><ItemPicker items={items} uid={uid} onPick={setUid}/>{!i.uid?<p className="wp-help">Select a weapon to infuse.</p>:<><div className="ws-wsoul">{cur?<><b style={{color:cur.col}}><SkillIcon id={cur.id} fallback={cur.icon}/> {cur.name}</b> currently infused — {cur.does}.</>:<>No soul currently infused.</>}</div><WeaponSoulChooser key={i.uid} w={w} i={i} onDone={()=>refresh(x=>x+1)}/></>}</div>;
 }
 function LabTab({w,loadout,onChange,onClose}){
  const info=w.labInfo(),[uid,setUid]=useState(info.uid||info.weapons[0]?.uid||''),[soul,setSoul]=useState(info.soul||'fire'),[rank,setRank]=useState(info.rank||10),[target,setTarget]=useState(info.target),[safe,setSafe]=useState(info.refill),[msg,setMsg]=useState('');

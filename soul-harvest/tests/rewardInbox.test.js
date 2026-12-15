@@ -28,3 +28,12 @@ test('backpack excludes worn equipment; swaps never consume extra space',()=>{
  removeBagItem(items,eq,'i7');assert.equal(backpackCount(items,eq),39);assert.equal(canUnequipToBag(items,eq,'head'),true);
  delete eq.head;assert.equal(backpackCount(items,eq),40);
 });
+
+import {planSalvage} from '../src/game/loot/rewardInbox.js';
+test('bulk salvage deduplicates selections, returns sockets and protects both equipment sets',()=>{
+ const p={eq:{weapon:'w'},equipmentLoadouts:{alternate:{weapon:'a'}},inv:[{uid:'w',slot:'weapon'},{uid:'a',slot:'weapon'},{uid:'b',sockets:[{t:'fire'}]},{uid:'c',sockets:[]}]};
+ const value=()=>({dust:3,gold:10}),before=JSON.stringify(p);
+ const plan=planSalvage(p,['b','b','c'],value);assert.equal(plan.count,2);assert.equal(plan.dust,6);assert.equal(plan.gold,20);assert.deepEqual(plan.gems,[{t:'fire'}]);
+ for(const uid of ['w','a','missing'])assert.ok(planSalvage(p,['b',uid],value).error);
+ assert.equal(JSON.stringify(p),before);
+});
