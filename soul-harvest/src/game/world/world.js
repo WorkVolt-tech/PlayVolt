@@ -1,7 +1,7 @@
 import {uniqueGear,selectGuardianUnique} from '../loot/uniqueGear.js';
 import {rollRarity} from '../loot/items.js';
 import {LOADOUT_LEVEL,readEquipmentLoadouts,planEquipmentSwitch,equipmentSets,equipmentMembership,planAlternateItem} from '../loot/equipmentLoadouts.js';
-import {stashCapacity,transferStash} from '../loot/townStash.js';
+import {stashCapacity,transferStash,depositableItems} from '../loot/townStash.js';
 import {settleDefeatedActor} from '../combat/sharedBossRules.js';
 import {shouldDeferEquipment,equipmentInbox,removeBagItem,planSalvage,BACKPACK_CAP,backpackCount,isEquippedItem,canUnequipToBag} from '../loot/rewardInbox.js';
 import {resumeMap,safeResumePosition} from './resumeLocation.js';
@@ -1184,7 +1184,7 @@ const stashAvailable=()=>world.mapId==='haven'&&!LAB&&!practice&&!world.frozen&&
 export function stashInfo(){
  const p=world.prog;
  const describe=i=>({...i,loadoutSets:equipmentMembership(p,player.level,i.uid),equipped:isEquippedItem(i,p.eq),reserved:Object.values(p.equipmentLoadouts?.alternate||{}).includes(i.uid),card:baseItem(i.slot,i.base)?itemCard(i):{name:i.base||'Unknown item',sub:'Older equipment',col:'#aaa',lines:[]}});
- return {available:stashAvailable(),cap:stashCapacity(player.level),level:player.level,loadouts:equipmentSets(p,player.level),used:(p.stash||[]).length,bagUsed:bagUsed(p),bagCap:INV_CAP,equipped:p.inv.filter(i=>isEquippedItem(i,p.eq)).map(describe),bag:p.inv.filter(i=>!isEquippedItem(i,p.eq)).map(describe),stored:(p.stash||[]).map(describe)};
+ return {available:stashAvailable(),cap:stashCapacity(player.level),level:player.level,used:(p.stash||[]).length,bagUsed:bagUsed(p),bagCap:INV_CAP,bag:depositableItems(p).map(describe),stored:(p.stash||[]).map(describe)};
 }
 export function moveStash(uid,direction){
  if(!stashAvailable())return 'Visit the storage chest in Haven.';

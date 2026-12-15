@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {transferStash,STASH_CAP,stashCapacity} from '../src/game/loot/townStash.js';
+import {transferStash,STASH_CAP,stashCapacity,depositableItems} from '../src/game/loot/townStash.js';
 import {backpackCount} from '../src/game/loot/rewardInbox.js';
 test('town chest preserves exact item and excludes equipped gear',()=>{
  const item={uid:'x',slot:'weapon',sockets:[{t:'fire',tier:1}],affixes:[{v:5}],rarity:'mythic'},worn={uid:'w',slot:'weapon'};
@@ -21,3 +21,5 @@ test('storage capacity changes at level 50 and never deletes existing overflow',
  assert.ok(transferStash(p,'b','deposit',49));assert.equal(p.stash.length,51);assert.equal(transferStash(p,'s0','withdraw',49),'');assert.equal(p.stash.length,50);
  assert.ok(transferStash(p,'b','deposit',49));assert.equal(transferStash(p,'b','deposit',50),'');assert.equal(p.stash.length,51);
 });
+
+test('storage deposit list excludes both active and saved set gear, without changing backpack count',()=>{const p={inv:[{uid:'active',slot:'weapon'},{uid:'saved',slot:'weapon'},{uid:'spare',slot:'weapon'}],eq:{weapon:'active'},equipmentLoadouts:{alternate:{weapon:'saved'}},stash:[]};assert.deepEqual(depositableItems(p).map(i=>i.uid),['spare']);assert.equal(backpackCount(p.inv,p.eq),2);assert.ok(transferStash(p,'saved','deposit',50));assert.equal(transferStash(p,'spare','deposit',50),'');assert.equal(transferStash(p,'spare','withdraw',50),'');});

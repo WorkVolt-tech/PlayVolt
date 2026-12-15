@@ -13,3 +13,6 @@ export function transferStash(p,uid,direction,level=p?.level??1){
  // Move the original instance, including all upgrades, sockets and its unique ID.
  from.splice(i,1);to.push(item);return '';
 }
+
+// Only unassigned backpack items are eligible for deposit; keep all stored items recoverable.
+export function depositableItems(p){const reserved=new Set(Object.values(p.equipmentLoadouts?.alternate||{}));return p.inv.filter(i=>!isEquippedItem(i,p.eq)&&!reserved.has(i.uid));}

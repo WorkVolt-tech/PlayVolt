@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {EquipmentTile,EquipmentSetCards} from './EquipmentPicker.jsx';
+import {EquipmentTile} from './EquipmentPicker.jsx';
 import {itemArt} from './itemArt.js';
 
 import { cleanOverviewLayout, visibleMapEdges, separateMapRoutes, isShortcutEdge, directAreaLayout, doorSide, mapEdges, isCampaignArea, routeMapEdges, areaPaths } from '../game/world/mapLayout.js';
@@ -204,20 +204,24 @@ function TownStash({world}){
  const [tab,setTab]=useState('deposit'),[query,setQuery]=useState(''),[slot,setSlot]=useState('all'),[selected,setSelected]=useState(null),[message,setMessage]=useState(''),[,refresh]=useState(0);
  const info=world.stashInfo(),rows=tab==='deposit'?info.bag:info.stored,full=tab==='deposit'?info.used>=info.cap:info.bagUsed>=info.bagCap;
  const list=rows.filter(i=>(slot==='all'||i.slot===slot)&&i.card.name.toLowerCase().includes(query.trim().toLowerCase()));
- const worn=info.equipped||[],item=[...rows,...worn].find(i=>i.uid===selected);
+ const item=rows.find(i=>i.uid===selected);
  const chooseTab=t=>{setTab(t);setSelected(null);setMessage('');};
  return <div className="stash-panel">
   <div className="stash-counts"><span>Backpack <b>{info.bagUsed}/{info.bagCap}</b></span><span>Chest <b>{info.used}/{info.cap}</b></span></div>
-  <p className="wp-help">Personal storage in Haven. Your items keep their stats, upgrades and sockets. Equipped items stay on your character. {info.level<50?'Unlock 100 storage slots at level 50.':'100-slot storage unlocked.'}</p>
+  <p className="wp-help">Personal storage in Haven. Your items keep their stats, upgrades and sockets. Items assigned to either equipment set are excluded from deposits. {info.level<50?'Unlock 100 storage slots at level 50.':'100-slot storage unlocked.'}</p>
   {info.used>info.cap&&<p className="wp-help">Existing items are safe. Withdraw until you are below capacity before depositing again.</p>}
   <div className="wm-tabs"><button className={tab==='deposit'?'on':''} onClick={()=>chooseTab('deposit')}>Deposit</button><button className={tab==='withdraw'?'on':''} onClick={()=>chooseTab('withdraw')}>Withdraw</button></div>
   <div className="stash-filters"><input aria-label="Search storage items" placeholder="Search gear…" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Equipment type" value={slot} onChange={e=>setSlot(e.target.value)}>{[['all','All gear'],['weapon','Weapons'],['head','Head'],['chest','Chest'],['hands','Hands'],['feet','Feet'],['cloak','Cloaks']].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></div>
   {message&&<p role="status" className="ct-msg">{message}</p>}
   {full&&<p className="wp-help">{tab==='deposit'?'Chest full. Withdraw an item to make room.':'Backpack full. Deposit or salvage an item first.'}</p>}
-  {item&&<div className="stash-selected">{item.base&&<img className="stash-selected-art" src={itemArt(item,96)} alt=""/>}<button className="chip" onClick={()=>setSelected(null)}>Close details</button><b style={{color:item.card.col}}>{item.card.name}</b><span>{item.card.sub}</span>{item.card.lines.map((l,i)=><span key={i} style={{color:l.c}}>{l.t}</span>)}<button className="stash-action" disabled={!info.available||full||item.equipped||(tab==='deposit'&&item.reserved)} onClick={()=>{const error=world.moveStash(item.uid,tab);setMessage(error||(tab==='deposit'?'Stored safely.':'Returned to backpack.'));if(!error)setSelected(null);refresh(v=>v+1);}}>{item.equipped?'Equipped — cannot transfer':tab==='deposit'&&item.reserved?'Saved set — cannot deposit':tab==='deposit'?'Deposit item':'Withdraw item'}</button></div>}
-  <EquipmentSetCards items={[...worn,...info.bag]} loadouts={info.loadouts} selected={selected} onPick={id=>{setTab('deposit');setSelected(id);}}/>
-  {worn.length>0&&<section className="visual-worn-section"><h4>Currently equipped · inspection only</h4><div className="stash-items">{worn.map(i=><EquipmentTile key={i.uid} item={i} selected={selected===i.uid} onClick={()=>{setSelected(previous=>previous===i.uid?null:i.uid);setMessage('');}}/>)}</div></section>}
-  <h4 className="visual-gear-section-title">{tab==='deposit'?'Backpack equipment':'Stored equipment'}</h4><div className="stash-items">{list.map(i=><EquipmentTile key={i.uid} item={i} selected={selected===i.uid} onClick={()=>{setSelected(previous=>previous===i.uid?null:i.uid);setMessage('');}}/>)}{!list.length&&<p className="wp-help">{rows.length?'No matching items.':'No equipment here yet.'}</p>}</div>
+  <h4 className="visual-gear-section-title">{tab==='deposit'?'Available backpack equipment':'Stored equipment'} · {list.length}</h4>
+  <div className="stash-scroll" aria-label="Storage equipment list"><div className="stash-items">{list.map(i=><EquipmentTile key={i.uid} item={i} selected={selected===i.uid} onClick={()=>{setSelected(previous=>previous===i.uid?null:i.uid);setMessage('');}}/>)}{!list.length&&<p className="wp-help">{rows.length?'No matching items.':tab==='deposit'?'No unassigned backpack equipment available.':'No stored equipment yet.'}</p>}</div></div>
+  {item&&<section className="stash-selected" aria-label="Selected storage equipment">
+    <div className="stash-detail-header">{item.base&&<img className="stash-selected-art" src={itemArt(item,64)} alt=""/>}<div><b style={{color:item.card.col}}>{item.card.name}</b><span>{item.card.sub}</span></div><button type="button" className="chip" aria-label="Close item details" onClick={()=>setSelected(null)}>✕</button></div>
+    <div className="stash-detail-stats">{item.card.lines.map((l,i)=><span key={i} style={{color:l.c}}>{l.t}</span>)}</div>
+    <button className="stash-action" disabled={!info.available||full||item.equipped||(tab==='deposit'&&item.reserved)} onClick={()=>{const error=world.moveStash(item.uid,tab);setMessage(error||(tab==='deposit'?'Stored safely.':'Returned to backpack.'));if(!error)setSelected(null);refresh(v=>v+1);}}>{tab==='deposit'?'Deposit item':'Withdraw item'}</button>
+  </section>}
+
  </div>;
 }
 export default function WorldPanel({ world, panel, onClose, onClass, room }) {
@@ -300,7 +304,7 @@ export default function WorldPanel({ world, panel, onClose, onClass, room }) {
   }
   return (
     <div className="picker-back" onPointerDown={e => { if (e.target === e.currentTarget) (panel.onClose || onClose)(); }}>
-      <div className={'picker world-panel' + (panel.kind === 'map' || panel.kind === 'adventures' ? ' wm-panel' : '')} role="dialog" aria-label={title}>
+      <div className={'picker world-panel' + (panel.kind === 'map' || panel.kind === 'adventures' ? ' wm-panel' : panel.kind==='stash'?' stash-dialog':'')} role="dialog" aria-label={title}>
         <div className="picker-head"><span>{title}</span><button className="picker-x" onClick={panel.onClose || onClose} aria-label="Close">✕</button></div>
         {body}
       </div>
