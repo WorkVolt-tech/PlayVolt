@@ -607,13 +607,30 @@ for (const [region,from,exit,to,entry,outerName,arenaName,bossType,bossName,hp,f
  ['sanctuary','The Fallen Observatory','sanc1','sanc_sunfall_bow','bow','gargoyle','ghost'],
  ['abyss','The Nameless Cathedra','abyss1','abyss_null_daggers','daggers','blood_knight','necromancer'],
  ];
+// Pick a supported, accessible doorway site without covering an NPC or another interaction.
+export function expeditionEntrance(map,preferred){
+ const center=preferred[0]+Math.min(preferred[2]-60,Math.max(60,preferred[2]*.43));
+ const objects=[...(map.npcs||[]).map(n=>({...n,clearance:160})),...(map.portals||[]).map(p=>({...p,clearance:120})),...(map.waystone?[{...map.waystone,clearance:120}]:[]),...(map.chests||[]).map(c=>({...c,clearance:120}))];
+ const candidates=[];
+ for(const [left,y,width] of map.ground){
+  if(y!==map.floor||width<120)continue;
+  const start=left+60,end=left+width-60;
+  for(const x of new Set([Math.max(start,Math.min(end,center)),...Array.from({length:Math.floor((end-start)/10)+1},(_,i)=>start+i*10),end])){
+   if(objects.some(o=>Math.abs(o.y-y)<75&&Math.abs(o.x-x)<o.clearance))continue;
+   if(map.ground.some(([gx,gy,gw,gh])=>gx<x+24&&gx+gw>x-24&&gy<y&&gy+gh>y-65))continue;
+   candidates.push({x,y,d:Math.abs(x-center)});
+  }
+ }
+ candidates.sort((a,b)=>a.d-b.d||a.x-b.x);
+ if(!candidates.length)throw Error('No clear expedition doorway in '+map.name);
+ return candidates[0];
+}
  for(const [region,name,sourceId,gear,weapon,walker,flyer] of EXPEDITIONS){
    const src=MAPS[sourceId],id=region+'_expedition', deep=region+'_reliquary',floor=760,w=6800;
    // Add an entrance to an existing surface, never alter its geometry or portal IDs.
    const g=src.ground.filter(a=>a[1]===src.floor&&a[2]>=200).sort((a,b)=>b[2]-a[2])[0]||src.ground[0];
-   let x=g[0]+Math.min(g[2]-60,Math.max(60,g[2]*.43));
-   for(let k=0;k<12&&src.portals.some(p=>Math.abs(p.x-x)<90&&Math.abs(p.y-g[1])<60);k++)x+=x+100<g[0]+g[2]-40?100:-180;
-   src.portals.push({id:'expedition',x,y:g[1],to:id,at:'west',label:name});
+   const {x,y}=expeditionEntrance(src,g);
+   src.portals.push({id:'expedition',x,y,to:id,at:'west',label:name});
    const ground=[[0,floor,1800,40],[1920,floor,1780,40],[3820,floor,2980,40],[750,680,360,80],[2600,660,350,100],[4700,680,320,80],[5500,600,380,160]];
    const plats=[[160,680,120],[370,600,120],[580,520,140],[850,490,150],[1100,570,140],[1400,680,150],[1700,690,180],[1880,650,180],
      [2200,680,130],[2450,580,140],[2700,500,140],[2950,580,150],[3200,670,150],[3560,690,180],[3740,650,180],

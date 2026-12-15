@@ -25,3 +25,15 @@ test('shortcuts, daily doors and challenge exits retain their specific labels',(
  assert.equal(door('ascension_tower','west').label,'The Empty Throne · Ends attempt');
  assert.equal(TRIALS.keep.unlocks,'Crimson Ramparts');
 });
+
+test('NPCs and doors have independent interaction zones; expansion entrances avoid all nearby fixtures',()=>{
+ for(const [id,m] of Object.entries(MAPS)){
+  for(const p of m.portals||[]){
+   for(const n of m.npcs||[])if(Math.abs(n.y-p.y)<75)assert.ok(Math.abs(n.x-p.x)>=(p.id==='expedition'?160:120),id+'/'+p.id+' overlaps '+(n.quest||n.kind));
+   if(p.id!=='expedition')continue;
+   assert.ok(m.ground.some(([x,y,w])=>y===p.y&&p.x>=x+60&&p.x<=x+w-60),id+' unsupported entrance');
+   for(const q of m.portals)if(q!==p&&Math.abs(p.y-q.y)<75)assert.ok(Math.abs(p.x-q.x)>=120,id+' door overlap');
+   for(const q of [m.waystone,...(m.chests||[])].filter(Boolean))if(Math.abs(p.y-q.y)<75)assert.ok(Math.abs(p.x-q.x)>=120,id+' fixture overlap');
+  }
+ }
+});

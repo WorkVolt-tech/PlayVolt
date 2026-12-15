@@ -393,3 +393,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Level 50 equipment sets and town chest
 - Two presets of equipment instance IDs, second unlocks at level 50; first activation copies current gear. Only active set is worn; inactive items remain in backpack and count normally. A preset never duplicates gear; a removed or unavailable referenced item falls back to currently worn gear if valid, with a notice. Switching updates the entire kit and cannot overflow backpack or refill HP/MP. Persist active index and inactive references in character snapshot; older saves start with Set 1. Town storage cap 50 at levels 1–49 and 100 at 50+, enforce in transfer logic; retain any legacy over-cap items and allow withdrawals. No skill, attribute or class change.
+
+### NPC and expedition doorway separation
+- Generated expedition entrances must stand on solid floor with 60-unit edge margin, 160-unit NPC clearance and 120-unit clearance from nearby doors, waystones and chests. Select nearest viable site rather than shifting blindly. Audit every map's NPC/door separation. Keep NPC quest positions, portal IDs, destinations, gates and reciprocal entrances unchanged. Hall of Echoes Lumen and Rime Halls Yorren were too close to generated doors; separate entrances without moving quest NPCs.
