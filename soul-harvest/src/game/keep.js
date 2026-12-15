@@ -15,7 +15,7 @@ import { SOULS } from './combat/souls.js';
 import { codeMap, loadBinds } from './controls.js';
 import { clearHeld, held, press, release, setBinds } from './core/input.js';
 import { GROUND, S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setCtx, setVW, soulInv, soulOrbs } from './core/state.js';
-import { updateCam } from './core/util.js';
+import { updateCam, notif } from './core/util.js';
 import { BOSSES } from './entities/bosses.js';
 import { Enemy } from './entities/enemy.js';
 import { BOSS_TYPE, ET } from './entities/enemyTypes.js';
@@ -138,7 +138,7 @@ function setArmoryOpen(v) {
   clearTaps();
 }
 
-export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape }) {
+export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape, onEquipmentSwitch }) {
   networkPaused=false;acc=0;last=0;visualBudget.reset();S.visualTier=0;setPartyPeers([]);
   installCreatureSkills();                                  // the 26 creature-soul skills (creatureSkills.js)
   setCtx(canvas.getContext('2d'));
@@ -146,6 +146,14 @@ export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape })
   S.ATK = buildMoves(S.kit.gear.weapon, S.kit.stats);
   S.binds = loadBinds(); S.byCode = codeMap(S.binds);
   S.onArmoryKey = onArmoryKey; S.restart = () => { world.deadT = 1e9; };   // R when dead: wake at the waystone now
+  S.onEquipmentSwitch=()=>{
+    if(networkPaused||world.trans||S.clash&&!S.clash.result){const error='Finish the current action before switching gear.';notif(error);return {error};}
+    const info=equipmentSetInfo();if(!info.unlocked){const error='Equipment Set 2 unlocks at level 50.';notif(error);return {error};}
+    const result=switchEquipmentSet(1-info.active);
+    if(result.error){notif(result.error);return result;}
+    if(result.gear){cancelCharge();onEquipmentSwitch?.(result.gear);notif('Equipment Set '+(2-info.active)+' active'+(result.missing?.length?' · unavailable gear replaced':''));}
+    return result;
+  };
   S.openWorldUI = onWorldUI || null; S.onEscape = onEscape || null;
   restart();
   return { partyPose,setPartyPeers,setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, setNetworkPaused, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,

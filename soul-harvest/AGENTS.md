@@ -420,3 +420,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Regional world atlas redesign
 - Default to the player's region with actual boundary doors; entire world remains available via region selector / Fit entire map, direct paths and shortcuts retained. Map canvas uses most of the modal, details only on demand, compact toolbar/zoom, drag pan. Prefer short routes over long avoidance detours, separate shared lanes. Regional layout is presentation only; never change portal destinations, gates or saves. Browser checks cover all areas and desktop/phone viewport proportions; do not claim visual verification before CI.
+
+### Gameplay equipment-switch binding
+- Level 50 quick switch explicitly names target set and shows configured key (default X). Keyboard and touch button share the same guarded input action, real saved set swap and current React/engine gear update. Existing custom X bindings are preserved; new action can be rebound in Settings. No switching during blocked input, active clash, network pause or map fade. Browser regression tests both button and key at level 50 and lock at 49. Fix atlas inspector's undefined exitRows from previous runtime failure; retain actual exit data.

@@ -31,10 +31,25 @@ try{
  console.log('Main menu and playable canvas rendered without uncaught errors');
  await page.getByRole('button',{name:'Begin the hunt',exact:true}).click();
  assert.equal(await page.getByRole('dialog',{name:'Armory'}).count(),0);
+ // Level 50 equipment switch: real keyboard and gameplay button use the same path.
+ await page.evaluate(()=>{window.soulHarvest.debug.player.level=49;});
+ await page.keyboard.press('x');
+ assert.equal(await page.evaluate(()=>window.soulHarvest.world.equipmentSetInfo().active),0);
+ assert.equal(await page.locator('.quick-set-button').count(),0);
+ await page.evaluate(()=>{window.soulHarvest.debug.player.level=50;});
+ const switch2=page.getByRole('button',{name:'Switch equipment to Set 2',exact:true});await switch2.waitFor();
+ await page.keyboard.press('x');
+ await page.waitForFunction(()=>window.soulHarvest.world.equipmentSetInfo().active===1);
+ await page.getByRole('button',{name:'Switch equipment to Set 1',exact:true}).click();
+ await page.waitForFunction(()=>window.soulHarvest.world.equipmentSetInfo().active===0);
+ console.log('EQUIPMENT_SWITCH_KEY_AND_BUTTON level 49 locked, level 50 keyboard and UI round trip');
  // Check actual skill cards with long descriptions and all ranks at phone and desktop widths.
  await page.evaluate(()=>{const d=window.soulHarvest.debug;d.player.level=50;d.world.prog.cls='soulreaver';d.world.prog.tree={reap:3,eternal:3,storm:3};d.world.prog.sp=40;for(const s of d.SOULS)d.soulInv[s.id]=3;});
  await page.getByRole('button',{name:'⚔ Armory',exact:true}).click();
  const arm=page.getByRole('dialog',{name:'Armory',exact:true});
+ await arm.getByRole('button',{name:'Settings',exact:true}).click();
+ assert.equal(await arm.locator('.bind-row').filter({hasText:'Switch equipment set (Lv 50)'}).count(),1);
+ await arm.getByRole('button',{name:'Character',exact:true}).click();
  // Inspect and dismiss worn equipment without changing the saved loadout or inventory.
  const beforeGear=await page.evaluate(()=>JSON.stringify({eq:window.soulHarvest.debug.world.prog.eq,inv:window.soulHarvest.debug.world.prog.inv}));
  const worn=arm.locator('.eq-slot:not(.empty)').first();

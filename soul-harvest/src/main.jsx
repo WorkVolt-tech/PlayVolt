@@ -74,17 +74,18 @@ const GameDom = memo(function GameDom({ onArmory, onMap, onPress, onRelease, onS
   );
 });
 
-function QuickEquipmentSwitch({hostRef,onSwitch,disabled}){
- const [info,setInfo]=useState({unlocked:false,active:0}),[error,setError]=useState('');
- useEffect(()=>{const sync=()=>{const s=hostRef.current?.world()?.equipmentSetInfo();if(s)setInfo(old=>old.active===s.active&&old.unlocked===s.unlocked?old:{active:s.active,unlocked:s.unlocked});};sync();const timer=setInterval(sync,500);return()=>clearInterval(timer);},[hostRef]);
+function QuickEquipmentSwitch({hostRef,binds,disabled}){
+ const [info,setInfo]=useState({unlocked:false,active:0});
+ useEffect(()=>{const sync=()=>{const s=hostRef.current?.world()?.equipmentSetInfo();if(s)setInfo(old=>old.active===s.active&&old.unlocked===s.unlocked?old:{active:s.active,unlocked:s.unlocked});};sync();const timer=setInterval(sync,200);return()=>clearInterval(timer);},[hostRef]);
  if(!info.unlocked)return null;
- return <div className="quick-set-wrap"><button type="button" className="armory-btn" disabled={disabled} aria-label={'Switch equipment to Set '+(2-info.active)} onClick={()=>{const r=hostRef.current?.world()?.switchEquipmentSet(1-info.active);if(!r||r.error){setError(r?.error||'Equipment unavailable');return;}setError('');if(r.gear){setInfo(old=>({...old,active:1-info.active}));onSwitch(r.gear);}}}>⇄ Set {info.active+1}</button>{error&&<small role="status" className="quick-set-error" onClick={()=>setError('')}>{error}</small>}</div>;
+ const key=primaryLabel(binds,'equipmentSet');
+ return <div className="quick-set-wrap"><button type="button" className="armory-btn quick-set-button" disabled={disabled} aria-label={'Switch equipment to Set '+(2-info.active)} title={'Current set '+(info.active+1)+(key!=='—'?' · Shortcut '+key:'')} onClick={e=>{e.currentTarget.blur();const r=hostRef.current?.press('equipmentSet','quick-set-button');if(r?.gear)setInfo(old=>({...old,active:1-old.active}));}}>⇄ Switch to Set {2-info.active}{key!=='—'&&<kbd>{key}</kbd>}</button></div>;
 }
 function ControlsLine({ binds }) {
   const k = a => primaryLabel(binds, a);
   return (
     <div id="controls">
-      {k('left')}/{k('right')} Move · {k('jump')} Jump (x2) · {k('attack')} Attack · {k('up')} Enter portal / talk / open · {k('up')}+{k('attack')} Up attack · {k('up')}+skill: aim up · {k('down')} Crouch, {k('down')}{k('down')} Drop · {k('down')}+{k('attack')} in air: Plunge · {k('dash')} Defense (<span id="def-key-label">Dash</span>) · {k('skill1')}/{k('skill2')} Skills (⇄ to swap) · {k('hpPotion')}/{k('mpPotion')} Potions · {k('armory')} Armory · {k('map')} Map
+      {k('left')}/{k('right')} Move · {k('jump')} Jump (x2) · {k('attack')} Attack · {k('up')} Enter portal / talk / open · {k('up')}+{k('attack')} Up attack · {k('up')}+skill: aim up · {k('down')} Crouch, {k('down')}{k('down')} Drop · {k('down')}+{k('attack')} in air: Plunge · {k('dash')} Defense (<span id="def-key-label">Dash</span>) · {k('skill1')}/{k('skill2')} Skills (⇄ to swap) · {k('hpPotion')}/{k('mpPotion')} Potions · {k('armory')} Armory · {k('map')} Map · {k('equipmentSet')} Switch gear (Lv 50)
     </div>
   );
 }
@@ -99,10 +100,10 @@ function App({online=false,selfId=null,initialLook=null,onMenu,onLeaveRoom,onLog
   const [armory, setArmory] = useState(false);
   const [picker, setPicker] = useState(null);       // skill slot being swapped
   const [panel, setPanel] = useState(null);         // world panel: shop / fast travel
-  const host = useRef(null);
+  const host = useRef(null), equipmentChange=useRef(null);
   const open = useRef({ armory: false, picker: null }); open.current = { armory, picker };
   useEffect(() => {
-    host.current = startPhaser({ parent: 'stage', loadout, onArmoryKey: () => host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a => a?false:LAB?'lab':true), onWorldUI: p => (p && (p.kind === 'class' || p.kind === 'wsoul') ? setArmory(p.kind) : setPanel(p)),
+    host.current = startPhaser({ parent: 'stage', loadout, onEquipmentSwitch:gear=>equipmentChange.current?.(gear), onArmoryKey: () => host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a => a?false:LAB?'lab':true), onWorldUI: p => (p && (p.kind === 'class' || p.kind === 'wsoul') ? setArmory(p.kind) : setPanel(p)),
       onEscape: () => { const o = open.current; if (o.armory) { setArmory(false); return true; } if (o.picker !== null) { setPicker(null); return true; } if(onMenu){setPauseMenu(v=>!v);return true;} return false; } });
     const stop=online?startPartySync(host.current,setPartyStatus,flushRewards,{selfId,onRoom:setRoomView}):()=>{};
     // Synchronous local recovery save before reload, including mobile tab suspension.
@@ -113,6 +114,7 @@ function App({online=false,selfId=null,initialLook=null,onMenu,onLeaveRoom,onLog
   }, []);
   useEffect(() => { if (host.current) host.current.setArmoryOpen(armory || panel !== null || pauseMenu); }, [armory, panel,pauseMenu]);   // the skill strip does not pause
   const change = l => { const next={...l,look:{...l.look,body:loadout.look.body}};if(!LAB)lockAppearance(next.look);setLoadout(next); saveLoadout(next); if (host.current) {host.current.applyLoadout(next);host.current.world()?.save();} };
+  equipmentChange.current=gear=>change({...loadout,gear});
   const changeBinds = b => { setBindsState(b); saveBinds(b); if (host.current) host.current.setBinds(b); };
   const openArmory=React.useCallback(()=>host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a=>a?false:LAB?'lab':true),[]);
   const openMap = React.useCallback(() => host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setPanel(p => (p && p.kind === 'map' ? null : { kind: 'map' })), []);
@@ -125,7 +127,7 @@ function App({online=false,selfId=null,initialLook=null,onMenu,onLeaveRoom,onLog
   const exit=async(action)=>{if(returning)return;setReturning(true);setMenuError('');try{const w=host.current?.world();if(!w)throw Error('Game is still loading');if(w.practiceInfo())w.exitPractice();w.save();await action();}catch(e){setMenuError(e.message||String(e));setReturning(false);}};
   return (
     <div id="wrap">
-      <div className="sh-game-top"><div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩ <small> · {online?partyStatus:'Solo'}</small></div><QuickEquipmentSwitch hostRef={host} disabled={!!(armory||panel||picker!==null||pauseMenu)} onSwitch={gear=>change({...loadout,gear})}/>{onMenu&&<button className="sh-menu-toggle" onClick={()=>setPauseMenu(true)} aria-label="Game menu">☰ Menu</button>}</div>
+      <div className="sh-game-top"><div id="titlebar">☩ Soul Harvest — The Crimson Keep ☩ <small> · {online?partyStatus:'Solo'}</small></div><QuickEquipmentSwitch hostRef={host} binds={binds} disabled={!!(armory||panel||picker!==null||pauseMenu)}/>{onMenu&&<button className="sh-menu-toggle" onClick={()=>setPauseMenu(true)} aria-label="Game menu">☰ Menu</button>}</div>
       <GameDom onArmory={openArmory} onMap={openMap} onPress={press} onRelease={release} onSwap={swap} onCycle={cycle} />
       <ControlsLine binds={binds} />
       {padName&&<details className="sh-pad-status"><summary>🎮 Controller connected</summary><small>{padName} · {GAMEPAD_HELP}</small></details>}

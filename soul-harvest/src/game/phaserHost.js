@@ -15,7 +15,7 @@ function wantViewW() {
 
 function fitStage(vw) { const el = document.getElementById('stage'); if (el) el.style.aspectRatio = vw + '/' + VIEW_H; }
 
-export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape }) {
+export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape, onEquipmentSwitch }) {
   let keep = null, pending = { loadout: null, armory: null, network: false };
   const game = new Phaser.Game({
     type: Phaser.CANVAS,
@@ -33,7 +33,7 @@ export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape 
         const vw = wantViewW();
         const tex = this.textures.createCanvas('keep', vw, VIEW_H);
         this.add.image(0, 0, 'keep').setOrigin(0);
-        keep = startKeep({ canvas: tex.canvas, loadout, onArmoryKey, onWorldUI, onEscape });
+        keep = startKeep({ canvas: tex.canvas, loadout, onArmoryKey, onWorldUI, onEscape, onEquipmentSwitch });
         window.soulHarvest = keep; window.__phaser = this.game; // handles for automated playtests
         if (pending.loadout) keep.applyLoadout(pending.loadout);
         if (pending.armory !== null) keep.setArmoryOpen(pending.armory);
@@ -55,7 +55,7 @@ export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape 
   return {
     partyPose(){return keep?.partyPose()||null;},
     setPartyPeers(rows){keep?.setPartyPeers(rows);},
-    press(a,source) { if (keep) keep.press(a,source); },
+    press(a,source) { if (keep) return keep.press(a,source); },
     release(a,source) { if (keep) keep.release(a,source); },
     setBinds(b) { if (keep) keep.setBinds(b); },
     getSkills() { return keep ? keep.getSkills() : { equip: [], list: [] }; },

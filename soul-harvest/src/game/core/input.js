@@ -13,6 +13,7 @@ export function clearHeld(){sources.clear();for(const k in held)held[k]=false;}
 export function press(action,source='touch') {
   if (action === 'armory') { if (S.onArmoryKey) S.onArmoryKey(); return; }
   if (action === 'map') { if (!S.armoryOpen && !S.gamePaused && S.openWorldUI && S.mode === 'world') S.openWorldUI({ kind: 'map' }); return; }
+  if(action==='equipmentSet'){if(!S.armoryOpen&&!S.gamePaused&&!player.dead)return S.onEquipmentSwitch?.();return;}
   if (S.armoryOpen) return;
   if(!sources.has(action))sources.set(action,new Set());
   const set=sources.get(action);if(set.has(source))return;set.add(source);
