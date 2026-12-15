@@ -471,3 +471,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Tuesday Lair black-screen regression
 - Owner reported black screen entering Grommaw on Tuesday. Confirmed source mismatch: chamber theme `wood` is a region ID; background palette uses `forest`, and buildLayers dereferenced undefined T.far. Corrected map to forest and normalized theme at both background/terrain renderer entry points with safe keep fallback for unknown IDs. Added all-seven fixed Eastern-day browser render coverage and map theme regression. No combat, rewards, portal unlock or daily reset changes. Live deployment and test execution not yet confirmed; main unchanged.
+
+### Uncommanded movement regression
+- Owner reported spontaneous right movement. Input release gaps identified; exact device event sequence not reproduced. Capture keyup independently of current bindings, use per-pointer touch sources with global release/cancel fallback, reset held/tapped inputs on page hide, hidden tab, editable focus, fullscreen, map change and teardown; reset gamepad state on polling error. Browser regression added for intercepted keyup and lost focus. No movement speed or mechanics changed; CI and deployed preview not yet confirmed. Main unchanged.

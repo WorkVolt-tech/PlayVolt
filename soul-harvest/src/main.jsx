@@ -104,8 +104,8 @@ function App({online=false,selfId=null,initialLook=null,onMenu,onLeaveRoom,onLog
   const toggleKeyboardFull=e=>{
     e.currentTarget.blur();
     if(fullscreenActive.current){exitKeyboardFull();return;}
-    // Release only touch actions; held physical keyboard/gamepad sources remain independent.
-    for(const action of ['left','right','up','down','jump','attack','dash','skill1','skill2','hpPotion','mpPotion'])host.current?.release(action,'touch');
+    // Reset input across the fullscreen transition; fresh presses resume movement.
+    host.current?.clearHeld();
     fullscreenWrap.current?.querySelectorAll('.controller .pressed').forEach(b=>b.classList.remove('pressed'));
     fullscreenActive.current=true;
     setKeyboardFull(true);
@@ -147,8 +147,8 @@ function App({online=false,selfId=null,initialLook=null,onMenu,onLeaveRoom,onLog
   const changeBinds = b => { setBindsState(b); saveBinds(b); if (host.current) host.current.setBinds(b); };
   const openArmory=React.useCallback(()=>host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setArmory(a=>a?false:LAB?'lab':true),[]);
   const openMap = React.useCallback(() => host.current?.world()?.practiceInfo()?setPanel({kind:'practice'}):setPanel(p => (p && p.kind === 'map' ? null : { kind: 'map' })), []);
-  const press = React.useCallback(a => host.current && host.current.press(a), []);
-  const release = React.useCallback(a => host.current && host.current.release(a), []);
+  const press = React.useCallback((a,id) => host.current?.press(a,id===undefined?'touch':'touch:'+id), []);
+  const release = React.useCallback((a,id) => host.current?.release(a,id===undefined?'touch':'touch:'+id), []);
   const swap = React.useCallback(i => {if(host.current?.world()?.practiceInfo())return;setPicker(p => (p === i ? null : i));}, []);
   const cycle = React.useCallback((i,d)=>{if(!host.current?.world()?.practiceInfo())host.current?.cycleEquip(i,d);},[]);
   padUI.current={modal:!!(armory||panel||picker!==null||pauseMenu),close:()=>{if(pauseMenu)setPauseMenu(false);else if(armory)setArmory(false);else if(picker!==null)setPicker(null);else if(panel)setPanel(null);},menu:()=>{if(pauseMenu)setPauseMenu(false);else if(armory||panel||picker!==null){setArmory(false);setPanel(null);setPicker(null);}else if(onMenu)setPauseMenu(true);else openArmory();},armory:openArmory,map:openMap};
@@ -170,7 +170,7 @@ function App({online=false,selfId=null,initialLook=null,onMenu,onLeaveRoom,onLog
       <GameDom onArmory={openArmory} onMap={openMap} onPress={press} onRelease={release} onSwap={swap} onCycle={cycle} />
       <ControlsLine binds={binds} />
       {padName&&<details className="sh-pad-status"><summary>🎮 Controller connected</summary><small>{padName} · {GAMEPAD_HELP}</small></details>}
-      <Controller onPress={press} onRelease={release} onSwap={swap} onArmory={openArmory} />
+      <Controller pointerInput onPress={press} onRelease={release} onSwap={swap} onArmory={openArmory} />
       {picker !== null && host.current && <SkillPicker host={host.current} slot={picker} onClose={() => setPicker(null)} />}
       <QuestTracker room={roomView} hostRef={host} onOpen={p => setPanel(p)} />
       {panel && host.current && <WorldPanel room={roomView} world={host.current.world()} panel={panel} onClose={() => setPanel(null)} onClass={() => setArmory('class')} />}

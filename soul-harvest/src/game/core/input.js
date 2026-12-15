@@ -9,12 +9,14 @@ import { updatePotions, updateSkillBar } from '../ui/hud.js';
 // ── input (rebindable actions; keyboard and touch both call press/release) ──
 export const held = {}, taps = {};
 const sources=new Map();
-export function clearHeld(){sources.clear();for(const k in held)held[k]=false;}
+export function clearHeld(){sources.clear();for(const k in held)held[k]=false;for(const k in taps)delete taps[k];S.interact=false;document.querySelectorAll('.controller .pressed').forEach(el=>el.classList.remove('pressed'));}
+function releaseSource(source){for(const [action,set] of sources){if(set.has(source))release(action,source);}}
+function releaseTouch(e){releaseSource('touch:'+e.pointerId);if(e.pointerType==='mouse')releaseSource('touch');}
 export function press(action,source='touch') {
   if (action === 'armory') { if (S.onArmoryKey) S.onArmoryKey(); return; }
   if (action === 'map') { if (!S.armoryOpen && !S.gamePaused && S.openWorldUI && S.mode === 'world') S.openWorldUI({ kind: 'map' }); return; }
   if(action==='equipmentSet'){if(!S.armoryOpen&&!S.gamePaused&&!player.dead)return S.onEquipmentSwitch?.();return;}
-  if (S.armoryOpen) return;
+  if (S.armoryOpen || S.gamePaused || document.hidden) return;
   if(!sources.has(action))sources.set(action,new Set());
   const set=sources.get(action);if(set.has(source))return;set.add(source);
   if (S.clash && !S.clash.result) {
@@ -34,7 +36,7 @@ export function press(action,source='touch') {
 export function release(action,source='touch') { const set=sources.get(action);set?.delete(source);held[action]=!!set?.size;if(!held[action])sources.delete(action); }
 document.addEventListener('keydown', e => {
   if (!S.byCode) return; // Other game modes own their keyboard input before the solo engine starts.
-  if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.target && (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)||e.target.isContentEditable)) return;
   if (e.key === 'Escape') {                       // Escape only ever closes things (Armory, skill strip); world panels close themselves
     if (S.onEscape && S.onEscape()) { e.preventDefault(); return; }
     if (S.armoryOpen) { e.preventDefault(); return; }
@@ -47,7 +49,16 @@ document.addEventListener('keydown', e => {
   if (e.repeat) return;
   acts.forEach(a=>press(a,'key:'+e.code));
 });
-document.addEventListener('keyup', e => { const acts = S.byCode?.[e.code]; if (acts) acts.forEach(a=>release(a,'key:'+e.code)); });
+// Capture releases even when a focused menu consumes the event or bindings changed.
+window.addEventListener('keyup',e=>releaseSource('key:'+e.code),true);
+// Controller buttons also receive their own release; global fallback handles a
+// release outside the button, lost capture, and mouse leaving the viewport.
+window.addEventListener('pointerup',releaseTouch,true);
+window.addEventListener('pointercancel',releaseTouch,true);
+window.addEventListener('pagehide',clearHeld);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHeld();});
+document.addEventListener('fullscreenchange',clearHeld);
+document.addEventListener('focusin',e=>{if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName||'')||e.target?.isContentEditable)clearHeld();});
 // If the browser window loses keyboard focus (another app, a system pop-up such as Windows' Sticky Keys
 // prompt, the address bar…), key presses stop reaching the game. Pause and say so instead of silently
 // ignoring input; any click or key press on the page resumes.

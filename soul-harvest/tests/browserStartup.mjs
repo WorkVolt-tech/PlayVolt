@@ -53,6 +53,13 @@ try{
  await page.waitForFunction(()=>window.soulHarvest.world.equipmentSetInfo().active===1);
  await page.getByRole('button',{name:'Switch equipment to Set 1',exact:true}).click();
  await page.waitForFunction(()=>window.soulHarvest.world.equipmentSetInfo().active===0);
+ // A release intercepted by a focused element must not leave right movement held.
+ await page.keyboard.down('KeyD');await page.waitForTimeout(120);
+ await page.evaluate(()=>document.addEventListener('keyup',e=>e.stopImmediatePropagation(),{capture:true,once:true}));
+ await page.keyboard.up('KeyD');await page.waitForTimeout(250);
+ assert.ok(Math.abs(await page.evaluate(()=>window.soulHarvest.debug.player.vx))<.1,'right movement released');
+ await page.keyboard.down('KeyD');await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await page.keyboard.up('KeyD');await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForTimeout(250);
+ assert.ok(Math.abs(await page.evaluate(()=>window.soulHarvest.debug.player.vx))<.1,'focus loss releases movement');
  console.log('EQUIPMENT_SWITCH_KEY_AND_BUTTON level 49 locked, level 50 keyboard and UI round trip');
  // Check actual skill cards with long descriptions and all ranks at phone and desktop widths.
  await page.evaluate(()=>{const d=window.soulHarvest.debug;d.player.level=50;d.world.prog.cls='soulreaver';d.world.prog.tree={reap:3,eternal:3,storm:3};d.world.prog.sp=40;for(const s of d.SOULS)d.soulInv[s.id]=3;});

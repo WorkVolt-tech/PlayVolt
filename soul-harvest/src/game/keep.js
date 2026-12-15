@@ -63,9 +63,10 @@ const showFps = /[?&](fps\b|lab=1\b)/.test(location.search);
 const showHit = /[?&]hitbox\b/.test(location.search);
 const perf = { frames: 0, acc: 0, fps: 0, work: 0, worst: 0, worstShown: 0, t0: 0 };
 const STEP = 1000 / 60;
-let acc = 0, networkPaused = false;
+let acc = 0, networkPaused = false, inputMap=null;
 const visualBudget=createVisualBudget();
 function simulate(dt) {
+  if(inputMap!==world.mapId){inputMap=world.mapId;clearHeld();}
   // Network confirmation can pause combat immediately after map load, never the fade-out.
   if(networkPaused){finishLoadedTransition(dt);return;}
   if (S.gamePaused || S.armoryOpen || S.focusLost) return;
@@ -139,7 +140,7 @@ function setArmoryOpen(v) {
 }
 
 export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape, onEquipmentSwitch }) {
-  networkPaused=false;acc=0;last=0;visualBudget.reset();S.visualTier=0;setPartyPeers([]);
+  networkPaused=false;acc=0;last=0;inputMap=null;clearHeld();visualBudget.reset();S.visualTier=0;setPartyPeers([]);
   installCreatureSkills();                                  // the 26 creature-soul skills (creatureSkills.js)
   setCtx(canvas.getContext('2d'));
   lastLoadout = loadout; S.kit = applyKit(resolveLoadout(loadout));
@@ -156,7 +157,7 @@ export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape, o
   };
   S.openWorldUI = onWorldUI || null; S.onEscape = onEscape || null;
   restart();
-  return { partyPose,setPartyPeers,setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, setNetworkPaused, restart, press, release, setBinds, getSkills, setEquip, cycleEquip, simulate,
+  return { partyPose,setPartyPeers,setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, setNetworkPaused, restart, press, release, clearHeld, setBinds, getSkills, setEquip, cycleEquip, simulate,
     world: { adminInfo, adminSetClass, adminResetTree, adminGiveSP, adminSetAttr, adminGiveAP, adminResetAttrs, leaveUnavailableLair, practiceInfo, enterPractice, exitPractice, fusionInfo, fuseSoul, evolutionInfo, chooseEvolution, achievementInfo, equipTitle, labInfo,labEquip,labTargets,labToggleProtection,info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, allocateAP, spendAP, resetAP, inventory, equipmentSetInfo, assignOtherEquipmentSet, switchEquipmentSet, stashInfo, moveStash, claimPendingReward, equipItem, unequipSlot, salvageItem, salvageItems, socketGem, unsocketGem, infuseGem, infuseWeapon, loadAmmo, craftInfo, craftItem, fuseGems, forgeItem, treeInfo, pickClass, learnNode, resetTree, passiveInfo, setPassive, masteryInfo, weaponSoulInfo, previewSocket, save, exportSave, importSave, storyInfo, storySeen, trackInfo, setTrack, defenseInfo, setDefense, guideOn: v => { if (v !== undefined) { world.prog.guide = v; save(); } return world.prog.guide !== false; } },
     debug: { game, player, soldiers, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, wshots, ammo, masteryFx, get kit() { return S.kit; } } };
 }

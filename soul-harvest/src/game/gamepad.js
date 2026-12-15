@@ -20,7 +20,7 @@ export function startGamepad({press,release,ui,onConnection,getPads=()=>window._
  const blur=()=>reset();window.addEventListener('blur',blur);document.addEventListener('visibilitychange',blur);
  function loop(time){
   if(disposed)return;frame=raf(loop);
-  let pads;try{pads=Array.from(getPads()).filter(p=>p?.connected&&p.mapping==='standard');}catch{return;}
+  let pads;try{pads=Array.from(getPads()).filter(p=>p?.connected&&p.mapping==='standard');}catch{reset();return;}
   const p=pads.find(p=>p.index===index)||pads[0];
   if(!p){if(index!==null){index=null;reset();onConnection('');}return;}
   if(p.index!==index){index=p.index;reset();onConnection(p.id||'Standard gamepad');}
