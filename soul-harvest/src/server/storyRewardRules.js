@@ -17,7 +17,8 @@ export function applyStoryReward(record,{receipt,event,loot},xpFor,{apPerLevel=5
  if(!integer(p.level,1)||!integer(p.xp)||!Array.isArray(p.inv)||!p.flags||!p.soulInv||!Array.isArray(p.abilities)||!Array.isArray(p.defenses)||!p.potions)throw Error('invalid approved progress');
  next.receipts??={};p.rewardStash??=[];p.gems??=[];p.ap??=0;p.sp??=0;p.gold??=0;p.kills??={};
  const boss=event.bossFlag;
- const first=!boss||!p.flags[boss];
+ const hunt=event.hunt?boss+'_soul_'+event.huntDay:null;
+ const first=hunt?!p.flags[hunt]:!boss||!p.flags[boss];
  if(first){
   awardPlayerXP(p,event.xp,()=>{p.ap+=apPerLevel;if(p.cls)p.sp+=spPerLevel;},xpFor);
   p.gold+=loot.gold;
@@ -25,6 +26,7 @@ export function applyStoryReward(record,{receipt,event,loot},xpFor,{apPerLevel=5
   for(const item of loot.items){if(!id(item.uid)||p.inv.some(i=>i.uid===item.uid)||p.rewardStash.some(i=>i.uid===item.uid))throw Error('duplicate item identity');if(backpackCount(p.inv,p.eq)<INVENTORY_CAP)p.inv.push(item);else p.rewardStash.push(item);}
   if(loot.gem)p.gems.push(loot.gem);
   for(const k of ['hp','mp'])p.potions[k]=Math.min(5,(p.potions[k]||0)+(loot.potions?.[k]||0));
+  if(hunt){p.flags[hunt]=true;if(loot.items.length)p.flags[boss+'_reward']=true;}
   if(boss){p.flags[boss]=true;if(event.ability&&!p.abilities.includes(event.ability))p.abilities.push(event.ability);if(event.defense&&!p.defenses.includes(event.defense))p.defenses.push(event.defense);}
   else if(event.region)p.kills[event.region]=(p.kills[event.region]||0)+1;
   if(event.ending&&p.journey){p.flags['journey_complete_'+p.journey]=true;p.gold+=1000*p.journey;}

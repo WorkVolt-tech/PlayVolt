@@ -15,9 +15,11 @@ export function resolveStoryDefeat(event){
  const key=event.key, suffix=':'+event.generation;
  if(typeof key!=='string'||!key.endsWith(suffix))return null;
  const slot=key.slice(0,-suffix.length),boss=m.boss;
- if(boss&&slot==='boss_'+boss.flag&&event.typeId===boss.t&&!boss.lair&&!boss.cursed&&!boss.legendary&&!boss.secret){
-  return {map:event.map,key,generation:event.generation,journey:event.journey,xp:event.xp,level:m.lvl,region:m.region,typeId:boss.t,bossFlag:boss.flag,ability:boss.drop?.[0]==='ability'?boss.drop[1]:null,signature:boss.drop?.[0]!=='ability'?boss.drop:null,defense:boss.defense||null,ending:!!boss.ending};
+ if(boss&&slot==='boss_'+boss.flag&&event.typeId===boss.t&&!boss.lair&&!boss.cursed&&!boss.legendary){
+  return {map:event.map,key,generation:event.generation,journey:event.journey,xp:event.xp,level:m.lvl,region:m.region,typeId:boss.t,bossFlag:boss.flag,ability:boss.drop?.[0]==='ability'?boss.drop[1]:null,signature:boss.drop?.[0]!=='ability'?boss.drop:null,defense:boss.defense||null,secret:!!boss.secret,ending:!!boss.ending};
  }
+ const h=m.legendary;
+ if(h&&slot==='boss_'+h.flag&&event.typeId===h.t)return {map:event.map,key,generation:event.generation,journey:event.journey,xp:event.xp,level:m.lvl,region:m.region,typeId:h.t,bossFlag:h.flag,hunt:{soul:h.soul,reward:h.reward}};
  const i=/^s(\d+)$/.exec(slot);if(!i)return null;
  const d=storySpawnDescriptor(event.map,Number(i[1]));if(!d||d.type!==event.typeId)return null;
  return {map:event.map,key,generation:event.generation,journey:event.journey,xp:event.xp,level:m.lvl,region:m.region,typeId:d.type,elite:d.elite};
@@ -25,6 +27,8 @@ export function resolveStoryDefeat(event){
 function rollRewards(e,random,progress){
  const {luck,rollLuck}=approvedEquipmentLuck(progress);
  const boss=!!e.bossFlag,lv=e.level,t=STORY_ENEMY_STATS[e.typeId],souls=[],items=[];
+ if(e.secret)return {gold:1800,souls:[],items:[]};
+ if(e.hunt){const first=!progress.flags[e.bossFlag],items=[];if(!progress.flags[e.bossFlag+'_reward'])items.push(rollItem('weapon',e.hunt.reward,lv+2,{rarity:'legendary',rollLuck}));return {gold:250+lv*25,souls:Array(first?5:10).fill(e.hunt.soul),items};}
  if(boss){for(const s of BOSS_SOULS[e.typeId]||['blood','drain'])if(SOUL[s])souls.push(s,s);}
  else if(t){if(t.soul&&random()<soulDropChance({elite:e.elite,tower:e.region==='tower',luck:rollLuck}))souls.push(t.soul.id);if(t.soul2&&random()<soulDropChance({elite:e.elite,tower:e.region==='tower',luck:rollLuck,secondary:true}))souls.push(t.soul2.id);}
  let gold=Math.round((3+lv*1.6)*(e.elite?4:1)*(boss?12:1)*(.7+random()*.6));
@@ -32,7 +36,7 @@ function rollRewards(e,random,progress){
  if(!boss&&random()<equipmentDropChance({elite:e.elite,luck})){const set=regionalSetDrop(e.region,lv,luck,e.elite?'uncommon':'common'),slots=Object.keys(WORLD_BASES),slot=set?.slot||slots[Math.floor(random()*slots.length)],bases=WORLD_BASES[slot];items.push(rollItem(slot,set?.base||bases[Math.floor(random()*bases.length)],lv,set?{rarity:set.rarity,setId:set.setId,rollLuck}:{floor:e.elite?'uncommon':'common',luck,rollLuck}));}
  return {gold,souls,items,gem:random()<(boss?1:e.elite?.25:.015)?rollGem(lv):null,potions:{hp:boss?2:random()<.1?1:0,mp:boss?2:random()<.13?1:0}};
 }
-export function createStoryRewardService({store,random=Math.random,roll=rollRewards}={}){
+export function createStoryRewardService({store,random=Math.random,roll=rollRewards,clock=Date.now}={}){
  if(typeof store?.transact!=='function'||typeof random!=='function'||typeof roll!=='function')throw Error('trusted reward store required');
  return {
   async settle({session,userId,event}){
@@ -41,13 +45,16 @@ export function createStoryRewardService({store,random=Math.random,roll=rollRewa
    const receipt=rewardReceiptKey(session,e);
    // Roll once from the first trusted transaction snapshot; retry with the same loot.
    // A committed receipt always wins and never causes another roll.
+   const day=Math.floor(clock()/86400000);
+   if(!Number.isSafeInteger(day)||day<0)throw Error('invalid reward clock');
+   const resolved=e.hunt?{...e,huntDay:day}:e;
    let loot;
    const next=await store.transact(userId,record=>{
     if(record?.userId!==userId||record.approved!==true)throw Error('approved character unavailable');
     if(Object.hasOwn(record.receipts||{},receipt))return record;
     if(record.progress.journey!==e.journey)throw Error('reward journey mismatch');
     loot??=roll(e,random,record.progress);
-    return applyStoryReward(record,{receipt,event:e,loot},xpFor);
+    return applyStoryReward(record,{receipt,event:resolved,loot},xpFor);
    });
    return next.receipts[receipt];
   },

@@ -21,6 +21,9 @@ export function createStoryEncounters(mapId,{types=STORY_ENEMY_STATS,party,journ
   const pos=boss?{x:descriptor.x,y:descriptor.surfaceY-(type.h||40)*(boss.size||1)/2-2}:storySpawnPosition(descriptor,type);
   return {...descriptor,...stats,wx:pos.x,y:pos.y,homeX:pos.x,homeY:pos.y,generation:0,dead:false,state:'chase',isBoss:!!boss};
  };
- return {map:mapId,partySize:present.length,playerLevel,journey,terrain:catalogue.terrain,enemies:catalogue.enemies.map(make),boss:catalogue.boss?make(catalogue.boss):null,requiresDynamicTerrain:catalogue.dynamic,requiresLegendaryEncounter:!!catalogue.legendary};
+ const h=catalogue.legendary;
+ const patterns={ash:'fire',blood:'fire',thorn:'roots',grave:'bones',rot:'poison',storm:'steam',rime:'nova',sun:'pillar',void:'tentacle'};
+ const hunt=h?make({key:'boss_'+h.flag,map:mapId,type:h.t,x:h.x,surfaceY:h.y,level:catalogue.level+2,boss:{...h,legendary:true,pattern:patterns[h.id]},respawnMs:null}):null;
+ return {hunt,map:mapId,partySize:present.length,playerLevel,journey,terrain:catalogue.terrain,enemies:catalogue.enemies.map(make),boss:catalogue.boss?make(catalogue.boss):null,requiresDynamicTerrain:catalogue.dynamic,requiresLegendaryEncounter:!!catalogue.legendary};
 }
 export function selectStoryEnemyTarget(enemy,party){return enemyTarget(enemy,party);}
