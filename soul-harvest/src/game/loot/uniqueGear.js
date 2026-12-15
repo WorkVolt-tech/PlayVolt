@@ -179,7 +179,12 @@ export const UNIQUE_GEAR=Object.freeze(Object.fromEntries([
     "element": null,
     "accent": "#c4e9ff",
     "dark": "#444773"
-  }
+  },
+  {"id":"aegis_of_the_fallen","name":"Aegis of the Fallen","slot":"chest","template":"crimson_plate","guardian":"sovereign","special":"guardian","accent":"#ef9b5b","dark":"#512b35","rarity":"legendary","element":null},
+  {"id":"crown_of_the_archivist","name":"Crown of the Archivist","slot":"head","template":"halo_circlet","guardian":"archivist","special":"second_wind","accent":"#f3d08a","dark":"#635032","rarity":"legendary","element":null},
+  {"id":"winterveil_mantle","name":"Winterveil Mantle","slot":"cloak","template":"ghost_shroud","guardian":"frostwraith","special":"frost_step","accent":"#91d9ee","dark":"#26485f","rarity":"legendary","element":null},
+  {"id":"clockwork_grasp","name":"Clockwork Grasp","slot":"hands","template":"gilded_gauntlets","guardian":"clockwork","special":"guardian","accent":"#f5a54c","dark":"#543c30","rarity":"legendary","element":null},
+  {"id":"mirrorwalk_boots","name":"Mirrorwalk Boots","slot":"feet","template":"swift_boots","guardian":"mirrorknight","special":"fleet_foot","accent":"#c9b8ff","dark":"#423660","rarity":"legendary","element":null}
 ].map(d=>[d.id,Object.freeze(d)])));
 export const uniqueGear=id=>Object.hasOwn(UNIQUE_GEAR,id||'')?UNIQUE_GEAR[id]:null;
 export const UNIQUE_DROP_SHARE=.30;
