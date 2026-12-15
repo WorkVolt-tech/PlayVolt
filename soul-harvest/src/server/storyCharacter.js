@@ -53,6 +53,8 @@ function calculate(raw,testFixture=false){
  ensure(Number.isFinite(hp)&&hp>0&&Number.isFinite(mp)&&mp>0,'invalid calculated resources');
  return {progress:p,kit,rank,attrs,hp,mp};
 }
+// Reward settlement derives Luck from the trusted character, including worn gear and passives.
+export function approvedEquipmentLuck(progress){const {attrs}=calculate(progress);return {luck:attrs.lootMult(),rollLuck:attrs.totalAttr('luk')};}
 // The provider is injected by trusted server code. Authentication of seat,
 // provenance of the approved record and durable updates are separate gates.
 export function createStoryCharacterLoader({readApprovedCharacter}){

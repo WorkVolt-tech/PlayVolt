@@ -429,3 +429,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Ground-level staff carry
 - Lower the full staff, not just the hand. Slide the unchanged shaft through the reachable hand along its axis, aligning the lower endpoint to y=17 (feet y=19; 3-unit shaft stroke), in grounded carry including crouch. Retain natural lower carry in air and wall clearance. Staff head, ornament, glow and hand remain attached. Actual weapon attacks keep unchanged angle, range and projectile origin. Check staff bottom and grip alignment on rendered canvas, both facings and local/peer poses.
+
+### Equipment drop quantity caps
+- Shared chance curve: campaign regular 3.5% → 10%, campaign elite 45% → 75%, Tower regular 12% → 50%, Tower elite 65% → 75%, based on total Luck 5 → 250 and capped beyond. Non-boss reward carriers no longer bypass caps; their rarity floor is retained. Tower bosses remain guaranteed; story boss signatures remain unchanged. Solo, legacy shared and trusted story equipment rolls use shared rules. Trusted story calculates Luck from approved character snapshot, caches one roll per transaction retry. No changes to existing inventory, gold, marble, soul, or item level rules. Source checks executed; full runtime verification pending.

@@ -1,3 +1,4 @@
+import {equipmentDropChance} from '../loot/equipmentDropRules.js';
 // Deterministic roster for each shared Tower floor. Retain original solo rules.
 export const TOWER_FOES=Object.freeze(['echo_knight','echo_wisp','echo_scribe','frost_gargoyle','abyssal_knight','void_bat']);
 export const TOWER_BOSSES=Object.freeze(['archivist','mirrorknight','sovereign','clockwork','frostwraith']);
@@ -9,7 +10,7 @@ export const towerHpMult=floor=>2+Math.min(12,Math.max(1,floor)*.09);
 export const towerDamageMult=floor=>1.65+Math.min(5,Math.max(1,floor)*.045);
 export function towerLootProfile(floor,boss=false,elite=false,luck=1,guaranteed=false){
  const f=Math.max(1,Math.floor(floor)||1),L=Math.max(1,Number.isFinite(luck)?luck:1);
- return {level:Math.min(100,30+f),chance:boss||guaranteed?1:Math.min(1,(elite?.65:.12)*L),
+ return {level:Math.min(100,30+f),chance:equipmentDropChance({tower:true,boss,elite,luck:L}),
  floor:boss?(f>=50?'mythic':'legendary'):elite||guaranteed?'epic':'rare'};
 }
 export const towerKey=(floor,index)=>'boss_tower_f'+floor+'_'+index;
