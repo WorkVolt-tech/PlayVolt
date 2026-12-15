@@ -408,3 +408,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Visual equipment selectors and bulk salvage
 - Use real item instance artwork and searchable cards for storage, marbles, forge and weapon soul selection; allow viewing stats before choosing. Weapon soul tab may infuse unequipped backpack weapons without equipping them. Bulk salvage explicitly reviews selection and rewards, protects both loadouts, validates entire batch before mutation, returns sockets, saves once and rolls back local changes if save fails. Select-visible shortcut only covers common through rare; high-rarity items require manual selection. Three existing fusion recipes retained; new fusions require actual cast/passive/online implementation, not catalogue-only placeholders. Browser verification pending.
+
+### Visible currently equipped gear
+- Visual selectors group currently worn items at the top, outside the scrollable backpack list, with an explicit Equipped label. Weapon soul shows worn weapon first; marble/forge show all worn slots. Haven chest shows worn gear separately for inspection only; cannot deposit it or count it toward either capacity. Keep worn gear out of actual backpack inventory and protect both equipment sets from salvage.

@@ -204,7 +204,7 @@ function TownStash({world}){
  const [tab,setTab]=useState('deposit'),[query,setQuery]=useState(''),[slot,setSlot]=useState('all'),[selected,setSelected]=useState(null),[message,setMessage]=useState(''),[,refresh]=useState(0);
  const info=world.stashInfo(),rows=tab==='deposit'?info.bag:info.stored,full=tab==='deposit'?info.used>=info.cap:info.bagUsed>=info.bagCap;
  const list=rows.filter(i=>(slot==='all'||i.slot===slot)&&i.card.name.toLowerCase().includes(query.trim().toLowerCase()));
- const item=rows.find(i=>i.uid===selected);
+ const worn=info.equipped||[],item=[...rows,...worn].find(i=>i.uid===selected);
  const chooseTab=t=>{setTab(t);setSelected(null);setMessage('');};
  return <div className="stash-panel">
   <div className="stash-counts"><span>Backpack <b>{info.bagUsed}/{info.bagCap}</b></span><span>Chest <b>{info.used}/{info.cap}</b></span></div>
@@ -214,8 +214,9 @@ function TownStash({world}){
   <div className="stash-filters"><input aria-label="Search storage items" placeholder="Search gear…" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Equipment type" value={slot} onChange={e=>setSlot(e.target.value)}>{[['all','All gear'],['weapon','Weapons'],['head','Head'],['chest','Chest'],['hands','Hands'],['feet','Feet'],['cloak','Cloaks']].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></div>
   {message&&<p role="status" className="ct-msg">{message}</p>}
   {full&&<p className="wp-help">{tab==='deposit'?'Chest full. Withdraw an item to make room.':'Backpack full. Deposit or salvage an item first.'}</p>}
-  {item&&<div className="stash-selected">{item.base&&<img className="stash-selected-art" src={itemArt(item,96)} alt=""/>}<button className="chip" onClick={()=>setSelected(null)}>Close details</button><b style={{color:item.card.col}}>{item.card.name}</b><span>{item.card.sub}</span>{item.card.lines.map((l,i)=><span key={i} style={{color:l.c}}>{l.t}</span>)}<button className="stash-action" disabled={!info.available||full} onClick={()=>{const error=world.moveStash(item.uid,tab);setMessage(error||(tab==='deposit'?'Stored safely.':'Returned to backpack.'));if(!error)setSelected(null);refresh(v=>v+1);}}>{tab==='deposit'?'Deposit item':'Withdraw item'}</button></div>}
-  <div className="stash-items">{list.map(i=><EquipmentTile key={i.uid} item={i} selected={selected===i.uid} onClick={()=>{setSelected(previous=>previous===i.uid?null:i.uid);setMessage('');}}/>)}{!list.length&&<p className="wp-help">{rows.length?'No matching items.':'No equipment here yet.'}</p>}</div>
+  {item&&<div className="stash-selected">{item.base&&<img className="stash-selected-art" src={itemArt(item,96)} alt=""/>}<button className="chip" onClick={()=>setSelected(null)}>Close details</button><b style={{color:item.card.col}}>{item.card.name}</b><span>{item.card.sub}</span>{item.card.lines.map((l,i)=><span key={i} style={{color:l.c}}>{l.t}</span>)}<button className="stash-action" disabled={!info.available||full||item.equipped} onClick={()=>{const error=world.moveStash(item.uid,tab);setMessage(error||(tab==='deposit'?'Stored safely.':'Returned to backpack.'));if(!error)setSelected(null);refresh(v=>v+1);}}>{item.equipped?'Equipped — cannot transfer':tab==='deposit'?'Deposit item':'Withdraw item'}</button></div>}
+  {worn.length>0&&<section className="visual-worn-section"><h4>Currently equipped · inspection only</h4><div className="stash-items">{worn.map(i=><EquipmentTile key={i.uid} item={i} selected={selected===i.uid} onClick={()=>{setSelected(previous=>previous===i.uid?null:i.uid);setMessage('');}}/>)}</div></section>}
+  <h4 className="visual-gear-section-title">{tab==='deposit'?'Backpack equipment':'Stored equipment'}</h4><div className="stash-items">{list.map(i=><EquipmentTile key={i.uid} item={i} selected={selected===i.uid} onClick={()=>{setSelected(previous=>previous===i.uid?null:i.uid);setMessage('');}}/>)}{!list.length&&<p className="wp-help">{rows.length?'No matching items.':'No equipment here yet.'}</p>}</div>
  </div>;
 }
 export default function WorldPanel({ world, panel, onClose, onClass, room }) {

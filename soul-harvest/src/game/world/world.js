@@ -1183,8 +1183,8 @@ const SPECIAL_LOOK = { blood_harvest: 'blood', soul_feast: 'blood', thunderstrik
 const stashAvailable=()=>world.mapId==='haven'&&!LAB&&!practice&&!world.frozen&&!player.dead&&world.npcs.some(n=>n.kind==='stash'&&Math.abs(player.x-n.x)<65&&Math.abs(player.y+player.h/2-n.y)<35);
 export function stashInfo(){
  const p=world.prog;
- const describe=i=>({...i,reserved:Object.values(p.equipmentLoadouts?.alternate||{}).includes(i.uid),card:baseItem(i.slot,i.base)?itemCard(i):{name:i.base||'Unknown item',sub:'Older equipment',col:'#aaa',lines:[]}});
- return {available:stashAvailable(),cap:stashCapacity(player.level),level:player.level,used:(p.stash||[]).length,bagUsed:bagUsed(p),bagCap:INV_CAP,bag:p.inv.filter(i=>!isEquippedItem(i,p.eq)).map(describe),stored:(p.stash||[]).map(describe)};
+ const describe=i=>({...i,equipped:isEquippedItem(i,p.eq),reserved:Object.values(p.equipmentLoadouts?.alternate||{}).includes(i.uid),card:baseItem(i.slot,i.base)?itemCard(i):{name:i.base||'Unknown item',sub:'Older equipment',col:'#aaa',lines:[]}});
+ return {available:stashAvailable(),cap:stashCapacity(player.level),level:player.level,used:(p.stash||[]).length,bagUsed:bagUsed(p),bagCap:INV_CAP,equipped:p.inv.filter(i=>isEquippedItem(i,p.eq)).map(describe),bag:p.inv.filter(i=>!isEquippedItem(i,p.eq)).map(describe),stored:(p.stash||[]).map(describe)};
 }
 export function moveStash(uid,direction){
  if(!stashAvailable())return 'Visit the storage chest in Haven.';
