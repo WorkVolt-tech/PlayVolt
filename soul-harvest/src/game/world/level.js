@@ -1,4 +1,5 @@
 // Level geometry, collision and region backdrops for the map that is currently loaded.
+import * as collision from './collisionRules.js';
 import { GROUND, MAP_H, VH, VW, WORLD_W, cam, ctx } from '../core/state.js';
 import { worldToScreen } from '../core/util.js';
 import { glow } from '../entities/enemy.js';
@@ -13,50 +14,12 @@ export const platforms = [];
 export const level = { theme: 'keep', mini: null, markers: [] };   // markers: portals / waystones for the minimap
 
 // ── collision ─────────────────────────────────────
-// Landing on top of any piece. `skip` lets the knight drop through the one-way ledge under his feet.
-export function resolveGroundCollision(wx, y, w, h, vy, skip = null) {
-  let newY = y, newVY = vy, onGround = false;
-  for (const p of platforms) {
-    if (p.off || (skip && p.kind === 'plat' && skip(p))) continue;   // off: a phase platform that has faded out
-    const el = wx - w / 2, er = wx + w / 2, eb = y + h / 2;
-    if (er > p.wx && el < p.wx + p.w && vy >= 0 && eb >= p.y && eb - vy <= p.y + 4) {
-      newY = p.y - h / 2; newVY = 0; onGround = true; break;
-    }
-  }
-  return { y: newY, vy: newVY, onGround };
-}
-// Solid pieces also block from the sides and from below. o has {x or wx, y, w, h, vx, vy}; returns which sides hit.
-// Anything found overlapping a solid is pushed out the shortest way (up, down, left or right) — so a bat that dips
-// into the floor pops back up instead of being shoved sideways to the far end of the floor.
-export function pushOutSolids(o, xKey = 'x') {
-  const hit = { wall: 0, ceil: false, floor: false };
-  for (const p of platforms) {
-    if (p.kind !== 'solid' || (p.spirit && o === player && player.wraith)) continue;   // Wraith Form passes spirit barriers
-    const x = o[xKey], l = x - o.w / 2, r = x + o.w / 2, t = o.y - o.h / 2, b = o.y + o.h / 2;
-    if (r <= p.wx || l >= p.wx + p.w || b <= p.y + 1 || t >= p.y + p.h) continue;
-    const up = b - p.y, down = p.y + p.h - t, left = r - p.wx, right = p.wx + p.w - l;
-    const m = Math.min(up, down, left, right);
-    if (m === up) { o.y = p.y - o.h / 2; if (o.vy > 0) o.vy = 0; hit.floor = true; }
-    else if (m === down) { o.y = p.y + p.h + o.h / 2; if (o.vy < 0) o.vy = 0; hit.ceil = true; }
-    else if (m === left) { o[xKey] = p.wx - o.w / 2; hit.wall = 1; if (o.vx > 0) o.vx = 0; }
-    else { o[xKey] = p.wx + p.w + o.w / 2; hit.wall = -1; if (o.vx < 0) o.vx = 0; }
-  }
-  return hit;
-}
-// Is there something to stand on at x, at foot height footY? (ledge check for walking enemies)
-export function groundAt(x, footY) {
-  return platforms.some(p => !p.off && x >= p.wx && x <= p.wx + p.w && Math.abs(footY - p.y) < 4);
-}
-// The surface you'd land on falling straight down at x from height y (the map floor if nothing else).
-export function surfaceAt(x, y) {
-  let best = GROUND;
-  for (const p of platforms) if (!p.off && x >= p.wx && x <= p.wx + p.w && p.y >= y - 2 && p.y < best) best = p.y;
-  return best;
-}
-// Is there solid footing under (x, y)? Used to keep the knight's last safe spot for pit falls.
-export function solidUnder(x, footY) {
-  return platforms.some(p => !p.off && !p.phase && !p.pad && !p.mover && x > p.wx + 4 && x < p.wx + p.w - 4 && Math.abs(footY - p.y) < 2);
-}
+// The renderer owns the current terrain; the shared rules receive it explicitly.
+export function resolveGroundCollision(wx,y,w,h,vy,skip=null){return collision.resolveGroundCollision(platforms,wx,y,w,h,vy,skip);}
+export function pushOutSolids(o,xKey='x'){return collision.pushOutSolids(platforms,o,xKey,o===player&&player.wraith);}
+export function groundAt(x,footY){return collision.groundAt(platforms,x,footY);}
+export function surfaceAt(x,y){return collision.surfaceAt(platforms,GROUND,x,y);}
+export function solidUnder(x,footY){return collision.solidUnder(platforms,x,footY);}
 
 // ── region backdrops ──────────────────────────────
 // Each theme is a sky (drawn every frame, cheap) plus far/near silhouette layers rendered once per map
@@ -73,11 +36,14 @@ const THEMES = {
   abyss: { sky: ['#000000', '#08020c', '#12041a'], far: '#0e0414', near: '#07020a', plat: '#1a0c22', top: '#6a2a8a', seam: '#0c0410', torches: false, moon: null, dark: true },
   haven: { sky: ['#060a1a', '#141a34', '#2a2238'], far: '#10142a', near: '#0c0e1c', plat: '#2a2632', top: '#56506a', seam: '#1a1822', torches: false, moon: 'rgba(230,230,250,.85)', lanterns: true },
 };
+// Region IDs and renderer theme IDs are not always identical.
+const renderTheme=theme=>theme==='wood'?'forest':Object.hasOwn(THEMES,theme)?theme:'keep';
 const PAR_FAR = .18, PAR_NEAR = .42;
 let layers = null;
 function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 function layerCanvas(par) { const c = document.createElement('canvas'); c.width = Math.ceil(VW + Math.max(0, WORLD_W - VW) * par) + 60; c.height = VH; return c; }
 function buildLayers(theme) {
+  theme=renderTheme(theme);
   const T = THEMES[theme], R = rng(WORLD_W * 7 + theme.length);
   const far = layerCanvas(PAR_FAR), near = layerCanvas(PAR_NEAR), f = far.getContext('2d'), n = near.getContext('2d');
   f.fillStyle = T.far; n.fillStyle = T.near;
@@ -151,12 +117,12 @@ function buildLayers(theme) {
       n.fillStyle = T.near;
     }
   }
-  return { theme, w: WORLD_W, far, near };
+  return { theme, w: WORLD_W, vw:VW, far, near };
 }
 const stars = Array.from({ length: 120 }, (_, i) => ({ x: (i * 97.3) % VW, y: (i * 53.7) % 200, sz: i % 5 ? 1 : 2, sp: .5 + (i % 7) * .25, off: i }));
 export function drawBg() {
-  const theme = level.theme, T = THEMES[theme] || THEMES.keep;
-  if (!layers || layers.theme !== theme || layers.w !== WORLD_W) layers = buildLayers(theme);
+  const theme = renderTheme(level.theme), T = THEMES[theme];
+  if (!layers || layers.theme !== theme || layers.w !== WORLD_W || layers.vw !== VW) layers = buildLayers(theme);
   const g = ctx.createLinearGradient(0, 0, 0, VH);
   g.addColorStop(0, T.sky[0]); g.addColorStop(.6, T.sky[1]); g.addColorStop(1, T.sky[2]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
@@ -208,7 +174,7 @@ function drawLantern(sx, y) {
 export function drawPlatform(p) {
   const sx = worldToScreen(p.wx);
   if (sx + p.w < 0 || sx > VW || p.y > cam.y + VH + 10 || p.y + p.h < cam.y - 10) return;
-  const T = THEMES[level.theme] || THEMES.keep;
+  const theme=renderTheme(level.theme), T = THEMES[theme];
   if (p.pad) {                                                     // lily pad on dark water
     if (p.off) return;
     ctx.fillStyle = '#3a6a2a'; ctx.beginPath(); ctx.ellipse(sx + p.w / 2, p.y + 4, p.w / 2, 6, 0, .25, Math.PI * 2 - .25); ctx.lineTo(sx + p.w / 2, p.y + 4); ctx.fill();
@@ -236,9 +202,9 @@ export function drawPlatform(p) {
   ctx.fillStyle = p.kind === 'solid' && p.h > 40 ? T.seam : T.plat; ctx.fillRect(sx, p.y, p.w, p.h);
   ctx.fillStyle = T.top; ctx.fillRect(sx, p.y, p.w, 3);
   ctx.strokeStyle = T.seam; ctx.lineWidth = 1;
-  const step = level.theme === 'road' ? 40 : 28;
+  const step = theme === 'road' ? 40 : 28;
   for (let i = step; i < p.w; i += step) { ctx.beginPath(); ctx.moveTo(sx + i, p.y + 3); ctx.lineTo(sx + i, p.y + Math.min(p.h, 40)); ctx.stroke(); }
-  if ((level.theme === 'road' || level.theme === 'forest' || level.theme === 'swamp') && p.kind === 'solid') {             // grass tufts
+  if ((theme === 'road' || theme === 'forest' || theme === 'swamp') && p.kind === 'solid') {             // grass tufts
     ctx.strokeStyle = '#7a7a3a';
     for (let i = 6; i < p.w; i += 17) { ctx.beginPath(); ctx.moveTo(sx + i, p.y); ctx.lineTo(sx + i - 2, p.y - 4); ctx.moveTo(sx + i + 2, p.y); ctx.lineTo(sx + i + 3, p.y - 3); ctx.stroke(); }
   }

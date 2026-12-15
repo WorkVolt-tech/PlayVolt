@@ -1,3 +1,10 @@
+import {traceBlade,traceSpear,traceScythe,drawWhipGrip,drawWhipTip} from './combat/weaponSilhouette.js';
+import {wallGripPose} from './combat/wallGripPose.js';
+import {airCarryPose} from './combat/airCarryPose.js';
+import {bazookaMount,bazookaMuzzle,staffCarryOrigin} from './combat/heroCombatGeometry.js';
+export {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
+import {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
+export {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
 import { formPose } from './combat/soulforms.js';
 import { GUNS, drawRangedWeapon, isRanged } from './combat/ranged.js';
 import { elemBit, lightningArc, drawTravellingSpark } from './combat/elemFx.js';
@@ -8,13 +15,6 @@ import { REST } from './gear.js';
 
 // Body plan (side view, about 7 heads tall in the same 50 px as before, so collisions don't change):
 // head ~7 px, shoulders at y -21, hips at y -4, knees at y 7, feet at y 19. Hands hang to the hips.
-export const SHOULDER = { x: 2.2, y: -10.6 }, ARM = 19;            // drawn arm: a relaxed hand hangs at the pants pocket
-export const HIT_ARM = 15, HIT_FAR_ARM = 14.4;                       // reach used for attack hitboxes (kept as tuned)
-// how far the hand sits from the shoulder for a given arm angle: the full length when hanging down (pocket),
-// a little less pointing forward or up (a working arm keeps a slight bend instead of locking out straight)
-export const reachAt = (a, base = HIT_ARM) => base + 4 * Math.max(0, Math.sin(a));
-export const FAR_SHOULDER = { x: -3.6, y: -12.2 }, FAR_ARM = 18.4, OFF_DAGGER = 17;   // off hand (second dagger)
-export const LIFT = 9;   // the upper body sits this far up from the old layout: longer legs
 const HEAD_S = .66;  // a smaller head for adult (≈7-head) proportions
 
 function shade(hex, f) {
@@ -40,11 +40,11 @@ function seg(ctx, a, b, wa, wb, col, edge = true) {
   ctx.fillStyle = col; path(wa / 2, wb / 2); ctx.fill();
 }
 // Two-segment leg: hip -> knee -> foot, knee always bends forward; footwear drawn by kind.
-function leg(ctx, hip, foot, pants, feet, f, w) {
+function leg(ctx, hip, foot, pants, feet, f, w, kneeOverride = null) {
   const SEG = 12.1, dx = foot[0] - hip[0], dy = foot[1] - hip[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
   const mx = hip[0] + dx / 2, my = hip[1] + dy / 2, h = Math.sqrt(SEG * SEG - (d / 2) * (d / 2));
   let px = -dy / (d || 1), py = dx / (d || 1); if (px < 0) { px = -px; py = -py; }
-  const knee = [mx + px * h, my + py * h];
+  const knee = kneeOverride || [mx + px * h, my + py * h];
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   seg(ctx, hip, knee, w * 1.18, w * .82, pants);                 // thigh, tapering to the knee
   seg(ctx, knee, foot, w * .86, w * .56, pants);                 // calf to a slim ankle
@@ -340,11 +340,6 @@ function face(ctx, look, t, headY, brim) {
 }
 
 // Identical bone lengths for both arms, regardless of visual depth.
-const ARM_SEG = 11.6, ARM_REACH = ARM_SEG * 2 - .02;
-function reachableHand(sh, hand) {
-  const dx=hand[0]-sh[0], dy=hand[1]-sh[1], d=Math.hypot(dx,dy);
-  return d<=ARM_REACH ? hand : [sh[0]+dx*ARM_REACH/d,sh[1]+dy*ARM_REACH/d];
-}
 // Slide an overextended support grip along its existing grip line. If
 // no separate reachable grip exists, use the normal free-arm pose.
 function reachableSupport(sh, near, far) {
@@ -516,14 +511,6 @@ function tuckedElbow(sh, hand, near, headY) {
 // free for one-handed weapons and the resting bow.
 // Fictional launcher sprite origin: its underside crosses the shoulder
 // pivot instead of following the extended hand. Shared by shot rendering.
-export function bazookaMount(ang) {
-  const c=Math.cos(ang), s=Math.sin(ang);
-  return [1.6+6*c+3.6*s, -14.6+6*s-3.6*c];
-}
-export function bazookaMuzzle(ang) {
-  const [x,y]=bazookaMount(ang);
-  return [x+29*Math.cos(ang),y+29*Math.sin(ang)];
-}
 function rangedGripPose(type, hx, hy, ang, pull, attacking) {
   const c = Math.cos(ang), sn = Math.sin(ang);
   const at = (a,b=0) => [hx+c*a-sn*b,hy+sn*a+c*b];
@@ -560,8 +547,8 @@ function nearGripArm(ctx, sh, hand, sleeve, glove, headY) {
 // resting grip for two-handers: where the main hand sits (in front of the chest/waist) and the weapon's angle
 // all three ride over the shoulder: main hand in front of the chest, the weapon lying back over the shoulder; g2 = second hand along it
 const HOLD = { greatsword: { hand: [7.2, -8.6], ang: -2.3, g2: -5 }, scythe: { hand: [7.6, -8.2], ang: -2.25, g2: -8 }, axe: { hand: [7.6, -8.2], ang: -2.3, g2: -7 },
-  // spear and staff stand upright beside you, hand at chest height (the spear only at rest: running, it trails low)
-  spear: { hand: [8, -5.5], ang: -1.42, g2: -9, idleOnly: true }, staff: { hand: [8, -5.5], ang: -1.45 } };
+  // Spear stays at chest height; staff rests near the hip (without changing firing aim).
+  spear: { hand: [8, -5.5], ang: -1.42, g2: -9, idleOnly: true }, staff: { hand: [8, 6.5], ang: -.95 } };
 // Reference-based ready poses. These change only visual resting/running
 // transforms, not the attack angles, collision reach or weapon geometry.
 // Coordinate units match the existing hero rig (+x forward, +y downward).
@@ -569,132 +556,11 @@ const READY_HOLD = {
   sword:   { hand:[6,-1.2], ang:-.82, runAng:-.60 }, // fist near hip, blade up and forward
   daggers: { hand:[9,-6.8], ang:-.38, runAng:-.25, offHand:[6.2,-2.8], offAng:.16 },
   whip:    { hand:[5.5,3.4], ang:1.48, runAng:1.64 }, // handle hangs at the hip
-  staff:   { hand:[8,-5.2], ang:-1.12, runAng:-1.18 },
+  staff:   { hand:[8,6.5], ang:-.95, runAng:-1.02 },
   wand:    { hand:[8.8,-7.2], ang:-.76, runAng:-.58 },
 };
 // Whip uses a linear backward draw followed by a forward drive, not
 // the circular angle interpolation used for swords. Keep normal strikes low.
-const whip01 = n => Math.max(0,Math.min(1,n));
-const whipSmooth = n => {n=whip01(n);return n*n*(3-2*n);};
-const whipMix = (a,b,k) => a+(b-a)*k;
-const whipHandMix=(a,b,k)=>[whipMix(a[0],b[0],k),whipMix(a[1],b[1],k)];
-function whipHandMotion(atk,ang,ext,len,runPhase=0,running=false) {
-  // The weapon arm counter-swings against the free arm, with a lagging wrist.
-  const stride=running?Math.sin(runPhase):0;
-  const idleHand=running?[3.2-9*stride,2.8-3*Math.abs(stride)]:[5.5,3.4];
-  const idleAngle=running?1.64+.36*Math.sin(runPhase-.65):1.48;
-  const idle={hand:idleHand,angle:idleAngle,extension:0,draw:0,bend:0,snap:0,sway:running?Math.sin(runPhase-.9)*5:0,drag:running?5:0,active:false};
-  if(!atk||atk.def.id==='plunge')return idle;
-  const d=atk.def,t=atk.t;
-  const style=d.whipStyle || (d.id==='air'?'helicopter':d.id==='tech'&&Math.abs(d.to-d.from)>5.5?'spin':'underhand');
-  if(style==='spin'){
-    const k=whip01((t-d.a0)/Math.max(1,d.a1-d.a0)),a=d.from+(d.to-d.from)*k;
-    const extension=t<d.a0?whipSmooth(t/d.a0):t<=d.a1?1:1-whipSmooth((t-d.a1)/Math.max(1,d.dur-d.a1));
-    return {hand:whipHandMix(idleHand,[5+Math.cos(a)*6,-8+Math.sin(a)*5],extension),angle:whipMix(idleAngle,a,extension),extension,draw:0,sway:0,snap:.5,active:t>=d.a0&&t<=d.a1,style};
-  }
-  if(style==='overhand'||style==='helicopter'){
-    const air=style==='helicopter', raised=air?[6,-28]:[-4,-28], front=air?raised:[16.8,-7.6];
-    const startAngle=air?0:-2.65, endAngle=air?Math.PI*2:.12;
-    const make=(hand,angle,extension,draw,snap,active,flat=1)=>({hand,angle,extension,draw,bend:0,snap,sway:0,active,flat,style});
-    if(t<d.a0){
-      const k=whip01(t/Math.max(1,d.a0)), lift=whipSmooth(k/.55), drive=whipSmooth((k-.55)/.45);
-      // Raise the actual fist above the hood, then drive it forward.
-      // The air strike holds the fist high while the cord circles it.
-      const hand=k<.55?whipHandMix(idleHand,raised,lift):whipHandMix(raised,front,drive);
-      const angle=k<.55?whipMix(idleAngle,startAngle,lift):whipMix(startAngle,air?0:endAngle,drive);
-      return make(hand,angle,whipSmooth((k-.66)/.34),lift*(1-drive),0,false,air?whipMix(1,.24,lift):1);
-    }
-    if(t<=d.a1){
-      const k=whip01((t-d.a0)/Math.max(1,d.a1-d.a0)),settle=whipSmooth(k);
-      if(air)return make([raised[0]+Math.sin(k*2*Math.PI)*1.6,raised[1]+(1-Math.cos(k*2*Math.PI))*.9],k*2*Math.PI,1,0,.65,true,.24);
-      return make([front[0]-1.2*settle,front[1]+.6*settle],endAngle+.045*settle,1,0,1-settle,true);
-    }
-    const k=whip01((t-d.a1)/Math.max(1,(d.dur||d.a1+120)-d.a1)),rel=whipSmooth(k);
-    return make(whipHandMix(air?raised:[front[0]-1.2,front[1]+.6],idleHand,rel),
-      whipMix(air?endAngle:endAngle+.045,air?idleAngle+Math.PI*2:idleAngle,rel),1-rel,0,0,false,air?whipMix(.24,1,rel):1);
-  }
-  // Directional moves still have their distinct targets. Normal combo
-  // strikes never swing over the head.
-  const aimedUp=d.id==='up', aimedDown=d.id==='crouch';
-  const target=aimedUp?-.88:aimedDown?.17:.035;
-  const back=[-9,-4.2],backAngle=2.65;
-  const front=[16.8,aimedUp?-11.5:aimedDown?-3.4:-7.6];
-  if(t<d.a0){
-    const k=whip01(t/Math.max(1,d.a0)),draw=whipSmooth(k/.48),drive=whipSmooth((k-.48)/.52);
-    const hand=whipHandMix(whipHandMix(idleHand,back,draw),front,drive);
-    const angle=whipMix(whipMix(idleAngle,backAngle,draw),target,drive);
-    return {hand,angle,extension:whipSmooth((k-.63)/.37),draw:draw*(1-drive),bend:0,snap:0,sway:0,active:false};
-  }
-  if(t<=d.a1){
-    const k=whip01((t-d.a0)/Math.max(1,d.a1-d.a0)), settle=whipSmooth(k);
-    return {hand:[front[0]-1.2*settle,front[1]+.6*settle],angle:target+.045*settle,
-      extension:1,draw:0,bend:0,snap:1-settle,sway:0,active:true};
-  }
-  const k=whip01((t-d.a1)/Math.max(1,(d.dur||d.a1+120)-d.a1)),rel=whipSmooth(k);
-  return {hand:whipHandMix([front[0]-1.2,front[1]+.6],idleHand,rel),
-    angle:whipMix(target+.045,idleAngle,rel),extension:1-rel,draw:0,bend:0,snap:0,sway:0,active:false};
-}
-// The hand leads; each successive joint follows an earlier wrist direction.
-// No underlying Bezier cord: this articulated polyline is the weapon itself.
-export function whipMotion(atk,ang,ext,len,runPhase=0,running=false){
-  return {...whipHandMotion(atk,ang,ext,len,runPhase,running),
-    def:atk?.def||null,time:atk?.t||0,runPhase,running};
-}
-const WHIP_JOINTS=20;
-export function whipChain(hx,hy,ang,len,motion){
-  const m=motion||{extension:0,draw:0,sway:0};
-  const flat=m.flat||1,extension=whip01(m.extension||0),span=Math.max(0,len-4),step=m.def?span/WHIP_JOINTS:Math.min(4,span);
-  const A=[hx+Math.cos(ang)*4,hy+Math.sin(ang)*4*flat],nodes=[A];
-  // At rest the extra chain is gathered at the grip; feed it out as the wrist
-  // drives. Every exposed link has its own orientation and a bounded length.
-  const exposed=whipMix(Math.min(span,18),span,extension);
-  const air=m.style==='helicopter',spin=m.style==='spin',over=m.style==='overhand';
-  for(let i=0;i<WHIP_JOINTS;i++){
-    const u=(i+.5)/WHIP_JOINTS;
-    const lag=(air||spin?58:over?48:44)*u;
-    const delayed=m.def?whipHandMotion({def:m.def,t:Math.max(0,m.time-lag)},0,0,len):m;
-    // At the end of the windup, the proximal links snap forward before the tip.
-    // During recovery the tip keeps moving after the hand starts to relax.
-    const slack=1-whip01(delayed.extension||0);
-    const phase=m.running?(m.runPhase||0)-u*2.3:0;
-    const hang=1.58+(m.running?.36+.29*Math.sin(phase):.12)+.19*Math.sin(u*Math.PI);
-    const drawAngle=delayed.angle??ang;
-    let a=m.def?whipMix(hang,drawAngle,1-slack*.78):whipMix(hang,drawAngle,extension);
-    if(m.def&&delayed.draw>0){
-      // Load the tail behind the hand before the forward crack.
-      const back=over?-2.55:2.62;
-      a=whipMix(a,back,whip01(delayed.draw)*(.35+.55*u));
-    }
-    if(m.def&&extension>0){
-      const t=m.time-m.def.a0,travel=t/Math.max(1,m.def.a1-m.def.a0);
-      const envelope=Math.max(0,1-Math.abs(travel-.25)/.8);
-      const wave=Math.sin((travel*1.4-u)*Math.PI*2)*.20*u*envelope;
-      a+=wave;
-    }
-    const l=Math.max(0,Math.min(step,exposed-i*step)),last=nodes[nodes.length-1];
-    nodes.push([last[0]+Math.cos(a)*l,last[1]+Math.sin(a)*l*flat]);
-  }
-  const D=nodes[nodes.length-1];
-  const point=u=>{
-    const n=whip01(u)*Math.min(WHIP_JOINTS,step>0?exposed/step:0),j=Math.min(WHIP_JOINTS-1,Math.floor(n));
-    return whipHandMix(nodes[j],nodes[j+1],n-j);
-  };
-  return {A,D,nodes,point};
-}
-// World-space chain follows the same fitted grip and body transforms as drawHero.
-export function whipWorldPose(p,d,time,len){
-  const m=whipMotion({def:d,t:time},0,0,len),ext=p.moveExt?p.moveExt(d,time):0;
-  const [hx,hy]=reachableHand([SHOULDER.x-1+ext*.3,SHOULDER.y-3.5],m.hand);
-  const curve=whipChain(hx,hy,m.angle,len,m),angle=(p.lean||0)+(p.flip>0?(1-p.flip)*Math.PI*2:0);
-  const c=Math.cos(angle),s=Math.sin(angle),sq=p.squash||0,upY=(p.crouchAmt||0)*11.5-LIFT;
-  const points=[];
-  for(let i=0;i<=WHIP_JOINTS*2;i++){
-    const j=Math.min(WHIP_JOINTS-1,Math.floor(i/2)),[x,y0]=whipHandMix(curve.nodes[j],curve.nodes[j+1],i/2-j),y=y0+upY;
-    const rx=(c*x-s*y)*(1+sq*.22),ry=19+(s*x+c*y-19)*(1-sq*.22);
-    points.push(p.x+p.dir*rx,p.y+ry);
-  }
-  return {x:p.x,y:p.y,a:m.angle+angle,time,points};
-}
 let CARRY = null;   // actual visual weapon origin for the current draw
 function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
   const c = Math.cos(ang), s = Math.sin(ang);
@@ -710,10 +576,7 @@ function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
     ctx.save();
     if (FLAT < 1) { ctx.translate(tx, ty); ctx.rotate(ang); ctx.scale(1, FLAT); ctx.rotate(-ang); ctx.translate(-tx, -ty); }   // blade lying flat (spinning): seen edge-on
     ctx.fillStyle = live ? '#f4fbff' : w.blade;
-    ctx.beginPath(); ctx.moveTo(tx, ty);
-    ctx.quadraticCurveTo(tx + Math.cos(back) * 18 + c * 6, ty + Math.sin(back) * 18 + s * 6, tx + Math.cos(back) * 24 - c * 14, ty + Math.sin(back) * 24 - s * 14);
-    ctx.quadraticCurveTo(tx + Math.cos(back) * 12 + c * 1, ty + Math.sin(back) * 12 + s * 1, tx - c * 3, ty - s * 3);
-    ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.translate(tx,ty);ctx.rotate(ang);ctx.scale(1,EDGE);traceScythe(ctx,22,25);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-4.8,18.25,-22,25);ctx.stroke();ctx.restore();
     return { hx, hy };
   }
   ctx.save();
@@ -721,17 +584,38 @@ function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
     ctx.strokeStyle = w.glow || '#ffaa00'; ctx.globalAlpha *= live ? .35 : .22; ctx.lineWidth = live ? 9 : 6;
     ctx.beginPath(); ctx.moveTo(hx + c * 3, hy + s * 3); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke(); ctx.globalAlpha /= live ? .35 : .22;
   }
-  ctx.strokeStyle = live ? '#fff4e0' : w.blade; ctx.lineWidth = heavy ? 4 : w.type === 'daggers' ? 2.6 : 3;
-  ctx.beginPath(); ctx.moveTo(hx + c * 3, hy + s * 3); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke();
   ctx.restore();
-  ctx.strokeStyle = w.guard; ctx.lineWidth = 3;
-  const gw = w.type === 'daggers' ? 3 : 5;
-  ctx.beginPath(); ctx.moveTo(hx + c * 3 - s * gw, hy + s * 3 + c * gw); ctx.lineTo(hx + c * 3 + s * gw, hy + s * 3 - c * gw); ctx.stroke();
-  ctx.strokeStyle = '#3a2a1a';
-  ctx.beginPath(); ctx.moveTo(hx - c * 3, hy - s * 3); ctx.lineTo(hx + c * 2, hy + s * 2); ctx.stroke();
+  drawHeldBlade(ctx,w,hx,hy,ang,len,live,heavy);
   return { hx, hy };
 }
 
+// The portrait and held weapon use the same blade and point outline.
+function drawHeldBlade(ctx,w,hx,hy,ang,len,live,heavy=false){
+ ctx.save();ctx.translate(hx,hy);ctx.rotate(ang);
+ const big=w.type==='greatsword',dag=w.type==='daggers',start=big?5:3,L=Math.max(5,len-start);
+ const W=big?4.5:dag?2.4:3.1,tip=Math.min(L*.42,big?8:dag?4:6);
+ const metal=ctx.createLinearGradient(0,-W,0,W);
+ metal.addColorStop(0,'#f6f2e8');metal.addColorStop(.35,live?'#fff4e0':w.blade);metal.addColorStop(.55,w.blade);metal.addColorStop(1,shadeCol(w.blade));
+ ctx.save();ctx.translate(start,0);traceBlade(ctx,L,W,{tip});ctx.fillStyle=metal;ctx.fill();ctx.strokeStyle='rgba(15,8,14,.7)';ctx.lineWidth=.65;ctx.stroke();
+ ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(1,-W+.5);ctx.lineTo(L-tip,-W*.8+.5);ctx.stroke();
+ if(!dag){ctx.strokeStyle='rgba(0,0,0,.36)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(Math.max(2,L-tip-2),0);ctx.stroke();}
+ ctx.restore();
+ const guard=big?7.5:dag?3.6:5.6,grip=big?8:dag?4.8:5.8;
+ ctx.fillStyle='#382518';ctx.fillRect(-grip,-1.4,grip+start,2.8);
+ ctx.strokeStyle='#1b100c';ctx.lineWidth=.45;for(let x=-grip+1;x<start-1;x+=2){ctx.beginPath();ctx.moveTo(x,-1.3);ctx.lineTo(x+1,1.3);ctx.stroke();}
+ ctx.fillStyle=w.guard;ctx.fillRect(start-1.2,-guard,2.4,guard*2);ctx.beginPath();ctx.ellipse(-grip,0,1.8,2.05,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='rgba(255,255,255,.45)';ctx.fillRect(start-1,-guard+.5,.8,guard*2-1);
+ ctx.restore();
+}
+function elementalSwingBits(ctx,w,point,fade=1){
+ const L=w.look;if(!L||(!L.el&&!L.soul))return;
+ const layers=[];if(L.el&&L.elCol)layers.push([L.el,L.elCol,L.mix?.element||1]);
+ if(L.soul)layers.push([soulElement(L.soulId),[L.soul,'#ffffff'],L.mix?.soul||1]);
+ const now=performance.now();
+ ctx.save();try{ctx.globalCompositeOperation='lighter';ctx.globalAlpha=fade;
+ for(const [j,[fx,col,scale]] of layers.entries())for(let i=0;i<5;i++){const [x,y,nx,ny]=point(i/4,j);elemBit(ctx,fx,col,x,y,(i*.21+now*.002)%1,i+j*5,now,nx,ny,scale);}
+ }finally{ctx.restore();}
+}
 function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
   const a = p.atk; if (!a || a.def.id === 'plunge' || a.def.shot || a.t < a.def.a0) return;
   const d = a.def, sg = Math.sign(d.to - d.from), start = d.from - sg * .4;
@@ -744,6 +628,7 @@ function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
     ctx.globalAlpha = .5 * fade; ctx.strokeStyle = w.trail[0]; ctx.lineWidth = 6;
     ctx.beginPath(); ctx.moveTo(piv.x + c * r0, piv.y + s * r0); ctx.lineTo(piv.x + c * r1, piv.y + s * r1); ctx.stroke();
     ctx.globalAlpha = .95 * fade; ctx.strokeStyle = w.trail[1]; ctx.lineWidth = 1.6; ctx.stroke(); ctx.restore();
+    elementalSwingBits(ctx,w,(u,j)=>{const r=r0+(r1-r0)*u;return [piv.x+c*r-s*j*4,piv.y+s*r+c*j*4,-s,c];},fade);
     return;
   }
   const SHOULDER = piv;
@@ -755,7 +640,7 @@ function slashTrail(ctx, p, w, ang, len, piv = SHOULDER, arm = ARM, ext = 0) {
   ctx.globalAlpha = .95 * fade; ctx.strokeStyle = core; ctx.lineWidth = 2.5;
   const tail = Math.abs(ang - start) > 1 ? ang - (ccw ? -1 : 1) : start;
   ctx.beginPath(); ctx.arc(SHOULDER.x, SHOULDER.y, rO, tail, ang, ccw); ctx.stroke();
-  if(w.look?.mix){const L=w.look;for(const [j,fx,col,scale] of [[0,L.el,L.elCol,L.mix.element],[1,soulElement(L.soulId),[L.soul,'#fff'],L.mix.soul]]){const rr=rO-3-j*5;for(let i=0;i<5;i++){const b=tail+(ang-tail)*i/4;elemBit(ctx,fx,col,SHOULDER.x+Math.cos(b)*rr,SHOULDER.y+Math.sin(b)*rr,(i*.21+performance.now()*.002)%1,i+j*5,performance.now(),Math.cos(b),Math.sin(b),scale);}}}
+  elementalSwingBits(ctx,w,(u,j)=>{const b=tail+(ang-tail)*u,rr=rO-3-j*5;return [SHOULDER.x+Math.cos(b)*rr,SHOULDER.y+Math.sin(b)*rr,Math.cos(b),Math.sin(b)];},fade);
   ctx.restore();
 }
 
@@ -860,6 +745,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   else{ctx.beginPath();ctx.arc(sx,y-26,5,0,Math.PI*2);ctx.stroke();}
   ctx.restore();}
   if(p.stonePose){drawStoneHero(ctx,sx,y,p,kit,shadow);return;}
+  const wall=wallGripPose(p,kit.gear.weapon.type);
+  if(wall)p={...p,dir:wall.side,lean:0,flip:0,squash:0,gliding:false,crouchAmt:0,castT:0};
   const { look, gear } = kit, W = p.wraith;
   FEMALE = look.body === 'female';
   HAND_BIG = gear.weapon?.type === 'gauntlets';
@@ -885,7 +772,9 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const upY = (idle ? -breath * .9 * (1 - cr * .6) : run ? -Math.abs(Math.sin(ph)) * 1.5 : 0) + cr * 11.5;
   const headY = idle ? -breath * .25 + Math.sin(p.animT * .045 - .6) * .15 : 0;
   let f1, f2;
-  if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
+  if (wall) { f1 = [wall.nearFoot[0]-1,wall.nearFoot[1]]; f2 = [wall.rearFoot[0]+1,wall.rearFoot[1]]; }
+  else if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
+  else if (p.gliding && !p.onGround && !p.plunging && !p.atk) { f1 = [-8, 16]; f2 = [2, 13]; }
   else if (!p.onGround) { f1 = [-6, 14]; f2 = [5, 12]; }
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
   else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
@@ -904,7 +793,12 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const casting = p.castT > 0 || !!p.hang;
   const ready = !p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling
     && !p.climb && !p.guarding && !p.crouching && p.onGround ? READY_HOLD[w.type] : null;
-  const hold = ready || (!p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling && HOLD[w.type] && !(HOLD[w.type].idleOnly && (run || !p.onGround)) ? HOLD[w.type] : null);
+  const aerial = airCarryPose(w.type,p);
+  // Carry the staff low even while the free hand casts a soul skill or grips a ledge.
+  // Actual weapon attacks retain the original aiming transform and projectile origin.
+  const staffCarry = w.type==='staff'&&!p.atk&&!p.plunging&&!wall&&!ready&&!aerial
+    ? (p.dashing||p.climb?{hand:[5,6.5],ang:-2.35}:HOLD.staff) : null;
+  const hold = wall?.carry || ready || aerial || staffCarry || (!p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling && HOLD[w.type] && !(HOLD[w.type].idleOnly && (run || !p.onGround)) ? HOLD[w.type] : null);
   const carry = !!hold;
   if (hold) ang = (run && hold.runAng !== undefined ? hold.runAng : hold.ang) + (run ? Math.sin(ph) * .06 : breath * .02);
   const c = Math.cos(ang), sn = Math.sin(ang);
@@ -914,7 +808,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   if(mounted) [hx,hy]=bazookaMount(ang);
   const lash = w.type==='whip' && !casting && !p.hang && !p.cling && !p.dashing && !p.plunging
     ? whipMotion(p.atk,ang,ext,len,ph,run) : null;
-  if(lash && (p.atk || ready)){
+  if(lash && (p.atk || ready || aerial)){
     ang=lash.angle+(p.atk?0:run?Math.sin(ph)*.06:breath*.02);
     hx=lash.hand[0];hy=lash.hand[1];
   }
@@ -931,6 +825,9 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const adjustX=fitted[0]-lead[0],adjustY=fitted[1]-lead[1];
   hx+=adjustX;hy+=adjustY;
   if(grip)grip={near:fitted,far:reachableSupport(farSh,fitted,[grip.far[0]+adjustX,grip.far[1]+adjustY])};
+
+  const staffOrigin=w.type==='staff'&&carry?staffCarryOrigin(hx,hy,ang,upY-LIFT,p.onGround,!!wall):null;
+  if(import.meta.env.VITE_SOUL_HARVEST_WEAPON_AUDIT==='true')globalThis.__partyWeaponPoseAudit?.({remote:p.partyRemote===true,weapon:w.type,dir:p.dir,angle:ang,gripX:hx,gripY:hy,bodyY:upY-LIFT,weaponOrigin:staffOrigin,carrying:carry,ready:!!ready,casting,crouching:!!p.crouching,castT:p.castT||0});
 
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
@@ -952,19 +849,19 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const bob = boxGuard ? Math.sin(p.animT * .09) * .6 : 0;
   const farArm = (front, grip) => upper(() => {
     let a;
-    if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
+    if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (p.gliding && !p.onGround && !p.atk) a = 2.35; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (offAng !== null) a = offAng;
     else if (p.atk) a = 2.3; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh=[FAR_SHOULDER.x,FAR_SHOULDER.y], root=front?[sh[0]+2.5,sh[1]+.6]:sh;
-    const restOff=ready && w.type==='daggers' ? [ready.offHand[0],ready.offHand[1]+(run?Math.sin(ph)*.55:breath*.2)] : null;
+    const restOff=(ready||aerial)?.offHand && w.type==='daggers' ? [(ready||aerial).offHand[0],(ready||aerial).offHand[1]+(run?Math.sin(ph)*.55:breath*.2)] : null;
     const hand=reachableHand(root,grip||(boxGuard?[5.5,-9.5+bob]:restOff||[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
     const darkSleeve = W ? sleeve : shade(chest.body, grip ? .9 : front ? 1.15 : .65);
     armTo(ctx, root, hand, darkSleeve, W ? glove : shade(gear.hands.color, front ? 1 : .7), front ? 3.7 : 3.4,
       false, (restOff || boxGuard) ? tuckedElbow(root,hand,false,headY) : null);
     if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive, boxGuard ? -.55 : Math.atan2(hand[1] - sh[1], hand[0] - sh[0]));
     if (w.type === 'daggers') {
-      const oa = offAng !== null ? offAng : restOff ? ready.offAng+(run?Math.sin(ph)*.06:0) : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
-      ctx.strokeStyle = offAng !== null && offLive ? '#fff4e0' : w.blade; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hand[0] + c * 2, hand[1] + s * 2); ctx.lineTo(hand[0] + c * OFF_DAGGER, hand[1] + s * OFF_DAGGER); ctx.stroke();
+      const oa = offAng !== null ? offAng : restOff ? (ready||aerial).offAng+(run?Math.sin(ph)*.06:0) : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
+      drawHeldBlade(ctx,w,hand[0],hand[1],oa,OFF_DAGGER,offAng!==null&&offLive);
     }
   });
   // BACK LAYER: the support arm is physically behind the body and head.
@@ -973,10 +870,10 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     armTo(ctx, farSh, grip.far, W ? sleeve : shade(chest.body, .65),
       W ? glove : shade(gear.hands.color, .7), 3.4, false, tuckedElbow(farSh, grip.far, false, headY));
   });
-  else if (!casting && !offFront) farArm(false);
+  else if (!wall && !casting && !offFront) farArm(false);
 
   leg(ctx, [FEMALE ? -2.6 : -2, 4.6 - LIFT + cr * 11.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9);
-  leg(ctx, [FEMALE ? 2.6 : 2, 4.6 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1);
+  leg(ctx, [FEMALE ? 2.6 : 2, 4.6 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1, wall?.knee);
 
   ctx.save(); ctx.translate(0, upY - LIFT);
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
@@ -1027,7 +924,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   // two-handers at rest: the hands stay in front of the body and the weapon is set at its own angle (arm and weapon
   // point different ways, so the long arm doesn't fling the hands over the head).
   //   greatsword: on the shoulder · scythe: diagonal, blade up and forward · axe: low across the body, head down
-  CARRY = [hx, hy];
+  CARRY = staffOrigin?[staffOrigin.x,staffOrigin.y]:[hx,hy];
   const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
   EDGE = p.atk && p.atk.def.to !== p.atk.def.from ? Math.sign(p.atk.def.to - p.atk.def.from) : 1;
   if (boxGuard) {                                                            // lead fist up at the chin, elbow tucked
@@ -1040,11 +937,16 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     if(!mounted){ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
     if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
     else if(lash && (lash.style==='overhand'||lash.style==='helicopter')) nearGripArm(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,headY);
-    else if ((ready && w.type === 'sword') || (lash && (ready || p.atk))) {
+    else if (wall || (w.type==='staff'&&carry) || ((ready||aerial) && w.type === 'sword') || (lash && (ready || aerial || p.atk))) {
       // Keep the sword arm bent at the side rather than thrust out like a
       // fencing stance. The fist stays centered on the existing hilt.
       armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,tuckedElbow(nearSh,[hx,hy],true,headY));
     } else armTo(ctx, nearSh, [hx, hy], W ? sleeve : shade(sleeve, 1.25), glove, 3.8);
+  }
+  if (wall) {
+    const sh=[FAR_SHOULDER.x+2,-11.6];
+    // Free palm stays on the wall; the other hand keeps the weapon away from the surface.
+    armTo(ctx,sh,wall.hand,W?sleeve:shade(sleeve,.9),glove,3.5,false,[2.8,-1.5]);
   }
   if (!casting && offFront) farArm(true);
   if (!W && w.type === 'gauntlets') pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
@@ -1094,22 +996,14 @@ function punchTrail(ctx, w, ang, piv, arm, ext, fade, d) {
   ctx.restore();
 }
 const MELEE_DRAW = {
-  greatsword(ctx, w, c, s, hx, hy, len, live, heavy) {
-    if (live) { ctx.save(); ctx.strokeStyle = '#ffaa44'; ctx.globalAlpha *= .3; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(hx + c * 6, hy + s * 6); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke(); ctx.restore(); }
-    ctx.fillStyle = live ? '#fff4e0' : w.blade;
-    const px = -s, py = c, W = 3.4;
-    ctx.beginPath(); ctx.moveTo(hx + c * 5 + px * W, hy + s * 5 + py * W); ctx.lineTo(hx + c * (len - 6) + px * W, hy + s * (len - 6) + py * W); ctx.lineTo(hx + c * len, hy + s * len);
-    ctx.lineTo(hx + c * (len - 6) - px * W, hy + s * (len - 6) - py * W); ctx.lineTo(hx + c * 5 - px * W, hy + s * 5 - py * W); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(hx + c * 7, hy + s * 7); ctx.lineTo(hx + c * (len - 7), hy + s * (len - 7)); ctx.stroke();
-    ctx.strokeStyle = w.guard; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(hx + c * 4 - px * 8, hy + s * 4 - py * 8); ctx.lineTo(hx + c * 4 + px * 8, hy + s * 4 + py * 8); ctx.stroke();
-    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - c * 7, hy - s * 7); ctx.lineTo(hx + c * 3, hy + s * 3); ctx.stroke();
-    if (heavy && live) { ctx.fillStyle = '#ffcc66'; ctx.beginPath(); ctx.arc(hx + c * len, hy + s * len, 2.5, 0, Math.PI * 2); ctx.fill(); }
+  greatsword(ctx,w,c,s,hx,hy,len,live,heavy){
+    drawHeldBlade(ctx,w,hx,hy,Math.atan2(s,c),len,live,heavy);
   },
   spear(ctx, w, c, s, hx, hy, len, live) {
     ctx.strokeStyle = w.guard; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(hx - c * 18, hy - s * 18); ctx.lineTo(hx + c * (len - 8), hy + s * (len - 8)); ctx.stroke();
     const px = -s, py = c, tx = hx + c * len, ty = hy + s * len;
     ctx.fillStyle = live ? '#fff4e0' : w.blade;
-    ctx.beginPath(); ctx.moveTo(tx + c * 3, ty + s * 3); ctx.lineTo(tx - c * 7 + px * 3.4, ty - s * 7 + py * 3.4); ctx.lineTo(tx - c * 12, ty - s * 12); ctx.lineTo(tx - c * 7 - px * 3.4, ty - s * 7 - py * 3.4); ctx.fill();
+    ctx.save();ctx.translate(tx-c*12,ty-s*12);ctx.rotate(Math.atan2(s,c));traceSpear(ctx,15,4.4);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(14,0);ctx.stroke();ctx.restore();
     ctx.fillStyle = '#8a2a2a'; ctx.fillRect(tx - c * 13 - 1.2, ty - s * 13 - 1.2, 2.4, 2.4);           // a red tassel knot
   },
   axe(ctx, w, c, s, hx, hy, len, live) {
@@ -1130,9 +1024,10 @@ const MELEE_DRAW = {
   gauntlets(ctx, w, c, s, hx, hy, len, live) { fist(ctx, w, hx + c * 1.5, hy + s * 1.5, live, Math.atan2(s, c)); },
   whip(ctx, w, c, s, hx, hy, len, live, heavy, lash) {
     const ang=Math.atan2(s,c), curve=whipChain(hx,hy,ang,len,lash||(live?{extension:1,angle:ang}:null));
-    ctx.strokeStyle=w.guard;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(hx-(curve.A[0]-hx)*.75,hy-(curve.A[1]-hy)*.75);ctx.lineTo(...curve.A);ctx.stroke();
+    ctx.save();ctx.translate(hx,hy);ctx.rotate(ang);drawWhipGrip(ctx,w.guard,w.blade,{tip:curve.exposed<.4});ctx.restore();
     // Articulated, alternating broad and edge-on links instead of a solid rope.
     const links=curve.nodes;
+    if(curve.exposed>.4){let j=links.length-1;while(j>1&&Math.hypot(links[j][0]-links[j-1][0],links[j][1]-links[j-1][1])<.01)j--;const a=links[j-1],b=links[j];drawWhipTip(ctx,w.blade,b[0],b[1],Math.atan2(b[1]-a[1],b[0]-a[0]),3.5);}
     ctx.lineCap='round';
     for(let i=1;i<links.length;i++){
       const [ax,ay]=links[i-1],[bx,by]=links[i],dx=bx-ax,dy=by-ay,l=Math.hypot(dx,dy);
@@ -1142,6 +1037,18 @@ const MELEE_DRAW = {
       ctx.strokeStyle=w.blade;ctx.lineWidth=1.3;ctx.beginPath();ctx.ellipse(0,0,l*.49,i%2?.65:1.02,0,0,Math.PI*2);ctx.stroke();
       if(i%2===0&&l>2){ctx.strokeStyle='rgba(255,255,255,.28)';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(-l*.27,-.85);ctx.lineTo(l*.27,-.85);ctx.stroke();}
       ctx.restore();
+    }
+    if(lash?.style==='spin'&&lash.def&&lash.time>=lash.def.a0){
+      const d=lash.def,t=lash.time-d.a0,fade=Math.max(0,1-Math.max(0,lash.time-d.a1)/110);
+      if(fade>0){
+       // Curved motion ribbons sampled from the same rotating whip, not an unrelated ring.
+       const col=w.trail?.[0]||'#c89aff',core=w.trail?.[1]||'#ffffff';
+       ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+       const history=[curve.D];for(let i=1;i<=6;i++){const prev=Math.max(d.a0,lash.time-i*18);const m=whipMotion({def:d,t:prev},ang,0,len);const hand=[hx+m.hand[0]-lash.hand[0],hy+m.hand[1]-lash.hand[1]];history.push(whipChain(...hand,m.angle,len,m).D);}
+       for(let i=1;i<history.length;i++){const a=history[i-1],b=history[i],alpha=fade*(1-i/history.length);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.globalAlpha=.42*alpha;ctx.strokeStyle=col;ctx.lineWidth=13*alpha+2;ctx.stroke();ctx.globalAlpha=.92*alpha;ctx.strokeStyle=core;ctx.lineWidth=2.2*alpha+.7;ctx.stroke();}
+       if(t<180){const q=t/180,R=15+len*.72*q;ctx.globalAlpha=(1-q)*.68;ctx.strokeStyle=col;ctx.lineWidth=5*(1-q)+1;ctx.beginPath();ctx.ellipse(hx,hy,R,R*.86,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=(1-q)*.8;ctx.strokeStyle=core;ctx.lineWidth=1.8;ctx.beginPath();for(let i=0;i<12;i++){const a=i*Math.PI/6+q;ctx.moveTo(hx+Math.cos(a)*R*.72,hy+Math.sin(a)*R*.72);ctx.lineTo(hx+Math.cos(a)*R,hy+Math.sin(a)*R);}ctx.stroke();}
+       ctx.restore();
+      }
     }
     if(live && lash){
       const k=lash.snap||0;

@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 // Skill strip: tap ⇄ on a slot and your skills slide in along the bottom of the game, side by side, so you can
-// compare them (mana, cooldown, rank, what they do) and tap one to equip it. The game keeps running.
+// compare them (mana, cooldown, rank, what they do) and tap one to equip it. The world keeps running, but gameplay input is blocked until the strip closes.
 // Scroll it sideways with a swipe, the arrows, or the mouse wheel.
 export default function SkillPicker({ host, slot, onClose }) {
   const [data, setData] = useState(() => host.getSkills());
@@ -17,7 +17,8 @@ export default function SkillPicker({ host, slot, onClose }) {
     const el = row.current && row.current.querySelector('.strip-card.on');
     if (el) el.scrollIntoView({ inline: 'center', block: 'nearest' });
   }, []);
-  const pick = id => { host.setEquip(slot, id); onClose(); };
+  const close=()=>{host.stopUIInput?.();onClose();};
+  const pick = id => { host.setEquip(slot, id); close(); };
   const scroll = d => row.current && row.current.scrollBy({ left: d * 240, behavior: 'smooth' });
   const wheel = e => { if (row.current && Math.abs(e.deltaY) > Math.abs(e.deltaX)) row.current.scrollLeft += e.deltaY; };
   const target = document.getElementById('gc') || document.body;
@@ -25,7 +26,7 @@ export default function SkillPicker({ host, slot, onClose }) {
     <div className="skill-strip" role="dialog" aria-label={'Choose skill for slot ' + (slot + 1)}>
       <div className="strip-head">
         <span>Slot {slot + 1}</span>
-        <button className="strip-x" onClick={onClose} aria-label="Close">✕</button>
+        <button className="strip-x" onClick={close} aria-label="Close">✕</button>
       </div>
       {owned.length === 0
         ? <p className="strip-empty">No souls yet — defeat enemies to collect skills.</p>

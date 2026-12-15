@@ -1,0 +1,128 @@
+/* Scoped multiplayer lobby: keep primary actions accessible on short displays. */
+.sh-mp-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;box-sizing:border-box;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#100b17ee}
+.sh-mp-panel.sh-auth-card{box-sizing:border-box;width:min(100%,480px);max-height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px;padding:16px;text-align:left;overflow:hidden}
+.sh-mp-panel *{box-sizing:border-box;min-width:0}
+.sh-mp-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.sh-mp-header h2{margin:0}
+.sh-mp-kicker{font:600 10px/1.2 system-ui,sans-serif;letter-spacing:.1em;color:#bf9a72;margin:0 0 4px}
+.sh-mp-tabs{display:flex;gap:4px;padding:3px;border:1px solid #5c475b;border-radius:8px;background:#110d19;flex:none}
+.sh-mp-tabs button,.sh-mp-small{background:#302038;color:#e9d9c7;border:1px solid #80607d;border-radius:6px;padding:9px 12px;min-height:42px;font:600 13px/1.25 system-ui,sans-serif;cursor:pointer}
+.sh-mp-tabs button{flex:1;border-color:transparent;background:transparent}
+.sh-mp-tabs button[aria-pressed=true]{background:#cba471;color:#201321;border-color:#edcda1}
+.sh-mp-content{display:grid;align-content:start;gap:8px;overflow:auto;overscroll-behavior:contain;min-height:0;flex:1}
+.sh-mp-content h3{font:600 16px/1.3 'Cinzel',Georgia,serif;color:#f0ddc4;margin:4px 0 0}
+.sh-mp-content p,.sh-mp-actions p{font:13px/1.4 system-ui,sans-serif;margin:0;color:#ccbdca}
+.sh-mp-code,.sh-mp-player{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid #594457;border-radius:8px;background:#241a2c;overflow-wrap:anywhere}
+.sh-mp-code small,.sh-mp-player small{display:block;font:12px/1.3 system-ui,sans-serif;color:#c6b5c6;margin-top:2px}
+.sh-mp-code strong{display:block;font:700 22px/1.2 system-ui,sans-serif;letter-spacing:.14em;color:#f2d7a7;user-select:all}
+.sh-mp-player strong{font:600 14px/1.3 system-ui,sans-serif;color:#f0ddc4}
+.sh-mp-ready,.sh-mp-wait{font:600 12px/1.2 system-ui,sans-serif;text-align:right;flex:none}
+.sh-mp-ready{color:#a9d6a5}.sh-mp-wait{color:#d5b17c}
+.sh-mp-actions{display:grid;gap:6px;flex:none}
+.sh-mp-panel .sh-auth-primary{margin:0;min-height:44px;padding:10px 12px}
+.sh-mp-join{display:grid;gap:8px}
+.sh-mp-join label{font:600 13px system-ui,sans-serif}
+.sh-mp-join input{width:100%;min-height:46px;padding:10px;border:1px solid #80607d;border-radius:6px;background:#110d19;color:#f2d7a7;font:600 18px system-ui,sans-serif;letter-spacing:.12em}
+.sh-mp-danger{color:#ffd2d2;border-color:#a85960}
+.sh-mp-error{flex:none;margin:0;max-height:3.5em;overflow:auto;font:12px/1.4 system-ui,sans-serif}
+.sh-mp-panel button:disabled{opacity:.55;cursor:default}
+.sh-mp-panel button:focus-visible,.sh-mp-panel input:focus-visible{outline:2px solid #eecb97;outline-offset:2px}
+@media(max-height:460px){.sh-mp-panel.sh-auth-card{gap:5px;padding:8px 12px}.sh-mp-header h2{font-size:16px}.sh-mp-kicker{font-size:9px}.sh-mp-content{gap:4px}.sh-mp-code,.sh-mp-player{padding:5px 8px}.sh-mp-code strong{font-size:17px}.sh-mp-tabs button,.sh-mp-small{min-height:36px;padding:6px 8px}.sh-mp-panel .sh-auth-primary{min-height:40px;padding:8px}.sh-mp-actions p{font-size:11px}}
+
+/* Co-op lobby shares duel navigation and fixed action footer. */
+.sh-mp-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sh-mp-line h3{margin:0}
+.sh-mp-line small{font:600 12px system-ui,sans-serif;color:#c6b5c6;white-space:nowrap}
+.sh-mp-choice{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #594457;border-radius:8px;background:#241a2c;cursor:pointer}
+.sh-mp-choice:has(input:checked){border-color:#cba471;background:#35283a}
+.sh-mp-choice input{width:18px;height:18px;flex:none;accent-color:#cba471;margin:0}
+.sh-mp-choice strong,.sh-mp-choice small{display:block;font:600 14px/1.35 system-ui,sans-serif}
+.sh-mp-choice small{font-size:12px;font-weight:400;color:#c6b5c6;margin-top:3px}
+@media(max-height:460px){.sh-mp-choice{padding:6px 10px;gap:8px}.sh-mp-choice small{margin-top:1px}}
+
+/* Friends and invitations use the same fixed-header/footer room layout. */
+.sh-mp-social-tabs button{padding-inline:5px;font-size:12px;overflow-wrap:anywhere}
+.sh-mp-social-card{display:grid;gap:6px;padding:10px;border:1px solid #594457;border-radius:8px;background:#241a2c;overflow-wrap:anywhere}
+.sh-mp-social-card strong{font:600 14px/1.3 system-ui,sans-serif;color:#f0ddc4}
+.sh-mp-social-card small{font:12px/1.3 system-ui,sans-serif;color:#c6b5c6}
+.sh-mp-button-row{display:flex;flex-wrap:wrap;gap:6px}
+.sh-mp-button-row button{flex:1}
+.sh-mp-message{flex:none;margin:0;padding:5px 0;font:13px/1.3 system-ui,sans-serif;color:#e9c79a;max-height:3.9em;overflow:auto}
+.sh-mp-panel .sh-mp-player small.sh-mp-ready{color:#a9d6a5;text-align:left}
+@media(max-height:460px){.sh-mp-social-card{padding:6px 8px;gap:4px}.sh-mp-message{font-size:12px}}
+
+/* Duel: render only the chosen tab, reserve room for the actual arena. */
+.sh-duel-panel.sh-mp-panel.sh-auth-card{width:min(100%,780px);height:min(100%,760px)}
+.sh-duel-clock{font:700 16px/1.2 system-ui,sans-serif;color:#e9c79a;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sh-duel-game{display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.sh-duel-hud{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+.sh-duel-fighter-hud{display:grid;align-content:start;gap:3px;font:12px/1.3 system-ui,sans-serif}
+.sh-duel-fighter-hud>div{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.sh-duel-fighter-hud progress,.sh-duel-resources progress{width:100%;height:10px;accent-color:#79b77c}
+.sh-duel-fighter-hud:nth-child(2) progress{accent-color:#d17c78}
+.sh-duel-fighter-hud small{color:#e9c79a;font-size:11px}
+.sh-duel-surface{display:flex;align-items:center;justify-content:center;min-height:80px;flex:1;background:#110d19;border-radius:5px;overflow:hidden}
+.sh-duel-surface canvas{width:100%!important;height:100%!important;max-height:100%;object-fit:contain;box-sizing:border-box}
+.sh-duel-action-area{display:grid;gap:6px;flex:none}
+.sh-duel-resources{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:12px/1.25 system-ui,sans-serif;color:#e9d9c7}
+.sh-duel-resources progress{flex:1;min-width:35px;accent-color:#82a7e1}
+.sh-duel-skills{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sh-duel-skills button{display:grid;align-content:center;gap:2px;min-height:44px;padding:5px;overflow-wrap:anywhere}
+.sh-duel-skills small{font:11px/1.2 system-ui,sans-serif;color:#c6b5c6}
+.sh-duel-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;touch-action:none}
+.sh-duel-controls button{min-height:46px;touch-action:none;user-select:none;-webkit-user-select:none;padding:5px}
+.sh-duel-controls button[aria-pressed=true]{background:#cba471;color:#201321}
+.sh-duel-panel details{font:13px/1.4 system-ui,sans-serif;border:1px solid #594457;border-radius:6px;padding:8px}
+.sh-duel-panel details p{margin-top:6px}
+@media(orientation:landscape) and (max-height:500px){.sh-duel-panel.sh-mp-panel.sh-auth-card{width:min(100%,950px);gap:4px;padding:6px 10px}.sh-duel-game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);grid-template-rows:auto minmax(80px,1fr);gap:5px}.sh-duel-hud{grid-column:1}.sh-duel-surface{grid-column:1;grid-row:2}.sh-duel-action-area,.sh-duel-game>.sh-mp-actions{grid-column:2;grid-row:1/3;align-content:start}.sh-duel-controls button{min-height:38px}.sh-duel-skills button{min-height:38px}.sh-duel-clock{font-size:13px}}
+
+/* Finished duels: result and replay/leave actions precede the final arena. */
+.sh-duel-result{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.sh-duel-result-banner{flex:none;text-align:center;padding:12px;border:1px solid #80607d;border-radius:8px;background:#241a2c}
+.sh-duel-result-banner small{font:600 10px/1.2 system-ui,sans-serif;letter-spacing:.12em;color:#c6b5c6}
+.sh-duel-result-banner h3{font:700 clamp(23px,5vw,38px)/1.15 Cinzel,Georgia,serif;margin:4px 0;color:#e9c79a}
+.sh-duel-result-banner p,.sh-duel-result-note{margin:0;font:13px/1.35 system-ui,sans-serif;color:#e9d9c7}
+.sh-duel-result-banner.win{border-color:#79b77c}.sh-duel-result-banner.win h3{color:#b7e2ad}
+.sh-duel-result-banner.loss{border-color:#b96b74}.sh-duel-result-banner.loss h3{color:#efaaa9}
+.sh-duel-result-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none}
+.sh-duel-result-actions button{width:100%;min-width:0;overflow-wrap:anywhere}
+.sh-duel-result-note{text-align:center}
+@media(max-height:460px){.sh-duel-result{gap:4px}.sh-duel-result-banner{padding:5px}.sh-duel-result-banner h3{font-size:21px;margin:2px 0}.sh-duel-result-banner p,.sh-duel-result-note{font-size:11px}}
+@media(orientation:landscape) and (max-height:500px){.sh-duel-result{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(70px,1fr)}.sh-duel-result-banner,.sh-duel-result-actions,.sh-duel-result-note{grid-column:1;align-self:start}.sh-duel-result .sh-duel-hud{grid-column:2;grid-row:1}.sh-duel-result .sh-duel-surface{grid-column:2;grid-row:2/5}}
+
+/* Use the same Controller.jsx and style.css geometry as the adventure. Only
+   adapt its container to the duel screen; never redesign the actual buttons. */
+.sh-duel-shared-controller{flex:none;box-sizing:border-box}
+.sh-duel-shared-controller .sk-swap[aria-disabled=true]{opacity:.4;cursor:default}
+.sh-duel-aux{display:flex;justify-content:center;gap:6px;flex:none}
+.sh-duel-aux button{min-height:34px;font-size:11px}
+@media(pointer:coarse){
+ .sh-duel-panel.sh-mp-panel.sh-auth-card{padding-inline:4px}
+ .sh-duel-game{display:flex;flex-direction:column;gap:4px}
+ .sh-duel-game .sh-duel-action-area{display:flex;flex-direction:column;gap:4px}
+ .sh-duel-shared-controller{padding-inline:4px;padding-bottom:4px}
+}
+@media(pointer:coarse) and (orientation:portrait) and (max-width:390px){
+ .sh-duel-shared-controller{zoom:.86}
+}
+@media(pointer:coarse) and (orientation:portrait) and (max-width:340px){
+ .sh-duel-shared-controller{zoom:.75}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:520px){
+ .sh-duel-shared-controller{padding:0 calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))}
+ .sh-duel-shared-controller .mid{top:calc(80px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))}
+ .sh-duel-game .sh-duel-surface{flex:1;min-height:76px}
+ .sh-duel-aux{align-self:center;padding-bottom:4px}
+}
+
+/* Team lobby: existing multiplayer panel geometry, two clearly labeled teams. */
+.sh-team-notice{margin:0;flex:none;font:12px/1.3 system-ui,sans-serif;color:#c6b5c6}
+.sh-team-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sh-team-column{display:grid;align-content:start;gap:6px;border:1px solid #637da4;border-radius:8px;padding:8px;background:#1a2031}
+.sh-team-column[data-team="2"]{border-color:#aa747b;background:#30212c}
+.sh-team-seat{display:grid;gap:3px;min-height:48px;align-content:center;border:1px solid #5b5062;border-radius:6px;padding:6px;background:#181321;overflow-wrap:anywhere}
+.sh-team-seat strong{font:600 13px/1.3 system-ui,sans-serif;color:#f0ddc4}
+.sh-team-seat small{font:11px/1.2 system-ui,sans-serif;color:#c6b5c6}
+.sh-team-seat.sh-team-you{border-color:#cba471}
+.sh-team-column button{padding-inline:5px}
+@media(max-height:460px){.sh-team-column{padding:5px;gap:4px}.sh-team-seat{min-height:34px;padding:4px}.sh-team-notice{font-size:11px}}

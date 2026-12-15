@@ -1,0 +1,129 @@
+name: Soul Harvest runtime checks
+on:
+  push:
+    branches: ['soul-harvest/crimson-keep-phaser']
+    paths: ['soul-harvest/**', '.github/workflows/soul-harvest-runtime.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: soul-harvest-runtime-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: soul-harvest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Real ESM map integration
+        run: npm run test:map
+      - name: Shared story and class regression
+        if: always()
+        run: npm run test:story
+      - name: Authoritative combat and security regression
+        if: always()
+        run: npm run test:authority
+      - name: Multiplayer synchronization regression
+        if: always()
+        run: npm run test:multiplayer
+      - name: Guardian named loot regression
+        if: always()
+        run: node --test tests/uniqueGear.test.js
+      - name: Verify browser build
+        if: always()
+        env:
+          VITE_SOUL_HARVEST_STORY_PREVIEW: 'true'
+          VITE_SOUL_HARVEST_WEAPON_AUDIT: 'true'
+          VITE_SOUL_HARVEST_PREVIEW_WS: 'wss://authority-test.workers.dev'
+        run: npm ci && npm run build
+      - name: Bundle isolated authoritative Worker
+        run: |
+          mkdir -p authority-build
+          ./node_modules/.bin/esbuild src/server/previewWorker.js --bundle --platform=neutral --format=esm --external:cloudflare:workers --minify --outfile=authority-build/previewWorker.mjs
+          node --check authority-build/previewWorker.mjs
+          sha256sum authority-build/previewWorker.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soul-harvest-authority-worker
+          path: soul-harvest/authority-build/previewWorker.mjs
+          if-no-files-found: error
+      - name: Install browser smoke test runner
+        run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Cooperative daily lair and cursed dungeon stages
+        timeout-minutes: 4
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-party-special.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/partySpecialBrowser.mjs
+      - name: Cooperative Tower floors and personal milestone receipts
+        timeout-minutes: 4
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-party-tower.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/partyTowerBrowser.mjs
+      - name: Ordinary room enemy roster across two browser clients
+        timeout-minutes: 4
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-party-enemies.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/partyEnemyBrowser.mjs
+      - name: Render all weapon attack poses in Chromium
+        run: node tests/weaponAnimationCanvas.mjs
+      - name: Boot production bundle in Chromium
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-preview.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/browserStartup.mjs
+      - name: Regular party stomp sender and receiving canvas
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-party-fx.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/partyImpactBrowser.mjs
+      - name: Two-client authoritative story browser integration
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-authority.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/storyAuthorityBrowser.mjs
+      - name: All 17 weapons on the receiving multiplayer canvas
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-remote-weapons.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/remoteWeaponCanvas.mjs
+      - name: Every catalogue soul and class skill on the ordinary party receiver
+        timeout-minutes: 10
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-all-abilities.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/partyAllAbilitiesBrowser.mjs
+      - name: Four-browser real-time multiplayer endurance
+        timeout-minutes: 7
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-endurance.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/storyBrowserEndurance.mjs
+      - name: Export verified public Worker bundle for deployment
+        if: github.ref == 'refs/heads/soul-harvest/crimson-keep-phaser'
+        run: |
+          # Only compiled public repository source, never metadata, environment or credentials.
+          sha256sum authority-build/previewWorker.mjs
+          gzip -n -c authority-build/previewWorker.mjs | base64 -w 512 | sed 's/^/AUTHORITY_MODULE_B64:/'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soul-harvest-browser-startup
+          path: soul-harvest/browser-*.png
+          if-no-files-found: ignore

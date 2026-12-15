@@ -1,3 +1,4 @@
+import {registerUniqueGear} from './loot/uniqueGear.js';
 import { labKey } from './world/lab.js';
 // Soul Harvest — hero appearance and equipment catalog.
 // Every item changes how the knight looks (colors / shapes in hero.js) and may change stats.
@@ -43,6 +44,8 @@ export const ITEMS = {
     {"id":"clock_arc_crossbow","name":"Arcbolt Repeater","type":"crossbow","blade":"#b98d49","guard":"#4f4e52","glow":"#72ddff","trail":["#72ddff","#ffffff"],"stats":{"dmgMult":1.09}},
     {"id":"frost_glacial_spear","name":"Glacial Fang","type":"spear","blade":"#a9dcf4","guard":"#315c86","glow":"#d9faff","trail":["#d9faff","#ffffff"],"stats":{"dmgMult":1.1}},
     {"id":"sanc_sunfall_bow","name":"Sunfall Longbow","type":"bow","blade":"#d8b66c","guard":"#62543b","glow":"#fff2ac","trail":["#fff2ac","#ffffff"],"stats":{"dmgMult":1.11}},
+    {"id":"echo_quill","name":"Archivist's Quill","type":"staff","blade":"#e5d0a5","guard":"#403246","glow":"#e9cb8b","trail":["#e9cb8b","#ffffff"],"stats":{"dmgMult":1.18}},
+    {"id":"echo_crownblade","name":"Sovereign's Crownblade","type":"greatsword","blade":"#d9b46f","guard":"#30243a","glow":"#ffd17a","trail":["#ffd17a","#ffffff"],"stats":{"dmgMult":1.20}},
     {"id":"abyss_null_daggers","name":"Nullfang Twins","type":"daggers","blade":"#8b6ac9","guard":"#37204f","glow":"#c28aff","trail":["#c28aff","#ffffff"],"stats":{"dmgMult":1.12}},
     {"id":"lair_morph","name":"Chimera's Fang","type":"sword","blade":"#b699d5","guard":"#493557","glow":"#e5aaff","trail":["#e5aaff","#ffffff"],"stats":{"dmgMult":1.12}},
     {"id":"lair_beast","name":"Titan's Ruin","type":"axe","blade":"#db9865","guard":"#513020","glow":"#ffaf65","trail":["#ffaf65","#ffffff"],"stats":{"dmgMult":1.12}},
@@ -77,6 +80,7 @@ export const ITEMS = {
     { id: 'ember_wand', name: 'Ember Wand', type: 'wand', blade: '#3a2414', guard: '#c8a040', glow: '#ff9a4a', trail: ['#ff9a4a', '#fff0e0'], stats: { dmgMult: 1, spell: 3 } },
   ],
   head: [
+    {"id":"echo_circlet","name":"Memory Circlet","kind":"crown","color":"#40364c","trim":"#d9b46f","stats":{"hp":30,"spell":12}},
     {"id":"mythic_circlet","name":"Eternal Circlet","kind":"crown","color":"#c54270","trim":"#ffe0ad","stats":{"hp":30,"spell":12}},
     { id: 'wanderer_hood', name: 'Wanderer Hood', kind: 'hood', color: '#140820', stats: {} },
     { id: 'crimson_hood', name: 'Crimson Hood', kind: 'hood', color: '#5a0a1c', trim: '#c8a040', stats: { spell: 5 } },
@@ -93,6 +97,7 @@ export const ITEMS = {
     { id: 'bare', name: 'Bare Head', kind: 'none', stats: {} },
   ],
   chest: [
+    {"id":"echo_plate","name":"Retainer Plate","kind":"plate","body":"#40364c","light":"#d9b46f","trim":"#d9b46f","pauldron":"#40364c","stats":{"hp":70}},
     {"id":"mythic_plate","name":"Eternal Plate","kind":"plate","body":"#39172d","light":"#ac466a","trim":"#ffbb9f","pauldron":"#7e3658","stats":{"hp":70}},
     { id: 'leather_tunic', name: 'Leather Tunic', kind: 'tunic', body: '#221530', light: '#33204a', trim: '#7a5a22', pauldron: '#140820', stats: {} },
     { id: 'chainmail', name: 'Chainmail', kind: 'mail', body: '#4a4e58', light: '#6a6f7a', trim: '#5a3a1a', pauldron: '#5a5f6a', stats: { hp: 25 } },
@@ -103,6 +108,7 @@ export const ITEMS = {
     { id: 'shadow_robe', name: 'Shadow Robe', kind: 'robe', body: '#12122a', light: '#24244e', trim: '#6a5acc', pauldron: '#0c0c1e', stats: { spell: 15, hp: -10 } },
   ],
   cloak: [
+    {"id":"echo_mantle","name":"Scribe Mantle","color":"#40364c","lining":"#40364c","stats":{"hp":20}},
     {"id":"mythic_mantle","name":"Astral Mantle","color":"#49234f","lining":"#f6a8db","stats":{"hp":20}},
     { id: 'tattered_cape', name: 'Tattered Cape', color: '#140820', stats: {} },
     { id: 'blood_cape', name: 'Blood Cape', color: '#5a0a14', stats: { dmg: 2 } },
@@ -116,6 +122,7 @@ export const ITEMS = {
     { id: 'no_cape', name: 'No Cloak', color: null, stats: { speed: .04 } },
   ],
   hands: [
+    {"id":"echo_grips","name":"Royal Grips","color":"#40364c","stats":{"spell":8}},
     {"id":"mythic_grips","name":"Resonant Grips","color":"#8a3053","stats":{"spell":8}},
     { id: 'cloth_wraps', name: 'Cloth Gloves', color: '#3a2a3a', stats: {} },
     { id: 'iron_gauntlets', name: 'Iron Gloves', color: '#7a7f8a', stats: { def: 2, dmg: 4 } },
@@ -127,6 +134,7 @@ export const ITEMS = {
     { id: 'thornhide_grips', name: 'Thornhide Gloves', color: '#3a4a26', stats: { dmg: 3, speed: .03 } },
   ],
   feet: [
+    {"id":"echo_steps","name":"Ashen Steps","kind":"swift","color":"#40364c","trim":"#d9b46f","pants":"#40364c","stats":{"speed":0.07}},
     {"id":"mythic_steps","name":"Eternal Steps","kind":"swift","color":"#692a56","trim":"#f5a6d3","pants":"#27162d","stats":{"speed":0.07}},
     { id: 'old_boots', name: 'Old Boots', kind: 'leather', color: '#3a2418', pants: '#2c1e3a', stats: {} },
     { id: 'iron_greaves', name: 'Iron Greaves', kind: 'greaves', color: '#5a5f6a', pants: '#2c2c38', stats: { hp: 10, speed: -.03 } },
@@ -136,6 +144,8 @@ export const ITEMS = {
     { id: 'warden_greaves', name: 'Warden Greaves', kind: 'greaves', color: '#7a3030', pants: '#2a1418', stats: { hp: 25, dmg: 2 } },
   ],
 };
+
+registerUniqueGear(ITEMS);
 
 export const DEFAULT_LOADOUT = {
   look: { body: 'male', skin: '#c09070', hairStyle: 'short', hairColor: '#1a120e', eyes: '#ff3333' },
@@ -153,7 +163,7 @@ export const REST = {
 export const restAngle = (type, moving, phase) => { const r = REST[type] || REST.sword; return moving ? r.run + Math.sin(phase) * (r.run > 2 ? .15 : .06) : r.idle + Math.sin(phase) * .05; };
 
 export function item(slot, id) {
-  return ITEMS[slot].find(i => i.id === id) || ITEMS[slot][0];
+  return ITEMS[slot].find(i => i.id === id) || ITEMS[slot].find(i => i.id === DEFAULT_LOADOUT.gear[slot]) || ITEMS[slot][0];
 }
 
 // All wearable armor protects. Base kind supplies a modest identity;

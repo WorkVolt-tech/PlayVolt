@@ -6,7 +6,7 @@ const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev
 const CHECK_EVERY_MS = 60 * 1000;
 
 export default function VersionAlert({ onBeforeReload }) {
-  const [latest, setLatest] = useState(null), [updating, setUpdating] = useState(false), [later, setLater] = useState(false);
+  const [latest, setLatest] = useState(null), [updating, setUpdating] = useState(false), [later, setLater] = useState(false), [error,setError] = useState('');
   const lastCheck = useRef(0);
 
   const check = useCallback(async ({ force = false } = {}) => {
@@ -39,13 +39,13 @@ export default function VersionAlert({ onBeforeReload }) {
     <div className="version-alert" role="alert" aria-live="assertive">
       <div className="version-alert__copy">
         <strong>Update available</strong>
-        <span>A newer version of Soul Harvest is out. Refresh to get the latest fixes and content — your progress is saved first.</span>
+        <span>A newer version of Soul Harvest is out. Refresh to get the latest fixes and content — your progress is saved first.</span>{error&&<span role="alert">{error}</span>}
       </div>
       <div className="version-alert__btns">
-        <button type="button" className="version-alert__go" disabled={updating} onClick={() => {
-          setUpdating(true);
-          try { if (onBeforeReload) onBeforeReload(); } catch { /* still refresh */ }
-          window.setTimeout(() => window.location.reload(), 350);
+        <button type="button" className="version-alert__go" disabled={updating} onClick={async () => {
+          setUpdating(true);setError('');
+          try { if (onBeforeReload) await onBeforeReload(); window.location.reload(); }
+          catch(e){setError(e.message||'Could not save progress. Try again.');setUpdating(false);}
         }}>{updating ? 'Updating…' : 'Update now'}</button>
         <button type="button" className="version-alert__later" onClick={() => setLater(true)}>Later</button>
       </div>

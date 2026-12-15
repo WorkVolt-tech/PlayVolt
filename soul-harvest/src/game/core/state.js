@@ -19,11 +19,11 @@ export const S = {
   kit: null,            // resolved loadout: look, gear, summed stats
   ATK: null,            // the knight's current move set (depends on weapon)
   binds: null, byCode: null,
-  armoryOpen: false, gamePaused: false, focusLost: false,
+  armoryOpen: false, uiInputBlocked:false, networkInputBlocked:false, gamePaused: false, focusLost: false,
   hitStop: 0,           // ms of impact freeze left
   flashAlpha: 0, flashColor: '#fff',
   clash: null,          // active blade lock, if any
-  onArmoryKey: null, restart: null,
+  onArmoryKey: null, onEquipmentSwitch:null, restart: null,
   regionLevel: 1,
   foeDmg: 1,            // damage multiplier of the current map's enemies (region level)
   mode: 'world',        // 'world' (explore regions) or 'survival' (the wave arena)

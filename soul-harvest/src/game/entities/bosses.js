@@ -1,3 +1,14 @@
+import {combatTargets,damageSoldier} from '../combat/summons.js';
+import {attackBoxOverlap} from '../combat/enemyAttackRules.js';
+import {createEndBossAttacks,applyEndBossForce} from '../combat/endBossAttacks.js';
+import {createFinalRegionAttacks} from '../combat/finalRegionAttacks.js';
+import {createLateBossAttacks} from '../combat/lateBossAttacks.js';
+import {createMidBossAttacks} from '../combat/midBossAttacks.js';
+import {createEarlyBossAttacks} from '../combat/earlyBossAttacks.js';
+import {createChallengeAttacks,challengeAI} from '../combat/eliteEnemyRules.js';
+import {BOSS_STATS} from '../combat/enemyCatalogue.js';
+import {createHazard,advanceHazard,groundHazardOptions} from '../combat/hazardRules.js';
+import {emitSharedAttack} from '../sharedCombat.js';
 // The region bosses. Each has its own body, its own attacks and its own rhythm; every attack is telegraphed and
 import { SOULS } from '../combat/souls.js';
 import { S, VW, WORLD_W, cam, ctx, shake } from '../core/state.js';
@@ -15,32 +26,33 @@ import { surfaceAt } from '../world/level.js';
 
 // ── hazards ──────────────────────────────────────
 export const hazards = [];
-export function hazard(o) { hazards.push({ t: 0, warn: 700, active: 300, dmg: 15, hit: false, ...o }); }
+export function hazard(o) { const h=createHazard(o);hazards.push(h);const {x,top,w,floor,style,ceil,warn,active,dmg,tick}=h;emitSharedAttack('hazard',null,{x,y:top,w,h:h.h,floor,style,ceil,warn,active,dmg,tick}); }
 export function updateHazards(dt) {
   for (let i = hazards.length - 1; i >= 0; i--) {
-    const h = hazards[i]; h.t += dt;
-    if (h.t >= h.warn && !h.fired) { h.fired = true; if (h.onFire) h.onFire(h); }
-    if (h.t >= h.warn && h.t < h.warn + h.active && !player.dead) {
-      const box = { x: h.x, y: h.top + h.h / 2, w: h.w, h: h.h };
-      if (h.tick) { h.tickT = (h.tickT || 0) - dt; if (h.tickT <= 0 && boxHitsPlayer(box)) { h.tickT = h.tick; player.takeDmg(Math.max(1,Math.round(h.dmg*S.foeDmg))); } }
-      else if (!h.hit && boxHitsPlayer(box)) { h.hit = true; player.takeDmg(h.dmg, h.x); }
-    }
-    if (h.t > h.warn + h.active + 260) hazards.splice(i, 1);
+    const h=hazards[i];
+    // Preserve original solo contact state (h.hit/h.tickT) and damage path.
+    h.soldierContacts??=Object.create(null);
+    const contacts=[{state:h,eligible:()=>!player.dead,overlaps:boxHitsPlayer},...combatTargets().map(s=>({soldier:s,state:h.soldierContacts[s.combatId]??={hit:false},eligible:()=>s.hp>0,overlaps:b=>attackBoxOverlap(b,s)}))];
+    if(advanceHazard(h,dt,contacts,{
+      onFire:h=>{if(h.onFire)h.onFire(h);},
+      onHit:(c,h)=>c.soldier?damageSoldier(c.soldier,h.dmg):player.takeDmg(h.dmg,h.x)
+    }))hazards.splice(i,1);
   }
 }
 // a hazard standing on the ground under x (height h)
 const floorAt = (x, y = player.y) => surfaceAt(x, y);
-function groundHazard(x, style, h, opts = {}) { const fl = floorAt(x, opts.fromY ?? player.y); hazard({ x, top: fl - h, w: opts.w || 26, h, floor: fl, style, ...opts }); }
+function groundHazard(x,style,h,opts={}){hazard(groundHazardOptions(surfaceAt,player.y,x,style,h,opts));}
 
-export function drawHazards() {
+export function drawHazards(rows=hazards,{particles=true}={}) {
   const now = Date.now();
-  for (const h of hazards) {
+  for (const h of rows) {
+    if(h.contactOnly)continue;
     const sx = worldToScreen(h.x); if (h.style !== 'beam' && (sx < -80 || sx > VW + 80)) continue;
     const warn = h.t < h.warn, k = warn ? h.t / h.warn : Math.min(1, (h.t - h.warn) / 90), out = Math.max(0, (h.t - h.warn - h.active) / 260);
     ctx.save(); ctx.globalAlpha = 1 - out;
     switch (h.style) {
       case 'roots': {                                   // cracks glow, then thorned roots burst up
-        if (warn) { ctx.fillStyle = `rgba(150,230,90,${.25 + k * .5})`; ctx.fillRect(sx - h.w / 2, h.floor - 3, h.w, 3); if (Math.random() < .3) addPart(h.x + (Math.random() - .5) * h.w, h.floor, '#6a5a2a', 1, 1.5); break; }
+        if (warn) { ctx.fillStyle = `rgba(150,230,90,${.25 + k * .5})`; ctx.fillRect(sx - h.w / 2, h.floor - 3, h.w, 3); if (particles && Math.random() < .3) addPart(h.x + (Math.random() - .5) * h.w, h.floor, '#6a5a2a', 1, 1.5); break; }
         for (let i = -1; i <= 1; i++) {
           const hh = h.h * k * (i ? .7 : 1), bx = sx + i * 8;
           ctx.fillStyle = '#3a2a14'; ctx.beginPath(); ctx.moveTo(bx - 6, h.floor); ctx.quadraticCurveTo(bx + i * 6, h.floor - hh * .6, bx + i * 3, h.floor - hh); ctx.lineTo(bx + 6, h.floor); ctx.fill();
@@ -87,7 +99,7 @@ export function drawHazards() {
       }
       case 'steam': {                                   // a vent hisses, then blasts a jet of steam
         ctx.fillStyle = '#6a4a1e'; ctx.fillRect(sx - 12, h.floor - 4, 24, 4);
-        if (warn) { if (Math.random() < .4) addPart(h.x + (Math.random() - .5) * 10, h.floor - 4, '#e8e0d0', 1, 1.2); break; }
+        if (warn) { if (particles && Math.random() < .4) addPart(h.x + (Math.random() - .5) * 10, h.floor - 4, '#e8e0d0', 1, 1.2); break; }
         const g = ctx.createLinearGradient(0, h.floor, 0, h.floor - h.h); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sx - 10, h.floor); ctx.lineTo(sx - h.w / 2 - 6, h.floor - h.h); ctx.lineTo(sx + h.w / 2 + 6, h.floor - h.h); ctx.lineTo(sx + 10, h.floor); ctx.fill();
         break;
@@ -145,29 +157,22 @@ const soulShot = (o, sx) => { glow(sx, o.y, '#b05aff', 12, .8); ctx.fillStyle = 
 //   Shoulder charge: lowers his head and rushes you (jump over or dash through).
 //   Phase 2: a whirling axe spin that walks toward you.
 // ═════════════════════════════════════════════════
+const earlyBosses=createEarlyBossAttacks({
+ target:()=>player,random:()=>Math.random(),addPart:(...args)=>addPart(...args),
+ shake:n=>{shake.t=Math.max(shake.t,n);},
+ shockwave:(...args)=>shockwave(...args),minionCount:()=>minions(),
+ type:id=>ET[id],summon:(id,x,y)=>summon(ET[id],x,y),
+ groundHazard:(e,...args)=>groundHazard(...args),
+ shoot:(e,angle,speed,o)=>{
+  const opts={...o};
+  if(o.visual==='clod')opts.draw=clodShot;
+  if(o.landEffect)opts.onLand=s=>earlyBosses.land(e,s);
+  shoot(e,angle,speed,opts);
+ }
+});
 const roadwarden = {
-  hp: 560, xp: 60, w: 34, h: 54, speed: .9, isBoss: true, armor: true, rest: 1000, soul: SOULS[3], label: 'Road Warden',
-  blade: { px: 8, py: -16, arm: 12, len: 44, r0: 26, rest: 1.25, raise: -2.6, follow: 1.55 },
-  attacks: {
-    chop: { swing: true, heavy: true, windup: 760, active: 180, recover: 720, dmg: 20, pose: 'chop',
-      box: e => e.strikeBox(74, 56, -10), onStart: e => { e.vx = e.dir * 3; },
-      onEnd: e => { shake.t = Math.max(shake.t, 6); addPart(e.wx + e.dir * 50, e.y + e.h / 2, '#8a7a6a', 10, 4); } },
-    lantern: { windup: 600, active: 300, recover: 700, dmg: 0, pose: 'throw',
-      onStart: e => { const dx = player.x - e.wx, t = 46;
-        shoot(e, 0, 0, { wx: e.wx + e.dir * 10, y: e.y - 20, vx: dx / t, vy: -(.22 * t) / 2 - 1, grav: .22, r: 6, dmg: 12, col: '#ffaa33', life: 300,
-          onLand: o => groundHazard(o.wx, 'fire', 18, { fromY: o.y - 20, warn: 60, active: 2600, tick: 500, dmg: 7, w: 70 }) }); } },
-    charge: { heavy: true, windup: 600, active: 650, recover: 850, dmg: 18, pose: 'charge',
-      move: e => { e.vx = e.dir * 7.5; if (e.animT % 3 === 0) addPart(e.wx - e.dir * 12, e.y + e.h / 2, '#6a5a4a', 2, 2); },
-      box: e => ({ x: e.wx + e.dir * 10, y: e.y, w: 36, h: 52 }) },
-    whirl: { heavy: true, windup: 650, active: 1300, recover: 900, dmg: 16, pose: 'whirl',
-      move: e => { e.vx = e.dir * 2.2; if (e.hitDone && (e.whirlT = (e.whirlT || 0) + 16) > 420) { e.hitDone = false; e.whirlT = 0; } if (e.animT % 2 === 0) addPart(e.wx + Math.cos(e.animT * .5) * 40, e.y - 6, '#c8c8d0', 1, 2); },
-      box: e => ({ x: e.wx, y: e.y - 4, w: 96, h: 40 }) },
-  },
-  ai(e) {
-    const { dist, dy } = e.toPlayer(); e.face(); const A = roadwarden.attacks;
-    if (e.cool <= 0) e.begin(dist < 80 ? (e.phase2 && Math.random() < .35 ? A.whirl : A.chop) : dist > 150 && Math.abs(dy) < 30 ? pick(e, [[A.charge, 2], [A.lantern, 2]]) : e.phase2 ? pick(e, [[A.whirl, 1], [A.lantern, 1]]) : A.lantern);
-    else if (dist > 70) e.walk(e.type.speed * (e.phase2 ? 1.3 : 1));
-  },
+  ...BOSS_STATS.roadwarden,
+  ...earlyBosses.groups.roadwarden,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state;
     if (pose === 'charge' && st === 'active') ctx.rotate(.2);
@@ -202,26 +207,8 @@ const roadwarden = {
 //   Phase 2: charges, wheels around and charges straight back.
 // ═════════════════════════════════════════════════
 const hollowstag = {
-  hp: 650, xp: 70, w: 74, h: 58, speed: 1.1, isBoss: true, armor: true, rest: 900, soul: SOULS[2], label: 'Hollow Stag',
-  attacks: {
-    ram: { heavy: true, windup: 650, active: 900, recover: 850, dmg: 20, pose: 'ram',
-      windupMove: e => { e.vx = 0; if (e.animT % 5 === 0) addPart(e.wx - e.dir * 20, e.y + e.h / 2, '#5a4a2a', 2, 2); },
-      move: e => { e.vx = e.dir * 9; if (e.animT % 2 === 0) addPart(e.wx - e.dir * 30, e.y + e.h / 2, '#6a5a3a', 2, 2);
-        if (e.stuck === e.wx) { e.state = 'recover'; e.stateT = 0; shake.t = Math.max(shake.t, 8); } e.stuck = e.wx; },
-      box: e => ({ x: e.wx + e.dir * 26 * e.size, y: e.y - 6, w: 60 * e.size, h: 54 * e.size }),
-      onEnd: e => { if (e.phase2 && !e.doubled) { e.doubled = true; e.dir = -e.dir; e.cool = 0; e.again = true; } else e.doubled = false; } },
-    stomp: { heavy: true, windup: 750, active: 150, recover: 800, dmg: 0, pose: 'rear',
-      onStart: e => { shockwave(e, 190, 18, '#9aff6a'); addPart(e.wx + e.dir * 20, e.y + e.h / 2, '#5a4a2a', 14, 5); } },
-    toss: { heavy: true, windup: 420, active: 220, recover: 650, dmg: 18, pose: 'toss',
-      box: e => ({ x: e.wx + e.dir * 24, y: e.y - e.h * .9, w: 80, h: 70 }) },
-  },
-  ai(e) {
-    const { dist, dy } = e.toPlayer(); const A = hollowstag.attacks;
-    if (e.again) { e.again = false; e.begin(A.ram); e.dir = Math.sign(player.x - e.wx) || e.dir; return; }   // phase 2: wheels around and charges back
-    e.face();
-    if (e.cool <= 0) e.begin(dy < -40 && dist < 90 ? A.toss : dist < 110 ? pick(e, [[A.stomp, 2], [A.toss, 1]]) : pick(e, [[A.ram, 3], [A.stomp, 1]]));
-    else if (dist > 140) e.walk(e.type.speed); else if (dist < 70) e.vx = -e.dir * .8;
-  },
+  ...BOSS_STATS.hollowstag,
+  ...earlyBosses.groups.hollowstag,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, run = pose === 'ram' && st === 'active', moving = Math.abs(e.vx) > .3;
     let tilt = 0; if (pose === 'rear' && st === 'windup') tilt = -.55 * ease(e.prog); else if (pose === 'rear' && st === 'active') tilt = .1;
@@ -258,28 +245,8 @@ const hollowstag = {
 // ═════════════════════════════════════════════════
 const clodShot = (o, sx) => { ctx.fillStyle = '#4a3a24'; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, 7); ctx.fill(); ctx.fillStyle = '#6a5a3a'; ctx.fillRect(sx - 3, o.y - 3, 3, 3); };
 const gravekeeper = {
-  hp: 800, xp: 80, w: 32, h: 52, speed: .8, isBoss: true, armor: true, rest: 900, soul: SOULS[1], label: 'Grave Keeper',
-  blade: { px: 8, py: -8, arm: 10, len: 42, r0: 8, rest: 1.1, raise: -2.5, follow: 1.45 },
-  attacks: {
-    swing: { swing: true, heavy: true, windup: 620, active: 190, recover: 650, dmg: 18, pose: 'swing',
-      box: e => e.strikeBox(70, 50, -6), onStart: e => { e.vx = e.dir * 2.5; } },
-    clods: { windup: 550, active: 300, recover: 650, dmg: 0, pose: 'scoop',
-      onStart: e => { for (const off of [-70, 0, 70]) { const dx = player.x + off - e.wx, t = 44;
-        shoot(e, 0, 0, { wx: e.wx + e.dir * 12, y: e.y - 10, vx: dx / t, vy: -(.22 * t) / 2 - .5, grav: .22, r: 6, dmg: 11, col: '#6a5a3a', draw: clodShot, life: 240,
-          onLand: o => addPart(o.wx, o.y, '#5a4a2a', 6, 3) }); } } },
-    burrow: { heavy: true, windup: 520, active: 1200, recover: 700, dmg: 0, pose: 'dig',
-      onStart: e => { e.hidden = true; addPart(e.wx, e.y + e.h / 2, '#5a4a2a', 14, 4); },
-      move: (e, p) => { e.vx = 0; if (p < .62) e.wx = lerp(e.wx, player.x, .09); e.mound = p;
-        if (e.animT % 3 === 0) addPart(e.wx + (Math.random() - .5) * 20, e.y + e.h / 2, '#5a4a2a', 1, p < .62 ? 1.5 : 3); },
-      onEnd: e => { e.hidden = false; e.mound = 0; e.face(); shake.t = Math.max(shake.t, 8);
-        addPart(e.wx, e.y + e.h / 2, '#5a4a2a', 22, 6); shockwave(e, 64, 20, '#8a7a5a');
-        if (e.phase2 && minions() < 2) for (const s of [-1, 1]) summon(ET.skeleton, e.wx + s * 70, e.y + e.h / 2 - ET.skeleton.h / 2).rise = 450; } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = gravekeeper.attacks;
-    if (e.cool <= 0) e.begin(dist < 80 ? pick(e, [[A.swing, 3], [A.burrow, 1]]) : pick(e, [[A.clods, 3], [A.burrow, 2]]));
-    else if (dist > 90) e.walk(e.type.speed * (e.phase2 ? 1.3 : 1));
-  },
+  ...BOSS_STATS.gravekeeper,
+  ...earlyBosses.groups.gravekeeper,
   draw(ctx, e) {
     const base = e.h / 2, pose = e.atk && e.atk.pose, st = e.state;
     if (e.hidden) {                                                       // only the travelling mound of earth shows
@@ -315,30 +282,26 @@ const gravekeeper = {
 //   Poison spit: lobs bubbles that burst into rotting puddles.
 //   Phase 2: a second flop straight after the first.
 // ═════════════════════════════════════════════════
+const midBosses=createMidBossAttacks({
+ target:()=>player,random:()=>Math.random(),addPart:(...args)=>addPart(...args),
+ shake:n=>{shake.t=Math.max(shake.t,n);},shockwave:(...args)=>shockwave(...args),
+ reel:(e,vx,vy)=>{player.vx=vx;player.vy=vy;},
+ cameraY:()=>cam.y,surfaceAt:(...args)=>surfaceAt(...args),
+ turretCount:()=>game.enemies.filter(m=>m.type===turret&&!m.dead).length,
+ spawnTurret:(e,x,y,opts)=>{
+  const t=new Enemy(turret,x,y,{minion:true,lvl:opts.level});t.rise=opts.rise;t.alertT=opts.alertT;t.cool=opts.cool;game.enemies.push(t);return t;
+ },
+ hazard:(e,o)=>hazard(o),groundHazard:(e,...args)=>groundHazard(...args),
+ shoot:(e,angle,speed,o,origin=e)=>{
+  const opts={...o};
+  if(o.visual)opts.draw=({glob:globShot,bomb:bombShot,ice:iceShot})[o.visual];
+  if(o.landEffect)opts.onLand=s=>midBosses.land(e,s);
+  shoot(origin,angle,speed,opts);
+ }
+});
 const toadking = {
-  hp: 900, xp: 85, w: 70, h: 50, speed: .5, isBoss: true, armor: true, rest: 900, soul: SOULS[7], label: 'Toad King',
-  attacks: {
-    tongue: { heavy: true, windup: 520, active: 380, recover: 650, dmg: 14, pose: 'tongue',
-      box: e => { const len = 280 * Math.min(1, e.prog * 2.2); return { x: e.wx + e.dir * (30 + len / 2), y: e.y - 2, w: len, h: 16 }; },
-      move: e => { e.vx = 0; if (e.hitDone && !e.reeled) { e.reeled = true; player.vx = -e.dir * 9; player.vy = -3; } },
-      onStart: e => { e.reeled = false; } },
-    flop: { heavy: true, windup: 560, active: 2000, recover: 800, dmg: 22, untilLand: true, pose: 'flop',
-      onStart: e => { const dx = player.x - e.wx; e.vy = -13; e.vx = Math.max(-9, Math.min(9, dx / 24)); },
-      box: e => (e.vy > 0 ? { x: e.wx, y: e.y, w: 70, h: 50 } : null),
-      onLand: e => { if (e.state !== 'active') return; shockwave(e, 160, 16, '#9acc4a'); addPart(e.wx, e.y + e.h / 2, '#5a7a2a', 18, 5); e.state = 'recover'; e.stateT = 0;
-        if (e.phase2 && !e.twice) { e.twice = true; e.again = true; } else e.twice = false; } },
-    spit: { windup: 600, active: 250, recover: 650, dmg: 0, pose: 'tongue',
-      onStart: e => { for (const off of [-80, 0, 80]) { const dx = player.x + off - e.wx, t = 50;
-        shoot(e, 0, 0, { wx: e.wx + e.dir * 30, y: e.y - 8, vx: dx / t, vy: -(.2 * t) / 2 - .5, grav: .2, r: 7, dmg: 11, col: '#9acc4a', draw: globShot, life: 300,
-          onLand: o => groundHazard(o.wx, 'poison', 16, { fromY: o.y - 20, warn: 80, active: 2200, tick: 600, dmg: 6, w: 60 }) }); } } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); const A = toadking.attacks;
-    if (e.again && e.onGround) { e.again = false; e.face(); e.begin(A.flop); return; }
-    e.face();
-    if (e.cool <= 0 && e.onGround) e.begin(dist < 300 && dist > 60 ? pick(e, [[A.tongue, 3], [A.flop, 2], [A.spit, 1]]) : pick(e, [[A.flop, 2], [A.spit, 2]]));
-    else if (dist > 320) e.walk(e.type.speed);
-  },
+  ...BOSS_STATS.toadking,
+  ...midBosses.groups.toadking,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, air = !e.onGround, puff = pose === 'tongue' && st === 'windup' ? e.prog : 0;
     const squash = air ? -.15 : st === 'recover' && pose === 'flop' ? .2 * (1 - e.prog) : Math.sin(e.animT * .08) * .03;
@@ -370,10 +333,8 @@ const toadking = {
 // ═════════════════════════════════════════════════
 const bombShot = (o, sx) => { glow(sx, o.y, '#ffaa33', 10, .5 + Math.sin(Date.now() * .03) * .3); ctx.fillStyle = '#2a2a2e'; ctx.beginPath(); ctx.arc(sx, o.y, o.r, 0, 7); ctx.fill(); ctx.fillStyle = '#ffcc66'; ctx.fillRect(sx - 1, o.y - o.r - 4, 2, 4); };
 const turret = {
-  hp: 60, xp: 4, w: 24, h: 26, speed: 0, armor: true, rest: 2200, label: 'Turret', soul: SOULS[5],
-  attacks: { bolt: { windup: 550, active: 60, recover: 400, dmg: 0, track: true,
-    onStart: e => shoot(e, Math.atan2(player.y - 8 - e.y, player.x - e.wx), 4.4, { dmg: 11, r: 4, col: '#ffcc66' }) } },
-  ai(e) { e.face(); e.vx = 0; if (e.cool <= 0 && Math.abs(player.x - e.wx) < 520) e.begin(turret.attacks.bolt); },
+  ...BOSS_STATS.turret,
+  ...midBosses.groups.turret,
   draw(ctx, e) {
     ctx.strokeStyle = '#6a4a1e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(-9, 13); ctx.moveTo(0, 2); ctx.lineTo(9, 13); ctx.moveTo(0, 2); ctx.lineTo(0, 13); ctx.stroke();
     ctx.fillStyle = '#a8783a'; ctx.beginPath(); ctx.arc(0, -2, 9, 0, 7); ctx.fill();
@@ -381,26 +342,8 @@ const turret = {
   },
 };
 const artificer = {
-  hp: 1000, xp: 95, w: 32, h: 50, speed: 1, isBoss: true, armor: true, rest: 850, soul: SOULS[5], label: 'Artificer',
-  blade: { px: 8, py: -10, arm: 10, len: 36, r0: 20, rest: 1.2, raise: -2.6, follow: 1.5 },
-  attacks: {
-    smash: { swing: true, heavy: true, windup: 650, active: 180, recover: 700, dmg: 20, pose: 'smash',
-      box: e => e.strikeBox(70, 50, -6), onEnd: e => { shake.t = Math.max(shake.t, 6); addPart(e.wx + e.dir * 44, e.y + e.h / 2, '#c8a050', 10, 4); } },
-    turret: { windup: 600, active: 200, recover: 500, dmg: 0, pose: 'kneel',
-      onStart: e => { const t = new Enemy(turret, e.wx + e.dir * 40, e.y + e.h / 2 - 15, { minion: true, lvl: 12 }); t.rise = 0; t.alertT = 30; t.cool = 600; game.enemies.push(t); addPart(t.wx, t.y, '#c8a050', 10, 3); } },
-    arc: { heavy: true, windup: 500, active: 200, recover: 650, dmg: 0, pose: 'kneel',
-      onStart: e => { const y = surfaceAt(player.x, player.y); hazard({ x: player.x, top: y - 14, w: 360, h: 14, floor: y - 7, style: 'beam', warn: 800, active: 350, dmg: 17 }); } },
-    bombs: { windup: 550, active: 300, recover: 600, dmg: 0, pose: 'throw',
-      onStart: e => { for (const off of [-60, 40, 140]) { const dx = player.x + off * e.dir - e.wx, t = 48;
-        shoot(e, 0, 0, { wx: e.wx, y: e.y - 20, vx: dx / t, vy: -(.22 * t) / 2 - .5, grav: .22, r: 6, dmg: 12, col: '#ffaa33', draw: bombShot, life: 300,
-          onLand: o => hazard({ x: o.wx, top: o.y - 60, w: 110, h: 70, style: 'nova', warn: 350, active: 180, dmg: 16 }) }); } } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = artificer.attacks;
-    const turrets = game.enemies.filter(m => m.type === turret && !m.dead).length;
-    if (e.cool <= 0) e.begin(dist < 80 ? A.smash : pick(e, [[A.turret, turrets < (e.phase2 ? 2 : 1) ? 3 : 0], [A.arc, 3], [A.bombs, e.phase2 ? 3 : 0], [A.smash, dist < 150 ? 2 : 0]]));
-    else if (dist > 260) e.walk(e.type.speed); else if (dist < 120 && dist > 70) e.vx = -e.dir * .7;
-  },
+  ...BOSS_STATS.artificer,
+  ...midBosses.groups.artificer,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, kneel = pose === 'kneel' && st !== 'recover' ? 6 : 0;
     ctx.translate(0, kneel);
@@ -431,26 +374,8 @@ const artificer = {
 // ═════════════════════════════════════════════════
 const iceShot = (o, sx) => { ctx.save(); ctx.translate(sx, o.y); ctx.rotate((o.rot || 0) + o.wx * .02); ctx.fillStyle = '#cfefff'; ctx.beginPath(); ctx.moveTo(-o.r, -o.r * .6); ctx.lineTo(o.r * .3, -o.r); ctx.lineTo(o.r, o.r * .2); ctx.lineTo(-o.r * .2, o.r); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.fillRect(-o.r * .4, -o.r * .4, o.r * .5, o.r * .3); ctx.restore(); };
 const rimetroll = {
-  hp: 1100, xp: 105, w: 52, h: 70, speed: .8, isBoss: true, armor: true, rest: 950, soul: SOULS[6], label: 'Rime Troll',
-  attacks: {
-    boulder: { windup: 700, active: 300, recover: 650, dmg: 0, pose: 'heave',
-      onStart: e => { const n = e.phase2 ? 2 : 1;
-        for (let i = 0; i < n; i++) { const dx = player.x + (i ? (Math.random() - .5) * 220 : 0) - e.wx, t = 52;
-          shoot(e, 0, 0, { wx: e.wx, y: e.y - 40, vx: dx / t, vy: -(.24 * t) / 2 - .5, grav: .24, r: 13, dmg: 20, col: '#cfefff', draw: iceShot, life: 300,
-            onLand: o => { addPart(o.wx, o.y, '#cfefff', 14, 4); for (const a of [-2.6, -2.0, -1.1, -.5]) shoot({ wx: o.wx, y: o.y + 4 }, a, 4.2, { dmg: 10, r: 5, grav: .18, col: '#cfefff', draw: iceShot, life: 90 }); } }); } } },
-    pound: { heavy: true, windup: 750, active: 160, recover: 800, dmg: 0, pose: 'pound',
-      onStart: e => { shockwave(e, 170, 17, '#cfefff'); shake.t = Math.max(shake.t, 12); const ceil = Math.max(cam.y, 90), n = e.phase2 ? 6 : 4;
-        for (let i = 0; i < n; i++) { const x = player.x + (i - n / 2 + .5) * 90 + (Math.random() - .5) * 30, fl = floorAt(x); hazard({ x, top: ceil, w: 18, h: fl - ceil, floor: fl, ceil, style: 'icicle', warn: 750 + i * 110, active: 220, dmg: 15 }); } } },
-    leap: { heavy: true, windup: 550, active: 2000, recover: 750, dmg: 22, untilLand: true, pose: 'leap',
-      onStart: e => { const dx = player.x - e.wx; e.vy = -12; e.vx = Math.max(-9, Math.min(9, dx / 22)); },
-      box: e => (e.vy > 0 ? { x: e.wx, y: e.y, w: 56, h: 66 } : null),
-      onLand: e => { if (e.state !== 'active') return; shockwave(e, 120, 14, '#cfefff'); e.state = 'recover'; e.stateT = 0; } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = rimetroll.attacks;
-    if (e.cool <= 0 && e.onGround) e.begin(dist < 110 ? pick(e, [[A.pound, 3], [A.leap, 1]]) : pick(e, [[A.boulder, 3], [A.leap, 2], [A.pound, 1]]));
-    else if (dist > 160) e.walk(e.type.speed);
-  },
+  ...BOSS_STATS.rimetroll,
+  ...midBosses.groups.rimetroll,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, w = e.state === 'windup' ? e.prog : 0;
     ctx.lineCap = 'round'; ctx.lineWidth = 9; legs(ctx, e, '#b8c8d0', 18, 17);
@@ -483,24 +408,21 @@ const rimetroll = {
 const phantomShot = (o, sx) => { ctx.save(); ctx.globalAlpha = .6; ctx.translate(sx, o.y); ctx.scale(Math.sign(o.vx) || 1, 1); glow(0, 0, '#bfe6ff', 18, .5);
   ctx.fillStyle = '#d8f0ff'; ctx.beginPath(); ctx.moveTo(-10, 18); ctx.lineTo(-8, -10); ctx.lineTo(0, -22); ctx.lineTo(8, -10); ctx.lineTo(10, 18); ctx.fill();
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(6, -4); ctx.lineTo(26, -12); ctx.stroke(); ctx.restore(); };
+const lateBosses=createLateBossAttacks({
+ target:()=>player,random:()=>Math.random(),width:()=>WORLD_W,surfaceAt:(...args)=>surfaceAt(...args),
+ addPart:(...args)=>addPart(...args),shake:n=>{shake.t=Math.max(shake.t,n);},
+ hazard:(e,o)=>hazard(o),groundHazard:(e,...args)=>groundHazard(...args),
+ shockwave:(e,radius,dmg,col,origin=e)=>shockwave(origin,radius,dmg,col),
+ minionCount:()=>minions(),type:id=>ET[id],summon:(id,x,y)=>summon(ET[id],x,y),
+ schedule:(ms,e,event)=>game.timers.push({t:ms,fn:()=>lateBosses.execute(e,event)}),
+ shoot:(e,angle,speed,o)=>{
+  const opts={...o};if(o.visual)opts.draw=({phantom:phantomShot,thorn:thornShot})[o.visual];
+  shoot(e,angle,speed,opts);
+ }
+});
 const mirrorknight = {
-  hp: 1300, xp: 120, w: 32, h: 56, speed: 1.2, isBoss: true, armor: true, rest: 800, soul: SOULS[5], label: 'Mirror Knight',
-  blade: { px: 8, py: -10, arm: 11, len: 40, rest: 1.2, raise: -2.4, follow: 1.5 },
-  attacks: {
-    slash: { swing: true, heavy: true, windup: 520, active: 160, recover: 600, dmg: 20, pose: 'slash',
-      box: e => e.strikeBox(66, 48, -8), onStart: e => { e.vx = e.dir * 4; },
-      onWindup: e => { if (e.phase2 && Math.random() < .5) { addPart(e.wx, e.y, '#bfe6ff', 14, 4); e.wx = Math.max(40, Math.min(WORLD_W - 40, player.x - player.dir * 50)); e.face(); addPart(e.wx, e.y, '#bfe6ff', 14, 4); } } },
-    phantoms: { windup: 600, active: 300, recover: 650, dmg: 0, pose: 'raise',
-      onStart: e => { const n = e.phase2 ? 3 : 2, y = surfaceAt(player.x, player.y) - 20, from = Math.sign(e.wx - player.x) || 1;
-        for (let i = 0; i < n; i++) game.timers.push({ t: i * 420, fn: () => { if (e.dead) return; shoot(e, 0, 0, { wx: player.x + from * 380, y, vx: -from * 7.5, vy: 0, r: 14, dmg: 16, col: '#bfe6ff', draw: phantomShot, life: 120 }); } }); } },
-    lance: { heavy: true, windup: 350, active: 300, recover: 650, dmg: 0, pose: 'raise',
-      onStart: e => { const y = player.y - 6; hazard({ x: e.wx + e.dir * 450, top: y - 7, w: 900, h: 14, floor: y, style: 'beam', warn: 750, active: 380, dmg: 18 }); } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = mirrorknight.attacks;
-    if (e.cool <= 0) e.begin(dist < 80 ? A.slash : pick(e, [[A.phantoms, 3], [A.lance, 2], [A.slash, dist < 200 ? 2 : 0]]));
-    else if (dist > 110) e.walk(e.type.speed);
-  },
+  ...BOSS_STATS.mirrorknight,
+  ...lateBosses.groups.mirrorknight,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, t = e.animT;
     ctx.lineCap = 'round'; ctx.lineWidth = 5; legs(ctx, e, '#8ab8d8', 14, 12);
@@ -527,27 +449,8 @@ const mirrorknight = {
 //   Phase 2: a second volley and roots in a wider spread.
 // ═════════════════════════════════════════════════
 const thornwing = {
-  hp: 900, xp: 90, w: 64, h: 40, flying: true, isBoss: true, armor: true, rest: 900, soul: SOULS[0], label: 'Thornwing',
-  attacks: {
-    swoop: { heavy: true, windup: 650, active: 1100, recover: 600, dmg: 20,
-      windupMove: (e, p) => { e.vy = -2.2; e.vx = -e.dir * 1.2; },
-      onStart: e => { e.sw = { x0: e.wx, y0: e.y, dir: e.dir, len: Math.max(260, Math.min(760, 2 * Math.abs(player.x - e.wx))), depth: Math.max(80, Math.min(300, player.y - e.y + 4)) }; },
-      move: (e, p) => { const s = e.sw; e.vx = 0; e.vy = 0; e.wx = s.x0 + s.dir * s.len * p; e.y = s.y0 + Math.sin(p * Math.PI) * s.depth; if (e.animT % 2 === 0) addPart(e.wx, e.y, '#6a8a2a', 1, 2); },
-      box: e => ({ x: e.wx, y: e.y, w: 70 * e.size, h: 34 * e.size }) },
-    volley: { windup: 700, active: 400, recover: 650, dmg: 0, track: true,
-      onStart: e => { const n = e.phase2 ? 9 : 6, base = Math.atan2(player.y - e.y, player.x - e.wx);
-        for (let i = 0; i < n; i++) shoot(e, base + (i - (n - 1) / 2) * .17, 4.6, { dmg: 13, r: 5, col: '#9acc4a', draw: thornShot });
-        if (e.phase2) game.timers.push({ t: 380, fn: () => { if (e.dead) return; const b = Math.atan2(player.y - e.y, player.x - e.wx); for (let i = 0; i < 5; i++) shoot(e, b + (i - 2) * .22, 4.2, { dmg: 12, r: 5, col: '#9acc4a', draw: thornShot }); } }); } },
-    roots: { heavy: true, windup: 500, active: 200, recover: 900, dmg: 0,
-      onStart: e => { const px = player.x, n = e.phase2 ? 5 : 3, gap = e.phase2 ? 110 : 140;
-        for (let i = 0; i < n; i++) { const x = px + (i - (n - 1) / 2) * gap; groundHazard(x, 'roots', 80, { warn: 750 + Math.abs(i - (n - 1) / 2) * 120, active: 380, dmg: 18, w: 30 }); } } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face();
-    e.orbit += .012; hoverTo(e, player.x + Math.cos(e.orbit) * 200, player.y - 160 + Math.sin(e.orbit * 2) * 20, .22, 2.6);
-    const A = thornwing.attacks;
-    if (e.cool <= 0) e.begin(dist > 120 && dist < 420 ? pick(e, [[A.swoop, 4], [A.volley, 3], [A.roots, 3]]) : pick(e, [[A.volley, 1], [A.roots, 1]]));
-  },
+  ...BOSS_STATS.thornwing,
+  ...lateBosses.groups.thornwing,
   draw(ctx, e) {
     const diving = e.state === 'active' && e.atk && e.atk.move, flap = diving ? -1.1 : e.state === 'windup' ? .9 : Math.sin(e.animT * .2) * .55;
     for (const s of [-1, 1]) {                                        // bramble wings, back then front
@@ -576,23 +479,8 @@ const thornwing = {
 //   Phase 2: raises skeletons from the bone pile, and the rain gets heavier.
 // ═════════════════════════════════════════════════
 const colossus = {
-  hp: 1100, xp: 100, w: 70, h: 110, speed: .55, isBoss: true, armor: true, rest: 1000, soul: SOULS[1], label: 'Bone Colossus',
-  attacks: {
-    smash: { heavy: true, windup: 850, active: 160, recover: 800, dmg: 26, pose: 'smash',
-      box: e => e.strikeBox(120, 70, 20),
-      onStart: e => { shockwave({ wx: e.wx + e.dir * 80, y: e.y, h: e.h, type: e.type }, 230, 16, '#e8dcc0'); e.ring = { r: 0, max: 230, col: '#e8dcc0', life: 260 }; addPart(e.wx + e.dir * 90, e.y + e.h / 2, '#a89880', 14, 5); } },
-    sweep: { heavy: true, windup: 650, active: 260, recover: 700, dmg: 20, pose: 'sweep',
-      box: e => ({ x: e.wx + e.dir * 60, y: e.y + e.h / 2 - 14, w: 190, h: 26 }) },
-    rain: { windup: 800, active: 100, recover: 900, dmg: 0, pose: 'roar',
-      onStart: e => { shake.t = Math.max(shake.t, 10); const n = e.phase2 ? 8 : 5;
-        for (let i = 0; i < n; i++) { const x = i === 0 ? player.x : player.x + (Math.random() - .5) * 520; groundHazard(x, 'bones', 30, { warn: 800 + i * 140, active: 140, dmg: 16, w: 36 }); }
-        if (e.phase2 && minions() < 2) for (const s of [-1, 1]) summon(ET.skeleton, e.wx + s * 90, e.y + e.h / 2 - ET.skeleton.h / 2).rise = 450; } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = colossus.attacks;
-    if (e.cool <= 0) e.begin(dist < 110 ? pick(e, [[A.smash, 3], [A.sweep, 2]]) : dist < 210 ? pick(e, [[A.sweep, 2], [A.rain, 1], [A.smash, 1]]) : A.rain);
-    else if (dist > 90) e.walk(e.type.speed * (e.phase2 ? 1.4 : 1));
-  },
+  ...BOSS_STATS.colossus,
+  ...lateBosses.groups.colossus,
   draw(ctx, e) {
     const bone = '#e8dcc0', dim = '#b8ac90', a = e.atk, pose = a && a.pose, p = e.prog, st = e.state;
     ctx.lineCap = 'round'; ctx.lineWidth = 8; legs(ctx, e, dim, 32, 23);
@@ -626,28 +514,21 @@ const colossus = {
 //   Tendril line: swamp tendrils erupt in a line racing toward you (jump between them / outrun them).
 //   Phase 2: calls her swamp ghosts, lobs more globs.
 // ═════════════════════════════════════════════════
+const finalRegionBosses=createFinalRegionAttacks({
+ target:()=>player,random:()=>Math.random(),width:()=>WORLD_W,surfaceAt:(...args)=>surfaceAt(...args),cameraY:()=>cam.y,
+ addPart:(...args)=>addPart(...args),shake:n=>{shake.t=Math.max(shake.t,n);},
+ hazard:(e,o)=>hazard(o),groundHazard:(e,...args)=>groundHazard(...args),shockwave:(...args)=>shockwave(...args),
+ minionCount:()=>minions(),summon:(id,x,y)=>summon(ET[id],x,y),
+ schedule:(ms,e,event)=>game.timers.push({t:ms,fn:()=>finalRegionBosses.execute(e,event)}),
+ shoot:(e,angle,speed,o)=>{
+  const opts={...o};if(o.visual)opts.draw=({glob:globShot,saw:sawShot})[o.visual];
+  if(o.landEffect)opts.onLand=s=>finalRegionBosses.land(e,s);
+  shoot(e,angle,speed,opts);
+ }
+});
 const bogmother = {
-  hp: 1300, xp: 110, w: 60, h: 76, speed: .6, isBoss: true, armor: true, rest: 900, soul: SOULS[7], label: 'The Bog Mother',
-  attacks: {
-    submerge: { windup: 500, active: 700, recover: 450, dmg: 0, pose: 'sink',
-      onStart: e => { e.hidden = true; e.dest = Math.max(80, Math.min(WORLD_W - 80, player.x + (player.x > e.wx ? 170 : -170))); addPart(e.wx, e.y + e.h / 2, '#5a7a2a', 14, 4); },
-      move: (e, p) => { e.vx = 0; e.wx = lerp(e.wx, e.dest, .08); if (e.animT % 3 === 0) addPart(e.wx, e.y + e.h / 2, '#7a9a3a', 1, 2); },
-      onEnd: e => { e.hidden = false; e.face(); addPart(e.wx, e.y + e.h / 2, '#7a9a3a', 18, 5); shockwave(e, 70, 14, '#9acc4a'); } },
-    lob: { windup: 650, active: 300, recover: 650, dmg: 0, pose: 'cast',
-      onStart: e => { const n = e.phase2 ? 5 : 3;
-        for (let i = 0; i < n; i++) { const tx = player.x + (i - (n - 1) / 2) * 90, dx = tx - e.wx, t = 55, vx = dx / t, vy = -(.18 * t) / 2 - 1;
-          shoot(e, 0, 0, { wx: e.wx + e.dir * 14, y: e.y - 30, vx, vy, grav: .18, r: 7, dmg: 12, col: '#9acc4a', draw: globShot, life: 400,
-            onLand: o => groundHazard(o.wx, 'poison', 16, { fromY: o.y - 20, warn: 80, active: 2600, tick: 600, dmg: 6, w: 64 }) }); } } },
-    tendrils: { heavy: true, windup: 600, active: 200, recover: 800, dmg: 0, pose: 'cast',
-      onStart: e => { const dir = Math.sign(player.x - e.wx) || e.dir;
-        for (let i = 1; i <= 7; i++) groundHazard(e.wx + dir * (50 + i * 70), 'tendril', 90, { fromY: e.y, warn: 350 + i * 130, active: 300, dmg: 17, w: 28 });
-        if (e.phase2 && minions() < 2) summon(ET.ghost, e.wx - dir * 60, e.y - 60).rise = 0; } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = bogmother.attacks;
-    if (e.cool <= 0) e.begin(dist < 90 ? A.submerge : pick(e, [[A.lob, 3], [A.tendrils, 3], [A.submerge, 2]]));
-    else if (dist > 260) e.walk(e.type.speed); else if (dist < 120) e.vx = -e.dir * e.type.speed;
-  },
+  ...BOSS_STATS.bogmother,
+  ...finalRegionBosses.groups.bogmother,
   draw(ctx, e) {
     const now = e.animT, sink = e.atk && e.atk.pose === 'sink' ? (e.state === 'windup' ? e.prog : e.state === 'active' ? 1 : 1 - e.prog) : 0;
     const base = e.h / 2;
@@ -684,29 +565,8 @@ const bogmother = {
 //   Phase 2: steam vents burst along the floor between moves.
 // ═════════════════════════════════════════════════
 const clockwork = {
-  hp: 1500, xp: 120, w: 46, h: 72, speed: 1, isBoss: true, armor: true, rest: 800, soul: SOULS[5], label: 'Clockwork Knight',
-  blade: { px: 12, py: -8, arm: 12, len: 58, rest: .25, raise: -.35, follow: .45 },   // jab angles down at a knight half its height
-  attacks: {
-    charge: { heavy: true, windup: 750, active: 950, recover: 1400, dmg: 24, pose: 'charge',
-      windupMove: e => { e.vx = -e.dir * .6; if (e.animT % 2 === 0) addPart(e.wx - e.dir * 20, e.y - 20, '#e8e0d0', 1, 2); },
-      move: (e, p) => { e.vx = e.dir * 10.5; if (e.animT % 2 === 0) addPart(e.wx - e.dir * 20, e.y + 30, '#c8a050', 2, 3);
-        if (e.stuck === e.wx) { e.state = 'recover'; e.stateT = 0; shake.t = Math.max(shake.t, 8); } e.stuck = e.wx; },
-      box: e => ({ x: e.wx + e.dir * 30 * e.size, y: e.y - 4, w: 70 * e.size, h: 50 * e.size }),
-      onEnd: () => {}, recoverMove: e => { if (e.animT % 3 === 0) addPart(e.wx + (Math.random() - .5) * 30, e.y - 30, '#ffffff', 1, 2); } },   // overheated: steam pours off it
-    saws: { windup: 600, active: 300, recover: 600, dmg: 0, pose: 'throw',
-      onStart: e => { const n = e.phase2 ? 3 : 2;
-        for (let i = 0; i < n; i++) game.timers.push({ t: i * 260, fn: () => { if (e.dead) return; shoot(e, 0, 0, { wx: e.wx + e.dir * 20, y: e.y - 10, vx: e.dir * (4 + i * .6), vy: -3, grav: .4, roll: true, spin: true, r: 11, dmg: 16, col: '#c8a050', draw: sawShot, life: 260 }); } }); } },
-    thrust: { swing: true, heavy: true, windup: 520, active: 170, recover: 600, dmg: 22, pose: 'thrust',
-      box: e => e.strikeBox(96 * e.size, 30, -8), onStart: e => { e.vx = e.dir * 5; } },
-  },
-  ai(e) {
-    const { dist, dy } = e.toPlayer(); e.face(); const A = clockwork.attacks;
-    if (e.phase2 && (e.ventT = (e.ventT || 0) - 16) <= 0) {             // phase 2: vents hiss open under the floor
-      e.ventT = 2600; for (let i = 0; i < 3; i++) groundHazard(player.x + (i - 1) * 160 + (Math.random() - .5) * 40, 'steam', 110, { warn: 900, active: 500, dmg: 14, w: 30 });
-    }
-    if (e.cool <= 0) e.begin(dist < 100 ? A.thrust : Math.abs(dy) < 40 && dist > 160 ? pick(e, [[A.charge, 3], [A.saws, 2]]) : A.saws);
-    else if (dist > 90) e.walk(e.type.speed * (e.phase2 ? 1.3 : 1));
-  },
+  ...BOSS_STATS.clockwork,
+  ...finalRegionBosses.groups.clockwork,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, hot = pose === 'charge' && st === 'recover';
     if (pose === 'charge' && st === 'active') ctx.rotate(.12);
@@ -741,27 +601,8 @@ const clockwork = {
 //   Phase 2: two beams (head and knee height), bigger storms.
 // ═════════════════════════════════════════════════
 const frostwraith = {
-  hp: 1700, xp: 130, w: 46, h: 84, flying: true, isBoss: true, armor: true, rest: 850, soul: SOULS[6], label: 'Frost Wraith',
-  attacks: {
-    storm: { windup: 600, active: 200, recover: 700, dmg: 0, pose: 'raise',
-      onStart: e => { const n = e.phase2 ? 9 : 6, ceil = Math.max(cam.y, 90);
-        for (let i = 0; i < n; i++) { const x = i === 0 ? player.x : player.x + (i - n / 2) * 70 + (Math.random() - .5) * 30;
-          const fl = floorAt(x); hazard({ x, top: ceil, w: 18, h: fl - ceil, floor: fl, ceil, style: 'icicle', warn: 900 + (i % 3) * 160, active: 220, dmg: 16 }); } } },
-    beam: { heavy: true, windup: 300, active: 1400, recover: 700, dmg: 0, pose: 'beam',
-      onStart: e => { const rows = e.phase2 ? [player.y - 12, player.y + 12] : [player.y - 6];
-        for (const y of rows) hazard({ x: e.wx + e.dir * 520, top: y - 7, w: 1000, h: 14, floor: y, style: 'beam', warn: 850, active: 450, dmg: 18 }); },
-      move: e => { e.vx = 0; e.vy = 0; } },
-    blink: { windup: 450, active: 350, recover: 700, dmg: 0, pose: 'blink',
-      onStart: e => { addPart(e.wx, e.y, '#cfefff', 18, 4); e.hidden = true; },
-      move: (e, p) => { if (p > .5 && e.hidden) { e.hidden = false; e.wx = player.x + (Math.random() < .5 ? -1 : 1) * 70; e.y = player.y - 20; e.face(); addPart(e.wx, e.y, '#cfefff', 18, 4);
-        hazard({ x: e.wx, top: e.y - 60, w: 200, h: 120, style: 'nova', warn: 520, active: 200, dmg: 20 }); } },
-      onEnd: e => { e.hidden=false; e.hiddenT=0; } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = frostwraith.attacks;
-    e.orbit += .01; hoverTo(e, player.x + Math.cos(e.orbit) * 220, player.y - 70 + Math.sin(e.orbit * 1.7) * 30, .2, 2.2);
-    if (e.cool <= 0) e.begin(dist < 120 ? pick(e, [[A.blink, 1], [A.storm, 1]]) : pick(e, [[A.storm, 3], [A.beam, 3], [A.blink, 2]]));
-  },
+  ...BOSS_STATS.frostwraith,
+  ...finalRegionBosses.groups.frostwraith,
   draw(ctx, e) {
     if (e.hidden) return;
     const pose = e.atk && e.atk.pose, st = e.state, t = e.animT;
@@ -788,27 +629,20 @@ const frostwraith = {
 //   Wing gust: a blast of wind pushes you back while feathers fly at two heights (jump the low row or duck the high).
 //   Phase 2: pillars come in a sweeping sequence; the gust throws three rows of feathers.
 // ═════════════════════════════════════════════════
+const endBosses=createEndBossAttacks({
+ target:()=>player,random:()=>Math.random(),surfaceAt:(...args)=>surfaceAt(...args),
+ addPart:(...args)=>addPart(...args),shockwave:(...args)=>shockwave(...args),
+ groundHazard:(e,...args)=>groundHazard(...args),
+ force:(e,kind)=>applyEndBossForce(e,player,kind),
+ schedule:(ms,e,event)=>game.timers.push({t:ms,fn:()=>endBosses.execute(e,event)}),
+ shoot:(e,angle,speed,o)=>{
+  const opts={...o};if(o.visual)opts.draw=({feather:featherShot,soul:soulShot})[o.visual];
+  shoot(e,angle,speed,opts);
+ }
+},earlyBosses.groups.gravekeeper);
 const seraph = {
-  hp: 2400, xp: 150, w: 50, h: 76, flying: true, isBoss: true, armor: true, rest: 800, soul: SOULS[5], label: 'The Seraph',
-  attacks: {
-    pillars: { windup: 600, active: 200, recover: 650, dmg: 0, pose: 'raise',
-      onStart: e => { if (e.phase2) { const dir = Math.sign(player.x - e.wx) || 1; for (let i = 0; i < 7; i++) groundHazard(e.wx + dir * (i - 1) * 110, 'pillar', 900, { warn: 650 + i * 170, active: 320, dmg: 20, w: 40 }); }
-        else for (let i = -1; i <= 1; i++) groundHazard(player.x + i * 150, 'pillar', 900, { warn: 850, active: 380, dmg: 20, w: 44 }); } },
-    dive: { heavy: true, windup: 700, active: 1600, recover: 1100, dmg: 24, untilLand: true, pose: 'dive',
-      windupMove: e => { e.vy = -3; e.vx *= .8; },
-      onStart: e => { const tx = player.x, ty = floorAt(player.x) - e.h / 2, d = Math.hypot(tx - e.wx, ty - e.y) || 1; e.dv = { vx: (tx - e.wx) / d * 13, vy: (ty - e.y) / d * 13, ty }; e.dir = Math.sign(tx - e.wx) || e.dir; },
-      move: e => { e.vx = e.dv.vx; e.vy = e.dv.vy; if (e.y >= e.dv.ty - 2 || e.stateT > 1400) { e.y = e.dv.ty; e.vx = 0; e.vy = 0; shockwave(e, 120, 14, '#ffe6a0'); e.state = 'recover'; e.stateT = 0; } },
-      box: e => ({ x: e.wx + e.dir * 10, y: e.y + 10, w: 40, h: 60 }) },
-    gust: { windup: 650, active: 700, recover: 600, dmg: 0, pose: 'gust',
-      onStart: e => { const rows = e.phase2 ? [-30, 0, 26] : [-28, 18], skip = Math.floor(Math.random() * rows.length);
-        rows.forEach((oy, i) => { if (i === skip && rows.length > 2) return; for (let k = 0; k < 3; k++) game.timers.push({ t: k * 120, fn: () => { if (e.dead) return; shoot(e, 0, 0, { wx: e.wx + e.dir * 20, y: player.y + oy, vx: e.dir * 6.5, vy: 0, r: 6, dmg: 13, col: '#ffe6a0', draw: featherShot, life: 160 }); } }); }); },
-      move: e => { e.vx = 0; e.vy = 0; if (Math.abs(player.x - e.wx) < 420 && !player.dashing) player.vx += e.dir * .35; if (e.animT % 2 === 0) addPart(e.wx + e.dir * 40, e.y + (Math.random() - .5) * 60, '#fff4d0', 1, 3); } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = seraph.attacks;
-    if (e.state === 'chase') { e.orbit += .011; hoverTo(e, player.x + Math.cos(e.orbit) * 180, Math.min(player.y - 120, floorAt(player.x) - 150), .24, 2.6); }
-    if (e.cool <= 0) e.begin(pick(e, [[A.pillars, 3], [A.dive, dist < 380 ? 3 : 1], [A.gust, 2]]));
-  },
+  ...BOSS_STATS.seraph,
+  ...endBosses.groups.seraph,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, t = e.animT, flap = pose === 'dive' && st === 'active' ? -.8 : pose === 'gust' && st === 'active' ? .9 : Math.sin(t * .12) * .25;
     glow(0, -48, '#ffe6a0', 16, .6); ctx.strokeStyle = '#ffe6a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, -50, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();   // halo
@@ -839,28 +673,8 @@ const seraph = {
 //   Phase 2: the eye opens fully — it chains attacks back to back and tentacles rise in rings.
 // ═════════════════════════════════════════════════
 const devourer = {
-  hp: 3600, xp: 250, w: 110, h: 100, flying: true, isBoss: true, armor: true, rest: 750, soul: SOULS[8], label: 'Soul Devourer',
-  attacks: {
-    devour: { heavy: true, windup: 700, active: 1700, recover: 900, dmg: 34, pose: 'mouth',
-      windupMove: e => { e.vx *= .85; hoverTo(e, e.wx, player.y - 14 * e.size, .5, 3.5); },     // sinks until its maw is level with you
-      move: e => { e.vx = 0; e.vy = (player.y - 14 * e.size - e.y) * .1; const dx = e.wx - player.x;
-        if (Math.abs(dx) < 520 && !player.dashing) player.vx += Math.sign(dx) * .55;
-        if (e.animT % 2 === 0) addPart(player.x + (Math.random() - .5) * 60, player.y + (Math.random() - .5) * 40, '#b05aff', 1, 3); },
-      box: e => ({ x: e.wx + e.dir * 38 * e.size, y: e.y + 14 * e.size, w: 70 * e.size, h: 54 * e.size }) },
-    tentacles: { windup: 600, active: 200, recover: 700, dmg: 0, pose: 'eye',
-      onStart: e => { const xs = e.phase2 ? [-240, -160, -80, 0, 80, 160, 240] : [-150, 0, 150, 300 * (Math.random() < .5 ? -1 : 1)];
-        xs.forEach((dx, i) => groundHazard(player.x + dx, 'tentacle', 150, { warn: 700 + (e.phase2 ? Math.abs(dx) * 1.6 : i * 90), active: 420, dmg: 22, w: 32 })); } },
-    barrage: { windup: 650, active: 900, recover: 700, dmg: 0, pose: 'eye', track: true,
-      onStart: e => { const waves = e.phase2 ? 4 : 3;
-        for (let w = 0; w < waves; w++) game.timers.push({ t: w * 260, fn: () => { if (e.dead) return; for (let i = 0; i < 4; i++) { const a = Math.atan2(player.y - e.y, player.x - e.wx) + (i - 1.5) * .45; shoot(e, a, 3.4, { dmg: 13, r: 6, col: '#b05aff', homing: .025, draw: soulShot, life: 260 }); } } }); },
-      move: e => { e.vx *= .9; e.vy *= .9; } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face(); const A = devourer.attacks;
-    hoverTo(e, player.x + (e.wx > player.x ? 150 : -150), floorAt(player.x) - 140 + Math.sin(e.animT * .03) * 16, .12, 1.6);
-    if (e.cool <= 0) e.begin(dist < 260 ? pick(e, [[A.devour, 3], [A.tentacles, 2], [A.barrage, 1]]) : pick(e, [[A.barrage, 3], [A.tentacles, 3], [A.devour, 1]]));
-    if (e.phase2 && e.cool > 300) e.cool = 300;                          // phase 2: no rest between attacks
-  },
+  ...BOSS_STATS.devourer,
+  ...endBosses.groups.devourer,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, t = e.animT;
     const open = pose === 'mouth' ? (st === 'windup' ? e.prog : st === 'active' ? 1 : 1 - e.prog) : .15 + Math.sin(t * .05) * .05;
@@ -886,35 +700,20 @@ const devourer = {
   },
 };
 
-export const BOSSES = { roadwarden, hollowstag, gravekeeper, toadking, artificer, rimetroll, mirrorknight, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
+// The Archivist seals rows of names; the Sovereign attacks in alternating lanes.
+const archivist={...gravekeeper,...BOSS_STATS.archivist,...endBosses.groups.archivist,draw(c,e){gravekeeper.draw(c,e);c.strokeStyle='#d7bb80';c.lineWidth=2;c.beginPath();c.ellipse(0,-e.type.h*.32,22,10,0,0,Math.PI*2);c.stroke();for(let i=0;i<4;i++){c.save();const a=e.animT*.035+i*Math.PI/2;c.translate(Math.cos(a)*30,Math.sin(a)*18-18);c.rotate(a);c.fillStyle='#dfcaa1';c.fillRect(-5,-7,10,14);c.restore();}}};
+const sovereign={...devourer,...BOSS_STATS.sovereign,...endBosses.groups.sovereign,draw(c,e){devourer.draw(c,e);c.fillStyle='#d2ad68';c.beginPath();c.moveTo(-35,-40);c.lineTo(-43,-65);c.lineTo(-16,-51);c.lineTo(0,-72);c.lineTo(16,-51);c.lineTo(43,-65);c.lineTo(35,-40);c.closePath();c.fill();c.fillStyle='#463344';c.fillRect(-31,-45,62,5);}};
+export function bossShotRenderer(id){const rows={clod:clodShot,glob:globShot,bomb:bombShot,ice:iceShot,phantom:phantomShot,thorn:thornShot,saw:sawShot,feather:featherShot,soul:soulShot};return Object.hasOwn(rows,id)?rows[id]:null;}
+export const BOSSES = { archivist, sovereign, roadwarden, hollowstag, gravekeeper, toadking, artificer, rimetroll, mirrorknight, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };
 for(const [id,type] of Object.entries(BOSSES))type.hurtId=id;
 turret.hurtId='turret';
 for (const b of Object.values(BOSSES)) for (const [k, a] of Object.entries(b.attacks)) a.name = k;
 
 // Additional telegraphed patterns. Existing signature moves stay in the rotation.
 // Different regional hazards demand different spacing; each has a punish window.
-export function challengeType(type, pattern, elite=false) {
-  const original=type.ai;
-  const style=pattern||({skeleton:'bones',blood_knight:'fire',necromancer:'pillar',bat:'roots',ghost:'nova',gargoyle:'steam'}[type.base||type.hurtId]||'bones');
-  const sequence=[
-    {name:'delayed pursuit',heavy:true,windup:780,active:180,recover:elite?650:850,dmg:0,track:true,
-      onStart:e=>{const x=player.x;for(const [i,dx] of [0,-85,85].entries())groundHazard(x+dx,style,style==='fire'||style==='poison'?20:65,{warn:500+i*200,active:270,dmg:elite?9:15,w:38});}},
-    {name:'rolling barrage',windup:560,active:240,recover:elite?700:900,dmg:0,
-      onStart:e=>{const x=player.x,dir=Math.sign(x-e.wx)||1;for(let i=0;i<(elite?3:5);i++)groundHazard(x+dir*(i-1)*65,style,style==='fire'||style==='poison'?20:80,{warn:550+i*150,active:260,dmg:elite?8:14,w:34});}},
-    {name:'crossfire',heavy:true,windup:850,active:160,recover:1050,dmg:0,
-      onStart:e=>{const a=Math.atan2(player.y-e.y,player.x-e.wx);for(let i=-1;i<=1;i++)shoot(e,a+i*.32,4.2,{dmg:elite?8:13,r:5,col:'#ffb36a',life:150});}}
-  ];
-  return {...type,ai(e,dt){
-    const {dist,dy}=e.toPlayer();
-    if(e.cool<=0&&dist<360&&Math.abs(dy)<150&&!e.hidden){
-      e.challengeTurn=(e.challengeTurn||0)+1;
-      if(e.challengeTurn%(elite?4:3)===0){
-        const i=(Math.floor(e.challengeTurn/(elite?4:3))-1+(e.phase2?1:0))%sequence.length;
-        e.begin(sequence[i]);return;
-      }
-    }
-    original(e,dt);
-  }};
+export function challengeType(type,pattern,elite=false){
+ const original=type.ai,sequence=createChallengeAttacks(type,pattern,elite,{target:()=>player,shoot,groundHazard:(e,...args)=>groundHazard(...args)});
+ return {...type,sharedChallengeAttacks:sequence,ai(e,dt){challengeAI(e,dt,sequence,elite,original);}};
 }
 
 // Cosmetic armour, masks and magical apparatus keep the original body and weapon motion.

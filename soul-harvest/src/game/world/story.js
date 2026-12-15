@@ -3,12 +3,16 @@ import { VW, cam, ctx } from '../core/state.js';
 import { worldToScreen } from '../core/util.js';
 import { player } from '../entities/player.js';
 import { MAPS, QUESTS, REGIONS } from './maps.js';
+import { campaignState } from './storyProgress.js';
+import { findRoute, nearestObjective } from './storyRoute.js';
+import { ET, REGION_FOES } from '../entities/enemyTypes.js';
 
 //
 // Story: the Soul Devourer woke under the world and harvests the souls of the dead; its eight Wardens hold the
 // harvest in place. The knight is Soulbound — able to carry the souls it frees — and Elder Maren in Haven sends it
 // to break the Wardens one by one, open the Abyss and end the harvest. Each chapter = one region's great boss
 // (their flags already exist); beating it plays a chapter card and points at the next.
+// The Echoing Frontier extends the campaign beyond the original eight Wardens.
 //
 // Guide: for the main chapter and the tracked side quest, work out the map to reach, route there through the
 // portals (respecting sealed doors), and say which door to take; an arrow in the world points at that door or
@@ -38,62 +42,79 @@ export const CHAPTERS = [
   { n: 7, title: 'The Last Seal', flag: 'seraph', goal: 'Defeat the Seraph',
     lore: 'The Seraph guarded the seal for the Devourer, not against it. The way into the Abyss stands open.' },
   { n: 8, title: 'The Harvest Ends', flag: 'devourer', goal: 'Defeat the Soul Devourer',
-    lore: 'The Devourer unravels. Every soul it ever harvested rises free. The harvest is over.' },
+    lore: 'The Devourer unravels. The harvested souls rise free, but unfamiliar voices echo beyond the Abyss. Follow them into the Echoing Frontier.' },
 ];
-export const EPILOGUE = 'The harvest is over — but the dead still wander. Explore every secret and master every weapon.';
+CHAPTERS.push(
+  {n:9,title:'Names in the Ash',flag:'echo_archivist',goal:'Defeat the Nameless Archivist',lore:'The Archive cracks open. The stolen names return, but the Hollow Sovereign waits beyond its doors.'},
+  {n:10,title:'The Empty Throne',flag:'echo_sovereign',goal:'Defeat the Hollow Sovereign',lore:'The empty throne shatters. No king may own the memories of the dead. Their names are their own again.'}
+);
+export const EPILOGUE = 'The harvest and the forgotten kingdom have fallen. The Tower of Ascension is now open. Explore every secret and master every weapon.';
 
 // where each chapter's boss lives
 const BOSS_MAP = {}; for (const [id, m] of Object.entries(MAPS)) if (m.boss && m.boss.flag) BOSS_MAP[m.boss.flag] = id;
-export const chapterNow = flags => CHAPTERS.find(c => !flags[c.flag]) || null;
+export const chapterNow = flags => campaignState(CHAPTERS, flags).next;
 
-// shortest way from one map to another through portals (sealed doors only if `open`); returns the first portal
-function route(from, to, flags, open = false) {
-  if (from === to) return { here: true, hops: 0 };
-  const prev = { [from]: null }, q = [from];
-  while (q.length) {
-    const m = q.shift(); if (m === to) break;
-    for (const p of (MAPS[m] && MAPS[m].portals) || []) {
-      if (!MAPS[p.to] || p.to in prev) continue;
-      if (!open && p.need && !flags[p.need]) continue;
-      prev[p.to] = { m, p }; q.push(p.to);
-    }
-  }
-  if (!(to in prev)) return null;
-  let cur = to, hops = 0, first = null;
-  while (prev[cur]) { first = prev[cur].p; hops++; if (prev[cur].m === from) break; cur = prev[cur].m; }
-  return { first, hops };
-}
-const mapsWithFoe = type => Object.entries(MAPS).filter(([, m]) => (m.spawns || []).some(s => s.t === type)).map(([id]) => id);
+// Use the same directed portal prerequisites as the world interaction.
+const route=(from,to,flags,open=false)=>findRoute(MAPS,from,to,flags,open);
+const mapsWithFoe=type=>Object.entries(MAPS).filter(([,m])=>(m.spawns||[]).some((s,i)=>{
+  const rf=REGION_FOES[m.region],id=rf?.[s.t]&&i%3!==2?rf[s.t]:s.t,t=ET[id];
+  return id===type||t?.base===type||t?.hurtId===type;
+})).map(([id])=>id);
 const giverMap = qid => Object.entries(MAPS).find(([, m]) => (m.npcs || []).some(n => n.kind === 'quest' && n.quest === qid));
 const itemMap = qid => Object.entries(MAPS).find(([, m]) => (m.qitems || []).some(q => q[2] === qid));
 
 // a target → where it is and how to get there from here
-function guide(from, flags, toMap, spot) {
+function guide(from, flags, toMap, spot, seen = new Set()) {
   if (!toMap || !MAPS[toMap]) return null;
-  const m = MAPS[toMap], where = `${m.name} · ${(REGIONS[m.region] || {}).name || ''}`;
-  let r = route(from, toMap, flags), sealed = false;
-  if (!r) { r = route(from, toMap, flags, true); sealed = true; }
-  if (!r) return { where, step: 'Find a way there', toMap };
+  const m = MAPS[toMap], region=REGIONS[m.region]?.name, where = region&&region!==m.name?`${m.name} · ${region}`:m.name;
+  const r = route(from,toMap,flags)||route(from,toMap,flags,true);
+  if (!r) return { where, step: 'No open route. Check the quest prerequisites or continue the story.', toMap };
   if (r.here) return { where, step: spot ? (spot.x > player.x ? 'It\'s here — ahead →' : 'It\'s here — ← behind you') : 'It\'s here', toMap, point: spot, here: true };
   const p = r.first;
-  return { where, step: `${sealed ? 'Sealed for now — ' : ''}${p.x > player.x ? '→' : '←'} take the door to ${p.label || MAPS[p.to].name}${r.hops > 1 ? ` (${r.hops} areas away)` : ''}`, toMap, point: { x: p.x, y: p.y - 30 }, door: p.label || MAPS[p.to].name };
+  const label=p.label||MAPS[p.to].name;
+  const blocked=r.blocked,atGate=blocked?.from===from&&blocked.portal===p;
+  const need=blocked?.portal.need, prereq=BOSS_MAP[need];
+  if(prereq&&prereq!==toMap&&!seen.has(need)){
+    const nextSeen=new Set(seen);nextSeen.add(need);
+    const boss=MAPS[prereq].boss, g=guide(from,flags,prereq,{x:boss.x,y:boss.y-40},nextSeen);
+    if(g)return {...g,step:'First defeat '+boss.name+' · '+g.step};
+  }
+  const why=blocked?.portal.sealMsg||(blocked?.portal.need?.startsWith('trial_')?'Complete the regional adventure first.':'Complete the required encounter first.');
+  return {where,step:atGate?'Sealed — '+label+': '+why:(p.x>player.x?'→':'←')+' take the door to '+label+(r.hops>1?' ('+r.hops+' areas away)':'')+(blocked?' · later gate: '+(blocked.portal.label||MAPS[blocked.portal.to].name):''),toMap,point:atGate?null:{x:p.x,y:p.y-30},door:label,blocked:blocked?{map:blocked.from,need:blocked.portal.need}:null};
 }
 
 // the main chapter: { n, title, goal, where, step, point }
 // trial(region) → { done, name, killed, kills, found, relics, relic, level, playerLevel } (world.trialProgress)
-export function mainObjective(from, flags, trial) {
+// Guide unfinished requirements instead of the sealed boss entrance.
+export function trialObjective(from,flags,t,prog){
+ const region=t.region, where=REGIONS[region]?.name||region;
+ const left=[t.killed<t.kills&&`${t.killed}/${t.kills} foes slain`,t.found<t.relics&&`${t.found}/${t.relics} ${t.relic}s`,t.playerLevel<t.level&&`reach Lv ${t.level}`].filter(Boolean);
+ if(t.done)return {id:'trial:'+region,name:t.name,goal:t.name,done:true,progress:'Complete',where,step:'Adventure complete'};
+ const candidates=Object.entries(MAPS).filter(([,m])=>m.region===region&&!m.mode&&!m.legendary&&!m.curse&&!m.boss?.secret);
+ const relics=candidates.flatMap(([id,m])=>(m.relics||[]).flatMap(([x,y],i)=>prog?.relics?.has(id+'#'+i)?[]:[{map:id,point:{x,y:y-20}}]));
+ const hunts=candidates.filter(([,m])=>m.spawns?.length).map(([id])=>({map:id,point:null}));
+ const relic=t.found<t.relics?nearestObjective(MAPS,from,flags,relics,player.x):null;
+ const hunt=t.killed<t.kills||t.playerLevel<t.level?nearestObjective(MAPS,from,flags,hunts,player.x):null;
+ const target=relic||hunt;
+ const fallback=(t.found<t.relics?relics[0]:null)||hunts[0]||{map:candidates[0]?.[0]};
+ const g=guide(from,flags,(target||fallback).map,(target||fallback).point);
+ let step=g?.step||'Continue the story to unlock this region.';
+ if(target&&g?.here)step=relic?'Collect the marked '+t.relic:hunt?'Hunt foes here'+(t.playerLevel<t.level?' and gain XP':''):step;
+ if(!left.length)step='Requirements met — adventure unlock pending';
+ return {id:'trial:'+region,name:t.name,goal:t.name,trial:t.name,todo:left.join(' · '),progress:left.join(' · ')||'Requirements met',where,...g,step,...(!left.length?{point:null}: {})};
+}
+export function mainObjective(from, flags, trial, prog) {
   const c = chapterNow(flags);
-  if (!c) return { done: true, n: 9, title: 'Epilogue', goal: 'Explore every secret', where: '', step: '' };
-  const toMap = BOSS_MAP[c.flag], b = MAPS[toMap] && MAPS[toMap].boss, region = MAPS[toMap] && MAPS[toMap].region, t = trial && region && trial(region);
-  if (t && !t.done) {                                                 // the boss room is sealed until its region's trial is done
-    const gate = Object.entries(MAPS).find(([, m]) => (m.portals || []).some(p => p.need === 'trial_' + region));
-    const door = gate && gate[1].portals.find(p => p.need === 'trial_' + region);
-    const left = [t.killed < t.kills && `${t.killed}/${t.kills} foes slain`, t.found < t.relics && `${t.found}/${t.relics} ${t.relic}s`, t.playerLevel < t.level && `reach Lv ${t.level}`].filter(Boolean);
-    const g = gate ? guide(from, flags, gate[0], door && { x: door.x, y: door.y - 40 }) : null;
-    const inRegion = MAPS[from] && MAPS[from].region === region;
-    return { ...c, ...(g || {}), trial: t.name, goal: `${c.goal} — first unseal the way: ${t.name}`, todo: left.join(' · ') || 'Trial complete — the seal breaks',
-      step: inRegion ? `Hunt foes and find ${t.relic}s across ${(REGIONS[region] || {}).name}` : g && g.step, where: `${(REGIONS[region] || {}).name || ''}` };
+  if (!c) return { done: true, n: campaignState(CHAPTERS, flags).current, title: 'Epilogue', goal: 'Explore the Tower of Ascension and every secret', where: '', step: '' };
+  const toMap = BOSS_MAP[c.flag], b = MAPS[toMap]?.boss;
+  if(c.n===1&&!flags.road_warden){
+    const road=trial?.('road');
+    if(road&&!road.done)return {...c,...trialObjective(from,flags,road,prog)};
+    const id=BOSS_MAP.road_warden, boss=MAPS[id]?.boss;
+    if(boss)return {...c,...guide(from,flags,id,{x:boss.x,y:boss.y-40}),goal:'Defeat the Road Warden to reach Crimson Keep'};
   }
+  const region=MAPS[toMap]?.region,t=region&&trial?.(region);
+  if(t&&!t.done)return {...c,...trialObjective(from,flags,t,prog)};
   return { ...c, ...guide(from, flags, toMap, b && { x: b.x, y: b.y - 40 }) };
 }
 // the tracked side quest: { id, name, progress, ready, where, step, point }
@@ -104,11 +125,11 @@ export function sideObjective(from, flags, prog, qid, info) {
   if (ready || q.kind === 'free') { const g = giverMap(qid); if (g) { const n = g[1].npcs.find(x => x.quest === qid); target = [g[0], { x: n.x, y: n.y - 50 }]; } }
   else if (q.kind === 'find') { const g = itemMap(qid); if (g) { const it = g[1].qitems.find(x => x[2] === qid); target = [g[0], { x: it[0], y: it[1] - 20 }]; } }
   else if (q.kind === 'hunt') {                                                   // the nearest map where that foe lives
-    const maps = mapsWithFoe(q.type); if (maps.includes(from)) target = [from, null];
+    const maps = mapsWithFoe(q.type).filter(id=>!MAPS[id].mode&&!MAPS[id].legendary&&!MAPS[id].curse&&MAPS[id].region!=='lair'); if (maps.includes(from)) target = [from, null];
     else { let best = null; for (const id of maps) { const r = route(from, id, flags); if (r && (!best || r.hops < best.h)) best = { id, h: r.hops }; } if (best) target = [best.id, null]; }
   }
   const g = target ? guide(from, flags, target[0], target[1]) : null;
-  return { id: qid, name: q.name, who: q.who, ready, progress: ready ? `Return to ${q.who}` : info.progress, ...(g || {}), step: g ? (q.kind === 'hunt' && !ready && g.here ? 'They roam this area — hunt them here' : g.step) : '' };
+  return { id: qid, name: q.name, who: q.who, ready, progress: ready ? `Return to ${q.who}` : info.progress, ...(g || {}), step: g ? (q.kind === 'hunt' && !ready && g.here ? 'They roam this area — hunt them here' : g.step) : (q.kind==='hunt'?'No reachable hunting area — continue the story to unlock one.':'Objective location unavailable.') };
 }
 
 // arrows in the world: a bobbing marker over the door / goal when on screen, an edge arrow when off screen

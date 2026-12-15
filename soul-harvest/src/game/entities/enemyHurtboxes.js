@@ -26,6 +26,7 @@ export const HURT_PROFILES={
  turret:[[0,0,24,26],[10,-3,12,6]]
 };
 const extra={
+ echo_knight:[[0,-23,18,15]],echo_wisp:[[0,0,16,24]],echo_scribe:[[0,-21,16,14]],
  bramble_husk:[[0,-33,20,10]],crypt_ghoul:[[0,-23,22,16]],rot_walker:[[1,2,22,20]],
  tinker_bones:[[-6,-25,4,16]],frost_skeleton:[[0,-35,18,16],[-12,-12,10,10],[12,-12,10,10]],void_husk:[[0,-35,24,20]],
  briar_bat:[[0,12,12,12]],plague_bat:[[0,5,22,22]],brass_bat:[[0,-8,18,5]],frost_bat:[[0,-7,12,8]],void_bat:[[0,15,20,16]],
@@ -36,7 +37,7 @@ const extra={
 };
 function rotated(x,y,w,h,a,ox=0,oy=0){const c=Math.cos(a),s=Math.sin(a);return [ox+x*c-y*s,oy+x*s+y*c,Math.abs(w*c)+Math.abs(h*s),Math.abs(w*s)+Math.abs(h*c)];}
 function localZones(e,key){
- const a=(HURT_PROFILES[key]||[[0,0,(e.w||22)/(e.size||1),(e.h||36)/(e.size||1)]]).slice(),t=e.animT||0,st=e.state,pose=e.atk?.pose,p=e.prog||0;
+ const a=(HURT_PROFILES[key==='archivist'?'gravekeeper':key==='sovereign'?'devourer':key]||[[0,0,(e.w||22)/(e.size||1),(e.h||36)/(e.size||1)]]).slice(),t=e.animT||0,st=e.state,pose=e.atk?.pose,p=e.prog||0;
  if(key==='bat'||key==='gargoyle'){
   const bat=key==='bat',fl=bat?(st==='active'?.9:Math.sin(t*.35)*.45):(st==='active'?-.9:st==='windup'?.6:Math.sin(t*.2)*.3);
   for(const side of [-1,1])for(const [x,y,w,h] of (bat?[[12,-3,16,9],[23,1,13,8]]:[[13,-6,16,14],[25,0,15,13]]))a.push(rotated(side*x,y,w,h,bat?-side*fl:side*fl));

@@ -59,6 +59,7 @@ export const MAPS = {
       { kind: 'merchant', x: 1200, y: 350, name: 'Mortimer · Rare Goods', need: 'mortimer' },
       { kind: 'potions', x: 360, y: 350, name: 'Mira · Potions' },
       { kind: 'smith', x: 720, y: 350, name: 'Gorran · Blacksmith' },
+      { kind: 'stash', x: 990, y: 350, name: 'Personal storage chest' },
     ],
     chests: [{ id: 'belltower_chest', x: 1470, y: 130, gear: ['hands', 'gilded_gauntlets'], gold: 200 }],
   },
@@ -606,13 +607,30 @@ for (const [region,from,exit,to,entry,outerName,arenaName,bossType,bossName,hp,f
  ['sanctuary','The Fallen Observatory','sanc1','sanc_sunfall_bow','bow','gargoyle','ghost'],
  ['abyss','The Nameless Cathedra','abyss1','abyss_null_daggers','daggers','blood_knight','necromancer'],
  ];
+// Pick a supported, accessible doorway site without covering an NPC or another interaction.
+export function expeditionEntrance(map,preferred){
+ const center=preferred[0]+Math.min(preferred[2]-60,Math.max(60,preferred[2]*.43));
+ const objects=[...(map.npcs||[]).map(n=>({...n,clearance:160})),...(map.portals||[]).map(p=>({...p,clearance:120})),...(map.waystone?[{...map.waystone,clearance:120}]:[]),...(map.chests||[]).map(c=>({...c,clearance:120}))];
+ const candidates=[];
+ for(const [left,y,width] of map.ground){
+  if(y!==map.floor||width<120)continue;
+  const start=left+60,end=left+width-60;
+  for(const x of new Set([Math.max(start,Math.min(end,center)),...Array.from({length:Math.floor((end-start)/10)+1},(_,i)=>start+i*10),end])){
+   if(objects.some(o=>Math.abs(o.y-y)<75&&Math.abs(o.x-x)<o.clearance))continue;
+   if(map.ground.some(([gx,gy,gw,gh])=>gx<x+24&&gx+gw>x-24&&gy<y&&gy+gh>y-65))continue;
+   candidates.push({x,y,d:Math.abs(x-center)});
+  }
+ }
+ candidates.sort((a,b)=>a.d-b.d||a.x-b.x);
+ if(!candidates.length)throw Error('No clear expedition doorway in '+map.name);
+ return candidates[0];
+}
  for(const [region,name,sourceId,gear,weapon,walker,flyer] of EXPEDITIONS){
    const src=MAPS[sourceId],id=region+'_expedition', deep=region+'_reliquary',floor=760,w=6800;
    // Add an entrance to an existing surface, never alter its geometry or portal IDs.
    const g=src.ground.filter(a=>a[1]===src.floor&&a[2]>=200).sort((a,b)=>b[2]-a[2])[0]||src.ground[0];
-   let x=g[0]+Math.min(g[2]-60,Math.max(60,g[2]*.43));
-   for(let k=0;k<12&&src.portals.some(p=>Math.abs(p.x-x)<90&&Math.abs(p.y-g[1])<60);k++)x+=x+100<g[0]+g[2]-40?100:-180;
-   src.portals.push({id:'expedition',x,y:g[1],to:id,at:'west',label:name});
+   const {x,y}=expeditionEntrance(src,g);
+   src.portals.push({id:'expedition',x,y,to:id,at:'west',label:name});
    const ground=[[0,floor,1800,40],[1920,floor,1780,40],[3820,floor,2980,40],[750,680,360,80],[2600,660,350,100],[4700,680,320,80],[5500,600,380,160]];
    const plats=[[160,680,120],[370,600,120],[580,520,140],[850,490,150],[1100,570,140],[1400,680,150],[1700,690,180],[1880,650,180],
      [2200,680,130],[2450,580,140],[2700,500,140],[2950,580,150],[3200,670,150],[3560,690,180],[3740,650,180],
@@ -651,7 +669,7 @@ MAPS.lair_gate={name:'The Severed Gate',region:'lair',theme:'keep',w:2200,h:620,
 MAPS.haven.portals.push({id:'lair',x:80,y:350,to:'boss_lair',at:'shortcut',label:'Lair of the Seven (shortcut)',need:'lair_gate_clear',sealMsg:'Find the Lair beyond the Soul Devourer and defeat its Gatekeeper.'});
 const LAIR_DOORS=[
  ['morph','Monday · Vhalor','abyss',2300],
- ['beast','Tuesday · Grommaw','wood',2600],
+ ['beast','Tuesday · Grommaw','forest',2600],
  ['speed','Wednesday · Sylith','clock',2000],
  ['summon','Thursday · Morvane','crypt',2200],
  ['magic','Friday · Astrael','sanctuary',2400],
@@ -684,6 +702,32 @@ for(const d of CURSED_DUNGEONS){
 }
 export const SECRET_BOSSES=[{"id":"echo","name":"The Unremembered King","source":"crypt_reliquary","region":"crypt","t":"gravekeeper","pattern":"bones","lvl":28,"hp":5600,"reward":"mythic_circlet"},{"id":"glass","name":"The Glass Saint","source":"sanctuary_reliquary","region":"sanctuary","t":"mirrorknight","pattern":"pillar","lvl":30,"hp":6800,"reward":"mythic_mantle"},{"id":"star","name":"The Last Star","source":"abyss_reliquary","region":"abyss","t":"devourer","pattern":"tentacle","lvl":33,"hp":8200,"reward":"mythic_plate"}];
 for(const d of SECRET_BOSSES){const src=MAPS[d.source],id='secret_'+d.id,x=src.w-180,y=src.floor;src.portals.push({id:'secret',x,y,to:id,at:'west',label:'Sealed Echo',need:'devourer',sealMsg:'The final harvest must end first.'});MAPS[id]={name:d.name+' — Hidden Sanctum',region:d.region,theme:src.theme,w:2000,h:620,floor:580,lvl:d.lvl,foe:1.35,ground:[[0,580,2000,40]],plats:[[360,500,150],[900,460,160],[1450,500,150]],portals:[{id:'west',x:40,y:580,to:d.source,at:'secret',label:'Return'}],spawns:[],boss:{t:d.t,x:1100,y:580,hp:d.hp,name:d.name,flag:id,pattern:d.pattern,appearance:d.region,secret:true,reward:d.reward}};}
+// Post-harvest campaign: the Echoing Frontier.
+REGIONS.echo={name:'The Echoing Frontier',lvl:'24–30'};
+MAPS.abyss2.portals.push({id:'echo_frontier',x:1050,y:580,to:'echo_frontier',at:'west',label:'The Echoing Frontier',need:'devourer',sealMsg:'End the original harvest first.'});
+MAPS.echo_frontier={name:'The Ashen Crossing',region:'echo',theme:'abyss',w:5600,h:800,floor:760,lvl:24,foe:1.45,
+ ground:[[0,760,1750,40],[1880,760,1820,40],[3830,760,1770,40]],plats:[[350,680,160],[650,600,160],[1000,520,180],[1500,680,180],[1720,650,200],[2050,680,150],[2450,600,160],[2850,520,160],[3400,680,200],[3660,650,200],[4100,680,160],[4450,600,180],[4850,520,180]],
+ portals:[{id:'west',x:40,y:760,to:'abyss2',at:'echo_frontier',label:'Heart of the Abyss'},{id:'east',x:5560,y:760,to:'echo_archive',at:'west',label:'Archive of Lost Names'}],
+ waystone:{id:'echo_frontier',x:160,y:760,name:'The Ashen Crossing'},
+ npcs:[{x:320,y:760,kind:'quest',quest:'echo_scout'},{x:460,y:760,kind:'quest',quest:'echo_guard'}],
+ spawns:[{t:'echo_knight',x:650,y:760},{t:'echo_wisp',x:1050,y:400},{t:'gargoyle',x:1500,y:570},{t:'echo_scribe',x:2400,y:760,elite:true},{t:'echo_knight',x:2950,y:760},{t:'echo_wisp',x:3450,y:550},{t:'echo_scribe',x:4100,y:760},{t:'echo_knight',x:4900,y:760,elite:true},{t:'gargoyle',x:5300,y:580}],
+ chests:[{id:'echo_crossing_cache',x:1080,y:520,gold:900}]};
+MAPS.echo_archive={name:'Archive of Lost Names',region:'echo',theme:'crypt',w:3600,h:620,floor:580,lvl:27,foe:1.6,
+ ground:[[0,580,3600,40]],plats:[[420,500,160],[780,420,160],[1200,340,180],[1600,500,180],[2100,420,160],[2600,500,180]],
+ portals:[{id:'west',x:40,y:580,to:'echo_frontier',at:'east',label:'The Ashen Crossing'},{id:'east',x:3560,y:580,to:'echo_throne',at:'west',label:'The Empty Throne',need:'echo_archivist',sealMsg:'Defeat the Archivist first.'}],
+ spawns:[{t:'echo_wisp',x:550,y:370},{t:'echo_scribe',x:850,y:580},{t:'echo_knight',x:1450,y:580,elite:true}],
+ boss:{t:'archivist',x:2850,y:580,name:'THE NAMELESS ARCHIVIST',hp:7400,flag:'echo_archivist',pattern:'bones',appearance:'crypt',drop:['weapon','echo_quill']},
+ chests:[{id:'echo_archive_cache',x:1280,y:340,gold:1200}]};
+MAPS.echo_throne={name:'The Empty Throne',region:'echo',theme:'abyss',w:2600,h:620,floor:580,lvl:30,foe:1.8,
+ ground:[[0,580,2600,40]],plats:[[420,500,160],[1050,480,180],[1830,500,160]],
+ portals:[{id:'west',x:40,y:580,to:'echo_archive',at:'east',label:'Archive of Lost Names'}],
+ spawns:[],boss:{t:'sovereign',x:1550,y:580,name:'THE HOLLOW SOVEREIGN',hp:10500,flag:'echo_sovereign',pattern:'tentacle',appearance:'abyss',drop:['weapon','echo_crownblade']}};
+// Repeatable Tower of Ascension, unlocked after the original campaign.
+REGIONS.tower={name:'Tower of Ascension',lvl:'Endless challenge'};
+MAPS.echo_throne.portals.push({id:'tower',x:2460,y:580,to:'ascension_tower',at:'west',label:'Tower of Ascension',need:'echo_sovereign',sealMsg:'Defeat the Hollow Sovereign first.'});
+MAPS.ascension_tower={name:'Tower of Ascension',region:'tower',theme:'clock',w:2200,h:620,floor:580,lvl:25,foe:1,mode:'tower',
+ ground:[[0,580,2200,40]],plats:[[400,500,170],[950,460,200],[1600,500,170]],
+ portals:[{id:'west',x:40,y:580,to:'echo_throne',at:'tower',label:'Leave tower — end attempt'}],spawns:[]};
 // Adventures: each boss region has a trial. Hunt its monsters, find its relics and reach its level to unseal the way to the boss.
 export const TRIALS = {
   road:      { name: 'Clear the Forgotten Road', kills: 12, relic: 'Pilgrim Token', relics: 2, level: 3, boss: 'road_warden', unlocks: 'the Watchtower roof', gold: 100 },
@@ -701,6 +745,12 @@ export const TRIALS = {
 //   hunt:  slay a number of one kind of monster, anywhere
 //   free:  break them out of a cage or a block of ice
 export const QUESTS = {
+ echo_guard:{name:'The Last Oath',who:'The Broken Guard',look:'knight',kind:'hunt',type:'echo_knight',count:8,intro:'The retainers still obey a dead king. Break their oath. Defeat eight of them.',active:'Eight retainers. Free them from their oath.',ready:'The oath is broken. Take my circlet, and let the old kingdom rest.',done:'The crown has no claim upon us.',reward:{gold:1400,xp:2200,gear:['head','echo_circlet']}},
+  echo_scout:{name:'Names in the Ash',who:'The Forgotten Scout',look:'scout',kind:'hunt',type:'echo_wisp',count:12,
+    intro:'The Devourer is gone, but something beyond the breach is erasing the names of the dead. Free twelve wandering souls. Their memories may survive.',
+    active:'Twelve wandering ghosts. Let their names return to the world.',
+    ready:'Their voices are returning. The Archivist must be stopped before the Sovereign can claim them again.',
+    done:'Remember the dead. Do not let the silence win.',reward:{gold:1200,xp:1800}},
   aldric: { name: 'The Lost Beads', who: 'Brother Aldric', look: 'pilgrim', kind: 'find', item: 'Prayer Beads', where: 'in Darkwood',
     intro: 'Bless you, traveller. Thieving bats took my prayer beads into Darkwood. I am too old for those woods… would you look for them?',
     active: 'The beads are somewhere in Darkwood — up high, I think. The bats like high places.',
@@ -748,3 +798,23 @@ export const SMITH = { knight_sword: 150, hunter_bow: 180, ember_wand: 200, pock
   warden_rifle: 360, rattler_mg: 420, hellmouth_bazooka: 500, sanguine_cleaver: 450, crimson_hood: 90, iron_helm: 120, chainmail: 160, shadow_robe: 220, blood_cape: 80, royal_cape: 140, ghost_shroud: 200,
   iron_gauntlets: 90, bloodied_grips: 120, iron_greaves: 110 };
 export const POTION_PRICE = { hp: 25, mp: 25 };
+
+// Resolve sign names only after every map and approach has been registered.
+// Portal IDs, coordinates, destinations and gates are save-compatible.
+export function labelWorldPortals(maps){
+ for(const [id,map] of Object.entries(maps))for(const p of map.portals||[]){
+  const target=maps[p.to];if(!target)continue;
+  const old=p.label||'',shortcut=Boolean(p.opens||p.need?.startsWith('sc_')||p.id==='sc_in'||p.id==='sc_out'||/shortcut/i.test(old)||p.id==='shortcut');
+  p.destinationName=target.name;
+  p.shortcut=shortcut;
+  if(p.dailyBoss)p.weekday=old.split(' · ')[0];
+  const note=p.dailyBoss?p.weekday+' ET':shortcut?(id===p.to?(p.id==='sc_in'?'Shortcut to far shore':'Shortcut to waystone'):'Shortcut'):map.mode==='tower'?'Ends attempt':map.mode==='curse'?'Leave dungeon':map.mode==='survival'?'Leave trial':null;
+  p.label=target.name+(note?' · '+note:'');
+ }
+}
+labelWorldPortals(MAPS);
+// Adventures unlock the entrance of the approach, not the distant final boss room.
+for(const [region,t] of Object.entries(TRIALS)){
+ const gate=Object.values(MAPS).flatMap(m=>m.portals||[]).find(p=>p.need==='trial_'+region);
+ if(gate)t.unlocks=MAPS[gate.to].name;
+}

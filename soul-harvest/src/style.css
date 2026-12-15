@@ -691,3 +691,137 @@
 .sh-create-card{width:min(100%,760px)}.sh-create-card h1{font-size:clamp(24px,5vw,34px)}.sh-create-choice{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.sh-create-choice button{padding:15px;border:1px solid #69536c;background:#241a2b;color:#ead7c4;border-radius:7px;font:700 16px 'Cinzel',Georgia,serif;cursor:pointer}.sh-create-choice button.chosen{border-color:#e5bd7c;background:#4a2e32;box-shadow:0 0 14px #c58a4733}.sh-create-confirm{display:flex;align-items:center;text-align:left;gap:10px;font:13px system-ui,sans-serif;margin-top:16px}.sh-create-confirm input{width:20px;min-height:20px;accent-color:#d5b17c}.sh-create-card .armory-body{text-align:left}.sh-create-card .armory-preview{max-width:100%;height:auto}@media(max-width:600px){.sh-create-card .armory-body{display:flex;flex-direction:column}.sh-create-card .armory-preview{max-height:170px;width:auto}.sh-create-card .armory-left{align-self:center}}
 
 .sh-game-shell{width:100%;display:flex;justify-content:center;min-width:0}.sh-game-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px max(5px,env(safe-area-inset-right)) 4px max(5px,env(safe-area-inset-left))}.sh-game-top #titlebar{flex:1;min-width:0;margin:0;letter-spacing:.12em}.sh-menu-toggle{background:#241327;border:1px solid #78556e;color:#e8c870;border-radius:4px;padding:6px 12px;font:600 11px Cinzel,Georgia,serif;cursor:pointer;flex:none}.sh-main-menu{display:flex;flex-direction:column;gap:10px}.sh-main-menu .sh-auth-primary,.sh-main-menu .sh-auth-copy,.sh-main-menu .sh-auth-logo,.sh-main-menu .sh-auth-note{margin:0}.sh-menu-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sh-pause{max-width:350px;display:grid;gap:12px}.sh-party-panel button:not(.sh-auth-primary){padding:9px 12px;margin:4px;border:1px solid #80607d;background:#302038;color:#e5ccab;border-radius:5px;cursor:pointer;font:600 13px system-ui,sans-serif}.sh-party-panel button:disabled{opacity:.5}.sh-party-panel input:not([type=radio]){margin:8px 0}.sh-party-panel label{display:flex;gap:8px;align-items:center;margin:10px 0}.sh-party-panel input[type=radio]{width:18px;min-height:18px;accent-color:#d5b17c}.sh-party-panel ul{padding-left:22px;margin:12px 0}.sh-party-panel p{margin:10px 0}.sh-party-panel .tab.on{border-color:#d5b17c;color:#ffe2af}
+
+.sh-native-android button:focus-visible,.sh-native-tv button:focus,.sh-native-tv input:focus{outline:2px solid #ffd27a;outline-offset:3px}.sh-native-tv body{padding:12px;box-sizing:border-box}.sh-native-android .sh-install{display:none}
+
+/* Compact inventory filters, separate from equipment slots. */
+.inv-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;color:#cbb8a0;font-size:12px}.inv-tools input,.inv-tools select,.inv-tools button{min-width:0;background:#1d1626;color:#f4dfc0;border:1px solid #69516e;border-radius:6px;padding:8px;font:inherit}.inv-tools input{flex:1 1 150px}.inv-tools select{flex:1 1 100px}.inv-tools span{white-space:nowrap}.inv-tools input:focus,.inv-tools select:focus{outline:2px solid #ffd27a;outline-offset:1px}
+
+/* Campaign map navigation and objective markers */
+.wm-route-summary{display:grid;gap:4px;margin:0 0 8px;padding:8px 10px;border-left:2px solid #e8c870;background:#1a0e22;font-size:11px;color:#d8c8e8}.wm-route-summary strong{color:#f0d995;font-size:12px}.wm-map-controls{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.wm-map-controls button,.wm-map-controls select{font:11px 'Cinzel',serif;color:#e1d4eb;background:#21132c;border:1px solid #694783;border-radius:5px;padding:7px;min-height:32px;max-width:100%}.wm-map-controls select{flex:1 1 130px;width:0}.wm-map-controls button[aria-pressed=true]{border-color:#e8c870;color:#e8c870}.wm-node.unknown.campaign .wm-name{fill:#b7a1cc}.wm-node.objective rect{stroke:#a5e7b4;stroke-width:2.5;stroke-dasharray:none}.wm-node.objective .wm-name{fill:#d4f5dc}.wm-objective-mark{fill:#a5e7b4;color:#a5e7b4}.wm-node.here rect{stroke:#e8c870;stroke-width:2.5}.wm-scroll{max-height:min(52vh,470px)}
+
+/* The session menu must remain accessible above mobile touch controls and within the camera safe area. */
+.sh-game-top{padding-top:max(4px,env(safe-area-inset-top));justify-content:flex-end;position:relative;z-index:42;flex-shrink:0}
+.sh-menu-toggle{min-height:36px;min-width:64px;touch-action:manipulation}
+.sh-pause{max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto}
+@media(max-height:500px) and (orientation:landscape){.sh-game-top{position:absolute;top:max(4px,env(safe-area-inset-top));right:max(6px,env(safe-area-inset-right));padding:0;background:none}.sh-game-top #titlebar{display:none}.sh-menu-toggle{min-height:30px;padding:4px 9px}.sh-pause{gap:6px;padding:12px}.sh-pause h2{margin:0;font-size:18px}}
+/* sign in / create account tabs on the entry card */
+.sh-auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:4px 0 10px;padding:3px;border:1px solid rgba(232,200,112,.25);border-radius:8px;background:rgba(10,4,14,.45)}
+.sh-auth-tabs button{padding:8px 6px;border:0;border-radius:6px;background:transparent;color:#cdb8c8;font:600 13px/1.2 system-ui,sans-serif;cursor:pointer;min-height:38px}
+.sh-auth-tabs button.on{background:linear-gradient(#6a1a2a,#4a1020);color:#f4e2a0;box-shadow:inset 0 0 0 1px rgba(232,200,112,.45)}
+.sh-auth-sent{display:grid;gap:12px;margin:6px 0}
+.sh-auth-sent b{color:#f4e2a0;word-break:break-all}
+
+/* Equipment primary actions are deliberately independent of socket and forge controls. */
+.gear-quick{display:flex;flex-direction:column;gap:7px;border:1px solid #695175;border-radius:8px;padding:8px;background:#160c20;}
+.gear-quick-title,.socket-item{display:flex;align-items:center;gap:9px;min-width:0;}
+.gear-quick-title img,.socket-item img{width:40px;height:40px;object-fit:contain;flex:none;}
+.gear-quick-title>div,.socket-item>div{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12px;}
+.gear-quick-title span,.socket-item span,.gear-worn{font-size:11px;color:#ab9aba;}
+.gear-primary,.gear-secondary{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.gear-primary button,.gear-secondary button{flex:0 1 auto;min-height:32px;padding:4px 12px;border:1px solid #655076;border-radius:5px;background:#21132c;color:#e1d6ec;font-size:11px;cursor:pointer;}
+.gear-primary button.on{background:#3e321b;color:#f4d987;border-color:#b89a4a;font-weight:700;}
+.gear-primary button.gear-salvage{border-color:#96606b;color:#f2b6b6;}
+.gear-primary button:disabled{opacity:.5;cursor:not-allowed;}
+.gear-secondary button{min-height:28px;padding:4px 8px;font-size:10px;background:#140c1d;}
+.gear-details>summary{font-size:12px;color:#d8c3e9;cursor:pointer;padding:7px 0;}
+.manage-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.manage-heading .wp-help{margin:5px 0;}
+.manage-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.manage-tabs .tab{min-height:36px;}
+.manage-item,.socket-select{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#d8c8e8;min-width:0;}
+.manage-item select,.socket-select select,.socket-select input{width:100%;min-width:0;box-sizing:border-box;background:#180f24;color:#e8dbf4;border:1px solid #634b78;border-radius:5px;padding:9px;font-size:13px;}
+.socket-list{display:flex;flex-direction:column;gap:5px;}
+.socket-row{display:flex;align-items:center;gap:8px;padding:7px;border:1px solid #513a64;border-radius:5px;font-size:11px;}
+.socket-row>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere;}
+.socket-row button{flex:none;min-height:32px;}
+@media(max-width:700px){.gear-primary button{min-height:32px;}.gear-secondary button{min-height:30px;}.manage-tabs .tab{font-size:11px;}}
+
+/* Selected stats and compact actions share one card, with no duplicate item header. */
+.gear-quick .eq-detail{gap:5px;}
+.gear-quick .icard{display:flow-root;padding:6px 8px;}
+.gear-quick .icard-art{width:44px;height:44px;margin:0 7px 3px 0;}
+.gear-quick .eq-cmp{padding:5px 7px;}
+
+.wm-node[role=button]{cursor:pointer;}.wm-node.picked rect{stroke:#e8c870;stroke-width:2px;}.wm-exits{display:flex;flex-direction:column;gap:4px;padding:9px 12px;border-top:1px solid #574066;}.wm-exits-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#e8c870;font-size:12px;}.wm-exits-head span,.wm-exit span{font-size:10px;color:#b7a2c9;}.wm-exit{display:flex;flex-wrap:wrap;align-items:center;gap:5px;}.wm-exit button{background:#1a1025;border:1px solid #574066;border-radius:4px;color:#e3d6ec;font-size:11px;padding:5px 8px;text-align:left;cursor:pointer;}.wm-exit span{flex:1;min-width:90px;}
+
+/* Town storage: compact controls, one scrollable list, selected stats above action. */
+.stash-panel{display:flex;flex-direction:column;gap:8px;padding:10px 12px;min-height:0;overflow:auto;max-height:70vh;}.stash-counts{display:flex;gap:8px;justify-content:space-between;}.stash-counts span{flex:1;padding:7px;border:1px solid #574066;border-radius:5px;font-size:12px;color:#c8b8d8;}.stash-counts b{float:right;color:#e8c870;}.stash-filters{display:flex;gap:6px;}.stash-filters input,.stash-filters select{min-width:0;padding:6px;background:#1b1226;color:#e8d9ef;border:1px solid #574066;border-radius:5px;font-size:12px;}.stash-filters input{flex:1;}.stash-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:5px;}.stash-item,.stash-action{min-height:36px;padding:5px 8px;border:1px solid #574066;border-radius:5px;background:#20132c;color:#eee0f4;text-align:left;cursor:pointer;font-size:11px;}.stash-item span,.stash-selected span{display:block;font-size:11px;color:#bca9ce;}.stash-item.on{border-color:#e8c870;}.stash-selected{display:flex;flex-direction:column;gap:3px;border:1px solid #574066;border-radius:5px;padding:8px;font-size:12px;}.stash-action{align-self:flex-start;min-height:32px;background:#473719;color:#ffe2a0;margin-top:4px;}.stash-action:disabled{opacity:.4;cursor:default;}
+
+/* World paths stay outside unrelated room rectangles; selected outgoing links are traced above the rest. */
+.wm-link{fill:none;stroke-linejoin:round;stroke-linecap:round;}.wm-link.shortcut{stroke:#b8a17a;stroke-dasharray:7 5;}.wm-link.active{stroke:#f0d080;stroke-width:3.5;}.wm-link.active.shortcut{stroke-dasharray:8 5;}.wm-link.sealed{stroke:#c84f68;stroke-dasharray:6 4;}.wm-link.active.sealed{stroke:#ef7488;}.wm-link-halo{fill:none;stroke:#100815;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;}
+
+.wm-exits{max-height:168px;overflow:auto;border:1px solid #574066;border-radius:6px;margin:0 0 8px;padding:7px 9px;}.wm-exit button{max-width:100%;}.wm-exits-head{position:sticky;top:0;background:#1a0e22;z-index:1;}
+
+/* Skill cards grow with content; names and ranks never share the description's line. */
+.skill-catalog{grid-auto-rows:max-content;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));}
+.skill-catalog .skill,.skill-catalog .ps-soul{height:auto;max-height:none;align-items:flex-start;overflow:visible;box-sizing:border-box;padding:8px;}
+.skill-catalog .skill-text,.skill-catalog .ps-text{min-width:0;flex:1 1 0;width:0;gap:3px;white-space:normal;}
+.skill-heading,.ctn-top{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;min-width:0;}
+.skill-heading .skill-name,.ctn-top .ctn-name{min-width:0;flex:1 1 auto;overflow-wrap:anywhere;white-space:normal;line-height:1.3;font-size:12px;font-weight:700;}
+.skill-heading .skill-rank,.ps-text .skill-heading .skill-rank,.ctn-rank{flex:0 0 auto;white-space:nowrap;font:600 10px/1.4 system-ui,sans-serif;color:#f3cf77;letter-spacing:0;text-transform:none;}
+.skill-catalog .skill-desc,.ctn-now,.ctn-next{font:11px/1.4 system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;overflow:visible;max-height:none;}
+.skill-meta,.ctn-kind{font:10px/1.3 system-ui,sans-serif;color:#b6a1c5;overflow-wrap:anywhere;text-transform:none;}
+.skill-catalog .skill-from{font:10px/1.3 system-ui,sans-serif;color:#b6a1c5;}
+.skill-slot-wrap .eslot-effect{white-space:normal;overflow-wrap:anywhere;max-width:100%;}
+.ct-nodes{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));grid-auto-rows:max-content;}
+.ct-node{min-width:0;overflow-wrap:anywhere;align-self:start;}
+.ctn-top{font-size:12px;text-transform:none;letter-spacing:0;}
+.ctn-learn,.ctn-equip{max-width:100%;white-space:normal;}
+@media(max-width:600px){.skill-page .skill-catalog,.ct-nodes{grid-template-columns:minmax(0,1fr);}.skill-heading .skill-name,.ctn-top .ctn-name{font-size:12px;}.skill-catalog .skill-desc,.ctn-now,.ctn-next{font-size:11px;}.skill-catalog .skill,.skill-catalog .ps-soul{padding:7px;gap:6px;}}
+@media(max-height:480px) and (orientation:landscape){.skill-slot-wrap .eslot-effect{display:block;flex:0 0 auto;}.skill-slot-wrap .eslot-name{min-width:0;}}
+
+/* Dismiss item inspection independently of equipment actions. */
+.gear-detail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;color:#bca9ce;font:11px system-ui,sans-serif;}.gear-detail-close{flex:0 0 auto;min-height:32px;padding:4px 9px;border:1px solid #765c87;border-radius:5px;background:#21152b;color:#eee0f4;font:12px system-ui,sans-serif;cursor:pointer;}.gear-detail-close:focus-visible{outline:2px solid #e8c870;outline-offset:2px;}
+
+.equipment-loadouts{grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 6px;padding:5px 8px;border:1px solid #574066;border-radius:5px;}.equipment-loadouts .chip{min-height:32px;padding:5px 9px;font-size:11px;}.equipment-loadouts .chip:disabled{opacity:.55;cursor:default;}.equipment-loadouts span{font:11px/1.3 system-ui,sans-serif;color:#bca9ce;}
+
+/* World map zoom and directional exit labels. */
+.wm-scroll{height:min(48vh,470px);max-height:none;min-height:180px;overscroll-behavior:contain;touch-action:pan-x pan-y;}.wm-svg{max-width:none;max-height:none;flex:none;}.wm-zoom-controls{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:6px 0;}.wm-zoom-controls button{font:12px system-ui,sans-serif;background:#21132c;color:#e8d8ef;border:1px solid #694783;border-radius:5px;padding:5px 10px;min-height:34px;cursor:pointer;}.wm-zoom-controls button:disabled{opacity:.45;cursor:default;}.wm-door-side{color:#e8c870!important;flex:0 0 auto!important;min-width:0!important;}.wm-exits{max-height:125px;}
+@media(max-height:480px){.wm-scroll{height:48vh;min-height:130px;}.wm-exits{max-height:84px;}}
+
+/* Keep ordinary world routes clear; crossings get a visible break, not a false junction. */
+.wm-link.faint{stroke:#695579;stroke-dasharray:none;opacity:.8;}.wm-link.faint.shortcut{stroke-dasharray:7 5;}.wm-link.faint.sealed{stroke:#c84f68;stroke-dasharray:6 4;}.wm-link.active.faint{stroke:#f0d080;opacity:1;}.wm-link.active.sealed{stroke:#ef7488;}.wm-link-underpass{fill:none;stroke:#100815;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;}.wm-link-halo{stroke-width:6;}.wm-link{stroke-width:2.3;}.wm-link.active{stroke-width:3;}
+
+/* Shared visual equipment selection, with the same instance artwork as the armory. */
+.visual-gear-picker{display:grid;gap:8px;min-width:0;}.gear-picker-heading{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#e8c870;}.visual-gear-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:6px;max-height:240px;overflow:auto;padding:2px;}.visual-gear-tile{display:flex;gap:8px;align-items:center;text-align:left;min-width:0;min-height:58px;padding:6px;border:1px solid #574066;border-radius:5px;background:#21162c;color:#e8d9ef;cursor:pointer;font:11px/1.3 system-ui,sans-serif;}.visual-gear-tile.on{border-color:#e8c870;background:#392b30;}.visual-gear-tile img{width:46px;height:46px;object-fit:contain;flex:none;}.visual-gear-text{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere;}.visual-gear-text span{color:#bda9ce;}.visual-gear-selected{display:flex;gap:8px;padding:8px;border:1px solid #765c87;border-radius:5px;font:12px/1.4 system-ui,sans-serif;}.visual-gear-selected img,.stash-selected-art{width:72px;height:72px;object-fit:contain;flex:none;}.visual-gear-selected div{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;}.stash-items{grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));}.bulk-tools{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font:11px system-ui,sans-serif;color:#e8c870;}.bulk-review{display:grid;gap:6px;padding:8px;border:1px solid #b77a65;border-radius:6px;font:12px system-ui,sans-serif;}.bulk-review-list{display:flex;flex-wrap:wrap;gap:5px;max-height:110px;overflow:auto;}.bulk-review-list span{border:1px solid #574066;padding:3px;border-radius:4px;}.inv-item:disabled{opacity:.45;cursor:default;}@media(max-width:600px){.visual-gear-grid,.stash-items{grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));}.visual-gear-tile img{width:37px;height:37px;}.visual-gear-grid{max-height:200px;}.stash-filters{flex-wrap:wrap;}}
+
+/* Worn items are a separate, unscrolled group above spare gear. */
+.visual-worn-section{border:1px solid #92713d;border-radius:6px;padding:7px;background:#241a23;}.visual-worn-section h4,.visual-gear-section-title{margin:0 0 6px;font:600 12px/1.3 system-ui,sans-serif;color:#e8c870;}.visual-gear-grid.worn-grid{max-height:none;overflow:visible;}.visual-gear-tile.worn{border-color:#92713d;}.visual-gear-tile.worn.on{border-color:#f5d682;}.visual-gear-text .visual-worn-label{font-weight:700;color:#e8c870;}.visual-gear-tile:disabled{opacity:.55;cursor:default;}
+
+.equipment-loadouts .set-card-grid{flex:1 1 100%;}.set-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%;}.set-card{min-width:0;border:1px solid #574066;border-radius:5px;padding:6px;}.set-card.active{border-color:#e8c870;}.set-card h4{font:600 11px system-ui,sans-serif;margin:0 0 5px;color:#e8c870;}.set-card-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;}.set-card-slots button{display:flex;flex-direction:column;align-items:center;min-width:0;background:#21152c;border:1px solid #574066;border-radius:4px;color:#d8c8e8;padding:3px;font:9px system-ui,sans-serif;cursor:pointer;}.set-card-slots button.on{border-color:#e8c870;}.set-card-slots img{width:32px;height:32px;object-fit:contain;}.set-card-slots button span{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.set-slot-empty{font:9px system-ui,sans-serif;color:#aa99ba;align-self:center;text-align:center;}.quick-set-wrap{position:relative;flex:none;}.quick-set-error{position:absolute;right:0;top:100%;z-index:5;min-width:160px;background:#26152b;border:1px solid #92713d;color:#e8c870;padding:6px;}.quick-set-wrap button:disabled{opacity:.5;}
+
+/* Storage: only the item grid and stats scroll. Transfer stays in view at the bottom. */
+.picker.world-panel.stash-dialog{display:flex;flex-direction:column;overflow:hidden;height:min(760px,90dvh);max-height:90dvh;}
+.stash-dialog .picker-head{flex:0 0 auto;}.stash-dialog .stash-panel{flex:1 1 0;max-height:none;min-height:0;overflow:hidden;gap:6px;}
+.stash-dialog .stash-panel>*{flex-shrink:0;}.stash-dialog .stash-panel>.wp-help{margin:0;font-size:11px;line-height:1.3;}
+.stash-dialog .stash-scroll{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;}
+.stash-dialog .stash-items{align-content:start;}.stash-dialog .stash-selected{flex:0 0 auto;min-height:0;max-height:42%;display:flex;gap:5px;overflow:hidden;margin-top:0;background:#21132a;}
+.stash-detail-header{display:flex;gap:7px;align-items:center;min-width:0;flex:none;}.stash-detail-header>div{flex:1;min-width:0;overflow-wrap:anywhere;}.stash-detail-header .stash-selected-art{width:40px;height:40px;}
+.stash-detail-header .chip{flex:none;}.stash-detail-stats{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;}.stash-dialog .stash-action{flex:none;align-self:stretch;text-align:center;margin:0;min-height:34px;}
+@media(max-height:520px){.picker.world-panel.stash-dialog{height:94dvh;max-height:94dvh;}.stash-dialog .stash-panel{padding:4px 8px;gap:4px;}.stash-dialog .stash-panel>.wp-help:first-of-type{display:none;}.stash-dialog .stash-selected{max-height:47%;}.stash-detail-header .stash-selected-art{width:30px;height:30px;}.stash-dialog .stash-counts span{padding:3px 6px;}.stash-dialog .stash-action{min-height:30px;}}
+
+/* Regional atlas: the map owns the viewport, not stacked forms. */
+.picker.world-panel.wm-atlas-dialog{width:min(96vw,1450px);max-width:1450px;height:92dvh;max-height:92dvh;overflow:hidden;display:flex;flex-direction:column;padding:10px;box-sizing:border-box;}
+.wm-atlas-dialog>.picker-head,.wm-atlas-dialog>.wm-tabs{flex:none;margin-bottom:5px;}
+.wm-atlas{display:flex;flex-direction:column;gap:6px;flex:1 1 0;min-height:0;overflow:hidden;font-family:system-ui,sans-serif;}
+.wm-atlas-top{display:flex;justify-content:space-between;align-items:center;gap:6px;flex:none;}.wm-atlas-top>div{display:flex;align-items:baseline;gap:10px;min-width:0;flex-wrap:wrap;}.wm-atlas-top strong{font:600 17px/1.15 'Cinzel',serif;color:#e9d1a0;}.wm-atlas-top span{font-size:11px;color:#bba9cc;}
+.wm-atlas-toolbar,.wm-atlas-options{display:flex;flex-wrap:wrap;gap:5px;flex:none;margin:0;}.wm-atlas-toolbar select{flex:1 1 150px;min-width:110px;}.wm-atlas-toolbar button,.wm-atlas-toolbar select,.wm-detail-toggle,.wm-inspector button,.wm-atlas-footer button{font:12px/1.2 system-ui,sans-serif;color:#e4d8ed;background:#20162a;border:1px solid #624979;border-radius:5px;padding:6px 9px;cursor:pointer;min-height:32px;}.wm-atlas-toolbar button[aria-pressed=true]{color:#f1d48b;border-color:#b99b5c;}
+.wm-atlas-workspace{display:flex;gap:8px;flex:1 1 0;min-height:0;position:relative;}.wm-map-stage{position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;border:1px solid #4e395f;border-radius:8px;background:#100d19;}.wm-atlas .wm-scroll{width:100%;height:100%;max-height:none;min-height:0;border:0;box-sizing:border-box;background:radial-gradient(ellipse at center,#21182d,#100d19);cursor:grab;scrollbar-width:thin;scrollbar-color:#655174 #171020;}.wm-atlas .wm-scroll:active{cursor:grabbing;}.wm-atlas .wm-svg{margin:auto;user-select:none;}.wm-atlas .wm-zoom-controls{position:absolute;left:8px;bottom:8px;margin:0;padding:4px;background:#160e21ee;border:1px solid #634d76;border-radius:7px;max-width:calc(100% - 16px);box-sizing:border-box;gap:4px;}.wm-atlas .wm-zoom-controls button{min-height:30px;padding:4px 8px;}
+.wm-inspector{flex:0 0 245px;min-height:0;overflow:auto;padding:9px;background:#1c1225;border:1px solid #574066;border-radius:7px;box-sizing:border-box;}.wm-inspector .wm-exits{max-height:none;margin:8px 0;padding:0;border:0;overflow:visible;}.wm-inspector .wm-exits-head{position:static;background:none;align-items:flex-start;font-size:14px;}.wm-inspector .wm-exits-head button{min-height:25px;padding:3px 7px;}.wm-inspector .wm-exit{display:grid;gap:3px;border-bottom:1px solid #392b47;padding:4px 0;}.wm-inspector .wm-exit button{text-align:left;min-height:28px;}.wm-inspector .wm-exit span{min-width:0;}.wm-inspector .wp-help{font-size:11px;margin:5px 0;line-height:1.35;}
+.wm-atlas-footer{display:flex;justify-content:space-between;align-items:center;gap:6px;flex:none;color:#bcdfbc;font:11px/1.3 system-ui,sans-serif;}.wm-atlas-footer>span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}.wm-atlas-footer button{min-height:24px;white-space:nowrap;font-size:10px;padding:3px 6px;}.wm-atlas-legend{font:10px/1.3 system-ui,sans-serif;color:#bba9cc;}
+.wm-atlas .wm-node text{font-family:system-ui,sans-serif;}.wm-atlas .wm-name{font-size:11.5px;}.wm-atlas .wm-region{font-size:9px;}.wm-atlas .wm-node>rect:first-child{fill:#261d33;stroke:#79658e;}.wm-atlas .wm-node.boundary>rect:first-child{stroke-dasharray:4 3;fill:#191524;}.wm-atlas .wm-node.here>rect:first-child{stroke:#e8c870;fill:#392b2c;}.wm-atlas .wm-node.objective>rect:first-child{stroke:#a5e7b4;}.wm-atlas .wm-node.picked>rect:first-child{stroke:#e8c870;}.wm-atlas .wm-node .wm-node-stripe{stroke:none;}.wm-atlas .wm-link{stroke-width:1.8;}.wm-atlas .wm-link.active{stroke-width:2.6;}.wm-atlas .wm-link-underpass{stroke-width:4;}
+@media(max-width:700px){.wm-inspector{position:absolute;z-index:3;bottom:49px;left:5px;right:5px;max-height:48%;padding:7px;box-shadow:0 0 14px #0009;}.wm-atlas-toolbar button,.wm-atlas-toolbar select{font-size:10px;padding:4px 6px;min-height:29px;}.wm-atlas-top strong{font-size:14px;}.wm-atlas-dialog .wm-tabs button{padding:4px 7px;}.wm-atlas .wm-zoom-controls button{font-size:10px;min-height:28px;padding:3px 5px;}}
+@media(max-height:500px){.picker.world-panel.wm-atlas-dialog{height:96dvh;max-height:96dvh;padding:5px;}.wm-atlas{gap:3px;}.wm-atlas-top strong{font-size:13px;}.wm-atlas-top span{font-size:10px;}.wm-atlas-footer button{min-height:20px;}.wm-atlas-dialog>.picker-head,.wm-atlas-dialog>.wm-tabs{margin-bottom:3px;}.wm-atlas-options button,.wm-atlas-options select{min-height:26px;padding:3px 5px;}.wm-inspector{flex-basis:200px;}}
+
+.quick-set-button{display:flex;align-items:center;gap:5px;min-height:30px;font:600 11px system-ui,sans-serif;letter-spacing:0;border-color:#b99b5c;background:#302337;color:#ffe3a2;white-space:nowrap;}.quick-set-button kbd{font:10px system-ui,sans-serif;border:1px solid #8d765a;border-radius:3px;padding:2px 4px;}.quick-set-button:disabled{opacity:.5;}@media(max-width:500px){.quick-set-button{font-size:10px;padding:4px 6px;}}
+
+/* Admin tools (server-verified admin accounts only) */
+.admin-bar{margin:0 0 12px;padding:10px;border:1px dashed #e8a040;border-radius:8px;background:rgba(60,30,0,.35);display:grid;gap:8px;font-size:12px;color:#f0dcc0}
+.admin-head b:first-child{background:#e8a040;color:#1a0a00;border-radius:3px;padding:1px 6px;margin-right:6px;letter-spacing:.08em}
+.admin-row{display:flex;flex-wrap:wrap;gap:6px}
+.admin-bar button{min-height:32px;padding:4px 10px;border:1px solid #7a5a3a;border-radius:5px;background:#2a1a10;color:#f4e2c0;cursor:pointer;font-size:12px}
+.admin-bar button.on{background:#5a3a10;box-shadow:inset 0 0 0 1px #f4c060}
+.admin-bar button:disabled{opacity:.45;cursor:default}
+.admin-attr{display:grid;grid-template-columns:44px repeat(2,minmax(38px,auto)) 44px repeat(2,minmax(38px,auto));align-items:center;gap:6px}
+.admin-k{font-weight:700;color:#e8c870}.admin-v{text-align:center;font-size:14px}

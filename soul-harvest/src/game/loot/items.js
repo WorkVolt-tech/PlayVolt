@@ -1,7 +1,9 @@
+import {uniqueGear} from './uniqueGear.js';
 // Loot: every piece of gear you find is its own roll — a base item (its look and base stats), an item level,
+import {GUARDIAN_SOULS,guardianSoul,guardianMarbleId,guardianFromMarble,guardianBaseChance,guardianRollChance} from './guardianSouls.js';
 import { CREATURE_SOULS } from '../combat/souls.js';
 import { ITEMS, itemDef, baseStats } from '../gear.js';
-import { WSOUL_COL, wsoulDesc } from './soulweapon.js';
+import { WSOUL_COL, wsoulDesc } from './soulWeaponCatalogue.js';
 
 // a rarity, random bonus attributes, maybe an element (weapons), maybe a special effect, and sockets for gems.
 // Three players can find the same Knight Sword with completely different attributes.
@@ -11,35 +13,60 @@ export const RARITIES = [
   { id: 'uncommon', name: 'Uncommon', col: '#5ad85a', affix: [1, 2], special: 0, sockets: [0, 1], w: 28, dust: 2 },
   { id: 'rare', name: 'Rare', col: '#4a9aff', affix: [2, 3], special: 0, sockets: [0, 1], w: 14, dust: 4 },
   { id: 'epic', name: 'Epic', col: '#b05aff', affix: [3, 4], special: .35, sockets: [1, 2], w: 6, dust: 8 },
-  { id: 'legendary', name: 'Legendary', col: '#ff9a2a', affix: [4, 5], special: 1, sockets: [1, 2], w: 1.8, dust: 16 },
-  { id: 'mythic', name: 'Mythic', col: '#ff3a5a', affix: [5, 6], special: 'mythic', sockets: [2, 3], w: .2, dust: 32 },
+  { id: 'legendary', name: 'Legendary', col: '#ff9a2a', affix: [4, 5], special: 1, sockets: [1, 2], w: 2.5, dust: 16 },
+  { id: 'mythic', name: 'Mythic', col: '#ff3a5a', affix: [5, 6], special: 'mythic', sockets: [2, 3], w: .35, dust: 32 },
 ];
 export const RARITY = Object.fromEntries(RARITIES.map((r, i) => [r.id, { ...r, i, power:[1,1.12,1.28,1.50,1.95,2.55][i], affixPower:[1,1,1.05,1.10,1.20,1.35][i] }]));
 export const gearLevel=lv=>Math.max(1,Math.floor(Math.max(1,Number(lv)||1)/5)*5);
 export const canEquipItem=(inst,level)=>!!inst&&gearLevel(inst.lv)<=level;
 export const gearPower=inst=>(1+(gearLevel(inst.lv)-1)*.055)*(RARITY[inst.rarity]||RARITY.common).power;
 export const SETS={
+ echo:{name:'Echoes of Royalty',min:25,region:'echo',pieces:['echo_circlet','echo_plate','echo_mantle','echo_grips','echo_steps'],bonuses:[{n:2,stats:{def:8},text:'+8 DEF'},{n:3,stats:{hp:50,mp:25},text:'+50 HP, +25 MP'},{n:4,stats:{dmgPct:10},text:'+10% physical damage'},{n:5,stats:{skillPct:12},text:'+12% skill power'}]},
   crimson:{name:'Crimson Vanguard',min:5,region:'keep',pieces:['crimson_hood','crimson_plate','bloodied_grips','warden_greaves','blood_cape'],bonuses:[{n:2,stats:{def:4},text:'+4 DEF'},{n:3,stats:{hp:25},text:'+25 max HP'},{n:4,stats:{dmgPct:8},text:'+8% attack damage'},{n:5,stats:{skillPct:8},text:'+8% skill power'}]},
   clockwork:{name:'Clockwork Arsenal',min:10,region:'clock',pieces:['brass_helm','chainmail','gilded_gauntlets','iron_greaves','clockwork_cape'],bonuses:[{n:2,stats:{def:4},text:'+4 DEF'},{n:3,stats:{as:5},text:'+5% attack speed'},{n:4,stats:{reload:10},text:'+10% reload speed'},{n:5,stats:{dmgPct:8},text:'+8% attack damage'}]},
   frost:{name:'Frozen Choir',min:10,region:'frost',pieces:['frost_crown','glacier_plate','rime_boots','ghost_shroud'],bonuses:[{n:2,stats:{def:4},text:'+4 DEF'},{n:3,stats:{mp:20},text:'+20 max mana'},{n:4,stats:{spell:12,skillPct:8},text:'+12 soul power, +8% skill power'}]}
 };
+// Mixed sets intentionally share some armor appearances. Each actual drop
+// carries one set identity; legacy four armor sets retain automatic membership.
+Object.assign(SETS,{
+ blood_duelist:{"name":"Blood Duelist","min":5,"region":"keep","weapon":"crimson_blade","pieces":["crimson_blade","duelist_gloves","blood_cape"],"bonuses":[{"n":2,"stats":{"as":8},"text":"+8% attack speed"},{"n":3,"stats":{"ls":3,"dmgPct":8},"text":"+3% life steal, +8% damage"}]},
+ iron_colossus:{"name":"Iron Colossus","min":5,"region":"keep","weapon":"iron_greatsword","pieces":["iron_greatsword","iron_helm","chainmail","iron_greaves"],"bonuses":[{"n":2,"stats":{"def":6},"text":"+6 DEF"},{"n":3,"stats":{"hp":45},"text":"+45 HP"},{"n":4,"stats":{"dmgPct":12},"text":"+12% damage"}]},
+ night_stalker:{"name":"Night Stalker","min":10,"region":"crypt","weapon":"twin_daggers","pieces":["twin_daggers","shadow_robe","swift_boots"],"bonuses":[{"n":2,"stats":{"crit":5},"text":"+5% critical chance"},{"n":3,"stats":{"as":10,"critDmg":15},"text":"+10% attack speed, +15% critical damage"}]},
+ grave_reaper:{"name":"Grave Reaper","min":10,"region":"crypt","weapon":"reaper_scythe","pieces":["reaper_scythe","bone_crown","grave_mantle","gravedigger_gloves"],"bonuses":[{"n":2,"stats":{"ls":2},"text":"+2% life steal"},{"n":3,"stats":{"spell":12},"text":"+12 soul power"},{"n":4,"stats":{"skillPct":10},"text":"+10% skill power"}]},
+ thorn_lancer:{"name":"Thorn Lancer","min":5,"region":"wood","weapon":"hunter_spear","pieces":["hunter_spear","thornhide_grips","traveler_cloak"],"bonuses":[{"n":2,"stats":{"apen":8},"text":"+8% armor penetration"},{"n":3,"stats":{"dmgPct":10},"text":"+10% damage"}]},
+ ravager:{"name":"Ravager","min":10,"region":"swamp","weapon":"sanguine_cleaver","pieces":["sanguine_cleaver","troll_hide","mire_treads"],"bonuses":[{"n":2,"stats":{"hp":40},"text":"+40 HP"},{"n":3,"stats":{"stagger":15,"dmgPct":8},"text":"+15% stagger, +8% damage"}]},
+ iron_fist:{"name":"Iron Fist","min":5,"region":"keep","weapon":"brawler_gauntlets","pieces":["brawler_gauntlets","iron_gauntlets","iron_greaves"],"bonuses":[{"n":2,"stats":{"as":8},"text":"+8% attack speed"},{"n":3,"stats":{"stagger":15,"dmgPct":7},"text":"+15% stagger, +7% damage"}]},
+ thornbinder:{"name":"Thornbinder","min":5,"region":"wood","weapon":"thorn_whip","pieces":["thorn_whip","thorn_circlet","thornhide_grips"],"bonuses":[{"n":2,"stats":{"stagger":12},"text":"+12% stagger power"},{"n":3,"stats":{"as":8,"skillPct":6},"text":"+8% attack speed, +6% skill power"}]},
+ wildwood_archer:{"name":"Wildwood Archer","min":5,"region":"wood","weapon":"hunter_bow","pieces":["hunter_bow","stag_crown","traveler_cloak","swift_boots"],"bonuses":[{"n":2,"stats":{"crit":5},"text":"+5% critical chance"},{"n":3,"stats":{"as":8},"text":"+8% attack speed"},{"n":4,"stats":{"critDmg":20},"text":"+20% critical damage"}]},
+ siege_marksman:{"name":"Siege Marksman","min":10,"region":"clock","weapon":"iron_crossbow","pieces":["iron_crossbow","brass_helm","gilded_gauntlets"],"bonuses":[{"n":2,"stats":{"apen":10},"text":"+10% armor penetration"},{"n":3,"stats":{"pierce":1,"dmgPct":8},"text":"+1 projectile pierce, +8% damage"}]},
+ quickdraw:{"name":"Quickdraw","min":10,"region":"clock","weapon":"pocket_glock","pieces":["pocket_glock","tinker_goggles","duelist_gloves"],"bonuses":[{"n":2,"stats":{"reload":12},"text":"+12% reload speed"},{"n":3,"stats":{"as":10,"mag":10},"text":"+10% attack speed, +10% magazine"}]},
+ deadeye:{"name":"Deadeye","min":10,"region":"clock","weapon":"old_revolver","pieces":["old_revolver","keeper_coat","iron_gauntlets"],"bonuses":[{"n":2,"stats":{"crit":5},"text":"+5% critical chance"},{"n":3,"stats":{"critDmg":20,"reload":8},"text":"+20% critical damage, +8% reload speed"}]},
+ bulletstorm:{"name":"Bulletstorm","min":15,"region":"clock","weapon":"rattler_mg","pieces":["rattler_mg","brass_helm","chainmail","gilded_gauntlets"],"bonuses":[{"n":2,"stats":{"mag":15},"text":"+15% magazine"},{"n":3,"stats":{"reload":12},"text":"+12% reload speed"},{"n":4,"stats":{"dmgPct":10},"text":"+10% damage"}]},
+ warden_sharpshooter:{"name":"Warden Sharpshooter","min":20,"region":"echo","weapon":"warden_rifle","pieces":["warden_rifle","echo_circlet","echo_grips","echo_steps"],"bonuses":[{"n":2,"stats":{"crit":5},"text":"+5% critical chance"},{"n":3,"stats":{"reload":12},"text":"+12% reload speed"},{"n":4,"stats":{"apen":12,"dmgPct":8},"text":"+12% armor penetration, +8% damage"}]},
+ hellfire:{"name":"Hellfire Artillery","min":20,"region":"abyss","weapon":"hellmouth_bazooka","pieces":["hellmouth_bazooka","iron_helm","echo_plate"],"bonuses":[{"n":2,"stats":{"radius":12},"text":"+12% blast radius"},{"n":3,"stats":{"reload":10,"dmgPct":10},"text":"+10% reload speed, +10% damage"}]},
+ soul_conductor:{"name":"Soul Conductor","min":15,"region":"sanctuary","weapon":"gnarled_staff","pieces":["gnarled_staff","halo_circlet","seraph_mail","royal_cape"],"bonuses":[{"n":2,"stats":{"mp":35},"text":"+35 mana"},{"n":3,"stats":{"spell":15},"text":"+15 soul power"},{"n":4,"stats":{"skillPct":10,"manaCost":8},"text":"+10% skill power, -8% mana cost"}]},
+ ember_sage:{"name":"Ember Sage","min":10,"region":"swamp","weapon":"ember_wand","pieces":["ember_wand","pilgrim_hood","bogmother_veil"],"bonuses":[{"n":2,"stats":{"castSpeed":10},"text":"+10% cast speed"},{"n":3,"stats":{"spell":15,"mpen":8},"text":"+15 soul power, +8% magic penetration"}]}
+});
 export function setFor(inst){
-  if(!inst||!['rare','epic'].includes(inst.rarity))return null;
-  return Object.keys(SETS).find(id=>SETS[id].pieces.includes(inst.base)&&gearLevel(inst.lv)>=SETS[id].min)||null;
+ if(!inst||!RARITY[inst.rarity]||RARITY[inst.rarity].i<2)return null;
+ if(inst.setId){const set=Object.hasOwn(SETS,inst.setId)?SETS[inst.setId]:null;return set&&set.pieces.includes(inst.base)&&gearLevel(inst.lv)>=set.min?inst.setId:null;}
+ if(!['rare','epic'].includes(inst.rarity))return null;
+ return Object.keys(SETS).find(id=>!SETS[id].weapon&&SETS[id].pieces.includes(inst.base)&&gearLevel(inst.lv)>=SETS[id].min)||null;
 }
 // Set membership is a display category, not an extra rarity tier.
 export const SET_COLOR='#ffe34d';
-export const itemColor=inst=>setFor(inst)?SET_COLOR:(RARITY[inst.rarity]||RARITY.common).col;
+export const itemColor=inst=>setFor(inst)&&RARITY[inst.rarity].i<4?SET_COLOR:(RARITY[inst.rarity]||RARITY.common).col;
 export function equippedSets(items){
-  const seen=new Set(),counts={};
-  for(const i of items){const id=setFor(i);if(!id||seen.has(i.slot))continue;seen.add(i.slot);counts[id]=(counts[id]||0)+1;}
-  return Object.entries(counts).map(([id,count])=>({id,name:SETS[id].name,count,total:SETS[id].pieces.length,bonuses:SETS[id].bonuses.map(b=>({...b,active:count>=b.n}))}));
+  const seen=new Set(),counts={},weapons=new Set();
+  for(const i of items){const id=setFor(i);if(!id||seen.has(i.slot))continue;seen.add(i.slot);counts[id]=(counts[id]||0)+1;if(i.slot==='weapon'&&i.base===SETS[id].weapon)weapons.add(id);}
+  return Object.entries(counts).map(([id,count])=>({id,name:SETS[id].name,count,total:SETS[id].pieces.length,requiresWeapon:!!SETS[id].weapon,bonuses:SETS[id].bonuses.map(b=>({...b,active:count>=b.n&&(!SETS[id].weapon||weapons.has(id))}))}));
 }
-export function regionalSetDrop(region,lv){
-  const set=Object.values(SETS).find(s=>s.region===region&&gearLevel(lv)>=s.min);
-  if(!set||Math.random()>=.20)return null;
+export function regionalSetDrop(region,lv,luck=1,floor='rare'){
+  const choices=Object.entries(SETS).filter(([,s])=>(region==='tower'||s.region===region)&&gearLevel(lv)>=s.min);
+  if(!choices.length||Math.random()>=.20)return null;
+  const [setId,set]=choices[Math.floor(Math.random()*choices.length)];
   const base=set.pieces[Math.floor(Math.random()*set.pieces.length)];
-  return {slot:slotOf(base),base,rarity:Math.random()<.25?'epic':'rare'};
+  return {slot:slotOf(base),base,setId,rarity:rollRarity({floor:RARITY[floor].i>=2?floor:'rare',luck})};
 }
 
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -80,8 +107,17 @@ export function affixRange(k,lv,rarity='common'){
   const step=a.step||1,hi=Math.max(step,Math.round(a.hi(gearLevel(lv))*(RARITY[rarity]||RARITY.common).affixPower/step)*step);
   return [Math.max(step,Math.ceil(hi*.8/step)*step),hi];
 }
-function rollAffix(k,lv,rarity){
+// At 200 total LUK, core attribute affixes may roll twice and keep the
+// better value. From 200 to 250 total LUK, scale 5% to 10%; gear cannot increase the bonus beyond 10%.
+export const luckyRollChance=luck=>Number.isFinite(luck)&&luck>=200?Math.min(.10,(luck-150)/1000):0;
+export function rollLuckyAttribute(min,max,step=1,luck=0,random=Math.random){
+ const roll=()=>Math.max(min,Math.min(max,Math.round((min+random()*(max-min))/step)*step));
+ const first=roll(),chance=luckyRollChance(luck);
+ return chance>0&&random()<chance?Math.max(first,roll()):first;
+}
+function rollAffix(k,lv,rarity,rollLuck=0){
   const a=AFFIXES[k],r=affixRange(k,lv,rarity);
+  if(r&&['str','dex','int','luk','vit'].includes(k))return rollLuckyAttribute(r[0],r[1],a.step||1,rollLuck);
   return r?rf(r[0],r[1],a.step||1):a.roll(lv);
 }
 export const elemRange=(lv,rarity='common')=>{const h=Math.round((4+Math.floor(gearLevel(lv)*.65))*(RARITY[rarity]||RARITY.common).affixPower);return [Math.max(2,Math.ceil(h*.8)),h];};
@@ -191,7 +227,7 @@ export const GEMS = {
 };
 // gems are soul marbles: glass spheres with the stone's colour swirling inside
 export const GEM_TIERS = ['Cloudy', 'Clear', 'Radiant'];
-export const gemName = g => `${GEM_TIERS[g.tier]} ${GEMS[g.t].name} Marble${g.soul ? ' of ' + SOUL_FX[g.soul].of : ''}`;
+export const gemName = g => `${GEM_TIERS[g.tier]} ${GEMS[g.t].name} Marble${g.soul ? ' of ' + SOUL_FX[g.soul].of : ''}${guardianFromMarble(g.soul)?' · '+guardianBaseChance(g.procChance)+'%':''}`;
 // soul-infused marbles: a marble keeps its stat and gains the soul's effect. power = tier + 1 (Cloudy 1 · Clear 2 · Radiant 3)
 export const SOUL_FX = {
   bat:       { of: 'the Bat',       col: '#8844bb', desc: p => `${4 + 2 * p}% chance on hit: bats bite foes near the target` },
@@ -214,6 +250,7 @@ for (const s of CREATURE_SOULS) {                         // creature-soul marbl
   const [a, b] = s.parents, A = SOUL_FX[a], B = SOUL_FX[b];
   SOUL_FX[s.id] = { of: s.from, col: s.col, desc: p => (a === b ? A.desc(p) : `${A.desc(Math.max(1, Math.round(p * .65)))} · ${B.desc(Math.max(1, Math.round(p * .65)))}`) };
 }
+for(const [id,g] of Object.entries(GUARDIAN_SOULS))SOUL_FX[guardianMarbleId(id)]={of:g.name,col:g.col,desc:(p,base)=>`${guardianBaseChance(base)}% base chance on hit, 5-second cooldown: ${g.desc}`};
 // stacking: the same soul in several marbles adds up, capped at power 5 (see loot/effects.js)
 export const infuseCost = tier => ({ souls: 15 * (tier + 1), dust: 6 * (tier + 1) });
 export const gemTierFor = lv => (lv >= 15 ? 2 : lv >= 8 ? 1 : 0);
@@ -246,26 +283,41 @@ export function weaponBase(inst) {
   return { type: b.type, lo: Math.round(Math.round(wb.hit * m * lvm) * .85), hi: Math.round(Math.round(wb.hit * m * lvm) * 1.15), speed: Math.round(wb.speed * (1 + as / 100) * 100) / 100, reach: wb.reach };
 }
 
-export function rollRarity({ floor = 'common', luck = 1 } = {}) {
-  const min = RARITY[floor].i;
-  const pool = RARITIES.slice(min).map((r, k) => ({ r, w: r.w * (k + min >= 2 ? luck : 1) }));   // luck makes rare+ likelier
-  let x = Math.random() * pool.reduce((s, p) => s + p.w, 0);
-  for (const p of pool) if ((x -= p.w) <= 0) return p.r.id;
-  return pool[0].r.id;
+// Luck is the existing loot multiplier: 1 at 5 LUK and 8.35 at 250 LUK.
+// Give Mythic an extra, gradual chance; calibrate ordinary gear to exactly 5%
+// at the allocation cap. Keep the relative distribution of non-Mythic tiers
+// and honor minimum rarity floors (including guaranteed Mythic guardians).
+const MAX_RARITY_LUCK=1+(250-5)*.03;
+const baselineRarityPool=(floor,luck)=>RARITIES.slice(RARITY[floor].i).map(r=>({id:r.id,w:r.w*(RARITY[r.id].i>=2?luck:1)}));
+export function rarityProbabilities({floor='common',luck=1}={}){
+ const L=Math.min(MAX_RARITY_LUCK,Math.max(1,Number.isFinite(luck)?luck:1));
+ const pool=baselineRarityPool(floor,L),sum=pool.reduce((n,r)=>n+r.w,0);
+ const capPool=baselineRarityPool('common',MAX_RARITY_LUCK);
+ const capBase=capPool.find(r=>r.id==='mythic').w/capPool.reduce((n,r)=>n+r.w,0);
+ const bonus=Math.max(0,(.05-capBase)/(1-capBase))*(L-1)/(MAX_RARITY_LUCK-1);
+ return Object.fromEntries(pool.map(r=>[r.id,r.w/sum*(1-bonus)+(r.id==='mythic'?bonus:0)]));
+}
+export function rollRarity(options={}){
+ const entries=Object.entries(rarityProbabilities(options));
+ let x=Math.random();
+ for(const [id,p] of entries)if((x-=p)<=0)return id;
+ return entries.at(-1)[0];
 }
 
 let uidSeq = Date.now() % 100000;
-export function rollItem(slot, base, lv, { rarity, floor, luck } = {}) {
-  const rar = RARITY[rarity || rollRarity({ floor, luck })];
+export function rollItem(slot, base, lv, { rarity, floor, luck, rollLuck=0, setId=null, guardian=null } = {}) {
+  const named=uniqueGear(base);
+  const rar = RARITY[named?.rarity || rarity || rollRarity({ floor, luck })];
   const inst = { uid: 'i' + (uidSeq++).toString(36) + Math.floor(Math.random() * 1e4).toString(36), slot, base, rarity: rar.id, lv: gearLevel(lv), balanceV:2, affixes: [], elem: null, special: null, sockets: [] };
+  if(setId&&Object.hasOwn(SETS,setId)&&SETS[setId].pieces.includes(base)&&rar.i>=2&&inst.lv>=SETS[setId].min)inst.setId=setId;
   const isWeapon = slot === 'weapon';
   let n = ri(rar.affix[0], rar.affix[1]);
-  if (isWeapon && n > 0 && Math.random() < .45) {                     // an element takes one bonus slot
+  if (isWeapon && n > 0 && (rar.id==='mythic'||Math.random() < (rar.id==='legendary'?.7:.45))) {                     // an element takes one bonus slot
     const keys = Object.keys(ELEMENTS); const t = keys[ri(0, keys.length - 1)];
     inst.elem = { t, v: ri(...elemRange(inst.lv,inst.rarity)) }; n--;
   }
   const pool = Object.keys(AFFIXES).filter(k => affixFits(k, slot, base));
-  while (n-- > 0 && pool.length) { const k = pool.splice(ri(0, pool.length - 1), 1)[0]; inst.affixes.push({ k, v: rollAffix(k,inst.lv,inst.rarity) }); }
+  while (n-- > 0 && pool.length) { const k = pool.splice(ri(0, pool.length - 1), 1)[0]; inst.affixes.push({ k, v: rollAffix(k,inst.lv,inst.rarity,rollLuck) }); }
   const fits = s => s.slot === 'any' || (isWeapon ? s.slot === 'weapon' : s.slot === 'armor');
   let spec = null;
   if (rar.special === 'mythic') spec = Object.keys(SPECIALS).filter(k => SPECIALS[k].mythic && fits(SPECIALS[k]));
@@ -273,6 +325,23 @@ export function rollItem(slot, base, lv, { rarity, floor, luck } = {}) {
   if (spec && spec.length) inst.special = spec[ri(0, spec.length - 1)];
   if (rar.special === 'mythic' && !inst.special) inst.special = 'devourers_hunger';
   inst.sockets = Array(ri(rar.sockets[0], rar.sockets[1])).fill(null);
+  // Mythic weapons always have an element; some carry a native rank-one
+  // weapon soul. Mythic armor includes an infused marble in an existing socket.
+  if(rar.id==='mythic'){
+   if(isWeapon&&Math.random()<.25){const ids=Object.keys(WSOUL_COL).filter(id=>['venom','thorn','gear','holy','void','bat','bone','ghost','blood','shadow','lightning','ice','skull','drain','fire'].includes(id));inst.soul=ids[ri(0,ids.length-1)];}
+   if(!isWeapon){const keys=Object.keys(GEMS),souls=Object.keys(SOUL_FX).filter(id=>['bat','bone','ghost','blood','shadow','lightning','ice','skull','drain','fire','venom','thorn','gear','holy','void'].includes(id));inst.sockets[0]={t:keys[ri(0,keys.length-1)],tier:1,soul:souls[ri(0,souls.length-1)]};}
+  }
+  if(named){
+   inst.special=named.special;
+   if(named.element){if(!inst.elem)inst.affixes.pop();inst.elem={t:named.element,v:ri(...elemRange(inst.lv,inst.rarity))};}
+   guardian=named.guardian;
+  }
+  const g=rar.id==='mythic'?guardianSoul(guardian):null;
+  if(g){
+   inst.guardian=guardian;
+   if(isWeapon)inst.soul=g.base;
+   if(!isWeapon||named)inst.sockets[0]={t:'sapphire',tier:2,soul:guardianMarbleId(guardian),procChance:guardianRollChance()};
+  }
   return inst;
 }
 export function rollGem(lv) { const keys = Object.keys(GEMS); return { t: keys[ri(0, keys.length - 1)], tier: gemTierFor(lv) }; }
@@ -285,9 +354,9 @@ function sumStat(inst, stat) {
 }
 // what one item adds to the knight (on top of its base item's own stats, which the look/loadout already counts)
 export function itemBonus(inst) {
-  const out = { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, hp: 0, def: 0, mp: 0, spell: 0, gold: 0, ms: 0, dmgPct: 0, elem: {}, specials: [], soulFx: {}, critDmg: 0, ec: 0, stagger: 0, apen: 0, mpen: 0, reload: 0, mag: 0, pierce: 0, radius: 0, manaCost: 0, castSpeed: 0, weaponMult: 0, skillPct: 0 };
+  const out = { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, crit: 0, ls: 0, as: 0, hp: 0, def: 0, mp: 0, spell: 0, gold: 0, ms: 0, dmgPct: 0, elem: {}, specials: [], soulFx: {}, guardianRates:{}, critDmg: 0, ec: 0, stagger: 0, apen: 0, mpen: 0, reload: 0, mag: 0, pierce: 0, radius: 0, manaCost: 0, castSpeed: 0, weaponMult: 0, skillPct: 0 };
   for (const a of inst.affixes) { if (a.k in out.attr) out.attr[a.k] += a.v; else out[a.k] += a.v; }
-  for (const g of inst.sockets) if (g) { out[GEMS[g.t].stat] += GEMS[g.t].vals[g.tier]; if (g.soul) out.soulFx[g.soul] = (out.soulFx[g.soul] || 0) + g.tier + 1; }
+  for (const g of inst.sockets) if (g) { out[GEMS[g.t].stat] += GEMS[g.t].vals[g.tier]; if (g.soul) out.soulFx[g.soul] = (out.soulFx[g.soul] || 0) + g.tier + 1; if(guardianFromMarble(g.soul))out.guardianRates[g.soul]=Math.max(out.guardianRates[g.soul]||0,guardianBaseChance(g.procChance)); }
   const lb = levelBonus(inst); for (const k in lb) out[k] += lb[k];               // the item's own level
   if (inst.elem) out.elem[inst.elem.t] = (out.elem[inst.elem.t] || 0) + inst.elem.v;
   if (inst.special) out.specials.push(inst.special);
@@ -311,7 +380,8 @@ export function itemStats(inst){
 }
 export function itemName(inst) {
   const b = baseItem(inst.slot, inst.base); if (!b) return inst.base;
-  const set=setFor(inst); if(set)return b.name;
+  if(uniqueGear(inst.base))return b.name;
+  const set=setFor(inst); if(set)return SETS[set].weapon?`${SETS[set].name} · ${b.name}`:b.name;
   if (inst.special) return `${SPECIALS[inst.special].prefix} ${b.name}`;
   if (inst.elem) return `${ELEMENTS[inst.elem.t].prefix} ${b.name}`;
   if (inst.affixes.length) { const top = inst.affixes.reduce((a, c) => (c.v > a.v ? c : a)); return `${AFFIXES[top.k].prefix} ${b.name}`; }
@@ -329,13 +399,15 @@ export function itemCard(inst) {
     const pct=label.endsWith(' %'),name=pct?label.slice(0,-2):label;
     lines.push({t:`+${v}${pct?'%':''} ${name}`,c:'#c8b8d8'});
   }
-  if(set){const def=SETS[set];lines.push({t:`${def.name} · ${def.pieces.length}-piece set`,c:SET_COLOR});for(const b of def.bonuses)lines.push({t:`${b.n} pieces: ${b.text}`,c:SET_COLOR});}
+  if(set){const def=SETS[set];lines.push({t:`${def.name} · ${def.pieces.length}-piece set`,c:SET_COLOR});if(def.weapon)lines.push({t:`Set bonuses require ${baseItem('weapon',def.weapon)?.name||def.weapon} from this set`,c:SET_COLOR});for(const b of def.bonuses)lines.push({t:`${b.n} pieces: ${b.text}`,c:SET_COLOR});}
   if (inst.elem) lines.push({ t: `+${inst.elem.v} ${ELEMENTS[inst.elem.t].name} damage — ${ELEMENTS[inst.elem.t].what}`, c: ELEMENTS[inst.elem.t].col });
+  if(uniqueGear(inst.base))lines.push({t:'Unique · Tower of Ascension guardian exclusive',c:r.col});
   if (inst.special) lines.push({ t: `${SPECIALS[inst.special].name}: ${SPECIALS[inst.special].desc}`, c: r.col });
   if (inst.slot === 'weapon' && (baseItem('weapon', inst.base) || {}).blood) lines.push({ t: 'Blood-forged: +0.6% damage per VIT point', c: '#ff4a5a' });
   if (inst.ammo && AMMO[inst.ammo]) lines.push({ t: `Loaded: ${AMMO[inst.ammo].name} rounds — ${AMMO[inst.ammo].desc}`, c: AMMO[inst.ammo].col });
-  if (inst.soul && inst.slot === 'weapon') { const b = baseItem('weapon', inst.base); lines.push({ t: wsoulDesc(b.type, inst.soul), c: WSOUL_COL[inst.soul] }); }
-  for (const g of inst.sockets) lines.push(g ? { t: `Socket: ${gemName(g)}${g.soul ? ' · ' + SOUL_FX[g.soul].desc(g.tier + 1) : ''}`, c: GEMS[g.t].col, marble: { ...g, scol: g.soul ? SOUL_FX[g.soul].col : null } } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
+  if(inst.guardian&&guardianSoul(inst.guardian)){const g=guardianSoul(inst.guardian);lines.push({t:g.name+': '+g.desc,c:g.col});}
+  if (inst.soul && inst.slot === 'weapon' && !inst.guardian) { const b = baseItem('weapon', inst.base); lines.push({ t: wsoulDesc(b.type, inst.soul), c: WSOUL_COL[inst.soul] }); }
+  for (const g of inst.sockets) lines.push(g ? { t: `Socket: ${gemName(g)}${g.soul ? ' · ' + SOUL_FX[g.soul].desc(g.tier + 1,g.procChance) : ''}`, c: GEMS[g.t].col, marble: { ...g, scol: g.soul ? SOUL_FX[g.soul].col : null } } : { t: 'Empty marble socket', c: '#7a6a8a', marble: 'empty' });
   return { name: itemName(inst), rarity: r.name, col: itemColor(inst), sub: `${set?'Set ('+r.name+')':r.name}${inst.slot === 'weapon' ? ' ' + FAMILY_NAME[FAMILY[(baseItem('weapon', inst.base) || {}).type]] : ''} · Requires level ${inst.lv}`, lines };
 }
 export const salvageValue = inst => ({ dust: RARITY[inst.rarity].dust, gold: Math.round((4 + inst.lv * 2) * (1 + RARITY[inst.rarity].i)) });
@@ -365,7 +437,7 @@ export function endgamePlan(inst,op,line,level){
    return {cost:{dust:70,gold:1200,essence:2},patch:{lv}};
  }
  if(op==='mythicReforge'){
-   const s=SPECIALS[line];if(inst.rarity!=='mythic'||!s?.mythic||inst.special===line||!(s.slot==='any'||s.slot===(inst.slot==='weapon'?'weapon':'armor')))return null;
+   const s=SPECIALS[line];if(uniqueGear(inst.base)||inst.rarity!=='mythic'||!s?.mythic||inst.special===line||!(s.slot==='any'||s.slot===(inst.slot==='weapon'?'weapon':'armor')))return null;
    return {cost:{dust:100,gold:1500,essence:3},patch:{special:line}};
  }
  return null;
@@ -394,7 +466,7 @@ export function reforgeItem(inst) {
 }
 // line: index into affixes, or 'elem'
 export function enchantItem(inst, line) {
-  if (line === 'elem') { if (!inst.elem) return false; const keys = Object.keys(ELEMENTS).filter(k => k !== inst.elem.t); inst.elem = { t: keys[ri(0, keys.length - 1)], v: ri(...elemRange(inst.lv,inst.rarity)) }; return true; }
+  if (line === 'elem') { if (!inst.elem) return false; const keys = Object.keys(ELEMENTS).filter(k => k !== inst.elem.t); inst.elem = { t: uniqueGear(inst.base)?.element||keys[ri(0, keys.length - 1)], v: ri(...elemRange(inst.lv,inst.rarity)) }; return true; }
   const a = inst.affixes[line]; if (!a) return false;
   const pool = affixPool(inst).filter(k => !inst.affixes.some(x => x.k === k));
   const k = pool.length ? pool[ri(0, pool.length - 1)] : a.k;
@@ -411,4 +483,27 @@ export function upgradeItem(inst) {
     const opts = Object.keys(SPECIALS).filter(k => !SPECIALS[k].mythic && fits(SPECIALS[k])); if (opts.length) inst.special = opts[ri(0, opts.length - 1)];
   }
   return true;
+}
+
+// Strict validation for newly approved server records, not legacy save migration.
+export function validApprovedItem(i){
+ const own=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
+ if(!i||typeof i.uid!=='string'||!i.uid||i.uid.length>160||!own(ITEMS,i.slot)||!baseItem(i.slot,i.base)||!own(RARITY,i.rarity)||!Number.isSafeInteger(i.lv)||i.lv<1||i.lv>10000||!Array.isArray(i.affixes)||!Array.isArray(i.sockets)||i.sockets.length>3)return false;
+ const named=uniqueGear(i.base);
+ if(named&&(i.slot!==named.slot||i.rarity!==named.rarity||i.special!==named.special||named.element&&i.elem?.t!==named.element||named.rarity==='mythic'&&i.guardian!==named.guardian))return false;
+ const rar=RARITY[i.rarity],seen=new Set();
+ if(i.affixes.length+Number(!!i.elem)>rar.affix[1])return false;
+ for(const a of i.affixes){
+  if(!a||!own(AFFIXES,a.k)||seen.has(a.k)||!affixFits(a.k,i.slot,i.base)||!Number.isFinite(a.v))return false;
+  const range=affixRange(a.k,i.lv,i.rarity)||({ls:[1,3.5],ms:[2,4],pierce:[1,2]})[a.k];
+  if(!range||a.v<range[0]||a.v>range[1])return false;
+  seen.add(a.k);
+ }
+ if(i.elem){const range=elemRange(i.lv,i.rarity);if(i.slot!=='weapon'||!own(ELEMENTS,i.elem.t)||!Number.isFinite(i.elem.v)||i.elem.v<range[0]||i.elem.v>range[1])return false;}
+ if(i.special){if(!own(SPECIALS,i.special))return false;const spec=SPECIALS[i.special];if(rar.i<3||spec.mythic&&i.rarity!=='mythic'||!(spec.slot==='any'||spec.slot===(i.slot==='weapon'?'weapon':'armor')))return false;}
+ for(const g of i.sockets)if(g!==null&&(!g||!own(GEMS,g.t)||!Number.isInteger(g.tier)||g.tier<0||g.tier>2||g.soul&&!own(SOUL_FX,g.soul)||g.procChance!==undefined&&(!guardianFromMarble(g.soul)||g.procChance!==guardianBaseChance(g.procChance))))return false;
+ if(i.guardian&&(!guardianSoul(i.guardian)||i.rarity!=='mythic'||i.slot==='weapon'&&i.soul!==guardianSoul(i.guardian).base))return false;
+ if(i.setId&&(!own(SETS,i.setId)||setFor(i)!==i.setId))return false;
+ if(i.ammo&&(i.slot!=='weapon'||!own(AMMO,i.ammo)||!GUN_TYPES.has(baseItem(i.slot,i.base).type)))return false;
+ return true;
 }

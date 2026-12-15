@@ -1,3 +1,6 @@
+import {createBaseEnemyAttacks} from '../combat/baseEnemyAttacks.js';
+import {BASE_ENEMY_STATS,WARDEN_STATS,applyEnemyVariants} from '../combat/enemyCatalogue.js';
+import {enemyAI} from '../combat/enemyAIRules.js';
 // Enemy and boss definitions: stats, behaviour (ai) and attacks, and how each one is drawn.
 import { SOUL, SOULS } from '../combat/souls.js';
 import { GROUND, ctx, shake } from '../core/state.js';
@@ -12,24 +15,23 @@ import { platforms } from '../world/level.js';
 // ── ENEMY TYPES ───────────────────────────────────
 // colours come from the type's palette (pal) so regional variants can reuse a body: pc(e, key, default)
 const pc = (e, k, d) => (e.type.pal && e.type.pal[k]) || d;
+const aiDeps=()=>({types:ET,wardenAttacks:BOSS_TYPE.attacks,echoRush,echoVolley,climb,random:Math.random,minionCount:()=>game.enemies.filter(m=>m.minion&&!m.dead).length});
+const baseAttacks=createBaseEnemyAttacks({
+ target:()=>player,platforms:()=>platforms,ground:()=>GROUND,shoot,shockwave,addPart,
+ shake:n=>{shake.t=Math.max(shake.t,n);},
+ minionCount:()=>game.enemies.filter(m=>m.minion&&!m.dead).length,
+ type:id=>ET[id],
+ spawnMinion:(id,x,y,opts)=>{
+  const mt=ET[id],m=new Enemy(opts.hpOverride===undefined?mt:{...mt,hp:opts.hpOverride},x,y,{minion:true});
+  const {hpOverride,...state}=opts;Object.assign(m,state);game.enemies.push(m);
+ }
+});
 export const ET = {
   // Sword skeleton: walks up, raises its blade and slashes; sometimes lunges. Follows you up onto platforms.
   skeleton: {
-    hp: 65, speed: 1.3, xp: 8, w: 20, h: 62, soul: SOULS[1], rest: 900,
-    blade: { px: 0, py: -12, arm: 11, len: 24, rest: .9, raise: -2.3, follow: 1.35 },   // matches draw()
-    attacks: {
-      slash: { swing: true, windup: 420, active: 140, recover: 480, dmg: 11, box: e => e.strikeBox(44, 34, -6), onStart: e => { e.vx = e.dir * 3; } },
-      lunge: { swing: true, windup: 520, active: 200, recover: 600, dmg: 13, box: e => e.strikeBox(48, 30, -4),
-               onStart: e => { e.vx = e.dir * 6.5; } },
-    },
-    ai(e) {
-      const { dist } = e.toPlayer(); e.face();
-      if (climb(e)) return;
-      if (e.cool <= 0 && dist < 46) e.begin(ET.skeleton.attacks.slash);
-      else if (e.cool <= 0 && dist > 75 && dist < 120 && Math.random() < .02) e.begin(ET.skeleton.attacks.lunge);
-      else if (dist > 40) e.walk(e.type.speed);
-      else e.vx *= .7;
-    },
+    ...BASE_ENEMY_STATS.skeleton,
+    attacks:baseAttacks.groups.skeleton,
+    ai(e,dt) { enemyAI.skeleton(e,dt,e.combatTarget(),aiDeps()); },
     draw(ctx, e) {
       const bone = pc(e, 'bone', '#d4c4a0'); ctx.strokeStyle = bone; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
       const lean = e.state === 'windup' ? -.12 * e.prog : e.state === 'active' ? .18 : 0;
@@ -50,22 +52,9 @@ export const ET = {
   },
   // Bat: circles above, then shakes and dives straight at you; climbs away after.
   bat: {
-    hp: 38, speed: 2.2, xp: 6, w: 26, h: 22, soul: SOULS[0], flying: true, rest: 800,
-    attacks: {
-      dive: { windup: 380, active: 460, recover: 500, dmg: 8, shake: true,
-              onStart: e => { const { dx, dy } = e.toPlayer(); const d = Math.hypot(dx, dy) || 1; e.dvx = dx / d * 7.5; e.dvy = dy / d * 7.5; },
-              move: e => { e.vx = e.dvx; e.vy = e.dvy; },
-              box: e => ({ x: e.wx, y: e.y, w: 22, h: 18 }),
-              recoverMove: e => { e.vy = -2.5; } },
-    },
-    ai(e, dt) {
-      const { dx, dy, d2 } = e.toPlayer();
-      e.orbit += dt * .0025; e.face();
-      const tx = player.x + Math.cos(e.orbit) * 90, ty = player.y + e.hover + Math.sin(e.orbit * 2) * 14;
-      e.vx += Math.sign(tx - e.wx) * .35; e.vy += Math.sign(ty - e.y) * .3;
-      e.vx = Math.max(-3, Math.min(3, e.vx)); e.vy = Math.max(-2.5, Math.min(2.5, e.vy));
-      if (e.cool <= 0 && d2 < 170 && dy > 20) e.begin(ET.bat.attacks.dive);
-    },
+    ...BASE_ENEMY_STATS.bat,
+    attacks:baseAttacks.groups.bat,
+    ai(e,dt) { enemyAI.bat(e,dt,e.combatTarget(),aiDeps()); },
     draw(ctx, e) {
       const diving = e.state === 'active', fl = diving ? .9 : Math.sin(e.animT * .35) * .45;
       if (diving) ctx.rotate(Math.atan2(e.vy, Math.abs(e.vx)) * .6);
@@ -79,21 +68,10 @@ export const ET = {
   },
   // Ghost: drifts through walls and platforms, fades when idle, swells up and phases straight through you.
   ghost: {
-    hp: 50, speed: 1.1, xp: 10, w: 22, h: 32, soul: SOULS[2], soul2: SOULS[4], flying: true, rest: 1100,
+    ...BASE_ENEMY_STATS.ghost,
     alpha: e => e.state === 'chase' ? .45 + Math.sin(e.animT * .05) * .15 : 1,
-    attacks: {
-      phase: { windup: 560, active: 380, recover: 600, dmg: 14, heavy: true,
-               onStart: e => { const { dx, dy } = e.toPlayer(); const d = Math.hypot(dx, dy) || 1; e.dvx = dx / d * 8; e.dvy = dy / d * 8; },
-               move: e => { e.vx = e.dvx; e.vy = e.dvy; },
-               box: e => ({ x: e.wx, y: e.y, w: 22, h: 28 }) },
-    },
-    ai(e) {
-      const { dx, dy, d2 } = e.toPlayer(); e.face();
-      if (d2 > 110) { e.vx += Math.sign(dx) * .18; e.vy += Math.sign(dy - 10) * .12; }
-      else { e.vx *= .9; e.vy += Math.sin(e.animT * .05) * .05; }
-      e.vx = Math.max(-e.type.speed, Math.min(e.type.speed, e.vx)); e.vy = Math.max(-1, Math.min(1, e.vy));
-      if (e.cool <= 0 && d2 < 150) e.begin(ET.ghost.attacks.phase);
-    },
+    attacks:baseAttacks.groups.ghost,
+    ai(e,dt) { enemyAI.ghost(e,dt,e.combatTarget(),aiDeps()); },
     draw(ctx, e) {
       const grow = e.state === 'windup' ? 1 + e.prog * .25 : 1, wv = Math.sin(e.animT * .09) * 3;
       ctx.scale(grow, grow);
@@ -107,21 +85,9 @@ export const ET = {
   // Blood Knight: armored (keeps attacking when hit, shield blocks 40% from the front while advancing).
   // Big overhead cleave up close; from range it lowers its head and charges.
   blood_knight: {
-    hp: 130, speed: .9, xp: 18, w: 26, h: 56, soul: SOULS[3], armor: true, frontGuard: true, rest: 1100,
-    blade: { px: 6, py: -12, arm: 10, len: 34, rest: 1.2, raise: -2.5, follow: 1.5 },
-    attacks: {
-      cleave: { swing: true, heavy: true, windup: 700, active: 170, recover: 700, dmg: 22, box: e => e.strikeBox(64, 44, -8), onStart: e => { e.vx = e.dir * 2.5; },
-                onEnd: e => { shake.t = Math.max(shake.t, 5); addPart(e.wx + e.dir * 44, e.y + 18, '#aa2233', 8, 4); } },
-      charge: { heavy: true, windup: 600, active: 620, recover: 800, dmg: 18, shake: true,
-                move: e => { e.vx = e.dir * 7.2; if (e.animT % 3 === 0) addPart(e.wx - e.dir * 10, e.y + 18, '#5a3a3a', 2, 2); },
-                box: e => ({ x: e.wx + e.dir * 8, y: e.y, w: 30, h: 38 }) },
-    },
-    ai(e) {
-      const { dist, dy } = e.toPlayer(); e.face();
-      if (e.cool <= 0 && dist < 62) e.begin(ET.blood_knight.attacks.cleave);
-      else if (e.cool <= 0 && dist > 130 && dist < 300 && Math.abs(dy) < 30) e.begin(ET.blood_knight.attacks.charge);
-      else if (dist > 50) e.walk(e.type.speed);
-    },
+    ...BASE_ENEMY_STATS.blood_knight,
+    attacks:baseAttacks.groups.blood_knight,
+    ai(e,dt) { enemyAI.blood_knight(e,dt,e.combatTarget(),aiDeps()); },
     draw(ctx, e) {
       const charging = e.atk && e.atk.move && e.state !== 'recover';
       if (charging) ctx.rotate(.18);
@@ -142,21 +108,9 @@ export const ET = {
   // Necromancer: keeps its distance and backs away, casts dark orbs that home in slowly (slash them or duck),
   // and every third cast raises a skeleton from the floor.
   necromancer: {
-    hp: 85, speed: .9, xp: 14, w: 22, h: 54, soul: SOULS[7], soul2: SOULS[8], rest: 1300, ranged: true,
-    attacks: {
-      orb: { windup: 650, active: 60, recover: 500, dmg: 0, track: true,
-             onStart: e => { const { dx, dy } = e.toPlayer(); const a = Math.atan2(dy - 12, dx); shoot(e, a, 3.4, { dmg: 13, homing: .035, col: pc(e, 'orb', '#bb55ff'), r: 7, elem: e.type.elem }); e.casts++; } },
-      summon: { windup: 900, active: 60, recover: 700, dmg: 0, heavy: true,
-                onStart: e => { e.casts++; for (const s of [-1, 1]) { const mt = e.type.minion ? ET[e.type.minion] : ET.skeleton; const m = new Enemy({ ...mt, hp: 32 }, e.wx + s * 34, e.y + e.h / 2 - mt.h / 2, { minion: true }); m.alertT = 30; m.cool = 900; game.enemies.push(m); } addPart(e.wx, e.y + 18, '#9933cc', 16, 4); } },
-    },
-    ai(e) {
-      const { dx, dist } = e.toPlayer(); e.face();
-      const minions = game.enemies.filter(m => m.minion && !m.dead).length;
-      if (dist < 140) { e.vx = -Math.sign(dx) * e.type.speed * 1.3; if (dist < 80 && e.onGround && e.jumpCD <= 0) { e.vy = -8; e.jumpCD = 1800; } }
-      else if (dist > 300) e.walk(e.type.speed);
-      else e.vx *= .8;
-      if (e.cool <= 0 && dist < 420) e.begin(e.casts % 3 === 2 && minions < 2 ? ET.necromancer.attacks.summon : ET.necromancer.attacks.orb);
-    },
+    ...BASE_ENEMY_STATS.necromancer,
+    attacks:baseAttacks.groups.necromancer,
+    ai(e,dt) { enemyAI.necromancer(e,dt,e.combatTarget(),aiDeps()); },
     draw(ctx, e) {
       const casting = e.state === 'windup', glowR = casting ? 8 + e.prog * 14 : 8;
       ctx.lineCap = 'round'; ctx.lineWidth = 3; legs(ctx, e, pc(e, 'robe', '#0e0820'), 13, 10);
@@ -177,24 +131,9 @@ export const ET = {
   // Gargoyle: hovers high above, shudders, then drops like a stone; the slam sends a shockwave along the floor
   // (jump over it). It takes a moment to lift off again — that's your opening.
   gargoyle: {
-    hp: 105, speed: 1.6, xp: 15, w: 28, h: 34, soul: SOULS[9], flying: true, rest: 1000,
-    attacks: {
-      slam: { windup: 520, active: 2000, recover: 900, dmg: 19, heavy: true, shake: true, untilLand: true,
-              windupMove: e => { e.vx *= .85; e.vy = -.6; },
-              move: e => { e.vy = Math.min(12, e.vy + 1.1); e.vx *= .9;
-                const ground = e.vy > 0 && platforms.find(p => e.wx > p.wx && e.wx < p.wx + p.w && Math.abs(e.y + e.h / 2 - p.y) < 8 && (p.kind === 'solid' || p.y > player.y - 10));
-                if (ground || e.y + e.h / 2 >= GROUND - 1) {
-                  e.vy = 0; e.y = (ground ? ground.y : GROUND) - e.h / 2; shockwave(e, 90, 15, pc(e, 'wave', '#ffaa55')); e.state = 'recover'; e.stateT = 0; } },
-              box: e => ({ x: e.wx, y: e.y + 4, w: 30, h: 34 }),
-              recoverMove: (e, p) => { if (p > .5) e.vy = -1.8; } },
-    },
-    ai(e) {
-      const { dx, dist } = e.toPlayer(); e.face();
-      const ty = Math.min(player.y - 120, 150);
-      e.vx += Math.sign(dx) * .2; e.vx = Math.max(-e.type.speed, Math.min(e.type.speed, e.vx));
-      e.vy += Math.sign(ty - e.y) * .15; e.vy = Math.max(-2, Math.min(2, e.vy));
-      if (e.cool <= 0 && dist < 26 && e.y < player.y - 50) e.begin(ET.gargoyle.attacks.slam);
-    },
+    ...BASE_ENEMY_STATS.gargoyle,
+    attacks:baseAttacks.groups.gargoyle,
+    ai(e,dt) { enemyAI.gargoyle(e,dt,e.combatTarget(),aiDeps()); },
     draw(ctx, e) {
       const falling = e.state === 'active', wing = falling ? -.9 : e.state === 'windup' ? .6 : Math.sin(e.animT * .2) * .3;
       ctx.fillStyle = pc(e, 'body', '#222230'); ctx.fillRect(-14, -18, 28, 36);
@@ -210,30 +149,9 @@ for (const t of Object.values(ET)) if (t.fx) { const fx = t.fx; for (const a of 
 // The Crimson Warden: scythe sweep, leaping slam with shockwave, fan of blood bolts.
 // Below half health it gets faster, fires more bolts and calls bats.
 export const BOSS_TYPE = {
-  hp: 900, speed: 1.2, xp: 80, w: 44, h: 60, isBoss: true, soul: SOULS[8], armor: true, rest: 900,
-  blade: { px: 14, py: -14, arm: 14, len: 56, r0: 12, hook: 30, rest: 1.45, raise: -2.6, follow: 1.6 },   // scythe
-  attacks: {
-    reap: { swing: true, heavy: true, windup: 650, active: 200, recover: 650, dmg: 24, box: e => e.strikeBox(92, 64, -6),
-            onStart: e => { e.vx = e.dir * 4; } },
-    leap: { heavy: true, windup: 550, active: 2000, recover: 800, dmg: 26, untilLand: true, shake: true,
-            onStart: e => { const dx = player.x - e.wx; e.vy = -12; e.vx = Math.max(-9, Math.min(9, dx / 22)); },   // air drag included: lands where you stood
-            move: e => { e.vx *= .995; },
-            box: e => (e.vy > 0 ? { x: e.wx, y: e.y + 10, w: 44, h: 50 } : null),
-            onLand: e => { if (e.state === 'active') { shockwave(e, 130, 18, '#ff3355'); e.state = 'recover'; e.stateT = 0; } } },
-    bolts: { heavy: true, windup: 700, active: 60, recover: 700, dmg: 0, track: true,
-             onStart: e => { const n = e.phase2 ? 7 : 5, base = Math.atan2(player.y - e.y, player.x - e.wx);
-               for (let i = 0; i < n; i++) shoot(e, base + (i - (n - 1) / 2) * .2, 4.2, { dmg: 14, col: '#ff2244', r: 7 });
-               if (e.phase2 && game.enemies.filter(m => m.minion && !m.dead).length < 3) for (const s of [-1, 1]) { const b = new Enemy(ET.bat, e.wx + s * 60, e.y - 80, { minion: true }); b.rise = 0; b.alertT = 30; game.enemies.push(b); } } },
-  },
-  ai(e) {
-    const { dist } = e.toPlayer(); e.face();
-    const A = BOSS_TYPE.attacks;
-    if (e.cool <= 0) {
-      if (dist < 90) e.begin(A.reap);
-      else if (dist < 340 && Math.random() < .5) e.begin(A.leap);
-      else e.begin(A.bolts);
-    } else if (dist > 70) e.walk(e.type.speed * (e.phase2 ? 1.4 : 1));
-  },
+  ...WARDEN_STATS,
+  attacks:baseAttacks.groups.warden,
+  ai(e,dt) { enemyAI.warden(e,dt,e.combatTarget(),aiDeps()); },
   draw(ctx, e) {
     const p2 = .8 + Math.sin(e.animT * .08) * .2;
     ctx.lineCap = 'round'; ctx.lineWidth = 6; legs(ctx, e, '#1a0025', 18, 22);
@@ -255,66 +173,27 @@ export const BOSS_TYPE = {
 for (const a of Object.values(BOSS_TYPE.attacks)) a.drawFx = (e, sx) => slashFx(e, sx, 70, '#ff3355');
 
 // display names (elite tags, boss bar)
-const LABELS = { skeleton: 'Skeleton', bat: 'Bat', ghost: 'Ghost', blood_knight: 'Blood Knight', necromancer: 'Necromancer', gargoyle: 'Gargoyle' };
-for (const [k, t] of Object.entries(ET)) t.label = LABELS[k] || k;
 
 // ── regional variants ─────────────────────────────
 // Built on a base creature (its moves stay readable), each with its own body (variantBodies.js), its own signature
 // attack (variantAttacks.js), an element (their hits chill, poison, shock… see player.afflict) and its own soul:
 // a Frost Skeleton drops its Rime Spears soul and/or a Frost soul.
-const V = (id, base, label, o) => { ET[id] = { ...ET[base], base, label, ...o, hp: Math.round(ET[base].hp * (o.hpMul || 1)), speed: ET[base].speed * (o.spdMul || 1), soul: SOUL[o.souls[0]], soul2: o.souls[1] ? SOUL[o.souls[1]] : undefined }; };
-// Darkwood
-V('bramble_husk', 'skeleton', 'Bramble Husk', { souls: ['bramble', 'thorn'], elem: 'thorn', hpMul: 1.15, pal: { bone: '#8a7a42', eye: '#9aff5a', blade: '#5a8a3a' } });
-V('forest_wisp', 'ghost', 'Forest Wisp', { souls: ['wisp', 'thorn'], elem: 'thorn', pal: { g0: 'rgba(170,255,160,.9)', g1: 'rgba(50,150,50,0)', eye: '#0a2a0a' } });
-V('briar_bat', 'bat', 'Briar Bat', { souls: ['briar', 'thorn'], elem: 'thorn', pal: { wing: '#2a4a1a', body: '#1a3010', eye: '#b8ff5a' } });
-// Catacombs
-V('crypt_ghoul', 'skeleton', 'Crypt Ghoul', { souls: ['ghoul', 'drain'], spdMul: 1.3, hpMul: 1.1, pal: { bone: '#9aa08a', eye: '#d8ff6a', blade: '#6a6a5a' } });
-// Cursed Swamp
-V('rot_walker', 'skeleton', 'Rot Walker', { souls: ['rot', 'venom'], elem: 'venom', hpMul: 1.2, spdMul: .9, pal: { bone: '#7a8a52', eye: '#aaff44', blade: '#5a7a2a' } });
-V('plague_bat', 'bat', 'Plague Bat', { souls: ['plague', 'venom'], elem: 'venom', pal: { wing: '#2a4a14', body: '#1a300a', eye: '#ccff33' } });
-V('bog_witch', 'necromancer', 'Bog Witch', { souls: ['hex', 'venom'], elem: 'venom', minion: 'rot_walker', pal: { robe: '#1a2a10', robe2: '#2a3a1a', eye: '#ccff66', staff: '#4a6a2a', orb: '#88ff33', orb2: '#c8ff7a' } });
-V('bog_wisp', 'ghost', 'Bog Wisp', { souls: ['miasma', 'venom'], elem: 'venom', pal: { g0: 'rgba(190,255,120,.85)', g1: 'rgba(60,120,20,0)', eye: '#1a2a00' } });
-// Clockwork Tower
-V('brass_sentinel', 'blood_knight', 'Brass Sentinel', { souls: ['brass', 'gear'], elem: 'gear', hpMul: 1.2, pal: { leg: '#3a2810', armor: '#5a3a14', armor2: '#8a5a20', helm: '#4a3010', helm2: '#6a4818', visor: '#ffcc33', shield: '#7a5a20', trim: '#ffcc66', blade: '#d8b060', bladeGlow: '#ffaa33' } });
-V('tesla_drone', 'gargoyle', 'Tesla Drone', { souls: ['tesla', 'lightning'], elem: 'lightning', pal: { body: '#6a4a2a', wing: '#4a3a20', head: '#8a6a3a', eye: '#66ccff', wave: '#88ddff' } });
-V('spark_wisp', 'ghost', 'Spark Wisp', { souls: ['spark', 'lightning'], elem: 'lightning', pal: { g0: 'rgba(255,240,140,.9)', g1: 'rgba(200,160,40,0)', eye: '#442200' } });
-V('tinker_bones', 'skeleton', 'Tinker Bones', { souls: ['tinker', 'gear'], elem: 'gear', pal: { bone: '#c8b088', eye: '#ffcc33', blade: '#d8b060' } });
-V('brass_bat', 'bat', 'Brass Bat', { souls: ['gyro', 'gear'], elem: 'gear', pal: { wing: '#6a4a20', body: '#4a3010', eye: '#ffd27a' } });
-// Frozen Crypt
-V('frost_skeleton', 'skeleton', 'Frost Skeleton', { souls: ['rimespear', 'ice'], elem: 'ice', hpMul: 1.15, pal: { bone: '#cfe8ff', eye: '#66ccff', blade: '#9fe0ff' } });
-V('frost_bat', 'bat', 'Frost Bat', { souls: ['frostwing', 'ice'], elem: 'ice', pal: { wing: '#2a4a6a', body: '#1a3050', eye: '#9fe0ff' } });
-V('rime_wraith', 'ghost', 'Rime Wraith', { souls: ['rimeshroud', 'ice'], elem: 'ice', hpMul: 1.2, pal: { g0: 'rgba(225,245,255,.95)', g1: 'rgba(120,200,255,0)', eye: '#003355' } });
-V('frostbound_knight', 'blood_knight', 'Frostbound Knight', { souls: ['glacier', 'ice'], elem: 'ice', pal: { leg: '#14202e', armor: '#1a2a3a', armor2: '#2a4a6a', helm: '#142230', helm2: '#22384e', visor: '#9fe0ff', shield: '#2a4a6a', trim: '#9fe0ff', blade: '#cfefff', bladeGlow: '#66ccff' } });
-V('frost_gargoyle', 'gargoyle', 'Frost Gargoyle', { souls: ['avalanche', 'ice'], elem: 'ice', pal: { body: '#3a4a5a', wing: '#2a3a4a', head: '#5a6a7a', eye: '#9fe0ff', wave: '#bfeaff' } });
-// Soul Sanctuary
-V('radiant_sentinel', 'blood_knight', 'Radiant Sentinel', { souls: ['aegis', 'holy'], elem: 'holy', hpMul: 1.25, pal: { leg: '#8a826a', armor: '#c8c0a8', armor2: '#e8e0c8', helm: '#b8b098', helm2: '#d8d0b8', visor: '#ffe08a', shield: '#e8d8a0', trim: '#ffd27a', blade: '#fff4d0', bladeGlow: '#ffe08a' } });
-V('seraph_wisp', 'ghost', 'Seraph Wisp', { souls: ['seraph', 'holy'], elem: 'holy', pal: { g0: 'rgba(255,245,200,.95)', g1: 'rgba(255,210,120,0)', eye: '#5a4000' } });
-V('marble_gargoyle', 'gargoyle', 'Marble Gargoyle', { souls: ['statue', 'holy'], elem: 'holy', hpMul: 1.2, pal: { body: '#c8c4bc', wing: '#a8a49c', head: '#e0dcd4', eye: '#ffe08a', wave: '#fff0b0' } });
-// The Abyss
-V('void_wraith', 'ghost', 'Void Wraith', { souls: ['voidphase', 'void'], elem: 'void', hpMul: 1.3, pal: { g0: 'rgba(170,90,255,.9)', g1: 'rgba(40,0,80,0)', eye: '#ff44ff' } });
-V('abyssal_knight', 'blood_knight', 'Abyssal Knight', { souls: ['abyssal', 'void'], elem: 'void', hpMul: 1.3, pal: { leg: '#0a0410', armor: '#120818', armor2: '#24102e', helm: '#0e0614', helm2: '#1a0a24', visor: '#cc44ff', shield: '#24102e', trim: '#8a2aff', blade: '#aa55ff', bladeGlow: '#8a2aff' } });
-V('void_bat', 'bat', 'Void Bat', { souls: ['voidbat', 'void'], elem: 'void', pal: { wing: '#1a0a2a', body: '#0e0418', eye: '#cc44ff' } });
-V('abyss_caller', 'necromancer', 'Abyss Caller', { souls: ['caller', 'void'], elem: 'void', minion: 'void_husk', pal: { robe: '#0a0410', robe2: '#1a0a24', eye: '#ff66ff', staff: '#4a1a6a', orb: '#8a2aff', orb2: '#d0a0ff' } });
-V('void_husk', 'skeleton', 'Void Husk', { souls: ['husk', 'void'], elem: 'void', hpMul: 1.2, pal: { bone: '#5a4a6a', eye: '#ff44ff', blade: '#8a2aff' } });
+applyEnemyVariants(ET);
 
+const echoVolley=baseAttacks.groups.frontier.volley;
+const echoRush=baseAttacks.groups.frontier.rush;
+ET.echo_knight.ai=(e,dt)=>enemyAI.echo_knight(e,dt,e.combatTarget(),aiDeps());
+ET.echo_wisp.ai=(e,dt)=>enemyAI.echo_wisp(e,dt,e.combatTarget(),aiDeps());
+ET.echo_scribe.ai=(e,dt)=>enemyAI.echo_scribe(e,dt,e.combatTarget(),aiDeps());
+ET.echo_knight.draw=(c,e)=>{c.fillStyle='#302a38';c.beginPath();c.moveTo(-10,-24);c.lineTo(-25,24);c.lineTo(10,19);c.lineTo(10,-24);c.fill();c.lineWidth=4;legs(c,e,'#716675',16,10);c.fillStyle='#8f8074';c.fillRect(-12,-23,24,34);c.fillStyle='#1a1724';c.fillRect(-9,-28,18,15);c.fillStyle='#ffe1a0';c.fillRect(-2,-22,9,3);const a=swingAngle(e,1.2,-2.5,1.5);c.strokeStyle='#d9b87c';c.lineWidth=4;c.beginPath();c.moveTo(8,-9);c.lineTo(8+Math.cos(a)*42,-9+Math.sin(a)*42);c.stroke();};
+ET.echo_wisp.draw=(c,e)=>{c.strokeStyle='#e9cb8b';c.lineWidth=2;for(let i=0;i<3;i++){const a=e.animT*.04+i*Math.PI*2/3;c.beginPath();c.ellipse(Math.cos(a)*5,Math.sin(a)*4,12,15,a,0,Math.PI*1.5);c.stroke();}c.fillStyle='#292238';c.beginPath();c.ellipse(0,0,8,12,0,0,Math.PI*2);c.fill();c.fillStyle='#fff2c2';c.fillRect(-3,-5,6,3);};
+ET.echo_scribe.draw=(c,e)=>{c.fillStyle='#383044';c.beginPath();c.moveTo(-10,-24);c.lineTo(-15,25);c.lineTo(15,25);c.lineTo(10,-24);c.fill();c.fillStyle='#bd9d73';c.fillRect(-8,-27,16,13);c.fillStyle='#14101b';c.fillRect(-5,-23,10,4);c.save();c.translate(16,-10+Math.sin(e.animT*.08)*3);c.fillStyle='#ece0b8';c.fillRect(-8,-7,16,14);c.strokeStyle='#6f4c43';c.beginPath();c.moveTo(0,-7);c.lineTo(0,7);c.stroke();c.restore();};
 for(const [id,type] of Object.entries(ET))type.hurtId=id;
 applyBodies(ET);   // each variant gets its own silhouette (variantBodies.js)
 applySignatures(ET);   // …and its own signature attack (variantAttacks.js)
 
 // which variant replaces which base creature in each region (2 of every 3 spawn points; the rest stay as they are)
-export const REGION_FOES = {
-  wood: { skeleton: 'bramble_husk', ghost: 'forest_wisp', bat: 'briar_bat' },
-  crypt: { skeleton: 'crypt_ghoul' },
-  swamp: { skeleton: 'rot_walker', bat: 'plague_bat', necromancer: 'bog_witch', ghost: 'bog_wisp' },
-  clock: { blood_knight: 'brass_sentinel', gargoyle: 'tesla_drone', ghost: 'spark_wisp', skeleton: 'tinker_bones', bat: 'brass_bat' },
-  frost: { skeleton: 'frost_skeleton', bat: 'frost_bat', ghost: 'rime_wraith', blood_knight: 'frostbound_knight', gargoyle: 'frost_gargoyle' },
-  sanctuary: { blood_knight: 'radiant_sentinel', ghost: 'seraph_wisp', gargoyle: 'marble_gargoyle' },
-  abyss: { ghost: 'void_wraith', blood_knight: 'abyssal_knight', bat: 'void_bat', necromancer: 'abyss_caller', skeleton: 'void_husk' },
-};
+export {REGION_FOES} from '../world/encounterCatalogue.js';
 // what each boss leaves behind (soul ids)
-export const BOSS_SOULS = {
-  roadwarden: ['blood', 'bone'], warden: ['blood', 'drain'], thornwing: ['thorn', 'bat'], hollowstag: ['thorn', 'ghost'], colossus: ['bone', 'skull'], gravekeeper: ['skull', 'drain'],
-  bogmother: ['venom', 'drain'], toadking: ['venom'], clockwork: ['gear', 'lightning'], artificer: ['gear', 'fire'], frostwraith: ['ice', 'ghost'], rimetroll: ['ice', 'bone'],
-  seraph: ['holy', 'lightning'], mirrorknight: ['holy', 'shadow'], devourer: ['void', 'drain'],
-};
+export {BOSS_SOULS} from '../combat/enemyCatalogue.js';
 BOSS_TYPE.label = 'Crimson Warden'; BOSS_TYPE.hurtId='warden';

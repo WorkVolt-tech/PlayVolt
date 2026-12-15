@@ -1,8 +1,35 @@
+import {soulDropChance} from '../loot/soulDropRules.js';
+import {equipmentDropChance} from '../loot/equipmentDropRules.js';
+import {uniqueGear,selectGuardianUnique} from '../loot/uniqueGear.js';
+import {rollRarity} from '../loot/items.js';
+import {LOADOUT_LEVEL,readEquipmentLoadouts,planEquipmentSwitch,equipmentSets,equipmentMembership,planAlternateItem} from '../loot/equipmentLoadouts.js';
+import {stashCapacity,transferStash,depositableItems} from '../loot/townStash.js';
+import {settleDefeatedActor} from '../combat/sharedBossRules.js';
+import {shouldDeferEquipment,equipmentInbox,removeBagItem,planSalvage,BACKPACK_CAP,backpackCount,isEquippedItem,canUnequipToBag} from '../loot/rewardInbox.js';
+import {resumeMap,safeResumePosition} from './resumeLocation.js';
+import {sharedCombatMap} from '../mapVisit.js';
+import {replaceSharedActor} from '../combat/sharedEnemyRoster.js';
+import {specialSlot,specialPlan,specialLast,specialMap} from '../combat/sharedSpecialRules.js';
+import {towerSlot,towerPlan,towerReceiptProgress,towerLevel,towerHpMult,towerDamageMult,towerLootProfile,towerBossPattern,towerTempo,towerRewardGuardian,TOWER_BOSSES} from '../combat/sharedTowerRules.js';
+import {trialSlot,TRIAL_TYPES} from '../combat/sharedTrialRules.js';
+import {advanceMapVisit} from '../mapVisit.js';
+import {MAX_BASE_ATTR,enforceAttributeCap,validateAttributeAllocation} from '../combat/attributeRules.js';
+import {clampPlayerLevel,normalizePlayerXP} from '../combat/playerLevelRules.js';
+import {EVOLUTIONS,applyEquippedInstances,applyPassiveSouls,applyEvolution,storyMaxHp,storyMaxMp} from '../combat/storyCharacterRules.js';
+import {createBreakables,questCageDefinitions,addSeals,addSpiritBarriers,removeOpenedSeals,removeBreakablePiece,strikeBreakables,advanceBarrierShake,dashBreakables} from './barrierRules.js';
+import {createIcicles,markIce,advanceIcicles,advanceBog} from './environmentSurfaceRules.js';
+import {createPendulums,applyWindAndUpdrafts,advancePendulums} from './environmentForceRules.js';
+import {createPhasePlatforms,createSinkingPads,advancePhasePlatforms,advanceSinkingPads} from './phasePlatformRules.js';
+import {createMovingPlatforms,advanceMovingPlatforms} from './movingPlatformRules.js';
+import {bossChallengePattern} from '../combat/eliteEnemyRules.js';
+import {regionalEnemy,storySpawnPosition} from './encounterCatalogue.js';
+import {sharedPreview,sharedRespawnBlocked,sharedBossBlocked} from '../sharedCombat.js';
 import { encounterBalance, journeyBalance } from '../combat/difficulty.js';
 import { transferSummons, bindSoulProgress } from '../combat/summons.js';
 // The explorable world: loads one map at a time from world/maps.js, runs its spawn points, portals, waystones,
-import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
-import { ART_MODE, ASCEND_LEVEL, CLASSES, NODE, SP_PER_LEVEL, applyTree, ascendWhy, bindTree, branchPts, canLearn, chooseClass, classFit, classSkillScale, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
+import { AP_PER_LEVEL, ATTRS, BASE_ATTR, hpBonus, totalAttr, lootMult, mpBonus, scalingText, summary, treasureChance } from '../combat/attrs.js';
+import {normalizeClassProgress,classLevelAllowed,visibleClassIds} from '../combat/classCatalogue.js';
+import { ART_MODE, ASCEND_LEVEL, CLASS_UNLOCK_LEVEL, CLASSES, NODE, SP_PER_LEVEL, applyTree, ascendWhy, bindTree, branchPts, canLearn, chooseClass, classFit, classSkillScale, learn, resetClassFx, scaleText, skillDmg, skillEntry, spentPts } from '../combat/classes.js';
 import { DEFENSES, DEFENSE_IDS } from '../combat/defense.js';
 import { MASTERY, applyMastery, bindMastery, gainMastery, levelOf, resetMasteryFx, unlocks } from '../combat/mastery.js';
 import { wshots } from '../combat/ranged.js';
@@ -14,22 +41,26 @@ import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectile
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
 import { BOSSES, hazards, challengeType, distinctMiniBoss } from '../entities/bosses.js';
 import { Enemy, glow } from '../entities/enemy.js';
-import { dailyLairBoss, createLairBoss, LAIR_WAVES } from '../entities/lairBosses.js';
-import { BOSS_TYPE, ET, REGION_FOES } from '../entities/enemyTypes.js';
+import { dailyLairBoss, lairBossForDay, createLairBoss, LAIR_WAVES } from '../entities/lairBosses.js';
+import { BOSS_SOULS, BOSS_TYPE, ET, REGION_FOES } from '../entities/enemyTypes.js';
 import { PLAYER_BASE_HP, player, xpFor } from '../entities/player.js';
 import { game } from '../game.js';
-import { item, ITEMS } from '../gear.js';
+import { item, ITEMS, resolveLoadout, DEFAULT_LOADOUT } from '../gear.js';
 import { LAB, LAB_FUNDS, labRankCount } from './lab.js';
+import { admin } from './admin.js';
 import { onKill } from '../loot/effects.js';
 import { itemLook } from '../loot/itemLook.js';
+import {guardianFromMarble,guardianBaseChance} from '../loot/guardianSouls.js';
 import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, endgamePlan, endgameOptions, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemColor, itemName, itemStats, normalizeItem, gearLevel, canEquipItem, equippedSets, regionalSetDrop, setFor, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
 import { PAYLOAD_TXT, SHAPE_TXT, WSOUL_COL, wsoulCost, weaponSoulReady } from '../loot/soulweapon.js';
 import { updateHP, updateMP, updatePotions, updateSkillBar, updateSoulPanel, updateSouls, updateXP } from '../ui/hud.js';
 import { dropSources } from '../ui/skillsPanel.js';
 import { level, platforms } from './level.js';
-import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GEAR, TRIALS } from './maps.js';
+import { MAPS, MERCHANT, POTION_PRICE, QUESTS, REGIONS, SMITH, START, STARTER_GEAR, TRIALS, CURSED_DUNGEONS } from './maps.js';
 import { SAVE_VERSION, loadSave, writeSave } from './save.js';
-import { CHAPTERS, EPILOGUE, PROLOGUE, chapterNow, drawGuide, mainObjective, sideObjective } from './story.js';
+import { CHAPTERS, EPILOGUE, PROLOGUE, chapterNow, drawGuide, mainObjective, sideObjective, trialObjective } from './story.js';
+import { campaignState, chapterCompletion } from './storyProgress.js';
+import { selectedObjective } from './storyRoute.js';
 
 // merchants, chests, secret walls and bosses, handles death/respawn, and saves progress.
 // Only the current map exists in memory, and only enemies near the knight are simulated (see isActive).
@@ -52,7 +83,8 @@ function newProgress(equipped) {
     track: null, defenses: ['dash'], defense: 'dash', flags: {}, chests: new Set(), broken: new Set(), abilities: new Set(), kills: {}, relics: new Set(), quests: {}, qkills: {}, qitems: new Set(), bonusHp: 0, bonusMp: 0, attrs: { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: 0, cls: null, tree: {}, sp: 0, psouls: [null, null, null], mastery: {}, summonXP: {}, ...gearFrom([...STARTER_GEAR, ...equipped], equipped, () => 'common', 1) };
 }
 // items owned → item instances (new game / saves from before loot): starter & shop gear is common, found gear rare
-const INV_CAP = 40;
+const INV_CAP = BACKPACK_CAP;
+const bagUsed=p=>backpackCount(p.inv,p.eq);
 function gearFrom(ids, equipped, rar, lv) {
   const inv = [], eq = {};
   for (const id of new Set(ids)) {
@@ -60,13 +92,14 @@ function gearFrom(ids, equipped, rar, lv) {
     const inst = rollItem(slot, id, lv, { rarity: rar(id) }); inv.push(inst);
     if (equipped.includes(id) && !eq[slot]) eq[slot] = inst.uid;
   }
-  return { inv, eq, gems: [], dust: 0 };
+  return { inv, eq, stash: [], gems: [], dust: 0 };
 }
 export function snapshot() {
   const p = world.prog;
   return { v: 1, journey:p.journey||0,achievements:[...(p.achievements||[])],title:p.title||null,essence:p.essence||0,evolution:p.evolution||null, ...(LAB?{lab:true}:{}), level: player.level, xp: player.xp, xpNext: player.xpNext, gold: p.gold, souls: player.souls, soulInv: { ...soulInv },
-    equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: world.mapId,
-    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
+    equip: game.equip.map(x => (x ? x.id : null)), potions: { ...player.potions }, owned: [...p.owned], map: player.dead?(WAYSTONE_MAP[p.waystone]||START.map):world.mapId==='ascension_tower'&&!sharedPreview()?'echo_throne':world.mapId,
+    position:player.dead?null:safeResumePosition(player.onGround?player:player.safe,world.map,platforms,player.w,player.h),
+    waystone: p.waystone, waystones: [...p.waystones], visited: [...p.visited], flags: { ...p.flags }, chests: [...p.chests], broken: [...p.broken], abilities: [...p.abilities], kills: { ...p.kills }, relics: [...p.relics], quests: { ...p.quests }, qkills: { ...p.qkills }, qitems: [...p.qitems], bonusHp: p.bonusHp, bonusMp: p.bonusMp, attrs: { ...p.attrs }, ap: p.ap, inv: p.inv, eq: p.eq, equipmentLoadouts:readEquipmentLoadouts(p,player.level), stash:p.stash||[], gems: p.gems, dust: p.dust, cls: p.cls, tree: { ...p.tree }, sp: p.sp, psouls: [...p.psouls], mastery: { ...p.mastery }, summonXP: { ...p.summonXP }, summonForm: p.summonForm || null, summonMode:p.summonMode||'Follow', track: p.track || null, guide: p.guide !== false, defenses: [...(p.defenses || ['dash'])], defense: p.defense || 'dash', time: Date.now() };
 }
 
 const ACHIEVEMENTS=[
@@ -91,7 +124,7 @@ const ACHIEVEMENTS=[
 export function achievementProgress(m,earned=[]){const have=new Set(earned);return ACHIEVEMENTS.map(([id,name,desc,title,get,goal])=>{const current=Math.min(goal,Math.max(0,Number(get(m))||0));return {id,name,desc,title,current,goal,earned:have.has(id)||current>=goal};});}
 function achievementMetrics(){
  const p=world.prog,f=p.flags,keys=Object.keys(f).filter(k=>f[k]);
- return {level:player.level,evolved:p.evolution?1:0,visited:p.visited.size,souls:SOULS.filter(s=>soulInv[s.id]>0).length,maxRank:Math.max(0,...SOULS.map(s=>rankOf(s.id))),fused:SOULS.some(s=>s.recipe&&soulInv[s.id]>0)?1:0,mastery:Math.max(0,...Object.keys(MASTERY).map(t=>levelOf(t).L)),campaign:f.devourer||keys.some(k=>/^journey_complete_/.test(k))?1:0,hunts:keys.filter(k=>/^legendary_(ash|blood|thorn|grave|rot|storm|rime|sun|void)$/.test(k)).length,lair:keys.filter(k=>/^lair_clear_\d+$/.test(k)).length,curses:new Set(keys.filter(k=>/^curse_(blood|hollow|citadel|night|abyss)_\d+$/.test(k)).map(k=>k.split('_')[1])).size,secrets:keys.filter(k=>/^secret_(echo|glass|star)$/.test(k)).length,mythic:p.inv.some(i=>i.rarity==='mythic')||keys.some(k=>k.startsWith('mythic_claim_'))?1:0,ng:Math.max(0,...keys.filter(k=>/^journey_complete_[1-7]$/.test(k)).map(k=>Number(k.split('_').pop())))};
+ return {level:player.level,evolved:p.evolution?1:0,visited:p.visited.size,souls:SOULS.filter(s=>soulInv[s.id]>0).length,maxRank:Math.max(0,...SOULS.map(s=>rankOf(s.id))),fused:SOULS.some(s=>s.recipe&&soulInv[s.id]>0)?1:0,mastery:Math.max(0,...Object.keys(MASTERY).map(t=>levelOf(t).L)),campaign:f.devourer||keys.some(k=>/^journey_complete_/.test(k))?1:0,hunts:keys.filter(k=>/^legendary_(ash|blood|thorn|grave|rot|storm|rime|sun|void)$/.test(k)).length,lair:keys.filter(k=>/^lair_clear_\d+$/.test(k)).length,curses:new Set(keys.filter(k=>/^curse_(blood|hollow|citadel|night|abyss)_\d+$/.test(k)).map(k=>k.split('_')[1])).size,secrets:keys.filter(k=>/^secret_(echo|glass|star)$/.test(k)).length,mythic:[...p.inv,...(p.stash||[])].some(i=>i.rarity==='mythic')||keys.some(k=>k.startsWith('mythic_claim_'))?1:0,ng:Math.max(0,...keys.filter(k=>/^journey_complete_[1-7]$/.test(k)).map(k=>Number(k.split('_').pop())))};
 }
 function checkAchievements(announce=true){
  const p=world.prog;if(!p||LAB||practice)return false;
@@ -102,7 +135,7 @@ function checkAchievements(announce=true){
 export function achievementInfo(){const p=world.prog;checkAchievements(false);return {lab:LAB,title:p.title||null,list:achievementProgress(LAB?{}:achievementMetrics(),p.achievements||[])};}
 export function equipTitle(id){const p=world.prog;if(LAB)return false;checkAchievements(false);if(id!==null&&(!p.achievements.has(id)||!ACHIEVEMENTS.some(a=>a[0]===id)))return false;p.title=id;save();return true;}
 
-export function save() { if (world.prog && !world.frozen && !practice) {checkAchievements(false);writeSave(snapshot());} }
+export function save() { if (world.prog && !world.frozen && !practice) {checkAchievements(false);return writeSave(snapshot());}return false; }
 // the save as a file you can keep, edit and load back (Armory → Controls → Save file)
 export function exportSave() { if(practice)return JSON.stringify(practice.saved,null,2);save(); return JSON.stringify(snapshot(), null, 2); }
 export function importSave(text) {
@@ -115,8 +148,8 @@ export function importSave(text) {
   if (!writeSave(d)) { world.frozen = false; return 'Could not write the save (browser storage is blocked).'; }
   return '';
 }
-export const levelHp = () => PLAYER_BASE_HP + S.kit.stats.hp + (player.level - 1) * 15 + ((world.prog && world.prog.bonusHp) || 0) + hpBonus();
-export const levelMp = () => 60 + (player.level - 1) * 6 + ((world.prog && world.prog.bonusMp) || 0) + mpBonus() + ((S.kit && S.kit.stats.mp) || 0);
+export const levelHp = () => storyMaxHp(player.level,S.kit,world.prog?.bonusHp,hpBonus());
+export const levelMp = () => storyMaxMp(player.level,S.kit,world.prog?.bonusMp,mpBonus());
 
 // Start the world: continue the saved game, or begin a new one at Haven.
 export function startWorld(equippedIds = []) {
@@ -127,20 +160,22 @@ export function startWorld(equippedIds = []) {
     world.prog = { achievements:new Set(Array.isArray(d.achievements)?d.achievements:[]),title:typeof d.title==='string'?d.title:null,essence:Math.max(0,Math.floor(Number(d.essence)||0)), evolution:['light','dark','neutral'].includes(d.evolution)?d.evolution:null, journey:Math.max(0,Math.min(7,Math.floor(Number(d.journey)||0))), gold: d.gold || 0, owned: new Set([...STARTER_GEAR, ...(d.owned || [])]), waystone: d.waystone || START.at,
       waystones: new Set(d.waystones || [START.at]), visited: new Set(d.visited || []), flags: d.flags || {}, chests: new Set(d.chests || []), broken: new Set(d.broken || []),
       defenses: d.defenses && d.defenses.length ? d.defenses : ['dash'], defense: d.defense || 'dash', guide: d.guide !== false, track: d.track || null, abilities: new Set(d.abilities || []), kills: d.kills || {}, relics: new Set(d.relics || []), quests: d.quests || {}, qkills: d.qkills || {}, qitems: new Set(d.qitems || []), bonusHp: d.bonusHp || 0, bonusMp: d.bonusMp || 0,
-      attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : ((d.level || 1) - 1) * AP_PER_LEVEL,
-      cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {}, summonXP: d.summonXP || {}, summonForm: ['heavy','swift','spectral'].includes(d.summonForm)?d.summonForm:null,
-      ...(d.inv ? { inv: d.inv.map(i=>normalizeItem(i.balanceV===2?i:(Object.values(d.eq||{}).includes(i.uid)?{...i,lv:Math.min(i.lv||1,d.level||1)}:i))), eq: d.eq || {}, gems: d.gems || [], dust: d.dust || 0 }
+      attrs: d.attrs || { str: 5, dex: 5, int: 5, luk: 5, vit: 5 }, ap: d.attrs ? d.ap || 0 : (clampPlayerLevel(d.level) - 1) * AP_PER_LEVEL,
+      cls: d.cls || null, tree: d.tree || {}, sp: d.sp || 0, psouls: d.psouls || [null, null, null], mastery: d.mastery || {}, summonXP: d.summonXP || {}, summonForm: ['heavy','swift','spectral'].includes(d.summonForm)?d.summonForm:null, summonMode:['Attack','Follow','Defend'].includes(d.summonMode)?d.summonMode:'Follow',
+      ...(d.inv ? { inv: d.inv.map(i=>normalizeItem(i.balanceV===2?i:(Object.values(d.eq||{}).includes(i.uid)?{...i,lv:Math.min(i.lv||1,d.level||1)}:i))), eq: d.eq || {}, equipmentLoadouts:d.equipmentLoadouts||null, stash:Array.isArray(d.stash)?d.stash.map(normalizeItem):[], gems: d.gems || [], dust: d.dust || 0 }
         : gearFrom([...STARTER_GEAR, ...(d.owned || []), ...equippedIds], equippedIds, id => (STARTER_GEAR.includes(id) || SMITH[id] || MERCHANT[id] ? 'common' : 'rare'), Math.min(8,d.level||1))) };   // older saves: AP for every level already gained
-    Object.assign(player, { level: d.level || 1, xp: d.xp || 0, xpNext: xpFor(d.level || 1), souls: d.souls || 0 });   // the curve may have changed since this save
-    player.xp = Math.min(player.xp, player.xpNext - 1);
+    Object.assign(player, normalizePlayerXP(d.level,d.xp), {souls:d.souls||0});
+    world.prog.equipmentLoadouts=readEquipmentLoadouts(world.prog,player.level);
+    enforceAttributeCap(world.prog);
     for (const s of SOULS) soulInv[s.id] = (d.soulInv && d.soulInv[s.id]) || 0;
     world.prog.psouls=world.prog.psouls.map(id=>id&&rankOf(id)>0?id:null);
+    normalizeClassProgress(world.prog,player.level,CLASSES,LAB&&!CLASSES[world.prog.cls]?.ascended);
     bindTree(world.prog);
-    game.equip = (d.equip || [null, null]).map(id => (id && SOUL[id] && rankOf(id)>0 ? SOUL[id] : id && id.startsWith('c_') && NODE[id.slice(2)] && world.prog.tree[id.slice(2)] ? skillEntry(id.slice(2)) : null));
+    game.equip = (d.equip || [null, null]).map(id => (id && SOUL[id] && rankOf(id)>0 ? SOUL[id] : id && id.startsWith('c_') && NODE[id.slice(2)]?.cls===world.prog.cls && world.prog.tree[id.slice(2)] ? skillEntry(id.slice(2)) : null));
     if (d.potions) player.potions = { hp: d.potions.hp | 0, mp: d.potions.mp | 0 };
   } else world.prog = newProgress(equippedIds);
   if(LAB){
-    const p=world.prog;player.level=d?.level||15;player.xpNext=xpFor(player.level);player.xp=Math.min(player.xp,player.xpNext-1);
+    const p=world.prog;Object.assign(player,normalizePlayerXP(d?.level||15,player.xp));
     p.flags.prologue=true;p.waystone='soul_lab';p.waystones=new Set(['soul_lab']);p.guide=false;p.ap=Math.max(p.ap,100);p.sp=Math.max(p.sp,100);
     for(const base of ITEMS.weapon){if(!p.inv.some(i=>i.slot==='weapon'&&i.base===base.id)){p.inv.push(rollItem('weapon',base.id,1,{rarity:'common'}));p.owned.add(base.id);}}
     for(const s of SOULS)if(!d||!soulInv[s.id])soulInv[s.id]=300;
@@ -160,29 +195,34 @@ export function startWorld(equippedIds = []) {
   if (S.reapplyKit) S.reapplyKit();
   S.attrs = world.prog.attrs;
   S.onLevel = () => { world.prog.ap += AP_PER_LEVEL; if (world.prog.cls) world.prog.sp += SP_PER_LEVEL; markAP();
-    if (!world.prog.cls && !world.prog.flags.hadClass && player.level === ASCEND_LEVEL) { notif('✦ ASCENSION — the ascended classes answer you'); flash('#e8d0ff', .4); if (S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 900); }   // stayed classless to 50
+    if(!LAB&&player.level===LOADOUT_LEVEL)notif('✦ Equipment Set 2 and 100-slot town storage unlocked');
+    if (!LAB&&!world.prog.cls && player.level === CLASS_UNLOCK_LEVEL) { notif('✦ CLASSES UNLOCKED — Armory → Combat → Class'); }
+    if (!world.prog.cls && !world.prog.flags.hadClass && player.level === ASCEND_LEVEL) { notif('✦ ASCENSION — the ascended classes answer you'); flash('#e8d0ff', .4); }   // stayed classless to 50
     const i = PASSIVE_SLOTS_AT.indexOf(player.level); if (i > 0) notif(`✦ Passive soul slot ${i + 1} opened — Armory → Skills`); refreshStats(); refreshEncounterDamage(); };
   markAP();
   player.maxHp = levelHp(); player.hp = Math.min(player.hp, player.maxHp) || player.maxHp; player.maxMp = levelMp(); updateHP(); updateMP();
   player.maxHp = levelHp(); player.hp = player.maxHp; player.maxMp = levelMp(); player.mp = player.maxMp;
   updateHP(); updateMP(); updateXP(); updateSouls(); updateSoulPanel(); updateSkillBar(); updatePotions(); updateGold();
   const ws = world.prog.waystone;
-  loadMap(LAB?'soul_lab':WAYSTONE_MAP[ws]||START.map,ws);
+  const destination=LAB?'soul_lab':resumeMap(d,MAPS,WAYSTONE_MAP[ws],START.map,sharedPreview());
+  loadMap(destination,ws,!LAB&&d?.map===destination?d.position:null);
   if(LAB)labTargets('cluster');
-  if (!LAB&&!world.prog.flags.prologue && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'story', first: true }), 400);   // first thing: the story, then a class
-  else if (!LAB&&!world.prog.cls && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'class' }), 400);
+  else checkTrials(); // recover already-earned adventure requirements on loaded saves
+  if (!LAB&&!world.prog.flags.prologue && S.openWorldUI) setTimeout(() => S.openWorldUI({ kind: 'story', first: true }), 400);   // first thing: the story; class selection waits until level 25
+
 }
 export function updateGold() { const el = document.getElementById('gold-display'); if (el && world.prog) el.textContent = world.prog.gold; }
 function addGold(n) { if(practice)return; world.prog.gold = Math.max(0, world.prog.gold + n); updateGold(); }
 
 // ── loading a map ─────────────────────────────────
-function refreshEncounterDamage(){const m=world.map;if(!m)return;S.foeDmg=S.mode==='curse'?(S.curses.includes('damage')?1.5:1.15)*encounterBalance(m.lvl,player.level,1).damage:S.mode==='lair'?1.1+Math.min(1.2,player.level*.035):S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage; if(S.mode==='world')S.foeDmg*=journeyBalance(S.journey).damage;}
-export function loadMap(id, at) {
+function refreshEncounterDamage(){const m=world.map;if(!m)return;if(S.mode==='tower'&&world.tower?.floor>0){const floor=world.tower.floor;S.regionLevel=towerLevel(floor);S.foeDmg=encounterBalance(S.regionLevel,player.level,1).damage*towerDamageMult(floor);return;}S.foeDmg=S.mode==='curse'?(S.curses.includes('damage')?1.5:1.15)*encounterBalance(m.lvl,player.level,1).damage:S.mode==='lair'?1.1+Math.min(1.2,player.level*.035):S.mode==='survival'?(m.foe||1):encounterBalance(m.lvl,player.level,m.foe||1).damage; if(S.mode==='world')S.foeDmg*=journeyBalance(S.journey).damage;}
+export function loadMap(id, at, resumePosition=null) {
   const m = MAPS[id]; if (!m) return;
   if(m.dailyBoss && m.dailyBoss!==dailyLairBoss().id){loadMap('boss_lair',m.dailyBoss);return;}
-  world.mapId = id; world.map = m; S.journey=world.prog.journey||0;
+  trackCache=null; world.mapId = id; world.map = m; S.journey=world.prog.journey||0;
   world.curse=m.curse?{def:m.curse,wave:0,wait:1800,boss:null,done:false,week:Math.floor((Date.now()+3*86400000)/604800000),extra:['heal','mana','elite','damage'][Math.floor(Date.now()/86400000)%4]}:null;
   S.curses=world.curse?[...new Set([...m.curse.curses,world.curse.extra])]:[];
+  world.tower=m.mode==='tower'?{floor:0,wait:1800,active:false,cleared:0}:null;
   world.lair = m.mode==='lair' ? {daily:dailyLairBoss(),wave:0,wait:1600,boss:null,done:false} : null;
   game.enemies = []; game.spawnQ = []; game.wave = 0; game.waveT = 1800; game.timers = [];
   particles.length = 0; floatTexts.length = 0; soulOrbs.length = 0; projectiles.length = 0; wshots.length = 0; enemyShots.length = 0; fxs.length = 0; hazards.length = 0; S.clash = null;
@@ -191,48 +231,37 @@ export function loadMap(id, at) {
   platforms.length = 0;
   for (const [x, y, w, h] of m.ground) platforms.push({ wx: x, y, w, h, kind: 'solid' });
   for (const [x, y, w] of m.plats) platforms.push({ wx: x, y, w, h: 14, kind: 'plat' });
-  world.breakables = (m.breakables || []).filter(b => !world.prog.broken.has(b.id)).map(b => {
-    const piece = { wx: b.x, y: b.y, w: b.w, h: b.h, kind: 'solid', cracked: true }; platforms.push(piece); return { ...b, piece, left: b.hp || 1 };
-  });
+  world.breakables=createBreakables(m.breakables,platforms,world.prog.broken);
   world.relics = (m.relics || []).map(([x, y], i) => ({ id: id + '#' + i, x, y })).filter(r => !world.prog.relics.has(r.id));
-  for (const [x, y, w, h, need] of m.seals || []) if (!world.prog.flags[need]) platforms.push({ wx: x, y, w, h, kind: 'solid', seal: need });
+  addSeals(m.seals,platforms,world.prog.flags);
   world.qitems = (m.qitems || []).map(([x, y, qid]) => ({ x, y, qid }));
   world.bogs = m.bogs || []; world.ice = m.ice || [];
-  world.icicles = (m.icicles || []).map(([x, y]) => {                // falls to the first solid surface below it
-    const land = Math.min(m.floor, ...platforms.filter(p => p.kind === 'solid' && p.y > y + 4 && x > p.wx && x < p.wx + p.w).map(p => p.y));
-    return { x, y0: y, y, land, vy: 0, state: 'hang', t: 0 };
-  });
-  world.movers = (m.movers || []).map(([x, y, w, dx, dy, period, phase = 0]) => {    // gear lifts: one-way ledges gliding back and forth
-    const p = { wx: x, y, w, h: 14, kind: 'plat', mover: true, spin: dx < 0 || dy < 0 ? -1 : 1 }; platforms.push(p);
-    return { p, x, y, dx, dy, period, phase };
-  });
-  world.phases = (m.phase || []).map(([x, y, w, g]) => { const p = { wx: x, y, w, h: 14, kind: 'plat', phase: g + 1 }; platforms.push(p); return p; });
-  world.sinkers = (m.sinkers || []).map(([x, y, w]) => { const p = { wx: x, y, w, h: 12, kind: 'plat', pad: true }; platforms.push(p); return { p, y0: y, t: 0, gone: 0 }; });
-  world.pendulums = (m.pendulums || []).map(([x, y, len, period, phase = 0]) => ({ x, y, len, period, phase, bx: x, by: y + len }));
-  world.winds = m.winds || []; world.updrafts = m.updrafts || [];
+  world.icicles=createIcicles(m.icicles,platforms,m.floor);
+  world.movers = createMovingPlatforms(m.movers,platforms);
+  world.phases=createPhasePlatforms(m.phase,platforms);
+  world.sinkers=createSinkingPads(m.sinkers,platforms);
+  world.pendulums=createPendulums(m.pendulums);
+  world.winds=m.winds||[]; world.updrafts=m.updrafts||[];
   world.clock = 0;
-  for (const sp of m.spirit || []) platforms.push({ wx: sp.x, y: sp.y, w: sp.w, h: sp.h, kind: 'solid', spirit: true });
+  addSpiritBarriers(m.spirit,platforms);
   setWorld(m.w, m.h, m.floor);
   level.theme = m.theme;
   S.mode=m.mode||'world'; S.regionLevel=S.mode==='lair'?Math.max(5,Math.min(35,player.level)):m.lvl||1; refreshEncounterDamage();
   world.portals = m.portals || []; world.waystone = m.waystone || null; world.npcs = (m.npcs || []).filter(n => !n.need || world.prog.quests[n.need] === 'done');
-  for (const n of world.npcs) {                                      // a caged / frozen quest giver: break them out
-    const q = n.kind === 'quest' && QUESTS[n.quest]; if (!q || q.kind !== 'free') continue;
-    const cid = 'cage_' + n.quest; if (world.prog.broken.has(cid)) continue;
-    const b = { id: cid, x: n.x - 24, y: n.y - 58, w: 48, h: 58, hp: q.cage === 'ice' ? 5 : 4, style: q.cage };
-    const piece = { wx: b.x, y: b.y, w: b.w, h: b.h, kind: 'solid', cracked: true }; platforms.push(piece); world.breakables.push({ ...b, piece, left: b.hp });
-  }
+  world.breakables.push(...createBreakables(questCageDefinitions(world.npcs,QUESTS),platforms,world.prog.broken));
   world.chests = (m.chests || []).map(c => ({ ...c, open: world.prog.chests.has(c.id) }));
-  level.markers = [...world.portals.map(p => ({ x: p.x, y: p.y, col: '#66ddff' })), ...(world.waystone ? [{ x: world.waystone.x, y: world.waystone.y, col: '#66ff99' }] : [])];
+  level.markers = [...world.portals.map(p => ({ x: p.x, y: p.y, col: '#66ddff' })), ...(world.waystone ? [{ x: world.waystone.x, y: world.waystone.y, col: '#66ff99' }] : []),...world.npcs.filter(n=>n.kind==='stash').map(n=>({x:n.x,y:n.y,col:'#e8c870'}))];
   // enemies
   world.spawners = (m.spawns || []).map(sp => ({ sp, e: null, t: 0 }));
   for (const s of world.spawners) spawnFrom(s);
   world.bossDone = null; world.bossMissingT=0;
   if (m.boss) spawnBoss(m.boss);
-  if(m.legendary&&!world.prog.flags[m.legendary.flag+'_soul_'+Math.floor(Date.now()/86400000)])spawnLegendary(m.legendary);
+  if(m.legendary&&(sharedPreview()||!world.prog.flags[m.legendary.flag+'_soul_'+Math.floor(Date.now()/86400000)]))spawnLegendary(m.legendary);
   // place the knight at the portal / waystone he arrives by
   const spot = world.portals.find(p => p.id === at) || (world.waystone && world.waystone.id === at ? world.waystone : null) || world.portals[0] || { x: 200, y: m.floor };
   Object.assign(player, { x: spot.x + (spot === world.waystone ? 30 : 0), y: spot.y - player.h / 2 - 1, vx: 0, vy: 0, onGround: false, atk: null, atkBox: null, dashing: false, plunging: false, dropPlat: null, hang: null, climb: null, gliding: false, stonePose: null });
+  const savedPosition=safeResumePosition(resumePosition,m,platforms,player.w,player.h);
+  if(savedPosition)Object.assign(player,savedPosition);
   player.safe = { x: player.x, y: player.y };
   transferSummons(player);
   updateCam(true);
@@ -240,40 +269,50 @@ export function loadMap(id, at) {
   const reg = REGIONS[m.region] || { name: '' };
   document.getElementById('wave-display').textContent = S.mode === 'survival' ? 'WAVE 0' : (S.journey?'NG+'+S.journey+' · ':'')+(reg.name === m.name ? m.name : reg.name + ' · ' + m.name);
   world.banner = { t: 2600, title: m.name, sub: reg.name + (reg.lvl ? ' — ' + reg.lvl : '') };
-  if (S.mode !== 'survival') save();
+  advanceMapVisit();
+  save();
   if(world.lair){const l=world.lair;l.done=!!world.prog.flags['lair_clear_'+l.daily.day];notif(l.done?'Daily boss already defeated — return tomorrow for a new challenger.':'Lair of the Seven — three waves, then an unknown boss.');document.getElementById('wave-display').textContent=l.done?'DAILY LAIR · CLEARED':'DAILY LAIR · PREPARE';}
 }
 function spawnFrom(s) {
-  const rf = REGION_FOES[world.map.region], i = world.spawners.indexOf(s);
-  const t = ET[(rf && rf[s.sp.t] && i % 3 !== 2) ? rf[s.sp.t] : s.sp.t]; if (!t) return;     // regional variants
-  const h = (t.h || 36) * (s.sp.elite ? 1.2 : 1);
-  const y = t.flying ? s.sp.y : s.sp.y - h / 2 - 2;
+  const i=world.spawners.indexOf(s),t=ET[regionalEnemy(world.map.region,s.sp.t,i)];if(!t)return;
+  const {y}=storySpawnPosition({x:s.sp.x,surfaceY:s.sp.y,elite:!!s.sp.elite},t);
   s.e = new Enemy(s.sp.elite ? challengeType(t, null, true) : t, s.sp.x, y, { lvl: world.map.lvl, elite: s.sp.elite });
-  game.enemies.push(s.e); s.t = 0;
+  s.e.partyKey='s'+i; s.e.sharedHomeX=s.sp.x;s.e.sharedHomeY=y;s.e.sharedRespawnMs=s.sp.respawn||14000;game.enemies.push(s.e); s.t = 0;
 }
 
+// Server generations, not individual client timers, determine shared respawns.
+export function restoreSharedSpawn(key,row){
+ const i=Number(key.slice(1)),s=world.spawners?.[i];if(!s)return;
+ const gen=Number.isInteger(row.generation)?row.generation:0,old=game.enemies.includes(s.e)?s.e:null;
+ if(!replaceSharedActor(old,row))return;
+ if(old){old.dead=true;old.deathT=0;game.enemies=game.enemies.filter(e=>e!==old);}
+ spawnFrom(s);if(!s.e||s.e===old)return;
+ Object.assign(s.e,{sharedGeneration:gen,sharedManaged:true,sharedBaseHp:s.e.maxHp,wx:row.x,y:row.y,hp:row.hp,maxHp:row.maxHp});
+ addPart(s.e.wx,s.e.y,'#6a3a8a',10,3);
+}
 function spawnLegendary(h){
  const t=BOSSES[h.t],body=distinctMiniBoss(t,h.region),type=challengeType(body,({ash:'fire',blood:'fire',thorn:'roots',grave:'bones',rot:'poison',storm:'steam',rime:'nova',sun:'pillar',void:'tentacle'})[h.id]);
  const e=new Enemy(type,h.x,h.y-t.h/2-2,{lvl:world.map.lvl+2,hp:h.hp,name:h.name,boss:{...h,legendary:true}});
+ e.partyKey='boss_'+h.flag;e.sharedHomeX=e.wx;e.sharedHomeY=e.y;
  e.legendaryHome=h.x;e.legendaryCol=h.col;e.cool=1100;game.enemies.push(e);world.legendaryEnemy=e;world.legendaryMissing=0;
 }
-function claimLegendary(h){
+function claimLegendary(h,manual=false){
  const p=world.prog,key=h.flag+'_reward';
- if(!p.flags[h.flag]||p.flags[key]||p.inv.length>=INV_CAP)return;
+ if(!p.flags[h.flag]||p.flags[key])return;
  p.flags[key]=true;
- if(!addItem(rollItem('weapon',h.reward,world.map.lvl+2,{rarity:'legendary'})))delete p.flags[key];
+ (manual?addItem:deliverEquipment)(rollItem('weapon',h.reward,(Object.values(MAPS).find(m=>m.legendary?.flag===h.flag)?.lvl||world.map.lvl)+2,{rarity:'legendary',rollLuck:totalAttr('luk')}));
  save();
 }
 function completeLegendary(e){
  const h=e.bossDef,p=world.prog,day=Math.floor(Date.now()/86400000),key=h.flag+'_soul_'+day;if(p.flags[key]){e.bossRecorded=true;return;}
  e.bossRecorded=true;const first=!p.flags[h.flag];p.flags[h.flag]=true;p.flags[key]=true;
  // The exclusive soul is deposited directly, so it cannot disappear on leaving the map.
- for(let i=0;i<(first?5:10);i++)game.collectSoul(SOUL[h.soul]);addGold(250+world.map.lvl*25);save();claimLegendary(h);
+ for(let i=0;i<(first?5:10);i++)game.collectSoul(SOUL[h.soul]);addGold(250+world.map.lvl*25);save();if(first)claimLegendary(h);
  notif('Legendary hunt complete: '+h.name+(p.flags[h.flag+'_reward']?'':' — free a bag slot to claim your weapon.'));
 }
 function updateLegendary(dt){
  const h=world.map.legendary,p=world.prog;
- if(p.flags[h.flag])claimLegendary(h);
+ if(sharedPreview())return;
  if(p.flags[h.flag+'_soul_'+Math.floor(Date.now()/86400000)])return;
  const e=game.enemies.find(e=>e.bossDef?.flag===h.flag&&!e.dead);
  if(!e){world.legendaryMissing=(world.legendaryMissing||0)+dt;if(world.legendaryMissing>1200)spawnLegendary(h);return;}
@@ -291,12 +330,107 @@ function spawnBoss(b) {
   const first = !world.prog.flags[b.flag];
   const t = b.t === 'warden' ? BOSS_TYPE : BOSSES[b.t] || ET[b.t];
   const body = b.appearance ? distinctMiniBoss(t, b.appearance) : t;
-  const e = new Enemy(challengeType(body, b.pattern || ({keep:'fire',wood:'roots',crypt:'bones',swamp:'poison',clock:'steam',frost:'nova',sanctuary:'pillar',abyss:'tentacle'}[world.map.region])), b.x, b.y - (t.h || 40) * (b.size || 1) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b, size: b.size });
+  const e = new Enemy(challengeType(body, bossChallengePattern(b,world.map.region)), b.x, b.y - (t.h || 40) * (b.size || 1) / 2 - 2, { lvl: world.map.lvl, hp: b.hp, name: b.name, boss: b, size: b.size });
+  e.partyKey='boss_'+b.flag;e.sharedHomeX=e.wx;e.sharedHomeY=e.y;
   e.uniqueDrop = first ? b.drop : null;
   game.enemies.push(e);
   document.getElementById('boss-name').textContent = '☩ ' + b.name + ' ☩'; document.getElementById('boss-hp-fill').style.width = '100%';
 }
 
+// Only a map's confirmed shared catalogue can create or restore actors.
+export function createSharedSpecialEnemy(d){
+ const base=d.boss?createLairBoss(d.type):ET[d.type];if(!base)return null;
+ const daily=d.lair?lairBossForDay(d.period):null;
+ const lv=d.level,elite=d.elite;
+ const e=new Enemy(elite?challengeType(base,null,true):base,d.x,d.ground-base.h*(elite?1.2:1)/2-(base.flying?85:2),{lvl:lv,elite,...(d.boss?{hp:d.lair?450+lv*85:400+lv*90,name:d.lair?daily.name:'CURSED GUARDIAN',boss:{t:d.type,flag:d.key,lair:d.lair,cursed:!d.lair}}:{})});
+ if(d.boss&&daily)e.hp=e.maxHp=Math.round((450+lv*85)*daily.hp);
+ if(elite&&!d.lair&&S.curses.includes('elite')){e.hp=e.maxHp=Math.round(e.maxHp*1.25);e.dmgMul*=1.25;}
+ e.alertT=30;e.cool=1000;
+ Object.assign(e,{partyKey:d.key,sharedHomeX:e.wx,sharedHomeY:e.y,sharedSpecialType:d.type,sharedSpecialAnchor:d.anchor});
+ return e;
+}
+export function restoreSharedSpecialEnemy(d,row){
+ if(!row||row.hp<=0)return;
+ const old=game.enemies.find(e=>e.partyKey===d.key);
+ if(!replaceSharedActor(old,row))return;
+ game.enemies=game.enemies.filter(e=>e.partyKey!==d.key);
+ const e=createSharedSpecialEnemy(d);if(!e)return;
+ Object.assign(e,{sharedManaged:true,sharedGeneration:row.generation,sharedBaseHp:e.maxHp,wx:row.x,y:row.y,hp:row.hp,maxHp:row.maxHp});
+ game.enemies.push(e);
+}
+export function updateSharedSpecialStage(stage,cleared,period,day){
+ const l=world.lair,c=world.curse,obj=l||c;if(!obj)return;
+ if(c&&Number.isInteger(day)){c.week=period;c.extra=['heal','mana','elite','damage'][day%4];S.curses=[...new Set([...c.def.curses,c.extra])];refreshEncounterDamage();}
+ if(l&&Number.isInteger(day))l.daily=lairBossForDay(day);
+ const final=specialLast(world.mapId);obj.wave=Math.min(stage,final-1);obj.done=stage===final&&cleared;
+ const bar=document.getElementById('wave-display');
+ if(bar)bar.textContent=obj.done?(l?'DAILY LAIR · CLEARED':'CURSE BROKEN'):stage===final?(l?'LAIR · FINAL BOSS':'CURSED · GUARDIAN'):(l?'LAIR':'CURSED')+' · WAVE '+stage+'/'+(final-1);
+ // Equipment is awarded by the individual victory receipt, not every state update.
+}
+export function createSharedTowerEnemy(d){
+ const base=d.boss?BOSSES[d.type]:ET[d.type];if(!base)return null;
+ const variant=d.boss||d.elite?challengeType(base,d.boss?towerBossPattern(d.type,d.floor):null,d.elite):base;
+ const type={...variant,rest:Math.max(220,Math.round((variant.rest||700)*towerTempo(d.floor)))};
+ const e=new Enemy(type,d.x,d.ground-base.h*(d.elite?1.2:1)/2-(base.flying?85:2),{lvl:d.level,elite:d.elite,...(d.boss?{hp:900+d.floor*180,name:'TOWER · '+base.label}:{})});
+ e.hp=e.maxHp=Math.min(2000000,Math.round(e.maxHp*towerHpMult(d.floor)));e.alertT=30;e.cool=Math.max(300,Math.round(850*towerTempo(d.floor)));
+ Object.assign(e,{partyKey:d.key,sharedHomeX:e.wx,sharedHomeY:e.y,sharedTowerType:d.type,sharedTowerAnchor:d.anchor,sharedTowerFloor:d.floor,sharedTowerRewardBearer:d.rewardBearer});
+ return e;
+}
+export function restoreSharedTowerEnemy(d,row){
+ if(!row||row.hp<=0)return;
+ const old=game.enemies.find(e=>e.partyKey===d.key);
+ if(!replaceSharedActor(old,row))return;
+ game.enemies=game.enemies.filter(e=>e.partyKey!==d.key);
+ const confirmed=d.boss&&TOWER_BOSSES.includes(row.pose?.towerType)?{...d,type:row.pose.towerType}:d;
+ const e=createSharedTowerEnemy(confirmed);if(!e)return;
+ Object.assign(e,{sharedManaged:true,sharedGeneration:row.generation,sharedBaseHp:e.maxHp,wx:row.x,y:row.y,hp:row.hp,maxHp:row.maxHp});
+ game.enemies.push(e);
+}
+export function updateSharedTowerFloor(floor,cleared){
+ const t=world.tower;if(!t)return;
+ const changed=t.floor!==floor;t.floor=floor;t.active=!cleared&&floor>0;t.cleared=cleared?floor:Math.max(0,floor-1);
+ if(floor>0){const lv=towerLevel(floor);S.regionLevel=lv;S.foeDmg=encounterBalance(lv,player.level,1).damage*towerDamageMult(floor);}
+ const bar=document.getElementById('wave-display');
+ if(bar)bar.textContent='TOWER · FLOOR '+floor+(cleared?' CLEARED':floor>0&&floor%5===0?' · BOSS':'')+' · BEST '+(world.prog.flags.tower_best||0);
+ if(changed&&floor>0)notif('Tower floor '+floor+(floor%5===0?' — Guardian':''));
+}
+export function createSharedTrialEnemy(d){
+ const t=d.type==='warden'?BOSS_TYPE:ET[d.type];if(!t)return null;
+ const e=new Enemy(t,d.x,d.floor-t.h/2-2);
+ Object.assign(e,{partyKey:d.key,sharedHomeX:e.wx,sharedHomeY:e.y,sharedTrialType:d.type,sharedTrialAnchor:d.anchor,sharedTrialView:d.view,sharedSpawnDelay:d.delay,hidden:d.delay>0});
+ return e;
+}
+export function restoreSharedTrialEnemy(d,row){
+ if(row.hp<=0)return;
+ let e=game.enemies.find(e=>e.partyKey===d.key);
+ if(!replaceSharedActor(e,row))return;
+ game.enemies=game.enemies.filter(e=>e.partyKey!==d.key);
+ e=createSharedTrialEnemy(d);if(!e)return;
+ Object.assign(e,{sharedManaged:true,sharedGeneration:row.generation,sharedBaseHp:e.maxHp,wx:row.x,y:row.y,hp:row.hp,maxHp:row.maxHp,sharedSpawnDelay:Math.max(0,Number(row.pose?.spawnDelay)||0),hidden:!!row.pose?.hidden});
+ game.enemies.push(e);
+}
+export function prepareSharedCandidate(key){
+ let e=game.enemies.find(e=>e.partyKey===key&&!e.dead);
+ if(e)return e;
+ const m=world.map;if(!m)return null;
+ if(/^s\d+$/.test(key)){
+  const s=world.spawners[Number(key.slice(1))];if(!s)return null;
+  if(s.e)game.enemies=game.enemies.filter(e=>e!==s.e);
+  spawnFrom(s);return s.e;
+ }
+ const b=m.boss,h=m.legendary;
+ if(b&&key==='boss_'+b.flag){game.enemies=game.enemies.filter(e=>e.partyKey!==key);spawnBoss(b);}
+ else if(h&&key==='boss_'+h.flag){game.enemies=game.enemies.filter(e=>e.partyKey!==key);spawnLegendary(h);}
+ return game.enemies.find(e=>e.partyKey===key&&!e.dead)||null;
+}
+export function restoreSharedEnemy(key,row){
+ if(row.hp<=0)return;
+ if(/^s\d+$/.test(key)){restoreSharedSpawn(key,row);return;}
+ const old=game.enemies.find(e=>e.partyKey===key);
+ if(!replaceSharedActor(old,row))return;
+ game.enemies=game.enemies.filter(e=>e.partyKey!==key);
+ const e=prepareSharedCandidate(key);if(e)Object.assign(e,{sharedManaged:true,sharedGeneration:row.generation,sharedBaseHp:e.maxHp,wx:row.x,y:row.y,hp:row.hp,maxHp:row.maxHp});
+}
 // Simulation budget: only enemies near the knight think and move (bosses always do).
 export function isActive(e) { return (e.isBoss&&!e.bossDef?.legendary) || (Math.abs(e.wx - player.x) < 900 && Math.abs(e.y - player.y) < 520); }
 
@@ -308,6 +442,12 @@ export function reconcileBossAbilities(p,maps=MAPS){
     if(p.flags[b.flag])p.abilities.add(id);
     else if(!p.journey&&bosses.filter(x=>x.drop[1]===id).length===1&&p.abilities.has(id))p.flags[b.flag]=true;
   }
+}
+// Present the same chapter transition in solo and shared combat.
+function showChapterCompletion(flags,flag){
+ const card=chapterCompletion(CHAPTERS,flags,flag);if(!card)return;
+ if(card.final){world.chapterCard=null;world.ending={t:0,...card};flash('#ffffff',.8);notif('✦ Campaign complete — the Tower of Ascension awaits.');}
+ else{world.ending=null;world.chapterCard={t:0,...card};}
 }
 // Save progression before optional loot/XP/mastery callbacks.
 function recordBossDefeat(e){
@@ -325,9 +465,8 @@ function recordBossDefeat(e){
   e.bossRecorded=true;world.bossDone=2500;trackCache=null;
   save();
   if(newAbility&&ABILITIES[ability]){const a=ABILITIES[ability];notif('✦ Ability learned: '+a.name+' — '+a.how);flash('#c8ffdd',.35);}
-  const ch=firstKill&&CHAPTERS.find(c=>c.flag===b.flag);
-  if(ch&&!b.ending){const next=chapterNow(p.flags);world.chapterCard={t:0,title:'Chapter '+ch.n+' complete — '+ch.title,lore:ch.lore,next:next?'Next — Chapter '+next.n+': '+next.title:''};}
-  if(b.ending&&firstKill){if(p.journey){addGold(1000*p.journey);p.flags['journey_complete_'+p.journey]=true;save();}world.ending={t:0};flash('#ffffff',.8);notif('✦ The Abyss is sealed. The souls are free. — Thank you for playing Soul Harvest ✦');}
+  if(b.ending&&firstKill&&p.journey){addGold(1000*p.journey);p.flags['journey_complete_'+p.journey]=true;save();}
+  if(firstKill)showChapterCompletion(p.flags,b.flag);
   if(b.defense)learnDefense(b.defense);
   if(b.unseal)notif('✦ '+b.unseal);
   if(e.uniqueDrop&&!ability)soulOrbs.push({wx:e.wx+14,y:e.y-24,vy:-4,life:99999,pulse:0,gear:e.uniqueDrop});
@@ -336,6 +475,7 @@ function recordBossDefeat(e){
 // existing fight (HP unchanged), or respawn only if the encounter is absent.
 export function repairBossEncounter(dt){
   const b=world.map?.boss,p=world.prog;
+  if(b&&sharedBossBlocked(b.flag))return;
   if(!b||!p||p.flags[b.flag]){world.bossMissingT=0;return;}
   const current=game.enemies.filter(e=>e.bossDef?.flag===b.flag&&!e.minion);
   const defeated=current.find(e=>e.dead&&e.hp===0&&!e.fell);
@@ -357,6 +497,21 @@ export function repairBossEncounter(dt){
   }
 }
 // enemy deaths: regular rewards and counters
+function rollTowerEquipment(floor,boss,elite,luck,guaranteed=false,confirmedType=null){
+ const guardian=boss?towerRewardGuardian(confirmedType||towerPlan(floor)[0]?.type,floor):null;
+ const profile=towerLootProfile(floor,boss,elite,luck,guaranteed);
+ if(!boss&&Math.random()>=profile.chance)return null;
+ if(boss){
+  const rarity=rollRarity({floor:profile.floor,luck}),named=selectGuardianUnique(guardian,rarity);
+  if(named)return rollItem(named.slot,named.id,profile.level,{rarity,guardian,rollLuck:totalAttr('luk')});
+  const set=regionalSetDrop('tower',profile.level,luck,profile.floor);
+  const slots=Object.keys(WORLD_BASES),slot=set?.slot||slots[Math.floor(Math.random()*slots.length)],bases=WORLD_BASES[slot];
+  return rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],profile.level,{rarity,setId:set?.setId,luck,rollLuck:totalAttr('luk'),guardian});
+ }
+ const set=regionalSetDrop('tower',profile.level,luck,profile.floor);
+ const slots=Object.keys(WORLD_BASES),slot=set?.slot||slots[Math.floor(Math.random()*slots.length)],bases=WORLD_BASES[slot];
+ return rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],profile.level,{floor:profile.floor,rarity:set?.rarity,setId:set?.setId,luck,rollLuck:totalAttr('luk'),guardian});
+}
 function onEnemyDeath(e) {
   if(practice)return;
   if (!world.prog || e.minion) return;
@@ -371,7 +526,8 @@ function onEnemyDeath(e) {
     if (n <= t.kills && (n === t.kills || n % 5 === 0)) notif(`${t.name}: ${n}/${t.kills} foes slain`);
     checkTrials();
   }
-  const lv = world.map ? world.map.lvl : 5;
+  const towerFloor=S.mode==='tower'?e.sharedTowerFloor||world.tower?.floor:0;
+  const lv = towerFloor?towerLootProfile(towerFloor).level:world.map ? world.map.lvl : 5;
   let gold = Math.round((3 + lv * 1.6) * (e.elite ? 4 : 1) * (e.isBoss ? 12 : 1) * (.7 + Math.random() * .6) * lootMult());   // LUK: more gold
   if (!e.isBoss && Math.random() < treasureChance()) { gold *= 5; floatTxt(e.wx, e.y - 50, 'TREASURE!', '#ffd24a'); }   // LUK: treasure pouches
   gold = Math.round(gold * (1 + ((S.kit && S.kit.stats.gold) || 0) / 100));                   // gold find from gear
@@ -379,9 +535,10 @@ function onEnemyDeath(e) {
   if (!e.minion) onKill(e);
   if (e.lastWeapon) gainMastery(e.lastWeapon, Math.max(1, Math.round((e.type.xp || 8) * (e.xpMul || 1) * (e.isBoss ? 3 : 1))));   // weapon mastery XP
   const L = lootMult();
-  if (!e.isBoss && Math.random() < (e.elite ? .45 : .035) * L) {                               // gear drops — LUK raises the odds and the rarity
-    const setDrop=regionalSetDrop(r,lv),slot=setDrop?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];
-    soulOrbs.push({wx:e.wx+8,y:e.y-22,vy:-4,life:99999,pulse:0,item:rollItem(slot,setDrop?.base||bases[Math.floor(Math.random()*bases.length)],lv,setDrop?{rarity:setDrop.rarity}:{floor:e.elite?'uncommon':'common',luck:L})});
+  if(towerFloor){const item=rollTowerEquipment(towerFloor,e.isBoss,e.elite,L,e.sharedTowerRewardBearer,e.sharedTowerType);if(item){deliverEquipment(item);}}
+  else if (!e.isBoss && Math.random() < equipmentDropChance({elite:e.elite,luck:L})) {                               // gear drops — LUK raises the odds and the rarity
+    const setDrop=regionalSetDrop(r,lv,L,e.elite?'uncommon':'common'),slot=setDrop?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];
+    soulOrbs.push({wx:e.wx+8,y:e.y-22,vy:-4,life:99999,pulse:0,item:rollItem(slot,setDrop?.base||bases[Math.floor(Math.random()*bases.length)],lv,setDrop?{rarity:setDrop.rarity,setId:setDrop.setId,rollLuck:totalAttr('luk')}:{floor:e.elite?'uncommon':'common',luck:L,rollLuck:totalAttr('luk')})});
   }
   if (Math.random() < (e.isBoss ? 1 : e.elite ? .25 : .015) * L) soulOrbs.push({ wx: e.wx - 4, y: e.y - 20, vy: -3.5, life: 2400, pulse: 0, gem: rollGem(lv) });
   if(e.bossDef)recordBossDefeat(e);
@@ -395,7 +552,7 @@ export function collectWorldOrb(o) {
   if (o.gem) { world.prog.gems.push(o.gem); notif(`● ${gemName(o.gem)}`); save(); return true; }
   return false;
 }
-const PHASE_MS = 1700;
+
 export const ABILITIES = {
   walljump: { name: 'Wall Jump', how: 'hold toward a wall in mid-air to slide down it. Jump while still holding toward it to kick up and grab it again higher — chain kicks to climb. Jump without holding toward it to kick across to the other wall' },
   breaker: { name: 'Breaker Dash', how: 'dash into rune-cracked stone to shatter it' },
@@ -429,22 +586,171 @@ function learnAbility(id) {
 }
 function unlockGear(slot, id, floor = 'uncommon') {                // a signature item: rolled at a random rarity (never below floor)
   const lv = world.map ? world.map.lvl : 5;
-  addItem(rollItem(slot, id, lv, { floor, luck: lootMult() }));
+  deliverEquipment(rollItem(slot, id, lv, { floor, luck: lootMult(), rollLuck:totalAttr('luk') }));
+}
+// Progression is awarded only from the player's own server-issued death receipt.
+export function grantSharedProgress(claim,party=null){
+ const p=world.prog,m=MAPS[claim.map],key='shared_progress_'+claim.id;
+ if(!p||!m||practice)return false;
+ if(p.flags[key])return true;
+ const b=m.boss;
+ const special=specialMap(claim.map)&&specialSlot(claim.enemy);
+ if(special){
+  const d=specialPlan(claim.map,special.period,special.stage,{boss:m.curse?.boss,level:m.lvl,width:m.w,ground:m.floor})[special.index];if(!d)return false;
+  p.flags[key]=true;
+  if(d.boss&&d.lair){const daily=lairBossForDay(d.period),flag='lair_clear_'+daily.day;if(!p.flags[flag]){p.flags[flag]=true;addGold(350+Math.min(35,player.level)*30);}claimLairReward(daily);}
+  else if(d.boss){const c={def:m.curse,week:d.period};if(!p.flags[curseKey(c)]){p.flags[curseKey(c)]=true;addGold(400+c.def.lvl*35);}claimCurse(c);}
+  else{const type=ET[d.type];for(const [qid,q] of Object.entries(QUESTS))if(q.kind==='hunt'&&p.quests[qid]==='active'&&(d.type===q.type||type?.base===q.type||type?.hurtId===q.type))p.qkills[qid]=Math.min(q.count,(p.qkills[qid]||0)+1);}
+  trackCache=null;save();return true;
+ }
+ const tower=claim.map==='ascension_tower'&&towerSlot(claim.enemy);
+ if(tower){
+  const d=towerPlan(tower.floor)[tower.index];if(!d||!party)return false;
+  p.flags[key]=true;
+  if(!d.boss){const type=ET[d.type];for(const [qid,q] of Object.entries(QUESTS))if(q.kind==='hunt'&&p.quests[qid]==='active'&&(d.type===q.type||type?.base===q.type||type?.hurtId===q.type))p.qkills[qid]=Math.min(q.count,(p.qkills[qid]||0)+1);}
+  if(towerReceiptProgress(p.flags,party,tower)){
+   const best=Math.max(0,Number(p.flags.tower_best)||0);
+   if(tower.floor>best){p.flags.tower_best=tower.floor;if(tower.floor%5===0){addGold(300+tower.floor*40);p.dust+=Math.min(100,10+tower.floor);notif('Tower milestone: +gold and soul dust');}}
+  }
+  trackCache=null;save();return true;
+ }
+ const trial=claim.map==='trial'&&trialSlot(claim.enemy),trialType=claim.loot?.type;
+ if(trial){
+  if(![...TRIAL_TYPES,'warden'].includes(trialType))return false;
+  p.flags[key]=true;
+  for(const [qid,q] of Object.entries(QUESTS))if(q.kind==='hunt'&&p.quests[qid]==='active'&&trialType===q.type)p.qkills[qid]=Math.min(q.count,(p.qkills[qid]||0)+1);
+  trackCache=null;save();return true;
+ }
+ const match=/^s(\d+)$/.exec(claim.enemy||'');
+ if(match){
+  const i=Number(match[1]),sp=m.spawns?.[i];if(!sp)return false;
+  const type=regionalEnemy(m.region,sp.t,i),t=ET[type];
+  p.flags[key]=true;
+  for(const [qid,q] of Object.entries(QUESTS))if(q.kind==='hunt'&&p.quests[qid]==='active'&&(type===q.type||t?.base===q.type||t?.hurtId===q.type)){
+   p.qkills[qid]=Math.min(q.count,(p.qkills[qid]||0)+1);
+   notif(q.name+': '+p.qkills[qid]+'/'+q.count);
+  }
+  const r=m.region;if(TRIALS[r]&&!p.flags['trial_'+r])p.kills[r]=(p.kills[r]||0)+1;
+  trackCache=null;checkTrials();save();return true;
+ }
+ if(m.legendary&&claim.enemy==='boss_'+m.legendary.flag){completeLegendary({bossDef:m.legendary});p.flags[key]=true;save();return true;}
+ if(!b?.flag||claim.enemy!=='boss_'+b.flag||b.lair||b.cursed||b.legendary)return false;
+ // Resolve from the local map catalogue, never from arbitrary client loot metadata.
+ const first=!p.flags[b.flag],ability=b.drop?.[0]==='ability'?b.drop[1]:null;
+ if(first&&b.drop&&!ability&&!b.secret){
+  const pending='shared_signature_'+(p.journey||0)+'_'+b.flag;
+  if(!p.flags[pending]){p.flags[pending]=rollItem(b.drop[0],b.drop[1],m.lvl||5,{floor:'rare',luck:lootMult(),rollLuck:totalAttr('luk')});if(!shouldDeferEquipment(bagUsed(p),INV_CAP,S.armoryOpen)){const item=p.flags[pending];delete p.flags[pending];if(!addItem(item))p.flags[pending]=item;}}
+ }
+ p.flags[key]=true;p.flags[b.flag]=true;
+ if(ability&&!p.abilities.has(ability)){p.abilities.add(ability);if(ABILITIES[ability])notif('✦ Ability learned: '+ABILITIES[ability].name);}
+ if(b.defense)learnDefense(b.defense);
+ if(first&&b.secret){addGold(1800);notif('Hidden sanctum conquered — claim your Mythic reward in Haven.');}
+ if(first&&b.ending&&p.journey){addGold(1000*p.journey);p.flags['journey_complete_'+p.journey]=true;}
+ if(first&&world.mapId===claim.map)showChapterCompletion(p.flags,b.flag);
+ if(world.mapId===claim.map){
+  world.bossDone=2500;
+  for(const e of game.enemies)if(e.bossDef?.flag===b.flag){e.bossRecorded=true;settleDefeatedActor(e,e.dead?e.deathT:50);}
+  document.getElementById('boss-bar').style.display='none';
+ }
+ removeOpenedSeals(platforms,p.flags);
+ trackCache=null;checkTrials();save();
+ if(first){notif('☩ Party victory: '+b.name);if(b.unseal)notif('✦ '+b.unseal);}
+ return true;
+}
+// Private rewards are delivered to inventory, not contested ground pickups.
+export function grantSharedLoot(claim){
+ const p=world.prog,flag='shared_loot_'+claim.id;
+ if(p.flags[flag])return true;
+ const m=MAPS[claim.map],meta=claim.loot||{};
+ if(!m||!claim.enemy)return false;
+ const sp=/^s\d+$/.test(claim.enemy)?m.spawns?.[Number(claim.enemy.slice(1))]:null;
+ const trial=claim.map==='trial'&&trialSlot(claim.enemy),trialType=trial&&[...TRIAL_TYPES,'warden'].includes(meta.type)?meta.type:null;
+ const tower=claim.map==='ascension_tower'&&towerSlot(claim.enemy),planned=tower?towerPlan(tower.floor)[tower.index]:null,towerEnemy=planned?.boss&&TOWER_BOSSES.includes(meta.type)?{...planned,type:meta.type}:planned;
+ const special=specialMap(claim.map)&&specialSlot(claim.enemy),specialEnemy=special?specialPlan(claim.map,special.period,special.stage,{boss:m.curse?.boss,level:m.lvl,width:m.w,ground:m.floor})[special.index]:null;
+ const boss=!!m.boss&&claim.enemy==='boss_'+m.boss.flag||trialType==='warden'||!!towerEnemy?.boss||!!specialEnemy?.boss;
+ if(m.legendary&&claim.enemy==='boss_'+m.legendary.flag){p.flags[flag]=true;save();return true;}
+ if(!sp&&!boss&&!trialType&&!towerEnemy&&!specialEnemy)return false;
+ const rf=REGION_FOES[m.region],idx=sp?Number(claim.enemy.slice(1)):0;
+ const type=specialEnemy&&!specialEnemy.boss?ET[specialEnemy.type]:towerEnemy&&!towerEnemy.boss?ET[towerEnemy.type]:sp?ET[rf?.[sp.t]&&idx%3!==2?rf[sp.t]:sp.t]:trialType&&trialType!=='warden'?ET[trialType]:null;
+ // Keep the rolled items in the save so a full bag never rerolls or loses a reward.
+ const pending='shared_pending_'+claim.id;
+ let r=p.flags[pending];const alreadyPending=!!r;
+ if(!r){
+  const lv=towerEnemy?towerLootProfile(towerEnemy.floor).level:m.lvl||5,elite=!!(sp?.elite||towerEnemy?.elite||specialEnemy?.elite),L=lootMult(),souls=[];
+  if(boss){for(const id of BOSS_SOULS[towerEnemy?.type||m.boss?.t]||['blood','drain'])if(SOUL[id])souls.push(id,id);}
+  else if(type){
+   if(type.soul&&Math.random()<soulDropChance({elite,tower:!!towerEnemy,luck:totalAttr('luk')}))souls.push(type.soul.id);
+   if(type.soul2&&Math.random()<soulDropChance({elite,tower:!!towerEnemy,luck:totalAttr('luk'),secondary:true}))souls.push(type.soul2.id);
+  }
+  let gold=Math.round((3+lv*1.6)*(elite?4:1)*(boss?12:1)*(.7+Math.random()*.6)*L*(1+((S.kit?.stats.gold)||0)/100));
+  if(!boss&&Math.random()<treasureChance())gold*=5;
+  let item=null;if(towerEnemy)item=rollTowerEquipment(towerEnemy.floor,boss,elite,L,towerEnemy.rewardBearer,towerEnemy.type);else if(!boss&&Math.random()<equipmentDropChance({elite,luck:L})){const set=regionalSetDrop(m.region,lv,L,elite?'uncommon':'common'),slot=set?.slot||Object.keys(WORLD_BASES)[Math.floor(Math.random()*6)],bases=WORLD_BASES[slot];item=rollItem(slot,set?.base||bases[Math.floor(Math.random()*bases.length)],lv,set?{rarity:set.rarity,setId:set.setId,rollLuck:totalAttr('luk')}:{floor:elite?'uncommon':'common',luck:L,rollLuck:totalAttr('luk')});}
+  r={gold,souls,item,gem:Math.random()<(boss?1:elite?.25:.015)*L?rollGem(lv):null,hp:boss?2:Math.random()<.1*L?1:0,mp:boss?2:Math.random()<.13*L?1:0};
+  p.flags[pending]=r;save();
+ }
+ return deliverSharedRoll(claim.id,r,!!p.flags[pending]&&alreadyPending);
+}
+function deliverSharedRoll(id,r,defer=false,manual=false){
+ const p=world.prog,flag='shared_loot_'+id,pending='shared_pending_'+id;
+ if(p.flags[flag])return true;
+ // Mark before any helper that saves. All rewards are applied synchronously.
+ p.flags[flag]=true;delete p.flags[pending];
+ addGold(r.gold);
+ for(const id of r.souls)if(SOUL[id])game.collectSoul(SOUL[id]);
+ if(r.gem)p.gems.push(r.gem);
+ for(const kind of ['hp','mp'])for(let i=0;i<r[kind];i++)game.collectPotion(kind);
+ if(r.item){if(manual)addItem(r.item);else deliverEquipment(r.item,defer);}
+ save();notif('Personal loot received · +'+r.gold+' gold');return true;
 }
 function addItem(inst) {
   const p = world.prog;
-  if (p.inv.length >= INV_CAP) { notif('🎒 Your bag is full — salvage something in the Armory'); return false; }
+  if (bagUsed(p) >= INV_CAP) { notif('🎒 Your bag is full — salvage something in the Armory'); return false; }
   p.inv.push(inst); p.owned.add(inst.base);
   const r = RARITY[inst.rarity],set=setFor(inst); notif(`✦ ${set?'Set':r.name}: ${itemName(inst)}`); if (set||r.i >= 3) flash(itemColor(inst), .25);
   save(); return true;
 }
 
 
-function claimLairReward(daily){
+// New guaranteed equipment can enter the bag only when there is room and no inventory editing.
+function deliverEquipment(inst,forceDefer=false){
+ const p=world.prog;
+ if(!forceDefer&&!shouldDeferEquipment(bagUsed(p),INV_CAP,S.armoryOpen))return addItem(inst);
+ p.flags['bag_pending_'+inst.uid]=inst;save();
+ notif('Equipment saved in Pending rewards — claim it from the Armory.');
+ return true;
+}
+function pendingRewardEntries(){
+ const p=world.prog,f=p.flags,rows=equipmentInbox(f).map(({key,item})=>({key,name:baseItem(item.slot,item.base)?itemName(item):item.base}));
+ for(const [key,r] of Object.entries(f))if(key.startsWith('shared_pending_')&&r?.item&&!f['shared_loot_'+key.slice(15)])rows.push({key,name:baseItem(r.item.slot,r.item.base)?itemName(r.item):r.item.base});
+ for(const m of Object.values(MAPS))if(m.legendary&&f[m.legendary.flag]&&!f[m.legendary.flag+'_reward'])rows.push({key:'legacy:'+m.legendary.flag,name:m.legendary.name+' reward'});
+ for(const key of Object.keys(f)){
+  if(!f[key])continue;
+  if(/^lair_clear_\d+$/.test(key)&&!f['lair_reward_'+key.slice(11)])rows.push({key:'legacy:'+key,name:'Daily Lair reward'});
+  const curse=/^curse_([a-z]+)_(\d+)$/.exec(key);
+  if(curse&&!f[key+'_reward']&&CURSED_DUNGEONS.some(d=>d.id===curse[1]))rows.push({key:'legacy:'+key,name:'Cursed Dungeon reward'});
+  if(/^(journey_complete_[1-7]|curse_abyss_\d+|secret_(echo|glass|star))$/.test(key)&&!f['mythic_claim_'+key]&&!LAB)rows.push({key:'mythic:'+key,name:'Mythic reward'});
+ }
+ return rows;
+}
+export function claimPendingReward(key){
+ const p=world.prog;
+ if(practice||bagUsed(p)>=INV_CAP||!pendingRewardEntries().some(r=>r.key===key))return false;
+ const existing=equipmentInbox(p.flags).find(r=>r.key===key);
+ if(existing){delete p.flags[key];if(!addItem(existing.item)){p.flags[key]=existing.item;return false;}return true;}
+ if(key.startsWith('shared_pending_'))return deliverSharedRoll(key.slice(15),p.flags[key],false,true);
+ if(key.startsWith('mythic:'))return claimMythicRewards(key.slice(7));
+ const flag=key.slice(7);
+ if(flag.startsWith('legendary_')){const h=Object.values(MAPS).find(m=>m.legendary?.flag===flag)?.legendary;if(h)claimLegendary(h,true);return !!p.flags[flag+'_reward'];}
+ if(flag.startsWith('lair_clear_')){const day=Number(flag.slice(11));claimLairReward(lairBossForDay(day),true);return !!p.flags['lair_reward_'+day];}
+ const match=/^curse_([a-z]+)_(\d+)$/.exec(flag),def=match&&CURSED_DUNGEONS.find(d=>d.id===match[1]);
+ if(def){claimCurse({def,week:Number(match[2])},true);return !!p.flags[flag+'_reward'];}
+ return false;
+}
+function claimLairReward(daily,manual=false){
   const p=world.prog,key='lair_reward_'+daily.day;
-  if(p.flags[key]||!p.flags['lair_clear_'+daily.day]||p.inv.length>=INV_CAP)return;
-  const reward=rollItem('weapon',daily.reward,Math.max(5,Math.min(35,player.level)),{rarity:'epic'});
-  p.flags[key]=true; if(!addItem(reward))delete p.flags[key];save();
+  if(p.flags[key]||!p.flags['lair_clear_'+daily.day])return;
+  const reward=rollItem('weapon',daily.reward,Math.max(5,Math.min(35,player.level)),{rarity:'epic',rollLuck:totalAttr('luk')});
+  p.flags[key]=true; if(!(manual?addItem:deliverEquipment)(reward))delete p.flags[key];save();
 }
 function completeLair(e){
   const l=world.lair,p=world.prog;if(!l||e!==l.boss)return;
@@ -457,9 +763,31 @@ function completeLair(e){
   document.getElementById('wave-display').textContent='DAILY LAIR · CLEARED';
   notif('Lair conquered! '+(p.flags['lair_reward_'+l.daily.day]?'Daily reward claimed.':'Free an inventory slot to claim your epic reward.'));
 }
+function updateTower(dt){
+ const t=world.tower,p=world.prog;if(!t||player.dead||sharedPreview())return;
+ if(t.active){
+   if(game.enemies.some(e=>!e.dead))return;
+   // Falling out of bounds must never count as a completed challenge.
+   if(t.enemies.some(e=>e.fell||e.hp>0)){t.active=false;t.floor--;t.wait=1200;notif('Encounter reset — try this floor again.');return;}
+   t.active=false;t.cleared=t.floor;t.wait=2600;
+   const best=Math.max(0,Number(p.flags.tower_best)||0);
+   if(t.floor>best){p.flags.tower_best=t.floor;
+     if(t.floor%5===0){addGold(300+t.floor*40);p.dust+=Math.min(100,10+t.floor);notif('Milestone: +gold and soul dust');}
+     save();
+   }
+   document.getElementById('wave-display').textContent='TOWER · FLOOR '+t.floor+' CLEARED · BEST '+Math.max(best,t.floor);
+   return;
+ }
+ if((t.wait-=dt)>0)return;
+ const floor=++t.floor,lv=towerLevel(floor),boss=floor%5===0;
+ S.regionLevel=lv;S.foeDmg=encounterBalance(lv,player.level,1).damage*towerDamageMult(floor);
+ t.enemies=towerPlan(floor,{x:player.x,width:world.map.w,ground:world.map.floor}).map(createSharedTowerEnemy).filter(Boolean);
+ game.enemies.push(...t.enemies);
+ t.active=true;document.getElementById('wave-display').textContent='TOWER · FLOOR '+floor+(boss?' · BOSS':'')+' · BEST '+(p.flags.tower_best||0);notif('Tower floor '+floor+(boss?' — Guardian':''));
+}
 function updateLair(dt){
-  const l=world.lair;if(!l)return;
-  if(l.done){claimLairReward(l.daily);return;}
+  const l=world.lair;if(!l||sharedPreview())return;
+  if(l.done)return;
   if(l.boss){
     if(l.boss.dead&&!l.boss.bossRecorded){if(l.boss.hp===0&&!l.boss.fell)completeLair(l.boss);else{l.boss=null;l.wait=1000;}}
     return;
@@ -499,20 +827,20 @@ function claimEternalEssence(){
  for(const k of keys){p.flags['essence_claim_'+k]=true;p.essence=(p.essence||0)+(k.startsWith('secret_')?3:k.startsWith('journey_')?2:1);}
  save();notif('Eternal Essence received: '+p.essence+' available.');
 }
-function claimMythicRewards(){
- const p=world.prog;if(LAB||p.inv.length>=INV_CAP)return;
+function claimMythicRewards(selected){
+ const p=world.prog;if(LAB||bagUsed(p)>=INV_CAP)return;
  // Claims persist across restarts and journeys, including a full inventory at the moment of victory.
  const pending=Object.keys(p.flags).filter(k=>p.flags[k]&&(/^journey_complete_[1-7]$/.test(k)||/^curse_abyss_\d+$/.test(k)||/^secret_(echo|glass|star)$/.test(k))&&!p.flags['mythic_claim_'+k]);
- if(!pending.length)return;
- const k=pending.sort()[0],n=Number(k.split('_').pop()),r=k.startsWith('secret_')?MYTHIC_REWARDS.find(r=>r.base===({secret_echo:'mythic_circlet',secret_glass:'mythic_mantle',secret_star:'mythic_plate'}[k])):MYTHIC_REWARDS[(n-1+MYTHIC_REWARDS.length)%MYTHIC_REWARDS.length];
- const item=rollItem(r.slot,r.base,Math.max(1,Math.min(23,player.level)),{rarity:'mythic'});item.special=r.special;
- p.flags['mythic_claim_'+k]=true;if(!addItem(item))delete p.flags['mythic_claim_'+k];save();
+ if(!pending.includes(selected))return false;
+ const k=selected,n=Number(k.split('_').pop()),r=k.startsWith('secret_')?MYTHIC_REWARDS.find(r=>r.base===({secret_echo:'mythic_circlet',secret_glass:'mythic_mantle',secret_star:'mythic_plate'}[k])):MYTHIC_REWARDS[(n-1+MYTHIC_REWARDS.length)%MYTHIC_REWARDS.length];
+ const item=rollItem(r.slot,r.base,Math.max(1,Math.min(23,player.level)),{rarity:'mythic',rollLuck:totalAttr('luk')});item.special=r.special;
+ p.flags['mythic_claim_'+k]=true;if(!addItem(item))delete p.flags['mythic_claim_'+k];save();return !!p.flags['mythic_claim_'+k];
 }
-function claimCurse(c){
+function claimCurse(c,manual=false){
  const p=world.prog,k=curseKey(c)+'_reward';
- if(!p.flags[curseKey(c)]||p.flags[k]||p.inv.length>=INV_CAP)return;
- const reward=rollItem('weapon',c.def.reward,c.def.lvl,{rarity:c.def.id==='abyss'?'legendary':'epic'});
- p.flags[k]=true;if(!addItem(reward))delete p.flags[k];save();
+ if(!p.flags[curseKey(c)]||p.flags[k])return;
+ const reward=rollItem('weapon',c.def.reward,c.def.lvl,{rarity:c.def.id==='abyss'?'legendary':'epic',rollLuck:totalAttr('luk')});
+ p.flags[k]=true;if(!(manual?addItem:deliverEquipment)(reward))delete p.flags[k];save();
 }
 function completeCurse(e){
  const c=world.curse,p=world.prog;if(!c||c.boss!==e)return;
@@ -522,9 +850,9 @@ function completeCurse(e){
  claimCurse(c);notif('Curse broken — '+c.def.name);document.getElementById('wave-display').textContent='CURSE BROKEN';
 }
 function updateCurse(dt){
- const c=world.curse;if(!c)return;
+ const c=world.curse;if(!c||sharedPreview())return;
  if(!c.announced){c.announced=true;notif('Active curses: '+S.curses.map(x=>curseLabels[x]).join(' · '));}
- if(c.done){claimCurse(c);return;}
+ if(c.done)return;
  if(c.boss){if(c.boss.dead&&!c.boss.bossRecorded){if(c.boss.hp===0&&!c.boss.fell)completeCurse(c.boss);else{c.boss=null;c.wait=1500;}}return;}
  if(game.enemies.some(e=>!e.dead))return;
  if((c.wait-=dt)>0)return;
@@ -555,7 +883,7 @@ export function updateWorld(dt) {
   world.achievementT=(world.achievementT||0)+dt;if(world.achievementT>=2000){world.achievementT=0;if(checkAchievements())save();}
   // respawns: a dead spawn point refills after its timer, preferably out of sight
   for (const s of world.spawners) {
-    if (s.e && !s.e.dead) continue;
+    if (sharedRespawnBlocked(s.e)||(s.e&&!s.e.dead)) continue;
     s.t += dt;
     const need = s.sp.respawn || 14000;
     const seen = Math.abs(s.sp.x - (cam.x + VW / 2)) < VW / 2 + 40 && Math.abs(s.sp.y - (cam.y + VH / 2)) < VH / 2 + 40;
@@ -564,59 +892,32 @@ export function updateWorld(dt) {
   repairBossEncounter(dt);
   if(world.map.legendary)updateLegendary(dt);
   if(world.lair) updateLair(dt);
+  if(world.tower)updateTower(dt);
   if(world.curse) updateCurse(dt);
-  if(world.map.safe){claimEternalEssence();claimMythicRewards();}
+  if(world.map.safe)claimEternalEssence();
   if (world.bossDone !== null && (world.bossDone -= dt) <= 0) world.bossDone = null;
   // gear lifts move, carrying whoever stands on them
   world.clock += dt;
   // blizzard gusts: they come and go; while one blows it pushes you along
-  for (const [x, w, dir, force, period, phase = 0] of world.winds) {
-    const g = Math.max(0, Math.sin((world.clock / period + phase) * Math.PI * 2)); world.gust = Math.max(world.gust || 0, g);
-    if (g > .25 && player.x > x && player.x < x + w && !player.dashing && !player.hang && !player.climb) player.x += dir * force * g * (player.onGround ? .75 : 1);   // shoves you along, whatever your legs are doing
-  }
-  // holy updrafts: columns of light that carry you up
-  for (const [x, y, w, h] of world.updrafts) if (player.x > x && player.x < x + w && player.y > y && player.y < y + h && !player.hang) { player.vy = Math.max(player.vy - 1.8, -6.5); player.onGround = false; }   // stronger than the short-hop gravity
+  world.gust=applyWindAndUpdrafts(world.winds,world.updrafts,world.clock,[player],world.gust);
   // lily pads: stand on one and it starts to sink; it comes back after a while
-  for (const s of world.sinkers) {
-    const p = s.p;
-    if (s.gone > 0) { if ((s.gone -= dt) <= 0) { p.y = s.y0; p.off = false; s.t = 0; } continue; }
-    const on = player.onGround && Math.abs(player.y + player.h / 2 - p.y) < 2.5 && player.x + player.w / 2 > p.wx && player.x - player.w / 2 < p.wx + p.w;
-    if (on || s.t > 0) s.t += dt;
-    if (s.t > 450) { p.y += 1.2; if (on) player.y += 1.2; if (p.y > s.y0 + 40) { p.off = true; s.gone = 2600; addPart(p.wx + p.w / 2, s.y0, '#7a9a3a', 8, 3); } }
-  }
+  advanceSinkingPads(world.sinkers,dt,[player],s=>addPart(s.p.wx+s.p.w/2,s.y0,'#7a9a3a',8,3));
   // pendulum blades: swing through the hall; touching the blade hurts
-  for (const pd of world.pendulums) {
-    const a = Math.sin((world.clock / pd.period + pd.phase) * Math.PI * 2) * 1.05;
-    pd.a = a; pd.bx = pd.x + Math.sin(a) * pd.len; pd.by = pd.y + Math.cos(a) * pd.len;
-    if (!player.dead && Math.abs(player.x - pd.bx) < 26 && Math.abs(player.y - pd.by) < 30) player.takeDmg(18, pd.bx - Math.sign(Math.cos(a)) * 0);
-  }
+  advancePendulums(world.pendulums,world.clock,[player],(p,dmg,x)=>p.takeDmg(dmg,x));
   // phase platforms: two sets take turns being solid (PHASE_MS each); they flicker for the last 450 ms
-  const cyc = world.clock % (PHASE_MS * 2), live = cyc < PHASE_MS ? 1 : 2, left = PHASE_MS - (cyc % PHASE_MS);
-  for (const p of world.phases) { p.off = p.phase !== live; p.warn = !p.off && left < 450; }
-  for (const mv of world.movers) {
-    const k = (1 - Math.cos((world.clock / mv.period + mv.phase) * Math.PI * 2)) / 2, p = mv.p;
-    const nx = mv.x + mv.dx * k, ny = mv.y + mv.dy * k, ddx = nx - p.wx, ddy = ny - p.y;
-    const riding = o => Math.abs(o.y + o.h / 2 - p.y) < 2.5 && o.x + o.w / 2 > p.wx && o.x - o.w / 2 < p.wx + p.w;
-    if (player.onGround && !player.hang && !player.climb && riding(player)) { player.x += ddx; player.y += ddy; }
-    for (const e of game.enemies) if (!e.dead && !e.type.flying && e.onGround && Math.abs(e.y + e.h / 2 - p.y) < 2.5 && e.wx + e.w / 2 > p.wx && e.wx - e.w / 2 < p.wx + p.w) { e.wx += ddx; e.y += ddy; }
-    p.wx = nx; p.y = ny;
-  }
+  advancePhasePlatforms(world.phases,world.clock);
+  advanceMovingPlatforms(world.movers,world.clock,[player],game.enemies);
   // boss bar: only while you are near a living boss
-  const boss = game.enemies.find(e => e.bossDef && !e.dead && Math.abs(e.wx-player.x)<700 && Math.abs(e.y-player.y)<320), bar = document.getElementById('boss-bar');
+  const boss = game.enemies.find(e => (e.bossDef||S.mode==='tower'&&e.isBoss) && !e.dead && Math.abs(e.wx-player.x)<700 && Math.abs(e.y-player.y)<320), bar = document.getElementById('boss-bar');
   const showBar = !!boss && Math.abs(boss.wx - player.x) < 700 && Math.abs(boss.y - player.y) < 320;
   if (bar && (bar.style.display === 'block') !== showBar) bar.style.display = showBar ? 'block' : 'none';
   // secret walls: your weapon breaks cracked walls; rune-cracked stone (dash: true) only yields to a Breaker Dash
-  const ab = player.atkBox;
-  if (ab) for (const b of world.breakables) {
-    if (b.left <= 0 || ab.hit.has(b) || !rectsOverlap(ab.wx, ab.y, ab.w, ab.h, b.x + b.w / 2, b.y + b.h / 2, b.w + 6, b.h)) continue;
-    ab.hit.add(b);
-    b.shakeT = 140;
-    if (b.dash) { addPart(b.x + b.w / 2, player.y, '#8aa070', 4, 2); floatTxt(b.x + b.w / 2, player.y - 30, S.abilities.has('breaker') ? 'dash into it' : 'too solid', '#b8d090'); continue; }
-    b.left--; rubble(b, 5, player.y);
-    addPart(b.x + b.w / 2, player.y, '#8a7a6a', 10, 4); floatTxt(b.x + b.w / 2, player.y - 30, b.left > 0 ? 'crack' : 'CRUMBLES', '#d8c8a8');
-    if (b.left <= 0) breakWall(b);
-  }
-  for (const b of world.breakables) if (b.shakeT > 0) b.shakeT -= dt;
+  strikeBreakables(world.breakables,player.atkBox,{
+    onResist:b=>{addPart(b.x+b.w/2,player.y,'#8aa070',4,2);floatTxt(b.x+b.w/2,player.y-30,S.abilities.has('breaker')?'dash into it':'too solid','#b8d090');},
+    onHit:b=>{rubble(b,5,player.y);addPart(b.x+b.w/2,player.y,'#8a7a6a',10,4);floatTxt(b.x+b.w/2,player.y-30,b.left>0?'crack':'CRUMBLES','#d8c8a8');},
+    onBreak:breakWall
+  });
+  advanceBarrierShake(world.breakables,dt);
   // spirit barriers: tell the player what opens them
   if (world.hintT > 0) world.hintT -= dt;
   if (!player.wraith && !(world.hintT > 0)) for (const p of platforms) {
@@ -624,14 +925,7 @@ export function updateWorld(dt) {
     notif(soulInv.ghost > 0 ? 'Spirit barrier — cast Wraith Form 👻 to pass through' : 'Spirit barrier — only a Wraith can pass. Ghosts carry the Wraith Form soul 👻');
     world.hintT = 6000; break;
   }
-  if ((player.dashing || player.bonk > 0) && S.abilities.has('breaker')) for (const b of world.breakables) {
-    if (b.left <= 0 || !b.dash) continue;
-    const front = player.x + player.dashDir * (player.w / 2 + 6);
-    if (front > b.x - 2 && front < b.x + b.w + 2 && player.y + player.h / 2 > b.y && player.y - player.h / 2 < b.y + b.h) {
-      b.left = 0; breakWall(b); shake.t = Math.max(shake.t, 10); S.hitStop = Math.max(S.hitStop, 70);
-      player.dashing = true; player.dashT = Math.max(player.dashT, 60); player.bonk = 0;   // burst on through
-    }
-  }
+  dashBreakables(world.breakables,player,S.abilities.has('breaker'),b=>{breakWall(b);shake.t=Math.max(shake.t,10);S.hitStop=Math.max(S.hitStop,70);});
   // lost quest items: only there once you've agreed to look
   for (const qi of world.qitems) {
     if (world.prog.quests[qi.qid] !== 'active' || world.prog.qitems.has(qi.qid)) continue;
@@ -655,28 +949,9 @@ export function updateWorld(dt) {
     if (!p.seal || Math.abs(player.x - (p.wx + p.w / 2)) > p.w / 2 + player.w / 2 + 3 || player.y + player.h / 2 < p.y || player.y - player.h / 2 > p.y + p.h) continue;
     notif('🔒 Sealed — ' + sealText(p.seal)); world.hintT = 5000; break;
   }
-  // ice floors: slick underfoot (Rime Boots grip)
-  for (const g of world.ice) if (player.onGround && Math.abs(player.y + player.h / 2 - g[1]) < 2 && player.x > g[0] && player.x < g[0] + g[2]) player.ice = 3;
-  // icicles: shiver when you pass under, then drop; they shatter on the floor and regrow
-  for (const c of world.icicles) {
-    c.t += dt;
-    if (c.state === 'hang') { if (c.t > 0 && Math.abs(player.x - c.x) < 46 && player.y > c.y && player.y - c.y < 700) { c.state = 'shake'; c.t = 0; } }
-    else if (c.state === 'shake') { if (c.t > 380) { c.state = 'fall'; c.vy = 0; } }
-    else if (c.state === 'fall') {
-      c.vy = Math.min(c.vy + .55, 13); c.y += c.vy;
-      if (!player.dead && Math.abs(player.x - c.x) < player.w / 2 + 5 && c.y + 18 > player.y - player.h / 2 && c.y < player.y + player.h / 2) { player.takeDmg(16, c.x); c.y = c.land; }
-      if (c.y + 20 >= c.land) { c.state = 'gone'; c.t = -6000; addPart(c.x, c.land - 4, '#cfefff', 10, 3.5); addPart(c.x, c.land - 4, '#ffffff', 5, 2); }
-    } else if (c.state === 'gone' && c.t >= 0) { c.state = 'hang'; c.y = c.y0; c.t = -400; }
-  }
-  // bog water: slows you (unless you wear Mire Treads) and its rot nibbles at you
-  for (const g of world.bogs) {
-    const feet = player.y + player.h / 2;
-    if (player.x > g[0] && player.x < g[0] + g[2] && feet > g[1] - 18 && feet < g[1] + 6) {
-      player.mire = 3;
-      world.rotT = (world.rotT || 0) + dt;
-      if (world.rotT > 900) { world.rotT = 0; if (player.iframes <= 0) { player.hp = Math.max(1, player.hp - 3); updateHP(); floatTxt(player.x, player.y - 38, '-3', '#9acc55'); } }
-    }
-  }
+  markIce(world.ice,[player]);
+  advanceIcicles(world.icicles,dt,[player],(p,dmg,x)=>p.takeDmg(dmg,x),c=>{addPart(c.x,c.land-4,'#cfefff',10,3.5);addPart(c.x,c.land-4,'#ffffff',5,2);});
+  world.rotT=advanceBog(world.bogs,dt,player,world.rotT,p=>{updateHP();floatTxt(p.x,p.y-38,'-3','#9acc55');});
   // waystones wake up as you pass them: checkpoint + full heal
   const ws = world.waystone;
   if (!practice && ws && Math.abs(player.x - ws.x) < 40 && Math.abs(player.y + player.h / 2 - ws.y) < 30 && world.prog.waystone !== ws.id) {
@@ -693,9 +968,9 @@ export function updateWorld(dt) {
   for (const p of world.portals) if (near(p.x, p.y, PORTAL_W)) {
     const dailyLocked = p.dailyBoss && p.dailyBoss!==dailyLairBoss().id;
     const sealed = dailyLocked || (p.need && !world.prog.flags[p.need]);
-    const barred = sealed && p.need?.startsWith('sc_');
+    const barred = sealed && p.shortcut;
     opts.push({ x: p.x, y: p.y, label: (barred ? '⛓ ' : sealed ? '🔒 ' : '↑ ') + p.label, go: () => {
-      if (sealed) { notif(dailyLocked?'This chamber opens on '+p.label.split(' · ')[0]+'.':(barred ? '⛓ ' : '🔒 ') + (p.sealMsg || sealText(p.need))); return; }
+      if (sealed) { notif(dailyLocked?'This chamber opens on '+p.weekday+' (Eastern time).':(barred ? '⛓ ' : '🔒 ') + (p.sealMsg || sealText(p.need))); return; }
       if (p.opens && !world.prog.flags[p.opens]) { world.prog.flags[p.opens] = true; notif('⛓ Shortcut unbarred — this door now leads straight back here'); save(); }
       startTransition(p.to, p.at);
     } });
@@ -714,7 +989,7 @@ export function updateWorld(dt) {
   }
   S.interact = false;
   if (world.map.safe && player.hp < player.maxHp && (world.saveT % 500) < dt) { player.hp = Math.min(player.maxHp, player.hp + 2); updateHP(); }   // town: slow heal
-  if ((world.saveT += dt) > 20000) { world.saveT = 0; if (S.mode !== 'survival') save(); }
+  if ((world.saveT += dt) > 20000) { world.saveT = 0; save(); }
 }
 // ── adventures ──
 export function trialProgress(r) {
@@ -741,7 +1016,7 @@ function checkTrials() {
     const xp = Math.round(xpFor(t.level) * .6);
     notif(`✦ Adventure complete: ${t.name} — ${t.unlocks} is open! (+${xp} XP, +${t.gold} gold)`); flash('#ffe8a0', .35);
     addGold(t.gold); player.gainXP(xp);
-    for (let i = platforms.length - 1; i >= 0; i--) if (platforms[i].seal === flag) { addPart(platforms[i].wx + 10, platforms[i].y + platforms[i].h / 2, '#ffcc66', 24, 5); platforms.splice(i, 1); }
+    removeOpenedSeals(platforms,{[flag]:true},p=>addPart(p.wx+10,p.y+p.h/2,'#ffcc66',24,5));
     save();
   }
 }
@@ -755,7 +1030,7 @@ export function adventures() {                                        // trials 
   return Object.keys(TRIALS).filter(r => seenRegions.has(r)).map(trialProgress);
 }
 function breakWall(b) {
-  platforms.splice(platforms.indexOf(b.piece), 1); world.breakables = world.breakables.filter(x => x !== b);
+  removeBreakablePiece(platforms,b); world.breakables = world.breakables.filter(x => x !== b);
   world.prog.broken.add(b.id); notif('A hidden passage opens…');
   rubble(b, 0);                                                       // the whole wall comes apart in chunks
   for (let i = 0; i < 18; i++) addPart(b.x + Math.random() * b.w, b.y + Math.random() * b.h, i % 2 ? '#5a5048' : '#8a8070', 1, 2.5);   // dust
@@ -782,7 +1057,7 @@ function rubble(b, n, y) {
     } });
 }
 function openChest(c) {
-  if(c.gear&&c.gear[0]!=='ability'&&world.prog.inv.length>=INV_CAP){notif('Your bag is full — salvage an item first.');return;}
+  if(c.gear&&c.gear[0]!=='ability'&&bagUsed(world.prog)>=INV_CAP){notif('Your bag is full — salvage an item first.');return;}
   c.open = true; world.prog.chests.add(c.id);
   addPart(c.x, c.y - 10, '#ffd24a', 20, 4);
   if (c.gold) { addGold(c.gold); floatTxt(c.x, c.y - 40, '+' + c.gold + ' g', '#ffd24a'); }
@@ -791,7 +1066,9 @@ function openChest(c) {
 }
 
 // portals: a short fade, then the next map
-export function startTransition(to, at) { if (!world.trans) world.trans = { t: 0, to, at, loaded: false }; }
+export function startTransition(to, at) { if(sharedPreview()&&!sharedCombatMap(to)){notif('This area is not available in the shared encounter service.');return false;} if (!world.trans) world.trans = { t: 0, to, at, loaded: false };return true; }
+export function finishLoadedTransition(dt){if(world.trans?.loaded){world.trans.t+=dt;if(world.trans.t>=440)world.trans=null;}}
+export function leaveUnavailableLair(){if(!world.map?.dailyBoss)return false;const at=world.map.dailyBoss;world.trans=null;loadMap('boss_lair',at);notif('Daily chamber unavailable — returned to Hall of the Seven. Check today’s open door.');return true;}
 function stepTransition(dt) {
   const tr = world.trans; tr.t += dt;
   if (!tr.loaded && tr.t >= 220) { tr.loaded = true; loadMap(tr.to, tr.at); }
@@ -818,7 +1095,8 @@ export function exitPractice(){
 export function travelTo(waystoneId) {
   if(practice)return false;
   if (!world.prog.waystones.has(waystoneId)) return false;
-  world.prog.waystone = waystoneId; startTransition(WAYSTONE_MAP[waystoneId], waystoneId); return true;
+  if(!startTransition(WAYSTONE_MAP[waystoneId],waystoneId))return false;
+  world.prog.waystone = waystoneId; return true;
 }
 
 // death: back to your last waystone (the Trial sends you home to Haven)
@@ -827,13 +1105,14 @@ function stepDeath(dt) {
   if (world.deadT < 2200) return;
   world.deadT = 0;
   if(practice){player.dead=false;document.getElementById('msg').style.display='none';loadMap('practice_lab','practice_lab');labTargets(labTargetMode);return;}
-  const cursed=S.mode==='curse',curseSource=world.curse?.def.source;const lair = S.mode==='lair'; const survival = S.mode === 'survival';
+  const tower=S.mode==='tower';const cursed=S.mode==='curse',curseSource=world.curse?.def.source;const lair = S.mode==='lair'; const survival = S.mode === 'survival';
   let lost = 0;
-  if (!survival && !lair && !cursed) { lost = Math.floor(world.prog.gold * .1); addGold(-lost); }
+  if (!survival && !lair && !cursed && !tower) { lost = Math.floor(world.prog.gold * .1); addGold(-lost); }
   respawn();
   notif(survival ? 'The Trial ends at wave ' + game.wave : 'You wake at the waystone' + (lost ? ' — dropped ' + lost + ' g' : ''));
   if (survival) loadMap('haven', 'trial');
   if(cursed&&curseSource){loadMap(curseSource,'curse');notif('Curse trial failed — try again.');}
+  if(tower){loadMap('echo_throne','tower');notif('Tower attempt ended — best floor '+(world.prog.flags.tower_best||0));}
   if(lair){loadMap('boss_lair','west');notif('Lair attempt ended — return to today’s chamber.');}
 }
 export function respawn() {
@@ -847,24 +1126,16 @@ export function respawn() {
 // ── inventory (Armory) ──
 const instById = uid => world.prog.inv.find(i => i.uid === uid);
 // add the equipped items' bonuses to a freshly resolved kit (called from keep.applyLoadout)
-const WEAPON_KEYS = ['crit', 'ls', 'as', 'dmgPct', 'gold', 'mp', 'critDmg', 'ec', 'stagger', 'apen', 'mpen', 'reload', 'mag', 'pierce', 'radius', 'manaCost', 'castSpeed', 'skillPct'];
-const EVOLUTIONS={light:{name:'Lightbound',col:'#ffe6a0',desc:'+30 max HP, +12 soul power, +6 DEF',stats:{hp:30,spell:12,def:6}},dark:{name:'Darkbound',col:'#ce8cff',desc:'+12% damage, +4% life steal',stats:{dmgPct:12,ls:4}},neutral:{name:'Equilibrium',col:'#9ae6dd',desc:'+8% attack speed, +12% movement speed, +20 max mana',stats:{as:8,speed:.12,mp:20}}};
+
+
 export function evolutionInfo(){return {level:player.level,current:world.prog.evolution||null,choices:Object.entries(EVOLUTIONS).map(([id,v])=>({id,...v}))};}
 export function chooseEvolution(id){const p=world.prog;if(player.level<15||p.evolution||!EVOLUTIONS[id])return false;p.evolution=id;refreshStats();save();return true;}
-export function applyKit(kit) {const k=applyMastery(applyPassiveSouls(applyTree(applyInstances(kit))));const e=EVOLUTIONS[world.prog?.evolution];if(e){for(const [id,v] of Object.entries(e.stats))k.stats[id]=(k.stats[id]||0)+v;k.evolution={id:world.prog.evolution,col:e.col};}return k;}
+export function applyKit(kit) {
+ // Saved inventory instance IDs are the authoritative equipment selection, not device-local appearance settings.
+ const p=world.prog;
+ if(p?.eq&&Array.isArray(p.inv)){const gear={...DEFAULT_LOADOUT.gear,...EMPTY_BASES};for(const [slot,uid] of Object.entries(p.eq)){const inst=p.inv.find(i=>i.uid===uid&&i.slot===slot);if(canEquipItem(inst,player.level)&&baseItem(slot,inst.base))gear[slot]=inst.base;}kit=resolveLoadout({look:kit.look,gear});}
+ return applyEvolution(applyMastery(applyPassiveSouls(applyTree(applyInstances(kit)),world.prog,player.level,rankOf)),world.prog?.evolution);}
 // equipped passive souls → kit stats (strength = the soul's rank)
-function applyPassiveSouls(kit) {
-  const st = kit.stats, p = world.prog; if (!p || !p.psouls) return kit;
-  p.psouls.forEach((id, i) => {
-    const r = id && rankOf(id); if (!r || player.level < PASSIVE_SLOTS_AT[i]) return;
-    for (const [k, v] of Object.entries(PASSIVE[id].stats(soulPassivePower(r)))) {
-      if (k === 'attr') for (const a in v) st.attr[a] = (st.attr[a] || 0) + v[a];
-      else if (k === 'elem') for (const t in v) st.elem[t] = (st.elem[t] || 0) + v[t];
-      else st[k] = (st[k] || 0) + v;
-    }
-  });
-  return kit;
-}
 export function masteryInfo() {
   return { equipped: S.ATK && S.ATK.type, list: Object.entries(MASTERY).map(([t, m]) => { const l = levelOf(t); return { type: t, name: m.name, L: l.L, into: l.into, need: l.need, unlocks: unlocks(t) }; }) };
 }
@@ -902,67 +1173,90 @@ export function refreshStats() {
   player.maxHp += hp; player.hp = Math.min(player.maxHp, player.hp + Math.max(0, hp)); player.maxMp += mp; player.mp = Math.min(player.maxMp, player.mp + Math.max(0, mp)); updateHP(); updateMP();
 }
 export function applyInstances(kit) {
-  const st = kit.stats;
-  Object.assign(st, { attr: { str: 0, dex: 0, int: 0, luk: 0, vit: 0 }, elem: {}, specials: [], soulFx: {}, wsoul: null, ammo: null }); for (const k of WEAPON_KEYS) st[k] = 0;
-  if (!world.prog || !world.prog.eq) return kit;
-  const worn=[];
-  for (const [slot, uid] of Object.entries(world.prog.eq)) {
-    const inst = instById(uid); if (!canEquipItem(inst,player.level) || kit.ids[slot] !== inst.base) continue;              // the look and the item must agree
-    worn.push(inst);
-    const b = itemBonus(inst); if(slot==='weapon')st.dmgMult*=b.weaponMult||1;
-    for (const k in b.attr) st.attr[k] += b.attr[k];
-    for (const k of WEAPON_KEYS) st[k] = (st[k] || 0) + b[k];
-    st.hp += b.hp; st.def += b.def; st.spell += b.spell; st.speed += b.ms / 100;
-    for (const [t, v] of Object.entries(b.elem)) st.elem[t] = (st.elem[t] || 0) + v;
-    st.specials.push(...b.specials);
-    for (const [k, v] of Object.entries(b.soulFx)) st.soulFx[k] = (st.soulFx[k] || 0) + v;
-    if (slot === 'weapon' && inst.ammo) st.ammo = inst.ammo;
-    if (slot === 'weapon') {                                                   // the held weapon shows its element / rarity / special (itemArt.js draws the same)
+ return applyEquippedInstances(kit,world.prog,player.level,rankOf,(kit,inst,soulOnly)=>{
+    if (!soulOnly) {                                                   // the held weapon shows its element / rarity / special (itemArt.js draws the same)
       const el = (inst.elem && WEAPON_LOOK[inst.elem.t]) || WEAPON_LOOK[SPECIAL_LOOK[inst.special]], ri = RARITY[inst.rarity].i, w0 = kit.gear.weapon;
       kit.gear = { ...kit.gear, weapon: { ...w0, look: itemLook(inst,inst.soul?Math.max(1,rankOf(inst.soul)):1), ...(el || ri >= 3 ? { blade: el ? el[0] : w0.blade, glow: el ? el[1] : (w0.glow || RARITY[inst.rarity].col), trail: el ? [el[1], '#ffffff'] : w0.trail } : {}) } };   // its own details, drawn in the hand (hero.js weaponExtras)
     }
-    if (slot === 'weapon' && inst.soul && SOUL[inst.soul]) {                     // soul-infused weapon: glows in the soul's colour
-      st.wsoul = { id: inst.soul, rank: Math.max(1, rankOf(inst.soul)) };
-      const col=WSOUL_COL[inst.soul],w=kit.gear.weapon,L=w.look,dominant=L?.mix&&L.mix.element>L.mix.soul?L.elCol[0]:col;kit.gear={...kit.gear,weapon:{...w,glow:dominant,trail:[dominant,'#ffffff']}};
+    else {const col=WSOUL_COL[inst.soul],w=kit.gear.weapon,L=w.look,dominant=L?.mix&&L.mix.element>L.mix.soul?L.elCol[0]:col;kit.gear={...kit.gear,weapon:{...w,glow:dominant,trail:[dominant,'#ffffff']}};
+
     }
-  }
-  for(const s of equippedSets(worn))for(const b of s.bonuses)if(b.active)for(const [key,value] of Object.entries(b.stats))st[key]=(st[key]||0)+value;
-  return kit;
+ });
 }
+
 const WEAPON_LOOK = { fire: ['#ffb080', '#ff7a2a'], ice: ['#cfeeff', '#7fd4ff'], lightning: ['#fff4a0', '#ffe04a'], poison: ['#b8f080', '#7acc2a'], holy: ['#fff4d0', '#ffe08a'], dark: ['#c8a0ff', '#9a4aff'], blood: ['#ff5a6a', '#ff2a3a'] };
 const SPECIAL_LOOK = { blood_harvest: 'blood', soul_feast: 'blood', thunderstrike: 'lightning', frost_step: 'ice', shadow_strike: 'dark' };
+const stashAvailable=()=>world.mapId==='haven'&&!LAB&&!practice&&!world.frozen&&!player.dead&&world.npcs.some(n=>n.kind==='stash'&&Math.abs(player.x-n.x)<65&&Math.abs(player.y+player.h/2-n.y)<35);
+export function stashInfo(){
+ const p=world.prog;
+ const describe=i=>({...i,loadoutSets:equipmentMembership(p,player.level,i.uid),equipped:isEquippedItem(i,p.eq),reserved:Object.values(p.equipmentLoadouts?.alternate||{}).includes(i.uid),card:baseItem(i.slot,i.base)?itemCard(i):{name:i.base||'Unknown item',sub:'Older equipment',col:'#aaa',lines:[]}});
+ return {available:stashAvailable(),cap:stashCapacity(player.level),level:player.level,used:(p.stash||[]).length,bagUsed:bagUsed(p),bagCap:INV_CAP,bag:depositableItems(p).map(describe),stored:(p.stash||[]).map(describe)};
+}
+export function moveStash(uid,direction){
+ if(!stashAvailable())return 'Visit the storage chest in Haven.';
+ const p=world.prog;p.stash??=[];
+ const beforeInv=[...p.inv],beforeStash=[...p.stash],error=transferStash(p,uid,direction,player.level);
+ if(error)return error;
+ if(!save()){p.inv=beforeInv;p.stash=beforeStash;return 'Could not save the transfer. No items moved.';}
+ return '';
+}
+export function equipmentSetInfo(){return world.prog?equipmentSets(world.prog,player.level):{active:0,unlocked:false,sets:[null,null]};}
+export function assignOtherEquipmentSet(uid){
+ const p=world.prog;if(!p||practice||world.frozen||player.dead)return {error:'Equipment sets unavailable.'};
+ const plan=planAlternateItem(p,player.level,uid,canEquipItem);if(plan.error)return plan;
+ const old=p.equipmentLoadouts;p.equipmentLoadouts=plan;
+ if(!save()){p.equipmentLoadouts=old;return {error:'Could not save equipment set.'};}
+ return {target:2-plan.active};
+}
+export function switchEquipmentSet(target){
+ const p=world.prog;
+ if(!p||practice||world.frozen||player.dead||S.clash&&!S.clash.result)return {error:'Finish the current encounter or action first.'};
+ const plan=planEquipmentSwitch(p,player.level,target,canEquipItem);
+ if(plan.error||plan.unchanged)return plan;
+ const oldEq=p.eq,oldSets=p.equipmentLoadouts,hp=player.hp,mp=player.mp;
+ p.eq=plan.eq;p.equipmentLoadouts=plan.equipmentLoadouts;
+ refreshStats();player.hp=Math.min(hp,player.maxHp);player.mp=Math.min(mp,player.maxMp);updateHP();updateMP();
+ if(!save()){p.eq=oldEq;p.equipmentLoadouts=oldSets;refreshStats();player.hp=Math.min(hp,player.maxHp);player.mp=Math.min(mp,player.maxMp);updateHP();updateMP();return {error:'Could not save equipment set. Nothing changed.'};}
+ const gear={...DEFAULT_LOADOUT.gear,...EMPTY_BASES};
+ for(const [slot,uid] of Object.entries(p.eq)){const i=instById(uid);if(i)gear[slot]=i.base;}
+ return {gear,missing:plan.missing};
+}
 export function inventory() {
   const p = world.prog, gemCount = {};
-  for (const g of p.gems) { const k = g.t + ':' + g.tier + ':' + (g.soul || ''); gemCount[k] = (gemCount[k] || 0) + 1; }
-  return { level:player.level, sets:equippedSets(p.inv.filter(i=>p.eq[i.slot]===i.uid&&canEquipItem(i,player.level))), items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, canEquip:canEquipItem(i,player.level), set:setFor(i), card: itemCard(i), stats: itemStats(i), family: i.slot === 'weapon' ? FAMILY[baseItem('weapon', i.base).type] : null, equipped: p.eq[i.slot] === i.uid, scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
-    gems: Object.entries(gemCount).map(([k, n]) => { const [t, tier, soul] = k.split(':'); const g = { t, tier: +tier, soul: soul || null };
-      return { ...g, n, name: gemName(g), col: GEMS[t].col, dk: GEMS[t].dk, scol: soul ? SOUL_FX[soul].col : null, what: GEMS[t].fmt(GEMS[t].vals[tier]) + (soul ? ' · ' + SOUL_FX[soul].desc(+tier + 1) : ''), cost: soul ? null : infuseCost(+tier) }; }),
+  for (const g of p.gems) { const k = g.t + ':' + g.tier + ':' + (g.soul || '')+':'+(guardianFromMarble(g.soul)?guardianBaseChance(g.procChance):''); gemCount[k] = (gemCount[k] || 0) + 1; }
+  return { level:player.level, loadouts:equipmentSets(p,player.level), sets:equippedSets(p.inv.filter(i=>p.eq[i.slot]===i.uid&&canEquipItem(i,player.level))), items: p.inv.filter(i => baseItem(i.slot, i.base)).map(i => ({ ...i, loadoutSets:equipmentMembership(p,player.level,i.uid),reserved:Object.values(p.equipmentLoadouts?.alternate||{}).includes(i.uid),salvage:salvageValue(i),canEquip:canEquipItem(i,player.level), set:setFor(i), card: itemCard(i), stats: itemStats(i), family: i.slot === 'weapon' ? FAMILY[baseItem('weapon', i.base).type] : null, equipped: isEquippedItem(i,p.eq), scale: i.slot === 'weapon' ? scalingText(baseItem('weapon', i.base).type) : '' })),
+    gems: Object.entries(gemCount).map(([k, n]) => { const [t, tier, soul,rate] = k.split(':'); const g = { t, tier: +tier, soul: soul || null,...(rate?{procChance:Number(rate)}:{}) };
+      return { ...g, n, name: gemName(g), col: GEMS[t].col, dk: GEMS[t].dk, scol: soul ? SOUL_FX[soul].col : null, what: GEMS[t].fmt(GEMS[t].vals[tier]) + (soul ? ' · ' + SOUL_FX[soul].desc(+tier + 1,g.procChance) : ''), cost: soul ? null : infuseCost(+tier) }; }),
     souls: player.souls, infusable: SOULS.filter(s => soulInv[s.id] > 0 && SOUL_FX[s.id]).map(s => ({ id:s.id, icon:s.icon,col:s.col,name:SOUL_FX[s.id].of,skill:s.name,creature:s.from||dropSources(s.id),n:soulInv[s.id],rank:rankOf(s.id),effects:[1,2,3].map(p=>SOUL_FX[s.id].desc(p)),parents:s.parents||null })),
-    dust: p.dust, cap: INV_CAP, gold: p.gold };
+    dust: p.dust, used: bagUsed(p), equippedCount:p.inv.filter(i=>isEquippedItem(i,p.eq)).length, pending: pendingRewardEntries(), cap: INV_CAP, gold: p.gold };
 }
-export function equipItem(uid) { const inst = instById(uid); if (!canEquipItem(inst,player.level)) return null; world.prog.eq[inst.slot] = uid; save(); return { slot: inst.slot, base: inst.base }; }
-export function unequipSlot(slot) { if (!EMPTY_BASES[slot]) return null; delete world.prog.eq[slot]; save(); return { slot, base: EMPTY_BASES[slot] }; }
-export function salvageItem(uid) {
-  const p = world.prog, inst = instById(uid); if (!inst || p.eq[inst.slot] === uid) return false;
-  const v = salvageValue(inst); p.inv = p.inv.filter(i => i !== inst); p.dust += v.dust; addGold(v.gold);
-  for (const g of inst.sockets) if (g) p.gems.push(g);                       // gems come back out
-  notif(`Salvaged ${itemName(inst)}: +${v.dust} soul dust, +${v.gold} g`); save(); return true;
+export function equipItem(uid) { const inst = instById(uid); if (!canEquipItem(inst,player.level)) return null; world.prog.eq[inst.slot] = uid; refreshStats(); save(); return { slot: inst.slot, base: inst.base }; }
+export function unequipSlot(slot) { const p=world.prog;if (!EMPTY_BASES[slot]) return null; if(!canUnequipToBag(p.inv,p.eq,slot,INV_CAP)){notif('Your backpack is full — free a slot before unequipping.');return null;} delete p.eq[slot]; refreshStats(); save(); return { slot, base: EMPTY_BASES[slot] }; }
+export function salvageItems(uids){
+ const p=world.prog;if(!p||world.frozen||practice)return {error:'Salvage unavailable here.'};
+ const plan=planSalvage(p,uids,salvageValue);if(plan.error)return plan;
+ const old={inv:p.inv,gems:p.gems,dust:p.dust,gold:p.gold};
+ p.inv=p.inv.filter(i=>!plan.ids.has(i.uid));p.gems=[...p.gems,...plan.gems];p.dust+=plan.dust;p.gold+=plan.gold;updateGold();
+ if(!save()){Object.assign(p,old);updateGold();return {error:'Could not save salvage. Items retained.'};}
+ notif('Salvaged '+plan.count+' item(s): +'+plan.dust+' soul dust, +'+plan.gold+' g');
+ return {count:plan.count,dust:plan.dust,gold:plan.gold};
 }
+export function salvageItem(uid){return !salvageItems([uid]).error;}
 // what an item would become with this marble set in it — nothing changes until socketGem
-export function previewSocket(uid, t, tier, soul = null) {
+export function previewSocket(uid, t, tier, soul = null, procChance) {
   const inst = instById(uid); if (!inst || !inst.sockets.includes(null)) return null;
-  const copy = { ...inst, sockets: [...inst.sockets] }; copy.sockets[copy.sockets.indexOf(null)] = { t, tier, soul: soul || null };
+  const copy = { ...inst, sockets: [...inst.sockets] }; copy.sockets[copy.sockets.indexOf(null)] = { t, tier, soul: soul || null,...(guardianFromMarble(soul)?{procChance:guardianBaseChance(procChance)}:{}) };
   const g = GEMS[t], have = soul ? ((S.kit && S.kit.stats.soulFx && S.kit.stats.soulFx[soul]) || 0) : 0, add = soul ? +tier + 1 : 0;
   const worn = Object.values(world.prog.eq).includes(uid);
   return {
     card: itemCard(copy), stats: itemStats(copy), now: itemStats(inst),
     stat: g.fmt(g.vals[tier]),
-    soul: soul ? { name: SOUL_FX[soul].of, col: SOUL_FX[soul].col, desc: SOUL_FX[soul].desc(Math.min(5, (worn ? have : 0) + add)), from: worn ? have : 0, to: Math.min(5, (worn ? have : 0) + add) } : null,
+    soul: soul ? { name: SOUL_FX[soul].of, col: SOUL_FX[soul].col, desc: SOUL_FX[soul].desc(Math.min(5, (worn ? have : 0) + add),procChance), from: worn ? have : 0, to: Math.min(5, (worn ? have : 0) + add) } : null,
   };
 }
-export function socketGem(uid, t, tier, soul = null) {
+export function socketGem(uid, t, tier, soul = null, procChance) {
   const p = world.prog, inst = instById(uid); if (!inst) return false;
-  const si = inst.sockets.indexOf(null), gi = p.gems.findIndex(g => g.t === t && g.tier === tier && (g.soul || null) === (soul || null)); if (si < 0 || gi < 0) return false;
+  const si = inst.sockets.indexOf(null), gi = p.gems.findIndex(g => g.t === t && g.tier === tier && (g.soul || null) === (soul || null)&&(!guardianFromMarble(soul)||guardianBaseChance(g.procChance)===guardianBaseChance(procChance))); if (si < 0 || gi < 0) return false;
   inst.sockets[si] = p.gems.splice(gi, 1)[0]; save(); if (S.reapplyKit) S.reapplyKit(); return true;
 }
 // infuse a weapon with a soul (replaces any soul it had)
@@ -981,6 +1275,7 @@ export function weaponSoulInfo(uid=world.prog.eq.weapon) {
 }
 export function infuseWeapon(uid, soul) {
   const inst = instById(uid), c = wsoulCost; if (!inst || inst.slot !== 'weapon') return 'Only weapons';
+  if(inst.guardian)return 'This Mythic weapon holds a permanent guardian soul.';
   if (!SOUL[soul] || !soulInv[soul]) return 'Collect that soul first';
   if(!weaponSoulReady(baseItem('weapon',inst.base)?.type,soul))return 'This soul is not compatible with the weapon';
   if (inst.soul === soul) return 'Already holds that soul';
@@ -1051,7 +1346,7 @@ export function fuseGems(t, tier) {
 }
 export function forgeItem(slot, base) {
   const p = world.prog; if (!WORLD_BASES[slot] || !WORLD_BASES[slot].includes(base) || !p.owned.has(base)) return 'You must find one first';
-  if (p.inv.length >= INV_CAP) return 'Bag full';
+  if (bagUsed(p) >= INV_CAP) return 'Bag full';
   const why = pay(craftCost.forge(player.level)); if (why) return why;
   addItem(rollItem(slot, base, player.level, { floor: 'uncommon', luck: lootMult() })); return '';
 }
@@ -1078,9 +1373,9 @@ export function questInfo(qid) {
   const untouched = cage && cage.left === cage.hp;                   // a prisoner introduces themselves until you start on the bars
   return { id: qid, ...q, state: st, text: q[st === 'offer' || (st === 'active' && untouched) ? 'intro' : st], progress, rewards: rw.join(' · ') };
 }
-export function questAccept(qid) { if (questState(qid) !== 'offer') return false; world.prog.quests[qid] = 'active'; world.prog.track = qid; notif(`Quest accepted: ${QUESTS[qid].name}`); save(); return true; }
+export function questAccept(qid) { if (!Object.hasOwn(QUESTS,qid)||questState(qid) !== 'offer') return false; world.prog.quests[qid] = 'active'; trackCache=null; notif(`Quest accepted: ${QUESTS[qid].name}`); save(); return true; }
 export function questTurnIn(qid) {
-  if (questState(qid) !== 'ready') return false;
+  if (!Object.hasOwn(QUESTS,qid)||questState(qid) !== 'ready') return false;
   const q = QUESTS[qid], r = q.reward; world.prog.quests[qid] = 'done';
   if (r.gold) addGold(r.gold);
   if (r.gear) unlockGear(r.gear[0], r.gear[1], 'rare');
@@ -1096,14 +1391,16 @@ export function newJourneyState(p){
  checkAchievements(false);
  const journey=(p.journey||0)+1;
  // Retain permanent challenge/reward history, but reset story gates and map exploration.
- const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_|mythic_claim_|secret_|essence_claim_)/.test(k)));
+ const flags=Object.fromEntries(Object.entries(p.flags).filter(([k])=>/^(lair_clear_|lair_reward_|curse_|legendary_|journey_complete_|mythic_claim_|secret_|essence_claim_|shared_|bag_pending_|tower_pending_)/.test(k)));
  flags.prologue=true;
  return {...p,journey,flags,waystone:START.at,waystones:new Set([START.at]),visited:new Set(),chests:new Set(),broken:new Set(),kills:{},relics:new Set(),quests:{},qkills:{},qitems:new Set(),track:null};
 }
 function requestNewJourney(){
  const p=world.prog;if(LAB||!p.flags.devourer){notif('Defeat the Soul Devourer to unlock New Game+.');return;}
  if((p.journey||0)>=7){notif('You have reached New Game+7, the final difficulty.');return;}
- if(!window.confirm('Begin New Game+'+((p.journey||0)+1)+'? Keep your character, inventory, souls, abilities and currency. Reset story bosses, quests, chests, waystones and map access. This cannot be undone without a backup save.'))return;
+ const remaining=campaignState(CHAPTERS,p.flags).next;
+ const warning=remaining?' You have not completed Chapter '+remaining.n+' — '+remaining.title+'. Starting over will reset the remaining story route.':'';
+ if(!window.confirm('Begin New Game+'+((p.journey||0)+1)+'? Keep your character, inventory, souls, abilities and currency. Reset story bosses, quests, chests, waystones and map access. This cannot be undone without a backup save.'+warning))return;
  // Preserve an independently recoverable pre-transition snapshot before modifying progress.
  const before=snapshot();
  try{localStorage.setItem('soulHarvest.preJourneyBackup.v1',JSON.stringify(before));}catch(err){notif('Could not back up your save. New Game+ cancelled.');return;}
@@ -1114,25 +1411,31 @@ function requestNewJourney(){
 }
 
 export function storyInfo() {
-  const f = world.prog.flags, cur = chapterNow(f);
-  return { journey:world.prog.journey||0, prologue: PROLOGUE, epilogue: EPILOGUE, current: cur ? cur.n : 9, seen: !!f.prologue,
+  const f = world.prog.flags, state = campaignState(CHAPTERS,f);
+  return { journey:world.prog.journey||0, prologue: PROLOGUE, epilogue: EPILOGUE, current: state.current, complete:state.done, completed:state.completed,total:state.total, seen: !!f.prologue,
     chapters: CHAPTERS.map(c => ({ n: c.n, title: c.title, goal: c.goal, done: !!f[c.flag], lore: f[c.flag] ? c.lore : '' })) };
 }
-export function storySeen() { const f = world.prog.flags, first = !f.prologue; f.prologue = true; save(); return first && !world.prog.cls; }   // true: show the class choice next
+export function storySeen() { const f = world.prog.flags, first = !f.prologue; f.prologue = true; save(); return false; }   // never force open the class menu after the story
 let trackCache = null, trackAt = 0;
 export function trackInfo(force) {
   const now = performance.now(); if (!force && trackCache && now - trackAt < 400) return trackCache;
-  const p = world.prog, f = p.flags, main = mainObjective(world.mapId, f, r => (TRIALS[r] ? trialProgress(r) : null));
-  let qid = p.track && (p.quests[p.track] === 'active') ? p.track : null;
-  if (!qid) qid = Object.keys(p.quests).reverse().find(id => p.quests[id] === 'active') || null;
-  const side = qid ? sideObjective(world.mapId, f, p, qid, questInfo(qid)) : null;
-  trackCache = { main, side, tracked: qid }; trackAt = now; return trackCache;
+  const p = world.prog, f = p.flags, main = mainObjective(world.mapId, f, r => (TRIALS[r] ? trialProgress(r) : null),p);
+  const selected=selectedObjective(QUESTS,p.quests,TRIALS,p.track);
+  const qid=Object.hasOwn(QUESTS,selected)?selected:null;
+  const side=qid?sideObjective(world.mapId,f,p,qid,questInfo(qid)):null;
+  const adventure=selected.startsWith('trial:')?trialObjective(world.mapId,f,trialProgress(selected.slice(6)),p):null;
+  const objective=selected==='none'?null:side||adventure||main;
+  trackCache = { main, side, adventure, objective, selected, tracked: qid }; trackAt = now; return trackCache;
 }
-export function setTrack(qid) { world.prog.track = qid; trackCache = null; save(); }
+export function setTrack(qid) {
+ const p=world.prog, next=qid===null?'none':qid;
+ if(next!=='story'&&next!=='none'&&selectedObjective(QUESTS,p.quests,TRIALS,next)!==next)return false;
+ p.track=next;trackCache=null;save();return true;
+}
 export function questList() { return Object.keys(QUESTS).filter(id => world.prog.quests[id]).map(questInfo); }
 
 // ── attributes (Armory) ──
-function markAP() { for (const b of document.querySelectorAll('.armory-btn:not(.map-btn)')) b.classList.toggle('has-ap', world.prog.ap > 0 || world.prog.sp > 0 || !world.prog.cls); }
+function markAP() { for (const b of document.querySelectorAll('.armory-btn:not(.map-btn)')) b.classList.toggle('has-ap', world.prog.ap > 0 || world.prog.sp > 0 || (!world.prog.cls&&classLevelAllowed(player.level,false,LAB))); }
 
 // ── class & skill tree (Armory → Class) ──
 export function treeInfo() {
@@ -1141,9 +1444,40 @@ export function treeInfo() {
     art: ART_MODE[n.id] ? `With your ${WEAPON_LABEL[weaponType()]}: ${artLine(ART_MODE[n.id])}` : '', now: (p.tree[n.id] || 0) ? n.desc(p.tree[n.id]) : '', next: (p.tree[n.id] || 0) < n.max ? n.desc((p.tree[n.id] || 0) + 1) : '', why: canLearn(n.id),
     mp: n.mp || 0, cd: n.cd || 0, scale: n.scale ? scaleText(n.scale, n.blood) : '', dmg: n.base ? skillDmg(n.id, Math.max(1, p.tree[n.id] || 0)) : 0 });
   return { cls: p.cls, sp: p.sp, level: player.level, gold: p.gold, respec: respecCost(), spent: spentPts(),
-    ascendLevel: ASCEND_LEVEL, canAscend: player.level >= ASCEND_LEVEL && !(p.cls && !CLASSES[p.cls].ascended) && !p.flags.hadClass,
-    classes: Object.entries(CLASSES).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, attrs: c.attrs, blurb: c.blurb, fit: classFit(id), aff: c.aff && c.aff.text, ascended: !!c.ascended, innate: c.innate && c.innate.text, locked: ascendWhy(id, p.cls), form: formText(id), formCol: (formInfo(id) || {}).col,
+    classUnlockLevel: CLASS_UNLOCK_LEVEL, canChooseClass: admin.on || classLevelAllowed(player.level,false,LAB), admin: admin.on, ascendLevel: ASCEND_LEVEL, canAscend: player.level >= ASCEND_LEVEL && !(p.cls && !CLASSES[p.cls].ascended) && !p.flags.hadClass,
+    classes: (admin.on?Object.keys(CLASSES):visibleClassIds(player.level,p,CLASSES,LAB)).map(id=>[id,CLASSES[id]]).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, attrs: c.attrs, blurb: c.blurb, fit: classFit(id), aff: c.aff && c.aff.text, ascended: !!c.ascended, innate: c.innate && c.innate.text, locked: ascendWhy(id, p.cls), form: formText(id), formCol: (formInfo(id) || {}).col,
       branches: c.branches.map(b => ({ id: b.id, name: b.name, role: b.role, pts: branchPts(b.id), nodes: b.nodes.map(node) })) })) };
+}
+// ── admin tools (world/admin.js): only when the server confirmed this account is an admin ──
+export function adminInfo() {
+  if (!admin.on) return null;
+  const p = world.prog;
+  return { cls: p.cls, sp: p.sp, ap: p.ap, attrs: { ...p.attrs }, cap: MAX_BASE_ATTR,
+    classes: Object.entries(CLASSES).map(([id, c]) => ({ id, name: c.name, icon: c.icon, col: c.col, ascended: !!c.ascended })) };
+}
+function adminRefresh() {
+  markAP(); if (S.reapplyKit) S.reapplyKit(); refreshStats();
+  player.maxHp = levelHp(); player.hp = Math.min(Math.max(player.hp, 1), player.maxHp); player.maxMp = levelMp(); player.mp = Math.min(player.mp, player.maxMp);
+  updateHP(); updateMP(); updateSkillBar(); save();
+}
+// switch to any class (regular or ascended) at any level, free; the skill tree starts fresh with full points
+export function adminSetClass(cid) {
+  if (!admin.on || !CLASSES[cid]) return false;
+  const p = world.prog; p.cls = cid; p.tree = {}; p.sp = player.level * SP_PER_LEVEL;
+  game.equip = game.equip.map(x => (x && x.cls ? null : x)); resetClassFx(); adminRefresh(); return true;
+}
+export function adminResetTree() { if (!admin.on || !world.prog.cls) return false; world.prog.tree = {}; world.prog.sp = player.level * SP_PER_LEVEL; game.equip = game.equip.map(x => (x && x.cls ? null : x)); resetClassFx(); adminRefresh(); return true; }
+export function adminGiveSP(n) { if (!admin.on || !Number.isSafeInteger(n)) return false; world.prog.sp = Math.max(0, world.prog.sp + n); adminRefresh(); return true; }
+// add or remove points on one attribute directly (no AP needed), between 1 and the attribute cap
+export function adminSetAttr(k, delta) {
+  if (!admin.on || !ATTRS.includes(k) || !Number.isSafeInteger(delta)) return false;
+  const p = world.prog; p.attrs[k] = Math.max(1, Math.min(MAX_BASE_ATTR, p.attrs[k] + delta)); adminRefresh(); return true;
+}
+export function adminGiveAP(n) { if (!admin.on || !Number.isSafeInteger(n)) return false; world.prog.ap = Math.max(0, world.prog.ap + n); adminRefresh(); return true; }
+// every attribute back to its starting value, all points refunded as AP, no gold cost
+export function adminResetAttrs() {
+  if (!admin.on) return false; const p = world.prog; let back = 0;
+  for (const k of ATTRS) { back += p.attrs[k] - BASE_ATTR; p.attrs[k] = BASE_ATTR; } p.ap = Math.max(0, p.ap + back); adminRefresh(); return true;
 }
 export function pickClass(cid) { if (world.prog.cls) return false; const ok = chooseClass(cid); if (ok) { markAP(); if (S.reapplyKit) S.reapplyKit(); save(); } return ok; }
 export function learnNode(id) {
@@ -1155,7 +1489,7 @@ export function learnNode(id) {
 }
 // respec: refund every point (and optionally switch class) for gold
 export function resetTree(newCls) {
-  const p = world.prog, cost = respecCost(); if (p.gold < cost) return false;
+  const p = world.prog, cost = respecCost(); if (!p.cls || !classLevelAllowed(player.level,!!CLASSES[p.cls]?.ascended,LAB&&!CLASSES[p.cls]?.ascended) || p.gold < cost) return false;
   if (newCls && CLASSES[newCls] && (ascendWhy(newCls, p.cls) || (p.cls && CLASSES[p.cls].ascended && !CLASSES[newCls].ascended))) return false;   // ascended stay ascended
   addGold(-cost); p.tree = {}; p.sp = player.level * SP_PER_LEVEL; if (newCls && CLASSES[newCls]) p.cls = newCls;
   game.equip = game.equip.map(x => (x && x.cls ? null : x)); resetClassFx();
@@ -1164,16 +1498,7 @@ export function resetTree(newCls) {
   save(); return true;
 }
 // A draft is local UI state, never saved or applied until a single validated commit.
-export function validateAllocation(draft,available){
-  if(!draft||typeof draft!=='object'||Array.isArray(draft))return null;
-  let total=0;const values={};
-  for(const [k,n] of Object.entries(draft)){
-    if(!ATTRS.includes(k)||!Number.isSafeInteger(n)||n<0)return null;
-    total+=n;if(!Number.isSafeInteger(total)||total>available)return null;
-    if(n>0)values[k]=n;
-  }
-  return {values,total};
-}
+export function validateAllocation(draft,available,attrs=world.prog?.attrs||{}){return validateAttributeAllocation(draft,available,attrs);}
 export function attrInfo(draft={}){
   const p=world.prog,valid=validateAllocation(draft,p.ap)||{values:{},total:0};
   const projected={...p.attrs};for(const [k,n] of Object.entries(valid.values))projected[k]+=n;
@@ -1182,7 +1507,7 @@ export function attrInfo(draft={}){
   const original=S.attrs;let derived,cls;
   try{S.attrs=projected;derived=summary(S.ATK.type);cls=p.cls?{name:CLASSES[p.cls].name,attrs:CLASSES[p.cls].attrs,fit:classFit(p.cls),skill:classSkillScale(p.cls),aff:CLASSES[p.cls].aff.text}:null;}
   finally{S.attrs=original;}
-  return {cls,attrs:{...p.attrs},previewAttrs:projected,ap:p.ap-valid.total,pending:valid.total,level:player.level,resetCost:respecCost(),gold:p.gold,...derived};
+  return {cls,attrCap:MAX_BASE_ATTR,attrs:{...p.attrs},previewAttrs:projected,ap:p.ap-valid.total,pending:valid.total,level:player.level,resetCost:respecCost(),gold:p.gold,...derived};
 }
 const respecCost=()=>40*player.level;
 export function allocateAP(draft){
@@ -1194,7 +1519,7 @@ export function allocateAP(draft){
 // Retained for older callers; current Armory submits the whole draft at once.
 export function spendAP(k,n=1){
   if(!Number.isSafeInteger(n)||n<=0||!ATTRS.includes(k))return false;
-  return allocateAP({[k]:Math.min(n,world.prog.ap)});
+  return allocateAP({[k]:Math.max(0,Math.min(n,world.prog.ap,MAX_BASE_ATTR-world.prog.attrs[k]))});
 }
 export function resetAP() {
   const p = world.prog, cost = respecCost(); if (p.gold < cost) return false;
@@ -1220,29 +1545,37 @@ export function buy(kind, id) {
     addGold(-price); player.potions[id]++; updatePotions(); save(); return true;
   }
   const price = (kind === 'merchant' ? MERCHANT : SMITH)[id]; if (!price || p.owned.has(id) || p.gold < price) return false;
+  if(bagUsed(p)>=INV_CAP){notif('Your bag is full — free a slot before buying equipment.');return false;}
   addGold(-price); const slot = slotOf(id); addItem(rollItem(slot, id, world.map ? world.map.lvl : 1, { rarity: 'common' })); return true;
 }
 export function travelInfo() {
-  return Object.entries(WAYSTONE_MAP).map(([id, mapId]) => ({ id, name: MAPS[mapId].waystone.name, region: (REGIONS[MAPS[mapId].region] || {}).name, unlocked: world.prog.waystones.has(id), here: world.mapId === mapId }));
+  return Object.entries(WAYSTONE_MAP).map(([id, mapId]) => ({ id, name: MAPS[mapId].waystone.name, mapName:MAPS[mapId].name, region: (REGIONS[MAPS[mapId].region] || {}).name, unlocked: world.prog.waystones.has(id), here: world.mapId === mapId }));
 }
 // Everything the world map shows: which maps you've seen (and the ones next to them), links, waystones, bosses, chests.
 export function mapInfo() {
   const p = world.prog, seen = id => p.visited.has(id) || world.mapId === id;
-  const near = new Set(); for (const [id, m] of Object.entries(MAPS)) if (seen(id)) for (const q of m.portals || []) near.add(q.to);
-  const maps = Object.entries(MAPS).map(([id, m]) => ({
-    id, name: m.name, region: (REGIONS[m.region] || {}).name, visited: seen(id), here: world.mapId === id, near: !seen(id) && near.has(id),
-    waystone: m.waystone ? (p.waystones.has(m.waystone.id) ? 'on' : 'off') : null,
-    boss: m.boss ? { name: m.boss.name, done: !!p.flags[m.boss.flag], mini: !!m.boss.mini } : null,
-    chests: (m.chests || []).length, opened: (m.chests || []).filter(c => p.chests.has(c.id)).length,
-    links: (m.portals || []).map(q => ({ to: q.to, sealed: !!(q.need && !p.flags[q.need]) })),
+  const state = campaignState(CHAPTERS,p.flags);
+  const objective = trackInfo(true).objective;
+  const bossMap = state.next ? Object.keys(MAPS).find(id=>MAPS[id].boss?.flag===state.next.flag) : null;
+  const targetMap = objective?.toMap || null;
+  const chapterByFlag = Object.fromEntries(CHAPTERS.map(c=>[c.flag,c.n]));
+  const today = dailyLairBoss().id;
+  const near = new Set(); for (const [id,m] of Object.entries(MAPS)) if(seen(id)) for(const q of m.portals||[])near.add(q.to);
+  const maps = Object.entries(MAPS).map(([id,m])=>({
+    id,name:m.name,width:m.w,floor:m.floor,region:(REGIONS[m.region]||{}).name,visited:seen(id),here:world.mapId===id,near:!seen(id)&&near.has(id),
+    chapter:chapterByFlag[m.boss?.flag]||null,
+    waystone:m.waystone?(p.waystones.has(m.waystone.id)?'on':'off'):null,
+    boss:m.boss?{name:m.boss.name,done:!!p.flags[m.boss.flag],mini:!!m.boss.mini}:null,
+    chests:(m.chests||[]).length,opened:(m.chests||[]).filter(c=>p.chests.has(c.id)).length,
+    links:(m.portals||[]).map(q=>({id:q.id,to:q.to,label:q.label,destination:MAPS[q.to]?.name,shortcut:!!q.shortcut,dailyBoss:q.dailyBoss||null,weekday:q.weekday||null,x:q.x,y:q.y,reason:q.dailyBoss&&q.dailyBoss!==today?'Opens '+q.weekday+' (Eastern time)':q.need&&!p.flags[q.need]?(q.sealMsg||sealText(q.need)):null,sealed:!!((q.need&&!p.flags[q.need])||(q.dailyBoss&&q.dailyBoss!==today))})),
   }));
-  const bosses = maps.filter(m => m.boss), chests = maps.reduce((s, m) => s + m.chests, 0);
-  return { maps, abilities: [...p.abilities].map(a => ABILITIES[a] ? ABILITIES[a].name : a),
-    stats: { visited: maps.filter(m => m.visited).length, total: maps.length, bosses: bosses.filter(m => m.boss.done).length, bossTotal: bosses.length,
-      chests: maps.reduce((s, m) => s + m.opened, 0), chestTotal: chests } };
+  const bosses=maps.filter(m=>m.boss),chests=maps.reduce((s,m)=>s+m.chests,0);
+  return {maps,story:{...state,targetMap,bossMap,selected:trackInfo().selected,objectiveName:objective?.name||objective?.title,goal:objective?.goal||objective?.progress,where:objective?.where,step:objective?.step,todo:objective?.todo},abilities:[...p.abilities].map(a=>ABILITIES[a]?ABILITIES[a].name:a),
+    stats:{visited:maps.filter(m=>m.visited).length,total:maps.length,bosses:bosses.filter(m=>m.boss.done).length,bossTotal:bosses.length,chests:maps.reduce((s,m)=>s+m.opened,0),chestTotal:chests}};
 }
 export function ownedGear() { return world.prog ? [...world.prog.owned] : []; }
 export function gearSource(id) {
+  const named=uniqueGear(id);if(named)return 'Tower of Ascension · '+({archivist:'Archivist',mirrorknight:'Mirror Knight',sovereign:'Hollow Sovereign',clockwork:'Clockwork Guardian',frostwraith:'Frost Wraith'}[named.guardian])+' · '+named.rarity+' unique drop';
   if(MYTHIC_REWARDS.some(r=>r.base===id))return 'Mythic reward: weekly Forgotten Abyss or New Game+ completion; claim in Haven';
   if (SMITH[id]) return 'Sold by Gorran in Haven · ' + SMITH[id] + ' g';
   for (const m of Object.values(MAPS)) {
@@ -1271,7 +1604,13 @@ export function drawWorldBack() {
       ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx - 14, p.y - 18); ctx.lineTo(sx + 14, p.y - 18); ctx.stroke();
       ctx.strokeStyle = '#6a6a72'; ctx.lineWidth = 2; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.ellipse(sx - 10 + k * 7, p.y - 24 + (k % 2) * 3, 3.5, 2.2, 0, 0, Math.PI * 2); ctx.stroke(); }
     }
-    ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(190,240,255,.8)'; ctx.fillText(p.label, sx, p.y - 54);
+    ctx.font = '10px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(190,240,255,.95)';
+    const words=(p.destinationName||p.label).split(' '),lines=[];let line='';
+    for(const word of words){const next=line?line+' '+word:word;if(line&&ctx.measureText(next).width>150){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);
+    const note=p.destinationName&&p.label.slice(p.destinationName.length).replace(/^ · /,'');
+    if(note)lines.push(note);
+    ctx.strokeStyle='rgba(5,3,10,.9)';ctx.lineWidth=3;
+    lines.forEach((text,i)=>{const y=p.y-54-(lines.length-1-i)*12;ctx.strokeText(text,sx,y);ctx.fillText(text,sx,y);});
     ctx.restore();
   }
   const ws = world.waystone;
@@ -1363,6 +1702,14 @@ function drawPerson(sx, y, L, bob, now) {
 function drawNpc(n, now) {
   const sx = worldToScreen(n.x); if (sx < -60 || sx > VW + 60) return;
   const y = n.y, bob = Math.sin(now * .002 + n.x) * .6;
+  if(n.kind==='stash'){
+    ctx.save();glow(sx,y-17,'#e8c870',24,.20);
+    ctx.fillStyle='#39251b';ctx.fillRect(sx-21,y-20,42,20);
+    ctx.fillStyle='#795030';ctx.fillRect(sx-23,y-27,46,9);
+    ctx.fillStyle='#c6a35a';ctx.fillRect(sx-22,y-18,44,3);ctx.fillRect(sx-16,y-26,3,26);ctx.fillRect(sx+13,y-26,3,26);ctx.fillRect(sx-4,y-20,8,9);
+    ctx.fillStyle='#21160f';ctx.fillRect(sx-1,y-17,2,4);
+    ctx.font='10px "Cinzel",serif';ctx.textAlign='center';ctx.fillStyle='#e8c870';ctx.fillText('Personal storage',sx,y-37);ctx.restore();return;
+  }
   if (n.kind === 'quest') {
     const q = QUESTS[n.quest], st = questState(n.quest);
     drawPerson(sx, y, LOOKS[q.look] || LOOKS.pilgrim, bob, now);
@@ -1489,13 +1836,13 @@ export function drawWorldOverlay() {
     if (t > 9000) world.ending = null;
     else {
       ctx.save(); ctx.globalAlpha = a * .75; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = a; ctx.textAlign = 'center';
-      ctx.fillStyle = '#f4e2a0'; ctx.font = 'bold 26px "Cinzel",serif'; ctx.fillText('THE ABYSS IS SEALED', VW / 2, VH / 2 - 20);
-      ctx.fillStyle = '#c8b8d8'; ctx.font = '12px "Cinzel",serif'; ctx.fillText('The harvested souls rise free. The knight\'s watch is over — for now.', VW / 2, VH / 2 + 8);
-      ctx.fillStyle = '#8a7a9a'; ctx.font = '10px "Cinzel",serif'; ctx.fillText('Soul Harvest · WorkVolt Tech — keep exploring: every secret still waits', VW / 2, VH / 2 + 32);
+      ctx.fillStyle = '#f4e2a0'; ctx.font = 'bold 26px "Cinzel",serif'; ctx.fillText(world.ending.title, VW / 2, VH / 2 - 20);
+      ctx.fillStyle = '#c8b8d8'; ctx.font = '12px "Cinzel",serif'; wrapText(world.ending.lore, VW / 2, VH / 2 + 8, Math.min(VW - 36, 620), 15);
+      ctx.fillStyle = '#8a7a9a'; ctx.font = '10px "Cinzel",serif'; wrapText(world.ending.next, VW / 2, VH / 2 + 40, Math.min(VW - 36, 620), 14);
       ctx.restore();
     }
   }
-  if (!practice && !world.trans && !world.ending && world.prog.flags.prologue && world.prog.guide !== false) { const t = trackInfo(); drawGuide([t.main, t.side]); }
+  if (!practice && !world.trans && !world.ending && world.prog.flags.prologue && world.prog.guide !== false) { const t = trackInfo(); drawGuide(t.selected==='story'?[t.main]:[null,t.objective]); }
   if (world.chapterCard) {                                            // a chapter of the story closes
     const c = world.chapterCard, t = (c.t += 16.7), a = Math.min(1, t / 900) * Math.min(1, Math.max(0, (7000 - t) / 900));
     if (t > 7000) world.chapterCard = null;

@@ -14,6 +14,7 @@ export const ACTIONS = [
   { id: 'mpPotion', name: 'Mana potion' },
   { id: 'armory', name: 'Armory / menu' },
   { id: 'map', name: 'World map' },
+  { id: 'equipmentSet', name: 'Switch equipment set (Lv 50)' },
   { id: 'restart', name: 'Restart after death' },
 ];
 
@@ -21,7 +22,7 @@ export const DEFAULT_BINDS = {
   left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], jump: ['Space', ''], down: ['KeyS', 'ArrowDown'],
   attack: ['KeyJ', ''], dash: ['KeyK', ''],   // no Shift: pressing it 5 times opens Windows' Sticky Keys prompt, which steals focus
   skill1: ['Digit1', 'KeyU'], skill2: ['Digit2', 'KeyL'],
-  hpPotion: ['KeyH', ''], mpPotion: ['KeyG', ''], armory: ['KeyI', ''], map: ['KeyM', ''], restart: ['KeyR', ''],
+  hpPotion: ['KeyH', ''], mpPotion: ['KeyG', ''], armory: ['KeyI', ''], map: ['KeyM', ''], equipmentSet: ['KeyX', ''], restart: ['KeyR', ''],
 };
 
 const NAMES = { Space: 'Space', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift',
@@ -43,6 +44,8 @@ export function loadBinds() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved) for (const a of ACTIONS) if (Array.isArray(saved[a.id])) b[a.id] = [saved[a.id][0] || '', saved[a.id][1] || ''];
+    // Existing custom controls take precedence over the newly introduced default.
+    if(saved&&!Array.isArray(saved.equipmentSet)&&ACTIONS.some(a=>a.id!=='equipmentSet'&&b[a.id].includes('KeyX')))b.equipmentSet=['',''];
     if (saved && saved.dash && saved.dash[0] === 'KeyK' && saved.dash[1] === 'ShiftLeft') b.dash = ['KeyK', ''];   // old default had Shift
     if (saved && !saved.up) {                       // before Up existed, W was a second jump key: it becomes Up
       b.jump = b.jump.map(c => (c === 'KeyW' || c === 'ArrowUp' ? '' : c)); if (!b.jump[0]) b.jump = [b.jump[1] || 'Space', ''];

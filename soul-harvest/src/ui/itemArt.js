@@ -1,3 +1,4 @@
+import {traceBlade,traceSpear,traceScythe,drawWhipGrip} from '../game/combat/weaponSilhouette.js';
 // Item portraits: every item instance gets its own painted-style icon, drawn on a canvas and cached.
 // The look comes from the item itself — weapon type or armor piece, its base colours, rarity (backdrop and aura),
 // element (frost crystals, flames, arcs, drips, light rays, shadow smoke), special (blood aura, lightning…),
@@ -80,7 +81,7 @@ const GEMS = ['#ff3a5a', '#4a9aff', '#5ad85a', '#ffcc33', '#b05aff', '#e8f4ff'];
 // a long blade along x (tip at +L), with fuller and optional runes
 function blade(g, L, W, look, { curve = 0, fuller = true, tip = 10 } = {}) {
   g.fillStyle = metal(g, 0, -W, 0, W, look.blade);
-  g.beginPath(); g.moveTo(0, -W); g.quadraticCurveTo(L * .5, -W - curve, L - tip, -W * .8); g.lineTo(L, 0); g.lineTo(L - tip, W * .8); g.quadraticCurveTo(L * .5, W - curve * .3, 0, W); g.closePath(); g.fill();
+  traceBlade(g,L,W,{curve,tip}); g.fill();
   g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = .8; g.stroke();
   if (fuller) { g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = W * .35; g.beginPath(); g.moveTo(4, 0); g.lineTo(L - tip - 6, 0); g.stroke(); }
   g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = .9; g.beginPath(); g.moveTo(2, -W + 1); g.lineTo(L - tip, -W * .8 + .6); g.stroke();
@@ -104,8 +105,8 @@ const WEAPON = {
   sword(g, l) { diag(g); g.translate(-26, 0); const L = 62 + l.R() * 10; blade(g, L, 5.5, l); hilt(g, l); },
   greatsword(g, l) { diag(g); g.translate(-30, 0); blade(g, 70, 8, l, { tip: 14 }); hilt(g, l, { guardW: 16, grip: 18 }); },
   daggers(g, l) { for (const s of [-1, 1]) { g.save(); g.translate(50, 50); g.rotate(-Math.PI / 4 + s * .55); g.translate(-18, 0); blade(g, 36, 4, l, { tip: 8, fuller: false }); hilt(g, l, { guardW: 7, grip: 11 }); g.restore(); } },
-  scythe(g, l) { diag(g); shaft(g, -42, 40, 2.4); g.save(); g.translate(40, 0); g.fillStyle = metal(g, 0, 0, 0, 26, l.blade); g.beginPath(); g.moveTo(0, -2); g.quadraticCurveTo(-8, 22, -36, 30); g.quadraticCurveTo(-14, 16, -4, 4); g.closePath(); g.fill(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = .8; g.beginPath(); g.moveTo(-1, 0); g.quadraticCurveTo(-8, 21, -34, 29); g.stroke(); g.restore(); gem(g, 40, 0, 2.6, l.el ? l.el[0] : l.rar[1]); },
-  spear(g, l) { diag(g); shaft(g, -46, 26, 2.2); g.save(); g.translate(24, 0); g.fillStyle = metal(g, 0, -7, 0, 7, l.blade); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(10, -8, 24, 0); g.quadraticCurveTo(10, 8, 0, 0); g.fill(); g.fillStyle = l.guard; g.fillRect(-3, -3, 4, 6); g.restore(); if (l.rar[2] >= 2) { g.strokeStyle = l.el ? l.el[0] : l.rar[1]; g.lineWidth = 1.2; g.beginPath(); g.moveTo(18, -3); g.quadraticCurveTo(10, 8, 16, 14); g.stroke(); } },
+  scythe(g, l) { diag(g); shaft(g, -42, 40, 2.4); g.save(); g.translate(40, 0); g.fillStyle = metal(g, 0, 0, 0, 26, l.blade); traceScythe(g,36,30); g.fill(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = .8; g.beginPath(); g.moveTo(-1, 0); g.quadraticCurveTo(-8, 21, -34, 29); g.stroke(); g.restore(); gem(g, 40, 0, 2.6, l.el ? l.el[0] : l.rar[1]); },
+  spear(g, l) { diag(g); shaft(g, -46, 26, 2.2); g.save(); g.translate(24, 0); g.fillStyle = metal(g, 0, -7, 0, 7, l.blade); traceSpear(g,24,5); g.fill(); g.fillStyle = l.guard; g.fillRect(-3, -3, 4, 6); g.restore(); if (l.rar[2] >= 2) { g.strokeStyle = l.el ? l.el[0] : l.rar[1]; g.lineWidth = 1.2; g.beginPath(); g.moveTo(18, -3); g.quadraticCurveTo(10, 8, 16, 14); g.stroke(); } },
   axe(g, l) { diag(g); shaft(g, -44, 34, 2.6); g.save(); g.translate(24, 0);
     g.fillStyle = metal(g, 0, -8, 0, 0, mix(l.blade, '#000000', .35)); g.beginPath(); g.moveTo(5, -2); g.lineTo(4, -8); g.lineTo(-4, -8); g.lineTo(-5, -2); g.closePath(); g.fill();   // eye + poll
     g.fillStyle = metal(g, 0, 0, 0, 26, l.blade); g.beginPath(); g.moveTo(4, 2.5); g.lineTo(11, 11); g.quadraticCurveTo(2, 25, -17, 14); g.quadraticCurveTo(-9, 6, -5, 2.5); g.closePath(); g.fill();   // bearded bit
@@ -116,7 +117,7 @@ const WEAPON = {
   gauntlets(g, l) { HANDS.gauntlets(g, l, l.blade, l.guard);                                                     // fist weapon: plate gauntlet with knuckle spikes
     g.strokeStyle = '#1a1418'; g.lineWidth = 1.2;
     for (let i = 0; i < 4; i++) { const x = -15 + i * 9.2; g.fillStyle = metal(g, x - 4, 0, x + 4, 0, '#e8e8f0'); g.beginPath(); g.moveTo(x - 4.5, -6); g.lineTo(x - 7, -20); g.lineTo(x + 3, -6); g.closePath(); g.fill(); g.stroke(); } },
-  whip(g, l) { g.translate(26, 74); g.rotate(-.5); g.fillStyle = '#3a2416'; g.fillRect(-4, -3, 18, 6); gem(g, -5, 0, 3, l.el ? l.el[0] : l.rar[1]); g.strokeStyle = l.blade; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(14, 0); g.bezierCurveTo(50, -40, 70, 20, 40, 10); g.bezierCurveTo(20, 4, 30, -30, 62, -44); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1; g.stroke(); },
+  whip(g,l){diag(g);g.scale(5.4,5.4);drawWhipGrip(g,l.guard,l.blade);gem(g,-5,0,.65,l.el?l.el[0]:l.id.gem);},
   bow(g, l) { diag(g); g.strokeStyle = metal(g, -40, 0, 40, 0, l.guard === '#7a5a22' ? '#8a5a2a' : l.guard); g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(-36, -4); g.quadraticCurveTo(0, 34, 36, -4); g.stroke(); g.strokeStyle = '#e8e0d0'; g.lineWidth = .8; g.beginPath(); g.moveTo(-36, -4); g.lineTo(36, -4); g.stroke(); shaft(g, -30, 34, .9, '#c8a878'); g.fillStyle = l.blade; g.beginPath(); g.moveTo(40, 0); g.lineTo(34, -3); g.lineTo(34, 3); g.fill(); gem(g, 0, 15, 2.6, l.el ? l.el[0] : l.rar[1]); },
   crossbow(g, l) { diag(g); shaft(g, -34, 28, 3.4, '#6a4a2a'); g.strokeStyle = metal(g, 0, -26, 0, 26, l.blade); g.lineWidth = 3.4; g.beginPath(); g.moveTo(20, -26); g.quadraticCurveTo(30, 0, 20, 26); g.stroke(); g.strokeStyle = '#e8e0d0'; g.lineWidth = .8; g.beginPath(); g.moveTo(20, -26); g.lineTo(6, 0); g.lineTo(20, 26); g.stroke(); shaft(g, 6, 38, 1, '#c8a878'); gem(g, -10, 0, 2.6, l.el ? l.el[0] : l.rar[1]); },
   glock(g, l) { gun(g, l, 30, 7, 14, 0); }, revolver(g, l) { gun(g, l, 34, 6, 16, 1); }, machinegun(g, l) { gun(g, l, 64, 8, 14, 2); }, rifle(g, l) { gun(g, l, 66, 6, 14, 3); }, bazooka(g, l) { gun(g, l, 70, 11, 12, 4); },
@@ -199,7 +200,7 @@ function zonePt(type, R) {
     case 'wand': return diagPt(24 + j() * 6, j() * 6);
     case 'bow': return diagPt(...quadPt([-36, -4], [0, 34], [36, -4], u < .5 ? .08 + u * .6 : .32 + u * .6));
     case 'crossbow': return diagPt(...quadPt([20, -26], [30, 0], [20, 26], .1 + u * .8));
-    case 'whip': return [40 + u * 34 + j() * 8, 66 - u * 34 + j() * 10];
+    case 'whip': return diagPt(25+u*14,j()*4);
     default: if (GUN_BOX[type]) { const [len, h] = GUN_BOX[type], x = u * len, y = -h + R() * h * 1.6, a = -.18; return [50 - len / 2 + x * Math.cos(a) - y * Math.sin(a), 52 + x * Math.sin(a) + y * Math.cos(a)]; }
       return [34 + R() * 32, 36 + R() * 32];                                                    // gauntlets and armor: on the piece
   }
