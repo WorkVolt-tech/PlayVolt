@@ -387,3 +387,6 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Skill card readability
 - Keep skill names and ranks in a separate wrapping header with a nonshrinking rank label. Full descriptions grow vertically in readable system font; no clipping, ellipses or fixed-height rows. Keep equipped passive slots compact (name and rank, full bonuses in catalogue). Active mana/cooldown/evolution metadata separate from descriptions. Apply to active, passive and class tree screens. Verify actual rendered cards at phone portrait, phone landscape and desktop sizes; preserve skill mechanics and text.
+
+### Dismiss equipment inspection
+- Equipment details have an explicit Close control; tapping the selected backpack item or worn slot again also dismisses inspection. Clear selection and hero preview only, never mutate inventory or equipment. Preserve filters and keep Armory open. Browser regression checks dismissal without salvage or equip.

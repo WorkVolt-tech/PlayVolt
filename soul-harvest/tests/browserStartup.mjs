@@ -35,6 +35,26 @@ try{
  await page.evaluate(()=>{const d=window.soulHarvest.debug;d.player.level=50;d.world.prog.cls='soulreaver';d.world.prog.tree={reap:3,eternal:3,storm:3};d.world.prog.sp=40;for(const s of d.SOULS)d.soulInv[s.id]=3;});
  await page.getByRole('button',{name:'⚔ Armory',exact:true}).click();
  const arm=page.getByRole('dialog',{name:'Armory',exact:true});
+ // Inspect and dismiss worn equipment without changing the saved loadout or inventory.
+ const beforeGear=await page.evaluate(()=>JSON.stringify({eq:window.soulHarvest.debug.world.prog.eq,inv:window.soulHarvest.debug.world.prog.inv}));
+ const worn=arm.locator('.eq-slot:not(.empty)').first();
+ await worn.click();
+ await arm.getByRole('button',{name:'Close item details',exact:true}).click();
+ assert.equal(await arm.locator('.gear-quick').count(),0);
+ await worn.click();
+ assert.equal(await arm.locator('.gear-quick').count(),1);
+ await worn.click();
+ assert.equal(await arm.locator('.gear-quick').count(),0);
+ const spare=arm.locator('.inv-item').first();
+ if(await spare.count()){
+  await spare.click();
+  assert.equal(await arm.locator('.gear-quick').count(),1);
+  await arm.getByRole('button',{name:'Close item details',exact:true}).click();
+  assert.equal(await arm.locator('.gear-quick').count(),0);
+  await spare.click();await spare.click();
+  assert.equal(await arm.locator('.gear-quick').count(),0);
+ }
+ assert.equal(await page.evaluate(()=>JSON.stringify({eq:window.soulHarvest.debug.world.prog.eq,inv:window.soulHarvest.debug.world.prog.inv})),beforeGear);
  await arm.getByRole('button',{name:/^Combat/}).click();
  for(const size of [{width:390,height:844},{width:844,height:390},{width:1280,height:800}]){
   await page.setViewportSize(size);

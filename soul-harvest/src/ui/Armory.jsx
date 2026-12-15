@@ -202,7 +202,8 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
   const look = r => r && onChange({ ...loadout, gear: { ...loadout.gear, [r.slot]: r.base } });
   const backpack=inv.items.filter(i=>!i.equipped), used=inv.used??backpack.length;
   const items = backpack.filter(i => (slot === 'all' || i.slot === slot) && (rarity==='all'||i.rarity===rarity) && (!query.trim()||[i.card.name,i.slot,i.base,i.rarity].some(v=>String(v||'').toLowerCase().includes(query.trim().toLowerCase())))).sort((a,b)=> sort==='level'?b.lv-a.lv:sort==='rarity'?RAR[b.rarity]-RAR[a.rarity]:sort==='name'?a.card.name.localeCompare(b.card.name):(SLOT_ORDER.indexOf(a.slot)-SLOT_ORDER.indexOf(b.slot))||(RAR[b.rarity]-RAR[a.rarity]));
-  const pickSlot = s => { setSlot(s); const e = eqOf(s); setSel(e ? e.uid : null); setMsg(''); };
+  const dismissItem = () => setSel(null);
+  const pickSlot = s => { setSlot(s); const e = eqOf(s); setSel(previous => e && previous !== e.uid ? e.uid : null); setMsg(''); };
   const diff = trying ? statDiff(cur.stats, worn && worn.stats) : [];
   return (
     <div className="eq-tab">
@@ -239,6 +240,7 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
           {(query||rarity!=='all')&&<button onClick={()=>{setQuery('');setRarity('all');}}>Clear filters</button>}
         </div>
         {cur&&<section className="gear-quick" aria-label="Selected equipment actions">
+          <div className="gear-detail-head"><span>Equipment details</span><button type="button" className="gear-detail-close" aria-label="Close item details" onClick={dismissItem}>✕ Close</button></div>
           <section className="eq-detail" aria-label="Equipment stats and comparison">
             <ItemCard it={cur} />
             {trying && (
@@ -258,7 +260,7 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
         </section>}
         <div className="inv-grid">
           {items.map(i => (
-            <button key={i.uid} className={'inv-item r-' + (i.set?'set':i.rarity) + (cur && cur.uid === i.uid ? ' sel' : '')} onClick={() => { setSel(i.uid); setMsg(''); }} title={i.card.name}>
+            <button key={i.uid} className={'inv-item r-' + (i.set?'set':i.rarity) + (cur && cur.uid === i.uid ? ' sel' : '')} aria-pressed={cur?.uid===i.uid} onClick={() => { setSel(previous=>previous===i.uid?null:i.uid); setMsg(''); }} title={i.card.name}>
               <img className="inv-art" src={itemArt(i, 64)} alt="" />
               <span className="inv-name" style={{ color: i.card.col }}>{i.card.name}</span>
               <span className="inv-meta">Lv {i.lv}{!i.canEquip?' · 🔒':''}{i.set?' · Set':''}{i.sockets.length>0&&' · '+i.sockets.filter(Boolean).length+'/'+i.sockets.length+' sockets'}</span>

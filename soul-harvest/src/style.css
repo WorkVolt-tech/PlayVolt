@@ -770,3 +770,6 @@
 .ctn-learn,.ctn-equip{max-width:100%;white-space:normal;}
 @media(max-width:600px){.skill-page .skill-catalog,.ct-nodes{grid-template-columns:minmax(0,1fr);}.skill-heading .skill-name,.ctn-top .ctn-name{font-size:12px;}.skill-catalog .skill-desc,.ctn-now,.ctn-next{font-size:11px;}.skill-catalog .skill,.skill-catalog .ps-soul{padding:7px;gap:6px;}}
 @media(max-height:480px) and (orientation:landscape){.skill-slot-wrap .eslot-effect{display:block;flex:0 0 auto;}.skill-slot-wrap .eslot-name{min-width:0;}}
+
+/* Dismiss item inspection independently of equipment actions. */
+.gear-detail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;color:#bca9ce;font:11px system-ui,sans-serif;}.gear-detail-close{flex:0 0 auto;min-height:32px;padding:4px 9px;border:1px solid #765c87;border-radius:5px;background:#21152b;color:#eee0f4;font:12px system-ui,sans-serif;cursor:pointer;}.gear-detail-close:focus-visible{outline:2px solid #e8c870;outline-offset:2px;}
