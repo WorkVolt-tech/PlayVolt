@@ -152,7 +152,7 @@ function landing(p,s){
   }
   return candidates.sort((a,b)=>a.score-b.score)[0]||null;
 }
-function phase(s,kind){s.phase=kind;s.age=0;s.target=null;s.wind=0;s.vx=0;s.vy=0;}
+function phase(s,kind){s.phase=kind;s.age=0;s.target=null;s.wind=0;s.vx=0;s.vy=0;s.airGoal=undefined;s.airJumps=1;s.climb=0;s.gliding=false;s.jump=0;s.drop=null;s.strike=null;}
 function recall(s){if(s.phase==='body'||s.phase==='rise'){phase(s,'dissolve');addPart(s.x,s.y,'#b477ff',10,3);}}
 function commandSummons(cmd){
   if(cmd==='Recall'){mode='Follow';soldiers.forEach(recall);}
@@ -195,61 +195,70 @@ function lineClear(ax,ay,bx,by){
   return true;
 }
 function enemyTarget(s,p,enemies){
-  const leash=mode==='Attack'?250:mode==='Defend'?95:165;
-  const range=rangedRole(s.role)?220:145;
+  const leash=mode==='Attack'?410:mode==='Defend'?145:300,range=rangedRole(s.role)?340:300;
   let best=null,score=Infinity;
   for(const e of enemies){
-    if(e.dead||e.hidden||Math.hypot(e.wx-p.x,e.y-p.y)>leash||Math.abs(e.y-s.y)>110)continue;
-    const d=Math.hypot(e.wx-s.x,e.y-s.y);
-    if(d>range||d>=score)continue;
-    best=e;score=d;
+    if(e.dead||e.hidden||!(e.hp>0)||Math.hypot(e.wx-p.x,e.y-p.y)>leash||Math.abs(e.y-s.y)>230)continue;
+    const d=Math.hypot(e.wx-s.x,e.y-s.y),v=d+(lineClear(s.x,s.y,e.wx,e.y)?0:45)-(e===s.target?30:0);
+    if(d>range||v>=score)continue;best=e;score=v;
   }
   return best;
 }
 function jumpGoal(s,tx,ty){
   const foot=s.y+s.h/2;
   if(ty>=foot-20)return null;
-  // Choose a reachable higher platform; do not jump at unreachable ceilings.
   let best=null,score=Infinity;
   for(const q of platforms()){
-    const rise=foot-q.y;if(!validPlatform(q)||rise<18||rise>120||q.y<ty-35)continue;
-    const x=clamp(tx,q.wx+9,q.wx+q.w-9);
-    const near=clamp(s.x,q.wx+9,q.wx+q.w-9);
-    const dest=Math.abs(x-s.x)<140?x:near;
-    if(Math.abs(dest-s.x)>145||!freeBody(dest,q.y-s.h/2,s.w,s.h,q))continue;
-    const v=Math.abs(dest-tx)+Math.abs(q.y-ty)*1.1+Math.abs(dest-s.x)*.25;
-    if(v<score){best={x:dest,y:q.y};score=v;}
+    const rise=foot-q.y;if(!validPlatform(q)||rise<18||rise>220||q.y<ty-45)continue;
+    const dest=clamp(tx, q.wx+9,q.wx+q.w-9),near=clamp(s.x,q.wx+9,q.wx+q.w-9);
+    const x=Math.abs(dest-s.x)<=205?dest:near;
+    if(Math.abs(x-s.x)>205||!freeBody(x,q.y-s.h/2,s.w,s.h,q))continue;
+    const v=Math.abs(x-tx)+Math.abs(q.y-ty)*1.1+Math.abs(x-s.x)*.25;
+    if(v<score){best={x,y:q.y};score=v;}
   }
   return best;
 }
-function moveBody(s,p,tx,ty,dt,scale){
+function climbWall(s,dir){
+  if(!dir)return null;
+  const edge=s.x+dir*(s.w/2+3),top=s.y-s.h/2,bottom=s.y+s.h/2;
+  return platforms().find(q=>q.kind==='solid'&&!q.off&&!q.spirit&&!q.seal&&!q.cracked&&q.h>=26&&q.y<bottom-8&&q.y+q.h>top+4&&Math.abs(edge-(dir>0?q.wx:q.wx+q.w))<=8);
+}
+function moveBody(s,p,tx,ty,dt,scale,engaging=false){
   const feet=s.y+s.h/2,dx=tx-s.x;
-  const ground=standing(s.x,feet);
-  s.jump=Math.max(0,s.jump-dt);
+  const ground=s.vy>=0?standing(s.x,feet):null;
+  s.jump=Math.max(0,s.jump-dt);s.gliding=false;s.climb=0;
+  if(ground){s.airJumps=1;if(s.vy>=0)s.airGoal=undefined;}
+  const elevated=ty<feet-26;
   let steer=dx;
-  const target=ground&&s.jump<=0?jumpGoal(s,tx,ty):null;
-  if(target){
-    const delta=target.x-s.x;
-    if(Math.abs(delta)<145){s.vy=-11.8;s.jump=650;s.airGoal=target.x;steer=delta;}
+  if(ground&&s.jump<=0){
+    const goal=jumpGoal(s,tx,ty);
+    if(goal||elevated&&Math.abs(dx)<180){
+      s.vy=-11.8;s.jump=220;s.airGoal=goal?.x??tx;steer=s.airGoal-s.x;
+    }else if(Math.abs(dx)>22&&!standing(s.x+Math.sign(dx)*19,feet)&&ty<=feet+20){
+      s.vy=-10.8;s.jump=220;s.airGoal=tx;
+    }
+  }else if(!ground&&s.airJumps>0&&s.jump<=0&&elevated&&s.vy>=-3){
+    s.vy=-10.8;s.airJumps--;s.jump=220;s.airGoal=tx;
   }
-  if(!ground&&s.airGoal!==undefined){steer=s.airGoal-s.x;if(Math.abs(steer)<5)steer=0;}
-  else if(ground&&s.vy>=0)s.airGoal=undefined;
+  if(!ground&&s.airGoal!==undefined&&!engaging)steer=s.airGoal-s.x;
   const speed=(s.role==='Scout'?4.8:s.role==='Guardian'?3.6:4.2)*soulFormProfile().speed;
-  s.vx=approach(s.vx,Math.abs(steer)>7?Math.sign(steer)*speed:0,.8*scale);
+  s.vx=approach(s.vx,Math.abs(steer)>5?Math.sign(steer)*speed:0,.8*scale);
   if(Math.abs(steer)>5)s.dir=Math.sign(steer);
-  // One-way platform drop: only pass the platform presently beneath the feet.
-  const drop=ground&&ground.kind==='plat'&&ty>feet+35&&Math.abs(dx)<65?ground:null;
+  const drop=ground&&ground.kind==='plat'&&ty>feet+45&&Math.abs(dx)<65?ground:null;
   if(drop)s.drop=drop;
   if(s.drop&&feet>s.drop.y+10)s.drop=null;
-  s.vy=Math.min(12,s.vy+.55*scale);
+  const wall=elevated&&climbWall(s,Math.sign(dx)||s.dir);
+  if(wall&&s.vy>=-3){
+    s.climb=Math.sign(dx)||s.dir;s.dir=s.climb;s.vy=-3.8;s.vx=0;
+  }else{
+    s.vy=Math.min(12,s.vy+.55*scale);
+    if(!ground&&s.vy>1.8&&(Math.abs(steer)>20||engaging&&Math.abs(ty-feet)<80)){s.gliding=true;s.vy=1.8;}
+  }
   s.x=clamp(s.x+s.vx*scale,s.w/2,worldWidth()-s.w/2);s.y+=s.vy*scale;
   const res=resolveGroundCollision(s.x,s.y,s.w,s.h,s.vy*scale,q=>q===s.drop||q.spirit);
-  if(res.onGround){s.y=res.y;s.vy=0;s.airGoal=undefined;}
-  const hit=pushOutSolids(s);s.ground=res.onGround||hit.floor||!!standing(s.x,s.y+s.h/2);
-  // A short obstacle or gap gets a real jump before recall is considered.
-  if(s.ground&&s.jump<=0&&Math.abs(dx)>25&&(hit.wall||(!standing(s.x+Math.sign(dx)*19,s.y+s.h/2)&&ty<=feet+20))){
-    s.vy=-11.2;s.jump=650;s.airGoal=s.x+Math.sign(dx)*90;
-  }
+  if(res.onGround){s.y=res.y;s.vy=0;s.airGoal=undefined;s.airJumps=1;}
+  const hit=pushOutSolids(s);s.ground=res.onGround||hit.floor||s.vy>=0&&!!standing(s.x,s.y+s.h/2);
+  if(s.ground&&s.jump<=0&&hit.wall&&Math.abs(dx)>22){s.vy=-11.2;s.jump=220;s.airGoal=tx;s.airJumps=1;}
 }
 function nextAbility(s){
   const list=soulEvolution(s.id).abilities;
@@ -265,12 +274,14 @@ function abilityTargets(s,e,p,enemies,ability){
 function attack(s,e,p,dt,enemies){
   if(!e||e.dead||e.hidden)return false;
   const ranged=rangedRole(s.role),reach=ranged?155:35,dx=e.wx-s.x,dy=e.y-s.y;
-  if(Math.abs(dx)>reach||Math.abs(dy)>(ranged?75:27)||!lineClear(s.x,s.y-6,e.wx,e.y)){s.wind=0;return false;}
+  if(Math.abs(dx)>reach+Math.min(18,(e.w||0)/2)||Math.abs(dy)>(ranged?100:35)+Math.min(15,(e.h||0)/2)||!lineClear(s.x,s.y-6,e.wx,e.y)){s.wind=0;return false;}
   s.dir=Math.sign(dx)||s.dir;s.vx=0;
   if(s.cd>0)return true;
   s.wind+=dt;
   const form=soulFormProfile();
-  if(s.wind<(ranged?300:220)*form.tempo)return true;
+  const windup=(ranged?300:s.ground?220:115)*form.tempo;
+  s.windMax=windup;
+  if(s.wind<windup)return true;
   s.wind=0;s.cd=summonTempo(s,form);
   const base=soldierBaseDamage(s,p,stats(),boost>0);
   const ability=nextAbility(s),targets=abilityTargets(s,e,p,enemies,ability);
@@ -297,7 +308,7 @@ function attack(s,e,p,dt,enemies){
     }
   }
   if(ability){floatTxt(s.x,s.y-42,ability.name.toUpperCase(),'#b8d9ff');s.burst={x:e.wx,y:e.y,life:480,max:480,radius:Math.max(22,ability.radius),tier:ability.tier};}
-  s.strike={x:e.wx,y:e.y,life:180,ranged};
+  s.strike={x:e.wx,y:e.y,life:300,max:300,ranged};
   return true;
 }
 function updateSummons(dt,p,enemies){
@@ -336,13 +347,13 @@ function updateSummons(dt,p,enemies){
     s.off=visible?0:s.off+dt;
     if(distance>Math.max(280,viewWidth()*.65)||s.off>700||s.y>mapHeight()+35){recall(s);continue;}
     const followX=p.x-p.dir*(25+s.index*19),followY=p.y+p.h/2;
-    let target=distance>190?null:enemyTarget(s,p,enemies);
-    const tx=target?target.wx:followX,ty=target?target.y+target.h/2:followY;
+    let target=distance>(mode==='Attack'?410:320)?null:enemyTarget(s,p,enemies);
+    const tx=target?target.wx:followX,ty=target?target.y+s.h/2:followY;
     const oldX=s.x,oldY=s.y;
     if(target!==s.target)s.wind=0;s.target=target;
     const fighting=attack(s,target,p,dt,enemies);
-    moveBody(s,p,fighting?s.x:tx,ty,dt,scale);
-    if(!fighting&&distance>90&&Math.hypot(s.x-oldX,s.y-oldY)<.65)s.stuck+=dt;else s.stuck=Math.max(0,s.stuck-dt*2);
+    moveBody(s,p,fighting?s.x:tx,ty,dt,scale,!!target);
+    if(!fighting&&(target||distance>90)&&Math.hypot(s.x-oldX,s.y-oldY)<.65)s.stuck+=dt;else s.stuck=Math.max(0,s.stuck-dt*2);
     if(s.stuck>1700)recall(s);
   }
 }

@@ -71,3 +71,5 @@ test('blocked ammo, burst recovery and held machinegun retain original flow',()=
  f.atk.t=f.atk.def.dur;finishAttack(f,f.atk,()=>calls++);assert.equal(f.atk,null);
  f.buffer=0;continueAttack(f,true,true,()=>true,()=>calls++);assert.equal(calls,1);assert.equal(f.buffer,1);
 });
+
+test('staff air bolt is level without forward input, downward only while moving forward',()=>{const m=kit('staff');for(const dir of [-1,1]){const f={...fighter(false),dir},forward=dir===1?'right':'left',back=dir===1?'left':'right';assert.equal(selectAttack(f,m,{},false).aim,0);assert.equal(selectAttack(f,m,{[forward]:true},false).aim,m.air.aim);assert.equal(selectAttack(f,m,{[back]:true},false).aim,0);assert.equal(selectAttack(f,m,{left:true,right:true},false).aim,0);assert.equal(selectAttack(f,m,{up:true},false).id,'up');}});

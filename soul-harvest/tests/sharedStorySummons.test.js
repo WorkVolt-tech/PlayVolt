@@ -33,3 +33,5 @@ test('blood soldier bleed is attributed to the correct owner and target generati
  assert.equal(enemy.hp,before);assert.ok(next.hp<100);
  a.army.rally(true);assert.equal(a.army.army.mode,'Follow');assert.equal(a.army.command('Dismiss'),true);assert.equal(a.army.army.soldiers.length,0);
 });
+
+test('authoritative melee soldier jumps toward an elevated flying enemy and emits strike animation',()=>{const {make,enemy,hits}=setup(),a=make('a');enemy.wx=125;enemy.y=22;enemy.type={xp:8,flying:true};a.army.select('bat');assert.equal(a.army.cast({id:'up'}),true);a.army.command('Attack');let airborne=false,animated=false;for(let i=0;i<360;i++){a.army.tick(1000/60);const s=a.army.army.soldiers[0];if(s?.phase==='body'&&!s.ground)airborne=true;if(a.army.visuals().some(v=>v.strike?.life>0))animated=true;}assert.ok(airborne);assert.ok(hits.length>0);assert.ok(animated);});

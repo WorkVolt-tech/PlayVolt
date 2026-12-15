@@ -46,13 +46,13 @@ function head(x,y,r,flame=false,tier=0,roleName='Warrior',form=soulFormProfile()
 function limb(x,y,ex,ey,tx,ty,w,col){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.lineTo(tx,ty);ctx.stroke();}
 function body(s,x,y,alpha){
   const tier=s.tier??soulEvolution(s.id).tier,form=s.form||soulFormProfile();
-  const h=s.h,foot=h/2,step=s.ground?Math.sin(s.anim*.018)*Math.min(5,Math.abs(s.vx)*1.3):2;
-  ctx.save();ctx.translate(x,y);ctx.scale(s.dir,1);ctx.globalAlpha*=alpha;
+  const h=s.h,foot=h/2,step=s.climb?Math.sin(s.anim*.025)*5:s.ground?Math.sin(s.anim*.018)*Math.min(5,Math.abs(s.vx)*1.3):s.gliding?5:2;
+  ctx.save();ctx.translate(x,y);ctx.scale(s.dir,1);ctx.globalAlpha*=alpha;if(s.gliding)ctx.rotate(-.18);
   // Spectral armor and trailing cloak, purple core / electric-blue highlights.
   ctx.fillStyle=tier>=2?'rgba(66,31,142,.86)':'rgba(96,48,188,.65)';ctx.beginPath();ctx.moveTo(-6,-h*.32);ctx.lineTo(-16-tier*3-Math.abs(s.vx)*1.5,foot-3);ctx.quadraticCurveTo(-4,foot-8,4,foot-1);ctx.lineTo(6,-h*.25);ctx.closePath();ctx.fill();
   if(tier>=2){ctx.strokeStyle='#8f8aff';ctx.lineWidth=.8;ctx.stroke();}
   limb(-3,3,-4+step*.5,foot-5,-5+step,foot,4,'#7159ce');limb(3,3,4-step*.5,foot-5,5-step,foot,4,'#9993ff');
-  limb(-4,-6,-8,0,-5,5,4,'#6250b1');
+  if(s.climb)limb(-4,-6,2,-h*.5,7,-h*.6+step,4,'#6250b1');else if(s.gliding)limb(-4,-6,-13,-9,-20,-8,4,'#6250b1');else limb(-4,-6,-8,0,-5,5,4,'#6250b1');
   ctx.fillStyle='#4d337f';ctx.strokeStyle='#9f8aff';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-7,-h*.28);ctx.lineTo(7,-h*.28);ctx.lineTo(5,5);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.fillStyle='#9edbff';ctx.beginPath();ctx.arc(0,-4,2,0,Math.PI*2);ctx.fill();
   if(tier){
@@ -71,7 +71,9 @@ function body(s,x,y,alpha){
   else if(form.id==='swift'){for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*3,-5);ctx.lineTo(side*8,0);ctx.lineTo(side*3,5);ctx.stroke();}}
   else if(form.id==='spectral'){ctx.beginPath();ctx.arc(0,-4,4.4,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(-5,3);ctx.lineTo(0,8);ctx.lineTo(5,3);ctx.stroke();}
   head(0,-h*.39,5.4,false,tier,s.role,form);
-  const a=s.strike?1-Math.max(0,s.strike.life/180):s.wind>0?-.8:.75;
+  const attackProgress=s.strike?1-clamp(s.strike.life/(s.strike.max||300),0,1):0;
+  const windProgress=clamp((s.wind||0)/(s.windMax||220),0,1);
+  const a=s.strike?(s.strike.ranged?Math.atan2(s.strike.y-s.y,Math.max(1,Math.abs(s.strike.x-s.x))):-1.5+Math.min(1,attackProgress*2.5)*3):s.wind>0?.75-2.25*windProgress:s.climb?-1.4:.75;
   const hx=7+Math.cos(a)*6,hy=-5+Math.sin(a)*5;
   limb(5,-h*.24,8,-3,hx,hy,4,'#9a86ed');
   ctx.strokeStyle=tier===3?'#e0faff':'#b9dcff';ctx.lineWidth=2+tier*.35;
@@ -113,7 +115,7 @@ export function drawSummons(rows=soldiers){
     if(s.phase==='rise'){ctx.save();ctx.beginPath();ctx.rect(x-40,feet-(s.h+10)*k-7,80,(s.h+10)*k+7);ctx.clip();body(s,x,y+(1-k)*s.h*.65,k);ctx.restore();}
     else body(s,x,y,1);
     if(s.burst){const b=s.burst,k=1-b.life/b.max,bx=worldToScreen(b.x);ctx.save();ctx.globalAlpha=b.life/b.max*.8;ctx.strokeStyle=b.tier===3?'#b8e6ff':'#a490ff';ctx.lineWidth=2+b.tier*.6;ctx.beginPath();ctx.ellipse(bx,b.y,Math.max(3,b.radius*k),Math.max(2,b.radius*k*.36),0,0,Math.PI*2);ctx.stroke();ctx.restore();}
-    if(s.strike){ctx.globalAlpha=s.strike.life/180;ctx.strokeStyle='#b4b4ff';ctx.lineWidth=s.strike.ranged?2:3;ctx.beginPath();ctx.moveTo(x+s.dir*8,y-4);ctx.quadraticCurveTo((x+worldToScreen(s.strike.x))/2,y-15,worldToScreen(s.strike.x),s.strike.y);ctx.stroke();}
+    if(s.strike){const k=1-clamp(s.strike.life/(s.strike.max||300),0,1);ctx.globalAlpha=1-k;ctx.strokeStyle='#b4d9ff';ctx.lineWidth=s.strike.ranged?3:5;ctx.beginPath();if(s.strike.ranged){ctx.moveTo(x+s.dir*8,y-4);ctx.lineTo(worldToScreen(s.strike.x),s.strike.y);}else{ctx.arc(x+s.dir*5,y-3,25, s.dir===1?-1.5:Math.PI-1.5,s.dir===1?1.15:Math.PI+1.15);}ctx.stroke();}
     ctx.restore();
   }
 }

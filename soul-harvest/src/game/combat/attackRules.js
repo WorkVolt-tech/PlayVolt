@@ -25,7 +25,7 @@ export function selectAttack(fighter,moves,input,down){
     else if (!fighter.onGround) {
       def = moves.air;
       // ranged weapons in the air shoot straight ahead; hold forward (left/right) while shooting to aim diagonally down
-      if (moves.type!=='staff' && moves.ranged && def.shot && !(input.left || input.right)) def = { ...def, aim: 0 };   // a level copy of the air shot, made once
+      if (moves.ranged && def.shot && (moves.type==='staff' ? !(fighter.dir===-1?input.left&&!input.right:input.right&&!input.left) : !(input.left || input.right))) def = { ...def, aim: 0 };   // a level copy of the air shot, made once
     }
     else if (down) def = moves.crouch;
     else if(moves.type==='whip'){
