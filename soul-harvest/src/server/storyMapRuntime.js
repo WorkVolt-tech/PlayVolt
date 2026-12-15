@@ -1,3 +1,4 @@
+import {authorizeChest} from './storyChests.js';
 import {createStoryClashes} from './storyClashes.js';
 // Internal fixed-roster map coordinator. Only trusted loaded characters/spawns enter here.
 // No network endpoint, client-supplied damage, or durable reward processing.
@@ -94,5 +95,6 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
    potions:p.fighter.potions,potionCD:p.fighter.potionCD,iframes:p.fighter.iframes,dodgeT:p.fighter.dodgeT,stunT:p.fighter.stunT,chillT:p.fighter.chillT,dot:p.fighter.dot??null
   }));
  }
- return {submit,setConnected,tick,snapshot,renderSnapshot,checkpoint,recoveryState};
+ function chestIntent(seatId,id){if(faulted||stepping)return null;const p=players.get(seatId);return authorizeChest({map,id,fighter:p?.fighter,platforms:enemy.terrain.platforms,journey});}
+ return {submit,setConnected,tick,snapshot,renderSnapshot,checkpoint,recoveryState,chestIntent};
 }

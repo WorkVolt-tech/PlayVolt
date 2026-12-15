@@ -1,3 +1,4 @@
+import {chestClaimKey} from './storyChests.js';
 // Trusted session storage boundary. No client endpoint or reward writes.
 // Production store must atomically execute update(current, authoritativeNow)
 // and persist its returned record before resolving. Callbacks may be retried;
@@ -16,12 +17,14 @@ function validate(record,id){
  if(!record||record.version!==STORY_SESSION_STORAGE_VERSION||record.id!==id||!Number.isSafeInteger(record.revision)||record.revision<1||!Number.isSafeInteger(record.epoch)||record.epoch<1||!(record.owner===null||validId(record.owner))||!Number.isFinite(record.leaseUntil)||!record.checkpoint)throw Error('invalid stored session');
  return record;
 }
-export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,rewards=null}={}){
+export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,rewards=null,chests=null}={}){
  if(typeof store?.transact!=='function'||typeof clock!=='function'||!Number.isInteger(leaseMs)||leaseMs<1000||leaseMs>60000)throw Error('trusted session store required');
  function checkIds(id,owner){if(!validId(id)||!validId(owner))throw Error('invalid session or owner');}
  function wrap(runtime,initial,seats){
   let record=initial,closed=false,busy=false,pending=clone(record.pendingRewards||[]);
   const accounts=new Map(seats.filter(s=>s.character.fighter.rewardEligible&&!s.character.fighter.guest).map(s=>[s.character.fighter.id,s.character.fighter.userId]));
+  const claimed=clone(record.claimedChests||{});
+  for(const s of seats){const id=s.character.fighter.id;if(accounts.has(id)){const saved=s.character.progress.chestClaims||{};claimed[id]={...Object.fromEntries(Object.keys(saved).map(k=>[k,true])),...claimed[id]};}}
   function available(){if(closed||busy||!Number.isFinite(clock())||clock()>=record.leaseUntil)throw Error('session ownership unavailable');}
   async function persist(release,hold=false){
    available();busy=true;
@@ -31,7 +34,7 @@ export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,re
      const old=validate(raw,record.id);
      if(old.owner!==record.owner||old.epoch!==record.epoch||old.revision!==record.revision||now>=old.leaseUntil)throw Error('stale session ownership');
      if(cp.frame<old.checkpoint.frame||cp.commands.length<old.checkpoint.commands.length)throw Error('checkpoint rollback');
-     return bounded({...old,revision:old.revision+1,owner:release?null:old.owner,leaseUntil:release?0:now+leaseMs,checkpoint:cp,pendingRewards:pending});
+     return bounded({...old,revision:old.revision+1,owner:release?null:old.owner,leaseUntil:release?0:now+leaseMs,checkpoint:cp,pendingRewards:pending,claimedChests:claimed});
     });
     record=validate(next,record.id);
     if(release||clock()>=record.leaseUntil)closed=true;
@@ -53,7 +56,18 @@ export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,re
    setConnected(id,value){available();return runtime.setConnected(id,value);},
    tick(dt){available();const out=runtime.tick(dt);if(rewards){for(const event of out.defeats||[])if(!event.minion)for(const seatId of event.eligibleSeats||[]){const userId=accounts.get(seatId);if(userId)pending.push({userId,event:clone(event)});}if(pending.length>1024){closed=true;throw Error('reward outbox capacity exceeded');}}return out;},
    flushRewards,
-   snapshot(){available();return runtime.snapshot();},
+   async openChest(id,chestId){
+    available();if(!chests||typeof chests.settle!=='function')throw Error('chest service unavailable');
+    const userId=accounts.get(id),event=runtime.chestIntent(id,chestId);if(!userId||!event)return null;
+    const key=chestClaimKey(event.journey,event.map,event.id);
+    await persist(false,true);
+    try{
+     const result=await chests.settle({userId,event});
+     const next=await store.transact(record.id,(raw,now)=>{const old=validate(raw,record.id);if(old.owner!==record.owner||old.epoch!==record.epoch||old.revision!==record.revision||now>=old.leaseUntil)throw Error('stale chest acknowledgement');return bounded({...old,revision:old.revision+1,leaseUntil:now+leaseMs,claimedChests:{...claimed,[id]:{...claimed[id],[key]:true}}});});
+     record=validate(next,record.id);Object.assign(claimed,record.claimedChests);return result;
+    }catch(e){closed=true;throw e;}finally{busy=false;}
+   },
+   snapshot(){available();return {...runtime.snapshot(),claimedChests:clone(claimed)};},
    save:()=>persist(false),close:()=>persist(true),
    ownership:()=>({revision:record.revision,epoch:record.epoch,leaseUntil:record.leaseUntil,closed})
   };
