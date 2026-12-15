@@ -1,3 +1,4 @@
+import {sharedDamageMultiplier} from '../sharedCombat.js';
 import {WAND_ELEMENTS as ELEMENTS,wandElement} from './wandElements.js';
 // Soul Harvest — staff-bound soul soldiers and wand elemental attunement.
 // Runtime allies are never written into saves or counted as enemy kills themselves.
@@ -14,7 +15,8 @@ export {MAX_SOUL_LEVEL,ELEMENTS};
 let progress=null,element='fire',uiSig='',panelType=null,uiElapsed=100;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const army=createSummonRules({weaponType:()=>S.ATK?.type,stats:()=>S.kit.stats,rankOf:id=>rankOf(id),platforms:()=>platforms,worldWidth:()=>WORLD_W,mapHeight:()=>MAP_H,viewWidth:()=>VW,isVisible:s=>s.x>=cam.x-25&&s.x<=cam.x+VW+25&&s.y>=cam.y-30&&s.y<=cam.y+VH+30,resolveGroundCollision:(...args)=>resolveGroundCollision(...args),pushOutSolids:s=>pushOutSolids(s),meleeDamage:(...args)=>meleeDamage(...args),hitEnemy:(target,damage)=>target.hit(damage),addPart:(...args)=>addPart(...args),floatTxt:(...args)=>floatTxt(...args),updateMP:()=>updateMP(),updateHP:()=>S.updateHP?.()});
-export const {soldiers,soulFormProfile,summonAttributeScale,summonTempo,summonUpkeep,normalizeSoulXP,soulLevel,evolutionTier,soulEvolution,soulPower,summonerBonus,soldierBaseDamage,soulCapacity,usedCapacity,commandSummons,clearSummons,transferSummons,rallySummons,staffCast,damageSoldier,combatTargets}=army;
+export const {soldiers,soulFormProfile,summonAttributeScale,summonTempo,summonUpkeep,normalizeSoulXP,soulLevel,evolutionTier,soulEvolution,soulPower,summonerBonus,soldierBaseDamage,soulCapacity,usedCapacity,commandSummons,clearSummons,transferSummons,rallySummons,staffCast,protectOwner,combatTargets}=army;
+export function damageSoldier(s,d){return Number.isFinite(d)&&d>0?army.damageSoldier(s,Math.max(1,Math.round(d*(S.foeDmg||1)*sharedDamageMultiplier()))):false;}
 // Regular enemies can acquire the nearest corporeal soldier; bosses keep their original targeting.
 export function summonEnemyTarget(e,p){if(e.isBoss)return p;let best=p,dist=Math.hypot(e.wx-p.x,e.y-p.y);for(const s of combatTargets()){const d=Math.hypot(e.wx-s.x,e.y-s.y);if(d<dist&&d<520){best=s;dist=d;}}return best;}
 export const summonEnemyActive=e=>combatTargets().some(s=>Math.abs(e.wx-s.x)<600&&Math.abs(e.y-s.y)<420);
@@ -90,6 +92,7 @@ function body(s,x,y,alpha){
   }else{
     ctx.beginPath();ctx.moveTo(hx-2,hy+2);ctx.lineTo(hx+(12+tier*3)*Math.cos(a-.6),hy+(12+tier*3)*Math.sin(a-.6));ctx.stroke();if(tier>=2){ctx.beginPath();ctx.moveTo(hx-3,hy-2);ctx.lineTo(hx+3,hy+3);ctx.stroke();}
   }
+  if(s.blockT>0){ctx.strokeStyle='#9eeaff';ctx.fillStyle='rgba(100,210,255,.22)';ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(13,-2,8,19,0,-Math.PI/2,Math.PI/2);ctx.fill();ctx.stroke();}
   ctx.restore();
 }
 export function drawSummons(rows=soldiers){
@@ -168,8 +171,8 @@ function updateMagicControls(p){
       f.value=soulFormProfile().id;f.onchange=()=>{setReaverForm(f.value);f.blur();};pane.appendChild(f);
     }
     const grid=document.createElement('div');grid.className='magic-buttons';
-    for(const cmd of [...modes,'Recall']){const b=document.createElement('button');b.type='button';b.textContent=({Follow:'Stay close',Attack:'Aggressive',Defend:'Protect me',Recall:'Recall'})[cmd];b.title=({Follow:'Stay with you and attack nearby enemies',Attack:'Seek and attack enemies within a wide area',Defend:'Guard you against immediate threats',Recall:'Recall soldiers to you'})[cmd];b.classList.toggle('chosen',army.mode===cmd);b.onclick=()=>{commandSummons(cmd);uiSig='';b.blur();};grid.appendChild(b);}pane.appendChild(grid);
-    const hint=document.createElement('div');hint.className='magic-label';hint.textContent='Aggressive: seek enemies · Stay close: nearby enemies · Protect me: immediate threats. Soldiers can fall in combat. Up+attack: summon · Down+attack: recall';pane.appendChild(hint);
+    for(const cmd of [...modes,'Recall']){const b=document.createElement('button');b.type='button';b.textContent=({Follow:'Stay close',Attack:'Aggressive',Defend:'Defensive',Recall:'Recall'})[cmd];b.title=({Follow:'Stay with you and attack nearby enemies',Attack:'Seek and attack enemies within a wide area',Defend:'Stay near you, block attacks and absorb part of incoming damage',Recall:'Recall soldiers to you'})[cmd];b.classList.toggle('chosen',army.mode===cmd);b.onclick=()=>{commandSummons(cmd);uiSig='';b.blur();};grid.appendChild(b);}pane.appendChild(grid);
+    const hint=document.createElement('div');hint.className='magic-label';hint.textContent='Aggressive: seek enemies · Stay close: nearby enemies · Defensive: protect and block. Soldiers can fall in combat. Up+attack: summon · Down+attack: recall';pane.appendChild(hint);
     const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Dismiss army';dismiss.onclick=()=>{clearSummons();uiSig='';dismiss.blur();};pane.appendChild(dismiss);
   }
 }

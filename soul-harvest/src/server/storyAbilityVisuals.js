@@ -15,7 +15,7 @@ export function missileView(o){
 }
 export function summonView(s,army){
  const form=army.soulFormProfile();
- return {visualId:visualIdentity(s),...pick(s,['id','index','role','x','y','h','dir','vx','phase','age','anim','ground','wind','windMax','gliding','climb','evolutionFlash','hp','maxHp','hurtT']),tier:army.soulEvolution(s.id).tier,form:pick(form,['id','trim']),trail:trail(s.trail),strike:s.strike?pick(s.strike,['x','y','life','max','ranged']):null,burst:s.burst?pick(s.burst,['x','y','life','max','radius','tier']):null};
+ return {visualId:visualIdentity(s),...pick(s,['id','index','role','x','y','h','dir','vx','phase','age','anim','ground','wind','windMax','gliding','climb','evolutionFlash','hp','maxHp','hurtT','blockT']),tier:army.soulEvolution(s.id).tier,form:pick(form,['id','trim']),trail:trail(s.trail),strike:s.strike?pick(s.strike,['x','y','life','max','ranged']):null,burst:s.burst?pick(s.burst,['x','y','life','max','radius','tier']):null};
 }
 export function artView(o){
  if(!o.visual)return null;

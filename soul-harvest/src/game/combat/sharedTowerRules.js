@@ -1,13 +1,19 @@
 import {equipmentDropChance} from '../loot/equipmentDropRules.js';
 // Deterministic roster for each shared Tower floor. Retain original solo rules.
 export const TOWER_FOES=Object.freeze(['echo_knight','echo_wisp','echo_scribe','frost_gargoyle','abyssal_knight','void_bat']);
-export const TOWER_BOSSES=Object.freeze(['archivist','mirrorknight','sovereign','clockwork','frostwraith']);
+export const TOWER_NAMED_GUARDIANS=Object.freeze(['archivist','mirrorknight','sovereign','clockwork','frostwraith']);
+export const TOWER_BOSSES=Object.freeze([...TOWER_NAMED_GUARDIANS,'roadwarden','hollowstag','gravekeeper','toadking','artificer','rimetroll','thornwing','colossus','bogmother','seraph','devourer']);
+const PATTERNS=Object.freeze(['fire','roots','bones','poison','steam','nova','pillar','tentacle']);
+const SIGNATURE=Object.freeze({archivist:'bones',mirrorknight:'pillar',sovereign:'tentacle',clockwork:'steam',frostwraith:'nova',roadwarden:'fire',hollowstag:'roots',gravekeeper:'bones',toadking:'poison',artificer:'steam',rimetroll:'nova',thornwing:'roots',colossus:'fire',bogmother:'poison',seraph:'pillar',devourer:'tentacle'});
+export function towerBossPattern(type,floor){const base=PATTERNS.indexOf(SIGNATURE[type]||'bones'),cycle=Math.floor(Math.max(0,floor-5)/(TOWER_BOSSES.length*5));return PATTERNS[(base+cycle)%PATTERNS.length];}
+export const towerTempo=floor=>1/(1+Math.min(1.1,Math.max(0,floor-1)*.012));
+export const towerRewardGuardian=(type,floor)=>TOWER_NAMED_GUARDIANS.includes(type)?type:TOWER_NAMED_GUARDIANS[(Math.max(1,Math.floor(floor/5))-1)%TOWER_NAMED_GUARDIANS.length];
 export const towerCount=floor=>floor%5===0?1:Math.min(9,3+Math.floor(floor/3));
 // Endgame difficulty starts well above the campaign, then escalates even
 // after enemy level 100. Existing room actors keep their confirmed HP.
 export const towerLevel=floor=>Math.min(100,39+Math.max(1,floor));
-export const towerHpMult=floor=>2+Math.min(12,Math.max(1,floor)*.09);
-export const towerDamageMult=floor=>1.65+Math.min(5,Math.max(1,floor)*.045);
+export const towerHpMult=floor=>2.4+.16*Math.max(1,floor)+.8*Math.floor(Math.max(0,floor-1)/10);
+export const towerDamageMult=floor=>1.8+.08*Math.max(1,floor)+.25*Math.floor(Math.max(0,floor-1)/10);
 export function towerLootProfile(floor,boss=false,elite=false,luck=1,guaranteed=false){
  const f=Math.max(1,Math.floor(floor)||1),L=Math.max(1,Number.isFinite(luck)?luck:1);
  return {level:Math.min(100,30+f),chance:equipmentDropChance({tower:true,boss,elite,luck:L}),

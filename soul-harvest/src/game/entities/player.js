@@ -1,3 +1,4 @@
+import {protectOwner} from '../combat/summons.js';
 import {emitVisual} from '../combat/visualEvents.js';
 import {drawPlungeShock,PLUNGE_VISUAL_MS} from '../combat/plungeVisual.js';
 import {glacierLocked,clearGlacierInputs} from '../combat/glacierChargeRules.js';
@@ -56,7 +57,7 @@ export const player = {
     const hpBefore=this.hp;
     takeDamage(this,d,fromX,{
       scaleIncoming:d=>Math.max(1,Math.round(d*S.foeDmg*sharedDamageMultiplier())),onDodge,guardBlock,soulPhase,creatureGuard,
-      damageTaken,guardHit,wardAbsorb,cheatDeath,poise,unstoppable,hasArmor:()=>S.ATK.trait.armor,
+      damageTaken,guardHit,wardAbsorb,summonGuard:protectOwner,cheatDeath,poise,unstoppable,hasArmor:()=>S.ATK.trait.armor,
       particle:addPart,text:floatTxt,flashFx:flash,updateMP,updateHP,
       impact:(stop,sh)=>{S.hitStop=Math.max(S.hitStop,stop);shake.t=Math.max(shake.t,sh);},showMsg
     });
