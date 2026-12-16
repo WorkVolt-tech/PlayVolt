@@ -1,5 +1,5 @@
 import {direction,opponent,type Match,type Result} from './football';
-import {formation,step,rng,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent} from './simulation';
+import {formation,step,rng,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact} from './simulation';
 export type Attack='inside-run'|'short-pass'|'punt'|'field-goal'|'kickoff'|'extra-point'|'two-point';
 export function availableAttacks(m:Match):Attack[]{
  if(m.phase==='kickoff'||m.phase==='free-kick')return ['kickoff'];
@@ -10,11 +10,11 @@ export function availableAttacks(m:Match):Attack[]{
 export const canPlay=(m:Match)=>availableAttacks(m).length>0;
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 const dist=(a:{x:number;y:number},b:{x:number;y:number})=>Math.hypot(a.x-b.x,a.y-b.y);
-export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number):Replay{
+export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,options:Pick<Options,'ratings'|'trackContacts'>={}):Replay{
  if(!availableAttacks(m).includes(attack)||!['zone','man'].includes(defense)||!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw new Error('INVALID_PLAY');
- if(attack==='inside-run'||attack==='short-pass')return simulateScrimmage(m,{offense:attack,defense,seed});
+ if(attack==='inside-run'||attack==='short-pass')return simulateScrimmage(m,{offense:attack,defense,seed,...options});
  if(attack==='two-point'){
-  const r=simulateScrimmage({...m,phase:'scrimmage'},{offense:'inside-run',defense,seed});
+  const r=simulateScrimmage({...m,phase:'scrimmage'},{offense:'inside-run',defense,seed,...options});
   return {...r,result:{kind:'try',points:r.result.kind==='dead-ball'&&r.result.spot===(direction(m.possession)===1?100:0)?2:0}};
  }
  const random=rng(seed),d=direction(m.possession),goal=d===1?100:0,center=FIELD_WIDTH/2;

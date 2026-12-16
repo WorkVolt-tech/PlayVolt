@@ -119,3 +119,6 @@
 
 ## 0.1.36 — Career session reducer and special teams
 - Previous health SQL/build/unit/smoke passed. Added K/P-aware career special teams with health exposure and server-only deterministic sequential session reducer, retry receipt and serialized restore tests. New CI pending; durable career endpoints and match settlement persistence not activated.
+
+## 0.1.37 — Special teams regression correction and session store
+- Prior CI failed eight tests, SQL passed. Fixed missing options declaration and forwarding. Added transaction-based career session repository and atomic/retry/rollback tests. New CI pending, live durable binding and rewards/recovery still gated.
