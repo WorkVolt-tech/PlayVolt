@@ -53,3 +53,6 @@
 
 ## 0.1.14 — Disconnect recovery
 - 52 automated tests, HTTP smoke and independent mobile/desktop Chromium integration passed for prior build. Added 30-second server-owned next-play fallback after one coach acknowledges; absent coach uses existing legal play fallback. New CI and runtime deployment pending.
+
+## 0.1.15 — Spectator mode
+- Host opt-in read-only spectator access by invitation code; bounded seats, protected selections, replay and non-destructive spectator departure. Fixed missing timeout constant import in prior recovery test. New CI/deploy pending.

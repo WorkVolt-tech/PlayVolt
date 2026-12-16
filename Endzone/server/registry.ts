@@ -37,8 +37,8 @@ export class EndzoneRegistry{
   if(!/^Bearer [a-f0-9]{64}$/.test(auth)||!ip)return fail('ADMISSION_REQUIRED',403);
   const member=await hash(auth.slice(7)),ipHash=await hash('ip:'+ip);
   const path=new URL(req.url).pathname;
-  const join=/^\/join\/([0-9]{6})$/.exec(path),leave=/^\/leave\/([a-f0-9]{64})$/.exec(path);
-  if(req.method!=='POST'||(!join&&!leave&&path!=='/create'))return fail('NOT_FOUND',404);
+  const join=/^\/join\/([0-9]{6})$/.exec(path),watch=/^\/watch\/([0-9]{6})$/.exec(path),leave=/^\/leave\/([a-f0-9]{64})$/.exec(path);
+  if(req.method!=='POST'||(!join&&!watch&&!leave&&path!=='/create'))return fail('NOT_FOUND',404);
   // Gateway only forwards bounded JSON for admission; read before serializing.
   const raw=leave?'{}':await boundedBody(req);if(raw===null)return fail('INVALID_BODY',400);
   return this.ctx.blockConcurrencyWhile(async()=>{
@@ -55,6 +55,12 @@ export class EndzoneRegistry{
    }
    if(!admitRate(s,ipHash,now)){await save();return fail('RATE_LIMITED',429);}
    await save();
+   if(watch){
+    const entry=s.codes[watch[1]];if(!entry)return fail('ROOM_NOT_FOUND',404);
+    const result=await call(entry.id,'watch','{}');
+    if(!result.ok)return result;
+    return json({...await result.json() as object,roomId:entry.id,roomCode:watch[1],seatToken:auth.slice(7)},result.status);
+   }
    const previous=s.members[member];
    if(previous){
     const entry=s.codes[previous.code];

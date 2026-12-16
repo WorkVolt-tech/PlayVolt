@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import worker,{EndzoneRoom,type Store,type Context} from './worker';
+import worker,{EndzoneRoom,NEXT_WAIT_MS,type Store,type Context} from './worker';
 function fixture(){
  const values=new Map<string,unknown>();let alarm=0;
  const storage:Store={async get<T>(k:string){return structuredClone(values.get(k)) as T|undefined},async put(k,v){values.set(k,structuredClone(v))},async deleteAll(){values.clear();alarm=0},async setAlarm(t){alarm=t}};
@@ -92,6 +92,26 @@ describe('exhibition room server',()=>{
  now+=20000;await f.room.alarm();
  expect((await f.call('state',undefined,a.data.seatToken)).data.state.football.playNumber).toBe(2);
  });
+ it('allows only invited read-only spectators, with a bounded capacity and no hidden picks',async()=>{
+ const f=fixture(),a=await f.call('create',{name:'Alpha',allowSpectators:true}),b=await f.call('join',{name:'Beta'}),watch='c'.repeat(64);
+ expect((await f.call('watch-state',undefined,watch)).status).toBe(403);
+ expect((await f.call('watch',{},watch)).status).toBe(200);
+ await f.call('choose',{round:1,requestId:'a',play:'short-pass'},a.data.seatToken);
+ const view=await f.call('watch-state',undefined,watch);
+ expect(view.data.state.spectator).toBe(true);expect(view.data.state.match.ownPlay).toBeNull();expect(view.data.state.match.revealed).toBeNull();expect(view.data.state.match.options).toEqual([]);
+ expect((await f.call('choose',{round:1,requestId:'w',play:'zone'},watch)).status).toBe(403);
+ expect((await f.call('next',{round:1},watch)).status).toBe(403);
+ expect((await f.call('leave',{},watch)).status).toBe(403);
+ expect((await f.call('watch-replay',undefined,watch)).status).toBe(409);
+ for(let i=1;i<=7;i++)expect((await f.call('watch',{},String(i).repeat(64))).status).toBe(200);
+ expect((await f.call('watch',{},'f'.repeat(64))).status).toBe(409);
+ await f.call('choose',{round:1,requestId:'b',play:'man'},b.data.seatToken);
+ expect((await f.call('watch-replay',undefined,watch)).data).toEqual((await f.call('replay',undefined,a.data.seatToken)).data);
+ expect((await f.call('unwatch',{},watch)).status).toBe(200);
+ expect((await f.call('watch-state',undefined,watch)).status).toBe(403);
+ expect((await f.call('state',undefined,a.data.seatToken)).status).toBe(200);
+ });
+ it('keeps spectators disabled unless the host opts in',async()=>{const f=fixture();await f.call('create',{name:'Alpha'});expect((await f.call('watch',{},'c'.repeat(64))).status).toBe(403);});
  it('only seated clients can close a room; public transport defaults disabled',async()=>{
  const f=fixture();const a=await f.call('create',{name:'Alpha'});
  expect((await f.call('leave',{})).status).toBe(403);

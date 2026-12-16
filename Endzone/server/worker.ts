@@ -9,7 +9,7 @@ export {EndzoneRegistry} from './registry';
 
 // Regulation exhibition, no persistent rewards or career writes.
 export type Seat = {digest:string; name:string};
-export type RecordState = {host:Seat; guest?:Seat; room?:Room; completed?:CompletedPlay; football?:Match; readyNext?:string[]; nextDeadline?:number; hardExpires?:number; expires:number};
+export type RecordState = {host:Seat; guest?:Seat; allowSpectators?:boolean; spectators?:string[]; room?:Room; completed?:CompletedPlay; football?:Match; readyNext?:string[]; nextDeadline?:number; hardExpires?:number; expires:number};
 export interface Store {
  get<T>(key:string):Promise<T|undefined>;
  put<T>(key:string,value:T):Promise<void>;
@@ -42,11 +42,11 @@ async function body(req:Request):Promise<Record<string,unknown>|null>{
 function validName(value:unknown):value is string{
  return typeof value==='string'&&value.trim().length>=2&&value.trim().length<=32&&!/[\u0000-\u001f\u007f]/.test(value);
 }
-function view(s:RecordState,p:string){
+function view(s:RecordState,p:string,spectator=false){
  const name=(digest?:string)=>digest===s.host.digest?s.host.name:digest===s.guest?.digest?s.guest?.name??null:null;
- const projected=s.room?projectRoom(s.room,p):null;
+ const projected=s.room?projectRoom(s.room,spectator?undefined:p):null;
  const football=s.football??s.completed?.after.match??(s.room?exhibitionStart():null);
- return {phase:s.room?.phase??'lobby',names:{offense:s.room?name(s.room.seats.offense):s.host.name,defense:s.room?name(s.room.seats.defense):null},team:p===s.host.digest?'home':'away',side:projected?.side??(p===s.host.digest?'offense':'defense'),match:projected,football,completed:s.completed?{round:s.completed.round,outcome:s.completed.after.outcome,endReason:s.completed.replay.endReason,frames:s.completed.replay.frames.length}:null,canContinue:Boolean(s.completed&&football&&canPlay(football)),nextReady:{self:Boolean(s.readyNext?.includes(p)),count:s.readyNext?.length??0,deadline:s.nextDeadline??null},expires:s.expires,serverNow:Date.now()};
+ return {phase:s.room?.phase??'lobby',names:{offense:s.room?name(s.room.seats.offense):s.host.name,defense:s.room?name(s.room.seats.defense):null},spectator,team:spectator?null:p===s.host.digest?'home':'away',side:spectator?null:projected?.side??(p===s.host.digest?'offense':'defense'),match:projected,football,completed:s.completed?{round:s.completed.round,outcome:s.completed.after.outcome,endReason:s.completed.replay.endReason,frames:s.completed.replay.frames.length}:null,canContinue:Boolean(!spectator&&s.completed&&football&&canPlay(football)),nextReady:{self:Boolean(s.readyNext?.includes(p)),count:s.readyNext?.length??0,deadline:s.nextDeadline??null},expires:s.expires,serverNow:Date.now()};
 }
 export class EndzoneRoom {
  constructor(private ctx:Context){}
@@ -92,16 +92,32 @@ export class EndzoneRoom {
    const p=await principal(req);
    return this.ctx.blockConcurrencyWhile(async()=>{
      const now=Date.now();let s=await this.ctx.storage.get<RecordState>(key);
-     if(s&&path!=='/create'&&path!=='/join'&&(!p||(p!==s.host.digest&&p!==s.guest?.digest)))return fail('NOT_SEATED',403);
+     const watchRoute=path==='/watch'||path==='/watch-state'||path==='/watch-replay'||path==='/unwatch';
+     if(s&&watchRoute){if(!p||!s.allowSpectators)return fail('WATCH_DENIED',403);if(path!=='/watch'&&!s.spectators?.includes(p))return fail('WATCH_DENIED',403);}
+     if(s&&!watchRoute&&path!=='/create'&&path!=='/join'&&(!p||(p!==s.host.digest&&p!==s.guest?.digest)))return fail('NOT_SEATED',403);
      if(s)s=(await this.refresh(s,now))??undefined;
      if(path==='/create'&&req.method==='POST'){
        if(s)return fail('ROOM_EXISTS',409);
        if(!validName(input?.name))return fail('INVALID_NAME');
        const secret=p?req.headers.get('Authorization')!.slice(7):token(), d=await digest(secret);
-       s={host:{digest:d,name:input.name.trim()},hardExpires:now+ROOM_MAX_AGE,expires:now+lobbyTTL};
+       s={host:{digest:d,name:input.name.trim()},allowSpectators:input.allowSpectators===true,spectators:[],hardExpires:now+ROOM_MAX_AGE,expires:now+lobbyTTL};
        await this.save(s);return reply({seatToken:secret,state:view(s,d)},201);
      }
      if(!s)return fail('ROOM_NOT_FOUND',404);
+     if(watchRoute){
+       if(!p||!s.allowSpectators)return fail('WATCH_DENIED',403);
+       if(path==='/watch'&&req.method==='POST'){
+         const watchers=new Set(s.spectators??[]);
+         if(!watchers.has(p)&&watchers.size>=8)return fail('WATCH_FULL',409);
+         watchers.add(p);s={...s,spectators:[...watchers]};await this.save(s);
+         return reply({state:view(s,p,true)});
+       }
+       if(!s.spectators?.includes(p))return fail('WATCH_DENIED',403);
+       if(path==='/watch-state'&&req.method==='GET')return reply({state:view(s,p,true)});
+       if(path==='/watch-replay'&&req.method==='GET')return s.completed?reply({play:s.completed}):fail('PLAY_NOT_COMPLETE',409);
+       if(path==='/unwatch'&&req.method==='POST'){s={...s,spectators:s.spectators.filter(x=>x!==p)};await this.save(s);return reply({closed:true});}
+       return fail('METHOD_NOT_ALLOWED',405);
+     }
      if(path==='/join'&&req.method==='POST'){
        if(!validName(input?.name))return fail('INVALID_NAME');
        if(p&&(p===s.host.digest||p===s.guest?.digest))return reply({state:view(s,p)});
@@ -151,7 +167,7 @@ export default {
    const cors={'Access-Control-Allow-Origin':allowed,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Vary':'Origin'};
    const respond=(r:Response)=>{const out=new Response(r.body,r);for(const [k,v] of Object.entries(cors))out.headers.set(k,v);return out;};
    if(req.method==='OPTIONS')return respond(new Response(null,{status:204}));
-   if(url.pathname==='/health'&&req.method==='GET')return respond(reply({service:'endzone-preview',protocol:2,enabled:env.ENDZONE_PREVIEW_ENABLED==='true'}));
+   if(url.pathname==='/health'&&req.method==='GET')return respond(reply({service:'endzone-preview',protocol:2,spectators:true,enabled:env.ENDZONE_PREVIEW_ENABLED==='true'}));
    if(env.ENDZONE_PREVIEW_ENABLED!=='true')return respond(fail('PREVIEW_DISABLED',503));
    try{
     const ip=req.headers.get('CF-Connecting-IP');
@@ -162,15 +178,16 @@ export default {
     if(!/^Bearer [a-f0-9]{64}$/.test(auth))return respond(fail('NOT_SEATED',403));
     if(!(await env.ENDZONE_TRAFFIC.limit({key:'endzone:seat:'+await digest(auth.slice(7))})).success)return respond(fail('RATE_LIMITED',429));
     const join=/^\/rooms\/([0-9]{6})\/join$/.exec(url.pathname);
-    const m=/^\/rooms\/([a-f0-9]{64})\/(state|choose|leave|replay|next)$/.exec(url.pathname);
+    const watch=/^\/rooms\/([0-9]{6})\/watch$/.exec(url.pathname);
+    const m=/^\/rooms\/([a-f0-9]{64})\/(state|choose|leave|replay|next|watch-state|watch-replay|unwatch)$/.exec(url.pathname);
     const create=url.pathname==='/rooms'&&req.method==='POST';
-    if(create||join&&req.method==='POST'||m?.[2]==='leave'&&req.method==='POST'){
-      const path=create?'create':join?'join/'+join[1]:'leave/'+m![1];
+    if(create||(join||watch)&&req.method==='POST'||m?.[2]==='leave'&&req.method==='POST'){
+      const path=create?'create':join?'join/'+join[1]:watch?'watch/'+watch[1]:'leave/'+m![1];
       const stub=env.ENDZONE_REGISTRY.get(env.ENDZONE_REGISTRY.idFromName('endzone-preview-v1'));
       return respond(await stub.fetch(new Request('https://endzone.internal/'+path,req)));
     }
     if(!m)return respond(fail('NOT_FOUND',404));
-    if((m[2]==='state'||m[2]==='replay')?req.method!=='GET':req.method!=='POST')return respond(fail('METHOD_NOT_ALLOWED',405));
+    if((['state','replay','watch-state','watch-replay'].includes(m[2]))?req.method!=='GET':req.method!=='POST')return respond(fail('METHOD_NOT_ALLOWED',405));
     if(!/^Bearer [a-f0-9]{64}$/.test(req.headers.get('Authorization')??''))return respond(fail('NOT_SEATED',403));
     const stub=env.ENDZONE_ROOMS.get(env.ENDZONE_ROOMS.idFromString(m[1]));
     return respond(await stub.fetch(new Request('https://endzone.internal/'+m[2],req)));
