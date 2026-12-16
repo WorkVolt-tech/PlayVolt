@@ -892,7 +892,10 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
    let j=1;while(j<keys.length-1&&u>keys[j][0])j++;
    const a=keys[j-1],b=keys[j],k=clamp((u-a[0])/(b[0]-a[0])),e=k*k*(3-2*k);
    const v=a.slice(1).map((n,i)=>n+(b[i+1]-n)*e);
-   return {near:[v[0],v[1]],far:[v[2],v[3]],hipX:v[4],hipY:v[5],tilt:v[6],head:v[7],freeArm:v[8]};
+   // Keep the pelvis centered during attacks. The previous back/forward
+   // hip keys repeatedly pumped the waist while the shoulders stayed fixed.
+   // Weight and follow-through remain in the feet, knees and free arm.
+   return {near:[v[0],v[1]],far:[v[2],v[3]],hipX:0,hipY:0,tilt:v[6],head:v[7],freeArm:v[8]};
  }
  export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   if(kit?.evolution){const {id,col}=kit.evolution;ctx.save();ctx.globalAlpha=.5;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(sx,y+23,17,4,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=.7;
@@ -1128,15 +1131,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
 
   ctx.save(); ctx.translate(bodyShift, upY - LIFT);
   ctx.save();
-  if(combatPose){
-    // Anchor the chest at shoulder height and move its waist toward the
-    // animated hip. A tapered affine shear keeps armor joined to the legs
-    // without moving either weapon hand, the head or shoulder pads.
-    const span=16.6;
-    ctx.translate(0,-12);
-    ctx.transform(1,0,combatPose.hipX/span,1+combatPose.hipY/span,0,0);
-    ctx.translate(0,12);
-  }
+  // Keep the armored torso rigid and centered over the pelvis during attacks.
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
   ctx.restore();
   // Shoulder-mounted tube is above the armor but behind the head.
