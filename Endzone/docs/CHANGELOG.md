@@ -92,3 +92,6 @@
 
 ## 0.1.27 — Franchise identity customization
 - Roster migration checks and build passed. Added original crest presets, home/away uniform previews and stadium identity with revision-checked staged persistence. New tests pending; actual database activation and facility mechanics deferred.
+
+## 0.1.28 — Franchise records and finances foundation
+- Branding SQL tests passed. Added independent franchise XP/records/reputation, private replay-safe career result settlement, cap synchronization, opening financial ledger and owner-only dashboard. No live reward source or revenue/payroll settlement yet; database activation and new checks pending.
