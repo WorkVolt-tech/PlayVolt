@@ -83,3 +83,6 @@
 
 ## 0.1.24 — Coach persistence staging migration
 - 73 prior tests passed; specialization TypeScript build error corrected. Prepared transactional coach allocation migration with idempotent request ledger, permissions and isolated PostgreSQL CI. Shared database unchanged; deployment and persistent dashboard pending.
+
+## 0.1.25 — Coach allocation dashboard and starting roster preview
+- Previous 73 tests/build and isolated SQL checks passed. Added RPC-backed progression controls with safe unavailable state and same-intent retry; 32-player AI roster/depth chart planning and validation. Roster preview unsaved; database activation and new CI pending.
