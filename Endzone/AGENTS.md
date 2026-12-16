@@ -1,6 +1,6 @@
 # AGENTS.md — PlayVolt Endzone
 
-Last updated: 2026-12-16 | Revision: 1.1 | Owner: Maxo / PlayVolt
+Last updated: 2026-12-16 | Revision: 1.2 | Owner: Maxo / PlayVolt
 Status: Concept and brand approved; implementation not started. This is the durable project specification and agent handoff, not an assertion that features exist.
 
 ## 1. Mandatory agent workflow
@@ -8,6 +8,7 @@ Status: Concept and brand approved; implementation not started. This is the dura
 - Treat the owner-approved product direction below as the baseline. Do not silently remove or alter approved behavior. Numerical balancing proposals are configurable and may be tuned with evidence; log meaningful changes and owner decisions.
 - When Maxo says “next,” identify the earliest unblocked incomplete task, implement a coherent slice, test it, update this checklist and handoff, and report the actual branch, commit, test results and preview URL if available.
 - Make surgical changes, preserve unrelated working features, and keep a clear diff. Use separate preview/staging resources from production; share a working preview before merging/deploying main unless owner explicitly requests production. Never invent a preview URL, commit, deployment or test result.
+- **Permanent preview URL (mandatory):** Establish one stable, dedicated Endzone preview/staging URL during P02 (use a persistent preview branch alias or dedicated staging deployment). Record its exact verified URL in this file under the handoff. Redeploy every test build to that same URL; always give Maxo that URL for testing, never rotating per-commit or per-deployment links. Keep preview resources separate from production. Verify the stable URL serves the intended build and report its commit; do not publish to production without the owner's approval unless explicitly instructed. If the stable URL is unavailable, repair it or report the blocker; never silently replace it. Any permanent URL change requires Maxo's approval. Preview URL: pending first deployment; do not invent one.
 - No completion claim without evidence. Use [ ] pending, [x] completed only after verification; record in-progress/blocked items in the handoff. Report failures and steps to reproduce. Never lose a blocker or previously reported bug when moving to a new feature.
 - Keep this file current in every meaningful change. Record decision, task ID, changed paths, test commands/results, remaining risks, commit/branch and next steps. Keep detailed specs in docs/ when this file becomes unwieldy, but retain index and tracking here. No secrets in code, commits, logs or documentation.
 - Mobile-first: core actions must fit viewport without unnecessary scrolling; support safe areas, touch, keyboard, responsive landscape/portrait layouts and accessible text. EN/FR strings externalized from day one. No destructive production operation or account/data reset without explicit authorization.
@@ -174,18 +175,20 @@ Athlete: participation 100; completed pass 10; reception 20; TD 100; block 15; t
 Coach: match 150; win 250; stronger opponent 400; legitimate signing 50; developing athlete by 10 levels 300; facility upgrade 100; profitable season 1000; playoffs 1500; division championship 3000; league championship 5000; world championship 15000. Prevent arranged matches and repeated transactions exploiting XP.
 
 ## 8. Open decisions and dependencies
-- Repository location/permissions, actual deployment/database project, shared account integration contract, approved asset import. No repository or deployment confirmed yet.
+- Repository confirmed: WorkVolt-tech/PlayVolt, project directory Endzone/, branch main. Actual deployment/database project, stable preview URL, shared account integration contract and approved asset import remain pending.
 - Exact injury rates, recovery timing, injured-reserve rules and medical progression modifiers; exact rules variants (penalties, OT), play clock/quarter timing, skill rank effects, XP curves, franchise XP, season cadence, aging and retirement pacing, career switch/deletion policy, league cap formula, contract term/guarantee and roster policies, staff/market pricing, matchmaking fairness, economy recovery, TV packaging. These are implementation/balance decisions, not permission to omit approved features.
 - Start with a small real playable 11v11 slice after foundation; validate simulated movement, blocking, passing and tackles, plus two-client synchronization before expanding content. Keep all later phases on the checklist.
 
 ## 9. Handoff / current status
 - Completed: approved concept, brand/logo, career model, financial and progression direction, master checklist created.
-- Pending: all coding, repo setup, asset import, database, deployment, playtesting. No runtime tests have been performed.
-- Blocker: no accessible Endzone repository found in connected GitHub installation; no repository creation operation available through current connector. Commit this file to root of the project repository once available. A durable copy may be retained in the user's Library/downloads.
-- Next task: P01 remaining repository/asset setup, then P02 project foundation. Do not start by building a client-only football game that will require multiplayer retrofit.
+- Pending: all coding, asset import, database, deployment, stable preview URL and playtesting. No runtime tests have been performed.
+- Repository setup completed: Endzone/AGENTS.md created on main in commit 6364481b06cab625eb7abf50aed152d467779a86 and verified. Stable preview URL: PENDING (establish during P02); no deployment exists yet.
+- Next task: P01 remaining asset import, then P02 project foundation including the permanent preview URL. Do not start by building a client-only football game that will require multiplayer retrofit.
 
 ### Update log template (append each session)
 Date | task ID | status | decision/change | paths | branch/commit | tests and evidence | preview/deployment | blockers | next action
 2026-12-16 | P01 | partial | initial approved master spec | AGENTS.md | not committed | checklist review only | none | repository unavailable | establish repo, import logo, initialize P02
 
 2026-12-16 | P12 | planned | owner reconfirmed injuries; expanded mandatory injury, medical recovery, substitution, persistence and contract requirements | AGENTS.md | not committed | documentation review only | none | repository unavailable | implement alongside P12 and match/roster foundations
+
+2026-12-16 | P01/P02 | planned | Owner requires one permanent preview URL for all testing; repository folder confirmed | Endzone/AGENTS.md | main | documentation update | stable URL pending first deployment | no deployment yet | establish and record stable preview URL during P02
