@@ -780,7 +780,36 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
    air:poseKeys(airborne,[-8,8,6,8,-.6,0,-.09,.2,1.2],[-11,13,9,9,1,0,.16,.3,2.5],[-10,15,8,14,1,.5,.12,.3,2.3]),
    up:poseKeys(neutral,[-6,19,5,19,-.7,1.1,.08,.3,2.1],[-8,19,9,19,.8,-1.3,-.13,-.5,1],[-7,19,8,19,.8,-.6,-.1,-.2,1.2])
  };
- const BODY_KEYS_BY_WEAPON={sword:SWORD_BODY_KEYS,scythe:SCYTHE_BODY_KEYS,greatsword:GREATSWORD_BODY_KEYS,daggers:DAGGER_BODY_KEYS};
+ const SPEAR_BODY_KEYS={
+   P1:poseKeys(neutral,[-8,19,5,19,-1.7,1,-.11,.3,1.3],[-11,19,12,19,2.4,1,.19,.4,2.4],[-10,19,11,19,1.8,.8,.12,.2,2.2]),
+   P2:poseKeys(neutral,[-9,19,6,19,-1.4,1.2,-.1,.4,1.3],[-12,19,11,19,2.5,.8,.18,.3,2.4],[-10,19,10,19,1.5,.6,.1,.2,2.2]),
+   P3:[[0,...neutral],[.25,-8,19,5,19,-1.5,1,-.1,.3,1.3],[.32,-11,19,11,19,2,1,.18,.3,2.3],[.39,-9,19,8,19,-.8,1,-.08,.2,1.4],[.5,-12,19,12,19,2.5,1,.2,.4,2.5],[.68,-10,19,11,19,1.8,.8,.12,.2,2.2],[1,...neutral]],
+   P4:poseKeys(neutral,[-8,19,6,19,-1.5,1,-.08,.3,1.4],[-11,19,10,19,1.8,-.8,-.09,-.4,2.1],[-10,19,10,19,1.5,0,-.05,-.2,2]),
+   P5:poseKeys(neutral,[-11,19,6,19,-2.8,2,-.15,.6,1.2],[-13,19,13,19,3.5,2,.26,.6,2.8],[-13,19,12,19,3,2.4,.23,.7,2.6]),
+   crouch:poseKeys(low,[-10,19,7,19,-1.2,.7,-.07,.3,1.3],[-12,19,11,19,2,1,.19,.4,2.4],[-11,19,10,19,1.5,1,.13,.4,2.3]),
+   air:poseKeys(airborne,[-8,9,6,8,-1,0,-.1,.2,1.4],[-10,15,7,12,1,1,.18,.4,2.4],[-9,15,6,13,.8,.6,.1,.3,2.2]),
+   up:poseKeys(neutral,[-8,19,5,19,-1,2,.1,.5,1.5],[-10,19,9,19,1,-1.5,-.16,-.6,2],[-9,19,8,19,.6,-.7,-.1,-.3,2])
+ };
+ const AXE_BODY_KEYS={
+   A1:poseKeys(neutral,[-9,19,5,19,-1.9,2,-.13,.5,1],[-11,19,11,19,2.2,2,.22,.6,2.7],[-12,19,11,19,2.5,2.5,.24,.8,2.8]),
+   A2:poseKeys(neutral,[-10,19,6,19,-1.5,2.3,.15,.7,2.4],[-10,19,11,19,1.6,-.8,-.15,-.4,.9],[-10,19,10,19,1.8,0,-.1,-.2,1]),
+   A3:poseKeys(neutral,[-11,19,7,19,-2.5,2.8,-.18,.8,1],[-13,19,12,19,2.8,2.8,.28,.8,2.8],[-13,19,12,19,3,3.6,.29,1,2.9]),
+   crouch:poseKeys(low,[-10,19,7,19,-1.4,.8,-.1,.4,1.2],[-12,19,10,19,2,1.7,.19,.6,2.6],[-11,19,11,19,2,2,.2,.7,2.6]),
+   air:poseKeys(airborne,[-9,9,7,8,-1,0,-.13,.3,1.2],[-11,16,8,10,1.2,1,.2,.5,2.6],[-10,16,7,14,1.1,1,.15,.4,2.4]),
+   up:poseKeys(neutral,[-9,19,6,19,-1.5,2,.12,.6,2.4],[-11,19,9,19,1.5,-1.2,-.17,-.5,.8],[-9,19,10,19,1,-.6,-.1,-.3,1])
+ };
+ const BOX_READY=[-6,19,5,19,0,1,0,.3,.45];
+ const GAUNTLET_BODY_KEYS={
+   F1:poseKeys(BOX_READY,[-7,19,5,19,-.8,1,-.08,.3,.45],[-9,19,10,19,1.9,1,.18,.4,.4],[-8,19,8,19,1,.8,.1,.3,.45]),
+   F2:poseKeys(BOX_READY,[-7,19,5,19,-.9,1,-.09,.3,.45],[-10,19,10,19,2,1,.2,.4,.4],[-8,19,9,19,1.2,.8,.11,.3,.45]),
+   F3:poseKeys(BOX_READY,[-8,19,6,19,-1.3,1.4,.11,.4,.45],[-11,19,10,19,2.4,1,.23,.4,.4],[-10,19,9,19,1.7,1,.16,.4,.45]),
+   F4:poseKeys(BOX_READY,[-8,19,6,19,-1.1,2.4,.13,.7,.45],[-10,19,9,19,1.3,-1.3,-.17,-.6,.4],[-9,19,8,19,1,-.6,-.1,-.3,.45]),
+   F5:poseKeys(BOX_READY,[-10,19,7,19,-2,3,.17,.8,.45],[-12,19,11,19,2,-1.8,-.2,-.7,.4],[-10,19,10,19,1.6,-.6,-.12,-.3,.45]),
+   crouch:poseKeys(low,[-9,19,7,19,-1,.7,-.08,.3,.45],[-11,19,10,19,2,1,.18,.4,.4],[-10,19,9,19,1.4,.8,.12,.3,.45]),
+   air:poseKeys(airborne,[-8,9,7,8,-.6,0,-.08,.2,.45],[-10,12,8,10,1.5,0,.18,.3,.4],[-9,14,7,13,1,.6,.1,.3,.45]),
+   up:poseKeys(airborne,[-8,12,6,10,-1,1,.1,.4,.45],[-10,9,8,7,1,-1,-.19,-.6,.4],[-9,10,7,9,.7,-.5,-.11,-.3,.45])
+ };
+ const BODY_KEYS_BY_WEAPON={sword:SWORD_BODY_KEYS,scythe:SCYTHE_BODY_KEYS,greatsword:GREATSWORD_BODY_KEYS,daggers:DAGGER_BODY_KEYS,spear:SPEAR_BODY_KEYS,axe:AXE_BODY_KEYS,gauntlets:GAUNTLET_BODY_KEYS};
  function combatBodyPose(type,atk){
    const d=atk?.def, keys=BODY_KEYS_BY_WEAPON[type]?.[d?.id];
    if(!keys||!Number.isFinite(atk.t)||!(d.a0>0&&d.a1>d.a0&&d.dur>d.a1))return null;
@@ -869,7 +898,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
   else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
   else { f1 = [-4, 19]; f2 = [4, 19]; }
-  if (combatPose && (p.onGround || p.atk.def.id==='air')) { f1=combatPose.near; f2=combatPose.far; }
+  if (combatPose && (p.onGround || p.atk.def.id==='air' || (w.type==='gauntlets' && p.atk.def.id==='up'))) { f1=combatPose.near; f2=combatPose.far; }
   if (cr > .01 && p.onGround && !run && !combatPose) { f1 = [f1[0] + (8 - f1[0]) * cr, 19]; f2 = [f2[0] + (-6.5 - f2[0]) * cr, 19]; }   // wide, low stance
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
   const sleeve = W ? 'rgba(80,110,200,.5)' : chest.body, glove = W ? 'rgba(120,150,230,.6)' : gear.hands.color;
