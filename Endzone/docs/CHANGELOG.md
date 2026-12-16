@@ -122,3 +122,6 @@
 
 ## 0.1.37 — Special teams regression correction and session store
 - Prior CI failed eight tests, SQL passed. Fixed missing options declaration and forwarding. Added transaction-based career session repository and atomic/retry/rollback tests. New CI pending, live durable binding and rewards/recovery still gated.
+
+## 0.1.38 — Career match reward foundation
+- 109 tests/build, isolated SQL and multiplayer checks passed. Added actual per-round participation tracking and completed-match reward planner, private atomic two-franchise settlement with duplicate/conflict protection. New CI pending. Athlete payout, verified health/recovery and runtime activation still pending.
