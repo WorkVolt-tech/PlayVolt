@@ -56,3 +56,6 @@
 
 ## 0.1.15 — Spectator mode
 - Host opt-in read-only spectator access by invitation code; bounded seats, protected selections, replay and non-destructive spectator departure. Fixed missing timeout constant import in prior recovery test. New CI/deploy pending.
+
+## 0.1.16 — Spectator player camera
+- Follow an on-field formation slot with target highlight and safe ball fallback; live spectator permission and replay checks added. Persistent athlete-linked tracking and new CI pending.

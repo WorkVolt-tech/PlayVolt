@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 const BASE='https://playvolt-endzone-room-preview.ancmarx.workers.dev';
 const ORIGIN='https://playvolt-endzone-preview.pages.dev';
-const first=randomBytes(32).toString('hex'),second=randomBytes(32).toString('hex');
+const first=randomBytes(32).toString('hex'),second=randomBytes(32).toString('hex'),spectator=randomBytes(32).toString('hex');
 let id;
 async function request(path,token,body,status=200){
  const headers={Origin:ORIGIN,...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})};
@@ -14,19 +14,22 @@ async function request(path,token,body,status=200){
 }
 try{
  const health=await request('/health');assert.equal(health.enabled,true);assert.equal(health.protocol,2);
- const created=await request('/rooms',first,{name:'QA Home'},201);id=created.roomId;
+ const created=await request('/rooms',first,{name:'QA Home',allowSpectators:true},201);id=created.roomId;
  assert.match(created.roomCode,/^\d{6}$/);assert.match(id,/^[0-9a-f]{64}$/);
  const joined=await request('/rooms/'+created.roomCode+'/join',second,{name:'QA Away'},201);
  assert.equal(joined.roomId,id);assert.equal(joined.state.team,'away');
  const path='/rooms/'+id;
+ if(health.spectators){const watched=await request('/rooms/'+created.roomCode+'/watch',spectator,{});assert.equal(watched.state.spectator,true);assert.equal(watched.state.team,null);}
  await request(path+'/state',null,undefined,403);
  const lockedFirst=await request(path+'/choose',first,{round:1,requestId:'home-1',play:'inside-run'});
  assert.equal(lockedFirst.state.match.ownPlay,'inside-run');
  const privateView=await request(path+'/state',second);assert.equal(privateView.state.match.ownPlay,null);assert.equal(privateView.state.match.revealed,null);
+ if(health.spectators){const watch=await request(path+'/watch-state',spectator);assert.equal(watch.state.match.ownPlay,null);assert.equal(watch.state.match.revealed,null);assert.deepEqual(watch.state.match.options,[]);await request(path+'/choose',spectator,{round:1,requestId:'watcher',play:'zone'},403);await request(path+'/leave',spectator,{},403);}
  const locked=await request(path+'/choose',second,{round:1,requestId:'away-1',play:'zone'});
  assert.equal(locked.state.football.playNumber,1);
  const [a,b]=await Promise.all([request(path+'/replay',first),request(path+'/replay',second)]);
  assert.deepEqual(a,b);assert.equal(a.play.replay.frames[0].players.length,22);
+ if(health.spectators){assert.deepEqual(await request(path+'/watch-replay',spectator),a);await request(path+'/unwatch',spectator,{});await request(path+'/watch-state',spectator,undefined,403);console.log('Live read-only spectator privacy, replay and leave verified.');}
  const restored=await request(path+'/state',first);assert.deepEqual(restored.state.football,locked.state.football);
  const retry=await request(path+'/choose',second,{round:1,requestId:'away-1',play:'zone'});
  assert.deepEqual(retry.state.football,locked.state.football);

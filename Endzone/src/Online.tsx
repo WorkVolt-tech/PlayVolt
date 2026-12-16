@@ -6,6 +6,7 @@ import {formation,TICK_SECONDS,type Frame} from '../shared/simulation';
 import {yardsToGo,type Match} from '../shared/football';
 import {sampleFrame} from './playback';
 import {Field} from './Field';
+import {playerKey,cameraTarget} from './watchCamera';
 import type {CompletedPlay} from '../server/exhibition';
 
 function initialFrame(match:Match):Frame{const players=formation(match).map(({rating:_,...p})=>p);return {tick:0,players,ball:{x:players[0].x,y:players[0].y,holder:players[0].id,flight:false}};}
@@ -14,12 +15,13 @@ export function Online({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const t=onlineCopy[lang],p=practiceCopy[lang];
  const [seat,setSeat]=useState<SeatSession|null>(readSeat),[state,setState]=useState<RoomState|null>(null);
  const [name,setName]=useState(''),[code,setCode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState<'failed'|'expired'|'health'|null>(null),[offline,setOffline]=useState(false),[enabled,setEnabled]=useState<boolean|null>(null),[probe,setProbe]=useState(0),[copied,setCopied]=useState(false);
+ const [followKey,setFollowKey]=useState('');
  const [allowSpectators,setAllowSpectators]=useState(false),[watchAvailable,setWatchAvailable]=useState(false);
  const [play,setPlay]=useState<CompletedPlay|null>(null),[tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false),[remaining,setRemaining]=useState(0);
  const guard=useRef(0),mutating=useRef(false),alive=useRef(true),lastVersion=useRef(-1),pending=useRef<{round:number;play:Play;requestId:string}|null>(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;guard.current++;};},[]);
  const apply=(s:RoomState)=>{const version=s.match?.version??-1;if(version<lastVersion.current)return;lastVersion.current=version;setState(s);setRemaining(Math.max(0,Math.ceil(((s.phase==='locked'?s.nextReady.deadline??s.serverNow:s.match?.deadline??s.serverNow)-s.serverNow)/1000)));};
- function clearSeat(){guard.current++;lastVersion.current=-1;pending.current=null;saveSeat(null);setSeat(null);setState(null);setPlay(null);setPlaying(false);setOffline(false);}
+ function clearSeat(){guard.current++;lastVersion.current=-1;pending.current=null;saveSeat(null);setSeat(null);setState(null);setFollowKey('');setPlay(null);setPlaying(false);setOffline(false);}
  useEffect(()=>{if(!API){setEnabled(false);return;}const controller=new AbortController();setEnabled(null);
  roomRequest<{enabled:boolean;spectators?:boolean}>(API,'/health',{signal:controller.signal}).then(x=>{if(!controller.signal.aborted){setEnabled(x.enabled===true);setWatchAvailable(x.spectators===true);}}).catch(()=>{if(!controller.signal.aborted){setEnabled(false);setError('health');}});return()=>controller.abort();},[probe]);
  useEffect(()=>{
@@ -76,10 +78,11 @@ export function Online({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   {enabled===null?<p role="status">{t.load}</p>:!enabled?<><p>{t.unavailable}</p>{API&&<button onClick={()=>setProbe(v=>v+1)}>{t.retry}</button>}</>:!seat?<div className="auth-form"><label>{t.name}<input value={name} maxLength={32} autoComplete="nickname" onChange={e=>setName(e.target.value)}/></label>{watchAvailable&&<label><input type="checkbox" checked={allowSpectators} onChange={e=>setAllowSpectators(e.target.checked)}/>{t.allowWatch}</label>}<button className="primary" disabled={busy||name.trim().length<2} onClick={()=>void enter(false)}>{t.create}</button><label>{t.code}<input value={code} maxLength={6} inputMode="numeric" autoCapitalize="none" spellCheck={false} onChange={e=>setCode(e.target.value)}/></label><button disabled={busy||name.trim().length<2||!validRoomCode(code.trim())} onClick={()=>void enter(true)}>{t.join}</button>{watchAvailable&&<button disabled={busy||!validRoomCode(code.trim())} onClick={()=>void enter(false,true)}>{t.watch}</button>}</div>:!state?<p role="status">{t.load}</p>:state.phase==='lobby'?<div className="online-lobby"><h2>{t.waiting}</h2><input aria-label={t.code} readOnly value={seat.roomCode} onFocus={e=>e.target.select()}/><button onClick={()=>void copyCode()}>{copied?t.copied:t.share}</button></div>:display&&frame&&state.match?<div className="online-game">
    <div className="practice-score"><span>{p.home} <b>{display.score.home}</b></span><span>Q{display.quarter} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {p.away}</span></div>
    <div className="practice-status"><span>{t.round} {state.match.round} · {seat.spectator?t.spectating:t.team+' '+(state.team==='home'?p.home:p.away)+' · '+(state.side==='offense'?p.offense:p.defense)}</span><span>{p.down} {display.down} · {Math.ceil(yardsToGo(display))} {p.yard}</span></div>
-   <Field frame={frame} match={activePlay?.before??display} full={full} label={p.field}/>
+   <Field frame={frame} match={activePlay?.before??display} full={full} label={p.field} followKey={seat.spectator?followKey:undefined}/>
    <div className="online-actions">
     <div className="practice-event" role="status">{state.phase==='selection'?seat.spectator?t.watchingSelection:state.match.ownPlay?t.locked:t.choose:activePlay?completed?outcomeCopy[lang][activePlay.after.outcome]:event?eventCopy[lang][event.kind]:p.running:t.notReady}</div>
     {state.phase==='selection'&&!seat.spectator?<><div className="practice-status"><span>{remaining}{t.seconds}</span><span>{state.match.ready[state.side==='offense'?'defense':'offense']?t.opponentReady:t.opponentWaiting}</span></div><div className="online-choices">{state.match.options.map(choice=><button key={choice} aria-pressed={state.match?.ownPlay===choice} disabled={busy||Boolean(state.match?.ownPlay)||remaining===0} onClick={()=>choose(choice)}>{label(lang,choice)}</button>)}</div></>:<><div className="online-choices">{activePlay&&<button disabled={!completed} onClick={()=>{setTick(0);setPlaying(true);}}>{t.replay}</button>}{state.canContinue&&<button className="primary" disabled={busy||!completed||state.nextReady.self} onClick={()=>void action('next',{round})}>{state.nextReady.self?t.nextWaiting+(state.nextReady.deadline?' · '+remaining+t.seconds:''):t.next}</button>}</div>{!state.canContinue&&completed&&(match?.phase==='finished'||match?.phase==='overtime-pending')&&<p>{match?.phase==='overtime-pending'?t.ot:t.complete}</p>}</>}
+    {seat.spectator&&<label className="watch-camera">{t.followPlayer}<select value={followKey} onChange={e=>{setFollowKey(e.target.value);setFull(false);}}><option value="">{t.followBall}</option>{followKey&&!cameraTarget(frame,followKey)&&<option value={followKey}>{t.playerOffField}</option>}{frame.players.map(player=><option key={playerKey(player)} value={playerKey(player)}>{player.team==='home'?p.home:p.away} · {player.role} #{player.id.slice(1)}</option>)}</select></label>}
     <button onClick={()=>setFull(v=>!v)}>{full?p.follow:p.full}</button>
    </div>
   </div>:null}

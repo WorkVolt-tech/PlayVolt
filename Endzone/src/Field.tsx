@@ -1,11 +1,12 @@
 import React from 'react';
 import {FIELD_WIDTH,type Frame} from '../shared/simulation';
 import {direction,type Match} from '../shared/football';
+import {cameraCenter,playerKey} from './watchCamera';
 
 const lines=Array.from({length:21},(_,i)=>i*5);
 const hashes=Array.from({length:99},(_,i)=>i+1);
-export function Field({frame,match,full,label}:{frame:Frame;match:Match;full:boolean;label:string}){
- const length=full?120:62,center=full?50:Math.max(21,Math.min(79,frame.ball.x));
+export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Match;full:boolean;label:string;followKey?:string}){
+ const length=full?120:62,center=cameraCenter(frame,full,followKey);
  const left=full?-10:center-length/2;
  const viewBox=[left,-3,length,FIELD_WIDTH+6].join(' ');
  return <svg className="endzone-field" role="img" aria-label={label} viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
@@ -27,6 +28,7 @@ export function Field({frame,match,full,label}:{frame:Frame;match:Match;full:boo
    const carrier=frame.ball.holder===p.id;
    return <g key={p.id} transform={'translate('+p.x+' '+p.y+')'}>
     <ellipse rx="1.05" ry=".75" fill="#092c20" opacity=".55" transform="translate(.18 .22)"/>
+    {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
     {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
     <g transform={'rotate('+angle+')'}>
      <rect x="-.7" y={big?-1.02:-.84} width="1.25" height={big?2.04:1.68} rx=".42" fill={c} stroke="#102335" strokeWidth=".13"/>
