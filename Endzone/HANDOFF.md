@@ -20,3 +20,8 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Previous commit 8ebe6b4 passed GitHub Endzone checks (run 49893019586) and Cloudflare Pages deploy 01268b3f-e84c-458b-a99a-e7da747ba8f5 on permanent preview.
 - Added isolated SQLite Durable Object adapter, bounded commands, temporary guest seat tokens (hashed at rest), serialized storage, deadline alarms, room closure/expiry, reconnect snapshot and tests. One exhibition play only; no database writes, XP, settlement or live client yet. The worker is NOT deployed and public routes default disabled. Do not expose publicly before cross-room membership, abuse limits, account integration, host departure policy and UI tests are implemented.
 - Next: verify CI for this commit; implement shared football rules and real server settlement, integrate guest/account client and exercise two actual clients using an isolated deployment. Preserve same Pages URL. Production untouched.
+
+## 2026-12-16 — football rules slice
+- Previous server adapter CI passed (run 49896481323).
+- Added pure football settlement engine and tests in shared/football.ts and football.test.ts. See docs/FOOTBALL_RULES.md for exact preview assumptions and incomplete rules. Server still one-play and disabled; no DB writes or reward changes.
+- Next: implement fixed-tick, 22-athlete position/ball simulation with real movement, blocks, routes, pursuit, tackles and event-derived terminal result; wire trusted settlement into server. Then add preview client and two-client tests. Confirm new CI and Pages deployment. Full clock, penalty, overtime and special-teams behavior still pending.

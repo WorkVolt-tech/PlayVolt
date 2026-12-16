@@ -1,0 +1,126 @@
+// Pure authoritative football rules. The server simulation supplies terminal play events,
+// never the client. Absolute field coordinates: home attacks x=100, away attacks x=0.
+// Initial slice: fixed direction per team; no penalties, returns on scoring kicks or OT policy yet.
+export type Team = 'home'|'away';
+export type Phase = 'kickoff'|'free-kick'|'scrimmage'|'try'|'finished'|'overtime-pending';
+export type Down = 1|2|3|4;
+export type Quarter = 1|2|3|4;
+export type Match = {
+ phase:Phase; possession:Team; openingReceiver:Team; ball:number; lineToGain:number;
+ down:Down; quarter:Quarter; seconds:number; quarterSeconds:number;
+ score:Record<Team,number>; timeouts:Record<Team,number>; playNumber:number;
+};
+export type Result =
+ | {kind:'dead-ball';spot:number;elapsed:number}
+ | {kind:'incomplete';elapsed:number}
+ | {kind:'turnover';spot:number;elapsed:number}
+ | {kind:'punt';spot:number;elapsed:number}
+ | {kind:'field-goal';made:boolean;missSpot?:number;elapsed:number}
+ | {kind:'kickoff';spot:number;elapsed:number}
+ | {kind:'try';points:0|1|2};
+export type Outcome='kickoff'|'first-down'|'next-down'|'turnover'|'turnover-on-downs'|'touchdown'|'safety'|'punt'|'field-goal'|'missed-field-goal'|'try'|'touchback';
+export type Settlement={match:Match;outcome:Outcome;periodEnded:boolean};
+export const opponent=(team:Team):Team=>team==='home'?'away':'home';
+export const direction=(team:Team)=>team==='home'?1:-1;
+const goal=(team:Team)=>team==='home'?100:0;
+const own=(team:Team)=>goal(opponent(team));
+export const fromOwnGoal=(team:Team,yards:number)=>own(team)+direction(team)*yards;
+export const yardsToGo=(m:Match)=>Math.max(0,direction(m.possession)*(m.lineToGain-m.ball));
+export const winner=(m:Match):Team|null=>m.phase!=='finished'||m.score.home===m.score.away?null:m.score.home>m.score.away?'home':'away';
+function checkSpot(spot:number){
+ if(!Number.isFinite(spot)||spot<0||spot>100)throw new Error('INVALID_SPOT');
+ return spot;
+}
+function drive(m:Match,team:Team,spot:number):Match{
+ if(spot<=0||spot>=100)throw new Error('INVALID_DRIVE_SPOT');
+ const toGain=direction(team)*Math.min(10,Math.abs(goal(team)-spot));
+ return {...m,phase:'scrimmage',possession:team,ball:spot,lineToGain:spot+toGain,down:1};
+}
+function kick(m:Match,kicker:Team,free=false):Match{
+ const spot=fromOwnGoal(kicker,free?20:35);
+ return {...m,phase:free?'free-kick':'kickoff',possession:kicker,ball:spot,lineToGain:spot,down:1};
+}
+function addScore(m:Match,team:Team,points:number):Match{
+ return {...m,score:{...m.score,[team]:m.score[team]+points}};
+}
+function touchdown(m:Match,team:Team):Match{
+ const spot=fromOwnGoal(team,98);
+ return {...addScore(m,team,6),phase:'try',possession:team,ball:spot,lineToGain:goal(team),down:1};
+}
+export function createMatch(openingReceiver:Team='home',quarterSeconds=180):Match{
+ if(openingReceiver!=='home'&&openingReceiver!=='away')throw new Error('INVALID_TEAM');
+ if(!Number.isInteger(quarterSeconds)||quarterSeconds<30||quarterSeconds>900)throw new Error('INVALID_QUARTER_LENGTH');
+ return kick({phase:'kickoff',possession:opponent(openingReceiver),openingReceiver,ball:0,lineToGain:0,down:1,quarter:1,seconds:quarterSeconds,quarterSeconds,score:{home:0,away:0},timeouts:{home:3,away:3},playNumber:0},opponent(openingReceiver));
+}
+export function useTimeout(m:Match,team:Team):Match{
+ if(team!=='home'&&team!=='away')throw new Error('INVALID_TEAM');
+ if(m.phase!=='scrimmage'||m.seconds===0||m.timeouts[team]===0)throw new Error('TIMEOUT_UNAVAILABLE');
+ return {...m,timeouts:{...m.timeouts,[team]:m.timeouts[team]-1}};
+}
+// Regulation transition runs after a dead ball. A touchdown's try is resolved first.
+function period(m:Match):Match{
+ if(m.seconds!==0||m.phase==='try')return m;
+ if(m.quarter===4)return {...m,phase:m.score.home===m.score.away?'overtime-pending':'finished'};
+ if(m.quarter===2){
+   const newHalf={...m,quarter:3 as const,seconds:m.quarterSeconds,timeouts:{home:3,away:3}};
+   return kick(newHalf,m.openingReceiver);
+ }
+ return {...m,quarter:(m.quarter+1) as Quarter,seconds:m.quarterSeconds};
+}
+function changePossession(m:Match,team:Team,spot:number,touchbackYards=20):{match:Match;outcome:Outcome}{
+ if(spot===own(team))return {match:drive(m,team,fromOwnGoal(team,touchbackYards)),outcome:'touchback'};
+ if(spot===goal(team))return {match:touchdown(m,team),outcome:'touchdown'};
+ return {match:drive(m,team,spot),outcome:'turnover'};
+}
+export function settle(m:Match,event:Result):Settlement{
+ if(m.phase==='finished'||m.phase==='overtime-pending')throw new Error('MATCH_CLOSED');
+ if(m.phase==='try'&&event.kind!=='try'||m.phase!=='try'&&event.kind==='try')throw new Error('INVALID_PHASE');
+ if((m.phase==='kickoff'||m.phase==='free-kick')&&event.kind!=='kickoff'||m.phase==='scrimmage'&&event.kind==='kickoff')throw new Error('INVALID_PHASE');
+ let next:Match={...m,playNumber:m.playNumber+1};
+ if(event.kind!=='try'){
+   if(!Number.isInteger(event.elapsed)||event.elapsed<0||event.elapsed>120)throw new Error('INVALID_ELAPSED');
+   next.seconds=Math.max(0,m.seconds-event.elapsed);
+ }
+ const team=m.possession,other=opponent(team);
+ let outcome:Outcome;
+ switch(event.kind){
+ case 'kickoff':{
+   const changed=changePossession(next,other,checkSpot(event.spot),25);
+   next=changed.match;outcome=changed.outcome==='turnover'?'kickoff':changed.outcome;break;
+ }
+ case 'try':
+   if(event.points!==0&&event.points!==1&&event.points!==2)throw new Error('INVALID_TRY');
+   next=kick(addScore(next,team,event.points),team);outcome='try';break;
+ case 'field-goal':
+   if(typeof event.made!=='boolean')throw new Error('INVALID_FIELD_GOAL');
+   if(event.made){next=kick(addScore(next,team,3),team);outcome='field-goal';}
+   else{
+     // Miss spot is supplied by the simulation (kick location); receiving team gets at least its 20.
+     const spot=checkSpot(event.missSpot??m.ball);
+     const receivingYards=Math.max(20,direction(other)*(spot-own(other)));
+     if(receivingYards>=100)throw new Error('INVALID_MISS_SPOT');
+     next=drive(next,other,fromOwnGoal(other,receivingYards));outcome='missed-field-goal';
+   }break;
+ case 'punt':{
+   const changed=changePossession(next,other,checkSpot(event.spot));
+   next=changed.match;outcome=changed.outcome==='turnover'?'punt':changed.outcome;break;
+ }
+ case 'turnover':{
+   const changed=changePossession(next,other,checkSpot(event.spot));
+   next=changed.match;outcome=changed.outcome;break;
+ }
+ case 'incomplete':
+ case 'dead-ball':{
+   const spot=event.kind==='incomplete'?m.ball:checkSpot(event.spot);
+   if(spot===goal(team)){next=touchdown(next,team);outcome='touchdown';}
+   else if(spot===own(team)){next=kick(addScore(next,other,2),team,true);outcome='safety';}
+   else if(direction(team)*(spot-m.lineToGain)>=0){next=drive(next,team,spot);outcome='first-down';}
+   else if(m.down===4){next=drive(next,other,spot);outcome='turnover-on-downs';}
+   else{next={...next,ball:spot,down:(m.down+1) as Down};outcome='next-down';}
+   break;
+ }
+ default:throw new Error('INVALID_EVENT');
+ }
+ const final=period(next);
+ return {match:final,outcome,periodEnded:next.quarter!==final.quarter||final.phase==='finished'||final.phase==='overtime-pending'};
+}

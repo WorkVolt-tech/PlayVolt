@@ -12,3 +12,7 @@
 ## 0.1.2 — P02 isolated server adapter
 - Durable Object room adapter with temporary guest token verification, serialization, alarm fallback, reconnect snapshots and expiry. Public endpoint disabled pending abuse controls and end-to-end tests.
 - Prior CI and Pages deployment verified; this milestone's tests pending.
+
+## 0.1.3 — P04 football settlement
+- Added pure field/possession/down/scoring/quarter rules and edge-case tests. Tied regulation is explicitly unresolved until overtime rules are added. Actual positional simulation and live server integration pending.
+- Previous runtime adapter CI passed; current checks pending.

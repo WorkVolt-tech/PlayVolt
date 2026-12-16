@@ -1,0 +1,8 @@
+# Football rules slice (P04)
+The pure TypeScript settlement engine accepts only trusted terminal events from a future server simulation. No outcome is randomly fabricated. Coordinates are fixed to teams (home attacks toward 100; away toward 0); rendering may mirror the field each period. Ball spots are continuous yards in [0,100]. The scrimmage spot must be strictly inside the field.
+- Opening kickoff and halftime kickoff by opposite teams, 25-yard kickoff/free-kick touchback (preview tuning), 20-yard punt/turnover touchback.
+- Four downs, 10 yards or goal line, direction-aware line to gain, turnover on downs.
+- TD 6, try 0/1/2, field goal 3, safety 2, endzone return TD, missed FG spot/20-yard floor.
+- Four configurable quarters, live-play elapsed time, 3 timeouts per half, untimed try at period end; tied regulation is explicitly overtime-pending, not a draw or awarded win.
+- A terminal event currently encodes a final spot rather than the preceding contact/recovery/return history. Endzone spot interpretation assumes a legal dead-ball/return outcome; the future simulation must distinguish impetus, fumble recovery, possession, blocked kicks, touchbacks and safeties as necessary.
+- Not implemented: actual 11v11 simulation, run/pass physics, kickoff/return simulation, separate game-clock stoppage/runoff between plays, play-clock penalties, general penalty enforcement, overtime, defensive try returns, rules for unusual kicks and special situations. These are not complete league rules. The preview server remains one-play/disabled until real simulation settlement and lifecycle tests are wired. No XP, reward or DB changes.
