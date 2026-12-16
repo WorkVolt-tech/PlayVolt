@@ -86,3 +86,6 @@
 
 ## 0.1.25 — Coach allocation dashboard and starting roster preview
 - Previous 73 tests/build and isolated SQL checks passed. Added RPC-backed progression controls with safe unavailable state and same-intent retry; 32-player AI roster/depth chart planning and validation. Roster preview unsaved; database activation and new CI pending.
+
+## 0.1.26 — Persistent AI roster staging
+- Prior 76 unit tests passed; numeric reduce build error corrected. Added transactional roster seeding, owner RLS, version-checked depth changes and saved roster UI with explicit preview fallback. New isolated migration checks pending; not applied to shared DB.

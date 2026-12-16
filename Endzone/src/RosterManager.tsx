@@ -1,0 +1,28 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {db} from './db';
+import {STARTER_COUNTS,type RosterPlayer} from '../shared/coachRoster';
+import {RosterPreview} from './RosterPreview';
+type Snapshot={revision:number;capCents:number;players:RosterPlayer[]};
+export function RosterManager({lang}:{lang:'en'|'fr'}){
+ const fr=lang==='fr', [snapshot,setSnapshot]=useState<Snapshot|null>(null),[status,setStatus]=useState<'loading'|'ready'|'missing'|'error'>('loading'),[expanded,setExpanded]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState(false),[reload,setReload]=useState(0);
+ const lock=useRef(false);
+ useEffect(()=>{let active=true;setStatus('loading');void(async()=>{try{
+  const {data,error}=await db.rpc('endzone_roster_snapshot');
+  if(!active)return;
+  if(error){setStatus(['PGRST202','42883'].includes(error.code)?'missing':'error');return;}
+  if(!data||!Array.isArray(data.players)||!Number.isSafeInteger(data.revision)){setStatus('error');return;}
+  setSnapshot(data);setStatus('ready');
+ }catch{if(active)setStatus('error');}})();return()=>{active=false;};},[reload]);
+ async function move(slot:number,depth:number){
+  if(!snapshot||lock.current||status!=='ready')return;lock.current=true;setBusy(true);setNotice(false);
+  try{const {error}=await db.rpc('endzone_move_roster_depth',{p_slot:slot,p_depth:depth,p_expected_revision:snapshot.revision});if(error)throw error;}
+  catch{setNotice(true);}
+  finally{setStatus('loading');setReload(n=>n+1);lock.current=false;setBusy(false);}
+ }
+ const money=(c:number)=>new Intl.NumberFormat(fr?'fr-CA':'en-CA',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(c/100);
+ if(status==='missing')return <RosterPreview lang={lang}/>;
+ if(status==='error')return <div className="career-panel"><p role="alert">{fr?'Effectif indisponible.':'Roster unavailable.'}</p><button onClick={()=>setReload(n=>n+1)}>{fr?'Réessayer':'Retry'}</button></div>;
+ if(!snapshot)return <p role="status">{fr?'Chargement de l’effectif…':'Loading roster…'}</p>;
+ const players=snapshot.players;
+ return <div className="career-panel coach-roadmap"><h3>{fr?'Effectif IA':'AI roster'}</h3><small>{fr?'Effectif enregistré · salaires virtuels':'Saved roster · virtual salaries'}</small><p>{players.length} · {money(players.reduce((n,p)=>n+p.salaryCents,0))} / {money(snapshot.capCents)}</p><button onClick={()=>setExpanded(x=>!x)}>{expanded?(fr?'Masquer':'Hide'):(fr?'Voir la profondeur':'View depth chart')}</button>{expanded&&<table><thead><tr><th>{fr?'Joueur':'Player'}</th><th>{fr?'Note':'Rating'}</th><th>{fr?'Rang':'Depth'}</th></tr></thead><tbody>{[...players].sort((a,b)=>a.position.localeCompare(b.position)||a.depth-b.depth).map(p=><tr key={p.slot}><td>{p.name}{p.depth<=STARTER_COUNTS[p.position]?' ★':''}</td><td>{p.rating}</td><td><select disabled={busy||status!=='ready'} aria-label={p.name+' depth'} value={p.depth} onChange={e=>void move(p.slot,Number(e.target.value))}>{players.filter(x=>x.position===p.position).map((_,i)=><option key={i} value={i+1}>{i+1}</option>)}</select></td></tr>)}</tbody></table>}{notice&&<p role="status">{fr?'Changement non confirmé; effectif actualisé.':'Change not confirmed; roster refreshed.'}</p>}</div>;
+}
