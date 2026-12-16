@@ -11,10 +11,13 @@ import type {CompletedPlay} from '../server/exhibition';
 
 function initialFrame(match:Match):Frame{const players=formation(match).map(({rating:_,...p})=>p);return {tick:0,players,ball:{x:players[0].x,y:players[0].y,holder:players[0].id,flight:false}};}
 function label(lang:'en'|'fr',play:Play){return play==='zone'?practiceCopy[lang].zone:play==='man'?practiceCopy[lang].man:attackCopy[lang][play];}
-export function Online({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
+export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;account?:{id:string;accessToken:string}}){
  const t=onlineCopy[lang],p=practiceCopy[lang];
  const [seat,setSeat]=useState<SeatSession|null>(readSeat),[state,setState]=useState<RoomState|null>(null);
  const [name,setName]=useState(''),[code,setCode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState<'failed'|'expired'|'health'|null>(null),[offline,setOffline]=useState(false),[enabled,setEnabled]=useState<boolean|null>(null),[probe,setProbe]=useState(0),[copied,setCopied]=useState(false);
+ const accountRef=useRef(account);accountRef.current=account;
+ const [accountAvailable,setAccountAvailable]=useState(false),[useAccount,setUseAccount]=useState(true);
+ const accountToken=(s:SeatSession)=>s.accountId&&accountRef.current?.id===s.accountId?accountRef.current.accessToken:undefined;
  const [followKey,setFollowKey]=useState('');
  const [allowSpectators,setAllowSpectators]=useState(false),[watchAvailable,setWatchAvailable]=useState(false);
  const [play,setPlay]=useState<CompletedPlay|null>(null),[tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false),[remaining,setRemaining]=useState(0);
@@ -23,14 +26,14 @@ export function Online({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const apply=(s:RoomState)=>{const version=s.match?.version??-1;if(version<lastVersion.current)return;lastVersion.current=version;setState(s);setRemaining(Math.max(0,Math.ceil(((s.phase==='locked'?s.nextReady.deadline??s.serverNow:s.match?.deadline??s.serverNow)-s.serverNow)/1000)));};
  function clearSeat(){guard.current++;lastVersion.current=-1;pending.current=null;saveSeat(null);setSeat(null);setState(null);setFollowKey('');setPlay(null);setPlaying(false);setOffline(false);}
  useEffect(()=>{if(!API){setEnabled(false);return;}const controller=new AbortController();setEnabled(null);
- roomRequest<{enabled:boolean;spectators?:boolean}>(API,'/health',{signal:controller.signal}).then(x=>{if(!controller.signal.aborted){setEnabled(x.enabled===true);setWatchAvailable(x.spectators===true);}}).catch(()=>{if(!controller.signal.aborted){setEnabled(false);setError('health');}});return()=>controller.abort();},[probe]);
+ roomRequest<{enabled:boolean;spectators?:boolean;accounts?:boolean}>(API,'/health',{signal:controller.signal}).then(x=>{if(!controller.signal.aborted){setEnabled(x.enabled===true);setWatchAvailable(x.spectators===true);setAccountAvailable(x.accounts===true);}}).catch(()=>{if(!controller.signal.aborted){setEnabled(false);setError('health');}});return()=>controller.abort();},[probe]);
  useEffect(()=>{
   if(!seat||!API||!enabled)return;
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>;
   async function poll(){
    const generation=guard.current;
    if(!mutating.current)try{
-    const r=await roomRequest<StateReply>(API!,roomPath(seat!,'state'),{seat:seat!,signal:controller.signal});
+    const r=await roomRequest<StateReply>(API!,roomPath(seat!,'state'),{seat:seat!,accountToken:accountToken(seat!),signal:controller.signal});
     if(!controller.signal.aborted&&generation===guard.current&&!mutating.current){apply(r.state);setOffline(false);}
    }catch(e){if(!controller.signal.aborted&&generation===guard.current&&!mutating.current){if(isExpired(e)){clearSeat();setError('expired');return;}setOffline(true);}}
    if(!controller.signal.aborted)timer=setTimeout(poll,1200);
@@ -42,7 +45,7 @@ export function Online({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   setPlay(null);setPlaying(false);setTick(0);
   if(!seat||!API||round===null)return;
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>;
-  async function fetchReplay(){try{const r=await roomRequest<ReplayReply>(API!,roomPath(seat!,'replay'),{seat:seat!,signal:controller.signal});
+  async function fetchReplay(){try{const r=await roomRequest<ReplayReply>(API!,roomPath(seat!,'replay'),{seat:seat!,accountToken:accountToken(seat!),signal:controller.signal});
    if(!controller.signal.aborted&&r.play.round===round){setPlay(r.play);setTick(0);setPlaying(true);}
   }catch{if(!controller.signal.aborted)timer=setTimeout(fetchReplay,1500);}}
   void fetchReplay();return()=>{controller.abort();clearTimeout(timer);};
@@ -54,14 +57,14 @@ export function Online({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  useEffect(()=>{if(playing&&tick>=last)setPlaying(false);},[tick,last,playing]);
  useEffect(()=>{const id=setInterval(()=>setRemaining(v=>Math.max(0,v-1)),1000);return()=>clearInterval(id);},[]);
  async function enter(join:boolean,watch=false){if(!API||mutating.current||!enabled)return;mutating.current=true;setBusy(true);setError(null);const generation=++guard.current;
-  try{const id=code.trim();const result=await roomRequest<SeatReply>(API,watch?'/rooms/'+id+'/watch':join?'/rooms/'+id+'/join':'/rooms',{token:admissionToken(),body:{name:name.trim(),allowSpectators}});
-   const session={roomId:result.roomId,roomCode:result.roomCode,seatToken:result.seatToken,spectator:watch};if(!validSeat(session))throw Error('INVALID_SEAT');
+  try{const id=code.trim();const identity=accountAvailable&&useAccount?accountRef.current:undefined;const result=await roomRequest<SeatReply>(API,watch?'/rooms/'+id+'/watch':join?'/rooms/'+id+'/join':'/rooms',{token:identity?undefined:admissionToken(),accountToken:identity?.accessToken,body:{name:name.trim(),allowSpectators}});
+   const session={roomId:result.roomId,roomCode:result.roomCode,seatToken:result.seatToken,accountId:identity?.id,spectator:watch};if((identity&&!result.registered)||!validSeat(session))throw Error('INVALID_SEAT');
    if(alive.current&&guard.current===generation){lastVersion.current=-1;saveSeat(session);setSeat(session);apply(result.state);}
   }catch{if(alive.current)setError('failed');}finally{mutating.current=false;if(alive.current)setBusy(false);}
  }
  async function action(action:'choose'|'next'|'leave',body:object){if(!API||!seat||mutating.current)return;mutating.current=true;setBusy(true);setError(null);const generation=++guard.current;
-  try{if(action==='leave'){await roomRequest(API,roomPath(seat,action),{seat,body});if(alive.current&&generation===guard.current){clearSeat();onBack();}}
-   else{const r=await roomRequest<StateReply>(API,roomPath(seat,action),{seat,body});if(alive.current&&generation===guard.current)apply(r.state);}
+  try{if(action==='leave'){await roomRequest(API,roomPath(seat,action),{seat,accountToken:accountToken(seat),body});if(alive.current&&generation===guard.current){clearSeat();onBack();}}
+   else{const r=await roomRequest<StateReply>(API,roomPath(seat,action),{seat,accountToken:accountToken(seat),body});if(alive.current&&generation===guard.current)apply(r.state);}
   }catch(e){if(alive.current&&generation===guard.current){if(isExpired(e)){clearSeat();setError('expired');}else setError('failed');}}
   finally{mutating.current=false;if(alive.current)setBusy(false);}
  }
@@ -75,7 +78,7 @@ export function Online({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const event=activePlay?.replay.events.filter(e=>e.tick<=tick).at(-1);
  return <div className="online">
   <div className="practice-heading"><button onClick={onBack} disabled={busy}>{t.back}</button><strong>{seat?.spectator?t.spectating:t.title}</strong>{seat&&<button disabled={busy} onClick={()=>{if(seat.spectator||window.confirm(t.leaveConfirm))void action('leave',{});}}>{t.leave}</button>}</div>
-  {enabled===null?<p role="status">{t.load}</p>:!enabled?<><p>{t.unavailable}</p>{API&&<button onClick={()=>setProbe(v=>v+1)}>{t.retry}</button>}</>:!seat?<div className="auth-form"><label>{t.name}<input value={name} maxLength={32} autoComplete="nickname" onChange={e=>setName(e.target.value)}/></label>{watchAvailable&&<label><input type="checkbox" checked={allowSpectators} onChange={e=>setAllowSpectators(e.target.checked)}/>{t.allowWatch}</label>}<button className="primary" disabled={busy||name.trim().length<2} onClick={()=>void enter(false)}>{t.create}</button><label>{t.code}<input value={code} maxLength={6} inputMode="numeric" autoCapitalize="none" spellCheck={false} onChange={e=>setCode(e.target.value)}/></label><button disabled={busy||name.trim().length<2||!validRoomCode(code.trim())} onClick={()=>void enter(true)}>{t.join}</button>{watchAvailable&&<button disabled={busy||!validRoomCode(code.trim())} onClick={()=>void enter(false,true)}>{t.watch}</button>}</div>:!state?<p role="status">{t.load}</p>:state.phase==='lobby'?<div className="online-lobby"><h2>{t.waiting}</h2><input aria-label={t.code} readOnly value={seat.roomCode} onFocus={e=>e.target.select()}/><button onClick={()=>void copyCode()}>{copied?t.copied:t.share}</button></div>:display&&frame&&state.match?<div className="online-game">
+  {seat?.accountId&&account?.id!==seat.accountId?<><p>{t.accountRequired}</p><button onClick={onBack}>{t.back}</button></>:enabled===null?<p role="status">{t.load}</p>:!enabled?<><p>{t.unavailable}</p>{API&&<button onClick={()=>setProbe(v=>v+1)}>{t.retry}</button>}</>:!seat?<div className="auth-form">{accountAvailable&&account&&<label><input type="checkbox" checked={useAccount} onChange={e=>setUseAccount(e.target.checked)}/>{t.useAccount}</label>}<label>{t.name}<input value={name} maxLength={32} autoComplete="nickname" onChange={e=>setName(e.target.value)}/></label>{watchAvailable&&<label><input type="checkbox" checked={allowSpectators} onChange={e=>setAllowSpectators(e.target.checked)}/>{t.allowWatch}</label>}<button className="primary" disabled={busy||name.trim().length<2} onClick={()=>void enter(false)}>{t.create}</button><label>{t.code}<input value={code} maxLength={6} inputMode="numeric" autoCapitalize="none" spellCheck={false} onChange={e=>setCode(e.target.value)}/></label><button disabled={busy||name.trim().length<2||!validRoomCode(code.trim())} onClick={()=>void enter(true)}>{t.join}</button>{watchAvailable&&<button disabled={busy||!validRoomCode(code.trim())} onClick={()=>void enter(false,true)}>{t.watch}</button>}</div>:!state?<p role="status">{t.load}</p>:state.phase==='lobby'?<div className="online-lobby"><h2>{t.waiting}</h2><input aria-label={t.code} readOnly value={seat.roomCode} onFocus={e=>e.target.select()}/><button onClick={()=>void copyCode()}>{copied?t.copied:t.share}</button></div>:display&&frame&&state.match?<div className="online-game">
    <div className="practice-score"><span>{p.home} <b>{display.score.home}</b></span><span>Q{display.quarter} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {p.away}</span></div>
    <div className="practice-status"><span>{t.round} {state.match.round} · {seat.spectator?t.spectating:t.team+' '+(state.team==='home'?p.home:p.away)+' · '+(state.side==='offense'?p.offense:p.defense)}</span><span>{p.down} {display.down} · {Math.ceil(yardsToGo(display))} {p.yard}</span></div>
    <Field frame={frame} match={activePlay?.before??display} full={full} label={p.field} followKey={seat.spectator?followKey:undefined}/>
@@ -86,6 +89,6 @@ export function Online({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
     <button onClick={()=>setFull(v=>!v)}>{full?p.follow:p.full}</button>
    </div>
   </div>:null}
-  {offline&&<p role="status">{t.offline}</p>}{error&&<p role="alert">{t[error]}</p>}<small>{t.noRewards}</small>
+  {offline&&<p role="status">{t.offline}</p>}{error&&<p role="alert">{t[error]}</p>}<small>{seat?.accountId?t.registeredNoRewards:t.noRewards}</small>
  </div>;
 }

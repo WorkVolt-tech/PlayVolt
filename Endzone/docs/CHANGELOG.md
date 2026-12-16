@@ -59,3 +59,6 @@
 
 ## 0.1.16 — Spectator player camera
 - Follow an on-field formation slot with target highlight and safe ball fallback; live spectator permission and replay checks added. Persistent athlete-linked tracking and new CI pending.
+
+## 0.1.17 — Registered exhibition foundation
+- Shared Auth server verification, optional registered entry, stable account membership and private server-derived credentials. Prior 58 tests/build passed; live spectator 404 remains under investigation, regression added. Registered mode remains disabled pending configured preview runtime and verification.

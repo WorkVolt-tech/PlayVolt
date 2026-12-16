@@ -28,7 +28,7 @@ function App(){
  try{if(mode==='signup'){const {data,error}=await db.auth.signUp({email:email.trim(),password,options:{data:{nickname:nickname.trim()}}});if(error)throw error;if(!data.session)setConfirm(true);}
  else{const {error}=await db.auth.signInWithPassword({email:email.trim(),password});if(error)throw error;}setPassword('');}catch{setError(true);}finally{setBusy(false);}}
  async function logout(){setBusy(true);setError(false);try{const {error}=await db.auth.signOut({scope:'local'});if(error)throw error;}catch{setError(true);}finally{setBusy(false);}}
- if(online)return <main className="practice-shell"><Online lang={lang} onBack={()=>setOnline(false)}/></main>;
+ if(online)return <main className="practice-shell"><Online lang={lang} onBack={()=>setOnline(false)} account={session?{id:session.user.id,accessToken:session.access_token}:undefined}/></main>;
  if(practice)return <main className="practice-shell"><Practice lang={lang} onBack={()=>setPractice(false)}/></main>;
  return <main><header><span>PLAYVOLT / ENDZONE</span><button onClick={()=>setLang(lang==='en'?'fr':'en')}>{lang==='en'?'FR':'EN'}</button></header><img className="logo" src={logo} alt="PlayVolt Endzone"/>
  <div className="practice-entry"><button onClick={()=>setPractice(true)}>{practiceCopy[lang].enter}</button><button onClick={()=>setOnline(true)}>{onlineCopy[lang].enter}</button></div>

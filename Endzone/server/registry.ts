@@ -37,6 +37,7 @@ export class EndzoneRegistry{
   if(!/^Bearer [a-f0-9]{64}$/.test(auth)||!ip)return fail('ADMISSION_REQUIRED',403);
   const member=await hash(auth.slice(7)),ipHash=await hash('ip:'+ip);
   const path=new URL(req.url).pathname;
+  const accountId=req.headers.get('X-Endzone-Verified-Account');
   const join=/^\/join\/([0-9]{6})$/.exec(path),watch=/^\/watch\/([0-9]{6})$/.exec(path),leave=/^\/leave\/([a-f0-9]{64})$/.exec(path);
   if(req.method!=='POST'||(!join&&!watch&&!leave&&path!=='/create'))return fail('NOT_FOUND',404);
   // Gateway only forwards bounded JSON for admission; read before serializing.
@@ -44,7 +45,7 @@ export class EndzoneRegistry{
   return this.ctx.blockConcurrencyWhile(async()=>{
    const now=Date.now(),s=await this.ctx.storage.get<Registry>(KEY)??empty();prune(s,now);
    const save=async()=>{await this.ctx.storage.setAlarm(now+60000);await this.ctx.storage.put(KEY,s);};
-   const call=(id:string,action:string,body?:string)=>this.env.ENDZONE_ROOMS.get(this.env.ENDZONE_ROOMS.idFromString(id)).fetch(new Request('https://endzone.internal/'+action,{method:body===undefined?'GET':'POST',headers:{Authorization:auth,'Content-Type':'application/json'},body}));
+   const call=(id:string,action:string,body?:string)=>this.env.ENDZONE_ROOMS.get(this.env.ENDZONE_ROOMS.idFromString(id)).fetch(new Request('https://endzone.internal/'+action,{method:body===undefined?'GET':'POST',headers:{Authorization:auth,'Content-Type':'application/json',...(accountId?{'X-Endzone-Verified-Account':accountId}:{})},body}));
    const remove=(code:string)=>{delete s.codes[code];for(const [k,v] of Object.entries(s.members))if(v.code===code)delete s.members[k];};
    if(leave){
     const admission=s.members[member];

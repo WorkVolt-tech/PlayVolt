@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {EndzoneRegistry,allocateCode,admitRate,prune,type Namespace,type RegistryEnv} from './registry';
-import {EndzoneRoom,type Context,type Store} from './worker';
+import worker,{EndzoneRoom,type Context,type Store} from './worker';
 function context():Context{
  const values=new Map<string,unknown>();let tail:Promise<unknown>=Promise.resolve();
  const storage:Store={async get<T>(k:string){return structuredClone(values.get(k)) as T|undefined},async put(k,v){values.set(k,structuredClone(v))},async deleteAll(){values.clear()},async setAlarm(){}};
@@ -11,7 +11,9 @@ function fixture(){
  const ns:Namespace={newUniqueId(){return {toString:()=>String(++n).padStart(64,'0')}},idFromString:id=>id,idFromName:name=>name,get(id){const k=String(id);if(!rooms.has(k))rooms.set(k,new EndzoneRoom(context()));return rooms.get(k)!;}};
  const registry=new EndzoneRegistry(context(),{ENDZONE_ROOMS:ns} as RegistryEnv);
  const call=async(path:string,secret:string,ip='test-ip')=>{const r=await registry.fetch(new Request('https://test/'+path,{method:'POST',headers:{Authorization:'Bearer '+secret,'CF-Connecting-IP':ip},body:JSON.stringify({name:'Guest'})}));return {status:r.status,data:await r.json()};};
- return {call};
+ const registryNS:Namespace={...ns,get:()=>registry};
+ const gateway=async(path:string,secret:string,body?:object)=>{const res=await worker.fetch(new Request('https://test'+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+secret,'CF-Connecting-IP':'test-ip'},body:body===undefined?undefined:JSON.stringify(body)}),{ENDZONE_ROOMS:ns,ENDZONE_REGISTRY:registryNS,ENDZONE_PREVIEW_ENABLED:'true',ENDZONE_TRAFFIC:{limit:async()=>({success:true})}});return {status:res.status,data:await res.json()};};
+ return {call,gateway};
 }
 describe('short-code admission registry',()=>{
  it('allocates unique six-digit codes and limits attempts',()=>{
@@ -19,6 +21,14 @@ describe('short-code admission registry',()=>{
  expect(allocateCode(s,()=>count++)).toBe('100001');
  for(let i=0;i<12;i++)expect(admitRate(s,'ip',0)).toBe(true);
  expect(admitRate(s,'ip',0)).toBe(false);prune(s,60001);expect(admitRate(s,'ip',60001)).toBe(true);
+ });
+ it('routes a six-digit spectator invite through gateway, registry and room',async()=>{
+ const f=fixture(),a='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64);
+ const created=await f.gateway('/rooms',a,{name:'Alpha',allowSpectators:true});expect(created.status).toBe(201);
+ const joined=await f.gateway('/rooms/'+created.data.roomCode+'/join',b,{name:'Beta'});expect(joined.status).toBe(201);
+ const watched=await f.gateway('/rooms/'+created.data.roomCode+'/watch',c,{});expect(watched.status).toBe(200);expect(watched.data.state.spectator).toBe(true);
+ expect((await f.gateway('/rooms/'+created.data.roomId+'/watch-state',c)).status).toBe(200);
+ expect((await f.gateway('/rooms/'+created.data.roomId+'/leave',c,{})).status).toBe(403);
  });
  it('recovers lost admission replies and prevents cross-room joining with one guest credential',async()=>{
  const f=fixture(),a='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64);

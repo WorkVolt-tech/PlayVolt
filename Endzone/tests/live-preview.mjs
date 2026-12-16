@@ -8,9 +8,9 @@ let id;
 async function request(path,token,body,status=200){
  const headers={Origin:ORIGIN,...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})};
  const response=await fetch(BASE+path,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
- assert.equal(response.status,status,path+' status');
+ const data=await response.json();assert.equal(response.status,status,path.replace(/[0-9a-f]{64}/g,'[room]')+' status '+(data.error??''));
  assert.equal(response.headers.get('Access-Control-Allow-Origin'),ORIGIN,path+' CORS');
- return response.json();
+ return data;
 }
 try{
  const health=await request('/health');assert.equal(health.enabled,true);assert.equal(health.protocol,2);
