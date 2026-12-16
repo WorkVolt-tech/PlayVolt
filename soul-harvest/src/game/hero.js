@@ -489,6 +489,15 @@ function twoHandPose(type, hx, hy, ang, len, nearSh, farSh, headY, carry) {
 }
 // The two possible elbow bends share the same hand anchor. Choose the tucked,
 // down/back bend rather than forcing an arm upward across the face.
+// For the low dagger run, choose the lower of the two anatomical elbow
+// solutions. Equal-length upper and lower arms stay connected to the wrist.
+function lowRunElbow(sh, hand) {
+  const [x,y]=reachableHand(sh,hand), dx=x-sh[0],dy=y-sh[1],d=Math.hypot(dx,dy);
+  if(d<1e-9)return [sh[0],sh[1]+ARM_SEG];
+  const h=Math.sqrt(Math.max(0,ARM_SEG*ARM_SEG-d*d*.25));
+  const sign=dx>=0?1:-1;
+  return [sh[0]+dx*.5-sign*dy/d*h,sh[1]+dy*.5+sign*dx/d*h];
+}
 function tuckedElbow(sh, hand, near, headY) {
   hand=reachableHand(sh,hand);
   const dx=hand[0]-sh[0],dy=hand[1]-sh[1],d=Math.hypot(dx,dy);
@@ -1068,11 +1077,11 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   if(ninjaRun){
     const k=motionMix, stride=Math.cos(ph)*1.05*k;
     const mix=(a,b)=>a+(b-a)*k;
-    const angle=mix(ready.ang,-Math.PI-.20);
-    ready={hand:[mix(ready.hand[0],-9.5)+stride,mix(ready.hand[1],-1.8)],
+    const angle=mix(ready.ang,-Math.PI-.28);
+    ready={hand:[mix(ready.hand[0],-9.5)+stride,mix(ready.hand[1],6.2)],
       ang:angle,runAng:angle,
-      offHand:[mix(ready.offHand[0],-12)-stride,mix(ready.offHand[1],-5)],
-      offAng:mix(ready.offAng,-Math.PI-.12)};
+      offHand:[mix(ready.offHand[0],-12)-stride,mix(ready.offHand[1],5.8)],
+      offAng:mix(ready.offAng,-Math.PI-.22)};
   }
   const aerial = airCarryPose(w.type,p);
   // Carry the staff low even while the free hand casts a soul skill or grips a ledge.
@@ -1149,7 +1158,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     const hand=reachableHand(root,grip||(boxGuard?[5.5+offSway[0],-9.5+bob+offSway[1]]:restOff||[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
     const darkSleeve = W ? sleeve : shade(chest.body, grip ? .9 : front ? 1.15 : .65);
     armTo(ctx, root, hand, darkSleeve, W ? glove : shade(gear.hands.color, front ? 1 : .7), front ? 3.7 : 3.4,
-      false, (restOff || boxGuard) ? tuckedElbow(root,hand,false,headY) : null);
+      false, ninjaRun ? lowRunElbow(root,hand) : (restOff || boxGuard) ? tuckedElbow(root,hand,false,headY) : null);
     if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive, boxGuard ? -.55 : Math.atan2(hand[1] - sh[1], hand[0] - sh[0]));
     if (w.type === 'daggers') {
       const oa = ninjaRun ? ready.offAng : offAng !== null ? offAng : restOff ? (ready||aerial).offAng+offSway[2] : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
@@ -1231,7 +1240,8 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   } else {
     FLAT = sp ? .14 : 1;
     if(!mounted){ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
-    if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
+    if (ninjaRun) armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,lowRunElbow(nearSh,[hx,hy]));
+    else if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
     else if(lash && (lash.style==='overhand'||lash.style==='helicopter')) nearGripArm(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,headY);
     else if (wall || (w.type==='staff'&&carry) || ((ready||aerial) && w.type === 'sword') || (lash && (ready || aerial || p.atk))) {
       // Keep the sword arm bent at the side rather than thrust out like a
