@@ -83,3 +83,5 @@ jobs:
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/athlete-progression.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/athlete-profile-staging.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/athlete-profile.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/athlete-skills-staging.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/athlete-skills.sql

@@ -1,0 +1,33 @@
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_create_career('athlete','Player A','','#123456','QB',1);
+select public.endzone_create_career('athlete','Player B','','#123456','WR',2);
+do $$begin
+ begin perform public.endzone_allocate_athlete_skill(1,0,'Eagle Eye',null);raise exception 'expected level lock';exception when others then if sqlerrm<>'SKILL_LOCKED' then raise;end if;end;
+ begin perform public.endzone_allocate_athlete_skill(1,0,null,0);raise exception 'expected evolution lock';exception when others then if sqlerrm<>'SPECIALIZATION_LOCKED' then raise;end if;end;
+end$$;
+reset role;
+update public.endzone_athletes set level=60,xp=91450,skill_points=118 where user_id='10000000-0000-4000-8000-000000000001' and slot=1;
+set local role authenticated;
+do $$declare s jsonb;begin
+ if public.endzone_allocate_athlete_skill(1,0,'Eagle Eye',null)<>1 then raise exception 'skill revision';end if;
+ begin perform public.endzone_allocate_athlete_skill(1,0,'Eagle Eye',null);raise exception 'expected stale';exception when others then if sqlerrm<>'STALE_PROGRESSION' then raise;end if;end;
+ begin perform public.endzone_allocate_athlete_skill(1,1,'Sticky Hands',null);raise exception 'expected position lock';exception when others then if sqlerrm<>'SKILL_LOCKED' then raise;end if;end;
+ perform public.endzone_allocate_athlete_skill(1,1,'Eagle Eye',null);
+ perform public.endzone_allocate_athlete_skill(1,2,'Eagle Eye',null);
+ begin perform public.endzone_allocate_athlete_skill(1,3,'Eagle Eye',null);raise exception 'expected rank cap';exception when others then if sqlerrm<>'SKILL_CAP' then raise;end if;end;
+ perform public.endzone_allocate_athlete_skill(1,3,null,0);
+ begin perform public.endzone_allocate_athlete_skill(1,4,null,1);raise exception 'expected path lock';exception when others then if sqlerrm<>'INVALID_PATH' then raise;end if;end;
+ perform public.endzone_allocate_athlete_skill(1,4,null,0);
+ perform public.endzone_allocate_athlete_skill(1,5,null,0);
+ s:=public.endzone_athlete_progress(1);
+ if (s->>'specializationRank')::int<>3 or (s->'skills'->>'Eagle Eye')::int<>3 or (s->>'skillPoints')::int<>115 then raise exception 'allocation mismatch';end if;
+ begin perform public.endzone_allocate_athlete_skill(1,6,null,0);raise exception 'expected max evolution';exception when others then if sqlerrm<>'SPECIALIZATION_LOCKED' then raise;end if;end;
+ if (public.endzone_athlete_progress(2)->>'specializationRank')::int<>0 then raise exception 'slot isolation';end if;
+end$$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+do $$begin begin perform public.endzone_allocate_athlete_skill(1,6,null,0);raise exception 'expected owner denial';exception when others then if sqlerrm<>'ATHLETE_REQUIRED' then raise;end if;end;end$$;
+reset role;
+do $$begin if has_function_privilege('anon','public.endzone_allocate_athlete_skill(int,bigint,text,int)','execute') then raise exception 'anonymous grant';end if;end$$;
+rollback;

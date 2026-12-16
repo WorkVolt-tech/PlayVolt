@@ -101,3 +101,6 @@
 
 ## 0.1.30 — Athlete profile customization
 - Previous athlete SQL tests/build passed. Added position-specific height/weight, jersey, body, hair/skin presets and playing styles with avatar preview and atomic staged creation. New tests pending; activation and simulation effects remain pending.
+
+## 0.1.31 — Athlete skills and specialization paths
+- 85 tests/build, isolated SQL and multiplayer checks passed. Added 36 three-stage paths, 18 conditional skill definitions and revision-checked staged allocation UI/RPC. New checks pending; actual match effects and database activation remain pending.
