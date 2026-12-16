@@ -836,7 +836,22 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
    air:poseKeys(airborne,[-9,11,7,9,0,.2,.05,.2,1.5],[-11,12,8,10,-1,.3,-.13,-.2,1.5],[-9,14,7,12,-.4,.3,-.05,.1,1.6]),
    up:poseKeys(neutral,[-9,19,8,19,-.4,.5,-.06,-.3,1.5],[-10,19,9,19,-1.3,.7,-.14,-.4,1.5],[-9,19,8,19,-.4,.5,-.04,-.2,1.6])
  };
- const BODY_KEYS_BY_WEAPON={sword:SWORD_BODY_KEYS,scythe:SCYTHE_BODY_KEYS,greatsword:GREATSWORD_BODY_KEYS,daggers:DAGGER_BODY_KEYS,spear:SPEAR_BODY_KEYS,axe:AXE_BODY_KEYS,gauntlets:GAUNTLET_BODY_KEYS,whip:WHIP_BODY_KEYS,bow:BOW_BODY_KEYS,crossbow:CROSSBOW_BODY_KEYS};
+ // Magic poses are visual-only: staff grip, projectile origin and summon rules stay unchanged.
+ const STAFF_BODY_KEYS={
+   soulbolt:poseKeys(neutral,[-8,19,5,19,-1.2,.8,-.09,-.2,1.15],[-9,19,9,19,1.5,.7,.13,.3,.55],[-8,19,8,19,.7,.6,.07,.15,1.2]),
+   crouch:poseKeys(low,[-9,19,7,19,-.5,.8,-.06,.2,1.1],[-10,19,9,19,.3,1,-.09,-.3,-.75],[-9,19,8,19,.2,.6,-.04,-.1,.4]),
+   air:poseKeys(airborne,[-8,9,7,8,-.7,0,-.08,.1,1.2],[-10,13,8,10,1,.3,.12,.2,.6],[-9,15,7,13,.5,.4,.06,.1,1.2]),
+   up:poseKeys(neutral,[-8,19,7,19,-.8,1,-.1,-.3,.9],[-10,19,9,19,.2,-1,-.14,-.5,-1.05],[-9,19,8,19,.2,-.4,-.07,-.2,.25])
+ };
+ const WAND_BODY_KEYS={
+   w1:poseKeys(neutral,[-5,19,5,19,-.5,.4,-.06,.1,1.35],[-8,19,8,19,1.2,.4,.12,.2,2.1],[-7,19,7,19,.7,.3,.06,.1,1.8]),
+   w2:poseKeys(neutral,[-6,19,4,19,-.6,.3,-.07,.1,1.1],[-8,19,9,19,1.4,.2,.12,.2,2.2],[-7,19,7,19,.7,.2,.06,.1,1.8]),
+   w3:poseKeys(neutral,[-8,19,5,19,-1.2,.9,-.11,.3,1],[-10,19,10,19,2,.9,.18,.4,2.5],[-9,19,9,19,1.2,.7,.12,.3,2.1]),
+   crouch:poseKeys(low,[-9,19,6,19,-.5,.4,-.06,.1,1.3],[-10,19,9,19,1.1,.6,.12,.3,2],[-9,19,8,19,.6,.4,.06,.2,1.8]),
+   air:poseKeys(airborne,[-8,9,6,8,-.5,0,-.06,.1,1.2],[-9,12,8,10,.8,.2,.1,.2,2],[-8,14,7,12,.4,.3,.05,.1,1.8]),
+   up:poseKeys(neutral,[-6,19,5,19,-.6,1,.06,.3,1.4],[-8,19,8,19,.7,-.8,-.12,-.4,.65],[-7,19,7,19,.4,-.3,-.06,-.2,1.2])
+ };
+ const BODY_KEYS_BY_WEAPON={sword:SWORD_BODY_KEYS,scythe:SCYTHE_BODY_KEYS,greatsword:GREATSWORD_BODY_KEYS,daggers:DAGGER_BODY_KEYS,spear:SPEAR_BODY_KEYS,axe:AXE_BODY_KEYS,gauntlets:GAUNTLET_BODY_KEYS,whip:WHIP_BODY_KEYS,bow:BOW_BODY_KEYS,crossbow:CROSSBOW_BODY_KEYS,staff:STAFF_BODY_KEYS,wand:WAND_BODY_KEYS};
  function combatBodyPose(type,atk){
    const d=atk?.def, keys=type==='whip'&&d?.id==='tech'&& (d.whipStyle==='spin'||Math.abs(d.to-d.from)>5.5) ? WHIP_BODY_KEYS.spin : BODY_KEYS_BY_WEAPON[type]?.[d?.id];
    if(!keys||!Number.isFinite(atk.t)||!(d.a0>0&&d.a1>d.a0&&d.dur>d.a1))return null;
