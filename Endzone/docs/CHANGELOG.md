@@ -68,3 +68,6 @@
 
 ## 0.1.19 — Registered preview activation
 - 63 unit tests/build and live guest/spectator HTTP verification passed. Fixed ambiguous browser test selector, added spectator browser coverage and invalid account token check. Checked Worker deployed with preview-only account authentication bindings; positive signed-in match test pending.
+
+## 0.1.20 — Unranked quick matchmaking
+- Find opponent flow with serialized matching, time-limited queue, existing membership recovery, manual room invitation fallback and cancel by leaving. Camera selector corrected. Previous 63 tests and HTTP guest/spectator/invalid-auth checks passed; updated CI and deployment pending.

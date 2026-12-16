@@ -1,4 +1,5 @@
-import {describe,it,expect} from 'vitest';
+import {describe,it,expect,vi,afterEach} from 'vitest';
+afterEach(()=>vi.restoreAllMocks());
 import {EndzoneRegistry,allocateCode,admitRate,prune,type Namespace,type RegistryEnv} from './registry';
 import worker,{EndzoneRoom,type Context,type Store} from './worker';
 function context():Context{
@@ -29,6 +30,31 @@ describe('short-code admission registry',()=>{
  const watched=await f.gateway('/rooms/'+created.data.roomCode+'/watch',c,{});expect(watched.status).toBe(200);expect(watched.data.state.spectator).toBe(true);
  expect((await f.gateway('/rooms/'+created.data.roomId+'/watch-state',c)).status).toBe(200);
  expect((await f.gateway('/rooms/'+created.data.roomId+'/leave',c,{})).status).toBe(403);
+ });
+ it('pairs two quick-match coaches exactly once and preserves existing membership',async()=>{
+ const f=fixture(),a='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64);
+ const first=await f.gateway('/matchmaking',a,{name:'Alpha'});expect(first.status).toBe(201);expect(first.data.state.phase).toBe('lobby');
+ const second=await f.gateway('/matchmaking',b,{name:'Beta'});expect(second.status).toBe(201);expect(second.data.roomId).toBe(first.data.roomId);expect(second.data.state.phase).toBe('selection');
+ expect((await f.gateway('/matchmaking',a,{name:'Alpha'})).data.roomId).toBe(first.data.roomId);
+ const third=await f.gateway('/matchmaking',c,{name:'Gamma'});expect(third.data.roomId).not.toBe(first.data.roomId);
+ expect((await f.gateway('/rooms/'+third.data.roomId+'/leave',c,{})).status).toBe(200);
+ });
+ it('does not match private invitations or expired queue entries',async()=>{
+ let now=100000;vi.spyOn(Date,'now').mockImplementation(()=>now);
+ const f=fixture(),a='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64);
+ const privateRoom=await f.gateway('/rooms',a,{name:'Alpha'});
+ const queued=await f.gateway('/matchmaking',b,{name:'Beta'});expect(queued.data.roomId).not.toBe(privateRoom.data.roomId);
+ now+=91000;
+ const fresh=await f.gateway('/matchmaking',c,{name:'Gamma'});expect(fresh.data.roomId).not.toBe(queued.data.roomId);
+ expect((await f.gateway('/rooms/'+queued.data.roomId+'/state',b)).status).toBe(200);
+ });
+ it('removes a queued room when a manual invitation fills it or the host leaves',async()=>{
+ const f=fixture(),a='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64),d='d'.repeat(64);
+ const first=await f.gateway('/matchmaking',a,{name:'Alpha'});
+ expect((await f.gateway('/rooms/'+first.data.roomCode+'/join',b,{name:'Beta'})).status).toBe(201);
+ const next=await f.gateway('/matchmaking',c,{name:'Gamma'});expect(next.data.roomId).not.toBe(first.data.roomId);
+ await f.gateway('/rooms/'+next.data.roomId+'/leave',c,{});
+ const last=await f.gateway('/matchmaking',d,{name:'Delta'});expect(last.data.roomId).not.toBe(next.data.roomId);
  });
  it('recovers lost admission replies and prevents cross-room joining with one guest credential',async()=>{
  const f=fixture(),a='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64);

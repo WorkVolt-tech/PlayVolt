@@ -5,7 +5,8 @@ export interface Namespace{newUniqueId():{toString():string};idFromString(id:str
 export interface RegistryEnv{ENDZONE_ROOMS:Namespace;ENDZONE_REGISTRY:Namespace}
 export const ROOM_MAX_AGE=4*60*60*1000;
 const KEY='endzone_registry',MAX_ROOMS=128,MAX_RATE_KEYS=512;
-type Entry={id:string;expires:number};
+type Entry={id:string;expires:number;matchUntil?:number;queuedAt?:number};
+export const MATCH_WAIT_MS=90000;
 type Admission={code:string;expires:number};
 type Rate={count:number;until:number};
 type Registry={codes:Record<string,Entry>;members:Record<string,Admission>;rates:Record<string,Rate>};
@@ -14,7 +15,7 @@ const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache
 const fail=(error:string,status:number)=>json({error},status);
 async function hash(s:string){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('');}
 export function prune(s:Registry,now:number){
- for(const [k,v] of Object.entries(s.codes))if(v.expires<=now)delete s.codes[k];
+ for(const [k,v] of Object.entries(s.codes)){if(v.expires<=now)delete s.codes[k];else if(v.matchUntil!==undefined&&v.matchUntil<=now){delete v.matchUntil;delete v.queuedAt;}}
  for(const [k,v] of Object.entries(s.members))if(v.expires<=now||!s.codes[v.code])delete s.members[k];
  for(const [k,v] of Object.entries(s.rates))if(v.until<=now)delete s.rates[k];
 }
@@ -38,8 +39,9 @@ export class EndzoneRegistry{
   const member=await hash(auth.slice(7)),ipHash=await hash('ip:'+ip);
   const path=new URL(req.url).pathname;
   const accountId=req.headers.get('X-Endzone-Verified-Account');
+  const quick=path==='/matchmake';
   const join=/^\/join\/([0-9]{6})$/.exec(path),watch=/^\/watch\/([0-9]{6})$/.exec(path),leave=/^\/leave\/([a-f0-9]{64})$/.exec(path);
-  if(req.method!=='POST'||(!join&&!watch&&!leave&&path!=='/create'))return fail('NOT_FOUND',404);
+  if(req.method!=='POST'||(!join&&!watch&&!leave&&!quick&&path!=='/create'))return fail('NOT_FOUND',404);
   // Gateway only forwards bounded JSON for admission; read before serializing.
   const raw=leave?'{}':await boundedBody(req);if(raw===null)return fail('INVALID_BODY',400);
   return this.ctx.blockConcurrencyWhile(async()=>{
@@ -74,11 +76,30 @@ export class EndzoneRegistry{
     if(existing.status===404)remove(previous.code);else delete s.members[member];
     await save();
    }
+   if(quick){
+    // The same registry owns manual invitations and quick matches, so admission is serialized.
+    // Validate the new coach before touching another person's waiting room.
+    let input:Record<string,unknown>;try{input=JSON.parse(raw);}catch{return fail('INVALID_BODY',400);}
+    if(!input||typeof input.name!=='string'||input.name.trim().length<2||input.name.trim().length>32||/[\u0000-\u001f\u007f]/.test(input.name))return fail('INVALID_NAME',400);
+    const candidates=Object.entries(s.codes).filter(([,e])=>(e.matchUntil??0)>now).sort((a,b)=>(a[1].queuedAt??0)-(b[1].queuedAt??0));
+    for(const [code,entry] of candidates.slice(0,4)){
+      // Reserve before calling the room. A successful join, even with a lost reply, is recoverable.
+      delete entry.matchUntil;delete entry.queuedAt;
+      s.members[member]={code,expires:entry.expires};await save();
+      const result=await call(entry.id,'join',raw);
+      if(result.ok)return json({...await result.json() as object,roomId:entry.id,roomCode:code,seatToken:auth.slice(7)},result.status);
+      delete s.members[member];if(result.status===404)remove(code);
+      await save();
+      if(result.status!==404&&result.status!==409)return result;
+    }
+   }
    const code=join?join[1]:allocateCode(s);
    if(!code)return fail('ROOM_CAPACITY',503);
    if(join&&!s.codes[code])return fail('ROOM_NOT_FOUND',404);
    const entry=s.codes[code]??{id:this.env.ENDZONE_ROOMS.newUniqueId().toString(),expires:now+ROOM_MAX_AGE};
    // Reserve before the cross-object request. A lost response can recover the seat via state.
+   if(quick){entry.matchUntil=now+MATCH_WAIT_MS;entry.queuedAt=now;}
+   if(join){delete entry.matchUntil;delete entry.queuedAt;}
    s.codes[code]=entry;s.members[member]={code,expires:entry.expires};await save();
    const result=await call(entry.id,join?'join':'create',raw);
    if(!result.ok){

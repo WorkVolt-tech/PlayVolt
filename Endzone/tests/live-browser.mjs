@@ -18,7 +18,7 @@ try{
  await watch.getByRole('textbox',{name:'Room code',exact:true}).fill(code);await watch.getByRole('button',{name:'Watch match',exact:true}).click();
  await watch.getByText('Coaches choosing plays',{exact:true}).waitFor();
  assert.equal(await watch.getByRole('button',{name:'Inside run',exact:true}).count(),0);
- const target=watch.getByLabel('Camera target',{exact:true});
+ const target=watch.locator('.watch-camera select');
  await target.selectOption({index:1});assert.notEqual(await target.inputValue(),'');
  await home.getByRole('button',{name:'Inside run',exact:true}).click();await away.getByRole('button',{name:'Zone',exact:true}).click();
  const ready=p=>p.getByRole('button',{name:'Ready for next play',exact:true});

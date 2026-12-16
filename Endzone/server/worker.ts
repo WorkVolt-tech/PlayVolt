@@ -173,7 +173,7 @@ export default {
    const cors={'Access-Control-Allow-Origin':allowed,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Vary':'Origin'};
    const respond=(r:Response)=>{const out=new Response(r.body,r);for(const [k,v] of Object.entries(cors))out.headers.set(k,v);return out;};
    if(req.method==='OPTIONS')return respond(new Response(null,{status:204}));
-   if(url.pathname==='/health'&&req.method==='GET')return respond(reply({service:'endzone-preview',protocol:2,spectators:true,accounts:accountEnabled(env),enabled:env.ENDZONE_PREVIEW_ENABLED==='true'}));
+   if(url.pathname==='/health'&&req.method==='GET')return respond(reply({service:'endzone-preview',protocol:2,spectators:true,matchmaking:true,accounts:accountEnabled(env),enabled:env.ENDZONE_PREVIEW_ENABLED==='true'}));
    if(env.ENDZONE_PREVIEW_ENABLED!=='true')return respond(fail('PREVIEW_DISABLED',503));
    try{
     const ip=req.headers.get('CF-Connecting-IP');
@@ -207,8 +207,9 @@ export default {
     const watch=/^\/rooms\/([0-9]{6})\/watch$/.exec(url.pathname);
     const m=/^\/rooms\/([a-f0-9]{64})\/(state|choose|leave|replay|next|watch-state|watch-replay|unwatch)$/.exec(url.pathname);
     const create=url.pathname==='/rooms'&&req.method==='POST';
-    if(create||(join||watch)&&req.method==='POST'||m?.[2]==='leave'&&req.method==='POST'){
-      const path=create?'create':join?'join/'+join[1]:watch?'watch/'+watch[1]:'leave/'+m![1];
+    const quick=url.pathname==='/matchmaking'&&req.method==='POST';
+    if(create||quick||(join||watch)&&req.method==='POST'||m?.[2]==='leave'&&req.method==='POST'){
+      const path=quick?'matchmake':create?'create':join?'join/'+join[1]:watch?'watch/'+watch[1]:'leave/'+m![1];
       const stub=env.ENDZONE_REGISTRY.get(env.ENDZONE_REGISTRY.idFromName('endzone-preview-v1'));
       return admissionResponse(await stub.fetch(forward(path)));
     }
