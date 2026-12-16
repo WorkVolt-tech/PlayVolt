@@ -116,3 +116,6 @@
 
 ## 0.1.35 — Persistent health staging
 - Previous roster checks passed build/unit/SQL/HTTP smoke. Added revision-checked private injury/health event persistence for AI and user-owned athletes with owner read-only dashboards. New CI and live activation pending; match/medical authority not wired yet.
+
+## 0.1.36 — Career session reducer and special teams
+- Previous health SQL/build/unit/smoke passed. Added K/P-aware career special teams with health exposure and server-only deterministic sequential session reducer, retry receipt and serialized restore tests. New CI pending; durable career endpoints and match settlement persistence not activated.

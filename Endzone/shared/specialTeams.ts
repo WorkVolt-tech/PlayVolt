@@ -20,21 +20,22 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number):
  const random=rng(seed),d=direction(m.possession),goal=d===1?100:0,center=FIELD_WIDTH/2;
  const scoring=attack==='field-goal'||attack==='extra-point',kickoff=attack==='kickoff';
  // Prototype kickers use existing 22-athlete formation with special-teams alignment.
- const players=formation(m),kicker=players[0],coverage=players.slice(1,11),receivers=players.slice(11),returner=receivers[10];
+ const players=formation(m,options.ratings),kicker=players[0],coverage=players.slice(1,11),receivers=players.slice(11),returner=receivers[10];
  const originX=attack==='extra-point'?goal-d*15:kickoff?m.ball:clamp(m.ball-d*(scoring?7:14),-9,109);
  kicker.x=originX;kicker.y=center;
- const range=scoring?51+random()*14:kickoff?60+random()*14:39+random()*16;
- const landing={x:originX+d*range,y:center+(random()-.5)*(scoring?10:22)};
+ const baseRange=scoring?51+random()*14:kickoff?60+random()*14:39+random()*16;
+ const range=baseRange*(options.ratings?.O1?(.8+kicker.rating.strength*.004):1);
+ const landing={x:originX+d*range,y:center+(random()-.5)*(scoring?10:22)*(options.ratings?.O1?(1.25-kicker.rating.skill*.005):1)};
  const duration=scoring?36:kickoff?43:40;
  for(let i=0;i<coverage.length;i++){if(kickoff){coverage[i].x=originX-d*1.5;coverage[i].y=4+i*(FIELD_WIDTH-8)/9;}}
  if(!scoring){
   receivers.forEach((p,i)=>{p.x=clamp(landing.x-d*(i===10?2:12+(i%3)*7),-8,108);p.y=i===10?clamp(landing.y,1,FIELD_WIDTH-1):4+i*(FIELD_WIDTH-8)/10;});
  }
  let ball:Ball={x:originX,y:center,holder:kicker.id,flight:false};
- const frames:Frame[]=[],events:SimEvent[]=[];let tick=0;
+ const frames:Frame[]=[],events:SimEvent[]=[],contacts:Contact[]=[];let tick=0;
  const emit=(kind:SimEvent['kind'],player?:string)=>events.push({tick,kind,player,spot:clamp(ball.x,0,100)});
  const frame=()=>frames.push({tick,players:players.map(({rating:_,...p})=>({...p})),ball:{...ball}});
- const finish=(kind:SimEvent['kind'],result:Result,player?:string):Replay=>{ball.flight=false;emit(kind,player);frame();return {seed,frames,events,result,endReason:kind};};
+ const finish=(kind:SimEvent['kind'],result:Result,player?:string):Replay=>{ball.flight=false;emit(kind,player);frame();return {seed,frames,events,result,endReason:kind,...(options.trackContacts?{contacts}:{})};};
  emit('snap',kicker.id);frame();
  for(tick=1;tick<=duration;tick++){
   const progress=tick/duration;
@@ -66,7 +67,8 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number):
   ball={x:returner.x,y:returner.y,holder:returner.id,flight:false};
   const elapsed=Math.ceil((tick-duration)*TICK_SECONDS);
   if((returner.x-(100-goal))*(-d)>=0)return finish('touchdown',resultAt(100-goal,elapsed),returner.id);
-  if(coverage.some(p=>dist(p,returner)<1.25))return finish('tackle',resultAt(ball.x,elapsed),returner.id);
+  const tackler=coverage.find(p=>dist(p,returner)<1.25);
+  if(tackler){if(options.trackContacts)contacts.push({a:tackler.id,b:returner.id,intensity:.9});return finish('tackle',resultAt(ball.x,elapsed),returner.id);}
   if(tick%2===0)frame();
  }
  return finish('whistle',resultAt(ball.x,10),returner.id);
