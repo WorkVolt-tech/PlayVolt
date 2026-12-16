@@ -41,3 +41,6 @@
 
 ## 0.1.10 — Short invite codes
 - Six-digit room codes, serialized guest admission and membership recovery, bounded admission requests and expiry cleanup. Health CORS fixed; browser now uses a persistent guest credential. Worker still disabled; new CI pending.
+
+## 0.1.11 — Gateway protection
+- Native edge rate limits, authenticated route and method guards, registry leave checks, gateway tests and CI Worker bundle export. Previous short-code CI and Pages deployment passed; isolated runtime deployment pending.

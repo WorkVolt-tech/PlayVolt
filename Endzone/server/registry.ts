@@ -47,6 +47,8 @@ export class EndzoneRegistry{
    const call=(id:string,action:string,body?:string)=>this.env.ENDZONE_ROOMS.get(this.env.ENDZONE_ROOMS.idFromString(id)).fetch(new Request('https://endzone.internal/'+action,{method:body===undefined?'GET':'POST',headers:{Authorization:auth,'Content-Type':'application/json'},body}));
    const remove=(code:string)=>{delete s.codes[code];for(const [k,v] of Object.entries(s.members))if(v.code===code)delete s.members[k];};
    if(leave){
+    const admission=s.members[member];
+    if(!admission||s.codes[admission.code]?.id!==leave[1])return fail('NOT_SEATED',403);
     const result=await call(leave[1],'leave','{}');
     if(result.ok||result.status===404){for(const [code,e] of Object.entries(s.codes))if(e.id===leave[1])remove(code);await save();}
     return result;

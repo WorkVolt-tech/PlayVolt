@@ -21,3 +21,19 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npm run build
+      - name: Bundle preview Worker
+        run: |
+          mkdir -p authority-build
+          ./node_modules/.bin/esbuild server/worker.ts --bundle --platform=neutral --format=esm --minify --outfile=authority-build/worker.mjs
+          node --check authority-build/worker.mjs
+          sha256sum authority-build/worker.mjs
+      - name: Export checked public Worker source
+        if: github.ref == 'refs/heads/endzone-preview'
+        run: |
+          # Compiled source only: no environment values, credentials, or account data.
+          base64 -w 512 authority-build/worker.mjs | sed 's/^/ENDZONE_MODULE_B64:/'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: endzone-preview-worker
+          path: Endzone/authority-build/worker.mjs
+          if-no-files-found: error

@@ -1,0 +1,16 @@
+import {describe,it,expect,vi} from 'vitest';
+import worker from './worker';
+type Env=Parameters<typeof worker.fetch>[1];
+function env(success=true){
+ const limit=vi.fn(async()=>({success}));
+ const forward=vi.fn(async()=>Response.json({ok:true}));
+ const ns={idFromName:(x:string)=>x,idFromString:(x:string)=>x,newUniqueId:()=>({toString:()=> 'a'.repeat(64)}),get:()=>({fetch:forward})};
+ return {value:{ENDZONE_PREVIEW_ENABLED:'true',ENDZONE_TRAFFIC:{limit},ENDZONE_ROOMS:ns,ENDZONE_REGISTRY:ns} satisfies Env,limit,forward};
+}
+const request=(path:string,method='GET',auth=true)=>new Request('https://preview.test'+path,{method,headers:{Origin:'https://playvolt-endzone-preview.pages.dev','CF-Connecting-IP':'test-ip',...(auth?{Authorization:'Bearer '+'b'.repeat(64)}:{})}});
+describe('public preview gateway',()=>{
+ it('applies CORS to health and disabled responses',async()=>{const f=env();const h=await worker.fetch(request('/health'),f.value);expect(h.headers.get('Access-Control-Allow-Origin')).toBe('https://playvolt-endzone-preview.pages.dev');expect((await h.json()).enabled).toBe(true);const r=await worker.fetch(request('/rooms','POST'),{...f.value,ENDZONE_PREVIEW_ENABLED:'false'});expect(r.status).toBe(503);expect(f.forward).not.toHaveBeenCalled();});
+ it('rejects rate-limited traffic before invoking a room or registry',async()=>{const f=env(false);const r=await worker.fetch(request('/rooms','POST'),f.value);expect(r.status).toBe(429);expect(f.forward).not.toHaveBeenCalled();expect(f.limit.mock.calls.length).toBe(1);});
+ it('requires bearer credentials and checks both traffic limits before forwarding',async()=>{const f=env();expect((await worker.fetch(request('/rooms','POST',false),f.value)).status).toBe(403);expect(f.forward).not.toHaveBeenCalled();const result=await worker.fetch(request('/rooms/123456/join','POST'),f.value);expect(result.status).toBe(200);expect(f.limit.mock.calls.length).toBe(3);expect(f.forward).toHaveBeenCalledTimes(1);const forwarded=(f.forward.mock.calls as unknown as Request[][])[0][0];expect(new URL(forwarded.url).pathname).toBe('/join/123456');});
+ it('rejects unsupported methods without contacting a room',async()=>{const f=env();expect((await worker.fetch(request('/rooms/'+'a'.repeat(64)+'/state','POST'),f.value)).status).toBe(405);expect(f.forward).not.toHaveBeenCalled();});
+});

@@ -82,6 +82,7 @@ export class EndzoneRoom {
    const p=await principal(req);
    return this.ctx.blockConcurrencyWhile(async()=>{
      const now=Date.now();let s=await this.ctx.storage.get<RecordState>(key);
+     if(s&&path!=='/create'&&path!=='/join'&&(!p||(p!==s.host.digest&&p!==s.guest?.digest)))return fail('NOT_SEATED',403);
      if(s)s=(await this.refresh(s,now))??undefined;
      if(path==='/create'&&req.method==='POST'){
        if(s)return fail('ROOM_EXISTS',409);
@@ -132,7 +133,8 @@ export class EndzoneRoom {
    });
  }
 }
-interface Env extends RegistryEnv{ENDZONE_PREVIEW_ENABLED?:string}
+interface RateLimiter{limit(input:{key:string}):Promise<{success:boolean}>}
+interface Env extends RegistryEnv{ENDZONE_PREVIEW_ENABLED?:string;ENDZONE_TRAFFIC:RateLimiter}
 export default {
  async fetch(req:Request,env:Env):Promise<Response>{
    const url=new URL(req.url),origin=req.headers.get('Origin');
@@ -144,6 +146,13 @@ export default {
    if(url.pathname==='/health'&&req.method==='GET')return respond(reply({service:'endzone-preview',protocol:2,enabled:env.ENDZONE_PREVIEW_ENABLED==='true'}));
    if(env.ENDZONE_PREVIEW_ENABLED!=='true')return respond(fail('PREVIEW_DISABLED',503));
    try{
+    const ip=req.headers.get('CF-Connecting-IP');
+    const auth=req.headers.get('Authorization')??'';
+    if(!ip)return respond(fail('ADMISSION_REQUIRED',403));
+    // Platform-provided IP plus credential-specific key; never log the raw identifiers.
+    if(!(await env.ENDZONE_TRAFFIC.limit({key:'endzone:ip:'+await digest(ip)})).success)return respond(fail('RATE_LIMITED',429));
+    if(!/^Bearer [a-f0-9]{64}$/.test(auth))return respond(fail('NOT_SEATED',403));
+    if(!(await env.ENDZONE_TRAFFIC.limit({key:'endzone:seat:'+await digest(auth.slice(7))})).success)return respond(fail('RATE_LIMITED',429));
     const join=/^\/rooms\/([0-9]{6})\/join$/.exec(url.pathname);
     const m=/^\/rooms\/([a-f0-9]{64})\/(state|choose|leave|replay|next)$/.exec(url.pathname);
     const create=url.pathname==='/rooms'&&req.method==='POST';
@@ -153,6 +162,7 @@ export default {
       return respond(await stub.fetch(new Request('https://endzone.internal/'+path,req)));
     }
     if(!m)return respond(fail('NOT_FOUND',404));
+    if((m[2]==='state'||m[2]==='replay')?req.method!=='GET':req.method!=='POST')return respond(fail('METHOD_NOT_ALLOWED',405));
     if(!/^Bearer [a-f0-9]{64}$/.test(req.headers.get('Authorization')??''))return respond(fail('NOT_SEATED',403));
     const stub=env.ENDZONE_ROOMS.get(env.ENDZONE_ROOMS.idFromString(m[1]));
     return respond(await stub.fetch(new Request('https://endzone.internal/'+m[2],req)));
