@@ -80,3 +80,6 @@
 
 ## 0.1.23 — Coach and franchise progression foundation
 - P07 live eight-play stress, matchmaking, and actual socket notification/reconnect passed on three browser contexts; 67 tests/build passed. P08 adds independent provisional progression rules, eight coach attributes, 36 skill definitions, specialization gates, exact salary/roster milestones and read-only roadmap. Persistence, skill effects, roster and new tests pending.
+
+## 0.1.24 — Coach persistence staging migration
+- 73 prior tests passed; specialization TypeScript build error corrected. Prepared transactional coach allocation migration with idempotent request ledger, permissions and isolated PostgreSQL CI. Shared database unchanged; deployment and persistent dashboard pending.

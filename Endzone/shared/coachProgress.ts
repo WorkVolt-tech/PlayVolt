@@ -55,7 +55,8 @@ export function unlockCoachSkill(p:CoachProgress,skill:Skill):CoachProgress{
 }
 export function specializeCoach(p:CoachProgress,path:Path):CoachProgress{
  if(!Object.hasOwn(SPECIALIZATIONS,path)||p.specialization&&p.specialization!==path)throw Error('INVALID_PATH');
- if(p.specializationRank>=3||p.level<SPECIALIZATION_LEVELS[p.specializationRank])throw Error('SPECIALIZATION_LOCKED');
+ if(p.specializationRank===3)throw Error('SPECIALIZATION_LOCKED');
+ if(p.level<SPECIALIZATION_LEVELS[p.specializationRank])throw Error('SPECIALIZATION_LOCKED');
  return {...p,specialization:path,specializationRank:(p.specializationRank+1) as 1|2|3};
 }
 export function franchiseLimits(level:number,salaryArchitectRank=0,leagueCapCents?:number){
