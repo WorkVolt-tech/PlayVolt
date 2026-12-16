@@ -9,8 +9,9 @@ export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rat
 export type Ball=Point&{holder:string|null;flight:boolean};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
 export type SimEvent={tick:number;kind:'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'touchback';player?:string;spot:number};
-export type Replay={seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind']};
-export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>};
+export type Contact={a:string;b:string;intensity:number};
+export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind']};
+export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean};
 export const FIELD_WIDTH=160/3;
 export const TICK_SECONDS=0.1;
 const MAX_TICKS=150;
@@ -57,6 +58,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const qb=off[0],rb=off[1],line=off.slice(2,7),receivers=off.slice(7),d=direction(m.possession),goal=d===1?100:0,own=100-goal,center=FIELD_WIDTH/2;
  let holder:Athlete|null=qb,flight:Flight|null=null,ball:Ball={x:qb.x,y:qb.y,holder:qb.id,flight:false},tick=0,turned=false,attempted=false;
  const frames:Frame[]=[],events:SimEvent[]=[];
+ const contactLog=new Map<string,Contact>();
+ const recordContact=(a:Athlete,b:Athlete,intensity:number)=>{if(!o.trackContacts)return;const key=[a.id,b.id].sort().join(':');const previous=contactLog.get(key);if(!previous||previous.intensity<intensity)contactLog.set(key,{a:a.id,b:b.id,intensity});};
  const emit=(kind:SimEvent['kind'],p?:Athlete,spot=ball.x)=>events.push({tick,kind,player:p?.id,spot:clamp(spot,0,100)});
  const frame=()=>frames.push({tick,players:players.map(({rating:_,...p})=>({...p})),ball:{...ball}});
  const attach=()=>{if(holder)ball={x:holder.x,y:holder.y,holder:holder.id,flight:false}};
@@ -64,7 +67,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    attach();emit(kind,p);frame();
    const elapsed=Math.max(1,Math.ceil(tick*TICK_SECONDS)),spot=clamp(ball.x,0,100);
    const result:Result=incomplete?{kind:'incomplete',elapsed}:turned?{kind:'turnover',spot,elapsed}:{kind:'dead-ball',spot,elapsed};
-   return {seed:o.seed,frames,events,result,endReason:kind};
+   return {seed:o.seed,frames,events,result,endReason:kind,...(o.trackContacts?{contacts:[...contactLog.values()]}:{})};
  };
  const route=(p:Athlete,t:number):Point=>{
    const i=receivers.indexOf(p),side=i===0||i===2?-1:1;
@@ -84,7 +87,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(!available.length)break;
      const target=nearest(blocker,available);available.splice(available.indexOf(target),1);
      step(blocker,{x:target.x-d*.6,y:target.y},.78);
-     if(dist(blocker,target)<1.65&&blocker.rating.strength+blocker.rating.skill*.4>=target.rating.strength+target.rating.skill*.32){engaged.add(target.id);}
+     if(dist(blocker,target)<1.65){recordContact(blocker,target,.45);if(blocker.rating.strength+blocker.rating.skill*.4>=target.rating.strength+target.rating.skill*.32)engaged.add(target.id);}
    }
    for(const p of off){
      if(line.includes(p))continue;
@@ -155,7 +158,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        if(n>=2){
          const chance=clamp(.6+(q.rating.strength+q.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004,.15,.9);
          contacts.set(q.id,0);
-         if(random()<chance)return finish((carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&o.offense==='short-pass'&&!attempted?'sack':'tackle',carrier);
+         const made=random()<chance;recordContact(carrier,q,made?.9:.65);
+         if(made)return finish((carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&o.offense==='short-pass'&&!attempted?'sack':'tackle',carrier);
        }
      }
    }

@@ -33,7 +33,7 @@ export function resolveExposure(h:Health,e:Exposure,event:number,roll:number,sev
   const concussion=e.kind==='match'&&e.contact>=.75&&severityRoll>=.97;
   const severity:Severity=concussion||severityRoll>=.92?'serious':severityRoll>=.65?'moderate':'minor';
   const type:InjuryType=concussion?'concussion':severity==='serious'?(severityRoll>=.96?'fracture':'ligament'):severity==='moderate'?(severityRoll>=.82?'joint':'strain'):severityRoll>=.35?'sprain':'bruise';
-  const remainingMatches=severity==='serious'?4+Math.floor(severityRoll*5):severity==='moderate'?1+Math.floor(severityRoll*3):1;
+  const remainingMatches=severity==='serious'?4+Math.min(4,Math.floor((severityRoll-.92)/.08*5)):severity==='moderate'?1+Math.min(2,Math.floor((severityRoll-.65)/.27*3)):1;
   const next={severity,type,remainingMatches,cleared:false};
   // A new minor injury cannot shorten an existing recovery.
   injury=injury&&!injury.cleared&&injury.remainingMatches>next.remainingMatches?injury:next;

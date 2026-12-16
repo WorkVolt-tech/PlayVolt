@@ -110,3 +110,6 @@
 
 ## 0.1.33 — Career health and aging rules foundation
 - Prior film-study migration/build/smoke passed. Added shared fatigue, injury risk, severity, clearance, recovery, legal replacement and aging rules with deterministic tests. Provisional balance; not yet enabled in matches or physical training. New tests pending.
+
+## 0.1.34 — Career roster scrimmage adapter
+- 97 prior tests/build, SQL and multiplayer checks passed. Fixed roster/formation mismatch without changing payroll or size; added stable identity lineup, eligible replacements, carried fatigue, deterministic contacts and exposure in isolated career adapter. New checks pending; live career and persistent injury tracking not activated.

@@ -26,9 +26,9 @@ begin
  if not found then raise exception 'FRANCHISE_REQUIRED'; end if;
  if exists(select 1 from public.endzone_roster_players where user_id=p_user) then return; end if;
  with template(ord,position,qty,salary) as (values
-  (1,'QB',2,95000000),(2,'RB',3,55000000),(3,'FB',1,40000000),(4,'WR',4,65000000),
+  (1,'QB',2,95000000),(2,'RB',2,55000000),(3,'FB',1,40000000),(4,'WR',4,65000000),
   (5,'TE',2,55000000),(6,'OL',7,65000000),(7,'DL',4,65000000),(8,'LB',3,55000000),
-  (9,'CB',3,60000000),(10,'S',1,55000000),(11,'K',1,35000000),(12,'P',1,35000000))
+  (9,'CB',3,60000000),(10,'S',2,55000000),(11,'K',1,35000000),(12,'P',1,35000000))
  insert into public.endzone_roster_players(user_id,slot,position,name,rating,salary_cents,depth)
  select p_user,row_number() over(order by t.ord,g.i)::int,t.position,t.position||' '||g.i,greatest(50,65-(g.i-1)*3),t.salary,g.i
  from template t cross join lateral generate_series(1,t.qty) g(i);
