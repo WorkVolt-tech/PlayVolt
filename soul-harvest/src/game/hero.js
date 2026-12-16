@@ -851,7 +851,39 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
    air:poseKeys(airborne,[-8,9,6,8,-.5,0,-.06,.1,1.2],[-9,12,8,10,.8,.2,.1,.2,2],[-8,14,7,12,.4,.3,.05,.1,1.8]),
    up:poseKeys(neutral,[-6,19,5,19,-.6,1,.06,.3,1.4],[-8,19,8,19,.7,-.8,-.12,-.4,.65],[-7,19,7,19,.4,-.3,-.06,-.2,1.2])
  };
- const BODY_KEYS_BY_WEAPON={sword:SWORD_BODY_KEYS,scythe:SCYTHE_BODY_KEYS,greatsword:GREATSWORD_BODY_KEYS,daggers:DAGGER_BODY_KEYS,spear:SPEAR_BODY_KEYS,axe:AXE_BODY_KEYS,gauntlets:GAUNTLET_BODY_KEYS,whip:WHIP_BODY_KEYS,bow:BOW_BODY_KEYS,crossbow:CROSSBOW_BODY_KEYS,staff:STAFF_BODY_KEYS,wand:WAND_BODY_KEYS};
+ // Fictional ranged weapon body animation profiles; no projectile or grip changes.
+ const PISTOL_BODY_KEYS={
+ g0:poseKeys(neutral,[-6,19,5,19,0,.4,.04,.1,1.5],[-7,19,7,19,-.8,.5,-.1,-.2,1.5],[-6,19,6,19,-.3,.3,-.04,0,1.6]),
+ g1:poseKeys(neutral,[-6,19,5,19,.2,.4,.05,.1,1.5],[-7,19,7,19,-.9,.5,-.11,-.2,1.5],[-6,19,6,19,-.3,.3,-.04,0,1.6]),
+ crouch:poseKeys(low,[-9,19,7,19,0,.3,.04,.1,1.5],[-9,19,8,19,-.7,.4,-.08,-.1,1.5],[-8,19,7,19,-.2,.2,-.03,0,1.6]),
+ air:poseKeys(airborne,[-7,10,6,9,0,0,.04,.1,1.5],[-8,12,7,10,-.7,.2,-.09,-.2,1.5],[-7,14,6,12,-.2,.2,-.03,0,1.6]),
+ up:poseKeys(neutral,[-6,19,5,19,0,.3,-.05,-.2,1.5],[-7,19,7,19,-.6,.4,-.11,-.3,1.5],[-6,19,6,19,-.2,.2,-.04,-.1,1.6])
+ };
+ const REVOLVER_BODY_KEYS={
+ g0:poseKeys(neutral,[-8,19,6,19,0,.8,.06,.2,1.5],[-10,19,9,19,-1.8,1,-.18,-.4,1.5],[-8,19,8,19,-.7,.6,-.07,-.1,1.6]),
+ crouch:poseKeys(low,[-10,19,8,19,0,.5,.05,.2,1.5],[-11,19,9,19,-1.5,.9,-.15,-.3,1.5],[-10,19,8,19,-.5,.5,-.05,0,1.6]),
+ air:poseKeys(airborne,[-8,10,7,9,0,.1,.05,.1,1.5],[-10,12,8,10,-1.3,.4,-.16,-.3,1.5],[-9,14,7,12,-.5,.3,-.06,-.1,1.6]),
+ up:poseKeys(neutral,[-8,19,7,19,0,.5,-.07,-.2,1.5],[-10,19,9,19,-1.5,.8,-.18,-.5,1.5],[-8,19,8,19,-.5,.4,-.06,-.2,1.6])
+ };
+ const MG_BODY_KEYS={
+ g0:poseKeys(neutral,[-7,19,6,19,.5,.6,.08,.2,1.5],[-8,19,8,19,0,.8,-.02,.1,1.5],[-7,19,7,19,.2,.6,.04,.1,1.6]),
+ crouch:poseKeys(low,[-9,19,7,19,.4,.4,.06,.1,1.5],[-10,19,8,19,0,.6,-.02,.1,1.5],[-9,19,7,19,.2,.4,.03,.1,1.6]),
+ air:poseKeys(airborne,[-8,10,7,9,.3,0,.06,.1,1.5],[-9,12,8,10,-.2,.2,-.04,0,1.5],[-8,14,7,12,0,.2,.02,0,1.6]),
+ up:poseKeys(neutral,[-7,19,6,19,.2,.4,-.04,-.2,1.5],[-8,19,8,19,-.3,.6,-.09,-.3,1.5],[-7,19,7,19,0,.4,-.04,-.1,1.6])
+ };
+ const RIFLE_BODY_KEYS={
+ g0:poseKeys(neutral,[-8,19,7,19,.5,.7,.07,.2,1.5],[-10,19,9,19,-.7,.9,-.09,-.1,1.5],[-9,19,8,19,.2,.7,.03,.1,1.6]),
+ crouch:poseKeys(low,[-10,19,8,19,.3,.5,.06,.2,1.5],[-11,19,9,19,-.6,.8,-.08,-.1,1.5],[-10,19,8,19,0,.5,.02,.1,1.6]),
+ air:poseKeys(airborne,[-9,10,7,9,.2,0,.06,.1,1.5],[-10,12,8,10,-.6,.3,-.09,-.1,1.5],[-9,14,7,12,0,.2,.02,0,1.6]),
+ up:poseKeys(neutral,[-8,19,7,19,0,.5,-.06,-.2,1.5],[-10,19,9,19,-.7,.7,-.12,-.3,1.5],[-9,19,8,19,-.2,.5,-.04,-.1,1.6])
+ };
+ const BAZOOKA_BODY_KEYS={
+ g0:poseKeys(neutral,[-11,19,9,19,.5,1.5,.09,.3,1.5],[-13,19,11,19,-2.4,2,-.23,-.5,1.5],[-11,19,10,19,-1,1.3,-.1,-.2,1.6]),
+ crouch:poseKeys(low,[-11,19,9,19,.4,1,.07,.2,1.5],[-12,19,11,19,-2,1.8,-.2,-.4,1.5],[-11,19,10,19,-.8,1,-.08,-.1,1.6]),
+ air:poseKeys(airborne,[-10,10,8,9,.2,.3,.07,.2,1.5],[-12,12,9,10,-1.8,.8,-.2,-.4,1.5],[-10,15,8,13,-.6,.5,-.07,-.1,1.6]),
+ up:poseKeys(neutral,[-10,19,9,19,0,1,-.08,-.3,1.5],[-12,19,11,19,-2,1.7,-.22,-.6,1.5],[-11,19,10,19,-.7,1,-.08,-.2,1.6])
+ };
+ const BODY_KEYS_BY_WEAPON={sword:SWORD_BODY_KEYS,scythe:SCYTHE_BODY_KEYS,greatsword:GREATSWORD_BODY_KEYS,daggers:DAGGER_BODY_KEYS,spear:SPEAR_BODY_KEYS,axe:AXE_BODY_KEYS,gauntlets:GAUNTLET_BODY_KEYS,whip:WHIP_BODY_KEYS,bow:BOW_BODY_KEYS,crossbow:CROSSBOW_BODY_KEYS,staff:STAFF_BODY_KEYS,wand:WAND_BODY_KEYS,glock:PISTOL_BODY_KEYS,revolver:REVOLVER_BODY_KEYS,machinegun:MG_BODY_KEYS,rifle:RIFLE_BODY_KEYS,bazooka:BAZOOKA_BODY_KEYS};
  function combatBodyPose(type,atk){
    const d=atk?.def, keys=type==='whip'&&d?.id==='tech'&& (d.whipStyle==='spin'||Math.abs(d.to-d.from)>5.5) ? WHIP_BODY_KEYS.spin : BODY_KEYS_BY_WEAPON[type]?.[d?.id];
    if(!keys||!Number.isFinite(atk.t)||!(d.a0>0&&d.a1>d.a0&&d.dur>d.a1))return null;
