@@ -28,7 +28,7 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
  useEffect(()=>{if(!API){setEnabled(false);return;}const controller=new AbortController();setEnabled(null);
  roomRequest<{enabled:boolean;spectators?:boolean;accounts?:boolean}>(API,'/health',{signal:controller.signal}).then(x=>{if(!controller.signal.aborted){setEnabled(x.enabled===true);setWatchAvailable(x.spectators===true);setAccountAvailable(x.accounts===true);}}).catch(()=>{if(!controller.signal.aborted){setEnabled(false);setError('health');}});return()=>controller.abort();},[probe]);
  useEffect(()=>{
-  if(!seat||!API||!enabled)return;
+  if(!seat||!API||!enabled||seat.accountId&&accountRef.current?.id!==seat.accountId)return;
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>;
   async function poll(){
    const generation=guard.current;
@@ -39,17 +39,17 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
    if(!controller.signal.aborted)timer=setTimeout(poll,1200);
   }
   void poll();return()=>{controller.abort();clearTimeout(timer);};
- },[seat,enabled]);
+ },[seat,enabled,account?.id]);
  const round=state?.completed?.round??null;
  useEffect(()=>{
   setPlay(null);setPlaying(false);setTick(0);
-  if(!seat||!API||round===null)return;
+  if(!seat||!API||round===null||seat.accountId&&accountRef.current?.id!==seat.accountId)return;
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>;
   async function fetchReplay(){try{const r=await roomRequest<ReplayReply>(API!,roomPath(seat!,'replay'),{seat:seat!,accountToken:accountToken(seat!),signal:controller.signal});
    if(!controller.signal.aborted&&r.play.round===round){setPlay(r.play);setTick(0);setPlaying(true);}
   }catch{if(!controller.signal.aborted)timer=setTimeout(fetchReplay,1500);}}
   void fetchReplay();return()=>{controller.abort();clearTimeout(timer);};
- },[seat,round]);
+ },[seat,round,account?.id]);
  const last=play?.replay.frames.at(-1)?.tick??0;
  useEffect(()=>{if(!playing||!play)return;let id=0,prev:number|undefined;
   const animate=(now:number)=>{const delta=prev===undefined?0:Math.min(100,now-prev);prev=now;setTick(v=>Math.min(last,v+delta/(1000*TICK_SECONDS)));id=requestAnimationFrame(animate);};id=requestAnimationFrame(animate);return()=>cancelAnimationFrame(id);

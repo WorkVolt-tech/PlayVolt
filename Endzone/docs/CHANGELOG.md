@@ -62,3 +62,6 @@
 
 ## 0.1.17 — Registered exhibition foundation
 - Shared Auth server verification, optional registered entry, stable account membership and private server-derived credentials. Prior 58 tests/build passed; live spectator 404 remains under investigation, regression added. Registered mode remains disabled pending configured preview runtime and verification.
+
+## 0.1.18 — Gateway forwarding repair
+- Bounded JSON forwarding across gateway/registry/room; registered seat identity guard and wrong-account polling pause. Prior 60 tests passed, two failed; new checks and live verification pending.

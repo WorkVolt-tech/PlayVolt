@@ -12,5 +12,13 @@ describe('public preview gateway',()=>{
  it('applies CORS to health and disabled responses',async()=>{const f=env();const h=await worker.fetch(request('/health'),f.value);expect(h.headers.get('Access-Control-Allow-Origin')).toBe('https://playvolt-endzone-preview.pages.dev');expect((await h.json()).enabled).toBe(true);const r=await worker.fetch(request('/rooms','POST'),{...f.value,ENDZONE_PREVIEW_ENABLED:'false'});expect(r.status).toBe(503);expect(f.forward).not.toHaveBeenCalled();});
  it('rejects rate-limited traffic before invoking a room or registry',async()=>{const f=env(false);const r=await worker.fetch(request('/rooms','POST'),f.value);expect(r.status).toBe(429);expect(f.forward).not.toHaveBeenCalled();expect(f.limit.mock.calls.length).toBe(1);});
  it('requires bearer credentials and checks both traffic limits before forwarding',async()=>{const f=env();expect((await worker.fetch(request('/rooms','POST',false),f.value)).status).toBe(403);expect(f.forward).not.toHaveBeenCalled();const result=await worker.fetch(request('/rooms/123456/join','POST'),f.value);expect(result.status).toBe(200);expect(f.limit.mock.calls.length).toBe(3);expect(f.forward).toHaveBeenCalledTimes(1);const forwarded=(f.forward.mock.calls as unknown as Request[][])[0][0];expect(new URL(forwarded.url).pathname).toBe('/join/123456');});
+ it('forwards bounded JSON with rewritten headers, rejecting oversized or malformed bodies',async()=>{
+ const f=env(),headers={Authorization:'Bearer '+'b'.repeat(64),'CF-Connecting-IP':'test','Content-Type':'application/json'};
+ const call=(body:string)=>worker.fetch(new Request('https://preview.test/rooms',{method:'POST',headers,body}),f.value);
+ expect((await call(JSON.stringify({name:'Alpha',allowSpectators:true}))).status).toBe(200);
+ const forwarded=(f.forward.mock.calls as unknown as Request[][])[0][0];expect(await forwarded.json()).toEqual({name:'Alpha',allowSpectators:true});
+ expect((await call('{')).status).toBe(400);expect((await call(JSON.stringify({name:'x'.repeat(2048)}))).status).toBe(400);
+ expect(f.forward).toHaveBeenCalledTimes(1);
+ });
  it('rejects unsupported methods without contacting a room',async()=>{const f=env();expect((await worker.fetch(request('/rooms/'+'a'.repeat(64)+'/state','POST'),f.value)).status).toBe(405);expect(f.forward).not.toHaveBeenCalled();});
 });

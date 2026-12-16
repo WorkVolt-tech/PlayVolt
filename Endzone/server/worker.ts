@@ -97,6 +97,10 @@ export class EndzoneRoom {
      const watchRoute=path==='/watch'||path==='/watch-state'||path==='/watch-replay'||path==='/unwatch';
      if(s&&watchRoute){if(!p||!s.allowSpectators)return fail('WATCH_DENIED',403);if(path!=='/watch'&&!s.spectators?.includes(p))return fail('WATCH_DENIED',403);}
      if(s&&!watchRoute&&path!=='/create'&&path!=='/join'&&(!p||(p!==s.host.digest&&p!==s.guest?.digest)))return fail('NOT_SEATED',403);
+     // A registered seat always requires the verified account context, never a guest bearer alone.
+     if(s&&p&&!watchRoute){const seat=p===s.host.digest?s.host:p===s.guest?.digest?s.guest:undefined;
+      if(seat?.accountId&&seat.accountId!==accountId)return fail('ACCOUNT_AUTH_REQUIRED',403);}
+
      if(s)s=(await this.refresh(s,now))??undefined;
      if(path==='/create'&&req.method==='POST'){
        if(s)return fail('ROOM_EXISTS',409);
@@ -188,7 +192,12 @@ export default {
       headers.set('X-Endzone-Verified-Account',user);registered=true;
     }
     if(!(await env.ENDZONE_TRAFFIC.limit({key:'endzone:seat:'+await digest(headers.get('Authorization')!.slice(7))})).success)return respond(fail('RATE_LIMITED',429));
-    const forward=(path:string)=>new Request('https://endzone.internal/'+path,{method:req.method,headers,body:req.body});
+    // Read bounded JSON once; do not transfer the original request stream or stale length headers.
+    const payload=req.method==='POST'?(req.body?await body(req):{}):undefined;
+    if(payload===null)return respond(fail('INVALID_BODY',400));
+    headers.delete('Content-Length');headers.delete('Transfer-Encoding');
+    if(req.method==='POST')headers.set('Content-Type','application/json');
+    const forward=(path:string)=>new Request('https://endzone.internal/'+path,{method:req.method,headers,body:payload===undefined?undefined:JSON.stringify(payload)});
     async function admissionResponse(r:Response){
       if(!registered||!r.ok)return respond(r);
       const data=await r.json() as Record<string,unknown>;delete data.seatToken;
