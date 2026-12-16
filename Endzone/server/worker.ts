@@ -1,8 +1,10 @@
 import {openRoom,choosePlay,expireRoom,projectRoom,type Room,type Command} from '../shared/matchRoom';
 
+import {settleLockedPlay,exhibitionStart,type CompletedPlay} from './exhibition';
+
 // Deliberately limited to one exhibition play. No persistent rewards or career writes.
 export type Seat = {digest:string; name:string};
-export type RecordState = {host:Seat; guest?:Seat; room?:Room; expires:number};
+export type RecordState = {host:Seat; guest?:Seat; room?:Room; completed?:CompletedPlay; expires:number};
 export interface Store {
  get<T>(key:string):Promise<T|undefined>;
  put<T>(key:string,value:T):Promise<void>;
@@ -34,7 +36,7 @@ function validName(value:unknown):value is string{
  return typeof value==='string'&&value.trim().length>=2&&value.trim().length<=32&&!/[\u0000-\u001f\u007f]/.test(value);
 }
 function view(s:RecordState,p:string){
- return {phase:s.room?.phase??'lobby',names:{offense:s.host.name,defense:s.guest?.name??null},side:p===s.host.digest?'offense':'defense',match:s.room?projectRoom(s.room,p):null,expires:s.expires,serverNow:Date.now()};
+ return {phase:s.room?.phase??'lobby',names:{offense:s.host.name,defense:s.guest?.name??null},side:p===s.host.digest?'offense':'defense',match:s.room?projectRoom(s.room,p):null,football:s.completed?.after.match??(s.room?exhibitionStart():null),completed:s.completed?{round:s.completed.round,outcome:s.completed.after.outcome,endReason:s.completed.replay.endReason,frames:s.completed.replay.frames.length}:null,expires:s.expires,serverNow:Date.now()};
 }
 export class EndzoneRoom {
  constructor(private ctx:Context){}
@@ -43,11 +45,17 @@ export class EndzoneRoom {
    await this.ctx.storage.setAlarm(s.room?.phase==='selection'?s.room.deadline:s.expires);
    await this.ctx.storage.put(key,s);
  }
+ private complete(s:RecordState,now:number):RecordState{
+   if(s.room?.phase!=='locked'||s.completed)return s;
+   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+   return {...s,completed:settleLockedPlay(s.room,seed),expires:now+lockedTTL};
+ }
  private async refresh(s:RecordState,now:number):Promise<RecordState|null>{
    if(now>=s.expires){await this.ctx.storage.deleteAll();return null;}
    if(s.room?.phase==='selection'&&now>=s.room.deadline){
-     s={...s,room:expireRoom(s.room,now),expires:now+lockedTTL};await this.save(s);
+     s=this.complete({...s,room:expireRoom(s.room,now)},now);await this.save(s);
    }
+   if(s.room?.phase==='locked'&&!s.completed){s=this.complete(s,now);await this.save(s);}
    return s;
  }
  async alarm(){
@@ -83,12 +91,16 @@ export class EndzoneRoom {
      }
      if(!p||(p!==s.host.digest&&p!==s.guest?.digest))return fail('NOT_SEATED',403);
      if(path==='/state'&&req.method==='GET')return reply({state:view(s,p)});
+     if(path==='/replay'&&req.method==='GET'){
+       if(!s.completed)return fail('PLAY_NOT_COMPLETE',409);
+       return reply({play:s.completed});
+     }
      if(path==='/choose'&&req.method==='POST'){
        if(!s.room)return fail('WAITING_FOR_OPPONENT',409);
        if(!input||typeof input.round!=='number'||typeof input.requestId!=='string'||typeof input.play!=='string')return fail('INVALID_COMMAND');
        try{
          const room=choosePlay(s.room,p,input as Command,now);
-         if(room!==s.room){s={...s,room,expires:room.phase==='locked'?now+lockedTTL:s.expires};await this.save(s);}
+         if(room!==s.room){s=this.complete({...s,room},now);await this.save(s);}
          return reply({state:view(s,p)});
        }catch(e){return fail(e instanceof Error?e.message:'INVALID_COMMAND',409);}
      }
@@ -115,7 +127,7 @@ export default {
    let roomId:string,action:string;
    if(url.pathname==='/rooms'&&req.method==='POST'){roomId=env.ENDZONE_ROOMS.newUniqueId().toString();action='create';}
    else{
-     const m=/^\/rooms\/([a-f0-9]{64})\/(join|state|choose|leave)$/.exec(url.pathname);
+     const m=/^\/rooms\/([a-f0-9]{64})\/(join|state|choose|leave|replay)$/.exec(url.pathname);
      if(!m)return fail('NOT_FOUND',404);
      [,roomId,action]=m;
    }

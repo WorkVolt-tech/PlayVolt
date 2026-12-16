@@ -17,6 +17,7 @@ describe('exhibition room server',()=>{
  const f=fixture();const a=await f.call('create',{name:'Alpha'});expect(a.status).toBe(201);expect(a.data.seatToken).toMatch(/^[a-f0-9]{64}$/);
  expect((await f.call('state')).status).toBe(403);
  const b=await f.call('join',{name:'Beta'});expect(b.status).toBe(201);
+ expect((await f.call('replay',undefined,a.data.seatToken)).status).toBe(409);
  expect((await f.call('join',{name:'Third'})).status).toBe(409);
  const c=await f.call('choose',{round:1,requestId:'a',play:'short-pass'},a.data.seatToken);expect(c.status).toBe(200);
  const other=await f.call('state',undefined,b.data.seatToken);
@@ -26,6 +27,18 @@ describe('exhibition room server',()=>{
  const restored=await fresh.fetch(new Request('https://test/state',{headers:{Authorization:'Bearer '+a.data.seatToken}}));
  expect((await restored.json()).state.match.phase).toBe('locked');
  expect(JSON.stringify(lock.data)).not.toContain(a.data.seatToken);
+ expect(lock.data.state.football.playNumber).toBe(1);
+ expect((await f.call('replay')).status).toBe(403);
+ const ra=await f.call('replay',undefined,a.data.seatToken);
+ const rb=await f.call('replay',undefined,b.data.seatToken);
+ expect(ra.status).toBe(200);expect(ra.data).toEqual(rb.data);
+ expect(ra.data.play.replay.frames[0].players).toHaveLength(22);
+ expect(ra.data.play.after.match).toEqual(lock.data.state.football);
+ const retry=await f.call('choose',{round:1,requestId:'b',play:'man',seed:0,result:{kind:'field-goal',made:true}},b.data.seatToken);
+ expect(retry.data.state.football).toEqual(lock.data.state.football);
+ expect((await f.call('replay',undefined,b.data.seatToken)).data).toEqual(rb.data);
+ const rr=await fresh.fetch(new Request('https://test/replay',{headers:{Authorization:'Bearer '+a.data.seatToken}}));
+ expect(await rr.json()).toEqual(ra.data);
  });
  it('serializes simultaneous joins and applies fallback by alarm',async()=>{
  let now=100000;vi.spyOn(Date,'now').mockImplementation(()=>now);
@@ -34,6 +47,9 @@ describe('exhibition room server',()=>{
  expect(f.alarm()).toBe(now+20000);now+=20000;await f.room.alarm();
  const state=await f.call('state',undefined,a.data.seatToken);
  expect(state.data.state.match.revealed).toEqual({offense:'inside-run',defense:'zone'});
+ expect(state.data.state.football.playNumber).toBe(1);
+ const replay=await f.call('replay',undefined,a.data.seatToken);expect(replay.status).toBe(200);
+ await f.room.alarm();expect((await f.call('replay',undefined,a.data.seatToken)).data).toEqual(replay.data);
  now+=10*60*1000;await f.room.alarm();expect((await f.call('state',undefined,a.data.seatToken)).status).toBe(404);
  });
  it('only seated clients can close a room; public transport defaults disabled',async()=>{

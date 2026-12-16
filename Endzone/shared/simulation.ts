@@ -131,10 +131,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      }
    }
    if(flight){
-     const f=flight,progress=clamp((tick-f.start)/f.duration,0,1);
+     const f:Flight=flight;const progress=clamp((tick-f.start)/f.duration,0,1);
      ball={x:f.from.x+(f.to.x-f.from.x)*progress,y:f.from.y+(f.to.y-f.from.y)*progress,holder:null,flight:true};
      if(progress>=1){
-       const rec=off.find(p=>p.id===f.target)!;
+       const rec:Athlete=off.find(p=>p.id===f.target)!;
        const defender=nearest(ball,def);
        const dr=dist(ball,defender),rr=dist(ball,rec);
        if(dr<=1.65&&(rr>1.9||random()<clamp(.15+(defender.rating.skill-rec.rating.skill)*.008,.05,.65))){holder=defender;turned=true;flight=null;attach();emit('interception',defender);}

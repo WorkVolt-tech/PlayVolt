@@ -20,3 +20,7 @@
 ## 0.1.4 — P05 positional simulation
 - Initial fixed-step 11v11 AI, blocking, routes, handoffs, passing, pursuit and tackles; deterministic replay with ball-derived terminal events. More rules, tuning and transport integration required.
 - P04 CI passed; new simulation tests pending.
+
+## 0.1.5 — Server settlement
+- Corrected TS7022 type annotations identified by previous CI (28 tests passed, build failed).
+- Locked choices now generate and persist one authoritative simulation and settlement; seated replay access and retry/reconnect assertions. Public worker remains disabled; new CI pending.
