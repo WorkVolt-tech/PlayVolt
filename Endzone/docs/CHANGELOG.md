@@ -8,3 +8,7 @@
 - Verified existing career schema and RLS through read-only catalog queries.
 - Added server-only play-selection reducer, deadline fallback, private views and regression tests; runtime transport and actual football simulation pending.
 - Added Endzone CI and continuation handoff; build/test status pending.
+
+## 0.1.2 — P02 isolated server adapter
+- Durable Object room adapter with temporary guest token verification, serialization, alarm fallback, reconnect snapshots and expiry. Public endpoint disabled pending abuse controls and end-to-end tests.
+- Prior CI and Pages deployment verified; this milestone's tests pending.

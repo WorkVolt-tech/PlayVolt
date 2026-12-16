@@ -15,3 +15,8 @@ Read AGENTS.md and repository AGENTS.md before proceeding. Owner wants concise u
 4. Guest exhibition without persistent rewards, mobile/EN/FR, PWA and remaining P02 tasks; see master checklist.
 Production not approved; no main merge.
 New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. Read Endzone/AGENTS.md and HANDOFF.md; verify current branch/database and continue next incomplete task. Keep the permanent preview and shared login. Less conversation, more doing.
+
+## 2026-12-16 — runtime adapter milestone
+- Previous commit 8ebe6b4 passed GitHub Endzone checks (run 49893019586) and Cloudflare Pages deploy 01268b3f-e84c-458b-a99a-e7da747ba8f5 on permanent preview.
+- Added isolated SQLite Durable Object adapter, bounded commands, temporary guest seat tokens (hashed at rest), serialized storage, deadline alarms, room closure/expiry, reconnect snapshot and tests. One exhibition play only; no database writes, XP, settlement or live client yet. The worker is NOT deployed and public routes default disabled. Do not expose publicly before cross-room membership, abuse limits, account integration, host departure policy and UI tests are implemented.
+- Next: verify CI for this commit; implement shared football rules and real server settlement, integrate guest/account client and exercise two actual clients using an isolated deployment. Preserve same Pages URL. Production untouched.
