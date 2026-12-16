@@ -7,17 +7,18 @@ import {canPlay} from '../shared/specialTeams';
 import {ROOM_MAX_AGE,type RegistryEnv} from './registry';
 export {EndzoneRegistry} from './registry';
 import {accountEnabled,verifiedAccount,accountCredential,type AccountEnv} from './accountAuth';
+import {socketUpgrade,notifySockets,ticketProtocol,type Socket,type SocketContext,type Ticket} from './roomEvents';
 
 // Regulation exhibition, no persistent rewards or career writes.
 export type Seat = {digest:string; name:string; accountId?:string};
-export type RecordState = {host:Seat; guest?:Seat; allowSpectators?:boolean; spectators?:string[]; room?:Room; completed?:CompletedPlay; football?:Match; readyNext?:string[]; nextDeadline?:number; hardExpires?:number; expires:number};
+export type RecordState = {host:Seat; guest?:Seat; allowSpectators?:boolean; spectators?:string[]; tickets?:Ticket[]; room?:Room; completed?:CompletedPlay; football?:Match; readyNext?:string[]; nextDeadline?:number; hardExpires?:number; expires:number};
 export interface Store {
  get<T>(key:string):Promise<T|undefined>;
  put<T>(key:string,value:T):Promise<void>;
  deleteAll():Promise<void>;
  setAlarm(time:number):Promise<void>;
 }
-export interface Context {
+export interface Context extends SocketContext {
  storage:Store;
  blockConcurrencyWhile<T>(fn:()=>Promise<T>):Promise<T>;
 }
@@ -56,6 +57,7 @@ export class EndzoneRoom {
    // Schedule first: a failed save cannot strand a newly written room without an alarm.
    await this.ctx.storage.setAlarm(alarmAt(s));
    await this.ctx.storage.put(key,s);
+   notifySockets(this.ctx,(p,watch)=>watch?Boolean(s.allowSpectators&&s.spectators?.includes(p)):p===s.host.digest||p===s.guest?.digest);
  }
  private complete(s:RecordState,now:number):RecordState{
    if(s.room?.phase!=='locked'||s.completed)return s;
@@ -71,7 +73,7 @@ export class EndzoneRoom {
    return {...s,room,football,completed:undefined,readyNext:[],nextDeadline:undefined,expires:now+lobbyTTL};
  }
  private async refresh(s:RecordState,now:number):Promise<RecordState|null>{
-   if(now>=s.expires){await this.ctx.storage.deleteAll();return null;}
+   if(now>=s.expires){await this.ctx.storage.deleteAll();notifySockets(this.ctx,()=>false);return null;}
    if(s.room?.phase==='selection'&&now>=s.room.deadline){
      s=this.complete({...s,room:expireRoom(s.room,now)},now);await this.save(s);
    }
@@ -86,6 +88,9 @@ export class EndzoneRoom {
      if(current)await this.ctx.storage.setAlarm(alarmAt(current));
    });
  }
+ async webSocketMessage(ws:Socket){try{ws.close(1008,'Read only');}catch{}}
+ async webSocketClose(ws:Socket){try{ws.close();}catch{}}
+ async webSocketError(ws:Socket){try{ws.close(1011,'Reconnect');}catch{}}
  async fetch(req:Request):Promise<Response>{
    const path=new URL(req.url).pathname;
    // Parse bounded network input before entering the storage critical section.
@@ -94,7 +99,16 @@ export class EndzoneRoom {
    const accountId=req.headers.get('X-Endzone-Verified-Account')??undefined;
    return this.ctx.blockConcurrencyWhile(async()=>{
      const now=Date.now();let s=await this.ctx.storage.get<RecordState>(key);
-     const watchRoute=path==='/watch'||path==='/watch-state'||path==='/watch-replay'||path==='/unwatch';
+     if(path==='/events'){
+       const raw=ticketProtocol(req);if(!raw||!s||now>=s.expires)return fail('EVENTS_DENIED',403);
+       const d=await digest(raw),ticket=s.tickets?.find(t=>t.digest===d&&t.expires>now);
+       if(!ticket)return fail('EVENTS_DENIED',403);
+       if(ticket.watch?(!s.allowSpectators||!s.spectators?.includes(ticket.principal)):(ticket.principal!==s.host.digest&&ticket.principal!==s.guest?.digest))return fail('EVENTS_DENIED',403);
+       s.tickets=(s.tickets??[]).filter(t=>t.expires>now&&t.digest!==d);
+       await this.ctx.storage.put(key,s);
+       return socketUpgrade(this.ctx,ticket.principal,ticket.watch);
+     }
+     const watchRoute=path==='/watch'||path==='/watch-state'||path==='/watch-replay'||path==='/unwatch'||path==='/watch-ticket';
      if(s&&watchRoute){if(!p||!s.allowSpectators)return fail('WATCH_DENIED',403);if(path!=='/watch'&&!s.spectators?.includes(p))return fail('WATCH_DENIED',403);}
      if(s&&!watchRoute&&path!=='/create'&&path!=='/join'&&(!p||(p!==s.host.digest&&p!==s.guest?.digest)))return fail('NOT_SEATED',403);
      // A registered seat always requires the verified account context, never a guest bearer alone.
@@ -110,6 +124,14 @@ export class EndzoneRoom {
        await this.save(s);return reply({seatToken:secret,state:view(s,d)},201);
      }
      if(!s)return fail('ROOM_NOT_FOUND',404);
+     if((path==='/ticket'||path==='/watch-ticket')&&req.method==='POST'){
+       if(!p)return fail('EVENTS_DENIED',403);
+       const watch=path==='/watch-ticket',raw=token(),ticket={digest:await digest(raw),principal:p,watch,expires:now+20000};
+       const tickets=(s.tickets??[]).filter(t=>t.expires>now&&!(t.principal===p&&t.watch===watch));
+       if(tickets.length>=12)return fail('EVENTS_CAPACITY',429);
+       s.tickets=[...tickets,ticket];await this.ctx.storage.put(key,s);
+       return reply({ticket:raw,expires:ticket.expires});
+     }
      if(watchRoute){
        if(!p||!s.allowSpectators)return fail('WATCH_DENIED',403);
        if(path==='/watch'&&req.method==='POST'){
@@ -158,7 +180,7 @@ export class EndzoneRoom {
        }catch(e){return fail(e instanceof Error?e.message:'INVALID_COMMAND',409);}
      }
      // Explicit departure closes this experimental room without a match reward.
-     if(path==='/leave'&&req.method==='POST'){await this.ctx.storage.deleteAll();return reply({closed:true});}
+     if(path==='/leave'&&req.method==='POST'){await this.ctx.storage.deleteAll();notifySockets(this.ctx,()=>false);return reply({closed:true});}
      return fail('NOT_FOUND',404);
    });
  }
@@ -173,7 +195,7 @@ export default {
    const cors={'Access-Control-Allow-Origin':allowed,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Vary':'Origin'};
    const respond=(r:Response)=>{const out=new Response(r.body,r);for(const [k,v] of Object.entries(cors))out.headers.set(k,v);return out;};
    if(req.method==='OPTIONS')return respond(new Response(null,{status:204}));
-   if(url.pathname==='/health'&&req.method==='GET')return respond(reply({service:'endzone-preview',protocol:2,spectators:true,matchmaking:true,accounts:accountEnabled(env),enabled:env.ENDZONE_PREVIEW_ENABLED==='true'}));
+   if(url.pathname==='/health'&&req.method==='GET')return respond(reply({service:'endzone-preview',protocol:2,spectators:true,matchmaking:true,events:true,accounts:accountEnabled(env),enabled:env.ENDZONE_PREVIEW_ENABLED==='true'}));
    if(env.ENDZONE_PREVIEW_ENABLED!=='true')return respond(fail('PREVIEW_DISABLED',503));
    try{
     const ip=req.headers.get('CF-Connecting-IP');
@@ -181,6 +203,14 @@ export default {
     if(!ip)return respond(fail('ADMISSION_REQUIRED',403));
     // Platform-provided IP plus credential-specific key; never log the raw identifiers.
     if(!(await env.ENDZONE_TRAFFIC.limit({key:'endzone:ip:'+await digest(ip)})).success)return respond(fail('RATE_LIMITED',429));
+    // Browser upgrades cannot supply an Authorization header. Only a short-lived room ticket is accepted.
+    const events=/^\/rooms\/([a-f0-9]{64})\/events$/.exec(url.pathname);
+    if(events){
+      if(origin!==allowed||!ticketProtocol(req))return respond(fail('EVENTS_DENIED',403));
+      const stub=env.ENDZONE_ROOMS.get(env.ENDZONE_ROOMS.idFromString(events[1]));
+      const upgraded=await stub.fetch(new Request('https://endzone.internal/events',req));
+      return upgraded.status===101?upgraded:respond(upgraded);
+    }
     // Only the gateway may assert a verified account to internal objects.
     const headers=new Headers(req.headers);headers.delete('X-Endzone-Verified-Account');
     let registered=false;
@@ -205,7 +235,7 @@ export default {
     }
     const join=/^\/rooms\/([0-9]{6})\/join$/.exec(url.pathname);
     const watch=/^\/rooms\/([0-9]{6})\/watch$/.exec(url.pathname);
-    const m=/^\/rooms\/([a-f0-9]{64})\/(state|choose|leave|replay|next|watch-state|watch-replay|unwatch)$/.exec(url.pathname);
+    const m=/^\/rooms\/([a-f0-9]{64})\/(state|choose|leave|replay|next|watch-state|watch-replay|unwatch|ticket|watch-ticket)$/.exec(url.pathname);
     const create=url.pathname==='/rooms'&&req.method==='POST';
     const quick=url.pathname==='/matchmaking'&&req.method==='POST';
     if(create||quick||(join||watch)&&req.method==='POST'||m?.[2]==='leave'&&req.method==='POST'){

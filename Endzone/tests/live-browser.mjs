@@ -6,13 +6,14 @@ const a=await browser.newContext({locale:'en-CA',viewport:{width:390,height:844}
 const b=await browser.newContext({locale:'en-CA',viewport:{width:1280,height:800}});
 const spectatorContext=await browser.newContext({locale:'en-CA',viewport:{width:844,height:390},isMobile:true,hasTouch:true});
 const home=await a.newPage(),away=await b.newPage(),watch=await spectatorContext.newPage();
-let created=false;
+let created=false;const eventUrls=[];home.on('websocket',ws=>eventUrls.push(ws.url()));
 async function open(page){await page.goto(url);await page.getByRole('button',{name:'Online exhibition',exact:true}).click();}
 try{
  await Promise.all([open(home),open(away),open(watch)]);
  await home.getByLabel('Nickname').fill('Browser Home');await away.getByLabel('Nickname').fill('Browser Away');
  await home.getByRole('checkbox',{name:'Allow spectators with room code',exact:true}).check();
  await home.getByRole('button',{name:'Create room',exact:true}).click();created=true;
+ const health=await (await home.request.get('https://playvolt-endzone-room-preview.ancmarx.workers.dev/health')).json();
  const codeInput=home.locator('.online-lobby input');await codeInput.waitFor();const code=await codeInput.inputValue();assert.match(code,/^\d{6}$/);
  await away.getByRole('textbox',{name:'Room code',exact:true}).fill(code);await away.getByRole('button',{name:'Join room',exact:true}).click();
  await watch.getByRole('textbox',{name:'Room code',exact:true}).fill(code);await watch.getByRole('button',{name:'Watch match',exact:true}).click();
@@ -30,6 +31,7 @@ try{
  await home.reload();await home.getByRole('button',{name:'Online exhibition',exact:true}).click();
  await ready(home).waitFor({timeout:35000});await ready(home).click();await ready(away).click();
  await home.locator('.online-game .practice-status').first().getByText(/Play 2/).waitFor({timeout:10000});
+ if(health.events){assert.ok(eventUrls.some(url=>url.endsWith('/events')),'Expected event socket connection attempt');}
  console.log('Live Chromium mobile, desktop and landscape spectator contexts: room join, read-only camera, replay, score sync, refresh and next play passed.');
 }finally{
  if(created){try{home.once('dialog',d=>d.accept());await home.getByRole('button',{name:'Leave room',exact:true}).click({timeout:5000});await home.getByRole('button',{name:'Online exhibition',exact:true}).waitFor({timeout:8000});}catch{console.error('Browser QA room cleanup not confirmed; temporary room expires automatically.');}}

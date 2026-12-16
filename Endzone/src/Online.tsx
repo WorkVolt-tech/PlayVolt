@@ -18,6 +18,7 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
  const accountRef=useRef(account);accountRef.current=account;
  const [accountAvailable,setAccountAvailable]=useState(false),[useAccount,setUseAccount]=useState(true);
  const accountToken=(s:SeatSession)=>s.accountId&&accountRef.current?.id===s.accountId?accountRef.current.accessToken:undefined;
+ const [eventSupport,setEventSupport]=useState(false);
  const [matchmaking,setMatchmaking]=useState(false),[quickLobby,setQuickLobby]=useState(false);
  const [followKey,setFollowKey]=useState('');
  const [allowSpectators,setAllowSpectators]=useState(false),[watchAvailable,setWatchAvailable]=useState(false);
@@ -27,20 +28,36 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
  const apply=(s:RoomState)=>{const version=s.match?.version??-1;if(version<lastVersion.current)return;lastVersion.current=version;setState(s);setRemaining(Math.max(0,Math.ceil(((s.phase==='locked'?s.nextReady.deadline??s.serverNow:s.match?.deadline??s.serverNow)-s.serverNow)/1000)));};
  function clearSeat(){guard.current++;lastVersion.current=-1;pending.current=null;saveSeat(null);setSeat(null);setState(null);setQuickLobby(false);setFollowKey('');setPlay(null);setPlaying(false);setOffline(false);}
  useEffect(()=>{if(!API){setEnabled(false);return;}const controller=new AbortController();setEnabled(null);
- roomRequest<{enabled:boolean;spectators?:boolean;accounts?:boolean;matchmaking?:boolean}>(API,'/health',{signal:controller.signal}).then(x=>{if(!controller.signal.aborted){setEnabled(x.enabled===true);setWatchAvailable(x.spectators===true);setAccountAvailable(x.accounts===true);setMatchmaking(x.matchmaking===true);}}).catch(()=>{if(!controller.signal.aborted){setEnabled(false);setError('health');}});return()=>controller.abort();},[probe]);
+ roomRequest<{enabled:boolean;spectators?:boolean;accounts?:boolean;matchmaking?:boolean;events?:boolean}>(API,'/health',{signal:controller.signal}).then(x=>{if(!controller.signal.aborted){setEnabled(x.enabled===true);setWatchAvailable(x.spectators===true);setAccountAvailable(x.accounts===true);setMatchmaking(x.matchmaking===true);setEventSupport(x.events===true);}}).catch(()=>{if(!controller.signal.aborted){setEnabled(false);setError('health');}});return()=>controller.abort();},[probe]);
  useEffect(()=>{
   if(!seat||!API||!enabled||seat.accountId&&accountRef.current?.id!==seat.accountId)return;
-  const controller=new AbortController();let timer:ReturnType<typeof setTimeout>;
+  const controller=new AbortController();let timer:ReturnType<typeof setTimeout>,retry:ReturnType<typeof setTimeout>,socket:WebSocket|undefined;let polling=false,dirty=false,connected=false;
+  function wake(){if(controller.signal.aborted)return;clearTimeout(timer);if(polling){dirty=true;return;}void poll();}
   async function poll(){
+   if(polling||controller.signal.aborted)return;polling=true;
    const generation=guard.current;
    if(!mutating.current)try{
     const r=await roomRequest<StateReply>(API!,roomPath(seat!,'state'),{seat:seat!,accountToken:accountToken(seat!),signal:controller.signal});
     if(!controller.signal.aborted&&generation===guard.current&&!mutating.current){apply(r.state);setOffline(false);}
    }catch(e){if(!controller.signal.aborted&&generation===guard.current&&!mutating.current){if(isExpired(e)){clearSeat();setError('expired');return;}setOffline(true);}}
-   if(!controller.signal.aborted)timer=setTimeout(poll,1200);
+   polling=false;
+   if(!controller.signal.aborted){const soon=dirty;dirty=false;timer=setTimeout(poll,soon?100:connected?5000:1200);}
   }
-  void poll();return()=>{controller.abort();clearTimeout(timer);};
- },[seat,enabled,account?.id]);
+  async function connect(){
+   if(!eventSupport||controller.signal.aborted)return;
+   try{
+    const r=await roomRequest<{ticket:string}>(API!,roomPath(seat!,'ticket'),{seat:seat!,accountToken:accountToken(seat!),body:{},signal:controller.signal});
+    if(controller.signal.aborted)return;
+    if(!/^[a-f0-9]{64}$/.test(r.ticket))throw Error('INVALID_TICKET');
+    socket=new WebSocket(API!.replace(/^https:/,'wss:')+'/rooms/'+seat!.roomId+'/events',['endzone.v1','ticket.'+r.ticket]);
+    socket.onopen=()=>{connected=true;wake();};
+    socket.onmessage=e=>{if(e.data==='changed')wake();};
+    socket.onerror=()=>socket?.close();
+    socket.onclose=()=>{connected=false;if(!controller.signal.aborted){wake();retry=setTimeout(connect,10000);}};
+   }catch{if(!controller.signal.aborted)retry=setTimeout(connect,10000);}
+  }
+  void poll();void connect();return()=>{controller.abort();clearTimeout(timer);clearTimeout(retry);socket?.close();};
+ },[seat,enabled,account?.id,eventSupport]);
  const round=state?.completed?.round??null;
  useEffect(()=>{
   setPlay(null);setPlaying(false);setTick(0);

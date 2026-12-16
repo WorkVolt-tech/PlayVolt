@@ -71,3 +71,6 @@
 
 ## 0.1.20 — Unranked quick matchmaking
 - Find opponent flow with serialized matching, time-limited queue, existing membership recovery, manual room invitation fallback and cancel by leaving. Camera selector corrected. Previous 63 tests and HTTP guest/spectator/invalid-auth checks passed; updated CI and deployment pending.
+
+## 0.1.21 — WebSocket notification foundation
+- 66 tests/build and three-context browser integration passed for previous build; checked matchmaking Worker deployed. Added hibernating read-only change notifications, short-lived single-use tickets and HTTP reconciliation fallback. New socket CI and live deployment pending.

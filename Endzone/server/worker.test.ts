@@ -112,6 +112,20 @@ describe('exhibition room server',()=>{
  expect((await f.call('state',undefined,a.data.seatToken)).status).toBe(200);
  });
  it('keeps spectators disabled unless the host opts in',async()=>{const f=fixture();await f.call('create',{name:'Alpha'});expect((await f.call('watch',{},'c'.repeat(64))).status).toBe(403);});
+ it('issues bounded short-lived socket tickets only to authorized coaches or watchers',async()=>{
+ let now=100000;vi.spyOn(Date,'now').mockImplementation(()=>now);
+ const f=fixture(),a=await f.call('create',{name:'Alpha',allowSpectators:true}),b=await f.call('join',{name:'Beta'}),w='c'.repeat(64);
+ expect((await f.call('ticket',{},w)).status).toBe(403);
+ const first=await f.call('ticket',{},a.data.seatToken);expect(first.status).toBe(200);expect(first.data.ticket).toMatch(/^[a-f0-9]{64}$/);expect(first.data.expires).toBe(now+20000);
+ const second=await f.call('ticket',{},a.data.seatToken);expect(second.data.ticket).not.toBe(first.data.ticket);
+ const upgrade=(ticket:string)=>f.room.fetch(new Request('https://test/events',{headers:{Upgrade:'websocket','Sec-WebSocket-Protocol':'endzone.v1, ticket.'+ticket}}));
+ expect((await upgrade(first.data.ticket)).status).toBe(403);
+ // Fake context has no socket runtime: valid ticket reaches the runtime guard and is consumed.
+ expect((await upgrade(second.data.ticket)).status).toBe(503);expect((await upgrade(second.data.ticket)).status).toBe(403);
+ await f.call('watch',{},w);const wt=await f.call('watch-ticket',{},w);expect(wt.status).toBe(200);
+ await f.call('unwatch',{},w);expect((await upgrade(wt.data.ticket)).status).toBe(403);
+ const bt=await f.call('ticket',{},b.data.seatToken);now+=20001;expect((await upgrade(bt.data.ticket)).status).toBe(403);
+ });
  it('only seated clients can close a room; public transport defaults disabled',async()=>{
  const f=fixture();const a=await f.call('create',{name:'Alpha'});
  expect((await f.call('leave',{})).status).toBe(403);

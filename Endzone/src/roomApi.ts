@@ -35,5 +35,5 @@ export async function roomRequest<T>(base:string,path:string,options:{seat?:Seat
  if(!response.ok)throw new RoomError(typeof data?.error==='string'?data.error:'REQUEST_FAILED',response.status);
  return data as T;
 }
-export const roomPath=(seat:SeatSession,action:'state'|'choose'|'next'|'leave'|'replay')=>'/rooms/'+seat.roomId+'/'+(seat.spectator?action==='state'?'watch-state':action==='replay'?'watch-replay':action==='leave'?'unwatch':action:action);
+export const roomPath=(seat:SeatSession,action:'state'|'choose'|'next'|'leave'|'replay'|'ticket')=>'/rooms/'+seat.roomId+'/'+(seat.spectator?action==='state'?'watch-state':action==='replay'?'watch-replay':action==='leave'?'unwatch':action==='ticket'?'watch-ticket':action:action);
 export function isExpired(e:unknown){return e instanceof RoomError&&(e.code==='ROOM_NOT_FOUND'||e.code==='NOT_SEATED'||e.code==='WATCH_DENIED');}
