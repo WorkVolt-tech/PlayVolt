@@ -934,6 +934,13 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const landing = freeMotion && p.onGround ? Math.max(0,Math.min(1,p.squash||0)) : 0;
   const dashPose = !wall && p.dashing && !p.atk && !p.plunging && !(p.castT>0);
   const glidePose = !wall && p.gliding && !p.onGround && !p.atk && !p.plunging && !(p.castT>0);
+  // Advanced movement silhouettes use only shared pose state. In particular,
+  // keep wall palm/near boot, ledge grip, and attack weapon transforms unchanged.
+  const ledgePose=!wall&&!p.atk&&!!p.hang;
+  const climbPose=!wall&&!p.atk&&!p.hang&&!!p.climb;
+  const stompPose=!wall&&!!p.plunging;
+  const flipPose=air&&p.flip>0;
+  const launchPose=air&&!flipPose?Math.max(0,Math.min(1,-(p.squash||0)/.7)):0;
   const looseBody = freeMotion && w.type!=='staff';
   const bodyShift = looseBody ? (p.onGround ? .95*motionMix + .38*motionMix*Math.cos(ph*2) : .6*Math.max(-1,Math.min(1,-p.vy/7))) : 0;
   const blendFoot = (a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
@@ -952,7 +959,18 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const headY = gait ? (-breath*.45+Math.sin(p.animT*.045-.6)*.22)*(1-motionMix)+.38*Math.cos(ph*2-.5)*motionMix+.35*landing : idle ? -breath*.45+Math.sin(p.animT*.045-.6)*.22 : air ? Math.max(-.6,Math.min(.6,p.vy*.08)) : 0;
   const hipBob = gait ? -Math.abs(Math.sin(ph))*1.25*motionMix+landing*1.7 : air ? -.5 : dashPose ? 1.2 : 0;
   let f1, f2;
-  if (wall) { f1 = [wall.nearFoot[0]-1,wall.nearFoot[1]]; f2 = [wall.rearFoot[0]+1,wall.rearFoot[1]]; }
+  if (wall) {
+    const slide=Math.max(0,Math.min(1,((p.vy||0)-1.6)/4.4));
+    f1=[wall.nearFoot[0]-1,wall.nearFoot[1]];
+    f2=[wall.rearFoot[0]+1-slide*1.4,wall.rearFoot[1]-slide*2.6];
+  }
+  else if (ledgePose) { f1=[-3.5,17]; f2=[6,12]; }
+  else if (climbPose) { f1=[-5,13]; f2=[9,6]; }
+  else if (stompPose) { f1=[-3,19]; f2=[3,18]; }
+  else if (flipPose) {
+    const tuck=Math.sin(Math.PI*Math.max(0,Math.min(1,p.flip)));
+    f1=[-6-1.8*tuck,15-6*tuck];f2=[5+1.5*tuck,13-5*tuck];
+  }
   else if (dashPose) { f1=[-13,16]; f2=[3,19]; }
   else if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
   else if (glidePose) { f1=[-11,13.5]; f2=[-4,11.5]; }
@@ -962,6 +980,9 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     const tuck=1-Math.abs(v);
     f1=[-7+2*v,13+5*Math.max(0,v)-2*tuck];
     f2=[6-2*v,12+6*Math.max(0,v)-4*tuck];
+    // Initial extension after jumping blends into the normal airborne tuck.
+    f1=blendFoot(f1,[-7,19],launchPose);
+    f2=blendFoot(f2,[3,18],launchPose);
   }
   else if (!p.onGround) { f1 = [-6, 14]; f2 = [5, 12]; }
   else if (gait) {
@@ -1049,7 +1070,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const bob = boxGuard ? Math.sin(p.animT * .09) * .6 : 0;
   const farArm = (front, grip) => upper(() => {
     let a;
-    if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (p.gliding && !p.onGround && !p.atk) a = 2.35; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
+    if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (climbPose) a = -.92; else if (flipPose) a = 1.2+Math.sin(Math.PI*p.flip)*.8; else if (p.gliding && !p.onGround && !p.atk) a = 2.35; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (offAng !== null) a = offAng;
     else if (combatPose && w.type!=='daggers') a = combatPose.freeArm; else if (p.atk) a = 2.3; else if (gait) a = (1.66+breath*.05)*(1-motionMix)+(1.57-Math.cos(ph)*.95)*motionMix; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh=[FAR_SHOULDER.x,FAR_SHOULDER.y], root=front?[sh[0]+2.5,sh[1]+.6]:sh;
@@ -1118,7 +1139,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   if (offAng !== null) slashTrail(ctx, p, w, offAng, OFF_DAGGER, FAR_SHOULDER, reachAt(offAng, HIT_FAR_ARM), offExt);
   if (p.plunging) {
     ctx.save(); ctx.strokeStyle = 'rgba(255,200,100,.6)'; ctx.lineWidth = 2;
-    for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 8, -30); ctx.lineTo(i * 8, -52 - Math.random() * 12); ctx.stroke(); }
+    for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 8, -30); ctx.lineTo(i * 8, -52 - (6+6*Math.sin(p.animT*.72+i*2.1))); ctx.stroke(); }
     ctx.restore();
   }
   // Shoulder armor belongs to the body layer, below held weapons. Keep the
