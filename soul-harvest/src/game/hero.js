@@ -559,6 +559,27 @@ const READY_HOLD = {
   staff:   { hand:[8,6.5], ang:-.95, runAng:-1.02 },
   wand:    { hand:[8.8,-7.2], ang:-.76, runAng:-.58 },
 };
+// Carry inertia: horizontal/vertical wrist travel, angular sway, phase lag.
+ // Heavy weapons are braced; light weapons counter-swing with the stride.
+ // Deterministic shared pose inputs keep the weapon and hand together on peers.
+const CARRY_MOTION = {
+  daggers:[4.8,2.4,.36,.10], wand:[4.0,1.8,.30,.15], whip:[4.4,1.5,.34,.25],
+  sword:[3.5,1.8,.25,.30], gauntlets:[3.0,1.8,.16,.12],
+  glock:[2.8,1.3,.18,.20], revolver:[2.2,1.1,.14,.30],
+  bow:[2.3,1.2,.17,.35], spear:[1.5,.8,.11,.50], staff:[1.6,.35,.09,.45],
+  scythe:[1.0,.55,.075,.75], axe:[.8,.45,.065,.80], greatsword:[.45,.3,.035,.95],
+  crossbow:[1.1,.65,.07,.55], machinegun:[.65,.4,.04,.80], rifle:[.9,.5,.06,.65],
+  bazooka:[0,0,0,0]
+};
+function carryMotion(type,phase,speed,airborne,vy,breath,opposite=false){
+  const [x,y,a,lag]=CARRY_MOTION[type]||CARRY_MOTION.sword;
+  const p=phase-lag+(opposite?Math.PI:0);
+  if(airborne){
+    const fall=Math.max(-1,Math.min(1,vy/7));
+    return [x*.22*fall,y*.25*Math.abs(fall),a*.35*fall];
+  }
+  return [x*Math.cos(p)*speed,y*Math.sin(p)*speed+y*.12*breath*(1-speed),a*Math.cos(p-.35)*speed+a*.06*breath*(1-speed)];
+}
 // Whip uses a linear backward draw followed by a forward drive, not
 // the circular angle interpolation used for swords. Keep normal strikes low.
 let CARRY = null;   // actual visual weapon origin for the current draw
@@ -1060,6 +1081,10 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     ang=lash.angle+(p.atk?0:run?Math.sin(ph)*.06:breath*.02);
     hx=lash.hand[0];hy=lash.hand[1];
   }
+  // Only the non-combat carry is animated here; aim, hitboxes and wall/ledge
+  // contact remain unchanged. Apply before fitting grips, not to the art alone.
+  const carrySway=freeMotion?carryMotion(w.type,ph,motionMix,!p.onGround,p.vy,breath):[0,0,0];
+  if(freeMotion&&!mounted){hx+=carrySway[0];hy+=carrySway[1];ang+=carrySway[2];}
   const twoHand = TWO_HAND[w.type] !== undefined && !casting && !p.hang && !p.cling;
   const nearSh = [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5];
   const farSh = [FAR_SHOULDER.x, FAR_SHOULDER.y];
@@ -1107,14 +1132,15 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (combatPose && w.type!=='daggers') a = combatPose.freeArm; else if (p.atk) a = 2.3; else if (gait) a = (1.66+breath*.05)*(1-motionMix)+(1.57-Math.cos(ph)*.95)*motionMix; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh=[FAR_SHOULDER.x,FAR_SHOULDER.y], root=front?[sh[0]+2.5,sh[1]+.6]:sh;
-    const restOff=(ready||aerial)?.offHand && w.type==='daggers' ? [(ready||aerial).offHand[0],(ready||aerial).offHand[1]+(run?Math.sin(ph)*.55:breath*.2)] : null;
-    const hand=reachableHand(root,grip||(boxGuard?[5.5,-9.5+bob]:restOff||[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
+    const offSway=freeMotion?carryMotion(w.type,ph,motionMix,!p.onGround,p.vy,breath,true):[0,0,0];
+    const restOff=(ready||aerial)?.offHand && w.type==='daggers' ? [(ready||aerial).offHand[0]+offSway[0],(ready||aerial).offHand[1]+offSway[1]] : null;
+    const hand=reachableHand(root,grip||(boxGuard?[5.5+offSway[0],-9.5+bob+offSway[1]]:restOff||[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
     const darkSleeve = W ? sleeve : shade(chest.body, grip ? .9 : front ? 1.15 : .65);
     armTo(ctx, root, hand, darkSleeve, W ? glove : shade(gear.hands.color, front ? 1 : .7), front ? 3.7 : 3.4,
       false, (restOff || boxGuard) ? tuckedElbow(root,hand,false,headY) : null);
     if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive, boxGuard ? -.55 : Math.atan2(hand[1] - sh[1], hand[0] - sh[0]));
     if (w.type === 'daggers') {
-      const oa = offAng !== null ? offAng : restOff ? (ready||aerial).offAng+(run?Math.sin(ph)*.06:0) : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
+      const oa = offAng !== null ? offAng : restOff ? (ready||aerial).offAng+offSway[2] : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
       drawHeldBlade(ctx,w,hand[0],hand[1],oa,OFF_DAGGER,offAng!==null&&offLive);
     }
   });
@@ -1187,7 +1213,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   EDGE = p.atk && p.atk.def.to !== p.atk.def.from ? Math.sign(p.atk.def.to - p.atk.def.from) : 1;
   if (boxGuard) {                                                            // lead fist up at the chin, elbow tucked
     CARRY = null;
-    const gh = [9.6, -10.6 - bob], sh=[SHOULDER.x-1,SHOULDER.y-3.5];
+    const gh = reachableHand([SHOULDER.x-1,SHOULDER.y-3.5],[9.6+carrySway[0], -10.6 - bob+carrySway[1]]), sh=[SHOULDER.x-1,SHOULDER.y-3.5];
     armTo(ctx, sh, gh, W ? sleeve : shade(sleeve, 1.25), glove, 3.8,false,tuckedElbow(sh,gh,true,headY));
     fist(ctx, w, gh[0], gh[1], false, -.5);
   } else {
