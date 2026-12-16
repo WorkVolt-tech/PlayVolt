@@ -738,7 +738,28 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   if(k>.02){ctx.save();ctx.globalAlpha=k*.6;ctx.strokeStyle='#675e58';ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(-3,bodyY-2);ctx.lineTo(0,bodyY+1);ctx.lineTo(-2,bodyY+4);ctx.moveTo(9,10);ctx.lineTo(7,13);ctx.lineTo(9,16);ctx.stroke();ctx.restore();}
   ctx.restore();
 }
-export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
+// Sword body-only key poses, sampled against the existing attack clock.
+ // [near foot x,y, far foot x,y, hip x,y, chest tilt, head dip, free arm angle]
+ // Keep weapon, grip and hitbox transforms independent of this visual layer.
+ const SWORD_BODY_KEYS = {
+   s1:[[0,-4,19,4,19,0,0,0,0,1.66],[.25,-6,19,5,19,-1.2,1,-.09,.4,1.1],[.5,-9,19,9,19,1.8,1,.17,.3,2.5],[.68,-10,19,10,19,2.6,2,.23,.8,2.8],[1,-4,19,4,19,0,0,0,0,1.66]],
+   s2:[[0,-4,19,4,19,0,0,0,0,1.66],[.25,-8,19,5,19,-1,2,.12,.7,2.4],[.5,-9,19,10,19,1.6,-1,-.13,-.4,.75],[.68,-8,19,10,19,2,-.5,-.1,-.3,.9],[1,-4,19,4,19,0,0,0,0,1.66]],
+   s3:[[0,-4,19,4,19,0,0,0,0,1.66],[.25,-10,19,6,19,-2,2,-.15,.6,.9],[.5,-12,19,11,19,2,1,.21,.4,2.7],[.68,-12,19,12,19,3,3,.28,1,2.95],[1,-4,19,4,19,0,0,0,0,1.66]],
+   up:[[0,-4,19,4,19,0,0,0,0,1.66],[.25,-7,19,6,19,-1,2,.09,.7,2.4],[.5,-9,19,8,19,1,-1,-.15,-.6,.8],[.68,-8,19,8,19,1,-1,-.1,-.4,1],[1,-4,19,4,19,0,0,0,0,1.66]],
+   air:[[0,-6,14,5,12,0,0,0,0,1.66],[.25,-9,10,6,9,-1,0,-.1,.2,1.1],[.5,-11,16,7,9,1,0,.18,.4,2.6],[.68,-9,16,6,14,1,1,.13,.4,2.5],[1,-6,14,5,12,0,0,0,0,1.66]],
+   crouch:[[0,-8,19,6,19,0,0,0,0,1.66],[.25,-9,19,7,19,-1,.6,-.07,.4,1.2],[.5,-11,19,9,19,1.7,1,.17,.5,2.6],[.68,-10,19,9,19,2,1.4,.2,.6,2.7],[1,-8,19,6,19,0,0,0,0,1.66]]
+ };
+ function swordBodyPose(atk){
+   const d=atk?.def, keys=SWORD_BODY_KEYS[d?.id];
+   if(!keys||!Number.isFinite(atk.t)||!(d.a0>0&&d.a1>d.a0&&d.dur>d.a1))return null;
+   const clamp=n=>Math.max(0,Math.min(1,n));
+   const t=atk.t, u=t<d.a0?.25*clamp(t/d.a0):t<=d.a1?.25+.25*clamp((t-d.a0)/(d.a1-d.a0)):.5+.5*clamp((t-d.a1)/(d.dur-d.a1));
+   let j=1;while(j<keys.length-1&&u>keys[j][0])j++;
+   const a=keys[j-1],b=keys[j],k=clamp((u-a[0])/(b[0]-a[0])),e=k*k*(3-2*k);
+   const v=a.slice(1).map((n,i)=>n+(b[i+1]-n)*e);
+   return {near:[v[0],v[1]],far:[v[2],v[3]],hipX:v[4],hipY:v[5],tilt:v[6],head:v[7],freeArm:v[8]};
+ }
+ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   if(kit?.evolution){const {id,col}=kit.evolution;ctx.save();ctx.globalAlpha=.5;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(sx,y+23,17,4,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=.7;
   if(id==='light'){ctx.beginPath();ctx.ellipse(sx,y-28,10,3,0,0,Math.PI*2);ctx.stroke();}
   else if(id==='dark'){for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(sx+side*8,y-20);ctx.lineTo(sx+side*17,y-30);ctx.lineTo(sx+side*13,y-10);ctx.stroke();}}
@@ -764,6 +785,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   ctx.rotate(p.lean);
   if (p.hang) ctx.translate(0, 17.5);                           // hanging: the body drops below the ledge so the hands grip its edge
 
+  const swordPose=w.type==='sword'&&!wall&&!p.plunging&&!p.hang&&!p.cling&&!(p.castT>0)?swordBodyPose(p.atk):null;
   const run = p.onGround && Math.abs(p.vx) > .8 && !p.atk, ph = p.runPhase;
   // Visual-only locomotion: grounded stance, passing pose and airborne tuck.
   // Do not move weapon anchors or alter special-action/hit geometry.
@@ -815,7 +837,8 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
   else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
   else { f1 = [-4, 19]; f2 = [4, 19]; }
-  if (cr > .01 && p.onGround && !run) { f1 = [f1[0] + (8 - f1[0]) * cr, 19]; f2 = [f2[0] + (-6.5 - f2[0]) * cr, 19]; }   // wide, low stance
+  if (swordPose && (p.onGround || p.atk.def.id==='air')) { f1=swordPose.near; f2=swordPose.far; }
+  if (cr > .01 && p.onGround && !run && !swordPose) { f1 = [f1[0] + (8 - f1[0]) * cr, 19]; f2 = [f2[0] + (-6.5 - f2[0]) * cr, 19]; }   // wide, low stance
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
   const sleeve = W ? 'rgba(80,110,200,.5)' : chest.body, glove = W ? 'rgba(120,150,230,.6)' : gear.hands.color;
   let ang = sp ? .25 : p.swordAngle();   // spinning: the scythe stays out in front while the body turns
@@ -893,7 +916,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     let a;
     if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (p.gliding && !p.onGround && !p.atk) a = 2.35; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (offAng !== null) a = offAng;
-    else if (p.atk) a = 2.3; else if (gait) a = (1.66+breath*.05)*(1-motionMix)+(1.57-Math.cos(ph)*.95)*motionMix; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
+    else if (swordPose) a = swordPose.freeArm; else if (p.atk) a = 2.3; else if (gait) a = (1.66+breath*.05)*(1-motionMix)+(1.57-Math.cos(ph)*.95)*motionMix; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh=[FAR_SHOULDER.x,FAR_SHOULDER.y], root=front?[sh[0]+2.5,sh[1]+.6]:sh;
     const restOff=(ready||aerial)?.offHand && w.type==='daggers' ? [(ready||aerial).offHand[0],(ready||aerial).offHand[1]+(run?Math.sin(ph)*.55:breath*.2)] : null;
     const hand=reachableHand(root,grip||(boxGuard?[5.5,-9.5+bob]:restOff||[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
@@ -914,11 +937,14 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   });
   else if (!wall && !casting && !offFront) farArm(false);
 
-  leg(ctx, [FEMALE ? -2.6 : -2, 4.6 - LIFT + cr * 11.5 + hipBob], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9);
-  leg(ctx, [FEMALE ? 2.6 : 2, 4.6 - LIFT + cr * 11.5 + hipBob], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1, wall?.knee);
+  leg(ctx, [(FEMALE ? -2.6 : -2)+(swordPose?.hipX||0), 4.6 - LIFT + cr * 11.5 + hipBob+(swordPose?.hipY||0)], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9);
+  leg(ctx, [(FEMALE ? 2.6 : 2)+(swordPose?.hipX||0), 4.6 - LIFT + cr * 11.5 + hipBob+(swordPose?.hipY||0)], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1, wall?.knee);
 
   ctx.save(); ctx.translate(bodyShift, upY - LIFT);
+  ctx.save();
+  if(swordPose){ctx.translate(0,-12);ctx.rotate(-swordPose.tilt*.55);ctx.translate(0,12);}
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
+  ctx.restore();
   // Shoulder-mounted tube is above the armor but behind the head.
   if(mounted){
     if(!W) pauldron(ctx,chest,FEMALE?1.2:1.6,-12.2,1);
@@ -929,8 +955,9 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   }
   headSpace(() => {
     if (!W) hairBack(ctx, look, head.kind);
-    face(ctx, look, p.animT, headY, head.kind === 'hood');
-    ctx.save(); ctx.translate(0, headY);
+    const dip=headY+(swordPose?.head||0);
+    face(ctx, look, p.animT, dip, head.kind === 'hood');
+    ctx.save(); ctx.translate(0, dip);
     // the crown sits on top of the hair; hoods and helms go over it
     if (head.kind === 'crown') { hairFront(ctx, look, head.kind); headGear(ctx, head, W); }
     else { headGear(ctx, head, W); hairFront(ctx, look, head.kind); }
@@ -992,7 +1019,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   }
   if (!casting && offFront) farArm(true);
   if (!W && w.type === 'gauntlets') pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
-  if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY); hairOverHood(ctx, look); });
+  if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY+(swordPose?.head||0)); hairOverHood(ctx, look); });
   ctx.restore();
   ctx.restore();
   if (sp) spinRing(ctx, sx, y, w, spinK, sp, true, p.dir);               // front half of the ring, over the body
