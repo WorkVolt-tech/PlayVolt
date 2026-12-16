@@ -749,8 +749,40 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
    air:[[0,-6,14,5,12,0,0,0,0,1.66],[.25,-9,10,6,9,-1,0,-.1,.2,1.1],[.5,-11,16,7,9,1,0,.18,.4,2.6],[.68,-9,16,6,14,1,1,.13,.4,2.5],[1,-6,14,5,12,0,0,0,0,1.66]],
    crouch:[[0,-8,19,6,19,0,0,0,0,1.66],[.25,-9,19,7,19,-1,.6,-.07,.4,1.2],[.5,-11,19,9,19,1.7,1,.17,.5,2.6],[.68,-10,19,9,19,2,1.4,.2,.6,2.7],[1,-8,19,6,19,0,0,0,0,1.66]]
  };
- function swordBodyPose(atk){
-   const d=atk?.def, keys=SWORD_BODY_KEYS[d?.id];
+ // Independently authored poses for two-handed reaping, heavy cleaving and agile twin blades.
+ // Each row preserves the shared skeleton and existing weapon path.
+ const poseKeys=(start,wind,hit,follow)=>[[0,...start],[.25,...wind],[.5,...hit],[.68,...follow],[1,...start]];
+ const neutral=[-4,19,4,19,0,0,0,0,1.66];
+ const airborne=[-6,14,5,12,0,0,0,0,1.66];
+ const low=[-8,19,6,19,0,0,0,0,1.66];
+ const SCYTHE_BODY_KEYS={
+   r1:poseKeys(neutral,[-10,19,5,19,-2,2,.12,.7,1.3],[-9,19,10,19,1.7,-.6,-.14,-.3,2],[-8,19,12,19,2,0,-.12,-.2,2]),
+   r2:poseKeys(neutral,[-8,19,4,19,-1.6,1,-.12,.4,1.4],[-11,19,12,19,2.6,1.2,.19,.4,2.6],[-10,19,12,19,2,1.3,.14,.5,2.4]),
+   r3:poseKeys(neutral,[-10,19,8,19,-1.3,2,-.1,.5,1.5],[-10,18,10,19,0,1,.08,.2,2],[-9,19,11,19,1,2,.12,.5,2]),
+   crouch:poseKeys(low,[-10,19,7,19,-1.4,.6,-.08,.3,1.3],[-12,19,10,19,1.6,1,.15,.5,2.5],[-11,19,10,19,1.8,1.2,.17,.5,2.6]),
+   air:poseKeys(airborne,[-8,9,7,8,-.7,0,-.1,.2,1.4],[-10,12,9,11,0,0,.1,.3,2.2],[-9,15,7,13,0,.8,.1,.3,2.2]),
+   up:poseKeys(neutral,[-8,19,5,19,-1.5,2,.12,.7,1.4],[-10,19,9,19,1,-1.4,-.15,-.5,2.2],[-8,19,9,19,1,-.6,-.1,-.3,2])
+ };
+ const GREATSWORD_BODY_KEYS={
+   G1:poseKeys(neutral,[-10,19,6,19,-2,2,-.15,.6,1.1],[-12,19,11,19,2,2,.22,.6,2.7],[-12,19,12,19,2.8,2.8,.25,.9,2.8]),
+   G2:poseKeys(neutral,[-10,19,6,19,-1.7,2.8,.16,.8,2.4],[-12,19,11,19,1.5,-1,-.18,-.5,.8],[-11,19,12,19,2,-.5,-.13,-.3,.9]),
+   G3:poseKeys(neutral,[-12,19,7,19,-2.8,3,-.18,.8,1.1],[-13,19,12,19,2.5,2.5,.26,.8,2.8],[-13,19,13,19,3.2,3.8,.3,1.1,2.9]),
+   crouch:poseKeys(low,[-11,19,7,19,-1.5,1,-.08,.4,1.2],[-12,19,10,19,2,1.5,.18,.6,2.5],[-12,19,11,19,2,2,.2,.7,2.6]),
+   air:poseKeys(airborne,[-9,9,7,9,-1,0,-.14,.3,1.3],[-12,16,8,10,1.2,1,.21,.5,2.6],[-11,16,7,15,1.4,1.5,.18,.6,2.5]),
+   up:poseKeys(neutral,[-9,19,6,19,-1.7,2.4,.12,.7,2.5],[-11,19,10,19,1.4,-1.2,-.18,-.6,.8],[-9,19,10,19,1.5,-.7,-.12,-.4,.9])
+ };
+ const DAGGER_BODY_KEYS={
+   d1:poseKeys(neutral,[-6,19,4,19,-.9,1,-.07,.2,1.4],[-9,19,10,19,2,1,.19,.3,2.4],[-8,19,9,19,1.5,.8,.12,.3,2.2]),
+   d2:poseKeys(neutral,[-4,19,7,19,-.8,1,.08,.3,1.5],[-10,19,8,19,1.8,1,.19,.3,1.2],[-9,19,8,19,1.2,.8,.12,.2,1.3]),
+   d3:poseKeys(neutral,[-7,19,5,19,-1,1,-.12,.3,1.1],[-10,19,10,19,1.5,.7,.19,.4,2.4],[-9,19,10,19,1.8,1.3,.17,.4,2.5]),
+   d4:poseKeys(neutral,[-10,19,6,19,-1.5,2,-.14,.5,1.2],[-12,19,12,19,2.3,1.6,.24,.6,2.7],[-11,19,11,19,2.5,2,.22,.7,2.6]),
+   crouch:poseKeys(low,[-9,19,6,19,-.8,.5,-.08,.2,1.3],[-11,19,10,19,2,.8,.18,.4,2.3],[-10,19,9,19,1.5,.7,.12,.3,2.2]),
+   air:poseKeys(airborne,[-8,8,6,8,-.6,0,-.09,.2,1.2],[-11,13,9,9,1,0,.16,.3,2.5],[-10,15,8,14,1,.5,.12,.3,2.3]),
+   up:poseKeys(neutral,[-6,19,5,19,-.7,1.1,.08,.3,2.1],[-8,19,9,19,.8,-1.3,-.13,-.5,1],[-7,19,8,19,.8,-.6,-.1,-.2,1.2])
+ };
+ const BODY_KEYS_BY_WEAPON={sword:SWORD_BODY_KEYS,scythe:SCYTHE_BODY_KEYS,greatsword:GREATSWORD_BODY_KEYS,daggers:DAGGER_BODY_KEYS};
+ function combatBodyPose(type,atk){
+   const d=atk?.def, keys=BODY_KEYS_BY_WEAPON[type]?.[d?.id];
    if(!keys||!Number.isFinite(atk.t)||!(d.a0>0&&d.a1>d.a0&&d.dur>d.a1))return null;
    const clamp=n=>Math.max(0,Math.min(1,n));
    const t=atk.t, u=t<d.a0?.25*clamp(t/d.a0):t<=d.a1?.25+.25*clamp((t-d.a0)/(d.a1-d.a0)):.5+.5*clamp((t-d.a1)/(d.dur-d.a1));
@@ -785,7 +817,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   ctx.rotate(p.lean);
   if (p.hang) ctx.translate(0, 17.5);                           // hanging: the body drops below the ledge so the hands grip its edge
 
-  const swordPose=w.type==='sword'&&!wall&&!p.plunging&&!p.hang&&!p.cling&&!(p.castT>0)?swordBodyPose(p.atk):null;
+  const combatPose=!wall&&!p.plunging&&!p.hang&&!p.cling&&!(p.castT>0)?combatBodyPose(w.type,p.atk):null;
   const run = p.onGround && Math.abs(p.vx) > .8 && !p.atk, ph = p.runPhase;
   // Visual-only locomotion: grounded stance, passing pose and airborne tuck.
   // Do not move weapon anchors or alter special-action/hit geometry.
@@ -837,8 +869,8 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
   else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
   else { f1 = [-4, 19]; f2 = [4, 19]; }
-  if (swordPose && (p.onGround || p.atk.def.id==='air')) { f1=swordPose.near; f2=swordPose.far; }
-  if (cr > .01 && p.onGround && !run && !swordPose) { f1 = [f1[0] + (8 - f1[0]) * cr, 19]; f2 = [f2[0] + (-6.5 - f2[0]) * cr, 19]; }   // wide, low stance
+  if (combatPose && (p.onGround || p.atk.def.id==='air')) { f1=combatPose.near; f2=combatPose.far; }
+  if (cr > .01 && p.onGround && !run && !combatPose) { f1 = [f1[0] + (8 - f1[0]) * cr, 19]; f2 = [f2[0] + (-6.5 - f2[0]) * cr, 19]; }   // wide, low stance
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
   const sleeve = W ? 'rgba(80,110,200,.5)' : chest.body, glove = W ? 'rgba(120,150,230,.6)' : gear.hands.color;
   let ang = sp ? .25 : p.swordAngle();   // spinning: the scythe stays out in front while the body turns
@@ -916,7 +948,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     let a;
     if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (p.gliding && !p.onGround && !p.atk) a = 2.35; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (offAng !== null) a = offAng;
-    else if (swordPose) a = swordPose.freeArm; else if (p.atk) a = 2.3; else if (gait) a = (1.66+breath*.05)*(1-motionMix)+(1.57-Math.cos(ph)*.95)*motionMix; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
+    else if (combatPose && w.type!=='daggers') a = combatPose.freeArm; else if (p.atk) a = 2.3; else if (gait) a = (1.66+breath*.05)*(1-motionMix)+(1.57-Math.cos(ph)*.95)*motionMix; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh=[FAR_SHOULDER.x,FAR_SHOULDER.y], root=front?[sh[0]+2.5,sh[1]+.6]:sh;
     const restOff=(ready||aerial)?.offHand && w.type==='daggers' ? [(ready||aerial).offHand[0],(ready||aerial).offHand[1]+(run?Math.sin(ph)*.55:breath*.2)] : null;
     const hand=reachableHand(root,grip||(boxGuard?[5.5,-9.5+bob]:restOff||[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
@@ -937,12 +969,12 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   });
   else if (!wall && !casting && !offFront) farArm(false);
 
-  leg(ctx, [(FEMALE ? -2.6 : -2)+(swordPose?.hipX||0), 4.6 - LIFT + cr * 11.5 + hipBob+(swordPose?.hipY||0)], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9);
-  leg(ctx, [(FEMALE ? 2.6 : 2)+(swordPose?.hipX||0), 4.6 - LIFT + cr * 11.5 + hipBob+(swordPose?.hipY||0)], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1, wall?.knee);
+  leg(ctx, [(FEMALE ? -2.6 : -2)+(combatPose?.hipX||0), 4.6 - LIFT + cr * 11.5 + hipBob+(combatPose?.hipY||0)], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9);
+  leg(ctx, [(FEMALE ? 2.6 : 2)+(combatPose?.hipX||0), 4.6 - LIFT + cr * 11.5 + hipBob+(combatPose?.hipY||0)], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1, wall?.knee);
 
   ctx.save(); ctx.translate(bodyShift, upY - LIFT);
   ctx.save();
-  if(swordPose){ctx.translate(0,-12);ctx.rotate(-swordPose.tilt*.55);ctx.translate(0,12);}
+  if(combatPose){ctx.translate(0,-12);ctx.rotate(-combatPose.tilt*.55);ctx.translate(0,12);}
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
   ctx.restore();
   // Shoulder-mounted tube is above the armor but behind the head.
@@ -955,7 +987,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   }
   headSpace(() => {
     if (!W) hairBack(ctx, look, head.kind);
-    const dip=headY+(swordPose?.head||0);
+    const dip=headY+(combatPose?.head||0);
     face(ctx, look, p.animT, dip, head.kind === 'hood');
     ctx.save(); ctx.translate(0, dip);
     // the crown sits on top of the hair; hoods and helms go over it
@@ -1019,7 +1051,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   }
   if (!casting && offFront) farArm(true);
   if (!W && w.type === 'gauntlets') pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
-  if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY+(swordPose?.head||0)); hairOverHood(ctx, look); });
+  if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY+(combatPose?.head||0)); hairOverHood(ctx, look); });
   ctx.restore();
   ctx.restore();
   if (sp) spinRing(ctx, sx, y, w, spinK, sp, true, p.dir);               // front half of the ring, over the body
