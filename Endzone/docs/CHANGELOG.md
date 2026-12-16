@@ -74,3 +74,6 @@
 
 ## 0.1.21 — WebSocket notification foundation
 - 66 tests/build and three-context browser integration passed for previous build; checked matchmaking Worker deployed. Added hibernating read-only change notifications, short-lived single-use tickets and HTTP reconciliation fallback. New socket CI and live deployment pending.
+
+## 0.1.22 — Matchmaking verified; WebSocket preview deployment
+- 67 automated tests/build and live matchmaking/guest/spectator HTTP passed. Checked socket Worker deployed. Added bounded multi-play stress, actual notification/reconnect browser assertions, and preview startup diagnostics. New live verification pending.

@@ -41,6 +41,22 @@ try{
  await request(path+'/choose',side,{round:2,requestId:'offense-2',play:options[0]});
  const secondPlay=await request(path+'/choose',other,{round:2,requestId:'defense-2',play:'man'});
  assert.equal(secondPlay.state.football.playNumber,2);
+ // Bounded preview stress: consecutive plays with concurrent choices, reads and ready commands.
+ let settled=secondPlay.state;
+ for(let round=3;round<=8&&settled.canContinue;round++){
+   await Promise.all([request(path+'/next',first,{round:round-1}),request(path+'/next',second,{round:round-1})]);
+   const [one,two]=await Promise.all([request(path+'/state',first),request(path+'/state',second)]);
+   assert.equal(one.state.match.round,round);assert.equal(two.state.match.round,round);
+   assert.deepEqual(one.state.football,two.state.football);
+   const pick=(view)=>{assert.ok(view.state.match.options.length);return view.state.match.options[0];};
+   const commands=[{round,requestId:'qa-home-'+round,play:pick(one)},{round,requestId:'qa-away-'+round,play:pick(two)}];
+   await Promise.all([request(path+'/choose',first,commands[0]),request(path+'/choose',second,commands[1])]);
+   const [stateA,stateB,replayA,replayB]=await Promise.all([request(path+'/state',first),request(path+'/state',second),request(path+'/replay',first),request(path+'/replay',second)]);
+   assert.deepEqual(stateA.state.football,stateB.state.football);assert.deepEqual(replayA,replayB);assert.equal(stateA.state.football.playNumber,round);
+   settled=stateA.state;
+   const retry=await request(path+'/choose',first,commands[0]);assert.deepEqual(retry.state.football,settled.football);
+ }
+ console.log('Bounded concurrent multi-play stress passed; plays:',settled.football.playNumber);
  await request(path+'/leave',first,{});
  await request(path+'/state',second,undefined,404);id=undefined;
  if(health.matchmaking){const q=await request('/matchmaking',first,{name:'QA Home'},201);id=q.roomId;const paired=await request('/matchmaking',second,{name:'QA Away'},201);assert.equal(paired.roomId,id);assert.equal(paired.state.phase,'selection');await request('/rooms/'+id+'/leave',first,{});id=undefined;console.log('Live unranked matchmaking passed.');}
