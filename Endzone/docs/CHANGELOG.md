@@ -77,3 +77,6 @@
 
 ## 0.1.22 — Matchmaking verified; WebSocket preview deployment
 - 67 automated tests/build and live matchmaking/guest/spectator HTTP passed. Checked socket Worker deployed. Added bounded multi-play stress, actual notification/reconnect browser assertions, and preview startup diagnostics. New live verification pending.
+
+## 0.1.23 — Coach and franchise progression foundation
+- P07 live eight-play stress, matchmaking, and actual socket notification/reconnect passed on three browser contexts; 67 tests/build passed. P08 adds independent provisional progression rules, eight coach attributes, 36 skill definitions, specialization gates, exact salary/roster milestones and read-only roadmap. Persistence, skill effects, roster and new tests pending.

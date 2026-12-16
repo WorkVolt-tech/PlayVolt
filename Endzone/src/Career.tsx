@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {db} from './db';
+import {CoachRoadmap} from './CoachRoadmap';
 type Role='coach'|'athlete';
 type Athlete={slot:number;name:string;position:string;level:number};
 type Franchise={name:string;color:string;balance_cents:number;salary_cap_cents:number};
@@ -21,6 +22,7 @@ export function Career({lang,userId}:{lang:'en'|'fr';userId:string}){
  return <><h1>{fr?'Votre carrière':'Your career'}</h1><p>{fr?'Aperçu de développement • monnaie virtuelle':'Development preview • virtual currency'}</p>
  {!role&&<section><button className="career" aria-pressed={choice==='coach'} onClick={()=>setChoice('coach')}><strong>{fr?'Entraîneur':'Coach'}</strong>{fr?'Une franchise':'One franchise'}</button><button className="career" aria-pressed={choice==='athlete'} onClick={()=>setChoice('athlete')}><strong>{fr?'Athlète':'Athlete'}</strong>{fr?'Jusqu’à trois joueurs':'Up to three players'}</button></section>}
  {franchise&&coach&&<div className="career-panel"><h2 style={{color:franchise.color}}>{franchise.name}</h2><p>{coach.name} · {fr?'Niveau':'Level'} {coach.level}</p><p>{fr?'Solde':'Balance'}: {money(franchise.balance_cents)}</p><p>{fr?'Plafond salarial':'Salary cap'}: {money(franchise.salary_cap_cents)}</p></div>}
+ {franchise&&coach&&<CoachRoadmap level={coach.level} lang={lang}/>}
  {role==='athlete'&&<><p>{athletes.length}/3 {fr?'athlètes':'athletes'}</p>{athletes.map(a=><div className="career-panel" key={a.slot}><strong>{a.name}</strong> · {a.position} · {fr?'Niveau':'Level'} {a.level}<p>{fr?'Agent libre':'Free agent'}</p></div>)}</>}
  {choice&&(!role||(role==='athlete'&&slot))&&!franchise&&<form className="auth-form" onSubmit={create}><label>{fr?'Nom':'Name'}<input value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={40}/></label>{choice==='coach'?<><label>{fr?'Équipe':'Team'}<input required minLength={2} maxLength={40} value={team} onChange={e=>setTeam(e.target.value)}/></label><label>{fr?'Couleur':'Color'}<input type="color" value={color} onChange={e=>setColor(e.target.value)}/></label></>:<label>Position<select value={position} onChange={e=>setPosition(e.target.value)}>{positions.map(p=><option key={p}>{p}</option>)}</select></label>}{!role&&<p>{fr?'Ce choix verrouille votre type de carrière.':'This choice locks your career type.'}</p>}<button className="primary" disabled={busy} type="submit">{fr?'Créer':'Create'}</button></form>}
  {error==='create'&&<p role="alert">{fr?'Création refusée. Actualisez et réessayez.':'Creation rejected. Refresh and try again.'}</p>}</>;
