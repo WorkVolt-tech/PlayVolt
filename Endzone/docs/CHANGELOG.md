@@ -89,3 +89,6 @@
 
 ## 0.1.26 — Persistent AI roster staging
 - Prior 76 unit tests passed; numeric reduce build error corrected. Added transactional roster seeding, owner RLS, version-checked depth changes and saved roster UI with explicit preview fallback. New isolated migration checks pending; not applied to shared DB.
+
+## 0.1.27 — Franchise identity customization
+- Roster migration checks and build passed. Added original crest presets, home/away uniform previews and stadium identity with revision-checked staged persistence. New tests pending; actual database activation and facility mechanics deferred.
