@@ -1,0 +1,44 @@
+import {describe,it,expect} from 'vitest';
+import {createMatch,settle,type Match} from './football';
+import {simulateScrimmage,formation,FIELD_WIDTH,type Options} from './simulation';
+const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
+const opts:Options={offense:'inside-run',defense:'zone',seed:123};
+describe('22-athlete fixed-tick simulation',()=>{
+ it('creates legal team counts and mirrors direction',()=>{
+  const home=start(),away={...home,possession:'away' as const,ball:75};
+  const a=formation(home),b=formation(away);expect(a).toHaveLength(22);
+  expect(new Set(a.map(p=>p.id)).size).toBe(22);
+  expect(a.filter(p=>p.team==='home')).toHaveLength(11);
+  for(let i=0;i<a.length;i++){expect(a[i].x+b[i].x).toBeCloseTo(100);expect(a[i].y).toBe(b[i].y);}
+ });
+ it('produces identical replay for same seed and inputs without mutating match',()=>{
+  const m=start(),before=structuredClone(m);
+  const a=simulateScrimmage(m,opts),b=simulateScrimmage(m,opts);
+  expect(a).toEqual(b);expect(m).toEqual(before);expect(a.frames.length).toBeGreaterThan(1);
+  expect(a.events[0].kind).toBe('snap');
+ });
+ it('has legal positions and terminal spot consistent with replay across seeds and plays',()=>{
+  for(const offense of ['inside-run','short-pass'] as const)for(const defense of ['zone','man'] as const)for(let seed=0;seed<8;seed++){
+   const m=start(seed%2?95:25),r=simulateScrimmage(m,{offense,defense,seed});
+   expect(r.frames.length).toBeLessThanOrEqual(77);
+   for(const f of r.frames){
+    expect(f.players).toHaveLength(22);
+    for(const p of f.players){expect(Number.isFinite(p.x+p.y+p.vx+p.vy)).toBe(true);expect(p.x).toBeGreaterThanOrEqual(-10);expect(p.x).toBeLessThanOrEqual(110);expect(p.y).toBeGreaterThanOrEqual(-.25);expect(p.y).toBeLessThanOrEqual(FIELD_WIDTH+.25);}
+    if(f.ball.holder){const p=f.players.find(p=>p.id===f.ball.holder)!;expect(f.ball.x).toBe(p.x);expect(f.ball.y).toBe(p.y);}
+   }
+   const end=r.frames.at(-1)!;if('spot' in r.result)expect(r.result.spot).toBe(Math.max(0,Math.min(100,end.ball.x)));
+   expect(()=>settle(m,r.result)).not.toThrow();
+  }
+ });
+ it('uses actual ratings in motion',()=>{
+   const m=start();
+   const fast=simulateScrimmage(m,{...opts,ratings:{O8:{speed:100,acceleration:100}}});
+   const slow=simulateScrimmage(m,{...opts,ratings:{O8:{speed:1,acceleration:1}}});
+   expect(fast.frames[1].players[7]).not.toEqual(slow.frames[1].players[7]);
+ });
+ it('rejects non-scrimmage, invalid seed and ratings',()=>{
+   expect(()=>simulateScrimmage(createMatch(),opts)).toThrow('INVALID_PHASE');
+   expect(()=>simulateScrimmage(start(),{...opts,seed:-1})).toThrow('INVALID_OPTIONS');
+   expect(()=>simulateScrimmage(start(),{...opts,ratings:{O1:{speed:101}}})).toThrow('INVALID_RATING');
+ });
+});

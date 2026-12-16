@@ -16,3 +16,7 @@
 ## 0.1.3 — P04 football settlement
 - Added pure field/possession/down/scoring/quarter rules and edge-case tests. Tied regulation is explicitly unresolved until overtime rules are added. Actual positional simulation and live server integration pending.
 - Previous runtime adapter CI passed; current checks pending.
+
+## 0.1.4 — P05 positional simulation
+- Initial fixed-step 11v11 AI, blocking, routes, handoffs, passing, pursuit and tackles; deterministic replay with ball-derived terminal events. More rules, tuning and transport integration required.
+- P04 CI passed; new simulation tests pending.

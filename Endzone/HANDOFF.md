@@ -25,3 +25,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Previous server adapter CI passed (run 49896481323).
 - Added pure football settlement engine and tests in shared/football.ts and football.test.ts. See docs/FOOTBALL_RULES.md for exact preview assumptions and incomplete rules. Server still one-play and disabled; no DB writes or reward changes.
 - Next: implement fixed-tick, 22-athlete position/ball simulation with real movement, blocks, routes, pursuit, tackles and event-derived terminal result; wire trusted settlement into server. Then add preview client and two-client tests. Confirm new CI and Pages deployment. Full clock, penalty, overtime and special-teams behavior still pending.
+
+## 2026-12-16 — initial 11v11 simulation
+- Prior football rules CI run 49903504538 passed. Added shared simulation.ts, simulation.test.ts and docs/SIMULATION.md. Fixed-step AI movement produces actual ball/contact events and replay frames; inside run and short pass vs zone/man only. Tests for determinism, 22 athletes, direction, bounds, terminal result and ratings added; current CI pending.
+- Next: connect locked room choices to server-generated seed and one-play settlement, persist result/replay atomically; add overhead field visualization and two-client preview. Public worker remains disabled until security/lifecycle tests. No changes to DB or production.

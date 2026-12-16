@@ -1,0 +1,7 @@
+# Positional simulation — initial P05 slice
+- Pure shared TypeScript engine, 0.1s fixed step, 11 athletes per side, team-relative formation, attribute-dependent acceleration and movement, seeded decisions, 0.2s replay snapshots plus terminal frame. Only server may choose seed/ratings/plays for an authoritative match.
+- Inside run: QB moves to handoff, RB pursues open lanes, five linemen engage distinct nearby defenders, defense pursues with contact-based tackle attempts.
+- Short pass: receivers run routes, QB chooses separation/depth, ball travels to predicted catch point; receivers/defenders contest based on proximity and skill. Interception changes ball carrier and attack direction.
+- Final result derives from observed ball position/contact, incomplete pass, boundary, score or experimental 15-second whistle; not a randomly selected score. Feed result into shared football settlement engine.
+- Initial formations and ratings are fictional prototype defaults, not balanced career stats. No full collision separation, fatigue, fumbles, advanced pocket, real playbook, defensive assignments, special teams, penalties, or overtime yet. Endzone recovery/impetus edge cases need expanded terminal events. Tick-cap whistle is a preview fallback, not a final football rule.
+- No public worker activation or UI integration this milestone. Replay is generated in one bounded synchronous call; later transport must buffer and animate frames, settle exactly once, and handle post-score/special-teams phases without fabricating results.

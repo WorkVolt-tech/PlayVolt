@@ -1,0 +1,171 @@
+import {direction,opponent,type Match,type Result,type Team} from './football';
+
+export type Offense='inside-run'|'short-pass';
+export type Defense='zone'|'man';
+export type Role='QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
+export type Point={x:number;y:number};
+export type Rating={speed:number;acceleration:number;strength:number;skill:number};
+export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating};
+export type Ball=Point&{holder:string|null;flight:boolean};
+export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
+export type SimEvent={tick:number;kind:'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle';player?:string;spot:number};
+export type Replay={seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind']};
+export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>};
+export const FIELD_WIDTH=160/3;
+export const TICK_SECONDS=0.1;
+const MAX_TICKS=150;
+const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
+const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
+const defaults:Record<Role,Rating>={
+ QB:{speed:65,acceleration:65,strength:55,skill:75},RB:{speed:82,acceleration:85,strength:68,skill:76},
+ OL:{speed:47,acceleration:58,strength:85,skill:73},WR:{speed:88,acceleration:85,strength:50,skill:78},
+ TE:{speed:72,acceleration:70,strength:72,skill:72},DL:{speed:60,acceleration:72,strength:84,skill:73},
+ LB:{speed:76,acceleration:77,strength:75,skill:75},CB:{speed:87,acceleration:86,strength:55,skill:76},
+ S:{speed:82,acceleration:80,strength:63,skill:76}
+};
+function rng(seed:number){let x=seed>>>0;return ()=>{x=(x+0x6D2B79F5)>>>0;let z=x;z=Math.imul(z^z>>>15,z|1);z^=z+Math.imul(z^z>>>7,z|61);return ((z^z>>>14)>>>0)/4294967296;};}
+function rating(role:Role,custom?:Partial<Rating>):Rating{
+ const r={...defaults[role],...custom};
+ for(const k of ['speed','acceleration','strength','skill'] as const)if(!Number.isFinite(r[k])||r[k]<1||r[k]>100)throw new Error('INVALID_RATING');
+ return r;
+}
+type Slot=[Role,number,number]; // role, yards forward from line, lateral offset
+const offensive:Slot[]=[['QB',-4,0],['RB',-6,2],['OL',-.6,-4],['OL',-.6,-2],['OL',-.6,0],['OL',-.6,2],['OL',-.6,4],['WR',-.3,-19],['WR',-.3,19],['WR',-1,-11],['TE',-1,7]];
+const defensive:Slot[]=[['DL',.8,-4],['DL',.8,-1.4],['DL',.8,1.4],['DL',.8,4],['LB',4,-7],['LB',4,0],['LB',4,7],['CB',3,-19],['CB',3,19],['S',11,-9],['S',11,9]];
+export function formation(m:Match,ratings?:Options['ratings']):Athlete[]{
+ const d=direction(m.possession),center=FIELD_WIDTH/2;
+ return [...offensive.map((s,i)=>({s,i,team:m.possession,prefix:'O'})),...defensive.map((s,i)=>({s,i,team:opponent(m.possession),prefix:'D'}))].map(({s:[role,x,y],i,team,prefix})=>{
+   const id=prefix+(i+1);
+   return {id,role,team,x:clamp(m.ball+x*d,-9,109),y:center+y,vx:0,vy:0,rating:rating(role,ratings?.[id])};
+ });
+}
+function step(p:Athlete,target:Point,scale=1){
+ const dx=target.x-p.x,dy=target.y-p.y,len=Math.hypot(dx,dy);
+ const speed=Math.min((3.1+p.rating.speed*.055)*scale,len/TICK_SECONDS);
+ const desiredX=len?dx/len*speed:0,desiredY=len?dy/len*speed:0;
+ const ax=desiredX-p.vx,ay=desiredY-p.vy,al=Math.hypot(ax,ay);
+ const maxDelta=(2+p.rating.acceleration*.10)*TICK_SECONDS;
+ const factor=al?Math.min(1,maxDelta/al):0;
+ p.vx+=ax*factor;p.vy+=ay*factor;
+ p.x=clamp(p.x+p.vx*TICK_SECONDS,-10,110);p.y=clamp(p.y+p.vy*TICK_SECONDS,-.25,FIELD_WIDTH+.25);
+}
+type Flight={from:Point;to:Point;target:string;start:number;duration:number};
+export function simulateScrimmage(m:Match,o:Options):Replay{
+ if(m.phase!=='scrimmage'||m.ball<=0||m.ball>=100)throw new Error('INVALID_PHASE');
+ if(!['inside-run','short-pass'].includes(o.offense)||!['zone','man'].includes(o.defense)||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff)throw new Error('INVALID_OPTIONS');
+ const random=rng(o.seed),players=formation(m,o.ratings),off=players.slice(0,11),def=players.slice(11);
+ const qb=off[0],rb=off[1],line=off.slice(2,7),receivers=off.slice(7),d=direction(m.possession),goal=d===1?100:0,own=100-goal,center=FIELD_WIDTH/2;
+ let holder:Athlete|null=qb,flight:Flight|null=null,ball:Ball={x:qb.x,y:qb.y,holder:qb.id,flight:false},tick=0,turned=false,attempted=false;
+ const frames:Frame[]=[],events:SimEvent[]=[];
+ const emit=(kind:SimEvent['kind'],p?:Athlete,spot=ball.x)=>events.push({tick,kind,player:p?.id,spot:clamp(spot,0,100)});
+ const frame=()=>frames.push({tick,players:players.map(({rating:_,...p})=>({...p})),ball:{...ball}});
+ const attach=()=>{if(holder)ball={x:holder.x,y:holder.y,holder:holder.id,flight:false}};
+ const finish=(kind:SimEvent['kind'],p?:Athlete,incomplete=false):Replay=>{
+   attach();emit(kind,p);frame();
+   const elapsed=Math.max(1,Math.ceil(tick*TICK_SECONDS)),spot=clamp(ball.x,0,100);
+   const result:Result=incomplete?{kind:'incomplete',elapsed}:turned?{kind:'turnover',spot,elapsed}:{kind:'dead-ball',spot,elapsed};
+   return {seed:o.seed,frames,events,result,endReason:kind};
+ };
+ const route=(p:Athlete,t:number):Point=>{
+   const i=receivers.indexOf(p),side=i===0||i===2?-1:1;
+   const depth=i===2?6:i===3?5:9;
+   const progress=Math.min(depth,t*6.8);
+   return {x:clamp(m.ball+d*(t<depth/6.8?progress:depth+(t-depth/6.8)*3.5),-8,108),y:clamp(center+([ -19,19,-11,7 ][i]??0)+(t>depth/6.8?(t-depth/6.8)*side*-4:0),1,FIELD_WIDTH-1)};
+ };
+ const nearest=(p:Point,group:Athlete[])=>group.reduce((a,b)=>dist(p,a)<=dist(p,b)?a:b);
+ const contacts=new Map<string,number>(),engaged=new Set<string>();
+ emit('snap',qb);frame();
+ for(tick=1;tick<=MAX_TICKS;tick++){
+   const t=tick*TICK_SECONDS;
+   engaged.clear();
+   // Assign each lineman a unique nearby defender; contact slows the defender, not teleports either player.
+   const available=[...def.slice(0,7)];
+   for(const blocker of line){
+     if(!available.length)break;
+     const target=nearest(blocker,available);available.splice(available.indexOf(target),1);
+     step(blocker,{x:target.x-d*.6,y:target.y},.78);
+     if(dist(blocker,target)<1.65&&blocker.rating.strength+blocker.rating.skill*.4>=target.rating.strength+target.rating.skill*.32){engaged.add(target.id);}
+   }
+   for(const p of off){
+     if(line.includes(p))continue;
+     if(p===holder&&p!==qb){
+       const threats=(turned?off:def).filter(q=>!engaged.has(q.id));
+       const forward=threats.filter(q=>(q.x-p.x)*(turned?-d:d)>-1&&(q.x-p.x)*(turned?-d:d)<6);
+       const lane=[-4,0,4].map(delta=>({x:p.x+(turned?-d:d)*7,y:clamp(p.y+delta,1,FIELD_WIDTH-1)}));
+       lane.sort((a,b)=>laneScore(b,forward,p)-laneScore(a,forward,p));step(p,lane[0]);continue;
+     }
+     if(p===qb){step(p,holder===qb?{x:m.ball-d*(o.offense==='short-pass'?5.5:3),y:center}:ball,.72);}
+     else if(p===rb){step(p,o.offense==='inside-run'&&!attempted?{x:qb.x,y:qb.y+0.4}:{x:m.ball+d*3,y:center+5},.92);}
+     else if(turned&&holder){step(p,holder);}
+     else step(p,route(p,t));
+   }
+   for(let i=0;i<def.length;i++){
+     const p=def[i];
+     if(p===holder){
+       const targets=off.filter(q=>q!==p);
+       const lanes=[-4,0,4].map(delta=>({x:p.x-d*7,y:clamp(p.y+delta,1,FIELD_WIDTH-1)}));
+       lanes.sort((a,b)=>laneScore(b,targets,p)-laneScore(a,targets,p));step(p,lanes[0]);continue;
+     }
+     if(turned){step(p,{x:ball.x-d*3,y:ball.y},.8);continue;}
+     const rushing=i<4||(o.offense==='inside-run'&&i<7)||Boolean(holder&&holder!==qb);
+     let target:Point;
+     if(rushing)target=holder??ball;
+     else if(o.defense==='man')target=receivers[(i-4)%receivers.length];
+     else target={x:m.ball+d*(i<7?5:10),y:center+([-7,0,7,-19,19,-9,9][i-4]??0)};
+     if(flight&&dist(p,flight.to)<9)target=flight.to;
+     step(p,target,engaged.has(p.id)?.16:1);
+   }
+   if(holder===qb&&!attempted){
+     if(o.offense==='inside-run'&&tick>=3&&dist(qb,rb)<=2.25){holder=rb;attempted=true;attach();emit('handoff',rb);}
+     if(o.offense==='short-pass'&&tick>=15){
+       const eligible=[...receivers,rb].filter(p=>(p.x-m.ball)*d>1);
+       if(eligible.length){
+         const openness=(p:Athlete)=>dist(p,nearest(p,def))+(p.x-m.ball)*d*.07;
+         eligible.sort((a,b)=>openness(b)-openness(a));
+         const p=eligible[0],duration=Math.max(3,Math.ceil(dist(qb,p)/23/TICK_SECONDS));
+         const error=(100-qb.rating.skill)*.045;
+         const target={x:clamp(p.x+p.vx*duration*TICK_SECONDS+(random()-.5)*error,-9,109),y:clamp(p.y+p.vy*duration*TICK_SECONDS+(random()-.5)*error,-.25,FIELD_WIDTH+.25)};
+         flight={from:{x:qb.x,y:qb.y},to:target,target:p.id,start:tick,duration};
+         emit('throw',qb);holder=null;attempted=true;ball={x:qb.x,y:qb.y,holder:null,flight:true};
+       }
+     }
+   }
+   if(flight){
+     const f=flight,progress=clamp((tick-f.start)/f.duration,0,1);
+     ball={x:f.from.x+(f.to.x-f.from.x)*progress,y:f.from.y+(f.to.y-f.from.y)*progress,holder:null,flight:true};
+     if(progress>=1){
+       const rec=off.find(p=>p.id===f.target)!;
+       const defender=nearest(ball,def);
+       const dr=dist(ball,defender),rr=dist(ball,rec);
+       if(dr<=1.65&&(rr>1.9||random()<clamp(.15+(defender.rating.skill-rec.rating.skill)*.008,.05,.65))){holder=defender;turned=true;flight=null;attach();emit('interception',defender);}
+       else if(rr<=2.0&&random()<clamp(.45+rec.rating.skill*.005-(dr<2?.18:0),.1,.98)){holder=rec;flight=null;attach();emit('catch',rec);}
+       else{flight=null;ball.flight=false;return finish('incomplete',rec,true);}
+     }
+   }
+   attach();
+   if(holder){
+     const carrier=holder,advanceGoal=turned?own:goal,retreatGoal=turned?goal:own,forward=turned?-d:d;
+     if((carrier.x-advanceGoal)*forward>=0)return finish('touchdown',carrier);
+     if(carrier.y<=0||carrier.y>=FIELD_WIDTH)return finish('out-of-bounds',carrier);
+     const tacklers=turned?off:def;
+     for(const q of tacklers){
+       if(!turned&&engaged.has(q.id)){contacts.delete(q.id);continue;}
+       if(dist(carrier,q)>1.25){contacts.delete(q.id);continue;}
+       const n=(contacts.get(q.id)??0)+1;contacts.set(q.id,n);
+       if(n>=2){
+         const chance=clamp(.6+(q.rating.strength+q.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004,.15,.9);
+         contacts.set(q.id,0);
+         if(random()<chance)return finish((carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&o.offense==='short-pass'&&!attempted?'sack':'tackle',carrier);
+       }
+     }
+   }
+   if(tick%2===0)frame();
+ }
+ tick=MAX_TICKS;
+ // No fabricated yardage: if the experimental tick cap is reached, use the actual dead-ball spot.
+ // A flight not yet complete is an incomplete pass.
+ return finish(flight?'incomplete':'whistle',holder??undefined,Boolean(flight));
+}
+function laneScore(target:Point,threats:Athlete[],from:Point){
+ return (threats.length?Math.min(...threats.map(p=>dist(target,p))):8)-Math.abs(target.y-from.y)*.12;
+}
