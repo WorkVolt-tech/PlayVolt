@@ -47,3 +47,6 @@
 
 ## 0.1.12 — Isolated Worker deployment
 - 47 tests and build passed for gateway protection. Dedicated preview Worker deployed and Pages API endpoint configured. Live two-client smoke added; results and rebuilt Pages deployment pending.
+
+## 0.1.13 — Athlete progression foundation
+- Live HTTP multiplayer and preview deployment verified. Added independent mobile/desktop Chromium test and pure position-specific athlete XP/attribute progression with level 100 cap and specialization milestones. Persistence, rewards, dashboard and new tests pending.

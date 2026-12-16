@@ -40,3 +40,10 @@ jobs:
       - name: Live isolated preview two-client smoke
         if: github.ref == 'refs/heads/endzone-preview'
         run: node tests/live-preview.mjs
+      - name: Install Chromium smoke runner
+        if: github.ref == 'refs/heads/endzone-preview'
+        run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Live preview mobile and desktop browser integration
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 4
+        run: node tests/live-browser.mjs
