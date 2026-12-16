@@ -1100,8 +1100,8 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const bob = boxGuard ? Math.sin(p.animT * .09) * .6 : 0;
   const farArm = (front, grip) => upper(() => {
     let a;
-    if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (climbPose) a = -.92; else if (flipPose) a = 1.2+Math.sin(Math.PI*p.flip)*.8; else if (p.gliding && !p.onGround && !p.atk) a = 2.35; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
-    else if (offAng !== null) a = offAng;
+    if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (climbPose) a = -.92; else if (flipPose) a = 1.2+Math.sin(Math.PI*p.flip)*.8; else if (p.gliding && !p.onGround && !p.atk) a = 2.35; else if (offAng !== null) a = offAng;
+    else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (combatPose && w.type!=='daggers') a = combatPose.freeArm; else if (p.atk) a = 2.3; else if (gait) a = (1.66+breath*.05)*(1-motionMix)+(1.57-Math.cos(ph)*.95)*motionMix; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh=[FAR_SHOULDER.x,FAR_SHOULDER.y], root=front?[sh[0]+2.5,sh[1]+.6]:sh;
     const restOff=(ready||aerial)?.offHand && w.type==='daggers' ? [(ready||aerial).offHand[0],(ready||aerial).offHand[1]+(run?Math.sin(ph)*.55:breath*.2)] : null;
@@ -1128,7 +1128,15 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
 
   ctx.save(); ctx.translate(bodyShift, upY - LIFT);
   ctx.save();
-  if(combatPose){ctx.translate(0,-12);ctx.rotate(-combatPose.tilt*.55);ctx.translate(0,12);}
+  if(combatPose){
+    // Anchor the chest at shoulder height and move its waist toward the
+    // animated hip. A tapered affine shear keeps armor joined to the legs
+    // without moving either weapon hand, the head or shoulder pads.
+    const span=16.6;
+    ctx.translate(0,-12);
+    ctx.transform(1,0,combatPose.hipX/span,1+combatPose.hipY/span,0,0);
+    ctx.translate(0,12);
+  }
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
   ctx.restore();
   // Shoulder-mounted tube is above the armor but behind the head.
