@@ -98,3 +98,6 @@
 
 ## 0.1.29 — Athlete attribute allocation staging
 - 82 tests/build, isolated franchise SQL and live multiplayer checks passed. Added owner-scoped athlete progression snapshot, revision-checked attribute allocation and development UI; isolated SQL tests and activation checklist. Live database untouched, new verification pending.
+
+## 0.1.30 — Athlete profile customization
+- Previous athlete SQL tests/build passed. Added position-specific height/weight, jersey, body, hair/skin presets and playing styles with avatar preview and atomic staged creation. New tests pending; activation and simulation effects remain pending.
