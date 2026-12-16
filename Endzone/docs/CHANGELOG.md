@@ -113,3 +113,6 @@
 
 ## 0.1.34 — Career roster scrimmage adapter
 - 97 prior tests/build, SQL and multiplayer checks passed. Fixed roster/formation mismatch without changing payroll or size; added stable identity lineup, eligible replacements, carried fatigue, deterministic contacts and exposure in isolated career adapter. New checks pending; live career and persistent injury tracking not activated.
+
+## 0.1.35 — Persistent health staging
+- Previous roster checks passed build/unit/SQL/HTTP smoke. Added revision-checked private injury/health event persistence for AI and user-owned athletes with owner read-only dashboards. New CI and live activation pending; match/medical authority not wired yet.
