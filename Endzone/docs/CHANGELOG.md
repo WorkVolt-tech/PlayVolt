@@ -107,3 +107,6 @@
 
 ## 0.1.32 — Athlete talent and film study
 - 88 prior unit tests/build, isolated SQL and live multiplayer checks passed. Added staged trait selection, equal user potential, AI rarity sampler and bounded non-contact film study with replay protection. New tests and DB activation pending; physical training and trait effects remain deferred.
+
+## 0.1.33 — Career health and aging rules foundation
+- Prior film-study migration/build/smoke passed. Added shared fatigue, injury risk, severity, clearance, recovery, legal replacement and aging rules with deterministic tests. Provisional balance; not yet enabled in matches or physical training. New tests pending.
