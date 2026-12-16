@@ -1,0 +1,56 @@
+// Server-only room state; clients receive projectRoom(), never the stored state.
+// The transport must authenticate principals and serialize transitions.
+export const plays = { offense: ['inside-run','short-pass'], defense: ['zone','man'] } as const;
+export type Side = keyof typeof plays;
+export type Play = typeof plays[Side][number];
+type Picks = Partial<Record<Side,Play>>;
+export type Room = {
+  version: number; round: number; phase: 'selection'|'locked';
+  deadline: number; seats: Record<Side,string>; picks: Picks;
+  receipts: Record<Side,string|undefined>;
+};
+export type Command = { round: number; requestId: string; play: string };
+const sides: Side[] = ['offense','defense'];
+const fallback: Record<Side,Play> = {offense:'inside-run',defense:'zone'};
+export function openRoom(seats: Record<Side,string>, now: number, duration = 20000, round = 1): Room {
+  if (!seats.offense || !seats.defense || seats.offense === seats.defense) throw new Error('INVALID_SEATS');
+  if (!Number.isSafeInteger(now) || !Number.isSafeInteger(duration) || duration < 1000 || duration > 120000 || !Number.isSafeInteger(now+duration) || !Number.isSafeInteger(round) || round < 1) throw new Error('INVALID_CLOCK');
+  return {version:0,round,phase:'selection',deadline:now+duration,seats:{...seats},picks:{},receipts:{offense:undefined,defense:undefined}};
+}
+function getSide(room: Room, principal: string): Side | undefined {
+  return sides.find(side => room.seats[side] === principal);
+}
+export function expireRoom(room: Room, now: number): Room {
+  if (room.phase !== 'selection' || !Number.isSafeInteger(now) || now < room.deadline) return room;
+  return {...room,version:room.version+1,phase:'locked',picks:{offense:room.picks.offense??fallback.offense,defense:room.picks.defense??fallback.defense}};
+}
+export function choosePlay(room: Room, principal: string, command: Command, now: number): Room {
+  const side=getSide(room,principal);
+  if (!side) throw new Error('NOT_SEATED');
+  if (!command || command.round !== room.round) throw new Error('STALE_ROUND');
+  if (typeof command.requestId !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(command.requestId)) throw new Error('INVALID_REQUEST');
+  if (!(plays[side] as readonly string[]).includes(command.play)) throw new Error('INVALID_PLAY');
+  if (room.receipts[side] === command.requestId) {
+    if(room.picks[side] !== command.play) throw new Error('REQUEST_CONFLICT');
+    return room;
+  }
+  if (!Number.isSafeInteger(now) || now >= room.deadline || room.phase !== 'selection') throw new Error('SELECTION_CLOSED');
+  if (room.picks[side]) throw new Error('ALREADY_LOCKED');
+  const picks={...room.picks,[side]:command.play as Play};
+  return {...room,version:room.version+1,picks,receipts:{...room.receipts,[side]:command.requestId},phase:picks.offense&&picks.defense?'locked':'selection'};
+}
+export function projectRoom(room: Room, principal?: string) {
+  const side=principal===undefined?undefined:getSide(room,principal);
+  return {
+    version:room.version,round:room.round,phase:room.phase,deadline:room.deadline,
+    side:side??null, ready:{offense:Boolean(room.picks.offense),defense:Boolean(room.picks.defense)},
+    ownPlay:side?room.picks[side]??null:null,
+    revealed:room.phase==='locked'?{...room.picks}:null
+  };
+}
+// Only the server simulation/settlement adapter may invoke this after processing a locked play.
+// A new round retains monotonic room version and rejects old round commands.
+export function nextRound(room:Room,now:number,duration=20000):Room {
+  if(room.phase!=='locked') throw new Error('ROUND_NOT_LOCKED');
+  return {...openRoom(room.seats,now,duration,room.round+1),version:room.version+1};
+}

@@ -1,0 +1,17 @@
+# Endzone continuation
+Repository: WorkVolt-tech/PlayVolt / Endzone/ / endzone-preview
+Permanent preview: https://playvolt-endzone-preview.pages.dev
+Shared PlayVolt database project: eybzbtyfafmqbkulyvog (shared auth.users; no credential copies).
+Read AGENTS.md and repository AGENTS.md before proceeding. Owner wants concise updates and implementation, preview first.
+## Current state
+- Existing React/Vite shell, EN/FR, shared login, career UI and SQL migration.
+- Read-only database inspection on 2026-12-16 confirmed all four endzone_ career tables exist with RLS, role/slot constraints and shared auth FK; career RPC excludes anon. No database writes this milestone; actual multi-account/concurrent UI/RPC behavior still untested.
+- Added shared match selection state machine: private intent, seat checks, round/version, retry protection, deadlines, fallback and safe projections. No live match server or simulated football yet.
+- Added unit regression test definitions and CI workflow. CI/build and real account/device checks must be verified before marking complete.
+## Next
+1. Verify CI/build and stable preview; check account creation and concurrent career limits with dedicated test accounts, no shared auth changes.
+2. Bind room state to an isolated authoritative runtime with authenticated seat/guest tokens, serialized durable storage, deadlines/alarms, reconnect and safe projections; verify two clients. No client-defined identity/clock/results.
+3. Implement shared football rules and deterministic 11v11 simulation; integrate real play settlement before advancing rounds or awarding anything.
+4. Guest exhibition without persistent rewards, mobile/EN/FR, PWA and remaining P02 tasks; see master checklist.
+Production not approved; no main merge.
+New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. Read Endzone/AGENTS.md and HANDOFF.md; verify current branch/database and continue next incomplete task. Keep the permanent preview and shared login. Less conversation, more doing.

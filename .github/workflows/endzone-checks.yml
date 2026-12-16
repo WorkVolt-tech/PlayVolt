@@ -1,0 +1,23 @@
+name: Endzone checks
+on:
+  push:
+    branches: [endzone-preview, main]
+    paths: ['Endzone/**', '.github/workflows/endzone-checks.yml']
+  pull_request:
+    paths: ['Endzone/**', '.github/workflows/endzone-checks.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Endzone
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
