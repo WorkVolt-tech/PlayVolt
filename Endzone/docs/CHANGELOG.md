@@ -50,3 +50,6 @@
 
 ## 0.1.13 — Athlete progression foundation
 - Live HTTP multiplayer and preview deployment verified. Added independent mobile/desktop Chromium test and pure position-specific athlete XP/attribute progression with level 100 cap and specialization milestones. Persistence, rewards, dashboard and new tests pending.
+
+## 0.1.14 — Disconnect recovery
+- 52 automated tests, HTTP smoke and independent mobile/desktop Chromium integration passed for prior build. Added 30-second server-owned next-play fallback after one coach acknowledges; absent coach uses existing legal play fallback. New CI and runtime deployment pending.

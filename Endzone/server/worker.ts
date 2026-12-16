@@ -9,7 +9,7 @@ export {EndzoneRegistry} from './registry';
 
 // Regulation exhibition, no persistent rewards or career writes.
 export type Seat = {digest:string; name:string};
-export type RecordState = {host:Seat; guest?:Seat; room?:Room; completed?:CompletedPlay; football?:Match; readyNext?:string[]; hardExpires?:number; expires:number};
+export type RecordState = {host:Seat; guest?:Seat; room?:Room; completed?:CompletedPlay; football?:Match; readyNext?:string[]; nextDeadline?:number; hardExpires?:number; expires:number};
 export interface Store {
  get<T>(key:string):Promise<T|undefined>;
  put<T>(key:string,value:T):Promise<void>;
@@ -22,6 +22,8 @@ export interface Context {
 }
 const key='endzone_room';
 const lobbyTTL=30*60*1000, lockedTTL=10*60*1000;
+export const NEXT_WAIT_MS=30000;
+function alarmAt(s:RecordState){return Math.min(s.expires,s.room?.phase==='selection'?s.room.deadline:s.nextDeadline??s.expires);}
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(code:string,status=400)=>reply({error:code},status);
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -44,21 +46,28 @@ function view(s:RecordState,p:string){
  const name=(digest?:string)=>digest===s.host.digest?s.host.name:digest===s.guest?.digest?s.guest?.name??null:null;
  const projected=s.room?projectRoom(s.room,p):null;
  const football=s.football??s.completed?.after.match??(s.room?exhibitionStart():null);
- return {phase:s.room?.phase??'lobby',names:{offense:s.room?name(s.room.seats.offense):s.host.name,defense:s.room?name(s.room.seats.defense):null},team:p===s.host.digest?'home':'away',side:projected?.side??(p===s.host.digest?'offense':'defense'),match:projected,football,completed:s.completed?{round:s.completed.round,outcome:s.completed.after.outcome,endReason:s.completed.replay.endReason,frames:s.completed.replay.frames.length}:null,canContinue:Boolean(s.completed&&football&&canPlay(football)),nextReady:{self:Boolean(s.readyNext?.includes(p)),count:s.readyNext?.length??0},expires:s.expires,serverNow:Date.now()};
+ return {phase:s.room?.phase??'lobby',names:{offense:s.room?name(s.room.seats.offense):s.host.name,defense:s.room?name(s.room.seats.defense):null},team:p===s.host.digest?'home':'away',side:projected?.side??(p===s.host.digest?'offense':'defense'),match:projected,football,completed:s.completed?{round:s.completed.round,outcome:s.completed.after.outcome,endReason:s.completed.replay.endReason,frames:s.completed.replay.frames.length}:null,canContinue:Boolean(s.completed&&football&&canPlay(football)),nextReady:{self:Boolean(s.readyNext?.includes(p)),count:s.readyNext?.length??0,deadline:s.nextDeadline??null},expires:s.expires,serverNow:Date.now()};
 }
 export class EndzoneRoom {
  constructor(private ctx:Context){}
  private async save(s:RecordState){
    s.expires=Math.min(s.expires,s.hardExpires??s.expires);
    // Schedule first: a failed save cannot strand a newly written room without an alarm.
-   await this.ctx.storage.setAlarm(Math.min(s.room?.phase==='selection'?s.room.deadline:s.expires,s.expires));
+   await this.ctx.storage.setAlarm(alarmAt(s));
    await this.ctx.storage.put(key,s);
  }
  private complete(s:RecordState,now:number):RecordState{
    if(s.room?.phase!=='locked'||s.completed)return s;
    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
    const completed=settleLockedPlay(s.room,seed,s.football??exhibitionStart());
-   return {...s,completed,football:completed.after.match,readyNext:[],expires:now+lockedTTL};
+   return {...s,completed,football:completed.after.match,readyNext:[],nextDeadline:undefined,expires:now+lockedTTL};
+ }
+ private advance(s:RecordState,now:number):RecordState{
+   if(!s.room||!s.guest||!s.completed)return s;
+   const football=s.football??s.completed.after.match;
+   if(!canPlay(football))return s;
+   const room=nextScrimmage(s.room,football,s.host.digest,s.guest.digest,now);
+   return {...s,room,football,completed:undefined,readyNext:[],nextDeadline:undefined,expires:now+lobbyTTL};
  }
  private async refresh(s:RecordState,now:number):Promise<RecordState|null>{
    if(now>=s.expires){await this.ctx.storage.deleteAll();return null;}
@@ -66,13 +75,14 @@ export class EndzoneRoom {
      s=this.complete({...s,room:expireRoom(s.room,now)},now);await this.save(s);
    }
    if(s.room?.phase==='locked'&&!s.completed){s=this.complete(s,now);await this.save(s);}
+   if(s.room?.phase==='locked'&&s.completed&&s.nextDeadline!==undefined&&now>=s.nextDeadline&&s.readyNext?.length===1){s=this.advance(s,now);await this.save(s);}
    return s;
  }
  async alarm(){
    await this.ctx.blockConcurrencyWhile(async()=>{
      const s=await this.ctx.storage.get<RecordState>(key);if(!s)return;
      const current=await this.refresh(s,Date.now());
-     if(current)await this.ctx.storage.setAlarm(Math.min(current.room?.phase==='selection'?current.room.deadline:current.expires,current.expires));
+     if(current)await this.ctx.storage.setAlarm(alarmAt(current));
    });
  }
  async fetch(req:Request):Promise<Response>{
@@ -112,10 +122,8 @@ export class EndzoneRoom {
        const football=s.football??s.completed.after.match;
        if(!canPlay(football))return fail('SERIES_COMPLETE',409);
        const ready=new Set(s.readyNext??[]);ready.add(p);
-       if(ready.size===2){
-         const room=nextScrimmage(s.room,football,s.host.digest,s.guest.digest,now);
-         s={...s,room,football,completed:undefined,readyNext:[],expires:now+lobbyTTL};
-       }else{s={...s,readyNext:[...ready]};}
+       if(ready.size===2){s=this.advance(s,now);}
+       else{s={...s,readyNext:[...ready],nextDeadline:s.nextDeadline??Math.min(now+NEXT_WAIT_MS,s.expires-1)};}
        await this.save(s);return reply({state:view(s,p)});
      }
      if(path==='/choose'&&req.method==='POST'){

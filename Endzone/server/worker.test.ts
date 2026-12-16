@@ -73,6 +73,25 @@ describe('exhibition room server',()=>{
  expect(locked.data.state.football.playNumber).toBe(2);
  const replay=await f.call('replay',undefined,offense);expect(replay.data.play.before).toEqual(first.data.state.football);
  });
+ it('continues when one coach is ready and the other misses the acknowledgment deadline',async()=>{
+ let now=500000;vi.spyOn(Date,'now').mockImplementation(()=>now);
+ const f=fixture(),a=await f.call('create',{name:'Alpha'}),b=await f.call('join',{name:'Beta'});
+ await f.call('choose',{round:1,requestId:'a',play:'inside-run'},a.data.seatToken);
+ const lock=await f.call('choose',{round:1,requestId:'b',play:'zone'},b.data.seatToken);
+ const ack=await f.call('next',{round:1},a.data.seatToken);
+ expect(ack.data.state.nextReady.deadline).toBe(now+NEXT_WAIT_MS);
+ expect(f.alarm()).toBe(now+NEXT_WAIT_MS);
+ now+=5000;
+ expect((await f.call('next',{round:1},a.data.seatToken)).data.state.nextReady.deadline).toBe(500000+NEXT_WAIT_MS);
+ now=500000+NEXT_WAIT_MS;await f.room.alarm();
+ const state=(await f.call('state',undefined,a.data.seatToken)).data.state;
+ expect(state.match.round).toBe(2);expect(state.football).toEqual(lock.data.state.football);
+ expect(state.nextReady.deadline).toBeNull();
+ expect((await f.call('next',{round:1},b.data.seatToken)).status).toBe(409);
+ await f.room.alarm();expect((await f.call('state',undefined,b.data.seatToken)).data.state.match.round).toBe(2);
+ now+=20000;await f.room.alarm();
+ expect((await f.call('state',undefined,a.data.seatToken)).data.state.football.playNumber).toBe(2);
+ });
  it('only seated clients can close a room; public transport defaults disabled',async()=>{
  const f=fixture();const a=await f.call('create',{name:'Alpha'});
  expect((await f.call('leave',{})).status).toBe(403);

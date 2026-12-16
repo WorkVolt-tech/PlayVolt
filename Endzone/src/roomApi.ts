@@ -3,7 +3,7 @@ import type {Play,Side,projectRoom} from '../shared/matchRoom';
 import type {SimEvent} from '../shared/simulation';
 import type {CompletedPlay} from '../server/exhibition';
 export type SeatSession={roomId:string;roomCode:string;seatToken:string};
-export type RoomState={phase:'lobby'|'selection'|'locked';names:Record<Side,string|null>;team:'home'|'away';side:Side;match:ReturnType<typeof projectRoom>|null;football:Match|null;completed:{round:number;outcome:Outcome;endReason:SimEvent['kind'];frames:number}|null;canContinue:boolean;nextReady:{self:boolean;count:number};expires:number;serverNow:number};
+export type RoomState={phase:'lobby'|'selection'|'locked';names:Record<Side,string|null>;team:'home'|'away';side:Side;match:ReturnType<typeof projectRoom>|null;football:Match|null;completed:{round:number;outcome:Outcome;endReason:SimEvent['kind'];frames:number}|null;canContinue:boolean;nextReady:{self:boolean;count:number;deadline?:number|null};expires:number;serverNow:number};
 export type StateReply={state:RoomState};
 export type SeatReply=StateReply&{roomId?:string;roomCode?:string;seatToken:string};
 export type ReplayReply={play:CompletedPlay};
