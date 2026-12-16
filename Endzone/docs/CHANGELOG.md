@@ -38,3 +38,6 @@
 
 ## 0.1.9 — Online exhibition client
 - Guest room UI, reconnect polling, private server play choices, authoritative replay and next-round readiness. API configuration required; public worker remains disabled. Prior special teams CI passed; current checks pending.
+
+## 0.1.10 — Short invite codes
+- Six-digit room codes, serialized guest admission and membership recovery, bounded admission requests and expiry cleanup. Health CORS fixed; browser now uses a persistent guest credential. Worker still disabled; new CI pending.

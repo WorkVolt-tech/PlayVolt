@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {API,roomRequest,roomPath,readSeat,saveSeat,validSeat,validRoomId,isExpired,type SeatSession,type RoomState,type StateReply,type SeatReply,type ReplayReply,type Play} from './roomApi';
+import {API,roomRequest,roomPath,readSeat,saveSeat,validSeat,validRoomCode,admissionToken,isExpired,type SeatSession,type RoomState,type StateReply,type SeatReply,type ReplayReply,type Play} from './roomApi';
 import {onlineCopy} from './onlineCopy';
 import {practiceCopy,attackCopy,outcomeCopy,eventCopy} from './practiceCopy';
 import {formation,TICK_SECONDS,type Frame} from '../shared/simulation';
@@ -51,8 +51,8 @@ export function Online({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  useEffect(()=>{if(playing&&tick>=last)setPlaying(false);},[tick,last,playing]);
  useEffect(()=>{const id=setInterval(()=>setRemaining(v=>Math.max(0,v-1)),1000);return()=>clearInterval(id);},[]);
  async function enter(join:boolean){if(!API||mutating.current||!enabled)return;mutating.current=true;setBusy(true);setError(null);const generation=++guard.current;
-  try{const id=code.trim().toLowerCase();const result=await roomRequest<SeatReply>(API,join?'/rooms/'+id+'/join':'/rooms',{body:{name:name.trim()}});
-   const session={roomId:join?id:result.roomId,seatToken:result.seatToken};if(!validSeat(session))throw Error('INVALID_SEAT');
+  try{const id=code.trim();const result=await roomRequest<SeatReply>(API,join?'/rooms/'+id+'/join':'/rooms',{token:admissionToken(),body:{name:name.trim()}});
+   const session={roomId:result.roomId,roomCode:result.roomCode,seatToken:result.seatToken};if(!validSeat(session))throw Error('INVALID_SEAT');
    if(alive.current&&guard.current===generation){lastVersion.current=-1;saveSeat(session);setSeat(session);apply(result.state);}
   }catch{if(alive.current)setError('failed');}finally{mutating.current=false;if(alive.current)setBusy(false);}
  }
@@ -63,7 +63,7 @@ export function Online({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   finally{mutating.current=false;if(alive.current)setBusy(false);}
  }
  function choose(choice:Play){if(!state?.match)return;const r=state.match.round;if(!pending.current||pending.current.round!==r||pending.current.play!==choice)pending.current={round:r,play:choice,requestId:crypto.randomUUID()};void action('choose',pending.current);}
- async function copyCode(){if(!seat)return;try{await navigator.clipboard.writeText(seat.roomId);setCopied(true);}catch{setCopied(false);}}
+ async function copyCode(){if(!seat)return;try{await navigator.clipboard.writeText(seat.roomCode);setCopied(true);}catch{setCopied(false);}}
  const completed=Boolean(play&&play.round===round&&tick>=last);
  const match=state?.football;
  const activePlay=play?.round===round?play:null;
@@ -72,7 +72,7 @@ export function Online({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const event=activePlay?.replay.events.filter(e=>e.tick<=tick).at(-1);
  return <div className="online">
   <div className="practice-heading"><button onClick={onBack} disabled={busy}>{t.back}</button><strong>{t.title}</strong>{seat&&<button disabled={busy} onClick={()=>{if(window.confirm(t.leaveConfirm))void action('leave',{});}}>{t.leave}</button>}</div>
-  {enabled===null?<p role="status">{t.load}</p>:!enabled?<><p>{t.unavailable}</p>{API&&<button onClick={()=>setProbe(v=>v+1)}>{t.retry}</button>}</>:!seat?<div className="auth-form"><label>{t.name}<input value={name} maxLength={32} autoComplete="nickname" onChange={e=>setName(e.target.value)}/></label><button className="primary" disabled={busy||name.trim().length<2} onClick={()=>void enter(false)}>{t.create}</button><label>{t.code}<input value={code} maxLength={64} autoCapitalize="none" spellCheck={false} onChange={e=>setCode(e.target.value)}/></label><button disabled={busy||name.trim().length<2||!validRoomId(code.trim().toLowerCase())} onClick={()=>void enter(true)}>{t.join}</button></div>:!state?<p role="status">{t.load}</p>:state.phase==='lobby'?<div className="online-lobby"><h2>{t.waiting}</h2><input aria-label={t.code} readOnly value={seat.roomId} onFocus={e=>e.target.select()}/><button onClick={()=>void copyCode()}>{copied?t.copied:t.share}</button></div>:display&&frame&&state.match?<div className="online-game">
+  {enabled===null?<p role="status">{t.load}</p>:!enabled?<><p>{t.unavailable}</p>{API&&<button onClick={()=>setProbe(v=>v+1)}>{t.retry}</button>}</>:!seat?<div className="auth-form"><label>{t.name}<input value={name} maxLength={32} autoComplete="nickname" onChange={e=>setName(e.target.value)}/></label><button className="primary" disabled={busy||name.trim().length<2} onClick={()=>void enter(false)}>{t.create}</button><label>{t.code}<input value={code} maxLength={6} inputMode="numeric" autoCapitalize="none" spellCheck={false} onChange={e=>setCode(e.target.value)}/></label><button disabled={busy||name.trim().length<2||!validRoomCode(code.trim())} onClick={()=>void enter(true)}>{t.join}</button></div>:!state?<p role="status">{t.load}</p>:state.phase==='lobby'?<div className="online-lobby"><h2>{t.waiting}</h2><input aria-label={t.code} readOnly value={seat.roomCode} onFocus={e=>e.target.select()}/><button onClick={()=>void copyCode()}>{copied?t.copied:t.share}</button></div>:display&&frame&&state.match?<div className="online-game">
    <div className="practice-score"><span>{p.home} <b>{display.score.home}</b></span><span>Q{display.quarter} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {p.away}</span></div>
    <div className="practice-status"><span>{t.round} {state.match.round} · {t.team} {state.team==='home'?p.home:p.away} · {state.side==='offense'?p.offense:p.defense}</span><span>{p.down} {display.down} · {Math.ceil(yardsToGo(display))} {p.yard}</span></div>
    <Field frame={frame} match={activePlay?.before??display} full={full} label={p.field}/>

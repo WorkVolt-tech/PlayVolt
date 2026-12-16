@@ -4,10 +4,12 @@ import {settleLockedPlay,exhibitionStart,type CompletedPlay} from './exhibition'
 import {nextScrimmage} from '../shared/scrimmageSeries';
 import type {Match} from '../shared/football';
 import {canPlay} from '../shared/specialTeams';
+import {ROOM_MAX_AGE,type RegistryEnv} from './registry';
+export {EndzoneRegistry} from './registry';
 
 // Regulation exhibition, no persistent rewards or career writes.
 export type Seat = {digest:string; name:string};
-export type RecordState = {host:Seat; guest?:Seat; room?:Room; completed?:CompletedPlay; football?:Match; readyNext?:string[]; expires:number};
+export type RecordState = {host:Seat; guest?:Seat; room?:Room; completed?:CompletedPlay; football?:Match; readyNext?:string[]; hardExpires?:number; expires:number};
 export interface Store {
  get<T>(key:string):Promise<T|undefined>;
  put<T>(key:string,value:T):Promise<void>;
@@ -47,8 +49,9 @@ function view(s:RecordState,p:string){
 export class EndzoneRoom {
  constructor(private ctx:Context){}
  private async save(s:RecordState){
+   s.expires=Math.min(s.expires,s.hardExpires??s.expires);
    // Schedule first: a failed save cannot strand a newly written room without an alarm.
-   await this.ctx.storage.setAlarm(s.room?.phase==='selection'?s.room.deadline:s.expires);
+   await this.ctx.storage.setAlarm(Math.min(s.room?.phase==='selection'?s.room.deadline:s.expires,s.expires));
    await this.ctx.storage.put(key,s);
  }
  private complete(s:RecordState,now:number):RecordState{
@@ -69,7 +72,7 @@ export class EndzoneRoom {
    await this.ctx.blockConcurrencyWhile(async()=>{
      const s=await this.ctx.storage.get<RecordState>(key);if(!s)return;
      const current=await this.refresh(s,Date.now());
-     if(current)await this.ctx.storage.setAlarm(current.room?.phase==='selection'?current.room.deadline:current.expires);
+     if(current)await this.ctx.storage.setAlarm(Math.min(current.room?.phase==='selection'?current.room.deadline:current.expires,current.expires));
    });
  }
  async fetch(req:Request):Promise<Response>{
@@ -83,8 +86,8 @@ export class EndzoneRoom {
      if(path==='/create'&&req.method==='POST'){
        if(s)return fail('ROOM_EXISTS',409);
        if(!validName(input?.name))return fail('INVALID_NAME');
-       const secret=token(), d=await digest(secret);
-       s={host:{digest:d,name:input.name.trim()},expires:now+lobbyTTL};
+       const secret=p?req.headers.get('Authorization')!.slice(7):token(), d=await digest(secret);
+       s={host:{digest:d,name:input.name.trim()},hardExpires:now+ROOM_MAX_AGE,expires:now+lobbyTTL};
        await this.save(s);return reply({seatToken:secret,state:view(s,d)},201);
      }
      if(!s)return fail('ROOM_NOT_FOUND',404);
@@ -92,7 +95,7 @@ export class EndzoneRoom {
        if(!validName(input?.name))return fail('INVALID_NAME');
        if(p&&(p===s.host.digest||p===s.guest?.digest))return reply({state:view(s,p)});
        if(s.guest)return fail('ROOM_FULL',409);
-       const secret=token(),d=await digest(secret);
+       const secret=p?req.headers.get('Authorization')!.slice(7):token(),d=await digest(secret);
        s={...s,guest:{digest:d,name:input.name.trim()},room:openRoom({offense:s.host.digest,defense:d},now),football:exhibitionStart(),readyNext:[],expires:now+lobbyTTL};
        await this.save(s);return reply({seatToken:secret,state:view(s,d)},201);
      }
@@ -129,34 +132,30 @@ export class EndzoneRoom {
    });
  }
 }
-interface Stub{fetch(req:Request):Promise<Response>}
-interface Namespace{newUniqueId():{toString():string};idFromString(id:string):unknown;get(id:unknown):Stub}
-interface Env{ENDZONE_ROOMS:Namespace;ENDZONE_PREVIEW_ENABLED?:string}
+interface Env extends RegistryEnv{ENDZONE_PREVIEW_ENABLED?:string}
 export default {
  async fetch(req:Request,env:Env):Promise<Response>{
-   const url=new URL(req.url);
-   if(url.pathname==='/health'&&req.method==='GET')return reply({service:'endzone-preview',protocol:1,enabled:env.ENDZONE_PREVIEW_ENABLED==='true'});
-   // Keep the public preview disabled until rate limits, room identity and client tests are verified.
-   if(env.ENDZONE_PREVIEW_ENABLED!=='true')return fail('PREVIEW_DISABLED',503);
-   const origin=req.headers.get('Origin');
+   const url=new URL(req.url),origin=req.headers.get('Origin');
    const allowed='https://playvolt-endzone-preview.pages.dev';
    if(origin&&origin!==allowed)return fail('ORIGIN_DENIED',403);
    const cors={'Access-Control-Allow-Origin':allowed,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Vary':'Origin'};
-   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
-   let roomId:string,action:string;
-   if(url.pathname==='/rooms'&&req.method==='POST'){roomId=env.ENDZONE_ROOMS.newUniqueId().toString();action='create';}
-   else{
-     const m=/^\/rooms\/([a-f0-9]{64})\/(join|state|choose|leave|replay|next)$/.exec(url.pathname);
-     if(!m)return fail('NOT_FOUND',404);
-     [,roomId,action]=m;
-   }
-   let response:Response;
-   try{const stub=env.ENDZONE_ROOMS.get(env.ENDZONE_ROOMS.idFromString(roomId));
-     const forwarded=new Request('https://endzone.internal/'+action,req);
-     const result=await stub.fetch(forwarded);
-     if(action==='create'&&result.ok){const data=await result.json() as object;response=reply({...data,roomId},result.status);}
-     else response=result;
-   }catch{return fail('ROOM_UNAVAILABLE',503);}
-   const out=new Response(response.body,response);for(const [k,v] of Object.entries(cors))out.headers.set(k,v);return out;
+   const respond=(r:Response)=>{const out=new Response(r.body,r);for(const [k,v] of Object.entries(cors))out.headers.set(k,v);return out;};
+   if(req.method==='OPTIONS')return respond(new Response(null,{status:204}));
+   if(url.pathname==='/health'&&req.method==='GET')return respond(reply({service:'endzone-preview',protocol:2,enabled:env.ENDZONE_PREVIEW_ENABLED==='true'}));
+   if(env.ENDZONE_PREVIEW_ENABLED!=='true')return respond(fail('PREVIEW_DISABLED',503));
+   try{
+    const join=/^\/rooms\/([0-9]{6})\/join$/.exec(url.pathname);
+    const m=/^\/rooms\/([a-f0-9]{64})\/(state|choose|leave|replay|next)$/.exec(url.pathname);
+    const create=url.pathname==='/rooms'&&req.method==='POST';
+    if(create||join&&req.method==='POST'||m?.[2]==='leave'&&req.method==='POST'){
+      const path=create?'create':join?'join/'+join[1]:'leave/'+m![1];
+      const stub=env.ENDZONE_REGISTRY.get(env.ENDZONE_REGISTRY.idFromName('endzone-preview-v1'));
+      return respond(await stub.fetch(new Request('https://endzone.internal/'+path,req)));
+    }
+    if(!m)return respond(fail('NOT_FOUND',404));
+    if(!/^Bearer [a-f0-9]{64}$/.test(req.headers.get('Authorization')??''))return respond(fail('NOT_SEATED',403));
+    const stub=env.ENDZONE_ROOMS.get(env.ENDZONE_ROOMS.idFromString(m[1]));
+    return respond(await stub.fetch(new Request('https://endzone.internal/'+m[2],req)));
+   }catch{return respond(fail('ROOM_UNAVAILABLE',503));}
  }
 };

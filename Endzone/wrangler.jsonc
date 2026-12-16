@@ -12,6 +12,10 @@
       {
         "name": "ENDZONE_ROOMS",
         "class_name": "EndzoneRoom"
+      },
+      {
+        "name": "ENDZONE_REGISTRY",
+        "class_name": "EndzoneRegistry"
       }
     ]
   },
@@ -20,6 +24,12 @@
       "tag": "v1",
       "new_sqlite_classes": [
         "EndzoneRoom"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "EndzoneRegistry"
       ]
     }
   ]

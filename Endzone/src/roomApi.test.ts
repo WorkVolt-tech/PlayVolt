@@ -1,6 +1,6 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
 import {endpoint,validSeat,roomPath,roomRequest,RoomError,isExpired} from './roomApi';
-const seat={roomId:'a'.repeat(64),seatToken:'b'.repeat(64)};
+const seat={roomId:'a'.repeat(64),roomCode:'123456',seatToken:'b'.repeat(64)};
 afterEach(()=>vi.unstubAllGlobals());
 describe('online room API',()=>{
  it('accepts only HTTPS configuration without credentials and validates seat session',()=>{expect(endpoint('https://example.com/')).toBe('https://example.com');expect(endpoint('http://example.com')).toBeNull();expect(endpoint('https://x:y@example.com')).toBeNull();expect(validSeat(seat)).toBe(true);expect(validSeat({...seat,seatToken:'bad'})).toBe(false);});
