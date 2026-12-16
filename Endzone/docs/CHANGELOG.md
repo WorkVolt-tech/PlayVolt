@@ -35,3 +35,6 @@
 
 ## 0.1.8 — Special teams
 - Shared kickoff/punt flight and return simulation, field goals, extra/two-point attempts and phase-aware play options. Practice and room adapter continue through these phases; overtime pending. Prior random continuation failure addressed; new CI pending.
+
+## 0.1.9 — Online exhibition client
+- Guest room UI, reconnect polling, private server play choices, authoritative replay and next-round readiness. API configuration required; public worker remains disabled. Prior special teams CI passed; current checks pending.
