@@ -18,9 +18,10 @@ describe('multi-play scrimmage progression',()=>{
  expect(()=>choosePlay(next,'home',{round:2,requestId:'a',play:'inside-run'},2001)).toThrow('INVALID_PLAY');
  expect(choosePlay(next,'away',{round:2,requestId:'a',play:'inside-run'},2001).picks.offense).toBe('inside-run');
  });
- it('rejects unsettled rounds and stops before unimplemented special teams',()=>{
+ it('rejects unsettled rounds and selects legal try plays',()=>{
  expect(()=>nextScrimmage(locked,exhibitionStart(),'home','away',2000)).toThrow('UNSETTLED_ROUND');
  const td=settle(exhibitionStart(),{kind:'dead-ball',spot:100,elapsed:3}).match;
- expect(()=>nextScrimmage(locked,td,'home','away',2000)).toThrow('SERIES_COMPLETE');
+ expect(nextScrimmage(locked,td,'home','away',2000).offenseOptions).toEqual(['extra-point','two-point']);
+ expect(()=>nextScrimmage(locked,{...td,phase:'finished'},'home','away',2000)).toThrow('SERIES_COMPLETE');
  });
 });

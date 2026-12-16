@@ -32,3 +32,6 @@
 ## 0.1.7 — Multi-play scrimmage
 - Local practice and server carry down/distance, clock, field position and possession forward. Server advances on two seat acknowledgments; offense and defense swap with possession. Stops before unsupported special teams rather than fabricating results.
 - Prior CI passed; current checks pending. Online endpoint remains disabled.
+
+## 0.1.8 — Special teams
+- Shared kickoff/punt flight and return simulation, field goals, extra/two-point attempts and phase-aware play options. Practice and room adapter continue through these phases; overtime pending. Prior random continuation failure addressed; new CI pending.

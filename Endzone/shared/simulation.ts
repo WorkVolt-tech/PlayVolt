@@ -8,7 +8,7 @@ export type Rating={speed:number;acceleration:number;strength:number;skill:numbe
 export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating};
 export type Ball=Point&{holder:string|null;flight:boolean};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
-export type SimEvent={tick:number;kind:'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle';player?:string;spot:number};
+export type SimEvent={tick:number;kind:'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'touchback';player?:string;spot:number};
 export type Replay={seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind']};
 export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>};
 export const FIELD_WIDTH=160/3;
@@ -23,7 +23,7 @@ const defaults:Record<Role,Rating>={
  LB:{speed:76,acceleration:77,strength:75,skill:75},CB:{speed:87,acceleration:86,strength:55,skill:76},
  S:{speed:82,acceleration:80,strength:63,skill:76}
 };
-function rng(seed:number){let x=seed>>>0;return ()=>{x=(x+0x6D2B79F5)>>>0;let z=x;z=Math.imul(z^z>>>15,z|1);z^=z+Math.imul(z^z>>>7,z|61);return ((z^z>>>14)>>>0)/4294967296;};}
+export function rng(seed:number){let x=seed>>>0;return ()=>{x=(x+0x6D2B79F5)>>>0;let z=x;z=Math.imul(z^z>>>15,z|1);z^=z+Math.imul(z^z>>>7,z|61);return ((z^z>>>14)>>>0)/4294967296;};}
 function rating(role:Role,custom?:Partial<Rating>):Rating{
  const r={...defaults[role],...custom};
  for(const k of ['speed','acceleration','strength','skill'] as const)if(!Number.isFinite(r[k])||r[k]<1||r[k]>100)throw new Error('INVALID_RATING');
@@ -39,7 +39,7 @@ export function formation(m:Match,ratings?:Options['ratings']):Athlete[]{
    return {id,role,team,x:clamp(m.ball+x*d,-9,109),y:center+y,vx:0,vy:0,rating:rating(role,ratings?.[id])};
  });
 }
-function step(p:Athlete,target:Point,scale=1){
+export function step(p:Athlete,target:Point,scale=1){
  const dx=target.x-p.x,dy=target.y-p.y,len=Math.hypot(dx,dy);
  const speed=Math.min((3.1+p.rating.speed*.055)*scale,len/TICK_SECONDS);
  const desiredX=len?dx/len*speed:0,desiredY=len?dy/len*speed:0;

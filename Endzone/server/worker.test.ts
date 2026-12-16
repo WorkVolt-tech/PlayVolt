@@ -67,7 +67,8 @@ describe('exhibition room server',()=>{
  expect((await f.call('choose',{round:1,requestId:'old',play:'zone'},b.data.seatToken)).status).toBe(409);
  const offense=second.data.state.football.possession==='home'?a.data.seatToken:b.data.seatToken;
  const defense=offense===a.data.seatToken?b.data.seatToken:a.data.seatToken;
- await f.call('choose',{round:2,requestId:'c',play:'short-pass'},offense);
+ const options=(await f.call('state',undefined,offense)).data.state.match.options;
+ await f.call('choose',{round:2,requestId:'c',play:options[0]},offense);
  const locked=await f.call('choose',{round:2,requestId:'d',play:'man'},defense);
  expect(locked.data.state.football.playNumber).toBe(2);
  const replay=await f.call('replay',undefined,offense);expect(replay.data.play.before).toEqual(first.data.state.football);

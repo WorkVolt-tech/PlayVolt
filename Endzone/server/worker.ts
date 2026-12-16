@@ -3,8 +3,9 @@ import {openRoom,choosePlay,expireRoom,projectRoom,type Room,type Command} from 
 import {settleLockedPlay,exhibitionStart,type CompletedPlay} from './exhibition';
 import {nextScrimmage} from '../shared/scrimmageSeries';
 import type {Match} from '../shared/football';
+import {canPlay} from '../shared/specialTeams';
 
-// Scrimmage-only exhibition, no persistent rewards or career writes.
+// Regulation exhibition, no persistent rewards or career writes.
 export type Seat = {digest:string; name:string};
 export type RecordState = {host:Seat; guest?:Seat; room?:Room; completed?:CompletedPlay; football?:Match; readyNext?:string[]; expires:number};
 export interface Store {
@@ -41,7 +42,7 @@ function view(s:RecordState,p:string){
  const name=(digest?:string)=>digest===s.host.digest?s.host.name:digest===s.guest?.digest?s.guest?.name??null:null;
  const projected=s.room?projectRoom(s.room,p):null;
  const football=s.football??s.completed?.after.match??(s.room?exhibitionStart():null);
- return {phase:s.room?.phase??'lobby',names:{offense:s.room?name(s.room.seats.offense):s.host.name,defense:s.room?name(s.room.seats.defense):null},team:p===s.host.digest?'home':'away',side:projected?.side??(p===s.host.digest?'offense':'defense'),match:projected,football,completed:s.completed?{round:s.completed.round,outcome:s.completed.after.outcome,endReason:s.completed.replay.endReason,frames:s.completed.replay.frames.length}:null,canContinue:Boolean(s.completed&&football?.phase==='scrimmage'),nextReady:{self:Boolean(s.readyNext?.includes(p)),count:s.readyNext?.length??0},expires:s.expires,serverNow:Date.now()};
+ return {phase:s.room?.phase??'lobby',names:{offense:s.room?name(s.room.seats.offense):s.host.name,defense:s.room?name(s.room.seats.defense):null},team:p===s.host.digest?'home':'away',side:projected?.side??(p===s.host.digest?'offense':'defense'),match:projected,football,completed:s.completed?{round:s.completed.round,outcome:s.completed.after.outcome,endReason:s.completed.replay.endReason,frames:s.completed.replay.frames.length}:null,canContinue:Boolean(s.completed&&football&&canPlay(football)),nextReady:{self:Boolean(s.readyNext?.includes(p)),count:s.readyNext?.length??0},expires:s.expires,serverNow:Date.now()};
 }
 export class EndzoneRoom {
  constructor(private ctx:Context){}
@@ -105,7 +106,7 @@ export class EndzoneRoom {
        if(!s.room||!s.guest||!s.completed)return fail('PLAY_NOT_COMPLETE',409);
        if(input?.round!==s.room.round)return fail('STALE_ROUND',409);
        const football=s.football??s.completed.after.match;
-       if(football.phase!=='scrimmage')return fail('SERIES_COMPLETE',409);
+       if(!canPlay(football))return fail('SERIES_COMPLETE',409);
        const ready=new Set(s.readyNext??[]);ready.add(p);
        if(ready.size===2){
          const room=nextScrimmage(s.room,football,s.host.digest,s.guest.digest,now);
