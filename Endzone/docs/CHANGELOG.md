@@ -104,3 +104,6 @@
 
 ## 0.1.31 — Athlete skills and specialization paths
 - 85 tests/build, isolated SQL and multiplayer checks passed. Added 36 three-stage paths, 18 conditional skill definitions and revision-checked staged allocation UI/RPC. New checks pending; actual match effects and database activation remain pending.
+
+## 0.1.32 — Athlete talent and film study
+- 88 prior unit tests/build, isolated SQL and live multiplayer checks passed. Added staged trait selection, equal user potential, AI rarity sampler and bounded non-contact film study with replay protection. New tests and DB activation pending; physical training and trait effects remain deferred.
