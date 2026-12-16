@@ -940,6 +940,10 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const climbPose=!wall&&!p.atk&&!p.hang&&!!p.climb;
   const stompPose=!wall&&!!p.plunging;
   const flipPose=air&&p.flip>0;
+  const flipProgress=flipPose?1-Math.max(0,Math.min(1,p.flip)):0;
+  const kickExtension=flipPose?Math.max(0,1-flipProgress/.27):0;
+  const castProgress=Math.max(0,Math.min(1,1-(p.castT||0)/CAST_MS));
+  const castWeight=!wall&&!p.hang&&!p.climb&&!p.dashing&&!p.plunging&&p.castT>0?Math.sin(Math.PI*castProgress):0;
   const launchPose=air&&!flipPose?Math.max(0,Math.min(1,-(p.squash||0)/.7)):0;
   // Infer only cosmetic poses from synchronized motion, not unsent timers.
   const backHop=air&&!flipPose&&p.vx*p.dir < -1.6;
@@ -973,7 +977,10 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   else if (stompPose) { f1=[-3,19]; f2=[3,18]; }
   else if (flipPose) {
     const tuck=Math.sin(Math.PI*Math.max(0,Math.min(1,p.flip)));
-    f1=[-6-1.8*tuck,15-6*tuck];f2=[5+1.5*tuck,13-5*tuck];
+    f1=blendFoot([-6-1.8*tuck,15-6*tuck],[12,7],kickExtension);
+    f2=blendFoot([5+1.5*tuck,13-5*tuck],[-6,14],kickExtension);
+    const open=Math.max(0,(flipProgress-.76)/.24);
+    f1=blendFoot(f1,[-7,15],open);f2=blendFoot(f2,[5,13],open);
   }
   else if (lowSlide) { f1=[-12,19]; f2=[10,19]; }
   else if (dashPose) { f1=[-13,16]; f2=[3,19]; }
@@ -999,7 +1006,24 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
   else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
   else { f1 = [-4, 19]; f2 = [4, 19]; }
-  if (combatPose && (p.onGround || p.atk.def.id==='air' || (w.type==='gauntlets' && p.atk.def.id==='up'))) { f1=combatPose.near; f2=combatPose.far; }
+  if (combatPose && (p.onGround || p.atk.def.id==='air' || (w.type==='gauntlets' && p.atk.def.id==='up'))) {
+    f1=combatPose.near; f2=combatPose.far;
+    const d=p.atk.def, t=p.atk.t;
+    const tail=Math.max(0,Math.min(1,(t-d.a1)/Math.max(1,d.dur-d.a1)));
+    const settle=Math.max(0,(tail-.65)/.35), k=settle*settle*(3-2*settle);
+    if(p.onGround && d.id!=='crouch'){
+      f1=blendFoot(f1,blendFoot([-4,19],stride(ph),motionMix),k);
+      f2=blendFoot(f2,blendFoot([4,19],stride(ph+Math.PI),motionMix),k);
+    }else if(!p.onGround){
+      const v=Math.max(-1,Math.min(1,p.vy/7)), tuck=1-Math.abs(v);
+      f1=blendFoot(f1,[-7+2*v,13+5*Math.max(0,v)-2*tuck],k);
+      f2=blendFoot(f2,[6-2*v,12+6*Math.max(0,v)-4*tuck],k);
+    }
+  }
+  if(castWeight>0){
+    const near=p.onGround?[-8,19]:[-8,11],far=p.onGround?[8,19]:[7,12];
+    f1=blendFoot(f1,near,castWeight);f2=blendFoot(f2,far,castWeight);
+  }
   if (cr > .01 && p.onGround && !run && !combatPose) { f1 = [f1[0] + (8 - f1[0]) * cr, 19]; f2 = [f2[0] + (-6.5 - f2[0]) * cr, 19]; }   // wide, low stance
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
   const sleeve = W ? 'rgba(80,110,200,.5)' : chest.body, glove = W ? 'rgba(120,150,230,.6)' : gear.hands.color;
