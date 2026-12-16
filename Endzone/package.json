@@ -12,7 +12,8 @@
   "dependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "phaser": "^3.90.0"
+    "phaser": "^3.90.0",
+    "@supabase/supabase-js": "2.112.4"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
