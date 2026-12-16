@@ -809,9 +809,36 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
    air:poseKeys(airborne,[-8,9,7,8,-.6,0,-.08,.2,.45],[-10,12,8,10,1.5,0,.18,.3,.4],[-9,14,7,13,1,.6,.1,.3,.45]),
    up:poseKeys(airborne,[-8,12,6,10,-1,1,.1,.4,.45],[-10,9,8,7,1,-1,-.19,-.6,.4],[-9,10,7,9,.7,-.5,-.11,-.3,.45])
  };
- const BODY_KEYS_BY_WEAPON={sword:SWORD_BODY_KEYS,scythe:SCYTHE_BODY_KEYS,greatsword:GREATSWORD_BODY_KEYS,daggers:DAGGER_BODY_KEYS,spear:SPEAR_BODY_KEYS,axe:AXE_BODY_KEYS,gauntlets:GAUNTLET_BODY_KEYS};
+ // Whip poses complement the existing articulated chain and its grip path.
+ const WHIP_BODY_KEYS={
+   W1:[[0,...neutral],[.12,-8,19,5,19,-1.9,1.3,-.14,.3,.8],[.25,-10,19,10,19,2,1,.18,.4,2.6],[.5,-11,19,11,19,2.3,1.2,.19,.5,2.7],[.68,-9,19,10,19,1.5,.9,.12,.3,2.2],[1,...neutral]],
+   W2:[[0,...neutral],[.12,-7,19,6,19,-1.7,1.7,-.12,.4,.9],[.25,-10,19,11,19,2.2,.6,.16,.2,2.4],[.5,-11,19,11,19,2.3,.6,.17,.3,2.6],[.68,-9,19,10,19,1.2,.5,.11,.2,2.1],[1,...neutral]],
+   W3:[[0,...neutral],[.13,-10,19,6,19,-2.4,1.8,-.17,.5,.7],[.25,-12,19,12,19,2.7,1.4,.25,.5,2.7],[.5,-12,19,12,19,2.9,2.2,.26,.8,2.8],[.68,-11,19,11,19,2.1,1.7,.18,.6,2.5],[1,...neutral]],
+   crouch:poseKeys(low,[-11,19,9,19,1.6,.7,.15,.3,2.4],[-12,19,10,19,2,1.3,.19,.5,2.6],[-11,19,10,19,1.6,1.2,.13,.4,2.4]),
+   air:poseKeys(airborne,[-9,10,8,8,-.8,0,-.1,.2,1.1],[-11,13,9,10,0,.5,.12,.3,2.3],[-10,15,8,13,1,.6,.12,.3,2.1]),
+   up:poseKeys(neutral,[-10,19,9,19,1.2,-.6,-.09,-.3,2.1],[-11,19,10,19,1.6,-.9,-.13,-.4,2.3],[-9,19,9,19,1,-.4,-.08,-.2,2.1]),
+   spin:[[0,...neutral],[.25,-10,19,9,19,0,1,.08,.2,2],[.5,-11,19,11,19,0,1.5,.13,.4,2.4],[.68,-10,19,10,19,0,1,.08,.2,2],[1,...neutral]]
+ };
+ // Bow: a braced, nearly stationary draw followed by a small release response.
+ const BOW_READY=[-5,19,5,19,0,0,0,0,1.66];
+ const BOW_BODY_KEYS={
+   b1:poseKeys(BOW_READY,[-8,19,7,19,-.8,.4,-.08,-.2,1.5],[-8,19,7,19,-.3,.2,-.04,-.1,1.5],[-7,19,6,19,0,.3,0,0,1.6]),
+   b2:poseKeys(BOW_READY,[-8,19,7,19,-1,.5,-.09,-.3,1.5],[-8,19,7,19,-.3,.2,-.04,-.1,1.5],[-7,19,6,19,0,.3,0,0,1.6]),
+   b3:poseKeys(BOW_READY,[-10,19,8,19,-1.7,.8,-.13,-.4,1.5],[-10,19,8,19,-.7,.4,-.07,-.2,1.5],[-8,19,7,19,0,.5,.02,0,1.6]),
+   crouch:poseKeys(low,[-10,19,8,19,-.8,.5,-.07,-.2,1.5],[-10,19,8,19,-.3,.3,-.03,0,1.5],[-9,19,7,19,0,.3,0,0,1.6]),
+   air:poseKeys(airborne,[-9,10,7,9,-.6,0,-.07,.2,1.5],[-9,12,8,10,-.2,.1,.02,.2,1.5],[-8,14,7,13,0,.2,.03,.2,1.6]),
+   up:poseKeys(BOW_READY,[-8,19,7,19,-.8,.3,-.1,-.4,1.5],[-8,19,7,19,-.4,0,-.08,-.3,1.5],[-7,19,6,19,0,.2,-.03,-.1,1.6])
+ };
+ // Crossbow: heavier brace and recoil, then a deliberate recovery.
+ const CROSSBOW_BODY_KEYS={
+   x1:poseKeys(neutral,[-10,19,8,19,-.4,1,.06,.3,1.5],[-11,19,9,19,-1.8,.7,-.18,-.3,1.5],[-10,19,8,19,-.6,1,-.06,.1,1.6]),
+   crouch:poseKeys(low,[-10,19,8,19,-.4,.6,.05,.3,1.5],[-11,19,9,19,-1.5,.8,-.13,-.2,1.5],[-10,19,8,19,-.5,.6,-.04,.1,1.6]),
+   air:poseKeys(airborne,[-9,11,7,9,0,.2,.05,.2,1.5],[-11,12,8,10,-1,.3,-.13,-.2,1.5],[-9,14,7,12,-.4,.3,-.05,.1,1.6]),
+   up:poseKeys(neutral,[-9,19,8,19,-.4,.5,-.06,-.3,1.5],[-10,19,9,19,-1.3,.7,-.14,-.4,1.5],[-9,19,8,19,-.4,.5,-.04,-.2,1.6])
+ };
+ const BODY_KEYS_BY_WEAPON={sword:SWORD_BODY_KEYS,scythe:SCYTHE_BODY_KEYS,greatsword:GREATSWORD_BODY_KEYS,daggers:DAGGER_BODY_KEYS,spear:SPEAR_BODY_KEYS,axe:AXE_BODY_KEYS,gauntlets:GAUNTLET_BODY_KEYS,whip:WHIP_BODY_KEYS,bow:BOW_BODY_KEYS,crossbow:CROSSBOW_BODY_KEYS};
  function combatBodyPose(type,atk){
-   const d=atk?.def, keys=BODY_KEYS_BY_WEAPON[type]?.[d?.id];
+   const d=atk?.def, keys=type==='whip'&&d?.id==='tech'&& (d.whipStyle==='spin'||Math.abs(d.to-d.from)>5.5) ? WHIP_BODY_KEYS.spin : BODY_KEYS_BY_WEAPON[type]?.[d?.id];
    if(!keys||!Number.isFinite(atk.t)||!(d.a0>0&&d.a1>d.a0&&d.dur>d.a1))return null;
    const clamp=n=>Math.max(0,Math.min(1,n));
    const t=atk.t, u=t<d.a0?.25*clamp(t/d.a0):t<=d.a1?.25+.25*clamp((t-d.a0)/(d.a1-d.a0)):.5+.5*clamp((t-d.a1)/(d.dur-d.a1));
