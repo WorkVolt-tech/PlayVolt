@@ -14,6 +14,7 @@ async function request(path,token,body,status=200){
 }
 try{
  const health=await request('/health');assert.equal(health.enabled,true);assert.equal(health.protocol,2);
+ if(health.accounts){const rejected=await request('/rooms','a.b.c',{name:'Invalid account'},401);assert.equal(rejected.error,'ACCOUNT_AUTH_REQUIRED');console.log('Live registered endpoint rejected invalid authentication.');}
  const created=await request('/rooms',first,{name:'QA Home',allowSpectators:true},201);id=created.roomId;
  assert.match(created.roomCode,/^\d{6}$/);assert.match(id,/^[0-9a-f]{64}$/);
  const joined=await request('/rooms/'+created.roomCode+'/join',second,{name:'QA Away'},201);

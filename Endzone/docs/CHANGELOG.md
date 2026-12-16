@@ -65,3 +65,6 @@
 
 ## 0.1.18 — Gateway forwarding repair
 - Bounded JSON forwarding across gateway/registry/room; registered seat identity guard and wrong-account polling pause. Prior 60 tests passed, two failed; new checks and live verification pending.
+
+## 0.1.19 — Registered preview activation
+- 63 unit tests/build and live guest/spectator HTTP verification passed. Fixed ambiguous browser test selector, added spectator browser coverage and invalid account token check. Checked Worker deployed with preview-only account authentication bindings; positive signed-in match test pending.
