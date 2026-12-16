@@ -91,17 +91,17 @@ function braidChain(ctx, look, pts) {
 }
 
 // Behind the head and shoulders (drawn before the torso).
-function hairBack(ctx, look, headKind) {
+function hairBack(ctx, look, headKind, sway=0) {
   const st = look.hairStyle;
   if (headKind === 'hood' || (st !== 'long' && st !== 'braid')) return;
   if (st === 'long') {
     ctx.fillStyle = look.hairColor;
-    ctx.beginPath(); ctx.moveTo(-1.5, -26.5); ctx.bezierCurveTo(-8.5, -26, -11, -16, -11.4, -1);
-    ctx.quadraticCurveTo(-8.4, .6, -5.4, -1.2); ctx.quadraticCurveTo(-5.6, -14, -.5, -20); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-1.5, -26.5); ctx.bezierCurveTo(-8.5, -26, -11+sway*.35, -16, -11.4+sway, -1);
+    ctx.quadraticCurveTo(-8.4+sway, .6, -5.4+sway, -1.2); ctx.quadraticCurveTo(-5.6+sway*.3, -14, -.5, -20); ctx.closePath(); ctx.fill();
     hairStroke(ctx, look);
-    for (const o of [0, 2]) { ctx.beginPath(); ctx.moveTo(-4 - o, -23); ctx.quadraticCurveTo(-7.5 - o * .4, -15, -7 - o * .6, -4); ctx.stroke(); }
+    for (const o of [0, 2]) { ctx.beginPath(); ctx.moveTo(-4 - o, -23); ctx.quadraticCurveTo(-7.5-o*.4+sway*.35,-15,-7-o*.6+sway*.8,-4); ctx.stroke(); }
   } else {
-    braidChain(ctx, look, [[-5.8, -17], [-7, -13.6], [-8, -10.2], [-8.6, -6.8], [-9, -3.4]]);
+    braidChain(ctx, look, [[-5.8,-17],[-7+sway*.1,-13.6],[-8+sway*.35,-10.2],[-8.6+sway*.65,-6.8],[-9+sway,-3.4]]);
   }
 }
 
@@ -148,15 +148,15 @@ function hairFront(ctx, look, headKind) {
 }
 
 // Hood + long hair or braid: locks come out of the hood and lie over the near shoulder and chest.
-function hairOverHood(ctx, look) {
+function hairOverHood(ctx, look, sway=0) {
   const st = look.hairStyle;
   ctx.fillStyle = look.hairColor;
   if (st === 'long') {                 // locks falling out of the hood over the chest
       ctx.beginPath(); ctx.moveTo(1.2, -24.2); ctx.quadraticCurveTo(5, -25.6, 7, -23.4); ctx.lineTo(5, -22.6);
-      ctx.quadraticCurveTo(4.2, -15, 6.8, 1); ctx.quadraticCurveTo(3.6, 2.4, 1, .4); ctx.quadraticCurveTo(-1, -15, 1.2, -24.2); ctx.closePath(); ctx.fill();
-      hairStroke(ctx, look); ctx.beginPath(); ctx.moveTo(2.4, -20); ctx.quadraticCurveTo(2, -12, 3, -4); ctx.stroke();
+      ctx.quadraticCurveTo(4.2+sway*.3,-15,6.8+sway,1); ctx.quadraticCurveTo(3.6+sway,2.4,1+sway,.4); ctx.quadraticCurveTo(-1+sway*.3,-15,1.2,-24.2); ctx.closePath(); ctx.fill();
+      hairStroke(ctx, look); ctx.beginPath(); ctx.moveTo(2.4, -20); ctx.quadraticCurveTo(2+sway*.4,-12,3+sway*.8,-4); ctx.stroke();
     } else if (st === 'braid') {                // braid pulled forward over the shoulder
-      braidChain(ctx, look, [[2.6, -14.6], [3.6, -11.2], [4.4, -7.8], [5, -4.4], [5.4, -1]]);
+      braidChain(ctx, look, [[2.6,-14.6],[3.6+sway*.1,-11.2],[4.4+sway*.35,-7.8],[5+sway*.65,-4.4],[5.4+sway,-1]]);
     }
 }
 
@@ -941,6 +941,10 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const stompPose=!wall&&!!p.plunging;
   const flipPose=air&&p.flip>0;
   const launchPose=air&&!flipPose?Math.max(0,Math.min(1,-(p.squash||0)/.7)):0;
+  // Infer only cosmetic poses from synchronized motion, not unsent timers.
+  const backHop=air&&!flipPose&&p.vx*p.dir < -1.6;
+  const lowSlide=dashPose&&p.onGround&&(p.squash||0)>=.28;
+  const hairSway=wall||ledgePose||climbPose?0:Math.max(-4.5,Math.min(4.5,-p.vx*p.dir*.65+Math.sin(p.animT*.12)*(.25+Math.min(1,Math.abs(p.vx)*.15))+(combatPose?.tilt||0)*-4));
   const looseBody = freeMotion && w.type!=='staff';
   const bodyShift = looseBody ? (p.onGround ? .95*motionMix + .38*motionMix*Math.cos(ph*2) : .6*Math.max(-1,Math.min(1,-p.vy/7))) : 0;
   const blendFoot = (a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
@@ -971,6 +975,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     const tuck=Math.sin(Math.PI*Math.max(0,Math.min(1,p.flip)));
     f1=[-6-1.8*tuck,15-6*tuck];f2=[5+1.5*tuck,13-5*tuck];
   }
+  else if (lowSlide) { f1=[-12,19]; f2=[10,19]; }
   else if (dashPose) { f1=[-13,16]; f2=[3,19]; }
   else if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
   else if (glidePose) { f1=[-11,13.5]; f2=[-4,11.5]; }
@@ -983,6 +988,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     // Initial extension after jumping blends into the normal airborne tuck.
     f1=blendFoot(f1,[-7,19],launchPose);
     f2=blendFoot(f2,[3,18],launchPose);
+    if(backHop){const k=Math.min(1,(-p.vx*p.dir-1.6)/3.6);f1=blendFoot(f1,[-10,13],k);f2=blendFoot(f2,[8,10],k);}
   }
   else if (!p.onGround) { f1 = [-6, 14]; f2 = [5, 12]; }
   else if (gait) {
@@ -1110,7 +1116,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     CARRY=null;
   }
   headSpace(() => {
-    if (!W) hairBack(ctx, look, head.kind);
+    if (!W) {ctx.save();ctx.translate(0,headY+(combatPose?.head||0));hairBack(ctx,look,head.kind,hairSway);ctx.restore();}
     const dip=headY+(combatPose?.head||0);
     face(ctx, look, p.animT, dip, head.kind === 'hood');
     ctx.save(); ctx.translate(0, dip);
@@ -1175,7 +1181,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   }
   if (!casting && offFront) farArm(true);
   if (!W && w.type === 'gauntlets') pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
-  if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY+(combatPose?.head||0)); hairOverHood(ctx, look); });
+  if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY+(combatPose?.head||0)); hairOverHood(ctx, look,hairSway*.65); });
   ctx.restore();
   ctx.restore();
   if (sp) spinRing(ctx, sx, y, w, spinK, sp, true, p.dir);               // front half of the ring, over the body
