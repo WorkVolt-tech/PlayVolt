@@ -28,3 +28,7 @@
 ## 0.1.6 — Overhead practice field
 - Bilingual guest-accessible local practice, 22 top-down player glyphs, field markings and replay playback with pause, camera follow and full field. Uses shared simulation and settlement without account rewards.
 - Previous integration CI passed; current build and visual QA pending. Online worker still disabled.
+
+## 0.1.7 — Multi-play scrimmage
+- Local practice and server carry down/distance, clock, field position and possession forward. Server advances on two seat acknowledgments; offense and defense swap with possession. Stops before unsupported special teams rather than fabricating results.
+- Prior CI passed; current checks pending. Online endpoint remains disabled.

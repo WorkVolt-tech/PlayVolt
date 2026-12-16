@@ -52,6 +52,26 @@ describe('exhibition room server',()=>{
  await f.room.alarm();expect((await f.call('replay',undefined,a.data.seatToken)).data).toEqual(replay.data);
  now+=10*60*1000;await f.room.alarm();expect((await f.call('state',undefined,a.data.seatToken)).status).toBe(404);
  });
+ it('advances exactly once after both seats acknowledge a settled scrimmage',async()=>{
+ const f=fixture();const a=await f.call('create',{name:'Alpha'});const b=await f.call('join',{name:'Beta'});
+ await f.call('choose',{round:1,requestId:'a',play:'inside-run'},a.data.seatToken);
+ const first=await f.call('choose',{round:1,requestId:'b',play:'zone'},b.data.seatToken);
+ expect(first.data.state.football.playNumber).toBe(1);
+ expect(first.data.state.canContinue).toBe(true);
+ const ack=await f.call('next',{round:1},a.data.seatToken);expect(ack.data.state.nextReady.count).toBe(1);
+ expect((await f.call('next',{round:1},a.data.seatToken)).data.state.nextReady.count).toBe(1);
+ expect((await f.call('next',{round:1})).status).toBe(403);
+ const second=await f.call('next',{round:1},b.data.seatToken);
+ expect(second.status).toBe(200);expect(second.data.state.match.round).toBe(2);expect(second.data.state.football).toEqual(first.data.state.football);
+ expect((await f.call('next',{round:1},b.data.seatToken)).status).toBe(409);
+ expect((await f.call('choose',{round:1,requestId:'old',play:'zone'},b.data.seatToken)).status).toBe(409);
+ const offense=second.data.state.football.possession==='home'?a.data.seatToken:b.data.seatToken;
+ const defense=offense===a.data.seatToken?b.data.seatToken:a.data.seatToken;
+ await f.call('choose',{round:2,requestId:'c',play:'short-pass'},offense);
+ const locked=await f.call('choose',{round:2,requestId:'d',play:'man'},defense);
+ expect(locked.data.state.football.playNumber).toBe(2);
+ const replay=await f.call('replay',undefined,offense);expect(replay.data.play.before).toEqual(first.data.state.football);
+ });
  it('only seated clients can close a room; public transport defaults disabled',async()=>{
  const f=fixture();const a=await f.call('create',{name:'Alpha'});
  expect((await f.call('leave',{})).status).toBe(403);

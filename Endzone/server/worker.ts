@@ -1,10 +1,12 @@
 import {openRoom,choosePlay,expireRoom,projectRoom,type Room,type Command} from '../shared/matchRoom';
 
 import {settleLockedPlay,exhibitionStart,type CompletedPlay} from './exhibition';
+import {nextScrimmage} from '../shared/scrimmageSeries';
+import type {Match} from '../shared/football';
 
-// Deliberately limited to one exhibition play. No persistent rewards or career writes.
+// Scrimmage-only exhibition, no persistent rewards or career writes.
 export type Seat = {digest:string; name:string};
-export type RecordState = {host:Seat; guest?:Seat; room?:Room; completed?:CompletedPlay; expires:number};
+export type RecordState = {host:Seat; guest?:Seat; room?:Room; completed?:CompletedPlay; football?:Match; readyNext?:string[]; expires:number};
 export interface Store {
  get<T>(key:string):Promise<T|undefined>;
  put<T>(key:string,value:T):Promise<void>;
@@ -36,7 +38,10 @@ function validName(value:unknown):value is string{
  return typeof value==='string'&&value.trim().length>=2&&value.trim().length<=32&&!/[\u0000-\u001f\u007f]/.test(value);
 }
 function view(s:RecordState,p:string){
- return {phase:s.room?.phase??'lobby',names:{offense:s.host.name,defense:s.guest?.name??null},side:p===s.host.digest?'offense':'defense',match:s.room?projectRoom(s.room,p):null,football:s.completed?.after.match??(s.room?exhibitionStart():null),completed:s.completed?{round:s.completed.round,outcome:s.completed.after.outcome,endReason:s.completed.replay.endReason,frames:s.completed.replay.frames.length}:null,expires:s.expires,serverNow:Date.now()};
+ const name=(digest?:string)=>digest===s.host.digest?s.host.name:digest===s.guest?.digest?s.guest?.name??null:null;
+ const projected=s.room?projectRoom(s.room,p):null;
+ const football=s.football??s.completed?.after.match??(s.room?exhibitionStart():null);
+ return {phase:s.room?.phase??'lobby',names:{offense:s.room?name(s.room.seats.offense):s.host.name,defense:s.room?name(s.room.seats.defense):null},team:p===s.host.digest?'home':'away',side:projected?.side??(p===s.host.digest?'offense':'defense'),match:projected,football,completed:s.completed?{round:s.completed.round,outcome:s.completed.after.outcome,endReason:s.completed.replay.endReason,frames:s.completed.replay.frames.length}:null,canContinue:Boolean(s.completed&&football?.phase==='scrimmage'),nextReady:{self:Boolean(s.readyNext?.includes(p)),count:s.readyNext?.length??0},expires:s.expires,serverNow:Date.now()};
 }
 export class EndzoneRoom {
  constructor(private ctx:Context){}
@@ -48,7 +53,8 @@ export class EndzoneRoom {
  private complete(s:RecordState,now:number):RecordState{
    if(s.room?.phase!=='locked'||s.completed)return s;
    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
-   return {...s,completed:settleLockedPlay(s.room,seed),expires:now+lockedTTL};
+   const completed=settleLockedPlay(s.room,seed,s.football??exhibitionStart());
+   return {...s,completed,football:completed.after.match,readyNext:[],expires:now+lockedTTL};
  }
  private async refresh(s:RecordState,now:number):Promise<RecordState|null>{
    if(now>=s.expires){await this.ctx.storage.deleteAll();return null;}
@@ -86,7 +92,7 @@ export class EndzoneRoom {
        if(p&&(p===s.host.digest||p===s.guest?.digest))return reply({state:view(s,p)});
        if(s.guest)return fail('ROOM_FULL',409);
        const secret=token(),d=await digest(secret);
-       s={...s,guest:{digest:d,name:input.name.trim()},room:openRoom({offense:s.host.digest,defense:d},now),expires:now+lobbyTTL};
+       s={...s,guest:{digest:d,name:input.name.trim()},room:openRoom({offense:s.host.digest,defense:d},now),football:exhibitionStart(),readyNext:[],expires:now+lobbyTTL};
        await this.save(s);return reply({seatToken:secret,state:view(s,d)},201);
      }
      if(!p||(p!==s.host.digest&&p!==s.guest?.digest))return fail('NOT_SEATED',403);
@@ -94,6 +100,18 @@ export class EndzoneRoom {
      if(path==='/replay'&&req.method==='GET'){
        if(!s.completed)return fail('PLAY_NOT_COMPLETE',409);
        return reply({play:s.completed});
+     }
+     if(path==='/next'&&req.method==='POST'){
+       if(!s.room||!s.guest||!s.completed)return fail('PLAY_NOT_COMPLETE',409);
+       if(input?.round!==s.room.round)return fail('STALE_ROUND',409);
+       const football=s.football??s.completed.after.match;
+       if(football.phase!=='scrimmage')return fail('SERIES_COMPLETE',409);
+       const ready=new Set(s.readyNext??[]);ready.add(p);
+       if(ready.size===2){
+         const room=nextScrimmage(s.room,football,s.host.digest,s.guest.digest,now);
+         s={...s,room,football,completed:undefined,readyNext:[],expires:now+lobbyTTL};
+       }else{s={...s,readyNext:[...ready]};}
+       await this.save(s);return reply({state:view(s,p)});
      }
      if(path==='/choose'&&req.method==='POST'){
        if(!s.room)return fail('WAITING_FOR_OPPONENT',409);
@@ -104,7 +122,7 @@ export class EndzoneRoom {
          return reply({state:view(s,p)});
        }catch(e){return fail(e instanceof Error?e.message:'INVALID_COMMAND',409);}
      }
-     // Explicit departure closes this experimental one-play room without any result/reward.
+     // Explicit departure closes this experimental room without a match reward.
      if(path==='/leave'&&req.method==='POST'){await this.ctx.storage.deleteAll();return reply({closed:true});}
      return fail('NOT_FOUND',404);
    });
@@ -127,7 +145,7 @@ export default {
    let roomId:string,action:string;
    if(url.pathname==='/rooms'&&req.method==='POST'){roomId=env.ENDZONE_ROOMS.newUniqueId().toString();action='create';}
    else{
-     const m=/^\/rooms\/([a-f0-9]{64})\/(join|state|choose|leave|replay)$/.exec(url.pathname);
+     const m=/^\/rooms\/([a-f0-9]{64})\/(join|state|choose|leave|replay|next)$/.exec(url.pathname);
      if(!m)return fail('NOT_FOUND',404);
      [,roomId,action]=m;
    }
