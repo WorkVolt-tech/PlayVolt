@@ -44,3 +44,6 @@
 
 ## 0.1.11 — Gateway protection
 - Native edge rate limits, authenticated route and method guards, registry leave checks, gateway tests and CI Worker bundle export. Previous short-code CI and Pages deployment passed; isolated runtime deployment pending.
+
+## 0.1.12 — Isolated Worker deployment
+- 47 tests and build passed for gateway protection. Dedicated preview Worker deployed and Pages API endpoint configured. Live two-client smoke added; results and rebuilt Pages deployment pending.

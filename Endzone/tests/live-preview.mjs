@@ -1,0 +1,43 @@
+// Live, isolated preview only. Two independent credentials; no account or persistent rewards.
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+const BASE='https://playvolt-endzone-room-preview.ancmarx.workers.dev';
+const ORIGIN='https://playvolt-endzone-preview.pages.dev';
+const first=randomBytes(32).toString('hex'),second=randomBytes(32).toString('hex');
+let id;
+async function request(path,token,body,status=200){
+ const headers={Origin:ORIGIN,...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})};
+ const response=await fetch(BASE+path,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+ assert.equal(response.status,status,path+' status');
+ assert.equal(response.headers.get('Access-Control-Allow-Origin'),ORIGIN,path+' CORS');
+ return response.json();
+}
+try{
+ const health=await request('/health');assert.equal(health.enabled,true);assert.equal(health.protocol,2);
+ const created=await request('/rooms',first,{name:'QA Home'},201);id=created.roomId;
+ assert.match(created.roomCode,/^\d{6}$/);assert.match(id,/^[0-9a-f]{64}$/);
+ const joined=await request('/rooms/'+created.roomCode+'/join',second,{name:'QA Away'},201);
+ assert.equal(joined.roomId,id);assert.equal(joined.state.team,'away');
+ const path='/rooms/'+id;
+ await request(path+'/state',null,undefined,403);
+ const lockedFirst=await request(path+'/choose',first,{round:1,requestId:'home-1',play:'inside-run'});
+ assert.equal(lockedFirst.state.match.ownPlay,'inside-run');
+ const privateView=await request(path+'/state',second);assert.equal(privateView.state.match.ownPlay,null);assert.equal(privateView.state.match.revealed,null);
+ const locked=await request(path+'/choose',second,{round:1,requestId:'away-1',play:'zone'});
+ assert.equal(locked.state.football.playNumber,1);
+ const [a,b]=await Promise.all([request(path+'/replay',first),request(path+'/replay',second)]);
+ assert.deepEqual(a,b);assert.equal(a.play.replay.frames[0].players.length,22);
+ const restored=await request(path+'/state',first);assert.deepEqual(restored.state.football,locked.state.football);
+ const retry=await request(path+'/choose',second,{round:1,requestId:'away-1',play:'zone'});
+ assert.deepEqual(retry.state.football,locked.state.football);
+ await request(path+'/next',first,{round:1});
+ const next=await request(path+'/next',second,{round:1});assert.equal(next.state.match.round,2);assert.deepEqual(next.state.football,locked.state.football);
+ const side=next.state.football.possession==='home'?first:second,other=side===first?second:first;
+ const options=(await request(path+'/state',side)).state.match.options;
+ await request(path+'/choose',side,{round:2,requestId:'offense-2',play:options[0]});
+ const secondPlay=await request(path+'/choose',other,{round:2,requestId:'defense-2',play:'man'});
+ assert.equal(secondPlay.state.football.playNumber,2);
+ await request(path+'/leave',first,{});
+ await request(path+'/state',second,undefined,404);id=undefined;
+ console.log('Live preview passed: two independent guest clients, code join, privacy, authoritative replay, reconnect, idempotency, second play, cleanup.');
+}finally{if(id){try{await request('/rooms/'+id+'/leave',first,{});}catch{console.error('QA room cleanup failed; temporary room expires automatically.');}}}

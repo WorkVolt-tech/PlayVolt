@@ -37,3 +37,6 @@ jobs:
           name: endzone-preview-worker
           path: Endzone/authority-build/worker.mjs
           if-no-files-found: error
+      - name: Live isolated preview two-client smoke
+        if: github.ref == 'refs/heads/endzone-preview'
+        run: node tests/live-preview.mjs
