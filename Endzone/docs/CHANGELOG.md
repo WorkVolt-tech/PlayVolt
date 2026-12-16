@@ -95,3 +95,6 @@
 
 ## 0.1.28 — Franchise records and finances foundation
 - Branding SQL tests passed. Added independent franchise XP/records/reputation, private replay-safe career result settlement, cap synchronization, opening financial ledger and owner-only dashboard. No live reward source or revenue/payroll settlement yet; database activation and new checks pending.
+
+## 0.1.29 — Athlete attribute allocation staging
+- 82 tests/build, isolated franchise SQL and live multiplayer checks passed. Added owner-scoped athlete progression snapshot, revision-checked attribute allocation and development UI; isolated SQL tests and activation checklist. Live database untouched, new verification pending.
