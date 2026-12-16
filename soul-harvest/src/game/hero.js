@@ -768,9 +768,18 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   // Visual-only locomotion: grounded stance, passing pose and airborne tuck.
   // Do not move weapon anchors or alter special-action/hit geometry.
   const freeMotion = !wall && !p.atk && !p.dashing && !p.plunging && !p.gliding && !p.hang && !p.cling && !p.climb && !p.guarding && !p.crouching && !(p.crouchAmt > .01) && !(p.castT > 0);
-  const gait = freeMotion && run;
+  // All inputs are already carried by local and remote poses. No per-render
+  // mutable animation clock: repeated draws of the same pose remain identical.
+  const gait = freeMotion && p.onGround;
   const air = freeMotion && !p.onGround;
   const speedBlend = Math.min(1,Math.abs(p.vx)/3.7);
+  const motionMix = speedBlend*speedBlend*(3-2*speedBlend);
+  const landing = freeMotion && p.onGround ? Math.max(0,Math.min(1,p.squash||0)) : 0;
+  const dashPose = !wall && p.dashing && !p.atk && !p.plunging && !(p.castT>0);
+  const glidePose = !wall && p.gliding && !p.onGround && !p.atk && !p.plunging && !(p.castT>0);
+  const looseBody = freeMotion && w.type!=='staff';
+  const bodyShift = looseBody ? (p.onGround ? .95*motionMix + .38*motionMix*Math.cos(ph*2) : .6*Math.max(-1,Math.min(1,-p.vy/7))) : 0;
+  const blendFoot = (a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
   const stride = (phase) => {
     const u = ((phase / (Math.PI*2) + .25) % 1 + 1) % 1;
     const reach = 9 + 3*speedBlend;
@@ -782,12 +791,14 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   // breathing (idle) and stride bob (running) lift the upper body; legs stay planted
   const breath = idle ? (Math.sin(p.animT * .045) + 1) / 2 : run ? .4 : 0;
   const cr = p.crouchAmt || 0;                                  // 0 standing … 1 fully crouched
-  const upY = (idle ? -breath * .9 * (1 - cr * .6) : run ? -Math.abs(Math.sin(ph)) * 1.5 : 0) + cr * 11.5;
-  const headY = idle ? -breath * .45 + Math.sin(p.animT * .045 - .6) * .22 : gait ? .38*Math.cos(ph*2-.5) : air ? Math.max(-.6,Math.min(.6,p.vy*.08)) : 0;
-  const hipBob = gait ? -Math.abs(Math.sin(ph))*1.25 : air ? -.5 : 0;
+  const upY = (gait ? -.55*breath*(1-motionMix)-Math.abs(Math.sin(ph))*1.5*motionMix+landing*1.7 : idle ? -breath*.9*(1-cr*.6) : run ? -Math.abs(Math.sin(ph))*1.5 : dashPose ? 1.2 : glidePose ? -.5 : 0) + cr*11.5;
+  const headY = gait ? (-breath*.45+Math.sin(p.animT*.045-.6)*.22)*(1-motionMix)+.38*Math.cos(ph*2-.5)*motionMix+.35*landing : idle ? -breath*.45+Math.sin(p.animT*.045-.6)*.22 : air ? Math.max(-.6,Math.min(.6,p.vy*.08)) : 0;
+  const hipBob = gait ? -Math.abs(Math.sin(ph))*1.25*motionMix+landing*1.7 : air ? -.5 : dashPose ? 1.2 : 0;
   let f1, f2;
   if (wall) { f1 = [wall.nearFoot[0]-1,wall.nearFoot[1]]; f2 = [wall.rearFoot[0]+1,wall.rearFoot[1]]; }
+  else if (dashPose) { f1=[-13,16]; f2=[3,19]; }
   else if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
+  else if (glidePose) { f1=[-11,13.5]; f2=[-4,11.5]; }
   else if (p.gliding && !p.onGround && !p.plunging && !p.atk) { f1 = [-8, 16]; f2 = [2, 13]; }
   else if (air) {
     const v=Math.max(-1,Math.min(1,p.vy/7));
@@ -796,7 +807,11 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     f2=[6-2*v,12+6*Math.max(0,v)-4*tuck];
   }
   else if (!p.onGround) { f1 = [-6, 14]; f2 = [5, 12]; }
-  else if (gait) { f1=stride(ph); f2=stride(ph+Math.PI); }
+  else if (gait) {
+    f1=blendFoot([-4,19],stride(ph),motionMix);
+    f2=blendFoot([4,19],stride(ph+Math.PI),motionMix);
+    f1[0]-=landing*1.4; f2[0]+=landing*1.4;
+  }
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
   else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
   else { f1 = [-4, 19]; f2 = [4, 19]; }
@@ -807,7 +822,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const offAng = p.offAngle ? p.offAngle() : null, offExt = p.offExt ? p.offExt() : 0, ext = p.mainExt ? p.mainExt() : 0;
   const offLive = p.atk && p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1;
   const len = p.atk ? p.atk.def.blade : (REST[w.type] || REST.sword).len;
-  const upper = fn => { ctx.save(); ctx.translate(0, upY - LIFT); fn(); ctx.restore(); };
+  const upper = fn => { ctx.save(); ctx.translate(bodyShift, upY - LIFT); fn(); ctx.restore(); };
   const headSpace = fn => { ctx.save(); ctx.translate(.6, -14); ctx.scale(HEAD_S, HEAD_S); ctx.translate(-.6, 14); fn(); ctx.restore(); };
 
   // Compute the unchanged weapon transform before drawing the far arm.
@@ -852,13 +867,19 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
 
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
-    const drag = Math.min(14, Math.abs(p.vx) * 2.6 + (p.dashing ? 8 : 0));
+    const drag = Math.min(18, Math.abs(p.vx) * 2.8 + (p.dashing ? 8 : 0) + (glidePose ? 5 : 0));
     const capeY = (p.gliding ? -6 : 21) + LIFT - upY - Math.max(0, Math.min(10, p.vy)) * 1.3 + Math.sin(p.animT * .18) * 1.2 + (idle ? breath * .6 : 0);
     ctx.save(); if (cloak.alpha) ctx.globalAlpha *= cloak.alpha;
     ctx.fillStyle = W ? 'rgba(100,150,255,.35)' : cloak.color;
-    ctx.beginPath(); ctx.moveTo(7, -15); ctx.lineTo(8, 14 + LIFT);
-    ctx.quadraticCurveTo(-2, 23, -13 - drag + Math.sin(p.animT * .2) * 2, capeY);
-    ctx.quadraticCurveTo(-19 - drag * .6, 2, -9, -15); ctx.closePath(); ctx.fill();
+    const wave=Math.sin(p.animT*.15)*(.7+drag*.12);
+    const hemX=-13-drag+wave, hemY=capeY;
+    ctx.beginPath(); ctx.moveTo(7,-15);
+    ctx.bezierCurveTo(8,-5,6-drag*.3,10,8-drag*.48,14+LIFT-Math.min(8,drag*.45));
+    ctx.quadraticCurveTo(-2-drag*.45,23-Math.min(10,drag*.55),hemX,hemY);
+    ctx.bezierCurveTo(-19-drag*.85,hemY-7,-13-drag*.38,-5,-9,-15);
+    ctx.closePath(); ctx.fill();
+    if(!W){ctx.save();ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=.65;
+      ctx.beginPath();ctx.moveTo(-5,-13);ctx.quadraticCurveTo(-7-drag*.38,3,hemX+4,hemY-2);ctx.stroke();ctx.restore();}
     if (cloak.lining) { ctx.strokeStyle = cloak.lining; ctx.lineWidth = 1.2; ctx.stroke(); }
     ctx.restore();
   });
@@ -872,7 +893,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     let a;
     if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (p.gliding && !p.onGround && !p.atk) a = 2.35; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
     else if (offAng !== null) a = offAng;
-    else if (p.atk) a = 2.3; else if (gait) a = 1.57 - Math.cos(ph) * .95 * speedBlend; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
+    else if (p.atk) a = 2.3; else if (gait) a = (1.66+breath*.05)*(1-motionMix)+(1.57-Math.cos(ph)*.95)*motionMix; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh=[FAR_SHOULDER.x,FAR_SHOULDER.y], root=front?[sh[0]+2.5,sh[1]+.6]:sh;
     const restOff=(ready||aerial)?.offHand && w.type==='daggers' ? [(ready||aerial).offHand[0],(ready||aerial).offHand[1]+(run?Math.sin(ph)*.55:breath*.2)] : null;
     const hand=reachableHand(root,grip||(boxGuard?[5.5,-9.5+bob]:restOff||[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
@@ -896,7 +917,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   leg(ctx, [FEMALE ? -2.6 : -2, 4.6 - LIFT + cr * 11.5 + hipBob], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9);
   leg(ctx, [FEMALE ? 2.6 : 2, 4.6 - LIFT + cr * 11.5 + hipBob], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1, wall?.knee);
 
-  ctx.save(); ctx.translate(0, upY - LIFT);
+  ctx.save(); ctx.translate(bodyShift, upY - LIFT);
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
   // Shoulder-mounted tube is above the armor but behind the head.
   if(mounted){
