@@ -75,8 +75,6 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node tests/partyEnemyBrowser.mjs
-      - name: Render all weapon attack poses in Chromium
-        run: node tests/weaponAnimationCanvas.mjs
       - name: Boot production bundle in Chromium
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-preview.log 2>&1 &
@@ -127,3 +125,19 @@ jobs:
           name: soul-harvest-browser-startup
           path: soul-harvest/browser-*.png
           if-no-files-found: ignore
+  animation-canvas:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: soul-harvest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned project dependencies
+        run: npm ci
+      - name: Install Chromium test runner
+        run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Render all weapon attack poses in Chromium
+        run: node tests/weaponAnimationCanvas.mjs
