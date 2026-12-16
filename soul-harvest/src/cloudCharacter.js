@@ -19,7 +19,19 @@ export async function openCharacter(user,{importGuest=false}={}){
  let recovery=null;try{recovery=JSON.parse(localStorage.getItem(key)||'null');}catch{}
  if(recovery?.pending&&recovery.revision===revision&&recovery.character){state=recovery.character;dirty=true;}
  else if(recovery?.pending&&recovery.revision+1===revision&&recovery.inflight&&equal(state,recovery.inflight)){if(!equal(state,recovery.character)){state=recovery.character;dirty=true;}}
- else if(recovery?.pending){status='Cloud changed on another device. Recovery copy retained.';blocked=true;}
+ else if(recovery?.pending){
+   // An explicit choice is required; never overwrite a newer cloud character.
+   if(!state)throw Error('Cloud character unavailable. Recovery copy retained.');
+   if(!window.confirm('Cloud progress changed on another device. Continue with the cloud character? Your unsaved local progress will be kept as a separate recovery copy. Cancel to leave both saves untouched.'))throw Error('Recovery cancelled. Both saves retained.');
+   const archive=key+'.recovery.'+Date.now();
+   try{
+     const raw=JSON.stringify(recovery);
+     localStorage.setItem(archive,raw);
+     if(localStorage.getItem(archive)!==raw)throw Error('Backup verification failed');
+     localStorage.setItem(key,JSON.stringify({character:state,revision,pending:false,inflight:null}));
+   }catch{throw Error('Unable to preserve recovery copy. Both saves left untouched.');}
+   status='Cloud loaded — previous local recovery archived';
+ }
  if(blocked)throw Error(status);
  if(!state){const guest=localStore.load();if(guest&&!guest.lab&&(typeof importGuest==='function'?await importGuest(guest):importGuest))state=guest;}
  if(!data&&state)dirty=true;
