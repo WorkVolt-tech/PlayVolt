@@ -24,3 +24,7 @@
 ## 0.1.5 — Server settlement
 - Corrected TS7022 type annotations identified by previous CI (28 tests passed, build failed).
 - Locked choices now generate and persist one authoritative simulation and settlement; seated replay access and retry/reconnect assertions. Public worker remains disabled; new CI pending.
+
+## 0.1.6 — Overhead practice field
+- Bilingual guest-accessible local practice, 22 top-down player glyphs, field markings and replay playback with pause, camera follow and full field. Uses shared simulation and settlement without account rewards.
+- Previous integration CI passed; current build and visual QA pending. Online worker still disabled.

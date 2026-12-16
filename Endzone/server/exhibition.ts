@@ -1,14 +1,12 @@
-import {createMatch,settle,type Match,type Settlement} from '../shared/football';
+import {settle,type Match,type Settlement} from '../shared/football';
 import {simulateScrimmage,type Replay} from '../shared/simulation';
 import type {Room} from '../shared/matchRoom';
 
 // Explicit single-scrimmage exhibition scenario, not a completed full football match.
 // The starting spot is a scenario setup, not a simulated kickoff.
 export type CompletedPlay={round:number;before:Match;after:Settlement;replay:Replay};
-export function exhibitionStart():Match{
- const initial=createMatch();
- return {...initial,phase:'scrimmage',possession:'home',ball:25,lineToGain:35,down:1};
-}
+import {exhibitionStart} from '../shared/exhibitionScenario';
+export {exhibitionStart};
 export function settleLockedPlay(room:Room,seed:number):CompletedPlay{
  if(room.phase!=='locked')throw new Error('ROUND_NOT_LOCKED');
  const offense=room.picks.offense,defense=room.picks.defense;

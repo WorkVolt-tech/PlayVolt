@@ -1,0 +1,18 @@
+import type {Frame} from '../shared/simulation';
+const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
+export function sampleFrame(frames:readonly Frame[],tick:number):Frame{
+ if(!frames.length)throw new Error('EMPTY_REPLAY');
+ if(!Number.isFinite(tick))throw new Error('INVALID_TICK');
+ if(tick<=frames[0].tick)return frames[0];
+ const last=frames[frames.length-1];if(tick>=last.tick)return last;
+ let lo=0,hi=frames.length-1;
+ while(hi-lo>1){const mid=(hi+lo)>>1;if(frames[mid].tick<=tick)lo=mid;else hi=mid;}
+ const a=frames[lo],b=frames[hi],t=(tick-a.tick)/(b.tick-a.tick);
+ const players=a.players.map(p=>{
+  const q=b.players.find(x=>x.id===p.id);if(!q)return p;
+  return {...p,x:lerp(p.x,q.x,t),y:lerp(p.y,q.y,t),vx:lerp(p.vx,q.vx,t),vy:lerp(p.vy,q.vy,t)};
+ });
+ const holder=a.ball.holder===b.ball.holder?a.ball.holder:null;
+ const carrier=holder?players.find(p=>p.id===holder):undefined;
+ return {tick,players,ball:{x:carrier?.x??lerp(a.ball.x,b.ball.x,t),y:carrier?.y??lerp(a.ball.y,b.ball.y,t),holder,flight:a.ball.flight||b.ball.flight}};
+}

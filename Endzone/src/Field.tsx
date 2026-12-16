@@ -1,0 +1,44 @@
+import React from 'react';
+import {FIELD_WIDTH,type Frame} from '../shared/simulation';
+import {direction,type Match} from '../shared/football';
+
+const lines=Array.from({length:21},(_,i)=>i*5);
+const hashes=Array.from({length:99},(_,i)=>i+1);
+export function Field({frame,match,full,label}:{frame:Frame;match:Match;full:boolean;label:string}){
+ const length=full?120:62,center=full?50:Math.max(21,Math.min(79,frame.ball.x));
+ const left=full?-10:center-length/2;
+ const viewBox=[left,-3,length,FIELD_WIDTH+6].join(' ');
+ return <svg className="endzone-field" role="img" aria-label={label} viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
+  <defs><pattern id="turf" width="10" height={FIELD_WIDTH} patternUnits="userSpaceOnUse"><rect width="10" height={FIELD_WIDTH} fill="#226347"/><rect width="5" height={FIELD_WIDTH} fill="#286d4b"/></pattern></defs>
+  <rect x="-10" y="0" width="120" height={FIELD_WIDTH} fill="#102e29" stroke="#d0e7dc" strokeWidth=".25"/>
+  <rect x="0" y="0" width="100" height={FIELD_WIDTH} fill="url(#turf)"/>
+  <rect x="-10" y="0" width="10" height={FIELD_WIDTH} fill="#134970"/><rect x="100" y="0" width="10" height={FIELD_WIDTH} fill="#792f42"/>
+  <g fill="#e9f6ff" fontSize="3.2" fontWeight="900" textAnchor="middle" letterSpacing=".7"><text transform={'translate(-5 '+FIELD_WIDTH/2+') rotate(-90)'}>ENDZONE</text><text transform={'translate(105 '+FIELD_WIDTH/2+') rotate(90)'}>ENDZONE</text></g>
+  <g stroke="#e2f4dc" strokeOpacity=".7" strokeWidth=".16">{lines.map(x=><line key={x} x1={x} y1="0" x2={x} y2={FIELD_WIDTH}/>)}
+  {hashes.map(x=><path key={x} d={'M'+x+' 0v.8 M'+x+' '+(FIELD_WIDTH-0.8)+'v.8 M'+x+' 23v.65 M'+x+' '+(FIELD_WIDTH-23.65)+'v.65'}/>)}</g>
+  <g fill="#eff9e9" fillOpacity=".8" fontSize="2.2" fontWeight="bold" textAnchor="middle">{lines.filter(x=>x>0&&x<100&&x%10===0).map(x=><g key={x}><text x={x} y="6">{Math.min(x,100-x)}</text><text x={x} y={FIELD_WIDTH-4} transform={'rotate(180 '+x+' '+(FIELD_WIDTH-4)+')'}>{Math.min(x,100-x)}</text></g>)}</g>
+  <g fill="none" stroke="#ffdc69" strokeWidth=".45"><path d={'M-9 '+(FIELD_WIDTH/2-3.1)+'v6.2 M-9 '+FIELD_WIDTH/2+'h-1 M109 '+(FIELD_WIDTH/2-3.1)+'v6.2 M109 '+FIELD_WIDTH/2+'h1'}/></g>
+  <line x1={match.ball} x2={match.ball} y1="0" y2={FIELD_WIDTH} stroke="#4dd9ff" strokeWidth=".3" strokeDasharray="1 .6"/>
+  <line x1={match.lineToGain} x2={match.lineToGain} y1="0" y2={FIELD_WIDTH} stroke="#ffda49" strokeWidth=".35"/>
+  <rect x="0" y="0" width="100" height={FIELD_WIDTH} fill="none" stroke="#e8f9e8" strokeWidth=".28"/>
+  {frame.players.map(p=>{
+   const angle=Math.abs(p.vx)+Math.abs(p.vy)>.1?Math.atan2(p.vy,p.vx)*180/Math.PI:(direction(p.team)===1?0:180);
+   const home=p.team==='home',big=p.role==='OL'||p.role==='DL',c=home?'#49bdf7':'#f16b72',helmet=home?'#c7f5ff':'#ffe3e3';
+   const carrier=frame.ball.holder===p.id;
+   return <g key={p.id} transform={'translate('+p.x+' '+p.y+')'}>
+    <ellipse rx="1.05" ry=".75" fill="#092c20" opacity=".55" transform="translate(.18 .22)"/>
+    {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
+    <g transform={'rotate('+angle+')'}>
+     <rect x="-.7" y={big?-1.02:-.84} width="1.25" height={big?2.04:1.68} rx=".42" fill={c} stroke="#102335" strokeWidth=".13"/>
+     <path d="M-.15 -.88 Q.35 -1.18 .7 -.75 M-.15 .88 Q.35 1.18 .7 .75" fill="none" stroke={c} strokeWidth=".48" strokeLinecap="round"/>
+     <circle cx=".69" cy="-.75" r=".19" fill="#f2e1c5"/><circle cx=".69" cy=".75" r=".19" fill="#f2e1c5"/>
+     <ellipse cx=".38" rx=".57" ry=".53" fill={helmet} stroke="#13283c" strokeWidth=".12"/>
+     <path d="M-.06 0H.83" stroke={home?'#2479b1':'#a82e40'} strokeWidth=".18"/><path d="M.82 -.32v.64" stroke="#263746" strokeWidth=".17"/>
+    </g>
+    <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
+   </g>;
+  })}
+  <ellipse cx={frame.ball.x} cy={frame.ball.y} rx=".47" ry=".27" fill="#a95d30" stroke="#fff2ca" strokeWidth=".14"/>
+  {frame.ball.flight&&<circle cx={frame.ball.x} cy={frame.ball.y} r=".8" fill="none" stroke="#fff5b7" strokeWidth=".18"/>}
+ </svg>;
+}
