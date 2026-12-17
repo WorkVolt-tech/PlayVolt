@@ -15,8 +15,8 @@ export type MisconductRecord={play:number;tick:number;athleteId:string;team:Team
 export type Disqualification={athleteId:string;team:Team;play:number;reason:'repeated-unsportsmanlike'|'flagrant-misconduct'};
 export type PlayerBehavior={unsportsmanlikeFlags?:number;frustration:number;flags:number;personalFlags:number;deliberateFlags:number;recent:MisconductRecord[];morale?:number;trust?:number;focus?:number};
 const clampBehavior=(v:number)=>Math.max(0,Math.min(100,v));
-const freshBehavior=(p:CareerPlayer):PlayerBehavior=>({frustration:p.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[],trust:p.relationship?.trust??60});
-export type CareerPlayer={id:string;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;specialization?:MatchSpecialization;appearance?:GearAppearance;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;bench?:BenchStatus;disqualified?:Disqualification};
+const freshBehavior=(p:CareerPlayer):PlayerBehavior=>({frustration:p.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[],trust:p.relationship?.trust??60,...(p.lifestyleMorale!==undefined?{morale:p.lifestyleMorale}:{})});
+export type CareerPlayer={id:string;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;specialization?:MatchSpecialization;appearance?:GearAppearance;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;lifestyleMorale?:number;bench?:BenchStatus;disqualified?:Disqualification};
 export type CareerRoster=Record<Team,CareerPlayer[]>;
 export type CareerState={rosters:CareerRoster;lastPlay:number;lastSeed:number|null;support?:Record<Team,StaffSupport>;interventions?:InterventionReceipt[];benchActions?:BenchReceipt[]};
 export type Assignment={slot:string;athleteId:string;team:Team;position:Position;assignedPosition?:Position;ratings:Rating;appearance?:GearAppearance;emergencyBenchRecall?:true};
