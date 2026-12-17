@@ -12,3 +12,21 @@ describe('career special teams and authoritative reducer',()=>{
  it('restores serialized session, settles once and rejects stale or conflicting requests',()=>{const s=createCareerSession('test',123,rosters()),intent={round:1,requestId:'req-1',attack:'kickoff',defense:'zone'} as const;const a=advanceCareerSession(s,intent);expect(a.session.football.playNumber).toBe(1);expect(a.session.career.lastPlay).toBe(1);expect(s.career.lastPlay).toBe(0);const restored=JSON.parse(JSON.stringify(a.session)) as typeof s;const retry=advanceCareerSession(restored,intent);expect(retry.duplicate).toBe(true);expect(retry.session).toEqual(restored);expect(()=>advanceCareerSession(restored,{...intent,defense:'man'})).toThrow('REQUEST_CONFLICT');expect(()=>advanceCareerSession(restored,{...intent,requestId:'other'})).toThrow('STALE_OR_GAPPED_PLAY');expect(()=>advanceCareerSession(restored,{...intent,round:3,requestId:'gap'})).toThrow('STALE_OR_GAPPED_PLAY');const next={round:2,requestId:'req-2',attack:'inside-run',defense:'zone'} as const;expect(advanceCareerSession(restored,next)).toEqual(advanceCareerSession(a.session,next));});
  it('rejects terminal sessions and does not manufacture a final result',()=>{const s=createCareerSession('test',123,rosters());s.football.phase='overtime-pending';expect(()=>advanceCareerSession(s,{round:1,requestId:'x',attack:'kickoff',defense:'zone'})).toThrow('MATCH_CLOSED');});
 });
+
+import {careerRewardPlan} from '../server/careerSettlement';
+import {winner} from './football';
+it('preserves score and participation without a victory bonus in a medical no-contest',()=>{
+ const initial=createCareerSession('medical-test',123,rosters());
+ const {session:s}=advanceCareerSession(initial,{round:1,requestId:'medical-1',attack:'kickoff',defense:'zone'});
+ // Synthetic terminal fixture isolates the settlement guard from random injury rolls.
+ for(const team of ['home','away'] as const) for(const p of s.career.rosters[team].slice(10))p.health.injury={type:'strain',severity:'moderate',remainingMatches:2,cleared:false};
+ s.football={...s.football,phase:'finished',quarter:4,seconds:0,medicalNoContest:true,score:{home:7,away:3}};
+ s.last!.after.match=s.football;
+ const plan=careerRewardPlan(s);
+ expect(winner(s.football)).toBeNull();expect(plan.winningTeam).toBeNull();
+ expect(plan.final.score).toEqual({home:7,away:3});
+ expect(plan.participants).toHaveLength(22);
+ expect(plan.participants.every(p=>p.baseXP===100)).toBe(true);
+ s.career.rosters.home[10].health.injury=null;
+ expect(()=>careerRewardPlan(s)).toThrow('INVALID_MEDICAL_TERMINATION');
+});
