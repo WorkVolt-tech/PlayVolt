@@ -115,7 +115,7 @@ export function equipmentBonuses(loadout:GearLoadout,owned:readonly string[],pos
 export function frozenGear(value:unknown,position:Position,level:number):GearLoadout{
  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('INVALID_EQUIPMENT');
  const entries=Object.entries(value);
- if(entries.length>EQUIPMENT_SLOTS.length||entries.some(([slot,id])=>!EQUIPMENT_SLOTS.includes(slot as EquipmentSlot)||typeof id!=='string'))throw Error('INVALID_EQUIPMENT');
+ if(entries.length>EQUIPMENT_SLOTS.length||entries.some(([slot,id])=>!EQUIPMENT_SLOTS.includes(slot as EquipmentSlot)||typeof id!=='string'||!id))throw Error('INVALID_EQUIPMENT');
  const loadout=Object.fromEntries(entries) as GearLoadout;
  equipmentBonuses(loadout,entries.map(([,id])=>id as string),position,level);
  return loadout;
