@@ -1,10 +1,24 @@
 import {describe,it,expect} from 'vitest';
 import {simulateScrimmage} from '../shared/simulation';
 import {exhibitionStart} from '../shared/exhibitionScenario';
-import {sampleFrame} from './playback';
+import {sampleFrame,presentationEnd,samplePresentationFrame} from './playback';
 const r=simulateScrimmage(exhibitionStart(),{offense:'inside-run',defense:'zone',seed:42});
 describe('replay sampling',()=>{
  it('clamps before and after the recorded timeline',()=>{expect(sampleFrame(r.frames,-1)).toEqual(r.frames[0]);expect(sampleFrame(r.frames,9999)).toEqual(r.frames.at(-1));});
  it('interpolates all 22 athletes without changing source data',()=>{const a=r.frames[0],b=r.frames[1],m=sampleFrame(r.frames,(a.tick+b.tick)/2);expect(m.players).toHaveLength(22);expect(m.players[0].x).toBeCloseTo((a.players[0].x+b.players[0].x)/2);expect(a.tick).toBe(0);if(m.ball.holder){const p=m.players.find(p=>p.id===m.ball.holder)!;expect(m.ball.x).toBe(p.x);expect(m.ball.y).toBe(p.y);}});
  it('rejects empty or invalid timeline',()=>{expect(()=>sampleFrame([],0)).toThrow();expect(()=>sampleFrame(r.frames,NaN)).toThrow();});
+});
+
+describe('tackle presentation',()=>{
+ it('adds a six-tick visual tail only for a real terminal tackle pair',()=>{
+  const base=r.frames.at(-1)!;
+  const carrier={...base.players[0],contactPose:'down' as const,contactTarget:base.players[11].id};
+  const defender={...base.players[11],contactPose:'tackle' as const,contactTarget:carrier.id};
+  const end={...base,players:base.players.map(p=>p.id===carrier.id?carrier:p.id===defender.id?defender:p),ball:{...base.ball,holder:carrier.id}};
+  expect(presentationEnd([end])).toBe(end.tick+6);
+  const start=samplePresentationFrame([end],end.tick),mid=samplePresentationFrame([end],end.tick+3),finish=samplePresentationFrame([end],end.tick+6);
+  expect(start.contactProgress).toBe(0);expect(mid.contactProgress).toBe(.5);expect(finish.contactProgress).toBe(1);
+  expect(finish.players).toEqual(end.players);expect(finish.ball).toEqual(end.ball);expect(finish.tick).toBe(end.tick);
+  expect(presentationEnd([{...end,ball:{...end.ball,holder:null}}])).toBe(end.tick);
+ });
 });
