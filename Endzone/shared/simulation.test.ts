@@ -331,3 +331,26 @@ describe('Wildcat and Statue of Liberty',()=>{
   expect(exchanges).toBeGreaterThan(0);
  });
 });
+
+describe('fake scrimmage kicks',()=>{
+ it('uses specialist formations and never awards a kick score or punts the ball',()=>{
+  for(const offense of ['fake-punt','fake-field-goal'] as const){
+   let fakes=0,decisions=0;
+   for(const team of ['home','away'] as const)for(let seed=0;seed<48;seed++){
+    const d=team==='home'?1:-1,m={...start(team==='home'?55:45),possession:team,down:4 as const,lineToGain:team==='home'?59:41};
+    const r=simulateScrimmage(m,{offense,defense:seed%2?'zone':'man',seed});
+    expect(()=>settle(m,r.result)).not.toThrow();
+    expect(r.events.some(e=>['kick','kick-made','kick-missed'].includes(e.kind))).toBe(false);
+    expect(r.events.filter(e=>e.kind==='throw').length).toBeLessThanOrEqual(1);
+    const kicker=r.frames[0].players.find(p=>p.id==='O1')!;
+    expect(kicker.role).toBe(offense==='fake-punt'?'P':'K');
+    expect(r.frames[0].ball.holder).toBe(offense==='fake-punt'?'O1':'O2');
+    const fake=r.events.find(e=>e.kind==='fake-kick');
+    if(fake){fakes++;expect(r.frames.find(f=>f.tick===fake.tick)?.ball.holder).toBe(offense==='fake-punt'?'O1':'O2');}
+    if(r.events.some(e=>e.kind==='fake-kick-run'||e.kind==='fake-kick-pass')){decisions++;expect(fake).toBeDefined();}
+    for(const e of r.events.filter(e=>e.kind==='throw')){expect(fake).toBeDefined();expect(e.tick).toBeGreaterThan(fake!.tick);expect((e.spot-m.ball)*d).toBeLessThan(0);}
+   }
+   expect(fakes).toBeGreaterThan(0);expect(decisions).toBeGreaterThan(0);
+  }
+ });
+});
