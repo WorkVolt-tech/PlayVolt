@@ -149,3 +149,6 @@
 
 ## 0.1.46 — Bilateral contract extensions
 - 111 prior tests/build, isolated SQL (expiry/release included), multiplayer passed. Added same-salary guaranteed term extensions with bilateral consent, reserve checks, history and UI. New tests pending; salary amendments, trades and live activation remain open.
+
+## 0.1.47 — Trade proposal and consent staging
+- 111 prior tests/build, isolated SQL and multiplayer passed. Added one-athlete transfer requests, three-party consent, indicative cap/finance checks and scoped trade inbox. New CI pending; actual transfers, cash movement and live activation not enabled.

@@ -1,0 +1,61 @@
+begin;
+insert into auth.users values ('10000000-0000-4000-8000-000000000003');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_create_career('coach','Coach B','Team B','#123456','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+select public.endzone_create_career('coach','Coach C','Team C','#123456','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_create_career('athlete','Player A','','#123456','QB',1);
+select public.endzone_list_free_agent(1,100000000,true);
+select public.endzone_apply_team(1,(select (x->>'teamId')::uuid from jsonb_array_elements(public.endzone_recruitment_teams(null)) x where x->>'name'='Team B'),'c1000000-0000-4000-8000-000000000001');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_propose_contract('c1000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001',0,120000000,3,20000000,'starter');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_respond_contract('c1000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001','agree');
+select public.endzone_sign_contract('c1000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+do $$declare c uuid:='c2000000-0000-4000-8000-000000000001';t uuid:='c3000000-0000-4000-8000-000000000001';dst uuid;begin
+ dst:=(public.endzone_trade_teams(null)->0->>'teamId')::uuid;
+ if jsonb_array_length(public.endzone_trade_teams(null))<>1 then raise exception 'directory';end if;
+ if public.endzone_propose_trade(c,dst,50000000,t)<>t or public.endzone_propose_trade(c,dst,50000000,t)<>t then raise exception 'retry';end if;
+ begin perform public.endzone_propose_trade(c,dst,60000000,t);raise exception 'expected conflict';exception when others then if sqlerrm<>'REQUEST_CONFLICT' then raise;end if;end;
+ begin perform public.endzone_respond_trade(t,'accept');raise exception 'expected consent';exception when others then if sqlerrm<>'RESPONSE_NOT_ALLOWED' then raise;end if;end;
+end$$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+select public.endzone_respond_trade('c3000000-0000-4000-8000-000000000001','accept');
+do $$begin
+ if public.endzone_trade_inbox(null)->0->>'status'<>'pending' or (public.endzone_trade_inbox(null)->0->>'athleteAccepted')::boolean then raise exception 'athlete consent skipped';end if;
+end$$;
+reset role;
+update public.endzone_franchises set balance_cents=0 where user_id='10000000-0000-4000-8000-000000000003';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+do $$begin
+ begin perform public.endzone_respond_trade('c3000000-0000-4000-8000-000000000001','accept');raise exception 'expected funds';exception when others then if sqlerrm<>'INSUFFICIENT_CASH' then raise;end if;end;
+ if public.endzone_trade_inbox(1)->0->>'status'<>'pending' then raise exception 'partial consent';end if;
+end$$;
+reset role;
+update public.endzone_franchises set balance_cents=10000000000 where user_id='10000000-0000-4000-8000-000000000003';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_respond_trade('c3000000-0000-4000-8000-000000000001','accept');
+select public.endzone_respond_trade('c3000000-0000-4000-8000-000000000001','accept');
+do $$begin
+ if public.endzone_trade_inbox(1)->0->>'status'<>'ready' or public.endzone_contracts_snapshot(1)->0->>'team'<>'Team B' or (public.endzone_wallet_snapshot(1)->>'balanceCents')::bigint<>20000000 then raise exception 'consent mutated contract';end if;
+end$$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000099',true);
+do $$begin begin perform public.endzone_respond_trade('c3000000-0000-4000-8000-000000000001','reject');raise exception 'expected privacy';exception when others then if sqlerrm<>'TRADE_REQUIRED' then raise;end if;end;end$$;
+reset role;
+do $$begin
+ if (select count(*) from endzone_private.endzone_trade_proposals)<>1 or (select balance_cents from public.endzone_franchises where user_id='10000000-0000-4000-8000-000000000002')<>9980000000 or (select balance_cents from public.endzone_franchises where user_id='10000000-0000-4000-8000-000000000003')<>10000000000 then raise exception 'premature execution';end if;
+ if has_table_privilege('authenticated','endzone_private.endzone_trade_proposals','select') or has_function_privilege('anon','public.endzone_trade_inbox(int)','execute') then raise exception 'unexpected grant';end if;
+end$$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_propose_extension('c2000000-0000-4000-8000-000000000001','c4000000-0000-4000-8000-000000000001',1,3,0);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_respond_extension('c2000000-0000-4000-8000-000000000001','c4000000-0000-4000-8000-000000000001','accept');
+do $$begin if public.endzone_trade_inbox(null)->0->>'status'<>'closed' then raise exception 'stale trade';end if;end$$;
+reset role;
+rollback;
