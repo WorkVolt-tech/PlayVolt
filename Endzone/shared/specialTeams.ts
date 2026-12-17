@@ -1,9 +1,10 @@
 import {matchSkillRank} from './athleteSkills';
 import {direction,opponent,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
 import {formation,step,breakawayScale,rng,blockAssignments,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
-export type Attack='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'hook-lateral'|'wildcat'|'statue-of-liberty'|'fake-punt'|'fake-field-goal'|'punt'|'field-goal'|'kickoff'|'extra-point'|'two-point';
+export type Attack='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'hook-lateral'|'wildcat'|'statue-of-liberty'|'fake-punt'|'fake-field-goal'|'punt'|'field-goal'|'kickoff'|'onside-kick'|'extra-point'|'two-point';
 export function availableAttacks(m:Match):Attack[]{
- if(m.phase==='kickoff'||m.phase==='free-kick')return ['kickoff'];
+ if(m.phase==='kickoff')return ['kickoff','onside-kick'];
+ if(m.phase==='free-kick')return ['kickoff'];
  if(m.phase==='try')return ['extra-point','two-point'];
  if(m.phase==='scrimmage')return m.down===4?['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','punt','field-goal','fake-punt','fake-field-goal']:['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty'];
  return [];
@@ -20,6 +21,7 @@ export function kickBlockChance(p:Athlete,ball:Ball){
 export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,options:Pick<Options,'ratings'|'trackContacts'>={}):Replay{
  if(!availableAttacks(m).includes(attack)||!['zone','man'].includes(defense)||!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw new Error('INVALID_PLAY');
  if(attack==='inside-run'||attack==='short-pass'||attack==='play-action'||attack==='rpo'||attack==='read-option'||attack==='counter-run'||attack==='reverse'||attack==='end-around'||attack==='jet-sweep'||attack==='flea-flicker'||attack==='halfback-pass'||attack==='double-pass'||attack==='hook-lateral'||attack==='wildcat'||attack==='statue-of-liberty'||attack==='fake-punt'||attack==='fake-field-goal')return simulateScrimmage(m,{offense:attack,defense,seed,...options});
+ if(attack==='onside-kick')return simulateOnside(m,seed,options);
  if(attack==='two-point'){
   const r=simulateScrimmage({...m,phase:'scrimmage'},{offense:'inside-run',defense,seed,...options});
   return {...r,result:{kind:'try',points:r.result.kind==='dead-ball'&&r.result.spot===(direction(m.possession)===1?100:0)?2:0}};
@@ -215,4 +217,65 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   if(tick%2===0&&frames.at(-1)?.tick!==tick)frame();
  }
  tick=flightEnd+125;return finish('whistle',resultAt(ball.x,Math.ceil(125*TICK_SECONDS)),returner.id);
+}
+
+// Endzone's traditional short-kick ruleset: receiving side can field at any
+// distance; kicking side needs ten yards of travel or a receiving-team touch.
+// No kicking-team advance. Receiving-team recoveries are downed in this slice.
+export function onsideEligible(kicking:boolean,travel:number,receivingTouched:boolean){
+ return !kicking||travel>=10||receivingTouched;
+}
+function simulateOnside(m:Match,seed:number,options:Pick<Options,'ratings'|'trackContacts'>):Replay{
+ const random=rng((seed^0x4f4e5344)>>>0),d=direction(m.possession),origin=m.ball,center=FIELD_WIDTH/2;
+ const players=formation(m,options.ratings),kicker=players[0],coverage=players.slice(1,11),receivers=players.slice(11);
+ kicker.role='K';if(!options.ratings?.O1)kicker.rating={speed:56,acceleration:55,strength:75,skill:78};
+ kicker.x=origin;kicker.y=center;
+ const side=random()<.5?-1:1,targetY=clamp(center+side*(5+random()*12)+(random()-.5)*(100-kicker.rating.skill)*.06,1,FIELD_WIDTH-1);
+ // A short kick can stop short of ten yards, sail too far, or hop awkwardly.
+ const length=8.5+random()*8+matchSkillRank(kicker.rating.skills,'Pinpoint Kick')*.25;
+ const stopX=clamp(origin+d*length,1,99),duration=19+Math.floor(random()*9);
+ coverage.forEach((p,i)=>{p.x=origin-d*(.8+(i%3)*.3);p.y=clamp(targetY+(i-4.5)*3.4,1,FIELD_WIDTH-1);});
+ receivers.forEach((p,i)=>{p.x=clamp(origin+d*(i<8?10.5+(i%2)*1.3:17+(i-8)*3),1,99);p.y=3+i*(FIELD_WIDTH-6)/10;});
+ let ball:Ball={x:origin,y:center,holder:kicker.id,flight:false},tick=0,touched=false;
+ const frames:Frame[]=[],events:SimEvent[]=[],contacts:Contact[]=[];
+ const attemptedAt=new Map<string,number>();
+ const emit=(kind:SimEvent['kind'],p?:Athlete)=>events.push({tick,kind,player:p?.id,spot:clamp(ball.x,0,100)});
+ const frame=()=>{const f:Frame={tick,players:players.map(({rating:_,...p})=>({...p})),ball:{...ball}};if(frames.at(-1)?.tick===tick)frames[frames.length-1]=f;else frames.push(f);};
+ const finish=(kind:SimEvent['kind'],p?:Athlete):Replay=>{
+  const spot=clamp(ball.x,1,99),kickingRecovery=p?.team===m.possession;
+  if(p){ball={x:p.x,y:p.y,holder:p.id,flight:false,height:0};p.ballPose='recover';p.ballPoseUntil=tick+5;p.ballPoseAngle=Math.atan2(ball.y-p.y,ball.x-p.x)*180/Math.PI;}
+  else ball={...ball,flight:false,loose:false,height:0};
+  emit(kind,p);frame();
+  return {seed,frames,events,endReason:kind,result:{kind:'kickoff',spot,elapsed:Math.max(1,Math.ceil(tick*TICK_SECONDS)),...(kickingRecovery?{kickingRecovery:true}:{})},...(options.trackContacts?{contacts}:{})};
+ };
+ emit('snap',kicker);frame();
+ let priorHeight=0;
+ for(tick=1;tick<=duration+24;tick++){
+  if(tick===1){kicker.ballPose='kick';kicker.ballPoseUntil=7;kicker.ballPoseAngle=Math.atan2(targetY-center,stopX-origin)*180/Math.PI;emit('kick',kicker);emit('onside-kick',kicker);}
+  if(tick>=7){delete kicker.ballPose;delete kicker.ballPoseUntil;delete kicker.ballPoseAngle;}
+  const progress=clamp(tick/duration,0,1),travel=progress*(2-progress);
+  // Successive decreasing hops and final roll; altitude remains independent of ground position.
+  const height=progress>=1?0:Math.abs(Math.sin(progress*Math.PI*3))*1.65*(1-progress)+.05*(1-progress);
+  ball={x:origin+(stopX-origin)*travel,y:center+(targetY-center)*travel,holder:null,flight:height>.08,height,loose:height<=.08};
+  if(priorHeight>.15&&height<=.15)emit('onside-bounce');priorHeight=height;
+  for(const p of players){
+   if((p.ballPoseUntil??0)<=tick){delete p.ballPose;delete p.ballPoseUntil;delete p.ballPoseAngle;}
+   if(p===kicker&&tick<7)continue;
+   step(p,ball,p.team===m.possession?.98:.88);
+  }
+  separatePlayers(players);
+  const yards=(ball.x-origin)*d;
+  const candidates=players.filter(p=>p.x>=0&&p.x<=100&&p.y>=0&&p.y<=FIELD_WIDTH&&onsideEligible(p.team===m.possession,yards,touched)&&dist(p,ball)<=1.3&&height<=1.6+(p.elevation??0)&&(attemptedAt.get(p.id)??-10)+4<=tick).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id));
+  for(const p of candidates){
+   attemptedAt.set(p.id,tick);
+   const hands=p.rating.catching??p.rating.skill,ground=height<.25;
+   const chance=clamp(.34+hands*.0035+(ground?.12:0)-dist(p,ball)*.10-(p.rating.fatigue??0)*.0015,.18,.9);
+   if(random()<chance)return finish('onside-recovery',p);
+   if(p.team!==m.possession&&!touched){touched=true;p.ballPose='receive';p.ballPoseUntil=tick+4;emit('onside-muff',p);frame();}
+  }
+  if(tick%2===0||tick===1)frame();
+ }
+ // Untouched short kick is awarded at the dead-ball spot, not to a fabricated
+ // kicking-team recovery. Receiving side always gets a legal new possession.
+ tick=duration+24;return finish('whistle');
 }
