@@ -11,7 +11,7 @@ export type Match = {
  score:Record<Team,number>; timeouts:Record<Team,number>; playNumber:number;
 };
 export type FumbleBoundary={team:Team;kind:'safety'|'touchback'};
-export type PenaltyCode='false-start'|'offside'|'offensive-holding'|'defensive-holding'|'facemask'|'unnecessary-roughness'|'roughing-passer'|'unsportsmanlike'|'late-hit';
+export type PenaltyCode='false-start'|'offside'|'offensive-holding'|'defensive-holding'|'facemask'|'unnecessary-roughness'|'roughing-passer'|'unsportsmanlike'|'late-hit'|'defensive-pass-interference'|'offensive-pass-interference'|'illegal-block'|'roughing-kicker';
 export type Penalty={code:PenaltyCode;team:Team;player:string;spot:number;deadBall?:boolean};
 export type Result =
  | {kind:'penalty';foul:Penalty;elapsed:number;play?:{kind:'dead-ball';spot:number;elapsed:number}}
@@ -107,12 +107,18 @@ export function settle(m:Match,event:Result):Settlement{
  }else switch(event.kind){
  case 'penalty':{
    const f=event.foul;
-   if(m.phase!=='scrimmage'||!f||!['false-start','offside','offensive-holding','defensive-holding','facemask','unnecessary-roughness','roughing-passer','unsportsmanlike','late-hit'].includes(f.code)||!f.player)throw new Error('INVALID_PENALTY');
+   if(m.phase!=='scrimmage'||!f||!['false-start','offside','offensive-holding','defensive-holding','facemask','unnecessary-roughness','roughing-passer','unsportsmanlike','late-hit','defensive-pass-interference','offensive-pass-interference','illegal-block','roughing-kicker'].includes(f.code)||!f.player)throw new Error('INVALID_PENALTY');
    checkSpot(f.spot);
-   const personal=['facemask','unnecessary-roughness','roughing-passer','unsportsmanlike','late-hit'].includes(f.code);
-   const offensive=personal?f.team===team:f.code==='false-start'||f.code==='offensive-holding';
-   if(f.team!==(offensive?team:other)||(f.code==='roughing-passer'&&offensive))throw new Error('INVALID_PENALTY_TEAM');
-   const nominal=personal?15:f.code==='offensive-holding'?10:5;
+   const personal=['facemask','unnecessary-roughness','roughing-passer','unsportsmanlike','late-hit','roughing-kicker'].includes(f.code);
+   const offensive=personal?f.team===team:['false-start','offensive-holding','offensive-pass-interference','illegal-block'].includes(f.code);
+   if(f.team!==(offensive?team:other)||(['roughing-passer','roughing-kicker'].includes(f.code)&&offensive))throw new Error('INVALID_PENALTY_TEAM');
+   const nominal=personal?15:['offensive-holding','offensive-pass-interference','illegal-block'].includes(f.code)?10:5;
+   if(f.code==='defensive-pass-interference'){
+     const advance=Math.max(0,direction(team)*(f.spot-m.ball));
+     const room=Math.abs(goal(team)-m.ball);
+     const spot=m.ball+direction(team)*Math.min(Math.max(advance,Math.min(1,room/2)),room>1?room-1:room/2);
+     next=drive(next,team,spot);outcome='first-down';break;
+   }
    const toward=offensive?-direction(team):direction(team);
    // Dead-ball enforcement on a completed non-scoring, non-turnover play.
    if(f.deadBall){
