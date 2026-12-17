@@ -12,7 +12,7 @@ import type {Defense} from '../shared/simulation';
 export type CoachChoice={round:number;requestId:string;choice:Attack|Defense};
 type Choices=Partial<Record<Team,CoachChoice>>;
 type RoundJournal={round:number;choices:Choices;receipt:CareerReceipt};
-type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'|'roster-review'};
+type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'|'roster-review'|'aborting'|'aborted'};
 const key='endzone_registered_match';
 const journalKey=(round:number)=>'endzone_registered_round:'+round;
 const requestKey=(side:Team,id:string)=>'endzone_registered_request:'+side+':'+id;
@@ -84,6 +84,25 @@ export class RegisteredMatchController {
    await tx.put<RoundJournal>(journalKey(command.round),{round:command.round,choices:pending,receipt:result.receipt});
    await tx.put(key,next);
    return {...view(next,side),duplicate:false};
+  });
+ }
+ // Binding-only recovery: freeze the durable record before invoking any database abort.
+ // Only zero-play medical suspensions qualify; never discard played health or rewards.
+ async abortUnplayed(matchId:string,write:(id:string)=>Promise<boolean>):Promise<boolean>{
+  const pending=await this.store.transaction(async tx=>{
+   const r=await load(tx,matchId);
+   if(r.rewardState==='aborted')return false;
+   if(!['roster-review','aborting'].includes(r.rewardState)||r.session.football.playNumber!==0||r.session.career.lastPlay!==0||r.session.last||r.session.participation.length||Object.keys(r.pending).length||!rosterShortage(r.session.career.rosters).length)throw Error('ABORT_NOT_ALLOWED');
+   await tx.put<MatchRecord>(key,{...r,rewardState:'aborting'});return true;
+  });
+  if(!pending)return false;
+  const result=await write(matchId);
+  if(typeof result!=='boolean')throw Error('ABORT_UNCONFIRMED');
+  return this.store.transaction(async tx=>{
+   const r=await load(tx,matchId);
+   if(r.rewardState==='aborted')return false;
+   if(r.rewardState!=='aborting'||r.session.football.playNumber!==0)throw Error('ABORT_CONFLICT');
+   await tx.put<MatchRecord>(key,{...r,rewardState:'aborted'});return true;
   });
  }
  // Internal only. SQL writer must call the private idempotent settlement transaction.
