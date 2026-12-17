@@ -7,13 +7,14 @@ import type {Trait} from './athleteTraining';
 import {freshHealth,selectAvailable,resolveExposure,restBetweenPlays,fatigueMultiplier,playable,type Health} from './athleteHealth';
 import {trainerStamina,type StaffSupport} from './staff';
 import type {RosterPlayer} from './coachRoster';
+import type {InterventionReceipt} from './coachDiscipline';
 export type MisconductRecord={play:number;tick:number;athleteId:string;team:Team;code:PenaltyCode;spot:number;intent:'technical'|'undetermined'|'deliberate'};
-export type PlayerBehavior={frustration:number;flags:number;personalFlags:number;deliberateFlags:number;recent:MisconductRecord[]};
+export type PlayerBehavior={frustration:number;flags:number;personalFlags:number;deliberateFlags:number;recent:MisconductRecord[];morale?:number;trust?:number;focus?:number};
 const clampBehavior=(v:number)=>Math.max(0,Math.min(100,v));
 const freshBehavior=(p:CareerPlayer):PlayerBehavior=>({frustration:p.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[]});
 export type CareerPlayer={id:string;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;health:Health;behavior?:PlayerBehavior};
 export type CareerRoster=Record<Team,CareerPlayer[]>;
-export type CareerState={rosters:CareerRoster;lastPlay:number;lastSeed:number|null;support?:Record<Team,StaffSupport>};
+export type CareerState={rosters:CareerRoster;lastPlay:number;lastSeed:number|null;support?:Record<Team,StaffSupport>;interventions?:InterventionReceipt[]};
 export type Assignment={slot:string;athleteId:string;team:Team;position:Position;assignedPosition?:Position;ratings:Rating};
 export type CareerReplay=Replay&{lineup:Assignment[];injuries:{athleteId:string;team:Team;health:Health}[];misconduct?:MisconductRecord[]};
 export function aiCareerRoster(teamId:string,players:readonly RosterPlayer[]):CareerPlayer[]{
@@ -47,7 +48,7 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack):
   const p=selected.get(slot.id)!;
   const emergency=p.position!==slot.position;
   const factor=fatigueMultiplier(p.health)*(emergency?.65:1);
-  const ratings={discipline:p.ratings.discipline??70,composure:clampBehavior((p.ratings.composure??70)-(p.behavior?.frustration??p.ratings.frustration??0)*.15),temperament:p.ratings.temperament??70,frustration:p.behavior?.frustration??p.ratings.frustration??0,speed:Math.max(1,p.ratings.speed*factor),acceleration:Math.max(1,p.ratings.acceleration*factor),strength:Math.max(1,p.ratings.strength*factor),skill:Math.max(1,p.ratings.skill*factor)};
+  const ratings={discipline:clampBehavior((p.ratings.discipline??70)+(p.behavior?.focus??0)),composure:clampBehavior((p.ratings.composure??70)+(p.behavior?.focus??0)*.5-(p.behavior?.frustration??p.ratings.frustration??0)*.15),temperament:p.ratings.temperament??70,frustration:p.behavior?.frustration??p.ratings.frustration??0,speed:Math.max(1,p.ratings.speed*factor),acceleration:Math.max(1,p.ratings.acceleration*factor),strength:Math.max(1,p.ratings.strength*factor),skill:Math.max(1,p.ratings.skill*factor)};
   return {slot:slot.id,athleteId:p.id,team:slot.team,position:p.position,assignedPosition:slot.position,ratings};
  });
 }
@@ -87,7 +88,7 @@ export function recordMisconduct(rosters:CareerRoster,lineup:Assignment[],replay
  for(const slot of lineup){
   const p=rosters[slot.team].find(p=>p.id===slot.athleteId)!;
   const prior=p.behavior??freshBehavior(p);
-  p.behavior={...prior,recent:[...prior.recent],frustration:clampBehavior(prior.frustration-2)};
+  p.behavior={...prior,recent:[...prior.recent],frustration:clampBehavior(prior.frustration-2),focus:Math.max(0,(prior.focus??0)-5)};
  }
  for(const e of replay.events){
   const f=e.foul;if(e.kind!=='penalty'||!f)continue;
