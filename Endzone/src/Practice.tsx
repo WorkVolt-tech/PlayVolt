@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {formation,TICK_SECONDS,type Frame,type Defense,type Replay} from '../shared/simulation';
 import {simulatePlay,availableAttacks,canPlay,type Attack} from '../shared/specialTeams';
 import {settle,yardsToGo,penaltyOptions,settlePenalty,opponent,type Settlement,type Match} from '../shared/football';
@@ -14,6 +14,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const [current,setCurrent]=useState<Match>(initial);
  const [run,setRun]=useState<{replay:Replay;settlement:Settlement;before:Match;decision?:'accept'|'decline'}|null>(null);
  const [tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false),[error,setError]=useState(false);
+ const [remaining,setRemaining]=useState(20);const deadline=useRef<number|null>(null),snapping=useRef(false);
  const last=run?.replay.frames.at(-1)?.tick??0;
  useEffect(()=>{
   if(!playing||!run)return;
@@ -27,11 +28,12 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  },[playing,run,last]);
  useEffect(()=>{if(playing&&tick>=last)setPlaying(false);},[playing,tick,last]);
  function snap(){
-  if(pending)return;
+  if(pending||snapping.current||run&&!done)return;
+  snapping.current=true;deadline.current=null;
   try{const previous=run?.settlement.match;const before=previous&&canPlay(previous)?previous:previous?exhibitionStart():current;
    const seed=crypto.getRandomValues(new Uint32Array(1))[0];const choices=availableAttacks(before);const replay=simulatePlay(before,choices.includes(offense)?offense:choices[0],defense,seed);
    setCurrent(before);setRun({replay,settlement:settle(before,replay.result),before});setTick(0);setPlaying(true);setError(false);
-  }catch{setError(true);setPlaying(false);}
+  }catch{setError(true);setPlaying(false);}finally{snapping.current=false;}
  }
  const frame=run?sampleFrame(run.replay.frames,tick):preSnap(current);
  const done=Boolean(run&&tick>=last);
@@ -56,6 +58,14 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const locked=Boolean(run&&!done)||pending;
  const choices=availableAttacks(seriesEnded?initial:display);
  const selected=choices.includes(offense)?offense:choices[0];
+ // Local practice uses a real 20-second choice window. It is not game-clock time.
+ const snapRef=useRef(snap);snapRef.current=snap;
+ useEffect(()=>{
+  if(locked||seriesEnded){deadline.current=null;return;}
+  deadline.current=Date.now()+20000;setRemaining(20);
+  const timer=setInterval(()=>{if(deadline.current===null)return;const left=Math.max(0,Math.ceil((deadline.current-Date.now())/1000));setRemaining(left);if(left===0){deadline.current=null;snapRef.current();}},200);
+  return()=>{clearInterval(timer);deadline.current=null;};
+ },[locked,seriesEnded,display.playNumber]);
  return <div className="practice">
   <div className="practice-heading"><button onClick={onBack}>{t.back}</button><strong>{t.title}</strong><button onClick={()=>setFull(v=>!v)} aria-pressed={full}>{full?t.follow:t.full}</button></div>
   <div className="practice-score"><span>{t.home} <b>{display.score.home}</b></span><span>Q{display.quarter} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {t.away}</span></div>
@@ -69,6 +79,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
    <button style={{whiteSpace:'normal',textAlign:'left'}} onClick={()=>decide('decline')}>{lang==='en'?'Decline penalty':'Refuser la pénalité'}<small style={{display:'block'}}>{describe(options.declined)}</small></button>
   </section>}
   {done&&run?.decision&&<small role="status">{run.decision==='accept'?(lang==='en'?'Penalty accepted':'Pénalité acceptée'):(lang==='en'?'Penalty declined':'Pénalité refusée')}</small>}
+  {!locked&&!seriesEnded&&<div className="practice-status"><strong style={{color:remaining<=5?'#ff7777':undefined}}>{lang==='en'?'Play clock':'Chrono de sélection'}: {remaining}s</strong><small>{lang==='en'?'Auto-snap at zero':'Mise en jeu automatique à zéro'}</small></div>}
   {!pending&&<div className="practice-picks">
    <fieldset disabled={locked}><legend>{t.offense}</legend>{choices.map(choice=><button key={choice} aria-pressed={selected===choice} onClick={()=>setOffense(choice)}>{attackCopy[lang][choice]}</button>)}</fieldset>
    <fieldset disabled={locked}><legend>{t.defense}</legend><button aria-pressed={defense==='zone'} onClick={()=>setDefense('zone')}>{t.zone}</button><button aria-pressed={defense==='man'} onClick={()=>setDefense('man')}>{t.man}</button></fieldset>
