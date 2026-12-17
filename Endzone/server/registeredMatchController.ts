@@ -130,7 +130,7 @@ export class RegisteredMatchController {
    if(d.entries.at(-1)?.author===author)throw Error('DISCUSSION_WAITING');
    if(cmd.message==='resolve'&&(!d.entries.some(e=>e.author==='coach')||!d.entries.some(e=>e.author==='athlete')))throw Error('DISCUSSION_WAITING');
    const resolved=cmd.message==='resolve'&&d.entries.at(-1)?.message==='resolve';
-   const nextDiscussion={...d,resolved,entries:[...d.entries,{noticeId:cmd.noticeId,requestId:cmd.requestId,message:cmd.message,author,at:this.now()}]};
+   const nextDiscussion:Discussion={...d,resolved,entries:[...d.entries,{noticeId:cmd.noticeId,requestId:cmd.requestId,message:cmd.message,author,at:this.now()}]};
    const next={...r,discussions:[...(r.discussions??[]).filter(x=>x!==previous),nextDiscussion]};
    await tx.put(key,next);return discussionView(next,cmd.noticeId,p.id);
   });
