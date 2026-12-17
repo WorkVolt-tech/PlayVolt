@@ -154,3 +154,16 @@ export function selectAiEquipment(position:Position,rating:number,budgetCents:nu
  }
  return result;
 }
+
+// Provisional non-cash AI equipment allowance. No economic debit or sponsor contract.
+// Freeze the resulting ratings and appearance when the trusted career session is created.
+export function aiEquipmentAllowance(rating:number){
+ const level=aiEquipmentLevel(Math.floor(rating));
+ return level===1?75000:level===5?150000:level===15?300000:level===35?650000:1400000;
+}
+export function aiMatchGear(position:Position,rating:number){
+ const level=aiEquipmentLevel(Math.floor(rating));
+ const loadout=selectAiEquipment(position,Math.floor(rating),aiEquipmentAllowance(rating));
+ const bonuses=equipmentBonuses(loadout,Object.values(loadout),position,level);
+ return {loadout,bonuses,appearance:gearAppearance(loadout)};
+}
