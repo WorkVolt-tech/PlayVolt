@@ -103,7 +103,7 @@ export function settle(m:Match,event:Result):Settlement{
    }else throw new Error('INVALID_FUMBLE_BOUNDARY');
  }else switch(event.kind){
  case 'kickoff':{
-   if(event.kickingRecovery===true){next=drive(next,team,checkSpot(event.spot));outcome='turnover';break;}
+   if(event.kickingRecovery===true){const recovered=changePossession(next,team,checkSpot(event.spot));next=recovered.match;outcome=recovered.outcome;break;}
    const changed=changePossession(next,other,checkSpot(event.spot),25);
    next=changed.match;outcome=changed.outcome==='turnover'?'kickoff':changed.outcome;break;
  }
@@ -121,7 +121,7 @@ export function settle(m:Match,event:Result):Settlement{
      next=drive(next,other,fromOwnGoal(other,receivingYards));outcome='missed-field-goal';
    }break;
  case 'punt':{
-   if(event.kickingRecovery===true){next=drive(next,team,checkSpot(event.spot));outcome='turnover';break;}
+   if(event.kickingRecovery===true){const recovered=changePossession(next,team,checkSpot(event.spot));next=recovered.match;outcome=recovered.outcome;break;}
    const changed=changePossession(next,other,checkSpot(event.spot));
    next=changed.match;outcome=changed.outcome==='turnover'?'punt':changed.outcome;break;
  }
