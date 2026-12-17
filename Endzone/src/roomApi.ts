@@ -1,9 +1,9 @@
-import type {Match,Outcome} from '../shared/football';
+import type {Match,Outcome,Settlement,Team} from '../shared/football';
 import type {Play,Side,projectRoom} from '../shared/matchRoom';
 import type {SimEvent} from '../shared/simulation';
 import type {CompletedPlay} from '../server/exhibition';
 export type SeatSession={roomId:string;roomCode:string;seatToken?:string;spectator?:boolean;accountId?:string};
-export type RoomState={phase:'lobby'|'selection'|'locked';names:Record<Side,string|null>;spectator?:boolean;registered?:boolean;team:'home'|'away'|null;side:Side|null;match:ReturnType<typeof projectRoom>|null;football:Match|null;completed:{round:number;outcome:Outcome;endReason:SimEvent['kind'];frames:number}|null;canContinue:boolean;nextReady:{self:boolean;count:number;deadline?:number|null};expires:number;serverNow:number};
+export type RoomState={phase:'lobby'|'selection'|'locked';names:Record<Side,string|null>;spectator?:boolean;registered?:boolean;team:'home'|'away'|null;side:Side|null;match:ReturnType<typeof projectRoom>|null;football:Match|null;completed:{round:number;outcome:Outcome;endReason:SimEvent['kind'];frames:number}|null;penalty?:{round:number;team:Team;deadline:number;options:{accepted:Settlement;declined:Settlement|null}|null}|null;penaltyDecision?:'accept'|'decline'|null;canContinue:boolean;nextReady:{self:boolean;count:number;deadline?:number|null};expires:number;serverNow:number};
 export type StateReply={state:RoomState};
 export type SeatReply=StateReply&{roomId?:string;roomCode?:string;seatToken?:string;registered?:boolean};
 export type ReplayReply={play:CompletedPlay};
@@ -35,5 +35,5 @@ export async function roomRequest<T>(base:string,path:string,options:{seat?:Seat
  if(!response.ok)throw new RoomError(typeof data?.error==='string'?data.error:'REQUEST_FAILED',response.status);
  return data as T;
 }
-export const roomPath=(seat:SeatSession,action:'state'|'choose'|'next'|'leave'|'replay'|'ticket')=>'/rooms/'+seat.roomId+'/'+(seat.spectator?action==='state'?'watch-state':action==='replay'?'watch-replay':action==='leave'?'unwatch':action==='ticket'?'watch-ticket':action:action);
+export const roomPath=(seat:SeatSession,action:'state'|'choose'|'next'|'leave'|'replay'|'ticket'|'penalty')=>'/rooms/'+seat.roomId+'/'+(seat.spectator?action==='state'?'watch-state':action==='replay'?'watch-replay':action==='leave'?'unwatch':action==='ticket'?'watch-ticket':action:action);
 export function isExpired(e:unknown){return e instanceof RoomError&&(e.code==='ROOM_NOT_FOUND'||e.code==='NOT_SEATED'||e.code==='WATCH_DENIED');}
