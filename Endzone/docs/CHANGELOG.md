@@ -125,3 +125,6 @@
 
 ## 0.1.38 — Career match reward foundation
 - 109 tests/build, isolated SQL and multiplayer checks passed. Added actual per-round participation tracking and completed-match reward planner, private atomic two-franchise settlement with duplicate/conflict protection. New CI pending. Athlete payout, verified health/recovery and runtime activation still pending.
+
+## 0.1.39 — Recruitment marketplace and applications
+- 111 prior unit tests/build, isolated SQL and multiplayer tests passed. Added staged opt-in free agent directory, asking salaries, team applications and scoped inbox/reject/withdraw with bounded requests. New checks pending; signing and live activation not yet enabled.
