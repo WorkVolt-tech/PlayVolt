@@ -33,7 +33,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
     if(!abort.signal.aborted){ready=true;apply(s);setError('');}
    }catch(e){if(!abort.signal.aborted)setError(code(e));}
    finally{inFlight.current=false;}
-   if(!abort.signal.aborted&&ready&&stateRef.current?.rewardState!=='settled')timer=setTimeout(poll,1800);
+   if(!abort.signal.aborted&&ready&&!['settled','aborted'].includes(stateRef.current?.rewardState??''))timer=setTimeout(poll,1800);
   }
   void poll();
   return()=>{abort.abort();clearTimeout(timer);if(active.current===abort)active.current=null;};
@@ -68,7 +68,8 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
    <Field frame={frame} match={playing&&replay?replay.before:display} full={full} label={p.field}/>
    <div className="online-actions">
     <div className="practice-event" role="status">{playing?(event?eventCopy[lang][event.kind]:p.running):result?(result==='overtime'?(fr?'Prolongation non activée':'Overtime not enabled'):result==='win'?(fr?'Victoire':'Victory'):result==='loss'?(fr?'Défaite':'Defeat'):(fr?'Égalité':'Tie')):state.ownChoice?(fr?'Choix verrouillé · attente':'Choice locked · waiting'):replay?outcomeCopy[lang][replay.after.outcome]:p.ready}</div>
-    {state.rewardState==='roster-review'&&<p role="alert">{fr?'Match suspendu : effectif médicalement insuffisant.':'Match suspended: insufficient medically eligible players.'}</p>}
+    {['roster-review','aborting'].includes(state.rewardState)&&<p role="alert">{fr?'Match suspendu : effectif médicalement insuffisant.':'Match suspended: insufficient medically eligible players.'}</p>}
+    {state.rewardState==='aborted'&&<p role="status">{fr?'Match annulé sans récompense; effectifs libérés.':'Match cancelled without rewards; rosters unlocked.'}</p>}
     {state.football.forfeit&&!playing&&<p role="status">{fr?'Forfait médical.':'Medical roster forfeit.'} {state.football.forfeit.actualScore.home}–{state.football.forfeit.actualScore.away}</p>}
     {!result&&state.rewardState==='in-progress'&&<small>{state.opponentReady?(fr?'Adversaire prêt':'Opponent ready'):(fr?'Adversaire en sélection':'Opponent choosing')}</small>}
     {!playing&&!result&&state.rewardState==='in-progress'&&<div className="online-choices">{state.available.map(c=>{const choice=c as CoachChoice['choice'];return <button key={c} disabled={busy||!!state.ownChoice||!!pending&&pending.choice!==choice} aria-pressed={state.ownChoice===choice||pending?.choice===choice} onClick={()=>void choose(choice)}>{choice==='zone'?p.zone:choice==='man'?p.man:attackCopy[lang][choice]}</button>;})}</div>}
