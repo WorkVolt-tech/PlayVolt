@@ -61,7 +61,7 @@ function sideFor(r:MatchRecord,user:string):Team{
 function view(r:MatchRecord,side:Team){
  const s=r.session,round=s.football.playNumber+1;
  // Return only the caller's pending choice. Neither seeds nor private roster bindings leave the service.
- return {matchId:s.id,team:side,football:structuredClone(s.football),round,rewardState:r.rewardState,deadline:r.deadline??null,
+ return {matchId:s.id,team:side,football:structuredClone(s.football),round,rewardState:r.rewardState,deadline:r.deadline??null,sponsors:structuredClone(r.snapshot.sponsors??{}),
  ownChoice:r.pending[side]?.choice??null,ownRequestId:r.pending[side]?.requestId??null,opponentReady:!!r.pending[opponent(side)],
  athleteFeedback:(r.athleteReplies??[]).filter(x=>s.career.rosters[side].some(p=>p.id===x.athleteId)).map(x=>({athleteId:x.athleteId,noticeId:x.noticeId,response:x.response,discussion:discussionView(r,x.noticeId,x.athleteId)})),
  leadership:r.snapshot.leadership?.[side]?.attributes.leadership??50,
