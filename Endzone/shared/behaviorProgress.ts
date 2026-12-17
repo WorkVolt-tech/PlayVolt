@@ -17,3 +17,18 @@ export function advanceBehaviorProgress(p:BehaviorProgress,e:BehaviorEvidence):B
  const matches=Math.min(999999,p.matches+1);
  return {...p,matches,professionalism:Math.min(100,p.professionalism+Number(clean)),disciplineBonus:Math.min(10,p.disciplineBonus+Number(composed&&matches!==p.matches&&matches%3===0)),composureBonus:Math.min(10,p.composureBonus+Number(clean&&matches!==p.matches&&matches%4===0))};
 }
+
+ // A relationship belongs to an athlete and a particular coach, not to a roster slot.
+export type CoachRelationship={trust:number;respect:number;matches:number};
+export const freshCoachRelationship=():CoachRelationship=>({trust:60,respect:60,matches:0});
+export function validCoachRelationship(v:unknown):v is CoachRelationship{
+ if(!v||typeof v!=='object')return false;
+ const r=v as CoachRelationship;
+ return [r.trust,r.respect].every(n=>Number.isInteger(n)&&n>=0&&n<=100)&&Number.isSafeInteger(r.matches)&&r.matches>=0&&r.matches<=999999;
+}
+export function advanceCoachRelationship(prior:CoachRelationship,plays:number,matchTrust:number):CoachRelationship{
+ if(!validCoachRelationship(prior)||!Number.isSafeInteger(plays)||plays<0||!Number.isFinite(matchTrust)||matchTrust<0||matchTrust>100)throw Error('INVALID_COACH_RELATIONSHIP');
+ if(plays===0)return {...prior};
+ const delta=Math.max(-3,Math.min(3,Math.trunc((matchTrust-prior.trust)/2)));
+ return {trust:Math.max(0,Math.min(100,prior.trust+delta)),respect:Math.max(0,Math.min(100,prior.respect+Math.sign(delta))),matches:Math.min(999999,prior.matches+1)};
+}
