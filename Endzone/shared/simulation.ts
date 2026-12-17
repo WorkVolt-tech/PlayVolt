@@ -1,4 +1,4 @@
-import {direction,opponent,type Match,type Result,type Team,type FumbleBoundary,type Penalty} from './football';
+import {direction,opponent,type Match,type Result,type Team,type FumbleBoundary,type Penalty,type UnpenalizedResult} from './football';
 
 export type Offense='inside-run'|'short-pass';
 export type Defense='zone'|'man';
@@ -176,7 +176,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        foul={code:'unsportsmanlike',team:p.team,player:p.id,spot,deadBall:true};
      }
    }
-   const result:Result=foul?{kind:'penalty',foul,elapsed:tick===0?0:elapsed,...(foul.deadBall?{play:{kind:'dead-ball' as const,spot,elapsed}}:{})}:incomplete?{kind:'incomplete',elapsed}:turned?{kind:'turnover',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})}:{kind:'dead-ball',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})};
+   const original:UnpenalizedResult=incomplete?{kind:'incomplete',elapsed}:turned?{kind:'turnover',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})}:{kind:'dead-ball',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})};
+   const result:Result=foul?{kind:'penalty',foul,elapsed:tick===0?0:elapsed,...(tick>0?{original}:{}),...(foul.deadBall?{play:{kind:'dead-ball' as const,spot,elapsed}}:{})}:original;
    if(foul)events.push({tick,kind:'penalty',player:foul.player,spot:foul.spot,foul});
    return {seed:o.seed,frames,events,result,endReason:foul?'penalty':kind,...(o.trackContacts?{contacts:[...contactLog.values()]}:{})};
  };
