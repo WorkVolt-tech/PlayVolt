@@ -5,14 +5,14 @@ import {TRAITS,type Trait} from '../shared/athleteTraining';
 import {frozenGear,effectiveGearAttributes,gearAppearance,aiMatchGear,MANUFACTURERS,type ManufacturerId} from '../shared/equipment';
 import {PERSONALITIES,validLifestyleInputs,lifestyleMood,lifestyleBehavior,type Personality,type LifestyleInputs} from '../shared/lifestyleMood';
 import {AI_SKIN_TONES} from '../shared/aiIdentity';
-import type {Health} from '../shared/athleteHealth';
+import {ageProfile,ROOKIE_AGE_MIN,type Health} from '../shared/athleteHealth';
 import type {CareerPlayer,CareerRoster} from '../shared/careerScrimmage';
 import {createCareerSession} from './careerSession';
 import {validBehaviorProgress,validCoachRelationship,type BehaviorProgress,type CoachRelationship} from '../shared/behaviorProgress';
 import {validLeadership,type LeadershipProfile} from '../shared/coachDiscipline';
 import type {StaffSupport} from '../shared/staff';
 import type {Team} from '../shared/football';
-export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null;specialization?:number|null;specializationRank?:number|null;equipment?:unknown;aiSponsorGear?:unknown;aiOwnedGear?:unknown;aiName?:string|null;aiSkinTone?:string|null;aiLifestyle?:{personality:Personality;inputs:LifestyleInputs}|null;lifestyle?:{personality:Personality;inputs:LifestyleInputs}|null};
+export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;age?:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null;specialization?:number|null;specializationRank?:number|null;equipment?:unknown;aiSponsorGear?:unknown;aiOwnedGear?:unknown;aiName?:string|null;aiSkinTone?:string|null;aiLifestyle?:{personality:Personality;inputs:LifestyleInputs}|null;lifestyle?:{personality:Personality;inputs:LifestyleInputs}|null};
 export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];sponsors?:Partial<Record<Team,ManufacturerId|null>>;support?:Record<Team,StaffSupport>;leadership?:Record<Team,LeadershipProfile>};
 export type PlayerBinding={id:string;team:Team;rosterUser:string;slot:number;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;healthRevision:number;progressionRevision:number|null};
 const number=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -29,6 +29,7 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
   if(!Array.isArray(rows)||rows.length<22||rows.length>53)throw Error('INVALID_ROSTER');
   for(const p of rows){
    if(!p||!integer(p.slot,1,53)||p.id!==snapshot.matchId+':'+team+':'+p.slot||p.rosterUser!==owner||!positions.includes(p.position)||!integer(p.depth,1,53)||slots.has(p.slot)||depths.has(p.position+':'+p.depth)||!validHealth(p.health)||!integer(p.healthRevision,0,Number.MAX_SAFE_INTEGER))throw Error('INVALID_ROSTER_PLAYER');
+   if(p.age!==undefined&&!integer(p.age,ROOKIE_AGE_MIN,Number.MAX_SAFE_INTEGER))throw Error('INVALID_ROSTER_PLAYER');
    slots.add(p.slot);depths.add(p.position+':'+p.depth);
    let player:CareerPlayer;
    if(p.contractId===null){
@@ -54,6 +55,17 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
     const skill=skillKeys[p.position].reduce((n,k)=>n+attrs[k],0)/skillKeys[p.position].length;
     const acceleration=attrs.acceleration??attrs.agility??attrs.reaction??attrs.footwork??attrs.speed;
     player={id:p.id,position:p.position,depth:p.depth,specialization,appearance:gearAppearance(loadout),ratings:{skills:p.skills??undefined,speed:attrs.speed,acceleration,strength:attrs.kickPower??attrs.throwPower??attrs.strength,skill:Math.min(100,skill+(attrs.intelligence-base.intelligence)*.5),discipline:attrs.discipline,composure:Math.min(100,(attrs.composure??70)+(attrs.confidence-base.confidence)*.5),agility:attrs.agility,jumping:attrs.jumping,catching:attrs.catching,interception:attrs.interception,elusiveness:attrs.elusiveness,power:attrs.power,ballSecurity:attrs.ballSecurity},stamina:attrs.stamina,durability:attrs.durability,trait:p.trait,health:structuredClone(p.health)};
+   }
+   // Only the locked, server-captured age is used. Apply once to the effective
+   // match ratings after equipment; never modify earned attributes or skill,
+   // accuracy/composure/discipline, health revisions or durability.
+   if(p.age!==undefined){
+    player.age=p.age;
+    const factor=ageProfile(p.age,player.position,player.trait,{durability:player.durability,conditioning:player.stamina,injuryHistory:player.health.injuryHistory}).physicalMultiplier;
+    for(const key of ['speed','acceleration','strength','agility','jumping','power','elusiveness'] as const){
+     const value=player.ratings[key];if(value!==undefined)player.ratings[key]=Math.max(1,value*factor);
+    }
+    player.stamina=Math.max(1,player.stamina*factor);
    }
    if(p.aiName!=null||p.aiSkinTone!=null){
     if(p.contractId!==null||(p.aiName!=null&&(typeof p.aiName!=='string'||p.aiName.length<2||p.aiName.length>40))||(p.aiSkinTone!=null&&!AI_SKIN_TONES.some(t=>t===p.aiSkinTone)))throw Error('INVALID_AI_IDENTITY');
