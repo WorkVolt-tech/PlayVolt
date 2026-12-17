@@ -49,22 +49,24 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
    const speed=Math.hypot(p.vx,p.vy),stride=Math.min(1,speed/7),moving=!braced&&!gesture&&speed>.18;
    const phase=(p.id.charCodeAt(0)+Number(p.id.slice(1)||0)*.73)+frame.tick*.1*Math.PI*2*(1.6+stride*1.5);
    const swing=moving?Math.sin(phase)*stride*(big?.36:.55):0;
-   const legSwing=swing*.42;
+   const legSwing=swing*.42*(1-(frame.missRecovery?.[p.id]?Math.max(0,1-frame.missRecovery[p.id].progress)*.65:0));
    const bob=moving?Math.abs(Math.sin(phase))*stride*.10:0;
    const leftHand=oneHand?1.85:divingCatch?1.7:recovering?1.3:jumping?1.55:receiving||handoff?1.18:throwing?.55:.69+swing,rightHand=oneHand?.45:divingCatch?1.7:recovering?1.3:jumping?1.55:throwing?1.45:receiving||handoff?1.18:carrier?.47:.69-swing;
    const leftY=recovering?-.24:receiving||handoff?-.38:-.75,rightY=recovering?.24:throwing?.28:receiving||handoff?.38:carrier?.48:.75;
    const jumpHeight=(p.elevation??0)*1.6+(jumping&&p.elevation===undefined?Math.sin(Math.PI*Math.max(0,Math.min(1,1-((p.ballPoseUntil??frame.tick)-frame.tick)/5)))*.8:0);
    // Only tackle/dive poses use the alternate horizontal anatomy. Standing and other gestures retain the original sprite.
-   const prone=down||diving||tackling;
+   const recovery=frame.missRecovery?.[p.id];
+   const recoveryAmount=recovery?Math.max(0,1-recovery.progress):0;
+   const prone=down||diving||tackling||recoveryAmount>.45;
    if(prone){
     const t=terminalContact?eased:1;
-    const stretch=down?.72+.28*t:diving?.88+.12*t:.35+.65*t;
+    const stretch=recovery?recoveryAmount:down?.72+.28*t:diving?.88+.12*t:.35+.65*t;
     const shoulderX=.25+.42*stretch,hipX=-.45-.32*stretch;
     const width=big?.84:.69,half=width*(1-.26*stretch);
     const headX=shoulderX+.46,headY=down?.25*t:0;
-    const bend=down?.46*t:diving?.12:.28*(1-t);
-    const reach=down?.35:diving?1.55:1.08;
-    const facing=angle+(down?155+25*t:0);
+    const bend=recovery?.32*(1-recoveryAmount):down?.46*t:diving?.12:.28*(1-t);
+    const reach=recovery?.69+.86*recoveryAmount:down?.35:diving?1.55:1.08;
+    const facing=recovery?recovery.angle:angle+(down?155+25*t:0);
     return <g key={p.id} transform={`translate(${p.x} ${p.y})`}>
      <ellipse rx="1.25" ry=".65" fill="#092c20" opacity=".48"/>
      {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
@@ -97,7 +99,7 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
     <ellipse rx="1.05" ry=".75" fill="#092c20" opacity={jumping?.35:.55} transform="translate(.18 .22)"/>
     {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
     {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
-    <g transform={'translate(0 '+(-jumpHeight)+') rotate('+((move?(p.moveAngle??angle)+moveTurn:angle)+(terminalContact?(down?35:-12)*eased:down?90:stumble&&!move?25:miss?-25:0))+') scale('+(move==='flip'?(1+.5*Math.sin(moveT*Math.PI))+' '+Math.max(.22,Math.abs(Math.cos(moveT*Math.PI*2))):move==='hurdle'||move==='leap'?'1.3 .72':recovering?'1.3 .78':terminalContact?(1+.23*eased)+' '+(1-.12*eased):down?'1.65 .72':divingCatch?'1.75 .65':diving?'1.85 .66':tackling?'1.25 .85':miss?'1.35 .7':moving?(1+stride*.10)+' '+(1-stride*.045):'1 1')+')'}>
+    <g transform={'translate(0 '+(-jumpHeight)+') rotate('+((move?(p.moveAngle??angle)+moveTurn:angle)+(terminalContact?(down?35:-12)*eased:down?90:stumble&&!move?25:miss?-25:recoveryAmount>0?18*recoveryAmount:0))+') scale('+(move==='flip'?(1+.5*Math.sin(moveT*Math.PI))+' '+Math.max(.22,Math.abs(Math.cos(moveT*Math.PI*2))):move==='hurdle'||move==='leap'?'1.3 .72':recovering?'1.3 .78':terminalContact?(1+.23*eased)+' '+(1-.12*eased):down?'1.65 .72':divingCatch?'1.75 .65':diving?'1.85 .66':tackling?'1.25 .85':miss?'1.35 .7':moving?(1+stride*.10)+' '+(1-stride*.045):'1 1')+')'}>
      {diving&&<g strokeLinecap="round"><path d="M-1.65 -.5L-.6 -.35 M-1.65 .5L-.6 .35" stroke={gear.pants??c} strokeWidth=".44"/><path d="M-1.65 -.5h-.25 M-1.65 .5h-.25" stroke={gear.cleats??'#182e3b'} strokeWidth=".34"/></g>}
      {kicking&&<g stroke={c} strokeWidth=".48" strokeLinecap="round"><path d="M-.52 -.4L-1.15 -.55" /><path d="M-.52 .42Q.15 .45 1.45 .25" fill="none"/><path d="M1.45 .25l.25 -.04" stroke="#182e3b"/></g>}
      {moving&&<g fill="none" stroke={c} strokeWidth=".43" strokeLinecap="round">
