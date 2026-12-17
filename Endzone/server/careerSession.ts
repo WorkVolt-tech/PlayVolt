@@ -32,6 +32,10 @@ export function advanceCareerSession(s:CareerSession,intent:CareerIntent):{sessi
  const r=resolveCareerPlay(s.football,s.career,{attack:intent.attack,defense:intent.defense,seed},intent.round);
  let after=settle(s.football,r.replay.result);
  const shortage=rosterShortage(r.state.rosters);
+ // Both teams medically depleted: no winner, preserve actual score and played health.
+ if(after.match.phase!=='finished'&&shortage.length===2){
+  after={...after,periodEnded:true,match:{...after.match,phase:'finished',quarter:4,seconds:0,medicalNoContest:true}};
+ }
  // Only a single-team shortage after a real play can settle as a forfeit.
  // Preserve the real score separately; official score is adjusted only if needed.
  if(after.match.phase!=='finished'&&shortage.length===1){
