@@ -163,6 +163,7 @@ export class RegisteredMatchController {
     return {...view(r,side),duplicate:true};
    }
    if(r.rewardState!=='in-progress'||command.round!==s.football.playNumber+1)throw Error('STALE_OR_CLOSED_ROUND');
+   if(this.now()>=(r.deadline??Infinity))throw Error('SELECTION_CLOSED');
    if(r.pending[side])throw Error('CHOICE_ALREADY_LOCKED');
    const offense=s.football.possession;
    if(side===offense?!availableAttacks(s.football).includes(command.choice as Attack):!['zone','man'].includes(command.choice))throw Error('INVALID_CHOICE');
