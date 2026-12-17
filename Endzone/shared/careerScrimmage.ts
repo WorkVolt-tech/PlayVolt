@@ -2,6 +2,7 @@
 import {formation,rng,type Rating,type Options,type Replay} from './simulation';
 import type {Match,Team,PenaltyCode} from './football';
 import {simulatePlay,availableAttacks,type Attack} from './specialTeams';
+import {specializationBoosts,matchSkillRank,type MatchSpecialization} from './athleteSkills';
 import type {Position} from './athleteProgress';
 import type {Trait} from './athleteTraining';
 import {freshHealth,selectAvailable,resolveExposure,restBetweenPlays,fatigueMultiplier,playable,type Health} from './athleteHealth';
@@ -14,7 +15,7 @@ export type Disqualification={athleteId:string;team:Team;play:number;reason:'rep
 export type PlayerBehavior={unsportsmanlikeFlags?:number;frustration:number;flags:number;personalFlags:number;deliberateFlags:number;recent:MisconductRecord[];morale?:number;trust?:number;focus?:number};
 const clampBehavior=(v:number)=>Math.max(0,Math.min(100,v));
 const freshBehavior=(p:CareerPlayer):PlayerBehavior=>({frustration:p.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[],trust:p.relationship?.trust??60});
-export type CareerPlayer={id:string;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;bench?:BenchStatus;disqualified?:Disqualification};
+export type CareerPlayer={id:string;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;specialization?:MatchSpecialization;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;bench?:BenchStatus;disqualified?:Disqualification};
 export type CareerRoster=Record<Team,CareerPlayer[]>;
 export type CareerState={rosters:CareerRoster;lastPlay:number;lastSeed:number|null;support?:Record<Team,StaffSupport>;interventions?:InterventionReceipt[];benchActions?:BenchReceipt[]};
 export type Assignment={slot:string;athleteId:string;team:Team;position:Position;assignedPosition?:Position;ratings:Rating;emergencyBenchRecall?:true};
@@ -70,7 +71,11 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack):
   const p=selected.get(slot.id)!;
   const emergency=p.position!==slot.position;
   const factor=fatigueMultiplier(p.health)*(emergency?.65:1);
-  const ratings={skills:emergency?undefined:p.ratings.skills,fatigue:p.health.fatigue,jumping:p.ratings.jumping,catching:p.ratings.catching,interception:p.ratings.interception,agility:p.ratings.agility,elusiveness:p.ratings.elusiveness,power:p.ratings.power,ballSecurity:p.ratings.ballSecurity,discipline:clampBehavior((p.ratings.discipline??70)+(p.behaviorProgress?.disciplineBonus??0)+(p.behavior?.focus??0)),composure:clampBehavior((p.ratings.composure??70)+(p.behaviorProgress?.composureBonus??0)+(p.behavior?.focus??0)*.5-(p.behavior?.frustration??p.ratings.frustration??0)*.15),temperament:p.ratings.temperament??70,frustration:p.behavior?.frustration??p.ratings.frustration??0,speed:Math.max(1,p.ratings.speed*factor),acceleration:Math.max(1,p.ratings.acceleration*factor),strength:Math.max(1,p.ratings.strength*factor),skill:Math.max(1,p.ratings.skill*factor)};
+  const ratings:Rating={skills:emergency?undefined:p.ratings.skills,fatigue:p.health.fatigue,jumping:p.ratings.jumping,catching:p.ratings.catching,interception:p.ratings.interception,agility:p.ratings.agility,elusiveness:p.ratings.elusiveness,power:p.ratings.power,ballSecurity:p.ratings.ballSecurity,discipline:clampBehavior((p.ratings.discipline??70)+(p.behaviorProgress?.disciplineBonus??0)+(p.behavior?.focus??0)),composure:clampBehavior((p.ratings.composure??70)+(p.behaviorProgress?.composureBonus??0)+(p.behavior?.focus??0)*.5-(p.behavior?.frustration??p.ratings.frustration??0)*.15),temperament:p.ratings.temperament??70,frustration:p.behavior?.frustration??p.ratings.frustration??0,speed:Math.max(1,p.ratings.speed*factor),acceleration:Math.max(1,p.ratings.acceleration*factor),strength:Math.max(1,p.ratings.strength*factor),skill:Math.max(1,p.ratings.skill*factor)};
+  if(!emergency){
+   const bonuses=specializationBoosts(p.position,p.specialization);
+   for(const key of Object.keys(bonuses) as (keyof typeof bonuses)[])ratings[key]=Math.min(100,(ratings[key]??(key==='agility'||key==='jumping'?ratings.acceleration:key==='power'?ratings.strength:ratings.skill))+(bonuses[key]??0)*factor);
+  }
   return {slot:slot.id,athleteId:p.id,team:slot.team,position:p.position,assignedPosition:slot.position,ratings,...(recalled.has(p.id)?{emergencyBenchRecall:true as const}:{})};
  });
 }
@@ -78,7 +83,8 @@ export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;def
  if(!availableAttacks(m).includes(o.attack))throw Error('INVALID_PLAY');
  if(!Number.isSafeInteger(playOrdinal)||playOrdinal!==state.lastPlay+1)throw Error('STALE_OR_GAPPED_PLAY');
  if(!Number.isFinite(restSeconds)||restSeconds<0||restSeconds>120)throw Error('INVALID_REST');
- const rosters:CareerRoster={home:state.rosters.home.map(p=>({...p,health:restBetweenPlays(p.health,trainerStamina(p.stamina,state.support?.home.trainerLevel??1),restSeconds)})),away:state.rosters.away.map(p=>({...p,health:restBetweenPlays(p.health,trainerStamina(p.stamina,state.support?.away.trainerLevel??1),restSeconds)}))};
+ const rested=(p:CareerPlayer,team:Team)=>{const health=restBetweenPlays(p.health,trainerStamina(p.stamina,state.support?.[team].trainerLevel??1),restSeconds);if(restSeconds>=10&&p.health.fatigue>=65&&playOrdinal%4===0)health.fatigue=Math.max(0,health.fatigue-matchSkillRank(p.ratings.skills,'Second Wind')*1.5);return {...p,health};};
+ const rosters:CareerRoster={home:state.rosters.home.map(p=>rested(p,'home')),away:state.rosters.away.map(p=>rested(p,'away'))};
  const lineup=chooseCareerLineup(m,rosters,o.attack);
  for(const slot of lineup)if(slot.emergencyBenchRecall){const p=rosters[slot.team].find(p=>p.id===slot.athleteId)!;delete p.bench;}
  const ratings=Object.fromEntries(lineup.map(p=>[p.slot,p.ratings]));
