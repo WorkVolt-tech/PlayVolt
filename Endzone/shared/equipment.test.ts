@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {MANUFACTURERS,GEAR_CATALOG,EQUIPMENT_SLOTS,RARITIES,PRICE_TIERS,gearStatBudget,validGear,gearById,canEquip,equipmentBonuses,MAX_GEAR_BONUS_TOTAL,MAX_GEAR_BONUS_PER_ATTRIBUTE,type GearLoadout} from './equipment';
-import {selectAiEquipment,aiEquipmentLevel} from './equipment';
+import {MANUFACTURER_MARKS} from './manufacturerMarks';
+import {gearAppearance,selectAiEquipment,aiEquipmentLevel} from './equipment';
 import {positions} from './athleteProgress';
 describe('equipment catalog',()=>{
  it('uses unique IDs, covers every slot, rarity and manufacturer tier, and has valid position attributes',()=>{
@@ -57,5 +58,14 @@ describe('AI equipment policy',()=>{
   expect(selectAiEquipment('QB',95,2000000).gloves).toBe('apex-command');
   expect(()=>selectAiEquipment('QB',101,100)).toThrow('INVALID_AI_RATING');
   expect(()=>selectAiEquipment('QB',80,-1)).toThrow('INVALID_AI_EQUIPMENT');
+ });
+});
+
+describe('manufacturer branding',()=>{
+ it('derives brand from actual catalog equipment, keeps colors and ignores invalid slots',()=>{
+  expect(gearAppearance({})).toEqual({});
+  expect(gearAppearance({helmet:'aegis-titan',jersey:'apex-jersey',cleats:'pocketcraft-grip'})).toEqual({helmet:'#667085',jersey:'#e1c16e',brands:{helmet:'aegis-athletics',jersey:'apex-crown'}});
+  expect(Object.keys(MANUFACTURER_MARKS).sort()).toEqual(MANUFACTURERS.map(m=>m.id).sort());
+  expect(new Set(Object.values(MANUFACTURER_MARKS)).size).toBe(8);
  });
 });
