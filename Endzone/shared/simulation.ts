@@ -5,7 +5,7 @@ export type Defense='zone'|'man';
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
 export type Rating={speed:number;acceleration:number;strength:number;skill:number};
-export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating};
+export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed';contactTarget?:string};
 export type Ball=Point&{holder:string|null;flight:boolean};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
 export type SimEvent={tick:number;kind:'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'touchback';player?:string;spot:number};
@@ -51,8 +51,24 @@ export function step(p:Athlete,target:Point,scale=1){
  p.vx+=ax*factor;p.vy+=ay*factor;
  p.x=clamp(p.x+p.vx*TICK_SECONDS,-10,110);p.y=clamp(p.y+p.vy*TICK_SECONDS,-.25,FIELD_WIDTH+.25);
 }
+export type BlockMemory=Map<string,{ticks:number;escape:number;last:number}>;
+export function resetContactPoses(players:Athlete[]){for(const p of players){delete p.contactPose;delete p.contactTarget;}}
+export function contestBlock(b:Athlete,target:Athlete,tick:number,memory:BlockMemory,engaged:Set<string>,record:(a:Athlete,b:Athlete,intensity:number)=>void){
+ const key=b.id+':'+target.id,previous=memory.get(key);
+ const state=previous&&previous.last===tick-1?previous:{ticks:0,escape:0,last:tick};
+ state.last=tick;state.ticks++;
+ const leverage=b.rating.strength+b.rating.skill*.45-target.rating.strength-target.rating.skill*.35;
+ if(state.escape>0){state.escape--;b.contactPose='block';target.contactPose='shed';}
+ else if(state.ticks>=Math.round(clamp(12+leverage*.22,4,30))){
+  state.ticks=0;state.escape=5;b.contactPose='block';target.contactPose='shed';
+ }else{
+  b.contactPose='block';target.contactPose='blocked';engaged.add(target.id);
+ }
+ b.contactTarget=target.id;target.contactTarget=b.id;
+ record(b,target,.45);memory.set(key,state);
+}
 // Shared deterministic blocking: unique assignments, contact leverage and visible separation.
-export function blockAssignments(blockers:Athlete[],defenders:Athlete[],carrier:Point,forward:number,record:(a:Athlete,b:Athlete,intensity:number)=>void,engaged:Set<string>){
+export function blockAssignments(blockers:Athlete[],defenders:Athlete[],carrier:Point,forward:number,record:(a:Athlete,b:Athlete,intensity:number)=>void,engaged:Set<string>,memory:BlockMemory=new Map(),tick=0){
  const remaining=defenders.filter(p=>!engaged.has(p.id));
  for(const b of [...blockers].sort((a,b)=>dist(a,carrier)-dist(b,carrier))){
   const candidates=remaining.filter(p=>dist(b,p)<18&&(p.x-carrier.x)*forward>-5);
@@ -61,8 +77,7 @@ export function blockAssignments(blockers:Athlete[],defenders:Athlete[],carrier:
   const target=candidates[0];remaining.splice(remaining.indexOf(target),1);
   step(b,{x:target.x-forward*.65,y:target.y},.93);
   if(dist(b,target)<1.85){
-   record(b,target,.45);
-   if(b.rating.strength+b.rating.skill*.45>=target.rating.strength+target.rating.skill*.30-8)engaged.add(target.id);
+   contestBlock(b,target,tick,memory,engaged,record);
   }
  }
 }
@@ -104,11 +119,11 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    return {x:clamp(m.ball+d*(t<depth/6.8?progress:depth+(t-depth/6.8)*3.5),-8,108),y:clamp(center+([ -19,19,-11,7 ][i]??0)+(t>depth/6.8?(t-depth/6.8)*side*-4:0),1,FIELD_WIDTH-1)};
  };
  const nearest=(p:Point,group:Athlete[])=>group.reduce((a,b)=>dist(p,a)<=dist(p,b)?a:b);
- const contacts=new Map<string,number>(),engaged=new Set<string>();
+ const contacts=new Map<string,number>(),engaged=new Set<string>(),blockMemory:BlockMemory=new Map();
  emit('snap',qb);frame();
  for(tick=1;tick<=MAX_TICKS;tick++){
    const t=tick*TICK_SECONDS;
-   engaged.clear();
+   engaged.clear();resetContactPoses(players);
    // Assign each lineman a unique nearby defender; contact slows the defender, not teleports either player.
    const liveRun=holder!==null&&holder!==qb;
    const available=[...def.slice(0,7)];
@@ -116,9 +131,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(!available.length)break;
      const target=nearest(blocker,available);available.splice(available.indexOf(target),1);
      step(blocker,{x:target.x-d*.6,y:target.y},.78);
-     if(dist(blocker,target)<1.65){recordContact(blocker,target,.45);if(blocker.rating.strength+blocker.rating.skill*.4>=target.rating.strength+target.rating.skill*.32)engaged.add(target.id);}
+     if(dist(blocker,target)<1.65)contestBlock(blocker,target,tick,blockMemory,engaged,recordContact);
    }
-   if(liveRun&&holder){blockAssignments((turned?def:off).filter(p=>p!==holder),turned?off:def,holder,turned?-d:d,recordContact,engaged);}
+   if(liveRun&&holder){blockAssignments((turned?def:off).filter(p=>p!==holder),turned?off:def,holder,turned?-d:d,recordContact,engaged,blockMemory,tick);}
    for(const p of off){
      if(liveRun&&!turned&&p!==holder)continue;
      if(line.includes(p)&&!turned)continue;
@@ -131,7 +146,6 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(turned&&holder){step(p,holder,engaged.has(p.id)?.18:1);}
      else if(p===qb){step(p,holder===qb?{x:m.ball-d*(o.offense==='short-pass'?5.5:3),y:center}:ball,.72);}
      else if(p===rb){step(p,o.offense==='inside-run'&&!attempted?{x:qb.x,y:qb.y+0.4}:{x:m.ball+d*3,y:center+5},.92);}
-     else if(turned&&holder){step(p,holder,engaged.has(p.id)?.18:1);}
      else step(p,route(p,t));
    }
    for(let i=0;i<def.length;i++){
