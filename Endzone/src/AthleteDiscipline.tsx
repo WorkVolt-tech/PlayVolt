@@ -1,3 +1,4 @@
+import {DisciplineDiscussion} from './DisciplineDiscussion';
 import React,{useEffect,useRef,useState} from 'react';
 import {db} from './db';
 import {API,roomRequest,RoomError} from './roomApi';
@@ -68,6 +69,7 @@ export function AthleteDiscipline({lang,slot,userId}:{lang:'en'|'fr';slot:number
     <strong>{t[n.action]}{!n.response?' · '+(fr?'Nouveau':'New'):''}</strong>
     <small>{fr?'Après le jeu':'After play'} {n.play}{n.duration?' · '+t[n.duration]:''}</small>
     {n.response?<p>{t[n.response]}</p>:<div className="online-choices">{(['acknowledge','accept-feedback','request-discussion'] as const).map(response=><button key={response} disabled={busy||!!pending.current&&(pending.current.matchId!==n.matchId||pending.current.noticeId!==n.id||pending.current.response!==response)} onClick={()=>void respond(n,response)}>{t[response]}</button>)}</div>}
+    {n.response==='request-discussion'&&n.discussion&&<DisciplineDiscussion lang={lang} role="athlete" matchId={n.matchId} noticeId={n.id} thread={n.discussion} accessToken={token} onUpdate={discussion=>setItems(old=>old.map(x=>x.matchId===n.matchId&&x.id===n.id?{...x,discussion}:x))}/>}
    </div>)}
    {error&&<small role="alert">{fr?'Réponse non confirmée. Réessayez ou actualisez.':'Response unconfirmed. Retry or refresh.'}</small>}
   </>}
