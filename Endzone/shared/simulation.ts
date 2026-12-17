@@ -2,7 +2,7 @@ import {direction,opponent,type Match,type Result,type Team} from './football';
 
 export type Offense='inside-run'|'short-pass';
 export type Defense='zone'|'man';
-export type Role='QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
+export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
 export type Rating={speed:number;acceleration:number;strength:number;skill:number};
 export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating};
@@ -18,6 +18,7 @@ const MAX_TICKS=150;
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 const defaults:Record<Role,Rating>={
+ K:{speed:56,acceleration:55,strength:75,skill:78},P:{speed:55,acceleration:55,strength:78,skill:75},
  QB:{speed:65,acceleration:65,strength:55,skill:75},RB:{speed:82,acceleration:85,strength:68,skill:76},
  OL:{speed:47,acceleration:58,strength:85,skill:73},WR:{speed:88,acceleration:85,strength:50,skill:78},
  TE:{speed:72,acceleration:70,strength:72,skill:72},DL:{speed:60,acceleration:72,strength:84,skill:73},
@@ -49,6 +50,33 @@ export function step(p:Athlete,target:Point,scale=1){
  const factor=al?Math.min(1,maxDelta/al):0;
  p.vx+=ax*factor;p.vy+=ay*factor;
  p.x=clamp(p.x+p.vx*TICK_SECONDS,-10,110);p.y=clamp(p.y+p.vy*TICK_SECONDS,-.25,FIELD_WIDTH+.25);
+}
+// Shared deterministic blocking: unique assignments, contact leverage and visible separation.
+export function blockAssignments(blockers:Athlete[],defenders:Athlete[],carrier:Point,forward:number,record:(a:Athlete,b:Athlete,intensity:number)=>void,engaged:Set<string>){
+ const remaining=defenders.filter(p=>!engaged.has(p.id));
+ for(const b of [...blockers].sort((a,b)=>dist(a,carrier)-dist(b,carrier))){
+  const candidates=remaining.filter(p=>dist(b,p)<18&&(p.x-carrier.x)*forward>-5);
+  if(!candidates.length){step(b,{x:carrier.x+forward*5,y:b.y},.82);continue;}
+  candidates.sort((a,c)=>dist(b,a)+dist(a,carrier)*.35-dist(b,c)-dist(c,carrier)*.35);
+  const target=candidates[0];remaining.splice(remaining.indexOf(target),1);
+  step(b,{x:target.x-forward*.65,y:target.y},.93);
+  if(dist(b,target)<1.85){
+   record(b,target,.45);
+   if(b.rating.strength+b.rating.skill*.45>=target.rating.strength+target.rating.skill*.30-8)engaged.add(target.id);
+  }
+ }
+}
+export function separatePlayers(players:Athlete[]){
+ // Opposing and friendly bodies cannot occupy the same centre; retain tackle reach.
+ for(let pass=0;pass<2;pass++)for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
+  const a=players[i],b=players[j],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),gap=1.08;
+  if(len>=gap)continue;
+  const nx=len>1e-6?dx/len:0,ny=len>1e-6?dy/len:1,shift=(gap-len)/2;
+  a.x=clamp(a.x-nx*shift,-10,110);a.y=clamp(a.y-ny*shift,-.25,FIELD_WIDTH+.25);
+  b.x=clamp(b.x+nx*shift,-10,110);b.y=clamp(b.y+ny*shift,-.25,FIELD_WIDTH+.25);
+  const closing=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+  if(closing>0){a.vx-=nx*closing*.5;a.vy-=ny*closing*.5;b.vx+=nx*closing*.5;b.vy+=ny*closing*.5;}
+ }
 }
 type Flight={from:Point;to:Point;target:string;start:number;duration:number};
 export function simulateScrimmage(m:Match,o:Options):Replay{
@@ -82,24 +110,28 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    const t=tick*TICK_SECONDS;
    engaged.clear();
    // Assign each lineman a unique nearby defender; contact slows the defender, not teleports either player.
+   const liveRun=holder!==null&&holder!==qb;
    const available=[...def.slice(0,7)];
-   for(const blocker of line){
+   for(const blocker of liveRun?[]:line){
      if(!available.length)break;
      const target=nearest(blocker,available);available.splice(available.indexOf(target),1);
      step(blocker,{x:target.x-d*.6,y:target.y},.78);
      if(dist(blocker,target)<1.65){recordContact(blocker,target,.45);if(blocker.rating.strength+blocker.rating.skill*.4>=target.rating.strength+target.rating.skill*.32)engaged.add(target.id);}
    }
+   if(liveRun&&holder){blockAssignments((turned?def:off).filter(p=>p!==holder),turned?off:def,holder,turned?-d:d,recordContact,engaged);}
    for(const p of off){
-     if(line.includes(p))continue;
+     if(liveRun&&!turned&&p!==holder)continue;
+     if(line.includes(p)&&!turned)continue;
      if(p===holder&&p!==qb){
        const threats=(turned?off:def).filter(q=>!engaged.has(q.id));
        const forward=threats.filter(q=>(q.x-p.x)*(turned?-d:d)>-1&&(q.x-p.x)*(turned?-d:d)<6);
        const lane=[-4,0,4].map(delta=>({x:p.x+(turned?-d:d)*7,y:clamp(p.y+delta,1,FIELD_WIDTH-1)}));
        lane.sort((a,b)=>laneScore(b,forward,p)-laneScore(a,forward,p));step(p,lane[0]);continue;
      }
-     if(p===qb){step(p,holder===qb?{x:m.ball-d*(o.offense==='short-pass'?5.5:3),y:center}:ball,.72);}
+     if(turned&&holder){step(p,holder,engaged.has(p.id)?.18:1);}
+     else if(p===qb){step(p,holder===qb?{x:m.ball-d*(o.offense==='short-pass'?5.5:3),y:center}:ball,.72);}
      else if(p===rb){step(p,o.offense==='inside-run'&&!attempted?{x:qb.x,y:qb.y+0.4}:{x:m.ball+d*3,y:center+5},.92);}
-     else if(turned&&holder){step(p,holder);}
+     else if(turned&&holder){step(p,holder,engaged.has(p.id)?.18:1);}
      else step(p,route(p,t));
    }
    for(let i=0;i<def.length;i++){
@@ -109,7 +141,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        const lanes=[-4,0,4].map(delta=>({x:p.x-d*7,y:clamp(p.y+delta,1,FIELD_WIDTH-1)}));
        lanes.sort((a,b)=>laneScore(b,targets,p)-laneScore(a,targets,p));step(p,lanes[0]);continue;
      }
-     if(turned){step(p,{x:ball.x-d*3,y:ball.y},.8);continue;}
+     if(turned){continue;}
      const rushing=i<4||(o.offense==='inside-run'&&i<7)||Boolean(holder&&holder!==qb);
      let target:Point;
      if(rushing)target=holder??ball;
@@ -118,6 +150,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(flight&&dist(p,flight.to)<9)target=flight.to;
      step(p,target,engaged.has(p.id)?.16:1);
    }
+   separatePlayers(players);
    if(holder===qb&&!attempted){
      if(o.offense==='inside-run'&&tick>=3&&dist(qb,rb)<=2.25){holder=rb;attempted=true;attach();emit('handoff',rb);}
      if(o.offense==='short-pass'&&tick>=15){
@@ -152,7 +185,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(carrier.y<=0||carrier.y>=FIELD_WIDTH)return finish('out-of-bounds',carrier);
      const tacklers=turned?off:def;
      for(const q of tacklers){
-       if(!turned&&engaged.has(q.id)){contacts.delete(q.id);continue;}
+       if(engaged.has(q.id)){contacts.delete(q.id);continue;}
        if(dist(carrier,q)>1.25){contacts.delete(q.id);continue;}
        const n=(contacts.get(q.id)??0)+1;contacts.set(q.id,n);
        if(n>=2){
