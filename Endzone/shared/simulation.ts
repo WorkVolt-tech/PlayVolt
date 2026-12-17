@@ -1,10 +1,11 @@
+import {matchSkillRank,type MatchSkills} from './athleteSkills';
 import {direction,opponent,type Match,type Result,type Team,type FumbleBoundary,type Penalty,type UnpenalizedResult} from './football';
 
 export type Offense='inside-run'|'short-pass';
 export type Defense='zone'|'man';
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
-export type Rating={speed:number;acceleration:number;strength:number;skill:number;discipline?:number;composure?:number;temperament?:number;frustration?:number;agility?:number;elusiveness?:number;power?:number;ballSecurity?:number;fatigue?:number;jumping?:number;catching?:number;interception?:number};
+export type Rating={skills?:MatchSkills;speed:number;acceleration:number;strength:number;skill:number;discipline?:number;composure?:number;temperament?:number;frustration?:number;agility?:number;elusiveness?:number;power?:number;ballSecurity?:number;fatigue?:number;jumping?:number;catching?:number;interception?:number};
 export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck'|'hurdle'|'leap'|'flip';
 export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'one-hand-catch'|'dive-catch'|'deflect'|'recover';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number;elevation?:number;airStart?:number;airUntil?:number;airPeak?:number;landingUntil?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean;height?:number};
@@ -71,7 +72,7 @@ export function contestBlock(b:Athlete,target:Athlete,tick:number,memory:BlockMe
  const key=b.id+':'+target.id,previous=memory.get(key);
  const state=previous&&previous.last===tick-1?previous:{ticks:0,escape:0,last:tick};
  state.last=tick;state.ticks++;
- const leverage=b.rating.strength+b.rating.skill*.45-target.rating.strength-target.rating.skill*.35;
+ const leverage=b.rating.strength+b.rating.skill*.45-target.rating.strength-target.rating.skill*.35+matchSkillRank(b.rating.skills,'Bulldozer')*3-matchSkillRank(target.rating.skills,'Bulldozer')*3;
  if(state.escape>0){state.escape--;b.contactPose='block';target.contactPose='shed';}
  else if(state.ticks>=Math.round(clamp(12+leverage*.22,4,30))){
   state.ticks=0;state.escape=5;b.contactPose='block';target.contactPose='shed';
@@ -102,7 +103,7 @@ export function tackleReach(carrier:Athlete,defender:Athlete){
  return distance<=1.25?'normal':distance<=1.9&&closing>=3.5?'dive':null;
 }
 export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=false,moveModifier=0){
- const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?.16:0)-moveModifier-((carrier.elevation??0)>.4&&dive?.12:0)+(carrier.landingUntil!==undefined?.08:0),.15,.9);
+ const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?.16:0)-moveModifier-((carrier.elevation??0)>.4&&dive?.12:0)+(carrier.landingUntil!==undefined?.08:0)+matchSkillRank(defender.rating.skills,'Sure Tackle')*.025-matchSkillRank(carrier.rating.skills,'Bulldozer')*.018,.15,.9);
  const made=roll<chance;
  carrier.contactPose=made?'down':'stumble';defender.contactPose=dive?(made?'dive':'dive-miss'):(made?'tackle':'miss');
  carrier.contactTarget=defender.id;defender.contactTarget=carrier.id;
@@ -132,7 +133,7 @@ export function chooseCarrierMove(carrier:Athlete,defender:Athlete,tick:number,f
  else kind='juke';
  const physical=kind==='truck'||kind==='stiff-arm',aerial=isAerialMove(kind),skill=physical?power:aerial?jump*.7+agility*.3:elusiveness*.6+agility*.4;
  const opponentSkill=physical?defender.rating.strength:defender.rating.skill;
- const modifier=clamp(.09+(skill-opponentSkill)*.0025-fatigue*.0015-(kind==='double-juke'?.035:0),-.08,.23);
+ const modifier=clamp(.09+(skill-opponentSkill)*.0025-fatigue*.0015-(kind==='double-juke'?.035:0)+(physical?matchSkillRank(carrier.rating.skills,'Bulldozer')*.018:0),-.08,.23);
  memory.set(carrier.id,{until:tick+(aerial?18:12),attempts:(prior?.attempts??0)+1});
  return {kind,modifier,side};
 }
@@ -154,10 +155,10 @@ export function moveFumbleRisk(carrier:Athlete,move:ReturnType<typeof chooseCarr
 }
 // Provisional contact-driven fumble and strip rates.
 export function fumbleChance(carrier:Athlete,defender:Athlete,dive=false){
- return clamp(.025+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.0006+(dive?.008:0),.005,.09);
+ return clamp(.025+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.0006+(dive?.008:0)-matchSkillRank(carrier.rating.skills,'Iron Grip')*.004,.005,.09);
 }
 export function stripChance(carrier:Athlete,defender:Athlete){
- return clamp(.012+(defender.rating.skill-carrier.rating.skill)*.00035+(defender.rating.strength-carrier.rating.strength)*.0002,.002,.045);
+ return clamp(.012+(defender.rating.skill-carrier.rating.skill)*.00035+(defender.rating.strength-carrier.rating.strength)*.0002-matchSkillRank(carrier.rating.skills,'Iron Grip')*.002,.002,.045);
 }
 // Locate the first actual exit from the playable rectangle, including end zones.
 export function looseBallExit(from:Point,to:Point,team:Team,originX:number){
@@ -219,7 +220,7 @@ export function contestCatch(receiver:Athlete|Athlete[],defenders:Athlete[],ball
  const contested=!!rec&&!!defense;
  const candidates=[rec,defense].filter((p):p is NonNullable<typeof p>=>p!=null).sort((a,b)=>b.priority-a.priority||a.player.id.localeCompare(b.player.id));
  // One shared possession contest, at most one catch; a failed attempt never awards possession automatically.
- for(const candidate of candidates){if(roll()<clamp(candidate.chance-(contested?.18:0),.03,.94))return {...candidate,contested};}
+ for(const candidate of candidates){const bonus=contested?(candidate===rec?matchSkillRank(candidate.player.rating.skills,'Sticky Hands')*.035:matchSkillRank(candidate.player.rating.skills,'Lockdown')*.025):0;if(roll()<clamp(candidate.chance-(contested?.18:0)+bonus,.03,.94))return {...candidate,contested};}
  return null;
 }
 // One legal defensive touch redirects the live forward pass; no automatic possession.
@@ -228,7 +229,7 @@ export function deflectionChance(p:Athlete,ball:Point&{height?:number}){
  const h=ball.height??0,r=dist(p,ball);
  if(ball.x< -10||ball.x>110||ball.y<0||ball.y>FIELD_WIDTH||h<.45||h>1.9+(p.elevation??0)||r>1.5||p.y<0||p.y>FIELD_WIDTH||p.x< -10||p.x>110)return 0;
  const skill=p.rating.interception??p.rating.skill;
- return clamp(.07+skill*.003+(p.elevation??0)*.08-r*.09-(p.rating.fatigue??0)*.001,.015,.42);
+ return clamp(.07+skill*.003+(p.elevation??0)*.08-r*.09-(p.rating.fatigue??0)*.001+matchSkillRank(p.rating.skills,'Lockdown')*.015,.015,.42);
 }
 export function redirectPass(ball:Point&{height?:number},from:Point,tick:number,roll:()=>number):TippedFlight{
  const dx=ball.x-from.x,dy=ball.y-from.y,len=Math.hypot(dx,dy)||1;
@@ -366,7 +367,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    separatePlayers(players);
    if(holder===qb&&!attempted){
      if(o.offense==='inside-run'&&tick>=3&&dist(qb,rb)<=2.25){gesture(qb,'handoff',rb,4);gesture(rb,'receive',qb,4);holder=rb;attempted=true;attach();emit('handoff',rb);}
-     if(o.offense==='short-pass'&&tick>=15){
+     if(o.offense==='short-pass'&&tick>=15-matchSkillRank(qb.rating.skills,'Quick Release')){
        const eligible=[...receivers,rb].filter(p=>(p.x-m.ball)*d>1);
        if(eligible.length){
          const openness=(p:Athlete)=>dist(p,nearest(p,def))+(p.x-m.ball)*d*.07;
