@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {makeStartingRoster,validateRoster} from './coachRoster';
 import {createMatch,settle,type Match} from './football';
+import {changeBench} from './coachDiscipline';
 import {aiCareerRoster,newCareerState,chooseCareerLineup,resolveCareerScrimmage,recordMisconduct} from './careerScrimmage';
 const start=():Match=>settle(createMatch(),{kind:'kickoff',spot:25,elapsed:0}).match;
 const setup=()=>newCareerState({home:aiCareerRoster('home-franchise',makeStartingRoster()),away:aiCareerRoster('away-franchise',makeStartingRoster())});
@@ -25,5 +26,25 @@ describe('career misconduct history',()=>{
   const p=state.rosters.home.find(p=>p.id===slot.athleteId)!;
   expect(p.behavior?.flags).toBe(2);expect(p.behavior?.personalFlags).toBe(1);expect(p.behavior?.deliberateFlags).toBe(1);
   expect(p.behavior?.frustration).toBe(8);
+ });
+});
+
+describe('coach benching',()=>{
+ it('uses a replacement, expires a one-play bench and preserves retry receipts',()=>{
+  const s=setup(),m={...start(),playNumber:0};const p=chooseCareerLineup(m,s.rosters).find(x=>x.slot==='O1')!;
+  const cmd={requestId:'bench-test-01',athleteId:p.athleteId,afterPlay:s.lastPlay,action:'bench' as const,duration:'next-play' as const};
+  const b=changeBench(s,{...m,playNumber:s.lastPlay},'home',cmd);
+  expect(chooseCareerLineup(m,b.state.rosters).find(x=>x.slot==='O1')?.athleteId).not.toBe(p.athleteId);
+  expect(chooseCareerLineup({...m,playNumber:1},b.state.rosters).find(x=>x.slot==='O1')?.athleteId).toBe(p.athleteId);
+  expect(changeBench(b.state,{...m,playNumber:s.lastPlay},'home',cmd).duplicate).toBe(true);
+  expect(s.rosters.home.find(x=>x.id===p.athleteId)?.bench).toBeUndefined();
+ });
+ it('rejects benching an opposing athlete and allows reinstatement',()=>{
+  const s=setup(),m={...start(),playNumber:0};const p=chooseCareerLineup(m,s.rosters).find(x=>x.slot==='O1')!;
+  const cmd={requestId:'bench-test-02',athleteId:p.athleteId,afterPlay:0,action:'bench' as const,duration:'manual' as const};
+  expect(()=>changeBench(s,m,'away',cmd)).toThrow('ATHLETE_NOT_OWNED');
+  const b=changeBench(s,m,'home',cmd);
+  const r=changeBench(b.state,m,'home',{requestId:'bench-test-03',athleteId:p.athleteId,afterPlay:0,action:'reinstate'});
+  expect(chooseCareerLineup(m,r.state.rosters).find(x=>x.slot==='O1')?.athleteId).toBe(p.athleteId);
  });
 });
