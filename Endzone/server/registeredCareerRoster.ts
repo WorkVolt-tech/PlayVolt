@@ -4,6 +4,7 @@ import {validMatchSkills,validMatchSpecialization,type MatchSpecialization,type 
 import {TRAITS,type Trait} from '../shared/athleteTraining';
 import {frozenGear,effectiveGearAttributes,gearAppearance,aiMatchGear,MANUFACTURERS,type ManufacturerId} from '../shared/equipment';
 import {PERSONALITIES,validLifestyleInputs,lifestyleMood,lifestyleBehavior,type Personality,type LifestyleInputs} from '../shared/lifestyleMood';
+import {AI_SKIN_TONES} from '../shared/aiIdentity';
 import type {Health} from '../shared/athleteHealth';
 import type {CareerPlayer,CareerRoster} from '../shared/careerScrimmage';
 import {createCareerSession} from './careerSession';
@@ -11,7 +12,7 @@ import {validBehaviorProgress,validCoachRelationship,type BehaviorProgress,type 
 import {validLeadership,type LeadershipProfile} from '../shared/coachDiscipline';
 import type {StaffSupport} from '../shared/staff';
 import type {Team} from '../shared/football';
-export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null;specialization?:number|null;specializationRank?:number|null;equipment?:unknown;aiSponsorGear?:unknown;aiOwnedGear?:unknown;aiLifestyle?:{personality:Personality;inputs:LifestyleInputs}|null;lifestyle?:{personality:Personality;inputs:LifestyleInputs}|null};
+export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null;specialization?:number|null;specializationRank?:number|null;equipment?:unknown;aiSponsorGear?:unknown;aiOwnedGear?:unknown;aiName?:string|null;aiSkinTone?:string|null;aiLifestyle?:{personality:Personality;inputs:LifestyleInputs}|null;lifestyle?:{personality:Personality;inputs:LifestyleInputs}|null};
 export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];sponsors?:Partial<Record<Team,ManufacturerId|null>>;support?:Record<Team,StaffSupport>;leadership?:Record<Team,LeadershipProfile>};
 export type PlayerBinding={id:string;team:Team;rosterUser:string;slot:number;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;healthRevision:number;progressionRevision:number|null};
 const number=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -53,6 +54,11 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
     const skill=skillKeys[p.position].reduce((n,k)=>n+attrs[k],0)/skillKeys[p.position].length;
     const acceleration=attrs.acceleration??attrs.agility??attrs.reaction??attrs.footwork??attrs.speed;
     player={id:p.id,position:p.position,depth:p.depth,specialization,appearance:gearAppearance(loadout),ratings:{skills:p.skills??undefined,speed:attrs.speed,acceleration,strength:attrs.kickPower??attrs.throwPower??attrs.strength,skill:Math.min(100,skill+(attrs.intelligence-base.intelligence)*.5),discipline:attrs.discipline,composure:Math.min(100,(attrs.composure??70)+(attrs.confidence-base.confidence)*.5),agility:attrs.agility,jumping:attrs.jumping,catching:attrs.catching,interception:attrs.interception,elusiveness:attrs.elusiveness,power:attrs.power,ballSecurity:attrs.ballSecurity},stamina:attrs.stamina,durability:attrs.durability,trait:p.trait,health:structuredClone(p.health)};
+   }
+   if(p.aiName!=null||p.aiSkinTone!=null){
+    if(p.contractId!==null||(p.aiName!=null&&(typeof p.aiName!=='string'||p.aiName.length<2||p.aiName.length>40))||(p.aiSkinTone!=null&&!AI_SKIN_TONES.some(t=>t===p.aiSkinTone)))throw Error('INVALID_AI_IDENTITY');
+    if(p.aiName!=null)player.name=p.aiName;
+    if(p.aiSkinTone!=null)player.appearance={...player.appearance,skinTone:p.aiSkinTone};
    }
    if(p.lifestyle!=null&&p.contractId===null)throw Error('INVALID_LIFESTYLE_SNAPSHOT');
    const lifestyle=p.contractId===null?p.aiLifestyle:p.lifestyle;
