@@ -44,6 +44,10 @@ export function formation(m:Match,ratings?:Options['ratings']):Athlete[]{
    return {id,role,team,x:clamp(m.ball+x*d,-9,109),y:center+y,vx:0,vy:0,rating:rating(role,ratings?.[id])};
  });
 }
+export function breakawayScale(p:Athlete,threats:Athlete[]){
+ const rank=matchSkillRank(p.rating.skills,'Breakaway'),fatigue=p.rating.fatigue??0;
+ return rank&&fatigue<65&&threats.every(q=>dist(p,q)>4)?1+rank*.025*(1-fatigue/100):1;
+}
 export function step(p:Athlete,target:Point,scale=1){
  const dx=target.x-p.x,dy=target.y-p.y,len=Math.hypot(dx,dy);
  const speed=Math.min((3.1+p.rating.speed*.055)*scale,len/TICK_SECONDS);
@@ -341,7 +345,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        const threats=(turned?off:def).filter(q=>!engaged.has(q.id));
        const forward=threats.filter(q=>(q.x-p.x)*(turned?-d:d)>-1&&(q.x-p.x)*(turned?-d:d)<6);
        const lane=[-4,0,4].map(delta=>({x:p.x+(turned?-d:d)*7,y:clamp(p.y+delta,1,FIELD_WIDTH-1)}));
-       lane.sort((a,b)=>laneScore(b,forward,p)-laneScore(a,forward,p));step(p,lane[0]);continue;
+       lane.sort((a,b)=>laneScore(b,forward,p)-laneScore(a,forward,p));step(p,lane[0],breakawayScale(p,threats));continue;
      }
      if(turned&&holder){step(p,holder,engaged.has(p.id)?.18:1);}
      else if(p===qb){step(p,holder===qb?{x:m.ball-d*(o.offense==='short-pass'?5.5:3),y:center}:ball,.72);}
@@ -353,7 +357,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(p===holder){
        const targets=off.filter(q=>q!==p);
        const lanes=[-4,0,4].map(delta=>({x:p.x-d*7,y:clamp(p.y+delta,1,FIELD_WIDTH-1)}));
-       lanes.sort((a,b)=>laneScore(b,targets,p)-laneScore(a,targets,p));step(p,lanes[0]);continue;
+       lanes.sort((a,b)=>laneScore(b,targets,p)-laneScore(a,targets,p));step(p,lanes[0],breakawayScale(p,targets));continue;
      }
      if(turned){continue;}
      const rushing=i<4||(o.offense==='inside-run'&&i<7)||Boolean(holder&&(holder!==qb||recovered));
