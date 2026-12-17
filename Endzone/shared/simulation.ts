@@ -174,7 +174,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(pursuer&&foulRandom()<personalFoulChance(pursuer.rating)*.6){
        foul={code:'late-hit',team:pursuer.team,player:pursuer.id,spot,deadBall:true};
      }else if((p.rating.frustration??0)>=40&&foulRandom()<personalFoulChance(p.rating)*.5){
-       foul={code:'unsportsmanlike',team:p.team,player:p.id,spot,deadBall:true};
+       // Separately sample a deliberate retaliatory choice, not an inference from the flag.
+       foul={code:'unsportsmanlike',team:p.team,player:p.id,spot,deadBall:true,intent:foulRandom()<clamp(((p.rating.frustration??0)-(p.rating.discipline??70)*.5)/100,.05,.8)?'deliberate':'undetermined'};
      }
    }
    const original:UnpenalizedResult=incomplete?{kind:'incomplete',elapsed}:turned?{kind:'turnover',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})}:{kind:'dead-ball',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})};
