@@ -376,8 +376,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      separatePlayers(players);
      // First eligible athlete secures the ball; either team can advance.
      const candidates=players.filter(p=>dist(p,ball)<=1.35).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id));
-     if(tick-loose.start>=3&&(candidates.length||tick-loose.start>=25||tick===MAX_TICKS)){
-       holder=candidates[0]??nearest(ball,players);turned=holder.team!==m.possession;
+     if(tick-loose.start>=3&&candidates.length){
+       holder=candidates[0];turned=holder.team!==m.possession;
        gesture(holder,'recover',ball,5);loose=null;attempted=true;recovered=true;
        contacts.clear();tackleCooldown.clear();blockMemory.clear();
        holder.vx=0;holder.vy=0;attach();emit('recovery',holder);
