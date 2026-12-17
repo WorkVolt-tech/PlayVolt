@@ -229,7 +229,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  const drop=(muff:boolean)=>{clearAirborne(returner);looseState.current={vx:(random()-.5)*6,vy:(random()-.5)*6,start:tick,muff,originX:ball.x};ball={x:ball.x,y:ball.y,holder:null,flight:false,loose:true};emit('fumble',returner.id);frame();};
  if((landing.x-goal)*d>=0){ball={x:goal,y:clamp(landing.y,0,FIELD_WIDTH),holder:null,flight:false};return finish('touchback',resultAt(goal,0));}
  // A muff requires a receiving player within fielding reach; untouched punts remain downed.
- if(dist(returner,ball)>2.5)return finish('whistle',resultAt(ball.x,Math.ceil(flightEnd*TICK_SECONDS)));
+ if(dist(returner,ball)>1.35)return finish('whistle',resultAt(ball.x,Math.ceil(flightEnd*TICK_SECONDS)));
  returner.ballPose='receive';returner.ballPoseUntil=tick+5;returner.ballPoseAngle=d===1?180:0;
  if(ball.x>0&&ball.x<100&&random()<clamp(.012+(75-returner.rating.skill)*.001,.005,.10))drop(true);
  else {ball={x:returner.x,y:returner.y,holder:returner.id,flight:false,height:returner.elevation??0};emit('return',returner.id);frame();}
@@ -250,7 +250,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
    for(const p of players)step(p,ball,.92);
    separatePlayers(players);
    const candidates=[...players].sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id));
-   if(tick-looseState.current.start>=3&&(dist(candidates[0],ball)<=1.35||tick-looseState.current.start>=25||tick===flightEnd+125)){
+   if(tick-looseState.current.start>=3&&dist(candidates[0],ball)<=1.35){
     const recovered=candidates[0],spot=ball.x,wasMuff=looseState.current.muff;
     recovered.ballPose='recover';recovered.ballPoseUntil=tick+5;recovered.ballPoseAngle=Math.atan2(ball.y-recovered.y,ball.x-recovered.x)*180/Math.PI;
     ball={x:recovered.x,y:recovered.y,holder:recovered.id,flight:false};looseState.current=null;
