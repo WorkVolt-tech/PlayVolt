@@ -12,7 +12,7 @@ export type Match = {
 };
 export type FumbleBoundary={team:Team;kind:'safety'|'touchback'};
 export type PenaltyCode='false-start'|'offside'|'offensive-holding'|'defensive-holding'|'facemask'|'unnecessary-roughness'|'roughing-passer'|'unsportsmanlike'|'late-hit'|'defensive-pass-interference'|'offensive-pass-interference'|'illegal-block'|'roughing-kicker';
-export type Penalty={code:PenaltyCode;team:Team;player:string;spot:number;deadBall?:boolean};
+export type Penalty={code:PenaltyCode;team:Team;player:string;spot:number;deadBall?:boolean;intent?:'deliberate'|'undetermined'};
 export type UnpenalizedResult =
  | {kind:'dead-ball';spot:number;elapsed:number;fumbleBoundary?:FumbleBoundary}
  | {kind:'incomplete';elapsed:number}
