@@ -190,3 +190,29 @@ describe('option plays',()=>{
   }
  });
 });
+
+describe('misdirection runs',()=>{
+ it('preserves physical possession, exchange ordering and legal results in both directions',()=>{
+  for(const offense of ['counter-run','reverse','end-around'] as const){
+   let exchanges=0;
+   for(const team of ['home','away'] as const)for(let seed=0;seed<32;seed++){
+    const m={...start(team==='home'?35:65),possession:team,lineToGain:team==='home'?45:55};
+    const r=simulateScrimmage(m,{offense,defense:seed%2?'zone':'man',seed});
+    expect(()=>settle(m,r.result)).not.toThrow();
+    expect(r.events.some(e=>e.kind==='throw')).toBe(false);
+    const kind=offense==='counter-run'?'counter-cut':offense==='reverse'?'reverse-handoff':'end-around-handoff';
+    const exchange=r.events.find(e=>e.kind===kind);
+    if(exchange){
+     exchanges++;
+     const f=r.frames.find(f=>f.tick===exchange.tick)!;
+     expect(f.ball.holder).toBe(offense==='counter-run'?'O2':'O10');
+     if(offense==='reverse'||offense==='end-around')expect((exchange.spot-m.ball)*(team==='home'?1:-1)).toBeLessThan(0);
+     if(offense==='reverse')expect(r.events.some(e=>e.kind==='handoff'&&e.tick<exchange.tick)).toBe(true);
+    }
+    expect(r.events.filter(e=>e.kind===kind).length).toBeLessThanOrEqual(1);
+    for(const f of r.frames)if(f.ball.holder){const p=f.players.find(p=>p.id===f.ball.holder)!;expect(f.ball.x).toBe(p.x);expect(f.ball.y).toBe(p.y);}
+   }
+   expect(exchanges,offense+' must sometimes execute').toBeGreaterThan(0);
+  }
+ });
+});
