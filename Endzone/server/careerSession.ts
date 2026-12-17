@@ -1,8 +1,12 @@
 // Trusted server reducer. No API exposure, no client-supplied scores/seeds/health.
-import {createMatch,settle,type Match,type Team,type Settlement} from '../shared/football';
+import {createMatch,settle,opponent,type Match,type Team,type Settlement} from '../shared/football';
 import {availableAttacks,type Attack} from '../shared/specialTeams';
 import {rng,type Defense} from '../shared/simulation';
 import {newCareerState,resolveCareerPlay,type CareerRoster,type CareerState,type CareerReplay} from '../shared/careerScrimmage';
+import {playable} from '../shared/athleteHealth';
+export function rosterShortage(rosters:CareerRoster):Team[]{
+ return (['home','away'] as const).filter(team=>rosters[team].filter(p=>playable(p.health)).length<11);
+}
 export type CareerIntent={round:number;requestId:string;attack:Attack;defense:Defense};
 export type CareerReceipt={intent:CareerIntent;before:Match;after:Settlement;replay:CareerReplay};
 export type Participation={athleteId:string;team:Team;plays:number};
@@ -26,7 +30,16 @@ export function advanceCareerSession(s:CareerSession,intent:CareerIntent):{sessi
  // Seed fixed by trusted session, not the caller. Independent per-round deterministic stream.
  const seed=Math.floor(rng((s.seed^Math.imul(intent.round,0x9e3779b9))>>>0)()*4294967296);
  const r=resolveCareerPlay(s.football,s.career,{attack:intent.attack,defense:intent.defense,seed},intent.round);
- const after=settle(s.football,r.replay.result);
+ let after=settle(s.football,r.replay.result);
+ const shortage=rosterShortage(r.state.rosters);
+ // Only a single-team shortage after a real play can settle as a forfeit.
+ // Preserve the real score separately; official score is adjusted only if needed.
+ if(after.match.phase!=='finished'&&shortage.length===1){
+  const loser=shortage[0],winner=opponent(loser),actual={...after.match.score};
+  const score={...actual,[winner]:Math.max(actual[winner],actual[loser]+1)};
+  if(score[winner]>255)throw Error('FORFEIT_SCORE_LIMIT');
+  after={...after,periodEnded:true,match:{...after.match,phase:'finished',quarter:4,seconds:0,score,forfeit:{loser,actualScore:actual}}};
+ }
  const receipt:CareerReceipt={intent:{...intent},before:s.football,after,replay:r.replay};
  const participation=new Map(s.participation.map(p=>[p.athleteId,{...p}]));
  for(const player of r.replay.lineup){const prior=participation.get(player.athleteId);if(prior&&prior.team!==player.team)throw Error('PARTICIPANT_CHANGED_TEAM');participation.set(player.athleteId,{athleteId:player.athleteId,team:player.team,plays:(prior?.plays??0)+1});}
