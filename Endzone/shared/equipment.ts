@@ -161,9 +161,15 @@ export function aiEquipmentAllowance(rating:number){
  const level=aiEquipmentLevel(Math.floor(rating));
  return level===1?75000:level===5?150000:level===15?300000:level===35?650000:1400000;
 }
-export function aiMatchGear(position:Position,rating:number){
+export function aiMatchGear(position:Position,rating:number,sponsorGearId?:unknown){
  const level=aiEquipmentLevel(Math.floor(rating));
  const loadout=selectAiEquipment(position,Math.floor(rating),aiEquipmentAllowance(rating));
+ if(sponsorGearId!=null){
+  if(typeof sponsorGearId!=='string')throw Error('INVALID_AI_SPONSOR_GEAR');
+  const item=gearById(sponsorGearId);
+  if(!item||!canEquip(item,position,level))throw Error('INVALID_AI_SPONSOR_GEAR');
+  loadout[item.slot]=item.id;
+ }
  const bonuses=equipmentBonuses(loadout,Object.values(loadout),position,level);
  return {loadout,bonuses,appearance:gearAppearance(loadout)};
 }
