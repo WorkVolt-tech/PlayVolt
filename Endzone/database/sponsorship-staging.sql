@@ -102,4 +102,25 @@ create function public.endzone_sponsor_snapshot(p_slot int) returns jsonb langua
 create function public.endzone_accept_sponsor(p_slot int,p_request uuid,p_brand text,p_cash bigint,p_gift text default null) returns jsonb language sql security invoker set search_path='' as $$select endzone_private.endzone_accept_sponsor(p_slot,p_request,p_brand,p_cash,p_gift)$$;
 revoke all on function public.endzone_sponsor_snapshot(int),public.endzone_accept_sponsor(int,uuid,text,bigint,text) from public,anon,authenticated;
 grant execute on function public.endzone_sponsor_snapshot(int),public.endzone_accept_sponsor(int,uuid,text,bigint,text) to authenticated;
+create or replace function endzone_private.endzone_wallet_snapshot(p_slot int) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=endzone_private.recruitment_account(); result jsonb;
+begin
+ select jsonb_build_object('balanceCents',a.wallet_cents,'history',coalesce((select jsonb_agg(to_jsonb(t) order by t."paidAt" desc,t."paymentId") from (
+ select z.* from (
+ select p.payment_id as "paymentId",case when p.installment=0 then 'signing_bonus' else 'salary' end as kind,p.installment,p.amount_cents as "amountCents",p.wallet_after_cents as "balanceAfterCents",p.paid_at as "paidAt"
+ from endzone_private.endzone_contract_payments p join endzone_private.endzone_contracts c on c.contract_id=p.contract_id
+ where c.athlete_user=u and c.athlete_slot=p_slot
+ union all
+ select r.payment_id,'severance',null::int,r.amount_cents,r.wallet_after_cents,r.paid_at
+ from endzone_private.endzone_release_payments r join endzone_private.endzone_contracts c on c.contract_id=r.contract_id
+ where c.athlete_user=u and c.athlete_slot=p_slot
+ union all
+ select c.contract_id,'sponsorship_income',null::int,c.signing_cents,c.balance_after_cents,c.starts_at
+ from endzone_private.endzone_sponsor_contracts c where c.user_id=u and c.subject_slot=p_slot
+ ) z order by z."paidAt" desc,z."paymentId" limit 100
+ ) t),'[]'::jsonb)) into result from public.endzone_athletes a where a.user_id=u and a.slot=p_slot;
+ if not found then raise exception 'ATHLETE_REQUIRED';end if;
+ return result;
+end$$;
 commit;
