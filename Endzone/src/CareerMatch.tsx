@@ -83,7 +83,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
   {state&&display&&frame?<div className="online-game">
    <div className="practice-score"><span>{selection.homeTeam} <b>{display.score.home}</b></span><span>{display.overtimePeriod?`OT${display.overtimePeriod}`:`Q${display.quarter}`} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {selection.awayTeam}</span></div>
    <div className="practice-status"><span>{fr?'Jeu':'Play'} {state.round} · {state.team===state.football.possession?p.offense:p.defense}</span><span>{p.down} {display.down} · {Math.ceil(yardsToGo(display))} {p.yard}</span></div>
-   <Field frame={frame} match={playing&&replay?replay.before:display} full={full} label={p.field}/>
+   <Field frame={frame} match={playing&&replay?replay.before:display} full={full} label={p.field} sponsors={state.sponsors}/>
    <div className="online-actions">
     <div className="practice-event" role="status">{playing?(event?eventCopy[lang][event.kind]:p.running):result?(result==='no-contest'?(fr?'Match sans résultat : effectifs insuffisants':'No contest: insufficient eligible players'):result==='overtime'?(fr?'Prolongation non activée':'Overtime not enabled'):result==='win'?(fr?'Victoire':'Victory'):result==='loss'?(fr?'Défaite':'Defeat'):(fr?'Égalité':'Tie')):state.ownChoice?(fr?'Choix verrouillé · attente':'Choice locked · waiting'):replay?outcomeCopy[lang][replay.after.outcome]:p.ready}</div>
     {['roster-review','aborting'].includes(state.rewardState)&&<p role="alert">{fr?'Match suspendu : effectif médicalement insuffisant.':'Match suspended: insufficient medically eligible players.'}</p>}
