@@ -35,7 +35,7 @@ begin
  if exists(select 1 from endzone_private.endzone_ai_payroll_seasons where coach_user=p_coach and closing_match_id=p_closing_match) then raise exception 'SEASON_ALREADY_USED';end if;
  if exists(select 1 from endzone_private.endzone_match_roster_locks where franchise_user=p_coach) then raise exception 'ROSTER_LOCKED';end if;
  select * into m from endzone_private.endzone_match_rosters where match_id=p_closing_match and status='settled' and p_coach in(home_user,away_user);
- if not found or not exists(select 1 from endzone_private.endzone_registered_match_receipts where match_id=p_closing_match) then raise exception 'CLOSING_MATCH_REQUIRED';end if;
+ if not found or not exists(select 1 from endzone_private.endzone_registered_match_receipts where match_id=p_closing_match) or not exists(select 1 from endzone_private.endzone_career_settlements where match_id=p_closing_match and p_coach in(home_user,away_user)) then raise exception 'CLOSING_MATCH_REQUIRED';end if;
  -- Calendar authority must call at rollover before roster changes. No client grant.
  select coalesce(sum(p.salary_cents),0) into total from public.endzone_roster_players p
  where p.user_id=p_coach and not exists(select 1 from endzone_private.endzone_contracts c where c.coach_user=p.user_id and c.roster_slot=p.slot and c.closed_at is null);
