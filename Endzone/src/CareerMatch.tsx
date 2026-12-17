@@ -52,7 +52,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  },[playing,round,lastTick]);
  useEffect(()=>{if(playing&&tick>=lastTick)setPlaying(false);},[playing,tick,lastTick]);
  async function choose(choice:CoachChoice['choice']){
-  const s=stateRef.current,abort=active.current;if(!s||!abort||abort.signal.aborted||inFlight.current||s.ownChoice||s.rewardState!=='in-progress'||!s.available.includes(choice)||playing||s.deadline!==null&&Date.now()>=s.deadline)return;
+  const s=stateRef.current,abort=active.current;if(!s||!abort||abort.signal.aborted||inFlight.current||s.ownChoice||s.rewardState!=='in-progress'||!(s.available as readonly CoachChoice['choice'][]).includes(choice)||playing||s.deadline!==null&&Date.now()>=s.deadline)return;
   if(pendingRef.current&&pendingRef.current.choice!==choice)return;
   const command=pendingRef.current??{round:s.round,requestId:crypto.randomUUID(),choice};
   pendingRef.current=command;setPending(command);inFlight.current=true;setBusy(true);setError('');
