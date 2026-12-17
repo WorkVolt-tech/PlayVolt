@@ -1,5 +1,5 @@
 import {direction,opponent,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
-import {formation,step,rng,blockAssignments,separatePlayers,resetContactPoses,attemptTackle,tackleReach,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
+import {formation,step,rng,blockAssignments,separatePlayers,resetContactPoses,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
 export type Attack='inside-run'|'short-pass'|'punt'|'field-goal'|'kickoff'|'extra-point'|'two-point';
 export function availableAttacks(m:Match):Attack[]{
  if(m.phase==='kickoff'||m.phase==='free-kick')return ['kickoff'];
@@ -41,6 +41,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  }
  let ball:Ball={x:originX,y:center,holder:kicker.id,flight:false};
  const frames:Frame[]=[],events:SimEvent[]=[],contacts:Contact[]=[];let tick=0;
+ const moveMemory:MoveMemory=new Map(),moveRandom=rng((seed^0x4d4f5645)>>>0);
  const tackleCooldown=new Map<string,number>(),blockMemory:BlockMemory=new Map(),engaged=new Set<string>();
  const record=(a:Athlete,b:Athlete,intensity:number)=>{if(options.trackContacts&&!contacts.some(c=>c.a===a.id&&c.b===b.id&&c.intensity>=intensity))contacts.push({a:a.id,b:b.id,intensity});};
  const emit=(kind:SimEvent['kind'],player?:string)=>events.push({tick,kind,player,spot:clamp(ball.x,0,100)});
@@ -151,8 +152,8 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   const elapsed=Math.ceil((tick-duration)*TICK_SECONDS);
   if((returner.x-(100-goal))*(-d)>=0)return finish('touchdown',resultAt(100-goal,elapsed),returner.id);
   const tackler=[...coverage,kicker].find(p=>!engaged.has(p.id)&&(tackleCooldown.get(p.id)??0)<=tick&&tackleReach(returner,p)!==null);
-  if(tackler){const dive=tackleReach(returner,tackler)==='dive';const made=attemptTackle(returner,tackler,random(),dive);record(tackler,returner,made?.9:.65);
-   if(tick<=duration+120&&returner.x>0&&returner.x<100&&returner.y>0&&returner.y<FIELD_WIDTH&&random()<(made?fumbleChance(returner,tackler,dive):dive?0:stripChance(returner,tackler))){if(!made)tackler.contactPose='strip';drop(false);continue;}
+  if(tackler){const dive=tackleReach(returner,tackler)==='dive';const move=chooseCarrierMove(returner,tackler,tick,-d,moveMemory,moveRandom,dive);const made=attemptTackle(returner,tackler,random(),dive,move?.modifier??0);if(move){applyCarrierMove(returner,tackler,move,made,tick,-d);events.push({tick,kind:move.kind,player:returner.id,spot:clamp(ball.x,0,100),moveSucceeded:!made});}record(tackler,returner,made?.9:.65);
+   if(tick<=duration+120&&returner.x>0&&returner.x<100&&returner.y>0&&returner.y<FIELD_WIDTH&&random()<((made?fumbleChance(returner,tackler,dive):dive?0:stripChance(returner,tackler))+moveFumbleRisk(returner,move))){if(!made)tackler.contactPose='strip';drop(false);continue;}
    if(made)return finish('tackle',resultAt(ball.x,elapsed),returner.id);tackleCooldown.set(tackler.id,tick+(dive?10:6));frame();}
   if(returner.y<=0||returner.y>=FIELD_WIDTH)return finish('out-of-bounds',resultAt(ball.x,elapsed),returner.id);
   if(tick%2===0&&frames.at(-1)?.tick!==tick)frame();
