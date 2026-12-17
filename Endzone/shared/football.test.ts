@@ -57,3 +57,21 @@ describe('football rule settlement',()=>{
   expect(()=>useTimeout(m,'home')).toThrow('TIMEOUT_UNAVAILABLE');
  });
 });
+
+describe('opt-in career overtime',()=>{
+ it('starts overtime after tied regulation and preserves play count',()=>{
+  const m={...start(),careerOvertime:true,quarter:4 as const,seconds:1};
+  const r=settle(m,{kind:'incomplete',elapsed:2});
+  expect(r.match.phase).toBe('kickoff');expect(r.match.overtimePeriod).toBe(1);expect(r.match.playNumber).toBe(m.playNumber+1);expect(r.periodEnded).toBe(true);
+ });
+ it('ends on the first score without an extra try',()=>{
+  const m={...start(95),careerOvertime:true,overtimePeriod:1,quarter:4 as const};
+  const r=play(m,{kind:'dead-ball',spot:100,elapsed:5});expect(r.phase).toBe('finished');expect(r.seconds).toBe(0);expect(winner(r)).toBe('home');expect(r.score.home).toBe(6);
+  const f=play(m,{kind:'field-goal',made:true,elapsed:4});expect(winner(f)).toBe('home');
+  const safety=play(m,{kind:'dead-ball',spot:0,elapsed:4});expect(winner(safety)).toBe('away');
+ });
+ it('continues a scoreless overtime drive into the next period',()=>{
+  const m={...start(),careerOvertime:true,overtimePeriod:1,quarter:4 as const,seconds:1};
+  const r=settle(m,{kind:'incomplete',elapsed:2});expect(r.match.overtimePeriod).toBe(2);expect(r.match.down).toBe(2);expect(r.match.seconds).toBe(m.quarterSeconds);expect(r.periodEnded).toBe(true);
+ });
+});
