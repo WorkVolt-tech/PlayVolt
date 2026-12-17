@@ -19,3 +19,9 @@ export function exchangeCost(credits:number,rate:number){
  if(!Number.isSafeInteger(credits)||credits<1||credits>1000000||!Number.isSafeInteger(rate)||rate<1||rate>1000000)throw Error('INVALID_EXCHANGE');
  return credits*rate;
 }
+
+// Initial catalog conversion is fixed independently of later exchange rate tuning.
+export function initialEquipmentCreditPrice(priceCents:number){
+ if(!Number.isSafeInteger(priceCents)||priceCents<=0)throw Error('INVALID_EQUIPMENT_PRICE');
+ return Math.ceil(priceCents/DEFAULT_CENTS_PER_CREDIT);
+}
