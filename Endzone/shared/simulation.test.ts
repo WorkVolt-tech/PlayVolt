@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
-import {simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -119,5 +119,33 @@ describe('aerial pass contests',()=>{
   expect(winner?.player.id).toBe(q.id);
   expect(winner?.contested).toBe(true);
   expect(contestCatch(p,[q],ball,()=>.999)).toBeNull();
+ });
+});
+
+describe('deflected forward passes',()=>{
+ it('requires real horizontal and vertical reach and respects fatigue',()=>{
+  const p=formation(start())[18];
+  Object.assign(p,{x:30,y:20,elevation:.6});
+  expect(deflectionChance(p,{x:30.3,y:20,height:2.3})).toBeGreaterThan(0);
+  expect(deflectionChance(p,{x:33,y:20,height:1})).toBe(0);
+  expect(deflectionChance(p,{x:30.3,y:20,height:3})).toBe(0);
+  expect(deflectionChance(p,{x:30.3,y:20,height:0})).toBe(0);
+ });
+ it('redirects without teleporting and returns toward the turf',()=>{
+  const b={x:30,y:20,height:1.5};
+  const values=[.9,.5,.5];let i=0;
+  const f=redirectPass(b,{x:20,y:20},12,()=>values[i++]);
+  expect(f.from).toEqual({x:30,y:20});expect(f.to.y).not.toBe(20);
+  expect(tippedHeight(f,0)).toBe(1.5);expect(tippedHeight(f,1)).toBeCloseTo(.12);
+  expect(f.duration).toBeGreaterThanOrEqual(6);
+ });
+ it('allows a different offensive player or defender to secure a redirected pass',()=>{
+  const players=formation(start()),p=players[7],q=players[8],d=players[18];
+  Object.assign(p,{x:20,y:20});Object.assign(q,{x:30,y:20});Object.assign(d,{x:40,y:20});
+  const b={x:30,y:20,height:1};
+  expect(contestCatch([p,q],[d],b,()=>0)?.player.id).toBe(q.id);
+  Object.assign(d,{x:30,y:20});d.rating.interception=100;
+  expect(contestCatch([p,q],[d],b,()=>0)?.player.id).toBe(d.id);
+  expect(contestCatch([p,q],[d],b,()=>.999)).toBeNull();
  });
 });
