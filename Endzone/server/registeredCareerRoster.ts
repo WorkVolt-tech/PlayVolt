@@ -3,6 +3,7 @@ import {positions,positionAttributes,attributeCap,type Position} from '../shared
 import {validMatchSkills,validMatchSpecialization,type MatchSpecialization,type MatchSkills} from '../shared/athleteSkills';
 import {TRAITS,type Trait} from '../shared/athleteTraining';
 import {frozenGear,effectiveGearAttributes,gearAppearance,aiMatchGear,MANUFACTURERS,type ManufacturerId} from '../shared/equipment';
+import {PERSONALITIES,validLifestyleInputs,lifestyleMood,lifestyleBehavior,type Personality,type LifestyleInputs} from '../shared/lifestyleMood';
 import type {Health} from '../shared/athleteHealth';
 import type {CareerPlayer,CareerRoster} from '../shared/careerScrimmage';
 import {createCareerSession} from './careerSession';
@@ -10,7 +11,7 @@ import {validBehaviorProgress,validCoachRelationship,type BehaviorProgress,type 
 import {validLeadership,type LeadershipProfile} from '../shared/coachDiscipline';
 import type {StaffSupport} from '../shared/staff';
 import type {Team} from '../shared/football';
-export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null;specialization?:number|null;specializationRank?:number|null;equipment?:unknown;aiSponsorGear?:unknown};
+export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null;specialization?:number|null;specializationRank?:number|null;equipment?:unknown;aiSponsorGear?:unknown;lifestyle?:{personality:Personality;inputs:LifestyleInputs}|null};
 export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];sponsors?:Partial<Record<Team,ManufacturerId|null>>;support?:Record<Team,StaffSupport>;leadership?:Record<Team,LeadershipProfile>};
 export type PlayerBinding={id:string;team:Team;rosterUser:string;slot:number;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;healthRevision:number;progressionRevision:number|null};
 const number=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -52,6 +53,13 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
     const skill=skillKeys[p.position].reduce((n,k)=>n+attrs[k],0)/skillKeys[p.position].length;
     const acceleration=attrs.acceleration??attrs.agility??attrs.reaction??attrs.footwork??attrs.speed;
     player={id:p.id,position:p.position,depth:p.depth,specialization,appearance:gearAppearance(loadout),ratings:{skills:p.skills??undefined,speed:attrs.speed,acceleration,strength:attrs.kickPower??attrs.throwPower??attrs.strength,skill:Math.min(100,skill+(attrs.intelligence-base.intelligence)*.5),discipline:attrs.discipline,composure:Math.min(100,(attrs.composure??70)+(attrs.confidence-base.confidence)*.5),agility:attrs.agility,jumping:attrs.jumping,catching:attrs.catching,interception:attrs.interception,elusiveness:attrs.elusiveness,power:attrs.power,ballSecurity:attrs.ballSecurity},stamina:attrs.stamina,durability:attrs.durability,trait:p.trait,health:structuredClone(p.health)};
+   }
+   if(p.lifestyle!=null){
+    if(p.contractId===null||!PERSONALITIES.includes(p.lifestyle.personality)||!validLifestyleInputs(p.lifestyle.inputs))throw Error('INVALID_LIFESTYLE_SNAPSHOT');
+    const mood=lifestyleMood(p.lifestyle.personality,p.lifestyle.inputs),effect=lifestyleBehavior(mood);
+    player.ratings.composure=Math.min(100,(player.ratings.composure??70)+effect.composure);
+    player.ratings.temperament=Math.max(0,(player.ratings.temperament??70)-effect.egoPressure*3);
+    player.lifestyleMorale=Math.min(100,70+effect.confidence+Math.floor((mood.happiness-50)/8));
    }
    if(p.behaviorProgress!==undefined){if(!validBehaviorProgress(p.behaviorProgress))throw Error('INVALID_BEHAVIOR_PROGRESS');player.behaviorProgress=structuredClone(p.behaviorProgress);}
    if(p.relationship!==undefined){if(!validCoachRelationship(p.relationship))throw Error('INVALID_COACH_RELATIONSHIP');player.relationship=structuredClone(p.relationship);}
