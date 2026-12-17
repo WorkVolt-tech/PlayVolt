@@ -46,11 +46,11 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  const record=(a:Athlete,b:Athlete,intensity:number)=>{if(options.trackContacts&&!contacts.some(c=>c.a===a.id&&c.b===b.id&&c.intensity>=intensity))contacts.push({a:a.id,b:b.id,intensity});};
  const emit=(kind:SimEvent['kind'],player?:string)=>events.push({tick,kind,player,spot:clamp(ball.x,0,100)});
  const frame=()=>{const f:Frame={tick,players:players.map(({rating:_,...p})=>({...p})),ball:{...ball}};if(frames.at(-1)?.tick===tick)frames[frames.length-1]=f;else frames.push(f);};
- const finish=(kind:SimEvent['kind'],result:Result,player?:string):Replay=>{ball.flight=false;emit(kind,player);frame();return {seed,frames,events,result,endReason:kind,...(options.trackContacts?{contacts}:{})};};
+ const finish=(kind:SimEvent['kind'],result:Result,player?:string):Replay=>{ball.flight=false;ball.height=ball.holder?players.find(p=>p.id===ball.holder)?.elevation??0:0;emit(kind,player);frame();return {seed,frames,events,result,endReason:kind,...(options.trackContacts?{contacts}:{})};};
  emit('snap',kicker.id);frame();
  for(tick=1;tick<=duration;tick++){
   const progress=tick/duration;
-  ball={x:clamp(originX+(landing.x-originX)*progress,-10,110),y:center+(landing.y-center)*progress,holder:null,flight:true};
+  ball={x:clamp(originX+(landing.x-originX)*progress,-10,110),y:center+(landing.y-center)*progress,holder:null,flight:true,height:4*(scoring?12:kickoff?14:16)*progress*(1-progress)};
   if(tick===1){kicker.ballPose='kick';kicker.ballPoseUntil=8;kicker.ballPoseAngle=Math.atan2(landing.y-center,landing.x-originX)*180/Math.PI;emit('kick',kicker.id);}
   if(tick>=8){delete kicker.ballPose;delete kicker.ballPoseUntil;delete kicker.ballPoseAngle;}
   engaged.clear();resetContactPoses(players);advanceAirborne(players,tick);
@@ -102,7 +102,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  if(dist(returner,ball)>2.5)return finish('whistle',resultAt(ball.x,Math.ceil(duration*TICK_SECONDS)));
  returner.ballPose='receive';returner.ballPoseUntil=tick+5;returner.ballPoseAngle=d===1?180:0;
  if(ball.x>0&&ball.x<100&&random()<clamp(.012+(75-returner.rating.skill)*.001,.005,.10))drop(true);
- else {ball={x:returner.x,y:returner.y,holder:returner.id,flight:false};emit('return',returner.id);frame();}
+ else {ball={x:returner.x,y:returner.y,holder:returner.id,flight:false,height:returner.elevation??0};emit('return',returner.id);frame();}
  for(tick=duration+1;tick<=duration+125;tick++){
   if(looseState.current){
    resetContactPoses(players);advanceAirborne(players,tick);
@@ -148,7 +148,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   lanes.sort((a,b)=>score(b)-score(a));step(returner,lanes[0]);
   for(const p of [...coverage,kicker])step(p,{x:returner.x+returner.vx*.25,y:returner.y+returner.vy*.25},engaged.has(p.id)?.18:1);
   separatePlayers(players);
-  ball={x:returner.x,y:returner.y,holder:returner.id,flight:false};
+  ball={x:returner.x,y:returner.y,holder:returner.id,flight:false,height:returner.elevation??0};
   const elapsed=Math.ceil((tick-duration)*TICK_SECONDS);
   if((returner.x-(100-goal))*(-d)>=0)return finish('touchdown',resultAt(100-goal,elapsed),returner.id);
   const tackler=[...coverage,kicker].find(p=>!engaged.has(p.id)&&(tackleCooldown.get(p.id)??0)<=tick&&tackleReach(returner,p)!==null);
