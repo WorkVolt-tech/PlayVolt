@@ -129,7 +129,7 @@ export function effectiveGearAttributes(base:Readonly<Record<string,number>>,loa
  }
  return attrs;
 }
-export type GearAppearance=Partial<Record<EquipmentSlot,string>>&{brands?:Partial<Record<EquipmentSlot,ManufacturerId>>};
+export type GearAppearance=Partial<Record<EquipmentSlot,string>>&{skinTone?:string;brands?:Partial<Record<EquipmentSlot,ManufacturerId>>};
 export function gearAppearance(loadout:GearLoadout):GearAppearance{
  const appearance:GearAppearance={},brands:NonNullable<GearAppearance['brands']>={};
  for(const slot of EQUIPMENT_SLOTS){
