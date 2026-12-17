@@ -36,7 +36,7 @@ export function Sponsorships({lang,slot=0,onChanged}:{lang:'en'|'fr';slot?:numbe
  <small>{fr?'Les objectifs individuels exigent au moins cinq jeux, aucune faute personnelle ou délibérée et aucune expulsion. Seuls les matchs de carrière terminés pendant le contrat comptent.':'Athlete objectives require at least five plays, no personal or deliberate fouls, and no ejection. Only verified career matches started and completed during the term count.'}</small>
  <h4>{fr?'Offres des fabricants':'Manufacturer offers'}</h4>
  <div style={{display:'grid',gap:8,maxHeight:420,overflowY:'auto'}}>{snapshot.offers.map(o=><article key={o.brand} style={{border:'1px solid #475569',borderRadius:8,padding:10,display:'grid',gap:4}}>
- <strong>{name(o.brand)}{o.renewal?' · '+(fr?'Renouvellement':'Renewal'):''}</strong><span>+{money(o.cashCents)} {fr?'crédits virtuels':'virtual credits'} · {o.days} {fr?'jours':'days'}</span>
+ <strong>{name(o.brand)}{o.renewal?' · '+(fr?'Renouvellement':'Renewal'):''}</strong><span>+{money(o.cashCents)} {fr?'argent virtuel':'virtual money'} · {o.days} {fr?'jours':'days'}</span>
  {!!o.objectiveTarget&&<small>{objectiveLabel}: {o.objectiveTarget} · {fr?'Prime':'Bonus'} +{money(o.objectiveBonusCents??0)} {fr?'à l’objectif atteint':'on completion'}</small>}
  {o.giftId&&<span>{fr?'Cadeau permanent':'Permanent gift'}: {gearById(o.giftId)?.name??o.giftId}</span>}
  <small>{team?(fr?'Réputation / victoires requises':'Required reputation / wins')+': '+o.minReputation+' / '+o.minWins:(fr?'Niveau / matchs admissibles requis':'Required level / qualifying matches')+': '+o.minLevel+' / '+o.minMatches}</small>
