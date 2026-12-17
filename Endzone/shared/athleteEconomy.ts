@@ -13,3 +13,9 @@ export function economyDelta(kind:'exchange'|'equipment'|'skill_points'|'lifesty
  if(!validAthleteBalances(result))throw Error('INSUFFICIENT_BALANCE_OR_LIMIT');
  return result;
 }
+
+export const DEFAULT_CENTS_PER_CREDIT=1000;
+export function exchangeCost(credits:number,rate:number){
+ if(!Number.isSafeInteger(credits)||credits<1||credits>1000000||!Number.isSafeInteger(rate)||rate<1||rate>1000000)throw Error('INVALID_EXCHANGE');
+ return credits*rate;
+}
