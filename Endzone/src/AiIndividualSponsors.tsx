@@ -1,10 +1,12 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {db} from './db';
 import {MANUFACTURERS,gearById} from '../shared/equipment';
+import {VEHICLES} from '../shared/vehicles';
+import {PROPERTIES} from '../shared/properties';
 import type {RosterPlayer} from '../shared/coachRoster';
 type Offer={brand:string;days:number;cashCents:number;giftId:string|null;giftValueCents:number;renewal:boolean;eligible:boolean};
 type Term={contractId:string;brand:string;cashCents:number;giftId:string|null;startsAt:string;endsAt:string;active:boolean};
-type Snapshot={slot:number;rating:number;matches:number;walletCents:number;offers:Offer[];contracts:Term[]};
+type Snapshot={slot:number;rating:number;matches:number;walletCents:number;credits?:number;personality?:string|null;assets?:{kind:string;id:string;moneyCents:number;credits:number}[];lastDecision?:{kind:string;id?:string;credits?:number}|null;offers:Offer[];contracts:Term[]};
 type Intent={p_slot:number;p_request:string;p_brand:string;p_cash:number;p_gift:string|null};
 const valid=(v:unknown,slot:number):v is Snapshot=>!!v&&typeof v==='object'&&(v as Snapshot).slot===slot&&Array.isArray((v as Snapshot).offers)&&Array.isArray((v as Snapshot).contracts)&&Number.isSafeInteger((v as Snapshot).matches)&&Number.isSafeInteger((v as Snapshot).walletCents);
 const brand=(id:string)=>MANUFACTURERS.find(m=>m.id===id)?.name??id;
@@ -30,13 +32,16 @@ export function AiIndividualSponsors({lang,players}:{lang:'en'|'fr';players:read
  }
  const disabled=busy||!!pending.current;
  return <section className="coach-allocation"><button type="button" aria-expanded={open} disabled={disabled} onClick={()=>setOpen(v=>!v)}>{fr?'Commandites individuelles IA':'Individual AI sponsorships'}</button>{open&&<>
- <small>{fr?'Contrats personnels indépendants de la commandite d’équipe. Les crédits appartiennent à l’athlète IA.':'Personal contracts independent of team sponsorships. Credits belong to the AI athlete.'}</small>
+ <small>{fr?'Contrats personnels indépendants de la commandite d’équipe. L’argent et les crédits appartiennent à l’athlète IA.':'Personal contracts independent of team sponsorships. Money and credits belong to the AI athlete.'}</small>
  <label>{fr?'Athlète IA':'AI athlete'}<select value={selected?slot:0} disabled={disabled} onChange={e=>{setSlot(Number(e.target.value));setData(null);setConfirm(null);setNotice('');}}><option value={0}>{fr?'Choisir un joueur':'Choose a player'}</option>{ai.map(p=><option key={p.slot} value={p.slot}>{p.name} · {p.position} · {p.rating}</option>)}</select></label>
  {selected&&status==='loading'&&<p role="status">{fr?'Chargement…':'Loading…'}</p>}
  {selected&&status==='missing'&&<p>{fr?'Activation de la base requise.':'Database activation required.'}</p>}
  {selected&&status==='error'&&<p role="alert">{fr?'Commandites indisponibles.':'Sponsorships unavailable.'}</p>}
  {selected&&data?.slot===slot&&status==='ready'&&<>
  <p>{fr?'Note':'Rating'} {data.rating} · {fr?'Matchs joués':'Matches played'} {data.matches} · {fr?'Portefeuille IA':'AI wallet'} {money(data.walletCents)}</p>
+ {data.credits!==undefined&&<><p>{fr?'Crédits':'Credits'}: {data.credits.toLocaleString()} · {fr?'Personnalité':'Personality'}: {data.personality??'—'}</p><small>{fr?'Décisions autonomes tous les trois matchs disputés.':'Autonomous spending reviews every three participated matches.'}</small>
+ {data.lastDecision&&<p>{fr?'Dernière décision':'Last decision'}: {({save:fr?'Épargner':'Save',exchange:fr?'Acheter des crédits':'Buy credits',equipment:fr?'Équipement':'Equipment',vehicle:fr?'Véhicule':'Vehicle',property:fr?'Propriété':'Property'} as Record<string,string>)[data.lastDecision.kind]??data.lastDecision.kind}</p>}
+ <details><summary>{fr?'Biens personnels':'Personal assets'} ({data.assets?.length??0})</summary>{data.assets?.map(a=><div key={a.kind+':'+a.id} className="coach-item"><span>{a.kind==='equipment'?gearById(a.id)?.name??a.id:a.kind==='vehicle'?VEHICLES.find(v=>v.id===a.id)?.brand+' '+(VEHICLES.find(v=>v.id===a.id)?.model??a.id):PROPERTIES.find(p=>p.id===a.id)?.name??a.id}</span><small>{a.credits?a.credits+' '+(fr?'crédits':'credits'):money(a.moneyCents)}</small></div>)}</details></>}
  <h4>{fr?'Contrats':'Contracts'}</h4>{!data.contracts.length&&<small>{fr?'Aucun contrat.':'No contracts yet.'}</small>}
  {data.contracts.map(c=><div key={c.contractId} className="coach-item"><div><strong>{brand(c.brand)}</strong><p>{c.active?(fr?'Actif':'Active'):(fr?'Expiré':'Expired')} · {fr?'Fin':'Ends'} {new Date(c.endsAt).toLocaleDateString(fr?'fr-CA':'en-CA')}</p><small>+{money(c.cashCents)}{c.giftId?' · '+(gearById(c.giftId)?.name??c.giftId):''}</small></div></div>)}
  <h4>{fr?'Offres individuelles':'Individual offers'}</h4>
