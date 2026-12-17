@@ -24,29 +24,32 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
   <rect x="0" y="0" width="100" height={FIELD_WIDTH} fill="none" stroke="#e8f9e8" strokeWidth=".28"/>
   {frame.players.map(p=>{
    const contact=frame.players.find(q=>q.id===p.contactTarget),braced=!!p.contactPose&&!!contact;
-   const angle=braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:Math.abs(p.vx)+Math.abs(p.vy)>.1?Math.atan2(p.vy,p.vx)*180/Math.PI:(direction(p.team)===1?0:180);
+   const gesture=!braced&&p.ballPose&&frame.tick<(p.ballPoseUntil??0)?p.ballPose:undefined;
+   const throwing=gesture==='throw',receiving=gesture==='receive',handoff=gesture==='handoff',kicking=gesture==='kick';
+   const angle=gesture&&p.ballPoseAngle!==undefined?p.ballPoseAngle:braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:Math.abs(p.vx)+Math.abs(p.vy)>.1?Math.atan2(p.vy,p.vx)*180/Math.PI:(direction(p.team)===1?0:180);
    const home=p.team==='home',big=p.role==='OL'||p.role==='DL',c=home?'#49bdf7':'#f16b72',helmet=home?'#c7f5ff':'#ffe3e3';
    const carrier=frame.ball.holder===p.id,down=p.contactPose==='down',tackling=p.contactPose==='tackle',miss=p.contactPose==='miss',stumble=p.contactPose==='stumble';
    // Replay-clock driven gait: pause and rewind preserve the same pose.
-   const speed=Math.hypot(p.vx,p.vy),stride=Math.min(1,speed/7),moving=!braced&&speed>.18;
+   const speed=Math.hypot(p.vx,p.vy),stride=Math.min(1,speed/7),moving=!braced&&!gesture&&speed>.18;
    const phase=(p.id.charCodeAt(0)+Number(p.id.slice(1)||0)*.73)+frame.tick*.1*Math.PI*2*(1.6+stride*1.5);
    const swing=moving?Math.sin(phase)*stride*(big?.36:.55):0;
    const bob=moving?Math.abs(Math.sin(phase))*stride*.10:0;
-   const leftHand=.69+swing,rightHand=carrier?.47:.69-swing;
-   const rightY=carrier?.48:.75;
+   const leftHand=receiving||handoff?1.18:throwing?.55:.69+swing,rightHand=throwing?1.45:receiving||handoff?1.18:carrier?.47:.69-swing;
+   const leftY=receiving||handoff?-.38:-.75,rightY=throwing?.28:receiving||handoff?.38:carrier?.48:.75;
    return <g key={p.id} transform={'translate('+p.x+' '+p.y+')'}>
     <ellipse rx="1.05" ry=".75" fill="#092c20" opacity=".55" transform="translate(.18 .22)"/>
     {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
     {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
     <g transform={'rotate('+(angle+(down?90:stumble?25:miss?-25:0))+') scale('+(down?'1.65 .72':tackling?'1.25 .85':miss?'1.35 .7':moving?(1+stride*.10)+' '+(1-stride*.045):'1 1')+')'}>
+     {kicking&&<g stroke={c} strokeWidth=".48" strokeLinecap="round"><path d="M-.52 -.4L-1.15 -.55" /><path d="M-.52 .42Q.15 .45 1.45 .25" fill="none"/><path d="M1.45 .25l.25 -.04" stroke="#182e3b"/></g>}
      {moving&&<g fill="none" stroke={c} strokeWidth=".43" strokeLinecap="round">
        <path d={`M-.48 -.42 Q${-.82+swing*.45} -.49 ${-1.05+swing} -.48 M-.48 .42 Q${-.82-swing*.45} .49 ${-1.05-swing} .48`}/>
        <path d={`M${-1.05+swing} -.48h-.22 M${-1.05-swing} .48h-.22`} stroke="#182e3b" strokeWidth=".31"/>
      </g>}
      {braced&&!down&&<path d="M-.95 -.52L-1.38 -.84 M-.95 .52L-1.38 .84" stroke={c} strokeWidth=".42" strokeLinecap="round"/>}
      <rect x="-.7" y={big?-1.02:-.84} width="1.25" height={big?2.04:1.68} rx=".42" fill={c} stroke="#102335" strokeWidth=".13"/>
-     <path d={braced?(p.contactPose==='shed'?'M-.15 -.88 Q.65 -1.25 1.1 -.95 M-.15 .88 Q.45 .95 .9 .35':'M-.15 -.88 Q.55 -.83 1.12 -.48 M-.15 .88 Q.55 .83 1.12 .48'):`M-.15 -.88 Q${.15+swing*.5} -1.08 ${leftHand} -.75 M-.15 .88 Q${.15-swing*.5} ${carrier?.74:1.08} ${rightHand} ${rightY}`} fill="none" stroke={c} strokeWidth=".48" strokeLinecap="round"/>
-     <circle cx={braced?1.12:leftHand} cy={braced?(p.contactPose==='shed'?-.95:-.48):-.75} r=".19" fill="#f2e1c5"/><circle cx={braced?(p.contactPose==='shed'?.9:1.12):rightHand} cy={braced?(p.contactPose==='shed'?.35:.48):rightY} r=".19" fill="#f2e1c5"/>
+     <path d={braced?(p.contactPose==='shed'?'M-.15 -.88 Q.65 -1.25 1.1 -.95 M-.15 .88 Q.45 .95 .9 .35':'M-.15 -.88 Q.55 -.83 1.12 -.48 M-.15 .88 Q.55 .83 1.12 .48'):`M-.15 -.88 Q${.15+swing*.5} -1.08 ${leftHand} ${leftY} M-.15 .88 Q${.15-swing*.5} ${carrier?.74:1.08} ${rightHand} ${rightY}`} fill="none" stroke={c} strokeWidth=".48" strokeLinecap="round"/>
+     <circle cx={braced?1.12:leftHand} cy={braced?(p.contactPose==='shed'?-.95:-.48):leftY} r=".19" fill="#f2e1c5"/><circle cx={braced?(p.contactPose==='shed'?.9:1.12):rightHand} cy={braced?(p.contactPose==='shed'?.35:.48):rightY} r=".19" fill="#f2e1c5"/>
      <ellipse cx={.38+bob} rx=".57" ry=".53" fill={helmet} stroke="#13283c" strokeWidth=".12"/>
      <path d="M-.06 0H.83" stroke={home?'#2479b1':'#a82e40'} strokeWidth=".18"/><path d="M.82 -.32v.64" stroke="#263746" strokeWidth=".17"/>
     </g>
