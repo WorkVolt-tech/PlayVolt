@@ -1,13 +1,13 @@
 import React,{useState} from 'react';
-import {categoryOf,groupsFor,type PlayCategory} from '../shared/playbook';
+import {isAttack,categoryOf,groupsFor,type PlayCategory} from '../shared/playbook';
 import type {Play} from '../shared/matchRoom';
-import {attackCopy,practiceCopy} from './practiceCopy';
+import {attackCopy,defenseCopy} from './practiceCopy';
 const names={en:{run:'Rushing',pass:'Passing',option:'Options',trick:'Trick plays',special:'Special teams',defense:'Defense'},fr:{run:'Courses',pass:'Passes',option:'Options',trick:'Jeux truqués',special:'Unités spéciales',defense:'Défense'}};
 export function PlaybookPicker<P extends Play>({lang,choices,selected,disabled,onChoose,isDisabled}:{lang:'en'|'fr';choices:readonly P[];selected?:Play|null;disabled?:boolean;onChoose:(p:P)=>void;isDisabled?:(p:P)=>boolean}){
  const [category,setCategory]=useState<PlayCategory|null>(null);
  const groups=groupsFor(choices);
  const active=groups.find(g=>g.category===category)??groups.find(g=>selected&&g.category===categoryOf(selected))??groups[0];
- const label=(p:Play)=>p==='zone'?practiceCopy[lang].zone:p==='man'?practiceCopy[lang].man:attackCopy[lang][p];
+ const label=(p:Play)=>isAttack(p)?attackCopy[lang][p]:defenseCopy[lang][p];
  if(!active)return null;
  return <div className="playbook-picker" style={{display:'grid',gap:6,minWidth:0,width:'100%'}}>
   {groups.length>1&&<div role="group" aria-label={lang==='en'?'Play categories':'Catégories de jeux'} style={{display:'flex',flexWrap:'wrap',gap:4}}>{groups.map(g=><button type="button" key={g.category} aria-pressed={g.category===active.category} onClick={()=>setCategory(g.category)} style={{fontSize:12,padding:'6px 8px',minHeight:32}}>{names[lang][g.category]}</button>)}</div>}
