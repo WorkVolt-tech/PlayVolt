@@ -129,9 +129,15 @@ export function effectiveGearAttributes(base:Readonly<Record<string,number>>,loa
  }
  return attrs;
 }
-export type GearAppearance=Partial<Record<EquipmentSlot,string>>;
+export type GearAppearance=Partial<Record<EquipmentSlot,string>>&{brands?:Partial<Record<EquipmentSlot,ManufacturerId>>};
 export function gearAppearance(loadout:GearLoadout):GearAppearance{
- return Object.fromEntries(EQUIPMENT_SLOTS.flatMap(slot=>{const id=loadout[slot],g=id?gearById(id):undefined;return g&&g.slot===slot?[[slot,g.color]]:[];}));
+ const appearance:GearAppearance={},brands:NonNullable<GearAppearance['brands']>={};
+ for(const slot of EQUIPMENT_SLOTS){
+  const id=loadout[slot],g=id?gearById(id):undefined;
+  if(g&&g.slot===slot){appearance[slot]=g.color;brands[slot]=g.manufacturer;}
+ }
+ if(Object.keys(brands).length)appearance.brands=brands;
+ return appearance;
 }
 
 // AI-only equipment policy. Rating is a roster rating, not earned human XP.
