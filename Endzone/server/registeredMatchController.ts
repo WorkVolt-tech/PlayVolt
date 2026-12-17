@@ -87,6 +87,13 @@ export class RegisteredMatchController {
    return {...view(next,side),duplicate:false};
   });
  }
+ // Private scheduler projection; no identities or roster data needed by alarm.
+ async scheduledMatch(){
+  return this.store.transaction(async tx=>{
+   const r=await tx.get<MatchRecord>(key);
+   return r?{id:r.session.id,deadline:r.deadline??null,rewardState:r.rewardState,plays:r.session.football.playNumber}:null;
+  });
+ }
  // Trusted clock only. Preserve submitted choices and fill missing sides with legal AI calls.
  async advanceExpired(matchId:string):Promise<boolean>{
   return this.store.transaction(async tx=>{
