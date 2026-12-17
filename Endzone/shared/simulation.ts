@@ -5,7 +5,7 @@ export type Defense='zone'|'man';
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
 export type Rating={speed:number;acceleration:number;strength:number;skill:number};
-export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick';ballPoseUntil?:number;ballPoseAngle?:number};
+export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch';ballPoseUntil?:number;ballPoseAngle?:number};
 export type Ball=Point&{holder:string|null;flight:boolean};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
 export type SimEvent={tick:number;kind:'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'touchback';player?:string;spot:number};
@@ -82,10 +82,15 @@ export function blockAssignments(blockers:Athlete[],defenders:Athlete[],carrier:
  }
 }
 // Shared contact outcome: ratings determine the chance; the caller owns the seeded RNG.
-export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number){
- const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004,.15,.9);
+export function tackleReach(carrier:Athlete,defender:Athlete){
+ const distance=dist(carrier,defender),dx=carrier.x-defender.x,dy=carrier.y-defender.y;
+ const closing=distance>0?(defender.vx*dx+defender.vy*dy)/distance:0;
+ return distance<=1.25?'normal':distance<=1.9&&closing>=3.5?'dive':null;
+}
+export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=false){
+ const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?.16:0),.15,.9);
  const made=roll<chance;
- carrier.contactPose=made?'down':'stumble';defender.contactPose=made?'tackle':'miss';
+ carrier.contactPose=made?'down':'stumble';defender.contactPose=dive?(made?'dive':'dive-miss'):(made?'tackle':'miss');
  carrier.contactTarget=defender.id;defender.contactTarget=carrier.id;
  if(made){carrier.vx=0;carrier.vy=0;defender.vx=0;defender.vy=0;}
  else{carrier.vx*=.72;carrier.vy*=.72;defender.vx*=.25;defender.vy*=.25;}
@@ -203,8 +208,11 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        const rec:Athlete=off.find(p=>p.id===f.target)!;
        const defender=nearest(ball,def);
        const dr=dist(ball,defender),rr=dist(ball,rec);
-       if(dr<=1.65&&(rr>1.9||random()<clamp(.15+(defender.rating.skill-rec.rating.skill)*.008,.05,.65))){gesture(defender,'receive',f.from,5);delete rec.ballPose;holder=defender;turned=true;flight=null;attach();emit('interception',defender);}
-       else if(rr<=2.0&&random()<clamp(.45+rec.rating.skill*.005-(dr<2?.18:0),.1,.98)){gesture(rec,'receive',f.from,5);holder=rec;flight=null;attach();emit('catch',rec);}
+       const reach=2+Math.max(0,rec.rating.skill-60)*.012;
+       const contested=dr<2.4;
+       const jump=rr>1.45||contested;
+       if(dr<=1.65&&(rr>1.9||random()<clamp(.15+(defender.rating.skill-rec.rating.skill)*.008,.05,.65))){gesture(defender,dr>1.35||contested?'jump-catch':'receive',f.from,5);delete rec.ballPose;holder=defender;turned=true;flight=null;attach();emit('interception',defender);}
+       else if(rr<=reach&&random()<clamp(.45+rec.rating.skill*.005-(contested? .14+defender.rating.skill*.001:0)-(rr>2?.12:0),.1,.98)){gesture(rec,jump?'jump-catch':'receive',f.from,5);holder=rec;flight=null;attach();emit('catch',rec);}
        else{flight=null;ball.flight=false;return finish('incomplete',rec,true);}
      }
    }
@@ -216,12 +224,12 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      const tacklers=turned?off:def;
      for(const q of tacklers){
        if(engaged.has(q.id)||(tackleCooldown.get(q.id)??0)>tick){contacts.delete(q.id);continue;}
-       if(dist(carrier,q)>1.25){contacts.delete(q.id);continue;}
+       const reach=tackleReach(carrier,q);if(!reach){contacts.delete(q.id);continue;}
        const n=(contacts.get(q.id)??0)+1;contacts.set(q.id,n);
-       if(n>=2){
+       if(n>=2||reach==='dive'){
          contacts.set(q.id,0);
-         const made=attemptTackle(carrier,q,random());recordContact(carrier,q,made?.9:.65);
-         if(!made){tackleCooldown.set(q.id,tick+6);frame();}
+         const made=attemptTackle(carrier,q,random(),reach==='dive');recordContact(carrier,q,made?.9:.65);
+         if(!made){tackleCooldown.set(q.id,tick+(reach==='dive'?10:6));frame();}
          if(made)return finish((carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&o.offense==='short-pass'&&!attempted?'sack':'tackle',carrier);
        }
      }
