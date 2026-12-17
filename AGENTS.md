@@ -2,6 +2,18 @@
 
 **Scope:** This document applies to the entire `PlayVolt` repository, including existing games and new games. Read it before designing, changing, or debugging a game. It captures project decisions so future developers and AI coding assistants do not repeat avoidable mistakes.
 
+## 0. Multiplayer-first architecture — mandatory for every game
+
+The owner's goal is multiplayer-ready games across PlayVolt, including all future projects. Design multiplayer capability from the first architecture decision, not as a later conversion of a finished solo game.
+
+- **One authoritative gameplay rules engine:** implement movement, combat, physics/collision, turns, scoring, abilities, cooldowns, items, effects and victory rules once in reusable modules appropriate to the game. Solo, co-op, PvP, team and other supported modes must use those same mechanics; use explicit mode configuration for balance and eligibility, not copies of the rules. Never silently replace the original mechanics with simplified multiplayer approximations.
+- Separate simulation/rules from React, Phaser rendering, DOM, input devices, audio, persistence and transport. Use explicit match state, action/input messages, an injectable clock/randomness where needed, and event/snapshot outputs. Reuse the original controller and visual assets. Local execution is acceptable for offline/solo only when the same rules are server-executable.
+- **Authoritative online execution from the beginning:** clients submit intent, not trusted HP, damage, inventory ownership, score or results. Choose an appropriate server runtime for the game: real-time games require a suitable authoritative simulation/tick and low-latency transport (evaluate Cloudflare Workers/Durable Objects or another approved runtime); turn-based games may use transactional server RPCs. Keep the shared Supabase Game DB for identity, persistence and authoritative rewards as appropriate. Do not force real-time combat into a duplicate SQL simulation merely because Supabase is already used. Verify runtime suitability, costs and operational constraints before committing to architecture.
+- Before building a substantial game, prove the shared rules run locally and on the chosen server with at least two independent clients, consistent outcomes, guest/account identities, join/leave/reconnect and an authoritative result. Establish interfaces, tests and a multiplayer vertical slice before expanding the content catalogue. Do not claim multiplayer readiness from a lobby, a database schema or a local demo alone.
+- For each new weapon, skill, game rule or mechanic, implement it in the shared engine and test applicable solo and multiplayer modes together. Mode-specific rules must be configuration or narrowly scoped adapters. Test deterministic/replay behavior where appropriate, synchronization, simultaneous actions, latency, duplicate/out-of-order inputs, disconnects and device controls.
+- Existing games: audit duplication and extract shared rules incrementally; preserve working features, saves, guest flow, rooms and deployments. Do not rewrite the entire game or abandon existing work without a verified migration plan. Stop expanding parallel implementations when duplication is discovered; fix the shared architecture first. Preserve preview-first and owner approval requirements.
+- This applies to every new and existing PlayVolt game, regardless of genre. Multiplayer-ready does not require inventing unsupported modes; it means the intended modes share gameplay rules and can be synchronized and validated without reimplementing content.
+
 ## 1. Accounts are optional for playing
 
 **Never require someone to sign up or sign in merely to play a PlayVolt game.**
@@ -168,3 +180,16 @@ Before release, inspect the latest source and live schema, anticipate edge cases
 **Lessons learned (December 2026):** Drop & Block previously cleared only local UI on departure, depended on the URL for room recovery, showed departed lobby members on TV, buried the board under instructions, clipped mobile buttons, required TV scrolling and retained an already-rejected player-count selector. Follow sections 8–10 proactively. Confirmed later audit failures included multiple memberships, starting with an away-but-ready player, and an active match remaining live after everyone left. These are regression cases to test, not assumptions that a documented rule has already fixed the implementation.
 
 > These are repository instructions, not automatic database restrictions or a GitHub-enforced policy. The app must implement and test the requirements. Future coding assistants should read this file at the start of work.
+
+
+## 11. Continuation handoff — mandatory (owner decision, December 2026)
+
+- For substantial ongoing work, maintain a game-local `HANDOFF.md` on the working branch. Refresh it in the same commit as each meaningful milestone, even if the current chat still has room.
+- Include a ready-to-copy new-chat prompt, exact repository/path/branch, dedicated preview URL, shared database project identifier (never credentials), current milestones, actual committed changes and migrations, outstanding tasks in priority order, known defects/risks, verification evidence, untested flows, and production approval status.
+- When conversation capacity appears constrained, or the owner requests a handoff, provide the current prompt and link. Do not claim an exact remaining context limit. The persistent file is the source of truth; reconcile it against latest source and live schema before resuming.
+- The receiving agent must read AGENTS.md and the handoff, inspect the actual latest branch and schema, continue the next unfinished step without repeating completed work, and preserve preview-first release rules.
+- Never mark an untested feature as validated, omit known blockers, or record secrets, session tokens, or private account information. Explicitly track unfinished guest access, build checks, security reviews, and real-device validation.
+
+### 11a. Soul Harvest continuation register
+
+For work in `soul-harvest/`, read the game-local `soul-harvest/AGENTS.md` and `soul-harvest/HANDOFF.md` on the current working branch before editing. The local AGENTS file records the full named blocker register, staged/deployed distinctions, original controller requirements, and ordered unfinished work. Update both documents with evidence after meaningful milestones. Never omit blocked individual mechanics or conflate coded profiles, rollback checks, deployed changes and real gameplay validation. Keep preview-first and database approval rules intact.

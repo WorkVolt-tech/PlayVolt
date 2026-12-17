@@ -1,0 +1,3 @@
+# Staff basic attack collision fix
+
+The existing staff sprite, pose, orb appearance, mana cost, damage, life and summon/recall controls remain unchanged. Staff bolts sweep from the player's body to their existing muzzle once, then use segment collision throughout flight. Direct impacts are explicitly included in the burst damage and infused-soul payload. Ground casts have a small forward aim adjustment for nearby short ground enemies; air casts remain unassisted. Solid walls still block non-spectral bolts. Regression simulation exercises the actual projectile update and burst code with mocked damage/visual hooks. Browser playtesting is still required.

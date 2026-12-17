@@ -1,0 +1,3 @@
+# Preview-only Soul Testing Lab
+
+Use the stable preview alias with ?lab=1. Story save and loadout remain in separate storage keys. Test save exports hidden in UI, imports cannot cross profile types. All weapon bases, all 41 souls, selectable rank 1–10, free weapon infusion, 999999 general souls/dust/gold replenished during simulation, optional HP/MP refill, resettable targets and FPS display. Lab starts at level 15 in a dedicated arena. The test tab applies weapon and soul through the real equipment system and resets targets on demand. Production hostname and ordinary preview URL do not activate the lab. Browser testing still necessary.

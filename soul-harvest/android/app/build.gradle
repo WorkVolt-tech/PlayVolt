@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+def number = (project.findProperty('versionCode') ?: '1').toString().toInteger()
+def preview = (project.findProperty('preview') ?: 'false') == 'true'
+android {
+ namespace 'com.playvolt.soulharvest'
+ compileSdk 34
+ defaultConfig {
+  applicationId 'com.playvolt.soulharvest'
+  minSdk 23
+  targetSdk 34
+  versionCode number
+  versionName "1.0.${number}"
+  buildConfigField 'String','GAME_HOST', preview ? '"soul-harvest-crimson-keep-ph.playvolt-soul-harvest.pages.dev"' : '"playvolt-soul-harvest.pages.dev"'
+  manifestPlaceholders = [appLabel: preview ? 'Soul Harvest Preview' : 'Soul Harvest']
+ }
+ buildTypes { debug { if(preview) applicationIdSuffix '.preview' } }
+ buildFeatures { buildConfig true }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

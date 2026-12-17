@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {campaignState,chapterCompletion} from '../src/game/world/storyProgress.js';
+const chapters=[{"n":1,"flag":"crimson_warden","title":"Chapter 1","lore":"Lore 1"},{"n":2,"flag":"thornwing","title":"Chapter 2","lore":"Lore 2"},{"n":3,"flag":"bone_colossus","title":"Chapter 3","lore":"Lore 3"},{"n":4,"flag":"bog_mother","title":"Chapter 4","lore":"Lore 4"},{"n":5,"flag":"clockwork_knight","title":"Chapter 5","lore":"Lore 5"},{"n":6,"flag":"frost_wraith","title":"Chapter 6","lore":"Lore 6"},{"n":7,"flag":"seraph","title":"Chapter 7","lore":"Lore 7"},{"n":8,"flag":"devourer","title":"Chapter 8","lore":"Lore 8"},{"n":9,"flag":"echo_archivist","title":"Chapter 9","lore":"Lore 9"},{"n":10,"flag":"echo_sovereign","title":"Chapter 10","lore":"Lore 10"}];
+const flags=n=>Object.fromEntries(chapters.slice(0,n).map(c=>[c.flag,true]));
+test('new campaign begins at chapter one',()=>assert.equal(campaignState(chapters,{}).current,1));
+test('Devourer opens chapter nine rather than ending the campaign',()=>{assert.equal(campaignState(chapters,flags(8)).current,9);assert.equal(chapterCompletion(chapters,flags(8),'devourer').final,false);assert.match(chapterCompletion(chapters,flags(8),'devourer').next,/Chapter 9/);});
+test('Archivist opens chapter ten',()=>{assert.equal(campaignState(chapters,flags(9)).current,10);assert.equal(chapterCompletion(chapters,flags(9),'echo_archivist').final,false);});
+test('all ten chapters reach epilogue',()=>{assert.equal(campaignState(chapters,flags(10)).current,11);assert.equal(campaignState(chapters,flags(10)).done,true);assert.equal(chapterCompletion(chapters,flags(10),'echo_sovereign').final,true);});
+test('out-of-order flag does not trigger false finale',()=>{assert.equal(chapterCompletion(chapters,{echo_sovereign:true},'echo_sovereign').final,false);assert.equal(campaignState(chapters,{echo_sovereign:true}).completed,1);});
+test('unrelated or unfinished boss does not create a chapter card',()=>{assert.equal(chapterCompletion(chapters,{road_warden:true},'road_warden'),null);assert.equal(chapterCompletion(chapters,{},'devourer'),null);});
