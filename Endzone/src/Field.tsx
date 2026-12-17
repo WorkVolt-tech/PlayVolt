@@ -1,12 +1,14 @@
 import React from 'react';
+import {ContactAthlete} from './ContactAthlete';
+import type {PresentationFrame} from './playback';
 import {ballPerspective} from './ballPerspective';
-import {FIELD_WIDTH,type Frame} from '../shared/simulation';
+import {FIELD_WIDTH} from '../shared/simulation';
 import {direction,type Match} from '../shared/football';
 import {cameraCenter,playerKey} from './watchCamera';
 
 const lines=Array.from({length:21},(_,i)=>i*5);
 const hashes=Array.from({length:99},(_,i)=>i+1);
-export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Match;full:boolean;label:string;followKey?:string}){
+export function Field({frame,match,full,label,followKey}:{frame:PresentationFrame;match:Match;full:boolean;label:string;followKey?:string}){
  const length=full?120:62,center=cameraCenter(frame,full,followKey);
  const left=full?-10:center-length/2;
  const ballView=ballPerspective(frame.ball);
@@ -32,6 +34,9 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
    const home=p.team==='home',big=p.role==='OL'||p.role==='DL',c=home?'#49bdf7':'#f16b72',helmet=p.appearance?.helmet??(home?'#c7f5ff':'#ffe3e3'),gear=p.appearance??{};
    const cleatColor=gear.cleats??'#182e3b',pantsColor=gear.pants??c;
    const carrier=frame.ball.holder===p.id,down=p.contactPose==='down',diving=p.contactPose==='dive'||p.contactPose==='dive-miss',tackling=p.contactPose==='tackle'||p.contactPose==='dive',miss=p.contactPose==='miss'||p.contactPose==='dive-miss',stumble=p.contactPose==='stumble';
+   if(contact&&(down||tackling||miss||stumble)){
+    return <ContactAthlete key={p.id} player={p} target={contact} progress={frame.contactProgress??0} carrier={carrier} followed={followKey===playerKey(p)}/>;
+   }
    // Replay-clock driven gait: pause and rewind preserve the same pose.
    const move=carrier&&!down&&frame.tick<(p.moveUntil??0)?p.movePose:undefined;
    const moveT=Math.max(0,Math.min(1,(frame.tick-(p.moveStart??frame.tick))/Math.max(1,(p.moveUntil??frame.tick)-(p.moveStart??frame.tick))));
