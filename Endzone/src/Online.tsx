@@ -4,7 +4,7 @@ import {onlineCopy} from './onlineCopy';
 import {practiceCopy,attackCopy,defenseCopy,outcomeCopy,eventCopy,penaltyAnnouncement} from './practiceCopy';
 import {isDefense,formation,TICK_SECONDS,type Frame} from '../shared/simulation';
 import {yardsToGo,type Match} from '../shared/football';
-import {sampleFrame} from './playback';
+import {samplePresentationFrame,presentationEnd} from './playback';
 import {Field} from './Field';
 import {PlaybookPicker} from './PlaybookPicker';
 import {playerKey,cameraTarget} from './watchCamera';
@@ -69,7 +69,7 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
   }catch{if(!controller.signal.aborted)timer=setTimeout(fetchReplay,1500);}}
   void fetchReplay();return()=>{controller.abort();clearTimeout(timer);};
  },[seat,round,account?.id]);
- const last=play?.replay.frames.at(-1)?.tick??0;
+ const last=presentationEnd(play?.replay.frames);
  useEffect(()=>{if(!playing||!play)return;let id=0,prev:number|undefined;
   const animate=(now:number)=>{const delta=prev===undefined?0:Math.min(100,now-prev);prev=now;setTick(v=>Math.min(last,v+delta/(1000*TICK_SECONDS)));id=requestAnimationFrame(animate);};id=requestAnimationFrame(animate);return()=>cancelAnimationFrame(id);
  },[play,playing,last]);
@@ -92,7 +92,7 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
  const completed=Boolean(play&&play.round===round&&tick>=last);
  const match=state?.football;
  const activePlay=play?.round===round?play:null;
- const frame=activePlay?sampleFrame(activePlay.replay.frames,tick):match?initialFrame(match):null;
+ const frame=activePlay?samplePresentationFrame(activePlay.replay.frames,tick):match?initialFrame(match):null;
  const display=activePlay&&!completed?activePlay.before:match;
  const event=activePlay?.replay.events.filter(e=>e.tick<=tick).at(-1);
  const shownFoul=activePlay?.replay.events.filter(e=>e.tick<=tick&&e.foul).at(-1)?.foul;
