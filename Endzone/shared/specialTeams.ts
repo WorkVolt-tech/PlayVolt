@@ -87,7 +87,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
    for(const p of receivers)step(p,kicker,engaged.has(p.id)?.18:.85);
   }
   separatePlayers(players);
-  if(!kickoff&&tick>releaseTick&&tick<=releaseTick+8&&(ball.x-(originX+d*(attack==='punt'?14:7)))*d<=0){
+  if(!kickoff&&tick>releaseTick&&tick<=releaseTick+8&&(ball.x-(attack==='extra-point'?originX+d*7:m.ball))*d<=0){
    const rushers=receivers.filter(p=>!engaged.has(p.id)&&!checkedBlock.has(p.id));
    for(const p of rushers){
     const jump=p.rating.jumping??p.rating.acceleration;
@@ -138,7 +138,8 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
      return team!==m.possession?{kind:'turnover',...common}:receiverPossessed?{kind:'punt',kickingRecovery:true,...common}:{kind:'dead-ball',...common};
     };
     const finishCarrier=(kind:SimEvent['kind'],boundary?:FumbleBoundary)=>finish(kind,resultFor(carrier.team,ball.x,Math.ceil(tick*TICK_SECONDS),boundary),carrier.id);
-    let dropped:{vx:number;vy:number;start:number;team:Athlete['team'];originX:number}|null=null;
+    type BlockedDrop={vx:number;vy:number;start:number;team:Athlete['team'];originX:number};
+    let dropped:BlockedDrop|null=null;
     const resetPursuit=()=>{engaged.clear();blockMemory.clear();tackleCooldown.clear();for(const q of players)if(q.team!==carrier.team&&dist(q,carrier)<2)tackleCooldown.set(q.id,tick+3);};
     const attachCarrier=()=>{ball={x:carrier.x,y:carrier.y,holder:carrier.id,flight:false,height:carrier.elevation??0};};
     carrier.vx=0;carrier.vy=0;resetPursuit();attachCarrier();emit('return',carrier.id);frame();
@@ -146,13 +147,13 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
      resetContactPoses(players);advanceAirborne(players,tick);
      for(const q of players)if((q.ballPoseUntil??0)<=tick){delete q.ballPose;delete q.ballPoseUntil;delete q.ballPoseAngle;}
      if(dropped){
-      const loose=dropped;
+      const loose:BlockedDrop=dropped;
       const next={x:ball.x+loose.vx*TICK_SECONDS,y:ball.y+loose.vy*TICK_SECONDS};
       const exit=looseBallExit(ball,next,loose.team,loose.originX);
       if(exit){ball={x:exit.x,y:exit.y,holder:null,flight:false};return finish(exit.boundary?.kind??'out-of-bounds',resultFor(loose.team,exit.spot,Math.ceil(tick*TICK_SECONDS),exit.boundary));}
       ball={...next,holder:null,flight:false,loose:true};loose.vx*=.83;loose.vy*=.83;
       for(const q of players)step(q,ball,.92);separatePlayers(players);
-      const nearest=players.filter(q=>dist(q,ball)<=1.35).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id))[0];
+      const nearest=players.filter(q=>dist(q,ball)<=1.35&&q.y>0&&q.y<FIELD_WIDTH).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id))[0];
       if(nearest&&tick-loose.start>=3){
        carrier=nearest;receiverPossessed=receiverPossessed||carrier.team!==m.possession;dropped=null;carrier.vx=0;carrier.vy=0;
        carrier.ballPose='recover';carrier.ballPoseUntil=tick+5;attachCarrier();resetPursuit();emit('recovery',carrier.id);
@@ -191,7 +192,9 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
      if(tick%2===0)frame();
     }
     tick=limit;
-    if(dropped){return finish('whistle',resultFor(dropped.team,ball.x,Math.ceil(tick*TICK_SECONDS)));}
+    if(dropped){const loose:BlockedDrop=dropped;return finish('whistle',resultFor(loose.team,ball.x,Math.ceil(tick*TICK_SECONDS)));}
+    const forward=carrier.team===m.possession?d:-d,retreat=forward===1?0:100;
+    if((carrier.x-retreat)*forward<=0){ball={...ball,x:retreat};return finishCarrier('safety',{team:carrier.team,kind:'safety'});}
     return finishCarrier('whistle');
    }
   }
