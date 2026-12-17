@@ -46,4 +46,33 @@ create function public.endzone_issue_ai_gear(p_request uuid,p_slot int,p_gear te
 language sql security invoker set search_path='' as $$select endzone_private.endzone_issue_ai_gear(p_request,p_slot,p_gear)$$;
 revoke all on function public.endzone_issue_ai_gear(uuid,int,text) from public,anon,authenticated;
 grant execute on function public.endzone_issue_ai_gear(uuid,int,text) to authenticated;
+-- Owner-scoped view of active term, issued loans and eligible unissued AI slots.
+create function endzone_private.endzone_ai_gear_snapshot() returns jsonb
+language plpgsql stable security definer set search_path='' as $
+declare u uuid:=endzone_private.recruitment_account(); s endzone_private.endzone_sponsor_contracts%rowtype; used int:=0; candidates jsonb:='[]'; issues jsonb:='[]'; locked boolean;
+begin
+ if not exists(select 1 from public.endzone_franchises where user_id=u) then raise exception 'TEAM_REQUIRED';end if;
+ select exists(select 1 from endzone_private.endzone_match_roster_locks where franchise_user=u) into locked;
+ select * into s from endzone_private.endzone_sponsor_contracts where user_id=u and subject_slot=0 and starts_at<=now() and ends_at>now() order by starts_at desc limit 1;
+ if found then
+  select count(*) into used from endzone_private.endzone_ai_gear_issues where sponsor_id=s.contract_id;
+  select coalesce(jsonb_agg(jsonb_build_object('slot',p.slot,'name',p.name,'position',p.position,'rating',p.rating,'items',g.items) order by p.depth,p.rating desc,p.slot),'[]') into candidates
+  from public.endzone_roster_players p
+  join endzone_private.endzone_sponsor_programs sp on sp.brand=s.brand
+  cross join lateral (select coalesce(jsonb_agg(jsonb_build_object('gearId',e.gear_id,'valueCents',e.price_cents) order by e.price_cents desc,e.gear_id),'[]') items from endzone_private.endzone_equipment_catalog e
+   where e.gear_id=any(sp.gift_ids) and p.position=any(e.positions) and e.min_level<=case when p.rating<55 then 1 when p.rating<65 then 5 when p.rating<78 then 15 when p.rating<90 then 35 else 60 end and e.price_cents<=sp.remaining_cents) g
+  where p.user_id=u and used<32 and not locked and jsonb_array_length(g.items)>0
+  and not exists(select 1 from endzone_private.endzone_contracts c where c.coach_user=u and c.roster_slot=p.slot and c.closed_at is null)
+  and not exists(select 1 from endzone_private.endzone_ai_gear_issues i where i.sponsor_id=s.contract_id and i.roster_slot=p.slot);
+ end if;
+ select coalesce(jsonb_agg(jsonb_build_object('requestId',i.request_id,'slot',i.roster_slot,'gearId',i.gear_id,'valueCents',i.value_cents,'active',s.contract_id is not null and i.sponsor_id=s.contract_id) order by i.issued_at desc),'[]') into issues
+ from (select * from endzone_private.endzone_ai_gear_issues where coach_user=u order by issued_at desc limit 100) i;
+ return jsonb_build_object('brand',s.brand,'remainingIssues',case when s.contract_id is null then 0 else greatest(0,32-used) end,'locked',locked,'candidates',candidates,'issues',issues);
+end$;
+revoke all on function endzone_private.endzone_ai_gear_snapshot() from public,anon,authenticated;
+grant execute on function endzone_private.endzone_ai_gear_snapshot() to authenticated;
+create function public.endzone_ai_gear_snapshot() returns jsonb language sql stable security invoker set search_path='' as $select endzone_private.endzone_ai_gear_snapshot()$;
+revoke all on function public.endzone_ai_gear_snapshot() from public,anon,authenticated;
+grant execute on function public.endzone_ai_gear_snapshot() to authenticated;
+
 commit;
