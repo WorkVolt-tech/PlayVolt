@@ -63,14 +63,14 @@ begin
  j:=public.endzone_accept_lifestyle_sponsor(1,r,'motori',100000,null,0);
  if jsonb_array_length(j->'contracts')<>1 or (public.endzone_athlete_economy(1)->>'moneyCents')::bigint<>4600000 then raise exception 'sponsor replay';end if;
 end$$;
-do $declare j jsonb:=public.endzone_finance_history(1,false);begin
+do $$declare j jsonb:=public.endzone_finance_history(1,false);begin
  if (j->>'moneyCents')::bigint<>4600000 or (j->>'credits')::bigint<>82 or jsonb_array_length(j->'history')<>6 then raise exception 'unified history mismatch';end if;
  if (select sum((x->>'moneyDeltaCents')::bigint) from jsonb_array_elements(j->'history') x)<>-5400000 or (select sum((x->>'creditsDelta')::bigint) from jsonb_array_elements(j->'history') x)<>82 then raise exception 'receipt delta mismatch';end if;
  if jsonb_array_length(public.endzone_finance_history(2,false)->'history')<>0 then raise exception 'history slot isolation';end if;
-end$;
+end$$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
-do $begin begin perform public.endzone_finance_history(1,false);raise exception 'expected owner denial';exception when others then if sqlerrm<>'ATHLETE_REQUIRED' then raise;end if;end;end$;
-do $begin
+do $$begin begin perform public.endzone_finance_history(1,false);raise exception 'expected owner denial';exception when others then if sqlerrm<>'ATHLETE_REQUIRED' then raise;end if;end;end$$;
+do $$begin
  begin perform public.endzone_athlete_economy(1);raise exception 'expected owner denial';exception when others then if sqlerrm<>'ATHLETE_REQUIRED' then raise;end if;end;
 end$$;
 reset role;
