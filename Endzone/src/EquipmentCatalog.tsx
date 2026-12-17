@@ -17,6 +17,7 @@ export function EquipmentCatalog({lang,position,level,athleteSlot,onWalletChange
  const fr=lang==='fr',[open,setOpen]=useState(false),[slot,setSlot]=useState<EquipmentSlot|'all'>('all'),[brand,setBrand]=useState('all'),[rarity,setRarity]=useState<Rarity|'all'>('all'),[compatible,setCompatible]=useState(true);
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[status,setStatus]=useState<'loading'|'ready'|'unavailable'>('loading'),[reload,setReload]=useState(0),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[view,setView]=useState<'store'|'inventory'|'loadout'>('store'),[confirm,setConfirm]=useState<Gear|null>(null);
  const pending=useRef<Intent|null>(null),locked=useRef(false);
+ useEffect(()=>{const refresh=(e:Event)=>{if((e as CustomEvent<number>).detail===athleteSlot)setReload(n=>n+1);};window.addEventListener('endzone-equipment-updated',refresh);return()=>window.removeEventListener('endzone-equipment-updated',refresh);},[athleteSlot]);
  useEffect(()=>{if(!open)return;let active=true;setStatus('loading');void (async()=>{try{const {data,error}=await db.rpc('endzone_equipment_snapshot',{p_slot:athleteSlot});if(!active)return;if(error||!validSnapshot(data)){setStatus('unavailable');setSnapshot(null);return;}setSnapshot(data);setStatus('ready');}catch{if(active){setSnapshot(null);setStatus('unavailable');}}})();return()=>{active=false;};},[open,athleteSlot,reload]);
  async function command(action:Intent['p_action'],g:Gear){
   if(locked.current||!snapshot||status!=='ready')return;
