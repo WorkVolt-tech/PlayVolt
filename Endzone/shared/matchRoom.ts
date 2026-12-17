@@ -9,6 +9,7 @@ export type Room = {
   deadline: number; seats: Record<Side,string>; picks: Picks;
   receipts: Record<Side,string|undefined>;
   offenseOptions?: readonly Play[];
+  timeoutChoices?: Readonly<Record<Side,Play>>;
 };
 export type Command = { round: number; requestId: string; play: string };
 const sides: Side[] = ['offense','defense'];
@@ -23,7 +24,7 @@ function getSide(room: Room, principal: string): Side | undefined {
 }
 export function expireRoom(room: Room, now: number): Room {
   if (room.phase !== 'selection' || !Number.isSafeInteger(now) || now < room.deadline) return room;
-  return {...room,version:room.version+1,phase:'locked',picks:{offense:room.picks.offense??room.offenseOptions?.[0]??fallback.offense,defense:room.picks.defense??fallback.defense}};
+  return {...room,version:room.version+1,phase:'locked',picks:{offense:room.picks.offense??room.timeoutChoices?.offense??room.offenseOptions?.[0]??fallback.offense,defense:room.picks.defense??room.timeoutChoices?.defense??fallback.defense}};
 }
 export function choosePlay(room: Room, principal: string, command: Command, now: number): Room {
   const side=getSide(room,principal);
