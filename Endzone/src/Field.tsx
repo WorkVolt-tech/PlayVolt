@@ -31,7 +31,7 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
    const carrier=frame.ball.holder===p.id,down=p.contactPose==='down',diving=p.contactPose==='dive'||p.contactPose==='dive-miss',tackling=p.contactPose==='tackle'||p.contactPose==='dive',miss=p.contactPose==='miss'||p.contactPose==='dive-miss',stumble=p.contactPose==='stumble';
    // Replay-clock driven gait: pause and rewind preserve the same pose.
    const move=carrier&&!down&&frame.tick<(p.moveUntil??0)?p.movePose:undefined;
-   const moveT=Math.max(0,Math.min(1,(frame.tick-(p.moveStart??frame.tick))/6));
+   const moveT=Math.max(0,Math.min(1,(frame.tick-(p.moveStart??frame.tick))/Math.max(1,(p.moveUntil??frame.tick)-(p.moveStart??frame.tick))));
    const moveTurn=move==='spin'?360*moveT:move==='double-juke'?Math.sin(moveT*Math.PI*4)*34*(p.moveSide??1):move==='juke'?Math.sin(moveT*Math.PI*2)*30*(p.moveSide??1):move==='truck'?-12*Math.sin(moveT*Math.PI):0;
    const speed=Math.hypot(p.vx,p.vy),stride=Math.min(1,speed/7),moving=!braced&&!gesture&&speed>.18;
    const phase=(p.id.charCodeAt(0)+Number(p.id.slice(1)||0)*.73)+frame.tick*.1*Math.PI*2*(1.6+stride*1.5);
@@ -39,12 +39,12 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
    const bob=moving?Math.abs(Math.sin(phase))*stride*.10:0;
    const leftHand=recovering?1.3:jumping?1.55:receiving||handoff?1.18:throwing?.55:.69+swing,rightHand=recovering?1.3:jumping?1.55:throwing?1.45:receiving||handoff?1.18:carrier?.47:.69-swing;
    const leftY=recovering?-.24:receiving||handoff?-.38:-.75,rightY=recovering?.24:throwing?.28:receiving||handoff?.38:carrier?.48:.75;
-   const jumpHeight=jumping?Math.sin(Math.PI*Math.max(0,Math.min(1,1-((p.ballPoseUntil??frame.tick)-frame.tick)/5)))*.8:0;
+   const jumpHeight=(p.elevation??0)*1.6+(jumping?Math.sin(Math.PI*Math.max(0,Math.min(1,1-((p.ballPoseUntil??frame.tick)-frame.tick)/5)))*.8:0);
    return <g key={p.id} transform={'translate('+p.x+' '+p.y+')'}>
     <ellipse rx="1.05" ry=".75" fill="#092c20" opacity={jumping?.35:.55} transform="translate(.18 .22)"/>
     {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
     {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
-    <g transform={'translate(0 '+(-jumpHeight)+') rotate('+((move?(p.moveAngle??angle)+moveTurn:angle)+(down?90:stumble&&!move?25:miss?-25:0))+') scale('+(recovering?'1.3 .78':down?'1.65 .72':diving?'1.85 .66':tackling?'1.25 .85':miss?'1.35 .7':moving?(1+stride*.10)+' '+(1-stride*.045):'1 1')+')'}>
+    <g transform={'translate(0 '+(-jumpHeight)+') rotate('+((move?(p.moveAngle??angle)+moveTurn:angle)+(down?90:stumble&&!move?25:miss?-25:0))+') scale('+(move==='flip'?(1+.5*Math.sin(moveT*Math.PI))+' '+Math.max(.22,Math.abs(Math.cos(moveT*Math.PI*2))):move==='hurdle'||move==='leap'?'1.3 .72':recovering?'1.3 .78':down?'1.65 .72':diving?'1.85 .66':tackling?'1.25 .85':miss?'1.35 .7':moving?(1+stride*.10)+' '+(1-stride*.045):'1 1')+')'}>
      {diving&&<path d="M-1.9 -.5L-.6 -.35 M-1.9 .5L-.6 .35" stroke={c} strokeWidth=".44" strokeLinecap="round"/>}
      {kicking&&<g stroke={c} strokeWidth=".48" strokeLinecap="round"><path d="M-.52 -.4L-1.15 -.55" /><path d="M-.52 .42Q.15 .45 1.45 .25" fill="none"/><path d="M1.45 .25l.25 -.04" stroke="#182e3b"/></g>}
      {moving&&<g fill="none" stroke={c} strokeWidth=".43" strokeLinecap="round">
