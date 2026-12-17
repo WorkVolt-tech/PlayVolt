@@ -15,5 +15,6 @@ export class CareerDbClient{
   return r;
  }
  async acknowledge(match:string,coach:string){const r=await this.call('ack',{p_match:match,p_coach:coach});if(typeof r!=='boolean')throw Error('BRIDGE_UNAVAILABLE');return r;}
+ abortUnplayed=async(match:string):Promise<boolean>=>{const r=await this.call('abort-unplayed',{p_match:match});if(typeof r!=='boolean')throw Error('ABORT_UNCONFIRMED');return r;};
  settle:RegisteredSettlementWriter=async payload=>{const r=await this.call('settle',payload);if(typeof r!=='boolean')throw Error('SETTLEMENT_UNCONFIRMED');return r;};
 }
