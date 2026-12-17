@@ -39,8 +39,8 @@ begin
   if not endzone_private.endzone_settle_registered_match(m,final,results) or endzone_private.endzone_settle_registered_match(m,final,results) then raise exception 'settlement replay';end if;
   if (select objective_progress from endzone_private.endzone_sponsor_contracts where user_id=ath and subject_slot=1)<>i-1 then raise exception 'athlete objective mismatch';end if;
   if (select objective_progress from endzone_private.endzone_sponsor_contracts where user_id=src and subject_slot=0)<>least(i,2) then raise exception 'team objective mismatch';end if;
-  if (select wallet_cents from public.endzone_athletes where user_id=ath and slot=1)<>ab+case when i=4 then 25000 else 0 end then raise exception 'athlete payout mismatch';end if;
-  if (select balance_cents from public.endzone_franchises where user_id=src)<>fb+case when i>=2 then 1250000 else 0 end then raise exception 'team payout mismatch';end if;
+  if (select wallet_cents from public.endzone_athletes where user_id=ath and slot=1)<>ab+(case when i=4 then 25000 else 0 end) then raise exception 'athlete payout mismatch';end if;
+  if (select balance_cents from public.endzone_franchises where user_id=src)<>fb+(case when i>=2 then 1250000 else 0 end) then raise exception 'team payout mismatch';end if;
  end loop;
  if (select count(*) from endzone_private.endzone_sponsor_bonus_payments)<>2 or (select count(*) from endzone_private.endzone_sponsor_objective_matches)<>5 then raise exception 'duplicate or missing receipts';end if;
  if (select remaining_cents from endzone_private.endzone_sponsor_programs where brand='ironfield')<>remaining then raise exception 'reserved bonus charged again';end if;
