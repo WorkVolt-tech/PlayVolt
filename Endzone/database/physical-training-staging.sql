@@ -18,7 +18,7 @@ create table endzone_private.endzone_physical_training(
  check((activity='workout' and attribute is not null) or (activity='recovery' and attribute is null and gain_units=0 and carry_after=0 and points_gained=0 and awarded_xp=0))
 );
 create index endzone_physical_training_latest on endzone_private.endzone_physical_training(user_id,slot,completed_at desc);
-create index endzone_physical_training_carry on endzone_private.endzone_physical_training(user_id,slot,attribute,completed_at desc);
+create index endzone_physical_training_carry on endzone_private.endzone_physical_training(user_id,slot,attribute,previous_health_revision desc);
 alter table endzone_private.endzone_physical_training enable row level security;
 revoke all on endzone_private.endzone_physical_training from public,anon,authenticated;
 -- Integer hundredths of a permanent physical-attribute point. Mirror ageProfile.
@@ -41,7 +41,7 @@ begin
  age_no:=a.debut_age+endzone_private.endzone_current_world_year()-a.debut_world_year;
  select max(completed_at)+interval '24 hours' into next_at from endzone_private.endzone_physical_training where user_id=u and slot=p_slot;
  select coach_user into coach from endzone_private.endzone_contracts where athlete_user=u and athlete_slot=p_slot and closed_at is null;
- select coalesce(jsonb_object_agg(k,jsonb_build_object('value',v::int,'cap',case when k in ('speed','strength','stamina') then 95 else 100 end,'carry',coalesce((select t.carry_after from endzone_private.endzone_physical_training t where t.user_id=u and t.slot=p_slot and t.attribute=k order by t.completed_at desc limit 1),0))),'{}'::jsonb)
+ select coalesce(jsonb_object_agg(k,jsonb_build_object('value',v::int,'cap',case when k in ('speed','strength','stamina') then 95 else 100 end,'carry',coalesce((select t.carry_after from endzone_private.endzone_physical_training t where t.user_id=u and t.slot=p_slot and t.attribute=k order by t.previous_health_revision desc limit 1),0))),'{}'::jsonb)
  into attrs from jsonb_each_text(a.attributes) j(k,v) where endzone_private.endzone_workout_attribute(a.position,k);
  return jsonb_build_object('age',age_no,'growthUnits',endzone_private.endzone_workout_growth_units(age_no,a.trait),'progressionRevision',a.progression_revision,'healthRevision',a.health_revision,
  'fatigue',(a.health->>'fatigue')::numeric,'injured',a.health->'injury'<>'null'::jsonb and not coalesce((a.health->'injury'->>'cleared')::boolean,false),'locked',exists(select 1 from endzone_private.endzone_match_roster_locks where franchise_user=coach),
@@ -84,7 +84,7 @@ begin
   current_value:=(a.attributes->>p_attribute)::int;cap:=case when p_attribute in ('speed','strength','stamina') then 95 else 100 end;
   if current_value>=cap then raise exception 'ATTRIBUTE_CAP';end if;
   units:=endzone_private.endzone_workout_growth_units(age_no,a.trait);
-  select t.carry_after into carry from endzone_private.endzone_physical_training t where t.user_id=u and t.slot=p_slot and t.attribute=p_attribute order by t.completed_at desc limit 1;
+  select t.carry_after into carry from endzone_private.endzone_physical_training t where t.user_id=u and t.slot=p_slot and t.attribute=p_attribute order by t.previous_health_revision desc limit 1;
   carry:=coalesce(carry,0)+units;points:=least(cap-current_value,carry/100);carry:=case when current_value+points=cap then 0 else carry%100 end;
   h:=jsonb_set(jsonb_set(h,array['fatigue'],to_jsonb(least(100,fat+20))),array['lastExposure'],to_jsonb((h->>'lastExposure')::bigint+1));
   perform endzone_private.commit_health(u,'athlete',p_slot,p_health_revision,p_request,'exposure',h);
