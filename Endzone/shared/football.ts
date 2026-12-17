@@ -13,8 +13,7 @@ export type Match = {
 export type FumbleBoundary={team:Team;kind:'safety'|'touchback'};
 export type PenaltyCode='false-start'|'offside'|'offensive-holding'|'defensive-holding'|'facemask'|'unnecessary-roughness'|'roughing-passer'|'unsportsmanlike'|'late-hit'|'defensive-pass-interference'|'offensive-pass-interference'|'illegal-block'|'roughing-kicker';
 export type Penalty={code:PenaltyCode;team:Team;player:string;spot:number;deadBall?:boolean};
-export type Result =
- | {kind:'penalty';foul:Penalty;elapsed:number;play?:{kind:'dead-ball';spot:number;elapsed:number}}
+export type UnpenalizedResult =
  | {kind:'dead-ball';spot:number;elapsed:number;fumbleBoundary?:FumbleBoundary}
  | {kind:'incomplete';elapsed:number}
  | {kind:'turnover';spot:number;elapsed:number;fumbleBoundary?:FumbleBoundary}
@@ -22,6 +21,7 @@ export type Result =
  | {kind:'field-goal';made:boolean;missSpot?:number;elapsed:number}
  | {kind:'kickoff';spot:number;elapsed:number;kickingRecovery?:boolean;fumbleBoundary?:FumbleBoundary}
  | {kind:'try';points:0|1|2};
+export type Result=UnpenalizedResult|{kind:'penalty';foul:Penalty;elapsed:number;play?:{kind:'dead-ball';spot:number;elapsed:number};original?:UnpenalizedResult};
 export type Outcome='penalty'|'kickoff'|'first-down'|'next-down'|'turnover'|'turnover-on-downs'|'touchdown'|'safety'|'punt'|'field-goal'|'missed-field-goal'|'try'|'touchback';
 export type Settlement={match:Match;outcome:Outcome;periodEnded:boolean};
 export const opponent=(team:Team):Team=>team==='home'?'away':'home';
@@ -84,6 +84,19 @@ function changePossession(m:Match,team:Team,spot:number,touchbackYards=20):{matc
  if(spot===own(team))return {match:drive(m,team,fromOwnGoal(team,touchbackYards)),outcome:'touchback'};
  if(spot===goal(team))return {match:touchdown(m,team),outcome:'touchdown'};
  return {match:drive(m,team,spot),outcome:'turnover'};
+}
+export function penaltyOptions(m:Match,event:Result){
+ if(event.kind!=='penalty')return null;
+ const accepted=settle(m,event);
+ // A pre-snap whistle is not a completed play. No fictitious gain or lost down.
+ if(!event.original||event.elapsed===0||event.foul.deadBall)return {accepted,declined:null};
+ return {accepted,declined:settle(m,event.original)};
+}
+export function settlePenalty(m:Match,event:Result,team:Team,decision:'accept'|'decline'):Settlement{
+ if(event.kind!=='penalty'||team!==opponent(event.foul.team)||!['accept','decline'].includes(decision))throw new Error('INVALID_PENALTY_DECISION');
+ const choices=penaltyOptions(m,event)!;
+ if(decision==='decline'&&!choices.declined)throw new Error('PENALTY_DECLINE_UNAVAILABLE');
+ return decision==='accept'?choices.accepted:choices.declined!;
 }
 export function settle(m:Match,event:Result):Settlement{
  if(m.phase==='finished'||m.phase==='overtime-pending')throw new Error('MATCH_CLOSED');
