@@ -65,3 +65,26 @@ describe('referee disqualification',()=>{
   expect(newCareerState(s.rosters).rosters.home.find(x=>x.id===p.id)?.disqualified).toBeUndefined();
  });
 });
+
+describe('bench personality reactions',()=>{
+ it('distinguishes receptive and resistant players without changing earned ratings',()=>{
+  const s=setup(),m={...start(),playNumber:0},p=s.rosters.home[0];
+  p.ratings.temperament=100;
+  p.behavior={frustration:20,flags:1,personalFlags:1,deliberateFlags:1,morale:70,trust:90,recent:[{play:0,tick:2,athleteId:p.id,team:'home',code:'unsportsmanlike',spot:25,intent:'deliberate'}]};
+  const cmd={requestId:'reaction-test-01',athleteId:p.id,afterPlay:0,action:'bench' as const,duration:'manual' as const};
+  const accepted=changeBench(s,m,'home',cmd);
+  expect(accepted.receipt.reaction).toBe('receptive');
+  expect(accepted.receipt.frustrationDelta).toBeLessThan(0);
+  expect(accepted.state.rosters.home[0].ratings).toEqual(p.ratings);
+  const hostile=structuredClone(s);hostile.rosters.home[0].ratings.temperament=10;
+  hostile.rosters.home[0].behavior={...p.behavior,frustration:80,trust:10};
+  const resisted=changeBench(hostile,m,'home',cmd);
+  expect(resisted.receipt.reaction).toBe('resistant');
+  expect(resisted.receipt.frustrationDelta).toBeGreaterThan(0);
+  expect(resisted.receipt.moraleDelta).toBeLessThan(0);
+  expect(changeBench(resisted.state,m,'home',cmd).duplicate).toBe(true);
+  const back=changeBench(resisted.state,m,'home',{requestId:'reaction-test-02',athleteId:p.id,afterPlay:0,action:'reinstate'});
+  expect(back.receipt.moraleDelta).toBe(0);
+  expect(back.receipt.trustDelta).toBe(0);
+ });
+});
