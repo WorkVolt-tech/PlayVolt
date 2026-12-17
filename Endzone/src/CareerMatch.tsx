@@ -1,3 +1,4 @@
+import {DisciplineDiscussion} from './DisciplineDiscussion';
 import React,{useEffect,useRef,useState} from 'react';
 import {API,roomRequest,RoomError} from './roomApi';
 import {careerRequest,pendingChoice,careerResult,type CareerMatchState,type CareerMatchSelection,type CoachChoice,type DisciplineCommand} from './careerMatchApi';
@@ -34,7 +35,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
     if(!abort.signal.aborted){ready=true;apply(s);setError('');}
    }catch(e){if(!abort.signal.aborted)setError(code(e));}
    finally{inFlight.current=false;}
-   if(!abort.signal.aborted&&ready&&!['settled','aborted'].includes(stateRef.current?.rewardState??''))timer=setTimeout(poll,1800);
+   if(!abort.signal.aborted&&ready&&stateRef.current?.rewardState!=='aborted')timer=setTimeout(poll,stateRef.current?.rewardState==='settled'?15000:1800);
   }
   void poll();
   return()=>{abort.abort();clearTimeout(timer);if(active.current===abort)active.current=null;};
@@ -102,6 +103,14 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
       </>}
       {!state.disciplineOpen&&<small>{fr?'Actions disponibles avant de verrouiller le prochain jeu.':'Actions available before locking the next play.'}</small>}
       {disciplineError&&<small role="alert">{disciplineError}</small>}
+    </section>}
+    {!playing&&result&&state.athleteFeedback?.some(x=>x.response==='request-discussion')&&<section className="career-panel">
+     <strong>{fr?'Discussions après le match':'Post-match discussions'}</strong>
+     <button disabled={busy} onClick={()=>setRetry(v=>v+1)}>{fr?'Actualiser':'Refresh'}</button>
+     {state.athleteFeedback.filter(x=>x.response==='request-discussion').map(x=><div key={x.noticeId}>
+      <small>{state.roster.find(p=>p.id===x.athleteId)?.position} #{state.roster.find(p=>p.id===x.athleteId)?.depth}</small>
+      <DisciplineDiscussion lang={lang} role="coach" matchId={id} noticeId={x.noticeId} thread={x.discussion} accessToken={async()=>token.current} onUpdate={discussion=>{const s=stateRef.current;if(s)apply({...s,athleteFeedback:s.athleteFeedback.map(v=>v.noticeId===x.noticeId?{...v,discussion}:v)});}}/>
+     </div>)}
     </section>}
     <div className="online-choices">{replay&&<button disabled={playing} onClick={()=>{setTick(0);setPlaying(true);}}>{p.replay}</button>}<button onClick={()=>setFull(v=>!v)}>{full?p.follow:p.full}</button></div>
    </div>
