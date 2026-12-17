@@ -143,3 +143,6 @@
 
 ## 0.1.44 — Contract expiry and historical recruitment
 - Corrected payroll and season SQL passed. Added private fully paid contract closure, historical contracts, active-only uniqueness, AI restoration, cash/cap protection and fresh recruitment. New CI pending; trusted calendar, mid-contract extensions and early release pending.
+
+## 0.1.45 — Early release and severance staging
+- Prior expiry SQL fixture failed syntax; corrected dollar delimiters. Added private early release with full guaranteed severance, separate ledger receipt, AI restoration and history UI. New CI pending; no public release, extensions or live activation yet.

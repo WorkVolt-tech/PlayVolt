@@ -1,0 +1,42 @@
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_create_career('coach','Coach B','Team B','#123456','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_create_career('athlete','Player A','','#123456','QB',1);
+select public.endzone_list_free_agent(1,100000000,true);
+select public.endzone_apply_team(1,(public.endzone_recruitment_teams(null)->0->>'teamId')::uuid,'a1000000-0000-4000-8000-000000000001');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_propose_contract('a1000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001',0,120000000,3,20000000,'starter');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_respond_contract('a1000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001','agree');
+select public.endzone_sign_contract('a1000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001');
+do $$begin begin perform endzone_private.endzone_release_contract('a2000000-0000-4000-8000-000000000001');raise exception 'expected denied';exception when insufficient_privilege then null;end;end$$;
+reset role;
+do $$
+declare c uuid:='a2000000-0000-4000-8000-000000000001';coach uuid:='10000000-0000-4000-8000-000000000002';athlete uuid:='10000000-0000-4000-8000-000000000001';inj jsonb:='{"fatigue":50,"injury":{"type":"strain","severity":"moderate","remainingMatches":2,"cleared":false},"injuryHistory":1,"lastExposure":1,"lastRecoveryMatch":0}';
+begin
+ perform endzone_private.commit_health(athlete,'athlete',1,0,gen_random_uuid(),'exposure',inj);
+ update public.endzone_franchises set balance_cents=0 where user_id=coach;
+ begin perform endzone_private.endzone_release_contract(c);raise exception 'expected funds';exception when others then if sqlerrm<>'INSUFFICIENT_RESERVED_CASH' then raise;end if;end;
+ if exists(select 1 from endzone_private.endzone_release_payments where contract_id=c) or (select closed_at from endzone_private.endzone_contracts where contract_id=c) is not null then raise exception 'partial release';end if;
+ update public.endzone_franchises set balance_cents=9980000000 where user_id=coach;
+ if endzone_private.endzone_release_contract(c)<>360000000 or endzone_private.endzone_release_contract(c)<>360000000 then raise exception 'release retry';end if;
+ if (select wallet_cents from public.endzone_athletes where user_id=athlete and slot=1)<>380000000 or (select health from public.endzone_athletes where user_id=athlete and slot=1)<>inj then raise exception 'athlete protection';end if;
+ if (select balance_cents from public.endzone_franchises where user_id=coach)<>9620000000 or (select salary_cents from public.endzone_roster_players where user_id=coach and slot=1)<>95000000 then raise exception 'franchise restoration';end if;
+ if not exists(select 1 from endzone_private.endzone_contracts where contract_id=c and released_at is not null and paid_seasons=0 and reserved_cents=0 and severance_cents=360000000) then raise exception 'contract closure';end if;
+ if (select count(*) from endzone_private.endzone_contract_season_receipts where contract_id=c)<>0 then raise exception 'fake completed season';end if;
+ if (select sum(amount_cents) from public.endzone_financial_ledger where user_id=coach)<>9620000000 then raise exception 'ledger';end if;
+ begin perform endzone_private.endzone_pay_contract(c,1);raise exception 'expected closed';exception when others then if sqlerrm<>'CONTRACT_CLOSED' then raise;end if;end;
+end$$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+do $$declare j jsonb;begin
+ j:=public.endzone_wallet_snapshot(1);
+ if jsonb_array_length(j->'history')<>2 or not exists(select 1 from jsonb_array_elements(j->'history') x where x->>'kind'='severance' and (x->>'amountCents')::bigint=360000000) then raise exception 'wallet history';end if;
+ if public.endzone_contracts_snapshot(1)->0->>'status'<>'released' then raise exception 'status';end if;
+end$$;
+select public.endzone_list_free_agent(1,100000000,true);
+reset role;
+do $$begin if has_function_privilege('authenticated','endzone_private.endzone_release_contract(uuid)','execute') or has_function_privilege('anon','endzone_private.endzone_release_contract(uuid)','execute') or has_table_privilege('authenticated','endzone_private.endzone_release_payments','select') then raise exception 'unexpected grant';end if;end$$;
+rollback;

@@ -14,8 +14,8 @@ select public.endzone_propose_contract('97000000-0000-4000-8000-000000000001','9
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 select public.endzone_respond_contract('97000000-0000-4000-8000-000000000001','98000000-0000-4000-8000-000000000001','agree');
 select public.endzone_sign_contract('97000000-0000-4000-8000-000000000001','98000000-0000-4000-8000-000000000001');
-do $begin begin perform endzone_private.endzone_expire_contract('98000000-0000-4000-8000-000000000001');raise exception 'expected denied';exception when insufficient_privilege then null;end;end$;
-do $begin begin perform endzone_private.endzone_complete_contract_season('98000000-0000-4000-8000-000000000001',1,gen_random_uuid(),gen_random_uuid());raise exception 'expected denied';exception when insufficient_privilege then null;end;end$$;
+do $$begin begin perform endzone_private.endzone_expire_contract('98000000-0000-4000-8000-000000000001');raise exception 'expected denied';exception when insufficient_privilege then null;end;end$$;
+do $$begin begin perform endzone_private.endzone_complete_contract_season('98000000-0000-4000-8000-000000000001',1,gen_random_uuid(),gen_random_uuid());raise exception 'expected denied';exception when insufficient_privilege then null;end;end$$;
 reset role;
 do $$
 declare c uuid:='98000000-0000-4000-8000-000000000001';coach uuid:='10000000-0000-4000-8000-000000000002';away uuid:='10000000-0000-4000-8000-000000000003';athlete uuid:='10000000-0000-4000-8000-000000000001';
@@ -41,12 +41,12 @@ begin
  if (select salary_cents from public.endzone_roster_players where user_id=coach and slot=1)<>95000000 then raise exception 'AI salary restoration';end if;
  if (select wallet_cents from public.endzone_athletes where user_id=athlete and slot=1)<>260000000 then raise exception 'wallet changed';end if;
  if (select count(*) from endzone_private.endzone_contract_payments where contract_id=c)<>3 then raise exception 'history lost';end if;
-end$;
+end$$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
-do $begin if (public.endzone_roster_snapshot()->'players'->0->>'human')::boolean is distinct from false or public.endzone_roster_snapshot()->'players'->0->>'name'<>'QB 1' then raise exception 'AI not restored';end if;end$;
+do $$begin if (public.endzone_roster_snapshot()->'players'->0->>'human')::boolean is distinct from false or public.endzone_roster_snapshot()->'players'->0->>'name'<>'QB 1' then raise exception 'AI not restored';end if;end$$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
-do $begin if public.endzone_contracts_snapshot(1)->0->>'status'<>'expired' then raise exception 'history status';end if;end$;
+do $$begin if public.endzone_contracts_snapshot(1)->0->>'status'<>'expired' then raise exception 'history status';end if;end$$;
 select public.endzone_list_free_agent(1,110000000,true);
 select public.endzone_apply_team(1,(select (x->>'teamId')::uuid from jsonb_array_elements(public.endzone_recruitment_teams(null)) x where x->>'name'='Team B'),'97000000-0000-4000-8000-000000000002');
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
@@ -55,11 +55,11 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001'
 select public.endzone_respond_contract('97000000-0000-4000-8000-000000000002','98000000-0000-4000-8000-000000000002','agree');
 select public.endzone_sign_contract('97000000-0000-4000-8000-000000000002','98000000-0000-4000-8000-000000000002');
 select public.endzone_sign_contract('97000000-0000-4000-8000-000000000001','98000000-0000-4000-8000-000000000001');
-do $begin
+do $$begin
  if jsonb_array_length(public.endzone_contracts_snapshot(1))<>2 or public.endzone_contracts_snapshot(1)->0->>'status'<>'active' or public.endzone_contracts_snapshot(1)->1->>'status'<>'expired' then raise exception 'new contract history';end if;
  if (public.endzone_wallet_snapshot(1)->>'balanceCents')::bigint<>260000000 then raise exception 'old bonus repeated';end if;
-end$;
+end$$;
 reset role;
-do $begin if has_function_privilege('authenticated','endzone_private.endzone_expire_contract(uuid)','execute') then raise exception 'unexpected expiry grant';end if;end$;
-do $begin if has_function_privilege('authenticated','endzone_private.endzone_complete_contract_season(uuid,int,uuid,uuid)','execute') or has_function_privilege('anon','endzone_private.endzone_complete_contract_season(uuid,int,uuid,uuid)','execute') or has_table_privilege('authenticated','endzone_private.endzone_contract_season_receipts','select') then raise exception 'unexpected grant';end if;end$$;
+do $$begin if has_function_privilege('authenticated','endzone_private.endzone_expire_contract(uuid)','execute') then raise exception 'unexpected expiry grant';end if;end$$;
+do $$begin if has_function_privilege('authenticated','endzone_private.endzone_complete_contract_season(uuid,int,uuid,uuid)','execute') or has_function_privilege('anon','endzone_private.endzone_complete_contract_season(uuid,int,uuid,uuid)','execute') or has_table_privilege('authenticated','endzone_private.endzone_contract_season_receipts','select') then raise exception 'unexpected grant';end if;end$$;
 rollback;
