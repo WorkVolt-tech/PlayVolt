@@ -36,13 +36,13 @@ revoke all on function public.endzone_runtime_settle(uuid,jsonb,jsonb) from publ
 grant execute on function public.endzone_runtime_settle(uuid,jsonb,jsonb) to service_role;
 -- Only the trusted durable authority may call after freezing a zero-play match.
 create function public.endzone_runtime_abort_unplayed(p_match uuid) returns boolean
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare i endzone_private.endzone_match_invitations%rowtype;
 begin
  select * into i from endzone_private.endzone_match_invitations where invitation_id=p_match;
  if not found or i.initialized_at is null or i.status<>'accepted' then raise exception 'MATCH_NOT_INITIALIZED';end if;
  return endzone_private.endzone_close_match_rosters(p_match,true);
-end$;
+end$$;
 revoke all on function public.endzone_runtime_abort_unplayed(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.endzone_runtime_abort_unplayed(uuid) to service_role;
 commit;
