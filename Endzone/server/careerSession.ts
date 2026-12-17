@@ -9,7 +9,7 @@ export type Participation={athleteId:string;team:Team;plays:number};
 export type CareerSession={id:string;seed:number;football:Match;career:CareerState;last:CareerReceipt|null;participation:Participation[]};
 export function createCareerSession(id:string,seed:number,rosters:CareerRoster,openingReceiver:Team='home',quarterSeconds=180):CareerSession{
  if(!id.trim()||id.length>128||!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw Error('INVALID_SESSION');
- return {id,seed,football:createMatch(openingReceiver,quarterSeconds),career:newCareerState(rosters),last:null,participation:[]};
+ return {id,seed,football:{...createMatch(openingReceiver,quarterSeconds),careerOvertime:true},career:newCareerState(rosters),last:null,participation:[]};
 }
 // Must be invoked under a durable session lock after validating both coaches' locked intents.
 // The most recent receipt supports retry; older rounds are rejected, never re-simulated.
