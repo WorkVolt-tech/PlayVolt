@@ -48,3 +48,20 @@ describe('coach benching',()=>{
   expect(chooseCareerLineup(m,r.state.rosters).find(x=>x.slot==='O1')?.athleteId).toBe(p.athleteId);
  });
 });
+
+describe('referee disqualification',()=>{
+ it('ejects for repeated unsportsmanlike conduct and blocks coach reinstatement',()=>{
+  const s=setup(),m={...start(),playNumber:0};
+  const line=chooseCareerLineup(m,s.rosters),slot=line.find(x=>x.slot==='O1')!;
+  const e={tick:2,kind:'penalty' as const,player:slot.slot,spot:25,foul:{code:'unsportsmanlike' as const,team:slot.team,player:slot.slot,spot:25}};
+  const replay={seed:1,frames:[],events:[e],result:{kind:'dead-ball' as const,spot:25,elapsed:1},endReason:'penalty' as const};
+  recordMisconduct(s.rosters,line,replay,1);
+  const p=s.rosters.home.find(p=>p.id===slot.athleteId)!;
+  expect(p.disqualified).toBeUndefined();
+  recordMisconduct(s.rosters,line,replay,2);
+  expect(p.disqualified?.reason).toBe('repeated-unsportsmanlike');
+  expect(chooseCareerLineup(m,s.rosters).some(x=>x.athleteId===p.id)).toBe(false);
+  expect(()=>changeBench(s,m,'home',{requestId:'eject-test-01',athleteId:p.id,afterPlay:0,action:'reinstate'})).toThrow('ATHLETE_DISQUALIFIED');
+  expect(newCareerState(s.rosters).rosters.home.find(x=>x.id===p.id)?.disqualified).toBeUndefined();
+ });
+});
