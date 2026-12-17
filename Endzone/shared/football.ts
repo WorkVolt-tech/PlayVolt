@@ -14,9 +14,9 @@ export type Result =
  | {kind:'dead-ball';spot:number;elapsed:number}
  | {kind:'incomplete';elapsed:number}
  | {kind:'turnover';spot:number;elapsed:number}
- | {kind:'punt';spot:number;elapsed:number}
+ | {kind:'punt';spot:number;elapsed:number;kickingRecovery?:boolean}
  | {kind:'field-goal';made:boolean;missSpot?:number;elapsed:number}
- | {kind:'kickoff';spot:number;elapsed:number}
+ | {kind:'kickoff';spot:number;elapsed:number;kickingRecovery?:boolean}
  | {kind:'try';points:0|1|2};
 export type Outcome='kickoff'|'first-down'|'next-down'|'turnover'|'turnover-on-downs'|'touchdown'|'safety'|'punt'|'field-goal'|'missed-field-goal'|'try'|'touchback';
 export type Settlement={match:Match;outcome:Outcome;periodEnded:boolean};
@@ -94,6 +94,7 @@ export function settle(m:Match,event:Result):Settlement{
  let outcome:Outcome;
  switch(event.kind){
  case 'kickoff':{
+   if(event.kickingRecovery===true){next=drive(next,team,checkSpot(event.spot));outcome='turnover';break;}
    const changed=changePossession(next,other,checkSpot(event.spot),25);
    next=changed.match;outcome=changed.outcome==='turnover'?'kickoff':changed.outcome;break;
  }
@@ -111,6 +112,7 @@ export function settle(m:Match,event:Result):Settlement{
      next=drive(next,other,fromOwnGoal(other,receivingYards));outcome='missed-field-goal';
    }break;
  case 'punt':{
+   if(event.kickingRecovery===true){next=drive(next,team,checkSpot(event.spot));outcome='turnover';break;}
    const changed=changePossession(next,other,checkSpot(event.spot));
    next=changed.match;outcome=changed.outcome==='turnover'?'punt':changed.outcome;break;
  }
