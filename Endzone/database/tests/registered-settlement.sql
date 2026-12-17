@@ -1,0 +1,69 @@
+begin;
+insert into auth.users values ('10000000-0000-4000-8000-000000000003');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_create_career('coach','Coach B','Team B','#123456','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+select public.endzone_create_career('coach','Coach C','Team C','#123456','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_create_career('athlete','Player A','','#123456','QB',1);
+select public.endzone_list_free_agent(1,100000000,true);
+select public.endzone_apply_team(1,(select (x->>'teamId')::uuid from jsonb_array_elements(public.endzone_recruitment_teams(null)) x where x->>'name'='Team B'),'c1000000-0000-4000-8000-000000000001');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_propose_contract('c1000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001',0,120000000,3,20000000,'starter');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_respond_contract('c1000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001','agree');
+select public.endzone_sign_contract('c1000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+do $$declare c uuid:='c2000000-0000-4000-8000-000000000001';t uuid:='c3000000-0000-4000-8000-000000000001';dst uuid;begin
+ dst:=(public.endzone_trade_teams(null)->0->>'teamId')::uuid;
+ if jsonb_array_length(public.endzone_trade_teams(null))<>1 then raise exception 'directory';end if;
+ if public.endzone_propose_trade(c,dst,50000000,t)<>t or public.endzone_propose_trade(c,dst,50000000,t)<>t then raise exception 'retry';end if;
+ begin perform public.endzone_propose_trade(c,dst,60000000,t);raise exception 'expected conflict';exception when others then if sqlerrm<>'REQUEST_CONFLICT' then raise;end if;end;
+ begin perform public.endzone_respond_trade(t,'accept');raise exception 'expected consent';exception when others then if sqlerrm<>'RESPONSE_NOT_ALLOWED' then raise;end if;end;
+end$$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+select public.endzone_respond_trade('c3000000-0000-4000-8000-000000000001','accept');
+do $$begin
+ if public.endzone_trade_inbox(null)->0->>'status'<>'pending' or (public.endzone_trade_inbox(null)->0->>'athleteAccepted')::boolean then raise exception 'athlete consent skipped';end if;
+end$$;
+reset role;
+update public.endzone_franchises set balance_cents=0 where user_id='10000000-0000-4000-8000-000000000003';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+do $$begin
+ begin perform public.endzone_respond_trade('c3000000-0000-4000-8000-000000000001','accept');raise exception 'expected funds';exception when others then if sqlerrm<>'INSUFFICIENT_CASH' then raise;end if;end;
+ if public.endzone_trade_inbox(1)->0->>'status'<>'pending' then raise exception 'partial consent';end if;
+end$$;
+reset role;
+update public.endzone_franchises set balance_cents=10000000000 where user_id='10000000-0000-4000-8000-000000000003';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_respond_trade('c3000000-0000-4000-8000-000000000001','accept');
+select public.endzone_respond_trade('c3000000-0000-4000-8000-000000000001','accept');
+do $$begin
+ if public.endzone_trade_inbox(1)->0->>'status'<>'ready' or public.endzone_contracts_snapshot(1)->0->>'team'<>'Team B' or (public.endzone_wallet_snapshot(1)->>'balanceCents')::bigint<>20000000 then raise exception 'consent mutated contract';end if;
+end$$;
+do $$begin begin perform endzone_private.endzone_settle_registered_match(gen_random_uuid(),'{}','[]');raise exception 'expected denied';exception when insufficient_privilege then null;end;end$$;
+reset role;
+do $$
+declare m uuid:='d2000000-0000-4000-8000-000000000001';src uuid:='10000000-0000-4000-8000-000000000002';dst uuid:='10000000-0000-4000-8000-000000000003';ath uuid:='10000000-0000-4000-8000-000000000001';j jsonb;results jsonb;bad jsonb;final jsonb:='{"phase":"finished","quarter":4,"seconds":0,"playNumber":1,"score":{"home":21,"away":14}}';
+ inj jsonb:='{"fatigue":50,"injury":{"type":"strain","severity":"moderate","remainingMatches":2,"cleared":false},"injuryHistory":1,"lastExposure":1,"lastRecoveryMatch":0}';
+begin
+ perform endzone_private.commit_health(dst,'ai',32,0,gen_random_uuid(),'exposure',inj);
+ j:=endzone_private.endzone_capture_match_rosters(m,src,dst);
+ select jsonb_agg(jsonb_build_object('id',x->>'id','plays',case when (x->>'slot')::int<=11 then 1 else 0 end,
+ 'health',case when x->>'athleteUser'=ath::text then inj when (x->>'slot')::int<=11 then jsonb_set(x->'health',array['lastExposure'],to_jsonb((x->'health'->>'lastExposure')::bigint+1)) else x->'health' end) order by x->>'id') into results from jsonb_array_elements((j->'home')||(j->'away')) x;
+ bad:=jsonb_set(results,array['0','plays'],'0'::jsonb);
+ begin perform endzone_private.endzone_settle_registered_match(m,final,bad);raise exception 'expected invalid result';exception when others then if sqlerrm not in ('INVALID_MATCH_HEALTH','INCOMPLETE_PARTICIPATION') then raise;end if;end;
+ if exists(select 1 from endzone_private.endzone_career_settlements where match_id=m) or exists(select 1 from endzone_private.endzone_match_player_receipts where match_id=m) then raise exception 'partial settlement';end if;
+ if not endzone_private.endzone_settle_registered_match(m,final,results) or endzone_private.endzone_settle_registered_match(m,final,results) then raise exception 'settlement replay';end if;
+ if (select xp from public.endzone_athletes where user_id=ath and slot=1)<>200 or (select level from public.endzone_athletes where user_id=ath and slot=1)<>2 then raise exception 'athlete XP';end if;
+ if (select attribute_points from public.endzone_athletes where user_id=ath and slot=1)<>25 or (select skill_points from public.endzone_athletes where user_id=ath and slot=1)<>2 then raise exception 'progression rewards';end if;
+ if (select health->'injury'->>'remainingMatches' from public.endzone_athletes where user_id=ath and slot=1)<>'2' or (select health->>'fatigue' from public.endzone_athletes where user_id=ath and slot=1)<>'5' then raise exception 'new injury recovery';end if;
+ if (select health->'injury'->>'remainingMatches' from public.endzone_roster_players where user_id=dst and slot=32)<>'1' then raise exception 'existing injury recovery';end if;
+ if (select count(*) from endzone_private.endzone_match_player_receipts where match_id=m)<>64 or exists(select 1 from endzone_private.endzone_match_roster_locks where match_id=m) then raise exception 'incomplete settlement';end if;
+ begin perform endzone_private.endzone_settle_registered_match(m,final,bad);raise exception 'expected conflict';exception when others then if sqlerrm<>'MATCH_CONFLICT' then raise;end if;end;
+ if has_function_privilege('authenticated','endzone_private.endzone_settle_registered_match(uuid,jsonb,jsonb)','execute') or has_table_privilege('authenticated','endzone_private.endzone_match_player_receipts','select') then raise exception 'unexpected grant';end if;
+end$$;
+rollback;

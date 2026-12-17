@@ -112,7 +112,7 @@ begin
  perform user_id from public.endzone_franchises where user_id in(r.home_user,r.away_user) order by user_id for update;
  select * into r from endzone_private.endzone_match_rosters where match_id=p_match for update;
  if r.status<>'locked' then
-  if r.status<>case when p_abort then 'aborted' else 'settled' end then raise exception 'MATCH_CLOSE_CONFLICT';end if;
+  if r.status<>(case when p_abort then 'aborted' else 'settled' end) then raise exception 'MATCH_CLOSE_CONFLICT';end if;
   return false;
  end if;
  select * into m from endzone_private.endzone_career_settlements where match_id=p_match;

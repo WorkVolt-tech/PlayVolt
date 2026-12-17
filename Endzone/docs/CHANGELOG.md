@@ -158,3 +158,6 @@
 
 ## 0.1.49 — Registered roster snapshot and match locks
 - 111 previous tests/build, isolated trade execution SQL and live multiplayer passed. Added immutable mixed roster capture, exclusive franchise match locks, mutation guards and private real-athlete simulation adapter. New CI pending. Registered runtime and reward/health settlement remain pending.
+
+## 0.1.50 — Registered match settlement staging
+- 114 previous tests/build and live multiplayer passed; corrected match-close SQL syntax. Added private atomic athlete/franchise progression and all-roster health/recovery settlement, participation validation, exact receipt/replay and unlock gate. New tests pending; trusted durable registered match runtime not active.
