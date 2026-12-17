@@ -87,7 +87,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
    for(const p of receivers)step(p,kicker,engaged.has(p.id)?.18:.85);
   }
   separatePlayers(players);
-  if(!kickoff&&tick>releaseTick&&tick<=releaseTick+8&&(ball.x-(originX+d*(attack==='punt'?14:7)))*d<=.25){
+  if(!kickoff&&tick>releaseTick&&tick<=releaseTick+8&&(ball.x-(originX+d*(attack==='punt'?14:7)))*d<=0){
    const rushers=receivers.filter(p=>!engaged.has(p.id)&&!checkedBlock.has(p.id));
    for(const p of rushers){
     const jump=p.rating.jumping??p.rating.acceleration;
@@ -105,25 +105,94 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
     // Redirect backwards or sideways. The loose kick is never recorded as a fumble.
     let vx=-d*(2+blockRandom()*5),vy=(blockRandom()-.5)*8,vz=2+blockRandom()*2,h=ball.height??0;
     const start=tick;let recovery:Athlete|undefined;
+    let kickExited=false;
     for(tick=start+1;tick<=start+35;tick++){
      resetContactPoses(players);advanceAirborne(players,tick);
-     vz-=9.8*TICK_SECONDS;h=Math.max(0,h+vz*TICK_SECONDS);
+     vz-=9.8*TICK_SECONDS;const previousH=h;h=Math.max(0,h+vz*TICK_SECONDS);
+     if(h===0&&previousH>0&&vz< -1.5){vz=-vz*.28;vx*=.76;vy*=.76;}
      const next={x:ball.x+vx*TICK_SECONDS,y:ball.y+vy*TICK_SECONDS};
      const exited=next.x< -10||next.x>110||next.y<0||next.y>FIELD_WIDTH;
      ball={x:clamp(next.x,-10,110),y:clamp(next.y,0,FIELD_WIDTH),holder:null,flight:h>0,height:h,loose:h===0};
      if(h===0){vx*=.72;vy*=.72;}
      for(const p of players)step(p,ball,.9);
      separatePlayers(players);
-     if(!exited&&h<.3&&tick-start>=3)recovery=[...players].filter(p=>dist(p,ball)<=1.35).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id))[0];
+     if(!exited&&h<.7&&tick-start>=3)recovery=[...players].filter(p=>dist(p,ball)<=1.35&&p.y>0&&p.y<FIELD_WIDTH).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id))[0];
      if(recovery){recovery.ballPose='recover';recovery.ballPoseUntil=tick+5;recovery.ballPoseAngle=Math.atan2(ball.y-recovery.y,ball.x-recovery.x)*180/Math.PI;ball={x:recovery.x,y:recovery.y,holder:recovery.id,flight:false};emit('kick-recovery',recovery.id);frame();break;}
-     frame();if(exited)break;
+     frame();if(exited){kickExited=true;break;}
     }
-    // Initial blocked-kick rules: no return or advance after recovery. On fourth
-    // down a kicking-team recovery short of the line to gain turns over on downs.
+
+    // A blocked scrimmage kick that remains behind the line is a live ball.
+    // The kicking side may advance toward its original line to gain; a
+    // receiving-side recovery starts a return in the opposite direction.
     const elapsed=Math.ceil(tick*TICK_SECONDS),spot=clamp(ball.x,0,100);
     if(attack==='extra-point')return finish('whistle',{kind:'try',points:0},recovery?.id);
-    if(recovery?.team===m.possession)return finish('whistle',{kind:'dead-ball',spot,elapsed},recovery.id);
-    return finish('whistle',{kind:'turnover',spot,elapsed},recovery?.id);
+    if(!recovery){
+     const ownGoal=100-goal;
+     if((ball.x-ownGoal)*d<=0)return finish('safety',{kind:'dead-ball',spot:ownGoal,elapsed});
+     return finish(kickExited?'out-of-bounds':'whistle',{kind:'dead-ball',spot,elapsed});
+    }
+    let carrier:Athlete=recovery,receiverPossessed=carrier.team!==m.possession;
+    const returnStart=tick,limit=tick+95;
+    const resultFor=(team:Athlete['team'],x:number,elapsed:number,boundary?:FumbleBoundary):Result=>{
+     const common={spot:clamp(x,0,100),elapsed,...(boundary?{fumbleBoundary:boundary}:{})};
+     return team!==m.possession?{kind:'turnover',...common}:receiverPossessed?{kind:'punt',kickingRecovery:true,...common}:{kind:'dead-ball',...common};
+    };
+    const finishCarrier=(kind:SimEvent['kind'],boundary?:FumbleBoundary)=>finish(kind,resultFor(carrier.team,ball.x,Math.ceil(tick*TICK_SECONDS),boundary),carrier.id);
+    let dropped:{vx:number;vy:number;start:number;team:Athlete['team'];originX:number}|null=null;
+    const resetPursuit=()=>{engaged.clear();blockMemory.clear();tackleCooldown.clear();for(const q of players)if(q.team!==carrier.team&&dist(q,carrier)<2)tackleCooldown.set(q.id,tick+3);};
+    const attachCarrier=()=>{ball={x:carrier.x,y:carrier.y,holder:carrier.id,flight:false,height:carrier.elevation??0};};
+    carrier.vx=0;carrier.vy=0;resetPursuit();attachCarrier();emit('return',carrier.id);frame();
+    for(tick=returnStart+1;tick<=limit;tick++){
+     resetContactPoses(players);advanceAirborne(players,tick);
+     for(const q of players)if((q.ballPoseUntil??0)<=tick){delete q.ballPose;delete q.ballPoseUntil;delete q.ballPoseAngle;}
+     if(dropped){
+      const loose=dropped;
+      const next={x:ball.x+loose.vx*TICK_SECONDS,y:ball.y+loose.vy*TICK_SECONDS};
+      const exit=looseBallExit(ball,next,loose.team,loose.originX);
+      if(exit){ball={x:exit.x,y:exit.y,holder:null,flight:false};return finish(exit.boundary?.kind??'out-of-bounds',resultFor(loose.team,exit.spot,Math.ceil(tick*TICK_SECONDS),exit.boundary));}
+      ball={...next,holder:null,flight:false,loose:true};loose.vx*=.83;loose.vy*=.83;
+      for(const q of players)step(q,ball,.92);separatePlayers(players);
+      const nearest=players.filter(q=>dist(q,ball)<=1.35).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id))[0];
+      if(nearest&&tick-loose.start>=3){
+       carrier=nearest;receiverPossessed=receiverPossessed||carrier.team!==m.possession;dropped=null;carrier.vx=0;carrier.vy=0;
+       carrier.ballPose='recover';carrier.ballPoseUntil=tick+5;attachCarrier();resetPursuit();emit('recovery',carrier.id);
+      }
+      frame();continue;
+     }
+     const forward=carrier.team===m.possession?d:-d,advanceGoal=forward===1?100:0,retreatGoal=100-advanceGoal;
+     // A recovery in the opponent's end zone is a touchdown immediately.
+     if((carrier.x-advanceGoal)*forward>=0)return finishCarrier('touchdown');
+     // Recovering the original kick in the kicking team's own end zone can
+     // still be advanced; if downed there, the normal safety rule applies.
+     const allies=players.filter(q=>q.team===carrier.team&&q!==carrier),opponents=players.filter(q=>q.team!==carrier.team);
+     engaged.clear();blockAssignments(allies,opponents,carrier,forward,record,engaged,blockMemory,tick);
+     const threats=opponents.filter(q=>!engaged.has(q.id));
+     const lanes=[-5,0,5].map(y=>({x:carrier.x+forward*7,y:clamp(carrier.y+y,1,FIELD_WIDTH-1)}));
+     const laneValue=(q:{x:number;y:number})=>Math.min(12,...threats.map(p=>dist(q,p)))-Math.abs(q.y-carrier.y)*.15;
+     lanes.sort((a,b)=>laneValue(b)-laneValue(a));step(carrier,lanes[0],breakawayScale(carrier,threats));
+     for(const q of opponents)step(q,{x:carrier.x+carrier.vx*.2,y:carrier.y+carrier.vy*.2},engaged.has(q.id)?.18:1);
+     separatePlayers(players);attachCarrier();
+     if((carrier.x-advanceGoal)*forward>=0)return finishCarrier('touchdown');
+     const downed=()=>{if((carrier.x-retreatGoal)*forward<=0){ball={...ball,x:retreatGoal};return finishCarrier('safety',{team:carrier.team,kind:'safety'});}return finishCarrier('tackle');};
+     if(carrier.y<=0||carrier.y>=FIELD_WIDTH){if((carrier.x-retreatGoal)*forward<=0)return downed();return finishCarrier('out-of-bounds');}
+     const tackler=opponents.find(q=>!engaged.has(q.id)&&(tackleCooldown.get(q.id)??0)<=tick&&tackleReach(carrier,q)!==null);
+     if(tackler){
+      const dive=tackleReach(carrier,tackler)==='dive',move=chooseCarrierMove(carrier,tackler,tick,forward,moveMemory,moveRandom,dive);
+      const made=attemptTackle(carrier,tackler,random(),dive,move?.modifier??0);
+      if(move){applyCarrierMove(carrier,tackler,move,made,tick,forward);events.push({tick,kind:move.kind,player:carrier.id,spot:clamp(ball.x,0,100),moveSucceeded:!made});}
+      record(tackler,carrier,made?.9:.65);
+      if(tick<=limit-8&&carrier.x>0&&carrier.x<100&&random()<((made?fumbleChance(carrier,tackler,dive):dive?0:stripChance(carrier,tackler))+moveFumbleRisk(carrier,move))){
+       clearAirborne(carrier);dropped={vx:(random()-.5)*6,vy:(random()-.5)*6,start:tick,team:carrier.team,originX:ball.x};
+       ball={x:ball.x,y:ball.y,holder:null,flight:false,loose:true};emit('fumble',carrier.id);frame();continue;
+      }
+      if(made)return downed();
+      tackleCooldown.set(tackler.id,tick+(dive?10:6));frame();
+     }
+     if(tick%2===0)frame();
+    }
+    tick=limit;
+    if(dropped){return finish('whistle',resultFor(dropped.team,ball.x,Math.ceil(tick*TICK_SECONDS)));}
+    return finishCarrier('whistle');
    }
   }
   // Initial roughing slice: ordinary scrimmage kicks only. Do not call contact
