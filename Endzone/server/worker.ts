@@ -2,7 +2,7 @@ import {openRoom,choosePlay,expireRoom,projectRoom,type Room,type Command} from 
 
 import {settleLockedPlay,exhibitionStart,type CompletedPlay} from './exhibition';
 import {nextScrimmage} from '../shared/scrimmageSeries';
-import type {Match} from '../shared/football';
+import {penaltyOptions,settlePenalty,choosePenalty,opponent,type Match,type Team} from '../shared/football';
 import {canPlay} from '../shared/specialTeams';
 import {ROOM_MAX_AGE,type RegistryEnv} from './registry';
 export {EndzoneRegistry} from './registry';
@@ -27,7 +27,8 @@ export interface Context extends SocketContext {
 const key='endzone_room';
 const lobbyTTL=30*60*1000, lockedTTL=10*60*1000;
 export const NEXT_WAIT_MS=30000;
-function alarmAt(s:RecordState){return Math.min(s.expires,s.room?.phase==='selection'?s.room.deadline:s.nextDeadline??s.expires);}
+export const PENALTY_WAIT_MS=30000;
+function alarmAt(s:RecordState){return Math.min(s.expires,s.room?.phase==='selection'?s.room.deadline:s.penaltyDeadline??s.nextDeadline??s.expires);}
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(code:string,status=400)=>reply({error:code},status);
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -50,7 +51,7 @@ function view(s:RecordState,p:string,spectator=false){
  const name=(digest?:string)=>digest===s.host.digest?s.host.name:digest===s.guest?.digest?s.guest?.name??null:null;
  const projected=s.room?projectRoom(s.room,spectator?undefined:p):null;
  const football=s.football??s.completed?.after.match??(s.room?exhibitionStart():null);
- return {phase:s.room?.phase??'lobby',names:{offense:s.room?name(s.room.seats.offense):s.host.name,defense:s.room?name(s.room.seats.defense):null},spectator,registered:!spectator&&Boolean((p===s.host.digest?s.host:s.guest)?.accountId),team:spectator?null:p===s.host.digest?'home':'away',side:spectator?null:projected?.side??(p===s.host.digest?'offense':'defense'),match:projected,football,completed:s.completed?{round:s.completed.round,outcome:s.completed.after.outcome,endReason:s.completed.replay.endReason,frames:s.completed.replay.frames.length}:null,canContinue:Boolean(!spectator&&s.completed&&football&&canPlay(football)),nextReady:{self:Boolean(s.readyNext?.includes(p)),count:s.readyNext?.length??0,deadline:s.nextDeadline??null},expires:s.expires,serverNow:Date.now()};
+ return {phase:s.room?.phase??'lobby',names:{offense:s.room?name(s.room.seats.offense):s.host.name,defense:s.room?name(s.room.seats.defense):null},spectator,registered:!spectator&&Boolean((p===s.host.digest?s.host:s.guest)?.accountId),team:spectator?null:p===s.host.digest?'home':'away',side:spectator?null:projected?.side??(p===s.host.digest?'offense':'defense'),match:projected,football,completed:s.completed?{round:s.completed.round,outcome:s.completed.after.outcome,endReason:s.completed.replay.endReason,frames:s.completed.replay.frames.length}:null,penalty:s.penaltyDeadline!==undefined&&s.completed?.replay.result.kind==='penalty'?{round:s.completed.round,team:opponent(s.completed.replay.result.foul.team),deadline:s.penaltyDeadline,options:penaltyOptions(s.completed.before,s.completed.replay.result)}:null,penaltyDecision:s.penaltyDecision??null,canContinue:Boolean(!spectator&&s.penaltyDeadline===undefined&&s.completed&&football&&canPlay(football)),nextReady:{self:Boolean(s.readyNext?.includes(p)),count:s.readyNext?.length??0,deadline:s.nextDeadline??null},expires:s.expires,serverNow:Date.now()};
 }
 export class EndzoneRoom {
  constructor(private ctx:Context){}
@@ -65,14 +66,22 @@ export class EndzoneRoom {
    if(s.room?.phase!=='locked'||s.completed)return s;
    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
    const completed=settleLockedPlay(s.room,seed,s.football??exhibitionStart());
-   return {...s,completed,football:completed.after.match,readyNext:[],nextDeadline:undefined,expires:now+lockedTTL};
+   const options=penaltyOptions(completed.before,completed.replay.result);
+   const pending=Boolean(options?.declined);
+   return {...s,completed,football:pending?completed.before:completed.after.match,penaltyDeadline:pending?Math.min(now+PENALTY_WAIT_MS,(s.hardExpires??Infinity)-1):undefined,penaltyDecision:undefined,readyNext:[],nextDeadline:undefined,expires:now+lockedTTL};
+ }
+ private resolvePenalty(s:RecordState,decision:'accept'|'decline'):RecordState{
+   const completed=s.completed;
+   if(!completed||completed.replay.result.kind!=='penalty'||s.penaltyDeadline===undefined)return s;
+   const after=settlePenalty(completed.before,completed.replay.result,opponent(completed.replay.result.foul.team),decision);
+   return {...s,completed:{...completed,after},football:after.match,penaltyDeadline:undefined,penaltyDecision:decision};
  }
  private advance(s:RecordState,now:number):RecordState{
-   if(!s.room||!s.guest||!s.completed)return s;
+   if(!s.room||!s.guest||!s.completed||s.penaltyDeadline!==undefined)return s;
    const football=s.football??s.completed.after.match;
    if(!canPlay(football))return s;
    const room=nextScrimmage(s.room,football,s.host.digest,s.guest.digest,now);
-   return {...s,room,football,completed:undefined,readyNext:[],nextDeadline:undefined,expires:now+lobbyTTL};
+   return {...s,room,football,completed:undefined,penaltyDeadline:undefined,penaltyDecision:undefined,readyNext:[],nextDeadline:undefined,expires:now+lobbyTTL};
  }
  private async refresh(s:RecordState,now:number):Promise<RecordState|null>{
    if(now>=s.expires){await this.ctx.storage.deleteAll();notifySockets(this.ctx,()=>false);return null;}
@@ -80,6 +89,9 @@ export class EndzoneRoom {
      s=this.complete({...s,room:expireRoom(s.room,now)},now);await this.save(s);
    }
    if(s.room?.phase==='locked'&&!s.completed){s=this.complete(s,now);await this.save(s);}
+   if(s.completed&&s.penaltyDeadline!==undefined&&now>=s.penaltyDeadline){
+     s=this.resolvePenalty(s,choosePenalty(s.completed.before,s.completed.replay.result));await this.save(s);
+   }
    if(s.room?.phase==='locked'&&s.completed&&s.nextDeadline!==undefined&&now>=s.nextDeadline&&s.readyNext?.length===1){s=this.advance(s,now);await this.save(s);}
    return s;
  }
@@ -162,7 +174,18 @@ export class EndzoneRoom {
        if(!s.completed)return fail('PLAY_NOT_COMPLETE',409);
        return reply({play:s.completed});
      }
+     if(path==='/penalty'&&req.method==='POST'){
+       const completed=s.completed;
+       if(!completed||input?.round!==completed.round||completed.replay.result.kind!=='penalty')return fail('STALE_ROUND',409);
+       const team:Team=p===s.host.digest?'home':'away';
+       if(team!==opponent(completed.replay.result.foul.team))return fail('INVALID_PENALTY_TEAM',403);
+       const decision=input?.decision;
+       if(decision!=='accept'&&decision!=='decline')return fail('INVALID_PENALTY_DECISION');
+       if(s.penaltyDeadline===undefined)return s.penaltyDecision===decision?reply({state:view(s,p)}):fail('PENALTY_ALREADY_RESOLVED',409);
+       try{s=this.resolvePenalty(s,decision);await this.save(s);return reply({state:view(s,p)});}catch{return fail('INVALID_PENALTY_DECISION',409);}
+     }
      if(path==='/next'&&req.method==='POST'){
+       if(s.penaltyDeadline!==undefined)return fail('PENALTY_PENDING',409);
        if(!s.room||!s.guest||!s.completed)return fail('PLAY_NOT_COMPLETE',409);
        if(input?.round!==s.room.round)return fail('STALE_ROUND',409);
        const football=s.football??s.completed.after.match;
@@ -252,7 +275,7 @@ export default {
     }
     const join=/^\/rooms\/([0-9]{6})\/join$/.exec(url.pathname);
     const watch=/^\/rooms\/([0-9]{6})\/watch$/.exec(url.pathname);
-    const m=/^\/rooms\/([a-f0-9]{64})\/(state|choose|leave|replay|next|watch-state|watch-replay|unwatch|ticket|watch-ticket)$/.exec(url.pathname);
+    const m=/^\/rooms\/([a-f0-9]{64})\/(state|choose|leave|replay|next|penalty|watch-state|watch-replay|unwatch|ticket|watch-ticket)$/.exec(url.pathname);
     const create=url.pathname==='/rooms'&&req.method==='POST';
     const quick=url.pathname==='/matchmaking'&&req.method==='POST';
     if(create||quick||(join||watch)&&req.method==='POST'||m?.[2]==='leave'&&req.method==='POST'){
