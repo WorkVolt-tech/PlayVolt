@@ -216,3 +216,28 @@ describe('misdirection runs',()=>{
   }
  });
 });
+
+describe('jet sweep and flea flicker',()=>{
+ it('uses legal handoffs and backward tosses before any forward pass',()=>{
+  for(const offense of ['jet-sweep','flea-flicker'] as const){
+   let executed=0;
+   for(const team of ['home','away'] as const)for(let seed=0;seed<32;seed++){
+    const m={...start(team==='home'?35:65),possession:team,lineToGain:team==='home'?45:55},d=team==='home'?1:-1;
+    const r=simulateScrimmage(m,{offense,defense:seed%2?'zone':'man',seed});
+    expect(()=>settle(m,r.result)).not.toThrow();
+    if(offense==='jet-sweep'){
+     expect(r.events.some(e=>e.kind==='throw')).toBe(false);
+     const e=r.events.find(e=>e.kind==='jet-handoff');
+     if(e){executed++;expect(r.frames.find(f=>f.tick===e.tick)?.ball.holder).toBe('O10');expect((e.spot-m.ball)*d).toBeLessThan(0);}
+    }else{
+     const toss=r.events.find(e=>e.kind==='flea-lateral'),returned=r.events.find(e=>e.kind==='flea-return'),pass=r.events.find(e=>e.kind==='throw');
+     if(toss){executed++;expect(r.events.some(e=>e.kind==='handoff'&&e.tick<toss.tick)).toBe(true);expect((toss.spot-m.ball)*d).toBeLessThan(0);}
+     if(returned){expect(toss).toBeDefined();expect(returned.tick).toBeGreaterThan(toss!.tick);expect((returned.spot-toss!.spot)*d).toBeLessThan(0);}
+     if(pass){expect(returned).toBeDefined();expect(pass.tick).toBeGreaterThan(returned!.tick);expect((pass.spot-m.ball)*d).toBeLessThan(0);}
+     expect(r.events.filter(e=>e.kind==='throw').length).toBeLessThanOrEqual(1);
+    }
+   }
+   expect(executed,offense+' must sometimes execute').toBeGreaterThan(0);
+  }
+ });
+});
