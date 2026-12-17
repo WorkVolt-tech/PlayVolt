@@ -11,7 +11,7 @@ export const MANUFACTURERS=[
  {id:'gridline',name:'Gridline',tier:'standard',focus:'All-round equipment'},
  {id:'velocity-forge',name:'Velocity Forge',tier:'performance',focus:'Speed and agility'},
  {id:'aegis-athletics',name:'Aegis Athletics',tier:'premium',focus:'Protection and control'},
- {id:'apex-crown',name:'Apex Crown',tier:'luxury',focus:'Elite design and prestige'},
+ {id:'apex-crown',name:'Apex Crown',tier:'luxury',focus:'Elite performance and prestige'},
  {id:'pocketcraft',name:'Pocketcraft',tier:'performance',focus:'Passing and receiving'},
  {id:'stonewall',name:'Stonewall',tier:'standard',focus:'Blocking and strength'},
  {id:'arcstrike',name:'Arcstrike',tier:'premium',focus:'Kicking and precision'}
@@ -28,6 +28,9 @@ const tierFactor:Record<PriceTier,number>={budget:1,standard:1.6,performance:2.6
 const rarityFactor:Record<Rarity,number>={common:1,uncommon:1.5,rare:2.7,epic:5,legendary:9};
 const levelGate:Record<Rarity,number>={common:1,uncommon:5,rare:15,epic:35,legendary:60};
 const caps:Record<Rarity,number>={common:1,uncommon:2,rare:3,epic:4,legendary:5};
+// Luxury lines have a higher stat budget at every rarity, without removing
+// exceptional affordable gear or cosmetic editions. Global loadout caps still apply.
+export function gearStatBudget(rarity:Rarity,tier:PriceTier){return caps[rarity]+(tier==='luxury'?2:0);}
 function gear(id:string,manufacturer:ManufacturerId,name:string,slot:EquipmentSlot,rarity:Rarity,eligible:readonly Position[],bonuses:Record<string,number>,color:string):Gear{
  const brand=MANUFACTURERS.find(b=>b.id===manufacturer)!;
  return {id,manufacturer,name,slot,rarity,positions:eligible,bonuses,minLevel:levelGate[rarity],priceCents:Math.round(slotPrice[slot]*tierFactor[brand.tier]*rarityFactor[rarity]),color};
@@ -43,9 +46,9 @@ export const GEAR_CATALOG:readonly Gear[]=[
  gear('aegis-guard','aegis-athletics','Guardian Pads','shoulder-pads','rare',all,{durability:3},'#718096'),
  gear('aegis-titan','aegis-athletics','Titan Shell','helmet','epic',all,{durability:3,discipline:1},'#667085'),
  gear('aegis-impact','aegis-athletics','Impact Shield','protective-gear','epic',all,{durability:4},'#64748b'),
- gear('apex-visor','apex-crown','Crown Mirror','visor','legendary',all,{},'#dbaf57'),
+ gear('apex-visor','apex-crown','Crown Mirror','visor','legendary',all,{discipline:4,confidence:3},'#dbaf57'),
  gear('apex-jersey','apex-crown','Royal Edition','jersey','common',all,{},'#e1c16e'),
- gear('apex-cleats','apex-crown','Sovereign','cleats','legendary',all,{speed:3,stamina:2},'#edcc79'),
+ gear('apex-cleats','apex-crown','Sovereign','cleats','legendary',all,{speed:4,stamina:3},'#edcc79'),
  gear('pocketcraft-grip','pocketcraft','Sure Catch','gloves','rare',hands.filter(p=>p!=='RB'),{catching:3},'#7b69db'),
  gear('pocketcraft-qb','pocketcraft','Precision Grip','gloves','rare',['QB'],{throwAccuracy:3},'#6647b5'),
  gear('pocketcraft-elite','pocketcraft','Command Visor','visor','epic',['QB'],{awareness:4},'#342563'),
@@ -54,7 +57,34 @@ export const GEAR_CATALOG:readonly Gear[]=[
  gear('stonewall-pads','stonewall','Fortress Pads','shoulder-pads','uncommon',trench,{strength:2},'#8b5e42'),
  gear('arcstrike-cleats','arcstrike','Vector Strike','cleats','epic',kickers,{kickPower:2,consistency:2},'#8dca53'),
  gear('arcstrike-k','arcstrike','True Aim','cleats','legendary',['K'],{kickAccuracy:3,kickPower:2},'#99d859'),
- gear('arcstrike-p','arcstrike','Pin Drop','cleats','legendary',['P'],{placement:3,kickPower:2},'#9edb56')
+ gear('arcstrike-p','arcstrike','Pin Drop','cleats','legendary',['P'],{placement:3,kickPower:2},'#9edb56'),
+ // Each manufacturer offers all five rarities; specialties and price tiers
+ // determine the range and value rather than restricting rarity availability.
+ gear('ironfield-grip','ironfield','Workhorse Grip','gloves','uncommon',['RB','FB'],{ballSecurity:2},'#84909c'),
+ gear('ironfield-road','ironfield','Roadrunner','cleats','rare',all,{speed:2,stamina:1},'#64748b'),
+ gear('ironfield-bastion','ironfield','Bastion Pads','shoulder-pads','epic',all,{durability:3,strength:1},'#647076'),
+ gear('ironfield-endurance','ironfield','Endurance Pro','protective-gear','legendary',all,{durability:3,stamina:2},'#78838c'),
+ gear('gridline-base','gridline','Base Grip','gloves','common',all,{strength:1},'#4d6387'),
+ gear('gridline-pro','gridline','All-Pro Shell','helmet','epic',all,{durability:3,discipline:1},'#486a9e'),
+ gear('gridline-unity','gridline','Unity Elite','cleats','legendary',all,{speed:3,stamina:2},'#395c96'),
+ gear('velocity-start','velocity-forge','Startline','cleats','common',all,{speed:1},'#2da0b9'),
+ gear('velocity-afterburn','velocity-forge','Afterburn','cleats','legendary',runners,{speed:3,stamina:2},'#19c7df'),
+ gear('aegis-basic','aegis-athletics','Core Guard','protective-gear','common',all,{durability:1},'#718197'),
+ gear('aegis-flex','aegis-athletics','Flex Guard','shoulder-pads','uncommon',all,{durability:2},'#8393ac'),
+ gear('aegis-aegis','aegis-athletics','Aegis Prime','helmet','legendary',all,{durability:4,discipline:1},'#546584'),
+ gear('apex-sleeve','apex-crown','Imperial Sleeve','wrist-arm','uncommon',all,{stamina:3,strength:1},'#d5b063'),
+ gear('apex-command','apex-crown','Regent Grip','gloves','rare',['QB'],{throwAccuracy:4,awareness:1},'#e8c66f'),
+ gear('apex-plate','apex-crown','Monarch Pads','shoulder-pads','epic',all,{durability:4,strength:2},'#c8a65c'),
+ gear('apex-helmet','apex-crown','Emperor Shell','helmet','legendary',all,{durability:5,discipline:2},'#e5c173'),
+ gear('pocketcraft-base','pocketcraft','Practice Grip','gloves','common',['WR','TE'],{catching:1},'#6859b5'),
+ gear('pocketcraft-route','pocketcraft','Route Sleeve','wrist-arm','uncommon',['WR','TE'],{routes:2},'#7861c4'),
+ gear('pocketcraft-signal','pocketcraft','Signal Master','visor','legendary',['QB'],{awareness:3,throwAccuracy:2},'#493195'),
+ gear('stonewall-base','stonewall','Foundry Pads','shoulder-pads','common',all,{strength:1},'#92593c'),
+ gear('stonewall-siege','stonewall','Siege Cleats','cleats','epic',['OL'],{footwork:3,strength:1},'#ba7550'),
+ gear('stonewall-colossus','stonewall','Colossus Pads','shoulder-pads','legendary',['DL'],{blockShedding:3,strength:2},'#9e4c30'),
+ gear('arcstrike-base','arcstrike','First Contact','cleats','common',kickers,{kickPower:1},'#7baf4a'),
+ gear('arcstrike-focus','arcstrike','Focus Visor','visor','uncommon',kickers,{composure:2},'#83bd52'),
+ gear('arcstrike-control','arcstrike','Control Pro','cleats','rare',kickers,{consistency:2,kickPower:1},'#8cc44e')
 ];
 export const MAX_GEAR_BONUS_PER_ATTRIBUTE=6;
 export const MAX_GEAR_BONUS_TOTAL=18;
@@ -63,7 +93,8 @@ export function canEquip(g:Gear,position:Position,level:number){return Number.is
 export function validGear(g:Gear){
  if(!MANUFACTURERS.some(b=>b.id===g.manufacturer)||!EQUIPMENT_SLOTS.includes(g.slot)||!RARITIES.includes(g.rarity)||!Number.isSafeInteger(g.priceCents)||g.priceCents<=0||g.minLevel!==levelGate[g.rarity]||!g.positions.length)return false;
  const universal=['stamina','discipline','durability','confidence','intelligence','strength','speed'];
- return g.positions.every(p=>positions.includes(p)&&Object.keys(g.bonuses).every(k=>universal.includes(k)||(positionAttributes[p] as readonly string[]).includes(k)))&&Object.values(g.bonuses).every(n=>Number.isInteger(n)&&n>0)&&Object.values(g.bonuses).reduce((s,n)=>s+n,0)<=caps[g.rarity];
+ const brand=MANUFACTURERS.find(b=>b.id===g.manufacturer)!;
+ return g.positions.every(p=>positions.includes(p)&&Object.keys(g.bonuses).every(k=>universal.includes(k)||(positionAttributes[p] as readonly string[]).includes(k)))&&Object.values(g.bonuses).every(n=>Number.isInteger(n)&&n>0)&&Object.values(g.bonuses).reduce((s,n)=>s+n,0)<=gearStatBudget(g.rarity,brand.tier);
 }
 export type GearLoadout=Partial<Record<EquipmentSlot,string>>;
 export function equipmentBonuses(loadout:GearLoadout,owned:readonly string[],position:Position,level:number):Record<string,number>{
