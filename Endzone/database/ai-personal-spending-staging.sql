@@ -27,7 +27,7 @@ create function endzone_private.endzone_review_ai_spending(p_identity uuid,p_mat
 language plpgsql security definer set search_path='' as $$
 declare a endzone_private.endzone_ai_sponsor_profiles%rowtype;r public.endzone_roster_players%rowtype;
  personality text;reserve int;spendable bigint;rate int;lv int;category text;ordering text[];candidate record;needed bigint;qty bigint;
- req uuid;money_delta bigint:=0;credit_delta bigint:=0;decision jsonb:='{"kind":"save"}';
+ req uuid;money_delta bigint:=0;credit_delta bigint:=0;chosen_decision jsonb:='{"kind":"save"}';
 begin
  select * into a from endzone_private.endzone_ai_sponsor_profiles where identity_id=p_identity for update;
  if not found or a.matches=0 or a.matches%3<>0 then return;end if;
@@ -61,7 +61,7 @@ begin
     select min(g.price_credits) into needed from endzone_private.endzone_equipment_catalog g where r.position=any(g.positions) and g.min_level<=lv and not exists(select 1 from endzone_private.endzone_ai_personal_assets o join endzone_private.endzone_equipment_catalog old on old.gear_id=o.asset_id where o.identity_id=p_identity and o.asset_kind='equipment' and old.slot=g.slot and old.min_level>=g.min_level);
     qty:=needed-a.credits;
     if qty between 1 and 1000000 and qty<=spendable/rate then
-     money_delta:=-qty*rate;credit_delta:=qty;decision:=jsonb_build_object('kind','exchange','credits',qty,'costCents',-money_delta,'rate',rate);exit;
+     money_delta:=-qty*rate;credit_delta:=qty;chosen_decision:=jsonb_build_object('kind','exchange','credits',qty,'costCents',-money_delta,'rate',rate);exit;
     end if;
     continue;
    end if;
@@ -69,15 +69,15 @@ begin
   if found then
    if category='equipment' then credit_delta:=-candidate.price;else money_delta:=-candidate.price;end if;
    insert into endzone_private.endzone_ai_personal_assets(identity_id,asset_kind,asset_id,paid_money_cents,paid_credits) values(p_identity,category,candidate.id,-money_delta,-credit_delta);
-   decision:=jsonb_build_object('kind',category,'id',candidate.id,'price',candidate.price);exit;
+   chosen_decision:=jsonb_build_object('kind',category,'id',candidate.id,'price',candidate.price);exit;
   end if;
  end loop;
  if money_delta<>0 or credit_delta<>0 then
   update endzone_private.endzone_ai_sponsor_profiles set wallet_cents=wallet_cents+money_delta,credits=credits+credit_delta where identity_id=p_identity;
   insert into endzone_private.endzone_economy_receipts(request_id,user_id,athlete_slot,ai_identity,kind,money_delta_cents,credits_delta,money_after_cents,credits_after,detail)
-  values(req,a.coach_user,a.roster_slot,p_identity,case when decision->>'kind'='exchange' then 'exchange' when decision->>'kind'='equipment' then 'equipment' else 'lifestyle' end,money_delta,credit_delta,a.wallet_cents+money_delta,a.credits+credit_delta,decision);
+  values(req,a.coach_user,a.roster_slot,p_identity,case when chosen_decision->>'kind'='exchange' then 'exchange' when chosen_decision->>'kind'='equipment' then 'equipment' else 'lifestyle' end,money_delta,credit_delta,a.wallet_cents+money_delta,a.credits+credit_delta,chosen_decision);
  end if;
- update endzone_private.endzone_ai_spending_reviews set decision=endzone_review_ai_spending.decision where identity_id=p_identity and match_id=p_match;
+ update endzone_private.endzone_ai_spending_reviews set decision=chosen_decision where identity_id=p_identity and match_id=p_match;
 end$$;
 -- Replace prior counting trigger function; same trusted settlement event, same match count.
 create or replace function endzone_private.endzone_ai_sponsor_count_match() returns trigger language plpgsql security definer set search_path='' as $$
