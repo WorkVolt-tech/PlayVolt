@@ -146,3 +146,6 @@
 
 ## 0.1.45 — Early release and severance staging
 - Prior expiry SQL fixture failed syntax; corrected dollar delimiters. Added private early release with full guaranteed severance, separate ledger receipt, AI restoration and history UI. New CI pending; no public release, extensions or live activation yet.
+
+## 0.1.46 — Bilateral contract extensions
+- 111 prior tests/build, isolated SQL (expiry/release included), multiplayer passed. Added same-salary guaranteed term extensions with bilateral consent, reserve checks, history and UI. New tests pending; salary amendments, trades and live activation remain open.
