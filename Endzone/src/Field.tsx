@@ -1,5 +1,5 @@
 import React from 'react';
-import {tackleHands} from './tackleAlignment';
+import {tackleHands,groundedTackler} from './tackleAlignment';
 import {ballPerspective} from './ballPerspective';
 import type {PresentationFrame} from './playback';
 import {FIELD_WIDTH} from '../shared/simulation';
@@ -68,14 +68,15 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
     const bend=recovery?.32*(1-recoveryAmount):down?.46*t:diving?.12:.28*(1-t);
     const reach=recovery?.69+.86*recoveryAmount:down?.35:diving?1.55:1.08;
     const facing=recovery?recovery.angle:angle+(down?155+25*t:0);
-    const wrap=tackling&&contact&&contact.contactPose==='down'&&contact.contactTarget===p.id?tackleHands(Math.hypot(contact.x-p.x,contact.y-p.y),shoulderX,diving,t):undefined;
+    const settle=terminalContact&&tackling&&contact?groundedTackler(Math.hypot(contact.x-p.x,contact.y-p.y),fall,diving):undefined;
+    const wrap=tackling&&contact&&contact.contactPose==='down'&&contact.contactTarget===p.id?tackleHands(Math.hypot(contact.x-p.x,contact.y-p.y)+(settle?.retreat??0),shoulderX,diving,t):undefined;
     return <g key={p.id} transform={`translate(${p.x} ${p.y})`}>
      <ellipse rx="1.25" ry=".65" fill="#092c20" opacity=".48"/>
      {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
      {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
-     <g transform={`rotate(${facing})`}>
+     <g transform={`rotate(${facing}) translate(${- (settle?.retreat??0)} 0)`}>
       {[-1,1].map(side=>{
-       const kneeX=hipX-.34,kneeY=side*(.35+bend),footX=kneeX-.34+.26*bend,footY=side*(.28+bend);
+       const kneeX=hipX-.34+(settle?.turn??0)*.003,kneeY=side*(.35+bend)+(settle?.turn??0)*.012,footX=kneeX-.34+.26*bend,footY=side*(.28+bend)+(settle?.turn??0)*.018;
        return <g key={side} strokeLinecap="round" strokeLinejoin="round" fill="none">
         <path d={`M${hipX+.14} ${side*.30} Q${hipX-.1} ${side*.34} ${kneeX} ${kneeY} L${footX} ${footY}`} stroke={gear.pants??c} strokeWidth=".38"/>
         <path d={`M${footX} ${footY} l-.23 ${side*.025}`} stroke={gear.cleats??'#182e3b'} strokeWidth=".29"/>
