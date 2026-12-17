@@ -14,11 +14,26 @@ import {createCoach} from '../shared/coachProgress';
 import {isBenched} from '../shared/careerScrimmage';
 import {playable} from '../shared/athleteHealth';
 export type DisciplineCommand=InterventionCommand|BenchCommand;
+export type AthleteResponse='acknowledge'|'accept-feedback'|'request-discussion';
+export type AthleteResponseCommand={noticeId:string;response:AthleteResponse};
+type AthleteReply={noticeId:string;athleteId:string;response:AthleteResponse};
+function athleteNotices(r:MatchRecord,user:string){
+ const owned=[...r.snapshot.home,...r.snapshot.away].filter(p=>p.athleteUser===user&&p.contractId!==null);
+ if(!owned.length)throw Error('MATCH_REQUIRED');
+ return owned.flatMap(p=>{
+  const career=r.session.career;
+  const notes=[
+   ...(career.interventions??[]).filter(x=>x.athleteId===p.id).map(x=>({id:'intervention:'+x.team+':'+x.requestId,action:x.action,play:x.afterPlay,duration:null})),
+   ...(career.benchActions??[]).filter(x=>x.athleteId===p.id).map(x=>({id:'bench:'+x.team+':'+x.requestId,action:x.action,play:x.afterPlay,duration:x.duration??null}))
+  ];
+  return notes.map(n=>({...n,athleteSlot:p.athleteSlot,position:p.position,response:r.athleteReplies?.find(x=>x.noticeId===n.id&&x.athleteId===p.id)?.response??null}));
+ }).sort((a,b)=>b.play-a.play||a.id.localeCompare(b.id));
+}
 export type CoachChoice={round:number;requestId:string;choice:Attack|Defense};
 type Choices=Partial<Record<Team,CoachChoice>>;
 export const CAREER_CHOICE_MS=45000;
 type RoundJournal={round:number;choices:Choices;receipt:CareerReceipt};
-type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;deadline?:number;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'|'roster-review'|'aborting'|'aborted'};
+type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;athleteReplies?:AthleteReply[];deadline?:number;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'|'roster-review'|'aborting'|'aborted'};
 const key='endzone_registered_match';
 const journalKey=(round:number)=>'endzone_registered_round:'+round;
 const requestKey=(side:Team,id:string)=>'endzone_registered_request:'+side+':'+id;
@@ -39,6 +54,7 @@ function view(r:MatchRecord,side:Team){
  // Return only the caller's pending choice. Neither seeds nor private roster bindings leave the service.
  return {matchId:s.id,team:side,football:structuredClone(s.football),round,rewardState:r.rewardState,deadline:r.deadline??null,
  ownChoice:r.pending[side]?.choice??null,ownRequestId:r.pending[side]?.requestId??null,opponentReady:!!r.pending[opponent(side)],
+ athleteFeedback:(r.athleteReplies??[]).filter(x=>s.career.rosters[side].some(p=>p.id===x.athleteId)).map(x=>({athleteId:x.athleteId,noticeId:x.noticeId,response:x.response})),
  disciplineOpen:r.rewardState==='in-progress'&&s.football.phase==='scrimmage'&&s.football.seconds>0&&!r.pending[side],
  roster:s.career.rosters[side].map(p=>({id:p.id,position:p.position,depth:p.depth,frustration:p.behavior?.frustration??p.ratings.frustration??0,morale:p.behavior?.morale??70,trust:p.behavior?.trust??60,flags:p.behavior?.flags??0,personalFlags:p.behavior?.personalFlags??0,recent:(p.behavior?.recent??[]).map(({code,play,intent})=>({code,play,intent})),benched:isBenched(p,s.football),disqualified:!!p.disqualified,healthy:playable(p.health)})),
  available:r.rewardState==='in-progress'?(side===s.football.possession?availableAttacks(s.football):['zone','man']):[],
@@ -64,6 +80,26 @@ export class RegisteredMatchController {
  async read(jwt:string,matchId:string){
   const user=await this.authenticate(jwt);
   return this.store.transaction(async tx=>{const r=await load(tx,matchId);return view(r,sideFor(r,user));});
+ }
+ async athleteInbox(jwt:string,matchId:string){
+  const user=await this.authenticate(jwt);
+  return this.store.transaction(async tx=>({matchId,notices:athleteNotices(await load(tx,matchId),user)}));
+ }
+ async athleteRespond(jwt:string,matchId:string,command:AthleteResponseCommand){
+  const user=await this.authenticate(jwt);
+  if(!command||typeof command.noticeId!=='string'||command.noticeId.length>160||!['acknowledge','accept-feedback','request-discussion'].includes(command.response))throw Error('INVALID_ATHLETE_RESPONSE');
+  return this.store.transaction(async tx=>{
+   const r=await load(tx,matchId),notices=athleteNotices(r,user),notice=notices.find(n=>n.id===command.noticeId);
+   if(!notice)throw Error('NOTICE_NOT_FOUND');
+   if(notice.response!==null){
+    if(notice.response!==command.response)throw Error('RESPONSE_ALREADY_RECORDED');
+    return {matchId,notices};
+   }
+   const binding=[...r.snapshot.home,...r.snapshot.away].find(p=>p.athleteUser===user&&p.athleteSlot===notice.athleteSlot&&p.contractId!==null)!;
+   const next={...r,athleteReplies:[...(r.athleteReplies??[]),{noticeId:command.noticeId,athleteId:binding.id,response:command.response}]};
+   await tx.put(key,next);
+   return {matchId,notices:athleteNotices(next,user)};
+  });
  }
  async discipline(jwt:string,matchId:string,command:DisciplineCommand){
   const user=await this.authenticate(jwt);
