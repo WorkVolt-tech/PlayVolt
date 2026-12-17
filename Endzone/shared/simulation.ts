@@ -1,7 +1,7 @@
 import {matchSkillRank,type MatchSkills} from './athleteSkills';
 import {direction,opponent,type Match,type Result,type Team,type FumbleBoundary,type Penalty,type UnpenalizedResult} from './football';
 
-export type Offense='inside-run'|'short-pass';
+export type Offense='inside-run'|'short-pass'|'play-action';
 export type Defense='zone'|'man';
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
@@ -10,7 +10,7 @@ export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck'|'hurdle'
 export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'one-hand-catch'|'dive-catch'|'deflect'|'recover';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number;elevation?:number;airStart?:number;airUntil?:number;airPeak?:number;landingUntil?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean;height?:number};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
-export type SimEvent={tick:number;kind:CarrierMove|'deflection'|'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
+export type SimEvent={tick:number;kind:CarrierMove|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
 export type Contact={a:string;b:string;intensity:number};
 export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind']};
 export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean};
@@ -249,9 +249,11 @@ export function tippedHeight(f:TippedFlight,progress:number){
 type Flight={from:Point;to:Point;target:string;start:number;duration:number;tip?:TippedFlight};
 export function simulateScrimmage(m:Match,o:Options):Replay{
  if(m.phase!=='scrimmage'||m.ball<=0||m.ball>=100)throw new Error('INVALID_PHASE');
- if(!['inside-run','short-pass'].includes(o.offense)||!['zone','man'].includes(o.defense)||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff)throw new Error('INVALID_OPTIONS');
+ if(!['inside-run','short-pass','play-action'].includes(o.offense)||!['zone','man'].includes(o.defense)||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff)throw new Error('INVALID_OPTIONS');
  const random=rng(o.seed),players=formation(m,o.ratings),off=players.slice(0,11),def=players.slice(11);
  const qb=off[0],rb=off[1],line=off.slice(2,7),receivers=off.slice(7),d=direction(m.possession),goal=d===1?100:0,own=100-goal,center=FIELD_WIDTH/2;
+ const playAction=o.offense==='play-action',passing=o.offense!=='inside-run';
+ const fakeRandom=rng((o.seed^0x50414354)>>>0),biters=new Map<string,number>();let fakeTick:number|null=null;
  let loose:{vx:number;vy:number;start:number;team:Team;originX:number}|null=null;
  let holder:Athlete|null=qb,flight:Flight|null=null,ball:Ball={x:qb.x,y:qb.y,holder:qb.id,flight:false},tick=0,turned=false,attempted=false,recovered=false;
  const frames:Frame[]=[],events:SimEvent[]=[];
@@ -335,7 +337,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(!available.length)break;
      const target=nearest(blocker,available);available.splice(available.indexOf(target),1);
      step(blocker,{x:target.x-d*.6,y:target.y},.78);
-     if(dist(blocker,target)<1.65)contestBlock(blocker,target,tick,blockMemory,engaged,recordContact,o.offense==='short-pass'?'pass':'run');
+     if(dist(blocker,target)<1.65)contestBlock(blocker,target,tick,blockMemory,engaged,recordContact,passing?'pass':'run');
    }
    if(liveRun&&holder){blockAssignments((turned?def:off).filter(p=>p!==holder),turned?off:def,holder,turned?-d:d,recordContact,engaged,blockMemory,tick);}
    for(const p of off){
@@ -349,9 +351,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        lane.sort((a,b)=>laneScore(b,forward,p)-laneScore(a,forward,p));step(p,lane[0],breakawayScale(p,threats));continue;
      }
      if(turned&&holder){step(p,holder,engaged.has(p.id)?.18:1);}
-     else if(p===qb){const pocket={x:m.ball-d*(o.offense==='short-pass'?5.5:3),y:center};const escape=matchSkillRank(p.rating.skills,'Pocket Escape');const threats=def.filter(q=>!engaged.has(q.id));if(holder===qb&&o.offense==='short-pass'&&escape&&threats.some(q=>dist(q,p)<3.5)){const lanes=[-3,0,3].map(y=>({x:pocket.x,y:center+y}));lanes.sort((a,b)=>laneScore(b,threats,p)-laneScore(a,threats,p));step(p,lanes[0],.72+escape*.055);}else step(p,holder===qb?pocket:ball,.72);}
-     else if(p===rb){step(p,o.offense==='inside-run'&&!attempted?{x:qb.x,y:qb.y+0.4}:{x:m.ball+d*3,y:center+5},.92);}
-     else step(p,route(p,t),1+(o.offense==='short-pass'&&t>.6?matchSkillRank(p.rating.skills,'Route Technician')*.022:0));
+     else if(p===qb){const mesh=playAction&&fakeTick===null&&!attempted&&holder===qb&&tick<=10;
+       const pocket=mesh?{x:m.ball-d*4.5,y:center+.5}:{x:m.ball-d*(passing?5.5:3),y:center};const escape=matchSkillRank(p.rating.skills,'Pocket Escape');const threats=def.filter(q=>!engaged.has(q.id));if(holder===qb&&passing&&!mesh&&escape&&threats.some(q=>dist(q,p)<3.5)){const lanes=[-3,0,3].map(y=>({x:pocket.x,y:center+y}));lanes.sort((a,b)=>laneScore(b,threats,p)-laneScore(a,threats,p));step(p,lanes[0],.72+escape*.055);}else step(p,holder===qb?pocket:ball,.72);}
+     else if(p===rb){const mesh=holder===qb&&!attempted&&(o.offense==='inside-run'||playAction&&fakeTick===null&&tick<=10);const sell=playAction&&fakeTick!==null&&tick-fakeTick<=8;step(p,mesh?{x:qb.x,y:qb.y+0.4}:sell?{x:m.ball+d*4,y:center+1.5}:{x:m.ball+d*3,y:center+5},.92);}
+     else step(p,route(p,t),1+(passing&&t>.6?matchSkillRank(p.rating.skills,'Route Technician')*.022:0));
    }
    for(let i=0;i<def.length;i++){
      const p=def[i];
@@ -363,7 +366,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(turned){continue;}
      const rushing=i<4||(o.offense==='inside-run'&&i<7)||Boolean(holder&&(holder!==qb||recovered));
      let target:Point;
-     if(rushing)target=holder??ball;
+     if(playAction&&holder===qb&&fakeTick!==null&&(biters.get(p.id)??0)>=tick)target=rb;
+     else if(rushing)target=holder??ball;
      else if(o.defense==='man')target=receivers[(i-4)%receivers.length];
      else target={x:m.ball+d*(i<7?5:10),y:center+([-7,0,7,-19,19,-9,9][i-4]??0)};
      if(flight&&dist(p,flight.to)<9)target=flight.to;
@@ -372,7 +376,19 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    separatePlayers(players);
    if(holder===qb&&!attempted){
      if(o.offense==='inside-run'&&tick>=3&&dist(qb,rb)<=2.25){gesture(qb,'handoff',rb,4);gesture(rb,'receive',qb,4);holder=rb;attempted=true;attach();emit('handoff',rb);}
-     if(o.offense==='short-pass'&&tick>=15-matchSkillRank(qb.rating.skills,'Quick Release')){
+     if(playAction&&fakeTick===null&&tick>=3&&tick<=10&&dist(qb,rb)<=2.25){
+       fakeTick=tick;gesture(qb,'handoff',rb,5);gesture(rb,'receive',qb,5);
+       emit('fake-handoff',qb);frame();
+       // Only underneath defenders can bite; awareness and Field Commander resist deception.
+       for(const p of def.slice(4,7)){
+        const recognition=p.rating.skill+matchSkillRank(p.rating.skills,'Field Commander')*6;
+        const sell=(qb.rating.skill+rb.rating.skill)/2;
+        if(fakeRandom()<clamp(.42+(sell-recognition)*.006-(qb.rating.fatigue??0)*.002,.08,.72))biters.set(p.id,tick+5+Math.floor(fakeRandom()*5));
+       }
+     }
+     // Fake consumes time: if mesh is missed, abort the fake and run a delayed pass.
+     const release=playAction?Math.max(20,(fakeTick??10)+12):15;
+     if(passing&&tick>=release-matchSkillRank(qb.rating.skills,'Quick Release')&&(qb.x-m.ball)*d<0){
        const eligible=[...receivers,rb].filter(p=>(p.x-m.ball)*d>1);
        if(eligible.length){
          const recognition=matchSkillRank(qb.rating.skills,'Eagle Eye')+matchSkillRank(qb.rating.skills,'Field Commander');
@@ -484,7 +500,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
            clearAirborne(carrier);if(!made){q.contactPose='strip';carrier.contactPose='stumble';recordContact(carrier,q,.75);}
            loose={vx:(random()-.5)*8,vy:(random()-.5)*8,start:tick,team:carrier.team,originX:carrier.x};holder=null;ball={x:carrier.x,y:carrier.y,holder:null,flight:false,loose:true};emit('fumble',carrier);frame();break;
          }
-         if(made)return finish((carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&o.offense==='short-pass'&&!attempted?'sack':'tackle',carrier);
+         if(made)return finish((carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&passing&&!attempted?'sack':'tackle',carrier);
        }
      }
    }
