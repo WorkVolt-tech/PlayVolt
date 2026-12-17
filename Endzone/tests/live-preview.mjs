@@ -59,6 +59,6 @@ try{
  console.log('Bounded concurrent multi-play stress passed; plays:',settled.football.playNumber);
  await request(path+'/leave',first,{});
  await request(path+'/state',second,undefined,404);id=undefined;
- if(health.matchmaking){const q=await request('/matchmaking',first,{name:'QA Home'},201);id=q.roomId;const paired=await request('/matchmaking',second,{name:'QA Away'},201);assert.equal(paired.roomId,id);assert.equal(paired.state.phase,'selection');await request('/rooms/'+id+'/leave',first,{});id=undefined;console.log('Live unranked matchmaking passed.');}
+ if(health.matchmaking){const queue=health.privateQueueGroups?{queueGroup:randomBytes(16).toString('hex')}:{};const q=await request('/matchmaking',first,{name:'QA Home',...queue},201);id=q.roomId;const paired=await request('/matchmaking',second,{name:'QA Away',...queue},201);assert.equal(paired.roomId,id);assert.equal(paired.state.phase,'selection');await request('/rooms/'+id+'/leave',first,{});id=undefined;console.log('Live unranked matchmaking passed.');}
  console.log('Live preview passed: two independent guest clients, code join, privacy, authoritative replay, reconnect, idempotency, second play, cleanup.');
 }finally{if(id){try{await request('/rooms/'+id+'/leave',first,{});}catch{console.error('QA room cleanup failed; temporary room expires automatically.');}}}
