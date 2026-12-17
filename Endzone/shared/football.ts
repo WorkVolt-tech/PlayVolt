@@ -11,7 +11,10 @@ export type Match = {
  score:Record<Team,number>; timeouts:Record<Team,number>; playNumber:number;
 };
 export type FumbleBoundary={team:Team;kind:'safety'|'touchback'};
+export type PenaltyCode='false-start'|'offside'|'offensive-holding'|'defensive-holding';
+export type Penalty={code:PenaltyCode;team:Team;player:string;spot:number};
 export type Result =
+ | {kind:'penalty';foul:Penalty;elapsed:number}
  | {kind:'dead-ball';spot:number;elapsed:number;fumbleBoundary?:FumbleBoundary}
  | {kind:'incomplete';elapsed:number}
  | {kind:'turnover';spot:number;elapsed:number;fumbleBoundary?:FumbleBoundary}
@@ -19,7 +22,7 @@ export type Result =
  | {kind:'field-goal';made:boolean;missSpot?:number;elapsed:number}
  | {kind:'kickoff';spot:number;elapsed:number;kickingRecovery?:boolean;fumbleBoundary?:FumbleBoundary}
  | {kind:'try';points:0|1|2};
-export type Outcome='kickoff'|'first-down'|'next-down'|'turnover'|'turnover-on-downs'|'touchdown'|'safety'|'punt'|'field-goal'|'missed-field-goal'|'try'|'touchback';
+export type Outcome='penalty'|'kickoff'|'first-down'|'next-down'|'turnover'|'turnover-on-downs'|'touchdown'|'safety'|'punt'|'field-goal'|'missed-field-goal'|'try'|'touchback';
 export type Settlement={match:Match;outcome:Outcome;periodEnded:boolean};
 export const opponent=(team:Team):Team=>team==='home'?'away':'home';
 export const direction=(team:Team)=>team==='home'?1:-1;
@@ -102,6 +105,23 @@ export function settle(m:Match,event:Result):Settlement{
      const receiving=opponent(boundary.team);next=drive(next,receiving,fromOwnGoal(receiving,20));outcome='touchback';
    }else throw new Error('INVALID_FUMBLE_BOUNDARY');
  }else switch(event.kind){
+ case 'penalty':{
+   const f=event.foul;
+   if(m.phase!=='scrimmage'||!f||!['false-start','offside','offensive-holding','defensive-holding'].includes(f.code)||!f.player)throw new Error('INVALID_PENALTY');
+   checkSpot(f.spot);
+   const offensive=f.code==='false-start'||f.code==='offensive-holding';
+   if(f.team!==(offensive?team:other))throw new Error('INVALID_PENALTY_TEAM');
+   const nominal=f.code==='offensive-holding'?10:5;
+   const toward=offensive?-direction(team):direction(team);
+   const base=m.ball;
+   const distance=toward===1?100-base:base;
+   const yards=nominal>distance/2?distance/2:nominal;
+   const spot=base+toward*yards;
+   if(!offensive&&(f.code==='defensive-holding'||direction(team)*(spot-m.lineToGain)>=0)){
+     next=drive(next,team,spot);outcome='first-down';
+   }else{next={...next,ball:spot};outcome='penalty';}
+   break;
+ }
  case 'kickoff':{
    if(event.kickingRecovery===true){const recovered=changePossession(next,team,checkSpot(event.spot));next=recovered.match;outcome=recovered.outcome;break;}
    const changed=changePossession(next,other,checkSpot(event.spot),25);
