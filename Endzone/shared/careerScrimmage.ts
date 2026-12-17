@@ -43,7 +43,7 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack):
   const p=selected.get(slot.id)!;
   const emergency=p.position!==slot.position;
   const factor=fatigueMultiplier(p.health)*(emergency?.65:1);
-  const ratings={speed:Math.max(1,p.ratings.speed*factor),acceleration:Math.max(1,p.ratings.acceleration*factor),strength:Math.max(1,p.ratings.strength*factor),skill:Math.max(1,p.ratings.skill*factor)};
+  const ratings={discipline:p.ratings.discipline??70,composure:p.ratings.composure??70,speed:Math.max(1,p.ratings.speed*factor),acceleration:Math.max(1,p.ratings.acceleration*factor),strength:Math.max(1,p.ratings.strength*factor),skill:Math.max(1,p.ratings.skill*factor)};
   return {slot:slot.id,athleteId:p.id,team:slot.team,position:p.position,assignedPosition:slot.position,ratings};
  });
 }
