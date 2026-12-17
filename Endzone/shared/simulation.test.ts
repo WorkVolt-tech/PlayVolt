@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
-import {simulateScrimmage,formation,FIELD_WIDTH,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -92,5 +92,32 @@ describe('airborne carrier moves',()=>{
   Object.assign(q,{x:31,y:20,vx:-5,vy:0});
   expect(attemptTackle(p,q,0,true)).toBe(true);
   expect(p.elevation).toBeUndefined();expect(p.contactPose).toBe('down');
+ });
+});
+
+describe('aerial pass contests',()=>{
+ it('requires vertical reach and distinguishes extended and diving attempts',()=>{
+  const p=formation(start())[7];
+  Object.assign(p,{x:30,y:20,vx:4,vy:0,rating:{speed:85,acceleration:85,strength:60,skill:90,catching:90}});
+  expect(passHeight(.5)).toBeGreaterThan(passHeight(0));
+  expect(passHeight(1)).toBeCloseTo(.18);
+  expect(catchOpportunity(p,{x:30.5,y:20,height:2.1},false)).toBeNull();
+  p.elevation=.7;
+  expect(catchOpportunity(p,{x:30.5,y:20,height:2.1},false)?.style).toBe('jump');
+  delete p.elevation;
+  expect(catchOpportunity(p,{x:32,y:20,height:1.1},false)?.style).toBe('one-hand');
+  expect(catchOpportunity(p,{x:32,y:20,height:.5},false)?.style).toBe('dive');
+  expect(catchOpportunity(p,{x:33,y:20,height:.5},false)).toBeNull();
+ });
+ it('awards one catch at most and allows both players to miss',()=>{
+  const players=formation(start()),p=players[7],q=players[18];
+  Object.assign(p,{x:30,y:20,elevation:.45});
+  Object.assign(q,{x:30.2,y:20,elevation:.65});
+  q.rating.interception=100;
+  const ball={x:30.2,y:20,height:1.9};
+  const winner=contestCatch(p,[q],ball,()=>0);
+  expect(winner?.player.id).toBe(q.id);
+  expect(winner?.contested).toBe(true);
+  expect(contestCatch(p,[q],ball,()=>.999)).toBeNull();
  });
 });
