@@ -3,6 +3,7 @@ import {formation,rng,type Rating,type Options,type Replay} from './simulation';
 import type {Match,Team,PenaltyCode} from './football';
 import {simulatePlay,availableAttacks,type Attack} from './specialTeams';
 import {specializationBoosts,matchSkillRank,type MatchSpecialization} from './athleteSkills';
+import type {GearAppearance} from './equipment';
 import type {Position} from './athleteProgress';
 import type {Trait} from './athleteTraining';
 import {freshHealth,selectAvailable,resolveExposure,restBetweenPlays,fatigueMultiplier,playable,type Health} from './athleteHealth';
@@ -15,10 +16,10 @@ export type Disqualification={athleteId:string;team:Team;play:number;reason:'rep
 export type PlayerBehavior={unsportsmanlikeFlags?:number;frustration:number;flags:number;personalFlags:number;deliberateFlags:number;recent:MisconductRecord[];morale?:number;trust?:number;focus?:number};
 const clampBehavior=(v:number)=>Math.max(0,Math.min(100,v));
 const freshBehavior=(p:CareerPlayer):PlayerBehavior=>({frustration:p.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[],trust:p.relationship?.trust??60});
-export type CareerPlayer={id:string;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;specialization?:MatchSpecialization;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;bench?:BenchStatus;disqualified?:Disqualification};
+export type CareerPlayer={id:string;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;specialization?:MatchSpecialization;appearance?:GearAppearance;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;bench?:BenchStatus;disqualified?:Disqualification};
 export type CareerRoster=Record<Team,CareerPlayer[]>;
 export type CareerState={rosters:CareerRoster;lastPlay:number;lastSeed:number|null;support?:Record<Team,StaffSupport>;interventions?:InterventionReceipt[];benchActions?:BenchReceipt[]};
-export type Assignment={slot:string;athleteId:string;team:Team;position:Position;assignedPosition?:Position;ratings:Rating;emergencyBenchRecall?:true};
+export type Assignment={slot:string;athleteId:string;team:Team;position:Position;assignedPosition?:Position;ratings:Rating;appearance?:GearAppearance;emergencyBenchRecall?:true};
 export type CareerReplay=Replay&{lineup:Assignment[];injuries:{athleteId:string;team:Team;health:Health}[];misconduct?:MisconductRecord[];disqualifications?:Disqualification[]};
 export function aiCareerRoster(teamId:string,players:readonly RosterPlayer[]):CareerPlayer[]{
  if(!teamId.trim())throw Error('INVALID_TEAM');
@@ -77,7 +78,7 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack):
    const bonuses=specializationBoosts(p.position,p.specialization);
    for(const key of Object.keys(bonuses) as (keyof typeof bonuses)[])ratings[key]=Math.min(100,(ratings[key]??(key==='agility'||key==='jumping'?ratings.acceleration:key==='power'?ratings.strength:ratings.skill))+(bonuses[key]??0)*factor);
   }
-  return {slot:slot.id,athleteId:p.id,team:slot.team,position:p.position,assignedPosition:slot.position,ratings,...(recalled.has(p.id)?{emergencyBenchRecall:true as const}:{})};
+  return {slot:slot.id,athleteId:p.id,team:slot.team,position:p.position,assignedPosition:slot.position,ratings,...(p.appearance?{appearance:p.appearance}:{}),...(recalled.has(p.id)?{emergencyBenchRecall:true as const}:{})};
  });
 }
 export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;defense:Options['defense'];seed:number},playOrdinal:number,restSeconds=25):{state:CareerState;replay:CareerReplay}{
@@ -90,6 +91,8 @@ export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;def
  for(const slot of lineup)if(slot.emergencyBenchRecall){const p=rosters[slot.team].find(p=>p.id===slot.athleteId)!;delete p.bench;}
  const ratings=Object.fromEntries(lineup.map(p=>[p.slot,p.ratings]));
  const replay=simulatePlay(m,o.attack,o.defense,o.seed,{ratings,trackContacts:true});
+ const appearances=new Map(lineup.map(p=>[p.slot,p.appearance]));
+ for(const f of replay.frames)for(const p of f.players){const appearance=appearances.get(p.id);if(appearance&&Object.keys(appearance).length)p.appearance={...appearance};}
  const exposureRoll=rng((o.seed^0x9e3779b9)>>>0);
  const contact=new Map<string,number>();
  for(const c of replay.contacts??[]){contact.set(c.a,Math.max(contact.get(c.a)??0,c.intensity));contact.set(c.b,Math.max(contact.get(c.b)??0,c.intensity));}
