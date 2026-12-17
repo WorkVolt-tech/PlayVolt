@@ -11,6 +11,14 @@ function fixture(){
   return {status:r.status,data:await r.json()};
  }};
 }
+async function resolveIfPending(f:ReturnType<typeof fixture>,result:Awaited<ReturnType<ReturnType<typeof fixture>['call']>>,home:string,away:string){
+ const p=result.data.state?.penalty;if(!p)return result;
+ const token=p.team==='home'?home:away,other=p.team==='home'?away:home;
+ expect((await f.call('penalty',{round:p.round,decision:'accept'},other)).status).toBe(403);
+ const resolved=await f.call('penalty',{round:p.round,decision:'accept'},token);expect(resolved.status).toBe(200);
+ expect(resolved.data.state.penalty).toBeNull();
+ return resolved;
+}
 afterEach(()=>vi.restoreAllMocks());
 describe('exhibition room server',()=>{
  it('creates private seats, rejects unauthorized calls, preserves state across refresh',async()=>{
@@ -22,7 +30,7 @@ describe('exhibition room server',()=>{
  const c=await f.call('choose',{round:1,requestId:'a',play:'short-pass'},a.data.seatToken);expect(c.status).toBe(200);
  const other=await f.call('state',undefined,b.data.seatToken);
  expect(JSON.stringify(other.data)).not.toContain('short-pass');
- const lock=await f.call('choose',{round:1,requestId:'b',play:'man'},b.data.seatToken);expect(lock.data.state.match.revealed).toEqual({offense:'short-pass',defense:'man'});
+ const lock=await resolveIfPending(f,await f.call('choose',{round:1,requestId:'b',play:'man'},b.data.seatToken),a.data.seatToken,b.data.seatToken);expect(lock.data.state.match.revealed).toEqual({offense:'short-pass',defense:'man'});
  const fresh=new EndzoneRoom({storage:f.storage,blockConcurrencyWhile:fn=>fn()});
  const restored=await fresh.fetch(new Request('https://test/state',{headers:{Authorization:'Bearer '+a.data.seatToken}}));
  expect((await restored.json()).state.match.phase).toBe('locked');
@@ -63,7 +71,7 @@ describe('exhibition room server',()=>{
  it('advances exactly once after both seats acknowledge a settled scrimmage',async()=>{
  const f=fixture();const a=await f.call('create',{name:'Alpha'});const b=await f.call('join',{name:'Beta'});
  await f.call('choose',{round:1,requestId:'a',play:'inside-run'},a.data.seatToken);
- const first=await f.call('choose',{round:1,requestId:'b',play:'zone'},b.data.seatToken);
+ const first=await resolveIfPending(f,await f.call('choose',{round:1,requestId:'b',play:'zone'},b.data.seatToken),a.data.seatToken,b.data.seatToken);
  expect(first.data.state.football.playNumber).toBe(1);
  expect(first.data.state.canContinue).toBe(true);
  const ack=await f.call('next',{round:1},a.data.seatToken);expect(ack.data.state.nextReady.count).toBe(1);
@@ -77,7 +85,7 @@ describe('exhibition room server',()=>{
  const defense=offense===a.data.seatToken?b.data.seatToken:a.data.seatToken;
  const options=(await f.call('state',undefined,offense)).data.state.match.options;
  await f.call('choose',{round:2,requestId:'c',play:options[0]},offense);
- const locked=await f.call('choose',{round:2,requestId:'d',play:'man'},defense);
+ const locked=await resolveIfPending(f,await f.call('choose',{round:2,requestId:'d',play:'man'},defense),a.data.seatToken,b.data.seatToken);
  expect(locked.data.state.football.playNumber).toBe(2);
  const replay=await f.call('replay',undefined,offense);expect(replay.data.play.before).toEqual(first.data.state.football);
  });
@@ -85,7 +93,7 @@ describe('exhibition room server',()=>{
  let now=500000;vi.spyOn(Date,'now').mockImplementation(()=>now);
  const f=fixture(),a=await f.call('create',{name:'Alpha'}),b=await f.call('join',{name:'Beta'});
  await f.call('choose',{round:1,requestId:'a',play:'inside-run'},a.data.seatToken);
- const lock=await f.call('choose',{round:1,requestId:'b',play:'zone'},b.data.seatToken);
+ const lock=await resolveIfPending(f,await f.call('choose',{round:1,requestId:'b',play:'zone'},b.data.seatToken),a.data.seatToken,b.data.seatToken);
  const ack=await f.call('next',{round:1},a.data.seatToken);
  expect(ack.data.state.nextReady.deadline).toBe(now+NEXT_WAIT_MS);
  expect(f.alarm()).toBe(now+NEXT_WAIT_MS);
@@ -98,7 +106,8 @@ describe('exhibition room server',()=>{
  expect((await f.call('next',{round:1},b.data.seatToken)).status).toBe(409);
  await f.room.alarm();expect((await f.call('state',undefined,b.data.seatToken)).data.state.match.round).toBe(2);
  now+=20000;await f.room.alarm();
- expect((await f.call('state',undefined,a.data.seatToken)).data.state.football.playNumber).toBe(2);
+ const final=await resolveIfPending(f,await f.call('state',undefined,a.data.seatToken),a.data.seatToken,b.data.seatToken);
+ expect(final.data.state.football.playNumber).toBe(2);
  });
  it('allows only invited read-only spectators, with a bounded capacity and no hidden picks',async()=>{
  const f=fixture(),a=await f.call('create',{name:'Alpha',allowSpectators:true}),b=await f.call('join',{name:'Beta'}),watch='c'.repeat(64);
