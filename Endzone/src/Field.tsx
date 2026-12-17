@@ -26,19 +26,20 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
    const contact=frame.players.find(q=>q.id===p.contactTarget),braced=!!p.contactPose&&!!contact;
    const angle=braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:Math.abs(p.vx)+Math.abs(p.vy)>.1?Math.atan2(p.vy,p.vx)*180/Math.PI:(direction(p.team)===1?0:180);
    const home=p.team==='home',big=p.role==='OL'||p.role==='DL',c=home?'#49bdf7':'#f16b72',helmet=home?'#c7f5ff':'#ffe3e3';
-   const carrier=frame.ball.holder===p.id;
+   const carrier=frame.ball.holder===p.id,down=p.contactPose==='down',tackling=p.contactPose==='tackle',miss=p.contactPose==='miss',stumble=p.contactPose==='stumble';
    return <g key={p.id} transform={'translate('+p.x+' '+p.y+')'}>
     <ellipse rx="1.05" ry=".75" fill="#092c20" opacity=".55" transform="translate(.18 .22)"/>
     {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
     {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
-    <g transform={'rotate('+angle+')'}>
-     {braced&&<path d="M-.95 -.52L-1.38 -.84 M-.95 .52L-1.38 .84" stroke={c} strokeWidth=".42" strokeLinecap="round"/>}
+    <g transform={'rotate('+(angle+(down?90:stumble?25:miss?-25:0))+') scale('+(down?'1.65 .72':tackling?'1.25 .85':miss?'1.35 .7':'1 1')+')'}>
+     {braced&&!down&&<path d="M-.95 -.52L-1.38 -.84 M-.95 .52L-1.38 .84" stroke={c} strokeWidth=".42" strokeLinecap="round"/>}
      <rect x="-.7" y={big?-1.02:-.84} width="1.25" height={big?2.04:1.68} rx=".42" fill={c} stroke="#102335" strokeWidth=".13"/>
      <path d={braced?(p.contactPose==='shed'?'M-.15 -.88 Q.65 -1.25 1.1 -.95 M-.15 .88 Q.45 .95 .9 .35':'M-.15 -.88 Q.55 -.83 1.12 -.48 M-.15 .88 Q.55 .83 1.12 .48'):'M-.15 -.88 Q.35 -1.18 .7 -.75 M-.15 .88 Q.35 1.18 .7 .75'} fill="none" stroke={c} strokeWidth=".48" strokeLinecap="round"/>
      <circle cx={braced?1.12:.69} cy={braced?(p.contactPose==='shed'?-.95:-.48):-.75} r=".19" fill="#f2e1c5"/><circle cx={braced?(p.contactPose==='shed'?.9:1.12):.69} cy={braced?(p.contactPose==='shed'?.35:.48):.75} r=".19" fill="#f2e1c5"/>
      <ellipse cx=".38" rx=".57" ry=".53" fill={helmet} stroke="#13283c" strokeWidth=".12"/>
      <path d="M-.06 0H.83" stroke={home?'#2479b1':'#a82e40'} strokeWidth=".18"/><path d="M.82 -.32v.64" stroke="#263746" strokeWidth=".17"/>
     </g>
+    {(down||stumble||miss)&&<path d="M-1.6 -.65l-.5 -.3 M-1.75 0h-.55 M-1.6 .65l-.5 .3" stroke="#f4e4c0" strokeWidth=".18" opacity=".85"/>}
     <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
    </g>;
   })}
