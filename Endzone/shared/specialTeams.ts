@@ -1,5 +1,5 @@
 import {direction,opponent,type Match,type Result} from './football';
-import {formation,step,rng,blockAssignments,separatePlayers,resetContactPoses,attemptTackle,tackleReach,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
+import {formation,step,rng,blockAssignments,separatePlayers,resetContactPoses,attemptTackle,tackleReach,fumbleChance,stripChance,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
 export type Attack='inside-run'|'short-pass'|'punt'|'field-goal'|'kickoff'|'extra-point'|'two-point';
 export function availableAttacks(m:Match):Attack[]{
  if(m.phase==='kickoff'||m.phase==='free-kick')return ['kickoff'];
@@ -20,7 +20,8 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  const random=rng(seed),d=direction(m.possession),goal=d===1?100:0,center=FIELD_WIDTH/2;
  const scoring=attack==='field-goal'||attack==='extra-point',kickoff=attack==='kickoff';
  // Preserve match-local slot IDs for career bindings; assign dedicated specialist roles.
- const players=formation(m,options.ratings),kicker=players[0],coverage=players.slice(1,11),receivers=players.slice(11),returner=receivers[10];
+ const players=formation(m,options.ratings),kicker=players[0],coverage=players.slice(1,11),receivers=players.slice(11);
+ let returner=receivers[10];
  kicker.role=attack==='punt'?'P':'K';
  if(!options.ratings?.O1)kicker.rating={speed:56,acceleration:55,strength:attack==='punt'?78:75,skill:78};
  const originX=attack==='extra-point'?goal-d*15:kickoff?m.ball:clamp(m.ball-d*(scoring?7:14),-9,109);
@@ -35,10 +36,10 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  }
  let ball:Ball={x:originX,y:center,holder:kicker.id,flight:false};
  const frames:Frame[]=[],events:SimEvent[]=[],contacts:Contact[]=[];let tick=0;
- const tackleCooldown=new Map<string,number>(),blockMemory:BlockMemory=new Map(),engaged=new Set<string>(),blockers=receivers.slice(0,10);
+ const tackleCooldown=new Map<string,number>(),blockMemory:BlockMemory=new Map(),engaged=new Set<string>();
  const record=(a:Athlete,b:Athlete,intensity:number)=>{if(options.trackContacts&&!contacts.some(c=>c.a===a.id&&c.b===b.id&&c.intensity>=intensity))contacts.push({a:a.id,b:b.id,intensity});};
  const emit=(kind:SimEvent['kind'],player?:string)=>events.push({tick,kind,player,spot:clamp(ball.x,0,100)});
- const frame=()=>frames.push({tick,players:players.map(({rating:_,...p})=>({...p})),ball:{...ball}});
+ const frame=()=>{const f:Frame={tick,players:players.map(({rating:_,...p})=>({...p})),ball:{...ball}};if(frames.at(-1)?.tick===tick)frames[frames.length-1]=f;else frames.push(f);};
  const finish=(kind:SimEvent['kind'],result:Result,player?:string):Replay=>{ball.flight=false;emit(kind,player);frame();return {seed,frames,events,result,endReason:kind,...(options.trackContacts?{contacts}:{})};};
  emit('snap',kicker.id);frame();
  for(tick=1;tick<=duration;tick++){
@@ -49,7 +50,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   engaged.clear();resetContactPoses(players);
   if(!scoring){
    step(returner,{x:clamp(landing.x,-9,109),y:clamp(landing.y,1,FIELD_WIDTH-1)});
-   blockAssignments(blockers,coverage,returner,-d,record,engaged,blockMemory,tick);
+   blockAssignments(receivers.filter(p=>p!==returner),coverage,returner,-d,record,engaged,blockMemory,tick);
    for(let i=0;i<coverage.length;i++){const p=coverage[i];step(p,{x:clamp(landing.x,-9,109),y:clamp(landing.y+(i-4.5)*2.6,1,FIELD_WIDTH-1)},engaged.has(p.id)?.18:.9);}
   }else{
    blockAssignments(coverage,receivers,kicker,d,record,engaged,blockMemory,tick);
@@ -69,16 +70,39 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   }
  }
  if(scoring)return finish('kick-missed',attack==='extra-point'?{kind:'try',points:0}:{kind:'field-goal',made:false,missSpot:clamp(originX,1,99),elapsed:Math.ceil(tick*TICK_SECONDS)},kicker.id);
- const resultAt=(spot:number,elapsed:number):Result=>({kind:kickoff?'kickoff':'punt',spot:clamp(spot,0,100),elapsed});
+ const resultAt=(spot:number,elapsed:number,kickingRecovery=false):Result=>({kind:kickoff?'kickoff':'punt',spot:clamp(spot,kickingRecovery?.25:0,kickingRecovery?99.75:100),elapsed,...(kickingRecovery?{kickingRecovery:true}:{})});
+ let loose:{vx:number;vy:number;start:number;muff:boolean}|null=null;
+ const drop=(muff:boolean)=>{loose={vx:(random()-.5)*6,vy:(random()-.5)*6,start:tick,muff};ball={x:ball.x,y:ball.y,holder:null,flight:false,loose:true};emit('fumble',returner.id);frame();};
  if((landing.x-goal)*d>=0){ball={x:goal,y:clamp(landing.y,0,FIELD_WIDTH),holder:null,flight:false};return finish('touchback',resultAt(goal,0));}
- // Clean-fielded kick or downed ball at actual landing. Muffs and onside kicks remain pending.
+ // A muff requires a receiving player within fielding reach; untouched punts remain downed.
  if(dist(returner,ball)>2.5)return finish('whistle',resultAt(ball.x,Math.ceil(duration*TICK_SECONDS)));
  returner.ballPose='receive';returner.ballPoseUntil=tick+5;returner.ballPoseAngle=d===1?180:0;
- ball={x:returner.x,y:returner.y,holder:returner.id,flight:false};emit('return',returner.id);frame();
- for(tick=duration+1;tick<=duration+100;tick++){
+ if(ball.x>2&&ball.x<98&&random()<clamp(.012+(75-returner.rating.skill)*.001,.005,.10))drop(true);
+ else {ball={x:returner.x,y:returner.y,holder:returner.id,flight:false};emit('return',returner.id);frame();}
+ for(tick=duration+1;tick<=duration+125;tick++){
+  if(loose){
+   resetContactPoses(players);
+   ball={x:clamp(ball.x+loose.vx*TICK_SECONDS,.25,99.75),y:clamp(ball.y+loose.vy*TICK_SECONDS,.25,FIELD_WIDTH-.25),holder:null,flight:false,loose:true};
+   loose.vx*=.83;loose.vy*=.83;
+   for(const p of players)step(p,ball,.92);
+   separatePlayers(players);
+   const candidates=[...players].sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id));
+   if(tick-loose.start>=3&&(dist(candidates[0],ball)<=1.35||tick-loose.start>=25||tick===duration+125)){
+    const recovered=candidates[0],spot=ball.x;
+    recovered.ballPose='recover';recovered.ballPoseUntil=tick+5;recovered.ballPoseAngle=Math.atan2(ball.y-recovered.y,ball.x-recovered.x)*180/Math.PI;
+    ball={x:recovered.x,y:recovered.y,holder:recovered.id,flight:false};loose=null;
+    recovered.vx=0;recovered.vy=0;
+    // Kicking-team recovery is dead here (including muffed punts). No advance in this rules slice.
+    if(recovered.team===m.possession)return finish('recovery',resultAt(spot,Math.ceil((tick-duration)*TICK_SECONDS),true),recovered.id);
+    returner=recovered;emit('recovery',returner.id);blockMemory.clear();tackleCooldown.clear();
+    for(const p of players)if(p.team!==returner.team&&dist(p,returner)<2)tackleCooldown.set(p.id,tick+3);
+    frame();continue;
+   }
+   frame();continue;
+  }
   if(tick>=(returner.ballPoseUntil??0)){delete returner.ballPose;delete returner.ballPoseUntil;delete returner.ballPoseAngle;}
   engaged.clear();resetContactPoses(players);
-  blockAssignments(blockers,[...coverage,kicker],returner,-d,record,engaged,blockMemory,tick);
+  blockAssignments(receivers.filter(p=>p!==returner),[...coverage,kicker],returner,-d,record,engaged,blockMemory,tick);
   const threats=[...coverage,kicker].filter(p=>!engaged.has(p.id));
   const lanes=[-5,0,5].map(y=>({x:returner.x-d*8,y:clamp(returner.y+y,1,FIELD_WIDTH-1)}));
   const score=(p:{x:number;y:number})=>Math.min(12,...threats.map(q=>dist(p,q)))-Math.abs(p.y-returner.y)*.15;
@@ -89,9 +113,11 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   const elapsed=Math.ceil((tick-duration)*TICK_SECONDS);
   if((returner.x-(100-goal))*(-d)>=0)return finish('touchdown',resultAt(100-goal,elapsed),returner.id);
   const tackler=[...coverage,kicker].find(p=>!engaged.has(p.id)&&(tackleCooldown.get(p.id)??0)<=tick&&tackleReach(returner,p)!==null);
-  if(tackler){const dive=tackleReach(returner,tackler)==='dive';const made=attemptTackle(returner,tackler,random(),dive);record(tackler,returner,made?.9:.65);if(made)return finish('tackle',resultAt(ball.x,elapsed),returner.id);tackleCooldown.set(tackler.id,tick+(dive?10:6));frame();}
+  if(tackler){const dive=tackleReach(returner,tackler)==='dive';const made=attemptTackle(returner,tackler,random(),dive);record(tackler,returner,made?.9:.65);
+   if(tick<=duration+120&&returner.x>2&&returner.x<98&&returner.y>2&&returner.y<FIELD_WIDTH-2&&random()<(made?fumbleChance(returner,tackler,dive):dive?0:stripChance(returner,tackler))){if(!made)tackler.contactPose='strip';drop(false);continue;}
+   if(made)return finish('tackle',resultAt(ball.x,elapsed),returner.id);tackleCooldown.set(tackler.id,tick+(dive?10:6));frame();}
   if(returner.y<=0||returner.y>=FIELD_WIDTH)return finish('out-of-bounds',resultAt(ball.x,elapsed),returner.id);
   if(tick%2===0&&frames.at(-1)?.tick!==tick)frame();
  }
- return finish('whistle',resultAt(ball.x,10),returner.id);
+ tick=duration+125;return finish('whistle',resultAt(ball.x,Math.ceil(125*TICK_SECONDS)),returner.id);
 }
