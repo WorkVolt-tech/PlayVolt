@@ -241,3 +241,28 @@ describe('jet sweep and flea flicker',()=>{
   }
  });
 });
+
+describe('halfback and double pass',()=>{
+ it('permits exactly one legal forward pass only after the required transfer',()=>{
+  for(const offense of ['halfback-pass','double-pass'] as const){
+   let passes=0;
+   for(const team of ['home','away'] as const)for(let seed=0;seed<40;seed++){
+    const m={...start(team==='home'?35:65),possession:team,lineToGain:team==='home'?45:55},d=team==='home'?1:-1;
+    const r=simulateScrimmage(m,{offense,defense:seed%2?'zone':'man',seed});
+    expect(()=>settle(m,r.result)).not.toThrow();
+    const throws=r.events.filter(e=>e.kind==='throw');
+    expect(throws.length).toBeLessThanOrEqual(1);
+    const lateral=r.events.find(e=>e.kind==='double-lateral'),received=r.events.find(e=>e.kind==='double-receive');
+    if(received){expect(lateral).toBeDefined();expect(received.tick).toBeGreaterThan(lateral!.tick);expect((received.spot-lateral!.spot)*d).toBeLessThan(0);}
+    if(throws.length){
+      passes++;
+      const pass=throws[0];expect((pass.spot-m.ball)*d).toBeLessThan(0);
+      const transfer=r.events.find(e=>e.kind===(offense==='halfback-pass'?'handoff':'double-receive'));
+      expect(transfer).toBeDefined();expect(pass.tick).toBeGreaterThan(transfer!.tick);
+      expect(pass.player).toBe(offense==='halfback-pass'?'O2':'O10');
+    }
+   }
+   expect(passes,offense+' must sometimes execute').toBeGreaterThan(0);
+  }
+ });
+});
