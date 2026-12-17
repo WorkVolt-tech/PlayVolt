@@ -9,8 +9,7 @@ import {registeredSettlementPayload} from './registeredSettlement';
 import {opponent,type Team} from '../shared/football';
 import {availableAttacks,type Attack} from '../shared/specialTeams';
 import type {Defense} from '../shared/simulation';
-import {intervene,changeBench,type InterventionCommand,type BenchCommand} from '../shared/coachDiscipline';
-import {createCoach} from '../shared/coachProgress';
+import {intervene,changeBench,baselineLeadership,type InterventionCommand,type BenchCommand} from '../shared/coachDiscipline';
 import {isBenched} from '../shared/careerScrimmage';
 import {playable} from '../shared/athleteHealth';
 export type DisciplineCommand=InterventionCommand|BenchCommand;
@@ -64,6 +63,7 @@ function view(r:MatchRecord,side:Team){
  return {matchId:s.id,team:side,football:structuredClone(s.football),round,rewardState:r.rewardState,deadline:r.deadline??null,
  ownChoice:r.pending[side]?.choice??null,ownRequestId:r.pending[side]?.requestId??null,opponentReady:!!r.pending[opponent(side)],
  athleteFeedback:(r.athleteReplies??[]).filter(x=>s.career.rosters[side].some(p=>p.id===x.athleteId)).map(x=>({athleteId:x.athleteId,noticeId:x.noticeId,response:x.response,discussion:discussionView(r,x.noticeId,x.athleteId)})),
+ leadership:r.snapshot.leadership?.[side]?.attributes.leadership??50,
  disciplineOpen:r.rewardState==='in-progress'&&s.football.phase==='scrimmage'&&s.football.seconds>0&&!r.pending[side],
  roster:s.career.rosters[side].map(p=>({id:p.id,position:p.position,depth:p.depth,frustration:p.behavior?.frustration??p.ratings.frustration??0,morale:p.behavior?.morale??70,trust:p.behavior?.trust??60,flags:p.behavior?.flags??0,personalFlags:p.behavior?.personalFlags??0,recent:(p.behavior?.recent??[]).map(({code,play,intent})=>({code,play,intent})),benched:isBenched(p,s.football),disqualified:!!p.disqualified,healthy:playable(p.health)})),
  available:r.rewardState==='in-progress'?(side===s.football.possession?availableAttacks(s.football):['zone','man']):[],
@@ -143,9 +143,9 @@ export class RegisteredMatchController {
    const bench=command.action==='bench'||command.action==='reinstate';
    const prior=(bench?s.career.benchActions:s.career.interventions)?.find(x=>x.team===side&&x.requestId===command.requestId);
    if(!prior&&(r.rewardState!=='in-progress'||r.pending[side]||this.now()>=(r.deadline??Infinity)))throw Error('DISCIPLINE_WINDOW_CLOSED');
-   // Locked DB snapshot does not yet contain coach attributes. Use server-owned
-   // baseline until the trusted roster capture includes actual coach progression.
-   const result=bench?changeBench(s.career,s.football,side,command as BenchCommand):intervene(s.career,s.football,side,createCoach(),command as InterventionCommand);
+   // Match-start snapshot is authoritative; old saved matches use the baseline.
+   const coach=r.snapshot.leadership?.[side]??baselineLeadership();
+   const result=bench?changeBench(s.career,s.football,side,command as BenchCommand,coach):intervene(s.career,s.football,side,coach,command as InterventionCommand);
    if(result.duplicate)return {...view(r,side),duplicate:true};
    const next={...r,session:{...s,career:result.state}};
    await tx.put(key,next);
