@@ -44,7 +44,7 @@ language sql stable set search_path='' as $$
  'id',p_match::text||':'||p_side||':'||p.slot,'rosterUser',p.user_id,'slot',p.slot,
  'position',p.position,'depth',p.depth,'rating',case when c.contract_id is null then p.rating else null end,
  'contractId',c.contract_id,'athleteUser',c.athlete_user,'athleteSlot',c.athlete_slot,
- 'attributes',a.attributes,'skills',a.skills,'level',a.level,'trait',a.trait,'progressionRevision',a.progression_revision,
+ 'attributes',a.attributes,'skills',a.skills,'level',a.level,'specialization',a.specialization,'specializationRank',a.specialization_rank,'trait',a.trait,'progressionRevision',a.progression_revision,
  'health',coalesce(a.health,p.health),'healthRevision',coalesce(a.health_revision,p.health_revision),
  'behaviorProgress',coalesce(bp.progress,'{"disciplineBonus":0,"composureBonus":0,"professionalism":50,"matches":0}'::jsonb),
  'relationship',coalesce(cr.relationship,'{"trust":60,"respect":60,"matches":0}'::jsonb)
