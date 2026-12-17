@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/write-version.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
