@@ -7,14 +7,14 @@ import type {Trait} from './athleteTraining';
 import {freshHealth,selectAvailable,resolveExposure,restBetweenPlays,fatigueMultiplier,playable,type Health} from './athleteHealth';
 import {trainerStamina,type StaffSupport} from './staff';
 import type {RosterPlayer} from './coachRoster';
-import type {BehaviorProgress} from './behaviorProgress';
+import type {BehaviorProgress,CoachRelationship} from './behaviorProgress';
 import type {InterventionReceipt,BenchReceipt,BenchStatus} from './coachDiscipline';
 export type MisconductRecord={play:number;tick:number;athleteId:string;team:Team;code:PenaltyCode;spot:number;intent:'technical'|'undetermined'|'deliberate'};
 export type Disqualification={athleteId:string;team:Team;play:number;reason:'repeated-unsportsmanlike'|'flagrant-misconduct'};
 export type PlayerBehavior={unsportsmanlikeFlags?:number;frustration:number;flags:number;personalFlags:number;deliberateFlags:number;recent:MisconductRecord[];morale?:number;trust?:number;focus?:number};
 const clampBehavior=(v:number)=>Math.max(0,Math.min(100,v));
-const freshBehavior=(p:CareerPlayer):PlayerBehavior=>({frustration:p.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[]});
-export type CareerPlayer={id:string;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;bench?:BenchStatus;disqualified?:Disqualification};
+const freshBehavior=(p:CareerPlayer):PlayerBehavior=>({frustration:p.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[],trust:p.relationship?.trust??60});
+export type CareerPlayer={id:string;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;bench?:BenchStatus;disqualified?:Disqualification};
 export type CareerRoster=Record<Team,CareerPlayer[]>;
 export type CareerState={rosters:CareerRoster;lastPlay:number;lastSeed:number|null;support?:Record<Team,StaffSupport>;interventions?:InterventionReceipt[];benchActions?:BenchReceipt[]};
 export type Assignment={slot:string;athleteId:string;team:Team;position:Position;assignedPosition?:Position;ratings:Rating;emergencyBenchRecall?:true};
@@ -28,7 +28,7 @@ export function newCareerState(rosters:CareerRoster):CareerState{
  const ids=[...rosters.home,...rosters.away].map(p=>p.id);
  if(ids.some(x=>!x.trim())||new Set(ids).size!==ids.length)throw Error('DUPLICATE_ATHLETE');
  const fresh=structuredClone(rosters);
- for(const p of [...fresh.home,...fresh.away]){delete p.bench;delete p.disqualified;if(p.behavior)p.behavior={...p.behavior,flags:0,personalFlags:0,deliberateFlags:0,unsportsmanlikeFlags:0,recent:[]};}
+ for(const p of [...fresh.home,...fresh.away]){delete p.bench;delete p.disqualified;p.behavior=freshBehavior(p);}
  return {rosters:fresh,lastPlay:0,lastSeed:null};
 }
 export function isBenched(p:CareerPlayer,m:Match):boolean{
