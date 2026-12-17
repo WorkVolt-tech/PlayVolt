@@ -4,6 +4,7 @@ import {exhibitionStart} from './exhibitionScenario';
 import {availableAttacks} from './specialTeams';
 import {plays,openRoom,expireRoom,choosePlay} from './matchRoom';
 import {groupsFor,playCategories} from './playbook';
+import {availableDefenses,DEFENSES} from './simulation';
 import {chooseCoachAttack,chooseCoachDefense} from './coachPlayAI';
 describe('categorized playbook',()=>{
  it('contains every supported play exactly once',()=>{
@@ -25,7 +26,7 @@ describe('AI coaching decisions',()=>{
    const attack=chooseCoachAttack(m,seed);
    expect(availableAttacks(m)).toContain(attack);
    expect(chooseCoachAttack(m,seed)).toBe(attack);
-   expect(['zone','man']).toContain(chooseCoachDefense(m,seed));
+   expect(DEFENSES).toContain(chooseCoachDefense(m,seed));
   }
  });
  it('attempts onside kicks when trailing late, but not on opening kickoff',()=>{
@@ -39,5 +40,15 @@ describe('AI coaching decisions',()=>{
   const picked=choosePlay(room,'a',{round:1,requestId:'a',play:'inside-run'},100);
   expect(expireRoom(picked,1000).picks).toEqual({offense:'inside-run',defense:'man'});
   expect(expireRoom(room,1000).picks).toEqual({offense:'short-pass',defense:'man'});
+ });
+});
+
+describe('expanded defensive AI',()=>{
+ it('favors containment on short yardage and deep coverage while protecting a late lead',()=>{
+  const m=exhibitionStart(),short={...m,lineToGain:m.ball+1},late={...m,quarter:4 as const,seconds:35,score:{home:7,away:14}};
+  const count=(match:typeof m,choice:string)=>Array.from({length:256},(_,i)=>chooseCoachDefense(match,i)).filter(p=>p===choice).length;
+  expect(count(short,'run-contain')).toBeGreaterThan(count(m,'run-contain'));
+  expect(count(late,'deep-coverage')).toBeGreaterThan(count(m,'deep-coverage'));
+  for(let i=0;i<32;i++)expect(availableDefenses(createMatch())).toContain(chooseCoachDefense(createMatch(),i));
  });
 });
