@@ -4,7 +4,7 @@ import type {Position} from './athleteProgress';
 export const STARTING_POSITION_COUNTS={QB:2,RB:2,FB:1,WR:4,TE:2,OL:7,DL:4,LB:3,CB:3,S:2,K:1,P:1} as const satisfies Record<Position,number>;
 export const STARTER_COUNTS={QB:1,RB:1,FB:0,WR:3,TE:1,OL:5,DL:4,LB:3,CB:2,S:2,K:1,P:1} as const satisfies Record<Position,number>;
 // The default defensive package is 4-3-2-2 (11); future nickel/dime packages require suitable reserves.
-export type RosterPlayer={slot:number;position:Position;name:string;rating:number;salaryCents:number;depth:number};
+export type RosterPlayer={slot:number;position:Position;name:string;rating:number;salaryCents:number;depth:number;human?:boolean};
 const order=Object.keys(STARTING_POSITION_COUNTS) as Position[];
 const salary:Record<Position,number>={QB:95_000_000,RB:55_000_000,FB:40_000_000,WR:65_000_000,TE:55_000_000,OL:65_000_000,DL:65_000_000,LB:55_000_000,CB:60_000_000,S:55_000_000,K:35_000_000,P:35_000_000};
 export function makeStartingRoster():RosterPlayer[]{

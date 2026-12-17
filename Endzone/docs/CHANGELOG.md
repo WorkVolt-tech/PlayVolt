@@ -131,3 +131,6 @@
 
 ## 0.1.40 — Contract negotiation staging
 - Prior recruitment checks passed SQL/unit/build/HTTP. Added private versioned offers/counters, bilateral agreement on terms, duration, bonus, role and indicative cap/cash validation. New CI pending; final signing, reservation and payroll not activated.
+
+## 0.1.41 — Binding contracts staging
+- 111 prior unit tests/build, isolated SQL and multiplayer tests passed. Added atomic agreed-contract signing, one-team roster binding, same-position replacement, cap and full cash commitment checks, owner contract/mixed roster snapshots. New CI pending; payroll, release/expiry and registered match runtime not active.

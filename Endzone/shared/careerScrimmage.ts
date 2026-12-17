@@ -13,6 +13,7 @@ export type Assignment={slot:string;athleteId:string;team:Team;position:Position
 export type CareerReplay=Replay&{lineup:Assignment[];injuries:{athleteId:string;team:Team;health:Health}[]};
 export function aiCareerRoster(teamId:string,players:readonly RosterPlayer[]):CareerPlayer[]{
  if(!teamId.trim())throw Error('INVALID_TEAM');
+ if(players.some(p=>p.human))throw Error('REGISTERED_ROSTER_ADAPTER_REQUIRED');
  return players.map(p=>({id:teamId+':ai:'+p.slot,position:p.position,depth:p.depth,ratings:{speed:p.rating,acceleration:p.rating,strength:p.rating,skill:p.rating},stamina:50,durability:50,health:freshHealth()}));
 }
 export function newCareerState(rosters:CareerRoster):CareerState{

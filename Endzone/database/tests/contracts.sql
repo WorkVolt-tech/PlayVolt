@@ -1,0 +1,42 @@
+begin;
+insert into auth.users values ('10000000-0000-4000-8000-000000000003');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_create_career('coach','Coach B','Team B','#123456','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+select public.endzone_create_career('coach','Coach C','Team C','#123456','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_create_career('athlete','Player A','','#123456','QB',1);
+select public.endzone_list_free_agent(1,100000000,true);
+select public.endzone_apply_team(1,(select (x->>'teamId')::uuid from jsonb_array_elements(public.endzone_recruitment_teams(null)) x where x->>'name'='Team B'),'93000000-0000-4000-8000-000000000001');
+select public.endzone_apply_team(1,(select (x->>'teamId')::uuid from jsonb_array_elements(public.endzone_recruitment_teams(null)) x where x->>'name'='Team C'),'93000000-0000-4000-8000-000000000002');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_propose_contract('93000000-0000-4000-8000-000000000001','94000000-0000-4000-8000-000000000001',0,120000000,3,20000000,'starter');
+do $$begin begin perform public.endzone_sign_contract('93000000-0000-4000-8000-000000000001','94000000-0000-4000-8000-000000000001');raise exception 'expected agreement';exception when others then if sqlerrm<>'AGREEMENT_REQUIRED' then raise;end if;end;end$$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+select public.endzone_propose_contract('93000000-0000-4000-8000-000000000002','94000000-0000-4000-8000-000000000002',0,130000000,1,0,'starter');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_respond_contract('93000000-0000-4000-8000-000000000001','94000000-0000-4000-8000-000000000001','agree');
+select public.endzone_respond_contract('93000000-0000-4000-8000-000000000002','94000000-0000-4000-8000-000000000002','agree');
+do $$declare app uuid:='93000000-0000-4000-8000-000000000001';o uuid:='94000000-0000-4000-8000-000000000001';begin
+ if public.endzone_sign_contract(app,o)<>o or public.endzone_sign_contract(app,o)<>o then raise exception 'sign retry';end if;
+ if jsonb_array_length(public.endzone_contracts_snapshot(1))<>1 or (public.endzone_contracts_snapshot(1)->0->>'reservedCents')::bigint<>380000000 then raise exception 'reservation';end if;
+ begin perform public.endzone_sign_contract('93000000-0000-4000-8000-000000000002','94000000-0000-4000-8000-000000000002');raise exception 'expected unique contract';exception when others then if sqlerrm<>'ALREADY_SIGNED' then raise;end if;end;
+ begin perform public.endzone_list_free_agent(1,100000000,true);raise exception 'expected listing blocked';exception when others then if sqlerrm<>'ALREADY_SIGNED' then raise;end if;end;
+end$$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+do $$declare r jsonb;begin
+ r:=public.endzone_roster_snapshot();
+ if jsonb_array_length(r->'players')<>32 or (r->>'reservedCents')::bigint<>380000000 or (r->'players'->0->>'human')::boolean is distinct from true or r->'players'->0->>'name'<>'Player A' then raise exception 'roster binding';end if;
+ if (select sum(salary_cents) from public.endzone_roster_players)<>1975000000 or (select balance_cents from public.endzone_franchises)<>10000000000 then raise exception 'economy';end if;
+ if jsonb_array_length(public.endzone_recruitment_market(null,null))<>0 then raise exception 'signed still listed';end if;
+end$$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+do $$begin if jsonb_array_length(public.endzone_contracts_snapshot(null))<>0 then raise exception 'contract leak';end if;end$$;
+reset role;
+do $$begin
+ if (select count(*) from endzone_private.endzone_contracts)<>1 then raise exception 'duplicate';end if;
+ if has_table_privilege('authenticated','endzone_private.endzone_contracts','select') or has_function_privilege('anon','public.endzone_sign_contract(uuid,uuid)','execute') then raise exception 'grant';end if;
+ begin update public.endzone_roster_players set health_revision=1 where user_id='10000000-0000-4000-8000-000000000002' and slot=1;raise exception 'expected human slot';exception when others then if sqlerrm<>'HUMAN_SLOT' then raise;end if;end;
+end$$;
+rollback;
