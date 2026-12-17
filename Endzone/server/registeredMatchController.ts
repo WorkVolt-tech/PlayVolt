@@ -1,0 +1,112 @@
+// Private registered match coordinator. A trusted match-acceptance service must obtain
+// the locked roster from the DB; never accept a roster, seed or reward payload from a client.
+// CareerStore.transaction must be durable/serializable (one Durable Object per match).
+import {verifiedAccount,type AccountEnv} from './accountAuth';
+import {createRegisteredCareerSession,type LockedMatchRoster} from './registeredCareerRoster';
+import {advanceCareerSession,type CareerSession,type CareerReceipt} from './careerSession';
+import type {CareerStore,CareerTransaction} from './careerSessionStore';
+import {registeredSettlementPayload} from './registeredSettlement';
+import {opponent,type Team} from '../shared/football';
+import {availableAttacks,type Attack} from '../shared/specialTeams';
+import type {Defense} from '../shared/simulation';
+export type CoachChoice={round:number;requestId:string;choice:Attack|Defense};
+type Choices=Partial<Record<Team,CoachChoice>>;
+type RoundJournal={round:number;choices:Choices;receipt:CareerReceipt};
+type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'};
+const key='endzone_registered_match';
+const journalKey=(round:number)=>'endzone_registered_round:'+round;
+const requestKey=(side:Team,id:string)=>'endzone_registered_request:'+side+':'+id;
+const same=(a:CoachChoice,b:CoachChoice)=>a.round===b.round&&a.requestId===b.requestId&&a.choice===b.choice;
+export type RegisteredSettlementWriter=(payload:ReturnType<typeof registeredSettlementPayload>)=>Promise<boolean>;
+async function load(tx:CareerTransaction,matchId:string){
+ const r=await tx.get<MatchRecord>(key);
+ if(!r||r.version!==1||r.session.id!==matchId)throw Error('MATCH_REQUIRED');
+ return r;
+}
+function sideFor(r:MatchRecord,user:string):Team{
+ if(user===r.snapshot.homeUser)return 'home';
+ if(user===r.snapshot.awayUser)return 'away';
+ throw Error('MATCH_REQUIRED');
+}
+function view(r:MatchRecord,side:Team){
+ const s=r.session,round=s.football.playNumber+1;
+ // Return only the caller's pending choice. Neither seeds nor private roster bindings leave the service.
+ return {matchId:s.id,team:side,football:structuredClone(s.football),round,rewardState:r.rewardState,
+ ownChoice:r.pending[side]?.choice??null,ownRequestId:r.pending[side]?.requestId??null,opponentReady:!!r.pending[opponent(side)],
+ available:r.rewardState==='in-progress'?(side===s.football.possession?availableAttacks(s.football):['zone','man']):[],
+ last:s.last?{round:s.last.intent.round,after:s.last.after,replay:{frames:s.last.replay.frames,events:s.last.replay.events,result:s.last.replay.result,endReason:s.last.replay.endReason}}:null};
+}
+export class RegisteredMatchController {
+ constructor(private readonly store:CareerStore,private readonly env:AccountEnv,private readonly fetcher:typeof fetch=fetch){}
+ private async authenticate(jwt:string){const u=await verifiedAccount(jwt,this.env,this.fetcher);if(!u)throw Error('ACCOUNT_REQUIRED');return u;}
+ // Trusted initialization only. The caller must verify both coaches accepted the match
+ // and retrieve the authoritative locked snapshot. No user-facing route for this method.
+ async initialize(snapshot:LockedMatchRoster):Promise<void>{
+  await this.store.transaction(async tx=>{
+   const old=await tx.get<MatchRecord>(key);
+   if(old){
+    if(old.version!==1||old.session.id!==snapshot.matchId||old.snapshot.homeUser!==snapshot.homeUser||old.snapshot.awayUser!==snapshot.awayUser)throw Error('MATCH_CONFLICT');
+    return; // preserve original seed, locked snapshot and any existing plays
+   }
+   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+   const {session}=createRegisteredCareerSession(snapshot,seed);
+   await tx.put<MatchRecord>(key,{version:1,snapshot:structuredClone(snapshot),session,pending:{},rewardState:'in-progress'});
+  });
+ }
+ async read(jwt:string,matchId:string){
+  const user=await this.authenticate(jwt);
+  return this.store.transaction(async tx=>{const r=await load(tx,matchId);return view(r,sideFor(r,user));});
+ }
+ async choose(jwt:string,matchId:string,command:CoachChoice){
+  const user=await this.authenticate(jwt);
+  if(!command||!Number.isSafeInteger(command.round)||command.round<1||typeof command.requestId!=='string'||!/^[A-Za-z0-9_-]{1,96}$/.test(command.requestId)||typeof command.choice!=='string')throw Error('INVALID_CHOICE');
+  return this.store.transaction(async tx=>{
+   const r=await load(tx,matchId),side=sideFor(r,user),s=r.session;
+   const previous=await tx.get<CoachChoice>(requestKey(side,command.requestId));
+   if(previous){
+    if(!same(previous,command))throw Error('REQUEST_CONFLICT');
+    return {...view(r,side),duplicate:true};
+   }
+   if(r.rewardState!=='in-progress'||command.round!==s.football.playNumber+1)throw Error('STALE_OR_CLOSED_ROUND');
+   if(r.pending[side])throw Error('CHOICE_ALREADY_LOCKED');
+   const offense=s.football.possession;
+   if(side===offense?!availableAttacks(s.football).includes(command.choice as Attack):!['zone','man'].includes(command.choice))throw Error('INVALID_CHOICE');
+   const pending={...r.pending,[side]:{round:command.round,requestId:command.requestId,choice:command.choice}};
+   await tx.put(requestKey(side,command.requestId),pending[side]!);
+   if(!pending.home||!pending.away){
+    const next={...r,pending};await tx.put(key,next);return {...view(next,side),duplicate:false};
+   }
+   const result=advanceCareerSession(s,{round:command.round,requestId:'round-'+command.round,attack:pending[offense]!.choice as Attack,defense:pending[opponent(offense)]!.choice as Defense});
+   if(result.duplicate)throw Error('UNEXPECTED_DUPLICATE_ROUND');
+   const phase=result.session.football.phase;
+   const next:MatchRecord={...r,session:result.session,pending:{},rewardState:phase==='finished'?'awaiting-settlement':phase==='overtime-pending'?'overtime-pending':'in-progress'};
+   // Round choices, authoritative replay, health, participation and session head commit together.
+   await tx.put<RoundJournal>(journalKey(command.round),{round:command.round,choices:pending,receipt:result.receipt});
+   await tx.put(key,next);
+   return {...view(next,side),duplicate:false};
+  });
+ }
+ // Internal only. SQL writer must call the private idempotent settlement transaction.
+ // Do NOT do a network call inside a retriable storage transaction. A lost response is
+ // retried with the exact same durable payload; DB false means exact prior settlement.
+ async settle(matchId:string,write:RegisteredSettlementWriter):Promise<boolean>{
+  const payload=await this.store.transaction(async tx=>{
+   const r=await load(tx,matchId);
+   if(r.rewardState==='settled')return null;
+   if(r.rewardState!=='awaiting-settlement'||r.session.football.phase!=='finished')throw Error('MATCH_NOT_FINISHED');
+   const last=await tx.get<RoundJournal>(journalKey(r.session.football.playNumber));
+   if(!last||last.round!==r.session.football.playNumber||JSON.stringify(last.receipt)!==JSON.stringify(r.session.last)||!last.choices.home||!last.choices.away)throw Error('MISSING_PLAY_JOURNAL');
+   return registeredSettlementPayload(r.snapshot,r.session);
+  });
+  if(!payload)return false;
+  const result=await write(payload);
+  if(typeof result!=='boolean')throw Error('SETTLEMENT_UNCONFIRMED');
+  return this.store.transaction(async tx=>{
+   const r=await load(tx,matchId);
+   if(r.rewardState==='settled')return false;
+   if(r.rewardState!=='awaiting-settlement'||JSON.stringify(registeredSettlementPayload(r.snapshot,r.session))!==JSON.stringify(payload))throw Error('SETTLEMENT_CONFLICT');
+   await tx.put<MatchRecord>(key,{...r,rewardState:'settled'});
+   return true;
+  });
+ }
+}

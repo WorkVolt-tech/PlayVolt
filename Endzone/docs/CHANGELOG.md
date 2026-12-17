@@ -161,3 +161,6 @@
 
 ## 0.1.50 — Registered match settlement staging
 - 114 previous tests/build and live multiplayer passed; corrected match-close SQL syntax. Added private atomic athlete/franchise progression and all-roster health/recovery settlement, participation validation, exact receipt/replay and unlock gate. New tests pending; trusted durable registered match runtime not active.
+
+## 0.1.51 — Registered match controller staging
+- 114 previous tests/build, all isolated SQL and multiplayer passed. Added coach-authenticated choice/reconnect controller with durable transaction journal and idempotent settlement writer boundary. New tests pending; actual runtime binding and registered UI remain pending.

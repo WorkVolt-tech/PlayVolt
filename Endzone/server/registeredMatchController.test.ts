@@ -1,0 +1,70 @@
+import {describe,it,expect} from 'vitest';
+import {RegisteredMatchController} from '../server/registeredMatchController';
+import type {CareerStore,CareerTransaction} from '../server/careerSessionStore';
+import type {LockedMatchRoster,LockedPlayer} from '../server/registeredCareerRoster';
+import {makeStartingRoster} from './coachRoster';
+import {freshHealth} from './athleteHealth';
+class Store implements CareerStore{
+ data=new Map<string,unknown>();tail:Promise<unknown>=Promise.resolve();failNext=false;
+ transaction<T>(fn:(tx:CareerTransaction)=>Promise<T>):Promise<T>{
+  const run=this.tail.then(async()=>{const draft=new Map([...this.data].map(([k,v])=>[k,structuredClone(v)]));
+   const result=await fn({get:async<T>(k:string)=>draft.get(k) as T|undefined,put:async<T>(k:string,v:T)=>{draft.set(k,structuredClone(v));}});
+   if(this.failNext){this.failNext=false;throw Error('STORAGE_FAILURE');}this.data=draft;return result;});
+  this.tail=run.catch(()=>{});return run;
+ }
+}
+const home='10000000-0000-4000-8000-000000000001',away='10000000-0000-4000-8000-000000000002',third='10000000-0000-4000-8000-000000000003',id='10000000-0000-4000-8000-000000000100';
+const env={ENDZONE_AUTH_PUBLIC_KEY:'test',ENDZONE_ACCOUNT_KEY:'a'.repeat(64)};
+const auth=async(_url:RequestInfo|URL,init?:RequestInit)=>{
+ const token=new Headers(init?.headers).get('Authorization'),u=token==='Bearer h.a.a'?home:token==='Bearer a.a.a'?away:third;
+ return Response.json({id:u,role:'authenticated',is_anonymous:token==='Bearer g.a.a'});
+};
+const fixture=():LockedMatchRoster=>{
+ const rows=(side:'home'|'away',owner:string):LockedPlayer[]=>makeStartingRoster().map(p=>({id:id+':'+side+':'+p.slot,rosterUser:owner,slot:p.slot,position:p.position,depth:p.depth,rating:p.rating,contractId:null,athleteUser:null,athleteSlot:null,attributes:null,trait:null,progressionRevision:null,health:freshHealth(),healthRevision:0}));
+ return {matchId:id,homeUser:home,awayUser:away,status:'locked',home:rows('home',home),away:rows('away',away)};
+};
+const kick={round:1,requestId:'kick',choice:'kickoff'} as const,def={round:1,requestId:'def',choice:'zone'} as const;
+async function setup(){const db=new Store(),controller=new RegisteredMatchController(db,env,auth);await controller.initialize(fixture());return {db,controller};}
+describe('registered match coordinator',()=>{
+ it('authenticates both coaches, hides locked choices and survives reconnect',async()=>{
+  const {db,controller:c}=await setup();
+  await expect(c.read('g.a.a',id)).rejects.toThrow('ACCOUNT_REQUIRED');await expect(c.read('x.a.a',id)).rejects.toThrow('MATCH_REQUIRED');
+  await expect(c.choose('h.a.a',id,kick)).rejects.toThrow('INVALID_CHOICE');
+  const first=await c.choose('a.a.a',id,kick);expect(first.ownChoice).toBe('kickoff');expect(first.football.playNumber).toBe(0);
+  const restored=new RegisteredMatchController(db,env,auth),other=await restored.read('h.a.a',id);
+  expect(other.ownChoice).toBeNull();expect(other.opponentReady).toBe(true);expect(other.available).toEqual(['zone','man']);
+  expect(JSON.stringify(other)).not.toContain(away);expect(other).not.toHaveProperty('seed');
+  await restored.initialize(fixture());expect((await restored.read('a.a.a',id)).ownChoice).toBe('kickoff');
+  const next=await restored.choose('h.a.a',id,def);expect(next.football.playNumber).toBe(1);expect(next.last?.round).toBe(1);
+  expect(next.last?.replay).not.toHaveProperty('seed');expect(next.last?.replay).not.toHaveProperty('lineup');
+  expect((await restored.choose('a.a.a',id,kick)).duplicate).toBe(true);
+  await expect(restored.choose('a.a.a',id,{...kick,choice:'punt'})).rejects.toThrow('REQUEST_CONFLICT');
+ });
+ it('serializes simultaneous choices and duplicate submissions',async()=>{
+  const {db,controller:c}=await setup();
+  const [a,b,d]=await Promise.all([c.choose('h.a.a',id,def),c.choose('a.a.a',id,kick),c.choose('a.a.a',id,kick)]);
+  expect([a.duplicate,b.duplicate,d.duplicate]).toEqual([false,false,true]);
+  expect((await c.read('h.a.a',id)).football.playNumber).toBe(1);
+  expect([...db.data.keys()].filter(k=>k.startsWith('endzone_registered_round:'))).toHaveLength(1);
+  await expect(c.choose('h.a.a',id,{...def,requestId:'late'})).rejects.toThrow('STALE_OR_CLOSED_ROUND');
+ });
+ it('rolls back failed persistence, preserves first locked choice and rejects premature rewards',async()=>{
+  const {db,controller:c}=await setup();await c.choose('h.a.a',id,def);
+  db.failNext=true;await expect(c.choose('a.a.a',id,kick)).rejects.toThrow('STORAGE_FAILURE');
+  expect((await c.read('h.a.a',id)).ownChoice).toBe('zone');expect((await c.read('a.a.a',id)).ownChoice).toBeNull();
+  await c.choose('a.a.a',id,kick);let calls=0;await expect(c.settle(id,async()=>{calls++;return true;})).rejects.toThrow('MATCH_NOT_FINISHED');expect(calls).toBe(0);
+ });
+ it('retries an ambiguous DB settlement using exact persisted payload, then marks settled',async()=>{
+  const {db,controller:c}=await setup();await c.choose('a.a.a',id,kick);await c.choose('h.a.a',id,def);
+  // Synthetic final record for the settlement transport test; actual full game/OT remains separate.
+  const record=db.data.get('endzone_registered_match') as any;
+  const final={...record.session.football,phase:'finished',quarter:4,seconds:0,score:{home:21,away:14}};
+  record.session.football=final;record.session.last.after.match=final;record.rewardState='awaiting-settlement';
+  (db.data.get('endzone_registered_round:1') as any).receipt=structuredClone(record.session.last);
+  let saved='';await expect(c.settle(id,async p=>{saved=JSON.stringify(p);throw Error('LOST_RESPONSE');})).rejects.toThrow('LOST_RESPONSE');
+  expect((await c.read('h.a.a',id)).rewardState).toBe('awaiting-settlement');
+  expect(await c.settle(id,async p=>{expect(JSON.stringify(p)).toBe(saved);return false;})).toBe(true);
+  expect((await c.read('a.a.a',id)).rewardState).toBe('settled');
+  expect(await c.settle(id,async()=>{throw Error('should not call');})).toBe(false);
+ });
+});
