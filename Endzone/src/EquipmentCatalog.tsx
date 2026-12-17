@@ -49,7 +49,7 @@ export function EquipmentCatalog({lang,position,level,athleteSlot,onWalletChange
  {notice&&<p role="status">{notice}</p>}
  <button disabled={busy||!!pending.current} onClick={()=>setReload(n=>n+1)}>{fr?'Actualiser':'Refresh'}</button>
  {pending.current&&!busy&&<button onClick={()=>{const g=gearById(pending.current!.p_gear);if(g)void command(pending.current!.p_action,g);}}>{fr?'Réessayer la demande':'Retry request'}</button>}
- {view==='inventory'&&snapshot&&<details><summary>{fr?'Historique des achats':'Purchase history'}</summary>{snapshot.purchases.map(p=><div className="coach-item" key={p.gearId}><span>{gearById(p.gearId)?.name??p.gearId}<small> · {new Date(p.purchasedAt).toLocaleDateString(fr?'fr-CA':'en-CA')}</small></span><strong>{p.paidCredits?'-'+credits(p.paidCredits)+' '+(fr?'crédits':'credits'):p.paidCents?'-</div>)}</details>}
+ {view==='inventory'&&snapshot&&<details><summary>{fr?'Historique des achats':'Purchase history'}</summary>{snapshot.purchases.map(p=><div className="coach-item" key={p.gearId}><span>{gearById(p.gearId)?.name??p.gearId}<small> · {new Date(p.purchasedAt).toLocaleDateString(fr?'fr-CA':'en-CA')}</small></span><strong>{p.paidCredits?'-'+credits(p.paidCredits)+' '+(fr?'crédits':'credits'):p.paidCents?'−'+money(p.paidCents)+' USD · '+(fr?'ancien achat':'legacy purchase'):(fr?'Cadeau':'Gift')}</strong></div>)}</details>}
  {view==='loadout'&&snapshot&&<><p>{fr?'Bonus d’équipement (carrière)':'Equipment bonuses (career)'}: {Object.entries(equipmentBonuses(snapshot.equipped,snapshot.owned,actualPosition,actualLevel)).map(([k,v])=>'+'+v+' '+k).join(' · ')||'—'}</p>
  {EQUIPMENT_SLOTS.map((s,i)=>{const id=snapshot.equipped[s],g=id?gearById(id):undefined;return <div className="coach-item" key={s}><span>{slotNames[lang][i]} · {g?.name??(fr?'Vide':'Empty')}</span>{g&&<button disabled={busy||!!pending.current} onClick={()=>void command('unequip',g)}>{fr?'Retirer':'Unequip'}</button>}</div>})}</>}
  {view!=='loadout'&&<>
@@ -70,31 +70,6 @@ export function EquipmentCatalog({lang,position,level,athleteSlot,onWalletChange
  <small>{canEquip(g,actualPosition,actualLevel)?(fr?'Admissible':'Eligible'):(fr?'Niveau ou poste requis':'Level or position required')} · {g.positions.join(', ')}</small>
  {snapshot&&status==='ready'&&(snapshot.owned.includes(g.id)?<button disabled={busy||!!pending.current||(!canEquip(g,actualPosition,actualLevel)&&snapshot.equipped[g.slot]!==g.id)} onClick={()=>void command(snapshot.equipped[g.slot]===g.id?'unequip':'equip',g)}>{snapshot.equipped[g.slot]===g.id?(fr?'Retirer':'Unequip'):(fr?'Équiper':'Equip')}</button>:<button disabled={busy||!!pending.current||!canEquip(g,actualPosition,actualLevel)||!creditReady||!snapshot.creditPrices?.[g.id]||snapshot.credits!<price(g)} onClick={()=>setConfirm(g)}>{fr?'Acheter':'Buy'}</button>)}
  {confirm?.id===g.id&&<div><p>{fr?'Confirmer l’achat':'Confirm purchase'} · {credits(price(g))} {fr?'crédits':'credits'}</p><button disabled={busy||!!pending.current} onClick={()=>void command('buy',g)}>{fr?'Confirmer':'Confirm'}</button><button disabled={busy||!!pending.current} onClick={()=>setConfirm(null)}>{fr?'Annuler':'Cancel'}</button></div>}
- </article>})}
- {!items.length&&<p>{fr?'Aucun article correspondant.':'No matching items.'}</p>}
- </div></>}</>}</section>;
-}
-+money(p.paidCents)+' · '+(fr?'ancien achat':'legacy purchase'):(fr?'Cadeau':'Gift')}</strong></div>)}</details>}
- {view==='loadout'&&snapshot&&<><p>{fr?'Bonus d’équipement (carrière)':'Equipment bonuses (career)'}: {Object.entries(equipmentBonuses(snapshot.equipped,snapshot.owned,actualPosition,actualLevel)).map(([k,v])=>'+'+v+' '+k).join(' · ')||'—'}</p>
- {EQUIPMENT_SLOTS.map((s,i)=>{const id=snapshot.equipped[s],g=id?gearById(id):undefined;return <div className="coach-item" key={s}><span>{slotNames[lang][i]} · {g?.name??(fr?'Vide':'Empty')}</span>{g&&<button disabled={busy||!!pending.current} onClick={()=>void command('unequip',g)}>{fr?'Retirer':'Unequip'}</button>}</div>})}</>}
- {view!=='loadout'&&<>
- <small>{fr?'Chaque fabricant propose les cinq raretés. Les articles de luxe offrent généralement des bonus supérieurs; certaines éditions restent cosmétiques.':'Every manufacturer offers all five rarities. Luxury gear generally provides stronger bonuses; some editions remain cosmetic.'}</small>
- <div style={{display:'grid',gap:8,gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,140px),1fr))'}}>
- <label>{fr?'Fabricant':'Manufacturer'}<select value={brand} onChange={e=>setBrand(e.target.value)}><option value="all">{fr?'Tous':'All'}</option>{MANUFACTURERS.map(b=><option key={b.id} value={b.id}>{b.name} · {tierNames[lang][tierIds.indexOf(b.tier)]}</option>)}</select></label>
- <label>{fr?'Emplacement':'Slot'}<select value={slot} onChange={e=>setSlot(e.target.value as EquipmentSlot|'all')}><option value="all">{fr?'Tous':'All'}</option>{EQUIPMENT_SLOTS.map((s,i)=><option key={s} value={s}>{slotNames[lang][i]}</option>)}</select></label>
- <label>{fr?'Rareté':'Rarity'}<select value={rarity} onChange={e=>setRarity(e.target.value as Rarity|'all')}><option value="all">{fr?'Toutes':'All'}</option>{RARITIES.map((s,i)=><option key={s} value={s}>{rarityNames[lang][i]}</option>)}</select></label>
- </div>
- <label><input type="checkbox" checked={compatible} onChange={e=>setCompatible(e.target.checked)}/>{fr?'Compatible avec mon poste':'Compatible with my position'} ({position})</label>
- <p><small>{items.length} {fr?'articles':'items'}</small></p>
- <div style={{display:'grid',gap:8,maxHeight:420,overflowY:'auto'}}>
- {items.map(g=>{const b=MANUFACTURERS.find(b=>b.id===g.manufacturer)!;return <article key={g.id} style={{border:'1px solid #475569',borderRadius:8,padding:10,display:'grid',gap:4}}>
- <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}><strong>{g.name}</strong><strong style={{color:rarityColors[g.rarity]}}>{rarityNames[lang][RARITIES.indexOf(g.rarity)]}</strong></div>
- <small>{b.name} · {tierNames[lang][tierIds.indexOf(b.tier)]} · {slotNames[lang][EQUIPMENT_SLOTS.indexOf(g.slot)]}</small>
- <span>{credits(price(g))} {fr?'crédits virtuels':'virtual credits'} · Lv {g.minLevel}</span>
- <span>{Object.entries(g.bonuses).length?Object.entries(g.bonuses).map(([key,value])=>'+'+value+' '+key.replace(/([A-Z])/g,' $1')).join(' · '):(fr?'Cosmétique':'Cosmetic only')}</span>
- <small>{canEquip(g,actualPosition,actualLevel)?(fr?'Admissible':'Eligible'):(fr?'Niveau ou poste requis':'Level or position required')} · {g.positions.join(', ')}</small>
- {snapshot&&status==='ready'&&(snapshot.owned.includes(g.id)?<button disabled={busy||!!pending.current||(!canEquip(g,actualPosition,actualLevel)&&snapshot.equipped[g.slot]!==g.id)} onClick={()=>void command(snapshot.equipped[g.slot]===g.id?'unequip':'equip',g)}>{snapshot.equipped[g.slot]===g.id?(fr?'Retirer':'Unequip'):(fr?'Équiper':'Equip')}</button>:<button disabled={busy||!!pending.current||!canEquip(g,actualPosition,actualLevel)||snapshot.balanceCents<g.priceCents} onClick={()=>setConfirm(g)}>{fr?'Acheter':'Buy'}</button>)}
- {confirm?.id===g.id&&<div><p>{fr?'Confirmer l’achat':'Confirm purchase'} · {credits(price(g))}</p><button disabled={busy||!!pending.current} onClick={()=>void command('buy',g)}>{fr?'Confirmer':'Confirm'}</button><button disabled={busy||!!pending.current} onClick={()=>setConfirm(null)}>{fr?'Annuler':'Cancel'}</button></div>}
  </article>})}
  {!items.length&&<p>{fr?'Aucun article correspondant.':'No matching items.'}</p>}
  </div></>}</>}</section>;
