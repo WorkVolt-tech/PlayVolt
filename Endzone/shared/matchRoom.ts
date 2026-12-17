@@ -1,6 +1,7 @@
+import {DEFENSES,type Defense} from './simulation';
 // Server-only room state; clients receive projectRoom(), never the stored state.
 // The transport must authenticate principals and serialize transitions.
-export const plays = { offense: ['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','fake-punt','fake-field-goal','punt','field-goal','kickoff','onside-kick','extra-point','two-point'], defense: ['zone','man'] } as const;
+export const plays = { offense: ['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','fake-punt','fake-field-goal','punt','field-goal','kickoff','onside-kick','extra-point','two-point'], defense: DEFENSES } as const;
 export type Side = keyof typeof plays;
 export type Play = typeof plays[Side][number];
 type Picks = Partial<Record<Side,Play>>;
@@ -9,6 +10,7 @@ export type Room = {
   deadline: number; seats: Record<Side,string>; picks: Picks;
   receipts: Record<Side,string|undefined>;
   offenseOptions?: readonly Play[];
+  defenseOptions?: readonly Defense[];
   timeoutChoices?: Readonly<Record<Side,Play>>;
 };
 export type Command = { round: number; requestId: string; play: string };
@@ -31,7 +33,7 @@ export function choosePlay(room: Room, principal: string, command: Command, now:
   if (!side) throw new Error('NOT_SEATED');
   if (!command || command.round !== room.round) throw new Error('STALE_ROUND');
   if (typeof command.requestId !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(command.requestId)) throw new Error('INVALID_REQUEST');
-  if (!((side==='offense'?(room.offenseOptions??plays.offense.slice(0,2)):plays.defense) as readonly string[]).includes(command.play)) throw new Error('INVALID_PLAY');
+  if (!((side==='offense'?(room.offenseOptions??plays.offense.slice(0,2)):(room.defenseOptions??plays.defense)) as readonly string[]).includes(command.play)) throw new Error('INVALID_PLAY');
   if (room.receipts[side] === command.requestId) {
     if(room.picks[side] !== command.play) throw new Error('REQUEST_CONFLICT');
     return room;
@@ -47,7 +49,7 @@ export function projectRoom(room: Room, principal?: string) {
     version:room.version,round:room.round,phase:room.phase,deadline:room.deadline,
     side:side??null, ready:{offense:Boolean(room.picks.offense),defense:Boolean(room.picks.defense)},
     ownPlay:side?room.picks[side]??null:null,
-    options:side==='offense'?(room.offenseOptions??plays.offense.slice(0,2)):side==='defense'?plays.defense:[],
+    options:side==='offense'?(room.offenseOptions??plays.offense.slice(0,2)):side==='defense'?(room.defenseOptions??plays.defense):[],
     revealed:room.phase==='locked'?{...room.picks}:null
   };
 }
