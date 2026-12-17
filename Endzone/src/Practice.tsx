@@ -5,7 +5,7 @@ import {settle,yardsToGo,type Settlement,type Match} from '../shared/football';
 import {exhibitionStart} from '../shared/exhibitionScenario';
 import {sampleFrame} from './playback';
 import {Field} from './Field';
-import {practiceCopy,outcomeCopy,eventCopy,attackCopy} from './practiceCopy';
+import {practiceCopy,outcomeCopy,eventCopy,attackCopy,penaltyAnnouncement} from './practiceCopy';
 const initial=exhibitionStart();
 function preSnap(match:Match):Frame{const players=formation(match).map(({rating:_,...p})=>p);return {tick:0,players,ball:{x:players[0].x,y:players[0].y,holder:players[0].id,flight:false}};}
 export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
@@ -37,6 +37,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const display=done&&run?run.settlement.match:current;
  const seriesEnded=Boolean(done&&run&&!canPlay(run.settlement.match));
  const lastEvent=run?.replay.events.filter(e=>e.tick<=tick).at(-1);
+ const shownFoul=run?.replay.events.filter(e=>e.tick<=tick&&e.foul).at(-1)?.foul;
  const locked=Boolean(run&&!done);
  const choices=availableAttacks(seriesEnded?initial:display);
  const selected=choices.includes(offense)?offense:choices[0];
@@ -45,6 +46,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   <div className="practice-score"><span>{t.home} <b>{display.score.home}</b></span><span>Q{display.quarter} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {t.away}</span></div>
   <div className="practice-status"><span>{t.down} {display.down} · {t.toGo} {Math.ceil(yardsToGo(display))}</span><span>{t.ball} {Math.round(display.ball)} {t.yard}</span></div>
   <Field frame={frame} match={run?.before??current} full={full} label={t.field}/>
+  {shownFoul&&<div role="status" style={{background:'#f5d34d',color:'#191919',borderRadius:6,padding:'6px 10px',fontWeight:700,fontSize:13,lineHeight:1.3}}>{penaltyAnnouncement(lang,shownFoul)}</div>}
   <div className="practice-event" role="status">{done&&run?outcomeCopy[lang][run.settlement.outcome]+' · '+eventCopy[lang][run.replay.endReason]:lastEvent?eventCopy[lang][lastEvent.kind]:t.ready}</div>
   <div className="practice-picks">
    <fieldset disabled={locked}><legend>{t.offense}</legend>{choices.map(choice=><button key={choice} aria-pressed={selected===choice} onClick={()=>setOffense(choice)}>{attackCopy[lang][choice]}</button>)}</fieldset>
