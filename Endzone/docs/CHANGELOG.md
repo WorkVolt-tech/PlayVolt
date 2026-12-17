@@ -137,3 +137,6 @@
 
 ## 0.1.42 — Virtual athlete wallet and payroll staging
 - 111 previous unit tests/build, isolated SQL and multiplayer passed. Added atomic signing bonus, per-athlete wallet, private sequential salary payment ledger, reserve decrement, owner transaction history and coach debit reporting. New tests pending. Season schedule, actual salary activation, expiry/release, spending and revenue remain open.
+
+## 0.1.43 — Payroll migration fix and contract season receipt gate
+- 111 tests/build/live multiplayer passed; previous payroll SQL failed generated constraint name. Corrected original staging name and added private sequential season payment receipt with closing match evidence, replay/rollback protection and fully paid status. New CI pending; calendar authority and contract release/renewal remain pending.
