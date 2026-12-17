@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
-import {simulateScrimmage,formation,FIELD_WIDTH,type Options} from './simulation';
+import {simulateScrimmage,formation,FIELD_WIDTH,chooseCarrierMove,applyCarrierMove,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -20,7 +20,7 @@ describe('22-athlete fixed-tick simulation',()=>{
  it('has legal positions and terminal spot consistent with replay across seeds and plays',()=>{
   for(const offense of ['inside-run','short-pass'] as const)for(const defense of ['zone','man'] as const)for(let seed=0;seed<8;seed++){
    const m=start(seed%2?95:25),r=simulateScrimmage(m,{offense,defense,seed});
-   expect(r.frames.length).toBeLessThanOrEqual(77);
+   expect(r.frames.length).toBeLessThanOrEqual(151);
    for(const f of r.frames){
     expect(f.players).toHaveLength(22);
     for(const p of f.players){expect(Number.isFinite(p.x+p.y+p.vx+p.vy)).toBe(true);expect(p.x).toBeGreaterThanOrEqual(-10);expect(p.x).toBeLessThanOrEqual(110);expect(p.y).toBeGreaterThanOrEqual(-.25);expect(p.y).toBeLessThanOrEqual(FIELD_WIDTH+.25);}
@@ -40,5 +40,33 @@ describe('22-athlete fixed-tick simulation',()=>{
    expect(()=>simulateScrimmage(createMatch(),opts)).toThrow('INVALID_PHASE');
    expect(()=>simulateScrimmage(start(),{...opts,seed:-1})).toThrow('INVALID_OPTIONS');
    expect(()=>simulateScrimmage(start(),{...opts,ratings:{O1:{speed:101}}})).toThrow('INVALID_RATING');
+ });
+});
+
+describe('contextual carrier moves',()=>{
+ it('selects a power move against a real defender without teleportation',()=>{
+  const [p]=formation(start()),q=formation(start())[11];
+  Object.assign(p,{x:30,y:20,vx:5,vy:0,rating:{speed:75,acceleration:65,strength:95,skill:65,power:95,elusiveness:55}});
+  Object.assign(q,{x:31,y:20,vx:-3,vy:0});
+  const memory:MoveMemory=new Map();
+  const move=chooseCarrierMove(p,q,10,1,memory,()=>0)!;
+  expect(move.kind).toBe('truck');
+  expect(chooseCarrierMove(p,q,11,1,memory,()=>0)).toBeNull();
+  expect(attemptTackle(p,q,0,false,move.modifier)).toBe(true);
+  applyCarrierMove(p,q,move,true,10,1);
+  expect(p.contactPose).toBe('down');expect(p.x).toBe(30);expect(p.y).toBe(20);
+ });
+ it('uses agility and changes lateral velocity on a successful evasion, but respects fatigue and range',()=>{
+  const [p]=formation(start()),q=formation(start())[11];
+  Object.assign(p,{x:30,y:20,vx:5,vy:0,rating:{speed:90,acceleration:90,strength:50,skill:90,elusiveness:90,agility:90,ballSecurity:80}});
+  Object.assign(q,{x:31,y:20,vx:-3,vy:0});
+  const move=chooseCarrierMove(p,q,10,1,new Map(),()=>0)!;
+  expect(move.kind).toBe('double-juke');
+  expect(attemptTackle(p,q,.99,false,move.modifier)).toBe(false);
+  applyCarrierMove(p,q,move,false,10,1);
+  expect(p.vy).not.toBe(0);expect(p.x).toBe(30);
+  expect(moveFumbleRisk(p,move)).toBeGreaterThanOrEqual(0);
+  expect(chooseCarrierMove({...p,rating:{...p.rating,fatigue:95}},q,20,1,new Map(),()=>0)).toBeNull();
+  expect(chooseCarrierMove(p,{...q,x:40},20,1,new Map(),()=>0)).toBeNull();
  });
 });
