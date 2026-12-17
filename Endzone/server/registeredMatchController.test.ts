@@ -78,3 +78,18 @@ it('suspends an insufficient starting roster without accepting choices or paying
  await expect(c.settle(id,async()=>{throw Error('unexpected payout');})).rejects.toThrow('MATCH_NOT_FINISHED');
  expect((await new RegisteredMatchController(db,env,auth).read('a.a.a',id)).rewardState).toBe('roster-review');
 });
+
+it('freezes unplayed medical suspension, retries lost abort response, never settles rewards',async()=>{
+ const db=new Store(),c=new RegisteredMatchController(db,env,auth),snapshot=fixture();
+ snapshot.home.slice(10).forEach(p=>p.health.injury={type:'concussion',severity:'serious',remainingMatches:5,cleared:false});
+ await c.initialize(snapshot);
+ await expect(c.abortUnplayed(id,async()=>{throw Error('LOST_RESPONSE');})).rejects.toThrow('LOST_RESPONSE');
+ const restored=new RegisteredMatchController(db,env,auth);
+ expect((await restored.read('h.a.a',id)).rewardState).toBe('aborting');
+ await expect(restored.choose('a.a.a',id,kick)).rejects.toThrow('STALE_OR_CLOSED_ROUND');
+ expect(await restored.abortUnplayed(id,async match=>{expect(match).toBe(id);return false;})).toBe(true);
+ expect((await restored.read('a.a.a',id)).rewardState).toBe('aborted');
+ expect(await restored.abortUnplayed(id,async()=>{throw Error('unexpected repeat');})).toBe(false);
+ await expect(restored.settle(id,async()=>true)).rejects.toThrow('MATCH_NOT_FINISHED');
+});
+it('rejects abort for an ordinary in-progress match',async()=>{const {controller:c}=await setup();await expect(c.abortUnplayed(id,async()=>true)).rejects.toThrow('ABORT_NOT_ALLOWED');});
