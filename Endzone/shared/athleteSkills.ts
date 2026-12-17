@@ -21,9 +21,35 @@ export function evolveAthlete(p:AthleteBuild,path:number):AthleteBuild{
 
 // Match effects are restricted to known, position-eligible, already unlocked skills.
 export type MatchSkills=Partial<Record<AthleteSkill,number>>;
-export const ACTIVE_MATCH_SKILLS=['Breakaway','Iron Grip','Bulldozer','Sticky Hands','Sure Tackle','Lockdown','Pinpoint Kick','Leg Drive','Quick Release'] as const satisfies readonly AthleteSkill[];
+export const ACTIVE_MATCH_SKILLS:readonly AthleteSkill[]=ATHLETE_SKILLS.map(s=>s.name);
 export function validMatchSkills(position:Position,level:number,value:unknown):value is MatchSkills{
  if(!Number.isInteger(level)||level<1||level>100||!value||typeof value!=='object'||Array.isArray(value))return false;
  return Object.entries(value).every(([name,rank])=>{const s=availableSkills(position).find(s=>s.name===name);return !!s&&level>=s.level&&typeof rank==='number'&&Number.isInteger(rank)&&rank>=1&&rank<=s.maxRank;});
 }
 export function matchSkillRank(skills:MatchSkills|undefined,name:AthleteSkill){const n=skills?.[name];return typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=3?n:0;}
+
+export type MatchSpecialization={path:number;rank:1|2|3};
+export function validMatchSpecialization(level:number,path:unknown,rank:unknown){
+ return Number.isInteger(level)&&level>=1&&level<=100&&((path===null&&rank===0)||(typeof path==='number'&&Number.isInteger(path)&&path>=0&&path<=2&&typeof rank==='number'&&Number.isInteger(rank)&&rank>=1&&rank<=3&&level>=SPECIALIZATION_LEVELS[rank-1]));
+}
+// Role-specific specialization bonuses, measured in rating points per stage.
+// Only applied to match-local ratings, never to stored attributes or earned points.
+type BoostKey='speed'|'acceleration'|'strength'|'skill'|'agility'|'elusiveness'|'power'|'ballSecurity'|'jumping'|'catching'|'interception'|'composure';
+export const SPECIALIZATION_BOOSTS:Record<Position,readonly (readonly BoostKey[])[]>={
+ QB:[['skill','composure'],['strength','skill'],['agility','acceleration']],
+ RB:[['power','strength'],['speed','acceleration'],['agility','elusiveness']],
+ FB:[['strength','skill'],['power','ballSecurity'],['catching','acceleration']],
+ WR:[['speed','jumping'],['agility','acceleration'],['catching','ballSecurity']],
+ TE:[['strength','ballSecurity'],['catching','jumping'],['strength','skill']],
+ OL:[['strength','skill'],['strength','power'],['agility','skill']],
+ DL:[['strength','skill'],['acceleration','skill'],['strength','power']],
+ LB:[['strength','skill'],['composure','skill'],['acceleration','interception']],
+ CB:[['agility','skill'],['interception','jumping'],['strength','acceleration']],
+ S:[['speed','skill'],['strength','power'],['interception','jumping']],
+ K:[['strength'],['skill'],['composure','skill']],
+ P:[['strength'],['skill'],['strength','composure']]
+};
+export function specializationBoosts(position:Position,profile:MatchSpecialization|undefined):Partial<Record<BoostKey,number>>{
+ if(!profile||!validMatchSpecialization(100,profile.path,profile.rank))return {};
+ return Object.fromEntries(SPECIALIZATION_BOOSTS[position][profile.path].map(k=>[k,profile.rank*2]));
+}
