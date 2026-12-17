@@ -155,3 +155,6 @@
 
 ## 0.1.48 — Atomic trade execution staging
 - 111 previous tests/build, isolated SQL and live multiplayer passed. Added private consent-checked transfer transaction with two-team fee ledger, roster restoration, guarantees and historical payer/tenure records. New CI pending; trusted match authority and database activation required.
+
+## 0.1.49 — Registered roster snapshot and match locks
+- 111 previous tests/build, isolated trade execution SQL and live multiplayer passed. Added immutable mixed roster capture, exclusive franchise match locks, mutation guards and private real-athlete simulation adapter. New CI pending. Registered runtime and reward/health settlement remain pending.

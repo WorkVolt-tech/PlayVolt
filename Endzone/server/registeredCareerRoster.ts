@@ -1,0 +1,49 @@
+// Trusted server adapter; never expose snapshot bindings as public replay data.
+import {positions,positionAttributes,attributeCap,type Position} from '../shared/athleteProgress';
+import {TRAITS,type Trait} from '../shared/athleteTraining';
+import type {Health} from '../shared/athleteHealth';
+import type {CareerPlayer,CareerRoster} from '../shared/careerScrimmage';
+import {createCareerSession} from './careerSession';
+import type {Team} from '../shared/football';
+export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number};
+export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[]};
+export type PlayerBinding={id:string;team:Team;rosterUser:string;slot:number;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;healthRevision:number;progressionRevision:number|null};
+const number=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
+const integer=(x:unknown,min:number,max:number)=>number(x,min,max)&&Number.isSafeInteger(x);
+const uuid=(x:unknown):x is string=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+function validHealth(h:Health){return !!h&&number(h.fatigue,0,100)&&integer(h.injuryHistory,0,Number.MAX_SAFE_INTEGER)&&integer(h.lastExposure,0,Number.MAX_SAFE_INTEGER)&&integer(h.lastRecoveryMatch,0,Number.MAX_SAFE_INTEGER)&&(h.injury===null||!!h.injury&&integer(h.injury.remainingMatches,0,8)&&typeof h.injury.cleared==='boolean'&&(!h.injury.cleared||h.injury.remainingMatches===0)&&({minor:['bruise','sprain'],moderate:['strain','joint'],serious:['fracture','ligament','concussion']}[h.injury.severity]??[]).includes(h.injury.type));}
+const skillKeys:Record<Position,readonly string[]>={QB:['throwAccuracy','awareness'],RB:['ballSecurity','elusiveness','agility'],FB:['blocking','power','ballSecurity'],WR:['catching','routes','jumping'],TE:['catching','blocking','routes'],OL:['passBlocking','runBlocking','footwork'],DL:['passRush','blockShedding','tackling'],LB:['tackling','reaction','coverage'],CB:['coverage','interception','reaction'],S:['coverage','awareness','tackling'],K:['kickAccuracy','consistency','composure'],P:['placement','consistency','composure']};
+export function adaptLockedRoster(snapshot:LockedMatchRoster){
+ if(!uuid(snapshot.matchId)||!uuid(snapshot.homeUser)||!uuid(snapshot.awayUser)||snapshot.homeUser===snapshot.awayUser||snapshot.status!=='locked')throw Error('INVALID_LOCKED_MATCH');
+ const rosters:CareerRoster={home:[],away:[]},bindings:PlayerBinding[]=[],athletes=new Set<string>(),contracts=new Set<string>();
+ for(const team of ['home','away'] as const){
+  const rows=snapshot[team],owner=team==='home'?snapshot.homeUser:snapshot.awayUser,slots=new Set<number>(),depths=new Set<string>();
+  if(!Array.isArray(rows)||rows.length<22||rows.length>53)throw Error('INVALID_ROSTER');
+  for(const p of rows){
+   if(!p||!integer(p.slot,1,53)||p.id!==snapshot.matchId+':'+team+':'+p.slot||p.rosterUser!==owner||!positions.includes(p.position)||!integer(p.depth,1,53)||slots.has(p.slot)||depths.has(p.position+':'+p.depth)||!validHealth(p.health)||!integer(p.healthRevision,0,Number.MAX_SAFE_INTEGER))throw Error('INVALID_ROSTER_PLAYER');
+   slots.add(p.slot);depths.add(p.position+':'+p.depth);
+   let player:CareerPlayer;
+   if(p.contractId===null){
+    if(p.athleteUser!==null||p.athleteSlot!==null||p.attributes!==null||p.trait!==null||p.progressionRevision!==null||!number(p.rating,1,100))throw Error('INVALID_AI_BINDING');
+    const rating=p.rating!;
+    player={id:p.id,position:p.position,depth:p.depth,ratings:{speed:rating,acceleration:rating,strength:rating,skill:rating},stamina:50,durability:50,health:structuredClone(p.health)};
+   }else{
+    if(!uuid(p.contractId)||!uuid(p.athleteUser)||!integer(p.athleteSlot,1,3)||p.rating!==null||!p.attributes||!integer(p.progressionRevision,0,Number.MAX_SAFE_INTEGER)||p.trait!==null&&!TRAITS.includes(p.trait))throw Error('INVALID_ATHLETE_BINDING');
+    const identity=p.athleteUser+':'+p.athleteSlot;
+    if(athletes.has(identity)||contracts.has(p.contractId))throw Error('DUPLICATE_ATHLETE');
+    athletes.add(identity);contracts.add(p.contractId);
+    const attrs=p.attributes,keys=['stamina','discipline','durability','confidence','intelligence','strength','speed',...positionAttributes[p.position]];
+    if(Object.keys(attrs).length!==keys.length||keys.some(k=>!integer(attrs[k],1,attributeCap(p.position,k))))throw Error('INVALID_ATTRIBUTES');
+    const skill=skillKeys[p.position].reduce((n,k)=>n+attrs[k],0)/skillKeys[p.position].length;
+    const acceleration=attrs.acceleration??attrs.agility??attrs.reaction??attrs.footwork??attrs.speed;
+    player={id:p.id,position:p.position,depth:p.depth,ratings:{speed:attrs.speed,acceleration,strength:attrs.kickPower??attrs.throwPower??attrs.strength,skill},stamina:attrs.stamina,durability:attrs.durability,trait:p.trait,health:structuredClone(p.health)};
+   }
+   rosters[team].push(player);bindings.push({id:p.id,team,rosterUser:owner,slot:p.slot,contractId:p.contractId,athleteUser:p.athleteUser,athleteSlot:p.athleteSlot,healthRevision:p.healthRevision,progressionRevision:p.progressionRevision});
+  }
+ }
+ return {rosters,bindings};
+}
+export function createRegisteredCareerSession(snapshot:LockedMatchRoster,seed:number,openingReceiver:Team='home',quarterSeconds=180){
+ const {rosters,bindings}=adaptLockedRoster(snapshot);
+ return {session:createCareerSession(snapshot.matchId,seed,rosters,openingReceiver,quarterSeconds),bindings,homeUser:snapshot.homeUser,awayUser:snapshot.awayUser};
+}
