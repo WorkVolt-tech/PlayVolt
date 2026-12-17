@@ -21,8 +21,8 @@ export type UnpenalizedResult =
  | {kind:'field-goal';made:boolean;missSpot?:number;elapsed:number}
  | {kind:'kickoff';spot:number;elapsed:number;kickingRecovery?:boolean;fumbleBoundary?:FumbleBoundary}
  | {kind:'try';points:0|1|2};
-export type Result=UnpenalizedResult|{kind:'penalty';foul:Penalty;elapsed:number;play?:{kind:'dead-ball';spot:number;elapsed:number};original?:UnpenalizedResult};
-export type Outcome='penalty'|'kickoff'|'first-down'|'next-down'|'turnover'|'turnover-on-downs'|'touchdown'|'safety'|'punt'|'field-goal'|'missed-field-goal'|'try'|'touchback';
+export type Result=UnpenalizedResult|{kind:'offsetting';fouls:[Penalty,Penalty];elapsed:number}|{kind:'penalty';foul:Penalty;elapsed:number;play?:{kind:'dead-ball';spot:number;elapsed:number};original?:UnpenalizedResult};
+export type Outcome='offsetting'|'penalty'|'kickoff'|'first-down'|'next-down'|'turnover'|'turnover-on-downs'|'touchdown'|'safety'|'punt'|'field-goal'|'missed-field-goal'|'try'|'touchback';
 export type Settlement={match:Match;outcome:Outcome;periodEnded:boolean};
 export const opponent=(team:Team):Team=>team==='home'?'away':'home';
 export const direction=(team:Team)=>team==='home'?1:-1;
@@ -118,6 +118,14 @@ export function settle(m:Match,event:Result):Settlement{
      const receiving=opponent(boundary.team);next=drive(next,receiving,fromOwnGoal(receiving,20));outcome='touchback';
    }else throw new Error('INVALID_FUMBLE_BOUNDARY');
  }else switch(event.kind){
+ case 'offsetting':{
+   const [a,b]=event.fouls;
+   if(m.phase!=='scrimmage'||!a||!b||a.team===b.team||event.elapsed===0||a.deadBall||b.deadBall||[a,b].some(f=>['false-start','offside','late-hit','unsportsmanlike'].includes(f.code)))throw new Error('INVALID_OFFSETTING_PENALTIES');
+   // Validate both underlying fouls with ordinary enforcement, without applying either.
+   settle(m,{kind:'penalty',foul:a,elapsed:event.elapsed});
+   settle(m,{kind:'penalty',foul:b,elapsed:event.elapsed});
+   outcome='offsetting';break;
+ }
  case 'penalty':{
    const f=event.foul;
    if(m.phase!=='scrimmage'||!f||!['false-start','offside','offensive-holding','defensive-holding','facemask','unnecessary-roughness','roughing-passer','unsportsmanlike','late-hit','defensive-pass-interference','offensive-pass-interference','illegal-block','roughing-kicker'].includes(f.code)||!f.player)throw new Error('INVALID_PENALTY');
