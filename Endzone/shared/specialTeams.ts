@@ -39,7 +39,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  kicker.x=originX;kicker.y=center;
  const baseRange=scoring?51+random()*14:kickoff?60+random()*14:39+random()*16;
  const range=baseRange*(options.ratings?.O1?(.8+kicker.rating.strength*.004):1)*(1+matchSkillRank(kicker.rating.skills,'Leg Drive')*.025);
- const landing={x:originX+d*range,y:center+(random()-.5)*(scoring?10:22)*(options.ratings?.O1?(1.25-kicker.rating.skill*.005):1)*(1-matchSkillRank(kicker.rating.skills,'Pinpoint Kick')*.065)};
+ const landing={x:originX+d*range,y:center+(random()-.5)*(scoring?10:22)*(options.ratings?.O1?(1.25-kicker.rating.skill*.005):1)*(1-matchSkillRank(kicker.rating.skills,'Pinpoint Kick')*.065)*(1-(kicker.rating.clutch??0)*.035)};
  const duration=scoring?36:kickoff?43:40;
  // Scrimmage kicks have a short protection/approach phase before release.
  const releaseTick=kickoff?0:attack==='punt'?18:10;
