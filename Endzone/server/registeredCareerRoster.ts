@@ -2,7 +2,7 @@
 import {positions,positionAttributes,attributeCap,type Position} from '../shared/athleteProgress';
 import {validMatchSkills,validMatchSpecialization,type MatchSpecialization,type MatchSkills} from '../shared/athleteSkills';
 import {TRAITS,type Trait} from '../shared/athleteTraining';
-import {frozenGear,effectiveGearAttributes,gearAppearance} from '../shared/equipment';
+import {frozenGear,effectiveGearAttributes,gearAppearance,aiMatchGear} from '../shared/equipment';
 import type {Health} from '../shared/athleteHealth';
 import type {CareerPlayer,CareerRoster} from '../shared/careerScrimmage';
 import {createCareerSession} from './careerSession';
@@ -31,7 +31,10 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
    if(p.contractId===null){
     if(p.equipment!=null||p.specialization!=null||p.specializationRank!=null||p.skills!=null||p.athleteUser!==null||p.athleteSlot!==null||p.attributes!==null||p.trait!==null||p.progressionRevision!==null||!number(p.rating,1,100))throw Error('INVALID_AI_BINDING');
     const rating=p.rating!;
-    player={id:p.id,position:p.position,depth:p.depth,ratings:{speed:rating,acceleration:rating,strength:rating,skill:rating},stamina:50,durability:50,health:structuredClone(p.health)};
+    const gear=aiMatchGear(p.position,rating),b=gear.bonuses;
+    const cap=(value:number)=>Math.min(100,value);
+    const skillBonus=skillKeys[p.position].reduce((n,k)=>n+(b[k]??0),0)/skillKeys[p.position].length;
+    player={id:p.id,position:p.position,depth:p.depth,appearance:gear.appearance,ratings:{speed:cap(rating+(b.speed??0)),acceleration:cap(rating+(b.acceleration??b.agility??b.reaction??b.footwork??b.speed??0)),strength:cap(rating+(p.position==='K'||p.position==='P'?b.kickPower??0:p.position==='QB'?b.throwPower??0:b.strength??0)),skill:cap(rating+skillBonus+(b.intelligence??0)*.5),discipline:cap(70+(b.discipline??0)),composure:cap(70+(b.composure??0)+(b.confidence??0)*.5),catching:cap(rating+(b.catching??0)),jumping:cap(rating+(b.jumping??0)),interception:cap(rating+(b.interception??0)),agility:cap(rating+(b.agility??0)),power:cap(rating+(b.power??0)),ballSecurity:cap(rating+(b.ballSecurity??0)),elusiveness:cap(rating+(b.elusiveness??0))},stamina:cap(50+(b.stamina??0)),durability:cap(50+(b.durability??0)),health:structuredClone(p.health)};
    }else{
     if(!uuid(p.contractId)||!uuid(p.athleteUser)||!integer(p.athleteSlot,1,3)||p.rating!==null||!p.attributes||!integer(p.progressionRevision,0,Number.MAX_SAFE_INTEGER)||p.trait!==null&&!TRAITS.includes(p.trait))throw Error('INVALID_ATHLETE_BINDING');
     const identity=p.athleteUser+':'+p.athleteSlot;
