@@ -4,9 +4,10 @@ import {TRAITS,type Trait} from '../shared/athleteTraining';
 import type {Health} from '../shared/athleteHealth';
 import type {CareerPlayer,CareerRoster} from '../shared/careerScrimmage';
 import {createCareerSession} from './careerSession';
+import type {StaffSupport} from '../shared/staff';
 import type {Team} from '../shared/football';
 export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number};
-export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[]};
+export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];support?:Record<Team,StaffSupport>};
 export type PlayerBinding={id:string;team:Team;rosterUser:string;slot:number;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;healthRevision:number;progressionRevision:number|null};
 const number=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
 const integer=(x:unknown,min:number,max:number)=>number(x,min,max)&&Number.isSafeInteger(x);
@@ -41,9 +42,12 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
    rosters[team].push(player);bindings.push({id:p.id,team,rosterUser:owner,slot:p.slot,contractId:p.contractId,athleteUser:p.athleteUser,athleteSlot:p.athleteSlot,healthRevision:p.healthRevision,progressionRevision:p.progressionRevision});
   }
  }
+ if(snapshot.support!==undefined){for(const side of ['home','away'] as const){const s=snapshot.support?.[side];if(!s||!integer(s.medicalLevel,1,20)||!integer(s.trainerLevel,1,20))throw Error('INVALID_STAFF_SUPPORT');}}
  return {rosters,bindings};
 }
 export function createRegisteredCareerSession(snapshot:LockedMatchRoster,seed:number,openingReceiver:Team='home',quarterSeconds=180){
  const {rosters,bindings}=adaptLockedRoster(snapshot);
- return {session:createCareerSession(snapshot.matchId,seed,rosters,openingReceiver,quarterSeconds),bindings,homeUser:snapshot.homeUser,awayUser:snapshot.awayUser};
+ const session=createCareerSession(snapshot.matchId,seed,rosters,openingReceiver,quarterSeconds);
+ if(snapshot.support)session.career.support=structuredClone(snapshot.support);
+ return {session,bindings,homeUser:snapshot.homeUser,awayUser:snapshot.awayUser};
 }
