@@ -3,7 +3,7 @@ import {availableDefenses,formation,TICK_SECONDS,type Frame,type Defense,type Re
 import {simulatePlay,availableAttacks,canPlay,type Attack} from '../shared/specialTeams';
 import {settle,yardsToGo,penaltyOptions,settlePenalty,opponent,type Settlement,type Match} from '../shared/football';
 import {exhibitionStart} from '../shared/exhibitionScenario';
-import {sampleFrame} from './playback';
+import {samplePresentationFrame,presentationEnd} from './playback';
 import {Field} from './Field';
 import {PlaybookPicker} from './PlaybookPicker';
 import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement} from './practiceCopy';
@@ -16,7 +16,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const [run,setRun]=useState<{replay:Replay;settlement:Settlement;before:Match;decision?:'accept'|'decline'}|null>(null);
  const [tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false),[error,setError]=useState(false);
  const [remaining,setRemaining]=useState(20);const deadline=useRef<number|null>(null),snapping=useRef(false);
- const last=run?.replay.frames.at(-1)?.tick??0;
+ const last=presentationEnd(run?.replay.frames);
  useEffect(()=>{
   if(!playing||!run)return;
   let previous:number|undefined,request=0;
@@ -36,7 +36,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
    setCurrent(before);setRun({replay,settlement:settle(before,replay.result),before});setTick(0);setPlaying(true);setError(false);
   }catch{setError(true);setPlaying(false);}finally{snapping.current=false;}
  }
- const frame=run?sampleFrame(run.replay.frames,tick):preSnap(current);
+ const frame=run?samplePresentationFrame(run.replay.frames,tick):preSnap(current);
  const done=Boolean(run&&tick>=last);
  const penalty=run?.replay.result.kind==='penalty'?run.replay.result:null;
  const options=done&&run&&penalty&&!run.decision?penaltyOptions(run.before,penalty):null;
