@@ -1,14 +1,14 @@
-import {direction,opponent,type Match,type Result,type Team,type FumbleBoundary} from './football';
+import {direction,opponent,type Match,type Result,type Team,type FumbleBoundary,type Penalty} from './football';
 
 export type Offense='inside-run'|'short-pass';
 export type Defense='zone'|'man';
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
-export type Rating={speed:number;acceleration:number;strength:number;skill:number};
+export type Rating={speed:number;acceleration:number;strength:number;skill:number;discipline?:number;composure?:number};
 export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'recover';ballPoseUntil?:number;ballPoseAngle?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
-export type SimEvent={tick:number;kind:'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'touchback'|'fumble'|'recovery';player?:string;spot:number};
+export type SimEvent={tick:number;kind:'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;player?:string;spot:number};
 export type Contact={a:string;b:string;intensity:number};
 export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind']};
 export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean};
@@ -27,7 +27,8 @@ const defaults:Record<Role,Rating>={
 };
 export function rng(seed:number){let x=seed>>>0;return ()=>{x=(x+0x6D2B79F5)>>>0;let z=x;z=Math.imul(z^z>>>15,z|1);z^=z+Math.imul(z^z>>>7,z|61);return ((z^z>>>14)>>>0)/4294967296;};}
 function rating(role:Role,custom?:Partial<Rating>):Rating{
- const r={...defaults[role],...custom};
+ const r={discipline:70,composure:70,...defaults[role],...custom};
+ for(const v of [r.discipline,r.composure])if(v!==undefined&&(!Number.isFinite(v)||v<0||v>100))throw new Error('INVALID_RATING');
  for(const k of ['speed','acceleration','strength','skill'] as const)if(!Number.isFinite(r[k])||r[k]<1||r[k]>100)throw new Error('INVALID_RATING');
  return r;
 }
@@ -119,6 +120,12 @@ export function looseBallExit(from:Point,to:Point,team:Team,originX:number){
  const spot=boundary?clamp(x,0,100):direction(team)*(x-originX)>0?originX:x;
  return {x:clamp(x,-10,110),y:clamp(y,0,FIELD_WIDTH),spot:clamp(spot,0,100),boundary};
 }
+// Independent foul RNG preserves ordinary gameplay randomness. Rates are provisional
+// per pre-snap opportunity or first actual blocking contact, not per animation tick.
+export function foulChance(r:Rating,contact=false){
+ const discipline=r.discipline??70,composure=r.composure??70;
+ return clamp((contact?.0015:.0007)+(100-discipline)*(contact?.00011:.000055)+(100-composure)*.000025,.0003,contact?.016:.009);
+}
 export function separatePlayers(players:Athlete[]){
  // Opposing and friendly bodies cannot occupy the same centre; retain tackle reach.
  for(let pass=0;pass<2;pass++)for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
@@ -140,8 +147,12 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  let loose:{vx:number;vy:number;start:number;team:Team;originX:number}|null=null;
  let holder:Athlete|null=qb,flight:Flight|null=null,ball:Ball={x:qb.x,y:qb.y,holder:qb.id,flight:false},tick=0,turned=false,attempted=false,recovered=false;
  const frames:Frame[]=[],events:SimEvent[]=[];
+ const foulRandom=rng((o.seed^0x50454e41)>>>0),checkedBlocks=new Set<string>();
+ let foul:Penalty|undefined;
  const contactLog=new Map<string,Contact>();
- const recordContact=(a:Athlete,b:Athlete,intensity:number)=>{if(!o.trackContacts)return;const key=[a.id,b.id].sort().join(':');const previous=contactLog.get(key);if(!previous||previous.intensity<intensity)contactLog.set(key,{a:a.id,b:b.id,intensity});};
+ const recordContact=(a:Athlete,b:Athlete,intensity:number)=>{
+ if(intensity===.45&&!turned&&!foul){const key=a.id+':'+b.id;if(!checkedBlocks.has(key)){checkedBlocks.add(key);if(a.team===m.possession&&foulRandom()<foulChance(a.rating,true))foul={code:'offensive-holding',team:a.team,player:a.id,spot:clamp(a.x,0,100)};else if(b.team!==m.possession&&foulRandom()<foulChance(b.rating,true)*.5)foul={code:'defensive-holding',team:b.team,player:b.id,spot:clamp(b.x,0,100)};}}
+ if(!o.trackContacts)return;const key=[a.id,b.id].sort().join(':');const previous=contactLog.get(key);if(!previous||previous.intensity<intensity)contactLog.set(key,{a:a.id,b:b.id,intensity});};
  const emit=(kind:SimEvent['kind'],p?:Athlete,spot=ball.x)=>events.push({tick,kind,player:p?.id,spot:clamp(spot,0,100)});
  const gesture=(p:Athlete,pose:NonNullable<Athlete['ballPose']>,target:Point,duration:number)=>{
   p.ballPose=pose;p.ballPoseUntil=tick+duration;p.ballPoseAngle=Math.atan2(target.y-p.y,target.x-p.x)*180/Math.PI;
@@ -151,8 +162,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const finish=(kind:SimEvent['kind'],p?:Athlete,incomplete=false,exit?:ReturnType<typeof looseBallExit>):Replay=>{
    attach();emit(kind,p);frame();
    const elapsed=Math.max(1,Math.ceil(tick*TICK_SECONDS)),spot=exit?.spot??clamp(ball.x,0,100);
-   const result:Result=incomplete?{kind:'incomplete',elapsed}:turned?{kind:'turnover',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})}:{kind:'dead-ball',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})};
-   return {seed:o.seed,frames,events,result,endReason:kind,...(o.trackContacts?{contacts:[...contactLog.values()]}:{})};
+   const result:Result=foul?{kind:'penalty',foul,elapsed:tick===0?0:elapsed}:incomplete?{kind:'incomplete',elapsed}:turned?{kind:'turnover',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})}:{kind:'dead-ball',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})};
+   if(foul)events.push({tick,kind:'penalty',player:foul.player,spot:foul.spot,foul});
+   return {seed:o.seed,frames,events,result,endReason:foul?'penalty':kind,...(o.trackContacts?{contacts:[...contactLog.values()]}:{})};
  };
  const route=(p:Athlete,t:number):Point=>{
    const i=receivers.indexOf(p),side=i===0||i===2?-1:1;
@@ -163,6 +175,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const nearest=(p:Point,group:Athlete[])=>group.reduce((a,b)=>dist(p,a)<=dist(p,b)?a:b);
  const tackleCooldown=new Map<string,number>();
  const contacts=new Map<string,number>(),engaged=new Set<string>(),blockMemory:BlockMemory=new Map();
+ for(const p of players.filter(p=>['OL','DL'].includes(p.role))){
+   if(foulRandom()<foulChance(p.rating)){foul={code:p.team===m.possession?'false-start':'offside',team:p.team,player:p.id,spot:m.ball};frame();return finish('whistle',p);}
+ }
  emit('snap',qb);frame();
  for(tick=1;tick<=MAX_TICKS;tick++){
    const t=tick*TICK_SECONDS;
