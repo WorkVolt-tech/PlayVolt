@@ -1,6 +1,6 @@
 import {matchSkillRank} from './athleteSkills';
 import {direction,opponent,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
-import {formation,step,breakawayScale,rng,blockAssignments,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
+import {availableDefenses,formation,step,breakawayScale,rng,blockAssignments,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
 export type Attack='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'hook-lateral'|'wildcat'|'statue-of-liberty'|'fake-punt'|'fake-field-goal'|'punt'|'field-goal'|'kickoff'|'onside-kick'|'extra-point'|'two-point';
 export function availableAttacks(m:Match):Attack[]{
  if(m.phase==='kickoff')return ['kickoff','onside-kick'];
@@ -19,7 +19,7 @@ export function kickBlockChance(p:Athlete,ball:Ball){
  return clamp(.08+p.rating.skill*.003+(p.elevation??0)*.12-distance*.10-(p.rating.fatigue??0)*.0015,.02,.45);
 }
 export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,options:Pick<Options,'ratings'|'trackContacts'>={}):Replay{
- if(!availableAttacks(m).includes(attack)||!['zone','man'].includes(defense)||!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw new Error('INVALID_PLAY');
+ if(!availableAttacks(m).includes(attack)||!availableDefenses(m).includes(defense)||!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw new Error('INVALID_PLAY');
  if(attack==='inside-run'||attack==='short-pass'||attack==='play-action'||attack==='rpo'||attack==='read-option'||attack==='counter-run'||attack==='reverse'||attack==='end-around'||attack==='jet-sweep'||attack==='flea-flicker'||attack==='halfback-pass'||attack==='double-pass'||attack==='hook-lateral'||attack==='wildcat'||attack==='statue-of-liberty'||attack==='fake-punt'||attack==='fake-field-goal')return simulateScrimmage(m,{offense:attack,defense,seed,...options});
  if(attack==='onside-kick')return simulateOnside(m,seed,options);
  if(attack==='two-point'){
