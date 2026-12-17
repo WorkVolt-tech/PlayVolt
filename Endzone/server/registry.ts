@@ -5,7 +5,7 @@ export interface Namespace{newUniqueId():{toString():string};idFromString(id:str
 export interface RegistryEnv{ENDZONE_ROOMS:Namespace;ENDZONE_REGISTRY:Namespace}
 export const ROOM_MAX_AGE=4*60*60*1000;
 const KEY='endzone_registry',MAX_ROOMS=128,MAX_RATE_KEYS=512;
-type Entry={id:string;expires:number;matchUntil?:number;queuedAt?:number};
+type Entry={id:string;expires:number;matchUntil?:number;queuedAt?:number;queueGroup?:string};
 export const MATCH_WAIT_MS=90000;
 type Admission={code:string;expires:number};
 type Rate={count:number;until:number};
@@ -15,7 +15,7 @@ const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache
 const fail=(error:string,status:number)=>json({error},status);
 async function hash(s:string){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('');}
 export function prune(s:Registry,now:number){
- for(const [k,v] of Object.entries(s.codes)){if(v.expires<=now)delete s.codes[k];else if(v.matchUntil!==undefined&&v.matchUntil<=now){delete v.matchUntil;delete v.queuedAt;}}
+ for(const [k,v] of Object.entries(s.codes)){if(v.expires<=now)delete s.codes[k];else if(v.matchUntil!==undefined&&v.matchUntil<=now){delete v.matchUntil;delete v.queuedAt;delete v.queueGroup;}}
  for(const [k,v] of Object.entries(s.members))if(v.expires<=now||!s.codes[v.code])delete s.members[k];
  for(const [k,v] of Object.entries(s.rates))if(v.until<=now)delete s.rates[k];
 }
@@ -81,10 +81,13 @@ export class EndzoneRegistry{
     // Validate the new coach before touching another person's waiting room.
     let input:Record<string,unknown>;try{input=JSON.parse(raw);}catch{return fail('INVALID_BODY',400);}
     if(!input||typeof input.name!=='string'||input.name.trim().length<2||input.name.trim().length>32||/[\u0000-\u001f\u007f]/.test(input.name))return fail('INVALID_NAME',400);
-    const candidates=Object.entries(s.codes).filter(([,e])=>(e.matchUntil??0)>now).sort((a,b)=>(a[1].queuedAt??0)-(b[1].queuedAt??0));
+    // Optional unranked private queue group; ordinary matchmaking remains global.
+    const group=input.queueGroup===undefined?undefined:input.queueGroup;
+    if(group!==undefined&&(typeof group!=='string'||!/^[a-f0-9]{32}$/.test(group)))return fail('INVALID_QUEUE_GROUP',400);
+    const candidates=Object.entries(s.codes).filter(([,e])=>(e.matchUntil??0)>now&&e.queueGroup===group).sort((a,b)=>(a[1].queuedAt??0)-(b[1].queuedAt??0));
     for(const [code,entry] of candidates.slice(0,4)){
       // Reserve before calling the room. A successful join, even with a lost reply, is recoverable.
-      delete entry.matchUntil;delete entry.queuedAt;
+      delete entry.matchUntil;delete entry.queuedAt;delete entry.queueGroup;
       s.members[member]={code,expires:entry.expires};await save();
       const result=await call(entry.id,'join',raw);
       if(result.ok)return json({...await result.json() as object,roomId:entry.id,roomCode:code,seatToken:auth.slice(7)},result.status);
@@ -98,7 +101,7 @@ export class EndzoneRegistry{
    if(join&&!s.codes[code])return fail('ROOM_NOT_FOUND',404);
    const entry=s.codes[code]??{id:this.env.ENDZONE_ROOMS.newUniqueId().toString(),expires:now+ROOM_MAX_AGE};
    // Reserve before the cross-object request. A lost response can recover the seat via state.
-   if(quick){entry.matchUntil=now+MATCH_WAIT_MS;entry.queuedAt=now;}
+   if(quick){entry.matchUntil=now+MATCH_WAIT_MS;entry.queuedAt=now;const group=JSON.parse(raw).queueGroup;if(group!==undefined)entry.queueGroup=group;}
    if(join){delete entry.matchUntil;delete entry.queuedAt;}
    s.codes[code]=entry;s.members[member]={code,expires:entry.expires};await save();
    const result=await call(entry.id,join?'join':'create',raw);
