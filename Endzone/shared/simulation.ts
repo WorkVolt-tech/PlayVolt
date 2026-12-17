@@ -4,7 +4,7 @@ export type Offense='inside-run'|'short-pass';
 export type Defense='zone'|'man';
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
-export type Rating={speed:number;acceleration:number;strength:number;skill:number;discipline?:number;composure?:number};
+export type Rating={speed:number;acceleration:number;strength:number;skill:number;discipline?:number;composure?:number;temperament?:number;frustration?:number};
 export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'recover';ballPoseUntil?:number;ballPoseAngle?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
@@ -28,7 +28,7 @@ const defaults:Record<Role,Rating>={
 export function rng(seed:number){let x=seed>>>0;return ()=>{x=(x+0x6D2B79F5)>>>0;let z=x;z=Math.imul(z^z>>>15,z|1);z^=z+Math.imul(z^z>>>7,z|61);return ((z^z>>>14)>>>0)/4294967296;};}
 function rating(role:Role,custom?:Partial<Rating>):Rating{
  const r={discipline:70,composure:70,...defaults[role],...custom};
- for(const v of [r.discipline,r.composure])if(v!==undefined&&(!Number.isFinite(v)||v<0||v>100))throw new Error('INVALID_RATING');
+ for(const v of [r.discipline,r.composure,r.temperament,r.frustration])if(v!==undefined&&(!Number.isFinite(v)||v<0||v>100))throw new Error('INVALID_RATING');
  for(const k of ['speed','acceleration','strength','skill'] as const)if(!Number.isFinite(r[k])||r[k]<1||r[k]>100)throw new Error('INVALID_RATING');
  return r;
 }
@@ -126,6 +126,10 @@ export function foulChance(r:Rating,contact=false){
  const discipline=r.discipline??70,composure=r.composure??70;
  return clamp((contact?.0015:.0007)+(100-discipline)*(contact?.00011:.000055)+(100-composure)*.000025,.0003,contact?.016:.009);
 }
+// Contextual personal-foul risk, sampled once per player per play.
+export function personalFoulChance(r:Rating){
+ return clamp(.0008+(100-(r.discipline??70))*.00009+(100-(r.composure??70))*.00005+(100-(r.temperament??70))*.00004+(r.frustration??0)*.00005,.0005,.025);
+}
 export function separatePlayers(players:Athlete[]){
  // Opposing and friendly bodies cannot occupy the same centre; retain tackle reach.
  for(let pass=0;pass<2;pass++)for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
@@ -147,7 +151,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  let loose:{vx:number;vy:number;start:number;team:Team;originX:number}|null=null;
  let holder:Athlete|null=qb,flight:Flight|null=null,ball:Ball={x:qb.x,y:qb.y,holder:qb.id,flight:false},tick=0,turned=false,attempted=false,recovered=false;
  const frames:Frame[]=[],events:SimEvent[]=[];
- const foulRandom=rng((o.seed^0x50454e41)>>>0),checkedBlocks=new Set<string>();
+ const foulRandom=rng((o.seed^0x50454e41)>>>0),checkedBlocks=new Set<string>(),checkedPersonal=new Set<string>();
  let foul:Penalty|undefined;
  const contactLog=new Map<string,Contact>();
  const recordContact=(a:Athlete,b:Athlete,intensity:number)=>{
@@ -289,6 +293,13 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        if(n>=2||reach==='dive'){
          contacts.set(q.id,0);
          const made=attemptTackle(carrier,q,random(),reach==='dive');recordContact(carrier,q,made?.9:.65);
+         // Only flag actual contact before a change of possession in this initial enforcement slice.
+         if(!turned&&!foul&&!checkedPersonal.has(q.id)){
+           checkedPersonal.add(q.id);
+           if(foulRandom()<personalFoulChance(q.rating)){
+             foul={code:foulRandom()<.6?'facemask':'unnecessary-roughness',team:q.team,player:q.id,spot:clamp(carrier.x,0,100)};
+           }
+         }
          if(!made){tackleCooldown.set(q.id,tick+(reach==='dive'?10:6));frame();}
          if(tick<=MAX_TICKS-4&&carrier.x>0&&carrier.x<100&&carrier.y>0&&carrier.y<FIELD_WIDTH&&random()<(made?fumbleChance(carrier,q,reach==='dive'):reach==='normal'?stripChance(carrier,q):0)){
            if(!made){q.contactPose='strip';carrier.contactPose='stumble';recordContact(carrier,q,.75);}
