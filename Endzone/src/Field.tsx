@@ -1,4 +1,5 @@
 import React from 'react';
+import {tackleHands} from './tackleAlignment';
 import {ballPerspective} from './ballPerspective';
 import type {PresentationFrame} from './playback';
 import {FIELD_WIDTH} from '../shared/simulation';
@@ -67,6 +68,7 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
     const bend=recovery?.32*(1-recoveryAmount):down?.46*t:diving?.12:.28*(1-t);
     const reach=recovery?.69+.86*recoveryAmount:down?.35:diving?1.55:1.08;
     const facing=recovery?recovery.angle:angle+(down?155+25*t:0);
+    const wrap=tackling&&contact&&contact.contactPose==='down'&&contact.contactTarget===p.id?tackleHands(Math.hypot(contact.x-p.x,contact.y-p.y),shoulderX,diving,t):undefined;
     return <g key={p.id} transform={`translate(${p.x} ${p.y})`}>
      <ellipse rx="1.25" ry=".65" fill="#092c20" opacity=".48"/>
      {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
@@ -84,8 +86,8 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
       {gear['shoulder-pads']&&<path d={`M${shoulderX-.32} ${-half} h.4 M${shoulderX-.32} ${half} h.4`} stroke={gear['shoulder-pads']} strokeWidth=".23" strokeLinecap="round"/>}
       {gear['protective-gear']&&<path d={`M${hipX+.1} -.32v.64`} stroke={gear['protective-gear']} strokeWidth=".18"/>}
       {[-1,1].map(side=>{
-       const hx=down?(carrier?.35:.72):reach,hy=side*(down?.43:diving?.39:.48);
-       return <g key={side}><path d={`M${shoulderX-.22} ${side*half} Q${shoulderX+.18} ${side*(half+.18)} ${hx} ${hy}`} fill="none" stroke={c} strokeWidth=".43" strokeLinecap="round"/><circle cx={hx} cy={hy} r=".18" fill={gear.gloves??'#f2e1c5'}/>{gear['wrist-arm']&&<path d={`M${hx-.17} ${hy} l-.1 ${side*.13}`} stroke={gear['wrist-arm']} strokeWidth=".2"/>}</g>;
+       const hx=wrap?.x??(down?(carrier?.35:.72):reach),hy=side*(wrap?.y??(down?.43:diving?.39:.48));
+       return <g key={side}><path d={`M${shoulderX-.22} ${side*half} Q${wrap?.elbowX??shoulderX+.18} ${side*(wrap?.elbowY??half+.18)} ${hx} ${hy}`} fill="none" stroke={c} strokeWidth=".43" strokeLinecap="round"/><circle cx={hx} cy={hy} r=".18" fill={gear.gloves??'#f2e1c5'}/>{gear['wrist-arm']&&<path d={`M${hx-.17} ${hy} l-.1 ${side*.13}`} stroke={gear['wrist-arm']} strokeWidth=".2"/>}</g>;
       })}
       <ellipse cx={headX} cy={headY} rx=".50" ry=".45" fill={helmet} stroke="#13283c" strokeWidth=".12"/>
       <path d={`M${headX-.42} ${headY} h.84`} stroke={home?'#2479b1':'#a82e40'} strokeWidth=".15"/>
