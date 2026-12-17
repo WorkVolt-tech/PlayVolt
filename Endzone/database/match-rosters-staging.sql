@@ -27,6 +27,15 @@ create table endzone_private.endzone_athlete_behavior(
 );
 alter table endzone_private.endzone_athlete_behavior enable row level security;
 revoke all on endzone_private.endzone_athlete_behavior from public,anon,authenticated;
+-- Coach-specific relationships survive roster moves and are private.
+create table endzone_private.endzone_coach_relationships(
+ athlete_user uuid not null,athlete_slot int not null,coach_user uuid not null references public.endzone_coaches(user_id) on delete cascade,
+ relationship jsonb not null check(jsonb_typeof(relationship)='object'),
+ primary key(athlete_user,athlete_slot,coach_user),
+ foreign key(athlete_user,athlete_slot) references public.endzone_athletes(user_id,slot) on delete cascade
+);
+alter table endzone_private.endzone_coach_relationships enable row level security;
+revoke all on endzone_private.endzone_coach_relationships from public,anon,authenticated;
 -- Snapshot identifies actual athletes using opaque match-local IDs; private bindings are
 -- never sent to spectator/guest clients. Store health and progression revisions for future settlement.
 create function endzone_private.endzone_capture_roster_team(p_match uuid,p_user uuid,p_side text) returns jsonb
@@ -37,12 +46,14 @@ language sql stable set search_path='' as $$
  'contractId',c.contract_id,'athleteUser',c.athlete_user,'athleteSlot',c.athlete_slot,
  'attributes',a.attributes,'trait',a.trait,'progressionRevision',a.progression_revision,
  'health',coalesce(a.health,p.health),'healthRevision',coalesce(a.health_revision,p.health_revision),
- 'behaviorProgress',coalesce(bp.progress,'{"disciplineBonus":0,"composureBonus":0,"professionalism":50,"matches":0}'::jsonb)
+ 'behaviorProgress',coalesce(bp.progress,'{"disciplineBonus":0,"composureBonus":0,"professionalism":50,"matches":0}'::jsonb),
+ 'relationship',coalesce(cr.relationship,'{"trust":60,"respect":60,"matches":0}'::jsonb)
  ) order by p.slot),'[]'::jsonb)
  from public.endzone_roster_players p
  left join endzone_private.endzone_contracts c on c.coach_user=p.user_id and c.roster_slot=p.slot and c.closed_at is null
  left join public.endzone_athletes a on a.user_id=c.athlete_user and a.slot=c.athlete_slot
  left join endzone_private.endzone_athlete_behavior bp on bp.user_id=a.user_id and bp.slot=a.slot
+ left join endzone_private.endzone_coach_relationships cr on cr.athlete_user=a.user_id and cr.athlete_slot=a.slot and cr.coach_user=p.user_id
  where p.user_id=p_user
 $$;
 revoke all on function endzone_private.endzone_capture_roster_team(uuid,uuid,text) from public,anon,authenticated;
