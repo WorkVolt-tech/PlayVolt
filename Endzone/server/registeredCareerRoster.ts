@@ -4,9 +4,10 @@ import {TRAITS,type Trait} from '../shared/athleteTraining';
 import type {Health} from '../shared/athleteHealth';
 import type {CareerPlayer,CareerRoster} from '../shared/careerScrimmage';
 import {createCareerSession} from './careerSession';
+import {validBehaviorProgress,type BehaviorProgress} from '../shared/behaviorProgress';
 import type {StaffSupport} from '../shared/staff';
 import type {Team} from '../shared/football';
-export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number};
+export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress};
 export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];support?:Record<Team,StaffSupport>};
 export type PlayerBinding={id:string;team:Team;rosterUser:string;slot:number;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;healthRevision:number;progressionRevision:number|null};
 const number=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -37,8 +38,9 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
     if(Object.keys(attrs).length!==keys.length||keys.some(k=>!integer(attrs[k],1,attributeCap(p.position,k))))throw Error('INVALID_ATTRIBUTES');
     const skill=skillKeys[p.position].reduce((n,k)=>n+attrs[k],0)/skillKeys[p.position].length;
     const acceleration=attrs.acceleration??attrs.agility??attrs.reaction??attrs.footwork??attrs.speed;
-    player={id:p.id,position:p.position,depth:p.depth,ratings:{speed:attrs.speed,acceleration,strength:attrs.kickPower??attrs.throwPower??attrs.strength,skill},stamina:attrs.stamina,durability:attrs.durability,trait:p.trait,health:structuredClone(p.health)};
+    player={id:p.id,position:p.position,depth:p.depth,ratings:{speed:attrs.speed,acceleration,strength:attrs.kickPower??attrs.throwPower??attrs.strength,skill,discipline:attrs.discipline,composure:attrs.composure??70},stamina:attrs.stamina,durability:attrs.durability,trait:p.trait,health:structuredClone(p.health)};
    }
+   if(p.behaviorProgress!==undefined){if(!validBehaviorProgress(p.behaviorProgress))throw Error('INVALID_BEHAVIOR_PROGRESS');player.behaviorProgress=structuredClone(p.behaviorProgress);}
    rosters[team].push(player);bindings.push({id:p.id,team,rosterUser:owner,slot:p.slot,contractId:p.contractId,athleteUser:p.athleteUser,athleteSlot:p.athleteSlot,healthRevision:p.healthRevision,progressionRevision:p.progressionRevision});
   }
  }
