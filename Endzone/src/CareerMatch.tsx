@@ -63,7 +63,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  return <div className="online career-match">
   <div className="practice-heading"><button onClick={onBack}>{p.back}</button><strong>{fr?'Match de carrière':'Career match'}</strong><span>{state?(state.team==='home'?selection.homeTeam:selection.awayTeam):''}</span></div>
   {state&&display&&frame?<div className="online-game">
-   <div className="practice-score"><span>{selection.homeTeam} <b>{display.score.home}</b></span><span>Q{display.quarter} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {selection.awayTeam}</span></div>
+   <div className="practice-score"><span>{selection.homeTeam} <b>{display.score.home}</b></span><span>{display.overtimePeriod?`OT${display.overtimePeriod}`:`Q${display.quarter}`} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {selection.awayTeam}</span></div>
    <div className="practice-status"><span>{fr?'Jeu':'Play'} {state.round} · {state.team===state.football.possession?p.offense:p.defense}</span><span>{p.down} {display.down} · {Math.ceil(yardsToGo(display))} {p.yard}</span></div>
    <Field frame={frame} match={playing&&replay?replay.before:display} full={full} label={p.field}/>
    <div className="online-actions">
