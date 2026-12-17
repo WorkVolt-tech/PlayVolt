@@ -41,6 +41,7 @@ export function EquipmentCatalog({lang,position,level,athleteSlot,onWalletChange
  {notice&&<p role="status">{notice}</p>}
  <button disabled={busy||!!pending.current} onClick={()=>setReload(n=>n+1)}>{fr?'Actualiser':'Refresh'}</button>
  {pending.current&&!busy&&<button onClick={()=>{const g=gearById(pending.current!.p_gear);if(g)void command(pending.current!.p_action,g);}}>{fr?'Réessayer la demande':'Retry request'}</button>}
+ {view==='inventory'&&snapshot&&<details><summary>{fr?'Historique des achats':'Purchase history'}</summary>{snapshot.purchases.map(p=><div className="coach-item" key={p.gearId}><span>{gearById(p.gearId)?.name??p.gearId}<small> · {new Date(p.purchasedAt).toLocaleDateString(fr?'fr-CA':'en-CA')}</small></span><strong>-{money(p.paidCents)}</strong></div>)}</details>}
  {view==='loadout'&&snapshot&&<><p>{fr?'Bonus prévus (non actifs)':'Planned bonuses (not active)'}: {Object.entries(equipmentBonuses(snapshot.equipped,snapshot.owned,actualPosition,actualLevel)).map(([k,v])=>'+'+v+' '+k).join(' · ')||'—'}</p>
  {EQUIPMENT_SLOTS.map((s,i)=>{const id=snapshot.equipped[s],g=id?gearById(id):undefined;return <div className="coach-item" key={s}><span>{slotNames[lang][i]} · {g?.name??(fr?'Vide':'Empty')}</span>{g&&<button disabled={busy||!!pending.current} onClick={()=>void command('unequip',g)}>{fr?'Retirer':'Unequip'}</button>}</div>})}</>}
  {view!=='loadout'&&<>
