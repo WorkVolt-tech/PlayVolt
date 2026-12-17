@@ -17,7 +17,7 @@ reset role;
 do $$
 declare u uuid:='10000000-0000-4000-8000-000000000002';v uuid:='10000000-0000-4000-8000-000000000003';w uuid:='10000000-0000-4000-8000-000000000004';z uuid:='10000000-0000-4000-8000-000000000005';
  a uuid:='10000000-0000-4000-8000-000000000001';s1 uuid:=gen_random_uuid();s2 uuid:=gen_random_uuid();m1 uuid:=gen_random_uuid();m2 uuid:=gen_random_uuid();
- i uuid;start_age int;f jsonb:='{"phase":"finished","quarter":4,"seconds":0,"playNumber":80,"score":{"home":21,"away":14}}';
+ i uuid;start_age int;locked jsonb;f jsonb:='{"phase":"finished","quarter":4,"seconds":0,"playNumber":80,"score":{"home":21,"away":14}}';
 begin
  if endzone_private.endzone_current_world_year()<>1 then raise exception 'year start';end if;
  if (select count(*) from endzone_private.endzone_ai_sponsor_profiles where coach_user=u)<>(select count(*) from public.endzone_roster_players where user_id=u) then raise exception 'missing rookie identities';end if;
@@ -27,7 +27,9 @@ begin
  perform endzone_private.endzone_create_league_season(s2,'League B',jsonb_build_array(jsonb_build_object('matchId',m2,'round',1,'notBefore',now(),'homeUser',w,'awayUser',z)));
  if (select count(*) from endzone_private.endzone_league_seasons where world_year=1 and season_id in(s1,s2))<>2 then raise exception 'year binding';end if;
  begin perform endzone_private.endzone_close_world_year(1);raise exception 'early year close';exception when others then if sqlerrm<>'WORLD_YEAR_IN_PROGRESS' then raise;end if;end;
- perform endzone_private.endzone_capture_match_rosters(m1,u,v);
+ locked:=endzone_private.endzone_capture_match_rosters(m1,u,v);
+ if (locked->'home'->0->>'age')::int is distinct from start_age then raise exception 'AI match age not captured';end if;
+ if exists(select 1 from jsonb_array_elements((locked->'home')||(locked->'away')) x where (x->>'age')::int is null or (x->>'age')::int not between 19 and 23) then raise exception 'missing AI match age';end if;
  perform endzone_private.settle_career_franchises(m1,u,v,f);
  insert into endzone_private.endzone_registered_match_receipts(match_id,final_match,player_results) values(m1,f,'[]');
  perform endzone_private.endzone_close_match_rosters(m1,false);
@@ -45,6 +47,8 @@ begin
  if endzone_private.endzone_close_world_year(1)<>2 or endzone_private.endzone_close_world_year(1)<>2 then raise exception 'world year replay';end if;
  if (select debut_age+endzone_private.endzone_current_world_year()-debut_world_year from public.endzone_athletes where user_id=a and slot=1)<>23 then raise exception 'free agent did not age';end if;
  if (select debut_age+endzone_private.endzone_current_world_year()-debut_world_year from endzone_private.endzone_ai_sponsor_profiles where identity_id=i)<>start_age+1 then raise exception 'AI did not age';end if;
+ if (select (snapshot->'home'->0->>'age')::int from endzone_private.endzone_match_rosters where match_id=m1) is distinct from start_age then raise exception 'captured age changed after rollover';end if;
+ if (endzone_private.endzone_capture_roster_team(gen_random_uuid(),u,'home')->0->>'age')::int is distinct from start_age+1 then raise exception 'new capture did not age';end if;
  -- Replacement receives a new age/identity without inheriting prior athlete years.
  update public.endzone_roster_players set name='New Rookie' where user_id=u and slot=1;
  if not exists(select 1 from endzone_private.endzone_ai_sponsor_profiles where coach_user=u and roster_slot=1 and identity_id<>i and debut_world_year=2 and debut_age between 19 and 23) then raise exception 'replacement age inherited';end if;
