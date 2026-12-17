@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
-import {simulateScrimmage,formation,FIELD_WIDTH,chooseCarrierMove,applyCarrierMove,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {simulateScrimmage,formation,FIELD_WIDTH,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -68,5 +68,29 @@ describe('contextual carrier moves',()=>{
   expect(moveFumbleRisk(p,move)).toBeGreaterThanOrEqual(0);
   expect(chooseCarrierMove({...p,rating:{...p.rating,fatigue:95}},q,20,1,new Map(),()=>0)).toBeNull();
   expect(chooseCarrierMove(p,{...q,x:40},20,1,new Map(),()=>0)).toBeNull();
+ });
+});
+
+describe('airborne carrier moves',()=>{
+ it('selects rare flips against a diving defender, follows an elevation arc and lands',()=>{
+  const [p]=formation(start()),q=formation(start())[11];
+  Object.assign(p,{x:30,y:20,vx:5,vy:0,rating:{speed:90,acceleration:90,strength:50,skill:90,agility:95,jumping:95,elusiveness:90}});
+  Object.assign(q,{x:31.5,y:20,vx:-5,vy:0});
+  const move=chooseCarrierMove(p,q,10,1,new Map(),()=>0,true)!;
+  expect(move.kind).toBe('flip');
+  expect(attemptTackle(p,q,.99,true,move.modifier)).toBe(false);
+  applyCarrierMove(p,q,move,false,10,1);
+  expect(p.elevation).toBeGreaterThan(0);
+  advanceAirborne([p],14);expect(p.elevation).toBeGreaterThan(.9);
+  expect(p.x).toBe(30);
+  advanceAirborne([p],19);expect(p.elevation??0).toBe(0);expect(p.landingUntil).toBe(24);
+  advanceAirborne([p],24);expect(p.landingUntil).toBeUndefined();
+ });
+ it('does not make an airborne carrier immune to a second tackle',()=>{
+  const [p]=formation(start()),q=formation(start())[11];
+  Object.assign(p,{x:30,y:20,vx:5,vy:0,elevation:.8,airStart:10,airUntil:16,airPeak:1});
+  Object.assign(q,{x:31,y:20,vx:-5,vy:0});
+  expect(attemptTackle(p,q,0,true)).toBe(true);
+  expect(p.elevation).toBeUndefined();expect(p.contactPose).toBe('down');
  });
 });
