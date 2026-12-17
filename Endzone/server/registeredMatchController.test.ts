@@ -105,3 +105,29 @@ it('fills only missing choices on expiry and persists one round across reconnect
  expect((await restored.read('h.a.a',id)).football.playNumber).toBe(1);
  expect((await restored.choose('h.a.a',id,{...def,choice:'man'})).duplicate).toBe(true);
 });
+
+describe('athlete disciplinary inbox',()=>{
+ it('only exposes notices to the bound athlete, records responses once, and never changes bench status',async()=>{
+  const {db,controller:c}=await setup();
+  // Synthetic locked binding for the authorization test; roster capture is separately tested.
+  const r=db.data.get('endzone_registered_match') as any;
+  const athlete=r.snapshot.home[0];
+  athlete.athleteUser=third;athlete.athleteSlot=1;athlete.contractId='contract-fixture';
+  r.session.football={...r.session.football,phase:'scrimmage',ball:25,lineToGain:35,possession:'home'};
+  const command={requestId:'notice-test-01',athleteId:athlete.id,afterPlay:0,action:'bench' as const,duration:'manual' as const};
+  await c.discipline('h.a.a',id,command);
+  const inbox=await c.athleteInbox('x.a.a',id);
+  expect(inbox.notices).toHaveLength(1);
+  expect(inbox.notices[0]).toMatchObject({action:'bench',duration:'manual',athleteSlot:1,response:null});
+  await expect(c.athleteInbox('a.a.a',id)).rejects.toThrow('MATCH_REQUIRED');
+  await expect(c.athleteInbox('h.a.a',id)).rejects.toThrow('MATCH_REQUIRED');
+  const response={noticeId:inbox.notices[0].id,response:'request-discussion' as const};
+  expect((await c.athleteRespond('x.a.a',id,response)).notices[0].response).toBe('request-discussion');
+  expect(await c.athleteRespond('x.a.a',id,response)).toEqual(await c.athleteInbox('x.a.a',id));
+  await expect(c.athleteRespond('x.a.a',id,{...response,response:'acknowledge'})).rejects.toThrow('RESPONSE_ALREADY_RECORDED');
+  const coach=await c.read('h.a.a',id);
+  expect(coach.roster.find(p=>p.id===athlete.id)?.benched).toBe(true);
+  expect(coach.athleteFeedback).toHaveLength(1);
+  expect((await c.read('a.a.a',id)).athleteFeedback).toEqual([]);
+ });
+});
