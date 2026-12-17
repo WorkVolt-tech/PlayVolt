@@ -25,7 +25,7 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
   {frame.players.map(p=>{
    const contact=frame.players.find(q=>q.id===p.contactTarget),braced=!!p.contactPose&&!!contact;
    const gesture=!braced&&p.ballPose&&frame.tick<(p.ballPoseUntil??0)?p.ballPose:undefined;
-   const throwing=gesture==='throw',jumping=gesture==='jump-catch',receiving=gesture==='receive'||jumping,handoff=gesture==='handoff',kicking=gesture==='kick',recovering=gesture==='recover';
+   const throwing=gesture==='throw',jumping=gesture==='jump-catch',oneHand=gesture==='one-hand-catch',divingCatch=gesture==='dive-catch',receiving=gesture==='receive'||jumping||oneHand||divingCatch,handoff=gesture==='handoff',kicking=gesture==='kick',recovering=gesture==='recover';
    const angle=gesture&&p.ballPoseAngle!==undefined?p.ballPoseAngle:braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:Math.abs(p.vx)+Math.abs(p.vy)>.1?Math.atan2(p.vy,p.vx)*180/Math.PI:(direction(p.team)===1?0:180);
    const home=p.team==='home',big=p.role==='OL'||p.role==='DL',c=home?'#49bdf7':'#f16b72',helmet=home?'#c7f5ff':'#ffe3e3';
    const carrier=frame.ball.holder===p.id,down=p.contactPose==='down',diving=p.contactPose==='dive'||p.contactPose==='dive-miss',tackling=p.contactPose==='tackle'||p.contactPose==='dive',miss=p.contactPose==='miss'||p.contactPose==='dive-miss',stumble=p.contactPose==='stumble';
@@ -37,14 +37,14 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
    const phase=(p.id.charCodeAt(0)+Number(p.id.slice(1)||0)*.73)+frame.tick*.1*Math.PI*2*(1.6+stride*1.5);
    const swing=moving?Math.sin(phase)*stride*(big?.36:.55):0;
    const bob=moving?Math.abs(Math.sin(phase))*stride*.10:0;
-   const leftHand=recovering?1.3:jumping?1.55:receiving||handoff?1.18:throwing?.55:.69+swing,rightHand=recovering?1.3:jumping?1.55:throwing?1.45:receiving||handoff?1.18:carrier?.47:.69-swing;
+   const leftHand=oneHand?1.85:divingCatch?1.7:recovering?1.3:jumping?1.55:receiving||handoff?1.18:throwing?.55:.69+swing,rightHand=oneHand?.45:divingCatch?1.7:recovering?1.3:jumping?1.55:throwing?1.45:receiving||handoff?1.18:carrier?.47:.69-swing;
    const leftY=recovering?-.24:receiving||handoff?-.38:-.75,rightY=recovering?.24:throwing?.28:receiving||handoff?.38:carrier?.48:.75;
-   const jumpHeight=(p.elevation??0)*1.6+(jumping?Math.sin(Math.PI*Math.max(0,Math.min(1,1-((p.ballPoseUntil??frame.tick)-frame.tick)/5)))*.8:0);
+   const jumpHeight=(p.elevation??0)*1.6+(jumping&&p.elevation===undefined?Math.sin(Math.PI*Math.max(0,Math.min(1,1-((p.ballPoseUntil??frame.tick)-frame.tick)/5)))*.8:0);
    return <g key={p.id} transform={'translate('+p.x+' '+p.y+')'}>
     <ellipse rx="1.05" ry=".75" fill="#092c20" opacity={jumping?.35:.55} transform="translate(.18 .22)"/>
     {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
     {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
-    <g transform={'translate(0 '+(-jumpHeight)+') rotate('+((move?(p.moveAngle??angle)+moveTurn:angle)+(down?90:stumble&&!move?25:miss?-25:0))+') scale('+(move==='flip'?(1+.5*Math.sin(moveT*Math.PI))+' '+Math.max(.22,Math.abs(Math.cos(moveT*Math.PI*2))):move==='hurdle'||move==='leap'?'1.3 .72':recovering?'1.3 .78':down?'1.65 .72':diving?'1.85 .66':tackling?'1.25 .85':miss?'1.35 .7':moving?(1+stride*.10)+' '+(1-stride*.045):'1 1')+')'}>
+    <g transform={'translate(0 '+(-jumpHeight)+') rotate('+((move?(p.moveAngle??angle)+moveTurn:angle)+(down?90:stumble&&!move?25:miss?-25:0))+') scale('+(move==='flip'?(1+.5*Math.sin(moveT*Math.PI))+' '+Math.max(.22,Math.abs(Math.cos(moveT*Math.PI*2))):move==='hurdle'||move==='leap'?'1.3 .72':recovering?'1.3 .78':down?'1.65 .72':divingCatch?'1.75 .65':diving?'1.85 .66':tackling?'1.25 .85':miss?'1.35 .7':moving?(1+stride*.10)+' '+(1-stride*.045):'1 1')+')'}>
      {diving&&<path d="M-1.9 -.5L-.6 -.35 M-1.9 .5L-.6 .35" stroke={c} strokeWidth=".44" strokeLinecap="round"/>}
      {kicking&&<g stroke={c} strokeWidth=".48" strokeLinecap="round"><path d="M-.52 -.4L-1.15 -.55" /><path d="M-.52 .42Q.15 .45 1.45 .25" fill="none"/><path d="M1.45 .25l.25 -.04" stroke="#182e3b"/></g>}
      {moving&&<g fill="none" stroke={c} strokeWidth=".43" strokeLinecap="round">
@@ -62,8 +62,9 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
     <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
    </g>;
   })}
-  <ellipse cx={frame.ball.x} cy={frame.ball.y} rx=".47" ry=".27" fill="#a95d30" stroke="#fff2ca" strokeWidth=".14"/>
+  {(frame.ball.height??0)>0&&<ellipse cx={frame.ball.x} cy={frame.ball.y} rx=".4" ry=".22" fill="#102b1d" opacity=".45"/>}
+  <ellipse cx={frame.ball.x} cy={frame.ball.y-(frame.ball.height??0)*1.6} rx=".47" ry=".27" fill="#a95d30" stroke="#fff2ca" strokeWidth=".14"/>
   {frame.ball.loose&&<g><circle cx={frame.ball.x} cy={frame.ball.y} r={1.1+.4*Math.abs(Math.sin(frame.tick))} fill="none" stroke="#ffcc55" strokeWidth=".24" strokeDasharray=".5 .3"/><text x={frame.ball.x} y={frame.ball.y-1.8} fontSize="1.1" fontWeight="bold" textAnchor="middle" fill="#fff2b3" stroke="#183128" strokeWidth=".14" paintOrder="stroke">!</text></g>}
-  {frame.ball.flight&&<circle cx={frame.ball.x} cy={frame.ball.y} r=".8" fill="none" stroke="#fff5b7" strokeWidth=".18"/>}
+  {frame.ball.flight&&<circle cx={frame.ball.x} cy={frame.ball.y-(frame.ball.height??0)*1.6} r=".8" fill="none" stroke="#fff5b7" strokeWidth=".18"/>}
  </svg>;
 }
