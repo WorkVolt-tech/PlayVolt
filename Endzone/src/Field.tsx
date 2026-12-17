@@ -29,7 +29,7 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
    const gesture=!braced&&p.ballPose&&frame.tick<(p.ballPoseUntil??0)?p.ballPose:undefined;
    const throwing=gesture==='throw',jumping=gesture==='jump-catch',oneHand=gesture==='one-hand-catch'||gesture==='deflect',divingCatch=gesture==='dive-catch',receiving=gesture==='receive'||jumping||oneHand||divingCatch,handoff=gesture==='handoff',kicking=gesture==='kick',recovering=gesture==='recover';
    const angle=gesture&&p.ballPoseAngle!==undefined?p.ballPoseAngle:braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:Math.abs(p.vx)+Math.abs(p.vy)>.1?Math.atan2(p.vy,p.vx)*180/Math.PI:(direction(p.team)===1?0:180);
-   const home=p.team==='home',big=p.role==='OL'||p.role==='DL',c=home?'#49bdf7':'#f16b72',helmet=home?'#c7f5ff':'#ffe3e3';
+   const home=p.team==='home',big=p.role==='OL'||p.role==='DL',c=home?'#49bdf7':'#f16b72',helmet=p.appearance?.helmet??(home?'#c7f5ff':'#ffe3e3'),gear=p.appearance??{};
    const carrier=frame.ball.holder===p.id,down=p.contactPose==='down',diving=p.contactPose==='dive'||p.contactPose==='dive-miss',tackling=p.contactPose==='tackle'||p.contactPose==='dive',miss=p.contactPose==='miss'||p.contactPose==='dive-miss',stumble=p.contactPose==='stumble';
    // Replay-clock driven gait: pause and rewind preserve the same pose.
    const move=carrier&&!down&&frame.tick<(p.moveUntil??0)?p.movePose:undefined;
@@ -51,14 +51,20 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
      {kicking&&<g stroke={c} strokeWidth=".48" strokeLinecap="round"><path d="M-.52 -.4L-1.15 -.55" /><path d="M-.52 .42Q.15 .45 1.45 .25" fill="none"/><path d="M1.45 .25l.25 -.04" stroke="#182e3b"/></g>}
      {moving&&<g fill="none" stroke={c} strokeWidth=".43" strokeLinecap="round">
        <path d={`M-.48 -.42 Q${-.82+swing*.45} -.49 ${-1.05+swing} -.48 M-.48 .42 Q${-.82-swing*.45} .49 ${-1.05-swing} .48`}/>
-       <path d={`M${-1.05+swing} -.48h-.22 M${-1.05-swing} .48h-.22`} stroke="#182e3b" strokeWidth=".31"/>
+       <path d={`M${-1.05+swing} -.48h-.22 M${-1.05-swing} .48h-.22`} stroke={gear.cleats??'#182e3b'} strokeWidth=".31"/>
      </g>}
      {braced&&!down&&<path d="M-.95 -.52L-1.38 -.84 M-.95 .52L-1.38 .84" stroke={c} strokeWidth=".42" strokeLinecap="round"/>}
      <rect x="-.7" y={big?-1.02:-.84} width="1.25" height={big?2.04:1.68} rx=".42" fill={c} stroke="#102335" strokeWidth=".13"/>
+     {gear.jersey&&<path d="M-.55 -.12h.75" stroke={gear.jersey} strokeWidth=".24"/>}
+     {gear['shoulder-pads']&&<path d="M-.44 -.85h.64 M-.44 .85h.64" stroke={gear['shoulder-pads']} strokeWidth=".26" strokeLinecap="round"/>}
+     {gear.pants&&<path d="M-.68 -.43l-.35 -.08 M-.68 .43l-.35 .08" stroke={gear.pants} strokeWidth=".38" strokeLinecap="round"/>}
+     {gear['protective-gear']&&<path d="M-.7 -.64v1.28" stroke={gear['protective-gear']} strokeWidth=".18"/>}
+     {gear.cleats&&!moving&&<path d="M-1.17 -.42h.28 M-1.17 .42h.28" stroke={gear.cleats} strokeWidth=".32" strokeLinecap="round"/>}
      <path d={move==='stiff-arm'?'M-.15 -.88 Q.65 -1.2 1.85 -1.05 M-.15 .88 Q.4 .85 .55 .45':braced?(p.contactPose==='strip'?'M-.15 -.88 Q.5 -1.1 1.5 -.24 M-.15 .88 Q.45 .85 .85 .55':p.contactPose==='shed'?'M-.15 -.88 Q.65 -1.25 1.1 -.95 M-.15 .88 Q.45 .95 .9 .35':'M-.15 -.88 Q.55 -.83 1.12 -.48 M-.15 .88 Q.55 .83 1.12 .48'):`M-.15 -.88 Q${.15+swing*.5} -1.08 ${leftHand} ${leftY} M-.15 .88 Q${.15-swing*.5} ${carrier?.74:1.08} ${rightHand} ${rightY}`} fill="none" stroke={c} strokeWidth=".48" strokeLinecap="round"/>
-     <circle cx={move==='stiff-arm'?1.85:braced?(p.contactPose==='strip'?1.5:1.12):leftHand} cy={move==='stiff-arm'?-1.05:braced?(p.contactPose==='strip'?-.24:p.contactPose==='shed'?-.95:-.48):leftY} r=".19" fill="#f2e1c5"/><circle cx={move==='stiff-arm'?.55:braced?(p.contactPose==='strip'?.85:p.contactPose==='shed'?.9:1.12):rightHand} cy={move==='stiff-arm'?.45:braced?(p.contactPose==='strip'?.55:p.contactPose==='shed'?.35:.48):rightY} r=".19" fill="#f2e1c5"/>
+     <circle cx={move==='stiff-arm'?1.85:braced?(p.contactPose==='strip'?1.5:1.12):leftHand} cy={move==='stiff-arm'?-1.05:braced?(p.contactPose==='strip'?-.24:p.contactPose==='shed'?-.95:-.48):leftY} r=".19" fill={gear.gloves??'#f2e1c5'}/><circle cx={move==='stiff-arm'?.55:braced?(p.contactPose==='strip'?.85:p.contactPose==='shed'?.9:1.12):rightHand} cy={move==='stiff-arm'?.45:braced?(p.contactPose==='strip'?.55:p.contactPose==='shed'?.35:.48):rightY} r=".19" fill={gear.gloves??'#f2e1c5'}/>
      <ellipse cx={.38+bob} rx=".57" ry=".53" fill={helmet} stroke="#13283c" strokeWidth=".12"/>
-     <path d="M-.06 0H.83" stroke={home?'#2479b1':'#a82e40'} strokeWidth=".18"/><path d="M.82 -.32v.64" stroke="#263746" strokeWidth=".17"/>
+     {gear['wrist-arm']&&<path d="M.32 -.87l.15 .2 M.32 .87l.15 -.2" stroke={gear['wrist-arm']} strokeWidth=".24"/>}
+     <path d="M-.06 0H.83" stroke={home?'#2479b1':'#a82e40'} strokeWidth=".18"/><path d="M.82 -.32v.64" stroke={gear.visor??'#263746'} strokeWidth={gear.visor?'.32':'.17'}/>
     </g>
     {(down||stumble||miss||diving)&&<path d="M-1.6 -.65l-.5 -.3 M-1.75 0h-.55 M-1.6 .65l-.5 .3" stroke="#f4e4c0" strokeWidth=".18" opacity=".85"/>}
     <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
