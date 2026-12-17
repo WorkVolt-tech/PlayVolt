@@ -68,3 +68,13 @@ describe('registered match coordinator',()=>{
   expect(await c.settle(id,async()=>{throw Error('should not call');})).toBe(false);
  });
 });
+
+it('suspends an insufficient starting roster without accepting choices or paying rewards',async()=>{
+ const db=new Store(),c=new RegisteredMatchController(db,env,auth),snapshot=fixture();
+ snapshot.home.slice(10).forEach(p=>p.health.injury={type:'concussion',severity:'serious',remainingMatches:5,cleared:false});
+ await c.initialize(snapshot);
+ const state=await c.read('h.a.a',id);expect(state.rewardState).toBe('roster-review');expect(state.available).toEqual([]);expect(state.football.playNumber).toBe(0);
+ await expect(c.choose('a.a.a',id,kick)).rejects.toThrow('STALE_OR_CLOSED_ROUND');
+ await expect(c.settle(id,async()=>{throw Error('unexpected payout');})).rejects.toThrow('MATCH_NOT_FINISHED');
+ expect((await new RegisteredMatchController(db,env,auth).read('a.a.a',id)).rewardState).toBe('roster-review');
+});
