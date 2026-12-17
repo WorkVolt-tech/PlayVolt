@@ -23,6 +23,7 @@ export function intervene(state:CareerState,match:Match,team:Team,coach:CoachPro
  if(match.phase!=='scrimmage'||match.seconds<=0||cmd.afterPlay!==state.lastPlay||match.playNumber!==state.lastPlay)throw Error('INTERVENTION_WINDOW_CLOSED');
  const player=state.rosters[team].find(p=>p.id===cmd.athleteId);
  if(!player)throw Error('ATHLETE_NOT_OWNED');
+ if(player.disqualified)throw Error('ATHLETE_DISQUALIFIED');
  const b:PlayerBehavior=player.behavior??{frustration:player.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[]};
  const last=history.filter(r=>r.athleteId===player.id&&r.team===team).at(-1);
  if(last&&state.lastPlay-last.afterPlay<3)throw Error('INTERVENTION_COOLDOWN');
@@ -73,12 +74,13 @@ export function changeBench(state:CareerState,match:Match,team:Team,cmd:BenchCom
  if(match.phase!=='scrimmage'||match.seconds<=0||cmd.afterPlay!==state.lastPlay||match.playNumber!==state.lastPlay)throw Error('BENCH_WINDOW_CLOSED');
  const player=state.rosters[team].find(p=>p.id===cmd.athleteId);
  if(!player)throw Error('ATHLETE_NOT_OWNED');
+ if(player.disqualified)throw Error('ATHLETE_DISQUALIFIED');
  if(history.filter(r=>r.team===team&&r.afterPlay===state.lastPlay).length>=4)throw Error('BENCH_ACTION_LIMIT');
  let status:BenchStatus|null=null;
  if(cmd.action==='bench'){
   if(isBenched(player,match))throw Error('ALREADY_BENCHED');
   if(!playable(player.health))throw Error('ATHLETE_UNAVAILABLE');
-  if(state.rosters[team].filter(p=>p.id!==player.id&&playable(p.health)&&!isBenched(p,match)).length<11)throw Error('NO_ELIGIBLE_REPLACEMENT');
+  if(state.rosters[team].filter(p=>p.id!==player.id&&!p.disqualified&&playable(p.health)&&!isBenched(p,match)).length<11)throw Error('NO_ELIGIBLE_REPLACEMENT');
   const duration=cmd.duration!;
   status={duration,afterPlay:state.lastPlay,quarter:match.quarter,overtimePeriod:match.overtimePeriod??0,...(duration==='next-play'||duration==='three-plays'?{throughPlay:state.lastPlay+(duration==='next-play'?1:3)}:{})};
  }else if(!isBenched(player,match))throw Error('NOT_BENCHED');
