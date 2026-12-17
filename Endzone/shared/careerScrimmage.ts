@@ -9,7 +9,7 @@ import type {RosterPlayer} from './coachRoster';
 export type CareerPlayer={id:string;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;health:Health};
 export type CareerRoster=Record<Team,CareerPlayer[]>;
 export type CareerState={rosters:CareerRoster;lastPlay:number;lastSeed:number|null};
-export type Assignment={slot:string;athleteId:string;team:Team;position:Position;ratings:Rating};
+export type Assignment={slot:string;athleteId:string;team:Team;position:Position;assignedPosition?:Position;ratings:Rating};
 export type CareerReplay=Replay&{lineup:Assignment[];injuries:{athleteId:string;team:Team;health:Health}[]};
 export function aiCareerRoster(teamId:string,players:readonly RosterPlayer[]):CareerPlayer[]{
  if(!teamId.trim())throw Error('INVALID_TEAM');
@@ -23,14 +23,27 @@ export function newCareerState(rosters:CareerRoster):CareerState{
 }
 export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack):Assignment[]{
  const used=new Set<string>();
- return formation(m).map(slot=>{
-  const position:Position=slot.id==='O1'&&attack==='punt'?'P':slot.id==='O1'&&(attack==='kickoff'||attack==='field-goal'||attack==='extra-point')?'K':slot.role;
-  const p=selectAvailable(rosters[slot.team],position,used);
-  if(!p)throw Error('NO_ELIGIBLE_PLAYER:'+slot.team+':'+position);
-  used.add(p.id);
-  const factor=fatigueMultiplier(p.health);
+ const slots=formation(m).map(slot=>({...slot,position:(slot.id==='O1'&&attack==='punt'?'P':slot.id==='O1'&&(attack==='kickoff'||attack==='field-goal'||attack==='extra-point')?'K':slot.role) as Position}));
+ const selected=new Map<string,CareerPlayer>();
+ // Reserve every healthy natural-position starter before assigning emergency backups.
+ for(const slot of slots){
+  const p=selectAvailable(rosters[slot.team],slot.position,used);
+  if(p){selected.set(slot.id,p);used.add(p.id);}
+ }
+ const alternatives:Record<Position,Position[]>={QB:['RB','WR','P'],RB:['FB','WR','TE'],FB:['RB','TE','LB'],WR:['TE','RB','CB','S'],TE:['FB','WR','OL'],OL:['DL','TE'],DL:['OL','LB'],LB:['DL','S','FB'],CB:['S','WR'],S:['CB','LB','WR'],K:['P','QB'],P:['K','QB']};
+ for(const slot of slots){
+  if(selected.has(slot.id))continue;
+  const p=alternatives[slot.position].map(pos=>selectAvailable(rosters[slot.team],pos,used)).find(Boolean)
+   ??rosters[slot.team].filter(p=>!used.has(p.id)&&playable(p.health)).sort((a,b)=>b.ratings.skill-a.ratings.skill||a.id.localeCompare(b.id))[0];
+  if(!p)throw Error('NO_ELIGIBLE_PLAYER:'+slot.team+':'+slot.position);
+  selected.set(slot.id,p);used.add(p.id);
+ }
+ return slots.map(slot=>{
+  const p=selected.get(slot.id)!;
+  const emergency=p.position!==slot.position;
+  const factor=fatigueMultiplier(p.health)*(emergency?.65:1);
   const ratings={speed:Math.max(1,p.ratings.speed*factor),acceleration:Math.max(1,p.ratings.acceleration*factor),strength:Math.max(1,p.ratings.strength*factor),skill:Math.max(1,p.ratings.skill*factor)};
-  return {slot:slot.id,athleteId:p.id,team:slot.team,position:p.position,ratings};
+  return {slot:slot.id,athleteId:p.id,team:slot.team,position:p.position,assignedPosition:slot.position,ratings};
  });
 }
 export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;defense:Options['defense'];seed:number},playOrdinal:number,restSeconds=25):{state:CareerState;replay:CareerReplay}{
