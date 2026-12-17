@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {FinanceHistory} from './FinanceHistory';
 import {db} from './db';
+import {CareerAgeSummary} from './CareerAgeSummary';
 import {LifestyleSponsorships} from './LifestyleSponsorships';
 import {MANUFACTURERS,gearById} from '../shared/equipment';
 import {VEHICLES} from '../shared/vehicles';
@@ -36,6 +37,7 @@ export function AiIndividualSponsors({lang,players}:{lang:'en'|'fr';players:read
  return <section className="coach-allocation"><button type="button" aria-expanded={open} disabled={disabled} onClick={()=>setOpen(v=>!v)}>{fr?'Commandites individuelles IA':'Individual AI sponsorships'}</button>{open&&<>
  <small>{fr?'Contrats personnels indépendants de la commandite d’équipe. L’argent et les crédits appartiennent à l’athlète IA.':'Personal contracts independent of team sponsorships. Money and credits belong to the AI athlete.'}</small>
  <label>{fr?'Athlète IA':'AI athlete'}<select value={selected?slot:0} disabled={disabled} onChange={e=>{setSlot(Number(e.target.value));setData(null);setConfirm(null);setNotice('');}}><option value={0}>{fr?'Choisir un joueur':'Choose a player'}</option>{ai.map(p=><option key={p.slot} value={p.slot}>{p.name} · {p.position} · {p.rating}</option>)}</select></label>
+ {selected&&<CareerAgeSummary key={'ai-age-'+slot+'-'+selected.name} lang={lang} slot={slot} position={selected.position} ai refreshKey={reload}/>}
  {selected&&status==='loading'&&<p role="status">{fr?'Chargement…':'Loading…'}</p>}
  {selected&&status==='missing'&&<p>{fr?'Activation de la base requise.':'Database activation required.'}</p>}
  {selected&&status==='error'&&<p role="alert">{fr?'Commandites indisponibles.':'Sponsorships unavailable.'}</p>}
