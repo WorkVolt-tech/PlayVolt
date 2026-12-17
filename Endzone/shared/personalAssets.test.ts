@@ -18,3 +18,9 @@ describe('personal assets',()=>{
   expect(validPersonalAssets({...s,vehicles:[a('car1'),a('car1')]})).toBe(false);
  });
 });
+
+it('accepts free sponsored assets and allows them to be selected',()=>{
+ const gifted={...s,vehicles:[{...a('gift'),paidCents:0}]};
+ expect(validPersonalAssets(gifted)).toBe(true);
+ expect(activeAssets(selectAssets(gifted,'gift',null,0)).vehicle?.paidCents).toBe(0);
+});
