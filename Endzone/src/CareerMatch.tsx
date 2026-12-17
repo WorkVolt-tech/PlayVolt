@@ -12,6 +12,9 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  const fr=lang==='fr',p=practiceCopy[lang],id=selection.invitationId;
  const [state,setState]=useState<CareerMatchState|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0),[pending,setPending]=useState<CoachChoice|null>(null),[tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false);
  const [manage,setManage]=useState(false),[athlete,setAthlete]=useState(''),[duration,setDuration]=useState<'next-play'|'three-plays'|'quarter'|'manual'>('next-play'),[disciplineError,setDisciplineError]=useState(''),[disciplinePending,setDisciplinePending]=useState<DisciplineCommand|null>(null);
+ const [now,setNow]=useState(Date.now);
+ useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(timer);},[]);
+ const remaining=state?.deadline==null?null:Math.max(0,Math.ceil((state.deadline-now)/1000));
  const token=useRef(accessToken);token.current=accessToken;
  const active=useRef<AbortController|null>(null),inFlight=useRef(false),stateRef=useRef<CareerMatchState|null>(null),pendingRef=useRef<CoachChoice|null>(null);
  function apply(s:CareerMatchState){
@@ -48,7 +51,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  },[playing,round,lastTick]);
  useEffect(()=>{if(playing&&tick>=lastTick)setPlaying(false);},[playing,tick,lastTick]);
  async function choose(choice:CoachChoice['choice']){
-  const s=stateRef.current,abort=active.current;if(!s||!abort||abort.signal.aborted||inFlight.current||s.ownChoice||s.rewardState!=='in-progress'||!s.available.includes(choice)||playing)return;
+  const s=stateRef.current,abort=active.current;if(!s||!abort||abort.signal.aborted||inFlight.current||s.ownChoice||s.rewardState!=='in-progress'||!s.available.includes(choice)||playing||s.deadline!==null&&Date.now()>=s.deadline)return;
   if(pendingRef.current&&pendingRef.current.choice!==choice)return;
   const command=pendingRef.current??{round:s.round,requestId:crypto.randomUUID(),choice};
   pendingRef.current=command;setPending(command);inFlight.current=true;setBusy(true);setError('');
@@ -86,8 +89,9 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
     {state.rewardState==='aborted'&&<p role="status">{fr?'Match annulé sans récompense; effectifs libérés.':'Match cancelled without rewards; rosters unlocked.'}</p>}
     {!playing&&last?.disqualifications?.map(d=><div key={d.team+':'+d.slot} role="status" style={{background:'#8d2424',color:'white',padding:'8px',borderRadius:6}}>{fr?'DISQUALIFICATION':'DISQUALIFIED'} — {d.team==='home'?p.home:p.away} · {d.slot} · {d.reason==='repeated-unsportsmanlike'?(fr?'Conduite antisportive répétée':'Repeated unsportsmanlike conduct'):(fr?'Faute flagrante':'Flagrant misconduct')}</div>)}
     {state.football.forfeit&&!playing&&<p role="status">{fr?'Forfait : effectif admissible insuffisant.':'Forfeit: insufficient eligible players.'} {state.football.forfeit.actualScore.home}–{state.football.forfeit.actualScore.away}</p>}
+    {!result&&state.rewardState==='in-progress'&&remaining!==null&&<div className="practice-status"><strong style={{color:remaining<=5?'#ff7777':undefined}}>{fr?'Chrono de sélection':'Play clock'}: {remaining}s</strong><small>{remaining===0?(fr?'Sélection automatique…':'Automatic selection…'):state.ownChoice?(fr?'Choix verrouillé':'Choice locked'):(fr?'Choisissez votre jeu':'Choose your play')}</small></div>}
     {!result&&state.rewardState==='in-progress'&&<small>{state.opponentReady?(fr?'Adversaire prêt':'Opponent ready'):(fr?'Adversaire en sélection':'Opponent choosing')}</small>}
-    {!playing&&!result&&state.rewardState==='in-progress'&&<div className="online-choices">{state.available.map(c=>{const choice=c as CoachChoice['choice'];return <button key={c} disabled={busy||!!state.ownChoice||!!pending&&pending.choice!==choice} aria-pressed={state.ownChoice===choice||pending?.choice===choice} onClick={()=>void choose(choice)}>{choice==='zone'?p.zone:choice==='man'?p.man:attackCopy[lang][choice]}</button>;})}</div>}
+    {!playing&&!result&&state.rewardState==='in-progress'&&<div className="online-choices">{state.available.map(c=>{const choice=c as CoachChoice['choice'];return <button key={c} disabled={busy||remaining===0||!!state.ownChoice||!!pending&&pending.choice!==choice} aria-pressed={state.ownChoice===choice||pending?.choice===choice} onClick={()=>void choose(choice)}>{choice==='zone'?p.zone:choice==='man'?p.man:attackCopy[lang][choice]}</button>;})}</div>}
     {pending&&!state.ownChoice&&!playing&&<small role="status">{fr?'Choix non confirmé : réessayez le même jeu.':'Choice unconfirmed: retry the same play.'}</small>}
     {!playing&&result&&result!=='overtime'&&<p role="status">{state.rewardState==='settled'?(fr?'Récompenses et récupération enregistrées.':'Rewards and recovery saved.'):(fr?'Résultat enregistré · récompenses en attente de confirmation.':'Result recorded · rewards awaiting confirmation.')}</p>}
     {!playing&&!result&&state.rewardState==='in-progress'&&<button onClick={()=>setManage(v=>!v)} aria-expanded={manage}>{fr?'Gestion des joueurs':'Manage players'}</button>}
