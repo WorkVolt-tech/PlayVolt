@@ -5,7 +5,8 @@ import {settle,yardsToGo,penaltyOptions,settlePenalty,opponent,type Settlement,t
 import {exhibitionStart} from '../shared/exhibitionScenario';
 import {sampleFrame} from './playback';
 import {Field} from './Field';
-import {practiceCopy,outcomeCopy,eventCopy,attackCopy,penaltyAnnouncement} from './practiceCopy';
+import {PlaybookPicker} from './PlaybookPicker';
+import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement} from './practiceCopy';
 const initial=exhibitionStart();
 function preSnap(match:Match):Frame{const players=formation(match).map(({rating:_,...p})=>p);return {tick:0,players,ball:{x:players[0].x,y:players[0].y,holder:players[0].id,flight:false}};}
 export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
@@ -81,7 +82,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   {done&&run?.decision&&<small role="status">{run.decision==='accept'?(lang==='en'?'Penalty accepted':'Pénalité acceptée'):(lang==='en'?'Penalty declined':'Pénalité refusée')}</small>}
   {!locked&&!seriesEnded&&<div className="practice-status"><strong style={{color:remaining<=5?'#ff7777':undefined}}>{lang==='en'?'Play clock':'Chrono de sélection'}: {remaining}s</strong><small>{lang==='en'?'Auto-snap at zero':'Mise en jeu automatique à zéro'}</small></div>}
   {!pending&&<div className="practice-picks">
-   <fieldset disabled={locked}><legend>{t.offense}</legend>{choices.map(choice=><button key={choice} aria-pressed={selected===choice} onClick={()=>setOffense(choice)}>{attackCopy[lang][choice]}</button>)}</fieldset>
+   <fieldset disabled={locked}><legend>{t.offense}</legend><PlaybookPicker lang={lang} choices={choices} selected={selected} disabled={locked} onChoose={setOffense}/></fieldset>
    <fieldset disabled={locked}><legend>{t.defense}</legend><button aria-pressed={defense==='zone'} onClick={()=>setDefense('zone')}>{t.zone}</button><button aria-pressed={defense==='man'} onClick={()=>setDefense('man')}>{t.man}</button></fieldset>
   </div>}
   <div className="practice-controls"><button className="primary" onClick={snap} disabled={locked}>{seriesEnded?t.reset:done?t.next:t.snap}</button>{run&&<button onClick={()=>{if(done){setTick(0);setPlaying(true);}else setPlaying(v=>!v);}}>{done?t.replay:playing?t.pause:t.resume}</button>}</div>
