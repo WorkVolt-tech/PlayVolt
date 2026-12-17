@@ -65,11 +65,17 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001'
 do $$begin
  if jsonb_array_length(public.endzone_athlete_discipline_matches(1))<>1 or public.endzone_athlete_discipline_matches(1)->0->>'matchId'<>'d1000000-0000-4000-8000-000000000001' then raise exception 'athlete discovery';end if;
  if public.endzone_athlete_discipline_matches(2)<>'[]'::jsonb then raise exception 'wrong athlete slot';end if;
+ if public.endzone_athlete_behavior_snapshot(1)->'progress'->>'professionalism' is distinct from '50' then raise exception 'missing default behavior';end if;
+ if public.endzone_athlete_behavior_snapshot(2) is not null then raise exception 'wrong behavior slot';end if;
+ if public.endzone_coach_behavior_snapshot()<>'[]'::jsonb then raise exception 'athlete accessed coach roster';end if;
  if public.endzone_athlete_discipline_matches(1)->0 ? 'snapshot' then raise exception 'private snapshot exposed';end if;
 end$$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 do $$begin
  if public.endzone_athlete_discipline_matches(1)<>'[]'::jsonb then raise exception 'coach saw athlete inbox';end if;
+ if public.endzone_athlete_behavior_snapshot(1) is not null then raise exception 'coach accessed athlete profile';end if;
+ if jsonb_array_length(public.endzone_coach_behavior_snapshot())<>1 then raise exception 'coach behavior roster';end if;
+ if public.endzone_coach_behavior_snapshot()->0->'relationship'->>'trust' is distinct from '60' then raise exception 'relationship default';end if;
 end$$;
 do $$begin
  begin perform public.endzone_move_roster_depth(1,2,(public.endzone_roster_snapshot()->>'revision')::bigint);raise exception 'expected roster lock';exception when others then if sqlerrm<>'ROSTER_LOCKED' then raise;end if;end;
