@@ -7,7 +7,7 @@ export type Down = 1|2|3|4;
 export type Quarter = 1|2|3|4;
 export type Match = {
  phase:Phase; possession:Team; openingReceiver:Team; ball:number; lineToGain:number;
- down:Down; quarter:Quarter; seconds:number; quarterSeconds:number;
+ down:Down; quarter:Quarter; careerOvertime?:boolean; overtimePeriod?:number; seconds:number; quarterSeconds:number;
  score:Record<Team,number>; timeouts:Record<Team,number>; playNumber:number;
 };
 export type Result =
@@ -59,8 +59,17 @@ export function useTimeout(m:Match,team:Team):Match{
 }
 // Regulation transition runs after a dead ball. A touchdown's try is resolved first.
 function period(m:Match):Match{
+ if(m.careerOvertime&&m.overtimePeriod){
+   // Provisional career sudden death: any scoring play ends the match; no untimed try.
+   if(m.score.home!==m.score.away)return {...m,phase:'finished',seconds:0};
+   if(m.seconds===0)return {...m,overtimePeriod:m.overtimePeriod+1,seconds:m.quarterSeconds};
+   return m;
+ }
  if(m.seconds!==0||m.phase==='try')return m;
- if(m.quarter===4)return {...m,phase:m.score.home===m.score.away?'overtime-pending':'finished'};
+ if(m.quarter===4){
+   if(m.careerOvertime&&m.score.home===m.score.away)return kick({...m,overtimePeriod:1,seconds:m.quarterSeconds,timeouts:{home:2,away:2}},m.openingReceiver);
+   return {...m,phase:m.score.home===m.score.away?'overtime-pending':'finished'};
+ }
  if(m.quarter===2){
    const newHalf={...m,quarter:3 as const,seconds:m.quarterSeconds,timeouts:{home:3,away:3}};
    return kick(newHalf,m.openingReceiver);
@@ -122,5 +131,5 @@ export function settle(m:Match,event:Result):Settlement{
  default:throw new Error('INVALID_EVENT');
  }
  const final=period(next);
- return {match:final,outcome,periodEnded:next.quarter!==final.quarter||final.phase==='finished'||final.phase==='overtime-pending'};
+ return {match:final,outcome,periodEnded:next.quarter!==final.quarter||next.overtimePeriod!==final.overtimePeriod||final.phase==='finished'||final.phase==='overtime-pending'};
 }
