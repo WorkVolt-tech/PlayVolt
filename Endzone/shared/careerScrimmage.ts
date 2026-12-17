@@ -52,7 +52,7 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack):
   }
  }
  const used=new Set<string>();
- const slots=formation(m).map(slot=>({...slot,position:(slot.id==='O1'&&attack==='punt'?'P':slot.id==='O1'&&(attack==='kickoff'||attack==='field-goal'||attack==='extra-point')?'K':slot.role) as Position}));
+ const slots=formation(m).map(slot=>({...slot,position:(slot.id==='O1'&&(attack==='punt'||attack==='fake-punt')?'P':slot.id==='O1'&&(attack==='kickoff'||attack==='field-goal'||attack==='fake-field-goal'||attack==='extra-point')?'K':slot.role) as Position}));
  const selected=new Map<string,CareerPlayer>();
  // Reserve every healthy natural-position starter before assigning emergency backups.
  for(const slot of slots){
