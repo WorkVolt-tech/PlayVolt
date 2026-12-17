@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {formation,TICK_SECONDS,type Frame,type Defense,type Replay} from '../shared/simulation';
 import {simulatePlay,availableAttacks,canPlay,type Attack} from '../shared/specialTeams';
-import {settle,yardsToGo,type Settlement,type Match} from '../shared/football';
+import {settle,yardsToGo,penaltyOptions,settlePenalty,opponent,type Settlement,type Match} from '../shared/football';
 import {exhibitionStart} from '../shared/exhibitionScenario';
 import {sampleFrame} from './playback';
 import {Field} from './Field';
@@ -12,7 +12,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const t=practiceCopy[lang];
  const [offense,setOffense]=useState<Attack>('inside-run'),[defense,setDefense]=useState<Defense>('zone');
  const [current,setCurrent]=useState<Match>(initial);
- const [run,setRun]=useState<{replay:Replay;settlement:Settlement;before:Match}|null>(null);
+ const [run,setRun]=useState<{replay:Replay;settlement:Settlement;before:Match;decision?:'accept'|'decline'}|null>(null);
  const [tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false),[error,setError]=useState(false);
  const last=run?.replay.frames.at(-1)?.tick??0;
  useEffect(()=>{
@@ -27,6 +27,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  },[playing,run,last]);
  useEffect(()=>{if(playing&&tick>=last)setPlaying(false);},[playing,tick,last]);
  function snap(){
+  if(pending)return;
   try{const previous=run?.settlement.match;const before=previous&&canPlay(previous)?previous:previous?exhibitionStart():current;
    const seed=crypto.getRandomValues(new Uint32Array(1))[0];const choices=availableAttacks(before);const replay=simulatePlay(before,choices.includes(offense)?offense:choices[0],defense,seed);
    setCurrent(before);setRun({replay,settlement:settle(before,replay.result),before});setTick(0);setPlaying(true);setError(false);
@@ -34,11 +35,25 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  }
  const frame=run?sampleFrame(run.replay.frames,tick):preSnap(current);
  const done=Boolean(run&&tick>=last);
- const display=done&&run?run.settlement.match:current;
- const seriesEnded=Boolean(done&&run&&!canPlay(run.settlement.match));
+ const penalty=run?.replay.result.kind==='penalty'?run.replay.result:null;
+ const options=done&&run&&penalty&&!run.decision?penaltyOptions(run.before,penalty):null;
+ const pending=Boolean(options?.declined);
+ function decide(decision:'accept'|'decline'){
+  setRun(v=>{
+   if(!v||v.decision||v.replay.result.kind!=='penalty')return v;
+   return {...v,decision,settlement:settlePenalty(v.before,v.replay.result,opponent(v.replay.result.foul.team),decision)};
+  });
+ }
+ const describe=(s:Settlement)=>{
+  const m=s.match,team=m.possession==='home'?t.home:t.away;
+  const yard=m.ball<=50?t.home:t.away;
+  return outcomeCopy[lang][s.outcome]+' · '+t.home+' '+m.score.home+' – '+m.score.away+' '+t.away+(m.phase==='scrimmage'?' · '+team+' · '+t.down+' '+m.down+' / '+Math.ceil(yardsToGo(m))+' · '+yard+' '+Math.round(Math.min(m.ball,100-m.ball))+' '+t.yard:'');
+ };
+ const display=done&&run&&!pending?run.settlement.match:current;
+ const seriesEnded=Boolean(done&&run&&!pending&&!canPlay(run.settlement.match));
  const lastEvent=run?.replay.events.filter(e=>e.tick<=tick).at(-1);
  const shownFoul=run?.replay.events.filter(e=>e.tick<=tick&&e.foul).at(-1)?.foul;
- const locked=Boolean(run&&!done);
+ const locked=Boolean(run&&!done)||pending;
  const choices=availableAttacks(seriesEnded?initial:display);
  const selected=choices.includes(offense)?offense:choices[0];
  return <div className="practice">
@@ -47,11 +62,17 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   <div className="practice-status"><span>{t.down} {display.down} · {t.toGo} {Math.ceil(yardsToGo(display))}</span><span>{t.ball} {Math.round(display.ball)} {t.yard}</span></div>
   <Field frame={frame} match={run?.before??current} full={full} label={t.field}/>
   {shownFoul&&<div role="status" style={{background:'#f5d34d',color:'#191919',borderRadius:6,padding:'6px 10px',fontWeight:700,fontSize:13,lineHeight:1.3}}>{penaltyAnnouncement(lang,shownFoul)}</div>}
-  <div className="practice-event" role="status">{done&&run?outcomeCopy[lang][run.settlement.outcome]+' · '+eventCopy[lang][run.replay.endReason]:lastEvent?eventCopy[lang][lastEvent.kind]:t.ready}</div>
-  <div className="practice-picks">
+  <div className="practice-event" role="status">{pending?(lang==='en'?'Awaiting penalty decision':'Décision sur la pénalité en attente'):done&&run?outcomeCopy[lang][run.settlement.outcome]+' · '+eventCopy[lang][run.replay.endReason]:lastEvent?eventCopy[lang][lastEvent.kind]:t.ready}</div>
+  {pending&&options?.declined&&penalty&&<section aria-label={lang==='en'?'Penalty decision':'Décision sur la pénalité'} style={{display:'grid',gap:6}}>
+   <strong>{penalty.team==='home'?t.away:t.home} — {lang==='en'?'Penalty decision':'Décision sur la pénalité'}</strong>
+   <button className="primary" style={{whiteSpace:'normal',textAlign:'left'}} onClick={()=>decide('accept')}>{lang==='en'?'Accept penalty':'Accepter la pénalité'}<small style={{display:'block'}}>{describe(options.accepted)}</small></button>
+   <button style={{whiteSpace:'normal',textAlign:'left'}} onClick={()=>decide('decline')}>{lang==='en'?'Decline penalty':'Refuser la pénalité'}<small style={{display:'block'}}>{describe(options.declined)}</small></button>
+  </section>}
+  {done&&run?.decision&&<small role="status">{run.decision==='accept'?(lang==='en'?'Penalty accepted':'Pénalité acceptée'):(lang==='en'?'Penalty declined':'Pénalité refusée')}</small>}
+  {!pending&&<div className="practice-picks">
    <fieldset disabled={locked}><legend>{t.offense}</legend>{choices.map(choice=><button key={choice} aria-pressed={selected===choice} onClick={()=>setOffense(choice)}>{attackCopy[lang][choice]}</button>)}</fieldset>
    <fieldset disabled={locked}><legend>{t.defense}</legend><button aria-pressed={defense==='zone'} onClick={()=>setDefense('zone')}>{t.zone}</button><button aria-pressed={defense==='man'} onClick={()=>setDefense('man')}>{t.man}</button></fieldset>
-  </div>
+  </div>}
   <div className="practice-controls"><button className="primary" onClick={snap} disabled={locked}>{seriesEnded?t.reset:done?t.next:t.snap}</button>{run&&<button onClick={()=>{if(done){setTick(0);setPlaying(true);}else setPlaying(v=>!v);}}>{done?t.replay:playing?t.pause:t.resume}</button>}</div>
   {error&&<p role="alert">{t.error}</p>}<small>{seriesEnded?t.seriesEnded:t.note}</small>
  </div>;
