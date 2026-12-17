@@ -1,11 +1,17 @@
 import React from 'react';
 import {tackleHands,groundedTackler} from './tackleAlignment';
+import {MANUFACTURER_MARKS} from '../shared/manufacturerMarks';
+import type {ManufacturerId} from '../shared/equipment';
 import {ballPerspective} from './ballPerspective';
 import type {PresentationFrame} from './playback';
 import {FIELD_WIDTH} from '../shared/simulation';
 import {direction,type Match} from '../shared/football';
 import {cameraCenter,playerKey} from './watchCamera';
 
+function GearMark({brand,x,y,size=.32}:{brand?:ManufacturerId;x:number;y:number;size?:number}){
+ if(!brand||!Object.hasOwn(MANUFACTURER_MARKS,brand))return null;
+ return <g transform={`translate(${x-size/2} ${y-size/2}) scale(${size/16})`}><path d={MANUFACTURER_MARKS[brand]} fill="none" stroke="#101c2a" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"/><path d={MANUFACTURER_MARKS[brand]} fill="none" stroke="#fff4d9" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round"/></g>;
+}
 function FootballGlyph({scale=1,flight=false}:{scale?:number;flight?:boolean}){
  return <g transform={`scale(${scale})`}>
   {flight&&<ellipse rx=".74" ry=".45" fill="none" stroke="#fff5b7" strokeWidth=".09" opacity=".65"/>}
@@ -93,6 +99,8 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
       <ellipse cx={headX} cy={headY} rx=".50" ry=".45" fill={helmet} stroke="#13283c" strokeWidth=".12"/>
       <path d={`M${headX-.42} ${headY} h.84`} stroke={home?'#2479b1':'#a82e40'} strokeWidth=".15"/>
       <path d={`M${headX+.40} ${headY-.27} v.54`} stroke={gear.visor??'#263746'} strokeWidth={gear.visor?'.28':'.16'}/>
+      <GearMark brand={gear.brands?.helmet} x={headX-.14} y={headY-.18}/>
+      <GearMark brand={gear.brands?.jersey} x={hipX+.35} y={-.19} size={.37}/>
       {carrier&&<g transform="translate(.18 .44)"><FootballGlyph scale={.88}/></g>}
      </g>
      <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
@@ -122,6 +130,7 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
      {carrier&&<g transform={`translate(${move==='stiff-arm'?.55:braced?.78:receiving||handoff?1.05:throwing?rightHand:recovering?1.1:.36} ${move==='stiff-arm'?.45:braced?.42:receiving||handoff?0:throwing?rightY:recovering?0:.48}) rotate(${receiving||handoff?90:0})`}><FootballGlyph scale={.88}/></g>}
      <ellipse cx={.38+bob} rx=".57" ry=".53" fill={helmet} stroke="#13283c" strokeWidth=".12"/>
      {gear['wrist-arm']&&<path d="M.32 -.87l.15 .2 M.32 .87l.15 -.2" stroke={gear['wrist-arm']} strokeWidth=".24"/>}
+     <GearMark brand={gear.brands?.helmet} x={.24+bob} y={-.18}/><GearMark brand={gear.brands?.jersey} x={-.32} y={-.36} size={.37}/>
      <path d="M-.06 0H.83" stroke={home?'#2479b1':'#a82e40'} strokeWidth=".18"/><path d="M.82 -.32v.64" stroke={gear.visor??'#263746'} strokeWidth={gear.visor?'.32':'.17'}/>
     </g>
     {(down||stumble||miss||diving)&&<path d="M-1.6 -.65l-.5 -.3 M-1.75 0h-.55 M-1.6 .65l-.5 .3" stroke="#f4e4c0" strokeWidth=".18" opacity=".85"/>}
