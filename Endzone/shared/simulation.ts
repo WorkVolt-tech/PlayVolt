@@ -2,7 +2,10 @@ import {matchSkillRank,type MatchSkills} from './athleteSkills';
 import {direction,opponent,type Match,type Result,type Team,type FumbleBoundary,type Penalty,type UnpenalizedResult} from './football';
 
 export type Offense='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'hook-lateral'|'wildcat'|'statue-of-liberty'|'fake-punt'|'fake-field-goal';
-export type Defense='zone'|'man';
+export const DEFENSES=['zone','man','blitz','run-contain','deep-coverage'] as const;
+export type Defense=typeof DEFENSES[number];
+export function isDefense(value:unknown):value is Defense{return (DEFENSES as readonly unknown[]).includes(value);}
+export function availableDefenses(m:Match):readonly Defense[]{return m.phase==='scrimmage'?DEFENSES:['zone','man'];}
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
 export type Rating={skills?:MatchSkills;clutch?:number;speed:number;acceleration:number;strength:number;skill:number;discipline?:number;composure?:number;temperament?:number;frustration?:number;agility?:number;elusiveness?:number;power?:number;ballSecurity?:number;fatigue?:number;jumping?:number;catching?:number;interception?:number};
@@ -249,7 +252,7 @@ export function tippedHeight(f:TippedFlight,progress:number){
 type Flight={from:Point;to:Point;target:string;start:number;duration:number;passer?:string;tip?:TippedFlight};
 export function simulateScrimmage(m:Match,o:Options):Replay{
  if(m.phase!=='scrimmage'||m.ball<=0||m.ball>=100)throw new Error('INVALID_PHASE');
- if(!['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','fake-punt','fake-field-goal'].includes(o.offense)||!['zone','man'].includes(o.defense)||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff)throw new Error('INVALID_OPTIONS');
+ if(!['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','fake-punt','fake-field-goal'].includes(o.offense)||!isDefense(o.defense)||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff)throw new Error('INVALID_OPTIONS');
  const random=rng(o.seed),players=formation(m,o.ratings),off=players.slice(0,11),def=players.slice(11);
  const qb=off[0],rb=off[1],line=off.slice(2,7),receivers=off.slice(7),d=direction(m.possession),goal=d===1?100:0,own=100-goal,center=FIELD_WIDTH/2;
  const playAction=o.offense==='play-action',option=o.offense==='rpo'||o.offense==='read-option',passing=['short-pass','play-action','rpo','flea-flicker','halfback-pass','double-pass','hook-lateral'].includes(o.offense);
@@ -281,6 +284,13 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const optionRandom=rng((o.seed^0x4f50544e)>>>0);
  const fakeRandom=rng((o.seed^0x50414354)>>>0),biters=new Map<string,number>();let fakeTick:number|null=null;
  let loose:{vx:number;vy:number;start:number;team:Team;originX:number}|null=null;
+ // Defensive alignment depends on the selected defensive call, not on
+ // the opponent's hidden offensive call. Special-teams disguises retain their alignment.
+ if(!fakeKick){
+   if(o.defense==='blitz'){for(const q of def.slice(4,6))q.x=clamp(m.ball+d*1.9,-9,109);}
+   if(o.defense==='run-contain'){def[0].y=center-6;def[3].y=center+6;for(const q of def.slice(4,7))q.x=clamp(m.ball+d*2.7,-9,109);}
+   if(o.defense==='deep-coverage'){for(const q of def.slice(7,9))q.x=clamp(m.ball+d*6,-9,109);for(const q of def.slice(9))q.x=clamp(m.ball+d*16,-9,109);}
+ }
  const snapTarget=wildcat||fakeFG?rb:qb;
  let holder:Athlete|null=snapTarget,flight:Flight|null=null,ball:Ball={x:snapTarget.x,y:snapTarget.y,holder:snapTarget.id,flight:false},tick=0,turned=false,attempted=wildcat,recovered=false;
  const frames:Frame[]=[],events:SimEvent[]=[];
@@ -446,6 +456,24 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(statue&&!turned&&!recovered&&(biters.get(p.id)??0)>=tick)target={x:m.ball+d*6,y:center+12};
      else if((playAction&&holder===qb&&fakeTick!==null||(misdirection||flea)&&!turned&&!recovered)&&(biters.get(p.id)??0)>=tick)target=counter?{x:m.ball+d*1,y:center+4}:rb;
      else if(waitingKick&&fakePunt&&i>=6)target={x:clamp(m.ball+d*(i===10?42:20+(i-6)*4),-9,109),y:p.y};
+     else if(!waitingKick&&o.defense==='blitz'&&!liveRun){
+       // Six rushers, fewer underneath defenders. Once the ball is airborne,
+       // the remaining coverage reacts to the actual target.
+       target=i<6?holder??ball:i===6?{x:m.ball+d*6,y:center}:receivers[(i-7)%receivers.length];
+       if(i>=9)target={x:m.ball+d*12,y:center+(i===9?-12:12)};
+     }
+     else if(!waitingKick&&o.defense==='run-contain'){
+       // Edge defenders retain outside leverage until the carrier threatens them.
+       if((i===0||i===3)&&holder&&dist(p,holder)>3.1){
+         const side=i===0?-1:1;
+         target={x:holder.x+d*.8,y:clamp(center+side*7+(holder.y-center)*.45,1,FIELD_WIDTH-1)};
+       }else if(liveRun||i<4)target=holder??ball;
+       else if(i<7)target={x:m.ball+d*3,y:center+(i-5)*6};
+       else target={x:m.ball+d*(i<9?6:9),y:p.y};
+     }
+     else if(!waitingKick&&o.defense==='deep-coverage'&&!liveRun){
+       target=i<3?holder??ball:{x:m.ball+d*(i<7?7:i<9?11:17),y:center+([-5,-12,0,12,-19,19,-10,10][i-3]??0)};
+     }
      else if(rushing)target=holder??ball;
      else if(o.defense==='man')target=receivers[(i-4)%receivers.length];
      else target={x:m.ball+d*(i<7?5:10),y:center+([-7,0,7,-19,19,-9,9][i-4]??0)};
