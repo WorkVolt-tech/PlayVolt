@@ -44,7 +44,8 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  for(tick=1;tick<=duration;tick++){
   const progress=tick/duration;
   ball={x:clamp(originX+(landing.x-originX)*progress,-10,110),y:center+(landing.y-center)*progress,holder:null,flight:true};
-  if(tick===1)emit('kick',kicker.id);
+  if(tick===1){kicker.ballPose='kick';kicker.ballPoseUntil=8;kicker.ballPoseAngle=Math.atan2(landing.y-center,landing.x-originX)*180/Math.PI;emit('kick',kicker.id);}
+  if(tick>=8){delete kicker.ballPose;delete kicker.ballPoseUntil;delete kicker.ballPoseAngle;}
   engaged.clear();resetContactPoses(players);
   if(!scoring){
    step(returner,{x:clamp(landing.x,-9,109),y:clamp(landing.y,1,FIELD_WIDTH-1)});
@@ -72,8 +73,10 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  if((landing.x-goal)*d>=0){ball={x:goal,y:clamp(landing.y,0,FIELD_WIDTH),holder:null,flight:false};return finish('touchback',resultAt(goal,0));}
  // Clean-fielded kick or downed ball at actual landing. Muffs and onside kicks remain pending.
  if(dist(returner,ball)>2.5)return finish('whistle',resultAt(ball.x,Math.ceil(duration*TICK_SECONDS)));
+ returner.ballPose='receive';returner.ballPoseUntil=tick+5;returner.ballPoseAngle=d===1?180:0;
  ball={x:returner.x,y:returner.y,holder:returner.id,flight:false};emit('return',returner.id);frame();
  for(tick=duration+1;tick<=duration+100;tick++){
+  if(tick>=(returner.ballPoseUntil??0)){delete returner.ballPose;delete returner.ballPoseUntil;delete returner.ballPoseAngle;}
   engaged.clear();resetContactPoses(players);
   blockAssignments(blockers,[...coverage,kicker],returner,-d,record,engaged,blockMemory,tick);
   const threats=[...coverage,kicker].filter(p=>!engaged.has(p.id));
