@@ -7,15 +7,15 @@ import type {Trait} from './athleteTraining';
 import {freshHealth,selectAvailable,resolveExposure,restBetweenPlays,fatigueMultiplier,playable,type Health} from './athleteHealth';
 import {trainerStamina,type StaffSupport} from './staff';
 import type {RosterPlayer} from './coachRoster';
-import type {InterventionReceipt} from './coachDiscipline';
+import type {InterventionReceipt,BenchReceipt,BenchStatus} from './coachDiscipline';
 export type MisconductRecord={play:number;tick:number;athleteId:string;team:Team;code:PenaltyCode;spot:number;intent:'technical'|'undetermined'|'deliberate'};
 export type PlayerBehavior={frustration:number;flags:number;personalFlags:number;deliberateFlags:number;recent:MisconductRecord[];morale?:number;trust?:number;focus?:number};
 const clampBehavior=(v:number)=>Math.max(0,Math.min(100,v));
 const freshBehavior=(p:CareerPlayer):PlayerBehavior=>({frustration:p.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[]});
-export type CareerPlayer={id:string;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;health:Health;behavior?:PlayerBehavior};
+export type CareerPlayer={id:string;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;health:Health;behavior?:PlayerBehavior;bench?:BenchStatus};
 export type CareerRoster=Record<Team,CareerPlayer[]>;
-export type CareerState={rosters:CareerRoster;lastPlay:number;lastSeed:number|null;support?:Record<Team,StaffSupport>;interventions?:InterventionReceipt[]};
-export type Assignment={slot:string;athleteId:string;team:Team;position:Position;assignedPosition?:Position;ratings:Rating};
+export type CareerState={rosters:CareerRoster;lastPlay:number;lastSeed:number|null;support?:Record<Team,StaffSupport>;interventions?:InterventionReceipt[];benchActions?:BenchReceipt[]};
+export type Assignment={slot:string;athleteId:string;team:Team;position:Position;assignedPosition?:Position;ratings:Rating;emergencyBenchRecall?:true};
 export type CareerReplay=Replay&{lineup:Assignment[];injuries:{athleteId:string;team:Team;health:Health}[];misconduct?:MisconductRecord[]};
 export function aiCareerRoster(teamId:string,players:readonly RosterPlayer[]):CareerPlayer[]{
  if(!teamId.trim())throw Error('INVALID_TEAM');
@@ -27,20 +27,38 @@ export function newCareerState(rosters:CareerRoster):CareerState{
  if(ids.some(x=>!x.trim())||new Set(ids).size!==ids.length)throw Error('DUPLICATE_ATHLETE');
  return {rosters:structuredClone(rosters),lastPlay:0,lastSeed:null};
 }
+export function isBenched(p:CareerPlayer,m:Match):boolean{
+ const b=p.bench;if(!b)return false;
+ if(b.duration==='manual')return true;
+ if(b.duration==='quarter')return b.quarter===m.quarter&&b.overtimePeriod===(m.overtimePeriod??0);
+ return m.playNumber<(b.throughPlay??0);
+}
 export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack):Assignment[]{
+ // Coach benching must never cause a medical forfeit. If injuries leave fewer
+ // than eleven available, recall only the minimum number of healthy benched athletes.
+ const recalled=new Set<string>();
+ const available={} as CareerRoster;
+ for(const team of ['home','away'] as const){
+  const healthy=rosters[team].filter(p=>playable(p.health));
+  available[team]=healthy.filter(p=>!isBenched(p,m));
+  if(available[team].length<11){
+   const reserve=healthy.filter(p=>isBenched(p,m)).sort((a,b)=>(a.bench!.afterPlay-b.bench!.afterPlay)||a.depth-b.depth||a.id.localeCompare(b.id));
+   for(const p of reserve){if(available[team].length>=11)break;available[team].push(p);recalled.add(p.id);}
+  }
+ }
  const used=new Set<string>();
  const slots=formation(m).map(slot=>({...slot,position:(slot.id==='O1'&&attack==='punt'?'P':slot.id==='O1'&&(attack==='kickoff'||attack==='field-goal'||attack==='extra-point')?'K':slot.role) as Position}));
  const selected=new Map<string,CareerPlayer>();
  // Reserve every healthy natural-position starter before assigning emergency backups.
  for(const slot of slots){
-  const p=selectAvailable(rosters[slot.team],slot.position,used);
+  const p=selectAvailable(available[slot.team],slot.position,used);
   if(p){selected.set(slot.id,p);used.add(p.id);}
  }
  const alternatives:Record<Position,Position[]>={QB:['RB','WR','P'],RB:['FB','WR','TE'],FB:['RB','TE','LB'],WR:['TE','RB','CB','S'],TE:['FB','WR','OL'],OL:['DL','TE'],DL:['OL','LB'],LB:['DL','S','FB'],CB:['S','WR'],S:['CB','LB','WR'],K:['P','QB'],P:['K','QB']};
  for(const slot of slots){
   if(selected.has(slot.id))continue;
-  const p=alternatives[slot.position].map(pos=>selectAvailable(rosters[slot.team],pos,used)).find(Boolean)
-   ??rosters[slot.team].filter(p=>!used.has(p.id)&&playable(p.health)).sort((a,b)=>b.ratings.skill-a.ratings.skill||a.id.localeCompare(b.id))[0];
+  const p=alternatives[slot.position].map(pos=>selectAvailable(available[slot.team],pos,used)).find(Boolean)
+   ??available[slot.team].filter(p=>!used.has(p.id)&&playable(p.health)).sort((a,b)=>b.ratings.skill-a.ratings.skill||a.id.localeCompare(b.id))[0];
   if(!p)throw Error('NO_ELIGIBLE_PLAYER:'+slot.team+':'+slot.position);
   selected.set(slot.id,p);used.add(p.id);
  }
@@ -49,7 +67,7 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack):
   const emergency=p.position!==slot.position;
   const factor=fatigueMultiplier(p.health)*(emergency?.65:1);
   const ratings={discipline:clampBehavior((p.ratings.discipline??70)+(p.behavior?.focus??0)),composure:clampBehavior((p.ratings.composure??70)+(p.behavior?.focus??0)*.5-(p.behavior?.frustration??p.ratings.frustration??0)*.15),temperament:p.ratings.temperament??70,frustration:p.behavior?.frustration??p.ratings.frustration??0,speed:Math.max(1,p.ratings.speed*factor),acceleration:Math.max(1,p.ratings.acceleration*factor),strength:Math.max(1,p.ratings.strength*factor),skill:Math.max(1,p.ratings.skill*factor)};
-  return {slot:slot.id,athleteId:p.id,team:slot.team,position:p.position,assignedPosition:slot.position,ratings};
+  return {slot:slot.id,athleteId:p.id,team:slot.team,position:p.position,assignedPosition:slot.position,ratings,...(recalled.has(p.id)?{emergencyBenchRecall:true as const}:{})};
  });
 }
 export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;defense:Options['defense'];seed:number},playOrdinal:number,restSeconds=25):{state:CareerState;replay:CareerReplay}{
@@ -58,6 +76,7 @@ export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;def
  if(!Number.isFinite(restSeconds)||restSeconds<0||restSeconds>120)throw Error('INVALID_REST');
  const rosters:CareerRoster={home:state.rosters.home.map(p=>({...p,health:restBetweenPlays(p.health,trainerStamina(p.stamina,state.support?.home.trainerLevel??1),restSeconds)})),away:state.rosters.away.map(p=>({...p,health:restBetweenPlays(p.health,trainerStamina(p.stamina,state.support?.away.trainerLevel??1),restSeconds)}))};
  const lineup=chooseCareerLineup(m,rosters,o.attack);
+ for(const slot of lineup)if(slot.emergencyBenchRecall){const p=rosters[slot.team].find(p=>p.id===slot.athleteId)!;delete p.bench;}
  const ratings=Object.fromEntries(lineup.map(p=>[p.slot,p.ratings]));
  const replay=simulatePlay(m,o.attack,o.defense,o.seed,{ratings,trackContacts:true});
  const exposureRoll=rng((o.seed^0x9e3779b9)>>>0);
