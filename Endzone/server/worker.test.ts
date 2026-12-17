@@ -45,8 +45,16 @@ describe('exhibition room server',()=>{
  const f=fixture();const a=await f.call('create',{name:'Alpha'});
  const results=await Promise.all([f.call('join',{name:'Beta'}),f.call('join',{name:'Gamma'})]);expect(results.map(x=>x.status).sort()).toEqual([201,409]);
  expect(f.alarm()).toBe(now+20000);now+=20000;await f.room.alarm();
- const state=await f.call('state',undefined,a.data.seatToken);
+ let state=await f.call('state',undefined,a.data.seatToken);
  expect(state.data.state.match.revealed).toEqual({offense:'inside-run',defense:'zone'});
+ if(state.data.state.penalty){
+  expect(state.data.state.football.playNumber).toBe(0);
+  expect(state.data.state.canContinue).toBe(false);
+  expect((await f.call('next',{round:1},a.data.seatToken)).data.error).toBe('PENALTY_PENDING');
+  now=state.data.state.penalty.deadline;await f.room.alarm();
+  state=await f.call('state',undefined,a.data.seatToken);
+  expect(state.data.state.penalty).toBeNull();
+ }
  expect(state.data.state.football.playNumber).toBe(1);
  const replay=await f.call('replay',undefined,a.data.seatToken);expect(replay.status).toBe(200);
  await f.room.alarm();expect((await f.call('replay',undefined,a.data.seatToken)).data).toEqual(replay.data);
