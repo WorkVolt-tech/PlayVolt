@@ -94,3 +94,29 @@ describe('onside kicks',()=>{
   expect(simulatePlay(createMatch(),'onside-kick','zone',42)).toEqual(simulatePlay(createMatch(),'onside-kick','zone',42));
  });
 });
+
+describe('live blocked kick returns',()=>{
+ it('actually recovers blocked kicks and advances without inventing a kick score',()=>{
+  const ratings=Object.fromEntries(Array.from({length:22},(_,i)=>i<11?['O'+(i+1),{speed:45,acceleration:40,strength:35,skill:35}]:['D'+(i-10),{speed:97,acceleration:98,strength:98,skill:96,jumping:98}]));
+  let blocks=0,returns=0;
+  for(const possession of ['home','away'] as const)for(const attack of ['punt','field-goal'] as const)for(let seed=0;seed<64;seed++){
+   const m={...exhibitionStart(),possession,down:4 as const,ball:possession==='home'?65:35,lineToGain:possession==='home'?70:30};
+   const r=simulatePlay(m,attack,'zone',seed,{ratings});
+   expect(()=>settle(m,r.result)).not.toThrow();
+   const blocked=r.events.find(e=>e.kind==='kick-blocked');
+   if(!blocked)continue;blocks++;
+   expect(r.events.some(e=>e.kind==='kick-made')).toBe(false);
+   const recovery=r.events.find(e=>e.kind==='kick-recovery'),returned=r.events.find(e=>e.kind==='return');
+   if(returned){returns++;expect(recovery).toBeDefined();expect(returned.player).toBe(recovery!.player);expect(returned.tick).toBeGreaterThanOrEqual(recovery!.tick);expect(r.frames.at(-1)!.tick).toBeGreaterThan(returned.tick);}
+   if(recovery){expect(recovery.tick).toBeGreaterThan(blocked.tick);expect(returned).toBeDefined();}
+  }
+  expect(blocks).toBeGreaterThan(0);expect(returns).toBeGreaterThan(0);
+ });
+ it('settles a kicking-side advance as ordinary fourth-down yardage, not an automatic first down',()=>{
+  const m={...exhibitionStart(),down:4 as const,ball:55,lineToGain:60};
+  expect(settle(m,{kind:'dead-ball',spot:58,elapsed:4}).outcome).toBe('turnover-on-downs');
+  expect(settle(m,{kind:'dead-ball',spot:61,elapsed:4}).outcome).toBe('first-down');
+  expect(settle(m,{kind:'turnover',spot:0,elapsed:4}).outcome).toBe('touchdown');
+  expect(settle(m,{kind:'dead-ball',spot:0,elapsed:4}).outcome).toBe('safety');
+ });
+});
