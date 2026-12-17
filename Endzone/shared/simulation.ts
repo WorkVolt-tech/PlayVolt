@@ -5,7 +5,7 @@ export type Defense='zone'|'man';
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
 export type Rating={speed:number;acceleration:number;strength:number;skill:number};
-export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'recover';ballPoseUntil?:number;ballPoseAngle?:number};
+export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'recover';ballPoseUntil?:number;ballPoseAngle?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
 export type SimEvent={tick:number;kind:'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'touchback'|'fumble'|'recovery';player?:string;spot:number};
@@ -96,9 +96,12 @@ export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=
  else{carrier.vx*=.72;carrier.vy*=.72;defender.vx*=.25;defender.vy*=.25;}
  return made;
 }
-// A provisional contact-driven fumble rate; no fumbles on failed tackles yet.
+// Provisional contact-driven fumble and strip rates.
 export function fumbleChance(carrier:Athlete,defender:Athlete,dive=false){
  return clamp(.025+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.0006+(dive?.008:0),.005,.09);
+}
+export function stripChance(carrier:Athlete,defender:Athlete){
+ return clamp(.012+(defender.rating.skill-carrier.rating.skill)*.00035+(defender.rating.strength-carrier.rating.strength)*.0002,.002,.045);
 }
 export function separatePlayers(players:Athlete[]){
  // Opposing and friendly bodies cannot occupy the same centre; retain tackle reach.
@@ -253,7 +256,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
          contacts.set(q.id,0);
          const made=attemptTackle(carrier,q,random(),reach==='dive');recordContact(carrier,q,made?.9:.65);
          if(!made){tackleCooldown.set(q.id,tick+(reach==='dive'?10:6));frame();}
-         if(made&&tick<=MAX_TICKS-4&&carrier.x>2&&carrier.x<98&&carrier.y>2&&carrier.y<FIELD_WIDTH-2&&random()<fumbleChance(carrier,q,reach==='dive')){
+         if(tick<=MAX_TICKS-4&&carrier.x>2&&carrier.x<98&&carrier.y>2&&carrier.y<FIELD_WIDTH-2&&random()<(made?fumbleChance(carrier,q,reach==='dive'):reach==='normal'?stripChance(carrier,q):0)){
+           if(!made){q.contactPose='strip';carrier.contactPose='stumble';recordContact(carrier,q,.75);}
            loose={vx:(random()-.5)*8,vy:(random()-.5)*8,start:tick};holder=null;ball={x:carrier.x,y:carrier.y,holder:null,flight:false,loose:true};emit('fumble',carrier);frame();break;
          }
          if(made)return finish((carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&o.offense==='short-pass'&&!attempted?'sack':'tackle',carrier);
