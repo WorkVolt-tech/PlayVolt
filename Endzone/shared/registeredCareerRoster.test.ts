@@ -100,3 +100,11 @@ describe('sponsor loan snapshot',()=>{
   expect(()=>adaptLockedRoster(snap)).toThrow('INVALID_ATHLETE_BINDING');
  });
 });
+
+describe('team sponsor snapshot',()=>{
+ it('accepts known brands and unsigned teams, rejects unknown brand and side',()=>{
+  expect(()=>adaptLockedRoster({...fixture(),sponsors:{home:'apex-crown',away:null}})).not.toThrow();
+  expect(()=>adaptLockedRoster({...fixture(),sponsors:{home:'unknown'} as never})).toThrow('INVALID_TEAM_SPONSOR');
+  expect(()=>adaptLockedRoster({...fixture(),sponsors:{other:'ironfield'} as never})).toThrow('INVALID_TEAM_SPONSOR');
+ });
+});
