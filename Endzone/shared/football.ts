@@ -10,13 +10,14 @@ export type Match = {
  down:Down; quarter:Quarter; careerOvertime?:boolean; overtimePeriod?:number; forfeit?:{loser:Team;actualScore:Record<Team,number>}; medicalNoContest?:true; seconds:number; quarterSeconds:number;
  score:Record<Team,number>; timeouts:Record<Team,number>; playNumber:number;
 };
+export type FumbleBoundary={team:Team;kind:'safety'|'touchback'};
 export type Result =
- | {kind:'dead-ball';spot:number;elapsed:number}
+ | {kind:'dead-ball';spot:number;elapsed:number;fumbleBoundary?:FumbleBoundary}
  | {kind:'incomplete';elapsed:number}
- | {kind:'turnover';spot:number;elapsed:number}
- | {kind:'punt';spot:number;elapsed:number;kickingRecovery?:boolean}
+ | {kind:'turnover';spot:number;elapsed:number;fumbleBoundary?:FumbleBoundary}
+ | {kind:'punt';spot:number;elapsed:number;kickingRecovery?:boolean;fumbleBoundary?:FumbleBoundary}
  | {kind:'field-goal';made:boolean;missSpot?:number;elapsed:number}
- | {kind:'kickoff';spot:number;elapsed:number;kickingRecovery?:boolean}
+ | {kind:'kickoff';spot:number;elapsed:number;kickingRecovery?:boolean;fumbleBoundary?:FumbleBoundary}
  | {kind:'try';points:0|1|2};
 export type Outcome='kickoff'|'first-down'|'next-down'|'turnover'|'turnover-on-downs'|'touchdown'|'safety'|'punt'|'field-goal'|'missed-field-goal'|'try'|'touchback';
 export type Settlement={match:Match;outcome:Outcome;periodEnded:boolean};
@@ -92,7 +93,15 @@ export function settle(m:Match,event:Result):Settlement{
  }
  const team=m.possession,other=opponent(team);
  let outcome:Outcome;
- switch(event.kind){
+ const boundary='fumbleBoundary' in event?event.fumbleBoundary:undefined;
+ if(boundary){
+   if(boundary.team!=='home'&&boundary.team!=='away')throw new Error('INVALID_FUMBLE_TEAM');
+   if(boundary.kind==='safety'&&event.spot===own(boundary.team)){
+     next=kick(addScore(next,opponent(boundary.team),2),boundary.team,true);outcome='safety';
+   }else if(boundary.kind==='touchback'&&event.spot===goal(boundary.team)){
+     const receiving=opponent(boundary.team);next=drive(next,receiving,fromOwnGoal(receiving,20));outcome='touchback';
+   }else throw new Error('INVALID_FUMBLE_BOUNDARY');
+ }else switch(event.kind){
  case 'kickoff':{
    if(event.kickingRecovery===true){next=drive(next,team,checkSpot(event.spot));outcome='turnover';break;}
    const changed=changePossession(next,other,checkSpot(event.spot),25);
