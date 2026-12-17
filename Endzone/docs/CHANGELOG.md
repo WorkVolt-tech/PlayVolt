@@ -173,3 +173,6 @@
 
 ## 0.1.54 — Accepted match runtime bridge
 - 122 previous tests/build/live multiplayer passed; corrected invitation SQL fixture. Added fixed service-only prepare/ack/settle bridge, authenticated start and settlement reconciliation. New CI pending; actual deployment/binding/secret and live DB activation not performed.
+
+## 0.1.55 — Career gameplay interface
+- 126 prior tests/build, isolated SQL and guest multiplayer passed. Added registered match scoreboard, field/replay, play choices, reconnect polling, result/settlement status and acknowledgment guard. New tests pending; live career flag remains off.

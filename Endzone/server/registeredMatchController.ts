@@ -34,7 +34,7 @@ function view(r:MatchRecord,side:Team){
  return {matchId:s.id,team:side,football:structuredClone(s.football),round,rewardState:r.rewardState,
  ownChoice:r.pending[side]?.choice??null,ownRequestId:r.pending[side]?.requestId??null,opponentReady:!!r.pending[opponent(side)],
  available:r.rewardState==='in-progress'?(side===s.football.possession?availableAttacks(s.football):['zone','man']):[],
- last:s.last?{round:s.last.intent.round,after:s.last.after,replay:{frames:s.last.replay.frames,events:s.last.replay.events,result:s.last.replay.result,endReason:s.last.replay.endReason}}:null};
+ last:s.last?{round:s.last.intent.round,before:s.last.before,after:s.last.after,replay:{frames:s.last.replay.frames,events:s.last.replay.events,result:s.last.replay.result,endReason:s.last.replay.endReason}}:null};
 }
 export class RegisteredMatchController {
  constructor(private readonly store:CareerStore,private readonly env:AccountEnv,private readonly fetcher:typeof fetch=fetch){}

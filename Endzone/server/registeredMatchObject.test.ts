@@ -64,6 +64,7 @@ describe('accepted invitation bridge integration',()=>{
   const enabled={...env,ENDZONE_CAREER_ENABLED:'true',ENDZONE_CAREER_DB:binding},start=()=>new Request('https://endzone.internal/'+id+'/start',{method:'POST',headers:{Authorization:'Bearer h.a.a'}});
   const first=new EndzoneRegisteredMatch({storage},enabled,auth);
   expect((await first.fetch(start())).status).toBe(503);
+  expect((await first.fetch(new Request('https://endzone.internal/'+id+'/choose',{method:'POST',headers:{Authorization:'Bearer a.a.a'},body:JSON.stringify(kick)}))).status).toBe(409);
   const second=new EndzoneRegisteredMatch({storage},enabled,auth);
   const result=await second.fetch(start());expect(result.status).toBe(200);expect((await result.json()).state.football.playNumber).toBe(0);expect(ack).toBe(2);
  });

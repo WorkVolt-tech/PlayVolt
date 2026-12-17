@@ -14,10 +14,10 @@ export interface RegisteredEnv extends AccountEnv{ENDZONE_CAREER_ENABLED?:string
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const reply=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(error:string,status:number)=>reply({error},status);
-const codes:Record<string,number>={ACCOUNT_REQUIRED:401,MATCH_REQUIRED:404,INVALID_CHOICE:400,STALE_OR_CLOSED_ROUND:409,CHOICE_ALREADY_LOCKED:409,REQUEST_CONFLICT:409,MATCH_CONFLICT:409,INVALID_LOCKED_MATCH:400,INVALID_ROSTER:409,INVALID_ROSTER_PLAYER:409,INVALID_AI_BINDING:409,INVALID_ATHLETE_BINDING:409,DUPLICATE_ATHLETE:409,INVALID_ATTRIBUTES:409,MATCH_NOT_ACCEPTED:409,INVITATION_CLOSED:409,MATCH_CLOSED:409,ROSTER_LOCKED:409,MATCH_ALREADY_ACCEPTED:409,MATCH_NOT_PREPARED:409,BRIDGE_DISABLED:503,BRIDGE_UNAVAILABLE:503};
+const codes:Record<string,number>={ACCOUNT_REQUIRED:401,MATCH_REQUIRED:404,INVALID_CHOICE:400,STALE_OR_CLOSED_ROUND:409,CHOICE_ALREADY_LOCKED:409,REQUEST_CONFLICT:409,MATCH_CONFLICT:409,INVALID_LOCKED_MATCH:400,INVALID_ROSTER:409,INVALID_ROSTER_PLAYER:409,INVALID_AI_BINDING:409,INVALID_ATHLETE_BINDING:409,DUPLICATE_ATHLETE:409,INVALID_ATTRIBUTES:409,MATCH_NOT_ACCEPTED:409,INVITATION_CLOSED:409,MATCH_CLOSED:409,ROSTER_LOCKED:409,MATCH_ALREADY_ACCEPTED:409,MATCH_NOT_PREPARED:409,BRIDGE_DISABLED:503,BRIDGE_UNAVAILABLE:503,MATCH_NOT_INITIALIZED:409};
 export class EndzoneRegisteredMatch {
  private controller:RegisteredMatchController;
- constructor(ctx:RegisteredContext,private readonly env:RegisteredEnv,private readonly fetcher:typeof fetch=fetch){
+ constructor(private readonly ctx:RegisteredContext,private readonly env:RegisteredEnv,private readonly fetcher:typeof fetch=fetch){
   const store:CareerStore={transaction:fn=>ctx.storage.transaction(fn)};
   this.controller=new RegisteredMatchController(store,env,fetcher);
  }
@@ -39,14 +39,18 @@ export class EndzoneRegisteredMatch {
    const bearer=req.headers.get('Authorization')??'';
    if(!/^Bearer [-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+$/.test(bearer)||bearer.length>8200)return fail('ACCOUNT_REQUIRED',401);
    const jwt=bearer.slice(7),db=this.env.ENDZONE_CAREER_DB?new CareerDbClient(this.env.ENDZONE_CAREER_DB):null;
+   const acknowledged=()=>this.ctx.storage.transaction(tx=>tx.get<boolean>('endzone_registered_acknowledged'));
    if(action==='start'){
     if(!db)return fail('BRIDGE_DISABLED',503);
     const coach=await verifiedAccount(jwt,this.env,this.fetcher);if(!coach)return fail('ACCOUNT_REQUIRED',401);
+    if(await acknowledged())return reply({state:await this.controller.read(jwt,id)});
     const snapshot=await db.prepare(id,coach);
     await this.controller.initialize(snapshot);
     await db.acknowledge(id,coach);
+    await this.ctx.storage.transaction(tx=>tx.put('endzone_registered_acknowledged',true));
     return reply({state:await this.controller.read(jwt,id)});
    }
+   if(db&&!(await acknowledged()))return fail('MATCH_NOT_INITIALIZED',409);
    // A successful terminal play is never rolled back by a network failure. Any later
    // authenticated state/choice retry can safely reconcile the same DB receipt.
    const reconcile=async (state:Awaited<ReturnType<RegisteredMatchController['read']>>)=>{
