@@ -170,4 +170,28 @@ returns jsonb language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function public.endzone_athlete_discipline_matches(int) from public,anon,authenticated;
 grant execute on function public.endzone_athlete_discipline_matches(int) to authenticated;
+
+-- Read-only dashboards. Athlete sees their own character and coaching history;
+-- coach sees only currently contracted members of their own franchise.
+create function public.endzone_athlete_behavior_snapshot(p_slot int) returns jsonb
+language sql stable security definer set search_path='' as $$
+ select jsonb_build_object(
+ 'progress',coalesce(bp.progress,'{"disciplineBonus":0,"composureBonus":0,"professionalism":50,"matches":0}'::jsonb),
+ 'relationships',coalesce((select jsonb_agg(jsonb_build_object('coach',co.name,'team',f.name,'relationship',cr.relationship,'current',exists(select 1 from endzone_private.endzone_contracts c where c.athlete_user=a.user_id and c.athlete_slot=a.slot and c.coach_user=cr.coach_user and c.closed_at is null)) order by co.name,f.name) from endzone_private.endzone_coach_relationships cr join public.endzone_coaches co on co.user_id=cr.coach_user join public.endzone_franchises f on f.user_id=cr.coach_user where cr.athlete_user=a.user_id and cr.athlete_slot=a.slot),'[]'::jsonb))
+ from public.endzone_athletes a left join endzone_private.endzone_athlete_behavior bp on bp.user_id=a.user_id and bp.slot=a.slot
+ where a.user_id=auth.uid() and a.slot=p_slot
+$$;
+create function public.endzone_coach_behavior_snapshot() returns jsonb
+language sql stable security definer set search_path='' as $$
+ select coalesce(jsonb_agg(jsonb_build_object('slot',p.slot,'name',a.name,'position',p.position,'depth',p.depth,
+ 'progress',coalesce(bp.progress,'{"disciplineBonus":0,"composureBonus":0,"professionalism":50,"matches":0}'::jsonb),
+ 'relationship',coalesce(cr.relationship,'{"trust":60,"respect":60,"matches":0}'::jsonb)) order by p.position,p.depth,p.slot),'[]'::jsonb)
+ from public.endzone_roster_players p join endzone_private.endzone_contracts c on c.coach_user=p.user_id and c.roster_slot=p.slot and c.closed_at is null
+ join public.endzone_athletes a on a.user_id=c.athlete_user and a.slot=c.athlete_slot
+ left join endzone_private.endzone_athlete_behavior bp on bp.user_id=a.user_id and bp.slot=a.slot
+ left join endzone_private.endzone_coach_relationships cr on cr.athlete_user=a.user_id and cr.athlete_slot=a.slot and cr.coach_user=p.user_id
+ where p.user_id=auth.uid()
+$$;
+revoke all on function public.endzone_athlete_behavior_snapshot(int),public.endzone_coach_behavior_snapshot() from public,anon,authenticated;
+grant execute on function public.endzone_athlete_behavior_snapshot(int),public.endzone_coach_behavior_snapshot() to authenticated;
 commit;
