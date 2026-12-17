@@ -167,3 +167,6 @@
 
 ## 0.1.52 — Registered match runtime binding
 - Corrected controller test imports after previous CI failure; isolated DB and 114 existing tests passed. Added separate Durable Object storage/config and gated authenticated career state/choice routes. New tests pending; remote binding migration, trusted match creation/settlement and UI not active.
+
+## 0.1.53 — Coach match challenges
+- Previous isolated SQL, unit/build and live HTTP passed; browser pending at inspection. Added scoped invitations, mutual acceptance, expiration, private accepted-match roster preparation and bilingual inbox. New CI pending; trusted runtime bridge, quick-match queue and actual gameplay not active.
