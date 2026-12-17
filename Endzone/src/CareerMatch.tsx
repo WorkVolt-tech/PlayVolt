@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {API,roomRequest,RoomError} from './roomApi';
-import {careerRequest,pendingChoice,careerResult,type CareerMatchState,type CareerMatchSelection,type CoachChoice} from './careerMatchApi';
+import {careerRequest,pendingChoice,careerResult,type CareerMatchState,type CareerMatchSelection,type CoachChoice,type DisciplineCommand} from './careerMatchApi';
 import {Field} from './Field';
 import {formation,TICK_SECONDS,type Frame} from '../shared/simulation';
 import {yardsToGo,type Match} from '../shared/football';
@@ -10,6 +10,7 @@ function initialFrame(match:Match):Frame{const players=formation(match).map(({ra
 export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';selection:CareerMatchSelection;accessToken:string;onBack:()=>void}){
  const fr=lang==='fr',p=practiceCopy[lang],id=selection.invitationId;
  const [state,setState]=useState<CareerMatchState|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0),[pending,setPending]=useState<CoachChoice|null>(null),[tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false);
+ const [manage,setManage]=useState(false),[athlete,setAthlete]=useState(''),[duration,setDuration]=useState<'next-play'|'three-plays'|'quarter'|'manual'>('next-play'),[disciplineError,setDisciplineError]=useState(''),[disciplinePending,setDisciplinePending]=useState<DisciplineCommand|null>(null);
  const token=useRef(accessToken);token.current=accessToken;
  const active=useRef<AbortController|null>(null),inFlight=useRef(false),stateRef=useRef<CareerMatchState|null>(null),pendingRef=useRef<CoachChoice|null>(null);
  function apply(s:CareerMatchState){
@@ -54,6 +55,18 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
   catch(e){if(!abort.signal.aborted)setError(code(e));}
   finally{inFlight.current=false;if(!abort.signal.aborted)setBusy(false);}
  }
+ async function discipline(action:DisciplineCommand['action']){
+  const s=stateRef.current,abort=active.current;if(!s||!abort||abort.signal.aborted||inFlight.current||playing||!s.disciplineOpen||!athlete)return;
+  if(disciplinePending&&(disciplinePending.afterPlay!==s.football.playNumber||disciplinePending.athleteId!==athlete||disciplinePending.action!==action)){setDisciplineError(fr?'Réessayez la demande non confirmée.':'Retry the unconfirmed action.');return;}
+  const base={requestId:crypto.randomUUID(),athleteId:athlete,afterPlay:s.football.playNumber};
+  const command:DisciplineCommand=disciplinePending??(action==='bench'?{...base,action,duration}:action==='reinstate'?{...base,action}:{...base,action});
+  setDisciplinePending(command);inFlight.current=true;setBusy(true);setDisciplineError('');
+  try{const next=await careerRequest(id,'discipline',token.current,abort.signal,command);if(!abort.signal.aborted){apply(next);setDisciplinePending(null);}}
+  catch(e){if(!abort.signal.aborted){setDisciplineError(code(e));if(e instanceof RoomError&&['DISCIPLINE_WINDOW_CLOSED','INTERVENTION_WINDOW_CLOSED','BENCH_WINDOW_CLOSED','ATHLETE_NOT_OWNED','ATHLETE_DISQUALIFIED','INTERVENTION_COOLDOWN','INTERVENTION_LIMIT','NO_RECENT_MISCONDUCT','BENCH_ACTION_LIMIT','ALREADY_BENCHED','ATHLETE_UNAVAILABLE','NO_ELIGIBLE_REPLACEMENT','NOT_BENCHED','INVALID_DISCIPLINE','INVALID_INTERVENTION','INVALID_BENCH_COMMAND'].includes(e.code))setDisciplinePending(null);}}
+  finally{inFlight.current=false;if(!abort.signal.aborted)setBusy(false);}
+ }
+ useEffect(()=>{setDisciplinePending(v=>v&&v.afterPlay!==state?.football.playNumber?null:v);},[state?.football.playNumber]);
+ const selectedPlayer=state?.roster?.find(x=>x.id===athlete);
  const result=state?careerResult(state):null,match=state?.football;
  const replay=last&&last.replay.frames.length>0?last:null;
  const frame=match?(replay?sampleFrame(replay.replay.frames,tick):initialFrame(match)):null;
@@ -76,6 +89,19 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
     {!playing&&!result&&state.rewardState==='in-progress'&&<div className="online-choices">{state.available.map(c=>{const choice=c as CoachChoice['choice'];return <button key={c} disabled={busy||!!state.ownChoice||!!pending&&pending.choice!==choice} aria-pressed={state.ownChoice===choice||pending?.choice===choice} onClick={()=>void choose(choice)}>{choice==='zone'?p.zone:choice==='man'?p.man:attackCopy[lang][choice]}</button>;})}</div>}
     {pending&&!state.ownChoice&&!playing&&<small role="status">{fr?'Choix non confirmé : réessayez le même jeu.':'Choice unconfirmed: retry the same play.'}</small>}
     {!playing&&result&&result!=='overtime'&&<p role="status">{state.rewardState==='settled'?(fr?'Récompenses et récupération enregistrées.':'Rewards and recovery saved.'):(fr?'Résultat enregistré · récompenses en attente de confirmation.':'Result recorded · rewards awaiting confirmation.')}</p>}
+    {!playing&&!result&&state.rewardState==='in-progress'&&<button onClick={()=>setManage(v=>!v)} aria-expanded={manage}>{fr?'Gestion des joueurs':'Manage players'}</button>}
+    {manage&&!playing&&!result&&state.rewardState==='in-progress'&&<section aria-label={fr?'Discipline':'Player discipline'} style={{display:'grid',gap:8}}>
+      <label>{fr?'Joueur':'Player'} <select value={athlete} disabled={busy||!!disciplinePending} onChange={e=>{setAthlete(e.target.value);setDisciplineError('');}}><option value="">{fr?'Sélectionner':'Select player'}</option>{(state.roster??[]).map(x=><option key={x.id} value={x.id}>{x.position} #{x.depth} · {fr?'Fautes':'Flags'} {x.flags}{x.disqualified?' · '+(fr?'Expulsé':'Ejected'):x.benched?' · '+(fr?'Banc':'Benched'):''}</option>)}</select></label>
+      {selectedPlayer&&<>
+       <div className="practice-status"><span>{fr?'Frustration':'Frustration'} {Math.round(selectedPlayer.frustration)}/100</span><span>{fr?'Moral':'Morale'} {Math.round(selectedPlayer.morale)}/100</span><span>{fr?'Confiance':'Trust'} {Math.round(selectedPlayer.trust)}/100</span></div>
+       <small>{fr?'Fautes personnelles':'Personal fouls'}: {selectedPlayer.personalFlags} · {selectedPlayer.disqualified?(fr?'Expulsé':'Disqualified'):selectedPlayer.benched?(fr?'Sur le banc':'Benched'):!selectedPlayer.healthy?(fr?'Indisponible':'Unavailable'):(fr?'Disponible':'Available')}</small>
+       {selectedPlayer.recent.length>0&&<details><summary>{fr?'Historique des fautes':'Recent flags'}</summary>{selectedPlayer.recent.slice().reverse().map((x,i)=><div key={i}>{fr?'Jeu':'Play'} {x.play} · {x.code.replaceAll('-',' ')} · {x.intent==='deliberate'?(fr?'Délibérée':'Deliberate'):x.intent==='technical'?(fr?'Technique':'Technical'):(fr?'Intention inconnue':'Intent unknown')}</div>)}</details>}
+       <div className="online-choices">{(['calm-down','encourage','warn','reprimand'] as const).map((action,i)=><button key={action} disabled={busy||!state.disciplineOpen||selectedPlayer.disqualified||!!disciplinePending&&disciplinePending.action!==action} onClick={()=>void discipline(action)}>{(fr?['Calmer','Encourager','Avertir','Réprimander']:['Calm down','Encourage','Warn','Reprimand'])[i]}</button>)}</div>
+       {selectedPlayer.benched?<button disabled={busy||!state.disciplineOpen||selectedPlayer.disqualified||!!disciplinePending&&disciplinePending.action!=='reinstate'} onClick={()=>void discipline('reinstate')}>{fr?'Réintégrer':'Reinstate'}</button>:<div className="online-choices"><select aria-label={fr?'Durée':'Bench duration'} value={duration} disabled={busy||!!disciplinePending} onChange={e=>setDuration(e.target.value as typeof duration)}>{(['next-play','three-plays','quarter','manual'] as const).map((x,i)=><option key={x} value={x}>{(fr?['Prochain jeu','Trois jeux','Fin du quart','Manuel']:['Next play','Three plays','Rest of quarter','Until reinstated'])[i]}</option>)}</select><button disabled={busy||!state.disciplineOpen||selectedPlayer.disqualified||!selectedPlayer.healthy||!!disciplinePending&&disciplinePending.action!=='bench'} onClick={()=>void discipline('bench')}>{fr?'Mettre au banc':'Bench'}</button></div>}
+      </>}
+      {!state.disciplineOpen&&<small>{fr?'Actions disponibles avant de verrouiller le prochain jeu.':'Actions available before locking the next play.'}</small>}
+      {disciplineError&&<small role="alert">{disciplineError}</small>}
+    </section>}
     <div className="online-choices">{replay&&<button disabled={playing} onClick={()=>{setTick(0);setPlaying(true);}}>{p.replay}</button>}<button onClick={()=>setFull(v=>!v)}>{full?p.follow:p.full}</button></div>
    </div>
   </div>:<p role="status">{disabled?(fr?'Matchs de carrière non activés.':'Career matches are not activated yet.'):(fr?'Connexion au match…':'Connecting to match…')}</p>}
