@@ -13,7 +13,7 @@ import {socketUpgrade,notifySockets,ticketProtocol,type Socket,type SocketContex
 
 // Regulation exhibition, no persistent rewards or career writes.
 export type Seat = {digest:string; name:string; accountId?:string};
-export type RecordState = {host:Seat; guest?:Seat; allowSpectators?:boolean; spectators?:string[]; tickets?:Ticket[]; room?:Room; completed?:CompletedPlay; football?:Match; readyNext?:string[]; nextDeadline?:number; hardExpires?:number; expires:number};
+export type RecordState = {penaltyDeadline?:number;penaltyDecision?:'accept'|'decline';host:Seat; guest?:Seat; allowSpectators?:boolean; spectators?:string[]; tickets?:Ticket[]; room?:Room; completed?:CompletedPlay; football?:Match; readyNext?:string[]; nextDeadline?:number; hardExpires?:number; expires:number};
 export interface Store {
  get<T>(key:string):Promise<T|undefined>;
  put<T>(key:string,value:T):Promise<void>;
