@@ -1,5 +1,5 @@
-import {direction,opponent,type Match,type Result,type FumbleBoundary} from './football';
-import {formation,step,rng,blockAssignments,separatePlayers,resetContactPoses,attemptTackle,tackleReach,fumbleChance,stripChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
+import {direction,opponent,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
+import {formation,step,rng,blockAssignments,separatePlayers,resetContactPoses,attemptTackle,tackleReach,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
 export type Attack='inside-run'|'short-pass'|'punt'|'field-goal'|'kickoff'|'extra-point'|'two-point';
 export function availableAttacks(m:Match):Attack[]{
  if(m.phase==='kickoff'||m.phase==='free-kick')return ['kickoff'];
@@ -30,9 +30,14 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  const range=baseRange*(options.ratings?.O1?(.8+kicker.rating.strength*.004):1);
  const landing={x:originX+d*range,y:center+(random()-.5)*(scoring?10:22)*(options.ratings?.O1?(1.25-kicker.rating.skill*.005):1)};
  const duration=scoring?36:kickoff?43:40;
+ const foulRandom=rng((seed^0x4b49434b)>>>0);let checkedKicker=false;
  for(let i=0;i<coverage.length;i++){if(kickoff){coverage[i].x=originX-d*1.5;coverage[i].y=4+i*(FIELD_WIDTH-8)/9;}}
- if(!scoring){
+ if(!scoring&&attack!=='punt'){
   receivers.forEach((p,i)=>{p.x=clamp(landing.x-d*(i===10?2:12+(i%3)*7),-8,108);p.y=i===10?clamp(landing.y,1,FIELD_WIDTH-1):4+i*(FIELD_WIDTH-8)/10;});
+ }
+ if(attack==='punt'){
+  // Keep six rushers near the line and five return-side players downfield.
+  receivers.slice(6).forEach((p,i)=>{p.x=clamp(landing.x-d*(i===4?2:15+(i%3)*6),-8,108);p.y=i===4?clamp(landing.y,1,FIELD_WIDTH-1):6+i*(FIELD_WIDTH-12)/3;});
  }
  let ball:Ball={x:originX,y:center,holder:kicker.id,flight:false};
  const frames:Frame[]=[],events:SimEvent[]=[],contacts:Contact[]=[];let tick=0;
@@ -50,13 +55,30 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   engaged.clear();resetContactPoses(players);
   if(!scoring){
    step(returner,{x:clamp(landing.x,-9,109),y:clamp(landing.y,1,FIELD_WIDTH-1)});
-   blockAssignments(receivers.filter(p=>p!==returner),coverage,returner,-d,record,engaged,blockMemory,tick);
-   for(let i=0;i<coverage.length;i++){const p=coverage[i];step(p,{x:clamp(landing.x,-9,109),y:clamp(landing.y+(i-4.5)*2.6,1,FIELD_WIDTH-1)},engaged.has(p.id)?.18:.9);}
+   if(attack==='punt'&&tick<=12){
+    const rushers=receivers.slice(0,6),protectors=coverage.slice(0,6);
+    blockAssignments(protectors,rushers,kicker,d,record,engaged,blockMemory,tick);
+    for(const p of rushers)step(p,kicker,engaged.has(p.id)?.18:1);
+    blockAssignments(receivers.slice(6).filter(p=>p!==returner),coverage.slice(6),returner,-d,record,engaged,blockMemory,tick);
+   }else blockAssignments(receivers.filter(p=>p!==returner),coverage,returner,-d,record,engaged,blockMemory,tick);
+   for(let i=0;i<coverage.length;i++){if(attack==='punt'&&tick<=12&&i<6)continue;const p=coverage[i];step(p,{x:clamp(landing.x,-9,109),y:clamp(landing.y+(i-4.5)*2.6,1,FIELD_WIDTH-1)},engaged.has(p.id)?.18:.9);}
   }else{
    blockAssignments(coverage,receivers,kicker,d,record,engaged,blockMemory,tick);
    for(const p of receivers)step(p,kicker,engaged.has(p.id)?.18:.85);
   }
   separatePlayers(players);
+  // Initial roughing slice: ordinary scrimmage kicks only. Do not call contact
+  // caused by an engaged blocker or flag normal contact outside the vulnerable window.
+  if(m.phase==='scrimmage'&&(attack==='punt'||attack==='field-goal')&&!checkedKicker&&tick>=3&&tick<=18){
+   const rusher=receivers.filter(p=>!engaged.has(p.id)&&dist(p,kicker)<=1.45&&Math.hypot(p.vx,p.vy)>1.5).sort((a,b)=>dist(a,kicker)-dist(b,kicker))[0];
+   if(rusher){checkedKicker=true;if(foulRandom()<personalFoulChance(rusher.rating)){
+    const foul:Penalty={code:'roughing-kicker',team:rusher.team,player:rusher.id,spot:clamp(kicker.x,0,100)};
+    rusher.contactPose='tackle';rusher.contactTarget=kicker.id;kicker.contactPose='stumble';kicker.contactTarget=rusher.id;
+    record(rusher,kicker,.75);
+    events.push({tick,kind:'penalty',player:rusher.id,spot:foul.spot,foul});
+    return finish('whistle',{kind:'penalty',foul,elapsed:Math.ceil(tick*TICK_SECONDS)},rusher.id);
+   }}
+  }
   if(tick%2===0&&tick<duration)frame();
   if(scoring){
    const crossing=(goal+d*10-originX)*d/range;
