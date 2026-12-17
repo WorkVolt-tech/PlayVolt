@@ -5,6 +5,13 @@ import {FIELD_WIDTH} from '../shared/simulation';
 import {direction,type Match} from '../shared/football';
 import {cameraCenter,playerKey} from './watchCamera';
 
+function FootballGlyph({scale=1,flight=false}:{scale?:number;flight?:boolean}){
+ return <g transform={`scale(${scale})`}>
+  {flight&&<ellipse rx=".74" ry=".45" fill="none" stroke="#fff5b7" strokeWidth=".09" opacity=".65"/>}
+  <ellipse rx=".47" ry=".27" fill="#a95d30" stroke="#fff2ca" strokeWidth=".11"/>
+  <path d="M-.19 0h.38 M-.10 -.07v.14 M0 -.07v.14 M.10 -.07v.14" stroke="#ffe8ca" strokeWidth=".035" strokeLinecap="round"/>
+ </g>;
+}
 const lines=Array.from({length:21},(_,i)=>i*5);
 const hashes=Array.from({length:99},(_,i)=>i+1);
 export function Field({frame,match,full,label,followKey}:{frame:PresentationFrame;match:Match;full:boolean;label:string;followKey?:string}){
@@ -67,6 +74,7 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
      {gear.cleats&&!moving&&!terminalContact&&<path d="M-1.17 -.42h.28 M-1.17 .42h.28" stroke={gear.cleats} strokeWidth=".32" strokeLinecap="round"/>}
      <path d={move==='stiff-arm'?'M-.15 -.88 Q.65 -1.2 1.85 -1.05 M-.15 .88 Q.4 .85 .55 .45':braced?(p.contactPose==='strip'?'M-.15 -.88 Q.5 -1.1 1.5 -.24 M-.15 .88 Q.45 .85 .85 .55':p.contactPose==='shed'?'M-.15 -.88 Q.65 -1.25 1.1 -.95 M-.15 .88 Q.45 .95 .9 .35':'M-.15 -.88 Q.55 -.83 1.12 -.48 M-.15 .88 Q.55 .83 1.12 .48'):`M-.15 -.88 Q${.15+swing*.5} -1.08 ${leftHand} ${leftY} M-.15 .88 Q${.15-swing*.5} ${carrier?.74:1.08} ${rightHand} ${rightY}`} fill="none" stroke={c} strokeWidth=".48" strokeLinecap="round"/>
      <circle cx={move==='stiff-arm'?1.85:braced?(p.contactPose==='strip'?1.5:1.12):leftHand} cy={move==='stiff-arm'?-1.05:braced?(p.contactPose==='strip'?-.24:p.contactPose==='shed'?-.95:-.48):leftY} r=".19" fill={gear.gloves??'#f2e1c5'}/><circle cx={move==='stiff-arm'?.55:braced?(p.contactPose==='strip'?.85:p.contactPose==='shed'?.9:1.12):rightHand} cy={move==='stiff-arm'?.45:braced?(p.contactPose==='strip'?.55:p.contactPose==='shed'?.35:.48):rightY} r=".19" fill={gear.gloves??'#f2e1c5'}/>
+     {carrier&&<g transform={`translate(${move==='stiff-arm'?.55:braced?.78:receiving||handoff?1.05:throwing?rightHand:recovering?1.1:.36} ${move==='stiff-arm'?.45:braced?.42:receiving||handoff?0:throwing?rightY:recovering?0:.48}) rotate(${receiving||handoff?90:0})`}><FootballGlyph scale={.88}/></g>}
      <ellipse cx={.38+bob} rx=".57" ry=".53" fill={helmet} stroke="#13283c" strokeWidth=".12"/>
      {gear['wrist-arm']&&<path d="M.32 -.87l.15 .2 M.32 .87l.15 -.2" stroke={gear['wrist-arm']} strokeWidth=".24"/>}
      <path d="M-.06 0H.83" stroke={home?'#2479b1':'#a82e40'} strokeWidth=".18"/><path d="M.82 -.32v.64" stroke={gear.visor??'#263746'} strokeWidth={gear.visor?'.32':'.17'}/>
@@ -75,12 +83,8 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
     <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
    </g>;
   })}
-  {ballView.airborne&&<ellipse cx={frame.ball.x} cy={frame.ball.y} rx={.48*ballView.shadowScale} ry={.26*ballView.shadowScale} fill="#102b1d" opacity={ballView.shadowOpacity}/>}
-  <g transform={`translate(${frame.ball.x} ${frame.ball.y-ballView.offset}) scale(${ballView.scale})`}>
-   {frame.ball.flight&&<ellipse rx=".74" ry=".45" fill="none" stroke="#fff5b7" strokeWidth=".09" opacity=".65"/>}
-   <ellipse rx=".47" ry=".27" fill="#a95d30" stroke="#fff2ca" strokeWidth=".11"/>
-   <path d="M-.19 0h.38 M-.10 -.07v.14 M0 -.07v.14 M.10 -.07v.14" stroke="#ffe8ca" strokeWidth=".035" strokeLinecap="round"/>
-  </g>
+  {!frame.ball.holder&&ballView.airborne&&<ellipse cx={frame.ball.x} cy={frame.ball.y} rx={.48*ballView.shadowScale} ry={.26*ballView.shadowScale} fill="#102b1d" opacity={ballView.shadowOpacity}/>}
+  {!frame.players.some(p=>p.id===frame.ball.holder)&&<g transform={`translate(${frame.ball.x} ${frame.ball.y-ballView.offset})`}><FootballGlyph scale={ballView.scale} flight={frame.ball.flight}/></g>}
   {frame.ball.loose&&<g><circle cx={frame.ball.x} cy={frame.ball.y} r={1.1+.4*Math.abs(Math.sin(frame.tick))} fill="none" stroke="#ffcc55" strokeWidth=".24" strokeDasharray=".5 .3"/><text x={frame.ball.x} y={frame.ball.y-1.8} fontSize="1.1" fontWeight="bold" textAnchor="middle" fill="#fff2b3" stroke="#183128" strokeWidth=".14" paintOrder="stroke">!</text></g>}
  </svg>;
 }
