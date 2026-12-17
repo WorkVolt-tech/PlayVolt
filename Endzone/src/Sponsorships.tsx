@@ -1,0 +1,45 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {db} from './db';
+import {MANUFACTURERS,gearById} from '../shared/equipment';
+type Offer={brand:string;days:number;cashCents:number;minLevel:number;minMatches:number;minReputation:number;minWins:number;giftId:string|null;giftValueCents:number;eligible:boolean};
+type Contract={contractId:string;brand:string;cashCents:number;giftId:string|null;startsAt:string;endsAt:string;active:boolean};
+type Snapshot={offers:Offer[];contracts:Contract[];level:number|null;matches:number;reputation:number|null;wins:number|null};
+type Intent={p_slot:number;p_request:string;p_brand:string;p_cash:number;p_gift:string|null};
+const name=(brand:string)=>MANUFACTURERS.find(m=>m.id===brand)?.name??brand;
+const valid=(d:unknown):d is Snapshot=>!!d&&typeof d==='object'&&Array.isArray((d as Snapshot).offers)&&Array.isArray((d as Snapshot).contracts);
+export function Sponsorships({lang,slot=0,onChanged}:{lang:'en'|'fr';slot?:number;onChanged?:()=>void}){
+ const fr=lang==='fr',team=slot===0;
+ const [open,setOpen]=useState(false),[snapshot,setSnapshot]=useState<Snapshot|null>(null),[status,setStatus]=useState('loading'),[reload,setReload]=useState(0),[confirm,setConfirm]=useState<Offer|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+ const pending=useRef<Intent|null>(null),locked=useRef(false);
+ const money=(n:number)=>new Intl.NumberFormat(fr?'fr-CA':'en-CA',{maximumFractionDigits:2}).format(n/100);
+ useEffect(()=>{if(!open)return;let alive=true;setStatus('loading');void(async()=>{try{const {data,error}=await db.rpc('endzone_sponsor_snapshot',{p_slot:slot});if(!alive)return;if(error||!valid(data)){setSnapshot(null);setStatus('unavailable');return;}setSnapshot(data);setStatus('ready');}catch{if(alive){setSnapshot(null);setStatus('unavailable');}}})();return()=>{alive=false;};},[open,slot,reload]);
+ async function accept(o?:Offer){
+  if(locked.current||status!=='ready'||(!pending.current&&!o))return;
+  const intent=pending.current??{p_slot:slot,p_request:crypto.randomUUID(),p_brand:o!.brand,p_cash:o!.cashCents,p_gift:o!.giftId};
+  pending.current=intent;locked.current=true;setBusy(true);setNotice('');
+  try{const {data,error}=await db.rpc('endzone_accept_sponsor',intent);
+   if(error){if(['P0001','42501','42883','PGRST202'].includes(error.code)){pending.current=null;setConfirm(null);setNotice(error.message);setReload(n=>n+1);}else setNotice(fr?'Demande non confirmée. Réessayez.':'Request unconfirmed. Retry.');return;}
+   if(!valid(data)){setNotice(fr?'Demande non confirmée. Réessayez.':'Request unconfirmed. Retry.');return;}
+   pending.current=null;setConfirm(null);setSnapshot(data);setNotice(fr?'Contrat signé.':'Contract signed.');onChanged?.();
+  }catch{setNotice(fr?'Connexion interrompue. Réessayez.':'Connection interrupted. Retry.');}
+  finally{locked.current=false;setBusy(false);}
+ }
+ return <section className="coach-allocation"><button type="button" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>{fr?'Commandites':'Sponsorships'}</button>{open&&<>
+ <p>{fr?'Contrats virtuels de fabricants · un contrat actif par '+(team?'équipe':'athlète')+'.':'Virtual manufacturer contracts · one active contract per '+(team?'team':'athlete')+'.'}</p>
+ {status!=='ready'||!snapshot?<small>{status==='loading'?(fr?'Chargement…':'Loading…'):(fr?'Activation de la base requise.':'Database activation required.')}</small>:<>
+ {team?<p>{fr?'Réputation':'Reputation'}: {snapshot.reputation} · {fr?'Victoires':'Wins'}: {snapshot.wins}</p>:<p>{fr?'Niveau':'Level'}: {snapshot.level} · {fr?'Matchs admissibles':'Qualifying matches'}: {snapshot.matches}</p>}
+ <h4>{fr?'Contrats':'Contracts'}</h4>
+ {snapshot.contracts.length===0&&<p>{fr?'Aucun contrat signé.':'No signed contracts.'}</p>}
+ {snapshot.contracts.map(c=><div key={c.contractId} className="coach-item"><span><strong>{name(c.brand)}</strong> · {c.active?(fr?'Actif':'Active'):(fr?'Expiré':'Expired')}<small> · {new Date(c.endsAt).toLocaleDateString(fr?'fr-CA':'en-CA')}</small>{c.giftId&&<small> · {gearById(c.giftId)?.name??c.giftId}</small>}</span><strong>+{money(c.cashCents)}</strong></div>)}
+ <h4>{fr?'Offres des fabricants':'Manufacturer offers'}</h4>
+ <div style={{display:'grid',gap:8,maxHeight:420,overflowY:'auto'}}>{snapshot.offers.map(o=><article key={o.brand} style={{border:'1px solid #475569',borderRadius:8,padding:10,display:'grid',gap:4}}>
+ <strong>{name(o.brand)}</strong><span>+{money(o.cashCents)} {fr?'crédits virtuels':'virtual credits'} · {o.days} {fr?'jours':'days'}</span>
+ {o.giftId&&<span>{fr?'Cadeau permanent':'Permanent gift'}: {gearById(o.giftId)?.name??o.giftId}</span>}
+ <small>{team?(fr?'Réputation / victoires requises':'Required reputation / wins')+': '+o.minReputation+' / '+o.minWins:(fr?'Niveau / matchs admissibles requis':'Required level / qualifying matches')+': '+o.minLevel+' / '+o.minMatches}</small>
+ <button disabled={!o.eligible||busy||!!pending.current} onClick={()=>setConfirm(o)}>{o.eligible?(fr?'Examiner l’offre':'Review offer'):(fr?'Indisponible':'Unavailable')}</button>
+ {confirm?.brand===o.brand&&<><p>{fr?'Accepter ce contrat exclusif ? Les cadeaux restent votre propriété après expiration.':'Accept this exclusive contract? Gifts remain yours after expiration.'}</p><button disabled={busy||!!pending.current} onClick={()=>void accept(o)}>{fr?'Signer':'Sign contract'}</button><button disabled={busy||!!pending.current} onClick={()=>setConfirm(null)}>{fr?'Annuler':'Cancel'}</button></>}
+ </article>)}</div></>}
+ {notice&&<p role="status">{notice}</p>}{pending.current&&!busy&&<button onClick={()=>void accept()}>{fr?'Réessayer':'Retry same request'}</button>}
+ <button disabled={busy||!!pending.current} onClick={()=>setReload(n=>n+1)}>{fr?'Actualiser':'Refresh'}</button>
+ </>}</section>;
+}
