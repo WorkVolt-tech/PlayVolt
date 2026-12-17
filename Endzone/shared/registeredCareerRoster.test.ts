@@ -133,3 +133,37 @@ describe('frozen human lifestyle',()=>{
   expect(()=>adaptLockedRoster(snap)).toThrow('INVALID_LIFESTYLE_SNAPSHOT');
  });
 });
+
+describe('AI personal equipment and lifestyle',()=>{
+ it('merges owned gear and sponsor loans once per slot, freezes match appearance and morale',()=>{
+  const snap=fixture(),p=snap.home.find(x=>x.position==='QB')!;
+  p.rating=95;
+  p.aiOwnedGear={helmet:'aegis-titan',gloves:'apex-command'};
+  p.aiSponsorGear='apex-helmet';
+  p.aiLifestyle={personality:'flashy',inputs:{vehicleComfort:6,vehiclePrestige:9,homeComfort:10,homePrestige:10,homeStability:9}};
+  const {session}=createRegisteredCareerSession(snap,42),player=session.career.rosters.home.find(x=>x.id===p.id)!;
+  expect(player.appearance?.helmet).toBe('#e5c173');
+  expect(player.appearance?.gloves).toBe('#e8c66f');
+  expect(player.ratings.speed).toBeLessThanOrEqual(100);
+  expect(player.behavior?.morale).toBeGreaterThan(70);
+  expect(player.ratings.temperament).toBeLessThan(70);
+  p.aiOwnedGear={};p.aiSponsorGear=null;p.aiLifestyle.inputs.homeComfort=0;
+  expect(player.appearance?.helmet).toBe('#e5c173');
+  expect(player.appearance?.gloves).toBe('#e8c66f');
+  expect(player.behavior?.morale).toBeGreaterThan(70);
+ });
+ it('rejects wrong-slot, incompatible or human-bound AI equipment and malformed mood inputs',()=>{
+  const snap=fixture(),p=snap.home.find(x=>x.position==='QB')!;
+  p.rating=95;
+  p.aiOwnedGear={helmet:'apex-command'};
+  expect(()=>adaptLockedRoster(snap)).toThrow('INVALID_EQUIPMENT');
+  p.aiOwnedGear={cleats:'arcstrike-k'};
+  expect(()=>adaptLockedRoster(snap)).toThrow('INVALID_EQUIPMENT');
+  p.aiOwnedGear=null;
+  p.aiLifestyle={personality:'humble',inputs:{vehicleComfort:11,vehiclePrestige:0,homeComfort:0,homePrestige:0,homeStability:0}};
+  expect(()=>adaptLockedRoster(snap)).toThrow('INVALID_LIFESTYLE_SNAPSHOT');
+  p.aiLifestyle=null;
+  snap.away.find(x=>x.contractId!==null)!.aiOwnedGear={helmet:'ironfield-helmet'};
+  expect(()=>adaptLockedRoster(snap)).toThrow('INVALID_ATHLETE_BINDING');
+ });
+});
