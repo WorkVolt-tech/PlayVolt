@@ -93,8 +93,9 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  }
  if(scoring)return finish('kick-missed',attack==='extra-point'?{kind:'try',points:0}:{kind:'field-goal',made:false,missSpot:clamp(originX,1,99),elapsed:Math.ceil(tick*TICK_SECONDS)},kicker.id);
  const resultAt=(spot:number,elapsed:number,kickingRecovery=false,fumbleBoundary?:FumbleBoundary):Result=>({kind:kickoff?'kickoff':'punt',spot:clamp(spot,0,100),elapsed,...(kickingRecovery?{kickingRecovery:true}:{}),...(fumbleBoundary?{fumbleBoundary}:{})});
- let loose:{vx:number;vy:number;start:number;muff:boolean;originX:number}|null=null;
- const drop=(muff:boolean)=>{loose={vx:(random()-.5)*6,vy:(random()-.5)*6,start:tick,muff,originX:ball.x};ball={x:ball.x,y:ball.y,holder:null,flight:false,loose:true};emit('fumble',returner.id);frame();};
+ type LooseKick={vx:number;vy:number;start:number;muff:boolean;originX:number};
+ const looseState:{current:LooseKick|null}={current:null};
+ const drop=(muff:boolean)=>{looseState.current={vx:(random()-.5)*6,vy:(random()-.5)*6,start:tick,muff,originX:ball.x};ball={x:ball.x,y:ball.y,holder:null,flight:false,loose:true};emit('fumble',returner.id);frame();};
  if((landing.x-goal)*d>=0){ball={x:goal,y:clamp(landing.y,0,FIELD_WIDTH),holder:null,flight:false};return finish('touchback',resultAt(goal,0));}
  // A muff requires a receiving player within fielding reach; untouched punts remain downed.
  if(dist(returner,ball)>2.5)return finish('whistle',resultAt(ball.x,Math.ceil(duration*TICK_SECONDS)));
@@ -102,26 +103,26 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  if(ball.x>0&&ball.x<100&&random()<clamp(.012+(75-returner.rating.skill)*.001,.005,.10))drop(true);
  else {ball={x:returner.x,y:returner.y,holder:returner.id,flight:false};emit('return',returner.id);frame();}
  for(tick=duration+1;tick<=duration+125;tick++){
-  if(loose){
+  if(looseState.current){
    resetContactPoses(players);
-   const next={x:ball.x+loose.vx*TICK_SECONDS,y:ball.y+loose.vy*TICK_SECONDS};
-   const exit=looseBallExit(ball,next,returner.team,loose.originX);
+   const next={x:ball.x+looseState.current.vx*TICK_SECONDS,y:ball.y+looseState.current.vy*TICK_SECONDS};
+   const exit=looseBallExit(ball,next,returner.team,looseState.current.originX);
    if(exit){
     ball={x:exit.x,y:exit.y,holder:null,flight:false};
     const elapsed=Math.ceil((tick-duration)*TICK_SECONDS);
     // A muff is not possession: a kick exiting the receiving end zone is a touchback.
-    if(loose.muff&&exit.boundary?.kind==='safety')return finish('touchback',resultAt(goal,elapsed));
+    if(looseState.current.muff&&exit.boundary?.kind==='safety')return finish('touchback',resultAt(goal,elapsed));
     return finish(exit.boundary?.kind??'out-of-bounds',resultAt(exit.spot,elapsed,false,exit.boundary));
    }
    ball={...next,holder:null,flight:false,loose:true};
-   loose.vx*=.83;loose.vy*=.83;
+   looseState.current.vx*=.83;looseState.current.vy*=.83;
    for(const p of players)step(p,ball,.92);
    separatePlayers(players);
    const candidates=[...players].sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id));
-   if(tick-loose.start>=3&&(dist(candidates[0],ball)<=1.35||tick-loose.start>=25||tick===duration+125)){
-    const recovered=candidates[0],spot=ball.x,wasMuff=loose.muff;
+   if(tick-looseState.current.start>=3&&(dist(candidates[0],ball)<=1.35||tick-looseState.current.start>=25||tick===duration+125)){
+    const recovered=candidates[0],spot=ball.x,wasMuff=looseState.current.muff;
     recovered.ballPose='recover';recovered.ballPoseUntil=tick+5;recovered.ballPoseAngle=Math.atan2(ball.y-recovered.y,ball.x-recovered.x)*180/Math.PI;
-    ball={x:recovered.x,y:recovered.y,holder:recovered.id,flight:false};loose=null;
+    ball={x:recovered.x,y:recovered.y,holder:recovered.id,flight:false};looseState.current=null;
     recovered.vx=0;recovered.vy=0;
     // Kicking-team recovery is dead here (including muffed punts). No advance in this rules slice.
     if(recovered.team===m.possession){
