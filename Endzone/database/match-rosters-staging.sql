@@ -75,6 +75,7 @@ begin
  if exists(select 1 from endzone_private.endzone_match_roster_locks where franchise_user in(p_home,p_away)) then raise exception 'ROSTER_LOCKED';end if;
  -- One statement snapshot for both rosters, including their current health/attributes.
  select jsonb_build_object('matchId',p_match,'homeUser',p_home,'awayUser',p_away,
+ 'leadership',jsonb_build_object('home',(select jsonb_build_object('attributes',c.attributes,'skills',c.skills) from public.endzone_coaches c where c.user_id=p_home),'away',(select jsonb_build_object('attributes',c.attributes,'skills',c.skills) from public.endzone_coaches c where c.user_id=p_away)),
  'home',endzone_private.endzone_capture_roster_team(p_match,p_home,'home'),
  'away',endzone_private.endzone_capture_roster_team(p_match,p_away,'away')) into j;
  if jsonb_array_length(j->'home') not between 22 and 53 or jsonb_array_length(j->'away') not between 22 and 53 then raise exception 'INVALID_ROSTER';end if;
