@@ -483,3 +483,7 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ### Direction lock when opening skill icons while running
 - Owner narrowed repeat glitch to accidental icon-bar/menu opening during movement. Prior reset omitted the non-pausing skill picker. Separate UI input gate now includes picker/armory/world/pause panels, resets direction sources and queued actions on open/close, stops ordinary horizontal momentum immediately while preserving combat impulses, and blocks gameplay press while selection open. Capture panel gestures, require fresh key press rather than auto-repeat; network pause also rejects new presses. Skill strip world simulation remains active. Browser regression for left/right, release within strip, and repeated key after closing. Previous runtime and Android workflows failed; exact failure causes and this commit's CI/deployment not yet verified. No main/DB changes.
+
+
+### Sprite exporter (owner request)
+- Added a standalone `sprite-exporter.html` Vite entry reusing the real `drawHero`, gear catalogue, shared attack definitions and remote pose adapter. Custom body/hair/skin/equipment, movement and weapon attack previews, transparent PNG, fixed-cell PNG atlas + JSON and palette GIF exports. No gameplay, account, or database changes. Browser rendering, build, download and GIF decoding validation still pending; no production approval or main merge. Preview path `/sprite-exporter.html` after successful deployment.
