@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {makeStartingRoster,validateRoster} from './coachRoster';
 import {createMatch,settle,type Match} from './football';
-import {aiCareerRoster,newCareerState,chooseCareerLineup,resolveCareerScrimmage} from './careerScrimmage';
+import {aiCareerRoster,newCareerState,chooseCareerLineup,resolveCareerScrimmage,recordMisconduct} from './careerScrimmage';
 const start=():Match=>settle(createMatch(),{kind:'kickoff',spot:25,elapsed:0}).match;
 const setup=()=>newCareerState({home:aiCareerRoster('home-franchise',makeStartingRoster()),away:aiCareerRoster('away-franchise',makeStartingRoster())});
 const opts={offense:'inside-run',defense:'zone',seed:123} as const;
@@ -13,3 +13,17 @@ describe('career roster scrimmage adapter',()=>{
 });
 
 it('refuses a lineup with fewer than eleven medically eligible players',()=>{const s=setup();s.rosters.home.slice(10).forEach(p=>p.health.injury={type:'concussion',severity:'serious',remainingMatches:5,cleared:false});expect(()=>chooseCareerLineup(start(),s.rosters)).toThrow('NO_ELIGIBLE_PLAYER:home:');});
+
+describe('career misconduct history',()=>{
+ it('deduplicates flags, binds athletes and never assumes deliberate intent',()=>{
+  const state=setup(),line=chooseCareerLineup(start(),state.rosters);
+  const slot=line.find(x=>x.team==='home')!;
+  const base={tick:2,kind:'penalty' as const,player:slot.slot,spot:25,foul:{code:'offensive-holding' as const,team:slot.team,player:slot.slot,spot:25}};
+  const records=recordMisconduct(state.rosters,line,{seed:1,frames:[],events:[base,base,{...base,tick:3,foul:{...base.foul,code:'unsportsmanlike',intent:'deliberate'}}],result:{kind:'dead-ball',spot:25,elapsed:1},endReason:'penalty'},1);
+  expect(records.map(r=>r.athleteId)).toEqual([slot.athleteId,slot.athleteId]);
+  expect(records.map(r=>r.intent)).toEqual(['undetermined','deliberate']);
+  const p=state.rosters.home.find(p=>p.id===slot.athleteId)!;
+  expect(p.behavior?.flags).toBe(2);expect(p.behavior?.personalFlags).toBe(1);expect(p.behavior?.deliberateFlags).toBe(1);
+  expect(p.behavior?.frustration).toBe(8);
+ });
+});
