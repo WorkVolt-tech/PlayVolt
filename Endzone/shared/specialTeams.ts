@@ -31,13 +31,17 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  kicker.role=attack==='punt'?'P':'K';
  if(!options.ratings?.O1)kicker.rating={speed:56,acceleration:55,strength:attack==='punt'?78:75,skill:78};
  const originX=attack==='extra-point'?goal-d*15:kickoff?m.ball:clamp(m.ball-d*(scoring?7:14),-9,109);
+ if(attack==='extra-point'){
+  const line=originX+d*7,offset=line-m.ball;
+  for(const p of players)p.x=clamp(p.x+offset,-9,109);
+ }
  kicker.x=originX;kicker.y=center;
  const baseRange=scoring?51+random()*14:kickoff?60+random()*14:39+random()*16;
  const range=baseRange*(options.ratings?.O1?(.8+kicker.rating.strength*.004):1);
  const landing={x:originX+d*range,y:center+(random()-.5)*(scoring?10:22)*(options.ratings?.O1?(1.25-kicker.rating.skill*.005):1)};
  const duration=scoring?36:kickoff?43:40;
  // Scrimmage kicks have a short protection/approach phase before release.
- const releaseTick=kickoff?0:attack==='punt'?12:9;
+ const releaseTick=kickoff?0:attack==='punt'?18:10;
  const flightEnd=releaseTick+duration;
  const blockRandom=rng((seed^0x424c4f43)>>>0),checkedBlock=new Set<string>();
  const foulRandom=rng((seed^0x4b49434b)>>>0);let checkedKicker=false;
@@ -61,7 +65,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  for(tick=1;tick<=flightEnd;tick++){
   const progress=clamp((tick-releaseTick)/duration,0,1);
   // Low initial trajectory gives a legal blocking window near the line.
-  const height=4*(scoring?12:kickoff?14:16)*progress*(1-progress)*Math.min(1,progress/.16);
+  const height=4*(scoring?12:kickoff?14:16)*progress*(1-progress)*(kickoff?1:Math.min(1,progress/.16));
   ball=tick<=releaseTick?{x:originX,y:center,holder:kicker.id,flight:false}:{x:clamp(originX+(landing.x-originX)*progress,-10,110),y:center+(landing.y-center)*progress,holder:null,flight:true,height};
   if(tick===releaseTick+1){kicker.ballPose='kick';kicker.ballPoseUntil=tick+7;kicker.ballPoseAngle=Math.atan2(landing.y-center,landing.x-originX)*180/Math.PI;emit('kick',kicker.id);}
   if(tick>=releaseTick+8){delete kicker.ballPose;delete kicker.ballPoseUntil;delete kicker.ballPoseAngle;}
@@ -80,7 +84,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
    for(const p of receivers)step(p,kicker,engaged.has(p.id)?.18:.85);
   }
   separatePlayers(players);
-  if(!kickoff&&tick>releaseTick&&tick<=releaseTick+8){
+  if(!kickoff&&tick>releaseTick&&tick<=releaseTick+8&&(ball.x-(originX+d*(attack==='punt'?14:7)))*d<=.25){
    const rushers=receivers.filter(p=>!engaged.has(p.id)&&!checkedBlock.has(p.id));
    for(const p of rushers){
     const jump=p.rating.jumping??p.rating.acceleration;
@@ -115,8 +119,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
     // down a kicking-team recovery short of the line to gain turns over on downs.
     const elapsed=Math.ceil(tick*TICK_SECONDS),spot=clamp(ball.x,0,100);
     if(attack==='extra-point')return finish('whistle',{kind:'try',points:0},recovery?.id);
-    if(recovery?.team===m.possession&&(spot-m.ball)*d<=0)return finish('whistle',{kind:'dead-ball',spot,elapsed},recovery.id);
-    if(recovery?.team===m.possession&&(spot-m.ball)*d>0)return finish('whistle',{kind:'dead-ball',spot,elapsed},recovery.id);
+    if(recovery?.team===m.possession)return finish('whistle',{kind:'dead-ball',spot,elapsed},recovery.id);
     return finish('whistle',{kind:'turnover',spot,elapsed},recovery?.id);
    }
   }
