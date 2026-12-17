@@ -1,5 +1,5 @@
 // Trusted durable session -> private SQL settlement payload. No public API.
-import {advanceBehaviorProgress,freshBehaviorProgress} from '../shared/behaviorProgress';
+import {advanceBehaviorProgress,freshBehaviorProgress,advanceCoachRelationship,freshCoachRelationship} from '../shared/behaviorProgress';
 import {careerRewardPlan} from './careerSettlement';
 import type {CareerSession} from './careerSession';
 import {adaptLockedRoster,type LockedMatchRoster} from './registeredCareerRoster';
@@ -18,7 +18,10 @@ export function registeredSettlementPayload(snapshot:LockedMatchRoster,s:CareerS
    total+=plays;
    const evidence={plays,flags:next.behavior?.flags??0,personalFlags:next.behavior?.personalFlags??0,deliberateFlags:next.behavior?.deliberateFlags??0,disqualified:!!next.disqualified};
    const behavior=advanceBehaviorProgress(p.behaviorProgress??freshBehaviorProgress(),evidence);
-   players.push({id:p.id,plays,health:structuredClone(next.health),behaviorEvidence:evidence,behaviorProgress:behavior});
+   const prior=p.relationship??freshCoachRelationship();
+   const matchTrust=next.behavior?.trust??prior.trust;
+   const relationship=advanceCoachRelationship(prior,plays,matchTrust);
+   players.push({id:p.id,plays,health:structuredClone(next.health),behaviorEvidence:evidence,behaviorProgress:behavior,relationshipEvidence:{matchTrust},relationship});
   }
   if(total!==11*plan.final.playNumber)throw Error('INCOMPLETE_PARTICIPATION');
  }
