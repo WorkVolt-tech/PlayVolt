@@ -1,6 +1,6 @@
 // Server-only room state; clients receive projectRoom(), never the stored state.
 // The transport must authenticate principals and serialize transitions.
-export const plays = { offense: ['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','punt','field-goal','kickoff','extra-point','two-point'], defense: ['zone','man'] } as const;
+export const plays = { offense: ['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','punt','field-goal','kickoff','extra-point','two-point'], defense: ['zone','man'] } as const;
 export type Side = keyof typeof plays;
 export type Play = typeof plays[Side][number];
 type Picks = Partial<Record<Side,Play>>;
