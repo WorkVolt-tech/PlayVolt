@@ -7,7 +7,7 @@ export type Down = 1|2|3|4;
 export type Quarter = 1|2|3|4;
 export type Match = {
  phase:Phase; possession:Team; openingReceiver:Team; ball:number; lineToGain:number;
- down:Down; quarter:Quarter; careerOvertime?:boolean; overtimePeriod?:number; seconds:number; quarterSeconds:number;
+ down:Down; quarter:Quarter; careerOvertime?:boolean; overtimePeriod?:number; forfeit?:{loser:Team;actualScore:Record<Team,number>}; seconds:number; quarterSeconds:number;
  score:Record<Team,number>; timeouts:Record<Team,number>; playNumber:number;
 };
 export type Result =
