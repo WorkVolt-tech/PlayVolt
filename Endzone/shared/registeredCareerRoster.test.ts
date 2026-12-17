@@ -82,3 +82,21 @@ describe('registered AI gear',()=>{
   expect(human.appearance).toEqual({});
  });
 });
+
+describe('sponsor loan snapshot',()=>{
+ it('applies active eligible sponsor gear only to AI athletes and freezes appearance',()=>{
+  const snap=fixture(),p=snap.home.find(p=>p.position==='QB')!;
+  p.rating=95;p.aiSponsorGear='apex-command';
+  const result=createRegisteredCareerSession(snap,42),player=result.session.career.rosters.home.find(x=>x.id===p.id)!;
+  expect(player.appearance?.gloves).toBeDefined();
+  const frozen=structuredClone(player.appearance);
+  p.aiSponsorGear=null;expect(player.appearance).toEqual(frozen);
+ });
+ it('rejects incompatible or fabricated gear and human loan bindings',()=>{
+  const snap=fixture(),p=snap.home.find(p=>p.position==='QB')!;
+  p.aiSponsorGear='not-a-catalog-id';expect(()=>adaptLockedRoster(snap)).toThrow('INVALID_AI_SPONSOR_GEAR');
+  p.aiSponsorGear='arcstrike-k';expect(()=>adaptLockedRoster(snap)).toThrow('INVALID_AI_SPONSOR_GEAR');
+  p.aiSponsorGear=null;snap.away.find(p=>p.contractId!==null)!.aiSponsorGear='ironfield-helmet';
+  expect(()=>adaptLockedRoster(snap)).toThrow('INVALID_ATHLETE_BINDING');
+ });
+});
