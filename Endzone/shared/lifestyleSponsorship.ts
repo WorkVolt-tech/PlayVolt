@@ -1,3 +1,4 @@
+import {aiEquipmentLevel} from './equipment';
 import {VEHICLES} from './vehicles';
 import {PROPERTIES} from './properties';
 export const LIFESTYLE_PROGRAMS=[
@@ -71,4 +72,8 @@ export const LIFESTYLE_PROGRAMS=[
 export function lifestyleOffers(level:number,matches:number,active:boolean,ownedVehicles:readonly string[],ownedProperties:readonly string[],budgets:Readonly<Record<string,number>>){
  if(!Number.isInteger(level)||level<1||level>100||!Number.isSafeInteger(matches)||matches<0)throw Error('INVALID_SPONSOR_PROFILE');
  return LIFESTYLE_PROGRAMS.map(p=>{const gift=(p.kind==='vehicle'?VEHICLES:PROPERTIES).find(x=>x.id===p.giftId)!;const remaining=budgets[p.brand]??0;const owned=(p.kind==='vehicle'?ownedVehicles:ownedProperties).includes(gift.id);const giftId=!owned&&remaining>=p.cashCents+gift.priceCents?gift.id:null;return {...p,giftId,giftValueCents:giftId?gift.priceCents:0,eligible:!active&&level>=p.minLevel&&matches>=p.minMatches&&remaining>=p.cashCents};});
+}
+
+export function aiLifestyleOffers(rating:number,matches:number,active:boolean,ownedVehicles:readonly string[],ownedProperties:readonly string[],budgets:Readonly<Record<string,number>>){
+ return lifestyleOffers(aiEquipmentLevel(rating),matches,active,ownedVehicles,ownedProperties,budgets);
 }
