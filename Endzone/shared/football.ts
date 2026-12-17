@@ -11,7 +11,7 @@ export type Match = {
  score:Record<Team,number>; timeouts:Record<Team,number>; playNumber:number;
 };
 export type FumbleBoundary={team:Team;kind:'safety'|'touchback'};
-export type PenaltyCode='false-start'|'offside'|'offensive-holding'|'defensive-holding';
+export type PenaltyCode='false-start'|'offside'|'offensive-holding'|'defensive-holding'|'facemask'|'unnecessary-roughness'|'roughing-passer'|'unsportsmanlike';
 export type Penalty={code:PenaltyCode;team:Team;player:string;spot:number};
 export type Result =
  | {kind:'penalty';foul:Penalty;elapsed:number}
@@ -107,17 +107,18 @@ export function settle(m:Match,event:Result):Settlement{
  }else switch(event.kind){
  case 'penalty':{
    const f=event.foul;
-   if(m.phase!=='scrimmage'||!f||!['false-start','offside','offensive-holding','defensive-holding'].includes(f.code)||!f.player)throw new Error('INVALID_PENALTY');
+   if(m.phase!=='scrimmage'||!f||!['false-start','offside','offensive-holding','defensive-holding','facemask','unnecessary-roughness','roughing-passer','unsportsmanlike'].includes(f.code)||!f.player)throw new Error('INVALID_PENALTY');
    checkSpot(f.spot);
-   const offensive=f.code==='false-start'||f.code==='offensive-holding';
-   if(f.team!==(offensive?team:other))throw new Error('INVALID_PENALTY_TEAM');
-   const nominal=f.code==='offensive-holding'?10:5;
+   const personal=['facemask','unnecessary-roughness','roughing-passer','unsportsmanlike'].includes(f.code);
+   const offensive=personal?f.team===team:f.code==='false-start'||f.code==='offensive-holding';
+   if(f.team!==(offensive?team:other)||(f.code==='roughing-passer'&&offensive))throw new Error('INVALID_PENALTY_TEAM');
+   const nominal=personal?15:f.code==='offensive-holding'?10:5;
    const toward=offensive?-direction(team):direction(team);
    const base=m.ball;
    const distance=toward===1?100-base:base;
    const yards=nominal>distance/2?distance/2:nominal;
    const spot=base+toward*yards;
-   if(!offensive&&(f.code==='defensive-holding'||direction(team)*(spot-m.lineToGain)>=0)){
+   if(!offensive&&(personal||f.code==='defensive-holding'||direction(team)*(spot-m.lineToGain)>=0)){
      next=drive(next,team,spot);outcome='first-down';
    }else{next={...next,ball:spot};outcome='penalty';}
    break;
