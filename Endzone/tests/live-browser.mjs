@@ -40,6 +40,16 @@ try{
  if(health.events)await waitUntil(()=>[home,away,watch].every(page=>events.get(page).connections>0),'Expected all three room event connections');
  await home.getByRole('button',{name:'Inside run',exact:true}).click();await away.getByRole('button',{name:'Zone',exact:true}).click();
  const ready=p=>p.getByRole('button',{name:'Ready for next play',exact:true});
+ const accept=p=>p.getByRole('button',{name:/^Accept penalty/});
+ // Wait for either a settled play or a legal coach penalty choice. The replay
+ // and scoreboard assertions below remain mandatory in both branches.
+ await Promise.any([ready(home),ready(away),accept(home),accept(away)].map(l=>l.waitFor({timeout:35000})));
+ if(await accept(home).isVisible()||await accept(away).isVisible()){
+  const deciding=await accept(home).isVisible()?home:away,other=deciding===home?away:home;
+  assert.equal(await accept(other).count(),0);assert.equal(await accept(watch).count(),0);
+  await accept(deciding).click();
+  console.log('Browser coach penalty decision verified.');
+ }
  await Promise.all([ready(home).waitFor({timeout:35000}),ready(away).waitFor({timeout:35000})]);
  await Promise.all([home.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Ready for next play')?.disabled),away.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Ready for next play')?.disabled)]);
  assert.equal(await home.locator('.practice-score').innerText(),await away.locator('.practice-score').innerText());
