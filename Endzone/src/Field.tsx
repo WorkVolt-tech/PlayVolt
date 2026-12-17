@@ -1,4 +1,5 @@
 import React from 'react';
+import {ballPerspective} from './ballPerspective';
 import {FIELD_WIDTH,type Frame} from '../shared/simulation';
 import {direction,type Match} from '../shared/football';
 import {cameraCenter,playerKey} from './watchCamera';
@@ -8,6 +9,7 @@ const hashes=Array.from({length:99},(_,i)=>i+1);
 export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Match;full:boolean;label:string;followKey?:string}){
  const length=full?120:62,center=cameraCenter(frame,full,followKey);
  const left=full?-10:center-length/2;
+ const ballView=ballPerspective(frame.ball);
  const viewBox=[left,-3,length,FIELD_WIDTH+6].join(' ');
  return <svg className="endzone-field" role="img" aria-label={label} viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
   <defs><pattern id="turf" width="10" height={FIELD_WIDTH} patternUnits="userSpaceOnUse"><rect width="10" height={FIELD_WIDTH} fill="#226347"/><rect width="5" height={FIELD_WIDTH} fill="#286d4b"/></pattern></defs>
@@ -62,9 +64,12 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
     <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
    </g>;
   })}
-  {(frame.ball.height??0)>0&&<ellipse cx={frame.ball.x} cy={frame.ball.y} rx=".4" ry=".22" fill="#102b1d" opacity=".45"/>}
-  <ellipse cx={frame.ball.x} cy={frame.ball.y-(frame.ball.height??0)*1.6} rx=".47" ry=".27" fill="#a95d30" stroke="#fff2ca" strokeWidth=".14"/>
+  {ballView.airborne&&<ellipse cx={frame.ball.x} cy={frame.ball.y} rx={.48*ballView.shadowScale} ry={.26*ballView.shadowScale} fill="#102b1d" opacity={ballView.shadowOpacity}/>}
+  <g transform={`translate(${frame.ball.x} ${frame.ball.y-ballView.offset}) scale(${ballView.scale})`}>
+   {frame.ball.flight&&<ellipse rx=".74" ry=".45" fill="none" stroke="#fff5b7" strokeWidth=".09" opacity=".65"/>}
+   <ellipse rx=".47" ry=".27" fill="#a95d30" stroke="#fff2ca" strokeWidth=".11"/>
+   <path d="M-.19 0h.38 M-.10 -.07v.14 M0 -.07v.14 M.10 -.07v.14" stroke="#ffe8ca" strokeWidth=".035" strokeLinecap="round"/>
+  </g>
   {frame.ball.loose&&<g><circle cx={frame.ball.x} cy={frame.ball.y} r={1.1+.4*Math.abs(Math.sin(frame.tick))} fill="none" stroke="#ffcc55" strokeWidth=".24" strokeDasharray=".5 .3"/><text x={frame.ball.x} y={frame.ball.y-1.8} fontSize="1.1" fontWeight="bold" textAnchor="middle" fill="#fff2b3" stroke="#183128" strokeWidth=".14" paintOrder="stroke">!</text></g>}
-  {frame.ball.flight&&<circle cx={frame.ball.x} cy={frame.ball.y-(frame.ball.height??0)*1.6} r=".8" fill="none" stroke="#fff5b7" strokeWidth=".18"/>}
  </svg>;
 }
