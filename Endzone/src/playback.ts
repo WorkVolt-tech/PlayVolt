@@ -14,5 +14,5 @@ export function sampleFrame(frames:readonly Frame[],tick:number):Frame{
  });
  const holder=a.ball.holder===b.ball.holder?a.ball.holder:null;
  const carrier=holder?players.find(p=>p.id===holder):undefined;
- return {tick,players,ball:{x:carrier?.x??lerp(a.ball.x,b.ball.x,t),y:carrier?.y??lerp(a.ball.y,b.ball.y,t),holder,flight:a.ball.flight||b.ball.flight}};
+ return {tick,players,ball:{x:carrier?.x??lerp(a.ball.x,b.ball.x,t),y:carrier?.y??lerp(a.ball.y,b.ball.y,t),holder,flight:a.ball.flight||b.ball.flight,loose:!holder&&(t<.5?a.ball.loose:b.ball.loose)}};
 }
