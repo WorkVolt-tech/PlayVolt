@@ -1,11 +1,11 @@
 import React from 'react';
 import {tackleHands,groundedTackler} from './tackleAlignment';
 import {MANUFACTURER_MARKS} from '../shared/manufacturerMarks';
-import type {ManufacturerId} from '../shared/equipment';
+import {MANUFACTURERS,type ManufacturerId} from '../shared/equipment';
 import {ballPerspective} from './ballPerspective';
 import type {PresentationFrame} from './playback';
 import {FIELD_WIDTH} from '../shared/simulation';
-import {direction,type Match} from '../shared/football';
+import {direction,type Match,type Team} from '../shared/football';
 import {cameraCenter,playerKey} from './watchCamera';
 
 function GearMark({brand,x,y,size=.32}:{brand?:ManufacturerId;x:number;y:number;size?:number}){
@@ -21,7 +21,7 @@ function FootballGlyph({scale=1,flight=false}:{scale?:number;flight?:boolean}){
 }
 const lines=Array.from({length:21},(_,i)=>i*5);
 const hashes=Array.from({length:99},(_,i)=>i+1);
-export function Field({frame,match,full,label,followKey}:{frame:PresentationFrame;match:Match;full:boolean;label:string;followKey?:string}){
+export function Field({frame,match,full,label,followKey,sponsors}:{frame:PresentationFrame;match:Match;full:boolean;label:string;followKey?:string;sponsors?:Partial<Record<Team,ManufacturerId|null>>}){
  const length=full?120:62,center=cameraCenter(frame,full,followKey);
  const left=full?-10:center-length/2;
  const ballView=ballPerspective(frame.ball);
@@ -32,6 +32,14 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
   <rect x="0" y="0" width="100" height={FIELD_WIDTH} fill="url(#turf)"/>
   <rect x="-10" y="0" width="10" height={FIELD_WIDTH} fill="#134970"/><rect x="100" y="0" width="10" height={FIELD_WIDTH} fill="#792f42"/>
   <g fill="#e9f6ff" fontSize="3.2" fontWeight="900" textAnchor="middle" letterSpacing=".7"><text transform={'translate(-5 '+FIELD_WIDTH/2+') rotate(-90)'}>ENDZONE</text><text transform={'translate(105 '+FIELD_WIDTH/2+') rotate(90)'}>ENDZONE</text></g>
+  {(['home','away'] as const).map(side=>{
+   const brand=MANUFACTURERS.find(m=>m.id===sponsors?.[side]);if(!brand)return null;
+   const x=side==='home'?22:78;
+   return <g key={side}>
+    {[-2.1,FIELD_WIDTH+1.1].map(y=><g key={y}><rect x={x-10} y={y-.8} width="20" height="1.8" rx=".25" fill="#112536" stroke="#b8c7d4" strokeWidth=".12"/><GearMark brand={brand.id} x={x-8.6} y={y+.1} size={1.15}/><text x={x+.5} y={y+.48} textAnchor="middle" fill="#f5e7c9" fontSize="1.06" fontWeight="800">{brand.name.toUpperCase()}</text></g>)}
+    <text transform={`translate(${side==='home'?-7.7:107.7} ${FIELD_WIDTH/2}) rotate(${side==='home'?-90:90})`} textAnchor="middle" fontSize="1.1" fill="#f4e4bc" fontWeight="700">{brand.name.toUpperCase()}</text>
+   </g>;
+  })}
   <g stroke="#e2f4dc" strokeOpacity=".7" strokeWidth=".16">{lines.map(x=><line key={x} x1={x} y1="0" x2={x} y2={FIELD_WIDTH}/>)}
   {hashes.map(x=><path key={x} d={'M'+x+' 0v.8 M'+x+' '+(FIELD_WIDTH-0.8)+'v.8 M'+x+' 23v.65 M'+x+' '+(FIELD_WIDTH-23.65)+'v.65'}/>)}</g>
   <g fill="#eff9e9" fillOpacity=".8" fontSize="2.2" fontWeight="bold" textAnchor="middle">{lines.filter(x=>x>0&&x<100&&x%10===0).map(x=><g key={x}><text x={x} y="6">{Math.min(x,100-x)}</text><text x={x} y={FIELD_WIDTH-4} transform={'rotate(180 '+x+' '+(FIELD_WIDTH-4)+')'}>{Math.min(x,100-x)}</text></g>)}</g>
@@ -100,7 +108,7 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
       <path d={`M${headX-.42} ${headY} h.84`} stroke={home?'#2479b1':'#a82e40'} strokeWidth=".15"/>
       <path d={`M${headX+.40} ${headY-.27} v.54`} stroke={gear.visor??'#263746'} strokeWidth={gear.visor?'.28':'.16'}/>
       <GearMark brand={gear.brands?.helmet} x={headX-.14} y={headY-.18}/>
-      <GearMark brand={gear.brands?.jersey} x={hipX+.35} y={-.19} size={.37}/>
+      <GearMark brand={gear.brands?.jersey} x={hipX+.35} y={-.19} size={.37}/><GearMark brand={sponsors?.[p.team]??undefined} x={hipX+.35} y={.23} size={.34}/>
       {carrier&&<g transform="translate(.18 .44)"><FootballGlyph scale={.88}/></g>}
      </g>
      <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
@@ -130,7 +138,7 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
      {carrier&&<g transform={`translate(${move==='stiff-arm'?.55:braced?.78:receiving||handoff?1.05:throwing?rightHand:recovering?1.1:.36} ${move==='stiff-arm'?.45:braced?.42:receiving||handoff?0:throwing?rightY:recovering?0:.48}) rotate(${receiving||handoff?90:0})`}><FootballGlyph scale={.88}/></g>}
      <ellipse cx={.38+bob} rx=".57" ry=".53" fill={helmet} stroke="#13283c" strokeWidth=".12"/>
      {gear['wrist-arm']&&<path d="M.32 -.87l.15 .2 M.32 .87l.15 -.2" stroke={gear['wrist-arm']} strokeWidth=".24"/>}
-     <GearMark brand={gear.brands?.helmet} x={.24+bob} y={-.18}/><GearMark brand={gear.brands?.jersey} x={-.32} y={-.36} size={.37}/>
+     <GearMark brand={gear.brands?.helmet} x={.24+bob} y={-.18}/><GearMark brand={gear.brands?.jersey} x={-.32} y={-.36} size={.37}/><GearMark brand={sponsors?.[p.team]??undefined} x={-.32} y={.36} size={.34}/>
      <path d="M-.06 0H.83" stroke={home?'#2479b1':'#a82e40'} strokeWidth=".18"/><path d="M.82 -.32v.64" stroke={gear.visor??'#263746'} strokeWidth={gear.visor?'.32':'.17'}/>
     </g>
     {(down||stumble||miss||diving)&&<path d="M-1.6 -.65l-.5 -.3 M-1.75 0h-.55 M-1.6 .65l-.5 .3" stroke="#f4e4c0" strokeWidth=".18" opacity=".85"/>}
