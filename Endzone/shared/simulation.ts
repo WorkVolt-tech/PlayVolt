@@ -5,7 +5,7 @@ export type Defense='zone'|'man';
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
 export type Rating={speed:number;acceleration:number;strength:number;skill:number};
-export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss';contactTarget?:string};
+export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff';ballPoseUntil?:number;ballPoseAngle?:number};
 export type Ball=Point&{holder:string|null;flight:boolean};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
 export type SimEvent={tick:number;kind:'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'touchback';player?:string;spot:number};
@@ -114,6 +114,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const contactLog=new Map<string,Contact>();
  const recordContact=(a:Athlete,b:Athlete,intensity:number)=>{if(!o.trackContacts)return;const key=[a.id,b.id].sort().join(':');const previous=contactLog.get(key);if(!previous||previous.intensity<intensity)contactLog.set(key,{a:a.id,b:b.id,intensity});};
  const emit=(kind:SimEvent['kind'],p?:Athlete,spot=ball.x)=>events.push({tick,kind,player:p?.id,spot:clamp(spot,0,100)});
+ const gesture=(p:Athlete,pose:NonNullable<Athlete['ballPose']>,target:Point,duration:number)=>{
+  p.ballPose=pose;p.ballPoseUntil=tick+duration;p.ballPoseAngle=Math.atan2(target.y-p.y,target.x-p.x)*180/Math.PI;
+ };
  const frame=()=>frames.push({tick,players:players.map(({rating:_,...p})=>({...p})),ball:{...ball}});
  const attach=()=>{if(holder)ball={x:holder.x,y:holder.y,holder:holder.id,flight:false}};
  const finish=(kind:SimEvent['kind'],p?:Athlete,incomplete=false):Replay=>{
@@ -135,6 +138,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  for(tick=1;tick<=MAX_TICKS;tick++){
    const t=tick*TICK_SECONDS;
    engaged.clear();resetContactPoses(players);
+   for(const p of players)if((p.ballPoseUntil??0)<=tick){delete p.ballPose;delete p.ballPoseUntil;delete p.ballPoseAngle;}
    // Assign each lineman a unique nearby defender; contact slows the defender, not teleports either player.
    const liveRun=holder!==null&&holder!==qb;
    const available=[...def.slice(0,7)];
@@ -177,7 +181,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    }
    separatePlayers(players);
    if(holder===qb&&!attempted){
-     if(o.offense==='inside-run'&&tick>=3&&dist(qb,rb)<=2.25){holder=rb;attempted=true;attach();emit('handoff',rb);}
+     if(o.offense==='inside-run'&&tick>=3&&dist(qb,rb)<=2.25){gesture(qb,'handoff',rb,4);gesture(rb,'receive',qb,4);holder=rb;attempted=true;attach();emit('handoff',rb);}
      if(o.offense==='short-pass'&&tick>=15){
        const eligible=[...receivers,rb].filter(p=>(p.x-m.ball)*d>1);
        if(eligible.length){
@@ -187,6 +191,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
          const error=(100-qb.rating.skill)*.045;
          const target={x:clamp(p.x+p.vx*duration*TICK_SECONDS+(random()-.5)*error,-9,109),y:clamp(p.y+p.vy*duration*TICK_SECONDS+(random()-.5)*error,-.25,FIELD_WIDTH+.25)};
          flight={from:{x:qb.x,y:qb.y},to:target,target:p.id,start:tick,duration};
+         gesture(qb,'throw',target,6);gesture(p,'receive',qb,Math.max(3,duration+2));
          emit('throw',qb);holder=null;attempted=true;ball={x:qb.x,y:qb.y,holder:null,flight:true};
        }
      }
@@ -198,8 +203,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        const rec:Athlete=off.find(p=>p.id===f.target)!;
        const defender=nearest(ball,def);
        const dr=dist(ball,defender),rr=dist(ball,rec);
-       if(dr<=1.65&&(rr>1.9||random()<clamp(.15+(defender.rating.skill-rec.rating.skill)*.008,.05,.65))){holder=defender;turned=true;flight=null;attach();emit('interception',defender);}
-       else if(rr<=2.0&&random()<clamp(.45+rec.rating.skill*.005-(dr<2?.18:0),.1,.98)){holder=rec;flight=null;attach();emit('catch',rec);}
+       if(dr<=1.65&&(rr>1.9||random()<clamp(.15+(defender.rating.skill-rec.rating.skill)*.008,.05,.65))){gesture(defender,'receive',f.from,5);delete rec.ballPose;holder=defender;turned=true;flight=null;attach();emit('interception',defender);}
+       else if(rr<=2.0&&random()<clamp(.45+rec.rating.skill*.005-(dr<2?.18:0),.1,.98)){gesture(rec,'receive',f.from,5);holder=rec;flight=null;attach();emit('catch',rec);}
        else{flight=null;ball.flight=false;return finish('incomplete',rec,true);}
      }
    }
