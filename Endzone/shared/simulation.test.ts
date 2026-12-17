@@ -149,3 +149,24 @@ describe('deflected forward passes',()=>{
   expect(contestCatch([p,q],[d],b,()=>.999)).toBeNull();
  });
 });
+
+describe('play-action pass',()=>{
+ it('retains quarterback possession during a fake and permits a legal later pass in either direction',()=>{
+  for(const team of ['home','away'] as const){
+   const m={...start(team==='home'?35:65),possession:team,lineToGain:team==='home'?45:55};
+   let fakes=0,passes=0;
+   for(let seed=0;seed<48;seed++){
+    const options:Options={offense:'play-action',defense:seed%2?'zone':'man',seed};
+    const r=simulateScrimmage(m,options);
+    expect(r).toEqual(simulateScrimmage(m,options));
+    expect(()=>settle(m,r.result)).not.toThrow();
+    expect(r.events.filter(e=>e.kind==='throw').length).toBeLessThanOrEqual(1);
+    expect(r.events.some(e=>e.kind==='handoff')).toBe(false);
+    const fake=r.events.find(e=>e.kind==='fake-handoff'),pass=r.events.find(e=>e.kind==='throw');
+    if(fake){fakes++;expect(r.frames.find(f=>f.tick===fake.tick)?.ball.holder).toBe('O1');}
+    if(pass){passes++;expect(pass.tick).toBeGreaterThanOrEqual(17);if(fake)expect(pass.tick).toBeGreaterThan(fake.tick);expect((pass.spot-m.ball)*(team==='home'?1:-1)).toBeLessThan(0);}
+   }
+   expect(fakes).toBeGreaterThan(0);expect(passes).toBeGreaterThan(0);
+  }
+ });
+});
