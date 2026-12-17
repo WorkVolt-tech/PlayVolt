@@ -99,7 +99,7 @@ begin
  summary:=jsonb_build_object('seasonId',p_season,'yearsAdvanced',1,'teams',cardinality(teams),'humanContractsPaid',human_count,'humanSalaryCents',human_total,'aiSalaryCents',ai_total,'contractsExpired',expired_count);
  update endzone_private.endzone_league_rollovers r set result=summary where r.season_id=p_season;
  return summary;
-end$;
+end$$;
 revoke all on function endzone_private.endzone_guard_previous_rollover(),endzone_private.endzone_guard_pending_rollover_roster(),endzone_private.endzone_rollover_league_season(uuid) from public,anon,authenticated;
 do $$begin if exists(select 1 from pg_roles where rolname='service_role') then
  execute 'revoke all on endzone_private.endzone_league_rollovers,endzone_private.endzone_franchise_season_years from service_role';
