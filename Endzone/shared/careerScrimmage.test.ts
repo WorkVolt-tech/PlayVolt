@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {makeStartingRoster,validateRoster} from './coachRoster';
 import {createMatch,settle,type Match} from './football';
-import {changeBench} from './coachDiscipline';
+import {changeBench,intervene,baselineLeadership,validLeadership} from './coachDiscipline';
 import {aiCareerRoster,newCareerState,chooseCareerLineup,resolveCareerScrimmage,recordMisconduct} from './careerScrimmage';
 const start=():Match=>settle(createMatch(),{kind:'kickoff',spot:25,elapsed:0}).match;
 const setup=()=>newCareerState({home:aiCareerRoster('home-franchise',makeStartingRoster()),away:aiCareerRoster('away-franchise',makeStartingRoster())});
@@ -86,5 +86,21 @@ describe('bench personality reactions',()=>{
   const back=changeBench(resisted.state,m,'home',{requestId:'reaction-test-02',athleteId:p.id,afterPlay:0,action:'reinstate'});
   expect(back.receipt.moraleDelta).toBe(0);
   expect(back.receipt.trustDelta).toBe(0);
+ });
+});
+
+describe('coach leadership effects',()=>{
+ it('uses actual leadership and learned skills, not a fixed baseline',()=>{
+  const s=setup(),m={...start(),playNumber:0},p=s.rosters.home[0];
+  p.behavior={frustration:40,flags:0,personalFlags:0,deliberateFlags:0,recent:[],morale:60,trust:60};
+  const rookie=baselineLeadership(),expert=baselineLeadership();
+  expert.attributes.leadership=100;expert.skills={'Motivator':3,'Team Builder':3,'Pressure Manager':3,'Discipline Master':3,'Locker Room Leader':3};
+  const cmd={requestId:'leadership-test-01',athleteId:p.id,afterPlay:0,action:'encourage' as const};
+  const low=intervene(s,m,'home',rookie,cmd),high=intervene(s,m,'home',expert,cmd);
+  expect(high.receipt.moraleDelta).toBeGreaterThan(low.receipt.moraleDelta);
+  expect(high.receipt.trustDelta).toBeGreaterThan(low.receipt.trustDelta);
+  expect(validLeadership(expert)).toBe(true);
+  expect(validLeadership({...expert,skills:{Motivator:4}})).toBe(false);
+  expect(s.rosters.home[0].behavior?.morale).toBe(60);
  });
 });
