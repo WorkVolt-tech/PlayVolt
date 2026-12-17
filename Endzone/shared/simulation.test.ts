@@ -290,3 +290,44 @@ describe('hook and lateral',()=>{
   expect(pitches).toBeGreaterThan(0);
  });
 });
+
+describe('Wildcat and Statue of Liberty',()=>{
+ it('directly snaps to the running back in a distinct formation',()=>{
+  for(const team of ['home','away'] as const){
+   const m={...start(team==='home'?35:65),possession:team,lineToGain:team==='home'?45:55};
+   let snaps=0;
+   for(let seed=0;seed<24;seed++){
+    const r=simulateScrimmage(m,{offense:'wildcat',defense:'zone',seed});
+    expect(()=>settle(m,r.result)).not.toThrow();
+    if(r.events.some(e=>e.kind==='direct-snap')){
+     snaps++;expect(r.frames[0].ball.holder).toBe('O2');
+     expect(r.events.find(e=>e.kind==='snap')?.player).toBe('O2');
+     const qb=r.frames[0].players.find(p=>p.id==='O1')!,rb=r.frames[0].players.find(p=>p.id==='O2')!;
+     expect(Math.abs(qb.y-rb.y)).toBeGreaterThan(10);
+    }
+    expect(r.events.some(e=>e.kind==='throw')).toBe(false);
+   }
+   expect(snaps).toBeGreaterThan(0);
+  }
+ });
+ it('sells a fake pass without releasing it and transfers to a nearby receiver behind the line',()=>{
+  let exchanges=0;
+  for(const team of ['home','away'] as const)for(let seed=0;seed<48;seed++){
+   const m={...start(team==='home'?35:65),possession:team,lineToGain:team==='home'?45:55},d=team==='home'?1:-1;
+   const r=simulateScrimmage(m,{offense:'statue-of-liberty',defense:seed%2?'zone':'man',seed});
+   expect(()=>settle(m,r.result)).not.toThrow();
+   expect(r.events.some(e=>e.kind==='throw')).toBe(false);
+   const fake=r.events.find(e=>e.kind==='fake-pass'),handoff=r.events.find(e=>e.kind==='statue-handoff');
+   if(fake)expect(r.frames.find(f=>f.tick===fake.tick)?.ball.holder).toBe('O1');
+   if(handoff){
+    exchanges++;expect(fake).toBeDefined();expect(handoff.tick).toBeGreaterThan(fake!.tick);
+    const f=r.frames.find(f=>f.tick===handoff.tick)!;
+    expect(f.ball.holder).toBe('O10');expect((handoff.spot-m.ball)*d).toBeLessThan(0);
+    const qb=f.players.find(p=>p.id==='O1')!,wr=f.players.find(p=>p.id==='O10')!;
+    expect(Math.hypot(qb.x-wr.x,qb.y-wr.y)).toBeLessThanOrEqual(2.25);
+    expect((qb.x-wr.x)*d).toBeGreaterThanOrEqual(.3);
+   }
+  }
+  expect(exchanges).toBeGreaterThan(0);
+ });
+});
