@@ -19,7 +19,7 @@ begin
  if p_match is null or p_home is null or p_away is null or p_home=p_away or jsonb_typeof(p_final) is distinct from 'object' or p_final->>'phase' is distinct from 'finished' or p_final->>'quarter' is distinct from '4' or p_final->>'seconds' is distinct from '0' or not coalesce((p_final->>'playNumber')~'^[1-9][0-9]{0,5}$',false) then raise exception 'INVALID_FINAL_MATCH';end if;
  if jsonb_typeof(p_final->'score'->'home') is distinct from 'number' or jsonb_typeof(p_final->'score'->'away') is distinct from 'number' or not coalesce((p_final->'score'->>'home')~'^[0-9]{1,3}$',false) or not coalesce((p_final->'score'->>'away')~'^[0-9]{1,3}$',false) then raise exception 'INVALID_FINAL_MATCH';end if;
  hs:=(p_final->'score'->>'home')::int;avs:=(p_final->'score'->>'away')::int;
- if hs>255 or avs>255 or hs=avs then raise exception 'INVALID_FINAL_MATCH';end if;
+ if hs>255 or avs>255 or (hs=avs and p_final->'medicalNoContest' is distinct from 'true'::jsonb) then raise exception 'INVALID_FINAL_MATCH';end if;
  -- Stable lock ordering prevents opposite-fixture deadlocks.
  perform user_id from public.endzone_coaches where user_id in (p_home,p_away) order by user_id for update;
  get diagnostics locked=row_count;
@@ -33,6 +33,8 @@ begin
   if prev.home_user<>p_home or prev.away_user<>p_away or prev.final_match<>p_final then raise exception 'MATCH_CONFLICT';end if;
   return false;
  end if;
+ -- No contest records the fixture without awarding franchise wins, losses or coach rewards.
+ if p_final->'medicalNoContest'='true'::jsonb then return true;end if;
  if not endzone_private.settle_franchise_match(p_home,p_match,hs,avs) then raise exception 'PARTIAL_SETTLEMENT';end if;
  if not endzone_private.settle_franchise_match(p_away,p_match,avs,hs) then raise exception 'PARTIAL_SETTLEMENT';end if;
  return true;
