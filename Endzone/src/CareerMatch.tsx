@@ -7,7 +7,7 @@ import {PlaybookPicker} from './PlaybookPicker';
 import {formation,TICK_SECONDS,type Frame} from '../shared/simulation';
 import {yardsToGo,type Match} from '../shared/football';
 import {practiceCopy,attackCopy,eventCopy,outcomeCopy} from './practiceCopy';
-import {sampleFrame} from './playback';
+import {samplePresentationFrame,presentationEnd} from './playback';
 function initialFrame(match:Match):Frame{const players=formation(match).map(({rating:_,...p})=>p);return {tick:0,players,ball:{x:players[0].x,y:players[0].y,holder:players[0].id,flight:false}};}
 export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';selection:CareerMatchSelection;accessToken:string;onBack:()=>void}){
  const fr=lang==='fr',p=practiceCopy[lang],id=selection.invitationId;
@@ -46,7 +46,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  },[id,retry]);
  const round=state?.last?.round??0;
  useEffect(()=>{setTick(0);setPlaying(round>0);},[round]);
- const last=state?.last,lastTick=last?.replay.frames.at(-1)?.tick??0;
+ const last=state?.last,lastTick=presentationEnd(last?.replay.frames);
  useEffect(()=>{if(!playing||!last||lastTick<=0)return;let handle=0,prev:number|undefined;
   const animate=(now:number)=>{const dt=prev===undefined?0:Math.min(100,now-prev);prev=now;setTick(v=>Math.min(lastTick,v+dt/(TICK_SECONDS*1000)));handle=requestAnimationFrame(animate);};handle=requestAnimationFrame(animate);return()=>cancelAnimationFrame(handle);
  },[playing,round,lastTick]);
@@ -74,7 +74,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  const selectedPlayer=state?.roster?.find(x=>x.id===athlete);
  const result=state?careerResult(state):null,match=state?.football;
  const replay=last&&last.replay.frames.length>0?last:null;
- const frame=match?(replay?sampleFrame(replay.replay.frames,tick):initialFrame(match)):null;
+ const frame=match?(replay?samplePresentationFrame(replay.replay.frames,tick):initialFrame(match)):null;
  const display=playing&&replay?replay.before:match;
  const event=replay?.replay.events.filter(e=>e.tick<=tick).at(-1);
  const disabled=error==='CAREER_DISABLED'||error==='BRIDGE_DISABLED';
