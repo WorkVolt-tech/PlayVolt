@@ -1,4 +1,5 @@
-import type {CareerState,PlayerBehavior} from './careerScrimmage';
+import {isBenched,type CareerState,type PlayerBehavior} from './careerScrimmage';
+import {playable} from './athleteHealth';
 import type {Match,Team} from './football';
 import type {CoachProgress} from './coachProgress';
 
@@ -52,4 +53,41 @@ export function intervene(state:CareerState,match:Match,team:Team,coach:CoachPro
  const behavior:PlayerBehavior={...b,frustration:clamp(frustration),morale:clamp(nextMorale),trust:clamp(nextTrust),focus:Math.max(0,Math.min(15,focus))};
  const receipt:InterventionReceipt={...cmd,team,reaction,frustrationDelta:behavior.frustration-b.frustration,moraleDelta:behavior.morale!-morale,trustDelta:behavior.trust!-trust};
  return {state:{...state,rosters:{...state.rosters,[team]:state.rosters[team].map(p=>p.id===player.id?{...p,behavior}:p)},interventions:[...history,receipt]},receipt,duplicate:false};
+}
+
+export type BenchDuration='next-play'|'three-plays'|'quarter'|'manual';
+export type BenchStatus={duration:BenchDuration;afterPlay:number;quarter:number;overtimePeriod:number;throughPlay?:number};
+export type BenchCommand={requestId:string;athleteId:string;afterPlay:number;action:'bench'|'reinstate';duration?:BenchDuration};
+export type BenchReceipt=BenchCommand&{team:Team;status:BenchStatus|null};
+const durations:BenchDuration[]=['next-play','three-plays','quarter','manual'];
+
+// Called only inside the authenticated coach's serialized match transaction.
+export function changeBench(state:CareerState,match:Match,team:Team,cmd:BenchCommand):{state:CareerState;receipt:BenchReceipt;duplicate:boolean}{
+ if(!/^[a-zA-Z0-9_-]{8,100}$/.test(cmd.requestId)||!['bench','reinstate'].includes(cmd.action)|| (cmd.action==='bench'?!durations.includes(cmd.duration!):cmd.duration!==undefined))throw Error('INVALID_BENCH_COMMAND');
+ const history=state.benchActions??[];
+ const prior=history.find(r=>r.team===team&&r.requestId===cmd.requestId);
+ if(prior){
+  if(prior.athleteId!==cmd.athleteId||prior.action!==cmd.action||prior.afterPlay!==cmd.afterPlay||prior.duration!==cmd.duration)throw Error('BENCH_ID_CONFLICT');
+  return {state,receipt:prior,duplicate:true};
+ }
+ if(match.phase!=='scrimmage'||match.seconds<=0||cmd.afterPlay!==state.lastPlay||match.playNumber!==state.lastPlay)throw Error('BENCH_WINDOW_CLOSED');
+ const player=state.rosters[team].find(p=>p.id===cmd.athleteId);
+ if(!player)throw Error('ATHLETE_NOT_OWNED');
+ if(history.filter(r=>r.team===team&&r.afterPlay===state.lastPlay).length>=4)throw Error('BENCH_ACTION_LIMIT');
+ let status:BenchStatus|null=null;
+ if(cmd.action==='bench'){
+  if(isBenched(player,match))throw Error('ALREADY_BENCHED');
+  if(!playable(player.health))throw Error('ATHLETE_UNAVAILABLE');
+  if(state.rosters[team].filter(p=>p.id!==player.id&&playable(p.health)&&!isBenched(p,match)).length<11)throw Error('NO_ELIGIBLE_REPLACEMENT');
+  const duration=cmd.duration!;
+  status={duration,afterPlay:state.lastPlay,quarter:match.quarter,overtimePeriod:match.overtimePeriod??0,...(duration==='next-play'||duration==='three-plays'?{throughPlay:state.lastPlay+(duration==='next-play'?1:3)}:{})};
+ }else if(!isBenched(player,match))throw Error('NOT_BENCHED');
+ const receipt:BenchReceipt={...cmd,team,status};
+ const roster=state.rosters[team].map(p=>{
+  if(p.id!==player.id)return p;
+  const next={...p};
+  if(status)next.bench=status;else delete next.bench;
+  return next;
+ });
+ return {state:{...state,rosters:{...state.rosters,[team]:roster},benchActions:[...history,receipt]},receipt,duplicate:false};
 }
