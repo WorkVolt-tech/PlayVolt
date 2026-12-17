@@ -16,6 +16,15 @@ import {playable} from '../shared/athleteHealth';
 export type DisciplineCommand=InterventionCommand|BenchCommand;
 export type AthleteResponse='acknowledge'|'accept-feedback'|'request-discussion';
 export type AthleteResponseCommand={noticeId:string;response:AthleteResponse};
+export type DiscussionCommand={noticeId:string;requestId:string;message:'explain-decision'|'offer-support'|'agree-improvement'|'explain-perspective'|'ask-clarification'|'accept-plan'|'resolve'};
+export type DiscussionEntry=DiscussionCommand&{author:'coach'|'athlete';at:number};
+type Discussion={noticeId:string;athleteId:string;entries:DiscussionEntry[];resolved:boolean};
+const coachMessages=['explain-decision','offer-support','agree-improvement','resolve'];
+const athleteMessages=['explain-perspective','ask-clarification','accept-plan','resolve'];
+function discussionView(r:MatchRecord,noticeId:string,athleteId:string){
+ const d=r.discussions?.find(x=>x.noticeId===noticeId&&x.athleteId===athleteId);
+ return {entries:d?.entries??[],resolved:d?.resolved??false,available:r.session.football.phase==='finished'&&r.rewardState!=='aborted'};
+}
 type AthleteReply={noticeId:string;athleteId:string;response:AthleteResponse};
 function athleteNotices(r:MatchRecord,user:string){
  const owned=[...r.snapshot.home,...r.snapshot.away].filter(p=>p.athleteUser===user&&p.contractId!==null);
@@ -26,14 +35,14 @@ function athleteNotices(r:MatchRecord,user:string){
    ...(career.interventions??[]).filter(x=>x.athleteId===p.id).map(x=>({id:'intervention:'+x.team+':'+x.requestId,action:x.action,play:x.afterPlay,duration:null})),
    ...(career.benchActions??[]).filter(x=>x.athleteId===p.id).map(x=>({id:'bench:'+x.team+':'+x.requestId,action:x.action,play:x.afterPlay,duration:x.duration??null}))
   ];
-  return notes.map(n=>({...n,athleteSlot:p.athleteSlot,position:p.position,response:r.athleteReplies?.find(x=>x.noticeId===n.id&&x.athleteId===p.id)?.response??null}));
+  return notes.map(n=>({...n,athleteSlot:p.athleteSlot,position:p.position,response:r.athleteReplies?.find(x=>x.noticeId===n.id&&x.athleteId===p.id)?.response??null,discussion:discussionView(r,n.id,p.id)}));
  }).sort((a,b)=>b.play-a.play||a.id.localeCompare(b.id));
 }
 export type CoachChoice={round:number;requestId:string;choice:Attack|Defense};
 type Choices=Partial<Record<Team,CoachChoice>>;
 export const CAREER_CHOICE_MS=45000;
 type RoundJournal={round:number;choices:Choices;receipt:CareerReceipt};
-type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;athleteReplies?:AthleteReply[];deadline?:number;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'|'roster-review'|'aborting'|'aborted'};
+type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;athleteReplies?:AthleteReply[];discussions?:Discussion[];deadline?:number;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'|'roster-review'|'aborting'|'aborted'};
 const key='endzone_registered_match';
 const journalKey=(round:number)=>'endzone_registered_round:'+round;
 const requestKey=(side:Team,id:string)=>'endzone_registered_request:'+side+':'+id;
@@ -54,7 +63,7 @@ function view(r:MatchRecord,side:Team){
  // Return only the caller's pending choice. Neither seeds nor private roster bindings leave the service.
  return {matchId:s.id,team:side,football:structuredClone(s.football),round,rewardState:r.rewardState,deadline:r.deadline??null,
  ownChoice:r.pending[side]?.choice??null,ownRequestId:r.pending[side]?.requestId??null,opponentReady:!!r.pending[opponent(side)],
- athleteFeedback:(r.athleteReplies??[]).filter(x=>s.career.rosters[side].some(p=>p.id===x.athleteId)).map(x=>({athleteId:x.athleteId,noticeId:x.noticeId,response:x.response})),
+ athleteFeedback:(r.athleteReplies??[]).filter(x=>s.career.rosters[side].some(p=>p.id===x.athleteId)).map(x=>({athleteId:x.athleteId,noticeId:x.noticeId,response:x.response,discussion:discussionView(r,x.noticeId,x.athleteId)})),
  disciplineOpen:r.rewardState==='in-progress'&&s.football.phase==='scrimmage'&&s.football.seconds>0&&!r.pending[side],
  roster:s.career.rosters[side].map(p=>({id:p.id,position:p.position,depth:p.depth,frustration:p.behavior?.frustration??p.ratings.frustration??0,morale:p.behavior?.morale??70,trust:p.behavior?.trust??60,flags:p.behavior?.flags??0,personalFlags:p.behavior?.personalFlags??0,recent:(p.behavior?.recent??[]).map(({code,play,intent})=>({code,play,intent})),benched:isBenched(p,s.football),disqualified:!!p.disqualified,healthy:playable(p.health)})),
  available:r.rewardState==='in-progress'?(side===s.football.possession?availableAttacks(s.football):['zone','man']):[],
@@ -99,6 +108,31 @@ export class RegisteredMatchController {
    const next={...r,athleteReplies:[...(r.athleteReplies??[]),{noticeId:command.noticeId,athleteId:binding.id,response:command.response}]};
    await tx.put(key,next);
    return {matchId,notices:athleteNotices(next,user)};
+  });
+ }
+ async discuss(jwt:string,matchId:string,cmd:DiscussionCommand){
+  const user=await this.authenticate(jwt);
+  if(!cmd||typeof cmd.noticeId!=='string'||cmd.noticeId.length>160||typeof cmd.requestId!=='string'||!/^[A-Za-z0-9_-]{8,96}$/.test(cmd.requestId)||typeof cmd.message!=='string')throw Error('INVALID_DISCUSSION');
+  return this.store.transaction(async tx=>{
+   const r=await load(tx,matchId);
+   const reply=r.athleteReplies?.find(x=>x.noticeId===cmd.noticeId&&x.response==='request-discussion');
+   const p=reply&&[...r.snapshot.home,...r.snapshot.away].find(x=>x.id===reply.athleteId&&x.contractId!==null);
+   if(!reply||!p)throw Error('NOTICE_NOT_FOUND');
+   const author=user===p.athleteUser?'athlete':user===p.rosterUser?'coach':null;
+   if(!author)throw Error('NOTICE_NOT_FOUND');
+   if(!(author==='coach'?coachMessages:athleteMessages).includes(cmd.message))throw Error('INVALID_DISCUSSION');
+   const previous=r.discussions?.find(x=>x.noticeId===cmd.noticeId&&x.athleteId===p.id);
+   const d:Discussion=previous??{noticeId:cmd.noticeId,athleteId:p.id,entries:[],resolved:false};
+   const prior=d.entries.find(e=>e.requestId===cmd.requestId&&e.author===author);
+   if(prior){if(prior.message!==cmd.message)throw Error('DISCUSSION_CONFLICT');return discussionView(r,cmd.noticeId,p.id);}
+   if(r.session.football.phase!=='finished'||r.rewardState==='aborted')throw Error('DISCUSSION_NOT_READY');
+   if(d.resolved||d.entries.length>=24)throw Error('DISCUSSION_CLOSED');
+   if(d.entries.at(-1)?.author===author)throw Error('DISCUSSION_WAITING');
+   if(cmd.message==='resolve'&&(!d.entries.some(e=>e.author==='coach')||!d.entries.some(e=>e.author==='athlete')))throw Error('DISCUSSION_WAITING');
+   const resolved=cmd.message==='resolve'&&d.entries.at(-1)?.message==='resolve';
+   const nextDiscussion={...d,resolved,entries:[...d.entries,{noticeId:cmd.noticeId,requestId:cmd.requestId,message:cmd.message,author,at:this.now()}]};
+   const next={...r,discussions:[...(r.discussions??[]).filter(x=>x!==previous),nextDiscussion]};
+   await tx.put(key,next);return discussionView(next,cmd.noticeId,p.id);
   });
  }
  async discipline(jwt:string,matchId:string,command:DisciplineCommand){
