@@ -6,7 +6,7 @@ describe('ball perspective',()=>{
  it('renders ground, held and airborne balls at distinct scales',()=>{
   const ground=ballPerspective(base),held=ballPerspective({...base,holder:'O1'}),low=ballPerspective({...base,flight:true,height:1}),high=ballPerspective({...base,flight:true,height:12});
   expect(ground.scale).toBeLessThan(held.scale);expect(held.scale).toBeLessThan(low.scale);expect(low.scale).toBeLessThan(high.scale);
-  expect(high.offset).toBeGreaterThan(low.offset);expect(high.shadowOpacity).toBeLessThan(low.shadowOpacity);expect(ground.airborne).toBe(false);
+  expect(high.offset).toBe(0);expect(low.offset).toBe(0);expect(high.shadowOpacity).toBeLessThan(low.shadowOpacity);expect(ground.airborne).toBe(false);
  });
  it('keeps high kicks within a readable range and ignores invalid or stale heights',()=>{
   expect(ballPerspective({...base,flight:true,height:1000}).scale).toBeLessThan(2.8);
