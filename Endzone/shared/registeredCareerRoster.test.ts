@@ -64,3 +64,21 @@ describe('frozen match equipment',()=>{
   expect(()=>adaptLockedRoster(ai)).toThrow('INVALID_AI_BINDING');
  });
 });
+
+describe('registered AI gear',()=>{
+ it('derives gear server-side, freezes it in a session and leaves human gear independent',()=>{
+  const snap=fixture(),qb=snap.home.find(p=>p.position==='QB')!;
+  qb.rating=95;
+  const a=createRegisteredCareerSession(snap,42),b=createRegisteredCareerSession(snap,42);
+  const player=a.session.career.rosters.home.find(p=>p.id===qb.id)!;
+  expect(player.appearance).toEqual(b.session.career.rosters.home.find(p=>p.id===qb.id)!.appearance);
+  expect(Object.keys(player.appearance??{}).length).toBeGreaterThan(0);
+  expect(player.ratings.skill).toBeGreaterThan(95);
+  expect(player.ratings.speed).toBeLessThanOrEqual(100);
+  expect(qb.equipment).toBeUndefined();
+  qb.rating=40;
+  expect(player.ratings.skill).toBeGreaterThan(95);
+  const human=a.session.career.rosters.away.find(p=>p.position==='K'&&p.ratings.strength===90)!;
+  expect(human.appearance).toEqual({});
+ });
+});
