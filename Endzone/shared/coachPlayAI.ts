@@ -1,6 +1,6 @@
 import {direction,opponent,yardsToGo,type Match} from './football';
 import {availableAttacks,type Attack} from './specialTeams';
-import {rng,type Defense,type Rating} from './simulation';
+import {availableDefenses,rng,type Defense,type Rating} from './simulation';
 export type CoachRatings={qb?:Rating;rb?:Rating;kicker?:Rating;receiver?:Rating};
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 // Deliberately uses public game situation and own personnel only, never opponent choices.
@@ -35,8 +35,13 @@ export function chooseCoachAttack(m:Match,seed:number,ratings:CoachRatings={},le
  for(const p of scored)if((roll-=p.w)<0)return p.p;
  return legal[0];
 }
-export function chooseCoachDefense(m:Match,seed:number,ratings:{coverage?:number;tackling?:number}={}):Defense{
- const long=yardsToGo(m)>=7,urgent=m.quarter===4&&m.seconds<=90&&m.score[m.possession]<m.score[opponent(m.possession)];
- const zone=clamp(.52+(long?.18:0)+(urgent?.12:0)+((ratings.coverage??75)-(ratings.tackling??75))*.003-(yardsToGo(m)<=2?.18:0),.2,.85);
- return rng(seed>>>0)()<zone?'zone':'man';
+export function chooseCoachDefense(m:Match,seed:number,ratings:{coverage?:number;tackling?:number;passRush?:number}={}):Defense{
+ const legal=availableDefenses(m),toGo=yardsToGo(m),long=toGo>=7,short=toGo<=3;
+ const defenseLead=m.score[opponent(m.possession)]-m.score[m.possession];
+ const protect=m.quarter===4&&m.seconds<=90&&defenseLead>0;
+ const coverage=ratings.coverage??75,tackling=ratings.tackling??75,rush=ratings.passRush??75;
+ const weights:Record<Defense,number>={zone:7+(long?3:0)+(protect?4:0),man:6+(coverage-75)*.04,blitz:3+(m.down>=3&&toGo>=4?5:0)+(rush-75)*.06-(protect?3:0),'run-contain':3+(short?12:0)+(tackling-75)*.06,'deep-coverage':2+(long?7:0)+(protect?10:0)+(coverage-75)*.05};
+ let roll=rng(seed>>>0)()*legal.reduce((sum,p)=>sum+Math.max(0,weights[p]),0);
+ for(const p of legal)if((roll-=Math.max(0,weights[p]))<0)return p;
+ return legal[0];
 }
