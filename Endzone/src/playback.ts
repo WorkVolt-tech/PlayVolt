@@ -17,7 +17,7 @@ export function sampleFrame(frames:readonly Frame[],tick:number):Frame{
  return {tick,players,ball:{x:carrier?.x??lerp(a.ball.x,b.ball.x,t),y:carrier?.y??lerp(a.ball.y,b.ball.y,t),holder,height:carrier?.elevation??lerp(a.ball.height??0,b.ball.height??0,t),flight:!holder&&(t<.5?a.ball.flight:b.ball.flight),loose:!holder&&(t<.5?a.ball.loose:b.ball.loose)}};
 }
 
-export type PresentationFrame=Frame&{contactProgress?:number};
+export type PresentationFrame=Frame&{contactProgress?:number;missRecovery?:Record<string,{progress:number;angle:number}>};
 export const TACKLE_TAIL_TICKS=6;
 export function terminalTackle(frame:Frame|undefined){
  if(!frame)return undefined;
@@ -34,5 +34,27 @@ export function samplePresentationFrame(frames:readonly Frame[],tick:number):Pre
  // Use the authoritative contact frame as the anchor. No gameplay positions,
  // ball holder, event timestamps or match clock are altered by this tail.
  if(tick>=last.tick&&terminalTackle(last))return {...last,contactProgress:Math.max(0,Math.min(1,(tick-last.tick)/TACKLE_TAIL_TICKS))};
- return frame;
+ return {...frame,missRecovery:sampleMissRecovery(frames,frame)};
+}
+
+ // Presentation-only recovery after a missed dive. Stop on a new contact or ball gesture.
+ // Scan only the recent replay window; do not extend play time or modify player positions.
+ export function sampleMissRecovery(frames:readonly Frame[],frame:Frame){
+ const result:NonNullable<PresentationFrame['missRecovery']>={};
+ let hi=frames.length-1,lo=0;
+ while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(frames[mid].tick<=frame.tick)lo=mid;else hi=mid-1;}
+ for(const p of frame.players){
+  if(p.contactPose||p.ballPose&&frame.tick<(p.ballPoseUntil??0)||p.movePose&&frame.tick<(p.moveUntil??0))continue;
+  for(let i=lo;i>=0&&frame.tick-frames[i].tick<=4;i--){
+   const old=frames[i].players.find(q=>q.id===p.id);
+   if(!old)break;
+   if(old.contactPose==='dive-miss'){
+    const target=frames[i].players.find(q=>q.id===old.contactTarget);
+    if(target)result[p.id]={progress:Math.max(0,Math.min(1,(frame.tick-frames[i].tick)/4)),angle:Math.atan2(target.y-old.y,target.x-old.x)*180/Math.PI};
+    break;
+   }
+   if(old.contactPose)break;
+  }
+ }
+ return result;
 }
