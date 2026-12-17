@@ -97,7 +97,7 @@ export function settle(m:Match,event:Result):Settlement{
  const team=m.possession,other=opponent(team);
  let outcome:Outcome;
  const boundary='fumbleBoundary' in event?event.fumbleBoundary:undefined;
- if(boundary){
+ if(boundary&&'spot' in event){
    if(boundary.team!=='home'&&boundary.team!=='away')throw new Error('INVALID_FUMBLE_TEAM');
    if(boundary.kind==='safety'&&event.spot===own(boundary.team)){
      next=kick(addScore(next,opponent(boundary.team),2),boundary.team,true);outcome='safety';
