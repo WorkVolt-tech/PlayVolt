@@ -266,3 +266,27 @@ describe('halfback and double pass',()=>{
   }
  });
 });
+
+describe('hook and lateral',()=>{
+ it('requires a completed forward pass before a single backward exchange',()=>{
+  let pitches=0;
+  for(const team of ['home','away'] as const)for(let seed=0;seed<64;seed++){
+   const m={...start(team==='home'?35:65),possession:team,lineToGain:team==='home'?45:55},d=team==='home'?1:-1;
+   const r=simulateScrimmage(m,{offense:'hook-lateral',defense:seed%2?'zone':'man',seed,ratings:{O1:{skill:95},O8:{catching:95},O10:{catching:95}}});
+   expect(()=>settle(m,r.result)).not.toThrow();
+   expect(r.events.filter(e=>e.kind==='throw').length).toBeLessThanOrEqual(1);
+   expect(r.events.filter(e=>e.kind==='hook-lateral').length).toBeLessThanOrEqual(1);
+   const pitch=r.events.find(e=>e.kind==='hook-lateral'),receipt=r.events.find(e=>e.kind==='hook-receive');
+   if(pitch){
+    pitches++;
+    expect(r.events.some(e=>e.kind==='catch'&&e.player==='O8'&&e.tick<pitch.tick)).toBe(true);
+    expect(pitch.player).toBe('O8');
+    const frame=r.frames.find(f=>f.tick===pitch.tick)!;
+    const trail=frame.players.find(p=>p.id==='O10')!;
+    expect((frame.ball.x-trail.x)*d).toBeGreaterThan(0);
+   }
+   if(receipt){expect(pitch).toBeDefined();expect(receipt.tick).toBeGreaterThan(pitch!.tick);expect(receipt.player).toBe('O10');expect((receipt.spot-pitch!.spot)*d).toBeLessThan(0);}
+  }
+  expect(pitches).toBeGreaterThan(0);
+ });
+});
