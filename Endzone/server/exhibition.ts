@@ -1,4 +1,4 @@
-import {settle,type Match,type Settlement} from '../shared/football';
+import {settleWithCoach,type Match,type Settlement} from '../shared/football';
 import type {Replay} from '../shared/simulation';
 import {simulatePlay,availableAttacks,type Attack} from '../shared/specialTeams';
 import type {Room} from '../shared/matchRoom';
@@ -13,5 +13,5 @@ export function settleLockedPlay(room:Room,seed:number,before:Match=exhibitionSt
  const offense=room.picks.offense,defense=room.picks.defense;
  if(!offense||!availableAttacks(before).includes(offense as Attack)||(defense!=='zone'&&defense!=='man'))throw new Error('INVALID_LOCKED_PLAYS');
  const replay=simulatePlay(before,offense as Attack,defense,seed);
- return {round:room.round,before,after:settle(before,replay.result),replay};
+ return {round:room.round,before,after:settleWithCoach(before,replay.result),replay};
 }
