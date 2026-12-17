@@ -134,3 +134,6 @@
 
 ## 0.1.41 — Binding contracts staging
 - 111 prior unit tests/build, isolated SQL and multiplayer tests passed. Added atomic agreed-contract signing, one-team roster binding, same-position replacement, cap and full cash commitment checks, owner contract/mixed roster snapshots. New CI pending; payroll, release/expiry and registered match runtime not active.
+
+## 0.1.42 — Virtual athlete wallet and payroll staging
+- 111 previous unit tests/build, isolated SQL and multiplayer passed. Added atomic signing bonus, per-athlete wallet, private sequential salary payment ledger, reserve decrement, owner transaction history and coach debit reporting. New tests pending. Season schedule, actual salary activation, expiry/release, spending and revenue remain open.
