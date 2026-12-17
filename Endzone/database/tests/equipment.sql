@@ -1,0 +1,41 @@
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_create_career('athlete','Equipment A','','#123456','QB',1);
+select public.endzone_create_career('athlete','Equipment B','','#123456','WR',2);
+do $$begin
+ begin perform public.endzone_equipment_command(1,'a1000000-0000-4000-8000-000000000001','buy','ironfield-helmet',0,18000);raise exception 'expected funds';exception when others then if sqlerrm<>'INSUFFICIENT_WALLET' then raise;end if;end;
+end$$;
+reset role;
+update public.endzone_athletes set wallet_cents=1000000 where user_id='10000000-0000-4000-8000-000000000001' and slot=1;
+set local role authenticated;
+do $$declare j jsonb;r uuid:='a1000000-0000-4000-8000-000000000001';begin
+ j:=public.endzone_equipment_command(1,r,'buy','ironfield-helmet',0,18000);
+ if (j->>'balanceCents')::bigint<>982000 or (j->>'revision')::bigint<>1 or not(j->'owned' ? 'ironfield-helmet') then raise exception 'purchase mismatch';end if;
+ j:=public.endzone_equipment_command(1,r,'buy','ironfield-helmet',0,18000);
+ if (j->>'balanceCents')::bigint<>982000 then raise exception 'double debit';end if;
+ begin perform public.endzone_equipment_command(1,r,'equip','ironfield-helmet',1,null);raise exception 'expected conflict';exception when others then if sqlerrm<>'REQUEST_CONFLICT' then raise;end if;end;
+ begin perform public.endzone_equipment_command(1,gen_random_uuid(),'buy','ironfield-visor',0,4500);raise exception 'expected stale';exception when others then if sqlerrm<>'STALE_EQUIPMENT' then raise;end if;end;
+ begin perform public.endzone_equipment_command(1,gen_random_uuid(),'buy','ironfield-visor',1,1);raise exception 'expected price';exception when others then if sqlerrm<>'PRICE_CHANGED' then raise;end if;end;
+ begin perform public.endzone_equipment_command(1,gen_random_uuid(),'buy','apex-cleats',1,567000);raise exception 'expected level';exception when others then if sqlerrm<>'GEAR_REQUIREMENTS' then raise;end if;end;
+ begin perform public.endzone_equipment_command(1,gen_random_uuid(),'equip','ironfield-visor',1,null);raise exception 'expected ownership';exception when others then if sqlerrm<>'NOT_OWNED' then raise;end if;end;
+ begin perform public.endzone_equipment_command(1,gen_random_uuid(),'buy','ironfield-helmet',1,18000);raise exception 'expected duplicate';exception when others then if sqlerrm<>'ALREADY_OWNED' then raise;end if;end;
+ j:=public.endzone_equipment_command(1,gen_random_uuid(),'equip','ironfield-helmet',1,null);
+ if j->'equipped'->>'helmet'<>'ironfield-helmet' then raise exception 'equip mismatch';end if;
+ j:=public.endzone_equipment_command(1,gen_random_uuid(),'unequip','ironfield-helmet',2,null);
+ if j->'equipped'<>'{}'::jsonb or not(j->'owned' ? 'ironfield-helmet') or (j->>'balanceCents')::bigint<>982000 then raise exception 'unequip mismatch';end if;
+ if jsonb_array_length(public.endzone_equipment_snapshot(2)->'owned')<>0 then raise exception 'slot leak';end if;
+ begin perform public.endzone_equipment_command(2,gen_random_uuid(),'equip','ironfield-helmet',0,null);raise exception 'expected isolation';exception when others then if sqlerrm<>'NOT_OWNED' then raise;end if;end;
+ begin insert into endzone_private.endzone_equipment_inventory(user_id,athlete_slot,gear_id,paid_cents) values(auth.uid(),1,'ironfield-visor',0);raise exception 'expected denied';exception when insufficient_privilege then null;end;
+end$$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+do $$begin begin perform public.endzone_equipment_snapshot(1);raise exception 'expected owner denial';exception when others then if sqlerrm<>'ATHLETE_REQUIRED' then raise;end if;end;end$$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"is_anonymous":true}',true);
+do $$begin begin perform public.endzone_equipment_snapshot(1);raise exception 'expected anonymous denial';exception when others then if sqlerrm<>'ACCOUNT_REQUIRED' then raise;end if;end;end$$;
+reset role;
+do $$begin
+ if (select count(*) from endzone_private.endzone_equipment_catalog)<>55 then raise exception 'catalog count';end if;
+ if has_table_privilege('authenticated','endzone_private.endzone_equipment_inventory','select') or has_function_privilege('anon','public.endzone_equipment_command(int,uuid,text,text,bigint,bigint)','execute') then raise exception 'unsafe grant';end if;
+end$$;
+rollback;
