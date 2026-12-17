@@ -30,6 +30,7 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
    const throwing=gesture==='throw',jumping=gesture==='jump-catch',oneHand=gesture==='one-hand-catch'||gesture==='deflect',divingCatch=gesture==='dive-catch',receiving=gesture==='receive'||jumping||oneHand||divingCatch,handoff=gesture==='handoff',kicking=gesture==='kick',recovering=gesture==='recover';
    const angle=gesture&&p.ballPoseAngle!==undefined?p.ballPoseAngle:braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:Math.abs(p.vx)+Math.abs(p.vy)>.1?Math.atan2(p.vy,p.vx)*180/Math.PI:(direction(p.team)===1?0:180);
    const home=p.team==='home',big=p.role==='OL'||p.role==='DL',c=home?'#49bdf7':'#f16b72',helmet=p.appearance?.helmet??(home?'#c7f5ff':'#ffe3e3'),gear=p.appearance??{};
+   const cleatColor=gear.cleats??'#182e3b',pantsColor=gear.pants??c;
    const carrier=frame.ball.holder===p.id,down=p.contactPose==='down',diving=p.contactPose==='dive'||p.contactPose==='dive-miss',tackling=p.contactPose==='tackle'||p.contactPose==='dive',miss=p.contactPose==='miss'||p.contactPose==='dive-miss',stumble=p.contactPose==='stumble';
    // Replay-clock driven gait: pause and rewind preserve the same pose.
    const move=carrier&&!down&&frame.tick<(p.moveUntil??0)?p.movePose:undefined;
@@ -46,20 +47,20 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
     <ellipse rx="1.05" ry=".75" fill="#092c20" opacity={jumping?.35:.55} transform="translate(.18 .22)"/>
     {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
     {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
-    <g transform={'translate(0 '+(-jumpHeight)+') rotate('+((move?(p.moveAngle??angle)+moveTurn:angle)+(down?90:stumble&&!move?25:miss?-25:0))+') scale('+(move==='flip'?(1+.5*Math.sin(moveT*Math.PI))+' '+Math.max(.22,Math.abs(Math.cos(moveT*Math.PI*2))):move==='hurdle'||move==='leap'?'1.3 .72':recovering?'1.3 .78':down?'1.65 .72':divingCatch?'1.75 .65':diving?'1.85 .66':tackling?'1.25 .85':miss?'1.35 .7':moving?(1+stride*.10)+' '+(1-stride*.045):'1 1')+')'}>
-     {diving&&<path d="M-1.9 -.5L-.6 -.35 M-1.9 .5L-.6 .35" stroke={c} strokeWidth=".44" strokeLinecap="round"/>}
-     {kicking&&<g stroke={c} strokeWidth=".48" strokeLinecap="round"><path d="M-.52 -.4L-1.15 -.55" /><path d="M-.52 .42Q.15 .45 1.45 .25" fill="none"/><path d="M1.45 .25l.25 -.04" stroke="#182e3b"/></g>}
+    <g transform={'translate(0 '+(-jumpHeight)+') rotate('+((move?(p.moveAngle??angle)+moveTurn:angle)+(down?12:stumble&&!move?25:miss?-25:0))+') scale('+(move==='flip'?(1+.5*Math.sin(moveT*Math.PI))+' '+Math.max(.22,Math.abs(Math.cos(moveT*Math.PI*2))):move==='hurdle'||move==='leap'?'1.3 .72':recovering?'1.3 .78':down?'1.22 .88':divingCatch?'1.75 .65':diving?'1.4 .82':tackling?'1.25 .85':miss?'1.35 .7':moving?(1+stride*.10)+' '+(1-stride*.045):'1 1')+')'}>
+     {diving&&<g strokeLinecap="round"><path d="M-1.65 -.5L-.6 -.35 M-1.65 .5L-.6 .35" stroke={pantsColor} strokeWidth=".44"/><path d="M-1.65 -.5h-.32 M-1.65 .5h-.32" stroke={cleatColor} strokeWidth=".36"/></g>}
+     {kicking&&<g stroke={c} strokeWidth=".48" strokeLinecap="round"><path d="M-.52 -.4L-1.15 -.55" /><path d="M-.52 .42Q.15 .45 1.45 .25" fill="none"/><path d="M1.45 .25l.25 -.04" stroke={cleatColor}/></g>}
      {moving&&<g fill="none" stroke={c} strokeWidth=".43" strokeLinecap="round">
        <path d={`M-.48 -.42 Q${-.82+swing*.45} -.49 ${-1.05+swing} -.48 M-.48 .42 Q${-.82-swing*.45} .49 ${-1.05-swing} .48`}/>
        <path d={`M${-1.05+swing} -.48h-.22 M${-1.05-swing} .48h-.22`} stroke={gear.cleats??'#182e3b'} strokeWidth=".31"/>
      </g>}
-     {braced&&!down&&<path d="M-.95 -.52L-1.38 -.84 M-.95 .52L-1.38 .84" stroke={c} strokeWidth=".42" strokeLinecap="round"/>}
+     {braced&&!down&&!diving&&<g strokeLinecap="round"><path d="M-.65 -.42L-1.3 -.72 M-.65 .42L-1.3 .72" stroke={pantsColor} strokeWidth=".42"/><path d="M-1.3 -.72l-.24 -.12 M-1.3 .72l-.24 .12" stroke={cleatColor} strokeWidth=".34"/></g>}
      <rect x="-.7" y={big?-1.02:-.84} width="1.25" height={big?2.04:1.68} rx=".42" fill={c} stroke="#102335" strokeWidth=".13"/>
      {gear.jersey&&<path d="M-.55 -.12h.75" stroke={gear.jersey} strokeWidth=".24"/>}
      {gear['shoulder-pads']&&<path d="M-.44 -.85h.64 M-.44 .85h.64" stroke={gear['shoulder-pads']} strokeWidth=".26" strokeLinecap="round"/>}
      {gear.pants&&<path d="M-.68 -.43l-.35 -.08 M-.68 .43l-.35 .08" stroke={gear.pants} strokeWidth=".38" strokeLinecap="round"/>}
      {gear['protective-gear']&&<path d="M-.7 -.64v1.28" stroke={gear['protective-gear']} strokeWidth=".18"/>}
-     {gear.cleats&&!moving&&<path d="M-1.17 -.42h.28 M-1.17 .42h.28" stroke={gear.cleats} strokeWidth=".32" strokeLinecap="round"/>}
+     {!moving&&!diving&&!kicking&&(!braced||down)&&<g strokeLinecap="round"><path d="M-.65 -.4L-1.12 -.48 M-.65 .4L-1.12 .48" stroke={pantsColor} strokeWidth=".43"/><path d="M-1.12 -.48h-.28 M-1.12 .48h-.28" stroke={cleatColor} strokeWidth=".34"/></g>}
      <path d={move==='stiff-arm'?'M-.15 -.88 Q.65 -1.2 1.85 -1.05 M-.15 .88 Q.4 .85 .55 .45':braced?(p.contactPose==='strip'?'M-.15 -.88 Q.5 -1.1 1.5 -.24 M-.15 .88 Q.45 .85 .85 .55':p.contactPose==='shed'?'M-.15 -.88 Q.65 -1.25 1.1 -.95 M-.15 .88 Q.45 .95 .9 .35':'M-.15 -.88 Q.55 -.83 1.12 -.48 M-.15 .88 Q.55 .83 1.12 .48'):`M-.15 -.88 Q${.15+swing*.5} -1.08 ${leftHand} ${leftY} M-.15 .88 Q${.15-swing*.5} ${carrier?.74:1.08} ${rightHand} ${rightY}`} fill="none" stroke={c} strokeWidth=".48" strokeLinecap="round"/>
      <circle cx={move==='stiff-arm'?1.85:braced?(p.contactPose==='strip'?1.5:1.12):leftHand} cy={move==='stiff-arm'?-1.05:braced?(p.contactPose==='strip'?-.24:p.contactPose==='shed'?-.95:-.48):leftY} r=".19" fill={gear.gloves??'#f2e1c5'}/><circle cx={move==='stiff-arm'?.55:braced?(p.contactPose==='strip'?.85:p.contactPose==='shed'?.9:1.12):rightHand} cy={move==='stiff-arm'?.45:braced?(p.contactPose==='strip'?.55:p.contactPose==='shed'?.35:.48):rightY} r=".19" fill={gear.gloves??'#f2e1c5'}/>
      <ellipse cx={.38+bob} rx=".57" ry=".53" fill={helmet} stroke="#13283c" strokeWidth=".12"/>
