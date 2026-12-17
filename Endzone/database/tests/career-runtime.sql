@@ -28,4 +28,32 @@ do $$begin
  if exists(select 1 from endzone_private.endzone_match_roster_locks) or (select count(*) from endzone_private.endzone_registered_match_receipts)<>1 then raise exception 'settlement';end if;
  if has_function_privilege('authenticated','public.endzone_runtime_settle(uuid,jsonb,jsonb)','execute') or has_function_privilege('anon','public.endzone_runtime_prepare(uuid,uuid)','execute') or has_function_privilege('authenticated','public.endzone_runtime_ack(uuid,uuid)','execute') then raise exception 'unexpected grant';end if;
 end$$;
+-- A second match is prepared but never acknowledged.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_invite_coach((public.endzone_trade_teams(null)->0->>'teamId')::uuid,'e2000000-0000-4000-8000-000000000002');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_respond_match_invitation('e2000000-0000-4000-8000-000000000002','accept');
+reset role;
+set local role service_role;
+select public.endzone_runtime_prepare('e2000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002');
+do $$begin
+ if public.endzone_runtime_recover_preparation('e2000000-0000-4000-8000-000000000002') then raise exception 'premature recovery';end if;
+ if public.endzone_runtime_recover_preparation('e2000000-0000-4000-8000-000000000001') then raise exception 'acknowledged match recovered';end if;
+end$$;
+reset role;
+update endzone_private.endzone_match_invitations set expires_at=clock_timestamp()-interval '1 minute' where invitation_id='e2000000-0000-4000-8000-000000000002';
+update endzone_private.endzone_match_rosters set captured_at=clock_timestamp()-interval '16 minutes' where match_id='e2000000-0000-4000-8000-000000000002';
+set local role service_role;
+do $$begin
+ if not public.endzone_runtime_recover_preparation('e2000000-0000-4000-8000-000000000002') then raise exception 'recovery failed';end if;
+ if public.endzone_runtime_recover_preparation('e2000000-0000-4000-8000-000000000002') then raise exception 'duplicate recovery';end if;
+ begin perform public.endzone_runtime_ack('e2000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002');raise exception 'late ack accepted';exception when others then if sqlerrm<>'MATCH_NOT_PREPARED' then raise;end if;end;
+end$$;
+reset role;
+do $$begin
+ if exists(select 1 from endzone_private.endzone_match_roster_locks) then raise exception 'orphan locks';end if;
+ if has_function_privilege('authenticated','public.endzone_runtime_recover_preparation(uuid)','execute') or has_function_privilege('anon','public.endzone_runtime_recover_preparation(uuid)','execute') then raise exception 'unexpected recovery grant';end if;
+end$$;
+
 rollback;
