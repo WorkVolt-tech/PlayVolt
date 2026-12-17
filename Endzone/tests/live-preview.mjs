@@ -12,6 +12,18 @@ async function request(path,token,body,status=200){
  assert.equal(response.headers.get('Access-Control-Allow-Origin'),ORIGIN,path+' CORS');
  return data;
 }
+// A legal penalty can hold football.playNumber until the non-offending coach
+// makes the decision. Exercise that real branch, rather than assuming no foul.
+async function decidePenalty(path,view){
+ const pending=view.state.penalty;if(!pending)return view;
+ const owner=pending.team==='home'?first:second,other=owner===first?second:first;
+ assert.ok(pending.options?.declined);
+ await request(path+'/penalty',other,{round:pending.round,decision:'accept'},403);
+ const settled=await request(path+'/penalty',owner,{round:pending.round,decision:'accept'});
+ assert.equal(settled.state.penalty,null);assert.equal(settled.state.penaltyDecision,'accept');
+ console.log('Live coach penalty decision verified.');
+ return settled;
+}
 try{
  const health=await request('/health');assert.equal(health.enabled,true);assert.equal(health.protocol,2);
  if(health.accounts){const rejected=await request('/rooms','a.b.c',{name:'Invalid account'},401);assert.equal(rejected.error,'ACCOUNT_AUTH_REQUIRED');console.log('Live registered endpoint rejected invalid authentication.');}
@@ -26,7 +38,7 @@ try{
  assert.equal(lockedFirst.state.match.ownPlay,'inside-run');
  const privateView=await request(path+'/state',second);assert.equal(privateView.state.match.ownPlay,null);assert.equal(privateView.state.match.revealed,null);
  if(health.spectators){const watch=await request(path+'/watch-state',spectator);assert.equal(watch.state.match.ownPlay,null);assert.equal(watch.state.match.revealed,null);assert.deepEqual(watch.state.match.options,[]);await request(path+'/choose',spectator,{round:1,requestId:'watcher',play:'zone'},403);await request(path+'/leave',spectator,{},403);}
- const locked=await request(path+'/choose',second,{round:1,requestId:'away-1',play:'zone'});
+ const locked=await decidePenalty(path,await request(path+'/choose',second,{round:1,requestId:'away-1',play:'zone'}));
  assert.equal(locked.state.football.playNumber,1);
  const [a,b]=await Promise.all([request(path+'/replay',first),request(path+'/replay',second)]);
  assert.deepEqual(a,b);assert.equal(a.play.replay.frames[0].players.length,22);
@@ -39,7 +51,7 @@ try{
  const side=next.state.football.possession==='home'?first:second,other=side===first?second:first;
  const options=(await request(path+'/state',side)).state.match.options;
  await request(path+'/choose',side,{round:2,requestId:'offense-2',play:options[0]});
- const secondPlay=await request(path+'/choose',other,{round:2,requestId:'defense-2',play:'man'});
+ const secondPlay=await decidePenalty(path,await request(path+'/choose',other,{round:2,requestId:'defense-2',play:'man'}));
  assert.equal(secondPlay.state.football.playNumber,2);
  // Bounded preview stress: consecutive plays with concurrent choices, reads and ready commands.
  let settled=secondPlay.state;
