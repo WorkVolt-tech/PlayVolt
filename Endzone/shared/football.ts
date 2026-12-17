@@ -7,7 +7,7 @@ export type Down = 1|2|3|4;
 export type Quarter = 1|2|3|4;
 export type Match = {
  phase:Phase; possession:Team; openingReceiver:Team; ball:number; lineToGain:number;
- down:Down; quarter:Quarter; careerOvertime?:boolean; overtimePeriod?:number; forfeit?:{loser:Team;actualScore:Record<Team,number>}; seconds:number; quarterSeconds:number;
+ down:Down; quarter:Quarter; careerOvertime?:boolean; overtimePeriod?:number; forfeit?:{loser:Team;actualScore:Record<Team,number>}; medicalNoContest?:true; seconds:number; quarterSeconds:number;
  score:Record<Team,number>; timeouts:Record<Team,number>; playNumber:number;
 };
 export type Result =
@@ -26,7 +26,7 @@ const goal=(team:Team)=>team==='home'?100:0;
 const own=(team:Team)=>goal(opponent(team));
 export const fromOwnGoal=(team:Team,yards:number)=>own(team)+direction(team)*yards;
 export const yardsToGo=(m:Match)=>Math.max(0,direction(m.possession)*(m.lineToGain-m.ball));
-export const winner=(m:Match):Team|null=>m.phase!=='finished'||m.score.home===m.score.away?null:m.score.home>m.score.away?'home':'away';
+export const winner=(m:Match):Team|null=>m.phase!=='finished'||m.medicalNoContest||m.score.home===m.score.away?null:m.score.home>m.score.away?'home':'away';
 function checkSpot(spot:number){
  if(!Number.isFinite(spot)||spot<0||spot>100)throw new Error('INVALID_SPOT');
  return spot;
