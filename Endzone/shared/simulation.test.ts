@@ -170,3 +170,23 @@ describe('play-action pass',()=>{
   }
  });
 });
+
+describe('option plays',()=>{
+ it('uses a single legal decision and never throws after a handoff or keeper',()=>{
+  for(const offense of ['rpo','read-option'] as const){
+   let decisions=0;
+   for(const team of ['home','away'] as const)for(let seed=0;seed<16;seed++){
+    const m={...start(team==='home'?35:65),possession:team,lineToGain:team==='home'?45:55};
+    const r=simulateScrimmage(m,{offense,defense:seed%2?'zone':'man',seed});
+    expect(()=>settle(m,r.result)).not.toThrow();
+    const picks=r.events.filter(e=>['handoff','option-keep','option-pass'].includes(e.kind));
+    expect(picks.length).toBeLessThanOrEqual(1);
+    if(picks.length)decisions++;
+    const handoff=picks[0]?.kind==='handoff',keep=picks[0]?.kind==='option-keep';
+    if(handoff||keep||offense==='read-option')expect(r.events.some(e=>e.kind==='throw')).toBe(false);
+    if(keep)expect(r.frames.find(f=>f.tick===picks[0].tick)?.ball.holder).toBe('O1');
+   }
+   expect(decisions).toBeGreaterThan(0);
+  }
+ });
+});
