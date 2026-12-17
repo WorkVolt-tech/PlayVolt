@@ -1,5 +1,6 @@
+import {matchSkillRank} from './athleteSkills';
 import {direction,opponent,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
-import {formation,step,rng,blockAssignments,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
+import {formation,step,breakawayScale,rng,blockAssignments,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
 export type Attack='inside-run'|'short-pass'|'punt'|'field-goal'|'kickoff'|'extra-point'|'two-point';
 export function availableAttacks(m:Match):Attack[]{
  if(m.phase==='kickoff'||m.phase==='free-kick')return ['kickoff'];
@@ -37,8 +38,8 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  }
  kicker.x=originX;kicker.y=center;
  const baseRange=scoring?51+random()*14:kickoff?60+random()*14:39+random()*16;
- const range=baseRange*(options.ratings?.O1?(.8+kicker.rating.strength*.004):1);
- const landing={x:originX+d*range,y:center+(random()-.5)*(scoring?10:22)*(options.ratings?.O1?(1.25-kicker.rating.skill*.005):1)};
+ const range=baseRange*(options.ratings?.O1?(.8+kicker.rating.strength*.004):1)*(1+matchSkillRank(kicker.rating.skills,'Leg Drive')*.025);
+ const landing={x:originX+d*range,y:center+(random()-.5)*(scoring?10:22)*(options.ratings?.O1?(1.25-kicker.rating.skill*.005):1)*(1-matchSkillRank(kicker.rating.skills,'Pinpoint Kick')*.065)};
  const duration=scoring?36:kickoff?43:40;
  // Scrimmage kicks have a short protection/approach phase before release.
  const releaseTick=kickoff?0:attack==='punt'?18:10;
@@ -200,7 +201,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   const threats=[...coverage,kicker].filter(p=>!engaged.has(p.id));
   const lanes=[-5,0,5].map(y=>({x:returner.x-d*8,y:clamp(returner.y+y,1,FIELD_WIDTH-1)}));
   const score=(p:{x:number;y:number})=>Math.min(12,...threats.map(q=>dist(p,q)))-Math.abs(p.y-returner.y)*.15;
-  lanes.sort((a,b)=>score(b)-score(a));step(returner,lanes[0]);
+  lanes.sort((a,b)=>score(b)-score(a));step(returner,lanes[0],breakawayScale(returner,threats));
   for(const p of [...coverage,kicker])step(p,{x:returner.x+returner.vx*.25,y:returner.y+returner.vy*.25},engaged.has(p.id)?.18:1);
   separatePlayers(players);
   ball={x:returner.x,y:returner.y,holder:returner.id,flight:false,height:returner.elevation??0};
