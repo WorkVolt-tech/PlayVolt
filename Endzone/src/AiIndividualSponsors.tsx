@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {db} from './db';
+import {LifestyleSponsorships} from './LifestyleSponsorships';
 import {MANUFACTURERS,gearById} from '../shared/equipment';
 import {VEHICLES} from '../shared/vehicles';
 import {PROPERTIES} from '../shared/properties';
@@ -41,7 +42,7 @@ export function AiIndividualSponsors({lang,players}:{lang:'en'|'fr';players:read
  <p>{fr?'Note':'Rating'} {data.rating} · {fr?'Matchs joués':'Matches played'} {data.matches} · {fr?'Portefeuille IA':'AI wallet'} {money(data.walletCents)}</p>
  {data.credits!==undefined&&<><p>{fr?'Crédits':'Credits'}: {data.credits.toLocaleString()} · {fr?'Personnalité':'Personality'}: {data.personality??'—'}</p><small>{fr?'Décisions autonomes tous les trois matchs disputés.':'Autonomous spending reviews every three participated matches.'}</small>
  {data.lastDecision&&<p>{fr?'Dernière décision':'Last decision'}: {({save:fr?'Épargner':'Save',exchange:fr?'Acheter des crédits':'Buy credits',equipment:fr?'Équipement':'Equipment',vehicle:fr?'Véhicule':'Vehicle',property:fr?'Propriété':'Property'} as Record<string,string>)[data.lastDecision.kind]??data.lastDecision.kind}</p>}
- <details><summary>{fr?'Biens personnels':'Personal assets'} ({data.assets?.length??0})</summary>{data.assets?.map(a=><div key={a.kind+':'+a.id} className="coach-item"><span>{a.kind==='equipment'?gearById(a.id)?.name??a.id:a.kind==='vehicle'?VEHICLES.find(v=>v.id===a.id)?.brand+' '+(VEHICLES.find(v=>v.id===a.id)?.model??a.id):PROPERTIES.find(p=>p.id===a.id)?.name??a.id}</span><small>{a.credits?a.credits+' '+(fr?'crédits':'credits'):money(a.moneyCents)}</small></div>)}</details></>}
+ <details><summary>{fr?'Biens personnels':'Personal assets'} ({data.assets?.length??0})</summary>{data.assets?.map(a=><div key={a.kind+':'+a.id} className="coach-item"><span>{a.kind==='equipment'?gearById(a.id)?.name??a.id:a.kind==='vehicle'?VEHICLES.find(v=>v.id===a.id)?.brand+' '+(VEHICLES.find(v=>v.id===a.id)?.model??a.id):PROPERTIES.find(p=>p.id===a.id)?.name??a.id}</span><small>{a.credits?a.credits+' '+(fr?'crédits':'credits'):a.moneyCents===0?(fr?'Cadeau de commandite':'Sponsor gift'):money(a.moneyCents)}</small></div>)}</details></>}
  <h4>{fr?'Contrats':'Contracts'}</h4>{!data.contracts.length&&<small>{fr?'Aucun contrat.':'No contracts yet.'}</small>}
  {data.contracts.map(c=><div key={c.contractId} className="coach-item"><div><strong>{brand(c.brand)}</strong><p>{c.active?(fr?'Actif':'Active'):(fr?'Expiré':'Expired')} · {fr?'Fin':'Ends'} {new Date(c.endsAt).toLocaleDateString(fr?'fr-CA':'en-CA')}</p><small>+{money(c.cashCents)}{c.giftId?' · '+(gearById(c.giftId)?.name??c.giftId):''}</small></div></div>)}
  <h4>{fr?'Offres individuelles':'Individual offers'}</h4>
@@ -50,5 +51,6 @@ export function AiIndividualSponsors({lang,players}:{lang:'en'|'fr';players:read
  {confirm?.brand===o.brand&&<div style={{flexBasis:'100%'}}><p>{fr?'Confirmer ce contrat exclusif ?':'Confirm this exclusive contract?'}</p><button disabled={disabled} onClick={()=>void accept(o)}>{fr?'Signer':'Sign contract'}</button><button disabled={disabled} onClick={()=>setConfirm(null)}>{fr?'Annuler':'Cancel'}</button></div>}</article>)}</div>
  </>}
  {notice&&<p role="status">{notice}</p>}{pending.current&&!busy&&<button onClick={()=>void accept()}>{fr?'Réessayer la même demande':'Retry same request'}</button>}
+ {selected&&<LifestyleSponsorships key={'ai-lifestyle-'+slot+'-'+selected.name+'-'+selected.position} lang={lang} slot={slot} ai onChanged={()=>setReload(n=>n+1)}/>}
  {selected&&<button disabled={disabled} onClick={()=>setReload(n=>n+1)}>{fr?'Actualiser':'Refresh'}</button>}</>}</section>;
 }
