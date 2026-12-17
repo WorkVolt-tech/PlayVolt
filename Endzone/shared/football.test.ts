@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {createMatch,settle,yardsToGo,useTimeout,winner,type Match,type Result} from './football';
+import {createMatch,settle,choosePenalty,settleWithCoach,settlePenalty,yardsToGo,useTimeout,winner,type Match,type Result} from './football';
 const play=(m:Match,r:Result)=>settle(m,r).match;
 const start=(spot=25)=>play(createMatch(),{kind:'kickoff',spot,elapsed:0});
 describe('football rule settlement',()=>{
@@ -73,5 +73,23 @@ describe('opt-in career overtime',()=>{
  it('continues a scoreless overtime drive into the next period',()=>{
   const m={...start(),careerOvertime:true,overtimePeriod:1,quarter:4 as const,seconds:1};
   const r=settle(m,{kind:'incomplete',elapsed:2});expect(r.match.overtimePeriod).toBe(2);expect(r.match.down).toBe(2);expect(r.match.seconds).toBe(m.quarterSeconds);expect(r.periodEnded).toBe(true);
+ });
+});
+
+describe('AI penalty decisions',()=>{
+ const foul={code:'defensive-holding' as const,team:'away' as const,player:'D4',spot:30};
+ it('declines defensive holding to preserve a touchdown',()=>{
+  const r:Result={kind:'penalty',foul,elapsed:4,original:{kind:'dead-ball',spot:100,elapsed:4}};
+  expect(choosePenalty(start(),r)).toBe('decline');
+  expect(settleWithCoach(start(),r).match.score.home).toBe(6);
+ });
+ it('accepts defensive holding instead of a turnover',()=>{
+  const r:Result={kind:'penalty',foul,elapsed:4,original:{kind:'turnover',spot:40,elapsed:4}};
+  expect(choosePenalty(start(),r)).toBe('accept');
+  expect(settleWithCoach(start(),r).match.possession).toBe('home');
+ });
+ it('rejects a decision by the offending team',()=>{
+  const r:Result={kind:'penalty',foul,elapsed:4,original:{kind:'dead-ball',spot:40,elapsed:4}};
+  expect(()=>settlePenalty(start(),r,'away','decline')).toThrow();
  });
 });
