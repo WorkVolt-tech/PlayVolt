@@ -5,7 +5,7 @@ import {rng,type Defense} from '../shared/simulation';
 import {newCareerState,resolveCareerPlay,type CareerRoster,type CareerState,type CareerReplay} from '../shared/careerScrimmage';
 import {playable} from '../shared/athleteHealth';
 export function rosterShortage(rosters:CareerRoster):Team[]{
- return (['home','away'] as const).filter(team=>rosters[team].filter(p=>playable(p.health)).length<11);
+ return (['home','away'] as const).filter(team=>rosters[team].filter(p=>playable(p.health)&&!p.disqualified).length<11);
 }
 export type CareerIntent={round:number;requestId:string;attack:Attack;defense:Defense};
 export type CareerReceipt={intent:CareerIntent;before:Match;after:Settlement;replay:CareerReplay};
