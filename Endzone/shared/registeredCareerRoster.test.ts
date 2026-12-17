@@ -36,3 +36,31 @@ describe('registered career roster snapshot',()=>{
   expect(()=>adaptLockedRoster(other)).toThrow('INVALID_AI_BINDING');
  });
 });
+
+describe('frozen match equipment',()=>{
+ it('applies compatible equipment to effective ratings without mutating base attributes, and preserves appearance in replay',()=>{
+  const snap=fixture(),k=snap.away.find(p=>p.position==='K')!;
+  k.level=60;k.equipment={cleats:'arcstrike-k',helmet:'aegis-titan'};
+  const r=createRegisteredCareerSession(snap,42),p=r.session.career.rosters.away.find(p=>p.id===k.id)!;
+  expect(p.ratings.strength).toBe(92);expect(p.ratings.skill).toBe(61);
+  expect(p.durability).toBe(53);expect(p.ratings.discipline).toBe(51);
+  expect(k.attributes!.kickPower).toBe(90);
+  expect(p.appearance?.cleats).toBe('#99d859');
+  k.equipment={}; // Changes after capture cannot change the session.
+  const next=advanceCareerSession(r.session,{round:1,requestId:'r1',attack:'kickoff',defense:'zone'});
+  const player=next.session.career.rosters.away.find(p=>p.id===k.id)!;
+  expect(player.appearance?.cleats).toBe('#99d859');
+  expect(JSON.stringify(next.receipt)).toContain('#99d859');
+  expect(JSON.stringify(next.receipt)).not.toContain(k.athleteUser!);
+ });
+ it('rejects wrong slots, incompatible positions, level gates and synthetic AI equipment',()=>{
+  for(const equipment of [{helmet:'arcstrike-k'},{cleats:'velocity-afterburn'},{unknown:'ironfield-helmet'},{visor:''}]){
+   const snap=fixture(),k=snap.away.find(p=>p.position==='K')!;k.level=60;k.equipment=equipment;
+   expect(()=>adaptLockedRoster(snap)).toThrow('INVALID_EQUIPMENT');
+  }
+  const low=fixture(),k=low.away.find(p=>p.position==='K')!;k.level=1;k.equipment={cleats:'arcstrike-k'};
+  expect(()=>adaptLockedRoster(low)).toThrow('INVALID_EQUIPMENT');
+  const ai=fixture();ai.home[0].equipment={helmet:'ironfield-helmet'};
+  expect(()=>adaptLockedRoster(ai)).toThrow('INVALID_AI_BINDING');
+ });
+});
