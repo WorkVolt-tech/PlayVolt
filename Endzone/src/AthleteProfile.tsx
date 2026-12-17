@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {db} from './db';
+import {CareerAgeSummary} from './CareerAgeSummary';
 import {BODY_TYPES,HAIR_STYLES,SKIN_TONES,SIZE_LIMITS,PLAYING_STYLES,bodyTradeoff,validateAthleteProfile,type AthleteProfile} from '../shared/athleteProfile';
 import type {Position} from '../shared/athleteProgress';
 export function AthleteProfileFields({lang,position,value,onChange}:{lang:'en'|'fr';position:Position;value:AthleteProfile;onChange:(v:AthleteProfile)=>void}){
@@ -10,5 +11,5 @@ export function AthleteProfileFields({lang,position,value,onChange}:{lang:'en'|'
 export function AthleteProfileSummary({lang,slot,position}:{lang:'en'|'fr';slot:number;position:Position}){
  const fr=lang==='fr',[profile,setProfile]=useState<AthleteProfile|null>(null);
  useEffect(()=>{let active=true;void(async()=>{try{const {data,error}=await db.rpc('endzone_athlete_profile',{p_slot:slot});if(active&&!error&&data&&!validateAthleteProfile(position,data))setProfile(data);}catch{}})();return()=>{active=false;};},[slot,position]);
- return profile?<small>#{profile.jersey} · {profile.heightCm} cm · {profile.weightKg} kg · {profile.style}</small>:<small>{fr?'Profil avancé non disponible.':'Advanced profile unavailable.'}</small>;
+ return <>{profile?<small>#{profile.jersey} · {profile.heightCm} cm · {profile.weightKg} kg · {profile.style}</small>:<small>{fr?'Profil avancé non disponible.':'Advanced profile unavailable.'}</small>}<CareerAgeSummary lang={lang} slot={slot} position={position}/></>;
 }
