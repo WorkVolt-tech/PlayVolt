@@ -27,7 +27,7 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
   {frame.players.map(p=>{
    const contact=frame.players.find(q=>q.id===p.contactTarget),braced=!!p.contactPose&&!!contact;
    const gesture=!braced&&p.ballPose&&frame.tick<(p.ballPoseUntil??0)?p.ballPose:undefined;
-   const throwing=gesture==='throw',jumping=gesture==='jump-catch',oneHand=gesture==='one-hand-catch',divingCatch=gesture==='dive-catch',receiving=gesture==='receive'||jumping||oneHand||divingCatch,handoff=gesture==='handoff',kicking=gesture==='kick',recovering=gesture==='recover';
+   const throwing=gesture==='throw',jumping=gesture==='jump-catch',oneHand=gesture==='one-hand-catch'||gesture==='deflect',divingCatch=gesture==='dive-catch',receiving=gesture==='receive'||jumping||oneHand||divingCatch,handoff=gesture==='handoff',kicking=gesture==='kick',recovering=gesture==='recover';
    const angle=gesture&&p.ballPoseAngle!==undefined?p.ballPoseAngle:braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:Math.abs(p.vx)+Math.abs(p.vy)>.1?Math.atan2(p.vy,p.vx)*180/Math.PI:(direction(p.team)===1?0:180);
    const home=p.team==='home',big=p.role==='OL'||p.role==='DL',c=home?'#49bdf7':'#f16b72',helmet=home?'#c7f5ff':'#ffe3e3';
    const carrier=frame.ball.holder===p.id,down=p.contactPose==='down',diving=p.contactPose==='dive'||p.contactPose==='dive-miss',tackling=p.contactPose==='tackle'||p.contactPose==='dive',miss=p.contactPose==='miss'||p.contactPose==='dive-miss',stumble=p.contactPose==='stumble';
