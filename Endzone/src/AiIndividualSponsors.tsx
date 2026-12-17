@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {FinanceHistory} from './FinanceHistory';
 import {db} from './db';
 import {LifestyleSponsorships} from './LifestyleSponsorships';
 import {MANUFACTURERS,gearById} from '../shared/equipment';
@@ -44,6 +45,7 @@ export function AiIndividualSponsors({lang,players}:{lang:'en'|'fr';players:read
  {data.credits!==undefined&&<><p>{fr?'Crédits':'Credits'}: {data.credits.toLocaleString()} · {fr?'Personnalité':'Personality'}: {data.personality??'—'}</p><small>{fr?'Décisions autonomes tous les trois matchs disputés.':'Autonomous spending reviews every three participated matches.'}</small>
  {data.lastDecision&&<p>{fr?'Dernière décision':'Last decision'}: {({save:fr?'Épargner':'Save',exchange:fr?'Acheter des crédits':'Buy credits',equipment:fr?'Équipement':'Equipment',vehicle:fr?'Véhicule':'Vehicle',property:fr?'Propriété':'Property'} as Record<string,string>)[data.lastDecision.kind]??data.lastDecision.kind}</p>}
  <details><summary>{fr?'Biens personnels':'Personal assets'} ({data.assets?.length??0})</summary>{data.assets?.map(a=><div key={a.kind+':'+a.id} className="coach-item"><span>{a.kind==='equipment'?gearById(a.id)?.name??a.id:a.kind==='vehicle'?VEHICLES.find(v=>v.id===a.id)?.brand+' '+(VEHICLES.find(v=>v.id===a.id)?.model??a.id):PROPERTIES.find(p=>p.id===a.id)?.name??a.id}</span><small>{a.credits?a.credits+' '+(fr?'crédits':'credits'):a.moneyCents===0?(fr?'Cadeau de commandite':'Sponsor gift'):money(a.moneyCents)}</small></div>)}</details></>}
+ <FinanceHistory key={'ai-finance-'+slot+'-'+selected.name} lang={lang} slot={slot} ai refreshKey={reload}/>
  <h4>{fr?'Contrats':'Contracts'}</h4>{!data.contracts.length&&<small>{fr?'Aucun contrat.':'No contracts yet.'}</small>}
  {data.contracts.map(c=><div key={c.contractId} className="coach-item"><div><strong>{brand(c.brand)}</strong><p>{c.active?(fr?'Actif':'Active'):(fr?'Expiré':'Expired')} · {fr?'Fin':'Ends'} {new Date(c.endsAt).toLocaleDateString(fr?'fr-CA':'en-CA')}</p><small>+{money(c.cashCents)}{c.giftId?' · '+(gearById(c.giftId)?.name??c.giftId):''}</small></div></div>)}
  <h4>{fr?'Offres individuelles':'Individual offers'}</h4>
