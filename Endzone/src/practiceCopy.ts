@@ -15,3 +15,14 @@ export const eventCopy:Record<'en'|'fr',Record<SimEvent['kind'],string>>={
 
 import type {Attack} from '../shared/specialTeams';
 export const attackCopy:Record<'en'|'fr',Record<Attack,string>>={en:{'inside-run':'Inside run','short-pass':'Short pass',punt:'Punt','field-goal':'Field goal',kickoff:'Kickoff','extra-point':'Extra point','two-point':'Two-point try'},fr:{'inside-run':'Course intérieure','short-pass':'Passe courte',punt:'Dégagement','field-goal':'Placement',kickoff:'Coup d’envoi','extra-point':'Conversion à un point','two-point':'Conversion à deux points'}};
+
+import type {Penalty,PenaltyCode} from '../shared/football';
+const foulNames:Record<'en'|'fr',Record<PenaltyCode,string>>={
+ en:{'false-start':'False start',offside:'Offside','offensive-holding':'Offensive holding','defensive-holding':'Defensive holding',facemask:'Facemask','unnecessary-roughness':'Unnecessary roughness','roughing-passer':'Roughing the passer',unsportsmanlike:'Unsportsmanlike conduct','late-hit':'Late hit','defensive-pass-interference':'Defensive pass interference','offensive-pass-interference':'Offensive pass interference','illegal-block':'Illegal block','roughing-kicker':'Roughing the kicker'},
+ fr:{'false-start':'Faux départ',offside:'Hors-jeu','offensive-holding':'Retenue offensive','defensive-holding':'Retenue défensive',facemask:'Saisie de la grille','unnecessary-roughness':'Rudesse excessive','roughing-passer':'Rudesse envers le passeur',unsportsmanlike:'Conduite antisportive','late-hit':'Coup tardif','defensive-pass-interference':'Interférence défensive','offensive-pass-interference':'Interférence offensive','illegal-block':'Bloc illégal','roughing-kicker':'Rudesse envers le botteur'}
+};
+export function penaltyAnnouncement(lang:'en'|'fr',f:Penalty){
+ const team=f.team==='home'?practiceCopy[lang].home:practiceCopy[lang].away;
+ const yards=f.code==='defensive-pass-interference'?(lang==='en'?'Spot foul':'Point de faute'):['false-start','offside','defensive-holding'].includes(f.code)?'5 '+practiceCopy[lang].yard:['offensive-holding','offensive-pass-interference','illegal-block'].includes(f.code)?'10 '+practiceCopy[lang].yard:'15 '+practiceCopy[lang].yard;
+ return (lang==='en'?'FLAG':'MOUCHOIR')+' · '+foulNames[lang][f.code]+' · '+team+' · '+f.player+' · '+yards+(lang==='en'?' (nominal)':' (nominal)');
+}
