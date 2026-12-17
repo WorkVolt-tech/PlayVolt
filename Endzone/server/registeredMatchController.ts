@@ -9,6 +9,11 @@ import {registeredSettlementPayload} from './registeredSettlement';
 import {opponent,type Team} from '../shared/football';
 import {availableAttacks,type Attack} from '../shared/specialTeams';
 import type {Defense} from '../shared/simulation';
+import {intervene,changeBench,type InterventionCommand,type BenchCommand} from '../shared/coachDiscipline';
+import {createCoach} from '../shared/coachProgress';
+import {isBenched} from '../shared/careerScrimmage';
+import {playable} from '../shared/athleteHealth';
+export type DisciplineCommand=InterventionCommand|BenchCommand;
 export type CoachChoice={round:number;requestId:string;choice:Attack|Defense};
 type Choices=Partial<Record<Team,CoachChoice>>;
 export const CAREER_CHOICE_MS=45000;
@@ -34,6 +39,8 @@ function view(r:MatchRecord,side:Team){
  // Return only the caller's pending choice. Neither seeds nor private roster bindings leave the service.
  return {matchId:s.id,team:side,football:structuredClone(s.football),round,rewardState:r.rewardState,deadline:r.deadline??null,
  ownChoice:r.pending[side]?.choice??null,ownRequestId:r.pending[side]?.requestId??null,opponentReady:!!r.pending[opponent(side)],
+ disciplineOpen:r.rewardState==='in-progress'&&s.football.phase==='scrimmage'&&s.football.seconds>0&&!r.pending[side],
+ roster:s.career.rosters[side].map(p=>({id:p.id,position:p.position,depth:p.depth,frustration:p.behavior?.frustration??p.ratings.frustration??0,morale:p.behavior?.morale??70,trust:p.behavior?.trust??60,flags:p.behavior?.flags??0,personalFlags:p.behavior?.personalFlags??0,recent:(p.behavior?.recent??[]).map(({code,play,intent})=>({code,play,intent})),benched:isBenched(p,s.football),disqualified:!!p.disqualified,healthy:playable(p.health)})),
  available:r.rewardState==='in-progress'?(side===s.football.possession?availableAttacks(s.football):['zone','man']):[],
  last:s.last?{round:s.last.intent.round,before:s.last.before,after:s.last.after,disqualifications:(s.last.replay.disqualifications??[]).map(d=>({team:d.team,slot:s.last!.replay.lineup.find(p=>p.athleteId===d.athleteId)?.slot??'',reason:d.reason})),replay:{frames:s.last.replay.frames,events:s.last.replay.events,result:s.last.replay.result,endReason:s.last.replay.endReason}}:null};
 }
@@ -57,6 +64,23 @@ export class RegisteredMatchController {
  async read(jwt:string,matchId:string){
   const user=await this.authenticate(jwt);
   return this.store.transaction(async tx=>{const r=await load(tx,matchId);return view(r,sideFor(r,user));});
+ }
+ async discipline(jwt:string,matchId:string,command:DisciplineCommand){
+  const user=await this.authenticate(jwt);
+  if(!command||typeof command.requestId!=='string'||typeof command.athleteId!=='string'||!Number.isSafeInteger(command.afterPlay)||!['bench','reinstate','calm-down','encourage','warn','reprimand'].includes(command.action))throw Error('INVALID_DISCIPLINE');
+  return this.store.transaction(async tx=>{
+   const r=await load(tx,matchId),side=sideFor(r,user),s=r.session;
+   const bench=command.action==='bench'||command.action==='reinstate';
+   const prior=(bench?s.career.benchActions:s.career.interventions)?.find(x=>x.team===side&&x.requestId===command.requestId);
+   if(!prior&&(r.rewardState!=='in-progress'||r.pending[side]||this.now()>=(r.deadline??Infinity)))throw Error('DISCIPLINE_WINDOW_CLOSED');
+   // Locked DB snapshot does not yet contain coach attributes. Use server-owned
+   // baseline until the trusted roster capture includes actual coach progression.
+   const result=bench?changeBench(s.career,s.football,side,command as BenchCommand):intervene(s.career,s.football,side,createCoach(),command as InterventionCommand);
+   if(result.duplicate)return {...view(r,side),duplicate:true};
+   const next={...r,session:{...s,career:result.state}};
+   await tx.put(key,next);
+   return {...view(next,side),duplicate:false};
+  });
  }
  async choose(jwt:string,matchId:string,command:CoachChoice){
   const user=await this.authenticate(jwt);
