@@ -207,13 +207,13 @@ export default {
     if(!(await env.ENDZONE_TRAFFIC.limit({key:'endzone:ip:'+await digest(ip)})).success)return respond(fail('RATE_LIMITED',429));
     // Registered matches are separate from exhibitions. No public init, seed, result or reward route.
     if(url.pathname.startsWith('/career/')){
-      const match=/^\/career\/matches\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/(state|choose)$/.exec(url.pathname);
+      const match=/^\/career\/matches\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/(state|choose|start)$/.exec(url.pathname);
       if(!match)return respond(fail('NOT_FOUND',404));
       if(env.ENDZONE_CAREER_ENABLED!=='true'||!env.ENDZONE_REGISTERED_MATCHES||!accountEnabled(env))return respond(fail('CAREER_DISABLED',503));
       if(req.method!==(match[2]==='state'?'GET':'POST'))return respond(fail('METHOD_NOT_ALLOWED',405));
       if(auth.length>8200||!/^Bearer [-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+$/.test(auth))return respond(fail('ACCOUNT_REQUIRED',401));
       if(!(await env.ENDZONE_TRAFFIC.limit({key:'endzone:career:'+await digest(auth)})).success)return respond(fail('RATE_LIMITED',429));
-      const data=req.method==='POST'?await body(req):undefined;
+      const data=req.method==='POST'?(match[2]==='start'?{}:await body(req)):undefined;
       if(data===null)return respond(fail('INVALID_BODY',400));
       // The object independently verifies the JWT, never trusts an asserted user header.
       const headers=new Headers({Authorization:auth,'Content-Type':'application/json'});

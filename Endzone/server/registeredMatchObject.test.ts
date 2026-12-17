@@ -52,3 +52,19 @@ describe('registered Durable Object binding',()=>{
   expect((await on.fetch(req('state'))).status).toBe(404);
  });
 });
+
+describe('accepted invitation bridge integration',()=>{
+ it('retries lost initialization acknowledgment without losing a match',async()=>{
+  const storage=new Store();let ack=0;
+  const binding={fetch:async(req:Request)=>{
+   const body=await req.json() as {p_match:string;p_coach:string};expect(body.p_match).toBe(id);expect(body.p_coach).toBe(home);
+   if(new URL(req.url).pathname==='/prepare')return Response.json({data:fixture()});
+   ack++;if(ack===1)return Response.json({error:'BRIDGE_UNAVAILABLE'},{status:503});return Response.json({data:true});
+  }};
+  const enabled={...env,ENDZONE_CAREER_ENABLED:'true',ENDZONE_CAREER_DB:binding},start=()=>new Request('https://endzone.internal/'+id+'/start',{method:'POST',headers:{Authorization:'Bearer h.a.a'}});
+  const first=new EndzoneRegisteredMatch({storage},enabled,auth);
+  expect((await first.fetch(start())).status).toBe(503);
+  const second=new EndzoneRegisteredMatch({storage},enabled,auth);
+  const result=await second.fetch(start());expect(result.status).toBe(200);expect((await result.json()).state.football.playNumber).toBe(0);expect(ack).toBe(2);
+ });
+});

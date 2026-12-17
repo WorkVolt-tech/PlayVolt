@@ -170,3 +170,6 @@
 
 ## 0.1.53 — Coach match challenges
 - Previous isolated SQL, unit/build and live HTTP passed; browser pending at inspection. Added scoped invitations, mutual acceptance, expiration, private accepted-match roster preparation and bilingual inbox. New CI pending; trusted runtime bridge, quick-match queue and actual gameplay not active.
+
+## 0.1.54 — Accepted match runtime bridge
+- 122 previous tests/build/live multiplayer passed; corrected invitation SQL fixture. Added fixed service-only prepare/ack/settle bridge, authenticated start and settlement reconciliation. New CI pending; actual deployment/binding/secret and live DB activation not performed.

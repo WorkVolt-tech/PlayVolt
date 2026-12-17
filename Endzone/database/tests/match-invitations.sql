@@ -13,7 +13,7 @@ do $$declare i uuid:='e1000000-0000-4000-8000-000000000001';dst uuid;begin
  if public.endzone_invite_coach(dst,i)<>i or public.endzone_invite_coach(dst,i)<>i then raise exception 'retry';end if;
  begin perform public.endzone_respond_match_invitation(i,'accept');raise exception 'expected consent';exception when others then if sqlerrm<>'RESPONSE_NOT_ALLOWED' then raise;end if;end;
  begin perform public.endzone_invite_coach(dst,gen_random_uuid());raise exception 'expected pending';exception when others then if sqlerrm<>'INVITATION_PENDING' then raise;end if;end;
- begin perform endzone_private.endzone_prepare_accepted_match(i);raise exception 'expected denied';exception when insufficient_privilege then null;end;end;
+ begin perform endzone_private.endzone_prepare_accepted_match(i);raise exception 'expected denied';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
 do $$begin begin perform endzone_private.endzone_prepare_accepted_match('e1000000-0000-4000-8000-000000000001');raise exception 'expected consent';exception when others then if sqlerrm<>'MATCH_NOT_ACCEPTED' then raise;end if;end;end$$;
