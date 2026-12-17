@@ -1,6 +1,6 @@
 // Trusted server adapter; never expose snapshot bindings as public replay data.
 import {positions,positionAttributes,attributeCap,type Position} from '../shared/athleteProgress';
-import {validMatchSkills,type MatchSkills} from '../shared/athleteSkills';
+import {validMatchSkills,validMatchSpecialization,type MatchSpecialization,type MatchSkills} from '../shared/athleteSkills';
 import {TRAITS,type Trait} from '../shared/athleteTraining';
 import type {Health} from '../shared/athleteHealth';
 import type {CareerPlayer,CareerRoster} from '../shared/careerScrimmage';
@@ -9,7 +9,7 @@ import {validBehaviorProgress,validCoachRelationship,type BehaviorProgress,type 
 import {validLeadership,type LeadershipProfile} from '../shared/coachDiscipline';
 import type {StaffSupport} from '../shared/staff';
 import type {Team} from '../shared/football';
-export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null};
+export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null;specialization?:number|null;specializationRank?:number|null};
 export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];support?:Record<Team,StaffSupport>;leadership?:Record<Team,LeadershipProfile>};
 export type PlayerBinding={id:string;team:Team;rosterUser:string;slot:number;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;healthRevision:number;progressionRevision:number|null};
 const number=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -28,7 +28,7 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
    slots.add(p.slot);depths.add(p.position+':'+p.depth);
    let player:CareerPlayer;
    if(p.contractId===null){
-    if(p.skills!=null||p.athleteUser!==null||p.athleteSlot!==null||p.attributes!==null||p.trait!==null||p.progressionRevision!==null||!number(p.rating,1,100))throw Error('INVALID_AI_BINDING');
+    if(p.specialization!=null||p.specializationRank!=null||p.skills!=null||p.athleteUser!==null||p.athleteSlot!==null||p.attributes!==null||p.trait!==null||p.progressionRevision!==null||!number(p.rating,1,100))throw Error('INVALID_AI_BINDING');
     const rating=p.rating!;
     player={id:p.id,position:p.position,depth:p.depth,ratings:{speed:rating,acceleration:rating,strength:rating,skill:rating},stamina:50,durability:50,health:structuredClone(p.health)};
    }else{
@@ -37,11 +37,13 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
     if(athletes.has(identity)||contracts.has(p.contractId))throw Error('DUPLICATE_ATHLETE');
     athletes.add(identity);contracts.add(p.contractId);
     if(p.skills!==undefined&&!validMatchSkills(p.position,p.level??0,p.skills))throw Error('INVALID_ATHLETE_SKILLS');
+    if((p.specialization!==undefined||p.specializationRank!==undefined)&&!validMatchSpecialization(p.level??0,p.specialization,p.specializationRank))throw Error('INVALID_ATHLETE_SPECIALIZATION');
+    const specialization=p.specialization!=null?{path:p.specialization,rank:p.specializationRank} as MatchSpecialization:undefined;
     const attrs=p.attributes,keys=['stamina','discipline','durability','confidence','intelligence','strength','speed',...positionAttributes[p.position]];
     if(Object.keys(attrs).length!==keys.length||keys.some(k=>!integer(attrs[k],1,attributeCap(p.position,k))))throw Error('INVALID_ATTRIBUTES');
     const skill=skillKeys[p.position].reduce((n,k)=>n+attrs[k],0)/skillKeys[p.position].length;
     const acceleration=attrs.acceleration??attrs.agility??attrs.reaction??attrs.footwork??attrs.speed;
-    player={id:p.id,position:p.position,depth:p.depth,ratings:{skills:p.skills??undefined,speed:attrs.speed,acceleration,strength:attrs.kickPower??attrs.throwPower??attrs.strength,skill,discipline:attrs.discipline,composure:attrs.composure??70,agility:attrs.agility,jumping:attrs.jumping,catching:attrs.catching,interception:attrs.interception,elusiveness:attrs.elusiveness,power:attrs.power,ballSecurity:attrs.ballSecurity},stamina:attrs.stamina,durability:attrs.durability,trait:p.trait,health:structuredClone(p.health)};
+    player={id:p.id,position:p.position,depth:p.depth,specialization,ratings:{skills:p.skills??undefined,speed:attrs.speed,acceleration,strength:attrs.kickPower??attrs.throwPower??attrs.strength,skill,discipline:attrs.discipline,composure:attrs.composure??70,agility:attrs.agility,jumping:attrs.jumping,catching:attrs.catching,interception:attrs.interception,elusiveness:attrs.elusiveness,power:attrs.power,ballSecurity:attrs.ballSecurity},stamina:attrs.stamina,durability:attrs.durability,trait:p.trait,health:structuredClone(p.health)};
    }
    if(p.behaviorProgress!==undefined){if(!validBehaviorProgress(p.behaviorProgress))throw Error('INVALID_BEHAVIOR_PROGRESS');player.behaviorProgress=structuredClone(p.behaviorProgress);}
    if(p.relationship!==undefined){if(!validCoachRelationship(p.relationship))throw Error('INVALID_COACH_RELATIONSHIP');player.relationship=structuredClone(p.relationship);}
