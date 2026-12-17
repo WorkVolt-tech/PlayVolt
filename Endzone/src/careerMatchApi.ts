@@ -20,6 +20,7 @@ export function pendingChoice(state:Pick<CareerMatchState,'round'|'ownChoice'|'r
 export function careerResult(state:Pick<CareerMatchState,'football'|'team'|'rewardState'>){
  if(state.rewardState==='overtime-pending')return 'overtime';
  if(state.football.phase!=='finished')return null;
+ if(state.football.medicalNoContest)return 'no-contest';
  const {home,away}=state.football.score;
  return home===away?'tie':(home>away?'home':'away')===state.team?'win':'loss';
 }
