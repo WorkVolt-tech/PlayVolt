@@ -10,7 +10,7 @@ export function sampleFrame(frames:readonly Frame[],tick:number):Frame{
  const a=frames[lo],b=frames[hi],t=(tick-a.tick)/(b.tick-a.tick);
  const players=a.players.map(p=>{
   const q=b.players.find(x=>x.id===p.id);if(!q)return p;
-  return {...p,x:lerp(p.x,q.x,t),y:lerp(p.y,q.y,t),vx:lerp(p.vx,q.vx,t),vy:lerp(p.vy,q.vy,t)};
+  return {...(t<.5?p:q),x:lerp(p.x,q.x,t),y:lerp(p.y,q.y,t),vx:lerp(p.vx,q.vx,t),vy:lerp(p.vy,q.vy,t)};
  });
  const holder=a.ball.holder===b.ball.holder?a.ball.holder:null;
  const carrier=holder?players.find(p=>p.id===holder):undefined;
