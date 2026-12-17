@@ -3,7 +3,7 @@ export type PersonalAssets={vehicles:PersonalAsset[];properties:PersonalAsset[];
 function validAsset(x:unknown):x is PersonalAsset{
  if(!x||typeof x!=='object')return false;
  const a=x as PersonalAsset;
- return typeof a.id==='string'&&!!a.id&&typeof a.name==='string'&&typeof a.nameFr==='string'&&Number.isSafeInteger(a.paidCents)&&a.paidCents>0&&typeof a.purchasedAt==='string'&&Number.isFinite(Date.parse(a.purchasedAt))&&[a.comfort,a.prestige].every(n=>Number.isInteger(n)&&n>=0&&n<=10)&&(a.stability===undefined||Number.isInteger(a.stability)&&a.stability>=0&&a.stability<=10);
+ return typeof a.id==='string'&&!!a.id&&typeof a.name==='string'&&typeof a.nameFr==='string'&&Number.isSafeInteger(a.paidCents)&&a.paidCents>=0&&typeof a.purchasedAt==='string'&&Number.isFinite(Date.parse(a.purchasedAt))&&[a.comfort,a.prestige].every(n=>Number.isInteger(n)&&n>=0&&n<=10)&&(a.stability===undefined||Number.isInteger(a.stability)&&a.stability>=0&&a.stability<=10);
 }
 export function validPersonalAssets(v:unknown):v is PersonalAssets{
  if(!v||typeof v!=='object')return false;
