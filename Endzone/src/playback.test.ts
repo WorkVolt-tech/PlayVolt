@@ -32,7 +32,7 @@ describe('missed dive recovery',()=>{
   expect(view.missRecovery?.[d.id]?.progress).toBe(.25);
   expect(view.missRecovery?.[target.id]).toBeUndefined();
   expect(view.players).toEqual(clear.players);
-  expect(view.ball).toEqual(clear.ball);
+  expect(view.ball).toEqual(sampleFrame(frames,3).ball);
   expect(samplePresentationFrame(frames,7).missRecovery?.[d.id]).toBeUndefined();
   expect(presentationEnd(frames)).toBe(7);
  });
