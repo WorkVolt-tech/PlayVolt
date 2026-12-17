@@ -49,10 +49,50 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
    const speed=Math.hypot(p.vx,p.vy),stride=Math.min(1,speed/7),moving=!braced&&!gesture&&speed>.18;
    const phase=(p.id.charCodeAt(0)+Number(p.id.slice(1)||0)*.73)+frame.tick*.1*Math.PI*2*(1.6+stride*1.5);
    const swing=moving?Math.sin(phase)*stride*(big?.36:.55):0;
+   const legSwing=swing*.42;
    const bob=moving?Math.abs(Math.sin(phase))*stride*.10:0;
    const leftHand=oneHand?1.85:divingCatch?1.7:recovering?1.3:jumping?1.55:receiving||handoff?1.18:throwing?.55:.69+swing,rightHand=oneHand?.45:divingCatch?1.7:recovering?1.3:jumping?1.55:throwing?1.45:receiving||handoff?1.18:carrier?.47:.69-swing;
    const leftY=recovering?-.24:receiving||handoff?-.38:-.75,rightY=recovering?.24:throwing?.28:receiving||handoff?.38:carrier?.48:.75;
    const jumpHeight=(p.elevation??0)*1.6+(jumping&&p.elevation===undefined?Math.sin(Math.PI*Math.max(0,Math.min(1,1-((p.ballPoseUntil??frame.tick)-frame.tick)/5)))*.8:0);
+   // Only tackle/dive poses use the alternate horizontal anatomy. Standing and other gestures retain the original sprite.
+   const prone=down||diving||tackling;
+   if(prone){
+    const t=terminalContact?eased:1;
+    const stretch=down?.72+.28*t:diving?.88+.12*t:.35+.65*t;
+    const shoulderX=.25+.42*stretch,hipX=-.45-.32*stretch;
+    const width=big?.84:.69,half=width*(1-.26*stretch);
+    const headX=shoulderX+.46,headY=down?.25*t:0;
+    const bend=down?.46*t:diving?.12:.28*(1-t);
+    const reach=down?.35:diving?1.55:1.08;
+    const facing=angle+(down?155+25*t:0);
+    return <g key={p.id} transform={`translate(${p.x} ${p.y})`}>
+     <ellipse rx="1.25" ry=".65" fill="#092c20" opacity=".48"/>
+     {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
+     {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
+     <g transform={`rotate(${facing})`}>
+      {[-1,1].map(side=>{
+       const kneeX=hipX-.34,kneeY=side*(.35+bend),footX=kneeX-.34+.26*bend,footY=side*(.28+bend);
+       return <g key={side} strokeLinecap="round" strokeLinejoin="round" fill="none">
+        <path d={`M${hipX+.14} ${side*.30} Q${hipX-.1} ${side*.34} ${kneeX} ${kneeY} L${footX} ${footY}`} stroke={gear.pants??c} strokeWidth=".38"/>
+        <path d={`M${footX} ${footY} l-.23 ${side*.025}`} stroke={gear.cleats??'#182e3b'} strokeWidth=".29"/>
+       </g>;
+      })}
+      <path d={`M${hipX} -.37 Q${hipX-.16} 0 ${hipX} .37 L${shoulderX-.24} ${half} Q${shoulderX+.25} ${half} ${shoulderX+.25} 0 Q${shoulderX+.25} ${-half} ${shoulderX-.24} ${-half} Z`} fill={c} stroke="#102335" strokeWidth=".13"/>
+      {gear.jersey&&<path d={`M${hipX+.18} 0 H${shoulderX-.12}`} stroke={gear.jersey} strokeWidth=".22"/>}
+      {gear['shoulder-pads']&&<path d={`M${shoulderX-.32} ${-half} h.4 M${shoulderX-.32} ${half} h.4`} stroke={gear['shoulder-pads']} strokeWidth=".23" strokeLinecap="round"/>}
+      {gear['protective-gear']&&<path d={`M${hipX+.1} -.32v.64`} stroke={gear['protective-gear']} strokeWidth=".18"/>}
+      {[-1,1].map(side=>{
+       const hx=down?(carrier?.35:.72):reach,hy=side*(down?.43:diving?.39:.48);
+       return <g key={side}><path d={`M${shoulderX-.22} ${side*half} Q${shoulderX+.18} ${side*(half+.18)} ${hx} ${hy}`} fill="none" stroke={c} strokeWidth=".43" strokeLinecap="round"/><circle cx={hx} cy={hy} r=".18" fill={gear.gloves??'#f2e1c5'}/>{gear['wrist-arm']&&<path d={`M${hx-.17} ${hy} l-.1 ${side*.13}`} stroke={gear['wrist-arm']} strokeWidth=".2"/>}</g>;
+      })}
+      <ellipse cx={headX} cy={headY} rx=".50" ry=".45" fill={helmet} stroke="#13283c" strokeWidth=".12"/>
+      <path d={`M${headX-.42} ${headY} h.84`} stroke={home?'#2479b1':'#a82e40'} strokeWidth=".15"/>
+      <path d={`M${headX+.40} ${headY-.27} v.54`} stroke={gear.visor??'#263746'} strokeWidth={gear.visor?'.28':'.16'}/>
+      {carrier&&<g transform="translate(.18 .44)"><FootballGlyph scale={.88}/></g>}
+     </g>
+     <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
+    </g>;
+   }
    return <g key={p.id} transform={'translate('+p.x+' '+p.y+')'}>
     <ellipse rx="1.05" ry=".75" fill="#092c20" opacity={jumping?.35:.55} transform="translate(.18 .22)"/>
     {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
@@ -61,8 +101,8 @@ export function Field({frame,match,full,label,followKey}:{frame:PresentationFram
      {diving&&<g strokeLinecap="round"><path d="M-1.65 -.5L-.6 -.35 M-1.65 .5L-.6 .35" stroke={gear.pants??c} strokeWidth=".44"/><path d="M-1.65 -.5h-.25 M-1.65 .5h-.25" stroke={gear.cleats??'#182e3b'} strokeWidth=".34"/></g>}
      {kicking&&<g stroke={c} strokeWidth=".48" strokeLinecap="round"><path d="M-.52 -.4L-1.15 -.55" /><path d="M-.52 .42Q.15 .45 1.45 .25" fill="none"/><path d="M1.45 .25l.25 -.04" stroke="#182e3b"/></g>}
      {moving&&<g fill="none" stroke={c} strokeWidth=".43" strokeLinecap="round">
-       <path d={`M-.48 -.42 Q${-.82+swing*.45} -.49 ${-1.05+swing} -.48 M-.48 .42 Q${-.82-swing*.45} .49 ${-1.05-swing} .48`}/>
-       <path d={`M${-1.05+swing} -.48h-.22 M${-1.05-swing} .48h-.22`} stroke={gear.cleats??'#182e3b'} strokeWidth=".31"/>
+       <path d={`M-.48 -.42 Q${-.66+legSwing*.4} -.55 ${-.84+legSwing} -.48 M-.48 .42 Q${-.66-legSwing*.4} .55 ${-.84-legSwing} .48`}/>
+       <path d={`M${-.84+legSwing} -.48h-.18 M${-.84-legSwing} .48h-.18`} stroke={gear.cleats??'#182e3b'} strokeWidth=".31"/>
      </g>}
      {braced&&!down&&<path d="M-.95 -.52L-1.38 -.84 M-.95 .52L-1.38 .84" stroke={c} strokeWidth=".42" strokeLinecap="round"/>}
      <rect x="-.7" y={big?-1.02:-.84} width="1.25" height={big?2.04:1.68} rx=".42" fill={c} stroke="#102335" strokeWidth=".13"/>
