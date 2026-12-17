@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {db} from './db';
+import {AiTeamGear} from './AiTeamGear';
 import {gearById,MANUFACTURERS} from '../shared/equipment';
 type Item={gearId:string;valueCents:number};
 type Candidate={contractId:string;name:string;position:string;level:number;items:Item[]};
@@ -33,5 +34,6 @@ export function TeamGear({lang,slot=0}:{lang:'en'|'fr';slot?:number}){
  <h4>{fr?'Offres':'Offers'}</h4>{!data.offers.length&&<p>{fr?'Aucune offre.':'No offers yet.'}</p>}
  {data.offers.map(o=><article key={o.offerId} className="coach-item"><div><strong>{gear(o.gearId)}</strong><small> · {team?o.athlete:o.team} · {MANUFACTURERS.find(m=>m.id===o.brand)?.name??o.brand}</small><p>{({pending:fr?'En attente':'Pending',accepted:fr?'Acceptée':'Accepted',declined:fr?'Refusée':'Declined',expired:fr?'Expirée':'Expired'})[o.status]}</p></div>{!team&&o.status==='pending'&&<div><button disabled={disabled} onClick={()=>void send({kind:'respond',args:{p_slot:slot,p_offer:o.offerId,p_accept:true}})}>{fr?'Accepter gratuitement':'Accept free gift'}</button><button disabled={disabled} onClick={()=>void send({kind:'respond',args:{p_slot:slot,p_offer:o.offerId,p_accept:false}})}>{fr?'Refuser':'Decline'}</button></div>}</article>)}
  </>}{notice&&<p role="status">{notice}</p>}{pending.current&&!busy&&<button onClick={()=>void send()}>{fr?'Réessayer':'Retry same request'}</button>}
+ {team&&<AiTeamGear lang={lang}/>}
  <button disabled={disabled} onClick={()=>setReload(n=>n+1)}>{fr?'Actualiser':'Refresh'}</button></>}</section>;
 }
