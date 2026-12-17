@@ -92,6 +92,8 @@ begin
   return endzone_private.endzone_sponsor_snapshot(p_slot);
  end if;
  perform endzone_private.endzone_maintain_sponsor_subject(p_slot);
+ -- Maintenance may pay an earned bonus; refresh the locked balance before signing.
+ if p_slot=0 then select * into f from public.endzone_franchises where user_id=u;else select * into a from public.endzone_athletes where user_id=u and slot=p_slot;end if;
  select * into s from endzone_private.endzone_sponsor_programs where brand=p_brand for update;
  if not found then raise exception 'UNKNOWN_SPONSOR';end if;
  select x into offer from jsonb_array_elements(endzone_private.endzone_sponsor_snapshot(p_slot)->'offers') x where x->>'brand'=p_brand;
