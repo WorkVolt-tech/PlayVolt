@@ -66,4 +66,33 @@ begin
  begin perform endzone_private.endzone_settle_registered_match(m,final,bad);raise exception 'expected conflict';exception when others then if sqlerrm<>'MATCH_CONFLICT' then raise;end if;end;
  if has_function_privilege('authenticated','endzone_private.endzone_settle_registered_match(uuid,jsonb,jsonb)','execute') or has_table_privilege('authenticated','endzone_private.endzone_match_player_receipts','select') then raise exception 'unexpected grant';end if;
 end$$;
+-- Synthetic last-play medical termination: 22 eligible starters across both teams
+-- before the play, two new injuries afterwards. No franchise result or winner bonus.
+do $$
+declare m uuid:='d2000000-0000-4000-8000-000000000002';src uuid:='10000000-0000-4000-8000-000000000002';dst uuid:='10000000-0000-4000-8000-000000000003';ath uuid:='10000000-0000-4000-8000-000000000001';
+ j jsonb;results jsonb;bad jsonb;franchise_before jsonb;coach_before jsonb;xp_before bigint;
+ final jsonb:='{"phase":"finished","quarter":4,"seconds":0,"playNumber":1,"score":{"home":7,"away":3},"medicalNoContest":true}';
+ injury jsonb:='{"type":"strain","severity":"moderate","remainingMatches":2,"cleared":false}';
+begin
+ -- Clear the first fixture's athlete injury for this independent synthetic play.
+ update public.endzone_athletes set health=jsonb_set(health,array['injury'],'null'::jsonb) where user_id=ath and slot=1;
+ update public.endzone_roster_players set health=jsonb_set(health,array['injury'],injury) where user_id in(src,dst) and slot>11;
+ j:=endzone_private.endzone_capture_match_rosters(m,src,dst);
+ select jsonb_agg(to_jsonb(f) order by user_id) into franchise_before from public.endzone_franchises f where user_id in(src,dst);
+ select jsonb_agg(to_jsonb(c) order by user_id) into coach_before from public.endzone_coaches c where user_id in(src,dst);
+ select xp into xp_before from public.endzone_athletes where user_id=ath and slot=1;
+ select jsonb_agg(jsonb_build_object('id',x->>'id','plays',case when (x->>'slot')::int<=11 then 1 else 0 end,
+ 'health',case when (x->>'slot')::int=11 then jsonb_set(jsonb_set(jsonb_set(x->'health',array['lastExposure'],to_jsonb((x->'health'->>'lastExposure')::bigint+1)),array['injuryHistory'],to_jsonb((x->'health'->>'injuryHistory')::bigint+1)),array['injury'],injury)
+ when (x->>'slot')::int<=11 then jsonb_set(x->'health',array['lastExposure'],to_jsonb((x->'health'->>'lastExposure')::bigint+1)) else x->'health' end) order by x->>'id') into results from jsonb_array_elements((j->'home')||(j->'away')) x;
+ -- Same real participation but no new injuries: reject a fabricated no-contest.
+ select jsonb_agg(case when (x->>'id') like '%:11' then jsonb_set(jsonb_set(x,array['health','injury'],'null'::jsonb),array['health','injuryHistory'],to_jsonb((x->'health'->>'injuryHistory')::bigint-1)) else x end order by x->>'id') into bad from jsonb_array_elements(results) x;
+ begin perform endzone_private.endzone_settle_registered_match(m,final,bad);raise exception 'expected shortage guard';exception when others then if sqlerrm<>'INVALID_MEDICAL_TERMINATION' then raise;end if;end;
+ if exists(select 1 from endzone_private.endzone_career_settlements where match_id=m) then raise exception 'partial medical settlement';end if;
+ if not endzone_private.endzone_settle_registered_match(m,final,results) or endzone_private.endzone_settle_registered_match(m,final,results) then raise exception 'medical settlement retry';end if;
+ if (select xp from public.endzone_athletes where user_id=ath and slot=1)<>xp_before+100 then raise exception 'medical athlete XP';end if;
+ if franchise_before<>(select jsonb_agg(to_jsonb(f) order by user_id) from public.endzone_franchises f where user_id in(src,dst)) or coach_before<>(select jsonb_agg(to_jsonb(c) order by user_id) from public.endzone_coaches c where user_id in(src,dst)) then raise exception 'medical franchise rewards';end if;
+ if (select count(*) from endzone_private.endzone_match_player_receipts where match_id=m and plays=1)<>22 or exists(select 1 from endzone_private.endzone_match_roster_locks where match_id=m) then raise exception 'medical participation or lock';end if;
+ if (select count(*) from endzone_private.endzone_match_player_receipts where match_id=m and player_id like '%:11' and health_after->'injury'->>'remainingMatches'='2')<>2 then raise exception 'medical injury retention';end if;
+end$$;
+
 rollback;
