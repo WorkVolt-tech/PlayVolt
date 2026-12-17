@@ -128,3 +128,6 @@
 
 ## 0.1.39 — Recruitment marketplace and applications
 - 111 prior unit tests/build, isolated SQL and multiplayer tests passed. Added staged opt-in free agent directory, asking salaries, team applications and scoped inbox/reject/withdraw with bounded requests. New checks pending; signing and live activation not yet enabled.
+
+## 0.1.40 — Contract negotiation staging
+- Prior recruitment checks passed SQL/unit/build/HTTP. Added private versioned offers/counters, bilateral agreement on terms, duration, bonus, role and indicative cap/cash validation. New CI pending; final signing, reservation and payroll not activated.
