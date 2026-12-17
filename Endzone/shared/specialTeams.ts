@@ -1,11 +1,11 @@
 import {matchSkillRank} from './athleteSkills';
 import {direction,opponent,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
 import {formation,step,breakawayScale,rng,blockAssignments,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
-export type Attack='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'punt'|'field-goal'|'kickoff'|'extra-point'|'two-point';
+export type Attack='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'punt'|'field-goal'|'kickoff'|'extra-point'|'two-point';
 export function availableAttacks(m:Match):Attack[]{
  if(m.phase==='kickoff'||m.phase==='free-kick')return ['kickoff'];
  if(m.phase==='try')return ['extra-point','two-point'];
- if(m.phase==='scrimmage')return m.down===4?['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','punt','field-goal']:['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker'];
+ if(m.phase==='scrimmage')return m.down===4?['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','punt','field-goal']:['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass'];
  return [];
 }
 export const canPlay=(m:Match)=>availableAttacks(m).length>0;
@@ -19,7 +19,7 @@ export function kickBlockChance(p:Athlete,ball:Ball){
 }
 export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,options:Pick<Options,'ratings'|'trackContacts'>={}):Replay{
  if(!availableAttacks(m).includes(attack)||!['zone','man'].includes(defense)||!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw new Error('INVALID_PLAY');
- if(attack==='inside-run'||attack==='short-pass'||attack==='play-action'||attack==='rpo'||attack==='read-option'||attack==='counter-run'||attack==='reverse'||attack==='end-around'||attack==='jet-sweep'||attack==='flea-flicker')return simulateScrimmage(m,{offense:attack,defense,seed,...options});
+ if(attack==='inside-run'||attack==='short-pass'||attack==='play-action'||attack==='rpo'||attack==='read-option'||attack==='counter-run'||attack==='reverse'||attack==='end-around'||attack==='jet-sweep'||attack==='flea-flicker'||attack==='halfback-pass'||attack==='double-pass')return simulateScrimmage(m,{offense:attack,defense,seed,...options});
  if(attack==='two-point'){
   const r=simulateScrimmage({...m,phase:'scrimmage'},{offense:'inside-run',defense,seed,...options});
   return {...r,result:{kind:'try',points:r.result.kind==='dead-ball'&&r.result.spot===(direction(m.possession)===1?100:0)?2:0}};
