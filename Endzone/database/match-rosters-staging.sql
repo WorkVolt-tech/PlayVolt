@@ -131,4 +131,20 @@ do $$begin if exists(select 1 from pg_roles where rolname='service_role') then
  execute 'revoke all on function endzone_private.endzone_close_match_rosters(uuid,boolean) from service_role';
  execute 'revoke all on endzone_private.endzone_match_rosters,endzone_private.endzone_match_roster_locks from service_role';
  end if;end$$;
+
+-- Own contracted athlete match discovery. Return no opponent or roster bindings.
+create or replace function public.endzone_athlete_discipline_matches(p_slot int)
+returns jsonb language sql stable security definer set search_path='' as $$
+ select coalesce(jsonb_agg(jsonb_build_object('matchId',q.match_id,'status',q.status,'capturedAt',q.captured_at) order by q.captured_at desc),'[]'::jsonb)
+ from (
+  select m.match_id,m.status,m.captured_at
+  from endzone_private.endzone_match_rosters m
+  where auth.uid() is not null and p_slot between 1 and 3 and m.status in ('locked','settled')
+   and exists(select 1 from jsonb_array_elements((m.snapshot->'home')||(m.snapshot->'away')) p
+    where p->>'athleteUser'=auth.uid()::text and p->>'athleteSlot'=p_slot::text and p->>'contractId' is not null)
+  order by m.captured_at desc,m.match_id limit 20
+ ) q
+$$;
+revoke all on function public.endzone_athlete_discipline_matches(int) from public,anon,authenticated;
+grant execute on function public.endzone_athlete_discipline_matches(int) to authenticated;
 commit;
