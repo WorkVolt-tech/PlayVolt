@@ -151,11 +151,11 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  let loose:{vx:number;vy:number;start:number;team:Team;originX:number}|null=null;
  let holder:Athlete|null=qb,flight:Flight|null=null,ball:Ball={x:qb.x,y:qb.y,holder:qb.id,flight:false},tick=0,turned=false,attempted=false,recovered=false;
  const frames:Frame[]=[],events:SimEvent[]=[];
- const foulRandom=rng((o.seed^0x50454e41)>>>0),checkedBlocks=new Set<string>(),checkedPersonal=new Set<string>();
+ const foulRandom=rng((o.seed^0x50454e41)>>>0),checkedBlocks=new Set<string>(),checkedPersonal=new Set<string>(),checkedInterference=new Set<string>();
  let foul:Penalty|undefined,latePassChecked=false;
  const contactLog=new Map<string,Contact>();
  const recordContact=(a:Athlete,b:Athlete,intensity:number)=>{
- if(intensity===.45&&!turned&&!foul){const key=a.id+':'+b.id;if(!checkedBlocks.has(key)){checkedBlocks.add(key);if(a.team===m.possession&&foulRandom()<foulChance(a.rating,true))foul={code:'offensive-holding',team:a.team,player:a.id,spot:clamp(a.x,0,100)};else if(b.team!==m.possession&&foulRandom()<foulChance(b.rating,true)*.5)foul={code:'defensive-holding',team:b.team,player:b.id,spot:clamp(b.x,0,100)};}}
+ if(intensity===.45&&!turned&&!foul){const key=a.id+':'+b.id;if(!checkedBlocks.has(key)){checkedBlocks.add(key);if(a.team===m.possession&&foulRandom()<foulChance(a.rating,true))foul={code:(b.vx*a.vx+b.vy*a.vy>0&&((a.x-b.x)*b.vx+(a.y-b.y)*b.vy)<-.5&&foulRandom()<.35)?'illegal-block':'offensive-holding',team:a.team,player:a.id,spot:clamp(a.x,0,100)};else if(b.team!==m.possession&&foulRandom()<foulChance(b.rating,true)*.5)foul={code:'defensive-holding',team:b.team,player:b.id,spot:clamp(b.x,0,100)};}}
  if(!o.trackContacts)return;const key=[a.id,b.id].sort().join(':');const previous=contactLog.get(key);if(!previous||previous.intensity<intensity)contactLog.set(key,{a:a.id,b:b.id,intensity});};
  const emit=(kind:SimEvent['kind'],p?:Athlete,spot=ball.x)=>events.push({tick,kind,player:p?.id,spot:clamp(spot,0,100)});
  const gesture=(p:Athlete,pose:NonNullable<Athlete['ballPose']>,target:Point,duration:number)=>{
@@ -288,6 +288,23 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        }}
      }
      ball={x:f.from.x+(f.to.x-f.from.x)*progress,y:f.from.y+(f.to.y-f.from.y)*progress,holder:null,flight:true};
+     // Early contact with the intended receiver while the pass is still in flight.
+     // Do not flag a normal contested catch at the arrival point.
+     if(!foul&&progress>=.15&&progress<.85){
+       const target=off.find(p=>p.id===f.target)!;
+       const nearby=def.filter(p=>dist(p,target)<1.2&&dist(p,ball)>2.5&&!engaged.has(p.id));
+       for(const q of nearby){
+         const key=q.id+':'+target.id;if(checkedInterference.has(key))continue;
+         checkedInterference.add(key);
+         const dx=target.x-q.x,dy=target.y-q.y;
+         if((q.vx-target.vx)*dx+(q.vy-target.vy)*dy>.4&&foulRandom()<foulChance(q.rating,true)*1.2){
+           foul={code:'defensive-pass-interference',team:q.team,player:q.id,spot:clamp(target.x,0,100)};break;
+         }
+         if((target.vx-q.vx)*(-dx)+(target.vy-q.vy)*(-dy)>.4&&foulRandom()<foulChance(target.rating,true)*.45){
+           foul={code:'offensive-pass-interference',team:target.team,player:target.id,spot:clamp(target.x,0,100)};break;
+         }
+       }
+     }
      if(progress>=1){
        const rec:Athlete=off.find(p=>p.id===f.target)!;
        const defender=nearest(ball,def);
