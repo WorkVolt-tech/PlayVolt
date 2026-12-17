@@ -64,4 +64,26 @@ end$$;
 revoke all on function public.endzone_runtime_recover_preparation(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.endzone_runtime_recover_preparation(uuid) to service_role;
 
+-- Bounded maintenance entry point for a trusted scheduler, never a browser.
+create function public.endzone_runtime_recover_expired_preparations(p_limit int default 20) returns int
+language plpgsql security definer set search_path='' as $$
+declare candidate uuid; recovered int:=0;
+begin
+ if p_limit is null or p_limit not between 1 and 100 then raise exception 'INVALID_LIMIT';end if;
+ -- One candidate per transaction is recommended for concurrent maintenance.
+ -- Use a transaction advisory lock to serialize batches.
+ if not pg_try_advisory_xact_lock(173902,1) then return 0;end if;
+ for candidate in select m.match_id from endzone_private.endzone_match_rosters m
+ join endzone_private.endzone_match_invitations i on i.invitation_id=m.match_id
+ where m.status='locked' and i.status='accepted' and i.initialized_at is null
+ and i.expires_at<=clock_timestamp() and m.captured_at<=clock_timestamp()-interval '15 minutes'
+ order by m.captured_at,m.match_id limit p_limit
+ loop
+  if public.endzone_runtime_recover_preparation(candidate) then recovered:=recovered+1;end if;
+ end loop;
+ return recovered;
+end$$;
+revoke all on function public.endzone_runtime_recover_expired_preparations(int) from public,anon,authenticated,service_role;
+grant execute on function public.endzone_runtime_recover_expired_preparations(int) to service_role;
+
 commit;
