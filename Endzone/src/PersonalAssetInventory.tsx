@@ -1,10 +1,13 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {db} from './db';
+import {PERSONALITIES,lifestyleMood,lifestyleInputs,type Personality} from '../shared/lifestyleMood';
 import {validPersonalAssets,type PersonalAssets,type PersonalAsset} from '../shared/personalAssets';
+const personalityNames={en:['Ambitious','Humble','Flashy','Family-oriented','Workaholic','Materialistic'],fr:['Ambitieux','Humble','Flamboyant','Familial','Bourreau de travail','Matérialiste']};
+type LifestyleSnapshot=PersonalAssets&{personality?:Personality};
 export function PersonalAssetInventory({lang,slot}:{lang:'en'|'fr';slot:number}){
- const fr=lang==='fr',[open,setOpen]=useState(false),[data,setData]=useState<PersonalAssets|null>(null),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[vehicle,setVehicle]=useState(''),[residence,setResidence]=useState(''),[notice,setNotice]=useState(''),[reload,setReload]=useState(0);
+ const fr=lang==='fr',[open,setOpen]=useState(false),[data,setData]=useState<LifestyleSnapshot|null>(null),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[vehicle,setVehicle]=useState(''),[residence,setResidence]=useState(''),[notice,setNotice]=useState(''),[reload,setReload]=useState(0);
  const lock=useRef(false);
- function apply(s:PersonalAssets){setData(s);setVehicle(s.primaryVehicle??'');setResidence(s.primaryResidence??'');}
+ function apply(s:LifestyleSnapshot){setData(s);setVehicle(s.primaryVehicle??'');setResidence(s.primaryResidence??'');}
  useEffect(()=>{if(!open)return;let alive=true;setLoading(true);void(async()=>{try{const {data,error}=await db.rpc('endzone_personal_assets',{p_slot:slot});if(alive){if(!error&&validPersonalAssets(data))apply(data);else setData(null);}}catch{if(alive)setData(null);}finally{if(alive)setLoading(false);}})();return()=>{alive=false;};},[open,slot,reload]);
  useEffect(()=>{const refresh=(e:Event)=>{if((e as CustomEvent<number>).detail===slot)setReload(n=>n+1);};window.addEventListener('endzone-wallet-updated',refresh);return()=>window.removeEventListener('endzone-wallet-updated',refresh);},[slot]);
  const dirty=!!data&&(vehicle!==(data.primaryVehicle??'')||residence!==(data.primaryResidence??''));
@@ -15,6 +18,13 @@ export function PersonalAssetInventory({lang,slot}:{lang:'en'|'fr';slot:number})
   }catch{setNotice(fr?'Sélection non confirmée. Actualisation.':'Selection unconfirmed. Refreshing.');setReload(n=>n+1);}
   finally{lock.current=false;setBusy(false);}
  }
+ async function choosePersonality(p:Personality){
+  if(!data||loading||lock.current||dirty)return;lock.current=true;setBusy(true);setNotice('');
+  try{const r=await db.rpc('endzone_choose_personality',{p_slot:slot,p_personality:p,p_revision:data.revision});if(r.error||!validPersonalAssets(r.data)){setNotice(fr?'Choix non confirmé. Actualisation.':'Choice unconfirmed. Refreshing.');setReload(n=>n+1);return;}apply(r.data);window.dispatchEvent(new CustomEvent('endzone-lifestyle-updated',{detail:slot}));}catch{setReload(n=>n+1);}finally{lock.current=false;setBusy(false);}
+ }
+ const personality=data?.personality&&PERSONALITIES.includes(data.personality)?data.personality:null;
+ const mood=data&&personality?lifestyleMood(personality,lifestyleInputs(data)):null;
+ const moodLabels=fr?['Bonheur','Confiance','Ego','Stress','Ambition','Satisfaction']:['Happiness','Confidence','Ego','Stress','Ambition','Satisfaction'];
  const money=(n:number)=>new Intl.NumberFormat(fr?'fr-CA':'en-CA',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n/100);
  const name=(a:PersonalAsset)=>fr?a.nameFr:a.name;
  const card=(a:PersonalAsset,active:boolean)=><article className="coach-item" key={a.id}><div><strong>{name(a)}</strong>{active&&<small> · {fr?'Principal':'Primary'}</small>}<p>{fr?'Prix payé':'Purchase price'}: {money(a.paidCents)}</p><small>{fr?'Confort':'Comfort'} {a.comfort}/10 · {fr?'Prestige':'Prestige'} {a.prestige}/10{a.stability!==undefined?' · '+(fr?'Stabilité':'Stability')+' '+a.stability+'/10':''}</small></div></article>;
@@ -28,6 +38,6 @@ export function PersonalAssetInventory({lang,slot}:{lang:'en'|'fr';slot:number})
  <button disabled={busy||!dirty} onClick={()=>void save()}>{fr?'Enregistrer':'Save primary assets'}</button>
  <h4>{fr?'Garage':'Garage'}</h4>{data.vehicles.length?data.vehicles.map(a=>card(a,a.id===data.primaryVehicle)):<small>{fr?'Aucun véhicule acheté.':'No vehicles purchased.'}</small>}
  <h4>{fr?'Propriétés':'Properties'}</h4>{data.properties.length?data.properties.map(a=>card(a,a.id===data.primaryResidence)):<small>{fr?'Aucune propriété achetée.':'No properties purchased.'}</small>}
- <small>{fr?'Les choix principaux serviront aux effets de style de vie lors de leur activation.':'Primary choices will drive lifestyle effects when enabled.'}</small>
+ {personality&&mood?<><h4>{fr?'Personnalité et humeur':'Personality and mood'}</h4><label>{fr?'Personnalité':'Personality'}<select disabled={busy||dirty} value={personality} onChange={e=>void choosePersonality(e.target.value as Personality)}>{PERSONALITIES.map((p,i)=><option key={p} value={p}>{personalityNames[lang][i]}</option>)}</select></label>{Object.values(mood).map((n,i)=><div key={moodLabels[i]} className="coach-item"><span>{moodLabels[i]}</span><progress value={n} max={100}/><strong>{n}/100</strong></div>)}<small>{fr?'Effets sur les matchs à intégrer; aucun changement permanent aux attributs.':'Match effects await integration; no permanent attribute changes.'}</small></>:<small>{fr?'Activation de la personnalité requise.':'Personality activation required.'}</small>}
  </>}{notice&&<p role="status">{notice}</p>}<button disabled={busy||loading} onClick={()=>setReload(n=>n+1)}>{fr?'Actualiser':'Refresh'}</button></>}</section>;
 }
