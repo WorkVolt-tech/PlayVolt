@@ -11,10 +11,10 @@ export type Match = {
  score:Record<Team,number>; timeouts:Record<Team,number>; playNumber:number;
 };
 export type FumbleBoundary={team:Team;kind:'safety'|'touchback'};
-export type PenaltyCode='false-start'|'offside'|'offensive-holding'|'defensive-holding'|'facemask'|'unnecessary-roughness'|'roughing-passer'|'unsportsmanlike';
-export type Penalty={code:PenaltyCode;team:Team;player:string;spot:number};
+export type PenaltyCode='false-start'|'offside'|'offensive-holding'|'defensive-holding'|'facemask'|'unnecessary-roughness'|'roughing-passer'|'unsportsmanlike'|'late-hit';
+export type Penalty={code:PenaltyCode;team:Team;player:string;spot:number;deadBall?:boolean};
 export type Result =
- | {kind:'penalty';foul:Penalty;elapsed:number}
+ | {kind:'penalty';foul:Penalty;elapsed:number;play?:{kind:'dead-ball';spot:number;elapsed:number}}
  | {kind:'dead-ball';spot:number;elapsed:number;fumbleBoundary?:FumbleBoundary}
  | {kind:'incomplete';elapsed:number}
  | {kind:'turnover';spot:number;elapsed:number;fumbleBoundary?:FumbleBoundary}
@@ -107,13 +107,23 @@ export function settle(m:Match,event:Result):Settlement{
  }else switch(event.kind){
  case 'penalty':{
    const f=event.foul;
-   if(m.phase!=='scrimmage'||!f||!['false-start','offside','offensive-holding','defensive-holding','facemask','unnecessary-roughness','roughing-passer','unsportsmanlike'].includes(f.code)||!f.player)throw new Error('INVALID_PENALTY');
+   if(m.phase!=='scrimmage'||!f||!['false-start','offside','offensive-holding','defensive-holding','facemask','unnecessary-roughness','roughing-passer','unsportsmanlike','late-hit'].includes(f.code)||!f.player)throw new Error('INVALID_PENALTY');
    checkSpot(f.spot);
-   const personal=['facemask','unnecessary-roughness','roughing-passer','unsportsmanlike'].includes(f.code);
+   const personal=['facemask','unnecessary-roughness','roughing-passer','unsportsmanlike','late-hit'].includes(f.code);
    const offensive=personal?f.team===team:f.code==='false-start'||f.code==='offensive-holding';
    if(f.team!==(offensive?team:other)||(f.code==='roughing-passer'&&offensive))throw new Error('INVALID_PENALTY_TEAM');
    const nominal=personal?15:f.code==='offensive-holding'?10:5;
    const toward=offensive?-direction(team):direction(team);
+   // Dead-ball enforcement on a completed non-scoring, non-turnover play.
+   if(f.deadBall){
+     if(!event.play||!['late-hit','unsportsmanlike'].includes(f.code)||event.play.elapsed!==event.elapsed||event.elapsed>=m.seconds)throw new Error('INVALID_DEAD_BALL_PENALTY');
+     const completed=settle(m,event.play);
+     if(completed.match.phase!=='scrimmage'||completed.match.possession!==team)throw new Error('UNSUPPORTED_DEAD_BALL_PENALTY');
+     const base=completed.match.ball,room=toward===1?100-base:base;
+     const enforced=base+toward*Math.min(nominal,room/2);
+     next=!offensive?drive(completed.match,team,enforced):{...completed.match,ball:enforced};
+     outcome='penalty';break;
+   }
    const base=m.ball;
    const distance=toward===1?100-base:base;
    const yards=nominal>distance/2?distance/2:nominal;
