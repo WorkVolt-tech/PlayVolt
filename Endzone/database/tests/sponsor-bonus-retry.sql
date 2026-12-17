@@ -48,12 +48,12 @@ begin
  if has_function_privilege('authenticated','endzone_private.endzone_sponsor_match_objectives()','execute') or has_table_privilege('authenticated','endzone_private.endzone_sponsor_bonus_payments','select') then raise exception 'unsafe grants';end if;
  update public.endzone_athletes set wallet_cents=ab where user_id=ath and slot=1;
  update endzone_private.endzone_sponsor_contracts set starts_at=now()-interval '31 days',ends_at=now()-interval '1 day' where user_id=ath and subject_slot=1;
-end$;
+end$$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 select public.endzone_refresh_sponsors(1);
 select public.endzone_refresh_sponsors(1);
-do $begin
+do $$begin
  if (public.endzone_wallet_snapshot(1)->>'balanceCents')::bigint<>20075000 then raise exception 'earned retry paid incorrectly';end if;
  if not((public.endzone_sponsor_snapshot(1)->'contracts'->0->>'objectivePaid')::boolean) then raise exception 'missing objective UI';end if;
  if (select count(*) from jsonb_array_elements(public.endzone_wallet_snapshot(1)->'history') x where x->>'kind'='sponsorship_income')<>2 then raise exception 'missing wallet receipts';end if;
