@@ -39,7 +39,7 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
     if(Object.keys(attrs).length!==keys.length||keys.some(k=>!integer(attrs[k],1,attributeCap(p.position,k))))throw Error('INVALID_ATTRIBUTES');
     const skill=skillKeys[p.position].reduce((n,k)=>n+attrs[k],0)/skillKeys[p.position].length;
     const acceleration=attrs.acceleration??attrs.agility??attrs.reaction??attrs.footwork??attrs.speed;
-    player={id:p.id,position:p.position,depth:p.depth,ratings:{speed:attrs.speed,acceleration,strength:attrs.kickPower??attrs.throwPower??attrs.strength,skill,discipline:attrs.discipline,composure:attrs.composure??70,agility:attrs.agility,elusiveness:attrs.elusiveness,power:attrs.power,ballSecurity:attrs.ballSecurity},stamina:attrs.stamina,durability:attrs.durability,trait:p.trait,health:structuredClone(p.health)};
+    player={id:p.id,position:p.position,depth:p.depth,ratings:{speed:attrs.speed,acceleration,strength:attrs.kickPower??attrs.throwPower??attrs.strength,skill,discipline:attrs.discipline,composure:attrs.composure??70,agility:attrs.agility,jumping:attrs.jumping,elusiveness:attrs.elusiveness,power:attrs.power,ballSecurity:attrs.ballSecurity},stamina:attrs.stamina,durability:attrs.durability,trait:p.trait,health:structuredClone(p.health)};
    }
    if(p.behaviorProgress!==undefined){if(!validBehaviorProgress(p.behaviorProgress))throw Error('INVALID_BEHAVIOR_PROGRESS');player.behaviorProgress=structuredClone(p.behaviorProgress);}
    if(p.relationship!==undefined){if(!validCoachRelationship(p.relationship))throw Error('INVALID_COACH_RELATIONSHIP');player.relationship=structuredClone(p.relationship);}
