@@ -109,3 +109,27 @@ export function equipmentBonuses(loadout:GearLoadout,owned:readonly string[],pos
  }
  return result;
 }
+
+ // A roster capture contains only the equipped IDs, verified against inventory
+ // by the database FK. Reject unrecognized keys and malformed snapshots.
+export function frozenGear(value:unknown,position:Position,level:number):GearLoadout{
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('INVALID_EQUIPMENT');
+ const entries=Object.entries(value);
+ if(entries.length>EQUIPMENT_SLOTS.length||entries.some(([slot,id])=>!EQUIPMENT_SLOTS.includes(slot as EquipmentSlot)||typeof id!=='string'))throw Error('INVALID_EQUIPMENT');
+ const loadout=Object.fromEntries(entries) as GearLoadout;
+ equipmentBonuses(loadout,entries.map(([,id])=>id as string),position,level);
+ return loadout;
+}
+export function effectiveGearAttributes(base:Readonly<Record<string,number>>,loadout:GearLoadout,position:Position,level:number){
+ const bonuses=equipmentBonuses(loadout,Object.values(loadout),position,level);
+ const attrs={...base};
+ for(const [key,n] of Object.entries(bonuses)){
+  if(!Object.hasOwn(attrs,key))throw Error('INVALID_EQUIPMENT_ATTRIBUTE');
+  attrs[key]=Math.min(100,attrs[key]+n);
+ }
+ return attrs;
+}
+export type GearAppearance=Partial<Record<EquipmentSlot,string>>;
+export function gearAppearance(loadout:GearLoadout):GearAppearance{
+ return Object.fromEntries(EQUIPMENT_SLOTS.flatMap(slot=>{const id=loadout[slot],g=id?gearById(id):undefined;return g&&g.slot===slot?[[slot,g.color]]:[];}));
+}
