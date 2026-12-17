@@ -65,7 +65,7 @@ language plpgsql security definer set search_path='' as $$
 declare r endzone_private.endzone_match_rosters%rowtype;prev endzone_private.endzone_registered_match_receipts%rowtype;
  b jsonb;p jsonb;before_h jsonb;sim_h jsonb;after_h jsonb;old_i jsonb;next_i jsonb;side text;kind text;u uuid;slot_no int;
  n int;plays int;total_home bigint:=0;total_away bigint:=0;won text;rev bigint;actual_h jsonb;xp_gain int;new_xp bigint;new_level int;old_xp bigint;old_level int;
- hist bigint;old_hist bigint;expected_count int;prior_behavior jsonb;new_behavior jsonb;eligible_home int:=0;eligible_away int:=0;
+ hist bigint;old_hist bigint;expected_count int;prior_behavior jsonb;new_behavior jsonb;prior_relationship jsonb;new_relationship jsonb;relationship_delta int;match_trust numeric;eligible_home int:=0;eligible_away int:=0;
 begin
  if p_match is null or jsonb_typeof(p_final) is distinct from 'object' or jsonb_typeof(p_players) is distinct from 'array' or jsonb_array_length(p_players) not between 44 and 106 then raise exception 'INVALID_MATCH_SETTLEMENT';end if;
  select * into r from endzone_private.endzone_match_rosters where match_id=p_match;
@@ -129,6 +129,25 @@ begin
     if new_behavior is distinct from p->'behaviorProgress' then raise exception 'INVALID_BEHAVIOR_PROGRESS';end if;
     insert into endzone_private.endzone_athlete_behavior(user_id,slot,progress) values(u,slot_no,new_behavior)
     on conflict(user_id,slot) do update set progress=excluded.progress;
+   end if;
+   if p ? 'relationshipEvidence' or p ? 'relationship' then
+    select relationship into prior_relationship from endzone_private.endzone_coach_relationships where athlete_user=u and athlete_slot=slot_no and coach_user=(b->>'rosterUser')::uuid for update;
+    prior_relationship:=coalesce(prior_relationship,'{"trust":60,"respect":60,"matches":0}'::jsonb);
+    if prior_relationship<>coalesce(b->'relationship','{"trust":60,"respect":60,"matches":0}'::jsonb) then raise exception 'STALE_RELATIONSHIP';end if;
+    if jsonb_typeof(p->'relationshipEvidence'->'matchTrust') is distinct from 'number' then raise exception 'INVALID_COACH_RELATIONSHIP';end if;
+    match_trust:=(p->'relationshipEvidence'->>'matchTrust')::numeric;
+    if match_trust not between 0 and 100 then raise exception 'INVALID_COACH_RELATIONSHIP';end if;
+    if plays=0 then new_relationship:=prior_relationship;
+    else
+     relationship_delta:=greatest(-3,least(3,trunc((match_trust-(prior_relationship->>'trust')::int)/2)::int));
+     new_relationship:=jsonb_build_object('trust',greatest(0,least(100,(prior_relationship->>'trust')::int+relationship_delta)),
+     'respect',greatest(0,least(100,(prior_relationship->>'respect')::int+sign(relationship_delta)::int)),
+     'matches',least(999999,(prior_relationship->>'matches')::int+1));
+    end if;
+    if new_relationship is distinct from p->'relationship' then raise exception 'INVALID_COACH_RELATIONSHIP';end if;
+    insert into endzone_private.endzone_coach_relationships(athlete_user,athlete_slot,coach_user,relationship)
+    values(u,slot_no,(b->>'rosterUser')::uuid,new_relationship)
+    on conflict(athlete_user,athlete_slot,coach_user) do update set relationship=excluded.relationship;
    end if;
    -- Provisional participation-weighted XP, no XP for unused reserves or AI.
    xp_gain:=ceil((case when side=won then 200 else 100 end)::numeric*plays/n)::int;
