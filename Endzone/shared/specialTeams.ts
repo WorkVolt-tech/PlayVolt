@@ -1,5 +1,5 @@
 import {direction,opponent,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
-import {formation,step,rng,blockAssignments,separatePlayers,resetContactPoses,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
+import {formation,step,rng,blockAssignments,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
 export type Attack='inside-run'|'short-pass'|'punt'|'field-goal'|'kickoff'|'extra-point'|'two-point';
 export function availableAttacks(m:Match):Attack[]{
  if(m.phase==='kickoff'||m.phase==='free-kick')return ['kickoff'];
@@ -53,7 +53,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   ball={x:clamp(originX+(landing.x-originX)*progress,-10,110),y:center+(landing.y-center)*progress,holder:null,flight:true};
   if(tick===1){kicker.ballPose='kick';kicker.ballPoseUntil=8;kicker.ballPoseAngle=Math.atan2(landing.y-center,landing.x-originX)*180/Math.PI;emit('kick',kicker.id);}
   if(tick>=8){delete kicker.ballPose;delete kicker.ballPoseUntil;delete kicker.ballPoseAngle;}
-  engaged.clear();resetContactPoses(players);
+  engaged.clear();resetContactPoses(players);advanceAirborne(players,tick);
   if(!scoring){
    step(returner,{x:clamp(landing.x,-9,109),y:clamp(landing.y,1,FIELD_WIDTH-1)});
    if(attack==='punt'&&tick<=12){
@@ -96,7 +96,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  const resultAt=(spot:number,elapsed:number,kickingRecovery=false,fumbleBoundary?:FumbleBoundary):Result=>({kind:kickoff?'kickoff':'punt',spot:clamp(spot,0,100),elapsed,...(kickingRecovery?{kickingRecovery:true}:{}),...(fumbleBoundary?{fumbleBoundary}:{})});
  type LooseKick={vx:number;vy:number;start:number;muff:boolean;originX:number};
  const looseState:{current:LooseKick|null}={current:null};
- const drop=(muff:boolean)=>{looseState.current={vx:(random()-.5)*6,vy:(random()-.5)*6,start:tick,muff,originX:ball.x};ball={x:ball.x,y:ball.y,holder:null,flight:false,loose:true};emit('fumble',returner.id);frame();};
+ const drop=(muff:boolean)=>{clearAirborne(returner);looseState.current={vx:(random()-.5)*6,vy:(random()-.5)*6,start:tick,muff,originX:ball.x};ball={x:ball.x,y:ball.y,holder:null,flight:false,loose:true};emit('fumble',returner.id);frame();};
  if((landing.x-goal)*d>=0){ball={x:goal,y:clamp(landing.y,0,FIELD_WIDTH),holder:null,flight:false};return finish('touchback',resultAt(goal,0));}
  // A muff requires a receiving player within fielding reach; untouched punts remain downed.
  if(dist(returner,ball)>2.5)return finish('whistle',resultAt(ball.x,Math.ceil(duration*TICK_SECONDS)));
@@ -105,7 +105,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  else {ball={x:returner.x,y:returner.y,holder:returner.id,flight:false};emit('return',returner.id);frame();}
  for(tick=duration+1;tick<=duration+125;tick++){
   if(looseState.current){
-   resetContactPoses(players);
+   resetContactPoses(players);advanceAirborne(players,tick);
    const next={x:ball.x+looseState.current.vx*TICK_SECONDS,y:ball.y+looseState.current.vy*TICK_SECONDS};
    const exit=looseBallExit(ball,next,returner.team,looseState.current.originX);
    if(exit){
@@ -140,7 +140,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
    frame();continue;
   }
   if(tick>=(returner.ballPoseUntil??0)){delete returner.ballPose;delete returner.ballPoseUntil;delete returner.ballPoseAngle;}
-  engaged.clear();resetContactPoses(players);
+  engaged.clear();resetContactPoses(players);advanceAirborne(players,tick);
   blockAssignments(receivers.filter(p=>p!==returner),[...coverage,kicker],returner,-d,record,engaged,blockMemory,tick);
   const threats=[...coverage,kicker].filter(p=>!engaged.has(p.id));
   const lanes=[-5,0,5].map(y=>({x:returner.x-d*8,y:clamp(returner.y+y,1,FIELD_WIDTH-1)}));
