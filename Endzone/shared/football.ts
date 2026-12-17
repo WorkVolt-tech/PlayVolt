@@ -194,3 +194,29 @@ export function settle(m:Match,event:Result):Settlement{
  const final=period(next);
  return {match:final,outcome,periodEnded:next.quarter!==final.quarter||next.overtimePeriod!==final.overtimePeriod||final.phase==='finished'||final.phase==='overtime-pending'};
 }
+
+// Deterministic coaching heuristic; evaluate each legal outcome from the
+// non-offending team's perspective, including scoring and possession.
+function penaltyValue(m:Match,team:Team):number{
+ const other=opponent(team),lead=m.score[team]-m.score[other];
+ if(m.phase==='finished')return Math.sign(lead)*10000+lead;
+ const sign=m.possession===team?1:-1;
+ const progress=direction(m.possession)*(m.ball-own(m.possession));
+ const late=m.quarter===4&&m.seconds<=60;
+ let field=0;
+ if(m.phase==='scrimmage')field=sign*(1.2+progress*.035-(m.down-1)*.42-Math.min(yardsToGo(m),30)*.045);
+ else if(m.phase==='try')field=sign*.8;
+ else if(m.phase==='kickoff'||m.phase==='free-kick')field=-sign*1.6;
+ const clock=late&&lead!==0?Math.sign(lead)*(60-m.seconds)*.025:0;
+ return lead*(late?2.4:1.6)+field+clock;
+}
+export function choosePenalty(m:Match,event:Result):'accept'|'decline'{
+ const choices=penaltyOptions(m,event);
+ if(event.kind!=='penalty'||!choices?.declined)return 'accept';
+ const team=opponent(event.foul.team);
+ return penaltyValue(choices.declined.match,team)>penaltyValue(choices.accepted.match,team)+1e-9?'decline':'accept';
+}
+export function settleWithCoach(m:Match,event:Result):Settlement{
+ if(event.kind!=='penalty')return settle(m,event);
+ return settlePenalty(m,event,opponent(event.foul.team),choosePenalty(m,event));
+}
