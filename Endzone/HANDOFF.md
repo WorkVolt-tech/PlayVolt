@@ -205,3 +205,5 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 
 ## 2026-12-16 — career overtime
 - Added opt-in career-only sudden-death overtime, first score wins (including safety), scoreless periods continue the drive, scoreboard shows OT number. Existing exhibition rules unchanged. Added three rules tests. Provisional game-specific rule, not NFL rules. Existing persisted sessions without opt-in retain old behavior; no live activation. CI and deployment not verified. Roster shortages and safe orphan recovery remain open; next verify CI and settlement compatibility.
+
+2026-12-16 | P07/P12 | Emergency substitutions: reserve healthy natural-position starters first, then related positions, then eligible roster fallback; provisional 35% out-of-position ratings penalty, actual athlete identity/health retained, no invented athletes. Updated tests for QB and kicker shortages, unique lineup and fewer than 11 eligible. CI 49968665835 was still running at inspection; new tests pending. Total roster shortage still requires trusted match termination/reward/lock policy. No live activation or production change.
