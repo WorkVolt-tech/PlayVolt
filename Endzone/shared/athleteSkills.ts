@@ -18,3 +18,12 @@ export function evolveAthlete(p:AthleteBuild,path:number):AthleteBuild{
  if(p.level<SPECIALIZATION_LEVELS[p.specializationRank])throw Error('SPECIALIZATION_LOCKED');
  return {...p,specialization:path,specializationRank:(p.specializationRank+1) as 1|2|3};
 }
+
+// Match effects are restricted to known, position-eligible, already unlocked skills.
+export type MatchSkills=Partial<Record<AthleteSkill,number>>;
+export const ACTIVE_MATCH_SKILLS=['Breakaway','Iron Grip','Bulldozer','Sticky Hands','Sure Tackle','Lockdown','Pinpoint Kick','Leg Drive','Quick Release'] as const satisfies readonly AthleteSkill[];
+export function validMatchSkills(position:Position,level:number,value:unknown):value is MatchSkills{
+ if(!Number.isInteger(level)||level<1||level>100||!value||typeof value!=='object'||Array.isArray(value))return false;
+ return Object.entries(value).every(([name,rank])=>{const s=availableSkills(position).find(s=>s.name===name);return !!s&&level>=s.level&&typeof rank==='number'&&Number.isInteger(rank)&&rank>=1&&rank<=s.maxRank;});
+}
+export function matchSkillRank(skills:MatchSkills|undefined,name:AthleteSkill){const n=skills?.[name];return typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=3?n:0;}
