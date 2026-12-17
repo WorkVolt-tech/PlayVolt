@@ -1,7 +1,7 @@
 import {matchSkillRank,type MatchSkills} from './athleteSkills';
 import {direction,opponent,type Match,type Result,type Team,type FumbleBoundary,type Penalty,type UnpenalizedResult} from './football';
 
-export type Offense='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'hook-lateral';
+export type Offense='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'hook-lateral'|'wildcat'|'statue-of-liberty';
 export type Defense='zone'|'man';
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
@@ -10,7 +10,7 @@ export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck'|'hurdle'
 export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'one-hand-catch'|'dive-catch'|'deflect'|'recover';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number;elevation?:number;airStart?:number;airUntil?:number;airPeak?:number;landingUntil?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean;height?:number};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
-export type SimEvent={tick:number;kind:CarrierMove|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
+export type SimEvent={tick:number;kind:CarrierMove|'fake-pass'|'direct-snap'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
 export type Contact={a:string;b:string;intensity:number};
 export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind']};
 export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean};
@@ -249,11 +249,16 @@ export function tippedHeight(f:TippedFlight,progress:number){
 type Flight={from:Point;to:Point;target:string;start:number;duration:number;passer?:string;tip?:TippedFlight};
 export function simulateScrimmage(m:Match,o:Options):Replay{
  if(m.phase!=='scrimmage'||m.ball<=0||m.ball>=100)throw new Error('INVALID_PHASE');
- if(!['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral'].includes(o.offense)||!['zone','man'].includes(o.defense)||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff)throw new Error('INVALID_OPTIONS');
+ if(!['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty'].includes(o.offense)||!['zone','man'].includes(o.defense)||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff)throw new Error('INVALID_OPTIONS');
  const random=rng(o.seed),players=formation(m,o.ratings),off=players.slice(0,11),def=players.slice(11);
  const qb=off[0],rb=off[1],line=off.slice(2,7),receivers=off.slice(7),d=direction(m.possession),goal=d===1?100:0,own=100-goal,center=FIELD_WIDTH/2;
  const playAction=o.offense==='play-action',option=o.offense==='rpo'||o.offense==='read-option',passing=['short-pass','play-action','rpo','flea-flicker','halfback-pass','double-pass','hook-lateral'].includes(o.offense);
  const halfback=o.offense==='halfback-pass',doublePass=o.offense==='double-pass',hook=o.offense==='hook-lateral';
+ const wildcat=o.offense==='wildcat',statue=o.offense==='statue-of-liberty';
+ // A legal backfield direct snap, with the quarterback split wide off the line.
+ if(wildcat){rb.x=clamp(m.ball-d*4.5,-9,109);rb.y=center;qb.x=clamp(m.ball-d*1.8,-9,109);qb.y=center+14;}
+ if(statue){receivers[2].x=clamp(m.ball-d*4,-9,109);receivers[2].y=center-4;}
+ let statueFakeTick:number|null=null;
  const hookReceiver=receivers[0],trailer=receivers[2];let hookCatchTick:number|null=null,hookUsed=false,forwardThrown=false;
  const counter=o.offense==='counter-run',reverse=o.offense==='reverse',endAround=o.offense==='end-around',jet=o.offense==='jet-sweep',flea=o.offense==='flea-flicker',misdirection=counter||reverse||endAround||jet;
  // Slot receiver aligns closer for the actual exchange; no mid-play teleport.
@@ -268,7 +273,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const optionRandom=rng((o.seed^0x4f50544e)>>>0);
  const fakeRandom=rng((o.seed^0x50414354)>>>0),biters=new Map<string,number>();let fakeTick:number|null=null;
  let loose:{vx:number;vy:number;start:number;team:Team;originX:number}|null=null;
- let holder:Athlete|null=qb,flight:Flight|null=null,ball:Ball={x:qb.x,y:qb.y,holder:qb.id,flight:false},tick=0,turned=false,attempted=false,recovered=false;
+ const snapTarget=wildcat?rb:qb;
+ let holder:Athlete|null=snapTarget,flight:Flight|null=null,ball:Ball={x:snapTarget.x,y:snapTarget.y,holder:snapTarget.id,flight:false},tick=0,turned=false,attempted=wildcat,recovered=false;
  const frames:Frame[]=[],events:SimEvent[]=[];
  const foulRandom=rng((o.seed^0x50454e41)>>>0),checkedBlocks=new Set<string>(),checkedPersonal=new Set<string>(),checkedInterference=new Set<string>();
  let foul:Penalty|undefined,opposingFoul:Penalty|undefined,latePassChecked=false;
@@ -336,7 +342,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  for(const p of players.filter(p=>['OL','DL'].includes(p.role))){
    if(foulRandom()<foulChance(p.rating)){foul={code:p.team===m.possession?'false-start':'offside',team:p.team,player:p.id,spot:m.ball};frame();return finish('whistle',p);}
  }
- emit('snap',qb);frame();
+ emit('snap',snapTarget);if(wildcat){gesture(rb,'receive',line[2],4);emit('direct-snap',rb);}frame();
  for(tick=1;tick<=MAX_TICKS;tick++){
    const t=tick*TICK_SECONDS;
    engaged.clear();resetContactPoses(players);advanceAirborne(players,tick);
@@ -380,6 +386,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    if(liveRun&&holder&&!awaitingFlea&&!waitingPass){blockAssignments((turned?def:off).filter(p=>p!==holder&&!(awaitingReverse&&p===sweep)&&!(awaitingHook&&p===trailer)),turned?off:def,holder,turned?-d:d,recordContact,engaged,blockMemory,tick);}
    for(const p of off){
      if(flight?.tip&&dist(p,flight.to)<11){step(p,flight.to,.94);continue;}
+     if(statue&&p===sweep&&!turned&&!recovered&&holder===qb&&!attempted){step(p,{x:qb.x-d*1.2,y:qb.y-1.2},.85);continue;}
      if(p===sweep&&!recovered&&!turned&&(awaitingReverse||((reverse||endAround||jet)&&holder===qb&&!attempted))){
        // Receiver loops behind the line into the exchange point, not through the linemen.
        const behind=(p.x-m.ball)*d<=-2;
@@ -392,6 +399,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(liveRun&&!turned&&p!==holder&&!awaitingFlea&&!waitingPass)continue;
      if(line.includes(p)&&!turned&&p!==holder)continue;
      if(p===holder&&(p!==qb||recovered||optionDecision==='keep')){
+       if(statue&&p===sweep&&secondExchange!==null&&tick-secondExchange<=9){step(p,{x:m.ball+d*5,y:center-8},1);continue;}
        if(awaitingHook){step(p,{x:hookReceiver.x+d*.5,y:hookReceiver.y},.55);continue;}
        if(waitingPass){step(p,{x:m.ball-d*4.5,y:center+(awaitingHalf?3:-4)},.75);continue;}
        if(!turned&&!recovered&&p===rb&&firstExchange!==null){
@@ -410,7 +418,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      }
      if(turned&&holder){step(p,holder,engaged.has(p.id)?.18:1);}
      else if(p===qb){const mesh=(playAction&&fakeTick===null||option&&optionDecision===null||(flea||halfback)&&firstExchange===null)&&!attempted&&holder===qb&&tick<=12;
-       const pocket=flea&&firstExchange!==null&&fleaReturned===null?{x:m.ball-d*7.5,y:center}:{x:m.ball-d*(mesh?4.5:passing?5.5:3),y:center+(mesh?.5:0)};const escape=matchSkillRank(p.rating.skills,'Pocket Escape');const threats=def.filter(q=>!engaged.has(q.id));if(holder===qb&&passing&&!mesh&&escape&&threats.some(q=>dist(q,p)<3.5)){const lanes=[-3,0,3].map(y=>({x:pocket.x,y:center+y}));lanes.sort((a,b)=>laneScore(b,threats,p)-laneScore(a,threats,p));step(p,lanes[0],.72+escape*.055);}else step(p,holder===qb||awaitingFlea||lateral?pocket:ball,.72);}
+       const pocket=statue?{x:m.ball-d*4,y:center}:flea&&firstExchange!==null&&fleaReturned===null?{x:m.ball-d*7.5,y:center}:{x:m.ball-d*(mesh?4.5:passing?5.5:3),y:center+(mesh?.5:0)};const escape=matchSkillRank(p.rating.skills,'Pocket Escape');const threats=def.filter(q=>!engaged.has(q.id));if(holder===qb&&passing&&!mesh&&escape&&threats.some(q=>dist(q,p)<3.5)){const lanes=[-3,0,3].map(y=>({x:pocket.x,y:center+y}));lanes.sort((a,b)=>laneScore(b,threats,p)-laneScore(a,threats,p));step(p,lanes[0],.72+escape*.055);}else step(p,holder===qb||awaitingFlea||lateral?pocket:ball,.72);}
      else if(p===rb){const mesh=holder===qb&&!attempted&&(o.offense==='inside-run'||(counter||reverse||(flea||halfback)&&firstExchange===null)&&!exchangeAborted||playAction&&fakeTick===null&&tick<=10||option&&optionDecision===null&&tick<=12);const sell=playAction&&fakeTick!==null&&tick-fakeTick<=8;step(p,mesh?{x:qb.x,y:qb.y+0.4}:sell?{x:m.ball+d*4,y:center+1.5}:{x:m.ball+d*3,y:center+5},.92);}
      else step(p,route(p,t),1+(passing&&t>.6?matchSkillRank(p.rating.skills,'Route Technician')*.022:0));
    }
@@ -424,7 +432,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(turned){continue;}
      const rushing=i<4||((o.offense==='inside-run'||misdirection)&&i<7)||Boolean(holder&&(holder!==qb||recovered||optionDecision==='keep'));
      let target:Point;
-     if((playAction&&holder===qb&&fakeTick!==null||(misdirection||flea)&&!turned&&!recovered)&&(biters.get(p.id)??0)>=tick)target=counter?{x:m.ball+d*1,y:center+4}:rb;
+     if(statue&&!turned&&!recovered&&(biters.get(p.id)??0)>=tick)target={x:m.ball+d*6,y:center+12};
+     else if((playAction&&holder===qb&&fakeTick!==null||(misdirection||flea)&&!turned&&!recovered)&&(biters.get(p.id)??0)>=tick)target=counter?{x:m.ball+d*1,y:center+4}:rb;
      else if(rushing)target=holder??ball;
      else if(o.defense==='man')target=receivers[(i-4)%receivers.length];
      else target={x:m.ball+d*(i<7?5:10),y:center+([-7,0,7,-19,19,-9,9][i-4]??0)};
@@ -433,6 +442,14 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    }
    separatePlayers(players);
    if(holder===qb&&!attempted){
+     if(statue&&statueFakeTick===null&&tick>=5&&(qb.x-m.ball)*d<0){
+       statueFakeTick=tick;gesture(qb,'throw',{x:m.ball+d*10,y:center+15},6);attach();emit('fake-pass',qb);frame();
+       for(const q of def.slice(4)){const recognition=q.rating.skill+matchSkillRank(q.rating.skills,'Field Commander')*6;if(exchangeRandom()<clamp(.36+(qb.rating.skill-recognition)*.006-(qb.rating.fatigue??0)*.002,.04,.65))biters.set(q.id,tick+5+Math.floor(exchangeRandom()*7));}
+     }
+     if(statue&&statueFakeTick!==null&&tick-statueFakeTick>=3&&tick<=19&&(qb.x-m.ball)*d<0&&(sweep.x-m.ball)*d<0&&(qb.x-sweep.x)*d>=.3&&dist(qb,sweep)<=2.25){
+       gesture(qb,'handoff',sweep,4);gesture(sweep,'receive',qb,4);holder=sweep;attempted=true;secondExchange=tick;attach();emit('statue-handoff',sweep);frame();
+     }
+     if(statue&&tick>19&&!attempted){optionDecision='keep';attempted=true;attach();emit('option-keep',qb);frame();}
      if(o.offense==='inside-run'&&tick>=3&&dist(qb,rb)<=2.25){gesture(qb,'handoff',rb,4);gesture(rb,'receive',qb,4);holder=rb;attempted=true;attach();emit('handoff',rb);}
      if((counter||reverse||(flea||halfback)&&firstExchange===null)&&tick>=3&&tick<=18&&dist(qb,rb)<=2.25){
        gesture(qb,'handoff',rb,4);gesture(rb,'receive',qb,4);holder=rb;attempted=true;firstExchange=tick;attach();emit('handoff',rb);frame();
@@ -470,7 +487,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      // Fake consumes time: if mesh is missed, abort the fake and run a delayed pass.
      const release=flea?(fleaReturned??MAX_TICKS)+5:playAction?Math.max(20,(fakeTick??10)+12):option?13:15;
      if(doublePass&&tick>=4&&tick<=14&&!recovered&&doubleReceived===null&&(qb.x-sweep.x)*d>=1&&(qb.x-m.ball)*d<0&&(sweep.x-m.ball)*d<0&&dist(qb,sweep)<=8){
-       const to={x:sweep.x,y:sweep.y};lateral={from:{x:qb.x,y:qb.y},to,start:tick,duration:Math.max(3,Math.ceil(dist(qb,sweep)/17/TICK_SECONDS)),receiver:sweep,sender:qb,kind:'double'};
+       const to:Point={x:sweep.x,y:sweep.y};lateral={from:{x:qb.x,y:qb.y},to,start:tick,duration:Math.max(3,Math.ceil(dist(qb,sweep)/17/TICK_SECONDS)),receiver:sweep,sender:qb,kind:'double'};
        gesture(qb,'throw',to,5);gesture(sweep,'receive',qb,6);attach();emit('double-lateral',qb);holder=null;attempted=true;ball={x:qb.x,y:qb.y,holder:null,flight:true,height:1};frame();
      }else if(passing&&!halfback&&!doublePass&&(!option||optionDecision==='pass')&&tick>=release-matchSkillRank(qb.rating.skills,'Quick Release')){
        launchForward(qb,hook?[hookReceiver]:[...receivers,rb]);
@@ -484,13 +501,13 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    // Flea flicker: the RB must still possess the ball behind the line and
    // send it backwards to the QB. Treat a missed backward toss as a live loose ball.
    if(awaitingFlea&&holder===rb&&firstExchange!==null&&tick-firstExchange>=7&&(rb.x-qb.x)*d>=1&&(rb.x-m.ball)*d<0&&(qb.x-m.ball)*d<0&&dist(rb,qb)<=8){
-     const to={x:qb.x,y:qb.y};lateral={from:{x:rb.x,y:rb.y},to,start:tick,duration:Math.max(3,Math.ceil(dist(rb,qb)/17/TICK_SECONDS)),receiver:qb,sender:rb,kind:'flea'};
+     const to:Point={x:qb.x,y:qb.y};lateral={from:{x:rb.x,y:rb.y},to,start:tick,duration:Math.max(3,Math.ceil(dist(rb,qb)/17/TICK_SECONDS)),receiver:qb,sender:rb,kind:'flea'};
      gesture(rb,'throw',to,5);gesture(qb,'receive',rb,6);attach();emit('flea-lateral',rb);holder=null;
      ball={x:rb.x,y:rb.y,holder:null,flight:true,height:1};frame();
      for(const p of def.slice(4,7)){if(exchangeRandom()<clamp(.34+(rb.rating.skill-p.rating.skill)*.006,.05,.65))biters.set(p.id,tick+5);}
    }
    if(awaitingHook&&hookCatchTick!==null&&tick-hookCatchTick>=2&&holder===hookReceiver&&(hookReceiver.x-trailer.x)*d>=1&&dist(hookReceiver,trailer)<=6){
-     const to={x:trailer.x,y:trailer.y};lateral={from:{x:hookReceiver.x,y:hookReceiver.y},to,start:tick,duration:Math.max(3,Math.ceil(dist(hookReceiver,trailer)/17/TICK_SECONDS)),receiver:trailer,sender:hookReceiver,kind:'hook'};
+     const to:Point={x:trailer.x,y:trailer.y};lateral={from:{x:hookReceiver.x,y:hookReceiver.y},to,start:tick,duration:Math.max(3,Math.ceil(dist(hookReceiver,trailer)/17/TICK_SECONDS)),receiver:trailer,sender:hookReceiver,kind:'hook'};
      hookUsed=true;gesture(hookReceiver,'throw',to,5);gesture(trailer,'receive',hookReceiver,6);attach();emit('hook-lateral',hookReceiver);holder=null;ball={x:hookReceiver.x,y:hookReceiver.y,holder:null,flight:true,height:1};frame();
    }
    if(lateral){
