@@ -167,9 +167,11 @@ export function aiEquipmentAllowance(rating:number){
  const level=aiEquipmentLevel(Math.floor(rating));
  return level===1?75000:level===5?150000:level===15?300000:level===35?650000:1400000;
 }
-export function aiMatchGear(position:Position,rating:number,sponsorGearId?:unknown){
+export function aiMatchGear(position:Position,rating:number,sponsorGearId?:unknown,ownedGear?:unknown){
  const level=aiEquipmentLevel(Math.floor(rating));
  const loadout=selectAiEquipment(position,Math.floor(rating),aiEquipmentAllowance(rating));
+ // Personal ownership replaces the provisional allowance per occupied slot; active team loans take precedence.
+ if(ownedGear!=null)Object.assign(loadout,frozenGear(ownedGear,position,level));
  if(sponsorGearId!=null){
   if(typeof sponsorGearId!=='string')throw Error('INVALID_AI_SPONSOR_GEAR');
   const item=gearById(sponsorGearId);
