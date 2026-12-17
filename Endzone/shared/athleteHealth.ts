@@ -88,7 +88,9 @@ export function ageAtWorldYear(debutAge:number,debutYear:number,currentYear:numb
 }
 export type AgingContext={durability?:number;conditioning?:number;injuryHistory?:number};
 const annualDecline:Record<Position,number>={QB:.009,RB:.019,FB:.016,WR:.018,TE:.014,OL:.011,DL:.014,LB:.016,CB:.018,S:.015,K:.006,P:.006};
-export function ageProfile(age:number,position:Position,trait?:Trait|null,context:AgingContext={}){
+export type AgePhase='rookie'|'earlyPrime'|'establishedVeteran'|'decline'|'retirementWindow'|'extendedCareer';
+export type AgeProfile={stage:'developing'|'prime'|'veteran'|'retirement';phase:AgePhase;physicalMultiplier:number;growthMultiplier:number;retirementEligible:boolean;suggestedRetirementAge:number;retirementWindowEnd:number};
+export function ageProfile(age:number,position:Position,trait?:Trait|null,context:AgingContext={}):AgeProfile{
  if(!Number.isSafeInteger(age)||age<ROOKIE_AGE_MIN||!Object.prototype.hasOwnProperty.call(annualDecline,position))throw Error('INVALID_AGE');
  const durability=context.durability??50,conditioning=context.conditioning??50,injuries=context.injuryHistory??0;
  if(!bounded(durability,1,100)||!bounded(conditioning,1,100)||!serial(injuries))throw Error('INVALID_AGING_CONTEXT');
