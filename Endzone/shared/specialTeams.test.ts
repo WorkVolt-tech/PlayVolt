@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle} from './football';
 import {exhibitionStart} from './exhibitionScenario';
-import {simulatePlay,availableAttacks,kickBlockChance} from './specialTeams';
+import {simulatePlay,availableAttacks,kickBlockChance,onsideEligible} from './specialTeams';
 import {formation} from './simulation';
 describe('special teams',()=>{
  it('runs deterministic kickoffs and advances receiving possession',()=>{
@@ -52,5 +52,45 @@ describe('blocked kicks',()=>{
     }
    }
   }
+ });
+});
+
+describe('onside kicks',()=>{
+ it('allows receiving recovery anytime, kicking recovery after ten yards or a receiving touch',()=>{
+  expect(onsideEligible(true,9.999,false)).toBe(false);
+  expect(onsideEligible(true,10,false)).toBe(true);
+  expect(onsideEligible(true,4,true)).toBe(true);
+  expect(onsideEligible(false,0,false)).toBe(true);
+ });
+ it('is a kickoff-only choice and preserves the usual kickoff default',()=>{
+  const m=createMatch();expect(availableAttacks(m)).toEqual(['kickoff','onside-kick']);
+  expect(availableAttacks({...m,phase:'free-kick'})).toEqual(['kickoff']);
+  expect(()=>simulatePlay(exhibitionStart(),'onside-kick','zone',7)).toThrow('INVALID_PLAY');
+ });
+ it('produces physical short kicks with legal recoveries by either team',()=>{
+  for(const receiver of ['home','away'] as const){
+   const m=createMatch(receiver),d=m.possession==='home'?1:-1;
+   let retained=0,received=0;
+   for(let seed=0;seed<128;seed++){
+    const r=simulatePlay(m,'onside-kick','zone',seed);
+    expect(r.result.kind).toBe('kickoff');
+    if(r.result.kind!=='kickoff')throw Error('unexpected result');
+    const result=settle(m,r.result);
+    expect(result.match.phase).toBe('scrimmage');
+    expect(r.events.some(e=>e.kind==='onside-kick')).toBe(true);
+    expect(r.frames.some(f=>f.ball.height!==undefined&&f.ball.height>0)).toBe(true);
+    if(r.result.kickingRecovery){
+     retained++;expect(result.match.possession).toBe(m.possession);
+     const recovery=r.events.find(e=>e.kind==='onside-recovery')!;
+     const travel=(r.result.spot-m.ball)*d;
+     expect(travel>=10||r.events.some(e=>e.kind==='onside-muff'&&e.tick<=recovery.tick)).toBe(true);
+     expect(recovery.player?.startsWith('O')).toBe(true);
+    }else{received++;expect(result.match.possession).toBe(receiver);}
+    expect((r.result.spot-m.ball)*d).toBeGreaterThanOrEqual(0);
+    expect((r.result.spot-m.ball)*d).toBeLessThan(18);
+   }
+   expect(retained).toBeGreaterThan(0);expect(received).toBeGreaterThan(retained);
+  }
+  expect(simulatePlay(createMatch(),'onside-kick','zone',42)).toEqual(simulatePlay(createMatch(),'onside-kick','zone',42));
  });
 });
