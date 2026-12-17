@@ -1,0 +1,32 @@
+begin;
+insert into auth.users values ('10000000-0000-4000-8000-000000000003');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_create_career('coach','Coach B','Team B','#123456','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+select public.endzone_create_career('coach','Coach C','Team C','#123456','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_create_career('athlete','Player A','','#123456','QB',1);
+select public.endzone_list_free_agent(1,100000000,true);
+select public.endzone_apply_team(1,(select (x->>'teamId')::uuid from jsonb_array_elements(public.endzone_recruitment_teams(null)) x where x->>'name'='Team B'),'c1000000-0000-4000-8000-000000000001');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_propose_contract('c1000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001',0,120000000,3,20000000,'starter');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_respond_contract('c1000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001','agree');
+select public.endzone_sign_contract('c1000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001');
+select public.endzone_equipment_command(1,'a2000000-0000-4000-8000-000000000001','buy','ironfield-helmet',0,18000);
+select public.endzone_equipment_command(1,'a2000000-0000-4000-8000-000000000002','equip','ironfield-helmet',1,null);
+reset role;
+do $$declare j jsonb; m uuid:='d2000000-0000-4000-8000-000000000001';begin
+ j:=endzone_private.endzone_capture_match_rosters(m,'10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003');
+ if j->'home'->0->'equipment'->>'helmet' is distinct from 'ironfield-helmet' then raise exception 'missing frozen gear';end if;
+ if j->'away'->0->>'equipment' is not null then raise exception 'AI gear binding';end if;
+end$$;
+set local role authenticated;
+select public.endzone_equipment_command(1,'a2000000-0000-4000-8000-000000000003','unequip','ironfield-helmet',2,null);
+reset role;
+do $$declare j jsonb;begin
+ j:=endzone_private.endzone_capture_match_rosters('d2000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003');
+ if j->'home'->0->'equipment'->>'helmet' is distinct from 'ironfield-helmet' then raise exception 'frozen loadout mutated';end if;
+end$$;
+rollback;
