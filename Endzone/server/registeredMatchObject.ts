@@ -1,7 +1,7 @@
 // Dedicated SQLite-backed Durable Object. Only the gateway exposes coach state/choice.
 // Initialization is binding-only and requires a trusted, accepted DB roster snapshot.
 // No public initialization or settlement endpoint; no live DB credentials here.
-import {RegisteredMatchController,type CoachChoice,type DisciplineCommand,type AthleteResponseCommand} from './registeredMatchController';
+import {RegisteredMatchController,type CoachChoice,type DisciplineCommand,type AthleteResponseCommand,type DiscussionCommand} from './registeredMatchController';
 import type {CareerStore,CareerTransaction} from './careerSessionStore';
 import type {LockedMatchRoster} from './registeredCareerRoster';
 import {verifiedAccount,type AccountEnv} from './accountAuth';
@@ -15,7 +15,7 @@ export interface RegisteredEnv extends AccountEnv{ENDZONE_CAREER_ENABLED?:string
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const reply=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(error:string,status:number)=>reply({error},status);
-const codes:Record<string,number>={INVALID_ATHLETE_RESPONSE:400,NOTICE_NOT_FOUND:404,RESPONSE_ALREADY_RECORDED:409,INVALID_DISCIPLINE:400,INVALID_INTERVENTION:400,INVALID_BENCH_COMMAND:400,DISCIPLINE_WINDOW_CLOSED:409,INTERVENTION_WINDOW_CLOSED:409,BENCH_WINDOW_CLOSED:409,ATHLETE_NOT_OWNED:403,ATHLETE_DISQUALIFIED:409,INTERVENTION_COOLDOWN:409,INTERVENTION_LIMIT:409,NO_RECENT_MISCONDUCT:409,INTERVENTION_ID_CONFLICT:409,BENCH_ID_CONFLICT:409,BENCH_ACTION_LIMIT:409,ALREADY_BENCHED:409,ATHLETE_UNAVAILABLE:409,NO_ELIGIBLE_REPLACEMENT:409,NOT_BENCHED:409,ACCOUNT_REQUIRED:401,MATCH_REQUIRED:404,INVALID_CHOICE:400,STALE_OR_CLOSED_ROUND:409,CHOICE_ALREADY_LOCKED:409,REQUEST_CONFLICT:409,MATCH_CONFLICT:409,INVALID_LOCKED_MATCH:400,INVALID_ROSTER:409,INVALID_ROSTER_PLAYER:409,INVALID_AI_BINDING:409,INVALID_ATHLETE_BINDING:409,DUPLICATE_ATHLETE:409,INVALID_ATTRIBUTES:409,MATCH_NOT_ACCEPTED:409,INVITATION_CLOSED:409,MATCH_CLOSED:409,ROSTER_LOCKED:409,MATCH_ALREADY_ACCEPTED:409,MATCH_NOT_PREPARED:409,BRIDGE_DISABLED:503,BRIDGE_UNAVAILABLE:503,MATCH_NOT_INITIALIZED:409};
+const codes:Record<string,number>={INVALID_DISCUSSION:400,DISCUSSION_CONFLICT:409,DISCUSSION_NOT_READY:409,DISCUSSION_CLOSED:409,DISCUSSION_WAITING:409,INVALID_ATHLETE_RESPONSE:400,NOTICE_NOT_FOUND:404,RESPONSE_ALREADY_RECORDED:409,INVALID_DISCIPLINE:400,INVALID_INTERVENTION:400,INVALID_BENCH_COMMAND:400,DISCIPLINE_WINDOW_CLOSED:409,INTERVENTION_WINDOW_CLOSED:409,BENCH_WINDOW_CLOSED:409,ATHLETE_NOT_OWNED:403,ATHLETE_DISQUALIFIED:409,INTERVENTION_COOLDOWN:409,INTERVENTION_LIMIT:409,NO_RECENT_MISCONDUCT:409,INTERVENTION_ID_CONFLICT:409,BENCH_ID_CONFLICT:409,BENCH_ACTION_LIMIT:409,ALREADY_BENCHED:409,ATHLETE_UNAVAILABLE:409,NO_ELIGIBLE_REPLACEMENT:409,NOT_BENCHED:409,ACCOUNT_REQUIRED:401,MATCH_REQUIRED:404,INVALID_CHOICE:400,STALE_OR_CLOSED_ROUND:409,CHOICE_ALREADY_LOCKED:409,REQUEST_CONFLICT:409,MATCH_CONFLICT:409,INVALID_LOCKED_MATCH:400,INVALID_ROSTER:409,INVALID_ROSTER_PLAYER:409,INVALID_AI_BINDING:409,INVALID_ATHLETE_BINDING:409,DUPLICATE_ATHLETE:409,INVALID_ATTRIBUTES:409,MATCH_NOT_ACCEPTED:409,INVITATION_CLOSED:409,MATCH_CLOSED:409,ROSTER_LOCKED:409,MATCH_ALREADY_ACCEPTED:409,MATCH_NOT_PREPARED:409,BRIDGE_DISABLED:503,BRIDGE_UNAVAILABLE:503,MATCH_NOT_INITIALIZED:409};
 export class EndzoneRegisteredMatch {
  private controller:RegisteredMatchController;
  constructor(private readonly ctx:RegisteredContext,private readonly env:RegisteredEnv,private readonly fetcher:typeof fetch=fetch){
@@ -47,7 +47,7 @@ export class EndzoneRegisteredMatch {
  }
  async fetch(req:Request):Promise<Response>{
   if(this.env.ENDZONE_CAREER_ENABLED!=='true')return fail('CAREER_DISABLED',503);
-  const url=new URL(req.url),route=/^\/([a-f0-9-]{36})\/(state|choose|discipline|athlete-inbox|athlete-response|initialize|start)$/.exec(url.pathname);
+  const url=new URL(req.url),route=/^\/([a-f0-9-]{36})\/(state|choose|discipline|athlete-inbox|athlete-response|discussion|initialize|start)$/.exec(url.pathname);
   if(url.hostname!=='endzone.internal'||!route||!uuid.test(route[1]))return fail('NOT_FOUND',404);
   const [,id,action]=route;
   if(req.method!==((action==='state'||action==='athlete-inbox')?'GET':'POST'))return fail('METHOD_NOT_ALLOWED',405);
@@ -94,6 +94,11 @@ export class EndzoneRegisteredMatch {
     const state=await reconcile(await this.controller.read(jwt,id));await this.schedule();return reply({state});
    }
    if(action==='athlete-inbox')return reply(await this.controller.athleteInbox(jwt,id));
+   if(action==='discussion'){
+    let command:DiscussionCommand;
+    try{command=await req.json() as DiscussionCommand;}catch{return fail('INVALID_DISCUSSION',400);}
+    return reply({discussion:await this.controller.discuss(jwt,id,command)});
+   }
    if(action==='athlete-response'){
     let command:AthleteResponseCommand;
     try{command=await req.json() as AthleteResponseCommand;}catch{return fail('INVALID_ATHLETE_RESPONSE',400);}
