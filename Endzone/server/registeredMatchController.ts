@@ -3,7 +3,7 @@
 // CareerStore.transaction must be durable/serializable (one Durable Object per match).
 import {verifiedAccount,type AccountEnv} from './accountAuth';
 import {createRegisteredCareerSession,type LockedMatchRoster} from './registeredCareerRoster';
-import {advanceCareerSession,type CareerSession,type CareerReceipt} from './careerSession';
+import {advanceCareerSession,rosterShortage,type CareerSession,type CareerReceipt} from './careerSession';
 import type {CareerStore,CareerTransaction} from './careerSessionStore';
 import {registeredSettlementPayload} from './registeredSettlement';
 import {opponent,type Team} from '../shared/football';
@@ -12,7 +12,7 @@ import type {Defense} from '../shared/simulation';
 export type CoachChoice={round:number;requestId:string;choice:Attack|Defense};
 type Choices=Partial<Record<Team,CoachChoice>>;
 type RoundJournal={round:number;choices:Choices;receipt:CareerReceipt};
-type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'};
+type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'|'roster-review'};
 const key='endzone_registered_match';
 const journalKey=(round:number)=>'endzone_registered_round:'+round;
 const requestKey=(side:Team,id:string)=>'endzone_registered_request:'+side+':'+id;
@@ -50,7 +50,7 @@ export class RegisteredMatchController {
    }
    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
    const {session}=createRegisteredCareerSession(snapshot,seed);
-   await tx.put<MatchRecord>(key,{version:1,snapshot:structuredClone(snapshot),session,pending:{},rewardState:'in-progress'});
+   await tx.put<MatchRecord>(key,{version:1,snapshot:structuredClone(snapshot),session,pending:{},rewardState:rosterShortage(session.career.rosters).length?'roster-review':'in-progress'});
   });
  }
  async read(jwt:string,matchId:string){
@@ -79,7 +79,7 @@ export class RegisteredMatchController {
    const result=advanceCareerSession(s,{round:command.round,requestId:'round-'+command.round,attack:pending[offense]!.choice as Attack,defense:pending[opponent(offense)]!.choice as Defense});
    if(result.duplicate)throw Error('UNEXPECTED_DUPLICATE_ROUND');
    const phase=result.session.football.phase;
-   const next:MatchRecord={...r,session:result.session,pending:{},rewardState:phase==='finished'?'awaiting-settlement':phase==='overtime-pending'?'overtime-pending':'in-progress'};
+   const next:MatchRecord={...r,session:result.session,pending:{},rewardState:phase==='finished'?'awaiting-settlement':phase==='overtime-pending'?'overtime-pending':rosterShortage(result.session.career.rosters).length?'roster-review':'in-progress'};
    // Round choices, authoritative replay, health, participation and session head commit together.
    await tx.put<RoundJournal>(journalKey(command.round),{round:command.round,choices:pending,receipt:result.receipt});
    await tx.put(key,next);
