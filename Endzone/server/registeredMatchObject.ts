@@ -8,6 +8,7 @@ import {verifiedAccount,type AccountEnv} from './accountAuth';
 import {CareerDbClient,type CareerDbBinding} from './careerDbClient';
 export interface RegisteredStorage {
  transaction<T>(fn:(tx:CareerTransaction)=>Promise<T>):Promise<T>;
+ setAlarm?(time:number):Promise<void>;
 }
 export interface RegisteredContext {storage:RegisteredStorage}
 export interface RegisteredEnv extends AccountEnv{ENDZONE_CAREER_ENABLED?:string;ENDZONE_CAREER_DB?:CareerDbBinding}
@@ -20,6 +21,29 @@ export class EndzoneRegisteredMatch {
  constructor(private readonly ctx:RegisteredContext,private readonly env:RegisteredEnv,private readonly fetcher:typeof fetch=fetch){
   const store:CareerStore={transaction:fn=>ctx.storage.transaction(fn)};
   this.controller=new RegisteredMatchController(store,env,fetcher);
+ }
+ private async schedule(){
+  const s=await this.controller.scheduledMatch();
+  if(!s||!this.ctx.storage.setAlarm)return;
+  if(!await this.ctx.storage.transaction(tx=>tx.get<boolean>('endzone_registered_acknowledged')))return;
+  if(s.rewardState==='in-progress')await this.ctx.storage.setAlarm(Math.max(Date.now()+1000,s.deadline??Date.now()+1000));
+  else if(s.rewardState==='awaiting-settlement'||s.rewardState==='aborting'||s.rewardState==='roster-review'&&s.plays===0)await this.ctx.storage.setAlarm(Date.now()+30000);
+ }
+ async alarm(){
+  if(this.env.ENDZONE_CAREER_ENABLED!=='true'||!this.env.ENDZONE_CAREER_DB)return;
+  if(!await this.ctx.storage.transaction(tx=>tx.get<boolean>('endzone_registered_acknowledged')))return;
+  const s=await this.controller.scheduledMatch();
+  if(!s)return;
+  const db=new CareerDbClient(this.env.ENDZONE_CAREER_DB);
+  // Arm a retry before doing work so a failed DB call or interrupted event cannot strand the match.
+  if(!this.ctx.storage.setAlarm)return;
+  if(!['in-progress','awaiting-settlement','aborting'].includes(s.rewardState)&&!(s.rewardState==='roster-review'&&s.plays===0))return;
+  await this.ctx.storage.setAlarm(Date.now()+30000);
+  if(s.rewardState==='in-progress')await this.controller.advanceExpired(s.id);
+  const next=await this.controller.scheduledMatch();
+  if(next?.rewardState==='awaiting-settlement')await this.controller.settle(s.id,db.settle);
+  else if(next&&['roster-review','aborting'].includes(next.rewardState)&&next.plays===0)await this.controller.abortUnplayed(s.id,db.abortUnplayed);
+  await this.schedule();
  }
  async fetch(req:Request):Promise<Response>{
   if(this.env.ENDZONE_CAREER_ENABLED!=='true')return fail('CAREER_DISABLED',503);
@@ -43,11 +67,13 @@ export class EndzoneRegisteredMatch {
    if(action==='start'){
     if(!db)return fail('BRIDGE_DISABLED',503);
     const coach=await verifiedAccount(jwt,this.env,this.fetcher);if(!coach)return fail('ACCOUNT_REQUIRED',401);
-    if(await acknowledged())return reply({state:await this.controller.read(jwt,id)});
+    if(await acknowledged()){const state=await this.controller.read(jwt,id);await this.schedule();return reply({state});}
     const snapshot=await db.prepare(id,coach);
     await this.controller.initialize(snapshot);
     await db.acknowledge(id,coach);
+    await this.ctx.storage.setAlarm?.(Date.now()+1000);
     await this.ctx.storage.transaction(tx=>tx.put('endzone_registered_acknowledged',true));
+    await this.schedule();
     return reply({state:await this.controller.read(jwt,id)});
    }
    if(db&&!(await acknowledged()))return fail('MATCH_NOT_INITIALIZED',409);
@@ -65,14 +91,14 @@ export class EndzoneRegisteredMatch {
    if(action==='state'){
     await this.controller.read(jwt,id); // authorize before advancing server time
     await this.controller.advanceExpired(id);
-    return reply({state:await reconcile(await this.controller.read(jwt,id))});
+    const state=await reconcile(await this.controller.read(jwt,id));await this.schedule();return reply({state});
    }
    let command:CoachChoice;
    try{command=await req.json() as CoachChoice;}catch{return fail('INVALID_CHOICE',400);}
    await this.controller.read(jwt,id);
    await this.controller.advanceExpired(id);
    const state=await this.controller.choose(jwt,id,command);
-   return reply({state:{...await reconcile(state),duplicate:state.duplicate}});
+   const reconciled=await reconcile(state);await this.schedule();return reply({state:{...reconciled,duplicate:state.duplicate}});
   }catch(e){
    const code=e instanceof Error?e.message:'';
    if(Object.hasOwn(codes,code))return fail(code,codes[code]);
