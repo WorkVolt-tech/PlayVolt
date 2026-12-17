@@ -12,6 +12,7 @@ do $$declare j jsonb; r uuid:='a3000000-0000-4000-8000-000000000001';begin
  if jsonb_array_length(j->'contracts')<>1 or not((j->'contracts'->0->>'active')::boolean) then raise exception 'contract missing';end if;
  perform public.endzone_accept_sponsor(1,r,'ironfield',50000,'ironfield-gloves');
  if (public.endzone_wallet_snapshot(1)->>'balanceCents')::bigint<>50000 then raise exception 'duplicate signing payment';end if;
+ if public.endzone_wallet_snapshot(1)->'history'->0->>'kind' is distinct from 'sponsorship_income' then raise exception 'missing wallet receipt';end if;
  if not(public.endzone_equipment_snapshot(1)->'owned' ? 'ironfield-gloves') then raise exception 'missing gift';end if;
  if (public.endzone_equipment_snapshot(1)->'purchases'->0->>'paidCents')::bigint<>0 then raise exception 'gift charged';end if;
  begin perform public.endzone_accept_sponsor(1,r,'ironfield',50001,'ironfield-gloves');raise exception 'expected request conflict';exception when others then if sqlerrm<>'REQUEST_CONFLICT' then raise;end if;end;
