@@ -67,3 +67,15 @@ describe('short-code admission registry',()=>{
  expect((await f.call('create',a)).status).toBe(201);
  });
 });
+
+it('isolates concurrent private matchmaking groups from the public queue',async()=>{
+ const f=fixture(),a='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64),d='d'.repeat(64),e='e'.repeat(64);
+ const group='1'.repeat(32),other='2'.repeat(32);
+ const publicRoom=await f.gateway('/matchmaking',a,{name:'Public'});
+ const first=await f.gateway('/matchmaking',b,{name:'Private One',queueGroup:group});
+ const second=await f.gateway('/matchmaking',c,{name:'Private Two',queueGroup:other});
+ expect(first.data.roomId).not.toBe(publicRoom.data.roomId);expect(second.data.roomId).not.toBe(first.data.roomId);
+ const paired=await f.gateway('/matchmaking',d,{name:'Private Partner',queueGroup:group});
+ expect(paired.data.roomId).toBe(first.data.roomId);expect(paired.data.state.phase).toBe('selection');
+ expect((await f.gateway('/matchmaking',e,{name:'Public Partner'})).data.roomId).toBe(publicRoom.data.roomId);
+});
