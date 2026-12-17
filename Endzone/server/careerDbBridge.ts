@@ -7,7 +7,7 @@ const response=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-C
 const failure=(code:string,status:number)=>response({error:code},status);
 export async function careerBridge(req:Request,env:BridgeEnv,fetcher:typeof fetch=fetch):Promise<Response>{
  const url=new URL(req.url);
- if(req.method!=='POST'||url.hostname!=='endzone-db.internal'||!['/prepare','/ack','/settle'].includes(url.pathname))return failure('NOT_FOUND',404);
+ if(req.method!=='POST'||url.hostname!=='endzone-db.internal'||!['/prepare','/ack','/settle','/abort-unplayed'].includes(url.pathname))return failure('NOT_FOUND',404);
  if(!env.ENDZONE_DB_SERVICE_KEY)return failure('BRIDGE_DISABLED',503);
  try{
   const reader=req.body?.getReader();if(!reader)return failure('INVALID_BODY',400);
@@ -20,6 +20,8 @@ export async function careerBridge(req:Request,env:BridgeEnv,fetcher:typeof fetc
   if(url.pathname==='/settle'){
    if(!input.p_final||!Array.isArray(input.p_players)||input.p_players.length<44||input.p_players.length>106)return failure('INVALID_BODY',400);
    rpc='endzone_runtime_settle';args={p_match:input.p_match,p_final:input.p_final,p_players:input.p_players};
+  }else if(url.pathname==='/abort-unplayed'){
+   rpc='endzone_runtime_abort_unplayed';args={p_match:input.p_match};
   }else{
    if(!uuid(input.p_coach))return failure('INVALID_BODY',400);
    rpc=url.pathname==='/prepare'?'endzone_runtime_prepare':'endzone_runtime_ack';args={p_match:input.p_match,p_coach:input.p_coach};
