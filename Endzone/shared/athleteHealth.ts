@@ -62,17 +62,51 @@ export function medicalClearance(h:Health):Health{
 export function selectAvailable<T extends {id:string;position:Position;depth:number;health:Health}>(roster:readonly T[],position:Position,used:ReadonlySet<string>):T|null{
  return [...roster].filter(p=>p.position===position&&!used.has(p.id)&&playable(p.health)).sort((a,b)=>a.depth-b.depth||a.id.localeCompare(b.id))[0]??null;
 }
+// Age bands agreed with the owner. These are game balance rules, not medical or real-life predictions.
+export const ROOKIE_AGE_MIN=19;
+export const ROOKIE_AGE_MAX=23;
+export const PRIME_AGE_START=24;
+export const DECLINE_AGE_START=35;
+export const RETIREMENT_WINDOW_START=38;
+export const RETIREMENT_WINDOW_END=40;
 export type CareerAge={age:number;seasons:number;lastSeason:number};
-export function initialCareerAge():CareerAge{return {age:22,seasons:0,lastSeason:0};}
+export function initialCareerAge(age=22):CareerAge{
+ if(!Number.isSafeInteger(age)||age<ROOKIE_AGE_MIN||age>ROOKIE_AGE_MAX)throw Error('INVALID_ROOKIE_AGE');
+ return {age,seasons:0,lastSeason:0};
+}
+// Legacy in-memory progression helper. Its ordinal must be a trusted WORLD year,
+// never a local league's fixture count. Persistent age uses ageAtWorldYear.
 export function finishCareerSeason(a:CareerAge,ordinal:number):CareerAge{
  if(!serial(ordinal)||ordinal<1)throw Error('INVALID_SEASON');
  if(ordinal<=a.lastSeason)return a;
  if(ordinal!==a.lastSeason+1)throw Error('SEASON_GAP');
  return {age:a.age+1,seasons:a.seasons+1,lastSeason:ordinal};
 }
-export function ageProfile(age:number,position:Position,trait?:Trait|null){
- if(!Number.isInteger(age)||age<18)throw Error('INVALID_AGE');
- const longCareer=['QB','K','P','OL'].includes(position),late=trait==='Late Bloomer'?2:0;
- const primeStart=25+late,declineStart=(longCareer?34:31)+late;
- return {stage:age<primeStart?'developing':age<declineStart?'prime':'veteran',physicalMultiplier:clamp(1-Math.max(0,age-declineStart)*.012,.75,1),retirementEligible:age>=declineStart+5};
+export function ageAtWorldYear(debutAge:number,debutYear:number,currentYear:number){
+ if(!Number.isSafeInteger(debutAge)||debutAge<ROOKIE_AGE_MIN||debutAge>ROOKIE_AGE_MAX||!Number.isSafeInteger(debutYear)||debutYear<1||!Number.isSafeInteger(currentYear)||currentYear<debutYear||!Number.isSafeInteger(debutAge+currentYear-debutYear))throw Error('INVALID_CAREER_YEAR');
+ return debutAge+currentYear-debutYear;
+}
+export type AgingContext={durability?:number;conditioning?:number;injuryHistory?:number};
+const annualDecline:Record<Position,number>={QB:.009,RB:.019,FB:.016,WR:.018,TE:.014,OL:.011,DL:.014,LB:.016,CB:.018,S:.015,K:.006,P:.006};
+export function ageProfile(age:number,position:Position,trait?:Trait|null,context:AgingContext={}){
+ if(!Number.isSafeInteger(age)||age<ROOKIE_AGE_MIN||!Object.prototype.hasOwnProperty.call(annualDecline,position))throw Error('INVALID_AGE');
+ const durability=context.durability??50,conditioning=context.conditioning??50,injuries=context.injuryHistory??0;
+ if(!bounded(durability,1,100)||!bounded(conditioning,1,100)||!serial(injuries))throw Error('INVALID_AGING_CONTEXT');
+ const phase=age<24?'rookie':age<29?'earlyPrime':age<35?'establishedVeteran':age<38?'decline':age<=40?'retirementWindow':'extendedCareer';
+ const stage=age<24?'developing':age<35?'prime':age<38?'veteran':'retirement';
+ // Physical decline starts at 35, not at 31 for skill positions. Conditioning,
+ // durability and injury history soften or accelerate decline without moving the age band.
+ const recoveryFactor=clamp(1-(durability-50)*.004-(conditioning-50)*.004+Math.min(injuries,10)*.025+(trait==='Injury Prone'?.12:0),.6,1.65);
+ const rate=annualDecline[position]*recoveryFactor*(trait==='Late Bloomer'?.85:1);
+ const physicalMultiplier=clamp(1-Math.max(0,age-34)*rate,.65,1);
+ const growthMultiplier=age<24?(trait==='Late Bloomer'?1.35:1.25):age<=34?(trait==='Late Bloomer'&&age<=26?1.12:1):age<=37?.85:.7;
+ const suggestedRetirementAge=['K','P','QB','OL'].includes(position)?40:['RB','WR','CB'].includes(position)?38:39;
+ return {stage,phase,physicalMultiplier,growthMultiplier,retirementEligible:age>=RETIREMENT_WINDOW_START,suggestedRetirementAge,retirementWindowEnd:RETIREMENT_WINDOW_END};
+}
+// Apply only to physical performance, never erase earned XP, permanent stats,
+// skills, accuracy, awareness, intelligence, discipline, or career records.
+export function ageAdjustedAttributes(attributes:Readonly<Record<string,number>>,physicalMultiplier:number){
+ if(!bounded(physicalMultiplier,.65,1))throw Error('INVALID_AGE_MULTIPLIER');
+ const physical=new Set(['speed','acceleration','strength','stamina','agility','jumping','power','throwPower','kickPower','elusiveness']);
+ return Object.fromEntries(Object.entries(attributes).map(([k,v])=>[k,physical.has(k)?Math.max(1,v*physicalMultiplier):v]));
 }
