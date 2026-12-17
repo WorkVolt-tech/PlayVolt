@@ -230,7 +230,7 @@ export default {
     if(!(await env.ENDZONE_TRAFFIC.limit({key:'endzone:ip:'+await digest(ip)})).success)return respond(fail('RATE_LIMITED',429));
     // Registered matches are separate from exhibitions. No public init, seed, result or reward route.
     if(url.pathname.startsWith('/career/')){
-      const match=/^\/career\/matches\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/(state|choose|start)$/.exec(url.pathname);
+      const match=/^\/career\/matches\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/(state|choose|discipline|start)$/.exec(url.pathname);
       if(!match)return respond(fail('NOT_FOUND',404));
       if(env.ENDZONE_CAREER_ENABLED!=='true'||!env.ENDZONE_REGISTERED_MATCHES||!accountEnabled(env))return respond(fail('CAREER_DISABLED',503));
       if(req.method!==(match[2]==='state'?'GET':'POST'))return respond(fail('METHOD_NOT_ALLOWED',405));
