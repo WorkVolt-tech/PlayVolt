@@ -38,13 +38,13 @@ begin
  if not exists(select 1 from jsonb_array_elements(j->'home') x where (x->>'slot')::int=1 and x->'aiLifestyle'->'inputs'->>'vehicleComfort'='2') then raise exception 'gift not frozen in lifestyle';end if;
 end$$;
 set local role authenticated;
-do $declare j jsonb:=public.endzone_finance_history(1,true);begin
+do $$declare j jsonb:=public.endzone_finance_history(1,true);begin
  if (j->>'moneyCents')::bigint<>(public.endzone_ai_sponsor_snapshot(1)->>'walletCents')::bigint or (j->>'credits')::bigint<>(public.endzone_ai_sponsor_snapshot(1)->>'credits')::bigint then raise exception 'AI history balance';end if;
  if (select count(*) from jsonb_array_elements(j->'history') x where x->>'kind'='lifestyle_sponsor')<>1 then raise exception 'AI sponsor history';end if;
  if (select sum((x->>'moneyDeltaCents')::bigint) from jsonb_array_elements(j->'history') x)<>(j->>'moneyCents')::bigint then raise exception 'AI money delta';end if;
  if jsonb_array_length(public.endzone_finance_history(2,true)->'history')<>0 then raise exception 'AI slot leak';end if;
-end$;
+end$$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
-do $begin if jsonb_array_length(public.endzone_finance_history(1,true)->'history')<>0 then raise exception 'other franchise history leak';end if;end$;
+do $$begin if jsonb_array_length(public.endzone_finance_history(1,true)->'history')<>0 then raise exception 'other franchise history leak';end if;end$$;
 reset role;
 rollback;
