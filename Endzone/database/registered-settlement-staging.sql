@@ -46,7 +46,7 @@ language plpgsql security definer set search_path='' as $$
 declare r endzone_private.endzone_match_rosters%rowtype;prev endzone_private.endzone_registered_match_receipts%rowtype;
  b jsonb;p jsonb;before_h jsonb;sim_h jsonb;after_h jsonb;old_i jsonb;next_i jsonb;side text;kind text;u uuid;slot_no int;
  n int;plays int;total_home bigint:=0;total_away bigint:=0;won text;rev bigint;actual_h jsonb;xp_gain int;new_xp bigint;new_level int;old_xp bigint;old_level int;
- hist bigint;old_hist bigint;expected_count int;
+ hist bigint;old_hist bigint;expected_count int;eligible_home int:=0;eligible_away int:=0;
 begin
  if p_match is null or jsonb_typeof(p_final) is distinct from 'object' or jsonb_typeof(p_players) is distinct from 'array' or jsonb_array_length(p_players) not between 44 and 106 then raise exception 'INVALID_MATCH_SETTLEMENT';end if;
  select * into r from endzone_private.endzone_match_rosters where match_id=p_match;
@@ -68,7 +68,7 @@ begin
  -- Existing franchise result validation and rewards, in the SAME transaction.
  if not endzone_private.settle_career_franchises(p_match,r.home_user,r.away_user,p_final) then raise exception 'PARTIAL_SETTLEMENT';end if;
  n:=(p_final->>'playNumber')::int;
- won:=case when (p_final->'score'->>'home')::int>(p_final->'score'->>'away')::int then 'home' else 'away' end;
+ won:=case when p_final->'medicalNoContest'='true'::jsonb then null when (p_final->'score'->>'home')::int>(p_final->'score'->>'away')::int then 'home' else 'away' end;
  insert into endzone_private.endzone_registered_match_receipts(match_id,final_match,player_results) values(p_match,p_final,p_players);
  for side in select unnest(array['home','away']) loop
  for b in select x from jsonb_array_elements(r.snapshot->side) x loop
@@ -78,6 +78,9 @@ begin
   if plays>n then raise exception 'INVALID_PARTICIPATION';end if;
   if side='home' then total_home:=total_home+plays;else total_away:=total_away+plays;end if;
   before_h:=b->'health';sim_h:=p->'health';old_i:=before_h->'injury';next_i:=sim_h->'injury';
+  if next_i='null'::jsonb or (next_i->>'cleared')::boolean or (next_i->>'severity'='minor' and next_i->>'type'<>'concussion') then
+   if side='home' then eligible_home:=eligible_home+1;else eligible_away:=eligible_away+1;end if;
+  end if;
   old_hist:=(before_h->>'injuryHistory')::bigint;hist:=(sim_h->>'injuryHistory')::bigint;
   if (sim_h->>'lastExposure')::bigint<>(before_h->>'lastExposure')::bigint+plays or (sim_h->>'lastRecoveryMatch')::bigint<>(before_h->>'lastRecoveryMatch')::bigint or hist not between old_hist and old_hist+plays then raise exception 'INVALID_MATCH_HEALTH';end if;
   if hist=old_hist and next_i<>old_i then raise exception 'INVALID_MATCH_HEALTH';end if;
@@ -116,6 +119,7 @@ begin
   values(p_match,b->>'id',side,kind,u,slot_no,plays,xp_gain,rev,rev+1,before_h,after_h);
  end loop;
  end loop;
+ if p_final->'medicalNoContest'='true'::jsonb and (eligible_home>=11 or eligible_away>=11 or p_final ? 'forfeit') then raise exception 'INVALID_MEDICAL_TERMINATION';end if;
  if total_home<>11::bigint*n or total_away<>11::bigint*n then raise exception 'INCOMPLETE_PARTICIPATION';end if;
  if not endzone_private.endzone_close_match_rosters(p_match,false) then raise exception 'PARTIAL_SETTLEMENT';end if;
  return true;
