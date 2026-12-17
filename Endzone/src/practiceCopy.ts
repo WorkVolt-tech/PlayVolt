@@ -26,3 +26,6 @@ export function penaltyAnnouncement(lang:'en'|'fr',f:Penalty){
  const yards=f.code==='defensive-pass-interference'?(lang==='en'?'Spot foul':'Point de faute'):['false-start','offside','defensive-holding'].includes(f.code)?'5 '+practiceCopy[lang].yard:['offensive-holding','offensive-pass-interference','illegal-block'].includes(f.code)?'10 '+practiceCopy[lang].yard:'15 '+practiceCopy[lang].yard;
  return (lang==='en'?'FLAG':'MOUCHOIR')+' · '+foulNames[lang][f.code]+' · '+team+' · '+f.player+' · '+yards+(lang==='en'?' (nominal)':' (nominal)');
 }
+
+import type {Defense} from '../shared/simulation';
+export const defenseCopy:Record<'en'|'fr',Record<Defense,string>>={en:{zone:'Zone',man:'Man coverage',blitz:'Blitz','run-contain':'Run contain','deep-coverage':'Deep coverage'},fr:{zone:'Zone',man:'Individuelle',blitz:'Blitz','run-contain':'Contrôle des courses','deep-coverage':'Couverture profonde'}};
