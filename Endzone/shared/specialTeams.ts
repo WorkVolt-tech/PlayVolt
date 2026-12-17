@@ -1,5 +1,5 @@
 import {direction,opponent,type Match,type Result} from './football';
-import {formation,step,rng,blockAssignments,separatePlayers,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
+import {formation,step,rng,blockAssignments,separatePlayers,resetContactPoses,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
 export type Attack='inside-run'|'short-pass'|'punt'|'field-goal'|'kickoff'|'extra-point'|'two-point';
 export function availableAttacks(m:Match):Attack[]{
  if(m.phase==='kickoff'||m.phase==='free-kick')return ['kickoff'];
@@ -35,7 +35,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  }
  let ball:Ball={x:originX,y:center,holder:kicker.id,flight:false};
  const frames:Frame[]=[],events:SimEvent[]=[],contacts:Contact[]=[];let tick=0;
- const engaged=new Set<string>(),blockers=receivers.slice(0,10);
+ const blockMemory:BlockMemory=new Map(),engaged=new Set<string>(),blockers=receivers.slice(0,10);
  const record=(a:Athlete,b:Athlete,intensity:number)=>{if(options.trackContacts&&!contacts.some(c=>c.a===a.id&&c.b===b.id&&c.intensity>=intensity))contacts.push({a:a.id,b:b.id,intensity});};
  const emit=(kind:SimEvent['kind'],player?:string)=>events.push({tick,kind,player,spot:clamp(ball.x,0,100)});
  const frame=()=>frames.push({tick,players:players.map(({rating:_,...p})=>({...p})),ball:{...ball}});
@@ -45,13 +45,13 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   const progress=tick/duration;
   ball={x:clamp(originX+(landing.x-originX)*progress,-10,110),y:center+(landing.y-center)*progress,holder:null,flight:true};
   if(tick===1)emit('kick',kicker.id);
-  engaged.clear();
+  engaged.clear();resetContactPoses(players);
   if(!scoring){
    step(returner,{x:clamp(landing.x,-9,109),y:clamp(landing.y,1,FIELD_WIDTH-1)});
-   blockAssignments(blockers,coverage,returner,-d,record,engaged);
+   blockAssignments(blockers,coverage,returner,-d,record,engaged,blockMemory,tick);
    for(let i=0;i<coverage.length;i++){const p=coverage[i];step(p,{x:clamp(landing.x,-9,109),y:clamp(landing.y+(i-4.5)*2.6,1,FIELD_WIDTH-1)},engaged.has(p.id)?.18:.9);}
   }else{
-   blockAssignments(coverage,receivers,kicker,d,record,engaged);
+   blockAssignments(coverage,receivers,kicker,d,record,engaged,blockMemory,tick);
    for(const p of receivers)step(p,kicker,engaged.has(p.id)?.18:.85);
   }
   separatePlayers(players);
@@ -74,8 +74,8 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  if(dist(returner,ball)>2.5)return finish('whistle',resultAt(ball.x,Math.ceil(duration*TICK_SECONDS)));
  ball={x:returner.x,y:returner.y,holder:returner.id,flight:false};emit('return',returner.id);frame();
  for(tick=duration+1;tick<=duration+100;tick++){
-  engaged.clear();
-  blockAssignments(blockers,[...coverage,kicker],returner,-d,record,engaged);
+  engaged.clear();resetContactPoses(players);
+  blockAssignments(blockers,[...coverage,kicker],returner,-d,record,engaged,blockMemory,tick);
   const threats=[...coverage,kicker].filter(p=>!engaged.has(p.id));
   const lanes=[-5,0,5].map(y=>({x:returner.x-d*8,y:clamp(returner.y+y,1,FIELD_WIDTH-1)}));
   const score=(p:{x:number;y:number})=>Math.min(12,...threats.map(q=>dist(p,q)))-Math.abs(p.y-returner.y)*.15;
