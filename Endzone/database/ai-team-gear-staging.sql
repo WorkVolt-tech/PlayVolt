@@ -48,7 +48,7 @@ revoke all on function public.endzone_issue_ai_gear(uuid,int,text) from public,a
 grant execute on function public.endzone_issue_ai_gear(uuid,int,text) to authenticated;
 -- Owner-scoped view of active term, issued loans and eligible unissued AI slots.
 create function endzone_private.endzone_ai_gear_snapshot() returns jsonb
-language plpgsql stable security definer set search_path='' as $
+language plpgsql stable security definer set search_path='' as $$
 declare u uuid:=endzone_private.recruitment_account(); s endzone_private.endzone_sponsor_contracts%rowtype; used int:=0; candidates jsonb:='[]'; issues jsonb:='[]'; locked boolean;
 begin
  if not exists(select 1 from public.endzone_franchises where user_id=u) then raise exception 'TEAM_REQUIRED';end if;
@@ -68,10 +68,10 @@ begin
  select coalesce(jsonb_agg(jsonb_build_object('requestId',i.request_id,'slot',i.roster_slot,'gearId',i.gear_id,'valueCents',i.value_cents,'active',s.contract_id is not null and i.sponsor_id=s.contract_id) order by i.issued_at desc),'[]') into issues
  from (select * from endzone_private.endzone_ai_gear_issues where coach_user=u order by issued_at desc limit 100) i;
  return jsonb_build_object('brand',s.brand,'remainingIssues',case when s.contract_id is null then 0 else greatest(0,32-used) end,'locked',locked,'candidates',candidates,'issues',issues);
-end$;
+end$$;
 revoke all on function endzone_private.endzone_ai_gear_snapshot() from public,anon,authenticated;
 grant execute on function endzone_private.endzone_ai_gear_snapshot() to authenticated;
-create function public.endzone_ai_gear_snapshot() returns jsonb language sql stable security invoker set search_path='' as $select endzone_private.endzone_ai_gear_snapshot()$;
+create function public.endzone_ai_gear_snapshot() returns jsonb language sql stable security invoker set search_path='' as $$select endzone_private.endzone_ai_gear_snapshot()$$;
 revoke all on function public.endzone_ai_gear_snapshot() from public,anon,authenticated;
 grant execute on function public.endzone_ai_gear_snapshot() to authenticated;
 
