@@ -11,8 +11,9 @@ import {availableAttacks,type Attack} from '../shared/specialTeams';
 import type {Defense} from '../shared/simulation';
 export type CoachChoice={round:number;requestId:string;choice:Attack|Defense};
 type Choices=Partial<Record<Team,CoachChoice>>;
+export const CAREER_CHOICE_MS=45000;
 type RoundJournal={round:number;choices:Choices;receipt:CareerReceipt};
-type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'|'roster-review'|'aborting'|'aborted'};
+type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;deadline?:number;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'|'roster-review'|'aborting'|'aborted'};
 const key='endzone_registered_match';
 const journalKey=(round:number)=>'endzone_registered_round:'+round;
 const requestKey=(side:Team,id:string)=>'endzone_registered_request:'+side+':'+id;
@@ -31,13 +32,13 @@ function sideFor(r:MatchRecord,user:string):Team{
 function view(r:MatchRecord,side:Team){
  const s=r.session,round=s.football.playNumber+1;
  // Return only the caller's pending choice. Neither seeds nor private roster bindings leave the service.
- return {matchId:s.id,team:side,football:structuredClone(s.football),round,rewardState:r.rewardState,
+ return {matchId:s.id,team:side,football:structuredClone(s.football),round,rewardState:r.rewardState,deadline:r.deadline??null,
  ownChoice:r.pending[side]?.choice??null,ownRequestId:r.pending[side]?.requestId??null,opponentReady:!!r.pending[opponent(side)],
  available:r.rewardState==='in-progress'?(side===s.football.possession?availableAttacks(s.football):['zone','man']):[],
  last:s.last?{round:s.last.intent.round,before:s.last.before,after:s.last.after,replay:{frames:s.last.replay.frames,events:s.last.replay.events,result:s.last.replay.result,endReason:s.last.replay.endReason}}:null};
 }
 export class RegisteredMatchController {
- constructor(private readonly store:CareerStore,private readonly env:AccountEnv,private readonly fetcher:typeof fetch=fetch){}
+ constructor(private readonly store:CareerStore,private readonly env:AccountEnv,private readonly fetcher:typeof fetch=fetch,private readonly now:()=>number=Date.now){}
  private async authenticate(jwt:string){const u=await verifiedAccount(jwt,this.env,this.fetcher);if(!u)throw Error('ACCOUNT_REQUIRED');return u;}
  // Trusted initialization only. The caller must verify both coaches accepted the match
  // and retrieve the authoritative locked snapshot. No user-facing route for this method.
@@ -50,7 +51,7 @@ export class RegisteredMatchController {
    }
    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
    const {session}=createRegisteredCareerSession(snapshot,seed);
-   await tx.put<MatchRecord>(key,{version:1,snapshot:structuredClone(snapshot),session,pending:{},rewardState:rosterShortage(session.career.rosters).length?'roster-review':'in-progress'});
+   await tx.put<MatchRecord>(key,{version:1,snapshot:structuredClone(snapshot),session,pending:{},deadline:this.now()+CAREER_CHOICE_MS,rewardState:rosterShortage(session.career.rosters).length?'roster-review':'in-progress'});
   });
  }
  async read(jwt:string,matchId:string){
@@ -79,11 +80,32 @@ export class RegisteredMatchController {
    const result=advanceCareerSession(s,{round:command.round,requestId:'round-'+command.round,attack:pending[offense]!.choice as Attack,defense:pending[opponent(offense)]!.choice as Defense});
    if(result.duplicate)throw Error('UNEXPECTED_DUPLICATE_ROUND');
    const phase=result.session.football.phase;
-   const next:MatchRecord={...r,session:result.session,pending:{},rewardState:phase==='finished'?'awaiting-settlement':phase==='overtime-pending'?'overtime-pending':rosterShortage(result.session.career.rosters).length?'roster-review':'in-progress'};
+   const next:MatchRecord={...r,session:result.session,pending:{},deadline:this.now()+CAREER_CHOICE_MS,rewardState:phase==='finished'?'awaiting-settlement':phase==='overtime-pending'?'overtime-pending':rosterShortage(result.session.career.rosters).length?'roster-review':'in-progress'};
    // Round choices, authoritative replay, health, participation and session head commit together.
    await tx.put<RoundJournal>(journalKey(command.round),{round:command.round,choices:pending,receipt:result.receipt});
    await tx.put(key,next);
    return {...view(next,side),duplicate:false};
+  });
+ }
+ // Trusted clock only. Preserve submitted choices and fill missing sides with legal AI calls.
+ async advanceExpired(matchId:string):Promise<boolean>{
+  return this.store.transaction(async tx=>{
+   const r=await load(tx,matchId),s=r.session;
+   if(r.rewardState!=='in-progress')return false;
+   const now=this.now();
+   if(r.deadline===undefined){await tx.put(key,{...r,deadline:now+CAREER_CHOICE_MS});return false;}
+   if(now<r.deadline)return false;
+   const round=s.football.playNumber+1,offense=s.football.possession;
+   const attacks=availableAttacks(s.football);
+   if(!attacks.length)return false;
+   const attack=attacks.includes('punt')?'punt':attacks.includes('short-pass')&&round%2===0?'short-pass':attacks[0];
+   const pending={...r.pending};
+   for(const side of ['home','away'] as const)if(!pending[side])pending[side]={round,requestId:'ai-'+side+'-'+round,choice:side===offense?attack:'zone'};
+   const result=advanceCareerSession(s,{round,requestId:'round-'+round,attack:pending[offense]!.choice as Attack,defense:pending[opponent(offense)]!.choice as Defense});
+   const phase=result.session.football.phase;
+   const next:MatchRecord={...r,session:result.session,pending:{},deadline:now+CAREER_CHOICE_MS,rewardState:phase==='finished'?'awaiting-settlement':phase==='overtime-pending'?'overtime-pending':rosterShortage(result.session.career.rosters).length?'roster-review':'in-progress'};
+   await tx.put<RoundJournal>(journalKey(round),{round,choices:pending,receipt:result.receipt});
+   await tx.put(key,next);return true;
   });
  }
  // Binding-only recovery: freeze the durable record before invoking any database abort.
