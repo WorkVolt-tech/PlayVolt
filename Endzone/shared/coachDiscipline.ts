@@ -1,7 +1,7 @@
 import {isBenched,type CareerState,type PlayerBehavior} from './careerScrimmage';
 import {playable} from './athleteHealth';
 import type {Match,Team} from './football';
-import type {CoachProgress} from './coachProgress';
+import {createCoach,type CoachProgress} from './coachProgress';
 
 export type Intervention='calm-down'|'encourage'|'warn'|'reprimand';
 export type InterventionCommand={requestId:string;athleteId:string;afterPlay:number;action:Intervention};
@@ -59,11 +59,11 @@ export function intervene(state:CareerState,match:Match,team:Team,coach:CoachPro
 export type BenchDuration='next-play'|'three-plays'|'quarter'|'manual';
 export type BenchStatus={duration:BenchDuration;afterPlay:number;quarter:number;overtimePeriod:number;throughPlay?:number};
 export type BenchCommand={requestId:string;athleteId:string;afterPlay:number;action:'bench'|'reinstate';duration?:BenchDuration};
-export type BenchReceipt=BenchCommand&{team:Team;status:BenchStatus|null};
+export type BenchReceipt=BenchCommand&{team:Team;status:BenchStatus|null;reaction?:'receptive'|'neutral'|'resistant';frustrationDelta?:number;moraleDelta?:number;trustDelta?:number};
 const durations:BenchDuration[]=['next-play','three-plays','quarter','manual'];
 
 // Called only inside the authenticated coach's serialized match transaction.
-export function changeBench(state:CareerState,match:Match,team:Team,cmd:BenchCommand):{state:CareerState;receipt:BenchReceipt;duplicate:boolean}{
+export function changeBench(state:CareerState,match:Match,team:Team,cmd:BenchCommand,coach:CoachProgress=createCoach()):{state:CareerState;receipt:BenchReceipt;duplicate:boolean}{
  if(!/^[a-zA-Z0-9_-]{8,100}$/.test(cmd.requestId)||!['bench','reinstate'].includes(cmd.action)|| (cmd.action==='bench'?!durations.includes(cmd.duration!):cmd.duration!==undefined))throw Error('INVALID_BENCH_COMMAND');
  const history=state.benchActions??[];
  const prior=history.find(r=>r.team===team&&r.requestId===cmd.requestId);
@@ -84,10 +84,33 @@ export function changeBench(state:CareerState,match:Match,team:Team,cmd:BenchCom
   const duration=cmd.duration!;
   status={duration,afterPlay:state.lastPlay,quarter:match.quarter,overtimePeriod:match.overtimePeriod??0,...(duration==='next-play'||duration==='three-plays'?{throughPlay:state.lastPlay+(duration==='next-play'?1:3)}:{})};
  }else if(!isBenched(player,match))throw Error('NOT_BENCHED');
- const receipt:BenchReceipt={...cmd,team,status};
+ const b:PlayerBehavior=player.behavior??{frustration:player.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[]};
+ const morale=b.morale??70,trust=b.trust??60;
+ const recent=b.recent.filter(f=>f.play>=state.lastPlay-4);
+ // A single ambiguous foul is not proof of misconduct. Repeated personal
+ // incidents or explicit deliberate conduct make a disciplinary bench more understandable.
+ const personal=['facemask','unnecessary-roughness','roughing-passer','unsportsmanlike','late-hit','roughing-kicker'];
+ const justified=recent.some(f=>f.intent==='deliberate')||recent.filter(f=>personal.includes(f.code)).length>=2;
+ const previous=history.filter(r=>r.athleteId===player.id&&r.team===team).at(-1);
+ const freshReaction=!previous||state.lastPlay-previous.afterPlay>=3;
+ const rank=Math.max(0,Math.min(3,coach.skills['Discipline Master']??0));
+ const reception=clamp(coach.attributes.leadership)*.3+trust*.3+(player.ratings.temperament??70)*.3-b.frustration*.3+rank*3+(player.trait==='Natural Leader'?6:0)+(justified?12:-5);
+ const reaction=reception>=48?'receptive':reception>=30?'neutral':'resistant';
+ let frustration=b.frustration,nextMorale=morale,nextTrust=trust;
+ if(freshReaction&&cmd.action==='bench'){
+  frustration+=reaction==='receptive'?-6:reaction==='neutral'?3:12;
+  nextMorale-=reaction==='receptive'?1:reaction==='neutral'?4:8;
+  nextTrust+=justified&&reaction==='receptive'?2:justified?-2:-5;
+ }else if(freshReaction&&cmd.action==='reinstate'){
+  frustration-=reaction==='resistant'?2:6;
+  nextMorale+=reaction==='resistant'?1:4;
+  nextTrust+=reaction==='resistant'?0:2;
+ }
+ const behavior:PlayerBehavior={...b,frustration:clamp(frustration),morale:clamp(nextMorale),trust:clamp(nextTrust)};
+ const receipt:BenchReceipt={...cmd,team,status,reaction,frustrationDelta:behavior.frustration-b.frustration,moraleDelta:behavior.morale!-morale,trustDelta:behavior.trust!-trust};
  const roster=state.rosters[team].map(p=>{
   if(p.id!==player.id)return p;
-  const next={...p};
+  const next={...p,behavior};
   if(status)next.bench=status;else delete next.bench;
   return next;
  });
