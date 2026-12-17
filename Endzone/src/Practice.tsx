@@ -64,7 +64,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   {shownFoul&&<div role="status" style={{background:'#f5d34d',color:'#191919',borderRadius:6,padding:'6px 10px',fontWeight:700,fontSize:13,lineHeight:1.3}}>{penaltyAnnouncement(lang,shownFoul)}</div>}
   <div className="practice-event" role="status">{pending?(lang==='en'?'Awaiting penalty decision':'Décision sur la pénalité en attente'):done&&run?outcomeCopy[lang][run.settlement.outcome]+' · '+eventCopy[lang][run.replay.endReason]:lastEvent?eventCopy[lang][lastEvent.kind]:t.ready}</div>
   {pending&&options?.declined&&penalty&&<section aria-label={lang==='en'?'Penalty decision':'Décision sur la pénalité'} style={{display:'grid',gap:6}}>
-   <strong>{penalty.team==='home'?t.away:t.home} — {lang==='en'?'Penalty decision':'Décision sur la pénalité'}</strong>
+   <strong>{penalty.foul.team==='home'?t.away:t.home} — {lang==='en'?'Penalty decision':'Décision sur la pénalité'}</strong>
    <button className="primary" style={{whiteSpace:'normal',textAlign:'left'}} onClick={()=>decide('accept')}>{lang==='en'?'Accept penalty':'Accepter la pénalité'}<small style={{display:'block'}}>{describe(options.accepted)}</small></button>
    <button style={{whiteSpace:'normal',textAlign:'left'}} onClick={()=>decide('decline')}>{lang==='en'?'Decline penalty':'Refuser la pénalité'}<small style={{display:'block'}}>{describe(options.declined)}</small></button>
   </section>}
