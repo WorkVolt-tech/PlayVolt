@@ -69,3 +69,20 @@ describe('accepted invitation bridge integration',()=>{
   const result=await second.fetch(start());expect(result.status).toBe(200);expect((await result.json()).state.football.playNumber).toBe(0);expect(ack).toBe(2);
  });
 });
+
+it('advances an expired acknowledged match with both coaches offline and reschedules',async()=>{
+ const storage=new Store() as Store & {setAlarm:(time:number)=>Promise<void>};const alarms:number[]=[];
+ storage.setAlarm=async time=>{alarms.push(time);};
+ const binding={fetch:async(req:Request)=>Response.json({data:new URL(req.url).pathname==='/prepare'?fixture():true})};
+ const enabled={...env,ENDZONE_CAREER_ENABLED:'true',ENDZONE_CAREER_DB:binding};
+ const first=new EndzoneRegisteredMatch({storage},enabled,auth);
+ const start=()=>new Request('https://endzone.internal/'+id+'/start',{method:'POST',headers:{Authorization:'Bearer h.a.a'}});
+ expect((await first.fetch(start())).status).toBe(200);
+ expect(alarms.length).toBeGreaterThan(0);
+ const record=storage.data.get('endzone_registered_match') as any;record.deadline=Date.now()-1;
+ const restored=new EndzoneRegisteredMatch({storage},enabled,auth);
+ await restored.alarm();await restored.alarm();
+ const next=storage.data.get('endzone_registered_match') as any;
+ expect(next.session.football.playNumber).toBe(1);expect(next.deadline).toBeGreaterThan(Date.now());
+ expect(alarms.at(-1)).toBeGreaterThan(Date.now());
+});
