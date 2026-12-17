@@ -152,3 +152,6 @@
 
 ## 0.1.47 — Trade proposal and consent staging
 - 111 prior tests/build, isolated SQL and multiplayer passed. Added one-athlete transfer requests, three-party consent, indicative cap/finance checks and scoped trade inbox. New CI pending; actual transfers, cash movement and live activation not enabled.
+
+## 0.1.48 — Atomic trade execution staging
+- 111 previous tests/build, isolated SQL and live multiplayer passed. Added private consent-checked transfer transaction with two-team fee ledger, roster restoration, guarantees and historical payer/tenure records. New CI pending; trusted match authority and database activation required.
