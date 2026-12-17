@@ -119,7 +119,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const random=rng(o.seed),players=formation(m,o.ratings),off=players.slice(0,11),def=players.slice(11);
  const qb=off[0],rb=off[1],line=off.slice(2,7),receivers=off.slice(7),d=direction(m.possession),goal=d===1?100:0,own=100-goal,center=FIELD_WIDTH/2;
  let loose:{vx:number;vy:number;start:number}|null=null;
- let holder:Athlete|null=qb,flight:Flight|null=null,ball:Ball={x:qb.x,y:qb.y,holder:qb.id,flight:false},tick=0,turned=false,attempted=false;
+ let holder:Athlete|null=qb,flight:Flight|null=null,ball:Ball={x:qb.x,y:qb.y,holder:qb.id,flight:false},tick=0,turned=false,attempted=false,recovered=false;
  const frames:Frame[]=[],events:SimEvent[]=[];
  const contactLog=new Map<string,Contact>();
  const recordContact=(a:Athlete,b:Athlete,intensity:number)=>{if(!o.trackContacts)return;const key=[a.id,b.id].sort().join(':');const previous=contactLog.get(key);if(!previous||previous.intensity<intensity)contactLog.set(key,{a:a.id,b:b.id,intensity});};
@@ -154,17 +154,21 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      loose.vx*=.83;loose.vy*=.83;
      for(const p of players)step(p,ball,.92);
      separatePlayers(players);
-     // First eligible athlete to reach the ball secures it. Dead-ball recovery
-     // is the first rules slice; advancing and boundary fumbles are deferred.
+     // First eligible athlete secures the ball; either team can advance.
      const candidates=players.filter(p=>dist(p,ball)<=1.35).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id));
      if(tick-loose.start>=3&&(candidates.length||tick-loose.start>=25||tick===MAX_TICKS)){
        holder=candidates[0]??nearest(ball,players);turned=holder.team!==m.possession;
-       gesture(holder,'recover',ball,5);loose=null;attach();return finish('recovery',holder);
+       gesture(holder,'recover',ball,5);loose=null;attempted=true;recovered=true;
+       contacts.clear();tackleCooldown.clear();blockMemory.clear();
+       holder.vx=0;holder.vy=0;attach();emit('recovery',holder);
+       for(const p of players)if(p.team!==holder.team&&dist(p,holder)<2)tackleCooldown.set(p.id,tick+3);
+       if(tick===MAX_TICKS)return finish('whistle',holder);
+       frame();continue;
      }
      frame();continue;
    }
    // Assign each lineman a unique nearby defender; contact slows the defender, not teleports either player.
-   const liveRun=holder!==null&&holder!==qb;
+   const liveRun=holder!==null&&(holder!==qb||recovered);
    const available=[...def.slice(0,7)];
    for(const blocker of liveRun?[]:line){
      if(!available.length)break;
@@ -175,8 +179,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    if(liveRun&&holder){blockAssignments((turned?def:off).filter(p=>p!==holder),turned?off:def,holder,turned?-d:d,recordContact,engaged,blockMemory,tick);}
    for(const p of off){
      if(liveRun&&!turned&&p!==holder)continue;
-     if(line.includes(p)&&!turned)continue;
-     if(p===holder&&p!==qb){
+     if(line.includes(p)&&!turned&&p!==holder)continue;
+     if(p===holder&&(p!==qb||recovered)){
        const threats=(turned?off:def).filter(q=>!engaged.has(q.id));
        const forward=threats.filter(q=>(q.x-p.x)*(turned?-d:d)>-1&&(q.x-p.x)*(turned?-d:d)<6);
        const lane=[-4,0,4].map(delta=>({x:p.x+(turned?-d:d)*7,y:clamp(p.y+delta,1,FIELD_WIDTH-1)}));
@@ -195,7 +199,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        lanes.sort((a,b)=>laneScore(b,targets,p)-laneScore(a,targets,p));step(p,lanes[0]);continue;
      }
      if(turned){continue;}
-     const rushing=i<4||(o.offense==='inside-run'&&i<7)||Boolean(holder&&holder!==qb);
+     const rushing=i<4||(o.offense==='inside-run'&&i<7)||Boolean(holder&&(holder!==qb||recovered));
      let target:Point;
      if(rushing)target=holder??ball;
      else if(o.defense==='man')target=receivers[(i-4)%receivers.length];
