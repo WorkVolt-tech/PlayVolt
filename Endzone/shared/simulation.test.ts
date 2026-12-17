@@ -354,3 +354,20 @@ describe('fake scrimmage kicks',()=>{
   }
  });
 });
+
+describe('defensive playbook',()=>{
+ it('uses different pre-snap alignments for pressure, containment and deep coverage',()=>{
+  const m=start(50),f=(defense:Options['defense'])=>simulateScrimmage(m,{offense:'short-pass',defense,seed:7}).frames[0].players;
+  const at=(defense:Options['defense'],id:string)=>f(defense).find(p=>p.id===id)!;
+  expect(at('blitz','D5').x).toBeLessThan(at('zone','D5').x);
+  expect(at('run-contain','D1').y).toBeLessThan(at('zone','D1').y);
+  expect(at('deep-coverage','D10').x).toBeGreaterThan(at('zone','D10').x);
+ });
+ it('settles deterministic plays with each new defense against varied offenses',()=>{
+  for(const defense of ['blitz','run-contain','deep-coverage'] as const)for(const offense of ['inside-run','short-pass','read-option','hook-lateral'] as const)for(let seed=0;seed<8;seed++){
+   const m=start(50),o:Options={offense,defense,seed};
+   const r=simulateScrimmage(m,o);expect(r).toEqual(simulateScrimmage(m,o));expect(()=>settle(m,r.result)).not.toThrow();
+   expect(r.frames.every(f=>f.players.length===22)).toBe(true);
+  }
+ });
+});
