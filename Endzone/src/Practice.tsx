@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {formation,TICK_SECONDS,type Frame,type Defense,type Replay} from '../shared/simulation';
+import {availableDefenses,formation,TICK_SECONDS,type Frame,type Defense,type Replay} from '../shared/simulation';
 import {simulatePlay,availableAttacks,canPlay,type Attack} from '../shared/specialTeams';
 import {settle,yardsToGo,penaltyOptions,settlePenalty,opponent,type Settlement,type Match} from '../shared/football';
 import {exhibitionStart} from '../shared/exhibitionScenario';
@@ -32,7 +32,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   if(pending||snapping.current||run&&!done)return;
   snapping.current=true;deadline.current=null;
   try{const previous=run?.settlement.match;const before=previous&&canPlay(previous)?previous:previous?exhibitionStart():current;
-   const seed=crypto.getRandomValues(new Uint32Array(1))[0];const choices=availableAttacks(before);const replay=simulatePlay(before,choices.includes(offense)?offense:choices[0],defense,seed);
+   const seed=crypto.getRandomValues(new Uint32Array(1))[0];const choices=availableAttacks(before);const replay=simulatePlay(before,choices.includes(offense)?offense:choices[0],availableDefenses(before).includes(defense)?defense:'zone',seed);
    setCurrent(before);setRun({replay,settlement:settle(before,replay.result),before});setTick(0);setPlaying(true);setError(false);
   }catch{setError(true);setPlaying(false);}finally{snapping.current=false;}
  }
@@ -83,7 +83,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   {!locked&&!seriesEnded&&<div className="practice-status"><strong style={{color:remaining<=5?'#ff7777':undefined}}>{lang==='en'?'Play clock':'Chrono de sélection'}: {remaining}s</strong><small>{lang==='en'?'Auto-snap at zero':'Mise en jeu automatique à zéro'}</small></div>}
   {!pending&&<div className="practice-picks">
    <fieldset disabled={locked}><legend>{t.offense}</legend><PlaybookPicker lang={lang} choices={choices} selected={selected} disabled={locked} onChoose={setOffense}/></fieldset>
-   <fieldset disabled={locked}><legend>{t.defense}</legend><button aria-pressed={defense==='zone'} onClick={()=>setDefense('zone')}>{t.zone}</button><button aria-pressed={defense==='man'} onClick={()=>setDefense('man')}>{t.man}</button></fieldset>
+   <fieldset disabled={locked}><legend>{t.defense}</legend><PlaybookPicker lang={lang} choices={availableDefenses(seriesEnded?initial:display)} selected={availableDefenses(seriesEnded?initial:display).includes(defense)?defense:'zone'} disabled={locked} onChoose={setDefense}/></fieldset>
   </div>}
   <div className="practice-controls"><button className="primary" onClick={snap} disabled={locked}>{seriesEnded?t.reset:done?t.next:t.snap}</button>{run&&<button onClick={()=>{if(done){setTick(0);setPlaying(true);}else setPlaying(v=>!v);}}>{done?t.replay:playing?t.pause:t.resume}</button>}</div>
   {error&&<p role="alert">{t.error}</p>}<small>{seriesEnded?t.seriesEnded:t.note}</small>
