@@ -1,4 +1,5 @@
 // Trusted durable session -> private SQL settlement payload. No public API.
+import {advanceBehaviorProgress,freshBehaviorProgress} from '../shared/behaviorProgress';
 import {careerRewardPlan} from './careerSettlement';
 import type {CareerSession} from './careerSession';
 import {adaptLockedRoster,type LockedMatchRoster} from './registeredCareerRoster';
@@ -14,7 +15,10 @@ export function registeredSettlementPayload(snapshot:LockedMatchRoster,s:CareerS
    if(!next||next.position!==p.position||next.depth!==p.depth)throw Error('ROSTER_CONFLICT');
    const plays=plan.participants.find(x=>x.athleteId===p.id&&x.team===team)?.plays??0;
    if(next.health.lastExposure!==p.health.lastExposure+plays||next.health.lastRecoveryMatch!==p.health.lastRecoveryMatch)throw Error('INVALID_MATCH_HEALTH');
-   total+=plays;players.push({id:p.id,plays,health:structuredClone(next.health)});
+   total+=plays;
+   const evidence={plays,flags:next.behavior?.flags??0,personalFlags:next.behavior?.personalFlags??0,deliberateFlags:next.behavior?.deliberateFlags??0,disqualified:!!next.disqualified};
+   const behavior=advanceBehaviorProgress(p.behaviorProgress??freshBehaviorProgress(),evidence);
+   players.push({id:p.id,plays,health:structuredClone(next.health),behaviorEvidence:evidence,behaviorProgress:behavior});
   }
   if(total!==11*plan.final.playNumber)throw Error('INCOMPLETE_PARTICIPATION');
  }
