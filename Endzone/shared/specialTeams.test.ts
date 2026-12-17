@@ -47,7 +47,9 @@ describe('blocked kicks',()=>{
     expect(()=>settle(m,r.result)).not.toThrow();
     if(r.events.some(e=>e.kind==='kick-blocked')){
      expect(r.events.some(e=>e.kind==='kick-made')).toBe(false);
-     expect(r.events.some(e=>e.kind==='fumble')).toBe(false);
+     const recovery=r.events.find(e=>e.kind==='kick-recovery');
+     // A deflected kick itself is not a fumble. Only an established returner can fumble.
+     for(const e of r.events.filter(e=>e.kind==='fumble')){expect(recovery).toBeDefined();expect(e.tick).toBeGreaterThan(recovery!.tick);}
      if(attack==='extra-point')expect(r.result).toEqual({kind:'try',points:0});
     }
    }
