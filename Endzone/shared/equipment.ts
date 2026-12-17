@@ -167,3 +167,22 @@ export function aiMatchGear(position:Position,rating:number){
  const bonuses=equipmentBonuses(loadout,Object.values(loadout),position,level);
  return {loadout,bonuses,appearance:gearAppearance(loadout)};
 }
+
+// Pure planning for sponsor-funded AI issues. The caller must authorize and debit
+// actual sponsor funds atomically before persisting any plan. No ownership mutation.
+export type AiSponsorCandidate={slot:number;position:Position;rating:number;depth:number};
+export function planAiSponsorGear(brand:ManufacturerId,allowedIds:readonly string[],candidates:readonly AiSponsorCandidate[],availableCents:number,remainingIssues:number){
+ if(!MANUFACTURERS.some(m=>m.id===brand)||!Number.isSafeInteger(availableCents)||availableCents<0||!Number.isSafeInteger(remainingIssues)||remainingIssues<0||remainingIssues>32)throw Error('INVALID_AI_SPONSOR_PLAN');
+ if(new Set(candidates.map(p=>p.slot)).size!==candidates.length||candidates.some(p=>!Number.isInteger(p.slot)||p.slot<1||p.slot>53||!positions.includes(p.position)||!Number.isFinite(p.rating)||p.rating<1||p.rating>100||!Number.isInteger(p.depth)||p.depth<1||p.depth>53))throw Error('INVALID_AI_SPONSOR_ROSTER');
+ let remaining=availableCents;
+ const issues:{slot:number;gearId:string;valueCents:number}[]=[];
+ for(const p of [...candidates].sort((a,b)=>a.depth-b.depth||b.rating-a.rating||a.slot-b.slot)){
+  if(issues.length>=remainingIssues)break;
+  const level=aiEquipmentLevel(Math.floor(p.rating)),base=aiMatchGear(p.position,p.rating).loadout;
+  const value=(g:Gear|undefined)=>g?Object.entries(g.bonuses).reduce((sum,[k,n])=>sum+n*((positionAttributes[p.position] as readonly string[]).includes(k)?2:1),0):0;
+  const eligible=GEAR_CATALOG.filter(g=>g.manufacturer===brand&&allowedIds.includes(g.id)&&canEquip(g,p.position,level)&&g.priceCents<=remaining&&value(g)>value(gearById(base[g.slot]??''))).sort((a,b)=>(value(b)-value(gearById(base[b.slot]??'')))-(value(a)-value(gearById(base[a.slot]??'')))||a.priceCents-b.priceCents||a.id.localeCompare(b.id));
+  const item=eligible[0];if(!item)continue;
+  issues.push({slot:p.slot,gearId:item.id,valueCents:item.priceCents});remaining-=item.priceCents;
+ }
+ return {issues,totalCents:availableCents-remaining,remainingCents:remaining};
+}
