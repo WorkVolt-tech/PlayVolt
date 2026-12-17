@@ -152,10 +152,11 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  let holder:Athlete|null=qb,flight:Flight|null=null,ball:Ball={x:qb.x,y:qb.y,holder:qb.id,flight:false},tick=0,turned=false,attempted=false,recovered=false;
  const frames:Frame[]=[],events:SimEvent[]=[];
  const foulRandom=rng((o.seed^0x50454e41)>>>0),checkedBlocks=new Set<string>(),checkedPersonal=new Set<string>(),checkedInterference=new Set<string>();
- let foul:Penalty|undefined,latePassChecked=false;
+ let foul:Penalty|undefined,opposingFoul:Penalty|undefined,latePassChecked=false;
+ const flag=(f:Penalty)=>{if(!foul)foul=f;else if(!opposingFoul&&f.team!==foul.team&&!f.deadBall&&!foul.deadBall)opposingFoul=f;};
  const contactLog=new Map<string,Contact>();
  const recordContact=(a:Athlete,b:Athlete,intensity:number)=>{
- if(intensity===.45&&!turned&&!foul){const key=a.id+':'+b.id;if(!checkedBlocks.has(key)){checkedBlocks.add(key);if(a.team===m.possession&&foulRandom()<foulChance(a.rating,true))foul={code:(b.vx*a.vx+b.vy*a.vy>0&&((a.x-b.x)*b.vx+(a.y-b.y)*b.vy)<-.5&&foulRandom()<.35)?'illegal-block':'offensive-holding',team:a.team,player:a.id,spot:clamp(a.x,0,100)};else if(b.team!==m.possession&&foulRandom()<foulChance(b.rating,true)*.5)foul={code:'defensive-holding',team:b.team,player:b.id,spot:clamp(b.x,0,100)};}}
+ if(intensity===.45&&!turned&&!opposingFoul){const key=a.id+':'+b.id;if(!checkedBlocks.has(key)){checkedBlocks.add(key);if(a.team===m.possession&&foul?.team!==a.team&&foulRandom()<foulChance(a.rating,true))flag({code:(b.vx*a.vx+b.vy*a.vy>0&&((a.x-b.x)*b.vx+(a.y-b.y)*b.vy)<-.5&&foulRandom()<.35)?'illegal-block':'offensive-holding',team:a.team,player:a.id,spot:clamp(a.x,0,100)});if(b.team!==m.possession&&foul?.team!==b.team&&foulRandom()<foulChance(b.rating,true)*.5)flag({code:'defensive-holding',team:b.team,player:b.id,spot:clamp(b.x,0,100)});}}
  if(!o.trackContacts)return;const key=[a.id,b.id].sort().join(':');const previous=contactLog.get(key);if(!previous||previous.intensity<intensity)contactLog.set(key,{a:a.id,b:b.id,intensity});};
  const emit=(kind:SimEvent['kind'],p?:Athlete,spot=ball.x)=>events.push({tick,kind,player:p?.id,spot:clamp(spot,0,100)});
  const gesture=(p:Athlete,pose:NonNullable<Athlete['ballPose']>,target:Point,duration:number)=>{
@@ -177,8 +178,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      }
    }
    const original:UnpenalizedResult=incomplete?{kind:'incomplete',elapsed}:turned?{kind:'turnover',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})}:{kind:'dead-ball',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})};
-   const result:Result=foul?{kind:'penalty',foul,elapsed:tick===0?0:elapsed,...(tick>0?{original}:{}),...(foul.deadBall?{play:{kind:'dead-ball' as const,spot,elapsed}}:{})}:original;
+   const result:Result=foul&&opposingFoul&&!turned&&tick>0&&original.kind!=='turnover'?{kind:'offsetting',fouls:[foul,opposingFoul],elapsed}:foul?{kind:'penalty',foul,elapsed:tick===0?0:elapsed,...(tick>0?{original}:{}),...(foul.deadBall?{play:{kind:'dead-ball' as const,spot,elapsed}}:{})}:original;
    if(foul)events.push({tick,kind:'penalty',player:foul.player,spot:foul.spot,foul});
+   if(result.kind==='offsetting'){const f=result.fouls[1];events.push({tick,kind:'penalty',player:f.player,spot:f.spot,foul:f});}
    return {seed:o.seed,frames,events,result,endReason:foul?'penalty':kind,...(o.trackContacts?{contacts:[...contactLog.values()]}:{})};
  };
  const route=(p:Athlete,t:number):Point=>{
@@ -332,10 +334,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
          contacts.set(q.id,0);
          const made=attemptTackle(carrier,q,random(),reach==='dive');recordContact(carrier,q,made?.9:.65);
          // Only flag actual contact before a change of possession in this initial enforcement slice.
-         if(!turned&&!foul&&!checkedPersonal.has(q.id)){
+         if(!turned&&!opposingFoul&&foul?.team!==q.team&&!checkedPersonal.has(q.id)){
            checkedPersonal.add(q.id);
            if(foulRandom()<personalFoulChance(q.rating)){
-             foul={code:foulRandom()<.6?'facemask':'unnecessary-roughness',team:q.team,player:q.id,spot:clamp(carrier.x,0,100)};
+             flag({code:foulRandom()<.6?'facemask':'unnecessary-roughness',team:q.team,player:q.id,spot:clamp(carrier.x,0,100)});
            }
          }
          if(!made){tackleCooldown.set(q.id,tick+(reach==='dive'?10:6));frame();}
