@@ -22,3 +22,18 @@ describe('tackle presentation',()=>{
   expect(presentationEnd([{...end,ball:{...end.ball,holder:null}}])).toBe(end.tick);
  });
 });
+
+describe('missed dive recovery',()=>{
+ it('recovers only the missed defender without changing gameplay state',()=>{
+  const base=r.frames[0],d=base.players[11],target=base.players[0];
+  const miss={...base,tick:2,players:base.players.map(p=>p.id===d.id?{...p,contactPose:'dive-miss' as const,contactTarget:target.id}:p)};
+  const clear={...base,tick:3},end={...base,tick:7};
+  const frames=[base,miss,clear,end],view=samplePresentationFrame(frames,3);
+  expect(view.missRecovery?.[d.id]?.progress).toBe(.25);
+  expect(view.missRecovery?.[target.id]).toBeUndefined();
+  expect(view.players).toEqual(clear.players);
+  expect(view.ball).toEqual(clear.ball);
+  expect(samplePresentationFrame(frames,7).missRecovery?.[d.id]).toBeUndefined();
+  expect(presentationEnd(frames)).toBe(7);
+ });
+});
