@@ -197,7 +197,7 @@ export default {
    const cors={'Access-Control-Allow-Origin':allowed,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Vary':'Origin'};
    const respond=(r:Response)=>{const out=new Response(r.body,r);for(const [k,v] of Object.entries(cors))out.headers.set(k,v);return out;};
    if(req.method==='OPTIONS')return respond(new Response(null,{status:204}));
-   if(url.pathname==='/health'&&req.method==='GET')return respond(reply({service:'endzone-preview',protocol:2,spectators:true,matchmaking:true,events:true,accounts:accountEnabled(env),career:env.ENDZONE_CAREER_ENABLED==='true'&&!!env.ENDZONE_REGISTERED_MATCHES&&accountEnabled(env),enabled:env.ENDZONE_PREVIEW_ENABLED==='true'}));
+   if(url.pathname==='/health'&&req.method==='GET')return respond(reply({service:'endzone-preview',protocol:2,spectators:true,matchmaking:true,privateQueueGroups:true,events:true,accounts:accountEnabled(env),career:env.ENDZONE_CAREER_ENABLED==='true'&&!!env.ENDZONE_REGISTERED_MATCHES&&accountEnabled(env),enabled:env.ENDZONE_PREVIEW_ENABLED==='true'}));
    if(env.ENDZONE_PREVIEW_ENABLED!=='true')return respond(fail('PREVIEW_DISABLED',503));
    try{
     const ip=req.headers.get('CF-Connecting-IP');
