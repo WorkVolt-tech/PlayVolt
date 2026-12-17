@@ -468,3 +468,6 @@ Date | task ID | status | decision/change | paths | branch/commit | tests and ev
 
 ### 2026-12-17 — owner rejected contact sprite redesign
 - Restored Field renderer from before contact artwork changes, including original standing/running/blocking/throwing/kicking sprite layers. Removed ContactAthlete usage. Kept visual-only replay tail, restricted new fall rotation/scale and added grounded cleats to reciprocal successful terminal tackle pair; diving cleats retained. No new poses for ordinary standing or running. Owner explicitly requires tackle-only changes. Visual review and build verification pending. No main or shared DB changes.
+
+### 2026-12-17 — deployment update notification and build repair
+- Added build-generated version metadata, persistent EN/FR refresh confirmation, 60-second and focus checks; defer prompt during practice/online/career match and never force reload. CI 50121022562: 213 tests passed, isolated career DB passed, build failed on missing opening fragments in main.tsx; corrected both early return fragments. AI policy CI 50115975832 succeeded. New build/deployment and live two-version prompt verification pending. No production/shared DB changes. Next verify build, tackle visuals and ball hand attachment, then resume frozen AI equipment/sponsor integration.
