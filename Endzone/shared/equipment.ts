@@ -133,3 +133,24 @@ export type GearAppearance=Partial<Record<EquipmentSlot,string>>;
 export function gearAppearance(loadout:GearLoadout):GearAppearance{
  return Object.fromEntries(EQUIPMENT_SLOTS.flatMap(slot=>{const id=loadout[slot],g=id?gearById(id):undefined;return g&&g.slot===slot?[[slot,g.color]]:[];}));
 }
+
+// AI-only equipment policy. Rating is a roster rating, not earned human XP.
+// Budget is a virtual equipment allowance, not a wallet debit or sponsor grant.
+// No random match-dependent rolls: identical inputs produce identical equipment.
+export function aiEquipmentLevel(rating:number):number{
+ if(!Number.isInteger(rating)||rating<0||rating>100)throw Error('INVALID_AI_RATING');
+ return rating<55?1:rating<65?5:rating<78?15:rating<90?35:60;
+}
+export function selectAiEquipment(position:Position,rating:number,budgetCents:number):GearLoadout{
+ if(!positions.includes(position)||!Number.isSafeInteger(budgetCents)||budgetCents<0)throw Error('INVALID_AI_EQUIPMENT');
+ const level=aiEquipmentLevel(rating);
+ const result:GearLoadout={};let remaining=budgetCents;
+ const score=(g:Gear)=>Object.entries(g.bonuses).reduce((s,[k,n])=>s+n*((positionAttributes[position] as readonly string[]).includes(k)?2:1),0);
+ // Allocate performance upgrades first; fill cosmetic slots only with remaining funds.
+ const candidates=GEAR_CATALOG.filter(g=>canEquip(g,position,level)).sort((a,b)=>score(b)-score(a)||a.priceCents-b.priceCents||a.id.localeCompare(b.id));
+ for(const g of candidates){
+  if(result[g.slot]||g.priceCents>remaining)continue;
+  result[g.slot]=g.id;remaining-=g.priceCents;
+ }
+ return result;
+}
