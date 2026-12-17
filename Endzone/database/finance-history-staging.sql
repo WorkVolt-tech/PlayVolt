@@ -4,7 +4,7 @@ create function endzone_private.endzone_finance_history(p_slot int,p_ai boolean 
 language plpgsql stable security definer set search_path='' as $$
 declare u uuid:=endzone_private.recruitment_account(); identity uuid; cash bigint; credits bigint; rows jsonb;
 begin
- if p_slot is null or p_ai is null or p_slot<1 or p_slot>case when p_ai then 53 else 3 end then raise exception 'INVALID_SLOT';end if;
+ if p_slot is null or p_ai is null or p_slot<1 or p_slot>(case when p_ai then 53 else 3 end) then raise exception 'INVALID_SLOT';end if;
  if p_ai then
   if not exists(select 1 from public.endzone_roster_players where user_id=u and slot=p_slot) or exists(select 1 from endzone_private.endzone_contracts where coach_user=u and roster_slot=p_slot and closed_at is null) then raise exception 'AI_REQUIRED';end if;
   select a.identity_id,a.wallet_cents,a.credits into identity,cash,credits from endzone_private.endzone_ai_sponsor_profiles a where a.coach_user=u and a.roster_slot=p_slot;
