@@ -108,3 +108,28 @@ describe('team sponsor snapshot',()=>{
   expect(()=>adaptLockedRoster({...fixture(),sponsors:{other:'ironfield'} as never})).toThrow('INVALID_TEAM_SPONSOR');
  });
 });
+
+describe('frozen human lifestyle',()=>{
+ it('affects match-local morale and composure without changing permanent attributes',()=>{
+  const snap=fixture(),k=snap.away.find(p=>p.position==='K')!;
+  const baseline=adaptLockedRoster(snap).rosters.away.find(p=>p.id===k.id)!;
+  k.lifestyle={personality:'flashy',inputs:{vehicleComfort:6,vehiclePrestige:9,homeComfort:10,homePrestige:10,homeStability:9}};
+  const r=createRegisteredCareerSession(snap,42),p=r.session.career.rosters.away.find(p=>p.id===k.id)!;
+  expect(p.ratings.composure).toBeGreaterThan(baseline.ratings.composure!);
+  expect(p.ratings.temperament).toBeLessThan(70);
+  expect(p.behavior?.morale).toBeGreaterThan(70);
+  expect(p.ratings.speed).toBe(baseline.ratings.speed);
+  expect(p.ratings.skill).toBe(baseline.ratings.skill);
+  expect(k.attributes!.confidence).toBe(50);
+  k.lifestyle.inputs.homeComfort=0;
+  expect(p.behavior?.morale).toBeGreaterThan(70);
+ });
+ it('rejects malformed and synthetic AI lifestyle snapshots',()=>{
+  const snap=fixture(),k=snap.away.find(p=>p.position==='K')!;
+  k.lifestyle={personality:'humble',inputs:{vehicleComfort:11,vehiclePrestige:0,homeComfort:0,homePrestige:0,homeStability:0}};
+  expect(()=>adaptLockedRoster(snap)).toThrow('INVALID_LIFESTYLE_SNAPSHOT');
+  k.lifestyle.inputs.vehicleComfort=0;
+  snap.home[0].lifestyle=k.lifestyle;
+  expect(()=>adaptLockedRoster(snap)).toThrow('INVALID_LIFESTYLE_SNAPSHOT');
+ });
+});
