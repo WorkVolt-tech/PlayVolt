@@ -93,3 +93,15 @@ it('freezes unplayed medical suspension, retries lost abort response, never sett
  await expect(restored.settle(id,async()=>true)).rejects.toThrow('MATCH_NOT_FINISHED');
 });
 it('rejects abort for an ordinary in-progress match',async()=>{const {controller:c}=await setup();await expect(c.abortUnplayed(id,async()=>true)).rejects.toThrow('ABORT_NOT_ALLOWED');});
+
+it('fills only missing choices on expiry and persists one round across reconnect',async()=>{
+ let now=1000;const db=new Store(),c=new RegisteredMatchController(db,env,auth,()=>now);
+ await c.initialize(fixture());await c.choose('h.a.a',id,{...def,choice:'man'});
+ expect(await c.advanceExpired(id)).toBe(false);now+=45000;
+ const restored=new RegisteredMatchController(db,env,auth,()=>now);
+ expect(await Promise.all([restored.advanceExpired(id),restored.advanceExpired(id)])).toEqual([true,false]);
+ const journal=db.data.get('endzone_registered_round:1') as any;
+ expect(journal.choices.home.choice).toBe('man');expect(journal.choices.away.choice).toBe('kickoff');
+ expect((await restored.read('h.a.a',id)).football.playNumber).toBe(1);
+ expect((await restored.choose('h.a.a',id,{...def,choice:'man'})).duplicate).toBe(true);
+});
