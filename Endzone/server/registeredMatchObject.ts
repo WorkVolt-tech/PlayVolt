@@ -62,9 +62,15 @@ export class EndzoneRegisteredMatch {
     }
     return state;
    };
-   if(action==='state')return reply({state:await reconcile(await this.controller.read(jwt,id))});
+   if(action==='state'){
+    await this.controller.read(jwt,id); // authorize before advancing server time
+    await this.controller.advanceExpired(id);
+    return reply({state:await reconcile(await this.controller.read(jwt,id))});
+   }
    let command:CoachChoice;
    try{command=await req.json() as CoachChoice;}catch{return fail('INVALID_CHOICE',400);}
+   await this.controller.read(jwt,id);
+   await this.controller.advanceExpired(id);
    const state=await this.controller.choose(jwt,id,command);
    return reply({state:{...await reconcile(state),duplicate:state.duplicate}});
   }catch(e){
