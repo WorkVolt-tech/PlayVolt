@@ -25,22 +25,24 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
   {frame.players.map(p=>{
    const contact=frame.players.find(q=>q.id===p.contactTarget),braced=!!p.contactPose&&!!contact;
    const gesture=!braced&&p.ballPose&&frame.tick<(p.ballPoseUntil??0)?p.ballPose:undefined;
-   const throwing=gesture==='throw',receiving=gesture==='receive',handoff=gesture==='handoff',kicking=gesture==='kick';
+   const throwing=gesture==='throw',jumping=gesture==='jump-catch',receiving=gesture==='receive'||jumping,handoff=gesture==='handoff',kicking=gesture==='kick';
    const angle=gesture&&p.ballPoseAngle!==undefined?p.ballPoseAngle:braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:Math.abs(p.vx)+Math.abs(p.vy)>.1?Math.atan2(p.vy,p.vx)*180/Math.PI:(direction(p.team)===1?0:180);
    const home=p.team==='home',big=p.role==='OL'||p.role==='DL',c=home?'#49bdf7':'#f16b72',helmet=home?'#c7f5ff':'#ffe3e3';
-   const carrier=frame.ball.holder===p.id,down=p.contactPose==='down',tackling=p.contactPose==='tackle',miss=p.contactPose==='miss',stumble=p.contactPose==='stumble';
+   const carrier=frame.ball.holder===p.id,down=p.contactPose==='down',diving=p.contactPose==='dive'||p.contactPose==='dive-miss',tackling=p.contactPose==='tackle'||p.contactPose==='dive',miss=p.contactPose==='miss'||p.contactPose==='dive-miss',stumble=p.contactPose==='stumble';
    // Replay-clock driven gait: pause and rewind preserve the same pose.
    const speed=Math.hypot(p.vx,p.vy),stride=Math.min(1,speed/7),moving=!braced&&!gesture&&speed>.18;
    const phase=(p.id.charCodeAt(0)+Number(p.id.slice(1)||0)*.73)+frame.tick*.1*Math.PI*2*(1.6+stride*1.5);
    const swing=moving?Math.sin(phase)*stride*(big?.36:.55):0;
    const bob=moving?Math.abs(Math.sin(phase))*stride*.10:0;
-   const leftHand=receiving||handoff?1.18:throwing?.55:.69+swing,rightHand=throwing?1.45:receiving||handoff?1.18:carrier?.47:.69-swing;
+   const leftHand=jumping?1.55:receiving||handoff?1.18:throwing?.55:.69+swing,rightHand=jumping?1.55:throwing?1.45:receiving||handoff?1.18:carrier?.47:.69-swing;
    const leftY=receiving||handoff?-.38:-.75,rightY=throwing?.28:receiving||handoff?.38:carrier?.48:.75;
+   const jumpHeight=jumping?Math.sin(Math.PI*Math.max(0,Math.min(1,1-((p.ballPoseUntil??frame.tick)-frame.tick)/5)))*.8:0;
    return <g key={p.id} transform={'translate('+p.x+' '+p.y+')'}>
-    <ellipse rx="1.05" ry=".75" fill="#092c20" opacity=".55" transform="translate(.18 .22)"/>
+    <ellipse rx="1.05" ry=".75" fill="#092c20" opacity={jumping?.35:.55} transform="translate(.18 .22)"/>
     {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
     {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
-    <g transform={'rotate('+(angle+(down?90:stumble?25:miss?-25:0))+') scale('+(down?'1.65 .72':tackling?'1.25 .85':miss?'1.35 .7':moving?(1+stride*.10)+' '+(1-stride*.045):'1 1')+')'}>
+    <g transform={'translate(0 '+(-jumpHeight)+') rotate('+(angle+(down?90:stumble?25:miss?-25:0))+') scale('+(down?'1.65 .72':diving?'1.85 .66':tackling?'1.25 .85':miss?'1.35 .7':moving?(1+stride*.10)+' '+(1-stride*.045):'1 1')+')'}>
+     {diving&&<path d="M-1.9 -.5L-.6 -.35 M-1.9 .5L-.6 .35" stroke={c} strokeWidth=".44" strokeLinecap="round"/>}
      {kicking&&<g stroke={c} strokeWidth=".48" strokeLinecap="round"><path d="M-.52 -.4L-1.15 -.55" /><path d="M-.52 .42Q.15 .45 1.45 .25" fill="none"/><path d="M1.45 .25l.25 -.04" stroke="#182e3b"/></g>}
      {moving&&<g fill="none" stroke={c} strokeWidth=".43" strokeLinecap="round">
        <path d={`M-.48 -.42 Q${-.82+swing*.45} -.49 ${-1.05+swing} -.48 M-.48 .42 Q${-.82-swing*.45} .49 ${-1.05-swing} .48`}/>
@@ -53,7 +55,7 @@ export function Field({frame,match,full,label,followKey}:{frame:Frame;match:Matc
      <ellipse cx={.38+bob} rx=".57" ry=".53" fill={helmet} stroke="#13283c" strokeWidth=".12"/>
      <path d="M-.06 0H.83" stroke={home?'#2479b1':'#a82e40'} strokeWidth=".18"/><path d="M.82 -.32v.64" stroke="#263746" strokeWidth=".17"/>
     </g>
-    {(down||stumble||miss)&&<path d="M-1.6 -.65l-.5 -.3 M-1.75 0h-.55 M-1.6 .65l-.5 .3" stroke="#f4e4c0" strokeWidth=".18" opacity=".85"/>}
+    {(down||stumble||miss||diving)&&<path d="M-1.6 -.65l-.5 -.3 M-1.75 0h-.55 M-1.6 .65l-.5 .3" stroke="#f4e4c0" strokeWidth=".18" opacity=".85"/>}
     <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
    </g>;
   })}
