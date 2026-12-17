@@ -152,7 +152,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  let holder:Athlete|null=qb,flight:Flight|null=null,ball:Ball={x:qb.x,y:qb.y,holder:qb.id,flight:false},tick=0,turned=false,attempted=false,recovered=false;
  const frames:Frame[]=[],events:SimEvent[]=[];
  const foulRandom=rng((o.seed^0x50454e41)>>>0),checkedBlocks=new Set<string>(),checkedPersonal=new Set<string>();
- let foul:Penalty|undefined;
+ let foul:Penalty|undefined,latePassChecked=false;
  const contactLog=new Map<string,Contact>();
  const recordContact=(a:Athlete,b:Athlete,intensity:number)=>{
  if(intensity===.45&&!turned&&!foul){const key=a.id+':'+b.id;if(!checkedBlocks.has(key)){checkedBlocks.add(key);if(a.team===m.possession&&foulRandom()<foulChance(a.rating,true))foul={code:'offensive-holding',team:a.team,player:a.id,spot:clamp(a.x,0,100)};else if(b.team!==m.possession&&foulRandom()<foulChance(b.rating,true)*.5)foul={code:'defensive-holding',team:b.team,player:b.id,spot:clamp(b.x,0,100)};}}
@@ -166,7 +166,17 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const finish=(kind:SimEvent['kind'],p?:Athlete,incomplete=false,exit?:ReturnType<typeof looseBallExit>):Replay=>{
    attach();emit(kind,p);frame();
    const elapsed=Math.max(1,Math.ceil(tick*TICK_SECONDS)),spot=exit?.spot??clamp(ball.x,0,100);
-   const result:Result=foul?{kind:'penalty',foul,elapsed:tick===0?0:elapsed}:incomplete?{kind:'incomplete',elapsed}:turned?{kind:'turnover',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})}:{kind:'dead-ball',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})};
+   // Only completed ordinary plays with possession retained and time remaining
+   // are eligible for this first dead-ball enforcement slice.
+   if(!foul&&!turned&&!exit&&!incomplete&&p&&holder===p&&tick>0&&elapsed<m.seconds&&spot>0&&spot<100&&(m.down<4||(spot-m.lineToGain)*d>=0)&&['tackle','out-of-bounds','sack'].includes(kind)){
+     const pursuer=def.filter(q=>dist(q,p)<1.9&&q.id!==p.contactTarget&&Math.hypot(q.vx,q.vy)>1.5).sort((a,b)=>dist(a,p)-dist(b,p))[0];
+     if(pursuer&&foulRandom()<personalFoulChance(pursuer.rating)*.6){
+       foul={code:'late-hit',team:pursuer.team,player:pursuer.id,spot,deadBall:true};
+     }else if((p.rating.frustration??0)>=40&&foulRandom()<personalFoulChance(p.rating)*.5){
+       foul={code:'unsportsmanlike',team:p.team,player:p.id,spot,deadBall:true};
+     }
+   }
+   const result:Result=foul?{kind:'penalty',foul,elapsed:tick===0?0:elapsed,...(foul.deadBall?{play:{kind:'dead-ball' as const,spot,elapsed}}:{})}:incomplete?{kind:'incomplete',elapsed}:turned?{kind:'turnover',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})}:{kind:'dead-ball',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})};
    if(foul)events.push({tick,kind:'penalty',player:foul.player,spot:foul.spot,foul});
    return {seed:o.seed,frames,events,result,endReason:foul?'penalty':kind,...(o.trackContacts?{contacts:[...contactLog.values()]}:{})};
  };
@@ -267,6 +277,16 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    }
    if(flight){
      const f:Flight=flight;const progress=clamp((tick-f.start)/f.duration,0,1);
+     // A defender arriving after release may make illegal contact with the passer.
+     // Exclude immediate contact at release and normal blocks.
+     if(!foul&&!latePassChecked&&tick-f.start>=2&&tick-f.start<=7){
+       const rusher=def.filter(q=>!engaged.has(q.id)&&dist(q,qb)<=1.35&&Math.hypot(q.vx,q.vy)>1.5).sort((a,b)=>dist(a,qb)-dist(b,qb))[0];
+       if(rusher){latePassChecked=true;if(foulRandom()<personalFoulChance(rusher.rating)*.8){
+         foul={code:'roughing-passer',team:rusher.team,player:rusher.id,spot:clamp(qb.x,0,100)};
+         rusher.contactPose='tackle';rusher.contactTarget=qb.id;qb.contactPose='stumble';qb.contactTarget=rusher.id;
+         recordContact(qb,rusher,.75);
+       }}
+     }
      ball={x:f.from.x+(f.to.x-f.from.x)*progress,y:f.from.y+(f.to.y-f.from.y)*progress,holder:null,flight:true};
      if(progress>=1){
        const rec:Athlete=off.find(p=>p.id===f.target)!;
