@@ -8,7 +8,7 @@ import type {CareerStore,CareerTransaction} from './careerSessionStore';
 import {registeredSettlementPayload} from './registeredSettlement';
 import {opponent,type Team} from '../shared/football';
 import {availableAttacks,type Attack} from '../shared/specialTeams';
-import type {Defense} from '../shared/simulation';
+import {isDefense,availableDefenses,type Defense} from '../shared/simulation';
 import {intervene,changeBench,baselineLeadership,type InterventionCommand,type BenchCommand} from '../shared/coachDiscipline';
 import {isBenched,chooseCareerLineup} from '../shared/careerScrimmage';
 import {chooseCoachAttack,chooseCoachDefense} from '../shared/coachPlayAI';
@@ -67,7 +67,7 @@ function view(r:MatchRecord,side:Team){
  leadership:r.snapshot.leadership?.[side]?.attributes.leadership??50,
  disciplineOpen:r.rewardState==='in-progress'&&s.football.phase==='scrimmage'&&s.football.seconds>0&&!r.pending[side],
  roster:s.career.rosters[side].map(p=>({id:p.id,position:p.position,depth:p.depth,frustration:p.behavior?.frustration??p.ratings.frustration??0,morale:p.behavior?.morale??70,trust:p.behavior?.trust??60,flags:p.behavior?.flags??0,personalFlags:p.behavior?.personalFlags??0,recent:(p.behavior?.recent??[]).map(({code,play,intent})=>({code,play,intent})),benched:isBenched(p,s.football),disqualified:!!p.disqualified,healthy:playable(p.health)})),
- available:r.rewardState==='in-progress'?(side===s.football.possession?availableAttacks(s.football):['zone','man']):[],
+ available:r.rewardState==='in-progress'?(side===s.football.possession?availableAttacks(s.football):availableDefenses(s.football)):[],
  last:s.last?{round:s.last.intent.round,before:s.last.before,after:s.last.after,disqualifications:(s.last.replay.disqualifications??[]).map(d=>({team:d.team,slot:s.last!.replay.lineup.find(p=>p.athleteId===d.athleteId)?.slot??'',reason:d.reason})),replay:{frames:s.last.replay.frames,events:s.last.replay.events,result:s.last.replay.result,endReason:s.last.replay.endReason}}:null};
 }
 export class RegisteredMatchController {
@@ -167,7 +167,7 @@ export class RegisteredMatchController {
    if(this.now()>=(r.deadline??Infinity))throw Error('SELECTION_CLOSED');
    if(r.pending[side])throw Error('CHOICE_ALREADY_LOCKED');
    const offense=s.football.possession;
-   if(side===offense?!availableAttacks(s.football).includes(command.choice as Attack):!['zone','man'].includes(command.choice))throw Error('INVALID_CHOICE');
+   if(side===offense?!availableAttacks(s.football).includes(command.choice as Attack):(!isDefense(command.choice)||!availableDefenses(s.football).includes(command.choice)))throw Error('INVALID_CHOICE');
    const pending={...r.pending,[side]:{round:command.round,requestId:command.requestId,choice:command.choice}};
    await tx.put(requestKey(side,command.requestId),pending[side]!);
    if(!pending.home||!pending.away){
