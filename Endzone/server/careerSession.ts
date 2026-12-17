@@ -1,7 +1,7 @@
 // Trusted server reducer. No API exposure, no client-supplied scores/seeds/health.
 import {createMatch,settle,opponent,type Match,type Team,type Settlement} from '../shared/football';
 import {availableAttacks,type Attack} from '../shared/specialTeams';
-import {rng,type Defense} from '../shared/simulation';
+import {rng,isDefense,availableDefenses,type Defense} from '../shared/simulation';
 import {newCareerState,resolveCareerPlay,type CareerRoster,type CareerState,type CareerReplay} from '../shared/careerScrimmage';
 import {playable} from '../shared/athleteHealth';
 export function rosterShortage(rosters:CareerRoster):Team[]{
@@ -26,7 +26,7 @@ export function advanceCareerSession(s:CareerSession,intent:CareerIntent):{sessi
  }
  if(s.football.playNumber!==s.career.lastPlay||intent.round!==s.career.lastPlay+1)throw Error('STALE_OR_GAPPED_PLAY');
  if(!availableAttacks(s.football).length)throw Error('MATCH_CLOSED');
- if(!availableAttacks(s.football).includes(intent.attack)||!['zone','man'].includes(intent.defense))throw Error('INVALID_PLAY');
+ if(!availableAttacks(s.football).includes(intent.attack)||!isDefense(intent.defense)||!availableDefenses(s.football).includes(intent.defense))throw Error('INVALID_PLAY');
  // Seed fixed by trusted session, not the caller. Independent per-round deterministic stream.
  const seed=Math.floor(rng((s.seed^Math.imul(intent.round,0x9e3779b9))>>>0)()*4294967296);
  const r=resolveCareerPlay(s.football,s.career,{attack:intent.attack,defense:intent.defense,seed},intent.round);
