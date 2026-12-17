@@ -1,0 +1,54 @@
+import {describe,it,expect} from 'vitest';
+import {RegisteredMatchController} from '../server/registeredMatchController';
+import type {CareerStore,CareerTransaction} from '../server/careerSessionStore';
+import type {LockedMatchRoster,LockedPlayer} from '../server/registeredCareerRoster';
+import {makeStartingRoster} from '../shared/coachRoster';
+import {freshHealth} from '../shared/athleteHealth';
+class Store implements CareerStore{
+ data=new Map<string,unknown>();tail:Promise<unknown>=Promise.resolve();failNext=false;
+ transaction<T>(fn:(tx:CareerTransaction)=>Promise<T>):Promise<T>{
+  const run=this.tail.then(async()=>{const draft=new Map([...this.data].map(([k,v])=>[k,structuredClone(v)]));
+   const result=await fn({get:async<T>(k:string)=>draft.get(k) as T|undefined,put:async<T>(k:string,v:T)=>{draft.set(k,structuredClone(v));}});
+   if(this.failNext){this.failNext=false;throw Error('STORAGE_FAILURE');}this.data=draft;return result;});
+  this.tail=run.catch(()=>{});return run;
+ }
+}
+const home='10000000-0000-4000-8000-000000000001',away='10000000-0000-4000-8000-000000000002',third='10000000-0000-4000-8000-000000000003',id='10000000-0000-4000-8000-000000000100';
+const env={ENDZONE_AUTH_PUBLIC_KEY:'test',ENDZONE_ACCOUNT_KEY:'a'.repeat(64)};
+const auth=async(_url:RequestInfo|URL,init?:RequestInit)=>{
+ const token=new Headers(init?.headers).get('Authorization'),u=token==='Bearer h.a.a'?home:token==='Bearer a.a.a'?away:third;
+ return Response.json({id:u,role:'authenticated',is_anonymous:token==='Bearer g.a.a'});
+};
+const fixture=():LockedMatchRoster=>{
+ const rows=(side:'home'|'away',owner:string):LockedPlayer[]=>makeStartingRoster().map(p=>({id:id+':'+side+':'+p.slot,rosterUser:owner,slot:p.slot,position:p.position,depth:p.depth,rating:p.rating,contractId:null,athleteUser:null,athleteSlot:null,attributes:null,trait:null,progressionRevision:null,health:freshHealth(),healthRevision:0}));
+ return {matchId:id,homeUser:home,awayUser:away,status:'locked',home:rows('home',home),away:rows('away',away)};
+};
+const kick={round:1,requestId:'kick',choice:'kickoff'} as const,def={round:1,requestId:'def',choice:'zone'} as const;
+async function setup(){const db=new Store(),controller=new RegisteredMatchController(db,env,auth);await controller.initialize(fixture());return {db,controller};}
+
+import {EndzoneRegisteredMatch} from './registeredMatchObject';
+describe('registered Durable Object binding',()=>{
+ const url='https://endzone.internal/'+id;
+ const req=(path:string,method='GET',token='h.a.a',body?:unknown)=>new Request(url+'/'+path,{method,headers:{Authorization:'Bearer '+token},body:body===undefined?undefined:JSON.stringify(body)});
+ it('uses durable transactions across object recreation and independent coach requests',async()=>{
+  const storage=new Store(),enabled={...env,ENDZONE_CAREER_ENABLED:'true'};
+  const first=new EndzoneRegisteredMatch({storage},enabled,auth);
+  expect((await first.fetch(req('initialize','POST','',fixture()))).status).toBe(200);
+  expect((await first.fetch(req('choose','POST','a.a.a',kick))).status).toBe(200);
+  const second=new EndzoneRegisteredMatch({storage},enabled,auth);
+  const state=await (await second.fetch(req('state'))).json();
+  expect(state.state.opponentReady).toBe(true);expect(state.state.ownChoice).toBeNull();
+  const next=await (await second.fetch(req('choose','POST','h.a.a',def))).json();
+  expect(next.state.football.playNumber).toBe(1);
+  expect((await second.fetch(req('state','GET','x.a.a'))).status).toBe(404);
+  expect((await second.fetch(req('state','GET','g.a.a'))).status).toBe(401);
+  expect((await second.fetch(req('settle','POST','h.a.a',{}))).status).toBe(404);
+ });
+ it('stays disabled by default and rejects malformed or mismatched initialization',async()=>{
+  const storage=new Store(),off=new EndzoneRegisteredMatch({storage},env,auth);
+  expect((await off.fetch(req('state'))).status).toBe(503);
+  const on=new EndzoneRegisteredMatch({storage},{...env,ENDZONE_CAREER_ENABLED:'true'},auth);
+  expect((await on.fetch(req('initialize','POST','',{...fixture(),status:'aborted'}))).status).toBe(400);
+  expect((await on.fetch(req('state'))).status).toBe(404);
+ });
+});

@@ -164,3 +164,6 @@
 
 ## 0.1.51 — Registered match controller staging
 - 114 previous tests/build, all isolated SQL and multiplayer passed. Added coach-authenticated choice/reconnect controller with durable transaction journal and idempotent settlement writer boundary. New tests pending; actual runtime binding and registered UI remain pending.
+
+## 0.1.52 — Registered match runtime binding
+- Corrected controller test imports after previous CI failure; isolated DB and 114 existing tests passed. Added separate Durable Object storage/config and gated authenticated career state/choice routes. New tests pending; remote binding migration, trusted match creation/settlement and UI not active.

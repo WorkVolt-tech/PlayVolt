@@ -2,8 +2,8 @@ import {describe,it,expect} from 'vitest';
 import {RegisteredMatchController} from '../server/registeredMatchController';
 import type {CareerStore,CareerTransaction} from '../server/careerSessionStore';
 import type {LockedMatchRoster,LockedPlayer} from '../server/registeredCareerRoster';
-import {makeStartingRoster} from './coachRoster';
-import {freshHealth} from './athleteHealth';
+import {makeStartingRoster} from '../shared/coachRoster';
+import {freshHealth} from '../shared/athleteHealth';
 class Store implements CareerStore{
  data=new Map<string,unknown>();tail:Promise<unknown>=Promise.resolve();failNext=false;
  transaction<T>(fn:(tx:CareerTransaction)=>Promise<T>):Promise<T>{

@@ -1,0 +1,51 @@
+// Dedicated SQLite-backed Durable Object. Only the gateway exposes coach state/choice.
+// Initialization is binding-only and requires a trusted, accepted DB roster snapshot.
+// No public initialization or settlement endpoint; no live DB credentials here.
+import {RegisteredMatchController,type CoachChoice} from './registeredMatchController';
+import type {CareerStore,CareerTransaction} from './careerSessionStore';
+import type {LockedMatchRoster} from './registeredCareerRoster';
+import type {AccountEnv} from './accountAuth';
+export interface RegisteredStorage {
+ transaction<T>(fn:(tx:CareerTransaction)=>Promise<T>):Promise<T>;
+}
+export interface RegisteredContext {storage:RegisteredStorage}
+export interface RegisteredEnv extends AccountEnv{ENDZONE_CAREER_ENABLED?:string}
+const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+const reply=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
+const fail=(error:string,status:number)=>reply({error},status);
+const codes:Record<string,number>={ACCOUNT_REQUIRED:401,MATCH_REQUIRED:404,INVALID_CHOICE:400,STALE_OR_CLOSED_ROUND:409,CHOICE_ALREADY_LOCKED:409,REQUEST_CONFLICT:409,MATCH_CONFLICT:409,INVALID_LOCKED_MATCH:400,INVALID_ROSTER:409,INVALID_ROSTER_PLAYER:409,INVALID_AI_BINDING:409,INVALID_ATHLETE_BINDING:409,DUPLICATE_ATHLETE:409,INVALID_ATTRIBUTES:409};
+export class EndzoneRegisteredMatch {
+ private controller:RegisteredMatchController;
+ constructor(ctx:RegisteredContext,private readonly env:RegisteredEnv,fetcher:typeof fetch=fetch){
+  const store:CareerStore={transaction:fn=>ctx.storage.transaction(fn)};
+  this.controller=new RegisteredMatchController(store,env,fetcher);
+ }
+ async fetch(req:Request):Promise<Response>{
+  if(this.env.ENDZONE_CAREER_ENABLED!=='true')return fail('CAREER_DISABLED',503);
+  const url=new URL(req.url),route=/^\/([a-f0-9-]{36})\/(state|choose|initialize)$/.exec(url.pathname);
+  if(url.hostname!=='endzone.internal'||!route||!uuid.test(route[1]))return fail('NOT_FOUND',404);
+  const [,id,action]=route;
+  if(req.method!==(action==='state'?'GET':'POST'))return fail('METHOD_NOT_ALLOWED',405);
+  try{
+   if(action==='initialize'){
+    // This route is not forwarded from the public worker. Only trusted services with
+    // the namespace binding may call it after both coaches have accepted and DB locks exist.
+    const snapshot=await req.json() as LockedMatchRoster;
+    if(!snapshot||snapshot.matchId!==id||snapshot.status!=='locked')return fail('INVALID_LOCKED_MATCH',400);
+    await this.controller.initialize(snapshot);
+    return reply({initialized:true});
+   }
+   const bearer=req.headers.get('Authorization')??'';
+   if(!/^Bearer [-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+$/.test(bearer)||bearer.length>8200)return fail('ACCOUNT_REQUIRED',401);
+   if(action==='state')return reply({state:await this.controller.read(bearer.slice(7),id)});
+   let command:CoachChoice;
+   try{command=await req.json() as CoachChoice;}catch{return fail('INVALID_CHOICE',400);}
+   return reply({state:await this.controller.choose(bearer.slice(7),id,command)});
+  }catch(e){
+   const code=e instanceof Error?e.message:'';
+   if(Object.hasOwn(codes,code))return fail(code,codes[code]);
+   if(code.startsWith('NO_ELIGIBLE_PLAYER:'))return fail('ROSTER_UNAVAILABLE',409);
+   return fail('CAREER_UNAVAILABLE',503);
+  }
+ }
+}

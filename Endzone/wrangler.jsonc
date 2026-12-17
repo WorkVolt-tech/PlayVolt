@@ -5,7 +5,8 @@
   "workers_dev": false,
   "preview_urls": false,
   "vars": {
-    "ENDZONE_PREVIEW_ENABLED": "false"
+    "ENDZONE_PREVIEW_ENABLED": "false",
+    "ENDZONE_CAREER_ENABLED": "false"
   },
   "durable_objects": {
     "bindings": [
@@ -16,6 +17,10 @@
       {
         "name": "ENDZONE_REGISTRY",
         "class_name": "EndzoneRegistry"
+      },
+      {
+        "name": "ENDZONE_REGISTERED_MATCHES",
+        "class_name": "EndzoneRegisteredMatch"
       }
     ]
   },
@@ -30,6 +35,12 @@
       "tag": "v2",
       "new_sqlite_classes": [
         "EndzoneRegistry"
+      ]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": [
+        "EndzoneRegisteredMatch"
       ]
     }
   ],

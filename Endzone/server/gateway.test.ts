@@ -22,3 +22,28 @@ describe('public preview gateway',()=>{
  });
  it('rejects unsupported methods without contacting a room',async()=>{const f=env();expect((await worker.fetch(request('/rooms/'+'a'.repeat(64)+'/state','POST'),f.value)).status).toBe(405);expect(f.forward).not.toHaveBeenCalled();});
 });
+
+describe('registered career gateway',()=>{
+ const match='10000000-0000-4000-8000-000000000100',path='/career/matches/'+match+'/state';
+ const account={ENDZONE_AUTH_PUBLIC_KEY:'test',ENDZONE_ACCOUNT_KEY:'a'.repeat(64)};
+ const req=(p:string,method='GET',body?:string,token='a.b.c')=>new Request('https://preview.test'+p,{method,headers:{Origin:'https://playvolt-endzone-preview.pages.dev','CF-Connecting-IP':'test-ip',Authorization:'Bearer '+token,'X-Endzone-Verified-Account':'spoof'},body});
+ it('fails closed when career is disabled and never forwards initialization or settlement',async()=>{
+  const f=env(),value={...f.value,...account,ENDZONE_REGISTERED_MATCHES:f.value.ENDZONE_ROOMS};
+  expect((await worker.fetch(req(path),value)).status).toBe(503);
+  expect((await worker.fetch(req('/career/matches/'+match+'/initialize','POST','{}'),{...value,ENDZONE_CAREER_ENABLED:'true'})).status).toBe(404);
+  expect((await worker.fetch(req('/career/matches/'+match+'/settle','POST','{}'),{...value,ENDZONE_CAREER_ENABLED:'true'})).status).toBe(404);
+  expect(f.forward).not.toHaveBeenCalled();
+ });
+ it('forwards only bounded coach commands and original JWT to the isolated object',async()=>{
+  const f=env(),value={...f.value,...account,ENDZONE_CAREER_ENABLED:'true',ENDZONE_REGISTERED_MATCHES:f.value.ENDZONE_ROOMS};
+  expect((await worker.fetch(req(path,'GET',undefined,'b'.repeat(64)),value)).status).toBe(401);
+  expect((await worker.fetch(req(path,'POST','{}'),value)).status).toBe(405);
+  expect((await worker.fetch(req(path.replace('/state','/choose'),'POST','{'),value)).status).toBe(400);
+  expect((await worker.fetch(req(path.replace('/state','/choose'),'POST',JSON.stringify({round:1,requestId:'first',choice:'zone'})),value)).status).toBe(200);
+  const forwarded=(f.forward.mock.calls as unknown as Request[][])[0][0];
+  expect(new URL(forwarded.url).pathname).toBe('/'+match+'/choose');
+  expect(forwarded.headers.get('Authorization')).toBe('Bearer a.b.c');
+  expect(forwarded.headers.has('X-Endzone-Verified-Account')).toBe(false);
+  expect(await forwarded.json()).toEqual({round:1,requestId:'first',choice:'zone'});
+ });
+});

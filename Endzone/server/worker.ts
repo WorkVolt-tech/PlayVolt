@@ -6,6 +6,8 @@ import type {Match} from '../shared/football';
 import {canPlay} from '../shared/specialTeams';
 import {ROOM_MAX_AGE,type RegistryEnv} from './registry';
 export {EndzoneRegistry} from './registry';
+export {EndzoneRegisteredMatch} from './registeredMatchObject';
+import type {Namespace} from './registry';
 import {accountEnabled,verifiedAccount,accountCredential,type AccountEnv} from './accountAuth';
 import {socketUpgrade,notifySockets,ticketProtocol,type Socket,type SocketContext,type Ticket} from './roomEvents';
 
@@ -186,7 +188,7 @@ export class EndzoneRoom {
  }
 }
 interface RateLimiter{limit(input:{key:string}):Promise<{success:boolean}>}
-interface Env extends RegistryEnv,AccountEnv{ENDZONE_PREVIEW_ENABLED?:string;ENDZONE_TRAFFIC:RateLimiter}
+interface Env extends RegistryEnv,AccountEnv{ENDZONE_PREVIEW_ENABLED?:string;ENDZONE_TRAFFIC:RateLimiter;ENDZONE_CAREER_ENABLED?:string;ENDZONE_REGISTERED_MATCHES?:Namespace}
 export default {
  async fetch(req:Request,env:Env):Promise<Response>{
    const url=new URL(req.url),origin=req.headers.get('Origin');
@@ -195,7 +197,7 @@ export default {
    const cors={'Access-Control-Allow-Origin':allowed,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Vary':'Origin'};
    const respond=(r:Response)=>{const out=new Response(r.body,r);for(const [k,v] of Object.entries(cors))out.headers.set(k,v);return out;};
    if(req.method==='OPTIONS')return respond(new Response(null,{status:204}));
-   if(url.pathname==='/health'&&req.method==='GET')return respond(reply({service:'endzone-preview',protocol:2,spectators:true,matchmaking:true,events:true,accounts:accountEnabled(env),enabled:env.ENDZONE_PREVIEW_ENABLED==='true'}));
+   if(url.pathname==='/health'&&req.method==='GET')return respond(reply({service:'endzone-preview',protocol:2,spectators:true,matchmaking:true,events:true,accounts:accountEnabled(env),career:env.ENDZONE_CAREER_ENABLED==='true'&&!!env.ENDZONE_REGISTERED_MATCHES&&accountEnabled(env),enabled:env.ENDZONE_PREVIEW_ENABLED==='true'}));
    if(env.ENDZONE_PREVIEW_ENABLED!=='true')return respond(fail('PREVIEW_DISABLED',503));
    try{
     const ip=req.headers.get('CF-Connecting-IP');
@@ -203,6 +205,21 @@ export default {
     if(!ip)return respond(fail('ADMISSION_REQUIRED',403));
     // Platform-provided IP plus credential-specific key; never log the raw identifiers.
     if(!(await env.ENDZONE_TRAFFIC.limit({key:'endzone:ip:'+await digest(ip)})).success)return respond(fail('RATE_LIMITED',429));
+    // Registered matches are separate from exhibitions. No public init, seed, result or reward route.
+    if(url.pathname.startsWith('/career/')){
+      const match=/^\/career\/matches\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/(state|choose)$/.exec(url.pathname);
+      if(!match)return respond(fail('NOT_FOUND',404));
+      if(env.ENDZONE_CAREER_ENABLED!=='true'||!env.ENDZONE_REGISTERED_MATCHES||!accountEnabled(env))return respond(fail('CAREER_DISABLED',503));
+      if(req.method!==(match[2]==='state'?'GET':'POST'))return respond(fail('METHOD_NOT_ALLOWED',405));
+      if(auth.length>8200||!/^Bearer [-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+$/.test(auth))return respond(fail('ACCOUNT_REQUIRED',401));
+      if(!(await env.ENDZONE_TRAFFIC.limit({key:'endzone:career:'+await digest(auth)})).success)return respond(fail('RATE_LIMITED',429));
+      const data=req.method==='POST'?await body(req):undefined;
+      if(data===null)return respond(fail('INVALID_BODY',400));
+      // The object independently verifies the JWT, never trusts an asserted user header.
+      const headers=new Headers({Authorization:auth,'Content-Type':'application/json'});
+      const stub=env.ENDZONE_REGISTERED_MATCHES.get(env.ENDZONE_REGISTERED_MATCHES.idFromName('endzone-career-v1:'+match[1]));
+      return respond(await stub.fetch(new Request('https://endzone.internal/'+match[1]+'/'+match[2],{method:req.method,headers,body:data===undefined?undefined:JSON.stringify(data)})));
+    }
     // Browser upgrades cannot supply an Authorization header. Only a short-lived room ticket is accepted.
     const events=/^\/rooms\/([a-f0-9]{64})\/events$/.exec(url.pathname);
     if(events){
