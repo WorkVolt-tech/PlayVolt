@@ -54,6 +54,9 @@ export class EndzoneRegisteredMatch {
    // A successful terminal play is never rolled back by a network failure. Any later
    // authenticated state/choice retry can safely reconcile the same DB receipt.
    const reconcile=async (state:Awaited<ReturnType<RegisteredMatchController['read']>>)=>{
+    if(db&&['roster-review','aborting'].includes(state.rewardState)&&state.football.playNumber===0){
+     try{await this.controller.abortUnplayed(id,db.abortUnplayed);return await this.controller.read(jwt,id);}catch{return state;}
+    }
     if(db&&state.rewardState==='awaiting-settlement'){
      try{await this.controller.settle(id,db.settle);return await this.controller.read(jwt,id);}catch{return state;}
     }
