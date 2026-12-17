@@ -4,11 +4,12 @@ export type Offense='inside-run'|'short-pass';
 export type Defense='zone'|'man';
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
-export type Rating={speed:number;acceleration:number;strength:number;skill:number;discipline?:number;composure?:number;temperament?:number;frustration?:number};
-export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'recover';ballPoseUntil?:number;ballPoseAngle?:number};
+export type Rating={speed:number;acceleration:number;strength:number;skill:number;discipline?:number;composure?:number;temperament?:number;frustration?:number;agility?:number;elusiveness?:number;power?:number;ballSecurity?:number;fatigue?:number};
+export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck';
+export type Athlete=Point&{id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'recover';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
-export type SimEvent={tick:number;kind:'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;player?:string;spot:number};
+export type SimEvent={tick:number;kind:CarrierMove|'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;player?:string;spot:number};
 export type Contact={a:string;b:string;intensity:number};
 export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind']};
 export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean};
@@ -28,7 +29,7 @@ const defaults:Record<Role,Rating>={
 export function rng(seed:number){let x=seed>>>0;return ()=>{x=(x+0x6D2B79F5)>>>0;let z=x;z=Math.imul(z^z>>>15,z|1);z^=z+Math.imul(z^z>>>7,z|61);return ((z^z>>>14)>>>0)/4294967296;};}
 function rating(role:Role,custom?:Partial<Rating>):Rating{
  const r={discipline:70,composure:70,...defaults[role],...custom};
- for(const v of [r.discipline,r.composure,r.temperament,r.frustration])if(v!==undefined&&(!Number.isFinite(v)||v<0||v>100))throw new Error('INVALID_RATING');
+ for(const v of [r.discipline,r.composure,r.temperament,r.frustration,r.agility,r.elusiveness,r.power,r.ballSecurity,r.fatigue])if(v!==undefined&&(!Number.isFinite(v)||v<0||v>100))throw new Error('INVALID_RATING');
  for(const k of ['speed','acceleration','strength','skill'] as const)if(!Number.isFinite(r[k])||r[k]<1||r[k]>100)throw new Error('INVALID_RATING');
  return r;
 }
@@ -88,14 +89,48 @@ export function tackleReach(carrier:Athlete,defender:Athlete){
  const closing=distance>0?(defender.vx*dx+defender.vy*dy)/distance:0;
  return distance<=1.25?'normal':distance<=1.9&&closing>=3.5?'dive':null;
 }
-export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=false){
- const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?.16:0),.15,.9);
+export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=false,moveModifier=0){
+ const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?.16:0)-moveModifier,.15,.9);
  const made=roll<chance;
  carrier.contactPose=made?'down':'stumble';defender.contactPose=dive?(made?'dive':'dive-miss'):(made?'tackle':'miss');
  carrier.contactTarget=defender.id;defender.contactTarget=carrier.id;
  if(made){carrier.vx=0;carrier.vy=0;defender.vx=0;defender.vy=0;}
  else{carrier.vx*=.72;carrier.vy*=.72;defender.vx*=.25;defender.vy*=.25;}
  return made;
+}
+// Contextual moves are attempted only at genuine tackle range. No position
+// teleportation or immunity; the defender still gets a bounded tackle roll.
+export type MoveMemory=Map<string,{until:number;attempts:number}>;
+export function chooseCarrierMove(carrier:Athlete,defender:Athlete,tick:number,forward:number,memory:MoveMemory,roll:()=>number,dive=false):{kind:CarrierMove;modifier:number;side:number}|null{
+ const prior=memory.get(carrier.id);
+ const speed=Math.hypot(carrier.vx,carrier.vy),fatigue=carrier.rating.fatigue??0;
+ if((prior?.until??0)>tick||(prior?.attempts??0)>=3||speed<2.4||fatigue>=90||carrier.x<=0||carrier.x>=100||carrier.y<2||carrier.y>FIELD_WIDTH-2||!tackleReach(carrier,defender))return null;
+ const agility=carrier.rating.agility??carrier.rating.acceleration,elusiveness=carrier.rating.elusiveness??carrier.rating.skill,power=carrier.rating.power??carrier.rating.strength;
+ const leverage=(defender.x-carrier.x)*forward,side=defender.y>=carrier.y?-1:1;
+ if(roll()>=clamp(.16+(Math.max(elusiveness,power)-50)*.006-fatigue*.002,.05,.46))return null;
+ let kind:CarrierMove;
+ if(dive)kind=agility>=78?'spin':'juke';
+ else if(leverage>0&&power>=78&&power>elusiveness+5)kind='truck';
+ else if(leverage>-.4&&power>=66&&Math.abs(defender.y-carrier.y)>.45&&power>=elusiveness-8)kind='stiff-arm';
+ else if(agility>=83&&elusiveness>=80&&roll()<.24)kind='double-juke';
+ else if(agility>=72&&Math.abs(defender.y-carrier.y)<.7)kind='spin';
+ else kind='juke';
+ const physical=kind==='truck'||kind==='stiff-arm',skill=physical?power:elusiveness*.6+agility*.4;
+ const opponentSkill=physical?defender.rating.strength:defender.rating.skill;
+ const modifier=clamp(.09+(skill-opponentSkill)*.0025-fatigue*.0015-(kind==='double-juke'?.035:0),-.08,.23);
+ memory.set(carrier.id,{until:tick+12,attempts:(prior?.attempts??0)+1});
+ return {kind,modifier,side};
+}
+export function applyCarrierMove(carrier:Athlete,defender:Athlete,move:NonNullable<ReturnType<typeof chooseCarrierMove>>,made:boolean,tick:number,forward:number){
+ carrier.movePose=move.kind;carrier.moveStart=tick;carrier.moveUntil=tick+6;carrier.moveSide=move.side;carrier.moveAngle=forward===1?0:180;
+ if(made)return; // down pose takes precedence in the renderer
+ const physical=move.kind==='truck'||move.kind==='stiff-arm';
+ if(physical){carrier.vx=forward*Math.max(Math.abs(carrier.vx),1.6);defender.vx*=.55;defender.vy*=.55;}
+ else{carrier.vy=clamp(carrier.vy+move.side*(move.kind==='double-juke'?2.4:1.8),-5,5);}
+}
+export function moveFumbleRisk(carrier:Athlete,move:ReturnType<typeof chooseCarrierMove>){
+ if(!move)return 0;
+ return clamp(.008+((carrier.rating.fatigue??0)*.0002)+(move.kind==='double-juke'||move.kind==='spin'?.008:0)-((carrier.rating.ballSecurity??carrier.rating.skill)-50)*.0002,0,.04);
 }
 // Provisional contact-driven fumble and strip rates.
 export function fumbleChance(carrier:Athlete,defender:Athlete,dive=false){
@@ -191,7 +226,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    return {x:clamp(m.ball+d*(t<depth/6.8?progress:depth+(t-depth/6.8)*3.5),-8,108),y:clamp(center+([ -19,19,-11,7 ][i]??0)+(t>depth/6.8?(t-depth/6.8)*side*-4:0),1,FIELD_WIDTH-1)};
  };
  const nearest=(p:Point,group:Athlete[])=>group.reduce((a,b)=>dist(p,a)<=dist(p,b)?a:b);
- const tackleCooldown=new Map<string,number>();
+ const tackleCooldown=new Map<string,number>(),moveMemory:MoveMemory=new Map();
+ const moveRandom=rng((o.seed^0x4d4f5645)>>>0);
  const contacts=new Map<string,number>(),engaged=new Set<string>(),blockMemory:BlockMemory=new Map();
  for(const p of players.filter(p=>['OL','DL'].includes(p.role))){
    if(foulRandom()<foulChance(p.rating)){foul={code:p.team===m.possession?'false-start':'offside',team:p.team,player:p.id,spot:m.ball};frame();return finish('whistle',p);}
@@ -333,7 +369,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        const n=(contacts.get(q.id)??0)+1;contacts.set(q.id,n);
        if(n>=2||reach==='dive'){
          contacts.set(q.id,0);
-         const made=attemptTackle(carrier,q,random(),reach==='dive');recordContact(carrier,q,made?.9:.65);
+         const move=chooseCarrierMove(carrier,q,tick,forward,moveMemory,moveRandom,reach==='dive');
+         const made=attemptTackle(carrier,q,random(),reach==='dive',move?.modifier??0);
+         if(move){applyCarrierMove(carrier,q,move,made,tick,forward);events.push({tick,kind:move.kind,player:carrier.id,spot:clamp(carrier.x,0,100),moveSucceeded:!made});}
+         recordContact(carrier,q,made?.9:.65);
          // Only flag actual contact before a change of possession in this initial enforcement slice.
          if(!turned&&!opposingFoul&&foul?.team!==q.team&&!checkedPersonal.has(q.id)){
            checkedPersonal.add(q.id);
@@ -342,7 +381,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
            }
          }
          if(!made){tackleCooldown.set(q.id,tick+(reach==='dive'?10:6));frame();}
-         if(tick<=MAX_TICKS-4&&carrier.x>0&&carrier.x<100&&carrier.y>0&&carrier.y<FIELD_WIDTH&&random()<(made?fumbleChance(carrier,q,reach==='dive'):reach==='normal'?stripChance(carrier,q):0)){
+         if(tick<=MAX_TICKS-4&&carrier.x>0&&carrier.x<100&&carrier.y>0&&carrier.y<FIELD_WIDTH&&random()<((made?fumbleChance(carrier,q,reach==='dive'):reach==='normal'?stripChance(carrier,q):0)+moveFumbleRisk(carrier,move))){
            if(!made){q.contactPose='strip';carrier.contactPose='stumble';recordContact(carrier,q,.75);}
            loose={vx:(random()-.5)*8,vy:(random()-.5)*8,start:tick,team:carrier.team,originX:carrier.x};holder=null;ball={x:carrier.x,y:carrier.y,holder:null,flight:false,loose:true};emit('fumble',carrier);frame();break;
          }
