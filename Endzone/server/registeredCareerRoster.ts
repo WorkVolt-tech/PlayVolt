@@ -5,10 +5,11 @@ import type {Health} from '../shared/athleteHealth';
 import type {CareerPlayer,CareerRoster} from '../shared/careerScrimmage';
 import {createCareerSession} from './careerSession';
 import {validBehaviorProgress,validCoachRelationship,type BehaviorProgress,type CoachRelationship} from '../shared/behaviorProgress';
+import {validLeadership,type LeadershipProfile} from '../shared/coachDiscipline';
 import type {StaffSupport} from '../shared/staff';
 import type {Team} from '../shared/football';
 export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship};
-export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];support?:Record<Team,StaffSupport>};
+export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];support?:Record<Team,StaffSupport>;leadership?:Record<Team,LeadershipProfile>};
 export type PlayerBinding={id:string;team:Team;rosterUser:string;slot:number;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;healthRevision:number;progressionRevision:number|null};
 const number=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
 const integer=(x:unknown,min:number,max:number)=>number(x,min,max)&&Number.isSafeInteger(x);
@@ -45,6 +46,7 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
    rosters[team].push(player);bindings.push({id:p.id,team,rosterUser:owner,slot:p.slot,contractId:p.contractId,athleteUser:p.athleteUser,athleteSlot:p.athleteSlot,healthRevision:p.healthRevision,progressionRevision:p.progressionRevision});
   }
  }
+ if(snapshot.leadership!==undefined){for(const side of ['home','away'] as const)if(!validLeadership(snapshot.leadership?.[side]))throw Error('INVALID_LEADERSHIP_PROFILE');}
  if(snapshot.support!==undefined){for(const side of ['home','away'] as const){const s=snapshot.support?.[side];if(!s||!integer(s.medicalLevel,1,20)||!integer(s.trainerLevel,1,20))throw Error('INVALID_STAFF_SUPPORT');}}
  return {rosters,bindings};
 }
