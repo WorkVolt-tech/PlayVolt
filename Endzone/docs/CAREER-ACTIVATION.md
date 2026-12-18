@@ -18,3 +18,6 @@ The phase checklists in AGENTS.md remain open until full criteria are verified. 
 
 ### Age-aware physical development (staged)
 After the already-reviewed dependency chain through world-year-aging-staging.sql and aging-match-staging.sql, review physical-training-staging.sql in disposable PostgreSQL and run database/tests/physical-training.sql. The full ordering is in .github/workflows/endzone-checks.yml. This adds private owner-scoped physical training receipts and server-computed actions; do not activate on shared Game DB or enable registered career until explicitly authorized. No additional service credential is needed by the browser; client calls authenticated owner-only RPCs. Workout/recovery are incompatible with locked registered rosters.
+
+### Rookie age selection (staged)
+Run rookie-age-staging.sql after physical-training-staging.sql, then database/tests/rookie-age.sql in disposable PostgreSQL. The new creation-only RPC reuses validated custom profiles and assigns the selected 19–23 debut age inside the same transaction. Old clients still create 22-year-old rookies, and existing ages are never overwritten. World year is always server-assigned. No age-edit RPC or new table grants. The creation form probes availability before offering the age selector. Do not activate on the shared Game DB without approval.
