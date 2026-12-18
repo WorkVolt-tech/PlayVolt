@@ -9,8 +9,8 @@ import {PROPERTIES} from '../shared/properties';
 import type {RosterPlayer} from '../shared/coachRoster';
 type Offer={brand:string;days:number;cashCents:number;giftId:string|null;giftValueCents:number;renewal:boolean;eligible:boolean};
 type Term={contractId:string;brand:string;cashCents:number;giftId:string|null;startsAt:string;endsAt:string;active:boolean};
-type Snapshot={slot:number;rating:number;matches:number;walletCents:number;salaryCents?:number;salaryHistory?:{paymentId:string;amountCents:number;paidAt:string;walletAfterCents:number}[];credits?:number;personality?:string|null;assets?:{kind:string;id:string;moneyCents:number;credits:number}[];lastDecision?:{kind:string;id?:string;credits?:number}|null;offers:Offer[];contracts:Term[]};
-type Intent={p_slot:number;p_request:string;p_brand:string;p_cash:number;p_gift:string|null};
+type Snapshot={identityId?:string|null;slot:number;rating:number;matches:number;walletCents:number;salaryCents?:number;salaryHistory?:{paymentId:string;amountCents:number;paidAt:string;walletAfterCents:number}[];credits?:number;personality?:string|null;assets?:{kind:string;id:string;moneyCents:number;credits:number}[];lastDecision?:{kind:string;id?:string;credits?:number}|null;offers:Offer[];contracts:Term[]};
+type Intent={p_identity?:string;p_slot:number;p_request:string;p_brand:string;p_cash:number;p_gift:string|null};
 const valid=(v:unknown,slot:number):v is Snapshot=>!!v&&typeof v==='object'&&(v as Snapshot).slot===slot&&Array.isArray((v as Snapshot).offers)&&Array.isArray((v as Snapshot).contracts)&&Number.isSafeInteger((v as Snapshot).matches)&&Number.isSafeInteger((v as Snapshot).walletCents);
 const brand=(id:string)=>MANUFACTURERS.find(m=>m.id===id)?.name??id;
 export function AiIndividualSponsors({lang,players}:{lang:'en'|'fr';players:readonly RosterPlayer[]}){
@@ -22,11 +22,11 @@ export function AiIndividualSponsors({lang,players}:{lang:'en'|'fr';players:read
  useEffect(()=>{if(!open||!selected)return;let alive=true;setData(null);setStatus('loading');setConfirm(null);void(async()=>{
  try{const {data,error}=await db.rpc('endzone_ai_sponsor_snapshot',{p_slot:slot});if(!alive)return;if(error||!valid(data,slot)){setStatus(error&&['PGRST202','42883'].includes(error.code)?'missing':'error');return;}setData(data);setStatus('ready');}
  catch{if(alive)setStatus('error');}
- })();return()=>{alive=false;};},[open,slot,reload,!!selected]);
+ })();return()=>{alive=false;};},[open,slot,reload,selected?.name]);
  async function accept(o?:Offer){
   if(lock.current||(!pending.current&&(!o||!o.eligible||!selected||status!=='ready')))return;
-  const intent=pending.current??{p_slot:slot,p_request:crypto.randomUUID(),p_brand:o!.brand,p_cash:o!.cashCents,p_gift:o!.giftId};pending.current=intent;lock.current=true;setBusy(true);setNotice('');
-  try{const {data,error}=await db.rpc('endzone_accept_ai_sponsor',intent);
+  const intent=pending.current??{p_slot:slot,p_request:crypto.randomUUID(),p_brand:o!.brand,p_cash:o!.cashCents,p_gift:o!.giftId,...(data?.identityId?{p_identity:data.identityId}:{})};pending.current=intent;lock.current=true;setBusy(true);setNotice('');
+  try{const {data,error}=await db.rpc(intent.p_identity?'endzone_accept_ai_sponsor_identity':'endzone_accept_ai_sponsor',intent);
    if(error){if(['P0001','42501','42883','PGRST202'].includes(error.code)){pending.current=null;setConfirm(null);setNotice(fr?'Offre refusée ou modifiée. Actualisation.':'Offer rejected or changed. Refreshing.');setReload(n=>n+1);}else setNotice(fr?'Demande non confirmée. Réessayez.':'Request unconfirmed. Retry.');return;}
    if(!valid(data,intent.p_slot)){setNotice(fr?'Demande non confirmée. Réessayez.':'Request unconfirmed. Retry.');return;}
    pending.current=null;setConfirm(null);setData(data);setStatus('ready');setNotice(fr?'Contrat signé.':'Contract signed.');
