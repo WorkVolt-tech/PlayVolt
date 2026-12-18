@@ -77,13 +77,18 @@ describe('league setup view',()=>{
 
 import {gameAction} from './leagueView';
 describe('league game actions',()=>{
- const mine=(over:Partial<LeagueFixture>={}):LeagueFixture=>({...fx(1,'a','b','scheduled',true),matchId:'m',readyMe:false,readyOpponent:false,startable:false,...over});
+ const mine=(over:Partial<LeagueFixture>={}):LeagueFixture=>({...fx(1,'a','b','scheduled',true),matchId:'m',readyMe:false,readyOpponent:false,startable:false,deadline:'2026-12-19T12:00:00Z',...over});
  const now=Date.parse('2026-12-18T13:00:00Z');
  it('walks ready → waiting → play',()=>{
   expect(gameAction(mine(),now)).toBe('ready');
   expect(gameAction(mine({readyMe:true}),now)).toBe('waiting');
   expect(gameAction(mine({readyMe:true,startable:true}),now)).toBe('play');
   expect(gameAction(mine({status:'live',startable:true}),now)).toBe('play');
+ });
+ it('lets the coach start alone once the deadline passes',()=>{
+  expect(gameAction(mine({deadline:'2026-12-18T12:59:00Z'}),now)).toBe('solo');
+  expect(gameAction(mine({deadline:'2026-12-18T12:59:00Z',readyMe:true}),now)).toBe('solo');
+  expect(gameAction(mine({deadline:'2026-12-18T12:59:00Z',startable:true}),now)).toBe('play');
  });
  it('waits for the round to open and ignores other teams and finished games',()=>{
   expect(gameAction(mine({notBefore:'2026-12-19T00:00:00Z'}),now)).toBe('notOpen');
@@ -96,6 +101,7 @@ describe('league game actions',()=>{
   expect(validOverview(o)).toBe(true);
   expect(validOverview({...o,fixtures:[{...mine(),mine:false}]})).toBe(false);
   expect(validOverview({...o,fixtures:[{...mine(),startable:'yes'}]})).toBe(false);
+  expect(validOverview({...o,fixtures:[{...mine(),deadline:'soon'}]})).toBe(false);
  });
 });
 

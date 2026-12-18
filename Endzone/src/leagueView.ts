@@ -5,7 +5,9 @@ export type LeagueRow={rank:number;id:string;played:number;wins:number;losses:nu
 export type FixtureStatus='scheduled'|'live'|'final'|'noContest'|'postponed';
 export type LeagueFixture={round:number;notBefore:string;home:string;away:string;status:FixtureStatus;mine:boolean;homeScore:number|null;awayScore:number|null;forfeit:boolean;
  /** Only on the calling coach's own fixtures (league-fixtures-staging). */
- matchId?:string;readyMe?:boolean;readyOpponent?:boolean;startable?:boolean};
+ matchId?:string;readyMe?:boolean;readyOpponent?:boolean;startable?:boolean;
+ /** After this, one ready coach may start and the absent side is AI-coached. */
+ deadline?:string};
 export type LeagueSeason={id:string;name:string;completed:boolean};
 export type LeagueOverview={seasons:LeagueSeason[];season:LeagueSeason|null;teams:LeagueTeam[];fixtures:LeagueFixture[];standings:LeagueRow[]};
 
@@ -22,7 +24,7 @@ export function validOverview(d:unknown):d is LeagueOverview{
  const ids=new Set<string>();
  for(const t of o.teams){if(!t||!str(t.id)||!str(t.name)||!/^#[0-9a-fA-F]{6}$/.test(String(t.color))||typeof t.mine!=='boolean')return false;ids.add(t.id);}
  for(const r of o.standings)if(!r||!ids.has(r.id)||![r.rank,r.played,r.wins,r.losses,r.ties,r.pointsFor,r.pointsAgainst,r.pctMilli].every(int)||r.pctMilli>1000)return false;
- for(const f of o.fixtures)if(!f||(f.matchId!==undefined&&(!str(f.matchId)||!f.mine||[f.readyMe,f.readyOpponent,f.startable].some(b=>typeof b!=='boolean')))||!int(f.round)||!str(f.notBefore)||!ids.has(f.home)||!ids.has(f.away)||!STATUSES.includes(f.status)||typeof f.mine!=='boolean'||typeof f.forfeit!=='boolean'
+ for(const f of o.fixtures)if(!f||(f.matchId!==undefined&&(!str(f.matchId)||!f.mine||[f.readyMe,f.readyOpponent,f.startable].some(b=>typeof b!=='boolean')||!str(f.deadline)||Number.isNaN(Date.parse(f.deadline!))))||!int(f.round)||!str(f.notBefore)||!ids.has(f.home)||!ids.has(f.away)||!STATUSES.includes(f.status)||typeof f.mine!=='boolean'||typeof f.forfeit!=='boolean'
   ||(f.status==='final'?!(int(f.homeScore)&&int(f.awayScore)):f.homeScore!==null||f.awayScore!==null))return false;
  return o.season!==null||(o.teams.length===0&&o.fixtures.length===0&&o.standings.length===0);
 }
@@ -102,13 +104,14 @@ export function leagueError(code:string|undefined,lang:Lang){
  return e?ERRORS[e][lang==='fr'?1:0]:(lang==='fr'?'Action non confirmée. Réessayez.':'Action not confirmed. Retry.');
 }
 
-export type GameAction='play'|'waiting'|'ready'|'notOpen'|null;
+export type GameAction='play'|'solo'|'waiting'|'ready'|'notOpen'|null;
 /** What the coach can do with their next league game right now. */
 export function gameAction(f:LeagueFixture|null,now=Date.now()):GameAction{
  if(!f||!f.mine||!f.matchId)return null;
  if(f.startable)return 'play';
  if(f.status!=='scheduled'&&f.status!=='postponed')return null;
  if(Date.parse(f.notBefore)>now)return 'notOpen';
+ if(f.deadline&&Date.parse(f.deadline)<=now)return 'solo';
  return f.readyMe?'waiting':'ready';
 }
 

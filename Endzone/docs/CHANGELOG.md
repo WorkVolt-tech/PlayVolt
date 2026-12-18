@@ -189,3 +189,6 @@
 ## 0.1.59 — Playable league games (Step 32)
 - Fixed a gap where league seasons could be scheduled but no league game could be started. Coaches now tap I'm ready on their next open league game; when both are ready within 15 minutes it becomes a normal accepted career match under the fixture's own ID, then Play/Resume opens the existing match screen. Earlier-game and round-open gates, lapsed-window reopen, opponent-ready hint and 10-second waiting refresh.
 
+## 0.1.60 — League game deadlines (Step 33)
+- Each league game now has a deadline (provisional: 24 hours after its round opens, or earlier when either team's next game opens). After it, a coach who shows up can play straight away and the opponent's team plays with the AI calling plays. Panel shows the deadline while waiting and a "Play now (opponent coached by AI)" button after it.
+

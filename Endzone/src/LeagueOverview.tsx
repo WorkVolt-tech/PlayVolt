@@ -54,8 +54,11 @@ export function LeagueOverview({lang,onPlay}:{lang:Lang;onPlay?:(s:CareerMatchSe
       ?(fr?'Prochain match : ':'Next game: ')+name(next.home)+' vs '+name(next.away)+' · '+(fr?'ronde ':'round ')+next.round+' · '+(next.status==='scheduled'?date(next.notBefore):statusLabel(next,lang))
       :(fr?'Aucun match restant.':'No games left.')}</p>
      {action==='ready'&&<button type="button" className="primary" disabled={acting} onClick={()=>void ready()}>{fr?'Je suis prêt':'I’m ready'}</button>}
+     {action==='solo'&&<button type="button" className="primary" disabled={acting} onClick={()=>void ready()}>{fr?'Jouer maintenant (adversaire dirigé par l’IA)':'Play now (opponent coached by AI)'}</button>}
+     {action==='solo'&&<p className="league-note">{fr?'Votre adversaire ne s’est pas présenté à temps. Son équipe jouera quand même, dirigée par l’IA.':'Your opponent didn’t show up in time. Their team still plays, with the AI calling plays.'}</p>}
      {action==='waiting'&&<p className="league-note" role="status">{next?.readyOpponent?(fr?'Les deux équipes sont prêtes…':'Both teams ready…'):(fr?'En attente de l’adversaire (15 min).':'Waiting for your opponent (15 min).')}</p>}
      {action==='play'&&next&&<button type="button" className="primary" onClick={()=>onPlay!({invitationId:next.matchId!,homeTeam:name(next.home),awayTeam:name(next.away)})}>{next.status==='live'?(fr?'Reprendre le match':'Resume game'):(fr?'Jouer le match':'Play game')}</button>}
+     {(action==='ready'||action==='waiting')&&next?.deadline&&<p className="league-note">{fr?'Date limite : ':'Deadline: '}{date(next.deadline)}{fr?' — ensuite, vous pourrez jouer contre l’IA.':' — after that you can play their AI-coached team.'}</p>}
      {action==='ready'&&<p className="league-note">{next?.readyOpponent?(fr?'Votre adversaire est prêt.':'Your opponent is ready.'):(fr?'Le match commence quand les deux entraîneurs sont prêts.':'The game starts when both coaches are ready.')}</p>}
      {actionError&&<p role="alert">{actionError}</p>}
     </div>

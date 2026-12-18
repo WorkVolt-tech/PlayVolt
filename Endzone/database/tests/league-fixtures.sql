@@ -112,9 +112,36 @@ do $$declare r2 uuid;begin
  select (x->>'matchId')::uuid into r2 from jsonb_array_elements(public.endzone_league_overview(null)->'fixtures') x where (x->>'round')::int=2 and (x->>'mine')::boolean;
  begin perform public.endzone_ready_league_fixture(r2);raise exception 'skipped earlier fixture';exception when others then if sqlerrm<>'EARLIER_FIXTURE_REQUIRED' then raise;end if;end;
 end$$;
+-- Deadline. (Before it, one-sided ready opens nothing: covered by game A above.)
+reset role;
+do $$declare d timestamptz;r2 timestamptz;begin
+ d:=endzone_private.endzone_league_fixture_deadline(current_setting('endzone.b')::uuid);
+ select min(not_before) into r2 from endzone_private.endzone_season_fixtures where round_no=2;
+ -- Round 2 was opened early above, so game B's deadline is capped by it (earlier than 24h).
+ if d<>r2 then raise exception 'deadline not capped by next round: % vs %',d,r2;end if;
+ if endzone_private.endzone_league_fixture_deadline(current_setting('endzone.later')::uuid)>(select ends_at from endzone_private.endzone_world_years where closed_at is null) then raise exception 'deadline after year end';end if;
+ -- Close game B's window and clear readiness; its deadline has now passed.
+ update endzone_private.endzone_match_invitations set expires_at=clock_timestamp()-interval '1 minute' where invitation_id=current_setting('endzone.b')::uuid;
+ delete from endzone_private.endzone_league_fixture_ready;
+end$$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub',current_setting('endzone.b_home'),true);
+do $$declare j jsonb;f jsonb;begin
+ select x into f from jsonb_array_elements(public.endzone_league_overview(null)->'fixtures') x where x->>'matchId'=current_setting('endzone.b');
+ if f->>'deadline' is null or (f->>'deadline')::timestamptz>clock_timestamp() then raise exception 'deadline in overview %',f;end if;
+ -- Alone after the deadline: the start window opens without the opponent.
+ j:=public.endzone_ready_league_fixture(current_setting('endzone.b')::uuid);
+ if not (j->>'startable')::boolean or (j->>'readyOpponent')::boolean then raise exception 'solo start after deadline %',j;end if;
+end$$;
 reset role;
 do $$begin
- if has_function_privilege('anon','public.endzone_ready_league_fixture(uuid)','execute') or has_function_privilege('authenticated','endzone_private.endzone_league_fixture_extra(uuid,uuid)','execute')
+ if (select expires_at from endzone_private.endzone_match_invitations where invitation_id=current_setting('endzone.b')::uuid)<=clock_timestamp() then raise exception 'solo window not open';end if;
+ perform endzone_private.endzone_prepare_accepted_match(current_setting('endzone.b')::uuid);
+ if (select status from endzone_private.endzone_match_rosters where match_id=current_setting('endzone.b')::uuid)<>'locked' then raise exception 'solo roster not locked';end if;
+end$$;
+reset role;
+do $$begin
+ if has_function_privilege('anon','public.endzone_ready_league_fixture(uuid)','execute') or has_function_privilege('authenticated','endzone_private.endzone_league_fixture_extra(uuid,uuid)','execute') or has_function_privilege('authenticated','endzone_private.endzone_league_fixture_deadline(uuid)','execute')
   or has_table_privilege('authenticated','endzone_private.endzone_league_fixture_ready','select') then raise exception 'unsafe grant';end if;
 end$$;
 rollback;

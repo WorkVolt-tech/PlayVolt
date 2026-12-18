@@ -4,6 +4,9 @@
 -- settlement, receipts and the calendar's fixture guard all apply unchanged.
 -- Flow: each coach taps Ready once the round is open; when both are ready within 15
 -- minutes the server records an accepted invitation with the usual 15-minute start window.
+-- Deadline (Step 33): after a fixture's deadline one ready coach is enough; the absent
+-- coach's side is called by the runtime's existing AI fallback, so the game is still a real
+-- settled match and season completion, payroll and rollover work unchanged.
 begin;
 create table endzone_private.endzone_league_fixture_ready(
  match_id uuid not null references endzone_private.endzone_season_fixtures(match_id) on delete cascade,
@@ -14,10 +17,21 @@ create table endzone_private.endzone_league_fixture_ready(
 alter table endzone_private.endzone_league_fixture_ready enable row level security;
 revoke all on endzone_private.endzone_league_fixture_ready from public,anon,authenticated;
 
+-- Provisional: 24 hours after the round opens, but never after either team's next fixture
+-- opens or the open world year ends.
+create function endzone_private.endzone_league_fixture_deadline(p_match uuid) returns timestamptz
+language sql stable security definer set search_path='' as $$
+ select least(f.not_before+interval '24 hours',
+  coalesce((select min(n.not_before) from endzone_private.endzone_season_fixtures n where n.season_id=f.season_id and n.round_no>f.round_no
+   and (n.home_user in(f.home_user,f.away_user) or n.away_user in(f.home_user,f.away_user))),'infinity'::timestamptz),
+  coalesce((select y.ends_at from endzone_private.endzone_world_years y where y.closed_at is null and f.not_before>=y.starts_at and f.not_before<y.ends_at),'infinity'::timestamptz))
+ from endzone_private.endzone_season_fixtures f where f.match_id=p_match
+$$;
+
 -- Per-viewer play state, merged into the caller's own fixtures by endzone_league_overview.
 create or replace function endzone_private.endzone_league_fixture_extra(p_match uuid,p_viewer uuid) returns jsonb
 language sql stable security definer set search_path='' as $$
- select jsonb_build_object('matchId',f.match_id,
+ select jsonb_build_object('matchId',f.match_id,'deadline',endzone_private.endzone_league_fixture_deadline(f.match_id),
   'readyMe',exists(select 1 from endzone_private.endzone_league_fixture_ready r where r.match_id=f.match_id and r.user_id=p_viewer and r.ready_at>clock_timestamp()-interval '15 minutes'),
   'readyOpponent',exists(select 1 from endzone_private.endzone_league_fixture_ready r where r.match_id=f.match_id and r.user_id<>p_viewer and r.ready_at>clock_timestamp()-interval '15 minutes'),
   'startable',exists(select 1 from endzone_private.endzone_match_invitations i left join endzone_private.endzone_match_rosters m on m.match_id=i.invitation_id
@@ -52,8 +66,10 @@ begin
  if had_inv and inv.status='accepted' and inv.expires_at>clock_timestamp() then return endzone_private.endzone_league_fixture_extra(p_match,u);end if;
  insert into endzone_private.endzone_league_fixture_ready(match_id,user_id) values(p_match,u)
  on conflict(match_id,user_id) do update set ready_at=clock_timestamp();
- if exists(select 1 from endzone_private.endzone_league_fixture_ready where match_id=p_match and user_id=other and ready_at>clock_timestamp()-interval '15 minutes') then
-  -- Both coaches are here: open the normal 15-minute start window.
+ if exists(select 1 from endzone_private.endzone_league_fixture_ready where match_id=p_match and user_id=other and ready_at>clock_timestamp()-interval '15 minutes')
+  or clock_timestamp()>=endzone_private.endzone_league_fixture_deadline(p_match) then
+  -- Both coaches are here, or the deadline passed and the absent side will be AI-coached:
+  -- open the normal 15-minute start window.
   perform endzone_private.endzone_check_challenge_available(f.home_user,f.away_user,p_match);
   if had_inv then
    -- An earlier window lapsed without kickoff; reopen it rather than creating a second row.
@@ -67,7 +83,7 @@ begin
  return endzone_private.endzone_league_fixture_extra(p_match,u);
 end$$;
 create function public.endzone_ready_league_fixture(p_match uuid) returns jsonb language sql security invoker set search_path='' as $$select endzone_private.endzone_ready_league_fixture(p_match)$$;
-revoke all on function endzone_private.endzone_league_fixture_extra(uuid,uuid),endzone_private.endzone_ready_league_fixture(uuid),public.endzone_ready_league_fixture(uuid) from public,anon,authenticated;
+revoke all on function endzone_private.endzone_league_fixture_deadline(uuid),endzone_private.endzone_league_fixture_extra(uuid,uuid),endzone_private.endzone_ready_league_fixture(uuid),public.endzone_ready_league_fixture(uuid) from public,anon,authenticated;
 grant execute on function endzone_private.endzone_ready_league_fixture(uuid),public.endzone_ready_league_fixture(uuid) to authenticated;
 do $$begin if exists(select 1 from pg_roles where rolname='service_role') then
  execute 'revoke all on endzone_private.endzone_league_fixture_ready from service_role';

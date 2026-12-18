@@ -90,6 +90,7 @@ try{
  await g.getByText('Finish your previous game first.',{exact:true}).waitFor();
  await g.evaluate(()=>{window.leagueFixture.failReady=false;});await g.getByRole('button',{name:'I’m ready',exact:true}).click();
  await g.getByText('Waiting for your opponent (15 min).',{exact:true}).waitFor();
+ await g.getByText('Deadline: ',{exact:false}).waitFor();
  assert.ok(await noOverflow(g),'game action overflow at 360');
  if(process.env.LEAGUE_SHOTS)await g.screenshot({path:process.env.LEAGUE_SHOTS+'/league-waiting360.png'});
  await g.evaluate(()=>window.leagueFixture.opponentArrives());
@@ -97,8 +98,15 @@ try{
  await g.getByRole('button',{name:'Play game',exact:true}).click();
  const played=await g.evaluate(()=>window.leagueFixture.played);
  assert.equal(played.invitationId,'m-next');assert.ok(played.homeTeam&&played.awayTeam&&played.homeTeam!==played.awayTeam,'team names');
+ await g.getByText('Deadline: ',{exact:false}).count();
+ // After the deadline the coach can start alone; the absent side is AI-coached.
+ await g.evaluate(()=>window.leagueFixture.deadlinePasses());
+ await g.getByRole('button',{name:'League: schedule and standings',exact:true}).click();await g.getByRole('button',{name:'League: schedule and standings',exact:true}).click();
+ await g.getByRole('button',{name:'Play now (opponent coached by AI)',exact:true}).click();
+ await g.getByRole('button',{name:'Play game',exact:true}).waitFor();
+ assert.ok(await noOverflow(g),'solo action overflow at 360');
  // Athletes (no onPlay) never see game actions.
  assert.equal(await m.getByRole('button',{name:'I’m ready',exact:true}).count(),0);
  if(process.env.LEAGUE_SHOTS){for(const [n,p] of [['m360',m],['land',l],['desk-fr',d]])await p.screenshot({path:process.env.LEAGUE_SHOTS+'/league-'+n+'.png'});}
- console.log('League browser fixture passed: ready/wait/play handshake, create/lobby/start, join with bad and good code, leave, lazy load, standings, mine highlight, schedule rounds, no-contest, season switch, empty and activation states, French, 360/landscape/desktop fit.');
+ console.log('League browser fixture passed: ready/wait/play handshake, deadline solo start, create/lobby/start, join with bad and good code, leave, lazy load, standings, mine highlight, schedule rounds, no-contest, season switch, empty and activation states, French, 360/landscape/desktop fit.');
 }finally{if(browser)await browser.close();server.kill();}
