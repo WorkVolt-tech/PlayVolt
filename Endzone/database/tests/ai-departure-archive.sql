@@ -25,9 +25,9 @@ begin
  foreach team in array array[u,v] loop
   select * into r from public.endzone_roster_players where user_id=team and slot=1;
   select identity_id into id from endzone_private.endzone_ai_sponsor_profiles where coach_user=team and roster_slot=1;
-  perform endzone_private.commit_health(team,'ai',1,r.health_revision,m,'exposure',jsonb_set(r.health,'{fatigue}','10'));
+  perform endzone_private.commit_health(team,'ai',1,r.health_revision,m,'exposure',jsonb_set(jsonb_set(r.health,'{fatigue}','10'),'{lastExposure}','1'));
   insert into endzone_private.endzone_match_player_receipts(match_id,player_id,team,player_kind,user_id,slot,plays,xp_awarded,previous_revision,revision,health_before,health_after)
-  values(m,m::text||':'||case when team=u then 'home' else 'away' end||':1',case when team=u then 'home' else 'away' end,'ai',team,1,12,0,r.health_revision,r.health_revision+1,r.health,jsonb_set(r.health,'{fatigue}','10'));
+  values(m,m::text||':'||case when team=u then 'home' else 'away' end||':1',case when team=u then 'home' else 'away' end,'ai',team,1,12,0,r.health_revision,r.health_revision+1,r.health,jsonb_set(jsonb_set(r.health,'{fatigue}','10'),'{lastExposure}','1'));
   insert into endzone_private.endzone_ai_personal_assets(identity_id,asset_kind,asset_id,paid_money_cents,paid_credits) values(id,'vehicle','motori-city',800000,0);
   insert into endzone_private.endzone_ai_spending_reviews(identity_id,match_id) values(id,m);
   update endzone_private.endzone_ai_sponsor_profiles set credits=250 where identity_id=id;
@@ -52,7 +52,7 @@ begin
  if j->'legacy'->>'reason'<>'human_signing' or (j->'legacy'->>'careerSalaryCents')::bigint<=0 or (j->'legacy'->>'verifiedGames')::int<>1 or (j->'legacy'->>'totalPlays')::int<>12 or (j->'legacy'->>'credits')::int<>250 or jsonb_array_length(j->'history'->'assets')<>1 or jsonb_array_length(j->'history'->'spendingReviews')<>1 or jsonb_array_length(j->'history'->'salary')<>1 or jsonb_array_length(j->'history'->'matches')<>1 then raise exception 'signing archive %',j;end if;
  if jsonb_array_length(public.endzone_ai_departure_list(null))<>1 or jsonb_array_length(public.endzone_ai_departure_list(id))<>0 then raise exception 'departure pagination';end if;
  dst:=(public.endzone_trade_teams(null)->0->>'teamId')::uuid;
- perform public.endzone_propose_trade(c,dst,0,t);
+ perform public.endzone_propose_trade(c,dst,5000000,t);
 end$$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
 do $$begin
