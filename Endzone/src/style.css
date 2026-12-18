@@ -38,4 +38,10 @@
 .league-note{color:#afc3d6;font-size:12px}
 .league-rounds{list-style:none;padding:0;margin:6px 0;max-height:min(52vh,440px);overflow-y:auto}.league-rounds h3{font-size:14px;margin:8px 0 4px;color:#73eaff}
 .league-rounds ul{list-style:none;padding:0;margin:0}.league-rounds li li{padding:8px 4px;border-bottom:1px solid rgba(160,180,205,.24);display:grid;gap:2px;overflow-wrap:anywhere}.league-rounds small{color:#afc3d6}
+.league-setup,.league-lobby{margin:8px 0}.league-form{display:grid;gap:8px}.league-form label{display:grid;gap:4px;text-align:left;font-size:14px;color:#afc3d6}
+.league-form input,.league-form select{background:#0c2033;color:#edf6ff;border:1px solid #36536a;border-radius:8px;padding:10px;font:inherit;min-width:0}
+.league-lobby h3{margin:4px 0 8px}.league-code{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:6px 0}.league-code span{color:#afc3d6;font-size:13px;width:100%}
+.league-code strong{font-size:clamp(22px,7vw,30px);letter-spacing:.08em;color:#73eaff;font-variant-numeric:tabular-nums}
+.league-members{list-style:none;padding:0;margin:8px 0;text-align:left}.league-members li{padding:8px 4px;border-bottom:1px solid rgba(160,180,205,.24);overflow-wrap:anywhere}.league-members small{color:#afc3d6}
+.league-lobby>button,.league-form button{width:100%;margin-top:6px}.league-confirm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin-top:6px}
 

@@ -43,3 +43,34 @@ describe('league view',()=>{
   expect(statusLabel({...fx(1,'a','b','final',false,[1,0]),forfeit:true},'en')).toContain('forfeit');
  });
 });
+
+import {formatCode,leagueError,schedulePreview,startBlocker,validSnapshot,type LeagueInfo} from './leagueView';
+const league=(over:Partial<LeagueInfo>={}):LeagueInfo=>({leagueId:'l',name:'Friday Night',status:'open',format:'single',maxTeams:8,isOwner:true,inviteCode:'ABCDE23456',seasonId:null,seasonCompleted:null,
+ members:[{teamId:'a',name:'A',color:'#123456',owner:true,me:true}],...over});
+describe('league setup view',()=>{
+ it('validates snapshots and hides codes once started',()=>{
+  expect(validSnapshot({coach:true,active:league(),recent:[]})).toBe(true);
+  expect(validSnapshot({coach:false,active:null,recent:[]})).toBe(true);
+  expect(validSnapshot({coach:true,active:league({status:'started',inviteCode:'ABCDE23456',seasonId:'s'}),recent:[]})).toBe(false);
+  expect(validSnapshot({coach:true,active:league({inviteCode:'abcde23456'}),recent:[]})).toBe(false);
+  expect(validSnapshot({coach:true,active:league({inviteCode:'ABCDE1O456'}),recent:[]})).toBe(false);
+ });
+ it('formats the code and explains a disabled Start',()=>{
+  expect(formatCode('ABCDE23456')).toBe('ABCDE-23456');
+  expect(startBlocker(league(),'en')).toBe('Need at least 2 teams.');
+  expect(startBlocker(league({members:[...league().members,{teamId:'b',name:'B',color:'#654321',owner:false,me:false}]}),'en')).toBeNull();
+  expect(startBlocker(league({isOwner:false}),'fr')).toContain('organisateur');
+ });
+ it('previews the generated schedule like the server',()=>{
+  expect(schedulePreview(3,'single')).toEqual({rounds:3,games:3});
+  expect(schedulePreview(4,'single')).toEqual({rounds:3,games:6});
+  expect(schedulePreview(5,'double')).toEqual({rounds:10,games:20});
+  expect(schedulePreview(16,'double')).toEqual({rounds:30,games:240});
+  expect(schedulePreview(1,'single')).toEqual({rounds:0,games:0});
+ });
+ it('maps server errors to plain sentences',()=>{
+  expect(leagueError('LEAGUE_FULL','en')).toBe('That league is full.');
+  expect(leagueError('P0001: SEASON_WINDOW_TOO_SHORT','fr')).toContain('Pas assez de temps');
+  expect(leagueError(undefined,'en')).toBe('Action not confirmed. Retry.');
+ });
+});

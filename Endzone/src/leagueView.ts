@@ -52,3 +52,50 @@ export function rounds(fixtures:LeagueFixture[]){
  for(const f of fixtures){const last=out[out.length-1];if(last&&last.round===f.round)last.games.push(f);else out.push({round:f.round,games:[f]});}
  return out;
 }
+
+// League setup (endzone_league_snapshot and its commands).
+export type LeagueMember={teamId:string;name:string;color:string;owner:boolean;me:boolean};
+export type LeagueInfo={leagueId:string;name:string;status:'open'|'started'|'closed';format:'single'|'double';maxTeams:number;isOwner:boolean;inviteCode:string|null;seasonId:string|null;seasonCompleted:boolean|null;members:LeagueMember[]};
+export type LeagueSnapshot={coach:boolean;active:LeagueInfo|null;recent:LeagueInfo[]};
+const info=(v:unknown):v is LeagueInfo=>{
+ const l=v as LeagueInfo;
+ return !!l&&typeof l==='object'&&str(l.leagueId)&&str(l.name)&&['open','started','closed'].includes(l.status)&&['single','double'].includes(l.format)&&int(l.maxTeams)&&typeof l.isOwner==='boolean'
+  &&(l.inviteCode===null||/^[A-HJ-NP-Z2-9]{10}$/.test(l.inviteCode))&&(l.inviteCode===null)===(l.status!=='open')&&Array.isArray(l.members)
+  &&l.members.every(m=>m&&str(m.teamId)&&str(m.name)&&typeof m.owner==='boolean'&&typeof m.me==='boolean');
+};
+export function validSnapshot(d:unknown):d is LeagueSnapshot{
+ const s=d as LeagueSnapshot;
+ return !!s&&typeof s==='object'&&typeof s.coach==='boolean'&&(s.active===null||info(s.active))&&Array.isArray(s.recent)&&s.recent.every(info);
+}
+/** XXXXX-XXXXX for reading aloud; the server accepts it with or without the dash. */
+export const formatCode=(c:string)=>c.slice(0,5)+'-'+c.slice(5);
+/** Why Start is disabled, or null when the organiser can start. */
+export function startBlocker(l:LeagueInfo,lang:Lang){
+ const fr=lang==='fr';
+ if(!l.isOwner)return fr?'En attente de l’organisateur.':'Waiting for the organiser to start.';
+ if(l.members.length<2)return fr?'Il faut au moins 2 équipes.':'Need at least 2 teams.';
+ return null;
+}
+/** Rounds and games the server will generate (circle method, bye for odd counts). */
+export function schedulePreview(teams:number,format:'single'|'double'){
+ if(teams<2)return {rounds:0,games:0};
+ const half=teams%2?teams:teams-1,games=teams*(teams-1)/2;
+ return format==='double'?{rounds:half*2,games:games*2}:{rounds:half,games};
+}
+const ERRORS:Record<string,[string,string]>={
+ LEAGUE_CODE_INVALID:['That code is not an open league.','Ce code ne correspond à aucune ligue ouverte.'],
+ JOIN_RATE_LIMITED:['Too many wrong codes. Try again in an hour.','Trop de codes erronés. Réessayez dans une heure.'],
+ LEAGUE_FULL:['That league is full.','Cette ligue est complète.'],
+ LEAGUE_ALREADY_ACTIVE:['Your team is already in a league.','Votre équipe fait déjà partie d’une ligue.'],
+ LEAGUE_TOO_SMALL:['Need at least 2 teams.','Il faut au moins 2 équipes.'],
+ LEAGUE_STARTED:['The season has started; you can’t leave now.','La saison a commencé; impossible de quitter.'],
+ WORLD_YEAR_NOT_OPEN:['The league year is closed. Try again when the new year opens.','L’année de ligue est fermée. Réessayez à l’ouverture de la nouvelle année.'],
+ SEASON_WINDOW_TOO_SHORT:['Not enough time left this year for that schedule. Try single round robin or fewer teams.','Pas assez de temps cette année pour ce calendrier. Essayez un seul aller ou moins d’équipes.'],
+ TEAM_WORLD_YEAR_ALREADY_USED:['A team already played a season this year.','Une équipe a déjà joué une saison cette année.'],
+ TEAM_SEASON_ACTIVE:['A team is still in an unfinished season.','Une équipe est encore dans une saison non terminée.'],
+ INVALID_LEAGUE:['Name must be 3–40 characters.','Le nom doit compter de 3 à 40 caractères.'],
+};
+export function leagueError(code:string|undefined,lang:Lang){
+ const e=code&&Object.keys(ERRORS).find(k=>code.includes(k));
+ return e?ERRORS[e][lang==='fr'?1:0]:(lang==='fr'?'Action non confirmée. Réessayez.':'Action not confirmed. Retry.');
+}

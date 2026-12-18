@@ -1,22 +1,24 @@
 import React,{useEffect,useState} from 'react';
 import {db} from './db';
-import {diff,nextGame,pct,record,rounds,statusLabel,validOverview,type Lang,type LeagueOverview as Overview} from './leagueView';
+import {diff,nextGame,pct,record,rounds,statusLabel,validOverview,validSnapshot,type Lang,type LeagueOverview as Overview,type LeagueSnapshot} from './leagueView';
+import {LeagueSetup} from './LeagueSetup';
 
 /** Read-only league schedule and standings for the caller's team(s). */
 export function LeagueOverview({lang}:{lang:Lang}){
  const fr=lang==='fr';
  const [open,setOpen]=useState(false),[tab,setTab]=useState<'standings'|'schedule'>('standings'),[season,setSeason]=useState<string|null>(null);
- const [data,setData]=useState<Overview|null>(null),[state,setState]=useState<'loading'|'ready'|'missing'|'error'>('loading'),[reload,setReload]=useState(0);
+ const [data,setData]=useState<Overview|null>(null),[state,setState]=useState<'loading'|'ready'|'missing'|'error'>('loading'),[reload,setReload]=useState(0),[snap,setSnap]=useState<LeagueSnapshot|null>(null);
  useEffect(()=>{
   if(!open)return;
   let live=true;setState('loading');
   void (async()=>{
    try{
-    const {data:d,error}=await db.rpc('endzone_league_overview',{p_season:season});
+    // League setup is optional: an older database without it still shows the schedule.
+    const [{data:d,error},s]=await Promise.all([db.rpc('endzone_league_overview',{p_season:season}),db.rpc('endzone_league_snapshot',{})]);
     if(!live)return;
     if(error){setState(['PGRST202','42883'].includes(error.code)?'missing':'error');return;}
     if(!validOverview(d)){setState('error');return;}
-    setData(d);setState('ready');
+    setSnap(!s.error&&validSnapshot(s.data)?s.data:null);setData(d);setState('ready');
    }catch{if(live)setState('error');}
   })();
   return()=>{live=false;};
@@ -32,8 +34,9 @@ export function LeagueOverview({lang}:{lang:Lang}){
    {state==='missing'&&<p>{fr?'Activation de la base requise.':'League requires database activation.'}</p>}
    {state==='error'&&<p role="alert">{fr?'Ligue indisponible.':'League unavailable.'}</p>}
    {(state==='missing'||state==='error')&&<button type="button" onClick={()=>setReload(x=>x+1)}>{fr?'Réessayer':'Retry'}</button>}
-   {state==='ready'&&data&&!data.season&&<p>{fr?'Aucune saison de ligue pour l’instant. Votre calendrier apparaîtra ici.':'No league season yet. Your schedule will appear here.'}</p>}
-   {state==='ready'&&data?.season&&<>
+   {state==='ready'&&snap?.coach&&(!snap.active||snap.active.status==='open')&&<LeagueSetup lang={lang} snapshot={snap} onChange={x=>{setSnap(x);if(x.active?.status==='started'){setSeason(null);setReload(n=>n+1);}}}/>}
+   {state==='ready'&&data&&!data.season&&!snap?.active&&<p>{fr?'Aucune saison de ligue pour l’instant. Votre calendrier apparaîtra ici.':'No league season yet. Your schedule will appear here.'}</p>}
+   {state==='ready'&&data?.season&&snap?.active?.status!=='open'&&<>
     <div className="league-head">
      {data.seasons.length>1
       ?<label>{fr?'Saison':'Season'} <select value={data.season.id} onChange={e=>setSeason(e.target.value)}>{data.seasons.map(s=><option key={s.id} value={s.id}>{s.name}{s.completed?(fr?' (terminée)':' (completed)'):''}</option>)}</select></label>

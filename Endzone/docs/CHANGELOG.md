@@ -183,3 +183,6 @@
 ## 0.1.57 — League schedule and standings (Step 30)
 - Staged read-only owner-scoped league overview: season list, schedule by round with official scores, no-contest/postponed/live states, standings from official results only, opaque team IDs. Bilingual one-column League panel for coaches and contracted athletes with Standings/Schedule tabs, next-game line, season selector and activation fallback. Shared DB not activated.
 
+## 0.1.58 — League scheduler (Step 31)
+- Staged coach-created private leagues: create with name, size and format, join by invite code, lobby with copy code and member list, organiser Start/Cancel, member Leave before kickoff. Server-generated round robin fitted into the open world year. League panel shows create/join or the lobby until the season starts, then standings and schedule. Owner request logged: arcade-style theme matching the logo, for the later visual pass.
+

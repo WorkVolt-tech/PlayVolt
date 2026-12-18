@@ -48,6 +48,40 @@ try{
  await d.getByRole('tab',{name:'Calendrier',exact:true}).click();await d.getByRole('heading',{name:'Ronde 1',exact:true}).waitFor();
  await d.getByText('Sans résultat (médical)',{exact:true}).waitFor();
  assert.ok(await noOverflow(d),'desktop overflow');
+ // Coach setup: create, lobby with code, Start blocked then allowed, season appears.
+ const c=await page({width:360,height:640},'?setup=1');
+ await c.getByRole('button',{name:'League: schedule and standings',exact:true}).click();
+ await c.getByRole('tab',{name:'Create league',exact:true}).waitFor();
+ assert.ok(await c.getByRole('button',{name:'Create',exact:true}).isDisabled(),'create enabled without name');
+ await c.getByLabel('League name').fill('Friday Night');await c.getByLabel('Max teams').selectOption('4');
+ await c.getByRole('button',{name:'Create',exact:true}).click();
+ await c.getByLabel('Invite code').filter({hasText:'ABCDE-23456'}).waitFor();
+ assert.ok(await c.getByRole('button',{name:'Start season',exact:true}).isDisabled(),'start enabled alone');
+ await c.getByText('Need at least 2 teams.',{exact:true}).waitFor();
+ assert.equal(await c.locator('.league-table').count(),0,'standings shown in lobby');
+ assert.equal(await c.getByText('No league season yet.',{exact:false}).count(),0,'empty-season text shown in lobby');
+ assert.ok(await noOverflow(c),'lobby overflow at 360');
+ if(process.env.LEAGUE_SHOTS)await c.screenshot({path:process.env.LEAGUE_SHOTS+'/league-lobby360.png'});
+ // A retry after a lost reply must reuse the same request ID.
+ const createCalls=await c.evaluate(()=>window.leagueFixture.calls.filter(x=>x[0]==='endzone_create_league').map(x=>x[1].p_request));
+ assert.equal(createCalls.length,1);
+ await c.evaluate(()=>window.leagueFixture.addMember());
+ await c.getByRole('button',{name:'League: schedule and standings',exact:true}).click();await c.getByRole('button',{name:'League: schedule and standings',exact:true}).click();
+ await c.getByText('Comets with a Very Long Franchise Name',{exact:true}).waitFor();
+ await c.getByRole('button',{name:'Start season',exact:true}).click();
+ await c.locator('.league-table tbody tr').first().waitFor();
+ assert.equal(await c.getByText('ABCDE-23456').count(),0,'code still shown after start');
+ // Join flow with a wrong then a right code (non-organiser waits).
+ const j=await page({width:390,height:844},'?setup=1');
+ await j.getByRole('button',{name:'League: schedule and standings',exact:true}).click();
+ await j.getByRole('tab',{name:'Join league',exact:true}).click();
+ await j.getByLabel('Invite code').fill('zzzzz-zzzzz');await j.getByRole('button',{name:'Join',exact:true}).click();
+ await j.getByText('That code is not an open league.',{exact:true}).waitFor();
+ await j.getByLabel('Invite code').fill('qwert-23456');await j.getByRole('button',{name:'Join',exact:true}).click();
+ await j.getByText('Waiting for the organiser to start.',{exact:true}).waitFor();
+ assert.equal(await j.getByRole('button',{name:'Start season',exact:true}).count(),0,'non-organiser can start');
+ await j.getByRole('button',{name:'Leave league',exact:true}).click();await j.getByRole('button',{name:'Yes',exact:true}).click();
+ await j.getByRole('tab',{name:'Create league',exact:true}).waitFor();
  if(process.env.LEAGUE_SHOTS){for(const [n,p] of [['m360',m],['land',l],['desk-fr',d]])await p.screenshot({path:process.env.LEAGUE_SHOTS+'/league-'+n+'.png'});}
- console.log('League browser fixture passed: lazy load, standings, mine highlight, schedule rounds, no-contest, season switch, empty and activation states, French, 360/landscape/desktop fit.');
+ console.log('League browser fixture passed: create/lobby/start, join with bad and good code, leave, lazy load, standings, mine highlight, schedule rounds, no-contest, season switch, empty and activation states, French, 360/landscape/desktop fit.');
 }finally{if(browser)await browser.close();server.kill();}
