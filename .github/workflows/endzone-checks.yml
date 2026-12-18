@@ -43,6 +43,10 @@ jobs:
       - name: Install Chromium smoke runner
         if: github.ref == 'refs/heads/endzone-preview'
         run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Career inbox mobile and desktop browser fixture
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 3
+        run: node tests/career-inbox-browser.mjs
       - name: Live preview mobile and desktop browser integration
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 4
@@ -194,6 +198,9 @@ jobs:
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/ai-free-agent-negotiation.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/ai-free-agency.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/career-notifications-staging.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/career-notifications.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/career-notifications-sponsors-staging.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/career-notifications-sponsors.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/career-notifications.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/ai-free-agent-negotiation.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/ai-departure-archive.sql

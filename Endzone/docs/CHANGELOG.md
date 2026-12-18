@@ -176,3 +176,7 @@
 
 ## 0.1.55 — Career gameplay interface
 - 126 prior tests/build, isolated SQL and guest multiplayer passed. Added registered match scoreboard, field/replay, play choices, reconnect polling, result/settlement status and acknowledgment guard. New tests pending; live career flag remains off.
+
+## 0.1.56 — Career notifications and inbox (Step 29)
+- Staged private transaction-bound career inbox for coaches and athletes: applications, offers, contracts, salary and release payments, match invitations and results, athlete match reports, renewals, trades, AI payroll/renewals/free agents, retirements, team gear offers and answers, sponsor signings/bonuses/expiries, lifestyle deals and season schedules. Dedup per event, owner-only paging, unread filter, mark one/all read. Bilingual inbox panel with unread count, 45-second visible polling and activation fallback. Fixed inbox splitting into columns above 360px wide. Shared DB not activated.
+
