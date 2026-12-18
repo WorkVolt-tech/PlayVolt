@@ -207,3 +207,6 @@
 ## 0.1.65 — Background league runner (Step 37)
 - League games that neither coach started are kicked off automatically after the deadline, with both teams coached by the AI (either coach can still jump in and take over). Playoff brackets now seed, move to the next round and crown the champion on their own, without anyone opening the League panel. Runs every 5 minutes once the career runtime is switched on.
 
+## 0.1.66 — Athlete league notices (Step 38)
+- Athletes signed to a league team now get their team's league notices too (replay scheduled, game voided, playoff berth, missed playoffs, eliminated, champion), labelled with the athlete and team name, in English and French.
+

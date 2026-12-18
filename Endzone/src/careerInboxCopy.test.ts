@@ -59,3 +59,13 @@ describe('league notices',()=>{
  });
 });
 
+describe('athlete league notices',()=>{
+ it('labels the athlete and their team, coach wording unchanged',()=>{
+  expect(describeNotice(notice('playoff_berth',{league:'Summer',seed:1,opponent:'Eagles',opponentSeed:4,home:true,athlete:true,name:'Sam Rivers',team:'Bears'}),'en'))
+   .toEqual({title:'Playoff berth clinched',detail:'Sam Rivers (Bears) · Summer · Seed 1 · vs Eagles (4)'});
+  expect(describeNotice(notice('league_champion',{league:'Été',champion:'Bears',won:true,athlete:true,name:'Sam Rivers',team:'Bears'}),'fr'))
+   .toEqual({title:'Champions de la ligue!',detail:'Sam Rivers (Bears) · Été · Bears'});
+  expect(describeNotice(notice('league_void',{league:'Summer',opponent:'Comets'}),'en').detail).toBe('Summer · vs Comets · no result');
+ });
+});
+

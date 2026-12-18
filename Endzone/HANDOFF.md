@@ -537,3 +537,9 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 298 unit tests, build, 153-step disposable DB chain. Pushed CI: run 50375595257 on 32859a09, check and career-db success; Cloudflare Pages preview success.
 - Not done: Worker not redeployed (cron inactive on the preview until the isolated Worker is redeployed with the career flag, bridge binding and secret, which also needs the shared DB activation approval); unattended games use the normal 45s per-play deadline, so a fully AI game takes a while (shorter unattended pacing is a balance decision); athletes still not notified of league events.
 - Next: athlete league notices (contracted athletes hear about their team's berth/elimination/champion), or any owner feedback on the arcade theme.
+
+### 2026-12-18 — Athlete league notices (Step 38)
+- league-notices-staging.sql: endzone_notify_league_team fans each team-level league notice out to the coach (unchanged payload/key) and every contracted human athlete of that team (key :athlete:<slot>, payload + athlete/name/team). All nine league emit sites use it. careerInboxCopy prefixes athlete notices with "Name (Team) · ".
+- tests/league-notices.sql now signs athlete account 1 to Bears through the real recruitment flow (list → apply → propose → agree → sign) before the league: athlete gets berth (seed 1, own key), void and champion (won) notices with names, nothing about other teams; coach payloads unchanged; counts updated (berths 5, champion 6). Mutation (no athlete fan-out) fails. Unit copy test added.
+- Local evidence: 299 unit tests, build, 153-step disposable DB chain, inbox browser fixture. Pushed CI: pending at time of writing.
+- Next: no further league slice is unblocked without activation; remaining open items are owner decisions (unattended pacing to-do, DB activation) or larger phases (P16 ranked/divisions, P13 facilities, P17 co-op/TV).

@@ -34,7 +34,8 @@ export function describeNotice(n:Notice,lang:Lang):{title:string;detail:string}{
  // Sponsor subject: slot 0 is the franchise, 1–3 an athlete.
  const subject=p.slot===0?(fr?'Équipe':'Team'):name;
  // League notices: league name, home/away against the opponent, playoff round name.
- const league=String(p.league??(fr?'Ligue':'League'));
+ // Athletes get their team's league notices, labelled with the athlete and team.
+ const league=(p.athlete===true?String(p.name??'')+' ('+String(p.team??'')+') · ':'')+String(p.league??(fr?'Ligue':'League'));
  const vsAt=' · '+(p.home===false?'@ ':'vs ')+String(p.opponent??'');
  const roundName=typeof p.playoffRound==='number'?roundLabel(0,p.playoffRound,typeof p.rounds==='number'?p.rounds:p.playoffRound,lang):'';
  switch(n.kind){

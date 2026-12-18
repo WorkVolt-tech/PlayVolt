@@ -16,6 +16,17 @@ select public.endzone_create_career('coach','Coach E','Eagles E','#fedcba','QB',
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',true);
 select public.endzone_create_career('coach','Coach F','Falcons F','#0a0b0c','QB',1);
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+-- Athlete account 1 signs with Bears B (Step 38: contracted athletes follow their team).
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_create_career('athlete','Signed Athlete','','#123456','QB',1);
+select public.endzone_list_free_agent(1,100000000,true);
+select public.endzone_apply_team(1,(select (x->>'teamId')::uuid from jsonb_array_elements(public.endzone_recruitment_teams(null)) x where x->>'name'='Bears B'),'c1000000-0000-4000-8000-000000000003');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_propose_contract('c1000000-0000-4000-8000-000000000003','c2000000-0000-4000-8000-000000000003',0,120000000,2,0,'starter');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_respond_contract('c1000000-0000-4000-8000-000000000003','c2000000-0000-4000-8000-000000000003','agree');
+select public.endzone_sign_contract('c1000000-0000-4000-8000-000000000003','c2000000-0000-4000-8000-000000000003');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 select set_config('endzone.code',public.endzone_create_league('a3000000-0000-4000-8000-000000000003','Notice League',6,'single')->'active'->>'inviteCode',true);
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
 select public.endzone_join_league(current_setting('endzone.code'));
@@ -79,7 +90,7 @@ do $$declare p jsonb;begin
  if (p->>'seed')::int<>3 or p->>'opponent'<>'Comets C' or (p->>'home')::boolean then raise exception 'dragons berth %',p;end if;
  select x into p from pg_temp.n('6','playoff_missed') x;
  if p is null or (p->>'field')::int<>4 or exists(select 1 from pg_temp.n('6','playoff_berth')) then raise exception 'falcons missed %',p;end if;
- if (select count(*) from endzone_private.endzone_career_notifications where kind='playoff_berth')<>4 or (select count(*) from endzone_private.endzone_career_notifications where kind='playoff_missed')<>1 then raise exception 'berth counts (repeat advance must not duplicate)';end if;
+ if (select count(*) from endzone_private.endzone_career_notifications where kind='playoff_berth')<>5 or (select count(*) from endzone_private.endzone_career_notifications where kind='playoff_missed')<>1 then raise exception 'berth counts (repeat advance must not duplicate)';end if;
  -- Semis: home teams win.
  perform pg_temp.play(f.match_id,21,7) from endzone_private.endzone_season_fixtures f where f.season_id=pg_temp.season() and f.playoff_round=1; -- independent games, any order
 end$$;
@@ -99,7 +110,7 @@ do $$declare p jsonb;fin uuid;begin
 end$$;
 select pg_temp.advance();
 do $$declare p jsonb;begin
- if (select count(*) from endzone_private.endzone_career_notifications where kind='league_champion')<>5 then raise exception 'champion notice to all five members';end if;
+ if (select count(*) from endzone_private.endzone_career_notifications where kind='league_champion')<>6 then raise exception 'champion notice to all five members and the contracted athlete';end if;
  select x into p from pg_temp.n('2','league_champion') x;
  if p->>'champion'<>'Bears B' or not (p->>'won')::boolean then raise exception 'bears champion %',p;end if;
  select x into p from pg_temp.n('6','league_champion') x;
@@ -107,6 +118,17 @@ do $$declare p jsonb;begin
  select x into p from pg_temp.n('3','playoff_eliminated') x;
  if p->>'by'<>'Bears B' or (p->>'playoffRound')::int<>2 or (p->>'rounds')::int<>2 then raise exception 'runner-up out %',p;end if;
  if exists(select 1 from endzone_private.endzone_career_notifications where kind in('league_replay','league_void','playoff_berth','playoff_missed','playoff_eliminated','league_champion') and payload::text ~ '10000000-0000-4000-8000') then raise exception 'account id in payload';end if;
+ -- Step 38: the contracted athlete hears about their own team, with athlete and team names.
+ select payload into p from endzone_private.endzone_career_notifications where recipient_user='10000000-0000-4000-8000-000000000001' and kind='playoff_berth';
+ if p is null or not (p->>'athlete')::boolean or p->>'name'<>'Signed Athlete' or p->>'team'<>'Bears B' or (p->>'seed')::int<>1 then raise exception 'athlete berth %',p;end if;
+ if (select event_key from endzone_private.endzone_career_notifications where recipient_user='10000000-0000-4000-8000-000000000001' and kind='playoff_berth') not like '%:athlete:1' then raise exception 'athlete key';end if;
+ select payload into p from endzone_private.endzone_career_notifications where recipient_user='10000000-0000-4000-8000-000000000001' and kind='league_champion';
+ if not (p->>'won')::boolean or p->>'name'<>'Signed Athlete' then raise exception 'athlete champion %',p;end if;
+ if not exists(select 1 from endzone_private.endzone_career_notifications where recipient_user='10000000-0000-4000-8000-000000000001' and kind='league_void') then raise exception 'athlete void notice';end if;
+ -- Only their own team's events: nothing about other teams' eliminations or missing the cut.
+ if exists(select 1 from endzone_private.endzone_career_notifications where recipient_user='10000000-0000-4000-8000-000000000001' and kind in('playoff_missed','playoff_eliminated')) then raise exception 'athlete got another team''s notice';end if;
+ -- Coaches' notices are unchanged by the athlete fan-out.
+ if exists(select 1 from endzone_private.endzone_career_notifications where recipient_user<>'10000000-0000-4000-8000-000000000001' and payload ? 'athlete') then raise exception 'coach payload changed';end if;
  -- Readable through the normal inbox RPC.
  perform set_config('role','authenticated',true);perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
  if not exists(select 1 from jsonb_array_elements(public.endzone_career_inbox(null,false)->'items') x where x->>'kind'='league_champion') then raise exception 'inbox rpc';end if;
