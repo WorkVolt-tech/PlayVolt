@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {createMatch,settle} from './football';
+import {createMatch,settle,direction} from './football';
 import {exhibitionStart} from './exhibitionScenario';
 import {simulatePlay,availableAttacks,kickBlockChance,onsideEligible} from './specialTeams';
 import {formation} from './simulation';
@@ -120,5 +120,65 @@ describe('live blocked kick returns',()=>{
   expect(settle(m,{kind:'dead-ball',spot:61,elapsed:4}).outcome).toBe('first-down');
   expect(settle(m,{kind:'turnover',spot:0,elapsed:4}).outcome).toBe('touchdown');
   expect(settle(m,{kind:'dead-ball',spot:0,elapsed:4}).outcome).toBe('safety');
+ });
+});
+
+describe('realistic normal kickoff setup and returns',()=>{
+ it('keeps the receiving team in a legal layered formation, with only two deep returners, in both directions',()=>{
+  for(const receiver of ['home','away'] as const){
+   const m=createMatch(receiver),d=direction(m.possession),goal=d===1?100:0;
+   const a=simulatePlay(m,'kickoff','zone',0,{trackContacts:true}),b=simulatePlay(m,'kickoff','zone',4);
+   expect(a.frames[0].players).toEqual(b.frames[0].players);
+   const receiving=a.frames[0].players.filter(p=>p.team===receiver);
+   expect(receiving).toHaveLength(11);
+   expect(receiving.filter(p=>(goal-p.x)*d>=15)).toHaveLength(9);
+   expect(receiving.filter(p=>(goal-p.x)*d>=0&&(goal-p.x)*d<15)).toHaveLength(2);
+   expect(receiving.every(p=>(p.x-m.ball)*d>=10)).toBe(true);
+   expect(a.frames[0].ball).toMatchObject({x:m.ball,holder:null,flight:false});
+   const arriving=a.frames.find(f=>f.tick>=42)!;
+   expect(arriving.players.filter(p=>p.team===receiver&&(goal-p.x)*d>=15).length).toBeGreaterThanOrEqual(7);
+   expect(a.contacts?.some(c=>c.intensity===.45&&c.a.startsWith('D')&&c.b.startsWith('O'))).toBe(true);
+  }
+ });
+ it('varies deep placement, produces returnable kicks more frequently than touchbacks, and retains the actual landing on touchbacks',()=>{
+  for(const receiver of ['home','away'] as const){
+   const m=createMatch(receiver),d=direction(m.possession),goal=d===1?100:0;
+   let touchbacks=0,returns=0,caughtTouchbacks=0;
+   for(let seed=0;seed<48;seed++){
+    const r=simulatePlay(m,'kickoff','zone',seed),after=settle(m,r.result);
+    expect(r.frames[0].players).toHaveLength(22);
+    if(r.events.some(e=>e.kind==='return'))returns++;
+    if(r.endReason==='touchback'){
+     touchbacks++;
+     const ball=r.frames.at(-1)!.ball;expect(after.outcome).toBe('touchback');
+     expect(after.match.ball).toBe(goal-d*25);expect(after.match.possession).toBe(receiver);
+     expect((ball.x-goal)*d).toBeGreaterThanOrEqual(-1.35);
+     expect(ball.x).not.toBe(after.match.ball);
+     if(r.events.some(e=>e.kind==='catch')){
+      caughtTouchbacks++;
+      const p=r.frames.at(-1)!.players.find(q=>q.id===ball.holder)!;
+      expect(p.team).toBe(receiver);expect(ball.x).toBe(p.x);expect(ball.y).toBe(p.y);
+     }
+    }
+   }
+   expect(touchbacks).toBeGreaterThan(0);expect(returns).toBeGreaterThan(touchbacks*2);expect(caughtTouchbacks).toBeGreaterThan(0);
+  }
+ });
+ it('permits a physical kicking-team recovery of a live untouched normal kickoff after ten yards',()=>{
+  const ratings=Object.fromEntries(Array.from({length:22},(_,i)=>i<11?['O'+(i+1),{speed:98,acceleration:98,strength:i===0?20:85,skill:i===0?15:85}]:['D'+(i-10),{speed:1,acceleration:1,strength:10,skill:10}]));
+  for(const receiver of ['home','away'] as const){
+   const m=createMatch(receiver),d=direction(m.possession);
+   const r=simulatePlay(m,'kickoff','zone',7,{ratings});
+   expect(r.result.kind).toBe('kickoff');if(r.result.kind!=='kickoff')throw Error('wrong kickoff');
+   expect(r.result.kickingRecovery).toBe(true);
+   const loose=r.frames.find(f=>f.ball.loose)!;
+   const recovery=r.events.find(e=>e.kind==='recovery')!;
+   expect(loose).toBeDefined();expect(recovery.player?.startsWith('O')).toBe(true);expect(recovery.tick).toBeGreaterThan(loose.tick);
+   expect(r.events.some(e=>e.kind==='fumble')).toBe(false);
+   expect((r.result.spot-m.ball)*d).toBeGreaterThanOrEqual(10);
+   expect(settle(m,r.result).match.possession).toBe(m.possession);
+   const frame=r.frames.at(-1)!;const holder=frame.players.find(p=>p.id===frame.ball.holder)!;
+   expect(holder.team).toBe(m.possession);expect(frame.ball.x).toBe(holder.x);
+  }
  });
 });
