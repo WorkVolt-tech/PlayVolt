@@ -114,14 +114,19 @@ try{
  assert.equal(await p.locator('.league-champion strong').textContent(),'Dragons');
  assert.equal(await p.evaluate(()=>window.leagueFixture.advanced),0,'advance called after playoffs completed');
  await p.getByRole('tab',{name:'Schedule',exact:true}).click();
- for(const h of ['Round 1','Quarterfinals','Semifinals','Final'])await p.getByRole('heading',{name:h,exact:true}).waitFor();
+ for(const h of ['Round 1','Quarterfinals','Semifinals','Final'])await p.getByRole('heading',{name:h,exact:true}).first().waitFor();
+ // Replayed quarterfinal: the no-contest says a replay is scheduled; the makeup game is tagged and does not grow the bracket.
+ await p.getByText('No contest (medical) · replay scheduled',{exact:true}).waitFor();
+ await p.getByText('Replay · Final',{exact:true}).waitFor();
+ assert.equal(await p.getByRole('heading',{name:'Quarterfinals',exact:true}).count(),2,'replay round keeps the quarterfinal name');
  assert.ok(await noOverflow(p),'playoff schedule overflow at 360');
  if(process.env.LEAGUE_SHOTS)await p.screenshot({path:process.env.LEAGUE_SHOTS+'/league-playoffs360.png'});
  const pf=await page({width:1280,height:800},'?playoffs=1&lang=fr');
  await pf.getByRole('button',{name:'Ligue : calendrier et classement',exact:true}).click();
  await pf.getByText('Champions :',{exact:false}).waitFor();
  await pf.getByRole('tab',{name:'Calendrier',exact:true}).click();
- for(const h of ['Quarts de finale','Demi-finales','Finale'])await pf.getByRole('heading',{name:h,exact:true}).waitFor();
+ for(const h of ['Quarts de finale','Demi-finales','Finale'])await pf.getByRole('heading',{name:h,exact:true}).first().waitFor();
+ await pf.getByText('Reprise · Final',{exact:true}).waitFor();
  if(process.env.LEAGUE_SHOTS){for(const [n,p] of [['m360',m],['land',l],['desk-fr',d]])await p.screenshot({path:process.env.LEAGUE_SHOTS+'/league-'+n+'.png'});}
- console.log('League browser fixture passed: playoff rounds and champion, ready/wait/play handshake, deadline solo start, create/lobby/start, join with bad and good code, leave, lazy load, standings, mine highlight, schedule rounds, no-contest, season switch, empty and activation states, French, 360/landscape/desktop fit.');
+ console.log('League browser fixture passed: playoff rounds and champion, no-contest replay labels, ready/wait/play handshake, deadline solo start, create/lobby/start, join with bad and good code, leave, lazy load, standings, mine highlight, schedule rounds, no-contest, season switch, empty and activation states, French, 360/landscape/desktop fit.');
 }finally{if(browser)await browser.close();server.kill();}

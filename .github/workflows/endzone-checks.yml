@@ -220,5 +220,8 @@ jobs:
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/league-playoffs-staging.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/league-playoffs.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/league-fixtures.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/league-replays-staging.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/league-replays.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/league-fixtures.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/league-scheduler.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/league-schedule.sql

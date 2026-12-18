@@ -195,3 +195,6 @@
 ## 0.1.61 — League playoffs (Step 34)
 - After every regular-season game has an official result, the top 2, 4 or 8 teams enter a seeded single-elimination bracket (1v8, 4v5, 3v6, 2v7; better seed at home). Playoff games are normal league games with the same Ready/deadline flow. Schedule shows Quarterfinals/Semifinals/Final, standings stay regular-season only, and the panel shows the champion. Scheduler now reserves league-year time for playoff rounds.
 
+## 0.1.62 — Medical no-contest replays (Step 35)
+- A league game that ends in a medical no-contest is replayed as a makeup game after both teams' other games (same home side, same playoff round), up to twice. After that, or when the world year has no time left, the game is voided and counts for nobody. Playoff series are decided by the replay; only a voided playoff game goes to the better seed. Seasons with replayed or voided no-contests can roll over. Schedule shows "Replay" tags and whether a no-contest was replayed or voided.
+

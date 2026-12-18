@@ -70,6 +70,11 @@ do $$declare j jsonb;s jsonb;f jsonb;t jsonb;bears text;comets text;dragons text
  if (s->2->>'losses')::int<>1 or (s->2->>'played')::int<>1 or (s->1->>'played')::int<>0 then raise exception 'no-contest counted %',s;end if;
  -- Fixtures in round order with statuses.
  f:=j->'fixtures';
+ -- With league-replays installed the no-contest also gets a makeup game as round 4.
+ if to_regproc('endzone_private.endzone_schedule_fixture_replay') is not null then
+  if jsonb_array_length(f)<>4 or not (f->3->>'replay')::boolean or f->3->>'status'<>'scheduled' or f->3->>'home'<>f->1->>'home' or f->1->>'resolution'<>'replay' then raise exception 'replay %',f;end if;
+  f:=f-3;
+ end if;
  if jsonb_array_length(f)<>3 or f->0->>'status'<>'final' or (f->0->>'homeScore')::int<>21 or (f->0->>'awayScore')::int<>14 or (f->0->>'forfeit')::boolean then raise exception 'round 1 %',f->0;end if;
  if f->1->>'status'<>'noContest' or f->1->'homeScore'<>'null'::jsonb or (f->1->>'mine')::boolean then raise exception 'round 2 %',f->1;end if;
  if f->2->>'status'<>'scheduled' or not (f->2->>'mine')::boolean or f->2->>'away'<>bears then raise exception 'round 3 %',f->2;end if;

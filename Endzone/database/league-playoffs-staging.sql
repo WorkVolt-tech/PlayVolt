@@ -53,7 +53,7 @@ $$;
 create function endzone_private.endzone_advance_league(p_league uuid) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare u uuid:=endzone_private.recruitment_account();l endzone_private.endzone_leagues%rowtype;s endzone_private.endzone_league_seasons%rowtype;
- field int;teams int;cur int;base int;next_round int;n int;i int;w1 uuid;w2 uuid;s1 int;s2 int;mid uuid;
+ field int;teams int;cur int;base int;next_round int;last_round int;n int;i int;w1 uuid;w2 uuid;s1 int;s2 int;mid uuid;
  seeds uuid[];order8 int[]:=array[1,8,4,5,3,6,2,7];order4 int[]:=array[1,4,2,3];pairs int[];
 begin
  select * into l from endzone_private.endzone_leagues where league_id=p_league for update;
@@ -94,6 +94,8 @@ begin
   return endzone_private.endzone_league_snapshot();
  end if;
  next_round:=cur+1;
+ -- After every existing fixture (including any replays), so each team's closing fixture stays unique.
+ select max(round_no) into last_round from endzone_private.endzone_season_fixtures where season_id=s.season_id;
  for i in 0..n/2-1 loop
   -- Fixed bracket: winners of adjacent slots meet; the better seed is at home.
   select endzone_private.endzone_playoff_winner(g.match_id),case when endzone_private.endzone_playoff_winner(g.match_id)=f.home_user then g.home_seed else g.away_seed end into w1,s1
@@ -102,7 +104,7 @@ begin
   from endzone_private.endzone_league_playoff_games g join endzone_private.endzone_season_fixtures f using(match_id) where g.league_id=p_league and g.playoff_round=cur and g.slot=2*i+1;
   mid:=gen_random_uuid();
   insert into endzone_private.endzone_season_fixtures(match_id,season_id,round_no,not_before,home_user,away_user,playoff_round)
-  values(mid,s.season_id,base+next_round,clock_timestamp(),case when s1<s2 then w1 else w2 end,case when s1<s2 then w2 else w1 end,next_round);
+  values(mid,s.season_id,last_round+1,clock_timestamp(),case when s1<s2 then w1 else w2 end,case when s1<s2 then w2 else w1 end,next_round);
   insert into endzone_private.endzone_league_playoff_games(match_id,league_id,playoff_round,slot,home_seed,away_seed) values(mid,p_league,next_round,i,least(s1,s2),greatest(s1,s2));
  end loop;
  return endzone_private.endzone_league_snapshot();

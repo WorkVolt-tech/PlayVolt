@@ -129,3 +129,25 @@ describe('playoff view',()=>{
  });
 });
 
+describe('no-contest replays',()=>{
+ const nc=(r:'replay'|'void'|null)=>({...fx(1,'a','b','noContest'),resolution:r});
+ it('labels replays and what happened to a no-contest',()=>{
+  expect(statusLabel(nc('replay'),'en')).toBe('No contest (medical) · replay scheduled');
+  expect(statusLabel(nc('void'),'fr')).toBe('Sans résultat (médical) · annulé');
+  expect(statusLabel(nc(null),'en')).toBe('No contest (medical)');
+  expect(statusLabel({...fx(4,'a','b','scheduled'),replay:true},'en')).toBe('Replay · Upcoming');
+  expect(statusLabel({...fx(4,'a','b','final',false,[7,3]),replay:true},'fr')).toBe('Reprise · Final');
+ });
+ it('does not count playoff replays as bracket games',()=>{
+  const po=(pr:number,replay=false)=>({...fx(5,'a','b','scheduled'),playoffRound:pr,replay});
+  expect(playoffRounds([po(1),po(1),po(1,true)])).toBe(2);
+ });
+ it('validates replay fields',()=>{
+  const o=(f:object)=>({seasons:[{id:'s',name:'S',completed:false}],season:{id:'s',name:'S',completed:false},teams:[team('a'),team('b')],standings:[row(1,'a',0,0),row(2,'b',0,0)],fixtures:[f]});
+  expect(validOverview(o(nc('replay')))).toBe(true);
+  expect(validOverview(o({...fx(1,'a','b','final',false,[1,0]),resolution:'replay'}))).toBe(false);
+  expect(validOverview(o(nc('later' as 'void')))).toBe(false);
+  expect(validOverview(o({...fx(1,'a','b','scheduled'),replay:'yes'}))).toBe(false);
+ });
+});
+

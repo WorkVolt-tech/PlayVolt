@@ -45,6 +45,14 @@ begin
 end$$;
 create trigger endzone_guard_pending_rollover_roster before update of roster_revision on public.endzone_franchises for each row execute function endzone_private.endzone_guard_pending_rollover_roster();
 
+-- Until a resolution rule exists every medical no-contest blocks rollover;
+-- league-replays-staging.sql replaces this with the replay/void rule.
+create function endzone_private.endzone_season_no_contest_unresolved(p_season uuid) returns boolean
+language sql stable security definer set search_path='' as $$
+ select exists(select 1 from endzone_private.endzone_season_fixtures f join endzone_private.endzone_registered_match_receipts m using(match_id)
+ where f.season_id=p_season and m.final_match->'medicalNoContest'='true'::jsonb)
+$$;
+
 create function endzone_private.endzone_rollover_league_season(p_season uuid) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare s endzone_private.endzone_league_seasons%rowtype; prior jsonb;teams uuid[];u uuid;closing uuid;c endzone_private.endzone_contracts%rowtype;
@@ -56,9 +64,8 @@ begin
  if not found then raise exception 'SEASON_REQUIRED';end if;
  select r.result into prior from endzone_private.endzone_league_rollovers r where r.season_id=p_season;
  if found then return prior;end if;
- -- A no-contest has no official outcome; future rescheduling authority must resolve it.
- if exists(select 1 from endzone_private.endzone_season_fixtures f join endzone_private.endzone_registered_match_receipts m using(match_id)
- where f.season_id=p_season and m.final_match->'medicalNoContest'='true'::jsonb) then raise exception 'SEASON_NO_CONTEST_UNRESOLVED';end if;
+ -- A no-contest has no official outcome until it is replayed or voided.
+ if endzone_private.endzone_season_no_contest_unresolved(p_season) then raise exception 'SEASON_NO_CONTEST_UNRESOLVED';end if;
  perform endzone_private.endzone_complete_league_calendar(p_season);
  select array_agg(q.team order by q.team) into teams from(
  select home_user team from endzone_private.endzone_season_fixtures where season_id=p_season
@@ -100,9 +107,9 @@ begin
  update endzone_private.endzone_league_rollovers r set result=summary where r.season_id=p_season;
  return summary;
 end$$;
-revoke all on function endzone_private.endzone_guard_previous_rollover(),endzone_private.endzone_guard_pending_rollover_roster(),endzone_private.endzone_rollover_league_season(uuid) from public,anon,authenticated;
+revoke all on function endzone_private.endzone_guard_previous_rollover(),endzone_private.endzone_guard_pending_rollover_roster(),endzone_private.endzone_rollover_league_season(uuid),endzone_private.endzone_season_no_contest_unresolved(uuid) from public,anon,authenticated;
 do $$begin if exists(select 1 from pg_roles where rolname='service_role') then
  execute 'revoke all on endzone_private.endzone_league_rollovers,endzone_private.endzone_franchise_season_years from service_role';
- execute 'revoke all on function endzone_private.endzone_guard_previous_rollover(),endzone_private.endzone_guard_pending_rollover_roster(),endzone_private.endzone_rollover_league_season(uuid) from service_role';
+ execute 'revoke all on function endzone_private.endzone_guard_previous_rollover(),endzone_private.endzone_guard_pending_rollover_roster(),endzone_private.endzone_rollover_league_season(uuid),endzone_private.endzone_season_no_contest_unresolved(uuid) from service_role';
 end if;end$$;
 commit;

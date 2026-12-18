@@ -8,7 +8,7 @@ const setup=new URLSearchParams(location.search).get('setup')==='1',play=new URL
 // Playoff mode: a finished 8-team bracket (QF round 8, SF round 9, final round 10).
 if(playoffs){const g=(round,pr,h,a,hs,as)=>({round,notBefore:new Date(Date.UTC(2027,0,round)).toISOString(),home:'t'+h,away:'t'+a,status:'final',mine:h===0||a===0,homeScore:hs,awayScore:as,forfeit:false,playoffRound:pr});
  fixtures.splice(0,fixtures.length,...fixtures.filter(f=>f.round<=2).map(f=>({...f,playoffRound:null})),
-  g(8,1,0,7,28,3),g(8,1,3,4,10,17),g(8,1,2,5,21,20),g(8,1,1,6,24,7),g(9,2,0,4,14,10),g(9,2,1,2,9,21),g(10,3,0,2,17,20));}
+  g(8,1,0,7,28,3),{...g(8,1,3,4,null,null),status:'noContest',resolution:'replay'},g(8,1,2,5,21,20),g(8,1,1,6,24,7),{...g(9,1,3,4,10,17),replay:true},g(10,2,0,4,14,10),g(10,2,1,2,9,21),g(11,3,0,2,17,20));}
 // Play mode: the coach's first unplayed game is open and carries its match state.
 if(play){const g=fixtures.find(f=>f.mine&&f.status==='scheduled');Object.assign(g,{notBefore:new Date(Date.now()-60000).toISOString(),matchId:'m-next',readyMe:false,readyOpponent:false,startable:false,deadline:new Date(Date.now()+86400000).toISOString()});}
 if(playoffs)window.__playoffSnap={coach:true,active:{leagueId:'L9',name:'Summer League',status:'started',format:'single',maxTeams:8,isOwner:false,inviteCode:null,seasonId:'s2',seasonCompleted:false,members:[],playoffStatus:'complete',champion:'t2'},recent:[]};

@@ -7,6 +7,13 @@
 begin;
 -- Playoff games live in the same season as later rounds; null = regular season.
 alter table endzone_private.endzone_season_fixtures add column playoff_round int check(playoff_round between 1 and 4);
+-- Medical no-contest replays (Step 35, league-replays-staging.sql): a replay points at the
+-- fixture it replaces; the replaced fixture records whether it was replayed or voided.
+alter table endzone_private.endzone_season_fixtures
+ add column replay_of uuid unique references endzone_private.endzone_season_fixtures(match_id) on delete restrict,
+ add column replay_no int not null default 0 check(replay_no between 0 and 2),
+ add column no_contest_resolution text check(no_contest_resolution in('replay','void')),
+ add constraint endzone_season_fixtures_replay_chk check((replay_of is null)=(replay_no=0));
 -- Extension point: extra fields for the caller's own fixtures (league-fixtures-staging replaces it).
 create function endzone_private.endzone_league_fixture_extra(p_match uuid,p_viewer uuid) returns jsonb
 language sql stable security definer set search_path='' as $$select '{}'::jsonb$$;
@@ -38,7 +45,7 @@ begin
  with members as (
   select distinct t team from endzone_private.endzone_season_fixtures f cross join lateral unnest(array[f.home_user,f.away_user]) t where f.season_id=sid
  ), games as (
-  select f.match_id,f.round_no,f.not_before,f.home_user,f.away_user,f.playoff_round,r.status roster_status,p.final_match,
+  select f.match_id,f.round_no,f.not_before,f.home_user,f.away_user,f.playoff_round,f.replay_of,f.no_contest_resolution,r.status roster_status,p.final_match,
    case when r.match_id is null then 'scheduled' when r.status='locked' then 'live' when r.status='aborted' then 'postponed'
     when p.match_id is null then 'live' when coalesce((p.final_match->>'medicalNoContest')::boolean,false) then 'noContest' else 'final' end status
   from endzone_private.endzone_season_fixtures f
@@ -66,7 +73,7 @@ begin
     'status',g.status,'mine',g.home_user=any(mine) or g.away_user=any(mine),
     'homeScore',case when g.status='final' then (g.final_match->'score'->>'home')::int end,
     'awayScore',case when g.status='final' then (g.final_match->'score'->>'away')::int end,
-    'forfeit',g.status='final' and g.final_match ? 'forfeit','playoffRound',g.playoff_round) order by g.round_no,g.not_before,g.match_id),'[]'::jsonb) from games g)
+    'forfeit',g.status='final' and g.final_match ? 'forfeit','playoffRound',g.playoff_round,'replay',g.replay_of is not null,'resolution',case when g.status='noContest' then g.no_contest_resolution end) order by g.round_no,g.not_before,g.match_id),'[]'::jsonb) from games g)
  into teams,standings,fixtures;
  return jsonb_build_object('seasons',seasons,'season',jsonb_build_object('id',s.season_id,'name',s.name,'completed',s.completed_at is not null),
   'teams',coalesce(teams,'[]'::jsonb),'fixtures',fixtures,'standings',coalesce(standings,'[]'::jsonb));

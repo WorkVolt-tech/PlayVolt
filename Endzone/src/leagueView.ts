@@ -9,7 +9,9 @@ export type LeagueFixture={round:number;notBefore:string;home:string;away:string
  /** After this, one ready coach may start and the absent side is AI-coached. */
  deadline?:string;
  /** Null for regular season; 1.. for playoff rounds. */
- playoffRound?:number|null};
+ playoffRound?:number|null;
+ /** Makeup game for a medical no-contest; `resolution` says what happened to a no-contest. */
+ replay?:boolean;resolution?:'replay'|'void'|null};
 export type LeagueSeason={id:string;name:string;completed:boolean};
 export type LeagueOverview={seasons:LeagueSeason[];season:LeagueSeason|null;teams:LeagueTeam[];fixtures:LeagueFixture[];standings:LeagueRow[]};
 
@@ -26,7 +28,7 @@ export function validOverview(d:unknown):d is LeagueOverview{
  const ids=new Set<string>();
  for(const t of o.teams){if(!t||!str(t.id)||!str(t.name)||!/^#[0-9a-fA-F]{6}$/.test(String(t.color))||typeof t.mine!=='boolean')return false;ids.add(t.id);}
  for(const r of o.standings)if(!r||!ids.has(r.id)||![r.rank,r.played,r.wins,r.losses,r.ties,r.pointsFor,r.pointsAgainst,r.pctMilli].every(int)||r.pctMilli>1000)return false;
- for(const f of o.fixtures)if(!f||(f.playoffRound!=null&&(!Number.isSafeInteger(f.playoffRound)||f.playoffRound<1||f.playoffRound>4))||(f.matchId!==undefined&&(!str(f.matchId)||!f.mine||[f.readyMe,f.readyOpponent,f.startable].some(b=>typeof b!=='boolean')||!str(f.deadline)||Number.isNaN(Date.parse(f.deadline!))))||!int(f.round)||!str(f.notBefore)||!ids.has(f.home)||!ids.has(f.away)||!STATUSES.includes(f.status)||typeof f.mine!=='boolean'||typeof f.forfeit!=='boolean'
+ for(const f of o.fixtures)if(!f||(f.replay!=null&&typeof f.replay!=='boolean')||(f.resolution!=null&&(f.status!=='noContest'||!['replay','void'].includes(f.resolution)))||(f.playoffRound!=null&&(!Number.isSafeInteger(f.playoffRound)||f.playoffRound<1||f.playoffRound>4))||(f.matchId!==undefined&&(!str(f.matchId)||!f.mine||[f.readyMe,f.readyOpponent,f.startable].some(b=>typeof b!=='boolean')||!str(f.deadline)||Number.isNaN(Date.parse(f.deadline!))))||!int(f.round)||!str(f.notBefore)||!ids.has(f.home)||!ids.has(f.away)||!STATUSES.includes(f.status)||typeof f.mine!=='boolean'||typeof f.forfeit!=='boolean'
   ||(f.status==='final'?!(int(f.homeScore)&&int(f.awayScore)):f.homeScore!==null||f.awayScore!==null))return false;
  return o.season!==null||(o.teams.length===0&&o.fixtures.length===0&&o.standings.length===0);
 }
@@ -39,10 +41,13 @@ export const diff=(r:LeagueRow)=>{const d=r.pointsFor-r.pointsAgainst;return d>0
 
 export function statusLabel(f:LeagueFixture,lang:Lang){
  const fr=lang==='fr';
+ return (f.replay?(fr?'Reprise · ':'Replay · '):'')+baseStatus(f,fr);
+}
+function baseStatus(f:LeagueFixture,fr:boolean){
  switch(f.status){
   case 'final':return (fr?'Final':'Final')+(f.forfeit?(fr?' · forfait médical':' · medical forfeit'):'');
   case 'live':return fr?'En cours':'In progress';
-  case 'noContest':return fr?'Sans résultat (médical)':'No contest (medical)';
+  case 'noContest':return (fr?'Sans résultat (médical)':'No contest (medical)')+(f.resolution==='replay'?(fr?' · reprise prévue':' · replay scheduled'):f.resolution==='void'?(fr?' · annulé':' · voided'):'');
   case 'postponed':return fr?'Reporté':'Postponed';
   default:return fr?'À venir':'Upcoming';
  }
@@ -60,7 +65,7 @@ export function rounds(fixtures:LeagueFixture[]){
 }
 /** Total playoff rounds, from the size of the first playoff round (2 games → 2 rounds). */
 export function playoffRounds(fixtures:LeagueFixture[]){
- const first=fixtures.filter(f=>f.playoffRound===1).length;
+ const first=fixtures.filter(f=>f.playoffRound===1&&!f.replay).length;
  return first?Math.round(Math.log2(first*2)):0;
 }
 export function roundLabel(round:number,playoffRound:number|null|undefined,total:number,lang:Lang){
