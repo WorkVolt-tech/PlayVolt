@@ -51,6 +51,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
         run: node tests/league-browser.mjs
+      - name: Arcade theme browser checks
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 3
+        run: node tests/theme-browser.mjs
       - name: Live preview mobile and desktop browser integration
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 4

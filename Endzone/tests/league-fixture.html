@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>League fixture</title></head><body><main id="root"></main><script type="module">
-import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import {LeagueOverview} from '../src/LeagueOverview.tsx';import {db} from '../src/db.ts';
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {LeagueOverview} from '../src/LeagueOverview.tsx';import {db} from '../src/db.ts';
 const names=['Bears','Comets with a Very Long Franchise Name','Dragons','Eagles','Falcons','Giants','Hornets','Iron Wolves'];
 const teams=names.map((n,i)=>({id:'t'+i,name:n,color:'#'+(['1f6feb','d1495b','edae49','66a182','00798c','30638e','8d6a9f','c97c5d'][i]),mine:i===0}));
 const fixtures=[];for(let r=1;r<=7;r++)for(let k=0;k<4;k++){const h=(r+k)%8,a=(r+7-k)%8===h?(h+4)%8:(r+7-k)%8;const done=r<=2;fixtures.push({round:r,notBefore:new Date(Date.UTC(2027,0,r)).toISOString(),home:'t'+h,away:'t'+a,status:done?(k===3&&r===2?'noContest':'final'):'scheduled',mine:h===0||a===0,homeScore:done&&!(k===3&&r===2)?21+k:null,awayScore:done&&!(k===3&&r===2)?14:null,forfeit:false});}

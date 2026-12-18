@@ -201,3 +201,6 @@
 ## 0.1.63 — League inbox notices (Step 36)
 - Coaches now get inbox notices when a league game is replayed or voided, when they clinch a playoff berth (with seed and first opponent) or miss the cut, when they are eliminated (round and by whom), and when the league crowns a champion. English and French.
 
+## 0.1.64 — Arcade theme (P18 owner request)
+- New look taken from the logo: deep navy with stadium-light glow, electric cyan accents, metallic silver titles in a bundled arcade display font (Russo One, OFL) and crimson accents. Restyled buttons, primary actions, tabs, mode cards, dashboard panels, form fields, standings headers and the match scoreboard. Disabled buttons are now clearly inactive (greyed, dashed, no glow, not-allowed cursor). The football field and players are unchanged.
+

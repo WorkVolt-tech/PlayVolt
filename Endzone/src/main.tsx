@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import type {Session} from '@supabase/supabase-js';
 import {createRoot} from 'react-dom/client';
 import './style.css';
+import './theme.css';
 import {UpdatePrompt} from './UpdatePrompt';
 import {copy} from './copy';
 import {Career} from './Career';

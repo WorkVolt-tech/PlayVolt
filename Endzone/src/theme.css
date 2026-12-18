@@ -1,0 +1,104 @@
+/* PlayVolt Endzone arcade theme (P18). Loaded after style.css; colours come from the
+   logo (assets/branding/logo.webp): deep navy shield, electric cyan lightning, metallic
+   silver lettering and crimson banner. Chrome only — the overhead field canvas
+   (.endzone-field) and gameplay drawing are deliberately not styled here. */
+@font-face{font-family:'Russo One';font-style:normal;font-weight:400;font-display:swap;
+ src:url('../assets/fonts/russo-one-latin-400-normal.woff2') format('woff2')}
+
+:root{
+ --ez-night:#030b17;--ez-navy:#061528;--ez-panel:#0a1f38;--ez-panel-hi:#0f2c4d;
+ --ez-steel:#3b5878;--ez-silver:#c9d3de;--ez-chrome:#f1f3f5;--ez-text:#edf6ff;--ez-muted:#b4c6d8;
+ --ez-volt:#38d6ff;--ez-volt-soft:#73eaff;--ez-red:#e0313f;--ez-red-text:#ff7a83;--ez-blood:#300710;
+ --ez-display:'Russo One','Arial Black',system-ui,sans-serif;
+ --ez-glow:0 0 0 1px rgba(56,214,255,.55),0 0 14px rgba(56,214,255,.35);
+ color-scheme:dark;
+}
+
+/* Stadium lights over a night field: two cool floodlight cones and a faint red floor wash. */
+body{
+ background:
+  radial-gradient(60% 38% at 12% -6%,rgba(115,234,255,.16),transparent 70%),
+  radial-gradient(60% 38% at 88% -6%,rgba(115,234,255,.16),transparent 70%),
+  radial-gradient(80% 30% at 50% 108%,rgba(224,49,63,.12),transparent 70%),
+  linear-gradient(180deg,var(--ez-navy),var(--ez-night) 70%);
+ background-attachment:fixed;background-color:var(--ez-night);min-height:100dvh;
+ color:var(--ez-text);
+}
+html{background:var(--ez-night)}
+p{color:var(--ez-muted)}
+
+/* Display type: chunky italic-free arcade face, metallic silver with a volt edge. */
+h1,h2,h3,header strong,.career strong{font-family:var(--ez-display);font-weight:400;letter-spacing:.02em}
+h1{
+ background:linear-gradient(180deg,#ffffff 0%,var(--ez-chrome) 42%,#9aa6b4 58%,var(--ez-chrome) 100%);
+ -webkit-background-clip:text;background-clip:text;color:transparent;
+ filter:drop-shadow(0 0 6px rgba(56,214,255,.45)) drop-shadow(0 2px 0 #0a335a);
+}
+h2,h3{color:var(--ez-chrome);text-shadow:0 0 10px rgba(56,214,255,.25)}
+header{color:var(--ez-silver)}
+.logo{filter:drop-shadow(0 0 18px rgba(56,214,255,.28))}
+
+/* Buttons: brushed-steel frame, navy face, cyan charge on hover/focus/selection. */
+button{
+ background:linear-gradient(180deg,var(--ez-panel-hi),var(--ez-panel));
+ border:1px solid var(--ez-steel);
+ box-shadow:inset 0 1px 0 rgba(241,243,245,.14),0 2px 0 rgba(0,0,0,.35);
+ transition:box-shadow .15s,border-color .15s,transform .08s;
+}
+button:hover:not(:disabled){border-color:var(--ez-volt);box-shadow:inset 0 1px 0 rgba(241,243,245,.18),var(--ez-glow)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible{outline:3px solid var(--ez-volt-soft);outline-offset:2px}
+button[aria-pressed=true],button[aria-selected=true]{border-color:var(--ez-volt);box-shadow:var(--ez-glow);color:var(--ez-volt-soft)}
+
+/* Primary action: charged volt plate with dark lettering (contrast 11:1). */
+.primary{
+ font-family:var(--ez-display);font-weight:400;letter-spacing:.03em;color:#04121f;
+ background:linear-gradient(180deg,#a8f3ff 0%,var(--ez-volt-soft) 45%,var(--ez-volt) 100%);
+ border-color:#bff6ff;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 16px rgba(56,214,255,.35);
+}
+.primary:hover:not(:disabled){box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 22px rgba(56,214,255,.6)}
+
+/* Inactive is unmistakable: flat, desaturated, no glow, not-allowed cursor. */
+button:disabled,button[aria-disabled=true]{
+ cursor:not-allowed;opacity:.5;filter:grayscale(.85);box-shadow:none;transform:none;
+ background:var(--ez-panel);border-style:dashed;
+}
+.primary:disabled{background:#2a3f52;color:#c9d3de;border-color:#5b7186}
+
+/* Main menu mode cards: banner stripe in logo red, volt when chosen. */
+.career{position:relative;overflow:hidden;border-left:4px solid var(--ez-red)}
+.career strong{color:var(--ez-volt-soft);text-shadow:0 0 10px rgba(56,214,255,.35)}
+.career[aria-pressed=true]{border-left-color:var(--ez-volt);background:linear-gradient(180deg,#123f5e,var(--ez-panel-hi))}
+
+/* Dashboard panels: shield plates with a steel rim and a volt-to-red top rail. */
+.career-panel,.coach-item,.staff-card,.league-champion{
+ background:linear-gradient(180deg,rgba(15,44,77,.96),rgba(10,31,56,.96));
+ border:1px solid var(--ez-steel);
+ box-shadow:inset 0 1px 0 rgba(241,243,245,.1),0 6px 18px rgba(0,0,0,.35);
+}
+.career-panel{position:relative;border-top:0;padding-top:14px}
+.career-panel::before{
+ content:'';position:absolute;inset:0 0 auto 0;height:3px;border-radius:12px 12px 0 0;
+ background:linear-gradient(90deg,var(--ez-volt),var(--ez-volt-soft) 55%,var(--ez-red));
+}
+.league-champion{border-color:#edae49;box-shadow:0 0 18px rgba(237,174,73,.3)}
+
+/* Tabs: lit underline instead of a filled pill. */
+[role=tab][aria-selected=true]{border-color:var(--ez-volt);color:var(--ez-volt-soft);box-shadow:inset 0 -3px 0 var(--ez-volt),var(--ez-glow)}
+
+/* Form fields match the panels. */
+input,select,textarea{background:var(--ez-night);border-color:var(--ez-steel);color:var(--ez-text)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ez-volt);outline-offset:1px}
+
+/* Scoreboard chrome (practice, online and career matches): LED board look. */
+.practice-score{
+ background:linear-gradient(180deg,#071a2e,#030b17);
+ border:1px solid var(--ez-steel);border-bottom:2px solid var(--ez-red);
+ box-shadow:inset 0 0 12px rgba(56,214,255,.12);
+}
+.practice-score b{font-family:var(--ez-display);font-weight:400;color:var(--ez-volt-soft);text-shadow:0 0 8px rgba(56,214,255,.6)}
+
+/* Tables (standings) get the same steel rules. */
+.league-table th{color:var(--ez-silver);font-family:var(--ez-display);font-weight:400}
+
+@media (prefers-reduced-motion:reduce){button{transition:none}button:active:not(:disabled){transform:none}}

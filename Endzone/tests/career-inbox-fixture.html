@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Career inbox fixture</title></head><body><main id="root"></main><script type="module">
-import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import {CareerInbox} from '../src/CareerInbox.tsx';import {db} from '../src/db.ts';
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {CareerInbox} from '../src/CareerInbox.tsx';import {db} from '../src/db.ts';
 const items=Array.from({length:30},(_,i)=>({id:'notice-'+i,kind:i===0?'match_result':i===1?'athlete_match':i===2?'gear_offer':i===3?'sponsor_bonus':i===4?'season_scheduled':'salary_paid',payload:i===0?{myScore:21,opponentScore:14,opponent:'Opponent'}:i===1?{name:'Test Athlete',plays:12,xp:40,injury:true}:i===2?{name:'Test Athlete',gearId:'ironfield-gloves',team:'Fixture Team With A Rather Long Franchise Name',slot:1}:i===3?{brand:'apex-crown',slot:0,amountCents:1250000}:i===4?{season:'Fixture season',fixtures:14}:{name:'Test Athlete '+i,amountCents:120000000,installment:1},createdAt:new Date(Date.UTC(2026,0,30-i)).toISOString(),readAt:null}));
 window.inboxFixture={failMark:false,missing:false};
 db.rpc=async (name,args)=>{
