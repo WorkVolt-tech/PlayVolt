@@ -4,8 +4,7 @@ import {stampRoom} from './roomTiming.js';
 import { TvMatch } from './TvMatch.jsx';
 import {useArcadeSound,SoundToggle} from './ArcadeSounds.jsx';
 import { TvFit } from './TvFit.jsx';
-import { VersionAlert } from './VersionAlert.jsx';
-import { readTvLink, buildJoinUrl } from './tvLink.js';
+import { buildJoinUrl } from './tvLink.js';
 import {AvatarBadge,ChipDisc} from './looks.jsx';
 import {TvReplayScreen} from './TvReplayScreen.jsx';
 import {watchRoomPulse,reconcileRoom,createRefreshCoordinator} from './roomRealtime.js';
@@ -13,8 +12,7 @@ import {watchRoomPulse,reconcileRoom,createRefreshCoordinator} from './roomRealt
 const modeNames = { speed: 'SPEED ROUND', classic: 'CLASSIC', territory: 'TERRITORY', elimination: 'ELIMINATION', collapse: 'BOTTOM DROP', chaos: 'CHAOS', gravity: 'GRAVITY SHIFT', power: 'POWER-UP ARCADE', team: 'TEAM BATTLE' };
 const icons = ['', '◆', '●', '▲', '■', '★', '⬡', '✦', '✳', '⬢'];
 
-export function TvApp() {
-  const [link] = useState(() => readTvLink(window.location));
+export function TvApp({link,onChangeRoom}) {
   const [game, setGame] = useState(null);
   const [error, setError] = useState(link ? '' : 'Open TV Display from a Drop & Block room to get a secure screen link.');
   const [lastUpdated, setLastUpdated] = useState(0);
@@ -27,14 +25,18 @@ export function TvApp() {
   // All state still comes through the bearer-token TV RPC, never the socket.
   useEffect(() => {
     if (!link) return undefined;
-    let active=true,live=false,lastAttempt=0;
+    let active=true,live=false,lastAttempt=0,controller=null;
     const refresh=async()=>{
+      if(!active)return;
       lastAttempt=Date.now();
+      const request=new AbortController();
+      controller=request;
+      const deadline=window.setTimeout(()=>request.abort(),6000);
       try{
         const started=performance.now();
         const {data,error:rpcError}=await db.rpc('drop_block_tv_state',{
           p_code:link.code,p_token:link.token
-        });
+        }).abortSignal(request.signal);
         if(rpcError)throw rpcError;
         if(active){
           const snapshot=stampRoom(data,started);
@@ -48,6 +50,9 @@ export function TvApp() {
           if(/display link is unavailable or expired|invalid TV display link/i.test(message)){setGame(null);setLastUpdated(0);}
           setError(message);
         }
+      }finally{
+        window.clearTimeout(deadline);
+        if(controller===request)controller=null;
       }
     };
     const gate=createRefreshCoordinator(refresh,{delay:110});
@@ -67,7 +72,7 @@ export function TvApp() {
     window.addEventListener('online',onFocus);
     gate.request();
     return ()=>{
-      active=false;stop();gate.dispose();window.clearInterval(timer);
+      active=false;controller?.abort();stop();gate.dispose();window.clearInterval(timer);
       window.removeEventListener('focus',onFocus);
       document.removeEventListener('visibilitychange',onFocus);
       window.removeEventListener('online',onFocus);
@@ -120,7 +125,7 @@ export function TvApp() {
           {error?(!link?'◌ Link required':/display link is unavailable or expired|invalid TV display link/i.test(error)?'◌ Room expired · Change room':'◌ Reconnecting'):!lastUpdated?'◌ Connecting':transport==='live'?'● Instant updates':'◌ Auto-refresh'}
         </span>
         <SoundToggle enabled={sound.enabled} onToggle={sound.toggle}/>
-        <a className="btn ghost tv-change-room" href="/?tv-connect=1">Change room</a>
+        <button type="button" className="btn ghost tv-change-room" onClick={onChangeRoom}>Change room</button>
       </div>
     </header>
     <main className="tv-layout">
@@ -180,6 +185,5 @@ export function TvApp() {
         {!inMatch&&<span className="tv-footer-note">Read-only TV view · All moves stay on players’ phones</span>}
       </TvFit></aside>
     </main>
-    <VersionAlert autoUpdate />
   </div>;
 }
