@@ -106,4 +106,22 @@ create function public.endzone_retire_athlete(p_slot int,p_request uuid) returns
 language sql security invoker set search_path='' as $$select endzone_private.endzone_retire_athlete(p_slot,p_request)$$;
 revoke all on function endzone_private.endzone_retirement_reason(uuid,int,int),endzone_private.endzone_guard_retired_athlete(),endzone_private.endzone_guard_retired_engagement(),endzone_private.endzone_retirement_snapshot(int),endzone_private.endzone_retire_athlete(int,uuid),public.endzone_retirement_snapshot(int),public.endzone_retire_athlete(int,uuid) from public,anon,authenticated;
 grant execute on function endzone_private.endzone_retirement_snapshot(int),endzone_private.endzone_retire_athlete(int,uuid),public.endzone_retirement_snapshot(int),public.endzone_retire_athlete(int,uuid) to authenticated;
+create or replace function endzone_private.endzone_career_age_snapshot(p_slot int,p_ai boolean default false) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=endzone_private.recruitment_account(); yr int:=endzone_private.endzone_current_world_year();start_age int;start_year int;pos text; identity uuid;
+begin
+ if p_slot is null or p_ai is null or p_slot<1 or p_slot>(case when p_ai then 53 else 3 end) then raise exception 'INVALID_SLOT';end if;
+ if p_ai then
+  select a.debut_age,a.debut_world_year,p.position,a.identity_id into start_age,start_year,pos,identity
+  from endzone_private.endzone_ai_sponsor_profiles a join public.endzone_roster_players p on p.user_id=a.coach_user and p.slot=a.roster_slot
+  where a.coach_user=u and a.roster_slot=p_slot and not exists(select 1 from endzone_private.endzone_contracts c where c.coach_user=u and c.roster_slot=p_slot and c.closed_at is null);
+  if not found then raise exception 'AI_REQUIRED';end if;
+ else
+  select a.debut_age,a.debut_world_year,a.position into start_age,start_year,pos from public.endzone_athletes a where a.user_id=u and a.slot=p_slot;
+  if not found then raise exception 'ATHLETE_REQUIRED';end if;
+  -- Retired careers report their final career age, not subsequent world time.
+  select coalesce((select (legacy->>'retirementYear')::int from endzone_private.endzone_athlete_retirements where user_id=u and slot=p_slot),yr) into yr;
+ end if;
+ return jsonb_build_object('age',start_age+yr-start_year,'debutAge',start_age,'debutYear',start_year,'worldYear',yr,'position',pos,'identityId',identity);
+end$$;
 commit;
