@@ -22,7 +22,7 @@ language sql security definer set search_path='' as $$
 $$;
 create function endzone_private.endzone_career_notification_trigger() returns trigger
 language plpgsql security definer set search_path='' as $$
-declare src uuid;dst uuid;ath uuid;slot_no int;ath_name text;k text;kind_no text;j jsonb;home_team uuid;away_team uuid;score_home int;score_away int;
+declare src uuid;dst uuid;ath uuid;slot_no int;ath_name text;k text;kind_no text;j jsonb;home_team uuid;away_team uuid;score_home int;score_away int;no_contest boolean;
 begin
  if tg_table_name='endzone_applications' then
   if tg_op='UPDATE' then
@@ -73,16 +73,16 @@ begin
   j:=jsonb_build_object('status',new.status,'team',(select name from public.endzone_franchises where user_id=new.home_user),'opponent',(select name from public.endzone_franchises where user_id=new.away_user));
  elsif tg_table_name='endzone_registered_match_receipts' then
   select home_user,away_user into home_team,away_team from endzone_private.endzone_match_rosters where match_id=new.match_id;
-  score_home:=(new.final_match->'score'->>'home')::int;score_away:=(new.final_match->'score'->>'away')::int;
+  score_home:=(new.final_match->'score'->>'home')::int;score_away:=(new.final_match->'score'->>'away')::int;no_contest:=coalesce((new.final_match->>'medicalNoContest')::boolean,false);
   k:='match:'||new.match_id;
-  perform endzone_private.endzone_emit_career_notification(home_team,k,'match_result',jsonb_build_object('myScore',score_home,'opponentScore',score_away,'opponent',(select name from public.endzone_franchises where user_id=away_team)));
-  perform endzone_private.endzone_emit_career_notification(away_team,k,'match_result',jsonb_build_object('myScore',score_away,'opponentScore',score_home,'opponent',(select name from public.endzone_franchises where user_id=home_team)));
+  perform endzone_private.endzone_emit_career_notification(home_team,k,'match_result',jsonb_build_object('myScore',score_home,'opponentScore',score_away,'noContest',no_contest,'opponent',(select name from public.endzone_franchises where user_id=away_team)));
+  perform endzone_private.endzone_emit_career_notification(away_team,k,'match_result',jsonb_build_object('myScore',score_away,'opponentScore',score_home,'noContest',no_contest,'opponent',(select name from public.endzone_franchises where user_id=home_team)));
   return new;
  elsif tg_table_name='endzone_match_player_receipts' then
   if new.player_kind<>'athlete' or new.plays=0 then return new;end if;
   src:=new.user_id;k:='player-match:'||new.match_id||':'||new.player_id;kind_no:='athlete_match';
   select name into ath_name from public.endzone_athletes where user_id=src and slot=new.slot;
-  j:=jsonb_build_object('name',ath_name,'slot',new.slot,'plays',new.plays,'xp',new.xp_awarded);
+  j:=jsonb_build_object('name',ath_name,'slot',new.slot,'plays',new.plays,'xp',new.xp_awarded,'injury',coalesce(new.health_after->'injury'<>'null'::jsonb,false));
  elsif tg_table_name='endzone_human_renewals' then
   src:=new.coach_user;dst:=new.athlete_user;
   select a.name into ath_name from endzone_private.endzone_contracts c join public.endzone_athletes a on a.user_id=c.athlete_user and a.slot=c.athlete_slot where c.contract_id=new.contract_id;
