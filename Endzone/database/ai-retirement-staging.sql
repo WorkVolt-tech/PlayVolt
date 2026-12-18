@@ -10,6 +10,34 @@ create table endzone_private.endzone_ai_retirement_archive(
 create index endzone_ai_retirement_owner on endzone_private.endzone_ai_retirement_archive(coach_user,retired_at desc);
 alter table endzone_private.endzone_ai_retirement_archive enable row level security;
 revoke all on endzone_private.endzone_ai_retirement_archive from public,anon,authenticated;
+-- Durable identity attribution for EVERY positive appearance (spending reviews
+-- occur only every third match). Older receipts can be backfilled only when a
+-- spending review proves the identity; never guess from a reused slot.
+create table endzone_private.endzone_ai_match_identities(
+ match_id uuid not null,player_id text not null,identity_id uuid not null,
+ primary key(match_id,player_id),
+ foreign key(match_id,player_id) references endzone_private.endzone_match_player_receipts(match_id,player_id) on delete restrict
+);
+create index endzone_ai_match_identity on endzone_private.endzone_ai_match_identities(identity_id);
+alter table endzone_private.endzone_ai_match_identities enable row level security;
+revoke all on endzone_private.endzone_ai_match_identities from public,anon,authenticated;
+insert into endzone_private.endzone_ai_match_identities(match_id,player_id,identity_id)
+select m.match_id,m.player_id,d.identity_id from endzone_private.endzone_ai_spending_reviews d
+join endzone_private.endzone_ai_sponsor_profiles a on a.identity_id=d.identity_id
+join endzone_private.endzone_match_player_receipts m on m.match_id=d.match_id and m.user_id=a.coach_user and m.slot=a.roster_slot and m.player_kind='ai' and m.plays>0
+on conflict do nothing;
+create function endzone_private.endzone_link_ai_match_identity() returns trigger language plpgsql security definer set search_path='' as $$
+declare id uuid;
+begin
+ if new.player_kind='ai' and new.plays>0 then
+  select identity_id into id from endzone_private.endzone_ai_sponsor_profiles where coach_user=new.user_id and roster_slot=new.slot;
+  if not found then raise exception 'AI_IDENTITY_REQUIRED';end if;
+  insert into endzone_private.endzone_ai_match_identities(match_id,player_id,identity_id) values(new.match_id,new.player_id,id);
+ end if;
+ return new;
+end$$;
+create trigger endzone_link_ai_match_identity after insert on endzone_private.endzone_match_player_receipts for each row execute function endzone_private.endzone_link_ai_match_identity();
+revoke all on function endzone_private.endzone_link_ai_match_identity() from public,anon,authenticated;
 -- Stable decision within a world year. No age has guaranteed retirement.
 create function endzone_private.endzone_ai_wants_retirement(p_identity uuid,p_age int,p_year int) returns boolean
 language sql immutable strict set search_path='' as $$
@@ -99,10 +127,9 @@ begin
  into reserves,restore_cap,restore_cash from endzone_private.endzone_contracts c where c.coach_user=u and c.closed_at is null;
  if payroll-r.salary_cents+new_salary+restore_cap>f.salary_cap_cents then raise exception 'SALARY_CAP';end if;
  if ai_payroll-r.salary_cents+new_salary+reserves+restore_cash>f.balance_cents then raise exception 'INSUFFICIENT_RESERVED_CASH';end if;
- -- Match spending reviews carry the durable identity. Never count slot-only
- -- receipts from a different generation; retain the authoritative matches counter.
+ -- Use durable identity links, never aggregate a previous generation's slot-only receipts.
  select jsonb_build_object('verifiedGames',count(distinct m.match_id),'totalPlays',coalesce(sum(m.plays),0)) into match_stats
- from endzone_private.endzone_ai_spending_reviews d join endzone_private.endzone_match_player_receipts m on m.match_id=d.match_id and m.user_id=u and m.slot=p_slot and m.player_kind='ai' and m.plays>0
+ from endzone_private.endzone_ai_match_identities d join endzone_private.endzone_match_player_receipts m on m.match_id=d.match_id and m.player_id=d.player_id and m.user_id=u and m.slot=p_slot and m.player_kind='ai' and m.plays>0
  where d.identity_id=a.identity_id;
  legacy:=jsonb_build_object('identityId',a.identity_id,'slot',p_slot,'name',r.name,'position',r.position,'rating',r.rating,'debutAge',a.debut_age,'debutYear',a.debut_world_year,'retirementAge',age_no,'retirementYear',yr,'elapsedYears',yr-a.debut_world_year,
  'gamesPlayed',a.matches,'walletCents',a.wallet_cents,'credits',a.credits,'salaryCents',r.salary_cents,'careerSalaryCents',coalesce((select sum(amount_cents) from endzone_private.endzone_ai_salary_payments where identity_id=a.identity_id and coach_user=u),0),
@@ -116,7 +143,7 @@ begin
  'sportSponsors',coalesce((select jsonb_agg(to_jsonb(x) order by x.starts_at,x.contract_id) from endzone_private.endzone_ai_sponsor_contracts x where x.identity_id=a.identity_id and x.coach_user=u),'[]'::jsonb),
  'lifestyleSponsors',coalesce((select jsonb_agg(to_jsonb(x) order by x.starts_at,x.contract_id) from endzone_private.endzone_ai_lifestyle_contracts x where x.identity_id=a.identity_id and x.coach_user=u),'[]'::jsonb),
  'economy',coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at,x.request_id) from endzone_private.endzone_economy_receipts x where x.ai_identity=a.identity_id and x.user_id=u),'[]'::jsonb),
- 'matches',coalesce((select jsonb_agg(to_jsonb(m) order by m.match_id,m.player_id) from endzone_private.endzone_ai_spending_reviews d join endzone_private.endzone_match_player_receipts m on m.match_id=d.match_id and m.user_id=u and m.slot=p_slot and m.player_kind='ai' and m.plays>0 where d.identity_id=a.identity_id),'[]'::jsonb)
+ 'matches',coalesce((select jsonb_agg(to_jsonb(m) order by m.match_id,m.player_id) from endzone_private.endzone_ai_match_identities d join endzone_private.endzone_match_player_receipts m on m.match_id=d.match_id and m.player_id=d.player_id and m.user_id=u and m.slot=p_slot and m.player_kind='ai' and m.plays>0 where d.identity_id=a.identity_id),'[]'::jsonb)
  ) into history;
  -- Existing roster identity triggers delete old personal rows and seed a new
  -- 19–23-year-old identity. Preserve position/depth and franchise cash.
