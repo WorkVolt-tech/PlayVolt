@@ -63,6 +63,7 @@ try{
    const pick=(view)=>{assert.ok(view.state.match.options.length);return view.state.match.options[0];};
    const commands=[{round,requestId:'qa-home-'+round,play:pick(one)},{round,requestId:'qa-away-'+round,play:pick(two)}];
    await Promise.all([request(path+'/choose',first,commands[0]),request(path+'/choose',second,commands[1])]);
+   await decidePenalty(path,await request(path+'/state',first));
    const [stateA,stateB,replayA,replayB]=await Promise.all([request(path+'/state',first),request(path+'/state',second),request(path+'/replay',first),request(path+'/replay',second)]);
    assert.deepEqual(stateA.state.football,stateB.state.football);assert.deepEqual(replayA,replayB);assert.equal(stateA.state.football.playNumber,round);
    settled=stateA.state;
