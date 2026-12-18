@@ -7,6 +7,8 @@ import {canPlay} from '../shared/specialTeams';
 import {ROOM_MAX_AGE,type RegistryEnv} from './registry';
 export {EndzoneRegistry} from './registry';
 export {EndzoneRegisteredMatch} from './registeredMatchObject';
+import {runLeagues,type RunnerEnv} from './leagueRunner';
+import type {CareerDbBinding} from './careerDbClient';
 import type {Namespace} from './registry';
 import {accountEnabled,verifiedAccount,accountCredential,type AccountEnv} from './accountAuth';
 import {socketUpgrade,notifySockets,ticketProtocol,type Socket,type SocketContext,type Ticket} from './roomEvents';
@@ -211,8 +213,13 @@ export class EndzoneRoom {
  }
 }
 interface RateLimiter{limit(input:{key:string}):Promise<{success:boolean}>}
-interface Env extends RegistryEnv,AccountEnv{ENDZONE_PREVIEW_ENABLED?:string;ENDZONE_TRAFFIC:RateLimiter;ENDZONE_CAREER_ENABLED?:string;ENDZONE_REGISTERED_MATCHES?:Namespace}
+interface Env extends RegistryEnv,AccountEnv{ENDZONE_PREVIEW_ENABLED?:string;ENDZONE_TRAFFIC:RateLimiter;ENDZONE_CAREER_ENABLED?:string;ENDZONE_REGISTERED_MATCHES?:Namespace;ENDZONE_CAREER_DB?:CareerDbBinding}
 export default {
+ // Cron trigger: background league runner (no-op unless the career runtime is enabled).
+ async scheduled(_event:unknown,env:Env,ctx?:{waitUntil(p:Promise<unknown>):void}){
+  const run=runLeagues(env as unknown as RunnerEnv).then(r=>{if(r.enabled)console.log(JSON.stringify({leagueRunner:{...r,errors:r.errors.slice(0,10)}}));});
+  if(ctx)ctx.waitUntil(run);else await run;
+ },
  async fetch(req:Request,env:Env):Promise<Response>{
    const url=new URL(req.url),origin=req.headers.get('Origin');
    const allowed='https://playvolt-endzone-preview.pages.dev';

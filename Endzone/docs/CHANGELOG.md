@@ -204,3 +204,6 @@
 ## 0.1.64 — Arcade theme (P18 owner request)
 - New look taken from the logo: deep navy with stadium-light glow, electric cyan accents, metallic silver titles in a bundled arcade display font (Russo One, OFL) and crimson accents. Restyled buttons, primary actions, tabs, mode cards, dashboard panels, form fields, standings headers and the match scoreboard. Disabled buttons are now clearly inactive (greyed, dashed, no glow, not-allowed cursor). The football field and players are unchanged.
 
+## 0.1.65 — Background league runner (Step 37)
+- League games that neither coach started are kicked off automatically after the deadline, with both teams coached by the AI (either coach can still jump in and take over). Playoff brackets now seed, move to the next round and crown the champion on their own, without anyone opening the League panel. Runs every 5 minutes once the career runtime is switched on.
+

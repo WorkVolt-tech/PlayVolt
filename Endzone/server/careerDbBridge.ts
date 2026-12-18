@@ -7,7 +7,7 @@ const response=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-C
 const failure=(code:string,status:number)=>response({error:code},status);
 export async function careerBridge(req:Request,env:BridgeEnv,fetcher:typeof fetch=fetch):Promise<Response>{
  const url=new URL(req.url);
- if(req.method!=='POST'||url.hostname!=='endzone-db.internal'||!['/prepare','/ack','/settle','/abort-unplayed'].includes(url.pathname))return failure('NOT_FOUND',404);
+ if(req.method!=='POST'||url.hostname!=='endzone-db.internal'||!['/prepare','/ack','/settle','/abort-unplayed','/league-due','/league-advance'].includes(url.pathname))return failure('NOT_FOUND',404);
  if(!env.ENDZONE_DB_SERVICE_KEY)return failure('BRIDGE_DISABLED',503);
  try{
   const reader=req.body?.getReader();if(!reader)return failure('INVALID_BODY',400);
@@ -15,9 +15,15 @@ export async function careerBridge(req:Request,env:BridgeEnv,fetcher:typeof fetc
   while(true){const next=await reader.read();if(next.done)break;size+=next.value.length;if(size>262144){await reader.cancel();return failure('INVALID_BODY',400);}chunks.push(next.value);}
   const bytes=new Uint8Array(size);let i=0;for(const chunk of chunks){bytes.set(chunk,i);i+=chunk.length;}
   const input=JSON.parse(new TextDecoder().decode(bytes));
-  if(!input||!uuid(input.p_match))return failure('INVALID_BODY',400);
+  if(!input||typeof input!=='object')return failure('INVALID_BODY',400);
   let rpc:string;let args:Record<string,unknown>;
-  if(url.pathname==='/settle'){
+  // Background league runner: bounded batch sizes only, no match or account input.
+  if(url.pathname==='/league-due'||url.pathname==='/league-advance'){
+   const max=url.pathname==='/league-due'?50:100;
+   if(!Number.isInteger(input.p_limit)||input.p_limit<1||input.p_limit>max)return failure('INVALID_BODY',400);
+   rpc=url.pathname==='/league-due'?'endzone_runtime_league_due':'endzone_runtime_league_advance';args={p_limit:input.p_limit};
+  }else if(!uuid(input.p_match))return failure('INVALID_BODY',400);
+  else if(url.pathname==='/settle'){
    if(!input.p_final||!Array.isArray(input.p_players)||input.p_players.length<44||input.p_players.length>106)return failure('INVALID_BODY',400);
    rpc='endzone_runtime_settle';args={p_match:input.p_match,p_final:input.p_final,p_players:input.p_players};
   }else if(url.pathname==='/abort-unplayed'){

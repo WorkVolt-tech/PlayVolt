@@ -50,27 +50,29 @@ language sql stable security definer set search_path='' as $$
  where f.match_id=p_match and r.status='settled'
 $$;
 
-create function endzone_private.endzone_advance_league(p_league uuid) returns jsonb
+-- Trusted core (no caller identity): the member-facing RPC below and the background
+-- league runner (league-runner-staging.sql) share it, so both advance identically.
+create function endzone_private.endzone_advance_league_core(p_league uuid) returns void
 language plpgsql security definer set search_path='' as $$
-declare u uuid:=endzone_private.recruitment_account();l endzone_private.endzone_leagues%rowtype;s endzone_private.endzone_league_seasons%rowtype;
+declare l endzone_private.endzone_leagues%rowtype;s endzone_private.endzone_league_seasons%rowtype;
  field int;teams int;cur int;base int;next_round int;last_round int;n int;i int;w1 uuid;w2 uuid;s1 int;s2 int;mid uuid;
  seeds uuid[];order8 int[]:=array[1,8,4,5,3,6,2,7];order4 int[]:=array[1,4,2,3];pairs int[];
 begin
  select * into l from endzone_private.endzone_leagues where league_id=p_league for update;
- if not found or not exists(select 1 from endzone_private.endzone_league_members where league_id=p_league and user_id=u) then raise exception 'LEAGUE_REQUIRED';end if;
- if l.status<>'started' or l.playoff_status in('complete','skipped') then return endzone_private.endzone_league_snapshot();end if;
+ if not found then raise exception 'LEAGUE_REQUIRED';end if;
+ if l.status<>'started' or l.playoff_status in('complete','skipped') then return;end if;
  select * into s from endzone_private.endzone_league_seasons where season_id=l.season_id;
  select max(round_no) into base from endzone_private.endzone_season_fixtures where season_id=s.season_id and playoff_round is null;
  if l.playoff_status is null then
   -- Every regular-season fixture needs an official (settled, verified) result first.
   if exists(select 1 from endzone_private.endzone_season_fixtures f where f.season_id=s.season_id and f.playoff_round is null and not exists(
    select 1 from endzone_private.endzone_match_rosters r join endzone_private.endzone_registered_match_receipts p using(match_id) where r.match_id=f.match_id and r.status='settled'))
-  then return endzone_private.endzone_league_snapshot();end if;
+  then return;end if;
   select count(*) into teams from endzone_private.endzone_league_members where league_id=p_league;
   field:=endzone_private.endzone_playoff_size(teams);
   if field<2 or clock_timestamp()>=(select ends_at from endzone_private.endzone_world_years where year_no=s.world_year) then
    update endzone_private.endzone_leagues set playoff_status='skipped' where league_id=p_league;
-   return endzone_private.endzone_league_snapshot();
+   return;
   end if;
   select array_agg(team order by seed) into seeds from endzone_private.endzone_league_regular_ranking(s.season_id) where seed<=field;
   pairs:=case field when 8 then order8 when 4 then order4 else array[1,2] end;
@@ -81,17 +83,17 @@ begin
    insert into endzone_private.endzone_league_playoff_games(match_id,league_id,playoff_round,slot,home_seed,away_seed) values(mid,p_league,1,i,s1,s2);
   end loop;
   update endzone_private.endzone_leagues set playoff_status='active' where league_id=p_league;
-  return endzone_private.endzone_league_snapshot();
+  return;
  end if;
  -- Active: move on once every game of the latest playoff round has a winner.
  select max(playoff_round) into cur from endzone_private.endzone_league_playoff_games where league_id=p_league;
  if exists(select 1 from endzone_private.endzone_league_playoff_games g where g.league_id=p_league and g.playoff_round=cur and endzone_private.endzone_playoff_winner(g.match_id) is null)
- then return endzone_private.endzone_league_snapshot();end if;
+ then return;end if;
  select count(*) into n from endzone_private.endzone_league_playoff_games where league_id=p_league and playoff_round=cur;
  if n=1 then
   update endzone_private.endzone_leagues set playoff_status='complete',champion_user=(select endzone_private.endzone_playoff_winner(match_id) from endzone_private.endzone_league_playoff_games where league_id=p_league and playoff_round=cur)
   where league_id=p_league;
-  return endzone_private.endzone_league_snapshot();
+  return;
  end if;
  next_round:=cur+1;
  -- After every existing fixture (including any replays), so each team's closing fixture stays unique.
@@ -107,12 +109,21 @@ begin
   values(mid,s.season_id,last_round+1,clock_timestamp(),case when s1<s2 then w1 else w2 end,case when s1<s2 then w2 else w1 end,next_round);
   insert into endzone_private.endzone_league_playoff_games(match_id,league_id,playoff_round,slot,home_seed,away_seed) values(mid,p_league,next_round,i,least(s1,s2),greatest(s1,s2));
  end loop;
+ return;
+end$$;
+create function endzone_private.endzone_advance_league(p_league uuid) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare u uuid:=endzone_private.recruitment_account();
+begin
+ if not exists(select 1 from endzone_private.endzone_league_members where league_id=p_league and user_id=u) then raise exception 'LEAGUE_REQUIRED';end if;
+ perform endzone_private.endzone_advance_league_core(p_league);
  return endzone_private.endzone_league_snapshot();
 end$$;
 create function public.endzone_advance_league(p_league uuid) returns jsonb language sql security invoker set search_path='' as $$select endzone_private.endzone_advance_league(p_league)$$;
-revoke all on function endzone_private.endzone_league_regular_ranking(uuid),endzone_private.endzone_playoff_winner(uuid),endzone_private.endzone_advance_league(uuid),public.endzone_advance_league(uuid) from public,anon,authenticated;
+revoke all on function endzone_private.endzone_league_regular_ranking(uuid),endzone_private.endzone_playoff_winner(uuid),endzone_private.endzone_advance_league_core(uuid),endzone_private.endzone_advance_league(uuid),public.endzone_advance_league(uuid) from public,anon,authenticated;
 grant execute on function endzone_private.endzone_advance_league(uuid),public.endzone_advance_league(uuid) to authenticated;
 do $$begin if exists(select 1 from pg_roles where rolname='service_role') then
  execute 'revoke all on endzone_private.endzone_league_playoff_games from service_role';
+ execute 'revoke all on function endzone_private.endzone_advance_league_core(uuid) from service_role';
 end if;end$$;
 commit;

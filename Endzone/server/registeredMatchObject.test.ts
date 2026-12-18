@@ -86,3 +86,25 @@ it('advances an expired acknowledged match with both coaches offline and resched
  expect(next.session.football.playNumber).toBe(1);expect(next.deadline).toBeGreaterThan(Date.now());
  expect(alarms.at(-1)).toBeGreaterThan(Date.now());
 });
+
+describe('background league runner kickoff',()=>{
+ it('starts an overdue fixture without a coach session, once, with the bridge-supplied coach',async()=>{
+  const storage=new Store() as Store & {setAlarm:(time:number)=>Promise<void>};const alarms:number[]=[];storage.setAlarm=async t=>{alarms.push(t);};
+  const seen:string[]=[];
+  const binding={fetch:async(req:Request)=>{const body=await req.json() as {p_coach:string};seen.push(new URL(req.url).pathname+':'+body.p_coach);
+   return Response.json({data:new URL(req.url).pathname==='/prepare'?fixture():true});}};
+  const enabled={...env,ENDZONE_CAREER_ENABLED:'true',ENDZONE_CAREER_DB:binding};
+  const run=(body:unknown)=>new EndzoneRegisteredMatch({storage},enabled,auth).fetch(new Request('https://endzone.internal/'+id+'/run',{method:'POST',body:JSON.stringify(body)}));
+  expect((await run({coach:'nope'})).status).toBe(400);
+  const first=await run({coach:home});expect(first.status).toBe(200);expect(await first.json()).toEqual({started:true});
+  expect(seen).toEqual(['/prepare:'+home,'/ack:'+home]);expect(alarms.length).toBeGreaterThan(0);
+  // Repeat ticks are harmless; a coach who joins later reads the same running match.
+  expect(await (await run({coach:home})).json()).toEqual({started:false});expect(seen.length).toBe(2);
+  const state=await new EndzoneRegisteredMatch({storage},enabled,auth).fetch(new Request('https://endzone.internal/'+id+'/state',{headers:{Authorization:'Bearer a.a.a'}}));
+  expect(state.status).toBe(200);
+  // Off by default; no bridge means no kickoff.
+  expect((await new EndzoneRegisteredMatch({storage:new Store()},env,auth).fetch(new Request('https://endzone.internal/'+id+'/run',{method:'POST',body:'{}'}))).status).toBe(503);
+  expect((await new EndzoneRegisteredMatch({storage:new Store()},{...env,ENDZONE_CAREER_ENABLED:'true'},auth).fetch(new Request('https://endzone.internal/'+id+'/run',{method:'POST',body:JSON.stringify({coach:home})}))).status).toBe(503);
+ });
+});
+

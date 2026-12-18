@@ -20,3 +20,20 @@ describe('isolated career database bridge',()=>{
   expect(r.status).toBe(503);expect(await r.json()).toEqual({error:'BRIDGE_UNAVAILABLE'});
  });
 });
+
+describe('league runner bridge paths',()=>{
+ it('forwards only bounded batch sizes to the fixed runner RPCs',async()=>{
+  const calls:{rpc:string;body:unknown}[]=[];
+  const fetcher:typeof fetch=async(url,init)=>{const rpc=String(url).split('/').pop()!;calls.push({rpc,body:JSON.parse(String(init?.body))});
+   return Response.json(rpc==='endzone_runtime_league_due'?[{matchId:id,coach},{matchId:'not-a-uuid',coach},{matchId:id}]:3);};
+  const client=new CareerDbClient({fetch:req=>careerBridge(req,{ENDZONE_DB_SERVICE_KEY:'server-only'},fetcher)});
+  expect(await client.leagueDue(10)).toEqual([{matchId:id,coach}]);
+  expect(await client.leagueAdvance(20)).toBe(3);
+  expect(calls).toEqual([{rpc:'endzone_runtime_league_due',body:{p_limit:10}},{rpc:'endzone_runtime_league_advance',body:{p_limit:20}}]);
+  const post=(path:string,body:unknown)=>careerBridge(new Request('https://endzone-db.internal/'+path,{method:'POST',body:JSON.stringify(body)}),{ENDZONE_DB_SERVICE_KEY:'server-only'},fetcher);
+  for(const bad of [{},{p_limit:0},{p_limit:51},{p_limit:'5'},{p_limit:2.5}])expect((await post('league-due',bad)).status).toBe(400);
+  expect((await post('league-advance',{p_limit:101})).status).toBe(400);
+  expect(calls.length).toBe(2);
+ });
+});
+

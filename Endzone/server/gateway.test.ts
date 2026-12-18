@@ -32,6 +32,8 @@ describe('registered career gateway',()=>{
   expect((await worker.fetch(req(path),value)).status).toBe(503);
   expect((await worker.fetch(req('/career/matches/'+match+'/initialize','POST','{}'),{...value,ENDZONE_CAREER_ENABLED:'true'})).status).toBe(404);
   expect((await worker.fetch(req('/career/matches/'+match+'/settle','POST','{}'),{...value,ENDZONE_CAREER_ENABLED:'true'})).status).toBe(404);
+  // The background league runner's kickoff action is binding-only.
+  expect((await worker.fetch(req('/career/matches/'+match+'/run','POST',JSON.stringify({coach:match})),{...value,ENDZONE_CAREER_ENABLED:'true'})).status).toBe(404);
   expect(f.forward).not.toHaveBeenCalled();
  });
  it('forwards only bounded coach commands and original JWT to the isolated object',async()=>{

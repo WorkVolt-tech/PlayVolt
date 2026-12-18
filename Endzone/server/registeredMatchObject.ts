@@ -29,6 +29,17 @@ export class EndzoneRegisteredMatch {
   if(s.rewardState==='in-progress')await this.ctx.storage.setAlarm(Math.max(Date.now()+1000,s.deadline??Date.now()+1000));
   else if(s.rewardState==='awaiting-settlement'||s.rewardState==='aborting'||s.rewardState==='roster-review'&&s.plays===0)await this.ctx.storage.setAlarm(Date.now()+30000);
  }
+ /** prepare → initialize → acknowledge → alarm. Idempotent; false if already running. */
+ private async begin(db:CareerDbClient,id:string,coach:string):Promise<boolean>{
+  if(await this.ctx.storage.transaction(tx=>tx.get<boolean>('endzone_registered_acknowledged'))){await this.schedule();return false;}
+  const snapshot=await db.prepare(id,coach);
+  await this.controller.initialize(snapshot);
+  await db.acknowledge(id,coach);
+  await this.ctx.storage.setAlarm?.(Date.now()+1000);
+  await this.ctx.storage.transaction(tx=>tx.put('endzone_registered_acknowledged',true));
+  await this.schedule();
+  return true;
+ }
  async alarm(){
   if(this.env.ENDZONE_CAREER_ENABLED!=='true'||!this.env.ENDZONE_CAREER_DB)return;
   if(!await this.ctx.storage.transaction(tx=>tx.get<boolean>('endzone_registered_acknowledged')))return;
@@ -47,7 +58,7 @@ export class EndzoneRegisteredMatch {
  }
  async fetch(req:Request):Promise<Response>{
   if(this.env.ENDZONE_CAREER_ENABLED!=='true')return fail('CAREER_DISABLED',503);
-  const url=new URL(req.url),route=/^\/([a-f0-9-]{36})\/(state|choose|discipline|athlete-inbox|athlete-response|discussion|initialize|start)$/.exec(url.pathname);
+  const url=new URL(req.url),route=/^\/([a-f0-9-]{36})\/(state|choose|discipline|athlete-inbox|athlete-response|discussion|initialize|start|run)$/.exec(url.pathname);
   if(url.hostname!=='endzone.internal'||!route||!uuid.test(route[1]))return fail('NOT_FOUND',404);
   const [,id,action]=route;
   if(req.method!==((action==='state'||action==='athlete-inbox')?'GET':'POST'))return fail('METHOD_NOT_ALLOWED',405);
@@ -60,6 +71,17 @@ export class EndzoneRegisteredMatch {
     await this.controller.initialize(snapshot);
     return reply({initialized:true});
    }
+   if(action==='run'){
+    // Background league runner only (never forwarded by the public gateway): kicks off an
+    // overdue league fixture nobody started. The DB bridge returned the coach ID it may be
+    // prepared under; both sides are then AI-coached by the alarm until a coach joins.
+    const db=this.env.ENDZONE_CAREER_DB?new CareerDbClient(this.env.ENDZONE_CAREER_DB):null;
+    if(!db)return fail('BRIDGE_DISABLED',503);
+    let coach:unknown;try{coach=(await req.json() as {coach?:unknown}).coach;}catch{return fail('INVALID_LOCKED_MATCH',400);}
+    if(typeof coach!=='string'||!uuid.test(coach))return fail('INVALID_LOCKED_MATCH',400);
+    const started=await this.begin(db,id,coach);
+    return reply({started});
+   }
    const bearer=req.headers.get('Authorization')??'';
    if(!/^Bearer [-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+$/.test(bearer)||bearer.length>8200)return fail('ACCOUNT_REQUIRED',401);
    const jwt=bearer.slice(7),db=this.env.ENDZONE_CAREER_DB?new CareerDbClient(this.env.ENDZONE_CAREER_DB):null;
@@ -67,13 +89,7 @@ export class EndzoneRegisteredMatch {
    if(action==='start'){
     if(!db)return fail('BRIDGE_DISABLED',503);
     const coach=await verifiedAccount(jwt,this.env,this.fetcher);if(!coach)return fail('ACCOUNT_REQUIRED',401);
-    if(await acknowledged()){const state=await this.controller.read(jwt,id);await this.schedule();return reply({state});}
-    const snapshot=await db.prepare(id,coach);
-    await this.controller.initialize(snapshot);
-    await db.acknowledge(id,coach);
-    await this.ctx.storage.setAlarm?.(Date.now()+1000);
-    await this.ctx.storage.transaction(tx=>tx.put('endzone_registered_acknowledged',true));
-    await this.schedule();
+    await this.begin(db,id,coach);
     return reply({state:await this.controller.read(jwt,id)});
    }
    if(db&&!(await acknowledged()))return fail('MATCH_NOT_INITIALIZED',409);
