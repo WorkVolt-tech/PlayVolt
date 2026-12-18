@@ -186,3 +186,6 @@
 ## 0.1.58 — League scheduler (Step 31)
 - Staged coach-created private leagues: create with name, size and format, join by invite code, lobby with copy code and member list, organiser Start/Cancel, member Leave before kickoff. Server-generated round robin fitted into the open world year. League panel shows create/join or the lobby until the season starts, then standings and schedule. Owner request logged: arcade-style theme matching the logo, for the later visual pass.
 
+## 0.1.59 — Playable league games (Step 32)
+- Fixed a gap where league seasons could be scheduled but no league game could be started. Coaches now tap I'm ready on their next open league game; when both are ready within 15 minutes it becomes a normal accepted career match under the fixture's own ID, then Play/Resume opens the existing match screen. Earlier-game and round-open gates, lapsed-window reopen, opponent-ready hint and 10-second waiting refresh.
+

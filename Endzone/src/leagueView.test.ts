@@ -74,3 +74,28 @@ describe('league setup view',()=>{
   expect(leagueError(undefined,'en')).toBe('Action not confirmed. Retry.');
  });
 });
+
+import {gameAction} from './leagueView';
+describe('league game actions',()=>{
+ const mine=(over:Partial<LeagueFixture>={}):LeagueFixture=>({...fx(1,'a','b','scheduled',true),matchId:'m',readyMe:false,readyOpponent:false,startable:false,...over});
+ const now=Date.parse('2026-12-18T13:00:00Z');
+ it('walks ready → waiting → play',()=>{
+  expect(gameAction(mine(),now)).toBe('ready');
+  expect(gameAction(mine({readyMe:true}),now)).toBe('waiting');
+  expect(gameAction(mine({readyMe:true,startable:true}),now)).toBe('play');
+  expect(gameAction(mine({status:'live',startable:true}),now)).toBe('play');
+ });
+ it('waits for the round to open and ignores other teams and finished games',()=>{
+  expect(gameAction(mine({notBefore:'2026-12-19T00:00:00Z'}),now)).toBe('notOpen');
+  expect(gameAction({...fx(1,'a','b','scheduled')},now)).toBeNull();
+  expect(gameAction(mine({status:'final',homeScore:1,awayScore:0}),now)).toBeNull();
+  expect(gameAction(null,now)).toBeNull();
+ });
+ it('accepts play state only on the caller\'s own fixtures',()=>{
+  const o={seasons:[{id:'s',name:'S',completed:false}],season:{id:'s',name:'S',completed:false},teams:[team('a',true),team('b')],standings:[row(1,'a',0,0),row(2,'b',0,0)],fixtures:[mine()]};
+  expect(validOverview(o)).toBe(true);
+  expect(validOverview({...o,fixtures:[{...mine(),mine:false}]})).toBe(false);
+  expect(validOverview({...o,fixtures:[{...mine(),startable:'yes'}]})).toBe(false);
+ });
+});
+

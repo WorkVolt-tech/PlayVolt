@@ -82,6 +82,23 @@ try{
  assert.equal(await j.getByRole('button',{name:'Start season',exact:true}).count(),0,'non-organiser can start');
  await j.getByRole('button',{name:'Leave league',exact:true}).click();await j.getByRole('button',{name:'Yes',exact:true}).click();
  await j.getByRole('tab',{name:'Create league',exact:true}).waitFor();
+ // League game handshake: error message, Ready, waiting poll, then Play opens the match.
+ const g=await page({width:360,height:640},'?play=1');
+ await g.getByRole('button',{name:'League: schedule and standings',exact:true}).click();
+ await g.getByRole('button',{name:'I’m ready',exact:true}).waitFor();
+ await g.evaluate(()=>{window.leagueFixture.failReady=true;});await g.getByRole('button',{name:'I’m ready',exact:true}).click();
+ await g.getByText('Finish your previous game first.',{exact:true}).waitFor();
+ await g.evaluate(()=>{window.leagueFixture.failReady=false;});await g.getByRole('button',{name:'I’m ready',exact:true}).click();
+ await g.getByText('Waiting for your opponent (15 min).',{exact:true}).waitFor();
+ assert.ok(await noOverflow(g),'game action overflow at 360');
+ if(process.env.LEAGUE_SHOTS)await g.screenshot({path:process.env.LEAGUE_SHOTS+'/league-waiting360.png'});
+ await g.evaluate(()=>window.leagueFixture.opponentArrives());
+ await g.getByRole('button',{name:'Play game',exact:true}).waitFor({timeout:15000});
+ await g.getByRole('button',{name:'Play game',exact:true}).click();
+ const played=await g.evaluate(()=>window.leagueFixture.played);
+ assert.equal(played.invitationId,'m-next');assert.ok(played.homeTeam&&played.awayTeam&&played.homeTeam!==played.awayTeam,'team names');
+ // Athletes (no onPlay) never see game actions.
+ assert.equal(await m.getByRole('button',{name:'I’m ready',exact:true}).count(),0);
  if(process.env.LEAGUE_SHOTS){for(const [n,p] of [['m360',m],['land',l],['desk-fr',d]])await p.screenshot({path:process.env.LEAGUE_SHOTS+'/league-'+n+'.png'});}
- console.log('League browser fixture passed: create/lobby/start, join with bad and good code, leave, lazy load, standings, mine highlight, schedule rounds, no-contest, season switch, empty and activation states, French, 360/landscape/desktop fit.');
+ console.log('League browser fixture passed: ready/wait/play handshake, create/lobby/start, join with bad and good code, leave, lazy load, standings, mine highlight, schedule rounds, no-contest, season switch, empty and activation states, French, 360/landscape/desktop fit.');
 }finally{if(browser)await browser.close();server.kill();}

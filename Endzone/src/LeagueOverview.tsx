@@ -1,13 +1,14 @@
 import React,{useEffect,useState} from 'react';
 import {db} from './db';
-import {diff,nextGame,pct,record,rounds,statusLabel,validOverview,validSnapshot,type Lang,type LeagueOverview as Overview,type LeagueSnapshot} from './leagueView';
+import {diff,gameAction,nextGame,pct,record,rounds,statusLabel,validOverview,validSnapshot,type Lang,type LeagueOverview as Overview,type LeagueSnapshot} from './leagueView';
 import {LeagueSetup} from './LeagueSetup';
+import type {CareerMatchSelection} from './careerMatchApi';
 
 /** Read-only league schedule and standings for the caller's team(s). */
-export function LeagueOverview({lang}:{lang:Lang}){
+export function LeagueOverview({lang,onPlay}:{lang:Lang;onPlay?:(s:CareerMatchSelection)=>void}){
  const fr=lang==='fr';
  const [open,setOpen]=useState(false),[tab,setTab]=useState<'standings'|'schedule'>('standings'),[season,setSeason]=useState<string|null>(null);
- const [data,setData]=useState<Overview|null>(null),[state,setState]=useState<'loading'|'ready'|'missing'|'error'>('loading'),[reload,setReload]=useState(0),[snap,setSnap]=useState<LeagueSnapshot|null>(null);
+ const [data,setData]=useState<Overview|null>(null),[state,setState]=useState<'loading'|'ready'|'missing'|'error'>('loading'),[reload,setReload]=useState(0),[snap,setSnap]=useState<LeagueSnapshot|null>(null),[acting,setActing]=useState(false),[actionError,setActionError]=useState<string|null>(null);
  useEffect(()=>{
   if(!open)return;
   let live=true;setState('loading');
@@ -26,7 +27,15 @@ export function LeagueOverview({lang}:{lang:Lang}){
  const name=(id:string)=>data?.teams.find(t=>t.id===id)?.name??'—';
  const mine=(id:string)=>Boolean(data?.teams.find(t=>t.id===id)?.mine);
  const date=(s:string)=>new Date(s).toLocaleString(fr?'fr-CA':'en-CA',{dateStyle:'medium',timeStyle:'short'});
- const next=data?nextGame(data.fixtures):null;
+ const next=data?nextGame(data.fixtures):null,action=onPlay?gameAction(next):null;
+ // While waiting for the opponent, look again every 10 seconds.
+ useEffect(()=>{if(!open||action!=='waiting')return;const t=window.setInterval(()=>setReload(n=>n+1),10000);return()=>window.clearInterval(t);},[open,action]);
+ async function ready(){
+  if(!next?.matchId||acting)return;setActing(true);setActionError(null);
+  try{const {error}=await db.rpc('endzone_ready_league_fixture',{p_match:next.matchId});
+   if(error)setActionError(readyError(error.message??'',fr));else setReload(n=>n+1);}
+  catch{setActionError(readyError('',fr));}finally{setActing(false);}
+ }
  return <section className="career-panel career-league" aria-label={fr?'Ligue':'League'}>
   <button type="button" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>{fr?'Ligue : calendrier et classement':'League: schedule and standings'}</button>
   {open&&<>
@@ -44,6 +53,11 @@ export function LeagueOverview({lang}:{lang:Lang}){
      <p className="league-next">{next
       ?(fr?'Prochain match : ':'Next game: ')+name(next.home)+' vs '+name(next.away)+' · '+(fr?'ronde ':'round ')+next.round+' · '+(next.status==='scheduled'?date(next.notBefore):statusLabel(next,lang))
       :(fr?'Aucun match restant.':'No games left.')}</p>
+     {action==='ready'&&<button type="button" className="primary" disabled={acting} onClick={()=>void ready()}>{fr?'Je suis prêt':'I’m ready'}</button>}
+     {action==='waiting'&&<p className="league-note" role="status">{next?.readyOpponent?(fr?'Les deux équipes sont prêtes…':'Both teams ready…'):(fr?'En attente de l’adversaire (15 min).':'Waiting for your opponent (15 min).')}</p>}
+     {action==='play'&&next&&<button type="button" className="primary" onClick={()=>onPlay!({invitationId:next.matchId!,homeTeam:name(next.home),awayTeam:name(next.away)})}>{next.status==='live'?(fr?'Reprendre le match':'Resume game'):(fr?'Jouer le match':'Play game')}</button>}
+     {action==='ready'&&<p className="league-note">{next?.readyOpponent?(fr?'Votre adversaire est prêt.':'Your opponent is ready.'):(fr?'Le match commence quand les deux entraîneurs sont prêts.':'The game starts when both coaches are ready.')}</p>}
+     {actionError&&<p role="alert">{actionError}</p>}
     </div>
     <div className="league-tabs" role="tablist">
      <button type="button" role="tab" aria-selected={tab==='standings'} onClick={()=>setTab('standings')}>{fr?'Classement':'Standings'}</button>
@@ -70,3 +84,11 @@ export function LeagueOverview({lang}:{lang:Lang}){
   </>}
  </section>;
 }
+
+function readyError(m:string,fr:boolean){
+ if(m.includes('EARLIER_FIXTURE_REQUIRED'))return fr?'Terminez d’abord votre match précédent.':'Finish your previous game first.';
+ if(m.includes('FIXTURE_NOT_OPEN'))return fr?'Cette ronde n’est pas encore ouverte.':'This round isn’t open yet.';
+ if(m.includes('ROSTER_LOCKED'))return fr?'Votre équipe joue déjà un autre match.':'Your team is already in another game.';
+ return fr?'Action non confirmée. Réessayez.':'Action not confirmed. Retry.';
+}
+

@@ -4,8 +4,10 @@ const names=['Bears','Comets with a Very Long Franchise Name','Dragons','Eagles'
 const teams=names.map((n,i)=>({id:'t'+i,name:n,color:'#'+(['1f6feb','d1495b','edae49','66a182','00798c','30638e','8d6a9f','c97c5d'][i]),mine:i===0}));
 const fixtures=[];for(let r=1;r<=7;r++)for(let k=0;k<4;k++){const h=(r+k)%8,a=(r+7-k)%8===h?(h+4)%8:(r+7-k)%8;const done=r<=2;fixtures.push({round:r,notBefore:new Date(Date.UTC(2027,0,r)).toISOString(),home:'t'+h,away:'t'+a,status:done?(k===3&&r===2?'noContest':'final'):'scheduled',mine:h===0||a===0,homeScore:done&&!(k===3&&r===2)?21+k:null,awayScore:done&&!(k===3&&r===2)?14:null,forfeit:false});}
 const standings=teams.map((t,i)=>({rank:i+1,id:t.id,played:2,wins:2-Math.floor(i/3),losses:Math.floor(i/3),ties:0,pointsFor:42-i*3,pointsAgainst:28+i,pctMilli:Math.floor((2-Math.floor(i/3))*1000/2)}));
-const setup=new URLSearchParams(location.search).get('setup')==='1';
-window.leagueFixture={missing:false,empty:setup,calls:[],snapshot:{coach:setup,active:null,recent:[]},addMember(){const a=window.leagueFixture.snapshot.active;a.members.push({teamId:'t'+a.members.length,name:names[a.members.length],color:teams[a.members.length].color,owner:false,me:false});}};
+const setup=new URLSearchParams(location.search).get('setup')==='1',play=new URLSearchParams(location.search).get('play')==='1';
+// Play mode: the coach's first unplayed game is open and carries its match state.
+if(play){const g=fixtures.find(f=>f.mine&&f.status==='scheduled');Object.assign(g,{notBefore:new Date(Date.now()-60000).toISOString(),matchId:'m-next',readyMe:false,readyOpponent:false,startable:false});}
+window.leagueFixture={played:null,failReady:false,opponentArrives(){const g=fixtures.find(f=>f.matchId==='m-next');g.readyOpponent=true;g.startable=true;},missing:false,empty:setup,calls:[],snapshot:{coach:setup,active:null,recent:[]},addMember(){const a=window.leagueFixture.snapshot.active;a.members.push({teamId:'t'+a.members.length,name:names[a.members.length],color:teams[a.members.length].color,owner:false,me:false});}};
 const me={teamId:'t0',name:'Bears',color:'#1f6feb',owner:true,me:true};
 const rpc=async(name,args)=>{
  const F=window.leagueFixture;
@@ -15,6 +17,7 @@ const rpc=async(name,args)=>{
   F.snapshot.active={leagueId:'L2',name:'Joined League',status:'open',format:'single',maxTeams:4,isOwner:false,inviteCode:'QWERT23456',seasonId:null,seasonCompleted:null,members:[{...me,owner:false},{teamId:'t5',name:'Giants',color:'#30638e',owner:true,me:false}]};return {data:F.snapshot,error:null};}
  if(name==='endzone_start_league'){if(F.snapshot.active.members.length<2)return {data:null,error:{code:'P0001',message:'LEAGUE_TOO_SMALL'}};
   F.snapshot.active={...F.snapshot.active,status:'started',inviteCode:null,seasonId:'s2',seasonCompleted:false};F.empty=false;return {data:F.snapshot,error:null};}
+ if(name==='endzone_ready_league_fixture'){const g=fixtures.find(f=>f.matchId===args.p_match);if(F.failReady)return {data:null,error:{code:'P0001',message:'EARLIER_FIXTURE_REQUIRED'}};g.readyMe=true;return {data:{},error:null};}
  if(name==='endzone_leave_league'){F.snapshot={...F.snapshot,active:null,recent:[{...F.snapshot.active,status:'closed',inviteCode:null}]};return {data:F.snapshot,error:null};}
  if(name!=='endzone_league_overview')throw Error('Unexpected RPC '+name);
  if(window.leagueFixture.missing)return {data:null,error:{code:'PGRST202'}};
@@ -25,5 +28,5 @@ const rpc=async(name,args)=>{
 };
 // Like the network, every reply is a fresh object.
 db.rpc=async(name,args)=>{window.leagueFixture.calls.push([name,args]);return structuredClone(await rpc(name,args));};
-createRoot(document.getElementById('root')).render(React.createElement(LeagueOverview,{lang:new URLSearchParams(location.search).get('lang')==='fr'?'fr':'en'}));
+createRoot(document.getElementById('root')).render(React.createElement(LeagueOverview,{onPlay:play?(sel=>{window.leagueFixture.played=sel;}):undefined,lang:new URLSearchParams(location.search).get('lang')==='fr'?'fr':'en'}));
 </script></body></html>

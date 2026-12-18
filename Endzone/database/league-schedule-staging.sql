@@ -5,6 +5,10 @@
 -- excluding medical no-contests. Order (provisional): win % (tie = half win),
 -- point differential, points for, team name, team ID.
 begin;
+-- Extension point: extra fields for the caller's own fixtures (league-fixtures-staging replaces it).
+create function endzone_private.endzone_league_fixture_extra(p_match uuid,p_viewer uuid) returns jsonb
+language sql stable security definer set search_path='' as $$select '{}'::jsonb$$;
+revoke all on function endzone_private.endzone_league_fixture_extra(uuid,uuid) from public,anon,authenticated;
 create function endzone_private.endzone_league_overview(p_season uuid default null) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare u uuid:=endzone_private.recruitment_account();mine uuid[];sid uuid;s endzone_private.endzone_league_seasons%rowtype;seasons jsonb;teams jsonb;fixtures jsonb;standings jsonb;
@@ -55,7 +59,7 @@ begin
  select
   (select jsonb_agg(jsonb_build_object('id',id,'name',name,'color',color,'mine',team=any(mine)) order by name,id) from ranked),
   (select jsonb_agg(jsonb_build_object('rank',rank,'id',id,'played',played,'wins',wins,'losses',losses,'ties',ties,'pointsFor',pf,'pointsAgainst',pa,'pctMilli',pct_milli) order by rank) from ranked),
-  (select coalesce(jsonb_agg(jsonb_build_object('round',g.round_no,'notBefore',g.not_before,
+  (select coalesce(jsonb_agg(case when g.home_user=u or g.away_user=u then endzone_private.endzone_league_fixture_extra(g.match_id,u) else '{}'::jsonb end||jsonb_build_object('round',g.round_no,'notBefore',g.not_before,
     'home',(select recruitment_id from public.endzone_franchises where user_id=g.home_user),'away',(select recruitment_id from public.endzone_franchises where user_id=g.away_user),
     'status',g.status,'mine',g.home_user=any(mine) or g.away_user=any(mine),
     'homeScore',case when g.status='final' then (g.final_match->'score'->>'home')::int end,
