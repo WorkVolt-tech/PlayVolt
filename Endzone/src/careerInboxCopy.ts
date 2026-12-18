@@ -1,3 +1,4 @@
+import {roundLabel} from './leagueView';
 import {MANUFACTURERS,gearById} from '../shared/equipment';
 import {LIFESTYLE_PROGRAMS} from '../shared/lifestyleSponsorship';
 import {VEHICLES} from '../shared/vehicles';
@@ -9,7 +10,8 @@ export type Inbox={items:Notice[];unreadCount:number;hasMore:boolean};
 
 /** Every kind the server may emit (career-notifications*.sql kind check). */
 export const NOTICE_KINDS=['application','application_status','contract_offer','offer_status','contract_signed','contract_closed','salary_paid','release_paid','match_invitation','invitation_status','match_result','athlete_match','renewal_offer','renewal_status','trade_completed','ai_payroll','ai_renewal','ai_offer','ai_signed','athlete_retired','ai_retired',
- 'gear_offer','gear_offer_status','sponsor_signed','sponsor_bonus','sponsor_expired','lifestyle_signed','season_scheduled'] as const;
+ 'gear_offer','gear_offer_status','sponsor_signed','sponsor_bonus','sponsor_expired','lifestyle_signed','season_scheduled',
+ 'league_replay','league_void','playoff_berth','playoff_missed','playoff_eliminated','league_champion'] as const;
 
 const brandName=(v:unknown)=>{const b=String(v??'');return MANUFACTURERS.find(m=>m.id===b)?.name??LIFESTYLE_PROGRAMS.find(p=>p.brand===b)?.name??b;};
 const gearName=(v:unknown)=>{const g=gearById(String(v??''));return g?g.name:String(v??'');};
@@ -31,6 +33,10 @@ export function describeNotice(n:Notice,lang:Lang):{title:string;detail:string}{
  const matchup=String(p.team??'')+' vs '+String(p.opponent??'');
  // Sponsor subject: slot 0 is the franchise, 1–3 an athlete.
  const subject=p.slot===0?(fr?'Équipe':'Team'):name;
+ // League notices: league name, home/away against the opponent, playoff round name.
+ const league=String(p.league??(fr?'Ligue':'League'));
+ const vsAt=' · '+(p.home===false?'@ ':'vs ')+String(p.opponent??'');
+ const roundName=typeof p.playoffRound==='number'?roundLabel(0,p.playoffRound,typeof p.rounds==='number'?p.rounds:p.playoffRound,lang):'';
  switch(n.kind){
   case 'application':return {title:fr?'Nouvelle candidature':'New team application',detail:terms};
   case 'application_status':return {title:fr?'Candidature mise à jour':'Application updated',detail:name+' · '+status};
@@ -60,6 +66,12 @@ export function describeNotice(n:Notice,lang:Lang):{title:string;detail:string}{
   case 'sponsor_expired':return {title:fr?'Commandite expirée':'Sponsorship expired',detail:subject+' · '+brandName(p.brand)+' · '+(fr?'Objectif ':'Objective ')+String(p.progress??0)+'/'+String(p.target??0)};
   case 'lifestyle_signed':return {title:fr?'Commandite style de vie signée':'Lifestyle sponsorship signed',detail:name+' · '+brandName(p.brand)+' · '+money(p.cashCents)+(p.giftId?' · '+giftName(p.giftKind,p.giftId,fr):'')};
   case 'season_scheduled':return {title:fr?'Calendrier de saison publié':'Season schedule published',detail:String(p.season??'')+(typeof p.fixtures==='number'?' · '+p.fixtures+' '+(fr?'match(s)':'match(es)'):'')};
+  case 'league_replay':return {title:fr?'Reprise prévue':'Replay scheduled',detail:league+vsAt+(typeof p.playoffRound==='number'?' · '+roundName:'')+(typeof p.replayNo==='number'&&p.replayNo>1?' · '+(fr?'Reprise ':'Replay ')+p.replayNo:'')};
+  case 'league_void':return {title:fr?'Match annulé':'Game voided',detail:league+' · vs '+String(p.opponent??'')+(fr?' · sans résultat':' · no result')};
+  case 'playoff_berth':return {title:fr?'Qualifié pour les séries':'Playoff berth clinched',detail:league+' · '+(fr?'Tête de série ':'Seed ')+String(p.seed??'?')+vsAt+(p.opponentSeed!=null?' ('+String(p.opponentSeed)+')':'')};
+  case 'playoff_missed':return {title:fr?'Exclu des séries':'Missed the playoffs',detail:league+(typeof p.field==='number'?' · '+(fr?'top ':'top ')+p.field+(fr?' qualifiés':' qualify'):'')};
+  case 'playoff_eliminated':return {title:fr?'Éliminé des séries':'Eliminated from the playoffs',detail:league+(typeof p.playoffRound==='number'?' · '+roundName:'')+' · '+(fr?'battu par ':'lost to ')+String(p.by??'')};
+  case 'league_champion':return {title:p.won===true?(fr?'Champions de la ligue!':'League champions!'):(fr?'Champion de la ligue couronné':'League champion crowned'),detail:league+' · '+String(p.champion??'')};
   default:return {title:fr?'Événement de carrière':'Career event',detail:''};
  }
 }

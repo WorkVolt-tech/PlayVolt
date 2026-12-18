@@ -1,5 +1,6 @@
 import baseSql from '../database/career-notifications-staging.sql?raw';
 import sponsorSql from '../database/career-notifications-sponsors-staging.sql?raw';
+import leagueSql from '../database/league-notices-staging.sql?raw';
 import {describe,expect,it} from 'vitest';
 import {NOTICE_KINDS,describeNotice,validInbox,type Notice} from './careerInboxCopy';
 
@@ -7,7 +8,7 @@ const notice=(kind:string,payload:Record<string,unknown>={}):Notice=>({id:'n',ki
 
 describe('career inbox copy',()=>{
  it('covers exactly the kinds the database may emit',()=>{
-  const sql=baseSql+'\n'+sponsorSql;
+  const sql=baseSql+'\n'+sponsorSql+'\n'+leagueSql;
   const last=[...sql.matchAll(/kind_check check\(kind in\(([^)]*)\)\)|kind text not null check\(kind in\(([^)]*)\)\)/g)].pop();
   const kinds=[...(last![1]??last![2]).matchAll(/'([a-z_]+)'/g)].map(m=>m[1]).sort();
   expect([...NOTICE_KINDS].sort()).toEqual(kinds);
@@ -43,3 +44,18 @@ describe('career inbox copy',()=>{
   expect(validInbox({items:[],unreadCount:-1,hasMore:false})).toBe(false);
  });
 });
+
+describe('league notices',()=>{
+ it('names opponents, seeds, rounds and the outcome',()=>{
+  expect(describeNotice(notice('league_replay',{league:'Summer',opponent:'Comets',home:false,replayNo:1,playoffRound:null}),'en')).toEqual({title:'Replay scheduled',detail:'Summer · @ Comets'});
+  expect(describeNotice(notice('league_replay',{league:'Summer',opponent:'Comets',home:true,replayNo:2,playoffRound:2,rounds:3}),'en').detail).toBe('Summer · vs Comets · Semifinals · Replay 2');
+  expect(describeNotice(notice('league_void',{league:'Été',opponent:'Comets'}),'fr')).toEqual({title:'Match annulé',detail:'Été · vs Comets · sans résultat'});
+  expect(describeNotice(notice('playoff_berth',{league:'Summer',seed:1,opponent:'Eagles',opponentSeed:4,home:true}),'en').detail).toBe('Summer · Seed 1 · vs Eagles (4)');
+  expect(describeNotice(notice('playoff_missed',{league:'Summer',field:4}),'en').detail).toBe('Summer · top 4 qualify');
+  expect(describeNotice(notice('playoff_eliminated',{league:'Summer',by:'Bears',playoffRound:1,rounds:3}),'fr').detail).toBe('Summer · Quarts de finale · battu par Bears');
+  expect(describeNotice(notice('playoff_eliminated',{league:'Summer',by:'Bears',playoffRound:2,rounds:2}),'en').detail).toBe('Summer · Final · lost to Bears');
+  expect(describeNotice(notice('league_champion',{league:'Summer',champion:'Bears',won:true}),'en').title).toBe('League champions!');
+  expect(describeNotice(notice('league_champion',{league:'Summer',champion:'Bears',won:false}),'fr')).toEqual({title:'Champion de la ligue couronné',detail:'Summer · Bears'});
+ });
+});
+

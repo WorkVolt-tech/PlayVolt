@@ -1,0 +1,116 @@
+-- League inbox notices: replay scheduled, no-contest voided, playoff berth (seed and
+-- opponent), missed the cut, eliminated (by whom, which round), champion to every member.
+-- Five teams so one misses a four-team bracket. Dedup on repeat advancement; no account IDs.
+begin;
+insert into auth.users values ('10000000-0000-4000-8000-000000000003'),('10000000-0000-4000-8000-000000000004'),('10000000-0000-4000-8000-000000000005'),('10000000-0000-4000-8000-000000000006');
+insert into endzone_private.endzone_world_years(year_no,starts_at,ends_at) values(1,now()-interval '1 hour',now()+interval '30 days') on conflict do nothing;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_create_career('coach','Coach B','Bears B','#123456','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+select public.endzone_create_career('coach','Coach C','Comets C','#654321','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+select public.endzone_create_career('coach','Coach D','Dragons D','#abcdef','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',true);
+select public.endzone_create_career('coach','Coach E','Eagles E','#fedcba','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',true);
+select public.endzone_create_career('coach','Coach F','Falcons F','#0a0b0c','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select set_config('endzone.code',public.endzone_create_league('a3000000-0000-4000-8000-000000000003','Notice League',6,'single')->'active'->>'inviteCode',true);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+select public.endzone_join_league(current_setting('endzone.code'));
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+select public.endzone_join_league(current_setting('endzone.code'));
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',true);
+select public.endzone_join_league(current_setting('endzone.code'));
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',true);
+select public.endzone_join_league(current_setting('endzone.code'));
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select set_config('endzone.league',public.endzone_start_league((select (public.endzone_league_snapshot()->'active'->>'leagueId')::uuid))->'active'->>'leagueId',true);
+reset role;
+
+-- Trusted settlement of one fixture, the same four steps the runtime performs.
+create function pg_temp.play(m uuid,hs int,aws int,no_contest boolean default false) returns void language plpgsql as $$
+declare f endzone_private.endzone_season_fixtures%rowtype;fm jsonb;
+begin
+ select * into f from endzone_private.endzone_season_fixtures where match_id=m;
+ update endzone_private.endzone_season_fixtures set not_before=least(not_before,clock_timestamp()-interval '1 second') where match_id=m;
+ fm:=jsonb_build_object('phase','finished','quarter',4,'seconds',0,'playNumber',80,'score',jsonb_build_object('home',hs,'away',aws))||case when no_contest then '{"medicalNoContest":true}'::jsonb else '{}'::jsonb end;
+ perform endzone_private.endzone_capture_match_rosters(m,f.home_user,f.away_user);
+ perform endzone_private.settle_career_franchises(m,f.home_user,f.away_user,fm);
+ insert into endzone_private.endzone_registered_match_receipts(match_id,final_match,player_results) values(m,fm,'[]');
+ perform endzone_private.endzone_close_match_rosters(m,false);
+end$$;
+-- Strength order Bears > Comets > Dragons > Eagles (lower account suffix wins).
+create function pg_temp.play_by_strength(m uuid) returns void language plpgsql as $$
+declare f endzone_private.endzone_season_fixtures%rowtype;
+begin
+ select * into f from endzone_private.endzone_season_fixtures where match_id=m;
+ if f.home_user<f.away_user then perform pg_temp.play(m,21,14);else perform pg_temp.play(m,14,21);end if;
+end$$;
+
+
+
+create function pg_temp.season() returns uuid language sql as $$select season_id from endzone_private.endzone_leagues where league_id=current_setting('endzone.league')::uuid$$;
+create function pg_temp.n(u text,k text) returns setof jsonb language sql as $$select payload from endzone_private.endzone_career_notifications where recipient_user=('10000000-0000-4000-8000-00000000000'||u)::uuid and kind=k$$;
+create function pg_temp.advance() returns void language plpgsql as $$begin
+ perform set_config('role','authenticated',true);perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+ perform public.endzone_advance_league(current_setting('endzone.league')::uuid);perform public.endzone_advance_league(current_setting('endzone.league')::uuid);
+ perform set_config('role','postgres',true);
+end$$;
+do $$declare first uuid;r uuid;p jsonb;begin
+ if (select count(*) from endzone_private.endzone_league_members where league_id=current_setting('endzone.league')::uuid)<>5 then raise exception 'five members';end if;
+ -- A round-1 game ends in a medical no-contest: both coaches hear about the replay.
+ select match_id into first from endzone_private.endzone_season_fixtures where season_id=pg_temp.season() and round_no=1 order by match_id limit 1;
+ perform pg_temp.play(first,0,0,true);
+ select match_id into r from endzone_private.endzone_season_fixtures where replay_of=first;
+ select payload into p from endzone_private.endzone_career_notifications where kind='league_replay' and recipient_user=(select home_user from endzone_private.endzone_season_fixtures where match_id=first);
+ if not (p->>'home')::boolean or p is null or p->>'league'<>'Notice League' or (p->>'replayNo')::int<>1 or p->>'opponent' is null or p->'playoffRound'<>'null'::jsonb then raise exception 'home replay notice %',p;end if;
+ if (select count(*) from endzone_private.endzone_career_notifications where kind='league_replay')<>2 then raise exception 'replay notice to both coaches';end if;
+ -- Rest of the season by strength (Bears > Comets > Dragons > Eagles > Falcons).
+ for r in select f.match_id from endzone_private.endzone_season_fixtures f where f.season_id=pg_temp.season() and f.match_id<>first order by f.round_no,f.match_id loop perform pg_temp.play_by_strength(r);end loop;
+end$$;
+select pg_temp.advance();
+do $$declare p jsonb;begin
+ if (select playoff_status from endzone_private.endzone_leagues where league_id=current_setting('endzone.league')::uuid)<>'active' then raise exception 'playoffs';end if;
+ select x into p from pg_temp.n('2','playoff_berth') x;
+ if (p->>'seed')::int<>1 or p->>'opponent'<>'Eagles E' or (p->>'opponentSeed')::int<>4 or not (p->>'home')::boolean then raise exception 'bears berth %',p;end if;
+ select x into p from pg_temp.n('4','playoff_berth') x;
+ if (p->>'seed')::int<>3 or p->>'opponent'<>'Comets C' or (p->>'home')::boolean then raise exception 'dragons berth %',p;end if;
+ select x into p from pg_temp.n('6','playoff_missed') x;
+ if p is null or (p->>'field')::int<>4 or exists(select 1 from pg_temp.n('6','playoff_berth')) then raise exception 'falcons missed %',p;end if;
+ if (select count(*) from endzone_private.endzone_career_notifications where kind='playoff_berth')<>4 or (select count(*) from endzone_private.endzone_career_notifications where kind='playoff_missed')<>1 then raise exception 'berth counts (repeat advance must not duplicate)';end if;
+ -- Semis: home teams win.
+ perform pg_temp.play(f.match_id,21,7) from endzone_private.endzone_season_fixtures f where f.season_id=pg_temp.season() and f.playoff_round=1; -- independent games, any order
+end$$;
+select pg_temp.advance();
+do $$declare p jsonb;fin uuid;begin
+ select x into p from pg_temp.n('5','playoff_eliminated') x;
+ if p->>'by'<>'Bears B' or (p->>'playoffRound')::int<>1 or (p->>'rounds')::int<>2 then raise exception 'eagles out %',p;end if;
+ select x into p from pg_temp.n('4','playoff_eliminated') x;
+ if p->>'by'<>'Comets C' then raise exception 'dragons out %',p;end if;
+ if exists(select 1 from pg_temp.n('2','playoff_eliminated')) or exists(select 1 from pg_temp.n('3','playoff_eliminated')) then raise exception 'finalists told they are out';end if;
+ -- The world year closes as the final is played: the no-contest is voided (notice) and seed 1 is champion.
+ select match_id into fin from endzone_private.endzone_season_fixtures where season_id=pg_temp.season() and playoff_round=2;
+ update endzone_private.endzone_world_years set ends_at=clock_timestamp() where year_no=(select world_year from endzone_private.endzone_league_seasons where season_id=pg_temp.season());
+ perform pg_temp.play(fin,0,0,true);
+ select x into p from pg_temp.n('3','league_void') x;
+ if p is null or p->>'opponent'<>'Bears B' or (p->>'playoffRound')::int<>2 or (p->>'rounds')::int<>2 then raise exception 'void notice %',p;end if;
+end$$;
+select pg_temp.advance();
+do $$declare p jsonb;begin
+ if (select count(*) from endzone_private.endzone_career_notifications where kind='league_champion')<>5 then raise exception 'champion notice to all five members';end if;
+ select x into p from pg_temp.n('2','league_champion') x;
+ if p->>'champion'<>'Bears B' or not (p->>'won')::boolean then raise exception 'bears champion %',p;end if;
+ select x into p from pg_temp.n('6','league_champion') x;
+ if (p->>'won')::boolean then raise exception 'falcons did not win';end if;
+ select x into p from pg_temp.n('3','playoff_eliminated') x;
+ if p->>'by'<>'Bears B' or (p->>'playoffRound')::int<>2 or (p->>'rounds')::int<>2 then raise exception 'runner-up out %',p;end if;
+ if exists(select 1 from endzone_private.endzone_career_notifications where kind in('league_replay','league_void','playoff_berth','playoff_missed','playoff_eliminated','league_champion') and payload::text ~ '10000000-0000-4000-8000') then raise exception 'account id in payload';end if;
+ -- Readable through the normal inbox RPC.
+ perform set_config('role','authenticated',true);perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+ if not exists(select 1 from jsonb_array_elements(public.endzone_career_inbox(null,false)->'items') x where x->>'kind'='league_champion') then raise exception 'inbox rpc';end if;
+ perform set_config('role','postgres',true);
+ if has_function_privilege('authenticated','endzone_private.endzone_league_playoff_notice_trigger()','execute') then raise exception 'unsafe grant';end if;
+end$$;
+rollback;

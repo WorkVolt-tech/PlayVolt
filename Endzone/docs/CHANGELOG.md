@@ -198,3 +198,6 @@
 ## 0.1.62 — Medical no-contest replays (Step 35)
 - A league game that ends in a medical no-contest is replayed as a makeup game after both teams' other games (same home side, same playoff round), up to twice. After that, or when the world year has no time left, the game is voided and counts for nobody. Playoff series are decided by the replay; only a voided playoff game goes to the better seed. Seasons with replayed or voided no-contests can roll over. Schedule shows "Replay" tags and whether a no-contest was replayed or voided.
 
+## 0.1.63 — League inbox notices (Step 36)
+- Coaches now get inbox notices when a league game is replayed or voided, when they clinch a playoff berth (with seed and first opponent) or miss the cut, when they are eliminated (round and by whom), and when the league crowns a champion. English and French.
+
