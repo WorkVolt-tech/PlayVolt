@@ -46,7 +46,7 @@ select public.endzone_respond_contract('c1000000-0000-4000-8000-000000000001','c
 select public.endzone_sign_contract('c1000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001');
 
 reset role;
-do $
+do $$
 declare v uuid:='10000000-0000-4000-8000-000000000003';id uuid:=current_setting('endzone.test_original')::uuid;q jsonb;dep uuid;rev bigint;salary bigint;old_cash bigint;old_cap bigint;
 begin
  perform set_config('request.jwt.claim.sub',v::text,true);
@@ -59,10 +59,10 @@ begin
  begin perform public.endzone_sign_ai_free_agent(dep,1,rev,salary,gen_random_uuid());raise exception 'cash violation signed';exception when others then if sqlerrm<>'INSUFFICIENT_RESERVED_CASH' then raise;end if;end;
  update public.endzone_franchises set balance_cents=old_cash where user_id=v;
  if exists(select 1 from endzone_private.endzone_ai_free_agent_signings) or (select signed_at from endzone_private.endzone_ai_departure_archive where departure_id=dep) is not null or (select roster_revision from public.endzone_franchises where user_id=v)<>rev then raise exception 'failed budget check mutated market';end if;
-end$;
+end$$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
-do $
+do $$
 declare q jsonb;j jsonb;id uuid:=current_setting('endzone.test_original')::uuid;dep uuid;rev bigint;salary bigint;req uuid:='f1000000-0000-4000-8000-000000000001';
 begin
  select x into q from jsonb_array_elements(public.endzone_ai_free_agent_market(null,'QB')) x where (x->>'identityId')::uuid=id;
