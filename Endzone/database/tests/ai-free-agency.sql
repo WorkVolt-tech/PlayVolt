@@ -45,8 +45,24 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001'
 select public.endzone_respond_contract('c1000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001','agree');
 select public.endzone_sign_contract('c1000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001');
 
+reset role;
+do $
+declare v uuid:='10000000-0000-4000-8000-000000000003';id uuid:=current_setting('endzone.test_original')::uuid;q jsonb;dep uuid;rev bigint;salary bigint;old_cash bigint;old_cap bigint;
+begin
+ perform set_config('request.jwt.claim.sub',v::text,true);
+ select endzone_private.endzone_ai_free_agent_quote(r) into q from endzone_private.endzone_ai_departure_archive r where identity_id=id and signed_at is null;
+ dep:=(q->>'departureId')::uuid;salary:=(q->>'askingCents')::bigint;
+ select roster_revision,balance_cents,salary_cap_cents into rev,old_cash,old_cap from public.endzone_franchises where user_id=v;
+ update public.endzone_franchises set salary_cap_cents=1 where user_id=v;
+ begin perform public.endzone_sign_ai_free_agent(dep,1,rev,salary,gen_random_uuid());raise exception 'cap violation signed';exception when others then if sqlerrm<>'SALARY_CAP' then raise;end if;end;
+ update public.endzone_franchises set salary_cap_cents=old_cap,balance_cents=0 where user_id=v;
+ begin perform public.endzone_sign_ai_free_agent(dep,1,rev,salary,gen_random_uuid());raise exception 'cash violation signed';exception when others then if sqlerrm<>'INSUFFICIENT_RESERVED_CASH' then raise;end if;end;
+ update public.endzone_franchises set balance_cents=old_cash where user_id=v;
+ if exists(select 1 from endzone_private.endzone_ai_free_agent_signings) or (select signed_at from endzone_private.endzone_ai_departure_archive where departure_id=dep) is not null or (select roster_revision from public.endzone_franchises where user_id=v)<>rev then raise exception 'failed budget check mutated market';end if;
+end$;
+set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
-do $$
+do $
 declare q jsonb;j jsonb;id uuid:=current_setting('endzone.test_original')::uuid;dep uuid;rev bigint;salary bigint;req uuid:='f1000000-0000-4000-8000-000000000001';
 begin
  select x into q from jsonb_array_elements(public.endzone_ai_free_agent_market(null,'QB')) x where (x->>'identityId')::uuid=id;
@@ -59,6 +75,7 @@ begin
  if j is distinct from public.endzone_sign_ai_free_agent(dep,1,rev,salary,req) or (j->>'identityId')::uuid<>id then raise exception 'signing replay or identity';end if;
  begin perform public.endzone_sign_ai_free_agent(dep,1,rev,salary+100,req);raise exception 'request reused';exception when others then if sqlerrm<>'REQUEST_CONFLICT' then raise;end if;end;
  if exists(select 1 from jsonb_array_elements(public.endzone_ai_free_agent_market(null,'QB')) x where (x->>'identityId')::uuid=id) then raise exception 'signed AI still listed';end if;
+ begin perform public.endzone_sign_ai_free_agent(dep,2,rev+1,salary,gen_random_uuid());raise exception 'duplicate identity signed';exception when others then if sqlerrm<>'AI_UNAVAILABLE' then raise;end if;end;
  perform set_config('endzone.test_first_departure',dep::text,true);
  perform set_config('endzone.test_first_salary',salary::text,true);
 end$$;
