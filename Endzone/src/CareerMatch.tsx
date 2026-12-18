@@ -4,11 +4,10 @@ import {API,roomRequest,RoomError} from './roomApi';
 import {careerRequest,pendingChoice,careerResult,type CareerMatchState,type CareerMatchSelection,type CoachChoice,type DisciplineCommand} from './careerMatchApi';
 import {Field} from './Field';
 import {PlaybookPicker} from './PlaybookPicker';
-import {formation,TICK_SECONDS,type Frame} from '../shared/simulation';
-import {yardsToGo,type Match} from '../shared/football';
+import {TICK_SECONDS} from '../shared/simulation';
+import {yardsToGo} from '../shared/football';
 import {practiceCopy,attackCopy,eventCopy,outcomeCopy} from './practiceCopy';
-import {samplePresentationFrame,presentationEnd} from './playback';
-function initialFrame(match:Match):Frame{const players=formation(match).map(({rating:_,...p})=>p);return {tick:0,players,ball:{x:players[0].x,y:players[0].y,holder:players[0].id,flight:false}};}
+import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
 export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';selection:CareerMatchSelection;accessToken:string;onBack:()=>void}){
  const fr=lang==='fr',p=practiceCopy[lang],id=selection.invitationId;
  const [state,setState]=useState<CareerMatchState|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0),[pending,setPending]=useState<CoachChoice|null>(null),[tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false);
@@ -46,7 +45,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  },[id,retry]);
  const round=state?.last?.round??0;
  useEffect(()=>{setTick(0);setPlaying(round>0);},[round]);
- const last=state?.last,lastTick=presentationEnd(last?.replay.frames);
+ const last=state?.last,lastTick=presentationEnd(last?.replay.frames,last?.replay.endReason);
  useEffect(()=>{if(!playing||!last||lastTick<=0)return;let handle=0,prev:number|undefined;
   const animate=(now:number)=>{const dt=prev===undefined?0:Math.min(100,now-prev);prev=now;setTick(v=>Math.min(lastTick,v+dt/(TICK_SECONDS*1000)));handle=requestAnimationFrame(animate);};handle=requestAnimationFrame(animate);return()=>cancelAnimationFrame(handle);
  },[playing,round,lastTick]);
@@ -74,7 +73,8 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  const selectedPlayer=state?.roster?.find(x=>x.id===athlete);
  const result=state?careerResult(state):null,match=state?.football;
  const replay=last&&last.replay.frames.length>0?last:null;
- const frame=match?(replay?samplePresentationFrame(replay.replay.frames,tick):initialFrame(match)):null;
+ const nextSpot=touchbackReadyField(replay?.after,Boolean(replay&&tick>=lastTick));
+ const frame=nextSpot?.frame??(match?(replay?samplePresentationFrame(replay.replay.frames,tick):initialPresentationFrame(match)):null);
  const display=playing&&replay?replay.before:match;
  const event=replay?.replay.events.filter(e=>e.tick<=tick).at(-1);
  const disabled=error==='CAREER_DISABLED'||error==='BRIDGE_DISABLED';
@@ -83,7 +83,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
   {state&&display&&frame?<div className="online-game">
    <div className="practice-score"><span>{selection.homeTeam} <b>{display.score.home}</b></span><span>{display.overtimePeriod?`OT${display.overtimePeriod}`:`Q${display.quarter}`} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {selection.awayTeam}</span></div>
    <div className="practice-status"><span>{fr?'Jeu':'Play'} {state.round} · {state.team===state.football.possession?p.offense:p.defense}</span><span>{p.down} {display.down} · {Math.ceil(yardsToGo(display))} {p.yard}</span></div>
-   <Field frame={frame} match={playing&&replay?replay.before:display} full={full} label={p.field} sponsors={state.sponsors}/>
+   <Field frame={frame} match={nextSpot?.match??(playing&&replay?replay.before:display)} full={full} label={p.field} sponsors={state.sponsors}/>
    <div className="online-actions">
     <div className="practice-event" role="status">{playing?(event?eventCopy[lang][event.kind]:p.running):result?(result==='no-contest'?(fr?'Match sans résultat : effectifs insuffisants':'No contest: insufficient eligible players'):result==='overtime'?(fr?'Prolongation non activée':'Overtime not enabled'):result==='win'?(fr?'Victoire':'Victory'):result==='loss'?(fr?'Défaite':'Defeat'):(fr?'Égalité':'Tie')):state.ownChoice?(fr?'Choix verrouillé · attente':'Choice locked · waiting'):replay?outcomeCopy[lang][replay.after.outcome]:p.ready}</div>
     {['roster-review','aborting'].includes(state.rewardState)&&<p role="alert">{fr?'Match suspendu : effectif médicalement insuffisant.':'Match suspended: insufficient medically eligible players.'}</p>}
