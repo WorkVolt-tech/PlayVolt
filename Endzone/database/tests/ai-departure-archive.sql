@@ -83,6 +83,14 @@ begin
  select identity_id into reset_id from endzone_private.endzone_ai_sponsor_profiles where coach_user=u and roster_slot=1;
  if reset_id is null or reset_id in(restored,orig,id) or exists(select 1 from endzone_private.endzone_ai_sponsor_profiles where identity_id=reset_id and (wallet_cents<>0 or credits<>0 or matches<>0)) or (select balance_cents from public.endzone_franchises where user_id=u)<>cash then raise exception 'reset inheritance or money leak';end if;
  if (select count(*) from endzone_private.endzone_ai_departure_archive)<>3 then raise exception 'unexpected archive count';end if;
+ -- The fallback profile-delete trigger also preserves snapshots when invoked
+ -- directly by trusted maintenance. A roster delete must use its OLD row.
+ select identity_id into reset_id from endzone_private.endzone_ai_sponsor_profiles where coach_user=u and roster_slot=3;
+ delete from endzone_private.endzone_ai_sponsor_profiles where identity_id=reset_id;
+ if not exists(select 1 from endzone_private.endzone_ai_departure_archive where identity_id=reset_id and reason='profile_removed') then raise exception 'direct profile-delete archive missing';end if;
+ select identity_id into reset_id from endzone_private.endzone_ai_sponsor_profiles where coach_user=u and roster_slot=4;
+ delete from public.endzone_roster_players where user_id=u and slot=4;
+ if not exists(select 1 from endzone_private.endzone_ai_departure_archive where identity_id=reset_id and reason='roster_removed') then raise exception 'roster deletion archive missing';end if;
  if has_table_privilege('authenticated','endzone_private.endzone_ai_departure_archive','select') or has_function_privilege('authenticated','endzone_private.endzone_archive_ai_slot(public.endzone_roster_players,text)','execute') or has_function_privilege('anon','public.endzone_ai_departure_history(uuid)','execute') then raise exception 'unsafe archive grant';end if;
 end$$;
 rollback;
