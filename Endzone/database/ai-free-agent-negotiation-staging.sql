@@ -81,7 +81,12 @@ end$$;
 
 revoke all on function endzone_private.endzone_sign_ai_free_agent_core(uuid,int,bigint,bigint,uuid,bigint) from public,anon,authenticated;
 create or replace function endzone_private.endzone_sign_ai_free_agent(p_departure uuid,p_slot int,p_revision bigint,p_salary bigint,p_request uuid) returns jsonb
-language sql security definer set search_path='' as $$select endzone_private.endzone_sign_ai_free_agent_core(p_departure,p_slot,p_revision,p_salary,p_request,p_salary)$$;
+language plpgsql security definer set search_path='' as $$
+begin
+ perform pg_catalog.pg_advisory_xact_lock(199027191,1);
+ if exists(select 1 from endzone_private.endzone_ai_free_agent_offers where request_id=p_request) then raise exception 'REQUEST_CONFLICT';end if;
+ return endzone_private.endzone_sign_ai_free_agent_core(p_departure,p_slot,p_revision,p_salary,p_request,p_salary);
+end$$;
 create function endzone_private.endzone_offer_ai_free_agent(p_departure uuid,p_slot int,p_revision bigint,p_asking bigint,p_offer bigint,p_request uuid) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare u uuid:=endzone_private.recruitment_account();f public.endzone_franchises%rowtype;dst public.endzone_roster_players%rowtype;
