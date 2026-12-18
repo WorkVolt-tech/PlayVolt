@@ -1,4 +1,6 @@
-import type {Frame} from '../shared/simulation';
+import {formation,FIELD_WIDTH,type Frame,type SimEvent} from '../shared/simulation';
+import type {Match,Settlement} from '../shared/football';
+import {kickoffFormation} from '../shared/specialTeams';
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
 export function sampleFrame(frames:readonly Frame[],tick:number):Frame{
  if(!frames.length)throw new Error('EMPTY_REPLAY');
@@ -25,9 +27,10 @@ export function terminalTackle(frame:Frame|undefined){
  const defender=carrier&&frame.players.find(p=>p.id===carrier.contactTarget&&p.contactTarget===carrier.id&&(p.contactPose==='tackle'||p.contactPose==='dive'));
  return carrier&&defender?{carrier,defender}:undefined;
 }
-export function presentationEnd(frames:readonly Frame[]|undefined){
+export const TOUCHBACK_TAIL_TICKS=8;
+export function presentationEnd(frames:readonly Frame[]|undefined,endReason?:SimEvent['kind']){
  const last=frames?.at(-1);
- return last?last.tick+(terminalTackle(last)?TACKLE_TAIL_TICKS:0):0;
+ return last?last.tick+(endReason==='touchback'?TOUCHBACK_TAIL_TICKS:terminalTackle(last)?TACKLE_TAIL_TICKS:0):0;
 }
 export function samplePresentationFrame(frames:readonly Frame[],tick:number):PresentationFrame{
  const frame=sampleFrame(frames,tick),last=frames.at(-1)!;
@@ -57,4 +60,17 @@ export function samplePresentationFrame(frames:readonly Frame[],tick:number):Pre
   }
  }
  return result;
+}
+
+// The selection screen must match the actual kickoff setup rather than the
+// generic scrimmage formation. After a touchback the next-drive display is a
+// new presentation frame, not a fabricated final replay position.
+export function initialPresentationFrame(match:Match,spotBall=false):Frame{
+ const kick=match.phase==='kickoff'||match.phase==='free-kick';
+ const players=(kick?kickoffFormation(match):formation(match)).map(({rating:_,...p})=>p);
+ return {tick:0,players,ball:kick||spotBall?{x:match.ball,y:FIELD_WIDTH/2,holder:null,flight:false}:{x:players[0].x,y:players[0].y,holder:players[0].id,flight:false}};
+}
+export function touchbackReadyField(settlement:Settlement|undefined,completed:boolean){
+ if(!completed||settlement?.outcome!=='touchback'||settlement.match.phase!=='scrimmage')return null;
+ return {frame:initialPresentationFrame(settlement.match,true),match:settlement.match};
 }
