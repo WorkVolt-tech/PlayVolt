@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {db} from './db';
-import {diff,gameAction,nextGame,pct,record,rounds,statusLabel,validOverview,validSnapshot,type Lang,type LeagueOverview as Overview,type LeagueSnapshot} from './leagueView';
+import {diff,gameAction,nextGame,pct,playoffRounds,record,roundLabel,rounds,statusLabel,validOverview,validSnapshot,type Lang,type LeagueOverview as Overview,type LeagueSnapshot} from './leagueView';
 import {LeagueSetup} from './LeagueSetup';
 import type {CareerMatchSelection} from './careerMatchApi';
 
@@ -15,7 +15,14 @@ export function LeagueOverview({lang,onPlay}:{lang:Lang;onPlay?:(s:CareerMatchSe
   void (async()=>{
    try{
     // League setup is optional: an older database without it still shows the schedule.
-    const [{data:d,error},s]=await Promise.all([db.rpc('endzone_league_overview',{p_season:season}),db.rpc('endzone_league_snapshot',{})]);
+    let s=await db.rpc('endzone_league_snapshot',{});
+    // Playoffs advance on demand: the server checks results and opens the next round.
+    const running=!s.error&&validSnapshot(s.data)?s.data.active:null;
+    if(running?.status==='started'&&running.playoffStatus!=='complete'&&running.playoffStatus!=='skipped'){
+     const a=await db.rpc('endzone_advance_league',{p_league:running.leagueId});
+     if(!a.error&&validSnapshot(a.data))s=a;
+    }
+    const {data:d,error}=await db.rpc('endzone_league_overview',{p_season:season});
     if(!live)return;
     if(error){setState(['PGRST202','42883'].includes(error.code)?'missing':'error');return;}
     if(!validOverview(d)){setState('error');return;}
@@ -27,6 +34,9 @@ export function LeagueOverview({lang,onPlay}:{lang:Lang;onPlay?:(s:CareerMatchSe
  const name=(id:string)=>data?.teams.find(t=>t.id===id)?.name??'—';
  const mine=(id:string)=>Boolean(data?.teams.find(t=>t.id===id)?.mine);
  const date=(s:string)=>new Date(s).toLocaleString(fr?'fr-CA':'en-CA',{dateStyle:'medium',timeStyle:'short'});
+ const total=data?playoffRounds(data.fixtures):0;
+ const league=snap&&data?.season?[snap.active,...snap.recent].find(l=>l?.seasonId===data.season!.id)??null:null;
+ const champion=league?.champion?name(league.champion):null;
  const next=data?nextGame(data.fixtures):null,action=onPlay?gameAction(next):null;
  // While waiting for the opponent, look again every 10 seconds.
  useEffect(()=>{if(!open||action!=='waiting')return;const t=window.setInterval(()=>setReload(n=>n+1),10000);return()=>window.clearInterval(t);},[open,action]);
@@ -46,12 +56,14 @@ export function LeagueOverview({lang,onPlay}:{lang:Lang;onPlay?:(s:CareerMatchSe
    {state==='ready'&&snap?.coach&&(!snap.active||snap.active.status==='open')&&<LeagueSetup lang={lang} snapshot={snap} onChange={x=>{setSnap(x);if(x.active?.status==='started'){setSeason(null);setReload(n=>n+1);}}}/>}
    {state==='ready'&&data&&!data.season&&!snap?.active&&<p>{fr?'Aucune saison de ligue pour l’instant. Votre calendrier apparaîtra ici.':'No league season yet. Your schedule will appear here.'}</p>}
    {state==='ready'&&data?.season&&snap?.active?.status!=='open'&&<>
+    {champion&&<p className="league-champion" role="status">🏆 {fr?'Champions : ':'Champions: '}<strong>{champion}</strong></p>}
+    {league?.playoffStatus==='active'&&!champion&&<p className="league-note">{fr?'Séries éliminatoires en cours.':'Playoffs under way.'}</p>}
     <div className="league-head">
      {data.seasons.length>1
       ?<label>{fr?'Saison':'Season'} <select value={data.season.id} onChange={e=>setSeason(e.target.value)}>{data.seasons.map(s=><option key={s.id} value={s.id}>{s.name}{s.completed?(fr?' (terminée)':' (completed)'):''}</option>)}</select></label>
       :<strong>{data.season.name}{data.season.completed?(fr?' · terminée':' · completed'):''}</strong>}
      <p className="league-next">{next
-      ?(fr?'Prochain match : ':'Next game: ')+name(next.home)+' vs '+name(next.away)+' · '+(fr?'ronde ':'round ')+next.round+' · '+(next.status==='scheduled'?date(next.notBefore):statusLabel(next,lang))
+      ?(fr?'Prochain match : ':'Next game: ')+name(next.home)+' vs '+name(next.away)+' · '+roundLabel(next.round,next.playoffRound,total,lang)+' · '+(next.status==='scheduled'?date(next.notBefore):statusLabel(next,lang))
       :(fr?'Aucun match restant.':'No games left.')}</p>
      {action==='ready'&&<button type="button" className="primary" disabled={acting} onClick={()=>void ready()}>{fr?'Je suis prêt':'I’m ready'}</button>}
      {action==='solo'&&<button type="button" className="primary" disabled={acting} onClick={()=>void ready()}>{fr?'Jouer maintenant (adversaire dirigé par l’IA)':'Play now (opponent coached by AI)'}</button>}
@@ -74,9 +86,9 @@ export function LeagueOverview({lang,onPlay}:{lang:Lang;onPlay?:(s:CareerMatchSe
       <td>{record(r)}</td><td>{diff(r)}</td><td>{pct(r.pctMilli)}</td>
      </tr>)}</tbody>
     </table>}
-    {tab==='standings'&&<p className="league-note">{fr?'Seuls les résultats officiels comptent. Égalités : pourcentage, différentiel, points marqués.':'Only official results count. Ties: win %, point differential, points scored.'}</p>}
+    {tab==='standings'&&<p className="league-note">{fr?'Saison régulière seulement. Seuls les résultats officiels comptent. Égalités : pourcentage, différentiel, points marqués.':'Regular season only. Only official results count. Ties: win %, point differential, points scored.'}</p>}
     {tab==='schedule'&&<ol className="league-rounds">{rounds(data.fixtures).map(r=><li key={r.round}>
-     <h3>{fr?'Ronde ':'Round '}{r.round}</h3>
+     <h3>{roundLabel(r.round,r.playoffRound,total,lang)}</h3>
      <ul>{r.games.map((g,i)=><li key={i} className={g.mine?'league-mine':undefined}>
       <span className="league-matchup">{name(g.home)} {g.status==='final'?<strong>{g.homeScore} – {g.awayScore}</strong>:'vs'} {name(g.away)}</span>
       <small>{statusLabel(g,lang)}{g.status==='scheduled'?' · '+date(g.notBefore):''}</small>

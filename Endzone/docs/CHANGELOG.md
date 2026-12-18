@@ -192,3 +192,6 @@
 ## 0.1.60 — League game deadlines (Step 33)
 - Each league game now has a deadline (provisional: 24 hours after its round opens, or earlier when either team's next game opens). After it, a coach who shows up can play straight away and the opponent's team plays with the AI calling plays. Panel shows the deadline while waiting and a "Play now (opponent coached by AI)" button after it.
 
+## 0.1.61 — League playoffs (Step 34)
+- After every regular-season game has an official result, the top 2, 4 or 8 teams enter a seeded single-elimination bracket (1v8, 4v5, 3v6, 2v7; better seed at home). Playoff games are normal league games with the same Ready/deadline flow. Schedule shows Quarterfinals/Semifinals/Final, standings stay regular-season only, and the panel shows the champion. Scheduler now reserves league-year time for playoff rounds.
+

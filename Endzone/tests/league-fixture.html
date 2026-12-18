@@ -4,14 +4,20 @@ const names=['Bears','Comets with a Very Long Franchise Name','Dragons','Eagles'
 const teams=names.map((n,i)=>({id:'t'+i,name:n,color:'#'+(['1f6feb','d1495b','edae49','66a182','00798c','30638e','8d6a9f','c97c5d'][i]),mine:i===0}));
 const fixtures=[];for(let r=1;r<=7;r++)for(let k=0;k<4;k++){const h=(r+k)%8,a=(r+7-k)%8===h?(h+4)%8:(r+7-k)%8;const done=r<=2;fixtures.push({round:r,notBefore:new Date(Date.UTC(2027,0,r)).toISOString(),home:'t'+h,away:'t'+a,status:done?(k===3&&r===2?'noContest':'final'):'scheduled',mine:h===0||a===0,homeScore:done&&!(k===3&&r===2)?21+k:null,awayScore:done&&!(k===3&&r===2)?14:null,forfeit:false});}
 const standings=teams.map((t,i)=>({rank:i+1,id:t.id,played:2,wins:2-Math.floor(i/3),losses:Math.floor(i/3),ties:0,pointsFor:42-i*3,pointsAgainst:28+i,pctMilli:Math.floor((2-Math.floor(i/3))*1000/2)}));
-const setup=new URLSearchParams(location.search).get('setup')==='1',play=new URLSearchParams(location.search).get('play')==='1';
+const setup=new URLSearchParams(location.search).get('setup')==='1',play=new URLSearchParams(location.search).get('play')==='1',playoffs=new URLSearchParams(location.search).get('playoffs')==='1';
+// Playoff mode: a finished 8-team bracket (QF round 8, SF round 9, final round 10).
+if(playoffs){const g=(round,pr,h,a,hs,as)=>({round,notBefore:new Date(Date.UTC(2027,0,round)).toISOString(),home:'t'+h,away:'t'+a,status:'final',mine:h===0||a===0,homeScore:hs,awayScore:as,forfeit:false,playoffRound:pr});
+ fixtures.splice(0,fixtures.length,...fixtures.filter(f=>f.round<=2).map(f=>({...f,playoffRound:null})),
+  g(8,1,0,7,28,3),g(8,1,3,4,10,17),g(8,1,2,5,21,20),g(8,1,1,6,24,7),g(9,2,0,4,14,10),g(9,2,1,2,9,21),g(10,3,0,2,17,20));}
 // Play mode: the coach's first unplayed game is open and carries its match state.
 if(play){const g=fixtures.find(f=>f.mine&&f.status==='scheduled');Object.assign(g,{notBefore:new Date(Date.now()-60000).toISOString(),matchId:'m-next',readyMe:false,readyOpponent:false,startable:false,deadline:new Date(Date.now()+86400000).toISOString()});}
-window.leagueFixture={played:null,failReady:false,deadlinePasses(){const g=fixtures.find(f=>f.matchId==='m-next');g.deadline=new Date(Date.now()-1000).toISOString();g.readyMe=false;g.startable=false;},opponentArrives(){const g=fixtures.find(f=>f.matchId==='m-next');g.readyOpponent=true;g.startable=true;},missing:false,empty:setup,calls:[],snapshot:{coach:setup,active:null,recent:[]},addMember(){const a=window.leagueFixture.snapshot.active;a.members.push({teamId:'t'+a.members.length,name:names[a.members.length],color:teams[a.members.length].color,owner:false,me:false});}};
+if(playoffs)window.__playoffSnap={coach:true,active:{leagueId:'L9',name:'Summer League',status:'started',format:'single',maxTeams:8,isOwner:false,inviteCode:null,seasonId:'s2',seasonCompleted:false,members:[],playoffStatus:'complete',champion:'t2'},recent:[]};
+window.leagueFixture={advanced:0,played:null,failReady:false,deadlinePasses(){const g=fixtures.find(f=>f.matchId==='m-next');g.deadline=new Date(Date.now()-1000).toISOString();g.readyMe=false;g.startable=false;},opponentArrives(){const g=fixtures.find(f=>f.matchId==='m-next');g.readyOpponent=true;g.startable=true;},missing:false,empty:setup,calls:[],snapshot:window.__playoffSnap??{coach:setup,active:null,recent:[]},addMember(){const a=window.leagueFixture.snapshot.active;a.members.push({teamId:'t'+a.members.length,name:names[a.members.length],color:teams[a.members.length].color,owner:false,me:false});}};
 const me={teamId:'t0',name:'Bears',color:'#1f6feb',owner:true,me:true};
 const rpc=async(name,args)=>{
  const F=window.leagueFixture;
  if(name==='endzone_league_snapshot')return {data:F.snapshot,error:null};
+ if(name==='endzone_advance_league'){F.advanced++;return {data:F.snapshot,error:null};}
  if(name==='endzone_create_league'){if(!F.snapshot.active)F.snapshot.active={leagueId:'L1',name:args.p_name,status:'open',format:args.p_format,maxTeams:args.p_max_teams,isOwner:true,inviteCode:'ABCDE23456',seasonId:null,seasonCompleted:null,members:[me]};return {data:F.snapshot,error:null};}
  if(name==='endzone_join_league'){if(args.p_code.replace(/-/g,'')!=='QWERT23456')return {data:{error:'LEAGUE_CODE_INVALID',snapshot:F.snapshot},error:null};
   F.snapshot.active={leagueId:'L2',name:'Joined League',status:'open',format:'single',maxTeams:4,isOwner:false,inviteCode:'QWERT23456',seasonId:null,seasonCompleted:null,members:[{...me,owner:false},{teamId:'t5',name:'Giants',color:'#30638e',owner:true,me:false}]};return {data:F.snapshot,error:null};}

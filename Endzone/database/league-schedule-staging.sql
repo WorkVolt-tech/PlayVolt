@@ -1,10 +1,12 @@
 -- League schedule and standings (Step 30): read-only owner view of trusted calendar data.
 -- After league-rollover-staging and contract-expiry-staging. No writes, no new tables.
 -- Teams are identified by the existing opaque recruitment_id, never by account ID.
--- Standings count only official results: settled roster lock with a verified receipt,
+-- Standings count only official regular-season results: settled roster lock with a verified receipt,
 -- excluding medical no-contests. Order (provisional): win % (tie = half win),
 -- point differential, points for, team name, team ID.
 begin;
+-- Playoff games live in the same season as later rounds; null = regular season.
+alter table endzone_private.endzone_season_fixtures add column playoff_round int check(playoff_round between 1 and 4);
 -- Extension point: extra fields for the caller's own fixtures (league-fixtures-staging replaces it).
 create function endzone_private.endzone_league_fixture_extra(p_match uuid,p_viewer uuid) returns jsonb
 language sql stable security definer set search_path='' as $$select '{}'::jsonb$$;
@@ -36,7 +38,7 @@ begin
  with members as (
   select distinct t team from endzone_private.endzone_season_fixtures f cross join lateral unnest(array[f.home_user,f.away_user]) t where f.season_id=sid
  ), games as (
-  select f.match_id,f.round_no,f.not_before,f.home_user,f.away_user,r.status roster_status,p.final_match,
+  select f.match_id,f.round_no,f.not_before,f.home_user,f.away_user,f.playoff_round,r.status roster_status,p.final_match,
    case when r.match_id is null then 'scheduled' when r.status='locked' then 'live' when r.status='aborted' then 'postponed'
     when p.match_id is null then 'live' when coalesce((p.final_match->>'medicalNoContest')::boolean,false) then 'noContest' else 'final' end status
   from endzone_private.endzone_season_fixtures f
@@ -44,8 +46,8 @@ begin
   left join endzone_private.endzone_registered_match_receipts p on p.match_id=f.match_id and r.status='settled'
   where f.season_id=sid
  ), results as (
-  select home_user team,(final_match->'score'->>'home')::int pf,(final_match->'score'->>'away')::int pa from games where status='final'
-  union all select away_user,(final_match->'score'->>'away')::int,(final_match->'score'->>'home')::int from games where status='final'
+  select home_user team,(final_match->'score'->>'home')::int pf,(final_match->'score'->>'away')::int pa from games where status='final' and playoff_round is null
+  union all select away_user,(final_match->'score'->>'away')::int,(final_match->'score'->>'home')::int from games where status='final' and playoff_round is null
  ), table_rows as (
   select m.team,fr.recruitment_id id,fr.name,fr.color,count(r.team) played,count(*) filter(where r.pf>r.pa) wins,count(*) filter(where r.pf<r.pa) losses,count(*) filter(where r.pf=r.pa) ties,
    coalesce(sum(r.pf),0) pf,coalesce(sum(r.pa),0) pa
@@ -64,7 +66,7 @@ begin
     'status',g.status,'mine',g.home_user=any(mine) or g.away_user=any(mine),
     'homeScore',case when g.status='final' then (g.final_match->'score'->>'home')::int end,
     'awayScore',case when g.status='final' then (g.final_match->'score'->>'away')::int end,
-    'forfeit',g.status='final' and g.final_match ? 'forfeit') order by g.round_no,g.not_before,g.match_id),'[]'::jsonb) from games g)
+    'forfeit',g.status='final' and g.final_match ? 'forfeit','playoffRound',g.playoff_round) order by g.round_no,g.not_before,g.match_id),'[]'::jsonb) from games g)
  into teams,standings,fixtures;
  return jsonb_build_object('seasons',seasons,'season',jsonb_build_object('id',s.season_id,'name',s.name,'completed',s.completed_at is not null),
   'teams',coalesce(teams,'[]'::jsonb),'fixtures',fixtures,'standings',coalesce(standings,'[]'::jsonb));

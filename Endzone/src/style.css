@@ -44,4 +44,4 @@
 .league-code strong{font-size:clamp(22px,7vw,30px);letter-spacing:.08em;color:#73eaff;font-variant-numeric:tabular-nums}
 .league-members{list-style:none;padding:0;margin:8px 0;text-align:left}.league-members li{padding:8px 4px;border-bottom:1px solid rgba(160,180,205,.24);overflow-wrap:anywhere}.league-members small{color:#afc3d6}
 .league-lobby>button,.league-form button{width:100%;margin-top:6px}.league-confirm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin-top:6px}
-
+.league-champion{margin:8px 0;padding:10px;border:1px solid #edae49;border-radius:10px;background:#2a2410;color:#ffe3a3;font-size:16px}

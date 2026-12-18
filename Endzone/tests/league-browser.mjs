@@ -107,6 +107,21 @@ try{
  assert.ok(await noOverflow(g),'solo action overflow at 360');
  // Athletes (no onPlay) never see game actions.
  assert.equal(await m.getByRole('button',{name:'I’m ready',exact:true}).count(),0);
+ // Playoffs: round names, champion banner, completed bracket needs no advance call.
+ const p=await page({width:360,height:640},'?playoffs=1');
+ await p.getByRole('button',{name:'League: schedule and standings',exact:true}).click();
+ await p.getByText('Champions:',{exact:false}).waitFor();
+ assert.equal(await p.locator('.league-champion strong').textContent(),'Dragons');
+ assert.equal(await p.evaluate(()=>window.leagueFixture.advanced),0,'advance called after playoffs completed');
+ await p.getByRole('tab',{name:'Schedule',exact:true}).click();
+ for(const h of ['Round 1','Quarterfinals','Semifinals','Final'])await p.getByRole('heading',{name:h,exact:true}).waitFor();
+ assert.ok(await noOverflow(p),'playoff schedule overflow at 360');
+ if(process.env.LEAGUE_SHOTS)await p.screenshot({path:process.env.LEAGUE_SHOTS+'/league-playoffs360.png'});
+ const pf=await page({width:1280,height:800},'?playoffs=1&lang=fr');
+ await pf.getByRole('button',{name:'Ligue : calendrier et classement',exact:true}).click();
+ await pf.getByText('Champions :',{exact:false}).waitFor();
+ await pf.getByRole('tab',{name:'Calendrier',exact:true}).click();
+ for(const h of ['Quarts de finale','Demi-finales','Finale'])await pf.getByRole('heading',{name:h,exact:true}).waitFor();
  if(process.env.LEAGUE_SHOTS){for(const [n,p] of [['m360',m],['land',l],['desk-fr',d]])await p.screenshot({path:process.env.LEAGUE_SHOTS+'/league-'+n+'.png'});}
- console.log('League browser fixture passed: ready/wait/play handshake, deadline solo start, create/lobby/start, join with bad and good code, leave, lazy load, standings, mine highlight, schedule rounds, no-contest, season switch, empty and activation states, French, 360/landscape/desktop fit.');
+ console.log('League browser fixture passed: playoff rounds and champion, ready/wait/play handshake, deadline solo start, create/lobby/start, join with bad and good code, leave, lazy load, standings, mine highlight, schedule rounds, no-contest, season switch, empty and activation states, French, 360/landscape/desktop fit.');
 }finally{if(browser)await browser.close();server.kill();}

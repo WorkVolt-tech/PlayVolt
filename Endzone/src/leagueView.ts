@@ -7,7 +7,9 @@ export type LeagueFixture={round:number;notBefore:string;home:string;away:string
  /** Only on the calling coach's own fixtures (league-fixtures-staging). */
  matchId?:string;readyMe?:boolean;readyOpponent?:boolean;startable?:boolean;
  /** After this, one ready coach may start and the absent side is AI-coached. */
- deadline?:string};
+ deadline?:string;
+ /** Null for regular season; 1.. for playoff rounds. */
+ playoffRound?:number|null};
 export type LeagueSeason={id:string;name:string;completed:boolean};
 export type LeagueOverview={seasons:LeagueSeason[];season:LeagueSeason|null;teams:LeagueTeam[];fixtures:LeagueFixture[];standings:LeagueRow[]};
 
@@ -24,7 +26,7 @@ export function validOverview(d:unknown):d is LeagueOverview{
  const ids=new Set<string>();
  for(const t of o.teams){if(!t||!str(t.id)||!str(t.name)||!/^#[0-9a-fA-F]{6}$/.test(String(t.color))||typeof t.mine!=='boolean')return false;ids.add(t.id);}
  for(const r of o.standings)if(!r||!ids.has(r.id)||![r.rank,r.played,r.wins,r.losses,r.ties,r.pointsFor,r.pointsAgainst,r.pctMilli].every(int)||r.pctMilli>1000)return false;
- for(const f of o.fixtures)if(!f||(f.matchId!==undefined&&(!str(f.matchId)||!f.mine||[f.readyMe,f.readyOpponent,f.startable].some(b=>typeof b!=='boolean')||!str(f.deadline)||Number.isNaN(Date.parse(f.deadline!))))||!int(f.round)||!str(f.notBefore)||!ids.has(f.home)||!ids.has(f.away)||!STATUSES.includes(f.status)||typeof f.mine!=='boolean'||typeof f.forfeit!=='boolean'
+ for(const f of o.fixtures)if(!f||(f.playoffRound!=null&&(!Number.isSafeInteger(f.playoffRound)||f.playoffRound<1||f.playoffRound>4))||(f.matchId!==undefined&&(!str(f.matchId)||!f.mine||[f.readyMe,f.readyOpponent,f.startable].some(b=>typeof b!=='boolean')||!str(f.deadline)||Number.isNaN(Date.parse(f.deadline!))))||!int(f.round)||!str(f.notBefore)||!ids.has(f.home)||!ids.has(f.away)||!STATUSES.includes(f.status)||typeof f.mine!=='boolean'||typeof f.forfeit!=='boolean'
   ||(f.status==='final'?!(int(f.homeScore)&&int(f.awayScore)):f.homeScore!==null||f.awayScore!==null))return false;
  return o.season!==null||(o.teams.length===0&&o.fixtures.length===0&&o.standings.length===0);
 }
@@ -52,20 +54,35 @@ export function nextGame(fixtures:LeagueFixture[]){
 }
 
 export function rounds(fixtures:LeagueFixture[]){
- const out:{round:number;games:LeagueFixture[]}[]=[];
- for(const f of fixtures){const last=out[out.length-1];if(last&&last.round===f.round)last.games.push(f);else out.push({round:f.round,games:[f]});}
+ const out:{round:number;playoffRound:number|null;games:LeagueFixture[]}[]=[];
+ for(const f of fixtures){const last=out[out.length-1];if(last&&last.round===f.round)last.games.push(f);else out.push({round:f.round,playoffRound:f.playoffRound??null,games:[f]});}
  return out;
+}
+/** Total playoff rounds, from the size of the first playoff round (2 games → 2 rounds). */
+export function playoffRounds(fixtures:LeagueFixture[]){
+ const first=fixtures.filter(f=>f.playoffRound===1).length;
+ return first?Math.round(Math.log2(first*2)):0;
+}
+export function roundLabel(round:number,playoffRound:number|null|undefined,total:number,lang:Lang){
+ const fr=lang==='fr';
+ if(!playoffRound)return (fr?'Ronde ':'Round ')+round;
+ const left=total-playoffRound;
+ if(left<=0)return fr?'Finale':'Final';
+ if(left===1)return fr?'Demi-finales':'Semifinals';
+ return fr?'Quarts de finale':'Quarterfinals';
 }
 
 // League setup (endzone_league_snapshot and its commands).
 export type LeagueMember={teamId:string;name:string;color:string;owner:boolean;me:boolean};
-export type LeagueInfo={leagueId:string;name:string;status:'open'|'started'|'closed';format:'single'|'double';maxTeams:number;isOwner:boolean;inviteCode:string|null;seasonId:string|null;seasonCompleted:boolean|null;members:LeagueMember[]};
+export type LeagueInfo={leagueId:string;name:string;status:'open'|'started'|'closed';format:'single'|'double';maxTeams:number;isOwner:boolean;inviteCode:string|null;seasonId:string|null;seasonCompleted:boolean|null;members:LeagueMember[];
+ playoffStatus?:'active'|'complete'|'skipped'|null;champion?:string|null};
 export type LeagueSnapshot={coach:boolean;active:LeagueInfo|null;recent:LeagueInfo[]};
 const info=(v:unknown):v is LeagueInfo=>{
  const l=v as LeagueInfo;
  return !!l&&typeof l==='object'&&str(l.leagueId)&&str(l.name)&&['open','started','closed'].includes(l.status)&&['single','double'].includes(l.format)&&int(l.maxTeams)&&typeof l.isOwner==='boolean'
   &&(l.inviteCode===null||/^[A-HJ-NP-Z2-9]{10}$/.test(l.inviteCode))&&(l.inviteCode===null)===(l.status!=='open')&&Array.isArray(l.members)
-  &&l.members.every(m=>m&&str(m.teamId)&&str(m.name)&&typeof m.owner==='boolean'&&typeof m.me==='boolean');
+  &&l.members.every(m=>m&&str(m.teamId)&&str(m.name)&&typeof m.owner==='boolean'&&typeof m.me==='boolean')
+  &&(l.playoffStatus==null||['active','complete','skipped'].includes(l.playoffStatus))&&(l.champion==null||(str(l.champion)&&l.playoffStatus==='complete'));
 };
 export function validSnapshot(d:unknown):d is LeagueSnapshot{
  const s=d as LeagueSnapshot;

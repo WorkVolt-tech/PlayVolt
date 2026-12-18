@@ -15,6 +15,9 @@ create table endzone_private.endzone_leagues(
  format text not null check(format in('single','double')),
  status text not null default 'open' check(status in('open','started','closed')),
  season_id uuid unique references endzone_private.endzone_league_seasons(season_id) on delete restrict,
+ -- Playoffs (league-playoffs-staging): null until the regular season is decided.
+ playoff_status text check(playoff_status in('active','complete','skipped')),
+ champion_user uuid references public.endzone_franchises(user_id) on delete set null,
  created_at timestamptz not null default clock_timestamp(),started_at timestamptz,closed_at timestamptz,
  unique(owner_user,request_id),
  check((status='started')=(season_id is not null and started_at is not null)),
@@ -65,6 +68,7 @@ create function endzone_private.endzone_league_json(p_league uuid,p_viewer uuid)
 language sql stable security definer set search_path='' as $$
  select jsonb_build_object('leagueId',l.league_id,'name',l.name,'status',l.status,'format',l.format,'maxTeams',l.max_teams,
   'isOwner',l.owner_user=p_viewer,'inviteCode',case when l.status='open' then l.invite_code end,'seasonId',l.season_id,
+  'playoffStatus',l.playoff_status,'champion',(select f.recruitment_id from public.endzone_franchises f where f.user_id=l.champion_user),
   'seasonCompleted',(select s.completed_at is not null from endzone_private.endzone_league_seasons s where s.season_id=l.season_id),
   'members',(select jsonb_agg(jsonb_build_object('teamId',f.recruitment_id,'name',f.name,'color',f.color,'owner',m.user_id=l.owner_user,'me',m.user_id=p_viewer) order by m.joined_at,f.recruitment_id)
    from endzone_private.endzone_league_members m join public.endzone_franchises f on f.user_id=m.user_id where m.league_id=l.league_id))
@@ -131,6 +135,10 @@ begin
  return endzone_private.endzone_league_snapshot();
 end$$;
 
+-- Playoff field: 8 teams from 8+, 4 from 4–7, a final for 2–3.
+create function endzone_private.endzone_playoff_size(p_teams int) returns int
+language sql immutable set search_path='' as $$select case when p_teams>=8 then 8 when p_teams>=4 then 4 when p_teams>=2 then 2 else 0 end$$;
+
 -- Circle-method round robin over teams in join order. Odd counts get a bye.
 -- Home/away alternates per round; the double format repeats with sides swapped.
 create function endzone_private.endzone_round_robin(p_teams uuid[],p_double boolean) returns table(round_no int,home uuid,away uuid)
@@ -171,7 +179,8 @@ begin
  if not found or started<y.starts_at or started>=y.ends_at then raise exception 'WORLD_YEAR_NOT_OPEN';end if;
  rounds:=(select max(round_no) from endzone_private.endzone_round_robin(teams,l.format='double'));
  -- At most one round per day; squeeze into the rest of the world year, never below 15 minutes.
- gap:=least(interval '1 day',(y.ends_at-started-interval '1 minute')/greatest(rounds,1));
+ -- Time is reserved for the playoff rounds (log2 of the playoff field) after the regular season.
+ gap:=least(interval '1 day',(y.ends_at-started-interval '1 minute')/greatest(rounds+(ln(endzone_private.endzone_playoff_size(array_length(teams,1)))/ln(2))::int,1));
  if gap<interval '15 minutes' then raise exception 'SEASON_WINDOW_TOO_SHORT';end if;
  select jsonb_agg(jsonb_build_object('matchId',gen_random_uuid(),'round',g.round_no,'notBefore',started+(g.round_no-1)*gap,'homeUser',g.home,'awayUser',g.away) order by g.round_no,g.home)
  into fixtures from endzone_private.endzone_round_robin(teams,l.format='double') g;
@@ -185,7 +194,7 @@ create function public.endzone_create_league(p_request uuid,p_name text,p_max_te
 create function public.endzone_join_league(p_code text) returns jsonb language sql security invoker set search_path='' as $$select endzone_private.endzone_join_league(p_code)$$;
 create function public.endzone_leave_league(p_league uuid) returns jsonb language sql security invoker set search_path='' as $$select endzone_private.endzone_leave_league(p_league)$$;
 create function public.endzone_start_league(p_league uuid) returns jsonb language sql security invoker set search_path='' as $$select endzone_private.endzone_start_league(p_league)$$;
-revoke all on function endzone_private.endzone_active_league(uuid),endzone_private.endzone_league_json(uuid,uuid),endzone_private.endzone_round_robin(uuid[],boolean),
+revoke all on function endzone_private.endzone_playoff_size(int),endzone_private.endzone_active_league(uuid),endzone_private.endzone_league_json(uuid,uuid),endzone_private.endzone_round_robin(uuid[],boolean),
  endzone_private.endzone_league_snapshot(),endzone_private.endzone_create_league(uuid,text,int,text),endzone_private.endzone_join_league(text),endzone_private.endzone_leave_league(uuid),endzone_private.endzone_start_league(uuid),
  public.endzone_league_snapshot(),public.endzone_create_league(uuid,text,int,text),public.endzone_join_league(text),public.endzone_leave_league(uuid),public.endzone_start_league(uuid) from public,anon,authenticated;
 grant execute on function endzone_private.endzone_league_snapshot(),endzone_private.endzone_create_league(uuid,text,int,text),endzone_private.endzone_join_league(text),endzone_private.endzone_leave_league(uuid),endzone_private.endzone_start_league(uuid),

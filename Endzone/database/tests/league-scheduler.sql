@@ -131,8 +131,9 @@ do $$declare j jsonb;begin
 end$$;
 reset role;
 do $$declare s uuid:=(select season_id from endzone_private.endzone_leagues where name='Short Year');begin
- -- Squeezed into the six hours left: under a day apart, still inside the year.
- if (select max(not_before)-min(not_before) from endzone_private.endzone_season_fixtures where season_id=s) not between interval '2 hours' and interval '3 hours' then raise exception 'compressed spacing';end if;
+ -- Squeezed into the six hours left with one playoff round reserved: 2 regular rounds + 1
+ -- playoff round share ~6h, so rounds are ~2h apart (would be ~3h without the reservation).
+ if (select max(not_before)-min(not_before) from endzone_private.endzone_season_fixtures where season_id=s) not between interval '110 minutes' and interval '2 hours' then raise exception 'compressed spacing';end if;
  if has_function_privilege('anon','public.endzone_join_league(text)','execute') or has_function_privilege('authenticated','endzone_private.endzone_round_robin(uuid[],boolean)','execute')
   or has_function_privilege('authenticated','endzone_private.endzone_league_json(uuid,uuid)','execute') or has_table_privilege('authenticated','endzone_private.endzone_leagues','select') then raise exception 'unsafe grant';end if;
 end$$;

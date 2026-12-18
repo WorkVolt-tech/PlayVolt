@@ -105,3 +105,27 @@ describe('league game actions',()=>{
  });
 });
 
+import {playoffRounds,roundLabel} from './leagueView';
+describe('playoff view',()=>{
+ const po=(round:number,pr:number,home='a',away='b')=>({...fx(round,home,away,'scheduled'),playoffRound:pr});
+ it('names playoff rounds from the bracket size',()=>{
+  const eight=[po(8,1),po(8,1,'c','d'),po(8,1,'e','f'),po(8,1,'g','h')];
+  expect(playoffRounds(eight)).toBe(3);
+  expect(roundLabel(8,1,3,'en')).toBe('Quarterfinals');expect(roundLabel(9,2,3,'en')).toBe('Semifinals');expect(roundLabel(10,3,3,'fr')).toBe('Finale');
+  expect(playoffRounds([po(4,1)])).toBe(1);expect(roundLabel(4,1,1,'en')).toBe('Final');
+  expect(roundLabel(2,null,1,'fr')).toBe('Ronde 2');expect(playoffRounds([fx(1,'a','b','scheduled')])).toBe(0);
+ });
+ it('keeps playoff games grouped and validates playoff fields',()=>{
+  const r=rounds([fx(3,'a','b','final',false,[1,0]),po(4,1),po(4,1,'c','d')]);
+  expect(r.map(x=>[x.round,x.playoffRound,x.games.length])).toEqual([[3,null,1],[4,1,2]]);
+  const o={seasons:[{id:'s',name:'S',completed:false}],season:{id:'s',name:'S',completed:false},teams:[team('a'),team('b'),team('c'),team('d')],standings:[row(1,'a',0,0),row(2,'b',0,0),row(3,'c',0,0),row(4,'d',0,0)],fixtures:[po(4,1)]};
+  expect(validOverview(o)).toBe(true);expect(validOverview({...o,fixtures:[po(4,9)]})).toBe(false);
+ });
+ it('only accepts a champion once playoffs are complete',()=>{
+  const l=(x:object)=>({coach:true,active:{leagueId:'l',name:'L',status:'started',format:'single',maxTeams:4,isOwner:true,inviteCode:null,seasonId:'s',seasonCompleted:false,members:[],...x},recent:[]});
+  expect(validSnapshot(l({playoffStatus:'complete',champion:'t1'}))).toBe(true);
+  expect(validSnapshot(l({playoffStatus:'active',champion:'t1'}))).toBe(false);
+  expect(validSnapshot(l({playoffStatus:'nope'}))).toBe(false);
+ });
+});
+
