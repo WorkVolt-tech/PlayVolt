@@ -210,7 +210,9 @@ begin
  rid:=(j->'items'->0->>'id')::uuid;
  if public.endzone_mark_career_notifications_read(rid,false)<>n-1 or public.endzone_mark_career_notifications_read(rid,false)<>n-1 then raise exception 'read replay';end if;
  if exists(select 1 from jsonb_array_elements(public.endzone_career_inbox(null,true)->'items') x where x->>'id'=rid::text) then raise exception 'unread filter';end if;
- if public.endzone_mark_career_notifications_read(null,true)<>0 or public.endzone_career_inbox(null,true)->'items'<>'[]'::jsonb or jsonb_array_length(public.endzone_career_inbox(null,false)->'items')<>25 then raise exception 'mark all or history';end if;
+ if public.endzone_mark_career_notifications_read(null,true)<>0 then raise exception 'mark all count';end if;
+ k:=public.endzone_career_inbox(null,true);j:=public.endzone_career_inbox(null,false);
+ if k->'items'<>'[]'::jsonb or (k->>'unreadCount')::bigint<>0 or jsonb_array_length(j->'items')<>25 then raise exception 'mark all or history %, %',k,j;end if;
 end$$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
 do $$begin if (public.endzone_career_inbox(null,false)->>'unreadCount')::bigint=0 then raise exception 'other coach read changed';end if;end$$;
