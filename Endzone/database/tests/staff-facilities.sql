@@ -1,0 +1,97 @@
+-- Staff contracts (first CI run) and franchise facilities (Step 39): hire/renew/dismiss,
+-- facility upgrades, exact replay, conflicts, stale level, max level, budget including
+-- contract reserves and AI payroll, roster lock, ledger kinds and totals, cost parity with
+-- shared/facilities.ts, non-coach and anonymous callers, grants.
+begin;
+insert into auth.users values ('10000000-0000-4000-8000-000000000003') on conflict do nothing;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_create_career('coach','Coach A','Team A','#123456','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+select public.endzone_create_career('athlete','Ath','','#123456','QB',1);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+do $$declare b0 bigint;b bigint;s jsonb;r uuid;begin
+ select balance_cents into b0 from public.endzone_franchises where user_id=auth.uid();
+ -- Staff: hire a medical director for 12 weeks (fee $250k + 12 × $120k).
+ r:=public.endzone_hire_staff('f1000000-0000-4000-8000-000000000001','medical',12);
+ select balance_cents into b from public.endzone_franchises where user_id=auth.uid();
+ if b<>b0-169000000 then raise exception 'hire cost % -> %',b0,b;end if;
+ if public.endzone_hire_staff('f1000000-0000-4000-8000-000000000001','medical',12)<>r or (select balance_cents from public.endzone_franchises where user_id=auth.uid())<>b then raise exception 'hire replay charged';end if;
+ begin perform public.endzone_hire_staff('f1000000-0000-4000-8000-000000000001','physical-trainer',12);raise exception 'conflict accepted';exception when others then if sqlerrm<>'REQUEST_CONFLICT' then raise;end if;end;
+ begin perform public.endzone_hire_staff('f1000000-0000-4000-8000-000000000002','medical',4);raise exception 'second medical';exception when others then if sqlerrm<>'STAFF_SLOT_OCCUPIED' then raise;end if;end;
+ s:=public.endzone_staff_snapshot();
+ if jsonb_array_length(s)<>1 or s->0->>'role'<>'medical' or (s->0->>'level')::int<>1 or not (s->0->>'active')::boolean then raise exception 'staff snapshot %',s;end if;
+ -- Renew 4 weeks ($480k), then dismiss (no refund); a new hire is then allowed.
+ perform public.endzone_manage_staff('f1000000-0000-4000-8000-000000000003',r,'renew',4);
+ if (select balance_cents from public.endzone_franchises where user_id=auth.uid())<>b-48000000 then raise exception 'renew cost';end if;
+ perform public.endzone_manage_staff('f1000000-0000-4000-8000-000000000004',r,'dismiss',0);
+ if (select balance_cents from public.endzone_franchises where user_id=auth.uid())<>b-48000000 then raise exception 'dismiss refunded';end if;
+ begin perform public.endzone_manage_staff('f1000000-0000-4000-8000-000000000005',r,'renew',4);raise exception 'renewed dismissed';exception when others then if sqlerrm<>'STAFF_DISMISSED' then raise;end if;end;
+ perform public.endzone_hire_staff('f1000000-0000-4000-8000-000000000006','physical-trainer',4);
+ perform public.endzone_hire_staff('f1000000-0000-4000-8000-000000000007','medical',4);
+end$$;
+do $$declare s jsonb;b bigint;begin
+ -- Facilities: four at level 1 with server-quoted next cost.
+ s:=public.endzone_facilities_snapshot();
+ if jsonb_array_length(s)<>4 or s->0->>'facility'<>'medical-center' or (s->0->>'level')::int<>1 or (s->0->>'nextCostCents')::bigint<>60000000 or (s->3->>'nextCostCents')::bigint<>40000000 then raise exception 'facility snapshot %',s;end if;
+ select balance_cents into b from public.endzone_franchises where user_id=auth.uid();
+ if public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000001','medical-center',1)<>2 then raise exception 'upgrade';end if;
+ if (select balance_cents from public.endzone_franchises where user_id=auth.uid())<>b-60000000 then raise exception 'upgrade cost';end if;
+ if public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000001','medical-center',1)<>2 or (select balance_cents from public.endzone_franchises where user_id=auth.uid())<>b-60000000 then raise exception 'upgrade replay charged';end if;
+ begin perform public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000001','gym',1);raise exception 'conflict';exception when others then if sqlerrm<>'REQUEST_CONFLICT' then raise;end if;end;
+ -- A second tab that still saw level 1 cannot buy another level.
+ begin perform public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000002','medical-center',1);raise exception 'stale accepted';exception when others then if sqlerrm<>'STALE_FACILITY_LEVEL' then raise;end if;end;
+ if public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000003','medical-center',2)<>3 then raise exception 'second upgrade';end if;
+ if (select balance_cents from public.endzone_franchises where user_id=auth.uid())<>b-60000000-75000000 then raise exception 'level 2 cost';end if;
+ begin perform public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000004','stadium',1);raise exception 'unknown facility';exception when others then if sqlerrm<>'INVALID_FACILITY' then raise;end if;end;
+ s:=public.endzone_facilities_snapshot();
+ if (s->0->>'level')::int<>3 or (s->1->>'level')::int<>1 then raise exception 'levels %',s;end if;
+end$$;
+-- Non-coaches and anonymous sessions are refused.
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+do $$begin
+ begin perform public.endzone_facilities_snapshot();raise exception 'athlete read';exception when others then if sqlerrm<>'COACH_REQUIRED' then raise;end if;end;
+ begin perform public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000009','gym',1);raise exception 'athlete upgrade';exception when others then if sqlerrm<>'COACH_REQUIRED' then raise;end if;end;
+end$$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"is_anonymous":"true"}',true);
+do $$begin begin perform public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000009','gym',1);raise exception 'anonymous upgrade';exception when others then if sqlerrm<>'COACH_REQUIRED' then raise;end if;end;end$$;
+select set_config('request.jwt.claims','',true);
+do $$begin
+ begin perform 1 from endzone_private.endzone_facilities;raise exception 'table readable';exception when insufficient_privilege then null;end;
+end$$;
+reset role;
+do $$declare u uuid:='10000000-0000-4000-8000-000000000001';b bigint;begin
+ -- Cost parity with shared/facilities.ts (values computed from the TypeScript rules).
+ if endzone_private.endzone_facility_upgrade_cost('medical-center',10)<>447034800 or endzone_private.endzone_facility_upgrade_cost('medical-center',19)<>3330669100
+  or endzone_private.endzone_facility_upgrade_cost('gym',19)<>2775557600 or endzone_private.endzone_facility_upgrade_cost('training-grounds',2)<>56250000
+  or endzone_private.endzone_facility_upgrade_cost('scouting-department',19)<>2220446000 or endzone_private.endzone_facility_upgrade_cost('gym',20) is not null
+  or (select sum(endzone_private.endzone_facility_upgrade_cost('medical-center',l)) from generate_series(1,19) l)<>16413345400
+ then raise exception 'cost parity';end if;
+ -- Ledger: entries carry their kinds and reconcile with the balance.
+ if (select count(*) from public.endzone_financial_ledger where user_id=u and kind='staff_contract')<>4 or (select count(*) from public.endzone_financial_ledger where user_id=u and kind='facility_upgrade')<>2 then raise exception 'ledger kinds';end if;
+ if (select sum(amount_cents) from public.endzone_financial_ledger where user_id=u)<>(select balance_cents from public.endzone_franchises where user_id=u) then raise exception 'ledger does not reconcile';end if;
+ if exists(select 1 from public.endzone_financial_ledger where kind='facility_upgrade' and amount_cents>=0) then raise exception 'sign';end if;
+ -- Max level.
+ update endzone_private.endzone_facilities set level=20 where user_id=u and facility='medical-center';
+ perform set_config('role','authenticated',true);perform set_config('request.jwt.claim.sub',u::text,true);
+ begin perform public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000010','medical-center',20);raise exception 'past max';exception when others then if sqlerrm<>'FACILITY_MAX_LEVEL' then raise;end if;end;
+ if public.endzone_facilities_snapshot()->0->'nextCostCents'<>'null'::jsonb then raise exception 'max next cost';end if;
+ perform set_config('role','postgres',true);
+ -- Budget counts AI payroll: cash just above the cost but below cost + payroll is refused.
+ update public.endzone_franchises set balance_cents=50000000+1 where user_id=u;
+ perform set_config('role','authenticated',true);
+ begin perform public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000011','gym',1);raise exception 'overspent';exception when others then if sqlerrm<>'INSUFFICIENT_OPERATING_BUDGET' then raise;end if;end;
+ perform set_config('role','postgres',true);
+ if endzone_private.endzone_facility_level(u,'gym')<>1 then raise exception 'refused upgrade applied';end if;
+ -- No upgrades while a match roster is locked.
+ update public.endzone_franchises set balance_cents=10000000000 where user_id=u;
+ set local session_replication_role=replica;
+ insert into endzone_private.endzone_match_roster_locks(franchise_user,match_id) values(u,'40000000-0000-4000-8000-000000000099');
+ set local session_replication_role=origin;
+ perform set_config('role','authenticated',true);
+ begin perform public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000012','gym',1);raise exception 'locked upgrade';exception when others then if sqlerrm<>'ROSTER_LOCKED' then raise;end if;end;
+ perform set_config('role','postgres',true);
+ if has_function_privilege('anon','public.endzone_upgrade_facility(uuid,text,int)','execute') or has_function_privilege('authenticated','endzone_private.endzone_facility_level(uuid,text)','execute') then raise exception 'unsafe grant';end if;
+end$$;
+rollback;

@@ -1,4 +1,5 @@
--- P13 staging. Prepay the entire fixed term so staff cannot consume athlete reserves later.
+-- P13 staging (Step 39: first run in CI; after league-runner-staging). Prepay the entire
+-- fixed term so staff cannot consume athlete reserves later.
 begin;
 create table endzone_private.endzone_staff (
  staff_id uuid primary key,
@@ -18,8 +19,9 @@ create table endzone_private.endzone_staff (
 create index endzone_staff_owner on endzone_private.endzone_staff(user_id,role,expires_at);
 alter table endzone_private.endzone_staff enable row level security;
 revoke all on endzone_private.endzone_staff from public,anon,authenticated,service_role;
+-- Runs after sponsorship-staging (last earlier ledger change): keep every existing kind.
 alter table public.endzone_financial_ledger drop constraint endzone_financial_ledger_signed_amount,
- add constraint endzone_financial_ledger_signed_amount check((kind in ('opening_balance','trade_income') and amount_cents>=0) or (kind in ('signing_bonus','salary','severance','trade_expense','staff_contract') and amount_cents<=0));
+ add constraint endzone_financial_ledger_signed_amount check((kind in ('opening_balance','trade_income','sponsorship_income') and amount_cents>=0) or (kind in ('signing_bonus','salary','severance','trade_expense','staff_contract') and amount_cents<=0));
 create function endzone_private.endzone_staff_snapshot() returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare u uuid:=auth.uid(); result jsonb;

@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Facilities fixture</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {Facilities} from '../src/Facilities.tsx';import {db} from '../src/db.ts';
+import {facilityUpgradeCost} from '../shared/facilities.ts';
+const F=window.facilityFixture={levels:{'medical-center':3,gym:1,'training-grounds':19,'scouting-department':20},balanceCalls:0,upgrades:[],failNext:null};
+const snapshot=()=>Object.entries(F.levels).map(([facility,level])=>({facility,level,nextCostCents:level===20?null:facilityUpgradeCost(facility,level)}));
+db.rpc=async (name,args)=>{
+ if(name==='endzone_facilities_snapshot')return {data:snapshot(),error:null};
+ if(name==='endzone_upgrade_facility'){
+  F.upgrades.push(args);
+  if(F.failNext){const e=F.failNext;F.failNext=null;return {data:null,error:{code:'P0001',message:e}};}
+  if(F.levels[args.p_facility]!==args.p_from)return {data:null,error:{code:'P0001',message:'STALE_FACILITY_LEVEL'}};
+  F.levels[args.p_facility]++;return {data:F.levels[args.p_facility],error:null};
+ }
+ return {data:null,error:{code:'PGRST202',message:'missing'}};
+};
+const lang=new URLSearchParams(location.search).get('lang')==='fr'?'fr':'en';
+createRoot(document.getElementById('root')).render(React.createElement(Facilities,{lang,userId:'fixture-user',onBalanceChanged:()=>{F.balanceCalls++;}}));
+</script></body></html>

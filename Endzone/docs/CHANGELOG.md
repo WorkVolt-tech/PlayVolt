@@ -210,3 +210,7 @@
 ## 0.1.66 — Athlete league notices (Step 38)
 - Athletes signed to a league team now get their team's league notices too (replay scheduled, game voided, playoff berth, missed playoffs, eliminated, champion), labelled with the athlete and team name, in English and French.
 
+## 0.1.67 — Staff fix and franchise facilities (Step 39)
+- Coaches can upgrade four facilities (medical centre, gym, training grounds, scouting department) from level 1 to 20, one level at a time, with a confirm step and the cost paid from the franchise budget. Each shows its planned effect (recovery, injury risk, stamina, training XP, scouting precision); effects take hold in a later update.
+- Staff contracts were never tested before; fixed a database rule that would have blocked trade and sponsorship entries, and staff and facility payments now show with their own names in the finance history.
+
