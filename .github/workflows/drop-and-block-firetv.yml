@@ -36,6 +36,8 @@ jobs:
         run: gradle -p drop-and-block/firetv --no-daemon :app:assembleDebug
       - name: Name download
         run: cp drop-and-block/firetv/app/build/outputs/apk/debug/app-debug.apk DropAndBlock-TV.apk
+      - name: Verify packaged TV branding before publication
+        run: python3 drop-and-block/firetv/verify_branding.py DropAndBlock-TV.apk drop-and-block/firetv/app/build/generated/res/tvBranding "$ANDROID_HOME/build-tools/35.0.0/aapt"
       - uses: actions/upload-artifact@v4
         with:
           name: DropAndBlock-TV-APK

@@ -9,8 +9,8 @@ android {
         applicationId 'com.playvolt.dropblock.firetv'
         minSdk 25
         targetSdk 32
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
     }
     sourceSets {
         main.res.srcDir layout.buildDirectory.dir('generated/res/tvBranding')
