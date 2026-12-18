@@ -58,7 +58,10 @@ begin
   j:=public.drop_block_tv_state(roomcode,tok);
   if jsonb_array_length(j->'players')<>1 then raise exception 'Prune did not remove inactive seat in %',md;end if;
   perform public.drop_block_membership('leave',roomcode,g[1]->>'guestToken');
-  if public.drop_block_tv_state(roomcode,tok)->>'status'<>'cancelled' then raise exception 'Empty lobby remains live';end if;
+  if exists(select 1 from public.drop_block_rooms where id=rid) then raise exception 'Empty lobby was not deleted';end if;
+  begin
+   perform public.drop_block_tv_state(roomcode,tok);raise exception 'Deleted room still on TV';
+  exception when others then if sqlerrm not like 'TV display link is unavailable or expired%' then raise;end if;end;
  end loop;
  -- Expired tokens are rejected, and registration creates a distinct identity.
  update public.drop_block_guest_sessions set expires_at=clock_timestamp()-interval '1 second' where guest_id=(g[2]->>'guestId')::uuid;
