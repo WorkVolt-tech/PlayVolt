@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>League fixture</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import {LeagueOverview} from '../src/LeagueOverview.tsx';import {db} from '../src/db.ts';
+const names=['Bears','Comets with a Very Long Franchise Name','Dragons','Eagles','Falcons','Giants','Hornets','Iron Wolves'];
+const teams=names.map((n,i)=>({id:'t'+i,name:n,color:'#'+(['1f6feb','d1495b','edae49','66a182','00798c','30638e','8d6a9f','c97c5d'][i]),mine:i===0}));
+const fixtures=[];for(let r=1;r<=7;r++)for(let k=0;k<4;k++){const h=(r+k)%8,a=(r+7-k)%8===h?(h+4)%8:(r+7-k)%8;const done=r<=2;fixtures.push({round:r,notBefore:new Date(Date.UTC(2027,0,r)).toISOString(),home:'t'+h,away:'t'+a,status:done?(k===3&&r===2?'noContest':'final'):'scheduled',mine:h===0||a===0,homeScore:done&&!(k===3&&r===2)?21+k:null,awayScore:done&&!(k===3&&r===2)?14:null,forfeit:false});}
+const standings=teams.map((t,i)=>({rank:i+1,id:t.id,played:2,wins:2-Math.floor(i/3),losses:Math.floor(i/3),ties:0,pointsFor:42-i*3,pointsAgainst:28+i,pctMilli:Math.floor((2-Math.floor(i/3))*1000/2)}));
+window.leagueFixture={missing:false,empty:false,calls:[]};
+db.rpc=async(name,args)=>{
+ window.leagueFixture.calls.push([name,args]);
+ if(name!=='endzone_league_overview')throw Error('Unexpected RPC '+name);
+ if(window.leagueFixture.missing)return {data:null,error:{code:'PGRST202'}};
+ if(window.leagueFixture.empty)return {data:{seasons:[],season:null,teams:[],fixtures:[],standings:[]},error:null};
+ const seasons=[{id:'s2',name:'Summer League',completed:false},{id:'s1',name:'Spring League',completed:true}];
+ const season=args.p_season==='s1'?seasons[1]:seasons[0];
+ return {data:{seasons,season,teams,fixtures,standings},error:null};
+};
+createRoot(document.getElementById('root')).render(React.createElement(LeagueOverview,{lang:new URLSearchParams(location.search).get('lang')==='fr'?'fr':'en'}));
+</script></body></html>

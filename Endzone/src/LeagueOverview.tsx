@@ -1,0 +1,69 @@
+import React,{useEffect,useState} from 'react';
+import {db} from './db';
+import {diff,nextGame,pct,record,rounds,statusLabel,validOverview,type Lang,type LeagueOverview as Overview} from './leagueView';
+
+/** Read-only league schedule and standings for the caller's team(s). */
+export function LeagueOverview({lang}:{lang:Lang}){
+ const fr=lang==='fr';
+ const [open,setOpen]=useState(false),[tab,setTab]=useState<'standings'|'schedule'>('standings'),[season,setSeason]=useState<string|null>(null);
+ const [data,setData]=useState<Overview|null>(null),[state,setState]=useState<'loading'|'ready'|'missing'|'error'>('loading'),[reload,setReload]=useState(0);
+ useEffect(()=>{
+  if(!open)return;
+  let live=true;setState('loading');
+  void (async()=>{
+   try{
+    const {data:d,error}=await db.rpc('endzone_league_overview',{p_season:season});
+    if(!live)return;
+    if(error){setState(['PGRST202','42883'].includes(error.code)?'missing':'error');return;}
+    if(!validOverview(d)){setState('error');return;}
+    setData(d);setState('ready');
+   }catch{if(live)setState('error');}
+  })();
+  return()=>{live=false;};
+ },[open,season,reload]);
+ const name=(id:string)=>data?.teams.find(t=>t.id===id)?.name??'—';
+ const mine=(id:string)=>Boolean(data?.teams.find(t=>t.id===id)?.mine);
+ const date=(s:string)=>new Date(s).toLocaleString(fr?'fr-CA':'en-CA',{dateStyle:'medium',timeStyle:'short'});
+ const next=data?nextGame(data.fixtures):null;
+ return <section className="career-panel career-league" aria-label={fr?'Ligue':'League'}>
+  <button type="button" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>{fr?'Ligue : calendrier et classement':'League: schedule and standings'}</button>
+  {open&&<>
+   {state==='loading'&&<p role="status">{fr?'Chargement…':'Loading league…'}</p>}
+   {state==='missing'&&<p>{fr?'Activation de la base requise.':'League requires database activation.'}</p>}
+   {state==='error'&&<p role="alert">{fr?'Ligue indisponible.':'League unavailable.'}</p>}
+   {(state==='missing'||state==='error')&&<button type="button" onClick={()=>setReload(x=>x+1)}>{fr?'Réessayer':'Retry'}</button>}
+   {state==='ready'&&data&&!data.season&&<p>{fr?'Aucune saison de ligue pour l’instant. Votre calendrier apparaîtra ici.':'No league season yet. Your schedule will appear here.'}</p>}
+   {state==='ready'&&data?.season&&<>
+    <div className="league-head">
+     {data.seasons.length>1
+      ?<label>{fr?'Saison':'Season'} <select value={data.season.id} onChange={e=>setSeason(e.target.value)}>{data.seasons.map(s=><option key={s.id} value={s.id}>{s.name}{s.completed?(fr?' (terminée)':' (completed)'):''}</option>)}</select></label>
+      :<strong>{data.season.name}{data.season.completed?(fr?' · terminée':' · completed'):''}</strong>}
+     <p className="league-next">{next
+      ?(fr?'Prochain match : ':'Next game: ')+name(next.home)+' vs '+name(next.away)+' · '+(fr?'ronde ':'round ')+next.round+' · '+(next.status==='scheduled'?date(next.notBefore):statusLabel(next,lang))
+      :(fr?'Aucun match restant.':'No games left.')}</p>
+    </div>
+    <div className="league-tabs" role="tablist">
+     <button type="button" role="tab" aria-selected={tab==='standings'} onClick={()=>setTab('standings')}>{fr?'Classement':'Standings'}</button>
+     <button type="button" role="tab" aria-selected={tab==='schedule'} onClick={()=>setTab('schedule')}>{fr?'Calendrier':'Schedule'}</button>
+    </div>
+    {tab==='standings'&&<table className="league-table">
+     <thead><tr><th scope="col">#</th><th scope="col">{fr?'Équipe':'Team'}</th><th scope="col">{fr?'V-D':'W-L'}</th><th scope="col">{fr?'Diff.':'Diff'}</th><th scope="col">{fr?'Pct':'Pct'}</th></tr></thead>
+     <tbody>{data.standings.map(r=><tr key={r.id} className={mine(r.id)?'league-mine':undefined}>
+      <td>{r.rank}</td>
+      <td><span className="league-swatch" style={{background:data.teams.find(t=>t.id===r.id)?.color}} aria-hidden="true"/>{name(r.id)}</td>
+      <td>{record(r)}</td><td>{diff(r)}</td><td>{pct(r.pctMilli)}</td>
+     </tr>)}</tbody>
+    </table>}
+    {tab==='standings'&&<p className="league-note">{fr?'Seuls les résultats officiels comptent. Égalités : pourcentage, différentiel, points marqués.':'Only official results count. Ties: win %, point differential, points scored.'}</p>}
+    {tab==='schedule'&&<ol className="league-rounds">{rounds(data.fixtures).map(r=><li key={r.round}>
+     <h3>{fr?'Ronde ':'Round '}{r.round}</h3>
+     <ul>{r.games.map((g,i)=><li key={i} className={g.mine?'league-mine':undefined}>
+      <span className="league-matchup">{name(g.home)} {g.status==='final'?<strong>{g.homeScore} – {g.awayScore}</strong>:'vs'} {name(g.away)}</span>
+      <small>{statusLabel(g,lang)}{g.status==='scheduled'?' · '+date(g.notBefore):''}</small>
+     </li>)}</ul>
+    </li>)}</ol>}
+    <button type="button" onClick={()=>setReload(x=>x+1)}>{fr?'Actualiser':'Refresh'}</button>
+   </>}
+  </>}
+ </section>;
+}

@@ -25,3 +25,17 @@
 .staff-management{text-align:left;min-width:0}.staff-management summary{cursor:pointer;padding:8px 0}.staff-management select{background:#0c2033;color:#edf6ff;border:1px solid #36536a;border-radius:6px;padding:8px;margin:5px 0;max-width:100%}.staff-card{border:1px solid #36536a;border-radius:10px;padding:10px;margin-top:10px;min-width:0}.staff-card h4{margin:0 0 5px}.staff-card p{margin:7px 0;overflow-wrap:anywhere}.staff-card progress{width:100%;accent-color:#73eaff}.staff-card button{width:100%;min-height:40px}.staff-management small{overflow-wrap:anywhere}
 /* Inbox is one column; the global section grid is for the career-role choice only. */
 .career-inbox{display:block}.career-inbox>button[aria-expanded]{width:100%}
+/* League panel: one column like the inbox; compact five-column standings that fit 360px. */
+.career-league{display:block}.career-league>button[aria-expanded]{width:100%}
+.league-head{margin:8px 0}.league-head select{background:#0c2033;color:#edf6ff;border:1px solid #36536a;border-radius:8px;padding:6px;font:inherit;max-width:100%}
+.league-next{color:#afc3d6;font-size:14px;overflow-wrap:anywhere}
+.league-tabs{display:flex;gap:6px;margin:6px 0}.league-tabs button{flex:1}.league-tabs button[aria-selected=true]{color:#73eaff;border-color:#73eaff;background:#12384c}
+.league-table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}.league-table th,.league-table td{padding:6px 3px;border-bottom:1px solid rgba(160,180,205,.24);text-align:center}
+.league-table th:nth-child(1),.league-table td:nth-child(1){width:2em}.league-table th:nth-child(2),.league-table td:nth-child(2){text-align:left;width:auto;overflow-wrap:anywhere}
+.league-table th:nth-child(n+3),.league-table td:nth-child(n+3){width:3.6em}.league-table th{color:#afc3d6;font-weight:600}
+.league-swatch{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle;border:1px solid #edf6ff55}
+.league-mine{background:#12384c}.league-mine td:nth-child(2),.league-mine .league-matchup{font-weight:700}
+.league-note{color:#afc3d6;font-size:12px}
+.league-rounds{list-style:none;padding:0;margin:6px 0;max-height:min(52vh,440px);overflow-y:auto}.league-rounds h3{font-size:14px;margin:8px 0 4px;color:#73eaff}
+.league-rounds ul{list-style:none;padding:0;margin:0}.league-rounds li li{padding:8px 4px;border-bottom:1px solid rgba(160,180,205,.24);display:grid;gap:2px;overflow-wrap:anywhere}.league-rounds small{color:#afc3d6}
+
