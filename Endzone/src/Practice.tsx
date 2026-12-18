@@ -1,14 +1,13 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {availableDefenses,formation,TICK_SECONDS,type Frame,type Defense,type Replay} from '../shared/simulation';
+import {availableDefenses,TICK_SECONDS,type Defense,type Replay} from '../shared/simulation';
 import {simulatePlay,availableAttacks,canPlay,type Attack} from '../shared/specialTeams';
 import {settle,yardsToGo,penaltyOptions,settlePenalty,opponent,type Settlement,type Match} from '../shared/football';
 import {exhibitionStart} from '../shared/exhibitionScenario';
-import {samplePresentationFrame,presentationEnd} from './playback';
+import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
 import {Field} from './Field';
 import {PlaybookPicker} from './PlaybookPicker';
 import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement} from './practiceCopy';
 const initial=exhibitionStart();
-function preSnap(match:Match):Frame{const players=formation(match).map(({rating:_,...p})=>p);return {tick:0,players,ball:{x:players[0].x,y:players[0].y,holder:players[0].id,flight:false}};}
 export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const t=practiceCopy[lang];
  const [offense,setOffense]=useState<Attack>('inside-run'),[defense,setDefense]=useState<Defense>('zone');
@@ -16,7 +15,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const [run,setRun]=useState<{replay:Replay;settlement:Settlement;before:Match;decision?:'accept'|'decline'}|null>(null);
  const [tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false),[error,setError]=useState(false);
  const [remaining,setRemaining]=useState(20);const deadline=useRef<number|null>(null),snapping=useRef(false);
- const last=presentationEnd(run?.replay.frames);
+ const last=presentationEnd(run?.replay.frames,run?.replay.endReason);
  useEffect(()=>{
   if(!playing||!run)return;
   let previous:number|undefined,request=0;
@@ -36,8 +35,9 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
    setCurrent(before);setRun({replay,settlement:settle(before,replay.result),before});setTick(0);setPlaying(true);setError(false);
   }catch{setError(true);setPlaying(false);}finally{snapping.current=false;}
  }
- const frame=run?samplePresentationFrame(run.replay.frames,tick):preSnap(current);
  const done=Boolean(run&&tick>=last);
+ const nextSpot=touchbackReadyField(run?.settlement,done);
+ const frame=nextSpot?.frame??(run?samplePresentationFrame(run.replay.frames,tick):initialPresentationFrame(current));
  const penalty=run?.replay.result.kind==='penalty'?run.replay.result:null;
  const options=done&&run&&penalty&&!run.decision?penaltyOptions(run.before,penalty):null;
  const pending=Boolean(options?.declined);
@@ -71,7 +71,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   <div className="practice-heading"><button onClick={onBack}>{t.back}</button><strong>{t.title}</strong><button onClick={()=>setFull(v=>!v)} aria-pressed={full}>{full?t.follow:t.full}</button></div>
   <div className="practice-score"><span>{t.home} <b>{display.score.home}</b></span><span>Q{display.quarter} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {t.away}</span></div>
   <div className="practice-status"><span>{t.down} {display.down} · {t.toGo} {Math.ceil(yardsToGo(display))}</span><span>{t.ball} {Math.round(display.ball)} {t.yard}</span></div>
-  <Field frame={frame} match={run?.before??current} full={full} label={t.field}/>
+  <Field frame={frame} match={nextSpot?.match??run?.before??current} full={full} label={t.field}/>
   {shownFoul&&<div role="status" style={{background:'#f5d34d',color:'#191919',borderRadius:6,padding:'6px 10px',fontWeight:700,fontSize:13,lineHeight:1.3}}>{penaltyAnnouncement(lang,shownFoul)}</div>}
   <div className="practice-event" role="status">{pending?(lang==='en'?'Awaiting penalty decision':'Décision sur la pénalité en attente'):done&&run?outcomeCopy[lang][run.settlement.outcome]+' · '+eventCopy[lang][run.replay.endReason]:lastEvent?eventCopy[lang][lastEvent.kind]:t.ready}</div>
   {pending&&options?.declined&&penalty&&<section aria-label={lang==='en'?'Penalty decision':'Décision sur la pénalité'} style={{display:'grid',gap:6}}>
