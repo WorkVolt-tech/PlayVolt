@@ -44,6 +44,15 @@ begin
  perform endzone_private.settle_career_franchises(m,u,v,f);
  insert into endzone_private.endzone_registered_match_receipts(match_id,final_match,player_results) values(m,f,'[]');
  perform endzone_private.endzone_close_match_rosters(m,false);
+ -- Force the exact cash needed to complete current guarantees and restore AI,
+ -- but no future human obligation. Roll back the successful lapse scenario
+ -- to independently exercise the fully funded activation on the same fixture.
+ begin
+  update public.endzone_franchises set balance_cents=old.reserved_cents+old.original_ai_salary_cents+2*(select coalesce(sum(salary_cents),0) from public.endzone_roster_players where user_id=u and slot<>old.roster_slot) where user_id=u;
+  perform endzone_private.endzone_rollover_league_season(s);
+  if (select status from endzone_private.endzone_human_renewals where renewal_id=r)<>'lapsed' or exists(select 1 from endzone_private.endzone_contracts where athlete_user=a and closed_at is null) or (select wallet_cents from public.endzone_athletes where user_id=a and slot=1)<>wallet+120000000 then raise exception 'conditional lapse did not close original normally';end if;
+  raise exception 'ROLLBACK_LAPSE_FIXTURE';
+ exception when others then if sqlerrm<>'ROLLBACK_LAPSE_FIXTURE' then raise;end if;end;
  receipt:=endzone_private.endzone_rollover_league_season(s);
  if (receipt->>'humanSalaryCents')::bigint<>120000000 then raise exception 'old salary payment';end if;
  select successor_id into successor from endzone_private.endzone_human_renewals where renewal_id=r and status='activated';
