@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {FACILITIES,FACILITY_MAX_LEVEL,EFFECT_CAPS,baseFacilities,facilityEffects,facilityTotalCost,facilityUpgradeCost} from './facilities';
+import {FACILITIES,FACILITY_MAX_LEVEL,EFFECT_CAPS,baseFacilities,facilityEffects,facilityTotalCost,facilityUpgradeCost,matchFacilityEffects} from './facilities';
 describe('facility costs',()=>{
  it('grow 25% per level in whole dollars and match the database reference values',()=>{
   expect(facilityUpgradeCost('medical-center',1)).toBe(60000000);
@@ -23,14 +23,44 @@ describe('facility effects',()=>{
   const at=(l:number)=>facilityEffects({...baseFacilities(),'medical-center':l}).recoverySpeed;
   expect(at(2)).toBeGreaterThan(0);
   expect(at(11)-at(10)).toBeLessThan(at(2)-at(1));
-  const max=facilityEffects({'medical-center':20,gym:20,'training-grounds':20,'scouting-department':20},{medicalLevel:20,trainerLevel:20});
+  const max=facilityEffects({'medical-center':20,gym:20,'training-grounds':20,'scouting-department':20});
   for(const k of Object.keys(EFFECT_CAPS) as (keyof typeof EFFECT_CAPS)[]){expect(max[k]).toBeGreaterThan(0);expect(max[k]).toBeLessThanOrEqual(EFFECT_CAPS[k]);}
  });
- it('combines facility and staff so each adds something but neither alone reaches the cap',()=>{
-  const fac=facilityEffects({...baseFacilities(),'medical-center':20}).injuryRisk;
-  const staff=facilityEffects(baseFacilities(),{medicalLevel:20,trainerLevel:1}).injuryRisk;
-  const both=facilityEffects({...baseFacilities(),'medical-center':20},{medicalLevel:20,trainerLevel:1}).injuryRisk;
-  expect(fac).toBeGreaterThan(staff);expect(both).toBeGreaterThan(fac);expect(both).toBeLessThan(EFFECT_CAPS.injuryRisk);
+ it('gives the match engine only medical centre and gym effects, none at level 1',()=>{
+  expect(matchFacilityEffects()).toEqual({injuryReduction:0,recoveryReduction:0,staminaBonus:0});
+  const top=matchFacilityEffects({medicalCenter:20,gym:20});
+  expect(top.injuryReduction).toBeGreaterThan(.13);expect(top.injuryReduction).toBeLessThanOrEqual(EFFECT_CAPS.injuryRisk);
+  expect(top.recoveryReduction).toBeLessThanOrEqual(EFFECT_CAPS.recoverySpeed);expect(top.staminaBonus).toBeLessThanOrEqual(EFFECT_CAPS.stamina);
   expect(()=>facilityEffects({...baseFacilities(),gym:21})).toThrow();
  });
 });
+
+import {injuryRisk,resolveExposure,freshHealth} from './athleteHealth';
+import {supportStamina} from './careerScrimmage';
+describe('facility effects in the match engine',()=>{
+ const e={position:'RB' as const,durability:60,stamina:60,intensity:.8,contact:.9,workload:.4,kind:'match' as const};
+ it('the medical centre lowers injury risk on top of medical staff, within bounds',()=>{
+  const base=injuryRisk(freshHealth(),{...e,medicalLevel:10});
+  const fx=matchFacilityEffects({medicalCenter:20});
+  const better=injuryRisk(freshHealth(),{...e,medicalLevel:10,facilityInjury:fx.injuryReduction});
+  expect(better).toBeLessThan(base);expect(better/base).toBeCloseTo(1-fx.injuryReduction,6);
+  expect(()=>injuryRisk(freshHealth(),{...e,facilityInjury:.2})).toThrow('INVALID_EXPOSURE');
+ });
+ it('shortens new injuries but always costs at least one match',()=>{
+  // roll 0 forces an injury; severity 0.99 → serious, 8 matches without a medical centre.
+  const plain=resolveExposure(freshHealth(),e,1,0,.99).injury!;
+  const fx=matchFacilityEffects({medicalCenter:20});
+  const treated=resolveExposure(freshHealth(),{...e,facilityRecovery:fx.recoveryReduction},1,0,.99).injury!;
+  expect(plain.remainingMatches).toBe(8);expect(treated.remainingMatches).toBe(Math.round(8*(1-fx.recoveryReduction)));
+  expect(treated.severity).toBe(plain.severity);expect(treated.type).toBe(plain.type);
+  expect(resolveExposure(freshHealth(),{...e,facilityRecovery:.3},1,0,.1).injury!.remainingMatches).toBe(1);
+ });
+ it('the gym adds stamina after the trainer, capped at 100',()=>{
+  expect(supportStamina(60,{medicalLevel:1,trainerLevel:1})).toBe(60);
+  const gym=supportStamina(60,{medicalLevel:1,trainerLevel:1,gym:20});
+  expect(gym).toBeGreaterThan(60);expect(gym).toBeLessThanOrEqual(60*(1+EFFECT_CAPS.stamina));
+  expect(supportStamina(99,{medicalLevel:1,trainerLevel:20,gym:20})).toBe(100);
+  expect(supportStamina(60)).toBe(60);
+ });
+});
+

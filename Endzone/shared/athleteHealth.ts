@@ -6,7 +6,9 @@ export type Severity='minor'|'moderate'|'serious';
 export type InjuryType='bruise'|'sprain'|'strain'|'joint'|'fracture'|'ligament'|'concussion';
 export type Injury={type:InjuryType;severity:Severity;remainingMatches:number;cleared:boolean};
 export type Health={fatigue:number;injury:Injury|null;injuryHistory:number;lastExposure:number;lastRecoveryMatch:number};
-export type Exposure={position:Position;durability:number;stamina:number;intensity:number;contact:number;workload:number;trait?:Trait|null;medicalLevel?:number;kind:'match'|'training'};
+export type Exposure={position:Position;durability:number;stamina:number;intensity:number;contact:number;workload:number;trait?:Trait|null;medicalLevel?:number;kind:'match'|'training';
+ /** Medical centre (P13): fraction of injury risk removed (0–0.15) and of new injury length removed (0–0.3). */
+ facilityInjury?:number;facilityRecovery?:number};
 const clamp=(x:number,min:number,max:number)=>Math.min(max,Math.max(min,x));
 const bounded=(x:number,min:number,max:number)=>Number.isFinite(x)&&x>=min&&x<=max;
 const serial=(x:number)=>Number.isSafeInteger(x)&&x>=0;
@@ -14,12 +16,12 @@ export function freshHealth():Health{return {fatigue:0,injury:null,injuryHistory
 export function playable(h:Health){return !h.injury||h.injury.cleared||h.injury.severity==='minor'&&h.injury.type!=='concussion';}
 export function fatigueMultiplier(h:Health){return clamp(1-h.fatigue*.003-(h.injury&&!h.injury.cleared?.08:0),.62,1);}
 export function injuryRisk(h:Health,e:Exposure){
- if(!bounded(h.fatigue,0,100)||!serial(h.injuryHistory)||!bounded(e.durability,1,100)||!bounded(e.stamina,1,100)||!bounded(e.intensity,0,1)||!bounded(e.contact,0,1)||!bounded(e.workload,0,1)||!bounded(e.medicalLevel??1,1,20))throw Error('INVALID_EXPOSURE');
+ if(!bounded(h.fatigue,0,100)||!serial(h.injuryHistory)||!bounded(e.durability,1,100)||!bounded(e.stamina,1,100)||!bounded(e.intensity,0,1)||!bounded(e.contact,0,1)||!bounded(e.workload,0,1)||!bounded(e.medicalLevel??1,1,20)||!bounded(e.facilityInjury??0,0,.15)||!bounded(e.facilityRecovery??0,0,.3))throw Error('INVALID_EXPOSURE');
  if(e.intensity===0&&e.contact===0)return 0;
  const trench=['OL','DL','LB','FB','RB','TE'].includes(e.position)?1.15:1;
  const trait=e.trait==='Injury Prone'?1.25:1;
  const history=1+Math.min(h.injuryHistory,5)*.06+(h.injury&&!h.injury.cleared?.35:0);
- const medical=1-Math.min(.19,((e.medicalLevel??1)-1)*.01);
+ const medical=(1-Math.min(.19,((e.medicalLevel??1)-1)*.01))*(1-(e.facilityInjury??0));
  const base=e.kind==='match'?.002:.004;
  return clamp(base*(.2+e.intensity*.8+e.contact*1.5)*(1+h.fatigue/100+e.workload*.5)*(1.4-e.durability*.008)*trench*trait*history*medical,.0002,e.kind==='match'?.025:.04);
 }
@@ -34,7 +36,8 @@ export function resolveExposure(h:Health,e:Exposure,event:number,roll:number,sev
   const severity:Severity=concussion||severityRoll>=.92?'serious':severityRoll>=.65?'moderate':'minor';
   const type:InjuryType=concussion?'concussion':severity==='serious'?(severityRoll>=.96?'fracture':'ligament'):severity==='moderate'?(severityRoll>=.82?'joint':'strain'):severityRoll>=.35?'sprain':'bruise';
   const remainingMatches=severity==='serious'?4+Math.min(4,Math.floor((severityRoll-.92)/.08*5)):severity==='moderate'?1+Math.min(2,Math.floor((severityRoll-.65)/.27*3)):1;
-  const next={severity,type,remainingMatches,cleared:false};
+  // A better medical centre shortens new injuries; at least one match is always missed.
+  const next={severity,type,remainingMatches:Math.max(1,Math.round(remainingMatches*(1-(e.facilityRecovery??0)))),cleared:false};
   // A new minor injury cannot shorten an existing recovery.
   injury=injury&&!injury.cleared&&injury.remainingMatches>next.remainingMatches?injury:next;
   history++;

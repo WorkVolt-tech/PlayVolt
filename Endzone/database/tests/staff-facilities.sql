@@ -94,4 +94,27 @@ do $$declare u uuid:='10000000-0000-4000-8000-000000000001';b bigint;begin
  perform set_config('role','postgres',true);
  if has_function_privilege('anon','public.endzone_upgrade_facility(uuid,text,int)','execute') or has_function_privilege('authenticated','endzone_private.endzone_facility_level(uuid,text)','execute') then raise exception 'unsafe grant';end if;
 end$$;
+-- Step 40: match snapshots freeze staff and facility levels.
+delete from endzone_private.endzone_match_roster_locks where match_id='40000000-0000-4000-8000-000000000099';
+insert into auth.users values ('10000000-0000-4000-8000-000000000002') on conflict do nothing;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.endzone_create_career('coach','Coach B','Team B','#654321','QB',1);
+reset role;
+do $$declare u uuid:='10000000-0000-4000-8000-000000000001';j jsonb;again jsonb;begin
+ -- Active medical director with 450 XP → level 4; the dismissed one has more XP but must not count;
+ -- the trainer's contract has expired, so trainer support falls back to level 1.
+ update endzone_private.endzone_staff set xp=450 where user_id=u and role='medical' and dismissed_at is null;
+ update endzone_private.endzone_staff set xp=18050 where user_id=u and role='medical' and dismissed_at is not null;
+ update endzone_private.endzone_staff set xp=18050,expires_at=hired_at+interval '1 second' where user_id=u and role='physical-trainer';
+ update endzone_private.endzone_staff set hired_at=hired_at-interval '1 day',expires_at=hired_at-interval '1 day'+interval '1 second' where user_id=u and role='physical-trainer';
+ j:=endzone_private.endzone_capture_match_rosters('40000000-0000-4000-8000-000000000098',u,'10000000-0000-4000-8000-000000000002');
+ if j->'support'<>jsonb_build_object('home',jsonb_build_object('medicalLevel',4,'trainerLevel',1,'medicalCenter',20,'gym',1),'away',jsonb_build_object('medicalLevel',1,'trainerLevel',1,'medicalCenter',1,'gym',1))
+ then raise exception 'support snapshot %',j->'support';end if;
+ -- Later changes only affect the next match: a retry returns the frozen snapshot.
+ update endzone_private.endzone_facilities set level=5 where user_id=u and facility='medical-center';
+ again:=endzone_private.endzone_capture_match_rosters('40000000-0000-4000-8000-000000000098',u,'10000000-0000-4000-8000-000000000002');
+ if again->'support'<>j->'support' then raise exception 'support not frozen';end if;
+ if has_function_privilege('authenticated','endzone_private.endzone_match_support(uuid)','execute') then raise exception 'unsafe grant';end if;
+end$$;
 rollback;

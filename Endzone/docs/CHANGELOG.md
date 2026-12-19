@@ -214,3 +214,6 @@
 - Coaches can upgrade four facilities (medical centre, gym, training grounds, scouting department) from level 1 to 20, one level at a time, with a confirm step and the cost paid from the franchise budget. Each shows its planned effect (recovery, injury risk, stamina, training XP, scouting precision); effects take hold in a later update.
 - Staff contracts were never tested before; fixed a database rule that would have blocked trade and sponsorship entries, and staff and facility payments now show with their own names in the finance history.
 
+## 0.1.68 — Medical centre, gym and staff count in matches (Step 40)
+- Career matches now use each team's medical staff, physical trainer, medical centre and gym, frozen when the match starts. A better medical centre means fewer injuries and shorter ones (always at least one match out); a better gym means more stamina. Hired staff did nothing in real matches before because their levels never reached the match; fixed. Training grounds and scouting effects come later.
+

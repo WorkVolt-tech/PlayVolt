@@ -87,7 +87,9 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
   }
  }
  if(snapshot.leadership!==undefined){for(const side of ['home','away'] as const)if(!validLeadership(snapshot.leadership?.[side]))throw Error('INVALID_LEADERSHIP_PROFILE');}
- if(snapshot.support!==undefined){for(const side of ['home','away'] as const){const s=snapshot.support?.[side];if(!s||!integer(s.medicalLevel,1,20)||!integer(s.trainerLevel,1,20))throw Error('INVALID_STAFF_SUPPORT');}}
+ if(snapshot.support!==undefined){for(const side of ['home','away'] as const){const s=snapshot.support?.[side];if(!s||!integer(s.medicalLevel,1,20)||!integer(s.trainerLevel,1,20)
+   ||(s.medicalCenter!==undefined&&!integer(s.medicalCenter,1,20))||(s.gym!==undefined&&!integer(s.gym,1,20))
+   ||Object.keys(s).some(k=>!['medicalLevel','trainerLevel','medicalCenter','gym'].includes(k)))throw Error('INVALID_STAFF_SUPPORT');}}
  return {rosters,bindings};
 }
 export function createRegisteredCareerSession(snapshot:LockedMatchRoster,seed:number,openingReceiver:Team='home',quarterSeconds=180){

@@ -29,7 +29,9 @@ export function advanceStaff(s:Staff,event:{ordinal:number;kind:'match-medical'|
  const xp=Math.min(18050,s.xp+Math.round(event.units*25*(.75+s.potential/200)));
  return {...s,xp,level:staffLevel(xp),lastActivity:event.ordinal};
 }
-export type StaffSupport={medicalLevel:number;trainerLevel:number};
+export type StaffSupport={medicalLevel:number;trainerLevel:number;
+ /** Franchise facility levels frozen at roster capture (P13 Step 40); absent = level 1. */
+ medicalCenter?:number;gym?:number};
 export function staffSupport(staff:readonly Staff[]):StaffSupport{
  const level=(role:StaffRole)=>Math.max(1,...staff.filter(s=>s.role===role&&s.contractWeeks>0).map(s=>{if(!integer(s.level,1,20))throw Error('INVALID_STAFF_LEVEL');return s.level;}));
  return {medicalLevel:level('medical'),trainerLevel:level('physical-trainer')};

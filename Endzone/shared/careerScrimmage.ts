@@ -6,6 +6,7 @@ import {specializationBoosts,matchSkillRank,type MatchSpecialization} from './at
 import type {GearAppearance} from './equipment';
 import type {Position} from './athleteProgress';
 import type {Trait} from './athleteTraining';
+import {matchFacilityEffects} from './facilities';
 import {freshHealth,selectAvailable,resolveExposure,restBetweenPlays,fatigueMultiplier,playable,type Health} from './athleteHealth';
 import {trainerStamina,type StaffSupport} from './staff';
 import type {RosterPlayer} from './coachRoster';
@@ -18,6 +19,8 @@ const clampBehavior=(v:number)=>Math.max(0,Math.min(100,v));
 const freshBehavior=(p:CareerPlayer):PlayerBehavior=>({frustration:p.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[],trust:p.relationship?.trust??60,...(p.lifestyleMorale!==undefined?{morale:p.lifestyleMorale}:{})});
 export type CareerPlayer={id:string;name?:string;age?:number;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;specialization?:MatchSpecialization;appearance?:GearAppearance;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;lifestyleMorale?:number;bench?:BenchStatus;disqualified?:Disqualification};
 export type CareerRoster=Record<Team,CareerPlayer[]>;
+/** Effective stamina: physical trainer (staff) then gym (facility), capped at 100. */
+export function supportStamina(stamina:number,support?:StaffSupport){return Math.min(100,trainerStamina(stamina,support?.trainerLevel??1)*(1+matchFacilityEffects(support).staminaBonus));}
 export type CareerState={rosters:CareerRoster;lastPlay:number;lastSeed:number|null;support?:Record<Team,StaffSupport>;interventions?:InterventionReceipt[];benchActions?:BenchReceipt[]};
 export type Assignment={slot:string;athleteId:string;team:Team;position:Position;assignedPosition?:Position;ratings:Rating;appearance?:GearAppearance;emergencyBenchRecall?:true};
 export type CareerReplay=Replay&{lineup:Assignment[];injuries:{athleteId:string;team:Team;health:Health}[];misconduct?:MisconductRecord[];disqualifications?:Disqualification[]};
@@ -85,7 +88,7 @@ export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;def
  if(!availableAttacks(m).includes(o.attack))throw Error('INVALID_PLAY');
  if(!Number.isSafeInteger(playOrdinal)||playOrdinal!==state.lastPlay+1)throw Error('STALE_OR_GAPPED_PLAY');
  if(!Number.isFinite(restSeconds)||restSeconds<0||restSeconds>120)throw Error('INVALID_REST');
- const rested=(p:CareerPlayer,team:Team)=>{const health=restBetweenPlays(p.health,trainerStamina(p.stamina,state.support?.[team].trainerLevel??1),restSeconds);if(restSeconds>=10&&p.health.fatigue>=65&&playOrdinal%4===0)health.fatigue=Math.max(0,health.fatigue-matchSkillRank(p.ratings.skills,'Second Wind')*1.5);return {...p,health};};
+ const rested=(p:CareerPlayer,team:Team)=>{const health=restBetweenPlays(p.health,supportStamina(p.stamina,state.support?.[team]),restSeconds);if(restSeconds>=10&&p.health.fatigue>=65&&playOrdinal%4===0)health.fatigue=Math.max(0,health.fatigue-matchSkillRank(p.ratings.skills,'Second Wind')*1.5);return {...p,health};};
  const rosters:CareerRoster={home:state.rosters.home.map(p=>rested(p,'home')),away:state.rosters.away.map(p=>rested(p,'away'))};
  const lineup=chooseCareerLineup(m,rosters,o.attack);
  for(const slot of lineup)if(slot.emergencyBenchRecall){const p=rosters[slot.team].find(p=>p.id===slot.athleteId)!;delete p.bench;}
@@ -104,7 +107,8 @@ export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;def
   const player=rosters[slot.team].find(p=>p.id===slot.athleteId)!;
   const prior=player.health;
   // One exposure per actual participant per play; stable per-athlete sequence, independent of possession.
-  player.health=resolveExposure(prior,{position:player.position,stamina:trainerStamina(player.stamina,state.support?.[slot.team].trainerLevel??1),medicalLevel:state.support?.[slot.team].medicalLevel??1,durability:player.durability,trait:player.trait,kind:'match',intensity:Math.min(1,duration/12),contact:contact.get(slot.slot)??0,workload:Math.min(1,prior.fatigue/100)},prior.lastExposure+1,exposureRoll(),exposureRoll());
+  const fx=matchFacilityEffects(state.support?.[slot.team]);
+  player.health=resolveExposure(prior,{position:player.position,stamina:supportStamina(player.stamina,state.support?.[slot.team]),medicalLevel:state.support?.[slot.team].medicalLevel??1,facilityInjury:fx.injuryReduction,facilityRecovery:fx.recoveryReduction,durability:player.durability,trait:player.trait,kind:'match',intensity:Math.min(1,duration/12),contact:contact.get(slot.slot)??0,workload:Math.min(1,prior.fatigue/100)},prior.lastExposure+1,exposureRoll(),exposureRoll());
   if(player.health.injuryHistory>prior.injuryHistory)injuries.push({athleteId:player.id,team:slot.team,health:player.health});
  }
  return {state:{...state,rosters,lastPlay:playOrdinal,lastSeed:o.seed},replay:{...replay,lineup,injuries,misconduct,disqualifications}};

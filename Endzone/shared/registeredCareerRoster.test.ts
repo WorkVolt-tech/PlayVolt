@@ -166,4 +166,11 @@ describe('AI personal equipment and lifestyle',()=>{
   snap.away.find(x=>x.contractId!==null)!.aiOwnedGear={helmet:'ironfield-helmet'};
   expect(()=>adaptLockedRoster(snap)).toThrow('INVALID_ATHLETE_BINDING');
  });
+ it('freezes staff and facility support into the session and rejects bad levels (Step 40)',()=>{
+  const ok={...fixture(),support:{home:{medicalLevel:4,trainerLevel:2,medicalCenter:12,gym:7},away:{medicalLevel:1,trainerLevel:1}}};
+  const {session}=createRegisteredCareerSession(ok,7);
+  expect(session.career.support).toEqual(ok.support);
+  for(const bad of [{medicalLevel:1,trainerLevel:1,medicalCenter:21},{medicalLevel:1,trainerLevel:1,gym:0},{medicalLevel:1,trainerLevel:1,gym:2.5},{medicalLevel:1,trainerLevel:1,stadium:3}])
+   expect(()=>adaptLockedRoster({...fixture(),support:{home:bad as never,away:{medicalLevel:1,trainerLevel:1}}})).toThrow('INVALID_STAFF_SUPPORT');
+ });
 });
