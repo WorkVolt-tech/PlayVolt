@@ -585,7 +585,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Snapshot: `morale-staging.sql` gained the `endzone_snapshot_chemistry` stub (wrapping personality); the chemistry file fills in `chemistry: {home, away}`. `adaptLockedRoster` validates it (INVALID_CHEMISTRY_SNAPSHOT) and adds `chemistryBonus` to every player's `skill` on that side.
 - Rounding: both sides use floor(x+0.5) because JS Math.round(−0.5) and Postgres round(−0.5) differ.
 - Coach read `public.endzone_team_chemistry()`; `src/TeamChemistry.tsx` card on the coach dashboard. Progress bars on the chemistry and athlete morale cards are now full width.
-- Still staged only; nothing applied to the shared DB.
+- Still staged only; nothing applied to the shared DB. CI run 50553639666 green on e9ba680.
 
 ### 2026-12-19 — Coach reputation (Step 49, coach influence)
 - Evidence: `server/registeredSettlement.ts` adds `coaching` to a player's result when the coach intervened with them or benched or reinstated them (`shared/coachReputation.ts coachingEvidence`). The SQL settlement stores player results as-is; no signature change.
