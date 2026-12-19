@@ -203,4 +203,12 @@ it('Mental Preparation gives the coach\'s whole team +1 composure per rank (Step
   expect(prep.home.every((p,i)=>p.ratings.composure===Math.min(100,(plain.home[i].ratings.composure??70)+3))).toBe(true);
   expect(prep.away.map(p=>p.ratings.composure)).toEqual(plain.away.map(p=>p.ratings.composure));
  });
+it('applies frozen team chemistry as a bounded execution bonus per side (Step 50)',()=>{
+  const plain=adaptLockedRoster(fixture()).rosters;
+  const tuned=adaptLockedRoster({...fixture(),chemistry:{home:86,away:20}}).rosters;
+  expect(tuned.home.every((p,i)=>p.ratings.skill===Math.min(100,plain.home[i].ratings.skill+3))).toBe(true);
+  expect(tuned.away.every((p,i)=>p.ratings.skill===Math.max(0,plain.away[i].ratings.skill-2))).toBe(true);
+  for(const bad of [{home:50},{home:50,away:101},{home:50,away:5.5},{home:50,away:50,extra:1}])
+   expect(()=>adaptLockedRoster({...fixture(),chemistry:bad as never})).toThrow('INVALID_CHEMISTRY_SNAPSHOT');
+ });
 });

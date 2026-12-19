@@ -30,6 +30,9 @@ try{
  await p.locator('.coach-reputation').getByText('Toxic',{exact:true}).waitFor();
  await p.locator('.coach-reputation').getByText(/push back against your interventions/).waitFor();
  assert.equal(await p.locator('.coach-reputation progress').count(),4);
+ // Team chemistry (Step 50).
+ await p.locator('.team-chemistry').getByText('83/100 · Elite',{exact:true}).waitFor();
+ await p.locator('.team-chemistry').getByText(/Match execution \+3 · core 24/).waitFor();
  // People Management tree (Step 48): labelled tree, effect lines, unlock state.
  await p.getByRole('button',{name:'Skills',exact:true}).click();
  await p.getByText('People management',{exact:true}).click();
@@ -45,9 +48,10 @@ try{
   const q=await browser.newPage({viewport});await q.route('https://**/*',r=>r.abort());await q.goto(url+'?lang=fr');
   await q.getByText(/Moral de l’équipe/).click();await q.getByText('À surveiller',{exact:true}).waitFor();
   await q.locator('.coach-reputation').getByText('Toxique',{exact:true}).waitFor();
+  await q.locator('.team-chemistry').getByText('83/100 · Soudée',{exact:true}).waitFor();
   await q.getByText(/Personnalités · 6 têtes brûlées · 5 leaders/).click();await q.getByText(/Tête brûlée 42/).first().waitFor();
   await q.getByRole('button',{name:'Compétences',exact:true}).click();await q.getByText('Gestion humaine',{exact:true}).click();await q.getByText(/Toute l’équipe commence chaque match/).waitFor();
   assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+viewport.width);
  }
- console.log('Squad morale browser fixture passed: coach reputation, people-management skills, personalities, summary, lowest six, athlete morale, French, no overflow at 360/390/844');
+ console.log('Squad morale browser fixture passed: team chemistry, coach reputation, people-management skills, personalities, summary, lowest six, athlete morale, French, no overflow at 360/390/844');
 }finally{await browser?.close();server.kill();}

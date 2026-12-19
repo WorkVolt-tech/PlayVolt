@@ -89,6 +89,9 @@ facilities-staging.sql: three more facilities (stadium $800k, locker room $350k,
 ## Scouting department (Step 43)
 ai-free-agent-negotiation-staging.sql: the latest endzone_ai_free_agent_quote applies stub endzone_scouting_discount_pct() (0). facilities-staging.sql replaces it: the calling coach's (auth.uid()) scouting level gives round(10 × (1 − 0.88^(level − 1)))% off the asking price (0/1/4/7/9% at levels 1/2/5/10/20), rounded up to whole dollars, minimum $10,000. Quotes, offers (90% counter floor) and signing all run inside the same coach's request, so they agree; other coaches, athletes and signed-out callers pay full price.
 
+## Team chemistry (Step 50)
+`morale-staging.sql` now defines the `endzone_snapshot_chemistry` stub. Apply `team-chemistry-staging.sql` after `coach-reputation-staging.sql`: private `endzone_team_chemistry`, trigger on `endzone_registered_match_receipts`, `public.endzone_team_chemistry()`. Verify after applying: a captured roster includes `chemistry` with both sides at 50 for new teams.
+
 ## Coach reputation (Step 49)
 `ai-salary-renewal-staging.sql` now defines the neutral `endzone_reputation_ask_pct` hook (used there and in `ai-free-agent-negotiation-staging.sql`). Apply `coach-reputation-staging.sql` after `people-management-staging.sql`: private table `endzone_coach_reputation`, trigger on `endzone_registered_match_receipts`, `public.endzone_coach_reputation()`, and an updated `recruitment_teams`. The match Worker must be redeployed (owner approval) so settlements carry `coaching` evidence. Verify after applying: a coach's read returns style `unknown` with 0 matches.
 

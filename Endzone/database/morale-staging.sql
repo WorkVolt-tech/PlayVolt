@@ -48,12 +48,15 @@ $$;
 -- Personality hook (Step 46): stub here, real profiles in personality-staging.sql.
 create function endzone_private.endzone_snapshot_personality(j jsonb) returns jsonb
 language sql stable security definer set search_path='' as $$select j$$;
+-- Team chemistry hook (Step 50): stub here, real values in team-chemistry-staging.sql.
+create function endzone_private.endzone_snapshot_chemistry(j jsonb) returns jsonb
+language sql stable security definer set search_path='' as $$select j$$;
 create or replace function endzone_private.endzone_snapshot_morale(j jsonb) returns jsonb
 language sql stable security definer set search_path='' as $$
- select endzone_private.endzone_snapshot_personality(j||jsonb_build_object('morale',coalesce((select jsonb_object_agg(x->>'id',
+ select endzone_private.endzone_snapshot_chemistry(endzone_private.endzone_snapshot_personality(j||jsonb_build_object('morale',coalesce((select jsonb_object_agg(x->>'id',
   case when x->>'contractId' is not null then endzone_private.endzone_player_morale('athlete',(x->>'athleteUser')::uuid,(x->>'athleteSlot')::int)
    else endzone_private.endzone_player_morale('ai',(x->>'rosterUser')::uuid,(x->>'slot')::int) end)
-  from jsonb_array_elements(coalesce(j->'home','[]')||coalesce(j->'away','[]')) x),'{}'::jsonb)))
+  from jsonb_array_elements(coalesce(j->'home','[]')||coalesce(j->'away','[]')) x),'{}'::jsonb))))
 $$;
 create function endzone_private.endzone_morale_after_receipt() returns trigger
 language plpgsql security definer set search_path='' as $$
@@ -101,7 +104,7 @@ begin
   where p.user_id=u),'[]'::jsonb);
 end$$;
 create function public.endzone_squad_morale() returns jsonb language sql stable security invoker set search_path='' as $$select endzone_private.endzone_squad_morale()$$;
-revoke all on function endzone_private.endzone_next_morale(int,text,int,int),endzone_private.endzone_match_coach_rank(uuid,text,text),endzone_private.endzone_morale_key(text,uuid,int),endzone_private.endzone_player_morale(text,uuid,int),endzone_private.endzone_squad_morale(),public.endzone_squad_morale(),endzone_private.endzone_snapshot_morale(jsonb),endzone_private.endzone_snapshot_personality(jsonb),
+revoke all on function endzone_private.endzone_next_morale(int,text,int,int),endzone_private.endzone_match_coach_rank(uuid,text,text),endzone_private.endzone_morale_key(text,uuid,int),endzone_private.endzone_player_morale(text,uuid,int),endzone_private.endzone_squad_morale(),public.endzone_squad_morale(),endzone_private.endzone_snapshot_morale(jsonb),endzone_private.endzone_snapshot_personality(jsonb),endzone_private.endzone_snapshot_chemistry(jsonb),
  endzone_private.endzone_morale_after_receipt(),endzone_private.endzone_athlete_morale(int),public.endzone_athlete_morale(int) from public,anon,authenticated;
 grant execute on function endzone_private.endzone_athlete_morale(int),public.endzone_athlete_morale(int),endzone_private.endzone_squad_morale(),public.endzone_squad_morale() to authenticated;
 do $$begin if exists(select 1 from pg_roles where rolname='service_role') then

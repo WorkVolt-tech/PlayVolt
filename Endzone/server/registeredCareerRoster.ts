@@ -2,6 +2,7 @@
 import {startingMorale,validMorale} from '../shared/morale';
 import {validMatchPersonality,type MatchPersonality} from '../shared/personality';
 import {validEvolvingTraits,evolvingRatingEffects,type EvolvingTrait} from '../shared/evolvingTraits';
+import {chemistryBonus} from '../shared/chemistry';
 import {positions,positionAttributes,attributeCap,type Position} from '../shared/athleteProgress';
 import {validMatchSkills,validMatchSpecialization,type MatchSpecialization,type MatchSkills} from '../shared/athleteSkills';
 import {TRAITS,type Trait} from '../shared/athleteTraining';
@@ -19,7 +20,8 @@ export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Posit
 export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];sponsors?:Partial<Record<Team,ManufacturerId|null>>;support?:Record<Team,StaffSupport>;leadership?:Record<Team,LeadershipProfile>;
  /** Persistent morale per lineup player ID (Step 44), frozen at capture. */ morale?:Record<string,number>;
  /** Personality per lineup player ID (Step 46): discipline, composure, temperament. */ personality?:Record<string,MatchPersonality>;
- /** Earned evolving traits per lineup player ID (Step 47); players without traits are omitted. */ evolving?:Record<string,EvolvingTrait[]>};
+ /** Earned evolving traits per lineup player ID (Step 47); players without traits are omitted. */ evolving?:Record<string,EvolvingTrait[]>;
+ /** Team chemistry 0–100 per side (Step 50), frozen at capture. */ chemistry?:Record<Team,number>};
 export type PlayerBinding={id:string;team:Team;rosterUser:string;slot:number;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;healthRevision:number;progressionRevision:number|null};
 const number=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
 const integer=(x:unknown,min:number,max:number)=>number(x,min,max)&&Number.isSafeInteger(x);
@@ -115,6 +117,12 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
    if(p.relationship!==undefined){if(!validCoachRelationship(p.relationship))throw Error('INVALID_COACH_RELATIONSHIP');player.relationship=structuredClone(p.relationship);}
    rosters[team].push(player);bindings.push({id:p.id,team,rosterUser:owner,slot:p.slot,contractId:p.contractId,athleteUser:p.athleteUser,athleteSlot:p.athleteSlot,healthRevision:p.healthRevision,progressionRevision:p.progressionRevision});
   }
+ }
+ if(snapshot.chemistry!==undefined){
+  const c=snapshot.chemistry;
+  if(!c||typeof c!=='object'||Array.isArray(c)||Object.keys(c).length!==2||!(['home','away'] as const).every(side=>integer(c[side],0,100)))throw Error('INVALID_CHEMISTRY_SNAPSHOT');
+  // Team chemistry (Step 50): execution bonus −2…+3 on every player's skill rating.
+  for(const side of ['home','away'] as const){const bonus=chemistryBonus(c[side]);if(bonus)for(const p of rosters[side])p.ratings.skill=Math.max(0,Math.min(100,p.ratings.skill+bonus));}
  }
  if(snapshot.leadership!==undefined){for(const side of ['home','away'] as const)if(!validLeadership(snapshot.leadership?.[side]))throw Error('INVALID_LEADERSHIP_PROFILE');
   // Mental Preparation (Step 48): the whole team starts composed, +1 composure per rank.

@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-19 — Team chemistry (Step 50, relationships & chemistry)
+- `team-chemistry-staging.sql` (after coach reputation): private `endzone_team_chemistry` (chemistry 0–100, default 50; `last_core` player keys). A trigger on `endzone_registered_match_receipts` builds each side's core from `player_results` plays ≥5 and uses leaders/disruptors from personality and evolving traits as of before this match. Then `endzone_next_chemistry(...)`.
+- Snapshot: `morale-staging.sql` gained the `endzone_snapshot_chemistry` stub (wrapping personality); the chemistry file fills in `chemistry: {home, away}`. `adaptLockedRoster` validates it (INVALID_CHEMISTRY_SNAPSHOT) and adds `chemistryBonus` to every player's `skill` on that side.
+- Rounding: both sides use floor(x+0.5) because JS Math.round(−0.5) and Postgres round(−0.5) differ.
+- Coach read `public.endzone_team_chemistry()`; `src/TeamChemistry.tsx` card on the coach dashboard. Progress bars on the chemistry and athlete morale cards are now full width.
+- Still staged only; nothing applied to the shared DB.
+
 ### 2026-12-19 — Coach reputation (Step 49, coach influence)
 - Evidence: `server/registeredSettlement.ts` adds `coaching` to a player's result when the coach intervened with them or benched or reinstated them (`shared/coachReputation.ts coachingEvidence`). The SQL settlement stores player results as-is; no signature change.
 - `coach-reputation-staging.sql` (after people management): private `endzone_coach_reputation` (column `strictness`; `strict` is a PL/pgSQL keyword), trigger on `endzone_registered_match_receipts` insert summing each side's evidence (malformed objects ignored, no-contests skipped), and `endzone_reputation_style` / `endzone_coach_style`.

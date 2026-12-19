@@ -226,6 +226,11 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.78 — Team chemistry (Step 50)
+- Teams now build chemistry by keeping the same core playing together. Natural leaders help, hotheads and troublemakers hurt, and wins give a small lift.
+- Chemistry gives the whole team a small execution edge in matches, or a small penalty when it is low.
+- Coaches get a chemistry card with advice on how to raise it.
+
 ## 0.1.77 — Coach reputation (Step 49)
 - Coaches now earn a reputation from how they handle players and how they do: Inspirational, Supportive, Strict, Respected, Balanced or Toxic.
 - It matters: AI players ask a toxic coach 10% more and give inspirational, respected and supportive coaches a discount. Athletes see each coach's reputation when picking a team.
