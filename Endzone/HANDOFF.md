@@ -586,7 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Asks: stub `endzone_reputation_ask_pct(coach)` in ai-salary-renewal-staging applied to the renewal ask and to the AI free-agent ask (after the scouting discount); the reputation file replaces it.
 - Reads: `public.endzone_coach_reputation()` (coach only); `recruitment_teams` rows gain `reputation`.
 - UI: `src/CoachReputation.tsx` (style chip, four bars, advice) at the top of the coach dashboard; team list chip in `Recruitment.tsx`.
-- Still staged only; nothing applied to the shared DB. The Worker needs a redeploy (owner approval) before coaching evidence flows.
+- Still staged only; nothing applied to the shared DB. The Worker needs a redeploy (owner approval) before coaching evidence flows. CI run 50552742820 green on 002d3b8.
 
 ### 2026-12-19 — People Management skill tree (Step 48, coach influence)
 - `SKILL_TREES.people` = Authority, Anger Management, Mediator, Mental Preparation, Mentor, Culture Architect (tier levels 1/5/10/15/25/35, prerequisite chain, max rank 3). Discipline Master and Motivator already covered the other owner-listed skills.
