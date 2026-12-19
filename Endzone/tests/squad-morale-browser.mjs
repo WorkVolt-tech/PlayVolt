@@ -1,0 +1,28 @@
+// Squad and athlete morale panels (Step 45): summary, lowest players, long names, French,
+// no horizontal overflow at 360/390/844.
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {chromium} from 'playwright';
+const port=4185,url=`http://127.0.0.1:${port}/tests/squad-morale-fixture.html`;
+const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore'});
+let browser;
+try{
+ for(let i=0;i<100;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+ browser=await chromium.launch({headless:true,...(process.env.ENDZONE_CHROME?{executablePath:process.env.ENDZONE_CHROME}:{})});
+ const p=await browser.newPage({viewport:{width:360,height:640},isMobile:true,hasTouch:true});
+ await p.route('https://**/*',r=>r.abort());await p.goto(url);
+ // 32 players, morale cycling 34,48,72,90,55 → average 59, 14 below 50.
+ await p.getByText(/Squad morale.*59\/100 · Low/).click();
+ await p.getByText('14 players with low morale (under 50)',{exact:true}).waitFor();
+ assert.equal(await p.locator('.squad-morale-list li').count(),6);
+ assert.match(await p.locator('.squad-morale-list li').first().textContent(),/Featherstonehaugh.*34.*Very low.*composure -3/);
+ await p.getByText('74/100 · Steady',{exact:true}).waitFor();
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow at 360');
+ if(process.env.LEAGUE_SHOTS)await p.screenshot({path:process.env.LEAGUE_SHOTS+'/squad-morale360.png',fullPage:true});
+ for(const viewport of [{width:390,height:844},{width:844,height:390}]){
+  const q=await browser.newPage({viewport});await q.route('https://**/*',r=>r.abort());await q.goto(url+'?lang=fr');
+  await q.getByText(/Moral de l’équipe/).click();await q.getByText('À surveiller',{exact:true}).waitFor();
+  assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+viewport.width);
+ }
+ console.log('Squad morale browser fixture passed: summary, lowest six, athlete morale, French, no overflow at 360/390/844');
+}finally{await browser?.close();server.kill();}

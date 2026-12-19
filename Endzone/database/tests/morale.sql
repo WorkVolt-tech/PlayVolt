@@ -71,4 +71,26 @@ do $$begin
 end$$;
 reset role;
 do $$begin if has_function_privilege('authenticated','endzone_private.endzone_player_morale(text,uuid,int)','execute') or has_function_privilege('anon','public.endzone_athlete_morale(int)','execute') then raise exception 'unsafe grant';end if;end$$;
+-- Step 45: AI morale follows the AI identity; a replacement in the same slot starts at 70.
+do $$declare v uuid:='10000000-0000-4000-8000-000000000002';qb int;old uuid;begin
+ select (x->>'slot')::int into qb from jsonb_array_elements((select snapshot->'away' from endzone_private.endzone_match_rosters where match_id='40000000-0000-4000-8000-000000000044')) x where x->>'position'='QB' order by (x->>'depth')::int limit 1;
+ if endzone_private.endzone_player_morale('ai',v,qb)<>67 then raise exception 'ai before replacement';end if;
+ select identity_id into old from endzone_private.endzone_ai_sponsor_profiles where coach_user=v and roster_slot=qb;
+ update endzone_private.endzone_ai_sponsor_profiles set identity_id=gen_random_uuid() where coach_user=v and roster_slot=qb;
+ if endzone_private.endzone_player_morale('ai',v,qb)<>70 then raise exception 'replacement inherited morale';end if;
+ if (select morale from endzone_private.endzone_morale where player_kind='ai' and user_id=old and slot=0)<>67 then raise exception 'identity morale lost';end if;
+ perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+end$$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+do $$declare sq jsonb;begin
+ sq:=public.endzone_squad_morale();
+ if jsonb_array_length(sq)<>32 then raise exception 'squad size %',jsonb_array_length(sq);end if;
+ if (select count(*) from jsonb_array_elements(sq) x where (x->>'human')::boolean)<>1 or (select (x->>'morale')::int from jsonb_array_elements(sq) x where (x->>'human')::boolean)<>73
+  or (select x->>'name' from jsonb_array_elements(sq) x where (x->>'human')::boolean)<>'Morale Ath' then raise exception 'human row %',sq;end if;
+ if sq::text ~ '10000000-0000-4000-8000' then raise exception 'account id exposed';end if;
+end$$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+do $$begin begin perform public.endzone_squad_morale();raise exception 'athlete read squad';exception when others then if sqlerrm<>'COACH_REQUIRED' then raise;end if;end;end$$;
+reset role;
 rollback;

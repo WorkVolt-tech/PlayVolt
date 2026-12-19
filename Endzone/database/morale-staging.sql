@@ -1,5 +1,6 @@
 -- Persistent athlete morale (Step 44). After facilities-staging. One 0–100 value per human
--- athlete (by account + athlete slot) and per AI roster slot (by coach + roster slot),
+-- athlete (by account + athlete slot) and per AI person (by AI identity ID, slot 0; Step 45:
+-- follows the AI across teams, and a replacement in the same roster slot starts at 70),
 -- baseline 70. Moved once per settled career match by a trigger on the immutable per-player
 -- match receipt, using only trusted data (team, plays, final score): win +4, loss −3, tie 0,
 -- ≥5 plays +1, no snaps −1, then drift 1 toward 70; medical no-contests only drift. Mirrors
@@ -10,7 +11,7 @@ begin;
 create table endzone_private.endzone_morale(
  player_kind text not null check(player_kind in('athlete','ai')),
  user_id uuid not null,
- slot int not null check(slot between 1 and 53),
+ slot int not null check(slot between 0 and 53), -- AI rows: user_id = AI identity, slot 0
  morale int not null default 70 check(morale between 0 and 100),
  matches int not null default 0 check(matches>=0),
  last_match uuid,
@@ -26,9 +27,16 @@ language sql immutable set search_path='' as $$
  (select p_prior+case p_result when 'win' then 4 when 'loss' then -3 else 0 end
   +case when p_result='none' then 0 when p_plays>=5 then 1 when p_plays=0 then -1 else 0 end m) x
 $$;
+-- Morale key: athletes by (account, slot); AI by the identity currently in (coach, roster slot).
+create function endzone_private.endzone_morale_key(p_kind text,p_user uuid,p_slot int,out k_user uuid,out k_slot int)
+language sql stable security definer set search_path='' as $$
+ select case when p_kind='athlete' then p_user else (select identity_id from endzone_private.endzone_ai_sponsor_profiles where coach_user=p_user and roster_slot=p_slot) end,
+  case when p_kind='athlete' then p_slot else 0 end
+$$;
 create function endzone_private.endzone_player_morale(p_kind text,p_user uuid,p_slot int) returns int
 language sql stable security definer set search_path='' as $$
- select coalesce((select morale from endzone_private.endzone_morale where player_kind=p_kind and user_id=p_user and slot=p_slot),70)
+ select coalesce((select m.morale from endzone_private.endzone_morale m,endzone_private.endzone_morale_key(p_kind,p_user,p_slot) k
+  where m.player_kind=p_kind and m.user_id=k.k_user and m.slot=k.k_slot),70)
 $$;
 create or replace function endzone_private.endzone_snapshot_morale(j jsonb) returns jsonb
 language sql stable security definer set search_path='' as $$
@@ -39,18 +47,20 @@ language sql stable security definer set search_path='' as $$
 $$;
 create function endzone_private.endzone_morale_after_receipt() returns trigger
 language plpgsql security definer set search_path='' as $$
-declare fm jsonb;mine int;theirs int;result text;prior int;
+declare fm jsonb;mine int;theirs int;result text;prior int;ku uuid;ks int;
 begin
+ select k_user,k_slot into ku,ks from endzone_private.endzone_morale_key(new.player_kind,new.user_id,new.slot);
+ if ku is null then return null;end if; -- AI slot without an identity record: nothing to track
  select final_match into fm from endzone_private.endzone_registered_match_receipts where match_id=new.match_id;
  if coalesce((fm->>'medicalNoContest')::boolean,false) then result:='none';
  else
   mine:=(fm->'score'->>new.team)::int;theirs:=(fm->'score'->>case new.team when 'home' then 'away' else 'home' end)::int;
   result:=case when mine>theirs then 'win' when mine<theirs then 'loss' else 'tie' end;
  end if;
- insert into endzone_private.endzone_morale(player_kind,user_id,slot) values(new.player_kind,new.user_id,new.slot) on conflict do nothing;
- select morale into prior from endzone_private.endzone_morale where player_kind=new.player_kind and user_id=new.user_id and slot=new.slot for update;
+ insert into endzone_private.endzone_morale(player_kind,user_id,slot) values(new.player_kind,ku,ks) on conflict do nothing;
+ select morale into prior from endzone_private.endzone_morale where player_kind=new.player_kind and user_id=ku and slot=ks for update;
  update endzone_private.endzone_morale set morale=endzone_private.endzone_next_morale(prior,result,new.plays),matches=matches+1,last_match=new.match_id,updated_at=clock_timestamp()
-  where player_kind=new.player_kind and user_id=new.user_id and slot=new.slot;
+  where player_kind=new.player_kind and user_id=ku and slot=ks;
  return null;
 end$$;
 create trigger endzone_morale_after_receipt after insert on endzone_private.endzone_match_player_receipts for each row execute function endzone_private.endzone_morale_after_receipt();
@@ -66,9 +76,24 @@ begin
  return jsonb_build_object('morale',coalesce(m.morale,70),'matches',coalesce(m.matches,0));
 end$$;
 create function public.endzone_athlete_morale(p_slot int) returns jsonb language sql stable security invoker set search_path='' as $$select endzone_private.endzone_athlete_morale(p_slot)$$;
-revoke all on function endzone_private.endzone_next_morale(int,text,int),endzone_private.endzone_player_morale(text,uuid,int),endzone_private.endzone_snapshot_morale(jsonb),
+-- Coach read (Step 45): every roster slot with its current player's morale (contracted human
+-- athlete or the AI identity in the slot). Names and positions only; no account IDs.
+create function endzone_private.endzone_squad_morale() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ if u is null or coalesce(auth.jwt()->>'is_anonymous','false')='true' or not exists(select 1 from public.endzone_franchises where user_id=u) then raise exception 'COACH_REQUIRED';end if;
+ return coalesce((select jsonb_agg(jsonb_build_object('slot',p.slot,'name',coalesce(a.name,p.name),'position',p.position,'depth',p.depth,'human',c.contract_id is not null,
+   'morale',case when c.contract_id is not null then endzone_private.endzone_player_morale('athlete',c.athlete_user,c.athlete_slot) else endzone_private.endzone_player_morale('ai',u,p.slot) end) order by p.slot)
+  from public.endzone_roster_players p
+  left join endzone_private.endzone_contracts c on c.coach_user=u and c.roster_slot=p.slot and c.closed_at is null
+  left join public.endzone_athletes a on a.user_id=c.athlete_user and a.slot=c.athlete_slot
+  where p.user_id=u),'[]'::jsonb);
+end$$;
+create function public.endzone_squad_morale() returns jsonb language sql stable security invoker set search_path='' as $$select endzone_private.endzone_squad_morale()$$;
+revoke all on function endzone_private.endzone_next_morale(int,text,int),endzone_private.endzone_morale_key(text,uuid,int),endzone_private.endzone_player_morale(text,uuid,int),endzone_private.endzone_squad_morale(),public.endzone_squad_morale(),endzone_private.endzone_snapshot_morale(jsonb),
  endzone_private.endzone_morale_after_receipt(),endzone_private.endzone_athlete_morale(int),public.endzone_athlete_morale(int) from public,anon,authenticated;
-grant execute on function endzone_private.endzone_athlete_morale(int),public.endzone_athlete_morale(int) to authenticated;
+grant execute on function endzone_private.endzone_athlete_morale(int),public.endzone_athlete_morale(int),endzone_private.endzone_squad_morale(),public.endzone_squad_morale() to authenticated;
 do $$begin if exists(select 1 from pg_roles where rolname='service_role') then
  execute 'revoke all on endzone_private.endzone_morale from service_role';
 end if;end$$;

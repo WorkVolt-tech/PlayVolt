@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-19 — Squad morale view (Step 45, personality & morale model)
+- `morale-staging.sql`: AI morale rows are now keyed by AI identity ID (slot 0) via `endzone_morale_key`, so when an AI retires or is replaced the newcomer starts at 70, and an AI keeps its mood if it moves. Human athletes unchanged (account + athlete slot).
+- New coach-only `public.endzone_squad_morale()` (COACH_REQUIRED otherwise): every roster slot with name, position, depth, human flag and current morale; no account IDs.
+- UI: `src/SquadMorale.tsx` (collapsible, in the coach dashboard before behaviour): average, number under 50, six lowest with composure effect, EN/FR. Hidden if the RPC is unavailable.
+- Tests: morale.sql extended (replacement resets, old identity kept, squad contents, athlete denied); mutation keying AI by slot fails. Squad morale browser fixture added to CI.
+- Still staged only; nothing applied to the shared DB.
+
 ### 2026-12-19 — Persistent morale (Step 44, personality & morale model)
 - Audit first: personality (6 lifestyle types), lifestyle mood, learned discipline/composure/professionalism, coach trust/respect and in-match coach interventions already exist. Gaps found: no morale carried between matches, and in-match morale was tracked but never affected play.
 - Added shared/morale.ts (nextMorale, moraleComposure, startingMorale), database/morale-staging.sql (table, receipt trigger, snapshot hook override, owner read), capture hook in facilities-staging, snapshot.morale validation in registeredCareerRoster (starting morale = persistent + lifestyle effect), composure adjustment in careerScrimmage from current match morale (so coach interventions now matter on the field), src/AthleteMorale.tsx on athlete dashboard.
