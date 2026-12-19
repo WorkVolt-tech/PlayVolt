@@ -64,3 +64,6 @@
 .reputation-bars label{display:grid;text-align:left}
 .reputation-bars progress{width:100%}
 .team-chemistry progress,.athlete-morale progress{display:block;width:100%;margin:4px 0}
+.talk-topics{display:flex;flex-wrap:wrap;gap:4px;flex:1 0 100%}
+.talk-topics button{min-height:36px;font-size:.85em}
+.talk-result.receptive{color:var(--ok,#2e9e5b)}.talk-result.resistant{color:var(--warn,#d0642b)}

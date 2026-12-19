@@ -1,6 +1,7 @@
 import baseSql from '../database/career-notifications-staging.sql?raw';
 import sponsorSql from '../database/career-notifications-sponsors-staging.sql?raw';
 import leagueSql from '../database/league-notices-staging.sql?raw';
+import talkSql from '../database/post-match-talks-staging.sql?raw';
 import {describe,expect,it} from 'vitest';
 import {NOTICE_KINDS,describeNotice,validInbox,type Notice} from './careerInboxCopy';
 
@@ -8,7 +9,7 @@ const notice=(kind:string,payload:Record<string,unknown>={}):Notice=>({id:'n',ki
 
 describe('career inbox copy',()=>{
  it('covers exactly the kinds the database may emit',()=>{
-  const sql=baseSql+'\n'+sponsorSql+'\n'+leagueSql;
+  const sql=baseSql+'\n'+sponsorSql+'\n'+leagueSql+'\n'+talkSql;
   const last=[...sql.matchAll(/kind_check check\(kind in\(([^)]*)\)\)|kind text not null check\(kind in\(([^)]*)\)\)/g)].pop();
   const kinds=[...(last![1]??last![2]).matchAll(/'([a-z_]+)'/g)].map(m=>m[1]).sort();
   expect([...NOTICE_KINDS].sort()).toEqual(kinds);
@@ -66,6 +67,10 @@ describe('athlete league notices',()=>{
   expect(describeNotice(notice('league_champion',{league:'Été',champion:'Bears',won:true,athlete:true,name:'Sam Rivers',team:'Bears'}),'fr'))
    .toEqual({title:'Champions de la ligue!',detail:'Sam Rivers (Bears) · Été · Bears'});
   expect(describeNotice(notice('league_void',{league:'Summer',opponent:'Comets'}),'en').detail).toBe('Summer · vs Comets · no result');
+ });
+ it('describes post-match talks and playing-time complaints (Step 51)',()=>{
+  expect(describeNotice(notice('coach_talk',{name:'Rep Ath',topic:'conduct',reaction:'resistant'}),'en').detail).toBe('Rep Ath · conduct · pushed back');
+  expect(describeNotice(notice('playing_time_complaint',{name:'J. Doe',position:'WR'}),'fr').title).toBe('Plainte sur le temps de jeu');
  });
 });
 

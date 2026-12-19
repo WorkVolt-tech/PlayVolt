@@ -580,6 +580,18 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-19 — Post-match talks and AI playing-time complaints (Step 51, behaviour events)
+- `post-match-talks-staging.sql` (after team chemistry):
+  - extends the notification kind check with `playing_time_complaint` and `coach_talk`;
+  - adds `endzone_ai_bench_streaks` with a trigger on player receipts (runs after the morale trigger by name order);
+  - adds `endzone_post_match_talks` (one per match and player key; request-ID idempotent).
+- Context: `endzone_talk_context(coach)` lists the coach's side of their latest settled match (by `settled_at`), joined to each player's morale record whose `last_match` is that match. Topics come from `endzone_talk_topics`; the score from `endzone_talk_score` (integer ×10, parity with `shared/postMatchTalk.ts`).
+- Talk effects write to `endzone_morale`, `endzone_trait_records` (Hothead hysteresis) and `endzone_coach_reputation` directly.
+- RPCs: `public.endzone_post_match_options()`, `public.endzone_post_match_talk(slot, topic, request)`; coach only.
+- UI: `src/PostMatchTalks.tsx` on the coach dashboard (conduct first, retry reuses the same request ID); inbox copy for both new kinds.
+- Test gotcha: in PL/pgSQL `if x<>case … end then`, the CASE's `end` breaks the IF. Wrap the CASE in parentheses.
+- Still staged only; nothing applied to the shared DB.
+
 ### 2026-12-19 — Team chemistry (Step 50, relationships & chemistry)
 - `team-chemistry-staging.sql` (after coach reputation): private `endzone_team_chemistry` (chemistry 0–100, default 50; `last_core` player keys). A trigger on `endzone_registered_match_receipts` builds each side's core from `player_results` plays ≥5 and uses leaders/disruptors from personality and evolving traits as of before this match. Then `endzone_next_chemistry(...)`.
 - Snapshot: `morale-staging.sql` gained the `endzone_snapshot_chemistry` stub (wrapping personality); the chemistry file fills in `chemistry: {home, away}`. `adaptLockedRoster` validates it (INVALID_CHEMISTRY_SNAPSHOT) and adds `chemistryBonus` to every player's `skill` on that side.

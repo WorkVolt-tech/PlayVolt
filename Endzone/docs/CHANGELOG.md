@@ -226,6 +226,11 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.79 — Post-match talks (Step 51)
+- After a match, coaches can take players aside: praise clean play, address fouls or an ejection, discuss playing time, or pick them up after a defeat.
+- How it lands depends on the player's personality, mood and any hothead streak, and on the coach's people skills. It moves morale, can cool a hothead down, and shapes the coach's reputation.
+- Ambitious AI players who sit out two matches in a row now complain about playing time in the coach's inbox.
+
 ## 0.1.78 — Team chemistry (Step 50)
 - Teams now build chemistry by keeping the same core playing together. Natural leaders help, hotheads and troublemakers hurt, and wins give a small lift.
 - Chemistry gives the whole team a small execution edge in matches, or a small penalty when it is low.

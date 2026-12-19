@@ -30,6 +30,17 @@ try{
  await p.locator('.coach-reputation').getByText('Toxic',{exact:true}).waitFor();
  await p.locator('.coach-reputation').getByText(/push back against your interventions/).waitFor();
  assert.equal(await p.locator('.coach-reputation progress').count(),4);
+ // Post-match talks (Step 51): conduct first; a lost response is retried with the same request ID.
+ await p.getByText(/After the match · 3 talks available/).click();
+ const talks=p.locator('.post-match-talks li');
+ assert.match(await talks.first().textContent(),/Featherstonehaugh/);
+ await talks.first().getByRole('button',{name:'Discuss conduct'}).click();
+ await p.getByText('Talk not confirmed. Tap the same topic to retry.').waitFor();
+ await talks.first().getByRole('button',{name:'Discuss conduct'}).click();
+ await p.getByText(/After the match · 2 talks available/).waitFor();
+ await p.locator('.post-match-talks li',{hasText:'Featherstonehaugh'}).getByText('Discuss conduct · Pushed back').waitFor();
+ const calls=await p.evaluate(()=>window.talkCalls);
+ assert.equal(calls.length,2);assert.equal(calls[0].p_request,calls[1].p_request,'retry must reuse the request ID');
  // Team chemistry (Step 50).
  await p.locator('.team-chemistry').getByText('83/100 · Elite',{exact:true}).waitFor();
  await p.locator('.team-chemistry').getByText(/Match execution \+3 · core 24/).waitFor();
@@ -49,9 +60,10 @@ try{
   await q.getByText(/Moral de l’équipe/).click();await q.getByText('À surveiller',{exact:true}).waitFor();
   await q.locator('.coach-reputation').getByText('Toxique',{exact:true}).waitFor();
   await q.locator('.team-chemistry').getByText('83/100 · Soudée',{exact:true}).waitFor();
+  await q.getByText(/Après le match · 3 discussion/).click();await q.getByRole('button',{name:'Parler de discipline'}).waitFor();
   await q.getByText(/Personnalités · 6 têtes brûlées · 5 leaders/).click();await q.getByText(/Tête brûlée 42/).first().waitFor();
   await q.getByRole('button',{name:'Compétences',exact:true}).click();await q.getByText('Gestion humaine',{exact:true}).click();await q.getByText(/Toute l’équipe commence chaque match/).waitFor();
   assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+viewport.width);
  }
- console.log('Squad morale browser fixture passed: team chemistry, coach reputation, people-management skills, personalities, summary, lowest six, athlete morale, French, no overflow at 360/390/844');
+ console.log('Squad morale browser fixture passed: post-match talks (retry same ID), team chemistry, coach reputation, people-management skills, personalities, summary, lowest six, athlete morale, French, no overflow at 360/390/844');
 }finally{await browser?.close();server.kill();}
