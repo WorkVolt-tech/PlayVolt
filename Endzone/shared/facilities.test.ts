@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {FACILITIES,FACILITY_MAX_LEVEL,EFFECT_CAPS,baseFacilities,facilityEffects,facilityTotalCost,facilityUpgradeCost,matchFacilityEffects} from './facilities';
+import {FACILITIES,FACILITY_MAX_LEVEL,EFFECT_CAPS,baseFacilities,facilityEffects,facilityTotalCost,facilityUpgradeCost,matchFacilityEffects,trainingXpWithGrounds} from './facilities';
 describe('facility costs',()=>{
  it('grow 25% per level in whole dollars and match the database reference values',()=>{
   expect(facilityUpgradeCost('medical-center',1)).toBe(60000000);
@@ -61,6 +61,18 @@ describe('facility effects in the match engine',()=>{
   expect(gym).toBeGreaterThan(60);expect(gym).toBeLessThanOrEqual(60*(1+EFFECT_CAPS.stamina));
   expect(supportStamina(99,{medicalLevel:1,trainerLevel:20,gym:20})).toBe(100);
   expect(supportStamina(60)).toBe(60);
+ });
+});
+
+import {advanceStaff,hireStaff} from './staff';
+describe('training grounds and staff work (Step 41)',()=>{
+ it('boosts 50 base training XP by level, matching the database values',()=>{
+  expect([1,2,5,10,20].map(l=>trainingXpWithGrounds(50,l))).toEqual([50,51,54,57,59]);
+  expect(()=>trainingXpWithGrounds(50,21)).toThrow();expect(()=>trainingXpWithGrounds(-1,1)).toThrow();
+ });
+ it('one unit of staff work is 28 XP at potential 70, as the database awards it',()=>{
+  const {staff}=hireStaff('s','medical',[],10**10);
+  expect(advanceStaff(staff,{ordinal:1,kind:'match-medical',units:1}).xp).toBe(28);
  });
 });
 

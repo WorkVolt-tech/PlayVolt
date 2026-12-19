@@ -9,7 +9,7 @@ create table endzone_private.endzone_physical_training(
  gain_units int not null check(gain_units between 0 and 135),
  carry_after int not null check(carry_after between 0 and 99),
  points_gained int not null check(points_gained between 0 and 2),
- awarded_xp int not null check(awarded_xp between 0 and 50),
+ awarded_xp int not null check(awarded_xp between 0 and 60), -- see endzone_training_reward
  previous_progression_revision bigint not null,previous_health_revision bigint not null,
  result jsonb not null check(jsonb_typeof(result)='object'),
  completed_at timestamptz not null,
@@ -88,7 +88,7 @@ begin
   carry:=coalesce(carry,0)+units;points:=least(cap-current_value,carry/100);carry:=case when current_value+points=cap then 0 else carry%100 end;
   h:=jsonb_set(jsonb_set(h,array['fatigue'],to_jsonb(least(100,fat+20))),array['lastExposure'],to_jsonb((h->>'lastExposure')::bigint+1));
   perform endzone_private.commit_health(u,'athlete',p_slot,p_health_revision,p_request,'exposure',h);
-  n_xp:=least(a.xp+50,100*99+25*99*98);
+  n_xp:=least(a.xp+endzone_private.endzone_training_reward(u,p_slot,50),100*99+25*99*98);
   select max(n+1) into n_level from generate_series(0,99) n where 100*n+25*n*(n-1)<=n_xp;
   if n_level<a.level or n_xp<a.xp then raise exception 'INVALID_PROGRESSION';end if;
   xp_gain:=(n_xp-a.xp)::int;

@@ -117,4 +117,45 @@ do $$declare u uuid:='10000000-0000-4000-8000-000000000001';j jsonb;again jsonb;
  if again->'support'<>j->'support' then raise exception 'support not frozen';end if;
  if has_function_privilege('authenticated','endzone_private.endzone_match_support(uuid)','execute') then raise exception 'unsafe grant';end if;
 end$$;
+-- Step 41: medical staff earn XP per settled match; training grounds boost contracted athletes'
+-- training XP and the team's physical trainer earns XP from it.
+do $$declare u uuid:='10000000-0000-4000-8000-000000000001';fm jsonb:='{"phase":"finished","quarter":4,"seconds":0,"playNumber":80,"score":{"home":21,"away":14}}';begin
+ perform endzone_private.settle_career_franchises('40000000-0000-4000-8000-000000000098',u,'10000000-0000-4000-8000-000000000002',fm);
+ insert into endzone_private.endzone_registered_match_receipts(match_id,final_match,player_results) values('40000000-0000-4000-8000-000000000098',fm,'[]');
+ perform endzone_private.endzone_close_match_rosters('40000000-0000-4000-8000-000000000098',false);
+ -- potential 70: 25 × (0.75 + 0.35) = 27.5 → 28
+ if (select xp from endzone_private.endzone_staff where user_id=u and role='medical' and dismissed_at is null)<>478 then raise exception 'medical XP after match %',(select xp from endzone_private.endzone_staff where user_id=u and role='medical' and dismissed_at is null);end if;
+ if (select xp from endzone_private.endzone_staff where user_id=u and role='medical' and dismissed_at is not null)<>18050 then raise exception 'dismissed staff gained';end if;
+ perform endzone_private.endzone_close_match_rosters('40000000-0000-4000-8000-000000000098',false);
+ if (select xp from endzone_private.endzone_staff where user_id=u and role='medical' and dismissed_at is null)<>478 then raise exception 'second close granted XP';end if;
+ update endzone_private.endzone_facilities set level=20 where user_id=u and facility='training-grounds';
+ insert into endzone_private.endzone_facilities(user_id,facility,level) values(u,'training-grounds',20) on conflict do nothing;
+end$$;
+set local role authenticated;
+-- A free agent trains at the base 50 XP.
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+do $$begin if public.endzone_complete_film_study(1,(select progression_revision from public.endzone_athletes where user_id=auth.uid() and slot=1),'f3000000-0000-4000-8000-000000000001')<>50 then raise exception 'free agent XP';end if;end$$;
+-- Sign with Team A (training grounds 20) and hire a physical trainer.
+select public.endzone_list_free_agent(1,100000000,true);
+select public.endzone_apply_team(1,(select (x->>'teamId')::uuid from jsonb_array_elements(public.endzone_recruitment_teams(null)) x where x->>'name'='Team A'),'c1000000-0000-4000-8000-000000000041');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.endzone_propose_contract('c1000000-0000-4000-8000-000000000041','c2000000-0000-4000-8000-000000000041',0,120000000,2,0,'starter');
+select public.endzone_hire_staff('f1000000-0000-4000-8000-000000000041','physical-trainer',4);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+select public.endzone_respond_contract('c1000000-0000-4000-8000-000000000041','c2000000-0000-4000-8000-000000000041','agree');
+select public.endzone_sign_contract('c1000000-0000-4000-8000-000000000041','c2000000-0000-4000-8000-000000000041');
+reset role;
+update public.endzone_athletes set last_film_study_at=last_film_study_at-interval '25 hours' where user_id='10000000-0000-4000-8000-000000000003' and slot=1;
+set local role authenticated;
+do $$declare g int;begin
+ g:=public.endzone_complete_film_study(1,(select progression_revision from public.endzone_athletes where user_id=auth.uid() and slot=1),'f3000000-0000-4000-8000-000000000002');
+ -- 50 × (1 + 0.2 × (1 − 0.88^19)) = 59 (shared/facilities.ts trainingXpWithGrounds).
+ if g<>59 then raise exception 'training grounds XP %',g;end if;
+ if public.endzone_complete_film_study(1,0,'f3000000-0000-4000-8000-000000000002')<>59 then raise exception 'replay XP';end if;
+end$$;
+reset role;
+do $$begin
+ if (select xp from endzone_private.endzone_staff where user_id='10000000-0000-4000-8000-000000000001' and role='physical-trainer' and dismissed_at is null and expires_at>clock_timestamp())<>28 then raise exception 'trainer XP';end if;
+ if (select awarded_xp from public.endzone_athlete_training where request_id='f3000000-0000-4000-8000-000000000002')<>59 then raise exception 'receipt XP';end if;
+end$$;
 rollback;

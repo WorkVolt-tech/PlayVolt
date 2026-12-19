@@ -8,7 +8,7 @@ create table public.endzone_athlete_training(
  user_id uuid not null,slot int not null,
  request_id uuid not null,
  activity text not null check(activity='film_study'),
- awarded_xp int not null check(awarded_xp between 0 and 50),
+ awarded_xp int not null check(awarded_xp between 0 and 60), -- 50 base, up to +20% from a team's training grounds (Step 41)
  completed_at timestamptz not null,
  primary key(user_id,slot,request_id),
  foreign key(user_id,slot) references public.endzone_athletes(user_id,slot) on delete cascade
@@ -44,6 +44,11 @@ create function public.endzone_choose_athlete_trait(p_slot int,p_revision bigint
 revoke all on function public.endzone_choose_athlete_trait(int,bigint,text) from public,anon,authenticated;
 grant execute on function public.endzone_choose_athlete_trait(int,bigint,text) to authenticated;
 -- Only this non-contact activity grants bounded XP. No client-supplied time, outcome or XP.
+-- Training XP hook (Step 41): base XP here; facilities-staging.sql replaces it with the
+-- team training-grounds bonus and physical-trainer progression. Callers hold the athlete lock.
+create function endzone_private.endzone_training_reward(p_user uuid,p_slot int,p_base int) returns int
+language plpgsql security definer set search_path='' as $$begin return p_base;end$$;
+revoke all on function endzone_private.endzone_training_reward(uuid,int,int) from public,anon,authenticated;
 create function endzone_private.complete_film_study(p_slot int,p_revision bigint,p_request_id uuid) returns int
 language plpgsql security definer set search_path='' as $$
 declare u uuid:=auth.uid();a public.endzone_athletes%rowtype;old_xp int;n_xp bigint;n_level int;t timestamptz:=clock_timestamp();gain int;
@@ -56,7 +61,7 @@ begin
  if found then return old_xp;end if;
  if a.progression_revision<>p_revision then raise exception 'STALE_PROGRESSION';end if;
  if a.last_film_study_at is not null and t<a.last_film_study_at+interval '24 hours' then raise exception 'TRAINING_COOLDOWN';end if;
- n_xp:=least(a.xp+50,100*99+25*99*98);
+ n_xp:=least(a.xp+endzone_private.endzone_training_reward(u,p_slot,50),100*99+25*99*98);
  select max(n+1) into n_level from generate_series(0,99) n where 100*n+25*n*(n-1)<=n_xp;
  if n_level<a.level or n_xp<a.xp then raise exception 'INVALID_PROGRESSION';end if;
  gain:=(n_xp-a.xp)::int;

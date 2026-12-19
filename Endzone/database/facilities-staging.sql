@@ -5,8 +5,9 @@
 -- staff: cash must also cover athlete contract reserves and AI payroll. Exact-request
 -- replay, stale-level rejection, no upgrades while a match roster is locked, immutable
 -- receipts and a signed ledger entry. From Step 40 the medical centre and gym (with staff
--- levels) are frozen into new match snapshots and applied by the match engine; training
--- grounds and scouting effects are still not applied.
+-- levels) are frozen into new match snapshots and applied by the match engine. From Step 41
+-- the training grounds boost contracted athletes' training XP and staff earn XP from their
+-- work. Scouting effects are not applied.
 begin;
 create table endzone_private.endzone_facilities(
  user_id uuid not null references public.endzone_franchises(user_id) on delete cascade,
@@ -121,6 +122,38 @@ begin
  return j||jsonb_build_object('status','locked');
 end$$;
 revoke all on function endzone_private.endzone_match_support(uuid),endzone_private.endzone_capture_match_rosters(uuid,uuid,uuid) from public,anon,authenticated;
+-- Step 41: training grounds and staff progression.
+-- Contracted athletes earn their team's training-grounds bonus on training XP (mirrors
+-- shared/facilities.ts trainingXpWithGrounds) and give the team's active physical trainer one
+-- unit of work. Free agents train at base XP.
+create or replace function endzone_private.endzone_training_reward(p_user uuid,p_slot int,p_base int) returns int
+language plpgsql security definer set search_path='' as $$
+declare team uuid;lvl int;
+begin
+ select coach_user into team from endzone_private.endzone_contracts where athlete_user=p_user and athlete_slot=p_slot and closed_at is null;
+ if team is null then return p_base;end if;
+ lvl:=endzone_private.endzone_facility_level(team,'training-grounds');
+ perform endzone_private.endzone_staff_work(team,'physical-trainer',1);
+ return round(p_base*(1+round(0.2*(1-power(0.88::numeric,lvl-1)),4)))::int;
+end$$;
+-- Staff XP from role work (mirrors shared/staff.ts advanceStaff): units × 25 × (0.75 + potential/200).
+create function endzone_private.endzone_staff_work(p_user uuid,p_role text,p_units int) returns void
+language sql security definer set search_path='' as $$
+ update endzone_private.endzone_staff set xp=least(18050,xp+round(p_units*25*(0.75+potential/200.0))::int),last_activity=last_activity+1
+ where user_id=p_user and role=p_role and dismissed_at is null and expires_at>clock_timestamp()
+$$;
+-- Each settled career match is one unit of work for both teams' medical staff (once per match).
+create function endzone_private.endzone_staff_after_settle() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+ if new.status='settled' and old.status is distinct from 'settled' then
+  perform endzone_private.endzone_staff_work(new.home_user,'medical',1);
+  perform endzone_private.endzone_staff_work(new.away_user,'medical',1);
+ end if;
+ return null;
+end$$;
+create trigger endzone_staff_after_settle after update of status on endzone_private.endzone_match_rosters for each row execute function endzone_private.endzone_staff_after_settle();
+revoke all on function endzone_private.endzone_training_reward(uuid,int,int),endzone_private.endzone_staff_work(uuid,text,int),endzone_private.endzone_staff_after_settle() from public,anon,authenticated;
 create function public.endzone_facilities_snapshot() returns jsonb language sql security invoker set search_path='' as $$select endzone_private.endzone_facilities_snapshot()$$;
 create function public.endzone_upgrade_facility(p_request uuid,p_facility text,p_from int) returns int language sql security invoker set search_path='' as $$select endzone_private.endzone_upgrade_facility(p_request,p_facility,p_from)$$;
 revoke all on function endzone_private.endzone_facility_upgrade_cost(text,int),endzone_private.endzone_facility_level(uuid,text),endzone_private.endzone_facilities_snapshot(),endzone_private.endzone_upgrade_facility(uuid,text,int),

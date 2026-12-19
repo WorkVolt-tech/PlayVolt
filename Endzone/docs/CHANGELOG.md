@@ -217,3 +217,6 @@
 ## 0.1.68 — Medical centre, gym and staff count in matches (Step 40)
 - Career matches now use each team's medical staff, physical trainer, medical centre and gym, frozen when the match starts. A better medical centre means fewer injuries and shorter ones (always at least one match out); a better gym means more stamina. Hired staff did nothing in real matches before because their levels never reached the match; fixed. Training grounds and scouting effects come later.
 
+## 0.1.69 — Training grounds and staff experience (Step 41)
+- Athletes under contract earn more XP from film study and workouts when their team has better training grounds (up to 59 instead of 50 at level 20). Medical staff gain experience from every career match their team plays, and physical trainers from every training session of the team's athletes, so staff level up over time.
+

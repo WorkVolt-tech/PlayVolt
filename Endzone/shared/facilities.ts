@@ -43,3 +43,9 @@ export function matchFacilityEffects(support?:{medicalCenter?:number;gym?:number
  const e=facilityEffects({...baseFacilities(),'medical-center':support?.medicalCenter??1,gym:support?.gym??1});
  return {injuryReduction:e.injuryRisk,recoveryReduction:e.recoverySpeed,staminaBonus:e.stamina};
 }
+/** Training XP for a contracted athlete at a team's training grounds level (mirrors the database). */
+export function trainingXpWithGrounds(base:number,groundsLevel:number){
+ if(!integer(base,0,1000))throw Error('INVALID_TRAINING_XP');
+ return Math.round(base*(1+facilityEffects({...baseFacilities(),'training-grounds':groundsLevel}).trainingXp));
+}
+
