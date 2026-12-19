@@ -585,7 +585,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - New coach-only `public.endzone_squad_morale()` (COACH_REQUIRED otherwise): every roster slot with name, position, depth, human flag and current morale; no account IDs.
 - UI: `src/SquadMorale.tsx` (collapsible, in the coach dashboard before behaviour): average, number under 50, six lowest with composure effect, EN/FR. Hidden if the RPC is unavailable.
 - Tests: morale.sql extended (replacement resets, old identity kept, squad contents, athlete denied); mutation keying AI by slot fails. Squad morale browser fixture added to CI.
-- Still staged only; nothing applied to the shared DB.
+- Still staged only; nothing applied to the shared DB. CI run 50488324188 green on 4815271.
 
 ### 2026-12-19 — Persistent morale (Step 44, personality & morale model)
 - Audit first: personality (6 lifestyle types), lifestyle mood, learned discipline/composure/professionalism, coach trust/respect and in-match coach interventions already exist. Gaps found: no morale carried between matches, and in-match morale was tracked but never affected play.
