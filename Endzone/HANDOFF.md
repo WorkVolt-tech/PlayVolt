@@ -586,7 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Snapshot gains `evolving: {id: [traits]}` (only players with traits); `adaptLockedRoster` validates (INVALID_EVOLVING_TRAITS) and applies Hothead −8 temperament, Troublemaker −6 discipline, Resilient +4 composure. Professional only adds +6 to coach-intervention reception.
 - `endzone_squad_personality()` rows gain `traits`; `endzone_athlete_morale()` gains `traits`. UI shows ★ chips (coach panel ranks earned negative traits first; athlete morale card).
 - `database/tests/morale.sql` owner-read check now compares fields, not the whole object (the read gained `traits`).
-- Still staged only; nothing applied to the shared DB.
+- Still staged only; nothing applied to the shared DB. CI run 50550914967 green on 0bd710d.
 
 ### 2026-12-19 — Slow-changing personality (Step 46, personality & morale model)
 - `personality-staging.sql` (after morale): ten 0–100 traits. AI profiles come from md5(identity:trait) → 40 + two bytes mod 31 (40–100, mean 70), so they are fixed per AI person, follow that person, and need no table. Human athletes: 70 on every trait.
