@@ -7,6 +7,7 @@ import type {GearAppearance} from './equipment';
 import type {Position} from './athleteProgress';
 import type {Trait} from './athleteTraining';
 import {matchFacilityEffects} from './facilities';
+import {moraleComposure} from './morale';
 import {freshHealth,selectAvailable,resolveExposure,restBetweenPlays,fatigueMultiplier,playable,type Health} from './athleteHealth';
 import {trainerStamina,type StaffSupport} from './staff';
 import type {RosterPlayer} from './coachRoster';
@@ -77,6 +78,8 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,s
   const factor=fatigueMultiplier(p.health)*(emergency?.65:1);
   const clutch=!emergency&&m.quarter===4&&m.seconds<=120&&Math.abs(m.score.home-m.score.away)<=8&&p.health.fatigue<85?matchSkillRank(p.ratings.skills,'Clutch Factor'):0;
   const ratings:Rating={clutch,skills:emergency?undefined:p.ratings.skills,fatigue:p.health.fatigue,jumping:p.ratings.jumping,catching:p.ratings.catching,interception:p.ratings.interception,agility:p.ratings.agility,elusiveness:p.ratings.elusiveness,power:p.ratings.power,ballSecurity:p.ratings.ballSecurity,discipline:clampBehavior((p.ratings.discipline??70)+(p.behaviorProgress?.disciplineBonus??0)+matchFacilityEffects(support?.[slot.team]).disciplineBonus+(p.behavior?.focus??0)),composure:clampBehavior(clutch*2+(p.ratings.composure??70)+(p.behaviorProgress?.composureBonus??0)+(p.behavior?.focus??0)*.5-(p.behavior?.frustration??p.ratings.frustration??0)*.15),temperament:p.ratings.temperament??70,frustration:p.behavior?.frustration??p.ratings.frustration??0,speed:Math.max(1,p.ratings.speed*factor),acceleration:Math.max(1,p.ratings.acceleration*factor),strength:Math.max(1,p.ratings.strength*factor),skill:Math.max(1,p.ratings.skill*factor)};
+  // Morale (Step 44): the match-local value, which starts from persistent morale and moves with coach interventions.
+  ratings.composure=clampBehavior((ratings.composure??70)+moraleComposure(p.behavior?.morale??p.lifestyleMorale??70));
   if(!emergency){
    const bonuses=specializationBoosts(p.position,p.specialization);
    for(const key of Object.keys(bonuses) as (keyof typeof bonuses)[])ratings[key]=Math.min(100,(ratings[key]??(key==='agility'||key==='jumping'?ratings.acceleration:key==='power'?ratings.strength:ratings.skill))+(bonuses[key]??0)*factor);

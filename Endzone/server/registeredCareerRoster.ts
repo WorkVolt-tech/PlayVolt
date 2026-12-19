@@ -1,4 +1,5 @@
 // Trusted server adapter; never expose snapshot bindings as public replay data.
+import {startingMorale,validMorale} from '../shared/morale';
 import {positions,positionAttributes,attributeCap,type Position} from '../shared/athleteProgress';
 import {validMatchSkills,validMatchSpecialization,type MatchSpecialization,type MatchSkills} from '../shared/athleteSkills';
 import {TRAITS,type Trait} from '../shared/athleteTraining';
@@ -13,7 +14,8 @@ import {validLeadership,type LeadershipProfile} from '../shared/coachDiscipline'
 import type {StaffSupport} from '../shared/staff';
 import type {Team} from '../shared/football';
 export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;age?:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null;specialization?:number|null;specializationRank?:number|null;equipment?:unknown;aiSponsorGear?:unknown;aiOwnedGear?:unknown;aiName?:string|null;aiSkinTone?:string|null;aiLifestyle?:{personality:Personality;inputs:LifestyleInputs}|null;lifestyle?:{personality:Personality;inputs:LifestyleInputs}|null};
-export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];sponsors?:Partial<Record<Team,ManufacturerId|null>>;support?:Record<Team,StaffSupport>;leadership?:Record<Team,LeadershipProfile>};
+export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];sponsors?:Partial<Record<Team,ManufacturerId|null>>;support?:Record<Team,StaffSupport>;leadership?:Record<Team,LeadershipProfile>;
+ /** Persistent morale per lineup player ID (Step 44), frozen at capture. */ morale?:Record<string,number>};
 export type PlayerBinding={id:string;team:Team;rosterUser:string;slot:number;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;healthRevision:number;progressionRevision:number|null};
 const number=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
 const integer=(x:unknown,min:number,max:number)=>number(x,min,max)&&Number.isSafeInteger(x);
@@ -21,6 +23,10 @@ const uuid=(x:unknown):x is string=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{
 function validHealth(h:Health){return !!h&&number(h.fatigue,0,100)&&integer(h.injuryHistory,0,Number.MAX_SAFE_INTEGER)&&integer(h.lastExposure,0,Number.MAX_SAFE_INTEGER)&&integer(h.lastRecoveryMatch,0,Number.MAX_SAFE_INTEGER)&&(h.injury===null||!!h.injury&&integer(h.injury.remainingMatches,0,8)&&typeof h.injury.cleared==='boolean'&&(!h.injury.cleared||h.injury.remainingMatches===0)&&({minor:['bruise','sprain'],moderate:['strain','joint'],serious:['fracture','ligament','concussion']}[h.injury.severity]??[]).includes(h.injury.type));}
 const skillKeys:Record<Position,readonly string[]>={QB:['throwAccuracy','awareness'],RB:['ballSecurity','elusiveness','agility'],FB:['blocking','power','ballSecurity'],WR:['catching','routes','jumping'],TE:['catching','blocking','routes'],OL:['passBlocking','runBlocking','footwork'],DL:['passRush','blockShedding','tackling'],LB:['tackling','reaction','coverage'],CB:['coverage','interception','reaction'],S:['coverage','awareness','tackling'],K:['kickAccuracy','consistency','composure'],P:['placement','consistency','composure']};
 export function adaptLockedRoster(snapshot:LockedMatchRoster){
+ if(snapshot.morale!==undefined){
+  const ids=new Set([...snapshot.home,...snapshot.away].map(p=>p.id));
+  if(!snapshot.morale||typeof snapshot.morale!=='object'||Array.isArray(snapshot.morale)||Object.entries(snapshot.morale).some(([k,v])=>!ids.has(k)||!validMorale(v)))throw Error('INVALID_MORALE_SNAPSHOT');
+ }
  if(!uuid(snapshot.matchId)||!uuid(snapshot.homeUser)||!uuid(snapshot.awayUser)||snapshot.homeUser===snapshot.awayUser||snapshot.status!=='locked')throw Error('INVALID_LOCKED_MATCH');
  if(snapshot.sponsors!==undefined&&(!snapshot.sponsors||typeof snapshot.sponsors!=='object'||Array.isArray(snapshot.sponsors)||Object.entries(snapshot.sponsors).some(([side,brand])=>!['home','away'].includes(side)||brand!==null&&!MANUFACTURERS.some(m=>m.id===brand))))throw Error('INVALID_TEAM_SPONSOR');
  const rosters:CareerRoster={home:[],away:[]},bindings:PlayerBinding[]=[],athletes=new Set<string>(),contracts=new Set<string>();
@@ -81,6 +87,7 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
     player.ratings.temperament=Math.max(0,(player.ratings.temperament??70)-effect.egoPressure*3);
     player.lifestyleMorale=Math.min(100,70+effect.confidence+Math.floor((mood.happiness-50)/8));
    }
+   if(snapshot.morale!==undefined)player.lifestyleMorale=startingMorale(snapshot.morale[p.id],player.lifestyleMorale);
    if(p.behaviorProgress!==undefined){if(!validBehaviorProgress(p.behaviorProgress))throw Error('INVALID_BEHAVIOR_PROGRESS');player.behaviorProgress=structuredClone(p.behaviorProgress);}
    if(p.relationship!==undefined){if(!validCoachRelationship(p.relationship))throw Error('INVALID_COACH_RELATIONSHIP');player.relationship=structuredClone(p.relationship);}
    rosters[team].push(player);bindings.push({id:p.id,team,rosterUser:owner,slot:p.slot,contractId:p.contractId,athleteUser:p.athleteUser,athleteSlot:p.athleteSlot,healthRevision:p.healthRevision,progressionRevision:p.progressionRevision});

@@ -173,4 +173,10 @@ describe('AI personal equipment and lifestyle',()=>{
   for(const bad of [{medicalLevel:1,trainerLevel:1,medicalCenter:21},{medicalLevel:1,trainerLevel:1,gym:0},{medicalLevel:1,trainerLevel:1,gym:2.5},{medicalLevel:1,trainerLevel:1,pool:3}])
    expect(()=>adaptLockedRoster({...fixture(),support:{home:bad as never,away:{medicalLevel:1,trainerLevel:1}}})).toThrow('INVALID_STAFF_SUPPORT');
  });
+ it('starts each player from frozen persistent morale and rejects bad morale maps (Step 44)',()=>{
+  const snap=fixture(),id=snap.home[0].id;
+  const {session}=createRegisteredCareerSession({...snap,morale:{[id]:40}},7);
+  expect(session.career.rosters.home.find(p=>p.id===id)?.lifestyleMorale).toBe(40);
+  for(const bad of [{[id]:101},{[id]:5.5},{'not-a-player':70}])expect(()=>adaptLockedRoster({...fixture(),morale:bad})).toThrow('INVALID_MORALE_SNAPSHOT');
+ });
 });

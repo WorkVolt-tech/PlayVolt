@@ -84,6 +84,9 @@ begin
 end$$;
 -- Step 40: freeze each team's medical/trainer staff level and medical centre/gym level into
 -- new match snapshots. Highest active (not expired, not dismissed) staff member per role.
+create function endzone_private.endzone_snapshot_morale(j jsonb) returns jsonb
+language sql stable security definer set search_path='' as $$select j$$;
+revoke all on function endzone_private.endzone_snapshot_morale(jsonb) from public,anon,authenticated;
 create function endzone_private.endzone_match_support(p_user uuid) returns jsonb
 language sql stable security definer set search_path='' as $$
  select jsonb_build_object(
@@ -120,6 +123,8 @@ begin
  'home',endzone_private.endzone_capture_roster_team(p_match,p_home,'home'),
  'away',endzone_private.endzone_capture_roster_team(p_match,p_away,'away')) into j;
  if jsonb_array_length(j->'home') not between 22 and 53 or jsonb_array_length(j->'away') not between 22 and 53 then raise exception 'INVALID_ROSTER';end if;
+ -- Morale hook (Step 44): identity here, morale-staging.sql adds each player's persistent morale.
+ j:=endzone_private.endzone_snapshot_morale(j);
  insert into endzone_private.endzone_match_rosters(match_id,home_user,away_user,snapshot) values(p_match,p_home,p_away,j);
  insert into endzone_private.endzone_match_roster_locks(franchise_user,match_id) values(p_home,p_match),(p_away,p_match);
  return j||jsonb_build_object('status','locked');

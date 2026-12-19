@@ -1,0 +1,20 @@
+// Persistent athlete morale (P12/owner expansion, Step 44). Separate from lifestyle mood
+// (what an athlete owns) and from match-local frustration/morale (coach interventions).
+// One update per settled career match, computed only from trusted results; the database
+// mirrors this (database/morale-staging.sql) and is the authority. Provisional balance.
+export const MORALE_BASELINE=70;
+export type MatchMoraleResult='win'|'loss'|'tie'|'none';
+export function validMorale(n:unknown):n is number{return Number.isInteger(n)&&(n as number)>=0&&(n as number)<=100;}
+/** Win +4, loss −3, tie 0; real playing time (≥5 plays) +1, no snaps −1; then drift 1 toward 70. No-contests count as 'none'. */
+export function nextMorale(prior:number,e:{result:MatchMoraleResult;plays:number}):number{
+ if(!validMorale(prior)||!Number.isSafeInteger(e.plays)||e.plays<0||!['win','loss','tie','none'].includes(e.result))throw Error('INVALID_MORALE');
+ let m=prior+(e.result==='win'?4:e.result==='loss'?-3:0)+(e.result==='none'?0:e.plays>=5?1:e.plays===0?-1:0);
+ m+=m>MORALE_BASELINE?-1:m<MORALE_BASELINE?1:0;
+ return Math.max(0,Math.min(100,m));
+}
+/** Match composure adjustment from current (match-local) morale: −3…+3, bounded. */
+export function moraleComposure(morale:number){return Math.max(-3,Math.min(3,Math.round((morale-MORALE_BASELINE)/10)));}
+/** Starting match morale: persistent morale shifted by the lifestyle effect (which is centred on 70). */
+export function startingMorale(persistent:number|undefined,lifestyle:number|undefined){
+ return Math.max(0,Math.min(100,(persistent??MORALE_BASELINE)+((lifestyle??MORALE_BASELINE)-MORALE_BASELINE)));
+}

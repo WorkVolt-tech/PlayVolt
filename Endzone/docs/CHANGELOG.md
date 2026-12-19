@@ -226,3 +226,6 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.72 — Morale that lasts between matches (Step 44)
+- Every athlete (yours and AI) now has a morale score that carries from match to match: wins and playing time raise it, losses and sitting out lower it, and it slowly settles back toward normal. Players start each match with that morale; high morale keeps them calmer under pressure (fewer penalties), low morale the opposite. Athletes can see their morale on their dashboard.
+
