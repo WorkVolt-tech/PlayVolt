@@ -8,8 +8,8 @@
 -- levels) are frozen into new match snapshots and applied by the match engine. From Step 41
 -- the training grounds boost contracted athletes' training XP and staff earn XP from their
 -- work. From Step 42 the stadium pays ticket income for home league games, the locker room
--- adds match discipline and the youth academy raises AI rookie ratings. Scouting effects are
--- not applied.
+-- adds match discipline and the youth academy raises AI rookie ratings. From Step 43 the
+-- scouting department lowers AI free agents' asking prices for that coach.
 begin;
 create table endzone_private.endzone_facilities(
  user_id uuid not null references public.endzone_franchises(user_id) on delete cascade,
@@ -184,6 +184,14 @@ create or replace function endzone_private.endzone_rookie_rating_bonus(p_user uu
 language sql stable security definer set search_path='' as $$
  select round(8*(1-power(0.88::numeric,endzone_private.endzone_facility_level(p_user,'youth-academy')-1)))::int
 $$;
+-- Scouting department (Step 43, option C): AI free agents ask the calling coach up to 9% less
+-- (round(10 × share)); mirrors shared/facilities.ts signingDiscountPct.
+create or replace function endzone_private.endzone_scouting_discount_pct() returns int
+language sql stable security definer set search_path='' as $$
+ select case when auth.uid() is null or not exists(select 1 from public.endzone_franchises where user_id=auth.uid()) then 0
+  else round(10*(1-power(0.88::numeric,endzone_private.endzone_facility_level(auth.uid(),'scouting-department')-1)))::int end
+$$;
+revoke all on function endzone_private.endzone_scouting_discount_pct() from public,anon,authenticated;
 revoke all on function endzone_private.endzone_ticket_income_cents(int),endzone_private.endzone_ticket_income_after_settle(),endzone_private.endzone_rookie_rating_bonus(uuid) from public,anon,authenticated;
 revoke all on function endzone_private.endzone_training_reward(uuid,int,int),endzone_private.endzone_staff_work(uuid,text,int),endzone_private.endzone_staff_after_settle() from public,anon,authenticated;
 create function public.endzone_facilities_snapshot() returns jsonb language sql security invoker set search_path='' as $$select endzone_private.endzone_facilities_snapshot()$$;

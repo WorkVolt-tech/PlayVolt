@@ -9,6 +9,12 @@ create table endzone_private.endzone_ai_free_agent_offers(
 create index endzone_ai_offer_history on endzone_private.endzone_ai_free_agent_offers(coach_user,departure_id,world_year,created_at desc);
 alter table endzone_private.endzone_ai_free_agent_offers enable row level security;
 revoke all on endzone_private.endzone_ai_free_agent_offers from public,anon,authenticated;
+-- Scouting hook (Step 43): 0 here; facilities-staging.sql replaces it with the calling
+-- coach's scouting-department discount. Every quote, offer and signing runs inside the same
+-- coach's request, so they all see the same discounted asking price.
+create function endzone_private.endzone_scouting_discount_pct() returns int
+language sql stable security definer set search_path='' as $$select 0$$;
+revoke all on function endzone_private.endzone_scouting_discount_pct() from public,anon,authenticated;
 create or replace function endzone_private.endzone_ai_free_agent_quote(r endzone_private.endzone_ai_departure_archive) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare yr int:=endzone_private.endzone_current_world_year();age_no int;market bigint;ask bigint;personality text;reason text;
@@ -18,6 +24,7 @@ begin
  market:=endzone_private.endzone_ai_market_salary(r.legacy->>'position',(r.legacy->>'rating')::int,(r.legacy->>'gamesPlayed')::int);
  ask:=greatest(1000000,market*(case when age_no>=38 then 80 when age_no>=35 then 90 else 100 end)*(case personality when 'flashy' then 110 when 'materialistic' then 110 when 'ambitious' then 105 when 'humble' then 95 when 'family-oriented' then 97 else 100 end)/10000);
  ask:=least(35000000000,((ask+99)/100)*100);
+ ask:=greatest(1000000,((ask*(100-endzone_private.endzone_scouting_discount_pct())/100+99)/100)*100);
  if r.signed_at is not null or exists(select 1 from endzone_private.endzone_ai_sponsor_profiles where identity_id=r.identity_id) or exists(select 1 from endzone_private.endzone_ai_retirement_archive where identity_id=r.identity_id) then reason:='AI_UNAVAILABLE';
  elsif endzone_private.endzone_ai_wants_retirement(r.identity_id,age_no,yr) then reason:='WANTS_RETIREMENT';end if;
  return jsonb_build_object('departureId',r.departure_id,'identityId',r.identity_id,'name',r.legacy->>'name','position',r.legacy->>'position','rating',(r.legacy->>'rating')::int,'age',age_no,'gamesPlayed',(r.legacy->>'gamesPlayed')::int,'askingCents',ask,'marketCents',market,'verifiedGames',coalesce((r.legacy->>'verifiedGames')::int,0),'totalPlays',coalesce((r.legacy->>'totalPlays')::bigint,0),'eligible',reason is null,'reason',reason);

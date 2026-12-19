@@ -26,14 +26,14 @@ export type FacilityEffects={
  /** Lower injury risk per exposure (fraction removed). */ injuryRisk:number;
  /** Stamina multiplier bonus (fraction). */ stamina:number;
  /** Extra training XP (fraction). */ trainingXp:number;
- /** Narrower scouting rating ranges (fraction of the range removed). */ scoutingPrecision:number;
+ /** Percent off AI free agents' asking price (owner option C, Step 43). */ signingDiscountPct:number;
  /** Ticket income per settled home league game, virtual cents (Step 42). */ ticketIncomeCents:number;
  /** Discipline rating points added in matches. */ discipline:number;
  /** Rating points added to rookies replacing retired AI players. */ rookieRating:number;
 };
 // Stadium: $150k base per home league game, up to +$450k. Locker room: up to +4 discipline. Academy: up to +8 rookie rating.
 export const TICKET_BASE_CENTS=15000000;
-export const EFFECT_CAPS:FacilityEffects={recoverySpeed:.3,injuryRisk:.15,stamina:.06,trainingXp:.2,scoutingPrecision:.5,ticketIncomeCents:TICKET_BASE_CENTS+45000000,discipline:4,rookieRating:8};
+export const EFFECT_CAPS:FacilityEffects={recoverySpeed:.3,injuryRisk:.15,stamina:.06,trainingXp:.2,signingDiscountPct:10,ticketIncomeCents:TICKET_BASE_CENTS+45000000,discipline:4,rookieRating:8};
 export type FacilityLevels=Record<Facility,number>;
 export const baseFacilities=():FacilityLevels=>({'medical-center':1,gym:1,'training-grounds':1,'scouting-department':1,stadium:1,'locker-room':1,'youth-academy':1});
 export function facilityEffects(levels:FacilityLevels):FacilityEffects{
@@ -41,7 +41,7 @@ export function facilityEffects(levels:FacilityLevels):FacilityEffects{
  const medical=share(levels['medical-center']);
  return {recoverySpeed:r(EFFECT_CAPS.recoverySpeed*medical),injuryRisk:r(EFFECT_CAPS.injuryRisk*medical),
   stamina:r(EFFECT_CAPS.stamina*share(levels.gym)),trainingXp:r(EFFECT_CAPS.trainingXp*share(levels['training-grounds'])),
-  scoutingPrecision:r(EFFECT_CAPS.scoutingPrecision*share(levels['scouting-department'])),
+  signingDiscountPct:Math.round(10*share(levels['scouting-department'])),
   ticketIncomeCents:TICKET_BASE_CENTS+Math.round(45000000*share(levels.stadium)/100)*100,
   discipline:Math.round(4*share(levels['locker-room'])),rookieRating:Math.round(8*share(levels['youth-academy']))};
 }

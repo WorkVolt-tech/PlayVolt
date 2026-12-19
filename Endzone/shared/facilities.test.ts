@@ -19,7 +19,7 @@ describe('facility costs',()=>{
 describe('facility effects',()=>{
  it('start at zero, rise with diminishing returns and never pass the caps',()=>{
   const zero=facilityEffects(baseFacilities());
-  expect({...zero,ticketIncomeCents:0}).toEqual({recoverySpeed:0,injuryRisk:0,stamina:0,trainingXp:0,scoutingPrecision:0,ticketIncomeCents:0,discipline:0,rookieRating:0});
+  expect({...zero,ticketIncomeCents:0}).toEqual({recoverySpeed:0,injuryRisk:0,stamina:0,trainingXp:0,signingDiscountPct:0,ticketIncomeCents:0,discipline:0,rookieRating:0});
   expect(zero.ticketIncomeCents).toBe(15000000);
   const at=(l:number)=>facilityEffects({...baseFacilities(),'medical-center':l}).recoverySpeed;
   expect(at(2)).toBeGreaterThan(0);
@@ -97,6 +97,12 @@ describe('stadium, locker room and youth academy (Step 42)',()=>{
    expect(d).toBe(p.team==='home'&&(p.ratings.discipline??0)<=96?4:p.team==='home'?d:0);
   }
   expect(plain.some(p=>p.team==='home')).toBe(true);
+ });
+});
+
+describe('scouting department (Step 43, option C)',()=>{
+ it('discounts AI free-agent asking prices by up to 9%, matching the database',()=>{
+  expect([1,2,5,10,20].map(l=>facilityEffects({...baseFacilities(),'scouting-department':l}).signingDiscountPct)).toEqual([0,1,4,7,9]);
  });
 });
 

@@ -198,4 +198,25 @@ do $$declare u uuid:='10000000-0000-4000-8000-000000000001';v uuid:='10000000-00
  if endzone_private.endzone_rookie_rating_bonus(u)<>7 or endzone_private.endzone_rookie_rating_bonus(v)<>5 then raise exception 'academy bonus';end if;
  if endzone_private.endzone_facility_upgrade_cost('stadium',19)<>4440892100 or endzone_private.endzone_facility_upgrade_cost('locker-room',1)<>35000000 then raise exception 'new cost parity';end if;
 end$$;
+-- Step 43: scouting department lowers AI free-agent asking prices for the calling coach only.
+do $$declare r endzone_private.endzone_ai_departure_archive;base bigint;cheap bigint;begin
+ r:=jsonb_populate_record(null::endzone_private.endzone_ai_departure_archive,jsonb_build_object('departure_id',gen_random_uuid(),'identity_id','60000000-0000-4000-8000-000000000043',
+  'legacy',jsonb_build_object('name','Scout Test','position','QB','rating',72,'gamesPlayed',30,'debutAge',24,'debutYear',coalesce(endzone_private.endzone_current_world_year(),1))));
+ perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+ update endzone_private.endzone_facilities set level=1 where user_id=auth.uid() and facility='scouting-department';
+ if endzone_private.endzone_scouting_discount_pct()<>0 then raise exception 'level 1 discount';end if;
+ base:=(endzone_private.endzone_ai_free_agent_quote(r)->>'askingCents')::bigint;
+ insert into endzone_private.endzone_facilities(user_id,facility,level) values(auth.uid(),'scouting-department',20) on conflict(user_id,facility) do update set level=20;
+ if endzone_private.endzone_scouting_discount_pct()<>9 then raise exception 'level 20 discount %',endzone_private.endzone_scouting_discount_pct();end if;
+ cheap:=(endzone_private.endzone_ai_free_agent_quote(r)->>'askingCents')::bigint;
+ if cheap<>greatest(1000000,((base*91/100+99)/100)*100) or cheap>=base then raise exception 'quote % vs %',cheap,base;end if;
+ -- Other coaches and non-coaches pay full price.
+ perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+ if (endzone_private.endzone_ai_free_agent_quote(r)->>'askingCents')::bigint<>base then raise exception 'other coach discounted';end if;
+ perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+ if endzone_private.endzone_scouting_discount_pct()<>0 then raise exception 'athlete discount';end if;
+ perform set_config('request.jwt.claim.sub','',true);
+ if endzone_private.endzone_scouting_discount_pct()<>0 then raise exception 'anonymous discount';end if;
+ if has_function_privilege('authenticated','endzone_private.endzone_scouting_discount_pct()','execute') then raise exception 'unsafe grant';end if;
+end$$;
 rollback;

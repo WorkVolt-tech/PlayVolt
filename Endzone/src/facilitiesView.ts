@@ -19,7 +19,7 @@ export function facilityEffectLine(rows:FacilityRow[],f:Facility,lang:Lang){
   case 'medical-center':return (fr?'Récupération ':'Recovery ')+'+'+pct(e.recoverySpeed)+' · '+(fr?'risque de blessure ':'injury risk ')+'−'+pct(e.injuryRisk);
   case 'gym':return (fr?'Endurance ':'Stamina ')+'+'+pct(e.stamina);
   case 'training-grounds':return (fr?'XP d’entraînement ':'Training XP ')+'+'+pct(e.trainingXp);
-  case 'scouting-department':return fr?'Effet à venir':'Effect still to come';
+  case 'scouting-department':return (fr?'Rabais sur les agents libres IA ':'AI free-agent discount ')+e.signingDiscountPct+' %';
   case 'stadium':return (fr?'Billetterie par match local de ligue : ':'Tickets per home league game: ')+new Intl.NumberFormat(fr?'fr-CA':'en-CA',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(e.ticketIncomeCents/100);
   case 'locker-room':return (fr?'Discipline en match ':'Match discipline ')+'+'+e.discipline;
   case 'youth-academy':return (fr?'Note des recrues IA ':'AI rookie rating ')+'+'+e.rookieRating;

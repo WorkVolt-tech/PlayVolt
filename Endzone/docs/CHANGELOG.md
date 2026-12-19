@@ -223,3 +223,6 @@
 ## 0.1.70 — Stadium, locker room and youth academy (Step 42)
 - Three new facilities. The stadium earns ticket money for every home league game ($150k, up to about $560k at level 20). The locker room makes your players more disciplined in matches (up to +4, fewer penalties). The youth academy makes the rookies who replace retiring AI players better (up to +7 rating). Ticket income shows in the finance history.
 
+## 0.1.71 — Scouting department (Step 43)
+- A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
+

@@ -572,3 +572,10 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Tests: staff-facilities.sql (7-row snapshot, new cost parity, lockerRoom frozen, league home game pays $457,585 at stadium 10 once, away team nothing, challenge pays nothing, no-contest pays nothing, balance/ledger movement match, ticket/academy parity); mutation (league-only check removed) fails "challenge paid tickets". Unit: ticket/discipline/academy values; locker room adds +4 discipline to own team only. Browser fixture updated; screenshot reviewed.
 - Local evidence: 313 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50484905142 on af712c70, check and career-db success; Cloudflare Pages preview success.
 - Not done: scouting effect (owner decision); youth academy only affects AI retirement replacements (no draft/academy prospect system yet); ticket prices provisional.
+
+### 2026-12-19 — Scouting department (Step 43)
+- Owner did not pick among the three scouting options after two asks; per the stored preference to make reasonable calls, chose (c) discount on AI free-agent asking prices — the only option that removes no existing information and reuses the existing negotiation path. Recorded in AGENTS as an agent decision, reversible.
+- Hook stub endzone_scouting_discount_pct in ai-free-agent-negotiation-staging (applied in the latest quote), replaced in facilities-staging using the caller's scouting level. shared/facilities.ts: scoutingPrecision → signingDiscountPct (0,1,4,7,9 at 1,2,5,10,20). Panel line "AI free-agent discount N %"; panel note updated.
+- Tests: staff-facilities.sql (synthetic archive row quoted as the coach at level 1 vs 20 → exactly 91% rounded up; other coach full price; athlete/anonymous 0; grant); mutation (discount off) fails. Unit parity test.
+- Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: pending at time of writing.
+- Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
