@@ -586,7 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - `server/registeredCareerRoster.ts` validates the map (INVALID_PERSONALITY_SNAPSHOT) and uses it as the ratings baseline before lifestyle mood adjustments. Effect: foul probability (simulation.ts) and coach-intervention reception now vary by player instead of a flat 70.
 - Coach-only `public.endzone_squad_personality()` and `src/SquadPersonality.tsx` (hothead and leader counts, up to ten notable players with trait chips, problem players first, EN/FR).
 - Ambition, loyalty, leadership, adaptability, professionalism, focus and respect are stored but not yet used; intended for renewals, chemistry and evolving traits.
-- Still staged only; nothing applied to the shared DB.
+- Still staged only; nothing applied to the shared DB. CI run 50548655927 green on 8a38e5f.
 
 ### 2026-12-19 — Squad morale view (Step 45, personality & morale model)
 - `morale-staging.sql`: AI morale rows are now keyed by AI identity ID (slot 0) via `endzone_morale_key`, so when an AI retires or is replaced the newcomer starts at 70, and an AI keeps its mood if it moves. Human athletes unchanged (account + athlete slot).
