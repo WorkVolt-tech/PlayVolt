@@ -590,7 +590,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - RPCs: `public.endzone_post_match_options()`, `public.endzone_post_match_talk(slot, topic, request)`; coach only.
 - UI: `src/PostMatchTalks.tsx` on the coach dashboard (conduct first, retry reuses the same request ID); inbox copy for both new kinds.
 - Test gotcha: in PL/pgSQL `if x<>case … end then`, the CASE's `end` breaks the IF. Wrap the CASE in parentheses.
-- Still staged only; nothing applied to the shared DB.
+- Still staged only; nothing applied to the shared DB. CI run 50555440385 green on 4d5bea9.
 
 ### 2026-12-19 — Team chemistry (Step 50, relationships & chemistry)
 - `team-chemistry-staging.sql` (after coach reputation): private `endzone_team_chemistry` (chemistry 0–100, default 50; `last_core` player keys). A trigger on `endzone_registered_match_receipts` builds each side's core from `player_results` plays ≥5 and uses leaders/disruptors from personality and evolving traits as of before this match. Then `endzone_next_chemistry(...)`.
