@@ -1,5 +1,6 @@
 // Trusted server adapter; never expose snapshot bindings as public replay data.
 import {startingMorale,validMorale} from '../shared/morale';
+import {validMatchPersonality,type MatchPersonality} from '../shared/personality';
 import {positions,positionAttributes,attributeCap,type Position} from '../shared/athleteProgress';
 import {validMatchSkills,validMatchSpecialization,type MatchSpecialization,type MatchSkills} from '../shared/athleteSkills';
 import {TRAITS,type Trait} from '../shared/athleteTraining';
@@ -15,7 +16,8 @@ import type {StaffSupport} from '../shared/staff';
 import type {Team} from '../shared/football';
 export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;age?:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null;specialization?:number|null;specializationRank?:number|null;equipment?:unknown;aiSponsorGear?:unknown;aiOwnedGear?:unknown;aiName?:string|null;aiSkinTone?:string|null;aiLifestyle?:{personality:Personality;inputs:LifestyleInputs}|null;lifestyle?:{personality:Personality;inputs:LifestyleInputs}|null};
 export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];sponsors?:Partial<Record<Team,ManufacturerId|null>>;support?:Record<Team,StaffSupport>;leadership?:Record<Team,LeadershipProfile>;
- /** Persistent morale per lineup player ID (Step 44), frozen at capture. */ morale?:Record<string,number>};
+ /** Persistent morale per lineup player ID (Step 44), frozen at capture. */ morale?:Record<string,number>;
+ /** Personality per lineup player ID (Step 46): discipline, composure, temperament. */ personality?:Record<string,MatchPersonality>};
 export type PlayerBinding={id:string;team:Team;rosterUser:string;slot:number;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;healthRevision:number;progressionRevision:number|null};
 const number=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
 const integer=(x:unknown,min:number,max:number)=>number(x,min,max)&&Number.isSafeInteger(x);
@@ -26,6 +28,10 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
  if(snapshot.morale!==undefined){
   const ids=new Set([...snapshot.home,...snapshot.away].map(p=>p.id));
   if(!snapshot.morale||typeof snapshot.morale!=='object'||Array.isArray(snapshot.morale)||Object.entries(snapshot.morale).some(([k,v])=>!ids.has(k)||!validMorale(v)))throw Error('INVALID_MORALE_SNAPSHOT');
+ }
+ if(snapshot.personality!==undefined){
+  const ids=new Set([...snapshot.home,...snapshot.away].map(p=>p.id));
+  if(!snapshot.personality||typeof snapshot.personality!=='object'||Array.isArray(snapshot.personality)||Object.entries(snapshot.personality).some(([k,v])=>!ids.has(k)||!validMatchPersonality(v)))throw Error('INVALID_PERSONALITY_SNAPSHOT');
  }
  if(!uuid(snapshot.matchId)||!uuid(snapshot.homeUser)||!uuid(snapshot.awayUser)||snapshot.homeUser===snapshot.awayUser||snapshot.status!=='locked')throw Error('INVALID_LOCKED_MATCH');
  if(snapshot.sponsors!==undefined&&(!snapshot.sponsors||typeof snapshot.sponsors!=='object'||Array.isArray(snapshot.sponsors)||Object.entries(snapshot.sponsors).some(([side,brand])=>!['home','away'].includes(side)||brand!==null&&!MANUFACTURERS.some(m=>m.id===brand))))throw Error('INVALID_TEAM_SPONSOR');
@@ -78,6 +84,9 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
     if(p.aiName!=null)player.name=p.aiName;
     if(p.aiSkinTone!=null)player.appearance={...player.appearance,skinTone:p.aiSkinTone};
    }
+   // Personality baseline (Step 46) before lifestyle mood adjusts composure/temperament on top.
+   const persona=snapshot.personality?.[p.id];
+   if(persona){player.ratings.discipline=persona.discipline;player.ratings.composure=persona.composure;player.ratings.temperament=persona.temperament;}
    if(p.lifestyle!=null&&p.contractId===null)throw Error('INVALID_LIFESTYLE_SNAPSHOT');
    const lifestyle=p.contractId===null?p.aiLifestyle:p.lifestyle;
    if(lifestyle!=null){

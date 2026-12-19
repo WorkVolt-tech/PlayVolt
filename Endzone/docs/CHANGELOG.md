@@ -226,6 +226,11 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.74 — Player personalities (Step 46)
+- Every AI player now has their own personality: some are disciplined and calm, others are hotheads who draw more flags and react badly to a reprimand.
+- Coaches get a Personalities panel showing their hotheads, natural leaders and other standout traits.
+- Your own athlete starts neutral and is shaped by how they play.
+
 ## 0.1.73 — Squad morale for coaches (Step 45)
 - Coaches can see their squad's morale: the average, how many players are low, and who to keep an eye on.
 - A newly signed or replacement AI player now starts with fresh morale instead of inheriting the previous player's mood.

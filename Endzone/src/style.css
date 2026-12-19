@@ -47,3 +47,10 @@
 .league-champion{margin:8px 0;padding:10px;border:1px solid #edae49;border-radius:10px;background:#2a2410;color:#ffe3a3;font-size:16px}
 .squad-morale-list{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px}
 .squad-morale-list li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;justify-content:space-between}
+.persona-traits{display:flex;flex-wrap:wrap;gap:4px}
+.persona-chip{font-size:.8em;padding:1px 6px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.persona-chip.good{color:var(--ok,#2e9e5b)}
+.persona-chip.bad{color:var(--warn,#d0642b)}
+.squad-morale-list li{text-align:left}
+.squad-morale-list li>span:first-child{flex:1 1 12em;min-width:0}
+.squad-morale-list li>small{flex:1 0 100%}

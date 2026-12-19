@@ -580,6 +580,14 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-19 — Slow-changing personality (Step 46, personality & morale model)
+- `personality-staging.sql` (after morale): ten 0–100 traits. AI profiles come from md5(identity:trait) → 40 + two bytes mod 31 (40–100, mean 70), so they are fixed per AI person, follow that person, and need no table. Human athletes: 70 on every trait.
+- `morale-staging.sql` now calls a stub `endzone_snapshot_personality` inside the morale snapshot; the personality file overrides it to add `personality: {id: {discipline, composure, temperament}}` to captured rosters.
+- `server/registeredCareerRoster.ts` validates the map (INVALID_PERSONALITY_SNAPSHOT) and uses it as the ratings baseline before lifestyle mood adjustments. Effect: foul probability (simulation.ts) and coach-intervention reception now vary by player instead of a flat 70.
+- Coach-only `public.endzone_squad_personality()` and `src/SquadPersonality.tsx` (hothead and leader counts, up to ten notable players with trait chips, problem players first, EN/FR).
+- Ambition, loyalty, leadership, adaptability, professionalism, focus and respect are stored but not yet used; intended for renewals, chemistry and evolving traits.
+- Still staged only; nothing applied to the shared DB.
+
 ### 2026-12-19 — Squad morale view (Step 45, personality & morale model)
 - `morale-staging.sql`: AI morale rows are now keyed by AI identity ID (slot 0) via `endzone_morale_key`, so when an AI retires or is replaced the newcomer starts at 70, and an AI keeps its mood if it moves. Human athletes unchanged (account + athlete slot).
 - New coach-only `public.endzone_squad_morale()` (COACH_REQUIRED otherwise): every roster slot with name, position, depth, human flag and current morale; no account IDs.

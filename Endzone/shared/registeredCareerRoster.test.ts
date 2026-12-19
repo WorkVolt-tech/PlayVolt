@@ -179,4 +179,13 @@ describe('AI personal equipment and lifestyle',()=>{
   expect(session.career.rosters.home.find(p=>p.id===id)?.lifestyleMorale).toBe(40);
   for(const bad of [{[id]:101},{[id]:5.5},{'not-a-player':70}])expect(()=>adaptLockedRoster({...fixture(),morale:bad})).toThrow('INVALID_MORALE_SNAPSHOT');
  });
+it('uses frozen personality as the discipline/composure/temperament baseline (Step 46)',()=>{
+  const snap=fixture(),id=snap.home[0].id;
+  const {session}=createRegisteredCareerSession({...snap,personality:{[id]:{discipline:45,composure:92,temperament:51}}},7);
+  const p=session.career.rosters.home.find(p=>p.id===id)!;
+  expect(p.ratings.discipline).toBe(45);expect(p.ratings.temperament).toBeLessThanOrEqual(51);expect(p.ratings.composure).toBeGreaterThanOrEqual(85);
+  const plain=createRegisteredCareerSession(fixture(),7).session.career.rosters.home;const other=session.career.rosters.home.find(p=>p.id!==id)!;expect(other.ratings).toEqual(plain.find(p=>p.id===other.id)!.ratings);
+  for(const bad of [{[id]:{discipline:45,composure:92}},{[id]:{discipline:101,composure:92,temperament:50}},{'nobody':{discipline:45,composure:92,temperament:51}}])
+   expect(()=>adaptLockedRoster({...fixture(),personality:bad as never})).toThrow('INVALID_PERSONALITY_SNAPSHOT');
+ });
 });
