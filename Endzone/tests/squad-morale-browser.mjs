@@ -26,6 +26,10 @@ try{
  // Earned traits (Step 47): Player 10's earned Hothead ranks him ahead of the leaders; the human athlete (slot 5) shows earned traits.
  await p.locator('.squad-personality li',{hasText:'Player 10 · OL'}).getByText('★ Hothead').waitFor();
  await p.locator('.athlete-morale').getByText('★ Resilient').waitFor();
+ // Coach reputation (Step 49).
+ await p.locator('.coach-reputation').getByText('Toxic',{exact:true}).waitFor();
+ await p.locator('.coach-reputation').getByText(/push back against your interventions/).waitFor();
+ assert.equal(await p.locator('.coach-reputation progress').count(),4);
  // People Management tree (Step 48): labelled tree, effect lines, unlock state.
  await p.getByRole('button',{name:'Skills',exact:true}).click();
  await p.getByText('People management',{exact:true}).click();
@@ -40,9 +44,10 @@ try{
  for(const viewport of [{width:390,height:844},{width:844,height:390}]){
   const q=await browser.newPage({viewport});await q.route('https://**/*',r=>r.abort());await q.goto(url+'?lang=fr');
   await q.getByText(/Moral de l’équipe/).click();await q.getByText('À surveiller',{exact:true}).waitFor();
+  await q.locator('.coach-reputation').getByText('Toxique',{exact:true}).waitFor();
   await q.getByText(/Personnalités · 6 têtes brûlées · 5 leaders/).click();await q.getByText(/Tête brûlée 42/).first().waitFor();
   await q.getByRole('button',{name:'Compétences',exact:true}).click();await q.getByText('Gestion humaine',{exact:true}).click();await q.getByText(/Toute l’équipe commence chaque match/).waitFor();
   assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+viewport.width);
  }
- console.log('Squad morale browser fixture passed: people-management skills, personalities, summary, lowest six, athlete morale, French, no overflow at 360/390/844');
+ console.log('Squad morale browser fixture passed: coach reputation, people-management skills, personalities, summary, lowest six, athlete morale, French, no overflow at 360/390/844');
 }finally{await browser?.close();server.kill();}

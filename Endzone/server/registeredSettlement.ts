@@ -1,6 +1,7 @@
 // Trusted durable session -> private SQL settlement payload. No public API.
 import {advanceBehaviorProgress,freshBehaviorProgress,advanceCoachRelationship,freshCoachRelationship} from '../shared/behaviorProgress';
 import {careerRewardPlan} from './careerSettlement';
+import {coachingEvidence} from '../shared/coachReputation';
 import type {CareerSession} from './careerSession';
 import {adaptLockedRoster,type LockedMatchRoster} from './registeredCareerRoster';
 export function registeredSettlementPayload(snapshot:LockedMatchRoster,s:CareerSession){
@@ -21,7 +22,9 @@ export function registeredSettlementPayload(snapshot:LockedMatchRoster,s:CareerS
    const prior=p.relationship??freshCoachRelationship();
    const matchTrust=next.behavior?.trust??prior.trust;
    const relationship=advanceCoachRelationship(prior,plays,matchTrust);
-   players.push({id:p.id,plays,health:structuredClone(next.health),behaviorEvidence:evidence,behaviorProgress:behavior,relationshipEvidence:{matchTrust},relationship});
+   // Step 49: what this player's coach did to them (only when something happened) → coach reputation.
+   const coaching=coachingEvidence(s.career,team,p.id);
+   players.push({id:p.id,plays,health:structuredClone(next.health),behaviorEvidence:evidence,behaviorProgress:behavior,relationshipEvidence:{matchTrust},relationship,...(coaching?{coaching}:{})});
   }
   if(total!==11*plan.final.playNumber)throw Error('INCOMPLETE_PARTICIPATION');
  }

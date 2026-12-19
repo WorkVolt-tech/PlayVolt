@@ -30,6 +30,9 @@ language sql stable security definer set search_path='' as $$
 $$;
 -- Stable, tunable quote: age/market and identity personality, no client-supplied
 -- rating, match count, current salary, age, or willingness.
+-- Coach reputation hook (Step 49): percent change to AI asks for this coach. Stub; coach-reputation-staging.sql replaces it.
+create function endzone_private.endzone_reputation_ask_pct(p_coach uuid) returns int language sql stable security definer set search_path='' as $$select 0$$;
+revoke all on function endzone_private.endzone_reputation_ask_pct(uuid) from public,anon,authenticated;
 create function endzone_private.endzone_ai_salary_quote(p_coach uuid,p_slot int) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare r public.endzone_roster_players%rowtype;a endzone_private.endzone_ai_sponsor_profiles%rowtype;
@@ -48,6 +51,7 @@ begin
  personality:=endzone_private.endzone_ai_personality(a.identity_id);
  market:=endzone_private.endzone_ai_market_salary(r.position,r.rating,a.matches);
  ask:=greatest(1000000,r.salary_cents*85/100,market*(case when age_next>=38 then 80 when age_next>=35 then 90 else 100 end)*(case personality when 'flashy' then 110 when 'materialistic' then 110 when 'ambitious' then 105 when 'humble' then 95 when 'family-oriented' then 97 else 100 end)/10000);
+ ask:=ask*(100+endzone_private.endzone_reputation_ask_pct(p_coach))/100;
  ask:=((ask+99)/100)*100;floor_no:=greatest(1000000,((ask*90/100+99)/100)*100);
  if prior_id is not null then select count(*) into attempts from endzone_private.endzone_ai_salary_renewals n where n.coach_user=p_coach and n.identity_id=a.identity_id and n.prior_season_id=prior_id;end if;
  if endzone_private.endzone_ai_renewal_active(p_coach,p_slot) then reason:='RENEWAL_ACTIVE';

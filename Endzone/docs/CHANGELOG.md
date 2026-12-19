@@ -226,6 +226,11 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.77 — Coach reputation (Step 49)
+- Coaches now earn a reputation from how they handle players and how they do: Inspirational, Supportive, Strict, Respected, Balanced or Toxic.
+- It matters: AI players ask a toxic coach 10% more and give inspirational, respected and supportive coaches a discount. Athletes see each coach's reputation when picking a team.
+- Coaches get a reputation card with advice on what is shaping it.
+
 ## 0.1.76 — People management for coaches (Step 48)
 - New coach skill tree: Authority, Anger Management, Mediator, Mental Preparation, Mentor and Culture Architect.
 - They change real outcomes: warnings land better, calming works faster, benching causes less friction, your team starts matches more composed, hotheads settle down sooner and losses hurt morale less.

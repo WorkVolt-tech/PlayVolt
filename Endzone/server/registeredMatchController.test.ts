@@ -54,6 +54,18 @@ describe('registered match coordinator',()=>{
   expect((await c.read('h.a.a',id)).ownChoice).toBe('zone');expect((await c.read('a.a.a',id)).ownChoice).toBeNull();
   await c.choose('a.a.a',id,kick);let calls=0;await expect(c.settle(id,async()=>{calls++;return true;})).rejects.toThrow('MATCH_NOT_FINISHED');expect(calls).toBe(0);
  });
+ it('sends each player\'s coaching evidence with the settlement (Step 49)',async()=>{
+  const {db,controller:c}=await setup();await c.choose('a.a.a',id,kick);await c.choose('h.a.a',id,def);
+  const record=db.data.get('endzone_registered_match') as any;
+  const final={...record.session.football,phase:'finished',quarter:4,seconds:0,score:{home:21,away:14}};
+  record.session.football=final;record.session.last.after.match=final;record.rewardState='awaiting-settlement';
+  (db.data.get('endzone_registered_round:1') as any).receipt=structuredClone(record.session.last);
+  const target=record.session.career.rosters.home[0].id;
+  record.session.career.interventions=[{requestId:'coach-evidence-1',athleteId:target,afterPlay:1,action:'encourage',team:'home',reaction:'receptive',frustrationDelta:-3,moraleDelta:6,trustDelta:0}];
+  let payload:any;await c.settle(id,async p=>{payload=p;return true;});
+  const withCoaching=payload.p_players.filter((x:any)=>x.coaching);
+  expect(withCoaching).toEqual([expect.objectContaining({id:target,coaching:{calm:0,encourage:1,warn:0,reprimand:0,bench:0,reinstate:0,receptive:1,resistant:0}})]);
+ });
  it('retries an ambiguous DB settlement using exact persisted payload, then marks settled',async()=>{
   const {db,controller:c}=await setup();await c.choose('a.a.a',id,kick);await c.choose('h.a.a',id,def);
   // Synthetic final record for the settlement transport test; actual full game/OT remains separate.

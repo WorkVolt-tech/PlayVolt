@@ -25,6 +25,7 @@ begin
  ask:=greatest(1000000,market*(case when age_no>=38 then 80 when age_no>=35 then 90 else 100 end)*(case personality when 'flashy' then 110 when 'materialistic' then 110 when 'ambitious' then 105 when 'humble' then 95 when 'family-oriented' then 97 else 100 end)/10000);
  ask:=least(35000000000,((ask+99)/100)*100);
  ask:=greatest(1000000,((ask*(100-endzone_private.endzone_scouting_discount_pct())/100+99)/100)*100);
+ ask:=greatest(1000000,((ask*(100+endzone_private.endzone_reputation_ask_pct(auth.uid()))/100+99)/100)*100);
  if r.signed_at is not null or exists(select 1 from endzone_private.endzone_ai_sponsor_profiles where identity_id=r.identity_id) or exists(select 1 from endzone_private.endzone_ai_retirement_archive where identity_id=r.identity_id) then reason:='AI_UNAVAILABLE';
  elsif endzone_private.endzone_ai_wants_retirement(r.identity_id,age_no,yr) then reason:='WANTS_RETIREMENT';end if;
  return jsonb_build_object('departureId',r.departure_id,'identityId',r.identity_id,'name',r.legacy->>'name','position',r.legacy->>'position','rating',(r.legacy->>'rating')::int,'age',age_no,'gamesPlayed',(r.legacy->>'gamesPlayed')::int,'askingCents',ask,'marketCents',market,'verifiedGames',coalesce((r.legacy->>'verifiedGames')::int,0),'totalPlays',coalesce((r.legacy->>'totalPlays')::bigint,0),'eligible',reason is null,'reason',reason);

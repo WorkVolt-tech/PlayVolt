@@ -580,6 +580,14 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-19 — Coach reputation (Step 49, coach influence)
+- Evidence: `server/registeredSettlement.ts` adds `coaching` to a player's result when the coach intervened with them or benched or reinstated them (`shared/coachReputation.ts coachingEvidence`). The SQL settlement stores player results as-is; no signature change.
+- `coach-reputation-staging.sql` (after people management): private `endzone_coach_reputation` (column `strictness`; `strict` is a PL/pgSQL keyword), trigger on `endzone_registered_match_receipts` insert summing each side's evidence (malformed objects ignored, no-contests skipped), and `endzone_reputation_style` / `endzone_coach_style`.
+- Asks: stub `endzone_reputation_ask_pct(coach)` in ai-salary-renewal-staging applied to the renewal ask and to the AI free-agent ask (after the scouting discount); the reputation file replaces it.
+- Reads: `public.endzone_coach_reputation()` (coach only); `recruitment_teams` rows gain `reputation`.
+- UI: `src/CoachReputation.tsx` (style chip, four bars, advice) at the top of the coach dashboard; team list chip in `Recruitment.tsx`.
+- Still staged only; nothing applied to the shared DB. The Worker needs a redeploy (owner approval) before coaching evidence flows.
+
 ### 2026-12-19 — People Management skill tree (Step 48, coach influence)
 - `SKILL_TREES.people` = Authority, Anger Management, Mediator, Mental Preparation, Mentor, Culture Architect (tier levels 1/5/10/15/25/35, prerequisite chain, max rank 3). Discipline Master and Motivator already covered the other owner-listed skills.
 - Server: `coach-progression-staging.sql` now reads skills from `endzone_private.endzone_coach_skill_catalog()`; `people-management-staging.sql` (after evolving traits) replaces it with the seventh tree appended.
