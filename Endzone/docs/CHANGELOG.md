@@ -226,6 +226,11 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.76 — People management for coaches (Step 48)
+- New coach skill tree: Authority, Anger Management, Mediator, Mental Preparation, Mentor and Culture Architect.
+- They change real outcomes: warnings land better, calming works faster, benching causes less friction, your team starts matches more composed, hotheads settle down sooner and losses hurt morale less.
+- Skill trees now have proper names in English and French, and the new skills explain what each rank does.
+
 ## 0.1.75 — Traits earned on the field (Step 47)
 - Players now earn traits from how they actually play: Professional after a long run of clean games, Resilient for keeping it clean through losses, Hothead for repeated personal fouls, and Troublemaker for getting ejected.
 - Traits can be lost again: a hothead who cools down sheds the label, and one dirty game ends a Professional streak.

@@ -26,4 +26,11 @@ describe('evolving traits',()=>{
   expect(validEvolvingTraits(['Hothead','Hothead'])).toBe(false);expect(validEvolvingTraits(['Diva'])).toBe(false);
   expect(evolvingRatingEffects(['Hothead','Troublemaker','Resilient','Professional'])).toEqual({discipline:-6,composure:4,temperament:-8,reception:6});
  });
+ it('a Mentor coach cools a hothead faster (Step 48)',()=>{
+  const hot=nextTraitRecord(freshTraitRecord(),dirty,'win');
+  expect(nextTraitRecord(hot,clean,'win',0).heat).toBe(8);
+  expect(nextTraitRecord(hot,clean,'win',3).heat).toBe(6.5);
+  const twice=nextTraitRecord(nextTraitRecord(hot,clean,'win',3),clean,'win',3);
+  expect(twice.heat).toBe(4.23);expect(twice.traits).toEqual([]);
+ });
 });

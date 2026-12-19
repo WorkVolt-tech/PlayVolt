@@ -56,3 +56,4 @@
 .squad-morale-list li>small{flex:1 0 100%}
 .persona-chip.earned{font-weight:700;border-style:solid;background:color-mix(in srgb,currentColor 14%,transparent)}
 .athlete-morale .persona-traits{justify-content:center;margin-top:4px}
+.coach-item .skill-effect{display:block;opacity:.8;font-size:.78em;line-height:1.3}

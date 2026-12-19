@@ -89,6 +89,9 @@ facilities-staging.sql: three more facilities (stadium $800k, locker room $350k,
 ## Scouting department (Step 43)
 ai-free-agent-negotiation-staging.sql: the latest endzone_ai_free_agent_quote applies stub endzone_scouting_discount_pct() (0). facilities-staging.sql replaces it: the calling coach's (auth.uid()) scouting level gives round(10 × (1 − 0.88^(level − 1)))% off the asking price (0/1/4/7/9% at levels 1/2/5/10/20), rounded up to whole dollars, minimum $10,000. Quotes, offers (90% counter floor) and signing all run inside the same coach's request, so they agree; other coaches, athletes and signed-out callers pay full price.
 
+## People Management (Step 48)
+`coach-progression-staging.sql` now defines `endzone_coach_skill_catalog()`; apply `people-management-staging.sql` after `evolving-traits-staging.sql` to append the seventh tree. `morale-staging.sql` adds `endzone_match_coach_rank`; `endzone_next_morale` gained a 4th argument and `endzone_next_trait_record` a 4th argument (both default 0). Verify after applying: a level-1 coach can allocate a point to Authority; Culture Architect is refused below level 35.
+
 ## Evolving traits (Step 47)
 Apply `evolving-traits-staging.sql` after `personality-staging.sql`. Adds private table `endzone_trait_records` (RLS on, no client grants) and an after-insert trigger on `endzone_match_player_receipts`; replaces `endzone_snapshot_personality`, `endzone_squad_personality` and `endzone_athlete_morale`. Verify after applying: after a settled match, players with ≥5 plays have a trait record; a captured roster includes an `evolving` key.
 

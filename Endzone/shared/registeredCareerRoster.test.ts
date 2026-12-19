@@ -196,4 +196,11 @@ it('applies earned evolving traits on top of personality and rejects bad trait m
   for(const bad of [{[id]:['Diva']},{[id]:[]},{[id]:['Hothead','Hothead']},{'ghost':['Hothead']}])
    expect(()=>adaptLockedRoster({...fixture(),evolving:bad as never})).toThrow('INVALID_EVOLVING_TRAITS');
  });
+it('Mental Preparation gives the coach\'s whole team +1 composure per rank (Step 48)',()=>{
+  const base=fixture(),lead=(skills:Record<string,number>)=>({attributes:{offensiveIntelligence:50,defensiveIntelligence:50,negotiation:50,leadership:50,finance:50,development:50,scouting:50,adaptability:50},skills});
+  const plain=adaptLockedRoster({...base,leadership:{home:lead({}),away:lead({})}}).rosters;
+  const prep=adaptLockedRoster({...fixture(),leadership:{home:lead({'Mental Preparation':3}),away:lead({})}}).rosters;
+  expect(prep.home.every((p,i)=>p.ratings.composure===Math.min(100,(plain.home[i].ratings.composure??70)+3))).toBe(true);
+  expect(prep.away.map(p=>p.ratings.composure)).toEqual(plain.away.map(p=>p.ratings.composure));
+ });
 });

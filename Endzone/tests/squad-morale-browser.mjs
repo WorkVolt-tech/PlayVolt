@@ -26,13 +26,23 @@ try{
  // Earned traits (Step 47): Player 10's earned Hothead ranks him ahead of the leaders; the human athlete (slot 5) shows earned traits.
  await p.locator('.squad-personality li',{hasText:'Player 10 · OL'}).getByText('★ Hothead').waitFor();
  await p.locator('.athlete-morale').getByText('★ Resilient').waitFor();
+ // People Management tree (Step 48): labelled tree, effect lines, unlock state.
+ await p.getByRole('button',{name:'Skills',exact:true}).click();
+ await p.getByText('People management',{exact:true}).click();
+ const item=n=>p.locator('.coach-allocation .coach-item',{hasText:n});
+ await item('Authority').getByText('Warnings and reprimands land better (+3 reception per rank).').waitFor();
+ assert.match(await item('Authority').textContent(),/2\/3/);
+ assert.equal(await item('Mediator').getByRole('button').isDisabled(),false);
+ assert.equal(await item('Mental Preparation').getByRole('button').isDisabled(),true,'needs Mediator first');
+ assert.equal(await item('Culture Architect').getByRole('button').isDisabled(),true,'needs level 35');
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow at 360');
  if(process.env.LEAGUE_SHOTS)await p.screenshot({path:process.env.LEAGUE_SHOTS+'/squad-morale360.png',fullPage:true});
  for(const viewport of [{width:390,height:844},{width:844,height:390}]){
   const q=await browser.newPage({viewport});await q.route('https://**/*',r=>r.abort());await q.goto(url+'?lang=fr');
   await q.getByText(/Moral de l’équipe/).click();await q.getByText('À surveiller',{exact:true}).waitFor();
   await q.getByText(/Personnalités · 6 têtes brûlées · 5 leaders/).click();await q.getByText(/Tête brûlée 42/).first().waitFor();
+  await q.getByRole('button',{name:'Compétences',exact:true}).click();await q.getByText('Gestion humaine',{exact:true}).click();await q.getByText(/Toute l’équipe commence chaque match/).waitFor();
   assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+viewport.width);
  }
- console.log('Squad morale browser fixture passed: personalities, summary, lowest six, athlete morale, French, no overflow at 360/390/844');
+ console.log('Squad morale browser fixture passed: people-management skills, personalities, summary, lowest six, athlete morale, French, no overflow at 360/390/844');
 }finally{await browser?.close();server.kill();}

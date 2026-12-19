@@ -103,6 +103,18 @@ describe('coach leadership effects',()=>{
   expect(validLeadership({...expert,skills:{Motivator:4}})).toBe(false);
   expect(s.rosters.home[0].behavior?.morale).toBe(60);
  });
+ it('People Management skills change intervention outcomes (Step 48)',()=>{
+  const go=(skills:Record<string,number>,action:'calm-down'|'warn'|'reprimand',frustration=30,trust=60)=>{const s=setup(),m={...start(),playNumber:2},p=s.rosters.home[0];
+   p.behavior={frustration,flags:1,personalFlags:1,deliberateFlags:0,recent:[{play:2,tick:1,athleteId:p.id,team:'home',code:'late-hit',spot:30,intent:'undetermined'}],morale:70,trust};
+   s.lastPlay=2;const coach=baselineLeadership();coach.skills=skills as never;
+   return intervene(s,m,'home',coach,{requestId:'people-skill-01',athleteId:p.id,afterPlay:2,action}).receipt;};
+  expect(go({},'warn').reaction).toBe('neutral');expect(go({Authority:3},'warn').reaction).toBe('receptive');
+  expect(go({'Anger Management':3},'calm-down').frustrationDelta).toBeLessThan(go({},'calm-down').frustrationDelta-8);
+  expect(go({},'reprimand',75,40).reaction).toBe('resistant');
+  expect(go({'Anger Management':3},'reprimand',75,40).frustrationDelta).toBe(4);expect(go({},'reprimand',75,40).frustrationDelta).toBe(10);
+  expect(go({Mediator:3},'reprimand',75,40).trustDelta).toBe(-1);expect(go({},'reprimand',75,40).trustDelta).toBe(-4);
+  expect(validLeadership({...baselineLeadership(),skills:{Mentor:4}})).toBe(false);
+ });
  it('a Professional (earned trait) takes coaching better (Step 47)',()=>{
   const reaction=(evolving?:('Professional')[])=>{const s=setup(),m={...start(),playNumber:0},p=s.rosters.home[0];
    p.behavior={frustration:30,flags:0,personalFlags:0,deliberateFlags:0,recent:[],morale:70,trust:60};if(evolving)p.evolving=evolving;

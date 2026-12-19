@@ -6,10 +6,11 @@ export type TraitRecord={heat:number;dqScore:number;cleanStreak:number;cleanLoss
 export type TraitEvidence={plays:number;personalFlags:number;deliberateFlags:number;disqualified:boolean};
 export const freshTraitRecord=():TraitRecord=>({heat:0,dqScore:0,cleanStreak:0,cleanLosses:0,traits:[]});
 const r2=(n:number)=>Math.round(n*100)/100;
-export function nextTraitRecord(prior:TraitRecord,e:TraitEvidence,result:'win'|'loss'|'tie'|'none'):TraitRecord{
+/** mentor: the player's coach's Mentor rank (Step 48); heat cools faster (×0.80 → 0.75/0.70/0.65). */
+export function nextTraitRecord(prior:TraitRecord,e:TraitEvidence,result:'win'|'loss'|'tie'|'none',mentor=0):TraitRecord{
  if(result==='none'||e.plays<5)return {...prior,traits:[...prior.traits]};
  const clean=e.personalFlags===0&&e.deliberateFlags===0&&!e.disqualified;
- const heat=r2(prior.heat*.8+e.personalFlags*3+e.deliberateFlags*4+(e.disqualified?8:0));
+ const heat=r2(prior.heat*(.8-.05*Math.max(0,Math.min(3,mentor)))+e.personalFlags*3+e.deliberateFlags*4+(e.disqualified?8:0));
  const dqScore=r2(prior.dqScore*.85+(e.disqualified?1:0));
  const cleanStreak=clean?prior.cleanStreak+1:0;
  const cleanLosses=!clean?0:prior.cleanLosses+(result==='loss'?1:0);

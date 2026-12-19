@@ -4,8 +4,9 @@ import type {Match,Team} from './football';
 import {SKILL_TREES,type CoachProgress} from './coachProgress';
 export type LeadershipProfile=Pick<CoachProgress,'attributes'|'skills'>;
 export const baselineLeadership=():LeadershipProfile=>({attributes:{offensiveIntelligence:50,defensiveIntelligence:50,negotiation:50,leadership:50,finance:50,development:50,scouting:50,adaptability:50},skills:{}});
-export function validLeadership(v:unknown):v is LeadershipProfile{if(!v||typeof v!=='object')return false;const p=v as LeadershipProfile;return !!p.attributes&&Number.isInteger(p.attributes.leadership)&&p.attributes.leadership>=1&&p.attributes.leadership<=100&&!!p.skills&&typeof p.skills==='object'&&!Array.isArray(p.skills)&&SKILL_TREES.leadership.every(k=>p.skills[k]===undefined||Number.isInteger(p.skills[k])&&p.skills[k]!>=0&&p.skills[k]!<=3);}
-const leadershipRank=(coach:LeadershipProfile,name:typeof SKILL_TREES.leadership[number])=>Math.max(0,Math.min(3,coach.skills[name]??0));
+export function validLeadership(v:unknown):v is LeadershipProfile{if(!v||typeof v!=='object')return false;const p=v as LeadershipProfile;return !!p.attributes&&Number.isInteger(p.attributes.leadership)&&p.attributes.leadership>=1&&p.attributes.leadership<=100&&!!p.skills&&typeof p.skills==='object'&&!Array.isArray(p.skills)&&[...SKILL_TREES.leadership,...SKILL_TREES.people].every(k=>p.skills[k]===undefined||Number.isInteger(p.skills[k])&&p.skills[k]!>=0&&p.skills[k]!<=3);}
+export type PeopleSkill=typeof SKILL_TREES.leadership[number]|typeof SKILL_TREES.people[number];
+export const leadershipRank=(coach:LeadershipProfile,name:PeopleSkill)=>Math.max(0,Math.min(3,coach.skills[name]??0));
 
 export type Intervention='calm-down'|'encourage'|'warn'|'reprimand';
 export type InterventionCommand={requestId:string;athleteId:string;afterPlay:number;action:Intervention};
@@ -37,22 +38,22 @@ export function intervene(state:CareerState,match:Match,team:Team,coach:Leadersh
  const deliberate=b.recent.some(r=>r.play>=state.lastPlay-4&&r.intent==='deliberate');
  const morale=b.morale??70,trust=b.trust??60;
  const leadership=clamp(coach.attributes.leadership);
- const rank=(name:typeof SKILL_TREES.leadership[number])=>leadershipRank(coach,name);
+ const rank=(name:PeopleSkill)=>leadershipRank(coach,name);
  const firm=cmd.action==='warn'||cmd.action==='reprimand';
- const reception=leadership*.35+trust*.30+(player.ratings.temperament??70)*.25+(player.evolving?.includes('Professional')?6:0)+(player.trait==='Natural Leader'?8:0)-b.frustration*.24+(firm?rank('Discipline Master'):rank('Pressure Manager'))*3+rank('Locker Room Leader')*2;
+ const reception=leadership*.35+trust*.30+(player.ratings.temperament??70)*.25+(player.evolving?.includes('Professional')?6:0)+(player.trait==='Natural Leader'?8:0)-b.frustration*.24+(firm?rank('Discipline Master')+rank('Authority'):rank('Pressure Manager'))*3+rank('Locker Room Leader')*2;
  const reaction=reception>=48?'receptive':reception>=30?'neutral':'resistant';
  let frustration=b.frustration,nextMorale=morale,nextTrust=trust,focus=b.focus??0;
  if(cmd.action==='calm-down'){
   frustration-=reaction==='resistant'?4:reaction==='neutral'?9:16;
-  frustration-=rank('Pressure Manager')*2;focus+=reaction==='resistant'?1:5;
+  frustration-=rank('Pressure Manager')*2+rank('Anger Management')*3;focus+=reaction==='resistant'?1:5;
  }else if(cmd.action==='encourage'){
   frustration-=3;nextMorale+=reaction==='resistant'?2:6+rank('Motivator')*2+rank('Team Builder');focus+=3;nextTrust+=reaction==='resistant'?0:rank('Locker Room Leader');
  }else if(cmd.action==='warn'){
   frustration+=reaction==='resistant'?5:-3;focus+=reaction==='resistant'?0:5+rank('Discipline Master');nextTrust+=reaction==='resistant'?-2:1;
  }else{
-  frustration+=reaction==='resistant'?10:reaction==='neutral'?2:-5;
+  frustration+=reaction==='resistant'?Math.max(4,10-rank('Anger Management')*2):reaction==='neutral'?2:-5;
   nextMorale-=reaction==='resistant'?7:2;
-  nextTrust+=deliberate&&reaction==='receptive'?2:-4;
+  nextTrust+=deliberate&&reaction==='receptive'?2:-Math.max(1,4-rank('Mediator'));
   focus+=reaction==='resistant'?0:7+rank('Discipline Master');
   if(reaction!=='resistant')nextTrust+=rank('Locker Room Leader');
  }
@@ -99,7 +100,7 @@ export function changeBench(state:CareerState,match:Match,team:Team,cmd:BenchCom
  const previous=history.filter(r=>r.athleteId===player.id&&r.team===team).at(-1);
  const freshReaction=!previous||state.lastPlay-previous.afterPlay>=3;
  const rank=Math.max(0,Math.min(3,coach.skills['Discipline Master']??0));
- const reception=clamp(coach.attributes.leadership)*.3+trust*.3+(player.ratings.temperament??70)*.3-b.frustration*.3+rank*3+(player.evolving?.includes('Professional')?6:0)+(player.trait==='Natural Leader'?6:0)+(justified?12:-5)+leadershipRank(coach,'Locker Room Leader')*2;
+ const reception=clamp(coach.attributes.leadership)*.3+trust*.3+(player.ratings.temperament??70)*.3-b.frustration*.3+rank*3+(player.evolving?.includes('Professional')?6:0)+(player.trait==='Natural Leader'?6:0)+(justified?12:-5)+leadershipRank(coach,'Locker Room Leader')*2+leadershipRank(coach,'Mediator')*3;
  const reaction=reception>=48?'receptive':reception>=30?'neutral':'resistant';
  let frustration=b.frustration,nextMorale=morale,nextTrust=trust;
  if(freshReaction&&cmd.action==='bench'){

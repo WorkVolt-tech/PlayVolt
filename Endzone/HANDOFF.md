@@ -580,6 +580,14 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-19 — People Management skill tree (Step 48, coach influence)
+- `SKILL_TREES.people` = Authority, Anger Management, Mediator, Mental Preparation, Mentor, Culture Architect (tier levels 1/5/10/15/25/35, prerequisite chain, max rank 3). Discipline Master and Motivator already covered the other owner-listed skills.
+- Server: `coach-progression-staging.sql` now reads skills from `endzone_private.endzone_coach_skill_catalog()`; `people-management-staging.sql` (after evolving traits) replaces it with the seventh tree appended.
+- In-match (shared/coachDiscipline.ts): Authority, Anger Management and Mediator adjust intervention/bench reception and outcomes. `validLeadership` now bounds people ranks too. Mental Preparation adds team composure in `adaptLockedRoster`.
+- Between matches: `endzone_match_coach_rank(match, team, skill)` reads the snapshot's frozen leadership skills. Morale trigger passes Culture Architect into `endzone_next_morale(...,p_culture)`, and the trait trigger passes Mentor into `endzone_next_trait_record(...,p_mentor)`. TS mirrors take optional `cultureArchitect` / `mentor`.
+- UI: Skills tab shows EN/FR tree names and per-skill effect lines (`src/coachSkillText.ts`).
+- Still staged only; nothing applied to the shared DB.
+
 ### 2026-12-19 — Evolving traits (Step 47, personality & morale model)
 - `evolving-traits-staging.sql` (after personality): table `endzone_private.endzone_trait_records` keyed like morale; trigger on `endzone_match_player_receipts` reads that player's `behaviorEvidence` from the trusted receipt payload (skips if missing/mismatched plays, <5 plays, or medical no-contest).
 - Rules (mirrored in `shared/evolvingTraits.ts`): Hothead heat = 0.8×heat + 3×personal + 4×deliberate + 8×ejection (earn ≥10, keep ≥5); Troublemaker ejection score 0.85×s + ejection (earn ≥1.6, keep ≥0.8); Professional after 10 straight clean matches (lost on the first unclean one; not while Hothead); Resilient after 3 losses played clean (lost on an unclean match).

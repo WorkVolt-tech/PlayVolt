@@ -12,7 +12,7 @@ import {ageProfile,ROOKIE_AGE_MIN,type Health} from '../shared/athleteHealth';
 import type {CareerPlayer,CareerRoster} from '../shared/careerScrimmage';
 import {createCareerSession} from './careerSession';
 import {validBehaviorProgress,validCoachRelationship,type BehaviorProgress,type CoachRelationship} from '../shared/behaviorProgress';
-import {validLeadership,type LeadershipProfile} from '../shared/coachDiscipline';
+import {validLeadership,type LeadershipProfile,leadershipRank} from '../shared/coachDiscipline';
 import type {StaffSupport} from '../shared/staff';
 import type {Team} from '../shared/football';
 export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;age?:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null;specialization?:number|null;specializationRank?:number|null;equipment?:unknown;aiSponsorGear?:unknown;aiOwnedGear?:unknown;aiName?:string|null;aiSkinTone?:string|null;aiLifestyle?:{personality:Personality;inputs:LifestyleInputs}|null;lifestyle?:{personality:Personality;inputs:LifestyleInputs}|null};
@@ -116,7 +116,10 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
    rosters[team].push(player);bindings.push({id:p.id,team,rosterUser:owner,slot:p.slot,contractId:p.contractId,athleteUser:p.athleteUser,athleteSlot:p.athleteSlot,healthRevision:p.healthRevision,progressionRevision:p.progressionRevision});
   }
  }
- if(snapshot.leadership!==undefined){for(const side of ['home','away'] as const)if(!validLeadership(snapshot.leadership?.[side]))throw Error('INVALID_LEADERSHIP_PROFILE');}
+ if(snapshot.leadership!==undefined){for(const side of ['home','away'] as const)if(!validLeadership(snapshot.leadership?.[side]))throw Error('INVALID_LEADERSHIP_PROFILE');
+  // Mental Preparation (Step 48): the whole team starts composed, +1 composure per rank.
+  for(const side of ['home','away'] as const){const prep=leadershipRank(snapshot.leadership![side],'Mental Preparation');
+   if(prep>0)for(const p of rosters[side])p.ratings.composure=Math.min(100,(p.ratings.composure??70)+prep);}}
  if(snapshot.support!==undefined){for(const side of ['home','away'] as const){const s=snapshot.support?.[side];if(!s||!integer(s.medicalLevel,1,20)||!integer(s.trainerLevel,1,20)
    ||(s.medicalCenter!==undefined&&!integer(s.medicalCenter,1,20))||(s.gym!==undefined&&!integer(s.gym,1,20))||(s.lockerRoom!==undefined&&!integer(s.lockerRoom,1,20))
    ||Object.keys(s).some(k=>!['medicalLevel','trainerLevel','medicalCenter','gym','lockerRoom'].includes(k)))throw Error('INVALID_STAFF_SUPPORT');}}

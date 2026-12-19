@@ -41,5 +41,11 @@ describe('morale in the lineup',()=>{
    expect(Math.abs(d)).toBeLessThanOrEqual(3);
   }
  });
+ it('Culture Architect softens losses only (Step 48)',()=>{
+  expect(nextMorale(70,{result:'loss',plays:30})).toBe(69);
+  expect(nextMorale(70,{result:'loss',plays:30,cultureArchitect:3})).toBe(70);
+  expect(nextMorale(70,{result:'win',plays:30,cultureArchitect:3})).toBe(nextMorale(70,{result:'win',plays:30}));
+  expect(()=>nextMorale(70,{result:'loss',plays:30,cultureArchitect:4})).toThrow('INVALID_MORALE');
+ });
 });
 

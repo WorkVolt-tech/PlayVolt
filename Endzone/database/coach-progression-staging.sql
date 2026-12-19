@@ -25,6 +25,16 @@ create table endzone_private.endzone_coach_allocations(
 alter table endzone_private.endzone_coach_allocations enable row level security;
 revoke all on endzone_private.endzone_coach_allocations from public,anon,authenticated;
 -- No client XP, level, money or arbitrary state write endpoint.
+-- Flattened skill catalog: trees of six skills in unlock order (tier = position within its six).
+-- people-management-staging.sql (Step 48) replaces it with a seventh tree appended.
+create function endzone_private.endzone_coach_skill_catalog() returns text[] language sql immutable set search_path='' as $$select array[
+   'Play Architect','Audible Master','Route Genius','Clock Commander','Offensive Vision','Unpredictable',
+   'Blitz Master','Defensive Reader','Coverage Architect','Iron Defense','Counter Strategist','Goal Line Guardian',
+   'Budget Planner','Salary Architect','Business Mind','Investment Expert','Contract Specialist','Financial Empire',
+   'Talent Spotter','Potential Reader','Negotiator','Hidden Gem','International Scout','Draft Master',
+   'Training Specialist','Rookie Developer','Recovery Expert','Position Mentor','Skill Instructor','Superstar Maker',
+   'Motivator','Team Builder','Discipline Master','Pressure Manager','Locker Room Leader','Championship Mentality']$$;
+revoke all on function endzone_private.endzone_coach_skill_catalog() from public,anon,authenticated;
 create function endzone_private.allocate_coach(p_request_id uuid,p_action text,p_target text,p_amount int)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
@@ -51,14 +61,7 @@ begin
    c.attribute_points:=c.attribute_points-p_amount;
   elsif p_action='skill' then
    if p_amount<>1 then raise exception 'INVALID_ALLOCATION'; end if;
-   -- Flattened catalog: six approved trees, six skills each.
-   names:=array[
-   'Play Architect','Audible Master','Route Genius','Clock Commander','Offensive Vision','Unpredictable',
-   'Blitz Master','Defensive Reader','Coverage Architect','Iron Defense','Counter Strategist','Goal Line Guardian',
-   'Budget Planner','Salary Architect','Business Mind','Investment Expert','Contract Specialist','Financial Empire',
-   'Talent Spotter','Potential Reader','Negotiator','Hidden Gem','International Scout','Draft Master',
-   'Training Specialist','Rookie Developer','Recovery Expert','Position Mentor','Skill Instructor','Superstar Maker',
-   'Motivator','Team Builder','Discipline Master','Pressure Manager','Locker Room Leader','Championship Mentality'];
+   names:=endzone_private.endzone_coach_skill_catalog();
    idx:=array_position(names,p_target);
    if idx is null then raise exception 'INVALID_SKILL'; end if;
    tier:=((idx-1)%6)+1;

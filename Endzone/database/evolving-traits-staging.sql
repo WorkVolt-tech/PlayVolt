@@ -18,14 +18,15 @@ create table endzone_private.endzone_trait_records(
 );
 alter table endzone_private.endzone_trait_records enable row level security;
 revoke all on endzone_private.endzone_trait_records from public,anon,authenticated;
-create function endzone_private.endzone_next_trait_record(r endzone_private.endzone_trait_records,e jsonb,result text) returns endzone_private.endzone_trait_records
+-- p_mentor: the coach's Mentor rank (Step 48), heat cools faster (×0.80 → 0.75/0.70/0.65).
+create function endzone_private.endzone_next_trait_record(r endzone_private.endzone_trait_records,e jsonb,result text,p_mentor int default 0) returns endzone_private.endzone_trait_records
 language plpgsql immutable set search_path='' as $$
 declare personal int:=(e->>'personalFlags')::int;deliberate int:=(e->>'deliberateFlags')::int;dq boolean:=(e->>'disqualified')::boolean;clean boolean;
  hothead boolean;troublemaker boolean;professional boolean;resilient boolean;
 begin
  if result='none' or (e->>'plays')::int<5 then return r;end if;
  clean:=personal=0 and deliberate=0 and not dq;
- r.heat:=round(r.heat*0.8+personal*3+deliberate*4+(case when dq then 8 else 0 end),2);
+ r.heat:=round(r.heat*(0.8-0.05*greatest(0,least(3,p_mentor)))+personal*3+deliberate*4+(case when dq then 8 else 0 end),2);
  r.dq_score:=round(r.dq_score*0.85+dq::int,2);
  r.clean_streak:=case when clean then r.clean_streak+1 else 0 end;
  r.clean_losses:=case when not clean then 0 else r.clean_losses+(result='loss')::int end;
@@ -61,7 +62,7 @@ begin
  end if;
  insert into endzone_private.endzone_trait_records(player_kind,user_id,slot) values(new.player_kind,ku,ks) on conflict do nothing;
  select * into r from endzone_private.endzone_trait_records where player_kind=new.player_kind and user_id=ku and slot=ks for update;
- r:=endzone_private.endzone_next_trait_record(r,e,result);
+ r:=endzone_private.endzone_next_trait_record(r,e,result,endzone_private.endzone_match_coach_rank(new.match_id,new.team,'Mentor'));
  update endzone_private.endzone_trait_records set heat=r.heat,dq_score=r.dq_score,clean_streak=r.clean_streak,clean_losses=r.clean_losses,traits=r.traits,matches=r.matches,
   last_match=new.match_id,updated_at=clock_timestamp() where player_kind=new.player_kind and user_id=ku and slot=ks;
  return null;
@@ -104,7 +105,7 @@ begin
  select * into m from endzone_private.endzone_morale where player_kind='athlete' and user_id=u and slot=p_slot;
  return jsonb_build_object('morale',coalesce(m.morale,70),'matches',coalesce(m.matches,0),'traits',to_jsonb(endzone_private.endzone_player_traits('athlete',u,p_slot)));
 end$$;
-revoke all on function endzone_private.endzone_next_trait_record(endzone_private.endzone_trait_records,jsonb,text),endzone_private.endzone_player_traits(text,uuid,int),
+revoke all on function endzone_private.endzone_next_trait_record(endzone_private.endzone_trait_records,jsonb,text,int),endzone_private.endzone_player_traits(text,uuid,int),
  endzone_private.endzone_traits_after_receipt() from public,anon,authenticated;
 do $$begin if exists(select 1 from pg_roles where rolname='service_role') then
  execute 'revoke all on endzone_private.endzone_trait_records from service_role';

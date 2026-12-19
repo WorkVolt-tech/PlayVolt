@@ -21,11 +21,18 @@ create table endzone_private.endzone_morale(
 alter table endzone_private.endzone_morale enable row level security;
 revoke all on endzone_private.endzone_morale from public,anon,authenticated;
 
-create function endzone_private.endzone_next_morale(p_prior int,p_result text,p_plays int) returns int
+-- p_culture: the coach's Culture Architect rank (Step 48), softens a loss by 1 per rank.
+create function endzone_private.endzone_next_morale(p_prior int,p_result text,p_plays int,p_culture int default 0) returns int
 language sql immutable set search_path='' as $$
  select greatest(0,least(100,m+case when m>70 then -1 when m<70 then 1 else 0 end)) from
- (select p_prior+case p_result when 'win' then 4 when 'loss' then -3 else 0 end
+ (select p_prior+case p_result when 'win' then 4 when 'loss' then -3+greatest(0,least(3,p_culture)) else 0 end
   +case when p_result='none' then 0 when p_plays>=5 then 1 when p_plays=0 then -1 else 0 end m) x
+$$;
+-- A team's coach skill rank as frozen in the match snapshot (Step 48), 0–3.
+create function endzone_private.endzone_match_coach_rank(p_match uuid,p_team text,p_skill text) returns int
+language sql stable security definer set search_path='' as $$
+ select greatest(0,least(3,coalesce((select case when jsonb_typeof(snapshot->'leadership'->p_team->'skills'->p_skill)='number' then (snapshot->'leadership'->p_team->'skills'->>p_skill)::int end
+  from endzone_private.endzone_match_rosters where match_id=p_match),0)))
 $$;
 -- Morale key: athletes by (account, slot); AI by the identity currently in (coach, roster slot).
 create function endzone_private.endzone_morale_key(p_kind text,p_user uuid,p_slot int,out k_user uuid,out k_slot int)
@@ -62,7 +69,7 @@ begin
  end if;
  insert into endzone_private.endzone_morale(player_kind,user_id,slot) values(new.player_kind,ku,ks) on conflict do nothing;
  select morale into prior from endzone_private.endzone_morale where player_kind=new.player_kind and user_id=ku and slot=ks for update;
- update endzone_private.endzone_morale set morale=endzone_private.endzone_next_morale(prior,result,new.plays),matches=matches+1,last_match=new.match_id,updated_at=clock_timestamp()
+ update endzone_private.endzone_morale set morale=endzone_private.endzone_next_morale(prior,result,new.plays,endzone_private.endzone_match_coach_rank(new.match_id,new.team,'Culture Architect')),matches=matches+1,last_match=new.match_id,updated_at=clock_timestamp()
   where player_kind=new.player_kind and user_id=ku and slot=ks;
  return null;
 end$$;
@@ -94,7 +101,7 @@ begin
   where p.user_id=u),'[]'::jsonb);
 end$$;
 create function public.endzone_squad_morale() returns jsonb language sql stable security invoker set search_path='' as $$select endzone_private.endzone_squad_morale()$$;
-revoke all on function endzone_private.endzone_next_morale(int,text,int),endzone_private.endzone_morale_key(text,uuid,int),endzone_private.endzone_player_morale(text,uuid,int),endzone_private.endzone_squad_morale(),public.endzone_squad_morale(),endzone_private.endzone_snapshot_morale(jsonb),endzone_private.endzone_snapshot_personality(jsonb),
+revoke all on function endzone_private.endzone_next_morale(int,text,int,int),endzone_private.endzone_match_coach_rank(uuid,text,text),endzone_private.endzone_morale_key(text,uuid,int),endzone_private.endzone_player_morale(text,uuid,int),endzone_private.endzone_squad_morale(),public.endzone_squad_morale(),endzone_private.endzone_snapshot_morale(jsonb),endzone_private.endzone_snapshot_personality(jsonb),
  endzone_private.endzone_morale_after_receipt(),endzone_private.endzone_athlete_morale(int),public.endzone_athlete_morale(int) from public,anon,authenticated;
 grant execute on function endzone_private.endzone_athlete_morale(int),public.endzone_athlete_morale(int),endzone_private.endzone_squad_morale(),public.endzone_squad_morale() to authenticated;
 do $$begin if exists(select 1 from pg_roles where rolname='service_role') then

@@ -8,7 +8,9 @@ export const SKILL_TREES={
  finance:['Budget Planner','Salary Architect','Business Mind','Investment Expert','Contract Specialist','Financial Empire'],
  recruitment:['Talent Spotter','Potential Reader','Negotiator','Hidden Gem','International Scout','Draft Master'],
  development:['Training Specialist','Rookie Developer','Recovery Expert','Position Mentor','Skill Instructor','Superstar Maker'],
- leadership:['Motivator','Team Builder','Discipline Master','Pressure Manager','Locker Room Leader','Championship Mentality']
+ leadership:['Motivator','Team Builder','Discipline Master','Pressure Manager','Locker Room Leader','Championship Mentality'],
+ // People Management (Step 48): the owner-requested skills not already covered by leadership.
+ people:['Authority','Anger Management','Mediator','Mental Preparation','Mentor','Culture Architect']
 } as const;
 export type Tree=keyof typeof SKILL_TREES;
 export type Skill=typeof SKILL_TREES[Tree][number];
