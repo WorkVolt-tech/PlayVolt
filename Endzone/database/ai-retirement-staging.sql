@@ -86,6 +86,10 @@ end$$;
 -- monotonic so old match/medical requests cannot mutate the rookie.
 alter table endzone_private.endzone_health_events drop constraint endzone_health_events_event_kind_check,
  add constraint endzone_health_events_event_kind_check check(event_kind in ('exposure','rest','recovery','clearance','identity_reset'));
+-- Youth academy hook (Step 42): 0 here, replaced in facilities-staging.sql.
+create function endzone_private.endzone_rookie_rating_bonus(p_user uuid) returns int
+language sql stable security definer set search_path='' as $$select 0$$;
+revoke all on function endzone_private.endzone_rookie_rating_bonus(uuid) from public,anon,authenticated;
 create function endzone_private.endzone_replace_retired_ai(p_slot int,p_identity uuid,p_revision bigint,p_request uuid) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare u uuid:=endzone_private.recruitment_account();f public.endzone_franchises%rowtype;r public.endzone_roster_players%rowtype;a endzone_private.endzone_ai_sponsor_profiles%rowtype;fresh endzone_private.endzone_ai_sponsor_profiles%rowtype;
@@ -119,7 +123,7 @@ begin
   new_name:=null;
  end loop;
  if new_name is null then raise exception 'ROOKIE_NAME_UNAVAILABLE';end if;
- new_rating:=50+mod(get_byte(uuid_send(seed),2),16);
+ new_rating:=50+mod(get_byte(uuid_send(seed),2),16)+endzone_private.endzone_rookie_rating_bonus(u);
  new_salary:=endzone_private.endzone_ai_market_salary(r.position,new_rating,0);
  select coalesce(sum(p.salary_cents),0),coalesce(sum(p.salary_cents) filter(where not exists(select 1 from endzone_private.endzone_contracts c where c.coach_user=u and c.roster_slot=p.slot and c.closed_at is null)),0)
  into payroll,ai_payroll from public.endzone_roster_players p where p.user_id=u;

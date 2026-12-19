@@ -33,7 +33,7 @@ end$$;
 do $$declare s jsonb;b bigint;begin
  -- Facilities: four at level 1 with server-quoted next cost.
  s:=public.endzone_facilities_snapshot();
- if jsonb_array_length(s)<>4 or s->0->>'facility'<>'medical-center' or (s->0->>'level')::int<>1 or (s->0->>'nextCostCents')::bigint<>60000000 or (s->3->>'nextCostCents')::bigint<>40000000 then raise exception 'facility snapshot %',s;end if;
+ if jsonb_array_length(s)<>7 or s->6->>'facility'<>'youth-academy' or (s->4->>'nextCostCents')::bigint<>80000000 or s->0->>'facility'<>'medical-center' or (s->0->>'level')::int<>1 or (s->0->>'nextCostCents')::bigint<>60000000 or (s->3->>'nextCostCents')::bigint<>40000000 then raise exception 'facility snapshot %',s;end if;
  select balance_cents into b from public.endzone_franchises where user_id=auth.uid();
  if public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000001','medical-center',1)<>2 then raise exception 'upgrade';end if;
  if (select balance_cents from public.endzone_franchises where user_id=auth.uid())<>b-60000000 then raise exception 'upgrade cost';end if;
@@ -43,7 +43,7 @@ do $$declare s jsonb;b bigint;begin
  begin perform public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000002','medical-center',1);raise exception 'stale accepted';exception when others then if sqlerrm<>'STALE_FACILITY_LEVEL' then raise;end if;end;
  if public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000003','medical-center',2)<>3 then raise exception 'second upgrade';end if;
  if (select balance_cents from public.endzone_franchises where user_id=auth.uid())<>b-60000000-75000000 then raise exception 'level 2 cost';end if;
- begin perform public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000004','stadium',1);raise exception 'unknown facility';exception when others then if sqlerrm<>'INVALID_FACILITY' then raise;end if;end;
+ begin perform public.endzone_upgrade_facility('f2000000-0000-4000-8000-000000000004','pool',1);raise exception 'unknown facility';exception when others then if sqlerrm<>'INVALID_FACILITY' then raise;end if;end;
  s:=public.endzone_facilities_snapshot();
  if (s->0->>'level')::int<>3 or (s->1->>'level')::int<>1 then raise exception 'levels %',s;end if;
 end$$;
@@ -109,7 +109,7 @@ do $$declare u uuid:='10000000-0000-4000-8000-000000000001';j jsonb;again jsonb;
  update endzone_private.endzone_staff set xp=18050,expires_at=hired_at+interval '1 second' where user_id=u and role='physical-trainer';
  update endzone_private.endzone_staff set hired_at=hired_at-interval '1 day',expires_at=hired_at-interval '1 day'+interval '1 second' where user_id=u and role='physical-trainer';
  j:=endzone_private.endzone_capture_match_rosters('40000000-0000-4000-8000-000000000098',u,'10000000-0000-4000-8000-000000000002');
- if j->'support'<>jsonb_build_object('home',jsonb_build_object('medicalLevel',4,'trainerLevel',1,'medicalCenter',20,'gym',1),'away',jsonb_build_object('medicalLevel',1,'trainerLevel',1,'medicalCenter',1,'gym',1))
+ if j->'support'<>jsonb_build_object('home',jsonb_build_object('medicalLevel',4,'trainerLevel',1,'medicalCenter',20,'gym',1,'lockerRoom',1),'away',jsonb_build_object('medicalLevel',1,'trainerLevel',1,'medicalCenter',1,'gym',1,'lockerRoom',1))
  then raise exception 'support snapshot %',j->'support';end if;
  -- Later changes only affect the next match: a retry returns the frozen snapshot.
  update endzone_private.endzone_facilities set level=5 where user_id=u and facility='medical-center';
@@ -157,5 +157,45 @@ reset role;
 do $$begin
  if (select xp from endzone_private.endzone_staff where user_id='10000000-0000-4000-8000-000000000001' and role='physical-trainer' and dismissed_at is null and expires_at>clock_timestamp())<>28 then raise exception 'trainer XP';end if;
  if (select awarded_xp from public.endzone_athlete_training where request_id='f3000000-0000-4000-8000-000000000002')<>59 then raise exception 'receipt XP';end if;
+end$$;
+-- Step 42: stadium ticket income (league home games only, once, not for no-contests),
+-- locker room in snapshots, youth academy rookie bonus.
+do $$declare u uuid:='10000000-0000-4000-8000-000000000001';v uuid:='10000000-0000-4000-8000-000000000002';b bigint;fm jsonb:='{"phase":"finished","quarter":4,"seconds":0,"playNumber":80,"score":{"home":7,"away":3}}';j jsonb;begin
+ -- The earlier challenge match paid no tickets.
+ if exists(select 1 from public.endzone_financial_ledger where kind='ticket_income') then raise exception 'challenge paid tickets';end if;
+ -- Two league fixtures (rows inserted directly; insert-time guard and notice triggers bypassed).
+ set local session_replication_role=replica;
+ insert into endzone_private.endzone_league_seasons(season_id,name) values('50000000-0000-4000-8000-000000000042','Ticket test season');
+ insert into endzone_private.endzone_season_fixtures(match_id,season_id,round_no,not_before,home_user,away_user) values
+  ('40000000-0000-4000-8000-000000000097','50000000-0000-4000-8000-000000000042',1,clock_timestamp()-interval '1 hour',u,v),
+  ('40000000-0000-4000-8000-000000000096','50000000-0000-4000-8000-000000000042',2,clock_timestamp()-interval '1 hour',u,v);
+ set local session_replication_role=origin;
+ insert into endzone_private.endzone_facilities(user_id,facility,level) values(u,'stadium',10),(u,'locker-room',20) on conflict(user_id,facility) do update set level=excluded.level;
+ j:=endzone_private.endzone_capture_match_rosters('40000000-0000-4000-8000-000000000097',u,v);
+ if (j->'support'->'home'->>'lockerRoom')::int<>20 then raise exception 'locker room not frozen';end if;
+ select balance_cents into b from public.endzone_franchises where user_id=u;
+ perform endzone_private.settle_career_franchises('40000000-0000-4000-8000-000000000097',u,v,fm);
+ insert into endzone_private.endzone_registered_match_receipts(match_id,final_match,player_results) values('40000000-0000-4000-8000-000000000097',fm,'[]');
+ perform endzone_private.endzone_close_match_rosters('40000000-0000-4000-8000-000000000097',false);
+ -- Stadium level 10: $150,000 + $307,585 (shared/facilities.ts ticketIncomeCents).
+ if (select amount_cents from public.endzone_financial_ledger where user_id=u and entry_id='40000000-0000-4000-8000-000000000097')<>45758500 then raise exception 'ticket amount';end if;
+ if (select balance_cents from public.endzone_franchises where user_id=u)-b<>45758500 then raise exception 'ticket balance %',(select balance_cents from public.endzone_franchises where user_id=u)-b;end if;
+ if exists(select 1 from public.endzone_financial_ledger where user_id=v and kind='ticket_income') then raise exception 'away team paid';end if;
+ perform endzone_private.endzone_close_match_rosters('40000000-0000-4000-8000-000000000097',false);
+ if (select count(*) from public.endzone_financial_ledger where kind='ticket_income')<>1 then raise exception 'tickets paid twice';end if;
+ -- A medical no-contest pays nothing.
+ perform endzone_private.endzone_capture_match_rosters('40000000-0000-4000-8000-000000000096',u,v);
+ perform endzone_private.settle_career_franchises('40000000-0000-4000-8000-000000000096',u,v,fm||'{"medicalNoContest":true}');
+ insert into endzone_private.endzone_registered_match_receipts(match_id,final_match,player_results) values('40000000-0000-4000-8000-000000000096',fm||'{"medicalNoContest":true}','[]');
+ perform endzone_private.endzone_close_match_rosters('40000000-0000-4000-8000-000000000096',false);
+ if (select count(*) from public.endzone_financial_ledger where kind='ticket_income')<>1 then raise exception 'no-contest paid tickets';end if;
+ -- (Earlier steps set the balance directly, so compare movements: only the ticket entry moved both.)
+ if (select balance_cents from public.endzone_franchises where user_id=u)-b<>(select sum(amount_cents) from public.endzone_financial_ledger where user_id=u and kind='ticket_income') then raise exception 'ledger does not match balance movement';end if;
+ -- Parity with shared/facilities.ts.
+ if endzone_private.endzone_ticket_income_cents(1)<>15000000 or endzone_private.endzone_ticket_income_cents(2)<>20400000 or endzone_private.endzone_ticket_income_cents(20)<>56033700 then raise exception 'ticket parity';end if;
+ if endzone_private.endzone_rookie_rating_bonus(v)<>0 then raise exception 'academy level 1';end if;
+ insert into endzone_private.endzone_facilities(user_id,facility,level) values(u,'youth-academy',20),(v,'youth-academy',10) on conflict(user_id,facility) do update set level=excluded.level;
+ if endzone_private.endzone_rookie_rating_bonus(u)<>7 or endzone_private.endzone_rookie_rating_bonus(v)<>5 then raise exception 'academy bonus';end if;
+ if endzone_private.endzone_facility_upgrade_cost('stadium',19)<>4440892100 or endzone_private.endzone_facility_upgrade_cost('locker-room',1)<>35000000 then raise exception 'new cost parity';end if;
 end$$;
 rollback;

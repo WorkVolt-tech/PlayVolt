@@ -31,7 +31,7 @@ export function advanceStaff(s:Staff,event:{ordinal:number;kind:'match-medical'|
 }
 export type StaffSupport={medicalLevel:number;trainerLevel:number;
  /** Franchise facility levels frozen at roster capture (P13 Step 40); absent = level 1. */
- medicalCenter?:number;gym?:number};
+ medicalCenter?:number;gym?:number;lockerRoom?:number};
 export function staffSupport(staff:readonly Staff[]):StaffSupport{
  const level=(role:StaffRole)=>Math.max(1,...staff.filter(s=>s.role===role&&s.contractWeeks>0).map(s=>{if(!integer(s.level,1,20))throw Error('INVALID_STAFF_LEVEL');return s.level;}));
  return {medicalLevel:level('medical'),trainerLevel:level('physical-trainer')};

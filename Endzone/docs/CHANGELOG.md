@@ -220,3 +220,6 @@
 ## 0.1.69 — Training grounds and staff experience (Step 41)
 - Athletes under contract earn more XP from film study and workouts when their team has better training grounds (up to 59 instead of 50 at level 20). Medical staff gain experience from every career match their team plays, and physical trainers from every training session of the team's athletes, so staff level up over time.
 
+## 0.1.70 — Stadium, locker room and youth academy (Step 42)
+- Three new facilities. The stadium earns ticket money for every home league game ($150k, up to about $560k at level 20). The locker room makes your players more disciplined in matches (up to +4, fewer penalties). The youth academy makes the rookies who replace retiring AI players better (up to +7 rating). Ticket income shows in the finance history.
+

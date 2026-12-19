@@ -201,9 +201,9 @@ export class RegisteredMatchController {
    const round=s.football.playNumber+1,offense=s.football.possession;
    const attacks=availableAttacks(s.football);
    if(!attacks.length)return false;
-   const lineup=chooseCareerLineup(s.football,s.career.rosters);
+   const lineup=chooseCareerLineup(s.football,s.career.rosters,undefined,s.career.support);
    const ratings=(id:string)=>lineup.find(p=>p.slot===id)?.ratings;
-   const kicker=chooseCareerLineup(s.football,s.career.rosters,'field-goal').find(p=>p.slot==='O1')?.ratings;
+   const kicker=chooseCareerLineup(s.football,s.career.rosters,'field-goal',s.career.support).find(p=>p.slot==='O1')?.ratings;
    const aiSeed=(Math.imul(round,0x9e3779b9)^s.football.ball*100^s.football.seconds)>>>0;
    const attack=chooseCoachAttack(s.football,aiSeed,{qb:ratings('O1'),rb:ratings('O2'),receiver:ratings('O8'),kicker},attacks);
    const defense=chooseCoachDefense(s.football,aiSeed^0x444546,{coverage:ratings('D8')?.skill,tackling:ratings('D5')?.skill});

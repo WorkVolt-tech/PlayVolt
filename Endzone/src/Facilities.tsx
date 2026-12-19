@@ -46,6 +46,6 @@ export function Facilities({lang,userId,onBalanceChanged}:{lang:'en'|'fr';userId
     :<button disabled={busy||!!pending} onClick={()=>setConfirm(r.facility)}>{fr?'Améliorer au niveau':'Upgrade to level'} {r.level+1} · {money(r.nextCostCents)}</button>}
   </section>)}
   {pending&&<button disabled={busy} onClick={()=>void upgrade(pending)}>{fr?'Réessayer la même demande':'Retry same request'} · {facilityName(pending.facility,lang)}</button>}
-  <p role="status">{message}</p><small>{fr?'Le centre médical et la salle s’appliquent aux matchs de carrière (niveaux figés au début du match). Les terrains d’entraînement augmentent l’XP d’entraînement des athlètes sous contrat. Dépistage : effet à venir.':'Medical centre and gym apply to career matches (levels are frozen when a match starts). Training grounds boost the training XP of athletes under contract. Scouting: effect still to come.'}</small>
+  <p role="status">{message}</p><small>{fr?'Centre médical, salle et vestiaire : appliqués aux matchs de carrière (niveaux figés au début du match). Stade : billetterie pour chaque match local de ligue. Terrains : XP d’entraînement des athlètes sous contrat. Académie : recrues IA plus fortes. Dépistage : effet à venir.':'Medical centre, gym and locker room apply to career matches (levels are frozen when a match starts). Stadium: ticket income for each home league game. Training grounds: training XP for athletes under contract. Academy: stronger AI rookies. Scouting: effect still to come.'}</small>
   </>}</details>;
 }

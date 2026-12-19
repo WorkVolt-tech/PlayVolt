@@ -7,11 +7,13 @@
 -- receipts and a signed ledger entry. From Step 40 the medical centre and gym (with staff
 -- levels) are frozen into new match snapshots and applied by the match engine. From Step 41
 -- the training grounds boost contracted athletes' training XP and staff earn XP from their
--- work. Scouting effects are not applied.
+-- work. From Step 42 the stadium pays ticket income for home league games, the locker room
+-- adds match discipline and the youth academy raises AI rookie ratings. Scouting effects are
+-- not applied.
 begin;
 create table endzone_private.endzone_facilities(
  user_id uuid not null references public.endzone_franchises(user_id) on delete cascade,
- facility text not null check(facility in('medical-center','gym','training-grounds','scouting-department')),
+ facility text not null check(facility in('medical-center','gym','training-grounds','scouting-department','stadium','locker-room','youth-academy')),
  level int not null default 1 check(level between 1 and 20),
  updated_at timestamptz not null default clock_timestamp(),
  primary key(user_id,facility)
@@ -30,11 +32,11 @@ alter table endzone_private.endzone_facility_upgrades enable row level security;
 revoke all on endzone_private.endzone_facilities,endzone_private.endzone_facility_upgrades from public,anon,authenticated;
 -- Keeps every existing kind (latest prior change: staff-staging).
 alter table public.endzone_financial_ledger drop constraint endzone_financial_ledger_signed_amount,
- add constraint endzone_financial_ledger_signed_amount check((kind in ('opening_balance','trade_income','sponsorship_income') and amount_cents>=0) or (kind in ('signing_bonus','salary','severance','trade_expense','staff_contract','facility_upgrade') and amount_cents<=0));
+ add constraint endzone_financial_ledger_signed_amount check((kind in ('opening_balance','trade_income','sponsorship_income','ticket_income') and amount_cents>=0) or (kind in ('signing_bonus','salary','severance','trade_expense','staff_contract','facility_upgrade') and amount_cents<=0));
 
 create function endzone_private.endzone_facility_upgrade_cost(p_facility text,p_from int) returns bigint
 language sql immutable set search_path='' as $$
- select (round(case p_facility when 'medical-center' then 60000000 when 'gym' then 50000000 when 'training-grounds' then 45000000 when 'scouting-department' then 40000000 end
+ select (round(case p_facility when 'medical-center' then 60000000 when 'gym' then 50000000 when 'training-grounds' then 45000000 when 'scouting-department' then 40000000 when 'stadium' then 80000000 when 'locker-room' then 35000000 when 'youth-academy' then 50000000 end
   *power(1.25::numeric,p_from-1)/100)*100)::bigint
  where p_from between 1 and 19
 $$;
@@ -49,14 +51,14 @@ declare u uuid:=auth.uid();
 begin
  if u is null or coalesce(auth.jwt()->>'is_anonymous','false')='true' or not exists(select 1 from public.endzone_coaches where user_id=u) then raise exception 'COACH_REQUIRED';end if;
  return (select jsonb_agg(jsonb_build_object('facility',f,'level',l,'nextCostCents',endzone_private.endzone_facility_upgrade_cost(f,l)) order by o)
-  from (select f,o,endzone_private.endzone_facility_level(u,f) l from unnest(array['medical-center','gym','training-grounds','scouting-department']) with ordinality x(f,o)) t);
+  from (select f,o,endzone_private.endzone_facility_level(u,f) l from unnest(array['medical-center','gym','training-grounds','scouting-department','stadium','locker-room','youth-academy']) with ordinality x(f,o)) t);
 end$$;
 create function endzone_private.endzone_upgrade_facility(p_request uuid,p_facility text,p_from int) returns int
 language plpgsql security definer set search_path='' as $$
 declare u uuid:=auth.uid();f public.endzone_franchises%rowtype;prior endzone_private.endzone_facility_upgrades%rowtype;cur int;cost bigint;reserves bigint;restore_cash bigint;ai_payroll bigint;
 begin
  if u is null or coalesce(auth.jwt()->>'is_anonymous','false')='true' then raise exception 'COACH_REQUIRED';end if;
- if p_request is null or p_facility is null or p_facility not in('medical-center','gym','training-grounds','scouting-department') or p_from is null or p_from not between 1 and 20 then raise exception 'INVALID_FACILITY';end if;
+ if p_request is null or p_facility is null or p_facility not in('medical-center','gym','training-grounds','scouting-department','stadium','locker-room','youth-academy') or p_from is null or p_from not between 1 and 20 then raise exception 'INVALID_FACILITY';end if;
  select * into f from public.endzone_franchises where user_id=u for update;
  if not found then raise exception 'COACH_REQUIRED';end if;
  select * into prior from endzone_private.endzone_facility_upgrades where request_id=p_request;
@@ -88,7 +90,8 @@ language sql stable security definer set search_path='' as $$
   'medicalLevel',coalesce((select max(least(20,1+floor(sqrt(xp/50.0))::int)) from endzone_private.endzone_staff where user_id=p_user and role='medical' and dismissed_at is null and expires_at>clock_timestamp()),1),
   'trainerLevel',coalesce((select max(least(20,1+floor(sqrt(xp/50.0))::int)) from endzone_private.endzone_staff where user_id=p_user and role='physical-trainer' and dismissed_at is null and expires_at>clock_timestamp()),1),
   'medicalCenter',endzone_private.endzone_facility_level(p_user,'medical-center'),
-  'gym',endzone_private.endzone_facility_level(p_user,'gym'))
+  'gym',endzone_private.endzone_facility_level(p_user,'gym'),
+  'lockerRoom',endzone_private.endzone_facility_level(p_user,'locker-room'))
 $$;
 create or replace function endzone_private.endzone_capture_match_rosters(p_match uuid,p_home uuid,p_away uuid) returns jsonb
 language plpgsql security definer set search_path='' as $$
@@ -153,6 +156,35 @@ begin
  return null;
 end$$;
 create trigger endzone_staff_after_settle after update of status on endzone_private.endzone_match_rosters for each row execute function endzone_private.endzone_staff_after_settle();
+-- Step 42. Stadium: each settled home LEAGUE game (not challenges, so it cannot be farmed;
+-- not medical no-contests) pays the home team $150k + up to $450k by stadium level, once per
+-- match (ledger entry ID = match ID). Mirrors shared/facilities.ts ticketIncomeCents.
+create function endzone_private.endzone_ticket_income_cents(p_level int) returns bigint
+language sql immutable set search_path='' as $$
+ select 15000000+(round(45000000*(1-power(0.88::numeric,p_level-1))/100)*100)::bigint
+$$;
+create function endzone_private.endzone_ticket_income_after_settle() returns trigger
+language plpgsql security definer set search_path='' as $$
+declare amount bigint;
+begin
+ if new.status<>'settled' or old.status is not distinct from 'settled' then return null;end if;
+ if not exists(select 1 from endzone_private.endzone_season_fixtures where match_id=new.match_id) then return null;end if;
+ if not exists(select 1 from endzone_private.endzone_registered_match_receipts where match_id=new.match_id and coalesce((final_match->>'medicalNoContest')::boolean,false)=false) then return null;end if;
+ amount:=endzone_private.endzone_ticket_income_cents(endzone_private.endzone_facility_level(new.home_user,'stadium'));
+ perform 1 from public.endzone_franchises where user_id=new.home_user for update;
+ insert into public.endzone_financial_ledger(user_id,entry_id,kind,amount_cents,balance_after_cents)
+ select new.home_user,new.match_id,'ticket_income',amount,balance_cents+amount from public.endzone_franchises where user_id=new.home_user
+ on conflict do nothing;
+ if found then update public.endzone_franchises set balance_cents=balance_cents+amount where user_id=new.home_user;end if;
+ return null;
+end$$;
+create trigger endzone_ticket_income_after_settle after update of status on endzone_private.endzone_match_rosters for each row execute function endzone_private.endzone_ticket_income_after_settle();
+-- Youth academy: rookies replacing retired AI players gain up to +7 rating (round(8 × share)).
+create or replace function endzone_private.endzone_rookie_rating_bonus(p_user uuid) returns int
+language sql stable security definer set search_path='' as $$
+ select round(8*(1-power(0.88::numeric,endzone_private.endzone_facility_level(p_user,'youth-academy')-1)))::int
+$$;
+revoke all on function endzone_private.endzone_ticket_income_cents(int),endzone_private.endzone_ticket_income_after_settle(),endzone_private.endzone_rookie_rating_bonus(uuid) from public,anon,authenticated;
 revoke all on function endzone_private.endzone_training_reward(uuid,int,int),endzone_private.endzone_staff_work(uuid,text,int),endzone_private.endzone_staff_after_settle() from public,anon,authenticated;
 create function public.endzone_facilities_snapshot() returns jsonb language sql security invoker set search_path='' as $$select endzone_private.endzone_facilities_snapshot()$$;
 create function public.endzone_upgrade_facility(p_request uuid,p_facility text,p_from int) returns int language sql security invoker set search_path='' as $$select endzone_private.endzone_upgrade_facility(p_request,p_facility,p_from)$$;

@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Facilities fixture</title></head><body><main id="root"></main><script type="module">
 import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {Facilities} from '../src/Facilities.tsx';import {db} from '../src/db.ts';
 import {facilityUpgradeCost} from '../shared/facilities.ts';
-const F=window.facilityFixture={levels:{'medical-center':3,gym:1,'training-grounds':19,'scouting-department':20},balanceCalls:0,upgrades:[],failNext:null};
+const F=window.facilityFixture={levels:{'medical-center':3,gym:1,'training-grounds':19,'scouting-department':20,stadium:4,'locker-room':1,'youth-academy':5},balanceCalls:0,upgrades:[],failNext:null};
 const snapshot=()=>Object.entries(F.levels).map(([facility,level])=>({facility,level,nextCostCents:level===20?null:facilityUpgradeCost(facility,level)}));
 db.rpc=async (name,args)=>{
  if(name==='endzone_facilities_snapshot')return {data:snapshot(),error:null};

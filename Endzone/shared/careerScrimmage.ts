@@ -42,7 +42,7 @@ export function isBenched(p:CareerPlayer,m:Match):boolean{
  if(b.duration==='quarter')return b.quarter===m.quarter&&b.overtimePeriod===(m.overtimePeriod??0);
  return m.playNumber<(b.throughPlay??0);
 }
-export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack):Assignment[]{
+export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:CareerState['support']):Assignment[]{
  // Coach benching must never cause a medical forfeit. If injuries leave fewer
  // than eleven available, recall only the minimum number of healthy benched athletes.
  const recalled=new Set<string>();
@@ -76,7 +76,7 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack):
   const emergency=p.position!==slot.position;
   const factor=fatigueMultiplier(p.health)*(emergency?.65:1);
   const clutch=!emergency&&m.quarter===4&&m.seconds<=120&&Math.abs(m.score.home-m.score.away)<=8&&p.health.fatigue<85?matchSkillRank(p.ratings.skills,'Clutch Factor'):0;
-  const ratings:Rating={clutch,skills:emergency?undefined:p.ratings.skills,fatigue:p.health.fatigue,jumping:p.ratings.jumping,catching:p.ratings.catching,interception:p.ratings.interception,agility:p.ratings.agility,elusiveness:p.ratings.elusiveness,power:p.ratings.power,ballSecurity:p.ratings.ballSecurity,discipline:clampBehavior((p.ratings.discipline??70)+(p.behaviorProgress?.disciplineBonus??0)+(p.behavior?.focus??0)),composure:clampBehavior(clutch*2+(p.ratings.composure??70)+(p.behaviorProgress?.composureBonus??0)+(p.behavior?.focus??0)*.5-(p.behavior?.frustration??p.ratings.frustration??0)*.15),temperament:p.ratings.temperament??70,frustration:p.behavior?.frustration??p.ratings.frustration??0,speed:Math.max(1,p.ratings.speed*factor),acceleration:Math.max(1,p.ratings.acceleration*factor),strength:Math.max(1,p.ratings.strength*factor),skill:Math.max(1,p.ratings.skill*factor)};
+  const ratings:Rating={clutch,skills:emergency?undefined:p.ratings.skills,fatigue:p.health.fatigue,jumping:p.ratings.jumping,catching:p.ratings.catching,interception:p.ratings.interception,agility:p.ratings.agility,elusiveness:p.ratings.elusiveness,power:p.ratings.power,ballSecurity:p.ratings.ballSecurity,discipline:clampBehavior((p.ratings.discipline??70)+(p.behaviorProgress?.disciplineBonus??0)+matchFacilityEffects(support?.[slot.team]).disciplineBonus+(p.behavior?.focus??0)),composure:clampBehavior(clutch*2+(p.ratings.composure??70)+(p.behaviorProgress?.composureBonus??0)+(p.behavior?.focus??0)*.5-(p.behavior?.frustration??p.ratings.frustration??0)*.15),temperament:p.ratings.temperament??70,frustration:p.behavior?.frustration??p.ratings.frustration??0,speed:Math.max(1,p.ratings.speed*factor),acceleration:Math.max(1,p.ratings.acceleration*factor),strength:Math.max(1,p.ratings.strength*factor),skill:Math.max(1,p.ratings.skill*factor)};
   if(!emergency){
    const bonuses=specializationBoosts(p.position,p.specialization);
    for(const key of Object.keys(bonuses) as (keyof typeof bonuses)[])ratings[key]=Math.min(100,(ratings[key]??(key==='agility'||key==='jumping'?ratings.acceleration:key==='power'?ratings.strength:ratings.skill))+(bonuses[key]??0)*factor);
@@ -90,7 +90,7 @@ export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;def
  if(!Number.isFinite(restSeconds)||restSeconds<0||restSeconds>120)throw Error('INVALID_REST');
  const rested=(p:CareerPlayer,team:Team)=>{const health=restBetweenPlays(p.health,supportStamina(p.stamina,state.support?.[team]),restSeconds);if(restSeconds>=10&&p.health.fatigue>=65&&playOrdinal%4===0)health.fatigue=Math.max(0,health.fatigue-matchSkillRank(p.ratings.skills,'Second Wind')*1.5);return {...p,health};};
  const rosters:CareerRoster={home:state.rosters.home.map(p=>rested(p,'home')),away:state.rosters.away.map(p=>rested(p,'away'))};
- const lineup=chooseCareerLineup(m,rosters,o.attack);
+ const lineup=chooseCareerLineup(m,rosters,o.attack,state.support);
  for(const slot of lineup)if(slot.emergencyBenchRecall){const p=rosters[slot.team].find(p=>p.id===slot.athleteId)!;delete p.bench;}
  const ratings=Object.fromEntries(lineup.map(p=>[p.slot,p.ratings]));
  const replay=simulatePlay(m,o.attack,o.defense,o.seed,{ratings,trackContacts:true});

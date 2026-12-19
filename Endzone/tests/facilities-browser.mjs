@@ -14,6 +14,8 @@ try{
  await p.goto(url);await p.getByText('Facilities',{exact:true}).click();
  await p.getByText('Level 3/20',{exact:true}).waitFor();
  await p.getByText('Maximum level',{exact:true}).waitFor();
+ await p.getByText(/^Tickets per home league game: .*\d/).waitFor();
+ await p.getByText('Youth academy',{exact:true}).waitFor();
  // Two-step purchase: nothing is charged until Confirm.
  await p.getByRole('button',{name:/^Upgrade to level 2 · .*500,000$/}).click();
  assert.equal(await p.evaluate(()=>window.facilityFixture.upgrades.length),0);
@@ -33,7 +35,8 @@ try{
   const q=await browser.newPage({viewport});await q.route('https://**/*',r=>r.abort());await q.goto(url+'?lang=fr');
   await q.getByText('Installations',{exact:true}).click();await q.getByText('Niveau maximal',{exact:true}).waitFor();
   await q.getByText('Centre médical',{exact:true}).waitFor();
+  await q.getByText('Vestiaire',{exact:true}).waitFor();
   assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'facilities overflow '+viewport.width);
  }
- console.log('Facilities browser fixture passed: levels, confirm-before-charge, receipt, refusal message, max level, French, no overflow at 360/390/844');
+ console.log('Facilities browser fixture passed: seven facilities, levels, confirm-before-charge, receipt, refusal message, max level, French, no overflow at 360/390/844');
 }finally{await browser?.close();server.kill();}

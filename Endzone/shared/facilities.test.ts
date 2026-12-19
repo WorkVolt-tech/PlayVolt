@@ -12,22 +12,23 @@ describe('facility costs',()=>{
  it('rejects invalid levels and facilities',()=>{
   expect(()=>facilityUpgradeCost('gym',20)).toThrow('INVALID_FACILITY_LEVEL');
   expect(()=>facilityUpgradeCost('gym',0)).toThrow();
-  expect(()=>facilityUpgradeCost('stadium' as 'gym',1)).toThrow();
+  expect(()=>facilityUpgradeCost('pool' as 'gym',1)).toThrow();
   expect(facilityTotalCost('gym',1)).toBe(0);
  });
 });
 describe('facility effects',()=>{
  it('start at zero, rise with diminishing returns and never pass the caps',()=>{
   const zero=facilityEffects(baseFacilities());
-  expect(Object.values(zero).every(v=>v===0)).toBe(true);
+  expect({...zero,ticketIncomeCents:0}).toEqual({recoverySpeed:0,injuryRisk:0,stamina:0,trainingXp:0,scoutingPrecision:0,ticketIncomeCents:0,discipline:0,rookieRating:0});
+  expect(zero.ticketIncomeCents).toBe(15000000);
   const at=(l:number)=>facilityEffects({...baseFacilities(),'medical-center':l}).recoverySpeed;
   expect(at(2)).toBeGreaterThan(0);
   expect(at(11)-at(10)).toBeLessThan(at(2)-at(1));
-  const max=facilityEffects({'medical-center':20,gym:20,'training-grounds':20,'scouting-department':20});
+  const max=facilityEffects({'medical-center':20,gym:20,'training-grounds':20,'scouting-department':20,stadium:20,'locker-room':20,'youth-academy':20});
   for(const k of Object.keys(EFFECT_CAPS) as (keyof typeof EFFECT_CAPS)[]){expect(max[k]).toBeGreaterThan(0);expect(max[k]).toBeLessThanOrEqual(EFFECT_CAPS[k]);}
  });
  it('gives the match engine only medical centre and gym effects, none at level 1',()=>{
-  expect(matchFacilityEffects()).toEqual({injuryReduction:0,recoveryReduction:0,staminaBonus:0});
+  expect(matchFacilityEffects()).toEqual({injuryReduction:0,recoveryReduction:0,staminaBonus:0,disciplineBonus:0});
   const top=matchFacilityEffects({medicalCenter:20,gym:20});
   expect(top.injuryReduction).toBeGreaterThan(.13);expect(top.injuryReduction).toBeLessThanOrEqual(EFFECT_CAPS.injuryRisk);
   expect(top.recoveryReduction).toBeLessThanOrEqual(EFFECT_CAPS.recoverySpeed);expect(top.staminaBonus).toBeLessThanOrEqual(EFFECT_CAPS.stamina);
@@ -73,6 +74,29 @@ describe('training grounds and staff work (Step 41)',()=>{
  it('one unit of staff work is 28 XP at potential 70, as the database awards it',()=>{
   const {staff}=hireStaff('s','medical',[],10**10);
   expect(advanceStaff(staff,{ordinal:1,kind:'match-medical',units:1}).xp).toBe(28);
+ });
+});
+
+import {chooseCareerLineup,newCareerState,aiCareerRoster} from './careerScrimmage';
+import {makeStartingRoster} from './coachRoster';
+import {settle,createMatch} from './football';
+describe('stadium, locker room and youth academy (Step 42)',()=>{
+ it('stadium tickets, locker discipline and academy rookie bonus match the database values',()=>{
+  const at=(l:number)=>facilityEffects({...baseFacilities(),stadium:l,'locker-room':l,'youth-academy':l});
+  expect([1,2,10,20].map(l=>at(l).ticketIncomeCents)).toEqual([15000000,20400000,45758500,56033700]);
+  expect([1,10,20].map(l=>at(l).rookieRating)).toEqual([0,5,7]);
+  expect(at(20).discipline).toBe(4);
+ });
+ it('the locker room adds discipline to every player in the lineup, only for its own team',()=>{
+  const st=newCareerState({home:aiCareerRoster('home-franchise',makeStartingRoster()),away:aiCareerRoster('away-franchise',makeStartingRoster())});
+  const m=settle(createMatch(),{kind:'kickoff',spot:25,elapsed:0}).match;
+  const plain=chooseCareerLineup(m,st.rosters);
+  const boosted=chooseCareerLineup(m,st.rosters,undefined,{home:{medicalLevel:1,trainerLevel:1,lockerRoom:20},away:{medicalLevel:1,trainerLevel:1}});
+  for(const [i,p] of plain.entries()){
+   const d=(boosted[i].ratings.discipline??0)-(p.ratings.discipline??0);
+   expect(d).toBe(p.team==='home'&&(p.ratings.discipline??0)<=96?4:p.team==='home'?d:0);
+  }
+  expect(plain.some(p=>p.team==='home')).toBe(true);
  });
 });
 
