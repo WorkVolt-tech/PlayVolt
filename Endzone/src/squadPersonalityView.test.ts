@@ -14,4 +14,11 @@ describe('squad personality view',()=>{
   expect(h.list[0].traits[0].label).toBe('Hothead');
   expect(h).toMatchObject({hotheads:1,leaders:2});
  });
+ it('includes earned traits for anyone, human athletes too, and counts earned hotheads (Step 47)',()=>{
+  const h=personaHighlights([row(1,{leadership:95}),{...row(2),traits:['Professional']},{...row(4,{},true),traits:['Hothead']}],'fr');
+  expect(h.list.map(r=>r.slot)).toEqual([4,1,2]);
+  expect(h.list[0].earned[0]).toEqual({trait:'Hothead',label:'Tête brûlée',positive:false});
+  expect(h.hotheads).toBe(1);
+  expect(validPersonaSquad([{...row(1),traits:['Diva']}])).toBe(false);
+ });
 });

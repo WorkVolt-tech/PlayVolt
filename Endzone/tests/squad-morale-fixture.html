@@ -3,8 +3,8 @@ import React from 'react';import {createRoot} from 'react-dom/client';import '..
 const pos=['QB','RB','WR','WR','TE','OL','OL','OL','OL','OL','DL','DL','DL','DL','LB','LB','LB','CB','CB','S','S','K','P','QB','RB','WR','TE','OL','DL','LB','CB','S'];
 const squad=pos.map((position,i)=>({slot:i+1,name:i===0?'Jordan "Lightning" Featherstonehaugh-Smythe':'Player '+(i+1),position,depth:1,human:i===4,morale:[34,48,72,90,55][i%5]}));
 const neutral=()=>({discipline:70,composure:70,temperament:70,professionalism:70,focus:70,respect:70,ambition:70,loyalty:70,leadership:70,adaptability:70});
-const personas=squad.map((r,i)=>({slot:r.slot,name:r.name,position:r.position,human:r.human,personality:{...neutral(),...(i%7===0?{temperament:42,discipline:47}:i%7===3?{leadership:94}:{})}}));
-db.rpc=async name=>name==='endzone_squad_personality'?{data:personas,error:null}:name==='endzone_squad_morale'?{data:squad,error:null}:name==='endzone_athlete_morale'?{data:{morale:74,matches:12},error:null}:{data:null,error:{code:'PGRST202',message:'missing'}};
+const personas=squad.map((r,i)=>({slot:r.slot,name:r.name,position:r.position,human:r.human,personality:{...neutral(),...(i%7===0?{temperament:42,discipline:47}:i%7===3?{leadership:94}:{})},...(i===4?{traits:['Professional','Resilient']}:i===9?{traits:['Hothead']}:{})}));
+db.rpc=async name=>name==='endzone_squad_personality'?{data:personas,error:null}:name==='endzone_squad_morale'?{data:squad,error:null}:name==='endzone_athlete_morale'?{data:{morale:74,matches:12,traits:['Resilient']},error:null}:{data:null,error:{code:'PGRST202',message:'missing'}};
 const lang=new URLSearchParams(location.search).get('lang')==='fr'?'fr':'en';
 createRoot(document.getElementById('root')).render(React.createElement(React.Fragment,null,React.createElement(SquadMorale,{lang,userId:'u'}),React.createElement(SquadPersonality,{lang,userId:'u'}),React.createElement(AthleteMorale,{lang,slot:1})));
 </script></body></html>

@@ -103,4 +103,10 @@ describe('coach leadership effects',()=>{
   expect(validLeadership({...expert,skills:{Motivator:4}})).toBe(false);
   expect(s.rosters.home[0].behavior?.morale).toBe(60);
  });
+ it('a Professional (earned trait) takes coaching better (Step 47)',()=>{
+  const reaction=(evolving?:('Professional')[])=>{const s=setup(),m={...start(),playNumber:0},p=s.rosters.home[0];
+   p.behavior={frustration:30,flags:0,personalFlags:0,deliberateFlags:0,recent:[],morale:70,trust:60};if(evolving)p.evolving=evolving;
+   return intervene(s,m,'home',baselineLeadership(),{requestId:'professional-01',athleteId:p.id,afterPlay:0,action:'calm-down'}).receipt.reaction;};
+  expect(reaction()).toBe('neutral');expect(reaction(['Professional'])).toBe('receptive');
+ });
 });

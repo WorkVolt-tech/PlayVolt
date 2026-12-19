@@ -226,6 +226,11 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.75 — Traits earned on the field (Step 47)
+- Players now earn traits from how they actually play: Professional after a long run of clean games, Resilient for keeping it clean through losses, Hothead for repeated personal fouls, and Troublemaker for getting ejected.
+- Traits can be lost again: a hothead who cools down sheds the label, and one dirty game ends a Professional streak.
+- Earned traits show with a ★ on the coach's Personalities panel and on your athlete's morale card.
+
 ## 0.1.74 — Player personalities (Step 46)
 - Every AI player now has their own personality: some are disciplined and calm, others are hotheads who draw more flags and react badly to a reprimand.
 - Coaches get a Personalities panel showing their hotheads, natural leaders and other standout traits.

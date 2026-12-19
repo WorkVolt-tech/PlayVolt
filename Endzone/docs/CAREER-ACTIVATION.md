@@ -89,6 +89,9 @@ facilities-staging.sql: three more facilities (stadium $800k, locker room $350k,
 ## Scouting department (Step 43)
 ai-free-agent-negotiation-staging.sql: the latest endzone_ai_free_agent_quote applies stub endzone_scouting_discount_pct() (0). facilities-staging.sql replaces it: the calling coach's (auth.uid()) scouting level gives round(10 × (1 − 0.88^(level − 1)))% off the asking price (0/1/4/7/9% at levels 1/2/5/10/20), rounded up to whole dollars, minimum $10,000. Quotes, offers (90% counter floor) and signing all run inside the same coach's request, so they agree; other coaches, athletes and signed-out callers pay full price.
 
+## Evolving traits (Step 47)
+Apply `evolving-traits-staging.sql` after `personality-staging.sql`. Adds private table `endzone_trait_records` (RLS on, no client grants) and an after-insert trigger on `endzone_match_player_receipts`; replaces `endzone_snapshot_personality`, `endzone_squad_personality` and `endzone_athlete_morale`. Verify after applying: after a settled match, players with ≥5 plays have a trait record; a captured roster includes an `evolving` key.
+
 ## Personality (Step 46)
 Apply `personality-staging.sql` after `morale-staging.sql` (which now defines the `endzone_snapshot_personality` stub). No tables; functions only. Grants: `endzone_squad_personality()` to authenticated. Verify after applying: a newly captured match roster has a `personality` key with one entry per player; an athlete calling `endzone_squad_personality()` gets COACH_REQUIRED.
 

@@ -580,6 +580,14 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-19 — Evolving traits (Step 47, personality & morale model)
+- `evolving-traits-staging.sql` (after personality): table `endzone_private.endzone_trait_records` keyed like morale; trigger on `endzone_match_player_receipts` reads that player's `behaviorEvidence` from the trusted receipt payload (skips if missing/mismatched plays, <5 plays, or medical no-contest).
+- Rules (mirrored in `shared/evolvingTraits.ts`): Hothead heat = 0.8×heat + 3×personal + 4×deliberate + 8×ejection (earn ≥10, keep ≥5); Troublemaker ejection score 0.85×s + ejection (earn ≥1.6, keep ≥0.8); Professional after 10 straight clean matches (lost on the first unclean one; not while Hothead); Resilient after 3 losses played clean (lost on an unclean match).
+- Snapshot gains `evolving: {id: [traits]}` (only players with traits); `adaptLockedRoster` validates (INVALID_EVOLVING_TRAITS) and applies Hothead −8 temperament, Troublemaker −6 discipline, Resilient +4 composure. Professional only adds +6 to coach-intervention reception.
+- `endzone_squad_personality()` rows gain `traits`; `endzone_athlete_morale()` gains `traits`. UI shows ★ chips (coach panel ranks earned negative traits first; athlete morale card).
+- `database/tests/morale.sql` owner-read check now compares fields, not the whole object (the read gained `traits`).
+- Still staged only; nothing applied to the shared DB.
+
 ### 2026-12-19 — Slow-changing personality (Step 46, personality & morale model)
 - `personality-staging.sql` (after morale): ten 0–100 traits. AI profiles come from md5(identity:trait) → 40 + two bytes mod 31 (40–100, mean 70), so they are fixed per AI person, follow that person, and need no table. Human athletes: 70 on every trait.
 - `morale-staging.sql` now calls a stub `endzone_snapshot_personality` inside the morale snapshot; the personality file overrides it to add `personality: {id: {discipline, composure, temperament}}` to captured rosters.

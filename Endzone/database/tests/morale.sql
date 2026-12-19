@@ -61,7 +61,7 @@ end$$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
 do $$begin
- if public.endzone_athlete_morale(1)<>'{"morale":73,"matches":2}'::jsonb then raise exception 'owner read %',public.endzone_athlete_morale(1);end if;
+ if public.endzone_athlete_morale(1)->>'morale'<>'73' or public.endzone_athlete_morale(1)->>'matches'<>'2' then raise exception 'owner read %',public.endzone_athlete_morale(1);end if;
  begin perform public.endzone_athlete_morale(2);raise exception 'other slot';exception when others then if sqlerrm<>'ATHLETE_REQUIRED' then raise;end if;end;
 end$$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);

@@ -1,6 +1,7 @@
 // Trusted server adapter; never expose snapshot bindings as public replay data.
 import {startingMorale,validMorale} from '../shared/morale';
 import {validMatchPersonality,type MatchPersonality} from '../shared/personality';
+import {validEvolvingTraits,evolvingRatingEffects,type EvolvingTrait} from '../shared/evolvingTraits';
 import {positions,positionAttributes,attributeCap,type Position} from '../shared/athleteProgress';
 import {validMatchSkills,validMatchSpecialization,type MatchSpecialization,type MatchSkills} from '../shared/athleteSkills';
 import {TRAITS,type Trait} from '../shared/athleteTraining';
@@ -17,7 +18,8 @@ import type {Team} from '../shared/football';
 export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;age?:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null;specialization?:number|null;specializationRank?:number|null;equipment?:unknown;aiSponsorGear?:unknown;aiOwnedGear?:unknown;aiName?:string|null;aiSkinTone?:string|null;aiLifestyle?:{personality:Personality;inputs:LifestyleInputs}|null;lifestyle?:{personality:Personality;inputs:LifestyleInputs}|null};
 export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];sponsors?:Partial<Record<Team,ManufacturerId|null>>;support?:Record<Team,StaffSupport>;leadership?:Record<Team,LeadershipProfile>;
  /** Persistent morale per lineup player ID (Step 44), frozen at capture. */ morale?:Record<string,number>;
- /** Personality per lineup player ID (Step 46): discipline, composure, temperament. */ personality?:Record<string,MatchPersonality>};
+ /** Personality per lineup player ID (Step 46): discipline, composure, temperament. */ personality?:Record<string,MatchPersonality>;
+ /** Earned evolving traits per lineup player ID (Step 47); players without traits are omitted. */ evolving?:Record<string,EvolvingTrait[]>};
 export type PlayerBinding={id:string;team:Team;rosterUser:string;slot:number;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;healthRevision:number;progressionRevision:number|null};
 const number=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
 const integer=(x:unknown,min:number,max:number)=>number(x,min,max)&&Number.isSafeInteger(x);
@@ -28,6 +30,10 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
  if(snapshot.morale!==undefined){
   const ids=new Set([...snapshot.home,...snapshot.away].map(p=>p.id));
   if(!snapshot.morale||typeof snapshot.morale!=='object'||Array.isArray(snapshot.morale)||Object.entries(snapshot.morale).some(([k,v])=>!ids.has(k)||!validMorale(v)))throw Error('INVALID_MORALE_SNAPSHOT');
+ }
+ if(snapshot.evolving!==undefined){
+  const ids=new Set([...snapshot.home,...snapshot.away].map(p=>p.id));
+  if(!snapshot.evolving||typeof snapshot.evolving!=='object'||Array.isArray(snapshot.evolving)||Object.entries(snapshot.evolving).some(([k,v])=>!ids.has(k)||!validEvolvingTraits(v)||v.length===0))throw Error('INVALID_EVOLVING_TRAITS');
  }
  if(snapshot.personality!==undefined){
   const ids=new Set([...snapshot.home,...snapshot.away].map(p=>p.id));
@@ -87,6 +93,14 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
    // Personality baseline (Step 46) before lifestyle mood adjusts composure/temperament on top.
    const persona=snapshot.personality?.[p.id];
    if(persona){player.ratings.discipline=persona.discipline;player.ratings.composure=persona.composure;player.ratings.temperament=persona.temperament;}
+   const evolving=snapshot.evolving?.[p.id];
+   if(evolving){
+    const fx=evolvingRatingEffects(evolving),bound=(v:number)=>Math.max(0,Math.min(100,v));
+    player.evolving=[...evolving];
+    if(fx.discipline)player.ratings.discipline=bound((player.ratings.discipline??70)+fx.discipline);
+    if(fx.composure)player.ratings.composure=bound((player.ratings.composure??70)+fx.composure);
+    if(fx.temperament)player.ratings.temperament=bound((player.ratings.temperament??70)+fx.temperament);
+   }
    if(p.lifestyle!=null&&p.contractId===null)throw Error('INVALID_LIFESTYLE_SNAPSHOT');
    const lifestyle=p.contractId===null?p.aiLifestyle:p.lifestyle;
    if(lifestyle!=null){

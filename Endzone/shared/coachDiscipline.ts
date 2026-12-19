@@ -39,7 +39,7 @@ export function intervene(state:CareerState,match:Match,team:Team,coach:Leadersh
  const leadership=clamp(coach.attributes.leadership);
  const rank=(name:typeof SKILL_TREES.leadership[number])=>leadershipRank(coach,name);
  const firm=cmd.action==='warn'||cmd.action==='reprimand';
- const reception=leadership*.35+trust*.30+(player.ratings.temperament??70)*.25+(player.trait==='Natural Leader'?8:0)-b.frustration*.24+(firm?rank('Discipline Master'):rank('Pressure Manager'))*3+rank('Locker Room Leader')*2;
+ const reception=leadership*.35+trust*.30+(player.ratings.temperament??70)*.25+(player.evolving?.includes('Professional')?6:0)+(player.trait==='Natural Leader'?8:0)-b.frustration*.24+(firm?rank('Discipline Master'):rank('Pressure Manager'))*3+rank('Locker Room Leader')*2;
  const reaction=reception>=48?'receptive':reception>=30?'neutral':'resistant';
  let frustration=b.frustration,nextMorale=morale,nextTrust=trust,focus=b.focus??0;
  if(cmd.action==='calm-down'){
@@ -99,7 +99,7 @@ export function changeBench(state:CareerState,match:Match,team:Team,cmd:BenchCom
  const previous=history.filter(r=>r.athleteId===player.id&&r.team===team).at(-1);
  const freshReaction=!previous||state.lastPlay-previous.afterPlay>=3;
  const rank=Math.max(0,Math.min(3,coach.skills['Discipline Master']??0));
- const reception=clamp(coach.attributes.leadership)*.3+trust*.3+(player.ratings.temperament??70)*.3-b.frustration*.3+rank*3+(player.trait==='Natural Leader'?6:0)+(justified?12:-5)+leadershipRank(coach,'Locker Room Leader')*2;
+ const reception=clamp(coach.attributes.leadership)*.3+trust*.3+(player.ratings.temperament??70)*.3-b.frustration*.3+rank*3+(player.evolving?.includes('Professional')?6:0)+(player.trait==='Natural Leader'?6:0)+(justified?12:-5)+leadershipRank(coach,'Locker Room Leader')*2;
  const reaction=reception>=48?'receptive':reception>=30?'neutral':'resistant';
  let frustration=b.frustration,nextMorale=morale,nextTrust=trust;
  if(freshReaction&&cmd.action==='bench'){

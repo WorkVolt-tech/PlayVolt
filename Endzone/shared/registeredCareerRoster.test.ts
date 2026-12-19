@@ -188,4 +188,12 @@ it('uses frozen personality as the discipline/composure/temperament baseline (St
   for(const bad of [{[id]:{discipline:45,composure:92}},{[id]:{discipline:101,composure:92,temperament:50}},{'nobody':{discipline:45,composure:92,temperament:51}}])
    expect(()=>adaptLockedRoster({...fixture(),personality:bad as never})).toThrow('INVALID_PERSONALITY_SNAPSHOT');
  });
+it('applies earned evolving traits on top of personality and rejects bad trait maps (Step 47)',()=>{
+  const snap=fixture(),id=snap.home[0].id;
+  const {session}=createRegisteredCareerSession({...snap,personality:{[id]:{discipline:60,composure:60,temperament:60}},evolving:{[id]:['Hothead','Troublemaker','Professional']}},7);
+  const p=session.career.rosters.home.find(p=>p.id===id)!;
+  expect(p.ratings.discipline).toBe(54);expect(p.ratings.temperament).toBeLessThanOrEqual(52);expect(p.evolving).toEqual(['Hothead','Troublemaker','Professional']);
+  for(const bad of [{[id]:['Diva']},{[id]:[]},{[id]:['Hothead','Hothead']},{'ghost':['Hothead']}])
+   expect(()=>adaptLockedRoster({...fixture(),evolving:bad as never})).toThrow('INVALID_EVOLVING_TRAITS');
+ });
 });

@@ -1,3 +1,4 @@
+import type {EvolvingTrait} from './evolvingTraits';
 // Shared career play adapter. No public room activation or database writes.
 import {formation,rng,type Rating,type Options,type Replay} from './simulation';
 import type {Match,Team,PenaltyCode} from './football';
@@ -18,7 +19,7 @@ export type Disqualification={athleteId:string;team:Team;play:number;reason:'rep
 export type PlayerBehavior={unsportsmanlikeFlags?:number;frustration:number;flags:number;personalFlags:number;deliberateFlags:number;recent:MisconductRecord[];morale?:number;trust?:number;focus?:number};
 const clampBehavior=(v:number)=>Math.max(0,Math.min(100,v));
 const freshBehavior=(p:CareerPlayer):PlayerBehavior=>({frustration:p.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[],trust:p.relationship?.trust??60,...(p.lifestyleMorale!==undefined?{morale:p.lifestyleMorale}:{})});
-export type CareerPlayer={id:string;name?:string;age?:number;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;specialization?:MatchSpecialization;appearance?:GearAppearance;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;lifestyleMorale?:number;bench?:BenchStatus;disqualified?:Disqualification};
+export type CareerPlayer={/** Evolving traits (Step 47), frozen at capture. */evolving?:EvolvingTrait[];id:string;name?:string;age?:number;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;specialization?:MatchSpecialization;appearance?:GearAppearance;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;lifestyleMorale?:number;bench?:BenchStatus;disqualified?:Disqualification};
 export type CareerRoster=Record<Team,CareerPlayer[]>;
 /** Effective stamina: physical trainer (staff) then gym (facility), capped at 100. */
 export function supportStamina(stamina:number,support?:StaffSupport){return Math.min(100,trainerStamina(stamina,support?.trainerLevel??1)*(1+matchFacilityEffects(support).staminaBonus));}

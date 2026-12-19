@@ -54,3 +54,5 @@
 .squad-morale-list li{text-align:left}
 .squad-morale-list li>span:first-child{flex:1 1 12em;min-width:0}
 .squad-morale-list li>small{flex:1 0 100%}
+.persona-chip.earned{font-weight:700;border-style:solid;background:color-mix(in srgb,currentColor 14%,transparent)}
+.athlete-morale .persona-traits{justify-content:center;margin-top:4px}
