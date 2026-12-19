@@ -586,7 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - In-match (shared/coachDiscipline.ts): Authority, Anger Management and Mediator adjust intervention/bench reception and outcomes. `validLeadership` now bounds people ranks too. Mental Preparation adds team composure in `adaptLockedRoster`.
 - Between matches: `endzone_match_coach_rank(match, team, skill)` reads the snapshot's frozen leadership skills. Morale trigger passes Culture Architect into `endzone_next_morale(...,p_culture)`, and the trait trigger passes Mentor into `endzone_next_trait_record(...,p_mentor)`. TS mirrors take optional `cultureArchitect` / `mentor`.
 - UI: Skills tab shows EN/FR tree names and per-skill effect lines (`src/coachSkillText.ts`).
-- Still staged only; nothing applied to the shared DB.
+- Still staged only; nothing applied to the shared DB. CI run 50551961013 green on c020089.
 
 ### 2026-12-19 — Evolving traits (Step 47, personality & morale model)
 - `evolving-traits-staging.sql` (after personality): table `endzone_private.endzone_trait_records` keyed like morale; trigger on `endzone_match_player_receipts` reads that player's `behaviorEvidence` from the trusted receipt payload (skips if missing/mismatched plays, <5 plays, or medical no-contest).
