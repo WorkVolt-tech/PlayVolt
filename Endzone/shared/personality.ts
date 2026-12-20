@@ -6,14 +6,18 @@ export type PersonalityTrait=typeof PERSONALITY_TRAITS[number];
 export type Personality=Record<PersonalityTrait,number>;
 /** Only these three reach the match engine; the rest feed later systems (renewals, chemistry). */
 export const MATCH_TRAITS=['discipline','composure','temperament'] as const;
-export type MatchPersonality=Record<typeof MATCH_TRAITS[number],number>;
+/** ambition/respect (Step 53) are optional so snapshots captured before them stay valid. */
+export type MatchPersonality=Record<typeof MATCH_TRAITS[number],number>&{ambition?:number;respect?:number};
 export const neutralPersonality=():Personality=>Object.fromEntries(PERSONALITY_TRAITS.map(t=>[t,70])) as Personality;
 const trait=(v:unknown)=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=100;
 export function validPersonality(x:unknown):x is Personality{
  return !!x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===PERSONALITY_TRAITS.length&&PERSONALITY_TRAITS.every(t=>trait((x as Record<string,unknown>)[t]));
 }
 export function validMatchPersonality(x:unknown):x is MatchPersonality{
- return !!x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===MATCH_TRAITS.length&&MATCH_TRAITS.every(t=>trait((x as Record<string,unknown>)[t]));
+ if(!x||typeof x!=='object'||Array.isArray(x))return false;
+ const keys=Object.keys(x),o=x as Record<string,unknown>;
+ const drive=keys.length===MATCH_TRAITS.length+2&&trait(o.ambition)&&trait(o.respect);
+ return (keys.length===MATCH_TRAITS.length||drive)&&MATCH_TRAITS.every(t=>trait(o[t]));
 }
 const LABELS:Record<PersonalityTrait,{en:[string,string];fr:[string,string]}>={
  discipline:{en:['Disciplined','Undisciplined'],fr:['Discipliné','Indiscipliné']},

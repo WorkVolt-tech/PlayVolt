@@ -94,7 +94,8 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
    }
    // Personality baseline (Step 46) before lifestyle mood adjusts composure/temperament on top.
    const persona=snapshot.personality?.[p.id];
-   if(persona){player.ratings.discipline=persona.discipline;player.ratings.composure=persona.composure;player.ratings.temperament=persona.temperament;}
+   if(persona){player.ratings.discipline=persona.discipline;player.ratings.composure=persona.composure;player.ratings.temperament=persona.temperament;
+    if(persona.ambition!==undefined&&persona.respect!==undefined){player.ratings.ambition=persona.ambition;player.ratings.respect=persona.respect;}}
    const evolving=snapshot.evolving?.[p.id];
    if(evolving){
     const fx=evolvingRatingEffects(evolving),bound=(v:number)=>Math.max(0,Math.min(100,v));

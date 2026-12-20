@@ -580,6 +580,12 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-19 — Selfish play (Step 53, behaviour in the match engine)
+- `shared/simulation.ts`: `Rating` gains optional `ambition` / `respect`; `selfishThrowChance`. In `launchForward` a QB (not on fake kicks, with ≥2 eligible receivers) may force the ball to the deepest receiver other than the most open one, emitting `forced-throw`. No random draw at zero chance; `simulation.test.ts` pins fingerprints of six short-pass replays generated from the previous engine.
+- Pipeline: `MatchPersonality` gains optional ambition/respect (validator accepts the 3-key or 5-key form); `adaptLockedRoster` copies them; `chooseCareerLineup` passes them to ratings; `recordMisconduct` counts `forcedThrows`; settlement evidence carries `forcedThrows` when > 0.
+- SQL edits in place (staged files): `endzone_trait_records.selfish` column, Selfish in the traits check and in `endzone_next_trait_record` (also blocks Professional). The receipt trigger validates an optional `forcedThrows`. Both snapshot personality definitions add ambition/respect. The chemistry trigger counts Selfish as a disruptor.
+- Still staged only; the Worker must be redeployed (owner approval) before forced-throw evidence reaches the DB.
+
 ### 2026-12-19 — Team practice (Step 52, behaviour events from explicit commitments)
 - `team-practice-staging.sql` (after post-match talks): notification kind `practice_scheduled`; private `endzone_practices` and `endzone_practice_attendance`.
 - Internals all take explicit time and user: `endzone_schedule_practice_at`, `endzone_practice_respond_at` (attending / excused / check-in; a late excuse only after the end and within 12 h for an athlete who said attending), `endzone_finalize_practices_at` (skips coaches with a roster lock), `endzone_practice_overview_at` (finalizes due practices first).

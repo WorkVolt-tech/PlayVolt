@@ -121,4 +121,13 @@ describe('coach leadership effects',()=>{
    return intervene(s,m,'home',baselineLeadership(),{requestId:'professional-01',athleteId:p.id,afterPlay:0,action:'calm-down'}).receipt.reaction;};
   expect(reaction()).toBe('neutral');expect(reaction(['Professional'])).toBe('receptive');
  });
+ it('counts forced throws per athlete from replay events (Step 53)',()=>{
+  const s=setup(),m={...start(),playNumber:0};
+  const lineup=chooseCareerLineup(m,s.rosters,'short-pass');
+  const qb=lineup.find(x=>x.slot==='O1')!;
+  recordMisconduct(s.rosters,lineup,{events:[{tick:3,kind:'forced-throw',player:'O1',spot:30},{tick:4,kind:'throw',player:'O1',spot:30}]} as never,1);
+  recordMisconduct(s.rosters,lineup,{events:[{tick:2,kind:'forced-throw',player:'O1',spot:30}]} as never,2);
+  const p=s.rosters[qb.team].find(x=>x.id===qb.athleteId)!;
+  expect(p.behavior?.forcedThrows).toBe(2);expect(p.behavior?.flags).toBe(0);
+ });
 });

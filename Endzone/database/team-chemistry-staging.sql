@@ -2,7 +2,7 @@
 -- Once per team per settled (non-no-contest) match, from the trusted payload: the core is the
 -- players with ≥5 plays (keyed like morale: athlete account+slot, AI identity). Target =
 -- 30 + 50 × share of the core that also played last match + min(3, natural leaders
--- [leadership ≥85]) − min(4, earned Hotheads/Troublemakers); chemistry moves a quarter of
+-- [leadership ≥85]) − min(4, earned Hotheads/Troublemakers/Selfish players); chemistry moves a quarter of
 -- the way there, ±1 for a win/loss. The first recorded match only applies the result.
 -- Frozen into the next match snapshot as a −2…+3 team execution bonus. Mirrors shared/chemistry.ts.
 begin;
@@ -35,7 +35,7 @@ begin
   coach:=case side when 'home' then r.home_user else r.away_user end;
   select coalesce(array_agg(q.k order by q.k) filter(where q.k is not null),'{}'),
    count(*) filter(where q.k is not null and (q.pp->>'leadership')::int>=85),
-   count(*) filter(where q.k is not null and q.tr&&array['Hothead','Troublemaker'])
+   count(*) filter(where q.k is not null and q.tr&&array['Hothead','Troublemaker','Selfish'])
   into core,leaders,disruptors from (
    select case when kk.k_user is null then null else id.kind||':'||kk.k_user||':'||kk.k_slot end k,
     endzone_private.endzone_player_personality(id.kind,id.u,id.s) pp,endzone_private.endzone_player_traits(id.kind,id.u,id.s) tr

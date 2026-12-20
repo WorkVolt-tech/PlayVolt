@@ -226,6 +226,11 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.81 — Selfish play (Step 53)
+- Glory-seeking quarterbacks, whose ambition far outweighs their respect, sometimes ignore the open receiver and force the ball deep. It's shown as a "Forced throw" in the play log.
+- Doing it repeatedly earns the Selfish trait, which drags down team chemistry until the habit fades.
+- Disciplined, respectful quarterbacks never do this, and every existing replay plays out exactly as before.
+
 ## 0.1.80 — Team practice (Step 52)
 - Coaches can schedule two-hour team or discipline practices up to a week ahead (at most three per week).
 - Athletes reply, check in on time, or excuse themselves. You are never punished for not replying. Only saying you'll come and then not showing up costs trust, and you have 12 hours afterwards to send an excuse.

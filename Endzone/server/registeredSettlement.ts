@@ -17,7 +17,8 @@ export function registeredSettlementPayload(snapshot:LockedMatchRoster,s:CareerS
    const plays=plan.participants.find(x=>x.athleteId===p.id&&x.team===team)?.plays??0;
    if(next.health.lastExposure!==p.health.lastExposure+plays||next.health.lastRecoveryMatch!==p.health.lastRecoveryMatch)throw Error('INVALID_MATCH_HEALTH');
    total+=plays;
-   const evidence={plays,flags:next.behavior?.flags??0,personalFlags:next.behavior?.personalFlags??0,deliberateFlags:next.behavior?.deliberateFlags??0,disqualified:!!next.disqualified};
+   const forced=next.behavior?.forcedThrows??0;
+   const evidence={plays,flags:next.behavior?.flags??0,personalFlags:next.behavior?.personalFlags??0,deliberateFlags:next.behavior?.deliberateFlags??0,disqualified:!!next.disqualified,...(forced?{forcedThrows:forced}:{})};
    const behavior=advanceBehaviorProgress(p.behaviorProgress??freshBehaviorProgress(),evidence);
    const prior=p.relationship??freshCoachRelationship();
    const matchTrust=next.behavior?.trust??prior.trust;

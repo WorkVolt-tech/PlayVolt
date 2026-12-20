@@ -61,10 +61,14 @@ describe('registered match coordinator',()=>{
   record.session.football=final;record.session.last.after.match=final;record.rewardState='awaiting-settlement';
   (db.data.get('endzone_registered_round:1') as any).receipt=structuredClone(record.session.last);
   const target=record.session.career.rosters.home[0].id;
+  record.session.career.rosters.home[1].behavior={...(record.session.career.rosters.home[1].behavior??{frustration:0,flags:0,personalFlags:0,deliberateFlags:0,recent:[]}),forcedThrows:3};
   record.session.career.interventions=[{requestId:'coach-evidence-1',athleteId:target,afterPlay:1,action:'encourage',team:'home',reaction:'receptive',frustrationDelta:-3,moraleDelta:6,trustDelta:0}];
   let payload:any;await c.settle(id,async p=>{payload=p;return true;});
   const withCoaching=payload.p_players.filter((x:any)=>x.coaching);
   expect(withCoaching).toEqual([expect.objectContaining({id:target,coaching:{calm:0,encourage:1,warn:0,reprimand:0,bench:0,reinstate:0,receptive:1,resistant:0}})]);
+  // Step 53: forced throws travel in the verified behaviour evidence, only when non-zero.
+  expect(payload.p_players.find((x:any)=>x.id===record.session.career.rosters.home[1].id).behaviorEvidence.forcedThrows).toBe(3);
+  expect(payload.p_players.filter((x:any)=>'forcedThrows' in x.behaviorEvidence)).toHaveLength(1);
  });
  it('retries an ambiguous DB settlement using exact persisted payload, then marks settled',async()=>{
   const {db,controller:c}=await setup();await c.choose('a.a.a',id,kick);await c.choose('h.a.a',id,def);

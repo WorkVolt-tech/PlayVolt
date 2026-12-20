@@ -11,9 +11,10 @@ create table endzone_private.endzone_trait_records(
  dq_score numeric(8,2) not null default 0 check(dq_score>=0),
  clean_streak int not null default 0 check(clean_streak>=0),
  clean_losses int not null default 0 check(clean_losses>=0),
- traits text[] not null default '{}' check(traits<@array['Professional','Resilient','Hothead','Troublemaker']),
+ traits text[] not null default '{}' check(traits<@array['Professional','Resilient','Hothead','Troublemaker','Selfish']),
  matches int not null default 0 check(matches>=0),
  last_match uuid,updated_at timestamptz not null default clock_timestamp(),
+ selfish numeric(8,2) not null default 0 check(selfish>=0), -- Step 53: decaying forced-throw score
  primary key(player_kind,user_id,slot)
 );
 alter table endzone_private.endzone_trait_records enable row level security;
@@ -22,7 +23,7 @@ revoke all on endzone_private.endzone_trait_records from public,anon,authenticat
 create function endzone_private.endzone_next_trait_record(r endzone_private.endzone_trait_records,e jsonb,result text,p_mentor int default 0) returns endzone_private.endzone_trait_records
 language plpgsql immutable set search_path='' as $$
 declare personal int:=(e->>'personalFlags')::int;deliberate int:=(e->>'deliberateFlags')::int;dq boolean:=(e->>'disqualified')::boolean;clean boolean;
- hothead boolean;troublemaker boolean;professional boolean;resilient boolean;
+ hothead boolean;troublemaker boolean;professional boolean;resilient boolean;selfish_trait boolean;forced int:=coalesce((e->>'forcedThrows')::int,0);
 begin
  if result='none' or (e->>'plays')::int<5 then return r;end if;
  clean:=personal=0 and deliberate=0 and not dq;
@@ -32,9 +33,11 @@ begin
  r.clean_losses:=case when not clean then 0 else r.clean_losses+(result='loss')::int end;
  hothead:=r.heat>=10 or ('Hothead'=any(r.traits) and r.heat>=5);
  troublemaker:=r.dq_score>=1.6 or ('Troublemaker'=any(r.traits) and r.dq_score>=0.8);
- professional:=not hothead and (r.clean_streak>=10 or ('Professional'=any(r.traits) and r.clean_streak>0));
+ r.selfish:=round(r.selfish*0.8+forced,2);
+ selfish_trait:=r.selfish>=3 or ('Selfish'=any(r.traits) and r.selfish>=1.5);
+ professional:=not hothead and not selfish_trait and (r.clean_streak>=10 or ('Professional'=any(r.traits) and r.clean_streak>0));
  resilient:=r.clean_losses>=3 or ('Resilient'=any(r.traits) and clean);
- r.traits:=array_remove(array[case when professional then 'Professional' end,case when resilient then 'Resilient' end,case when hothead then 'Hothead' end,case when troublemaker then 'Troublemaker' end],null);
+ r.traits:=array_remove(array[case when professional then 'Professional' end,case when resilient then 'Resilient' end,case when hothead then 'Hothead' end,case when troublemaker then 'Troublemaker' end,case when selfish_trait then 'Selfish' end],null);
  r.matches:=r.matches+1;
  return r;
 end$$;
@@ -54,6 +57,7 @@ begin
  -- Evidence was validated at settlement; re-check shape and plays parity, otherwise nothing changes.
  if jsonb_typeof(e) is distinct from 'object' or jsonb_typeof(e->'disqualified') is distinct from 'boolean'
   or exists(select 1 from unnest(array['plays','personalFlags','deliberateFlags']) k where not coalesce((e->>k)~'^[0-9]{1,7}$',false))
+  or (e ? 'forcedThrows' and not coalesce((e->>'forcedThrows')~'^[0-9]{1,4}$',false))
   or (e->>'plays')::int<>new.plays then return null;end if;
  if coalesce((fm->>'medicalNoContest')::boolean,false) then result:='none';
  else
@@ -63,7 +67,7 @@ begin
  insert into endzone_private.endzone_trait_records(player_kind,user_id,slot) values(new.player_kind,ku,ks) on conflict do nothing;
  select * into r from endzone_private.endzone_trait_records where player_kind=new.player_kind and user_id=ku and slot=ks for update;
  r:=endzone_private.endzone_next_trait_record(r,e,result,endzone_private.endzone_match_coach_rank(new.match_id,new.team,'Mentor'));
- update endzone_private.endzone_trait_records set heat=r.heat,dq_score=r.dq_score,clean_streak=r.clean_streak,clean_losses=r.clean_losses,traits=r.traits,matches=r.matches,
+ update endzone_private.endzone_trait_records set selfish=r.selfish,heat=r.heat,dq_score=r.dq_score,clean_streak=r.clean_streak,clean_losses=r.clean_losses,traits=r.traits,matches=r.matches,
   last_match=new.match_id,updated_at=clock_timestamp() where player_kind=new.player_kind and user_id=ku and slot=ks;
  return null;
 end$$;
@@ -72,7 +76,7 @@ create trigger endzone_traits_after_receipt after insert on endzone_private.endz
 -- Snapshot: personality (Step 46) plus earned traits for players that have any.
 create or replace function endzone_private.endzone_snapshot_personality(j jsonb) returns jsonb
 language sql stable security definer set search_path='' as $$
- select j||jsonb_build_object('personality',coalesce((select jsonb_object_agg(x->>'id',jsonb_build_object('discipline',(pp->>'discipline')::int,'composure',(pp->>'composure')::int,'temperament',(pp->>'temperament')::int))
+ select j||jsonb_build_object('personality',coalesce((select jsonb_object_agg(x->>'id',jsonb_build_object('discipline',(pp->>'discipline')::int,'composure',(pp->>'composure')::int,'temperament',(pp->>'temperament')::int,'ambition',(pp->>'ambition')::int,'respect',(pp->>'respect')::int))
   from jsonb_array_elements(coalesce(j->'home','[]')||coalesce(j->'away','[]')) x,
    lateral (select case when x->>'contractId' is not null then endzone_private.endzone_player_personality('athlete',(x->>'athleteUser')::uuid,(x->>'athleteSlot')::int)
     else endzone_private.endzone_player_personality('ai',(x->>'rosterUser')::uuid,(x->>'slot')::int) end pp) q),'{}'::jsonb),

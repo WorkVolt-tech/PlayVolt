@@ -26,9 +26,9 @@ do $$declare u uuid:='10000000-0000-4000-8000-000000000001';v uuid:='10000000-00
  p1 jsonb;p2 jsonb;ident uuid;slot2 int;begin
  j:=endzone_private.endzone_capture_match_rosters('40000000-0000-4000-8000-000000000046',u,v);
  if (select count(*) from jsonb_object_keys(j->'personality'))<>jsonb_array_length(j->'home')+jsonb_array_length(j->'away') then raise exception 'personality map size';end if;
- if exists(select 1 from jsonb_each(j->'personality') e where (select array_agg(k order by k) from jsonb_object_keys(e.value) k)<>array['composure','discipline','temperament']) then raise exception 'snapshot leaks extra traits';end if;
+ if exists(select 1 from jsonb_each(j->'personality') e where (select array_agg(k order by k) from jsonb_object_keys(e.value) k)<>array['ambition','composure','discipline','respect','temperament']) then raise exception 'snapshot keys';end if;
  select x->>'id' into ath from jsonb_array_elements(j->'home') x where x->>'contractId' is not null;
- if j->'personality'->ath<>'{"discipline":70,"composure":70,"temperament":70}'::jsonb then raise exception 'human not neutral %',j->'personality'->ath;end if;
+ if j->'personality'->ath is distinct from '{"discipline":70,"composure":70,"temperament":70,"ambition":70,"respect":70}'::jsonb then raise exception 'human not neutral %',j->'personality'->ath;end if;
  -- Every AI with an identity: deterministic, in range, varied, centred near 70.
  select count(*),avg(val),min(val),max(val),count(distinct pp) into n,avg,lo,hi,distinct_ai from (
   select pp,(pp->>t)::int val from endzone_private.endzone_ai_sponsor_profiles a,

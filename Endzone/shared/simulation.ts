@@ -9,12 +9,12 @@ export function isDefense(value:unknown):value is Defense{return (DEFENSES as re
 export function availableDefenses(m:Match):readonly Defense[]{return m.phase==='scrimmage'?DEFENSES:['zone','man'];}
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
-export type Rating={skills?:MatchSkills;clutch?:number;speed:number;acceleration:number;strength:number;skill:number;discipline?:number;composure?:number;temperament?:number;frustration?:number;agility?:number;elusiveness?:number;power?:number;ballSecurity?:number;fatigue?:number;jumping?:number;catching?:number;interception?:number};
+export type Rating={skills?:MatchSkills;clutch?:number;speed:number;acceleration:number;strength:number;skill:number;discipline?:number;composure?:number;temperament?:number;frustration?:number;/** Personality (Step 53): only a QB's ambition and respect are read, for forced throws. */ambition?:number;respect?:number;agility?:number;elusiveness?:number;power?:number;ballSecurity?:number;fatigue?:number;jumping?:number;catching?:number;interception?:number};
 export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck'|'hurdle'|'leap'|'flip';
 export type Athlete=Point&{appearance?:GearAppearance;id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'one-hand-catch'|'dive-catch'|'deflect'|'recover';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number;elevation?:number;airStart?:number;airUntil?:number;airPeak?:number;landingUntil?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean;height?:number};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
-export type SimEvent={tick:number;kind:CarrierMove|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
+export type SimEvent={tick:number;kind:CarrierMove|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'forced-throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
 export type Contact={a:string;b:string;intensity:number};
 export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind']};
 export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean};
@@ -34,7 +34,7 @@ const defaults:Record<Role,Rating>={
 export function rng(seed:number){let x=seed>>>0;return ()=>{x=(x+0x6D2B79F5)>>>0;let z=x;z=Math.imul(z^z>>>15,z|1);z^=z+Math.imul(z^z>>>7,z|61);return ((z^z>>>14)>>>0)/4294967296;};}
 function rating(role:Role,custom?:Partial<Rating>):Rating{
  const r={discipline:70,composure:70,...defaults[role],...custom};
- for(const v of [r.discipline,r.composure,r.temperament,r.frustration,r.agility,r.elusiveness,r.power,r.ballSecurity,r.fatigue,r.jumping,r.catching,r.interception])if(v!==undefined&&(!Number.isFinite(v)||v<0||v>100))throw new Error('INVALID_RATING');
+ for(const v of [r.discipline,r.composure,r.temperament,r.frustration,r.ambition,r.respect,r.agility,r.elusiveness,r.power,r.ballSecurity,r.fatigue,r.jumping,r.catching,r.interception])if(v!==undefined&&(!Number.isFinite(v)||v<0||v>100))throw new Error('INVALID_RATING');
  for(const k of ['speed','acceleration','strength','skill'] as const)if(!Number.isFinite(r[k])||r[k]<1||r[k]>100)throw new Error('INVALID_RATING');
  return r;
 }
@@ -192,6 +192,8 @@ export function foulChance(r:Rating,contact=false){
  return clamp((contact?.0015:.0007)+(100-discipline)*(contact?.00011:.000055)+(100-composure)*.000025,.0003,contact?.016:.009);
 }
 // Contextual personal-foul risk, sampled once per player per play.
+/** Chance a QB forces a throw to the deepest receiver instead of the most open: 0 unless ambition exceeds respect by more than 10; at most 12%. */
+export function selfishThrowChance(r:Rating){return r.ambition===undefined||r.respect===undefined?0:clamp((r.ambition-r.respect-10)/250,0,.12);}
 export function personalFoulChance(r:Rating){
  return clamp(.0008+(100-(r.discipline??70))*.00009+(100-(r.composure??70))*.00005+(100-(r.temperament??70))*.00004+(r.frustration??0)*.00005,.0005,.025);
 }
@@ -345,7 +347,11 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    const recognition=matchSkillRank(passer.rating.skills,'Eagle Eye')+matchSkillRank(passer.rating.skills,'Field Commander');
    const openness=(p:Athlete)=>dist(p,nearest(p,def))*(1+recognition*.045)+(p.x-m.ball)*d*.07;
    eligible.sort((a,b)=>openness(b)-openness(a));
-   const p=eligible[0],isQB=passer===qb;
+   const isQB=passer===qb;let p=eligible[0];
+   // Selfish play (Step 53): a glory-seeking QB sometimes passes up the open man and forces it to the deepest other receiver.
+   // Zero chance means no random draw at all, so replays without these traits are unchanged.
+   const forceChance=isQB&&!fakeKick&&eligible.length>1?selfishThrowChance(passer.rating):0;
+   if(forceChance>0&&random()<forceChance){p=eligible.slice(1).reduce((a,b)=>(b.x-m.ball)*d>(a.x-m.ball)*d?b:a);emit('forced-throw',passer);}
    const accuracy=isQB&&!fakeKick?passer.rating.skill:clamp(passer.rating.skill*.65+passer.rating.strength*.12,30,78);
    const speed=isQB&&!fakeKick?23:17+passer.rating.strength*.035;
    const duration=Math.max(3,Math.ceil(dist(passer,p)/speed/TICK_SECONDS));

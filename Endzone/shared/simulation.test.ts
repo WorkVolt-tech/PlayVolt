@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
-import {simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -370,4 +370,35 @@ describe('defensive playbook',()=>{
    expect(r.frames.every(f=>f.players.length===22)).toBe(true);
   }
  });
+describe('selfish play (Step 53)',()=>{
+ it('only a QB whose ambition clearly exceeds respect forces throws, bounded at 12%',()=>{
+  expect(selfishThrowChance({speed:50,acceleration:50,strength:50,skill:50})).toBe(0);
+  expect(selfishThrowChance({speed:50,acceleration:50,strength:50,skill:50,ambition:80,respect:70})).toBe(0);
+  expect(selfishThrowChance({speed:50,acceleration:50,strength:50,skill:50,ambition:95,respect:60})).toBeCloseTo(.1);
+  expect(selfishThrowChance({speed:50,acceleration:50,strength:50,skill:50,ambition:100,respect:0})).toBe(.12);
+ });
+ it('zero-chance replays are byte-identical to the engine before selfish play existed',()=>{
+  const fingerprint=(s:string)=>{let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}
+   h1=Math.imul(h1^h1>>>16,2246822507)^Math.imul(h2^h2>>>13,3266489909);h2=Math.imul(h2^h2>>>16,2246822507)^Math.imul(h1^h1>>>13,3266489909);return (h2>>>0).toString(16).padStart(8,'0')+(h1>>>0).toString(16).padStart(8,'0');};
+  // Hashes generated from the Step 52 engine (before forced throws). A random draw at zero chance would change them.
+  const m=start(),gold=['e7e40dc4fa17ad3d','327af8e3ffa67986','31431d7fd5ba5d5b','fd7620c727f22203','90d162b89a01d541','22884a37578e6d54'];
+  [3,17,42,99,256,1024].forEach((seed,i)=>{
+   for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
+    expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
+  });
+ });
+ it('forces throws deep with seeded randomness and leaves zero-chance replays untouched',()=>{
+  const m=start(),plain=(seed:number)=>simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed});
+  let forced=0,deeper=0;
+  for(let seed=1;seed<=300;seed++){
+   const neutral=simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,ratings:{O1:{ambition:70,respect:70}}});
+   expect(neutral).toEqual(plain(seed));
+   const r=simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,ratings:{O1:{ambition:100,respect:40}}});
+   const ev=r.events.find(e=>e.kind==='forced-throw');
+   if(ev){forced++;expect(ev.player).toBe('O1');expect(r.events.findIndex(e=>e.kind==='forced-throw')).toBeLessThan(r.events.findIndex(e=>e.kind==='throw'));if(r.events.some(e=>e.kind==='throw'))deeper++;}
+   expect(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,ratings:{O1:{ambition:100,respect:40}}})).toEqual(r);
+  }
+  expect(forced).toBeGreaterThan(10);expect(forced).toBeLessThan(80);expect(deeper).toBe(forced);
+ });
+});
 });

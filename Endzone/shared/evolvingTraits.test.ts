@@ -33,4 +33,13 @@ describe('evolving traits',()=>{
   const twice=nextTraitRecord(nextTraitRecord(hot,clean,'win',3),clean,'win',3);
   expect(twice.heat).toBe(4.23);expect(twice.traits).toEqual([]);
  });
+ it('Selfish from repeated forced throws, with hysteresis; it blocks Professional (Step 53)',()=>{
+  const ten=run(Array(10).fill([clean,'win']));expect(ten.traits).toEqual(['Professional']);
+  const one=nextTraitRecord(ten,{...clean,forcedThrows:2},'win');expect(one).toMatchObject({selfish:2,traits:['Professional']});
+  const two=nextTraitRecord(one,{...clean,forcedThrows:2},'win');expect(two).toMatchObject({selfish:3.6,traits:['Selfish']});
+  const cool=run([[clean,'win'],[clean,'win']],two);expect(cool.selfish).toBe(2.3);expect(cool.traits).toEqual(['Selfish']);
+  const off=nextTraitRecord(cool,clean,'win');expect(off.selfish).toBe(1.84);expect(off.traits).toEqual(['Selfish']);
+  const gone=nextTraitRecord(off,clean,'win');expect(gone.selfish).toBe(1.47);expect(gone.traits).toEqual(['Professional']);
+  expect(nextTraitRecord(two,{...clean,forcedThrows:5,plays:3},'win')).toEqual(two);
+ });
 });

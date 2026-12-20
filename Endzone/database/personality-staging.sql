@@ -22,7 +22,7 @@ $$;
 -- Match snapshot: only the three traits the match engine reads.
 create or replace function endzone_private.endzone_snapshot_personality(j jsonb) returns jsonb
 language sql stable security definer set search_path='' as $$
- select j||jsonb_build_object('personality',coalesce((select jsonb_object_agg(x->>'id',jsonb_build_object('discipline',(pp->>'discipline')::int,'composure',(pp->>'composure')::int,'temperament',(pp->>'temperament')::int))
+ select j||jsonb_build_object('personality',coalesce((select jsonb_object_agg(x->>'id',jsonb_build_object('discipline',(pp->>'discipline')::int,'composure',(pp->>'composure')::int,'temperament',(pp->>'temperament')::int,'ambition',(pp->>'ambition')::int,'respect',(pp->>'respect')::int))
   from jsonb_array_elements(coalesce(j->'home','[]')||coalesce(j->'away','[]')) x,
    lateral (select case when x->>'contractId' is not null then endzone_private.endzone_player_personality('athlete',(x->>'athleteUser')::uuid,(x->>'athleteSlot')::int)
     else endzone_private.endzone_player_personality('ai',(x->>'rosterUser')::uuid,(x->>'slot')::int) end pp) q),'{}'::jsonb))

@@ -1,10 +1,11 @@
 // Evolving traits (Step 47): earned and lost from verified match evidence only, never chosen.
 // Mirrors database/evolving-traits-staging.sql (endzone_next_trait_record); parity cases in both tests.
-export const EVOLVING_TRAITS=['Professional','Resilient','Hothead','Troublemaker'] as const;
+export const EVOLVING_TRAITS=['Professional','Resilient','Hothead','Troublemaker','Selfish'] as const;
 export type EvolvingTrait=typeof EVOLVING_TRAITS[number];
-export type TraitRecord={heat:number;dqScore:number;cleanStreak:number;cleanLosses:number;traits:EvolvingTrait[]};
-export type TraitEvidence={plays:number;personalFlags:number;deliberateFlags:number;disqualified:boolean};
-export const freshTraitRecord=():TraitRecord=>({heat:0,dqScore:0,cleanStreak:0,cleanLosses:0,traits:[]});
+/** selfish (Step 53): decaying forced-throw score. */
+export type TraitRecord={heat:number;dqScore:number;cleanStreak:number;cleanLosses:number;traits:EvolvingTrait[];selfish:number};
+export type TraitEvidence={plays:number;personalFlags:number;deliberateFlags:number;disqualified:boolean;forcedThrows?:number};
+export const freshTraitRecord=():TraitRecord=>({heat:0,dqScore:0,cleanStreak:0,cleanLosses:0,traits:[],selfish:0});
 const r2=(n:number)=>Math.round(n*100)/100;
 /** mentor: the player's coach's Mentor rank (Step 48); heat cools faster (×0.80 → 0.75/0.70/0.65). */
 export function nextTraitRecord(prior:TraitRecord,e:TraitEvidence,result:'win'|'loss'|'tie'|'none',mentor=0):TraitRecord{
@@ -17,10 +18,12 @@ export function nextTraitRecord(prior:TraitRecord,e:TraitEvidence,result:'win'|'
  const had=(t:EvolvingTrait)=>prior.traits.includes(t);
  const hothead=heat>=10||had('Hothead')&&heat>=5;
  const troublemaker=dqScore>=1.6||had('Troublemaker')&&dqScore>=.8;
- const professional=!hothead&&(cleanStreak>=10||had('Professional')&&cleanStreak>0);
+ const selfish=r2(prior.selfish*.8+(e.forcedThrows??0));
+ const selfishTrait=selfish>=3||had('Selfish')&&selfish>=1.5;
+ const professional=!hothead&&!selfishTrait&&(cleanStreak>=10||had('Professional')&&cleanStreak>0);
  const resilient=cleanLosses>=3||had('Resilient')&&clean;
- const traits=EVOLVING_TRAITS.filter(t=>({Professional:professional,Resilient:resilient,Hothead:hothead,Troublemaker:troublemaker})[t]);
- return {heat,dqScore,cleanStreak,cleanLosses,traits};
+ const traits=EVOLVING_TRAITS.filter(t=>({Professional:professional,Resilient:resilient,Hothead:hothead,Troublemaker:troublemaker,Selfish:selfishTrait})[t]);
+ return {heat,dqScore,cleanStreak,cleanLosses,traits,selfish};
 }
 export function validEvolvingTraits(x:unknown):x is EvolvingTrait[]{
  return Array.isArray(x)&&x.length<=EVOLVING_TRAITS.length&&x.every(t=>EVOLVING_TRAITS.includes(t))&&new Set(x).size===x.length;
@@ -34,4 +37,5 @@ export const EVOLVING_LABELS:Record<EvolvingTrait,{en:string;fr:string;positive:
  Resilient:{en:'Resilient',fr:'Résilient',positive:true},
  Hothead:{en:'Hothead',fr:'Tête brûlée',positive:false},
  Troublemaker:{en:'Troublemaker',fr:'Fauteur de troubles',positive:false},
+ Selfish:{en:'Selfish',fr:'Égoïste',positive:false},
 };

@@ -16,7 +16,7 @@ import type {BehaviorProgress,CoachRelationship} from './behaviorProgress';
 import type {InterventionReceipt,BenchReceipt,BenchStatus} from './coachDiscipline';
 export type MisconductRecord={play:number;tick:number;athleteId:string;team:Team;code:PenaltyCode;spot:number;intent:'technical'|'undetermined'|'deliberate'};
 export type Disqualification={athleteId:string;team:Team;play:number;reason:'repeated-unsportsmanlike'|'flagrant-misconduct'};
-export type PlayerBehavior={unsportsmanlikeFlags?:number;frustration:number;flags:number;personalFlags:number;deliberateFlags:number;recent:MisconductRecord[];morale?:number;trust?:number;focus?:number};
+export type PlayerBehavior={/** Selfish play (Step 53): forced throws this match. */forcedThrows?:number;unsportsmanlikeFlags?:number;frustration:number;flags:number;personalFlags:number;deliberateFlags:number;recent:MisconductRecord[];morale?:number;trust?:number;focus?:number};
 const clampBehavior=(v:number)=>Math.max(0,Math.min(100,v));
 const freshBehavior=(p:CareerPlayer):PlayerBehavior=>({frustration:p.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[],trust:p.relationship?.trust??60,...(p.lifestyleMorale!==undefined?{morale:p.lifestyleMorale}:{})});
 export type CareerPlayer={/** Evolving traits (Step 47), frozen at capture. */evolving?:EvolvingTrait[];id:string;name?:string;age?:number;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;specialization?:MatchSpecialization;appearance?:GearAppearance;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;lifestyleMorale?:number;bench?:BenchStatus;disqualified?:Disqualification};
@@ -78,7 +78,7 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,s
   const emergency=p.position!==slot.position;
   const factor=fatigueMultiplier(p.health)*(emergency?.65:1);
   const clutch=!emergency&&m.quarter===4&&m.seconds<=120&&Math.abs(m.score.home-m.score.away)<=8&&p.health.fatigue<85?matchSkillRank(p.ratings.skills,'Clutch Factor'):0;
-  const ratings:Rating={clutch,skills:emergency?undefined:p.ratings.skills,fatigue:p.health.fatigue,jumping:p.ratings.jumping,catching:p.ratings.catching,interception:p.ratings.interception,agility:p.ratings.agility,elusiveness:p.ratings.elusiveness,power:p.ratings.power,ballSecurity:p.ratings.ballSecurity,discipline:clampBehavior((p.ratings.discipline??70)+(p.behaviorProgress?.disciplineBonus??0)+matchFacilityEffects(support?.[slot.team]).disciplineBonus+(p.behavior?.focus??0)),composure:clampBehavior(clutch*2+(p.ratings.composure??70)+(p.behaviorProgress?.composureBonus??0)+(p.behavior?.focus??0)*.5-(p.behavior?.frustration??p.ratings.frustration??0)*.15),temperament:p.ratings.temperament??70,frustration:p.behavior?.frustration??p.ratings.frustration??0,speed:Math.max(1,p.ratings.speed*factor),acceleration:Math.max(1,p.ratings.acceleration*factor),strength:Math.max(1,p.ratings.strength*factor),skill:Math.max(1,p.ratings.skill*factor)};
+  const ratings:Rating={...(p.ratings.ambition!==undefined&&p.ratings.respect!==undefined?{ambition:p.ratings.ambition,respect:p.ratings.respect}:{}),clutch,skills:emergency?undefined:p.ratings.skills,fatigue:p.health.fatigue,jumping:p.ratings.jumping,catching:p.ratings.catching,interception:p.ratings.interception,agility:p.ratings.agility,elusiveness:p.ratings.elusiveness,power:p.ratings.power,ballSecurity:p.ratings.ballSecurity,discipline:clampBehavior((p.ratings.discipline??70)+(p.behaviorProgress?.disciplineBonus??0)+matchFacilityEffects(support?.[slot.team]).disciplineBonus+(p.behavior?.focus??0)),composure:clampBehavior(clutch*2+(p.ratings.composure??70)+(p.behaviorProgress?.composureBonus??0)+(p.behavior?.focus??0)*.5-(p.behavior?.frustration??p.ratings.frustration??0)*.15),temperament:p.ratings.temperament??70,frustration:p.behavior?.frustration??p.ratings.frustration??0,speed:Math.max(1,p.ratings.speed*factor),acceleration:Math.max(1,p.ratings.acceleration*factor),strength:Math.max(1,p.ratings.strength*factor),skill:Math.max(1,p.ratings.skill*factor)};
   // Morale (Step 44): the match-local value, which starts from persistent morale and moves with coach interventions.
   ratings.composure=clampBehavior((ratings.composure??70)+moraleComposure(p.behavior?.morale??p.lifestyleMorale??70));
   if(!emergency){
@@ -133,6 +133,7 @@ export function recordMisconduct(rosters:CareerRoster,lineup:Assignment[],replay
   p.behavior={...prior,recent:[...prior.recent],frustration:clampBehavior(prior.frustration-2),focus:Math.max(0,(prior.focus??0)-5)};
  }
  for(const e of replay.events){
+  if(e.kind==='forced-throw'){const slot=lineup.find(p=>p.slot===e.player);if(slot){const q=rosters[slot.team].find(p=>p.id===slot.athleteId)!;q.behavior={...(q.behavior??freshBehavior(q)),forcedThrows:(q.behavior?.forcedThrows??0)+1};}continue;}
   const f=e.foul;if(e.kind!=='penalty'||!f)continue;
   const slot=lineup.find(p=>p.slot===f.player&&p.team===f.team);if(!slot)continue;
   const key=slot.athleteId+':'+e.tick+':'+f.code;if(seen.has(key))continue;seen.add(key);
