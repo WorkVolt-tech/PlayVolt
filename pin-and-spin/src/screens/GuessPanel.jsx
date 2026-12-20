@@ -16,7 +16,6 @@ export function GuessPanel({ mine, limit, attempt, canSubmit, draft, selected, o
     {help && <p className="field-help">{help}</p>}
     <CodeBoard mine={mine} limit={limit} attempt={attempt} canSubmit={canSubmit}
       draft={draft} selected={selected} onSelect={onSelect} peek={peek} shape={appearance?.piece} pinShape={appearance?.pin} />
-    {/* Pinned to the bottom of the screen, so colors and Submit are always in reach. */}
     <div className="guess-dock">
       <div className={'color-palette' + (colorCount === 4 || colorCount >= 7 ? ' four' : '')}>
         {COLORS.slice(0, colorCount).map((color, index) => <button type="button"

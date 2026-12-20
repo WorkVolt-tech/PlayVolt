@@ -705,9 +705,8 @@ html.tv-fit .tv-top .brand{font-size:clamp(22px,2vw,44px)}
 .code-row{min-height:54px;padding:6px 10px}
 .code-slots .tiny-peg{width:38px;height:38px}
 .code-slot{min-width:40px;min-height:40px}
-/* The dock: colors + Clear/Submit stay pinned to the bottom of the screen while you scroll. */
-.guess-dock{position:sticky;bottom:0;z-index:5;margin:0 -14px;padding:10px 14px max(12px,env(safe-area-inset-bottom));
-  background:linear-gradient(180deg,#1c1830f0,#15122bfa);border-top:1px solid #3d3058;border-radius:0 0 20px 20px;backdrop-filter:blur(6px)}
+.guess-dock{margin:0 -14px;padding:10px 14px max(12px,env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,#1c1830f0,#15122bfa);border-top:1px solid #3d3058;border-radius:0 0 20px 20px}
 .guess-dock .color-palette{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:10px}
 .guess-dock .color-palette.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .guess-dock .color-choice{min-height:0;padding:6px 2px;gap:3px;border-radius:12px}
