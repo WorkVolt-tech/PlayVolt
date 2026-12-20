@@ -585,6 +585,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Pipeline: `MatchPersonality` gains optional ambition/respect (validator accepts the 3-key or 5-key form); `adaptLockedRoster` copies them; `chooseCareerLineup` passes them to ratings; `recordMisconduct` counts `forcedThrows`; settlement evidence carries `forcedThrows` when > 0.
 - SQL edits in place (staged files): `endzone_trait_records.selfish` column, Selfish in the traits check and in `endzone_next_trait_record` (also blocks Professional). The receipt trigger validates an optional `forcedThrows`. Both snapshot personality definitions add ambition/respect. The chemistry trigger counts Selfish as a disruptor.
 - Still staged only; the Worker must be redeployed (owner approval) before forced-throw evidence reaches the DB.
+- CI run 50562511271 green on 0307df7. Note: long simulation loops must stay well under vitest's 5 s default; the first version (300 seeds × 4 sims) timed out on CI and failed the Pages preview build.
 
 ### 2026-12-19 — Team practice (Step 52, behaviour events from explicit commitments)
 - `team-practice-staging.sql` (after post-match talks): notification kind `practice_scheduled`; private `endzone_practices` and `endzone_practice_attendance`.
