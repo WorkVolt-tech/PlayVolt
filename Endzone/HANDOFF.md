@@ -587,7 +587,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Effects write `endzone_morale`, `endzone_coach_relationships.trust`, `endzone_team_chemistry` and `endzone_trait_records` (discipline focus).
 - UI: `src/TeamPractice.tsx`. The coach panel has the schedule form and history; the athlete card has replies, check-in and the late excuse. Actions are computed against the server clock offset.
 - Test gotcha: a variable named like a column (`outcome`) is ambiguous in PL/pgSQL; prefix it with `v_`.
-- Still staged only; nothing applied to the shared DB.
+- Still staged only; nothing applied to the shared DB. CI run 50559518536 green on b3ab212.
 
 ### 2026-12-19 — Post-match talks and AI playing-time complaints (Step 51, behaviour events)
 - `post-match-talks-staging.sql` (after team chemistry):
