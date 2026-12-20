@@ -3,7 +3,7 @@ import { MODES } from '../game/constants.js';
 import { Peg } from '../components/Peg.jsx';
 import { PlayerAvatar } from '../components/PlayerAvatar.jsx';
 import { QrCode } from './QrCode.jsx';
-import { WinsBadge, LeaderLine } from '../components/WinsBadge.jsx';
+import { PlayerNameWithWins, LeaderLine } from '../components/WinsBadge.jsx';
 import { winLeaders } from '../game/selectors.js';
 
 // The TV before a match: how to join, who is in, and who is ready.
@@ -31,7 +31,7 @@ export function TvLobby({ game }) {
     <section className="tv-players">
       {players.map((p, index) => <div className={'tv-player' + (p.ready ? ' ready' : '') + (p.away ? ' away' : '')} key={p.id}>
         <PlayerAvatar player={p} size="lg" />
-        <strong>{p.name}<WinsBadge player={p} leaders={leaders} /></strong>
+        <strong><PlayerNameWithWins player={p} leaders={leaders} /></strong>
         <span>{p.id === game.hostId ? '★ HOST' : p.away ? 'AWAY' : p.ready ? 'READY' : 'WAITING'}{game.mode === 'relay' && ((p.relayTeam ?? index % 2) === 0 ? ' · Team Blue' : ' · Team Gold')}</span>
       </div>)}
       {Array.from({ length: Math.max(0, 2 - players.length) }, (_, i) => <div className="tv-player empty" key={'e' + i}>

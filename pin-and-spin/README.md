@@ -250,6 +250,8 @@ screen (sound without a click, no "Start sound" button). GitHub builds it on eve
 that folder and publishes the install file; download links `/app` (live) and `/app-preview`
 (preview branches) are in `public/_redirects`. See `firetv/README.md` for sideloading.
 
+Win badges on the results and ready screens stay visible when names are shortened to fit.
+
 **Compact layout:** the home menu fits one screen (Create/Join full width, the rest in a
 two-column grid; on computers the logo sits left of the menu). While guessing, the color
 picker and Clear/Submit stay below the guess rows and scroll with the board.

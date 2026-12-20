@@ -6,7 +6,7 @@ import { PlayerAvatar } from '../components/PlayerAvatar.jsx';
 import { Empty } from '../components/Empty.jsx';
 import { formatClock, guessLimit, inTurnOrder, isSimultaneous, ordinal, playerProgress, winLeaders, codeSlots } from '../game/selectors.js';
 import { WinnerBanner } from './WinnerBanner.jsx';
-import { WinsBadge } from '../components/WinsBadge.jsx';
+import { PlayerNameWithWins } from '../components/WinsBadge.jsx';
 import { cosmeticStyle, normalizeCosmetics } from '../cosmetics.js';
 
 // "Everyone's Guesses": the full-screen shared results board.
@@ -65,7 +65,7 @@ export function Scoreboard({ game, remainingMs, nav, actions, initialFocus = 'al
           {lane.order && <span className="turn-no" title={`Plays ${ordinal(lane.order)}`}>{lane.order}</span>}
           <PlayerAvatar player={lane.player} />
           <div className="lane-name">
-            <strong>{lane.player.name}{lane.player.id === game.me ? ' (you)' : ''}<WinsBadge player={lane.player} leaders={leaders} /></strong>
+            <strong><PlayerNameWithWins player={lane.player} leaders={leaders} suffix={lane.player.id === game.me ? ' (you)' : ''} /></strong>
             <small>{lane.won ? 'WINNER' : lane.left ? 'LEFT THE ROOM' : lane.away ? 'AWAY · NOT CONNECTED' : lane.isTurn ? 'PLAYING NOW'
               : lane.thinking ? 'THINKING…' : lane.sealed ? 'LOCKED IN' : `${lane.used} / ${limit} TRIES`}</small>
           </div>
