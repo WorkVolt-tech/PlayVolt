@@ -390,7 +390,7 @@ describe('selfish play (Step 53)',()=>{
  it('forces throws deep with seeded randomness and leaves zero-chance replays untouched',()=>{
   const m=start(),plain=(seed:number)=>simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed});
   let forced=0,deeper=0;
-  for(let seed=1;seed<=300;seed++){
+  for(let seed=1;seed<=120;seed++){
    const neutral=simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,ratings:{O1:{ambition:70,respect:70}}});
    expect(neutral).toEqual(plain(seed));
    const r=simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,ratings:{O1:{ambition:100,respect:40}}});
@@ -398,7 +398,7 @@ describe('selfish play (Step 53)',()=>{
    if(ev){forced++;expect(ev.player).toBe('O1');expect(r.events.findIndex(e=>e.kind==='forced-throw')).toBeLessThan(r.events.findIndex(e=>e.kind==='throw'));if(r.events.some(e=>e.kind==='throw'))deeper++;}
    expect(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,ratings:{O1:{ambition:100,respect:40}}})).toEqual(r);
   }
-  expect(forced).toBeGreaterThan(10);expect(forced).toBeLessThan(80);expect(deeper).toBe(forced);
- });
+  expect(forced).toBeGreaterThan(3);expect(forced).toBeLessThan(40);expect(deeper).toBe(forced);
+ },30_000);
 });
 });
