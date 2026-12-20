@@ -8,8 +8,10 @@ import {TICK_SECONDS} from '../shared/simulation';
 import {yardsToGo} from '../shared/football';
 import {practiceCopy,attackCopy,eventCopy,outcomeCopy} from './practiceCopy';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
+import {usePlayContinuity} from './usePlayContinuity';
 export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';selection:CareerMatchSelection;accessToken:string;onBack:()=>void}){
  const fr=lang==='fr',p=practiceCopy[lang],id=selection.invitationId;
+ const leadRef=useRef(0);
  const [state,setState]=useState<CareerMatchState|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0),[pending,setPending]=useState<CoachChoice|null>(null),[tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false);
  const [manage,setManage]=useState(false),[athlete,setAthlete]=useState(''),[duration,setDuration]=useState<'next-play'|'three-plays'|'quarter'|'manual'>('next-play'),[disciplineError,setDisciplineError]=useState(''),[disciplinePending,setDisciplinePending]=useState<DisciplineCommand|null>(null);
  const [now,setNow]=useState(Date.now);
@@ -45,7 +47,13 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  },[id,retry]);
  const round=state?.last?.round??0;
  useEffect(()=>{setTick(0);setPlaying(round>0);},[round]);
- const last=state?.last,lastTick=presentationEnd(last?.replay.frames,last?.replay.endReason);
+ const last=state?.last,rawEnd=presentationEnd(last?.replay.frames,last?.replay.endReason);
+ // Continuous action (presentation only): pre-snap shift before the replay, reset after it.
+ // The server resolves penalties itself, so the settled spot is final when the replay ends.
+ const hasReplay=Boolean(last&&last.replay.frames.length>0);
+ const flow=usePlayContinuity({replayKey:hasReplay?last:null,frames:hasReplay?last!.replay.frames:undefined,after:hasReplay?last!.after:undefined,completed:Boolean(hasReplay&&tick>=rawEnd+leadRef.current),hold:false});
+ leadRef.current=flow.lead;
+ const lastTick=rawEnd+flow.lead;
  useEffect(()=>{if(!playing||!last||lastTick<=0)return;let handle=0,prev:number|undefined;
   const animate=(now:number)=>{const dt=prev===undefined?0:Math.min(100,now-prev);prev=now;setTick(v=>Math.min(lastTick,v+dt/(TICK_SECONDS*1000)));handle=requestAnimationFrame(animate);};handle=requestAnimationFrame(animate);return()=>cancelAnimationFrame(handle);
  },[playing,round,lastTick]);
@@ -74,9 +82,11 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  const result=state?careerResult(state):null,match=state?.football;
  const replay=last&&last.replay.frames.length>0?last:null;
  const nextSpot=touchbackReadyField(replay?.after,Boolean(replay&&tick>=lastTick));
- const frame=nextSpot?.frame??(match?(replay?samplePresentationFrame(replay.replay.frames,tick):initialPresentationFrame(match)):null);
+ const replayTick=tick-flow.lead;
+ const frame=replay?(flow.shiftFrame(tick)??(tick>=lastTick?flow.reset??nextSpot?.frame:null)??samplePresentationFrame(replay.replay.frames,replayTick)):nextSpot?.frame??(match?initialPresentationFrame(match):null);
+ flow.show(frame);
  const display=playing&&replay?replay.before:match;
- const event=replay?.replay.events.filter(e=>e.tick<=tick).at(-1);
+ const event=replay?.replay.events.filter(e=>e.tick<=replayTick).at(-1);
  const disabled=error==='CAREER_DISABLED'||error==='BRIDGE_DISABLED';
  return <div className="online career-match">
   <div className="practice-heading"><button onClick={onBack}>{p.back}</button><strong>{fr?'Match de carrière':'Career match'}</strong><span>{state?(state.team==='home'?selection.homeTeam:selection.awayTeam):''}</span></div>

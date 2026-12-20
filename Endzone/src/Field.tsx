@@ -84,7 +84,7 @@ export function Field({frame,match,full,label,followKey,sponsors}:{frame:Present
     const facing=recovery?recovery.angle:angle+(down?155+25*t:0);
     const settle=terminalContact&&tackling&&contact?groundedTackler(Math.hypot(contact.x-p.x,contact.y-p.y),fall,diving):undefined;
     const wrap=tackling&&contact&&contact.contactPose==='down'&&contact.contactTarget===p.id?tackleHands(Math.hypot(contact.x-p.x,contact.y-p.y)+(settle?.retreat??0),shoulderX,diving,t):undefined;
-    return <g key={p.id} transform={`translate(${p.x} ${p.y})`}>
+    return <g key={p.id} data-athlete={p.id} transform={`translate(${p.x} ${p.y})`}>
      <ellipse rx="1.25" ry=".65" fill="#092c20" opacity=".48"/>
      {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
      {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
@@ -114,7 +114,7 @@ export function Field({frame,match,full,label,followKey,sponsors}:{frame:Present
      <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
     </g>;
    }
-   return <g key={p.id} transform={'translate('+p.x+' '+p.y+')'}>
+   return <g key={p.id} data-athlete={p.id} transform={'translate('+p.x+' '+p.y+')'}>
     <ellipse rx="1.05" ry=".75" fill="#092c20" opacity={jumping?.35:.55} transform="translate(.18 .22)"/>
     {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
     {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}

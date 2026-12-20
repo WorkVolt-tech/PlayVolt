@@ -4,6 +4,7 @@ import {simulatePlay,availableAttacks,canPlay,type Attack} from '../shared/speci
 import {settle,yardsToGo,penaltyOptions,settlePenalty,opponent,type Settlement,type Match} from '../shared/football';
 import {exhibitionStart} from '../shared/exhibitionScenario';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
+import {usePlayContinuity} from './usePlayContinuity';
 import {Field} from './Field';
 import {PlaybookPicker} from './PlaybookPicker';
 import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement} from './practiceCopy';
@@ -14,8 +15,14 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const [current,setCurrent]=useState<Match>(initial);
  const [run,setRun]=useState<{replay:Replay;settlement:Settlement;before:Match;decision?:'accept'|'decline'}|null>(null);
  const [tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false),[error,setError]=useState(false);
+ const leadRef=useRef(0);
  const [remaining,setRemaining]=useState(20);const deadline=useRef<number|null>(null),snapping=useRef(false);
- const last=presentationEnd(run?.replay.frames,run?.replay.endReason);
+ // Continuous action (presentation only): pre-snap shift before the replay, reset after it.
+ const replayEnded=Boolean(run&&tick>=presentationEnd(run.replay.frames,run.replay.endReason)+leadRef.current);
+ const pendingPenalty=Boolean(run&&run.replay.result.kind==='penalty'&&!run.decision);
+ const flow=usePlayContinuity({replayKey:run?.replay??null,frames:run?.replay.frames,after:run?.settlement,completed:replayEnded,hold:pendingPenalty});
+ leadRef.current=flow.lead;
+ const last=presentationEnd(run?.replay.frames,run?.replay.endReason)+flow.lead;
  useEffect(()=>{
   if(!playing||!run)return;
   let previous:number|undefined,request=0;
@@ -37,7 +44,9 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  }
  const done=Boolean(run&&tick>=last);
  const nextSpot=touchbackReadyField(run?.settlement,done);
- const frame=nextSpot?.frame??(run?samplePresentationFrame(run.replay.frames,tick):initialPresentationFrame(current));
+ const replayTick=tick-flow.lead;
+ const frame=run?(flow.shiftFrame(tick)??(done?flow.reset??nextSpot?.frame:null)??samplePresentationFrame(run.replay.frames,replayTick)):initialPresentationFrame(current);
+ flow.show(frame);
  const penalty=run?.replay.result.kind==='penalty'?run.replay.result:null;
  const options=done&&run&&penalty&&!run.decision?penaltyOptions(run.before,penalty):null;
  const pending=Boolean(options?.declined);
@@ -54,8 +63,8 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  };
  const display=done&&run&&!pending?run.settlement.match:current;
  const seriesEnded=Boolean(done&&run&&!pending&&!canPlay(run.settlement.match));
- const lastEvent=run?.replay.events.filter(e=>e.tick<=tick).at(-1);
- const shownFoul=run?.replay.events.filter(e=>e.tick<=tick&&e.foul).at(-1)?.foul;
+ const lastEvent=run?.replay.events.filter(e=>e.tick<=replayTick).at(-1);
+ const shownFoul=run?.replay.events.filter(e=>e.tick<=replayTick&&e.foul).at(-1)?.foul;
  const locked=Boolean(run&&!done)||pending;
  const choices=availableAttacks(seriesEnded?initial:display);
  const selected=choices.includes(offense)?offense:choices[0];

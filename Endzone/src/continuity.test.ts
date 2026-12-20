@@ -1,0 +1,92 @@
+import {describe,it,expect} from 'vitest';
+import {createMatch,settle,type Match} from '../shared/football';
+import {simulatePlay} from '../shared/specialTeams';
+import {initialPresentationFrame} from './playback';
+import {planReset,planShift,shiftTicks,SHIFT_MAX_SECONDS,sampleReset,RESET_MIN_SECONDS,RESET_MAX_SECONDS,GETUP_SECONDS,HUDDLE_RADIUS} from './continuity';
+import {resetTarget} from './useResetTransition';
+const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
+const finished=(seed:number)=>{const before=start(),replay=simulatePlay(before,'inside-run','zone',seed);return {before,replay,after:settle(before,replay.result)};};
+const pos=(f:{players:{id:string;x:number;y:number}[]})=>Object.fromEntries(f.players.map(p=>[p.id,[+p.x.toFixed(6),+p.y.toFixed(6)]]));
+describe('continuous on-field action between plays',()=>{
+ it('the reset ends exactly where the next snap starts, so nobody teleports at the snap',()=>{
+  for(const seed of [1,2,3,4,5,6,7,8]){
+   const {after}=finished(seed),target=resetTarget(after,true,false);
+   if(!target)continue;
+   const next=after.match.phase==='kickoff'?simulatePlay(after.match,'kickoff' as never,'zone',seed+100):simulatePlay(after.match,'inside-run','zone',seed+100);
+   expect(pos(target.frame)).toEqual(pos(next.frames[0]));
+  }
+  // Kickoff after a score uses the kickoff alignment, not the scrimmage formation.
+  const kick=createMatch();expect(pos(initialPresentationFrame(kick))).toEqual(pos(simulatePlay(kick,'kickoff' as never,'zone',9).frames[0]));
+ });
+ it('starts from the final whistle frame, ends on the formation, bounded duration, deterministic',()=>{
+  const {replay,after}=finished(3),from=replay.frames.at(-1)!,to=initialPresentationFrame(after.match);
+  const plan=planReset(from,to,{huddle:true});
+  expect(plan.duration).toBeGreaterThanOrEqual(RESET_MIN_SECONDS);expect(plan.duration).toBeLessThanOrEqual(RESET_MAX_SECONDS);
+  expect(pos(sampleReset(plan,0,from.tick))).toEqual(pos(from));
+  expect(pos(sampleReset(plan,plan.duration,from.tick+40))).toEqual(pos(to));
+  expect(sampleReset(plan,plan.duration,99).ball).toEqual(to.ball);
+  expect(planReset(from,to,{huddle:true})).toEqual(plan);
+ });
+ it('moves smoothly: no player jumps between 60 fps samples, and joggers carry velocity for the running gait',()=>{
+  const {replay,after}=finished(5),from=replay.frames.at(-1)!,plan=planReset(from,initialPresentationFrame(after.match),{huddle:true});
+  let prev=sampleReset(plan,0,0),moving=0,maxStep=0;
+  for(let s=1/60;s<=plan.duration+1e-9;s+=1/60){
+   const f=sampleReset(plan,s,0);
+   for(const p of f.players){const q=prev.players.find(x=>x.id===p.id)!;maxStep=Math.max(maxStep,Math.hypot(p.x-q.x,p.y-q.y));expect(Number.isFinite(p.x)&&Number.isFinite(p.y)).toBe(true);}
+   moving+=f.players.filter(p=>Math.hypot(p.vx,p.vy)>.18).length;prev=f;
+  }
+  expect(maxStep).toBeLessThan(1.2);expect(moving).toBeGreaterThan(200);
+  expect(sampleReset(plan,plan.duration,0).players.every(p=>p.vx===0&&p.vy===0)).toBe(true);
+ });
+ it('offense gathers in a huddle behind the ball and holds before breaking; defense does not',()=>{
+  const {replay,after}=finished(4),from=replay.frames.at(-1)!,to=initialPresentationFrame(after.match);
+  const plan=planReset(from,to,{huddle:true});
+  expect(plan.huddle).not.toBeNull();
+  const offense=to.players.find(p=>p.id===to.ball.holder)!.team;
+  const legs=plan.plans.filter(p=>p.legs.length===2);
+  expect(legs.length).toBe(11);
+  const arrive=Math.max(...legs.map(p=>p.legs[0].end)),breakAt=Math.min(...legs.map(p=>p.legs[1].start));
+  expect(breakAt).toBeGreaterThan(arrive);
+  const mid=sampleReset(plan,(arrive+breakAt)/2,0);
+  for(const p of mid.players.filter(p=>p.team===offense))expect(Math.hypot(p.x-plan.huddle!.x,p.y-plan.huddle!.y)).toBeLessThanOrEqual(HUDDLE_RADIUS+1e-6);
+  // Huddle sits behind the offense's front line, on the side away from the defense.
+  const off=to.players.filter(p=>p.team===offense),def=to.players.filter(p=>p.team!==offense);
+  const dir=Math.sign(def.reduce((s,p)=>s+p.x,0)/def.length-off.reduce((s,p)=>s+p.x,0)/off.length);
+  const front=dir>0?Math.max(...off.map(p=>p.x)):Math.min(...off.map(p=>p.x));
+  expect((front-plan.huddle!.x)*dir).toBeCloseTo(8,5);
+  for(const d of def)expect((d.x-plan.huddle!.x)*dir).toBeGreaterThan(7);
+  // Both directions: mirror the next formation across the field and the huddle flips side.
+  const mirror=(f:typeof to)=>({...f,ball:{...f.ball,x:100-f.ball.x},players:f.players.map(p=>({...p,x:100-p.x}))});
+  const flipped=planReset(mirror(from),mirror(to),{huddle:true});
+  expect(flipped.huddle!.x).toBeCloseTo(100-plan.huddle!.x,5);
+  expect(planReset(from,to,{huddle:false}).plans.every(p=>p.legs.length===1)).toBe(true);
+ });
+ it('a tackled player stays down briefly, then gets up; poses from the play are cleared once moving',()=>{
+  const {replay,after}=finished(2),from=structuredClone(replay.frames.at(-1)!),to=initialPresentationFrame(after.match);
+  const downed=from.players[3];downed.contactPose='down';
+  const plan=planReset(from,to,{huddle:false});
+  expect(sampleReset(plan,GETUP_SECONDS*.5,0).players.find(p=>p.id===downed.id)!.contactPose).toBe('down');
+  const later=sampleReset(plan,plan.duration*.8,0).players.find(p=>p.id===downed.id)!;
+  expect(later.contactPose).toBeUndefined();expect(later.ballPose).toBeUndefined();
+ });
+ it('holds the field when the next spot is not final or the game is over',()=>{
+  const {after}=finished(1);
+  expect(resetTarget(after,true,true)).toBeNull();
+  expect(resetTarget(after,false,false)).toBeNull();
+  expect(resetTarget({...after,match:{...after.match,phase:'finished'}},true,false)).toBeNull();
+  expect(resetTarget(undefined,true,false)).toBeNull();
+  expect(resetTarget({...after,outcome:'touchdown',match:{...after.match,phase:'try'}},true,false)?.huddle).toBe(false);
+ });
+ it('pre-snap shift carries players from the shared formation into special alignments; ordinary calls need none',()=>{
+  const m={...start(),down:4 as const},base=initialPresentationFrame(m);
+  expect(planShift(base,simulatePlay(m,'inside-run','zone',7).frames[0])).toBeNull();
+  for(const call of ['punt','wildcat','fake-field-goal','reverse'] as const){
+   const first=simulatePlay(m,call,'zone',7).frames[0],plan=planShift(base,first)!;
+   expect(plan.duration).toBeLessThanOrEqual(SHIFT_MAX_SECONDS);
+   expect(pos(sampleReset(plan,0,0))).toEqual(pos(base));
+   expect(pos(sampleReset(plan,plan.duration,0))).toEqual(pos(first));
+   expect(shiftTicks(plan,.1)).toBe(Math.ceil(plan.duration/.1));
+  }
+  expect(shiftTicks(null,.1)).toBe(0);
+ });
+});

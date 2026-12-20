@@ -5,6 +5,7 @@ import {practiceCopy,attackCopy,defenseCopy,outcomeCopy,eventCopy,penaltyAnnounc
 import {isDefense,TICK_SECONDS} from '../shared/simulation';
 import {yardsToGo} from '../shared/football';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
+import {usePlayContinuity} from './usePlayContinuity';
 import {Field} from './Field';
 import {PlaybookPicker} from './PlaybookPicker';
 import {playerKey,cameraTarget} from './watchCamera';
@@ -22,6 +23,7 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
  const [matchmaking,setMatchmaking]=useState(false),[quickLobby,setQuickLobby]=useState(false);
  const [followKey,setFollowKey]=useState('');
  const [allowSpectators,setAllowSpectators]=useState(false),[watchAvailable,setWatchAvailable]=useState(false);
+ const leadRef=useRef(0);
  const [play,setPlay]=useState<CompletedPlay|null>(null),[tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false),[remaining,setRemaining]=useState(0);
  const guard=useRef(0),mutating=useRef(false),alive=useRef(true),lastVersion=useRef(-1),pending=useRef<{round:number;play:Play;requestId:string}|null>(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;guard.current++;};},[]);
@@ -68,7 +70,12 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
   }catch{if(!controller.signal.aborted)timer=setTimeout(fetchReplay,1500);}}
   void fetchReplay();return()=>{controller.abort();clearTimeout(timer);};
  },[seat,round,account?.id]);
- const last=presentationEnd(play?.replay.frames,play?.replay.endReason);
+ // Continuous action (presentation only): pre-snap shift before the replay, reset after it.
+ const rawEnd=presentationEnd(play?.replay.frames,play?.replay.endReason);
+ const sameRound=Boolean(play&&play.round===round);
+ const flow=usePlayContinuity({replayKey:sameRound?play:null,frames:sameRound?play?.replay.frames:undefined,after:sameRound?play?.after:undefined,completed:Boolean(sameRound&&tick>=rawEnd+leadRef.current),hold:Boolean(state?.penalty)});
+ leadRef.current=flow.lead;
+ const last=rawEnd+flow.lead;
  useEffect(()=>{if(!playing||!play)return;let id=0,prev:number|undefined;
   const animate=(now:number)=>{const delta=prev===undefined?0:Math.min(100,now-prev);prev=now;setTick(v=>Math.min(last,v+delta/(1000*TICK_SECONDS)));id=requestAnimationFrame(animate);};id=requestAnimationFrame(animate);return()=>cancelAnimationFrame(id);
  },[play,playing,last]);
@@ -92,10 +99,12 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
  const match=state?.football;
  const activePlay=play?.round===round?play:null;
  const nextSpot=touchbackReadyField(activePlay?.after,completed);
- const frame=nextSpot?.frame??(activePlay?samplePresentationFrame(activePlay.replay.frames,tick):match?initialPresentationFrame(match):null);
+ const replayTick=tick-flow.lead;
+ const frame=activePlay?(flow.shiftFrame(tick)??(completed?flow.reset??nextSpot?.frame:null)??samplePresentationFrame(activePlay.replay.frames,replayTick)):nextSpot?.frame??(match?initialPresentationFrame(match):null);
+ flow.show(frame);
  const display=activePlay&&!completed?activePlay.before:match;
- const event=activePlay?.replay.events.filter(e=>e.tick<=tick).at(-1);
- const shownFoul=activePlay?.replay.events.filter(e=>e.tick<=tick&&e.foul).at(-1)?.foul;
+ const event=activePlay?.replay.events.filter(e=>e.tick<=replayTick).at(-1);
+ const shownFoul=activePlay?.replay.events.filter(e=>e.tick<=replayTick&&e.foul).at(-1)?.foul;
  return <div className="online">
   <div className="practice-heading"><button onClick={onBack} disabled={busy}>{t.back}</button><strong>{seat?.spectator?t.spectating:t.title}</strong>{seat&&<button disabled={busy} onClick={()=>{if(seat.spectator||window.confirm(t.leaveConfirm))void action('leave',{});}}>{t.leave}</button>}</div>
   {seat?.accountId&&account?.id!==seat.accountId?<><p>{t.accountRequired}</p><button onClick={onBack}>{t.back}</button></>:enabled===null?<p role="status">{t.load}</p>:!enabled?<><p>{t.unavailable}</p>{API&&<button onClick={()=>setProbe(v=>v+1)}>{t.retry}</button>}</>:!seat?<div className="auth-form">{accountAvailable&&account&&<label><input type="checkbox" checked={useAccount} onChange={e=>setUseAccount(e.target.checked)}/>{t.useAccount}</label>}<label>{t.name}<input value={name} maxLength={32} autoComplete="nickname" onChange={e=>setName(e.target.value)}/></label>{watchAvailable&&<label><input type="checkbox" checked={allowSpectators} onChange={e=>setAllowSpectators(e.target.checked)}/>{t.allowWatch}</label>}<button className="primary" disabled={busy||name.trim().length<2} onClick={()=>void enter(false)}>{t.create}</button>{matchmaking&&<button disabled={busy||name.trim().length<2} onClick={()=>void enter(false,false,true)}>{t.quickMatch}</button>}<label>{t.code}<input value={code} maxLength={6} inputMode="numeric" autoCapitalize="none" spellCheck={false} onChange={e=>setCode(e.target.value)}/></label><button disabled={busy||name.trim().length<2||!validRoomCode(code.trim())} onClick={()=>void enter(true)}>{t.join}</button>{watchAvailable&&<button disabled={busy||!validRoomCode(code.trim())} onClick={()=>void enter(false,true)}>{t.watch}</button>}</div>:!state?<p role="status">{t.load}</p>:state.phase==='lobby'?<div className="online-lobby"><h2>{quickLobby?t.searching:t.waiting}</h2>{quickLobby&&<small>{t.queueNote}</small>}<input aria-label={t.code} readOnly value={seat.roomCode} onFocus={e=>e.target.select()}/><button onClick={()=>void copyCode()}>{copied?t.copied:t.share}</button></div>:display&&frame&&state.match?<div className="online-game">

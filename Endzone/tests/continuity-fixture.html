@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Continuity fixture</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {Practice} from '../src/Practice.tsx';
+// Deterministic play seeds for the test (crypto is only used for the seed and request IDs here).
+let seq=Number(new URLSearchParams(location.search).get('seed')||11);const real=crypto.getRandomValues.bind(crypto);
+crypto.getRandomValues=a=>{if(a instanceof Uint32Array&&a.length===1){a[0]=seq++;return a;}return real(a);};
+// Sample every athlete's drawn position on every animation frame.
+window.samples=[];const read=()=>{const m={};for(const g of document.querySelectorAll('[data-athlete]')){const t=/translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(g.getAttribute('transform')||'');if(t)m[g.dataset.athlete]=[+t[1],+t[2]];}window.samples.push({t:performance.now(),m});requestAnimationFrame(read);};requestAnimationFrame(read);
+const lang=new URLSearchParams(location.search).get('lang')==='fr'?'fr':'en';
+createRoot(document.getElementById('root')).render(React.createElement(Practice,{lang,onBack:()=>{}}));
+</script></body></html>

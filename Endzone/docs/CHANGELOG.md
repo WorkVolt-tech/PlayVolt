@@ -226,6 +226,11 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.82 — Continuous on-field action (Step 54)
+- No more freeze-and-teleport between plays. After the whistle, players get up, the offense huddles behind the line and breaks to its formation, the defense sets, and the ball is spotted.
+- When a special play is called (punt, field goal, Wildcat, trick plays), the unit visibly shifts into that alignment before the snap.
+- Works in practice, online and career matches. Results and timing of the game itself are unchanged. Reduced-motion settings skip straight to the formation.
+
 ## 0.1.81 — Selfish play (Step 53)
 - Glory-seeking quarterbacks, whose ambition far outweighs their respect, sometimes ignore the open receiver and force the ball deep. It's shown as a "Forced throw" in the play log.
 - Doing it repeatedly earns the Selfish trait, which drags down team chemistry until the habit fades.

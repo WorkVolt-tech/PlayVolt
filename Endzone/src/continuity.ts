@@ -1,0 +1,100 @@
+import type {Frame} from '../shared/simulation';
+// Continuous on-field action between plays (presentation only).
+// After the whistle, players get up, the offense huddles when it keeps the ball, and both teams
+// jog to the next pre-snap alignment, so the next snap starts exactly where they stand. Nothing
+// here changes play results, the match clock, events or server state: it only interpolates from
+// the authoritative final frame to the authoritative next formation frame.
+export const RESET_JOG_YPS=6.5;          // jog speed in yards per second (presentation pace)
+export const RESET_MIN_SECONDS=1.4,RESET_MAX_SECONDS=4.2;
+export const GETUP_SECONDS=.5,HUDDLE_HOLD_SECONDS=.7,HUDDLE_DEPTH=8,HUDDLE_RADIUS=2.4;
+type P=Frame['players'][number];
+type Leg={x0:number;y0:number;x1:number;y1:number;start:number;end:number};
+type Plan={id:string;legs:Leg[];getUpUntil:number;base:P};
+export type ResetPlan={duration:number;from:Frame;to:Frame;plans:Plan[];huddle:{x:number;y:number}|null;ballSpotBy:number};
+const smooth=(t:number)=>t<=0?0:t>=1?1:t*t*(3-2*t);
+const dsmooth=(t:number)=>t<=0||t>=1?0:6*t*(1-t);
+const hash=(s:string)=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
+const dist=(ax:number,ay:number,bx:number,by:number)=>Math.hypot(bx-ax,by-ay);
+/** Offense = team of the player holding the ball at the next formation (the snapper). */
+function offenseOf(to:Frame){const h=to.ball.holder?to.players.find(p=>p.id===to.ball.holder):undefined;return h?.team;}
+export function planReset(from:Frame,to:Frame,opts:{huddle:boolean;minSeconds?:number;maxSeconds?:number;getUp?:boolean}):ResetPlan{
+ const MINS=opts.minSeconds??RESET_MIN_SECONDS,MAXS=opts.maxSeconds??RESET_MAX_SECONDS;
+ const offense=offenseOf(to);
+ let huddle:ResetPlan['huddle']=null;
+ if(opts.huddle&&offense){
+  // Forward = toward the defense. The offense's front line marks the line of scrimmage
+  // (the ball itself may already be in the quarterback's hands, behind the line).
+  const off=to.players.filter(p=>p.team===offense),def=to.players.filter(p=>p.team!==offense);
+  const mean=(ps:typeof off)=>ps.reduce((s,p)=>s+p.x,0)/Math.max(1,ps.length);
+  const dir=Math.sign(mean(def)-mean(off))||1;
+  const los=dir>0?Math.max(...off.map(p=>p.x)):Math.min(...off.map(p=>p.x));
+  huddle={x:Math.max(1,Math.min(99,los-dir*HUDDLE_DEPTH)),y:to.ball.y};
+ }
+ const target=new Map(to.players.map(p=>[p.id,p]));
+ const offenseIds=huddle?to.players.filter(p=>p.team===offense).map(p=>p.id):[];
+ // First pass at jog speed to find the natural duration; then scale to stay within bounds.
+ const raw=from.players.map(p=>{
+  const t=target.get(p.id)??p,down=(opts.getUp??true)&&p.contactPose==='down',delay=(hash(p.id)%7)*.04+(down?GETUP_SECONDS:0);
+  const ring=offenseIds.indexOf(p.id);
+  if(huddle&&ring>=0){
+   const a=(ring/offenseIds.length)*Math.PI*2,hx=huddle.x+Math.cos(a)*HUDDLE_RADIUS,hy=huddle.y+Math.sin(a)*HUDDLE_RADIUS;
+   return {p,t,delay,down,legs:[[p.x,p.y,hx,hy],[hx,hy,t.x,t.y]] as [number,number,number,number][]};
+  }
+  return {p,t,delay,down,legs:[[p.x,p.y,t.x,t.y]] as [number,number,number,number][]};
+ });
+ const natural=Math.max(0,...raw.map(r=>r.delay+r.legs.reduce((s,l)=>s+dist(...l),0)/RESET_JOG_YPS))+(huddle?HUDDLE_HOLD_SECONDS:0);
+ const duration=Math.max(MINS,Math.min(MAXS,natural));
+ const scale=natural>MAXS?MAXS/natural:1;
+ // With a huddle, everyone reaches it by the same moment, holds, then breaks together.
+ const arrive=huddle?Math.max(...raw.filter(r=>r.legs.length===2).map(r=>(r.delay+dist(...r.legs[0])/RESET_JOG_YPS)*scale)):0;
+ const breakAt=huddle?arrive+HUDDLE_HOLD_SECONDS*scale:0;
+ const plans:Plan[]=raw.map(r=>{
+  const delay=r.delay*scale;
+  if(r.legs.length===2){
+   const l0=r.legs[0],l1=r.legs[1],d1=dist(...l1)/RESET_JOG_YPS*scale;
+   return {id:r.p.id,base:r.t,getUpUntil:r.down?GETUP_SECONDS*scale:0,legs:[
+    {x0:l0[0],y0:l0[1],x1:l0[2],y1:l0[3],start:delay,end:Math.max(delay+.05,arrive)},
+    {x0:l1[0],y0:l1[1],x1:l1[2],y1:l1[3],start:breakAt,end:Math.min(duration,Math.max(breakAt+.05,breakAt+d1))}]};
+  }
+  const l=r.legs[0],travel=dist(...l)/RESET_JOG_YPS*scale;
+  return {id:r.p.id,base:r.t,getUpUntil:r.down?GETUP_SECONDS*scale:0,legs:[{x0:l[0],y0:l[1],x1:l[2],y1:l[3],start:delay,end:Math.min(duration,Math.max(delay+.05,delay+travel))}]};
+ });
+ return {duration,from,to,plans,huddle,ballSpotBy:duration*.6};
+}
+const clean=(p:P):P=>{const {contactPose:_c,contactTarget:_t,ballPose:_b,ballPoseUntil:_bu,ballPoseAngle:_ba,movePose:_m,moveStart:_ms,moveUntil:_mu,moveSide:_s,moveAngle:_a,elevation:_e,airStart:_as,airUntil:_au,airPeak:_ap,landingUntil:_l,...rest}=p;return rest;};
+/** Frame at `seconds` into the reset. `tick` keeps counting from the last replay tick so gaits stay smooth. */
+export function sampleReset(plan:ResetPlan,seconds:number,tick:number):Frame{
+ const s=Math.max(0,Math.min(plan.duration,seconds));
+ if(s>=plan.duration)return {...plan.to,tick};
+ const players=plan.from.players.map(fp=>{
+  const pl=plan.plans.find(x=>x.id===fp.id);if(!pl)return {...fp,vx:0,vy:0};
+  if(s<pl.getUpUntil)return {...fp,vx:0,vy:0};
+  let x=pl.legs[0].x0,y=pl.legs[0].y0,vx=0,vy=0;
+  for(const l of pl.legs){
+   if(s<l.start)break;
+   const span=l.end-l.start,u=(s-l.start)/span,e=smooth(u),de=dsmooth(u)/span;
+   x=l.x0+(l.x1-l.x0)*e;y=l.y0+(l.y1-l.y0)*e;
+   if(u<1){vx=(l.x1-l.x0)*de;vy=(l.y1-l.y0)*de;}else{vx=0;vy=0;}
+  }
+  return {...clean({...pl.base}),team:fp.team,role:fp.role,x,y,vx,vy};
+ });
+ const b=Math.min(1,smooth(s/plan.ballSpotBy)),from=plan.from.ball,to=plan.to.ball;
+ const holderAtEnd=to.holder?plan.to.players.find(p=>p.id===to.holder):undefined;
+ const tx=holderAtEnd?.x??to.x,ty=holderAtEnd?.y??to.y;
+ return {tick,players,ball:{x:from.x+(tx-from.x)*b,y:from.y+(ty-from.y)*b,holder:null,height:0,flight:false}};
+}
+
+export const SHIFT_MIN_SECONDS=.6,SHIFT_MAX_SECONDS=1.8,SHIFT_THRESHOLD_YARDS=.25;
+/**
+ * Pre-snap shift: once both calls are locked, players move from the shared pre-snap formation into
+ * the called alignment (punt unit, Wildcat, jet motion start…) before the snap. Null when nobody
+ * needs to move. The replay itself is untouched; the caller just starts its clock early.
+ */
+export function planShift(from:Frame,to:Frame):ResetPlan|null{
+ const target=new Map(to.players.map(p=>[p.id,p]));
+ const far=Math.max(0,...from.players.map(p=>{const q=target.get(p.id);return q?Math.hypot(q.x-p.x,q.y-p.y):0;}));
+ if(far<SHIFT_THRESHOLD_YARDS)return null;
+ return planReset(from,to,{huddle:false,minSeconds:SHIFT_MIN_SECONDS,maxSeconds:SHIFT_MAX_SECONDS,getUp:false});
+}
+/** Whole replay ticks to start early so the shift completes exactly at the snap. */
+export const shiftTicks=(plan:ResetPlan|null,tickSeconds:number)=>plan?Math.ceil(plan.duration/tickSeconds):0;

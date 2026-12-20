@@ -580,6 +580,18 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-19 — Continuous on-field action (Step 54, owner request: intelligent football simulation with continuous on-field action)
+- Presentation only. Nothing about results, clocks, events, replays or server state changed.
+- `src/continuity.ts`:
+  - `planReset(from, to, {huddle})` and `sampleReset(plan, seconds, tick)`: get-up, huddle (8 yd behind the offense's front line, away from the defense), jog to formation, ball spotted; deterministic per athlete ID.
+  - `planShift(from, to)`: pre-snap shift into the called alignment; null when nobody moves more than 0.25 yd.
+- `src/useResetTransition.ts`: `resetTarget(settlement, completed, pendingPenalty)` chooses the next formation (`initialPresentationFrame`, the same frame the next replay starts from) or holds the field. The hook animates once per finished play and respects prefers-reduced-motion.
+- `src/usePlayContinuity.ts`: one hook per screen. `lead` ticks of shift run before replay tick 0; screens run their clock to `presentationEnd + lead` and sample the replay at `tick − lead`. `show(frame)` remembers what was drawn, so the next shift starts from the actual screen (even a held penalty scene).
+- Wired into Practice, Online (holds on `state.penalty`) and CareerMatch (the server resolves penalties; no hold).
+- `Field.tsx` gains `data-athlete` only, so tests can read drawn positions. No visual change.
+- Browser test samples every animation frame across three real Practice plays (seeded) and fails on any jump; the old behaviour teleported a defender 9.8 yd.
+- Next ideas for the request: on-field AI intelligence (gap/assignment discipline, smarter reads and pursuit), visible clock run-off between plays, motion inside replays.
+
 ### 2026-12-19 — Selfish play (Step 53, behaviour in the match engine)
 - `shared/simulation.ts`: `Rating` gains optional `ambition` / `respect`; `selfishThrowChance`. In `launchForward` a QB (not on fake kicks, with ≥2 eligible receivers) may force the ball to the deepest receiver other than the most open one, emitting `forced-throw`. No random draw at zero chance; `simulation.test.ts` pins fingerprints of six short-pass replays generated from the previous engine.
 - Pipeline: `MatchPersonality` gains optional ambition/respect (validator accepts the 3-key or 5-key form); `adaptLockedRoster` copies them; `chooseCareerLineup` passes them to ratings; `recordMisconduct` counts `forcedThrows`; settlement evidence carries `forcedThrows` when > 0.
