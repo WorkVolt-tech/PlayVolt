@@ -580,6 +580,15 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-19 — Team practice (Step 52, behaviour events from explicit commitments)
+- `team-practice-staging.sql` (after post-match talks): notification kind `practice_scheduled`; private `endzone_practices` and `endzone_practice_attendance`.
+- Internals all take explicit time and user: `endzone_schedule_practice_at`, `endzone_practice_respond_at` (attending / excused / check-in; a late excuse only after the end and within 12 h for an athlete who said attending), `endzone_finalize_practices_at` (skips coaches with a roster lock), `endzone_practice_overview_at` (finalizes due practices first).
+- Public `endzone_schedule_practice`, `endzone_practice_respond`, `endzone_practice_overview` are SECURITY DEFINER wrappers that pass `auth.uid()` and `clock_timestamp()`; only these are granted. Don't grant the `_at` functions: they would allow impersonation and time travel.
+- Effects write `endzone_morale`, `endzone_coach_relationships.trust`, `endzone_team_chemistry` and `endzone_trait_records` (discipline focus).
+- UI: `src/TeamPractice.tsx`. The coach panel has the schedule form and history; the athlete card has replies, check-in and the late excuse. Actions are computed against the server clock offset.
+- Test gotcha: a variable named like a column (`outcome`) is ambiguous in PL/pgSQL; prefix it with `v_`.
+- Still staged only; nothing applied to the shared DB.
+
 ### 2026-12-19 — Post-match talks and AI playing-time complaints (Step 51, behaviour events)
 - `post-match-talks-staging.sql` (after team chemistry):
   - extends the notification kind check with `playing_time_complaint` and `coach_talk`;

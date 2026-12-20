@@ -226,6 +226,11 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.80 — Team practice (Step 52)
+- Coaches can schedule two-hour team or discipline practices up to a week ahead (at most three per week).
+- Athletes reply, check in on time, or excuse themselves. You are never punished for not replying. Only saying you'll come and then not showing up costs trust, and you have 12 hours afterwards to send an excuse.
+- Showing up lifts morale and trust, good turnout builds team chemistry, and discipline practices calm hotheads. AI players attend according to their professionalism.
+
 ## 0.1.79 — Post-match talks (Step 51)
 - After a match, coaches can take players aside: praise clean play, address fouls or an ejection, discuss playing time, or pick them up after a defeat.
 - How it lands depends on the player's personality, mood and any hothead streak, and on the coach's people skills. It moves morale, can cool a hothead down, and shapes the coach's reputation.

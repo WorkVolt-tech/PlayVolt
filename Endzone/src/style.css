@@ -67,3 +67,6 @@
 .talk-topics{display:flex;flex-wrap:wrap;gap:4px;flex:1 0 100%}
 .talk-topics button{min-height:36px;font-size:.85em}
 .talk-result.receptive{color:var(--ok,#2e9e5b)}.talk-result.resistant{color:var(--warn,#d0642b)}
+.practice-form{display:flex;flex-wrap:wrap;gap:6px;align-items:end;margin:6px 0}
+.practice-form label{display:grid;text-align:left;flex:1 1 9em}
+.practice-form input,.practice-form select{min-height:36px}

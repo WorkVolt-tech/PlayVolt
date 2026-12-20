@@ -30,6 +30,18 @@ try{
  await p.locator('.coach-reputation').getByText('Toxic',{exact:true}).waitFor();
  await p.locator('.coach-reputation').getByText(/push back against your interventions/).waitFor();
  assert.equal(await p.locator('.coach-reputation progress').count(),4);
+ // Team practice (Step 52): coach summary and limit message; athlete excuse during grace, reply before start.
+ await p.getByText(/Team practice · 1 upcoming/).click();
+ await p.getByText(/2 on time · 1 late · 1 no-show · AI 24\/30 · chemistry \+1/).waitFor();
+ await p.getByRole('button',{name:'Schedule (2 h)'}).click();
+ await p.getByText('At most 3 practices in any 7 days.').waitFor();
+ const ath=p.locator('div.team-practice');
+ await ath.getByRole('button',{name:'Send an excuse'}).click();
+ await ath.getByText('Excused',{exact:true}).waitFor();
+ await ath.getByRole('button',{name:'I\u2019ll attend'}).waitFor();
+ const pcalls=await p.evaluate(()=>window.practiceCalls);
+ assert.deepEqual(pcalls.map(c=>c[0]),['endzone_schedule_practice','endzone_practice_respond']);
+ assert.equal(pcalls[1][1].p_action,'excused');
  // Post-match talks (Step 51): conduct first; a lost response is retried with the same request ID.
  await p.getByText(/After the match · 3 talks available/).click();
  const talks=p.locator('.post-match-talks li');
@@ -60,10 +72,11 @@ try{
   await q.getByText(/Moral de l’équipe/).click();await q.getByText('À surveiller',{exact:true}).waitFor();
   await q.locator('.coach-reputation').getByText('Toxique',{exact:true}).waitFor();
   await q.locator('.team-chemistry').getByText('83/100 · Soudée',{exact:true}).waitFor();
+  await q.getByText(/Entraînements · 1 à venir/).click();await q.getByRole('button',{name:'Planifier (2 h)'}).waitFor();
   await q.getByText(/Après le match · 3 discussion/).click();await q.getByRole('button',{name:'Parler de discipline'}).waitFor();
   await q.getByText(/Personnalités · 6 têtes brûlées · 5 leaders/).click();await q.getByText(/Tête brûlée 42/).first().waitFor();
   await q.getByRole('button',{name:'Compétences',exact:true}).click();await q.getByText('Gestion humaine',{exact:true}).click();await q.getByText(/Toute l’équipe commence chaque match/).waitFor();
   assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+viewport.width);
  }
- console.log('Squad morale browser fixture passed: post-match talks (retry same ID), team chemistry, coach reputation, people-management skills, personalities, summary, lowest six, athlete morale, French, no overflow at 360/390/844');
+ console.log('Squad morale browser fixture passed: team practice, post-match talks (retry same ID), team chemistry, coach reputation, people-management skills, personalities, summary, lowest six, athlete morale, French, no overflow at 360/390/844');
 }finally{await browser?.close();server.kill();}

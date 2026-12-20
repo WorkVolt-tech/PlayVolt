@@ -11,7 +11,7 @@ export type Inbox={items:Notice[];unreadCount:number;hasMore:boolean};
 /** Every kind the server may emit (career-notifications*.sql kind check). */
 export const NOTICE_KINDS=['application','application_status','contract_offer','offer_status','contract_signed','contract_closed','salary_paid','release_paid','match_invitation','invitation_status','match_result','athlete_match','renewal_offer','renewal_status','trade_completed','ai_payroll','ai_renewal','ai_offer','ai_signed','athlete_retired','ai_retired',
  'gear_offer','gear_offer_status','sponsor_signed','sponsor_bonus','sponsor_expired','lifestyle_signed','season_scheduled',
- 'league_replay','league_void','playoff_berth','playoff_missed','playoff_eliminated','league_champion','playing_time_complaint','coach_talk'] as const;
+ 'league_replay','league_void','playoff_berth','playoff_missed','playoff_eliminated','league_champion','playing_time_complaint','coach_talk','practice_scheduled'] as const;
 
 const brandName=(v:unknown)=>{const b=String(v??'');return MANUFACTURERS.find(m=>m.id===b)?.name??LIFESTYLE_PROGRAMS.find(p=>p.brand===b)?.name??b;};
 const gearName=(v:unknown)=>{const g=gearById(String(v??''));return g?g.name:String(v??'');};
@@ -51,6 +51,7 @@ export function describeNotice(n:Notice,lang:Lang):{title:string;detail:string}{
   case 'invitation_status':return {title:fr?'Invitation mise à jour':'Match invitation updated',detail:matchup+' · '+status};
   case 'match_result':return {title:p.noContest?(fr?'Match sans résultat officiel':'Match — no contest'):(fr?'Résultat du match':'Match result'),detail:String(p.myScore??'—')+' – '+String(p.opponentScore??'—')+' · '+String(p.opponent??'')};
   case 'playing_time_complaint':return {title:fr?'Plainte sur le temps de jeu':'Playing-time complaint',detail:name+' · '+String(p.position??'')+' · '+(fr?'veut plus de temps de jeu après deux matchs sur le banc':'wants more snaps after two matches on the bench')};
+  case 'practice_scheduled':return {title:fr?'Entraînement planifié':'Practice scheduled',detail:name+' · '+String(p.team??'')+' · '+(typeof p.startsAt==='string'?new Date(p.startsAt).toLocaleString(fr?'fr-CA':'en-CA',{weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'')};
   case 'coach_talk':return {title:fr?'Discussion avec l’entraîneur':'Talk with your coach',detail:name+' · '+(p.topic==='praise'?(fr?'félicitations':'praise'):p.topic==='conduct'?(fr?'discipline':'conduct'):p.topic==='playing-time'?(fr?'temps de jeu':'playing time'):(fr?'après la défaite':'after the defeat'))+' · '+(p.reaction==='receptive'?(fr?'bien reçu':'taken well'):p.reaction==='resistant'?(fr?'mal reçu':'pushed back'):(fr?'écouté':'listened'))};
   case 'athlete_match':return {title:fr?'Rapport de participation':'Match participation',detail:name+' · '+String(p.plays??0)+' '+(fr?'jeux':'plays')+' · +'+String(p.xp??0)+' XP'+(p.injury?(fr?' · Blessure à vérifier':' · Check injury status'):'')};
   case 'renewal_offer':return {title:fr?'Offre de renouvellement':'Renewal offer',detail:terms};

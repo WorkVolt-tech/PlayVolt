@@ -89,6 +89,9 @@ facilities-staging.sql: three more facilities (stadium $800k, locker room $350k,
 ## Scouting department (Step 43)
 ai-free-agent-negotiation-staging.sql: the latest endzone_ai_free_agent_quote applies stub endzone_scouting_discount_pct() (0). facilities-staging.sql replaces it: the calling coach's (auth.uid()) scouting level gives round(10 × (1 − 0.88^(level − 1)))% off the asking price (0/1/4/7/9% at levels 1/2/5/10/20), rounded up to whole dollars, minimum $10,000. Quotes, offers (90% counter floor) and signing all run inside the same coach's request, so they agree; other coaches, athletes and signed-out callers pay full price.
 
+## Team practice (Step 52)
+Apply `team-practice-staging.sql` after `post-match-talks-staging.sql`. It replaces the notification kind check (adds `practice_scheduled`), adds two private tables, and grants only the three public SECURITY DEFINER wrappers. Verify after applying: `has_function_privilege('authenticated','endzone_private.endzone_finalize_practices_at(uuid,timestamptz)','execute')` is false, and a coach's `endzone_practice_overview()` returns `coach: []`.
+
 ## Post-match talks (Step 51)
 Apply `post-match-talks-staging.sql` after `team-chemistry-staging.sql`. It replaces the notification kind check (adds `playing_time_complaint`, `coach_talk`), adds two private tables and a trigger on `endzone_match_player_receipts`, and grants `endzone_post_match_options()` and `endzone_post_match_talk(int,text,uuid)` to authenticated. Verify after applying: a coach with no settled match gets `{"matchId":null,"players":[]}`.
 
