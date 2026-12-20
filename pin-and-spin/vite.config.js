@@ -18,7 +18,10 @@ function versionFile() {
 // Independent Cloudflare Pages build: root directory pin-and-spin, output dist.
 export default defineConfig({
   plugins: [react(), versionFile()],
-  define: { __APP_VERSION__: JSON.stringify(buildVersion) },
+  define: {
+    __APP_VERSION__: JSON.stringify(buildVersion),
+    __VOICE_PREVIEW__: JSON.stringify(process.env.CF_PAGES_BRANCH === 'pin-and-spin/room-voice-preview'),
+  },
   server: { allowedHosts: ['terminal.local'] },
   build: {
     outDir: 'dist',

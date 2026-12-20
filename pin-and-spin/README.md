@@ -390,3 +390,12 @@ Code Rally counts signed-in multiplayer wins and four-stage solo clears toward t
 Each first trophy unlocks a board and feedback pin. Each five-result trophy unlocks
 an avatar and piece shape. Past qualifying results count. Browse the rewards in
 Achievements or see the locked styles in Customize.
+
+
+### Room voice preview
+
+Open `/?voice-preview` on the `pin-and-spin/room-voice-preview` build or the local Vite dev server.
+Switch between the host and player views to try joining muted, leaving voice, host mute, and
+restoring permission. Players choose when to unmute after permission is restored. The separate
+microphone check displays local input levels. This preview still needs a configured voice
+provider and server-authorized room access before it can carry live audio between devices.
