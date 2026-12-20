@@ -297,6 +297,7 @@ with a display-token snapshot. Player-only actions are passed in from `screens/`
 - `backend/migrations/` holds later changes, applied in order after `schema.sql`:
   `002_shared_domino_login.sql` (optional Dekabess account login, recorded from Game DB)
   `003_host_kick_presence.sql` (host can remove players, AWAY status, host handover)
+  `034_host_handoff_ready.sql` (an inherited lobby host is automatically ready)
   and `004_realtime_room_signal.sql` (instant-update signal).
   Any database change must be added here too, so the tests keep matching production.
 - `backend/index.ts` is the deployed `pin-and-spin` Edge Function source. It uses
