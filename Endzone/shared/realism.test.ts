@@ -1,0 +1,17 @@
+import {describe,it,expect} from 'vitest';
+import {realismReport,sample,realismScore,RUN} from './realism';
+describe('football realism harness (Step 55)',()=>{
+ it('scores bands: zero inside, growing outside',()=>{
+  const ok={play:'inside-run',defense:'zone',n:1,avg:4,big:.08,neg:.15,incomplete:0,penalty:.06,turnover:0} as const;
+  expect(realismScore(ok as never,RUN)).toBe(0);
+  expect(realismScore({...ok,avg:40} as never,RUN)).toBeGreaterThan(realismScore({...ok,avg:10} as never,RUN));
+ });
+ it('engine stays at least as realistic as Step 55 across 35 play/defense pairs (lower is better)',()=>{
+  // Original engine scored 259 here; Step 55 scores ~174. Do not regress without a recorded reason.
+  const r=realismReport(120);expect(r.total).toBeLessThan(180);
+ },60_000);
+ it('inside runs are no longer a robotic one-yard gain',()=>{
+  const s=sample('inside-run','zone',120);
+  expect(s.avg).toBeGreaterThan(1.5);expect(s.big).toBeGreaterThan(0);expect(s.big).toBeLessThan(.2);
+ },30_000);
+});

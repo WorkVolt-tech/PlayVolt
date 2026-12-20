@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
-import {selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import type {Athlete} from './simulation';
+import {pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -380,8 +381,9 @@ describe('selfish play (Step 53)',()=>{
  it('zero-chance replays are byte-identical to the engine before selfish play existed',()=>{
   const fingerprint=(s:string)=>{let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}
    h1=Math.imul(h1^h1>>>16,2246822507)^Math.imul(h2^h2>>>13,3266489909);h2=Math.imul(h2^h2>>>16,2246822507)^Math.imul(h1^h1>>>13,3266489909);return (h2>>>0).toString(16).padStart(8,'0')+(h1>>>0).toString(16).padStart(8,'0');};
-  // Hashes generated from the Step 52 engine (before forced throws). A random draw at zero chance would change them.
-  const m=start(),gold=['e7e40dc4fa17ad3d','327af8e3ffa67986','31431d7fd5ba5d5b','fd7620c727f22203','90d162b89a01d541','22884a37578e6d54'];
+  // Pinned replays: a random draw at zero chance would change them. Re-pinned for the Step 55 engine
+  // (pursuit angles, ball-carrier vision, wall-off/drive blocks, shedding to the ball), which deliberately changes play.
+  const m=start(),gold=['f2d6038dd0c53f96','ed0d4981edc227c9','b265e73f2c5b9c6d','da90926a68e47af6','3ffa7c9f203d2b69','5b4dcd7b852152c8'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -400,5 +402,36 @@ describe('selfish play (Step 53)',()=>{
   }
   expect(forced).toBeGreaterThan(3);expect(forced).toBeLessThan(40);expect(deeper).toBe(forced);
  },30_000);
+});
+describe('on-field intelligence (Step 55)',()=>{
+ const ath=(id:string,team:'home'|'away',x:number,y:number,o:Record<string,unknown>={})=>({id,team,role:'X',x,y,vx:0,vy:0,rating:{speed:70,acceleration:70,strength:70,skill:70},...o}) as never as Athlete;
+ it('pursuers lead a moving carrier, read better with skill, and go straight at him when close',()=>{
+  const carrier=ath('c','home',50,20,{vx:0,vy:7});
+  const sharp=pursuitPoint(ath('d','away',60,20,{rating:{speed:70,acceleration:70,strength:70,skill:90}}),carrier);
+  const slow=pursuitPoint(ath('d','away',60,20,{rating:{speed:70,acceleration:70,strength:70,skill:40}}),carrier);
+  expect(sharp.y).toBeGreaterThan(slow.y);expect(slow.y).toBeGreaterThan(20);expect(sharp.y-20).toBeLessThanOrEqual(7*1.2+1e-9);
+  expect(pursuitPoint(ath('d','away',51.5,20),carrier)).toBe(carrier);
+ });
+ it('ball carrier prefers a lane without bodies in the way',()=>{
+  const from={x:20,y:26},open={x:27,y:20},crowded={x:27,y:26};
+  const wall=[ath('o5','home',23,26),ath('d3','away',24,26)];
+  expect(runLaneScore(open,[],wall,from)).toBeGreaterThan(runLaneScore(crowded,[],wall,from));
+ });
+ it('blocks drive the defender away from the carrier; sheds to the ball happen at a bounded rate and are not instantly re-grabbed',()=>{
+  const carrier={x:20,y:26},b=ath('b','home',24,26),d=ath('d','away',25,26),engaged=new Set<string>(),mem=new Map();
+  contestBlock(b,d,1,mem,engaged,()=>{},'run',carrier);
+  expect(d.x).toBeGreaterThan(25);expect(engaged.has('d')).toBe(true);
+  let sheds=0,total=0;
+  for(let i=0;i<400;i++){const bb=ath('b'+i,'home',22,26),dd=ath('d'+i,'away',22.5,26),m2=new Map(),e2=new Set<string>();
+   contestBlock(bb,dd,i,m2,e2,()=>{},'run',{x:21,y:26});total++;if(!e2.has(dd.id)){sheds++;
+    const e3=new Set<string>();contestBlock(bb,dd,i+1,m2,e3,()=>{},'run',{x:21,y:26});expect(e3.has(dd.id)).toBe(false);}}
+  expect(sheds/total).toBeGreaterThan(.1);expect(sheds/total).toBeLessThan(.3);
+  expect(shedHash('a','b',3)).toBe(shedHash('a','b',3));
+ });
+ it('carrier slides past his own teammate; opponents still collide both ways',()=>{
+  const c=ath('c','home',20,26),t=ath('t','home',20.5,26),o=ath('o','away',20.5,26);
+  separatePlayers([c,t],'c');expect(c.x).toBe(20);expect(t.x).toBeGreaterThan(20.5);
+  const c2=ath('c','home',20,26);separatePlayers([c2,o],'c');expect(c2.x).toBeLessThan(20);
+ });
 });
 });

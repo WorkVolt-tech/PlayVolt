@@ -226,6 +226,12 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.83 — Smarter players on the field (Step 55)
+- Defenders take pursuit angles toward where the runner is going, not where he was; smarter defenders read it better.
+- Runners read the holes and slip past their own blockers instead of stalling behind them.
+- Blockers seal defenders away from the runner and drive them back, and a defender the runner passes right by can break free to make the tackle.
+- Inside runs now produce realistic gains (mostly short with the occasional breakaway) instead of the same one-yard result every time. More tuning of sweeps, play-action and passing is coming.
+
 ## 0.1.82 — Continuous on-field action (Step 54)
 - No more freeze-and-teleport between plays. After the whistle, players get up, the offense huddles behind the line and breaks to its formation, the defense sets, and the ball is spotted.
 - When a special play is called (punt, field goal, Wildcat, trick plays), the unit visibly shifts into that alignment before the snap.

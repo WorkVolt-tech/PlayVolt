@@ -580,6 +580,24 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-20 — On-field intelligence and realism harness (Step 55, owner request: intelligent football simulation)
+- `shared/simulation.ts`:
+  - `pursuitPoint` (defender chase targets and offense chasing after a turnover);
+  - `runLaneScore` and `segmentDistance` (carrier lanes);
+  - `contestBlock(…, carrier?)`: drive push, shed-to-ball via `shedHash`, re-engage cooldown in `BlockMemory`;
+  - `blockAssignments` wall-off positioning;
+  - `separatePlayers(players, carrierId?)`: the carrier slides past teammates.
+- All deterministic; no new shared-RNG draws (shedding uses a hash of the pair and tick).
+- `shared/realism.ts`: `sample`, `realismScore`, `realismReport` over 5 runs + 2 passes × 5 defenses. Use it before and after every engine change. Original engine 259, now 174 at 120 seeds. `realism.test.ts` guards < 180.
+- Hotspots, worst first:
+  1. jet sweep (+15 or TD);
+  2. play-action explosiveness;
+  3. short-pass completion vs man/zone (~10%);
+  4. sacks vs blitz;
+  5. end-around losses;
+  6. penalty rate ~15% (offensive holding 7–9%).
+- The Step 53 golden fingerprints were re-pinned (engine behaviour intentionally changed).
+
 ### 2026-12-19 — Continuous on-field action (Step 54, owner request: intelligent football simulation with continuous on-field action)
 - Presentation only. Nothing about results, clocks, events, replays or server state changed.
 - `src/continuity.ts`:

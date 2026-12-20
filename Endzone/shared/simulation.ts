@@ -52,6 +52,21 @@ export function breakawayScale(p:Athlete,threats:Athlete[]){
  const rank=matchSkillRank(p.rating.skills,'Breakaway'),fatigue=p.rating.fatigue??0;
  return rank&&fatigue<65&&threats.every(q=>dist(p,q)>4)?1+rank*.025*(1-fatigue/100):1;
 }
+/**
+ * Pursuit angle (Step 55): aim where the ball carrier will be, not where he is. The pursuer
+ * leads the carrier along his current velocity for the time it takes to get there (two refinement
+ * passes), capped at 1.2 s. Read quality scales with skill (vision/awareness proxy: 15–100%).
+ * Within 2.5 yd he goes straight at the carrier so contact and tackles are unchanged.
+ * Deterministic: no random draw.
+ */
+export function pursuitPoint(p:Athlete,c:Athlete):Point{
+ if(dist(p,c)<2.5)return c;
+ const speed=3.1+p.rating.speed*.055,read=clamp((p.rating.skill-35)/55,.15,1);
+ let t=dist(p,c)/speed;
+ for(let i=0;i<2;i++){const lead=Math.min(1.2,t)*read;t=Math.hypot(c.x+c.vx*lead-p.x,c.y+c.vy*lead-p.y)/speed;}
+ const lead=Math.min(1.2,t)*read;
+ return {x:clamp(c.x+c.vx*lead,-10,110),y:clamp(c.y+c.vy*lead,0,FIELD_WIDTH)};
+}
 export function step(p:Athlete,target:Point,scale=1){
  const dx=target.x-p.x,dy=target.y-p.y,len=Math.hypot(dx,dy);
  const speed=Math.min((3.1+p.rating.speed*.055)*scale,len/TICK_SECONDS);
@@ -64,7 +79,7 @@ export function step(p:Athlete,target:Point,scale=1){
  p.vx+=ax*factor;p.vy+=ay*factor;
  p.x=clamp(p.x+p.vx*TICK_SECONDS,-10,110);p.y=clamp(p.y+p.vy*TICK_SECONDS,-.25,FIELD_WIDTH+.25);
 }
-export type BlockMemory=Map<string,{ticks:number;escape:number;last:number}>;
+export type BlockMemory=Map<string,{ticks:number;escape:number;last:number;cooldownUntil?:number;shedRoll?:boolean}>;
 export function resetContactPoses(players:Athlete[]){for(const p of players){delete p.contactPose;delete p.contactTarget;}}
 export const isAerialMove=(kind:CarrierMove)=>kind==='hurdle'||kind==='leap'||kind==='flip';
 export function clearAirborne(p:Athlete){delete p.elevation;delete p.airStart;delete p.airUntil;delete p.airPeak;delete p.landingUntil;}
@@ -77,16 +92,31 @@ export function advanceAirborne(players:Athlete[],tick:number){
   if(p.landingUntil!==undefined&&tick>=p.landingUntil)delete p.landingUntil;
  }
 }
-export function contestBlock(b:Athlete,target:Athlete,tick:number,memory:BlockMemory,engaged:Set<string>,record:(a:Athlete,b:Athlete,intensity:number)=>void,context:'run'|'pass'|'kick'='run'){
+/** Deterministic 0–1 value from the pair and tick (FNV-1a). */
+export function shedHash(a:string,b:string,tick:number){let h=2166136261;const s=a+'|'+b+'|'+tick;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)/4294967296;}
+export function contestBlock(b:Athlete,target:Athlete,tick:number,memory:BlockMemory,engaged:Set<string>,record:(a:Athlete,b:Athlete,intensity:number)=>void,context:'run'|'pass'|'kick'='run',carrier?:Point){
  const key=b.id+':'+target.id,previous=memory.get(key);
+ // Step 55: after a shed the same blocker cannot instantly re-grab that defender.
+ if(previous?.cooldownUntil!==undefined&&tick<previous.cooldownUntil){target.contactPose='shed';return;}
  const state=previous&&previous.last===tick-1?previous:{ticks:0,escape:0,last:tick};
  state.last=tick;state.ticks++;
  const leverage=b.rating.strength+b.rating.skill*.45-target.rating.strength-target.rating.skill*.35+matchSkillRank(b.rating.skills,'Bulldozer')*3-matchSkillRank(target.rating.skills,'Bulldozer')*3+(context==='pass'?matchSkillRank(b.rating.skills,'Pass Protector')*3:0)-(context==='run'?matchSkillRank(target.rating.skills,'Gap Crusher')*3:0);
- if(state.escape>0){state.escape--;b.contactPose='block';target.contactPose='shed';}
+ // Step 55: shedding to the ball. The first time the carrier comes within 2.2 yd, the defender gets one
+ // chance to break off and make the play: 18% − 0.8% per leverage point, 4–45%. Decided once per block
+ // with a deterministic hash (no shared RNG draw, so replays stay reproducible).
+ if(carrier&&state.escape===0&&state.shedRoll===undefined&&dist(target,carrier)<2.2)state.shedRoll=shedHash(b.id,target.id,tick)<clamp(.18-leverage*.008,.04,.45);
+ if(carrier&&state.shedRoll&&state.escape===0&&dist(target,carrier)<2.2){
+  state.ticks=0;state.escape=0;state.cooldownUntil=tick+8;target.contactPose='shed';b.contactPose='block';memory.set(key,state);return;
+ }
+ if(state.escape>0){state.escape--;b.contactPose='block';target.contactPose='shed';if(state.escape===0)state.cooldownUntil=tick+8;}
  else if(state.ticks>=Math.round(clamp(12+leverage*.22,4,30))){
   state.ticks=0;state.escape=5+matchSkillRank(target.rating.skills,'Recovery Step');b.contactPose='block';target.contactPose='shed';
  }else{
   b.contactPose='block';target.contactPose='blocked';engaged.add(target.id);
+  // Step 55: drive block — when sealing for a ball carrier, push the defender away from the carrier
+  // at up to 1.2 yd/s depending on leverage (no push when the defender is stronger).
+  if(carrier){const ax=target.x-carrier.x,ay=target.y-carrier.y,al=Math.hypot(ax,ay)||1,push=clamp(.02+leverage*.003,0,.12);
+   target.x=clamp(target.x+ax/al*push,-10,110);target.y=clamp(target.y+ay/al*push,-.25,FIELD_WIDTH+.25);}
  }
  b.contactTarget=target.id;target.contactTarget=b.id;
  record(b,target,.45);memory.set(key,state);
@@ -99,9 +129,11 @@ export function blockAssignments(blockers:Athlete[],defenders:Athlete[],carrier:
   if(!candidates.length){step(b,{x:carrier.x+forward*5,y:b.y},.82);continue;}
   candidates.sort((a,c)=>dist(b,a)+dist(a,carrier)*.35-dist(b,c)-dist(c,carrier)*.35);
   const target=candidates[0];remaining.splice(remaining.indexOf(target),1);
-  step(b,{x:target.x-forward*.65,y:target.y},.93);
+  // Step 55: wall off — set up between the defender and the ball carrier rather than straight in front.
+  const sx=carrier.x-target.x,sy=carrier.y-target.y,sl=Math.hypot(sx,sy)||1;
+  step(b,{x:target.x+sx/sl*.65,y:target.y+sy/sl*.65},.93);
   if(dist(b,target)<1.85){
-   contestBlock(b,target,tick,memory,engaged,record);
+   contestBlock(b,target,tick,memory,engaged,record,'run',carrier);
   }
  }
 }
@@ -197,12 +229,16 @@ export function selfishThrowChance(r:Rating){return r.ambition===undefined||r.re
 export function personalFoulChance(r:Rating){
  return clamp(.0008+(100-(r.discipline??70))*.00009+(100-(r.composure??70))*.00005+(100-(r.temperament??70))*.00004+(r.frustration??0)*.00005,.0005,.025);
 }
-export function separatePlayers(players:Athlete[]){
+export function separatePlayers(players:Athlete[],carrierId?:string|null){
  // Opposing and friendly bodies cannot occupy the same centre; retain tackle reach.
+ // Step 55: a ball carrier slides past his own teammates — the teammate is moved aside and the
+ // carrier keeps his momentum. Contact with opponents is unchanged.
  for(let pass=0;pass<2;pass++)for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
   const a=players[i],b=players[j],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),gap=1.08;
   if(len>=gap||Math.abs((a.elevation??0)-(b.elevation??0))>.6)continue;
   const nx=len>1e-6?dx/len:0,ny=len>1e-6?dy/len:1,shift=(gap-len)/2;
+  const slide=carrierId&&a.team===b.team&&(a.id===carrierId||b.id===carrierId)?(a.id===carrierId?'a':'b'):null;
+  if(slide){const o=slide==='a'?b:a,sign=slide==='a'?1:-1;o.x=clamp(o.x+sign*nx*shift*2,-10,110);o.y=clamp(o.y+sign*ny*shift*2,-.25,FIELD_WIDTH+.25);continue;}
   a.x=clamp(a.x-nx*shift,-10,110);a.y=clamp(a.y-ny*shift,-.25,FIELD_WIDTH+.25);
   b.x=clamp(b.x+nx*shift,-10,110);b.y=clamp(b.y+ny*shift,-.25,FIELD_WIDTH+.25);
   const closing=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
@@ -379,7 +415,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      ball={...next,holder:null,flight:false,loose:true};
      loose.vx*=.83;loose.vy*=.83;
      for(const p of players)step(p,ball,.92);
-     separatePlayers(players);
+     separatePlayers(players,holder?.id);
      // First eligible athlete secures the ball; either team can advance.
      const candidates=players.filter(p=>dist(p,ball)<=1.35).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id));
      if(tick-loose.start>=3&&candidates.length){
@@ -441,10 +477,12 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        if(!turned&&!recovered&&p===sweep&&secondExchange!==null&&tick-secondExchange<=10){step(p,{x:m.ball+d*6,y:center+(jet?9:-8)},1);continue;}
        const threats=(turned?off:def).filter(q=>!engaged.has(q.id));
        const forward=threats.filter(q=>(q.x-p.x)*(turned?-d:d)>-1&&(q.x-p.x)*(turned?-d:d)<6);
-       const lane=[-4,0,4].map(delta=>({x:p.x+(turned?-d:d)*7,y:clamp(p.y+delta,1,FIELD_WIDTH-1)}));
-       lane.sort((a,b)=>laneScore(b,forward,p)-laneScore(a,forward,p));step(p,lane[0],breakawayScale(p,threats));continue;
+       // Step 55: read the holes. Five lanes; bodies in the path (either team, blocked or not) count against a lane.
+       const bodies=players.filter(q=>q!==p&&(q.x-p.x)*(turned?-d:d)>-.5&&(q.x-p.x)*(turned?-d:d)<8);
+       const lane=[-6,-3,0,3,6].map(delta=>({x:p.x+(turned?-d:d)*7,y:clamp(p.y+delta,1,FIELD_WIDTH-1)}));
+       lane.sort((a,b)=>runLaneScore(b,forward,bodies,p)-runLaneScore(a,forward,bodies,p));step(p,lane[0],breakawayScale(p,threats));continue;
      }
-     if(turned&&holder){step(p,holder,engaged.has(p.id)?.18:1);}
+     if(turned&&holder){step(p,pursuitPoint(p,holder),engaged.has(p.id)?.18:1);}
      else if(p===qb){const mesh=(playAction&&fakeTick===null||option&&optionDecision===null||(flea||halfback)&&firstExchange===null)&&!attempted&&holder===qb&&tick<=12;
        const pocket=statue?{x:m.ball-d*4,y:center}:flea&&firstExchange!==null&&fleaReturned===null?{x:m.ball-d*7.5,y:center}:{x:m.ball-d*(mesh?4.5:passing?5.5:3),y:center+(mesh?.5:0)};const escape=matchSkillRank(p.rating.skills,'Pocket Escape');const threats=def.filter(q=>!engaged.has(q.id));if(holder===qb&&passing&&!mesh&&escape&&threats.some(q=>dist(q,p)<3.5)){const lanes=[-3,0,3].map(y=>({x:pocket.x,y:center+y}));lanes.sort((a,b)=>laneScore(b,threats,p)-laneScore(a,threats,p));step(p,lanes[0],.72+escape*.055);}else step(p,holder===qb||awaitingFlea||lateral?pocket:ball,.72);}
      else if(p===rb){const mesh=holder===qb&&!attempted&&(o.offense==='inside-run'||(counter||reverse||(flea||halfback)&&firstExchange===null)&&!exchangeAborted||playAction&&fakeTick===null&&tick<=10||option&&optionDecision===null&&tick<=12);const sell=playAction&&fakeTick!==null&&tick-fakeTick<=8;step(p,mesh?{x:qb.x,y:qb.y+0.4}:sell?{x:m.ball+d*4,y:center+1.5}:{x:m.ball+d*3,y:center+5},.92);}
@@ -459,14 +497,14 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      }
      if(turned){continue;}
      const rushing=(waitingKick?(fakePunt?i<6:true):i<4)||((o.offense==='inside-run'||misdirection)&&i<7)||Boolean(holder&&(holder!==qb||recovered||optionDecision==='keep'));
-     let target:Point;
+     let target:Point;const chase=holder?pursuitPoint(p,holder):ball;
      if(statue&&!turned&&!recovered&&(biters.get(p.id)??0)>=tick)target={x:m.ball+d*6,y:center+12};
      else if((playAction&&holder===qb&&fakeTick!==null||(misdirection||flea)&&!turned&&!recovered)&&(biters.get(p.id)??0)>=tick)target=counter?{x:m.ball+d*1,y:center+4}:rb;
      else if(waitingKick&&fakePunt&&i>=6)target={x:clamp(m.ball+d*(i===10?42:20+(i-6)*4),-9,109),y:p.y};
      else if(!waitingKick&&o.defense==='blitz'&&!liveRun){
        // Six rushers, fewer underneath defenders. Once the ball is airborne,
        // the remaining coverage reacts to the actual target.
-       target=i<6?holder??ball:i===6?{x:m.ball+d*6,y:center}:receivers[(i-7)%receivers.length];
+       target=i<6?chase:i===6?{x:m.ball+d*6,y:center}:receivers[(i-7)%receivers.length];
        if(i>=9)target={x:m.ball+d*12,y:center+(i===9?-12:12)};
      }
      else if(!waitingKick&&o.defense==='run-contain'){
@@ -474,20 +512,20 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        if((i===0||i===3)&&holder&&dist(p,holder)>3.1){
          const side=i===0?-1:1;
          target={x:holder.x+d*.8,y:clamp(center+side*7+(holder.y-center)*.45,1,FIELD_WIDTH-1)};
-       }else if(liveRun||i<4)target=holder??ball;
+       }else if(liveRun||i<4)target=chase;
        else if(i<7)target={x:m.ball+d*3,y:center+(i-5)*6};
        else target={x:m.ball+d*(i<9?6:9),y:p.y};
      }
      else if(!waitingKick&&o.defense==='deep-coverage'&&!liveRun){
-       target=i<3?holder??ball:{x:m.ball+d*(i<7?7:i<9?11:17),y:center+([-5,-12,0,12,-19,19,-10,10][i-3]??0)};
+       target=i<3?chase:{x:m.ball+d*(i<7?7:i<9?11:17),y:center+([-5,-12,0,12,-19,19,-10,10][i-3]??0)};
      }
-     else if(rushing)target=holder??ball;
+     else if(rushing)target=chase;
      else if(o.defense==='man')target=receivers[(i-4)%receivers.length];
      else target={x:m.ball+d*(i<7?5:10),y:center+([-7,0,7,-19,19,-9,9][i-4]??0)};
      if(flight&&dist(p,flight.to)<9)target=flight.to;
      step(p,target,engaged.has(p.id)?.16:1+(tick<=8?matchSkillRank(p.rating.skills,'Field Commander')*.025:0));
    }
-   separatePlayers(players);
+   separatePlayers(players,holder?.id);
    if(waitingKick&&holder===fakeCarrier){
      if(kickFakeTick===null&&tick>=(fakePunt?8:5)){
        kickFakeTick=tick;gesture(qb,'kick',{x:qb.x+d*15,y:center},5);attach();emit('fake-kick',qb);frame();
@@ -699,6 +737,17 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  // No fabricated yardage: if the experimental tick cap is reached, use the actual dead-ball spot.
  // A flight not yet complete is an incomplete pass.
  return finish(flight?'incomplete':'whistle',holder??undefined,Boolean(flight));
+}
+/** Distance from point q to segment a→b. */
+function segmentDistance(q:Point,a:Point,b:Point){const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;const t=l?clamp(((q.x-a.x)*dx+(q.y-a.y)*dy)/l,0,1):0;return Math.hypot(q.x-a.x-dx*t,q.y-a.y-dy*t);}
+/**
+ * Ball-carrier vision (Step 55): clearance from free defenders at the lane, minus 1.6 per body
+ * (either team, blocked or not) within 1.25 yd of the path, minus a small cost for cutting sideways.
+ */
+export function runLaneScore(target:Point,threats:Athlete[],bodies:Athlete[],from:Point){
+ const clearance=threats.length?Math.min(...threats.map(p=>dist(target,p))):8;
+ const crowd=bodies.filter(q=>segmentDistance(q,from,target)<1.25).length;
+ return Math.min(clearance,8)-crowd*1.6-Math.abs(target.y-from.y)*.12;
 }
 function laneScore(target:Point,threats:Athlete[],from:Point){
  return (threats.length?Math.min(...threats.map(p=>dist(target,p))):8)-Math.abs(target.y-from.y)*.12;
