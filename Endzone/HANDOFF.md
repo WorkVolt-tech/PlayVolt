@@ -591,6 +591,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - `Field.tsx` gains `data-athlete` only, so tests can read drawn positions. No visual change.
 - Browser test samples every animation frame across three real Practice plays (seeded) and fails on any jump; the old behaviour teleported a defender 9.8 yd.
 - Next ideas for the request: on-field AI intelligence (gap/assignment discipline, smarter reads and pursuit), visible clock run-off between plays, motion inside replays.
+- CI run 50573796997 green on d80dde0, including the Pages preview.
 
 ### 2026-12-19 — Selfish play (Step 53, behaviour in the match engine)
 - `shared/simulation.ts`: `Rating` gains optional `ambition` / `respect`; `selfishThrowChance`. In `launchForward` a QB (not on fake kicks, with ≥2 eligible receivers) may force the ball to the deepest receiver other than the most open one, emitting `forced-throw`. No random draw at zero chance; `simulation.test.ts` pins fingerprints of six short-pass replays generated from the previous engine.
