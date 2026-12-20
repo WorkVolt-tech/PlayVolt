@@ -306,11 +306,15 @@ describe('rooms, reconnects and rematches', () => {
     assert.deepEqual(again.guesses[0].colors, [0, 0, 4, 4], 'own sealed guess survives a refresh');
   });
 
-  test('the host leaving hands the room to the next player', async () => {
+  test('the host leaving makes the next player host and ready to start', async () => {
     const room = await g.room('reveal', 3);
-    await g.api('leave', room.code, room.players[0].token);
-    const s = await state(room, room.players[1]);
-    assert.equal(s.hostId, room.players[1].id);
+    const [host, successor] = room.players;
+    await g.api('ready', room.code, successor.token, { ready: false });
+    await g.api('leave', room.code, host.token);
+    const s = await state(room, successor);
+    assert.equal(s.hostId, successor.id);
+    assert.equal(s.players.find((player) => player.id === successor.id).ready, true);
+    assert.equal((await g.api('start', room.code, successor.token)).status, 'playing');
   });
 
   test('a rematch uses a new secret and hides the previous match\'s guesses', async () => {
@@ -396,12 +400,19 @@ describe('host controls and presence', () => {
   test('a host silent for 60 seconds hands the room to the next connected player', async () => {
     const room = await g.room('reveal', 3);
     const [host, b, c] = room.players;
+    await g.api('ready', room.code, b.token, { ready: false });
+    await g.api('ready', room.code, c.token, { ready: false });
     await silence(host, 65);
     await silence(b, 65);
     const s = await state(room, c);
     assert.equal(s.hostId, c.id, 'skips players who are also away');
+    assert.equal(s.players.find((player) => player.id === c.id).ready, true);
+    assert.equal(s.players.find((player) => player.id === b.id).ready, false);
     await state(room, host);
     assert.equal((await state(room, host)).hostId, c.id, 'the old host returns as a player');
+    await rejects(g.api('start', room.code, c.token), /Wait for everyone to be ready/);
+    await g.api('ready', room.code, b.token, { ready: true });
+    assert.equal((await g.api('start', room.code, c.token)).status, 'playing');
   });
 
   test('a host who is only briefly quiet keeps the room', async () => {
