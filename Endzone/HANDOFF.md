@@ -598,7 +598,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
   4. read-option vs zone losses (77%);
   5. short pass vs deep coverage (90% incomplete).
 - `src/continuity.test.ts` reset test now picks the two-point try when a score leads to the try (extra-point alignment is the pre-snap shift).
-- Tested: vitest 393/393, `npm run build`, continuity browser fixture.
+- Tested: vitest 393/393, `npm run build`, continuity browser fixture. CI run 50709518346 green on dc7a30e, including the Pages preview.
 
 ### 2026-12-20 — Passing game (Step 56, owner request: intelligent football simulation)
 - `shared/simulation.ts`:
