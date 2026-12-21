@@ -226,6 +226,10 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.89 — Real huddles (Step 59c)
+- After each down both teams jog into their huddles — offense behind the ball, defense beyond it — and wait there while you pick a play.
+- Once the play is picked, both teams break the huddle and line up, then the ball is snapped.
+
 ## 0.1.88 — Set before the call (Step 59b)
 - After each play the players walk straight into their spots for the next snap, so the ball is snapped as soon as you pick a play. Only special formations (kicks, wildcat, trick-play motion) still shift after the call.
 

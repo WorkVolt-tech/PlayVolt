@@ -7,6 +7,8 @@ import type {Frame} from '../shared/simulation';
 export const RESET_JOG_YPS=6.5;          // jog speed in yards per second (presentation pace)
 export const RESET_MIN_SECONDS=1.4,RESET_MAX_SECONDS=4.2;
 export const GETUP_SECONDS=.5,HUDDLE_HOLD_SECONDS=.7,HUDDLE_DEPTH=8,HUDDLE_RADIUS=2.4;
+/** Owner feedback 2026-12-21: the defense huddles too, a few yards beyond the ball. */
+export const DEFENSE_HUDDLE_DEPTH=7,DEFENSE_HUDDLE_RADIUS=2.6;
 type P=Frame['players'][number];
 type Leg={x0:number;y0:number;x1:number;y1:number;start:number;end:number};
 type Plan={id:string;legs:Leg[];getUpUntil:number;base:P};
@@ -84,17 +86,36 @@ export function sampleReset(plan:ResetPlan,seconds:number,tick:number):Frame{
  return {tick,players,ball:{x:from.x+(tx-from.x)*b,y:from.y+(ty-from.y)*b,holder:null,height:0,flight:false}};
 }
 
+/**
+ * Owner feedback 2026-12-21: between scrimmage downs both teams jog into their huddles and stay there while the play
+ * clock runs; they break to the called alignment only once the play is picked (see planShift). Offense rings 8 yd
+ * behind the line, defense 7 yd beyond it; the ball is spotted on the line. `to` is the next snap's formation.
+ */
+export function huddleFrame(to:Frame):Frame{
+ const offense=offenseOf(to);if(!offense)return to;
+ const off=to.players.filter(p=>p.team===offense),def=to.players.filter(p=>p.team!==offense);
+ const mean=(ps:typeof off)=>ps.reduce((s,p)=>s+p.x,0)/Math.max(1,ps.length);
+ const dir=Math.sign(mean(def)-mean(off))||1;
+ const los=dir>0?Math.max(...off.map(p=>p.x)):Math.min(...off.map(p=>p.x));
+ const ring=(ps:typeof off,cx:number,cy:number,r:number)=>new Map(ps.map((p,i)=>{const a=(i/ps.length)*Math.PI*2;return [p.id,{x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r}] as const;}));
+ const y=to.ball.y;
+ const spots=new Map([...ring(off,Math.max(1,Math.min(99,los-dir*HUDDLE_DEPTH)),y,HUDDLE_RADIUS),...ring(def,Math.max(1,Math.min(99,los+dir*DEFENSE_HUDDLE_DEPTH)),y,DEFENSE_HUDDLE_RADIUS)]);
+ return {tick:to.tick,players:to.players.map(p=>{const q=spots.get(p.id)!;return {...p,x:q.x,y:q.y,vx:0,vy:0};}),ball:{x:los,y,holder:null,height:0,flight:false}};
+}
+export const BREAK_MIN_SECONDS=1.2,BREAK_MAX_SECONDS=3,BREAK_FROM_YARDS=4;
 export const SHIFT_MIN_SECONDS=.6,SHIFT_MAX_SECONDS=1.8,SHIFT_THRESHOLD_YARDS=.25;
 /**
- * Pre-snap shift: once both calls are locked, players move from the shared pre-snap formation into
- * the called alignment (punt unit, Wildcat, jet motion start…) before the snap. Null when nobody
+ * Pre-snap shift: once both calls are locked, players move from what is on screen (the huddles, or the
+ * shared pre-snap formation) into the called alignment (punt unit, Wildcat, jet motion start…) before the snap. Null when nobody
  * needs to move. The replay itself is untouched; the caller just starts its clock early.
  */
 export function planShift(from:Frame,to:Frame):ResetPlan|null{
  const target=new Map(to.players.map(p=>[p.id,p]));
  const far=Math.max(0,...from.players.map(p=>{const q=target.get(p.id);return q?Math.hypot(q.x-p.x,q.y-p.y):0;}));
  if(far<SHIFT_THRESHOLD_YARDS)return null;
- return planReset(from,to,{huddle:false,minSeconds:SHIFT_MIN_SECONDS,maxSeconds:SHIFT_MAX_SECONDS,getUp:false});
+ // Breaking the huddle (someone has 4+ yd to go) is a jog to the line, 1.2–3 s; a shift between alignments is quicker.
+ const huddleBreak=far>=BREAK_FROM_YARDS;
+ return planReset(from,to,{huddle:false,minSeconds:huddleBreak?BREAK_MIN_SECONDS:SHIFT_MIN_SECONDS,maxSeconds:huddleBreak?BREAK_MAX_SECONDS:SHIFT_MAX_SECONDS,getUp:false});
 }
 /** Whole replay ticks to start early so the shift completes exactly at the snap. */
 export const shiftTicks=(plan:ResetPlan|null,tickSeconds:number)=>plan?Math.ceil(plan.duration/tickSeconds):0;

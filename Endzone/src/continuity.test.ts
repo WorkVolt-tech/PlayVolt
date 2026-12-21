@@ -2,21 +2,26 @@ import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from '../shared/football';
 import {simulatePlay,availableAttacks} from '../shared/specialTeams';
 import {initialPresentationFrame} from './playback';
-import {planReset,planShift,shiftTicks,SHIFT_MAX_SECONDS,sampleReset,RESET_MIN_SECONDS,RESET_MAX_SECONDS,GETUP_SECONDS,HUDDLE_RADIUS} from './continuity';
+import {huddleFrame,BREAK_MIN_SECONDS,BREAK_MAX_SECONDS,DEFENSE_HUDDLE_DEPTH,planReset,planShift,shiftTicks,SHIFT_MAX_SECONDS,sampleReset,RESET_MIN_SECONDS,RESET_MAX_SECONDS,GETUP_SECONDS,HUDDLE_RADIUS} from './continuity';
 import {resetTarget} from './useResetTransition';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const finished=(seed:number)=>{const before=start(),replay=simulatePlay(before,'inside-run','zone',seed);return {before,replay,after:settle(before,replay.result)};};
 const pos=(f:{players:{id:string;x:number;y:number}[]})=>Object.fromEntries(f.players.map(p=>[p.id,[+p.x.toFixed(6),+p.y.toFixed(6)]]));
 describe('continuous on-field action between plays',()=>{
- it('the reset ends exactly where the next snap starts — varied alignment included — so nobody teleports at the snap',()=>{
+ it('the reset ends in both huddles (or on the formation); breaking on the call ends exactly at the snap, so nobody teleports',()=>{
   for(const seed of [1,2,3,4,5,6,7,8]){
    const {after}=finished(seed),target=resetTarget(after,true,false);
    if(!target)continue;
    // After a score the try is next: the two-point try starts from the scrimmage formation (the extra-point alignment is a pre-snap shift, tested below).
    const play=availableAttacks(after.match).includes('inside-run')?'inside-run':'two-point';
    const next=after.match.phase==='kickoff'?simulatePlay(after.match,'kickoff' as never,'zone',seed+100):simulatePlay(after.match,play as never,'zone',seed+100);
-   // Step 59b: the alignment variety comes from the game state, so players take those spots during the reset.
-   expect(pos(target.frame)).toEqual(pos(next.frames[0]));
+   const first=next.frames[0];
+   if(target.huddle){
+    // Owner feedback 2026-12-21: both teams wait in their huddles for the call, then break to the line.
+    const brk=planShift(target.frame,first)!;
+    expect(brk.duration).toBeGreaterThanOrEqual(BREAK_MIN_SECONDS);expect(brk.duration).toBeLessThanOrEqual(BREAK_MAX_SECONDS);
+    expect(pos(sampleReset(brk,0,0))).toEqual(pos(target.frame));expect(pos(sampleReset(brk,brk.duration,0))).toEqual(pos(first));
+   }else expect(pos(target.frame)).toEqual(pos(first)); // Step 59b: the varied alignment is taken during the reset
   }
   // Kickoff after a score uses the kickoff alignment, not the scrimmage formation.
   const kick=createMatch();expect(pos(initialPresentationFrame(kick))).toEqual(pos(simulatePlay(kick,'kickoff' as never,'zone',9).frames[0]));
@@ -86,11 +91,23 @@ describe('continuous on-field action between plays',()=>{
   for(const seed of [1,7,99])for(const call of ['inside-run','short-pass','counter-run'] as const)expect(planShift(base,simulatePlay(m,call,'zone',seed).frames[0])).toBeNull();
   for(const call of ['punt','wildcat','fake-field-goal','reverse'] as const){
    const first=simulatePlay(m,call,'zone',7).frames[0],plan=planShift(base,first)!;
-   expect(plan.duration).toBeLessThanOrEqual(SHIFT_MAX_SECONDS);
+   expect(plan.duration).toBeLessThanOrEqual(BREAK_MAX_SECONDS); // a whole unit trotting on (punt team) takes break time
    expect(pos(sampleReset(plan,0,0))).toEqual(pos(base));
    expect(pos(sampleReset(plan,plan.duration,0))).toEqual(pos(first));
    expect(shiftTicks(plan,.1)).toBe(Math.ceil(plan.duration/.1));
   }
   expect(shiftTicks(null,.1)).toBe(0);
+ });
+ it('huddles: offense behind the line, defense beyond it, each in a tight ring, ball spotted on the line',()=>{
+  for(const m of [start(),{...start(),possession:'away' as const}]){
+   const to=initialPresentationFrame(m),h=huddleFrame(to),off=h.players.filter(p=>p.team===m.possession),def=h.players.filter(p=>p.team!==m.possession);
+   const front=to.players.filter(p=>p.team===m.possession),dir=Math.sign(def.reduce((s,p)=>s+p.x,0)-off.reduce((s,p)=>s+p.x,0));
+   const los=dir>0?Math.max(...front.map(p=>p.x)):Math.min(...front.map(p=>p.x));
+   for(const p of off)expect((p.x-los)*dir).toBeLessThan(-5);
+   for(const p of def)expect((p.x-los)*dir).toBeGreaterThan(DEFENSE_HUDDLE_DEPTH-3);
+   const spread=(ps:typeof off)=>Math.max(...ps.map(p=>Math.hypot(p.x-ps[0].x,p.y-ps[0].y)));
+   expect(spread(off)).toBeLessThan(5.5);expect(spread(def)).toBeLessThan(5.5);
+   expect(h.ball.holder).toBeNull();expect(h.ball.x).toBeCloseTo(los);
+  }
  });
 });

@@ -580,6 +580,14 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-21 — Both teams huddle, break after the call (Step 59c, owner feedback)
+- `src/continuity.ts`:
+  - `huddleFrame(to)` places the offense ring at los − 8 yd and the defense ring at los + 7 yd, with the ball on the line.
+  - `planShift` uses break timing (1.2–3 s) when anyone has 4+ yd to go.
+- `src/useResetTransition.ts`: `resetTarget` returns the huddle frame on huddle downs; the reset walks straight there.
+- The usual break-after-call flow happens through `usePlayContinuity` (shown frame → snap's first frame).
+- Tested: vitest 405/405, `npm run build`, continuity browser fixture, screenshot of the held huddles.
+
 ### 2026-12-21 — Line up after the play, not after the call (Step 59b, owner feedback)
 - `alignmentSeed(m)` and `snapFormation(m)` in `shared/simulation.ts`; `simulateScrimmage` uses `o.alignmentSeed ?? alignmentSeed(m)`.
 - `initialPresentationFrame` (src/playback.ts) uses `snapFormation`, so the reset walks players into this snap's varied spots.

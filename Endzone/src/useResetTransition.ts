@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Frame} from '../shared/simulation';
 import type {Settlement} from '../shared/football';
 import {initialPresentationFrame} from './playback';
-import {planReset,sampleReset} from './continuity';
+import {planReset,sampleReset,huddleFrame} from './continuity';
 /**
  * Which formation the field should walk to after a finished play, or null to hold the final frame.
  * Hold when a penalty is still awaiting the coach's accept/decline (the next spot is not final),
@@ -13,10 +13,11 @@ export function resetTarget(settlement:Settlement|undefined,completed:boolean,pe
  const m=settlement.match;
  if(m.phase==='finished'||m.phase==='overtime-pending')return null;
  const touchback=settlement.outcome==='touchback'&&m.phase==='scrimmage';
- const frame=initialPresentationFrame(m,touchback);
- // Huddle only when the same team keeps the ball for another scrimmage down.
+ const formation=initialPresentationFrame(m,touchback);
+ // Huddle only when the same team keeps the ball for another scrimmage down. Owner feedback 2026-12-21: both teams
+ // jog into their huddles and wait there for the call (the break to the line is the pre-snap shift).
  const huddle=m.phase==='scrimmage'&&(['first-down','next-down','penalty','offsetting'] as const).includes(settlement.outcome as 'first-down');
- return {frame,huddle};
+ return {frame:huddle?huddleFrame(formation):formation,huddle};
 }
 const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 /**
@@ -24,7 +25,8 @@ const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-red
  * to draw, or null when no reset applies (the caller keeps its own frame).
  */
 export function useResetTransition(from:Frame|undefined,target:{frame:Frame;huddle:boolean}|null,key:unknown){
- const plan=useMemo(()=>from&&target&&key!==null&&key!==undefined?planReset(from,target.frame,{huddle:target.huddle}):null,[key,Boolean(from),Boolean(target)]);// eslint-disable-line react-hooks/exhaustive-deps
+ // The huddle frame is itself the destination, so the walk there is a plain reset (no huddle-then-formation legs).
+ const plan=useMemo(()=>from&&target&&key!==null&&key!==undefined?planReset(from,target.frame,{huddle:false}):null,[key,Boolean(from),Boolean(target)]);// eslint-disable-line react-hooks/exhaustive-deps
  const [seconds,setSeconds]=useState(0);const started=useRef<unknown>(null);
  useEffect(()=>{
   if(!plan){started.current=null;setSeconds(0);return;}
