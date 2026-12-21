@@ -119,3 +119,7 @@ export function planShift(from:Frame,to:Frame):ResetPlan|null{
 }
 /** Whole replay ticks to start early so the shift completes exactly at the snap. */
 export const shiftTicks=(plan:ResetPlan|null,tickSeconds:number)=>plan?Math.ceil(plan.duration/tickSeconds):0;
+
+/** Owner request 2026-12-21: offense set at the line for the cadence before the hike (seconds); a hard count takes longer. */
+export const CADENCE_SECONDS=.8,HARD_COUNT_CADENCE_SECONDS=1.8;
+export const hasHardCount=(events:readonly {kind:string}[]|undefined)=>Boolean(events?.some(e=>e.kind==='hard-count'));

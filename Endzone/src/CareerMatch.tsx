@@ -51,7 +51,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  // Continuous action (presentation only): pre-snap shift before the replay, reset after it.
  // The server resolves penalties itself, so the settled spot is final when the replay ends.
  const hasReplay=Boolean(last&&last.replay.frames.length>0);
- const flow=usePlayContinuity({replayKey:hasReplay?last:null,frames:hasReplay?last!.replay.frames:undefined,after:hasReplay?last!.after:undefined,completed:Boolean(hasReplay&&tick>=rawEnd+leadRef.current),hold:false});
+ const flow=usePlayContinuity({replayKey:hasReplay?last:null,frames:hasReplay?last!.replay.frames:undefined,events:hasReplay?last!.replay.events:undefined,after:hasReplay?last!.after:undefined,completed:Boolean(hasReplay&&tick>=rawEnd+leadRef.current),hold:false});
  leadRef.current=flow.lead;
  const lastTick=rawEnd+flow.lead;
  useEffect(()=>{if(!playing||!last||lastTick<=0)return;let handle=0,prev:number|undefined;
@@ -86,7 +86,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  const frame=replay?(flow.shiftFrame(tick)??(tick>=lastTick?flow.reset??nextSpot?.frame:null)??samplePresentationFrame(replay.replay.frames,replayTick)):nextSpot?.frame??(match?initialPresentationFrame(match):null);
  flow.show(frame);
  const display=playing&&replay?replay.before:match;
- const event=replay?.replay.events.filter(e=>e.tick<=replayTick).at(-1);
+ const event=(replay?flow.preSnapEvent(tick):null)??replay?.replay.events.filter(e=>e.tick<=replayTick).at(-1);
  const disabled=error==='CAREER_DISABLED'||error==='BRIDGE_DISABLED';
  return <div className="online career-match">
   <div className="practice-heading"><button onClick={onBack}>{p.back}</button><strong>{fr?'Match de carrière':'Career match'}</strong><span>{state?(state.team==='home'?selection.homeTeam:selection.awayTeam):''}</span></div>

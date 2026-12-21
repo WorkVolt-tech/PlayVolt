@@ -285,7 +285,9 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  if((landing.x-goal)*d>=0){
   if(kickoff&&(landing.x-goal)*d<=10&&dist(returner,ball)<=1.35){
    returner.ballPose='receive';returner.ballPoseUntil=tick+8;returner.ballPoseAngle=d===1?180:0;
-   ball={x:returner.x,y:returner.y,holder:returner.id,flight:false,height:returner.elevation??0};emit('catch',returner.id);
+   ball={x:returner.x,y:returner.y,holder:returner.id,flight:false,height:returner.elevation??0};emit('catch',returner.id);frame();
+   // Owner check 2026-12-21: the returner takes a knee for the touchback (visible; the reset's get-up follows).
+   tick+=6;clearAirborne(returner);returner.vx=0;returner.vy=0;returner.contactPose='down';
    return finish('touchback',resultAt(goal,0),returner.id);
   }
   ball={x:clamp(landing.x,-10,110),y:clamp(landing.y,0,FIELD_WIDTH),holder:null,flight:false};return finish('touchback',resultAt(goal,0));

@@ -14,7 +14,7 @@ export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck'|'hurdle'
 export type Athlete=Point&{appearance?:GearAppearance;id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'one-hand-catch'|'dive-catch'|'deflect'|'recover';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number;elevation?:number;airStart?:number;airUntil?:number;airPeak?:number;landingUntil?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean;height?:number};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
-export type SimEvent={tick:number;kind:CarrierMove|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'forced-throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
+export type SimEvent={tick:number;kind:CarrierMove|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'hard-count'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'forced-throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
 export type Contact={a:string;b:string;intensity:number};
 export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind']};
 export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean;
@@ -341,6 +341,16 @@ export function looseBallExit(from:Point,to:Point,team:Team,originX:number){
 }
 // Independent foul RNG preserves ordinary gameplay randomness. Rates are provisional
 // per pre-snap opportunity or first actual blocking contact, not per animation tick.
+/** Hard count (owner request 2026-12-21): pre-snap foul multipliers when the QB uses it. */
+export const HARD_COUNT_DEFENSE=3,HARD_COUNT_OFFENSE=1.25;
+/**
+ * Whether the QB uses a hard count this snap: 45% when 2 yd or less to gain (or goal to go inside the 3), else 12%.
+ * Deterministic per play seed (hash, no RNG draw).
+ */
+export function hardCountUsed(m:Match,seed:number){
+ const toGain=Math.abs(m.lineToGain-m.ball);
+ return shedHash(m.possession,'hard-count',seed)<(toGain<=2?.45:.12);
+}
 export function foulChance(r:Rating,contact=false){
  const discipline=r.discipline??70,composure=r.composure??70;
  return clamp((contact?.0015:.0007)+(100-discipline)*(contact?.00011:.000055)+(100-composure)*.000025,.0003,contact?.016:.009);
@@ -536,8 +546,18 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const moveRandom=rng((o.seed^0x4d4f5645)>>>0),catchRandom=rng((o.seed^0x43415443)>>>0),tipRandom=rng((o.seed^0x54495053)>>>0);
  const checkedTips=new Set<string>();
  const contacts=new Map<string,number>(),engaged=new Set<string>(),blockMemory:BlockMemory=new Map();
+ // Owner request 2026-12-21: the hard count — the QB varies his cadence to draw the defense offside (more often on
+ // short yardage); his own line is a little jumpier too. Decided by hash (no RNG draw); the foul draws are unchanged.
+ const hard=!fakeKick&&hardCountUsed(m,o.seed);
+ if(hard)emit('hard-count',qb);
  for(const p of players.filter(p=>['OL','DL'].includes(p.role))){
-   if(foulRandom()<foulChance(p.rating)){foul={code:p.team===m.possession?'false-start':'offside',team:p.team,player:p.id,spot:m.ball};frame();return finish('whistle',p);}
+   const own=p.team===m.possession;
+   if(foulRandom()<foulChance(p.rating)*(hard?own?HARD_COUNT_OFFENSE:HARD_COUNT_DEFENSE:1)){
+     foul={code:own?'false-start':'offside',team:p.team,player:p.id,spot:m.ball};frame();
+     // Show the flinch: the offender lurches forward across his stance before the whistle.
+     tick=4;p.x+=(own?d:-d)*1.2;p.vx=(own?d:-d)*3;frame();p.vx=0;
+     return finish('whistle',p);
+   }
  }
  emit('snap',snapTarget);if(wildcat){gesture(rb,'receive',line[2],4);emit('direct-snap',rb);}frame();
  for(tick=1;tick<=MAX_TICKS;tick++){

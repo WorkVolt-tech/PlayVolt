@@ -226,6 +226,12 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.90 — Cadence and hard counts (Step 59d)
+- After a touchdown both teams huddle for the conversion and line up once it is called.
+- The offense now sets at the line for the quarterback's cadence before the snap.
+- Quarterbacks use a hard count — mostly on short yardage — to try to draw the defense offside; jumpy linemen visibly flinch before the whistle.
+- On a touchback the returner takes a knee in the end zone.
+
 ## 0.1.89 — Real huddles (Step 59c)
 - After each down both teams jog into their huddles — offense behind the ball, defense beyond it — and wait there while you pick a play.
 - Once the play is picked, both teams break the huddle and line up, then the ball is snapped.

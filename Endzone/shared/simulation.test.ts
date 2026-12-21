@@ -1,8 +1,9 @@
 import {sample} from './realism';
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
+import {simulatePlay} from './specialTeams';
 import type {Athlete} from './simulation';
-import {snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {hardCountUsed,HARD_COUNT_DEFENSE,HARD_COUNT_OFFENSE,snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -579,5 +580,38 @@ describe('alignment from the game state (Step 59b)',()=>{
   const m=start(),n={...m,playNumber:m.playNumber+1};
   expect(snapFormation(m).slice(11).some((p,i)=>Math.abs(p.y-snapFormation(n)[11+i].y)>.3)).toBe(true);
   expect(alignmentSeed(m)).toBe(alignmentSeed({...m}));
+ });
+});
+describe('pre-snap: hard count and flinches (owner request 2026-12-21)',()=>{
+ it('the QB uses the hard count mostly on short yardage, deterministically',()=>{
+  const m=start(),short={...m,lineToGain:m.ball+1},long={...m,lineToGain:m.ball+10};
+  const rate=(x:typeof m)=>{let n=0;for(let s=1;s<=1000;s++)if(hardCountUsed(x,s))n++;return n/1000;};
+  expect(rate(short)).toBeGreaterThan(.38);expect(rate(short)).toBeLessThan(.52);
+  expect(rate(long)).toBeGreaterThan(.08);expect(rate(long)).toBeLessThan(.16);
+  expect(hardCountUsed(short,7)).toBe(hardCountUsed(short,7));
+  expect(HARD_COUNT_DEFENSE).toBeGreaterThan(HARD_COUNT_OFFENSE);
+ });
+ it('a hard count is announced before the snap and draws offside more often than a normal cadence',()=>{
+  const m={...start(),lineToGain:start().ball+1};let hard=0,hardOff=0,plain=0,plainOff=0;
+  for(let seed=1;seed<=1500;seed++){const r=simulateScrimmage(m,{offense:'inside-run',defense:'zone',seed});
+   const h=r.events.some(e=>e.kind==='hard-count'),off=r.events.find(e=>e.foul)?.foul?.code==='offside';
+   if(h){hard++;if(off)hardOff++;expect(r.events.findIndex(e=>e.kind==='hard-count')).toBeLessThan(Math.max(0,r.events.findIndex(e=>e.kind==='snap'))+1);}else{plain++;if(off)plainOff++;}}
+  expect(hard).toBeGreaterThan(500);expect(hardOff/hard).toBeGreaterThan(3*plainOff/Math.max(1,plain)); // 4.0% vs 1.1% now; a 1.3× multiplier gives ~2×
+ },60000);
+ it('a pre-snap foul shows the offender flinching across his stance before the whistle',()=>{
+  const m={...start(),lineToGain:start().ball+1};
+  for(let seed=1;seed<=3000;seed++){const r=simulateScrimmage(m,{offense:'inside-run',defense:'zone',seed}),foul=r.events.find(e=>e.foul)?.foul;if(!foul||!['offside','false-start'].includes(foul.code))continue;
+   const id=foul.player!,x0=r.frames[0].players.find(p=>p.id===id)!.x,x1=r.frames.at(-1)!.players.find(p=>p.id===id)!.x,d=foul.code==='offside'?-1:1;
+   expect((x1-x0)*d*(m.possession==='home'?1:-1)).toBeCloseTo(1.2);expect(r.frames.at(-1)!.tick).toBeGreaterThan(0);return;}
+  throw new Error('no pre-snap foul found');
+ },60000);
+});
+describe('touchback (owner check 2026-12-21)',()=>{
+ it('a kickoff caught in the end zone is downed: the returner takes a knee and the drive starts at the 25',()=>{
+  const m0=createMatch();
+  for(let seed=1;seed<=200;seed++){const r=simulatePlay(m0,'kickoff' as never,'zone' as never,seed);if(r.result.kind!=='kickoff'||r.result.spot!==0||!r.events.some(e=>e.kind==='catch'))continue;
+   const who=r.events.find(e=>e.kind==='touchback')!.player!;expect(r.frames.at(-1)!.players.find(p=>p.id===who)!.contactPose).toBe('down');
+   const st=settle(m0,r.result);expect(st.outcome).toBe('touchback');expect(st.match.down).toBe(1);expect(Math.abs(st.match.ball-(st.match.possession==='home'?0:100))).toBe(25);return;}
+  throw new Error('no caught touchback found');
  });
 });

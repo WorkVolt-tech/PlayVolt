@@ -20,7 +20,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  // Continuous action (presentation only): pre-snap shift before the replay, reset after it.
  const replayEnded=Boolean(run&&tick>=presentationEnd(run.replay.frames,run.replay.endReason)+leadRef.current);
  const pendingPenalty=Boolean(run&&run.replay.result.kind==='penalty'&&!run.decision);
- const flow=usePlayContinuity({replayKey:run?.replay??null,frames:run?.replay.frames,after:run?.settlement,completed:replayEnded,hold:pendingPenalty});
+ const flow=usePlayContinuity({replayKey:run?.replay??null,frames:run?.replay.frames,events:run?.replay.events,after:run?.settlement,completed:replayEnded,hold:pendingPenalty});
  leadRef.current=flow.lead;
  const last=presentationEnd(run?.replay.frames,run?.replay.endReason)+flow.lead;
  useEffect(()=>{
@@ -63,7 +63,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  };
  const display=done&&run&&!pending?run.settlement.match:current;
  const seriesEnded=Boolean(done&&run&&!pending&&!canPlay(run.settlement.match));
- const lastEvent=run?.replay.events.filter(e=>e.tick<=replayTick).at(-1);
+ const lastEvent=flow.preSnapEvent(tick)??run?.replay.events.filter(e=>e.tick<=replayTick).at(-1);
  const shownFoul=run?.replay.events.filter(e=>e.tick<=replayTick&&e.foul).at(-1)?.foul;
  const locked=Boolean(run&&!done)||pending;
  const choices=availableAttacks(seriesEnded?initial:display);

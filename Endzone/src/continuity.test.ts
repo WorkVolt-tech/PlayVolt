@@ -83,7 +83,7 @@ describe('continuous on-field action between plays',()=>{
   expect(resetTarget(after,false,false)).toBeNull();
   expect(resetTarget({...after,match:{...after.match,phase:'finished'}},true,false)).toBeNull();
   expect(resetTarget(undefined,true,false)).toBeNull();
-  expect(resetTarget({...after,outcome:'touchdown',match:{...after.match,phase:'try'}},true,false)?.huddle).toBe(false);
+  expect(resetTarget({...after,outcome:'touchdown',match:{...after.match,phase:'try'}},true,false)?.huddle).toBe(true); // owner check 2026-12-21: both teams huddle for the try
  });
  it('pre-snap shift carries players from the shared formation into special alignments; ordinary calls need none',()=>{
   const m={...start(),down:4 as const},base=initialPresentationFrame(m);

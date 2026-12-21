@@ -580,6 +580,21 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-21 — Try huddle, cadence, hard count, touchbacks (Step 59d, owner checks)
+- `src/useResetTransition.ts`: huddle in phase `try`.
+- `src/usePlayContinuity.ts`:
+  - takes `events`;
+  - `lead` = shift/break + cadence (`CADENCE_SECONDS` / `HARD_COUNT_CADENCE_SECONDS` in `src/continuity.ts`);
+  - `shiftFrame` holds the snap's first frame during the cadence;
+  - `preSnapEvent(t)` returns the `hard-count` event so the screens show "Hard count".
+- `shared/simulation.ts`:
+  - `hardCountUsed`, `HARD_COUNT_DEFENSE` / `HARD_COUNT_OFFENSE` (multiplying the pre-snap foul chance, same RNG draws);
+  - a flinch frame at tick 4 on pre-snap fouls;
+  - `hard-count` event kind, with copy in `src/practiceCopy.ts`.
+- `shared/specialTeams.ts`: end-zone catch on a kickoff → returner kneels (contactPose `down`, +6 ticks) before `touchback`.
+- Not done (offered to the owner): delay-of-game on play-clock expiry. The selection clock still auto-snaps the selected calls. Online would need the Worker redeploy.
+- Tested: vitest 407/407, `npm run build`, continuity browser fixture.
+
 ### 2026-12-21 — Both teams huddle, break after the call (Step 59c, owner feedback)
 - `src/continuity.ts`:
   - `huddleFrame(to)` places the offense ring at los − 8 yd and the defense ring at los + 7 yd, with the ball on the line.

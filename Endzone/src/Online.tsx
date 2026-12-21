@@ -73,7 +73,7 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
  // Continuous action (presentation only): pre-snap shift before the replay, reset after it.
  const rawEnd=presentationEnd(play?.replay.frames,play?.replay.endReason);
  const sameRound=Boolean(play&&play.round===round);
- const flow=usePlayContinuity({replayKey:sameRound?play:null,frames:sameRound?play?.replay.frames:undefined,after:sameRound?play?.after:undefined,completed:Boolean(sameRound&&tick>=rawEnd+leadRef.current),hold:Boolean(state?.penalty)});
+ const flow=usePlayContinuity({replayKey:sameRound?play:null,frames:sameRound?play?.replay.frames:undefined,events:sameRound?play?.replay.events:undefined,after:sameRound?play?.after:undefined,completed:Boolean(sameRound&&tick>=rawEnd+leadRef.current),hold:Boolean(state?.penalty)});
  leadRef.current=flow.lead;
  const last=rawEnd+flow.lead;
  useEffect(()=>{if(!playing||!play)return;let id=0,prev:number|undefined;
@@ -103,7 +103,7 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
  const frame=activePlay?(flow.shiftFrame(tick)??(completed?flow.reset??nextSpot?.frame:null)??samplePresentationFrame(activePlay.replay.frames,replayTick)):nextSpot?.frame??(match?initialPresentationFrame(match):null);
  flow.show(frame);
  const display=activePlay&&!completed?activePlay.before:match;
- const event=activePlay?.replay.events.filter(e=>e.tick<=replayTick).at(-1);
+ const event=(activePlay?flow.preSnapEvent(tick):null)??activePlay?.replay.events.filter(e=>e.tick<=replayTick).at(-1);
  const shownFoul=activePlay?.replay.events.filter(e=>e.tick<=replayTick&&e.foul).at(-1)?.foul;
  return <div className="online">
   <div className="practice-heading"><button onClick={onBack} disabled={busy}>{t.back}</button><strong>{seat?.spectator?t.spectating:t.title}</strong>{seat&&<button disabled={busy} onClick={()=>{if(seat.spectator||window.confirm(t.leaveConfirm))void action('leave',{});}}>{t.leave}</button>}</div>
