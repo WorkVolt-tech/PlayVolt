@@ -580,6 +580,23 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-21 — Run game, first pass (Step 58)
+- `shared/simulation.ts` changes:
+  - `fumbleChance`, `stripChance` and `moveFumbleRisk` cut to about a third; they were marked provisional.
+  - New `fallForward`, applied in the tackle branch before `finish('tackle')`, clamped to 99.5 / 0.5.
+  - End-around post-handoff path goes to `{ball+2, center+11}`.
+- Realism 99.05 at 120 seeds (guard < 112).
+- Tried and reverted:
+  - read-option keep edge path: total 100.33;
+  - end-around exit at center+8: total 123.97.
+- Hotspots:
+  - end-around vs blitz is bimodal;
+  - play-action vs man/blitz is too explosive;
+  - jet sweep vs man/zone is too explosive;
+  - read-option and counter runs pile up at the line: the carrier is boxed in by blocked defenders at 1.1 yd, whom tackles skip but bodies still block.
+- Structural: seeds only change random rolls, so pairings flip together. Per-snap alignment variety is the next big lever for both realism and harness smoothness.
+- Tested: vitest 396/396, `npm run build`, continuity browser fixture.
+
 ### 2026-12-20 — Passing game and pursuit, second pass (Step 57)
 - `shared/simulation.ts` (all deterministic, no new shared-RNG draws):
   - `interceptTime` inside `pursuitPoint` (look-ahead cap 2.5 s);

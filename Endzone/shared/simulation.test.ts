@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
 import type {Athlete} from './simulation';
-import {interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -384,8 +384,9 @@ describe('selfish play (Step 53)',()=>{
   // Pinned replays: a random draw at zero chance would change them. Re-pinned for the Step 55 engine
   // (pursuit angles, ball-carrier vision, wall-off/drive blocks, shedding to the ball), and again for Step 56
   // (ball-tracking receivers, man/zone coverage, catch gather, QB reads), and for Step 57 (interception pursuit,
-  // throwing lanes, timed arrival, reaction delay, hot reads, route mix), which deliberately change play.
-  const m=start(),gold=['f4e445c09c7f4664','f9da9feb6233b076','ba1e97aceb091777','9bba5c052307f38f','b7dee8105a8f0b77','e47793e7283880ee'];
+  // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
+  // progress, end-around path), which deliberately change play.
+  const m=start(),gold=['86882348c4c9987b','2bfd0c8d24c2f709','990481f9e544abf3','fabc20cc402cc380','7708989aa3fbf0f0','1e87079a95c1d617'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -510,4 +511,27 @@ describe('passing game and pursuit, second pass (Step 57)',()=>{
   const spot={x:45,y:20},t=zoneCoveragePoint(spot,[ath('O9',44,26.8,0,0)],1);
   expect(Math.hypot(t.x-spot.x,t.y-spot.y)).toBeLessThanOrEqual(4+1e-9);
  });
+});
+describe('run game, first pass (Step 58)',()=>{
+ const ath=(id:string,strength=60,skill=70):Athlete=>({id,team:'home',role:'RB',x:30,y:26,vx:0,vy:0,rating:{speed:70,acceleration:70,strength,skill}} as Athlete);
+ it('a tackled carrier falls forward, more going downhill and when stronger, 0–2 yd',()=>{
+  const c=ath('O2'),t=ath('D3');
+  expect(fallForward(c,t,1)).toBeCloseTo(.3);
+  expect(fallForward({...c,vx:5},t,1)).toBeCloseTo(.9);
+  expect(fallForward({...c,vx:5},t,-1)).toBeCloseTo(.3);
+  expect(fallForward(ath('O2',90),ath('D3',40),1)).toBe(1.05);
+  expect(fallForward({...ath('O2',99),vx:9},ath('D3',20),1)).toBe(2);
+  expect(fallForward(ath('O2',20),ath('D3',99),1)).toBe(0);
+ });
+ it('contact fumbles are rare (about a third of the provisional rates)',()=>{
+  const c=ath('O2'),t=ath('D3');
+  expect(fumbleChance(c,t)).toBeCloseTo(.008);expect(stripChance(c,t)).toBeCloseTo(.003);
+  expect(fumbleChance(ath('O2',20,20),ath('D3',99,99))).toBe(.03);
+  expect(moveFumbleRisk(c,{kind:'juke'} as never)).toBeCloseTo(.002);
+ });
+ it('runs fumble far less often than the ~10% the provisional rates gave',()=>{
+  const m=start();let f=0,n=0;
+  for(const defense of ['zone','man','blitz'] as const)for(let seed=1;seed<=40;seed++){n++;if(simulateScrimmage(m,{offense:'counter-run',defense,seed}).events.some(e=>e.kind==='fumble'))f++;}
+  expect(f/n).toBeLessThan(.07);
+ },30000);
 });

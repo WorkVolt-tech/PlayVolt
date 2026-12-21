@@ -265,14 +265,22 @@ export function applyCarrierMove(carrier:Athlete,defender:Athlete,move:NonNullab
 }
 export function moveFumbleRisk(carrier:Athlete,move:ReturnType<typeof chooseCarrierMove>){
  if(!move)return (carrier.elevation??0)>0?.012:0;
- return clamp(.008+((carrier.rating.fatigue??0)*.0002)+(isAerialMove(move.kind)?.022:move.kind==='double-juke'||move.kind==='spin'?.008:0)-((carrier.rating.ballSecurity??carrier.rating.skill)-50)*.0002,0,.04);
+ return clamp(.002+((carrier.rating.fatigue??0)*.00007)+(isAerialMove(move.kind)?.01:move.kind==='double-juke'||move.kind==='spin'?.003:0)-((carrier.rating.ballSecurity??carrier.rating.skill)-50)*.00007,0,.02);
 }
-// Provisional contact-driven fumble and strip rates.
+// Contact-driven fumble and strip rates. Step 58: cut to about a third — they compound over every attempt in a pile,
+// and runs fumbled ~10% of the time (NFL: about 1% of carries).
+/**
+ * Step 58: yards a tackled carrier falls forward — 0.3 base, +0.12 per yd/s of downhill speed, ±0.015 per point of
+ * strength over the tackler, 0–2 yd. Deterministic (no draw).
+ */
+export function fallForward(carrier:Athlete,tackler:Athlete,forward:number){
+ return clamp(.3+Math.max(0,carrier.vx*forward)*.12+(carrier.rating.strength-tackler.rating.strength)*.015,0,2);
+}
 export function fumbleChance(carrier:Athlete,defender:Athlete,dive=false){
- return clamp(.025+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.0006+(dive?.008:0)-matchSkillRank(carrier.rating.skills,'Iron Grip')*.004,.005,.09);
+ return clamp(.008+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.0002+(dive?.003:0)-matchSkillRank(carrier.rating.skills,'Iron Grip')*.0015,.002,.03);
 }
 export function stripChance(carrier:Athlete,defender:Athlete){
- return clamp(.012+(defender.rating.skill-carrier.rating.skill)*.00035+(defender.rating.strength-carrier.rating.strength)*.0002-matchSkillRank(carrier.rating.skills,'Iron Grip')*.002,.002,.045);
+ return clamp(.003+(defender.rating.skill-carrier.rating.skill)*.0001+(defender.rating.strength-carrier.rating.strength)*.00006-matchSkillRank(carrier.rating.skills,'Iron Grip')*.0006,.0005,.012);
 }
 // Locate the first actual exit from the playable rectangle, including end zones.
 export function looseBallExit(from:Point,to:Point,team:Team,originX:number){
@@ -561,7 +569,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
          if(awaitingReverse){step(p,{x:m.ball-d*3.5,y:center+sellSide*2.5},.8);continue;}
          if(awaitingFlea){step(p,{x:m.ball-d*1.8,y:center+1},.8);continue;}
        }
-       if(!turned&&!recovered&&p===sweep&&secondExchange!==null&&tick-secondExchange<=10){step(p,{x:m.ball+d*6,y:center+(jet?9:-8)},1);continue;}
+       if(!turned&&!recovered&&p===sweep&&secondExchange!==null&&tick-secondExchange<=10){step(p,endAround?{x:m.ball+d*2,y:center+11}:{x:m.ball+d*6,y:center+(jet?9:-8)},1);continue;} // Step 58: the end-around carries the ball across to the far edge (it used to turn back into the pile at center-8)
        const threats=(turned?off:def).filter(q=>!engaged.has(q.id));
        const forward=threats.filter(q=>(q.x-p.x)*(turned?-d:d)>-1&&(q.x-p.x)*(turned?-d:d)<6);
        // Step 55: read the holes. Five lanes; bodies in the path (either team, blocked or not) count against a lane.
@@ -833,7 +841,12 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
            clearAirborne(carrier);if(!made){q.contactPose='strip';carrier.contactPose='stumble';recordContact(carrier,q,.75);}
            loose={vx:(random()-.5)*8,vy:(random()-.5)*8,start:tick,team:carrier.team,originX:carrier.x};holder=null;ball={x:carrier.x,y:carrier.y,holder:null,flight:false,loose:true};emit('fumble',carrier);frame();break;
          }
-         if(made)return finish((carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&passing&&!attempted?'sack':'tackle',carrier);
+         if(made){
+           const kind=(carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&passing&&!attempted?'sack':'tackle';
+           // Step 58: forward progress — a tackled carrier falls forward (never into the end zone).
+           if(kind==='tackle'){const goal=forward>0?99.5:.5;carrier.x=forward>0?Math.min(goal,Math.max(carrier.x,carrier.x+fallForward(carrier,q,forward))):Math.max(goal,Math.min(carrier.x,carrier.x-fallForward(carrier,q,forward)));}
+           return finish(kind,carrier);
+         }
        }
      }
    }
