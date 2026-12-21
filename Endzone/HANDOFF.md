@@ -595,7 +595,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
   - jet sweep vs man/zone is too explosive;
   - read-option and counter runs pile up at the line: the carrier is boxed in by blocked defenders at 1.1 yd, whom tackles skip but bodies still block.
 - Structural: seeds only change random rolls, so pairings flip together. Per-snap alignment variety is the next big lever for both realism and harness smoothness.
-- Tested: vitest 396/396, `npm run build`, continuity browser fixture.
+- Tested: vitest 396/396, `npm run build`, continuity browser fixture. CI green on 12e3dc6 (run 50735923221) except a Pages preview build that failed there and passes from a clean local build; the redeploy on 011dbf3 (run 50736417246) is green including the Pages preview.
 
 ### 2026-12-20 — Passing game and pursuit, second pass (Step 57)
 - `shared/simulation.ts` (all deterministic, no new shared-RNG draws):
