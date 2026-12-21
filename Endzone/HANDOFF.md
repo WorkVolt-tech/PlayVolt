@@ -593,7 +593,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
   - `hard-count` event kind, with copy in `src/practiceCopy.ts`.
 - `shared/specialTeams.ts`: end-zone catch on a kickoff → returner kneels (contactPose `down`, +6 ticks) before `touchback`.
 - Not done (offered to the owner): delay-of-game on play-clock expiry. The selection clock still auto-snaps the selected calls. Online would need the Worker redeploy.
-- Tested: vitest 407/407, `npm run build`, continuity browser fixture.
+- Tested: vitest 407/407, `npm run build`, continuity browser fixture. CI run 50787838286 green on 5844365, including the Pages preview.
 
 ### 2026-12-21 — Both teams huddle, break after the call (Step 59c, owner feedback)
 - `src/continuity.ts`:
