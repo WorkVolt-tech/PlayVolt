@@ -589,7 +589,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - `src/usePlayContinuity.ts` takes `motion`. Its set frame is `motion[0] ?? frames[0]`; the lead is break + cadence + motion; `preSnapEvent` shows the motion events.
 - Screens pass `replay.motion`. `server/registeredMatchController.ts` projects `motion` (needs the Worker redeploy for Career and Online).
 - Realism 73.78 (guard < 80).
-- Tested: vitest 411/411, `npm run build`, continuity browser fixture (play 2 has motion), screenshots.
+- Tested: vitest 411/411, `npm run build`, continuity browser fixture (play 2 has motion), screenshots. CI run 50793125199 green on 2f08801, including the Pages preview.
 
 ### 2026-12-21 — Try huddle, cadence, hard count, touchbacks (Step 59d, owner checks)
 - `src/useResetTransition.ts`: huddle in phase `try`.
