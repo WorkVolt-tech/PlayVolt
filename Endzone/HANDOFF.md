@@ -580,6 +580,14 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-21 — Line up after the play, not after the call (Step 59b, owner feedback)
+- `alignmentSeed(m)` and `snapFormation(m)` in `shared/simulation.ts`; `simulateScrimmage` uses `o.alignmentSeed ?? alignmentSeed(m)`.
+- `initialPresentationFrame` (src/playback.ts) uses `snapFormation`, so the reset walks players into this snap's varied spots.
+- Ordinary calls: no pre-snap shift. Call-dependent alignments (kicks, wildcat, fakes, motion) keep the shift.
+- Realism harness passes `alignmentSeed: seed`.
+- The online Worker is still on the old engine until its owner-approved redeploy; the shift absorbs the difference.
+- Tested: vitest 402/402, `npm run build`, continuity browser fixture.
+
 ### 2026-12-21 — Per-snap variety and the edge (Step 59)
 - `shared/simulation.ts`:
   - `varyAlignment` is called right after the formation in `simulateScrimmage`, skipped on fake kicks.

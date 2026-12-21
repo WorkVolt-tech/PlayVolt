@@ -2,7 +2,7 @@ import {sample} from './realism';
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
 import type {Athlete} from './simulation';
-import {varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -387,8 +387,8 @@ describe('selfish play (Step 53)',()=>{
   // (ball-tracking receivers, man/zone coverage, catch gather, QB reads), and for Step 57 (interception pursuit,
   // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
   // progress, end-around path), and for Step 59 (alignment variety, hash finalizer, contain, stalk blocks, deep
-  // safety), which deliberately change play.
-  const m=start(),gold=['300df0a148cff99f','bfa714f115068b60','5b1176c50652bf82','a18f21d53cd550c3','80669c65f425af50','5a7965c4471ef453'];
+  // safety; Step 59b: the alignment seed comes from the game state), which deliberately change play.
+  const m=start(),gold=['a3b6f85922c1f9b8','77c24c44348da3ed','781e70a1ff4871bf','5de954fde87c9ad5','46f6fc58488640ca','70f5dc97b50cf46a'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -565,5 +565,19 @@ describe('alignment variety and the edge (Step 59)',()=>{
   expect(deepest([{x:30,y:0},{x:41,y:0},{x:20,y:0}],25,1)).toBe(16);
   expect(deepest([{x:30,y:0}],35,-1)).toBe(5);
   expect(deepest([{x:20,y:0}],25,1)).toBe(0);
+ });
+});
+describe('alignment from the game state (Step 59b)',()=>{
+ it('the snap alignment is known before the call: same game state, same spots, whatever the play seed',()=>{
+  const m=start();
+  const a=simulateScrimmage(m,{offense:'inside-run',defense:'zone',seed:1}).frames[0],b=simulateScrimmage(m,{offense:'short-pass',defense:'man',seed:999}).frames[0];
+  const pos=(f:typeof a)=>f.players.map(p=>[p.id,p.x,p.y]);
+  expect(pos(a)).toEqual(pos(b));
+  expect(pos(a)).toEqual(snapFormation(m).map(p=>[p.id,p.x,p.y]));
+ });
+ it('the next snap (new play number) lines up differently',()=>{
+  const m=start(),n={...m,playNumber:m.playNumber+1};
+  expect(snapFormation(m).slice(11).some((p,i)=>Math.abs(p.y-snapFormation(n)[11+i].y)>.3)).toBe(true);
+  expect(alignmentSeed(m)).toBe(alignmentSeed({...m}));
  });
 });

@@ -1,4 +1,4 @@
-import {formation,FIELD_WIDTH,type Frame,type SimEvent} from '../shared/simulation';
+import {snapFormation,FIELD_WIDTH,type Frame,type SimEvent} from '../shared/simulation';
 import type {Match,Settlement} from '../shared/football';
 import {kickoffFormation} from '../shared/specialTeams';
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
@@ -67,7 +67,8 @@ export function samplePresentationFrame(frames:readonly Frame[],tick:number):Pre
 // new presentation frame, not a fabricated final replay position.
 export function initialPresentationFrame(match:Match,spotBall=false):Frame{
  const kick=match.phase==='kickoff'||match.phase==='free-kick';
- const players=(kick?kickoffFormation(match):formation(match)).map(({rating:_,...p})=>p);
+ // Step 59b: players line up in this snap's varied alignment (from the game state) during the reset.
+ const players=(kick?kickoffFormation(match):snapFormation(match)).map(({rating:_,...p})=>p);
  return {tick:0,players,ball:kick||spotBall?{x:match.ball,y:FIELD_WIDTH/2,holder:null,flight:false}:{x:players[0].x,y:players[0].y,holder:players[0].id,flight:false}};
 }
 export function touchbackReadyField(settlement:Settlement|undefined,completed:boolean){

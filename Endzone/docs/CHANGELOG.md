@@ -226,6 +226,9 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.88 — Set before the call (Step 59b)
+- After each play the players walk straight into their spots for the next snap, so the ball is snapped as soon as you pick a play. Only special formations (kicks, wildcat, trick-play motion) still shift after the call.
+
 ## 0.1.87 — Every snap is different (Step 59)
 - Defenses shade and disguise their alignment a little differently each play, and receivers vary their splits — players adjust before the snap.
 - Edge defenders now keep contain, so sweeps have to earn the corner.

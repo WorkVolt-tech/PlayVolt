@@ -61,7 +61,7 @@ function kickoffBlocks(blockers:Athlete[],coverage:Athlete[],returner:Athlete,fo
   else step(b,{x:b.x,y:b.y},.85); // hold a lead lane, don't collapse onto the ball
  }
 }
-export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,options:Pick<Options,'ratings'|'trackContacts'>={}):Replay{
+export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,options:Pick<Options,'ratings'|'trackContacts'|'alignmentSeed'>={}):Replay{
  if(!availableAttacks(m).includes(attack)||!availableDefenses(m).includes(defense)||!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw new Error('INVALID_PLAY');
  if(attack==='inside-run'||attack==='short-pass'||attack==='play-action'||attack==='rpo'||attack==='read-option'||attack==='counter-run'||attack==='reverse'||attack==='end-around'||attack==='jet-sweep'||attack==='flea-flicker'||attack==='halfback-pass'||attack==='double-pass'||attack==='hook-lateral'||attack==='wildcat'||attack==='statue-of-liberty'||attack==='fake-punt'||attack==='fake-field-goal')return simulateScrimmage(m,{offense:attack,defense,seed,...options});
  if(attack==='onside-kick')return simulateOnside(m,seed,options);

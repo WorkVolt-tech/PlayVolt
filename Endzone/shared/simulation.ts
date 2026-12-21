@@ -17,7 +17,9 @@ export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
 export type SimEvent={tick:number;kind:CarrierMove|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'forced-throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
 export type Contact={a:string;b:string;intensity:number};
 export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind']};
-export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean};
+export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean;
+ /** Step 59b: overrides the game-state alignment seed (the realism harness varies it per seed on one fixed down). */
+ alignmentSeed?:number};
 export const FIELD_WIDTH=160/3;
 export const TICK_SECONDS=0.1;
 const MAX_TICKS=150;
@@ -58,6 +60,14 @@ export function containPoint(p:Point,c:Point&{vx:number;vy:number},center:number
 }
 /** Step 59: depth (yd past the line) of the deepest receiver — the deep safety stays 3 yd over the top of him. */
 export function deepest(receivers:Point[],ball:number,d:number){return Math.max(0,...receivers.map(r=>(r.x-ball)*d));}
+/** Step 59b: alignment seed from the game state (known before the call, identical for both online clients). */
+export function alignmentSeed(m:Match){return Math.floor(shedHash(m.possession+'|'+m.down,String(m.ball),m.playNumber)*4294967296);} // no phase: a two-point try runs as a scrimmage play
+/** Step 59b: the formation players line up in after the reset — the base formation with this snap's alignment variety. */
+export function snapFormation(m:Match,ratings?:Options['ratings']){
+ const players=formation(m,ratings);
+ if(m.phase==='scrimmage'||m.phase==='try')varyAlignment(players.slice(0,11),players.slice(11),m.ball,direction(m.possession),alignmentSeed(m));
+ return players;
+}
 export function varyAlignment(off:Athlete[],def:Athlete[],ball:number,d:number,seed:number){
  const v=(id:string,k:string)=>shedHash(id,k,seed)*2-1;
  def.forEach((p,i)=>{
@@ -408,8 +418,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const qb=off[0],rb=off[1],line=off.slice(2,7),receivers=off.slice(7),d=direction(m.possession),goal=d===1?100:0,own=100-goal,center=FIELD_WIDTH/2;
  const playAction=o.offense==='play-action',option=o.offense==='rpo'||o.offense==='read-option',passing=['short-pass','play-action','rpo','flea-flicker','halfback-pass','double-pass','hook-lateral'].includes(o.offense);
  const fakePunt=o.offense==='fake-punt',fakeFG=o.offense==='fake-field-goal',fakeKick=fakePunt||fakeFG;
- // Step 59: per-snap alignment variety (disguise, splits) — the presentation reaches it with the pre-snap shift.
- if(!fakeKick)varyAlignment(off,def,m.ball,direction(m.possession),o.seed);
+ // Step 59: per-snap alignment variety (disguise, splits). Step 59b: it comes from the game state, not the play seed,
+ // so players take these spots during the reset after the previous play (`snapFormation`) and the snap follows the call.
+ if(!fakeKick)varyAlignment(off,def,m.ball,direction(m.possession),o.alignmentSeed??alignmentSeed(m));
  const halfback=o.offense==='halfback-pass',doublePass=o.offense==='double-pass',hook=o.offense==='hook-lateral';
  const wildcat=o.offense==='wildcat',statue=o.offense==='statue-of-liberty';
  // A legal backfield direct snap, with the quarterback split wide off the line.

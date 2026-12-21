@@ -13,7 +13,8 @@ export function openingDown():Match{return settle(createMatch(),{kind:'kickoff',
 export function sample(play:Attack,defense:string,seeds:number,m=openingDown()):Sample{
  let sum=0,big=0,neg=0,inc=0,pen=0,to=0,n=0;
  for(let seed=1;seed<=seeds;seed++){
-  const r=simulatePlay(m,play,defense as never,seed).result as {kind:string;spot?:number};
+  // Step 59b: alignment comes from the game state, so vary it per seed on this one fixed down.
+  const r=simulatePlay(m,play,defense as never,seed,{alignmentSeed:seed}).result as {kind:string;spot?:number};
   if(r.kind==='penalty'||r.kind==='offsetting'){pen++;continue;}
   if(r.kind==='turnover'){to++;continue;}
   if(r.kind!=='dead-ball'&&r.kind!=='incomplete')continue;
