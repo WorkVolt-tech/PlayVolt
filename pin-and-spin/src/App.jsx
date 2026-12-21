@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { usePinAndSpin } from './hooks/usePinAndSpin.js';
 import { useAccount } from './hooks/useAccount.js';
 import { AccountScreen } from './screens/AccountScreen.jsx';
@@ -25,6 +25,10 @@ import { CustomizeScreen } from './screens/CustomizeScreen.jsx';
 import { readSavedAppearance, saveAppearance } from './game/appearance.js';
 import { callGame } from './game/api.js';
 import { normalizeCosmetics, unlockedCosmetics } from './cosmetics.js';
+
+const RoomVoice = import.meta.env.VITE_PIN_AND_SPIN_VOICE_API
+  ? lazy(() => import('./voice/RoomVoice.jsx'))
+  : null;
 
 export default function App() {
   const state = usePinAndSpin();
@@ -131,6 +135,12 @@ export default function App() {
       </header>
 
       <main>
+        {RoomVoice && session && game?.players?.some((player) => player.id === game.me && player.active) &&
+          <div hidden={customizing}>
+            <Suspense fallback={null}>
+              <RoomVoice key={`${game.code}:${game.me}`} session={session} game={game} />
+            </Suspense>
+          </div>}
         {!customizing && <InviteBanner userId={account.signedIn ? userId : null} active={!session} notify={notify}
           onJoin={(code) => void form.enter('join', accountName, code)} />}
         {customizing && <CustomizeScreen key={game?.me || userId || 'guest'}
