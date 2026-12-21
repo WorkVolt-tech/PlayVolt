@@ -583,7 +583,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 ### 2026-12-21 — Huddles after a change of possession (Step 59h, owner report)
 - `resetTarget` sets `huddle = phase is scrimmage or try`.
 - `huddleFrame(to, team)` gets `m.possession`. Before, a touchback had no ball holder, so the huddle was skipped.
-- Tested: vitest 421/421, `npm run build`, continuity browser fixture.
+- Tested: vitest 421/421, `npm run build`, continuity browser fixture. CI run 50820866952 green on a929988, including the Pages preview.
 
 ### 2026-12-21 — Lines follow the ball; smooth RB motion (Step 59g, owner report)
 - `src/Practice.tsx` and `src/Online.tsx`: the Field gets the settled match once the play is over (Practice: unless a penalty decision is pending).
