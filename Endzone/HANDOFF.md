@@ -580,6 +580,26 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-20 — Passing game and pursuit, second pass (Step 57)
+- `shared/simulation.ts` (all deterministic, no new shared-RNG draws):
+  - `interceptTime` inside `pursuitPoint` (look-ahead cap 2.5 s);
+  - `arrivalScale` (intended receiver's pace to the catch point);
+  - `throwWindow` in `launchForward` openness and progression;
+  - `breakReaction` (delay before breaking on the ball);
+  - `leadPoint` (short pass lead ≤3 yd);
+  - `hotReadSpotted` (FNV hash of QB id + seed) passed to `qbReadPlan(..., hotRead)`;
+  - route drift 1 yd/s on short pass and play-action inside pair;
+  - zone point ≤4 yd from spot; run-contain i≥7 zone; man linebackers bite ×0.5.
+- Realism 109.16 at 120 seeds (guard < 125). Sensitive: the pursuit cap at 2 s or 3 s each blew up one run, so re-run the report after any pursuit change.
+- Hotspots, worst first:
+  1. end-around losses (90% vs blitz);
+  2. play-action vs man/blitz (37–43% explosive);
+  3. jet sweep vs man/zone (~28% explosive);
+  4. read-option vs zone losses (77%);
+  5. short pass vs deep coverage (90% incomplete).
+- `src/continuity.test.ts` reset test now picks the two-point try when a score leads to the try (extra-point alignment is the pre-snap shift).
+- Tested: vitest 393/393, `npm run build`, continuity browser fixture.
+
 ### 2026-12-20 — Passing game (Step 56, owner request: intelligent football simulation)
 - `shared/simulation.ts`:
   - intended receiver steps to `flight.to` once the ball is thrown;

@@ -226,6 +226,12 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.85 — Sharper defense and timing (Step 57)
+- Defenders take real cut-off angles on the ball carrier instead of chasing from behind.
+- Receivers time their run to the ball, and quarterbacks avoid throwing into a defender sitting in the passing lane.
+- Defenders need a moment to react to a throw, zone defenders stay in their area, and short routes stay short.
+- Blitzes get sacks again when the quarterback misses his quick read.
+
 ## 0.1.84 — A real passing game (Step 56)
 - Receivers now adjust to the thrown ball, defenders in man coverage stick to their receiver and those in zone coverage break on whoever enters their area.
 - Catching the ball costs the receiver a step, so tacklers get a chance: short completions are no longer automatic long touchdowns.

@@ -54,17 +54,50 @@ export function breakawayScale(p:Athlete,threats:Athlete[]){
 }
 /**
  * Pursuit angle (Step 55): aim where the ball carrier will be, not where he is. The pursuer
- * leads the carrier along his current velocity for the time it takes to get there (two refinement
- * passes), capped at 1.2 s. Read quality scales with skill (vision/awareness proxy: 15–100%).
+ * leads the carrier along his current velocity to the true interception time (Step 57; it was two
+ * refinement passes capped at 1.2 s), capped at 2.5 s. Read quality scales with skill (vision/awareness proxy: 15–100%).
  * Within 2.5 yd he goes straight at the carrier so contact and tackles are unchanged.
  * Deterministic: no random draw.
  */
+/** Earliest time (s, ≤ cap) at which a chaser at `speed` can meet a target moving at constant velocity; cap if never. */
+export function interceptTime(p:Point,c:{x:number;y:number;vx:number;vy:number},speed:number,cap:number){
+ const rx=c.x-p.x,ry=c.y-p.y,a=c.vx*c.vx+c.vy*c.vy-speed*speed,b=2*(rx*c.vx+ry*c.vy),k=rx*rx+ry*ry;
+ let t:number;
+ if(Math.abs(a)<1e-9)t=b<0?-k/b:cap;
+ else{const disc=b*b-4*a*k;if(disc<0)t=cap;else{const r1=(-b-Math.sqrt(disc))/(2*a),r2=(-b+Math.sqrt(disc))/(2*a);const pos=[r1,r2].filter(x=>x>=0);t=pos.length?Math.min(...pos):cap;}}
+ return clamp(t,0,cap);
+}
+/** Step 57: where to put the ball — the receiver's position plus his velocity × flight time, the lead capped at `cap` yd. */
+export function leadPoint(p:{x:number;y:number;vx:number;vy:number},seconds:number,cap:number):Point{
+ const lx=p.vx*seconds,ly=p.vy*seconds,l=Math.hypot(lx,ly),k=l>cap?cap/l:1;
+ return {x:p.x+lx*k,y:p.y+ly*k};
+}
+/**
+ * Step 57: pace for a receiver working to the catch point — just fast enough to get there as the ball does
+ * (25–100% of top speed), so he settles under it instead of arriving early and coasting past.
+ */
+export function arrivalScale(p:Athlete,to:Point,seconds:number){
+ const top=3.1+p.rating.speed*.055;
+ return clamp(dist(p,to)/Math.max(TICK_SECONDS,seconds)/top,.25,1);
+}
+/**
+ * Step 57: how open a target is for a throw — the smaller of his separation from the nearest defender and how close
+ * any defender sits to the throwing lane (+0.5 yd), ignoring rushers within 3 yd of the passer (the ball goes over them).
+ */
+export function throwWindow(passer:Point,target:Point,defenders:Point[]){
+ let open=99;
+ for(const q of defenders){open=Math.min(open,dist(q,target));if(dist(q,passer)>=3)open=Math.min(open,segmentDistance(q,passer,target)+.5);}
+ return open;
+}
+/** Step 57: ticks before a defender breaks on a thrown ball (2–5, sharper with skill). */
+export function breakReaction(skill:number){return Math.round(clamp(5-(skill-30)/20,2,5));}
 export function pursuitPoint(p:Athlete,c:Athlete):Point{
  if(dist(p,c)<2.5)return c;
  const speed=3.1+p.rating.speed*.055,read=clamp((p.rating.skill-35)/55,.15,1);
- let t=dist(p,c)/speed;
- for(let i=0;i<2;i++){const lead=Math.min(1.2,t)*read;t=Math.hypot(c.x+c.vx*lead-p.x,c.y+c.vy*lead-p.y)/speed;}
- const lead=Math.min(1.2,t)*read;
+ // Step 57: true interception — the earliest time t (≤2.5 s) at which he can reach where the carrier will be,
+ // |c + v·t − p| = speed·t. With no meeting point (a faster carrier pulling away) he aims the full 2.5 s ahead. (2 s and 3 s each blew up one run — see HANDOFF.)
+ const t=interceptTime(p,c,speed,2.5);
+ const lead=t*read;
  return {x:clamp(c.x+c.vx*lead,-10,110),y:clamp(c.y+c.vy*lead,0,FIELD_WIDTH)};
 }
 /**
@@ -77,12 +110,15 @@ export function manCoveragePoint(p:Athlete,r:Athlete,d:number):Point{
 }
 /**
  * Zone coverage (Step 56): hold the zone spot until a receiver enters it (within 7 yd), then break on
- * the one closest to the spot, staying a yard on top of him and shading back toward the zone.
+ * the one closest to the spot, staying a yard on top of him and shading back toward the zone
+ * (Step 57: never more than 4 yd from the spot).
  */
 export function zoneCoveragePoint(spot:Point,receivers:Athlete[],d:number):Point{
  const inZone=receivers.filter(r=>dist(r,spot)<7).sort((a,b)=>dist(a,spot)-dist(b,spot)||a.id.localeCompare(b.id));
  const r=inZone[0];if(!r)return spot;
- return {x:clamp(r.x+r.vx*.4+d*1.2,-10,110),y:clamp(r.y*.7+spot.y*.3,0,FIELD_WIDTH)};
+ // Step 57: he squeezes the receiver but stays in his area — at most 4 yd from his spot — so zones have soft spots.
+ const want={x:r.x+r.vx*.4+d*1.2,y:r.y*.7+spot.y*.3},gap=dist(want,spot),k=gap>4?4/gap:1;
+ return {x:clamp(spot.x+(want.x-spot.x)*k,-10,110),y:clamp(spot.y+(want.y-spot.y)*k,0,FIELD_WIDTH)};
 }
 /** Fraction of a catcher's speed kept through the catch (Step 56): 0.3–0.6 by catching skill, less when contested. */
 export function catchGather(p:Athlete,contested:boolean){
@@ -91,11 +127,14 @@ export function catchGather(p:Athlete,contested:boolean){
 /**
  * QB read (Step 56). Returns the separation (yd) a target needs for the QB to throw this tick, or
  * null to keep holding. Before the release tick he only throws under pressure (a free rusher within
- * 3.5 yd, from tick 8) — hot, to anyone. From the release tick he wants 2.5 yd of separation,
+ * 3.5 yd, from tick 8) — hot, to anyone if he spots it (`hotRead`), else only to a 1 yd window (Step 57). From the release tick he wants 2.5 yd of separation,
  * relaxing by 0.25 yd a tick; past release+10 (+0–3 by skill) he throws to the best option.
  */
-export function qbReadPlan(tick:number,release:number,pressure:number,skill:number):number|null{
- if(pressure<3.5&&tick>=8)return 0;
+/** Step 57: whether the QB spots the hot read this play — 70% at skill 50, +0.4%/point (55–90%); deterministic hash, no RNG draw. */
+export function hotReadSpotted(qb:Athlete,seed:number){return shedHash(qb.id,'hot-read',seed)<clamp(.7+(qb.rating.skill-50)*.004,.55,.9);}
+export function qbReadPlan(tick:number,release:number,pressure:number,skill:number,hotRead=true):number|null{
+ // Step 57: a QB who spots the hot read throws it to anyone (0 window); one who misses it needs a real 1 yd window, so the rush gets home.
+ if(pressure<3.5&&tick>=8)return hotRead?0:1;
  if(tick<release)return null;
  const patience=10+Math.round(clamp((skill-50)/15,0,3));
  if(tick>=release+patience)return 0;
@@ -406,7 +445,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    const i=receivers.indexOf(p),side=i===0||i===2?-1:1;
    const depth=i===2?6:i===3?5:9;
    const progress=Math.min(depth,t*6.8);
-   return {x:clamp(m.ball+d*(t<depth/6.8?progress:depth+(t-depth/6.8)*3.5),-8,108),y:clamp(center+([ -19,19,-11,7 ][i]??0)+(t>depth/6.8?(t-depth/6.8)*side*-4:0),1,FIELD_WIDTH-1)};
+   // Step 57: on the short pass the routes settle after the break (hitches/outs, 1 yd/s); on play-action the two inside
+   // receivers settle as checkdowns while the outside pair push deep (3.5 yd/s), as do all routes on other passes.
+   const drift=o.offense==='short-pass'||o.offense==='play-action'&&i>=2?1:3.5;
+   return {x:clamp(m.ball+d*(t<depth/6.8?progress:depth+(t-depth/6.8)*drift),-8,108),y:clamp(center+([ -19,19,-11,7 ][i]??0)+(t>depth/6.8?(t-depth/6.8)*side*-4:0),1,FIELD_WIDTH-1)};
  };
  const nearest=(p:Point,group:Athlete[])=>group.reduce((a,b)=>dist(p,a)<=dist(p,b)?a:b);
  let manMatch:Map<string,Athlete>|null=null;
@@ -416,10 +458,13 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    const eligible=targets.filter(p=>p!==passer&&(p.x-m.ball)*d>1);
    if(!eligible.length)return false;
    const recognition=matchSkillRank(passer.rating.skills,'Eagle Eye')+matchSkillRank(passer.rating.skills,'Field Commander');
-   const openness=(p:Athlete)=>dist(p,nearest(p,def))*(1+recognition*.045)+(p.x-m.ball)*d*.07;
+   // Step 57: separation counts only as far as the throwing lane is clear — a defender sitting under the route takes the
+   // ball first (rushers within 3 yd of the passer are thrown over and ignored).
+   const separation=(p:Athlete)=>throwWindow(passer,p,def);
+   const openness=(p:Athlete)=>separation(p)*(1+recognition*.045)+(p.x-m.ball)*d*.07;
    eligible.sort((a,b)=>openness(b)-openness(a));
    // Step 56 progression: with minOpen set, hold the ball while nobody has that much separation.
-   if(minOpen>0&&dist(eligible[0],nearest(eligible[0],def))<minOpen)return false;
+   if(minOpen>0&&separation(eligible[0])<minOpen)return false;
    const isQB=passer===qb;let p=eligible[0];
    // Selfish play (Step 53): a glory-seeking QB sometimes passes up the open man and forces it to the deepest other receiver.
    // Zero chance means no random draw at all, so replays without these traits are unchanged.
@@ -429,7 +474,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    const speed=isQB&&!fakeKick?23:17+passer.rating.strength*.035;
    const duration=Math.max(3,Math.ceil(dist(passer,p)/speed/TICK_SECONDS));
    const error=(100-accuracy)*.045*(isQB&&!fakeKick?1:1.45)*(1-matchSkillRank(passer.rating.skills,'Eagle Eye')*.045)*(1-(passer.rating.clutch??0)*.035);
-   const target={x:clamp(p.x+p.vx*duration*TICK_SECONDS+(random()-.5)*error,-9,109),y:clamp(p.y+p.vy*duration*TICK_SECONDS+(random()-.5)*error,-.25,FIELD_WIDTH+.25)};
+   // Step 57: on the short pass the QB leads the receiver by at most 3 yd (he is settling, not sprinting deep).
+   const aim=leadPoint(p,duration*TICK_SECONDS,o.offense==='short-pass'&&isQB&&!fakeKick?3:Infinity);
+   const target={x:clamp(aim.x+(random()-.5)*error,-9,109),y:clamp(aim.y+(random()-.5)*error,-.25,FIELD_WIDTH+.25)};
    flight={from:{x:passer.x,y:passer.y},to:target,target:p.id,start:tick,duration,passer:passer.id};
    forwardThrown=true;gesture(passer,'throw',target,6);gesture(p,'receive',passer,Math.max(3,duration+2));attach();emit('throw',passer);holder=null;attempted=true;ball={x:passer.x,y:passer.y,holder:null,flight:true};return true;
  };
@@ -486,7 +533,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    for(const p of off){
      if(flight?.tip&&dist(p,flight.to)<11){step(p,flight.to,.94);continue;}
      // Step 56: the intended receiver tracks the ball once it is thrown (adjusts to the catch point) instead of running his route blind.
-     if(flight&&!flight.tip&&p.id===flight.target&&!lateral){step(p,flight.to,1);continue;}
+     // Step 57: …paced to arrive with the ball (see arrivalScale).
+     if(flight&&!flight.tip&&p.id===flight.target&&!lateral){step(p,flight.to,arrivalScale(p,flight.to,(flight.start+flight.duration*.9-tick)*TICK_SECONDS));continue;}
      if(waitingKick&&p===fakeCarrier){step(p,{x:clamp(m.ball-d*(fakePunt?14:7),-9,109),y:center},.6);continue;}
      if(waitingKick&&fakeFG&&p===qb){step(p,{x:rb.x-d*.8,y:rb.y+1.1},.82);continue;}
      if(statue&&p===sweep&&!turned&&!recovered&&holder===qb&&!attempted){step(p,{x:qb.x-d*1.2,y:qb.y-1.2},.85);continue;}
@@ -552,8 +600,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
          const side=i===0?-1:1;
          target={x:holder.x+d*.8,y:clamp(center+side*7+(holder.y-center)*.45,1,FIELD_WIDTH-1)};
        }else if(liveRun||i<4)target=chase;
+       // Step 57: the deep four still own zones against a pass (they used to stand at a depth and watch);
+       // the three box linebackers stay home for the run.
        else if(i<7)target={x:m.ball+d*3,y:center+(i-5)*6};
-       else target={x:m.ball+d*(i<9?6:9),y:p.y};
+       else target=zoneCoveragePoint({x:m.ball+d*(i<9?6:9),y:p.y},receivers,d);
      }
      else if(!waitingKick&&o.defense==='deep-coverage'&&!liveRun){
        target=i<3?chase:{x:m.ball+d*(i<7?7:i<9?11:17),y:center+([-5,-12,0,12,-19,19,-10,10][i-3]??0)};
@@ -570,7 +620,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
       target=mine?manCoveragePoint(p,mine,d):zoneCoveragePoint(k===extras.length-1&&extras.length>1?{x:m.ball+d*12,y:center}:{x:m.ball+d*4,y:center+(k%2?7:-7)},receivers,d);
      }
      else target=zoneCoveragePoint({x:m.ball+d*(i<7?5:10),y:center+([-7,0,7,-19,19,-9,9][i-4]??0)},receivers,d);
-     if(flight&&dist(p,flight.to)<9)target=flight.to;
+     // Step 57: breaking on the throw takes a reaction (5 ticks at skill 30 → 2 at 90) — it used to be instant.
+     if(flight&&dist(p,flight.to)<9&&tick-flight.start>=breakReaction(p.rating.skill))target=flight.to;
      step(p,target,engaged.has(p.id)?.16:1+(tick<=8?matchSkillRank(p.rating.skills,'Field Commander')*.025:0));
    }
    separatePlayers(players,holder?.id);
@@ -616,7 +667,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        for(const p of def.slice(4,7)){
         const recognition=p.rating.skill+matchSkillRank(p.rating.skills,'Field Commander')*6;
         const sell=(qb.rating.skill+rb.rating.skill)/2;
-        if(fakeRandom()<clamp(.42+(sell-recognition)*.006-(qb.rating.fatigue??0)*.002,.08,.72))biters.set(p.id,tick+5+Math.floor(fakeRandom()*5));
+        // Step 57: a linebacker in man coverage has eyes on his receiver — he bites half as often.
+        if(fakeRandom()<clamp(.42+(sell-recognition)*.006-(qb.rating.fatigue??0)*.002,.08,.72)*(o.defense==='man'?.5:1))biters.set(p.id,tick+5+Math.floor(fakeRandom()*5));
        }
      }
      if(option&&optionDecision===null&&tick>=4&&(dist(qb,rb)<=2.25||tick>=12)){
@@ -642,7 +694,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        // Step 56 QB read: throw on time to an open man; under pressure, throw hot early; otherwise
        // work the progression and hold for separation until the clock in his head runs out.
        const quick=matchSkillRank(qb.rating.skills,'Quick Release'),pressure=Math.min(99,...def.filter(q=>!engaged.has(q.id)).map(q=>dist(q,qb)));
-       const plan=qbReadPlan(tick,release-quick,pressure,qb.rating.skill);
+       const plan=qbReadPlan(tick,release-quick,pressure,qb.rating.skill,hotReadSpotted(qb,o.seed));
        if(plan!==null)launchForward(qb,hook?[hookReceiver]:[...receivers,rb],hook?0:plan); // the hook-and-lateral throw is designed: no progression
      }
      if((halfback||doublePass)&&holder===qb&&tick>18&&!attempted){optionDecision='keep';attempted=true;attach();emit('option-keep',qb);frame();}

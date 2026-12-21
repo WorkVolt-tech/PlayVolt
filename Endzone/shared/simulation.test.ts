@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
 import type {Athlete} from './simulation';
-import {manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -383,8 +383,9 @@ describe('selfish play (Step 53)',()=>{
    h1=Math.imul(h1^h1>>>16,2246822507)^Math.imul(h2^h2>>>13,3266489909);h2=Math.imul(h2^h2>>>16,2246822507)^Math.imul(h1^h1>>>13,3266489909);return (h2>>>0).toString(16).padStart(8,'0')+(h1>>>0).toString(16).padStart(8,'0');};
   // Pinned replays: a random draw at zero chance would change them. Re-pinned for the Step 55 engine
   // (pursuit angles, ball-carrier vision, wall-off/drive blocks, shedding to the ball), and again for Step 56
-  // (ball-tracking receivers, man/zone coverage, catch gather, QB reads), which deliberately change play.
-  const m=start(),gold=['1ec3c70b23befa6a','06021bacc9ef3a1c','37496ed8221fe91f','bdab91445d3ac61f','fb4054a183cea7d2','ad82633a2ce00b80'];
+  // (ball-tracking receivers, man/zone coverage, catch gather, QB reads), and for Step 57 (interception pursuit,
+  // throwing lanes, timed arrival, reaction delay, hot reads, route mix), which deliberately change play.
+  const m=start(),gold=['f4e445c09c7f4664','f9da9feb6233b076','ba1e97aceb091777','9bba5c052307f38f','b7dee8105a8f0b77','e47793e7283880ee'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -410,7 +411,7 @@ describe('on-field intelligence (Step 55)',()=>{
   const carrier=ath('c','home',50,20,{vx:0,vy:7});
   const sharp=pursuitPoint(ath('d','away',60,20,{rating:{speed:70,acceleration:70,strength:70,skill:90}}),carrier);
   const slow=pursuitPoint(ath('d','away',60,20,{rating:{speed:70,acceleration:70,strength:70,skill:40}}),carrier);
-  expect(sharp.y).toBeGreaterThan(slow.y);expect(slow.y).toBeGreaterThan(20);expect(sharp.y-20).toBeLessThanOrEqual(7*1.2+1e-9);
+  expect(sharp.y).toBeGreaterThan(slow.y);expect(slow.y).toBeGreaterThan(20);expect(sharp.y-20).toBeLessThanOrEqual(7*2.5+1e-9); // Step 57: look-ahead up to 2.5 s (true interception)
   expect(pursuitPoint(ath('d','away',51.5,20),carrier)).toBe(carrier);
  });
  it('ball carrier prefers a lane without bodies in the way',()=>{
@@ -469,4 +470,44 @@ describe('passing game (Step 56)',()=>{
   for(let seed=1;seed<=30;seed++){const s=simulateScrimmage(m,{offense:'short-pass',defense:'man',seed});if(s.events.some(e=>e.kind==='catch'))gains.push(s.events.some(e=>e.kind==='touchdown')?99:0);}
   expect(gains.length).toBeGreaterThan(0);expect(gains.filter(g=>g===99).length).toBeLessThan(gains.length*.15); // 2 of 21 now; 4 of 19 with mirror coverage and catch gather removed
  },30000);
+});
+describe('passing game and pursuit, second pass (Step 57)',()=>{
+ const ath=(id:string,x:number,y:number,vx=0,vy=0,skill=70):Athlete=>({id,team:'home',role:'WR',x,y,vx,vy,rating:{speed:70,acceleration:70,strength:60,skill}} as Athlete);
+ it('interception time solves where a chaser meets a moving target, capped when he never can',()=>{
+  expect(interceptTime({x:0,y:0},{x:10,y:0,vx:0,vy:0},5,3)).toBeCloseTo(2);
+  expect(interceptTime({x:0,y:0},{x:10,y:0,vx:-5,vy:0},5,3)).toBeCloseTo(1);
+  expect(interceptTime({x:0,y:0},{x:10,y:0,vx:8,vy:0},7,2.5)).toBe(2.5);
+  const t=interceptTime({x:0,y:0},{x:0,y:10,vx:6,vy:0},8,3);expect(Math.hypot(6*t,10)).toBeCloseTo(8*t);
+ });
+ it('the throw leads the receiver by his velocity, capped on short passes',()=>{
+  expect(leadPoint({x:30,y:20,vx:8,vy:0},1,Infinity)).toEqual({x:38,y:20});
+  const c=leadPoint({x:30,y:20,vx:6,vy:8},1,3);expect(c.x).toBeCloseTo(31.8);expect(c.y).toBeCloseTo(22.4);
+ });
+ it('the receiver paces himself to arrive with the ball, never below a quarter of top speed',()=>{
+  const r=ath('O8',30,20);
+  expect(arrivalScale(r,{x:36.95,y:20},1)).toBeCloseTo(1);
+  expect(arrivalScale(r,{x:33.475,y:20},1)).toBeCloseTo(.5);
+  expect(arrivalScale(r,{x:30.1,y:20},1)).toBe(.25);
+ });
+ it('a defender under the throwing lane closes the window; rushers at the passer do not',()=>{
+  const qb={x:20,y:26},wr={x:35,y:26};
+  expect(throwWindow(qb,wr,[{x:35,y:30}])).toBeCloseTo(4);
+  expect(throwWindow(qb,wr,[{x:35,y:30},{x:28,y:26.5}])).toBeCloseTo(1);
+  expect(throwWindow(qb,wr,[{x:35,y:30},{x:21,y:26}])).toBeCloseTo(4);
+ });
+ it('breaking on the ball takes a reaction, sharper with skill',()=>{
+  expect(breakReaction(30)).toBe(5);expect(breakReaction(70)).toBe(3);expect(breakReaction(95)).toBe(2);
+ });
+ it('the hot read is spotted most plays, deterministically, more often by better QBs',()=>{
+  const count=(skill:number)=>{let n=0;for(let s=1;s<=400;s++)if(hotReadSpotted(ath('O1',0,0,0,0,skill),s))n++;return n/400;};
+  expect(hotReadSpotted(ath('O1',0,0),7)).toBe(hotReadSpotted(ath('O1',0,0),7));
+  const low=count(30),high=count(95);expect(high).toBeGreaterThan(low);expect(low).toBeGreaterThan(.45);expect(high).toBeLessThan(.97);
+ });
+ it('a QB who misses the hot read only throws to a real window',()=>{
+  expect(qbReadPlan(9,15,3,70,true)).toBe(0);expect(qbReadPlan(9,15,3,70,false)).toBe(1);
+ });
+ it('zone defenders squeeze a receiver but never leave their area by more than 4 yd',()=>{
+  const spot={x:45,y:20},t=zoneCoveragePoint(spot,[ath('O9',44,26.8,0,0)],1);
+  expect(Math.hypot(t.x-spot.x,t.y-spot.y)).toBeLessThanOrEqual(4+1e-9);
+ });
 });

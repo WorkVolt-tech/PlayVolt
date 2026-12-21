@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from '../shared/football';
-import {simulatePlay} from '../shared/specialTeams';
+import {simulatePlay,availableAttacks} from '../shared/specialTeams';
 import {initialPresentationFrame} from './playback';
 import {planReset,planShift,shiftTicks,SHIFT_MAX_SECONDS,sampleReset,RESET_MIN_SECONDS,RESET_MAX_SECONDS,GETUP_SECONDS,HUDDLE_RADIUS} from './continuity';
 import {resetTarget} from './useResetTransition';
@@ -12,7 +12,9 @@ describe('continuous on-field action between plays',()=>{
   for(const seed of [1,2,3,4,5,6,7,8]){
    const {after}=finished(seed),target=resetTarget(after,true,false);
    if(!target)continue;
-   const next=after.match.phase==='kickoff'?simulatePlay(after.match,'kickoff' as never,'zone',seed+100):simulatePlay(after.match,'inside-run','zone',seed+100);
+   // After a score the try is next: the two-point try starts from the scrimmage formation (the extra-point alignment is a pre-snap shift, tested below).
+   const play=availableAttacks(after.match).includes('inside-run')?'inside-run':'two-point';
+   const next=after.match.phase==='kickoff'?simulatePlay(after.match,'kickoff' as never,'zone',seed+100):simulatePlay(after.match,play as never,'zone',seed+100);
    expect(pos(target.frame)).toEqual(pos(next.frames[0]));
   }
   // Kickoff after a score uses the kickoff alignment, not the scrimmage formation.
