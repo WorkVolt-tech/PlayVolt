@@ -587,7 +587,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - `blendFrames` (src/continuity.ts) smooths motion between its 0.1 s steps.
 - `tests/continuity-browser.mjs` checks the line of scrimmage and the first-down line against the status bar after each play.
 - Realism 69.32.
-- Tested: vitest 421/421, `npm run build`, continuity browser fixture.
+- Tested: vitest 421/421, `npm run build`, continuity browser fixture. CI run 50813994348 green on 696ba5a, including the Pages preview.
 
 ### 2026-12-21 — Motion fits the call (Step 59f, owner request)
 - `planMotion` returns `{who, kind}` (zip / across / orbit / out).
