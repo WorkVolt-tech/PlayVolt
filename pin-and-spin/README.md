@@ -396,6 +396,7 @@ Achievements or see the locked styles in Customize.
 
 Open `/?voice-preview` on the `pin-and-spin/room-voice-preview` build or the local Vite dev server.
 Switch between the host and player views to try joining muted, leaving voice, host mute, and
-restoring permission. Players choose when to unmute after permission is restored. The separate
+restoring permission. Every match starts with all microphones off, including rematches. Players
+choose when to unmute at the start of a match or after the host restores permission. The separate
 microphone check displays local input levels. This preview still needs a configured voice
 provider and server-authorized room access before it can carry live audio between devices.

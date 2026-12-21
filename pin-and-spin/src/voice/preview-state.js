@@ -1,6 +1,6 @@
 export const previewPlayers = [
   { id: 'host', name: 'Maxo', joined: false, mic: false, hostMuted: false },
-  { id: 'maya', name: 'Maya', joined: true, mic: true, hostMuted: false },
+  { id: 'maya', name: 'Maya', joined: true, mic: false, hostMuted: false },
   { id: 'jules', name: 'Jules', joined: true, mic: false, hostMuted: false },
 ];
 
@@ -26,6 +26,10 @@ export function changePreviewVoice(players, actor, action, target = actor) {
         return person;
     }
   });
+}
+
+export function muteForNewMatch(players) {
+  return players.map(person => person.mic ? { ...person, mic: false } : person);
 }
 
 export function voiceStatus(person) {

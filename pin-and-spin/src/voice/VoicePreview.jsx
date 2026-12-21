@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { GuessPanel } from '../screens/GuessPanel.jsx';
 import { placeColor } from '../game/selectors.js';
 import { MicCheck } from './MicCheck.jsx';
-import { changePreviewVoice, previewPlayers, voiceStatus } from './preview-state.js';
+import { changePreviewVoice, muteForNewMatch, previewPlayers, voiceStatus } from './preview-state.js';
 import './voice-preview.css';
 
 const emptyGuess = [null, null, null, null];
@@ -11,6 +11,7 @@ const exampleGuess = { attempt: 1, colors: [0, 1, 2, 3], pins: 1, spins: 2, reve
 
 export function VoicePreview() {
   const [players, setPlayers] = useState(previewPlayers);
+  const [match, setMatch] = useState(1);
   const [actor, setActor] = useState('host');
   const [guesses, setGuesses] = useState([exampleGuess]);
   const [draft, setDraft] = useState(emptyGuess);
@@ -84,7 +85,7 @@ export function VoicePreview() {
               </li>)}
             </ul>
           </section>
-          <MicCheck />
+          <MicCheck key={match} />
         </div>
         <div>
         <GuessPanel mine={guesses} limit={4} attempt={guesses.length + 1} canSubmit={!finished} draft={draft} selected={selected}
@@ -97,9 +98,11 @@ export function VoicePreview() {
           }}
           onSubmit={submit} />
           {finished && <button type="button" className="outline-btn full" onClick={() => {
+            setPlayers(muteForNewMatch);
+            setMatch(current => current + 1);
             setGuesses([exampleGuess]);
             clearDraft();
-          }}>Reset sample board</button>}
+          }}>Start new sample match</button>}
         </div>
       </div>
     </main>
