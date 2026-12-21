@@ -580,6 +580,22 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-21 — Per-snap variety and the edge (Step 59)
+- `shared/simulation.ts`:
+  - `varyAlignment` is called right after the formation in `simulateScrimmage`, skipped on fake kicks.
+  - `shedHash` now has an fmix32 finalizer. It affects every hash roll: shed-to-ball, hot read, alignment.
+  - `containPoint` for def[0] and def[3] on live runs.
+  - `stalk` in `contestBlock` (WR blocker, run context): 0.5× hold, 2× shed-to-ball chance (cap 0.7).
+  - `deepest` drives the man-coverage deep safety.
+- Presentation: the reset still lands on `formation(match)`; `planShift` carries players into the varied snap alignment. `src/continuity.test.ts` asserts that contract now.
+- Realism 70.80 at 120 seeds (guard < 80); results are now continuous instead of all-or-nothing per pairing.
+- Open:
+  - blitz sacks 0% (the Step 57 11% figure was a hash artifact);
+  - end-around and jet sweep vs blitz ~30% explosive;
+  - short pass vs deep coverage 86% incomplete;
+  - short pass and play-action vs man ~26–30% explosive.
+- Tested: vitest 400/400, `npm run build`, continuity browser fixture.
+
 ### 2026-12-21 — Run game, first pass (Step 58)
 - `shared/simulation.ts` changes:
   - `fumbleChance`, `stripChance` and `moveFumbleRisk` cut to about a third; they were marked provisional.

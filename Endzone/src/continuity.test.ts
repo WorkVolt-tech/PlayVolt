@@ -8,14 +8,20 @@ const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0
 const finished=(seed:number)=>{const before=start(),replay=simulatePlay(before,'inside-run','zone',seed);return {before,replay,after:settle(before,replay.result)};};
 const pos=(f:{players:{id:string;x:number;y:number}[]})=>Object.fromEntries(f.players.map(p=>[p.id,[+p.x.toFixed(6),+p.y.toFixed(6)]]));
 describe('continuous on-field action between plays',()=>{
- it('the reset ends exactly where the next snap starts, so nobody teleports at the snap',()=>{
+ it('the reset ends on the formation the next snap varies from; the pre-snap shift covers the rest, so nobody teleports',()=>{
   for(const seed of [1,2,3,4,5,6,7,8]){
    const {after}=finished(seed),target=resetTarget(after,true,false);
    if(!target)continue;
    // After a score the try is next: the two-point try starts from the scrimmage formation (the extra-point alignment is a pre-snap shift, tested below).
    const play=availableAttacks(after.match).includes('inside-run')?'inside-run':'two-point';
    const next=after.match.phase==='kickoff'?simulatePlay(after.match,'kickoff' as never,'zone',seed+100):simulatePlay(after.match,play as never,'zone',seed+100);
-   expect(pos(target.frame)).toEqual(pos(next.frames[0]));
+   // Step 59: each snap varies the alignment a little (disguise, splits). The reset lands on the base formation and the
+   // pre-snap shift (Step 54) carries everyone from there to the snap — never more than ~2.2 yd per player.
+   const from=target.frame,to=next.frames[0];
+   const moved=Math.max(...to.players.map(p=>{const q=from.players.find(x=>x.id===p.id)!;return Math.hypot(p.x-q.x,p.y-q.y);}));
+   expect(moved).toBeLessThan(2.2);
+   const shift=planShift(from,to);
+   if(shift)expect(pos(sampleReset(shift,shift.duration,0))).toEqual(pos(to));else expect(pos(from)).toEqual(pos(to));
   }
   // Kickoff after a score uses the kickoff alignment, not the scrimmage formation.
   const kick=createMatch();expect(pos(initialPresentationFrame(kick))).toEqual(pos(simulatePlay(kick,'kickoff' as never,'zone',9).frames[0]));
@@ -79,9 +85,11 @@ describe('continuous on-field action between plays',()=>{
   expect(resetTarget(undefined,true,false)).toBeNull();
   expect(resetTarget({...after,outcome:'touchdown',match:{...after.match,phase:'try'}},true,false)?.huddle).toBe(false);
  });
- it('pre-snap shift carries players from the shared formation into special alignments; ordinary calls need none',()=>{
+ it('pre-snap shift carries players from the shared formation into special alignments; ordinary calls need only a small one',()=>{
   const m={...start(),down:4 as const},base=initialPresentationFrame(m);
-  expect(planShift(base,simulatePlay(m,'inside-run','zone',7).frames[0])).toBeNull();
+  // Step 59: an ordinary call only adjusts for the per-snap alignment variety — short and quick.
+  const ordinary=planShift(base,simulatePlay(m,'inside-run','zone',7).frames[0]);
+  if(ordinary)expect(ordinary.duration).toBeLessThanOrEqual(SHIFT_MAX_SECONDS);
   for(const call of ['punt','wildcat','fake-field-goal','reverse'] as const){
    const first=simulatePlay(m,call,'zone',7).frames[0],plan=planShift(base,first)!;
    expect(plan.duration).toBeLessThanOrEqual(SHIFT_MAX_SECONDS);

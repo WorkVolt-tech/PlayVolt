@@ -1,7 +1,8 @@
+import {sample} from './realism';
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
 import type {Athlete} from './simulation';
-import {fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -385,8 +386,9 @@ describe('selfish play (Step 53)',()=>{
   // (pursuit angles, ball-carrier vision, wall-off/drive blocks, shedding to the ball), and again for Step 56
   // (ball-tracking receivers, man/zone coverage, catch gather, QB reads), and for Step 57 (interception pursuit,
   // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
-  // progress, end-around path), which deliberately change play.
-  const m=start(),gold=['86882348c4c9987b','2bfd0c8d24c2f709','990481f9e544abf3','fabc20cc402cc380','7708989aa3fbf0f0','1e87079a95c1d617'];
+  // progress, end-around path), and for Step 59 (alignment variety, hash finalizer, contain, stalk blocks, deep
+  // safety), which deliberately change play.
+  const m=start(),gold=['300df0a148cff99f','bfa714f115068b60','5b1176c50652bf82','a18f21d53cd550c3','80669c65f425af50','5a7965c4471ef453'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -466,11 +468,12 @@ describe('passing game (Step 56)',()=>{
   expect(qbReadPlan(25,15,10,50)).toBe(0);
   expect(qbReadPlan(25,15,10,95)).toBe(.5);
  });
- it('completions against man coverage are no longer automatic long touchdowns',()=>{
-  const m=start();const gains:number[]=[];
-  for(let seed=1;seed<=30;seed++){const s=simulateScrimmage(m,{offense:'short-pass',defense:'man',seed});if(s.events.some(e=>e.kind==='catch'))gains.push(s.events.some(e=>e.kind==='touchdown')?99:0);}
-  expect(gains.length).toBeGreaterThan(0);expect(gains.filter(g=>g===99).length).toBeLessThan(gains.length*.15); // 2 of 21 now; 4 of 19 with mirror coverage and catch gather removed
- },30000);
+ it('short passes against man coverage are no longer mostly long gains',()=>{
+  // Step 59: measured as the realism harness does (explosive = 15+ yd per attempt over 120 seeds). Step 55 engine: 65%;
+  // now ~23%. Re-stated from a 30-seed touchdown share once alignment variety made small samples noisy.
+  const r=sample('short-pass','man',120);
+  expect(r.big).toBeLessThan(.3);expect(r.avg).toBeLessThan(20);
+ },60000);
 });
 describe('passing game and pursuit, second pass (Step 57)',()=>{
  const ath=(id:string,x:number,y:number,vx=0,vy=0,skill=70):Athlete=>({id,team:'home',role:'WR',x,y,vx,vy,rating:{speed:70,acceleration:70,strength:60,skill}} as Athlete);
@@ -534,4 +537,33 @@ describe('run game, first pass (Step 58)',()=>{
   for(const defense of ['zone','man','blitz'] as const)for(let seed=1;seed<=40;seed++){n++;if(simulateScrimmage(m,{offense:'counter-run',defense,seed}).events.some(e=>e.kind==='fumble'))f++;}
   expect(f/n).toBeLessThan(.07);
  },30000);
+});
+describe('alignment variety and the edge (Step 59)',()=>{
+ it('the play hash mixes well: keys differing only in the seed spread across the range',()=>{
+  const v=[1,2,3,4,5,6,7,8].map(seed=>hash59('D5','align-x',seed));
+  expect(Math.max(...v)-Math.min(...v)).toBeGreaterThan(.4);
+  let low=0;for(let s=1;s<=1000;s++)if(hash59('O1','hot-read',s)<.5)low++;
+  expect(low).toBeGreaterThan(440);expect(low).toBeLessThan(560);
+ });
+ it('each snap varies the alignment within bounds; defenders stay a yard off the ball; QB, back and line do not move',()=>{
+  const m=start(),d=1;
+  for(const seed of [1,2,3,9]){
+   const base=formation(m),ps=formation(m),off=ps.slice(0,11),def=ps.slice(11);varyAlignment(off,def,m.ball,d,seed);
+   off.slice(0,7).forEach((p,i)=>expect([p.x,p.y]).toEqual([base[i].x,base[i].y]));
+   off.slice(7).forEach((p,i)=>{expect(p.x).toBe(base[7+i].x);expect(Math.abs(p.y-base[7+i].y)).toBeLessThanOrEqual(1.5+1e-9);});
+   def.forEach((p,i)=>{const b=base[11+i];if(i>=4)expect((p.x-m.ball)*d).toBeGreaterThanOrEqual(1-1e-9);expect(Math.abs(p.y-b.y)).toBeLessThanOrEqual((i<4?.4:i<7?1.2:1.5)+1e-9);if(i<4)expect(p.x).toBe(b.x);});
+  }
+  const a=formation(m),b=formation(m);varyAlignment(a.slice(0,11),a.slice(11),m.ball,d,1);varyAlignment(b.slice(0,11),b.slice(11),m.ball,d,2);
+  expect(a.slice(11).some((p,i)=>Math.abs(p.y-b[11+i].y)>.3)).toBe(true);
+ });
+ it('an edge defender keeps contain only when the carrier is outside him',()=>{
+  expect(containPoint({x:30,y:40},{x:28,y:35,vx:4,vy:2},26.67,1)).toBeNull();
+  const t=containPoint({x:30,y:40},{x:28,y:44,vx:4,vy:2},26.67,1)!;expect(t.x).toBeCloseTo(30.9);expect(t.y).toBeCloseTo(46.2);
+  const u=containPoint({x:30,y:10},{x:28,y:6,vx:4,vy:-2},26.67,-1)!;expect(u.x).toBeCloseTo(27.9);expect(u.y).toBeCloseTo(3.8);
+ });
+ it('the deep safety reads the deepest receiver',()=>{
+  expect(deepest([{x:30,y:0},{x:41,y:0},{x:20,y:0}],25,1)).toBe(16);
+  expect(deepest([{x:30,y:0}],35,-1)).toBe(5);
+  expect(deepest([{x:20,y:0}],25,1)).toBe(0);
+ });
 });

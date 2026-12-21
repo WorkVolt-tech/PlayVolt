@@ -41,6 +41,32 @@ function rating(role:Role,custom?:Partial<Rating>):Rating{
 type Slot=[Role,number,number]; // role, yards forward from line, lateral offset
 const offensive:Slot[]=[['QB',-4,0],['RB',-6,2],['OL',-.6,-4],['OL',-.6,-2],['OL',-.6,0],['OL',-.6,2],['OL',-.6,4],['WR',-.3,-19],['WR',-.3,19],['WR',-1,-11],['TE',-1,7]];
 const defensive:Slot[]=[['DL',.8,-4],['DL',.8,-1.4],['DL',.8,1.4],['DL',.8,4],['LB',4,-7],['LB',4,0],['LB',4,7],['CB',3,-19],['CB',3,19],['S',11,-9],['S',11,9]];
+/**
+ * Step 59: per-snap alignment variety, deterministic per seed (FNV hash, no RNG draw). Defensive linemen shade
+ * ±0.4 yd wide; linebackers ±0.8 deep / ±1.2 wide; defensive backs ±1.5 / ±1.5; receivers vary their split ±1.5 yd.
+ * Varied defenders stay at least a yard off the ball; linemen keep their depth; QB, back and offensive line are
+ * untouched (snap mechanics).
+ */
+/**
+ * Step 59: edge contain. When the ball carrier is wider than an edge defender (on the defender's side of the field),
+ * the defender aims a yard and a half outside and ahead of him to turn him back inside; otherwise null (normal pursuit).
+ */
+export function containPoint(p:Point,c:Point&{vx:number;vy:number},center:number,d:number):Point|null{
+ const side=Math.sign(p.y-center)||1;
+ if((c.y-p.y)*side<=0)return null;
+ return {x:clamp(c.x+c.vx*.35+d*1.5,-10,110),y:clamp(c.y+c.vy*.35+side*1.5,0,FIELD_WIDTH)};
+}
+/** Step 59: depth (yd past the line) of the deepest receiver — the deep safety stays 3 yd over the top of him. */
+export function deepest(receivers:Point[],ball:number,d:number){return Math.max(0,...receivers.map(r=>(r.x-ball)*d));}
+export function varyAlignment(off:Athlete[],def:Athlete[],ball:number,d:number,seed:number){
+ const v=(id:string,k:string)=>shedHash(id,k,seed)*2-1;
+ def.forEach((p,i)=>{
+  const [dx,dy]=i<4?[0,.4]:i<7?[.8,1.2]:[1.5,1.5];
+  if(dx>0)p.x=ball+d*Math.max(1,(p.x-ball)*d+v(p.id,'align-x')*dx); // linemen keep their depth
+  p.y=clamp(p.y+v(p.id,'align-y')*dy,1,FIELD_WIDTH-1);
+ });
+ for(const p of off.slice(7))p.y=clamp(p.y+v(p.id,'align-y')*1.5,1.5,FIELD_WIDTH-1.5);
+}
 export function formation(m:Match,ratings?:Options['ratings']):Athlete[]{
  const d=direction(m.possession),center=FIELD_WIDTH/2;
  return [...offensive.map((s,i)=>({s,i,team:m.possession,prefix:'O'})),...defensive.map((s,i)=>({s,i,team:opponent(m.possession),prefix:'D'}))].map(({s:[role,x,y],i,team,prefix})=>{
@@ -166,7 +192,10 @@ export function advanceAirborne(players:Athlete[],tick:number){
  }
 }
 /** Deterministic 0–1 value from the pair and tick (FNV-1a). */
-export function shedHash(a:string,b:string,tick:number){let h=2166136261;const s=a+'|'+b+'|'+tick;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)/4294967296;}
+// Step 59: FNV-1a plus a murmur3 fmix32 finalizer. Without it, keys differing only in their last characters (seed 1 vs 2)
+// hashed to nearly the same value, so per-seed variety was ~0.03 yd and per-tick rolls were correlated.
+export function shedHash(a:string,b:string,tick:number){let h=2166136261;const s=a+'|'+b+'|'+tick;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
+ h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;}
 export function contestBlock(b:Athlete,target:Athlete,tick:number,memory:BlockMemory,engaged:Set<string>,record:(a:Athlete,b:Athlete,intensity:number)=>void,context:'run'|'pass'|'kick'='run',carrier?:Point){
  const key=b.id+':'+target.id,previous=memory.get(key);
  // Step 55: after a shed the same blocker cannot instantly re-grab that defender.
@@ -177,12 +206,14 @@ export function contestBlock(b:Athlete,target:Athlete,tick:number,memory:BlockMe
  // Step 55: shedding to the ball. The first time the carrier comes within 2.2 yd, the defender gets one
  // chance to break off and make the play: 18% − 0.8% per leverage point, 4–45%. Decided once per block
  // with a deterministic hash (no shared RNG draw, so replays stay reproducible).
- if(carrier&&state.escape===0&&state.shedRoll===undefined&&dist(target,carrier)<2.2)state.shedRoll=shedHash(b.id,target.id,tick)<clamp(.18-leverage*.008,.04,.45);
+ // Step 59: a receiver's stalk block in open field is weaker — it holds half as long and is shed to the ball twice as often.
+ const stalk=b.role==='WR'&&context==='run';
+ if(carrier&&state.escape===0&&state.shedRoll===undefined&&dist(target,carrier)<2.2)state.shedRoll=shedHash(b.id,target.id,tick)<clamp((.18-leverage*.008)*(stalk?2:1),.04,stalk?.7:.45);
  if(carrier&&state.shedRoll&&state.escape===0&&dist(target,carrier)<2.2){
   state.ticks=0;state.escape=0;state.cooldownUntil=tick+8;target.contactPose='shed';b.contactPose='block';memory.set(key,state);return;
  }
  if(state.escape>0){state.escape--;b.contactPose='block';target.contactPose='shed';if(state.escape===0)state.cooldownUntil=tick+8;}
- else if(state.ticks>=Math.round(clamp(12+leverage*.22,4,30))){
+ else if(state.ticks>=Math.round(clamp(12+leverage*.22,4,30)*(stalk?.5:1))){
   state.ticks=0;state.escape=5+matchSkillRank(target.rating.skills,'Recovery Step');b.contactPose='block';target.contactPose='shed';
  }else{
   b.contactPose='block';target.contactPose='blocked';engaged.add(target.id);
@@ -377,6 +408,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const qb=off[0],rb=off[1],line=off.slice(2,7),receivers=off.slice(7),d=direction(m.possession),goal=d===1?100:0,own=100-goal,center=FIELD_WIDTH/2;
  const playAction=o.offense==='play-action',option=o.offense==='rpo'||o.offense==='read-option',passing=['short-pass','play-action','rpo','flea-flicker','halfback-pass','double-pass','hook-lateral'].includes(o.offense);
  const fakePunt=o.offense==='fake-punt',fakeFG=o.offense==='fake-field-goal',fakeKick=fakePunt||fakeFG;
+ // Step 59: per-snap alignment variety (disguise, splits) — the presentation reaches it with the pre-snap shift.
+ if(!fakeKick)varyAlignment(off,def,m.ball,direction(m.possession),o.seed);
  const halfback=o.offense==='halfback-pass',doublePass=o.offense==='double-pass',hook=o.offense==='hook-lateral';
  const wildcat=o.offense==='wildcat',statue=o.offense==='statue-of-liberty';
  // A legal backfield direct snap, with the quarterback split wide off the line.
@@ -592,7 +625,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      }
      if(turned){continue;}
      const rushing=(waitingKick?(fakePunt?i<6:true):i<4)||((o.offense==='inside-run'||misdirection)&&i<7)||Boolean(holder&&(holder!==qb||recovered||optionDecision==='keep'));
-     let target:Point;const chase=holder?pursuitPoint(p,holder):ball;
+     // Step 59: the two edge defenders (ends of the line) keep contain on a runner who gets outside them.
+     const edge=(i===0||i===3)&&liveRun&&holder&&!turned&&!recovered&&!engaged.has(p.id)?containPoint(p,holder,center,d):null;
+     let target:Point;const chase=edge??(holder?pursuitPoint(p,holder):ball);
      if(statue&&!turned&&!recovered&&(biters.get(p.id)??0)>=tick)target={x:m.ball+d*6,y:center+12};
      else if((playAction&&holder===qb&&fakeTick!==null||(misdirection||flea)&&!turned&&!recovered)&&(biters.get(p.id)??0)>=tick)target=counter?{x:m.ball+d*1,y:center+4}:rb;
      else if(waitingKick&&fakePunt&&i>=6)target={x:clamp(m.ball+d*(i===10?42:20+(i-6)*4),-9,109),y:p.y};
@@ -624,8 +659,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
         manMatch.set(best![1].id,best![0]);left.splice(left.indexOf(best![0]),1);pool.splice(pool.indexOf(best![1]),1);}}
       const mine=manMatch.get(p.id);
       const extras=def.slice(4).filter(q=>!manMatch!.has(q.id));const k=extras.indexOf(p);
-      // Unmatched defenders: underneath hook zones first (they cut off motion and sweeps), the last one deep middle.
-      target=mine?manCoveragePoint(p,mine,d):zoneCoveragePoint(k===extras.length-1&&extras.length>1?{x:m.ball+d*12,y:center}:{x:m.ball+d*4,y:center+(k%2?7:-7)},receivers,d);
+      // Unmatched defenders: underneath hook zones first (they cut off motion and sweeps), the last one deep middle,
+      // staying 3 yd over the top of the deepest receiver (Step 59).
+      target=mine?manCoveragePoint(p,mine,d):zoneCoveragePoint(k===extras.length-1&&extras.length>1?{x:m.ball+d*Math.max(12,deepest(receivers,m.ball,d)+3),y:center}:{x:m.ball+d*4,y:center+(k%2?7:-7)},receivers,d);
      }
      else target=zoneCoveragePoint({x:m.ball+d*(i<7?5:10),y:center+([-7,0,7,-19,19,-9,9][i-4]??0)},receivers,d);
      // Step 57: breaking on the throw takes a reaction (5 ticks at skill 30 → 2 at 90) — it used to be instant.

@@ -226,6 +226,11 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.87 — Every snap is different (Step 59)
+- Defenses shade and disguise their alignment a little differently each play, and receivers vary their splits — players adjust before the snap.
+- Edge defenders now keep contain, so sweeps have to earn the corner.
+- Receivers blocking downfield can be shed more easily, and the deep safety stays over the top of the deepest receiver.
+
 ## 0.1.86 — Tougher runners (Step 58)
 - Ball carriers fall forward when tackled, fighting for the extra yard.
 - Fumbles are much rarer, closer to real football.
