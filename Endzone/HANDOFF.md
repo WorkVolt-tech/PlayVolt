@@ -594,7 +594,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
   3. jet sweep (+15 or TD);
   4. no sacks at all vs blitz now (the hot throw fires every time from tick 8);
   5. end-around losses; 6. penalties ~15%.
-- Tested: vitest 385/385, `npm run build`, continuity browser fixture.
+- Tested: vitest 385/385, `npm run build`, continuity browser fixture. CI run 50706502047 green on d6ded85, including the Pages preview.
 
 ### 2026-12-20 — On-field intelligence and realism harness (Step 55, owner request: intelligent football simulation)
 - `shared/simulation.ts`:
