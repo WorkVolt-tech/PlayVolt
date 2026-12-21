@@ -590,7 +590,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - `coverageRead` → QB release − `MOTION_READ_TICKS`.
 - Realism 70.40 (no motion: 70.80; random motion: 73.78); guard < 76.
 - Still slightly worse than no motion: play-action vs run-contain, read-option vs man.
-- Tested: vitest 419/419, `npm run build`, continuity browser fixture.
+- Tested: vitest 419/419, `npm run build`, continuity browser fixture. CI run 50812196107 green on f48c88d, including the Pages preview.
 
 ### 2026-12-21 — Pre-snap motion (Step 59e, owner request)
 - `shared/simulation.ts`:
