@@ -586,7 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
   - `planShift` uses break timing (1.2–3 s) when anyone has 4+ yd to go.
 - `src/useResetTransition.ts`: `resetTarget` returns the huddle frame on huddle downs; the reset walks straight there.
 - The usual break-after-call flow happens through `usePlayContinuity` (shown frame → snap's first frame).
-- Tested: vitest 405/405, `npm run build`, continuity browser fixture, screenshot of the held huddles.
+- Tested: vitest 403/403, `npm run build`, continuity browser fixture, screenshot of the held huddles. CI run 50742504875 green on 303b04f, including the Pages preview.
 
 ### 2026-12-21 — Line up after the play, not after the call (Step 59b, owner feedback)
 - `alignmentSeed(m)` and `snapFormation(m)` in `shared/simulation.ts`; `simulateScrimmage` uses `o.alignmentSeed ?? alignmentSeed(m)`.
