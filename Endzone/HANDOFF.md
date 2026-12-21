@@ -586,7 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Ordinary calls: no pre-snap shift. Call-dependent alignments (kicks, wildcat, fakes, motion) keep the shift.
 - Realism harness passes `alignmentSeed: seed`.
 - The online Worker is still on the old engine until its owner-approved redeploy; the shift absorbs the difference.
-- Tested: vitest 402/402, `npm run build`, continuity browser fixture.
+- Tested: vitest 402/402, `npm run build`, continuity browser fixture. CI run 50741024330 green on f89b612, including the Pages preview.
 
 ### 2026-12-21 — Per-snap variety and the edge (Step 59)
 - `shared/simulation.ts`:
