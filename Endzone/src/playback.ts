@@ -1,6 +1,7 @@
 import {snapFormation,FIELD_WIDTH,type Frame,type SimEvent} from '../shared/simulation';
 import type {Match,Settlement} from '../shared/football';
 import {kickoffFormation} from '../shared/specialTeams';
+import {sampleSpriteTimings,type SpriteTimings} from './athleteMotion';
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
 export function sampleFrame(frames:readonly Frame[],tick:number):Frame{
  if(!frames.length)throw new Error('EMPTY_REPLAY');
@@ -19,7 +20,7 @@ export function sampleFrame(frames:readonly Frame[],tick:number):Frame{
  return {tick,players,ball:{x:carrier?.x??lerp(a.ball.x,b.ball.x,t),y:carrier?.y??lerp(a.ball.y,b.ball.y,t),holder,height:carrier?.elevation??lerp(a.ball.height??0,b.ball.height??0,t),flight:!holder&&(t<.5?a.ball.flight:b.ball.flight),loose:!holder&&(t<.5?a.ball.loose:b.ball.loose)}};
 }
 
-export type PresentationFrame=Frame&{contactProgress?:number;missRecovery?:Record<string,{progress:number;angle:number}>};
+export type PresentationFrame=Frame&{spriteTimings?:SpriteTimings;contactProgress?:number;missRecovery?:Record<string,{progress:number;angle:number}>};
 export const TACKLE_TAIL_TICKS=6;
 export function terminalTackle(frame:Frame|undefined){
  if(!frame)return undefined;
@@ -37,7 +38,7 @@ export function samplePresentationFrame(frames:readonly Frame[],tick:number):Pre
  // Use the authoritative contact frame as the anchor. No gameplay positions,
  // ball holder, event timestamps or match clock are altered by this tail.
  if(tick>=last.tick&&terminalTackle(last))return {...last,contactProgress:Math.max(0,Math.min(1,(tick-last.tick)/TACKLE_TAIL_TICKS))};
- return {...frame,missRecovery:sampleMissRecovery(frames,frame)};
+ return {...frame,missRecovery:sampleMissRecovery(frames,frame),spriteTimings:sampleSpriteTimings(frames,frame)};
 }
 
  // Presentation-only recovery after a missed dive. Stop on a new contact or ball gesture.
