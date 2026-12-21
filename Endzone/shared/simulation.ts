@@ -14,9 +14,11 @@ export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck'|'hurdle'
 export type Athlete=Point&{appearance?:GearAppearance;id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'one-hand-catch'|'dive-catch'|'deflect'|'recover';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number;elevation?:number;airStart?:number;airUntil?:number;airPeak?:number;landingUntil?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean;height?:number};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
-export type SimEvent={tick:number;kind:CarrierMove|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'hard-count'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'forced-throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
+export type SimEvent={tick:number;kind:CarrierMove|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'hard-count'|'motion'|'motion-trail'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'forced-throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
 export type Contact={a:string;b:string;intensity:number};
-export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind']};
+export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind'];
+ /** Owner request 2026-12-21: pre-snap motion frames (negative ticks, before frames[0] = the snap). */
+ motion?:Frame[]};
 export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean;
  /** Step 59b: overrides the game-state alignment seed (the realism harness varies it per seed on one fixed down). */
  alignmentSeed?:number};
@@ -347,6 +349,20 @@ export const HARD_COUNT_DEFENSE=3,HARD_COUNT_OFFENSE=1.25;
  * Whether the QB uses a hard count this snap: 45% when 2 yd or less to gain (or goal to go inside the 3), else 12%.
  * Deterministic per play seed (hash, no RNG draw).
  */
+/** Pre-snap motion pace (yd/s). */
+export const MOTION_YPS=8;
+/**
+ * Owner request 2026-12-21: whether and how a play uses pre-snap motion — 35% of base plays (inside/counter run,
+ * short pass, play-action, RPO, read-option). Mostly the slot or tight end across the formation, in front of the QB or
+ * behind the back; on pass plays sometimes the back motions out wide. Deterministic per play seed (hash, no RNG draw).
+ */
+export function planMotion(offense:Offense,seed:number):{who:'slot'|'te'|'rb';path:'front'|'back'}|null{
+ if(!['inside-run','counter-run','short-pass','play-action','rpo','read-option'].includes(offense))return null;
+ if(shedHash('offense','motion',seed)>=.35)return null;
+ const pick=shedHash('offense','motion-who',seed),pass=offense==='short-pass'||offense==='play-action';
+ const who=pass&&pick<.3?'rb':pick<.65?'slot':'te';
+ return {who,path:shedHash('offense','motion-path',seed)<.5?'front':'back'};
+}
 export function hardCountUsed(m:Match,seed:number){
  const toGain=Math.abs(m.lineToGain-m.ball);
  return shedHash(m.possession,'hard-count',seed)<(toGain<=2?.45:.12);
@@ -499,8 +515,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    const result:Result=foul&&opposingFoul&&!turned&&tick>0&&original.kind!=='turnover'?{kind:'offsetting',fouls:[foul,opposingFoul],elapsed}:foul?{kind:'penalty',foul,elapsed:tick===0?0:elapsed,...(tick>0?{original}:{}),...(foul.deadBall?{play:{kind:'dead-ball' as const,spot,elapsed}}:{})}:original;
    if(foul)events.push({tick,kind:'penalty',player:foul.player,spot:foul.spot,foul});
    if(result.kind==='offsetting'){const f=result.fouls[1];events.push({tick,kind:'penalty',player:f.player,spot:f.spot,foul:f});}
-   return {seed:o.seed,frames,events,result,endReason:foul?'penalty':kind,...(o.trackContacts?{contacts:[...contactLog.values()]}:{})};
+   return {seed:o.seed,frames,events,result,endReason:foul?'penalty':kind,...(motionFrames.length?{motion:motionFrames}:{}),...(o.trackContacts?{contacts:[...contactLog.values()]}:{})};
  };
+ const lanes=[-19,19,-11,7]; // route lanes (y offset from center); a receiver in motion takes the lane he motioned to
  const route=(p:Athlete,t:number):Point=>{
    if(hook&&p===hookReceiver){const depth=Math.min(8,t*7);return {x:clamp(m.ball+d*(t<1.35?depth:6.7),-8,108),y:center-16};}
    if(hook&&p===trailer)return {x:clamp(hookReceiver.x-d*2.8,-8,108),y:hookReceiver.y+3.5};
@@ -510,7 +527,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    // Step 57: on the short pass the routes settle after the break (hitches/outs, 1 yd/s); on play-action the two inside
    // receivers settle as checkdowns while the outside pair push deep (3.5 yd/s), as do all routes on other passes.
    const drift=o.offense==='short-pass'||o.offense==='play-action'&&i>=2?1:3.5;
-   return {x:clamp(m.ball+d*(t<depth/6.8?progress:depth+(t-depth/6.8)*drift),-8,108),y:clamp(center+([ -19,19,-11,7 ][i]??0)+(t>depth/6.8?(t-depth/6.8)*side*-4:0),1,FIELD_WIDTH-1)};
+   return {x:clamp(m.ball+d*(t<depth/6.8?progress:depth+(t-depth/6.8)*drift),-8,108),y:clamp(center+(lanes[i]??0)+(t>depth/6.8?(t-depth/6.8)*side*-4:0),1,FIELD_WIDTH-1)};
  };
  const nearest=(p:Point,group:Athlete[])=>group.reduce((a,b)=>dist(p,a)<=dist(p,b)?a:b);
  let manMatch:Map<string,Athlete>|null=null;
@@ -548,6 +565,38 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const contacts=new Map<string,number>(),engaged=new Set<string>(),blockMemory:BlockMemory=new Map();
  // Owner request 2026-12-21: the hard count — the QB varies his cadence to draw the defense offside (more often on
  // short yardage); his own line is a little jumpier too. Decided by hash (no RNG draw); the foul draws are unchanged.
+ // Owner request 2026-12-21: pre-snap motion (recorded as negative-tick frames before the snap).
+ const motionFrames:Frame[]=[];
+ const motionPlan=fakeKick?null:planMotion(o.offense,o.seed);
+ if(motionPlan){
+   const mover=motionPlan.who==='rb'?rb:receivers[motionPlan.who==='slot'?2:3];
+   // Two legs: a step off the line (front of the QB) or around behind the back (orbit), then across. He is moving
+   // sideways — never toward the line — at the snap, as the rules require.
+   const x0=mover.x,y0=mover.y,laneX=motionPlan.who==='rb'?m.ball-d*2.5:m.ball-d*(motionPlan.path==='front'?1.6:7.5);
+   const y1=motionPlan.who==='rb'?clamp(center+(y0>=center?-15:15),3,FIELD_WIDTH-3):center-(y0-center)*.5;
+   const turn={x:laneX,y:y0+(y1-y0)*.15};
+   const legs:[Point,Point][]=[[{x:x0,y:y0},turn],[turn,{x:laneX,y:y1}]];
+   const lengths=legs.map(([a,b])=>dist(a,b)),total=lengths.reduce((a,b)=>a+b,0),ticks=Math.max(10,Math.ceil(total/MOTION_YPS/TICK_SECONDS));
+   const at=(u:number)=>{let s=u*total;for(let k=0;k<legs.length;k++){if(s<=lengths[k]||k===legs.length-1){const [a,b]=legs[k],f=lengths[k]?Math.min(1,s/lengths[k]):1;return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f};}s-=lengths[k];}return legs[legs.length-1][1];};
+   // Defense: in man, the defender across from him trails if he reads it (skill); otherwise he stays and the matchups can
+   // cross at the snap. In the other coverages the back seven bump over a little toward the motion.
+   const back=def.slice(4),shadow=back.reduce((a,b)=>dist(a,mover)<=dist(b,mover)?a:b);
+   const trails=o.defense==='man'&&shedHash(shadow.id,'motion-read',o.seed)<clamp(.3+shadow.rating.skill*.006,.3,.9);
+   const start=new Map(back.map(q=>[q.id,{x:q.x,y:q.y}]));const shadowDy=shadow.y-y0;
+   for(let k=0;k<=ticks;k++){
+     tick=k-ticks-1;if(k===0)emit('motion',mover);const u=k/ticks,pt=at(u),prev=mover.x,prevY=mover.y;
+     mover.x=pt.x;mover.y=pt.y;mover.vx=(mover.x-prev)/TICK_SECONDS;mover.vy=(mover.y-prevY)/TICK_SECONDS;
+     for(const q of back){const s0=start.get(q.id)!;
+       if(o.defense==='man'){if(q===shadow&&trails){const ny=clamp(mover.y+shadowDy,1,FIELD_WIDTH-1);q.vy=(ny-q.y)/TICK_SECONDS;q.y=ny;}}
+       else{const ny=clamp(s0.y+(mover.y-y0)*.2*Math.min(1,u*1.5),1,FIELD_WIDTH-1);q.vy=(ny-q.y)/TICK_SECONDS;q.y=ny;}}
+     if(k===Math.round(ticks*.4)&&trails)emit('motion-trail',shadow);
+     frame();
+   }
+   motionFrames.push(...frames.splice(0));tick=0;
+   for(const q of back){q.vx=0;q.vy=0;}
+   mover.vx=0;mover.vy*=.7; // still moving sideways at the snap: a running start
+   if(motionPlan.who!=='rb')lanes[receivers.indexOf(mover)]=mover.y-center;
+ }
  const hard=!fakeKick&&hardCountUsed(m,o.seed);
  if(hard)emit('hard-count',qb);
  for(const p of players.filter(p=>['OL','DL'].includes(p.role))){

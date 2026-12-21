@@ -3,7 +3,7 @@ import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
 import {simulatePlay} from './specialTeams';
 import type {Athlete} from './simulation';
-import {hardCountUsed,HARD_COUNT_DEFENSE,HARD_COUNT_OFFENSE,snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {planMotion,MOTION_YPS,TICK_SECONDS as TICK_S,hardCountUsed,HARD_COUNT_DEFENSE,HARD_COUNT_OFFENSE,snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -388,8 +388,8 @@ describe('selfish play (Step 53)',()=>{
   // (ball-tracking receivers, man/zone coverage, catch gather, QB reads), and for Step 57 (interception pursuit,
   // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
   // progress, end-around path), and for Step 59 (alignment variety, hash finalizer, contain, stalk blocks, deep
-  // safety; Step 59b: the alignment seed comes from the game state), which deliberately change play.
-  const m=start(),gold=['a3b6f85922c1f9b8','77c24c44348da3ed','781e70a1ff4871bf','5de954fde87c9ad5','46f6fc58488640ca','70f5dc97b50cf46a'];
+  // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion), which deliberately change play.
+  const m=start(),gold=['a3b6f85922c1f9b8','e354aeb7a5634d63','781e70a1ff4871bf','5de954fde87c9ad5','46f6fc58488640ca','70f5dc97b50cf46a'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -571,7 +571,9 @@ describe('alignment variety and the edge (Step 59)',()=>{
 describe('alignment from the game state (Step 59b)',()=>{
  it('the snap alignment is known before the call: same game state, same spots, whatever the play seed',()=>{
   const m=start();
-  const a=simulateScrimmage(m,{offense:'inside-run',defense:'zone',seed:1}).frames[0],b=simulateScrimmage(m,{offense:'short-pass',defense:'man',seed:999}).frames[0];
+  // The line-up is where each play starts: its pre-snap motion's first frame, or the snap when there is none.
+  const lineUp=(r:ReturnType<typeof simulateScrimmage>)=>r.motion?.[0]??r.frames[0];
+  const a=lineUp(simulateScrimmage(m,{offense:'inside-run',defense:'zone',seed:1})),b=lineUp(simulateScrimmage(m,{offense:'short-pass',defense:'man',seed:999}));
   const pos=(f:typeof a)=>f.players.map(p=>[p.id,p.x,p.y]);
   expect(pos(a)).toEqual(pos(b));
   expect(pos(a)).toEqual(snapFormation(m).map(p=>[p.id,p.x,p.y]));
@@ -595,7 +597,7 @@ describe('pre-snap: hard count and flinches (owner request 2026-12-21)',()=>{
   const m={...start(),lineToGain:start().ball+1};let hard=0,hardOff=0,plain=0,plainOff=0;
   for(let seed=1;seed<=1500;seed++){const r=simulateScrimmage(m,{offense:'inside-run',defense:'zone',seed});
    const h=r.events.some(e=>e.kind==='hard-count'),off=r.events.find(e=>e.foul)?.foul?.code==='offside';
-   if(h){hard++;if(off)hardOff++;expect(r.events.findIndex(e=>e.kind==='hard-count')).toBeLessThan(Math.max(0,r.events.findIndex(e=>e.kind==='snap'))+1);}else{plain++;if(off)plainOff++;}}
+   if(h){hard++;if(off)hardOff++;const snap=r.events.findIndex(e=>e.kind==='snap');if(snap>=0)expect(r.events.findIndex(e=>e.kind==='hard-count')).toBeLessThan(snap);}else{plain++;if(off)plainOff++;}}
   expect(hard).toBeGreaterThan(500);expect(hardOff/hard).toBeGreaterThan(3*plainOff/Math.max(1,plain)); // 4.0% vs 1.1% now; a 1.3× multiplier gives ~2×
  },60000);
  it('a pre-snap foul shows the offender flinching across his stance before the whistle',()=>{
@@ -613,5 +615,39 @@ describe('touchback (owner check 2026-12-21)',()=>{
    const who=r.events.find(e=>e.kind==='touchback')!.player!;expect(r.frames.at(-1)!.players.find(p=>p.id===who)!.contactPose).toBe('down');
    const st=settle(m0,r.result);expect(st.outcome).toBe('touchback');expect(st.match.down).toBe(1);expect(Math.abs(st.match.ball-(st.match.possession==='home'?0:100))).toBe(25);return;}
   throw new Error('no caught touchback found');
+ });
+});
+describe('pre-snap motion (owner request 2026-12-21)',()=>{
+ it('about a third of base plays use motion; trick plays and kicks never do; deterministic',()=>{
+  let n=0;for(let s=1;s<=1000;s++)if(planMotion('short-pass',s))n++;
+  expect(n/1000).toBeGreaterThan(.3);expect(n/1000).toBeLessThan(.4);
+  for(const o of ['jet-sweep','reverse','end-around','wildcat','fake-punt','flea-flicker'] as const)for(let s=1;s<=50;s++)expect(planMotion(o,s)).toBeNull();
+  for(let s=1;s<=200;s++){const p=planMotion('inside-run',s);if(p)expect(p.who).not.toBe('rb');}
+  expect(planMotion('short-pass',4)).toEqual(planMotion('short-pass',4));
+ });
+ it('motion runs before the snap, sideways at the snap (never toward the line), and the play starts where it ends',()=>{
+  const m=start();let checked=0;
+  for(let seed=1;seed<=60;seed++){if(!planMotion('short-pass',seed))continue;const r=simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed});
+   const mo=r.motion!,id=r.events.find(e=>e.kind==='motion')!.player!;
+   expect(mo.length).toBeGreaterThanOrEqual(10);expect(mo.every(f=>f.tick<0)).toBe(true);expect(r.frames[0].tick).toBe(0);
+   const end=mo.at(-1)!.players.find(p=>p.id===id)!,snap=r.frames[0].players.find(p=>p.id===id)!;
+   expect([snap.x,snap.y]).toEqual([end.x,end.y]);expect(snap.vx).toBe(0);expect(Math.abs(snap.vy)).toBeGreaterThan(1);
+   expect(Math.abs(end.y-mo[0].players.find(p=>p.id===id)!.y)).toBeGreaterThan(6);
+   for(let k=1;k<mo.length;k++){const a=mo[k-1].players.find(p=>p.id===id)!,b=mo[k].players.find(p=>p.id===id)!;expect(Math.hypot(b.x-a.x,b.y-a.y)).toBeLessThan(MOTION_YPS*TICK_S+.05);}
+   checked++;}
+  expect(checked).toBeGreaterThan(10);
+ });
+ it('in man coverage the defender across trails the motion when he reads it; zone defenders only bump over',()=>{
+  const m=start();let trails=0,man=0;
+  for(let seed=1;seed<=120;seed++){if(!planMotion('short-pass',seed))continue;
+   const r=simulateScrimmage(m,{offense:'short-pass',defense:'man',seed}),z=simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed});man++;
+   const t=r.events.find(e=>e.kind==='motion-trail');
+   if(t){trails++;const mo=r.motion!,id=r.events.find(e=>e.kind==='motion')!.player!;
+    const dy=(f:typeof mo[number],pid:string)=>f.players.find(p=>p.id===pid)!.y;
+    expect(Math.abs((dy(mo.at(-1)!,t.player!)-dy(mo[0],t.player!))-(dy(mo.at(-1)!,id)-dy(mo[0],id)))).toBeLessThan(.6);}
+   expect(z.events.some(e=>e.kind==='motion-trail')).toBe(false);
+   const zm=z.motion!;const moved=Math.max(...zm[0].players.filter(p=>p.team!==m.possession).map(p=>Math.abs(zm.at(-1)!.players.find(q=>q.id===p.id)!.y-p.y)));
+   expect(moved).toBeLessThanOrEqual(.2*18+.01);} // bump = 20% of the motion's lateral run (≤ ~18 yd)
+  expect(trails).toBeGreaterThan(man*.25);expect(trails).toBeLessThan(man*.95);
  });
 });

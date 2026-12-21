@@ -580,6 +580,17 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-21 — Pre-snap motion (Step 59e, owner request)
+- `shared/simulation.ts`:
+  - `planMotion` and `MOTION_YPS`;
+  - a motion loop before the hard-count/foul checks (frames spliced into `motionFrames`, then tick reset to 0);
+  - route `lanes` follow the motion man;
+  - `Replay.motion`; events `motion` and `motion-trail`, with copy in `src/practiceCopy.ts`.
+- `src/usePlayContinuity.ts` takes `motion`. Its set frame is `motion[0] ?? frames[0]`; the lead is break + cadence + motion; `preSnapEvent` shows the motion events.
+- Screens pass `replay.motion`. `server/registeredMatchController.ts` projects `motion` (needs the Worker redeploy for Career and Online).
+- Realism 73.78 (guard < 80).
+- Tested: vitest 411/411, `npm run build`, continuity browser fixture (play 2 has motion), screenshots.
+
 ### 2026-12-21 — Try huddle, cadence, hard count, touchbacks (Step 59d, owner checks)
 - `src/useResetTransition.ts`: huddle in phase `try`.
 - `src/usePlayContinuity.ts`:

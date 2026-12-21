@@ -51,7 +51,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  // Continuous action (presentation only): pre-snap shift before the replay, reset after it.
  // The server resolves penalties itself, so the settled spot is final when the replay ends.
  const hasReplay=Boolean(last&&last.replay.frames.length>0);
- const flow=usePlayContinuity({replayKey:hasReplay?last:null,frames:hasReplay?last!.replay.frames:undefined,events:hasReplay?last!.replay.events:undefined,after:hasReplay?last!.after:undefined,completed:Boolean(hasReplay&&tick>=rawEnd+leadRef.current),hold:false});
+ const flow=usePlayContinuity({replayKey:hasReplay?last:null,frames:hasReplay?last!.replay.frames:undefined,events:hasReplay?last!.replay.events:undefined,motion:hasReplay?last!.replay.motion:undefined,after:hasReplay?last!.after:undefined,completed:Boolean(hasReplay&&tick>=rawEnd+leadRef.current),hold:false});
  leadRef.current=flow.lead;
  const lastTick=rawEnd+flow.lead;
  useEffect(()=>{if(!playing||!last||lastTick<=0)return;let handle=0,prev:number|undefined;

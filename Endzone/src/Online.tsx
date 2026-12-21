@@ -73,7 +73,7 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
  // Continuous action (presentation only): pre-snap shift before the replay, reset after it.
  const rawEnd=presentationEnd(play?.replay.frames,play?.replay.endReason);
  const sameRound=Boolean(play&&play.round===round);
- const flow=usePlayContinuity({replayKey:sameRound?play:null,frames:sameRound?play?.replay.frames:undefined,events:sameRound?play?.replay.events:undefined,after:sameRound?play?.after:undefined,completed:Boolean(sameRound&&tick>=rawEnd+leadRef.current),hold:Boolean(state?.penalty)});
+ const flow=usePlayContinuity({replayKey:sameRound?play:null,frames:sameRound?play?.replay.frames:undefined,events:sameRound?play?.replay.events:undefined,motion:sameRound?play?.replay.motion:undefined,after:sameRound?play?.after:undefined,completed:Boolean(sameRound&&tick>=rawEnd+leadRef.current),hold:Boolean(state?.penalty)});
  leadRef.current=flow.lead;
  const last=rawEnd+flow.lead;
  useEffect(()=>{if(!playing||!play)return;let id=0,prev:number|undefined;

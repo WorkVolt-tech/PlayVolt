@@ -226,6 +226,10 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.91 — Pre-snap motion (Step 59e)
+- Before the snap a receiver, tight end or running back may go in motion across the formation — in front of the quarterback or looping behind the back — and gets a running start at the snap.
+- In man coverage his defender may follow him across (giving the coverage away); zone defenders just shift over a little.
+
 ## 0.1.90 — Cadence and hard counts (Step 59d)
 - After a touchdown both teams huddle for the conversion and line up once it is called.
 - The offense now sets at the line for the quarterback's cadence before the snap.

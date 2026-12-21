@@ -15,7 +15,7 @@ describe('continuous on-field action between plays',()=>{
    // After a score the try is next: the two-point try starts from the scrimmage formation (the extra-point alignment is a pre-snap shift, tested below).
    const play=availableAttacks(after.match).includes('inside-run')?'inside-run':'two-point';
    const next=after.match.phase==='kickoff'?simulatePlay(after.match,'kickoff' as never,'zone',seed+100):simulatePlay(after.match,play as never,'zone',seed+100);
-   const first=next.frames[0];
+   const first=next.motion?.[0]??next.frames[0]; // the play starts with its pre-snap motion when it has one
    if(target.huddle){
     // Owner feedback 2026-12-21: both teams wait in their huddles for the call, then break to the line.
     const brk=planShift(target.frame,first)!;
@@ -88,7 +88,7 @@ describe('continuous on-field action between plays',()=>{
  it('pre-snap shift carries players from the shared formation into special alignments; ordinary calls need none',()=>{
   const m={...start(),down:4 as const},base=initialPresentationFrame(m);
   // Step 59b: ordinary calls snap from where the reset left everyone — no shift, whatever the seed.
-  for(const seed of [1,7,99])for(const call of ['inside-run','short-pass','counter-run'] as const)expect(planShift(base,simulatePlay(m,call,'zone',seed).frames[0])).toBeNull();
+  for(const seed of [1,7,99])for(const call of ['inside-run','short-pass','counter-run'] as const){const r=simulatePlay(m,call,'zone',seed);expect(planShift(base,r.motion?.[0]??r.frames[0])).toBeNull();}
   for(const call of ['punt','wildcat','fake-field-goal','reverse'] as const){
    const first=simulatePlay(m,call,'zone',7).frames[0],plan=planShift(base,first)!;
    expect(plan.duration).toBeLessThanOrEqual(BREAK_MAX_SECONDS); // a whole unit trotting on (punt team) takes break time
