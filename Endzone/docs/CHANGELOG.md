@@ -226,6 +226,11 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.84 — A real passing game (Step 56)
+- Receivers now adjust to the thrown ball, defenders in man coverage stick to their receiver and those in zone coverage break on whoever enters their area.
+- Catching the ball costs the receiver a step, so tacklers get a chance: short completions are no longer automatic long touchdowns.
+- Quarterbacks read the field: they throw quickly under pressure, wait for a receiver to get open, then take the best option.
+
 ## 0.1.83 — Smarter players on the field (Step 55)
 - Defenders take pursuit angles toward where the runner is going, not where he was; smarter defenders read it better.
 - Runners read the holes and slip past their own blockers instead of stalling behind them.

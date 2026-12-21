@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
 import type {Athlete} from './simulation';
-import {pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -382,8 +382,9 @@ describe('selfish play (Step 53)',()=>{
   const fingerprint=(s:string)=>{let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}
    h1=Math.imul(h1^h1>>>16,2246822507)^Math.imul(h2^h2>>>13,3266489909);h2=Math.imul(h2^h2>>>16,2246822507)^Math.imul(h1^h1>>>13,3266489909);return (h2>>>0).toString(16).padStart(8,'0')+(h1>>>0).toString(16).padStart(8,'0');};
   // Pinned replays: a random draw at zero chance would change them. Re-pinned for the Step 55 engine
-  // (pursuit angles, ball-carrier vision, wall-off/drive blocks, shedding to the ball), which deliberately changes play.
-  const m=start(),gold=['f2d6038dd0c53f96','ed0d4981edc227c9','b265e73f2c5b9c6d','da90926a68e47af6','3ffa7c9f203d2b69','5b4dcd7b852152c8'];
+  // (pursuit angles, ball-carrier vision, wall-off/drive blocks, shedding to the ball), and again for Step 56
+  // (ball-tracking receivers, man/zone coverage, catch gather, QB reads), which deliberately change play.
+  const m=start(),gold=['1ec3c70b23befa6a','06021bacc9ef3a1c','37496ed8221fe91f','bdab91445d3ac61f','fb4054a183cea7d2','ad82633a2ce00b80'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -434,4 +435,38 @@ describe('on-field intelligence (Step 55)',()=>{
   const c2=ath('c','home',20,26);separatePlayers([c2,o],'c');expect(c2.x).toBeLessThan(20);
  });
 });
+});
+describe('passing game (Step 56)',()=>{
+ const ath=(id:string,x:number,y:number,vx=0,vy=0,skill=70):Athlete=>({id,team:'home',role:'WR',x,y,vx,vy,rating:{speed:70,acceleration:70,strength:60,skill}} as Athlete);
+ it('man coverage mirrors where the receiver is heading, a yard on top, better with skill',()=>{
+  const r=ath('O8',40,20,0,6);const good=manCoveragePoint(ath('D5',45,20,0,0,90),r,1),poor=manCoveragePoint(ath('D6',45,20,0,0,30),r,1);
+  expect(good.x).toBeCloseTo(41);expect(good.y).toBeGreaterThan(poor.y);expect(poor.y).toBeGreaterThan(20);
+  expect(manCoveragePoint(ath('D5',35,20,0,0,90),r,-1).x).toBeCloseTo(39);
+ });
+ it('zone coverage holds the spot until a receiver enters it, then breaks on him',()=>{
+  const spot={x:45,y:20};
+  expect(zoneCoveragePoint(spot,[ath('O8',30,20)],1)).toEqual(spot);
+  const t=zoneCoveragePoint(spot,[ath('O8',30,20),ath('O9',43,24)],1);
+  expect(t.x).toBeCloseTo(44.2);expect(t.y).toBeCloseTo(22.8);
+ });
+ it('securing a catch costs momentum, more when contested, bounded 0.3–0.6',()=>{
+  const sure={...ath('O8',0,0),rating:{speed:70,acceleration:70,strength:60,skill:70,catching:100}} as Athlete;
+  expect(catchGather(sure,false)).toBe(.6);expect(catchGather(sure,true)).toBeCloseTo(.42);
+  expect(catchGather({...sure,rating:{...sure.rating,catching:10}} as Athlete,false)).toBe(.3);
+ });
+ it('the QB throws hot under pressure, waits for separation, then takes the best option',()=>{
+  expect(qbReadPlan(7,15,1,70)).toBeNull();
+  expect(qbReadPlan(9,15,3,70)).toBe(0);
+  expect(qbReadPlan(12,15,10,70)).toBeNull();
+  expect(qbReadPlan(15,15,10,70)).toBe(2.5);
+  expect(qbReadPlan(19,15,10,70)).toBe(1.5);
+  expect(qbReadPlan(24,15,10,50)).toBeCloseTo(.5);
+  expect(qbReadPlan(25,15,10,50)).toBe(0);
+  expect(qbReadPlan(25,15,10,95)).toBe(.5);
+ });
+ it('completions against man coverage are no longer automatic long touchdowns',()=>{
+  const m=start();const gains:number[]=[];
+  for(let seed=1;seed<=30;seed++){const s=simulateScrimmage(m,{offense:'short-pass',defense:'man',seed});if(s.events.some(e=>e.kind==='catch'))gains.push(s.events.some(e=>e.kind==='touchdown')?99:0);}
+  expect(gains.length).toBeGreaterThan(0);expect(gains.filter(g=>g===99).length).toBeLessThan(gains.length*.15); // 2 of 21 now; 4 of 19 with mirror coverage and catch gather removed
+ },30000);
 });

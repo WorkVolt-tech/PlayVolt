@@ -580,6 +580,22 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-20 — Passing game (Step 56, owner request: intelligent football simulation)
+- `shared/simulation.ts`:
+  - intended receiver steps to `flight.to` once the ball is thrown;
+  - `manCoveragePoint` + per-play `manMatch` (alignment matchups; extras = two underneath hooks and a deep middle);
+  - `zoneCoveragePoint` (hold spot, break on a receiver within 7 yd);
+  - `catchGather` (speed kept through a non-dive catch);
+  - `qbReadPlan` + `launchForward(..., minOpen)` (hot throw / progression / best option).
+- No new random draws; Step 53 golden fingerprints re-pinned (zero-chance pairs still identical).
+- Realism 154.35 at 120 seeds (guard < 165). Hotspots, worst first:
+  1. play-action vs run-contain (avg 36, 57% explosive);
+  2. short-pass vs zone (avg 20.5, 46% explosive);
+  3. jet sweep (+15 or TD);
+  4. no sacks at all vs blitz now (the hot throw fires every time from tick 8);
+  5. end-around losses; 6. penalties ~15%.
+- Tested: vitest 385/385, `npm run build`, continuity browser fixture.
+
 ### 2026-12-20 — On-field intelligence and realism harness (Step 55, owner request: intelligent football simulation)
 - `shared/simulation.ts`:
   - `pursuitPoint` (defender chase targets and offense chasing after a turnover);

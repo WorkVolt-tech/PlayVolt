@@ -67,6 +67,40 @@ export function pursuitPoint(p:Athlete,c:Athlete):Point{
  const lead=Math.min(1.2,t)*read;
  return {x:clamp(c.x+c.vx*lead,-10,110),y:clamp(c.y+c.vy*lead,0,FIELD_WIDTH)};
 }
+/**
+ * Man coverage (Step 56): mirror the receiver — aim where he is heading (read quality 20–100% by
+ * skill, up to 0.55 s ahead) and stay a yard on top of him (downfield, `d` = offense direction).
+ */
+export function manCoveragePoint(p:Athlete,r:Athlete,d:number):Point{
+ const lead=.55*clamp((p.rating.skill-30)/60,.2,1);
+ return {x:clamp(r.x+r.vx*lead+d,-10,110),y:clamp(r.y+r.vy*lead,0,FIELD_WIDTH)};
+}
+/**
+ * Zone coverage (Step 56): hold the zone spot until a receiver enters it (within 7 yd), then break on
+ * the one closest to the spot, staying a yard on top of him and shading back toward the zone.
+ */
+export function zoneCoveragePoint(spot:Point,receivers:Athlete[],d:number):Point{
+ const inZone=receivers.filter(r=>dist(r,spot)<7).sort((a,b)=>dist(a,spot)-dist(b,spot)||a.id.localeCompare(b.id));
+ const r=inZone[0];if(!r)return spot;
+ return {x:clamp(r.x+r.vx*.4+d*1.2,-10,110),y:clamp(r.y*.7+spot.y*.3,0,FIELD_WIDTH)};
+}
+/** Fraction of a catcher's speed kept through the catch (Step 56): 0.3–0.6 by catching skill, less when contested. */
+export function catchGather(p:Athlete,contested:boolean){
+ return clamp(.3+((p.rating.catching??p.rating.skill)-40)/200,.3,.6)*(contested?.7:1);
+}
+/**
+ * QB read (Step 56). Returns the separation (yd) a target needs for the QB to throw this tick, or
+ * null to keep holding. Before the release tick he only throws under pressure (a free rusher within
+ * 3.5 yd, from tick 8) — hot, to anyone. From the release tick he wants 2.5 yd of separation,
+ * relaxing by 0.25 yd a tick; past release+10 (+0–3 by skill) he throws to the best option.
+ */
+export function qbReadPlan(tick:number,release:number,pressure:number,skill:number):number|null{
+ if(pressure<3.5&&tick>=8)return 0;
+ if(tick<release)return null;
+ const patience=10+Math.round(clamp((skill-50)/15,0,3));
+ if(tick>=release+patience)return 0;
+ return Math.max(.5,2.5-(tick-release)*.25);
+}
 export function step(p:Athlete,target:Point,scale=1){
  const dx=target.x-p.x,dy=target.y-p.y,len=Math.hypot(dx,dy);
  const speed=Math.min((3.1+p.rating.speed*.055)*scale,len/TICK_SECONDS);
@@ -375,14 +409,17 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    return {x:clamp(m.ball+d*(t<depth/6.8?progress:depth+(t-depth/6.8)*3.5),-8,108),y:clamp(center+([ -19,19,-11,7 ][i]??0)+(t>depth/6.8?(t-depth/6.8)*side*-4:0),1,FIELD_WIDTH-1)};
  };
  const nearest=(p:Point,group:Athlete[])=>group.reduce((a,b)=>dist(p,a)<=dist(p,b)?a:b);
+ let manMatch:Map<string,Athlete>|null=null;
  // Only the current possessor behind the line may release a forward pass.
- const launchForward=(passer:Athlete,targets:Athlete[])=>{
+ const launchForward=(passer:Athlete,targets:Athlete[],minOpen=0)=>{
    if(holder!==passer||turned||recovered||forwardThrown||(passer.x-m.ball)*d>=0||flight||lateral)return false;
    const eligible=targets.filter(p=>p!==passer&&(p.x-m.ball)*d>1);
    if(!eligible.length)return false;
    const recognition=matchSkillRank(passer.rating.skills,'Eagle Eye')+matchSkillRank(passer.rating.skills,'Field Commander');
    const openness=(p:Athlete)=>dist(p,nearest(p,def))*(1+recognition*.045)+(p.x-m.ball)*d*.07;
    eligible.sort((a,b)=>openness(b)-openness(a));
+   // Step 56 progression: with minOpen set, hold the ball while nobody has that much separation.
+   if(minOpen>0&&dist(eligible[0],nearest(eligible[0],def))<minOpen)return false;
    const isQB=passer===qb;let p=eligible[0];
    // Selfish play (Step 53): a glory-seeking QB sometimes passes up the open man and forces it to the deepest other receiver.
    // Zero chance means no random draw at all, so replays without these traits are unchanged.
@@ -448,6 +485,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    if(liveRun&&holder&&!awaitingFlea&&!waitingPass){blockAssignments((turned?def:off).filter(p=>p!==holder&&!(awaitingReverse&&p===sweep)&&!(awaitingHook&&p===trailer)),turned?off:def,holder,turned?-d:d,recordContact,engaged,blockMemory,tick);}
    for(const p of off){
      if(flight?.tip&&dist(p,flight.to)<11){step(p,flight.to,.94);continue;}
+     // Step 56: the intended receiver tracks the ball once it is thrown (adjusts to the catch point) instead of running his route blind.
+     if(flight&&!flight.tip&&p.id===flight.target&&!lateral){step(p,flight.to,1);continue;}
      if(waitingKick&&p===fakeCarrier){step(p,{x:clamp(m.ball-d*(fakePunt?14:7),-9,109),y:center},.6);continue;}
      if(waitingKick&&fakeFG&&p===qb){step(p,{x:rb.x-d*.8,y:rb.y+1.1},.82);continue;}
      if(statue&&p===sweep&&!turned&&!recovered&&holder===qb&&!attempted){step(p,{x:qb.x-d*1.2,y:qb.y-1.2},.85);continue;}
@@ -520,8 +559,17 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        target=i<3?chase:{x:m.ball+d*(i<7?7:i<9?11:17),y:center+([-5,-12,0,12,-19,19,-10,10][i-3]??0)};
      }
      else if(rushing)target=chase;
-     else if(o.defense==='man')target=receivers[(i-4)%receivers.length];
-     else target={x:m.ball+d*(i<7?5:10),y:center+([-7,0,7,-19,19,-9,9][i-4]??0)};
+     else if(o.defense==='man'){
+      // Step 56: matchups by alignment at the snap (nearest available defender per receiver); extras play deep middle.
+      if(!manMatch){manMatch=new Map();const pool=def.slice(4);const left=[...receivers];
+       while(left.length&&pool.length){let best:[Athlete,Athlete]|null=null;for(const r of left)for(const q of pool)if(!best||dist(r,q)<dist(best[0],best[1]))best=[r,q];
+        manMatch.set(best![1].id,best![0]);left.splice(left.indexOf(best![0]),1);pool.splice(pool.indexOf(best![1]),1);}}
+      const mine=manMatch.get(p.id);
+      const extras=def.slice(4).filter(q=>!manMatch!.has(q.id));const k=extras.indexOf(p);
+      // Unmatched defenders: underneath hook zones first (they cut off motion and sweeps), the last one deep middle.
+      target=mine?manCoveragePoint(p,mine,d):zoneCoveragePoint(k===extras.length-1&&extras.length>1?{x:m.ball+d*12,y:center}:{x:m.ball+d*4,y:center+(k%2?7:-7)},receivers,d);
+     }
+     else target=zoneCoveragePoint({x:m.ball+d*(i<7?5:10),y:center+([-7,0,7,-19,19,-9,9][i-4]??0)},receivers,d);
      if(flight&&dist(p,flight.to)<9)target=flight.to;
      step(p,target,engaged.has(p.id)?.16:1+(tick<=8?matchSkillRank(p.rating.skills,'Field Commander')*.025:0));
    }
@@ -590,8 +638,12 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(doublePass&&tick>=4&&tick<=14&&!recovered&&doubleReceived===null&&(qb.x-sweep.x)*d>=1&&(qb.x-m.ball)*d<0&&(sweep.x-m.ball)*d<0&&dist(qb,sweep)<=8){
        const to:Point={x:sweep.x,y:sweep.y};lateral={from:{x:qb.x,y:qb.y},to,start:tick,duration:Math.max(3,Math.ceil(dist(qb,sweep)/17/TICK_SECONDS)),receiver:sweep,sender:qb,kind:'double'};
        gesture(qb,'throw',to,5);gesture(sweep,'receive',qb,6);attach();emit('double-lateral',qb);holder=null;attempted=true;ball={x:qb.x,y:qb.y,holder:null,flight:true,height:1};frame();
-     }else if(passing&&!halfback&&!doublePass&&(!option||optionDecision==='pass')&&tick>=release-matchSkillRank(qb.rating.skills,'Quick Release')){
-       launchForward(qb,hook?[hookReceiver]:[...receivers,rb]);
+     }else if(passing&&!halfback&&!doublePass&&(!option||optionDecision==='pass')){
+       // Step 56 QB read: throw on time to an open man; under pressure, throw hot early; otherwise
+       // work the progression and hold for separation until the clock in his head runs out.
+       const quick=matchSkillRank(qb.rating.skills,'Quick Release'),pressure=Math.min(99,...def.filter(q=>!engaged.has(q.id)).map(q=>dist(q,qb)));
+       const plan=qbReadPlan(tick,release-quick,pressure,qb.rating.skill);
+       if(plan!==null)launchForward(qb,hook?[hookReceiver]:[...receivers,rb],hook?0:plan); // the hook-and-lateral throw is designed: no progression
      }
      if((halfback||doublePass)&&holder===qb&&tick>18&&!attempted){optionDecision='keep';attempted=true;attach();emit('option-keep',qb);frame();}
    }
@@ -693,6 +745,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
          const p=winner.player,pose=winner.style==='jump'?'jump-catch':winner.style==='one-hand'?'one-hand-catch':winner.style==='dive'?'dive-catch':'receive';
          gesture(p,pose,ball,6);
          if(winner.style==='dive'){clearAirborne(p);p.landingUntil=tick+6;p.vx*=.35;p.vy*=.35;}
+         // Step 56: securing the catch costs momentum (turn upfield, tuck the ball) — the pursuit gets a beat to close.
+         else{const keep=catchGather(p,winner.contested);p.vx*=keep;p.vy*=keep;}
          holder=p;turned=p.team!==m.possession;flight=null;if(hook&&!turned&&p===hookReceiver&&!f.tip)hookCatchTick=tick;attach();
          events.push({tick,kind:turned?'interception':'catch',player:p.id,spot:clamp(p.x,0,100),catchStyle:winner.style,contested:winner.contested,tipped:!!f.tip});frame();
         }else{flight=null;ball.flight=false;ball.height=0;return finish('incomplete',rec,true);}
