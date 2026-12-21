@@ -226,6 +226,9 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.94 — Huddles after turnovers (Step 59h)
+- After a turnover, a turnover on downs, a punt or kick return, a missed field goal or a touchback, both teams now huddle before lining up — just like after any other down.
+
 ## 0.1.93 — Lines that follow the ball (Step 59g)
 - The line of scrimmage and the first-down line now move to the new spot as soon as the play ends.
 - A running back who motions out wide now runs his route down that side instead of cutting back across the field, and motion is drawn smoothly.

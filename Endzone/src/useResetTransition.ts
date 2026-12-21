@@ -14,11 +14,12 @@ export function resetTarget(settlement:Settlement|undefined,completed:boolean,pe
  if(m.phase==='finished'||m.phase==='overtime-pending')return null;
  const touchback=settlement.outcome==='touchback'&&m.phase==='scrimmage';
  const formation=initialPresentationFrame(m,touchback);
- // Huddle when the same team keeps the ball for another scrimmage down, or for the try. Owner feedback 2026-12-21: both teams
+ // Huddle before every scrimmage down and every try. Owner feedback 2026-12-21: both teams
  // jog into their huddles and wait there for the call (the break to the line is the pre-snap shift).
  // Owner check 2026-12-21: after a touchdown both teams huddle for the try too, and line up once the try is called.
- const huddle=m.phase==='try'||m.phase==='scrimmage'&&(['first-down','next-down','penalty','offsetting'] as const).includes(settlement.outcome as 'first-down');
- return {frame:huddle?huddleFrame(formation):formation,huddle};
+ // Owner report 2026-12-21: also after a change of possession (turnover, turnover on downs, punt, return, touchback).
+ const huddle=m.phase==='try'||m.phase==='scrimmage';
+ return {frame:huddle?huddleFrame(formation,m.possession):formation,huddle};
 }
 const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 /**

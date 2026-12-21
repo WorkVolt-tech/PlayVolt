@@ -580,6 +580,11 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-21 — Huddles after a change of possession (Step 59h, owner report)
+- `resetTarget` sets `huddle = phase is scrimmage or try`.
+- `huddleFrame(to, team)` gets `m.possession`. Before, a touchback had no ball holder, so the huddle was skipped.
+- Tested: vitest 421/421, `npm run build`, continuity browser fixture.
+
 ### 2026-12-21 — Lines follow the ball; smooth RB motion (Step 59g, owner report)
 - `src/Practice.tsx` and `src/Online.tsx`: the Field gets the settled match once the play is over (Practice: unless a penalty decision is pending).
 - `planMotion`: only `short-pass` sends the back out.

@@ -84,6 +84,16 @@ describe('continuous on-field action between plays',()=>{
   expect(resetTarget({...after,match:{...after.match,phase:'finished'}},true,false)).toBeNull();
   expect(resetTarget(undefined,true,false)).toBeNull();
   expect(resetTarget({...after,outcome:'touchdown',match:{...after.match,phase:'try'}},true,false)?.huddle).toBe(true); // owner check 2026-12-21: both teams huddle for the try
+  // Owner report 2026-12-21: after a change of possession both teams huddle too; a kickoff lines up directly.
+  for(const outcome of ['turnover','turnover-on-downs','punt','missed-field-goal','kickoff','touchback'] as const){
+   const flipped={...after.match,possession:after.match.possession==='home'?'away' as const:'home' as const,phase:'scrimmage' as const};
+   const t=resetTarget({...after,outcome,match:flipped},true,false)!;
+   expect(t.huddle).toBe(true);
+   const off=t.frame.players.filter(p=>p.team===flipped.possession),def=t.frame.players.filter(p=>p.team!==flipped.possession);
+   const dir=flipped.possession==='home'?1:-1,mean=(ps:typeof off)=>ps.reduce((a,p)=>a+p.x,0)/ps.length;
+   expect((mean(def)-mean(off))*dir).toBeGreaterThan(10); // the new offense huddles on its own side of the ball
+  }
+  expect(resetTarget({...after,outcome:'field-goal',match:{...after.match,phase:'kickoff'}},true,false)?.huddle).toBe(false);
  });
  it('pre-snap shift carries players from the shared formation into special alignments; ordinary calls need none',()=>{
   const m={...start(),down:4 as const},base=initialPresentationFrame(m);

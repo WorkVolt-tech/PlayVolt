@@ -91,8 +91,9 @@ export function sampleReset(plan:ResetPlan,seconds:number,tick:number):Frame{
  * clock runs; they break to the called alignment only once the play is picked (see planShift). Offense rings 8 yd
  * behind the line, defense 7 yd beyond it; the ball is spotted on the line. `to` is the next snap's formation.
  */
-export function huddleFrame(to:Frame):Frame{
- const offense=offenseOf(to);if(!offense)return to;
+export function huddleFrame(to:Frame,team?:string):Frame{
+ // `team`: the offense (from the match). Without it, the ball holder decides — none on a spotted ball (touchback).
+ const offense=team??offenseOf(to);if(!offense)return to;
  const off=to.players.filter(p=>p.team===offense),def=to.players.filter(p=>p.team!==offense);
  const mean=(ps:typeof off)=>ps.reduce((s,p)=>s+p.x,0)/Math.max(1,ps.length);
  const dir=Math.sign(mean(def)-mean(off))||1;
