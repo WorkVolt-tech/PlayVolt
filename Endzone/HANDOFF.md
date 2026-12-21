@@ -594,7 +594,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
   - end-around and jet sweep vs blitz ~30% explosive;
   - short pass vs deep coverage 86% incomplete;
   - short pass and play-action vs man ~26–30% explosive.
-- Tested: vitest 400/400, `npm run build`, continuity browser fixture.
+- Tested: vitest 400/400, `npm run build`, continuity browser fixture. CI run 50739872987 green on aac78ed, including the Pages preview.
 
 ### 2026-12-21 — Run game, first pass (Step 58)
 - `shared/simulation.ts` changes:
