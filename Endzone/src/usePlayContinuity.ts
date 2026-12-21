@@ -1,7 +1,7 @@
 import {useMemo,useRef} from 'react';
 import {TICK_SECONDS,type Frame,type SimEvent} from '../shared/simulation';
 import type {Settlement} from '../shared/football';
-import {planShift,sampleReset,shiftTicks,CADENCE_SECONDS,HARD_COUNT_CADENCE_SECONDS,hasHardCount} from './continuity';
+import {blendFrames,planShift,sampleReset,shiftTicks,CADENCE_SECONDS,HARD_COUNT_CADENCE_SECONDS,hasHardCount} from './continuity';
 import {resetTarget,useResetTransition} from './useResetTransition';
 /**
  * Continuous on-field action for a match screen (presentation only).
@@ -31,7 +31,10 @@ export function usePlayContinuity(o:{replayKey:unknown;frames:readonly Frame[]|u
    if(shift&&t<shiftLead)return sampleReset(shift,t*TICK_SECONDS,setFrame?.tick??0);
    if(t>=lead||!setFrame)return null;
    const k=t-shiftLead-cadence;
-   return k<0?setFrame:o.motion![Math.min(o.motion!.length-1,Math.floor(k))]; // the screen clock is fractional
+   if(k<0)return setFrame;
+   // Owner report 2026-12-21 (glitchy motion): motion frames are 0.1 s apart — blend between them like the play itself.
+   const mo=o.motion!,i=Math.min(mo.length-1,Math.floor(k)),j=Math.min(mo.length-1,i+1),f=Math.min(1,k-i);
+   return i===j||f<=0?mo[i]:blendFrames(mo[i],mo[j],f);
   },
   /** Pre-snap call to show: the hard count while set, then the motion (and a defender trailing it). */
   preSnapEvent:(t:number)=>{

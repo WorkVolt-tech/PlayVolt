@@ -123,3 +123,9 @@ export const shiftTicks=(plan:ResetPlan|null,tickSeconds:number)=>plan?Math.ceil
 /** Owner request 2026-12-21: offense set at the line for the cadence before the hike (seconds); a hard count takes longer. */
 export const CADENCE_SECONDS=.8,HARD_COUNT_CADENCE_SECONDS=1.8;
 export const hasHardCount=(events:readonly {kind:string}[]|undefined)=>Boolean(events?.some(e=>e.kind==='hard-count'));
+
+/** Linear blend of two frames of the same players (motion is drawn smoothly between its 0.1 s frames). */
+export function blendFrames(a:Frame,b:Frame,f:number):Frame{
+ const at=new Map(b.players.map(p=>[p.id,p]));
+ return {...a,players:a.players.map(p=>{const q=at.get(p.id);return q?{...p,x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f,vx:q.vx,vy:q.vy}:p;}),ball:{...a.ball,x:a.ball.x+(b.ball.x-a.ball.x)*f,y:a.ball.y+(b.ball.y-a.ball.y)*f}};
+}

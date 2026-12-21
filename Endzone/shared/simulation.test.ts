@@ -167,7 +167,8 @@ describe('play-action pass',()=>{
     expect(r.events.some(e=>e.kind==='handoff')).toBe(false);
     const fake=r.events.find(e=>e.kind==='fake-handoff'),pass=r.events.find(e=>e.kind==='throw');
     if(fake){fakes++;expect(r.frames.find(f=>f.tick===fake.tick)?.ball.holder).toBe('O1');}
-    if(pass){passes++;expect(pass.tick).toBeGreaterThanOrEqual(17);if(fake)expect(pass.tick).toBeGreaterThan(fake.tick);expect((pass.spot-m.ball)*(team==='home'?1:-1)).toBeLessThan(0);}
+    if(pass){passes++;expect(pass.tick).toBeGreaterThanOrEqual(17-(r.motion?MOTION_READ_TICKS:0)); // Step 59f: a motion read releases sooner
+    if(fake)expect(pass.tick).toBeGreaterThan(fake.tick);expect((pass.spot-m.ball)*(team==='home'?1:-1)).toBeLessThan(0);}
    }
    expect(fakes).toBeGreaterThan(0);expect(passes).toBeGreaterThan(0);
   }
@@ -669,4 +670,19 @@ describe('motion fits the call and tells the QB the coverage (Step 59f)',()=>{
   for(let seed=1;seed<=200;seed++){const r=simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed}),t=r.events.find(e=>e.kind==='throw');if(!t||r.events.some(e=>e.kind==='hard-count'))continue;(r.motion?withRead:without).push(t.tick);}
   expect(withRead.length).toBeGreaterThan(20);expect(avg(withRead)).toBeLessThan(avg(without)-MOTION_READ_TICKS/2);
  },60000);
+});
+describe('running back motion (owner report 2026-12-21: glitch when the back ran across)',()=>{
+ it('only plain short passes send the back out wide',()=>{
+  for(let s=1;s<=400;s++)for(const o of ['play-action','rpo','inside-run','read-option'] as const){const p=planMotion(o,s);if(p)expect(p.who).not.toBe('rb');}
+  let n=0;for(let s=1;s<=400;s++)if(planMotion('short-pass',s)?.who==='rb')n++;expect(n).toBeGreaterThan(20);
+ });
+ it('after motioning wide the back runs down his side instead of cutting back across the formation',()=>{
+  const m=start(),center=FIELD_WIDTH/2;let n=0;
+  for(let seed=1;seed<=200&&n<12;seed++){if(planMotion('short-pass',seed)?.who!=='rb')continue;
+   const r=simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed}),id=r.events.find(e=>e.kind==='motion')!.player!;
+   const y0=r.frames[0].players.find(p=>p.id===id)!.y,side=Math.sign(y0-center);
+   for(const f of r.frames.filter(f=>f.tick<=15)){const p=f.players.find(q=>q.id===id)!;expect((p.y-y0)*side).toBeGreaterThan(-2);}
+   n++;}
+  expect(n).toBeGreaterThan(5);
+ });
 });

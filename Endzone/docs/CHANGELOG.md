@@ -226,6 +226,10 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.93 — Lines that follow the ball (Step 59g)
+- The line of scrimmage and the first-down line now move to the new spot as soon as the play ends.
+- A running back who motions out wide now runs his route down that side instead of cutting back across the field, and motion is drawn smoothly.
+
 ## 0.1.92 — Motion with a purpose (Step 59f)
 - Motion now fits the play: on runs a receiver or tight end zips in tight as an extra blocker; on passes he crosses in front of the quarterback, loops behind the back, or the back motions out wide.
 - Defenses react by coverage: man defenders may follow, zone safeties rotate, run and blitz defenses hold their spots.

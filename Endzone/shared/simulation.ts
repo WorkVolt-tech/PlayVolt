@@ -363,7 +363,7 @@ export function planMotion(offense:Offense,seed:number):{who:'slot'|'te'|'rb';ki
  // Motion fits the call: on runs the slot or tight end zips in tight on his side as an extra blocker; on passes he goes
  // across in front of the QB or orbits behind the back, or the back motions out wide.
  if(!pass)return {who:pick<.5?'slot':'te',kind:'zip'};
- if(pick<.3)return {who:'rb',kind:'out'};
+ if(pick<.3&&offense==='short-pass')return {who:'rb',kind:'out'}; // play-action and RPO need the back for the fake
  return {who:pick<.65?'slot':'te',kind:shedHash('offense','motion-path',seed)<.5?'across':'orbit'};
 }
 export function hardCountUsed(m:Match,seed:number){
@@ -570,7 +570,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  // short yardage); his own line is a little jumpier too. Decided by hash (no RNG draw); the foul draws are unchanged.
  // Owner request 2026-12-21: pre-snap motion (recorded as negative-tick frames before the snap).
  const motionFrames:Frame[]=[];
- let coverageRead=false; // the motion told the QB man (a defender trailed) or zone (a safety rotated)
+ let coverageRead=false; let rbWide=false; // the back motioned out wide: he runs a route down his side instead of returning to the backfield // the motion told the QB man (a defender trailed) or zone (a safety rotated)
  const motionPlan=fakeKick?null:planMotion(o.offense,o.seed);
  if(motionPlan){
    const mover=motionPlan.who==='rb'?rb:receivers[motionPlan.who==='slot'?2:3];
@@ -604,6 +604,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    for(const q of back){q.vx=0;q.vy=0;}
    mover.vx=0;mover.vy*=.7; // still moving sideways at the snap: a running start
    if(motionPlan.who!=='rb'&&kind!=='zip')lanes[receivers.indexOf(mover)]=mover.y-center;
+   if(motionPlan.who==='rb')rbWide=true;
  }
  const hard=!fakeKick&&hardCountUsed(m,o.seed);
  if(hard)emit('hard-count',qb);
@@ -701,7 +702,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(turned&&holder){step(p,pursuitPoint(p,holder),engaged.has(p.id)?.18:1);}
      else if(p===qb){const mesh=(playAction&&fakeTick===null||option&&optionDecision===null||(flea||halfback)&&firstExchange===null)&&!attempted&&holder===qb&&tick<=12;
        const pocket=statue?{x:m.ball-d*4,y:center}:flea&&firstExchange!==null&&fleaReturned===null?{x:m.ball-d*7.5,y:center}:{x:m.ball-d*(mesh?4.5:passing?5.5:3),y:center+(mesh?.5:0)};const escape=matchSkillRank(p.rating.skills,'Pocket Escape');const threats=def.filter(q=>!engaged.has(q.id));if(holder===qb&&passing&&!mesh&&escape&&threats.some(q=>dist(q,p)<3.5)){const lanes=[-3,0,3].map(y=>({x:pocket.x,y:center+y}));lanes.sort((a,b)=>laneScore(b,threats,p)-laneScore(a,threats,p));step(p,lanes[0],.72+escape*.055);}else step(p,holder===qb||awaitingFlea||lateral?pocket:ball,.72);}
-     else if(p===rb){const mesh=holder===qb&&!attempted&&(o.offense==='inside-run'||(counter||reverse||(flea||halfback)&&firstExchange===null)&&!exchangeAborted||playAction&&fakeTick===null&&tick<=10||option&&optionDecision===null&&tick<=12);const sell=playAction&&fakeTick!==null&&tick-fakeTick<=8;step(p,mesh?{x:qb.x,y:qb.y+0.4}:sell?{x:m.ball+d*4,y:center+1.5}:{x:m.ball+d*3,y:center+5},.92);}
+     else if(p===rb){const mesh=holder===qb&&!attempted&&(o.offense==='inside-run'||(counter||reverse||(flea||halfback)&&firstExchange===null)&&!exchangeAborted||playAction&&fakeTick===null&&tick<=10||option&&optionDecision===null&&tick<=12);const sell=playAction&&fakeTick!==null&&tick-fakeTick<=8;step(p,rbWide&&!mesh&&!sell?{x:clamp(m.ball+d*(3+tick*TICK_SECONDS*4),-8,108),y:p.y+(p.y>center?1:-1)*.3}:mesh?{x:qb.x,y:qb.y+0.4}:sell?{x:m.ball+d*4,y:center+1.5}:{x:m.ball+d*3,y:center+5},.92);}
      else step(p,route(p,t),1+(passing&&t>.6?matchSkillRank(p.rating.skills,'Route Technician')*.022:0));
    }
    for(let i=0;i<def.length;i++){

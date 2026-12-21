@@ -28,6 +28,11 @@ try{
   assert.ok(w.d<Math.max(1.6,(w.dt??16)/1000*14),`play ${play}: athlete ${w.id} jumped ${w.d?.toFixed(2)} yd in ${w.dt?.toFixed(0)} ms`);
   // At rest after the reset: the last frames are identical (everyone set in formation).
   const a=s.at(-1).m,b=s.at(-10).m;assert.deepEqual(a,b,'players still moving after the reset');
+  // Owner report 2026-12-21: during the huddle the line of scrimmage and first-down line sit at the new spot (as the status says).
+  const lines=await p.evaluate(()=>{const x=c=>+document.querySelector(`line[stroke="${c}"]`)?.getAttribute('x1');const st=[...document.querySelectorAll('.practice-status span')].map(e=>e.textContent).join(' ');return {los:x('#4dd9ff'),gain:x('#ffda49'),st};});
+  const ball=+/(\d+)\s*yd/.exec(lines.st)[1],toGo=+/(?:To go|À franchir)\s*(\d+)/.exec(lines.st)?.[1];
+  assert.ok(Math.abs(lines.los-ball)<.6,`play ${play}: line of scrimmage at ${lines.los} but the ball is at ${ball} (${lines.st})`);
+  if(Number.isFinite(toGo))assert.ok(Math.abs(Math.abs(lines.gain-lines.los)-toGo)<1,`play ${play}: first-down line at ${lines.gain}, ${toGo} to go from ${lines.los}`);
  }
  console.log('Continuity browser fixture passed: 3 plays, no teleports between drawn frames, players set before each snap');
 }finally{await browser?.close();server.kill();}
