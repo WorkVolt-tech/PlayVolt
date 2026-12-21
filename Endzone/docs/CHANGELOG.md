@@ -226,6 +226,11 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.92 — Motion with a purpose (Step 59f)
+- Motion now fits the play: on runs a receiver or tight end zips in tight as an extra blocker; on passes he crosses in front of the quarterback, loops behind the back, or the back motions out wide.
+- Defenses react by coverage: man defenders may follow, zone safeties rotate, run and blitz defenses hold their spots.
+- When the motion gives the coverage away, the quarterback gets the ball out sooner.
+
 ## 0.1.91 — Pre-snap motion (Step 59e)
 - Before the snap a receiver, tight end or running back may go in motion across the formation — in front of the quarterback or looping behind the back — and gets a running start at the snap.
 - In man coverage his defender may follow him across (giving the coverage away); zone defenders just shift over a little.

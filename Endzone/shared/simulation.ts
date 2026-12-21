@@ -350,18 +350,21 @@ export const HARD_COUNT_DEFENSE=3,HARD_COUNT_OFFENSE=1.25;
  * Deterministic per play seed (hash, no RNG draw).
  */
 /** Pre-snap motion pace (yd/s). */
-export const MOTION_YPS=8;
+export const MOTION_YPS=8,MOTION_ROTATE=.25,MOTION_READ_TICKS=2;
 /**
  * Owner request 2026-12-21: whether and how a play uses pre-snap motion — 35% of base plays (inside/counter run,
- * short pass, play-action, RPO, read-option). Mostly the slot or tight end across the formation, in front of the QB or
- * behind the back; on pass plays sometimes the back motions out wide. Deterministic per play seed (hash, no RNG draw).
+ * short pass, play-action, RPO, read-option). Runs: `zip` (slot/TE in tight on his side, an extra blocker). Passes:
+ * `across` (in front of the QB), `orbit` (behind the back) or `out` (back motions wide). Deterministic (hash, no RNG draw).
  */
-export function planMotion(offense:Offense,seed:number):{who:'slot'|'te'|'rb';path:'front'|'back'}|null{
+export function planMotion(offense:Offense,seed:number):{who:'slot'|'te'|'rb';kind:'zip'|'across'|'orbit'|'out'}|null{
  if(!['inside-run','counter-run','short-pass','play-action','rpo','read-option'].includes(offense))return null;
  if(shedHash('offense','motion',seed)>=.35)return null;
- const pick=shedHash('offense','motion-who',seed),pass=offense==='short-pass'||offense==='play-action';
- const who=pass&&pick<.3?'rb':pick<.65?'slot':'te';
- return {who,path:shedHash('offense','motion-path',seed)<.5?'front':'back'};
+ const pick=shedHash('offense','motion-who',seed),pass=offense==='short-pass'||offense==='play-action'||offense==='rpo';
+ // Motion fits the call: on runs the slot or tight end zips in tight on his side as an extra blocker; on passes he goes
+ // across in front of the QB or orbits behind the back, or the back motions out wide.
+ if(!pass)return {who:pick<.5?'slot':'te',kind:'zip'};
+ if(pick<.3)return {who:'rb',kind:'out'};
+ return {who:pick<.65?'slot':'te',kind:shedHash('offense','motion-path',seed)<.5?'across':'orbit'};
 }
 export function hardCountUsed(m:Match,seed:number){
  const toGain=Math.abs(m.lineToGain-m.ball);
@@ -567,35 +570,40 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  // short yardage); his own line is a little jumpier too. Decided by hash (no RNG draw); the foul draws are unchanged.
  // Owner request 2026-12-21: pre-snap motion (recorded as negative-tick frames before the snap).
  const motionFrames:Frame[]=[];
+ let coverageRead=false; // the motion told the QB man (a defender trailed) or zone (a safety rotated)
  const motionPlan=fakeKick?null:planMotion(o.offense,o.seed);
  if(motionPlan){
    const mover=motionPlan.who==='rb'?rb:receivers[motionPlan.who==='slot'?2:3];
    // Two legs: a step off the line (front of the QB) or around behind the back (orbit), then across. He is moving
    // sideways — never toward the line — at the snap, as the rules require.
-   const x0=mover.x,y0=mover.y,laneX=motionPlan.who==='rb'?m.ball-d*2.5:m.ball-d*(motionPlan.path==='front'?1.6:7.5);
-   const y1=motionPlan.who==='rb'?clamp(center+(y0>=center?-15:15),3,FIELD_WIDTH-3):center-(y0-center)*.5;
+   const kind=motionPlan.kind,x0=mover.x,y0=mover.y,side=Math.sign(y0-center)||1;
+   const laneX=kind==='out'?m.ball-d*2.5:m.ball-d*(kind==='zip'?1.2:kind==='across'?1.6:7.5);
+   const y1=kind==='out'?clamp(center-side*15,3,FIELD_WIDTH-3):kind==='zip'?center+side*8:center-(y0-center)*.5;
    const turn={x:laneX,y:y0+(y1-y0)*.15};
    const legs:[Point,Point][]=[[{x:x0,y:y0},turn],[turn,{x:laneX,y:y1}]];
    const lengths=legs.map(([a,b])=>dist(a,b)),total=lengths.reduce((a,b)=>a+b,0),ticks=Math.max(10,Math.ceil(total/MOTION_YPS/TICK_SECONDS));
    const at=(u:number)=>{let s=u*total;for(let k=0;k<legs.length;k++){if(s<=lengths[k]||k===legs.length-1){const [a,b]=legs[k],f=lengths[k]?Math.min(1,s/lengths[k]):1;return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f};}s-=lengths[k];}return legs[legs.length-1][1];};
    // Defense: in man, the defender across from him trails if he reads it (skill); otherwise he stays and the matchups can
-   // cross at the snap. In the other coverages the back seven bump over a little toward the motion.
+   // cross at the snap.
    const back=def.slice(4),shadow=back.reduce((a,b)=>dist(a,mover)<=dist(b,mover)?a:b);
    const trails=o.defense==='man'&&shedHash(shadow.id,'motion-read',o.seed)<clamp(.3+shadow.rating.skill*.006,.3,.9);
    const start=new Map(back.map(q=>[q.id,{x:q.x,y:q.y}]));const shadowDy=shadow.y-y0;
    for(let k=0;k<=ticks;k++){
      tick=k-ticks-1;if(k===0)emit('motion',mover);const u=k/ticks,pt=at(u),prev=mover.x,prevY=mover.y;
      mover.x=pt.x;mover.y=pt.y;mover.vx=(mover.x-prev)/TICK_SECONDS;mover.vy=(mover.y-prevY)/TICK_SECONDS;
+     // Coverage-specific reactions: man trails (if he reads it); zone and deep coverage rotate only the safeties a
+     // quarter of the motion; run-contain and blitz hold their spots (their job is the run / the rush).
      for(const q of back){const s0=start.get(q.id)!;
        if(o.defense==='man'){if(q===shadow&&trails){const ny=clamp(mover.y+shadowDy,1,FIELD_WIDTH-1);q.vy=(ny-q.y)/TICK_SECONDS;q.y=ny;}}
-       else{const ny=clamp(s0.y+(mover.y-y0)*.2*Math.min(1,u*1.5),1,FIELD_WIDTH-1);q.vy=(ny-q.y)/TICK_SECONDS;q.y=ny;}}
+       else if((o.defense==='zone'||o.defense==='deep-coverage')&&def.indexOf(q)>=9){const ny=clamp(s0.y+(mover.y-y0)*MOTION_ROTATE*Math.min(1,u*1.5),1,FIELD_WIDTH-1);q.vy=(ny-q.y)/TICK_SECONDS;q.y=ny;}}
      if(k===Math.round(ticks*.4)&&trails)emit('motion-trail',shadow);
+     coverageRead=trails||o.defense==='zone'||o.defense==='deep-coverage';
      frame();
    }
    motionFrames.push(...frames.splice(0));tick=0;
    for(const q of back){q.vx=0;q.vy=0;}
    mover.vx=0;mover.vy*=.7; // still moving sideways at the snap: a running start
-   if(motionPlan.who!=='rb')lanes[receivers.indexOf(mover)]=mover.y-center;
+   if(motionPlan.who!=='rb'&&kind!=='zip')lanes[receivers.indexOf(mover)]=mover.y-center;
  }
  const hard=!fakeKick&&hardCountUsed(m,o.seed);
  if(hard)emit('hard-count',qb);
@@ -818,7 +826,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        // Step 56 QB read: throw on time to an open man; under pressure, throw hot early; otherwise
        // work the progression and hold for separation until the clock in his head runs out.
        const quick=matchSkillRank(qb.rating.skills,'Quick Release'),pressure=Math.min(99,...def.filter(q=>!engaged.has(q.id)).map(q=>dist(q,qb)));
-       const plan=qbReadPlan(tick,release-quick,pressure,qb.rating.skill,hotReadSpotted(qb,o.seed));
+       // A motion that gave the coverage away lets him throw on time: release 2 ticks sooner.
+       const plan=qbReadPlan(tick,release-quick-(coverageRead?MOTION_READ_TICKS:0),pressure,qb.rating.skill,hotReadSpotted(qb,o.seed));
        if(plan!==null)launchForward(qb,hook?[hookReceiver]:[...receivers,rb],hook?0:plan); // the hook-and-lateral throw is designed: no progression
      }
      if((halfback||doublePass)&&holder===qb&&tick>18&&!attempted){optionDecision='keep';attempted=true;attach();emit('option-keep',qb);frame();}

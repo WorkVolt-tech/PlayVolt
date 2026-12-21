@@ -580,6 +580,18 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-21 — Motion fits the call (Step 59f, owner request)
+- `planMotion` returns `{who, kind}` (zip / across / orbit / out).
+- Motion geometry is set by kind.
+- Coverage reactions:
+  - man: trail;
+  - zone and deep coverage: rotate safeties D10/D11 25%;
+  - run-contain and blitz: hold.
+- `coverageRead` → QB release − `MOTION_READ_TICKS`.
+- Realism 70.40 (no motion: 70.80; random motion: 73.78); guard < 76.
+- Still slightly worse than no motion: play-action vs run-contain, read-option vs man.
+- Tested: vitest 419/419, `npm run build`, continuity browser fixture.
+
 ### 2026-12-21 — Pre-snap motion (Step 59e, owner request)
 - `shared/simulation.ts`:
   - `planMotion` and `MOTION_YPS`;
