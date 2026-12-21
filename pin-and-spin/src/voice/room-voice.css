@@ -1,0 +1,11 @@
+.room-voice { padding: 12px; }
+.voice-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.voice-controls + .voice-controls { margin-top: 8px; }
+.voice-controls > :first-child { margin-right: auto; }
+.voice-controls span, .voice-roster span, .voice-roster summary { color: var(--sub); font-size: 13px; }
+.voice-roster { margin-top: 8px; }
+.voice-roster summary { padding: 6px 0; cursor: pointer; }
+.voice-roster ul { padding: 0; margin: 4px 0 0; list-style: none; }
+.voice-roster li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; }
+.voice-roster strong { margin-right: auto; overflow-wrap: anywhere; }
+.voice-error { color: #ffc7d9; margin: 8px 0 0; font-size: 13px; }
