@@ -226,6 +226,9 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.95 — Sacks are back (Step 60)
+- Quarterbacks who miss their quick read under pressure now hold on looking for a real opening — and sometimes get sacked, most often against the blitz.
+
 ## 0.1.94 — Huddles after turnovers (Step 59h)
 - After a turnover, a turnover on downs, a punt or kick return, a missed field goal or a touchback, both teams now huddle before lining up — just like after any other down.
 

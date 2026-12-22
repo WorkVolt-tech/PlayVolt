@@ -168,11 +168,16 @@ export function catchGather(p:Athlete,contested:boolean){
  * 3.5 yd, from tick 8) — hot, to anyone if he spots it (`hotRead`), else only to a 1 yd window (Step 57). From the release tick he wants 2.5 yd of separation,
  * relaxing by 0.25 yd a tick; past release+10 (+0–3 by skill) he throws to the best option.
  */
-/** Step 57: whether the QB spots the hot read this play — 70% at skill 50, +0.4%/point (55–90%); deterministic hash, no RNG draw. */
-export function hotReadSpotted(qb:Athlete,seed:number){return shedHash(qb.id,'hot-read',seed)<clamp(.7+(qb.rating.skill-50)*.004,.55,.9);}
+/** Whether the QB spots the hot read this play — Step 60: 60% at skill 50, +0.4%/point (40–90%; was 70%, 55–90%). Hash, no RNG draw. */
+/**
+ * Step 60: a QB who misses the hot read under pressure needs a real opening (2.5 yd) before he throws — with nobody that
+ * open, the rush gets home. (It was 1 yd, which someone nearly always had: no sacks at all.)
+ */
+export const MISSED_READ_WINDOW=2.5;
+export function hotReadSpotted(qb:Athlete,seed:number){return shedHash(qb.id,'hot-read',seed)<clamp(.6+(qb.rating.skill-50)*.004,.4,.9);}
 export function qbReadPlan(tick:number,release:number,pressure:number,skill:number,hotRead=true):number|null{
- // Step 57: a QB who spots the hot read throws it to anyone (0 window); one who misses it needs a real 1 yd window, so the rush gets home.
- if(pressure<3.5&&tick>=8)return hotRead?0:1;
+ // A QB who spots the hot read throws it to anyone (0 window); one who misses it needs MISSED_READ_WINDOW (Step 60).
+ if(pressure<3.5&&tick>=8)return hotRead?0:MISSED_READ_WINDOW;
  if(tick<release)return null;
  const patience=10+Math.round(clamp((skill-50)/15,0,3));
  if(tick>=release+patience)return 0;

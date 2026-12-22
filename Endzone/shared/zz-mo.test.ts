@@ -1,5 +1,0 @@
-import {it} from 'vitest';import {createMatch,settle} from './football';import {simulateScrimmage,planMotion} from './simulation';
-it('m',()=>{const m=settle(createMatch(),{kind:'kickoff',spot:25,elapsed:0} as never).match;let shown=0;for(let seed=1;seed<=60&&shown<4;seed++){if(!planMotion('short-pass',seed))continue;for(const df of ['man','zone'] as const){const r=simulateScrimmage(m,{offense:'short-pass',defense:df,seed});shown++;
-const mo=r.motion!;const ev=r.events.filter(e=>e.tick<=0).map(e=>e.tick+':'+e.kind+':'+(e.player??'')).join(' ');const id=r.events.find(e=>e.kind==='motion')!.player!;
-const a=mo[0].players.find(p=>p.id===id)!,b=mo.at(-1)!.players.find(p=>p.id===id)!,c=r.frames[0].players.find(p=>p.id===id)!;
-console.log('MO',seed,df,JSON.stringify(planMotion('short-pass',seed)),id,`(${a.x.toFixed(1)},${a.y.toFixed(1)})->(${b.x.toFixed(1)},${b.y.toFixed(1)}) snap(${c.x.toFixed(1)},${c.y.toFixed(1)}) v${c.vy.toFixed(1)}`,'frames',mo.length,mo[0].tick,mo.at(-1)!.tick,r.frames[0].tick,'|',ev);}}});

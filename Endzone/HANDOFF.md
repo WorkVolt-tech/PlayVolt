@@ -580,6 +580,15 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-21 — Sacks (Step 60)
+- `MISSED_READ_WINDOW` = 2.5 in `qbReadPlan`; `hotReadSpotted` base lowered to 0.6.
+- Sack rates over 120 seeds: short pass vs blitz 5.8%, play-action vs man 8%, zone near 0–2%.
+- Realism 66.14 (guard < 72). Top hotspots:
+  - end-around / jet sweep vs blitz;
+  - short pass vs deep coverage (85% incomplete);
+  - play-action vs zone (70% incomplete, 28% explosive).
+- Tested: vitest 421/421, `npm run build`, continuity browser fixture.
+
 ### 2026-12-21 — Huddles after a change of possession (Step 59h, owner report)
 - `resetTarget` sets `huddle = phase is scrimmage or try`.
 - `huddleFrame(to, team)` gets `m.possession`. Before, a touchback had no ball holder, so the huddle was skipped.

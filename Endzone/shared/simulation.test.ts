@@ -3,7 +3,7 @@ import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
 import {simulatePlay} from './specialTeams';
 import type {Athlete} from './simulation';
-import {planMotion,MOTION_YPS,MOTION_ROTATE,MOTION_READ_TICKS,TICK_SECONDS as TICK_S,hardCountUsed,HARD_COUNT_DEFENSE,HARD_COUNT_OFFENSE,snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {MISSED_READ_WINDOW,planMotion,MOTION_YPS,MOTION_ROTATE,MOTION_READ_TICKS,TICK_SECONDS as TICK_S,hardCountUsed,HARD_COUNT_DEFENSE,HARD_COUNT_OFFENSE,snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -510,7 +510,7 @@ describe('passing game and pursuit, second pass (Step 57)',()=>{
   const low=count(30),high=count(95);expect(high).toBeGreaterThan(low);expect(low).toBeGreaterThan(.45);expect(high).toBeLessThan(.97);
  });
  it('a QB who misses the hot read only throws to a real window',()=>{
-  expect(qbReadPlan(9,15,3,70,true)).toBe(0);expect(qbReadPlan(9,15,3,70,false)).toBe(1);
+  expect(qbReadPlan(9,15,3,70,true)).toBe(0);expect(qbReadPlan(9,15,3,70,false)).toBe(MISSED_READ_WINDOW);
  });
  it('zone defenders squeeze a receiver but never leave their area by more than 4 yd',()=>{
   const spot={x:45,y:20},t=zoneCoveragePoint(spot,[ath('O9',44,26.8,0,0)],1);
@@ -685,4 +685,11 @@ describe('running back motion (owner report 2026-12-21: glitch when the back ran
    n++;}
   expect(n).toBeGreaterThan(5);
  });
+});
+describe('sacks (Step 60)',()=>{
+ it('the rush gets home sometimes — most against the blitz — but nowhere near every dropback',()=>{
+  const m={...start(),lineToGain:start().ball+10},rate=(defense:'blitz'|'zone'|'man')=>{let n=0;for(let seed=1;seed<=120;seed++)if(simulatePlay(m,'short-pass',defense,seed,{alignmentSeed:seed}).events.some(e=>e.kind==='sack'))n++;return n/120;};
+  const blitz=rate('blitz'),zone=rate('zone');
+  expect(blitz).toBeGreaterThan(.02);expect(blitz).toBeLessThan(.14);expect(zone).toBeLessThan(blitz);
+ },60000);
 });
