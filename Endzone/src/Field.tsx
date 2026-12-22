@@ -4,11 +4,11 @@ import {MANUFACTURER_MARKS} from '../shared/manufacturerMarks';
 import {MANUFACTURERS,type ManufacturerId} from '../shared/equipment';
 import {ballPerspective} from './ballPerspective';
 import type {PresentationFrame} from './playback';
-import {FIELD_WIDTH} from '../shared/simulation';
+import {FIELD_WIDTH,FORWARD_DIVE_TICKS} from '../shared/simulation';
 import {direction,type Match,type Team} from '../shared/football';
 import {cameraCenter,playerKey} from './watchCamera';
 import {AthleteArt} from './AthleteArt';
-import {blockLimbs,diveCatchPose,runLimbs,skinForPlayer,swimLimbs} from './athleteMotion';
+import {blockLimbs,carrierDivePose,diveCatchPose,runLimbs,skinForPlayer,swimLimbs} from './athleteMotion';
 
 function GearMark({brand,x,y,size=.32}:{brand?:ManufacturerId;x:number;y:number;size?:number}){
  if(!brand||!Object.hasOwn(MANUFACTURER_MARKS,brand))return null;
@@ -81,6 +81,27 @@ export function Field({frame,match,full,label,followKey,sponsors}:{frame:Present
    const prone=down||diving||tackling||recoveryAmount>.45;
    // Anticipation, catch and landing are strictly visual; holder/ball come
    // from the replay, so no ball is shown in the hands until actual possession.
+   // The voluntary dive follows the real carrier path and actual landing frame.
+   // A tackle retains its existing linked contact pose; a clean dive has its
+   // own secured-ball silhouette and recovery.
+   if(p.movePose==='forward-dive'&&((carrier&&!down&&move==='forward-dive')||(down&&!contact))){
+    const rise=down?Math.max(0,Math.min(1,(frame.tick-(p.moveUntil??frame.tick))/5)):0;
+    const progress=frame.carrierDiveProgress??Math.max(0,Math.min(1,(frame.tick-(p.moveStart??frame.tick))/FORWARD_DIVE_TICKS));
+    const pose=carrierDivePose(progress,down&&(frame.carrierDiveProgress===undefined||progress>=1),rise),h=pose.horizontal;
+    return <g key={p.id} data-athlete={p.id} data-carrier-dive={down?'land':'launch'} transform={`translate(${p.x} ${p.y})`}>
+     <ellipse rx={1.05+.26*h} ry=".69" fill="#092c20" opacity={down?.51:.41}/>
+     {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
+     {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
+     <g transform={`rotate(${p.moveAngle??angle}) scale(${pose.scale})`}>
+      <AthleteArt home={home} big={big} gear={gear} skin={skin} {...pose} handOpen={false}/>
+      <GearMark brand={gear.brands?.helmet} x={pose.head.x-.12} y={-.16}/>
+      <GearMark brand={gear.brands?.jersey} x={pose.shoulderX-.2} y={-.40} size={.28}/>
+      <GearMark brand={sponsors?.[p.team]??undefined} x={pose.shoulderX-.2} y={.40} size={.26}/>
+      {carrier&&<g transform={`translate(${pose.arms[1].hand.x-.1} ${pose.arms[1].hand.y})`}><FootballGlyph scale={.86}/></g>}
+     </g>
+     <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
+    </g>;
+   }
    if(divingCatch&&catchRelative!==undefined&&!prone){
     const d=diveCatchPose(catchRelative),h=d.horizontal,shoulderX=.12+.38*h,hipX=-.34-.43*h;
     const arms=[-1,1].map(side=>({shoulder:{x:shoulderX-.12,y:side*.68},elbow:{x:(shoulderX+d.reach)*.51,y:side*(.84-.30*h)},hand:{x:d.reach,y:side*(.72-.39*h)}}));

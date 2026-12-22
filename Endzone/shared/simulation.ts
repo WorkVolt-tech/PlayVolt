@@ -10,7 +10,7 @@ export function availableDefenses(m:Match):readonly Defense[]{return m.phase==='
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
 export type Rating={skills?:MatchSkills;clutch?:number;speed:number;acceleration:number;strength:number;skill:number;discipline?:number;composure?:number;temperament?:number;frustration?:number;/** Personality (Step 53): only a QB's ambition and respect are read, for forced throws. */ambition?:number;respect?:number;agility?:number;elusiveness?:number;power?:number;ballSecurity?:number;fatigue?:number;jumping?:number;catching?:number;interception?:number};
-export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck'|'hurdle'|'leap'|'flip';
+export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck'|'hurdle'|'leap'|'flip'|'forward-dive';
 export type Athlete=Point&{appearance?:GearAppearance;id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'one-hand-catch'|'dive-catch'|'deflect'|'recover';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number;elevation?:number;airStart?:number;airUntil?:number;airPeak?:number;landingUntil?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean;height?:number};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
@@ -276,10 +276,38 @@ export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=
 // Contextual moves are attempted only at genuine tackle range. No position
 // teleportation or immunity; the defender still gets a bounded tackle roll.
 export type MoveMemory=Map<string,{until:number;attempts:number}>;
+// A deliberate forward dive is a commitment to go down, not an evasive leap.
+// It is selected only with a reachable marker and imminent pursuit.
+export const FORWARD_DIVE_TICKS=5;
+export const forwardDiving=(p:Athlete)=>p.movePose==='forward-dive';
+export function shouldForwardDive(p:Athlete,threats:Athlete[],forward:number,target:number){
+ const remaining=(target-p.x)*forward,speed=p.vx*forward;
+ if(forwardDiving(p)||p.airUntil!==undefined||p.landingUntil!==undefined||p.contactPose||speed<3.5||Math.abs(p.vy)>speed*.75||(p.rating.fatigue??0)>=85||p.x<=0||p.x>=100||p.y<2.5||p.y>FIELD_WIDTH-2.5)return false;
+ if(remaining<=0||remaining>speed*.34)return false;
+ return threats.some(q=>q.team!==p.team&&dist(p,q)>1.65&&dist(p,q)<3.6&&
+  // Defender in the path, or a pursuer closing from the side/behind.
+  ((q.x-p.x)*forward>0||((q.vx-p.vx)*(p.x-q.x)+(q.vy-p.vy)*(p.y-q.y))>0));
+}
+export function startForwardDive(p:Athlete,tick:number){
+ p.movePose='forward-dive';p.moveStart=tick;p.moveUntil=tick+FORWARD_DIVE_TICKS;
+ p.vy*=.65;p.moveAngle=Math.atan2(p.vy,p.vx)*180/Math.PI;
+}
+export function stepForwardDive(p:Athlete){
+ // Use the actual remaining momentum. Separation and tackle attempts still run.
+ p.x=clamp(p.x+p.vx*TICK_SECONDS,-10,110);p.y=clamp(p.y+p.vy*TICK_SECONDS,-.25,FIELD_WIDTH+.25);
+ p.vx*=.85;p.vy*=.85;
+}
+export function landForwardDive(p:Athlete,tick:number){
+ p.moveUntil=tick;delete p.contactTarget;p.contactPose='down';p.vx=0;p.vy=0;clearAirborne(p);
+}
+export function cancelForwardDive(p:Athlete){
+ if(!forwardDiving(p))return;
+ delete p.movePose;delete p.moveStart;delete p.moveUntil;delete p.moveAngle;
+}
 export function chooseCarrierMove(carrier:Athlete,defender:Athlete,tick:number,forward:number,memory:MoveMemory,roll:()=>number,dive=false):{kind:CarrierMove;modifier:number;side:number}|null{
  const prior=memory.get(carrier.id);
  const speed=Math.hypot(carrier.vx,carrier.vy),fatigue=carrier.rating.fatigue??0;
- if((carrier.elevation??0)>0||carrier.landingUntil!==undefined||(prior?.until??0)>tick||(prior?.attempts??0)>=3||speed<2.4||fatigue>=90||carrier.x<=0||carrier.x>=100||carrier.y<2||carrier.y>FIELD_WIDTH-2||!tackleReach(carrier,defender))return null;
+ if(forwardDiving(carrier)||(carrier.elevation??0)>0||carrier.landingUntil!==undefined||(prior?.until??0)>tick||(prior?.attempts??0)>=3||speed<2.4||fatigue>=90||carrier.x<=0||carrier.x>=100||carrier.y<2||carrier.y>FIELD_WIDTH-2||!tackleReach(carrier,defender))return null;
  const agility=carrier.rating.agility??carrier.rating.acceleration,elusiveness=carrier.rating.elusiveness??carrier.rating.skill,power=carrier.rating.power??carrier.rating.strength;
  const leverage=(defender.x-carrier.x)*forward,side=defender.y>=carrier.y?-1:1;
  if(roll()>=clamp(.16+(Math.max(elusiveness,power)-50)*.006-fatigue*.002,.05,.46))return null;
@@ -312,7 +340,7 @@ export function applyCarrierMove(carrier:Athlete,defender:Athlete,move:NonNullab
  else{carrier.vy=clamp(carrier.vy+move.side*(move.kind==='double-juke'?2.4:1.8),-5,5);}
 }
 export function moveFumbleRisk(carrier:Athlete,move:ReturnType<typeof chooseCarrierMove>){
- if(!move)return (carrier.elevation??0)>0?.012:0;
+ if(!move)return forwardDiving(carrier)?clamp(.008-((carrier.rating.ballSecurity??carrier.rating.skill)-50)*.00007,0,.012):(carrier.elevation??0)>0?.012:0;
  return clamp(.002+((carrier.rating.fatigue??0)*.00007)+(isAerialMove(move.kind)?.01:move.kind==='double-juke'||move.kind==='spin'?.003:0)-((carrier.rating.ballSecurity??carrier.rating.skill)-50)*.00007,0,.02);
 }
 // Contact-driven fumble and strip rates. Step 58: cut to about a third — they compound over every attempt in a pile,
@@ -506,6 +534,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const frame=()=>{const f:Frame={tick,players:players.map(({rating:_,...p})=>({...p})),ball:{...ball}};if(frames.at(-1)?.tick===tick)frames[frames.length-1]=f;else frames.push(f);};
  const attach=()=>{if(holder)ball={x:holder.x,y:holder.y,holder:holder.id,flight:false,height:holder.elevation??0}};
  const finish=(kind:SimEvent['kind'],p?:Athlete,incomplete=false,exit?:ReturnType<typeof looseBallExit>):Replay=>{
+   if(p&&holder===p&&forwardDiving(p)&&kind!=='tackle'&&kind!=='sack')landForwardDive(p,tick);
    attach();emit(kind,p);frame();
    const elapsed=Math.max(1,Math.ceil(tick*TICK_SECONDS)),spot=exit?.spot??clamp(ball.x,0,100);
    // Only completed ordinary plays with possession retained and time remaining
@@ -666,6 +695,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    }
    if(liveRun&&holder&&!awaitingFlea&&!waitingPass){blockAssignments((turned?def:off).filter(p=>p!==holder&&!(awaitingReverse&&p===sweep)&&!(awaitingHook&&p===trailer)),turned?off:def,holder,turned?-d:d,recordContact,engaged,blockMemory,tick);}
    for(const p of off){
+     if(p===holder&&forwardDiving(p)){stepForwardDive(p);continue;}
      if(flight?.tip&&dist(p,flight.to)<11){step(p,flight.to,.94);continue;}
      // Step 56: the intended receiver tracks the ball once it is thrown (adjusts to the catch point) instead of running his route blind.
      // Step 57: …paced to arrive with the ball (see arrivalScale).
@@ -713,6 +743,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    for(let i=0;i<def.length;i++){
      const p=def[i];
      if(p===holder){
+       if(forwardDiving(p)){stepForwardDive(p);continue;}
        const targets=off.filter(q=>q!==p);
        const lanes=[-4,0,4].map(delta=>({x:p.x-d*7,y:clamp(p.y+delta,1,FIELD_WIDTH-1)}));
        lanes.sort((a,b)=>laneScore(b,targets,p)-laneScore(a,targets,p));step(p,lanes[0],breakawayScale(p,targets));continue;
@@ -946,7 +977,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    }
    attach();
    if(holder){
-     const carrier=holder,advanceGoal=turned?own:goal,retreatGoal=turned?goal:own,forward=turned?-d:d;
+     const carrier:Athlete=holder,advanceGoal=turned?own:goal,retreatGoal=turned?goal:own,forward=turned?-d:d;
      if((carrier.x-advanceGoal)*forward>=0)return finish('touchdown',carrier);
      if(carrier.y<=0||carrier.y>=FIELD_WIDTH)return finish('out-of-bounds',carrier);
      const tacklers=turned?off:def;
@@ -969,14 +1000,30 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
          }
          if(!made){tackleCooldown.set(q.id,tick+(reach==='dive'?10:6));frame();}
          if(tick<=MAX_TICKS-4&&carrier.x>0&&carrier.x<100&&carrier.y>0&&carrier.y<FIELD_WIDTH&&random()<((made?fumbleChance(carrier,q,reach==='dive'):reach==='normal'?stripChance(carrier,q):0)+moveFumbleRisk(carrier,move))){
-           clearAirborne(carrier);if(!made){q.contactPose='strip';carrier.contactPose='stumble';recordContact(carrier,q,.75);}
+           clearAirborne(carrier);cancelForwardDive(carrier);if(!made){q.contactPose='strip';carrier.contactPose='stumble';recordContact(carrier,q,.75);}
            loose={vx:(random()-.5)*8,vy:(random()-.5)*8,start:tick,team:carrier.team,originX:carrier.x};holder=null;ball={x:carrier.x,y:carrier.y,holder:null,flight:false,loose:true};emit('fumble',carrier);frame();break;
          }
          if(made){
            const kind=(carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&passing&&!attempted?'sack':'tackle';
            // Step 58: forward progress — a tackled carrier falls forward (never into the end zone).
-           if(kind==='tackle'){const goal=forward>0?99.5:.5;carrier.x=forward>0?Math.min(goal,Math.max(carrier.x,carrier.x+fallForward(carrier,q,forward))):Math.max(goal,Math.min(carrier.x,carrier.x-fallForward(carrier,q,forward)));}
+           if(kind==='tackle'&&!forwardDiving(carrier)){const goal=forward>0?99.5:.5;carrier.x=forward>0?Math.min(goal,Math.max(carrier.x,carrier.x+fallForward(carrier,q,forward))):Math.max(goal,Math.min(carrier.x,carrier.x-fallForward(carrier,q,forward)));}
            return finish(kind,carrier);
+         }
+       }
+     }
+     if(holder===carrier){
+       if(forwardDiving(carrier)){
+         if(tick>=(carrier.moveUntil??tick))return finish('whistle',carrier);
+         frame(); // every dive tick is an actual simulated position
+       }else if(tick<=MAX_TICKS-FORWARD_DIVE_TICKS&&!waitingKick&&!waitingPass&&!awaitingFlea&&!awaitingReverse&&!awaitingHook&&
+         (turned||forwardThrown||attempted||recovered)&&
+         (turned||((carrier.x-m.ball)*forward>=0))){
+         const toGain=(m.lineToGain-carrier.x)*forward;
+         const target=turned||toGain<=0||((advanceGoal-carrier.x)*forward)<toGain?advanceGoal:m.lineToGain;
+         const highValue=target===advanceGoal||m.down>=3;
+         const threats=tacklers.filter(q=>!engaged.has(q.id)&&(tackleCooldown.get(q.id)??0)<=tick);
+         if(highValue&&shouldForwardDive(carrier,threats,forward,target)){
+           startForwardDive(carrier,tick);attach();emit('forward-dive',carrier);frame();
          }
        }
      }

@@ -19,3 +19,21 @@ describe('overhead vector rendering',()=>{
   }
  });
 });
+
+it('renders a real launch and early-touchdown landing tail with matching ball possession',async()=>{
+ const {createMatch,settle}=await import('../shared/football');
+ const {presentationEnd}=await import('./playback');
+ const match={...settle(createMatch(),{kind:'kickoff',spot:96,elapsed:0}).match,ball:96,lineToGain:100,down:3 as const,possession:'home' as const};
+ const replay=simulateScrimmage(match,{offense:'inside-run',defense:'zone',seed:6});
+ const dive=replay.events.find(e=>e.kind==='forward-dive')!;
+ expect(dive).toBeDefined();
+ const last=replay.frames.at(-1)!;const end=presentationEnd(replay.frames,replay.endReason);
+ expect(end).toBeGreaterThan(last.tick);
+ const launch=samplePresentationFrame(replay.frames,dive.tick);
+ const landing=samplePresentationFrame(replay.frames,end);
+ expect(landing.ball).toEqual(last.ball);expect(landing.carrierDiveProgress).toBe(1);
+ for(const [frame,pose] of [[launch,'launch'],[landing,'land']] as const){
+  const svg=renderToStaticMarkup(<Field frame={frame} match={match} label="Field" full={false}/>);
+  expect(svg).toContain('data-carrier-dive="'+pose+'"');expect(svg).not.toContain('NaN');
+ }
+});

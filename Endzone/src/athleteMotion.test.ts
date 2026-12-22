@@ -51,3 +51,13 @@ describe('overhead animation presentation',()=>{
   expect(tones[0]).toBe(skinForPlayer('O0','home'));
  });
 });
+
+describe('carrier forward dive',()=>{
+ it('extends a horizontal silhouette, tucks the ball arm and shrinks on landing and rises',async()=>{
+  const {carrierDivePose}=await import('./athleteMotion');
+  const start=carrierDivePose(0),air=carrierDivePose(.6),land=carrierDivePose(1,true),rise=carrierDivePose(1,true,1);
+  expect(start.horizontal).toBe(0);expect(air.horizontal).toBe(1);
+  expect(air.arms[1].hand.x).toBeLessThan(air.arms[0].hand.x);
+  expect(land.scale).toBeLessThan(air.scale);expect(rise.horizontal).toBe(0);expect(rise.scale).toBe(1);
+ });
+});

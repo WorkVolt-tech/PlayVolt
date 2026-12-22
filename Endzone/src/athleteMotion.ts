@@ -120,3 +120,17 @@ export function diveCatchPose(relative:number){
  const lift=.28*Math.sin(Math.PI*clamp((relative+3)/5));
  return {horizontal,reach,scale,lift,land};
 }
+
+/** Forward dive with the ball secured on one side, separate from a two-handed catch. */
+export function carrierDivePose(progress:number,grounded=false,getUp=0){
+ const launch=smooth(clamp(progress/.58)),land=grounded?1:smooth(clamp((progress-.62)/.38)),rise=smooth(clamp(getUp));
+ const horizontal=(grounded?1:launch)*(1-rise);
+ const scale=1+.045*Math.sin(Math.PI*launch)*(1-land)-.13*land*(1-rise);
+ const shoulderX=lerp(-.10,.56,horizontal),hipX=lerp(-.36,-.77,horizontal);
+ const arms:ArmPose[]=[-1,1].map(side=>{
+  const secured=side===1;
+  return {shoulder:xy(shoulderX-.12,side*.68),elbow:xy(lerp(-.19,shoulderX+.18,horizontal),side*lerp(.93,.74,horizontal)),hand:xy(secured?lerp(.37,.91,horizontal):lerp(.32,1.55-.31*land,horizontal),secured?.45:lerp(-.81,-.44,horizontal))};
+ });
+ const legs:LegPose[]=[-1,1].map(side=>({hip:xy(hipX,side*.26),knee:xy(hipX-.18-.30*horizontal,side*(.29+.13*land*horizontal)),foot:xy(hipX-.12-.73*horizontal,side*(.31+.13*land*horizontal))}));
+ return {arms,legs,horizontal,scale,shoulderX,hipX,head:xy(shoulderX+.21+.22*horizontal,0)};
+}
