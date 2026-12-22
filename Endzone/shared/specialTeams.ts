@@ -6,7 +6,8 @@ export function availableAttacks(m:Match):Attack[]{
  if(m.phase==='kickoff')return ['kickoff','onside-kick'];
  if(m.phase==='free-kick')return ['kickoff'];
  if(m.phase==='try')return ['extra-point','two-point'];
- if(m.phase==='scrimmage')return m.down===4?['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','punt','field-goal','fake-punt','fake-field-goal']:['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty'];
+ // Owner report 2026-12-21: a field goal or punt may be called on any down (end of half, quick kick); fakes on 4th down.
+ if(m.phase==='scrimmage')return m.down===4?['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','punt','field-goal','fake-punt','fake-field-goal']:['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','punt','field-goal'];
  return [];
 }
 export const canPlay=(m:Match)=>availableAttacks(m).length>0;

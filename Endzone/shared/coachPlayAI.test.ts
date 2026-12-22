@@ -52,3 +52,11 @@ describe('expanded defensive AI',()=>{
   for(let i=0;i<32;i++)expect(availableDefenses(createMatch())).toContain(chooseCoachDefense(createMatch(),i));
  });
 });
+describe('kicks on any down (owner report 2026-12-21)',()=>{
+ it('the coach kicks a field goal on an early down only when the half is about to end and it is in range',()=>{
+  const m={...exhibitionStart(),phase:'scrimmage' as const,possession:'home' as const,ball:80,lineToGain:90,down:2 as const,quarter:2 as const,seconds:5};
+  expect(chooseCoachAttack(m,11)).toBe('field-goal');
+  for(let seed=1;seed<=200;seed++){const early=chooseCoachAttack({...m,seconds:400},seed);expect(['field-goal','punt']).not.toContain(early);}
+  expect(chooseCoachAttack({...m,ball:30,lineToGain:40},11)).not.toBe('field-goal');
+ });
+});

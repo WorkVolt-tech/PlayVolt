@@ -134,3 +134,16 @@ export function carrierDivePose(progress:number,grounded=false,getUp=0){
  const legs:LegPose[]=[-1,1].map(side=>({hip:xy(hipX,side*.26),knee:xy(hipX-.18-.30*horizontal,side*(.29+.13*land*horizontal)),foot:xy(hipX-.12-.73*horizontal,side*(.31+.13*land*horizontal))}));
  return {arms,legs,horizontal,scale,shoulderX,hipX,head:xy(shoulderX+.21+.22*horizontal,0)};
 }
+
+/**
+ * Owner report 2026-12-21 (the QB spun a full turn in place every play): facing for a moving player. Someone moving
+ * backward at up to backpedal speed (6 yd/s) — a QB on his drop, a defensive back in coverage — faces forward
+ * (`forward` = +1/-1, the way his team attacks) with a slight lean toward his sideways drift, instead of turning his
+ * back to the play. Ball carriers other than the QB face where they run. Degrees; null when standing still.
+ */
+export function facingAngle(p:{vx:number;vy:number;role:string},forward:number,carrier:boolean):number|null{
+ if(Math.abs(p.vx)+Math.abs(p.vy)<=.1)return null;
+ const backward=p.vx*forward<0,speed=Math.hypot(p.vx,p.vy);
+ if(backward&&speed<=6&&(p.role==='QB'||!carrier))return Math.atan2(p.vy*.5,forward*Math.abs(p.vx))*180/Math.PI;
+ return Math.atan2(p.vy,p.vx)*180/Math.PI;
+}

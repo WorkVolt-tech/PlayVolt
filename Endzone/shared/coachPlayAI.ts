@@ -14,6 +14,10 @@ export function chooseCoachAttack(m:Match,seed:number,ratings:CoachRatings={},le
  if(m.phase==='try')return late&&[2,5,8].includes(deficit)&&legal.includes('two-point')?'two-point':legal.includes('extra-point')?'extra-point':legal[0];
  if(m.phase!=='scrimmage')return legal[0];
  const fieldGoalRange=clamp(43+((ratings.kicker?.strength??75)-75)*.3,32,50);
+ // End of a half: kick the field goal on any down when the clock is about to run out and it is in range (not when
+ // trailing by more than a field goal in the 4th quarter).
+ const halfEnding=(m.quarter===2||m.quarter>=4)&&m.seconds<=8&&m.down<4;
+ if(halfEnding&&distance<=fieldGoalRange&&legal.includes('field-goal')&&!(m.quarter>=4&&deficit>3))return 'field-goal';
  if(m.down===4){
   const mustGo=urgent&&(deficit>3||m.seconds<=18&&deficit>0&&distance>fieldGoalRange);
   if(!mustGo&&distance<=fieldGoalRange&&legal.includes('field-goal')&&!(toGo<=1&&!late&&distance<=5))return 'field-goal';

@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import type {Frame} from '../shared/simulation';
-import {blockLimbs,diveCatchPose,runLimbs,sampleSpriteTimings,skinForPlayer,swimLimbs} from './athleteMotion';
+import {facingAngle,blockLimbs,diveCatchPose,runLimbs,sampleSpriteTimings,skinForPlayer,swimLimbs} from './athleteMotion';
 
 const player:Frame['players'][number]={id:'O1',team:'home',role:'WR',x:0,y:0,vx:0,vy:0};
 const defender:Frame['players'][number]={id:'D1',team:'away',role:'DL',x:2,y:0,vx:0,vy:0};
@@ -59,5 +59,16 @@ describe('carrier forward dive',()=>{
   expect(start.horizontal).toBe(0);expect(air.horizontal).toBe(1);
   expect(air.arms[1].hand.x).toBeLessThan(air.arms[0].hand.x);
   expect(land.scale).toBeLessThan(air.scale);expect(rise.horizontal).toBe(0);expect(rise.scale).toBe(1);
+ });
+});
+describe('facing (owner report 2026-12-21: QB spun in place)',()=>{
+ it('a QB dropping back and a backpedalling defender face the play; runners face where they go',()=>{
+  expect(facingAngle({vx:-3.4,vy:0,role:'QB'},1,true)).toBeCloseTo(0);
+  expect(facingAngle({vx:3.4,vy:0,role:'QB'},-1,true)).toBeCloseTo(180);
+  const lean=facingAngle({vx:-3,vy:2,role:'CB'},1,false)!;expect(lean).toBeGreaterThan(0);expect(lean).toBeLessThan(45);
+  expect(facingAngle({vx:-3.4,vy:0,role:'RB'},1,true)).toBeCloseTo(180);
+  expect(facingAngle({vx:-7,vy:0,role:'S'},1,false)).toBeCloseTo(180);
+  expect(facingAngle({vx:2,vy:2,role:'QB'},1,true)).toBeCloseTo(45);
+  expect(facingAngle({vx:0,vy:0,role:'QB'},1,true)).toBeNull();
  });
 });

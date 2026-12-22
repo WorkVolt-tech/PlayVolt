@@ -9,11 +9,13 @@ describe('special teams',()=>{
   expect(a).toEqual(b);expect(a.frames[0].players).toHaveLength(22);expect(a.events.some(e=>e.kind==='kick')).toBe(true);
   expect(settle(m,a.result).match.possession).toBe('home');
  });
- it('allows punt and field goal only on fourth down',()=>{
+ it('allows punt and field goal on any down (owner report 2026-12-21); fakes only on fourth down',()=>{
   const m={...exhibitionStart(),down:4 as const,ball:65};
   expect(availableAttacks(m)).toContain('punt');
   for(const attack of ['punt','field-goal'] as const){const r=simulatePlay(m,attack,'zone',7);expect(()=>settle(m,r.result)).not.toThrow();}
-  expect(()=>simulatePlay(exhibitionStart(),'punt','zone',7)).toThrow('INVALID_PLAY');
+  for(const down of [1,2,3] as const){const e={...exhibitionStart(),down,ball:65};
+   for(const attack of ['punt','field-goal'] as const){expect(availableAttacks(e)).toContain(attack);const r=simulatePlay(e,attack,'zone',7);expect(()=>settle(e,r.result)).not.toThrow();}
+   for(const attack of ['fake-punt','fake-field-goal'] as const){expect(availableAttacks(e)).not.toContain(attack);expect(()=>simulatePlay(e,attack,'zone',7)).toThrow('INVALID_PLAY');}}
  });
  it('handles a touchdown try and subsequent kickoff',()=>{
   const td=settle(exhibitionStart(),{kind:'dead-ball',spot:100,elapsed:1}).match;

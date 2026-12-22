@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {simulateScrimmage} from '../shared/simulation';
 import {exhibitionStart} from '../shared/exhibitionScenario';
-import {sampleFrame,presentationEnd,samplePresentationFrame,initialPresentationFrame,touchbackReadyField,TOUCHBACK_TAIL_TICKS} from './playback';
+import {ballAtTheSnap,SNAP_TICKS,sampleFrame,presentationEnd,samplePresentationFrame,initialPresentationFrame,touchbackReadyField,TOUCHBACK_TAIL_TICKS} from './playback';
 import {createMatch,settle} from '../shared/football';
 import {simulatePlay} from '../shared/specialTeams';
 const r=simulateScrimmage(exhibitionStart(),{offense:'inside-run',defense:'zone',seed:42});
@@ -60,5 +60,21 @@ describe('kickoff and touchback presentation',()=>{
    expect(ready.match.lineToGain).toBe(receiver==='home'?35:65);
    expect(ready.frame.ball.x).not.toBe(terminal.ball.x);
   }
+ });
+});
+describe('the snap (owner report 2026-12-21: QB already had the ball at the hike)',()=>{
+ it('before the snap the ball rests in front of the center; it reaches the QB over the first ticks',()=>{
+  const m=exhibitionStart(),set=initialPresentationFrame(m);
+  expect(set.ball.holder).toBeNull();
+  const center=set.players.filter(p=>p.team===m.possession&&p.role==='OL').reduce((a,b)=>Math.abs(a.y-set.ball.y)<=Math.abs(b.y-set.ball.y)?a:b);
+  expect(Math.hypot(set.ball.x-center.x,set.ball.y-center.y)).toBeLessThan(.7);
+  const r=simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed:5,alignmentSeed:5} as never),qb=r.frames[0].ball.holder!;
+  const start=samplePresentationFrame(r.frames,0);expect(start.ball.holder).toBeNull();expect([start.ball.x,start.ball.y]).toEqual([ballAtTheSnap(r.frames[0]).ball.x,ballAtTheSnap(r.frames[0]).ball.y]);
+  const mid=samplePresentationFrame(r.frames,SNAP_TICKS/2),q=mid.players.find(p=>p.id===qb)!;
+  expect(Math.hypot(mid.ball.x-q.x,mid.ball.y-q.y)).toBeLessThan(Math.hypot(start.ball.x-q.x,start.ball.y-q.y));
+  expect(samplePresentationFrame(r.frames,SNAP_TICKS).ball.holder).toBe(qb);
+ });
+ it('kickoffs and spotted balls are left alone',()=>{
+  const k=createMatch();const f=initialPresentationFrame(k);expect(f.ball.x).toBe(k.ball);
  });
 });

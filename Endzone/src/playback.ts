@@ -42,7 +42,33 @@ export function samplePresentationFrame(frames:readonly Frame[],tick:number):Pre
  if(tick>=last.tick&&terminalTackle(last))return {...last,contactProgress:Math.max(0,Math.min(1,(tick-last.tick)/TACKLE_TAIL_TICKS))};
  const dive=terminalForwardDive(last);
  if(tick>=last.tick&&dive)return {...last,carrierDiveProgress:Math.min(1,(tick-(dive.moveStart??last.tick))/FORWARD_DIVE_TICKS)};
- return {...frame,missRecovery:sampleMissRecovery(frames,frame),spriteTimings:sampleSpriteTimings(frames,frame)};
+ return snapFlight(frames,tick,{...frame,missRecovery:sampleMissRecovery(frames,frame),spriteTimings:sampleSpriteTimings(frames,frame)});
+}
+
+/**
+ * Owner report 2026-12-21 (the QB already had the ball at the hike): before the snap the ball rests on the ground in
+ * front of the center; for the first SNAP_TICKS of the play it travels from there to whoever takes the snap (QB, back
+ * in a direct snap, punter or holder). Presentation only — the replay's ball holder and timings are unchanged.
+ */
+export const SNAP_TICKS=3;
+function snapper(f:Frame){
+ const holder=f.players.find(p=>p.id===f.ball.holder);if(!holder)return null;
+ const line=f.players.filter(p=>p.team===holder.team&&p.role==='OL');if(!line.length)return null;
+ const others=f.players.filter(p=>p.team!==holder.team);
+ const dir=Math.sign(others.reduce((a,p)=>a+p.x,0)/Math.max(1,others.length)-line.reduce((a,p)=>a+p.x,0)/line.length)||1;
+ const c=line.reduce((a,b)=>Math.abs(a.y-holder.y)<=Math.abs(b.y-holder.y)?a:b);
+ return {holder,spot:{x:c.x+dir*.55,y:c.y},dir};
+}
+/** The frame with the ball on the ground in front of the center (pre-snap), when someone is set to take a snap. */
+export function ballAtTheSnap(f:Frame):Frame{
+ const s=snapper(f);if(!s)return f;
+ return {...f,ball:{...f.ball,x:s.spot.x,y:s.spot.y,holder:null,flight:false,height:0}};
+}
+function snapFlight(frames:readonly Frame[],tick:number,frame:PresentationFrame):PresentationFrame{
+ const first=frames[0];if(!first||first.tick!==0||tick>=SNAP_TICKS||tick<0||frame.ball.holder!==first.ball.holder)return frame;
+ const s=snapper(first);if(!s)return frame;
+ const to=frame.players.find(p=>p.id===first.ball.holder)??s.holder,u=Math.max(0,tick)/SNAP_TICKS;
+ return {...frame,ball:{...frame.ball,holder:null,flight:true,x:s.spot.x+(to.x-s.spot.x)*u,y:s.spot.y+(to.y-s.spot.y)*u,height:.6+Math.sin(Math.PI*u)*.4}};
 }
 
  // Presentation-only recovery after a missed dive. Stop on a new contact or ball gesture.
@@ -74,7 +100,9 @@ export function initialPresentationFrame(match:Match,spotBall=false):Frame{
  const kick=match.phase==='kickoff'||match.phase==='free-kick';
  // Step 59b: players line up in this snap's varied alignment (from the game state) during the reset.
  const players=(kick?kickoffFormation(match):snapFormation(match)).map(({rating:_,...p})=>p);
- return {tick:0,players,ball:kick||spotBall?{x:match.ball,y:FIELD_WIDTH/2,holder:null,flight:false}:{x:players[0].x,y:players[0].y,holder:players[0].id,flight:false}};
+ // Owner report 2026-12-21: set for the snap, the ball rests in front of the center, not in the QB's hands.
+ const frame:Frame={tick:0,players,ball:kick||spotBall?{x:match.ball,y:FIELD_WIDTH/2,holder:null,flight:false}:{x:players[0].x,y:players[0].y,holder:players[0].id,flight:false}};
+ return kick||spotBall?frame:ballAtTheSnap(frame);
 }
 export function touchbackReadyField(settlement:Settlement|undefined,completed:boolean){
  if(!completed||settlement?.outcome!=='touchback'||settlement.match.phase!=='scrimmage')return null;

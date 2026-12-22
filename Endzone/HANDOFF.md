@@ -580,6 +580,16 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-21 — Kicks, interception reset, snap, QB facing (Step 60b, owner reports)
+- `shared/specialTeams.ts`: `availableAttacks` offers punt and field goal on every scrimmage down.
+- `shared/coachPlayAI.ts`: end-of-half field goal.
+- `src/continuity.ts`:
+  - `matchToTargets` runs inside `planReset` (pairs by team, then role, then distance);
+  - `offenseOf` falls back to the team with an offensive line.
+- `src/playback.ts`: `ballAtTheSnap`, `SNAP_TICKS`, snap flight in `samplePresentationFrame`. `initialPresentationFrame` sets the ball at the center; `usePlayContinuity` uses it for the set and motion frames.
+- `src/athleteMotion.ts` `facingAngle` is used by Field.
+- Tested: vitest 437/437, `npm run build`, continuity browser fixture.
+
 ### 2026-12-21 — Sacks (Step 60)
 - `MISSED_READ_WINDOW` = 2.5 in `qbReadPlan`; `hotReadSpotted` base lowered to 0.6.
 - Sack rates over 120 seeds: short pass vs blitz 5.8%, play-action vs man 8%, zone near 0–2%.

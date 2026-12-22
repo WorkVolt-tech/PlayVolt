@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from '../shared/football';
 import {simulatePlay,availableAttacks} from '../shared/specialTeams';
 import {initialPresentationFrame} from './playback';
-import {huddleFrame,BREAK_MIN_SECONDS,BREAK_MAX_SECONDS,DEFENSE_HUDDLE_DEPTH,planReset,planShift,shiftTicks,SHIFT_MAX_SECONDS,sampleReset,RESET_MIN_SECONDS,RESET_MAX_SECONDS,GETUP_SECONDS,HUDDLE_RADIUS} from './continuity';
+import {matchToTargets,huddleFrame,BREAK_MIN_SECONDS,BREAK_MAX_SECONDS,DEFENSE_HUDDLE_DEPTH,planReset,planShift,shiftTicks,SHIFT_MAX_SECONDS,sampleReset,RESET_MIN_SECONDS,RESET_MAX_SECONDS,GETUP_SECONDS,HUDDLE_RADIUS} from './continuity';
 import {resetTarget} from './useResetTransition';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const finished=(seed:number)=>{const before=start(),replay=simulatePlay(before,'inside-run','zone',seed);return {before,replay,after:settle(before,replay.result)};};
@@ -50,7 +50,7 @@ describe('continuous on-field action between plays',()=>{
   const {replay,after}=finished(4),from=replay.frames.at(-1)!,to=initialPresentationFrame(after.match);
   const plan=planReset(from,to,{huddle:true});
   expect(plan.huddle).not.toBeNull();
-  const offense=to.players.find(p=>p.id===to.ball.holder)!.team;
+  const offense=to.players.find(p=>p.role==='OL')!.team; // the ball is set in front of the center (no holder) before the snap
   const legs=plan.plans.filter(p=>p.legs.length===2);
   expect(legs.length).toBe(11);
   const arrive=Math.max(...legs.map(p=>p.legs[0].end)),breakAt=Math.min(...legs.map(p=>p.legs[1].start));
@@ -119,5 +119,24 @@ describe('continuous on-field action between plays',()=>{
    expect(spread(off)).toBeLessThan(5.5);expect(spread(def)).toBeLessThan(5.5);
    expect(h.ball.holder).toBeNull();expect(h.ball.x).toBeCloseTo(los);
   }
+ });
+ it('after an interception every player walks to his own team\'s spot and keeps his uniform (owner report 2026-12-21)',()=>{
+  const m=start();let found=0;
+  for(let seed=1;seed<=600&&found<3;seed++){
+   const r=simulatePlay(m,'short-pass','zone',seed,{alignmentSeed:seed}),st=settle(m,r.result);
+   if(st.outcome!=='turnover'||st.match.possession===m.possession||!r.events.some(e=>e.kind==='interception'))continue;found++;
+   const last=r.frames.at(-1)!,target=resetTarget(st,true,false)!;
+   const plan=planReset(last,target.frame,{huddle:false});
+   const teamAt=(f:typeof last)=>new Map(f.players.map(p=>[p.id,p.team]));
+   const start=teamAt(sampleReset(plan,0,0));
+   for(let t=0;t<=plan.duration+.05;t+=.05){const f=sampleReset(plan,t,0);for(const p of f.players)expect(p.team).toBe(start.get(p.id));}
+   // Nobody changes team between the last drawn frame of the play and the walk: same people, same uniforms.
+   const before=last.players.map(p=>p.team).sort().join(),after=sampleReset(plan,0,0).players.map(p=>p.team).sort().join();expect(after).toBe(before);
+   for(const p of last.players){const q=sampleReset(plan,0,0).players.find(x=>Math.hypot(x.x-p.x,x.y-p.y)<1e-9);expect(q?.team).toBe(p.team);}
+   // Each walk ends on a target of the same team.
+   const end=sampleReset(plan,plan.duration,0);for(const p of end.players)expect(p.team).toBe(start.get(p.id));
+  }
+  expect(found).toBeGreaterThan(0);
+  const same=initialPresentationFrame(m);expect(matchToTargets(same,same)).toBe(same);
  });
 });

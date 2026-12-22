@@ -8,7 +8,7 @@ import {FIELD_WIDTH,FORWARD_DIVE_TICKS} from '../shared/simulation';
 import {direction,type Match,type Team} from '../shared/football';
 import {cameraCenter,playerKey} from './watchCamera';
 import {AthleteArt} from './AthleteArt';
-import {blockLimbs,carrierDivePose,diveCatchPose,runLimbs,skinForPlayer,swimLimbs} from './athleteMotion';
+import {facingAngle,blockLimbs,carrierDivePose,diveCatchPose,runLimbs,skinForPlayer,swimLimbs} from './athleteMotion';
 
 function GearMark({brand,x,y,size=.32}:{brand?:ManufacturerId;x:number;y:number;size?:number}){
  if(!brand||!Object.hasOwn(MANUFACTURER_MARKS,brand))return null;
@@ -57,7 +57,7 @@ export function Field({frame,match,full,label,followKey,sponsors}:{frame:Present
    const anticipatesDive=!p.contactPose&&catchRelative!==undefined&&catchRelative>=-3&&catchRelative<6;
    const gesture=anticipatesDive?'dive-catch':!braced&&p.ballPose&&frame.tick<(p.ballPoseUntil??0)?p.ballPose:undefined;
    const throwing=gesture==='throw',jumping=gesture==='jump-catch',oneHand=gesture==='one-hand-catch'||gesture==='deflect',divingCatch=gesture==='dive-catch',receiving=gesture==='receive'||jumping||oneHand||divingCatch,handoff=gesture==='handoff',kicking=gesture==='kick',recovering=gesture==='recover';
-   const angle=divingCatch&&timing?.catchAngle!==undefined?timing.catchAngle:gesture&&p.ballPoseAngle!==undefined?p.ballPoseAngle:braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:Math.abs(p.vx)+Math.abs(p.vy)>.1?Math.atan2(p.vy,p.vx)*180/Math.PI:(direction(p.team)===1?0:180);
+   const angle=divingCatch&&timing?.catchAngle!==undefined?timing.catchAngle:gesture&&p.ballPoseAngle!==undefined?p.ballPoseAngle:braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:facingAngle(p,direction(p.team),frame.ball.holder===p.id)??(direction(p.team)===1?0:180);
    const home=p.team==='home',big=p.role==='OL'||p.role==='DL',gear=p.appearance??{};
    const skin=skinForPlayer(p.id,p.team,gear.skinTone);
    const carrier=frame.ball.holder===p.id,down=p.contactPose==='down',diving=p.contactPose==='dive'||p.contactPose==='dive-miss',tackling=p.contactPose==='tackle'||p.contactPose==='dive',miss=p.contactPose==='miss'||p.contactPose==='dive-miss',stumble=p.contactPose==='stumble';

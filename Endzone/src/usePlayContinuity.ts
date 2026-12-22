@@ -1,5 +1,6 @@
 import {useMemo,useRef} from 'react';
 import {TICK_SECONDS,type Frame,type SimEvent} from '../shared/simulation';
+import {ballAtTheSnap} from './playback';
 import type {Settlement} from '../shared/football';
 import {blendFrames,planShift,sampleReset,shiftTicks,CADENCE_SECONDS,HARD_COUNT_CADENCE_SECONDS,hasHardCount} from './continuity';
 import {resetTarget,useResetTransition} from './useResetTransition';
@@ -14,7 +15,8 @@ import {resetTarget,useResetTransition} from './useResetTransition';
 export function usePlayContinuity(o:{replayKey:unknown;frames:readonly Frame[]|undefined;events?:readonly SimEvent[];motion?:readonly Frame[];after:Settlement|undefined;completed:boolean;hold:boolean}){
  const shown=useRef<Frame|null>(null);
  // The line-up target is where the play really starts: the pre-snap motion's first frame when there is motion.
- const setFrame=o.frames?.length?o.motion?.[0]??o.frames[0]:undefined;
+ // Pre-snap frames show the ball on the ground in front of the center (it reaches the QB at the snap).
+ const setFrame=o.frames?.length?ballAtTheSnap(o.motion?.[0]??o.frames[0]):undefined;
  const shift=useMemo(()=>setFrame&&shown.current?planShift(shown.current,setFrame):null,[o.replayKey]);// eslint-disable-line react-hooks/exhaustive-deps
  const shiftLead=shiftTicks(shift,TICK_SECONDS);
  // Owner request 2026-12-21: set at the line for the QB's cadence before the hike — longer on a hard count.
@@ -34,7 +36,7 @@ export function usePlayContinuity(o:{replayKey:unknown;frames:readonly Frame[]|u
    if(k<0)return setFrame;
    // Owner report 2026-12-21 (glitchy motion): motion frames are 0.1 s apart — blend between them like the play itself.
    const mo=o.motion!,i=Math.min(mo.length-1,Math.floor(k)),j=Math.min(mo.length-1,i+1),f=Math.min(1,k-i);
-   return i===j||f<=0?mo[i]:blendFrames(mo[i],mo[j],f);
+   return ballAtTheSnap(i===j||f<=0?mo[i]:blendFrames(mo[i],mo[j],f));
   },
   /** Pre-snap call to show: the hard count while set, then the motion (and a defender trailing it). */
   preSnapEvent:(t:number)=>{

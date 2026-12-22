@@ -18,8 +18,30 @@ const dsmooth=(t:number)=>t<=0||t>=1?0:6*t*(1-t);
 const hash=(s:string)=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
 const dist=(ax:number,ay:number,bx:number,by:number)=>Math.hypot(bx-ax,by-ay);
 /** Offense = team of the player holding the ball at the next formation (the snapper). */
-function offenseOf(to:Frame){const h=to.ball.holder?to.players.find(p=>p.id===to.ball.holder):undefined;return h?.team;}
+// The ball holder's team, or — with the ball set in front of the center (no holder) — the team with an offensive line.
+function offenseOf(to:Frame){const h=to.ball.holder?to.players.find(p=>p.id===to.ball.holder):undefined;return h?.team??to.players.find(p=>p.role==='OL')?.team;}
+/**
+ * Owner report 2026-12-21 (after an interception players walked to the wrong side, then changed uniforms): ids are
+ * slots (O1 = the offense's QB), so after a change of possession the same id belongs to the other team. Pair every
+ * player with a target of the same team — same position first, nearest first — and relabel him to that target's id.
+ */
+export function matchToTargets(from:Frame,to:Frame):Frame{
+ if(from.players.every(p=>to.players.find(q=>q.id===p.id)?.team===p.team))return from;
+ const rename=new Map<string,string>(),taken=new Set<string>();
+ for(const team of new Set(from.players.map(p=>p.team))){
+  const mine=from.players.filter(p=>p.team===team),targets=to.players.filter(q=>q.team===team);
+  for(const sameRole of [true,false]){
+   const pairs:[number,string,string][]=[];
+   for(const p of mine)if(!rename.has(p.id))for(const q of targets)if(!taken.has(q.id)&&(!sameRole||q.role===p.role))pairs.push([dist(p.x,p.y,q.x,q.y),p.id,q.id]);
+   pairs.sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1])||a[2].localeCompare(b[2]));
+   for(const [,pid,qid] of pairs)if(!rename.has(pid)&&!taken.has(qid)){rename.set(pid,qid);taken.add(qid);}
+  }
+ }
+ const id=(x:string)=>rename.get(x)??x;
+ return {...from,players:from.players.map(p=>({...p,id:id(p.id)})),ball:{...from.ball,holder:from.ball.holder?id(from.ball.holder):from.ball.holder}};
+}
 export function planReset(from:Frame,to:Frame,opts:{huddle:boolean;minSeconds?:number;maxSeconds?:number;getUp?:boolean}):ResetPlan{
+ from=matchToTargets(from,to);
  const MINS=opts.minSeconds??RESET_MIN_SECONDS,MAXS=opts.maxSeconds??RESET_MAX_SECONDS;
  const offense=offenseOf(to);
  let huddle:ResetPlan['huddle']=null;
