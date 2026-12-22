@@ -68,7 +68,8 @@ function snapFlight(frames:readonly Frame[],tick:number,frame:PresentationFrame)
  const first=frames[0];if(!first||first.tick!==0||tick>=SNAP_TICKS||tick<0||frame.ball.holder!==first.ball.holder)return frame;
  const s=snapper(first);if(!s)return frame;
  const to=frame.players.find(p=>p.id===first.ball.holder)??s.holder,u=Math.max(0,tick)/SNAP_TICKS;
- return {...frame,ball:{...frame.ball,holder:null,flight:true,x:s.spot.x+(to.x-s.spot.x)*u,y:s.spot.y+(to.y-s.spot.y)*u,height:.6+Math.sin(Math.PI*u)*.4}};
+ // A snap is a low, flat spiral — not a lob: drawn at the resting ball's size (owner report: it looked high in the air).
+ return {...frame,ball:{...frame.ball,holder:null,flight:false,x:s.spot.x+(to.x-s.spot.x)*u,y:s.spot.y+(to.y-s.spot.y)*u,height:0}};
 }
 
  // Presentation-only recovery after a missed dive. Stop on a new contact or ball gesture.

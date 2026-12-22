@@ -4,6 +4,7 @@ import {exhibitionStart} from '../shared/exhibitionScenario';
 import {ballAtTheSnap,SNAP_TICKS,sampleFrame,presentationEnd,samplePresentationFrame,initialPresentationFrame,touchbackReadyField,TOUCHBACK_TAIL_TICKS} from './playback';
 import {createMatch,settle} from '../shared/football';
 import {simulatePlay} from '../shared/specialTeams';
+import {ballPerspective} from './ballPerspective';
 const r=simulateScrimmage(exhibitionStart(),{offense:'inside-run',defense:'zone',seed:42});
 describe('replay sampling',()=>{
  it('clamps before and after the recorded timeline',()=>{expect(sampleFrame(r.frames,-1)).toEqual(r.frames[0]);expect(sampleFrame(r.frames,9999)).toEqual(r.frames.at(-1));});
@@ -73,6 +74,8 @@ describe('the snap (owner report 2026-12-21: QB already had the ball at the hike
   const mid=samplePresentationFrame(r.frames,SNAP_TICKS/2),q=mid.players.find(p=>p.id===qb)!;
   expect(Math.hypot(mid.ball.x-q.x,mid.ball.y-q.y)).toBeLessThan(Math.hypot(start.ball.x-q.x,start.ball.y-q.y));
   expect(samplePresentationFrame(r.frames,SNAP_TICKS).ball.holder).toBe(qb);
+  // Owner report 2026-12-21: the snap stays low — never drawn bigger than the ball resting in front of the center.
+  for(const t of [0,.5,1,1.5,2,2.5])expect(ballPerspective(samplePresentationFrame(r.frames,t).ball).scale).toBeLessThanOrEqual(ballPerspective(ballAtTheSnap(r.frames[0]).ball).scale);
  });
  it('kickoffs and spotted balls are left alone',()=>{
   const k=createMatch();const f=initialPresentationFrame(k);expect(f.ball.x).toBe(k.ball);

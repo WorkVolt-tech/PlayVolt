@@ -226,6 +226,9 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.97 — Low snap (Step 60c)
+- The snap now travels low and flat from the center to the quarterback instead of looking like a high lob.
+
 ## 0.1.96 — Fixes from playtesting (Step 60b)
 - Field goals and punts can be called on any down (look under Special teams); fakes stay a fourth-down call.
 - After an interception everyone walks to their own team's side — no more uniforms switching.
