@@ -587,7 +587,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
   - end-around / jet sweep vs blitz;
   - short pass vs deep coverage (85% incomplete);
   - play-action vs zone (70% incomplete, 28% explosive).
-- Tested: vitest 421/421, `npm run build`, continuity browser fixture.
+- Tested: vitest 421/421, `npm run build`, continuity browser fixture. CI run 50936488952 green on 5e1e137, including the Pages preview.
 
 ### 2026-12-21 — Huddles after a change of possession (Step 59h, owner report)
 - `resetTarget` sets `huddle = phase is scrimmage or try`.
