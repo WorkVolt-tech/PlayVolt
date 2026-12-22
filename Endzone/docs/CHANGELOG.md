@@ -226,6 +226,11 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.98 — Passes that get there (Step 61)
+- A defender's failed swipe no longer kills a pass in mid-air — the ball carries on to the receiver.
+- Receivers adjust to the ball properly, and receivers and defenders fight for the same spot at the catch.
+- Quarterbacks account for defenders closing on long throws, so they check the ball down more against deep coverage.
+
 ## 0.1.97 — Low snap (Step 60c)
 - The snap now travels low and flat from the center to the quarterback instead of looking like a high lob.
 

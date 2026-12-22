@@ -116,6 +116,10 @@ export function leadPoint(p:{x:number;y:number;vx:number;vy:number},seconds:numb
  */
 export function arrivalScale(p:Athlete,to:Point,seconds:number){
  const top=3.1+p.rating.speed*.055;
+ // Step 61: pacing only works when he is already heading for the spot — turning hard (> 60°) takes full effort, or
+ // his momentum carries him past it.
+ const dx=to.x-p.x,dy=to.y-p.y,d=Math.hypot(dx,dy),v=Math.hypot(p.vx,p.vy);
+ if(d>.3&&v>1&&(dx*p.vx+dy*p.vy)/(d*v)<.5)return 1;
  return clamp(dist(p,to)/Math.max(TICK_SECONDS,seconds)/top,.25,1);
 }
 /**
@@ -413,13 +417,20 @@ export function selfishThrowChance(r:Rating){return r.ambition===undefined||r.re
 export function personalFoulChance(r:Rating){
  return clamp(.0008+(100-(r.discipline??70))*.00009+(100-(r.composure??70))*.00005+(100-(r.temperament??70))*.00004+(r.frustration??0)*.00005,.0005,.025);
 }
-export function separatePlayers(players:Athlete[],carrierId?:string|null){
+/** Step 61: within this distance of the catch point, the intended receiver and defenders may share space. */
+export const CONTEST_RADIUS=2.5;
+/** Step 61: the QB's read of how much separation a target loses per second the ball is in the air; pass speed (yd/s). */
+export const FLIGHT_CLOSE_YPS=2,PASS_SPEED=23;
+export function separatePlayers(players:Athlete[],carrierId?:string|null,contest?:{id:string;to:Point}|null){
  // Opposing and friendly bodies cannot occupy the same centre; retain tackle reach.
  // Step 55: a ball carrier slides past his own teammates — the teammate is moved aside and the
  // carrier keeps his momentum. Contact with opponents is unchanged.
  for(let pass=0;pass<2;pass++)for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
   const a=players[i],b=players[j],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),gap=1.08;
   if(len>=gap||Math.abs((a.elevation??0)-(b.elevation??0))>.6)continue;
+  // Step 61: with a pass in the air, the intended receiver and defenders near the catch point contest the same spot
+  // instead of shoving each other out of catch range (the catch contest decides who wins the ball).
+  if(contest&&a.team!==b.team&&(a.id===contest.id||b.id===contest.id)&&dist(a.id===contest.id?a:b,contest.to)<CONTEST_RADIUS)continue;
   const nx=len>1e-6?dx/len:0,ny=len>1e-6?dy/len:1,shift=(gap-len)/2;
   const slide=carrierId&&a.team===b.team&&(a.id===carrierId||b.id===carrierId)?(a.id===carrierId?'a':'b'):null;
   if(slide){const o=slide==='a'?b:a,sign=slide==='a'?1:-1;o.x=clamp(o.x+sign*nx*shift*2,-10,110);o.y=clamp(o.y+sign*ny*shift*2,-.25,FIELD_WIDTH+.25);continue;}
@@ -577,7 +588,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    // Step 57: separation counts only as far as the throwing lane is clear — a defender sitting under the route takes the
    // ball first (rushers within 3 yd of the passer are thrown over and ignored).
    const separation=(p:Athlete)=>throwWindow(passer,p,def);
-   const openness=(p:Athlete)=>separation(p)*(1+recognition*.045)+(p.x-m.ball)*d*.07;
+   // Step 61: when choosing a target, defenders close while a long ball is in the air — count ~2 yd of separation lost
+   // per second of flight. (Whether to throw at all still goes by the separation he sees.)
+   const arriving=(p:Athlete)=>separation(p)-dist(passer,p)/PASS_SPEED*FLIGHT_CLOSE_YPS;
+   const openness=(p:Athlete)=>arriving(p)*(1+recognition*.045)+(p.x-m.ball)*d*.07;
    eligible.sort((a,b)=>openness(b)-openness(a));
    // Step 56 progression: with minOpen set, hold the ball while nobody has that much separation.
    if(minOpen>0&&separation(eligible[0])<minOpen)return false;
@@ -604,6 +618,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  // short yardage); his own line is a little jumpier too. Decided by hash (no RNG draw); the foul draws are unchanged.
  // Owner request 2026-12-21: pre-snap motion (recorded as negative-tick frames before the snap).
  const motionFrames:Frame[]=[];
+ const triedForBall=new Set<string>(); // defenders who already tried for the ball in flight (Step 61)
  let coverageRead=false; let rbWide=false; // the back motioned out wide: he runs a route down his side instead of returning to the backfield // the motion told the QB man (a defender trailed) or zone (a safety rotated)
  const motionPlan=fakeKick?null:planMotion(o.offense,o.seed);
  if(motionPlan){
@@ -663,7 +678,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      ball={...next,holder:null,flight:false,loose:true};
      loose.vx*=.83;loose.vy*=.83;
      for(const p of players)step(p,ball,.92);
-     separatePlayers(players,holder?.id);
+     separatePlayers(players,holder?.id,flight&&!flight.tip?{id:flight.target,to:flight.to}:null);
      // First eligible athlete secures the ball; either team can advance.
      const candidates=players.filter(p=>dist(p,ball)<=1.35).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id));
      if(tick-loose.start>=3&&candidates.length){
@@ -793,7 +808,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(flight&&dist(p,flight.to)<9&&tick-flight.start>=breakReaction(p.rating.skill))target=flight.to;
      step(p,target,engaged.has(p.id)?.16:1+(tick<=8?matchSkillRank(p.rating.skills,'Field Commander')*.025:0));
    }
-   separatePlayers(players,holder?.id);
+   separatePlayers(players,holder?.id,flight&&!flight.tip?{id:flight.target,to:flight.to}:null);
    if(waitingKick&&holder===fakeCarrier){
      if(kickFakeTick===null&&tick>=(fakePunt?8:5)){
        kickFakeTick=tick;gesture(qb,'kick',{x:qb.x+d*15,y:center},5);attach();emit('fake-kick',qb);frame();
@@ -958,9 +973,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(progress>=.85){
        const rec=intended;
        // Resolve the descending pass once, when catchable, or when it reaches the ground.
-       const eligibleDef=def.filter(p=>!engaged.has(p.id));
+       const eligibleDef=def.filter(p=>!engaged.has(p.id)&&!triedForBall.has(p.id));
        const eligibleOff=f.tip?off:[rec];
-       const catchable=eligibleOff.some(p=>catchOpportunity(p,ball,false))||eligibleDef.some(p=>catchOpportunity(p,ball,true));
+       const offCan=eligibleOff.some(p=>catchOpportunity(p,ball,false));
+       const catchable=offCan||eligibleDef.some(p=>catchOpportunity(p,ball,true));
        if(catchable||progress>=1){
         const winner=contestCatch(eligibleOff,eligibleDef,ball,catchRandom);
         if(winner){
@@ -971,6 +987,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
          else{const keep=catchGather(p,winner.contested);p.vx*=keep;p.vy*=keep;}
          holder=p;turned=p.team!==m.possession;flight=null;if(hook&&!turned&&p===hookReceiver&&!f.tip)hookCatchTick=tick;attach();
          events.push({tick,kind:turned?'interception':'catch',player:p.id,spot:clamp(p.x,0,100),catchStyle:winner.style,contested:winner.contested,tipped:!!f.tip});frame();
+        }else if(!offCan&&progress<1){
+         // Step 61: a defender's try came up empty before the ball reached the receiver — it carries on to him (each
+         // defender gets one try per pass). It used to end the play as incomplete with the ball still in the air.
+         for(const q of eligibleDef)if(catchOpportunity(q,ball,true))triedForBall.add(q.id);
         }else{flight=null;ball.flight=false;ball.height=0;return finish('incomplete',rec,true);}
        }
      }

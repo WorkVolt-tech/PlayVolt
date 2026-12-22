@@ -3,7 +3,7 @@ import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
 import {simulatePlay} from './specialTeams';
 import type {Athlete} from './simulation';
-import {MISSED_READ_WINDOW,planMotion,MOTION_YPS,MOTION_ROTATE,MOTION_READ_TICKS,TICK_SECONDS as TICK_S,hardCountUsed,HARD_COUNT_DEFENSE,HARD_COUNT_OFFENSE,snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {CONTEST_RADIUS,MISSED_READ_WINDOW,planMotion,MOTION_YPS,MOTION_ROTATE,MOTION_READ_TICKS,TICK_SECONDS as TICK_S,hardCountUsed,HARD_COUNT_DEFENSE,HARD_COUNT_OFFENSE,snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -389,7 +389,7 @@ describe('selfish play (Step 53)',()=>{
   // (ball-tracking receivers, man/zone coverage, catch gather, QB reads), and for Step 57 (interception pursuit,
   // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
   // progress, end-around path), and for Step 59 (alignment variety, hash finalizer, contain, stalk blocks, deep
-  // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call), which deliberately change play.
+  // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call; Step 61: passes reach their receiver), which deliberately change play.
   const m=start(),gold=['a3b6f85922c1f9b8','26b26401535bbd04','781e70a1ff4871bf','5de954fde87c9ad5','46f6fc58488640ca','70f5dc97b50cf46a'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
@@ -691,5 +691,21 @@ describe('sacks (Step 60)',()=>{
   const m={...start(),lineToGain:start().ball+10},rate=(defense:'blitz'|'zone'|'man')=>{let n=0;for(let seed=1;seed<=120;seed++)if(simulatePlay(m,'short-pass',defense,seed,{alignmentSeed:seed}).events.some(e=>e.kind==='sack'))n++;return n/120;};
   const blitz=rate('blitz'),zone=rate('zone');
   expect(blitz).toBeGreaterThan(.02);expect(blitz).toBeLessThan(.14);expect(zone).toBeLessThan(blitz);
+ },60000);
+});
+describe('passing game, third pass (Step 61)',()=>{
+ const ath=(id:string,team:'home'|'away',x:number,y:number,vx=0,vy=0)=>({id,team,role:id.startsWith('O')?'WR':'CB',x,y,vx,vy,rating:{speed:70,acceleration:70,strength:60,skill:70}} as Athlete);
+ it('near the catch point the intended receiver and a defender contest the same spot instead of shoving apart',()=>{
+  const r=ath('O9','home',36,44),d=ath('D9','away',36.4,44.2);separatePlayers([r,d],null,{id:'O9',to:{x:36.2,y:44.1}});
+  expect(Math.hypot(r.x-d.x,r.y-d.y)).toBeLessThan(.5);
+  const r2=ath('O9','home',36,44),d2=ath('D9','away',36.4,44.2);separatePlayers([r2,d2],null,{id:'O9',to:{x:36+CONTEST_RADIUS+2,y:44}});
+  expect(Math.hypot(r2.x-d2.x,r2.y-d2.y)).toBeGreaterThan(1);
+ });
+ it('a receiver who must turn hard to reach the ball goes full speed; one already heading there paces himself',()=>{
+  expect(arrivalScale(ath('O9','home',30,20,0,7),{x:33,y:20},1)).toBe(1);
+  expect(arrivalScale(ath('O9','home',30,20,7,0),{x:33,y:20},1)).toBeLessThan(1);
+ });
+ it('short passes against deep coverage are mostly completed underneath (the ball no longer dies in the air)',()=>{
+  const r=sample('short-pass','deep-coverage',120);expect(r.incomplete).toBeLessThan(.5);expect(r.avg).toBeGreaterThan(4); // 43% now; 59% if a defender's empty try still ends the pass
  },60000);
 });

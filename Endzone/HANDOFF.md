@@ -580,6 +580,16 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-22 — Passes reach their receiver (Step 61)
+- `shared/simulation.ts` changes:
+  - `triedForBall`: an empty defender try before the ball reaches the receiver lets the pass continue;
+  - `arrivalScale`: full effort when turning more than 60°;
+  - `separatePlayers(..., contest)` with `CONTEST_RADIUS`;
+  - QB `openness` ranks by `arriving` (separation − flight time × `FLIGHT_CLOSE_YPS`); the throw/hold gate uses raw separation.
+- Realism 54.90 (guard < 60).
+- Next hotspots: end-around / jet sweep vs blitz; counter-run losses.
+- Tested: vitest 440/440, `npm run build`, continuity browser fixture.
+
 ### 2026-12-21 — Kicks, interception reset, snap, QB facing (Step 60b, owner reports)
 - `shared/specialTeams.ts`: `availableAttacks` offers punt and field goal on every scrimmage down.
 - `shared/coachPlayAI.ts`: end-of-half field goal.
