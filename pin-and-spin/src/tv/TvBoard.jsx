@@ -6,7 +6,7 @@ import { Peg, PegRow } from '../components/Peg.jsx';
 import { PlayerAvatar } from '../components/PlayerAvatar.jsx';
 import { formatClock, guessLimit, inTurnOrder, isSimultaneous, ordinal, playerProgress, winLeaders, codeSlots } from '../game/selectors.js';
 import { tvGrid } from './tvGrid.js';
-import { WinsBadge } from '../components/WinsBadge.jsx';
+import { PlayerNameWithWins } from '../components/WinsBadge.jsx';
 import { cosmeticStyle, normalizeCosmetics } from '../cosmetics.js';
 
 
@@ -95,7 +95,7 @@ export function TvBoard({ game, remainingMs }) {
           <header>
             {lane.order && <span className="turn-no" title={`Plays ${ordinal(lane.order)}`}>{lane.order}</span>}
             <PlayerAvatar player={lane.player} />
-            <strong>{lane.player.name}<WinsBadge player={lane.player} leaders={leaders} /></strong>
+            <strong><PlayerNameWithWins player={lane.player} leaders={leaders} /></strong>
             <small>{status}</small>
           </header>
           <ol>

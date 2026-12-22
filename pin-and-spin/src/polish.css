@@ -341,15 +341,15 @@ input[type=email]:focus,input[type=password]:focus{border-color:var(--volt)}
 .tv-mode{display:flex;align-items:center;gap:1.4vw}
 .tv-mode .patterned-peg{width:clamp(44px,4vw,80px);height:clamp(44px,4vw,80px);max-width:none;flex:none}
 .tv-mode strong{display:block;font:700 clamp(22px,2.2vw,46px) 'Space Grotesk',sans-serif}
-.tv-mode span{font-size:clamp(14px,1.3vw,26px);color:var(--sub)}
+.tv-mode>div>span{font-size:clamp(14px,1.3vw,26px);color:var(--sub)}
 .tv-players{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(104px,8.3vw,230px),1fr));gap:1vw}
 .tv-player{display:flex;flex-direction:column;align-items:center;gap:.6vw;padding:1.2vw .6vw;border-radius:22px;background:linear-gradient(135deg,#24203f,#14132c);border:1px solid #4b3d68;animation:slide-in .4s cubic-bezier(.2,.9,.3,1.2) backwards}
 .tv-player .avatar-lg{width:clamp(48px,4.4vw,100px);height:clamp(48px,4.4vw,100px)}
 .tv-player .avatar-lg b{font-size:clamp(22px,2.2vw,46px)}
 .tv-player strong{font-size:clamp(15px,1.3vw,30px);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tv-player span{font-size:clamp(11px,.95vw,20px);font-weight:900;letter-spacing:.1em;color:var(--sub)}
+.tv-player>span{font-size:clamp(11px,.95vw,20px);font-weight:900;letter-spacing:.1em;color:var(--sub)}
 .tv-player.ready{border-color:#4fc28b;box-shadow:0 0 24px #4fc28b30}
-.tv-player.ready span{color:var(--pin)}
+.tv-player.ready>span{color:var(--pin)}
 .tv-player.away{border-style:dashed;border-color:#ff9a6a88}
 .tv-player.empty{border-style:dashed;background:transparent;opacity:.6}
 .tv-empty-seat{display:grid;place-items:center;width:clamp(56px,5.5vw,116px);height:clamp(56px,5.5vw,116px);border-radius:50%;border:2px dashed #8c6bb5;color:#c9a6f5;font-size:clamp(24px,2.4vw,50px)}
@@ -705,9 +705,8 @@ html.tv-fit .tv-top .brand{font-size:clamp(22px,2vw,44px)}
 .code-row{min-height:54px;padding:6px 10px}
 .code-slots .tiny-peg{width:38px;height:38px}
 .code-slot{min-width:40px;min-height:40px}
-/* The dock: colors + Clear/Submit stay pinned to the bottom of the screen while you scroll. */
-.guess-dock{position:sticky;bottom:0;z-index:5;margin:0 -14px;padding:10px 14px max(12px,env(safe-area-inset-bottom));
-  background:linear-gradient(180deg,#1c1830f0,#15122bfa);border-top:1px solid #3d3058;border-radius:0 0 20px 20px;backdrop-filter:blur(6px)}
+.guess-dock{margin:0 -14px;padding:10px 14px max(12px,env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,#1c1830f0,#15122bfa);border-top:1px solid #3d3058;border-radius:0 0 20px 20px}
 .guess-dock .color-palette{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:10px}
 .guess-dock .color-palette.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .guess-dock .color-choice{min-height:0;padding:6px 2px;gap:3px;border-radius:12px}
@@ -753,10 +752,15 @@ html.tv-fit .tv-top .brand{font-size:clamp(22px,2vw,44px)}
 .peek-tag{font-size:13px;margin-left:6px;filter:drop-shadow(0 0 6px #ffd76a80)}
 .classic-note{margin:-6px 0 12px;font-size:12px;line-height:1.45;color:#d9b8ff;background:#2a2048;border:1px solid #4b3d68;border-radius:10px;padding:8px 10px}
 .colors-note{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-/* Rounds won in this room (WinsBadge.jsx) */
-.wins-badge{display:inline-flex;align-items:center;gap:1px;margin-left:5px;padding:0 5px;border-radius:999px;background:#2a2048;border:1px solid #4b3d68;font-size:11px;font-weight:800;line-height:16px;color:#e2c8ff;white-space:nowrap;vertical-align:middle}
+/* Keep the win count outside the part of the name that can be clipped. */
+.player-name-with-wins{display:inline-flex;align-items:center;max-width:100%;min-width:0;vertical-align:middle}
+.player-name-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.wins-badge{display:inline-flex;flex:none;align-items:center;gap:1px;margin-left:5px;padding:0 5px;border-radius:999px;background:#2a2048;border:1px solid #4b3d68;font-size:11px;font-weight:800;line-height:16px;color:#e2c8ff;white-space:nowrap;vertical-align:middle}
 .wins-badge.leads{background:linear-gradient(115deg,#6b4a00,#a77b06);border-color:#ffd25a;color:#fff6d6}
-.leader-line{margin:0 0 10px;font-size:13px;font-weight:700;color:#ffe08a}
+.leader-line{margin:0 0 10px;min-width:0;font-size:13px;font-weight:700;color:#ffe08a}
+.leader-names{overflow-wrap:anywhere}
+.leader-wins{display:inline-block;white-space:nowrap}
 .tvb-head .leader-line,.tv-lobby .leader-line{font-size:clamp(14px,1.6vw,22px);margin:0}
 .mini-head .wins-badge{margin-left:2px;padding:0 3px;font-size:9px;line-height:13px;flex:0 0 auto}
 .tv-mode .leader-line{margin-left:auto;align-self:center}

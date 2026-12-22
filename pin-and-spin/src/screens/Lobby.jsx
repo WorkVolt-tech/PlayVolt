@@ -6,7 +6,7 @@ import { PlayerAvatar } from '../components/PlayerAvatar.jsx';
 import { play } from '../sound/sfx.js';
 import { ShowOnTv } from './ShowOnTv.jsx';
 import { InviteFriends } from '../social/InviteFriends.jsx';
-import { WinsBadge, LeaderLine } from '../components/WinsBadge.jsx';
+import { PlayerNameWithWins, LeaderLine } from '../components/WinsBadge.jsx';
 import { winLeaders } from '../game/selectors.js';
 
 // Waiting room: code/invite, chosen mode, players and ready/start controls.
@@ -50,7 +50,7 @@ export function Lobby({ game, busy, act, pairTv, signedIn, onCopy, onShare, onRe
       <div className="player-list">
         {activePlayers.map((player, index) => <div className="player-item" key={player.id}>
           <PlayerAvatar player={player} />
-          <div className="player-info"><div className="player-name">{player.name}{player.id === game.me ? ' (YOU)' : ''}<WinsBadge player={player} leaders={leaders} /></div>
+          <div className="player-info"><div className="player-name"><PlayerNameWithWins player={player} leaders={leaders} suffix={player.id === game.me ? ' (YOU)' : ''} /></div>
             <div className="player-description">{player.id === game.hostId ? <span className="host-badge">★ HOST</span> : 'PLAYER ' + player.seat}{relay && (relayTeam(player, index) === 0 ? ' · TEAM BLUE' : ' · TEAM GOLD')}</div>
             {relay && host && <select className="relay-team-picker" aria-label={`Team for ${player.name}`}
                 disabled={busy} value={player.relayTeamChoice ?? 'auto'}

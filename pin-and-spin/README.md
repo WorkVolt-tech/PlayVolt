@@ -250,10 +250,12 @@ screen (sound without a click, no "Start sound" button). GitHub builds it on eve
 that folder and publishes the install file; download links `/app` (live) and `/app-preview`
 (preview branches) are in `public/_redirects`. See `firetv/README.md` for sideloading.
 
+Win badges on the results and ready screens stay visible when names are shortened to fit.
+
 **Compact layout:** the home menu fits one screen (Create/Join full width, the rest in a
 two-column grid; on computers the logo sits left of the menu). While guessing, the color
-picker and Clear/Submit sit in a dock pinned to the bottom of the screen (`.guess-dock`), so
-they are always in reach; the general rules live under ⓘ instead of under the board.
+picker and Clear/Submit stay below the guess rows and scroll with the board.
+The general rules live under ⓘ.
 With many players the mini boards slide sideways on phones (faded edge + "Swipe to see all N
 players", and the row slides to whoever's turn it is); on computers the game screen is wider
 and the mini boards wrap into rows, so all 10 show at once.
@@ -297,6 +299,7 @@ with a display-token snapshot. Player-only actions are passed in from `screens/`
 - `backend/migrations/` holds later changes, applied in order after `schema.sql`:
   `002_shared_domino_login.sql` (optional Dekabess account login, recorded from Game DB)
   `003_host_kick_presence.sql` (host can remove players, AWAY status, host handover)
+  `034_host_handoff_ready.sql` (an inherited lobby host is automatically ready)
   and `004_realtime_room_signal.sql` (instant-update signal).
   Any database change must be added here too, so the tests keep matching production.
 - `backend/index.ts` is the deployed `pin-and-spin` Edge Function source. It uses
