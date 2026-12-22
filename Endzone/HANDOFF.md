@@ -588,7 +588,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
   - QB `openness` ranks by `arriving` (separation − flight time × `FLIGHT_CLOSE_YPS`); the throw/hold gate uses raw separation.
 - Realism 54.90 (guard < 60).
 - Next hotspots: end-around / jet sweep vs blitz; counter-run losses.
-- Tested: vitest 440/440, `npm run build`, continuity browser fixture.
+- Tested: vitest 440/440, `npm run build`, continuity browser fixture. CI run 51147858802 green on 5be6747, including the Pages preview.
 
 ### 2026-12-21 — Kicks, interception reset, snap, QB facing (Step 60b, owner reports)
 - `shared/specialTeams.ts`: `availableAttacks` offers punt and field goal on every scrimmage down.
