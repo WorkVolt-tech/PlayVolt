@@ -2,6 +2,7 @@ import {snapFormation,FIELD_WIDTH,FORWARD_DIVE_TICKS,type Frame,type SimEvent} f
 import type {Match,Settlement} from '../shared/football';
 import {kickoffFormation} from '../shared/specialTeams';
 import {sampleSpriteTimings,type SpriteTimings} from './athleteMotion';
+import {alignQuarterbackRelease,quarterbackTimings,type QuarterbackTiming} from './quarterbackMotion';
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
 export function sampleFrame(frames:readonly Frame[],tick:number):Frame{
  if(!frames.length)throw new Error('EMPTY_REPLAY');
@@ -20,7 +21,7 @@ export function sampleFrame(frames:readonly Frame[],tick:number):Frame{
  return {tick,players,ball:{x:carrier?.x??lerp(a.ball.x,b.ball.x,t),y:carrier?.y??lerp(a.ball.y,b.ball.y,t),holder,height:carrier?.elevation??lerp(a.ball.height??0,b.ball.height??0,t),flight:!holder&&(t<.5?a.ball.flight:b.ball.flight),loose:!holder&&(t<.5?a.ball.loose:b.ball.loose)}};
 }
 
-export type PresentationFrame=Frame&{spriteTimings?:SpriteTimings;contactProgress?:number;carrierDiveProgress?:number;missRecovery?:Record<string,{progress:number;angle:number}>};
+export type PresentationFrame=Frame&{spriteTimings?:SpriteTimings;quarterbacks?:Record<string,QuarterbackTiming>;contactProgress?:number;carrierDiveProgress?:number;missRecovery?:Record<string,{progress:number;angle:number}>};
 export const TACKLE_TAIL_TICKS=6;
 export function terminalTackle(frame:Frame|undefined){
  if(!frame)return undefined;
@@ -35,14 +36,16 @@ export function presentationEnd(frames:readonly Frame[]|undefined,endReason?:Sim
  const dive=terminalForwardDive(last);
  return last?last.tick+(endReason==='touchback'?TOUCHBACK_TAIL_TICKS:terminalTackle(last)?TACKLE_TAIL_TICKS:dive?Math.max(2,(dive.moveStart??last.tick)+FORWARD_DIVE_TICKS-last.tick+2):0):0;
 }
-export function samplePresentationFrame(frames:readonly Frame[],tick:number):PresentationFrame{
+export function samplePresentationFrame(frames:readonly Frame[],tick:number,events?:readonly SimEvent[]):PresentationFrame{
  const frame=sampleFrame(frames,tick),last=frames.at(-1)!;
  // Use the authoritative contact frame as the anchor. No gameplay positions,
  // ball holder, event timestamps or match clock are altered by this tail.
  if(tick>=last.tick&&terminalTackle(last))return {...last,contactProgress:Math.max(0,Math.min(1,(tick-last.tick)/TACKLE_TAIL_TICKS))};
  const dive=terminalForwardDive(last);
  if(tick>=last.tick&&dive)return {...last,carrierDiveProgress:Math.min(1,(tick-(dive.moveStart??last.tick))/FORWARD_DIVE_TICKS)};
- return snapFlight(frames,tick,{...frame,missRecovery:sampleMissRecovery(frames,frame),spriteTimings:sampleSpriteTimings(frames,frame)});
+ const aligned=alignQuarterbackRelease(frames,frame,tick,events);
+ const display=snapFlight(frames,tick,{...aligned,missRecovery:sampleMissRecovery(frames,frame),spriteTimings:sampleSpriteTimings(frames,frame)});
+ return {...display,quarterbacks:quarterbackTimings(frames,display,events,SNAP_TICKS)};
 }
 
 /**

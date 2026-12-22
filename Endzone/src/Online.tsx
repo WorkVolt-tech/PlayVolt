@@ -100,7 +100,7 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
  const activePlay=play?.round===round?play:null;
  const nextSpot=touchbackReadyField(activePlay?.after,completed);
  const replayTick=tick-flow.lead;
- const frame=activePlay?(flow.shiftFrame(tick)??(completed?flow.reset??nextSpot?.frame:null)??samplePresentationFrame(activePlay.replay.frames,replayTick)):nextSpot?.frame??(match?initialPresentationFrame(match):null);
+ const frame=activePlay?(flow.shiftFrame(tick)??(completed?flow.reset??nextSpot?.frame:null)??samplePresentationFrame(activePlay.replay.frames,replayTick,activePlay.replay.events)):nextSpot?.frame??(match?initialPresentationFrame(match):null);
  flow.show(frame);
  const display=activePlay&&!completed?activePlay.before:match;
  const event=(activePlay?flow.preSnapEvent(tick):null)??activePlay?.replay.events.filter(e=>e.tick<=replayTick).at(-1);

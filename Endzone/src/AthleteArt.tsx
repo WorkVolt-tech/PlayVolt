@@ -2,7 +2,7 @@ import React,{useId} from 'react';
 import type {GearAppearance} from '../shared/equipment';
 import type {ArmPose,LegPose,XY} from './athleteMotion';
 
-type Props={home:boolean;big:boolean;gear:GearAppearance;skin:string;arms:ArmPose[];legs:LegPose[];head:XY;shoulderX:number;hipX:number;horizontal:number;handOpen?:boolean};
+type Props={home:boolean;big:boolean;gear:GearAppearance;skin:string;arms:ArmPose[];legs:LegPose[];head:XY;shoulderX:number;hipX:number;horizontal:number;handOpen?:boolean;headRotation?:number};
 function blend(color:string,target:number,weight:number){
  const normalized=/^#[0-9a-f]{6}$/i.test(color)?color:'#8494a8';
  const raw=parseInt(normalized.slice(1),16);
@@ -10,7 +10,7 @@ function blend(color:string,target:number,weight:number){
 }
 const angle=(a:XY,b:XY)=>Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
 const line=(a:XY,b:XY,c:XY)=>`M${a.x} ${a.y} Q${b.x} ${b.y} ${c.x} ${c.y}`;
-export function AthleteArt({home,big,gear,skin,arms,legs,head,shoulderX,hipX,horizontal,handOpen=false}:Props){
+export function AthleteArt({home,big,gear,skin,arms,legs,head,shoulderX,hipX,horizontal,handOpen=false,headRotation=0}:Props){
  const uid=useId().replace(/[^a-zA-Z0-9_-]/g,'');
  const jersey=gear.jersey??(home?'#245dc6':'#c52e3b'),helmet=gear.helmet??'#20334e',pants=gear.pants??'#d8e0e8',gloves=gear.gloves??'#e9edf2',cleats=gear.cleats??'#152435',accent=gear['shoulder-pads']??'#ecf4fa';
  const grad=(name:string)=>`url(#${uid}-${name})`;
@@ -51,7 +51,7 @@ export function AthleteArt({home,big,gear,skin,arms,legs,head,shoulderX,hipX,hor
    </g>)}
    {gear['protective-gear']&&<path d="M-.45 -.39v.78" stroke={gear['protective-gear']} strokeWidth=".09" opacity=".9"/>}
   </g>
-  <g transform={`translate(${head.x} ${head.y})`}>
+  <g transform={`translate(${head.x} ${head.y}) rotate(${headRotation})`}>
    <ellipse rx=".60" ry={headW+.035} fill="#0b1523" stroke="#08131f" strokeWidth=".048"/>
    <ellipse cx="0" cy="0" rx=".545" ry={headW} fill={helmet} stroke={blend(helmet,255,.35)} strokeWidth=".038"/>
    <path d={`M-.46 -.18 Q-.38 ${-headW*.90} .15 ${-headW*.78} Q.37 -.28 .36 -.12 Q.11 -.34 -.46 -.18Z`} fill={blend(helmet,255,.40)} opacity=".52"/>

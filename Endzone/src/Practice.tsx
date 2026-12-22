@@ -45,7 +45,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const done=Boolean(run&&tick>=last);
  const nextSpot=touchbackReadyField(run?.settlement,done);
  const replayTick=tick-flow.lead;
- const frame=run?(flow.shiftFrame(tick)??(done?flow.reset??nextSpot?.frame:null)??samplePresentationFrame(run.replay.frames,replayTick)):initialPresentationFrame(current);
+ const frame=run?(flow.shiftFrame(tick)??(done?flow.reset??nextSpot?.frame:null)??samplePresentationFrame(run.replay.frames,replayTick,run.replay.events)):initialPresentationFrame(current);
  flow.show(frame);
  const penalty=run?.replay.result.kind==='penalty'?run.replay.result:null;
  const options=done&&run&&penalty&&!run.decision?penaltyOptions(run.before,penalty):null;

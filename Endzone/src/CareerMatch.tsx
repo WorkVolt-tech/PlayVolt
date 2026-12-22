@@ -83,7 +83,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  const replay=last&&last.replay.frames.length>0?last:null;
  const nextSpot=touchbackReadyField(replay?.after,Boolean(replay&&tick>=lastTick));
  const replayTick=tick-flow.lead;
- const frame=replay?(flow.shiftFrame(tick)??(tick>=lastTick?flow.reset??nextSpot?.frame:null)??samplePresentationFrame(replay.replay.frames,replayTick)):nextSpot?.frame??(match?initialPresentationFrame(match):null);
+ const frame=replay?(flow.shiftFrame(tick)??(tick>=lastTick?flow.reset??nextSpot?.frame:null)??samplePresentationFrame(replay.replay.frames,replayTick,replay.replay.events)):nextSpot?.frame??(match?initialPresentationFrame(match):null);
  flow.show(frame);
  const display=playing&&replay?replay.before:match;
  const event=(replay?flow.preSnapEvent(tick):null)??replay?.replay.events.filter(e=>e.tick<=replayTick).at(-1);

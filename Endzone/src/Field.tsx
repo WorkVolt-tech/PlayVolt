@@ -8,6 +8,7 @@ import {FIELD_WIDTH,FORWARD_DIVE_TICKS} from '../shared/simulation';
 import {direction,type Match,type Team} from '../shared/football';
 import {cameraCenter,playerKey} from './watchCamera';
 import {AthleteArt} from './AthleteArt';
+import {quarterbackPocketPose,quarterbackThrowPose,quarterbackReleasePoint} from './quarterbackMotion';
 import {facingAngle,blockLimbs,carrierDivePose,diveCatchPose,runLimbs,skinForPlayer,swimLimbs} from './athleteMotion';
 
 function GearMark({brand,x,y,size=.32}:{brand?:ManufacturerId;x:number;y:number;size?:number}){
@@ -27,6 +28,21 @@ export function Field({frame,match,full,label,followKey,sponsors}:{frame:Present
  const length=full?120:62,center=cameraCenter(frame,full,followKey);
  const left=full?-10:center-length/2;
  const ballView=ballPerspective(frame.ball);
+ // At release the drawn ball starts at the actual throwing hand, then
+ // immediately joins the recorded trajectory without moving the game ball.
+ let displayBall={x:frame.ball.x,y:frame.ball.y},releaseBlend=1;
+ if(frame.ball.flight&&!frame.ball.holder&&!frame.ball.loose){
+  for(const [id,timing] of Object.entries(frame.quarterbacks??{})){
+   if(timing.kind!=='pass'||frame.tick<timing.release||frame.tick>=timing.release+1.6)continue;
+   const qb=frame.players.find(p=>p.id===id&&!p.contactPose);if(!qb)continue;
+   const forward=direction(qb.team);
+   const pocket=quarterbackPocketPose(qb.vx,qb.vy,forward,frame.spriteTimings?.[id]?.gaitDistance??0);
+   const hand=quarterbackReleasePoint(qb,quarterbackThrowPose(0,timing.angle,forward,pocket));
+   releaseBlend=Math.max(0,Math.min(1,(frame.tick-timing.release)/1.6));
+   displayBall={x:hand.x+(frame.ball.x-hand.x)*releaseBlend,y:hand.y+(frame.ball.y-hand.y)*releaseBlend};break;
+  }
+ }
+
  const viewBox=[left,-3,length,FIELD_WIDTH+6].join(' ');
  return <svg className="endzone-field" role="img" aria-label={label} viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
   <defs><pattern id="turf" width="10" height={FIELD_WIDTH} patternUnits="userSpaceOnUse"><rect width="10" height={FIELD_WIDTH} fill="#226347"/><rect width="5" height={FIELD_WIDTH} fill="#286d4b"/></pattern></defs>
@@ -154,6 +170,13 @@ export function Field({frame,match,full,label,followKey,sponsors}:{frame:Present
      <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
     </g>;
    }
+   const qbTiming=frame.quarterbacks?.[p.id],forward=direction(p.team);
+   // Only pocket and real-pass poses use this clip. Contact, handoff, kick,
+   // receiver, evasive moves and a QB committed to a run use existing poses.
+   const qbAllowed=!!qbTiming&&p.role==='QB'&&!p.contactPose&&!move&&
+    (qbTiming.kind==='pass'?(!gesture||gesture==='throw'):qbTiming.kind==='snap'?(!gesture||receiving):carrier&&!gesture&&p.team===match.possession&&(p.x-match.ball)*forward<0);
+   const qp=qbAllowed?quarterbackPocketPose(p.vx,p.vy,forward,timing?.gaitDistance??0,qbTiming?.kind==='snap'):undefined;
+   const qbPose=qp&&qbTiming?.kind==='pass'?quarterbackThrowPose(frame.tick-qbTiming.release,qbTiming.angle,forward,qp,{...runLimbs(phase,speed>.18?stride:0,false),turn:facingAngle(p,forward,false)??(forward===1?0:180),head:{x:.11+Math.abs(Math.sin(phase))*stride*.025,y:0}}):qp;
    const gait=runLimbs(phase,moving?stride:0,carrier);
    const block=p.contactPose==='block'||p.contactPose==='blocked';
    const shedding=p.contactPose==='shed';
@@ -163,34 +186,34 @@ export function Field({frame,match,full,label,followKey,sponsors}:{frame:Present
    const swim=swimLimbs(contactAge,(p.id.charCodeAt(p.id.length-1)%2)?1:-1);
    const engage=block?blockLimbs(contactAge,p.contactPose==='blocked'):shedding?swim:null;
    const motion=engage??gait;
-   const arms=motion.arms.map((arm,i)=>{
+   const arms=qbPose?.arms??motion.arms.map((arm,i)=>{
     const side=i===0?-1:1;
     if(move==='stiff-arm')return {...arm,elbow:{x:.34,y:side*.94},hand:{x:i===0?1.85:.55,y:i===0?-1.05:.45}};
     if(p.contactPose==='strip')return {...arm,hand:{x:i===0?1.5:.85,y:i===0?-.24:.55}};
     if(gesture&&!engage)return {...arm,elbow:{x:((i===0?leftHand:rightHand)+arm.shoulder.x)*.40,y:side*.82},hand:{x:i===0?leftHand:rightHand,y:i===0?leftY:rightY}};
     return arm;
    });
-   const legs=kicking?[{hip:{x:-.27,y:-.27},knee:{x:-.61,y:-.37},foot:{x:-.87,y:-.43}},{hip:{x:-.27,y:.27},knee:{x:.36,y:.39},foot:{x:1.37,y:.25}}]:motion.legs;
-   const head={x:.11+bob*.25,y:0};
-   const turn=(move?(p.moveAngle??angle)+moveTurn:angle)+(shedding?swim.turn:stumble&&!move?25:miss?-25:recoveryAmount>0?18*recoveryAmount:0);
+   const legs=qbPose?.legs??(kicking?[{hip:{x:-.27,y:-.27},knee:{x:-.61,y:-.37},foot:{x:-.87,y:-.43}},{hip:{x:-.27,y:.27},knee:{x:.36,y:.39},foot:{x:1.37,y:.25}}]:motion.legs);
+   const head=qbPose?.head??{x:.11+bob*.25,y:0};
+   const turn=qbPose?.turn??((move?(p.moveAngle??angle)+moveTurn:angle)+(shedding?swim.turn:stumble&&!move?25:miss?-25:recoveryAmount>0?18*recoveryAmount:0));
    const size=move==='flip'?(1+.30*Math.sin(moveT*Math.PI))+' '+Math.max(.32,Math.abs(Math.cos(moveT*Math.PI*2))):move==='hurdle'||move==='leap'?'1.12 .9':recovering?'1.12 .88':miss?'1.12 .89':(1+Math.min(.12,(p.elevation??0)*.07));
    const ballHand=arms[1].hand;
-   return <g key={p.id} data-athlete={p.id} transform={`translate(${p.x} ${p.y})`}>
+   return <g key={p.id} data-athlete={p.id} data-qb-motion={qbPose?.stage} transform={`translate(${p.x} ${p.y})`}>
     <ellipse rx="1.05" ry=".75" fill="#092c20" opacity={jumping?.35:.55} transform="translate(.18 .22)"/>
     {followKey===playerKey(p)&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}
     {carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}
     <g transform={`translate(0 ${-jumpHeight}) rotate(${turn}) scale(${size})`}>
-     <AthleteArt home={home} big={big} gear={gear} skin={skin} arms={arms} legs={legs} head={head} shoulderX={-.10} hipX={-.36} horizontal={0} handOpen={block||shedding||receiving||recovering}/>
-     <GearMark brand={gear.brands?.helmet} x={head.x-.14} y={-.18}/>
+     <AthleteArt home={home} big={big} gear={gear} skin={skin} arms={arms} legs={legs} head={head} shoulderX={-.10} hipX={-.36} horizontal={0} headRotation={qbPose?.headRotation} handOpen={block||shedding||receiving||recovering||qbTiming?.kind==='snap'}/>
+     <g transform={qbPose?`rotate(${qbPose.headRotation} ${head.x} ${head.y})`:undefined}><GearMark brand={gear.brands?.helmet} x={head.x-.14} y={-.18}/></g>
      <GearMark brand={gear.brands?.jersey} x={-.25} y={-.53} size={.26}/><GearMark brand={sponsors?.[p.team]??undefined} x={-.25} y={.53} size={.25}/>
-     {carrier&&<g transform={`translate(${receiving||handoff?1.02:ballHand.x-.08} ${receiving||handoff?0:ballHand.y}) rotate(${receiving||handoff?90:0})`}><FootballGlyph scale={.83}/></g>}
+     {carrier&&<g transform={`translate(${qbPose?.ball.x??(receiving||handoff?1.02:ballHand.x-.08)} ${qbPose?.ball.y??(receiving||handoff?0:ballHand.y)}) rotate(${qbPose?.ballAngle??(receiving||handoff?90:0)})`}><FootballGlyph scale={.83}/></g>}
     </g>
     {(stumble||miss)&&<path d="M-1.3 -.65l-.35 -.23 M-1.4 0h-.4 M-1.3 .65l-.35 .23" stroke="#f4e4c0" strokeWidth=".18" opacity=".75"/>}
     <text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{p.role}</text>
    </g>;
   })}
-  {!frame.ball.holder&&ballView.airborne&&<ellipse cx={frame.ball.x} cy={frame.ball.y} rx={.48*ballView.shadowScale} ry={.26*ballView.shadowScale} fill="#102b1d" opacity={ballView.shadowOpacity}/>}
-  {!frame.players.some(p=>p.id===frame.ball.holder)&&<g transform={`translate(${frame.ball.x} ${frame.ball.y-ballView.offset})`}><FootballGlyph scale={ballView.scale} flight={frame.ball.flight}/></g>}
+  {!frame.ball.holder&&ballView.airborne&&<ellipse cx={displayBall.x} cy={displayBall.y} rx={.48*ballView.shadowScale} ry={.26*ballView.shadowScale} fill="#102b1d" opacity={ballView.shadowOpacity}/>}
+  {!frame.players.some(p=>p.id===frame.ball.holder)&&<g transform={`translate(${displayBall.x} ${displayBall.y-ballView.offset*releaseBlend})`}><FootballGlyph scale={.83+(ballView.scale-.83)*releaseBlend} flight={frame.ball.flight&&releaseBlend>.15}/></g>}
   {frame.ball.loose&&<g><circle cx={frame.ball.x} cy={frame.ball.y} r={1.1+.4*Math.abs(Math.sin(frame.tick))} fill="none" stroke="#ffcc55" strokeWidth=".24" strokeDasharray=".5 .3"/><text x={frame.ball.x} y={frame.ball.y-1.8} fontSize="1.1" fontWeight="bold" textAnchor="middle" fill="#fff2b3" stroke="#183128" strokeWidth=".14" paintOrder="stroke">!</text></g>}
  </svg>;
 }
