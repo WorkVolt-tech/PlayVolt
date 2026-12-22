@@ -588,7 +588,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
   - `offenseOf` falls back to the team with an offensive line.
 - `src/playback.ts`: `ballAtTheSnap`, `SNAP_TICKS`, snap flight in `samplePresentationFrame`. `initialPresentationFrame` sets the ball at the center; `usePlayContinuity` uses it for the set and motion frames.
 - `src/athleteMotion.ts` `facingAngle` is used by Field.
-- Tested: vitest 437/437, `npm run build`, continuity browser fixture.
+- Tested: vitest 437/437, `npm run build`, continuity browser fixture. CI run 50945559072 green on d09f357, including the Pages preview.
 
 ### 2026-12-21 — Sacks (Step 60)
 - `MISSED_READ_WINDOW` = 2.5 in `qbReadPlan`; `hotReadSpotted` base lowered to 0.6.
