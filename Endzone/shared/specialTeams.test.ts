@@ -115,7 +115,7 @@ describe('live blocked kick returns',()=>{
    if(recovery){expect(recovery.tick).toBeGreaterThan(blocked.tick);expect(returned).toBeDefined();}
   }
   expect(blocks).toBeGreaterThan(0);expect(returns).toBeGreaterThan(0);
- });
+ },30000); // ~1.3 s locally; CI runners are several times slower than the 5 s default allows
  it('settles a kicking-side advance as ordinary fourth-down yardage, not an automatic first down',()=>{
   const m={...exhibitionStart(),down:4 as const,ball:55,lineToGain:60};
   expect(settle(m,{kind:'dead-ball',spot:58,elapsed:4}).outcome).toBe('turnover-on-downs');

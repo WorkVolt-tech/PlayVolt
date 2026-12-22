@@ -138,5 +138,5 @@ describe('continuous on-field action between plays',()=>{
   }
   expect(found).toBeGreaterThan(0);
   const same=initialPresentationFrame(m);expect(matchToTargets(same,same)).toBe(same);
- });
+ },30000); // searches up to 600 plays for interceptions — slow CI runners exceed the 5 s default
 });
