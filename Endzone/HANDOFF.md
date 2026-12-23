@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-22 — Lunge reach (Step 65)
+- `LUNGE_REACH` = 3.
+- End-around explosives are now realistic, but losses are ~40% (open; the alignment needs a redesign — see AGENTS for what was tried).
+- `shared/forwardDive.test.ts` strip test no longer needs a facemask on the same play.
+- Realism 24.50 (guard < 28).
+- Tested: vitest 454/454, `npm run build`, continuity browser fixture.
+
 ### 2026-12-22 — Jet sweep on jet motion (Step 64)
 - `planMotion` returns `jet` for jet sweeps. Motion kind `jet` uses `JET_DEPTH` / `JET_MESH_GAP` and keeps full speed at the snap.
 - No standing special alignment for the jet any more.

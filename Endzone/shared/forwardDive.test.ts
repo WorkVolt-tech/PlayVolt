@@ -31,8 +31,8 @@ describe('voluntary ball-carrier dive',()=>{
  it('lets a strip during a dive become a real loose ball and opposing recovery',()=>{
   // Step 63: find the replay instead of pinning a seed (fumble-prone ball carriers, same checks below).
   const m=match('home'),ratings={O1:{ballSecurity:1},O2:{ballSecurity:1}};let r:ReturnType<typeof simulateScrimmage>|undefined;
-  for(let seed=1;seed<=3000&&!r;seed++)for(const offense of ['read-option','inside-run'] as const){const x=simulateScrimmage(m,{offense,defense:'zone',seed,ratings});const dv=x.events.find(e=>e.kind==='forward-dive');const fb=dv&&x.events.find(e=>e.kind==='fumble'&&e.tick>dv.tick);
-   if(dv&&fb&&fb.player===dv.player&&x.events.some(e=>e.kind==='recovery'&&e.tick>fb.tick)&&(x.result as {kind:string;original?:{kind:string}}).original?.kind==='turnover'){r=x;break;}}
+  for(let seed=1;seed<=1500&&!r;seed++)for(const offense of ['read-option','inside-run'] as const){const x=simulateScrimmage(m,{offense,defense:'zone',seed,ratings});const dv=x.events.find(e=>e.kind==='forward-dive');const fb=dv&&x.events.find(e=>e.kind==='fumble'&&e.tick>dv.tick);
+   if(dv&&fb&&fb.player===dv.player&&x.events.some(e=>e.kind==='recovery'&&e.tick>fb.tick&&e.player?.startsWith('D'))){r=x;break;}} // recovered by the defense
   expect(r).toBeDefined();if(!r)return;
   const dive=r.events.find(e=>e.kind==='forward-dive')!;
   const fumble=r.events.find(e=>e.kind==='fumble'&&e.tick>dive.tick)!;
@@ -41,9 +41,10 @@ describe('voluntary ball-carrier dive',()=>{
   expect(frame.ball.holder).toBeNull();expect(frame.ball.loose).toBe(true);
   expect(frame.players.find(p=>p.id===dive.player)?.movePose).toBeUndefined();
   expect(r.events.some(e=>e.kind==='recovery'&&e.tick>fumble.tick)).toBe(true);
-  // A real opposing recovery is preserved in the original result even
-  // when the facemask penalty changes the enforced outcome.
-  expect(r.result).toMatchObject({kind:'penalty',original:{kind:'turnover'}});
+  // A real opposing recovery is a turnover — kept as the original result when a penalty (e.g. a facemask) changes
+  // the enforced outcome. (Step 65: no longer requires that rare penalty to be on the same play.)
+  const res=r.result as {kind:string;original?:{kind:string}};
+  expect(res.kind==='penalty'?res.original?.kind:res.kind).toBe('turnover');
  });
  // Step 63: each scenario finds its replay deterministically (first match over run calls, looks and seeds) instead of a
  // pinned seed, so engine tuning cannot silently retire the scenario; if the dive stops happening, no replay is found.

@@ -295,8 +295,8 @@ export function tackleReach(carrier:Athlete,defender:Athlete){
  const pace=Math.hypot(defender.vx,defender.vy);
  return distance<=1.25?'normal':distance<=1.9&&closing>=3.5?'dive':distance<=LUNGE_REACH&&closing>=0&&pace>=5?'dive':null;
 }
-/** Step 62: how far a trailing defender at full speed can lunge for a shoestring tackle (yd). */
-export const LUNGE_REACH=2.4;
+/** Step 62: how far a trailing defender at full speed can lunge for a shoestring tackle (yd). Step 65: 2.4 → 3 — trailers hovered at 2.5 yd for 30 ticks behind breakaways. */
+export const LUNGE_REACH=3;
 export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=false,moveModifier=0){
  const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?.16:0)-moveModifier-((carrier.elevation??0)>.4&&dive?.12:0)+(carrier.landingUntil!==undefined?.08:0)+matchSkillRank(defender.rating.skills,'Sure Tackle')*.025-matchSkillRank(carrier.rating.skills,'Bulldozer')*.018,.15,.9);
  const made=roll<chance;

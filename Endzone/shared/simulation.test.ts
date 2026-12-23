@@ -390,7 +390,7 @@ describe('selfish play (Step 53)',()=>{
   // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
   // progress, end-around path), and for Step 59 (alignment variety, hash finalizer, contain, stalk blocks, deep
   // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call; Step 61: passes reach their receiver; Step 62: lunge tackles, squeezing past blocks), which deliberately change play.
-  const m=start(),gold=['bd7d9c42256af658','6aa1a401ea5a8df6','e7ca71cfc261a3be','7edbdacfdb7260ec','46f6fc58488640ca','0159c5ecd4c41d42'];
+  const m=start(),gold=['2a77999165a9bde1','d2b5a4da69c4b94f','e7ca71cfc261a3be','7edbdacfdb7260ec','46f6fc58488640ca','e08fa7ad7a6a1eee'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -726,7 +726,7 @@ describe('run game, open field and the pile (Step 62)',()=>{
   expect(c2.x).toBeLessThan(30); // a free defender is a wall: the carrier is pushed back
  });
  it('end-arounds against the blitz no longer break a long run a third of the time',()=>{
-  const r=sample('end-around','blitz',120);expect(r.big).toBeLessThan(.29); // 24% now; 32% without the lunge
+  const r=sample('end-around','blitz',120);expect(r.big).toBeLessThan(.2); // 12% with a 3 yd lunge (Step 65); 24% at 2.4 yd; 32% without the lunge
  },60000);
 });
 describe('zone run scheme (Step 63)',()=>{
