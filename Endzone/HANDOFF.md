@@ -580,6 +580,15 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-23 — Tackles finish at the carrier; chased runners run straight (Step 70)
+- Owner playtest: tackler looked yards away; chased runner ran diagonally.
+- Made dive: diver slides to `DIVE_CONTACT` (1 yd) over up to `DIVE_SLIDE_FRAMES` (4) frames (adds up to 0.4 s to the replay after the hit).
+- Carrier with only chasers and a clear lane runs straight downfield.
+- Cuts away from a defender in front are unchanged (limiting them hurt realism).
+- `GATHER_TICKS` corrected 8 → 4 (Step 69 committed the sweep value).
+- Realism 12.88 (guard < 15). Golden seed 42 re-pinned.
+- Tested: vitest 461/461, `npm run build`, continuity browser fixture.
+
 ### 2026-12-23 — Wrap-up at the catch (Step 69)
 - `tackleReach(carrier, defender, gathering)`; the sim passes `gathering` for `GATHER_TICKS` (4) after a catch (`caughtAt`).
 - YAC vs zone 8.5 → 5.8 yd; short pass vs zone avg 10.7.

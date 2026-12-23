@@ -301,7 +301,7 @@ export function tackleReach(carrier:Athlete,defender:Athlete,gathering=false){
  return distance<=1.25||distance<=1.9&&gathering?'normal':distance<=1.9&&closing>=3.5?'dive':distance<=LUNGE_REACH&&closing>=0&&pace>=5&&trailing>=TRAIL_LUNGE?'dive':null;
 }
 /** Step 62: how far a trailing defender at full speed can lunge for a shoestring tackle (yd). Step 65: 2.4 → 3 — trailers hovered at 2.5 yd for 30 ticks behind breakaways. */
-export const LUNGE_REACH=3,TRAIL_LUNGE=0,GATHER_TICKS=8;
+export const LUNGE_REACH=3,TRAIL_LUNGE=0,GATHER_TICKS=4,DIVE_CONTACT=1,DIVE_SLIDE_FRAMES=4;
 export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=false,moveModifier=0){
  const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?.16:0)-moveModifier-((carrier.elevation??0)>.4&&dive?.12:0)+(carrier.landingUntil!==undefined?.08:0)+matchSkillRank(defender.rating.skills,'Sure Tackle')*.025-matchSkillRank(carrier.rating.skills,'Bulldozer')*.018,.15,.9);
  const made=roll<chance;
@@ -800,6 +800,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        // Step 55: read the holes. Five lanes; bodies in the path (either team, blocked or not) count against a lane.
        const bodies=players.filter(q=>q!==p&&(q.x-p.x)*(turned?-d:d)>-.5&&(q.x-p.x)*(turned?-d:d)<8);
        const lane=[-6,-3,0,3,6].map(delta=>({x:p.x+(turned?-d:d)*7,y:clamp(p.y+delta,1,FIELD_WIDTH-1)}));
+       // Step 70: only chasers (nobody more than a yard in front) — run straight for the goal line instead of veering away
+       // from the man alongside (he cut up to 40° and gave the pursuit the angle).
+       const dir=turned?-d:d,chasedOnly=!forward.some(q=>(q.x-p.x)*dir>1),straight=lane[2];
+       if(chasedOnly&&!bodies.some(q=>segmentDistance(q,p,straight)<1.25)){step(p,straight,breakawayScale(p,threats));continue;}
        lane.sort((a,b)=>runLaneScore(b,forward,bodies,p)-runLaneScore(a,forward,bodies,p));step(p,lane[0],breakawayScale(p,threats));continue;
      }
      if(turned&&holder){step(p,pursuitPoint(p,holder),engaged.has(p.id)?.18:1);}
@@ -1080,6 +1084,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
            const kind=(carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&passing&&!attempted?'sack':'tackle';
            // Step 58: forward progress — a tackled carrier falls forward (never into the end zone).
            if(kind==='tackle'&&!forwardDiving(carrier)){const goal=forward>0?99.5:.5;carrier.x=forward>0?Math.min(goal,Math.max(carrier.x,carrier.x+fallForward(carrier,q,forward))):Math.max(goal,Math.min(carrier.x,carrier.x-fallForward(carrier,q,forward)));}
+           // Step 70: a diving tackler finishes the lunge — he slides into the carrier over a few frames (≤ 0.9 yd each)
+           // instead of being left frozen up to 3 yd short when the whistle goes.
+           if(reach==='dive')for(let k=0;k<DIVE_SLIDE_FRAMES&&dist(q,carrier)>DIVE_CONTACT;k++){const g=dist(q,carrier),s=Math.min(.9,g-DIVE_CONTACT);q.x+=(carrier.x-q.x)/g*s;q.y+=(carrier.y-q.y)/g*s;tick++;attach();frame();}
            return finish(kind,carrier);
          }
        }
