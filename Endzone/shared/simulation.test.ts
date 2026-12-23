@@ -769,3 +769,8 @@ describe('end-around on motion (Step 66)',()=>{
   expect(neg.reduce((a,b)=>a+b,0)/neg.length).toBeLessThan(.3); // ~23% now against zone, man and blitz; ~41% on the Step 65 engine
  },120000);
 });
+describe('quarterback reads deep zones (Step 67)',()=>{
+ it('play-action into zone coverage is no longer an interception one time in eight',()=>{
+  const r=sample('play-action','zone',120);expect(r.turnover).toBeLessThan(.09); // ~6% now; 12% when the QB expected 2 yd/s of closing
+ },60000);
+});

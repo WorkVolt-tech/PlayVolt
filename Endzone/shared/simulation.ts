@@ -455,7 +455,9 @@ export const CONTEST_RADIUS=2.5;
 /** Step 62: speed a carrier keeps each tick he squeezes past a blocked defender. */
 export const SQUEEZE_KEEP=.95,RUN_PUSH_MIN=.02;
 /** Step 61: the QB's read of how much separation a target loses per second the ball is in the air; pass speed (yd/s). */
-export const FLIGHT_CLOSE_YPS=2,PASS_SPEED=23;
+export const FLIGHT_CLOSE_YPS=3,PASS_SPEED=23; // Step 67: 2 → 3 (play-action vs zone threw 12% interceptions)
+/** Step 67: openness bonus per yard downfield when ranking targets (was 0.07 — it pulled the ball deep). */
+export const QB_DEPTH_BONUS=.02;
 export function separatePlayers(players:Athlete[],carrierId?:string|null,contest?:{id:string;to:Point}|null,occupied?:ReadonlySet<string>){
  // Opposing and friendly bodies cannot occupy the same centre; retain tackle reach.
  // Step 55: a ball carrier slides past his own teammates — the teammate is moved aside and the
@@ -632,7 +634,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    // Step 61: when choosing a target, defenders close while a long ball is in the air — count ~2 yd of separation lost
    // per second of flight. (Whether to throw at all still goes by the separation he sees.)
    const arriving=(p:Athlete)=>separation(p)-dist(passer,p)/PASS_SPEED*FLIGHT_CLOSE_YPS;
-   const openness=(p:Athlete)=>arriving(p)*(1+recognition*.045)+(p.x-m.ball)*d*.07;
+   const openness=(p:Athlete)=>arriving(p)*(1+recognition*.045)+(p.x-m.ball)*d*QB_DEPTH_BONUS;
    eligible.sort((a,b)=>openness(b)-openness(a));
    // Step 56 progression: with minOpen set, hold the ball while nobody has that much separation.
    if(minOpen>0&&separation(eligible[0])<minOpen)return false;

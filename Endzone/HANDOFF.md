@@ -580,6 +580,15 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-22 — QB reads deep zones (Step 67)
+- `FLIGHT_CLOSE_YPS` = 3, `QB_DEPTH_BONUS` = 0.02 (used in `openness`).
+- Play-action vs zone: 6% interceptions (was 12%).
+- Realism 17.41 (guard < 21).
+- Open:
+  - read-option keeps (~40% losses everywhere; two fixes tried, see AGENTS);
+  - short pass vs zone (catches too deep, long YAC tail).
+- Tested: vitest 457/457, `npm run build`, continuity browser fixture.
+
 ### 2026-12-22 — End-around on motion (Step 66)
 - `planMotion` returns `around` for end-arounds. The motion lane is at `AROUND_DEPTH` (5.5 yd) and keeps full speed at the snap.
 - Handoff window starts at tick 1.
