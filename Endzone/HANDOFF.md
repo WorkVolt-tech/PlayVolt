@@ -589,7 +589,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Open:
   - the blitz look leaves both inside receivers uncovered (Cover 1 tried: 12.31);
   - uncontested catches ~60–80%.
-- Tested: vitest 465/465, `npm run build`, continuity browser fixture.
+- Tested: vitest 465/465, `npm run build`, continuity browser fixture. CI run 51346928905 green on 64e0b79, including the Pages preview.
 
 ### 2026-12-23 — Read-option reads the end (Step 71)
 - Read key (`optionKey`): the widest front defender on the keep side, unblocked.
