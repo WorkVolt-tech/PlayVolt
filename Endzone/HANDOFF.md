@@ -586,7 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
   - `RegisteredMatchController.follow` is called on every `state` read; `nextDeadline` = 45 s if followed in the last 15 s, else 4 s.
   - A coach arriving mid-countdown gets 20 s.
   - Needs the online Worker redeploy (owner approval) to go live.
-- **Tested:** vitest 472/472, `npm run build`, browser fixtures `continuity-browser`, `autoplay-browser`, `delay-of-game-browser` (each with `ENDZONE_CHROME=/usr/bin/google-chrome node tests/<name>.mjs`).
+- **Tested:** vitest 472/472, `npm run build`, browser fixtures `continuity-browser`, `autoplay-browser`, `delay-of-game-browser` (each with `ENDZONE_CHROME=/usr/bin/google-chrome node tests/<name>.mjs`). CI run 51368408784 green on 490f11f, including the Pages preview.
 
 ### 2026-12-23 — Delay of game (Step 74)
 - Practice play clock at zero → `delay-of-game` (5 yd, down replayed) instead of an auto-snap (`Options.delayOfGame`).
