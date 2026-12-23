@@ -586,7 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Handoff window from tick 1.
 - Post-handoff path is flat to `JET_EDGE`.
 - Realism 29.99 (guard < 34).
-- Tested: vitest 454/454, `npm run build`, continuity browser fixture.
+- Tested: vitest 454/454, `npm run build`, continuity browser fixture. CI run 51220019511 green on a87bcc0, including the Pages preview.
 
 ### 2026-12-22 — Zone run scheme (Step 63)
 - `shared/simulation.ts`:
