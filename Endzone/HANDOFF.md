@@ -590,7 +590,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
   - inside run: 4.0 yd;
   - counter: 6% losses;
   - read-option: 10% losses.
-- Tested: vitest 452/452, `npm run build`, continuity browser fixture.
+- Tested: vitest 452/452, `npm run build`, continuity browser fixture. CI run 51218180344 green on aa81caf, including the Pages preview.
 
 ### 2026-12-22 — Run game: open field and the pile (Step 62)
 - `shared/simulation.ts`:
