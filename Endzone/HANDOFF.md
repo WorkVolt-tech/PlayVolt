@@ -585,7 +585,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - YAC vs deep coverage 12.7 → 10.2 yd; vs zone 10.2 → 8.5.
 - Realism 14.37 (guard < 17). Golden seed 99 re-pinned.
 - Open: short pass vs zone catches too deep (11.5 yd air median); read-option keeps.
-- Tested: vitest 458/458, `npm run build`, continuity browser fixture.
+- Tested: vitest 458/458, `npm run build`, continuity browser fixture. CI run 51284988878 green on 2e17f27, including the Pages preview.
 
 ### 2026-12-22 — QB reads deep zones (Step 67)
 - `FLIGHT_CLOSE_YPS` = 3, `QB_DEPTH_BONUS` = 0.02 (used in `openness`).
