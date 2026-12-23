@@ -587,7 +587,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Keep share 42%. RPO unchanged.
 - Realism 10.47 (guard < 12.5).
 - Open: play-action vs zone/blitz; end-around vs blitz.
-- Tested: vitest 463/463, `npm run build`, continuity browser fixture.
+- Tested: vitest 463/463, `npm run build`, continuity browser fixture. CI run 51343482153 green on 070be8a, including the Pages preview.
 
 ### 2026-12-23 — Tackles finish at the carrier; chased runners run straight (Step 70)
 - Owner playtest: tackler looked yards away; chased runner ran diagonally.
