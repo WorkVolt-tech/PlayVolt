@@ -585,7 +585,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - YAC vs zone 8.5 → 5.8 yd; short pass vs zone avg 10.7.
 - Realism 13.50 (guard < 16). Golden fingerprints re-pinned.
 - Open: read-option keeps; end-around vs blitz; play-action vs zone incompletions.
-- Tested: vitest 460/460, `npm run build`, continuity browser fixture.
+- Tested: vitest 460/460, `npm run build`, continuity browser fixture. CI run 51324532264 green on 3abbfae, including the Pages preview.
 
 ### 2026-12-23 — Head-on tackles (Step 68)
 - `tackleReach`: the 3-yd lunge (`LUNGE_REACH`) needs the carrier moving away from the defender (`TRAIL_LUNGE` = 0).
