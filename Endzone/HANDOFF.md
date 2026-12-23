@@ -585,7 +585,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Pre-snap fouls (false start, offside, delay of game) now return elapsed 0 with no `original`, so there's no phantom decline. `preSnapWhistle` in the simulation.
 - Practice waits on a penalty only when it can be declined.
 - Career/online play clocks unchanged (server-side; needs owner approval to redeploy).
-- Tested: vitest 471/471, `npm run build`, continuity browser fixture, `ENDZONE_CHROME=/usr/bin/google-chrome node tests/delay-of-game-browser.mjs` (~30 s).
+- Tested: vitest 471/471, `npm run build`, continuity browser fixture, `ENDZONE_CHROME=/usr/bin/google-chrome node tests/delay-of-game-browser.mjs` (~30 s). CI run 51361528368 green on 9a30df4, including the Pages preview.
 
 ### 2026-12-23 — Cover 1 behind the blitz (Step 73)
 - Blitz vs pass: `blitzMatch` pairs the four non-rushers with receivers nearest-first; the fifth plays deep middle. Run plays keep the old fits.
