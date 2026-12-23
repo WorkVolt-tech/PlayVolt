@@ -489,6 +489,9 @@ export function separatePlayers(players:Athlete[],carrierId?:string|null,contest
 }
 export type CatchStyle='normal'|'jump'|'one-hand'|'dive';
 export function passHeight(progress:number){const t=clamp(progress,0,1);return Math.max(.18,1.45*(1-t)+.18*t+1.65*Math.sin(Math.PI*t));}
+/** Step 72: base catch chance for a receiver (0.37 → 0.41; uncontested balls were caught ~60% of the time) and the
+ * depth of the outside routes on the short pass (9 → 7 yd: completions averaged ~17 yd against zone). */
+export const CATCH_BASE=.41,SHORT_OUT_DEPTH=7;
 export function catchOpportunity(p:Athlete,ball:Point&{height?:number},defense:boolean){
  const range=dist(p,ball),height=ball.height??.18,skill=(defense?p.rating.interception:p.rating.catching)??p.rating.skill;
  const fatigue=p.rating.fatigue??0,vertical=1.65+(p.elevation??0);
@@ -500,7 +503,7 @@ export function catchOpportunity(p:Athlete,ball:Point&{height?:number},defense:b
   else if(range<=2.3&&height<=.8&&fatigue<80&&Math.hypot(p.vx,p.vy)>=2&&(p.vx*(ball.x-p.x)+p.vy*(ball.y-p.y))>0){style='dive';penalty=.28;}
   else return null;
  }
- const chance=clamp((defense?.12:.37)+skill*.005-range*.11-penalty-fatigue*.0015+(p.rating.clutch??0)*.015,.04,.94);
+ const chance=clamp((defense?.12:CATCH_BASE)+skill*.005-range*.11-penalty-fatigue*.0015+(p.rating.clutch??0)*.015,.04,.94);
  return {player:p,style,chance,priority:skill*.012-range*.45+(p.elevation??0)*.35};
 }
 export function contestCatch(receiver:Athlete|Athlete[],defenders:Athlete[],ball:Point&{height?:number},roll:()=>number){
@@ -618,7 +621,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    if(hook&&p===hookReceiver){const depth=Math.min(8,t*7);return {x:clamp(m.ball+d*(t<1.35?depth:6.7),-8,108),y:center-16};}
    if(hook&&p===trailer)return {x:clamp(hookReceiver.x-d*2.8,-8,108),y:hookReceiver.y+3.5};
    const i=receivers.indexOf(p),side=i===0||i===2?-1:1;
-   const depth=i===2?6:i===3?5:9;
+   const depth=i===2?6:i===3?5:o.offense==='short-pass'?SHORT_OUT_DEPTH:9;
    const progress=Math.min(depth,t*6.8);
    // Step 57: on the short pass the routes settle after the break (hitches/outs, 1 yd/s); on play-action the two inside
    // receivers settle as checkdowns while the outside pair push deep (3.5 yd/s), as do all routes on other passes.

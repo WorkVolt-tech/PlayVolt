@@ -226,6 +226,9 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.2.9 — Surer hands (Step 72)
+- Receivers catch more of the open, catchable balls thrown to them, and the outside receivers on the quick short pass run 7-yard routes instead of 9.
+
 ## 0.2.8 — A real read-option (Step 71)
 - The defensive end on the keep side is left unblocked and either crashes on the running back or stays home. The quarterback reads him: he hands off when the end stays home and keeps it around the edge when the end crashes.
 

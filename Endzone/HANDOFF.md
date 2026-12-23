@@ -580,6 +580,17 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-23 — Surer hands, shorter short routes (Step 72)
+- `CATCH_BASE` 0.41 (was 0.37) in `catchOpportunity`.
+- `SHORT_OUT_DEPTH` 7 (was 9): outside routes on the short pass.
+- Play-action vs zone ~41% incomplete (was 51%).
+- Realism 10.00 (guard < 12). Golden fingerprints re-pinned.
+- Higher catch bases need shorter completions first: each 0.04 adds ~1 realism point today.
+- Open:
+  - the blitz look leaves both inside receivers uncovered (Cover 1 tried: 12.31);
+  - uncontested catches ~60–80%.
+- Tested: vitest 465/465, `npm run build`, continuity browser fixture.
+
 ### 2026-12-23 — Read-option reads the end (Step 71)
 - Read key (`optionKey`): the widest front defender on the keep side, unblocked.
 - He bites with a seeded chance (`readRandom`, `KEY_BITE` 0.45, −0.25 vs run-contain) and crashes to the back's lane; otherwise he holds the edge.

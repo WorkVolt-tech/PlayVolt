@@ -390,7 +390,7 @@ describe('selfish play (Step 53)',()=>{
   // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
   // progress, end-around path), and for Step 59 (alignment variety, hash finalizer, contain, stalk blocks, deep
   // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call; Step 61: passes reach their receiver; Step 62: lunge tackles, squeezing past blocks), which deliberately change play.
-  const m=start(),gold=['a7ec05cb0f42c09a','66eeb9f4f8114ec8','78ad00dc40532c37','9b1b1370192952f6','46f6fc58488640ca','2b0e499f609489a4'];
+  const m=start(),gold=['cb2b70a7104536e6','dab5f92d6cda7447','79045cb6d683f51c','51a15ab7ef5ba157','078747d43a3d0fa1','54377931a130ce0c'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -829,5 +829,16 @@ describe('read-option reads the end (Step 71)',()=>{
   for(let seed=1;seed<=20;seed++){const r:any=simulateScrimmage(m,{offense:'read-option',defense:'zone',seed});const decide=r.events.find((e:any)=>e.kind==='option-keep'||e.kind==='handoff')?.tick??4;
    const snap=r.frames.find((f:any)=>f.tick>=0);const key=snap.players.filter((p:any)=>p.team!==snap.players[0].team).slice(0,4).reduce((a:any,b:any)=>b.y<a.y?b:a);
    for(const f of r.frames.filter((f:any)=>f.tick>=0&&f.tick<decide))expect(f.players.find((p:any)=>p.id===key.id).contactPose).not.toBe('blocked');}
+ },60000);
+});
+
+describe('surer hands, shorter short routes (Step 72)',()=>{
+ it('the base catch chance and short-pass outside depth',async()=>{
+  const {CATCH_BASE,SHORT_OUT_DEPTH}=await import('./simulation');
+  expect(CATCH_BASE).toBe(.41);expect(SHORT_OUT_DEPTH).toBe(7);
+ });
+ it('play-action against zone is no longer incomplete half the time',async()=>{
+  const {sample}=await import('./realism');
+  expect(sample('play-action','zone',120).incomplete).toBeLessThan(.48);
  },60000);
 });
