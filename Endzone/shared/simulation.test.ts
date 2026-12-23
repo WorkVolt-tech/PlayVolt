@@ -390,7 +390,7 @@ describe('selfish play (Step 53)',()=>{
   // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
   // progress, end-around path), and for Step 59 (alignment variety, hash finalizer, contain, stalk blocks, deep
   // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call; Step 61: passes reach their receiver; Step 62: lunge tackles, squeezing past blocks), which deliberately change play.
-  const m=start(),gold=['2a77999165a9bde1','d2b5a4da69c4b94f','e7ca71cfc261a3be','7edbdacfdb7260ec','46f6fc58488640ca','e08fa7ad7a6a1eee'];
+  const m=start(),gold=['2a77999165a9bde1','d2b5a4da69c4b94f','e7ca71cfc261a3be','0dd3e09e111d4229','46f6fc58488640ca','e08fa7ad7a6a1eee'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -773,4 +773,16 @@ describe('quarterback reads deep zones (Step 67)',()=>{
  it('play-action into zone coverage is no longer an interception one time in eight',()=>{
   const r=sample('play-action','zone',120);expect(r.turnover).toBeLessThan(.09); // ~6% now; 12% when the QB expected 2 yd/s of closing
  },60000);
+});
+
+describe('head-on tackles (Step 68)',()=>{
+ it('a defender meeting the carrier head-on does not lunge from 3 yards, a trailer still does',async()=>{
+  const {tackleReach}=await import('./simulation');
+  const base={team:'away',role:'S',rating:{speed:80,strength:70,skill:70,acceleration:70,fatigue:0,skills:[]}} as any;
+  const carrier={...base,id:'C',team:'home',role:'WR',x:50,y:20,vx:7,vy:0};
+  const headOn={...base,id:'H',x:52.7,y:20,vx:-6,vy:0};
+  const trailer={...base,id:'T',x:47.3,y:20,vx:7.5,vy:0};
+  expect(tackleReach(carrier,headOn)).toBeNull();
+  expect(tackleReach(carrier,trailer)).toBe('dive');
+ });
 });

@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-23 — Head-on tackles (Step 68)
+- `tackleReach`: the 3-yd lunge (`LUNGE_REACH`) needs the carrier moving away from the defender (`TRAIL_LUNGE` = 0).
+- YAC vs deep coverage 12.7 → 10.2 yd; vs zone 10.2 → 8.5.
+- Realism 14.37 (guard < 17). Golden seed 99 re-pinned.
+- Open: short pass vs zone catches too deep (11.5 yd air median); read-option keeps.
+- Tested: vitest 458/458, `npm run build`, continuity browser fixture.
+
 ### 2026-12-22 — QB reads deep zones (Step 67)
 - `FLIGHT_CLOSE_YPS` = 3, `QB_DEPTH_BONUS` = 0.02 (used in `openness`).
 - Play-action vs zone: 6% interceptions (was 12%).
