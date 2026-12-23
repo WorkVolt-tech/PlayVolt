@@ -586,7 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Post-handoff path is flat to `JET_EDGE`.
 - Realism 20.50 (guard < 24).
 - Remaining top rows: play-action vs zone and deep coverage (too explosive), read-option vs run-contain.
-- Tested: vitest 456/456, `npm run build`, continuity browser fixture.
+- Tested: vitest 456/456, `npm run build`, continuity browser fixture. CI run 51224122932 green on d7f7685, including the Pages preview.
 
 ### 2026-12-22 — Lunge reach (Step 65)
 - `LUNGE_REACH` = 3.
