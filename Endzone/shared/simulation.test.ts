@@ -813,3 +813,21 @@ describe('finishing tackles and chased runners (Step 70)',()=>{
   expect(dives).toBeGreaterThan(10);
  },120000);
 });
+
+describe('read-option reads the end (Step 71)',()=>{
+ it('the QB keeps on some reads, and his keeps gain ground against zone',async()=>{
+  const {openingDown}=await import('./realism');const {simulatePlay}=await import('./specialTeams');
+  const m=openingDown();const keeps:number[]=[];let n=0;
+  for(let seed=1;seed<=120;seed++){const r:any=simulatePlay(m,'read-option' as never,'zone' as never,seed,{alignmentSeed:seed});if(r.result.kind!=='dead-ball')continue;n++;
+   if(r.events.some((e:any)=>e.kind==='option-keep'))keeps.push(r.result.spot-m.ball);}
+  expect(keeps.length/n).toBeGreaterThan(.2);expect(keeps.length/n).toBeLessThan(.6);
+  expect(keeps.reduce((a,b)=>a+b,0)/keeps.length).toBeGreaterThan(1); // Step 70: 0.5 yd
+ },120000);
+ it('nobody blocks the read key before the decision',async()=>{
+  const {simulateScrimmage}=await import('./simulation');const {openingDown}=await import('./realism');
+  const m=openingDown();
+  for(let seed=1;seed<=20;seed++){const r:any=simulateScrimmage(m,{offense:'read-option',defense:'zone',seed});const decide=r.events.find((e:any)=>e.kind==='option-keep'||e.kind==='handoff')?.tick??4;
+   const snap=r.frames.find((f:any)=>f.tick>=0);const key=snap.players.filter((p:any)=>p.team!==snap.players[0].team).slice(0,4).reduce((a:any,b:any)=>b.y<a.y?b:a);
+   for(const f of r.frames.filter((f:any)=>f.tick>=0&&f.tick<decide))expect(f.players.find((p:any)=>p.id===key.id).contactPose).not.toBe('blocked');}
+ },60000);
+});

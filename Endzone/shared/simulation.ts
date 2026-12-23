@@ -301,7 +301,7 @@ export function tackleReach(carrier:Athlete,defender:Athlete,gathering=false){
  return distance<=1.25||distance<=1.9&&gathering?'normal':distance<=1.9&&closing>=3.5?'dive':distance<=LUNGE_REACH&&closing>=0&&pace>=5&&trailing>=TRAIL_LUNGE?'dive':null;
 }
 /** Step 62: how far a trailing defender at full speed can lunge for a shoestring tackle (yd). Step 65: 2.4 → 3 — trailers hovered at 2.5 yd for 30 ticks behind breakaways. */
-export const LUNGE_REACH=3,TRAIL_LUNGE=0,GATHER_TICKS=4,DIVE_CONTACT=1,DIVE_SLIDE_FRAMES=4;
+export const READ_CRASH=1.5,KEY_BITE=.45,KEY_COMMIT_TICKS=6,KEEP_PATH_TICKS=16,KEY_BITE_CONTAIN=.25,LUNGE_REACH=3,TRAIL_LUNGE=0,GATHER_TICKS=4,DIVE_CONTACT=1,DIVE_SLIDE_FRAMES=4;
 export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=false,moveModifier=0){
  const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?.16:0)-moveModifier-((carrier.elevation??0)>.4&&dive?.12:0)+(carrier.landingUntil!==undefined?.08:0)+matchSkillRank(defender.rating.skills,'Sure Tackle')*.025-matchSkillRank(carrier.rating.skills,'Bulldozer')*.018,.15,.9);
  const made=roll<chance;
@@ -566,7 +566,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  let firstExchange:number|null=null,secondExchange:number|null=null,counterCut=false,exchangeAborted=false;
  const sellSide=1;
  let optionDecision:'handoff'|'keep'|'pass'|null=null;
- const optionRandom=rng((o.seed^0x4f50544e)>>>0);
+ const optionRandom=rng((o.seed^0x4f50544e)>>>0),readRandom=rng((o.seed^0x52454144)>>>0);
  const fakeRandom=rng((o.seed^0x50414354)>>>0),biters=new Map<string,number>();let fakeTick:number|null=null;
  let loose:{vx:number;vy:number;start:number;team:Team;originX:number}|null=null;
  // Defensive alignment depends on the selected defensive call, not on
@@ -628,6 +628,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const nearest=(p:Point,group:Athlete[])=>group.reduce((a,b)=>dist(p,a)<=dist(p,b)?a:b);
  let manMatch:Map<string,Athlete>|null=null;
  let caughtAt:{id:string;tick:number}|null=null;
+ let optionKey:Athlete|null=null,keyBites=false,keepTick:number|null=null;
  // Only the current possessor behind the line may release a forward pass.
  const launchForward=(passer:Athlete,targets:Athlete[],minOpen=0)=>{
    if(holder!==passer||turned||recovered||forwardThrown||(passer.x-m.ball)*d>=0||flight||lateral)return false;
@@ -751,8 +752,15 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    const awaitingHook=hook&&!hookUsed&&!turned&&!recovered&&holder===hookReceiver&&hookCatchTick!==null&&tick-hookCatchTick<=7;
    const awaitingFlea=flea&&!turned&&!recovered&&holder===rb&&firstExchange!==null&&fleaReturned===null&&tick-firstExchange<=22;
    const awaitingReverse=reverse&&!turned&&!recovered&&!exchangeAborted&&holder===rb&&firstExchange!==null&&secondExchange===null&&tick-firstExchange<=26;
-   const available=[...def.slice(0,7)];
-   const scheme=designedRun&&!turned&&!recovered&&tick<SCHEME_TICKS?zoneScheme(line,def.slice(0,7),tick):undefined;
+   // Step 71: the read-option key — the end widest on the keep side — bites on the mesh (crashes on the back) with a
+   // chance set by the QB's sell against his recognition; run-contain edges are coached to stay home.
+   if(o.offense==='read-option'&&!optionKey){const front=def.slice(0,4);optionKey=front.reduce((a,b)=>b.y<a.y?b:a);
+    const rec=optionKey.rating.skill+matchSkillRank(optionKey.rating.skills,'Field Commander')*6;
+    keyBites=readRandom()<clamp(KEY_BITE+(qb.rating.skill-rec)*.006-(o.defense==='run-contain'?KEY_BITE_CONTAIN:0),.08,.75);}
+   // The key is the read: nobody blocks him (the scheme used to put a lineman on him).
+   const unread=(q:Athlete)=>!(o.offense==='read-option'&&q===optionKey&&!turned&&!recovered);
+   const available=def.slice(0,7).filter(unread);
+   const scheme=designedRun&&!turned&&!recovered&&tick<SCHEME_TICKS?zoneScheme(line,def.slice(0,7).filter(unread),tick):undefined;
    if(scheme&&!(liveRun&&!awaitingFlea&&!waitingPass)){for(const b of line){const t=scheme.get(b.id);if(!t)continue;
      const ai=available.indexOf(t);if(ai>=0)available.splice(ai,1);step(b,{x:t.x-d*.6,y:t.y},.78);if(dist(b,t)<1.65)contestBlock(b,t,tick,blockMemory,engaged,recordContact,'run');}}
    for(const blocker of liveRun&&!awaitingFlea&&!waitingPass||scheme?[]:line){
@@ -794,6 +802,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
          if(awaitingReverse){step(p,{x:m.ball-d*3.5,y:center+sellSide*2.5},.8);continue;}
          if(awaitingFlea){step(p,{x:m.ball-d*1.8,y:center+1},.8);continue;}
        }
+       // Step 71: on a keep the QB attacks the edge outside the read key (who has crashed on the back) before reading
+       // lanes; he used to cut back across the formation into the linemen shedding blocks.
+       if(o.offense==='read-option'&&p===qb&&keepTick!==null&&tick-keepTick<=KEEP_PATH_TICKS&&!turned&&!recovered){step(p,{x:m.ball+d*3,y:Math.min(center-6,(optionKey?.y??center)-3)},1);continue;}
        if(!turned&&!recovered&&p===sweep&&secondExchange!==null&&tick-secondExchange<=10){step(p,endAround?{x:m.ball+d*1,y:center+Math.sign(p.vy||1)*JET_EDGE}:jet?{x:m.ball+d*1,y:center+Math.sign(p.vy||1)*JET_EDGE}:{x:m.ball+d*6,y:center-8},1);continue;} // Step 64: the jet runs flat to the edge (beyond the tight end), then turns up — it used to angle straight into the end // Step 58: the end-around carries the ball across to the far edge (it used to turn back into the pile at center-8)
        const threats=(turned?off:def).filter(q=>!engaged.has(q.id));
        const forward=threats.filter(q=>(q.x-p.x)*(turned?-d:d)>-1&&(q.x-p.x)*(turned?-d:d)<6);
@@ -861,6 +872,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
       target=mine?manCoveragePoint(p,mine,d):zoneCoveragePoint(k===extras.length-1&&extras.length>1?{x:m.ball+d*Math.max(12,deepest(receivers,m.ball,d)+3),y:center}:{x:m.ball+d*4,y:center+(k%2?7:-7)},receivers,d);
      }
      else target=zoneCoveragePoint({x:m.ball+d*(i<7?5:10),y:center+([-7,0,7,-19,19,-9,9][i-4]??0)},receivers,d);
+     if(o.offense==='read-option'&&keyBites&&p===optionKey&&optionDecision==='keep'&&keepTick!==null&&tick-keepTick<=KEY_COMMIT_TICKS&&!turned&&!recovered)target={x:m.ball+d*.5,y:center+1.5}; // committed to the dive: he takes the back
+     if(o.offense==='read-option'&&optionDecision===null&&p===optionKey)target=keyBites?{x:m.ball+d*.5,y:center+1.5}:{x:m.ball+d*.5,y:center-6}; // bite on the back, or hold the edge for the QB
      // Step 57: breaking on the throw takes a reaction (5 ticks at skill 30 → 2 at 90) — it used to be instant.
      if(flight&&dist(p,flight.to)<9&&tick-flight.start>=breakReaction(p.rating.skill))target=flight.to;
      step(p,target,engaged.has(p.id)?.16:1+(tick<=8?matchSkillRank(p.rating.skills,'Field Commander')*.025:0));
@@ -921,7 +934,13 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        const open=receivers.filter(p=>(p.x-m.ball)*d>1).reduce((n,p)=>Math.max(n,clearance(p)),0);
        const uncertainty=(optionRandom()-.5)*(1.6-qb.rating.skill*.01);
        if(o.offense==='rpo')optionDecision=mesh&&runSpace>=open+uncertainty?'handoff':'pass';
-       else optionDecision=mesh&&runSpace>=keepSpace+uncertainty?'handoff':'keep';
+       // Step 71: read the unblocked end on the keep side (the front defender widest toward qbLane): he crashes on the
+       // back (closer to the back's lane than to the QB's) → keep; he stays home → hand off. Comparing open space in two
+       // lanes always favoured the emptier outside lane, so the QB kept two times in three into a waiting edge.
+       else{const side=Math.sign(qbLane.y-center)||-1;const key=optionKey??def[0];
+        const toRb=dist(key,rb)||1,crash=(key.vx*(rb.x-key.x)+key.vy*(rb.y-key.y))/toRb;
+        optionDecision=mesh&&crash<READ_CRASH+uncertainty*2?'handoff':'keep';}
+       if(optionDecision==='keep')keepTick=tick;
        if(optionDecision==='handoff'){gesture(qb,'handoff',rb,4);gesture(rb,'receive',qb,4);holder=rb;attempted=true;attach();emit('handoff',rb);frame();}
        else if(optionDecision==='keep'){attempted=true;emit('option-keep',qb);frame();}
        else{emit('option-pass',qb);frame();}

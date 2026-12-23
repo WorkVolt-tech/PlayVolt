@@ -580,6 +580,15 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-23 — Read-option reads the end (Step 71)
+- Read key (`optionKey`): the widest front defender on the keep side, unblocked.
+- He bites with a seeded chance (`readRandom`, `KEY_BITE` 0.45, −0.25 vs run-contain) and crashes to the back's lane; otherwise he holds the edge.
+- The QB keeps when the key closes on the back at ≥ `READ_CRASH` 1.5 yd/s, then attacks outside him (`KEEP_PATH_TICKS` 16).
+- Keep share 42%. RPO unchanged.
+- Realism 10.47 (guard < 12.5).
+- Open: play-action vs zone/blitz; end-around vs blitz.
+- Tested: vitest 463/463, `npm run build`, continuity browser fixture.
+
 ### 2026-12-23 — Tackles finish at the carrier; chased runners run straight (Step 70)
 - Owner playtest: tackler looked yards away; chased runner ran diagonally.
 - Made dive: diver slides to `DIVE_CONTACT` (1 yd) over up to `DIVE_SLIDE_FRAMES` (4) frames (adds up to 0.4 s to the replay after the hit).

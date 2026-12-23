@@ -226,6 +226,9 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.2.8 — A real read-option (Step 71)
+- The defensive end on the keep side is left unblocked and either crashes on the running back or stays home. The quarterback reads him: he hands off when the end stays home and keeps it around the edge when the end crashes.
+
 ## 0.2.7 — Tackles that connect (Step 70)
 - A diving tackler now slides all the way into the ball carrier instead of stopping yards short when the play is whistled dead.
 - A runner with only defenders chasing him runs straight for the end zone instead of drifting diagonally.
