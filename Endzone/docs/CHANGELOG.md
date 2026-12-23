@@ -226,6 +226,10 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.3.2 — Smart autoplay (Step 75)
+- Practice: the coach AI calls the plays for both sides and the game plays itself; pick a play at any time to make the call yourself. Turn autoplay off to call every play under the real play clock.
+- Career matches (after the next server update): when no coach is following the game, the AI calls each play after a few seconds instead of waiting the full play clock; a coach who opens the game gets the full window to call his own.
+
 ## 0.3.1 — Delay of game (Step 74)
 - In Practice, letting the play clock hit zero now draws a 5-yard delay-of-game penalty and the down is replayed, instead of the ball being snapped automatically.
 - False starts and offside no longer run time off the clock or ask whether to decline them.

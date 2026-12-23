@@ -41,8 +41,15 @@ function athleteNotices(r:MatchRecord,user:string){
 export type CoachChoice={round:number;requestId:string;choice:Attack|Defense};
 type Choices=Partial<Record<Team,CoachChoice>>;
 export const CAREER_CHOICE_MS=45000;
+/**
+ * Owner request 2026-12-23: plays are smart autoplay whether the coaches are online or offline; a coach following the
+ * game can call his own. A coach counts as following while his client has read the match in the last FOLLOW_WINDOW_MS.
+ * With nobody following, the AI's calls go in after AUTOPLAY_MS instead of the full CAREER_CHOICE_MS; a coach who starts
+ * following mid-countdown gets at least FOLLOW_GRACE_MS to make his call.
+ */
+export const FOLLOW_WINDOW_MS=15000,AUTOPLAY_MS=4000,FOLLOW_GRACE_MS=20000,FOLLOW_REFRESH_MS=5000;
 type RoundJournal={round:number;choices:Choices;receipt:CareerReceipt};
-type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;athleteReplies?:AthleteReply[];discussions?:Discussion[];deadline?:number;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'|'roster-review'|'aborting'|'aborted'};
+type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;following?:Partial<Record<Team,number>>;athleteReplies?:AthleteReply[];discussions?:Discussion[];deadline?:number;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'|'roster-review'|'aborting'|'aborted'};
 const key='endzone_registered_match';
 const journalKey=(round:number)=>'endzone_registered_round:'+round;
 const requestKey=(side:Team,id:string)=>'endzone_registered_request:'+side+':'+id;
@@ -85,6 +92,22 @@ export class RegisteredMatchController {
    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
    const {session}=createRegisteredCareerSession(snapshot,seed);
    await tx.put<MatchRecord>(key,{version:1,snapshot:structuredClone(snapshot),session,pending:{},deadline:this.now()+CAREER_CHOICE_MS,rewardState:rosterShortage(session.career.rosters).length?'roster-review':'in-progress'});
+  });
+ }
+ /** Full window while a coach is following, the short autoplay window when nobody is. */
+ private nextDeadline(r:MatchRecord,now:number){
+  const following=Object.values(r.following??{}).some(t=>t!==undefined&&now-t<FOLLOW_WINDOW_MS);
+  return now+(following?CAREER_CHOICE_MS:AUTOPLAY_MS);
+ }
+ /** The coach's client read the match: he is following. Writes at most every FOLLOW_REFRESH_MS per side. */
+ async follow(jwt:string,matchId:string){
+  const user=await this.authenticate(jwt);
+  return this.store.transaction(async tx=>{
+   const r=await load(tx,matchId),side=sideFor(r,user),now=this.now(),prior=r.following?.[side];
+   if(prior!==undefined&&now-prior<FOLLOW_REFRESH_MS)return false;
+   const arriving=prior===undefined||now-prior>=FOLLOW_WINDOW_MS;
+   const deadline=arriving&&r.rewardState==='in-progress'&&r.deadline!==undefined&&!r.pending[side]?Math.max(r.deadline,now+FOLLOW_GRACE_MS):r.deadline;
+   await tx.put<MatchRecord>(key,{...r,following:{...r.following,[side]:now},deadline});return true;
   });
  }
  async read(jwt:string,matchId:string){
@@ -176,7 +199,7 @@ export class RegisteredMatchController {
    const result=advanceCareerSession(s,{round:command.round,requestId:'round-'+command.round,attack:pending[offense]!.choice as Attack,defense:pending[opponent(offense)]!.choice as Defense});
    if(result.duplicate)throw Error('UNEXPECTED_DUPLICATE_ROUND');
    const phase=result.session.football.phase;
-   const next:MatchRecord={...r,session:result.session,pending:{},deadline:this.now()+CAREER_CHOICE_MS,rewardState:phase==='finished'?'awaiting-settlement':phase==='overtime-pending'?'overtime-pending':rosterShortage(result.session.career.rosters).length?'roster-review':'in-progress'};
+   const next:MatchRecord={...r,session:result.session,pending:{},deadline:this.nextDeadline(r,this.now()),rewardState:phase==='finished'?'awaiting-settlement':phase==='overtime-pending'?'overtime-pending':rosterShortage(result.session.career.rosters).length?'roster-review':'in-progress'};
    // Round choices, authoritative replay, health, participation and session head commit together.
    await tx.put<RoundJournal>(journalKey(command.round),{round:command.round,choices:pending,receipt:result.receipt});
    await tx.put(key,next);
@@ -211,7 +234,7 @@ export class RegisteredMatchController {
    for(const side of ['home','away'] as const)if(!pending[side])pending[side]={round,requestId:'ai-'+side+'-'+round,choice:side===offense?attack:defense};
    const result=advanceCareerSession(s,{round,requestId:'round-'+round,attack:pending[offense]!.choice as Attack,defense:pending[opponent(offense)]!.choice as Defense});
    const phase=result.session.football.phase;
-   const next:MatchRecord={...r,session:result.session,pending:{},deadline:now+CAREER_CHOICE_MS,rewardState:phase==='finished'?'awaiting-settlement':phase==='overtime-pending'?'overtime-pending':rosterShortage(result.session.career.rosters).length?'roster-review':'in-progress'};
+   const next:MatchRecord={...r,session:result.session,pending:{},deadline:this.nextDeadline(r,now),rewardState:phase==='finished'?'awaiting-settlement':phase==='overtime-pending'?'overtime-pending':rosterShortage(result.session.career.rosters).length?'roster-review':'in-progress'};
    await tx.put<RoundJournal>(journalKey(round),{round,choices:pending,receipt:result.receipt});
    await tx.put(key,next);return true;
   });

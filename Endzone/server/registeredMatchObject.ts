@@ -106,6 +106,7 @@ export class EndzoneRegisteredMatch {
    };
    if(action==='state'){
     await this.controller.read(jwt,id); // authorize before advancing server time
+    await this.controller.follow(jwt,id); // a coach reading the match is following it (full play-call window)
     await this.controller.advanceExpired(id);
     const state=await reconcile(await this.controller.read(jwt,id));await this.schedule();return reply({state});
    }

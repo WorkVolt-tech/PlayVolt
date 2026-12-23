@@ -1,4 +1,4 @@
-// Step 74: Practice play clock — at zero the offense is flagged for delay of game (5 yd, same down), no decline prompt,
+// Step 74: Practice play clock (autoplay off) — at zero the offense is flagged for delay of game (5 yd, same down), no decline prompt,
 // and the field moves to the new line of scrimmage. Waits out the real 20-second clock (~30 s).
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -12,6 +12,8 @@ try{
  const p=await browser.newPage({viewport:{width:390,height:844}});await p.route('https://**/*',r=>r.abort());await p.goto(url);
  await p.locator('[data-athlete]').first().waitFor();
  const status=()=>p.evaluate(()=>[...document.querySelectorAll('.practice-status')].map(e=>e.textContent).join(' || '));
+ // Autoplay is on by default (the coach AI calls it); delay of game applies when the coach calls his own plays.
+ await p.getByRole('button',{name:'Autoplay: on'}).click();
  assert.match(await status(),/Down 1 · To go 10Ball 25 yd/);
  await p.waitForFunction(()=>document.body.textContent.includes('Delay of game · Home'),null,{timeout:30000});
  await p.waitForTimeout(1500);

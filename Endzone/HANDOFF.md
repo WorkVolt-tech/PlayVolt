@@ -580,6 +580,14 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-23 — Smart autoplay (Step 75, owner request)
+- **Practice:** the AI calls both sides by default (`aiCalls`). Autoplay on = snap in 8 s, or ≥ 20 s once the coach browses or picks. Autoplay off = 20-s clock with delay of game.
+- **Career (server):**
+  - `RegisteredMatchController.follow` is called on every `state` read; `nextDeadline` = 45 s if followed in the last 15 s, else 4 s.
+  - A coach arriving mid-countdown gets 20 s.
+  - Needs the online Worker redeploy (owner approval) to go live.
+- **Tested:** vitest 472/472, `npm run build`, browser fixtures `continuity-browser`, `autoplay-browser`, `delay-of-game-browser` (each with `ENDZONE_CHROME=/usr/bin/google-chrome node tests/<name>.mjs`).
+
 ### 2026-12-23 — Delay of game (Step 74)
 - Practice play clock at zero → `delay-of-game` (5 yd, down replayed) instead of an auto-snap (`Options.delayOfGame`).
 - Pre-snap fouls (false start, offside, delay of game) now return elapsed 0 with no `original`, so there's no phantom decline. `preSnapWhistle` in the simulation.

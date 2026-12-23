@@ -147,3 +147,24 @@ describe('athlete disciplinary inbox',()=>{
   expect((await c.read('a.a.a',id)).athleteFeedback).toEqual([]);
  });
 });
+
+describe('smart autoplay when nobody follows (owner request 2026-12-23)',()=>{
+ it('with no coach following, the next play is AI-called after AUTOPLAY_MS; a following coach keeps the full window',async()=>{
+  const {AUTOPLAY_MS,CAREER_CHOICE_MS,FOLLOW_GRACE_MS}=await import('./registeredMatchController');
+  let now=1000;const db=new Store(),c=new RegisteredMatchController(db,env,auth,()=>now);
+  await c.initialize(fixture());
+  now+=CAREER_CHOICE_MS;expect(await c.advanceExpired(id)).toBe(true); // nobody ever followed: first play AI-called at the initial deadline
+  const d1=(await c.read('h.a.a',id)).deadline!;expect(d1-now).toBe(AUTOPLAY_MS);
+  now+=AUTOPLAY_MS;expect(await c.advanceExpired(id)).toBe(true);expect((await c.read('h.a.a',id)).football.playNumber).toBe(2);
+  // The home coach opens the game mid-countdown: he gets at least FOLLOW_GRACE_MS to call the play.
+  now+=1000;expect(await c.follow('h.a.a',id)).toBe(true);
+  expect((await c.read('h.a.a',id)).deadline!-now).toBe(FOLLOW_GRACE_MS);
+  for(let k=0;k<4;k++){now+=FOLLOW_GRACE_MS/4;await c.follow('h.a.a',id);} // his client keeps polling (every ~2 s; refresh every 5 s)
+  expect(await c.advanceExpired(id)).toBe(true);
+  // While he follows, the next window is the full one.
+  expect((await c.read('h.a.a',id)).deadline!-now).toBe(CAREER_CHOICE_MS);
+  // He stops following: after the window lapses the following play is autoplay again.
+  now+=CAREER_CHOICE_MS;expect(await c.advanceExpired(id)).toBe(true);
+  expect((await c.read('h.a.a',id)).deadline!-now).toBe(AUTOPLAY_MS);
+ });
+});
