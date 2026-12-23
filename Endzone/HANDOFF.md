@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-23 — Cover 1 behind the blitz (Step 73)
+- Blitz vs pass: `blitzMatch` pairs the four non-rushers with receivers nearest-first; the fifth plays deep middle. Run plays keep the old fits.
+- `BLITZ_HOT_SPOT` 0.2 added to the hot-read chance vs the blitz (sacks 18% → 5–6%).
+- Realism 8.83 (guard < 10.5).
+- Open: end-around vs blitz; outside receivers rarely targeted vs Cover 1.
+- Tested: vitest 467/467, `npm run build`, continuity browser fixture.
+
 ### 2026-12-23 — Surer hands, shorter short routes (Step 72)
 - `CATCH_BASE` 0.41 (was 0.37) in `catchOpportunity`.
 - `SHORT_OUT_DEPTH` 7 (was 9): outside routes on the short pass.

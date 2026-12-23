@@ -178,7 +178,9 @@ export function catchGather(p:Athlete,contested:boolean){
  * open, the rush gets home. (It was 1 yd, which someone nearly always had: no sacks at all.)
  */
 export const MISSED_READ_WINDOW=2.5;
-export function hotReadSpotted(qb:Athlete,seed:number){return shedHash(qb.id,'hot-read',seed)<clamp(.6+(qb.rating.skill-50)*.004,.4,.9);}
+/** Step 73: `bonus` — a six-man blitz is the easiest pressure to see before the snap (BLITZ_HOT_SPOT). */
+export const BLITZ_HOT_SPOT=.2;
+export function hotReadSpotted(qb:Athlete,seed:number,bonus=0){return shedHash(qb.id,'hot-read',seed)<clamp(.6+bonus+(qb.rating.skill-50)*.004,.4,.95);}
 export function qbReadPlan(tick:number,release:number,pressure:number,skill:number,hotRead=true):number|null{
  // A QB who spots the hot read throws it to anyone (0 window); one who misses it needs MISSED_READ_WINDOW (Step 60).
  if(pressure<3.5&&tick>=8)return hotRead?0:MISSED_READ_WINDOW;
@@ -629,7 +631,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    return {x:clamp(m.ball+d*(t<depth/6.8?progress:depth+(t-depth/6.8)*drift),-8,108),y:clamp(center+(lanes[i]??0)+(t>depth/6.8?(t-depth/6.8)*side*-4:0),1,FIELD_WIDTH-1)};
  };
  const nearest=(p:Point,group:Athlete[])=>group.reduce((a,b)=>dist(p,a)<=dist(p,b)?a:b);
- let manMatch:Map<string,Athlete>|null=null;
+ let manMatch:Map<string,Athlete>|null=null,blitzMatch:Map<string,Athlete>|null=null;
  let caughtAt:{id:string;tick:number}|null=null;
  let optionKey:Athlete|null=null,keyBites=false,keepTick:number|null=null;
  // Only the current possessor behind the line may release a forward pass.
@@ -845,8 +847,17 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      else if(!waitingKick&&o.defense==='blitz'&&!liveRun){
        // Six rushers, fewer underneath defenders. Once the ball is airborne,
        // the remaining coverage reacts to the actual target.
-       target=i<6?chase:i===6?{x:m.ball+d*6,y:center}:receivers[(i-7)%receivers.length];
-       if(i>=9)target={x:m.ball+d*12,y:center+(i===9?-12:12)};
+       // Step 73: Cover 1 behind the six-man pressure — the four non-rushers nearest the receivers at the snap play man
+       // (paired nearest-first, as in man coverage), the fifth plays deep middle 3 yd over the deepest receiver. The old
+       // look manned only the outside pair and left both inside receivers uncovered on every blitz.
+       if(!blitzMatch){blitzMatch=new Map();const pool=def.slice(6);const left=[...receivers];
+        while(left.length&&pool.length>1){let best:[Athlete,Athlete]|null=null;for(const r of left)for(const q of pool)if(!best||dist(r,q)<dist(best[0],best[1]))best=[r,q];
+         blitzMatch.set(best![1].id,best![0]);left.splice(left.indexOf(best![0]),1);pool.splice(pool.indexOf(best![1]),1);}}
+       const mine=blitzMatch.get(p.id);
+       // Run reads keep the old fits (a hole player at 6 yd, two deep) — man defenders trailing blocking receivers to the line
+       // stuffed every run.
+       if(!passing){target=i<6?chase:i===6?{x:m.ball+d*6,y:center}:receivers[(i-7)%receivers.length];if(i>=9)target={x:m.ball+d*12,y:center+(i===9?-12:12)};}
+       else target=i<6?chase:mine?manCoveragePoint(p,mine,d):{x:m.ball+d*Math.max(12,deepest(receivers,m.ball,d)+3),y:center};
      }
      else if(!waitingKick&&o.defense==='run-contain'){
        // Edge defenders retain outside leverage until the carrier threatens them.
@@ -958,7 +969,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        // work the progression and hold for separation until the clock in his head runs out.
        const quick=matchSkillRank(qb.rating.skills,'Quick Release'),pressure=Math.min(99,...def.filter(q=>!engaged.has(q.id)).map(q=>dist(q,qb)));
        // A motion that gave the coverage away lets him throw on time: release 2 ticks sooner.
-       const plan=qbReadPlan(tick,release-quick-(coverageRead?MOTION_READ_TICKS:0),pressure,qb.rating.skill,hotReadSpotted(qb,o.seed));
+       const plan=qbReadPlan(tick,release-quick-(coverageRead?MOTION_READ_TICKS:0),pressure,qb.rating.skill,hotReadSpotted(qb,o.seed,o.defense==='blitz'?BLITZ_HOT_SPOT:0));
        if(plan!==null)launchForward(qb,hook?[hookReceiver]:[...receivers,rb],hook?0:plan); // the hook-and-lateral throw is designed: no progression
      }
      if((halfback||doublePass)&&holder===qb&&tick>18&&!attempted){optionDecision='keep';attempted=true;attach();emit('option-keep',qb);frame();}

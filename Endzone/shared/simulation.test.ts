@@ -842,3 +842,19 @@ describe('surer hands, shorter short routes (Step 72)',()=>{
   expect(sample('play-action','zone',120).incomplete).toBeLessThan(.48);
  },60000);
 });
+
+describe('Cover 1 behind the blitz (Step 73)',()=>{
+ it('every receiver has a man defender when the blitz comes against a pass',async()=>{
+  const {simulateScrimmage}=await import('./simulation');const {openingDown}=await import('./realism');
+  const m=openingDown();let tight=0,n=0;
+  for(let seed=1;seed<=30;seed++){const r:any=simulateScrimmage(m,{offense:'short-pass',defense:'blitz',seed});const th=r.events.find((e:any)=>e.kind==='throw');if(!th)continue;
+   const f=r.frames.find((f:any)=>f.tick>=th.tick);const off=f.players.filter((p:any)=>p.team===f.players[0].team).slice(7);const def=f.players.filter((p:any)=>p.team!==f.players[0].team);
+   for(const p of off){n++;if(Math.min(...def.map((q:any)=>Math.hypot(q.x-p.x,q.y-p.y)))<3)tight++;}}
+  expect(tight/n).toBeGreaterThan(.7);
+ },60000);
+ it('the QB gets the ball out against the blitz (sacks under 10%)',async()=>{
+  const {openingDown}=await import('./realism');const {simulatePlay}=await import('./specialTeams');
+  const m=openingDown();let sacks=0;for(let seed=1;seed<=120;seed++){const r:any=simulatePlay(m,'short-pass' as never,'blitz' as never,seed,{alignmentSeed:seed});if(r.events.some((e:any)=>e.kind==='sack'))sacks++;}
+  expect(sacks/120).toBeLessThan(.1);
+ },60000);
+});

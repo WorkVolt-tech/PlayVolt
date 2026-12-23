@@ -226,6 +226,9 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.3.0 — A real blitz (Step 73)
+- When the defense sends six against a pass, every receiver now has a defender on him with one safety deep, instead of two receivers running free. Quarterbacks read the blitz and get the ball out quickly to the hot receiver.
+
 ## 0.2.9 — Surer hands (Step 72)
 - Receivers catch more of the open, catchable balls thrown to them, and the outside receivers on the quick short pass run 7-yard routes instead of 9.
 

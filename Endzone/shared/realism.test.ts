@@ -8,7 +8,7 @@ describe('football realism harness (Step 55)',()=>{
  });
  it('engine stays at least as realistic as Step 55 across 35 play/defense pairs (lower is better)',()=>{
   // Original engine scored 259 here; Step 55 scores ~174. Do not regress without a recorded reason.
-  const r=realismReport(120);expect(r.total).toBeLessThan(12); // Step 72 engine scores 10.00 (surer hands, 7-yd short routes); Step 71: 10.47; Step 70: 12.88; Step 69: 13.59 (Step 59e: 73.78, Step 59: 70.80, Step 58: 99.05, Step 57: 109.16, Step 56: 154.35, Step 55: 174, original: 259)
+  const r=realismReport(120);expect(r.total).toBeLessThan(10.5); // Step 73 engine scores 8.83 (Cover 1 blitz, hot reads); Step 72: 10.00; Step 71: 10.47; Step 70: 12.88 (Step 59e: 73.78, Step 59: 70.80, Step 58: 99.05, Step 57: 109.16, Step 56: 154.35, Step 55: 174, original: 259)
  },60_000);
  it('inside runs are no longer a robotic one-yard gain',()=>{
   const s=sample('inside-run','zone',120);
