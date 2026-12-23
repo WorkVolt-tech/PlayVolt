@@ -587,7 +587,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Cuts away from a defender in front are unchanged (limiting them hurt realism).
 - `GATHER_TICKS` corrected 8 → 4 (Step 69 committed the sweep value).
 - Realism 12.88 (guard < 15). Golden seed 42 re-pinned.
-- Tested: vitest 461/461, `npm run build`, continuity browser fixture.
+- Tested: vitest 461/461, `npm run build`, continuity browser fixture. CI run 51333610633 green on d1c6deb, including the Pages preview.
 
 ### 2026-12-23 — Wrap-up at the catch (Step 69)
 - `tackleReach(carrier, defender, gathering)`; the sim passes `gathering` for `GATHER_TICKS` (4) after a catch (`caughtAt`).
