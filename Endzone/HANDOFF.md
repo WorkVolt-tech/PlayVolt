@@ -588,7 +588,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Forward-dive tests re-pinned: `shared/forwardDive.test.ts` (now with a defense column) and `src/athleteArt.test.tsx`. Inside runs vs zone now reach the marker without diving.
 - Realism 43.94 (guard < 48).
 - Next: run-blocking schemes; read-option losses.
-- Tested: vitest 450/450, `npm run build`, continuity browser fixture.
+- Tested: vitest 450/450, `npm run build`, continuity browser fixture. CI run 51214825774 green on dbeb613, including the Pages preview.
 
 ### 2026-12-22 — Passes reach their receiver (Step 61)
 - `shared/simulation.ts` changes:
