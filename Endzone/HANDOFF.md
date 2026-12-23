@@ -585,7 +585,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - `BLITZ_HOT_SPOT` 0.2 added to the hot-read chance vs the blitz (sacks 18% → 5–6%).
 - Realism 8.83 (guard < 10.5).
 - Open: end-around vs blitz; outside receivers rarely targeted vs Cover 1.
-- Tested: vitest 467/467, `npm run build`, continuity browser fixture.
+- Tested: vitest 467/467, `npm run build`, continuity browser fixture. CI run 51351220697 green on d48e953, including the Pages preview.
 
 ### 2026-12-23 — Surer hands, shorter short routes (Step 72)
 - `CATCH_BASE` 0.41 (was 0.37) in `catchOpportunity`.
