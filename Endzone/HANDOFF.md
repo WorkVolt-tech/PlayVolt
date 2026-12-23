@@ -580,6 +580,14 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-22 — End-around on motion (Step 66)
+- `planMotion` returns `around` for end-arounds. The motion lane is at `AROUND_DEPTH` (5.5 yd) and keeps full speed at the snap.
+- Handoff window starts at tick 1.
+- Post-handoff path is flat to `JET_EDGE`.
+- Realism 20.50 (guard < 24).
+- Remaining top rows: play-action vs zone and deep coverage (too explosive), read-option vs run-contain.
+- Tested: vitest 456/456, `npm run build`, continuity browser fixture.
+
 ### 2026-12-22 — Lunge reach (Step 65)
 - `LUNGE_REACH` = 3.
 - End-around explosives are now realistic, but losses are ~40% (open; the alignment needs a redesign — see AGENTS for what was tried).

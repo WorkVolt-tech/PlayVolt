@@ -622,7 +622,8 @@ describe('pre-snap motion (owner request 2026-12-21)',()=>{
  it('about a third of base plays use motion; trick plays and kicks never do; deterministic',()=>{
   let n=0;for(let s=1;s<=1000;s++)if(planMotion('short-pass',s))n++;
   expect(n/1000).toBeGreaterThan(.3);expect(n/1000).toBeLessThan(.4);
-  for(const o of ['reverse','end-around','wildcat','fake-punt','flea-flicker'] as const)for(let s=1;s<=50;s++)expect(planMotion(o,s)).toBeNull();
+  for(const o of ['reverse','wildcat','fake-punt','flea-flicker'] as const)for(let s=1;s<=50;s++)expect(planMotion(o,s)).toBeNull();
+  for(let s=1;s<=50;s++)expect(planMotion('end-around',s)).toEqual({who:'slot',kind:'around'}); // Step 66
   for(let s=1;s<=50;s++)expect(planMotion('jet-sweep',s)).toEqual({who:'slot',kind:'jet'}); // Step 64: the jet sweep is built on jet motion
   for(let s=1;s<=200;s++){const p=planMotion('inside-run',s);if(p)expect(p.who).not.toBe('rb');}
   expect(planMotion('short-pass',4)).toEqual(planMotion('short-pass',4));
@@ -755,4 +756,16 @@ describe('jet sweep on jet motion (Step 64)',()=>{
  it('against the blitz the jet sweep is a real play — not all-or-nothing',()=>{
   const r=sample('jet-sweep','blitz',120);expect(r.neg).toBeLessThan(.3);expect(r.big).toBeLessThan(.2);expect(r.avg).toBeGreaterThan(2); // was 42% losses, 31% explosive
  },60000);
+});
+describe('end-around on motion (Step 66)',()=>{
+ it('the receiver loops behind the quarterback at speed and takes the handoff on the run',()=>{
+  const m=start();for(const seed of [1,2,3]){const r=simulateScrimmage(m,{offense:'end-around',defense:'zone',seed});
+   const id=r.events.find(e=>e.kind==='motion')!.player!,snap=r.frames[0].players.find(p=>p.id===id)!,qb=r.frames[0].players.find(p=>p.role==='QB')!;
+   expect(Math.abs(snap.vy)).toBeGreaterThan(6);expect((snap.x-qb.x)*(m.possession==='home'?1:-1)).toBeLessThan(0); // behind the quarterback
+   const hand=r.events.find(e=>e.kind==='end-around-handoff');expect(hand?.player).toBe(id);expect(hand!.tick).toBeLessThanOrEqual(5);}
+ });
+ it('end-arounds lose yards about a quarter of the time against zone, man and blitz, not four times in ten',()=>{
+  const neg=['zone','man','blitz'].map(d=>sample('end-around',d as never,120).neg);
+  expect(neg.reduce((a,b)=>a+b,0)/neg.length).toBeLessThan(.3); // ~23% now against zone, man and blitz; ~41% on the Step 65 engine
+ },120000);
 });

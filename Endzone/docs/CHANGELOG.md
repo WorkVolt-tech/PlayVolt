@@ -226,6 +226,9 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.2.3 — A real end-around (Step 66)
+- The end-around receiver is now already looping behind the quarterback when the ball is snapped, takes the handoff on the run and races flat to the far side — far fewer end-arounds get stuffed behind the line.
+
 ## 0.2.2 — Diving tackles from behind (Step 65)
 - Defenders chasing a breakaway can lunge a little farther for the ankles, so end-arounds and reverses break long runs less often.
 
