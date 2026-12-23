@@ -585,7 +585,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - End-around explosives are now realistic, but losses are ~40% (open; the alignment needs a redesign — see AGENTS for what was tried).
 - `shared/forwardDive.test.ts` strip test no longer needs a facemask on the same play.
 - Realism 24.50 (guard < 28).
-- Tested: vitest 454/454, `npm run build`, continuity browser fixture.
+- Tested: vitest 454/454, `npm run build`, continuity browser fixture. CI run 51222596085 green on a6bf4e5, including the Pages preview.
 
 ### 2026-12-22 — Jet sweep on jet motion (Step 64)
 - `planMotion` returns `jet` for jet sweeps. Motion kind `jet` uses `JET_DEPTH` / `JET_MESH_GAP` and keeps full speed at the snap.
