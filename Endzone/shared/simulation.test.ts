@@ -3,7 +3,7 @@ import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
 import {simulatePlay} from './specialTeams';
 import type {Athlete} from './simulation';
-import {tackleReach,LUNGE_REACH,SQUEEZE_KEEP,CONTEST_RADIUS,MISSED_READ_WINDOW,planMotion,MOTION_YPS,MOTION_ROTATE,MOTION_READ_TICKS,TICK_SECONDS as TICK_S,hardCountUsed,HARD_COUNT_DEFENSE,HARD_COUNT_OFFENSE,snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {zoneScheme,COMBO_TICKS,tackleReach,LUNGE_REACH,SQUEEZE_KEEP,CONTEST_RADIUS,MISSED_READ_WINDOW,planMotion,MOTION_YPS,MOTION_ROTATE,MOTION_READ_TICKS,TICK_SECONDS as TICK_S,hardCountUsed,HARD_COUNT_DEFENSE,HARD_COUNT_OFFENSE,snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -727,4 +727,20 @@ describe('run game, open field and the pile (Step 62)',()=>{
  it('end-arounds against the blitz no longer break a long run a third of the time',()=>{
   const r=sample('end-around','blitz',120);expect(r.big).toBeLessThan(.29); // 24% now; 32% without the lunge
  },60000);
+});
+describe('zone run scheme (Step 63)',()=>{
+ const ath=(id:string,role:string,x:number,y:number)=>({id,team:id.startsWith('O')?'home':'away',role,x,y,vx:0,vy:0,rating:{speed:70,acceleration:70,strength:60,skill:70}} as Athlete);
+ const line=[16,20.5,25,29.5,34].map((y,i)=>ath('O'+(i+3),'OL',24.4,y));
+ const front=[ath('D1','DL',25.6,18),ath('D2','DL',25.6,24.6),ath('D3','DL',25.6,30),ath('D4','DL',25.6,35),ath('D5','LB',29,22),ath('D6','LB',29,27),ath('D7','LB',29,32)];
+ it('covered linemen block the man across; the uncovered one doubles, then climbs to a linebacker',()=>{
+  const early=zoneScheme(line,front,2),late=zoneScheme(line,front,COMBO_TICKS);
+  expect(early.get('O3')!.id).toBe('D1');expect(early.get('O5')!.id).toBe('D2');expect(early.get('O6')!.id).toBe('D3');expect(early.get('O7')!.id).toBe('D4');
+  expect(early.get('O4')!.role).toBe('DL'); // double team
+  expect(late.get('O4')!.role).toBe('LB'); // climb
+  expect(new Set([...late.values()].map(t=>t.id)).size).toBe(5);
+ });
+ it('read-options no longer lose yards a quarter of the time',()=>{
+  const neg=['zone','man','blitz','run-contain','deep-coverage'].map(d=>sample('read-option',d as never,120).neg);
+  expect(neg.reduce((a,b)=>a+b,0)/neg.length).toBeLessThan(.17); // ~10% now; 24% without the scheme
+ },120000);
 });

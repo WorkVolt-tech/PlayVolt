@@ -226,6 +226,10 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.2.0 — Run blocking with a plan (Step 63)
+- On designed runs the offensive line now blocks as a unit: linemen take the man across from them, and an uncovered lineman helps with a double team before climbing to a linebacker.
+- Inside runs gain about four yards like real football, and counters and read-options lose yards far less often.
+
 ## 0.1.99 — Runners fight for yards (Step 62)
 - Defenders chasing a breakaway can now lunge for a shoestring tackle instead of trailing all the way to the end zone.
 - Ball carriers squeeze through gaps between blocks instead of stopping dead in a pile at the line — inside runs gain real yards now.

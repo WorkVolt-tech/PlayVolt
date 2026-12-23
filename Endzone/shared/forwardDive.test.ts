@@ -2,6 +2,8 @@ import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match,type Team} from './football';
 import {formation,simulateScrimmage,shouldForwardDive,startForwardDive,stepForwardDive,landForwardDive,cancelForwardDive,chooseCarrierMove,attemptTackle,moveFumbleRisk,FORWARD_DIVE_TICKS,TICK_SECONDS,type Offense} from './simulation';
 const match=(team:Team,goal=false):Match=>({...settle(createMatch(),{kind:'kickoff',spot:48,elapsed:0}).match,possession:team,down:3,ball:goal?(team==='home'?96:4):team==='home'?48:52,lineToGain:goal?(team==='home'?100:0):50});
+
+import {findDive} from './forwardDiveScenarios';
 describe('voluntary ball-carrier dive',()=>{
  it('requires a reachable marker, genuine closing pressure, safe footing and downhill speed',()=>{
   const [p]=formation(match('home')),q=formation(match('home'))[11];
@@ -27,7 +29,11 @@ describe('voluntary ball-carrier dive',()=>{
   startForwardDive(p,20);landForwardDive(p,25);expect(p.contactPose).toBe('down');expect(p.vx).toBe(0);
  });
  it('lets a strip during a dive become a real loose ball and opposing recovery',()=>{
-  const m=match('home'),r=simulateScrimmage(m,{offense:'read-option',defense:'zone',seed:16,ratings:{O1:{ballSecurity:1},O2:{ballSecurity:1}}}); // seed re-found in Step 62
+  // Step 63: find the replay instead of pinning a seed (fumble-prone ball carriers, same checks below).
+  const m=match('home'),ratings={O1:{ballSecurity:1},O2:{ballSecurity:1}};let r:ReturnType<typeof simulateScrimmage>|undefined;
+  for(let seed=1;seed<=3000&&!r;seed++)for(const offense of ['read-option','inside-run'] as const){const x=simulateScrimmage(m,{offense,defense:'zone',seed,ratings});const dv=x.events.find(e=>e.kind==='forward-dive');const fb=dv&&x.events.find(e=>e.kind==='fumble'&&e.tick>dv.tick);
+   if(dv&&fb&&fb.player===dv.player&&x.events.some(e=>e.kind==='recovery'&&e.tick>fb.tick)&&(x.result as {kind:string;original?:{kind:string}}).original?.kind==='turnover'){r=x;break;}}
+  expect(r).toBeDefined();if(!r)return;
   const dive=r.events.find(e=>e.kind==='forward-dive')!;
   const fumble=r.events.find(e=>e.kind==='fumble'&&e.tick>dive.tick)!;
   expect(dive).toBeDefined();expect(fumble.player).toBe(dive.player);
@@ -39,17 +45,17 @@ describe('voluntary ball-carrier dive',()=>{
   // when the facemask penalty changes the enforced outcome.
   expect(r.result).toMatchObject({kind:'penalty',original:{kind:'turnover'}});
  });
+ // Step 63: each scenario finds its replay deterministically (first match over run calls, looks and seeds) instead of a
+ // pinned seed, so engine tuning cannot silently retire the scenario; if the dive stops happening, no replay is found.
  it.each([
-  // Seeds re-found in Step 62: runners now squeeze past blocked defenders, so inside runs against zone reach the marker
-  // on their feet more often — the dive scenarios come from man and blitz looks instead (same checks, same outcomes).
-  ['home',false,258,'read-option','zone','first-down','whistle'],
-  ['home',false,64,'inside-run','man','next-down','whistle'],
-  ['home',true,5,'inside-run','man','next-down','tackle'],
-  ['home',true,1,'inside-run','man','touchdown','touchdown'],
-  ['away',true,1,'inside-run','blitz','touchdown','touchdown'],
-  ['away',false,162,'read-option','zone','next-down','tackle']
- ] as const)('settles a %s dive from real replay positions (%s, seed %s)',(team,goal,seed,offense,defense,outcome,endReason)=>{
-  const m=match(team,goal),o={offense:offense as Offense,defense,seed},r=simulateScrimmage(m,o);
+  ['home',false,'first-down','whistle'],
+  ['home',false,'next-down','whistle'],
+  ['home',true,'next-down','tackle'],
+  ['home',true,'touchdown','touchdown'],
+  ['away',true,'touchdown','touchdown'],
+  ['away',false,'next-down','tackle']
+ ] as const)('settles a %s dive from real replay positions (goal line %s → %s)',(team,goal,outcome,endReason)=>{
+  const m=match(team,goal),o=findDive(m,outcome,endReason);expect(o).toBeDefined();const r=simulateScrimmage(m,o!);
   const event=r.events.find(e=>e.kind==='forward-dive');expect(event).toBeDefined();
   const last=r.frames.at(-1)!;expect(r.endReason).toBe(endReason);expect(settle(m,r.result).outcome).toBe(outcome);
   expect(r.result).toMatchObject({kind:'dead-ball',spot:Math.max(0,Math.min(100,last.ball.x))});
@@ -61,6 +67,6 @@ describe('voluntary ball-carrier dive',()=>{
    const p=frame.players.find(p=>p.id===event!.player)!;expect(p.movePose).toBe('forward-dive');
    expect(frame.ball.x).toBe(p.x);expect(frame.ball.y).toBe(p.y);
   }
-  expect(simulateScrimmage(m,o)).toEqual(r);
+  expect(simulateScrimmage(m,o!)).toEqual(r);
  });
 });

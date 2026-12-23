@@ -247,9 +247,33 @@ export function contestBlock(b:Athlete,target:Athlete,tick:number,memory:BlockMe
  record(b,target,.45);memory.set(key,state);
 }
 // Shared deterministic blocking: unique assignments, contact leverage and visible separation.
-export function blockAssignments(blockers:Athlete[],defenders:Athlete[],carrier:Point,forward:number,record:(a:Athlete,b:Athlete,intensity:number)=>void,engaged:Set<string>,memory:BlockMemory=new Map(),tick=0){
+/**
+ * Step 63: zone run scheme for the offensive line in the first SCHEME_TICKS of a designed run. A lineman with a defensive
+ * lineman across from him (the DL's nearest lineman by lateral distance) blocks that man; an uncovered lineman helps on
+ * the nearest DL (double team) for COMBO_TICKS, then climbs to the nearest linebacker nobody has. Returns blocker → target.
+ */
+export const SCHEME_TICKS=14,COMBO_TICKS=6;
+export function zoneScheme(line:Athlete[],front:Athlete[],sinceSnap:number):Map<string,Athlete>{
+ const dl=front.filter(p=>p.role==='DL'),lb=front.filter(p=>p.role!=='DL'),plan=new Map<string,Athlete>(),covered=new Set<string>();
+ const pairs:[number,Athlete,Athlete][]=[];for(const q of dl)for(const b of line)pairs.push([Math.abs(q.y-b.y),b,q]);
+ pairs.sort((a,b)=>a[0]-b[0]||a[1].id.localeCompare(b[1].id));
+ const taken=new Set<string>();
+ for(const [,b,q] of pairs)if(!plan.has(b.id)&&!taken.has(q.id)){plan.set(b.id,q);taken.add(q.id);covered.add(b.id);}
+ const climbed=new Set<string>();
+ for(const b of line){if(covered.has(b.id))continue;
+  if(sinceSnap<COMBO_TICKS&&dl.length){plan.set(b.id,dl.reduce((x,y)=>dist(b,x)<=dist(b,y)?x:y));continue;}
+  const free=lb.filter(q=>!climbed.has(q.id));if(!free.length)continue;
+  const t=free.reduce((x,y)=>dist(b,x)<=dist(b,y)?x:y);climbed.add(t.id);plan.set(b.id,t);}
+ return plan;
+}
+export function blockAssignments(blockers:Athlete[],defenders:Athlete[],carrier:Point,forward:number,record:(a:Athlete,b:Athlete,intensity:number)=>void,engaged:Set<string>,memory:BlockMemory=new Map(),tick=0,plan?:Map<string,Athlete>){
  const remaining=defenders.filter(p=>!engaged.has(p.id));
- for(const b of [...blockers].sort((a,b)=>dist(a,carrier)-dist(b,carrier))){
+ // Step 63: scheme assignments first (double teams may share a target), then everyone else nearest-first.
+ for(const b of blockers){const t=plan?.get(b.id);if(!t)continue;
+  const sx=carrier.x-t.x,sy=carrier.y-t.y,sl=Math.hypot(sx,sy)||1;step(b,{x:t.x+sx/sl*.65,y:t.y+sy/sl*.65},.93);
+  if(dist(b,t)<1.85)contestBlock(b,t,tick,memory,engaged,record,'run',carrier);
+  const k=remaining.indexOf(t);if(k>=0)remaining.splice(k,1);}
+ for(const b of [...blockers].filter(b=>!plan?.has(b.id)).sort((a,b)=>dist(a,carrier)-dist(b,carrier))){
   const candidates=remaining.filter(p=>dist(b,p)<18&&(p.x-carrier.x)*forward>-5);
   if(!candidates.length){step(b,{x:carrier.x+forward*5,y:b.y},.82);continue;}
   candidates.sort((a,c)=>dist(b,a)+dist(a,carrier)*.35-dist(b,c)-dist(c,carrier)*.35);
@@ -500,6 +524,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  if(m.phase!=='scrimmage'||m.ball<=0||m.ball>=100)throw new Error('INVALID_PHASE');
  if(!['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','fake-punt','fake-field-goal'].includes(o.offense)||!isDefense(o.defense)||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff)throw new Error('INVALID_OPTIONS');
  const random=rng(o.seed),players=formation(m,o.ratings),off=players.slice(0,11),def=players.slice(11);
+ const designedRun=['inside-run','counter-run','read-option'].includes(o.offense); // Step 63: zone scheme up front
  const qb=off[0],rb=off[1],line=off.slice(2,7),receivers=off.slice(7),d=direction(m.possession),goal=d===1?100:0,own=100-goal,center=FIELD_WIDTH/2;
  const playAction=o.offense==='play-action',option=o.offense==='rpo'||o.offense==='read-option',passing=['short-pass','play-action','rpo','flea-flicker','halfback-pass','double-pass','hook-lateral'].includes(o.offense);
  const fakePunt=o.offense==='fake-punt',fakeFG=o.offense==='fake-field-goal',fakeKick=fakePunt||fakeFG;
@@ -714,13 +739,16 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    const awaitingFlea=flea&&!turned&&!recovered&&holder===rb&&firstExchange!==null&&fleaReturned===null&&tick-firstExchange<=22;
    const awaitingReverse=reverse&&!turned&&!recovered&&!exchangeAborted&&holder===rb&&firstExchange!==null&&secondExchange===null&&tick-firstExchange<=26;
    const available=[...def.slice(0,7)];
-   for(const blocker of liveRun&&!awaitingFlea&&!waitingPass?[]:line){
+   const scheme=designedRun&&!turned&&!recovered&&tick<SCHEME_TICKS?zoneScheme(line,def.slice(0,7),tick):undefined;
+   if(scheme&&!(liveRun&&!awaitingFlea&&!waitingPass)){for(const b of line){const t=scheme.get(b.id);if(!t)continue;
+     const ai=available.indexOf(t);if(ai>=0)available.splice(ai,1);step(b,{x:t.x-d*.6,y:t.y},.78);if(dist(b,t)<1.65)contestBlock(b,t,tick,blockMemory,engaged,recordContact,'run');}}
+   for(const blocker of liveRun&&!awaitingFlea&&!waitingPass||scheme?[]:line){
      if(!available.length)break;
      const target=nearest(blocker,available);available.splice(available.indexOf(target),1);
      step(blocker,{x:target.x-d*.6,y:target.y},.78);
      if(dist(blocker,target)<1.65)contestBlock(blocker,target,tick,blockMemory,engaged,recordContact,passing||waitingKick?'pass':'run');
    }
-   if(liveRun&&holder&&!awaitingFlea&&!waitingPass){blockAssignments((turned?def:off).filter(p=>p!==holder&&!(awaitingReverse&&p===sweep)&&!(awaitingHook&&p===trailer)),turned?off:def,holder,turned?-d:d,recordContact,engaged,blockMemory,tick);}
+   if(liveRun&&holder&&!awaitingFlea&&!waitingPass){blockAssignments((turned?def:off).filter(p=>p!==holder&&!(awaitingReverse&&p===sweep)&&!(awaitingHook&&p===trailer)),turned?off:def,holder,turned?-d:d,recordContact,engaged,blockMemory,tick,scheme);}
    for(const p of off){
      if(p===holder&&forwardDiving(p)){stepForwardDive(p);continue;}
      if(flight?.tip&&dist(p,flight.to)<11){step(p,flight.to,.94);continue;}

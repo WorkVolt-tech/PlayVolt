@@ -580,6 +580,18 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-22 — Zone run scheme (Step 63)
+- `shared/simulation.ts`:
+  - `zoneScheme`, `SCHEME_TICKS`, `COMBO_TICKS`;
+  - `designedRun` (inside run, counter, read-option): the scheme drives the line in the first 1.4 s;
+  - `blockAssignments(..., plan)` honours scheme targets first.
+- `shared/forwardDiveScenarios.ts` `findDive` replaces the pinned dive seeds in `shared/forwardDive.test.ts` and `src/athleteArt.test.tsx`.
+- Realism 40.82 (guard < 45). Runs averaged over the looks:
+  - inside run: 4.0 yd;
+  - counter: 6% losses;
+  - read-option: 10% losses.
+- Tested: vitest 452/452, `npm run build`, continuity browser fixture.
+
 ### 2026-12-22 — Run game: open field and the pile (Step 62)
 - `shared/simulation.ts`:
   - `tackleReach` lunge (`LUNGE_REACH`);
