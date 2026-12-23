@@ -226,6 +226,10 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.2.1 — Real jet sweeps (Step 64)
+- The jet sweep now starts with full-speed jet motion: the receiver is already sprinting across when the ball is snapped and takes the handoff on the run.
+- He runs flat to the edge before turning upfield, so blitzes no longer swallow the play in the backfield.
+
 ## 0.2.0 — Run blocking with a plan (Step 63)
 - On designed runs the offensive line now blocks as a unit: linemen take the man across from them, and an uncovered lineman helps with a double team before climbing to a linebacker.
 - Inside runs gain about four yards like real football, and counters and read-options lose yards far less often.

@@ -416,13 +416,15 @@ export const HARD_COUNT_DEFENSE=3,HARD_COUNT_OFFENSE=1.25;
  * Deterministic per play seed (hash, no RNG draw).
  */
 /** Pre-snap motion pace (yd/s). */
-export const MOTION_YPS=8,MOTION_ROTATE=.25,MOTION_READ_TICKS=2;
+export const MOTION_YPS=8,MOTION_ROTATE=.25,MOTION_READ_TICKS=2,JET_MESH_GAP=2,JET_EDGE=14,JET_DEPTH=2;
 /**
  * Owner request 2026-12-21: whether and how a play uses pre-snap motion — 35% of base plays (inside/counter run,
  * short pass, play-action, RPO, read-option). Runs: `zip` (slot/TE in tight on his side, an extra blocker). Passes:
  * `across` (in front of the QB), `orbit` (behind the back) or `out` (back motions wide). Deterministic (hash, no RNG draw).
  */
-export function planMotion(offense:Offense,seed:number):{who:'slot'|'te'|'rb';kind:'zip'|'across'|'orbit'|'out'}|null{
+export function planMotion(offense:Offense,seed:number):{who:'slot'|'te'|'rb';kind:'zip'|'across'|'orbit'|'out'|'jet'}|null{
+ // Step 64: the jet sweep is built on jet motion — the slot is at full speed across the formation when the ball is snapped.
+ if(offense==='jet-sweep')return {who:'slot',kind:'jet'};
  if(!['inside-run','counter-run','short-pass','play-action','rpo','read-option'].includes(offense))return null;
  if(shedHash('offense','motion',seed)>=.35)return null;
  const pick=shedHash('offense','motion-who',seed),pass=offense==='short-pass'||offense==='play-action'||offense==='rpo';
@@ -547,7 +549,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const hookReceiver=receivers[0],trailer=receivers[2];let hookCatchTick:number|null=null,hookUsed=false,forwardThrown=false;
  const counter=o.offense==='counter-run',reverse=o.offense==='reverse',endAround=o.offense==='end-around',jet=o.offense==='jet-sweep',flea=o.offense==='flea-flicker',misdirection=counter||reverse||endAround||jet;
  // Slot receiver aligns closer for the actual exchange; no mid-play teleport.
- if(reverse||endAround||jet){receivers[2].x=clamp(m.ball-d*(jet?2.5:4),-9,109);receivers[2].y=center-(reverse?3.5:jet?4:5);}
+ if(reverse||endAround){receivers[2].x=clamp(m.ball-d*4,-9,109);receivers[2].y=center-(reverse?3.5:5);} // jet: from the slot, in motion (Step 64)
  if(doublePass){receivers[2].x=clamp(m.ball-d*6.5,-9,109);receivers[2].y=center-3.5;}
  type LateralFlight={from:Point;to:Point;start:number;duration:number;receiver:Athlete;sender:Athlete;kind:'flea'|'double'|'hook'};
  let lateral:LateralFlight|null=null,fleaReturned:number|null=null,doubleReceived:number|null=null;
@@ -663,8 +665,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    // Two legs: a step off the line (front of the QB) or around behind the back (orbit), then across. He is moving
    // sideways — never toward the line — at the snap, as the rules require.
    const kind=motionPlan.kind,x0=mover.x,y0=mover.y,side=Math.sign(y0-center)||1;
-   const laneX=kind==='out'?m.ball-d*2.5:m.ball-d*(kind==='zip'?1.2:kind==='across'?1.6:7.5);
-   const y1=kind==='out'?clamp(center-side*15,3,FIELD_WIDTH-3):kind==='zip'?center+side*8:center-(y0-center)*.5;
+   const laneX=kind==='jet'?m.ball-d*JET_DEPTH:kind==='out'?m.ball-d*2.5:m.ball-d*(kind==='zip'?1.2:kind==='across'?1.6:7.5);
+   // Jet: he arrives at the snap 2 yd short of the quarterback, still sprinting, so the handoff comes on the run.
+   const y1=kind==='jet'?qb.y+side*JET_MESH_GAP:kind==='out'?clamp(center-side*15,3,FIELD_WIDTH-3):kind==='zip'?center+side*8:center-(y0-center)*.5;
    const turn={x:laneX,y:y0+(y1-y0)*.15};
    const legs:[Point,Point][]=[[{x:x0,y:y0},turn],[turn,{x:laneX,y:y1}]];
    const lengths=legs.map(([a,b])=>dist(a,b)),total=lengths.reduce((a,b)=>a+b,0),ticks=Math.max(10,Math.ceil(total/MOTION_YPS/TICK_SECONDS));
@@ -688,8 +691,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    }
    motionFrames.push(...frames.splice(0));tick=0;
    for(const q of back){q.vx=0;q.vy=0;}
-   mover.vx=0;mover.vy*=.7; // still moving sideways at the snap: a running start
-   if(motionPlan.who!=='rb'&&kind!=='zip')lanes[receivers.indexOf(mover)]=mover.y-center;
+   mover.vx=0;mover.vy*=kind==='jet'?1:.7; // still moving sideways at the snap: a running start (jet: full speed)
+   if(motionPlan.who!=='rb'&&kind!=='zip'&&kind!=='jet')lanes[receivers.indexOf(mover)]=mover.y-center;
    if(motionPlan.who==='rb')rbWide=true;
  }
  const hard=!fakeKick&&hardCountUsed(m,o.seed);
@@ -781,7 +784,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
          if(awaitingReverse){step(p,{x:m.ball-d*3.5,y:center+sellSide*2.5},.8);continue;}
          if(awaitingFlea){step(p,{x:m.ball-d*1.8,y:center+1},.8);continue;}
        }
-       if(!turned&&!recovered&&p===sweep&&secondExchange!==null&&tick-secondExchange<=10){step(p,endAround?{x:m.ball+d*2,y:center+11}:{x:m.ball+d*6,y:center+(jet?9:-8)},1);continue;} // Step 58: the end-around carries the ball across to the far edge (it used to turn back into the pile at center-8)
+       if(!turned&&!recovered&&p===sweep&&secondExchange!==null&&tick-secondExchange<=10){step(p,endAround?{x:m.ball+d*2,y:center+11}:jet?{x:m.ball+d*1,y:center+Math.sign(p.vy||1)*JET_EDGE}:{x:m.ball+d*6,y:center-8},1);continue;} // Step 64: the jet runs flat to the edge (beyond the tight end), then turns up — it used to angle straight into the end // Step 58: the end-around carries the ball across to the far edge (it used to turn back into the pile at center-8)
        const threats=(turned?off:def).filter(q=>!engaged.has(q.id));
        const forward=threats.filter(q=>(q.x-p.x)*(turned?-d:d)>-1&&(q.x-p.x)*(turned?-d:d)<6);
        // Step 55: read the holes. Five lanes; bodies in the path (either team, blocked or not) count against a lane.
@@ -878,7 +881,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if((counter||reverse||(flea||halfback)&&firstExchange===null)&&tick>=3&&tick<=18&&dist(qb,rb)<=2.25){
        gesture(qb,'handoff',rb,4);gesture(rb,'receive',qb,4);holder=rb;attempted=true;firstExchange=tick;attach();emit('handoff',rb);frame();
      }
-     if((endAround||jet)&&tick>=4&&tick<=(jet?18:32)&&(qb.x-m.ball)*d<0&&(sweep.x-m.ball)*d<0&&dist(qb,sweep)<=2.25){
+     if((endAround||jet)&&tick>=(jet?1:4)&&tick<=(jet?18:32)&&(qb.x-m.ball)*d<0&&(sweep.x-m.ball)*d<0&&dist(qb,sweep)<=2.25){
        gesture(qb,'handoff',sweep,4);gesture(sweep,'receive',qb,4);holder=sweep;attempted=true;secondExchange=tick;attach();emit(jet?'jet-handoff':'end-around-handoff',sweep);frame();
      }
      if(misdirection&&!attempted&&tick>(endAround?32:18)){

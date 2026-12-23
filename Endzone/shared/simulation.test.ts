@@ -3,7 +3,7 @@ import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
 import {simulatePlay} from './specialTeams';
 import type {Athlete} from './simulation';
-import {zoneScheme,COMBO_TICKS,tackleReach,LUNGE_REACH,SQUEEZE_KEEP,CONTEST_RADIUS,MISSED_READ_WINDOW,planMotion,MOTION_YPS,MOTION_ROTATE,MOTION_READ_TICKS,TICK_SECONDS as TICK_S,hardCountUsed,HARD_COUNT_DEFENSE,HARD_COUNT_OFFENSE,snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {JET_DEPTH,zoneScheme,COMBO_TICKS,tackleReach,LUNGE_REACH,SQUEEZE_KEEP,CONTEST_RADIUS,MISSED_READ_WINDOW,planMotion,MOTION_YPS,MOTION_ROTATE,MOTION_READ_TICKS,TICK_SECONDS as TICK_S,hardCountUsed,HARD_COUNT_DEFENSE,HARD_COUNT_OFFENSE,snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -622,7 +622,8 @@ describe('pre-snap motion (owner request 2026-12-21)',()=>{
  it('about a third of base plays use motion; trick plays and kicks never do; deterministic',()=>{
   let n=0;for(let s=1;s<=1000;s++)if(planMotion('short-pass',s))n++;
   expect(n/1000).toBeGreaterThan(.3);expect(n/1000).toBeLessThan(.4);
-  for(const o of ['jet-sweep','reverse','end-around','wildcat','fake-punt','flea-flicker'] as const)for(let s=1;s<=50;s++)expect(planMotion(o,s)).toBeNull();
+  for(const o of ['reverse','end-around','wildcat','fake-punt','flea-flicker'] as const)for(let s=1;s<=50;s++)expect(planMotion(o,s)).toBeNull();
+  for(let s=1;s<=50;s++)expect(planMotion('jet-sweep',s)).toEqual({who:'slot',kind:'jet'}); // Step 64: the jet sweep is built on jet motion
   for(let s=1;s<=200;s++){const p=planMotion('inside-run',s);if(p)expect(p.who).not.toBe('rb');}
   expect(planMotion('short-pass',4)).toEqual(planMotion('short-pass',4));
  });
@@ -743,4 +744,15 @@ describe('zone run scheme (Step 63)',()=>{
   const neg=['zone','man','blitz','run-contain','deep-coverage'].map(d=>sample('read-option',d as never,120).neg);
   expect(neg.reduce((a,b)=>a+b,0)/neg.length).toBeLessThan(.17); // ~10% now; 24% without the scheme
  },120000);
+});
+describe('jet sweep on jet motion (Step 64)',()=>{
+ it('the jet man is at full speed at the snap, takes the handoff on the run, and runs for the edge',()=>{
+  const m=start();for(const seed of [1,2,3]){const r=simulateScrimmage(m,{offense:'jet-sweep',defense:'zone',seed});
+   const id=r.events.find(e=>e.kind==='motion')!.player!,snap=r.frames[0].players.find(p=>p.id===id)!;
+   expect(Math.abs(snap.vy)).toBeGreaterThan(6);expect((snap.x-m.ball)*(m.possession==='home'?1:-1)).toBeCloseTo(-JET_DEPTH,5);
+   const hand=r.events.find(e=>e.kind==='jet-handoff');expect(hand?.player).toBe(id);expect(hand!.tick).toBeLessThanOrEqual(4);}
+ });
+ it('against the blitz the jet sweep is a real play — not all-or-nothing',()=>{
+  const r=sample('jet-sweep','blitz',120);expect(r.neg).toBeLessThan(.3);expect(r.big).toBeLessThan(.2);expect(r.avg).toBeGreaterThan(2); // was 42% losses, 31% explosive
+ },60000);
 });
