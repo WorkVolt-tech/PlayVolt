@@ -587,7 +587,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Open:
   - read-option keeps (~40% losses everywhere; two fixes tried, see AGENTS);
   - short pass vs zone (catches too deep, long YAC tail).
-- Tested: vitest 457/457, `npm run build`, continuity browser fixture.
+- Tested: vitest 457/457, `npm run build`, continuity browser fixture. CI run 51226805580 green on 202fbd7, including the Pages preview.
 
 ### 2026-12-22 — End-around on motion (Step 66)
 - `planMotion` returns `around` for end-arounds. The motion lane is at `AROUND_DEPTH` (5.5 yd) and keeps full speed at the snap.
