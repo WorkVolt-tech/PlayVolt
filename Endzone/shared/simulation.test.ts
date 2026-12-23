@@ -858,3 +858,23 @@ describe('Cover 1 behind the blitz (Step 73)',()=>{
   expect(sacks/120).toBeLessThan(.1);
  },60000);
 });
+
+describe('play clock (Step 74)',()=>{
+ it('an expired play clock is whistled dead before the snap as delay of game on the offense',async()=>{
+  const {openingDown}=await import('./realism');const {simulatePlay}=await import('./specialTeams');
+  const m=openingDown();const r:any=simulatePlay(m,'inside-run' as never,'zone' as never,7,{delayOfGame:true});
+  expect(r.result.kind).toBe('penalty');expect(r.result.foul.code).toBe('delay-of-game');expect(r.result.foul.team).toBe(m.possession);
+  expect(r.events.some((e:any)=>e.kind==='snap')).toBe(false);
+ });
+});
+
+describe('pre-snap whistles (Step 74)',()=>{
+ it('false starts, offside and delay of game use no time and offer no phantom play to decline',async()=>{
+  const {openingDown}=await import('./realism');const {simulatePlay}=await import('./specialTeams');const {penaltyOptions}=await import('./football');
+  const m=openingDown();const seen=new Set<string>();
+  const check=(r:any)=>{expect(r.result.elapsed).toBe(0);expect(r.result.original).toBeUndefined();expect(penaltyOptions(m,r.result)!.declined).toBeNull();seen.add(r.result.foul.code);};
+  check(simulatePlay(m,'inside-run' as never,'zone' as never,7,{delayOfGame:true}));
+  for(let s=1;s<6000&&seen.size<3;s++){const r:any=simulatePlay(m,'inside-run' as never,'zone' as never,s);if(r.result.kind==='penalty'&&['false-start','offside'].includes(r.result.foul.code))check(r);}
+  expect([...seen].sort()).toEqual(['delay-of-game','false-start','offside']);
+ },120000);
+});

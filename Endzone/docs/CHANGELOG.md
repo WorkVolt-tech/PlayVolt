@@ -226,6 +226,10 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.3.1 — Delay of game (Step 74)
+- In Practice, letting the play clock hit zero now draws a 5-yard delay-of-game penalty and the down is replayed, instead of the ball being snapped automatically.
+- False starts and offside no longer run time off the clock or ask whether to decline them.
+
 ## 0.3.0 — A real blitz (Step 73)
 - When the defense sends six against a pass, every receiver now has a defender on him with one safety deep, instead of two receivers running free. Quarterbacks read the blitz and get the ball out quickly to the hot receiver.
 

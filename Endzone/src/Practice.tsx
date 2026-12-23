@@ -19,7 +19,9 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const [remaining,setRemaining]=useState(20);const deadline=useRef<number|null>(null),snapping=useRef(false);
  // Continuous action (presentation only): pre-snap shift before the replay, reset after it.
  const replayEnded=Boolean(run&&tick>=presentationEnd(run.replay.frames,run.replay.endReason)+leadRef.current);
- const pendingPenalty=Boolean(run&&run.replay.result.kind==='penalty'&&!run.decision);
+ // Step 74: only a penalty with a real choice waits — a pre-snap foul (false start, offside, delay of game) is enforced
+ // at once, so the field walks to the new spot (it used to stay frozen at the old line of scrimmage).
+ const pendingPenalty=Boolean(run&&run.replay.result.kind==='penalty'&&!run.decision&&penaltyOptions(run.before,run.replay.result)?.declined);
  const flow=usePlayContinuity({replayKey:run?.replay??null,frames:run?.replay.frames,events:run?.replay.events,motion:run?.replay.motion,after:run?.settlement,completed:replayEnded,hold:pendingPenalty});
  leadRef.current=flow.lead;
  const last=presentationEnd(run?.replay.frames,run?.replay.endReason)+flow.lead;
@@ -34,11 +36,11 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   request=requestAnimationFrame(animate);return()=>cancelAnimationFrame(request);
  },[playing,run,last]);
  useEffect(()=>{if(playing&&tick>=last)setPlaying(false);},[playing,tick,last]);
- function snap(){
+ function snap(delayOfGame=false){
   if(pending||snapping.current||run&&!done)return;
   snapping.current=true;deadline.current=null;
   try{const previous=run?.settlement.match;const before=previous&&canPlay(previous)?previous:previous?exhibitionStart():current;
-   const seed=crypto.getRandomValues(new Uint32Array(1))[0];const choices=availableAttacks(before);const replay=simulatePlay(before,choices.includes(offense)?offense:choices[0],availableDefenses(before).includes(defense)?defense:'zone',seed);
+   const seed=crypto.getRandomValues(new Uint32Array(1))[0];const choices=availableAttacks(before);const replay=simulatePlay(before,choices.includes(offense)?offense:choices[0],availableDefenses(before).includes(defense)?defense:'zone',seed,delayOfGame?{delayOfGame:true}:{});
    setCurrent(before);setRun({replay,settlement:settle(before,replay.result),before});setTick(0);setPlaying(true);setError(false);
   }catch{setError(true);setPlaying(false);}finally{snapping.current=false;}
  }
@@ -73,7 +75,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  useEffect(()=>{
   if(locked||seriesEnded){deadline.current=null;return;}
   deadline.current=Date.now()+20000;setRemaining(20);
-  const timer=setInterval(()=>{if(deadline.current===null)return;const left=Math.max(0,Math.ceil((deadline.current-Date.now())/1000));setRemaining(left);if(left===0){deadline.current=null;snapRef.current();}},200);
+  const timer=setInterval(()=>{if(deadline.current===null)return;const left=Math.max(0,Math.ceil((deadline.current-Date.now())/1000));setRemaining(left);if(left===0){deadline.current=null;snapRef.current(true);}},200);
   return()=>{clearInterval(timer);deadline.current=null;};
  },[locked,seriesEnded,display.playNumber]);
  return <div className="practice">
@@ -91,12 +93,12 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
    <button style={{whiteSpace:'normal',textAlign:'left'}} onClick={()=>decide('decline')}>{lang==='en'?'Decline penalty':'Refuser la pénalité'}<small style={{display:'block'}}>{describe(options.declined)}</small></button>
   </section>}
   {done&&run?.decision&&<small role="status">{run.decision==='accept'?(lang==='en'?'Penalty accepted':'Pénalité acceptée'):(lang==='en'?'Penalty declined':'Pénalité refusée')}</small>}
-  {!locked&&!seriesEnded&&<div className="practice-status"><strong style={{color:remaining<=5?'#ff7777':undefined}}>{lang==='en'?'Play clock':'Chrono de sélection'}: {remaining}s</strong><small>{lang==='en'?'Auto-snap at zero':'Mise en jeu automatique à zéro'}</small></div>}
+  {!locked&&!seriesEnded&&<div className="practice-status"><strong style={{color:remaining<=5?'#ff7777':undefined}}>{lang==='en'?'Play clock':'Chrono de sélection'}: {remaining}s</strong><small>{lang==='en'?'Delay of game at zero (5 yd)':'Retard de jeu à zéro (5 v)'}</small></div>}
   {!pending&&<div className="practice-picks">
    <fieldset disabled={locked}><legend>{t.offense}</legend><PlaybookPicker lang={lang} choices={choices} selected={selected} disabled={locked} onChoose={setOffense}/></fieldset>
    <fieldset disabled={locked}><legend>{t.defense}</legend><PlaybookPicker lang={lang} choices={availableDefenses(seriesEnded?initial:display)} selected={availableDefenses(seriesEnded?initial:display).includes(defense)?defense:'zone'} disabled={locked} onChoose={setDefense}/></fieldset>
   </div>}
-  <div className="practice-controls"><button className="primary" onClick={snap} disabled={locked}>{seriesEnded?t.reset:done?t.next:t.snap}</button>{run&&<button onClick={()=>{if(done){setTick(0);setPlaying(true);}else setPlaying(v=>!v);}}>{done?t.replay:playing?t.pause:t.resume}</button>}</div>
+  <div className="practice-controls"><button className="primary" onClick={()=>snap()} disabled={locked}>{seriesEnded?t.reset:done?t.next:t.snap}</button>{run&&<button onClick={()=>{if(done){setTick(0);setPlaying(true);}else setPlaying(v=>!v);}}>{done?t.replay:playing?t.pause:t.resume}</button>}</div>
   {error&&<p role="alert">{t.error}</p>}<small>{seriesEnded?t.seriesEnded:t.note}</small>
  </div>;
 }

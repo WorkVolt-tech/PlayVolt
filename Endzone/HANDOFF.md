@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-23 — Delay of game (Step 74)
+- Practice play clock at zero → `delay-of-game` (5 yd, down replayed) instead of an auto-snap (`Options.delayOfGame`).
+- Pre-snap fouls (false start, offside, delay of game) now return elapsed 0 with no `original`, so there's no phantom decline. `preSnapWhistle` in the simulation.
+- Practice waits on a penalty only when it can be declined.
+- Career/online play clocks unchanged (server-side; needs owner approval to redeploy).
+- Tested: vitest 471/471, `npm run build`, continuity browser fixture, `ENDZONE_CHROME=/usr/bin/google-chrome node tests/delay-of-game-browser.mjs` (~30 s).
+
 ### 2026-12-23 — Cover 1 behind the blitz (Step 73)
 - Blitz vs pass: `blitzMatch` pairs the four non-rushers with receivers nearest-first; the fifth plays deep middle. Run plays keep the old fits.
 - `BLITZ_HOT_SPOT` 0.2 added to the hot-read chance vs the blitz (sacks 18% → 5–6%).

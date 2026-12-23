@@ -19,7 +19,7 @@ export type Contact={a:string;b:string;intensity:number};
 export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind'];
  /** Owner request 2026-12-21: pre-snap motion frames (negative ticks, before frames[0] = the snap). */
  motion?:Frame[]};
-export type Options={offense:Offense;defense:Defense;seed:number;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean;
+export type Options={offense:Offense;defense:Defense;seed:number;/** Step 74: the play clock ran out — whistle before the snap (5-yd delay of game on the offense). */delayOfGame?:boolean;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean;
  /** Step 59b: overrides the game-state alignment seed (the realism harness varies it per seed on one fixed down). */
  alignmentSeed?:number};
 export const FIELD_WIDTH=160/3;
@@ -597,6 +597,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  };
  const frame=()=>{const f:Frame={tick,players:players.map(({rating:_,...p})=>({...p})),ball:{...ball}};if(frames.at(-1)?.tick===tick)frames[frames.length-1]=f;else frames.push(f);};
  const attach=()=>{if(holder)ball={x:holder.x,y:holder.y,holder:holder.id,flight:false,height:holder.elevation??0}};
+ // Step 74: the whistle came before the snap (false start, offside, delay of game): no play, no time off, nothing to
+ // decline. The flinch/whistle frames advance the tick, so tick===0 alone used to miss these and offered a phantom decline.
+ let preSnapWhistle=false;
  const finish=(kind:SimEvent['kind'],p?:Athlete,incomplete=false,exit?:ReturnType<typeof looseBallExit>):Replay=>{
    if(p&&holder===p&&forwardDiving(p)&&kind!=='tackle'&&kind!=='sack')landForwardDive(p,tick);
    attach();emit(kind,p);frame();
@@ -613,7 +616,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      }
    }
    const original:UnpenalizedResult=incomplete?{kind:'incomplete',elapsed}:turned?{kind:'turnover',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})}:{kind:'dead-ball',spot,elapsed,...(exit?.boundary?{fumbleBoundary:exit.boundary}:{})};
-   const result:Result=foul&&opposingFoul&&!turned&&tick>0&&original.kind!=='turnover'?{kind:'offsetting',fouls:[foul,opposingFoul],elapsed}:foul?{kind:'penalty',foul,elapsed:tick===0?0:elapsed,...(tick>0?{original}:{}),...(foul.deadBall?{play:{kind:'dead-ball' as const,spot,elapsed}}:{})}:original;
+   const result:Result=foul&&opposingFoul&&!turned&&tick>0&&original.kind!=='turnover'?{kind:'offsetting',fouls:[foul,opposingFoul],elapsed}:foul?{kind:'penalty',foul,elapsed:tick===0||preSnapWhistle?0:elapsed,...(tick>0&&!preSnapWhistle?{original}:{}),...(foul.deadBall?{play:{kind:'dead-ball' as const,spot,elapsed}}:{})}:original;
    if(foul)events.push({tick,kind:'penalty',player:foul.player,spot:foul.spot,foul});
    if(result.kind==='offsetting'){const f=result.fouls[1];events.push({tick,kind:'penalty',player:f.player,spot:f.spot,foul:f});}
    return {seed:o.seed,frames,events,result,endReason:foul?'penalty':kind,...(motionFrames.length?{motion:motionFrames}:{}),...(o.trackContacts?{contacts:[...contactLog.values()]}:{})};
@@ -711,12 +714,14 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    if(motionPlan.who!=='rb'&&kind!=='zip'&&kind!=='jet'&&kind!=='around')lanes[receivers.indexOf(mover)]=mover.y-center;
    if(motionPlan.who==='rb')rbWide=true;
  }
+ // Step 74: the play clock expired before the snap — the line stays set, the official whistles it dead.
+ if(o.delayOfGame){preSnapWhistle=true;foul={code:'delay-of-game',team:m.possession,player:line[2].id,spot:m.ball};frame();tick=4;frame();return finish('whistle',line[2]);}
  const hard=!fakeKick&&hardCountUsed(m,o.seed);
  if(hard)emit('hard-count',qb);
  for(const p of players.filter(p=>['OL','DL'].includes(p.role))){
    const own=p.team===m.possession;
    if(foulRandom()<foulChance(p.rating)*(hard?own?HARD_COUNT_OFFENSE:HARD_COUNT_DEFENSE:1)){
-     foul={code:own?'false-start':'offside',team:p.team,player:p.id,spot:m.ball};frame();
+     preSnapWhistle=true;foul={code:own?'false-start':'offside',team:p.team,player:p.id,spot:m.ball};frame();
      // Show the flinch: the offender lurches forward across his stance before the whistle.
      tick=4;p.x+=(own?d:-d)*1.2;p.vx=(own?d:-d)*3;frame();p.vx=0;
      return finish('whistle',p);

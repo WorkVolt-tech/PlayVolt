@@ -93,3 +93,17 @@ describe('AI penalty decisions',()=>{
   expect(()=>settlePenalty(start(),r,'away','decline')).toThrow();
  });
 });
+
+describe('delay of game (Step 74)',()=>{
+ it('backs the offense up 5 yards and replays the down, with no decline option',async()=>{
+  const {penaltyOptions}=await import('./football');
+  const a=start();const b=play(a,{kind:'dead-ball',spot:a.ball+3,elapsed:5});
+  const r:Result={kind:'penalty',foul:{code:'delay-of-game',team:b.possession,player:'O5',spot:b.ball},elapsed:0};
+  const s=settle(b,r);expect(s.match.down).toBe(b.down);expect(s.match.ball).toBe(b.ball-5*(b.possession==='home'?1:-1));
+  expect(penaltyOptions(b,r)!.declined).toBeNull();
+ });
+ it('is half the distance to the goal deep in their own end',()=>{
+  const a={...start(),ball:6};const r:Result={kind:'penalty',foul:{code:'delay-of-game',team:a.possession,player:'O5',spot:6},elapsed:0};
+  expect(a.possession).toBe('home');expect(settle(a,r).match.ball).toBe(3);
+ });
+});

@@ -140,7 +140,7 @@ export function recordMisconduct(rosters:CareerRoster,lineup:Assignment[],replay
   const p=rosters[slot.team].find(p=>p.id===slot.athleteId)!;
   const b=p.behavior??freshBehavior(p);
   const unsportsmanlikeFlags=(b.unsportsmanlikeFlags??0)+Number(f.code==='unsportsmanlike');
-  const intent:MisconductRecord['intent']=f.intent==='deliberate'?'deliberate':['false-start','offside'].includes(f.code)?'technical':'undetermined';
+  const intent:MisconductRecord['intent']=f.intent==='deliberate'?'deliberate':['false-start','delay-of-game','offside'].includes(f.code)?'technical':'undetermined';
   const record:MisconductRecord={play,tick:e.tick,athleteId:slot.athleteId,team:slot.team,code:f.code,spot:f.spot,intent};
   records.push(record);
   p.behavior={...b,unsportsmanlikeFlags,flags:b.flags+1,personalFlags:b.personalFlags+Number(personal.includes(f.code)),deliberateFlags:b.deliberateFlags+Number(intent==='deliberate'),frustration:clampBehavior(b.frustration+(personal.includes(f.code)?6:2)),recent:[...b.recent,record].slice(-12)};
