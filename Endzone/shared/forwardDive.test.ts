@@ -27,7 +27,7 @@ describe('voluntary ball-carrier dive',()=>{
   startForwardDive(p,20);landForwardDive(p,25);expect(p.contactPose).toBe('down');expect(p.vx).toBe(0);
  });
  it('lets a strip during a dive become a real loose ball and opposing recovery',()=>{
-  const m=match('home'),r=simulateScrimmage(m,{offense:'read-option',defense:'zone',seed:196,ratings:{O1:{ballSecurity:1},O2:{ballSecurity:1}}});
+  const m=match('home'),r=simulateScrimmage(m,{offense:'read-option',defense:'zone',seed:16,ratings:{O1:{ballSecurity:1},O2:{ballSecurity:1}}}); // seed re-found in Step 62
   const dive=r.events.find(e=>e.kind==='forward-dive')!;
   const fumble=r.events.find(e=>e.kind==='fumble'&&e.tick>dive.tick)!;
   expect(dive).toBeDefined();expect(fumble.player).toBe(dive.player);
@@ -40,14 +40,16 @@ describe('voluntary ball-carrier dive',()=>{
   expect(r.result).toMatchObject({kind:'penalty',original:{kind:'turnover'}});
  });
  it.each([
-  ['home',false,69,'read-option','first-down','whistle'],
-  ['home',false,66,'inside-run','next-down','whistle'],
-  ['home',true,13,'inside-run','next-down','tackle'],
-  ['home',true,6,'inside-run','touchdown','touchdown'],
-  ['away',true,1,'inside-run','touchdown','touchdown'],
-  ['away',false,1,'read-option','next-down','tackle']
- ] as const)('settles a %s dive from real replay positions (%s, seed %s)',(team,goal,seed,offense,outcome,endReason)=>{
-  const m=match(team,goal),o={offense:offense as Offense,defense:'zone' as const,seed},r=simulateScrimmage(m,o);
+  // Seeds re-found in Step 62: runners now squeeze past blocked defenders, so inside runs against zone reach the marker
+  // on their feet more often — the dive scenarios come from man and blitz looks instead (same checks, same outcomes).
+  ['home',false,258,'read-option','zone','first-down','whistle'],
+  ['home',false,64,'inside-run','man','next-down','whistle'],
+  ['home',true,5,'inside-run','man','next-down','tackle'],
+  ['home',true,1,'inside-run','man','touchdown','touchdown'],
+  ['away',true,1,'inside-run','blitz','touchdown','touchdown'],
+  ['away',false,162,'read-option','zone','next-down','tackle']
+ ] as const)('settles a %s dive from real replay positions (%s, seed %s)',(team,goal,seed,offense,defense,outcome,endReason)=>{
+  const m=match(team,goal),o={offense:offense as Offense,defense,seed},r=simulateScrimmage(m,o);
   const event=r.events.find(e=>e.kind==='forward-dive');expect(event).toBeDefined();
   const last=r.frames.at(-1)!;expect(r.endReason).toBe(endReason);expect(settle(m,r.result).outcome).toBe(outcome);
   expect(r.result).toMatchObject({kind:'dead-ball',spot:Math.max(0,Math.min(100,last.ball.x))});

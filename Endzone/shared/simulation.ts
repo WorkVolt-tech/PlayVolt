@@ -240,7 +240,7 @@ export function contestBlock(b:Athlete,target:Athlete,tick:number,memory:BlockMe
   b.contactPose='block';target.contactPose='blocked';engaged.add(target.id);
   // Step 55: drive block — when sealing for a ball carrier, push the defender away from the carrier
   // at up to 1.2 yd/s depending on leverage (no push when the defender is stronger).
-  if(carrier){const ax=target.x-carrier.x,ay=target.y-carrier.y,al=Math.hypot(ax,ay)||1,push=clamp(.02+leverage*.003,0,.12);
+  if(carrier){const ax=target.x-carrier.x,ay=target.y-carrier.y,al=Math.hypot(ax,ay)||1,push=clamp(.05+leverage*.003,RUN_PUSH_MIN,.15);
    target.x=clamp(target.x+ax/al*push,-10,110);target.y=clamp(target.y+ay/al*push,-.25,FIELD_WIDTH+.25);}
  }
  b.contactTarget=target.id;target.contactTarget=b.id;
@@ -266,8 +266,13 @@ export function blockAssignments(blockers:Athlete[],defenders:Athlete[],carrier:
 export function tackleReach(carrier:Athlete,defender:Athlete){
  const distance=dist(carrier,defender),dx=carrier.x-defender.x,dy=carrier.y-defender.y;
  const closing=distance>0?(defender.vx*dx+defender.vy*dy)/distance:0;
- return distance<=1.25?'normal':distance<=1.9&&closing>=3.5?'dive':null;
+ // Step 62: a defender running stride for stride just behind (keeping pace at full speed) lunges for the ankles — he
+ // used to trail a breakaway 2–3 yd back all the way to the end zone without ever being allowed to dive.
+ const pace=Math.hypot(defender.vx,defender.vy);
+ return distance<=1.25?'normal':distance<=1.9&&closing>=3.5?'dive':distance<=LUNGE_REACH&&closing>=0&&pace>=5?'dive':null;
 }
+/** Step 62: how far a trailing defender at full speed can lunge for a shoestring tackle (yd). */
+export const LUNGE_REACH=2.4;
 export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=false,moveModifier=0){
  const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?.16:0)-moveModifier-((carrier.elevation??0)>.4&&dive?.12:0)+(carrier.landingUntil!==undefined?.08:0)+matchSkillRank(defender.rating.skills,'Sure Tackle')*.025-matchSkillRank(carrier.rating.skills,'Bulldozer')*.018,.15,.9);
  const made=roll<chance;
@@ -419,9 +424,11 @@ export function personalFoulChance(r:Rating){
 }
 /** Step 61: within this distance of the catch point, the intended receiver and defenders may share space. */
 export const CONTEST_RADIUS=2.5;
+/** Step 62: speed a carrier keeps each tick he squeezes past a blocked defender. */
+export const SQUEEZE_KEEP=.95,RUN_PUSH_MIN=.02;
 /** Step 61: the QB's read of how much separation a target loses per second the ball is in the air; pass speed (yd/s). */
 export const FLIGHT_CLOSE_YPS=2,PASS_SPEED=23;
-export function separatePlayers(players:Athlete[],carrierId?:string|null,contest?:{id:string;to:Point}|null){
+export function separatePlayers(players:Athlete[],carrierId?:string|null,contest?:{id:string;to:Point}|null,occupied?:ReadonlySet<string>){
  // Opposing and friendly bodies cannot occupy the same centre; retain tackle reach.
  // Step 55: a ball carrier slides past his own teammates — the teammate is moved aside and the
  // carrier keeps his momentum. Contact with opponents is unchanged.
@@ -432,8 +439,13 @@ export function separatePlayers(players:Athlete[],carrierId?:string|null,contest
   // instead of shoving each other out of catch range (the catch contest decides who wins the ball).
   if(contest&&a.team!==b.team&&(a.id===contest.id||b.id===contest.id)&&dist(a.id===contest.id?a:b,contest.to)<CONTEST_RADIUS)continue;
   const nx=len>1e-6?dx/len:0,ny=len>1e-6?dy/len:1,shift=(gap-len)/2;
-  const slide=carrierId&&a.team===b.team&&(a.id===carrierId||b.id===carrierId)?(a.id===carrierId?'a':'b'):null;
-  if(slide){const o=slide==='a'?b:a,sign=slide==='a'?1:-1;o.x=clamp(o.x+sign*nx*shift*2,-10,110);o.y=clamp(o.y+sign*ny*shift*2,-.25,FIELD_WIDTH+.25);continue;}
+  // Step 62: …and past defenders tied up in a block (`occupied`) — they can still tackle him, but no longer wall him off
+  // (runs used to stall in a pile of blocked bodies at the line).
+  const other=a.id===carrierId?b:a;
+  const slide=carrierId&&(a.id===carrierId||b.id===carrierId)&&(a.team===b.team||occupied?.has(other.id))?(a.id===carrierId?'a':'b'):null;
+  if(slide){const o=slide==='a'?b:a,c=slide==='a'?a:b,sign=slide==='a'?1:-1;o.x=clamp(o.x+sign*nx*shift*2,-10,110);o.y=clamp(o.y+sign*ny*shift*2,-.25,FIELD_WIDTH+.25);
+   if(o.team!==c.team){c.vx*=SQUEEZE_KEEP;c.vy*=SQUEEZE_KEEP;} // squeezing past a blocked defender costs speed
+   continue;}
   a.x=clamp(a.x-nx*shift,-10,110);a.y=clamp(a.y-ny*shift,-.25,FIELD_WIDTH+.25);
   b.x=clamp(b.x+nx*shift,-10,110);b.y=clamp(b.y+ny*shift,-.25,FIELD_WIDTH+.25);
   const closing=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
@@ -678,7 +690,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      ball={...next,holder:null,flight:false,loose:true};
      loose.vx*=.83;loose.vy*=.83;
      for(const p of players)step(p,ball,.92);
-     separatePlayers(players,holder?.id,flight&&!flight.tip?{id:flight.target,to:flight.to}:null);
+     separatePlayers(players,holder?.id,flight&&!flight.tip?{id:flight.target,to:flight.to}:null,engaged);
      // First eligible athlete secures the ball; either team can advance.
      const candidates=players.filter(p=>dist(p,ball)<=1.35).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id));
      if(tick-loose.start>=3&&candidates.length){
@@ -808,7 +820,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(flight&&dist(p,flight.to)<9&&tick-flight.start>=breakReaction(p.rating.skill))target=flight.to;
      step(p,target,engaged.has(p.id)?.16:1+(tick<=8?matchSkillRank(p.rating.skills,'Field Commander')*.025:0));
    }
-   separatePlayers(players,holder?.id,flight&&!flight.tip?{id:flight.target,to:flight.to}:null);
+   separatePlayers(players,holder?.id,flight&&!flight.tip?{id:flight.target,to:flight.to}:null,engaged);
    if(waitingKick&&holder===fakeCarrier){
      if(kickFakeTick===null&&tick>=(fakePunt?8:5)){
        kickFakeTick=tick;gesture(qb,'kick',{x:qb.x+d*15,y:center},5);attach();emit('fake-kick',qb);frame();

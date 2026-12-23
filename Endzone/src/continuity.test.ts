@@ -86,7 +86,7 @@ describe('continuous on-field action between plays',()=>{
   expect(resetTarget({...after,outcome:'touchdown',match:{...after.match,phase:'try'}},true,false)?.huddle).toBe(true); // owner check 2026-12-21: both teams huddle for the try
   // Owner report 2026-12-21: after a change of possession both teams huddle too; a kickoff lines up directly.
   for(const outcome of ['turnover','turnover-on-downs','punt','missed-field-goal','kickoff','touchback'] as const){
-   const flipped={...after.match,possession:after.match.possession==='home'?'away' as const:'home' as const,phase:'scrimmage' as const};
+   const flipped={...after.match,ball:50,lineToGain:after.match.possession==='home'?40:60,possession:after.match.possession==='home'?'away' as const:'home' as const,phase:'scrimmage' as const}; // midfield: huddles are not squeezed by a goal line
    const t=resetTarget({...after,outcome,match:flipped},true,false)!;
    expect(t.huddle).toBe(true);
    const off=t.frame.players.filter(p=>p.team===flipped.possession),def=t.frame.players.filter(p=>p.team!==flipped.possession);

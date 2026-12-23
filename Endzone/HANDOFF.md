@@ -580,6 +580,16 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-22 — Run game: open field and the pile (Step 62)
+- `shared/simulation.ts`:
+  - `tackleReach` lunge (`LUNGE_REACH`);
+  - `separatePlayers(..., occupied=engaged)` lets the carrier squeeze past blocked defenders at `SQUEEZE_KEEP` 0.95 per tick (0.8 stalled runs; 1.0 raised the total);
+  - `RUN_PUSH_MIN`.
+- Forward-dive tests re-pinned: `shared/forwardDive.test.ts` (now with a defense column) and `src/athleteArt.test.tsx`. Inside runs vs zone now reach the marker without diving.
+- Realism 43.94 (guard < 48).
+- Next: run-blocking schemes; read-option losses.
+- Tested: vitest 450/450, `npm run build`, continuity browser fixture.
+
 ### 2026-12-22 — Passes reach their receiver (Step 61)
 - `shared/simulation.ts` changes:
   - `triedForBall`: an empty defender try before the ball reaches the receiver lets the pass continue;

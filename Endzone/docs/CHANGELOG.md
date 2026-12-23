@@ -226,6 +226,10 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.1.99 — Runners fight for yards (Step 62)
+- Defenders chasing a breakaway can now lunge for a shoestring tackle instead of trailing all the way to the end zone.
+- Ball carriers squeeze through gaps between blocks instead of stopping dead in a pile at the line — inside runs gain real yards now.
+
 ## 0.1.98 — Passes that get there (Step 61)
 - A defender's failed swipe no longer kills a pass in mid-air — the ball carries on to the receiver.
 - Receivers adjust to the ball properly, and receivers and defenders fight for the same spot at the catch.

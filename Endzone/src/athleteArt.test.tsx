@@ -24,7 +24,7 @@ it('renders a real launch and early-touchdown landing tail with matching ball po
  const {createMatch,settle}=await import('../shared/football');
  const {presentationEnd}=await import('./playback');
  const match={...settle(createMatch(),{kind:'kickoff',spot:96,elapsed:0}).match,ball:96,lineToGain:100,down:3 as const,possession:'home' as const};
- const replay=simulateScrimmage(match,{offense:'inside-run',defense:'zone',seed:6});
+ const replay=simulateScrimmage(match,{offense:'inside-run',defense:'man',seed:1}); // re-found in Step 62 (same scenario as the home goal-line touchdown dive)
  const dive=replay.events.find(e=>e.kind==='forward-dive')!;
  expect(dive).toBeDefined();
  const last=replay.frames.at(-1)!;const end=presentationEnd(replay.frames,replay.endReason);
