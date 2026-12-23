@@ -226,6 +226,9 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.2.6 — Tackled at the catch (Step 69)
+- A defender who breaks on a pass now wraps up the receiver as he secures the ball instead of diving at him, so quick throws against zone gain a few yards after the catch rather than turning into long runs.
+
 ## 0.2.5 — Sure tackles in the open field (Step 68)
 - Safeties meeting a receiver head-on square up and wrap him instead of diving from three yards away, so short passes no longer turn into long runs as often. Diving shoestring tackles are kept for defenders chasing from behind.
 

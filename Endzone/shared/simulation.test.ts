@@ -390,7 +390,7 @@ describe('selfish play (Step 53)',()=>{
   // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
   // progress, end-around path), and for Step 59 (alignment variety, hash finalizer, contain, stalk blocks, deep
   // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call; Step 61: passes reach their receiver; Step 62: lunge tackles, squeezing past blocks), which deliberately change play.
-  const m=start(),gold=['2a77999165a9bde1','d2b5a4da69c4b94f','e7ca71cfc261a3be','0dd3e09e111d4229','46f6fc58488640ca','e08fa7ad7a6a1eee'];
+  const m=start(),gold=['a7ec05cb0f42c09a','66eeb9f4f8114ec8','b99f207d9d33abab','9b1b1370192952f6','46f6fc58488640ca','2b0e499f609489a4'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -785,4 +785,19 @@ describe('head-on tackles (Step 68)',()=>{
   expect(tackleReach(carrier,headOn)).toBeNull();
   expect(tackleReach(carrier,trailer)).toBe('dive');
  });
+});
+
+describe('tackling a receiver at the catch (Step 69)',()=>{
+ it('a defender breaking on a receiver who is still securing the ball wraps him up instead of diving',async()=>{
+  const {tackleReach}=await import('./simulation');
+  const base={team:'away',role:'CB',rating:{speed:80,strength:70,skill:70,acceleration:70,fatigue:0,skills:[]}} as any;
+  const receiver={...base,id:'R',team:'home',role:'WR',x:50,y:20,vx:1.5,vy:0};
+  const corner={...base,id:'C',x:51.6,y:20.5,vx:-6,vy:-1};
+  expect(tackleReach(receiver,corner)).toBe('dive');
+  expect(tackleReach(receiver,corner,true)).toBe('normal');
+ });
+ it('short passes against zone no longer average double-digit yards',async()=>{
+  const {sample}=await import('./realism');
+  expect(sample('short-pass','zone',120).avg).toBeLessThan(11.5);
+ },60000);
 });

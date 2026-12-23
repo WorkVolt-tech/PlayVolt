@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-23 — Wrap-up at the catch (Step 69)
+- `tackleReach(carrier, defender, gathering)`; the sim passes `gathering` for `GATHER_TICKS` (4) after a catch (`caughtAt`).
+- YAC vs zone 8.5 → 5.8 yd; short pass vs zone avg 10.7.
+- Realism 13.50 (guard < 16). Golden fingerprints re-pinned.
+- Open: read-option keeps; end-around vs blitz; play-action vs zone incompletions.
+- Tested: vitest 460/460, `npm run build`, continuity browser fixture.
+
 ### 2026-12-23 — Head-on tackles (Step 68)
 - `tackleReach`: the 3-yd lunge (`LUNGE_REACH`) needs the carrier moving away from the defender (`TRAIL_LUNGE` = 0).
 - YAC vs deep coverage 12.7 → 10.2 yd; vs zone 10.2 → 8.5.

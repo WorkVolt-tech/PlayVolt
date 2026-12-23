@@ -287,19 +287,21 @@ export function blockAssignments(blockers:Athlete[],defenders:Athlete[],carrier:
  }
 }
 // Shared contact outcome: ratings determine the chance; the caller owns the seeded RNG.
-export function tackleReach(carrier:Athlete,defender:Athlete){
+export function tackleReach(carrier:Athlete,defender:Athlete,gathering=false){
  const distance=dist(carrier,defender),dx=carrier.x-defender.x,dy=carrier.y-defender.y;
  const closing=distance>0?(defender.vx*dx+defender.vy*dy)/distance:0;
  // Step 62: a defender running stride for stride just behind (keeping pace at full speed) lunges for the ankles — he
  // used to trail a breakaway 2–3 yd back all the way to the end zone without ever being allowed to dive.
  const pace=Math.hypot(defender.vx,defender.vy);
+ // Step 69: a receiver still securing the catch (`gathering`, GATHER_TICKS after it) is wrapped up out to 1.9 yd — the
+ // defender breaking on the ball used to arrive in a dive and miss half the time.
  // Step 68: the long lunge is for a trailer (carrier running away from him); a defender meeting him head-on
  // used to launch from 3 yd and miss, so he closes to wrap-up range instead.
  const trailing=distance>0?(carrier.vx*dx+carrier.vy*dy)/distance:0;
- return distance<=1.25?'normal':distance<=1.9&&closing>=3.5?'dive':distance<=LUNGE_REACH&&closing>=0&&pace>=5&&trailing>=TRAIL_LUNGE?'dive':null;
+ return distance<=1.25||distance<=1.9&&gathering?'normal':distance<=1.9&&closing>=3.5?'dive':distance<=LUNGE_REACH&&closing>=0&&pace>=5&&trailing>=TRAIL_LUNGE?'dive':null;
 }
 /** Step 62: how far a trailing defender at full speed can lunge for a shoestring tackle (yd). Step 65: 2.4 → 3 — trailers hovered at 2.5 yd for 30 ticks behind breakaways. */
-export const LUNGE_REACH=3,TRAIL_LUNGE=0;
+export const LUNGE_REACH=3,TRAIL_LUNGE=0,GATHER_TICKS=8;
 export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=false,moveModifier=0){
  const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?.16:0)-moveModifier-((carrier.elevation??0)>.4&&dive?.12:0)+(carrier.landingUntil!==undefined?.08:0)+matchSkillRank(defender.rating.skills,'Sure Tackle')*.025-matchSkillRank(carrier.rating.skills,'Bulldozer')*.018,.15,.9);
  const made=roll<chance;
@@ -625,6 +627,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  };
  const nearest=(p:Point,group:Athlete[])=>group.reduce((a,b)=>dist(p,a)<=dist(p,b)?a:b);
  let manMatch:Map<string,Athlete>|null=null;
+ let caughtAt:{id:string;tick:number}|null=null;
  // Only the current possessor behind the line may release a forward pass.
  const launchForward=(passer:Athlete,targets:Athlete[],minOpen=0)=>{
    if(holder!==passer||turned||recovered||forwardThrown||(passer.x-m.ball)*d>=0||flight||lateral)return false;
@@ -1036,7 +1039,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
          // Step 56: securing the catch costs momentum (turn upfield, tuck the ball) — the pursuit gets a beat to close.
          else{const keep=catchGather(p,winner.contested);p.vx*=keep;p.vy*=keep;}
          holder=p;turned=p.team!==m.possession;flight=null;if(hook&&!turned&&p===hookReceiver&&!f.tip)hookCatchTick=tick;attach();
-         events.push({tick,kind:turned?'interception':'catch',player:p.id,spot:clamp(p.x,0,100),catchStyle:winner.style,contested:winner.contested,tipped:!!f.tip});frame();
+         caughtAt={id:p.id,tick};events.push({tick,kind:turned?'interception':'catch',player:p.id,spot:clamp(p.x,0,100),catchStyle:winner.style,contested:winner.contested,tipped:!!f.tip});frame();
         }else if(!offCan&&progress<1){
          // Step 61: a defender's try came up empty before the ball reached the receiver — it carries on to him (each
          // defender gets one try per pass). It used to end the play as incomplete with the ball still in the air.
@@ -1053,7 +1056,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      const tacklers=turned?off:def;
      for(const q of tacklers){
        if(engaged.has(q.id)||(tackleCooldown.get(q.id)??0)>tick){contacts.delete(q.id);continue;}
-       const reach=tackleReach(carrier,q);if(!reach){contacts.delete(q.id);continue;}
+       const reach=tackleReach(carrier,q,caughtAt!==null&&caughtAt.id===carrier.id&&tick-caughtAt.tick<=GATHER_TICKS);if(!reach){contacts.delete(q.id);continue;}
        const n=(contacts.get(q.id)??0)+1;contacts.set(q.id,n);
        if(n>=2||reach==='dive'){
          contacts.set(q.id,0);
