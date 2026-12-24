@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-24 — Tried and reverted, no engine change (after Step 81, realism 5.79)
+- End-around vs blitz (1.43; 9.6 yd avg, 17% explosive, median 2 yd): long runs are the deep safety (D10) 2–6 yd in front of a faster carrier, racing alongside for ~20 ticks — `interceptTime` finds no meeting point, so `pursuitPoint` aims 2.5 s ahead.
+  - Aim at the closest reachable point on the carrier's path when there is no meeting point: 18.13 (sweeps crushed behind the line); only for defenders in front of the carrier: 9.35–10.30.
+  - Side-on angle dive (≤ 2–2.4 yd, carrier not running at him): 5.85–7.88, end-around row unchanged.
+- Read-option vs deep coverage (0.71): its "losses" are −0.1 to −0.4 yd keeps, below the harness's −0.5 yd threshold — real losses are zero. A 4th rusher in deep coverage: 5.74 (noise), read-option row worse (0.79).
+- Conclusion: the remaining rows (each < 1.5) resist general pursuit/tackle changes; a fix for the end-around likely needs a play-specific design (backside contain vs the blitz), not engine-wide pursuit.
+
 ### 2026-12-24 — Counter read on the first step (Step 81)
 - Counter vs blitz was 1.4 yd: the blitzing linebacker met the back in the backfield; linebackers only read the misdirection at the cut-back.
 - Now linebackers (def 4–6) read the counter step at the handoff: `COUNTER_BITE` 0.4 for `COUNTER_BITE_TICKS` 8.
