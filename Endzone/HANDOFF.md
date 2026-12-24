@@ -580,6 +580,14 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-23 — Online Worker redeployed (owner approved)
+- `playvolt-endzone-room-preview` now runs the Step 75 bundle: version 80b1a466-9ddf-40af-a0dc-7f83eb54c621, deployment 0ad13657-38bf-46fc-b28b-256cfff26742. Rollback target: version 2f7263c6-827a-4add-80c6-585f932f63f5.
+- How it was deployed (no wrangler auth here):
+  - from the owner's signed-in dashboard tab, `PUT /api/v4/accounts/<acct>/workers/scripts/<name>`;
+  - multipart: `metadata` with `main_module: worker.mjs`, `compatibility_date: 2026-12-16`, `keep_bindings` for all four binding types;
+  - bundle checked against CI's SHA256 in the page before upload.
+- Live: guest rooms play with the new engine (kicks on any down). Career still disabled.
+
 ### 2026-12-23 — Smart autoplay (Step 75, owner request)
 - **Practice:** the AI calls both sides by default (`aiCalls`). Autoplay on = snap in 8 s, or ≥ 20 s once the coach browses or picks. Autoplay off = 20-s clock with delay of game.
 - **Career (server):**
