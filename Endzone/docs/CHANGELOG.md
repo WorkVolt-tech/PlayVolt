@@ -411,3 +411,4 @@
 
 - 2026-12-24 — Online preview Worker redeployed with Steps 77+78 (zone depth, realistic interceptions); version fb906086, rollback 80b1a466. Live CI smoke passed. Career still disabled.
 - 2026-12-24 — Step 79: open receivers stop dropping easy passes (about 9 in 10 reachable open balls caught, was 6 in 10). Missed passes now mostly come from off-target throws — longer throws and throws under pressure miss more. Receivers are wrapped up sooner after the catch and fight for balls thrown just past them.
+- 2026-12-24 — Step 80: running plays aren't automatic anymore — defensive linemen sometimes beat their block at the snap and stop the runner behind the line, as in real football.

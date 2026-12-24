@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-24 — Defenders win at the snap on runs (Step 80)
+- Inside runs lost yards 0–4% of the time (NFL ~10%), never against deep coverage: blocks always held at the line.
+- `contestBlock`: on a run, a defender's first block within `SNAP_WIN_TICKS` (6) can be beaten at once — `SNAP.win` 0.14 − 0.3%/leverage point (2–30%), seeded per play (`blockSeed`, no RNG draw); free for 6 ticks, 4-tick re-grab cooldown.
+- Inside run losses: zone 8%, man 9%, deep coverage 4%. Realism 7.87 → 6.49 (guard < 7.5). Counter vs blitz got worse (2.5 → 1.4 yd).
+- Online gets it with the next approved Worker redeploy.
+- Tested: vitest 482/482 (new tests fail on Step 79), `npm run build`, continuity browser fixture.
+
 ### 2026-12-24 — Open receivers hold on to the ball (Step 79)
 - Owner report: receivers drop too many open passes. Measured: reachable balls with no defender within 2 yd were caught 59–67% (NFL ~95% of catchable balls). Throw error was tiny (±0.8 yd at any length), so the catch roll made the incompletions.
 - `OPEN_BONUS` 0.25 to an open receiver's catch chance (no defender within `OPEN_RADIUS` 2 yd, cap `OPEN_CAP` 0.96).

@@ -231,6 +231,12 @@ export function contestBlock(b:Athlete,target:Athlete,tick:number,memory:BlockMe
  // with a deterministic hash (no shared RNG draw, so replays stay reproducible).
  // Step 59: a receiver's stalk block in open field is weaker — it holds half as long and is shed to the ball twice as often.
  const stalk=b.role==='WR'&&context==='run';
+ // Step 80: winning at the snap. On a run, a defender's first block in the opening SNAP_WIN_TICKS can be beaten at once
+ // (seeded per play: SNAP_WIN − 0.3% per leverage point, 2–30%) — he is free for a moment and into the backfield. Blocks
+ // used to hold almost every time at the line, so inside runs lost yards 0–2% of the time (NFL ~10%).
+ if(context==='run'&&!previous&&!stalk&&tick<=SNAP_WIN_TICKS&&shedHash(target.id,'snap-win',blockSeed)<clamp(SNAP.win-leverage*SNAP.perLeverage,.02,.3)){
+  state.ticks=0;state.escape=SNAP.escape;state.cooldownUntil=tick+SNAP.escape+4;b.contactPose='block';target.contactPose='shed';b.contactTarget=target.id;target.contactTarget=b.id;record(b,target,.45);memory.set(key,state);return;
+ }
  if(carrier&&state.escape===0&&state.shedRoll===undefined&&dist(target,carrier)<2.2)state.shedRoll=shedHash(b.id,target.id,tick)<clamp((.18-leverage*.008)*(stalk?2:1),.04,stalk?.7:.45);
  if(carrier&&state.shedRoll&&state.escape===0&&dist(target,carrier)<2.2){
   state.ticks=0;state.escape=0;state.cooldownUntil=tick+8;target.contactPose='shed';b.contactPose='block';memory.set(key,state);return;
@@ -498,6 +504,8 @@ export const CATCH_BASE=.41,SHORT_OUT_DEPTH=7;
  * Ball placement (THROW) now carries most incompletions: spread grows per yard of air and under pressure (an unblocked
  * rusher within `pressureRadius`), and a share of throws miss outright by `missMin`–`missMin+missSpan` yd. After the catch,
  * a defender within `afterCatchReach` yd wraps up the receiver (pass catchers only — runs keep the 1.25-yd reach). */
+export const SNAP_WIN_TICKS=6;export const SNAP={win:.14,perLeverage:.003,escape:6} as const;
+let blockSeed=0;
 export const OPEN_RADIUS=2,OPEN_BONUS=.25,OPEN_CAP=.96,FIGHT_REACH=3,FIGHT_FACTOR=.35;
 export const THROW={pressureRadius:3,spreadPerYard:.02,pressureSpread:1.1,missBase:.04,missPerPoint:.003,missPerYard:.014,missPressure:.04,missMin:2.2,missSpan:2.5,afterCatchReach:1.8,afterCatchClosing:0} as const;
 export function catchOpportunity(p:Athlete,ball:Point&{height?:number},defense:boolean){
@@ -551,6 +559,7 @@ export function tippedHeight(f:TippedFlight,progress:number){
 }
 type Flight={from:Point;to:Point;target:string;start:number;duration:number;passer?:string;tip?:TippedFlight};
 export function simulateScrimmage(m:Match,o:Options):Replay{
+ blockSeed=o.seed;
  if(m.phase!=='scrimmage'||m.ball<=0||m.ball>=100)throw new Error('INVALID_PHASE');
  if(!['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','fake-punt','fake-field-goal'].includes(o.offense)||!isDefense(o.defense)||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff)throw new Error('INVALID_OPTIONS');
  const missRandom=rng((o.seed^0x41434355)>>>0);

@@ -934,4 +934,23 @@ describe('open receivers hold on to the ball (Step 79)',()=>{
   expect(inc/att).toBeGreaterThan(.3);
  },240000);
 });
+describe('defenders win at the snap on runs (Step 80)',()=>{
+ it('a beaten block frees the defender at once and the blocker cannot grab him straight back',async()=>{
+  const {contestBlock,simulateScrimmage}=await import('./simulation');const {openingDown}=await import('./realism');
+  const mk=(id:string,strength:number,skill:number)=>({id,team:'x',role:'OL',x:20,y:25,vx:0,vy:0,rating:{speed:60,strength,skill,acceleration:60,fatigue:0,skills:[]}}) as any;
+  let wins=0,n=0;
+  for(let seed=1;seed<=400;seed++){
+   simulateScrimmage(openingDown(),{offense:'inside-run',defense:'zone',seed});
+   const b=mk('O5',70,60),d=mk('D1',70,60);d.x=20.8;const mem=new Map(),e=new Set<string>();
+   contestBlock(b,d,1,mem as never,e,()=>{},'run',{x:16,y:25});n++;
+   if(!e.has(d.id)){wins++;const e2=new Set<string>();contestBlock(b,d,2,mem as never,e2,()=>{},'run',{x:16,y:25});expect(e2.has(d.id)).toBe(false);}
+  }
+  expect(wins/n).toBeGreaterThan(.03);expect(wins/n).toBeLessThan(.25);
+ });
+ it('inside runs are sometimes stopped behind the line, as in real football',async()=>{
+  const {openingDown,sample}=await import('./realism');
+  let neg=0;for(const d of ['zone','man','deep-coverage'])neg+=sample('inside-run',d,200,openingDown()).neg;
+  expect(neg/3).toBeGreaterThan(.04);
+ },240000);
+});
 
