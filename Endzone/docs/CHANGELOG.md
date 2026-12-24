@@ -226,6 +226,9 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.3.5 — Fewer gift interceptions (Step 78)
+- Quarterbacks check the throwing lane to where the ball will be caught, not just where the receiver is, and defenders who get to the ball with the receiver mostly knock it away instead of picking it off. Interceptions now happen about as often as in the NFL.
+
 ## 0.3.4 — Deep zones stay deep (Step 77)
 - Deep zone defenders now drop with receivers running long routes in their area, so play-action deep shots no longer run free behind them; quarterbacks check down when a defender sits over the top.
 

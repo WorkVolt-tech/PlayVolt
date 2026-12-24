@@ -390,7 +390,7 @@ describe('selfish play (Step 53)',()=>{
   // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
   // progress, end-around path), and for Step 59 (alignment variety, hash finalizer, contain, stalk blocks, deep
   // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call; Step 61: passes reach their receiver; Step 62: lunge tackles, squeezing past blocks), which deliberately change play.
-  const m=start(),gold=['38d77e23d3560205','dab5f92d6cda7447','b7f189c3852f673c','032bf0d7b3dc4885','08d7699c54500be6','deda07de14ceaf20'];
+  const m=start(),gold=['f1bca9de826da5e2','d77030d84e712804','6da49da8c08982c4','6b8ca39c3a921a65','372dc4d7243d84ee','46f428ce79a9ef6c'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -884,4 +884,24 @@ describe('deep zones carry vertical routes (Step 77)',()=>{
   const {sample}=await import('./realism');
   const s=sample('play-action','zone',120);expect(s.big).toBeLessThan(.21);expect(s.incomplete).toBeLessThan(.46);
  },60000);
+});
+
+describe('interceptions at a realistic rate (Step 78)',()=>{
+ it('short passes and play-action are intercepted far less often against zone and man',async()=>{
+  const {openingDown}=await import('./realism');const {simulatePlay}=await import('./specialTeams');
+  const m=openingDown();
+  for(const play of ['short-pass','play-action'])for(const def of ['zone','man']){let ints=0;
+   for(let seed=1;seed<=200;seed++){const r:any=simulatePlay(m,play as never,def as never,seed,{alignmentSeed:seed});if(r.events.some((e:any)=>e.kind==='interception'))ints++;}
+   expect(ints/200).toBeLessThan(.045);
+  }
+ },120000);
+ it('a defender reaching around the receiver from behind rarely gets the ball',async()=>{
+  const {contestCatch}=await import('./simulation');
+  const base={team:'away',role:'CB',vx:0,vy:0,rating:{speed:80,strength:70,skill:85,acceleration:70,fatigue:0,skills:[],interception:85,catching:40}} as any;
+  const rec={...base,id:'R',team:'home',role:'WR',x:10,y:20,rating:{...base.rating,catching:50,skill:50}};const d={...base,id:'D',x:10.2,y:20.3};
+  const ball={x:10.1,y:20.2,height:1.2};let picks=0,shielded=0;
+  for(let i=0;i<2000;i++){let k=i;const roll=()=>{k=(k*1103515245+12345)%2147483648;return k/2147483648;};
+   if(contestCatch(rec,[d],ball,roll)?.player===d)picks++;if(contestCatch(rec,[d],ball,roll,()=>true)?.player===d)shielded++;}
+  expect(shielded).toBeLessThan(picks*.6);
+ });
 });

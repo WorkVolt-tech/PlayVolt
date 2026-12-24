@@ -580,6 +580,14 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-24 — Realistic interceptions (Step 78)
+- QB window: min of the window to the receiver and to the catch point (`leadPoint`, same cap as the throw).
+- `INT_BASE` 0.04 (was 0.12) in `catchOpportunity` for defenders.
+- `contestCatch(..., shielded)`: `SHIELD_FACTOR` 0.3 for a defender reaching around from behind.
+- Interceptions vs zone/man ~1–3% of throws. Realism 8.00 (guard < 9.5). Golden fingerprints re-pinned.
+- Online gets it with the next approved Worker redeploy.
+- Tested: vitest 477/477, `npm run build`, continuity browser fixture.
+
 ### 2026-12-23 — Deep zones carry vertical routes (Step 77)
 - Zone deep spots: `ZONE_CARRY` (2) yd over the deepest receiver within `ZONE_QUARTER` (7) yd across.
 - QB: `CAP_PENALTY` (3) yd off a receiver with a defender over the top.
