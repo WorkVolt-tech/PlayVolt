@@ -597,7 +597,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Tested: vitest 475/475, `npm run build`, continuity browser fixture. CI run 51511331888 green on 5f86fb1, including the Pages preview.
 
 ### 2026-12-23 — Online Worker redeployed (owner approved)
-- `playvolt-endzone-room-preview` now runs the Step 75 bundle: version 80b1a466-9ddf-40af-a0dc-7f83eb54c621, deployment 0ad13657-38bf-46fc-b28b-256cfff26742. Rollback target: version 2f7263c6-827a-4add-80c6-585f932f63f5.
+- `playvolt-endzone-room-preview` now runs the Step 77+78 bundle (2026-12-24): version fb906086-b8a0-4925-a723-6fa7b44685d7, deployment 1be6b425-5f07-4108-a49f-0dac5b5796cb, SHA256 29a04edf…85e3c. Rollback target: version 80b1a466-9ddf-40af-a0dc-7f83eb54c621 (Step 75 bundle). Live smoke via CI 51514661806 attempt 2 passed.
 - How it was deployed (no wrangler auth here):
   - from the owner's signed-in dashboard tab, `PUT /api/v4/accounts/<acct>/workers/scripts/<name>`;
   - multipart: `metadata` with `main_module: worker.mjs`, `compatibility_date: 2026-12-16`, `keep_bindings` for all four binding types;
