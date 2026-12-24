@@ -226,6 +226,9 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.3.4 — Deep zones stay deep (Step 77)
+- Deep zone defenders now drop with receivers running long routes in their area, so play-action deep shots no longer run free behind them; quarterbacks check down when a defender sits over the top.
+
 ## 0.3.3 — Huddles face in (Step 76)
 - Players in a huddle now face the middle of their circle instead of all looking the same way.
 - Huddles are a little wider, so players stand shoulder to shoulder instead of on top of each other.

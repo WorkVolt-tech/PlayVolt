@@ -580,6 +580,14 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-23 — Deep zones carry vertical routes (Step 77)
+- Zone deep spots: `ZONE_CARRY` (2) yd over the deepest receiver within `ZONE_QUARTER` (7) yd across.
+- QB: `CAP_PENALTY` (3) yd off a receiver with a defender over the top.
+- Realism 8.31 (guard < 10). Golden fingerprints re-pinned.
+- Next: interceptions vs zone ~6–7% (NFL ~2.5%), already high before this step.
+- Engine change: online play gets it with the next approved Worker redeploy.
+- Tested: vitest 475/475, `npm run build`, continuity browser fixture.
+
 ### 2026-12-23 — Online Worker redeployed (owner approved)
 - `playvolt-endzone-room-preview` now runs the Step 75 bundle: version 80b1a466-9ddf-40af-a0dc-7f83eb54c621, deployment 0ad13657-38bf-46fc-b28b-256cfff26742. Rollback target: version 2f7263c6-827a-4add-80c6-585f932f63f5.
 - How it was deployed (no wrangler auth here):

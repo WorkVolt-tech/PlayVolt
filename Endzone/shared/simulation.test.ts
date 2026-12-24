@@ -390,7 +390,7 @@ describe('selfish play (Step 53)',()=>{
   // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
   // progress, end-around path), and for Step 59 (alignment variety, hash finalizer, contain, stalk blocks, deep
   // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call; Step 61: passes reach their receiver; Step 62: lunge tackles, squeezing past blocks), which deliberately change play.
-  const m=start(),gold=['cb2b70a7104536e6','dab5f92d6cda7447','79045cb6d683f51c','51a15ab7ef5ba157','078747d43a3d0fa1','54377931a130ce0c'];
+  const m=start(),gold=['38d77e23d3560205','dab5f92d6cda7447','b7f189c3852f673c','032bf0d7b3dc4885','08d7699c54500be6','deda07de14ceaf20'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -877,4 +877,11 @@ describe('pre-snap whistles (Step 74)',()=>{
   for(let s=1;s<6000&&seen.size<3;s++){const r:any=simulatePlay(m,'inside-run' as never,'zone' as never,s);if(r.result.kind==='penalty'&&['false-start','offside'].includes(r.result.foul.code))check(r);}
   expect([...seen].sort()).toEqual(['delay-of-game','false-start','offside']);
  },120000);
+});
+
+describe('deep zones carry vertical routes (Step 77)',()=>{
+ it('play-action against zone no longer gives up explosive plays behind the deep defenders',async()=>{
+  const {sample}=await import('./realism');
+  const s=sample('play-action','zone',120);expect(s.big).toBeLessThan(.21);expect(s.incomplete).toBeLessThan(.46);
+ },60000);
 });

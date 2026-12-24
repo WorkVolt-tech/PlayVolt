@@ -303,7 +303,7 @@ export function tackleReach(carrier:Athlete,defender:Athlete,gathering=false){
  return distance<=1.25||distance<=1.9&&gathering?'normal':distance<=1.9&&closing>=3.5?'dive':distance<=LUNGE_REACH&&closing>=0&&pace>=5&&trailing>=TRAIL_LUNGE?'dive':null;
 }
 /** Step 62: how far a trailing defender at full speed can lunge for a shoestring tackle (yd). Step 65: 2.4 → 3 — trailers hovered at 2.5 yd for 30 ticks behind breakaways. */
-export const READ_CRASH=1.5,KEY_BITE=.45,KEY_COMMIT_TICKS=6,KEEP_PATH_TICKS=16,KEY_BITE_CONTAIN=.25,LUNGE_REACH=3,TRAIL_LUNGE=0,GATHER_TICKS=4,DIVE_CONTACT=1,DIVE_SLIDE_FRAMES=4;
+export const CAP_PENALTY=3,ZONE_CARRY=2,ZONE_QUARTER=7,ZONE_MAX_DEPTH=25,READ_CRASH=1.5,KEY_BITE=.45,KEY_COMMIT_TICKS=6,KEEP_PATH_TICKS=16,KEY_BITE_CONTAIN=.25,LUNGE_REACH=3,TRAIL_LUNGE=0,GATHER_TICKS=4,DIVE_CONTACT=1,DIVE_SLIDE_FRAMES=4;
 export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=false,moveModifier=0){
  const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?.16:0)-moveModifier-((carrier.elevation??0)>.4&&dive?.12:0)+(carrier.landingUntil!==undefined?.08:0)+matchSkillRank(defender.rating.skills,'Sure Tackle')*.025-matchSkillRank(carrier.rating.skills,'Bulldozer')*.018,.15,.9);
  const made=roll<chance;
@@ -648,7 +648,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    const separation=(p:Athlete)=>throwWindow(passer,p,def);
    // Step 61: when choosing a target, defenders close while a long ball is in the air — count ~2 yd of separation lost
    // per second of flight. (Whether to throw at all still goes by the separation he sees.)
-   const arriving=(p:Athlete)=>separation(p)-dist(passer,p)/PASS_SPEED*FLIGHT_CLOSE_YPS;
+   // Step 77: a defender sitting over the top of the route (within 3 yd across, up to 4 yd deeper) caps it: the ball has
+   // to beat him too, so the QB counts that receiver CAP_PENALTY yd less open and checks down.
+   const capped=(p:Athlete)=>def.some(q=>Math.abs(q.y-p.y)<3&&(q.x-p.x)*d>0&&(q.x-p.x)*d<4);
+   const arriving=(p:Athlete)=>separation(p)-dist(passer,p)/PASS_SPEED*FLIGHT_CLOSE_YPS-(capped(p)?CAP_PENALTY:0);
    const openness=(p:Athlete)=>arriving(p)*(1+recognition*.045)+(p.x-m.ball)*d*QB_DEPTH_BONUS;
    eligible.sort((a,b)=>openness(b)-openness(a));
    // Step 56 progression: with minOpen set, hold the ball while nobody has that much separation.
@@ -890,7 +893,14 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
       // staying 3 yd over the top of the deepest receiver (Step 59).
       target=mine?manCoveragePoint(p,mine,d):zoneCoveragePoint(k===extras.length-1&&extras.length>1?{x:m.ball+d*Math.max(12,deepest(receivers,m.ball,d)+3),y:center}:{x:m.ball+d*4,y:center+(k%2?7:-7)},receivers,d);
      }
-     else target=zoneCoveragePoint({x:m.ball+d*(i<7?5:10),y:center+([-7,0,7,-19,19,-9,9][i-4]??0)},receivers,d);
+     else{
+      // Step 77: a deep zone player carries vertical routes in his quarter — his spot sinks to ZONE_CARRY yd over the deepest
+      // receiver within ZONE_QUARTER yd of him across the field. At a fixed 10 yd, a route past ~17 yd left his area and
+      // ran free behind him (play-action vs zone: 28% explosive).
+      const zy=center+([-7,0,7,-19,19,-9,9][i-4]??0),quarter=i>=7?receivers.filter(r=>Math.abs(r.y-zy)<ZONE_QUARTER):[];
+      const depth=i<7?5:Math.max(10,Math.min(ZONE_MAX_DEPTH,deepest(quarter,m.ball,d)+ZONE_CARRY));
+      target=zoneCoveragePoint({x:m.ball+d*depth,y:zy},receivers,d);
+     }
      if(o.offense==='read-option'&&keyBites&&p===optionKey&&optionDecision==='keep'&&keepTick!==null&&tick-keepTick<=KEY_COMMIT_TICKS&&!turned&&!recovered)target={x:m.ball+d*.5,y:center+1.5}; // committed to the dive: he takes the back
      if(o.offense==='read-option'&&optionDecision===null&&p===optionKey)target=keyBites?{x:m.ball+d*.5,y:center+1.5}:{x:m.ball+d*.5,y:center-6}; // bite on the back, or hold the edge for the QB
      // Step 57: breaking on the throw takes a reaction (5 ticks at skill 30 → 2 at 90) — it used to be instant.
