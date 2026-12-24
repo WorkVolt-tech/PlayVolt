@@ -410,3 +410,4 @@
 - Every athlete (yours and AI) now has a morale score that carries from match to match: wins and playing time raise it, losses and sitting out lower it, and it slowly settles back toward normal. Players start each match with that morale; high morale keeps them calmer under pressure (fewer penalties), low morale the opposite. Athletes can see their morale on their dashboard.
 
 - 2026-12-24 — Online preview Worker redeployed with Steps 77+78 (zone depth, realistic interceptions); version fb906086, rollback 80b1a466. Live CI smoke passed. Career still disabled.
+- 2026-12-24 — Step 79: open receivers stop dropping easy passes (about 9 in 10 reachable open balls caught, was 6 in 10). Missed passes now mostly come from off-target throws — longer throws and throws under pressure miss more. Receivers are wrapped up sooner after the catch and fight for balls thrown just past them.

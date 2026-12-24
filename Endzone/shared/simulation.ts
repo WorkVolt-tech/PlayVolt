@@ -289,7 +289,7 @@ export function blockAssignments(blockers:Athlete[],defenders:Athlete[],carrier:
  }
 }
 // Shared contact outcome: ratings determine the chance; the caller owns the seeded RNG.
-export function tackleReach(carrier:Athlete,defender:Athlete,gathering=false){
+export function tackleReach(carrier:Athlete,defender:Athlete,gathering=false,afterCatch=false){
  const distance=dist(carrier,defender),dx=carrier.x-defender.x,dy=carrier.y-defender.y;
  const closing=distance>0?(defender.vx*dx+defender.vy*dy)/distance:0;
  // Step 62: a defender running stride for stride just behind (keeping pace at full speed) lunges for the ankles — he
@@ -300,7 +300,7 @@ export function tackleReach(carrier:Athlete,defender:Athlete,gathering=false){
  // Step 68: the long lunge is for a trailer (carrier running away from him); a defender meeting him head-on
  // used to launch from 3 yd and miss, so he closes to wrap-up range instead.
  const trailing=distance>0?(carrier.vx*dx+carrier.vy*dy)/distance:0;
- return distance<=1.25||distance<=1.9&&gathering?'normal':distance<=1.9&&closing>=3.5?'dive':distance<=LUNGE_REACH&&closing>=0&&pace>=5&&trailing>=TRAIL_LUNGE?'dive':null;
+ return distance<=1.25||distance<=1.9&&gathering||afterCatch&&distance<=THROW.afterCatchReach&&closing>=THROW.afterCatchClosing?'normal':distance<=1.9&&closing>=3.5?'dive':distance<=LUNGE_REACH&&closing>=0&&pace>=5&&trailing>=TRAIL_LUNGE?'dive':null;
 }
 /** Step 62: how far a trailing defender at full speed can lunge for a shoestring tackle (yd). Step 65: 2.4 → 3 — trailers hovered at 2.5 yd for 30 ticks behind breakaways. */
 export const INT_BASE=.04,SHIELD_FACTOR=.3,SHIELD_REACH=2.5,LEAD_WINDOW=true,CAP_PENALTY=3,ZONE_CARRY=2,ZONE_QUARTER=7,ZONE_MAX_DEPTH=25,READ_CRASH=1.5,KEY_BITE=.45,KEY_COMMIT_TICKS=6,KEEP_PATH_TICKS=16,KEY_BITE_CONTAIN=.25,LUNGE_REACH=3,TRAIL_LUNGE=0,GATHER_TICKS=4,DIVE_CONTACT=1,DIVE_SLIDE_FRAMES=4;
@@ -494,6 +494,12 @@ export function passHeight(progress:number){const t=clamp(progress,0,1);return M
 /** Step 72: base catch chance for a receiver (0.37 → 0.41; uncontested balls were caught ~60% of the time) and the
  * depth of the outside routes on the short pass (9 → 7 yd: completions averaged ~17 yd against zone). */
 export const CATCH_BASE=.41,SHORT_OUT_DEPTH=7;
+/** Step 79: an open receiver (no defender within OPEN_RADIUS yd) adds OPEN_BONUS to his catch chance (cap OPEN_CAP).
+ * Ball placement (THROW) now carries most incompletions: spread grows per yard of air and under pressure (an unblocked
+ * rusher within `pressureRadius`), and a share of throws miss outright by `missMin`–`missMin+missSpan` yd. After the catch,
+ * a defender within `afterCatchReach` yd wraps up the receiver (pass catchers only — runs keep the 1.25-yd reach). */
+export const OPEN_RADIUS=2,OPEN_BONUS=.25,OPEN_CAP=.96,FIGHT_REACH=3,FIGHT_FACTOR=.35;
+export const THROW={pressureRadius:3,spreadPerYard:.02,pressureSpread:1.2,missBase:.04,missPerPoint:.003,missPerYard:.012,missPressure:.04,missMin:2.2,missSpan:2.5,afterCatchReach:1.8,afterCatchClosing:0} as const;
 export function catchOpportunity(p:Athlete,ball:Point&{height?:number},defense:boolean){
  const range=dist(p,ball),height=ball.height??.18,skill=(defense?p.rating.interception:p.rating.catching)??p.rating.skill;
  const fatigue=p.rating.fatigue??0,vertical=1.65+(p.elevation??0);
@@ -508,14 +514,21 @@ export function catchOpportunity(p:Athlete,ball:Point&{height?:number},defense:b
  const chance=clamp((defense?INT_BASE:CATCH_BASE)+skill*.005-range*.11-penalty-fatigue*.0015+(p.rating.clutch??0)*.015,.04,.94);
  return {player:p,style,chance,priority:skill*.012-range*.45+(p.elevation??0)*.35};
 }
-export function contestCatch(receiver:Athlete|Athlete[],defenders:Athlete[],ball:Point&{height?:number},roll:()=>number,shielded:(p:Athlete)=>boolean=()=>false){
+export function contestCatch(receiver:Athlete|Athlete[],defenders:Athlete[],ball:Point&{height?:number},roll:()=>number,shielded:(p:Athlete)=>boolean=()=>false,intended?:Athlete){
  const rec=(Array.isArray(receiver)?receiver:[receiver]).map(p=>catchOpportunity(p,ball,false)).filter((p):p is NonNullable<typeof p>=>p!==null).sort((a,b)=>b.priority-a.priority||a.player.id.localeCompare(b.player.id))[0];
  // Step 78: a defender coming from behind the receiver (`shielded`) has to reach around him — mostly a breakup, rarely a pick.
  const defense=defenders.map(p=>{const c=catchOpportunity(p,ball,true);return c&&shielded(p)?{...c,chance:c.chance*SHIELD_FACTOR}:c;}).filter((p):p is NonNullable<typeof p>=>p!==null).sort((a,b)=>b.priority-a.priority||a.player.id.localeCompare(b.player.id))[0];
+ // Step 79: an open receiver (no defender within OPEN_RADIUS) catches a reachable ball far more surely — real receivers
+ // drop ~5% of catchable uncontested balls; the shared formula gave them only ~60-67%.
+ const open=!!rec&&!defenders.some(q=>dist(q,rec.player)<OPEN_RADIUS);
+ if(rec&&open)rec.chance=Math.min(OPEN_CAP,rec.chance+OPEN_BONUS);
+ // Step 79: the intended receiver just out of reach of the ball (within FIGHT_REACH) still fights for it — mostly a
+ // breakup. Defenders trailing in man used to pick off ~40% of the balls thrown a step past the receiver.
+ if(defense&&!rec&&intended&&dist(intended,ball)<FIGHT_REACH)defense.chance*=FIGHT_FACTOR;
  const contested=!!rec&&!!defense;
  const candidates=[rec,defense].filter((p):p is NonNullable<typeof p>=>p!=null).sort((a,b)=>b.priority-a.priority||a.player.id.localeCompare(b.player.id));
  // One shared possession contest, at most one catch; a failed attempt never awards possession automatically.
- for(const candidate of candidates){const bonus=contested?(candidate===rec?matchSkillRank(candidate.player.rating.skills,'Sticky Hands')*.035:matchSkillRank(candidate.player.rating.skills,'Lockdown')*.025):0;if(roll()<clamp(candidate.chance-(contested?.18:0)+bonus,.03,.94))return {...candidate,contested};}
+ for(const candidate of candidates){const bonus=contested?(candidate===rec?matchSkillRank(candidate.player.rating.skills,'Sticky Hands')*.035:matchSkillRank(candidate.player.rating.skills,'Lockdown')*.025):0;if(roll()<clamp(candidate.chance-(contested?.18:0)+bonus,.03,open&&candidate===rec?OPEN_CAP:.94))return {...candidate,contested};}
  return null;
 }
 // One legal defensive touch redirects the live forward pass; no automatic possession.
@@ -540,6 +553,7 @@ type Flight={from:Point;to:Point;target:string;start:number;duration:number;pass
 export function simulateScrimmage(m:Match,o:Options):Replay{
  if(m.phase!=='scrimmage'||m.ball<=0||m.ball>=100)throw new Error('INVALID_PHASE');
  if(!['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','fake-punt','fake-field-goal'].includes(o.offense)||!isDefense(o.defense)||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff)throw new Error('INVALID_OPTIONS');
+ const missRandom=rng((o.seed^0x41434355)>>>0);
  const random=rng(o.seed),players=formation(m,o.ratings),off=players.slice(0,11),def=players.slice(11);
  const designedRun=['inside-run','counter-run','read-option'].includes(o.offense); // Step 63: zone scheme up front
  const qb=off[0],rb=off[1],line=off.slice(2,7),receivers=off.slice(7),d=direction(m.possession),goal=d===1?100:0,own=100-goal,center=FIELD_WIDTH/2;
@@ -673,7 +687,15 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    const error=(100-accuracy)*.045*(isQB&&!fakeKick?1:1.45)*(1-matchSkillRank(passer.rating.skills,'Eagle Eye')*.045)*(1-(passer.rating.clutch??0)*.035);
    // Step 57: on the short pass the QB leads the receiver by at most 3 yd (he is settling, not sprinting deep).
    const aim=leadPoint(p,duration*TICK_SECONDS,o.offense==='short-pass'&&isQB&&!fakeKick?3:Infinity);
-   const target={x:clamp(aim.x+(random()-.5)*error,-9,109),y:clamp(aim.y+(random()-.5)*error,-.25,FIELD_WIDTH+.25)};
+   // Step 79: ball placement carries most incompletions, as in real football — the spread grows with the throw's length
+   // and under pressure, and a share of throws miss outright (overthrown, behind, at the feet). Drawn from a separate
+   // stream so the play's other random draws are unchanged.
+   const rush=Math.min(99,...def.filter(q=>!engaged.has(q.id)).map(q=>dist(q,passer))),pressured=rush<THROW.pressureRadius;
+   const air=dist(passer,aim),spread=error*(1+air*THROW.spreadPerYard)*(pressured?THROW.pressureSpread:1);
+   let ex=(random()-.5)*spread,ey=(random()-.5)*spread;
+   const missChance=clamp((THROW.missBase+(100-accuracy)*THROW.missPerPoint+air*THROW.missPerYard+(pressured?THROW.missPressure:0))*(isQB&&!fakeKick?1:1.45),0,.45);
+   if(missRandom()<missChance){const a=missRandom()*Math.PI*2,r=THROW.missMin+missRandom()*THROW.missSpan;ex+=Math.cos(a)*r;ey+=Math.sin(a)*r;}
+   const target={x:clamp(aim.x+ex,-9,109),y:clamp(aim.y+ey,-.25,FIELD_WIDTH+.25)};
    flight={from:{x:passer.x,y:passer.y},to:target,target:p.id,start:tick,duration,passer:passer.id};
    forwardThrown=true;gesture(passer,'throw',target,6);gesture(p,'receive',passer,Math.max(3,duration+2));attach();emit('throw',passer);holder=null;attempted=true;ball={x:passer.x,y:passer.y,holder:null,flight:true};return true;
  };
@@ -1090,7 +1112,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        const catchable=offCan||eligibleDef.some(p=>catchOpportunity(p,ball,true));
        if(catchable||progress>=1){
         const shielded=(q:Athlete)=>!f.tip&&dist(rec,f.to)<SHIELD_REACH&&dist(f.from,q)>dist(f.from,rec)+.5;
-        const winner=contestCatch(eligibleOff,eligibleDef,ball,catchRandom,shielded);
+        const winner=contestCatch(eligibleOff,eligibleDef,ball,catchRandom,shielded,f.tip?undefined:rec);
         if(winner){
          const p=winner.player,pose=winner.style==='jump'?'jump-catch':winner.style==='one-hand'?'one-hand-catch':winner.style==='dive'?'dive-catch':'receive';
          gesture(p,pose,ball,6);
@@ -1115,7 +1137,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      const tacklers=turned?off:def;
      for(const q of tacklers){
        if(engaged.has(q.id)||(tackleCooldown.get(q.id)??0)>tick){contacts.delete(q.id);continue;}
-       const reach=tackleReach(carrier,q,caughtAt!==null&&caughtAt.id===carrier.id&&tick-caughtAt.tick<=GATHER_TICKS);if(!reach){contacts.delete(q.id);continue;}
+       const reach=tackleReach(carrier,q,caughtAt!==null&&caughtAt.id===carrier.id&&tick-caughtAt.tick<=GATHER_TICKS,caughtAt!==null&&caughtAt.id===carrier.id);if(!reach){contacts.delete(q.id);continue;}
        const n=(contacts.get(q.id)??0)+1;contacts.set(q.id,n);
        if(n>=2||reach==='dive'){
          contacts.set(q.id,0);

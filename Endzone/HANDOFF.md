@@ -580,6 +580,16 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-24 — Open receivers hold on to the ball (Step 79)
+- Owner report: receivers drop too many open passes. Measured: reachable balls with no defender within 2 yd were caught 59–67% (NFL ~95% of catchable balls). Throw error was tiny (±0.8 yd at any length), so the catch roll made the incompletions.
+- `OPEN_BONUS` 0.25 to an open receiver's catch chance (no defender within `OPEN_RADIUS` 2 yd, cap `OPEN_CAP` 0.96).
+- `THROW` ball placement: spread +2%/yd of air, ×1.2 under pressure (unblocked rusher within 3 yd); outright misses 2.2–4.7 yd off (chance 4% + 0.3%/accuracy point below 100 + 1.2%/yd of air + 4% under pressure, ×1.45 for non-QBs, max 45%), from a separate random stream.
+- Surer hands exposed long YAC on short passes (vs deep coverage 11.8 → 13.8 yd after the catch): `afterCatchReach` 1.8 yd wrap-up for pass catchers only (runs keep 1.25 yd).
+- `FIGHT_FACTOR` 0.35: a defender catching a ball the intended receiver is within `FIGHT_REACH` 3 yd of (just out of reach) mostly breaks it up. Picks vs man 5% → 3.25%.
+- Open catches: normal 62% → 93%, leaping 63% → 86%, diving ~50%; turnovers unchanged 2.0%. Realism 8.00 → 8.02 (guard < 9). Interception guard now 400 plays per pair (same 4.5% limit). Golden fingerprints re-pinned (pairs match).
+- Online gets it with the next approved Worker redeploy.
+- Tested: vitest 480/480 (open-catch and fight tests fail on Step 78), `npm run build`, continuity browser fixture.
+
 ### 2026-12-24 — Realistic interceptions (Step 78)
 - QB window: min of the window to the receiver and to the catch point (`leadPoint`, same cap as the throw).
 - `INT_BASE` 0.04 (was 0.12) in `catchOpportunity` for defenders.
