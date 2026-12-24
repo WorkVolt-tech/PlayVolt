@@ -586,7 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - End-around vs blitz 8.6 → 6.5 yd, explosive 14.5% → 6.4% (200 plays); jet sweep unchanged. Realism 5.79 → 4.79 (guard < 5.6).
 - Reverted: end stays home (worse), spin on every motion (jet sweeps crushed).
 - Online gets it with the next approved Worker redeploy (with Steps 79–81).
-- Tested: vitest 485/485 (new test fails on Step 81), `npm run build`, continuity browser fixture.
+- Tested: vitest 485/485 (new test fails on Step 81), `npm run build`, continuity browser fixture. CI run 51680055139 green on d81c58d, including the Pages preview.
 
 ### 2026-12-24 — Decisions log and task tracker (P01)
 - New `docs/DECISIONS.md` and `docs/TASKS.md`; CHANGELOG.md already existed. TASKS.md is the short "what next / waiting on whom" list; AGENTS.md §5 stays the full checklist.
