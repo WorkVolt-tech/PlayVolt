@@ -580,6 +580,11 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-24 — Checklist audit (AGENTS.md §5, §8, §9)
+- P02–P07 items annotated with "Audit 2026-12-24: done … / missing …" from the log and the code; ticked only where every criterion is verified: P03 regulation field, P07 authoritative match sessions (live exhibition rooms).
+- Not ticked, with reasons: no lint/format; Phaser installed but unused (rendering is React SVG); no production Worker/environment; staged migrations not applied; no PWA offline; no concurrency test of career creation; sprites need owner sign-off; overtime not played; no real signed-in end-to-end match; no real-device stress.
+- §8 and §9 rewritten (they described 2026-12-16); revision 1.4. docs/TASKS.md lists the gaps.
+
 ### 2026-12-24 — Blitz safety spins with orbit motion (Step 82, owner pick: end-around vs blitz)
 - Long end-arounds vs blitz: everyone near the line blocked, the lone deep safety stuck in the middle; ~1 in 12 a touchdown.
 - Blitz deep safeties now rotate `SPIN_RATE` 1.25 × the sideways travel of motion behind the QB (around/orbit); jet motion still leaves the blitz in place.

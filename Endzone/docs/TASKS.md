@@ -2,7 +2,7 @@
 
 The short list of what is open right now. AGENTS.md §5 stays the full checklist and HANDOFF.md the detailed history; this file says what to do next and what is waiting on whom. Update it in the same commit as the work that changes it.
 
-Last updated: 2026-12-24 (after Step 82). End-around vs blitz fixed in Step 82 (0.37: 6.5 yd, 6% explosive).
+Last updated: 2026-12-24 (after Step 82 and the checklist audit). End-around vs blitz fixed in Step 82 (0.37: 6.5 yd, 6% explosive).
 
 ## Waiting on the owner (Maxo)
 
@@ -31,7 +31,7 @@ Measured with `realismReport(120)`; each row's score is how far it sits outside 
 
 ## Next unblocked work, in checklist order
 
-1. **AGENTS.md §5 checklist audit.** Many P02–P07 boxes are still `[ ]` although the work is built and verified (React/Vite/TS and CI, Cloudflare preview Worker and rooms, shared auth, EN/FR shell, regulation field, overhead sprites, play selection, live multiplayer). Tick each only with evidence from the log, and split what is truly missing into its own line. Also refresh §8 and §9, which still describe the 2026-12-16 state.
+1. **Gaps found by the 2026-12-24 checklist audit** (AGENTS.md §5, each item now says what is done and missing): lint/format setup; drop or adopt Phaser (installed, unused); overtime (tied games end as `overtime-pending`); a written rule set; an in-play route overlay; animation states still to check (juke, stiff arm, fumble/recovery, kick/punt, celebration). Owner-gated: production Worker/release, DB activation, real signed-in end-to-end match, real-device stress tests.
 2. **P02 PWA foundation:** offline support (service worker) — the install icons and manifest are done.
 3. **P04 rules gaps:** overtime (the rules engine stops at "overtime pending"), plus the penalty set listed in P04.
 4. Larger phases as the owner prioritises them: P05 advanced moves (juke, spin, stiff-arm, hurdle), P06 formations/fronts and audibles, P14 custom playbook, P16 ranked play.
