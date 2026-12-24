@@ -6,10 +6,11 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-24 | Owner | Picked end-around vs blitz as the next realism item → Step 82 (blitz safety spins with orbit motion). | AGENTS.md Step 82 |
 | 2026-12-24 | Owner | Approved the online Worker redeploy of Steps 77+78 ("I approve the next worker redeploy"). Live as version fb906086; rollback target 80b1a466. | AGENTS.md P03 "OWNER APPROVAL 2026-12-24"; HANDOFF.md |
 | 2026-12-24 | Owner | Picked realistic interceptions as the next realism item ("Lets work on 1") → Step 78. | AGENTS.md Step 78 |
 | 2026-12-24 | Owner | Receivers drop too many open passes → fix (Step 79); the realism score must not go up as a result (retuned to 7.87). | AGENTS.md Step 79 |
-| 2026-12-24 | Agent | End-around vs blitz left as is after six reverted engine-wide pursuit/tackle attempts; a fix needs a play-specific design. | HANDOFF.md "Tried and reverted, no engine change" |
+| 2026-12-24 | Agent | End-around vs blitz: engine-wide pursuit/tackle fixes rejected (six reverted); fixed instead by a defensive rule for this look (Step 82). | HANDOFF.md "Tried and reverted, no engine change"; AGENTS.md Step 82 |
 | 2026-12-23 | Owner | Plays use smart autoplay online and offline; a coach following the game can still pick his own play (Step 75). | AGENTS.md "OWNER REQUEST 2026-12-23" |
 | 2026-12-23 | Owner | Approved the online Worker redeploy of the Step 75 bundle ("Yes"). Career stays disabled. | AGENTS.md "OWNER APPROVAL 2026-12-23" |
 | 2026-12-23 | Owner | Huddle players face the middle of the circle and don't overlap (Steps 76, 76b). | AGENTS.md "OWNER PLAYTEST 2026-12-23" |

@@ -505,6 +505,10 @@ export const CATCH_BASE=.41,SHORT_OUT_DEPTH=7;
  * rusher within `pressureRadius`), and a share of throws miss outright by `missMin`–`missMin+missSpan` yd. After the catch,
  * a defender within `afterCatchReach` yd wraps up the receiver (pass catchers only — runs keep the 1.25-yd reach). */
 export const COUNTER_BITE=.4,COUNTER_BITE_TICKS=8;
+/** Step 82: Cover-1 "spin" — against the blitz, the deep safeties rotate with motion behind the quarterback (around/orbit)
+ * by SPIN_RATE × its sideways travel (zone and deep coverage keep MOTION_ROTATE; jet and other motions leave the blitz
+ * still). The end-around's runner used to get outside every blitzer with the single safety stuck in the middle. */
+export const SPIN_RATE=1.25;
 export const SNAP_WIN_TICKS=6;export const SNAP={win:.14,perLeverage:.003,escape:6} as const;
 let blockSeed=0;
 export const OPEN_RADIUS=2,OPEN_BONUS=.25,OPEN_CAP=.96,FIGHT_REACH=3,FIGHT_FACTOR=.35;
@@ -741,10 +745,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      tick=k-ticks-1;if(k===0)emit('motion',mover);const u=k/ticks,pt=at(u),prev=mover.x,prevY=mover.y;
      mover.x=pt.x;mover.y=pt.y;mover.vx=(mover.x-prev)/TICK_SECONDS;mover.vy=(mover.y-prevY)/TICK_SECONDS;
      // Coverage-specific reactions: man trails (if he reads it); zone and deep coverage rotate only the safeties a
-     // quarter of the motion; run-contain and blitz hold their spots (their job is the run / the rush).
+     // quarter of the motion; run-contain holds; the blitz spins its safeties with motion behind the QB (Step 82).
      for(const q of back){const s0=start.get(q.id)!;
        if(o.defense==='man'){if(q===shadow&&trails){const ny=clamp(mover.y+shadowDy,1,FIELD_WIDTH-1);q.vy=(ny-q.y)/TICK_SECONDS;q.y=ny;}}
-       else if((o.defense==='zone'||o.defense==='deep-coverage')&&def.indexOf(q)>=9){const ny=clamp(s0.y+(mover.y-y0)*MOTION_ROTATE*Math.min(1,u*1.5),1,FIELD_WIDTH-1);q.vy=(ny-q.y)/TICK_SECONDS;q.y=ny;}}
+       else if((o.defense==='zone'||o.defense==='deep-coverage'||o.defense==='blitz'&&(kind==='around'||kind==='orbit'))&&def.indexOf(q)>=9){const ny=clamp(s0.y+(mover.y-y0)*(o.defense==='blitz'?SPIN_RATE:MOTION_ROTATE)*Math.min(1,u*1.5),1,FIELD_WIDTH-1);q.vy=(ny-q.y)/TICK_SECONDS;q.y=ny;}}
      if(k===Math.round(ticks*.4)&&trails)emit('motion-trail',shadow);
      coverageRead=trails||o.defense==='zone'||o.defense==='deep-coverage';
      frame();

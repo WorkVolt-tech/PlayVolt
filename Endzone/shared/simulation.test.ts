@@ -3,7 +3,7 @@ import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from './football';
 import {simulatePlay} from './specialTeams';
 import type {Athlete} from './simulation';
-import {JET_DEPTH,zoneScheme,COMBO_TICKS,tackleReach,LUNGE_REACH,SQUEEZE_KEEP,CONTEST_RADIUS,MISSED_READ_WINDOW,planMotion,MOTION_YPS,MOTION_ROTATE,MOTION_READ_TICKS,TICK_SECONDS as TICK_S,hardCountUsed,HARD_COUNT_DEFENSE,HARD_COUNT_OFFENSE,snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
+import {JET_DEPTH,zoneScheme,COMBO_TICKS,tackleReach,LUNGE_REACH,SQUEEZE_KEEP,CONTEST_RADIUS,MISSED_READ_WINDOW,planMotion,MOTION_YPS,MOTION_ROTATE,SPIN_RATE,MOTION_READ_TICKS,TICK_SECONDS as TICK_S,hardCountUsed,HARD_COUNT_DEFENSE,HARD_COUNT_OFFENSE,snapFormation,alignmentSeed,varyAlignment,containPoint,deepest,shedHash as hash59,fallForward,fumbleChance,stripChance,interceptTime,leadPoint,arrivalScale,throwWindow,breakReaction,hotReadSpotted,manCoveragePoint,zoneCoveragePoint,catchGather,qbReadPlan,pursuitPoint,runLaneScore,contestBlock,separatePlayers,shedHash,selfishThrowChance,simulateScrimmage,formation,FIELD_WIDTH,passHeight,catchOpportunity,contestCatch,deflectionChance,redirectPass,tippedHeight,chooseCarrierMove,applyCarrierMove,advanceAirborne,attemptTackle,moveFumbleRisk,type MoveMemory,type Options} from './simulation';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
@@ -640,7 +640,7 @@ describe('pre-snap motion (owner request 2026-12-21)',()=>{
    checked++;}
   expect(checked).toBeGreaterThan(10);
  });
- it('in man coverage the defender across trails the motion when he reads it; zone rotates the safeties; run-contain and blitz hold',()=>{
+ it('in man coverage the defender across trails the motion when he reads it; zone rotates the safeties; run-contain holds; the blitz holds except its safeties on orbit motion',()=>{
   const m=start();let trails=0,man=0;
   for(let seed=1;seed<=120;seed++){if(!planMotion('short-pass',seed))continue;
    const r=simulateScrimmage(m,{offense:'short-pass',defense:'man',seed}),z=simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed});man++;
@@ -653,7 +653,10 @@ describe('pre-snap motion (owner request 2026-12-21)',()=>{
    const shift=(r:typeof z)=>{const mo=r.motion!;return mo[0].players.filter(p=>p.team!==m.possession).map(p=>[p.id,Math.abs(mo.at(-1)!.players.find(q=>q.id===p.id)!.y-p.y)] as const);};
    for(const [id,dy] of shift(z))if(!['D10','D11'].includes(id))expect(dy).toBe(0);else expect(dy).toBeLessThanOrEqual(MOTION_ROTATE*18+.01);
    expect(Math.max(...shift(z).map(([,dy])=>dy))).toBeGreaterThan(.5);
-   for(const defense of ['run-contain','blitz'] as const)for(const [,dy] of shift(simulateScrimmage(m,{offense:'short-pass',defense,seed})))expect(dy).toBe(0);}
+   // Run-contain holds every spot; the blitz holds too, except that (Step 82) its deep safeties spin with an orbit motion.
+   const kind=planMotion('short-pass',seed)!.kind;
+   for(const [,dy] of shift(simulateScrimmage(m,{offense:'short-pass',defense:'run-contain',seed})))expect(dy).toBe(0);
+   for(const [id,dy] of shift(simulateScrimmage(m,{offense:'short-pass',defense:'blitz',seed})))if(kind!=='orbit'||!['D10','D11'].includes(id))expect(dy).toBe(0);else expect(dy).toBeLessThanOrEqual(SPIN_RATE*30+.01);}
   expect(trails).toBeGreaterThan(man*.25);expect(trails).toBeLessThan(man*.95);
  });
 });
@@ -958,6 +961,18 @@ describe('the counter fools the linebackers with its first step (Step 81)',()=>{
   const {openingDown,sample}=await import('./realism');
   const s=sample('counter-run',('blitz') as never,200,openingDown());
   expect(s.avg).toBeGreaterThan(2);expect(s.neg).toBeLessThan(.25);
+ },120000);
+});
+describe('the blitz spins its safety with motion behind the quarterback (Step 82)',()=>{
+ it('the end-around against the blitz no longer breaks for long runs most of the time',async()=>{
+  const {openingDown,sample}=await import('./realism');
+  const s=sample('end-around',('blitz') as never,200,openingDown());
+  expect(s.avg).toBeLessThan(8.5);expect(s.big).toBeLessThan(.13);
+ },120000);
+ it('jet motion still leaves the blitz in place, so jet sweeps are unchanged',async()=>{
+  const {openingDown,sample}=await import('./realism');
+  const s=sample('jet-sweep',('blitz') as never,200,openingDown());
+  expect(s.neg).toBeLessThan(.3);expect(s.avg).toBeGreaterThan(2.5);
  },120000);
 });
 
