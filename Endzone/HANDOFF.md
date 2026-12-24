@@ -585,7 +585,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Now linebackers (def 4–6) read the counter step at the handoff: `COUNTER_BITE` 0.4 for `COUNTER_BITE_TICKS` 8.
 - Counter vs blitz 2.5 yd; all counter rows improved. Realism 6.49 → 5.79 (guard < 6.8).
 - Online gets it with the next approved Worker redeploy.
-- Tested: vitest 483/483 (new test fails on Step 80), `npm run build`, continuity browser fixture.
+- Tested: vitest 483/483 (new test fails on Step 80), `npm run build`, continuity browser fixture. CI run 51558459639 green on fd31cf9, including the Pages preview.
 
 ### 2026-12-24 — Defenders win at the snap on runs (Step 80)
 - Inside runs lost yards 0–4% of the time (NFL ~10%), never against deep coverage: blocks always held at the line.
