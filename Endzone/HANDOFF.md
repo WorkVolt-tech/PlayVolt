@@ -586,7 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Realism 8.31 (guard < 10). Golden fingerprints re-pinned.
 - Next: interceptions vs zone ~6–7% (NFL ~2.5%), already high before this step.
 - Engine change: online play gets it with the next approved Worker redeploy.
-- Tested: vitest 475/475, `npm run build`, continuity browser fixture.
+- Tested: vitest 475/475, `npm run build`, continuity browser fixture. CI run 51511331888 green on 5f86fb1, including the Pages preview.
 
 ### 2026-12-23 — Online Worker redeployed (owner approved)
 - `playvolt-endzone-room-preview` now runs the Step 75 bundle: version 80b1a466-9ddf-40af-a0dc-7f83eb54c621, deployment 0ad13657-38bf-46fc-b28b-256cfff26742. Rollback target: version 2f7263c6-827a-4add-80c6-585f932f63f5.
