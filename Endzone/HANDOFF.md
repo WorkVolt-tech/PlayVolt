@@ -586,7 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - `contestCatch(..., shielded)`: `SHIELD_FACTOR` 0.3 for a defender reaching around from behind.
 - Interceptions vs zone/man ~1–3% of throws. Realism 8.00 (guard < 9.5). Golden fingerprints re-pinned.
 - Online gets it with the next approved Worker redeploy.
-- Tested: vitest 477/477, `npm run build`, continuity browser fixture.
+- Tested: vitest 477/477, `npm run build`, continuity browser fixture. CI run 51514107725 green on 3751b86, including the Pages preview.
 
 ### 2026-12-23 — Deep zones carry vertical routes (Step 77)
 - Zone deep spots: `ZONE_CARRY` (2) yd over the deepest receiver within `ZONE_QUARTER` (7) yd across.
