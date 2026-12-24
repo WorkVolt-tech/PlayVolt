@@ -584,7 +584,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - The site's only favicon was the 2.2 MB master `icon.png`; the owner's uploaded favicon.ico/192/512 icons never shipped.
 - Added `public/` (favicon.ico, icons/icon-192, icon-512, apple-touch-icon 180, icon-maskable-512) and `manifest.webmanifest`; `index.html` links them and shows a splash (icon on navy) until React mounts.
 - No service worker yet (offline/PWA foundation still open under P02).
-- Tested: `tests/branding-browser.mjs` (production build; added to CI), theme fixture, vitest, build.
+- Tested: `tests/branding-browser.mjs` (production build; added to CI), theme fixture, vitest, build; CI run 51669624711 green on ac9a81f, including the Pages preview, which serves the new manifest.
 
 ### 2026-12-24 — Tried and reverted, no engine change (after Step 81, realism 5.79)
 - End-around vs blitz (1.43; 9.6 yd avg, 17% explosive, median 2 yd): long runs are the deep safety (D10) 2–6 yd in front of a faster carrier, racing alongside for ~20 ticks — `interceptTime` finds no meeting point, so `pursuitPoint` aims 2.5 s ahead.
