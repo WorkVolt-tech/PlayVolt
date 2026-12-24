@@ -588,7 +588,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - `FIGHT_FACTOR` 0.35: a defender catching a ball the intended receiver is within `FIGHT_REACH` 3 yd of (just out of reach) mostly breaks it up. Picks vs man 5% → 3.25%.
 - Open catches: normal 62% → 93%, leaping 63% → 86%, diving ~50%; turnovers unchanged 2.0%. Realism 8.00 → 8.02 (guard < 9). Interception guard now 400 plays per pair (same 4.5% limit). Golden fingerprints re-pinned (pairs match).
 - Online gets it with the next approved Worker redeploy.
-- Tested: vitest 480/480 (open-catch and fight tests fail on Step 78), `npm run build`, continuity browser fixture.
+- Tested: vitest 480/480 (open-catch and fight tests fail on Step 78), `npm run build`, continuity browser fixture. CI run 51520896098 green on d7cdae4, including the Pages preview.
 
 ### 2026-12-24 — Realistic interceptions (Step 78)
 - QB window: min of the window to the receiver and to the catch point (`leadPoint`, same cap as the throw).
