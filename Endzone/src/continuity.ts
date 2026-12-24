@@ -120,10 +120,11 @@ export function huddleFrame(to:Frame,team?:string):Frame{
  const mean=(ps:typeof off)=>ps.reduce((s,p)=>s+p.x,0)/Math.max(1,ps.length);
  const dir=Math.sign(mean(def)-mean(off))||1;
  const los=dir>0?Math.max(...off.map(p=>p.x)):Math.min(...off.map(p=>p.x));
- const ring=(ps:typeof off,cx:number,cy:number,r:number)=>new Map(ps.map((p,i)=>{const a=(i/ps.length)*Math.PI*2;return [p.id,{x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r}] as const;}));
+ // Each player stands on the circle facing its middle (owner playtest 2026-12-23: they all faced the same way).
+ const ring=(ps:typeof off,cx:number,cy:number,r:number)=>new Map(ps.map((p,i)=>{const a=(i/ps.length)*Math.PI*2;return [p.id,{x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,face:a*180/Math.PI+180}] as const;}));
  const y=to.ball.y;
  const spots=new Map([...ring(off,Math.max(1,Math.min(99,los-dir*HUDDLE_DEPTH)),y,HUDDLE_RADIUS),...ring(def,Math.max(1,Math.min(99,los+dir*DEFENSE_HUDDLE_DEPTH)),y,DEFENSE_HUDDLE_RADIUS)]);
- return {tick:to.tick,players:to.players.map(p=>{const q=spots.get(p.id)!;return {...p,x:q.x,y:q.y,vx:0,vy:0};}),ball:{x:los,y,holder:null,height:0,flight:false}};
+ return {tick:to.tick,players:to.players.map(p=>{const q=spots.get(p.id)!;return {...p,x:q.x,y:q.y,vx:0,vy:0,face:q.face};}),ball:{x:los,y,holder:null,height:0,flight:false}};
 }
 export const BREAK_MIN_SECONDS=1.2,BREAK_MAX_SECONDS=3,BREAK_FROM_YARDS=4;
 export const SHIFT_MIN_SECONDS=.6,SHIFT_MAX_SECONDS=1.8,SHIFT_THRESHOLD_YARDS=.25;
@@ -150,5 +151,5 @@ export const hasHardCount=(events:readonly {kind:string}[]|undefined)=>Boolean(e
 /** Linear blend of two frames of the same players (motion is drawn smoothly between its 0.1 s frames). */
 export function blendFrames(a:Frame,b:Frame,f:number):Frame{
  const at=new Map(b.players.map(p=>[p.id,p]));
- return {...a,players:a.players.map(p=>{const q=at.get(p.id);return q?{...p,x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f,vx:q.vx,vy:q.vy}:p;}),ball:{...a.ball,x:a.ball.x+(b.ball.x-a.ball.x)*f,y:a.ball.y+(b.ball.y-a.ball.y)*f}};
+ return {...a,players:a.players.map(p=>{const q=at.get(p.id);return q?{...p,x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f,vx:q.vx,vy:q.vy,face:q.face}:p;}),ball:{...a.ball,x:a.ball.x+(b.ball.x-a.ball.x)*f,y:a.ball.y+(b.ball.y-a.ball.y)*f}};
 }

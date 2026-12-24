@@ -140,3 +140,22 @@ describe('continuous on-field action between plays',()=>{
   const same=initialPresentationFrame(m);expect(matchToTargets(same,same)).toBe(same);
  },30000); // searches up to 600 plays for interceptions — slow CI runners exceed the 5 s default
 });
+
+describe('huddle facing (owner playtest 2026-12-23)',()=>{
+ it('every player in a huddle faces the middle of his own circle, and a transition keeps the target facing',async()=>{
+  const {simulatePlay}=await import('../shared/specialTeams');const {openingDown}=await import('../shared/realism');
+  const {blendFrames}=await import('./continuity');
+  const m=openingDown();const r:any=simulatePlay(m,'inside-run' as never,'zone' as never,3);
+  const h=huddleFrame(r.frames.at(-1),m.possession);
+  for(const team of new Set(h.players.map(p=>p.team))){
+   const ps=h.players.filter(p=>p.team===team),cx=ps.reduce((s,p)=>s+p.x,0)/ps.length,cy=ps.reduce((s,p)=>s+p.y,0)/ps.length;
+   for(const p of ps){
+    const toMiddle=Math.atan2(cy-p.y,cx-p.x)*180/Math.PI,d=((p.face!-toMiddle)%360+540)%360-180;
+    expect(Math.abs(d)).toBeLessThan(1);
+   }
+  }
+  expect(new Set(h.players.map(p=>Math.round(p.face!))).size).toBeGreaterThan(10);
+  const arrived=blendFrames(r.frames.at(-1),h,1);expect(arrived.players.map(p=>p.face)).toEqual(h.players.map(p=>p.face));
+  const lined=blendFrames(h,r.frames[0],1);expect(lined.players.every(p=>p.face===undefined)).toBe(true);
+ });
+});

@@ -226,6 +226,9 @@
 ## 0.1.71 — Scouting department (Step 43)
 - A better scouting department makes AI free agents ask your team for less (up to 9% off at level 20). Only your own scouting counts for your offers. All seven facilities now have an effect.
 
+## 0.3.3 — Huddles face in (Step 76)
+- Players in a huddle now face the middle of their circle instead of all looking the same way.
+
 ## 0.3.2 — Smart autoplay (Step 75)
 - Practice: the coach AI calls the plays for both sides and the game plays itself; pick a play at any time to make the call yourself. Turn autoplay off to call every play under the real play clock.
 - Career matches (after the next server update): when no coach is following the game, the AI calls each play after a few seconds instead of waiting the full play clock; a coach who opens the game gets the full window to call his own.
