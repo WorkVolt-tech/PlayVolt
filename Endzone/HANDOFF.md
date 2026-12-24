@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-24 — Counter read on the first step (Step 81)
+- Counter vs blitz was 1.4 yd: the blitzing linebacker met the back in the backfield; linebackers only read the misdirection at the cut-back.
+- Now linebackers (def 4–6) read the counter step at the handoff: `COUNTER_BITE` 0.4 for `COUNTER_BITE_TICKS` 8.
+- Counter vs blitz 2.5 yd; all counter rows improved. Realism 6.49 → 5.79 (guard < 6.8).
+- Online gets it with the next approved Worker redeploy.
+- Tested: vitest 483/483 (new test fails on Step 80), `npm run build`, continuity browser fixture.
+
 ### 2026-12-24 — Defenders win at the snap on runs (Step 80)
 - Inside runs lost yards 0–4% of the time (NFL ~10%), never against deep coverage: blocks always held at the line.
 - `contestBlock`: on a run, a defender's first block within `SNAP_WIN_TICKS` (6) can be beaten at once — `SNAP.win` 0.14 − 0.3%/leverage point (2–30%), seeded per play (`blockSeed`, no RNG draw); free for 6 ticks, 4-tick re-grab cooldown.

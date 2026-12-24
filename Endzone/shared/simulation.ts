@@ -504,6 +504,7 @@ export const CATCH_BASE=.41,SHORT_OUT_DEPTH=7;
  * Ball placement (THROW) now carries most incompletions: spread grows per yard of air and under pressure (an unblocked
  * rusher within `pressureRadius`), and a share of throws miss outright by `missMin`–`missMin+missSpan` yd. After the catch,
  * a defender within `afterCatchReach` yd wraps up the receiver (pass catchers only — runs keep the 1.25-yd reach). */
+export const COUNTER_BITE=.4,COUNTER_BITE_TICKS=8;
 export const SNAP_WIN_TICKS=6;export const SNAP={win:.14,perLeverage:.003,escape:6} as const;
 let blockSeed=0;
 export const OPEN_RADIUS=2,OPEN_BONUS=.25,OPEN_CAP=.96,FIGHT_REACH=3,FIGHT_FACTOR=.35;
@@ -593,7 +594,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  let lateral:LateralFlight|null=null,fleaReturned:number|null=null,doubleReceived:number|null=null;
  const sweep=receivers[2],exchangeRandom=rng((o.seed^0x52554e53)>>>0);
  let firstExchange:number|null=null,secondExchange:number|null=null,counterCut=false,exchangeAborted=false;
- const sellSide=1;
+ const sellSide=1;let counterRead=false;
  let optionDecision:'handoff'|'keep'|'pass'|null=null;
  const optionRandom=rng((o.seed^0x4f50544e)>>>0),readRandom=rng((o.seed^0x52454144)>>>0);
  const fakeRandom=rng((o.seed^0x50414354)>>>0),biters=new Map<string,number>();let fakeTick:number|null=null;
@@ -846,8 +847,11 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        if(waitingPass){step(p,{x:m.ball-d*4.5,y:center+(awaitingHalf?3:-4)},.75);continue;}
        if(!turned&&!recovered&&p===rb&&firstExchange!==null){
          const age=tick-firstExchange;
+         // Step 81: the linebackers read the counter step itself (the back's first step and the pulling guard), not the cut —
+         // read at the cut, the fake fooled nobody: blitzers were already in the backfield and met the back there.
+         if(counter&&!counterRead){counterRead=true;for(const q of def.slice(4,7)){if(exchangeRandom()<clamp(COUNTER_BITE+(p.rating.skill-q.rating.skill)*.006,.05,.65))biters.set(q.id,tick+COUNTER_BITE_TICKS);}}
          if(counter&&age<=5){step(p,{x:m.ball-d*3,y:center+sellSide*4},.85);continue;}
-         if(counter&&!counterCut){counterCut=true;attach();emit('counter-cut',p);frame();for(const q of def.slice(4,7)){if(exchangeRandom()<clamp(.32+(p.rating.skill-q.rating.skill)*.006,.05,.6))biters.set(q.id,tick+4);}}
+         if(counter&&!counterCut){counterCut=true;attach();emit('counter-cut',p);frame();}
          if(counter&&age<=14){step(p,{x:m.ball+d*6,y:center-sellSide*5},1);continue;}
          if(awaitingReverse){step(p,{x:m.ball-d*3.5,y:center+sellSide*2.5},.8);continue;}
          if(awaitingFlea){step(p,{x:m.ball-d*1.8,y:center+1},.8);continue;}

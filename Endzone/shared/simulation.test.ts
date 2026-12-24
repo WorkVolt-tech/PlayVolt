@@ -953,4 +953,11 @@ describe('defenders win at the snap on runs (Step 80)',()=>{
   expect(neg/3).toBeGreaterThan(.04);
  },240000);
 });
+describe('the counter fools the linebackers with its first step (Step 81)',()=>{
+ it('counters against the blitz gain yards instead of being met in the backfield',async()=>{
+  const {openingDown,sample}=await import('./realism');
+  const s=sample('counter-run',('blitz') as never,200,openingDown());
+  expect(s.avg).toBeGreaterThan(2);expect(s.neg).toBeLessThan(.25);
+ },120000);
+});
 
