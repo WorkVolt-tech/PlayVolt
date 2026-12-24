@@ -6,9 +6,9 @@ import type {Frame} from '../shared/simulation';
 // the authoritative final frame to the authoritative next formation frame.
 export const RESET_JOG_YPS=6.5;          // jog speed in yards per second (presentation pace)
 export const RESET_MIN_SECONDS=1.4,RESET_MAX_SECONDS=4.2;
-export const GETUP_SECONDS=.5,HUDDLE_HOLD_SECONDS=.7,HUDDLE_DEPTH=8,HUDDLE_RADIUS=2.4;
+export const GETUP_SECONDS=.5,HUDDLE_HOLD_SECONDS=.7,HUDDLE_DEPTH=8.6,HUDDLE_RADIUS=3; // owner playtest 2026-12-23: shoulders overlapped at 2.4 (11 bodies ~1.54 yd wide need r ≥ 2.7)
 /** Owner feedback 2026-12-21: the defense huddles too, a few yards beyond the ball. */
-export const DEFENSE_HUDDLE_DEPTH=7,DEFENSE_HUDDLE_RADIUS=2.6;
+export const DEFENSE_HUDDLE_DEPTH=7.4,DEFENSE_HUDDLE_RADIUS=3; // centers moved back by the added radius: same gap to the line as before
 type P=Frame['players'][number];
 type Leg={x0:number;y0:number;x1:number;y1:number;start:number;end:number};
 type Plan={id:string;legs:Leg[];getUpUntil:number;base:P};

@@ -228,6 +228,7 @@
 
 ## 0.3.3 — Huddles face in (Step 76)
 - Players in a huddle now face the middle of their circle instead of all looking the same way.
+- Huddles are a little wider, so players stand shoulder to shoulder instead of on top of each other.
 
 ## 0.3.2 — Smart autoplay (Step 75)
 - Practice: the coach AI calls the plays for both sides and the game plays itself; pick a play at any time to make the call yourself. Turn autoplay off to call every play under the real play clock.

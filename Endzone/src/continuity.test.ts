@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from '../shared/football';
 import {simulatePlay,availableAttacks} from '../shared/specialTeams';
 import {initialPresentationFrame} from './playback';
-import {matchToTargets,huddleFrame,BREAK_MIN_SECONDS,BREAK_MAX_SECONDS,DEFENSE_HUDDLE_DEPTH,planReset,planShift,shiftTicks,SHIFT_MAX_SECONDS,sampleReset,RESET_MIN_SECONDS,RESET_MAX_SECONDS,GETUP_SECONDS,HUDDLE_RADIUS} from './continuity';
+import {matchToTargets,huddleFrame,HUDDLE_DEPTH,BREAK_MIN_SECONDS,BREAK_MAX_SECONDS,DEFENSE_HUDDLE_DEPTH,planReset,planShift,shiftTicks,SHIFT_MAX_SECONDS,sampleReset,RESET_MIN_SECONDS,RESET_MAX_SECONDS,GETUP_SECONDS,HUDDLE_RADIUS} from './continuity';
 import {resetTarget} from './useResetTransition';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const finished=(seed:number)=>{const before=start(),replay=simulatePlay(before,'inside-run','zone',seed);return {before,replay,after:settle(before,replay.result)};};
@@ -61,7 +61,7 @@ describe('continuous on-field action between plays',()=>{
   const off=to.players.filter(p=>p.team===offense),def=to.players.filter(p=>p.team!==offense);
   const dir=Math.sign(def.reduce((s,p)=>s+p.x,0)/def.length-off.reduce((s,p)=>s+p.x,0)/off.length);
   const front=dir>0?Math.max(...off.map(p=>p.x)):Math.min(...off.map(p=>p.x));
-  expect((front-plan.huddle!.x)*dir).toBeCloseTo(8,5);
+  expect((front-plan.huddle!.x)*dir).toBeCloseTo(HUDDLE_DEPTH,5);
   for(const d of def)expect((d.x-plan.huddle!.x)*dir).toBeGreaterThan(7);
   // Both directions: mirror the next formation across the field and the huddle flips side.
   const mirror=(f:typeof to)=>({...f,ball:{...f.ball,x:100-f.ball.x},players:f.players.map(p=>({...p,x:100-p.x}))});
@@ -116,7 +116,7 @@ describe('continuous on-field action between plays',()=>{
    for(const p of off)expect((p.x-los)*dir).toBeLessThan(-5);
    for(const p of def)expect((p.x-los)*dir).toBeGreaterThan(DEFENSE_HUDDLE_DEPTH-3);
    const spread=(ps:typeof off)=>Math.max(...ps.map(p=>Math.hypot(p.x-ps[0].x,p.y-ps[0].y)));
-   expect(spread(off)).toBeLessThan(5.5);expect(spread(def)).toBeLessThan(5.5);
+   expect(spread(off)).toBeLessThan(6.5);expect(spread(def)).toBeLessThan(6.5); // 3-yd rings (shoulder room)
    expect(h.ball.holder).toBeNull();expect(h.ball.x).toBeCloseTo(los);
   }
  });
@@ -157,5 +157,17 @@ describe('huddle facing (owner playtest 2026-12-23)',()=>{
   expect(new Set(h.players.map(p=>Math.round(p.face!))).size).toBeGreaterThan(10);
   const arrived=blendFrames(r.frames.at(-1),h,1);expect(arrived.players.map(p=>p.face)).toEqual(h.players.map(p=>p.face));
   const lined=blendFrames(h,r.frames[0],1);expect(lined.players.every(p=>p.face===undefined)).toBe(true);
+ });
+});
+
+describe('huddle spacing (owner playtest 2026-12-23)',()=>{
+ it('neighbors in a huddle stand far enough apart that their shoulders do not overlap',async()=>{
+  const {simulatePlay}=await import('../shared/specialTeams');const {openingDown}=await import('../shared/realism');
+  const m=openingDown();const h=huddleFrame((simulatePlay(m,'inside-run' as never,'zone' as never,3) as any).frames.at(-1),m.possession);
+  const SHOULDERS=1.54; // drawn width across the shoulders, arms included (measured in the browser)
+  for(const team of new Set(h.players.map(p=>p.team))){
+   const ps=h.players.filter(p=>p.team===team);
+   for(let i=0;i<ps.length;i++){const a=ps[i],b=ps[(i+1)%ps.length];expect(Math.hypot(a.x-b.x,a.y-b.y)).toBeGreaterThan(SHOULDERS);}
+  }
  });
 });
