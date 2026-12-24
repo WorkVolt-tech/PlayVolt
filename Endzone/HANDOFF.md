@@ -585,7 +585,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - `contestBlock`: on a run, a defender's first block within `SNAP_WIN_TICKS` (6) can be beaten at once — `SNAP.win` 0.14 − 0.3%/leverage point (2–30%), seeded per play (`blockSeed`, no RNG draw); free for 6 ticks, 4-tick re-grab cooldown.
 - Inside run losses: zone 8%, man 9%, deep coverage 4%. Realism 7.87 → 6.49 (guard < 7.5). Counter vs blitz got worse (2.5 → 1.4 yd).
 - Online gets it with the next approved Worker redeploy.
-- Tested: vitest 482/482 (new tests fail on Step 79), `npm run build`, continuity browser fixture.
+- Tested: vitest 482/482 (new tests fail on Step 79), `npm run build`, continuity browser fixture. CI run 51555245114 green on 0edaade, including the Pages preview.
 
 ### 2026-12-24 — Open receivers hold on to the ball (Step 79)
 - Owner report: receivers drop too many open passes. Measured: reachable balls with no defender within 2 yd were caught 59–67% (NFL ~95% of catchable balls). Throw error was tiny (±0.8 yd at any length), so the catch roll made the incompletions.
