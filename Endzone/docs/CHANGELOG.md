@@ -413,3 +413,4 @@
 - 2026-12-24 — Step 79: open receivers stop dropping easy passes (about 9 in 10 reachable open balls caught, was 6 in 10). Missed passes now mostly come from off-target throws — longer throws and throws under pressure miss more. Receivers are wrapped up sooner after the catch and fight for balls thrown just past them.
 - 2026-12-24 — Step 80: running plays aren't automatic anymore — defensive linemen sometimes beat their block at the snap and stop the runner behind the line, as in real football.
 - 2026-12-24 — Step 81: counter runs work again against the blitz — linebackers now get fooled by the running back's first step the other way, so the counter gains yards instead of being met in the backfield.
+- 2026-12-24 — Proper app icons: a small favicon (instead of a 2.2 MB image), home-screen and install icons from the Endzone logo, an app manifest so it can be added to a phone's home screen, and a logo splash screen while the game loads.

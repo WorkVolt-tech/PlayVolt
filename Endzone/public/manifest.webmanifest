@@ -1,0 +1,16 @@
+{
+  "name": "PlayVolt Endzone",
+  "short_name": "Endzone",
+  "description": "Coach your team or build your athlete's career in an overhead American football simulation.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#071525",
+  "theme_color": "#071525",
+  "icons": [
+    {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

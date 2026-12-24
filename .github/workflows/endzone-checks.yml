@@ -55,6 +55,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
         run: node tests/theme-browser.mjs
+      - name: Branding (favicon, PWA icons, manifest, splash) browser fixture
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 3
+        run: node tests/branding-browser.mjs
       - name: Facilities browser fixture
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
