@@ -583,10 +583,10 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 ### 2026-12-24 — Open receivers hold on to the ball (Step 79)
 - Owner report: receivers drop too many open passes. Measured: reachable balls with no defender within 2 yd were caught 59–67% (NFL ~95% of catchable balls). Throw error was tiny (±0.8 yd at any length), so the catch roll made the incompletions.
 - `OPEN_BONUS` 0.25 to an open receiver's catch chance (no defender within `OPEN_RADIUS` 2 yd, cap `OPEN_CAP` 0.96).
-- `THROW` ball placement: spread +2%/yd of air, ×1.2 under pressure (unblocked rusher within 3 yd); outright misses 2.2–4.7 yd off (chance 4% + 0.3%/accuracy point below 100 + 1.2%/yd of air + 4% under pressure, ×1.45 for non-QBs, max 45%), from a separate random stream.
+- `THROW` ball placement: spread +2%/yd of air, ×1.1 under pressure (unblocked rusher within 3 yd); outright misses 2.2–4.7 yd off (chance 4% + 0.3%/accuracy point below 100 + 1.4%/yd of air + 4% under pressure, ×1.45 for non-QBs, max 45%), from a separate random stream.
 - Surer hands exposed long YAC on short passes (vs deep coverage 11.8 → 13.8 yd after the catch): `afterCatchReach` 1.8 yd wrap-up for pass catchers only (runs keep 1.25 yd).
 - `FIGHT_FACTOR` 0.35: a defender catching a ball the intended receiver is within `FIGHT_REACH` 3 yd of (just out of reach) mostly breaks it up. Picks vs man 5% → 3.25%.
-- Open catches: normal 62% → 93%, leaping 63% → 86%, diving ~50%; turnovers unchanged 2.0%. Realism 8.00 → 8.02 (guard < 9). Interception guard now 400 plays per pair (same 4.5% limit). Golden fingerprints re-pinned (pairs match).
+- Open catches: normal 62% → 93%, leaping 63% → 86%, diving ~50%; turnovers 2.0% → 1.7%. Realism 8.00 → 7.87 (guard < 9; first commit d7cdae4 scored 8.02 with pressure spread 1.2 and 1.2%/yd misses — retuned in the follow-up). Interception guard now 400 plays per pair (same 4.5% limit). Golden fingerprints re-pinned (pairs match).
 - Online gets it with the next approved Worker redeploy.
 - Tested: vitest 480/480 (open-catch and fight tests fail on Step 78), `npm run build`, continuity browser fixture. CI run 51520896098 green on d7cdae4, including the Pages preview.
 

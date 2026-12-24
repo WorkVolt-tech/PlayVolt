@@ -499,7 +499,7 @@ export const CATCH_BASE=.41,SHORT_OUT_DEPTH=7;
  * rusher within `pressureRadius`), and a share of throws miss outright by `missMin`–`missMin+missSpan` yd. After the catch,
  * a defender within `afterCatchReach` yd wraps up the receiver (pass catchers only — runs keep the 1.25-yd reach). */
 export const OPEN_RADIUS=2,OPEN_BONUS=.25,OPEN_CAP=.96,FIGHT_REACH=3,FIGHT_FACTOR=.35;
-export const THROW={pressureRadius:3,spreadPerYard:.02,pressureSpread:1.2,missBase:.04,missPerPoint:.003,missPerYard:.012,missPressure:.04,missMin:2.2,missSpan:2.5,afterCatchReach:1.8,afterCatchClosing:0} as const;
+export const THROW={pressureRadius:3,spreadPerYard:.02,pressureSpread:1.1,missBase:.04,missPerPoint:.003,missPerYard:.014,missPressure:.04,missMin:2.2,missSpan:2.5,afterCatchReach:1.8,afterCatchClosing:0} as const;
 export function catchOpportunity(p:Athlete,ball:Point&{height?:number},defense:boolean){
  const range=dist(p,ball),height=ball.height??.18,skill=(defense?p.rating.interception:p.rating.catching)??p.rating.skill;
  const fatigue=p.rating.fatigue??0,vertical=1.65+(p.elevation??0);
