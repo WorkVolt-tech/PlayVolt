@@ -414,3 +414,4 @@
 - 2026-12-24 — Step 80: running plays aren't automatic anymore — defensive linemen sometimes beat their block at the snap and stop the runner behind the line, as in real football.
 - 2026-12-24 — Step 81: counter runs work again against the blitz — linebackers now get fooled by the running back's first step the other way, so the counter gains yards instead of being met in the backfield.
 - 2026-12-24 — Proper app icons: a small favicon (instead of a 2.2 MB image), home-screen and install icons from the Endzone logo, an app manifest so it can be added to a phone's home screen, and a logo splash screen while the game loads.
+- 2026-12-24 — Project docs: a decisions log (docs/DECISIONS.md) and a short task tracker (docs/TASKS.md) listing what waits on the owner, the open realism gaps and the next work.

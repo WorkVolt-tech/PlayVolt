@@ -580,6 +580,11 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-24 — Decisions log and task tracker (P01)
+- New `docs/DECISIONS.md` and `docs/TASKS.md`; CHANGELOG.md already existed. TASKS.md is the short "what next / waiting on whom" list; AGENTS.md §5 stays the full checklist.
+- Flagged in TASKS.md: many P02–P07 checklist boxes are unticked although built and verified — the next unblocked task is an evidence-based audit of AGENTS.md §5, §8 and §9.
+- Unattended league pacing (P16 to-do) is mostly covered by Step 75 (first play still 45 s); left for the owner to confirm.
+
 ### 2026-12-24 — Branding derivatives: favicon, PWA icons, manifest, splash (P01)
 - The site's only favicon was the 2.2 MB master `icon.png`; the owner's uploaded favicon.ico/192/512 icons never shipped.
 - Added `public/` (favicon.ico, icons/icon-192, icon-512, apple-touch-icon 180, icon-maskable-512) and `manifest.webmanifest`; `index.html` links them and shows a splash (icon on navy) until React mounts.
