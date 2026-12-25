@@ -587,6 +587,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Online gets it with the next approved Worker redeploy (with Steps 79–82).
 - Tested: vitest 486/486 (new test fails on Step 82), `npm run build`, continuity browser fixture.
 - CI fix: the first CI run (51805637270) failed with every test passing — vitest's worker RPC timed out ("Timeout calling onTaskUpdate") during the 10 s synchronous realism report on the slow runner. The guard now uses `realismReportAsync`, the same report with a pause between matchups.
+- CI: run 51806300956 green on 07e3eb5 (all 5 checks).
 
 ### 2026-12-24 — Checklist audit (AGENTS.md §5, §8, §9)
 - P02–P07 items annotated with "Audit 2026-12-24: done … / missing …" from the log and the code; ticked only where every criterion is verified: P03 regulation field, P07 authoritative match sessions (live exhibition rooms).
