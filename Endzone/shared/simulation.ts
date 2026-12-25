@@ -179,6 +179,11 @@ export function catchGather(p:Athlete,contested:boolean){
  */
 export const MISSED_READ_WINDOW=2.5;
 /** Step 73: `bonus` — a six-man blitz is the easiest pressure to see before the snap (BLITZ_HOT_SPOT). */
+/** Step 87: throwaways. Once past his normal release, a QB with an unblocked rusher inside THROWAWAY.radius yd and
+ * nobody open throws the ball out of bounds beyond his nearest-sideline receiver (decided once per play: base chance
+ * + perSkill per skill point above 50). Without it he held the ball until the rush arrived — play-action was sacked
+ * 16% of the time (NFL ~7%). */
+export const THROWAWAY={radius:2.5,base:.5,perSkill:.008,beyond:3} as const;
 export const BLITZ_HOT_SPOT=.2;
 /** Step 86: sight adjustment — on the short pass, when the QB reads the blitz (the same hot-read roll he throws on), the
  * receivers cut their routes HOT_ROUTE.cut yd shorter (never under HOT_ROUTE.min) and turn back for the quick throw.
@@ -570,7 +575,7 @@ export function tippedHeight(f:TippedFlight,progress:number){
  const t=clamp(progress,0,1);
  return Math.max(.12,f.height*(1-t)+.12*t+1.05*Math.sin(Math.PI*t));
 }
-type Flight={from:Point;to:Point;target:string;start:number;duration:number;passer?:string;tip?:TippedFlight};
+type Flight={from:Point;to:Point;target:string;start:number;duration:number;passer?:string;tip?:TippedFlight;/** Step 87: a throwaway — out of bounds past the line, played by nobody. */away?:boolean};
 export function simulateScrimmage(m:Match,o:Options):Replay{
  blockSeed=o.seed;
  if(m.phase!=='scrimmage'||m.ball<=0||m.ball>=100)throw new Error('INVALID_PHASE');
@@ -722,6 +727,15 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    flight={from:{x:passer.x,y:passer.y},to:target,target:p.id,start:tick,duration,passer:passer.id};
    forwardThrown=true;gesture(passer,'throw',target,6);gesture(p,'receive',passer,Math.max(3,duration+2));attach();emit('throw',passer);holder=null;attempted=true;ball={x:passer.x,y:passer.y,holder:null,flight:true};return true;
  };
+ // Step 87: throw it away — past the line and out of bounds beyond the receiver nearest a sideline.
+ const throwAway=(passer:Athlete,targets:Athlete[])=>{
+   if(holder!==passer||turned||recovered||forwardThrown||(passer.x-m.ball)*d>=0||flight||lateral)return false;
+   const out=targets.filter(p=>p!==passer&&(p.x-m.ball)*d>0);if(!out.length)return false;
+   const r=out.reduce((a,b)=>Math.min(b.y,FIELD_WIDTH-b.y)<Math.min(a.y,FIELD_WIDTH-a.y)?b:a);
+   const to={x:clamp(Math.max((r.x-m.ball)*d,3)*d+m.ball+d*2,-9,109),y:r.y<center?-THROWAWAY.beyond:FIELD_WIDTH+THROWAWAY.beyond};
+   flight={from:{x:passer.x,y:passer.y},to,target:r.id,start:tick,duration:Math.max(3,Math.ceil(dist(passer,to)/23/TICK_SECONDS)),passer:passer.id,away:true};
+   forwardThrown=true;gesture(passer,'throw',to,6);attach();emit('throw',passer);holder=null;attempted=true;ball={x:passer.x,y:passer.y,holder:null,flight:true};return true;
+ };
  const tackleCooldown=new Map<string,number>(),moveMemory:MoveMemory=new Map();
  const moveRandom=rng((o.seed^0x4d4f5645)>>>0),catchRandom=rng((o.seed^0x43415443)>>>0),tipRandom=rng((o.seed^0x54495053)>>>0);
  const checkedTips=new Set<string>();
@@ -840,7 +854,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(flight?.tip&&dist(p,flight.to)<11){step(p,flight.to,.94);continue;}
      // Step 56: the intended receiver tracks the ball once it is thrown (adjusts to the catch point) instead of running his route blind.
      // Step 57: …paced to arrive with the ball (see arrivalScale).
-     if(flight&&!flight.tip&&p.id===flight.target&&!lateral){step(p,flight.to,arrivalScale(p,flight.to,(flight.start+flight.duration*.9-tick)*TICK_SECONDS));continue;}
+     if(flight&&!flight.tip&&!flight.away&&p.id===flight.target&&!lateral){step(p,flight.to,arrivalScale(p,flight.to,(flight.start+flight.duration*.9-tick)*TICK_SECONDS));continue;}
      if(waitingKick&&p===fakeCarrier){step(p,{x:clamp(m.ball-d*(fakePunt?14:7),-9,109),y:center},.6);continue;}
      if(waitingKick&&fakeFG&&p===qb){step(p,{x:rb.x-d*.8,y:rb.y+1.1},.82);continue;}
      if(statue&&p===sweep&&!turned&&!recovered&&holder===qb&&!attempted){step(p,{x:qb.x-d*1.2,y:qb.y-1.2},.85);continue;}
@@ -1049,6 +1063,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        // A motion that gave the coverage away lets him throw on time: release 2 ticks sooner.
        const plan=qbReadPlan(tick,release-quick-(coverageRead?MOTION_READ_TICKS:0),pressure,qb.rating.skill,hotReadSpotted(qb,o.seed,o.defense==='blitz'?BLITZ_HOT_SPOT:0));
        if(plan!==null)launchForward(qb,hook?[hookReceiver]:[...receivers,rb],hook?0:plan); // the hook-and-lateral throw is designed: no progression
+       if(!forwardThrown&&holder===qb&&!hook&&tick>=release-quick&&pressure<THROWAWAY.radius&&shedHash(qb.id,'throwaway',o.seed)<clamp(THROWAWAY.base+(qb.rating.skill-50)*THROWAWAY.perSkill,0,.9))throwAway(qb,[...receivers,rb]);
      }
      if((halfback||doublePass)&&holder===qb&&tick>18&&!attempted){optionDecision='keep';attempted=true;attach();emit('option-keep',qb);frame();}
    }
@@ -1101,6 +1116,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      }
      ball={x:f.from.x+(f.to.x-f.from.x)*progress,y:f.from.y+(f.to.y-f.from.y)*progress,holder:null,flight:true,height:f.tip?tippedHeight(f.tip,progress):passHeight(progress)};
      const intended=off.find(p=>p.id===f.target)!;
+     if(f.away){if(progress>=1){flight=null;ball={...ball,x:clamp(ball.x,-10,110),y:clamp(ball.y,0,FIELD_WIDTH),height:0,flight:false};return finish('incomplete',intended,true);}}else{
      const remaining=f.duration-(tick-f.start);
      if(remaining>=2&&remaining<=4){for(const p of [...(f.tip?off:[intended]),...def.filter(q=>!engaged.has(q.id))]){
       const jump=p.rating.jumping??p.rating.acceleration;
@@ -1163,6 +1179,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
         }else{flight=null;ball.flight=false;ball.height=0;return finish('incomplete',rec,true);}
        }
      }
+     } // Step 87: end of the non-throwaway flight
    }
    attach();
    if(holder){

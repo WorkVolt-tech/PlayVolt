@@ -1002,7 +1002,20 @@ describe('run-contain deep defenders carry vertical routes (Step 85)',()=>{
 
 describe('receivers sight-adjust against the blitz (Step 86)',()=>{
  it('the short pass against the blitz completes at a realistic rate',()=>{
+  // Step 87: a QB who misses the blitz read now throws some would-be sacks away (incomplete ~40% → ~46%, sacks 11% → 8%).
   const s=sample('short-pass','blitz',300);
-  expect(s.incomplete).toBeLessThan(.45);expect(s.avg).toBeGreaterThan(4);
+  expect(s.incomplete).toBeLessThan(.48);expect(s.neg).toBeLessThan(.09);expect(s.avg).toBeGreaterThan(4);
+ },120000);
+});
+
+describe('the QB throws the ball away under pressure (Step 87)',()=>{
+ it('play-action against man is sacked at a realistic rate, the throwaways falling incomplete',()=>{
+  const m=settle(createMatch(),{kind:'kickoff',spot:25,elapsed:0}).match;let sacks=0,away=0,n=0;
+  for(let seed=1;seed<=200;seed++){const r=simulatePlay(m,'play-action','man',seed,{alignmentSeed:seed});
+   if(r.result.kind==='penalty'||r.result.kind==='offsetting')continue;n++;
+   if(r.events.some(e=>e.kind==='sack'))sacks++;
+   const thrown=r.events.findIndex(e=>e.kind==='throw');const last=r.frames.at(-1)!;
+   if(thrown>=0&&r.result.kind==='incomplete'&&(last.ball.y<=0||last.ball.y>=FIELD_WIDTH))away++;}
+  expect(sacks/n).toBeLessThan(.12);expect(away).toBeGreaterThan(0);
  },120000);
 });

@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-25 — Throwaways under pressure (Step 87)
+- Play-action was sacked 16% of the time (vs man and zone): past his release the QB held the ball until the rush arrived; there was no throwaway.
+- Now a pressured QB past his release with nobody open throws it out of bounds beyond his sideline receiver (`THROWAWAY`, 50% + 0.8%/skill point, decided per play).
+- Play-action vs man losses 16.7% → 11.8%. Short pass vs blitz: incomplete 40% → 46.5% (slightly over the 45% band), losses 10.7% → 7.8%.
+- Realism 3.07 → 2.79 (guard < 3.4). Online gets it with the next approved Worker redeploy (with Step 86).
+- Tested: vitest 490/490 (new test fails on Step 86), `npm run build`, continuity browser fixture.
+
 ### 2026-12-25 — Receivers sight-adjust against the blitz (Step 86)
 - Short pass vs blitz was 47–49% incomplete: the QB threw hot early while receivers still ran full routes into tight man coverage (0.8 yd separation).
 - When the QB reads the blitz, the short-pass routes cut 3 yd shorter (min 3 yd) — quick hitches (`HOT_ROUTE`).

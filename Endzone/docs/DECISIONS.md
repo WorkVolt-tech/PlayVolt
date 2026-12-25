@@ -6,6 +6,7 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-25 | Agent | Step 87: accepted short pass vs blitz at 46.5% incomplete (over the 45% band) in exchange for fewer sacks (10.7% → 7.8%) and play-action back in band; total realism 3.07 → 2.79. | AGENTS.md Step 87 |
 | 2026-12-25 | Owner | "Next" after the redeploy → short pass vs blitz → Step 86. | AGENTS.md Step 86 |
 | 2026-12-25 | Owner | Approved the online Worker redeploy of Steps 79–85 ("Do the worker redeploy"). Live as version a6b43df2; rollback target fb906086. | AGENTS.md "OWNER APPROVAL 2026-12-25"; HANDOFF.md |
 | 2026-12-25 | Owner | "Next" after Step 84 → the top gap, play-action vs run-contain → Step 85. | AGENTS.md Step 85 |

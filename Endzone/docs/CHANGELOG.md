@@ -422,3 +422,4 @@
 - 2026-12-25 — Step 85: run-stopping defenses no longer leave the deep field empty — their deep defenders follow receivers who run deep, so play-action stops turning into easy long touchdowns.
 - 2026-12-25 — Online preview Worker redeployed with Steps 79–85 (catching, snap wins, counter reads, safety rotation, deep-coverage run reads, option mesh reads, deep route carry); version a6b43df2, rollback fb906086. Career still disabled.
 - 2026-12-25 — Step 86: when the defense blitzes, receivers cut their short routes into quick hitches, so the quarterback's hot throw has somewhere to go.
+- 2026-12-25 — Step 87: under pressure with nobody open, the quarterback throws the ball away out of bounds instead of always taking the sack.
