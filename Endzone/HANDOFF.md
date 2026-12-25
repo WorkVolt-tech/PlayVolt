@@ -586,6 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Short pass vs blitz incomplete 47% → 40%. Realism 3.30 → 3.07 (guard < 3.7).
 - Online gets it with the next approved Worker redeploy.
 - Tested: vitest 489/489 (new test fails on Step 85), `npm run build`, continuity browser fixture.
+- CI: run 51816546752 green on 2d78e65 (all 5 checks).
 
 ### 2026-12-25 — Online Worker redeployed with Steps 79–85 (owner approved)
 - Owner: "Do the worker redeploy".

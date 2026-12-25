@@ -2,14 +2,14 @@
 
 The short list of what is open right now. AGENTS.md §5 stays the full checklist and HANDOFF.md the detailed history; this file says what to do next and what is waiting on whom. Update it in the same commit as the work that changes it.
 
-Last updated: 2026-12-24 (after Step 82 and the checklist audit). End-around vs blitz fixed in Step 82 (0.37: 6.5 yd, 6% explosive).
+Last updated: 2026-12-25 (after Step 86; online Worker runs Steps 79–85).
 
 ## Waiting on the owner (Maxo)
 
 | Item | What is needed | Notes |
 | --- | --- | --- |
 | Online Worker redeploy (Step 86) | An explicit "approve the Worker redeploy" | Live Worker runs Steps 79–85 (version a6b43df2). Step 86 (blitz sight adjustment) is on the preview only. |
-| Release to main | "push to main" | endzone-preview is 59 commits ahead of main (last merge b13e87e, Steps 30–60, 2026-12-21). Production Pages tracks main. |
+| Release to main | "push to main" | endzone-preview is 73 commits ahead of main (last merge b13e87e, Steps 30–60, 2026-12-21). Production Pages tracks main. |
 | Career activation | Approval to apply the staged career SQL to the shared DB and turn on `ENDZONE_CAREER_ENABLED` | Gate and steps: docs/CAREER-ACTIVATION.md. Everything career-side (Steps 25–53, 75 autoplay deadlines) is staged and tested, not live. |
 | Unattended league game pacing | Confirm Step 75 settles it | AGENTS.md P16 "OWNER TO-DO 2026-12-18". League games the background runner starts go through the same registered match object (`server/leagueRunner.ts` → its `run` action), so since Step 75 each play after the first waits 4 s while no coach follows, 45 s when one does; only the first play still waits the full 45 s (`registeredMatchController.ts`, match creation). Results and rewards don't change, only timing. Not exercised end to end: career is not active. |
 | Arcade theme review | A look at the preview | AGENTS.md P18, staged 2026-12-18, "awaiting owner review". |
