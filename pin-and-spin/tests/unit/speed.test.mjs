@@ -229,3 +229,17 @@ test('screen helpers: standings by points then time; round status in a few words
   assert.equal(nextRevealAt({ mode: 'speed', status: 'playing', nextRoundAt: '2030-01-01T00:00:08Z' }), Date.parse('2030-01-01T00:00:08Z'));
   assert.equal(nextRevealAt({ mode: 'speed', status: 'playing', deadline: '2030-01-01T00:03:00Z' }), Date.parse('2030-01-01T00:03:00Z'));
 });
+
+test('admin view: an admin sees the current round code while it is played; nobody else does (migration 037)', async () => {
+  const ADMIN = '11111111-1111-4111-8111-111111111111';
+  const { db, room, guess, expire, state } = await setup(2);
+  await db.query('insert into public.admins(user_id) values ($1)', [ADMIN]);
+  const peek = async (account, data) => (await db.query('select public.pin_and_spin_admin_peek($1,$2::jsonb) r', [account, JSON.stringify(data)])).rows[0].r;
+  const v = await state();
+  assert.deepEqual(await peek(ADMIN, { code: room.code, puzzle: v.puzzle, round: 1 }), { secret: SECRET, puzzle: v.puzzle, round: 1 });
+  assert.deepEqual(await peek(ADMIN, { code: room.code, puzzle: v.puzzle, round: 2 }), { secret: null }, 'only the round being played');
+  await rejects(peek('22222222-2222-4222-8222-222222222222', { code: room.code, puzzle: v.puzzle, round: 1 }), /Not available/);
+  await rejects(peek(null, { code: room.code, puzzle: v.puzzle, round: 1 }), /Not available/);
+  await guess(0, WRONG); await expire(); await state();
+  assert.deepEqual(await peek(ADMIN, { code: room.code, puzzle: v.puzzle, round: 1 }), { secret: null }, 'not after the round ends');
+});

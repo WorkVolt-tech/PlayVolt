@@ -7,6 +7,7 @@ import { SpeedStandings, speedRulesLine } from './SpeedBoards.jsx';
 import { SPEED } from '../game/constants.js';
 import { canSubmitGuess, formatClock, myGuesses, nextAttempt, ordinal, placeColor, remainingTime } from '../game/selectors.js';
 import { play } from '../sound/sfx.js';
+import { useAdminView, usePeek } from '../admin.js';
 
 const winnerLine = (game) => {
   const names = game.players.filter((p) => (game.winners || []).includes(p.id)).map((p) => (p.id === game.me ? 'You' : p.name));
@@ -24,6 +25,10 @@ export function SpeedMatch({ state, onShare, onRemove, onLeave, onCustomize }) {
   const remaining = remainingTime(game, clock, offset);
   const nextIn = game.nextRoundAt ? Math.max(0, Date.parse(game.nextRoundAt) - clock - offset) : null;
   const canSubmit = canSubmitGuess(game, { busy, remainingMs: remaining });
+  // Admin view (🔑, admins list only): this round's code shown faintly in the empty rows.
+  const adminOn = useAdminView();
+  const peek = usePeek(adminOn && !finished && game.runState === 'racing' && view === 'play',
+    { code: game.code, puzzle: game.puzzle, round: game.round }, `${game.puzzle}:${game.round}`);
   // A new round brings you back to your board.
   useEffect(() => { setView('play'); }, [game.round]);
   function color(c) { if (!canSubmit) return; const n = placeColor(draft, selected, c); setDraft(n.draft); setSelected(n.selected); play('pop-bubble'); }
@@ -61,7 +66,7 @@ export function SpeedMatch({ state, onShare, onRemove, onLeave, onCustomize }) {
           <button className="link-btn" onClick={onCustomize}>✦ Customize my board</button>
           <GuessPanel mine={myGuesses(game)} limit={SPEED.guesses} attempt={nextAttempt(game)} canSubmit={canSubmit}
             draft={draft} selected={selected} onSelect={setSelected} onColor={color} onClear={resetDraft}
-            colorCount={game.colors === 8 ? 8 : 6} appearance={me?.appearance}
+            colorCount={game.colors === 8 ? 8 : 6} appearance={me?.appearance} peek={peek}
             onSubmit={() => { if (canSubmit && !draft.includes(null)) { play('message-sent-swish'); void act('guess', { colors: [...draft], puzzle: game.puzzle, round: game.round, attempt: nextAttempt(game) }); } }} />
           <p className="rally-private">🔒 Only you see your guesses. Everyone sees the answer when the round ends.</p>
         </>}

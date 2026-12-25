@@ -367,6 +367,8 @@ leader wins (safety stop). The server orders solves and awards points under the 
 phones see only their own guesses (others' guess counts only) and each answer after its round.
 Tables: `pin_and_spin_speed_rounds`, `_guesses`, `_solves`. The TV shows the standings (columns
 follow the player count so 10 players fit on one screen) and each round's answer.
+The admin view (🔑) shows the current round's code faintly on an admin's board while the
+round is played (migration 037).
 
 ### Rally Relay
 Create a Rally Relay room with 2–10 players and choose **Show on TV** to pair a display.
