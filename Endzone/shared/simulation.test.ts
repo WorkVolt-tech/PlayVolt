@@ -992,3 +992,10 @@ describe('deep coverage reads the read-option mesh (Step 84)',()=>{
   expect(s.neg).toBeGreaterThan(.05);expect(s.neg).toBeLessThan(.25);expect(s.avg).toBeGreaterThan(3);
  },120000);
 });
+
+describe('run-contain deep defenders carry vertical routes (Step 85)',()=>{
+ it('play-action against run-contain gains a realistic average instead of running free behind the deep four',()=>{
+  const s=sample('play-action','run-contain',200);
+  expect(s.avg).toBeLessThan(9);expect(s.avg).toBeGreaterThan(5);expect(s.big).toBeLessThan(.22);
+ },120000);
+});

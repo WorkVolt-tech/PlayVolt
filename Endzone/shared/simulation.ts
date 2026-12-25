@@ -926,7 +926,11 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        // Step 57: the deep four still own zones against a pass (they used to stand at a depth and watch);
        // the three box linebackers stay home for the run.
        else if(i<7)target={x:m.ball+d*3,y:center+(i-5)*6};
-       else target=zoneCoveragePoint({x:m.ball+d*(i<9?6:9),y:p.y},receivers,d);
+       // Step 85: like zone's deep players (Step 77), the deep four carry vertical routes in their area — ZONE_CARRY yd over
+       // the deepest receiver within ZONE_QUARTER yd across. At a fixed 6–9 yd, play-action ran free behind them (10.3 yd a play).
+       else{const quarter=receivers.filter(r=>Math.abs(r.y-p.y)<ZONE_QUARTER);
+        const depth=Math.max(i<9?6:9,Math.min(ZONE_MAX_DEPTH,deepest(quarter,m.ball,d)+ZONE_CARRY));
+        target=zoneCoveragePoint({x:m.ball+d*depth,y:p.y},receivers,d);}
      }
      // Step 83: deep coverage is a pass-first shell — its secondary (def 7+) reads the run a beat late, by skill
      // (RUN_READ.base − 0.08 ticks per skill point above 50, RUN_READ.min–max), holding its drops until then. Designed runs

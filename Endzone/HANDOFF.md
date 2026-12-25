@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-25 — Run-contain deep four carry vertical routes (Step 85)
+- Play-action vs run-contain averaged 10.3 yd: the deep four sat at a fixed 6/9 yd, so deep routes ran free and 10% of completions went 75 yd.
+- They now carry vertical routes like zone's deep players (Step 77): 2 yd over the deepest receiver in their area.
+- Play-action vs run-contain 10.3 → 6.8 yd. Realism 3.66 → 3.30 (guard < 4.0).
+- Online gets it with the next approved Worker redeploy (with Steps 79–84).
+- Tested: vitest 488/488 (new test fails on Step 84), `npm run build`, continuity browser fixture.
+
 ### 2026-12-25 — Deep coverage reads the read-option mesh (Step 84)
 - Read-option vs deep coverage almost never lost yards (1.5%): the linebackers dropped 7 yd at the snap, so the QB keep met nobody.
 - During the undecided mesh, deep-coverage linebackers (def 4–6) now sit 4 yd deep at ±7 yd (`MESH_READ`); the secondary still drops.
