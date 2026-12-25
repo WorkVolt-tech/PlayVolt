@@ -35,3 +35,10 @@ export function realismReport(seeds=300){
  for(const d of CORE_DEFENSES){for(const p of CORE_RUNS){const s=sample(p,d,seeds);rows.push({s,score:realismScore(s,RUN)});}for(const p of CORE_PASSES){const s=sample(p,d,seeds);rows.push({s,score:realismScore(s,PASS)});}}
  return {rows,total:rows.reduce((a,r)=>a+r.score,0)};
 }
+/** Same report, yielding between pairs: a long synchronous run blocks the test worker, and on a slow CI runner vitest's
+ * worker RPC timed out ("Timeout calling onTaskUpdate") although every test passed. */
+export async function realismReportAsync(seeds=300){
+ const rows:{s:Sample;score:number}[]=[];const pause=()=>new Promise<void>(r=>setTimeout(r,0));
+ for(const d of CORE_DEFENSES){for(const p of CORE_RUNS){const s=sample(p,d,seeds);rows.push({s,score:realismScore(s,RUN)});await pause();}for(const p of CORE_PASSES){const s=sample(p,d,seeds);rows.push({s,score:realismScore(s,PASS)});await pause();}}
+ return {rows,total:rows.reduce((a,r)=>a+r.score,0)};
+}
