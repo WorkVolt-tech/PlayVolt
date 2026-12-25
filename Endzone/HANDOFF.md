@@ -586,6 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Rollback target: version fb906086-b8a0-4925-a723-6fa7b44685d7 (Steps 77+78).
 - Same method as before (signed-in dashboard tab, `keep_bindings`, compatibility date 2026-12-16); bindings verified unchanged. Career still disabled.
 - CI: the first live-smoke re-run (51812655931 attempt 2) stopped before the smoke on vitest's worker RPC timeout on the 2-core runner (every test passed). The workflow now runs tests with one worker (`--maxWorkers=1`).
+- Live: CI run 51815086005 green on ff0be43 against the new Worker — two-client smoke (code join, privacy, replay, reconnect, idempotency, penalty decision, 8-play concurrent stress, matchmaking) and mobile/desktop/landscape Chromium integration.
 
 ### 2026-12-25 — Run-contain deep four carry vertical routes (Step 85)
 - Play-action vs run-contain averaged 10.3 yd: the deep four sat at a fixed 6/9 yd, so deep routes ran free and 10% of completions went 75 yd.
