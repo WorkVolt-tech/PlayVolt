@@ -586,6 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Play-action vs man losses 16.7% → 11.8%. Short pass vs blitz: incomplete 40% → 46.5% (slightly over the 45% band), losses 10.7% → 7.8%.
 - Realism 3.07 → 2.79 (guard < 3.4). Online gets it with the next approved Worker redeploy (with Step 86).
 - Tested: vitest 490/490 (new test fails on Step 86), `npm run build`, continuity browser fixture.
+- CI: run 51822764628 green on 56e72d8 (all 5 checks).
 
 ### 2026-12-25 — Receivers sight-adjust against the blitz (Step 86)
 - Short pass vs blitz was 47–49% incomplete: the QB threw hot early while receivers still ran full routes into tight man coverage (0.8 yd separation).
