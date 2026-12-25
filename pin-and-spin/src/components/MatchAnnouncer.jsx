@@ -21,7 +21,7 @@ export function MatchAnnouncer({ game, audience = 'player' }) {
     if (tv) { /* the shared screen does not vibrate */ }
     else if (end) buzz(end.won ? BUZZ.win : BUZZ.end);
     else if (scored?.pins === 4) buzz(BUZZ.solved);
-    else if (round || rushReveal) buzz(BUZZ.round);
+    else if (round || rushReveal || has('speed-code')) buzz(BUZZ.round);
     else if (has('turn')) buzz(BUZZ.turn);
     else if (scored) buzz(BUZZ.scored);
     else if (has('start')) buzz(BUZZ.start);
@@ -31,13 +31,14 @@ export function MatchAnnouncer({ game, audience = 'player' }) {
       const first = (game.players || []).find((p) => p.id === game.turnId)?.name;
       setBanner({ key: Date.now(), title: 'Game on!', sub: game.mode === 'classic'
         ? (tv ? `${first || 'A random player'} goes first` : game.turnId === game.me ? 'You go first' : 'Watch for your turn')
-        : game.mode === 'speed' ? 'First to 60 points · six guesses · three minutes a code'
+        : game.mode === 'speed' ? 'First to 60 points · 3 minutes per guess'
         : ['rally', 'relay'].includes(game.mode) ? 'Four stages · six guesses · three minutes each' : game.mode === 'rush' ? 'Five minutes · five guesses · one reveal per minute' : `Round 1 of 4 · ${mode.label}` });
     } else if (rushReveal && game.status === 'playing') {
       setBanner({ key: Date.now(), title: `Row ${rushReveal.row} revealed!`, sub: 'Clues unlocked · keep guessing at your own pace' });
     } else if (round) {
-      setBanner({ key: Date.now(), title: `Round ${round.round}`, sub: game.mode === 'speed' ? 'New code · race for the points!'
-        : tv ? `Round ${round.round - 1} revealed · next guesses please!` : `Round ${round.round - 1} revealed · make your next guess` });
+      setBanner({ key: Date.now(), title: `Round ${round.round}`, sub: tv ? `Round ${round.round - 1} revealed · next guesses please!` : `Round ${round.round - 1} revealed · make your next guess` });
+    } else if (has('speed-code') && game.status === 'playing') {
+      setBanner({ key: Date.now(), title: `Code ${has('speed-code').code}`, sub: 'New code · race for the points!' });
     } else if (has('turn')) {
       setBanner({ key: Date.now(), title: 'Your turn!', sub: 'Pick four colors and submit' });
     }

@@ -57,3 +57,9 @@
 .speed-tv .speed-result .speed-answer{grid-column:1;justify-content:flex-start;margin:0}
 .speed-tv .speed-result ol,.speed-tv .speed-result p{grid-column:2;grid-row:1/3;max-width:none;margin:0}
 .speed-tv .speed-who small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* TV while a code is played: points strip above the Timed Reveal board */
+.speed-strip{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.6vw}
+.speed-strip li{display:flex;gap:.6vw;align-items:baseline;padding:.3vw .9vw;border:2px solid #4b3d68;border-radius:999px;background:#1b1630;font-size:clamp(.9rem,1.3vw,1.6rem)}
+.speed-strip li b{color:#ffe08a;font-variant-numeric:tabular-nums}
+.speed-tv-board{flex:1;min-height:0;display:flex;flex-direction:column}
+.speed-tv-target{color:#c4bed8}

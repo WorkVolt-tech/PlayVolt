@@ -21,7 +21,7 @@ export function SpeedStandings({ game, tv = false }) {
         <div className="speed-who">
           <strong>{p.name}{p.id === game.me ? ' (You)' : ''}{(game.winners || []).includes(p.id) ? ' 🏆' : ''}</strong>
           <span className="speed-bar" aria-hidden="true"><i style={{ width: Math.min(100, pts / SPEED.target * 100) + '%' }} /></span>
-          {!finished && <small>{!p.active ? 'Left' : speedRoundStatus(p, tv)}{p.away ? ' · Away' : ''}</small>}
+          {!finished && <small>{!p.active ? 'Left' : reviewing && !p.speed?.place ? 'No points this code' : speedRoundStatus(p, tv)}{p.away ? ' · Away' : ''}</small>}
         </div>
         <b className="speed-pts">{pts}<small>pts</small></b>
       </li>;
@@ -35,15 +35,15 @@ export function SpeedRoundResult({ game, round, last = false }) {
   if (!round) return null;
   const name = (id) => game.players.find((p) => p.id === id)?.name || 'A player';
   return <div className="speed-result">
-    <h3>{last ? `Last round (${round.round})` : `Round ${round.round}`} answer</h3>
+    <h3>{last ? `Last code (${round.round})` : `Code ${round.round}`} answer</h3>
     <div className="speed-answer">{(round.answer || []).map((c, i) => <Peg key={i} value={c} tiny />)}</div>
     {round.solves.length
-      ? <ol>{round.solves.map((s) => <li key={s.playerId}><b>{s.place}.</b> {name(s.playerId)} <span>{formatClock(s.ms).join(':')} · {s.guesses} {s.guesses === 1 ? 'guess' : 'guesses'}</span> <em>+{s.points}</em></li>)}</ol>
-      : <p>Nobody cracked this one. No points.</p>}
+      ? <ol>{round.solves.map((s) => <li key={s.playerId}><b>{s.place}.</b> {name(s.playerId)} <span>guess {s.guesses} · sent in {formatClock(s.ms).join(':')}</span> <em>+{s.points}</em></li>)}</ol>
+      : <p>Nobody cracked this one in 4 guesses. No points.</p>}
   </div>;
 }
 
-export const speedRulesLine = `1st ${SPEED.points[0]} · 2nd ${SPEED.points[1]} · 3rd ${SPEED.points[2]} · 4th ${SPEED.points[3]} · then ${SPEED.others} · +${SPEED.bonus} in ${SPEED.bonusGuesses} guesses or fewer`;
+export const speedRulesLine = `First to crack it: 1st ${SPEED.points[0]} · 2nd ${SPEED.points[1]} · 3rd ${SPEED.points[2]} · 4th ${SPEED.points[3]} · then ${SPEED.others}`;
 
 // TV: columns that keep up to 10 players on one screen (2 rows at most from 5 players).
 export const speedTvColumns = (count) => (count <= 4 ? 2 : count <= 6 ? 3 : count <= 8 ? 4 : 5);

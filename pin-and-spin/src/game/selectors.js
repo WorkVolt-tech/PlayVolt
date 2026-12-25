@@ -1,8 +1,9 @@
 // Pure helpers that derive view state from a server snapshot. No React, no network:
 // safe to reuse in a future shared (TV) display and easy to unit test.
 
-export const isSimultaneous = (mode) => mode === 'reveal' || mode === 'timed-reveal';
-export const guessLimit = (mode) => (['rally', 'relay', 'speed'].includes(mode) ? 6 : mode === 'rush' ? 5 : 4);
+// Speed Points (migration 038) plays like Timed Reveal: its snapshot's `round` is the guess step.
+export const isSimultaneous = (mode) => mode === 'reveal' || mode === 'timed-reveal' || mode === 'speed';
+export const guessLimit = (mode) => (['rally', 'relay'].includes(mode) ? 6 : mode === 'rush' ? 5 : 4);
 export const myGuesses = (game) => (game?.guesses || []).filter((guess) => guess.playerId === game?.me);
 
 // The attempt number the current player would submit next.
@@ -113,7 +114,8 @@ export function matchEvents(prev, next) {
   if (prev.status === 'lobby' && next.status === 'playing') events.push({ type: 'start' });
   if (prev.puzzle !== next.puzzle) return events;
   const playing = next.status === 'playing';
-  if (playing && (isSimultaneous(next.mode) || next.mode === 'speed') && next.round > prev.round) events.push({ type: 'round', round: next.round });
+  if (playing && isSimultaneous(next.mode) && next.round > prev.round) events.push({ type: 'round', round: next.round });
+  if (playing && next.mode === 'speed' && next.codeNo > prev.codeNo) events.push({ type: 'speed-code', code: next.codeNo });
   if (next.mode === 'rush' && next.round > prev.round) events.push({ type: 'rush-reveal', row: next.round });
   if (playing && ['rally', 'relay'].includes(next.mode) && next.stage > prev.stage) events.push({type:'rally-stage',stage:next.stage});
   const seen = new Set((prev.guesses || []).filter((g) => g.revealed).map((g) => g.playerId + ':' + (g.stage || 1) + ':' + g.attempt));
@@ -170,7 +172,7 @@ export function nextRevealAt(game) {
   return game.mode === 'rush' ? end - Math.max(0, 4 - game.round) * 60000 : end;
 }
 
-// Speed Points standings: most points first, then less total solving time (as the server ranks).
+// Speed Points standings: most points first, then less total time (as the server ranks).
 export function speedStandings(players) {
   return [...(players || [])].filter((p) => p.active !== false || (p.speed?.points || 0) > 0)
     .sort((a, b) => (b.speed?.points || 0) - (a.speed?.points || 0) || (a.speed?.totalMs || 0) - (b.speed?.totalMs || 0));
@@ -180,7 +182,6 @@ export function speedStandings(players) {
 // short: the compact form for the TV ("1st +12", "Out", "2/6").
 export function speedRoundStatus(player, short = false) {
   const s = player?.speed || {};
-  if (s.place) return short ? `${ordinal(s.place)} +${s.roundPoints}` : `${ordinal(s.place)} · +${s.roundPoints}`;
-  if ((s.used || 0) >= 6) return short ? 'Out' : 'Out of guesses';
-  return short ? `${s.used || 0}/6` : `${s.used || 0}/6 guesses`;
+  if (s.place) return short ? `${ordinal(s.place)} +${s.roundPoints}` : `Cracked it ${ordinal(s.place)} · +${s.roundPoints}`;
+  return player?.submitted ? (short ? 'Locked in' : 'Locked in ✓') : (short ? 'Thinking' : 'Thinking…');
 }

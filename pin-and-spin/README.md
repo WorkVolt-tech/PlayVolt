@@ -355,20 +355,20 @@ extends the private solo game records; the Edge Function accepts six-ball solo g
 Multiplayer remains Classic 4 guesses and Code Rally 6 guesses.
 
 ### Speed Points
-A points race (migration 036, `src/speed/`). Everyone races on the same 4-ball code each round,
-with six guesses and three minutes each (8 colors with 4+ players, as in other modes). Points go
-by finishing order: 1st 10, 2nd 7, 3rd 5, 4th 3, anyone else who solves it 1, plus 2 for solving
-in three guesses or fewer (`SPEED` in `src/game/constants.js`). A round ends when everyone still
-in the room has solved it or used their guesses, or when time runs out; the answer and the
-round's points show for 8 seconds, then the next round starts. The first player to reach
-60 points (checked when a round ends) wins; if several pass 60 in the same round, most points
-wins, then the lower total solving time, and an exact tie shares the win. After round 30 the
-leader wins (safety stop). The server orders solves and awards points under the room lock;
-phones see only their own guesses (others' guess counts only) and each answer after its round.
-Tables: `pin_and_spin_speed_rounds`, `_guesses`, `_solves`. The TV shows the standings (columns
-follow the player count so 10 players fit on one screen) and each round's answer.
-The admin view (🔑) shows the current round's code faintly on an admin's board while the
-round is played (migration 037).
+Timed Reveal with points (migrations 036 and 038, `src/speed/`). Everyone plays the same 4-ball
+code (8 colors with 4+ players): one sealed guess at a time on a 3-minute clock, up to 4 guesses.
+All guesses and clues reveal together when everyone has submitted or the clock runs out (a missed
+clock uses that guess, as in Timed Reveal). Whoever cracks the code in a reveal scores by who sent
+the winning guess first: 1st 10, 2nd 7, 3rd 5, 4th 3, anyone else 1 (`SPEED` in
+`src/game/constants.js`). The code then ends (also after the 4th reveal, with no points); its
+answer shows for 8 seconds and a new code starts. The first player to reach 60 points (checked
+when a code ends) wins; if several pass 60 on the same code, most points wins, then the lower total
+time to send winning guesses; an exact tie shares the win. After code 30 the leader wins (safety
+stop). The server orders solvers by send time under the room lock. Rooms keep `round` = code
+number; the snapshot's `round` is the guess step (so the Timed Reveal boards work) and `codeNo` the
+code number. Tables: `pin_and_spin_speed_rounds`, `_guesses`, `_solves`. The TV shows a points
+strip over the Timed Reveal board, then the answer and standings between codes. The admin view (🔑)
+shows the code being played faintly on an admin's board (migration 037).
 
 ### Rally Relay
 Create a Rally Relay room with 2–10 players and choose **Show on TV** to pair a display.
