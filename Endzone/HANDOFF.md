@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-25 — Deep coverage reads the read-option mesh (Step 84)
+- Read-option vs deep coverage almost never lost yards (1.5%): the linebackers dropped 7 yd at the snap, so the QB keep met nobody.
+- During the undecided mesh, deep-coverage linebackers (def 4–6) now sit 4 yd deep at ±7 yd (`MESH_READ`); the secondary still drops.
+- Read-option vs deep coverage losses 1.5% → 17%, avg 3.2 → 4.2 yd. Realism 4.27 → 3.66 (guard < 4.4).
+- Online gets it with the next approved Worker redeploy (with Steps 79–83).
+- Tested: vitest 487/487 (new test fails on Step 83), `npm run build`, continuity browser fixture.
+
 ### 2026-12-25 — Deep coverage reads the run late (Step 83)
 - Runs vs deep coverage never broke big: both safeties came downhill at the handoff and always tackled at 9–10 yd.
 - Deep-coverage secondary (def 7+) holds its drops ~1 s after a designed run starts (`RUN_READ` 10 ticks − 0.08/skill point, 3–12); never after a catch.

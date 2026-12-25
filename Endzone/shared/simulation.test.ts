@@ -985,3 +985,10 @@ describe('deep coverage reads the run a beat late (Step 83)',()=>{
  },120000);
 });
 
+
+describe('deep coverage reads the read-option mesh (Step 84)',()=>{
+ it('the read-option sometimes loses yards against deep coverage, as it does against zone',()=>{
+  const s=sample('read-option','deep-coverage',200);
+  expect(s.neg).toBeGreaterThan(.05);expect(s.neg).toBeLessThan(.25);expect(s.avg).toBeGreaterThan(3);
+ },120000);
+});

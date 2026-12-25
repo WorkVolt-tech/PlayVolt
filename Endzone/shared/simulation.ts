@@ -510,6 +510,9 @@ export const COUNTER_BITE=.4,COUNTER_BITE_TICKS=8;
  * still). The end-around's runner used to get outside every blitzer with the single safety stuck in the middle. */
 export const SPIN_RATE=1.25;
 export const RUN_READ={base:10,perSkill:.08,min:3,max:12} as const;
+// Step 84: in deep coverage the three linebackers read the read-option mesh from 4 yd over the box (squeezed to 60% of
+// their drop spacing: ±7 yd, the zone box spots) instead of dropping 7 yd at the snap — the keep never met anyone.
+export const MESH_READ={depth:4,squeeze:.6} as const;
 export const SNAP_WIN_TICKS=6;export const SNAP={win:.14,perLeverage:.003,escape:6} as const;
 let blockSeed=0;
 export const OPEN_RADIUS=2,OPEN_BONUS=.25,OPEN_CAP=.96,FIGHT_REACH=3,FIGHT_FACTOR=.35;
@@ -929,7 +932,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      // (RUN_READ.base − 0.08 ticks per skill point above 50, RUN_READ.min–max), holding its drops until then. Designed runs
      // only: after a catch the receiver is played at once.
      else if(!waitingKick&&o.defense==='deep-coverage'&&(!liveRun||i>=7&&caughtAt===null&&tick<runSeen+clamp(Math.round(RUN_READ.base-(p.rating.skill-50)*RUN_READ.perSkill),RUN_READ.min,RUN_READ.max))){
-       target=i<3?chase:{x:m.ball+d*(i<7?7:i<9?11:17),y:center+([-5,-12,0,12,-19,19,-10,10][i-3]??0)};
+       const meshRead=o.offense==='read-option'&&optionDecision===null&&i>=4&&i<7; // Step 84: the box reads the mesh
+       target=i<3?chase:{x:m.ball+d*(meshRead?MESH_READ.depth:i<7?7:i<9?11:17),y:center+([-5,-12,0,12,-19,19,-10,10][i-3]??0)*(meshRead?MESH_READ.squeeze:1)};
      }
      else if(rushing)target=chase;
      else if(o.defense==='man'){
