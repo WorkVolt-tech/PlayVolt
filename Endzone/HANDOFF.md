@@ -586,6 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Inside run vs man 2.4 → 4.1 yd (7% losses); vs zone 2.2 → 2.6 yd. Realism 2.79 → 2.47 (guard < 3.0).
 - Online gets it with the next approved Worker redeploy (with Steps 86–87).
 - Tested: vitest 491/491 (new test fails on Step 87), `npm run build`, continuity browser fixture.
+- CI: run 51824528275 green on 777aba1 (all 5 checks).
 
 ### 2026-12-25 — Throwaways under pressure (Step 87)
 - Play-action was sacked 16% of the time (vs man and zone): past his release the QB held the ball until the rush arrived; there was no throwaway.
