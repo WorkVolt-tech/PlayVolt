@@ -43,12 +43,13 @@ export async function ensureGuestSession(nickname=''){
 // The older modes still use the existing RPC. Only Power-Up sessions use
 // the new server-authoritative power rules and independent state storage.
 const roomModes = new Map();
-export async function roomMembership(type,code=''){
+export async function roomMembership(type,code='',target=''){
   const {data:{session},error:authError}=await db.auth.getSession();
   if(authError)throw authError;
-  const {data,error}=await db.rpc('drop_block_membership',{
-    p_action:type,p_code:code,p_guest:session?.user?'':readGuestSession()?.token||''
-  });
+  const guest=session?.user?'':readGuestSession()?.token||'';
+  const {data,error}=type==='remove'
+    ? await db.rpc('drop_block_remove_player',{p_code:code,p_target:target,p_guest:guest})
+    : await db.rpc('drop_block_membership',{p_action:type,p_code:code,p_guest:guest});
   if(error)throw new Error(error.message);
   if(type==='rooms'&&Array.isArray(data)){
     for(const room of data)roomModes.set(room.code,room.mode);

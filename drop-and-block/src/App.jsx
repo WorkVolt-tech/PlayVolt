@@ -443,8 +443,8 @@ export default function App() {
       }catch(err){
         if(alive&&!leavingRoom.current){
           if(resetExpiredGuest(err))return;
-          if(/join this room before playing|you left this room|room does not exist or has expired|room not found or expired/i.test(err.message||'')){
-            ++roomRequest.current;setRoom(null);history.replaceState(null,'',location.pathname);setMessage('You are no longer in that room.');
+          if(/join this room before playing|you left this room|you were removed from this room|room does not exist or has expired|room not found(?: or expired)?/i.test(err.message||'')){
+            ++roomRequest.current;history.replaceState(null,'',location.pathname);setJoinCode('');setRoom(null);setRoomScreen('game');setShowProgress(false);setShowCustomize(false);setShowHistory(false);setMessage(/removed from this room/i.test(err.message)?'The host removed you from the room.':'You are no longer in that room.');
           }else setSyncStatus('reconnecting');
         }
       }
@@ -537,9 +537,12 @@ export default function App() {
     setBusy(true);setMessage('');
     try {
       if(type==='create'||type==='join')await ensurePlaySession();
-      if(type==='prune')await roomMembership('prune',code);
+      if(type==='remove'){
+        const result=await roomMembership('remove',code,data.target);
+        if(result?.removed!==true)throw new Error('Player removal was not confirmed');
+      }
       const moveData=(type==='drop'||type==='double')&&room?{...data,...expectedMoveVersion(room)}:data;
-      const next=await action(type==='prune'?'get':type,code,moveData);
+      const next=await action(type==='remove'?'get':type,code,moveData);
       if(leavingRoom.current||request!==roomRequest.current)return false;
       ++roomRequest.current;
       setRoom(current=>current?.code===next.code?reconcileRoom(current,next):next);
@@ -669,12 +672,12 @@ export default function App() {
           <div className="lobby-roster-heading"><strong>Players</strong><span>{room.players.length}/{room.maxPlayers} · Connect {balancedWinLength(room.players.length,room.mode)}</span></div>
           <div className="roster lobby-roster-grid">{room.players.map(p=><div key={p.seat} className={'player-chip seat-border-'+p.seat}>
             <AvatarBadge id={p.avatarStyle||'sentinel'} small/><span className={'tiny-disc seat-'+p.seat}>{icons[p.seat]}</span>
-            <span>{p.name}{room.mode==='team'?' · '+(teamOfSeat(p.seat)===1?'Gold':'Blue'):''}<small className={'player-presence '+(p.online?'online':'away')}>{p.online===false?'Away':p.ready?'✓ Ready':'Not ready'}</small></span>
+            <span className="lobby-player-name">{p.name}{room.mode==='team'?' · '+(teamOfSeat(p.seat)===1?'Gold':'Blue'):''}<small className={'player-presence '+(p.online?'online':'away')}>{p.online===false?'Away':p.ready?'✓ Ready':'Not ready'}</small></span>
+            {room.host&&p.seat!==room.meSeat&&<button type="button" className="lobby-remove-player" aria-label={'Remove '+p.name} title={'Remove '+p.name} disabled={busy||!p.removeKey} onClick={()=>{if(window.confirm('Remove '+p.name+' from this room?'))void perform('remove',{target:p.removeKey});}}>×</button>}
           </div>)}</div>
           {room.host ? <><button className="btn primary full" disabled={busy||!!lobbyStartBlocker(room)} onClick={()=>perform('start')}>Start match</button>
             {lobbyStartBlocker(room)&&<p className="lobby-start-hint" role="status">{lobbyStartBlocker(room)}</p>}</>
             :<button className="btn primary full" disabled={busy} onClick={()=>perform('ready',{ready:!room.players.find(p=>p.seat===room.meSeat)?.ready})}>{room.players.find(p=>p.seat===room.meSeat)?.ready?'Cancel ready':'I’m ready!'}</button>}
-          {room.host&&room.players.some(p=>p.online===false&&p.seat!==room.meSeat)&&<button className="btn ghost full" disabled={busy} onClick={()=>perform('prune')}>Remove inactive players (90s)</button>}
         </div> : isClosedLobby(room) ? <div className="closed-room-state" role="status"><strong>Room closed</strong><p>No results or rewards were recorded.</p><button className="btn secondary" disabled={busy} onClick={()=>exitRoom(true)}>Return to menu</button></div>
         : <div className={'room-game-screen '+(room.status==='playing'?'active-game-screen':'result-game-screen')}>
           {room.status!=='playing'&&<div className="room-result-actions">
