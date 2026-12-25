@@ -586,6 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Read-option vs deep coverage losses 1.5% → 17%, avg 3.2 → 4.2 yd. Realism 4.27 → 3.66 (guard < 4.4).
 - Online gets it with the next approved Worker redeploy (with Steps 79–83).
 - Tested: vitest 487/487 (new test fails on Step 83), `npm run build`, continuity browser fixture.
+- CI: run 51810750124 green on cf6f647 (all 5 checks).
 
 ### 2026-12-25 — Deep coverage reads the run late (Step 83)
 - Runs vs deep coverage never broke big: both safeties came downhill at the handoff and always tackled at 9–10 yd.
