@@ -420,3 +420,4 @@
 - 2026-12-25 — Step 83: runs against deep coverage can break long again — the deep defenders play the pass first and react to a run a moment late, as real two-deep shells do.
 - 2026-12-25 — Step 84: against deep coverage the linebackers now read the read-option instead of dropping straight back, so the QB keep can be stopped behind the line.
 - 2026-12-25 — Step 85: run-stopping defenses no longer leave the deep field empty — their deep defenders follow receivers who run deep, so play-action stops turning into easy long touchdowns.
+- 2026-12-25 — Online preview Worker redeployed with Steps 79–85 (catching, snap wins, counter reads, safety rotation, deep-coverage run reads, option mesh reads, deep route carry); version a6b43df2, rollback fb906086. Career still disabled.

@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-25 — Online Worker redeployed with Steps 79–85 (owner approved)
+- Owner: "Do the worker redeploy".
+- `playvolt-endzone-room-preview` now runs the Steps 79–85 bundle: version a6b43df2-8e4a-4e93-8b8b-95df2b6ef9db, deployment 4d80e29d-9740-4f6f-81e6-1f2ac1cf9dc6, SHA256 8dbae451…1bf8f (byte-identical to CI run 51812655931).
+- Rollback target: version fb906086-b8a0-4925-a723-6fa7b44685d7 (Steps 77+78).
+- Same method as before (signed-in dashboard tab, `keep_bindings`, compatibility date 2026-12-16); bindings verified unchanged. Career still disabled.
+- CI: the first live-smoke re-run (51812655931 attempt 2) stopped before the smoke on vitest's worker RPC timeout on the 2-core runner (every test passed). The workflow now runs tests with one worker (`--maxWorkers=1`).
+
 ### 2026-12-25 — Run-contain deep four carry vertical routes (Step 85)
 - Play-action vs run-contain averaged 10.3 yd: the deep four sat at a fixed 6/9 yd, so deep routes ran free and 10% of completions went 75 yd.
 - They now carry vertical routes like zone's deep players (Step 77): 2 yd over the deepest receiver in their area.

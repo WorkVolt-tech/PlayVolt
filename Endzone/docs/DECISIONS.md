@@ -6,6 +6,7 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-25 | Owner | Approved the online Worker redeploy of Steps 79–85 ("Do the worker redeploy"). Live as version a6b43df2; rollback target fb906086. | AGENTS.md "OWNER APPROVAL 2026-12-25"; HANDOFF.md |
 | 2026-12-25 | Owner | "Next" after Step 84 → the top gap, play-action vs run-contain → Step 85. | AGENTS.md Step 85 |
 | 2026-12-25 | Owner | "Next" after Step 83 → the top gap, read-option vs deep coverage → Step 84. | AGENTS.md Step 84 |
 | 2026-12-25 | Owner | Back to realism after the checklist audit (overtime offered, not chosen) → Step 83. | AGENTS.md Step 83 |
