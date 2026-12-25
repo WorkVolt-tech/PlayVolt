@@ -31,11 +31,13 @@ export function MatchAnnouncer({ game, audience = 'player' }) {
       const first = (game.players || []).find((p) => p.id === game.turnId)?.name;
       setBanner({ key: Date.now(), title: 'Game on!', sub: game.mode === 'classic'
         ? (tv ? `${first || 'A random player'} goes first` : game.turnId === game.me ? 'You go first' : 'Watch for your turn')
+        : game.mode === 'speed' ? 'First to 60 points · six guesses · three minutes a code'
         : ['rally', 'relay'].includes(game.mode) ? 'Four stages · six guesses · three minutes each' : game.mode === 'rush' ? 'Five minutes · five guesses · one reveal per minute' : `Round 1 of 4 · ${mode.label}` });
     } else if (rushReveal && game.status === 'playing') {
       setBanner({ key: Date.now(), title: `Row ${rushReveal.row} revealed!`, sub: 'Clues unlocked · keep guessing at your own pace' });
     } else if (round) {
-      setBanner({ key: Date.now(), title: `Round ${round.round}`, sub: tv ? `Round ${round.round - 1} revealed · next guesses please!` : `Round ${round.round - 1} revealed · make your next guess` });
+      setBanner({ key: Date.now(), title: `Round ${round.round}`, sub: game.mode === 'speed' ? 'New code · race for the points!'
+        : tv ? `Round ${round.round - 1} revealed · next guesses please!` : `Round ${round.round - 1} revealed · make your next guess` });
     } else if (has('turn')) {
       setBanner({ key: Date.now(), title: 'Your turn!', sub: 'Pick four colors and submit' });
     }

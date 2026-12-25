@@ -2,7 +2,7 @@
 // safe to reuse in a future shared (TV) display and easy to unit test.
 
 export const isSimultaneous = (mode) => mode === 'reveal' || mode === 'timed-reveal';
-export const guessLimit = (mode) => (['rally', 'relay'].includes(mode) ? 6 : mode === 'rush' ? 5 : 4);
+export const guessLimit = (mode) => (['rally', 'relay', 'speed'].includes(mode) ? 6 : mode === 'rush' ? 5 : 4);
 export const myGuesses = (game) => (game?.guesses || []).filter((guess) => guess.playerId === game?.me);
 
 // The attempt number the current player would submit next.
@@ -25,7 +25,7 @@ export function canSubmitGuess(game, { busy, remainingMs }) {
   if (!game) return false;
   const mine = myGuesses(game);
   return game.status === 'playing' && !busy &&
-    (!['rally', 'relay'].includes(game.mode) || game.runState === 'racing') &&
+    (!['rally', 'relay', 'speed'].includes(game.mode) || game.runState === 'racing') &&
     (remainingMs === null || remainingMs > 0) &&
     (!['classic', 'relay'].includes(game.mode) || game.turnId === game.me) &&
     mine.length < guessLimit(game.mode) &&
@@ -113,7 +113,7 @@ export function matchEvents(prev, next) {
   if (prev.status === 'lobby' && next.status === 'playing') events.push({ type: 'start' });
   if (prev.puzzle !== next.puzzle) return events;
   const playing = next.status === 'playing';
-  if (playing && isSimultaneous(next.mode) && next.round > prev.round) events.push({ type: 'round', round: next.round });
+  if (playing && (isSimultaneous(next.mode) || next.mode === 'speed') && next.round > prev.round) events.push({ type: 'round', round: next.round });
   if (next.mode === 'rush' && next.round > prev.round) events.push({ type: 'rush-reveal', row: next.round });
   if (playing && ['rally', 'relay'].includes(next.mode) && next.stage > prev.stage) events.push({type:'rally-stage',stage:next.stage});
   const seen = new Set((prev.guesses || []).filter((g) => g.revealed).map((g) => g.playerId + ':' + (g.stage || 1) + ':' + g.attempt));
@@ -158,6 +158,7 @@ export function winLeaders(players) {
 // Server timestamp for the next scheduled reveal, shared by phone and TV.
 export function nextRevealAt(game) {
   if (game?.status !== 'playing') return null;
+  if (game.mode === 'speed') return Date.parse(game.nextRoundAt || game.deadline || '') || null;   // next round, or this round's end
   if (game.mode === 'relay' && game.relayReviewAt) return Date.parse(game.relayReviewAt);
   if (game.mode === 'relay') {
     const deadlines = (game.teams || []).filter(team => team.state === 'racing' && team.deadline)
@@ -167,4 +168,19 @@ export function nextRevealAt(game) {
   if (!game.deadline) return null;
   const end = new Date(game.deadline).getTime();
   return game.mode === 'rush' ? end - Math.max(0, 4 - game.round) * 60000 : end;
+}
+
+// Speed Points standings: most points first, then less total solving time (as the server ranks).
+export function speedStandings(players) {
+  return [...(players || [])].filter((p) => p.active !== false || (p.speed?.points || 0) > 0)
+    .sort((a, b) => (b.speed?.points || 0) - (a.speed?.points || 0) || (a.speed?.totalMs || 0) - (b.speed?.totalMs || 0));
+}
+
+// What a Speed Points round means for one player, in a few words.
+// short: the compact form for the TV ("1st +12", "Out", "2/6").
+export function speedRoundStatus(player, short = false) {
+  const s = player?.speed || {};
+  if (s.place) return short ? `${ordinal(s.place)} +${s.roundPoints}` : `${ordinal(s.place)} · +${s.roundPoints}`;
+  if ((s.used || 0) >= 6) return short ? 'Out' : 'Out of guesses';
+  return short ? `${s.used || 0}/6` : `${s.used || 0}/6 guesses`;
 }

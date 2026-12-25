@@ -8,6 +8,7 @@ import './pwa.js';
 import '../styles.css';
 import './polish.css';
 import './rally/rally.css';
+import './speed/speed.css';
 
 // "?tv=ROOM#token" opens the shared big-screen display; anything else is the phone game.
 const tv = isTvLink();
