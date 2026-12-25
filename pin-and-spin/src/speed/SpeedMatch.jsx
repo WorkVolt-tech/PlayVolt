@@ -32,7 +32,7 @@ export function SpeedMatch({ state, onShare, onRemove, onLeave, onCustomize }) {
   // Admin view (🔑, admins list only): this code shown faintly in the empty rows.
   const adminOn = useAdminView();
   const peek = usePeek(adminOn && !finished && game.runState !== 'review' && view === 'play',
-    { code: game.code, puzzle: game.puzzle, round: game.codeNo }, `${game.puzzle}:${game.codeNo}`);
+    { code: game.code, puzzle: game.puzzle, stage: game.codeNo }, `${game.puzzle}:${game.codeNo}`);
   // A new code brings you back to your board.
   useEffect(() => { setView('play'); }, [game.codeNo]);
   // Countdown tick for the last ten seconds, as in Timed Reveal.

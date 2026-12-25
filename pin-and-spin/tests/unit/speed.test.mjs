@@ -212,19 +212,40 @@ test('Speed Points data is private and server-only', async () => {
   } finally { await db.close(); }
 });
 
-test('admin view: an admin sees the code being played; nobody else does (migration 037)', async () => {
+test('admin view: an admin sees the code being played; nobody else does (migrations 037, 039)', async () => {
   const ADMIN = '11111111-1111-4111-8111-111111111111';
   const { db, room, crack, state } = await setup(2);
   try {
     await db.query('insert into public.admins(user_id) values ($1)', [ADMIN]);
-    const peek = async (account, data) => (await db.query('select public.pin_and_spin_admin_peek($1,$2::jsonb) r', [account, JSON.stringify(data)])).rows[0].r;
+    // Exactly what the Edge Function passes on (backend/index.ts): code, id, puzzle, stage.
+    const edge = (d) => ({ code: d.code ?? '', id: d.id ?? '', puzzle: Number.isInteger(d.puzzle) ? d.puzzle : null, stage: Number.isInteger(d.stage) ? d.stage : null });
+    const peek = async (account, data) => (await db.query('select public.pin_and_spin_admin_peek($1,$2::jsonb) r', [account, JSON.stringify(edge(data))])).rows[0].r;
     const v = await state();
-    assert.deepEqual(await peek(ADMIN, { code: room.code, puzzle: v.puzzle, round: 1 }), { secret: SECRET, puzzle: v.puzzle, round: 1 });
-    assert.deepEqual(await peek(ADMIN, { code: room.code, puzzle: v.puzzle, round: 2 }), { secret: null }, 'only the code being played');
-    await rejects(peek('22222222-2222-4222-8222-222222222222', { code: room.code, puzzle: v.puzzle, round: 1 }), /Not available/);
-    await rejects(peek(null, { code: room.code, puzzle: v.puzzle, round: 1 }), /Not available/);
+    // What SpeedMatch asks for: { code, puzzle, stage: codeNo }.
+    assert.deepEqual(await peek(ADMIN, { code: room.code, puzzle: v.puzzle, stage: v.codeNo }), { secret: SECRET, puzzle: v.puzzle, round: 1 });
+    assert.deepEqual(await peek(ADMIN, { code: room.code, puzzle: v.puzzle, stage: 2 }), { secret: null }, 'only the code being played');
+    await rejects(peek('22222222-2222-4222-8222-222222222222', { code: room.code, puzzle: v.puzzle, stage: 1 }), /Not available/);
+    await rejects(peek(null, { code: room.code, puzzle: v.puzzle, stage: 1 }), /Not available/);
     await crack([0]);
-    assert.deepEqual(await peek(ADMIN, { code: room.code, puzzle: v.puzzle, round: 1 }), { secret: null }, 'not after the code ends');
+    assert.deepEqual(await peek(ADMIN, { code: room.code, puzzle: v.puzzle, stage: 1 }), { secret: null }, 'not after the code ends');
+    const src = (await import('node:fs')).readFileSync(new URL('../../src/speed/SpeedMatch.jsx', import.meta.url), 'utf8');
+    assert.match(src, /usePeek\([^)]*\{ code: game\.code, puzzle: game\.puzzle, stage: game\.codeNo \}/, 'the screen asks with stage');
+  } finally { await db.close(); }
+});
+
+test('other phones and the TV are told at once: a locked-in guess, a reveal, a new code (migration 039)', async () => {
+  const { db, room, guess, state, nextCode } = await setup(2);
+  try {
+    const pings = async () => { const n = (await db.query(`select count(*)::int n from realtime.sent where topic=$1`, ['pin-and-spin:' + room.code])).rows[0].n; await db.query('delete from realtime.sent'); return n; };
+    await pings();
+    await guess(0, WRONG);
+    assert.ok(await pings() > 0, 'locked in');
+    await guess(1, WRONG);
+    assert.equal((await state()).round, 2);
+    assert.ok(await pings() > 0, 'reveal');
+    await guess(0, SECRET); await guess(1, WRONG); await pings();
+    await nextCode();
+    assert.ok(await pings() > 0, 'new code');
   } finally { await db.close(); }
 });
 
