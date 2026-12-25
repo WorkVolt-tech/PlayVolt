@@ -9,7 +9,7 @@ let browser;
 const modes=['Classic','Undercover','Chaos','Accomplice'];
 try{
  for(let i=0;i<40;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,250))}
- browser=await chromium.launch({channel:'chrome',headless:true});
+ browser=await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,headless:true,args:['--no-sandbox']}:{channel:'chrome',headless:true});
  for(const mode of modes){
   const context=await browser.newContext({serviceWorkers:'block',locale:'en-CA',viewport:{width:390,height:844}});
   const page=await context.newPage(), errors=[];

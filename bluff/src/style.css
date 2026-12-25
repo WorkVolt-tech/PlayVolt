@@ -144,3 +144,6 @@ details{border-top:1px dashed #35535f}
 .settings-summary[open]>summary::before,.result-details[open]>summary::before{content:"▾"}
 .settings-summary[open]>summary,.result-details[open]>summary{margin-bottom:10px}
 .settings-summary>:not(summary),.result-details>:not(summary){margin-top:8px}
+
+/* The imposter's short private association stays above the required clue action. */
+.private-hint{display:grid;gap:5px;text-align:left;justify-content:stretch;align-items:start;min-width:0;width:100%;overflow-wrap:anywhere}.private-hint .notice{text-align:left;margin:0;line-height:1.4}.rolecard .private-hint{max-width:440px}

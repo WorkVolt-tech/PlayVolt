@@ -34,3 +34,7 @@ export function practiceResults(match,scores,counts){
   id,role:match.roles[id].role,votes:counts[id]||0,points:s.total||0,base:s.base||0,bonus:s.bonus||0,
   mission:s.mission||0,signalBonus:s.signalBonus||0,allyTarget:match.allies?.[id],objective:match.roles[id]?.objective};});
 }
+
+// UUIDs are assigned randomly by the server; a stable sort hides submission order.
+export function orderedOnlineClues(clues=[]){return [...clues].sort((a,b)=>a.round-b.round||String(a.id).localeCompare(String(b.id)));}
+export function previousReveals(clues=[]){return clues.filter(c=>!c.own&&c.round===1&&typeof c.text==='string');}
