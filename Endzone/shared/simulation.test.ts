@@ -999,3 +999,10 @@ describe('run-contain deep defenders carry vertical routes (Step 85)',()=>{
   expect(s.avg).toBeLessThan(9);expect(s.avg).toBeGreaterThan(5);expect(s.big).toBeLessThan(.22);
  },120000);
 });
+
+describe('receivers sight-adjust against the blitz (Step 86)',()=>{
+ it('the short pass against the blitz completes at a realistic rate',()=>{
+  const s=sample('short-pass','blitz',300);
+  expect(s.incomplete).toBeLessThan(.45);expect(s.avg).toBeGreaterThan(4);
+ },120000);
+});

@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-25 — Receivers sight-adjust against the blitz (Step 86)
+- Short pass vs blitz was 47–49% incomplete: the QB threw hot early while receivers still ran full routes into tight man coverage (0.8 yd separation).
+- When the QB reads the blitz, the short-pass routes cut 3 yd shorter (min 3 yd) — quick hitches (`HOT_ROUTE`).
+- Short pass vs blitz incomplete 47% → 40%. Realism 3.30 → 3.07 (guard < 3.7).
+- Online gets it with the next approved Worker redeploy.
+- Tested: vitest 489/489 (new test fails on Step 85), `npm run build`, continuity browser fixture.
+
 ### 2026-12-25 — Online Worker redeployed with Steps 79–85 (owner approved)
 - Owner: "Do the worker redeploy".
 - `playvolt-endzone-room-preview` now runs the Steps 79–85 bundle: version a6b43df2-8e4a-4e93-8b8b-95df2b6ef9db, deployment 4d80e29d-9740-4f6f-81e6-1f2ac1cf9dc6, SHA256 8dbae451…1bf8f (byte-identical to CI run 51812655931).

@@ -8,6 +8,7 @@ Last updated: 2026-12-24 (after Step 82 and the checklist audit). End-around vs 
 
 | Item | What is needed | Notes |
 | --- | --- | --- |
+| Online Worker redeploy (Step 86) | An explicit "approve the Worker redeploy" | Live Worker runs Steps 79–85 (version a6b43df2). Step 86 (blitz sight adjustment) is on the preview only. |
 | Release to main | "push to main" | endzone-preview is 59 commits ahead of main (last merge b13e87e, Steps 30–60, 2026-12-21). Production Pages tracks main. |
 | Career activation | Approval to apply the staged career SQL to the shared DB and turn on `ENDZONE_CAREER_ENABLED` | Gate and steps: docs/CAREER-ACTIVATION.md. Everything career-side (Steps 25–53, 75 autoplay deadlines) is staged and tested, not live. |
 | Unattended league game pacing | Confirm Step 75 settles it | AGENTS.md P16 "OWNER TO-DO 2026-12-18". League games the background runner starts go through the same registered match object (`server/leagueRunner.ts` → its `run` action), so since Step 75 each play after the first waits 4 s while no coach follows, 45 s when one does; only the first play still waits the full 45 s (`registeredMatchController.ts`, match creation). Results and rewards don't change, only timing. Not exercised end to end: career is not active. |
@@ -15,14 +16,13 @@ Last updated: 2026-12-24 (after Step 82 and the checklist audit). End-around vs 
 | Scouting effect (optional) | Keep option (c) or switch to (a)/(b) | Agent call, docs/DECISIONS.md 2026-12-19. |
 | Home-screen install | A try on a real phone | Icons/manifest/splash shipped 2026-12-24; not tested on a physical device. |
 
-## Open engine gaps (realism 3.30, lower is better)
+## Open engine gaps (realism 3.07, lower is better)
 
 Measured with `realismReport(120)`; each row's score is how far it sits outside real-football bands.
 
 | Row | Score | State |
 | --- | --- | --- |
 | End-around vs blitz | 0.37 | 7.1 yd avg, 12% penalties (band ≤ 12%), 11% losses. |
-| Short pass vs blitz | 0.36 | 49% incomplete (band ≤ 45%) — misses under pressure since Step 79. |
 | Counter run vs deep coverage | 0.35 | No explosive runs (0%). |
 | Play-action vs man | 0.33 | 15% losses (sacks; band ≤ 12%). |
 | Inside run vs man | 0.32 | 2.4 yd avg (band ≥ 3). |

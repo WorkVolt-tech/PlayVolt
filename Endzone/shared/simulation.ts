@@ -180,6 +180,10 @@ export function catchGather(p:Athlete,contested:boolean){
 export const MISSED_READ_WINDOW=2.5;
 /** Step 73: `bonus` — a six-man blitz is the easiest pressure to see before the snap (BLITZ_HOT_SPOT). */
 export const BLITZ_HOT_SPOT=.2;
+/** Step 86: sight adjustment — on the short pass, when the QB reads the blitz (the same hot-read roll he throws on), the
+ * receivers cut their routes HOT_ROUTE.cut yd shorter (never under HOT_ROUTE.min) and turn back for the quick throw.
+ * The full-depth routes ran into tight Cover 1 man as the hurried ball arrived: 47% of short passes fell incomplete. */
+export const HOT_ROUTE={cut:3,min:3} as const;
 export function hotReadSpotted(qb:Athlete,seed:number,bonus=0){return shedHash(qb.id,'hot-read',seed)<clamp(.6+bonus+(qb.rating.skill-50)*.004,.4,.95);}
 export function qbReadPlan(tick:number,release:number,pressure:number,skill:number,hotRead=true):number|null{
  // A QB who spots the hot read throws it to anyone (0 window); one who misses it needs MISSED_READ_WINDOW (Step 60).
@@ -654,12 +658,13 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    if(result.kind==='offsetting'){const f=result.fouls[1];events.push({tick,kind:'penalty',player:f.player,spot:f.spot,foul:f});}
    return {seed:o.seed,frames,events,result,endReason:foul?'penalty':kind,...(motionFrames.length?{motion:motionFrames}:{}),...(o.trackContacts?{contacts:[...contactLog.values()]}:{})};
  };
+ const sightAdjust=o.offense==='short-pass'&&o.defense==='blitz'&&hotReadSpotted(off[0],o.seed,BLITZ_HOT_SPOT);
  const lanes=[-19,19,-11,7]; // route lanes (y offset from center); a receiver in motion takes the lane he motioned to
  const route=(p:Athlete,t:number):Point=>{
    if(hook&&p===hookReceiver){const depth=Math.min(8,t*7);return {x:clamp(m.ball+d*(t<1.35?depth:6.7),-8,108),y:center-16};}
    if(hook&&p===trailer)return {x:clamp(hookReceiver.x-d*2.8,-8,108),y:hookReceiver.y+3.5};
    const i=receivers.indexOf(p),side=i===0||i===2?-1:1;
-   const depth=i===2?6:i===3?5:o.offense==='short-pass'?SHORT_OUT_DEPTH:9;
+   const depth=Math.max(HOT_ROUTE.min,(i===2?6:i===3?5:o.offense==='short-pass'?SHORT_OUT_DEPTH:9)-(sightAdjust?HOT_ROUTE.cut:0));
    const progress=Math.min(depth,t*6.8);
    // Step 57: on the short pass the routes settle after the break (hitches/outs, 1 yd/s); on play-action the two inside
    // receivers settle as checkdowns while the outside pair push deep (3.5 yd/s), as do all routes on other passes.
