@@ -39,3 +39,5 @@ jobs:
         run: npm install --no-save --package-lock=false playwright@1.56.1
       - name: Smoke test all mode start buttons in Chrome
         run: node tests/browser-smoke.mjs
+      - name: Regression test imposter fairness on phones and TV
+        run: node tests/imposter-fairness-browser.mjs

@@ -7,7 +7,7 @@ import ClueText from './ClueText.jsx';
 import {RevealEffects} from './Effects.jsx';
 import {MissionResults} from './ChaosBriefing.jsx';
 import {AllyResults} from './Accomplice.jsx';
-import {resultDetail,personalResult,imposterNames} from './roundView.js';
+import {resultDetail,personalResult,imposterNames,previousReveals} from './roundView.js';
 
 export const PHASE_TITLES={role:'Your secret role',clue1:'Round 1 · Submit a clue',review:'Round 1 · Reveal clues',clue2:'Round 2 · Submit a clue',review2:'Round 2 · Reveal clues',discussion:'Who is lying?',vote:'Make your accusation',guess:'Final word bonus',reveal:'Round complete'};
 import {ROLE_LABELS} from './roundLabels.js';
@@ -31,6 +31,18 @@ export function roleText(role,spectating){
  return spectating?'Watch without voting.':'Watch without voting.';
 }
 
+/** Private clues are never included in a public roster or shown to other roles. */
+export function PrivateHint({own}){
+ if(own?.role!=='imposter'||(!own.category&&!own.hint))return null;
+ const hint=own.hint?.[getLanguage()]||own.hint?.en;
+ return <div className="wordstrip private-hint"><div>{t('Category hint')} <b>{t(own.category||'')}</b></div>{hint&&<p className="notice"><b>{t('Private hint')}</b> · {hint}</p>}</div>;
+}
+export function PreviousClues({items}){
+ const visible=previousReveals(items);
+ if(!visible.length)return null;
+ return <details className="panel"><summary>{t('Previously revealed clues')} ({visible.length})</summary>{visible.map(c=><p key={c.key} className="notice"><ClueText value={c.text}/></p>)}</details>;
+}
+
 /** The secret role card shown in the role phase. `assist` is the Word Assist element, `ruleText` overrides the description. */
 export function RoleCard({own,assist,ruleText}){
  const imp=own?.role==='imposter';
@@ -39,7 +51,7 @@ export function RoleCard({own,assist,ruleText}){
   <small>{t("KEEP THIS SECRET")}</small>
   <h2>{t(ROLE_LABELS[own?.role]||'Spectator')}</h2>
   <h1>{localizedWord(own?.word,getLanguage())||(imp?'???':t('Watch the round'))}</h1>
-  {imp&&own?.category&&<p className="notice">{t('Category hint')}: <b>{t(own.category)}</b></p>}
+  {imp&&<PrivateHint own={own}/>}
   {assist}
   <p>{t(ruleText||roleText(own?.role))}</p>
  </div>;
@@ -49,9 +61,9 @@ export function RoleCard({own,assist,ruleText}){
 export function ClueEntry({own,count,required,text,setText,feedback,setFeedback,validate,advise,onSubmit,disabled,assistDetails}){
  const imp=own?.role==='imposter';
  return <>
-  <div className="wordstrip">{t("Your word")} <b>{localizedWord(own?.word,getLanguage())||'???'}</b></div>
+  {imp?<PrivateHint own={own}/>:<div className="wordstrip">{t("Your word")} <b>{localizedWord(own?.word,getLanguage())||'???'}</b></div>}
   {assistDetails}
-  <p className="clue-count">{t("Clues submitted")} <b>{count}/{required}</b> · {t("All clues are locked until submissions close.")}</p>
+  <p className="clue-count">{t("Clues submitted")} <b>{count}/{required}</b></p>
   {own&&!own.muted&&!own.submitted
    ?<form className="panel" onSubmit={e=>{e.preventDefault();if(!text.trim())return;const warning=validate(text);if(warning){setFeedback(warning);return}setFeedback('');onSubmit(text)}}>
      <label htmlFor="online-clue">{t("Your clue")}</label>

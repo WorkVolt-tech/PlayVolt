@@ -1,0 +1,67 @@
+// Broad association groups shared by practice and the generated server migration.
+// Each hint covers multiple possible secrets; never send a candidate list to a player.
+export const IMPOSTER_HINT_GROUPS = [
+ ['Wild hunters; think about habitat or movement.','Chasseurs sauvages ; pense à leur habitat ou à leurs déplacements.','Cheetah,Coyote,Fox,Jackal,Leopard,Lion,Tiger,Wolf'],
+ ['Large land animals; think about size or how they move.','Grands animaux terrestres ; pense à leur taille ou à leurs déplacements.','Camel,Donkey,Elephant,Giraffe,Hippopotamus,Horse,Rhinoceros,Zebra'],
+ ['Social animals; think about groups and behavior.','Animaux sociaux ; pense aux groupes et à leur comportement.','Baboon,Chimpanzee,Gorilla,Orangutan'],
+ ['Animals with scales or unusual movement.','Animaux à écailles ou aux déplacements inhabituels.','Alligator,Crocodile,Lizard,Snake'],
+ ['Animals associated with wings and the outdoors.','Animaux associés aux ailes et au plein air.','Eagle,Falcon,Flamingo,Hawk,Owl'],
+ ['Small creatures often seen in gardens or outdoors.','Petites créatures souvent vues dans les jardins ou dehors.','Butterfly,Dragonfly,Firefly,Grasshopper,Ladybug'],
+ ['Animals associated with water; think about swimming or habitat.','Animaux associés à l’eau ; pense à la nage ou à leur habitat.','Dolphin,Jellyfish,Octopus,Platypus,Sea Lion,Seal,Squid,Starfish,Whale'],
+ ['A feeling or reaction to an experience.','Un sentiment ou une réaction à une expérience.','Anger,Confusion,Curiosity,Fear,Happiness,Nostalgia,Sadness,Surprise,Suspicion'],
+ ['A personal quality or way of facing a challenge.','Une qualité personnelle ou une façon de relever un défi.','Courage,Determination,Discipline,Maze,Patience'],
+ ['Something that affects relationships between people.','Quelque chose qui influence les relations entre personnes.','Betrayal,Honesty,Loyalty,Respect,Trust'],
+ ['A beverage; think about preparation, flavor or when it is served.','Une boisson ; pense à la préparation, au goût ou au moment où on la sert.','Espresso,Hot Chocolate,Lemonade,Smoothie,Tea'],
+ ['Something worn or carried when going out.','Un objet porté sur soi ou transporté en sortant.','Backpack,Boots,Briefcase,Gloves,Handbag,Raincoat,Suitcase,Umbrella'],
+ ['Tools for measuring, observing or finding your way.','Des outils pour mesurer, observer ou s’orienter.','Clock,Compass,Hourglass,Stopwatch,Telescope,Watch'],
+ ['Equipment for sound, pictures or entertainment.','Du matériel pour le son, les images ou le divertissement.','Camera,Microphone,Monitor,Projector,Speaker'],
+ ['Things used to prepare, serve or eat food.','Des objets pour préparer, servir ou manger des aliments.','Chopsticks,Fork,Frying Pan,Kettle,Knife,Saucepan,Spoon,Wok'],
+ ['Home equipment that helps with food or drinks.','Du matériel ménager utile pour les aliments ou les boissons.','Freezer,Microwave,Refrigerator,Toaster'],
+ ['Hand tools for fixing, cutting or organizing things.','Des outils manuels pour réparer, couper ou organiser.','Hammer,Hole Punch,Pliers,Scissors,Screwdriver,Stapler,Tape Dispenser,Wrench'],
+ ['Something connected to relaxing, comfort or everyday leisure.','Quelque chose lié à la détente, au confort ou aux loisirs quotidiens.','Hammock,Headphones,Piano,Radio,Television'],
+ ['Produce; think about color, texture or taste.','Un produit frais ; pense à sa couleur, sa texture ou son goût.','Apple,Banana,Mango,Papaya,Peach,Pear,Pineapple,Plum'],
+ ['Ingredients that grow in or near the ground.','Des ingrédients qui poussent dans le sol ou près du sol.','Beetroot,Carrot,Onion,Potato'],
+ ['Food often prepared with bread, dough or batter.','Des aliments souvent préparés avec du pain ou de la pâte.','Crepe,Croissant,French Toast,Pancake,Waffle'],
+ ['A meal often eaten by hand or shared casually.','Un repas souvent mangé à la main ou partagé entre amis.','Burger,Burrito,Nachos,Pizza,Quesadilla,Sandwich,Spring Roll,Taco,Wrap'],
+ ['A prepared dish with dough, noodles or a filling.','Un plat préparé avec de la pâte, des nouilles ou une garniture.','Dumpling,Gnocchi,Lasagna,Ramen,Ravioli,Spaghetti,Sushi'],
+ ['Something sweet, often served as a dessert.','Quelque chose de sucré, souvent servi comme dessert.','Frozen Yogurt,Gelato,Ice Cream,Sorbet,Tiramisu'],
+ ['Entertainment involving performance or expression.','Un divertissement lié à la performance ou à l’expression.','Acting,Comedy,Dancing,Singing'],
+ ['A tabletop pastime involving decisions, strategy or chance.','Un jeu de table qui fait appel aux décisions, à la stratégie ou au hasard.','Backgammon,Blackjack,Bridge,Checkers,Chess,Dominoes,Poker,Solitaire'],
+ ['A creative hobby involving visual work.','Un loisir créatif lié au travail visuel.','Drawing,Painting,Photography,Sculpture'],
+ ['Something connected to making music.','Quelque chose lié à la création de musique.','Drum,Flute,Saxophone,Trumpet'],
+ ['A natural landscape; think about terrain and surroundings.','Un paysage naturel ; pense au relief et aux environs.','Canyon,Desert,Hill,Mountain,Valley'],
+ ['Places in nature associated with plants and wildlife.','Des espaces naturels associés aux plantes et aux animaux.','Forest,Jungle,Meadow,Savanna'],
+ ['Natural surroundings where water shapes the landscape.','Des milieux naturels où l’eau façonne le paysage.','Beach,Glacier,Island,Lake,Peninsula,Pond,River,Waterfall'],
+ ['A powerful natural event or feature; think about movement.','Un phénomène naturel puissant ; pense au mouvement.','Earthquake,Geyser,Tsunami,Volcano'],
+ ['A place connected to travel, transport or arrivals.','Un lieu lié aux voyages, au transport ou aux arrivées.','Airport,Bus Terminal,Harbor,Lighthouse,Train Station'],
+ ['A place to stay or spend a holiday.','Un lieu où séjourner ou passer des vacances.','Hostel,Hotel,Motel,Resort'],
+ ['A place for food, shopping or supplies.','Un lieu lié à la nourriture, aux achats ou aux provisions.','Bakery,Bookstore,Cafe,Food Court,Market,Restaurant,Shopping Mall,Supermarket,Warehouse'],
+ ['A place connected to health or professional care.','Un lieu associé à la santé ou aux soins professionnels.','Clinic,Dental Office,Hospital,Pharmacy'],
+ ['A place to learn, read or develop skills.','Un lieu pour apprendre, lire ou développer des compétences.','Daycare,Library,School,Training Center,University'],
+ ['A place connected to culture, events or performances.','Un lieu lié à la culture, aux événements ou aux spectacles.','Art Gallery,Cinema,Concert Hall,Museum,Stadium,Theater'],
+ ['A place associated with history, architecture or heritage.','Un lieu associé à l’histoire, à l’architecture ou au patrimoine.','Castle,Fortress,Monastery,Palace'],
+ ['A place to explore or enjoy leisure and the outdoors.','Un lieu à explorer ou où profiter des loisirs et du plein air.','Aquarium,Coral Reef,Park,Playground,Zoo'],
+ ['Work involving food, drinks or serving customers.','Un métier lié à la nourriture, aux boissons ou au service à la clientèle.','Baker,Barista,Chef,Waiter'],
+ ['Work involving repair, construction or technical skills.','Un métier lié à la réparation, à la construction ou aux compétences techniques.','Carpenter,Electrician,Mechanic,Plumber'],
+ ['Work involving health or care.','Un métier lié à la santé ou aux soins.','Dentist,Doctor,Nurse,Veterinarian'],
+ ['Work involving stories, information or creative communication.','Un métier lié aux récits, à l’information ou à la communication créative.','Author,Editor,Journalist,Photographer'],
+ ['Work involving travel and moving people.','Un métier lié aux voyages et au déplacement de personnes.','Bus Driver,Flight Attendant,Pilot,Train Conductor'],
+ ['Work related to helping people learn or find information.','Un métier qui aide les gens à apprendre ou à trouver de l’information.','Librarian,Professor,Teacher,Tutor'],
+ ['A sport involving a racket, bat or striking an object.','Un sport qui utilise une raquette, un bâton ou un objet à frapper.','Badminton,Baseball,Cricket,Softball,Squash,Table Tennis,Tennis'],
+ ['A team sport involving a ball or a goal.','Un sport d’équipe impliquant un ballon ou un but.','Basketball,Handball,Hockey,Soccer,Volleyball,Water Polo'],
+ ['A sport associated with water and body movement.','Un sport associé à l’eau et aux mouvements du corps.','Diving,Surfing,Swimming'],
+ ['A sport involving balance, speed or sliding.','Un sport qui fait appel à l’équilibre, à la vitesse ou à la glisse.','Ice Skating,Skiing,Sledding,Snowboarding,Trampoline'],
+ ['A way to travel on roads or paths.','Un moyen de se déplacer sur les routes ou les chemins.','Bicycle,Bus,Car,Motorcycle,Scooter,Skateboard,Truck,Van'],
+ ['A way to travel through the air.','Un moyen de se déplacer dans les airs.','Airplane,Glider,Helicopter,Hot Air Balloon'],
+ ['A way to travel on or under water.','Un moyen de se déplacer sur l’eau ou sous l’eau.','Canoe,Jet Ski,Kayak,Sailboat,Submarine'],
+ ['Severe weather associated with cold conditions.','Un phénomène météo violent associé au froid.','Avalanche,Blizzard,Hailstorm'],
+ ['Intense weather that can affect outdoor activity.','Une météo intense qui peut perturber les activités extérieures.','Heatwave,Thunderstorm,Tornado'],
+];
+// Repeated words are deliberately disallowed; each group is a genuine shared association.
+const hints = new Map();
+for (const [en,fr,words] of IMPOSTER_HINT_GROUPS) for (const word of words.split(',')) {
+ if(hints.has(word)) throw Error('Duplicate imposter hint: '+word);
+ hints.set(word,{en,fr});
+}
+export function imposterHintFor(word){return hints.get(word)||null}
+export function privatePracticeHint(match,id){return match?.roles?.[id]?.role==='imposter'?imposterHintFor(match.word):null}
