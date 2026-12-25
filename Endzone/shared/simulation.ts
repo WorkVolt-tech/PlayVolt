@@ -183,6 +183,10 @@ export const MISSED_READ_WINDOW=2.5;
  * nobody open throws the ball out of bounds beyond his nearest-sideline receiver (decided once per play: base chance
  * + perSkill per skill point above 50). Without it he held the ball until the rush arrived — play-action was sacked
  * 16% of the time (NFL ~7%). */
+/** Step 88: on an inside run the three linebackers (def 4–6) used to charge from the snap, as if they knew the call —
+ * man and zone held it to ~2.3 yd. Now each one fires on a run blitz at the snap on LB_FIRE.chance of plays (seeded per
+ * linebacker and play) and otherwise reads the handoff before flowing to the ball. */
+export const LB_FIRE={chance:.35} as const;
 export const THROWAWAY={radius:2.5,base:.5,perSkill:.008,beyond:3} as const;
 export const BLITZ_HOT_SPOT=.2;
 /** Step 86: sight adjustment — on the short pass, when the QB reads the blitz (the same hot-read roll he throws on), the
@@ -914,7 +918,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        lanes.sort((a,b)=>laneScore(b,targets,p)-laneScore(a,targets,p));step(p,lanes[0],breakawayScale(p,targets));continue;
      }
      if(turned){continue;}
-     const rushing=(waitingKick?(fakePunt?i<6:true):i<4)||((o.offense==='inside-run'||misdirection)&&i<7)||Boolean(holder&&(holder!==qb||recovered||optionDecision==='keep'));
+     const rushing=(waitingKick?(fakePunt?i<6:true):i<4)||((o.offense==='inside-run'&&(i<4||i<7&&(runSeen>=0||shedHash(p.id,'lb-fire',o.seed)<LB_FIRE.chance)))||misdirection&&i<7)||Boolean(holder&&(holder!==qb||recovered||optionDecision==='keep'));
      // Step 59: the two edge defenders (ends of the line) keep contain on a runner who gets outside them.
      const edge=(i===0||i===3)&&liveRun&&holder&&!turned&&!recovered&&!engaged.has(p.id)?containPoint(p,holder,center,d):null;
      let target:Point;const chase=edge??(holder?pursuitPoint(p,holder):ball);

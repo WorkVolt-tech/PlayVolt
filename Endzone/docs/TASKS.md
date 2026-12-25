@@ -2,13 +2,13 @@
 
 The short list of what is open right now. AGENTS.md §5 stays the full checklist and HANDOFF.md the detailed history; this file says what to do next and what is waiting on whom. Update it in the same commit as the work that changes it.
 
-Last updated: 2026-12-25 (after Step 87; online Worker runs Steps 79–85).
+Last updated: 2026-12-25 (after Step 88; online Worker runs Steps 79–85).
 
 ## Waiting on the owner (Maxo)
 
 | Item | What is needed | Notes |
 | --- | --- | --- |
-| Online Worker redeploy (Steps 86–87) | An explicit "approve the Worker redeploy" | Live Worker runs Steps 79–85 (version a6b43df2). Steps 86 (blitz sight adjustment) and 87 (throwaways) are on the preview only. |
+| Online Worker redeploy (Steps 86–88) | An explicit "approve the Worker redeploy" | Live Worker runs Steps 79–85 (version a6b43df2). Steps 86 (blitz sight adjustment) 87 (throwaways) and 88 (linebackers read the inside run) are on the preview only. |
 | Release to main | "push to main" | endzone-preview is 73 commits ahead of main (last merge b13e87e, Steps 30–60, 2026-12-21). Production Pages tracks main. |
 | Career activation | Approval to apply the staged career SQL to the shared DB and turn on `ENDZONE_CAREER_ENABLED` | Gate and steps: docs/CAREER-ACTIVATION.md. Everything career-side (Steps 25–53, 75 autoplay deadlines) is staged and tested, not live. |
 | Unattended league game pacing | Confirm Step 75 settles it | AGENTS.md P16 "OWNER TO-DO 2026-12-18". League games the background runner starts go through the same registered match object (`server/leagueRunner.ts` → its `run` action), so since Step 75 each play after the first waits 4 s while no coach follows, 45 s when one does; only the first play still waits the full 45 s (`registeredMatchController.ts`, match creation). Results and rewards don't change, only timing. Not exercised end to end: career is not active. |
@@ -16,7 +16,7 @@ Last updated: 2026-12-25 (after Step 87; online Worker runs Steps 79–85).
 | Scouting effect (optional) | Keep option (c) or switch to (a)/(b) | Agent call, docs/DECISIONS.md 2026-12-19. |
 | Home-screen install | A try on a real phone | Icons/manifest/splash shipped 2026-12-24; not tested on a physical device. |
 
-## Open engine gaps (realism 2.79, lower is better)
+## Open engine gaps (realism 2.47, lower is better)
 
 Measured with `realismReport(120)`; each row's score is how far it sits outside real-football bands.
 
@@ -25,7 +25,6 @@ Measured with `realismReport(120)`; each row's score is how far it sits outside 
 | End-around vs blitz | 0.37 | 7.1 yd avg, 12% penalties (band ≤ 12%), 11% losses. |
 | Counter run vs deep coverage | 0.35 | No explosive runs (0%). |
 | Short pass vs blitz | 0.32 | 46.5% incomplete (band ≤ 45%) — missed hot reads now end in throwaways (Step 87). |
-| Inside run vs man | 0.32 | 2.4 yd avg (band ≥ 3). |
 | Short pass vs zone picks | — | ~3.5% of throws (NFL ~2.5%); within its test limit (4.5%). |
 
 ## Next unblocked work, in checklist order

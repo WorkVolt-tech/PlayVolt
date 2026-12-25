@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-25 — Linebackers read the inside run (Step 88)
+- Inside runs vs man and zone gained ~2.3 yd: the linebackers charged the mesh from the snap as if they knew the call.
+- Each linebacker now run-blitzes at the snap on 35% of plays (`LB_FIRE`, seeded) and otherwise reads the handoff first.
+- Inside run vs man 2.4 → 4.1 yd (7% losses); vs zone 2.2 → 2.6 yd. Realism 2.79 → 2.47 (guard < 3.0).
+- Online gets it with the next approved Worker redeploy (with Steps 86–87).
+- Tested: vitest 491/491 (new test fails on Step 87), `npm run build`, continuity browser fixture.
+
 ### 2026-12-25 — Throwaways under pressure (Step 87)
 - Play-action was sacked 16% of the time (vs man and zone): past his release the QB held the ball until the rush arrived; there was no throwaway.
 - Now a pressured QB past his release with nobody open throws it out of bounds beyond his sideline receiver (`THROWAWAY`, 50% + 0.8%/skill point, decided per play).

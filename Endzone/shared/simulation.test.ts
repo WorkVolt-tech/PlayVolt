@@ -1019,3 +1019,10 @@ describe('the QB throws the ball away under pressure (Step 87)',()=>{
   expect(sacks/n).toBeLessThan(.12);expect(away).toBeGreaterThan(0);
  },120000);
 });
+
+describe('linebackers read the inside run (Step 88)',()=>{
+ it('inside runs against man gain a realistic average and still lose yards sometimes',()=>{
+  const s=sample('inside-run','man',300);
+  expect(s.avg).toBeGreaterThan(3);expect(s.neg).toBeGreaterThan(.04);expect(s.big).toBeGreaterThan(.02);
+ },120000);
+});
