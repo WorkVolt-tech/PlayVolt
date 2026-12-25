@@ -805,6 +805,8 @@ html.tv-fit .tv-top .brand{font-size:clamp(22px,2vw,44px)}
   background:var(--color);
   mask:url('./balls/wing-mask.svg') center/contain no-repeat;
 }
+/* Small boards (mini cards) hide ball overlays; the wing IS its overlay, so keep it there. */
+.mini-row .tiny-peg.patterned-peg.piece-shape-wing::after{display:block!important}
 .feedback-dots.pin-shape-crosshair i{border-radius:0;clip-path:polygon(34% 0,66% 0,66% 34%,100% 34%,100% 66%,66% 66%,66% 100%,34% 100%,34% 66%,0 66%,0 34%,34% 34%)}
 .feedback-dots.pin-shape-bolt i{border-radius:0;clip-path:polygon(52% 0,90% 0,63% 37%,95% 37%,27% 100%,39% 55%,5% 55%)}
 .feedback-dots.pin-shape-chevron i{border-radius:0;clip-path:polygon(5% 2%,44% 2%,97% 50%,44% 98%,5% 98%,58% 50%)}
