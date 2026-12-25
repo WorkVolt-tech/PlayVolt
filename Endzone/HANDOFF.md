@@ -586,6 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Play-action vs run-contain 10.3 → 6.8 yd. Realism 3.66 → 3.30 (guard < 4.0).
 - Online gets it with the next approved Worker redeploy (with Steps 79–84).
 - Tested: vitest 488/488 (new test fails on Step 84), `npm run build`, continuity browser fixture.
+- CI: run 51812211287 green on 9b8dba8. The Cloudflare Pages endzone-preview build failed on that commit (same build passes locally and in CI); rebuilt on the evidence commit.
 
 ### 2026-12-25 — Deep coverage reads the read-option mesh (Step 84)
 - Read-option vs deep coverage almost never lost yards (1.5%): the linebackers dropped 7 yd at the snap, so the QB keep met nobody.
