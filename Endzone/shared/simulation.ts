@@ -509,6 +509,7 @@ export const COUNTER_BITE=.4,COUNTER_BITE_TICKS=8;
  * by SPIN_RATE × its sideways travel (zone and deep coverage keep MOTION_ROTATE; jet and other motions leave the blitz
  * still). The end-around's runner used to get outside every blitzer with the single safety stuck in the middle. */
 export const SPIN_RATE=1.25;
+export const RUN_READ={base:10,perSkill:.08,min:3,max:12} as const;
 export const SNAP_WIN_TICKS=6;export const SNAP={win:.14,perLeverage:.003,escape:6} as const;
 let blockSeed=0;
 export const OPEN_RADIUS=2,OPEN_BONUS=.25,OPEN_CAP=.96,FIGHT_REACH=3,FIGHT_FACTOR=.35;
@@ -598,7 +599,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  let lateral:LateralFlight|null=null,fleaReturned:number|null=null,doubleReceived:number|null=null;
  const sweep=receivers[2],exchangeRandom=rng((o.seed^0x52554e53)>>>0);
  let firstExchange:number|null=null,secondExchange:number|null=null,counterCut=false,exchangeAborted=false;
- const sellSide=1;let counterRead=false;
+ const sellSide=1;let counterRead=false,runSeen=-1;
  let optionDecision:'handoff'|'keep'|'pass'|null=null;
  const optionRandom=rng((o.seed^0x4f50544e)>>>0),readRandom=rng((o.seed^0x52454144)>>>0);
  const fakeRandom=rng((o.seed^0x50414354)>>>0),biters=new Map<string,number>();let fakeTick:number|null=null;
@@ -801,6 +802,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    // Assign each lineman a unique nearby defender; contact slows the defender, not teleports either player.
    const waitingKick=fakeKick&&!turned&&!recovered&&holder===fakeCarrier&&kickDecision!=='run'&&!forwardThrown;
    const liveRun=holder!==null&&!waitingKick&&(holder!==qb||recovered||optionDecision==='keep'||fakeKick&&kickDecision==='run');
+   if(liveRun&&runSeen<0)runSeen=tick;
    const awaitingHalf=halfback&&!turned&&!recovered&&holder===rb&&firstExchange!==null&&tick-firstExchange<=22;
    const awaitingDouble=doublePass&&!turned&&!recovered&&holder===sweep&&doubleReceived!==null&&tick-doubleReceived<=18;
    const waitingPass=awaitingHalf||awaitingDouble;
@@ -923,7 +925,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        else if(i<7)target={x:m.ball+d*3,y:center+(i-5)*6};
        else target=zoneCoveragePoint({x:m.ball+d*(i<9?6:9),y:p.y},receivers,d);
      }
-     else if(!waitingKick&&o.defense==='deep-coverage'&&!liveRun){
+     // Step 83: deep coverage is a pass-first shell — its secondary (def 7+) reads the run a beat late, by skill
+     // (RUN_READ.base − 0.08 ticks per skill point above 50, RUN_READ.min–max), holding its drops until then. Designed runs
+     // only: after a catch the receiver is played at once.
+     else if(!waitingKick&&o.defense==='deep-coverage'&&(!liveRun||i>=7&&caughtAt===null&&tick<runSeen+clamp(Math.round(RUN_READ.base-(p.rating.skill-50)*RUN_READ.perSkill),RUN_READ.min,RUN_READ.max))){
        target=i<3?chase:{x:m.ball+d*(i<7?7:i<9?11:17),y:center+([-5,-12,0,12,-19,19,-10,10][i-3]??0)};
      }
      else if(rushing)target=chase;

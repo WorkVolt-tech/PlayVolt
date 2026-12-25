@@ -6,6 +6,7 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-25 | Owner | Back to realism after the checklist audit (overtime offered, not chosen) → Step 83. | AGENTS.md Step 83 |
 | 2026-12-24 | Owner | Picked end-around vs blitz as the next realism item → Step 82 (blitz safety spins with orbit motion). | AGENTS.md Step 82 |
 | 2026-12-24 | Owner | Approved the online Worker redeploy of Steps 77+78 ("I approve the next worker redeploy"). Live as version fb906086; rollback target 80b1a466. | AGENTS.md P03 "OWNER APPROVAL 2026-12-24"; HANDOFF.md |
 | 2026-12-24 | Owner | Picked realistic interceptions as the next realism item ("Lets work on 1") → Step 78. | AGENTS.md Step 78 |

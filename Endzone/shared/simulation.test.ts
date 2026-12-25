@@ -975,4 +975,13 @@ describe('the blitz spins its safety with motion behind the quarterback (Step 82
   expect(s.neg).toBeLessThan(.3);expect(s.avg).toBeGreaterThan(2.5);
  },120000);
 });
+describe('deep coverage reads the run a beat late (Step 83)',()=>{
+ it('inside runs against deep coverage sometimes break past the safeties, while short passes are unchanged',async()=>{
+  const {openingDown,sample}=await import('./realism');
+  const run=sample('inside-run',('deep-coverage') as never,200,openingDown());
+  expect(run.big).toBeGreaterThan(.015);expect(run.avg).toBeLessThan(6);
+  const pass=sample('short-pass',('deep-coverage') as never,200,openingDown());
+  expect(pass.big).toBeLessThan(.2);
+ },120000);
+});
 

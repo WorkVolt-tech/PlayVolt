@@ -417,3 +417,4 @@
 - 2026-12-24 — Project docs: a decisions log (docs/DECISIONS.md) and a short task tracker (docs/TASKS.md) listing what waits on the owner, the open realism gaps and the next work.
 - 2026-12-24 — Step 82: the end-around against the blitz no longer breaks for long touchdowns so often — the blitzing defense now spins its deep safety toward motion that loops behind the quarterback, as real Cover-1 defenses do.
 - 2026-12-24 — Checklist audit: every early-phase item now says what is done and what is still missing; two items verified and ticked; the project status sections brought up to date.
+- 2026-12-25 — Step 83: runs against deep coverage can break long again — the deep defenders play the pass first and react to a run a moment late, as real two-deep shells do.

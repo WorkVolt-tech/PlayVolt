@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-25 — Deep coverage reads the run late (Step 83)
+- Runs vs deep coverage never broke big: both safeties came downhill at the handoff and always tackled at 9–10 yd.
+- Deep-coverage secondary (def 7+) holds its drops ~1 s after a designed run starts (`RUN_READ` 10 ticks − 0.08/skill point, 3–12); never after a catch.
+- Inside run vs deep coverage explosive 1.1% → 2.8%; jet sweep/end-around +2 yd; passes unchanged. Realism 4.79 → 4.27 (guard < 5.1).
+- Online gets it with the next approved Worker redeploy (with Steps 79–82).
+- Tested: vitest 486/486 (new test fails on Step 82), `npm run build`, continuity browser fixture.
+
 ### 2026-12-24 — Checklist audit (AGENTS.md §5, §8, §9)
 - P02–P07 items annotated with "Audit 2026-12-24: done … / missing …" from the log and the code; ticked only where every criterion is verified: P03 regulation field, P07 authoritative match sessions (live exhibition rooms).
 - Not ticked, with reasons: no lint/format; Phaser installed but unused (rendering is React SVG); no production Worker/environment; staged migrations not applied; no PWA offline; no concurrency test of career creation; sprites need owner sign-off; overtime not played; no real signed-in end-to-end match; no real-device stress.
