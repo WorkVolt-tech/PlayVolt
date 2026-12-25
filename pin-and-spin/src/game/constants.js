@@ -29,6 +29,6 @@ export const MODES = {
   speed: { label: 'Speed Points', maxPlayers: 10, color: 5, icon: '⚡', hint: 'First to 60 points · 3 minutes a code', description: 'Everyone races on the same code, round after round, with six guesses and three minutes each. Points go by finishing order: 1st 10, 2nd 7, 3rd 5, 4th 3, anyone else who solves it 1, plus 2 for solving in three guesses or fewer. You only see your own guesses; the answer shows when the round ends. First to 60 points wins. If two players pass 60 in the same round, most points wins, then the faster total solving time.' },
   rally: { label: 'Code Rally', maxPlayers: 10, color: 4, icon: '⚑', hint: '4 stages · 6 guesses · 3 minutes each', description: 'Race through four codes: 4, 4, 5 and 6 balls. Solve to advance immediately, with six fresh guesses and three minutes per stage. Feedback is immediate; opponents see only your progress. Your run ends if time or guesses run out. First to finish wins. If nobody finishes: most codes solved, then fewer guesses, then fastest progress. Exact ties share the win.' },
 };
-// Speed Points (migration 034): the target and the points table, as the server uses them.
+// Speed Points (migration 036): the target and the points table, as the server uses them.
 export const SPEED = { target: 60, points: [10, 7, 5, 3], others: 1, bonus: 2, bonusGuesses: 3, guesses: 6 };
 export const EMPTY_GUESS = [null, null, null, null];

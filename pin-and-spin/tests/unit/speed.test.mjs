@@ -1,4 +1,4 @@
-// Speed Points (migration 034): everyone races on the same code each round; points by finishing
+// Speed Points (migration 036): everyone races on the same code each round; points by finishing
 // order (10/7/5/3, then 1) plus 2 for solving in 3 guesses or fewer; first to 60 points wins.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

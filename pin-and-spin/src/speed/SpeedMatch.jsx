@@ -14,7 +14,7 @@ const winnerLine = (game) => {
     : names[0] === 'You' ? '🏆 You win!' : `🏆 ${names[0]} wins!`;
 };
 
-// Speed Points (migration 034): race everyone on the same code, round after round, to 60 points.
+// Speed Points (migration 036): race everyone on the same code, round after round, to 60 points.
 export function SpeedMatch({ state, onShare, onRemove, onLeave, onCustomize }) {
   const { game, busy, clock, offset, draft, setDraft, selected, setSelected, resetDraft, act, pairTv } = state;
   const [tvOpen, setTvOpen] = useState(false), [managing, setManaging] = useState(false), [view, setView] = useState('play');

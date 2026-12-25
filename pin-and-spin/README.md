@@ -355,7 +355,7 @@ extends the private solo game records; the Edge Function accepts six-ball solo g
 Multiplayer remains Classic 4 guesses and Code Rally 6 guesses.
 
 ### Speed Points
-A points race (migration 034, `src/speed/`). Everyone races on the same 4-ball code each round,
+A points race (migration 036, `src/speed/`). Everyone races on the same 4-ball code each round,
 with six guesses and three minutes each (8 colors with 4+ players, as in other modes). Points go
 by finishing order: 1st 10, 2nd 7, 3rd 5, 4th 3, anyone else who solves it 1, plus 2 for solving
 in three guesses or fewer (`SPEED` in `src/game/constants.js`). A round ends when everyone still

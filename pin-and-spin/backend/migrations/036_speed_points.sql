@@ -1,4 +1,4 @@
--- Pin & Spin migration 034: Speed Points, a new multiplayer mode.
+-- Pin & Spin migration 036: Speed Points, a new multiplayer mode.
 -- Everyone races on the same 4-ball code each round: 6 guesses each and a 3-minute clock.
 -- Solving earns points by finishing order (1st 10, 2nd 7, 3rd 5, 4th 3, everyone else who
 -- solves 1), plus 2 for solving in 3 guesses or fewer. A round ends when every player still in
