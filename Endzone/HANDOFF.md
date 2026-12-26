@@ -580,6 +580,11 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-26 — Animation states audit and touchdown celebration (Step 96)
+- P03 animation states checked one by one on real replays; all were present except celebration. Item ticked (AGENTS.md P03).
+- Celebration added: the scorer hops with arms up and the ball for 1.4 s after a touchdown, before the reset for the try. Presentation only, all screens, both renderers.
+- New `src/animationStates.test.ts`; athlete-art fixture covers the celebration. Vitest 531/531.
+
 ### 2026-12-26 — Phone scroll flicker fixed (Step 95b)
 - Owner saw flicker while scrolling on a phone. The field height was in `dvh`, so the sliding address bar resized it constantly, and every resize cleared the Phaser canvas until the next frame (blank on 73 of 74 resizes just before paint).
 - Fix: field heights in `svh`; the Phaser field redraws inside its resize callback; the field picture is re-rasterized 250 ms after resizing stops; athlete textures are rebuilt only for real scale changes.

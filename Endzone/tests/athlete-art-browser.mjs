@@ -1,5 +1,6 @@
 // Step 95: the Canvas vector art pack draws the same athlete as the SVG field in every pose found in real plays
-// (upright, jumps, QB throwing stages, carried ball, move scales, prone tackles, dive catches, forward dives).
+// (upright, jumps, QB throwing stages, carried ball, move scales, prone tackles, dive catches, forward dives,
+// the touchdown celebration).
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {chromium} from 'playwright';
@@ -16,6 +17,7 @@ try{
  const rows=await p.evaluate(()=>window.__result);assert.deepEqual(errors,[]);
  const kinds=new Set(rows.map(r=>r.kind));
  for(const k of ['upright','prone','dive-catch','carrier-dive'])assert.ok(kinds.has(k),`no ${k} athlete found to compare`);
+ assert.ok(rows.some(r=>r.key.startsWith('celebration')),'no touchdown celebration found to compare');
  rows.sort((a,b)=>b.share-a.share);
  console.log(`${density} px/yd: ${rows.length} poses; worst:`,rows.slice(0,4).map(r=>`${r.key} ${(r.share*100).toFixed(2)}% of ${r.ink} px`).join(', '));
  for(const r of rows)assert.ok(r.ink>density*density*1.4,`${r.key}: only ${r.ink} pixels drawn`);

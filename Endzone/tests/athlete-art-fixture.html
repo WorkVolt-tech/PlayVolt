@@ -9,6 +9,8 @@ const picks=new Map();const add=(key,a)=>{if(!picks.has(key))picks.set(key,a);};
 const m=openingDown();let seed=1;
 for(const call of availableAttacks(m))for(const def of availableDefenses(m))for(let s=1;s<=2;s++){
  const r=simulatePlay(m,call,def,seed++,{alignmentSeed:s});const last=r.frames.at(-1).tick;
+ // Step 96: the touchdown celebration happens after the last replay frame.
+ if(r.endReason==='touchdown')for(const t of [3.5,7]){const sc=describeField(samplePresentationFrame(r.frames,last+t,r.events),m,false);const id=r.frames.at(-1).ball.holder;const a=sc.athletes.find(x=>x.id===id);if(a)add('celebration-'+t,a);}
  for(let t=0;t<=last+4;t+=0.9){const scene=describeField(samplePresentationFrame(r.frames,t,r.events),m,false);
   for(const a of scene.athletes){
    add(a.kind+'/'+a.role+'/'+a.team,a);

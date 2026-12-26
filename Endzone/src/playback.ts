@@ -21,7 +21,7 @@ export function sampleFrame(frames:readonly Frame[],tick:number):Frame{
  return {tick,players,ball:{x:carrier?.x??lerp(a.ball.x,b.ball.x,t),y:carrier?.y??lerp(a.ball.y,b.ball.y,t),holder,height:carrier?.elevation??lerp(a.ball.height??0,b.ball.height??0,t),flight:!holder&&(t<.5?a.ball.flight:b.ball.flight),loose:!holder&&(t<.5?a.ball.loose:b.ball.loose)}};
 }
 
-export type PresentationFrame=Frame&{spriteTimings?:SpriteTimings;quarterbacks?:Record<string,QuarterbackTiming>;contactProgress?:number;carrierDiveProgress?:number;missRecovery?:Record<string,{progress:number;angle:number}>};
+export type PresentationFrame=Frame&{spriteTimings?:SpriteTimings;quarterbacks?:Record<string,QuarterbackTiming>;contactProgress?:number;carrierDiveProgress?:number;missRecovery?:Record<string,{progress:number;angle:number}>;/** Step 96: the scorer's touchdown celebration, 0→1. */celebration?:{id:string;progress:number}};
 export const TACKLE_TAIL_TICKS=6;
 export function terminalTackle(frame:Frame|undefined){
  if(!frame)return undefined;
@@ -31,10 +31,21 @@ export function terminalTackle(frame:Frame|undefined){
 }
 const terminalForwardDive=(frame:Frame|undefined)=>frame?.players.find(p=>p.id===frame.ball.holder&&p.movePose==='forward-dive'&&p.contactPose==='down'&&!p.contactTarget);
 export const TOUCHBACK_TAIL_TICKS=8;
+/**
+ * Step 96 (P03 animation states): after a touchdown the scorer celebrates in the end zone for CELEBRATION_TICKS —
+ * ball raised overhead, two hops — before the teams reset for the try. Presentation only: positions, holder, clock and
+ * result are the replay's. Not after a scoring dive (the scorer is on the ground).
+ */
+export const CELEBRATION_TICKS=14;
+const celebrant=(frame:Frame|undefined,touchdown:boolean)=>{
+ if(!touchdown||!frame||terminalForwardDive(frame))return undefined;
+ const p=frame.players.find(q=>q.id===frame.ball.holder);
+ return p&&!p.contactPose?p:undefined;
+};
 export function presentationEnd(frames:readonly Frame[]|undefined,endReason?:SimEvent['kind']){
  const last=frames?.at(-1);
  const dive=terminalForwardDive(last);
- return last?last.tick+(endReason==='touchback'?TOUCHBACK_TAIL_TICKS:terminalTackle(last)?TACKLE_TAIL_TICKS:dive?Math.max(2,(dive.moveStart??last.tick)+FORWARD_DIVE_TICKS-last.tick+2):0):0;
+ return last?last.tick+(endReason==='touchback'?TOUCHBACK_TAIL_TICKS:terminalTackle(last)?TACKLE_TAIL_TICKS:dive?Math.max(2,(dive.moveStart??last.tick)+FORWARD_DIVE_TICKS-last.tick+2):celebrant(last,endReason==='touchdown')?CELEBRATION_TICKS:0):0;
 }
 export function samplePresentationFrame(frames:readonly Frame[],tick:number,events?:readonly SimEvent[]):PresentationFrame{
  const frame=sampleFrame(frames,tick),last=frames.at(-1)!;
@@ -43,6 +54,8 @@ export function samplePresentationFrame(frames:readonly Frame[],tick:number,even
  if(tick>=last.tick&&terminalTackle(last))return {...last,contactProgress:Math.max(0,Math.min(1,(tick-last.tick)/TACKLE_TAIL_TICKS))};
  const dive=terminalForwardDive(last);
  if(tick>=last.tick&&dive)return {...last,carrierDiveProgress:Math.min(1,(tick-(dive.moveStart??last.tick))/FORWARD_DIVE_TICKS)};
+ const scorer=tick>=last.tick?celebrant(last,!!events?.some(e=>e.kind==='touchdown')):undefined;
+ if(scorer)return {...last,players:last.players.map(p=>p.id===scorer.id?{...p,vx:0,vy:0}:p),celebration:{id:scorer.id,progress:Math.min(1,(tick-last.tick)/CELEBRATION_TICKS)}};
  const aligned=alignQuarterbackRelease(frames,frame,tick,events);
  const display=snapFlight(frames,tick,{...aligned,missRecovery:sampleMissRecovery(frames,frame),spriteTimings:sampleSpriteTimings(frames,frame)});
  return {...display,quarterbacks:quarterbackTimings(frames,display,events,SNAP_TICKS)};

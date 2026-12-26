@@ -161,6 +161,16 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
   const turn=qbPose?.turn??((move?(p.moveAngle??angle)+moveTurn:angle)+(shedding?swim.turn:stumble&&!move?25:miss?-25:recoveryAmount>0?18*recoveryAmount:0));
   const size=move==='flip'?(1+.30*Math.sin(moveT*Math.PI))+' '+Math.max(.32,Math.abs(Math.cos(moveT*Math.PI*2))):move==='hurdle'||move==='leap'?'1.12 .9':recovering?'1.12 .88':miss?'1.12 .89':(1+Math.min(.12,(p.elevation??0)*.07));
   const ballHand=arms[1].hand;
+  // Step 96: the touchdown celebration — both arms raised in a V (seen from above), ball in the right hand, two hops.
+  const party=frame.celebration?.id===p.id?frame.celebration.progress:undefined;
+  if(party!==undefined){
+   const hop=.32*Math.abs(Math.sin(party*Math.PI*2));
+   const raised=arms.map((arm,i)=>{const side=i===0?-1:1;return {...arm,elbow:{x:.18,y:side*.92},hand:{x:.58,y:side*1.04}};});
+   return {...base,kind:'upright',jumping:hop>.05,lift:hop,rotate:angle,scale:1+hop*.2,streaks:false,
+    art:{home,big,gear,skin,arms:raised,legs:runLimbs(phase,0,false).legs,head:{x:.11,y:0},shoulderX:-.10,hipX:-.36,horizontal:0,handOpen:true},
+    marks:{helmet:{brand:gear.brands?.helmet,x:-.03,y:-.18},jersey:{brand:gear.brands?.jersey,x:-.25,y:-.53,size:.26},sponsor:{brand:sponsor,x:-.25,y:.53,size:.25}},
+    ...(carrier?{ball:{x:raised[1].hand.x+.06,y:raised[1].hand.y,rotate:90}}:{})};
+  }
   return {...base,kind:'upright',jumping,lift:jumpHeight,rotate:turn,scale:size,streaks:stumble||miss,
    ...(qbPose?.stage!==undefined?{qbStage:qbPose.stage}:{}),
    ...(qbPose?{helmetRotation:{deg:qbPose.headRotation,x:head.x,y:head.y}}:{}),

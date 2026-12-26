@@ -430,3 +430,4 @@
 - 2026-12-26 — Step 94: code checking (lint) added to the automatic checks; unused code removed. No gameplay change.
 - 2026-12-26 — Step 95: the field is now drawn with Phaser and athlete art comes from swappable art packs, ready for drawn sprites later. Looks the same as before; add `?renderer=svg` to the address to get the previous field.
 - 2026-12-26 — Step 95b: no more field flicker while scrolling on phones; the field keeps one size while the address bar slides.
+- 2026-12-26 — Step 96: touchdown celebration (the scorer hops with arms up for a moment before the try); every animation state on the P03 list checked.
