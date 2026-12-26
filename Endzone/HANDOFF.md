@@ -586,6 +586,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Scoreboard shows OT; the end-of-game line shows the final score, (OT) and ties, in English and French.
 - Online gets it with the next approved Worker redeploy.
 - Tested: vitest 502/502 (9 overtime rule tests, 2 copy tests), 550 simulated games all finish, `npm run build`, continuity/theme/branding browser fixtures.
+- CI: run 51990632858 green on 749b1bc (all 5 checks).
 
 ### 2026-12-26 — Counter gap scheme (Step 90, reverted)
 - No engine change; realism stays 2.47.
