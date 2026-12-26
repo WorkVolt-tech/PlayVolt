@@ -580,6 +580,11 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-26 — Phone scroll flicker fixed (Step 95b)
+- Owner saw flicker while scrolling on a phone. The field height was in `dvh`, so the sliding address bar resized it constantly, and every resize cleared the Phaser canvas until the next frame (blank on 73 of 74 resizes just before paint).
+- Fix: field heights in `svh`; the Phaser field redraws inside its resize callback; the field picture is re-rasterized 250 ms after resizing stops; athlete textures are rebuilt only for real scale changes.
+- New `tests/phaser-resize-browser.mjs` (CI). Owner to re-check on a real phone.
+
 ### 2026-12-26 — Field on Phaser with art packs (Step 95)
 - Owner: "I wanted it on Phaser, so I can change the art in the future." Phaser now draws the field by default; `?renderer=svg` brings back the SVG field (remembered per device).
 - Split: `src/fieldScene.ts` `describeField()` decides everything per frame; `FieldSvg` and the Phaser scene only draw it. SVG markup proved identical to the old field over 21,070 real frames.

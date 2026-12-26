@@ -84,6 +84,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 4
         run: node tests/phaser-field-browser.mjs
+      - name: Phaser field never blank while a phone resizes it
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 3
+        run: node tests/phaser-resize-browser.mjs
       - name: Canvas art pack matches the SVG athletes in every pose
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 6

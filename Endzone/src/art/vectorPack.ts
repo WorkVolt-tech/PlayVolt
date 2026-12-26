@@ -27,7 +27,8 @@ export const vectorPack:ArtPack={
    object:image,
    update(a,d){
     const want=Math.max(8,Math.min(48,Math.ceil(d/4)*4));
-    if(want!==density||!texture)resize(want);
+    // A new texture only for a real change of scale (not every few pixels of a resize): 15% sharper or 30% smaller.
+    if(!texture||want>density*1.15||want<density*.7)resize(want);
     const ctx=texture!.getContext(),px=texture!.width;
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,px,px);
     ctx.setTransform(density,0,0,density,px/2,px/2);

@@ -12,7 +12,7 @@ import type {AthleteSpec,FieldScene} from '../fieldScene';
 import type {ArtPack,BodyView} from '../art/artPack';
 import {vectorPack} from '../art/vectorPack';
 
-const VIEW_TOP=-3,VIEW_HEIGHT=FIELD_WIDTH+6,FONT='system-ui,sans-serif';
+const BACKDROP_SETTLE_MS=250,VIEW_TOP=-3,VIEW_HEIGHT=FIELD_WIDTH+6,FONT='system-ui,sans-serif';
 const hex=(c:string)=>parseInt(c.slice(1),16);
 
 /** The static field as an SVG document at `density` pixels per yard (same elements as the SVG field's backdrop). */
@@ -60,10 +60,20 @@ export class FieldGameScene extends Phaser.Scene{
   this.border.lineStyle(.28,0xe8f9e8,1).strokeRect(0,0,100,FIELD_WIDTH);
   this.scale.on('resize',()=>{this.drawn=null;});
  }
- /** The backdrop is rasterized at the screen's pixels per yard, so its lines stay as crisp as the SVG field's. */
+ /** The backdrop is rasterized at the screen's pixels per yard, so its lines stay as crisp as the SVG field's.
+  * While the size keeps changing (phone address bar, rotation) the current picture just scales; it is
+  * rasterized again once the size has been still for BACKDROP_SETTLE_MS, so a resize never waits on an image. */
+ private backdropTimer=0;
  private ensureBackdrop(sponsors:FieldScene['sponsors'],zoom:number){
   const density=Math.min(40,Math.round(zoom*4)/4);
   const key='ez-backdrop-'+density+'-'+sponsors.map(s=>s.side+s.id).join('-');
+  if(key===this.backdropKey)return;
+  const sameSponsors=this.backdropKey.endsWith('-'+sponsors.map(s=>s.side+s.id).join('-'))&&!!this.backdrop;
+  window.clearTimeout(this.backdropTimer);
+  if(sameSponsors){this.backdropTimer=window.setTimeout(()=>{if(this.sys.isActive())this.rasterizeBackdrop(sponsors,density,key);},BACKDROP_SETTLE_MS);return;}
+  this.rasterizeBackdrop(sponsors,density,key);
+ }
+ private rasterizeBackdrop(sponsors:FieldScene['sponsors'],density:number,key:string){
   if(key===this.backdropKey)return;this.backdropKey=key;
   const place=()=>{if(this.backdropKey!==key)return;const old=this.backdrop?.texture.key;this.backdrop?.destroy();if(old&&old!==key&&this.textures.exists(old))this.textures.remove(old);this.backdrop=this.add.image(-10,VIEW_TOP,key).setOrigin(0,0).setDisplaySize(120,VIEW_HEIGHT).setDepth(0);};
   if(this.textures.exists(key)){place();return;}
@@ -90,6 +100,8 @@ export class FieldGameScene extends Phaser.Scene{
   const root=this.add.container(a.x,a.y,[under,body.object,over,label]).setDepth(3);
   v={root,under,body,over,label,role:a.role};this.athletes.set(a.id,v);return v;
  }
+ /** Forget the last drawn frame so the next update draws again (after a resize). */
+ invalidate(){this.drawn=null;}
  update(){
   const s=this.latest;if(!s||s===this.drawn)return;this.drawn=s;
   const zoom=this.fitCamera(s),density=zoom;
@@ -129,7 +141,14 @@ export function startFieldGame(parent:HTMLElement){
  const scene=new FieldGameScene(),{w,h}=size();
  const game=new Phaser.Game({type:Phaser.CANVAS,// the vector pack draws with Canvas 2D: the Canvas renderer skips 22 texture uploads per frame (WebGL: AUTO for sprite packs)
  parent,width:w,height:h,transparent:true,banner:false,audio:{noAudio:true},scale:{mode:Phaser.Scale.NONE,zoom:1/dpr},scene,antialias:true,roundPixels:false});
- const observer=new ResizeObserver(()=>{const s=size();game.scale.resize(s.w,s.h);game.scale.setZoom(1/dpr);});
+ // Resizing a canvas clears it. Redraw in the same callback (before the browser paints), or a phone shows a
+ // blank field for a frame on every resize — many times a second while its address bar slides.
+ let last={w,h};
+ const observer=new ResizeObserver(()=>{
+  const s=size();if(s.w===last.w&&s.h===last.h)return;last=s;
+  game.scale.resize(s.w,s.h);game.scale.setZoom(1/dpr);
+  if(game.isBooted&&scene.sys.isActive()){scene.invalidate();game.step(performance.now(),0);}
+ });
  observer.observe(parent);
  game.events.once(Phaser.Core.Events.READY,()=>{game.canvas.style.imageRendering="auto";});
  if(import.meta.env.DEV)(window as unknown as {__endzoneField?:Phaser.Game}).__endzoneField=game;
