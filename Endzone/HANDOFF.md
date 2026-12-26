@@ -585,7 +585,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Throwaways follow the rule: out of bounds from outside the tackle box, at a receiver's feet from inside it, otherwise flagged. About 0.4% of dropbacks are flagged.
 - New "Thrown away" event in Practice and Online.
 - Realism unchanged (2.47). Online gets it with the next approved Worker redeploy.
-- Tested: vitest 511/511, `npm run build`, continuity and delay-of-game browser fixtures.
+- Tested: vitest 511/511, `npm run build`, continuity and delay-of-game browser fixtures. CI run 51994416815 green on a9f8619 (all 5 checks).
 
 ### 2026-12-26 — Written rule set (Step 92)
 - docs/FOOTBALL_RULES.md rewritten as the full rule set from the code, including the penalty table and what is not implemented (e.g. intentional grounding).
