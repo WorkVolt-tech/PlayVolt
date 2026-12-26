@@ -2,7 +2,7 @@
 
 The short list of what is open right now. AGENTS.md §5 stays the full checklist and HANDOFF.md the detailed history; this file says what to do next and what is waiting on whom. Update it in the same commit as the work that changes it.
 
-Last updated: 2026-12-26 (after Step 93 intentional grounding; online Worker runs Steps 79–85).
+Last updated: 2026-12-26 (after Step 94 lint; online Worker runs Steps 79–85).
 
 ## Waiting on the owner (Maxo)
 
@@ -29,7 +29,7 @@ Measured with `realismReport(120)`; each row's score is how far it sits outside 
 
 ## Next unblocked work, in checklist order
 
-1. **Gaps found by the 2026-12-24 checklist audit** (AGENTS.md §5, each item now says what is done and missing): lint/format setup; drop or adopt Phaser (installed, unused); (overtime done in Step 91; tied games used to end as `overtime-pending`); an in-play route overlay; animation states still to check (juke, stiff arm, fumble/recovery, kick/punt, celebration). Owner-gated: production Worker/release, DB activation, real signed-in end-to-end match, real-device stress tests.
+1. **Gaps found by the 2026-12-24 checklist audit** (AGENTS.md §5, each item now says what is done and missing): lint done (Step 94, no formatter by decision; 58 warnings to review case by case); drop or adopt Phaser (installed, unused); (overtime done in Step 91; tied games used to end as `overtime-pending`); an in-play route overlay; animation states still to check (juke, stiff arm, fumble/recovery, kick/punt, celebration). Owner-gated: production Worker/release, DB activation, real signed-in end-to-end match, real-device stress tests.
 2. **P02 PWA foundation:** offline support (service worker) — the install icons and manifest are done.
 3. **P04 rules gaps:** overtime (Step 91) and the written rule set with formation/eligibility checks (Step 92) are done; what remains is listed under "Not implemented" in docs/FOOTBALL_RULES.md — intentional grounding was done in Step 93.
 4. Larger phases as the owner prioritises them: P05 advanced moves (juke, spin, stiff-arm, hurdle), P06 formations/fronts and audibles, P14 custom playbook, P16 ranked play.

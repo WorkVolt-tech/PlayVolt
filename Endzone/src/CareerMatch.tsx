@@ -6,7 +6,7 @@ import {Field} from './Field';
 import {PlaybookPicker} from './PlaybookPicker';
 import {TICK_SECONDS} from '../shared/simulation';
 import {yardsToGo} from '../shared/football';
-import {practiceCopy,attackCopy,eventCopy,outcomeCopy} from './practiceCopy';
+import {practiceCopy,eventCopy,outcomeCopy} from './practiceCopy';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
 import {usePlayContinuity} from './usePlayContinuity';
 export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';selection:CareerMatchSelection;accessToken:string;onBack:()=>void}){

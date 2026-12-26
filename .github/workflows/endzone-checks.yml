@@ -21,6 +21,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       # One test worker on the 2-core runner: with two CPU-bound workers vitest's main process starved and its
       # worker RPC timed out ("Timeout calling onTaskUpdate") although every test passed (runs 51805637270, 51812655931).
+      - run: npm run lint
       - run: npm test -- --maxWorkers=1 --minWorkers=1
       - run: npm run build
       - name: Bundle preview Worker

@@ -1,8 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {API,roomRequest,roomPath,readSeat,saveSeat,validSeat,validRoomCode,admissionToken,isExpired,type SeatSession,type RoomState,type StateReply,type SeatReply,type ReplayReply,type Play} from './roomApi';
 import {onlineCopy} from './onlineCopy';
-import {practiceCopy,attackCopy,defenseCopy,outcomeCopy,eventCopy,penaltyAnnouncement,periodLabel,finalLine} from './practiceCopy';
-import {isDefense,TICK_SECONDS} from '../shared/simulation';
+import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement,periodLabel,finalLine} from './practiceCopy';
+import {TICK_SECONDS} from '../shared/simulation';
 import {yardsToGo} from '../shared/football';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
 import {usePlayContinuity} from './usePlayContinuity';
@@ -11,7 +11,6 @@ import {PlaybookPicker} from './PlaybookPicker';
 import {playerKey,cameraTarget} from './watchCamera';
 import type {CompletedPlay} from '../server/exhibition';
 
-function label(lang:'en'|'fr',play:Play){return isDefense(play)?defenseCopy[lang][play]:attackCopy[lang][play];}
 export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;account?:{id:string;accessToken:string}}){
  const t=onlineCopy[lang],p=practiceCopy[lang];
  const [seat,setSeat]=useState<SeatSession|null>(readSeat),[state,setState]=useState<RoomState|null>(null);

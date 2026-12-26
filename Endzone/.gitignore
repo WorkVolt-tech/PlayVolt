@@ -3,3 +3,4 @@ dist/
 .env*
 !.env.example
 .wrangler/
+package-lock.json

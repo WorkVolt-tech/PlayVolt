@@ -1,5 +1,5 @@
 import {matchSkillRank} from './athleteSkills';
-import {direction,opponent,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
+import {direction,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
 import {availableDefenses,formation,step,breakawayScale,rng,blockAssignments,contestBlock,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
 /** Step 92: the extra point's line of scrimmage, yards from the goal line. */
 export const PAT_LINE=15;

@@ -47,7 +47,7 @@ async function body(req:Request):Promise<Record<string,unknown>|null>{
  try{const v=JSON.parse(new TextDecoder().decode(data));return v&&typeof v==='object'&&!Array.isArray(v)?v:null;}catch{return null;}
 }
 function validName(value:unknown):value is string{
- return typeof value==='string'&&value.trim().length>=2&&value.trim().length<=32&&!/[\u0000-\u001f\u007f]/.test(value);
+ return typeof value==='string'&&value.trim().length>=2&&value.trim().length<=32&&!/[\u0000-\u001f\u007f]/.test(value); // eslint-disable-line no-control-regex -- strips control characters from names on purpose
 }
 function view(s:RecordState,p:string,spectator=false){
  const name=(digest?:string)=>digest===s.host.digest?s.host.name:digest===s.guest?.digest?s.guest?.name??null:null;

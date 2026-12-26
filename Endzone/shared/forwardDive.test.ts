@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match,type Team} from './football';
-import {formation,simulateScrimmage,shouldForwardDive,startForwardDive,stepForwardDive,landForwardDive,cancelForwardDive,chooseCarrierMove,attemptTackle,moveFumbleRisk,FORWARD_DIVE_TICKS,TICK_SECONDS,type Offense} from './simulation';
+import {formation,simulateScrimmage,shouldForwardDive,startForwardDive,stepForwardDive,landForwardDive,cancelForwardDive,chooseCarrierMove,attemptTackle,moveFumbleRisk,FORWARD_DIVE_TICKS,TICK_SECONDS} from './simulation';
 const match=(team:Team,goal=false):Match=>({...settle(createMatch(),{kind:'kickoff',spot:48,elapsed:0}).match,possession:team,down:3,ball:goal?(team==='home'?96:4):team==='home'?48:52,lineToGain:goal?(team==='home'?100:0):50});
 
 import {findDive} from './forwardDiveScenarios';

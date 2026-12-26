@@ -1,5 +1,4 @@
 import {describe,it,expect} from 'vitest';
-import {RegisteredMatchController} from '../server/registeredMatchController';
 import type {CareerStore,CareerTransaction} from '../server/careerSessionStore';
 import type {LockedMatchRoster,LockedPlayer} from '../server/registeredCareerRoster';
 import {makeStartingRoster} from '../shared/coachRoster';
@@ -24,7 +23,6 @@ const fixture=():LockedMatchRoster=>{
  return {matchId:id,homeUser:home,awayUser:away,status:'locked',home:rows('home',home),away:rows('away',away)};
 };
 const kick={round:1,requestId:'kick',choice:'kickoff'} as const,def={round:1,requestId:'def',choice:'zone'} as const;
-async function setup(){const db=new Store(),controller=new RegisteredMatchController(db,env,auth);await controller.initialize(fixture());return {db,controller};}
 
 import {EndzoneRegisteredMatch} from './registeredMatchObject';
 describe('registered Durable Object binding',()=>{

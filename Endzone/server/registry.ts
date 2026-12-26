@@ -80,7 +80,7 @@ export class EndzoneRegistry{
     // The same registry owns manual invitations and quick matches, so admission is serialized.
     // Validate the new coach before touching another person's waiting room.
     let input:Record<string,unknown>;try{input=JSON.parse(raw);}catch{return fail('INVALID_BODY',400);}
-    if(!input||typeof input.name!=='string'||input.name.trim().length<2||input.name.trim().length>32||/[\u0000-\u001f\u007f]/.test(input.name))return fail('INVALID_NAME',400);
+    if(!input||typeof input.name!=='string'||input.name.trim().length<2||input.name.trim().length>32||/[\u0000-\u001f\u007f]/.test(input.name))return fail('INVALID_NAME',400); // eslint-disable-line no-control-regex -- strips control characters from names on purpose
     // Optional unranked private queue group; ordinary matchmaking remains global.
     const group=input.queueGroup===undefined?undefined:input.queueGroup;
     if(group!==undefined&&(typeof group!=='string'||!/^[a-f0-9]{32}$/.test(group)))return fail('INVALID_QUEUE_GROUP',400);

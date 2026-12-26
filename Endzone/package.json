@@ -7,18 +7,24 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/write-version.mjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 60"
   },
   "dependencies": {
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "@supabase/supabase-js": "2.112.4",
     "phaser": "^3.90.0",
-    "@supabase/supabase-js": "2.112.4"
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.5.0",
     "typescript": "~5.8.3",
+    "typescript-eslint": "^8.77.0",
     "vite": "^6.3.0",
     "vitest": "^3.2.0"
   }

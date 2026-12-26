@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from '../shared/football';
 import {simulatePlay,availableAttacks} from '../shared/specialTeams';
 import {initialPresentationFrame} from './playback';
-import {matchToTargets,huddleFrame,HUDDLE_DEPTH,BREAK_MIN_SECONDS,BREAK_MAX_SECONDS,DEFENSE_HUDDLE_DEPTH,planReset,planShift,shiftTicks,SHIFT_MAX_SECONDS,sampleReset,RESET_MIN_SECONDS,RESET_MAX_SECONDS,GETUP_SECONDS,HUDDLE_RADIUS} from './continuity';
+import {matchToTargets,huddleFrame,HUDDLE_DEPTH,BREAK_MIN_SECONDS,BREAK_MAX_SECONDS,DEFENSE_HUDDLE_DEPTH,planReset,planShift,shiftTicks,sampleReset,RESET_MIN_SECONDS,RESET_MAX_SECONDS,GETUP_SECONDS,HUDDLE_RADIUS} from './continuity';
 import {resetTarget} from './useResetTransition';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const finished=(seed:number)=>{const before=start(),replay=simulatePlay(before,'inside-run','zone',seed);return {before,replay,after:settle(before,replay.result)};};

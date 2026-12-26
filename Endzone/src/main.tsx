@@ -21,7 +21,7 @@ function App(){
  const [match,setMatch]=useState<{owner:string;selection:CareerMatchSelection}|null>(null);
  const [practice,setPractice]=useState(false);
  const [online,setOnline]=useState(false);
- const [career,setCareer]=useState<'coach'|'athlete'|null>(null);
+ const [,setCareer]=useState<'coach'|'athlete'|null>(null);
  const [mode,setMode]=useState<'login'|'signup'>('login');
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [nickname,setNickname]=useState('');
  const [busy,setBusy]=useState(false);const [error,setError]=useState(false);const [confirm,setConfirm]=useState(false);

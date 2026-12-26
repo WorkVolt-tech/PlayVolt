@@ -1049,16 +1049,16 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      if(option&&optionDecision===null&&tick>=4&&(dist(qb,rb)<=2.25||tick>=12)){
        const mesh=dist(qb,rb)<=2.25;
        const threats=def.filter(p=>!engaged.has(p.id));
-       const rbLane={x:m.ball+d*3,y:center+1.5},qbLane={x:m.ball+d*3,y:center-5};
+       const rbLane={x:m.ball+d*3,y:center+1.5};
        const clearance=(p:Point)=>Math.min(10,...threats.map(q=>dist(p,q)));
-       const runSpace=clearance(rbLane),keepSpace=clearance(qbLane);
+       const runSpace=clearance(rbLane);
        const open=receivers.filter(p=>(p.x-m.ball)*d>1).reduce((n,p)=>Math.max(n,clearance(p)),0);
        const uncertainty=(optionRandom()-.5)*(1.6-qb.rating.skill*.01);
        if(o.offense==='rpo')optionDecision=mesh&&runSpace>=open+uncertainty?'handoff':'pass';
        // Step 71: read the unblocked end on the keep side (the front defender widest toward qbLane): he crashes on the
        // back (closer to the back's lane than to the QB's) → keep; he stays home → hand off. Comparing open space in two
        // lanes always favoured the emptier outside lane, so the QB kept two times in three into a waiting edge.
-       else{const side=Math.sign(qbLane.y-center)||-1;const key=optionKey??def[0];
+       else{const key=optionKey??def[0];
         const toRb=dist(key,rb)||1,crash=(key.vx*(rb.x-key.x)+key.vy*(rb.y-key.y))/toRb;
         optionDecision=mesh&&crash<READ_CRASH+uncertainty*2?'handoff':'keep';}
        if(optionDecision==='keep')keepTick=tick;

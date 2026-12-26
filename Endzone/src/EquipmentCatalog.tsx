@@ -27,7 +27,7 @@ export function EquipmentCatalog({lang,position,level,athleteSlot,onWalletChange
   const intent=pending.current??{p_slot:athleteSlot,p_request:crypto.randomUUID(),p_action:action,p_gear:g.id,p_revision:snapshot.revision,p_expected_credits:action==='buy'?snapshot.creditPrices?.[g.id]??null:null};
   pending.current=intent;locked.current=true;setBusy(true);setNotice('');
   try{
-   const {p_expected_credits,...args}=intent;
+   const {p_expected_credits:_credits,...args}=intent;
    const {data,error}=action==='buy'?await db.rpc('endzone_equipment_credit_command',intent):await db.rpc('endzone_equipment_command',{...args,p_expected_price:null});
    if(error){if(['P0001','42501','42883','PGRST202'].includes(error.code)){pending.current=null;setConfirm(null);setNotice(error.message);setReload(n=>n+1);}else setNotice(fr?'Demande non confirmée. Réessayez la même action.':'Request unconfirmed. Retry the same action.');return;}
    if(!validSnapshot(data)){setNotice(fr?'Demande non confirmée. Réessayez.':'Request unconfirmed. Retry.');return;}

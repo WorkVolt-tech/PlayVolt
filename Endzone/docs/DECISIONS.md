@@ -6,6 +6,7 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-26 | Agent | Lint for correctness with ESLint; no Prettier/formatter — the codebase's dense one-line style would be rewritten almost entirely, burying history. `any` and hook dependency lists are warnings, capped at 60. | AGENTS.md Step 94; eslint.config.js |
 | 2026-12-26 | Agent | Overtime follows the 2025 NFL regular-season rule (both teams get a possession, one shortened period, ties allowed) rather than playoff-style unlimited periods; career keeps its opt-in provisional rule. Owner said "Next" after overtime was offered. | AGENTS.md Step 91; docs/FOOTBALL_RULES.md |
 | 2026-12-25 | Owner | "Next" after Step 87 → inside run vs man → Step 88. | AGENTS.md Step 88 |
 | 2026-12-25 | Agent | Step 87: accepted short pass vs blitz at 46.5% incomplete (over the 45% band) in exchange for fewer sacks (10.7% → 7.8%) and play-action back in band; total realism 3.07 → 2.79. | AGENTS.md Step 87 |
