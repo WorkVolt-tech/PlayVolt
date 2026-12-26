@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Athlete art fixture</title></head><body><script type="module">
+// Step 95: the vector art pack (Canvas 2D) against the SVG athlete art, body by body, across real plays.
+import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';
+import {AthleteBodySvg} from '../src/Field.tsx';import {describeField} from '../src/fieldScene.ts';import {drawAthleteBody} from '../src/art/canvasVector.ts';
+import {samplePresentationFrame} from '../src/playback.ts';import {simulatePlay,availableAttacks} from '../shared/specialTeams.ts';import {availableDefenses} from '../shared/simulation.ts';import {openingDown} from '../shared/realism.ts';import {createMatch,settle} from '../shared/football.ts';import {simulateScrimmage} from '../shared/simulation.ts';import {findDive} from '../shared/forwardDiveScenarios.ts';import {presentationEnd} from '../src/playback.ts';
+const SPAN=9,D=Number(new URLSearchParams(location.search).get('density')||24),PX=SPAN*D;
+// Pick athletes of every pose kind, and the uncommon upright details (jumps, QB stages, carried ball, move scales).
+const picks=new Map();const add=(key,a)=>{if(!picks.has(key))picks.set(key,a);};
+const m=openingDown();let seed=1;
+for(const call of availableAttacks(m))for(const def of availableDefenses(m))for(let s=1;s<=2;s++){
+ const r=simulatePlay(m,call,def,seed++,{alignmentSeed:s});const last=r.frames.at(-1).tick;
+ for(let t=0;t<=last+4;t+=0.9){const scene=describeField(samplePresentationFrame(r.frames,t,r.events),m,false);
+  for(const a of scene.athletes){
+   add(a.kind+'/'+a.role+'/'+a.team,a);
+   if(a.kind==='upright'){if(a.jumping)add('jump',a);if(a.qbStage)add('qb-'+a.qbStage,a);if(a.ball)add('carry-'+a.role,a);if(typeof a.scale==='string')add('scale-'+a.scale,a);if(a.streaks)add('streaks',a);if(a.art.handOpen)add('open-'+a.role,a);}
+   else if(a.ball)add(a.kind+'-ball',a);
+  }}
+}
+// Forward dives are rare: take a goal-line dive that scores (as in the art unit test), launch to landing.
+{const gm={...settle(createMatch(),{kind:'kickoff',spot:96,elapsed:0}).match,ball:96,lineToGain:100,down:3,possession:'home'};
+ const o=findDive(gm,'touchdown','touchdown');if(o){const r=simulateScrimmage(gm,o),ev=r.events.find(e=>e.kind==='forward-dive'),end=presentationEnd(r.frames,r.endReason);
+  for(let t=ev.tick;t<=end;t+=0.5)for(const a of describeField(samplePresentationFrame(r.frames,t,r.events),gm,false).athletes)if(a.kind==='carrier-dive')add('carrier-dive/'+(a.land?'land':'launch')+'/'+Math.round(a.horizontal*4),a);}}
+const rows=[];
+for(const [key,a] of picks){
+ const body=renderToStaticMarkup(React.createElement(AthleteBodySvg,{a}));
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${PX}" height="${PX}" viewBox="${-SPAN/2} ${-SPAN/2} ${SPAN} ${SPAN}">${body}</svg>`;
+ const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();
+ const A=new OffscreenCanvas(PX,PX).getContext('2d');A.drawImage(img,0,0);
+ const B=new OffscreenCanvas(PX,PX).getContext('2d');B.setTransform(D,0,0,D,PX/2,PX/2);drawAthleteBody(B,a);
+ const pa=A.getImageData(0,0,PX,PX).data,pb=B.getImageData(0,0,PX,PX).data;
+ // Compare premultiplied colour (transparent background); a pixel differs when nothing within 1 px matches.
+ const at=(p,i)=>[p[i]*p[i+3]/255,p[i+1]*p[i+3]/255,p[i+2]*p[i+3]/255,p[i+3]];
+ const near=(P,Q,x,y)=>{const u=at(P,(y*PX+x)*4);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=PX||Y>=PX)continue;const v=at(Q,(Y*PX+X)*4);if(Math.abs(u[0]-v[0])+Math.abs(u[1]-v[1])+Math.abs(u[2]-v[2])+Math.abs(u[3]-v[3])<=150)return true;}return false;};
+ let ink=0,bad=0;
+ for(let y=0;y<PX;y++)for(let x=0;x<PX;x++){const i=(y*PX+x)*4;if(pa[i+3]>20||pb[i+3]>20){ink++;if(!near(pa,pb,x,y)||!near(pb,pa,x,y))bad++;}}
+ rows.push({key,kind:a.kind,ink,share:bad/Math.max(1,ink)});
+}
+window.__result=rows;
+</script></body></html>

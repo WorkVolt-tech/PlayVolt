@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {chromium} from 'playwright';
-const port=4193,url=`http://127.0.0.1:${port}/tests/continuity-fixture.html`;
+const port=4193,url=`http://127.0.0.1:${port}/tests/continuity-fixture.html${process.env.ENDZONE_RENDERER?'?renderer='+process.env.ENDZONE_RENDERER:''}`;
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore'});
 let browser;
 const maxJump=s=>{let worst={d:0};for(let i=1;i<s.length;i++)for(const [id,[x,y]] of Object.entries(s[i].m)){const p=s[i-1].m[id];if(!p)continue;const d=Math.hypot(x-p[0],y-p[1]);if(d>worst.d)worst={d,id,i,dt:s[i].t-s[i-1].t};}return worst;};

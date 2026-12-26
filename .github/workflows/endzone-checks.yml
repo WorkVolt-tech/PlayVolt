@@ -74,6 +74,20 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
         run: node tests/continuity-browser.mjs
+      - name: Continuous on-field action browser fixture (SVG field)
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 3
+        env:
+          ENDZONE_RENDERER: svg
+        run: node tests/continuity-browser.mjs
+      - name: Phaser field matches the SVG field (phone, landscape, desktop)
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 4
+        run: node tests/phaser-field-browser.mjs
+      - name: Canvas art pack matches the SVG athletes in every pose
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 6
+        run: node tests/athlete-art-browser.mjs
       - name: Live preview mobile and desktop browser integration
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 4

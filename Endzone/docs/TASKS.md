@@ -2,7 +2,7 @@
 
 The short list of what is open right now. AGENTS.md §5 stays the full checklist and HANDOFF.md the detailed history; this file says what to do next and what is waiting on whom. Update it in the same commit as the work that changes it.
 
-Last updated: 2026-12-26 (after Step 94 lint; online Worker runs Steps 79–85).
+Last updated: 2026-12-26 (after Step 95 Phaser field; online Worker runs Steps 79–85).
 
 ## Waiting on the owner (Maxo)
 
@@ -12,6 +12,7 @@ Last updated: 2026-12-26 (after Step 94 lint; online Worker runs Steps 79–85).
 | Release to main | "push to main" | endzone-preview is 73 commits ahead of main (last merge b13e87e, Steps 30–60, 2026-12-21). Production Pages tracks main. |
 | Career activation | Approval to apply the staged career SQL to the shared DB and turn on `ENDZONE_CAREER_ENABLED` | Gate and steps: docs/CAREER-ACTIVATION.md. Everything career-side (Steps 25–53, 75 autoplay deadlines) is staged and tested, not live. |
 | Unattended league game pacing | Confirm Step 75 settles it | AGENTS.md P16 "OWNER TO-DO 2026-12-18". League games the background runner starts go through the same registered match object (`server/leagueRunner.ts` → its `run` action), so since Step 75 each play after the first waits 4 s while no coach follows, 45 s when one does; only the first play still waits the full 45 s (`registeredMatchController.ts`, match creation). Results and rewards don't change, only timing. Not exercised end to end: career is not active. |
+| Phaser field look | A look at the preview (and a real phone) | Step 95: Phaser draws the field by default; `?renderer=svg` shows the old one. Then: remove the SVG field or keep it as a fallback. |
 | Arcade theme review | A look at the preview | AGENTS.md P18, staged 2026-12-18, "awaiting owner review". |
 | Scouting effect (optional) | Keep option (c) or switch to (a)/(b) | Agent call, docs/DECISIONS.md 2026-12-19. |
 | Home-screen install | A try on a real phone | Icons/manifest/splash shipped 2026-12-24; not tested on a physical device. |
@@ -29,7 +30,7 @@ Measured with `realismReport(120)`; each row's score is how far it sits outside 
 
 ## Next unblocked work, in checklist order
 
-1. **Gaps found by the 2026-12-24 checklist audit** (AGENTS.md §5, each item now says what is done and missing): lint done (Step 94, no formatter by decision; 58 warnings to review case by case); drop or adopt Phaser (installed, unused); (overtime done in Step 91; tied games used to end as `overtime-pending`); an in-play route overlay; animation states still to check (juke, stiff arm, fumble/recovery, kick/punt, celebration). Owner-gated: production Worker/release, DB activation, real signed-in end-to-end match, real-device stress tests.
+1. **Gaps found by the 2026-12-24 checklist audit** (AGENTS.md §5, each item now says what is done and missing): lint done (Step 94, no formatter by decision; 58 warnings to review case by case); Phaser adopted (Step 95); (overtime done in Step 91; tied games used to end as `overtime-pending`); an in-play route overlay; animation states still to check (juke, stiff arm, fumble/recovery, kick/punt, celebration). Owner-gated: production Worker/release, DB activation, real signed-in end-to-end match, real-device stress tests.
 2. **P02 PWA foundation:** offline support (service worker) — the install icons and manifest are done.
 3. **P04 rules gaps:** overtime (Step 91) and the written rule set with formation/eligibility checks (Step 92) are done; what remains is listed under "Not implemented" in docs/FOOTBALL_RULES.md — intentional grounding was done in Step 93.
 4. Larger phases as the owner prioritises them: P05 advanced moves (juke, spin, stiff-arm, hurdle), P06 formations/fronts and audibles, P14 custom playbook, P16 ranked play.

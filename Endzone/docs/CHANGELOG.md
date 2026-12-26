@@ -428,3 +428,4 @@
 - 2026-12-26 — Step 92: written rule set (docs/FOOTBALL_RULES.md) with automatic checks that every formation is legal and only eligible players catch passes; the extra point is now kicked from the NFL distance (snapped from the 15).
 - 2026-12-26 — Step 93: intentional grounding. A quarterback throwing it away from the pocket now has to throw it near a receiver; otherwise it is a 10-yard penalty and loss of down. Throwaways are now shown as "Thrown away".
 - 2026-12-26 — Step 94: code checking (lint) added to the automatic checks; unused code removed. No gameplay change.
+- 2026-12-26 — Step 95: the field is now drawn with Phaser and athlete art comes from swappable art packs, ready for drawn sprites later. Looks the same as before; add `?renderer=svg` to the address to get the previous field.

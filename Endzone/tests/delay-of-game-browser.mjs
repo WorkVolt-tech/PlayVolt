@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {chromium} from 'playwright';
-const port=4191,url=`http://127.0.0.1:${port}/tests/continuity-fixture.html`;
+const port=4191,url=`http://127.0.0.1:${port}/tests/continuity-fixture.html${process.env.ENDZONE_RENDERER?'?renderer='+process.env.ENDZONE_RENDERER:''}`;
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore'});
 let browser;
 try{
