@@ -1,8 +1,8 @@
-import type {Outcome} from '../shared/football';
+import type {Outcome,Match} from '../shared/football';
 import type {SimEvent} from '../shared/simulation';
 export const practiceCopy={
- en:{title:'Practice field',enter:'Practice • no login',back:'Back',note:'Local scrimmage · no career rewards',offense:'Offense',defense:'Defense',run:'Inside run',pass:'Short pass',zone:'Zone',man:'Man coverage',snap:'Run play',next:'Next play',reset:'New scrimmage',seriesEnded:'Regulation ended · overtime not available yet.',pause:'Pause',resume:'Resume',replay:'Replay',follow:'Follow ball',full:'Full field',ready:'Choose a play',running:'Play in progress',down:'Down',toGo:'To go',ball:'Ball',yard:'yd',field:'Overhead football field with 22 athletes',error:'Practice could not start. Try again.',result:'Play result',home:'Home',away:'Away'},
- fr:{title:'Terrain d’entraînement',enter:'Entraînement • sans compte',back:'Retour',note:'Exercice local · aucune récompense',offense:'Attaque',defense:'Défense',run:'Course intérieure',pass:'Passe courte',zone:'Zone',man:'Individuelle',snap:'Lancer le jeu',next:'Jeu suivant',reset:'Nouvelle série',seriesEnded:'Temps réglementaire terminé · prolongation à venir.',pause:'Pause',resume:'Reprendre',replay:'Rejouer',follow:'Suivre le ballon',full:'Terrain entier',ready:'Choisissez un jeu',running:'Jeu en cours',down:'Essai',toGo:'À faire',ball:'Ballon',yard:'vg',field:'Terrain de football vu de dessus avec 22 athlètes',error:'Impossible de démarrer. Réessayez.',result:'Résultat du jeu',home:'Local',away:'Visiteur'}
+ en:{title:'Practice field',enter:'Practice • no login',back:'Back',note:'Local scrimmage · no career rewards',offense:'Offense',defense:'Defense',run:'Inside run',pass:'Short pass',zone:'Zone',man:'Man coverage',snap:'Run play',next:'Next play',reset:'New scrimmage',seriesEnded:'Game over.',pause:'Pause',resume:'Resume',replay:'Replay',follow:'Follow ball',full:'Full field',ready:'Choose a play',running:'Play in progress',down:'Down',toGo:'To go',ball:'Ball',yard:'yd',field:'Overhead football field with 22 athletes',error:'Practice could not start. Try again.',result:'Play result',home:'Home',away:'Away'},
+ fr:{title:'Terrain d’entraînement',enter:'Entraînement • sans compte',back:'Retour',note:'Exercice local · aucune récompense',offense:'Attaque',defense:'Défense',run:'Course intérieure',pass:'Passe courte',zone:'Zone',man:'Individuelle',snap:'Lancer le jeu',next:'Jeu suivant',reset:'Nouvelle série',seriesEnded:'Match terminé.',pause:'Pause',resume:'Reprendre',replay:'Rejouer',follow:'Suivre le ballon',full:'Terrain entier',ready:'Choisissez un jeu',running:'Jeu en cours',down:'Essai',toGo:'À faire',ball:'Ballon',yard:'vg',field:'Terrain de football vu de dessus avec 22 athlètes',error:'Impossible de démarrer. Réessayez.',result:'Résultat du jeu',home:'Local',away:'Visiteur'}
 } as const;
 export const outcomeCopy:Record<'en'|'fr',Record<Outcome,string>>={
  en:{offsetting:'Offsetting penalties — Replay the down',penalty:'Penalty',kickoff:'Kickoff','first-down':'First down','next-down':'Next down',turnover:'Turnover','turnover-on-downs':'Turnover on downs',touchdown:'Touchdown',safety:'Safety',punt:'Punt','field-goal':'Field goal','missed-field-goal':'Missed field goal',try:'Conversion',touchback:'Touchback'},
@@ -29,3 +29,13 @@ export function penaltyAnnouncement(lang:'en'|'fr',f:Penalty){
 
 import type {Defense} from '../shared/simulation';
 export const defenseCopy:Record<'en'|'fr',Record<Defense,string>>={en:{zone:'Zone',man:'Man coverage',blitz:'Blitz','run-contain':'Run contain','deep-coverage':'Deep coverage'},fr:{zone:'Zone',man:'Individuelle',blitz:'Blitz','run-contain':'Contrôle des courses','deep-coverage':'Couverture profonde'}};
+
+/** Scoreboard period: Q1–Q4, then OT. */
+export const periodLabel=(m:Pick<Match,'quarter'|'overtimePeriod'>)=>m.overtimePeriod?'OT':'Q'+m.quarter;
+/** Final-score line for a finished game, ties included (overtime can end level). */
+export function finalLine(lang:'en'|'fr',m:Match,home:string,away:string){
+ const ot=m.overtimePeriod?(lang==='en'?' (OT)':' (prol.)'):'',score=m.score.home+'–'+m.score.away;
+ if(m.score.home===m.score.away)return (lang==='en'?'Final'+ot+' · Tie ':'Final'+ot+' · Match nul ')+score;
+ const w=m.score.home>m.score.away?home:away;
+ return (lang==='en'?'Final'+ot+' · '+w+' wins ':'Final'+ot+' · Victoire '+w+' ')+score;
+}

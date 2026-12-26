@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {createMatch,settle,choosePenalty,settleWithCoach,settlePenalty,yardsToGo,useTimeout,winner,type Match,type Result} from './football';
+import {createMatch,overtimeSeconds,settle,choosePenalty,settleWithCoach,settlePenalty,yardsToGo,useTimeout,winner,type Match,type Result} from './football';
 const play=(m:Match,r:Result)=>settle(m,r).match;
 const start=(spot=25)=>play(createMatch(),{kind:'kickoff',spot,elapsed:0});
 describe('football rule settlement',()=>{
@@ -46,8 +46,8 @@ describe('football rule settlement',()=>{
   const final=play(td,{kind:'try',points:0});expect(final.phase).toBe('finished');expect(winner(final)).toBe('home');
   expect(()=>play(final,{kind:'kickoff',spot:25,elapsed:0})).toThrow('MATCH_CLOSED');
  });
- it('leaves a tied regulation game for explicit overtime rules',()=>{
-  const tied=play({...start(),quarter:4,seconds:1},{kind:'incomplete',elapsed:2});expect(tied.phase).toBe('overtime-pending');expect(winner(tied)).toBeNull();
+ it('sends a tied regulation game to overtime',()=>{
+  const tied=play({...start(),quarter:4,seconds:1},{kind:'incomplete',elapsed:2});expect(tied.phase).toBe('kickoff');expect(tied.overtimePeriod).toBe(1);expect(winner(tied)).toBeNull();
  });
  it('rejects invalid phase, field, elapsed time and exhausted timeouts',()=>{
   expect(()=>play(createMatch(),{kind:'incomplete',elapsed:1})).toThrow('INVALID_PHASE');
@@ -105,5 +105,59 @@ describe('delay of game (Step 74)',()=>{
  it('is half the distance to the goal deep in their own end',()=>{
   const a={...start(),ball:6};const r:Result={kind:'penalty',foul:{code:'delay-of-game',team:a.possession,player:'O5',spot:6},elapsed:0};
   expect(a.possession).toBe('home');expect(settle(a,r).match.ball).toBe(3);
+ });
+});
+
+describe('exhibition overtime (2025 NFL regular-season rule)',()=>{
+ // createMatch(): home received the opening kick, so away (which kicked off) receives in overtime. Away drives toward 0.
+ const ot=()=>play({...start(),quarter:4,seconds:1},{kind:'incomplete',elapsed:2});
+ const awayBall=()=>play(ot(),{kind:'kickoff',spot:100,elapsed:0}); // touchback: away 1st and 10 at its 25
+ const homeBall=(m:Match)=>play(m,{kind:'kickoff',spot:0,elapsed:0}); // touchback: home at its 25
+ it('starts with a kickoff to the team that kicked off the game, a shorter period and two timeouts each',()=>{
+  const m=ot();expect(m.phase).toBe('kickoff');expect(m.possession).toBe('home');expect(m.seconds).toBe(overtimeSeconds(m.quarterSeconds));
+  expect(m.seconds).toBe(120);expect(m.timeouts).toEqual({home:2,away:2});expect(m.overtime?.first).toBe('away');
+  const a=awayBall();expect(a.phase).toBe('scrimmage');expect(a.possession).toBe('away');expect(a.overtime?.drives).toEqual(['away']);
+ });
+ it('a field goal on the first possession does not end it; a touchdown by the second team wins without a try',()=>{
+  const fg=play(awayBall(),{kind:'field-goal',made:true,elapsed:5});expect(fg.phase).toBe('kickoff');expect(fg.score.away).toBe(3);
+  const td=play(homeBall(fg),{kind:'dead-ball',spot:100,elapsed:8});
+  expect(td.phase).toBe('finished');expect(td.score).toEqual({home:6,away:3});expect(winner(td)).toBe('home');
+ });
+ it('the second team loses when its possession ends still behind',()=>{
+  const fg=play(awayBall(),{kind:'field-goal',made:true,elapsed:5});
+  let m=homeBall(fg);for(let i=0;i<3;i++)m=play(m,{kind:'incomplete',elapsed:3});
+  const punt=play(m,{kind:'punt',spot:60,elapsed:5});expect(punt.phase).toBe('finished');expect(winner(punt)).toBe('away');
+  // away touchdown + PAT (7), then a home field goal (3): home's possession ended behind
+  const pat=play(play(awayBall(),{kind:'dead-ball',spot:0,elapsed:6}),{kind:'try',points:1});
+  const fg3=play(homeBall(pat),{kind:'field-goal',made:true,elapsed:6});expect(fg3.phase).toBe('finished');expect(winner(fg3)).toBe('away');expect(fg3.score).toEqual({home:3,away:7});
+ });
+ it('a first-possession touchdown keeps its try; trading touchdowns goes to sudden death',()=>{
+  const td=play(awayBall(),{kind:'dead-ball',spot:0,elapsed:6});expect(td.phase).toBe('try');
+  const pat=play(td,{kind:'try',points:1});expect(pat.phase).toBe('kickoff');expect(pat.score.away).toBe(7);
+  const answer=play(homeBall(pat),{kind:'dead-ball',spot:100,elapsed:6});expect(answer.phase).toBe('try'); // behind 6–7: the try is played
+  const tie=play(answer,{kind:'try',points:1});expect(tie.phase).toBe('kickoff');expect(tie.score).toEqual({home:7,away:7});
+  const next=play(tie,{kind:'kickoff',spot:100,elapsed:0});expect(next.phase).toBe('scrimmage');
+  const walkoff=play(next,{kind:'field-goal',made:true,elapsed:4});expect(walkoff.phase).toBe('finished');expect(winner(walkoff)).toBe('away');
+ });
+ it('the second team can win with a two-point try after a touchdown',()=>{
+  const pat=play(play(awayBall(),{kind:'dead-ball',spot:0,elapsed:6}),{kind:'try',points:1});
+  const two=play(play(homeBall(pat),{kind:'dead-ball',spot:100,elapsed:6}),{kind:'try',points:2});
+  expect(two.phase).toBe('finished');expect(winner(two)).toBe('home');expect(two.score).toEqual({home:8,away:7});
+ });
+ it('a defensive score ends the first possession',()=>{
+  const safety=play(awayBall(),{kind:'dead-ball',spot:100,elapsed:4}); // away tackled in its own end zone
+  expect(safety.phase).toBe('finished');expect(winner(safety)).toBe('home');expect(safety.score).toEqual({home:2,away:0});
+ });
+ it('a return touchdown counts as the receiving team\'s possession',()=>{
+  const fg=play(awayBall(),{kind:'field-goal',made:true,elapsed:5});
+  const ret=play(fg,{kind:'kickoff',spot:100,elapsed:0}); // home returns the kickoff for a touchdown
+  expect(ret.phase).toBe('finished');expect(winner(ret)).toBe('home');expect(ret.overtime?.drives).toEqual(['away','home']);
+ });
+ it('ends tied when the period runs out with the score level',()=>{
+  const m={...awayBall(),seconds:2};const end=play(m,{kind:'incomplete',elapsed:3});
+  expect(end.phase).toBe('finished');expect(end.seconds).toBe(0);expect(winner(end)).toBeNull();expect(()=>play(end,{kind:'incomplete',elapsed:1})).toThrow('MATCH_CLOSED');
+ });
+ it('career overtime keeps its own provisional rule',()=>{
+  const m=play({...start(),careerOvertime:true,quarter:4,seconds:1},{kind:'incomplete',elapsed:2});expect(m.overtime).toBeUndefined();expect(m.seconds).toBe(m.quarterSeconds);
  });
 });

@@ -2,12 +2,17 @@
 // never the client. Absolute field coordinates: home attacks x=100, away attacks x=0.
 // Initial slice: fixed direction per team; no penalties, returns on scoring kicks or OT policy yet.
 export type Team = 'home'|'away';
+/** Exhibition overtime (2025 NFL regular-season rule): who received first, the teams that have had scrimmage possessions
+ * in order, and the score when the second team's first possession began. */
+export type Overtime={first:Team;drives:Team[];secondStart?:Record<Team,number>};
+/** Overtime lasts two thirds of a quarter (the NFL's 10 of 15 minutes). */
+export const overtimeSeconds=(quarterSeconds:number)=>Math.max(30,Math.round(quarterSeconds*2/3));
 export type Phase = 'kickoff'|'free-kick'|'scrimmage'|'try'|'finished'|'overtime-pending';
 export type Down = 1|2|3|4;
 export type Quarter = 1|2|3|4;
 export type Match = {
  phase:Phase; possession:Team; openingReceiver:Team; ball:number; lineToGain:number;
- down:Down; quarter:Quarter; careerOvertime?:boolean; overtimePeriod?:number; forfeit?:{loser:Team;actualScore:Record<Team,number>}; medicalNoContest?:true; seconds:number; quarterSeconds:number;
+ down:Down; quarter:Quarter; careerOvertime?:boolean; overtimePeriod?:number; overtime?:Overtime; forfeit?:{loser:Team;actualScore:Record<Team,number>}; medicalNoContest?:true; seconds:number; quarterSeconds:number;
  score:Record<Team,number>; timeouts:Record<Team,number>; playNumber:number;
 };
 export type FumbleBoundary={team:Team;kind:'safety'|'touchback'};
@@ -61,6 +66,31 @@ export function useTimeout(m:Match,team:Team):Match{
  if(m.phase!=='scrimmage'||m.seconds===0||m.timeouts[team]===0)throw new Error('TIMEOUT_UNAVAILABLE');
  return {...m,timeouts:{...m.timeouts,[team]:m.timeouts[team]-1}};
 }
+/** Exhibition overtime, after every dead ball. Both teams get a possession unless the defense scores on the first one;
+ * the second team wins as soon as it leads, loses when its possession ends behind, and a tie after it goes to sudden
+ * death. A touchdown that decides the game ends it without the try. When the period's clock runs out the game ends,
+ * tied or not (an untimed try is still played). */
+function overtimePeriod(m:Match):Match{
+ const ot=m.overtime;if(!ot)return {...m,phase:'finished',seconds:0};
+ let drives=ot.drives,secondStart=ot.secondStart;
+ if(m.phase==='scrimmage'&&drives[drives.length-1]!==m.possession){drives=[...drives,m.possession];if(drives.length===2)secondStart={...m.score};}
+ // A return touchdown (kickoff, punt, interception) is the scorer's possession even without a snap.
+ else if(m.phase==='try'&&drives.length&&drives[drives.length-1]!==m.possession){drives=[...drives,m.possession];if(drives.length===2)secondStart={...m.score,[m.possession]:m.score[m.possession]-6};}
+ const next={...m,overtime:{...ot,drives,...(secondStart?{secondStart}:{})}};
+ const a=ot.first,b=opponent(a),diff=m.score[a]-m.score[b];
+ let decided=false;
+ if(diff!==0){
+   const leader:Team=diff>0?a:b;
+   if(drives.length<=1)decided=leader===b; // only a defensive score ends the first possession
+   else if(drives.length===2){
+     const start=secondStart??m.score;
+     decided=leader===b||m.score[a]>start[a]||(m.phase!=='try'&&m.score[b]>start[b]); // b leads, a scored on defense, or b scored and is still behind
+   }else decided=true; // sudden death
+ }
+ if(decided)return {...next,phase:'finished'};
+ if(m.seconds===0&&m.phase!=='try')return {...next,phase:'finished'};
+ return next;
+}
 // Regulation transition runs after a dead ball. A touchdown's try is resolved first.
 function period(m:Match):Match{
  if(m.careerOvertime&&m.overtimePeriod){
@@ -69,9 +99,12 @@ function period(m:Match):Match{
    if(m.seconds===0)return {...m,overtimePeriod:m.overtimePeriod+1,seconds:m.quarterSeconds};
    return m;
  }
+ if(m.overtimePeriod)return overtimePeriod(m);
  if(m.seconds!==0||m.phase==='try')return m;
  if(m.quarter===4){
    if(m.careerOvertime&&m.score.home===m.score.away)return kick({...m,overtimePeriod:1,seconds:m.quarterSeconds,timeouts:{home:2,away:2}},m.openingReceiver);
+   // Exhibition overtime: the team that kicked off the game receives.
+   if(!m.careerOvertime&&m.score.home===m.score.away)return kick({...m,overtimePeriod:1,seconds:overtimeSeconds(m.quarterSeconds),timeouts:{home:2,away:2},overtime:{first:opponent(m.openingReceiver),drives:[]}},m.openingReceiver);
    return {...m,phase:m.score.home===m.score.away?'overtime-pending':'finished'};
  }
  if(m.quarter===2){

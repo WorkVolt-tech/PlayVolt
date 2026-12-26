@@ -2,13 +2,13 @@
 
 The short list of what is open right now. AGENTS.md §5 stays the full checklist and HANDOFF.md the detailed history; this file says what to do next and what is waiting on whom. Update it in the same commit as the work that changes it.
 
-Last updated: 2026-12-25 (after Step 88; online Worker runs Steps 79–85).
+Last updated: 2026-12-26 (after Step 91 overtime; online Worker runs Steps 79–85).
 
 ## Waiting on the owner (Maxo)
 
 | Item | What is needed | Notes |
 | --- | --- | --- |
-| Online Worker redeploy (Steps 86–88) | An explicit "approve the Worker redeploy" | Live Worker runs Steps 79–85 (version a6b43df2). Steps 86 (blitz sight adjustment) 87 (throwaways) and 88 (linebackers read the inside run) are on the preview only. |
+| Online Worker redeploy (Steps 86–88, 91) | An explicit "approve the Worker redeploy" | Live Worker runs Steps 79–85 (version a6b43df2). Steps 86 (blitz sight adjustment) 87 (throwaways) 88 (linebackers read the inside run) and 91 (overtime) are on the preview only. |
 | Release to main | "push to main" | endzone-preview is 73 commits ahead of main (last merge b13e87e, Steps 30–60, 2026-12-21). Production Pages tracks main. |
 | Career activation | Approval to apply the staged career SQL to the shared DB and turn on `ENDZONE_CAREER_ENABLED` | Gate and steps: docs/CAREER-ACTIVATION.md. Everything career-side (Steps 25–53, 75 autoplay deadlines) is staged and tested, not live. |
 | Unattended league game pacing | Confirm Step 75 settles it | AGENTS.md P16 "OWNER TO-DO 2026-12-18". League games the background runner starts go through the same registered match object (`server/leagueRunner.ts` → its `run` action), so since Step 75 each play after the first waits 4 s while no coach follows, 45 s when one does; only the first play still waits the full 45 s (`registeredMatchController.ts`, match creation). Results and rewards don't change, only timing. Not exercised end to end: career is not active. |
@@ -29,9 +29,9 @@ Measured with `realismReport(120)`; each row's score is how far it sits outside 
 
 ## Next unblocked work, in checklist order
 
-1. **Gaps found by the 2026-12-24 checklist audit** (AGENTS.md §5, each item now says what is done and missing): lint/format setup; drop or adopt Phaser (installed, unused); overtime (tied games end as `overtime-pending`); a written rule set; an in-play route overlay; animation states still to check (juke, stiff arm, fumble/recovery, kick/punt, celebration). Owner-gated: production Worker/release, DB activation, real signed-in end-to-end match, real-device stress tests.
+1. **Gaps found by the 2026-12-24 checklist audit** (AGENTS.md §5, each item now says what is done and missing): lint/format setup; drop or adopt Phaser (installed, unused); (overtime done in Step 91; tied games used to end as `overtime-pending`); a written rule set; an in-play route overlay; animation states still to check (juke, stiff arm, fumble/recovery, kick/punt, celebration). Owner-gated: production Worker/release, DB activation, real signed-in end-to-end match, real-device stress tests.
 2. **P02 PWA foundation:** offline support (service worker) — the install icons and manifest are done.
-3. **P04 rules gaps:** overtime (the rules engine stops at "overtime pending"), plus the penalty set listed in P04.
+3. **P04 rules gaps:** the penalty set listed in P04 (overtime done in Step 91).
 4. Larger phases as the owner prioritises them: P05 advanced moves (juke, spin, stiff-arm, hurdle), P06 formations/fronts and audibles, P14 custom playbook, P16 ranked play.
 
 ## Known risks

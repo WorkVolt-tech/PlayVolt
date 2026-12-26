@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-26 — Overtime (Step 91)
+- Tied exhibition games now play overtime instead of stopping at `overtime-pending`: 2025 NFL regular-season rule, one period of two thirds of a quarter, 2 timeouts each, both teams get a possession, then sudden death; it can end tied.
+- Rules in `shared/football.ts` (`overtimePeriod`), documented in docs/FOOTBALL_RULES.md. Career keeps its own opt-in rule.
+- Scoreboard shows OT; the end-of-game line shows the final score, (OT) and ties, in English and French.
+- Online gets it with the next approved Worker redeploy.
+- Tested: vitest 502/502 (9 overtime rule tests, 2 copy tests), 550 simulated games all finish, `npm run build`, continuity/theme/branding browser fixtures.
+
 ### 2026-12-26 — Counter gap scheme (Step 90, reverted)
 - No engine change; realism stays 2.47.
 - A full counter gap scheme (pull + down blocks) was worse (2.47 → 4.26): more losses on the counter overall, and run-contain gave up 6.6 yd / 19% explosive.

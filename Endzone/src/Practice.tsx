@@ -8,7 +8,7 @@ import {usePlayContinuity} from './usePlayContinuity';
 import {Field} from './Field';
 import {PlaybookPicker} from './PlaybookPicker';
 import {chooseCoachAttack,chooseCoachDefense} from '../shared/coachPlayAI';
-import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement} from './practiceCopy';
+import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement,periodLabel,finalLine} from './practiceCopy';
 const initial=exhibitionStart();
 /** Owner request 2026-12-23: plays are called by the coach AI unless the coach following the game picks one. */
 export const AUTOPLAY_SECONDS=8,PLAY_CLOCK_SECONDS=20;
@@ -100,7 +100,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  },[locked,seriesEnded,display.playNumber,autoplay]);
  return <div className="practice">
   <div className="practice-heading"><button onClick={onBack}>{t.back}</button><strong>{t.title}</strong><button onClick={()=>setFull(v=>!v)} aria-pressed={full}>{full?t.follow:t.full}</button></div>
-  <div className="practice-score"><span>{t.home} <b>{display.score.home}</b></span><span>Q{display.quarter} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {t.away}</span></div>
+  <div className="practice-score"><span>{t.home} <b>{display.score.home}</b></span><span>{periodLabel(display)} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {t.away}</span></div>
   <div className="practice-status"><span>{t.down} {display.down} · {t.toGo} {Math.ceil(yardsToGo(display))}</span><span>{t.ball} {Math.round(display.ball)} {t.yard}</span></div>
   {/* Owner report 2026-12-21: once the play is over (and no penalty decision is pending) the line of scrimmage and the
       first-down line move to the new spot with the ball, during the huddle — not at the next snap. */}
@@ -121,6 +121,6 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
    <fieldset disabled={locked}><legend>{t.defense}</legend><PlaybookPicker lang={lang} choices={defenses} selected={selectedDefense} disabled={locked} onChoose={v=>pick('defense',v)}/></fieldset>
   </div>}
   <div className="practice-controls"><button className="primary" onClick={()=>snap()} disabled={locked}>{seriesEnded?t.reset:done?t.next:t.snap}</button>{run&&<button onClick={()=>{if(done){setTick(0);setPlaying(true);}else setPlaying(v=>!v);}}>{done?t.replay:playing?t.pause:t.resume}</button>}</div>
-  {error&&<p role="alert">{t.error}</p>}<small>{seriesEnded?t.seriesEnded:t.note}</small>
+  {error&&<p role="alert">{t.error}</p>}<small>{seriesEnded&&run?(run.settlement.match.phase==='finished'?finalLine(lang,run.settlement.match,t.home,t.away):t.seriesEnded):t.note}</small>
  </div>;
 }

@@ -3,7 +3,7 @@ import {isDefense,availableDefenses,type Replay} from '../shared/simulation';
 import {simulatePlay,availableAttacks,type Attack} from '../shared/specialTeams';
 import type {Room} from '../shared/matchRoom';
 
-// Regulation exhibition: overtime is still pending.
+// Exhibition: a tied game goes to overtime (shared/football.ts, 2025 NFL regular-season rule) and may end tied.
 // The starting spot is a scenario setup, not a simulated kickoff.
 export type CompletedPlay={round:number;before:Match;after:Settlement;replay:Replay};
 import {exhibitionStart} from '../shared/exhibitionScenario';
