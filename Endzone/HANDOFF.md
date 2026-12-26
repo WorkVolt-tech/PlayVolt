@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-26 — Written rule set (Step 92)
+- docs/FOOTBALL_RULES.md rewritten as the full rule set from the code, including the penalty table and what is not implemented (e.g. intentional grounding).
+- New `shared/rules.test.ts`: legal formations and eligible receivers on every call/defense in four situations.
+- Fixed: the extra point is now snapped from the 15 and kicked from the 22 (was a ~25-yd kick from the 15).
+- Online gets the extra-point change with the next approved Worker redeploy.
+- Tested: vitest 506/506, `npm run build`.
+
 ### 2026-12-26 — Overtime (Step 91)
 - Tied exhibition games now play overtime instead of stopping at `overtime-pending`: 2025 NFL regular-season rule, one period of two thirds of a quarter, 2 timeouts each, both teams get a possession, then sudden death; it can end tied.
 - Rules in `shared/football.ts` (`overtimePeriod`), documented in docs/FOOTBALL_RULES.md. Career keeps its own opt-in rule.

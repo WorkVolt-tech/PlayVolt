@@ -1,18 +1,76 @@
-# Football rules slice (P04)
-The pure TypeScript settlement engine accepts only trusted terminal events from a future server simulation. No outcome is randomly fabricated. Coordinates are fixed to teams (home attacks toward 100; away toward 0); rendering may mirror the field each period. Ball spots are continuous yards in [0,100]. The scrimmage spot must be strictly inside the field.
-- Opening kickoff and halftime kickoff by opposite teams, 25-yard kickoff/free-kick touchback (preview tuning), 20-yard punt/turnover touchback.
-- Four downs, 10 yards or goal line, direction-aware line to gain, turnover on downs.
-- TD 6, try 0/1/2, field goal 3, safety 2, endzone return TD, missed FG spot/20-yard floor.
-- Four configurable quarters, live-play elapsed time, 3 timeouts per half, untimed try at period end; tied regulation goes to overtime (below).
-- A terminal event currently encodes a final spot rather than the preceding contact/recovery/return history. Endzone spot interpretation assumes a legal dead-ball/return outcome; the future simulation must distinguish impetus, fumble recovery, possession, blocked kicks, touchbacks and safeties as necessary.
-- Not implemented: actual 11v11 simulation, run/pass physics, kickoff/return simulation, separate game-clock stoppage/runoff between plays, play-clock penalties, general penalty enforcement, defensive try returns, rules for unusual kicks and special situations. These are not complete league rules. The preview server remains one-play/disabled until real simulation settlement and lifecycle tests are wired. No XP, reward or DB changes.
+# Endzone rule set (P04)
 
-## Overtime (Step 91, 2026-12-26)
-Exhibition games (practice and online) follow the 2025 NFL regular-season rule (`overtimePeriod` in `shared/football.ts`):
-- A tie after four quarters starts one overtime period, two thirds of a quarter long (the NFL's 10 of 15 minutes; 120 s at the default 180 s quarter). Timeouts reset to 2 each. The team that kicked off the game receives.
-- Both teams get a possession. Only a defensive score (safety, return touchdown) ends the first one.
-- During the second team's first possession it wins as soon as it leads; the game ends when that possession ends with either team ahead. A level score afterwards is sudden death: the next score wins.
-- A touchdown that decides the game ends it with no try; otherwise the try is played.
-- A return touchdown counts as the scoring team's possession even without a snap.
-- When the period's clock runs out the game ends, tied or not (an untimed try is still played). A tie has no winner (`winner()` is null).
-- Career matches keep their separate opt-in provisional sudden-death rule (`careerOvertime`).
+The rules the game enforces, written from the code (Step 92, 2026-12-26). The rules engine is `shared/football.ts`. The
+11-on-11 simulation that produces each play is `shared/simulation.ts` and `shared/specialTeams.ts`. Where Endzone
+departs from the NFL, it says so. Each section names the tests that check it.
+
+## Field and coordinates
+- The field is 100 yards between goal lines, with a 10-yard end zone at each end. Spots are continuous yards from 0 to 100. Home attacks toward 100, away toward 0. The screen may mirror the field; the rules never do.
+- A scrimmage spot must lie strictly inside the field (`INVALID_SPOT` otherwise).
+
+## Teams, formations and eligibility
+- Each side has 11 players on every play. Every scrimmage play has at least 7 offensive players on the line at the snap and at most 4 in the backfield, with nobody beyond the line. The formations are built by the simulator, so substitution and personnel are always legal; there is no 12-men or illegal-formation penalty.
+- **Eligible receivers:** wide receivers, tight ends, running backs and the quarterback (who always lines up off the ball). Offensive linemen never catch a pass unless a defender has touched it first. Once a defender touches a pass, any player may catch it, as in the NFL.
+- Backward passes (laterals, the double pass, hook-and-lateral, the flea-flicker pitch) may be caught by anyone.
+- Tests: `shared/rules.test.ts`, which covers every call against every defense on first down, fourth down, the goal line and the try.
+
+## Kickoffs and free kicks
+- A kickoff is from the kicking team's 35. The free kick after a safety is from its 20.
+- **Touchbacks:** a kickoff touchback puts the ball at the receiving team's 25 (Endzone tuning; the NFL uses the 30 or 35 under the 2025 kickoff rules). Punt, turnover and other touchbacks put it at the 20.
+- The kicking team may recover an onside kick.
+- The opening kickoff and the second-half kickoff are made by opposite teams.
+
+## Downs and scoring
+- Four downs to gain 10 yards, or to reach the goal line when the line to gain would be in the end zone. A fourth-down failure is a turnover on downs.
+- **Points:** touchdown 6, field goal 3, safety 2.
+- **The try** is snapped from the 2.
+  - A two-point attempt is run from the 2 and scores 2.
+  - An extra point is snapped from the 15 and kicked from 7 yards behind it, about a 33-yard kick, as in the NFL since 2015. It scores 1.
+  - Defensive returns on a try are not implemented.
+- A missed field goal goes to the defense at the spot of the kick, or at its own 20 if that is farther from its goal.
+- Tests: `shared/football.test.ts` (rule settlement), `shared/rules.test.ts` (extra-point placement).
+
+## Clock and timeouts
+- Four quarters, 180 s each by default (configurable from 30 to 900 s). Each play runs the clock by its own elapsed time. There is no runoff between plays and no separate stoppage rule (a departure from the NFL).
+- A try at the end of a period is untimed.
+- Each team gets 3 timeouts per half, reset at halftime, and 2 in overtime.
+- The 20-second play clock is shown in Practice and Online. When it runs out, the offense is called for delay of game.
+
+## Overtime
+Exhibition games (practice and online) use the 2025 NFL regular-season rule:
+- **The period:** one period, two-thirds of a quarter long (120 s by default). The team that kicked off the game receives.
+- **Both teams get a possession.** Only a defensive score (a safety or a return touchdown) ends the first one.
+- **The second team** wins as soon as it leads. The game ends when its first possession ends with either team ahead.
+- **Sudden death:** a level score after that means the next score wins.
+- **Tries:** a touchdown that decides the game ends it with no try; otherwise the try is played.
+- **Return touchdowns:** a return touchdown counts as the scoring team's possession.
+- **Clock:** when the clock runs out the game ends, tied or not. A tie has no winner.
+
+Career matches keep their own opt-in provisional sudden-death rule (`careerOvertime`). Tests: the overtime blocks in `shared/football.test.ts`.
+
+## Penalties
+The team that did not commit the foul accepts or declines it. In Practice and Online the computer coach decides by comparing the field position each choice leaves. Fouls before the snap and dead-ball fouls cannot be declined.
+
+| Foul | By | Yards | Enforcement |
+|---|---|---|---|
+| False start | Offense | 5 | Before the snap; no play; down replayed |
+| Delay of game | Offense | 5 | Before the snap (play clock expired); down replayed |
+| Offside | Defense | 5 | Automatic first down if it reaches the line to gain |
+| Offensive holding | Offense | 10 | From the previous spot; down replayed |
+| Illegal block | Offense | 10 | From the previous spot; down replayed |
+| Offensive pass interference | Offense | 10 | From the previous spot; down replayed |
+| Defensive holding | Defense | 5 | Automatic first down |
+| Defensive pass interference | Defense | Spot of the foul (at least 1 yd) | Automatic first down; a foul in the end zone puts the ball at the 1 |
+| Facemask, unnecessary roughness, roughing the passer, roughing the kicker | Either (roughing: defense only) | 15 | Defensive: automatic first down |
+| Late hit, unsportsmanlike conduct | Either | 15 | May be dead-ball fouls, enforced after the play from where it ended |
+
+- **Half the distance:** no penalty moves the ball more than half the distance to the goal line, so the ball never reaches it.
+- **Offsetting fouls:** fouls by both teams during the same live play offset and the down is replayed. Fouls before the snap and dead-ball fouls never offset.
+- Deliberate or flagrant fouls may also carry discipline consequences in career mode (`shared/coachDiscipline.ts`).
+- Tests: `shared/football.test.ts` (enforcement, accept/decline, offsetting, delay of game) and the penalty tests in `shared/simulation.test.ts`.
+
+## Not implemented (departures from the NFL)
+- Intentional grounding. Since Step 87 a pressured QB may throw the ball out of bounds near his outside receiver (often about 10 yards away) wherever he is standing, and it is never called.
+- Penalty types other than the 14 above: for example illegal formation, illegal motion, illegal shift, encroachment, too many men, intentional grounding, illegal forward pass, kick-catch interference.
+- Two-minute warning, clock runoff and stoppage rules, challenges and replay review.
+- Defensive returns on a try, fair catches, the free kick after a fair catch.

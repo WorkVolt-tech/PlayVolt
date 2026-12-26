@@ -1,6 +1,8 @@
 import {matchSkillRank} from './athleteSkills';
 import {direction,opponent,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
 import {availableDefenses,formation,step,breakawayScale,rng,blockAssignments,contestBlock,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete} from './simulation';
+/** Step 92: the extra point's line of scrimmage, yards from the goal line. */
+export const PAT_LINE=15;
 export type Attack='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'hook-lateral'|'wildcat'|'statue-of-liberty'|'fake-punt'|'fake-field-goal'|'punt'|'field-goal'|'kickoff'|'onside-kick'|'extra-point'|'two-point';
 export function availableAttacks(m:Match):Attack[]{
  if(m.phase==='kickoff')return ['kickoff','onside-kick'];
@@ -77,7 +79,9 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  let returner=receivers[10];
  kicker.role=attack==='punt'?'P':'K';
  if(!options.ratings?.O1)kicker.rating={speed:56,acceleration:55,strength:attack==='punt'?78:75,skill:78};
- const originX=attack==='extra-point'?goal-d*15:kickoff?m.ball:clamp(m.ball-d*(scoring?7:14),-9,109);
+ // Step 92: the extra point is snapped from the 15 (NFL since 2015) and kicked 7 yd behind it, like a field goal
+ // (the kicker used to stand on the 15 with the line on the 8: a 25-yard kick).
+ const originX=attack==='extra-point'?goal-d*(PAT_LINE+7):kickoff?m.ball:clamp(m.ball-d*(scoring?7:14),-9,109);
  if(attack==='extra-point'){
   const line=originX+d*7,offset=line-m.ball;
   for(const p of players)p.x=clamp(p.x+offset,-9,109);
