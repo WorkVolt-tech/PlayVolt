@@ -584,7 +584,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - ESLint added (`npm run lint`, also in CI): correctness rules only, no formatter (decision in docs/DECISIONS.md).
 - 107 errors fixed or justified: unused code removed (simulation unchanged — golden fingerprints pass), deliberate empty catches and control-character regexes allowed.
 - 58 warnings left (`any`, hook dependency lists), capped at 60 so they can't grow.
-- Tested: vitest 511/511, `npm run build`, lint.
+- Tested: vitest 511/511, `npm run build`, lint. CI run 51995691460 green on 96f3cb1 (all 5 checks, lint step included).
 
 ### 2026-12-26 — Intentional grounding (Step 93)
 - New foul `intentional-grounding`: 10 yd (or the spot of the pass) plus loss of down; a safety from the end zone.
