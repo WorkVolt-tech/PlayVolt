@@ -580,6 +580,11 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-26 — Counter gap scheme (Step 90, reverted)
+- No engine change; realism stays 2.47.
+- A full counter gap scheme (pull + down blocks) was worse (2.47 → 4.26): more losses on the counter overall, and run-contain gave up 6.6 yd / 19% explosive.
+- Three counter-blocking attempts now fail the same way; the next counter work should start on the defense's reaction to pullers.
+
 ### 2026-12-26 — Counter and jet-sweep experiments (Step 89, reverted)
 - No engine change; realism stays 2.47.
 - Counter vs deep coverage: the cut runs into an unblocked D1–D2 gap (D2 makes ~40% of counter tackles at ~1 yd). Reading the roomiest lane, pulling the backside guard and pulling the tight end were all worse overall (2.54 → 6.3; the TE pull fixed deep coverage but broke run-contain).

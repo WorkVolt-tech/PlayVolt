@@ -23,7 +23,7 @@ Measured with `realismReport(120)`; each row's score is how far it sits outside 
 | Row | Score | State |
 | --- | --- | --- |
 | End-around vs blitz | 0.37 | 7.1 yd avg, 12% penalties (band ≤ 12%), 11% losses. |
-| Counter run vs deep coverage | 0.35 | No explosive runs (0%): the cut meets an unblocked interior lineman. Lane reads and single pullers failed (Step 89); needs a gap scheme. |
+| Counter run vs deep coverage | 0.35 | No explosive runs (0%): the cut meets an unblocked interior lineman. Lane reads, single pullers (Step 89) and a full gap scheme (Step 90) all failed; start with the defense's reaction to pullers. |
 | Short pass vs blitz | 0.32 | 46.5% incomplete (band ≤ 45%) — missed hot reads now end in throwaways (Step 87). |
 | Short pass vs zone picks | — | ~3.5% of throws (NFL ~2.5%); within its test limit (4.5%). |
 
