@@ -127,7 +127,8 @@ export function startFieldGame(parent:HTMLElement){
  const dpr=Math.min(3,window.devicePixelRatio||1);
  const size=()=>({w:Math.max(1,Math.round(parent.clientWidth*dpr)),h:Math.max(1,Math.round(parent.clientHeight*dpr))});
  const scene=new FieldGameScene(),{w,h}=size();
- const game=new Phaser.Game({type:Phaser.AUTO,parent,width:w,height:h,transparent:true,banner:false,audio:{noAudio:true},scale:{mode:Phaser.Scale.NONE,zoom:1/dpr},scene,antialias:true,roundPixels:false});
+ const game=new Phaser.Game({type:Phaser.CANVAS,// the vector pack draws with Canvas 2D: the Canvas renderer skips 22 texture uploads per frame (WebGL: AUTO for sprite packs)
+ parent,width:w,height:h,transparent:true,banner:false,audio:{noAudio:true},scale:{mode:Phaser.Scale.NONE,zoom:1/dpr},scene,antialias:true,roundPixels:false});
  const observer=new ResizeObserver(()=>{const s=size();game.scale.resize(s.w,s.h);game.scale.setZoom(1/dpr);});
  observer.observe(parent);
  game.events.once(Phaser.Core.Events.READY,()=>{game.canvas.style.imageRendering="auto";});

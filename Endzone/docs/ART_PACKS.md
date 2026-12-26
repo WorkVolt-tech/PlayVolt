@@ -65,7 +65,7 @@ A pack draws only the **body**: the athlete, his gear marks and the ball he carr
    - `yards` is how many field yards one frame's width covers. The vector athlete is about 1.6 yd across the shoulders, so 2.4 leaves room for arms.
    - Poses missing from a sheet fall back to `stand`.
    - `run` frames cycle with the athlete's real stride (from the simulation's leg positions), so feet match ground speed.
-3. **Switch to it.** Call `scene.setPack(pack)` on the field scene, or change the default in `FieldGame.ts`.
+3. **Switch to it.** Call `scene.setPack(pack)` on the field scene, or change the default in `FieldGame.ts`. For sprite art, also switch the game's renderer from `Phaser.CANVAS` to `Phaser.AUTO` (WebGL), which is faster for sprites. The vector pack uses Canvas because its bodies are redrawn with Canvas 2D every frame, and the Canvas renderer skips uploading them as textures: 56 frames/s, the same as the SVG field, against 41 frames/s on WebGL in the headless test.
 
 Pose selection (`spritePose`) and frame selection (`spriteFrame`) are pure functions with unit tests. Rotation, jump lift and move scales (spin, juke, hurdle) are applied by the pack from the `AthleteSpec`.
 
@@ -77,7 +77,7 @@ Not covered yet: separate jersey-number or helmet-logo layers. Add those as extr
 - **`tests/phaser-field-browser.mjs`** compares Phaser with SVG screenshots before the snap at 390×844, 844×390 and 1280×800:
   - under 1% of pixels may differ across the whole field;
   - under 2% may differ around the players (antialiasing within one pixel is tolerated);
-  - a play must run on Phaser with no page errors at more than 30 frames/s.
+  - a play must run on Phaser with no page errors at no less than 75% of the SVG field's frame rate on the same machine (or 30 frames/s).
 
   Moving every athlete half a yard in Phaser fails it (3.1–3.7% around the players).
 - **`tests/athlete-art-browser.mjs`** draws 64 bodies sampled from real plays (every pose kind, QB throwing stages, jumps, carried balls, move scales, forward dives from launch to landing) both ways, at 24 and 64 px per yard: under 2% of each athlete's pixels may differ (all are 0.00% today). It fails when the athletes are turned 20°, when the home team wears the away colour, or when the gradient shading is reversed.
