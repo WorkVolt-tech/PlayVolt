@@ -585,6 +585,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Split: `src/fieldScene.ts` `describeField()` decides everything per frame; `FieldSvg` and the Phaser scene only draw it. SVG markup proved identical to the old field over 21,070 real frames.
 - Phaser: `src/phaser/FieldGame.ts` + `PhaserField.tsx` (lazy chunk, Canvas renderer — WebGL was 25 frames/s on the CI runner vs SVG's rate; Canvas matches SVG — hidden DOM probe for tests). Art packs in `src/art/`: `vectorPack` (Canvas port of the current art, default) and `spriteSheetPack` for future drawn art — see docs/ART_PACKS.md.
 - Tested: vitest 522/522, lint, build; new browser fixtures `phaser-field-browser.mjs` (Phaser ≈ SVG at three sizes, mutation-checked) and `athlete-art-browser.mjs` (64 poses identical at 24/64 px/yd, mutation-checked), both added to CI; continuity/autoplay/delay-of-game pass on both renderers.
+- CI run 52004333665 green on 1fa50df (all 5 checks, new fixtures included; the first push failed only the fixed 30 frames/s bar on WebGL, fixed by the Canvas renderer and a bar relative to SVG).
 - Not tested: a real phone (frame rate on low-end devices). Next: owner looks at the preview; then remove the SVG field or keep it as a fallback.
 
 ### 2026-12-26 — Lint (Step 94)
