@@ -1014,8 +1014,7 @@ describe('the QB throws the ball away under pressure (Step 87)',()=>{
   for(let seed=1;seed<=200;seed++){const r=simulatePlay(m,'play-action','man',seed,{alignmentSeed:seed});
    if(r.result.kind==='penalty'||r.result.kind==='offsetting')continue;n++;
    if(r.events.some(e=>e.kind==='sack'))sacks++;
-   const thrown=r.events.findIndex(e=>e.kind==='throw');const last=r.frames.at(-1)!;
-   if(thrown>=0&&r.result.kind==='incomplete'&&(last.ball.y<=0||last.ball.y>=FIELD_WIDTH))away++;}
+   if(r.events.some(e=>e.kind==='throwaway')&&r.result.kind==='incomplete')away++;}
   expect(sacks/n).toBeLessThan(.12);expect(away).toBeGreaterThan(0);
  },120000);
 });
@@ -1025,4 +1024,23 @@ describe('linebackers read the inside run (Step 88)',()=>{
   const s=sample('inside-run','man',300);
   expect(s.avg).toBeGreaterThan(3);expect(s.neg).toBeGreaterThan(.04);expect(s.big).toBeGreaterThan(.02);
  },120000);
+});
+
+describe('intentional grounding (Step 93)',()=>{
+ it('a throwaway from the pocket lands near a receiver or is flagged, at about the NFL rate',()=>{
+  const m=settle(createMatch(),{kind:'kickoff',spot:25,elapsed:0}).match;let drop=0,ground=0,legal=0;
+  for(const p of ['short-pass','play-action'] as const)for(const d of ['zone','man','blitz'] as const)for(let seed=1;seed<=300;seed++){
+   const r=simulatePlay(m,p,d,seed,{alignmentSeed:seed});drop++;
+   if(!r.events.some(e=>e.kind==='throwaway'))continue;
+   const res=r.result;
+   if(res.kind==='penalty'&&res.foul.code==='intentional-grounding'){ground++;expect(res.original?.kind).toBe('incomplete');
+    const qb=r.frames[0].players.find(q=>q.id===res.foul.player)!;expect(qb.role).toBe('QB');continue;}
+   if(res.kind!=='incomplete')continue; // another foul already on the play (the engine keeps the first)
+   // 'In the area' is judged where the receivers are when the ball is thrown.
+   legal++;const at=r.events.find(e=>e.kind==='throwaway')!.tick,f=r.frames.find(q=>q.tick>=at)??r.frames[0],land=r.frames.at(-1)!.ball;
+   const near=f.players.filter(q=>q.team===m.possession&&['WR','TE','RB'].includes(q.role)).some(q=>Math.hypot(q.x-land.x,q.y-land.y)<5);
+   expect(near).toBe(true);
+  }
+  expect(legal).toBeGreaterThan(0);expect(ground).toBeGreaterThan(0);expect(ground/drop).toBeLessThan(.012);
+ },240000);
 });

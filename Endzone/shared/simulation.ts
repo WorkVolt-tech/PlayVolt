@@ -14,7 +14,7 @@ export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck'|'hurdle'
 export type Athlete=Point&{appearance?:GearAppearance;/** Display only: facing in degrees while standing still (huddles face their middle). */face?:number;id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'one-hand-catch'|'dive-catch'|'deflect'|'recover';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number;elevation?:number;airStart?:number;airUntil?:number;airPeak?:number;landingUntil?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean;height?:number};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
-export type SimEvent={tick:number;kind:CarrierMove|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'hard-count'|'motion'|'motion-trail'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'forced-throw'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
+export type SimEvent={tick:number;kind:CarrierMove|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'hard-count'|'motion'|'motion-trail'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'forced-throw'|'throwaway'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
 export type Contact={a:string;b:string;intensity:number};
 export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind'];
  /** Owner request 2026-12-21: pre-snap motion frames (negative ticks, before frames[0] = the snap). */
@@ -187,6 +187,10 @@ export const MISSED_READ_WINDOW=2.5;
  * man and zone held it to ~2.3 yd. Now each one fires on a run blitz at the snap on LB_FIRE.chance of plays (seeded per
  * linebacker and play) and otherwise reads the handoff before flowing to the ball. */
 export const LB_FIRE={chance:.35} as const;
+/** Step 93: intentional grounding. Tackle box ±`box` yd from the ball (the tackles line up at ±4); chance a pressured
+ * QB in the box throws it away with no receiver in the area: base − perSkill per skill point above 50, within min–max.
+ * Otherwise his throwaway lands `short` yd in front of the receiver with the most room (legal). */
+export const GROUNDING={box:5,base:.45,perSkill:.004,min:.03,max:.4,short:2.5} as const;
 export const THROWAWAY={radius:2.5,base:.5,perSkill:.008,beyond:3} as const;
 export const BLITZ_HOT_SPOT=.2;
 /** Step 86: sight adjustment — on the short pass, when the QB reads the blitz (the same hot-read roll he throws on), the
@@ -735,10 +739,17 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const throwAway=(passer:Athlete,targets:Athlete[])=>{
    if(holder!==passer||turned||recovered||forwardThrown||(passer.x-m.ball)*d>=0||flight||lateral)return false;
    const out=targets.filter(p=>p!==passer&&(p.x-m.ball)*d>0);if(!out.length)return false;
-   const r=out.reduce((a,b)=>Math.min(b.y,FIELD_WIDTH-b.y)<Math.min(a.y,FIELD_WIDTH-a.y)?b:a);
-   const to={x:clamp(Math.max((r.x-m.ball)*d,3)*d+m.ball+d*2,-9,109),y:r.y<center?-THROWAWAY.beyond:FIELD_WIDTH+THROWAWAY.beyond};
+   // Step 93: inside the tackle box the ball must land near an eligible receiver: he throws at the feet of the one with
+   // the most room, unless he panics (GROUNDING roll by skill) and throws it out of bounds anyway — intentional grounding.
+   const inBox=Math.abs(passer.y-center)<=GROUNDING.box;
+   const grounded=inBox&&shedHash(passer.id,'grounding',o.seed)<clamp(GROUNDING.base-(passer.rating.skill-50)*GROUNDING.perSkill,GROUNDING.min,GROUNDING.max);
+   let r=out.reduce((a,b)=>Math.min(b.y,FIELD_WIDTH-b.y)<Math.min(a.y,FIELD_WIDTH-a.y)?b:a);
+   let to={x:clamp(Math.max((r.x-m.ball)*d,3)*d+m.ball+d*2,-9,109),y:r.y<center?-THROWAWAY.beyond:FIELD_WIDTH+THROWAWAY.beyond};
+   if(inBox&&!grounded){const room=(q:Athlete)=>Math.min(...def.map(z=>dist(z,q)));r=out.reduce((a,b)=>room(b)>room(a)?b:a);
+    const back=Math.hypot(r.x-passer.x,r.y-passer.y)||1;to={x:r.x-(r.x-passer.x)/back*GROUNDING.short,y:clamp(r.y-(r.y-passer.y)/back*GROUNDING.short,.5,FIELD_WIDTH-.5)};}
+   if(grounded)flag({code:'intentional-grounding',team:passer.team,player:passer.id,spot:clamp(passer.x,0,100)});
    flight={from:{x:passer.x,y:passer.y},to,target:r.id,start:tick,duration:Math.max(3,Math.ceil(dist(passer,to)/23/TICK_SECONDS)),passer:passer.id,away:true};
-   forwardThrown=true;gesture(passer,'throw',to,6);attach();emit('throw',passer);holder=null;attempted=true;ball={x:passer.x,y:passer.y,holder:null,flight:true};return true;
+   forwardThrown=true;gesture(passer,'throw',to,6);attach();emit('throw',passer);emit('throwaway',passer);holder=null;attempted=true;ball={x:passer.x,y:passer.y,holder:null,flight:true};return true;
  };
  const tackleCooldown=new Map<string,number>(),moveMemory:MoveMemory=new Map();
  const moveRandom=rng((o.seed^0x4d4f5645)>>>0),catchRandom=rng((o.seed^0x43415443)>>>0),tipRandom=rng((o.seed^0x54495053)>>>0);

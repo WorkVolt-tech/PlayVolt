@@ -580,6 +580,13 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-26 — Intentional grounding (Step 93)
+- New foul `intentional-grounding`: 10 yd (or the spot of the pass) plus loss of down; a safety from the end zone.
+- Throwaways follow the rule: out of bounds from outside the tackle box, at a receiver's feet from inside it, otherwise flagged. About 0.4% of dropbacks are flagged.
+- New "Thrown away" event in Practice and Online.
+- Realism unchanged (2.47). Online gets it with the next approved Worker redeploy.
+- Tested: vitest 511/511, `npm run build`, continuity and delay-of-game browser fixtures.
+
 ### 2026-12-26 — Written rule set (Step 92)
 - docs/FOOTBALL_RULES.md rewritten as the full rule set from the code, including the penalty table and what is not implemented (e.g. intentional grounding).
 - New `shared/rules.test.ts`: legal formations and eligible receivers on every call/defense in four situations.

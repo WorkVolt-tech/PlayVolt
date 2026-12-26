@@ -16,7 +16,7 @@ export type Match = {
  score:Record<Team,number>; timeouts:Record<Team,number>; playNumber:number;
 };
 export type FumbleBoundary={team:Team;kind:'safety'|'touchback'};
-export type PenaltyCode='false-start'|'delay-of-game'|'offside'|'offensive-holding'|'defensive-holding'|'facemask'|'unnecessary-roughness'|'roughing-passer'|'unsportsmanlike'|'late-hit'|'defensive-pass-interference'|'offensive-pass-interference'|'illegal-block'|'roughing-kicker';
+export type PenaltyCode='false-start'|'delay-of-game'|'offside'|'offensive-holding'|'defensive-holding'|'facemask'|'unnecessary-roughness'|'roughing-passer'|'unsportsmanlike'|'late-hit'|'defensive-pass-interference'|'offensive-pass-interference'|'illegal-block'|'roughing-kicker'|'intentional-grounding';
 export type Penalty={code:PenaltyCode;team:Team;player:string;spot:number;deadBall?:boolean;intent?:'deliberate'|'undetermined';flagrant?:boolean};
 export type UnpenalizedResult =
  | {kind:'dead-ball';spot:number;elapsed:number;fumbleBoundary?:FumbleBoundary}
@@ -161,10 +161,10 @@ export function settle(m:Match,event:Result):Settlement{
  }
  case 'penalty':{
    const f=event.foul;
-   if(m.phase!=='scrimmage'||!f||!['false-start','delay-of-game','offside','offensive-holding','defensive-holding','facemask','unnecessary-roughness','roughing-passer','unsportsmanlike','late-hit','defensive-pass-interference','offensive-pass-interference','illegal-block','roughing-kicker'].includes(f.code)||!f.player)throw new Error('INVALID_PENALTY');
+   if(m.phase!=='scrimmage'||!f||!['false-start','delay-of-game','offside','offensive-holding','defensive-holding','facemask','unnecessary-roughness','roughing-passer','unsportsmanlike','late-hit','defensive-pass-interference','offensive-pass-interference','illegal-block','roughing-kicker','intentional-grounding'].includes(f.code)||!f.player)throw new Error('INVALID_PENALTY');
    checkSpot(f.spot);
    const personal=['facemask','unnecessary-roughness','roughing-passer','unsportsmanlike','late-hit','roughing-kicker'].includes(f.code);
-   const offensive=personal?f.team===team:['false-start','delay-of-game','offensive-holding','offensive-pass-interference','illegal-block'].includes(f.code);
+   const offensive=personal?f.team===team:['false-start','delay-of-game','offensive-holding','offensive-pass-interference','illegal-block','intentional-grounding'].includes(f.code);
    if(f.team!==(offensive?team:other)||(['roughing-passer','roughing-kicker'].includes(f.code)&&offensive))throw new Error('INVALID_PENALTY_TEAM');
    const nominal=personal?15:['offensive-holding','offensive-pass-interference','illegal-block'].includes(f.code)?10:5;
    if(f.code==='defensive-pass-interference'){
@@ -172,6 +172,16 @@ export function settle(m:Match,event:Result):Settlement{
      const room=Math.abs(goal(team)-m.ball);
      const spot=m.ball+direction(team)*Math.min(Math.max(advance,Math.min(1,room/2)),room>1?room-1:room/2);
      next=drive(next,team,spot);outcome='first-down';break;
+   }
+   // Step 93: intentional grounding — loss of down and 10 yards from the previous spot (half the distance near the goal),
+   // or the spot of the pass if that is farther back; a safety if the passer was in his own end zone.
+   if(f.code==='intentional-grounding'){
+     if(direction(team)*(f.spot-own(team))<=0){next=kick(addScore(next,other,2),team,true);outcome='safety';break;}
+     const behind=direction(team)*(m.ball-f.spot),room=Math.abs(m.ball-own(team));
+     const spot=m.ball-direction(team)*(behind>10?behind:Math.min(10,room/2));
+     if(m.down===4){next=drive(next,other,spot);outcome='turnover-on-downs';}
+     else{next={...next,ball:spot,down:(m.down+1) as Down};outcome='penalty';}
+     break;
    }
    const toward=offensive?-direction(team):direction(team);
    // Dead-ball enforcement on a completed non-scoring, non-turnover play.

@@ -49,7 +49,7 @@ Exhibition games (practice and online) use the 2025 NFL regular-season rule:
 Career matches keep their own opt-in provisional sudden-death rule (`careerOvertime`). Tests: the overtime blocks in `shared/football.test.ts`.
 
 ## Penalties
-The team that did not commit the foul accepts or declines it. In Practice and Online the computer coach decides by comparing the field position each choice leaves. Fouls before the snap and dead-ball fouls cannot be declined.
+The table lists the 15 fouls the game calls. The team that did not commit the foul accepts or declines it. In Practice and Online the computer coach decides by comparing the field position each choice leaves. Fouls before the snap and dead-ball fouls cannot be declined.
 
 | Foul | By | Yards | Enforcement |
 |---|---|---|---|
@@ -63,14 +63,21 @@ The team that did not commit the foul accepts or declines it. In Practice and On
 | Defensive pass interference | Defense | Spot of the foul (at least 1 yd) | Automatic first down; a foul in the end zone puts the ball at the 1 |
 | Facemask, unnecessary roughness, roughing the passer, roughing the kicker | Either (roughing: defense only) | 15 | Defensive: automatic first down |
 | Late hit, unsportsmanlike conduct | Either | 15 | May be dead-ball fouls, enforced after the play from where it ended |
+| Intentional grounding | Offense (passer) | 10, or the spot of the pass if farther back | Loss of down (a turnover on downs on fourth down); a safety if thrown from his own end zone |
 
 - **Half the distance:** no penalty moves the ball more than half the distance to the goal line, so the ball never reaches it.
 - **Offsetting fouls:** fouls by both teams during the same live play offset and the down is replayed. Fouls before the snap and dead-ball fouls never offset.
 - Deliberate or flagrant fouls may also carry discipline consequences in career mode (`shared/coachDiscipline.ts`).
 - Tests: `shared/football.test.ts` (enforcement, accept/decline, offsetting, delay of game) and the penalty tests in `shared/simulation.test.ts`.
 
+## Throwaways and intentional grounding
+- A pressured QB with nobody open may throw the ball away (`THROWAWAY`, `GROUNDING` in `shared/simulation.ts`). The play shows "Thrown away".
+- **Outside the tackle box** (more than 5 yd from the middle of the formation), he throws it out of bounds past the line of scrimmage, which is legal.
+- **Inside the box**, the ball must land near an eligible receiver. He throws it at the feet of the receiver with the most room, which is legal. Sometimes, depending on his skill, he throws it out of bounds with nobody in the area instead, and intentional grounding is called. That happens on about 0.4% of dropbacks, close to the NFL rate.
+- If another foul is already called on the play, the engine keeps that one.
+- Tests: the intentional-grounding blocks in `shared/football.test.ts` and `shared/simulation.test.ts`.
+
 ## Not implemented (departures from the NFL)
-- Intentional grounding. Since Step 87 a pressured QB may throw the ball out of bounds near his outside receiver (often about 10 yards away) wherever he is standing, and it is never called.
-- Penalty types other than the 14 above: for example illegal formation, illegal motion, illegal shift, encroachment, too many men, intentional grounding, illegal forward pass, kick-catch interference.
+- Penalty types other than the 15 above: for example illegal formation, illegal motion, illegal shift, encroachment, too many men, illegal forward pass, kick-catch interference.
 - Two-minute warning, clock runoff and stoppage rules, challenges and replay review.
 - Defensive returns on a try, fair catches, the free kick after a fair catch.

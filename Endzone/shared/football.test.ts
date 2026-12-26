@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {createMatch,overtimeSeconds,settle,choosePenalty,settleWithCoach,settlePenalty,yardsToGo,useTimeout,winner,type Match,type Result} from './football';
+import {createMatch,overtimeSeconds,penaltyOptions,settle,choosePenalty,settleWithCoach,settlePenalty,yardsToGo,useTimeout,winner,type Match,type Result} from './football';
 const play=(m:Match,r:Result)=>settle(m,r).match;
 const start=(spot=25)=>play(createMatch(),{kind:'kickoff',spot,elapsed:0});
 describe('football rule settlement',()=>{
@@ -159,5 +159,25 @@ describe('exhibition overtime (2025 NFL regular-season rule)',()=>{
  });
  it('career overtime keeps its own provisional rule',()=>{
   const m=play({...start(),careerOvertime:true,quarter:4,seconds:1},{kind:'incomplete',elapsed:2});expect(m.overtime).toBeUndefined();expect(m.seconds).toBe(m.quarterSeconds);
+ });
+});
+
+describe('intentional grounding enforcement (Step 93)',()=>{
+ const g=(spot:number)=>({kind:'penalty' as const,foul:{code:'intentional-grounding' as const,team:'home' as const,player:'O1',spot},elapsed:5,original:{kind:'incomplete' as const,elapsed:5}});
+ it('loss of down and 10 yards from the previous spot',()=>{
+  const m={...start(),ball:40,lineToGain:50,down:2 as const};const r=settle(m,g(35));
+  expect(r.match.ball).toBe(30);expect(r.match.down).toBe(3);expect(r.match.lineToGain).toBe(50);expect(r.match.possession).toBe('home');
+ });
+ it('from the spot of the pass when it was thrown more than 10 yards back',()=>{
+  const m={...start(),ball:40,lineToGain:50};const r=settle(m,g(26));expect(r.match.ball).toBe(26);expect(r.match.down).toBe(2);
+ });
+ it('half the distance near the goal, a safety from the end zone, a turnover on fourth down',()=>{
+  expect(settle({...start(),ball:8,lineToGain:18},g(4)).match.ball).toBe(4);
+  const safety=settle({...start(),ball:4,lineToGain:14},g(0));expect(safety.outcome).toBe('safety');expect(safety.match.score.away).toBe(2);
+  const fourth=settle({...start(),ball:40,lineToGain:45,down:4 as const},g(34));expect(fourth.outcome).toBe('turnover-on-downs');expect(fourth.match.possession).toBe('away');
+ });
+ it('the defense may decline it and take the incomplete pass',()=>{
+  const m={...start(),ball:40,lineToGain:50,down:2 as const};const o=penaltyOptions(m,g(35))!;
+  expect(o.declined?.match.down).toBe(3);expect(o.declined?.match.ball).toBe(40);expect(o.accepted.match.ball).toBe(30);
  });
 });
