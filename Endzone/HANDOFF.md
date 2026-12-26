@@ -580,6 +580,12 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-26 — Counter and jet-sweep experiments (Step 89, reverted)
+- No engine change; realism stays 2.47.
+- Counter vs deep coverage: the cut runs into an unblocked D1–D2 gap (D2 makes ~40% of counter tackles at ~1 yd). Reading the roomiest lane, pulling the backside guard and pulling the tight end were all worse overall (2.54 → 6.3; the TE pull fixed deep coverage but broke run-contain).
+- Jet sweep vs zone: linebackers still charge misdirection from the snap. Applying the Step 88 read rule split the 120/300-seed results and left the 26% loss rate unchanged.
+- Next idea: a real counter gap scheme (down blocks + kick-out).
+
 ### 2026-12-25 — Linebackers read the inside run (Step 88)
 - Inside runs vs man and zone gained ~2.3 yd: the linebackers charged the mesh from the snap as if they knew the call.
 - Each linebacker now run-blitzes at the snap on 35% of plays (`LB_FIRE`, seeded) and otherwise reads the handoff first.
