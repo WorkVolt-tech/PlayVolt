@@ -585,7 +585,7 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - New `shared/rules.test.ts`: legal formations and eligible receivers on every call/defense in four situations.
 - Fixed: the extra point is now snapped from the 15 and kicked from the 22 (was a ~25-yd kick from the 15).
 - Online gets the extra-point change with the next approved Worker redeploy.
-- Tested: vitest 506/506, `npm run build`.
+- Tested: vitest 506/506, `npm run build`. CI run 51992919218 green on 0d67344 (all 5 checks). P04's first two rules items are now ticked.
 
 ### 2026-12-26 — Overtime (Step 91)
 - Tied exhibition games now play overtime instead of stopping at `overtime-pending`: 2025 NFL regular-season rule, one period of two thirds of a quarter, 2 timeouts each, both teams get a possession, then sudden death; it can end tied.
