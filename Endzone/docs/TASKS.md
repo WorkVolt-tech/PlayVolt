@@ -8,9 +8,8 @@ Last updated: 2026-12-26 (after Step 99 Online layout; online Worker runs Steps 
 
 | Item | What is needed | Notes |
 | --- | --- | --- |
-| Online Worker redeploy (Steps 86–88, 91–93) | An explicit "approve the Worker redeploy" | Live Worker runs Steps 79–85 (version a6b43df2). Steps 86 (blitz sight adjustment) 87 (throwaways) 88 (linebackers read the inside run) 91 (overtime) 92 (extra point from the 15) and 93 (intentional grounding) are on the preview only. |
-| Release to main | "push to main" | endzone-preview is 73 commits ahead of main (last merge b13e87e, Steps 30–60, 2026-12-21). Production Pages tracks main. |
-| Career activation | Approval to apply the staged career SQL to the shared DB and turn on `ENDZONE_CAREER_ENABLED` | Gate and steps: docs/CAREER-ACTIVATION.md. Everything career-side (Steps 25–53, 75 autoplay deadlines) is staged and tested, not live. |
+| Release to main | "push to main" | endzone-preview is 108 commits ahead (2026-12-27) of main (last merge b13e87e, Steps 30–60, 2026-12-21). Production Pages tracks main. |
+| Career live test | Sign in on the preview, create a Career, play one game | Activated 2026-12-27 (85 migrations run by the owner, bridge + room Worker deployed, health career=true). Not yet exercised end to end with a real account: creation, progression, settlement, league advance. Also measure the Career game screen fit then. |
 | Unattended league game pacing | Confirm Step 75 settles it | AGENTS.md P16 "OWNER TO-DO 2026-12-18". League games the background runner starts go through the same registered match object (`server/leagueRunner.ts` → its `run` action), so since Step 75 each play after the first waits 4 s while no coach follows, 45 s when one does; only the first play still waits the full 45 s (`registeredMatchController.ts`, match creation). Results and rewards don't change, only timing. Not exercised end to end: career is not active. |
 | Phaser field look | A look at the preview (and a real phone) | Step 95: Phaser draws the field by default; `?renderer=svg` shows the old one. Then: remove the SVG field or keep it as a fallback. |
 | Arcade theme review | A look at the preview | AGENTS.md P18, staged 2026-12-18, "awaiting owner review". |
@@ -44,4 +43,4 @@ Measured with `realismReport(120)`; each row's score is how far it sits outside 
 ## Known risks
 
 - The engine is sensitive: small pursuit or tackle changes swing whole play/defense pairs (see the reverted attempts in AGENTS.md Steps 57–81). Always run the full realism report and the golden fingerprints before committing engine changes.
-- The Worker is deployed by hand through the owner's signed-in Cloudflare dashboard (no wrangler credentials in the workspace or the repo). Each redeploy needs the owner present and signed in.
+- Worker redeploys need the owner: the dashboard upload is now blocked by Cloudflare's firewall (2026-12-27), so they go through wrangler on the owner's machine (`wrangler.career-on.jsonc --keep-vars`). A Cloudflare API token as a GitHub secret would let CI deploy the checked bundle instead.
