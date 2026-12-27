@@ -1,0 +1,75 @@
+// Career activation (owner approved 2026-12-27). Same Worker as wrangler.jsonc, with Career switched on and the
+// Career bridge bound. Deploy with: npx wrangler deploy -c wrangler.career-on.jsonc --keep-vars
+// (--keep-vars keeps the dashboard-only ENDZONE_AUTH_PUBLIC_KEY; secrets are always kept).
+{
+  "name": "playvolt-endzone-room-preview",
+  "main": "server/worker.ts",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "ENDZONE_PREVIEW_ENABLED": "true",
+    "ENDZONE_CAREER_ENABLED": "true"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ENDZONE_ROOMS",
+        "class_name": "EndzoneRoom"
+      },
+      {
+        "name": "ENDZONE_REGISTRY",
+        "class_name": "EndzoneRegistry"
+      },
+      {
+        "name": "ENDZONE_REGISTERED_MATCHES",
+        "class_name": "EndzoneRegisteredMatch"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "EndzoneRoom"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "EndzoneRegistry"
+      ]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": [
+        "EndzoneRegisteredMatch"
+      ]
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  },
+  "ratelimits": [
+    {
+      "name": "ENDZONE_TRAFFIC",
+      "namespace_id": "1612260601",
+      "simple": {
+        "limit": 240,
+        "period": 60
+      }
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.1
+  },
+  "services": [
+    {
+      "binding": "ENDZONE_CAREER_DB",
+      "service": "playvolt-endzone-career-db-preview"
+    }
+  ]
+}
