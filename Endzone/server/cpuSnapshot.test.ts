@@ -3,7 +3,7 @@
 // following: the computer side's AI calls with the coach's. The first version of the snapshot had no leadership
 // profile for the computer side and the room refused it (INVALID_LEADERSHIP_PROFILE).
 import {describe,expect,it} from 'vitest';
-import {RegisteredMatchController,CAREER_CHOICE_MS} from './registeredMatchController';
+import {RegisteredMatchController,CAREER_CHOICE_MS,CPU_ONLY_MS} from './registeredMatchController';
 import type {CareerStore,CareerTransaction} from './careerSessionStore';
 import type {LockedMatchRoster} from './registeredCareerRoster';
 // No Node types in this project: load node:fs through a non-literal specifier.
@@ -31,5 +31,18 @@ describe('computer match from a real database snapshot (Step 108d)',()=>{
   const plays=(side:string)=>p!.p_players.filter(x=>x.id.includes(':'+side+':')).reduce((n,x)=>n+x.plays,0);
   expect(plays('home')).toBe(11*p!.p_final.playNumber);expect(plays('away')).toBe(11*p!.p_final.playNumber);
   const out=envVar('ENDZONE_PAYLOAD_OUT');if(out)writeFileSync(out,JSON.stringify(p));
+ },60000);
+ it('Step 109: a ZoneBowl computer-vs-computer game plays itself out, a play a second, and nobody can sign in to it',async()=>{
+  const {readFileSync,writeFileSync}=await fs();const snap=JSON.parse(readFileSync(new URL('./fixtures/zb-snapshot.json',import.meta.url),'utf8'));
+  expect(snap.cpu).toBe('both');
+  let now=1000;const c=new RegisteredMatchController(new Store(),env,async()=>Response.json({id:snap.homeUser,role:'authenticated'}),()=>now);
+  await c.initialize(snap);
+  expect((await c.scheduledMatch())!.deadline!-now).toBe(CPU_ONLY_MS);
+  await expect(c.read('h.a.a',snap.matchId)).rejects.toThrow('MATCH_REQUIRED');
+  now+=CPU_ONLY_MS;await c.advanceExpired(snap.matchId);
+  expect((await c.scheduledMatch())!.deadline!-now).toBe(CPU_ONLY_MS);
+  const p=await playCpuSnapshot(snap);
+  expect(p?.p_final.phase).toBe('finished');
+  const out=envVar('ENDZONE_ZB_PAYLOAD_OUT');if(out)writeFileSync(out,JSON.stringify(p));
  },60000);
 });

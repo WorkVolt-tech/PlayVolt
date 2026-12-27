@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZoneBowl fixture</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {ZoneBowl} from '../src/ZoneBowl.tsx';import {db} from '../src/db.ts';
+const you={id:'u',you:true,name:'Team B',color:'#123456',tier:2};
+const cpu=['Prairie Thunder','Coastal Mariners','Harbor City Ironclads','Riverside Mudcats','Northgate Wolves','Silver Creek Stallions','Valley Forge Minutemen'].map((n,i)=>({id:'t'+i,you:false,name:n,color:'#4a6b8a',tier:1+i%3}));
+const F=window.zbFixture={state:'none',calls:[],matches:[],failNext:null};
+function season(){
+ const standings=[you,...cpu].map((t,i)=>({team:t,seed:i+1,played:2,wins:2-Math.min(2,i>>1),losses:Math.min(2,i>>1),pf:40-i,pa:20+i}));
+ const fixtures=[{matchId:'f1',round:1,playoffRound:null,home:you,away:cpu[0],homeSeed:null,awaySeed:null,status:'settled',score:{home:24,away:10},yours:true,cpuMatchId:null},
+  {matchId:'f3',round:3,playoffRound:null,home:you,away:cpu[2],homeSeed:null,awaySeed:null,status:'scheduled',score:null,yours:true,cpuMatchId:null},
+  {matchId:'f4',round:3,playoffRound:null,home:cpu[3],away:cpu[4],homeSeed:null,awaySeed:null,status:'locked',score:null,yours:false,cpuMatchId:null},
+  {matchId:'f5',round:3,playoffRound:null,home:cpu[5],away:cpu[6],homeSeed:null,awaySeed:null,status:'settled',score:{home:17,away:14},yours:false,cpuMatchId:null}];
+ if(F.state==='complete')return {seasonId:'s1',status:'complete',round:9,coachTier:2,champion:you,standings,fixtures};
+ return {seasonId:'s1',status:'regular',round:3,coachTier:2,champion:null,standings,fixtures};
+}
+db.rpc=async (name,args)=>{
+ F.calls.push([name,args]);
+ if(F.failNext){const e=F.failNext;F.failNext=null;return {data:null,error:{code:'P0001',message:e}};}
+ if(name==='endzone_zb_overview')return {data:{season:F.state==='none'?null:season(),titles:F.state==='complete'?1:0,tier:2},error:null};
+ if(name==='endzone_zb_start'){F.state='regular';return {data:{seasonId:'s1'},error:null};}
+ if(name==='endzone_zb_play')return {data:{matchId:'cm-'+args.p_fixture,homeTeam:'Team B',awayTeam:'Harbor City Ironclads'},error:null};
+ return {data:null,error:{code:'PGRST202',message:'missing'}};
+};
+const lang=new URLSearchParams(location.search).get('lang')==='fr'?'fr':'en';
+createRoot(document.getElementById('root')).render(React.createElement(ZoneBowl,{lang,onMatch:m=>F.matches.push(m)}));
+</script></body></html>

@@ -103,3 +103,12 @@
    scrolls (Career's Manage players, a penalty decision on a small screen). */
 .online-game .online-actions>.field-views{position:sticky;bottom:0;z-index:2;background:#071525;box-shadow:0 -6px 10px #071525}
 .career-match section .online-choices{grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr))}
+
+/* Step 109: ZoneBowl season panel */
+.zonebowl .zb-table{width:100%;border-collapse:collapse;font-size:.85rem}
+.zonebowl .zb-table th,.zonebowl .zb-table td{padding:.2rem .3rem;text-align:left;border-bottom:1px solid rgba(255,255,255,.08)}
+.zonebowl .zb-table td:first-child,.zonebowl .zb-table th:first-child{width:1.6rem}
+.zonebowl .zb-in td:first-child{color:#35d3ff;font-weight:700}
+.zonebowl .zb-you td{font-weight:700}
+.zonebowl .zb-games{margin:.3rem 0;padding-left:1.1rem;font-size:.85rem;text-align:left}
+.zonebowl .zb-champion{font-size:1.05rem}

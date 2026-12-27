@@ -6,6 +6,8 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-27 | Agent | Step 109: the ZoneBowl season is a separate solo season (coach + 7 computer teams) instead of computer teams joining the coach-vs-coach league — that league is tied to franchises throughout (fixtures, standings, payroll rollover), so retrofitting it was riskier. Computer-vs-computer games are real engine matches started by the background runner (a play a second), not quick results; the coach is at home in his games; a game a computer team can't field is void (better seed through in the playoffs); top 4 make the playoffs. | AGENTS.md Step 109 |
+| 2026-12-27 | Owner | Step 109: computer teams fill a league so the coach can play for the ZoneBowl, then trophy, rings and prizes ("start working on your suggestions"). | AGENTS.md Step 109 |
 | 2026-12-27 | Owner | Step 108b: two computer teams per tier 1–8; only real coaches' teams can reach tiers 9 and 10. Agent call: tier = (starters' average rating − 52) / 3, and computer-team players stop growing at 78 so their teams stay at tier 8 or below. | AGENTS.md Step 108b |
 | 2026-12-27 | Agent | Step 108: computer matches give the coach and franchise 60% of a coach match's XP, +1 reputation on a win, and stay out of the league standings and the morale/chemistry/sponsor/ticket systems, so playing the computer helps you grow but cannot be farmed for league position or income; the coach's roster is not locked during a computer match (a player changed meanwhile is skipped at settlement). | AGENTS.md Step 108 |
 | 2026-12-27 | Owner | Step 108: computer-run teams to play while there are no other coaches ("Go for it"). | AGENTS.md Step 108 |

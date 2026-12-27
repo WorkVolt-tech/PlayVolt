@@ -446,3 +446,4 @@
 - 2026-12-27 — Step 108b: 8 more computer teams (two at every tier from 1 to 8). Your own team now shows its tier out of 10; computer teams top out at tier 8, so tiers 9 and 10 are for real teams only.
 - 2026-12-27 — Step 108c: 8 more computer teams — three at every tier from 1 to 8.
 - 2026-12-27 — Step 108d: fixed computer matches not starting.
+- 2026-12-27 — Step 109: ZoneBowl season. Start a season in Career against 7 computer teams near your tier: 7 weeks, then the top 4 play the semi-finals and the ZoneBowl final. The other teams' games are really played by the match engine (about 3 minutes each).

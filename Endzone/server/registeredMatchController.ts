@@ -49,6 +49,8 @@ export const CAREER_CHOICE_MS=45000;
  * With nobody following, the AI's calls go in after AUTOPLAY_MS instead of the full CAREER_CHOICE_MS; a coach who starts
  * following mid-countdown gets at least FOLLOW_GRACE_MS to make his call.
  */
+/** Step 109: a computer-vs-computer game nobody plays in runs a play a second (about 3 minutes a game). */
+export const CPU_ONLY_MS=1000;
 export const FOLLOW_WINDOW_MS=15000,AUTOPLAY_MS=4000,FOLLOW_GRACE_MS=20000,FOLLOW_REFRESH_MS=5000;
 type RoundJournal={round:number;choices:Choices;receipt:CareerReceipt};
 type MatchRecord={version:1;snapshot:LockedMatchRoster;session:CareerSession;pending:Choices;following?:Partial<Record<Team,number>>;athleteReplies?:AthleteReply[];discussions?:Discussion[];deadline?:number;rewardState:'in-progress'|'awaiting-settlement'|'settled'|'overtime-pending'|'roster-review'|'aborting'|'aborted'};
@@ -74,6 +76,7 @@ async function load(tx:CareerTransaction,matchId:string){
  return r;
 }
 function sideFor(r:MatchRecord,user:string):Team{
+ if(r.snapshot.cpu==='both')throw Error('MATCH_REQUIRED'); // nobody plays in a computer-vs-computer game
  if(user===r.snapshot.homeUser)return 'home';
  if(user===r.snapshot.awayUser&&r.snapshot.cpu!=='away')return 'away';
  throw Error('MATCH_REQUIRED');
@@ -104,11 +107,12 @@ export class RegisteredMatchController {
    }
    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
    const {session}=createRegisteredCareerSession(snapshot,seed);
-   await tx.put<MatchRecord>(key,{version:1,snapshot:structuredClone(snapshot),session,pending:{},deadline:this.now()+CAREER_CHOICE_MS,rewardState:rosterShortage(session.career.rosters).length?'roster-review':'in-progress'});
+   await tx.put<MatchRecord>(key,{version:1,snapshot:structuredClone(snapshot),session,pending:{},deadline:this.now()+(snapshot.cpu==='both'?CPU_ONLY_MS:CAREER_CHOICE_MS),rewardState:rosterShortage(session.career.rosters).length?'roster-review':'in-progress'});
   });
  }
  /** Full window while a coach is following, the short autoplay window when nobody is. */
  private nextDeadline(r:MatchRecord,now:number){
+  if(r.snapshot.cpu==='both')return now+CPU_ONLY_MS;
   const following=Object.values(r.following??{}).some(t=>t!==undefined&&now-t<FOLLOW_WINDOW_MS);
   return now+(following?CAREER_CHOICE_MS:AUTOPLAY_MS);
  }
@@ -208,7 +212,7 @@ export class RegisteredMatchController {
    const pending={...r.pending,[side]:{round:command.round,requestId:command.requestId,choice:command.choice,...(command.defensePackage?{defensePackage:command.defensePackage}:{})}};
    await tx.put(requestKey(side,command.requestId),pending[side]!);
    // Step 108: against a computer team, its coach AI calls at once (no waiting out the play clock).
-   const cpu=r.snapshot.cpu;
+   const cpu=r.snapshot.cpu==='away'?'away' as const:undefined;
    if(cpu&&cpu!==side&&!pending[cpu]){const ai=aiCalls(s,command.round,availableAttacks(s.football));pending[cpu]={round:command.round,requestId:'ai-'+cpu+'-'+command.round,choice:cpu===offense?ai.attack:ai.defense};}
    if(!pending.home||!pending.away){
     const next={...r,pending};await tx.put(key,next);return {...view(next,side),duplicate:false};

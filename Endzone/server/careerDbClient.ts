@@ -11,7 +11,8 @@ export class CareerDbClient{
  }
  async prepare(match:string,coach:string):Promise<LockedMatchRoster>{
   const r=await this.call('prepare',{p_match:match,p_coach:coach}) as LockedMatchRoster;
-  if(!r||r.matchId!==match||r.status!=='locked'||(r.homeUser!==coach&&r.awayUser!==coach))throw Error('INVALID_LOCKED_MATCH');
+  // A ZoneBowl computer-vs-computer game (cpu 'both') is run under its season's coach, who plays in neither team.
+  if(!r||r.matchId!==match||r.status!=='locked'||(r.homeUser!==coach&&r.awayUser!==coach&&r.cpu!=='both'))throw Error('INVALID_LOCKED_MATCH');
   return r;
  }
  async acknowledge(match:string,coach:string){const r=await this.call('ack',{p_match:match,p_coach:coach});if(typeof r!=='boolean')throw Error('BRIDGE_UNAVAILABLE');return r;}
@@ -19,6 +20,13 @@ export class CareerDbClient{
  /** Overdue league fixtures nobody started, with the coach ID the runtime prepares them under. */
  async leagueDue(limit:number):Promise<{matchId:string;coach:string}[]>{
   const r=await this.call('league-due',{p_limit:limit});
+  if(!Array.isArray(r))throw Error('BRIDGE_UNAVAILABLE');
+  const id=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+  return r.filter((x):x is {matchId:string;coach:string}=>!!x&&typeof x==='object'&&id.test((x as {matchId:string}).matchId)&&id.test((x as {coach:string}).coach)).slice(0,limit);
+ }
+ /** Step 109: ZoneBowl computer-vs-computer games of each season's open round. */
+ async zoneBowlDue(limit:number):Promise<{matchId:string;coach:string}[]>{
+  const r=await this.call('zb-due',{p_limit:limit});
   if(!Array.isArray(r))throw Error('BRIDGE_UNAVAILABLE');
   const id=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
   return r.filter((x):x is {matchId:string;coach:string}=>!!x&&typeof x==='object'&&id.test((x as {matchId:string}).matchId)&&id.test((x as {coach:string}).coach)).slice(0,limit);

@@ -7,7 +7,7 @@ const response=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-C
 const failure=(code:string,status:number)=>response({error:code},status);
 export async function careerBridge(req:Request,env:BridgeEnv,fetcher:typeof fetch=fetch):Promise<Response>{
  const url=new URL(req.url);
- if(req.method!=='POST'||url.hostname!=='endzone-db.internal'||!['/prepare','/ack','/settle','/abort-unplayed','/league-due','/league-advance'].includes(url.pathname))return failure('NOT_FOUND',404);
+ if(req.method!=='POST'||url.hostname!=='endzone-db.internal'||!['/prepare','/ack','/settle','/abort-unplayed','/league-due','/league-advance','/zb-due'].includes(url.pathname))return failure('NOT_FOUND',404);
  if(!env.ENDZONE_DB_SERVICE_KEY)return failure('BRIDGE_DISABLED',503);
  try{
   const reader=req.body?.getReader();if(!reader)return failure('INVALID_BODY',400);
@@ -18,10 +18,10 @@ export async function careerBridge(req:Request,env:BridgeEnv,fetcher:typeof fetc
   if(!input||typeof input!=='object')return failure('INVALID_BODY',400);
   let rpc:string;let args:Record<string,unknown>;
   // Background league runner: bounded batch sizes only, no match or account input.
-  if(url.pathname==='/league-due'||url.pathname==='/league-advance'){
-   const max=url.pathname==='/league-due'?50:100;
+  if(url.pathname==='/league-due'||url.pathname==='/league-advance'||url.pathname==='/zb-due'){
+   const max=url.pathname==='/league-advance'?100:50;
    if(!Number.isInteger(input.p_limit)||input.p_limit<1||input.p_limit>max)return failure('INVALID_BODY',400);
-   rpc=url.pathname==='/league-due'?'endzone_runtime_league_due':'endzone_runtime_league_advance';args={p_limit:input.p_limit};
+   rpc=url.pathname==='/league-due'?'endzone_runtime_league_due':url.pathname==='/zb-due'?'endzone_runtime_zb_due':'endzone_runtime_league_advance';args={p_limit:input.p_limit};
   }else if(!uuid(input.p_match))return failure('INVALID_BODY',400);
   else if(url.pathname==='/settle'){
    if(!input.p_final||!Array.isArray(input.p_players)||input.p_players.length<44||input.p_players.length>106)return failure('INVALID_BODY',400);

@@ -23,7 +23,7 @@ export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;st
  /** Personality per lineup player ID (Step 46): discipline, composure, temperament. */ personality?:Record<string,MatchPersonality>;
  /** Earned evolving traits per lineup player ID (Step 47); players without traits are omitted. */ evolving?:Record<string,EvolvingTrait[]>;
  /** Team chemistry 0–100 per side (Step 50), frozen at capture. */ chemistry?:Record<Team,number>;
- /** Step 108: the away side is a computer team (awayUser = its team ID); its coach AI calls its plays. */ cpu?:'away';cpuTeam?:{teamId:string;name:string;coach:string;color:string;tier:number}};
+ /** Step 108: the away side is a computer team (awayUser = its team ID); its coach AI calls its plays. */ cpu?:'away'|'both';cpuTeam?:{teamId:string;name:string;coach:string;color:string;tier:number}};
 export type PlayerBinding={id:string;team:Team;rosterUser:string;slot:number;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;healthRevision:number;progressionRevision:number|null};
 const number=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
 const integer=(x:unknown,min:number,max:number)=>number(x,min,max)&&Number.isSafeInteger(x);
@@ -44,7 +44,7 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
   if(!snapshot.personality||typeof snapshot.personality!=='object'||Array.isArray(snapshot.personality)||Object.entries(snapshot.personality).some(([k,v])=>!ids.has(k)||!validMatchPersonality(v)))throw Error('INVALID_PERSONALITY_SNAPSHOT');
  }
  if(!uuid(snapshot.matchId)||!uuid(snapshot.homeUser)||!uuid(snapshot.awayUser)||snapshot.homeUser===snapshot.awayUser||snapshot.status!=='locked')throw Error('INVALID_LOCKED_MATCH');
- if(snapshot.cpu!==undefined&&(snapshot.cpu!=='away'||snapshot.away.some(p=>p.contractId!==null)))throw Error('INVALID_LOCKED_MATCH');
+ if(snapshot.cpu!==undefined&&(!['away','both'].includes(snapshot.cpu)||snapshot.away.some(p=>p.contractId!==null)||snapshot.cpu==='both'&&snapshot.home.some(p=>p.contractId!==null)))throw Error('INVALID_LOCKED_MATCH');
  if(snapshot.sponsors!==undefined&&(!snapshot.sponsors||typeof snapshot.sponsors!=='object'||Array.isArray(snapshot.sponsors)||Object.entries(snapshot.sponsors).some(([side,brand])=>!['home','away'].includes(side)||brand!==null&&!MANUFACTURERS.some(m=>m.id===brand))))throw Error('INVALID_TEAM_SPONSOR');
  const rosters:CareerRoster={home:[],away:[]},bindings:PlayerBinding[]=[],athletes=new Set<string>(),contracts=new Set<string>();
  for(const team of ['home','away'] as const){

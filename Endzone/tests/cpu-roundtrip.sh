@@ -14,9 +14,27 @@ SQL
 )
 $P -c "select public.endzone_runtime_prepare('$M','$COACH')" > server/fixtures/cpu-snapshot.json
 $P -c "select public.endzone_runtime_ack('$M','$COACH')" >/dev/null
-ENDZONE_PAYLOAD_OUT=/tmp/endzone-cpu-payload.json npx vitest run server/cpuSnapshot.test.ts
+# Step 109: a ZoneBowl computer-vs-computer game — the season's first due game is prepared under the coach, played by
+# the server engine with both sides AI-coached, and settled into the season.
+S=$($P <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub','$COACH',false) \g /dev/null
+select public.endzone_zb_start('d9000000-0000-4000-8000-0000000000e2')->>'seasonId';
+SQL
+)
+Z=$($P -c "select public.endzone_runtime_zb_due(1)->0->>'matchId'")
+$P -c "select public.endzone_runtime_prepare('$Z','$COACH')" > server/fixtures/zb-snapshot.json
+$P -c "select public.endzone_runtime_ack('$Z','$COACH')" >/dev/null
+# Both snapshots are made; the server engine plays both matches.
+ENDZONE_PAYLOAD_OUT=/tmp/endzone-cpu-payload.json ENDZONE_ZB_PAYLOAD_OUT=/tmp/endzone-zb-payload.json npx vitest run server/cpuSnapshot.test.ts
 node -e "const p=require('/tmp/endzone-cpu-payload.json');const q=s=>JSON.stringify(s).replace(/'/g,\"''\");console.log(\"select public.endzone_runtime_settle('$M','\"+q(p.p_final)+\"'::jsonb,'\"+q(p.p_players)+\"'::jsonb);\")" > /tmp/endzone-cpu-settle.sql
 test "$($P -f /tmp/endzone-cpu-settle.sql)" = "t"
 test "$($P -c "select status from endzone_private.endzone_cpu_matches where match_id='$M'")" = "settled"
 test "$($P -c "select count(*) from public.endzone_roster_players where user_id='$COACH' and xp>0")" -ge 22
 echo "Computer match round trip passed"
+node -e "const p=require('/tmp/endzone-zb-payload.json');const q=s=>JSON.stringify(s).replace(/'/g,\"''\");console.log(\"select public.endzone_runtime_settle('$Z','\"+q(p.p_final)+\"'::jsonb,'\"+q(p.p_players)+\"'::jsonb);\")" > /tmp/endzone-zb-settle.sql
+test "$($P -f /tmp/endzone-zb-settle.sql)" = "t"
+test "$($P -c "select status from endzone_private.endzone_zb_fixtures where match_id='$Z'")" = "settled"
+test "$($P -c "select count(*) from endzone_private.endzone_cpu_players p join endzone_private.endzone_zb_fixtures f on p.team_id in(f.home_id,f.away_id) where f.match_id='$Z' and p.xp>0")" -ge 44
+test "$($P -c "select jsonb_array_length(public.endzone_runtime_zb_due(50))")" = "2"
+echo "ZoneBowl computer game round trip passed"
