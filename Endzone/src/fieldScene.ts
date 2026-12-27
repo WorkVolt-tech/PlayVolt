@@ -11,6 +11,7 @@ import type {PresentationFrame} from './playback';
 import {FIELD_WIDTH,FORWARD_DIVE_TICKS} from '../shared/simulation';
 import {direction,type Match,type Team} from '../shared/football';
 import {cameraCenter,playerKey} from './watchCamera';
+import type {RouteOverlay} from './routeOverlay';
 import {quarterbackPocketPose,quarterbackThrowPose,quarterbackReleasePoint} from './quarterbackMotion';
 import {facingAngle,blockLimbs,carrierDivePose,diveCatchPose,runLimbs,skinForPlayer,swimLimbs,type ArmPose,type LegPose,type XY} from './athleteMotion';
 
@@ -33,9 +34,11 @@ export type FieldScene={
  sponsors:{side:Team;id:ManufacturerId;name:string}[];
  athletes:AthleteSpec[];
  ball:FreeBall;
+ /** Step 97: route overlay (paths run since the snap, ball flights), when the coach turned it on. */
+ routes?:RouteOverlay;
 };
 
-export function describeField(frame:PresentationFrame,match:Match,full:boolean,followKey?:string,sponsors?:Partial<Record<Team,ManufacturerId|null>>):FieldScene{
+export function describeField(frame:PresentationFrame,match:Match,full:boolean,followKey?:string,sponsors?:Partial<Record<Team,ManufacturerId|null>>,routes?:RouteOverlay):FieldScene{
  const length=full?120:62,center=cameraCenter(frame,full,followKey);
  const left=full?-10:center-length/2;
  const ballView=ballPerspective(frame.ball);
@@ -183,6 +186,6 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
  if(!frame.players.some(p=>p.id===frame.ball.holder))ball.glyph={x:displayBall.x,y:displayBall.y-ballView.offset*releaseBlend,scale:.83+(ballView.scale-.83)*releaseBlend,flight:frame.ball.flight&&releaseBlend>.15};
  if(frame.ball.loose)ball.loose={x:frame.ball.x,y:frame.ball.y,r:1.1+.4*Math.abs(Math.sin(frame.tick))};
  const boards=(['home','away'] as const).flatMap(side=>{const brand=MANUFACTURERS.find(m=>m.id===sponsors?.[side]);return brand?[{side,id:brand.id,name:brand.name}]:[];});
- return {camera:{left,length},lineOfScrimmage:match.ball,lineToGain:match.lineToGain,sponsors:boards,athletes,ball};
+ return {camera:{left,length},lineOfScrimmage:match.ball,lineToGain:match.lineToGain,sponsors:boards,athletes,ball,...(routes?{routes}:{})};
 }
 export {FIELD_WIDTH};

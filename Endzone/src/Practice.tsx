@@ -3,6 +3,7 @@ import {availableDefenses,TICK_SECONDS,type Defense,type Replay} from '../shared
 import {simulatePlay,availableAttacks,canPlay,type Attack} from '../shared/specialTeams';
 import {settle,yardsToGo,penaltyOptions,settlePenalty,opponent,type Settlement,type Match} from '../shared/football';
 import {exhibitionStart} from '../shared/exhibitionScenario';
+import {routeTrails,useRouteToggle} from './routeOverlay';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
 import {usePlayContinuity} from './usePlayContinuity';
 import {Field} from './Field';
@@ -58,7 +59,11 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const done=Boolean(run&&tick>=last);
  const nextSpot=touchbackReadyField(run?.settlement,done);
  const replayTick=tick-flow.lead;
- const frame=run?(flow.shiftFrame(tick)??(done?flow.reset??nextSpot?.frame:null)??samplePresentationFrame(run.replay.frames,replayTick,run.replay.events)):initialPresentationFrame(current);
+ const sampled=run?samplePresentationFrame(run.replay.frames,replayTick,run.replay.events):null;
+ const frame=run?(flow.shiftFrame(tick)??(done?flow.reset??nextSpot?.frame:null)??sampled!):initialPresentationFrame(current);
+ // Step 97: the route overlay shows only while the replay itself is on screen (not the walk back to the huddle).
+ const [routesOn,toggleRoutes]=useRouteToggle();
+ const routes=routesOn&&run&&frame===sampled?routeTrails(run.replay.frames,replayTick):undefined;
  flow.show(frame);
  const penalty=run?.replay.result.kind==='penalty'?run.replay.result:null;
  const options=done&&run&&penalty&&!run.decision?penaltyOptions(run.before,penalty):null;
@@ -99,12 +104,12 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   return()=>{clearInterval(timer);deadline.current=null;};
  },[locked,seriesEnded,display.playNumber,autoplay]);
  return <div className="practice">
-  <div className="practice-heading"><button onClick={onBack}>{t.back}</button><strong>{t.title}</strong><button onClick={()=>setFull(v=>!v)} aria-pressed={full}>{full?t.follow:t.full}</button></div>
+  <div className="practice-heading"><button onClick={onBack}>{t.back}</button><strong>{t.title}</strong><span className="field-views"><button onClick={toggleRoutes} aria-pressed={routesOn}>{t.routes}</button><button onClick={()=>setFull(v=>!v)} aria-pressed={full}>{full?t.follow:t.full}</button></span></div>
   <div className="practice-score"><span>{t.home} <b>{display.score.home}</b></span><span>{periodLabel(display)} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {t.away}</span></div>
   <div className="practice-status"><span>{t.down} {display.down} · {t.toGo} {Math.ceil(yardsToGo(display))}</span><span>{t.ball} {Math.round(display.ball)} {t.yard}</span></div>
   {/* Owner report 2026-12-21: once the play is over (and no penalty decision is pending) the line of scrimmage and the
       first-down line move to the new spot with the ball, during the huddle — not at the next snap. */}
-  <Field frame={frame} match={nextSpot?.match??(run?(done&&!pendingPenalty?run.settlement.match:run.before):current)} full={full} label={t.field}/>
+  <Field frame={frame} match={nextSpot?.match??(run?(done&&!pendingPenalty?run.settlement.match:run.before):current)} full={full} label={t.field} routes={routes}/>
   {shownFoul&&<div role="status" style={{background:'#f5d34d',color:'#191919',borderRadius:6,padding:'6px 10px',fontWeight:700,fontSize:13,lineHeight:1.3}}>{penaltyAnnouncement(lang,shownFoul)}</div>}
   <div className="practice-event" role="status">{pending?(lang==='en'?'Awaiting penalty decision':'Décision sur la pénalité en attente'):done&&run?outcomeCopy[lang][run.settlement.outcome]+' · '+eventCopy[lang][run.replay.endReason]:lastEvent?eventCopy[lang][lastEvent.kind]:t.ready}</div>
   {pending&&options?.declined&&penalty&&<section aria-label={lang==='en'?'Penalty decision':'Décision sur la pénalité'} style={{display:'grid',gap:6}}>

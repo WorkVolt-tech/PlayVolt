@@ -7,7 +7,7 @@ import Phaser from 'phaser';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {FIELD_WIDTH} from '../../shared/simulation';
-import {FieldBackdrop} from '../Field';
+import {FieldBackdrop,ROUTE_STYLE} from '../Field';
 import type {AthleteSpec,FieldScene} from '../fieldScene';
 import type {ArtPack,BodyView} from '../art/artPack';
 import {vectorPack} from '../art/vectorPack';
@@ -28,6 +28,18 @@ const LABEL_RES=32;
 function dashedLine(g:Phaser.GameObjects.Graphics,x:number,y0:number,y1:number,dash:number,gap:number){
  for(let y=y0;y<y1;y+=dash+gap)g.lineBetween(x,y,x,Math.min(y1,y+dash));
 }
+/** A path with round joins and ends: segments plus a dot at every point (Graphics has no line joins). */
+function polyline(g:Phaser.GameObjects.Graphics,points:{x:number;y:number}[],width:number,color:number,alpha:number){
+ g.lineStyle(width,color,alpha);g.beginPath();g.moveTo(points[0].x,points[0].y);for(const p of points.slice(1))g.lineTo(p.x,p.y);g.strokePath();
+ g.fillStyle(color,alpha);g.fillCircle(points[0].x,points[0].y,width/2);g.fillCircle(points.at(-1)!.x,points.at(-1)!.y,width/2);
+}
+function dashedPolyline(g:Phaser.GameObjects.Graphics,points:{x:number;y:number}[],dash:number,gap:number){
+ let on=true,left=dash;
+ for(let i=1;i<points.length;i++){
+  let ax=points[i-1].x,ay=points[i-1].y;const bx=points[i].x,by=points[i].y;let len=Math.hypot(bx-ax,by-ay);
+  while(len>1e-6){const step=Math.min(left,len),t=step/len,cx=ax+(bx-ax)*t,cy=ay+(by-ay)*t;if(on)g.lineBetween(ax,ay,cx,cy);ax=cx;ay=cy;len-=step;left-=step;if(left<=1e-6){on=!on;left=on?dash:gap;}}
+ }
+}
 function dashedCircle(g:Phaser.GameObjects.Graphics,x:number,y:number,r:number,dash:number,gap:number){
  const total=2*Math.PI*r;let s=0;
  while(s<total){const a0=s/r,a1=Math.min(total,s+dash)/r;g.beginPath();g.arc(x,y,r,a0,a1);g.strokePath();s+=dash+gap;}
@@ -44,7 +56,7 @@ function football(g:Phaser.GameObjects.Graphics,x:number,y:number,scale:number,f
 export class FieldGameScene extends Phaser.Scene{
  private latest:FieldScene|null=null;private drawn:FieldScene|null=null;
  private backdrop?:Phaser.GameObjects.Image;private backdropKey='';
- private markers!:Phaser.GameObjects.Graphics;private border!:Phaser.GameObjects.Graphics;private ballLayer!:Phaser.GameObjects.Graphics;
+ private markers!:Phaser.GameObjects.Graphics;private routeLayer!:Phaser.GameObjects.Graphics;private border!:Phaser.GameObjects.Graphics;private ballLayer!:Phaser.GameObjects.Graphics;
  private bang!:Phaser.GameObjects.Text;
  private athletes=new Map<string,AthleteView>();
  private pack:ArtPack=vectorPack;
@@ -54,7 +66,7 @@ export class FieldGameScene extends Phaser.Scene{
  show(scene:FieldScene,dpr:number){this.latest=scene;this.dpr=dpr;}
  preload(){this.pack.preload?.(this);}
  create(){
-  this.markers=this.add.graphics().setDepth(1);this.border=this.add.graphics().setDepth(2);
+  this.markers=this.add.graphics().setDepth(1);this.routeLayer=this.add.graphics().setDepth(2.5);this.border=this.add.graphics().setDepth(2);
   this.ballLayer=this.add.graphics().setDepth(4);
   this.bang=this.add.text(0,0,'!',{fontFamily:FONT,fontSize:`${1.1*LABEL_RES}px`,fontStyle:'bold',color:'#fff2b3',stroke:'#183128',strokeThickness:.14*LABEL_RES}).setOrigin(.5,1).setScale(1/LABEL_RES).setDepth(5).setVisible(false);
   this.border.lineStyle(.28,0xe8f9e8,1).strokeRect(0,0,100,FIELD_WIDTH);
@@ -110,6 +122,14 @@ export class FieldGameScene extends Phaser.Scene{
   const m=this.markers.clear();
   m.lineStyle(.3,hex('#4dd9ff'),1);dashedLine(m,s.lineOfScrimmage,0,FIELD_WIDTH,1,.6);
   m.lineStyle(.35,hex('#ffda49'),1);m.lineBetween(s.lineToGain,0,s.lineToGain,FIELD_WIDTH);
+  // Step 97: route overlay, between the field border and the athletes (as in the SVG field).
+  const rl=this.routeLayer.clear();
+  if(s.routes){
+   const {path,flight}=ROUTE_STYLE;
+   rl.lineStyle(path.width,hex(path.color),path.opacity);
+   for(const r of s.routes.paths)polyline(rl,r.points,path.width,hex(path.color),path.opacity);
+   for(const l of s.routes.flights){rl.lineStyle(flight.width,hex(flight.color),flight.opacity);dashedPolyline(rl,l,flight.dash,flight.gap);}
+  }
   const seen=new Set<string>();
   s.athletes.forEach((a,i)=>{
    seen.add(a.id);const v=this.athleteView(a);

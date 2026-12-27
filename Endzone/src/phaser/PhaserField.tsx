@@ -18,7 +18,7 @@ export default function PhaserField({scene,label}:{scene:FieldScene;label:string
  },[]);
  useEffect(()=>{const g=game.current;if(g)g.scene.show(scene,g.dpr);});
  return <div className="endzone-field endzone-field-phaser" role="img" aria-label={label} data-renderer="phaser" ref={host}>
-  <svg className="endzone-field-probe" aria-hidden="true" focusable="false">
+  <svg className="endzone-field-probe" aria-hidden="true" focusable="false" data-routes={scene.routes?scene.routes.paths.length+scene.routes.flights.length:undefined}>
    <line x1={scene.lineOfScrimmage} x2={scene.lineOfScrimmage} y1="0" y2={FIELD_WIDTH} stroke="#4dd9ff"/>
    <line x1={scene.lineToGain} x2={scene.lineToGain} y1="0" y2={FIELD_WIDTH} stroke="#ffda49"/>
    {scene.athletes.map(a=><g key={a.id} data-athlete={a.id} data-carrier-dive={a.kind==='carrier-dive'?(a.land?'land':'launch'):undefined} data-qb-motion={a.kind==='upright'?a.qbStage:undefined} transform={`translate(${a.x} ${a.y})`}/>)}

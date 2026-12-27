@@ -72,3 +72,4 @@
 .practice-form input,.practice-form select{min-height:36px}
 
 .endzone-field-phaser{position:relative;overflow:hidden}.endzone-field-phaser canvas{position:absolute;inset:0;display:block}.endzone-field-probe{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.field-views{display:flex;gap:6px;flex-shrink:0}

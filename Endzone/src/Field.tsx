@@ -1,5 +1,6 @@
 import React,{Suspense,lazy,useState} from 'react';
 import {chosenRenderer} from './fieldRenderer';
+import type {RouteOverlay} from './routeOverlay';
 import {MANUFACTURER_MARKS} from '../shared/manufacturerMarks';
 import type {ManufacturerId} from '../shared/equipment';
 import type {PresentationFrame} from './playback';
@@ -98,6 +99,16 @@ export function FieldBackdrop({sponsors}:{sponsors:FieldScene['sponsors']}){
   <g fill="none" stroke="#ffdc69" strokeWidth=".45"><path d={'M-9 '+(FIELD_WIDTH/2-3.1)+'v6.2 M-9 '+FIELD_WIDTH/2+'h-1 M109 '+(FIELD_WIDTH/2-3.1)+'v6.2 M109 '+FIELD_WIDTH/2+'h1'}/></g>
  </>;
 }
+/** Step 97: route overlay colours and widths, shared with the Phaser field. */
+export const ROUTE_STYLE={path:{color:'#9be8ff',width:.24,opacity:.62},flight:{color:'#ffda49',width:.2,opacity:.85,dash:.6,gap:.4}} as const;
+const pts=(l:{x:number;y:number}[])=>l.map(p=>`${+p.x.toFixed(2)},${+p.y.toFixed(2)}`).join(' ');
+function RoutesSvg({routes}:{routes:NonNullable<FieldScene['routes']>}){
+ const {path,flight}=ROUTE_STYLE;
+ return <g className="endzone-routes" data-routes={routes.paths.length+routes.flights.length}>
+  {routes.paths.map(r=><polyline key={r.id} data-route={r.id} points={pts(r.points)} fill="none" stroke={path.color} strokeWidth={path.width} strokeOpacity={path.opacity} strokeLinecap="round" strokeLinejoin="round"/>)}
+  {routes.flights.map((l,i)=><polyline key={i} data-flight={i} points={pts(l)} fill="none" stroke={flight.color} strokeWidth={flight.width} strokeOpacity={flight.opacity} strokeDasharray={`${flight.dash} ${flight.gap}`} strokeLinecap="round"/>)}
+ </g>;
+}
 /** The SVG renderer: draws a scene description. */
 export function FieldSvg({scene,label}:{scene:FieldScene;label:string}){
  const {left,length}=scene.camera,b=scene.ball;
@@ -107,6 +118,7 @@ export function FieldSvg({scene,label}:{scene:FieldScene;label:string}){
   <line x1={scene.lineOfScrimmage} x2={scene.lineOfScrimmage} y1="0" y2={FIELD_WIDTH} stroke="#4dd9ff" strokeWidth=".3" strokeDasharray="1 .6"/>
   <line x1={scene.lineToGain} x2={scene.lineToGain} y1="0" y2={FIELD_WIDTH} stroke="#ffda49" strokeWidth=".35"/>
   <rect x="0" y="0" width="100" height={FIELD_WIDTH} fill="none" stroke="#e8f9e8" strokeWidth=".28"/>
+  {scene.routes&&<RoutesSvg routes={scene.routes}/>}
   {scene.athletes.map(a=><AthleteSvg key={a.id} a={a}/>)}
   {b.shadow&&<ellipse cx={b.shadow.x} cy={b.shadow.y} rx={b.shadow.rx} ry={b.shadow.ry} fill="#102b1d" opacity={b.shadow.opacity}/>}
   {b.glyph&&<g transform={`translate(${b.glyph.x} ${b.glyph.y})`}><FootballGlyph scale={b.glyph.scale} flight={b.glyph.flight}/></g>}
@@ -114,9 +126,9 @@ export function FieldSvg({scene,label}:{scene:FieldScene;label:string}){
  </svg>;
 }
 const PhaserField=lazy(()=>import('./phaser/PhaserField'));
-export function Field({frame,match,full,label,followKey,sponsors}:{frame:PresentationFrame;match:Match;full:boolean;label:string;followKey?:string;sponsors?:Partial<Record<Team,ManufacturerId|null>>}){
+export function Field({frame,match,full,label,followKey,sponsors,routes}:{frame:PresentationFrame;match:Match;full:boolean;label:string;followKey?:string;sponsors?:Partial<Record<Team,ManufacturerId|null>>;routes?:RouteOverlay}){
  const [renderer]=useState(chosenRenderer);
- const scene=describeField(frame,match,full,followKey,sponsors);
+ const scene=describeField(frame,match,full,followKey,sponsors,routes);
  if(renderer==='phaser')return <Suspense fallback={<FieldSvg scene={scene} label={label}/>}><PhaserField scene={scene} label={label}/></Suspense>;
  return <FieldSvg scene={scene} label={label}/>;
 }
