@@ -1,0 +1,121 @@
+.tv, .phone-arcade {
+  --arcade-cyan: #78f6ff;
+  --arcade-pink: #ff83d8;
+  --arcade-gold: #ffe18b;
+  --arcade-face: #080d22;
+  --arcade-panel: #141932;
+  --arcade-rim: #4c5c94;
+}
+
+/* The phone uses the TV's arcade colors around the controls and status. */
+.phone-arcade {
+  background:
+    radial-gradient(ellipse 100% 320px at 0 0, #16435775, transparent),
+    radial-gradient(ellipse 100% 320px at 100% 0, #49265078, transparent),
+    linear-gradient(#707acd0e 1px, transparent 1px),
+    linear-gradient(90deg, #707acd0e 1px, transparent 1px),
+    var(--arcade-face);
+  background-size: auto, auto, 28px 28px, 28px 28px, auto;
+}
+
+.phone-arcade .topbar {
+  background: linear-gradient(90deg, var(--arcade-cyan), #b38cff 52%, var(--arcade-pink))
+    left bottom 9px / 100% 1px no-repeat;
+}
+
+.phone-arcade .topbar .brand {
+  text-shadow: 0 0 12px #57dff877;
+}
+
+.phone-arcade .topbar .brand span {
+  color: var(--arcade-pink);
+  text-shadow: 0 0 11px #ff66d266;
+}
+
+.phone-arcade .match-room-code strong,
+.phone-arcade .match-meta > div > span,
+.phone-arcade .rally-heading .eyebrow,
+.phone-arcade .solo-game-head .eyebrow {
+  color: var(--arcade-cyan);
+}
+
+.phone-arcade .match-room-code strong,
+.phone-arcade .timer,
+.phone-arcade .solo-score,
+.phone-arcade .rally-stage-line [role="timer"] {
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 9px #56ecfb50;
+}
+
+.phone-arcade .timer,
+.phone-arcade .solo-score,
+.phone-arcade .rally-stage-line [role="timer"] {
+  border-color: #4c9bac;
+  background: #0a2637;
+  color: var(--arcade-cyan);
+}
+
+.phone-arcade .timer.urgent {
+  border-color: #f871aa;
+  background: #301934;
+  color: #ffabd0;
+  text-shadow: 0 0 9px #f75b9c55;
+}
+
+.phone-arcade .view-tabs,
+.phone-arcade .guess-panel .color-choice {
+  border-color: #52649b;
+  background: #131c38;
+}
+
+.phone-arcade .view-tab.active,
+.phone-arcade .primary-btn {
+  background: linear-gradient(115deg, #34388e, #752c92);
+  color: #fff;
+  box-shadow: inset 0 1px 0 #b1b8ff88, 0 0 12px #7453c43d;
+}
+
+.phone-arcade .primary-btn:disabled { box-shadow: none; }
+
+.phone-arcade .guess-dock {
+  border-top-color: #5a80a5;
+  background: linear-gradient(180deg, #182543, #11162f);
+  box-shadow: inset 0 1px 0 #78f6ff44;
+}
+
+.phone-arcade .guess-panel .color-choice:hover,
+.phone-arcade .guess-panel .color-choice:focus-visible {
+  border-color: var(--color);
+  box-shadow: inset 0 0 0 1px var(--color);
+}
+
+.phone-arcade .code-row.current .code-slot.selected {
+  outline-color: var(--arcade-cyan);
+}
+
+.phone-arcade .code-board .attempt-number { font-variant-numeric: tabular-nums; }
+
+.phone-arcade .board-screen {
+  background:
+    radial-gradient(ellipse at 0 0, #153e56, transparent 58%),
+    radial-gradient(ellipse at 100% 0, #442050, transparent 55%),
+    var(--arcade-face);
+}
+
+.phone-arcade .status-pill {
+  border-color: #4c9bac;
+  background: #0a2637;
+  color: var(--arcade-cyan);
+}
+
+.phone-arcade .status-pill.done,
+.phone-arcade .wins-badge.leads {
+  border-color: #b38a4d;
+  background: #392b13;
+  color: var(--arcade-gold);
+}
+
+.phone-arcade .finish-panel.has-winner,
+.phone-arcade .winner-banner.has-winner {
+  box-shadow: inset 0 2px 0 #ffe18b7a, 0 0 22px #ffd06730;
+}

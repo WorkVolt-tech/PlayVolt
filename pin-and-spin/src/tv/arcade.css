@@ -1,10 +1,4 @@
 .tv {
-  --arcade-cyan: #78f6ff;
-  --arcade-pink: #ff83d8;
-  --arcade-gold: #ffe18b;
-  --arcade-face: #080d22;
-  --arcade-panel: #141932;
-  --arcade-rim: #4c5c94;
   background: var(--arcade-face);
   isolation: isolate;
 }
