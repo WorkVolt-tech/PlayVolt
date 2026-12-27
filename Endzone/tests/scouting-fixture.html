@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scouting fixture</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {ScoutingReport} from '../src/ScoutingReport.tsx';import {db} from '../src/db.ts';
+const prospect=(id,position,name,rarity,rating,growth)=>({id,position,name,skinTone:'#c98c60',age:22,rating,rarity,stats:{speed:rating+6,acceleration:rating+4,strength:rating-6,skill:rating+1},growth,askingCents:900000000,signed:false,signedSlot:null});
+const S=window.scoutingFixture={signs:[],failNext:null,report:{week:'2026-12-21',nextWeek:'2026-12-28',profile:{scouting:50,level:1,talentSpotter:0,potentialReader:0,hiddenGem:0,internationalScout:0,department:1,academy:1,count:3,seesGrowth:false,legendaryUnlocked:false,odds:{rare:15,epic:2,legendary:0},ageRange:[20,29]},
+ prospects:[prospect('p1','WR','Jalen Cross','epic',72,null),prospect('p2','OL','Owen Hart','common',55,null),prospect('p3','CB','Kai Reed','rare',64,null)]}};
+db.rpc=async (name,args)=>{
+ if(name==='endzone_scouting_report')return {data:S.report,error:null};
+ if(name==='endzone_sign_prospect'){S.signs.push(args);if(S.failNext){const e=S.failNext;S.failNext=null;return {data:null,error:{code:'P0001',message:e}};}
+  const p=S.report.prospects.find(x=>x.id===args.p_prospect);p.signed=true;p.signedSlot=args.p_slot;return {data:{name:p.name,replaced:'Old Receiver',slot:args.p_slot},error:null};}
+ return {data:null,error:{code:'PGRST202',message:'missing'}};
+};
+const lang=new URLSearchParams(location.search).get('lang')==='fr'?'fr':'en';
+const players=[{slot:7,name:'Old Receiver',position:'WR',salaryCents:500000000,rating:62},{slot:8,name:'Real Athlete',position:'WR',salaryCents:800000000,human:true},{slot:12,name:'Big Line',position:'OL',salaryCents:300000000,rating:60}];
+window.changes=0;
+createRoot(document.getElementById('root')).render(React.createElement(ScoutingReport,{lang,players,revision:4,onChanged:()=>{window.changes++;}}));
+</script></body></html>

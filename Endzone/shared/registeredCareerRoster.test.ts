@@ -211,4 +211,14 @@ it('applies frozen team chemistry as a bounded execution bonus per side (Step 50
   for(const bad of [{home:50},{home:50,away:101},{home:50,away:5.5},{home:50,away:50,extra:1}])
    expect(()=>adaptLockedRoster({...fixture(),chemistry:bad as never})).toThrow('INVALID_CHEMISTRY_SNAPSHOT');
  });
+ it('Step 106: a scouted computer player plays with his own stat profile',()=>{
+  const snap=fixture(),wr=snap.home.find(p=>p.position==='WR'&&p.depth===1)!;
+  const plain=createRegisteredCareerSession(fixture(),1).session.career.rosters.home.find(p=>p.id===wr.id)!.ratings;
+  wr.aiStats={speed:9,acceleration:5,strength:-7,skill:1};
+  const r=createRegisteredCareerSession(snap,1).session.career.rosters.home.find(p=>p.id===wr.id)!.ratings;
+  expect(r.speed).toBe(plain.speed+9);expect(r.acceleration).toBe(plain.acceleration+5);expect(r.strength).toBe(plain.strength-7);expect(r.skill).toBe(plain.skill+1);
+  for(const bad of [{speed:16,acceleration:0,strength:0,skill:0},{speed:1,acceleration:0,strength:0},{speed:1.5,acceleration:0,strength:0,skill:0}]){
+   const s=fixture();s.home.find(p=>p.id===wr.id)!.aiStats=bad as never;expect(()=>createRegisteredCareerSession(s,1)).toThrow('INVALID_AI_BINDING');
+  }
+ });
 });

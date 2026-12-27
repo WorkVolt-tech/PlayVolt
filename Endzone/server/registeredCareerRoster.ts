@@ -16,7 +16,8 @@ import {validBehaviorProgress,validCoachRelationship,type BehaviorProgress,type 
 import {validLeadership,type LeadershipProfile,leadershipRank} from '../shared/coachDiscipline';
 import type {StaffSupport} from '../shared/staff';
 import type {Team} from '../shared/football';
-export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;age?:number;rating:number|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null;specialization?:number|null;specializationRank?:number|null;equipment?:unknown;aiSponsorGear?:unknown;aiOwnedGear?:unknown;aiName?:string|null;aiSkinTone?:string|null;aiLifestyle?:{personality:Personality;inputs:LifestyleInputs}|null;lifestyle?:{personality:Personality;inputs:LifestyleInputs}|null};
+export type AiStatOffsets={speed:number;acceleration:number;strength:number;skill:number};
+export type LockedPlayer={id:string;rosterUser:string;slot:number;position:Position;depth:number;age?:number;rating:number|null;/** Step 106: a scouted computer player's stat profile (offsets around his rating); null for older players. */aiStats?:AiStatOffsets|null;contractId:string|null;athleteUser:string|null;athleteSlot:number|null;attributes:Record<string,number>|null;trait:Trait|null;progressionRevision:number|null;health:Health;healthRevision:number;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;skills?:MatchSkills|null;level?:number|null;specialization?:number|null;specializationRank?:number|null;equipment?:unknown;aiSponsorGear?:unknown;aiOwnedGear?:unknown;aiName?:string|null;aiSkinTone?:string|null;aiLifestyle?:{personality:Personality;inputs:LifestyleInputs}|null;lifestyle?:{personality:Personality;inputs:LifestyleInputs}|null};
 export type LockedMatchRoster={matchId:string;homeUser:string;awayUser:string;status:'locked'|'settled'|'aborted';home:LockedPlayer[];away:LockedPlayer[];sponsors?:Partial<Record<Team,ManufacturerId|null>>;support?:Record<Team,StaffSupport>;leadership?:Record<Team,LeadershipProfile>;
  /** Persistent morale per lineup player ID (Step 44), frozen at capture. */ morale?:Record<string,number>;
  /** Personality per lineup player ID (Step 46): discipline, composure, temperament. */ personality?:Record<string,MatchPersonality>;
@@ -55,10 +56,13 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
    if(p.contractId===null){
     if(p.equipment!=null||p.specialization!=null||p.specializationRank!=null||p.skills!=null||p.athleteUser!==null||p.athleteSlot!==null||p.attributes!==null||p.trait!==null||p.progressionRevision!==null||!number(p.rating,1,100))throw Error('INVALID_AI_BINDING');
     const rating=p.rating!;
+    // Step 106: a scouted computer player's own stat profile; older computer players have none (all stats = rating).
+    if(p.aiStats!=null&&!validAiStats(p.aiStats))throw Error('INVALID_AI_BINDING');
+    const o=p.aiStats??{speed:0,acceleration:0,strength:0,skill:0};
     const gear=aiMatchGear(p.position,rating,p.aiSponsorGear,p.aiOwnedGear),b=gear.bonuses;
-    const cap=(value:number)=>Math.min(100,value);
+    const cap=(value:number)=>Math.max(1,Math.min(100,value));
     const skillBonus=skillKeys[p.position].reduce((n,k)=>n+(b[k]??0),0)/skillKeys[p.position].length;
-    player={id:p.id,position:p.position,depth:p.depth,appearance:gear.appearance,ratings:{speed:cap(rating+(b.speed??0)),acceleration:cap(rating+(b.acceleration??b.agility??b.reaction??b.footwork??b.speed??0)),strength:cap(rating+(p.position==='K'||p.position==='P'?b.kickPower??0:p.position==='QB'?b.throwPower??0:b.strength??0)),skill:cap(rating+skillBonus+(b.intelligence??0)*.5),discipline:cap(70+(b.discipline??0)),composure:cap(70+(b.composure??0)+(b.confidence??0)*.5),catching:cap(rating+(b.catching??0)),jumping:cap(rating+(b.jumping??0)),interception:cap(rating+(b.interception??0)),agility:cap(rating+(b.agility??0)),power:cap(rating+(b.power??0)),ballSecurity:cap(rating+(b.ballSecurity??0)),elusiveness:cap(rating+(b.elusiveness??0))},stamina:cap(50+(b.stamina??0)),durability:cap(50+(b.durability??0)),health:structuredClone(p.health)};
+    player={id:p.id,position:p.position,depth:p.depth,appearance:gear.appearance,ratings:{speed:cap(rating+o.speed+(b.speed??0)),acceleration:cap(rating+o.acceleration+(b.acceleration??b.agility??b.reaction??b.footwork??b.speed??0)),strength:cap(rating+o.strength+(p.position==='K'||p.position==='P'?b.kickPower??0:p.position==='QB'?b.throwPower??0:b.strength??0)),skill:cap(rating+o.skill+skillBonus+(b.intelligence??0)*.5),discipline:cap(70+(b.discipline??0)),composure:cap(70+(b.composure??0)+(b.confidence??0)*.5),catching:cap(rating+(b.catching??0)),jumping:cap(rating+(b.jumping??0)),interception:cap(rating+(b.interception??0)),agility:cap(rating+(b.agility??0)),power:cap(rating+(b.power??0)),ballSecurity:cap(rating+(b.ballSecurity??0)),elusiveness:cap(rating+(b.elusiveness??0))},stamina:cap(50+(b.stamina??0)),durability:cap(50+(b.durability??0)),health:structuredClone(p.health)};
    }else{
     if(p.aiSponsorGear!=null||p.aiOwnedGear!=null||p.aiLifestyle!=null||!uuid(p.contractId)||!uuid(p.athleteUser)||!integer(p.athleteSlot,1,3)||p.rating!==null||!p.attributes||!integer(p.progressionRevision,0,Number.MAX_SAFE_INTEGER)||p.trait!==null&&!TRAITS.includes(p.trait))throw Error('INVALID_ATHLETE_BINDING');
     const identity=p.athleteUser+':'+p.athleteSlot;
@@ -139,4 +143,9 @@ export function createRegisteredCareerSession(snapshot:LockedMatchRoster,seed:nu
  const session=createCareerSession(snapshot.matchId,seed,rosters,openingReceiver,quarterSeconds);
  if(snapshot.support)session.career.support=structuredClone(snapshot.support);
  return {session,bindings,homeUser:snapshot.homeUser,awayUser:snapshot.awayUser};
+}
+
+const AI_STAT_KEYS=['speed','acceleration','strength','skill'] as const;
+export function validAiStats(v:unknown):v is AiStatOffsets{
+ return !!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===4&&AI_STAT_KEYS.every(k=>Number.isInteger((v as Record<string,unknown>)[k])&&Math.abs((v as Record<string,number>)[k])<=15);
 }
