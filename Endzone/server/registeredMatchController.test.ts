@@ -167,4 +167,19 @@ describe('smart autoplay when nobody follows (owner request 2026-12-23)',()=>{
   now+=CAREER_CHOICE_MS;expect(await c.advanceExpired(id)).toBe(true);
   expect((await c.read('h.a.a',id)).deadline!-now).toBe(AUTOPLAY_MS);
  });
+ it('Step 102: only the defensive coach picks a package, on downs from scrimmage',async()=>{
+  const {controller:c}=await setup();
+  await expect(c.choose('h.a.a',id,{...def,defensePackage:'dime'})).rejects.toThrow('INVALID_PACKAGE'); // kickoff return
+  await c.choose('a.a.a',id,kick);const after=await c.choose('h.a.a',id,def);
+  expect(after.football.phase).toBe('scrimmage');
+  const [offense,defense]=after.football.possession==='home'?['h.a.a','a.a.a']:['a.a.a','h.a.a'];
+  await expect(c.choose(offense,id,{round:2,requestId:'o2',choice:'short-pass',defensePackage:'dime'})).rejects.toThrow('INVALID_PACKAGE');
+  await expect(c.choose(defense,id,{round:2,requestId:'d2',choice:'zone',defensePackage:'quarter' as never})).rejects.toThrow('INVALID_CHOICE');
+  const locked=await c.choose(defense,id,{round:2,requestId:'d2',choice:'zone',defensePackage:'dime'});
+  expect(locked.ownPackage).toBe('dime');expect((await c.read(offense,id)).ownPackage).toBeNull();
+  await expect(c.choose(defense,id,{round:2,requestId:'d2',choice:'zone',defensePackage:'nickel'})).rejects.toThrow('REQUEST_CONFLICT');
+  const played=await c.choose(offense,id,{round:2,requestId:'o2',choice:'short-pass'});
+  expect(played.last?.round).toBe(2);expect(played.last?.defensePackage).toBe('dime');
+  expect(played.last?.replay.frames[0].players.filter(p=>p.id.startsWith('D')).map(p=>p.role).join(' ')).toBe('DL DL DL DL CB LB S CB CB S S');
+ });
 });

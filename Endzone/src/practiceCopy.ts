@@ -42,4 +42,5 @@ export function finalLine(lang:'en'|'fr',m:Match,home:string,away:string){
 }
 /** Step 101: the defense's personnel package for this down (from the game state), shown with down and distance. */
 export const packageCopy:Record<'en'|'fr',Record<DefensePackage,string>>={en:{base:'Base 4-3',nickel:'Nickel',dime:'Dime'},fr:{base:'Base 4-3',nickel:'Nickel',dime:'Dime'}};
-export const packageLine=(lang:'en'|'fr',m:Match)=>m.phase==='scrimmage'?' · '+packageCopy[lang][defensePackage(m)]:'';
+/** Step 102: `shown` is the package actually on the field once the call is made (coach's pick); otherwise the situational one. */
+export const packageLine=(lang:'en'|'fr',m:Match,shown?:DefensePackage|null)=>m.phase==='scrimmage'?' · '+packageCopy[lang][shown??defensePackage(m)]:'';

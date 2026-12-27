@@ -436,3 +436,4 @@
 - 2026-12-26 — Step 99: the Online game screen fits any phone, tablet or laptop screen; the Select button is always visible and only the play list scrolls.
 - 2026-12-27 — Step 100: the Career game screen fits any phone, tablet or laptop screen; Routes and Full field stay visible even with Manage players open.
 - 2026-12-27 — Step 101: the defense substitutes by situation — base 4-3, nickel on passing downs, dime on 3rd & long — shown beside down and distance; substitutes swap in during the walk to the huddle.
+- 2026-12-27 — Step 102: the defensive coach can pick the personnel package (Auto, Base 4-3, Nickel, Dime) in Practice, Online and Career. Online and Career check it on the server and keep it hidden from the offense until the snap; in Career the extra defensive back comes off your roster.

@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {availableDefenses,TICK_SECONDS,type Defense,type Replay} from '../shared/simulation';
-import {simulatePlay,availableAttacks,canPlay,type Attack} from '../shared/specialTeams';
+import {availableDefenses,packageAllowed,TICK_SECONDS,type Defense,type DefensePackage,type Replay} from '../shared/simulation';
+import {simulatePlay,availableAttacks,canPlay,playPackage,type Attack} from '../shared/specialTeams';
+import {PackagePicker} from './PackagePicker';
 import {settle,yardsToGo,penaltyOptions,settlePenalty,opponent,type Settlement,type Match} from '../shared/football';
 import {exhibitionStart} from '../shared/exhibitionScenario';
 import {routeTrails,useRouteToggle} from './routeOverlay';
@@ -20,10 +21,10 @@ export function aiCalls(m:Match){const attacks=availableAttacks(m),seed=aiSeed(m
 export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const t=practiceCopy[lang];
  // The coach's own calls for one down (play number); otherwise the AI's calls are used.
- const [coach,setCoach]=useState<{play:number;offense?:Attack;defense?:Defense}>({play:-1});
+ const [coach,setCoach]=useState<{play:number;offense?:Attack;defense?:Defense;defensePackage?:DefensePackage}>({play:-1});
  const [autoplay,setAutoplay]=useState(true);const autoplayRef=useRef(autoplay);autoplayRef.current=autoplay;
  const [current,setCurrent]=useState<Match>(initial);
- const [run,setRun]=useState<{replay:Replay;settlement:Settlement;before:Match;decision?:'accept'|'decline'}|null>(null);
+ const [run,setRun]=useState<{replay:Replay;settlement:Settlement;before:Match;decision?:'accept'|'decline';defensePackage:DefensePackage}|null>(null);
  const [tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false),[error,setError]=useState(false);
  const leadRef=useRef(0);
  const [remaining,setRemaining]=useState(20);const deadline=useRef<number|null>(null),snapping=useRef(false);
@@ -50,10 +51,12 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   if(pending||snapping.current||run&&!done)return;
   snapping.current=true;deadline.current=null;
   try{const previous=run?.settlement.match;const before=previous&&canPlay(previous)?previous:previous?exhibitionStart():current;
-   const seed=crypto.getRandomValues(new Uint32Array(1))[0];const choices=availableAttacks(before),ai=aiCalls(before),mine:{offense?:Attack;defense?:Defense}=coach.play===before.playNumber?coach:{};
+   const seed=crypto.getRandomValues(new Uint32Array(1))[0];const choices=availableAttacks(before),ai=aiCalls(before),mine:{offense?:Attack;defense?:Defense;defensePackage?:DefensePackage}=coach.play===before.playNumber?coach:{};
    const attack=mine.offense&&choices.includes(mine.offense)?mine.offense:ai.offense,defense=mine.defense&&availableDefenses(before).includes(mine.defense)?mine.defense:ai.defense;
-   const replay=simulatePlay(before,attack,defense,seed,delayOfGame?{delayOfGame:true}:{});
-   setCurrent(before);setRun({replay,settlement:settle(before,replay.result),before});setTick(0);setPlaying(true);setError(false);
+   // Step 102: the coach's personnel package (defense), when he picked one; otherwise the situational package.
+   const pkg=mine.defensePackage&&packageAllowed(before)?mine.defensePackage:undefined;
+   const replay=simulatePlay(before,attack,defense,seed,{...(delayOfGame?{delayOfGame:true}:{}),...(pkg?{defensePackage:pkg}:{})});
+   setCurrent(before);setRun({replay,settlement:settle(before,replay.result),before,defensePackage:playPackage(before,attack,pkg)});setTick(0);setPlaying(true);setError(false);
   }catch{setError(true);setPlaying(false);}finally{snapping.current=false;}
  }
  const done=Boolean(run&&tick>=last);
@@ -85,12 +88,13 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const shownFoul=run?.replay.events.filter(e=>e.tick<=replayTick&&e.foul).at(-1)?.foul;
  const locked=Boolean(run&&!done)||pending;
  const choices=availableAttacks(seriesEnded?initial:display);
- const board=seriesEnded?initial:display,ai=aiCalls(board),mine:{offense?:Attack;defense?:Defense}=coach.play===board.playNumber?coach:{};
+ const board=seriesEnded?initial:display,ai=aiCalls(board),mine:{offense?:Attack;defense?:Defense;defensePackage?:DefensePackage}=coach.play===board.playNumber?coach:{};
  const selected=mine.offense&&choices.includes(mine.offense)?mine.offense:ai.offense;
  const defenses=availableDefenses(board),selectedDefense=mine.defense&&defenses.includes(mine.defense)?mine.defense:ai.defense;
  // Picking a play gives the coach at least the full play clock to finish his call.
  // Browsing the playbook counts too: a coach looking at plays is about to make his call.
  const engage=()=>{if(deadline.current!==null){deadline.current=Math.max(deadline.current,Date.now()+PLAY_CLOCK_SECONDS*1000);setRemaining(Math.ceil((deadline.current-Date.now())/1000));}};
+ const pickPackage=(v:DefensePackage|undefined)=>{setCoach(c=>({...(c.play===board.playNumber?c:{}),play:board.playNumber,defensePackage:v}));engage();};
  const pick=(side:'offense'|'defense',v:string)=>{setCoach(c=>({...(c.play===board.playNumber?c:{}),play:board.playNumber,[side]:v}));engage();};
  // Local practice uses a real 20-second choice window. It is not game-clock time.
  const snapRef=useRef(snap);snapRef.current=snap;
@@ -106,7 +110,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  return <div className="practice">
   <div className="practice-heading"><button onClick={onBack}>{t.back}</button><strong>{t.title}</strong><span className="field-views"><button onClick={toggleRoutes} aria-pressed={routesOn}>{t.routes}</button><button onClick={()=>setFull(v=>!v)} aria-pressed={full}>{full?t.follow:t.full}</button></span></div>
   <div className="practice-score"><span>{t.home} <b>{display.score.home}</b></span><span>{periodLabel(display)} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {t.away}</span></div>
-  <div className="practice-status practice-down"><span>{t.down} {display.down} · {t.toGo} {Math.ceil(yardsToGo(display))}{packageLine(lang,display)}</span><span>{t.ball} {Math.round(display.ball)} {t.yard}</span></div>
+  <div className="practice-status practice-down"><span>{t.down} {display.down} · {t.toGo} {Math.ceil(yardsToGo(display))}{packageLine(lang,display,run&&!done?run.defensePackage:display===board?mine.defensePackage:undefined)}</span><span>{t.ball} {Math.round(display.ball)} {t.yard}</span></div>
   {/* Owner report 2026-12-21: once the play is over (and no penalty decision is pending) the line of scrimmage and the
       first-down line move to the new spot with the ball, during the huddle — not at the next snap. */}
   <Field frame={frame} match={nextSpot?.match??(run?(done&&!pendingPenalty?run.settlement.match:run.before):current)} full={full} label={t.field} routes={routes}/>
@@ -126,7 +130,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   {!locked&&!seriesEnded&&<div className="practice-status"><strong style={{color:remaining<=5?'#ff7777':undefined}}>{autoplay?(lang==='en'?'Snap in':'Mise en jeu dans'):(lang==='en'?'Play clock':'Chrono de sélection')}: {remaining}s</strong><small>{autoplay?(mine.offense||mine.defense?(lang==='en'?'Your call':'Votre appel'):(lang==='en'?'AI call':'Appel de l’IA')):(lang==='en'?'Delay of game at zero (5 yd)':'Retard de jeu à zéro (5 v)')}</small></div>}
   {!pending&&<div className="practice-picks" onPointerDown={engage}>
    <fieldset disabled={locked}><legend>{t.offense}</legend><PlaybookPicker lang={lang} choices={choices} selected={selected} disabled={locked} onChoose={v=>pick('offense',v)}/></fieldset>
-   <fieldset disabled={locked}><legend>{t.defense}</legend><PlaybookPicker lang={lang} choices={defenses} selected={selectedDefense} disabled={locked} onChoose={v=>pick('defense',v)}/></fieldset>
+   <fieldset disabled={locked}><legend>{t.defense}</legend><PlaybookPicker lang={lang} choices={defenses} selected={selectedDefense} disabled={locked} onChoose={v=>pick('defense',v)} header={<PackagePicker lang={lang} match={board} value={mine.defensePackage} disabled={locked} onChange={pickPackage}/>}/></fieldset>
   </div>}
   <div className="practice-controls"><button className="primary" onClick={()=>snap()} disabled={locked}>{seriesEnded?t.reset:done?t.next:t.snap}</button>{run&&<button onClick={()=>{if(done){setTick(0);setPlaying(true);}else setPlaying(v=>!v);}}>{done?t.replay:playing?t.pause:t.resume}</button>}</div>
   {error&&<p role="alert">{t.error}</p>}<small>{seriesEnded&&run?(run.settlement.match.phase==='finished'?finalLine(lang,run.settlement.match,t.home,t.away):t.seriesEnded):t.note}</small>

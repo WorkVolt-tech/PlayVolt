@@ -100,6 +100,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 5
         run: node tests/career-layout-browser.mjs
+      - name: Defensive coach picks the personnel package (Practice and Online, local room server)
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 5
+        run: node tests/package-browser.mjs
       - name: Route overlay (Phaser and SVG, phone and tablet)
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 4

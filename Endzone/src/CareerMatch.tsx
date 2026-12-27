@@ -1,3 +1,5 @@
+import {packageAllowed,type DefensePackage} from '../shared/simulation';
+import {PackagePicker} from './PackagePicker';
 import {DisciplineDiscussion} from './DisciplineDiscussion';
 import React,{useEffect,useRef,useState} from 'react';
 import {API,roomRequest,RoomError} from './roomApi';
@@ -19,6 +21,8 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(timer);},[]);
  const remaining=state?.deadline==null?null:Math.max(0,Math.ceil((state.deadline-now)/1000));
  const token=useRef(accessToken);token.current=accessToken;
+ // Step 102: the defensive coach's personnel package for this round, sent with his call.
+ const [pkg,setPkg]=useState<{round:number;value?:DefensePackage}>({round:-1});
  const active=useRef<AbortController|null>(null),inFlight=useRef(false),stateRef=useRef<CareerMatchState|null>(null),pendingRef=useRef<CoachChoice|null>(null);
  function apply(s:CareerMatchState){
   if(stateRef.current&&s.football.playNumber<stateRef.current.football.playNumber)return;
@@ -62,7 +66,8 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  async function choose(choice:CoachChoice['choice']){
   const s=stateRef.current,abort=active.current;if(!s||!abort||abort.signal.aborted||inFlight.current||s.ownChoice||s.rewardState!=='in-progress'||!(s.available as readonly CoachChoice['choice'][]).includes(choice)||playing||s.deadline!==null&&Date.now()>=s.deadline)return;
   if(pendingRef.current&&pendingRef.current.choice!==choice)return;
-  const command=pendingRef.current??{round:s.round,requestId:crypto.randomUUID(),choice};
+  const chosen=s.team!==s.football.possession&&packageAllowed(s.football)&&pkg.round===s.round?pkg.value:undefined;
+  const command=pendingRef.current??{round:s.round,requestId:crypto.randomUUID(),choice,...(chosen?{defensePackage:chosen}:{})};
   pendingRef.current=command;setPending(command);inFlight.current=true;setBusy(true);setError('');
   try{const next=await careerRequest(id,'choose',token.current,abort.signal,command);if(!abort.signal.aborted){apply(next);setError('');}}
   catch(e){if(!abort.signal.aborted)setError(code(e));}
@@ -96,7 +101,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
   <div className="practice-heading"><button onClick={onBack}>{p.back}</button><strong>{fr?'Match de carrière':'Career match'}</strong><span>{state?(state.team==='home'?selection.homeTeam:selection.awayTeam):''}</span></div>
   {state&&display&&frame?<div className="online-game">
    <div className="practice-score"><span>{selection.homeTeam} <b>{display.score.home}</b></span><span>{display.overtimePeriod?`OT${display.overtimePeriod}`:`Q${display.quarter}`} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {selection.awayTeam}</span></div>
-   <div className="practice-status"><span>{fr?'Jeu':'Play'} {state.round} · {state.team===state.football.possession?p.offense:p.defense}</span><span>{p.down} {display.down} · {Math.ceil(yardsToGo(display))} {p.yard}{packageLine(lang,display)}</span></div>
+   <div className="practice-status"><span>{fr?'Jeu':'Play'} {state.round} · {state.team===state.football.possession?p.offense:p.defense}</span><span>{p.down} {display.down} · {Math.ceil(yardsToGo(display))} {p.yard}{packageLine(lang,display,playing&&replay?replay.defensePackage:state.team!==state.football.possession?state.ownPackage??pending?.defensePackage??(pkg.round===state.round?pkg.value:undefined):undefined)}</span></div>
    <Field frame={frame} match={nextSpot?.match??(playing&&replay?replay.before:display)} full={full} label={p.field} sponsors={state.sponsors} routes={routes}/>
    <div className="online-actions">
     <div className="practice-event" role="status">{playing?(event?eventCopy[lang][event.kind]:p.running):result?(result==='no-contest'?(fr?'Match sans résultat : effectifs insuffisants':'No contest: insufficient eligible players'):result==='overtime'?(fr?'Prolongation non activée':'Overtime not enabled'):result==='win'?(fr?'Victoire':'Victory'):result==='loss'?(fr?'Défaite':'Defeat'):(fr?'Égalité':'Tie')):state.ownChoice?(fr?'Choix verrouillé · attente':'Choice locked · waiting'):replay?outcomeCopy[lang][replay.after.outcome]:p.ready}</div>
@@ -106,7 +111,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
     {state.football.forfeit&&!playing&&<p role="status">{fr?'Forfait : effectif admissible insuffisant.':'Forfeit: insufficient eligible players.'} {state.football.forfeit.actualScore.home}–{state.football.forfeit.actualScore.away}</p>}
     {!result&&state.rewardState==='in-progress'&&remaining!==null&&<div className="practice-status"><strong style={{color:remaining<=5?'#ff7777':undefined}}>{fr?'Chrono de sélection':'Play clock'}: {remaining}s</strong><small>{remaining===0?(fr?'Appel de l’IA entraîneur…':'Coach AI calling the play…'):state.ownChoice?(fr?'Choix verrouillé':'Choice locked'):(fr?'L’IA entraîneur appellera le jeu — choisissez-en un pour le faire vous-même':'The coach AI will call it — pick a play to call it yourself')}</small></div>}
     {!result&&state.rewardState==='in-progress'&&<small>{state.opponentReady?(fr?'Adversaire prêt':'Opponent ready'):(fr?'Adversaire en sélection':'Opponent choosing')}</small>}
-    {!playing&&!result&&state.rewardState==='in-progress'&&<div className="online-choices"><PlaybookPicker lang={lang} choices={state.available as CoachChoice['choice'][]} selected={state.ownChoice??pending?.choice} disabled={busy||remaining===0||!!state.ownChoice} isDisabled={choice=>!!pending&&pending.choice!==choice} onChoose={choice=>void choose(choice)}/></div>}
+    {!playing&&!result&&state.rewardState==='in-progress'&&<div className="online-choices"><PlaybookPicker lang={lang} choices={state.available as CoachChoice['choice'][]} selected={state.ownChoice??pending?.choice} disabled={busy||remaining===0||!!state.ownChoice} isDisabled={choice=>!!pending&&pending.choice!==choice} onChoose={choice=>void choose(choice)} header={state.team!==state.football.possession?<PackagePicker lang={lang} match={state.football} value={state.ownPackage??pending?.defensePackage??(pkg.round===state.round?pkg.value:undefined)} disabled={busy||remaining===0||!!state.ownChoice||!!pending} onChange={v=>setPkg({round:state.round,value:v})}/>:undefined}/></div>}
     {pending&&!state.ownChoice&&!playing&&<small role="status">{fr?'Choix non confirmé : réessayez le même jeu.':'Choice unconfirmed: retry the same play.'}</small>}
     {!playing&&result&&result!=='overtime'&&<p role="status">{state.rewardState==='settled'?(fr?'Récompenses et récupération enregistrées.':'Rewards and recovery saved.'):(fr?'Résultat enregistré · récompenses en attente de confirmation.':'Result recorded · rewards awaiting confirmation.')}</p>}
     {!playing&&!result&&state.rewardState==='in-progress'&&<button onClick={()=>setManage(v=>!v)} aria-expanded={manage}>{fr?'Gestion des joueurs':'Manage players'}</button>}

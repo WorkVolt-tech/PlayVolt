@@ -57,6 +57,9 @@ const defensive:Slot[]=[['DL',.8,-4],['DL',.8,-1.4],['DL',.8,1.4],['DL',.8,4],['
  */
 export type DefensePackage='base'|'nickel'|'dime';
 export const DEFENSE_PACKAGES=['base','nickel','dime'] as const satisfies readonly DefensePackage[];
+export function isDefensePackage(v:unknown):v is DefensePackage{return (DEFENSE_PACKAGES as readonly unknown[]).includes(v);}
+/** Step 102: a coach may pick the package only on a down from scrimmage (not a try or a kick). */
+export function packageAllowed(m:Match){return m.phase==='scrimmage';}
 export function defensePackage(m:Match):DefensePackage{
  if(m.phase!=='scrimmage'||m.down>=4)return 'base';
  const toGo=yardsToGo(m),goal=direction(m.possession)>0?100-m.ball:m.ball;

@@ -1,3 +1,5 @@
+import type {DefensePackage} from './simulation';
+import {playPackage} from './specialTeams';
 import type {EvolvingTrait} from './evolvingTraits';
 // Shared career play adapter. No public room activation or database writes.
 import {formation,rng,type Rating,type Options,type Replay} from './simulation';
@@ -44,7 +46,7 @@ export function isBenched(p:CareerPlayer,m:Match):boolean{
  if(b.duration==='quarter')return b.quarter===m.quarter&&b.overtimePeriod===(m.overtimePeriod??0);
  return m.playNumber<(b.throughPlay??0);
 }
-export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:CareerState['support']):Assignment[]{
+export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:CareerState['support'],defensePackage?:DefensePackage):Assignment[]{
  // Coach benching must never cause a medical forfeit. If injuries leave fewer
  // than eleven available, recall only the minimum number of healthy benched athletes.
  const recalled=new Set<string>();
@@ -58,7 +60,7 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,s
   }
  }
  const used=new Set<string>();
- const slots=formation(m).map(slot=>({...slot,position:(slot.id==='O1'&&(attack==='punt'||attack==='fake-punt')?'P':slot.id==='O1'&&(attack==='kickoff'||attack==='onside-kick'||attack==='field-goal'||attack==='fake-field-goal'||attack==='extra-point')?'K':slot.role) as Position}));
+ const slots=formation(m,undefined,playPackage(m,attack,defensePackage)).map(slot=>({...slot,position:(slot.id==='O1'&&(attack==='punt'||attack==='fake-punt')?'P':slot.id==='O1'&&(attack==='kickoff'||attack==='onside-kick'||attack==='field-goal'||attack==='fake-field-goal'||attack==='extra-point')?'K':slot.role) as Position}));
  const selected=new Map<string,CareerPlayer>();
  // Step 101: the box (D5–D7) is filled after the secondary, so in a nickel or dime the starting corners and safeties
  // keep their spots and any shortage of defensive backs falls on the package's extra back, not the deep safety.
@@ -91,16 +93,16 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,s
   return {slot:slot.id,athleteId:p.id,team:slot.team,position:p.position,assignedPosition:slot.position,ratings,...(p.appearance?{appearance:p.appearance}:{}),...(recalled.has(p.id)?{emergencyBenchRecall:true as const}:{})};
  });
 }
-export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;defense:Options['defense'];seed:number},playOrdinal:number,restSeconds=25):{state:CareerState;replay:CareerReplay}{
+export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;defense:Options['defense'];seed:number;defensePackage?:DefensePackage},playOrdinal:number,restSeconds=25):{state:CareerState;replay:CareerReplay}{
  if(!availableAttacks(m).includes(o.attack))throw Error('INVALID_PLAY');
  if(!Number.isSafeInteger(playOrdinal)||playOrdinal!==state.lastPlay+1)throw Error('STALE_OR_GAPPED_PLAY');
  if(!Number.isFinite(restSeconds)||restSeconds<0||restSeconds>120)throw Error('INVALID_REST');
  const rested=(p:CareerPlayer,team:Team)=>{const health=restBetweenPlays(p.health,supportStamina(p.stamina,state.support?.[team]),restSeconds);if(restSeconds>=10&&p.health.fatigue>=65&&playOrdinal%4===0)health.fatigue=Math.max(0,health.fatigue-matchSkillRank(p.ratings.skills,'Second Wind')*1.5);return {...p,health};};
  const rosters:CareerRoster={home:state.rosters.home.map(p=>rested(p,'home')),away:state.rosters.away.map(p=>rested(p,'away'))};
- const lineup=chooseCareerLineup(m,rosters,o.attack,state.support);
+ const lineup=chooseCareerLineup(m,rosters,o.attack,state.support,o.defensePackage);
  for(const slot of lineup)if(slot.emergencyBenchRecall){const p=rosters[slot.team].find(p=>p.id===slot.athleteId)!;delete p.bench;}
  const ratings=Object.fromEntries(lineup.map(p=>[p.slot,p.ratings]));
- const replay=simulatePlay(m,o.attack,o.defense,o.seed,{ratings,trackContacts:true});
+ const replay=simulatePlay(m,o.attack,o.defense,o.seed,{ratings,trackContacts:true,...(o.defensePackage?{defensePackage:o.defensePackage}:{})});
  const appearances=new Map(lineup.map(p=>[p.slot,p.appearance]));
  for(const f of replay.frames)for(const p of f.players){const appearance=appearances.get(p.id);if(appearance&&Object.keys(appearance).length)p.appearance={...appearance};}
  const exposureRoll=rng((o.seed^0x9e3779b9)>>>0);

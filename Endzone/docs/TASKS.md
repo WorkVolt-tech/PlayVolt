@@ -32,7 +32,7 @@ Measured with `realismReport(120)`; each row's score is how far it sits outside 
 1. **Gaps found by the 2026-12-24 checklist audit** (AGENTS.md §5, each item now says what is done and missing): lint done (Step 94, no formatter by decision; 58 warnings to review case by case); Phaser adopted (Step 95); (overtime done in Step 91; tied games used to end as `overtime-pending`); in-play route overlay done (Step 97); animation states done (Step 96, celebration added). Owner-gated: production Worker/release, DB activation, real signed-in end-to-end match, real-device stress tests.
 2. **P02 PWA foundation:** offline support (service worker) — the install icons and manifest are done.
 3. **P04 rules gaps:** overtime (Step 91) and the written rule set with formation/eligibility checks (Step 92) are done; what remains is listed under "Not implemented" in docs/FOOTBALL_RULES.md — intentional grounding was done in Step 93.
-4. **Owner's pick (2026-12-27): the larger features, coaching depth first.** Step 101 done (defensive packages by situation). Next: Step 102 coach control of the package, then offensive formations and personnel (shotgun, under center, 12/21), 3-4 front, audibles, depth chart; then P14 custom playbook, P16 ranked play.
+4. **Owner's pick (2026-12-27): the larger features, coaching depth first.** Steps 101–102 done (defensive packages by situation; coach picks the package). Next: offensive formations and personnel (shotgun, under center, 12/21), 3-4 front, audibles, depth chart; then P14 custom playbook, P16 ranked play.
 4. Larger phases as the owner prioritises them: P05 advanced moves (juke, spin, stiff-arm, hurdle), P06 formations/fronts and audibles, P14 custom playbook, P16 ranked play.
 
 ## Known defects

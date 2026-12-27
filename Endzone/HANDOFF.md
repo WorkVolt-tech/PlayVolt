@@ -12,7 +12,8 @@ Read AGENTS.md and repository AGENTS.md before proceeding. Owner wants concise u
 - Career game screen fit measured and fixed (see AGENTS Step 100). The local room harness now runs Career matches (stand-in sign-in and Career DB bridge), so Career screens can be browser-tested without accounts or network: `tests/career-layout-browser.mjs`, `tests/career-match-fixture.html`.
 - Preview Workers deploy automatically after green checks (CI job `deploy-preview-workers`, standing owner approval 2026-12-27).
 - Next unblocked (docs/TASKS.md): PWA offline support (P02), then the P04 rules gaps listed under "Not implemented" in docs/FOOTBALL_RULES.md. Waiting on the owner: Career live playtest, release to main.
-- Step 101 (owner picked the larger features, coaching depth first): defensive packages by situation. Next in that track: Step 102 coach control of the package (protocol field on the defensive call, Practice/Online/Career, server validation), then offensive formations/personnel.
+- Step 101 (owner picked the larger features, coaching depth first): defensive packages by situation.
+- Step 102: the defensive coach picks the package (Personnel menu: Auto, Base 4-3, Nickel, Dime) in Practice, Online and Career; the server validates it and keeps it secret until both calls are in; Career fills it from the roster. Next in the track: offensive formations/personnel (shotgun, under center, 12/21), then 3-4 front, audibles, depth chart.
 
 ## Historical initial state
 - Existing React/Vite shell, EN/FR, shared login, career UI and SQL migration.
