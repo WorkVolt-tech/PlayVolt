@@ -21,7 +21,7 @@ export type Disqualification={athleteId:string;team:Team;play:number;reason:'rep
 export type PlayerBehavior={/** Selfish play (Step 53): forced throws this match. */forcedThrows?:number;unsportsmanlikeFlags?:number;frustration:number;flags:number;personalFlags:number;deliberateFlags:number;recent:MisconductRecord[];morale?:number;trust?:number;focus?:number};
 const clampBehavior=(v:number)=>Math.max(0,Math.min(100,v));
 const freshBehavior=(p:CareerPlayer):PlayerBehavior=>({frustration:p.ratings.frustration??0,flags:0,personalFlags:0,deliberateFlags:0,recent:[],trust:p.relationship?.trust??60,...(p.lifestyleMorale!==undefined?{morale:p.lifestyleMorale}:{})});
-export type CareerPlayer={/** Evolving traits (Step 47), frozen at capture. */evolving?:EvolvingTrait[];id:string;name?:string;age?:number;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;specialization?:MatchSpecialization;appearance?:GearAppearance;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;lifestyleMorale?:number;bench?:BenchStatus;disqualified?:Disqualification};
+export type CareerPlayer={/** Evolving traits (Step 47), frozen at capture. */evolving?:EvolvingTrait[];id:string;name?:string;age?:number;position:Position;depth:number;ratings:Rating;stamina:number;durability:number;trait?:Trait|null;specialization?:MatchSpecialization;appearance?:GearAppearance;health:Health;behavior?:PlayerBehavior;behaviorProgress?:BehaviorProgress;relationship?:CoachRelationship;lifestyleMorale?:number;bench?:BenchStatus;disqualified?:Disqualification;/** Step 103: sitting out to recover from fatigue (rotation). */resting?:true;/** Step 103: snaps played this match. */snaps?:number};
 export type CareerRoster=Record<Team,CareerPlayer[]>;
 /** Effective stamina: physical trainer (staff) then gym (facility), capped at 100. */
 export function supportStamina(stamina:number,support?:StaffSupport){return Math.min(100,trainerStamina(stamina,support?.trainerLevel??1)*(1+matchFacilityEffects(support).staminaBonus));}
@@ -46,7 +46,50 @@ export function isBenched(p:CareerPlayer,m:Match):boolean{
  if(b.duration==='quarter')return b.quarter===m.quarter&&b.overtimePeriod===(m.overtimePeriod??0);
  return m.playNumber<(b.throughPlay??0);
 }
-export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:CareerState['support'],defensePackage?:DefensePackage):Assignment[]{
+/** Step 103: fatigue rotation. A tired player sits while a fresher teammate at his position can take his
+ * snaps, and comes back once recovered (thresholds by position below). Quarterbacks and kickers do not rotate. */
+const NO_ROTATION=new Set<Position>(['QB','K','P']);
+/** Positions that rotate often in real football (defensive line, backs, receivers, linebackers, corners) come out at
+ * lower fatigue; the offensive line and safeties only when worn down. */
+const HEAVY_ROTATION=new Set<Position>(['DL','RB','WR','TE','LB','CB']);
+export function rotationThresholds(position:Position){return HEAVY_ROTATION.has(position)?{out:ROT_OUT_HEAVY,back:ROT_BACK_HEAVY}:{out:ROT_OUT,back:ROT_BACK};}
+export const ROT_OUT_HEAVY=30,ROT_BACK_HEAVY=12,ROT_OUT=50,ROT_BACK=25;
+/** Heavy-rotation positions also share snaps: the backup comes in for a play whenever a starter has played three times as
+ * many snaps (about 75/25 over a match), as long as the backup is fresher. */
+export const SHARE_RATIO=3;
+/** Step 103: sideline recovery — a player off the field also recovers during the play itself, faster than in the huddle
+ * (sitting, water, the trainer's care). Physical trainer level speeds it up. */
+export function sidelineRecovery(trainerLevel=1){return 1.5+(Math.max(1,Math.min(20,trainerLevel))-1)*.05;}
+function rotationRest(slots:readonly {team:Team;position:Position}[],available:CareerRoster):{rest:Set<string>;tired:Set<string>}{
+ const rest=new Set<string>(),tiredOut=new Set<string>();
+ for(const team of ['home','away'] as const){
+  const need=new Map<Position,number>();
+  for(const s of slots)if(s.team===team)need.set(s.position,(need.get(s.position)??0)+1);
+  for(const [position,count] of need){
+   if(NO_ROTATION.has(position))continue;
+   const group=available[team].filter(p=>p.position===position);
+   const {out,back}=rotationThresholds(position);
+   const tired=group.filter(p=>p.health.fatigue>=out||p.resting&&p.health.fatigue>back)
+    .sort((a,b)=>b.health.fatigue-a.health.fatigue||a.depth-b.depth||a.id.localeCompare(b.id));
+   for(const p of tired){
+    const others=group.filter(q=>q.id!==p.id&&!rest.has(q.id));
+    if(others.length<count)break;
+    // Only for someone clearly fresher: two equally tired players do not swap back and forth.
+    if(!others.some(q=>q.health.fatigue<=p.health.fatigue-10))continue;
+    rest.add(p.id);tiredOut.add(p.id);
+   }
+   if(!HEAVY_ROTATION.has(position))continue;
+   const ready=group.filter(p=>!rest.has(p.id)).sort((a,b)=>a.depth-b.depth||a.id.localeCompare(b.id));
+   const starters=ready.slice(0,count),backup=ready[count];
+   if(!backup)continue;
+   const starter=[...starters].sort((a,b)=>(b.snaps??0)-(a.snaps??0)||a.depth-b.depth)[0];
+   if(starter&&(starter.snaps??0)>=SHARE_RATIO*((backup.snaps??0)+1)&&backup.health.fatigue<=starter.health.fatigue)rest.add(starter.id);
+  }
+ }
+ return {rest,tired:tiredOut};
+}
+export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:CareerState['support'],defensePackage?:DefensePackage):Assignment[]{return careerLineup(m,rosters,attack,support,defensePackage).lineup;}
+function careerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:CareerState['support'],defensePackage?:DefensePackage):{lineup:Assignment[];resting:Set<string>;tired:Set<string>}{
  // Coach benching must never cause a medical forfeit. If injuries leave fewer
  // than eleven available, recall only the minimum number of healthy benched athletes.
  const recalled=new Set<string>();
@@ -61,6 +104,8 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,s
  }
  const used=new Set<string>();
  const slots=formation(m,undefined,playPackage(m,attack,defensePackage)).map(slot=>({...slot,position:(slot.id==='O1'&&(attack==='punt'||attack==='fake-punt')?'P':slot.id==='O1'&&(attack==='kickoff'||attack==='onside-kick'||attack==='field-goal'||attack==='fake-field-goal'||attack==='extra-point')?'K':slot.role) as Position}));
+ const {rest:resting,tired}=rotationRest(slots,available);
+ for(const team of ['home','away'] as const)available[team]=available[team].filter(p=>!resting.has(p.id));
  const selected=new Map<string,CareerPlayer>();
  // Step 101: the box (D5–D7) is filled after the secondary, so in a nickel or dime the starting corners and safeties
  // keep their spots and any shortage of defensive backs falls on the package's extra back, not the deep safety.
@@ -78,7 +123,7 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,s
   if(!p)throw Error('NO_ELIGIBLE_PLAYER:'+slot.team+':'+slot.position);
   selected.set(slot.id,p);used.add(p.id);
  }
- return slots.map(slot=>{
+ const lineup=slots.map(slot=>{
   const p=selected.get(slot.id)!;
   const emergency=p.position!==slot.position;
   const factor=fatigueMultiplier(p.health)*(emergency?.65:1);
@@ -92,6 +137,7 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,s
   }
   return {slot:slot.id,athleteId:p.id,team:slot.team,position:p.position,assignedPosition:slot.position,ratings,...(p.appearance?{appearance:p.appearance}:{}),...(recalled.has(p.id)?{emergencyBenchRecall:true as const}:{})};
  });
+ return {lineup,resting,tired};
 }
 export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;defense:Options['defense'];seed:number;defensePackage?:DefensePackage},playOrdinal:number,restSeconds=25):{state:CareerState;replay:CareerReplay}{
  if(!availableAttacks(m).includes(o.attack))throw Error('INVALID_PLAY');
@@ -99,7 +145,7 @@ export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;def
  if(!Number.isFinite(restSeconds)||restSeconds<0||restSeconds>120)throw Error('INVALID_REST');
  const rested=(p:CareerPlayer,team:Team)=>{const health=restBetweenPlays(p.health,supportStamina(p.stamina,state.support?.[team]),restSeconds);if(restSeconds>=10&&p.health.fatigue>=65&&playOrdinal%4===0)health.fatigue=Math.max(0,health.fatigue-matchSkillRank(p.ratings.skills,'Second Wind')*1.5);return {...p,health};};
  const rosters:CareerRoster={home:state.rosters.home.map(p=>rested(p,'home')),away:state.rosters.away.map(p=>rested(p,'away'))};
- const lineup=chooseCareerLineup(m,rosters,o.attack,state.support,o.defensePackage);
+ const {lineup,tired}=careerLineup(m,rosters,o.attack,state.support,o.defensePackage);
  for(const slot of lineup)if(slot.emergencyBenchRecall){const p=rosters[slot.team].find(p=>p.id===slot.athleteId)!;delete p.bench;}
  const ratings=Object.fromEntries(lineup.map(p=>[p.slot,p.ratings]));
  const replay=simulatePlay(m,o.attack,o.defense,o.seed,{ratings,trackContacts:true,...(o.defensePackage?{defensePackage:o.defensePackage}:{})});
@@ -119,6 +165,15 @@ export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;def
   const fx=matchFacilityEffects(state.support?.[slot.team]);
   player.health=resolveExposure(prior,{position:player.position,stamina:supportStamina(player.stamina,state.support?.[slot.team]),medicalLevel:state.support?.[slot.team].medicalLevel??1,facilityInjury:fx.injuryReduction,facilityRecovery:fx.recoveryReduction,durability:player.durability,trait:player.trait,kind:'match',intensity:Math.min(1,duration/12),contact:contact.get(slot.slot)??0,workload:Math.min(1,prior.fatigue/100)},prior.lastExposure+1,exposureRoll(),exposureRoll());
   if(player.health.injuryHistory>prior.injuryHistory)injuries.push({athleteId:player.id,team:slot.team,health:player.health});
+ }
+ // Step 103: players off the field recover faster than the huddle rate, during the play and between plays (sideline rate).
+ // A player taken out for fatigue keeps the rotation flag until he is back under his position's return threshold, so he
+ // does not hop on and off every play; a snap-share rest lasts one play.
+ const onField=new Set(lineup.map(p=>p.athleteId));
+ for(const team of ['home','away'] as const)for(const player of rosters[team]){
+  if(!onField.has(player.id)&&playable(player.health))player.health=restBetweenPlays(player.health,supportStamina(player.stamina,state.support?.[team]),Math.min(120,(duration+restSeconds)*sidelineRecovery(state.support?.[team].trainerLevel)-restSeconds));
+  if(onField.has(player.id))player.snaps=(player.snaps??0)+1;
+  if(tired.has(player.id)||player.resting&&!onField.has(player.id)&&player.health.fatigue>rotationThresholds(player.position).back)player.resting=true;else delete player.resting;
  }
  return {state:{...state,rosters,lastPlay:playOrdinal,lastSeed:o.seed},replay:{...replay,lineup,injuries,misconduct,disqualifications}};
 }
