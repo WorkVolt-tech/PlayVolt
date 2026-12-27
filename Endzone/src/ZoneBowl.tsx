@@ -1,11 +1,11 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {db} from './db';
 import type {CareerMatchSelection} from './careerMatchApi';
-import {awardsLine,eliminated,gameLine,nextGame,roundGames,stageLabel,zbError,type ZbOverview} from './zoneBowlView';
+import {awardsLine,eliminated,gameLine,leagueLine,leagueName,nextGame,roundGames,stageLabel,suggestedLeague,zbError,type ZbOverview} from './zoneBowlView';
 
 // Step 109: a solo ZoneBowl season — the coach and 7 computer teams near his tier.
 export function ZoneBowl({lang,onMatch}:{lang:'en'|'fr';onMatch:(selection:CareerMatchSelection)=>void}){
- const fr=lang==='fr',[open,setOpen]=useState(false),[data,setData]=useState<ZbOverview|null>(null),[status,setStatus]=useState<'loading'|'ready'|'error'>('loading'),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[reload,setReload]=useState(0),lock=useRef(false);
+ const fr=lang==='fr',[open,setOpen]=useState(false),[data,setData]=useState<ZbOverview|null>(null),[status,setStatus]=useState<'loading'|'ready'|'error'>('loading'),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[reload,setReload]=useState(0),[league,setLeague]=useState<number|null>(null),lock=useRef(false);
  useEffect(()=>{if(!open)return;let active=true;setStatus('loading');void(async()=>{const {data,error}=await db.rpc('endzone_zb_overview');if(!active)return;if(error||!data){setStatus('error');return;}setData(data as ZbOverview);setStatus('ready');})();return()=>{active=false;};},[open,reload]);
  async function run(name:string,args:Record<string,unknown>,then?:(d:unknown)=>void){
   if(lock.current)return;lock.current=true;setBusy(true);setNotice('');
@@ -14,7 +14,8 @@ export function ZoneBowl({lang,onMatch}:{lang:'en'|'fr';onMatch:(selection:Caree
  }
  const s=data?.season,live=s&&(s.status==='regular'||s.status==='playoffs'),game=s?nextGame(s):null;
  const play=()=>game&&void run('endzone_zb_play',{p_fixture:game.matchId,p_request:crypto.randomUUID()},d=>{const r=d as {matchId:string;homeTeam:string;awayTeam:string};onMatch({invitationId:r.matchId,homeTeam:r.homeTeam,awayTeam:r.awayTeam});});
- const start=()=>void run('endzone_zb_start',{p_request:crypto.randomUUID()});
+ const pick=league??(data?.leagues?suggestedLeague(data.leagues,data.tier):null);
+ const start=()=>pick&&void run('endzone_zb_start',{p_request:crypto.randomUUID(),p_league:pick});
  return <div className="career-panel zonebowl"><button onClick={()=>setOpen(v=>!v)}>{fr?'Saison ZoneBowl':'ZoneBowl season'}</button>
   {open&&(status==='ready'&&data?<>
    <small>{fr?`Votre équipe : niveau ${data.tier}/10 · Titres ZoneBowl : ${data.titles}`:`Your team: tier ${data.tier}/10 · ZoneBowl titles: ${data.titles}`}</small>
@@ -22,11 +23,12 @@ export function ZoneBowl({lang,onMatch}:{lang:'en'|'fr';onMatch:(selection:Caree
    {!live&&<>
     {s?.status==='complete'&&s.champion&&<p className="zb-champion" data-zb-champion={s.champion.you?'you':'cpu'}><b>{s.champion.you?(fr?'🏆 Vous avez gagné le ZoneBowl !':'🏆 You won the ZoneBowl!'):(fr?`Champion : ${s.champion.name}`:`Champion: ${s.champion.name}`)}</b></p>}
     {s?.status==='complete'&&awardsLine(s.awards,lang)&&<p className="zb-awards"><small>{awardsLine(s.awards,lang)}</small></p>}
-    <p><small>{fr?'Vous et 7 équipes de l’ordinateur de votre niveau : 7 matchs, puis les 4 meilleures en demi-finales et la finale du ZoneBowl.':'You and 7 computer teams around your tier: 7 games, then the top 4 play the semi-finals and the ZoneBowl final.'}</small></p>
-    <button className="primary" disabled={busy} onClick={start}>{s?(fr?'Nouvelle saison':'Start a new season'):(fr?'Commencer une saison':'Start a season')}</button>
+    <p><small>{fr?'Vous et 7 équipes de l’ordinateur de la ligue choisie : 7 matchs, puis les 4 meilleures en demi-finales et la finale du ZoneBowl.':'You and 7 computer teams from the league you pick: 7 games, then the top 4 play the semi-finals and the ZoneBowl final.'}</small></p>
+    {data.leagues&&<label className="zb-league">{fr?'Ligue':'League'}<select value={pick??''} onChange={e=>setLeague(Number(e.target.value))}>{data.leagues.map(l=><option key={l.league} value={l.league} disabled={!l.open}>{leagueLine(l,lang)}{l.open?'':fr?' · équipe trop forte':' · team too strong'}</option>)}</select></label>}
+    <button className="primary" disabled={busy||!pick} onClick={start}>{s?(fr?'Nouvelle saison':'Start a new season'):(fr?'Commencer une saison':'Start a season')}</button>
    </>}
    {live&&s&&<>
-    <p className="zb-stage"><b>{stageLabel(s,lang)}</b>{eliminated(s)&&<small> · {fr?'Éliminé':'Knocked out'}</small>}</p>
+    <p className="zb-stage"><b>{s.leagueName?leagueName(s.leagueName,lang)+' · ':''}{stageLabel(s,lang)}</b>{eliminated(s)&&<small> · {fr?'Éliminé':'Knocked out'}</small>}</p>
     {game?<div className="coach-item zb-next" data-zb-next={game.matchId}><span>{fr?'Votre match':'Your game'}: {fr?'contre':'vs'} <b style={{color:game.away.color}}>■</b> {game.away.name} · {fr?'niveau':'tier'} {game.away.tier}</span>
      <button className="primary" disabled={busy} onClick={play}>{game.cpuMatchId?(fr?'Ouvrir le match':'Open match'):(fr?'Jouer':'Play')}</button></div>
      :<small>{fr?'Les autres matchs de la semaine se jouent (environ 3 minutes chacun).':'The rest of this round is being played (about 3 minutes a game).'}</small>}

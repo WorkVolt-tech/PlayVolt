@@ -11,9 +11,16 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.ENDZONE_CHROME?{executablePath:process.env.ENDZONE_CHROME}:{})});
  const p=await browser.newPage({viewport:{width:360,height:640},isMobile:true,hasTouch:true});await p.route('https://**/*',r=>r.abort());
  await p.goto(url);await p.getByRole('button',{name:'ZoneBowl season'}).click();
- await p.getByText('Your team: tier 2/10 · ZoneBowl titles: 0').waitFor();
+ await p.getByText('Your team: tier 3/10 · ZoneBowl titles: 0').waitFor();
+ const sel=p.locator('.zb-league select');
+ assert.equal(await sel.inputValue(),'3','suggests the league with your tier');
+ assert.equal(await sel.locator('option').count(),6);
+ assert.equal(await sel.locator('option[value="1"]').evaluate(o=>o.disabled),true,'a league too weak for you is greyed out');
+ assert.equal(await sel.locator('option[value="6"]').innerText(),'Elite · tier 8 · rewards ×3');
+ await sel.selectOption('5');
  await p.getByRole('button',{name:'Start a season'}).click();
- await p.getByText('Week 3 of 7').waitFor();
+ await p.getByText('Platinum · Week 3 of 7').waitFor();
+ assert.equal(await p.evaluate(()=>window.zbFixture.calls.find(c=>c[0]==='endzone_zb_start')[1].p_league),5);
  assert.equal(await p.locator('.zb-table tbody tr').count(),8);
  assert.equal(await p.locator('.zb-table tr.zb-in').count(),4,'top 4 marked');
  assert.ok((await p.locator('.zb-table tr.zb-you').innerText()).startsWith('1'),'you in the table');

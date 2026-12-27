@@ -19,7 +19,7 @@ $P -c "select public.endzone_runtime_ack('$M','$COACH')" >/dev/null
 S=$($P <<SQL
 set role authenticated;
 select set_config('request.jwt.claim.sub','$COACH',false) \g /dev/null
-select public.endzone_zb_start('d9000000-0000-4000-8000-0000000000e2')->>'seasonId';
+select public.endzone_zb_start('d9000000-0000-4000-8000-0000000000e2',3)->>'seasonId';
 SQL
 )
 Z=$($P -c "select public.endzone_runtime_zb_due(1)->0->>'matchId'")

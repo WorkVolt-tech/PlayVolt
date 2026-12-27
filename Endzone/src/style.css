@@ -112,3 +112,5 @@
 .zonebowl .zb-you td{font-weight:700}
 .zonebowl .zb-games{margin:.3rem 0;padding-left:1.1rem;font-size:.85rem;text-align:left}
 .zonebowl .zb-champion{font-size:1.05rem}
+.zonebowl .zb-league{display:flex;flex-direction:column;gap:.2rem;width:100%;min-width:0}
+.zonebowl .zb-league select{width:100%;max-width:100%;min-width:0}

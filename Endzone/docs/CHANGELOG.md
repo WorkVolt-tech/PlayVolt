@@ -448,3 +448,4 @@
 - 2026-12-27 — Step 108d: fixed computer matches not starting.
 - 2026-12-27 — Step 109: ZoneBowl season. Start a season in Career against 7 computer teams near your tier: 7 weeks, then the top 4 play the semi-finals and the ZoneBowl final. The other teams' games are really played by the match engine (about 3 minutes each).
 - 2026-12-27 — Step 110: win the ZoneBowl and you get the trophy, a ring for you and every player on your roster, $2,000,000 and a big XP boost. Runners-up and semi-finalists get prize money and XP too.
+- 2026-12-27 — Step 111: six ZoneBowl leagues from Development (tier 1) to Elite (tier 8 only). Pick one when you start a season; the bigger the league, the bigger the rewards (×0.5 up to ×3). 16 more computer teams (40 in all).

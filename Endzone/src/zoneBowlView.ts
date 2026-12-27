@@ -4,8 +4,9 @@ export type ZbFixture={matchId:string;round:number;playoffRound:1|2|null;home:Zb
 export type ZbStanding={team:ZbTeam;seed:number;played:number;wins:number;losses:number;pf:number;pa:number};
 export type ZbAwards={place:'champion'|'runner-up'|'semi-final'|null;prizeCents?:number;coachXp?:number;franchiseXp?:number;reputation?:number;rings?:number;athleteXp?:number;athletes?:number};
 export type ZbTrophy={seasonId:string;opponent:string;score:{you:number;them:number};wonAt:string};
-export type ZbSeason={seasonId:string;status:'regular'|'playoffs'|'complete'|'abandoned';round:number;coachTier:number;champion:ZbTeam|null;awards?:ZbAwards|null;standings:ZbStanding[];fixtures:ZbFixture[]};
-export type ZbOverview={season:ZbSeason|null;titles:number;tier:number;trophyCase?:{trophies:ZbTrophy[];rings:number}};
+export type ZbSeason={seasonId:string;status:'regular'|'playoffs'|'complete'|'abandoned';round:number;coachTier:number;champion:ZbTeam|null;awards?:ZbAwards|null;league?:number;leagueName?:string;standings:ZbStanding[];fixtures:ZbFixture[]};
+export type ZbLeague={league:number;name:string;tiers:[number,number];multiplier:number;open:boolean};
+export type ZbOverview={season:ZbSeason|null;titles:number;tier:number;trophyCase?:{trophies:ZbTrophy[];rings:number};leagues?:ZbLeague[]};
 type L='en'|'fr';
 
 export const REGULAR_ROUNDS=7;
@@ -49,10 +50,23 @@ export function awardsLine(a:ZbAwards|null|undefined,lang:L):string|null{
  if(a.place==='champion'){parts.push(fr?`${a.rings} bagues`:`${a.rings} rings`);if(a.athletes)parts.push(fr?`+${a.athleteXp} XP à ${a.athletes} athlète(s)`:`+${a.athleteXp} XP to ${a.athletes} athlete(s)`);}
  return parts.join(' · ');
 }
+const leagueNames:Record<string,string>={Development:'Développement',Bronze:'Bronze',Silver:'Argent',Gold:'Or',Platinum:'Platine',Elite:'Élite'};
+export const leagueName=(name:string,lang:L)=>lang==='fr'?(leagueNames[name]??name):name;
+/** "Silver · tiers 3–4 · rewards ×1" */
+export function leagueLine(l:ZbLeague,lang:L){
+ const fr=lang==='fr',t=l.tiers[0]===l.tiers[1]?`${fr?'niveau':'tier'} ${l.tiers[0]}`:`${fr?'niveaux':'tiers'} ${l.tiers[0]}–${l.tiers[1]}`;
+ return `${leagueName(l.name,lang)} · ${t} · ${fr?'récompenses':'rewards'} ×${String(l.multiplier).replace('.',fr?',':'.')}`;
+}
+/** The league to suggest: the lowest open one that includes the coach's tier, else the highest open one. */
+export function suggestedLeague(leagues:ZbLeague[],tier:number){
+ const open=leagues.filter(l=>l.open);
+ return (open.find(l=>tier>=l.tiers[0]&&tier<=l.tiers[1])??open.at(-1))?.league??null;
+}
 const errors:Record<string,[string,string]>={
  CPU_MATCH_OPEN:['Finish your open computer match first.','Terminez d’abord votre match contre l’ordinateur en cours.'],
  ROSTER_LOCKED:['Your roster is in another match right now.','Votre effectif joue déjà un autre match.'],
  ROUND_NOT_OPEN:['That game is not open yet.','Ce match n’est pas encore ouvert.'],
+ LEAGUE_TOO_LOW:['Your team is too strong for that league.','Votre équipe est trop forte pour cette ligue.'],
  SEASON_OPEN:['You already have a season under way.','Vous avez déjà une saison en cours.'],
  FIXTURE_CLOSED:['That game is over.','Ce match est terminé.'],
 };

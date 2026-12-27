@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {awardsLine,eliminated,gameLine,nextGame,stageLabel,winnerOf,zbError,type ZbFixture,type ZbSeason,type ZbTeam} from './zoneBowlView';
+import {awardsLine,eliminated,gameLine,leagueLine,suggestedLeague,nextGame,stageLabel,winnerOf,zbError,type ZbFixture,type ZbSeason,type ZbTeam} from './zoneBowlView';
 const you:ZbTeam={id:'u',you:true,name:'Team B',color:'#123456',tier:2},a:ZbTeam={id:'a',you:false,name:'Prairie Thunder',color:'#c98a2b',tier:2},b:ZbTeam={id:'b',you:false,name:'Desert Vipers',color:'#b8860b',tier:3};
 const fx=(o:Partial<ZbFixture>):ZbFixture=>({matchId:'m',round:1,playoffRound:null,home:you,away:a,homeSeed:null,awaySeed:null,status:'scheduled',score:null,yours:true,cpuMatchId:null,...o});
 const season=(o:Partial<ZbSeason>):ZbSeason=>({seasonId:'s',status:'regular',round:1,coachTier:2,champion:null,standings:[],fixtures:[],...o});
@@ -36,5 +36,11 @@ describe('ZoneBowl season view (Step 109)',()=>{
   expect(awardsLine({place:'champion',prizeCents:200000000,coachXp:3000,franchiseXp:2000,reputation:3,rings:33,athleteXp:300,athletes:1},'en'))
    .toBe('Champion: US$2,000,000 · +3000 coach XP · +2000 franchise XP · +3 reputation · 33 rings · +300 XP to 1 athlete(s)');
   expect(awardsLine({place:'semi-final',prizeCents:30000000,coachXp:500,franchiseXp:350,reputation:0},'fr')).toMatch(/^Demi-finaliste : 300[\s\u00a0\u202f]000/);
+ });
+ it('Step 111: names leagues and suggests one that fits the team',()=>{
+  const lg=[[1,1,0.5],[1,2,0.75],[3,4,1],[5,6,1.5],[7,8,2],[8,8,3]].map(([a,b,m],i)=>({league:i+1,name:['Development','Bronze','Silver','Gold','Platinum','Elite'][i],tiers:[a,b] as [number,number],multiplier:m,open:true}));
+  expect(leagueLine(lg[2],'en')).toBe('Silver · tiers 3–4 · rewards ×1');expect(leagueLine(lg[0],'fr')).toBe('Développement · niveau 1 · récompenses ×0,5');
+  expect(suggestedLeague(lg,3)).toBe(3);expect(suggestedLeague(lg,1)).toBe(1);
+  expect(suggestedLeague(lg.map(l=>({...l,open:l.league>=5})),10)).toBe(6);
  });
 });
