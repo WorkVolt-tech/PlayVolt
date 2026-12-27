@@ -334,6 +334,8 @@ jobs:
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/cpu-teams.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/cpu-teams-more-staging.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/cpu-teams-more.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/cpu-teams-third-staging.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/cpu-teams-third.sql
 
   # Owner standing approval 2026-12-27 ("lets do that so it can get done with my constant approval"): after every
   # green check on a push to endzone-preview, deploy the preview Workers with wrangler through Cloudflare's API, then

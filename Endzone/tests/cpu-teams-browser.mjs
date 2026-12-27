@@ -12,7 +12,7 @@ try{
  const p=await browser.newPage({viewport:{width:360,height:640},isMobile:true,hasTouch:true});await p.route('https://**/*',r=>r.abort());
  await p.goto(url);await p.getByRole('button',{name:'Play a computer team'}).click();
  await p.getByText('Desert Vipers').waitFor();
- assert.equal(await p.locator('[data-cpu-team]').count(),16);
+ assert.equal(await p.locator('[data-cpu-team]').count(),24);
  assert.equal(await p.locator('[data-your-tier]').innerText().then(t=>t.startsWith('Your team: tier 2/10')),true);
  assert.equal(await p.locator('[data-cpu-team="9"]').count(),0,'no computer team above tier 8');
  assert.equal(await p.locator('[data-cpu-team]').first().innerText().then(t=>t.includes('Harbor City Ironclads')&&t.includes('Beginner')),true);
