@@ -8,6 +8,7 @@ Last updated: 2026-12-26 (after Step 99 Online layout; online Worker runs Steps 
 
 | Item | What is needed | Notes |
 | --- | --- | --- |
+| Cloudflare API token for CI deploys | Add repository secret `CLOUDFLARE_API_TOKEN` | Token with Workers Scripts: Edit on the account. Then every green push to endzone-preview deploys the preview Workers. |
 | Release to main | "push to main" | endzone-preview is 108 commits ahead (2026-12-27) of main (last merge b13e87e, Steps 30–60, 2026-12-21). Production Pages tracks main. |
 | Career live test | Sign in on the preview, create a Career, play one game | Activated 2026-12-27 (85 migrations run by the owner, bridge + room Worker deployed, health career=true). Not yet exercised end to end with a real account: creation, progression, settlement, league advance. Also measure the Career game screen fit then. |
 | Unattended league game pacing | Confirm Step 75 settles it | AGENTS.md P16 "OWNER TO-DO 2026-12-18". League games the background runner starts go through the same registered match object (`server/leagueRunner.ts` → its `run` action), so since Step 75 each play after the first waits 4 s while no coach follows, 45 s when one does; only the first play still waits the full 45 s (`registeredMatchController.ts`, match creation). Results and rewards don't change, only timing. Not exercised end to end: career is not active. |
@@ -43,4 +44,4 @@ Measured with `realismReport(120)`; each row's score is how far it sits outside 
 ## Known risks
 
 - The engine is sensitive: small pursuit or tackle changes swing whole play/defense pairs (see the reverted attempts in AGENTS.md Steps 57–81). Always run the full realism report and the golden fingerprints before committing engine changes.
-- Worker redeploys need the owner: the dashboard upload is now blocked by Cloudflare's firewall (2026-12-27), so they go through wrangler on the owner's machine (`wrangler.career-on.jsonc --keep-vars`). A Cloudflare API token as a GitHub secret would let CI deploy the checked bundle instead.
+- Preview Worker deploys are automatic after green checks (CI job `deploy-preview-workers`, standing owner approval 2026-12-27) once the `CLOUDFLARE_API_TOKEN` repository secret exists; until then they need wrangler on the owner's machine (`wrangler.career-on.jsonc --keep-vars`). The dashboard upload is blocked by Cloudflare's firewall.

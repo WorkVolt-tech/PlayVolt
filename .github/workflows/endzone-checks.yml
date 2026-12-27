@@ -302,3 +302,57 @@ jobs:
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/league-fixtures.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/league-scheduler.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/league-schedule.sql
+
+  # Owner standing approval 2026-12-27 ("lets do that so it can get done with my constant approval"): after every
+  # green check on a push to endzone-preview, deploy the preview Workers with wrangler through Cloudflare's API, then
+  # verify /health and rerun the live two-client smoke; on failure roll the room Worker back to the previous version.
+  # Needs the repository secret CLOUDFLARE_API_TOKEN (Workers Scripts: Edit on the account); without it the job
+  # skips with a notice. Preview only: main/production and database migrations still need explicit approval.
+  deploy-preview-workers:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/endzone-preview'
+    needs: [check, career-db]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: endzone-preview-worker-deploy
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: Endzone
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 5fbda9a5451cc9a9290e72c77f887129
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      WRANGLER: npx --yes wrangler@4.177.0
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cloudflare token present
+        id: token
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN is not set; preview Workers not deployed."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.ok == 'true'
+        with:
+          node-version: '22'
+      - if: steps.token.outputs.ok == 'true'
+        run: npm install --no-audit --no-fund
+      - name: Deploy Career database bridge (private, secret kept)
+        if: steps.token.outputs.ok == 'true'
+        run: $WRANGLER deploy -c wrangler.career-db.jsonc --message "CI ${GITHUB_SHA::7}"
+      - name: Deploy room Worker (dashboard-only vars kept)
+        id: room
+        if: steps.token.outputs.ok == 'true'
+        run: $WRANGLER deploy -c wrangler.career-on.jsonc --keep-vars --message "CI ${GITHUB_SHA::7}"
+      - name: Health after deploy
+        if: steps.token.outputs.ok == 'true'
+        run: node tests/post-deploy-health.mjs
+      - name: Live two-client smoke after deploy
+        if: steps.token.outputs.ok == 'true'
+        run: node tests/live-preview.mjs
+      - name: Roll back the room Worker
+        if: failure() && steps.room.outcome == 'success'
+        run: $WRANGLER rollback --name playvolt-endzone-room-preview --message "CI auto rollback ${GITHUB_SHA::7}" --yes
