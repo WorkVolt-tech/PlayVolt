@@ -48,13 +48,13 @@ export function isBenched(p:CareerPlayer,m:Match):boolean{
 }
 /** Step 103: fatigue rotation. A tired player sits while a fresher teammate at his position can take his
  * snaps, and comes back once recovered (thresholds by position below). Owner 2026-12-27: quarterbacks, kickers and punters
- * rotate too when a second one is on the roster — by fatigue only (worn-down thresholds), never by snap share. */
+ * rotate too when a second one is on the roster (worn-down fatigue thresholds), and share snaps like everyone else. */
 /** Positions that rotate often in real football (defensive line, backs, receivers, linebackers, corners) come out at
  * lower fatigue; the offensive line and safeties only when worn down. */
 const HEAVY_ROTATION=new Set<Position>(['DL','RB','WR','TE','LB','CB']);
 export function rotationThresholds(position:Position){return HEAVY_ROTATION.has(position)?{out:ROT_OUT_HEAVY,back:ROT_BACK_HEAVY}:{out:ROT_OUT,back:ROT_BACK};}
 export const ROT_OUT_HEAVY=30,ROT_BACK_HEAVY=12,ROT_OUT=50,ROT_BACK=25;
-/** Heavy-rotation positions also share snaps: the backup comes in for a play whenever a starter has played three times as
+/** Every position also shares snaps: the backup comes in for a play whenever a starter has played three times as
  * many snaps (about 75/25 over a match), as long as the backup is fresher. */
 export const SHARE_RATIO=3;
 /** Step 103: sideline recovery — a player off the field also recovers during the play itself, faster than in the huddle
@@ -77,12 +77,17 @@ function rotationRest(slots:readonly {team:Team;position:Position}[],available:C
     if(!others.some(q=>q.health.fatigue<=p.health.fatigue-10))continue;
     rest.add(p.id);tiredOut.add(p.id);
    }
-   if(!HEAVY_ROTATION.has(position))continue;
+   // Owner 2026-12-27: every position shares snaps when there is a 2nd (or 3rd) player; the backup with the fewest snaps
+   // comes in, so a 3rd player gets his turn too.
    const ready=group.filter(p=>!rest.has(p.id)).sort((a,b)=>a.depth-b.depth||a.id.localeCompare(b.id));
-   const starters=ready.slice(0,count),backup=ready[count];
+   const starters=ready.slice(0,count),backup=ready.slice(count).sort((a,b)=>(a.snaps??0)-(b.snaps??0)||a.depth-b.depth||a.id.localeCompare(b.id))[0];
    if(!backup)continue;
    const starter=[...starters].sort((a,b)=>(b.snaps??0)-(a.snaps??0)||a.depth-b.depth)[0];
-   if(starter&&(starter.snaps??0)>=SHARE_RATIO*((backup.snaps??0)+1)&&backup.health.fatigue<=starter.health.fatigue)rest.add(starter.id);
+   if(starter&&(starter.snaps??0)>=SHARE_RATIO*((backup.snaps??0)+1)&&backup.health.fatigue<=starter.health.fatigue){
+    rest.add(starter.id);
+    // The lineup fills by depth chart, so higher backups sit this one play and the chosen backup gets the snap.
+    for(const q of ready.slice(count))if(q.id!==backup.id&&q.depth<=backup.depth)rest.add(q.id);
+   }
   }
  }
  return {rest,tired:tiredOut};

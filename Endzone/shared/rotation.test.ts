@@ -42,11 +42,15 @@ describe('Step 103 rotation',()=>{
   // Defensive line: four on the roster, four on the field — exhausted or not, they play (no spare to rotate).
   const t=rosters();for(const p of t.away.filter(p=>p.position==='DL'))p.health.fatigue=95;
   expect(t.away.filter(p=>p.position==='DL').every(p=>on(chooseCareerLineup(opening,t,'inside-run'),p.id))).toBe(true);
-  // Quarterback: by fatigue only (worn-down threshold 50), never snap sharing.
-  const qb1=find(t,'QB',1),qb2=find(t,'QB',2);qb1.health.fatigue=45;
+  // Quarterback: worn-down threshold 50 for fatigue, and he shares snaps with the backup like every position.
+  const qb1=find(t,'QB',1),qb2=find(t,'QB',2);qb1.health.fatigue=45;qb2.health.fatigue=40;
   expect(on(chooseCareerLineup(opening,t,'inside-run'),qb1.id)).toBe(true);
-  qb1.snaps=30;qb2.snaps=0;expect(on(chooseCareerLineup(opening,t,'inside-run'),qb1.id)).toBe(true);
-  qb1.health.fatigue=55;expect(on(chooseCareerLineup(opening,t,'inside-run'),qb2.id)).toBe(true);
+  qb1.snaps=30;qb2.snaps=0;qb2.health.fatigue=0;expect(on(chooseCareerLineup(opening,t,'inside-run'),qb2.id)).toBe(true);
+  qb1.snaps=2;qb1.health.fatigue=55;expect(on(chooseCareerLineup(opening,t,'inside-run'),qb2.id)).toBe(true);
+  // A 3rd quarterback: the backup with the fewest snaps comes in.
+  t.home.push({...structuredClone(qb2),id:'h:qb3',depth:3,snaps:0});qb1.health.fatigue=0;qb1.snaps=30;qb2.snaps=5;
+  expect(on(chooseCareerLineup(opening,t,'inside-run'),'h:qb3')).toBe(true);
+  t.home.splice(t.home.findIndex(p=>p.id==='h:qb3'),1);
   // Kicker: with a second kicker signed, a worn-down kicker sits on a field goal; with one, he always kicks.
   const k1=find(t,'K',1);k1.health.fatigue=60;
   const kicks=(r:CareerRoster)=>chooseCareerLineup({...opening,down:4},r,'field-goal').find(p=>p.slot==='O1')!.athleteId;
