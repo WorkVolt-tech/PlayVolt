@@ -11,10 +11,13 @@ let browser;
 try{
  for(let i=0;i<100;i++){try{if((await fetch(base)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
  browser=await chromium.launch({headless:true,...(process.env.ENDZONE_CHROME?{executablePath:process.env.ENDZONE_CHROME}:{})});
- for(const lang of ['en','fr'])for(const [width,height] of sizes){
-  if(lang==='fr'&&![360,844,1024].includes(width))continue;
+ // French also with DejaVu Sans forced: CI's Linux font, wider than most desktop system fonts (caught a 4 px overflow).
+ for(const [lang,font] of [['en',null],['fr',null],['fr','DejaVu Sans']])for(const [width,height] of sizes){
+  if(lang==='fr'&&![320,360,844,1024].includes(width))continue;
   const p=await browser.newPage({viewport:{width,height}});const errors=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.route('https://**/*',r=>r.abort());await p.goto(`${base}?lang=${lang}`);await p.locator('[data-athlete]').first().waitFor();await p.waitForTimeout(300);
+  await p.route('https://**/*',r=>r.abort());await p.goto(`${base}?lang=${lang}`);
+  if(font)await p.addStyleTag({content:`*{font-family:"${font}" !important}`});
+  await p.locator('[data-athlete]').first().waitFor();await p.waitForTimeout(300);
   const m=await p.evaluate(()=>{
    const r=e=>e.getBoundingClientRect(),field=r(document.querySelector('.endzone-field')),picks=document.querySelector('.practice-picks');
    const run=r(document.querySelector('.practice-controls .primary'));
@@ -22,7 +25,7 @@ try{
     field:{top:field.top,bottom:field.bottom,left:field.left,right:field.right,h:field.height},run:{top:run.top,bottom:run.bottom},
     picks:{h:picks.clientHeight,fits:picks.scrollHeight<=picks.clientHeight+1,scrolls:getComputedStyle(picks).overflowY==='auto'}};
   });
-  const at=`${lang} ${width}x${height}`;
+  const at=`${lang}${font?' ('+font+')':''} ${width}x${height}`;
   assert.ok(m.page<=m.vh,`${at}: page ${m.page}px tall on a ${m.vh}px screen`);
   assert.ok(m.wide<=m.vw,`${at}: page ${m.wide}px wide on a ${m.vw}px screen`);
   assert.ok(m.field.top>=0&&m.field.bottom<=m.vh&&m.field.left>=0&&m.field.right<=m.vw&&m.field.h>=150,`${at}: field not fully on screen (${JSON.stringify(m.field)})`);

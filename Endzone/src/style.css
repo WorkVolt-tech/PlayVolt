@@ -14,7 +14,7 @@
 .practice{height:100%;min-height:0;grid-template-rows:auto auto auto auto minmax(0,1fr)}
 .practice-side{display:flex;flex-direction:column;gap:5px;min-height:0;overflow-y:auto}.practice-side>*{flex:none;min-width:0}
 .practice-picks{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start}
-@media(orientation:portrait) and (max-height:640px){.practice .endzone-field{height:34svh}}
+@media(orientation:portrait) and (max-height:640px){.practice .endzone-field{height:30svh}}
 @media(orientation:landscape) and (min-width:640px){.practice{grid-template-columns:minmax(0,1fr) minmax(270px,34%);grid-template-rows:auto auto auto minmax(0,1fr);column-gap:10px;row-gap:5px}.practice-heading{grid-column:1/-1}.practice-score{grid-column:1;grid-row:2}.practice-down{grid-column:1;grid-row:3}.practice .endzone-field{grid-column:1;grid-row:4;height:100%;min-height:0}.practice-side{grid-column:2;grid-row:2/5}.practice-picks{grid-template-columns:1fr}.practice-side .practice-event{min-height:0}.practice-side .practice-picks fieldset{grid-template-columns:1fr}}
 @media(orientation:landscape) and (max-height:530px){.practice-shell{padding-top:4px}.practice button{min-height:32px;padding:4px}.practice-score{padding:3px 6px}.practice{row-gap:3px}}
 
@@ -82,4 +82,6 @@
 .practice-form input,.practice-form select{min-height:36px}
 
 .endzone-field-phaser{position:relative;overflow:hidden}.endzone-field-phaser canvas{position:absolute;inset:0;display:block}.endzone-field-probe{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
-.field-views{display:flex;gap:6px;flex-shrink:0}
+.field-views{display:flex;gap:6px;flex-shrink:0}.practice-heading .field-views{max-width:none;overflow-wrap:normal;font-size:inherit}
+/* Step 98: the title wraps rather than pushing the buttons off a narrow screen (wider fonts, longer French labels). */
+.practice-heading strong{min-width:0;flex:1 1 0;text-align:center;overflow-wrap:anywhere;line-height:1.15}
