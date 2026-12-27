@@ -33,7 +33,7 @@ function SoloHub({ solo, onBack }) {
   const daily = home?.daily;
   const active = home?.active || {};
   const winRate = daily?.played ? Math.round((daily.won / daily.played) * 100) : 0;
-  return <section className="screen solo-screen">
+  return <section className="screen solo-screen phone-arcade">
     <button className="back-button" onClick={() => { play('tap-ui-tick'); onBack(); }}>← Back</button>
     <h1 className="page-title">🎯 Play Solo</h1>
     {error && <div className="surface lb-empty"><p>{error}</p></div>}
@@ -107,7 +107,7 @@ export function SoloGame({ solo, notify, story, appearance }) {
     : game.kind === 'clock' ? 'Crack it to score, then a new code appears. 8 tries per code.'
     : game.level === 'easy' ? '4 colors, and the code never repeats a color.' : '';
 
-  return <section className="screen solo-screen">
+  return <section className="screen solo-screen phone-arcade">
     <button className="back-button" onClick={() => { play('tap-ui-tick'); if (story) story.onMap(); else leave(); }}>← {story ? 'Map' : 'Solo'}</button>
     <div className={'solo-game-head' + (timed && playing ? ' sticky' : '')}>
       <div><p className="eyebrow">{story ? 'STORY MODE' : 'PLAY SOLO'}</p><h1>{title}</h1></div>

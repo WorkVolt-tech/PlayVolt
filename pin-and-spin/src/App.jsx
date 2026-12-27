@@ -48,6 +48,7 @@ export default function App() {
     return undefined;
   }, [finished, userId, notify]);
   const close = () => setDialog(null);
+  const inMatch = game && game.status !== 'lobby';
   // A friend link (?friend=CODE) opens Friends with the code ready to add.
   const [friendCode] = useState(() => {
     const c = new URLSearchParams(location.search).get('friend');
@@ -123,7 +124,7 @@ export default function App() {
 
   return <>
     <div className="ambient" aria-hidden="true" />
-    <div className={'shell' + (game && game.status !== 'lobby' ? ' match-shell' : '') + (!session && form.formTab === 'home' ? ' home-shell' : '')}>
+    <div className={'shell' + (inMatch ? ' match-shell' : '') + (inMatch && !customizing ? ' phone-arcade' : '') + (!session && form.formTab === 'home' ? ' home-shell' : '')}>
       <header className="topbar">
         <a className="home-link" href={import.meta.env.VITE_PLAYVOLT_HUB_URL || "https://playvolt-hub.pages.dev/"} aria-label="Back to PlayVolt">← <span>PLAYVOLT</span></a>
         <div className="brand">Pin &amp; <span>Spin</span></div>

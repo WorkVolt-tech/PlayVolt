@@ -55,7 +55,8 @@ export function DuelScreen({ account, appearance, notify, onBack, onSignIn }) {
     finally { setBusy(false); }
   }
 
-  return <section className="screen solo-screen">
+  const inMatch = duel?.status === 'playing' || duel?.status === 'finished';
+  return <section className={'screen solo-screen' + (inMatch ? ' phone-arcade' : '')}>
     <button className="back-button" disabled={busy} onClick={() => { if (id) { open(null); clear(); void refresh(); } else onBack(); }}>← {id ? 'Duels' : 'Back'}</button>
     <h1 className="page-title">{duel ? `Duel with ${duel.opponent}` : 'Duel'}</h1>
     {!account.signedIn ? <div className="surface solo-card">

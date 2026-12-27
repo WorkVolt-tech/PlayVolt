@@ -1,0 +1,173 @@
+.tv {
+  background: var(--arcade-face);
+  isolation: isolate;
+}
+
+.tv > .ambient {
+  position: absolute;
+  background:
+    radial-gradient(ellipse at 2% 0%, #11445a 0%, transparent 52%),
+    radial-gradient(ellipse at 98% 0%, #421b50 0%, transparent 54%),
+    linear-gradient(#707acd13 1px, transparent 1px),
+    linear-gradient(90deg, #707acd13 1px, transparent 1px),
+    #080d22;
+  background-size: auto, auto, clamp(24px, 3vw, 64px) clamp(24px, 3vw, 64px),
+    clamp(24px, 3vw, 64px) clamp(24px, 3vw, 64px), auto;
+  z-index: -1;
+}
+
+.tv .tv-top::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -3px;
+  height: 2px;
+  opacity: .9;
+  background: linear-gradient(90deg, var(--arcade-cyan), #ab8cff 54%, var(--arcade-pink));
+  box-shadow: 0 0 12px #9a9aff55;
+  pointer-events: none;
+}
+
+.tv .tv-top .brand {
+  color: #f5fdff;
+  text-shadow: 1px 2px 0 #26204a, 0 0 16px #48dff963;
+}
+
+.tv .tv-top .brand span {
+  color: var(--arcade-pink);
+  text-shadow: 1px 2px 0 #472154, 0 0 16px #ff66d266;
+}
+
+.tv .tv-room strong,
+.tv .tv-code,
+.tv .tv-pair-code span,
+.tv .tvb-timer {
+  font-variant-numeric: tabular-nums;
+  color: var(--arcade-cyan);
+  text-shadow: 0 0 .55em #56ecfb65;
+}
+
+.tv .tv-badge,
+.tv .tvb-status .status-pill {
+  border-radius: 6px;
+  border-color: #4c9bac;
+  background: #0a2637;
+  color: var(--arcade-cyan);
+}
+
+.tv .tvb-status .status-pill.done {
+  border-color: #b2894e;
+  background: #302713;
+  color: var(--arcade-gold);
+}
+
+.tv .tv-join,
+.tv .tv-pair-main {
+  border-color: #5891ad;
+  border-radius: 14px;
+  background: repeating-linear-gradient(0deg, #a5c5fc06 0 1px, transparent 1px 4px),
+    linear-gradient(113deg, #142a43, #15182f 60%, #301942);
+  box-shadow: inset 0 0 0 3px #0b1325, inset 0 0 0 4px #6889ae50, 0 8px 28px #03071880;
+}
+
+.tv .tv-pair-code span {
+  border-color: #5891ad;
+  border-radius: 10px;
+  background: #080f24;
+}
+
+.tv .tv-player,
+.tv .tvb-lane,
+.tv .rally-tv .rally-lane,
+.tv .relay-tv .relay-lane {
+  border-color: var(--cosmetic-accent, var(--arcade-rim));
+  box-shadow: inset 0 3px 0 #c0cdff32, inset 0 0 0 1px #040717a0, 0 4px 14px #04061870;
+}
+
+.tv .tv-player,
+.tv .tvb-lane {
+  border-radius: 10px;
+  background: linear-gradient(165deg, #1a2442, var(--arcade-panel) 45%, #0b0f24);
+}
+
+.tv .tv-player.ready {
+  border-color: #68d7c5;
+  box-shadow: inset 0 3px 0 #68d7c566, 0 0 15px #5aeed82c;
+}
+
+.tv .tv-player.away { border-color: #d89568; }
+.tv .tv-player.away > span { color: #ffd0a6; }
+
+.tv .tvb-lane li.played { background: #080f24; }
+.tv .tvb-lane li.sealed { border-color: #7798d4; }
+.tv .tvb-lane .tvb-try,
+.tv .rally-tv .rally-lane-meta {
+  font-variant-numeric: tabular-nums;
+  color: #d0ddfa;
+}
+
+.tv .tvb-lane.turn {
+  border-color: var(--arcade-cyan);
+  box-shadow: inset 0 3px 0 #78f6ffb0, 0 0 20px #53dfed45;
+}
+
+.tv .tvb-lane.turn header small { color: var(--arcade-cyan); }
+
+.tv .tvb-lane.won {
+  border-color: var(--arcade-gold);
+  box-shadow: inset 0 3px 0 #ffe18bba, 0 0 20px #ffce6d42;
+}
+
+.tv .tvb-lane.won header small { color: var(--arcade-gold); }
+
+.tv .wins-badge {
+  font-variant-numeric: tabular-nums;
+  border-color: #6b7abe;
+  background: #131c38;
+  color: #e4ecff;
+}
+
+.tv .wins-badge.leads {
+  border-color: #ffd982;
+  background: #594016;
+  color: #fff0b2;
+}
+
+.tv .tvb-timer {
+  background: #080f24;
+  border-color: #4c9bac;
+  border-radius: 8px;
+}
+
+.tv .tvb-timer.urgent {
+  border-color: #f871aa;
+  color: #ffabd0;
+  text-shadow: 0 0 .55em #f75b9c7a;
+}
+
+.tv .tvb-result {
+  border-color: var(--arcade-rim);
+  border-radius: 10px;
+  background: linear-gradient(105deg, #1f3155, #161830);
+}
+
+.tv .tvb-result.has-winner {
+  border-color: #efc96a;
+  background: linear-gradient(105deg, #533918, #231c33 75%);
+  box-shadow: inset 0 2px 0 #ffe18b99, 0 0 24px #ffd06737;
+}
+
+.tv .tvb-result.has-winner .tvb-result-text strong {
+  color: var(--arcade-gold);
+  text-shadow: 0 0 14px #ffd76a5e;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tv .tvb-result.has-winner {
+    animation: tv-arcade-win .55s ease-out both;
+  }
+}
+
+@keyframes tv-arcade-win {
+  from { box-shadow: inset 0 2px 0 #ffe18b, 0 0 29px #ffd067ae; }
+  to { box-shadow: inset 0 2px 0 #ffe18b99, 0 0 24px #ffd06737; }
+}
