@@ -182,4 +182,20 @@ describe('smart autoplay when nobody follows (owner request 2026-12-23)',()=>{
   expect(played.last?.round).toBe(2);expect(played.last?.defensePackage).toBe('dime');
   expect(played.last?.replay.frames[0].players.filter(p=>p.id.startsWith('D')).map(p=>p.role).join(' ')).toBe('DL DL DL DL CB LB S CB CB S S');
  });
+ it('Step 108: against a computer team its AI calls at once; nobody can sign in as the computer side',async()=>{
+  const team='10000000-0000-4000-8000-0000000000cc';
+  const f=fixture();const snap={...f,awayUser:team,cpu:'away' as const,away:f.away.map(p=>({...p,rosterUser:team}))};
+  const db=new Store(),c=new RegisteredMatchController(db,env,auth);await c.initialize(snap);
+  // The human (home) receives the opening kickoff: his defensive call alone plays the down.
+  const r=await c.choose('h.a.a',id,def);
+  expect(r.football.playNumber).toBe(1);expect(r.last?.round).toBe(1);
+  // Second play: whichever side he is on now, his call is enough.
+  const next=await c.read('h.a.a',id);
+  const call=next.football.possession==='home'?{round:2,requestId:'h2',choice:'inside-run'}:{round:2,requestId:'h2',choice:'zone'};
+  expect((await c.choose('h.a.a',id,call as never)).football.playNumber).toBe(2);
+  await expect(c.read('a.a.a',id)).rejects.toThrow();
+  // A computer snapshot never carries a real athlete on the computer side.
+  const bad={...snap,away:snap.away.map((p,i)=>i===0?{...p,contractId:'10000000-0000-4000-8000-000000000999'}:p)};
+  await expect(new RegisteredMatchController(new Store(),env,auth).initialize(bad)).rejects.toThrow();
+ });
 });

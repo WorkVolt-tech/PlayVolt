@@ -442,3 +442,4 @@
 - 2026-12-27 — Step 105: computer players on your roster now level up from match XP, all the way to 99 — but it takes them about twice as long as real players, and much longer above 80. The Roster shows each one's progress to his next point.
 - 2026-12-27 — Step 106: a weekly Scouting report brings each coach new players with their own stats and a rarity; better scouting, skills and facilities bring better and more players.
 - 2026-12-27 — Step 107: you can release a real player from your team: you pay the rest of his guaranteed salary, his spot goes back to a computer player, and he's free to sign elsewhere.
+- 2026-12-27 — Step 108: eight computer-run teams, from beginner to elite, that you can play any time from "Play a computer team" in Career. Your players earn XP and grow, and so do theirs.

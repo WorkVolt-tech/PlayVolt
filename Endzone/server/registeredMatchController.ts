@@ -56,6 +56,16 @@ const key='endzone_registered_match';
 const journalKey=(round:number)=>'endzone_registered_round:'+round;
 const requestKey=(side:Team,id:string)=>'endzone_registered_request:'+side+':'+id;
 const packageOf=(c?:CoachChoice)=>c?.defensePackage?{defensePackage:c.defensePackage}:{};
+/** The coach AI's calls for this round (deadline fill-in and the computer team's side). */
+function aiCalls(s:CareerSession,round:number,attacks:Attack[]){
+ const lineup=chooseCareerLineup(s.football,s.career.rosters,undefined,s.career.support);
+ const ratings=(id:string)=>lineup.find(p=>p.slot===id)?.ratings;
+ const kicker=chooseCareerLineup(s.football,s.career.rosters,'field-goal',s.career.support).find(p=>p.slot==='O1')?.ratings;
+ const aiSeed=(Math.imul(round,0x9e3779b9)^s.football.ball*100^s.football.seconds)>>>0;
+ const attack=chooseCoachAttack(s.football,aiSeed,{qb:ratings('O1'),rb:ratings('O2'),receiver:ratings('O8'),kicker},attacks);
+ const defense=chooseCoachDefense(s.football,aiSeed^0x444546,{coverage:ratings('D8')?.skill,tackling:ratings('D5')?.skill});
+ return {attack,defense};
+}
 const same=(a:CoachChoice,b:CoachChoice)=>a.round===b.round&&a.requestId===b.requestId&&a.choice===b.choice&&a.defensePackage===b.defensePackage;
 export type RegisteredSettlementWriter=(payload:ReturnType<typeof registeredSettlementPayload>)=>Promise<boolean>;
 async function load(tx:CareerTransaction,matchId:string){
@@ -65,7 +75,7 @@ async function load(tx:CareerTransaction,matchId:string){
 }
 function sideFor(r:MatchRecord,user:string):Team{
  if(user===r.snapshot.homeUser)return 'home';
- if(user===r.snapshot.awayUser)return 'away';
+ if(user===r.snapshot.awayUser&&r.snapshot.cpu!=='away')return 'away';
  throw Error('MATCH_REQUIRED');
 }
 function view(r:MatchRecord,side:Team){
@@ -197,6 +207,9 @@ export class RegisteredMatchController {
    if(command.defensePackage!==undefined&&(side===offense||!packageAllowed(s.football)))throw Error('INVALID_PACKAGE');
    const pending={...r.pending,[side]:{round:command.round,requestId:command.requestId,choice:command.choice,...(command.defensePackage?{defensePackage:command.defensePackage}:{})}};
    await tx.put(requestKey(side,command.requestId),pending[side]!);
+   // Step 108: against a computer team, its coach AI calls at once (no waiting out the play clock).
+   const cpu=r.snapshot.cpu;
+   if(cpu&&cpu!==side&&!pending[cpu]){const ai=aiCalls(s,command.round,availableAttacks(s.football));pending[cpu]={round:command.round,requestId:'ai-'+cpu+'-'+command.round,choice:cpu===offense?ai.attack:ai.defense};}
    if(!pending.home||!pending.away){
     const next={...r,pending};await tx.put(key,next);return {...view(next,side),duplicate:false};
    }
@@ -228,12 +241,7 @@ export class RegisteredMatchController {
    const round=s.football.playNumber+1,offense=s.football.possession;
    const attacks=availableAttacks(s.football);
    if(!attacks.length)return false;
-   const lineup=chooseCareerLineup(s.football,s.career.rosters,undefined,s.career.support);
-   const ratings=(id:string)=>lineup.find(p=>p.slot===id)?.ratings;
-   const kicker=chooseCareerLineup(s.football,s.career.rosters,'field-goal',s.career.support).find(p=>p.slot==='O1')?.ratings;
-   const aiSeed=(Math.imul(round,0x9e3779b9)^s.football.ball*100^s.football.seconds)>>>0;
-   const attack=chooseCoachAttack(s.football,aiSeed,{qb:ratings('O1'),rb:ratings('O2'),receiver:ratings('O8'),kicker},attacks);
-   const defense=chooseCoachDefense(s.football,aiSeed^0x444546,{coverage:ratings('D8')?.skill,tackling:ratings('D5')?.skill});
+   const {attack,defense}=aiCalls(s,round,attacks);
    const pending={...r.pending};
    for(const side of ['home','away'] as const)if(!pending[side])pending[side]={round,requestId:'ai-'+side+'-'+round,choice:side===offense?attack:defense};
    const result=advanceCareerSession(s,{round,requestId:'round-'+round,attack:pending[offense]!.choice as Attack,defense:pending[opponent(offense)]!.choice as Defense,...packageOf(pending[opponent(offense)])});
