@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/write-version.mjs",
-    "test": "vitest run",
+    "test": "vitest run --maxWorkers=1 --minWorkers=1",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 60"
   },
