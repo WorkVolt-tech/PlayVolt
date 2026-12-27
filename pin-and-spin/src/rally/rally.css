@@ -92,3 +92,39 @@
 .relay-history select { margin-left: .4rem; }
 .relay-tv .relay-outcome { flex: none; font-size: .9em; }
 .relay-tv .relay-answer .tiny-peg { width: 1.35em; height: 1.35em; min-width: 0; }
+
+
+@media (min-aspect-ratio: 4/3) {
+  .rally-tv {
+    display: flex;
+    flex-direction: column;
+    gap: 1vh;
+    padding: .6vh 0;
+  }
+  .rally-tv .panel-title,
+  .rally-tv > .rally-result,
+  .rally-tv > .rally-private,
+  .rally-tv > .field-help {
+    flex: none;
+    margin: 0;
+  }
+  .rally-tv .rally-result { font-size: clamp(15px, 2.5vh, 30px); }
+  .rally-tv .rally-lanes {
+    grid-template-columns: repeat(var(--tv-player-cols), minmax(0, 1fr));
+    gap: 1vh;
+  }
+  .rally-tv .rally-lane { padding: 1.1vh .7vw; }
+  .rally-tv .rally-player strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: clamp(12px, 2.35vh, 27px);
+  }
+  .rally-tv .rally-track { margin: 1vh 0; }
+  .rally-tv .rally-track span {
+    flex: 0 1 clamp(18px, 5.5vh, 70px);
+    min-width: 0;
+  }
+  .rally-tv .rally-lane-meta { font-size: clamp(11px, 1.9vh, 22px); }
+}

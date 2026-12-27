@@ -363,6 +363,63 @@ input[type=email]:focus,input[type=password]:focus{border-color:var(--volt)}
 .announce-tv span{font-size:clamp(16px,1.6vw,32px)}
 @media(max-width:800px){.tv-join{flex-direction:column;text-align:center}}
 
+/* Keep the room code, both roster rows and readiness in view on wide TVs. */
+@media (min-aspect-ratio: 4/3) {
+  .tv-lobby {
+    gap: 1.3vh;
+    --lobby-avatar: clamp(32px, 7vh, 88px);
+  }
+  .tv-lobby .tv-join {
+    flex-direction: row;
+    text-align: left;
+    gap: 2vw;
+    padding: 1.6vh 2vw;
+  }
+  .tv-lobby .tv-join-text { min-width: 0; }
+  .tv-lobby .tv-kicker { font-size: clamp(13px, 2.3vh, 30px); }
+  .tv-lobby .tv-code { font-size: clamp(30px, 10vh, 138px); }
+  .tv-lobby .tv-url { font-size: clamp(14px, 2.55vh, 32px); overflow-wrap: anywhere; }
+  .tv-lobby .tv-hint { font-size: clamp(11px, 1.9vh, 24px); margin-top: .6vh; }
+  .tv-lobby .qr {
+    width: clamp(96px, min(22vh, 23vw), 290px);
+    padding: clamp(5px, 1vh, 20px);
+  }
+  .tv-lobby .tv-mode .patterned-peg {
+    width: clamp(27px, 5.5vh, 76px);
+    height: clamp(27px, 5.5vh, 76px);
+  }
+  .tv-lobby .tv-mode strong { font-size: clamp(16px, 3.1vh, 42px); }
+  .tv-lobby .tv-mode > div > span { font-size: clamp(11px, 1.9vh, 24px); }
+  .tv-lobby .leader-line { font-size: clamp(11px, 1.9vh, 22px); }
+  .tv-lobby .tv-players {
+    grid-template-columns: repeat(var(--tv-player-cols), minmax(0, 1fr));
+    gap: 1.15vh;
+  }
+  .tv-lobby .tv-player {
+    min-width: 0;
+    gap: .6vh;
+    padding: 1.1vh 1vw;
+    text-align: center;
+  }
+  .tv-lobby .tv-player .avatar-lg, .tv-lobby .tv-empty-seat {
+    width: var(--lobby-avatar);
+    height: var(--lobby-avatar);
+  }
+  .tv-lobby .tv-player .avatar-lg b { font-size: clamp(15px, 3.5vh, 44px); }
+  .tv-lobby .tv-player strong { font-size: clamp(13px, 2.25vh, 30px); }
+  .tv-lobby .tv-player > span { font-size: clamp(10px, 1.65vh, 20px); }
+  .tv-lobby .tv-status { font-size: clamp(13px, 2.3vh, 32px); margin: 0; }
+  .tv-lobby ~ .tv-start, .tvb ~ .tv-start, .rally-tv ~ .tv-start {
+    position: relative;
+    inset: auto;
+    display: block;
+    flex: none;
+    align-self: flex-end;
+    margin: .6vh 0 0 auto;
+    padding: .4em 1em;
+  }
+}
+
 /* TV pairing: /tv shows a 4-letter code; the phone types it in Show on TV. */
 .tv-pair{position:relative;display:grid;grid-template-columns:1.1fr 1fr;gap:3vw;align-items:center;margin-top:4vh}
 .tv-pair-main{text-align:center;padding:3vw 2vw;border-radius:28px;border:1px solid #a46edd;background:linear-gradient(135deg,#2a1f48,#15122b);box-shadow:0 0 50px #9c3ef525}
