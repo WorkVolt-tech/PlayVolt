@@ -88,6 +88,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
         run: node tests/phaser-resize-browser.mjs
+      - name: Practice screen fits every screen size (EN/FR)
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 4
+        run: node tests/practice-layout-browser.mjs
       - name: Route overlay (Phaser and SVG, phone and tablet)
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 4

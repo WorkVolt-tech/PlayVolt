@@ -106,10 +106,13 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  return <div className="practice">
   <div className="practice-heading"><button onClick={onBack}>{t.back}</button><strong>{t.title}</strong><span className="field-views"><button onClick={toggleRoutes} aria-pressed={routesOn}>{t.routes}</button><button onClick={()=>setFull(v=>!v)} aria-pressed={full}>{full?t.follow:t.full}</button></span></div>
   <div className="practice-score"><span>{t.home} <b>{display.score.home}</b></span><span>{periodLabel(display)} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {t.away}</span></div>
-  <div className="practice-status"><span>{t.down} {display.down} · {t.toGo} {Math.ceil(yardsToGo(display))}</span><span>{t.ball} {Math.round(display.ball)} {t.yard}</span></div>
+  <div className="practice-status practice-down"><span>{t.down} {display.down} · {t.toGo} {Math.ceil(yardsToGo(display))}</span><span>{t.ball} {Math.round(display.ball)} {t.yard}</span></div>
   {/* Owner report 2026-12-21: once the play is over (and no penalty decision is pending) the line of scrimmage and the
       first-down line move to the new spot with the ball, during the huddle — not at the next snap. */}
   <Field frame={frame} match={nextSpot?.match??(run?(done&&!pendingPenalty?run.settlement.match:run.before):current)} full={full} label={t.field} routes={routes}/>
+  {/* Step 98: the side panel. Invisible in portrait (display:contents); in landscape it sits beside the field and only
+      the play picker scrolls, so Run play stays on screen. */}
+  <div className="practice-side">
   {shownFoul&&<div role="status" style={{background:'#f5d34d',color:'#191919',borderRadius:6,padding:'6px 10px',fontWeight:700,fontSize:13,lineHeight:1.3}}>{penaltyAnnouncement(lang,shownFoul)}</div>}
   <div className="practice-event" role="status">{pending?(lang==='en'?'Awaiting penalty decision':'Décision sur la pénalité en attente'):done&&run?outcomeCopy[lang][run.settlement.outcome]+' · '+eventCopy[lang][run.replay.endReason]:lastEvent?eventCopy[lang][lastEvent.kind]:t.ready}</div>
   {pending&&options?.declined&&penalty&&<section aria-label={lang==='en'?'Penalty decision':'Décision sur la pénalité'} style={{display:'grid',gap:6}}>
@@ -127,5 +130,6 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   </div>}
   <div className="practice-controls"><button className="primary" onClick={()=>snap()} disabled={locked}>{seriesEnded?t.reset:done?t.next:t.snap}</button>{run&&<button onClick={()=>{if(done){setTick(0);setPlaying(true);}else setPlaying(v=>!v);}}>{done?t.replay:playing?t.pause:t.resume}</button>}</div>
   {error&&<p role="alert">{t.error}</p>}<small>{seriesEnded&&run?(run.settlement.match.phase==='finished'?finalLine(lang,run.settlement.match,t.home,t.away):t.seriesEnded):t.note}</small>
+  </div>
  </div>;
 }

@@ -580,6 +580,11 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-26 — Practice fits every screen (Step 98)
+- Fixed the Step 97 finding: the Practice page is one screen tall at every size; the side panel holds everything to act on and only the play picker scrolls, so Run play is always visible (portrait: panel under the field; landscape: beside it). 360 px horizontal scroll fixed (play diagram text wraps).
+- New `tests/practice-layout-browser.mjs` (CI): 11 sizes EN + 3 FR. All other fixtures pass.
+- Next: the same fit check for the Online and Career game screens (docs/TASKS.md).
+
 ### 2026-12-26 — In-play route overlay and tablet check (Step 97)
 - Routes button (Practice, Online, Career; off by default, remembered): the offense's actual paths since the snap and the ball's flights, on both renderers; clears for the huddle. `src/routeOverlay.ts`.
 - P03 camera/presentation item ticked with a recorded tablet check. Found: in landscape the play picker and Run play sit below the fold (pre-existing, also phone landscape and laptops) — filed in docs/TASKS.md "Known defects".

@@ -34,7 +34,8 @@ export const guides:Record<Play,Guide>={
 export function PlayDiagram({play,lang}:{play:Play;lang:'en'|'fr'}){
  const id=useId().replace(/:/g,'');const g=guides[play];if(!g)return null;
  const offense=[22,108,43,54,65,76,87,34,96].map(x=>[x,62]);
- return <div style={{display:'flex',alignItems:'center',gap:8,minWidth:0}}>
+ // Step 98: the description wraps under the drawing when there is no room beside it (a 360 px phone in portrait).
+ return <div style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:8,minWidth:0}}>
   <svg viewBox="0 0 130 120" role="img" aria-label={g[lang]} style={{width:112,height:102,flexShrink:0,background:'#164b37',borderRadius:6}}>
    <defs><marker id={id+'arrow'} markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#f8d76c"/></marker></defs>
    {[18,40,62,84,106].map(y=><path key={y} d={'M4 '+y+'H126'} stroke="#d6e9da" strokeOpacity=".4" strokeDasharray={y===62?'3 2':undefined}/>)}
@@ -43,6 +44,6 @@ export function PlayDiagram({play,lang}:{play:Play;lang:'en'|'fr'}){
    {[24,47,65,83,106].map(x=><path key={x} d={'M'+(x-3)+' 44l6 6m-6 0l6 -6'} stroke="#ff929b" strokeWidth="1.8"/>)}
    {g.paths.map((d,i)=><path key={i} d={d} fill="none" stroke="#f8d76c" strokeWidth="2" strokeDasharray={g.pass?.includes(i)?'4 3':undefined} strokeLinecap="round" strokeLinejoin="round" markerEnd={'url(#'+id+'arrow)'}/>)}
   </svg>
-  <div style={{fontSize:12,lineHeight:1.3,minWidth:0}}>{g[lang]}<small style={{display:'block',opacity:.8,marginTop:4}}>{lang==='en'?'Concept diagram · dashed = ball flight':'Schéma de principe · pointillés = ballon en vol'}</small></div>
+  <div style={{fontSize:12,lineHeight:1.3,minWidth:0,flex:'1 1 110px'}}>{g[lang]}<small style={{display:'block',opacity:.8,marginTop:4}}>{lang==='en'?'Concept diagram · dashed = ball flight':'Schéma de principe · pointillés = ballon en vol'}</small></div>
  </div>;
 }

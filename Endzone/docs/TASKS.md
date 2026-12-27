@@ -2,7 +2,7 @@
 
 The short list of what is open right now. AGENTS.md §5 stays the full checklist and HANDOFF.md the detailed history; this file says what to do next and what is waiting on whom. Update it in the same commit as the work that changes it.
 
-Last updated: 2026-12-26 (after Step 97 route overlay; online Worker runs Steps 79–85).
+Last updated: 2026-12-26 (after Step 98 Practice layout; online Worker runs Steps 79–85).
 
 ## Waiting on the owner (Maxo)
 
@@ -37,7 +37,8 @@ Measured with `realismReport(120)`; each row's score is how far it sits outside 
 
 ## Known defects
 
-- **Practice in landscape: play picker below the fold.** On landscape screens taller than a phone (tablets 1180×820, 1024×768; laptops 1366×768, 1280×800) and at phone landscape 844×390, the play picker and Run play sit below the screen; pressing Run play scrolls the field away. Portrait phones and tablets fit. Found by the Step 97 tablet check. Needs its own layout slice: a side-by-side picker was tried and reverted (it cramps in a narrow column and the status lines overlap).
+- **Online and Career game screens: fit not checked.** Step 98 made Practice fit every screen (Run play always visible, `tests/practice-layout-browser.mjs`). The Online and Career game screens have their own layouts; CI's live test covers their behaviour on phone, desktop and landscape but not whether the play picker and lock button stay on screen. Next: measure them the same way (Online needs a live or mocked room) and fix what does not fit.
+- Fixed in Step 98: Practice play picker and Run play below the fold (landscape at every size, portrait phones) and the 7 px horizontal scroll on 360 px phones.
 
 ## Known risks
 

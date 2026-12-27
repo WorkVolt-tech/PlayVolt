@@ -40,8 +40,7 @@ try{
   const p=await browser.newPage({viewport:size,deviceScaleFactor:2,isMobile:true,hasTouch:true});
   await p.route('https://**/*',r=>r.abort());await p.goto(`${base}?renderer=phaser`);await p.locator('[data-athlete]').first().waitFor();
   await p.evaluate(()=>localStorage.setItem('endzone.routes','on'));await p.reload();await p.locator('[data-athlete]').first().waitFor();
-  // Measured before anything is pressed: on a landscape tablet the play picker and Run play sit below the fold
-  // (known defect, docs/TASKS.md), so pressing Run play scrolls the page.
+  // Measured before anything is pressed (Run play's own fit is checked by practice-layout-browser.mjs).
   const fit=await p.evaluate(()=>{const f=document.querySelector('.endzone-field').getBoundingClientRect();const buttons=[...document.querySelectorAll('.practice-heading button')].map(b=>b.getBoundingClientRect());
    return {field:f.left>=0&&f.right<=innerWidth&&f.top>=0&&f.bottom<=innerHeight&&f.height>=250,buttons:buttons.every(b=>b.right<=innerWidth&&b.bottom<=innerHeight&&b.height>=30)};});
   assert.ok(fit.field,`${size.width}x${size.height}: field not fully on screen`);assert.ok(fit.buttons,`${size.width}x${size.height}: header controls cut off`);
