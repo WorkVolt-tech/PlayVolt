@@ -580,6 +580,10 @@ New chat: Continue Endzone from WorkVolt-tech/PlayVolt, branch endzone-preview. 
 - Local evidence: 314 unit tests, build, 156-step disposable DB chain, facilities browser fixture. Pushed CI: run 50486059367 on 387445bc, check and career-db success; Cloudflare Pages preview success.
 - Next: P13 remaining item — prospects/draft/academy system and franchise reputation — or the P12 personality/morale model (next in the owner-approved delivery order after staff/facilities).
 
+### 2026-12-26 — Online game screen fits every screen (Step 99)
+- Same pattern as Practice: one screen tall while a game is on; the playbook scrolls inside its panel with Select pinned at the bottom; Routes/Full field in one row. Career shares the layout (not measured: needs career activation).
+- New local room harness `tests/local-room/` (the Worker's code in memory, no network) and `tests/online-layout-browser.mjs` (CI): 11 sizes choosing, replay, spectator, French with CI's font.
+
 ### 2026-12-26 — Practice fits every screen (Step 98)
 - Fixed the Step 97 finding: the Practice page is one screen tall at every size; the side panel holds everything to act on and only the play picker scrolls, so Run play is always visible (portrait: panel under the field; landscape: beside it). 360 px horizontal scroll fixed (play diagram text wraps).
 - New `tests/practice-layout-browser.mjs` (CI): 11 sizes EN + 3 FR. All other fixtures pass.

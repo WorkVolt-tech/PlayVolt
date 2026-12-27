@@ -92,6 +92,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 4
         run: node tests/practice-layout-browser.mjs
+      - name: Online game screen fits every screen size (local room server)
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 5
+        run: node tests/online-layout-browser.mjs
       - name: Route overlay (Phaser and SVG, phone and tablet)
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 4

@@ -19,7 +19,7 @@ export function PlaybookPicker<P extends Play>({lang,choices,selected,disabled,o
   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,105px),1fr))',gap:5}}>{shown.map(p=><button type="button" key={p} aria-pressed={inspected===p} onClick={()=>setPreview(p)} style={{fontSize:13,minHeight:36,whiteSpace:'normal',padding:'6px 8px'}}>{label(p)}</button>)}</div>
   {inspected&&<div style={{display:'grid',gap:4,minWidth:0}}>
    <PlayDiagram play={inspected} lang={lang}/>
-   <button type="button" disabled={disabled||isDisabled?.(inspected)} onClick={()=>onChoose(inspected)}>{lang==='en'?'Select':'Choisir'} · {label(inspected)}</button>
+   <button type="button" className="playbook-select" disabled={disabled||isDisabled?.(inspected)} onClick={()=>onChoose(inspected)}>{lang==='en'?'Select':'Choisir'} · {label(inspected)}</button>
   </div>}
  </div>;
 }
