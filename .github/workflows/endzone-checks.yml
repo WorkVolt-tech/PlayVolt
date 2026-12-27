@@ -70,6 +70,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
         run: node tests/scouting-browser.mjs
+      - name: Release player browser fixture
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 3
+        run: node tests/release-browser.mjs
       - name: Squad morale browser fixture
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
@@ -320,6 +324,8 @@ jobs:
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/ai-progression.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/ai-scouting-staging.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/ai-scouting.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/coach-release-staging.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/coach-release.sql
 
   # Owner standing approval 2026-12-27 ("lets do that so it can get done with my constant approval"): after every
   # green check on a push to endzone-preview, deploy the preview Workers with wrangler through Cloudflare's API, then

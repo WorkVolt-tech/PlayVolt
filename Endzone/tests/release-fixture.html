@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release fixture</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {ReleaseAthlete} from '../src/ReleaseAthlete.tsx';import {db} from '../src/db.ts';
+const R=window.releaseFixture={calls:[],failNext:null,allowed:true};
+db.rpc=async (name,args)=>{
+ if(name==='endzone_coach_release_quote')return {data:{contractId:args.p_contract,athlete:'Player A',position:'QB',salaryCents:120000000,seasonsLeft:3,severanceCents:360000000,returningSalaryCents:95000000,allowed:R.allowed,reason:R.allowed?null:'ROSTER_LOCKED'},error:null};
+ if(name==='endzone_coach_release'){R.calls.push(args);if(R.failNext){const e=R.failNext;R.failNext=null;return {data:null,error:{code:'P0001',message:e}};}return {data:{released:true,severanceCents:args.p_severance},error:null};}
+ return {data:null,error:{code:'PGRST202',message:'missing'}};
+};
+window.changes=0;const lang=new URLSearchParams(location.search).get('lang')==='fr'?'fr':'en';
+createRoot(document.getElementById('root')).render(React.createElement(ReleaseAthlete,{lang,contractId:'c1',onChanged:()=>{window.changes++;}}));
+</script></body></html>
