@@ -60,13 +60,16 @@ export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,s
  const used=new Set<string>();
  const slots=formation(m).map(slot=>({...slot,position:(slot.id==='O1'&&(attack==='punt'||attack==='fake-punt')?'P':slot.id==='O1'&&(attack==='kickoff'||attack==='onside-kick'||attack==='field-goal'||attack==='fake-field-goal'||attack==='extra-point')?'K':slot.role) as Position}));
  const selected=new Map<string,CareerPlayer>();
+ // Step 101: the box (D5–D7) is filled after the secondary, so in a nickel or dime the starting corners and safeties
+ // keep their spots and any shortage of defensive backs falls on the package's extra back, not the deep safety.
+ const order=[...slots].sort((a,b)=>Number(/^D[5-7]$/.test(a.id))-Number(/^D[5-7]$/.test(b.id)));
  // Reserve every healthy natural-position starter before assigning emergency backups.
- for(const slot of slots){
+ for(const slot of order){
   const p=selectAvailable(available[slot.team],slot.position,used);
   if(p){selected.set(slot.id,p);used.add(p.id);}
  }
  const alternatives:Record<Position,Position[]>={QB:['RB','WR','P'],RB:['FB','WR','TE'],FB:['RB','TE','LB'],WR:['TE','RB','CB','S'],TE:['FB','WR','OL'],OL:['DL','TE'],DL:['OL','LB'],LB:['DL','S','FB'],CB:['S','WR'],S:['CB','LB','WR'],K:['P','QB'],P:['K','QB']};
- for(const slot of slots){
+ for(const slot of order){
   if(selected.has(slot.id))continue;
   const p=alternatives[slot.position].map(pos=>selectAvailable(available[slot.team],pos,used)).find(Boolean)
    ??available[slot.team].filter(p=>!used.has(p.id)&&playable(p.health)).sort((a,b)=>b.ratings.skill-a.ratings.skill||a.id.localeCompare(b.id))[0];

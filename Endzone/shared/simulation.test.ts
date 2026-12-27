@@ -8,7 +8,7 @@ const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0
 const opts:Options={offense:'inside-run',defense:'zone',seed:123};
 describe('22-athlete fixed-tick simulation',()=>{
  it('creates legal team counts and mirrors direction',()=>{
-  const home=start(),away={...home,possession:'away' as const,ball:75};
+  const home=start(),away={...home,possession:'away' as const,ball:100-home.ball,lineToGain:100-home.lineToGain}; // mirrored down and distance (Step 101: the defense's package depends on it)
   const a=formation(home),b=formation(away);expect(a).toHaveLength(22);
   expect(new Set(a.map(p=>p.id)).size).toBe(22);
   expect(a.filter(p=>p.team==='home')).toHaveLength(11);

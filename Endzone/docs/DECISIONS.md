@@ -6,6 +6,7 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-27 | Agent | Step 101: coaching depth starts with defensive packages chosen by situation (base/nickel/dime from down, distance and field position) so Online and Career get them without a protocol change; coach control comes next. Nickel corner aligned 3 yd off the slot (closest to neutral of 5/4/3 yd). | AGENTS.md Step 101 |
 | 2026-12-26 | Agent | Step 95: Phaser is the default field renderer on the preview right away (pixel-checked against the SVG field), SVG kept behind `?renderer=svg` until the owner has looked; athlete art moved behind an art-pack interface with today's vector art as the default pack. | AGENTS.md Step 95; docs/ART_PACKS.md |
 | 2026-12-26 | Owner | Field rendering on Phaser so the art can be changed later ("I wanted it on phaser… as i can change the art in the future"). | AGENTS.md Step 95 |
 | 2026-12-26 | Agent | Lint for correctness with ESLint; no Prettier/formatter — the codebase's dense one-line style would be rewritten almost entirely, burying history. `any` and hook dependency lists are warnings, capped at 60. | AGENTS.md Step 94; eslint.config.js |

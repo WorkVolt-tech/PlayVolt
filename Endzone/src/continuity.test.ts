@@ -171,3 +171,16 @@ describe('huddle spacing (owner playtest 2026-12-23)',()=>{
   }
  });
 });
+describe('Step 101: package substitutions between plays',()=>{
+ it('swaps the player in a slot halfway through the reset, not at the snap',()=>{
+  const first=settle(createMatch(),{kind:'kickoff',spot:25,elapsed:0}).match; // 1st & 10: base
+  const third={...first,down:3 as const,lineToGain:first.ball+6}; // 3rd & 6: nickel (a corner in the D5 slot)
+  const from=initialPresentationFrame(first),to=initialPresentationFrame(third);
+  expect(from.players.find(p=>p.id==='D5')!.role).toBe('LB');expect(to.players.find(p=>p.id==='D5')!.role).toBe('CB');
+  const plan=planReset(from,to,{huddle:false});
+  const at=(f:number)=>sampleReset(plan,plan.duration*f,0).players.find(p=>p.id==='D5')!.role;
+  expect([at(0),at(.25),at(.49),at(.5),at(.75),at(1)]).toEqual(['LB','LB','LB','CB','CB','CB']);
+  // Everybody else keeps their role all the way.
+  for(const f of [.25,.75])for(const p of sampleReset(plan,plan.duration*f,0).players)if(p.id!=='D5')expect(p.role).toBe(from.players.find(q=>q.id===p.id)!.role);
+ });
+});

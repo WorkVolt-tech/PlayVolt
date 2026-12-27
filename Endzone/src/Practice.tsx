@@ -9,7 +9,7 @@ import {usePlayContinuity} from './usePlayContinuity';
 import {Field} from './Field';
 import {PlaybookPicker} from './PlaybookPicker';
 import {chooseCoachAttack,chooseCoachDefense} from '../shared/coachPlayAI';
-import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement,periodLabel,finalLine} from './practiceCopy';
+import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement,periodLabel,finalLine,packageLine} from './practiceCopy';
 const initial=exhibitionStart();
 /** Owner request 2026-12-23: plays are called by the coach AI unless the coach following the game picks one. */
 export const AUTOPLAY_SECONDS=8,PLAY_CLOCK_SECONDS=20;
@@ -106,7 +106,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  return <div className="practice">
   <div className="practice-heading"><button onClick={onBack}>{t.back}</button><strong>{t.title}</strong><span className="field-views"><button onClick={toggleRoutes} aria-pressed={routesOn}>{t.routes}</button><button onClick={()=>setFull(v=>!v)} aria-pressed={full}>{full?t.follow:t.full}</button></span></div>
   <div className="practice-score"><span>{t.home} <b>{display.score.home}</b></span><span>{periodLabel(display)} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {t.away}</span></div>
-  <div className="practice-status practice-down"><span>{t.down} {display.down} · {t.toGo} {Math.ceil(yardsToGo(display))}</span><span>{t.ball} {Math.round(display.ball)} {t.yard}</span></div>
+  <div className="practice-status practice-down"><span>{t.down} {display.down} · {t.toGo} {Math.ceil(yardsToGo(display))}{packageLine(lang,display)}</span><span>{t.ball} {Math.round(display.ball)} {t.yard}</span></div>
   {/* Owner report 2026-12-21: once the play is over (and no penalty decision is pending) the line of scrimmage and the
       first-down line move to the new spot with the ball, during the huddle — not at the next snap. */}
   <Field frame={frame} match={nextSpot?.match??(run?(done&&!pendingPenalty?run.settlement.match:run.before):current)} full={full} label={t.field} routes={routes}/>

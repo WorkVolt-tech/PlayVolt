@@ -1,6 +1,6 @@
 import type {GearAppearance} from './equipment';
 import {matchSkillRank,type MatchSkills} from './athleteSkills';
-import {direction,opponent,type Match,type Result,type Team,type FumbleBoundary,type Penalty,type UnpenalizedResult} from './football';
+import {direction,opponent,yardsToGo,type Match,type Result,type Team,type FumbleBoundary,type Penalty,type UnpenalizedResult} from './football';
 
 export type Offense='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'hook-lateral'|'wildcat'|'statue-of-liberty'|'fake-punt'|'fake-field-goal';
 export const DEFENSES=['zone','man','blitz','run-contain','deep-coverage'] as const;
@@ -21,7 +21,9 @@ export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEve
  motion?:Frame[]};
 export type Options={offense:Offense;defense:Defense;seed:number;/** Step 74: the play clock ran out — whistle before the snap (5-yd delay of game on the offense). */delayOfGame?:boolean;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean;
  /** Step 59b: overrides the game-state alignment seed (the realism harness varies it per seed on one fixed down). */
- alignmentSeed?:number};
+ alignmentSeed?:number;
+ /** Step 101: overrides the situational defensive package (coach control, measurements). */
+ defensePackage?:DefensePackage};
 export const FIELD_WIDTH=160/3;
 export const TICK_SECONDS=0.1;
 const MAX_TICKS=150;
@@ -45,6 +47,29 @@ function rating(role:Role,custom?:Partial<Rating>):Rating{
 type Slot=[Role,number,number]; // role, yards forward from line, lateral offset
 const offensive:Slot[]=[['QB',-4,0],['RB',-6,2],['OL',-.6,-4],['OL',-.6,-2],['OL',-.6,0],['OL',-.6,2],['OL',-.6,4],['WR',-.3,-19],['WR',-.3,19],['WR',-1,-11],['TE',-1,7]];
 const defensive:Slot[]=[['DL',.8,-4],['DL',.8,-1.4],['DL',.8,1.4],['DL',.8,4],['LB',4,-7],['LB',4,0],['LB',4,7],['CB',3,-19],['CB',3,19],['S',11,-9],['S',11,9]];
+/**
+ * Step 101 (P06, coaching depth): defensive personnel packages. The defense substitutes by situation, like a real
+ * staff: base 4-3 on early downs, short yardage, near the goal, on 4th down and on tries; nickel (a third corner over
+ * the slot receiver in place of a linebacker) on passing downs; dime (also a sixth defensive back for a second
+ * linebacker) on 3rd & long. Slots keep their numbers and duties (D5–D7 are the box, D8+ the secondary), so the
+ * extra backs play the linebacker's assignment with a back's speed and coverage and a back's weaker tackling and
+ * strength — the trade-off a package makes. Decided from the game state only, so every client and the server agree.
+ */
+export type DefensePackage='base'|'nickel'|'dime';
+export const DEFENSE_PACKAGES=['base','nickel','dime'] as const satisfies readonly DefensePackage[];
+export function defensePackage(m:Match):DefensePackage{
+ if(m.phase!=='scrimmage'||m.down>=4)return 'base';
+ const toGo=yardsToGo(m),goal=direction(m.possession)>0?100-m.ball:m.ball;
+ if(goal<=5||toGo<=2)return 'base';
+ if(m.down===3&&toGo>=8)return 'dime';
+ if(m.down===3&&toGo>=4||m.down===2&&toGo>=8||toGo>=15)return 'nickel';
+ return 'base';
+}
+const packageSlots:Record<DefensePackage,Slot[]>={
+ base:defensive,
+ nickel:defensive.map((s,i)=>i===4?['CB',3,-11]:s), // over the slot receiver, pressed like the outside corners
+ dime:defensive.map((s,i)=>i===4?['CB',5,-11]:i===5?['LB',4.5,0]:i===6?['S',6.5,8]:s),
+};
 /**
  * Step 59: per-snap alignment variety, deterministic per seed (FNV hash, no RNG draw). Defensive linemen shade
  * ±0.4 yd wide; linebackers ±0.8 deep / ±1.2 wide; defensive backs ±1.5 / ±1.5; receivers vary their split ±1.5 yd.
@@ -79,9 +104,9 @@ export function varyAlignment(off:Athlete[],def:Athlete[],ball:number,d:number,s
  });
  for(const p of off.slice(7))p.y=clamp(p.y+v(p.id,'align-y')*1.5,1.5,FIELD_WIDTH-1.5);
 }
-export function formation(m:Match,ratings?:Options['ratings']):Athlete[]{
+export function formation(m:Match,ratings?:Options['ratings'],pkg:DefensePackage=defensePackage(m)):Athlete[]{
  const d=direction(m.possession),center=FIELD_WIDTH/2;
- return [...offensive.map((s,i)=>({s,i,team:m.possession,prefix:'O'})),...defensive.map((s,i)=>({s,i,team:opponent(m.possession),prefix:'D'}))].map(({s:[role,x,y],i,team,prefix})=>{
+ return [...offensive.map((s,i)=>({s,i,team:m.possession,prefix:'O'})),...packageSlots[pkg].map((s,i)=>({s,i,team:opponent(m.possession),prefix:'D'}))].map(({s:[role,x,y],i,team,prefix})=>{
    const id=prefix+(i+1);
    return {id,role,team,x:clamp(m.ball+x*d,-9,109),y:center+y,vx:0,vy:0,rating:rating(role,ratings?.[id])};
  });
@@ -589,7 +614,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  if(m.phase!=='scrimmage'||m.ball<=0||m.ball>=100)throw new Error('INVALID_PHASE');
  if(!['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','fake-punt','fake-field-goal'].includes(o.offense)||!isDefense(o.defense)||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff)throw new Error('INVALID_OPTIONS');
  const missRandom=rng((o.seed^0x41434355)>>>0);
- const random=rng(o.seed),players=formation(m,o.ratings),off=players.slice(0,11),def=players.slice(11);
+ const random=rng(o.seed),players=formation(m,o.ratings,o.defensePackage),off=players.slice(0,11),def=players.slice(11);
  const designedRun=['inside-run','counter-run','read-option'].includes(o.offense); // Step 63: zone scheme up front
  const qb=off[0],rb=off[1],line=off.slice(2,7),receivers=off.slice(7),d=direction(m.possession),goal=d===1?100:0,own=100-goal,center=FIELD_WIDTH/2;
  const playAction=o.offense==='play-action',option=o.offense==='rpo'||o.offense==='read-option',passing=['short-pass','play-action','rpo','flea-flicker','halfback-pass','double-pass','hook-lateral'].includes(o.offense);

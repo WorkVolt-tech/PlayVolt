@@ -6,7 +6,7 @@ import {Field} from './Field';
 import {PlaybookPicker} from './PlaybookPicker';
 import {TICK_SECONDS} from '../shared/simulation';
 import {yardsToGo} from '../shared/football';
-import {practiceCopy,eventCopy,outcomeCopy} from './practiceCopy';
+import {practiceCopy,eventCopy,outcomeCopy,packageLine} from './practiceCopy';
 import {routeTrails,useRouteToggle} from './routeOverlay';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
 import {usePlayContinuity} from './usePlayContinuity';
@@ -96,7 +96,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
   <div className="practice-heading"><button onClick={onBack}>{p.back}</button><strong>{fr?'Match de carrière':'Career match'}</strong><span>{state?(state.team==='home'?selection.homeTeam:selection.awayTeam):''}</span></div>
   {state&&display&&frame?<div className="online-game">
    <div className="practice-score"><span>{selection.homeTeam} <b>{display.score.home}</b></span><span>{display.overtimePeriod?`OT${display.overtimePeriod}`:`Q${display.quarter}`} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {selection.awayTeam}</span></div>
-   <div className="practice-status"><span>{fr?'Jeu':'Play'} {state.round} · {state.team===state.football.possession?p.offense:p.defense}</span><span>{p.down} {display.down} · {Math.ceil(yardsToGo(display))} {p.yard}</span></div>
+   <div className="practice-status"><span>{fr?'Jeu':'Play'} {state.round} · {state.team===state.football.possession?p.offense:p.defense}</span><span>{p.down} {display.down} · {Math.ceil(yardsToGo(display))} {p.yard}{packageLine(lang,display)}</span></div>
    <Field frame={frame} match={nextSpot?.match??(playing&&replay?replay.before:display)} full={full} label={p.field} sponsors={state.sponsors} routes={routes}/>
    <div className="online-actions">
     <div className="practice-event" role="status">{playing?(event?eventCopy[lang][event.kind]:p.running):result?(result==='no-contest'?(fr?'Match sans résultat : effectifs insuffisants':'No contest: insufficient eligible players'):result==='overtime'?(fr?'Prolongation non activée':'Overtime not enabled'):result==='win'?(fr?'Victoire':'Victory'):result==='loss'?(fr?'Défaite':'Defeat'):(fr?'Égalité':'Tie')):state.ownChoice?(fr?'Choix verrouillé · attente':'Choice locked · waiting'):replay?outcomeCopy[lang][replay.after.outcome]:p.ready}</div>

@@ -435,3 +435,4 @@
 - 2026-12-26 — Step 98: the Practice screen fits any phone, tablet or laptop screen, upright or sideways; Run play is always visible and only the play list scrolls.
 - 2026-12-26 — Step 99: the Online game screen fits any phone, tablet or laptop screen; the Select button is always visible and only the play list scrolls.
 - 2026-12-27 — Step 100: the Career game screen fits any phone, tablet or laptop screen; Routes and Full field stay visible even with Manage players open.
+- 2026-12-27 — Step 101: the defense substitutes by situation — base 4-3, nickel on passing downs, dime on 3rd & long — shown beside down and distance; substitutes swap in during the walk to the huddle.

@@ -100,7 +100,10 @@ export function sampleReset(plan:ResetPlan,seconds:number,tick:number):Frame{
    x=l.x0+(l.x1-l.x0)*e;y=l.y0+(l.y1-l.y0)*e;
    if(u<1){vx=(l.x1-l.x0)*de;vy=(l.y1-l.y0)*de;}else{vx=0;vy=0;}
   }
-  return {...clean({...pl.base}),team:fp.team,role:fp.role,x,y,vx,vy};
+  // Step 101: a substitution (the defense changing package) swaps the player in that slot halfway through the walk.
+  const next=s>=plan.duration/2?plan.to.players.find(q=>q.id===fp.id):undefined;
+  const swap=next&&(next.role!==fp.role||next.appearance!==fp.appearance)?{role:next.role,appearance:next.appearance}:{role:fp.role};
+  return {...clean({...pl.base}),team:fp.team,...swap,x,y,vx,vy};
  });
  const b=Math.min(1,smooth(s/plan.ballSpotBy)),from=plan.from.ball,to=plan.to.ball;
  const holderAtEnd=to.holder?plan.to.players.find(p=>p.id===to.holder):undefined;
@@ -151,5 +154,9 @@ export const hasHardCount=(events:readonly {kind:string}[]|undefined)=>Boolean(e
 /** Linear blend of two frames of the same players (motion is drawn smoothly between its 0.1 s frames). */
 export function blendFrames(a:Frame,b:Frame,f:number):Frame{
  const at=new Map(b.players.map(p=>[p.id,p]));
- return {...a,players:a.players.map(p=>{const q=at.get(p.id);return q?{...p,x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f,vx:q.vx,vy:q.vy,face:q.face}:p;}),ball:{...a.ball,x:a.ball.x+(b.ball.x-a.ball.x)*f,y:a.ball.y+(b.ball.y-a.ball.y)*f}};
+ return {...a,players:a.players.map(p=>{const q=at.get(p.id);if(!q)return p;
+  // Step 101: a substitution (the defense changing package between plays) swaps the player in that slot halfway
+  // through the walk to the huddle, instead of a linebacker turning into a corner at the snap.
+  const swap=f>=.5&&(q.role!==p.role||q.appearance!==p.appearance)?{role:q.role,appearance:q.appearance}:{};
+  return {...p,...swap,x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f,vx:q.vx,vy:q.vy,face:q.face};}),ball:{...a.ball,x:a.ball.x+(b.ball.x-a.ball.x)*f,y:a.ball.y+(b.ball.y-a.ball.y)*f}};
 }

@@ -1,3 +1,4 @@
+import {defensePackage,type DefensePackage} from '../shared/simulation';
 import type {Outcome,Match} from '../shared/football';
 import type {SimEvent} from '../shared/simulation';
 export const practiceCopy={
@@ -39,3 +40,6 @@ export function finalLine(lang:'en'|'fr',m:Match,home:string,away:string){
  const w=m.score.home>m.score.away?home:away;
  return (lang==='en'?'Final'+ot+' · '+w+' wins ':'Final'+ot+' · Victoire '+w+' ')+score;
 }
+/** Step 101: the defense's personnel package for this down (from the game state), shown with down and distance. */
+export const packageCopy:Record<'en'|'fr',Record<DefensePackage,string>>={en:{base:'Base 4-3',nickel:'Nickel',dime:'Dime'},fr:{base:'Base 4-3',nickel:'Nickel',dime:'Dime'}};
+export const packageLine=(lang:'en'|'fr',m:Match)=>m.phase==='scrimmage'?' · '+packageCopy[lang][defensePackage(m)]:'';
