@@ -5,6 +5,7 @@ import { Feedback } from '../components/Feedback.jsx';
 import { cosmeticStyle, normalizeCosmetics } from '../cosmetics.js';
 import { formatClock } from '../game/selectors.js';
 import { STAGES } from '../game/constants.js';
+import { tvGrid } from '../tv/tvGrid.js';
 
 export function rallyStandings(players) {
   return [...(players || [])].sort((a,b) => (b.rally?.completed || 0)-(a.rally?.completed || 0) ||
@@ -25,7 +26,7 @@ export function RallyProgress({game, clock = Date.now(), offset = 0, tv = false}
     {finished && <h2 className="rally-result">{game.winners.length
       ? game.players.filter(p=>game.winners.includes(p.id)).map(p=>p.name).join(' & ')+' wins!'
       : 'No codes solved this time'}</h2>}
-    <div className="rally-lanes">{players.map(p=>{
+    <div className="rally-lanes" style={tv ? { '--tv-player-cols': tvGrid(players.length).cols } : undefined}>{players.map(p=>{
       const r=p.rally || {};
       const time = r.deadline ? formatClock(Math.max(0,Date.parse(r.deadline)-clock-offset)).join(':') : null;
       return <article className={'rally-lane board-theme-'+normalizeCosmetics(p.appearance).board} style={cosmeticStyle(p.appearance)} key={p.id}>

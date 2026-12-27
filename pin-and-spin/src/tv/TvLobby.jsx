@@ -5,14 +5,17 @@ import { PlayerAvatar } from '../components/PlayerAvatar.jsx';
 import { QrCode } from './QrCode.jsx';
 import { PlayerNameWithWins, LeaderLine } from '../components/WinsBadge.jsx';
 import { winLeaders } from '../game/selectors.js';
+import { tvGrid } from './tvGrid.js';
 
 // The TV before a match: how to join, who is in, and who is ready.
 export function TvLobby({ game }) {
   const players = (game.players || []).filter((p) => p.active);
   const leaders = winLeaders(players);
+  const leadWins = players.find((player) => leaders.has(player.id))?.wins;
   const ready = players.filter((p) => p.ready).length;
   const joinUrl = `${location.origin}${location.pathname}?room=${game.code}`;
   const mode = MODES[game.mode];
+  const { cols } = tvGrid(Math.max(2, players.length));
   return <div className="tv-lobby">
     <section className="tv-join">
       <div className="tv-join-text">
@@ -26,9 +29,11 @@ export function TvLobby({ game }) {
     <section className="tv-mode">
       <Peg value={mode.color} tiny />
       <div><strong>{mode.label}</strong><span>{mode.hint}</span></div>
-      <LeaderLine players={players} leaders={leaders} />
+      {leaders.size > 1
+        ? <p className="leader-line">👑 {leaders.size} tied at {leadWins} {Number(leadWins) === 1 ? 'win' : 'wins'}</p>
+        : <LeaderLine players={players} leaders={leaders} />}
     </section>
-    <section className="tv-players">
+    <section className="tv-players" style={{ '--tv-player-cols': cols }}>
       {players.map((p, index) => <div className={'tv-player' + (p.ready ? ' ready' : '') + (p.away ? ' away' : '')} key={p.id}>
         <PlayerAvatar player={p} size="lg" />
         <strong><PlayerNameWithWins player={p} leaders={leaders} /></strong>
