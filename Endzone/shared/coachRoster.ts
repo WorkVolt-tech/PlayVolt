@@ -32,3 +32,12 @@ export function moveDepth(players:RosterPlayer[],slot:number,depth:number):Roste
  const ranks=new Map(ordered.map((x,i)=>[x.slot,i+1]));
  return players.map(x=>x.position===p.position?{...x,depth:ranks.get(x.slot)!}:x);
 }
+
+/** Step 105: a computer player's progress to his next rating point (XP banked / XP the point costs; 99 is the top). */
+export function aiGrowthLine(lang:'en'|'fr',p:{rating:number;growthXp?:number|null;pointCostXp?:number|null}){
+ if(p.rating>=99)return lang==='fr'?'Maximum atteint':'Maxed out';
+ if(p.pointCostXp==null)return '';
+ return (lang==='fr'?'Prochain point : ':'Next point: ')+(p.growthXp??0)+'/'+p.pointCostXp+' XP';
+}
+/** Step 105: XP a computer player needs for his next rating point (mirrors endzone_private.endzone_ai_point_cost). */
+export function aiPointCost(rating:number){return rating>=99||rating<1?null:rating<80?800+40*Math.max(0,rating-60):1600+120*(rating-80);}
