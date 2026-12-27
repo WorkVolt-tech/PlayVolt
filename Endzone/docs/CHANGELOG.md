@@ -445,3 +445,4 @@
 - 2026-12-27 — Step 108: eight computer-run teams, from beginner to elite, that you can play any time from "Play a computer team" in Career. Your players earn XP and grow, and so do theirs.
 - 2026-12-27 — Step 108b: 8 more computer teams (two at every tier from 1 to 8). Your own team now shows its tier out of 10; computer teams top out at tier 8, so tiers 9 and 10 are for real teams only.
 - 2026-12-27 — Step 108c: 8 more computer teams — three at every tier from 1 to 8.
+- 2026-12-27 — Step 108d: fixed computer matches not starting.

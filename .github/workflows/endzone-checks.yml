@@ -336,7 +336,20 @@ jobs:
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/cpu-teams-more.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/cpu-teams-third-staging.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/cpu-teams-third.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/cpu-leadership-fix-staging.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/cpu-leadership-fix.sql
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Computer match round trip (database snapshot -> server engine -> database settlement)
+        working-directory: Endzone
+        env:
+          PGPASSWORD: endzone_ci_only
+          PSQL: psql -h localhost -U postgres -d endzone_ci
+        run: |
+          npm install --no-audit --no-fund
+          sh tests/cpu-roundtrip.sh
   # Owner standing approval 2026-12-27 ("lets do that so it can get done with my constant approval"): after every
   # green check on a push to endzone-preview, deploy the preview Workers with wrangler through Cloudflare's API, then
   # verify /health and rerun the live two-client smoke; on failure roll the room Worker back to the previous version.
