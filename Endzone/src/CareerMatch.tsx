@@ -131,7 +131,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
       <DisciplineDiscussion lang={lang} role="coach" matchId={id} noticeId={x.noticeId} thread={x.discussion} accessToken={async()=>token.current} onUpdate={discussion=>{const s=stateRef.current;if(s)apply({...s,athleteFeedback:s.athleteFeedback.map(v=>v.noticeId===x.noticeId?{...v,discussion}:v)});}}/>
      </div>)}
     </section>}
-    <div className="online-choices">{replay&&<button disabled={playing} onClick={()=>{setTick(0);setPlaying(true);}}>{p.replay}</button>}<button onClick={toggleRoutes} aria-pressed={routesOn}>{p.routes}</button><button onClick={()=>setFull(v=>!v)}>{full?p.follow:p.full}</button></div>
+    <div className="field-views">{replay&&<button disabled={playing} onClick={()=>{setTick(0);setPlaying(true);}}>{p.replay}</button>}<button onClick={toggleRoutes} aria-pressed={routesOn}>{p.routes}</button><button onClick={()=>setFull(v=>!v)}>{full?p.follow:p.full}</button></div>
    </div>
   </div>:<p role="status">{disabled?(fr?'Matchs de carrière non activés.':'Career matches are not activated yet.'):(fr?'Connexion au match…':'Connecting to match…')}</p>}
   {error&&!disabled&&<p role="alert">{error==='ROSTER_UNAVAILABLE'?(fr?'Effectif indisponible; résolution serveur requise.':'Roster unavailable; server resolution required.'):(fr?'Connexion ou demande non confirmée.':'Connection or request not confirmed.')}</p>}

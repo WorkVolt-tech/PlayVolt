@@ -8,6 +8,11 @@ Read AGENTS.md and repository AGENTS.md before proceeding. Owner wants concise u
 - Room Worker deployed from checked-out e850adb8 via official Cloudflare API after Wrangler 4.177.0 dry run passed. Deployment fa626794-c769-4edf-b2e9-c26c1e22ec2d; version dc5a12f2-461f-4fc6-a074-903e3d7c8f63; migration v3, registered match namespace, Career DB service binding, original room/registry namespace IDs and account/realtime bindings unchanged, cron */5 * * * * installed. Previous room version a6b43df2-8e4a-4e93-8b8b-95df2b6ef9db (rollback does not undo DB resources). `wrangler.career-on.jsonc` preserves the working workers.dev route explicitly. No main merge or new shared DB writes by the deployment agent.
 - Verification: live-preview.mjs passed two independent guests, eight-play concurrent stress, auth rejection, privacy, spectator replay, reconnect, penalty decision, idempotency, matchmaking, and room cleanup. Full signed-in Career create/resume/progression, settlement, and cron-driven league advance are not yet tested on live accounts. These are next. Do not repeat activation deployments unless required by changes.
 
+## Step 100 — 2026-12-27
+- Career game screen fit measured and fixed (see AGENTS Step 100). The local room harness now runs Career matches (stand-in sign-in and Career DB bridge), so Career screens can be browser-tested without accounts or network: `tests/career-layout-browser.mjs`, `tests/career-match-fixture.html`.
+- Preview Workers deploy automatically after green checks (CI job `deploy-preview-workers`, standing owner approval 2026-12-27).
+- Next unblocked (docs/TASKS.md): PWA offline support (P02), then the P04 rules gaps listed under "Not implemented" in docs/FOOTBALL_RULES.md. Waiting on the owner: Career live playtest, release to main.
+
 ## Historical initial state
 - Existing React/Vite shell, EN/FR, shared login, career UI and SQL migration.
 - Read-only database inspection on 2026-12-16 confirmed all four endzone_ career tables exist with RLS, role/slot constraints and shared auth FK; career RPC excludes anon. No database writes this milestone; actual multi-account/concurrent UI/RPC behavior still untested.

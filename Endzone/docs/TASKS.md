@@ -36,7 +36,7 @@ Measured with `realismReport(120)`; each row's score is how far it sits outside 
 
 ## Known defects
 
-- **Career game screen: fit not measured.** It shares the Online game screen's layout, fixed in Step 99 (`tests/online-layout-browser.mjs`), but a career match needs the career database, which is not active. Measure it once career is activated.
+- Fixed in Step 100: Career game screen fit measured on a local registered match (`tests/career-layout-browser.mjs`); Routes/Full field row pinned when the panel scrolls; discipline buttons no longer break words.
 - Fixed in Step 98: Practice play picker and Run play below the fold (landscape at every size, portrait phones) and the 7 px horizontal scroll on 360 px phones.
 - Fixed in Step 99: Online game screen taller than the screen, Select below the fold on phones.
 

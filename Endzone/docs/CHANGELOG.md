@@ -434,3 +434,4 @@
 - 2026-12-26 — Step 97: Routes button shows the paths the offense actually ran and the ball's flights during a play (Practice, Online, Career).
 - 2026-12-26 — Step 98: the Practice screen fits any phone, tablet or laptop screen, upright or sideways; Run play is always visible and only the play list scrolls.
 - 2026-12-26 — Step 99: the Online game screen fits any phone, tablet or laptop screen; the Select button is always visible and only the play list scrolls.
+- 2026-12-27 — Step 100: the Career game screen fits any phone, tablet or laptop screen; Routes and Full field stay visible even with Manage players open.

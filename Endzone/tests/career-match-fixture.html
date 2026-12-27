@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Career match fixture</title></head><body><div id="root"></div><script type="module">
+// Step 100: the Career game screen exactly as the app mounts it (src/main.tsx: <main class="practice-shell"><CareerMatch/>),
+// talking to the in-memory room server (tests/local-room) — ?coach=home|away picks the stand-in sign-in token,
+// ?match= the match ID, ?lang=fr French.
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {CareerMatch} from '../src/CareerMatch.tsx';
+const q=new URLSearchParams(location.search),coach=q.get('coach')==='away'?'away':'home';
+const selection={invitationId:q.get('match'),homeTeam:'Harbor Hawks',awayTeam:'Northfield Iron Wolves'};
+createRoot(document.getElementById('root')).render(React.createElement('main',{className:'practice-shell'},React.createElement(CareerMatch,{lang:q.get('lang')==='fr'?'fr':'en',selection,accessToken:coach+'.local.token',onBack:()=>{}})));
+</script></body></html>
