@@ -344,6 +344,8 @@ jobs:
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/cpu-leadership-fix.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/zonebowl-season-staging.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/zonebowl-season.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/zonebowl-rewards-staging.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/zonebowl-rewards.sql
 
       - uses: actions/setup-node@v4
         with:

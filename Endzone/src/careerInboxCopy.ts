@@ -75,7 +75,8 @@ export function describeNotice(n:Notice,lang:Lang):{title:string;detail:string}{
   case 'playoff_berth':return {title:fr?'Qualifié pour les séries':'Playoff berth clinched',detail:league+' · '+(fr?'Tête de série ':'Seed ')+String(p.seed??'?')+vsAt+(p.opponentSeed!=null?' ('+String(p.opponentSeed)+')':'')};
   case 'playoff_missed':return {title:fr?'Exclu des séries':'Missed the playoffs',detail:league+(typeof p.field==='number'?' · '+(fr?'top ':'top ')+p.field+(fr?' qualifiés':' qualify'):'')};
   case 'playoff_eliminated':return {title:fr?'Éliminé des séries':'Eliminated from the playoffs',detail:league+(typeof p.playoffRound==='number'?' · '+roundName:'')+' · '+(fr?'battu par ':'lost to ')+String(p.by??'')};
-  case 'league_champion':return {title:p.won===true?(fr?'Champions de la ligue!':'League champions!'):(fr?'Champion de la ligue couronné':'League champion crowned'),detail:league+' · '+String(p.champion??'')};
+  case 'league_champion':if(p.zonebowl===true)return {title:p.won===true?(fr?'Champions du ZoneBowl! 🏆':'ZoneBowl champions! 🏆'):(fr?'Finale du ZoneBowl perdue':'ZoneBowl final lost'),detail:(fr?'Champion : ':'Champion: ')+String(p.champion??'')+(p.athlete===true?' · '+String(p.name??''):'')};
+   return {title:p.won===true?(fr?'Champions de la ligue!':'League champions!'):(fr?'Champion de la ligue couronné':'League champion crowned'),detail:league+' · '+String(p.champion??'')};
   default:return {title:fr?'Événement de carrière':'Career event',detail:''};
  }
 }

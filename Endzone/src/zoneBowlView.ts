@@ -2,8 +2,10 @@
 export type ZbTeam={id:string;you:boolean;name:string;color:string;tier:number;coach?:string};
 export type ZbFixture={matchId:string;round:number;playoffRound:1|2|null;home:ZbTeam;away:ZbTeam;homeSeed:number|null;awaySeed:number|null;status:'scheduled'|'locked'|'settled'|'void';score:{home:number;away:number}|null;yours:boolean;cpuMatchId:string|null};
 export type ZbStanding={team:ZbTeam;seed:number;played:number;wins:number;losses:number;pf:number;pa:number};
-export type ZbSeason={seasonId:string;status:'regular'|'playoffs'|'complete'|'abandoned';round:number;coachTier:number;champion:ZbTeam|null;standings:ZbStanding[];fixtures:ZbFixture[]};
-export type ZbOverview={season:ZbSeason|null;titles:number;tier:number};
+export type ZbAwards={place:'champion'|'runner-up'|'semi-final'|null;prizeCents?:number;coachXp?:number;franchiseXp?:number;reputation?:number;rings?:number;athleteXp?:number;athletes?:number};
+export type ZbTrophy={seasonId:string;opponent:string;score:{you:number;them:number};wonAt:string};
+export type ZbSeason={seasonId:string;status:'regular'|'playoffs'|'complete'|'abandoned';round:number;coachTier:number;champion:ZbTeam|null;awards?:ZbAwards|null;standings:ZbStanding[];fixtures:ZbFixture[]};
+export type ZbOverview={season:ZbSeason|null;titles:number;tier:number;trophyCase?:{trophies:ZbTrophy[];rings:number}};
 type L='en'|'fr';
 
 export const REGULAR_ROUNDS=7;
@@ -36,6 +38,16 @@ export function gameLine(f:ZbFixture,lang:L){
  const fr=lang==='fr',name=(t:ZbTeam)=>t.you?(fr?'Vous':'You'):t.name;
  const result=f.status==='settled'&&f.score?`${f.score.home}–${f.score.away}`:f.status==='void'?(fr?'annulé':'void'):f.status==='locked'?(fr?'en cours':'in progress'):(fr?'à jouer':'to play');
  return `${name(f.home)} vs ${name(f.away)} · ${result}`;
+}
+/** What the coach got for the season (Step 110), one line. */
+export function awardsLine(a:ZbAwards|null|undefined,lang:L):string|null{
+ if(!a||!a.place)return null;
+ const fr=lang==='fr',money=new Intl.NumberFormat(fr?'fr-CA':'en-CA',{style:'currency',currency:'USD',maximumFractionDigits:0}).format((a.prizeCents??0)/100);
+ const place=a.place==='champion'?(fr?'Champion':'Champion'):a.place==='runner-up'?(fr?'Finaliste':'Runner-up'):(fr?'Demi-finaliste':'Semi-finalist');
+ const parts=[`${place}${fr?" : ":": "}${money}`,`+${a.coachXp} ${fr?'XP entraîneur':'coach XP'}`,`+${a.franchiseXp} ${fr?'XP franchise':'franchise XP'}`];
+ if(a.reputation)parts.push(`+${a.reputation} ${fr?'réputation':'reputation'}`);
+ if(a.place==='champion'){parts.push(fr?`${a.rings} bagues`:`${a.rings} rings`);if(a.athletes)parts.push(fr?`+${a.athleteXp} XP à ${a.athletes} athlète(s)`:`+${a.athleteXp} XP to ${a.athletes} athlete(s)`);}
+ return parts.join(' · ');
 }
 const errors:Record<string,[string,string]>={
  CPU_MATCH_OPEN:['Finish your open computer match first.','Terminez d’abord votre match contre l’ordinateur en cours.'],

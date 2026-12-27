@@ -34,6 +34,9 @@ try{
  await f.getByRole('button',{name:'Saison ZoneBowl'}).click();
  await f.getByText('🏆 Vous avez gagné le ZoneBowl !').waitFor();
  await f.getByText('Titres ZoneBowl : 1').waitFor();
+ await f.getByText(/^Champion : 2[\s\u00a0\u202f]000[\s\u00a0\u202f]000/).waitFor();
+ await f.getByText('Trophées : 1 · Bagues : 1').click();
+ await f.getByText(/31–24 contre Prairie Thunder/).waitFor();
  await f.getByRole('button',{name:'Nouvelle saison'}).waitFor();
  assert.ok(await f.evaluate(()=>document.documentElement.scrollWidth)<=360);
  console.log('ZoneBowl browser fixture passed');

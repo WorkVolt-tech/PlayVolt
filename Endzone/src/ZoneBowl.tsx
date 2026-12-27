@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {db} from './db';
 import type {CareerMatchSelection} from './careerMatchApi';
-import {eliminated,gameLine,nextGame,roundGames,stageLabel,zbError,type ZbOverview} from './zoneBowlView';
+import {awardsLine,eliminated,gameLine,nextGame,roundGames,stageLabel,zbError,type ZbOverview} from './zoneBowlView';
 
 // Step 109: a solo ZoneBowl season — the coach and 7 computer teams near his tier.
 export function ZoneBowl({lang,onMatch}:{lang:'en'|'fr';onMatch:(selection:CareerMatchSelection)=>void}){
@@ -18,8 +18,10 @@ export function ZoneBowl({lang,onMatch}:{lang:'en'|'fr';onMatch:(selection:Caree
  return <div className="career-panel zonebowl"><button onClick={()=>setOpen(v=>!v)}>{fr?'Saison ZoneBowl':'ZoneBowl season'}</button>
   {open&&(status==='ready'&&data?<>
    <small>{fr?`Votre équipe : niveau ${data.tier}/10 · Titres ZoneBowl : ${data.titles}`:`Your team: tier ${data.tier}/10 · ZoneBowl titles: ${data.titles}`}</small>
+   {!!data.trophyCase?.trophies.length&&<details className="zb-trophies"><summary>{fr?`Trophées : ${data.trophyCase.trophies.length} · Bagues : ${data.trophyCase.rings}`:`Trophies: ${data.trophyCase.trophies.length} · Rings: ${data.trophyCase.rings}`}</summary><ul className="zb-games">{data.trophyCase.trophies.map(t=><li key={t.seasonId}>🏆 ZoneBowl · {new Date(t.wonAt).toLocaleDateString(fr?'fr-CA':'en-CA')} · {t.score.you}–{t.score.them} {fr?'contre':'vs'} {t.opponent}</li>)}</ul></details>}
    {!live&&<>
     {s?.status==='complete'&&s.champion&&<p className="zb-champion" data-zb-champion={s.champion.you?'you':'cpu'}><b>{s.champion.you?(fr?'🏆 Vous avez gagné le ZoneBowl !':'🏆 You won the ZoneBowl!'):(fr?`Champion : ${s.champion.name}`:`Champion: ${s.champion.name}`)}</b></p>}
+    {s?.status==='complete'&&awardsLine(s.awards,lang)&&<p className="zb-awards"><small>{awardsLine(s.awards,lang)}</small></p>}
     <p><small>{fr?'Vous et 7 équipes de l’ordinateur de votre niveau : 7 matchs, puis les 4 meilleures en demi-finales et la finale du ZoneBowl.':'You and 7 computer teams around your tier: 7 games, then the top 4 play the semi-finals and the ZoneBowl final.'}</small></p>
     <button className="primary" disabled={busy} onClick={start}>{s?(fr?'Nouvelle saison':'Start a new season'):(fr?'Commencer une saison':'Start a season')}</button>
    </>}

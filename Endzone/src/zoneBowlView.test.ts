@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {eliminated,gameLine,nextGame,stageLabel,winnerOf,zbError,type ZbFixture,type ZbSeason,type ZbTeam} from './zoneBowlView';
+import {awardsLine,eliminated,gameLine,nextGame,stageLabel,winnerOf,zbError,type ZbFixture,type ZbSeason,type ZbTeam} from './zoneBowlView';
 const you:ZbTeam={id:'u',you:true,name:'Team B',color:'#123456',tier:2},a:ZbTeam={id:'a',you:false,name:'Prairie Thunder',color:'#c98a2b',tier:2},b:ZbTeam={id:'b',you:false,name:'Desert Vipers',color:'#b8860b',tier:3};
 const fx=(o:Partial<ZbFixture>):ZbFixture=>({matchId:'m',round:1,playoffRound:null,home:you,away:a,homeSeed:null,awaySeed:null,status:'scheduled',score:null,yours:true,cpuMatchId:null,...o});
 const season=(o:Partial<ZbSeason>):ZbSeason=>({seasonId:'s',status:'regular',round:1,coachTier:2,champion:null,standings:[],fixtures:[],...o});
@@ -30,5 +30,11 @@ describe('ZoneBowl season view (Step 109)',()=>{
   expect(gameLine(fx({status:'settled',score:{home:21,away:7}}),'en')).toBe('You vs Prairie Thunder · 21–7');
   expect(gameLine(fx({yours:false,home:a,away:b,status:'locked'}),'fr')).toBe('Prairie Thunder vs Desert Vipers · en cours');
   expect(zbError('ROUND_NOT_OPEN','en')).toBe('That game is not open yet.');expect(zbError('x','fr')).toBe('Action impossible.');
+ });
+ it('Step 110: sums up the season awards',()=>{
+  expect(awardsLine(null,'en')).toBeNull();expect(awardsLine({place:null},'en')).toBeNull();
+  expect(awardsLine({place:'champion',prizeCents:200000000,coachXp:3000,franchiseXp:2000,reputation:3,rings:33,athleteXp:300,athletes:1},'en'))
+   .toBe('Champion: US$2,000,000 · +3000 coach XP · +2000 franchise XP · +3 reputation · 33 rings · +300 XP to 1 athlete(s)');
+  expect(awardsLine({place:'semi-final',prizeCents:30000000,coachXp:500,franchiseXp:350,reputation:0},'fr')).toMatch(/^Demi-finaliste : 300[\s\u00a0\u202f]000/);
  });
 });

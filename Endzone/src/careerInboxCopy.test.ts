@@ -73,5 +73,8 @@ describe('athlete league notices',()=>{
   expect(describeNotice(notice('coach_talk',{name:'Rep Ath',topic:'conduct',reaction:'resistant'}),'en').detail).toBe('Rep Ath · conduct · pushed back');
   expect(describeNotice(notice('playing_time_complaint',{name:'J. Doe',position:'WR'}),'fr').title).toBe('Plainte sur le temps de jeu');
  });
+ it('Step 110: ZoneBowl notices',()=>{
+  expect(describeNotice(notice('league_champion',{league:'ZoneBowl',zonebowl:true,champion:'Team B',won:true}),'en')).toEqual({title:'ZoneBowl champions! 🏆',detail:'Champion: Team B'});
+  expect(describeNotice(notice('league_champion',{league:'ZoneBowl',zonebowl:true,champion:'Desert Vipers',won:false,athlete:true,name:'Sam'}),'fr')).toEqual({title:'Finale du ZoneBowl perdue',detail:'Champion : Desert Vipers · Sam'});
+ });
 });
-
