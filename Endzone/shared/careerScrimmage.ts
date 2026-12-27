@@ -47,8 +47,8 @@ export function isBenched(p:CareerPlayer,m:Match):boolean{
  return m.playNumber<(b.throughPlay??0);
 }
 /** Step 103: fatigue rotation. A tired player sits while a fresher teammate at his position can take his
- * snaps, and comes back once recovered (thresholds by position below). Quarterbacks and kickers do not rotate. */
-const NO_ROTATION=new Set<Position>(['QB','K','P']);
+ * snaps, and comes back once recovered (thresholds by position below). Owner 2026-12-27: quarterbacks, kickers and punters
+ * rotate too when a second one is on the roster — by fatigue only (worn-down thresholds), never by snap share. */
 /** Positions that rotate often in real football (defensive line, backs, receivers, linebackers, corners) come out at
  * lower fatigue; the offensive line and safeties only when worn down. */
 const HEAVY_ROTATION=new Set<Position>(['DL','RB','WR','TE','LB','CB']);
@@ -66,7 +66,6 @@ function rotationRest(slots:readonly {team:Team;position:Position}[],available:C
   const need=new Map<Position,number>();
   for(const s of slots)if(s.team===team)need.set(s.position,(need.get(s.position)??0)+1);
   for(const [position,count] of need){
-   if(NO_ROTATION.has(position))continue;
    const group=available[team].filter(p=>p.position===position);
    const {out,back}=rotationThresholds(position);
    const tired=group.filter(p=>p.health.fatigue>=out||p.resting&&p.health.fatigue>back)

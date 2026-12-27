@@ -39,11 +39,20 @@ describe('Step 103 rotation',()=>{
   expect(on(chooseCareerLineup(opening,s.rosters,'inside-run'),rb1.id)).toBe(true);
   flagged.health.fatigue=5;s.rosters.home.find(p=>p.id===rb2.id)!.snaps=0;
   expect(on(chooseCareerLineup(opening,s.rosters,'inside-run'),rb1.id)).toBe(true);
-  // Defensive line: four on the roster, four on the field — exhausted or not, they play. Same for the quarterback.
-  const t=rosters();for(const p of t.away.filter(p=>p.position==='DL'))p.health.fatigue=95;find(t,'QB',1).health.fatigue=95;
-  const l=chooseCareerLineup(opening,t,'inside-run');
-  expect(t.away.filter(p=>p.position==='DL').every(p=>on(l,p.id))).toBe(true);
-  expect(on(l,find(t,'QB',1).id)).toBe(true);
+  // Defensive line: four on the roster, four on the field — exhausted or not, they play (no spare to rotate).
+  const t=rosters();for(const p of t.away.filter(p=>p.position==='DL'))p.health.fatigue=95;
+  expect(t.away.filter(p=>p.position==='DL').every(p=>on(chooseCareerLineup(opening,t,'inside-run'),p.id))).toBe(true);
+  // Quarterback: by fatigue only (worn-down threshold 50), never snap sharing.
+  const qb1=find(t,'QB',1),qb2=find(t,'QB',2);qb1.health.fatigue=45;
+  expect(on(chooseCareerLineup(opening,t,'inside-run'),qb1.id)).toBe(true);
+  qb1.snaps=30;qb2.snaps=0;expect(on(chooseCareerLineup(opening,t,'inside-run'),qb1.id)).toBe(true);
+  qb1.health.fatigue=55;expect(on(chooseCareerLineup(opening,t,'inside-run'),qb2.id)).toBe(true);
+  // Kicker: with a second kicker signed, a worn-down kicker sits on a field goal; with one, he always kicks.
+  const k1=find(t,'K',1);k1.health.fatigue=60;
+  const kicks=(r:CareerRoster)=>chooseCareerLineup({...opening,down:4},r,'field-goal').find(p=>p.slot==='O1')!.athleteId;
+  expect(kicks(t)).toBe(k1.id);
+  t.home.push({...structuredClone(k1),id:'h:k2',depth:2,health:{...k1.health,fatigue:0}});
+  expect(kicks(t)).toBe('h:k2');
  });
  it('backups share snaps (about 1 in 4) at rotating positions, for one play at a time',()=>{
   const s=newCareerState(rosters()),r=s.rosters;const rb1=find(r,'RB',1),rb2=find(r,'RB',2);rb1.snaps=9;rb2.snaps=2;
