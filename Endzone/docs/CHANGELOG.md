@@ -443,3 +443,4 @@
 - 2026-12-27 — Step 106: a weekly Scouting report brings each coach new players with their own stats and a rarity; better scouting, skills and facilities bring better and more players.
 - 2026-12-27 — Step 107: you can release a real player from your team: you pay the rest of his guaranteed salary, his spot goes back to a computer player, and he's free to sign elsewhere.
 - 2026-12-27 — Step 108: eight computer-run teams, from beginner to elite, that you can play any time from "Play a computer team" in Career. Your players earn XP and grow, and so do theirs.
+- 2026-12-27 — Step 108b: 8 more computer teams (two at every tier from 1 to 8). Your own team now shows its tier out of 10; computer teams top out at tier 8, so tiers 9 and 10 are for real teams only.

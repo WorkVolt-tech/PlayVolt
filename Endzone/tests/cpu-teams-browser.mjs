@@ -12,12 +12,14 @@ try{
  const p=await browser.newPage({viewport:{width:360,height:640},isMobile:true,hasTouch:true});await p.route('https://**/*',r=>r.abort());
  await p.goto(url);await p.getByRole('button',{name:'Play a computer team'}).click();
  await p.getByText('Desert Vipers').waitFor();
- assert.equal(await p.locator('[data-cpu-team]').count(),8);
+ assert.equal(await p.locator('[data-cpu-team]').count(),16);
+ assert.equal(await p.locator('[data-your-tier]').innerText().then(t=>t.startsWith('Your team: tier 2/10')),true);
+ assert.equal(await p.locator('[data-cpu-team="9"]').count(),0,'no computer team above tier 8');
  assert.equal(await p.locator('[data-cpu-team]').first().innerText().then(t=>t.includes('Harbor City Ironclads')&&t.includes('Beginner')),true);
  await p.evaluate(()=>{window.cpuFixture.failNext='ROSTER_LOCKED';});
- await p.locator('[data-cpu-team="8"]').getByRole('button',{name:'Play'}).click();await p.getByText('Your roster is in another match right now.').waitFor();
+ await p.locator('[data-cpu-team="8"]').first().getByRole('button',{name:'Play'}).click();await p.getByText('Your roster is in another match right now.').waitFor();
  assert.equal(await p.evaluate(()=>window.cpuFixture.matches.length),0);
- await p.locator('[data-cpu-team="3"]').getByRole('button',{name:'Play'}).click();
+ await p.locator('[data-cpu-team="3"]').first().getByRole('button',{name:'Play'}).click();
  await p.waitForFunction(()=>window.cpuFixture.matches.length===1);
  assert.deepEqual(await p.evaluate(()=>window.cpuFixture.matches[0]),{invitationId:'m-t3',homeTeam:'Team B',awayTeam:'Northgate Wolves'});
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth)<=360);

@@ -4,7 +4,7 @@ import type {CareerMatchSelection} from './careerMatchApi';
 
 // Step 108: computer-run teams a coach can play at any time (tiers 1–8, mixed rosters).
 export type CpuTeam={teamId:string;name:string;coach:string;color:string;tier:number;strength:number;record:{wins:number;losses:number};vsYou:{wins:number;losses:number}};
-export type CpuList={teams:CpuTeam[];open:{matchId:string;teamId:string;team:string;status:string}|null;franchise:string|null};
+export type CpuList={teams:CpuTeam[];open:{matchId:string;teamId:string;team:string;status:string}|null;franchise:string|null;you?:{strength:number|null;tier:number}|null};
 
 const errors:Record<string,[string,string]>={
  ROSTER_LOCKED:['Your roster is in another match right now.','Votre effectif joue déjà un autre match.'],
@@ -27,11 +27,12 @@ export function ComputerTeams({lang,onMatch}:{lang:'en'|'fr';onMatch:(selection:
  const o=list?.open;
  return <div className="career-panel"><button onClick={()=>setOpen(v=>!v)}>{fr?'Jouer contre l’ordinateur':'Play a computer team'}</button>
   {open&&(status==='ready'&&list?<>
-   <small>{fr?'Huit équipes dirigées par l’ordinateur, du niveau débutant à l’élite. Vos joueurs gagnent de l’XP et progressent; votre franchise reçoit 60 % de l’XP d’un match entre entraîneurs, sans effet sur le classement.':'Eight computer-run teams, beginner to elite. Your players earn XP and grow; your franchise gets 60% of a coach match’s XP, and the league standings are not affected.'}</small>
+   <small>{fr?'Des équipes dirigées par l’ordinateur, du niveau débutant à l’élite. Vos joueurs gagnent de l’XP et progressent; votre franchise reçoit 60 % de l’XP d’un match entre entraîneurs, sans effet sur le classement.':'Computer-run teams, beginner to elite. Your players earn XP and grow; your franchise gets 60% of a coach match’s XP, and the league standings are not affected.'}</small>
+   {list.you&&<p className="cpu-you" data-your-tier={list.you.tier}><b>{fr?'Votre équipe':'Your team'}: {fr?'niveau':'tier'} {list.you.tier}/10</b> · {fr?'force':'strength'} {list.you.strength??'—'}<br/><small>{fr?'Les équipes de l’ordinateur vont du niveau 1 à 8; seules les équipes des vrais entraîneurs atteignent les niveaux 9 et 10.':'Computer teams range from tier 1 to 8; only real coaches’ teams reach tiers 9 and 10.'}</small></p>}
    {o&&<div className="coach-item"><span>{fr?'Match en cours':'Open match'} · {list.franchise} vs {o.team}</span><button className="primary" disabled={busy} onClick={()=>onMatch({invitationId:o.matchId,homeTeam:list.franchise??'',awayTeam:o.team})}>{fr?'Ouvrir le match':'Open match'}</button></div>}
    <div className="cpu-teams">{list.teams.map(t=><div key={t.teamId} className="coach-item cpu-team" data-cpu-team={t.tier}>
     <span><b style={{color:t.color}}>■</b> {t.name}</span>
-    <small>{t.coach} · {strengthLabel(t.strength,fr)} ({fr?'force':'strength'} {t.strength}) · {fr?'Bilan':'Record'} {t.record.wins}-{t.record.losses} · {fr?'Contre vous':'Vs you'} {t.vsYou.wins}-{t.vsYou.losses}</small>
+    <small>{fr?'Niveau':'Tier'} {t.tier} · {t.coach} · {strengthLabel(t.strength,fr)} ({fr?'force':'strength'} {t.strength}) · {fr?'Bilan':'Record'} {t.record.wins}-{t.record.losses} · {fr?'Contre vous':'Vs you'} {t.vsYou.wins}-{t.vsYou.losses}</small>
     <button disabled={busy||!!o} onClick={()=>void play(t)}>{fr?'Jouer':'Play'}</button>
    </div>)}</div>
   </>:<small>{status==='error'?(fr?'Équipes de l’ordinateur indisponibles.':'Computer teams unavailable.'):(fr?'Chargement…':'Loading…')}</small>)}

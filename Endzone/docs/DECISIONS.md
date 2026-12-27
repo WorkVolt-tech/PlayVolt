@@ -6,6 +6,7 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-27 | Owner | Step 108b: two computer teams per tier 1–8; only real coaches' teams can reach tiers 9 and 10. Agent call: tier = (starters' average rating − 52) / 3, and computer-team players stop growing at 78 so their teams stay at tier 8 or below. | AGENTS.md Step 108b |
 | 2026-12-27 | Agent | Step 108: computer matches give the coach and franchise 60% of a coach match's XP, +1 reputation on a win, and stay out of the league standings and the morale/chemistry/sponsor/ticket systems, so playing the computer helps you grow but cannot be farmed for league position or income; the coach's roster is not locked during a computer match (a player changed meanwhile is skipped at settlement). | AGENTS.md Step 108 |
 | 2026-12-27 | Owner | Step 108: computer-run teams to play while there are no other coaches ("Go for it"). | AGENTS.md Step 108 |
 | 2026-12-27 | Agent | Step 101: coaching depth starts with defensive packages chosen by situation (base/nickel/dime from down, distance and field position) so Online and Career get them without a protocol change; coach control comes next. Nickel corner aligned 3 yd off the slot (closest to neutral of 5/4/3 yd). | AGENTS.md Step 101 |
