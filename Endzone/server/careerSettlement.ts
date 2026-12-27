@@ -3,6 +3,12 @@
 import type {CareerSession} from './careerSession';
 import {rosterShortage} from './careerSession';
 import type {Team} from '../shared/football';
+/** Step 104 (owner 2026-12-27): match XP for a contracted athlete — 50 shared (+50 if his team won) for everyone available
+ * on the match roster, plus ceil(100 x plays / plays in the match), at most 200. Same formula as endzone_private.endzone_match_xp. */
+export function matchXp(plays:number,matchPlays:number,won:boolean,available:boolean){
+ if(!Number.isSafeInteger(plays)||!Number.isSafeInteger(matchPlays)||matchPlays<1||plays<0||plays>matchPlays)throw Error('INVALID_PARTICIPATION');
+ return Math.min(200,(available||plays>0?50+(won?50:0):0)+Math.ceil(100*plays/matchPlays));
+}
 export function careerRewardPlan(s:CareerSession){
  const m=s.football;
  if(m.phase!=='finished'||m.quarter!==4||m.seconds!==0||m.playNumber<1||m.playNumber!==s.career.lastPlay||s.last?.after.match.playNumber!==m.playNumber||s.last.after.match.phase!=='finished'||s.last.after.match.score.home!==m.score.home||s.last.after.match.score.away!==m.score.away)throw Error('MATCH_NOT_FINISHED');
@@ -14,8 +20,8 @@ export function careerRewardPlan(s:CareerSession){
   seen.add(p.athleteId);
   const athlete=s.career.rosters[p.team].find(a=>a.id===p.athleteId);
   if(!athlete)throw Error('UNKNOWN_PARTICIPANT');
-  // Position-neutral base reward; stat bonuses require verified event attribution later.
-  return {...p,position:athlete.position,baseXP:100+(p.team===winningTeam?100:0)};
+  // Step 104: mirrors the database settlement (shared team XP + playing-time bonus); AI players earn none there.
+  return {...p,position:athlete.position,baseXP:matchXp(p.plays,m.playNumber,p.team===winningTeam,true)};
  });
  if(participants.reduce((n,p)=>n+p.plays,0)!==22*m.playNumber)throw Error('INCOMPLETE_PARTICIPATION');
  return {matchId:s.id,final:m,winningTeam,participants};

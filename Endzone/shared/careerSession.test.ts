@@ -26,7 +26,7 @@ it('preserves score and participation without a victory bonus in a medical no-co
  expect(winner(s.football)).toBeNull();expect(plan.winningTeam).toBeNull();
  expect(plan.final.score).toEqual({home:7,away:3});
  expect(plan.participants).toHaveLength(22);
- expect(plan.participants.every(p=>p.baseXP===100)).toBe(true);
+ expect(plan.participants.every(p=>p.baseXP===150)).toBe(true); // Step 104: shared 50 + full playing time 100, no winner
  s.career.rosters.home[10].health.injury=null;
  expect(()=>careerRewardPlan(s)).toThrow('INVALID_MEDICAL_TERMINATION');
 });
