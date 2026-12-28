@@ -6,6 +6,7 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-28 | Agent | Step 118: the draft follows each ZoneBowl season (the mode people play; private leagues are human-only and don't roll over yet); 8 teams, worst first, 2 rounds; computer teams pick instantly, the coach on his own time, may pass; rights never expire; rookie salary 60% of market; Draft Master shows growth. | AGENTS.md Step 118 |
 | 2026-12-27 | Agent | Step 117: audibles are the QB's (calls are simultaneous): run → short pass against blitz/run-contain only, by QB skill; on by default, coach can turn off; no pass → run check because in this engine it costs yards against deep coverage. | AGENTS.md Step 117 |
 | 2026-12-27 | Agent | Step 116: the 3-4 is a fourth Personnel option ('Base 3-4'), coach's pick only (Auto never picks it); nickel and dime keep four-man fronts; rushing outside linebacker 1.5 yd off the ball and 5 yd out (wider and shallower spots blew up jet sweeps). | AGENTS.md Step 116 |
 | 2026-12-27 | Agent | Step 115: four formations keeping slot duties (shotgun default, under center, heavy 12, spread 10); formations only on the six core plays, option plays and the counter from under center line up in the shotgun; Auto = heavy at ≤ 1 yd / inside the 2, spread on 3rd & 8+, shotgun otherwise; a defense on Auto answers spread with ≥ nickel and heavy with base; the down line names only non-shotgun formations. | AGENTS.md Step 115 |

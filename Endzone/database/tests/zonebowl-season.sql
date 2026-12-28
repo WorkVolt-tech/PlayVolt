@@ -23,8 +23,9 @@ do $$declare s uuid:=current_setting('test.season')::uuid;coach uuid:='10000000-
    or (select count(distinct round_no) from endzone_private.endzone_zb_fixtures where season_id=s and t.id in(home_id,away_id))<>7 then raise exception 'each team plays each other once a round';end if;
  end loop;
  if exists(select 1 from endzone_private.endzone_zb_fixtures where season_id=s and away_id=coach) then raise exception 'coach at home';end if;
- -- Opponents near the coach's tier (a starting roster is tier 1–2): no tier 8 team in a fresh coach's season.
- if exists(select 1 from endzone_private.endzone_cpu_teams c,endzone_private.endzone_zb_seasons z where z.season_id=s and c.team_id=any(z.teams) and c.tier>4) then raise exception 'teams near your tier';end if;
+ -- Opponents near the coach's tier (a starting roster is tier 3): sorted by |tier − 3| + random 0–1.5, so tiers 2–4 (9 teams,
+ -- key ≤ 2.5) always fill the 7 places ahead of tier 6+ (key ≥ 3); tier 1 or 5 can sneak in (was > 4: failed about 1 run in 20).
+ if exists(select 1 from endzone_private.endzone_cpu_teams c,endzone_private.endzone_zb_seasons z where z.season_id=s and c.team_id=any(z.teams) and c.tier>5) then raise exception 'teams near your tier';end if;
  -- Due: only the 3 computer games of round 1.
  due:=public.endzone_runtime_zb_due(50);
  if jsonb_array_length(due)<>3 or exists(select 1 from jsonb_array_elements(due) x join endzone_private.endzone_zb_fixtures ff on ff.match_id=(x->>'matchId')::uuid where ff.round_no<>1 or coach in(ff.home_id,ff.away_id) or x->>'coach'<>coach::text) then raise exception 'due: %',due;end if;

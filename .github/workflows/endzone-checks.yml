@@ -70,6 +70,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
         run: node tests/scouting-browser.mjs
+      - name: Draft room browser fixture
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 3
+        run: node tests/draft-browser.mjs
       - name: Release player browser fixture
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
@@ -366,6 +370,8 @@ jobs:
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/league-trophies.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/post-match-rewards-staging.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/post-match-rewards.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/season-draft-staging.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/season-draft.sql
 
       - uses: actions/setup-node@v4
         with:

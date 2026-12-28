@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Draft fixture</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {DraftRoom} from '../src/DraftRoom.tsx';import {db} from '../src/db.ts';
+// A fake server with the database's draft rules: 8 teams, champion (you) last, computer teams take the best rating left.
+const positions=['WR','OL','CB','QB','RB','LB','DL','S','TE','WR','OL','CB'],first=['Jalen','Owen','Kai','Marcus','Tyrell','Dev','Cole','Andre','Luis','Noah','Eli','Ray'],last=['Cross','Hart','Reed','Stone','Banks','Price','Wade','Fox','Ortiz','Lane','Hayes','Moss'];
+const rarityOf=r=>r>=76?'legendary':r>=68?'epic':r>=60?'rare':'common';
+const players=Array.from({length:24},(_,i)=>{const rating=80-i*1;return {id:'d'+(i+1),position:positions[i%12],name:(i>=12?'Big ':'')+first[i%12]+' '+last[(i*5)%12],skinTone:'#c98c60',age:19+i%4,rating,rarity:rarityOf(rating),stats:{speed:rating+3,acceleration:rating+2,strength:rating-4,skill:rating},growth:null,rookieCents:300000000+i*10000000};});
+const teams=['Harbor City Ironclads','Silver Creek Stallions','Twin Rivers Otters','Prairie Fire Mustangs','Valley Forge Minutemen','Iron Mountain Miners','Steel City Forge','Team D'];
+const F=window.draftFixture={picks:[],signs:[],releases:[],failNext:null,taken:new Map(),current:1,passed:new Set()};
+const best=()=>players.find(p=>![...F.taken.values()].includes(p.id));
+function cpuRun(){while(F.current<=16&&F.current%8!==0){F.taken.set(F.current,best().id);F.current++;}}
+cpuRun();
+const right=(id)=>{const p=players.find(x=>x.id===id);return {...p,pick:[...F.taken].find(([,v])=>v===id)[0],leagueName:'Elite'};};
+function room(){
+ const picks=Array.from({length:16},(_,i)=>{const n=i+1,id=F.taken.get(n),p=players.find(x=>x.id===id);return {pick:n,round:n>8?2:1,team:teams[(n-1)%8],mine:n%8===0,made:n<F.current,passed:F.passed.has(n),auto:n%8!==0,player:p?{name:p.name,position:p.position,rating:p.rating,rarity:p.rarity}:null};});
+ const mine=[...F.taken].filter(([n])=>n%8===0).map(([,id])=>id).filter(id=>!F.signs.some(s=>s.ok&&s.p_prospect===id)&&!F.releases.includes(id));
+ return {seesGrowth:false,draft:{id:'draft-1',league:6,leagueName:'Elite',status:F.current>16?'complete':'open',currentPick:F.current,totalPicks:16,onClock:F.current<=16&&F.current%8===0,odds:{rare:45,epic:19,legendary:4},picks,
+  available:players.filter(p=>![...F.taken.values()].includes(p.id))},rights:mine.map(right)};
+}
+db.rpc=async (name,args)=>{
+ if(F.failNext&&name!=='endzone_draft_room'){const e=F.failNext;F.failNext=null;(name==='endzone_sign_draftee'?F.signs:F.picks).push({...args,failed:e});return {data:null,error:{code:'P0001',message:e}};}
+ if(name==='endzone_draft_room')return {data:room(),error:null};
+ if(name==='endzone_draft_pick'){F.picks.push(args);if(F.current%8!==0)return {data:null,error:{code:'P0001',message:'NOT_YOUR_PICK'}};
+  if(args.p_prospect)F.taken.set(F.current,args.p_prospect);else F.passed.add(F.current);F.current++;cpuRun();return {data:{pick:F.current-1,prospectId:args.p_prospect},error:null};}
+ if(name==='endzone_sign_draftee'){F.signs.push({...args,ok:true});const p=players.find(x=>x.id===args.p_prospect);return {data:{name:p.name,replaced:'Old Receiver',slot:args.p_slot},error:null};}
+ if(name==='endzone_release_draftee'){F.releases.push(args.p_prospect);return {data:null,error:null};}
+ return {data:null,error:{code:'PGRST202',message:'missing'}};
+};
+const lang=new URLSearchParams(location.search).get('lang')==='fr'?'fr':'en';
+const roster=[{slot:7,name:'Old Receiver',position:'WR',salaryCents:500000000,rating:62},{slot:8,name:'Real Athlete',position:'WR',salaryCents:800000000,human:true},{slot:12,name:'Big Line',position:'OL',salaryCents:300000000,rating:60},{slot:20,name:'Old Corner',position:'CB',salaryCents:400000000,rating:58}];
+window.changes=0;
+createRoot(document.getElementById('root')).render(React.createElement(DraftRoom,{lang,players:roster,revision:4,onChanged:()=>{window.changes++;}}));
+</script></body></html>
