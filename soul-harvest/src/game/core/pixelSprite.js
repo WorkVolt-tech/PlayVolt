@@ -120,9 +120,10 @@ function fineSprite(target,x,y,paint){
   try{paint(clay,trail);made=clay.take();if(!made)clay.flush();}
   finally{c.restore();setCtx(main);busy=false;}
   const lighter=g=>{const op=target.globalCompositeOperation;target.globalCompositeOperation='lighter';target.drawImage(g.canvas,0,0,w*G/K,h*G/K,X-l,Y-u,l+r,u+d);target.globalCompositeOperation=op;};
+  if(clay.ghost&&made){const d=made.img.data;for(let i=0;i<d.length;i+=4)if(d[i+3]){const l=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)/255;d[i]=50+130*l;d[i+1]=80+150*l;d[i+2]=170+85*l;}}
   target.imageSmoothingEnabled=true;
   if(used[0])lighter(fine.trails[0]);
-  if(made){const {img,x:a,y:b,w:W,h:H}=made;fit(out.canvas,W+2,H+2);out.clearRect(0,0,out.canvas.width,out.canvas.height);out.putImageData(img,1,1);target.drawImage(out.canvas,0,0,W+2,H+2,X+(a-1-L)/K,Y+(b-1-U)/K,(W+2)/K,(H+2)/K);}
+  if(made){const {img,x:a,y:b,w:W,h:H}=made;fit(out.canvas,W+2,H+2);out.clearRect(0,0,out.canvas.width,out.canvas.height);out.putImageData(img,1,1);const al=target.globalAlpha;if(clay.ghost)target.globalAlpha=al*clay.ghost;target.drawImage(out.canvas,0,0,W+2,H+2,X+(a-1-L)/K,Y+(b-1-U)/K,(W+2)/K,(H+2)/K);target.globalAlpha=al;}
   else{fine.dirty=true;target.drawImage(c.canvas,X-l,Y-u,l+r,u+d);}
   if(used[1])lighter(fine.trails[1]);
   target.imageSmoothingEnabled=smooth;

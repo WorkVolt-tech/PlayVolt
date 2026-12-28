@@ -45,7 +45,7 @@ class Clay{
   // light(): an additive layer for glows, so they shine instead of being outlined like a solid part
   // detail: canvas pixels per game unit. Above 1 every line, dot and outline is sized in game units,
   // shading uses fine steps. glow: pixels per game unit of the light layer.
-  open(real,light=null,detail=1,glow=detail){this.real=real;this.light=light;this.k=detail;this.g=glow/detail;this.n=detail>1?FINE:STEPS;this.q=detail>1?(FINE-1)/(STEPS-1):1;this.w=real.canvas.width;this.h=real.canvas.height;const n=this.w*this.h;
+  open(real,light=null,detail=1,glow=detail){this.real=real;this.light=light;this.ghost=0;this.k=detail;this.g=glow/detail;this.n=detail>1?FINE:STEPS;this.q=detail>1?(FINE-1)/(STEPS-1):1;this.w=real.canvas.width;this.h=real.canvas.height;const n=this.w*this.h;
     if(S.length<n){S=new Uint8Array(n);R=new Uint16Array(n);I=new Uint16Array(n);M=new Uint8Array(n);UP=new Uint8Array(n);DN=new Uint8Array(n);}
     if(ramps.length>9000){ramps=[null];smooth=[null];keys.clear();}
     this.stack.length=0;this.m=[1,0,0,1,0,0];this.sync();this._f='#000000';this._s='#000000';this._lw=1;this._a=1;this._op='source-over';this._d=[];this.clipped=false;this.dirty=false;this.path=[];this.sub=null;this.part=0;this.empty();return this;}
@@ -150,7 +150,7 @@ class Clay{
   capsule(ax,ay,ra,bx,by,rb,ramp,k){const {w,h}=this,dx=bx-ax,dy=by-ay,q=dx*dx+dy*dy||1,face=this.m[0]*this.m[3]-this.m[1]*this.m[2]<0?-1:1,id=this.part,N=this.n;
     const x0=Math.max(0,Math.floor(Math.min(ax-ra,bx-rb))),x1=Math.min(w-1,Math.ceil(Math.max(ax+ra,bx+rb))),y0=Math.max(0,Math.floor(Math.min(ay-ra,by-rb))),y1=Math.min(h-1,Math.ceil(Math.max(ay+ra,by+rb)));
     if(x1<x0||y1<y0)return;this.grow(x0,y0,x1,y1);
-    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const X=x+.5,Y=y+.5,t=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/q)),r=ra+(rb-ra)*t,nx=(X-ax-dx*t)/r,ny=(Y-ay-dy*t)/r,d=nx*nx+ny*ny;if(d>1)continue;
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const X=x+.5,Y=y+.5,t=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/q)),r=ra+(rb-ra)*t,ex=X-ax-dx*t,ey=Y-ay-dy*t;if(ex*ex+ey*ey>r*r)continue;const nx=ex/r,ny=ey/r,d=Math.min(1,nx*nx+ny*ny);
       const v=.5+k+.5*(nx*face*LX+ny*LY+Math.sqrt(1-d)*.42-.3),i=y*w+x;R[i]=ramp;S[i]=v<=0?0:v>=1?N-1:v*N|0;I[i]=id;}}
   // a flat round-ended line on whatever is there; s = shade 0..4, or v = darken/lighten without a ramp
   streak(ax,ay,bx,by,r,ramp,s,v=0,dash=false){const {w,h}=this,dx=bx-ax,dy=by-ay,q=dx*dx+dy*dy||1,len=Math.sqrt(q),shade=Math.round(s*this.q),top=this.n-1,step=Math.sign(v)*this.q;
@@ -166,7 +166,10 @@ class Clay{
   // shade: number 0..1, or (u,v,x,y) => 0..1 with u across the front-facing width and v down
   shape(pts,ramp,shade=.5,join=false){if(!join)this.part++;const flat=[];for(const p of pts)flat.push(...this.at(p[0],p[1]));const {w}=this,id=this.part,face=this.m[0]<0?-1:1;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<flat.length;i+=2){const x=flat[i],y=flat[i+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
     if(x1<0||y1<0||x0>=w||y0>=this.h)return;this.grow(Math.max(0,Math.floor(x0)),Math.max(0,Math.floor(y0)),Math.min(w-1,Math.ceil(x1)),Math.min(this.h-1,Math.ceil(y1)));
-    const N=this.n;this.mask([flat],(i,x,y,l,r)=>{const u=(x-l+.5)/(r-l+1),v=typeof shade==='function'?shade(face<0?1-u:u,(y-y0)/(y1-y0||1),x,y):shade;R[i]=ramp;S[i]=v<=0?0:v>=1?N-1:v*N|0;I[i]=id;});}
+    const N=this.n;
+    if(this.k>2){const fn=typeof shade==='function',H=y1-y0||1;let prev=-2,s=fn?0:shade<=0?0:shade>=1?N-1:shade*N|0;      // painted larger than shown: neighbours share one shade
+      this.mask([flat],(i,x,y,l,r)=>{if(fn){if(prev===i-1)prev=-2;else{const u=(x-l+.5)/(r-l+1),v=shade(face<0?1-u:u,(y-y0)/H,x,y);s=v<=0?0:v>=1?N-1:v*N|0;prev=i;}}R[i]=ramp;S[i]=s;I[i]=id;});return;}
+    this.mask([flat],(i,x,y,l,r)=>{const u=(x-l+.5)/(r-l+1),v=typeof shade==='function'?shade(face<0?1-u:u,(y-y0)/(y1-y0||1),x,y):shade;R[i]=ramp;S[i]=v<=0?0:v>=1?N-1:v*N|0;I[i]=id;});}
   dot(x,y,ramp,s=3,n=1,m=n){const p=this.at(x,y),{w,h,k:z}=this;if(z>1){const cx=p[0]+(n-1)*z/2,cy=p[1]+(m-1)*z/2,e=Math.max(0,n-m)*z/2,f=Math.max(0,m-n)*z/2;this.streak(cx-e,cy-f,cx+e,cy+f,Math.min(n,m)*z*.52,ramp,s);return;}for(let j=0;j<m;j++)for(let i=0;i<n;i++){const X=Math.floor(p[0])+i,Y=Math.floor(p[1])+j;if(X<0||Y<0||X>=w||Y>=h)continue;const q=Y*w+X;R[q]=ramp;S[q]=s;I[q]=I[q]||(this.part=this.part||1);this.grow(X,Y,X,Y);}}
   line(a,b,ramp,s=2,n=1){const p=this.at(...a),q=this.at(...b);if(this.k>1){this.streak(p[0],p[1],q[0],q[1],n*this.k*.38,ramp,s);return;}
     const k=Math.max(1,Math.ceil(Math.max(Math.abs(q[0]-p[0]),Math.abs(q[1]-p[1])))),steep=Math.abs(q[1]-p[1])>Math.abs(q[0]-p[0]),{w,h}=this;
@@ -186,7 +189,7 @@ class Clay{
     if(!sheet)sheet=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
     const img=sheet.createImageData(W,H),out=new Uint32Array(img.data.buffer),far=t*3+1;if(D.length<W*H)D=new Uint8Array(W*H);D.fill(255,0,W*H);let rid=-1,ramp=null;
     for(let y=0,o=0;y<H;y++)for(let x=0,i=(y+y0)*w+x0;x<W;x++,i++,o++){const id=I[i];
-      if(id){D[o]=0;const over=(x>0&&I[i-1]>id)||(x<W-1&&I[i+1]>id)||(y>0&&I[i-w]>id)||(y<H-1&&I[i+w]>id)||c>1&&((x>=c&&I[i-c]>id)||(x<W-c&&I[i+c]>id)||(y>=c&&I[i-w*c]>id)||(y<H-c&&I[i+w*c]>id));
+      if(id){D[o]=0;const over=c<2?(x>0&&I[i-1]>id)||(x<W-1&&I[i+1]>id)||(y>0&&I[i-w]>id)||(y<H-1&&I[i+w]>id):((x>=c&&I[i-c]>id)||(x<W-c&&I[i+c]>id)||(y>=c&&I[i-w*c]>id)||(y<H-c&&I[i+w*c]>id));
         if(R[i]!==rid)ramp=smooth[rid=R[i]]||fineRamp(rid);out[o]=ramp[over?Math.max(0,S[i]-7):S[i]];}
       else{let v=255;if(x>0)v=D[o-1]+3;if(y>0){v=Math.min(v,D[o-W]+3);if(x>0)v=Math.min(v,D[o-W-1]+4);if(x<W-1)v=Math.min(v,D[o-W+1]+4);}D[o]=v>255?255:v;}}
     for(let y=H-1,o=W*H-1;y>=0;y--)for(let x=W-1;x>=0;x--,o--){let v=D[o];if(!v)continue;if(x<W-1)v=Math.min(v,D[o+1]+3);if(y<H-1){v=Math.min(v,D[o+W]+3);if(x<W-1)v=Math.min(v,D[o+W+1]+4);if(x>0)v=Math.min(v,D[o+W-1]+4);}D[o]=v;if(v<=far)out[o]=edge;}
