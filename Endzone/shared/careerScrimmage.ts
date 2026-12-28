@@ -144,7 +144,7 @@ function careerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:Caree
  });
  return {lineup,resting,tired};
 }
-export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;defense:Options['defense'];seed:number;defensePackage?:DefensePackage;offenseFormation?:OffenseFormation},playOrdinal:number,restSeconds=25):{state:CareerState;replay:CareerReplay}{
+export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;defense:Options['defense'];seed:number;defensePackage?:DefensePackage;offenseFormation?:OffenseFormation;audibles?:boolean},playOrdinal:number,restSeconds=25):{state:CareerState;replay:CareerReplay}{
  if(!availableAttacks(m).includes(o.attack))throw Error('INVALID_PLAY');
  if(!Number.isSafeInteger(playOrdinal)||playOrdinal!==state.lastPlay+1)throw Error('STALE_OR_GAPPED_PLAY');
  if(!Number.isFinite(restSeconds)||restSeconds<0||restSeconds>120)throw Error('INVALID_REST');
@@ -154,7 +154,7 @@ export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;def
  const {lineup,tired}=careerLineup(m,rosters,o.attack,state.support,o.defensePackage,form);
  for(const slot of lineup)if(slot.emergencyBenchRecall){const p=rosters[slot.team].find(p=>p.id===slot.athleteId)!;delete p.bench;}
  const ratings=Object.fromEntries(lineup.map(p=>[p.slot,p.ratings]));
- const replay=simulatePlay(m,o.attack,o.defense,o.seed,{ratings,trackContacts:true,...(o.defensePackage?{defensePackage:o.defensePackage}:{}),...(form?{offenseFormation:form}:{})});
+ const replay=simulatePlay(m,o.attack,o.defense,o.seed,{ratings,trackContacts:true,...(o.defensePackage?{defensePackage:o.defensePackage}:{}),...(form?{offenseFormation:form}:{}),...(o.audibles?{audibles:true}:{})});
  const appearances=new Map(lineup.map(p=>[p.slot,p.appearance]));
  for(const f of replay.frames)for(const p of f.players){const appearance=appearances.get(p.id);if(appearance&&Object.keys(appearance).length)p.appearance={...appearance};}
  const exposureRoll=rng((o.seed^0x9e3779b9)>>>0);

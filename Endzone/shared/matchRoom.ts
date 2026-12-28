@@ -16,8 +16,10 @@ export type Room = {
   defensePackage?: DefensePackage;
   /** Step 115: the offensive coach's formation; absent = Auto (situational). */
   offenseFormation?: OffenseFormation;
+  /** Step 117: the offensive coach turned QB audibles off for this call (default on). */
+  audiblesOff?: true;
 };
-export type Command = { round: number; requestId: string; play: string; defensePackage?: string; offenseFormation?: string };
+export type Command = { round: number; requestId: string; play: string; defensePackage?: string; offenseFormation?: string; audibles?: boolean };
 const sides: Side[] = ['offense','defense'];
 const fallback: Record<Side,Play> = {offense:'inside-run',defense:'zone'};
 export function openRoom(seats: Record<Side,string>, now: number, duration = 20000, round = 1): Room {
@@ -40,8 +42,9 @@ export function choosePlay(room: Room, principal: string, command: Command, now:
   if (!((side==='offense'?(room.offenseOptions??plays.offense.slice(0,2)):(room.defenseOptions??plays.defense)) as readonly string[]).includes(command.play)) throw new Error('INVALID_PLAY');
   if (command.defensePackage !== undefined && (side !== 'defense' || !isDefensePackage(command.defensePackage))) throw new Error('INVALID_PACKAGE');
   if (command.offenseFormation !== undefined && (side !== 'offense' || !isOffenseFormation(command.offenseFormation))) throw new Error('INVALID_FORMATION');
+  if (command.audibles !== undefined && (side !== 'offense' || typeof command.audibles !== 'boolean')) throw new Error('INVALID_AUDIBLES');
   if (room.receipts[side] === command.requestId) {
-    if(room.picks[side] !== command.play || side==='defense' && room.defensePackage !== command.defensePackage || side==='offense' && room.offenseFormation !== command.offenseFormation) throw new Error('REQUEST_CONFLICT');
+    if(room.picks[side] !== command.play || side==='defense' && room.defensePackage !== command.defensePackage || side==='offense' && (room.offenseFormation !== command.offenseFormation || (room.audiblesOff===true) !== (command.audibles===false))) throw new Error('REQUEST_CONFLICT');
     return room;
   }
   if (!Number.isSafeInteger(now) || now >= room.deadline || room.phase !== 'selection') throw new Error('SELECTION_CLOSED');
@@ -49,7 +52,8 @@ export function choosePlay(room: Room, principal: string, command: Command, now:
   const picks={...room.picks,[side]:command.play as Play};
   const pkg=side==='defense'&&command.defensePackage!==undefined?{defensePackage:command.defensePackage as DefensePackage}:{};
   const form=side==='offense'&&command.offenseFormation!==undefined?{offenseFormation:command.offenseFormation as OffenseFormation}:{};
-  return {...room,...pkg,...form,version:room.version+1,picks,receipts:{...room.receipts,[side]:command.requestId},phase:picks.offense&&picks.defense?'locked':'selection'};
+  const aud=side==='offense'&&command.audibles===false?{audiblesOff:true as const}:{};
+  return {...room,...pkg,...form,...aud,version:room.version+1,picks,receipts:{...room.receipts,[side]:command.requestId},phase:picks.offense&&picks.defense?'locked':'selection'};
 }
 export function projectRoom(room: Room, principal?: string) {
   const side=principal===undefined?undefined:getSide(room,principal);

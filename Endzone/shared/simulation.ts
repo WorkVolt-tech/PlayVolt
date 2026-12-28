@@ -14,18 +14,22 @@ export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck'|'hurdle'
 export type Athlete=Point&{appearance?:GearAppearance;/** Display only: facing in degrees while standing still (huddles face their middle). */face?:number;id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'one-hand-catch'|'dive-catch'|'deflect'|'recover';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number;elevation?:number;airStart?:number;airUntil?:number;airPeak?:number;landingUntil?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean;height?:number};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
-export type SimEvent={tick:number;kind:CarrierMove|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'hard-count'|'motion'|'motion-trail'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'forced-throw'|'throwaway'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
+export type SimEvent={tick:number;kind:CarrierMove|'audible'|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'hard-count'|'motion'|'motion-trail'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'forced-throw'|'throwaway'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
 export type Contact={a:string;b:string;intensity:number};
 export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind'];
  /** Owner request 2026-12-21: pre-snap motion frames (negative ticks, before frames[0] = the snap). */
- motion?:Frame[]};
+ motion?:Frame[];
+ /** Step 117: the QB changed the play at the line (called play → the play run). */
+ audible?:{from:string;to:string}};
 export type Options={offense:Offense;defense:Defense;seed:number;/** Step 74: the play clock ran out — whistle before the snap (5-yd delay of game on the offense). */delayOfGame?:boolean;ratings?:Record<string,Partial<Rating>>;trackContacts?:boolean;
  /** Step 59b: overrides the game-state alignment seed (the realism harness varies it per seed on one fixed down). */
  alignmentSeed?:number;
  /** Step 101: overrides the situational defensive package (coach control, measurements). */
  defensePackage?:DefensePackage;
  /** Step 115: the offensive coach's formation (plays from scrimmage; default shotgun). */
- offenseFormation?:OffenseFormation};
+ offenseFormation?:OffenseFormation;
+ /** Step 117: the QB may check out of a called run at the line (callers pass it unless the coach turned audibles off). */
+ audibles?:boolean};
 export const FIELD_WIDTH=160/3;
 export const TICK_SECONDS=0.1;
 const MAX_TICKS=150;

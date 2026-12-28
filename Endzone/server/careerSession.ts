@@ -8,7 +8,7 @@ import {playable} from '../shared/athleteHealth';
 export function rosterShortage(rosters:CareerRoster):Team[]{
  return (['home','away'] as const).filter(team=>rosters[team].filter(p=>playable(p.health)&&!p.disqualified).length<11);
 }
-export type CareerIntent={round:number;requestId:string;attack:Attack;defense:Defense;defensePackage?:DefensePackage;/** Step 115: the offensive coach's formation; absent = Auto. */offenseFormation?:OffenseFormation};
+export type CareerIntent={round:number;requestId:string;attack:Attack;defense:Defense;defensePackage?:DefensePackage;/** Step 115: the offensive coach's formation; absent = Auto. */offenseFormation?:OffenseFormation;/** Step 117: false = the coach turned QB audibles off. */audibles?:boolean};
 export type CareerReceipt={intent:CareerIntent;before:Match;after:Settlement;replay:CareerReplay};
 export type Participation={athleteId:string;team:Team;plays:number};
 export type CareerSession={id:string;seed:number;football:Match;career:CareerState;last:CareerReceipt|null;participation:Participation[]};
@@ -22,7 +22,7 @@ export function advanceCareerSession(s:CareerSession,intent:CareerIntent):{sessi
  if(typeof intent.requestId!=='string'||!intent.requestId.trim()||intent.requestId.length>128||!Number.isSafeInteger(intent.round)||intent.round<1)throw Error('INVALID_INTENT');
  if(s.last?.intent.requestId===intent.requestId){
   const prior=s.last.intent;
-  if(prior.round!==intent.round||prior.attack!==intent.attack||prior.defense!==intent.defense||prior.defensePackage!==intent.defensePackage||prior.offenseFormation!==intent.offenseFormation)throw Error('REQUEST_CONFLICT');
+  if(prior.round!==intent.round||prior.attack!==intent.attack||prior.defense!==intent.defense||prior.defensePackage!==intent.defensePackage||prior.offenseFormation!==intent.offenseFormation||(prior.audibles===false)!==(intent.audibles===false))throw Error('REQUEST_CONFLICT');
   return {session:s,receipt:s.last,duplicate:true};
  }
  if(s.football.playNumber!==s.career.lastPlay||intent.round!==s.career.lastPlay+1)throw Error('STALE_OR_GAPPED_PLAY');
@@ -32,7 +32,7 @@ export function advanceCareerSession(s:CareerSession,intent:CareerIntent):{sessi
  if(intent.offenseFormation!==undefined&&(!isOffenseFormation(intent.offenseFormation)||!packageAllowed(s.football)))throw Error('INVALID_FORMATION');
  // Seed fixed by trusted session, not the caller. Independent per-round deterministic stream.
  const seed=Math.floor(rng((s.seed^Math.imul(intent.round,0x9e3779b9))>>>0)()*4294967296);
- const r=resolveCareerPlay(s.football,s.career,{attack:intent.attack,defense:intent.defense,seed,defensePackage:intent.defensePackage,offenseFormation:intent.offenseFormation},intent.round);
+ const r=resolveCareerPlay(s.football,s.career,{attack:intent.attack,defense:intent.defense,seed,defensePackage:intent.defensePackage,offenseFormation:intent.offenseFormation,audibles:intent.audibles!==false},intent.round);
  let after=settle(s.football,r.replay.result);
  const shortage=rosterShortage(r.state.rosters);
  // Both teams medically depleted: no winner, preserve actual score and played health.

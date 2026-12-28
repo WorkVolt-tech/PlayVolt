@@ -32,6 +32,9 @@ try{
  const fmenu=p.locator('.practice-picks .formation-picker select');
  assert.equal(await fmenu.count(),1,'one Formation menu (offense panel)');
  assert.match(await fmenu.locator('option').first().textContent(),/^Auto · (Shotgun|Heavy \(2 TE\)|Spread \(4 WR\))$/);
+ // Step 117: QB audibles checkbox beside the Formation menu, on by default.
+ const aud=p.locator('.practice-picks .formation-picker input[type=checkbox]');
+ assert.equal(await aud.isChecked(),true,'audibles on by default');await aud.uncheck();assert.equal(await aud.isChecked(),false);await aud.check();
  await fmenu.selectOption('heavy');
  assert.match(await downLine(p),/· Heavy \(2 TE\) · \S/,'the formation shows with down and distance');
  await p.locator('.practice-controls .primary').click();await p.waitForTimeout(400);
@@ -51,6 +54,7 @@ try{
  assert.equal(await home.locator('.online-game .package-picker').count(),0,'offense: no Personnel menu');
  assert.equal(await away.locator('.online-game .formation-picker').count(),0,'defense: no Formation menu');
  assert.equal(await home.locator('.online-game .formation-picker select').count(),1,'offense: Formation menu');
+ assert.equal(await home.locator('.online-game .formation-picker input[type=checkbox]').isChecked(),true,'offense: audibles on by default');
  for(const [width,height] of [[320,568],[390,844],[844,390],[667,375]]){
   await away.setViewportSize({width,height});await away.waitForTimeout(250);
   const m=await away.evaluate(()=>{const r=s=>document.querySelector(s)?.getBoundingClientRect();const pick=r('.online-game .package-picker select'),sel=r('.online-game .playbook-select');

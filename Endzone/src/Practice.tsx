@@ -23,6 +23,8 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const t=practiceCopy[lang];
  // The coach's own calls for one down (play number); otherwise the AI's calls are used.
  const [coach,setCoach]=useState<{play:number;offense?:Attack;defense?:Defense;defensePackage?:DefensePackage;offenseFormation?:OffenseFormation}>({play:-1});
+ // Step 117: QB audibles, on unless the coach turns them off (kept across downs).
+ const [audiblesOff,setAudiblesOff]=useState(false);
  const [autoplay,setAutoplay]=useState(true);const autoplayRef=useRef(autoplay);autoplayRef.current=autoplay;
  const [current,setCurrent]=useState<Match>(initial);
  const [run,setRun]=useState<{replay:Replay;settlement:Settlement;before:Match;decision?:'accept'|'decline';defensePackage:DefensePackage;offenseFormation:OffenseFormation}|null>(null);
@@ -52,13 +54,13 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   if(pending||snapping.current||run&&!done)return;
   snapping.current=true;deadline.current=null;
   try{const previous=run?.settlement.match;const before=previous&&canPlay(previous)?previous:previous?exhibitionStart():current;
-   const seed=crypto.getRandomValues(new Uint32Array(1))[0];const choices=availableAttacks(before),ai=aiCalls(before),mine:{offense?:Attack;defense?:Defense;defensePackage?:DefensePackage;offenseFormation?:OffenseFormation}=coach.play===before.playNumber?coach:{};
+   const seed=crypto.getRandomValues(new Uint32Array(1))[0];const choices=availableAttacks(before),ai=aiCalls(before),mine:{offense?:Attack;defense?:Defense;defensePackage?:DefensePackage;offenseFormation?:OffenseFormation;audiblesOff?:boolean}=coach.play===before.playNumber?coach:{};
    const attack=mine.offense&&choices.includes(mine.offense)?mine.offense:ai.offense,defense=mine.defense&&availableDefenses(before).includes(mine.defense)?mine.defense:ai.defense;
    // Step 102: the coach's personnel package (defense), when he picked one; otherwise the situational package.
    const pkg=mine.defensePackage&&packageAllowed(before)?mine.defensePackage:undefined;
    // Step 115: the coach's formation (offense), or Auto's situational one.
    const form=chosenFormation(before,mine.offenseFormation);
-   const replay=simulatePlay(before,attack,defense,seed,{...(delayOfGame?{delayOfGame:true}:{}),...(pkg?{defensePackage:pkg}:{}),...(form?{offenseFormation:form}:{})});
+   const replay=simulatePlay(before,attack,defense,seed,{...(delayOfGame?{delayOfGame:true}:{}),...(pkg?{defensePackage:pkg}:{}),...(form?{offenseFormation:form}:{}),audibles:!audiblesOff});
    setCurrent(before);setRun({replay,settlement:settle(before,replay.result),before,defensePackage:playPackage(before,attack,pkg,form),offenseFormation:playFormation(before,attack,form)});setTick(0);setPlaying(true);setError(false);
   }catch{setError(true);setPlaying(false);}finally{snapping.current=false;}
  }
@@ -133,7 +135,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
    <small>{autoplay?(lang==='en'?'The coach AI calls the plays — pick one to call it yourself':'L’IA entraîneur appelle les jeux — choisissez-en un pour le faire vous-même'):(lang==='en'?'You call the plays':'Vous appelez les jeux')}</small></div>
   {!locked&&!seriesEnded&&<div className="practice-status"><strong style={{color:remaining<=5?'#ff7777':undefined}}>{autoplay?(lang==='en'?'Snap in':'Mise en jeu dans'):(lang==='en'?'Play clock':'Chrono de sélection')}: {remaining}s</strong><small>{autoplay?(mine.offense||mine.defense?(lang==='en'?'Your call':'Votre appel'):(lang==='en'?'AI call':'Appel de l’IA')):(lang==='en'?'Delay of game at zero (5 yd)':'Retard de jeu à zéro (5 v)')}</small></div>}
   {!pending&&<div className="practice-picks" onPointerDown={engage}>
-   <fieldset disabled={locked}><legend>{t.offense}</legend><PlaybookPicker lang={lang} choices={choices} selected={selected} disabled={locked} onChoose={v=>pick('offense',v)} header={<FormationPicker lang={lang} match={board} value={mine.offenseFormation} disabled={locked} onChange={pickFormation}/>}/></fieldset>
+   <fieldset disabled={locked}><legend>{t.offense}</legend><PlaybookPicker lang={lang} choices={choices} selected={selected} disabled={locked} onChoose={v=>pick('offense',v)} header={<FormationPicker lang={lang} match={board} value={mine.offenseFormation} disabled={locked} onChange={pickFormation} audibles={!audiblesOff} onAudibles={on=>{setAudiblesOff(!on);engage();}}/>}/></fieldset>
    <fieldset disabled={locked}><legend>{t.defense}</legend><PlaybookPicker lang={lang} choices={defenses} selected={selectedDefense} disabled={locked} onChoose={v=>pick('defense',v)} header={<PackagePicker lang={lang} match={board} value={mine.defensePackage} disabled={locked} onChange={pickPackage}/>}/></fieldset>
   </div>}
   <div className="practice-controls"><button className="primary" onClick={()=>snap()} disabled={locked}>{seriesEnded?t.reset:done?t.next:t.snap}</button>{run&&<button onClick={()=>{if(done){setTick(0);setPlaying(true);}else setPlaying(v=>!v);}}>{done?t.replay:playing?t.pause:t.resume}</button>}</div>

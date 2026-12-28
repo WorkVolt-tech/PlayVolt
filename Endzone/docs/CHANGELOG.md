@@ -454,3 +454,4 @@
 - 2026-12-27 — Step 114: after a Career match the screen shows the result and the XP your coach, franchise and each player earned. The computer teams panel lists your recent games.
 - 2026-12-27 — Step 115: the offensive coach picks a formation: Shotgun, Under center, Heavy (2 tight ends) or Spread (4 receivers). Each has its own strengths — heavy for the run, spread for the pass, under center for play-action. Auto picks one by situation, and a defense on Auto answers with the right personnel.
 - 2026-12-27 — Step 116: Base 3-4 joins the defense's Personnel menu: three linemen and four linebackers, tougher against passes and sweeps, softer up the middle.
+- 2026-12-27 — Step 117: audibles. When the defense stacks the box, your quarterback may change a called run into a short pass at the line — the better he is, the more often he spots it. Turn it off with the Audibles box next to Formation.

@@ -38,11 +38,12 @@ export function usePlayContinuity(o:{replayKey:unknown;frames:readonly Frame[]|u
    const mo=o.motion!,i=Math.min(mo.length-1,Math.floor(k)),j=Math.min(mo.length-1,i+1),f=Math.min(1,k-i);
    return ballAtTheSnap(i===j||f<=0?mo[i]:blendFrames(mo[i],mo[j],f));
   },
-  /** Pre-snap call to show: the hard count while set, then the motion (and a defender trailing it). */
+  /** Pre-snap call to show: an audible or the hard count while set, then the motion (and a defender trailing it). */
   preSnapEvent:(t:number)=>{
    if(t<shiftLead||t>=lead)return null;
    const k=t-shiftLead-cadence;
-   if(k<0)return hardCount?o.events?.find(e=>e.kind==='hard-count')??null:null;
+   // Step 117: an audible shows while the offense is set at the line (before a hard count, which comes last).
+   if(k<0)return o.events?.find(e=>e.kind==='audible')??(hardCount?o.events?.find(e=>e.kind==='hard-count')??null:null);
    const at=o.motion?.[Math.min(o.motion.length-1,Math.floor(k))]?.tick??0;
    return o.events?.filter(e=>(e.kind==='motion'||e.kind==='motion-trail')&&e.tick<=at).at(-1)??null;
   },

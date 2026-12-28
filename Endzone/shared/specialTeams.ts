@@ -1,6 +1,6 @@
 import {matchSkillRank} from './athleteSkills';
 import {direction,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
-import {availableDefenses,isOffenseFormation,autoFormation,type OffenseFormation,formation,step,breakawayScale,rng,blockAssignments,contestBlock,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete,defensePackage,isDefensePackage,packageAllowed,type DefensePackage} from './simulation';
+import {availableDefenses,isOffenseFormation,autoFormation,shedHash,type OffenseFormation,formation,step,breakawayScale,rng,blockAssignments,contestBlock,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete,defensePackage,isDefensePackage,packageAllowed,type DefensePackage} from './simulation';
 /** Step 92: the extra point's line of scrimmage, yards from the goal line. */
 export const PAT_LINE=15;
 export type Attack='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'hook-lateral'|'wildcat'|'statue-of-liberty'|'fake-punt'|'fake-field-goal'|'punt'|'field-goal'|'kickoff'|'onside-kick'|'extra-point'|'two-point';
@@ -70,6 +70,22 @@ const PACKAGE_ATTACKS=new Set<string>(['inside-run','short-pass','play-action','
 export function chosenFormation(m:Match,chosen?:OffenseFormation):OffenseFormation|undefined{
  return packageAllowed(m)?chosen??autoFormation(m):undefined;
 }
+/**
+ * Step 117: audibles. Against a stacked box (blitz or run-contain) a QB who reads it checks a called inside run or
+ * counter to a short pass: 35% at skill 50, +0.8% per skill point (15–80%), a deterministic roll per play (no random
+ * draw, so the play's own randomness is unchanged). Downs from scrimmage only. Measured (300 plays each): inside run
+ * vs blitz 2.9 yd → short pass 5.5; vs run-contain 5.5 → 8.3. The reverse check (pass → run against a light box) is
+ * left out: in this engine a short pass beats the inside run against deep coverage (11.1 vs 5.1 yd), so it would cost
+ * yards (see docs/TASKS.md).
+ */
+export const AUDIBLE={base:.35,perSkill:.008,min:.15,max:.8};
+export function audibleChance(skill=75){return Math.min(AUDIBLE.max,Math.max(AUDIBLE.min,AUDIBLE.base+(skill-50)*AUDIBLE.perSkill));}
+export function audibleCheck(m:Match,attack:Attack,defense:Defense,seed:number,qbSkill?:number):Attack|null{
+ if(m.phase!=='scrimmage'||(attack!=='inside-run'&&attack!=='counter-run')||(defense!=='blitz'&&defense!=='run-contain'))return null;
+ if(!availableAttacks(m).includes('short-pass'))return null;
+ return shedHash('O1','audible',seed)<audibleChance(qbSkill)?'short-pass':null;
+}
+function chosenFormationFor(m:Match,attack:Attack,f:OffenseFormation){return playFormation(m,attack,f);}
 export function playPackage(m:Match,attack:Attack|undefined,chosen?:DefensePackage,formation?:OffenseFormation):DefensePackage{
  if(chosen&&packageAllowed(m)&&attack!==undefined&&PACKAGE_ATTACKS.has(attack))return chosen;
  // Step 115: a defense left on Auto matches the offense's personnel, as real defenses do before the snap: four
@@ -89,7 +105,7 @@ export function playFormation(m:Match,attack:Attack|undefined,chosen?:OffenseFor
  if(chosen==='under-center'&&(attack==='read-option'||attack==='rpo'||attack==='counter-run'))return 'shotgun';
  return chosen;
 }
-export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,options:Pick<Options,'ratings'|'trackContacts'|'alignmentSeed'|'delayOfGame'|'defensePackage'|'offenseFormation'>={}):Replay{
+export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,options:Pick<Options,'ratings'|'trackContacts'|'alignmentSeed'|'delayOfGame'|'defensePackage'|'offenseFormation'|'audibles'>={}):Replay{
  if(!availableAttacks(m).includes(attack)||!availableDefenses(m).includes(defense)||!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw new Error('INVALID_PLAY');
  // Step 102: the coach's package applies to plays from scrimmage (fakes included); kicks keep the situational one.
  if(options.defensePackage!==undefined){
@@ -99,6 +115,14 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  if(options.offenseFormation!==undefined){
   if(!isOffenseFormation(options.offenseFormation)||!packageAllowed(m))throw new Error('INVALID_FORMATION');
   options={...options,offenseFormation:playFormation(m,attack,options.offenseFormation)};
+ }
+ // Step 117: an audible — the QB reads a stacked box (blitz or run-contain) and checks the called run to a short pass.
+ const audible=options.audibles?audibleCheck(m,attack,defense,seed,options.ratings?.O1?.skill):null;
+ if(audible){
+  const {audibles:_,...rest}=options;
+  const r=simulatePlay(m,audible,defense,seed,{...rest,...(rest.offenseFormation?{offenseFormation:chosenFormationFor(m,audible,rest.offenseFormation)}:{})});
+  const qb=r.frames[0]?.players.find(p=>p.id==='O1');
+  return {...r,events:[{tick:0,kind:'audible',player:'O1',spot:qb?.x??m.ball},...r.events],audible:{from:attack,to:audible}};
  }
  if(options.defensePackage===undefined&&(options.offenseFormation==='spread'||options.offenseFormation==='heavy')){
   const pkg=playPackage(m,attack,undefined,options.offenseFormation);if(pkg!==defensePackage(m))options={...options,defensePackage:pkg};
