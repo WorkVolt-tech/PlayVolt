@@ -27,10 +27,11 @@ export function HeroPreview({ loadout, look }) {
     };
     const frame = () => {
       t++; pose.animT = t;
-      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.setTransform(2, 0, 0, 2, 0, 0);                      // laid out at 200 x 240, painted twice as fine
+      ctx.clearRect(0, 0, 200, 240);
       const g = ctx.createRadialGradient(100, 140, 10, 100, 130, 120);
       g.addColorStop(0, '#2a0a24'); g.addColorStop(1, '#0a0008');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 200, 240);
       // weapons carried over the shoulder (greatsword, axes, staffs…) reach up past the head: zoom out a little and
       // stand the knight further right so the whole weapon stays in frame
       const r = REST[kitRef.current.gear.weapon.type], over = r && r.idle < -1.5 && r.len > 30, sc = !over ? 2.3 : r.len >= 45 ? 1.8 : 1.95;
@@ -42,7 +43,7 @@ export function HeroPreview({ loadout, look }) {
     frame();
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas ref={ref} width={200} height={240} className="armory-preview" />;
+  return <canvas ref={ref} width={400} height={480} className="armory-preview" />;
 }
 
 function Swatches({ colors, value, onPick, label }) {

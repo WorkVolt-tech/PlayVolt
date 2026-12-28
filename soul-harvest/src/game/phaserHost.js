@@ -3,6 +3,8 @@ import Phaser from 'phaser';
 import { startKeep } from './keep.js';
 
 export const VIEW_W = 960, VIEW_H = 390;
+// Canvas pixels per game unit. Everything still draws in game units; slow devices fall back to 1.
+const SHARP = 2;
 // Portrait phones see a narrower slice of the level so the game fills the screen above the controller:
 // the view width is chosen so the game's height uses what the HUD and controller leave free.
 const CONTROLS_H = 300;                     // controller + HUD + margins in CSS px (portrait)
@@ -25,8 +27,8 @@ export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape,
   const game = new Phaser.Game({
     type: Phaser.CANVAS,
     parent,
-    width: wantViewW(),
-    height: VIEW_H,
+    width: wantViewW() * SHARP,
+    height: VIEW_H * SHARP,
     backgroundColor: '#060008',
     banner: false,
     audio: { noAudio: true },
@@ -36,22 +38,30 @@ export function startPhaser({ parent, loadout, onArmoryKey, onWorldUI, onEscape,
       key: 'crimson-keep',
       create() {
         const vw = wantViewW();
-        const tex = this.textures.createCanvas('keep', vw, VIEW_H);
+        // Our own context first: Phaser would ask for a read-back canvas, which browsers draw without the GPU.
+        const canvas = document.createElement('canvas'), res = this.res = SHARP;
+        canvas.width = vw * res; canvas.height = VIEW_H * res; canvas.getContext('2d').setTransform(res, 0, 0, res, 0, 0);
+        const tex = this.textures.addCanvas('keep', canvas);
         this.add.image(0, 0, 'keep').setOrigin(0);
         keep = startKeep({ canvas: tex.canvas, loadout, onArmoryKey, onWorldUI, onEscape, onEquipmentSwitch });
         window.soulHarvest = keep; window.__phaser = this.game; // handles for automated playtests
         if (pending.loadout) keep.applyLoadout(pending.loadout);
         if (pending.armory !== null) keep.setArmoryOpen(pending.armory);
         keep.setNetworkPaused(pending.network);keep.setPanelInputBlocked(pending.panelInput);
-        this.keepTex = tex; this.vw = vw;
+        this.keepTex = tex; this.vw = vw; this.slow = 0;
         keep.setViewWidth(vw); fitStage(vw);
         this.stageSize = '';
       },
       update(time) {
         const vw = wantViewW();
-        if (vw !== this.vw) {                                    // rotated: change the view width and canvas size
-          this.vw = vw; keep.setViewWidth(vw);
-          this.keepTex.setSize(vw, VIEW_H); this.scale.setGameSize(vw, VIEW_H); fitStage(vw);
+        // About 3 s at the lowest effects tier: draw at normal resolution for the rest of this visit.
+        this.slow = keep.visualTier() > 1 ? this.slow + 1 : 0;
+        const res = this.slow > 90 ? 1 : this.res;
+        if (vw !== this.vw || res !== this.res) {                // rotated or too slow: change the view width and canvas size
+          if (vw !== this.vw) { keep.setViewWidth(vw); fitStage(vw); }
+          this.vw = vw; this.res = res;
+          this.keepTex.setSize(vw * res, VIEW_H * res); this.keepTex.context.setTransform(res, 0, 0, res, 0, 0);
+          this.scale.setGameSize(vw * res, VIEW_H * res);
         }
         const stage = document.getElementById(parent);
         const size = stage ? stage.clientWidth + ':' + stage.clientHeight : '';

@@ -61,6 +61,7 @@ const kept=new WeakMap();                    // owner -> its last finished sprit
 // owner + key: also reuse the finished sprite until its key changes; pose is the animation step.
 export function pixelSprite(target,x,y,box,paint,{owner=null,key=null,pose=0,flash=0}={}){
   if(busy){target.save();target.translate(x,y);try{paint(target);}finally{target.restore();}return;}
+  if(box===HERO_BOX){fineSprite(target,x,y,paint);return;}
   const P=PIXEL,L=Math.ceil(box[0]/P)+1,U=Math.ceil(box[2]/P)+1,w=L+Math.ceil(box[1]/P)+1,h=U+Math.ceil(box[3]/P)+1;
   const X=Math.round(x),Y=Math.round(y),smooth=target.imageSmoothingEnabled;
   const lighter=canvas=>{const op=target.globalCompositeOperation;target.globalCompositeOperation='lighter';target.drawImage(canvas,0,0,w,h,X-L*P,Y-U*P,w*P,h*P);target.globalCompositeOperation=op;};
@@ -101,6 +102,29 @@ export function pixelSprite(target,x,y,box,paint,{owner=null,key=null,pose=0,fla
   if(used[0])lighter(used[0].canvas);
   if(r){fit(own.c.canvas,r.w,r.h);own.c.clearRect(0,0,own.c.canvas.width,own.c.canvas.height);own.c.putImageData(img,-r.x,-r.y,r.x,r.y,r.w,r.h);blit(target,own.c.canvas,own.r,X,Y);}
   if(used[1])lighter(used[1].canvas);
+  target.imageSmoothingEnabled=smooth;
+}
+// Heroes are painted several times larger than shown and scaled down with smoothing, so they have
+// smooth edges and fine detail at any screen size. Nothing is read back from a canvas.
+const fine={paint:null,out:null,trails:[null,null],dirty:false};
+const surface=()=>document.createElement('canvas').getContext('2d');
+function fineSprite(target,x,y,paint){
+  const t=target.getTransform(),z=Math.hypot(t.a,t.b)||1,K=z>3?4:z>1.2?3:2,G=K/2,[l,r,u,d]=HERO_BOX,L=l*K,U=u*K,w=(l+r)*K,h=(u+d)*K;
+  const X=Math.round(x*z)/z,Y=Math.round(y*z)/z,main=ctx,used=[false,false],smooth=target.imageSmoothingEnabled;
+  const c=fine.paint||=surface(),out=fine.out||=surface();if(c.canvas.width!==w||c.canvas.height!==h){c.canvas.width=w;c.canvas.height=h;fine.dirty=false;}
+  if(fine.dirty){c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);fine.dirty=false;}
+  const layer=front=>{const k=front?1:0,g=fine.trails[k]||=surface();if(!used[k]){used[k]=true;fit(g.canvas,w*G/K,h*G/K);g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.clearRect(0,0,w*G/K,h*G/K);}return g;};
+  const trail=front=>{const g=layer(front),m=c.getTransform(),q=G/K;g.setTransform(m.a*q,m.b*q,m.c*q,m.d*q,m.e*q,m.f*q);return g;};
+  c.save();c.setTransform(K,0,0,K,L,U);c.globalAlpha=1;c.globalCompositeOperation='source-over';const clay=openClay(c,()=>layer(true),K,G);
+  busy=true;setCtx(clay);let made=null;
+  try{paint(clay,trail);made=clay.take();if(!made)clay.flush();}
+  finally{c.restore();setCtx(main);busy=false;}
+  const lighter=g=>{const op=target.globalCompositeOperation;target.globalCompositeOperation='lighter';target.drawImage(g.canvas,0,0,w*G/K,h*G/K,X-l,Y-u,l+r,u+d);target.globalCompositeOperation=op;};
+  target.imageSmoothingEnabled=true;
+  if(used[0])lighter(fine.trails[0]);
+  if(made){const {img,x:a,y:b,w:W,h:H}=made;fit(out.canvas,W+2,H+2);out.clearRect(0,0,out.canvas.width,out.canvas.height);out.putImageData(img,1,1);target.drawImage(out.canvas,0,0,W+2,H+2,X+(a-1-L)/K,Y+(b-1-U)/K,(W+2)/K,(H+2)/K);}
+  else{fine.dirty=true;target.drawImage(c.canvas,X-l,Y-u,l+r,u+d);}
+  if(used[1])lighter(fine.trails[1]);
   target.imageSmoothingEnabled=smooth;
 }
 function fit(c,w,h){if(c.width<w)c.width=w;if(c.height<h)c.height=h;}

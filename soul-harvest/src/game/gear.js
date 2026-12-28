@@ -148,7 +148,7 @@ export const ITEMS = {
 registerUniqueGear(ITEMS);
 
 export const DEFAULT_LOADOUT = {
-  look: { body: 'male', skin: '#c09070', hairStyle: 'short', hairColor: '#1a120e', eyes: '#ff3333' },
+  look: { body: 'male', skin: '#f1d0b5', hairStyle: 'long', hairColor: '#e8e4dc', eyes: '#ff3333' },
   gear: { weapon: 'knight_sword', head: 'wanderer_hood', chest: 'leather_tunic', cloak: 'tattered_cape', hands: 'cloth_wraps', feet: 'old_boots' },
 };
 
