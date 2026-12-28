@@ -34,10 +34,19 @@ export function moveDepth(players:RosterPlayer[],slot:number,depth:number):Roste
 }
 
 /** Step 105: a computer player's progress to his next rating point (XP banked / XP the point costs; 99 is the top). */
-export function aiGrowthLine(lang:'en'|'fr',p:{rating:number;growthXp?:number|null;pointCostXp?:number|null}){
+export function aiGrowthLine(lang:'en'|'fr',p:{rating:number;growthXp?:number|null;pointCostXp?:number|null},boostPct=0){
  if(p.rating>=99)return lang==='fr'?'Maximum atteint':'Maxed out';
  if(p.pointCostXp==null)return '';
- return (lang==='fr'?'Prochain point : ':'Next point: ')+(p.growthXp??0)+'/'+p.pointCostXp+' XP';
+ return (lang==='fr'?'Prochain point : ':'Next point: ')+(p.growthXp??0)+'/'+p.pointCostXp+' XP'+(boostPct>0?(lang==='fr'?' (+'+boostPct+' % entraîneur)':' (+'+boostPct+'% coach)'):'');
 }
 /** Step 105: XP a computer player needs for his next rating point (mirrors endzone_private.endzone_ai_point_cost). */
 export function aiPointCost(rating:number){return rating>=99||rating<1?null:rating<80?800+40*Math.max(0,rating-60):1600+120*(rating-80);}
+
+/** Step 119: the coach's growth bonus for his computer players, in one line ('' when there is none). */
+export function growthBoostLine(lang:'en'|'fr',b:{development:number;trainingSpecialist:number;rookieDeveloper:number;superstarMaker:number}){
+ const fr=lang==='fr',all=b.development+b.trainingSpecialist,parts:string[]=[];
+ if(all>0)parts.push('+'+all+(fr?' % pour tous':'% for all'));
+ if(b.rookieDeveloper>0)parts.push('+'+b.rookieDeveloper+(fr?' % de plus à 23 ans ou moins':'% more at 23 or younger'));
+ if(b.superstarMaker>0)parts.push('+'+b.superstarMaker+(fr?' % de plus à 80 et plus':'% more at 80+'));
+ return parts.length?(fr?'Croissance de vos joueurs IA : ':'Your computer players’ growth: ')+parts.join(' · ')+(fr?' (max +100 %)':' (max +100%)'):'';
+}

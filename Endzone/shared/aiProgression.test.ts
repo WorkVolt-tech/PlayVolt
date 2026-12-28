@@ -1,6 +1,6 @@
 // Step 105: computer players level up, more slowly than real athletes.
 import {describe,it,expect} from 'vitest';
-import {aiGrowthLine,aiPointCost} from './coachRoster';
+import {aiGrowthLine,aiPointCost,growthBoostLine} from './coachRoster';
 describe('computer player growth',()=>{
  it('costs more per point than a real athlete, much more above 80, up to 99',()=>{
   expect([aiPointCost(50),aiPointCost(60),aiPointCost(70),aiPointCost(79),aiPointCost(80),aiPointCost(90),aiPointCost(98),aiPointCost(99)]).toEqual([800,800,1200,1560,1600,2800,3760,null]);
@@ -15,5 +15,10 @@ describe('computer player growth',()=>{
  it('shows the progress line',()=>{
   expect(aiGrowthLine('en',{rating:62,growthXp:150,pointCostXp:440})).toBe('Next point: 150/440 XP');
   expect(aiGrowthLine('fr',{rating:99,growthXp:0,pointCostXp:null})).toBe('Maximum atteint');
+  expect(aiGrowthLine('en',{rating:62,growthXp:150,pointCostXp:440},35)).toBe('Next point: 150/440 XP (+35% coach)');
+  expect(aiGrowthLine('fr',{rating:62,growthXp:150,pointCostXp:440},35)).toBe('Prochain point : 150/440 XP (+35 % entraîneur)');
+  expect(growthBoostLine('en',{development:0,trainingSpecialist:0,rookieDeveloper:0,superstarMaker:0})).toBe('');
+  expect(growthBoostLine('en',{development:20,trainingSpecialist:15,rookieDeveloper:30,superstarMaker:10})).toBe('Your computer players’ growth: +35% for all · +30% more at 23 or younger · +10% more at 80+ (max +100%)');
+  expect(growthBoostLine('fr',{development:0,trainingSpecialist:0,rookieDeveloper:15,superstarMaker:0})).toBe('Croissance de vos joueurs IA : +15 % de plus à 23 ans ou moins (max +100 %)');
  });
 });

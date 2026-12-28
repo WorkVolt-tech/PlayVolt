@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Growth boost fixture</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {RosterManager} from '../src/RosterManager.tsx';import {db} from '../src/db.ts';
+const boosted=new URLSearchParams(location.search).get('boost')!=='0';
+const players=[{slot:1,position:'WR',name:'Young Star',rating:82,salaryCents:400000000,depth:1,skinTone:'#c98c60',growthXp:350,pointCostXp:1840,matches:3},{slot:3,position:'OL',name:'Old Guard',rating:70,salaryCents:300000000,depth:1,skinTone:'#8d5a3b',growthXp:270,pointCostXp:1200,matches:9}];
+const boosts=boosted?{development:20,trainingSpecialist:15,rookieDeveloper:30,superstarMaker:10,players:[{slot:1,boost:75},{slot:3,boost:35}]}:{development:0,trainingSpecialist:0,rookieDeveloper:0,superstarMaker:0,players:[{slot:1,boost:0},{slot:3,boost:0}]};
+db.rpc=async(name)=>name==='endzone_roster_snapshot'?{data:{revision:4,capCents:2500000000,players:structuredClone(players)},error:null}:name==='endzone_growth_boosts'?{data:structuredClone(boosts),error:null}:{data:null,error:{code:'PGRST202',message:'missing'}};
+const lang=new URLSearchParams(location.search).get('lang')==='fr'?'fr':'en';
+createRoot(document.getElementById('root')).render(React.createElement(RosterManager,{lang}));
+</script></body></html>
