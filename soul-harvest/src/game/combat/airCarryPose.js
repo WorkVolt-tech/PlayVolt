@@ -1,3 +1,4 @@
+import {fallBlend} from './locomotionPose.js';
 // Visual carry transforms only. Shared hero renderer consumes these in solo,
 // party and authoritative modes. No changes to attack geometry or timing.
 const poses={
@@ -22,5 +23,6 @@ export function airCarryPose(type,p){
  if(p.onGround||p.atk||p.dashing||p.plunging||p.castT>0||p.hang||p.cling||p.climb||p.guarding)return null;
  const o=poses[type];if(!o)return null;
  const {hand,offHand,offAng}=o;
- return {hand,ang:o[p.gliding?'glide':p.vy<0?'rise':'fall'],offHand,offAng};
+ // Ease through the jump apex rather than snapping from the rise to the fall angle.
+ return {hand,ang:p.gliding?o.glide:o.rise+(o.fall-o.rise)*fallBlend(p.vy||0),offHand,offAng};
 }
