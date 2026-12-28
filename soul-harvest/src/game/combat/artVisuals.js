@@ -83,8 +83,13 @@ export function drawConfirmedArt(c,o,toScreen=x=>x){
  case 'whip':c.lineWidth=3;c.moveTo(x,y-8);c.quadraticCurveTo(x+o.dir*110,y-60*(1-k),x+o.dir*225,y-4);c.stroke();
   c.strokeStyle=WHITE;c.globalAlpha=(1-k)*.7;c.lineWidth=1;c.beginPath();c.moveTo(x,y-8);c.quadraticCurveTo(x+o.dir*110,y-60*(1-k),x+o.dir*225,y-4);c.stroke();
   if(k<.5)dot(c,x+o.dir*225,y-4,8*(1-k*2),WHITE,1-k*2);break;
- case 'pinwheel':{const a=k*Math.PI*2;c.globalAlpha=1-k*.7;c.lineWidth=4;c.moveTo(x-Math.cos(a)*90,y-Math.sin(a)*30);c.lineTo(x+Math.cos(a)*90,y+Math.sin(a)*30);c.stroke();
-  c.globalAlpha=(1-k)*.3;c.lineWidth=10;c.beginPath();c.ellipse(x,y,90,30,0,0,Math.PI*2);c.stroke();break;}
+ case 'pinwheel':{   // a spear spun flat around the caster: blurred ghosts, two glinting heads and a dust ring
+  const turn=easeOut(k)*Math.PI*2.4,fade=1-k*.7;
+  c.globalAlpha=(1-k)*.3;c.lineWidth=12;c.beginPath();c.ellipse(x,y,90,30,0,0,Math.PI*2);c.stroke();
+  for(let g=3;g>=0;g--){const a=turn-g*.28,ca=Math.cos(a)*90,sa=Math.sin(a)*30;c.globalAlpha=fade*(g?.16*(4-g):1);c.lineWidth=g?6:3.5;c.strokeStyle=g?col:'#d8c090';
+   c.beginPath();c.moveTo(x-ca,y-sa);c.lineTo(x+ca,y+sa);c.stroke();
+   if(!g){dot(c,x+ca,y+sa,4,WHITE,fade);dot(c,x+ca,y+sa,9,col,fade*.5);dot(c,x-ca*.92,y-sa*.92,2.5,col,fade*.8);}}
+  break;}
  case 'nova':c.arc(x,y,Math.max(1,40*(1-k)),0,Math.PI*2);c.fill();dot(c,x,y,Math.max(1,18*(1-k)),WHITE,1-k);
   c.strokeStyle=col;c.globalAlpha=(1-k)*.8;c.lineWidth=3*(1-k)+.5;c.beginPath();c.arc(x,y,10+60*easeOut(k),0,Math.PI*2);c.stroke();break;
  }
