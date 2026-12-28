@@ -1275,7 +1275,8 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   }
   };
   // A raised arm passes behind the head, so aiming up or hanging never hides the face.
-  const raised = ctx.clay && !boxGuard && (grip ? grip.near : [hx,hy])[1] < -14.5 && (grip ? grip.near : [hx,hy])[0] > -2;
+  // A shouldered tube rests right at that height: breathing must not flip the shoulder plate between layers.
+  const raised = ctx.clay && !boxGuard && (grip ? grip.near : [hx,hy])[1] < (mounted ? -18 : -14.5) && (grip ? grip.near : [hx,hy])[0] > -2;
   if (raised) weaponArm();
   if (ctx.clay && p.hang) spellArm('front');
   if (ctx.clay && !W) sprite.head(ctx, headY + (combatPose?.head || 0), tilt, p.animT, hairSway);

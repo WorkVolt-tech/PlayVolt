@@ -42,15 +42,20 @@ export function leg(c,hip,knee,foot,pants,feet,f,pitch){const far=f<.8,k=far?-.2
 
 // Two joints from the painted shoulder to the hand the pose asks for; the elbow stays low and close.
 // If the hand is far out the shoulder turns with it, as a swinging body does.
-function joints(near,hand){let r=near?NEAR_ROOT:FAR_ROOT;const far=near?[1.6,-11.2]:[-3.4,-11.8],SEG=10.4,room=22.6;
-  for(let t=0;t<=1.001;t+=.04){const q=mix(near?NEAR_ROOT:FAR_ROOT,far,t);r=q;if(Math.hypot(hand[0]-q[0],hand[1]-q[1])<=room)break;}
+// Everything here moves continuously with the hand: a stepped shoulder or a sudden change of
+// elbow side shows up as one odd armor frame while breathing or running.
+export function joints(near,hand){const from=near?NEAR_ROOT:FAR_ROOT,to=near?[1.6,-11.2]:[-3.4,-11.8],SEG=10.4,room=22.6;
+  const wx=to[0]-from[0],wy=to[1]-from[1],hx=hand[0]-from[0],hy=hand[1]-from[1],w2=wx*wx+wy*wy,near2=(hx*wx+hy*wy)/w2,gap=Math.max(0,hx*hx+hy*hy-near2*near2*w2);
+  const turn=hx*hx+hy*hy<=room*room?0:Math.max(0,Math.min(1,near2-Math.sqrt(Math.max(0,room*room-gap)/w2))),r=mix(from,to,turn);
   const dx=hand[0]-r[0],dy=hand[1]-r[1],d=Math.hypot(dx,dy)||.01,seg=Math.max(SEG,d/2+.05),h=Math.sqrt(Math.max(0,seg*seg-d*d/4)),mx=r[0]+dx/2,my=r[1]+dy/2;
-  const a=[mx-dy/d*h,my+dx/d*h],b=[mx+dy/d*h,my-dx/d*h],cost=e=>-e[1]+(near?.7:-.45)*e[0]+Math.max(0,6-Math.hypot(e[0]-1,e[1]+20))*4;
-  return [r,cost(a)<=cost(b)?a:b];}
+  const side=k=>[mx-dy/d*h*k,my+dx/d*h*k],cost=e=>-e[1]+(near?.7:-.45)*e[0]+Math.max(0,6-Math.hypot(e[0]-1,e[1]+20))*4;
+  // between the two possible bends the elbow swings past the viewer, so the arm straightens for a moment
+  const q=Math.max(-1,Math.min(1,(cost(side(-1))-cost(side(1)))/(h*2+.01)/.45));
+  return [r,side(q*(1.5-.5*q*q))];}
 export function arm(c,near,hand,glove,behind,big){const ch=fit.chest,[sh,elbow]=joints(near,hand),k=behind?-.22:-.02,plate=ch.kind==='plate',w=fit.female?.84:1,sleeve=plate?plain(ch.pauldron):ch.kind==='mail'?plain(ch.body):cloth(ch.body),dim=s=>behind?Math.max(0,s-2):s;
   c.limb(sh,3.5*w,mix(sh,elbow,.45),3.4*w,sleeve,k);c.limb(mix(sh,elbow,.45),3.4*w,elbow,2.6*w,sleeve,k,true);c.limb(elbow,2.7*w,hand,2*w,sleeve,k,true);
   const across=(a,b,t,r,ramp,s,n)=>{const p=mix(a,b,t),d=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/d,ny=(b[0]-a[0])/d;c.line([p[0]-nx*r,p[1]-ny*r],[p[0]+nx*r,p[1]+ny*r],ramp,s,n);};
-  if(plate)across(sh,elbow,.72,2.4*w,plain(ch.trim),dim(3),.9);else{across(sh,elbow,.7,2.2*w,sleeve,dim(1),.7);across(sh,elbow,.9,2*w,sleeve,dim(1),.7);}
+  if(plate)across(sh,elbow,.72,2.4*w,plain(ch.trim),behind?2:3,.9);else{across(sh,elbow,.7,2.2*w,sleeve,dim(1),.7);across(sh,elbow,.9,2*w,sleeve,dim(1),.7);}
   const g=cloth(glove),guard=big?plain(glove):ch.kind==='tunic'?plain(STEEL):g,edge=ch.kind==='tunic'?plain(GOLD):g,cuff=mix(elbow,hand,.2),wrist=mix(elbow,hand,.8);
   c.limb(cuff,big?3.8:3*w,wrist,big?3.4:2.2*w,guard,k+.04);
   if(!big){across(cuff,wrist,.04,2.7*w,edge,dim(3),1);across(cuff,wrist,.98,2*w,edge,dim(3),.9);}
@@ -59,7 +64,7 @@ export function arm(c,near,hand,glove,behind,big){const ch=fit.chest,[sh,elbow]=
 // Fingers of the supporting hand, closed over the weapon it holds.
 export function fingers(c,hand,glove,ang){const g=cloth(glove),w=fit.female?.84:1,x=Math.cos(ang),y=Math.sin(ang);
   c.limb([hand[0]-x*.9,hand[1]-y*.9],1.75*w,[hand[0]+x*.9,hand[1]+y*.9],1.75*w,g,.02);for(const o of [-1,.2,1.3])c.line([hand[0]+x*o-y*1.3,hand[1]+y*o+x*1.3],[hand[0]+x*o+y*1.2,hand[1]+y*o-x*1.2],g,1,.45);}
-function shoulder(c,chest,x,y,far){const k=far?-.24:.02,s=far?1:3,kind=chest.kind,w=fit.female?.86:1;
+function shoulder(c,chest,x,y,far){const k=far?-.24:.02,s=far?2:3,kind=chest.kind,w=fit.female?.86:1;
   if(kind==='robe'){c.shape(round([[x-3.6*w,y+3.6],[x-3.9*w,y-.4],[x-.8,y-3.2],[x+2.8*w,y-2],[x+3.6*w,y+3.2]]),cloth(chest.body),(u,v)=>.4+.4*u-.24*v+k);return;}
   const r=plain(kind==='tunic'?STEEL:chest.pauldron),gold=plain(kind==='tunic'?GOLD:chest.trim),z=(kind==='plate'?1.36:kind==='tunic'?1.12:1.18)*w,dome=(o,q)=>round([[x-3.3*z*q,y+2.2+o,1],[x-3.2*z*q,y-1+o],[x-.4,y-3.1*z*q+o],[x+2.9*z*q,y-1.4+o],[x+3.2*z*q,y+2.3+o,1],[x,y+3+o]]);
   if(kind==='plate'){c.shape(dome(2.6,.86),r,(u,v)=>.24+.5*u-.2*v+k);c.line([x-3.4*w,y+4.9],[x+3.4*w,y+5],gold,far?1:2,.9);}
@@ -67,16 +72,18 @@ function shoulder(c,chest,x,y,far){const k=far?-.24:.02,s=far?1:3,kind=chest.kin
 
 // Chest turned to the viewer: broad shoulders, narrow waist, the closing seam right of centre.
 export function torso(c,ch,breath){const F=fit.female,s=-Math.min(9,fit.drag*.62)+fit.flow*.35,k=ch.kind,body=k==='mail'||k==='plate'?plain(ch.body):cloth(ch.body),gold=plain(k==='tunic'?GOLD:ch.trim),b=breath*.35,belt=plain(k==='robe'?ch.trim:LEATHER);
+  // chain rings are fixed to the body, so they do not slide when the outline changes
+  const [ox,oy]=c.at(0,0),[ex]=c.at(1,0),unit=(ex<ox?-1:1)/c.k,rings=(x,y)=>Math.sin((x-ox)*unit*2.75)*Math.cos((y-oy)/c.k*2.3);
   // hem over the hips; short enough that the stance stays readable
   if(k==='robe'){c.shape(round([[-6,2],[6.4,2],[8.4+s*.2,10],[9+s*.5,17.4,1],[5.4+s*.5,16.4],[3.2+s*.3,8,1],[.6+s*.6,17],[-4+s*.8,18],[-9.6+s,17,1],[-7.8+s*.4,9]]),body,wave(13,1.4,.42,.28));c.line([-9.2+s,16.2],[-4+s*.8,17.2],gold,3,1);c.line([-4+s*.8,17.2],[.5+s*.6,16.2],gold,3,1);c.line([5.4+s*.5,15.6],[8.7+s*.5,16.6],gold,3,1);}
   else if(k==='tunic'){c.shape(round([[2.6,2.4],[6,2.4],[7.8+s*.2,7],[7.6+s*.4,11,1],[5+s*.3,9.6],[3.4+s*.2,6]]),body,wave(7,0,.4,.22));
     c.shape(round([[-6,2.4],[2.8,2.4],[1.6+s*.2,7],[-.6+s*.5,11,1],[-3.6+s*.7,10],[-7.4+s,13,1],[-9+s,10.4],[-7+s*.4,6]]),body,wave(11,2,.42,.26));c.line([2.4+s*.1,4.6],[-.5+s*.5,10.4],gold,3,.9);c.line([3.4+s*.1,5],[7.2+s*.4,10.4],gold,3,.8);}
-  else if(k==='mail'){const ring=(u,v)=>.3+.35*u+.2*Math.sin(u*46)*Math.cos(v*20);c.shape([[-6,2.4],[6.2,2.4],[7.4+s*.1,8.4],[5,7.6],[2.6,9],[.2,7.8],[-2.4,9.2],[-4.8,7.8],[-7.6+s*.3,9]],body,ring);}
+  else if(k==='mail'){const ring=(u,v,x,y)=>.3+.35*u+.2*rings(x,y);c.shape([[-6,2.4],[6.2,2.4],[7.4+s*.1,8.4],[5,7.6],[2.6,9],[.2,7.8],[-2.4,9.2],[-4.8,7.8],[-7.6+s*.3,9]],body,ring);}
   else for(const [x0,x1,sh] of [[2.8,6.8,.06],[-6.8,-2.4,-.08],[-2.8,3.2,0]]){c.shape(round([[x0,2.4,1],[x1,2.4,1],[x1+.7,7.4],[(x0+x1)/2+.2,9.4,1],[x0-.7+s*.05,7.4]]),plain(ch.pauldron),(u,v)=>.32+.5*u-.25*v+sh);c.line([x0-.5,7.4],[(x0+x1)/2+.2,9.1],gold,3,.8);c.line([(x0+x1)/2+.2,9.1],[x1+.5,7.4],gold,3,.8);}
   const pts=F?[[-5.6,-13.4],[-1,-15],[3.8,-15],[6.4,-13],[6.8+b,-8.6],[5.4,-4],[4.6,-.6],[5.8,3.6],[-5.6,3.6],[-4.4,-.8],[-5.8,-5],[-7-b,-9]]
     :[[-7.4,-13],[-3,-15.2],[4.6,-15.2],[7.4,-13],[8.2+b,-9],[7,-4],[5.8,.4],[6,3.8],[-5.8,3.8],[-5.6,.4],[-7.2,-4],[-8.6-b,-9]];
   const chestLit=(u,v)=>.2+.58*Math.sin(Math.min(1,u*.82+.16)*2.7)-.2*v;
-  c.shape(round(pts),body,k==='mail'?(u,v)=>chestLit(u,v)+.17*Math.sin(u*44)*Math.cos(v*44):k==='plate'?(u,v)=>chestLit(u,v)*1.12:(u,v)=>chestLit(u,v)+.06*Math.sin(u*7+v*11));
+  c.shape(round(pts),body,k==='mail'?(u,v,x,y)=>chestLit(u,v)+.17*rings(x,y):k==='plate'?(u,v)=>chestLit(u,v)*1.12:(u,v)=>chestLit(u,v)+.06*Math.sin(u*7+v*11));
   if(k==='tunic'){c.shape(round([[-.8,-14.8,1],[5.4,-14.8,1],[5.2+b,-9],[4.8,-3],[4.6,2,1],[.4,2,1],[.2,-4],[-.4+b,-9]]),cloth(fit.lining),(u,v)=>.36+.44*u-.12*v,true);
     c.line([-1,-14.4],[-.2,-6],gold,3,1);c.line([-.2,-6],[.3,1.6],gold,2,1);c.line([5.6,-14],[5.4+b,-8],gold,3,1);c.line([5.4+b,-8],[4.8,1.6],gold,2,1);for(let i=0;i<3;i++)c.dot(2.7-(i===2?.2:0),-7.6+i*3.4,gold,4,1.3);
     c.shape(round([[.4,-15.4],[4.4,-15.4],[4.8,-12.6],[3.6,-9.4,1],[2.4,-10.6],[1.4,-9.2,1],[.2,-12.6]]),plain('#e6dccb'),(u,v)=>.8-.42*v+.2*Math.sin(u*14));

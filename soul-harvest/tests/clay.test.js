@@ -28,3 +28,8 @@ test('every head, chest, cloak, glove and boot item shows on the hero, and headg
     for(const it of ITEMS[slot]){const s=draw(slot,it.id);if(slot==='head'&&it.id!=='bare')assert.notEqual(s,bare,it.id+' is visible');
       const twin=seen.get(s);if(twin)assert.deepEqual([it.color,it.trim,it.kind],[twin.color,twin.trim,twin.kind],it.id+' looks like '+twin.id);seen.set(s,it);}}
 });
+test('shoulder and elbow follow the hand smoothly, so no single armor frame jumps',async()=>{
+  const {joints}=await import('../src/game/entities/heroBody.js'),move=(a,b)=>Math.max(...a.map((p,i)=>Math.hypot(p[0]-b[i][0],p[1]-b[i][1])));
+  for(const near of [true,false])for(let y=-28;y<=8;y+=1)for(let x=-14,last=null;x<=22;x+=.02){const j=joints(near,[x,y]);
+    if(last&&Math.hypot(x-j[0][0],y-j[0][1])>4)assert.ok(move(j,last)<.75,`${near?'weapon':'free'} arm jumps ${move(j,last).toFixed(2)} at ${x.toFixed(2)},${y}`);last=j;}
+});
