@@ -72,7 +72,7 @@ try{
    const output=await sender.evaluate(({id,cls,dir})=>{
     const h=window.soulHarvest,d=h.debug,g=d.game,p=d.player,prog=d.world.prog;
     prog.cls=cls;prog.tree=cls?{[id.slice(2)]:1}:{};p.level=50;
-    d.loadMap('haven');g.enemies=[];g.equip=[null,null];g.skillCD=[0,0];
+    d.loadMap('haven',null,{x:dir===1?300:500,y:350-p.h/2-1});g.enemies=[];g.equip=[null,null];g.skillCD=[0,0];
     Object.assign(p,{x:dir===1?300:500,y:d.GROUND-p.h/2,vx:0,vy:0,onGround:true,dir,dead:false,hp:10000,maxHp:10000,mp:10000,maxMp:10000,iframes:1e6,stunT:0,chillT:0,castT:0,castForm:null,wraith:false,wraithT:0,stonePose:null,glacierCharge:null,ghosts:[]});
     for(const dx of [48,95,155,205]){
      const e=new d.Enemy(d.ET.skeleton,p.x+dir*dx,d.GROUND-d.ET.skeleton.h/2);
@@ -105,7 +105,7 @@ try{
     const h=window.soulHarvest,report={},fail=[];
     window.__partyAbilityAudit={
      before(ctx,key,row){
-      const k=key+':'+(row?.visualKind||row?.key||row?.id||row?.kind||key);
+      const k=key+':'+(row?.visualKind||row?.key||row?.kind||row?.id||key);
       if(report[k]?.pixels>0)return {k};
       return {k,w:ctx.canvas.width,h:ctx.canvas.height,old:ctx.getImageData(0,0,ctx.canvas.width,ctx.canvas.height).data};
      },
