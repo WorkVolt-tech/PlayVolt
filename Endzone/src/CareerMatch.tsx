@@ -1,6 +1,7 @@
 import {packageAllowed,type DefensePackage} from '../shared/simulation';
 import {PackagePicker} from './PackagePicker';
 import {DisciplineDiscussion} from './DisciplineDiscussion';
+import {MatchRewards} from './MatchRewards';
 import React,{useEffect,useRef,useState} from 'react';
 import {API,roomRequest,RoomError} from './roomApi';
 import {careerRequest,pendingChoice,careerResult,type CareerMatchState,type CareerMatchSelection,type CoachChoice,type DisciplineCommand} from './careerMatchApi';
@@ -113,7 +114,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
     {!result&&state.rewardState==='in-progress'&&<small>{state.opponentReady?(fr?'Adversaire prêt':'Opponent ready'):(fr?'Adversaire en sélection':'Opponent choosing')}</small>}
     {!playing&&!result&&state.rewardState==='in-progress'&&<div className="online-choices"><PlaybookPicker lang={lang} choices={state.available as CoachChoice['choice'][]} selected={state.ownChoice??pending?.choice} disabled={busy||remaining===0||!!state.ownChoice} isDisabled={choice=>!!pending&&pending.choice!==choice} onChoose={choice=>void choose(choice)} header={state.team!==state.football.possession?<PackagePicker lang={lang} match={state.football} value={state.ownPackage??pending?.defensePackage??(pkg.round===state.round?pkg.value:undefined)} disabled={busy||remaining===0||!!state.ownChoice||!!pending} onChange={v=>setPkg({round:state.round,value:v})}/>:undefined}/></div>}
     {pending&&!state.ownChoice&&!playing&&<small role="status">{fr?'Choix non confirmé : réessayez le même jeu.':'Choice unconfirmed: retry the same play.'}</small>}
-    {!playing&&result&&result!=='overtime'&&<p role="status">{state.rewardState==='settled'?(fr?'Récompenses et récupération enregistrées.':'Rewards and recovery saved.'):(fr?'Résultat enregistré · récompenses en attente de confirmation.':'Result recorded · rewards awaiting confirmation.')}</p>}
+    {!playing&&result&&result!=='overtime'&&<p role="status">{state.rewardState==='settled'?(fr?'Récompenses et récupération enregistrées.':'Rewards and recovery saved.'):(fr?'Résultat enregistré · récompenses en attente de confirmation.':'Result recorded · rewards awaiting confirmation.')}</p>}{!playing&&result&&result!=='overtime'&&<MatchRewards lang={lang} matchId={id} ready={state.rewardState==='settled'}/>}
     {!playing&&!result&&state.rewardState==='in-progress'&&<button onClick={()=>setManage(v=>!v)} aria-expanded={manage}>{fr?'Gestion des joueurs':'Manage players'}</button>}
     {manage&&!playing&&!result&&state.rewardState==='in-progress'&&<section aria-label={fr?'Discipline':'Player discipline'} style={{display:'grid',gap:8}}>
       <label>{fr?'Joueur':'Player'} <select value={athlete} disabled={busy||!!disciplinePending} onChange={e=>{setAthlete(e.target.value);setDisciplineError('');}}><option value="">{fr?'Sélectionner':'Select player'}</option>{(state.roster??[]).map(x=><option key={x.id} value={x.id}>{x.position} #{x.depth} · {fr?'Fautes':'Flags'} {x.flags}{x.disqualified?' · '+(fr?'Expulsé':'Ejected'):x.benched?' · '+(fr?'Banc':'Benched'):x.resting?' · '+(fr?'Repos':'Resting'):''}</option>)}</select></label>

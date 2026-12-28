@@ -11,7 +11,7 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.ENDZONE_CHROME?{executablePath:process.env.ENDZONE_CHROME}:{})});
  const p=await browser.newPage({viewport:{width:360,height:640},isMobile:true,hasTouch:true});await p.route('https://**/*',r=>r.abort());
  await p.goto(url);await p.getByRole('button',{name:'Play a computer team'}).click();
- await p.getByText('Desert Vipers').waitFor();
+ await p.locator('.cpu-team').getByText('Desert Vipers').waitFor();
  assert.equal(await p.locator('[data-cpu-team]').count(),24);
  assert.equal(await p.locator('[data-your-tier]').innerText().then(t=>t.startsWith('Your team: tier 2/10')),true);
  assert.equal(await p.locator('[data-cpu-team="9"]').count(),0,'no computer team above tier 8');
@@ -22,6 +22,8 @@ try{
  await p.locator('[data-cpu-team="3"]').first().getByRole('button',{name:'Play'}).click();
  await p.waitForFunction(()=>window.cpuFixture.matches.length===1);
  assert.deepEqual(await p.evaluate(()=>window.cpuFixture.matches[0]),{invitationId:'m-t3',homeTeam:'Team B',awayTeam:'Northgate Wolves'});
+ // Step 114: the coach's recent computer games.
+ await p.getByText('Recent games (2)').click();await p.getByText(/^L 13–74 vs Desert Vipers · coach \+90 XP/).waitFor();await p.getByText(/^W 31–7 vs Harbor City Ironclads · coach \+240 XP/).waitFor();
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth)<=360);
  const f=await browser.newPage({viewport:{width:360,height:640}});await f.route('https://**/*',r=>r.abort());await f.goto(url+'?lang=fr');
  await f.evaluate(()=>{window.cpuFixture.open={matchId:'m-open',teamId:'t5',team:'Bayou Storm',status:'locked'};});

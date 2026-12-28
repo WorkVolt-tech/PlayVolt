@@ -14,6 +14,10 @@ SQL
 )
 $P -c "select public.endzone_runtime_prepare('$M','$COACH')" > server/fixtures/cpu-snapshot.json
 $P -c "select public.endzone_runtime_ack('$M','$COACH')" >/dev/null
+# Step 114: before settlement the coach's post-match rewards are pending.
+RW="set role authenticated; select set_config('request.jwt.claim.sub','$COACH',false) \\g /dev/null
+"
+test "$(printf '%s' "$RW select public.endzone_match_rewards('$M')->>'status';" | $P)" = "pending"
 # Step 109: a ZoneBowl computer-vs-computer game — the season's first due game is prepared under the coach, played by
 # the server engine with both sides AI-coached, and settled into the season.
 S=$($P <<SQL
@@ -31,6 +35,10 @@ node -e "const p=require('/tmp/endzone-cpu-payload.json');const q=s=>JSON.string
 test "$($P -f /tmp/endzone-cpu-settle.sql)" = "t"
 test "$($P -c "select status from endzone_private.endzone_cpu_matches where match_id='$M'")" = "settled"
 test "$($P -c "select count(*) from public.endzone_roster_players where user_id='$COACH' and xp>0")" -ge 22
+# Step 114: after settlement the coach sees the score, coach/franchise XP and his 32 players' XP, as stored.
+printf '%s' "$RW select public.endzone_match_rewards('$M');" | $P > /tmp/endzone-cpu-rewards.json
+node -e "const r=require('/tmp/endzone-cpu-rewards.json'),f=require('/tmp/endzone-cpu-payload.json').p_final;const ok=r.status==='settled'&&r.kind==='cpu'&&r.score.you===f.score.home&&r.score.them===f.score.away&&r.players.length===32&&r.coachXp>0&&r.franchiseXp>0&&r.players.every(p=>p.name&&p.position&&p.xp>=0)&&r.players.every((p,i,a)=>!i||a[i-1].xp>=p.xp);if(!ok){console.error(JSON.stringify({...r,players:r.players.length}));process.exit(1);}console.log('Post-match rewards: '+r.score.you+'-'+r.score.them+' vs '+r.opponent+', coach +'+r.coachXp+' XP, '+r.players.length+' players')"
+test "$($P -c "select (select sum((p->>'xp')::int) from jsonb_array_elements(results->'players') p where p->>'team'='home')=(select sum((p->>'xp')::int) from jsonb_array_elements('$(tr -d "'" < /tmp/endzone-cpu-rewards.json)'::jsonb->'players') p) from endzone_private.endzone_cpu_matches where match_id='$M'")" = "t"
 echo "Computer match round trip passed"
 node -e "const p=require('/tmp/endzone-zb-payload.json');const q=s=>JSON.stringify(s).replace(/'/g,\"''\");console.log(\"select public.endzone_runtime_settle('$Z','\"+q(p.p_final)+\"'::jsonb,'\"+q(p.p_players)+\"'::jsonb);\")" > /tmp/endzone-zb-settle.sql
 test "$($P -f /tmp/endzone-zb-settle.sql)" = "t"

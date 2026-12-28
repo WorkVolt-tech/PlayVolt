@@ -14,6 +14,19 @@ const errors:Record<string,[string,string]>={
 export function cpuError(message:string,fr:boolean){const e=errors[message];return e?e[fr?1:0]:(fr?'Impossible de lancer le match.':'Could not start the match.');}
 export function strengthLabel(s:number,fr:boolean){return s>=74?(fr?'Élite':'Elite'):s>=68?(fr?'Fort':'Strong'):s>=62?(fr?'Solide':'Solid'):(fr?'Débutant':'Beginner');}
 
+// Step 114: the coach's last 10 settled computer games (endzone_cpu_match_history, coach is always home).
+export type CpuGame={matchId:string;team:string;score:{home:number;away:number}|null;closedAt:string;coachXp:number|null};
+export function gameLine(g:CpuGame,fr:boolean){
+ const h=g.score?.home,a=g.score?.away,res=typeof h!=='number'||typeof a!=='number'?'—':h>a?(fr?'V':'W'):h<a?(fr?'D':'L'):(fr?'N':'T');
+ return res+' '+(typeof h==='number'&&typeof a==='number'?h+'–'+a:'')+(fr?' contre ':' vs ')+g.team+(typeof g.coachXp==='number'?' · '+(fr?'entraîneur':'coach')+' +'+g.coachXp+' XP':'');
+}
+function RecentGames({lang,reload}:{lang:'en'|'fr';reload:number}){
+ const fr=lang==='fr',[games,setGames]=useState<CpuGame[]|null>(null);
+ useEffect(()=>{let active=true;void db.rpc('endzone_cpu_match_history').then(({data,error})=>{if(active)setGames(!error&&Array.isArray(data)?data as CpuGame[]:[]);},()=>{if(active)setGames([]);});return()=>{active=false;};},[reload]);
+ if(!games?.length)return null;
+ return <details className="cpu-recent"><summary>{fr?`Derniers matchs (${games.length})`:`Recent games (${games.length})`}</summary><ul className="zb-games">{games.map(g=><li key={g.matchId}>{gameLine(g,fr)} · {new Date(g.closedAt).toLocaleDateString(fr?'fr-CA':'en-CA',{month:'short',day:'numeric'})}</li>)}</ul></details>;
+}
+
 export function ComputerTeams({lang,onMatch}:{lang:'en'|'fr';onMatch:(selection:CareerMatchSelection)=>void}){
  const fr=lang==='fr',[open,setOpen]=useState(false),[list,setList]=useState<CpuList|null>(null),[status,setStatus]=useState<'loading'|'ready'|'error'>('loading'),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[reload,setReload]=useState(0),lock=useRef(false);
  useEffect(()=>{if(!open)return;let active=true;setStatus('loading');void(async()=>{const {data,error}=await db.rpc('endzone_cpu_teams');if(!active)return;if(error||!data){setStatus('error');return;}setList(data as CpuList);setStatus('ready');})();return()=>{active=false;};},[open,reload]);
@@ -30,6 +43,7 @@ export function ComputerTeams({lang,onMatch}:{lang:'en'|'fr';onMatch:(selection:
    <small>{fr?'Des équipes dirigées par l’ordinateur, du niveau débutant à l’élite. Vos joueurs gagnent de l’XP et progressent; votre franchise reçoit 60 % de l’XP d’un match entre entraîneurs, sans effet sur le classement.':'Computer-run teams, beginner to elite. Your players earn XP and grow; your franchise gets 60% of a coach match’s XP, and the league standings are not affected.'}</small>
    {list.you&&<p className="cpu-you" data-your-tier={list.you.tier}><b>{fr?'Votre équipe':'Your team'}: {fr?'niveau':'tier'} {list.you.tier}/10</b> · {fr?'force':'strength'} {list.you.strength??'—'}<br/><small>{fr?'Les équipes de l’ordinateur vont du niveau 1 à 8; seules les équipes des vrais entraîneurs atteignent les niveaux 9 et 10.':'Computer teams range from tier 1 to 8; only real coaches’ teams reach tiers 9 and 10.'}</small></p>}
    {o&&<div className="coach-item"><span>{fr?'Match en cours':'Open match'} · {list.franchise} vs {o.team}</span><button className="primary" disabled={busy} onClick={()=>onMatch({invitationId:o.matchId,homeTeam:list.franchise??'',awayTeam:o.team})}>{fr?'Ouvrir le match':'Open match'}</button></div>}
+   <RecentGames lang={lang} reload={reload}/>
    <div className="cpu-teams">{list.teams.map(t=><div key={t.teamId} className="coach-item cpu-team" data-cpu-team={t.tier}>
     <span><b style={{color:t.color}}>■</b> {t.name}</span>
     <small>{fr?'Niveau':'Tier'} {t.tier} · {t.coach} · {strengthLabel(t.strength,fr)} ({fr?'force':'strength'} {t.strength}) · {fr?'Bilan':'Record'} {t.record.wins}-{t.record.losses} · {fr?'Contre vous':'Vs you'} {t.vsYou.wins}-{t.vsYou.losses}</small>

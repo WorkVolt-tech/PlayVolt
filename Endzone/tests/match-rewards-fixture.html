@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Match rewards fixture</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {MatchRewards} from '../src/MatchRewards.tsx';import {db} from '../src/db.ts';
+const q=new URLSearchParams(location.search),lang=q.get('lang')==='fr'?'fr':'en';
+const names=['Kai Kim','Bo Lee','Signed Athlete With A Very Long Name','Ari Diaz'],pos=['QB','RB','WR','TE','OL','DL','LB','CB','S','K','P'];
+const players=Array.from({length:32},(_,i)=>({name:names[i%4]+(i>3?' '+i:''),position:pos[i%11],plays:Math.max(0,70-2*i),xp:i>29?0:200-3*i}));
+window.calls=0;
+db.rpc=async(name,args)=>{if(name!=='endzone_match_rewards')return {data:null,error:{code:'PGRST202',message:'missing'}};window.calls++;window.lastArgs=args;
+ return window.calls<2?{data:{status:'pending'},error:null}:{data:{status:'settled',kind:'cpu',opponent:'Midtown Monarchs',score:{you:24,them:17},noContest:false,coachXp:240,franchiseXp:210,players},error:null};};
+createRoot(document.getElementById('root')).render(React.createElement(MatchRewards,{lang,matchId:'m1',ready:true}));
+</script></body></html>

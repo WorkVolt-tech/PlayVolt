@@ -121,3 +121,8 @@
 .trophy-item.trophy-league{border-color:rgba(201,211,223,.35)}
 .trophy-item>span{display:grid;gap:.1rem;min-width:0;overflow-wrap:anywhere;text-align:left}
 .trophy-cup{flex:none}
+/* Step 114: post-match rewards */
+.match-rewards{display:grid;gap:.2rem;min-width:0;overflow-wrap:anywhere}
+.match-rewards details>summary{cursor:pointer}
+.match-rewards-list{list-style:none;margin:.3rem 0 0;padding:0;display:grid;gap:.15rem;max-height:12rem;overflow:auto}
+.match-rewards-list li{display:flex;justify-content:space-between;gap:.5rem;font-size:.85rem}
