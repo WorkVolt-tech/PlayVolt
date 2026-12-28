@@ -562,10 +562,18 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 
 ## Pixel-art character sprites (2026-12-28)
 
-- Owner asked for a Castlevania / Dead Cells / Mega Man look. Characters are still the animated vector rigs (all gear, poses and attacks work unchanged); `src/game/core/pixelSprite.js` paints each one on its own layer at full game resolution, then hard-edges, steps the shading, outlines and rim-lights it. It first shipped at half resolution (`PIXEL=2`); the owner rejected that as too pixelated, so keep `PIXEL=1`. Presentation only: no hurtbox, aim, physics or network value changes.
+- Owner asked for a Castlevania / Dead Cells / Mega Man look. Characters are still the animated vector rigs (all gear, poses and attacks work unchanged); `src/game/core/pixelSprite.js` paints each one on its own layer at full game resolution, then hard-edges, steps the shading, outlines and rim-lights it. (Superseded, see the next section: filtering the old rigs was rejected.) It first shipped at half resolution (`PIXEL=2`); the owner rejected that as too pixelated, so keep `PIXEL=1`. Presentation only: no hurtbox, aim, physics or network value changes.
 - Used by the local hero, party peers, enemies, bosses, townsfolk and shopkeepers, summons, duels, the co-op story view and the Armory portrait. Scenery, shop props, projectiles and spell effects are still smooth.
 - New gothic base bodies are in `src/game/entities/gothicBodies.js`; regional variants still layer on top through `variantBodies.js`. Keep its reference points, palette keys and weapon angles.
 - `drawHero` takes an optional `trail(front)` layer so swings stay see-through and are not outlined. Without it, drawing is unchanged (`weaponAnimationCanvas.mjs`).
-- Cost rules: never read back from a GPU canvas per frame; glows painted inside a sprite use a CPU copy (`paintingSprite()` in `glow`). Enemies reuse a finished sprite for 2 ticks (3-4 on slow devices), but a state, turn or flash change redraws at once. Add any new visible enemy state to that key.
-- `enemyBox` must contain the longest weapon or limb. `?classic=1` shows the old smooth drawing for comparison.
+- Cost rules: never read back from a GPU canvas per frame; glows painted inside a sprite use a CPU copy (`paintingSprite()` in `glow`). Enemies reuse a finished sprite for 3 ticks, bosses 2 (more on slow devices or in a crowd), but a state, turn or flash change redraws at once. Add any new visible enemy state to that key.
+- `enemyBox` must contain the longest weapon or limb.
 - `browserStartup.mjs` now publishes its failure as a GitHub annotation, which located the CI-only failure: `WorldPanel` auto-fit ran after the filtered map was committed, so the map briefly had the old zoom. Auto-fit is now a layout effect.
+
+## Castlevania sprite redesign, "style A" (2026-12-28)
+
+- The owner rejected a filter over the old vector drawings and picked style A from three samples: real gothic sprite designs, full resolution. Hero, enemies, region bosses and lair bosses are redrawn; poses, weapon angles, reach, hurtboxes and network values are unchanged. Preview only.
+- `core/clay.js` is the painter. It offers the Canvas2D calls (opaque fills become lit volumes on 5-shade ramps) plus `limb`, `shape`, `dot`, `line` and `map` for hand-made parts. Glows (`lighter`, `glow()`) go to a separate light layer, so they shine and are never outlined.
+- Designs: `entities/heroBody.js` (hero, outfits, hair, used when `ctx.clay`), `gothicBodies.js` (base creatures, Crimson Warden), `gothicBosses.js` (region and lair bosses, Echo foes), `gothicParts.js` (shared pieces). `bosses.js` still owns every pose and weapon.
+- The starter `wanderer_hood` is worn down so face and hair show. Wraith form and `spriteExporter.js` still use the old vector hero.
+- Cost: `clay.take()` hands finished pixels over without a canvas read-back; anything painted on the real canvas (semi-transparent fills, clips) loses that shortcut. Pose-only redraws share a 3 ms budget per frame (`due()` in `pixelSprite.js`); hits, turns, state changes and active attacks redraw at once. Co-op enemy views need `spriteOwner`, otherwise they repaint every frame.

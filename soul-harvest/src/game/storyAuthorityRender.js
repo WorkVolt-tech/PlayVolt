@@ -19,6 +19,9 @@ export function createEnemyRenderView(row,type){
  e.phase2=e.isBoss&&e.hp<e.maxHp*.5;e.phase3=e.isBoss&&e.hp<=e.maxHp*.25;e.prog=enemyAttackProgress(e);
  return e;
 }
+// a lasting sprite for each co-op enemy, although its view is rebuilt every frame
+const spriteOwners=new Map();
+function spriteOwner(key){let o=spriteOwners.get(key);if(!o){if(spriteOwners.size>160)spriteOwners.clear();spriteOwners.set(key,o={});}return o;}
 export function drawOriginalStoryScene(canvasCtx,s,camera,width){
  const m=MAPS[s.map];if(!m)return;
  const prior={ctx:previousCtx,x:cam.x,y:cam.y,vw:VW,w:WORLD_W,h:MAP_H,g:GROUND,theme:level.theme,clash:S.clash};
@@ -29,7 +32,7 @@ export function drawOriginalStoryScene(canvasCtx,s,camera,width){
    drawHazards(s.hazards||[],{particles:false});
    for(const row of s.enemies||[]){
     const type=originalEnemyType(row.typeId);if(!type?.draw)continue;
-    const e=createEnemyRenderView(row,type);if(e.isBoss&&m.boss)e.bossDef=m.boss;
+    const e=createEnemyRenderView(row,type);if(row.key)e.spriteOwner=spriteOwner(s.map+':'+row.key+':'+row.typeId);if(e.isBoss&&m.boss)e.bossDef=m.boss;
     const lock=(s.clashes||[]).find(c=>c.enemyKey===row.key&&!c.result);S.clash=lock?{...lock,e}:null;
     canvasCtx.save();try{Enemy.prototype.draw.call(e);drawEnemyStatus(canvasCtx,e,e.wx-cam.x);if(!e.dead&&!e.hidden&&e.atk?.swing&&type.fx)type.fx(e,e.wx-cam.x);}finally{canvasCtx.restore();}
    }

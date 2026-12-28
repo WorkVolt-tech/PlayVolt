@@ -1,8 +1,9 @@
 import {lairDay,lairBossIndex} from '../combat/lairCalendar.js';
 // Daily lair: seven original combat archetypes and animated, floor-anchored bodies.
-import { Enemy, shoot, glow, legs } from './enemy.js';
+import { Enemy, shoot, glow } from './enemy.js';
 import { ET } from './enemyTypes.js';
 import { hazard } from './bosses.js';
+import { lairBeast, lairFighter, lairMage } from './gothicBosses.js';
 import { game } from '../game.js';
 import { player } from './player.js';
 import { S, GROUND, WORLD_W } from '../core/state.js';
@@ -81,28 +82,15 @@ function drawBoss(c,e,d){
  const col=d.col, floor=e.h/2, h=e.h,w=e.w,t=e.animT,pose=e.atk?.pose||e.lastPose||'greatsword';
  c.save();c.beginPath();c.rect(-500,-500,1000,500+floor);c.clip();
  if(d.id==='beast'||(d.id==='morph'&&e.form===0)){
-   const r=w/2, bob=Math.sin(t*.08)*2;
-   for(const x of [-r*.63,-r*.18,r*.24,r*.61]){const stride=Math.sin(t*.2+x)*Math.min(7,Math.abs(e.vx)*2);line(c,x,5,x+stride,floor-6,'#49352e',d.id==='beast'?15:7);}
-   ellipse(c,-r*.12,-h*.04,r*.83,h*.28,'#352a32');
-   ellipse(c,r*.43,-h*.16,r*.42,h*.22,'#594039');
-   for(let i=0;i<5;i++){const x=-r*.7+i*r*.28;poly(c,[[x-8,-h*.22],[x,-h*.46-(i%2)*5],[x+9,-h*.2]],col);}
-   poly(c,[[r*.5,-h*.29],[r*.86,-h*.43],[r*.7,-h*.16]],'#d3bb99');
-   ellipse(c,r*.58,-h*.17+bob,4,3,col);line(c,r*.42,-h*.03,r*.72,-h*.03,'#170d15',3);
+   lairBeast(c,e,d);
  }else if(d.id==='magic'||(d.id==='morph'&&e.form===1)){
-   poly(c,[[-w*.22,-h*.32],[w*.22,-h*.32],[w*.48,floor-2],[0,floor-10],[-w*.48,floor-2]],'#26203f');
+   lairMage(c,e,d);
    for(let i=0;i<3;i++){c.strokeStyle=col;c.lineWidth=1.5;c.beginPath();c.ellipse(0,-h*.08,w*.48+i*4,h*.24+i*4,t*.015+i,0,Math.PI*2);c.stroke();}
-   ellipse(c,0,-h*.35,w*.23,h*.12,'#151024');ellipse(c,0,-h*.35,5,4,col);
    for(let i=0;i<4;i++){const a=t*.03+i*Math.PI/2;ellipse(c,Math.cos(a)*w*.55,Math.sin(a)*h*.3,4,4,col);}
    weapon(c,e,'cast',col);
  }else{
    const dark=d.id==='speed'?'#1e3c4c':d.id==='summon'?'#243628':d.id==='ranged'?'#40382d':'#352a3a';
-   c.lineWidth=d.id==='speed'?4:6;c.lineCap='round';legs(c,e,dark,Math.max(12,floor-9),9);
-   if(d.id==='summon')poly(c,[[-w*.28,-h*.28],[-w*.48,floor],[0,floor-5],[w*.35,floor],[w*.25,-h*.28]],'#17251d');
-   else if(d.id==='speed')poly(c,[[-w*.2,-h*.3],[-w*.65,-h*.05],[-w*.4,h*.22],[w*.3,h*.15],[w*.25,-h*.28]],dark);
-   else poly(c,[[-w*.35,-h*.28],[w*.35,-h*.28],[w*.26,h*.18],[-w*.25,h*.18]],dark);
-   ellipse(c,0,-h*.36,w*.26,h*.12,d.id==='summon'?'#d3d4ba':'#5d606c');
-   line(c,-w*.1,-h*.36,w*.12,-h*.36,col,3);
-   if(d.id==='physical'){ellipse(c,-w*.34,-h*.2,9,8,col);ellipse(c,w*.34,-h*.2,9,8,col);}
+   lairFighter(c,e,d,dark);
    if(d.id==='ranged'){c.fillStyle='#99917e';c.fillRect(-w*.45,-h*.18,8,30);for(let i=0;i<3;i++)line(c,-w*.4,-h*.18+i*7,-w*.2,-h*.18+i*7,col,2);}
    if(d.id==='speed'&&e.state==='active'){c.globalAlpha*=.25;for(let i=1;i<4;i++)ellipse(c,-i*13,-h*.1,9,22,col);c.globalAlpha*=4;}
    weapon(c,e,d.id==='summon'?(pose==='scythe'?'scythe':'summon'):d.id==='ranged'?(pose==='greatsword'?'bow':pose):d.id==='speed'?'daggers':pose,col);

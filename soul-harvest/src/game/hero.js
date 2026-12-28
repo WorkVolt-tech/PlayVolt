@@ -11,6 +11,7 @@ import { GUNS, drawRangedWeapon, isRanged } from './combat/ranged.js';
 import { elemBit, lightningArc, drawTravellingSpark } from './combat/elemFx.js';
 import { soulElement } from './loot/dualWeaponVisuals.js';
 import { REST } from './gear.js';
+import * as sprite from './entities/heroBody.js';
 // Soul Harvest — the hooded knight, drawn from his look + equipment.
 // Local space: facing right (+x forward, +y down), body center at (0,0), feet at y = 19.
 
@@ -46,6 +47,7 @@ function leg(ctx, hip, foot, pants, feet, f, w, kneeOverride = null, pitch = 0) 
   const mx = hip[0] + dx / 2, my = hip[1] + dy / 2, h = Math.sqrt(SEG * SEG - (d / 2) * (d / 2));
   let px = -dy / (d || 1), py = dx / (d || 1); if (px < 0) { px = -px; py = -py; }
   const knee = kneeOverride || [mx + px * h, my + py * h];
+  if (ctx.clay && feet) { sprite.leg(ctx, hip, knee, foot, feet.pants, feet, f, pitch); return; }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   seg(ctx, hip, knee, w * 1.18, w * .82, pants);                 // thigh, tapering to the knee
   seg(ctx, knee, foot, w * .86, w * .56, pants);                 // calf to a slim ankle
@@ -242,6 +244,7 @@ function torsoPath(ctx) {
 }
 
 function torso(ctx, chest, breath) {
+  if (ctx.clay && !/rgba/.test(chest.body)) { sprite.torso(ctx, chest, breath); return; }
   const k = chest.kind;
   // below the belt: robe skirt, mail hem or plate tassets
   if (k === 'robe') {
@@ -305,6 +308,7 @@ function torso(ctx, chest, breath) {
 // Shoulder protection by armour type: layered plate lames, mail-with-leather cap, leather pad, cloth.
 // Shoulder protection by armour type, kept close to the shoulder: plate cop + one lame, leather/mail cap, none for robes.
 function pauldron(ctx, chest, x, y, f) {
+  if (ctx.clay) { sprite.shoulder(ctx, chest, x, y, f); return; }
   const k = chest.kind;
   if (k === 'robe') return;
   if (k === 'plate') {
@@ -363,6 +367,7 @@ function armTo(ctx, sh, hand, sleeve, glove, w, long = false, elbowOverride = nu
   const dx=hand[0]-sh[0],dy=hand[1]-sh[1],d=Math.hypot(dx,dy);
   const h=Math.sqrt(Math.max(0,ARM_SEG*ARM_SEG-d*d*.25));
   const elbow=elbowOverride || (d<1e-9 ? [sh[0],sh[1]+ARM_SEG] : [sh[0]+dx/2-dy/d*h,sh[1]+dy/2+dx/d*h]);
+  if (ctx.clay && !/rgba/.test(sleeve)) { sprite.arm(ctx, sh, elbow, hand, glove, w < 3.5, HAND_BIG); return; }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   seg(ctx, sh, elbow, w * 1.15, w * .8, sleeve);                 // upper arm (biceps) to the elbow
   seg(ctx, elbow, hand, w * .86, w * .62, sleeve);               // forearm to the wrist
@@ -427,7 +432,7 @@ function weaponExtras(ctx, w, ang, len, hx, hy, curve = null) {
     ctx.strokeStyle = w.guard; ctx.lineWidth = 1.6;                                              // crossguard style
     if (L.style === 1) { for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + c * 3 + px * 5 * k, hy + s * 3 + py * 5 * k); ctx.lineTo(hx + c * 6 + px * 7 * k, hy + s * 6 + py * 7 * k); ctx.stroke(); } }
     else if (L.style === 2) { ctx.fillStyle = w.guard; for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + c * 3 + px * 4 * k, hy + s * 3 + py * 4 * k); ctx.lineTo(hx + px * 8 * k, hy + py * 8 * k); ctx.lineTo(hx + c * 1 + px * 4 * k, hy + s * 1 + py * 4 * k); ctx.fill(); } }
-    ctx.fillStyle = L.gem; ctx.beginPath(); ctx.arc(hx - c * 4, hy - s * 4, 1.8, 0, Math.PI * 2); ctx.fill();   // pommel gem
+    ctx.fillStyle = L.gem; ctx.beginPath(); ctx.arc(hx - c * 4, hy - s * 4, ctx.clay ? 1.1 : 1.8, 0, Math.PI * 2); ctx.fill();   // pommel gem
     if (L.tier >= 2) { ctx.fillStyle = L.socketGem; ctx.beginPath(); ctx.arc(hx + c * 3, hy + s * 3, 1.6, 0, Math.PI * 2); ctx.fill(); }
   } else if (w.type === 'axe') {
     // A small flush inlay on the axe head's eye, not a floating pommel
@@ -625,6 +630,7 @@ function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
 // The portrait and held weapon use the same blade and point outline.
 function drawHeldBlade(ctx,w,hx,hy,ang,len,live,heavy=false){
  ctx.save();ctx.translate(hx,hy);ctx.rotate(ang);
+ if(ctx.clay){sprite.blade(ctx,w,len,live);ctx.restore();return;}
  const big=w.type==='greatsword',dag=w.type==='daggers',start=big?5:3,L=Math.max(5,len-start);
  const W=big?4.5:dag?2.4:3.1,tip=Math.min(L*.42,big?8:dag?4:6);
  const metal=ctx.createLinearGradient(0,-W,0,W);
@@ -1138,6 +1144,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const staffOrigin=w.type==='staff'&&carry?staffCarryOrigin(hx,hy,ang,upY-LIFT,p.onGround,!!wall):null;
   if(import.meta.env.VITE_SOUL_HARVEST_WEAPON_AUDIT==='true')globalThis.__partyWeaponPoseAudit?.({remote:p.partyRemote===true,weapon:w.type,dir:p.dir,angle:ang,gripX:hx,gripY:hy,bodyY:upY-LIFT,weaponOrigin:staffOrigin,carrying:carry,ready:!!ready,casting,crouching:!!p.crouching,castT:p.castT||0});
 
+  if (ctx.clay && !W) sprite.dress(kit, FEMALE, Math.min(18, Math.abs(p.vx) * 2.8 + (p.dashing ? 8 : 0)), Math.sin(p.animT * .12));
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
     const drag = Math.min(18, Math.abs(p.vx) * 2.8 + (p.dashing ? 8 : 0) + (glidePose ? 5 : 0));
@@ -1146,6 +1153,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     ctx.fillStyle = W ? 'rgba(100,150,255,.35)' : cloak.color;
     const wave=Math.sin(p.animT*.15)*(.7+drag*.12);
     const hemX=-13-drag+wave, hemY=capeY;
+    if(ctx.clay&&!W){sprite.cape(ctx,hemX,hemY,LIFT);ctx.restore();return;}
     ctx.beginPath(); ctx.moveTo(7,-15);
     ctx.bezierCurveTo(8,-5,6-drag*.3,10,8-drag*.48,14+LIFT-Math.min(8,drag*.45));
     ctx.quadraticCurveTo(-2-drag*.45,23-Math.min(10,drag*.55),hemX,hemY);
@@ -1205,7 +1213,8 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     ctx.save();weapon(ctx,w,ang,len,firing,p.atk&&p.atk.def.heavy,pull);ctx.restore();
     CARRY=null;
   }
-  headSpace(() => {
+  if (ctx.clay && !W) sprite.head(ctx, headY + (combatPose?.head || 0), tilt, p.animT, hairSway);
+  else headSpace(() => {
     if (!W) {ctx.save();ctx.translate(0,headY+(combatPose?.head||0));hairBack(ctx,look,head.kind,hairSway);ctx.restore();}
     const dip=headY+(combatPose?.head||0);
     face(ctx, look, p.animT, dip, head.kind === 'hood');
@@ -1272,7 +1281,8 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   }
   if (!casting && offFront) farArm(true);
   if (!W && w.type === 'gauntlets') pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
-  if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY+(combatPose?.head||0)); hairOverHood(ctx, look,hairSway*.65); });
+  if (ctx.clay && !W) sprite.locks(ctx, headY + (combatPose?.head || 0), hairSway * .65);
+  else if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY+(combatPose?.head||0)); hairOverHood(ctx, look,hairSway*.65); });
   ctx.restore();
   ctx.restore();
   if (sp) spinRing(trail ? trail(true) : ctx, sx, y, w, spinK, sp, true, p.dir);               // front half of the ring, over the body

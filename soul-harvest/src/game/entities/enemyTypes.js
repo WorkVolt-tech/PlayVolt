@@ -1,3 +1,4 @@
+import {echoKnight,echoScribe,echoWisp} from './gothicBosses.js';
 import {drawBat,drawGargoyle,drawGhost,drawKnight,drawNecromancer,drawSkeleton,drawWarden} from './gothicBodies.js';
 import {createBaseEnemyAttacks} from '../combat/baseEnemyAttacks.js';
 import {BASE_ENEMY_STATS,WARDEN_STATS,applyEnemyVariants} from '../combat/enemyCatalogue.js';
@@ -107,9 +108,9 @@ const echoRush=baseAttacks.groups.frontier.rush;
 ET.echo_knight.ai=(e,dt)=>enemyAI.echo_knight(e,dt,e.combatTarget(),aiDeps());
 ET.echo_wisp.ai=(e,dt)=>enemyAI.echo_wisp(e,dt,e.combatTarget(),aiDeps());
 ET.echo_scribe.ai=(e,dt)=>enemyAI.echo_scribe(e,dt,e.combatTarget(),aiDeps());
-ET.echo_knight.draw=(c,e)=>{c.fillStyle='#302a38';c.beginPath();c.moveTo(-10,-24);c.lineTo(-25,24);c.lineTo(10,19);c.lineTo(10,-24);c.fill();c.lineWidth=4;legs(c,e,'#716675',16,10);c.fillStyle='#8f8074';c.fillRect(-12,-23,24,34);c.fillStyle='#1a1724';c.fillRect(-9,-28,18,15);c.fillStyle='#ffe1a0';c.fillRect(-2,-22,9,3);const a=swingAngle(e,1.2,-2.5,1.5);c.strokeStyle='#d9b87c';c.lineWidth=4;c.beginPath();c.moveTo(8,-9);c.lineTo(8+Math.cos(a)*42,-9+Math.sin(a)*42);c.stroke();};
-ET.echo_wisp.draw=(c,e)=>{c.strokeStyle='#e9cb8b';c.lineWidth=2;for(let i=0;i<3;i++){const a=e.animT*.04+i*Math.PI*2/3;c.beginPath();c.ellipse(Math.cos(a)*5,Math.sin(a)*4,12,15,a,0,Math.PI*1.5);c.stroke();}c.fillStyle='#292238';c.beginPath();c.ellipse(0,0,8,12,0,0,Math.PI*2);c.fill();c.fillStyle='#fff2c2';c.fillRect(-3,-5,6,3);};
-ET.echo_scribe.draw=(c,e)=>{c.fillStyle='#383044';c.beginPath();c.moveTo(-10,-24);c.lineTo(-15,25);c.lineTo(15,25);c.lineTo(10,-24);c.fill();c.fillStyle='#bd9d73';c.fillRect(-8,-27,16,13);c.fillStyle='#14101b';c.fillRect(-5,-23,10,4);c.save();c.translate(16,-10+Math.sin(e.animT*.08)*3);c.fillStyle='#ece0b8';c.fillRect(-8,-7,16,14);c.strokeStyle='#6f4c43';c.beginPath();c.moveTo(0,-7);c.lineTo(0,7);c.stroke();c.restore();};
+ET.echo_knight.draw=(c,e)=>echoKnight(c,e,swingAngle(e,1.2,-2.5,1.5));
+ET.echo_wisp.draw=(c,e)=>echoWisp(c,e);
+ET.echo_scribe.draw=(c,e)=>echoScribe(c,e);
 for(const [id,type] of Object.entries(ET))type.hurtId=id;
 applyBodies(ET);   // each variant gets its own silhouette (variantBodies.js)
 applySignatures(ET);   // …and its own signature attack (variantAttacks.js)

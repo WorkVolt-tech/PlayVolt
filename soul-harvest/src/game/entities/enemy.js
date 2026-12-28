@@ -40,7 +40,7 @@ export function glow(x, y, col, r, alpha = 1) {
 }
 // a glowing stroke without shadowBlur: wide faint pass, then the real line
 export function glowStroke(col, w, path) {
-  const a = ctx.globalAlpha; ctx.save(); ctx.strokeStyle = col; ctx.globalAlpha = a * .28; ctx.lineWidth = w * 3; ctx.beginPath(); path(); ctx.stroke(); ctx.restore();
+  const a = ctx.globalAlpha; ctx.save(); if (ctx.clay) { ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; } ctx.strokeStyle = col; ctx.globalAlpha = a * .28; ctx.lineWidth = w * (ctx.clay ? 2.2 : 3); ctx.beginPath(); path(); ctx.stroke(); ctx.restore();
 }
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const ease = t => 1 - (1 - t) * (1 - t);
@@ -167,11 +167,13 @@ export class Enemy {
     }
     // hit flash / wind-up blink are mixed into the sprite itself, so its outline and pixels stay crisp
     const blink = windup && Math.floor(this.stateT / 70) % 2 === 0 && this.atk.windup >= 300;
+    const owner = this instanceof Enemy ? this : this.spriteOwner || null;   // co-op views are rebuilt every frame
+    const step = Math.floor((this.animT + (owner ? poseTurn(owner) : 0)) / ((this.isBoss || this.type.isBoss ? 2 : 3) + (S.visualTier || 0)));
     pixelSprite(ctx, sx + shakeX + (this.hitFlash > 0 ? (Math.random() - .5) * 4 : 0), this.y + bob + dy, enemyBox(this),
       c => { c.scale(this.dir * this.size, this.size); this.type.draw(c, this); }, {
-        flash: this.hitFlash > 0 ? .8 : blink ? .34 : 0, owner: this instanceof Enemy ? this : null,   // co-op views are rebuilt every frame
-        // stepped at 30 poses a second (20 or 15 on slow devices); a new state, turn or flash shows at once
-        key: Math.floor((this.animT + poseTurn(this)) / (2 + (S.visualTier || 0))) + '|' + this.state + '|' + this.dir + '|' + (this.hitFlash > 0) + blink + (this.dead ? 'x' : '') + (this.atk?.name || '') + (this.phase2 ? 2 : 1) + (this.form || 0) + '|' + this.size,
+        flash: this.hitFlash > 0 ? .8 : blink ? .34 : 0, owner, pose: step,
+        // stepped at 20 poses a second, bosses 30 (fewer on slow devices); a new state, turn or flash shows at once
+        key: (this.state === 'active' ? step : '') + '|' + this.state + '|' + this.dir + '|' + (this.hitFlash > 0) + blink + (this.dead ? 'x' : '') + (this.atk?.name || '') + (this.phase2 ? 2 : 1) + (this.form || 0) + '|' + this.size,
       });
     ctx.restore();
     if (windup && this.atk.windup >= 300 && !this.dead && !(S.clash && S.clash.e === this)) {          // "!" warning over the head
