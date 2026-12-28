@@ -1,4 +1,5 @@
 // Trusted internal reward transaction. Never expose this as a browser RPC.
+import {creditStoryHunt,creditStoryAdventure} from './storyQuestProgress.js';
 import {awardPlayerXP} from '../game/combat/playerLevelRules.js';
 import {BACKPACK_CAP,backpackCount} from '../game/loot/rewardInbox.js';
 export const INVENTORY_CAP=BACKPACK_CAP;
@@ -28,7 +29,8 @@ export function applyStoryReward(record,{receipt,event,loot},xpFor,{apPerLevel=5
   for(const k of ['hp','mp'])p.potions[k]=Math.min(5,(p.potions[k]||0)+(loot.potions?.[k]||0));
   if(hunt){p.flags[hunt]=true;if(loot.items.length)p.flags[boss+'_reward']=true;}
   if(boss){p.flags[boss]=true;if(event.ability&&!p.abilities.includes(event.ability))p.abilities.push(event.ability);if(event.defense&&!p.defenses.includes(event.defense))p.defenses.push(event.defense);}
-  else if(event.region)p.kills[event.region]=(p.kills[event.region]||0)+1;
+  else if(event.region){p.kills[event.region]=(p.kills[event.region]||0)+1;creditStoryHunt(p,event.typeId);}
+  if(event.region)creditStoryAdventure(p,event.region);
   if(event.ending&&p.journey){p.flags['journey_complete_'+p.journey]=true;p.gold+=1000*p.journey;}
  }
  next.revision++;next.receipts[key]={xp:first?event.xp:0,gold:first?loot.gold:0,items:first?loot.items.map(i=>i.uid):[],boss:boss||null,duplicateBoss:!first,revision:next.revision};

@@ -17,7 +17,7 @@ function validate(record,id){
  if(!record||record.version!==STORY_SESSION_STORAGE_VERSION||record.id!==id||!Number.isSafeInteger(record.revision)||record.revision<1||!Number.isSafeInteger(record.epoch)||record.epoch<1||!(record.owner===null||validId(record.owner))||!Number.isFinite(record.leaseUntil)||!record.checkpoint)throw Error('invalid stored session');
  return record;
 }
-export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,rewards=null,chests=null,barriers=null}={}){
+export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,rewards=null,chests=null,barriers=null,quests=null}={}){
  if(typeof store?.transact!=='function'||typeof clock!=='function'||!Number.isInteger(leaseMs)||leaseMs<1000||leaseMs>60000)throw Error('trusted session store required');
  function checkIds(id,owner){if(!validId(id)||!validId(owner))throw Error('invalid session or owner');}
  function wrap(runtime,initial,seats){
@@ -46,7 +46,7 @@ export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,re
   async function saveProgress(release=false){
    collectBarriers();if(!pendingBarriers.length)return persist(release);
    await persist(false,true);
-   try{for(const entry of record.pendingBarriers||[])await barriers.settle(entry);
+   try{for(const entry of record.pendingBarriers||[]){if(entry.action){if(!quests)throw Error('quest service unavailable');await quests.settle(entry);}else await barriers.settle(entry);}
     const next=await store.transact(record.id,(raw,now)=>{const old=validate(raw,record.id);if(old.owner!==record.owner||old.epoch!==record.epoch||old.revision!==record.revision||now>=old.leaseUntil)throw Error('stale barrier acknowledgement');return bounded({...old,revision:old.revision+1,pendingBarriers:[],owner:release?null:old.owner,leaseUntil:release?0:now+leaseMs});});record=validate(next,record.id);pendingBarriers=[];if(release)closed=true;return {revision:record.revision,epoch:record.epoch,frame:record.checkpoint.frame,closed};
    }catch(e){closed=true;throw e;}finally{busy=false;}
   }
@@ -71,6 +71,16 @@ export function createStorySessionStorage({store,clock=Date.now,leaseMs=30000,re
     const snapshot=runtime.snapshot(),broken=snapshot.barriers?.broken||[];
     await persist(false,true);
     try{const results=[];for(const p of snapshot.players){const userId=accounts.get(p.id);if(userId&&p.connected&&!p.dead)results.push(await barriers.settle({userId,map:snapshot.map,journey:record.checkpoint.roster.find(s=>s.id===p.id).progress.journey,broken}));}return results;}catch(e){closed=true;throw e;}finally{busy=false;}
+   },
+   async questAction(id,qid,action){
+    available();if(!quests||!rewards)throw Error('quest service unavailable');
+    const event=runtime.questIntent(id,qid,action);if(!event)return null;
+    // Commit prior defeats before accepting a hunt or checking its completion.
+    // Quest outbox is checkpointed before settlement and retried after recovery.
+    await flushRewards();
+    for(const seat of event.eligibleSeats){const userId=accounts.get(seat);if(userId)pendingBarriers.push({userId,map:event.map,journey:event.journey,qid,action});}
+    await saveProgress(false);
+    return {accepted:true,eligible:event.eligibleSeats.length};
    },
    async turnInRescue(id,qid){
     available();if(typeof barriers?.turnIn!=='function')throw Error('rescue service unavailable');const userId=accounts.get(id),event=runtime.rescueIntent(id,qid);if(!userId||!event)return null;

@@ -54,20 +54,6 @@ jobs:
           if-no-files-found: error
       - name: Install browser smoke test runner
         run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
-      - name: Cooperative daily lair and cursed dungeon stages
-        timeout-minutes: 4
-        run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-party-special.log 2>&1 &
-          trap 'kill $! 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
-          node tests/partySpecialBrowser.mjs
-      - name: Cooperative Tower floors and personal milestone receipts
-        timeout-minutes: 4
-        run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-party-tower.log 2>&1 &
-          trap 'kill $! 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
-          node tests/partyTowerBrowser.mjs
       - name: Boot production bundle in Chromium
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-preview.log 2>&1 &
@@ -92,20 +78,6 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node tests/remoteWeaponCanvas.mjs
-      - name: Every catalogue soul and class skill on the ordinary party receiver
-        timeout-minutes: 10
-        run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-all-abilities.log 2>&1 &
-          trap 'kill $! 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
-          node tests/partyAllAbilitiesBrowser.mjs
-      - name: Four-browser real-time multiplayer endurance
-        timeout-minutes: 7
-        run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-endurance.log 2>&1 &
-          trap 'kill $! 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
-          node tests/storyBrowserEndurance.mjs
       - name: Export verified public Worker bundle for deployment
         if: github.ref == 'refs/heads/soul-harvest/crimson-keep-phaser'
         run: |
@@ -160,3 +132,73 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node tests/partyEnemyBrowser.mjs
+  shared-campaign-and-endurance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: soul-harvest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Shared quest and account receipts
+        run: node --test tests/storyQuestProgress.test.js tests/storyRewards.test.js tests/storyRescueProgress.test.js tests/storyOnlineSession.test.js
+      - name: Build authoritative test bundle
+        env:
+          VITE_SOUL_HARVEST_STORY_PREVIEW: 'true'
+          VITE_SOUL_HARVEST_WEAPON_AUDIT: 'true'
+          VITE_SOUL_HARVEST_PREVIEW_WS: 'wss://authority-test.workers.dev'
+        run: npm ci && npm run build
+      - name: Install Chromium test runner
+        run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Four-browser real-time multiplayer endurance
+        timeout-minutes: 7
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-endurance.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/storyBrowserEndurance.mjs
+  coop-catalogue-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    defaults:
+      run:
+        working-directory: soul-harvest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build catalogue test bundle
+        env:
+          VITE_SOUL_HARVEST_WEAPON_AUDIT: 'true'
+        run: npm ci && npm run build
+      - name: Install Chromium test runner
+        id: catalogue_setup
+        run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Cooperative daily lair and cursed dungeon stages
+        if: ${{ !cancelled() && steps.catalogue_setup.outcome == 'success' }}
+        timeout-minutes: 4
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-party-special.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/partySpecialBrowser.mjs
+      - name: Cooperative Tower floors and personal milestone receipts
+        if: ${{ !cancelled() && steps.catalogue_setup.outcome == 'success' }}
+        timeout-minutes: 4
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-party-tower.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/partyTowerBrowser.mjs
+      - name: Every catalogue soul and class skill on the ordinary party receiver
+        if: ${{ !cancelled() && steps.catalogue_setup.outcome == 'success' }}
+        timeout-minutes: 10
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-all-abilities.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/partyAllAbilitiesBrowser.mjs

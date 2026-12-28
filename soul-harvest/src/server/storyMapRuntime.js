@@ -1,3 +1,4 @@
+import {authorizeStoryQuest} from './storyQuestProgress.js';
 import {authorizeChest} from './storyChests.js';
 import {createStoryClashes} from './storyClashes.js';
 // Internal fixed-roster map coordinator. Only trusted loaded characters/spawns enter here.
@@ -100,6 +101,7 @@ export function createStoryMapRuntime(map,{seats,random=Math.random}={}){
   }));
  }
  function rescueIntent(seatId,qid){if(faulted||stepping)return null;const f=players.get(seatId)?.fighter,n=m.npcs?.find(n=>n.quest===qid);if(!f||!n||!f.rewardEligible||f.guest||!f.connected||f.dead||f.hp<=0||Math.abs(f.x-n.x)>45||Math.abs(f.y+f.h/2-n.y)>60||!enemy.terrain.barriers?.snapshot().broken.includes('cage_'+qid))return null;return {map,journey,qid};}
+ function questIntent(seatId,qid,action){if(faulted||stepping)return null;return authorizeStoryQuest({map,journey,qid,action,fighter:players.get(seatId)?.fighter,party,platforms:enemy.terrain.platforms});}
  function chestIntent(seatId,id){if(faulted||stepping)return null;const p=players.get(seatId);return authorizeChest({map,id,fighter:p?.fighter,platforms:enemy.terrain.platforms,journey});}
- return {submit,setConnected,tick,snapshot,renderSnapshot,checkpoint,recoveryState,chestIntent,rescueIntent};
+ return {submit,setConnected,tick,snapshot,renderSnapshot,checkpoint,recoveryState,chestIntent,rescueIntent,questIntent};
 }
