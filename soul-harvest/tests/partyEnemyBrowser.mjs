@@ -3,17 +3,23 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
-const records=new Map(),seenHits=new Set(),errors=[],requests=[];let unavailable=false,leader='a',huntEnabled=false,itemEnabled=false,itemFound=false;const joined=new Set(),huntReads=new Set();
+const records=new Map(),seenHits=new Set(),errors=[],requests=[];let unavailable=false,leader='a',huntEnabled=false,itemEnabled=false,itemFound=false,rescueEnabled=false,rescueFound=false;const joined=new Set(),huntReads=new Set();
 const huntId=id=>'00000000-0000-0000-0000-00000000000'+id;
 async function client(id){
  const c=await browser.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'}),p=await c.newPage();
  p.on('pageerror',e=>errors.push(e.message));await p.route('https://**/*',r=>r.abort());
  await p.exposeFunction('__partyEnemyAuditRPC',(name,args)=>{
-  if(name==='soul_harvest_sync_pose'||name==='soul_harvest_campaign_item_pose'){
+  if(['soul_harvest_sync_pose','soul_harvest_campaign_item_pose','soul_harvest_campaign_rescue_pose'].includes(name)){
    joined.add(id);
    const pose=args.pose_in;
    if(itemEnabled&&id==='a'&&pose?.map==='wood1'&&Math.abs(pose.x-2010)<45&&Math.abs(pose.y-404)<60)itemFound=true;
-   return {data:{party:'room-fixture',peers:[],...(name.includes('campaign_item')?{campaignItems:itemEnabled&&itemFound&&['a','b'].includes(id)?[{map:'wood1',quest:'aldric',journey:0}]:[]}: {})},error:null};
+   const isRescue=name==='soul_harvest_campaign_rescue_pose';
+   const proof=args.rescue_in;
+   if(rescueEnabled&&isRescue&&id==='a'&&proof?.quest==='mortimer'){
+    assert.deepEqual(proof,{map:'crypt1',quest:'mortimer',journey:0,room:'room-fixture'});
+    assert.equal(pose.map,'crypt1');assert.ok(Math.abs(pose.x-1000)<260);rescueFound=true;
+   }
+   return {data:{party:'room-fixture',peers:[],...(name.includes('campaign_item')||isRescue?{campaignItems:itemEnabled&&itemFound&&['a','b'].includes(id)?[{map:'wood1',quest:'aldric',journey:0}]:[]}: {}),...(isRescue?{campaignRescues:rescueEnabled&&rescueFound&&id==='b'?[{map:'crypt1',quest:'mortimer',journey:0}]:[],rescueAccepted:!!(rescueEnabled&&rescueFound&&proof&&id==='a')}: {})},error:null};
   }
   if(name==='soul_harvest_campaign_hunt_claims'){
    huntReads.add(id);assert.deepEqual(args.ids,[huntId(id)]);
@@ -105,6 +111,31 @@ try{
  }
  console.log('FOUR_PLAYER_SHARED_ITEMS '+JSON.stringify({eligible:[true,true,false,false],replaySafe:true,personalSaves:true,fixtureTransport:true}));
  itemEnabled=false;
+ // Rescue uses the original attack / barrier collision, not a fabricated local completion.
+ rescueEnabled=true;
+ for(const [i,p] of four.entries())await p.evaluate(i=>{
+  const d=window.soulHarvest.debug;d.loadMap('crypt1');d.player.iframes=1e6;
+  const q=d.world.prog;q.journey=i===3?1:0;q.visited.add('crypt1');
+  q.quests.mortimer=i===0?'active':i===2?'done':undefined;q.broken.delete('cage_mortimer');
+ },i);
+ for(const p of four)await until(p,()=>window.__partyEnemyAuditStatus?.startsWith('Shared enemies'));
+ const cageState=p=>p.evaluate(()=>{const d=window.soulHarvest.debug,b=d.world.breakables.find(x=>x.id==='cage_mortimer');return b?.left||0;});
+ assert.equal(await cageState(a),4);assert.equal(await cageState(b),4);
+ await a.evaluate(()=>{const d=window.soulHarvest.debug;d.player.x=954;d.player.y=550;d.player.dir=1;d.player.vx=0;d.player.vy=0;});
+ for(let left=4;left>0;left--){
+  await until(a,()=>!window.soulHarvest.debug.player.atk);
+  await a.evaluate(()=>{const d=window.soulHarvest.debug;d.player.x=954;d.player.y=550;d.player.dir=1;d.player.startAttack(false);});
+  await until(a,left=>{const d=window.soulHarvest.debug,b=d.world.breakables.find(x=>x.id==='cage_mortimer');return (b?.left||0)<left;},left);
+ }
+ await until(b,()=>{const d=window.soulHarvest.debug;return d.world.prog.broken.has('cage_mortimer')&&!d.world.breakables.some(b=>b.id==='cage_mortimer')&&!d.platforms.some(p=>p.cracked&&p.wx===976&&p.y===522);});
+ await b.waitForTimeout(2200);
+ for(const [i,p] of four.entries()){
+  const q=await p.evaluate(()=>{const d=window.soulHarvest.debug;return {broken:d.world.prog.broken.has('cage_mortimer'),state:d.world.prog.quests.mortimer,saved:JSON.parse(localStorage.getItem('soulHarvest.save.v1')).broken};});
+  assert.equal(q.broken,i<2);if(i<2){assert.equal(q.state,'active');assert.equal(q.saved.filter(x=>x==='cage_mortimer').length,1);}
+ }
+ assert.equal(rescueFound,true);assert.equal(await cageState(c),4);assert.equal(await cageState(d),4);
+ console.log('FOUR_PLAYER_SHARED_RESCUE '+JSON.stringify({eligible:[true,true,false,false],originalHits:4,barrierRemoved:true,personalSaves:true,replaySafe:true,fixtureTransport:true}));
+ rescueEnabled=false;
  for(const p of four)await p.evaluate(()=>window.soulHarvest.debug.loadMap('road1'));
  for(const p of four)await until(p,()=>window.__partyEnemyAuditStatus?.startsWith('Shared enemies'));
  await c.context().close();await d.context().close();joined.delete('c');joined.delete('d');

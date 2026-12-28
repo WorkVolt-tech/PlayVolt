@@ -1,5 +1,6 @@
 import {creditOrdinaryHunt} from '../partyCampaignHunts.js';
 import {creditCampaignItems} from '../partyCampaignItems.js';
+import {creditCampaignRescues,rescueOutbox} from '../partyCampaignRescues.js';
 import {soulDropChance} from '../loot/soulDropRules.js';
 import {equipmentDropChance} from '../loot/equipmentDropRules.js';
 import {uniqueGear,selectGuardianUnique} from '../loot/uniqueGear.js';
@@ -137,6 +138,19 @@ function checkAchievements(announce=true){
 export function achievementInfo(){const p=world.prog;checkAchievements(false);return {lab:LAB,title:p.title||null,list:achievementProgress(LAB?{}:achievementMetrics(),p.achievements||[])};}
 export function equipTitle(id){const p=world.prog;if(LAB)return false;checkAchievements(false);if(id!==null&&(!p.achievements.has(id)||!ACHIEVEMENTS.some(a=>a[0]===id)))return false;p.title=id;save();return true;}
 
+export function applyPartyCampaignRescues(receipts){
+ if(!sharedPreview()||!world.prog||world.frozen||practice||LAB||!Array.isArray(receipts)||!receipts.length)return false;
+ const changes=creditCampaignRescues(world.prog,receipts);
+ for(const r of changes){
+  if(world.mapId===r.map){
+   const b=world.breakables.find(x=>x.id===r.id);
+   if(b){removeBreakablePiece(platforms,b);world.breakables=world.breakables.filter(x=>x!==b);rubble(b,0);}
+  }
+  notif(`✦ Party freed ${QUESTS[r.quest].who} — return to claim your quest reward`);
+ }
+ if(changes.length)trackCache=null;
+ return save();
+}
 export function applyPartyCampaignItems(receipts){
  if(!sharedPreview()||!world.prog||world.frozen||practice||LAB||!Array.isArray(receipts)||!receipts.length)return false;
  const ids=creditCampaignItems(world.prog,receipts);
@@ -1039,7 +1053,9 @@ function breakWall(b) {
   world.prog.broken.add(b.id); notif('A hidden passage opens…');
   rubble(b, 0);                                                       // the whole wall comes apart in chunks
   for (let i = 0; i < 18; i++) addPart(b.x + Math.random() * b.w, b.y + Math.random() * b.h, i % 2 ? '#5a5048' : '#8a8070', 1, 2.5);   // dust
-  shake.t = Math.max(shake.t, 8); save();
+  shake.t = Math.max(shake.t, 8);
+  const saved=save();
+  if(saved&&sharedPreview()&&!practice&&!LAB)rescueOutbox.queue(world.mapId,b.id,world.prog.journey||0);
 }
 // stone chunks that fly off a wall, tumble, bounce on the floor and fade. n = 0: the whole wall; n > 0: a few chips at height y
 function rubble(b, n, y) {

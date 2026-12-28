@@ -1,5 +1,5 @@
-import {createCampaignItemPoseReader} from './partyCampaignItems.js';
-import {applyPartyCampaignItems} from './world/world.js';
+import {createCampaignRescuePoseReader,rescueOutbox} from './partyCampaignRescues.js';
+import {applyPartyCampaignItems,applyPartyCampaignRescues} from './world/world.js';
 import {createCampaignClaimReader} from './partyCampaignHunts.js';
 import {roomOverview} from './partyCampaignView.js';
 import {createPartyRoster,posePollInterval} from './partyRoster.js';
@@ -11,7 +11,9 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
  setSharedPartyMode(true);
  let active=true,busy=false,timer=null,party=null,failures=0,epoch=0,ended=false;
  let rejectedLairAt=null,lastCombatAt=0,paused=false,combatBusy=false,rewardBusy=false,poseAbort=null,combatAbort=null;
- const roster=createPartyRoster(),readCampaignClaims=createCampaignClaimReader(rpc),readItemPose=createCampaignItemPoseReader(rpc);
+ const roster=createPartyRoster(),readCampaignClaims=createCampaignClaimReader(rpc),readRescuePose=createCampaignRescuePoseReader(rpc);
+ let proofBusy=false,nextProofAt=0;
+ rescueOutbox.setRoom(null);
  let rewardAbort=null;
  let roomInfo=null,roomBusy=false,roomAt=-Infinity,viewAt=-Infinity,viewKey='',roomAbort=null;
  function publishRoom(force=false){if(!onRoom)return;const now=performance.now();if(!force&&now-viewAt<350)return;viewAt=now;const view=roomOverview(roomInfo,roster.rows(now),selfId,host.partyPose());const key=JSON.stringify(view);if(key!==viewKey){viewKey=key;onRoom(view);}}
@@ -65,15 +67,26 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
   try{
    if(navigator.onLine===false)throw Error('Offline');
    const pose=host.partyPose();
-   const {data,error}=await readItemPose(pose,abort.signal);
+   const pending=rescueOutbox.pending(pose);
+   if(pending&&!pending.ready&&!proofBusy&&performance.now()>=nextProofAt){
+    // The original break path already saved locally. Publish only after cloud flush.
+    if(!flushRewards)rescueOutbox.markReady(pending);
+    else{proofBusy=true;nextProofAt=performance.now()+1000;void (async()=>{try{if(await flushRewards()&&active)rescueOutbox.markReady(pending);}catch{}finally{proofBusy=false;}})();}
+   }
+   const sent=pending?.ready?pending:null;
+   const {data,error}=await readRescuePose(pose,abort.signal,sent);
    if(error)throw error;if(!valid(version)||!sameMapVisit(host.partyPose(),pose))return;
    const previous=party;party=data?.party||null;
+   rescueOutbox.setRoom(party);
+   if(sent&&data?.rescueAccepted===true&&party===sent.room)rescueOutbox.acknowledge(sent);
    if(previous&&previous!==party){epoch++;combatAbort?.abort();rewardAbort?.abort();roster.clear();host.setPartyPeers([]);resetShared();}
    if(previous!==party){roomAbort?.abort();roster.setMembers(null);roomInfo=null;roomAt=-Infinity;publishRoom(true);}
    realtime.setRoom(party);
    roster.polling(party?data?.peers||[]:[],performance.now());publish();
-   if(data?.campaignItems?.length&&!rewardBusy&&!privateTraining()&&applyPartyCampaignItems(data.campaignItems)&&flushRewards){
-    rewardBusy=true;void (async()=>{try{await flushRewards();}catch{}finally{rewardBusy=false;}})();
+   if(!rewardBusy&&!privateTraining()){
+    const itemSaved=data?.campaignItems?.length&&applyPartyCampaignItems(data.campaignItems);
+    const rescueSaved=data?.campaignRescues?.length&&applyPartyCampaignRescues(data.campaignRescues);
+    if((itemSaved||rescueSaved)&&flushRewards){rewardBusy=true;void (async()=>{try{await flushRewards();}catch{}finally{rewardBusy=false;}})();}
    }
    if(!party){ended=true;if(!privateTraining())pause();onStatus('Party unavailable · return to main menu to join again');failures=0;return;}
    if(party){ended=false;void refreshRoom();}
@@ -88,5 +101,5 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
   }finally{clearTimeout(deadline);if(poseAbort===abort)poseAbort=null;busy=false;if(active)schedule(!valid(version)?0:failures?Math.min(5000,500*2**Math.min(failures,4)):Math.max(0,posePollInterval({party,ready:realtime.isReady(),shared:sharedHere(),mixed:roster.mixed(performance.now())})-(performance.now()-started)));}
  }
  window.addEventListener('offline',interrupted);window.addEventListener('online',wake);document.addEventListener('visibilitychange',visibility);
- pause();onStatus('Synchronizing shared enemies');tick();return ()=>{active=false;stopMapVisit();invalidate();realtime.stop();clearTimeout(timer);window.removeEventListener('offline',interrupted);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',visibility);roomAbort?.abort();roomInfo=null;onRoom?.(null);setSharedPartyMode(false);roster.clear();host.setPartyPeers([]);resume();};
+ pause();onStatus('Synchronizing shared enemies');tick();return ()=>{active=false;rescueOutbox.setRoom(null);stopMapVisit();invalidate();realtime.stop();clearTimeout(timer);window.removeEventListener('offline',interrupted);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',visibility);roomAbort?.abort();roomInfo=null;onRoom?.(null);setSharedPartyMode(false);roster.clear();host.setPartyPeers([]);resume();};
 }
