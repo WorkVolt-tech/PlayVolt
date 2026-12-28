@@ -25,7 +25,9 @@ try{
  // Reproduce the owner's exact residual-crouch sword discrepancy on the
  // original hero renderer, using two independent browser canvases.
  await sender.evaluate(()=>{const d=window.soulHarvest.debug;d.loadMap('haven');d.game.enemies=[];});
- await receiver.evaluate(()=>{const d=window.soulHarvest.debug;d.loadMap('haven');d.game.enemies=[];});
+ // Keep the receiving camera on the shared encounter. Default Haven load
+ // places it at the east portal, over 1000 units from this test's caster.
+ await receiver.evaluate(()=>{const d=window.soulHarvest.debug;d.loadMap('haven',null,{x:400,y:350-d.player.h/2-1});d.game.enemies=[];});
  for(const dir of [-1,1]){
   const {pose,local}=await sender.evaluate(dir=>{
    const h=window.soulHarvest,d=h.debug,p=d.player;Object.assign(p,{x:300,y:d.GROUND-p.h/2,dir,onGround:true,vx:0,vy:0,atk:null,castT:0,dead:false,iframes:0,crouching:false,crouchAmt:.0001,lean:0,squash:0,flip:0,dashing:false,plunging:false,guarding:false,hang:null,cling:0,climb:false,wraith:false,stonePose:null,animT:100});
@@ -60,7 +62,7 @@ try{
  });
  assert.ok(cases.length>=74,'catalogue unexpectedly incomplete: '+cases.length);
  await receiver.evaluate(()=>{
-  const h=window.soulHarvest,d=h.debug;d.loadMap('haven');d.game.enemies=[];
+  const h=window.soulHarvest,d=h.debug;d.loadMap('haven',null,{x:400,y:350-d.player.h/2-1});d.game.enemies=[];
   window.__partyAbilityAudit=null;
  });
  // Every catalogue skill is exercised on both facings, not just the default right-facing pose.

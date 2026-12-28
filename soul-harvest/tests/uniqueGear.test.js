@@ -4,7 +4,7 @@ import {UNIQUE_GEAR,selectGuardianUnique} from '../src/game/loot/uniqueGear.js';
 import {ITEMS,resolveLoadout} from '../src/game/gear.js';
 import {rollItem,validApprovedItem,itemName,itemCard,reforgeItem,enchantItem,endgamePlan,WORLD_BASES,SETS} from '../src/game/loot/items.js';
 import {guardianFromMarble,guardianBaseChance} from '../src/game/loot/guardianSouls.js';
-import {TOWER_BOSSES} from '../src/game/combat/sharedTowerRules.js';
+import {TOWER_NAMED_GUARDIANS,TOWER_BOSSES,towerRewardGuardian} from '../src/game/combat/sharedTowerRules.js';
 test('20 named gear bases resolve and preserve identity outside ordinary and forge pools',()=>{
  assert.equal(Object.keys(UNIQUE_GEAR).length,20);
  for(const d of Object.values(UNIQUE_GEAR)){
@@ -24,7 +24,7 @@ test('20 named gear bases resolve and preserve identity outside ordinary and for
  }
 });
 test('30% boss rarity replacement pool has two legendaries and two mythics per guardian',()=>{
- for(const guardian of TOWER_BOSSES){
+ for(const guardian of TOWER_NAMED_GUARDIANS){
   const a=Object.values(UNIQUE_GEAR).filter(d=>d.guardian===guardian);
   assert.equal(a.filter(d=>d.rarity==='legendary').length,2);assert.equal(a.filter(d=>d.rarity==='mythic').length,2);
   for(const rarity of ['legendary','mythic']){
@@ -32,6 +32,7 @@ test('30% boss rarity replacement pool has two legendaries and two mythics per g
    const d=selectGuardianUnique(guardian,rarity,()=>0);assert.equal(d.guardian,guardian);assert.equal(d.rarity,rarity);
   }
  }
+ for(const [i,type] of TOWER_BOSSES.entries())assert.ok(TOWER_NAMED_GUARDIANS.includes(towerRewardGuardian(type,(i+1)*5)));
  assert.equal(selectGuardianUnique('warden','mythic',()=>0),null);
  assert.equal(selectGuardianUnique('archivist','rare',()=>0),null);
 });

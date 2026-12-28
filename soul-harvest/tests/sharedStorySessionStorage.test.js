@@ -39,7 +39,7 @@ test('failed checkpoint transaction faults handle and preserves last committed r
 test('replay mismatch cannot replace checkpoint and a later valid owner can recover',async()=>{
  const f=fixture(),a=await f.service.create({id:'room',owner:'s1',map:'road1',seats:await seats(),seed:2});
  a.tick();await a.close();const wrong=await seats();wrong[0].spawn.x++;
- await assert.rejects(f.service.resume({id:'room',owner:'s2',seats:wrong}),/roster mismatch/);
+ await assert.rejects(f.service.resume({id:'room',owner:'s2',seats:wrong}),/roster mismatch|seat identity or journey mismatch/);
  await assert.rejects(f.service.resume({id:'room',owner:'s3',seats:await seats()}),/already owned/);
  f.advance(1000);const b=await f.service.resume({id:'room',owner:'s3',seats:await seats()});assert.equal(b.snapshot().frame,1);assert.equal(b.ownership().epoch,3);
 });
