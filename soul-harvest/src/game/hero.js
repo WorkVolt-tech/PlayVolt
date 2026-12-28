@@ -8,7 +8,7 @@ export {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
 import {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
 export {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
 import { formPose } from './combat/soulforms.js';
-import { GUNS, drawRangedWeapon, isRanged } from './combat/ranged.js';
+import { GUNS, PISTOLS, PISTOL_GRIP, drawRangedWeapon, isRanged } from './combat/ranged.js';
 import { elemBit, lightningArc, drawTravellingSpark } from './combat/elemFx.js';
 import { soulElement } from './loot/dualWeaponVisuals.js';
 import { REST } from './gear.js';
@@ -394,7 +394,8 @@ function weapon(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
 // glowing runes along the blade, and its element (or infused soul) animating along it
 const BLADED = new Set(['sword', 'greatsword', 'daggers', 'axe', 'scythe', 'spear']);
 // where a weapon's element shows: the part that does the damage. u: 0→1 across that part.
-const GUN_LEN = { glock: 11, revolver: 15, machinegun: 25, rifle: 26, bazooka: 26 };
+// guns: only the front third, just above the metal, so slide, sights and grip stay readable
+const GUN_LEN = { glock: 13, revolver: 16, machinegun: 25, rifle: 26, bazooka: 26 }, GUN_TOP = { glock: -4.6, revolver: -3.8, machinegun: -3, rifle: -2.8, bazooka: -4.8 };
 function zone(w, ang, len, hx, hy) {
   const c = Math.cos(ang), s = Math.sin(ang), px = -s, py = c, L = (a, b = 0) => [hx + c * a + px * b, hy + s * a + py * b];
   const quad = (A, B, C, u) => [(1 - u) * (1 - u) * A[0] + 2 * (1 - u) * u * B[0] + u * u * C[0], (1 - u) * (1 - u) * A[1] + 2 * (1 - u) * u * B[1] + u * u * C[1]];
@@ -408,7 +409,7 @@ function zone(w, ang, len, hx, hy) {
     case 'bow': { const A = L(-3, 15), B = L(6, 0), C = L(-3, -15); return u => quad(A, B, C, u < .5 ? u * .7 : .3 + u * .7); }      // the limbs, not the grip
     case 'crossbow': { const A = L(7, 10), B = L(13, 0), C = L(7, -10); return u => quad(A, B, C, u); }                              // the prod
     default:
-      if (GUNS.has(w.type)) return u => L(1 + u * (GUN_LEN[w.type] - 1), -.8);                                                       // along the body
+      if (GUNS.has(w.type)) return u => L(GUN_LEN[w.type] * (.62 + u * .38), GUN_TOP[w.type]);
       return u => L(len * (.3 + u * .65));                                                                                           // blades: sword, greatsword, daggers, whip
   }
 }
@@ -422,7 +423,7 @@ function electricPath(w,ang,len,hx,hy,curve){
  case 'wand':return u=>L(2+14*u);
  case 'spear':return u=>L(3+(len-1)*u);
  case 'sword':case 'greatsword':case 'daggers':return u=>L(5+Math.max(1,len-5)*u);
- default:return zone(w,ang,len,hx,hy);
+ default:if(GUNS.has(w.type))return u=>L(1+(GUN_LEN[w.type]-1)*u,GUN_TOP[w.type]+1);return zone(w,ang,len,hx,hy);
  }
 }
 function weaponExtras(ctx, w, ang, len, hx, hy, curve = null) {
@@ -441,27 +442,31 @@ function weaponExtras(ctx, w, ang, len, hx, hy, curve = null) {
     // or a sword-shaped guard near the hands.
     ctx.fillStyle = L.socketGem || L.gem;
     ctx.beginPath(); ctx.arc(hx + c * (len - 3), hy + s * (len - 3), .95, 0, Math.PI * 2); ctx.fill();
+  } else if (GUNS.has(w.type)) {                                                                  // small inlay on the frame, clear of the slide
+    const a = w.type === 'glock' ? 9.6 : w.type === 'revolver' ? -1.6 : 5, b = w.type === 'glock' ? .9 : w.type === 'revolver' ? -.8 : 0;
+    ctx.fillStyle = L.socketGem || L.gem; ctx.beginPath(); ctx.arc(hx + c * a + px * b, hy + s * a + py * b, .8, 0, Math.PI * 2); ctx.fill();
   } else { ctx.fillStyle = L.socketGem || L.gem; ctx.beginPath(); ctx.arc(hx + c * 4, hy + s * 4, w.type === 'wand' ? .9 : 1.3, 0, Math.PI * 2); ctx.fill(); }
   if (L.runes && !chain) {                                                                        // glowing runes on the damaging part
-    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = L.runeCol;
-    for (let i = 0; i < L.runes; i++) { const [x, y] = Z((i + .5) / L.runes); ctx.globalAlpha = .55 + .45 * Math.sin(t * .004 + i); ctx.fillRect(x - .9, y - .9, 1.8, 1.8); }
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    // engraved into the metal in the item's colour, never a white glow over the whole weapon
+    const gun = GUNS.has(w.type), n = gun ? Math.min(3, L.runes) : L.runes, top = gun ? (w.type === 'bazooka' ? 0 : -1.3) : 0, r = gun ? .45 : .6;
+    ctx.fillStyle = L.elCol ? L.elCol[0] : L.runeCol;
+    for (let i = 0; i < n; i++) { const g = GUN_LEN[w.type] * (.62 + .1 * i), [x, y] = gun ? [hx + c * g + px * top, hy + s * g + py * top] : Z((i + .5) / n); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
   }
   if(chain&&L.runes){const [x,y]=curve(1);ctx.fillStyle=L.runeCol;ctx.beginPath();ctx.arc(x,y,.8,0,Math.PI*2);ctx.fill();}
   const layers=[];
   if(L.el)layers.push({fx:L.el,col:L.elCol,sc:L.mix?.element||1});
   if(L.soul)layers.push({fx:soulElement(L.soulId),col:[L.soul,'#ffffff'],sc:L.mix?.soul||1});
   layers.sort((a,b)=>b.sc-a.sc);
-  for(let j=0;j<layers.length;j++){const {fx,col,sc}=layers[j],n=chain?1:ranged?4:5;
+  for(let j=0;j<layers.length;j++){const {fx,col,sc}=layers[j],gun=GUNS.has(w.type),n=chain?1:gun?2:ranged?3:4,small=chain?.65:gun?.55:.75,dim=chain?1:gun?.7:.6;
     if(fx==='lightning'){
       // One compact pulse at a time, moving from the grip toward the tip.
       // Separate phases preserve dual-element strength without a dense corona.
-      drawTravellingSpark(ctx,electricPath(w,ang,len,hx,hy,curve),t,sc,j+1,col[0]);continue;
+      drawTravellingSpark(ctx,electricPath(w,ang,len,hx,hy,curve),t,sc*(chain?1:gun?.55:.8),j+1,col[0]);continue;
     }
     ctx.save();ctx.globalCompositeOperation='lighter';
     for(let i=0;i<n;i++){const ph=(t*.002+i*.37+j*.43)%1,[x,y]=chain?curve(1):Z((i+.5)/n);
-      const side=layers.length>1?(j===0?-1:1):0,off=side*(chain?1.4:2.4);
-      elemBit(ctx,fx,col,x+px*off,y+py*off,ph,i+j*7,t,px,py,(chain?.65:1)*sc);}
+      const side=layers.length>1?(j===0?-1:1):0,off=side*(chain?1.4:gun?0:2.4);
+      elemBit(ctx,fx,col,x+px*off,y+py*off,ph,i+j*7,t,px,py,small*sc,dim);}
     ctx.restore();
   }
   ctx.restore();
@@ -539,7 +544,9 @@ function rangedGripPose(type, hx, hy, ang, pull, attacking) {
     case 'crossbow':
       return { near: at(0,1), far: at(8,1) };
     case 'glock':
-      return attacking ? { near: at(0,2), far: at(2,4) } : null;
+      return { near: at(...PISTOL_GRIP.glock), far: attacking ? at(-.2,6.6) : null };
+    case 'revolver':
+      return { near: at(...PISTOL_GRIP.revolver), far: null };
     case 'machinegun':
       return { near: at(0,3), far: at(11,1.8) };
     case 'rifle':
@@ -577,6 +584,9 @@ const READY_HOLD = {
   whip:    { hand:[5.5,3.4], ang:1.48, runAng:1.64 }, // handle hangs at the hip
   staff:   { hand:[8,6.5], ang:-.95, runAng:-1.02 },
   wand:    { hand:[8.8,-7.2], ang:-.76, runAng:-.58 },
+  // Pistols: low ready in front of the belt, barrel forward and the grip in the fist.
+  glock:   { hand:[11,-6.5], ang:.22, runAng:.12 },
+  revolver:{ hand:[11,-6.5], ang:.22, runAng:.12 },
 };
 // Carry inertia: horizontal/vertical wrist travel, angular sway, phase lag.
  // Heavy weapons are braced; light weapons counter-swing with the stride.
@@ -619,7 +629,7 @@ function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
     ctx.translate(tx,ty);ctx.rotate(ang);ctx.scale(1,EDGE);traceScythe(ctx,22,25);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-4.8,18.25,-22,25);ctx.stroke();ctx.restore();
     return { hx, hy };
   }
-  ctx.save();
+  ctx.save(); if (ctx.clay) ctx.globalCompositeOperation = 'lighter';   // light, not a grey film: the blade keeps its outline
   if (live || w.glow) {           // glow as a wide faint stroke (shadowBlur is very slow on iPhones)
     ctx.strokeStyle = w.glow || '#ffaa00'; ctx.globalAlpha *= live ? .35 : .22; ctx.lineWidth = live ? 9 : 6;
     ctx.beginPath(); ctx.moveTo(hx + c * 3, hy + s * 3); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke(); ctx.globalAlpha /= live ? .35 : .22;
@@ -1144,7 +1154,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const lead=grip?grip.near:[hx,hy], fitted=reachableHand(nearSh,lead);
   const adjustX=fitted[0]-lead[0],adjustY=fitted[1]-lead[1];
   hx+=adjustX;hy+=adjustY;
-  if(grip)grip={near:fitted,far:reachableSupport(ctx.clay?sprite.FAR_ROOT:farSh,fitted,[grip.far[0]+adjustX,grip.far[1]+adjustY])};
+  if(grip)grip={near:fitted,far:grip.far&&reachableSupport(ctx.clay?sprite.FAR_ROOT:farSh,fitted,[grip.far[0]+adjustX,grip.far[1]+adjustY])};
 
   // The chest is turned to the viewer: whichever grip is further back belongs to the weapon arm.
   if(ctx.clay&&grip?.far&&w.type!=='greatsword'&&(twoHand||w.type==='bow')&&grip.far[0]<grip.near[0]-1)grip={near:grip.far,far:grip.near};

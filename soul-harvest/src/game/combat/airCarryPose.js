@@ -13,8 +13,8 @@ const poses={
  crossbow:{hand:[7,-3],rise:.55,fall:.7,glide:.85},
  staff:{hand:[8,6.5],rise:-.95,fall:-1.02,glide:-1.06},
  wand:{hand:[6,-2],rise:-.76,fall:1.15,glide:1.6},
- glock:{hand:[6,0],rise:1.2,fall:1.3,glide:1.45},
- revolver:{hand:[6,0],rise:1.2,fall:1.3,glide:1.45},
+ glock:{hand:[9.5,-6],rise:.1,fall:.4,glide:.55},
+ revolver:{hand:[9.5,-6],rise:.1,fall:.4,glide:.55},
  machinegun:{hand:[7,-3],rise:.5,fall:.6,glide:.8},
  rifle:{hand:[7,-3],rise:.45,fall:.55,glide:.75},
  bazooka:{hand:[7,-5],rise:-.15,fall:-.1,glide:-.1}

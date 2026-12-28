@@ -20,7 +20,7 @@ export function travellingSpark(path,t,scale=1,seed=0){
 export function drawTravellingSpark(c,path,t,scale=1,seed=0,col='#ffe04a'){
  const spark=travellingSpark(path,t,scale,seed);if(!spark)return;
  const pts=spark.points,trace=()=>{c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
- c.save();c.globalCompositeOperation='source-over';c.lineCap='butt';c.lineJoin='miter';
+ c.save();c.globalCompositeOperation=c.clay?'lighter':'source-over';c.lineCap='butt';c.lineJoin='miter';
  c.strokeStyle=col;c.globalAlpha=spark.alpha*.23;c.lineWidth=2.6*scale;trace();
  c.globalAlpha=spark.alpha*.94;c.lineWidth=1.25*scale;trace();
  c.strokeStyle='#fffbd5';c.globalAlpha=spark.alpha*.75;c.lineWidth=.5*scale;trace();
@@ -36,7 +36,7 @@ export function lightningArc(c,x,y,tx,ty,t=0,seed=0,scale=1,alpha=1,col='#e5b93c
  const nx=-dy/L,ny=dx/L,n=Math.max(3,Math.min(12,Math.ceil(L/9))),tick=Math.floor(t/65),pts=[[x,y]];
  for(let i=1;i<n;i++){const u=i/n,j=(Math.sin(tick*2.13+seed*3.7+i*7.81)*.65+(i%2?1:-1)*.7)*Math.min(L*.18,6*scale);pts.push([x+dx*u+nx*j,y+dy*u+ny*j]);}pts.push([tx,ty]);
  const trace=p=>{c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
- c.save();c.globalCompositeOperation='source-over';c.lineCap='butt';c.lineJoin='miter';c.globalAlpha=alpha*.32;c.strokeStyle=col;c.lineWidth=4*scale;trace(pts);
+ c.save();c.globalCompositeOperation=c.clay?'lighter':'source-over';c.lineCap='butt';c.lineJoin='miter';c.globalAlpha=alpha*.32;c.strokeStyle=col;c.lineWidth=4*scale;trace(pts);
  c.globalAlpha=alpha*.95;c.lineWidth=1.65*scale;c.strokeStyle=col;trace(pts);
  c.globalAlpha=alpha*.8;c.lineWidth=.65*scale;c.strokeStyle='#fffbd5';trace(pts);
  c.globalAlpha=alpha*.9;c.strokeStyle=col;c.lineWidth=1.1*scale;
@@ -49,12 +49,13 @@ export function lightningArc(c,x,y,tx,ty,t=0,seed=0,scale=1,alpha=1,col='#e5b93c
 // the caller is in. Used on the held weapon (hero.js weaponExtras) and on projectiles (ranged.js drawShots).
 // ph: 0→1 life phase of this particle · i: its index · t: time in ms · (px, py): a unit vector across the weapon
 
-export function elemBit(ctx, fx, col, x, y, ph, i, t, px = 0, py = 1, sc = 1) {
-  if (fx === 'fire') { ctx.fillStyle = col[0]; ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.moveTo(x - 2.2 * sc, y); ctx.lineTo(x, y - (4 + ph * 7) * sc); ctx.lineTo(x + 2.2 * sc, y); ctx.fill(); }
-  else if (fx === 'ice') { ctx.strokeStyle = col[1]; ctx.globalAlpha = .5 + .5 * Math.sin(t * .006 + i * 2); ctx.lineWidth = 1; const r = 2.6 * sc; ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke(); }
-  else if(fx==='lightning'){const side=i%2?1:-1;lightningArc(ctx,x-px*4*sc,y-py*4*sc,x+(px*11*side-py*7)*sc,y+(py*11*side+px*7)*sc,t,i,sc,.92,col[0]);}
-  else if (fx === 'poison' || fx === 'blood') { const op = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = fx === 'blood' ? '#d01020' : col[0]; ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.arc(x, y + ph * 9 * sc, 1.5 * sc, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = op; }
-  else if (fx === 'holy') { ctx.fillStyle = col[1]; ctx.globalAlpha = .5 + .5 * Math.sin(t * .005 + i); ctx.beginPath(); ctx.arc(x, y, 2 * sc, 0, Math.PI * 2); ctx.fill(); }
-  else if (fx === 'dark') { const op = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(40,0,70,.5)'; ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.arc(x, y - ph * 6 * sc, (2 + ph * 2) * sc, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = op; }
-  else { ctx.fillStyle = col[0]; ctx.globalAlpha = (1 - ph) * .9; ctx.beginPath(); ctx.arc(x + Math.sin(t * .004 + i) * 2, y - ph * 8 * sc, 1.6 * sc, 0, Math.PI * 2); ctx.fill(); }   // soul wisps
+// a: overall strength, so the held weapon keeps its own shape under the effect
+export function elemBit(ctx, fx, col, x, y, ph, i, t, px = 0, py = 1, sc = 1, a = 1) {
+  if (fx === 'fire') { ctx.fillStyle = col[0]; ctx.globalAlpha = (1 - ph) * a; ctx.beginPath(); ctx.moveTo(x - 2.2 * sc, y); ctx.lineTo(x, y - (4 + ph * 7) * sc); ctx.lineTo(x + 2.2 * sc, y); ctx.fill(); }
+  else if (fx === 'ice') { ctx.strokeStyle = col[1]; ctx.globalAlpha = (.5 + .5 * Math.sin(t * .006 + i * 2)) * a; ctx.lineWidth = 1; const r = 2.6 * sc; ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke(); }
+  else if(fx==='lightning'){const side=i%2?1:-1;lightningArc(ctx,x-px*4*sc,y-py*4*sc,x+(px*11*side-py*7)*sc,y+(py*11*side+px*7)*sc,t,i,sc,.92*a,col[0]);}
+  else if (fx === 'poison' || fx === 'blood') { const op = ctx.globalCompositeOperation; ctx.globalCompositeOperation=ctx.clay?'lighter':'source-over'; ctx.fillStyle = fx === 'blood' ? '#d01020' : col[0]; ctx.globalAlpha = (1 - ph) * a; ctx.beginPath(); ctx.arc(x, y + ph * 9 * sc, 1.5 * sc, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = op; }
+  else if (fx === 'holy') { ctx.fillStyle = col[1]; ctx.globalAlpha = (.5 + .5 * Math.sin(t * .005 + i)) * a; ctx.beginPath(); ctx.arc(x, y, 2 * sc, 0, Math.PI * 2); ctx.fill(); }
+  else if (fx === 'dark') { const op = ctx.globalCompositeOperation; ctx.globalCompositeOperation=ctx.clay?'lighter':'source-over'; ctx.fillStyle = ctx.clay ? col[0] : 'rgba(40,0,70,.5)'; ctx.globalAlpha = (1 - ph) * a; ctx.beginPath(); ctx.arc(x, y - ph * 6 * sc, (2 + ph * 2) * sc, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = op; }
+  else { ctx.fillStyle = col[0]; ctx.globalAlpha = (1 - ph) * .9 * a; ctx.beginPath(); ctx.arc(x + Math.sin(t * .004 + i) * 2, y - ph * 8 * sc, 1.6 * sc, 0, Math.PI * 2); ctx.fill(); }   // soul wisps
 }

@@ -54,7 +54,7 @@ import { item, ITEMS, resolveLoadout, DEFAULT_LOADOUT } from '../gear.js';
 import { LAB, LAB_FUNDS, labRankCount } from './lab.js';
 import { admin } from './admin.js';
 import { onKill } from '../loot/effects.js';
-import { itemLook } from '../loot/itemLook.js';
+import { itemLook, elementBlade } from '../loot/itemLook.js';
 import {guardianFromMarble,guardianBaseChance} from '../loot/guardianSouls.js';
 import { AFFIXES, AMMO, ELEMENTS, EMPTY_BASES, FAMILY, GEMS, RARITY, SOUL_FX, WORLD_BASES, ammoCost, baseItem, craftCost, endgamePlan, endgameOptions, enchantItem, gemName, infuseCost, itemBonus, itemCard, itemColor, itemName, itemStats, normalizeItem, gearLevel, canEquipItem, equippedSets, regionalSetDrop, setFor, reforgeItem, rollGem, rollItem, salvageValue, slotOf, upgradeItem } from '../loot/items.js';
 import { PAYLOAD_TXT, SHAPE_TXT, WSOUL_COL, wsoulCost, weaponSoulReady } from '../loot/soulweapon.js';
@@ -1214,7 +1214,7 @@ export function applyInstances(kit) {
  return applyEquippedInstances(kit,world.prog,player.level,rankOf,(kit,inst,soulOnly)=>{
     if (!soulOnly) {                                                   // the held weapon shows its element / rarity / special (itemArt.js draws the same)
       const el = (inst.elem && WEAPON_LOOK[inst.elem.t]) || WEAPON_LOOK[SPECIAL_LOOK[inst.special]], ri = RARITY[inst.rarity].i, w0 = kit.gear.weapon;
-      kit.gear = { ...kit.gear, weapon: { ...w0, look: itemLook(inst,inst.soul?Math.max(1,rankOf(inst.soul)):1), ...(el || ri >= 3 ? { blade: el ? el[0] : w0.blade, glow: el ? el[1] : (w0.glow || RARITY[inst.rarity].col), trail: el ? [el[1], '#ffffff'] : w0.trail } : {}) } };   // its own details, drawn in the hand (hero.js weaponExtras)
+      kit.gear = { ...kit.gear, weapon: { ...w0, look: itemLook(inst,inst.soul?Math.max(1,rankOf(inst.soul)):1), ...(el || ri >= 3 ? { blade: el ? elementBlade(w0.blade, el[0], w0.type) : w0.blade, glow: el ? el[1] : (w0.glow || RARITY[inst.rarity].col), trail: el ? [el[1], '#ffffff'] : w0.trail } : {}) } };   // its own details, drawn in the hand (hero.js weaponExtras)
     }
     else {const col=WSOUL_COL[inst.soul],w=kit.gear.weapon,L=w.look,dominant=L?.mix&&L.mix.element>L.mix.soul?L.elCol[0]:col;kit.gear={...kit.gear,weapon:{...w,glow:dominant,trail:[dominant,'#ffffff']}};
 
