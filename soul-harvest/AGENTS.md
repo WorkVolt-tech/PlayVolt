@@ -568,4 +568,4 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 - `drawHero` takes an optional `trail(front)` layer so swings stay see-through and are not outlined. Without it, drawing is unchanged (`weaponAnimationCanvas.mjs`).
 - Cost rules: never read back from a GPU canvas per frame; glows painted inside a sprite use a CPU copy (`paintingSprite()` in `glow`). Enemies reuse a finished sprite for 2 ticks (3-4 on slow devices), but a state, turn or flash change redraws at once. Add any new visible enemy state to that key.
 - `enemyBox` must contain the longest weapon or limb. `?classic=1` shows the old smooth drawing for comparison.
-- `browserStartup.mjs` now publishes its failure as a GitHub annotation, because the CI-only failure at that step has not been reproduced locally (also passes at 3x, 5x and 8x CPU slowdown).
+- `browserStartup.mjs` now publishes its failure as a GitHub annotation, which located the CI-only failure: `WorldPanel` auto-fit ran after the filtered map was committed, so the map briefly had the old zoom. Auto-fit is now a layout effect.

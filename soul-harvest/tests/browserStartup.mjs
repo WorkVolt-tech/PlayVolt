@@ -160,7 +160,13 @@ try{
  assert.ok(paths.includes('sanc1|sanc3')&&paths.includes('sanc1|sanc3|shortcut'));
  await mapDialog.locator('[data-area="crypt2"]').dispatchEvent('click');
  await page.waitForFunction(()=>document.querySelector('.wm-exits-head b')?.textContent==='Bone Pit');
- await mapDialog.getByRole('button',{name:'Direct paths only',exact:true}).click();
+ // The filtered map is refitted in the same step, never shown at the previous zoom first.
+ const refit=await mapDialog.getByRole('button',{name:'Direct paths only',exact:true}).evaluate(async button=>{
+  const width=()=>Number(document.querySelector('.wm-svg').getAttribute('width'));
+  button.click();await 0;await 0;const first=width();
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return {first,settled:width()};
+ });
+ assert.ok(Math.abs(refit.first-refit.settled)<1,'map refit '+JSON.stringify(refit));
  assert.deepEqual((await mapDialog.locator('[data-area]').evaluateAll(rows=>rows.map(r=>r.dataset.area))).sort(),['crypt1','crypt2','crypt_sentinel','swamp1']);
  // Zoom out, zoom in, fit all areas, and confirm every real door side from the SVG.
  const mapSvg=mapDialog.locator('.wm-svg');

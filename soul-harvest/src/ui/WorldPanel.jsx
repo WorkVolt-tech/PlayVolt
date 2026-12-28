@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect,useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {EquipmentTile} from './EquipmentPicker.jsx';
 import {itemArt} from './itemArt.js';
 
@@ -43,7 +43,8 @@ function WorldMap({world,room}){
  function goRegion(name){setRegion(name);setAll(false);setDirect(false);setDetails(false);setAutoFit(true);setSelectedMap((here?.region===name?here:info.maps.find(m=>m.region===name))?.id);}
  function fitMap(){setAll(true);setDirect(false);setAutoFit(true);setDetails(false);}
  function zoomTo(value){const el=box.current;if(!el)return;const next=Math.max(.025,Math.min(2.5,value));if(next===zoom)return;setAutoFit(false);zoomAnchor.current={x:(el.scrollLeft+el.clientWidth/2)/zoom,y:(el.scrollTop+el.clientHeight/2)/zoom};setZoom(next);}
- useEffect(()=>{const el=box.current;if(!el||!autoFit)return;const fit=()=>{const scale=Math.max(.025,Math.min(1.25,(el.clientWidth-6)/W,(el.clientHeight-6)/H));setZoom(scale);el.scrollLeft=0;el.scrollTop=0;};fit();const observer=new ResizeObserver(fit);observer.observe(el);return()=>observer.disconnect();},[autoFit,W,H]);
+ // Before paint: a filter that changes the map's size must not show one frame at the old zoom.
+ useLayoutEffect(()=>{const el=box.current;if(!el||!autoFit)return;const fit=()=>{const scale=Math.max(.025,Math.min(1.25,(el.clientWidth-6)/W,(el.clientHeight-6)/H));setZoom(scale);el.scrollLeft=0;el.scrollTop=0;};fit();const observer=new ResizeObserver(fit);observer.observe(el);return()=>observer.disconnect();},[autoFit,W,H]);
  useEffect(()=>{const el=box.current,a=zoomAnchor.current;if(el&&a){el.scrollLeft=a.x*zoom-el.clientWidth/2;el.scrollTop=a.y*zoom-el.clientHeight/2;zoomAnchor.current=null;}if(focusRequest.current){center(focusRequest.current);focusRequest.current=null;}},[zoom,selectedMap,region,direct,all]);
  useEffect(()=>{const el=box.current;if(!el)return;const wheel=e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoomTo(zoom*Math.exp(-e.deltaY*.006));}};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel);},[zoom]);
  const connected=e=>e.from===selected?.id||e.to===selected?.id;
