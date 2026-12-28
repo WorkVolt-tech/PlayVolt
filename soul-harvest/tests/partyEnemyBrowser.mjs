@@ -3,12 +3,17 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
-const records=new Map(),seenHits=new Set(),errors=[],requests=[];let unavailable=false,leader='a';const joined=new Set();
+const records=new Map(),seenHits=new Set(),errors=[],requests=[];let unavailable=false,leader='a',huntEnabled=false;const joined=new Set(),huntReads=new Set();
+const huntId=id=>'00000000-0000-0000-0000-00000000000'+id;
 async function client(id){
  const c=await browser.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'}),p=await c.newPage();
  p.on('pageerror',e=>errors.push(e.message));await p.route('https://**/*',r=>r.abort());
  await p.exposeFunction('__partyEnemyAuditRPC',(name,args)=>{
   if(name==='soul_harvest_sync_pose'){joined.add(id);return {data:{party:'room-fixture',peers:[]},error:null};}
+  if(name==='soul_harvest_campaign_hunt_claims'){
+   huntReads.add(id);assert.deepEqual(args.ids,[huntId(id)]);
+   return {data:[{id:huntId(id),context:{journey:0,quests:['ober']}}],error:null};
+  }
   if(name!=='soul_harvest_combat_sync')throw Error('Unexpected RPC '+name);
   requests.push({id,map:args.map_in,seeds:args.seeds_in.length,hits:args.hits_in.length});
   if(unavailable)return {data:null,error:null};
@@ -23,7 +28,7 @@ async function client(id){
    const row=rows.get(hit.key);
    if(row&&row.generation===hit.generation&&row.hp>0&&!seenHits.has(hit.id)){seenHits.add(hit.id);row.hp=Math.max(0,row.hp-hit.damage);}
   }
-  return {data:{party:'room-fixture',leader:id===leader,size:joined.size,enemies:[...rows.values()],attacks:[],xpClaims:[]},error:null};
+  return {data:{party:'room-fixture',leader:id===leader,size:joined.size,enemies:[...rows.values()],attacks:[],xpClaims:huntEnabled&&args.map_in==='keep1'&&rows.get('s2')?.hp===0?[{id:huntId(id),map:'keep1',enemy:'s2',xp:10,generation:0,loot:{}}]:[]},error:null};
  });
  await p.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
  await p.getByRole('button',{name:'Play as guest',exact:true}).click();
@@ -58,6 +63,26 @@ try{
  for(const p of four)await until(p,key=>window.soulHarvest.debug.game.enemies.filter(e=>e.partyKey===key&&!e.dead&&e.sharedGeneration===1).length===1,key);
  for(const p of four)assert.deepEqual(await actors(p),await actors(a));
  console.log('FOUR_PLAYER_ORDINARY_COOP '+JSON.stringify({clients:4,fourthSeatKill:true,sharedRespawn:true,fixtureTransport:true}));
+ // Shared hunt enrollment uses owned receipt context, never copies the host save.
+ huntEnabled=true;
+ for(const [i,p] of four.entries())await p.evaluate(i=>{
+  const d=window.soulHarvest.debug;d.loadMap('keep1');d.player.iframes=1e6;
+  const q=d.world.prog;q.journey=0;q.quests=i===0?{ober:'active'}:i===2?{ober:'done'}:{};q.qkills={ober:i===0?2:i===2?6:0};
+ },i);
+ for(const p of four)await until(p,()=>window.__partyEnemyAuditStatus?.startsWith('Shared enemies')&&window.soulHarvest.debug.game.enemies.some(e=>e.partyKey==='s2'&&!e.dead&&e.sharedManaged));
+ await d.evaluate(()=>window.soulHarvest.debug.game.enemies.find(e=>e.partyKey==='s2').hit(10000));
+ for(const [i,p] of four.entries())await until(p,({i,id})=>{const q=window.soulHarvest.debug.world.prog;return q.flags['shared_progress_'+id]&&q.qkills.ober===[3,1,6,1][i];},{i,id:huntId('abcd'[i])});
+ await b.waitForTimeout(500);
+ for(const [i,p] of four.entries()){
+  const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('soulHarvest.save.v1')));
+  assert.equal(saved.qkills.ober,[3,1,6,1][i]);
+  assert.equal(saved.quests.ober,i===2?'done':'active');
+ }
+ assert.equal(huntReads.size,4);
+ console.log('FOUR_PLAYER_SHARED_HUNT '+JSON.stringify({credits:[3,1,6,1],personalSaves:true,replaySafe:true,fixtureTransport:true}));
+ huntEnabled=false;
+ for(const p of four)await p.evaluate(()=>window.soulHarvest.debug.loadMap('road1'));
+ for(const p of four)await until(p,()=>window.__partyEnemyAuditStatus?.startsWith('Shared enemies'));
  await c.context().close();await d.context().close();joined.delete('c');joined.delete('d');
  // Transfer encounter ownership without generating a second roster.
  leader='b';for(const p of [a,b])await until(p,expected=>window.__partyEnemyAuditStatus?.includes(expected),p===b?'encounter host':'following encounter');

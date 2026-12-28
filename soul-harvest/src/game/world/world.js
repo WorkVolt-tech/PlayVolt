@@ -1,3 +1,4 @@
+import {creditOrdinaryHunt} from '../partyCampaignHunts.js';
 import {soulDropChance} from '../loot/soulDropRules.js';
 import {equipmentDropChance} from '../loot/equipmentDropRules.js';
 import {uniqueGear,selectGuardianUnique} from '../loot/uniqueGear.js';
@@ -623,13 +624,8 @@ export function grantSharedProgress(claim,party=null){
  }
  const match=/^s(\d+)$/.exec(claim.enemy||'');
  if(match){
-  const i=Number(match[1]),sp=m.spawns?.[i];if(!sp)return false;
-  const type=regionalEnemy(m.region,sp.t,i),t=ET[type];
-  p.flags[key]=true;
-  for(const [qid,q] of Object.entries(QUESTS))if(q.kind==='hunt'&&p.quests[qid]==='active'&&(type===q.type||t?.base===q.type||t?.hurtId===q.type)){
-   p.qkills[qid]=Math.min(q.count,(p.qkills[qid]||0)+1);
-   notif(q.name+': '+p.qkills[qid]+'/'+q.count);
-  }
+  const credits=creditOrdinaryHunt(p,claim);if(!credits)return false;
+  for(const q of credits){if(q.joined)notif('Party quest accepted: '+QUESTS[q.id].name);notif(QUESTS[q.id].name+': '+q.count+'/'+q.total);}
   const r=m.region;if(TRIALS[r]&&!p.flags['trial_'+r])p.kills[r]=(p.kills[r]||0)+1;
   trackCache=null;checkTrials();save();return true;
  }
