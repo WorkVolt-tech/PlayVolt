@@ -566,7 +566,7 @@ function nearGripArm(ctx, sh, hand, sleeve, glove, headY) {
 // all three ride over the shoulder: main hand in front of the chest, the weapon lying back over the shoulder; g2 = second hand along it
 const HOLD = { greatsword: { hand: [7.2, -8.6], ang: -2.3, g2: -5 }, scythe: { hand: [7.6, -8.2], ang: -2.25, g2: -8 }, axe: { hand: [7.6, -8.2], ang: -2.3, g2: -7 },
   // Spear stays at chest height and is levelled in front, both hands on the shaft, while running; staff rests near the hip (without changing firing aim).
-  spear: { hand: [8, -5.5], ang: -1.42, g2: -9, runHand: [11, -4.5], runAng: -.5 },  staff: { hand: [8, 6.5], ang: -.95 } };
+  spear: { hand: [8, -5.5], ang: -1.42, g2: -9, runHand: [14.5, -5], runAng: -.5 },  staff: { hand: [8, 6.5], ang: -.95 } };
 // Reference-based ready poses. These change only visual resting/running
 // transforms, not the attack angles, collision reach or weapon geometry.
 // Coordinate units match the existing hero rig (+x forward, +y downward).
@@ -1201,15 +1201,35 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
       drawHeldBlade(ctx,w,hand[0],hand[1],oa,OFF_DAGGER,offAng!==null&&offLive);
     }
   });
+  const spellArm = layer => {
+  if (casting) {
+    const pose = p.hang ? { a: -1.05, reach: 13, hand: 'claw', glow: 0 } : (p.castForm ? formPose(p.castForm, 1 - Math.max(0, p.castT) / CAST_MS, ease) : castPose(p.castId, 1 - Math.max(0, p.castT) / CAST_MS));   // hanging: the off hand grips the ledge
+    const sh = [.5, -11.6], hand = [sh[0] + Math.cos(pose.a) * pose.reach, sh[1] + Math.sin(pose.a) * pose.reach];
+    if (layer !== 'front') { armTo(ctx, sh, hand, W ? sleeve : shade(chest.body, 1.45), W ? glove : gear.hands.color, 3.6, true); gesture(ctx, hand, pose, W ? glove : gear.hands.color); }
+    if (layer === 'back') return;                                             // the spell light is added in front later
+    if (!W) (() => {                                                          // spell light in the hand
+      const k = pose.glow, r = 3 + k * 5, col = p.castCol || '#ffffff', gx = hand[0] + Math.cos(pose.a) * 2.5, gy = hand[1] + Math.sin(pose.a) * 2.5;
+      if (k <= 0) return;
+      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r * 2.2);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(.3, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, r * 2.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    })();
+  }
+  };
   // BACK LAYER: the support arm is physically behind the body and head.
+  // This holds for everything the far arm does: gripping, punching, casting and wall contact.
   // Do not draw it again in the foreground. Mirroring the sprite preserves depth.
   const supportArm = () => armTo(ctx, sprite.FAR_ROOT, grip.far, shade(chest.body, .8), shade(gear.hands.color, .85), 3.4, false);
-  if (ctx.clay && grip?.far) { /* drawn in front of the turned chest, below */ }
+  if (ctx.clay && casting) upper(() => spellArm('back'));
+  if (ctx.clay && offFront && !casting) farArm(true);
+  else if (ctx.clay && grip?.far) upper(supportArm);
   else if (grip && grip.far) upper(() => {
     armTo(ctx, farSh, grip.far, W ? sleeve : shade(chest.body, .65),
       W ? glove : shade(gear.hands.color, .7), 3.4, false, tuckedElbow(farSh, grip.far, false, headY));
   });
   else if (!wall && !casting && !offFront) farArm(false);
+
+  if (wall && ctx.clay) upper(() => armTo(ctx,[FAR_SHOULDER.x+2,-11.6],wall.hand,W?sleeve:shade(sleeve,.8),W?glove:shade(glove,.85),3.5,false,[2.8,-1.5]));
 
   const hipX=wall?-2:3*(1-.55*motionMix);                       // near leg behind, far leg ahead: they never cross at rest
   leg(ctx, [hipX+(combatPose?.hipX||0), 4.6 - LIFT + cr * 11.5 + hipBob+(combatPose?.hipY||0)], [f2[0] - (wall ? 1 : 0), f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9, null, pitch2);
@@ -1254,27 +1274,10 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     } else armTo(ctx, nearSh, [hx, hy], W ? sleeve : shade(sleeve, 1.25), glove, 3.8);
   }
   };
-  const spellArm = () => {
-  if (casting) {
-    const pose = p.hang ? { a: -1.05, reach: 13, hand: 'claw', glow: 0 } : (p.castForm ? formPose(p.castForm, 1 - Math.max(0, p.castT) / CAST_MS, ease) : castPose(p.castId, 1 - Math.max(0, p.castT) / CAST_MS));   // hanging: the off hand grips the ledge
-    const sh = [.5, -11.6], hand = [sh[0] + Math.cos(pose.a) * pose.reach, sh[1] + Math.sin(pose.a) * pose.reach];
-    (() => { armTo(ctx, sh, hand, W ? sleeve : shade(chest.body, 1.45), W ? glove : gear.hands.color, 3.6, true); gesture(ctx, hand, pose, W ? glove : gear.hands.color); })();
-    if (!W) (() => {                                                          // spell light in the hand
-      const k = pose.glow, r = 3 + k * 5, col = p.castCol || '#ffffff', gx = hand[0] + Math.cos(pose.a) * 2.5, gy = hand[1] + Math.sin(pose.a) * 2.5;
-      if (k <= 0) return;
-      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r * 2.2);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(.3, col); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, r * 2.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    })();
-  }
-  };
   // A raised arm passes behind the head, so aiming up or hanging never hides the face.
-  if (ctx.clay && grip?.far) supportArm();
   const raised = ctx.clay && !boxGuard && (grip ? grip.near : [hx,hy])[1] < -14.5 && (grip ? grip.near : [hx,hy])[0] > -2;
-  const crossBehind = ctx.clay && offFront && !casting;              // same for a cross or uppercut from the far fist
-  if (crossBehind) farArm(true, null, true);
   if (raised) weaponArm();
-  if (ctx.clay && p.hang) spellArm();
+  if (ctx.clay && p.hang) spellArm('front');
   if (ctx.clay && !W) sprite.head(ctx, headY + (combatPose?.head || 0), tilt, p.animT, hairSway);
   else headSpace(() => {
     if (!W) {ctx.save();ctx.translate(0,headY+(combatPose?.head||0));hairBack(ctx,look,head.kind,hairSway);ctx.restore();}
@@ -1289,7 +1292,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   });
 
   // spell arm: the off hand swings to the front of the body, reaches out fully and makes the skill's gesture
-  if (!(ctx.clay && p.hang)) spellArm();
+  if (!(ctx.clay && p.hang)) spellArm(ctx.clay ? 'front' : null);
 
   if (!(p.atk && p.atk.def.off) && !sp && w.type !== 'whip') slashTrail(trail ? trail(true) : ctx, p, w, ang, len, SHOULDER, reachAt(ang), ext);   // a spin draws its own ring
   if (offAng !== null) slashTrail(trail ? trail(true) : ctx, p, w, offAng, OFF_DAGGER, FAR_SHOULDER, reachAt(offAng, HIT_FAR_ARM), offExt);
@@ -1306,12 +1309,12 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   // point different ways, so the long arm doesn't fling the hands over the head).
   //   greatsword: on the shoulder · scythe: diagonal, blade up and forward · axe: low across the body, head down
   if (!raised) weaponArm();
-  if (wall) {
+  if (wall && !ctx.clay) {
     const sh=[FAR_SHOULDER.x+2,-11.6];
     // Free palm stays on the wall; the other hand keeps the weapon away from the surface.
     armTo(ctx,sh,wall.hand,W?sleeve:shade(sleeve,.9),glove,3.5,false,[2.8,-1.5]);
   }
-  if (!casting && offFront && !crossBehind) farArm(true);
+  if (!casting && offFront && !ctx.clay) farArm(true);
   if (!W && w.type === 'gauntlets') pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
   if (ctx.clay && !W) sprite.locks(ctx, headY + (combatPose?.head || 0), hairSway * .65);
   else if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY+(combatPose?.head||0)); hairOverHood(ctx, look,hairSway*.65); });

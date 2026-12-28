@@ -7,7 +7,7 @@ const poses={
  greatsword:{hand:[7.2,-8.6],rise:-2.3,fall:-2.3,glide:-2.3},
  scythe:{hand:[7.6,-8.2],rise:-2.25,fall:-2.25,glide:-2.25},
  axe:{hand:[7.6,-8.2],rise:-2.3,fall:-2.3,glide:-2.3},
- spear:{hand:[10,-3],rise:-.75,fall:-.2,glide:-.3},
+ spear:{hand:[13.5,-3.5],rise:-.75,fall:-.2,glide:-.3},
  whip:{hand:[5.5,3.4],rise:1.48,fall:1.64,glide:1.9},
  bow:{hand:[6,0],rise:1.05,fall:1.3,glide:1.3},
  crossbow:{hand:[7,-3],rise:.55,fall:.7,glide:.85},
