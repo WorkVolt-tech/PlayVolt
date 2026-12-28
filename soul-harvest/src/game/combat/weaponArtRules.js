@@ -20,6 +20,7 @@ export const ARTS = {
 };
 
 const noop=()=>{};
+import {drawConfirmedArt} from './artVisuals.js';
 export function createWeaponArtRules({player,weaponType,family,ks=()=>({}),targets,schedule,addFx,missile,knock,ammoHit,classSoul,ctx=null,shake={t:0},addPart=noop,floatTxt=noop,worldToScreen=x=>x,glow=noop,random=Math.random,active=()=>!player.dead&&player.connected!==false,isCurrent=e=>!e.dead&&!e.hidden,ghost=g=>player.ghosts.push(g)}){
 const artReach=()=>(ARTS[weaponType()]||ARTS.sword).reach;
 // ── helpers ──
@@ -32,20 +33,19 @@ const closestTo = (list, x) => list.slice().sort((a, b) => Math.abs(a.wx - x) - 
 function hasTarget(mode, R) { const x = player.x, y = player.y; return mode === 'area' ? around(x, y, R || 160).length > 0 : ahead(x, y, player.dir, artReach(), 110).length > 0; }
 
 function fx(ms, draw,visual=null) { addFx({ t: 0,visual:visual?{...visual,ms}:null, update(dt) { this.t += dt; return this.t < ms; }, draw() { draw(this.t / ms); } }); }
-function slash(x, y, dir, R, col, a0 = -1.1, a1 = 1.0, ms = 240, w = 6) {
-  fx(ms, k => { const sx = worldToScreen(x); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = w * (1 - k * .5);
-    ctx.beginPath(); if (dir > 0) ctx.arc(sx, y, R, a0, a1); else ctx.arc(sx, y, R, Math.PI - a1, Math.PI - a0); ctx.stroke(); ctx.restore(); },{kind:'slash',x,y,dir,R,col,a0,a1,w});
-}
-function thrust(x, y, dir, len, col, ms = 200) {
-  fx(ms, k => { const sx = worldToScreen(x), e = len * Math.min(1, k * 3); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx + dir * e, y); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(sx + dir * (e + 10), y); ctx.lineTo(sx + dir * e, y - 5); ctx.lineTo(sx + dir * e, y + 5); ctx.fill(); ctx.restore(); },{kind:'thrust',x,y,dir,len,col});
-}
-function ringFx(x, y, R, col, ms = 360, flat = .4) {
-  fx(ms, k => { const sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 5 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(sx, y, 8 + k * R, (8 + k * R) * flat, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); },{kind:'ring',x,y,R,col,flat});
-}
-function tracer(x0, y0, x1, y1, col, ms = 110) {
-  fx(ms, k => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(worldToScreen(x0), y0); ctx.lineTo(worldToScreen(x1), y1); ctx.stroke(); ctx.restore(); },{kind:'tracer',x0,y0,x1,y1,col});
-  addPart(x0, y0, '#fff2b0', 2, 2);
+const drawArt = v => fx(v.ms, k => drawConfirmedArt(ctx, { ...v, t: k * v.ms }, worldToScreen), v);
+function slash(x, y, dir, R, col, a0 = -1.1, a1 = 1.0, ms = 240, w = 6) { drawArt({ kind: 'slash', x, y, dir, R, col, a0, a1, w, ms }); }
+function thrust(x, y, dir, len, col, ms = 200) { drawArt({ kind: 'thrust', x, y, dir, len, col, ms }); }
+function ringFx(x, y, R, col, ms = 360, flat = .4) { drawArt({ kind: 'ring', x, y, R, col, flat, ms }); }
+function tracer(x0, y0, x1, y1, col, ms = 110) { drawArt({ kind: 'tracer', x: x0, y: y0, x0, y0, x1, y1, col, ms }); addPart(x0, y0, '#fff2b0', 2, 2); }
+// impact spark where a skill connects: white star, coloured rays thrown away from the caster
+function hitSpark(x, y, col, dir) {
+  if (!ctx) return;
+  const seed = Math.floor(random() * 6283) / 1000;
+  fx(170, k => { const sx = worldToScreen(x), q = 1 - k, r = 6 + 22 * (1 - q * q); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.strokeStyle = col; for (let i = 0; i < 6; i++) { const a = seed + i * 1.047, push = Math.cos(a) * dir > 0 ? 1.35 : .8; ctx.globalAlpha = q; ctx.lineWidth = 2.5 * q + .5;
+      ctx.beginPath(); ctx.moveTo(sx + Math.cos(a) * r * .35, y + Math.sin(a) * r * .35); ctx.lineTo(sx + Math.cos(a) * r * push, y + Math.sin(a) * r * push); ctx.stroke(); }
+    ctx.globalAlpha = q; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(sx, y, Math.max(.5, 5 * q), 0, Math.PI * 2); ctx.fill(); ctx.restore(); });
 }
 // a projectile drawn as an arrow, bolt, bullet, rocket, orb, axe or spark
 function shot(o) {
@@ -159,6 +159,7 @@ function art(o, run) {
     if (push && !e.isBoss) knock(e, Math.sign(e.wx - player.x) || player.dir, kb(push));
     if (load && got) ammoHit({ ammo: load }, e, got);          // special ammo rides on firearm arts
     if (!soulDone && got) { soulDone = true; classSoul(e, o.D * .3); }   // the weapon's infused soul, once per cast
+    if (got) hitSpark(e.wx, e.y - 8, o.col, Math.sign(e.wx - player.x) || player.dir);
     if (o.onHit) o.onHit(e, got, m);
     return got;
   } };
