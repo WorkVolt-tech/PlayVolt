@@ -133,7 +133,7 @@ class Clay{
       if(c<2)continue;let k=0,l=0;
       for(let n=0;n<c;n++){const x=XS[n];if(!k)l=x;k+=XD[n];if(!k){const a=Math.max(0,Math.round(l)),b=Math.min(w-1,Math.max(Math.round(x)-1,Math.round(l)));for(let q=a;q<=b;q++)hit(y*w+q,q,y,a,b);}}
     }}
-  // Size of a shape however it is turned or placed. Counting its pixels made small parts of a fine
+  // Size of a shape however it is turned or placed. Counting its pixels made small parts of a
   // figure switch between flat and rounded shading from one frame to the next.
   extent(path){let sum=0;for(const s of path){let a=0;for(let i=0,n=s.length;i<n;i+=2){const j=(i+2)%n;a+=s[i]*s[j+1]-s[j]*s[i+1];}sum+=Math.abs(a)/2;}
     const m=this.m;return sum*this.k*this.k/(Math.abs(m[0]*m[3]-m[1]*m[2])||1);}
@@ -142,7 +142,7 @@ class Clay{
     this.mask(path,(i,x,y)=>{if(M[i])return;M[i]=1;px.push(i);if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;});
     const n=px.length;if(!n)return;this.grow(x0,y0,x1,y1);
     const c=parseColour(col),dark=c[0]*.3+c[1]*.59+c[2]*.11<27;
-    const z=this.k*this.k,size=this.k>1?this.extent(path):n;if(size<=16*z||dark){const r=rampOf(col,false,true),own=size>60*z?++this.part:0;for(const i of px){M[i]=0;R[i]=r;S[i]=2*this.q;I[i]=own||I[i]||1;}if(!this.part)this.part=1;return;}
+    const z=this.k*this.k,size=this.extent(path);if(size<=16*z||dark){const r=rampOf(col,false,true),own=size>60*z?++this.part:0;for(const i of px){M[i]=0;R[i]=r;S[i]=2*this.q;I[i]=own||I[i]||1;}if(!this.part)this.part=1;return;}
     const r=rampOf(col),id=++this.part,B=Math.max(2,Math.min(15*this.k,Math.min(x1-x0,y1-y0)*.5+1)),N=this.n,face=this.m[0]*this.m[3]-this.m[1]*this.m[2]<0?-1:1;
     for(const i of px){UP[i]=i>=w&&M[i-w]?Math.min(254,UP[i-w]+1):0;}
     for(let k=n-1;k>=0;k--){const i=px[k];DN[i]=M[i+w]?Math.min(254,DN[i+w]+1):0;}

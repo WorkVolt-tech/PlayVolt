@@ -1,7 +1,8 @@
 import {combatTargets,damageSoldier,summonEnemyTarget} from '../combat/summons.js';
 import {enemyWindupVisible} from '../combat/sharedBossRules.js';
 import { overLevelXP } from '../combat/playerLevelRules.js';
-import {createPixelCache,inView} from '../core/visualBudget.js';
+import {inView} from '../core/visualBudget.js';
+import {glow} from '../core/glow.js';
 import {eliteMutationAt,elementalEnemyType,vampiricRecovery,createAdaptiveAttacks} from '../combat/eliteEnemyRules.js';
 import {reactEnemy,stepEnemyState,enemyWaveContact} from '../combat/enemyStateRules.js';
 import {walkEnemy,patrolEnemy,driftEnemy,climbEnemy,moveEnemy} from '../combat/enemyMovementRules.js';
@@ -13,7 +14,8 @@ import { enemyStats, enemyIncomingDamage } from '../combat/enemyRules.js';
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
 import { ptsHitRect, sweep } from '../combat/blade.js';
 import { dizzy, startClash, swingsMeet } from '../combat/clash.js';
-import {paintingSprite,pixelSprite,poseTurn,enemyBox} from '../core/pixelSprite.js';
+import {carry} from './enemyMotion.js';
+import {pixelSprite,poseTurn,enemyBox} from '../core/pixelSprite.js';
 import { GROUND, MAP_H, S, VW, VH, cam, WORLD_W, ctx, enemyShots, shake } from '../core/state.js';
 import { addPart, flash, notif, rectsOverlap, worldToScreen } from '../core/util.js';
 import { player } from './player.js';
@@ -24,24 +26,7 @@ import { groundAt, pushOutSolids, resolveGroundCollision } from '../world/level.
 // Every attack is telegraphed: wind-up (pose + "!" warning) → active (a real hit area) → recover (a punish window).
 // Damage only lands if the player's body overlaps the hit area during the active frames, so attacks can be
 // dodged (dash), jumped, ducked (crouch) or out-spaced. Light enemies are interrupted by hits; armored ones are not.
-// Canvas shadowBlur is very slow on iPhones (it blurs on the CPU every frame), so glows are pre-drawn once
-// into small sprites and stamped with drawImage.
-export const glowCache = createPixelCache();
-export function glow(x, y, col, r, alpha = 1) {
-  if(!Number.isFinite(r)||r<=0)return;
-  r=Math.max(2,Math.min(512,Math.round(r)));const bucket=Math.max(2,Math.min(128,Math.round(r/2)*2));const soft=paintingSprite(),key=(soft?'s:':'')+col+':'+bucket;   // sprites are painted in ordinary memory: keep a matching copy
-  let g = glowCache.get(key);
-  if (!g) {
-    g = document.createElement('canvas'); g.width = g.height = bucket * 4; const c = g.getContext('2d',{willReadFrequently:soft});
-    const gr = c.createRadialGradient(bucket * 2,bucket * 2,0,bucket * 2,bucket * 2,bucket * 2); gr.addColorStop(0, col); gr.addColorStop(.35, col + '99'); gr.addColorStop(1, col + '00');
-    c.fillStyle = gr; c.fillRect(0,0,bucket*4,bucket*4);glowCache.set(key,g,g.width*g.height);
-  }
-  const a = ctx.globalAlpha; ctx.globalAlpha = a * alpha; ctx.drawImage(g,x-r*2,y-r*2,r*4,r*4); ctx.globalAlpha = a;
-}
-// a glowing stroke without shadowBlur: wide faint pass, then the real line
-export function glowStroke(col, w, path) {
-  const a = ctx.globalAlpha; ctx.save(); if (ctx.clay) { ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; } ctx.strokeStyle = col; ctx.globalAlpha = a * .28; ctx.lineWidth = w * (ctx.clay ? 2.2 : 3); ctx.beginPath(); path(); ctx.stroke(); ctx.restore();
-}
+export {glow,glowCache,glowStroke} from '../core/glow.js';
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const ease = t => 1 - (1 - t) * (1 - t);
 
@@ -170,7 +155,7 @@ export class Enemy {
     const owner = this instanceof Enemy ? this : this.spriteOwner || null;   // co-op views are rebuilt every frame
     const step = Math.floor((this.animT + (owner ? poseTurn(owner) : 0)) / ((this.isBoss || this.type.isBoss ? 2 : 3) + (S.visualTier || 0)));
     pixelSprite(ctx, sx + shakeX + (this.hitFlash > 0 ? (Math.random() - .5) * 4 : 0), this.y + bob + dy, enemyBox(this),
-      c => { c.scale(this.dir * this.size, this.size); this.type.draw(c, this); }, {
+      c => { c.scale(this.dir * this.size, this.size); carry(c, this); this.type.draw(c, this); }, {
         flash: this.hitFlash > 0 ? .8 : blink ? .34 : 0, owner, pose: step,
         // stepped at 20 poses a second, bosses 30 (fewer on slow devices); a new state, turn or flash shows at once
         key: (this.state === 'active' ? step : '') + '|' + this.state + '|' + this.dir + '|' + (this.hitFlash > 0) + blink + (this.dead ? 'x' : '') + (this.atk?.name || '') + (this.phase2 ? 2 : 1) + (this.form || 0) + '|' + this.size,

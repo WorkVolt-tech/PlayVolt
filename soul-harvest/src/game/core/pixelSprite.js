@@ -131,4 +131,4 @@ function fineSprite(target,x,y,paint){
 function fit(c,w,h){if(c.width<w)c.width=w;if(c.height<h)c.height=h;}
 function blit(target,src,r,X,Y){target.drawImage(src,0,0,r.w,r.h,X+r.dx,Y+r.dy,r.w*PIXEL,r.h*PIXEL);}
 export const HERO_BOX=[150,150,110,60];
-export const enemyBox=e=>{const boss=e.isBoss||e.type?.isBoss,r=Math.max(e.w||30,e.h||40)*.75+(e.atk?.pose==='tongue'?330:boss?112:62);return [r,r,r,Math.max(56,(e.h||40)*.6+(boss?90:30))];};
+export const enemyBox=e=>{const boss=e.isBoss||e.type?.isBoss,r=Math.max(e.w||30,e.h||40)*.75+(e.atk?.pose==='tongue'?330:boss?112:e.type?.flying?76:62);return [r,r,r,Math.max(56,(e.h||40)*.6+(boss?90:e.type?.flying?42:30))];};

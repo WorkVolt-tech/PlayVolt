@@ -1,8 +1,9 @@
 // Gothic bodies for the region bosses, their lairs and the Echo foes. bosses.js keeps every
 // pose, weapon angle, reach and hurtbox; these functions only paint the figure around them.
 import {ball,cloth,col,dome,flat,fold,legPair,lit} from './gothicParts.js';
+import {beat,between,kindOf,mix,mix2,spell} from './enemyMotion.js';
 const INK='#0c0812',GOLD='#b98a3a',ends=(x0,x1,y,n,d,s=0)=>{const p=[];for(let i=0;i<=n;i++)p.push([x1+(x0-x1)*i/n+s*(i%2?1:.4),y-(i%2)*d]);return p;};
-const sway=(e,k=2)=>Math.sin(e.animT*.08)*k-Math.max(-3,Math.min(3,(e.vx||0)*(e.dir||1)));
+const sway=(e,k=2)=>Math.sin(e.animT*.08)*k-Math.max(-3,Math.min(3,(e.vx||0)*(e.dir||1)))+mix(e,0,1.5,-3);      // cloth trails the motion of each attack
 
 // Road Warden: hooded headsman in a chained tabard
 export function roadwarden(c,e){
@@ -24,7 +25,7 @@ export function roadwarden(c,e){
 export function hollowstag(c,e,x){
   const {ph,run,moving,rear,low,up,hx,hy}=x,bark=cloth('#4a3820'),dark=cloth('#2c2214'),moss=cloth('#3e6a26'),boneC=col('#c8b890'),ink=flat('#0d0a08');
   const legsAt=[[-22,0,0],[16,Math.PI/2,0],[-15,Math.PI,1],[23,Math.PI*1.5,1]];
-  for(const [lx,o,near] of legsAt){const sw=moving||run?Math.sin(ph+o)*7:0,b=rear&&lx>0?-10:0,k=near?0:-.22,back=lx<0;
+  for(const [lx,o,near] of legsAt){const sw=moving||run?Math.sin(ph+o)*7:0,b=lx>0?-10*rear:0,k=near?0:-.22,back=lx<0;
     const knee=[lx+sw*.5+(back?-3.4:1.6),16+b],hock=[lx+sw*.8+(back?.6:.2),23+b];c.limb([lx,3],back?7:5.6,knee,3,bark,k);c.limb(knee,2.6,hock,1.8,bark,k);c.limb(hock,1.8,[lx+sw,28+b],1.9,dark,k,true);c.limb([lx+sw,28.4+b],2.2,[lx+sw+2.4,29+b],1.7,flat('#171008'),0);}
   c.shape([[-33,-4],[-28,-12],[-14,-14],[6,-12],[22,-15],[32,-8],[33,2],[26,11],[10,10],[-8,14],[-24,12],[-33,6]],bark,(u,v)=>.66-.62*v+.1*Math.sin(u*26));
   c.shape([[-8,-5],[10,-6],[15,2],[10,8],[-7,9],[-12,2]],ink,0);for(let i=0;i<5;i++)c.limb([-8+i*5,-7],1.2,[-10+i*5,8.6],1,boneC,-.06+i*.03);     // hollow ribs
@@ -166,23 +167,27 @@ export function devourer(c,e){
 }
 // Echo foes
 export function echoKnight(c,e,a){
+  const kind=kindOf(e);if(kind==='rush')a=mix(e,a,2.4,-.05);else if(kind==='cast')a=mix(e,a,-2,-.25);
   const s=sway(e),cape=cloth('#352c44'),steel=col('#7c7486'),brass=col('#c8a464'),ink=flat('#100c18');
   c.shape([[-8,-22],[7,-22],[5,4],[4+s*.3,23],[-2+s*.6,17],[-8+s*.7,25],[-13+s*.9,18],[-23+s,24],[-15,-6]],cape,fold(11,.4,.4,.27));
   legPair(c,e,{len:16,hip:10,w:3.4,thigh:cape,boot:steel,trim:brass});
   c.shape([[-8,6],[8,6],[10,14],[4,17],[0,13],[-4,17],[-10,14]],steel,lit(.2,.5));c.shape([[-10,-20],[0,-22],[10.6,-20],[11.6,-11],[7.6,-2],[8,8],[-8,8],[-7.6,-2],[-11,-11]],steel,dome());c.line([1.6,-20],[4,-4],brass,3);c.line([-7.6,4.4],[7.8,4.4],brass,3,2);
   c.limb([-10.4,-17],5,[-9.6,-16.4],4.6,steel,-.14);
   c.shape([[-7,-18],[-9,-27],[-6,-35],[1,-39],[7,-36],[10.4,-28],[10,-21],[6,-16.6]],steel,dome(.06));c.shape([[-1,-30.4],[10.6,-30.4],[10,-26],[-.6,-26]],ink,0);c.line([1,-28.4],[9,-28.4],flat('#ffe1a0'),2,2);c.line([4.6,-25.4],[4.6,-18],steel,0);c.shape([[-4,-35],[-2,-45],[-13,-41],[-15,-30],[-8,-31]],cape,fold(6,0,.5,.28));
-  c.save();c.translate(8,-9);c.rotate(a);c.limb([-4,0],1.6,[4,0],1.6,col('#5a3a24'));c.shape([[4,-2.6],[35,-2],[42,0],[35,2],[4,2.6]],col('#d9b87c'),(u,v)=>v<.5?.9:.42);c.limb([4,-6],1.4,[4,6],1.4,brass);c.restore();
+  c.save();c.translate(8,-9);c.rotate(a);c.limb([-4,0],1.6,[4,0],1.6,col('#5a3a24'));c.shape([[4,-2.6],[35,-2],[42,0],[35,2],[4,2.6]],col('#d9b87c'),(u,v)=>v<.5?.9:.42);c.limb([4,-6],1.4,[4,6],1.4,brass);spell(e,40,0,'#ffe1a0',12);c.restore();
   c.limb([9.6,-16.6],4.6,[10.6,-16],4.4,steel,.06);c.limb([9.6,-13],2.9,[8,-8],2.6,steel);ball(c,8,-9,2.5,brass);
 }
 export function echoScribe(c,e){
-  const s=sway(e),robe=cloth('#40364e'),trim=col('#b08c5a'),mask=col('#cdb48a'),ink=flat('#0e0a16'),page=col('#e0d2a8'),by=-10+Math.sin(e.animT*.08)*3;
+  const s=sway(e),robe=cloth('#40364e'),trim=col('#b08c5a'),mask=col('#cdb48a'),ink=flat('#0e0a16'),page=col('#e0d2a8'),by=-10+Math.sin(e.animT*.08)*3+mix(e,0,-13,-2),bx=mix(e,0,-3,8),open=mix(e,0,-3,4),far=mix2(e,[-6,-4],[-18,-34],[-21,-8]);
+  c.limb([-6,-15],3,between([-6,-15],far,-.15),2.8,robe,-.16);c.limb(between([-6,-15],far,-.15),2.8,far,2.4,robe,-.16,true);ball(c,...far,1.7,mask,-.1);   // the free hand writes the spell
   c.shape([[-8,-20],[8,-20],[10,-4],[12,12],[15+s*.4,25],[10+s*.4,21.6],[5+s*.5,25.4],[0+s*.5,21],[-5+s*.6,25.4],[-10+s*.6,21.6],[-17+s*.8,25.4],[-12,8],[-10,-6]],robe,fold(12,.4,.42,.27));
   c.shape([[-1,-14],[6,-14],[7,4],[8,19],[4,17],[0,19]],trim,fold(6,0,.4,.24));c.line([-9,1],[9.6,1],trim,3,2);c.shape([[-12,-13],[-7,-20],[7,-20],[12,-13],[6,-9],[0,-11.6],[-6,-9]],robe,lit(.3,.4));
   c.shape([[-8,-17],[-10,-26],[-6,-35],[0,-39],[6,-35],[10,-27],[8,-17]],robe,(u,v)=>.24+.5*u-.1*v+.12*Math.sin(u*8+v*6));c.shape([[-3,-31],[3,-34],[8.4,-30],[8.4,-22],[4,-16.6],[-1,-18],[-3.6,-24]],mask,lit(.24,.6));
   c.shape([[-1,-28],[3,-27],[2.6,-24],[-.4,-24.4]],ink,0);c.shape([[5,-27],[8.4,-28],[8,-24.4],[5.2,-24]],ink,0);c.line([3.6,-20],[6.4,-20.4],ink,0);c.line([4.2,-33],[4.2,-25],trim,3);
-  c.limb([8,-14],3,[13,by+5],2.6,robe);ball(c,14,by+6,1.8,mask);
-  c.shape([[16,by-6],[8,by-9],[7,by+4],[16,by+8]],page,(u)=>.9-.4*u);c.shape([[16,by-6],[25,by-9],[26,by+4],[16,by+8]],page,(u)=>.5+.5*u);c.line([16,by-6],[16,by+8],col('#6f4c43'),1);for(let i=0;i<3;i++){c.line([10,by-4+i*3],[14,by-2.6+i*3],col('#6f4c43'),2);c.line([18,by-2.6+i*3],[23,by-4+i*3],col('#6f4c43'),2);}
+  spell(e,16+bx,by-8,'#e9cb8b',14);c.save();c.translate(bx,0);
+  c.limb([8-bx,-14],3,[13,by+5],2.6,robe);ball(c,14,by+6,1.8,mask);
+  c.shape([[16,by-6],[8-open*.4,by-9-open],[7-open*.4,by+4-open],[16,by+8]],page,(u)=>.9-.4*u);c.shape([[16,by-6],[25+open*.4,by-9-open],[26+open*.4,by+4-open],[16,by+8]],page,(u)=>.5+.5*u);c.line([16,by-6],[16,by+8],col('#6f4c43'),1);for(let i=0;i<3;i++){c.line([10,by-4+i*3],[14,by-2.6+i*3],col('#6f4c43'),2);c.line([18,by-2.6+i*3],[23,by-4+i*3],col('#6f4c43'),2);}
+  c.restore();
 }
 // Lair bosses share one armoured or robed figure in their own colours
 export function lairFighter(c,e,d,dark){
@@ -201,12 +206,12 @@ export function lairFighter(c,e,d,dark){
 }
 // Echo Wisp: a cracked mask burning inside its own orbiting rings
 export function echoWisp(c,e){
-  const t=e.animT,m=col('#5a4a78'),ring=col('#c8a464'),ink=flat('#100c18'),f=Math.sin(t*.1)*2,arc=(i,near)=>{const a=t*.04+i*Math.PI*2/3,p=[];for(let k=0;k<=7;k++){const v=a+k*Math.PI/7+(near?0:Math.PI);p.push([Math.cos(v)*17,Math.sin(v)*(7+i*3)-(i-1)*3]);}for(let k=0;k<7;k++)c.limb(p[k],near?1.4:1.1,p[k+1],near?1.4:1.1,ring,near?.1:-.25,k>0);};
+  const t=e.animT,m=col('#5a4a78'),ring=col('#c8a464'),ink=flat('#100c18'),f=Math.sin(t*.1)*2+mix(e,0,3,-5),turn=mix(e,0,-1.4,2.6),wide=mix(e,1,.72,1.3),arc=(i,near)=>{const a=t*.04+turn+i*Math.PI*2/3,p=[];for(let k=0;k<=7;k++){const v=a+k*Math.PI/7+(near?0:Math.PI);p.push([Math.cos(v)*17*wide,(Math.sin(v)*(7+i*3)-(i-1)*3)*wide]);}for(let k=0;k<7;k++)c.limb(p[k],near?1.4:1.1,p[k+1],near?1.4:1.1,ring,near?.1:-.25,k>0);};
   arc(0,false);arc(2,false);
   c.shape([[-6,4],[-9,-4],[-6+f*.4,-13],[-3,-9],[1+f*.6,-18],[4,-10],[8+f*.4,-13],[9,-3],[6,6],[2,10],[0+f*.5,17],[-2,10]],m,fold(9,t*.06,.44,.28));
   c.shape([[-6,-6],[0,-8.4],[6.4,-6],[6,2],[1,9],[-4.6,3]],col('#d8c496'),dome(.04));c.shape([[-4,-3.6],[-.6,-2.4],[-1,0],[-3.8,-.6]],ink,0);c.shape([[5.4,-3.6],[2.2,-2.4],[2.6,0],[5.2,-.6]],ink,0);
   c.dot(-2.6,-2,flat('#fff2c2'),2);c.dot(3.6,-2,flat('#fff2c2'),2);c.line([1,-8],[2.4,-4.6],ink,0);c.line([2.4,-4.6],[1.4,-3],ink,0);c.dot(1,4,ink,0,1,2);
-  arc(1,true);
+  spell(e,1,0,'#fff2c2',16);arc(1,true);
 }
 export function colossusBase(c,e){const b=col('#c8bca0');legPair(c,e,{len:32,hip:23,w:4.6,thigh:b,boot:b,trim:b,gap:9,toe:8});
   c.shape([[-20,14],[-9,17],[0,20],[9,17],[20,14],[19,25],[10,30],[3,26],[-3,26],[-10,30],[-19,25]],col('#e0d4b4'),dome());}
@@ -214,8 +219,9 @@ export const clockworkLegs=(c,e)=>legPair(c,e,{len:20,hip:16,w:5,thigh:col('#6a4
 export const artificerLegs=(c,e,kneel)=>legPair(c,e,{len:13-kneel*.6,hip:12,w:3.2,thigh:cloth('#4a3424'),boot:col('#6a4628'),gap:4});
 // The Mountain That Walks (and Vhalor's beast form): horned, plated, long-jawed
 export function lairBeast(c,e,d){
-  const w=e.w,h=e.h,r=w/2,floor=h/2,t=e.animT,big=d.id==='beast',b=Math.sin(t*.08)*2,hide=col('#5a4034'),dark=cloth('#352a32'),plate=col(d.col),horn=col('#d3bb99'),ink=flat('#140a10'),q=big?1:.5;
-  for(const [x,k] of [[-r*.45,-.2],[r*.42,-.2],[-r*.63,0],[r*.22,0]]){const s=Math.sin(t*.2+x)*Math.min(7,Math.abs(e.vx)*2);c.limb([x,-2*q],15*q,[x+s*.5,h*.2],10*q,hide,k);c.limb([x+s*.5,h*.2],10*q,[x+s,floor-7*q],8.6*q,hide,k,true);for(let i=0;i<3;i++)c.limb([x+s+(i-1)*5*q+3*q,floor-3.4*q],3*q,[x+s+(i-1)*5*q+6*q,floor-1.6*q],1.6*q,horn,k);}
+  const w=e.w,h=e.h,r=w/2,floor=h/2,t=e.animT,big=d.id==='beast',b=Math.sin(t*.08)*2+mix(e,0,e.h*.02,e.h*.05),hide=col('#5a4034'),dark=cloth('#352a32'),plate=col(d.col),horn=col('#d3bb99'),ink=flat('#140a10'),q=big?1:.5,{g,o}=beat(e),pose=e.atk?.pose,paw=pose==='claw'?1:pose==='slam'?.7:pose==='ram'?.25:.4;
+  c.translate(-r*.5,floor);c.rotate(mix(e,0,pose==='slam'?-.2:pose==='ram'?.05:-.1,pose==='ram'?.05:.03));c.translate(r*.5,-floor);   // rears on its hind legs, then crashes down
+  for(const [x,k] of [[-r*.45,-.2],[r*.42,-.2],[-r*.63,0],[r*.22,0]]){const front=x>0?paw*(k?.6:1):0,s=Math.sin(t*.2+x)*Math.min(7,Math.abs(e.vx)*2)*(1-g-o)+front*w*(.2*o-.02*g),u=front*h*.24*g;c.limb([x,-2*q],15*q,[x+s*.5+u*.25,h*.2-u*.6],10*q,hide,k);c.limb([x+s*.5+u*.25,h*.2-u*.6],10*q,[x+s,floor-7*q-u],8.6*q,hide,k,true);for(let i=0;i<3;i++)c.limb([x+s+(i-1)*5*q+3*q,floor-3.4*q-u],3*q,[x+s+(i-1)*5*q+6*q,floor-1.6*q-u],1.6*q,horn,k);}
   c.shape([[-r*.95,h*.06],[-r*.86,-h*.17],[-r*.5,-h*.31],[0,-h*.33],[r*.4,-h*.3],[r*.6,-h*.1],[r*.42,h*.16],[-r*.1,h*.22],[-r*.7,h*.18]],dark,(u,v)=>.74-.66*v+.09*Math.sin(u*19+v*7));
   c.limb([-r*.86,-h*.02],7*q,[-r*1.02,h*.18],2.6*q,dark,-.06);
   for(let i=0;i<5;i++){const x=-r*.72+i*r*.27;c.shape([[x-13*q,-h*.17],[x-6*q,-h*.44-(i%2)*6*q],[x+14*q,-h*.2],[x+4*q,-h*.08]],plate,lit(.24,.64));}
@@ -232,7 +238,7 @@ export function lairMage(c,e,d){
   c.shape([[-w*.2,-h*.3],[w*.2,-h*.3],[w*.2,-h*.08],[w*.34,h*.24],[w*.5+s*.3,floor-2],[w*.34+s*.3,floor-7],[w*.18+s*.4,floor-2],[0,floor-8],[-w*.18+s*.5,floor-2],[-w*.34+s*.5,floor-7],[-w*.52+s*.6,floor-2],[-w*.34,h*.24],[-w*.22,-h*.08]],robe,fold(13,.5,.4,.28));
   c.shape([[-w*.02,-h*.26],[w*.13,-h*.26],[w*.16,h*.1],[w*.22+s*.3,floor-9],[w*.06,floor-13],[-w*.06,floor-9],[-w*.03,h*.1]],lining,fold(6,0,.46,.26));
   for(let i=0;i<9;i++){const x=(i%3-1)*w*.2+(i%2)*4,q=-h*.02+Math.floor(i/3)*h*.14;c.dot(x,q,star,3+(i%2),1+(i%2),1+(i%2));}c.line([-w*.2,-h*.06],[w*.21,-h*.06],gold,3,2);
-  for(const q of [-1,1]){c.shape([[q*w*.12,-h*.3],[q*w*.36,-h*.36],[q*w*.46,-h*.24],[q*w*.24,-h*.2]],lining,lit(q<0?.14:.34,.5));c.line([q*w*.36,-h*.36],[q*w*.46,-h*.24],gold,q<0?2:4);c.shape([[q*w*.2,-h*.26],[q*w*.4,-h*.12],[q*w*.44,h*.08],[q*w*.24,h*.02]],robe,fold(5,q,q<0?.3:.46,.26));}
+  for(const q of [-1,1]){c.shape([[q*w*.12,-h*.3],[q*w*.36,-h*.36],[q*w*.46,-h*.24],[q*w*.24,-h*.2]],lining,lit(q<0?.14:.34,.5));c.line([q*w*.36,-h*.36],[q*w*.46,-h*.24],gold,q<0?2:4);const cuff=mix2(e,[q*w*.44,h*.08],[q*w*.56,-h*.4],q>0?[w*.8,-h*.16]:[-w*.66,-h*.02]),j=mix2(e,[q*w*.4,-h*.12],[q*w*.5,-h*.2],[q*w*.5,-h*.18]),under=mix2(e,[q*w*.24,h*.02],[q*w*.36,-h*.1],[q*w*.4,h*.02]);c.shape([[q*w*.2,-h*.26],j,cuff,under,[q*w*.2,-h*.06]],robe,fold(5,q,q<0?.3:.46,.26));if(beat(e).g+beat(e).o>.05){ball(c,cuff[0],cuff[1]-2,3.2,col('#b9a6d8'));spell(e,cuff[0],cuff[1]-5,d.col,16);}}   // both sleeves rise, then sweep out
   c.shape([[-w*.2,y+h*.09],[-w*.22,y-h*.04],[-w*.08,y-h*.14],[w*.06,y-h*.18],[w*.18,y-h*.08],[w*.22,y+h*.04],[w*.13,y+h*.11]],robe,(u,v)=>.26+.5*u-.1*v+.12*Math.sin(u*8+v*6));
   c.shape([[-w*.09,y+h*.07],[-w*.11,y-h*.02],[w*.04,y-h*.1],[w*.17,y-h*.02],[w*.14,y+h*.06],[w*.04,y+h*.1]],ink,0);c.dot(-w*.03,y-1,star,4,2,2);c.dot(w*.09,y-1,star,4,2,2);
   for(let i=-2;i<3;i++)c.shape([[i*w*.08-2,y-h*.12],[i*w*.12,y-h*(.24-Math.abs(i)*.03)],[i*w*.08+2.4,y-h*.12]],gold,lit(.3,.6));

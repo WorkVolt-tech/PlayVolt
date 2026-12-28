@@ -17,6 +17,7 @@ import { Enemy, boxHitsPlayer, ease, glow, glowStroke, lerp, shockwave, shoot, s
 import { ET } from './enemyTypes.js';
 import { player } from './player.js';
 import * as gothic from './gothicBosses.js';
+import { beat, between, charge, kindOf, mix, mix2, spell } from './enemyMotion.js';
 import { game } from '../game.js';
 import { surfaceAt } from '../world/level.js';
 
@@ -133,6 +134,9 @@ export function drawHazards(rows=hazards,{particles=true}={}) {
 }
 
 // ── helpers ──────────────────────────────────────
+// Attacks without a pose of their own (challenge patterns) use each boss' `spare` gesture.
+const spare = e => !!e.atk && !e.atk.swing && !e.atk.pose;
+function limbLine(c, pts, w, col) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); }
 function hoverTo(e, tx, ty, acc = .25, max = 3) {
   e.vx += Math.sign(tx - e.wx) * Math.min(acc, Math.abs(tx - e.wx) * .01); e.vy += Math.sign(ty - e.y) * Math.min(acc, Math.abs(ty - e.y) * .01);
   e.vx = Math.max(-max, Math.min(max, e.vx)); e.vy = Math.max(-max, Math.min(max, e.vy));
@@ -176,13 +180,15 @@ const roadwarden = {
   ...earlyBosses.groups.roadwarden,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state;
-    if (pose === 'charge' && st === 'active') ctx.rotate(.2);
+    if (pose === 'charge') ctx.rotate(mix(e, 0, -.08, .2));
+    const lamp = pose === 'throw' ? mix2(e, [-12.5, 10], [-23, -30], [-26, -2]) : spare(e) ? mix2(e, [-12.5, 10], [-24, -26], [-25, -8]) : [-12.5 + Math.sin(e.animT * .08) * .8, 10];
+    if (pose === 'throw' || spare(e)) { const h = [lamp[0], lamp[1] - 5]; limbLine(ctx, [[-11, -13], between([-11, -13], h, -.15), h], 5, '#3a2a1e'); }   // the free arm swings the lantern
     gothic.roadwarden(ctx, e);
     glow(5, -27, e.phase2 ? '#ff5533' : '#ffaa44', 4, .8);
-    if (pose !== 'throw' || st === 'windup') { glow(-12, 10, '#ffaa33', 8, .6); ctx.fillStyle = '#2a2018'; ctx.fillRect(-16, 6, 7, 9); ctx.fillStyle = '#ffcc66'; ctx.fillRect(-14, 8, 3, 5); }   // lantern on the hip
+    if (pose !== 'throw' || st === 'windup') { const [lx, ly] = lamp; glow(lx, ly, '#ffaa33', 8 + charge(e) * 9, .6); ctx.fillStyle = '#2a2018'; ctx.fillRect(lx - 3.5, ly - 4, 7, 9); ctx.fillStyle = '#ffcc66'; ctx.fillRect(lx - 1.5, ly - 2, 3, 5); }   // lantern on the hip
     let ang = swingAngle(e, 1.25, -2.6, 1.55);                                                            // great axe
-    if (pose === 'whirl' && st === 'active') ang = e.animT * .55;
-    else if (pose === 'charge') ang = .5; else if (pose === 'throw') ang = st === 'windup' ? 1.8 : 1.2;
+    if (pose === 'whirl') { const spin = e.atk.active / 16.67 * .55, end = Math.atan2(Math.sin(2.6 + spin - ang), Math.cos(2.6 + spin - ang)); ang = st === 'active' ? 2.6 + spin * e.prog : ang + (2.6 - ang) * beat(e).g + end * beat(e).o; }
+    else if (pose === 'charge') ang = mix(e, ang, .9, .5); else if (pose === 'throw') ang = mix(e, ang, 1.8, 1); else if (spare(e)) ang = mix(e, ang, 1.9, .7);
     const hx = 8 + Math.cos(ang) * 12, hy = -16 + Math.sin(ang) * 12;
     ctx.strokeStyle = '#3a2a1e'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(8, -16); ctx.lineTo(hx, hy); ctx.stroke();
     const tx = hx + Math.cos(ang) * 44, ty = hy + Math.sin(ang) * 44;
@@ -206,17 +212,16 @@ const hollowstag = {
   ...earlyBosses.groups.hollowstag,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, run = pose === 'ram' && st === 'active', moving = Math.abs(e.vx) > .3;
-    let tilt = 0; if (pose === 'rear' && st === 'windup') tilt = -.55 * ease(e.prog); else if (pose === 'rear' && st === 'active') tilt = .1;
-    ctx.rotate(tilt);
+    ctx.rotate(pose === 'rear' ? mix(e, 0, -.55, .1) : spare(e) ? mix(e, 0, -.22, .06) : 0);
     const ph = e.animT * (run ? .45 : .2);
-    const low = pose === 'ram' ? (st === 'windup' ? e.prog : st === 'active' ? 1 : 1 - e.prog) : 0, up = pose === 'toss' && st !== 'recover' ? (st === 'windup' ? e.prog * .4 : 1) : 0;
+    const low = pose === 'ram' ? (st === 'windup' ? e.prog : st === 'active' ? 1 : 1 - e.prog) : spare(e) ? mix(e, 0, 0, .55) : Math.sin(e.animT * .05) * .05, up = pose === 'toss' ? mix(e, 0, -.25, 1) : spare(e) ? mix(e, 0, .7, 0) : 0;
     const nx = 26, ny = -8, hx = nx + 14 + low * 6, hy = ny - 18 + low * 22 - up * 6;
-    gothic.hollowstag(ctx, e, { ph, run, moving, rear: pose === 'rear' && st !== 'recover', low, up, hx, hy });
+    gothic.hollowstag(ctx, e, { ph, run, moving, rear: pose === 'rear' ? beat(e).g : spare(e) ? beat(e).g * .5 : 0, low, up, hx, hy });
     glow(hx + 6, hy - 2, e.phase2 ? '#ffdd44' : '#9aff6a', 5, .9);
     ctx.save(); ctx.translate(hx, hy - 4); ctx.rotate(-.2 + low * 1.1 - up * .9);                          // antlers
     ctx.strokeStyle = '#d8c8a0'; ctx.lineWidth = 2.5;
     for (const s of [1, .7]) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-8 * s, -22 * s); ctx.lineTo(-18 * s, -34 * s); ctx.moveTo(-6 * s, -16 * s); ctx.lineTo(4 * s, -30 * s); ctx.moveTo(-12 * s, -27 * s); ctx.lineTo(-26 * s, -26 * s); ctx.stroke(); }
-    for (const [x, y] of [[-18, -34], [4, -30], [-26, -26]]) glow(x, y, '#9aff6a', 5, .6);
+    for (const [x, y] of [[-18, -34], [4, -30], [-26, -26]]) glow(x, y, '#9aff6a', 5 + charge(e) * 7, .6);
     ctx.restore();
   },
 };
@@ -245,13 +250,14 @@ const gravekeeper = {
     gothic.gravekeeper(ctx, e, e.type.hurtId === 'archivist');
     glow(7, -23, e.phase2 ? '#ff6a3a' : '#c8e8ff', 3, .35);
     let ang = swingAngle(e, 1.1, -2.5, 1.45);                                                            // shovel
-    if (pose === 'scoop') ang = st === 'windup' ? lerp(1.1, 2.4, e.prog) : st === 'active' ? lerp(2.4, -.8, ease(e.prog)) : -.8;
-    else if (pose === 'dig') ang = 1.5;
+    if (pose === 'scoop') ang = mix(e, ang, 2.4, -.8);
+    else if (pose === 'dig') ang = mix(e, ang, 1.5, 1.5); else if (spare(e)) ang = mix(e, ang, -1.9, .8);   // raised to call, then driven into the earth
     const hx = 8 + Math.cos(ang) * 10, hy = -8 + Math.sin(ang) * 10, tx = hx + Math.cos(ang) * 40, ty = hy + Math.sin(ang) * 40;
     ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(8, -8); ctx.lineTo(hx, hy); ctx.stroke();
     ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - Math.cos(ang) * 8, hy - Math.sin(ang) * 8); ctx.lineTo(tx, ty); ctx.stroke();
     ctx.save(); ctx.translate(tx, ty); ctx.rotate(ang); ctx.fillStyle = st === 'active' && pose === 'swing' ? '#ffffff' : '#8a8a92';
     ctx.beginPath(); ctx.moveTo(-2, -7); ctx.lineTo(14, -6); ctx.quadraticCurveTo(20, 0, 14, 6); ctx.lineTo(-2, 7); ctx.closePath(); ctx.fill(); ctx.restore();   // spade
+    spell(e, tx, ty, e.type.hurtId === 'archivist' ? '#ffd99a' : '#c8e8ff', 16);
     ctx.restore();
   },
 };
@@ -284,7 +290,7 @@ const toadking = {
   ...BOSS_STATS.toadking,
   ...midBosses.groups.toadking,
   draw(ctx, e) {
-    const pose = e.atk && e.atk.pose, st = e.state, air = !e.onGround, puff = pose === 'tongue' && st === 'windup' ? e.prog : 0;
+    const pose = e.atk && e.atk.pose, st = e.state, air = !e.onGround, { g, o } = beat(e), puff = pose === 'flop' ? 0 : g + Math.max(0, Math.sin(e.animT * .05)) * .12 * (1 - g - o), gape = pose === 'flop' ? 0 : o;   // the throat swells, then the mouth opens
     const squash = air ? -.15 : st === 'recover' && pose === 'flop' ? .2 * (1 - e.prog) : Math.sin(e.animT * .08) * .03;
     ctx.save(); ctx.scale(1 - squash * .5, 1 + squash);
     ctx.fillStyle = '#3a4a1e'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 26, 18, 14, 8, 0, 0, Math.PI * 2); ctx.fill(); }   // haunches
@@ -296,6 +302,7 @@ const toadking = {
     ctx.fillStyle = '#1a1a0a'; ctx.fillRect(21, -20, 2, 6); ctx.fillRect(7, -22, 2, 6);
     ctx.fillStyle = '#a88a3a'; ctx.fillRect(4, -30, 22, 5); for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(5 + i * 6, -30); ctx.lineTo(7 + i * 6, -37); ctx.lineTo(9 + i * 6, -30); ctx.fill(); }   // rusted crown
     ctx.strokeStyle = '#2a2a10'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(22, 0); ctx.quadraticCurveTo(32, 2, 36, -2); ctx.stroke();   // mouth line
+    if (gape > .05) { ctx.fillStyle = '#2a0c14'; ctx.beginPath(); ctx.ellipse(29, 1, 9, 1 + 7 * gape, 0, 0, Math.PI * 2); ctx.fill(); spell(e, 32, 0, '#9acc4a', 14); }
     ctx.restore();
     if (pose === 'tongue' && st === 'active' && e.atk.box) {                                   // the tongue
       const len = 280 * Math.min(1, e.prog * 2.2) / e.size;
@@ -319,26 +326,27 @@ const turret = {
   draw(ctx, e) {
     ctx.strokeStyle = '#6a4a1e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(-9, 13); ctx.moveTo(0, 2); ctx.lineTo(9, 13); ctx.moveTo(0, 2); ctx.lineTo(0, 13); ctx.stroke();
     ctx.fillStyle = '#a8783a'; ctx.beginPath(); ctx.arc(0, -2, 9, 0, 7); ctx.fill();
-    ctx.fillStyle = '#5a3a14'; ctx.fillRect(4, -5, 12, 5); const lit = e.state === 'windup'; glow(4, -3, lit ? '#ffcc66' : '#ff7a2a', 5, lit ? .9 : .5);
+    ctx.fillStyle = '#5a3a14'; ctx.fillRect(mix(e, 4, 2.5, 0), -5, 12, 5); const lit = e.state === 'windup'; glow(4, -3, lit ? '#ffcc66' : '#ff7a2a', 5 + charge(e) * 4, lit ? .9 : .5);   // the barrel recoils
   },
 };
 const artificer = {
   ...BOSS_STATS.artificer,
   ...midBosses.groups.artificer,
   draw(ctx, e) {
-    const pose = e.atk && e.atk.pose, st = e.state, kneel = pose === 'kneel' && st !== 'recover' ? 6 : 0;
+    const pose = e.atk && e.atk.pose, st = e.state, kneel = pose === 'kneel' ? mix(e, 0, 6, 6) : 0;
     ctx.translate(0, kneel);
     gothic.artificerLegs(ctx, e, kneel);
     ctx.save(); ctx.translate(-12, -6); ctx.rotate(e.animT * .08); ctx.fillStyle = '#8a6a2a'; for (let i = 0; i < 6; i++) { ctx.rotate(Math.PI / 3); ctx.fillRect(-1.5, -8, 3, 3); } ctx.beginPath(); ctx.arc(0, 0, 6, 0, 7); ctx.fill(); ctx.restore();   // spring-gear on its back
     gothic.artificer(ctx, e);
     glow(8, -23, e.phase2 ? '#ff5533' : '#66ddff', 4, .4);
     let ang = swingAngle(e, 1.2, -2.6, 1.5);                                                        // giant wrench
-    if (pose === 'throw') ang = st === 'windup' ? lerp(1.2, -2.2, e.prog) : .6; else if (pose === 'kneel') ang = .3;
+    if (pose === 'throw') ang = mix(e, ang, -2.2, .6); else if (pose === 'kneel') ang = mix(e, ang, -.5, .75); else if (spare(e)) ang = mix(e, ang, -1.9, -.2);
     const hx = 8 + Math.cos(ang) * 10, hy = -10 + Math.sin(ang) * 10, tx = hx + Math.cos(ang) * 36, ty = hy + Math.sin(ang) * 36;
     ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(8, -10); ctx.lineTo(hx, hy); ctx.stroke();
     ctx.strokeStyle = '#8a8a92'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
     ctx.save(); ctx.translate(tx, ty); ctx.rotate(ang); ctx.fillStyle = st === 'active' && pose === 'smash' ? '#ffffff' : '#a8a8b0';
     ctx.fillRect(-2, -9, 10, 18); ctx.fillStyle = '#2a2a2e'; ctx.fillRect(4, -4, 6, 8); ctx.restore();   // the jaw of the wrench
+    spell(e, tx, ty, '#66ddff', 14);
   },
 };
 
@@ -354,14 +362,15 @@ const rimetroll = {
   ...BOSS_STATS.rimetroll,
   ...midBosses.groups.rimetroll,
   draw(ctx, e) {
-    const pose = e.atk && e.atk.pose, st = e.state, w = e.state === 'windup' ? e.prog : 0;
+    const pose = e.atk && e.atk.pose, st = e.state, step = e.onGround ? Math.min(1, Math.abs(e.vx) / .6) : 0, sw = Math.sin(e.animT * .22) * .22 * step + Math.sin(e.animT * .06) * .06;
     gothic.rimetroll(ctx, e);
-    let a1 = .9, a2 = 1.1;                                                                         // the two great arms
-    if (pose === 'heave') { a1 = a2 = st === 'windup' ? lerp(.9, -2.2, ease(w)) : st === 'active' ? -.3 : .6; }
-    else if (pose === 'pound') { a1 = a2 = st === 'windup' ? lerp(.9, -2.4, ease(w)) : st === 'active' ? 1.5 : 1.4; }
-    else if (pose === 'leap' && st === 'active') { a1 = -1.8; a2 = -1.5; }
-    gothic.trollArm(ctx, -10, a2, false); gothic.trollArm(ctx, 18, a1, true); gothic.rimetrollHead(ctx, e); glow(14, -28, e.phase2 ? '#ff6a3a' : '#ffffff', 3, .4);
-    if (pose === 'heave' && st === 'windup') { const bx = 2, by = -14 - 26 * ease(w); ctx.save(); ctx.translate(bx, by); ctx.fillStyle = '#cfefff'; ctx.fillRect(-12, -12, 24, 22); ctx.fillStyle = '#fff'; ctx.fillRect(-8, -8, 8, 5); ctx.restore(); }
+    let a1 = .9 + sw, a2 = 1.1 - sw;                                                                         // the two great arms
+    if (pose === 'heave') { a1 = mix(e, a1, -2.2, -.3); a2 = mix(e, a2, -2.1, -.15); }
+    else if (pose === 'pound') { a1 = mix(e, a1, -2.4, 1.5); a2 = mix(e, a2, -2.3, 1.55); }
+    else if (pose === 'leap') { a1 = mix(e, a1, 2.1, -1.8); a2 = mix(e, a2, 2.3, -1.5); }
+    else if (spare(e)) { a1 = mix(e, a1, -1.5, .1); a2 = mix(e, a2, -2.1, .3); }   // a roar with both arms thrown up
+    gothic.trollArm(ctx, -10, a2, false); gothic.trollArm(ctx, 18, a1, true); gothic.rimetrollHead(ctx, e); glow(14, -28, e.phase2 ? '#ff6a3a' : '#ffffff', 3, .4); if (spare(e)) spell(e, 18 + Math.cos(a1) * 30, -14 + Math.sin(a1) * 30, '#9fd8f4', 16);
+    if (pose === 'heave' && st === 'windup') { const bx = 2, by = -14 - 26 * beat(e).g; ctx.save(); ctx.translate(bx, by); ctx.fillStyle = '#cfefff'; ctx.fillRect(-12, -12, 24, 22); ctx.fillStyle = '#fff'; ctx.fillRect(-8, -8, 8, 5); ctx.restore(); }
   },
 };
 
@@ -394,11 +403,12 @@ const mirrorknight = {
     const pose = e.atk && e.atk.pose, st = e.state, t = e.animT;
     gothic.mirrorknight(ctx, e);
     glow(6, -31, e.phase2 ? '#ff6a9a' : '#7ad8ff', 4, .45);
-    const ang = pose === 'raise' && st !== 'recover' ? -1.6 : swingAngle(e, 1.2, -2.4, 1.5);
+    const rest = swingAngle(e, 1.2, -2.4, 1.5), ang = pose === 'raise' || spare(e) ? mix(e, rest, -1.75, -.15) : rest;   // blade lifted to the light, then levelled
     const hx = 8 + Math.cos(ang) * 11, hy = -10 + Math.sin(ang) * 11, tx = hx + Math.cos(ang) * 40, ty = hy + Math.sin(ang) * 40;
     ctx.strokeStyle = '#8ab8d8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(8, -10); ctx.lineTo(hx, hy); ctx.stroke();
     glowStroke('#bfe6ff', 4, () => { ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); });
     ctx.strokeStyle = st === 'active' && pose === 'slash' ? '#ffffff' : '#e0f4ff'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+    spell(e, tx, ty, '#bfe6ff', 18);
   },
 };
 
@@ -413,7 +423,7 @@ const thornwing = {
   ...BOSS_STATS.thornwing,
   ...lateBosses.groups.thornwing,
   draw(ctx, e) {
-    const diving = e.state === 'active' && e.atk && e.atk.move, flap = diving ? -1.1 : e.state === 'windup' ? .9 : Math.sin(e.animT * .2) * .55;
+    const rush = kindOf(e) === 'rush', flap = mix(e, Math.sin(e.animT * .2) * .55, rush ? .95 : -1, rush ? -1.1 : .7), feel = Math.sin(e.animT * .09) * 2 + mix(e, 0, 5, -5);
     for (const s of [-1, 1]) {                                        // bramble wings, back then front
       ctx.save(); ctx.rotate(s * (flap * .6) - (s < 0 ? .2 : 0)); ctx.scale(s, 1);
       ctx.fillStyle = s < 0 ? '#16200e' : '#1e2c12';
@@ -424,9 +434,9 @@ const thornwing = {
     }
     ctx.fillStyle = '#2a1e10'; ctx.beginPath(); ctx.ellipse(-4, 2, 22, 11, 0, 0, Math.PI * 2); ctx.fill();          // body
     ctx.fillStyle = '#3a2a16'; for (let i = 0; i < 4; i++) ctx.fillRect(-22 + i * 9, -2, 3, 9);                      // segments
-    ctx.fillStyle = '#1e140a'; ctx.beginPath(); ctx.moveTo(-24, 2); ctx.lineTo(-40, -6); ctx.lineTo(-36, 4); ctx.lineTo(-44, 10); ctx.closePath(); ctx.fill();   // thorny tail
+    ctx.fillStyle = '#1e140a'; ctx.beginPath(); ctx.moveTo(-24, 2); ctx.lineTo(-40, -6 + feel); ctx.lineTo(-36, 4 + feel); ctx.lineTo(-44, 10 + feel); ctx.closePath(); ctx.fill();   // thorny tail
     ctx.fillStyle = '#2a1e10'; ctx.beginPath(); ctx.arc(18, -2, 10, 0, Math.PI * 2); ctx.fill();                  // head
-    ctx.strokeStyle = '#4a3a1a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(22, -10); ctx.quadraticCurveTo(30, -26, 38, -24); ctx.moveTo(18, -11); ctx.quadraticCurveTo(22, -28, 30, -30); ctx.stroke();   // feelers
+    ctx.strokeStyle = '#4a3a1a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(22, -10); ctx.quadraticCurveTo(30, -26, 38, -24 + feel); ctx.moveTo(18, -11); ctx.quadraticCurveTo(22, -28, 30, -30 + feel); ctx.stroke(); spell(e, 30, 2, '#8aff4a', 16);   // feelers
     const eye = e.phase2 ? '#e8ff60' : '#8aff4a'; glow(22, -4, eye, 7, .9); glow(14, -4, eye, 5, .6); ctx.fillStyle = eye; ctx.fillRect(20, -6, 5, 4); ctx.fillRect(13, -5, 3, 3);
     ctx.strokeStyle = '#c8b080'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(26, 4); ctx.lineTo(31, 9); ctx.moveTo(24, 6); ctx.lineTo(27, 12); ctx.stroke();   // mandibles
   },
@@ -448,22 +458,22 @@ const colossus = {
     ctx.strokeStyle = bone; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, 20); ctx.lineTo(0, -34); ctx.stroke();   // spine
     ctx.lineWidth = 3.5; for (let i = 0; i < 5; i++) { const y = -28 + i * 9, w = 20 - i * 1.5; ctx.beginPath(); ctx.ellipse(0, y, w, 4, 0, Math.PI * .1, Math.PI * .9); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, y, w, 4, 0, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
     glow(0, -12, e.phase2 ? '#ff6a3a' : '#7aff8a', 14, .5);                                                              // soul fire in the ribs
-    const roar = pose === 'roar' && st !== 'recover';
-    ctx.fillStyle = bone; ctx.beginPath(); ctx.arc(4, -46, 15, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(-4, -40, 20, 12 + (roar ? 6 : 0));   // skull + jaw
+    const roar = pose === 'roar' || spare(e), { g, o } = beat(e), jaw = roar ? 2 * g + 7 * o : Math.max(0, Math.sin(e.animT * .05)) * 1.2;
+    ctx.fillStyle = bone; ctx.beginPath(); ctx.arc(4, -46, 15, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(-4, -40, 20, 12 + jaw);   // skull + jaw
     ctx.fillStyle = '#1a1410'; ctx.beginPath(); ctx.arc(9, -48, 4, 0, 7); ctx.arc(-1, -48, 3.5, 0, 7); ctx.fill(); ctx.fillRect(4, -40, 2, 3); ctx.fillRect(9, -40, 2, 3);
     const eye = e.phase2 ? '#ff7a3a' : '#7aff8a'; ctx.fillStyle = eye; ctx.fillRect(8, -49, 2, 2); ctx.fillRect(-2, -49, 2, 2);
     // the club arm
     let ang = .9 + Math.sin(e.animT * .05) * .05;
-    if (pose === 'smash') ang = st === 'windup' ? lerp(.9, -2.4, ease(p)) : st === 'active' ? lerp(-2.4, 1.35, ease(p)) : 1.35;
-    else if (pose === 'sweep') ang = st === 'windup' ? lerp(.9, 2.6, ease(p)) : st === 'active' ? lerp(2.6, .25, ease(p)) : .25;
-    else if (roar) ang = -1.7;
+    if (pose === 'smash') ang = st === 'windup' ? lerp(.9, -2.4, ease(p)) : st === 'active' ? lerp(-2.4, 1.35, ease(p)) : mix(e, ang, 0, 1.35);
+    else if (pose === 'sweep') ang = st === 'windup' ? lerp(.9, 2.6, ease(p)) : st === 'active' ? lerp(2.6, .25, ease(p)) : mix(e, ang, 0, .25);
+    else if (roar) ang = mix(e, ang, -2.1, -1.5);
     const sxp = 8, syp = -26, hx = sxp + Math.cos(ang) * 26, hy = syp + Math.sin(ang) * 26;
     ctx.strokeStyle = dim; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(sxp, syp); ctx.lineTo(hx, hy); ctx.stroke();
     const ex = hx + Math.cos(ang) * 62, ey = hy + Math.sin(ang) * 62;
     glowStroke(st === 'active' ? '#ffffff' : '#e8dcc0', 6, () => { ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); });
     ctx.strokeStyle = bone; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
     ctx.fillStyle = bone; ctx.beginPath(); ctx.arc(ex + Math.cos(ang + 1.3) * 5, ey + Math.sin(ang + 1.3) * 5, 8, 0, 7); ctx.arc(ex + Math.cos(ang - 1.3) * 5, ey + Math.sin(ang - 1.3) * 5, 8, 0, 7); ctx.fill();   // knuckle of the femur
-    ctx.strokeStyle = dim; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-6, -26); ctx.lineTo(-14, -4); ctx.lineTo(-10, 14); ctx.stroke();   // far arm
+    ctx.strokeStyle = dim; ctx.lineWidth = 5; ctx.beginPath(); { const h = roar ? mix2(e, [-10, 14], [-30, -44], [-36, -20]) : [-10 + mix(e, Math.sin(e.animT * .05) * 1.5, -6, 5), 14], j = roar ? mix2(e, [-14, -4], [-26, -22], [-24, -16]) : [-14, -4]; ctx.moveTo(-6, -26); ctx.lineTo(...j); ctx.lineTo(...h); ctx.stroke(); if (roar) spell(e, h[0], h[1], e.phase2 ? '#ff6a3a' : '#7aff8a', 16); }   // far arm
   },
 };
 
@@ -500,11 +510,12 @@ const bogmother = {
     ctx.save(); ctx.beginPath(); ctx.rect(-80, -120, 160, base + 120); ctx.clip(); ctx.translate(0, sink * e.h);
     gothic.bogmother(ctx, e, base, now);
     glow(8, -31, e.phase2 ? '#ffaa33' : '#e8ff60', 4, .4);
-    const casting = e.atk && e.atk.pose === 'cast' && e.state !== 'recover', ang = casting ? lerp(-.3, -1.3, e.state === 'windup' ? e.prog : 1) : -.2;
+    const cast = !!e.atk && e.atk.pose !== 'sink', ang = cast ? mix(e, -.2, -1.65, .22) : -.2 + Math.sin(now * .06) * .04;   // staff raised, then brought down
+    if (cast) { const h = mix2(e, [-12, -12], [-31, -40], [-34, -14]); limbLine(ctx, [[-11, -20], between([-11, -20], h, -.15), h], 4, '#76905c'); spell(e, h[0], h[1] - 2, '#9aff4a', 13); }
     ctx.strokeStyle = '#3a2a14'; ctx.lineWidth = 3; const tx = 14 + Math.cos(ang) * 46, ty = -10 + Math.sin(ang) * 46;
     ctx.beginPath(); ctx.moveTo(14 - Math.cos(ang) * 10, -10 - Math.sin(ang) * 10); ctx.lineTo(tx, ty); ctx.stroke();   // staff
     ctx.strokeStyle = '#5a5a4a'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(6, -18); ctx.lineTo(14, -10); ctx.stroke();   // arm
-    glow(tx, ty + 6, '#9aff4a', casting ? 16 : 11, .7); ctx.fillStyle = '#2a2a1e'; ctx.fillRect(tx - 4, ty, 8, 10); ctx.fillStyle = '#c8ff80'; ctx.fillRect(tx - 2, ty + 2, 4, 6);   // lantern
+    glow(tx, ty + 6, '#9aff4a', 11 + charge(e) * 9, .7); ctx.fillStyle = '#2a2a1e'; ctx.fillRect(tx - 4, ty, 8, 10); ctx.fillStyle = '#c8ff80'; ctx.fillRect(tx - 2, ty + 2, 4, 6);   // lantern
     ctx.restore();
     if (sink > 0) { ctx.fillStyle = 'rgba(60,80,30,.9)'; ctx.beginPath(); ctx.ellipse(0, base, 40, 6, 0, 0, Math.PI * 2); ctx.fill(); }
   },
@@ -522,7 +533,7 @@ const clockwork = {
   ...finalRegionBosses.groups.clockwork,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, hot = pose === 'charge' && st === 'recover';
-    if (pose === 'charge' && st === 'active') ctx.rotate(.12);
+    if (pose === 'charge') ctx.rotate(mix(e, 0, -.06, .12));
     gothic.clockworkLegs(ctx, e);
     ctx.save(); ctx.translate(-14, -12); ctx.rotate(e.animT * (st === 'active' ? .3 : .04));   // gear on its back
     ctx.fillStyle = '#8a6a2a'; for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-3, -19, 6, 6); } ctx.beginPath(); ctx.arc(0, 0, 15, 0, 7); ctx.fill();
@@ -530,14 +541,14 @@ const clockwork = {
     gothic.clockwork(ctx, e, hot);
     glow(8, -34, hot ? '#ffffff' : e.phase2 ? '#ff4a2a' : '#ffaa33', 6, .8);
     let ang = .15 + Math.sin(e.animT * .05) * .04;                                                 // lance
-    if (pose === 'charge') ang = st === 'windup' ? lerp(.15, .05, e.prog) : .05;
+    if (pose === 'charge') ang = mix(e, ang, -.12, .05);
     else if (pose === 'thrust') ang = swingAngle(e, .25, -.35, .45);
-    else if (pose === 'throw') ang = st === 'windup' ? lerp(.15, -1.8, e.prog) : -.3;
-    const reach = pose === 'thrust' && st === 'active' ? 14 : 0, hx = 12 + Math.cos(ang) * (12 + reach), hy = -8 + Math.sin(ang) * (12 + reach);
+    else if (pose === 'throw') ang = mix(e, ang, -1.8, .3); else if (spare(e)) ang = mix(e, ang, -1.3, .12);
+    const reach = pose === 'thrust' ? (st === 'active' ? 14 : mix(e, 0, -6, 14)) : pose === 'charge' ? mix(e, 0, -9, 4) : 0, hx = 12 + Math.cos(ang) * (12 + reach), hy = -8 + Math.sin(ang) * (12 + reach);
     ctx.strokeStyle = '#6a4a1e'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(12, -8); ctx.lineTo(hx, hy); ctx.stroke();
     const tx = hx + Math.cos(ang) * 58, ty = hy + Math.sin(ang) * 58;
     ctx.strokeStyle = '#d8c8a0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(hx - Math.cos(ang) * 10, hy - Math.sin(ang) * 10); ctx.lineTo(tx, ty); ctx.stroke();
-    glowStroke('#ffcc66', 3, () => { ctx.moveTo(tx - Math.cos(ang) * 14, ty - Math.sin(ang) * 14); ctx.lineTo(tx, ty); });
+    glowStroke('#ffcc66', 3, () => { ctx.moveTo(tx - Math.cos(ang) * 14, ty - Math.sin(ang) * 14); ctx.lineTo(tx, ty); }); spell(e, tx, ty, '#ffcc66', 14);
     ctx.fillStyle = '#a8783a'; ctx.beginPath(); ctx.moveTo(hx + Math.cos(ang) * 6 - Math.sin(ang) * 8, hy + Math.sin(ang) * 6 + Math.cos(ang) * 8); ctx.lineTo(hx + Math.cos(ang) * 14, hy + Math.sin(ang) * 14); ctx.lineTo(hx + Math.cos(ang) * 6 + Math.sin(ang) * 8, hy + Math.sin(ang) * 6 - Math.cos(ang) * 8); ctx.fill();   // vamplate
   },
 };
@@ -557,11 +568,10 @@ const frostwraith = {
     const pose = e.atk && e.atk.pose, st = e.state, t = e.animT;
     gothic.frostwraith(ctx, e);
     { const eye = e.phase2 ? '#ffffff' : '#7ad8ff'; glow(6, -33, eye, 3, .4); glow(-1, -33, eye, 3, .35); }
-    let hy = 0, hx = 22, hy2 = 6;                                                     // floating hands
-    if (pose === 'raise' && st !== 'recover') { hy = -46; hx = 16; hy2 = -40; }
-    else if (pose === 'beam' && st !== 'recover') { hy = -8; hx = 30; hy2 = -4; }
-    else { hy = Math.sin(t * .07) * 4; hy2 = 6 + Math.cos(t * .07) * 4; }
-    for (const [x, y, near] of [[hx, hy, true], [-14, hy2, false]]) { glow(x, y, '#9fe0ff', 9, .5); gothic.wraithHand(ctx, x, y, near); }
+    // floating hands: raised to the ceiling and pulled down, drawn back and thrust, or crossed and flung wide
+    const [w1, h1, w2, h2] = pose === 'raise' ? [[18, -48], [25, -12], [-17, -44], [-24, -8]] : pose === 'beam' ? [[10, -16], [33, -8], [-8, -14], [20, -3]] : pose === 'blink' ? [[4, -14], [32, -22], [-6, -12], [-31, -20]] : [[14, -40], [33, -12], [-20, -32], [-26, -4]];
+    const [hx, hy] = mix2(e, [22, Math.sin(t * .07) * 4], w1, h1), [hx2, hy2] = mix2(e, [-14, 6 + Math.cos(t * .07) * 4], w2, h2);
+    for (const [x, y, near] of [[hx, hy, true], [hx2, hy2, false]]) { glow(x, y, '#9fe0ff', 9 + charge(e) * 8, .5); gothic.wraithHand(ctx, x, y, near); }
     if (pose === 'beam' && st === 'active') glow(hx + 6, hy, '#ffffff', 16, .9);
   },
 };
@@ -588,7 +598,7 @@ const seraph = {
   ...BOSS_STATS.seraph,
   ...endBosses.groups.seraph,
   draw(ctx, e) {
-    const pose = e.atk && e.atk.pose, st = e.state, t = e.animT, flap = pose === 'dive' && st === 'active' ? -.8 : pose === 'gust' && st === 'active' ? .9 : Math.sin(t * .12) * .25;
+    const pose = e.atk && e.atk.pose, st = e.state, t = e.animT, flap = mix(e, Math.sin(t * .12) * .25, ...(pose === 'dive' ? [.5, -.8] : pose === 'gust' ? [-.8, .9] : [.6, -.45]));
     glow(0, -48, '#ffe6a0', 16, .6); ctx.strokeStyle = '#ffe6a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, -50, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();   // halo
     for (const [s, len, a0] of [[-1, 50, -.5], [-1, 40, .3], [1, 50, -.5], [1, 40, .3]]) {    // four wings of feathers
       ctx.save(); ctx.translate(-4, -18); ctx.rotate(s * (a0 + flap * (s < 0 ? 1 : -1) * .5) + (s < 0 ? Math.PI : 0)); ctx.scale(1, s < 0 ? -1 : 1);
@@ -598,9 +608,11 @@ const seraph = {
     gothic.seraph(ctx, e);
     glow(7, -31, e.phase2 ? '#ff8a3a' : '#ffffff', 5, .8);
     let ang = -1.2;                                                                                    // spear of light
-    if (pose === 'dive') ang = st === 'windup' ? lerp(-1.2, -.2, e.prog) : st === 'active' ? Math.atan2(e.vy, Math.abs(e.vx) || .01) : .6;
-    else if (pose === 'raise' && st !== 'recover') ang = -1.5;
-    const hx = 12, hy = -14, tx = hx + Math.cos(ang) * 44, ty = hy + Math.sin(ang) * 44, bx = hx - Math.cos(ang) * 20, by = hy - Math.sin(ang) * 20;
+    if (pose === 'dive') ang = mix(e, ang, -.2, st === 'active' ? Math.atan2(e.vy, Math.abs(e.vx) || .01) : .6);
+    else if (pose === 'raise') ang = mix(e, ang, -1.62, -1.45); else if (e.atk) ang = mix(e, ang, -2.1, -.25);
+    const [hx, hy] = pose === 'raise' ? mix2(e, [12, -14], [13, -32], [14, -8]) : mix2(e, [12, -14], [4, -20], [21, -14]);
+    limbLine(ctx, [[10, -18], between([10, -18], [hx, hy], .12), [hx, hy]], 4, '#e8d4b0');
+    const tx = hx + Math.cos(ang) * 44, ty = hy + Math.sin(ang) * 44, bx = hx - Math.cos(ang) * 20, by = hy - Math.sin(ang) * 20; spell(e, tx, ty, '#ffe6a0', 20);
     glowStroke('#ffe6a0', 3, () => { ctx.moveTo(bx, by); ctx.lineTo(tx, ty); });
     ctx.strokeStyle = '#fff8e0'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty); ctx.stroke();
     ctx.fillStyle = '#fff8e0'; ctx.beginPath(); ctx.moveTo(tx + Math.cos(ang) * 12, ty + Math.sin(ang) * 12); ctx.lineTo(tx - Math.sin(ang) * 5, ty + Math.cos(ang) * 5); ctx.lineTo(tx + Math.sin(ang) * 5, ty - Math.cos(ang) * 5); ctx.fill();
@@ -619,9 +631,9 @@ const devourer = {
   ...endBosses.groups.devourer,
   draw(ctx, e) {
     const pose = e.atk && e.atk.pose, st = e.state, t = e.animT;
-    const open = pose === 'mouth' ? (st === 'windup' ? e.prog : st === 'active' ? 1 : 1 - e.prog) : .15 + Math.sin(t * .05) * .05;
+    const open = pose === 'mouth' ? (st === 'windup' ? e.prog : st === 'active' ? 1 : 1 - e.prog) : mix(e, .15 + Math.sin(t * .05) * .05, .05, .6), { g, o } = beat(e);
     for (let i = 0; i < 7; i++) {                                                      // tentacle skirt
-      const bx = -40 + i * 13, sway = Math.sin(t * .07 + i) * 10;
+      const bx = -40 + i * 13, sway = Math.sin(t * .07 + i) * (10 + 5 * o) + (i - 3) * (7 * o - 4 * g);   // drawn in, then lashed out
       gothic.devourerTentacle(ctx, bx, sway, i, 5.4 - Math.abs(i - 3) * .6);
     }
     gothic.devourer(ctx, e);
@@ -629,18 +641,18 @@ const devourer = {
     ctx.fillStyle = '#05010a'; ctx.beginPath(); ctx.ellipse(26, 14, 22, mo / 2 + 2, 0, 0, Math.PI * 2); ctx.fill();
     if (open > .5) glow(30, 14, '#b05aff', 18 * open, .6 * open);
     ctx.fillStyle = '#e8d8f0'; for (let i = 0; i < 6; i++) { const x = 10 + i * 6.4; ctx.beginPath(); ctx.moveTo(x, 14 - mo / 2); ctx.lineTo(x + 3, 14 - mo / 2 + 7); ctx.lineTo(x + 6, 14 - mo / 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(x, 14 + mo / 2); ctx.lineTo(x + 3, 14 + mo / 2 - 7); ctx.lineTo(x + 6, 14 + mo / 2); ctx.fill(); }
-    const lid = pose === 'eye' && st !== 'recover' ? 1 : e.phase2 ? .85 : .45 + Math.sin(t * .02) * .1;   // the great eye
+    const lid = mix(e, e.phase2 ? .85 : .45 + Math.sin(t * .02) * .1, pose === 'mouth' ? .3 : .75, 1);   // the great eye
     ctx.fillStyle = '#2a0e38'; ctx.beginPath(); ctx.ellipse(6, -20, 22, 14, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save(); ctx.beginPath(); ctx.ellipse(6, -20, 20, 12 * lid, 0, 0, Math.PI * 2); ctx.clip();
     ctx.fillStyle = '#e8d0ff'; ctx.fillRect(-16, -34, 44, 28);
     const lx = Math.max(-6, Math.min(6, (player.x - e.wx) * e.dir * .02)), ly = Math.max(-4, Math.min(4, (player.y - e.y) * .02));
     ctx.fillStyle = e.phase2 ? '#ff3a6a' : '#8a2aff'; ctx.beginPath(); ctx.arc(6 + lx, -20 + ly, 8, 0, 7); ctx.fill(); ctx.fillStyle = '#05010a'; ctx.fillRect(5 + lx, -27 + ly, 2.5, 14);
-    ctx.restore(); glow(6, -20, e.phase2 ? '#ff3a6a' : '#b05aff', 14, .35 * lid);
+    ctx.restore(); glow(6, -20, e.phase2 ? '#ff3a6a' : '#b05aff', 14 + charge(e) * 16, .35 * lid + charge(e) * .3);
   },
 };
 
 // The Archivist seals rows of names; the Sovereign attacks in alternating lanes.
-const archivist={...gravekeeper,...BOSS_STATS.archivist,...endBosses.groups.archivist,draw(c,e){gravekeeper.draw(c,e);c.strokeStyle='#d7bb80';c.lineWidth=2;c.beginPath();c.ellipse(0,-e.type.h*.32,22,10,0,0,Math.PI*2);c.stroke();for(let i=0;i<4;i++){c.save();const a=e.animT*.035+i*Math.PI/2;c.translate(Math.cos(a)*30,Math.sin(a)*18-18);c.rotate(a);c.fillStyle='#dfcaa1';c.fillRect(-5,-7,10,14);c.restore();}}};
+const archivist={...gravekeeper,...BOSS_STATS.archivist,...endBosses.groups.archivist,draw(c,e){gravekeeper.draw(c,e);c.strokeStyle='#d7bb80';c.lineWidth=2;c.beginPath();c.ellipse(0,-e.type.h*.32,22,10,0,0,Math.PI*2);c.stroke();for(let i=0;i<4;i++){c.save();const a=e.animT*.035+i*Math.PI/2;const w=mix(e,1,.7,1.45);c.translate(Math.cos(a)*30*w,Math.sin(a)*18*w-18);c.rotate(a);c.fillStyle='#dfcaa1';c.fillRect(-5,-7,10,14);c.restore();}}};
 const sovereign={...devourer,...BOSS_STATS.sovereign,...endBosses.groups.sovereign,draw(c,e){devourer.draw(c,e);c.fillStyle='#d2ad68';c.beginPath();c.moveTo(-35,-40);c.lineTo(-43,-65);c.lineTo(-16,-51);c.lineTo(0,-72);c.lineTo(16,-51);c.lineTo(43,-65);c.lineTo(35,-40);c.closePath();c.fill();c.fillStyle='#463344';c.fillRect(-31,-45,62,5);}};
 export function bossShotRenderer(id){const rows={clod:clodShot,glob:globShot,bomb:bombShot,ice:iceShot,phantom:phantomShot,thorn:thornShot,saw:sawShot,feather:featherShot,soul:soulShot};return Object.hasOwn(rows,id)?rows[id]:null;}
 export const BOSSES = { archivist, sovereign, roadwarden, hollowstag, gravekeeper, toadking, artificer, rimetroll, mirrorknight, thornwing, colossus, bogmother, clockwork, frostwraith, seraph, devourer };

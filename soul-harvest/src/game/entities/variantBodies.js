@@ -1,5 +1,6 @@
 // Distinct bodies for the regional variants. Each variant keeps its base creature's moves (so players can read
 import { glow } from './enemy.js';
+import { batFlap, gargoyleFlap } from './enemyMotion.js';
 
 // its attacks), but gets its own silhouette: parts drawn behind (`under`) and on top of (`over`) the base body,
 // plus its own size and posture. Coordinates are the enemy's local, right-facing space (see the base draw()).
@@ -41,7 +42,7 @@ export const BODIES = {
       vine(ctx, [[-9, -9], [-2, -4], [7, -8], [3, 0], [-6, 2], [2, 8], [-3, 14]], '#2a5a14', 2);           // vines wrapped round the ribs
       for (const [x, y, a] of [[-6, -6, -2.2], [5, -5, -.9], [-3, 3, 2.6], [4, 9, .4], [-10, -12, -2.6], [10, -12, -.5]]) spike(ctx, x, y, a, 5, 2, '#9ac85a');
       leaf(ctx, -4, -30, -2.0, 8, '#5a9a2a'); leaf(ctx, 2, -31, -1.2, 9, '#6aaa32'); leaf(ctx, 5, -29, -.4, 7, '#4a8a22');   // a mossy crown
-      if (T(e) % 90 < 2) glow(0, -22, '#9aff5a', 6, .5);
+      glow(0, -22, '#9aff5a', 6, .14 + .1 * Math.sin(T(e) * .05));
     } },
   crypt_ghoul: { lean: .22, scale: .96,                                                // hunched forward, long claws, hanging jaw
     under(ctx) { poly(ctx, [[-10, -30], [8, -30], [12, -14], [6, 4], [-12, 6], [-14, -14]], 'rgba(40,46,36,.85)'); },   // a grave shroud draped over its back
@@ -74,7 +75,7 @@ export const BODIES = {
       for (const [x, a, l] of [[-6, -1.9, 9], [-2, -1.65, 12], [2, -1.5, 13], [6, -1.25, 9]]) spike(ctx, x, -29, a, l, 3, '#e8f8ff');   // an icicle crown
       for (const s of [-1, 1]) { spike(ctx, s * 9, -10, s > 0 ? -.6 : -2.5, 9, 3.5, '#bfeaff'); spike(ctx, s * 9, -10, s > 0 ? -.2 : -2.9, 6, 3, '#9fe0ff'); }   // frozen shoulders
       ctx.fillStyle = 'rgba(200,240,255,.35)'; ctx.fillRect(-10, -9, 20, 12);                // rime crusted on the ribs
-      if (T(e) % 50 < 2) glow(0, -10, '#cfefff', 18, .35);
+      glow(0, -10, '#cfefff', 18, .08 + .06 * Math.sin(T(e) * .06));
     } },
   void_husk: {
     under(ctx, e) { glow(0, -4, '#8a2aff', 22, .25 + Math.sin(T(e) * .06) * .08); },
@@ -87,8 +88,8 @@ export const BODIES = {
   // ── bats ──
   briar_bat: { scale: 1.1,
     over(ctx, e) {
-      const fl = Math.sin(T(e) * .35) * .45;
-      for (const s of [-1, 1]) { ctx.save(); ctx.rotate(s * fl * (s > 0 ? -1 : 1)); for (const [x, y] of [[10, -9], [18, -10], [25, -5], [28, 3]]) spike(ctx, s * x, y, s > 0 ? -1.2 : Math.PI + 1.2, 5, 2, '#9ac85a'); ctx.restore(); }   // thorny wing edges
+      const fl = batFlap(e);
+      for (const s of [-1, 1]) { ctx.save(); ctx.rotate(s > 0 ? -fl : fl); for (const [x, y] of [[10, -9], [18, -10], [25, -5], [28, 3]]) spike(ctx, s * x, y, s > 0 ? -1.2 : Math.PI + 1.2, 5, 2, '#9ac85a'); ctx.restore(); }   // thorny wing edges
       leaf(ctx, 0, 8, 1.6, 10, '#3a6a1a'); leaf(ctx, -2, 9, 2.2, 8, '#4a7a22');                // a leafy tail
     } },
   plague_bat: { scale: 1.15,
@@ -99,7 +100,7 @@ export const BODIES = {
     } },
   brass_bat: {
     over(ctx, e) {
-      const fl = Math.sin(T(e) * .35) * .45;
+      const fl = batFlap(e);
       for (const s of [-1, 1]) { ctx.save(); ctx.rotate(s > 0 ? -fl : fl); ctx.strokeStyle = '#d8a040'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(s * 22, -12); ctx.lineTo(s * 29, 4); ctx.moveTo(s * 11, -6); ctx.lineTo(s * 16, 4); ctx.stroke();   // brass ribs in the wings
         ctx.fillStyle = '#ffd27a'; for (const x of [8, 16, 24]) { ctx.beginPath(); ctx.arc(s * x, -8 + x * .3, 1, 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
       ctx.save(); ctx.translate(0, -8); ctx.scale(Math.cos(T(e) * .6), 1); ctx.fillStyle = '#b88830'; ctx.fillRect(-9, -1, 18, 2); ctx.restore();   // spinning propeller
@@ -107,7 +108,7 @@ export const BODIES = {
     } },
   frost_bat: {
     over(ctx, e) {
-      const fl = Math.sin(T(e) * .35) * .45;
+      const fl = batFlap(e);
       for (const s of [-1, 1]) { ctx.save(); ctx.rotate(s > 0 ? -fl : fl); for (const x of [12, 20, 28]) spike(ctx, s * x, 4 - x * .05, Math.PI / 2, 6 + (x % 8), 2.4, '#dff4ff'); ctx.restore(); }   // icicles hanging from the wings
       spike(ctx, -3, -5, -1.9, 6, 2.5, '#bfeaff'); spike(ctx, 3, -5, -1.25, 6, 2.5, '#bfeaff');   // frosted ears
     } },
@@ -211,7 +212,7 @@ export const BODIES = {
     } },
   frost_gargoyle: { scale: 1.08,
     over(ctx, e) {
-      const wing = e.state === 'active' ? -.9 : e.state === 'windup' ? .6 : Math.sin(T(e) * .2) * .3;
+      const wing = gargoyleFlap(e);
       for (const s of [-1, 1]) { ctx.save(); ctx.rotate(s > 0 ? wing : -wing); for (const x of [14, 22, 30]) spike(ctx, s * x, 6 - (x - 14) * .2, Math.PI / 2, 7 + x % 5, 3, '#dff4ff'); ctx.restore(); }   // icicles on the wings
       for (const [x, a] of [[-8, -1.9], [-3, -1.7], [3, -1.45], [8, -1.25]]) spike(ctx, x, -18, a, 9, 3, '#bfeaff');   // an ice crown
     } },
