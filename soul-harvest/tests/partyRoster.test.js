@@ -38,3 +38,26 @@ test('campaign room shows cross-map members and follows authenticated host trans
  assert.equal(after.host.id,'b');assert.equal(after.host.objective.main.n,2);
  assert.equal(cleanObjective({main:{n:NaN}}),null);
 });
+
+test('four-seat roster rejects departed players and late packets without losing confirmed cross-map peers',()=>{
+ const q=createPartyRoster(),now=1000;
+ // Local player a; b/c/d are the three other authenticated seats.
+ q.setMembers(['b','c','d']);
+ q.polling([row('b',1),row('c',2)],now);
+ q.socket([row('b',3),row('d',4,'crypt')],now);
+ assert.deepEqual(q.rows(now).map(r=>r.id).sort(),['b','c','d']);
+ // d leaves; an old socket packet and an old RPC response cannot resurrect d.
+ q.setMembers(['b','c']);
+ assert.deepEqual(q.rows(now).map(r=>r.id).sort(),['b','c']);
+ q.socket([row('b',5),row('d',999,'crypt')],now+10);
+ q.polling([row('c',6),row('d',999)],now+20);
+ assert.deepEqual(q.rows(now+20).map(r=>r.id).sort(),['b','c']);
+ // A replacement appears only once after the confirmed membership update.
+ q.setMembers(['b','c','e']);
+ q.socket([row('b',7),row('e',8,'road1')],now+30);
+ assert.deepEqual(q.rows(now+30).map(r=>r.id).sort(),['b','c','e']);
+ // Temporary network loss clears poses, not membership. A new room resets it.
+ q.clear();q.socket([row('d',9)],now+40);assert.equal(q.rows(now+40).length,0);
+ q.clear();q.setMembers(null);q.polling([row('f',10)],now+50);
+ assert.deepEqual(q.rows(now+50).map(r=>r.id),['f']);
+});

@@ -25,7 +25,9 @@ try{
  // Reproduce the owner's exact residual-crouch sword discrepancy on the
  // original hero renderer, using two independent browser canvases.
  await sender.evaluate(()=>{const d=window.soulHarvest.debug;d.loadMap('haven');d.game.enemies=[];});
- await receiver.evaluate(()=>{const d=window.soulHarvest.debug;d.loadMap('haven');d.game.enemies=[];});
+ // Keep the receiving camera on the shared encounter. Default Haven load
+ // places it at the east portal, over 1000 units from this test's caster.
+ await receiver.evaluate(()=>{const d=window.soulHarvest.debug;d.loadMap('haven',null,{x:400,y:350-d.player.h/2-1});d.game.enemies=[];});
  for(const dir of [-1,1]){
   const {pose,local}=await sender.evaluate(dir=>{
    const h=window.soulHarvest,d=h.debug,p=d.player;Object.assign(p,{x:300,y:d.GROUND-p.h/2,dir,onGround:true,vx:0,vy:0,atk:null,castT:0,dead:false,iframes:0,crouching:false,crouchAmt:.0001,lean:0,squash:0,flip:0,dashing:false,plunging:false,guarding:false,hang:null,cling:0,climb:false,wraith:false,stonePose:null,animT:100});
@@ -60,7 +62,7 @@ try{
  });
  assert.ok(cases.length>=74,'catalogue unexpectedly incomplete: '+cases.length);
  await receiver.evaluate(()=>{
-  const h=window.soulHarvest,d=h.debug;d.loadMap('haven');d.game.enemies=[];
+  const h=window.soulHarvest,d=h.debug;d.loadMap('haven',null,{x:400,y:350-d.player.h/2-1});d.game.enemies=[];
   window.__partyAbilityAudit=null;
  });
  // Every catalogue skill is exercised on both facings, not just the default right-facing pose.
@@ -70,7 +72,7 @@ try{
    const output=await sender.evaluate(({id,cls,dir})=>{
     const h=window.soulHarvest,d=h.debug,g=d.game,p=d.player,prog=d.world.prog;
     prog.cls=cls;prog.tree=cls?{[id.slice(2)]:1}:{};p.level=50;
-    d.loadMap('haven');g.enemies=[];g.equip=[null,null];g.skillCD=[0,0];
+    d.loadMap('haven',null,{x:dir===1?300:500,y:350-p.h/2-1});g.enemies=[];g.equip=[null,null];g.skillCD=[0,0];
     Object.assign(p,{x:dir===1?300:500,y:d.GROUND-p.h/2,vx:0,vy:0,onGround:true,dir,dead:false,hp:10000,maxHp:10000,mp:10000,maxMp:10000,iframes:1e6,stunT:0,chillT:0,castT:0,castForm:null,wraith:false,wraithT:0,stonePose:null,glacierCharge:null,ghosts:[]});
     for(const dx of [48,95,155,205]){
      const e=new d.Enemy(d.ET.skeleton,p.x+dir*dx,d.GROUND-d.ET.skeleton.h/2);
@@ -103,7 +105,7 @@ try{
     const h=window.soulHarvest,report={},fail=[];
     window.__partyAbilityAudit={
      before(ctx,key,row){
-      const k=key+':'+(row?.visualKind||row?.key||row?.id||row?.kind||key);
+      const k=key+':'+(row?.visualKind||row?.key||row?.kind||row?.id||key);
       if(report[k]?.pixels>0)return {k};
       return {k,w:ctx.canvas.width,h:ctx.canvas.height,old:ctx.getImageData(0,0,ctx.canvas.width,ctx.canvas.height).data};
      },

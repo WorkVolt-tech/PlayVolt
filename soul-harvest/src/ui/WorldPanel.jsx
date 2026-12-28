@@ -140,7 +140,14 @@ function Adventures({ world }) {
 }
 
 // Talking to someone out in the world: what they say, what they want, and what they'll give.
-function NpcTalk({ world, qid, refresh, onClose }) {
+function NpcTalk({ world, qid, refresh, onClose, onQuestSave }) {
+  const [sync,setSync]=useState('');
+  async function persistQuest(){
+    if(!onQuestSave)return;
+    setSync('saving');
+    try{setSync(await onQuestSave()?'':'error');}catch{setSync('error');}
+  }
+  function changeQuest(action){if(world[action](qid)){refresh();void persistQuest();}}
   const q = world.questInfo(qid);
   return (
     <div className="npc-talk">
@@ -148,8 +155,10 @@ function NpcTalk({ world, qid, refresh, onClose }) {
       {q.state !== 'done' && <div className="npc-quest"><b>{q.name}</b><span>{q.state === 'offer' ? (q.kind === 'hunt' ? `Slay ${q.count} ${q.type.replace('_', ' ')}s` : q.kind === 'find' ? `Find the ${q.item} ${q.where}` : '') : q.progress}</span></div>}
       {q.state !== 'done' && <div className="npc-reward">Reward: {q.rewards}</div>}
       <div className="npc-btns">
-        {q.state === 'offer' && <button className="wp-row on" onClick={() => { world.questAccept(qid); refresh(); }}>Accept</button>}
-        {q.state === 'ready' && <button className="wp-row on" onClick={() => { world.questTurnIn(qid); refresh(); }}>Turn in</button>}
+        {q.state === 'offer' && <button className="wp-row on" disabled={sync==='saving'} onClick={() => changeQuest('questAccept')}>Accept</button>}
+        {q.state === 'ready' && <button className="wp-row on" disabled={sync==='saving'} onClick={() => changeQuest('questTurnIn')}>Turn in</button>}
+        {sync==='saving'&&<small role="status">Saving party quest…</small>}
+        {sync==='error'&&<button className="wp-row" onClick={persistQuest}>Retry quest sync</button>}
         <button className="wp-row" onClick={onClose}>{q.state === 'offer' ? 'Not now' : 'Farewell'}</button>
       </div>
     </div>
@@ -212,7 +221,7 @@ function TownStash({world}){
 
  </div>;
 }
-export default function WorldPanel({ world, panel, onClose, onClass, room }) {
+export default function WorldPanel({ world, panel, onClose, onClass, room, onQuestSave }) {
   const [, redraw] = useState(0);
   const refresh = () => redraw(n => n + 1);
   if (!world) return null;
@@ -229,7 +238,7 @@ export default function WorldPanel({ world, panel, onClose, onClass, room }) {
     body = <Story world={world} first={!!panel.first} onBegin={begin} />;
     if (panel.first) panel.onClose = begin;
   }
-  else if (panel.kind === 'npc') { title = panel.name; body = <NpcTalk world={world} qid={panel.quest} refresh={refresh} onClose={onClose} />; }
+  else if (panel.kind === 'npc') { title = panel.name; body = <NpcTalk world={world} qid={panel.quest} refresh={refresh} onClose={onClose} onQuestSave={onQuestSave} />; }
   else if (panel.kind === 'map' || panel.kind === 'adventures') {
     const tab = panel.tab || (panel.kind === 'adventures' ? 'adv' : 'map');
     title = panel.kind === 'adventures' ? panel.name || 'Adventures' : 'World Map';

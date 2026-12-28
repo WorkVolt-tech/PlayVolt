@@ -91,17 +91,17 @@ function braidChain(ctx, look, pts) {
 }
 
 // Behind the head and shoulders (drawn before the torso).
-function hairBack(ctx, look, headKind) {
+function hairBack(ctx, look, headKind, sway=0) {
   const st = look.hairStyle;
   if (headKind === 'hood' || (st !== 'long' && st !== 'braid')) return;
   if (st === 'long') {
     ctx.fillStyle = look.hairColor;
-    ctx.beginPath(); ctx.moveTo(-1.5, -26.5); ctx.bezierCurveTo(-8.5, -26, -11, -16, -11.4, -1);
-    ctx.quadraticCurveTo(-8.4, .6, -5.4, -1.2); ctx.quadraticCurveTo(-5.6, -14, -.5, -20); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-1.5, -26.5); ctx.bezierCurveTo(-8.5, -26, -11+sway*.35, -16, -11.4+sway, -1);
+    ctx.quadraticCurveTo(-8.4+sway, .6, -5.4+sway, -1.2); ctx.quadraticCurveTo(-5.6+sway*.3, -14, -.5, -20); ctx.closePath(); ctx.fill();
     hairStroke(ctx, look);
-    for (const o of [0, 2]) { ctx.beginPath(); ctx.moveTo(-4 - o, -23); ctx.quadraticCurveTo(-7.5 - o * .4, -15, -7 - o * .6, -4); ctx.stroke(); }
+    for (const o of [0, 2]) { ctx.beginPath(); ctx.moveTo(-4 - o, -23); ctx.quadraticCurveTo(-7.5-o*.4+sway*.35,-15,-7-o*.6+sway*.8,-4); ctx.stroke(); }
   } else {
-    braidChain(ctx, look, [[-5.8, -17], [-7, -13.6], [-8, -10.2], [-8.6, -6.8], [-9, -3.4]]);
+    braidChain(ctx, look, [[-5.8,-17],[-7+sway*.1,-13.6],[-8+sway*.35,-10.2],[-8.6+sway*.65,-6.8],[-9+sway,-3.4]]);
   }
 }
 
@@ -148,15 +148,15 @@ function hairFront(ctx, look, headKind) {
 }
 
 // Hood + long hair or braid: locks come out of the hood and lie over the near shoulder and chest.
-function hairOverHood(ctx, look) {
+function hairOverHood(ctx, look, sway=0) {
   const st = look.hairStyle;
   ctx.fillStyle = look.hairColor;
   if (st === 'long') {                 // locks falling out of the hood over the chest
       ctx.beginPath(); ctx.moveTo(1.2, -24.2); ctx.quadraticCurveTo(5, -25.6, 7, -23.4); ctx.lineTo(5, -22.6);
-      ctx.quadraticCurveTo(4.2, -15, 6.8, 1); ctx.quadraticCurveTo(3.6, 2.4, 1, .4); ctx.quadraticCurveTo(-1, -15, 1.2, -24.2); ctx.closePath(); ctx.fill();
-      hairStroke(ctx, look); ctx.beginPath(); ctx.moveTo(2.4, -20); ctx.quadraticCurveTo(2, -12, 3, -4); ctx.stroke();
+      ctx.quadraticCurveTo(4.2+sway*.3,-15,6.8+sway,1); ctx.quadraticCurveTo(3.6+sway,2.4,1+sway,.4); ctx.quadraticCurveTo(-1+sway*.3,-15,1.2,-24.2); ctx.closePath(); ctx.fill();
+      hairStroke(ctx, look); ctx.beginPath(); ctx.moveTo(2.4, -20); ctx.quadraticCurveTo(2+sway*.4,-12,3+sway*.8,-4); ctx.stroke();
     } else if (st === 'braid') {                // braid pulled forward over the shoulder
-      braidChain(ctx, look, [[2.6, -14.6], [3.6, -11.2], [4.4, -7.8], [5, -4.4], [5.4, -1]]);
+      braidChain(ctx, look, [[2.6,-14.6],[3.6+sway*.1,-11.2],[4.4+sway*.35,-7.8],[5+sway*.65,-4.4],[5.4+sway,-1]]);
     }
 }
 
@@ -217,7 +217,7 @@ function torsoPath(ctx) {
   // shoulders y -14, waist y ~0, hips y 6.2 (legs attach just above)
   ctx.beginPath();
   if (FEMALE) {
-    ctx.moveTo(-4.4, -14); ctx.lineTo(3, -14);
+    ctx.moveTo(-4.4, -13.4); ctx.quadraticCurveTo(-2.8, -15, -.6, -14.5); ctx.quadraticCurveTo(1.5, -14.8, 3, -14);
     ctx.quadraticCurveTo(4.6, -12.8, 5.2, -10.6);               // collar into the chest
     ctx.quadraticCurveTo(8, -7.4, 5, -4.2);                     // bust
     ctx.quadraticCurveTo(2.8, -2.4, 3, .4);                     // narrow waist
@@ -225,12 +225,12 @@ function torsoPath(ctx) {
     ctx.lineTo(-6, 6.2); ctx.quadraticCurveTo(-6.8, 3, -3.8, .4);
     ctx.quadraticCurveTo(-3.2, -3.6, -4.6, -8); ctx.quadraticCurveTo(-5, -12, -4.4, -14);
   } else {
-    ctx.moveTo(-5.6, -14.4); ctx.lineTo(3.4, -14.6);            // trapezius to the collarbone
+    ctx.moveTo(-5.6, -13.5); ctx.quadraticCurveTo(-3.8, -15.2, -.8, -14.8); ctx.quadraticCurveTo(1.8, -15.3, 3.4, -14.6);            // trapezius to the collarbone
     ctx.quadraticCurveTo(7.6, -12.8, 6.9, -8.2);                // pectoral
     ctx.quadraticCurveTo(6.6, -6.4, 5.2, -6);                   // under the pec
     ctx.quadraticCurveTo(5.6, -2.6, 4.2, .8);                   // abdomen tapering to the waist
     ctx.quadraticCurveTo(4.8, 3.6, 4.5, 6.2);                   // front of the hip
-    ctx.lineTo(-4.7, 6.2);
+    ctx.quadraticCurveTo(0, 7.1, -4.7, 6.2);
     ctx.quadraticCurveTo(-6.2, 3.2, -4.4, -.6);                 // glute into the lower back
     ctx.quadraticCurveTo(-7, -5.8, -6.3, -11);                  // lats
     ctx.quadraticCurveTo(-6.2, -13.4, -5.6, -14.4);
@@ -286,7 +286,7 @@ function torso(ctx, chest, breath) {
   }
   ctx.restore();
   const beltCol = k === 'robe' ? chest.trim : k === 'plate' ? shade(chest.body, .55) : shade(chest.trim, .75);
-  ctx.fillStyle = beltCol; ctx.fillRect(-4.6, 1.6, 9.4, 1.8);                             // belt / sash at the waist
+  ctx.fillStyle = beltCol; ctx.beginPath(); ctx.moveTo(-4.6,1.6); ctx.quadraticCurveTo(0,2.6,4.8,1.4); ctx.lineTo(4.8,3.1); ctx.quadraticCurveTo(0,4.2,-4.6,3.4); ctx.closePath(); ctx.fill();                             // belt / sash at the waist
   ctx.fillStyle = k === 'robe' ? shade(chest.trim, .7) : '#c8a040'; ctx.fillRect(2.6, 1.3, 1.8, 2.4);   // buckle
   if (k === 'robe') { ctx.fillStyle = chest.trim; ctx.beginPath(); ctx.moveTo(-3.6, 3.4); ctx.lineTo(-4.8, 9); ctx.lineTo(-3, 9); ctx.closePath(); ctx.fill(); }   // sash tail
   pauldron(ctx, chest, FEMALE ? -2.6 : -3, -12.6, FEMALE ? .7 : .8);                                                 // far shoulder
@@ -489,6 +489,15 @@ function twoHandPose(type, hx, hy, ang, len, nearSh, farSh, headY, carry) {
 }
 // The two possible elbow bends share the same hand anchor. Choose the tucked,
 // down/back bend rather than forcing an arm upward across the face.
+// For the low dagger run, choose the lower of the two anatomical elbow
+// solutions. Equal-length upper and lower arms stay connected to the wrist.
+function lowRunElbow(sh, hand) {
+  const [x,y]=reachableHand(sh,hand), dx=x-sh[0],dy=y-sh[1],d=Math.hypot(dx,dy);
+  if(d<1e-9)return [sh[0],sh[1]+ARM_SEG];
+  const h=Math.sqrt(Math.max(0,ARM_SEG*ARM_SEG-d*d*.25));
+  const sign=dx>=0?1:-1;
+  return [sh[0]+dx*.5-sign*dy/d*h,sh[1]+dy*.5+sign*dx/d*h];
+}
 function tuckedElbow(sh, hand, near, headY) {
   hand=reachableHand(sh,hand);
   const dx=hand[0]-sh[0],dy=hand[1]-sh[1],d=Math.hypot(dx,dy);
@@ -559,6 +568,27 @@ const READY_HOLD = {
   staff:   { hand:[8,6.5], ang:-.95, runAng:-1.02 },
   wand:    { hand:[8.8,-7.2], ang:-.76, runAng:-.58 },
 };
+// Carry inertia: horizontal/vertical wrist travel, angular sway, phase lag.
+ // Heavy weapons are braced; light weapons counter-swing with the stride.
+ // Deterministic shared pose inputs keep the weapon and hand together on peers.
+const CARRY_MOTION = {
+  daggers:[4.8,2.4,.36,.10], wand:[4.0,1.8,.30,.15], whip:[4.4,1.5,.34,.25],
+  sword:[3.5,1.8,.25,.30], gauntlets:[3.0,1.8,.16,.12],
+  glock:[2.8,1.3,.18,.20], revolver:[2.2,1.1,.14,.30],
+  bow:[2.3,1.2,.17,.35], spear:[1.5,.8,.11,.50], staff:[1.6,.35,.09,.45],
+  scythe:[1.0,.55,.075,.75], axe:[.8,.45,.065,.80], greatsword:[.45,.3,.035,.95],
+  crossbow:[1.1,.65,.07,.55], machinegun:[.65,.4,.04,.80], rifle:[.9,.5,.06,.65],
+  bazooka:[0,0,0,0]
+};
+function carryMotion(type,phase,speed,airborne,vy,breath,opposite=false){
+  const [x,y,a,lag]=CARRY_MOTION[type]||CARRY_MOTION.sword;
+  const p=phase-lag+(opposite?Math.PI:0);
+  if(airborne){
+    const fall=Math.max(-1,Math.min(1,vy/7));
+    return [x*.22*fall,y*.25*Math.abs(fall),a*.35*fall];
+  }
+  return [x*Math.cos(p)*speed,y*Math.sin(p)*speed+y*.12*breath*(1-speed),a*Math.cos(p-.35)*speed+a*.06*breath*(1-speed)];
+}
 // Whip uses a linear backward draw followed by a forward drive, not
 // the circular angle interpolation used for swords. Keep normal strikes low.
 let CARRY = null;   // actual visual weapon origin for the current draw
@@ -738,7 +768,166 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   if(k>.02){ctx.save();ctx.globalAlpha=k*.6;ctx.strokeStyle='#675e58';ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(-3,bodyY-2);ctx.lineTo(0,bodyY+1);ctx.lineTo(-2,bodyY+4);ctx.moveTo(9,10);ctx.lineTo(7,13);ctx.lineTo(9,16);ctx.stroke();ctx.restore();}
   ctx.restore();
 }
-export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
+// Sword body-only key poses, sampled against the existing attack clock.
+ // [near foot x,y, far foot x,y, hip x,y, chest tilt, head dip, free arm angle]
+ // Keep weapon, grip and hitbox transforms independent of this visual layer.
+ const SWORD_BODY_KEYS = {
+   s1:[[0,-4,19,4,19,0,0,0,0,1.66],[.25,-6,19,5,19,-1.2,1,-.09,.4,1.1],[.5,-9,19,9,19,1.8,1,.17,.3,2.5],[.68,-10,19,10,19,2.6,2,.23,.8,2.8],[1,-4,19,4,19,0,0,0,0,1.66]],
+   s2:[[0,-4,19,4,19,0,0,0,0,1.66],[.25,-8,19,5,19,-1,2,.12,.7,2.4],[.5,-9,19,10,19,1.6,-1,-.13,-.4,.75],[.68,-8,19,10,19,2,-.5,-.1,-.3,.9],[1,-4,19,4,19,0,0,0,0,1.66]],
+   s3:[[0,-4,19,4,19,0,0,0,0,1.66],[.25,-10,19,6,19,-2,2,-.15,.6,.9],[.5,-12,19,11,19,2,1,.21,.4,2.7],[.68,-12,19,12,19,3,3,.28,1,2.95],[1,-4,19,4,19,0,0,0,0,1.66]],
+   up:[[0,-4,19,4,19,0,0,0,0,1.66],[.25,-7,19,6,19,-1,2,.09,.7,2.4],[.5,-9,19,8,19,1,-1,-.15,-.6,.8],[.68,-8,19,8,19,1,-1,-.1,-.4,1],[1,-4,19,4,19,0,0,0,0,1.66]],
+   air:[[0,-6,14,5,12,0,0,0,0,1.66],[.25,-9,10,6,9,-1,0,-.1,.2,1.1],[.5,-11,16,7,9,1,0,.18,.4,2.6],[.68,-9,16,6,14,1,1,.13,.4,2.5],[1,-6,14,5,12,0,0,0,0,1.66]],
+   crouch:[[0,-8,19,6,19,0,0,0,0,1.66],[.25,-9,19,7,19,-1,.6,-.07,.4,1.2],[.5,-11,19,9,19,1.7,1,.17,.5,2.6],[.68,-10,19,9,19,2,1.4,.2,.6,2.7],[1,-8,19,6,19,0,0,0,0,1.66]]
+ };
+ // Independently authored poses for two-handed reaping, heavy cleaving and agile twin blades.
+ // Each row preserves the shared skeleton and existing weapon path.
+ const poseKeys=(start,wind,hit,follow)=>[[0,...start],[.25,...wind],[.5,...hit],[.68,...follow],[1,...start]];
+ const neutral=[-4,19,4,19,0,0,0,0,1.66];
+ const airborne=[-6,14,5,12,0,0,0,0,1.66];
+ const low=[-8,19,6,19,0,0,0,0,1.66];
+ const SCYTHE_BODY_KEYS={
+   r1:poseKeys(neutral,[-10,19,5,19,-2,2,.12,.7,1.3],[-9,19,10,19,1.7,-.6,-.14,-.3,2],[-8,19,12,19,2,0,-.12,-.2,2]),
+   r2:poseKeys(neutral,[-8,19,4,19,-1.6,1,-.12,.4,1.4],[-11,19,12,19,2.6,1.2,.19,.4,2.6],[-10,19,12,19,2,1.3,.14,.5,2.4]),
+   r3:poseKeys(neutral,[-10,19,8,19,-1.3,2,-.1,.5,1.5],[-10,18,10,19,0,1,.08,.2,2],[-9,19,11,19,1,2,.12,.5,2]),
+   crouch:poseKeys(low,[-10,19,7,19,-1.4,.6,-.08,.3,1.3],[-12,19,10,19,1.6,1,.15,.5,2.5],[-11,19,10,19,1.8,1.2,.17,.5,2.6]),
+   air:poseKeys(airborne,[-8,9,7,8,-.7,0,-.1,.2,1.4],[-10,12,9,11,0,0,.1,.3,2.2],[-9,15,7,13,0,.8,.1,.3,2.2]),
+   up:poseKeys(neutral,[-8,19,5,19,-1.5,2,.12,.7,1.4],[-10,19,9,19,1,-1.4,-.15,-.5,2.2],[-8,19,9,19,1,-.6,-.1,-.3,2])
+ };
+ const GREATSWORD_BODY_KEYS={
+   G1:poseKeys(neutral,[-10,19,6,19,-2,2,-.15,.6,1.1],[-12,19,11,19,2,2,.22,.6,2.7],[-12,19,12,19,2.8,2.8,.25,.9,2.8]),
+   G2:poseKeys(neutral,[-10,19,6,19,-1.7,2.8,.16,.8,2.4],[-12,19,11,19,1.5,-1,-.18,-.5,.8],[-11,19,12,19,2,-.5,-.13,-.3,.9]),
+   G3:poseKeys(neutral,[-12,19,7,19,-2.8,3,-.18,.8,1.1],[-13,19,12,19,2.5,2.5,.26,.8,2.8],[-13,19,13,19,3.2,3.8,.3,1.1,2.9]),
+   crouch:poseKeys(low,[-11,19,7,19,-1.5,1,-.08,.4,1.2],[-12,19,10,19,2,1.5,.18,.6,2.5],[-12,19,11,19,2,2,.2,.7,2.6]),
+   air:poseKeys(airborne,[-9,9,7,9,-1,0,-.14,.3,1.3],[-12,16,8,10,1.2,1,.21,.5,2.6],[-11,16,7,15,1.4,1.5,.18,.6,2.5]),
+   up:poseKeys(neutral,[-9,19,6,19,-1.7,2.4,.12,.7,2.5],[-11,19,10,19,1.4,-1.2,-.18,-.6,.8],[-9,19,10,19,1.5,-.7,-.12,-.4,.9])
+ };
+ const DAGGER_BODY_KEYS={
+   d1:poseKeys(neutral,[-6,19,4,19,-.9,1,-.07,.2,1.4],[-9,19,10,19,2,1,.19,.3,2.4],[-8,19,9,19,1.5,.8,.12,.3,2.2]),
+   d2:poseKeys(neutral,[-4,19,7,19,-.8,1,.08,.3,1.5],[-10,19,8,19,1.8,1,.19,.3,1.2],[-9,19,8,19,1.2,.8,.12,.2,1.3]),
+   d3:poseKeys(neutral,[-7,19,5,19,-1,1,-.12,.3,1.1],[-10,19,10,19,1.5,.7,.19,.4,2.4],[-9,19,10,19,1.8,1.3,.17,.4,2.5]),
+   d4:poseKeys(neutral,[-10,19,6,19,-1.5,2,-.14,.5,1.2],[-12,19,12,19,2.3,1.6,.24,.6,2.7],[-11,19,11,19,2.5,2,.22,.7,2.6]),
+   crouch:poseKeys(low,[-9,19,6,19,-.8,.5,-.08,.2,1.3],[-11,19,10,19,2,.8,.18,.4,2.3],[-10,19,9,19,1.5,.7,.12,.3,2.2]),
+   air:poseKeys(airborne,[-8,8,6,8,-.6,0,-.09,.2,1.2],[-11,13,9,9,1,0,.16,.3,2.5],[-10,15,8,14,1,.5,.12,.3,2.3]),
+   up:poseKeys(neutral,[-6,19,5,19,-.7,1.1,.08,.3,2.1],[-8,19,9,19,.8,-1.3,-.13,-.5,1],[-7,19,8,19,.8,-.6,-.1,-.2,1.2])
+ };
+ const SPEAR_BODY_KEYS={
+   P1:poseKeys(neutral,[-8,19,5,19,-1.7,1,-.11,.3,1.3],[-11,19,12,19,2.4,1,.19,.4,2.4],[-10,19,11,19,1.8,.8,.12,.2,2.2]),
+   P2:poseKeys(neutral,[-9,19,6,19,-1.4,1.2,-.1,.4,1.3],[-12,19,11,19,2.5,.8,.18,.3,2.4],[-10,19,10,19,1.5,.6,.1,.2,2.2]),
+   P3:[[0,...neutral],[.25,-8,19,5,19,-1.5,1,-.1,.3,1.3],[.32,-11,19,11,19,2,1,.18,.3,2.3],[.39,-9,19,8,19,-.8,1,-.08,.2,1.4],[.5,-12,19,12,19,2.5,1,.2,.4,2.5],[.68,-10,19,11,19,1.8,.8,.12,.2,2.2],[1,...neutral]],
+   P4:poseKeys(neutral,[-8,19,6,19,-1.5,1,-.08,.3,1.4],[-11,19,10,19,1.8,-.8,-.09,-.4,2.1],[-10,19,10,19,1.5,0,-.05,-.2,2]),
+   P5:poseKeys(neutral,[-11,19,6,19,-2.8,2,-.15,.6,1.2],[-13,19,13,19,3.5,2,.26,.6,2.8],[-13,19,12,19,3,2.4,.23,.7,2.6]),
+   crouch:poseKeys(low,[-10,19,7,19,-1.2,.7,-.07,.3,1.3],[-12,19,11,19,2,1,.19,.4,2.4],[-11,19,10,19,1.5,1,.13,.4,2.3]),
+   air:poseKeys(airborne,[-8,9,6,8,-1,0,-.1,.2,1.4],[-10,15,7,12,1,1,.18,.4,2.4],[-9,15,6,13,.8,.6,.1,.3,2.2]),
+   up:poseKeys(neutral,[-8,19,5,19,-1,2,.1,.5,1.5],[-10,19,9,19,1,-1.5,-.16,-.6,2],[-9,19,8,19,.6,-.7,-.1,-.3,2])
+ };
+ const AXE_BODY_KEYS={
+   A1:poseKeys(neutral,[-9,19,5,19,-1.9,2,-.13,.5,1],[-11,19,11,19,2.2,2,.22,.6,2.7],[-12,19,11,19,2.5,2.5,.24,.8,2.8]),
+   A2:poseKeys(neutral,[-10,19,6,19,-1.5,2.3,.15,.7,2.4],[-10,19,11,19,1.6,-.8,-.15,-.4,.9],[-10,19,10,19,1.8,0,-.1,-.2,1]),
+   A3:poseKeys(neutral,[-11,19,7,19,-2.5,2.8,-.18,.8,1],[-13,19,12,19,2.8,2.8,.28,.8,2.8],[-13,19,12,19,3,3.6,.29,1,2.9]),
+   crouch:poseKeys(low,[-10,19,7,19,-1.4,.8,-.1,.4,1.2],[-12,19,10,19,2,1.7,.19,.6,2.6],[-11,19,11,19,2,2,.2,.7,2.6]),
+   air:poseKeys(airborne,[-9,9,7,8,-1,0,-.13,.3,1.2],[-11,16,8,10,1.2,1,.2,.5,2.6],[-10,16,7,14,1.1,1,.15,.4,2.4]),
+   up:poseKeys(neutral,[-9,19,6,19,-1.5,2,.12,.6,2.4],[-11,19,9,19,1.5,-1.2,-.17,-.5,.8],[-9,19,10,19,1,-.6,-.1,-.3,1])
+ };
+ const BOX_READY=[-6,19,5,19,0,1,0,.3,.45];
+ const GAUNTLET_BODY_KEYS={
+   F1:poseKeys(BOX_READY,[-7,19,5,19,-.8,1,-.08,.3,.45],[-9,19,10,19,1.9,1,.18,.4,.4],[-8,19,8,19,1,.8,.1,.3,.45]),
+   F2:poseKeys(BOX_READY,[-7,19,5,19,-.9,1,-.09,.3,.45],[-10,19,10,19,2,1,.2,.4,.4],[-8,19,9,19,1.2,.8,.11,.3,.45]),
+   F3:poseKeys(BOX_READY,[-8,19,6,19,-1.3,1.4,.11,.4,.45],[-11,19,10,19,2.4,1,.23,.4,.4],[-10,19,9,19,1.7,1,.16,.4,.45]),
+   F4:poseKeys(BOX_READY,[-8,19,6,19,-1.1,2.4,.13,.7,.45],[-10,19,9,19,1.3,-1.3,-.17,-.6,.4],[-9,19,8,19,1,-.6,-.1,-.3,.45]),
+   F5:poseKeys(BOX_READY,[-10,19,7,19,-2,3,.17,.8,.45],[-12,19,11,19,2,-1.8,-.2,-.7,.4],[-10,19,10,19,1.6,-.6,-.12,-.3,.45]),
+   crouch:poseKeys(low,[-9,19,7,19,-1,.7,-.08,.3,.45],[-11,19,10,19,2,1,.18,.4,.4],[-10,19,9,19,1.4,.8,.12,.3,.45]),
+   air:poseKeys(airborne,[-8,9,7,8,-.6,0,-.08,.2,.45],[-10,12,8,10,1.5,0,.18,.3,.4],[-9,14,7,13,1,.6,.1,.3,.45]),
+   up:poseKeys(airborne,[-8,12,6,10,-1,1,.1,.4,.45],[-10,9,8,7,1,-1,-.19,-.6,.4],[-9,10,7,9,.7,-.5,-.11,-.3,.45])
+ };
+ // Whip poses complement the existing articulated chain and its grip path.
+ const WHIP_BODY_KEYS={
+   W1:[[0,...neutral],[.12,-8,19,5,19,-1.9,1.3,-.14,.3,.8],[.25,-10,19,10,19,2,1,.18,.4,2.6],[.5,-11,19,11,19,2.3,1.2,.19,.5,2.7],[.68,-9,19,10,19,1.5,.9,.12,.3,2.2],[1,...neutral]],
+   W2:[[0,...neutral],[.12,-7,19,6,19,-1.7,1.7,-.12,.4,.9],[.25,-10,19,11,19,2.2,.6,.16,.2,2.4],[.5,-11,19,11,19,2.3,.6,.17,.3,2.6],[.68,-9,19,10,19,1.2,.5,.11,.2,2.1],[1,...neutral]],
+   W3:[[0,...neutral],[.13,-10,19,6,19,-2.4,1.8,-.17,.5,.7],[.25,-12,19,12,19,2.7,1.4,.25,.5,2.7],[.5,-12,19,12,19,2.9,2.2,.26,.8,2.8],[.68,-11,19,11,19,2.1,1.7,.18,.6,2.5],[1,...neutral]],
+   crouch:poseKeys(low,[-11,19,9,19,1.6,.7,.15,.3,2.4],[-12,19,10,19,2,1.3,.19,.5,2.6],[-11,19,10,19,1.6,1.2,.13,.4,2.4]),
+   air:poseKeys(airborne,[-9,10,8,8,-.8,0,-.1,.2,1.1],[-11,13,9,10,0,.5,.12,.3,2.3],[-10,15,8,13,1,.6,.12,.3,2.1]),
+   up:poseKeys(neutral,[-10,19,9,19,1.2,-.6,-.09,-.3,2.1],[-11,19,10,19,1.6,-.9,-.13,-.4,2.3],[-9,19,9,19,1,-.4,-.08,-.2,2.1]),
+   spin:[[0,...neutral],[.25,-10,19,9,19,0,1,.08,.2,2],[.5,-11,19,11,19,0,1.5,.13,.4,2.4],[.68,-10,19,10,19,0,1,.08,.2,2],[1,...neutral]]
+ };
+ // Bow: a braced, nearly stationary draw followed by a small release response.
+ const BOW_READY=[-5,19,5,19,0,0,0,0,1.66];
+ const BOW_BODY_KEYS={
+   b1:poseKeys(BOW_READY,[-8,19,7,19,-.8,.4,-.08,-.2,1.5],[-8,19,7,19,-.3,.2,-.04,-.1,1.5],[-7,19,6,19,0,.3,0,0,1.6]),
+   b2:poseKeys(BOW_READY,[-8,19,7,19,-1,.5,-.09,-.3,1.5],[-8,19,7,19,-.3,.2,-.04,-.1,1.5],[-7,19,6,19,0,.3,0,0,1.6]),
+   b3:poseKeys(BOW_READY,[-10,19,8,19,-1.7,.8,-.13,-.4,1.5],[-10,19,8,19,-.7,.4,-.07,-.2,1.5],[-8,19,7,19,0,.5,.02,0,1.6]),
+   crouch:poseKeys(low,[-10,19,8,19,-.8,.5,-.07,-.2,1.5],[-10,19,8,19,-.3,.3,-.03,0,1.5],[-9,19,7,19,0,.3,0,0,1.6]),
+   air:poseKeys(airborne,[-9,10,7,9,-.6,0,-.07,.2,1.5],[-9,12,8,10,-.2,.1,.02,.2,1.5],[-8,14,7,13,0,.2,.03,.2,1.6]),
+   up:poseKeys(BOW_READY,[-8,19,7,19,-.8,.3,-.1,-.4,1.5],[-8,19,7,19,-.4,0,-.08,-.3,1.5],[-7,19,6,19,0,.2,-.03,-.1,1.6])
+ };
+ // Crossbow: heavier brace and recoil, then a deliberate recovery.
+ const CROSSBOW_BODY_KEYS={
+   x1:poseKeys(neutral,[-10,19,8,19,-.4,1,.06,.3,1.5],[-11,19,9,19,-1.8,.7,-.18,-.3,1.5],[-10,19,8,19,-.6,1,-.06,.1,1.6]),
+   crouch:poseKeys(low,[-10,19,8,19,-.4,.6,.05,.3,1.5],[-11,19,9,19,-1.5,.8,-.13,-.2,1.5],[-10,19,8,19,-.5,.6,-.04,.1,1.6]),
+   air:poseKeys(airborne,[-9,11,7,9,0,.2,.05,.2,1.5],[-11,12,8,10,-1,.3,-.13,-.2,1.5],[-9,14,7,12,-.4,.3,-.05,.1,1.6]),
+   up:poseKeys(neutral,[-9,19,8,19,-.4,.5,-.06,-.3,1.5],[-10,19,9,19,-1.3,.7,-.14,-.4,1.5],[-9,19,8,19,-.4,.5,-.04,-.2,1.6])
+ };
+ // Magic poses are visual-only: staff grip, projectile origin and summon rules stay unchanged.
+ const STAFF_BODY_KEYS={
+   soulbolt:poseKeys(neutral,[-8,19,5,19,-1.2,.8,-.09,-.2,1.15],[-9,19,9,19,1.5,.7,.13,.3,.55],[-8,19,8,19,.7,.6,.07,.15,1.2]),
+   crouch:poseKeys(low,[-9,19,7,19,-.5,.8,-.06,.2,1.1],[-10,19,9,19,.3,1,-.09,-.3,-.75],[-9,19,8,19,.2,.6,-.04,-.1,.4]),
+   air:poseKeys(airborne,[-8,9,7,8,-.7,0,-.08,.1,1.2],[-10,13,8,10,1,.3,.12,.2,.6],[-9,15,7,13,.5,.4,.06,.1,1.2]),
+   up:poseKeys(neutral,[-8,19,7,19,-.8,1,-.1,-.3,.9],[-10,19,9,19,.2,-1,-.14,-.5,-1.05],[-9,19,8,19,.2,-.4,-.07,-.2,.25])
+ };
+ const WAND_BODY_KEYS={
+   w1:poseKeys(neutral,[-5,19,5,19,-.5,.4,-.06,.1,1.35],[-8,19,8,19,1.2,.4,.12,.2,2.1],[-7,19,7,19,.7,.3,.06,.1,1.8]),
+   w2:poseKeys(neutral,[-6,19,4,19,-.6,.3,-.07,.1,1.1],[-8,19,9,19,1.4,.2,.12,.2,2.2],[-7,19,7,19,.7,.2,.06,.1,1.8]),
+   w3:poseKeys(neutral,[-8,19,5,19,-1.2,.9,-.11,.3,1],[-10,19,10,19,2,.9,.18,.4,2.5],[-9,19,9,19,1.2,.7,.12,.3,2.1]),
+   crouch:poseKeys(low,[-9,19,6,19,-.5,.4,-.06,.1,1.3],[-10,19,9,19,1.1,.6,.12,.3,2],[-9,19,8,19,.6,.4,.06,.2,1.8]),
+   air:poseKeys(airborne,[-8,9,6,8,-.5,0,-.06,.1,1.2],[-9,12,8,10,.8,.2,.1,.2,2],[-8,14,7,12,.4,.3,.05,.1,1.8]),
+   up:poseKeys(neutral,[-6,19,5,19,-.6,1,.06,.3,1.4],[-8,19,8,19,.7,-.8,-.12,-.4,.65],[-7,19,7,19,.4,-.3,-.06,-.2,1.2])
+ };
+ // Fictional ranged weapon body animation profiles; no projectile or grip changes.
+ const PISTOL_BODY_KEYS={
+ g0:poseKeys(neutral,[-6,19,5,19,0,.4,.04,.1,1.5],[-7,19,7,19,-.8,.5,-.1,-.2,1.5],[-6,19,6,19,-.3,.3,-.04,0,1.6]),
+ g1:poseKeys(neutral,[-6,19,5,19,.2,.4,.05,.1,1.5],[-7,19,7,19,-.9,.5,-.11,-.2,1.5],[-6,19,6,19,-.3,.3,-.04,0,1.6]),
+ crouch:poseKeys(low,[-9,19,7,19,0,.3,.04,.1,1.5],[-9,19,8,19,-.7,.4,-.08,-.1,1.5],[-8,19,7,19,-.2,.2,-.03,0,1.6]),
+ air:poseKeys(airborne,[-7,10,6,9,0,0,.04,.1,1.5],[-8,12,7,10,-.7,.2,-.09,-.2,1.5],[-7,14,6,12,-.2,.2,-.03,0,1.6]),
+ up:poseKeys(neutral,[-6,19,5,19,0,.3,-.05,-.2,1.5],[-7,19,7,19,-.6,.4,-.11,-.3,1.5],[-6,19,6,19,-.2,.2,-.04,-.1,1.6])
+ };
+ const REVOLVER_BODY_KEYS={
+ g0:poseKeys(neutral,[-8,19,6,19,0,.8,.06,.2,1.5],[-10,19,9,19,-1.8,1,-.18,-.4,1.5],[-8,19,8,19,-.7,.6,-.07,-.1,1.6]),
+ crouch:poseKeys(low,[-10,19,8,19,0,.5,.05,.2,1.5],[-11,19,9,19,-1.5,.9,-.15,-.3,1.5],[-10,19,8,19,-.5,.5,-.05,0,1.6]),
+ air:poseKeys(airborne,[-8,10,7,9,0,.1,.05,.1,1.5],[-10,12,8,10,-1.3,.4,-.16,-.3,1.5],[-9,14,7,12,-.5,.3,-.06,-.1,1.6]),
+ up:poseKeys(neutral,[-8,19,7,19,0,.5,-.07,-.2,1.5],[-10,19,9,19,-1.5,.8,-.18,-.5,1.5],[-8,19,8,19,-.5,.4,-.06,-.2,1.6])
+ };
+ const MG_BODY_KEYS={
+ g0:poseKeys(neutral,[-7,19,6,19,.5,.6,.08,.2,1.5],[-8,19,8,19,0,.8,-.02,.1,1.5],[-7,19,7,19,.2,.6,.04,.1,1.6]),
+ crouch:poseKeys(low,[-9,19,7,19,.4,.4,.06,.1,1.5],[-10,19,8,19,0,.6,-.02,.1,1.5],[-9,19,7,19,.2,.4,.03,.1,1.6]),
+ air:poseKeys(airborne,[-8,10,7,9,.3,0,.06,.1,1.5],[-9,12,8,10,-.2,.2,-.04,0,1.5],[-8,14,7,12,0,.2,.02,0,1.6]),
+ up:poseKeys(neutral,[-7,19,6,19,.2,.4,-.04,-.2,1.5],[-8,19,8,19,-.3,.6,-.09,-.3,1.5],[-7,19,7,19,0,.4,-.04,-.1,1.6])
+ };
+ const RIFLE_BODY_KEYS={
+ g0:poseKeys(neutral,[-8,19,7,19,.5,.7,.07,.2,1.5],[-10,19,9,19,-.7,.9,-.09,-.1,1.5],[-9,19,8,19,.2,.7,.03,.1,1.6]),
+ crouch:poseKeys(low,[-10,19,8,19,.3,.5,.06,.2,1.5],[-11,19,9,19,-.6,.8,-.08,-.1,1.5],[-10,19,8,19,0,.5,.02,.1,1.6]),
+ air:poseKeys(airborne,[-9,10,7,9,.2,0,.06,.1,1.5],[-10,12,8,10,-.6,.3,-.09,-.1,1.5],[-9,14,7,12,0,.2,.02,0,1.6]),
+ up:poseKeys(neutral,[-8,19,7,19,0,.5,-.06,-.2,1.5],[-10,19,9,19,-.7,.7,-.12,-.3,1.5],[-9,19,8,19,-.2,.5,-.04,-.1,1.6])
+ };
+ const BAZOOKA_BODY_KEYS={
+ g0:poseKeys(neutral,[-11,19,9,19,.5,1.5,.09,.3,1.5],[-13,19,11,19,-2.4,2,-.23,-.5,1.5],[-11,19,10,19,-1,1.3,-.1,-.2,1.6]),
+ crouch:poseKeys(low,[-11,19,9,19,.4,1,.07,.2,1.5],[-12,19,11,19,-2,1.8,-.2,-.4,1.5],[-11,19,10,19,-.8,1,-.08,-.1,1.6]),
+ air:poseKeys(airborne,[-10,10,8,9,.2,.3,.07,.2,1.5],[-12,12,9,10,-1.8,.8,-.2,-.4,1.5],[-10,15,8,13,-.6,.5,-.07,-.1,1.6]),
+ up:poseKeys(neutral,[-10,19,9,19,0,1,-.08,-.3,1.5],[-12,19,11,19,-2,1.7,-.22,-.6,1.5],[-11,19,10,19,-.7,1,-.08,-.2,1.6])
+ };
+ const BODY_KEYS_BY_WEAPON={sword:SWORD_BODY_KEYS,scythe:SCYTHE_BODY_KEYS,greatsword:GREATSWORD_BODY_KEYS,daggers:DAGGER_BODY_KEYS,spear:SPEAR_BODY_KEYS,axe:AXE_BODY_KEYS,gauntlets:GAUNTLET_BODY_KEYS,whip:WHIP_BODY_KEYS,bow:BOW_BODY_KEYS,crossbow:CROSSBOW_BODY_KEYS,staff:STAFF_BODY_KEYS,wand:WAND_BODY_KEYS,glock:PISTOL_BODY_KEYS,revolver:REVOLVER_BODY_KEYS,machinegun:MG_BODY_KEYS,rifle:RIFLE_BODY_KEYS,bazooka:BAZOOKA_BODY_KEYS};
+ function combatBodyPose(type,atk){
+   const d=atk?.def, keys=type==='whip'&&d?.id==='tech'&& (d.whipStyle==='spin'||Math.abs(d.to-d.from)>5.5) ? WHIP_BODY_KEYS.spin : BODY_KEYS_BY_WEAPON[type]?.[d?.id];
+   if(!keys||!Number.isFinite(atk.t)||!(d.a0>0&&d.a1>d.a0&&d.dur>d.a1))return null;
+   const clamp=n=>Math.max(0,Math.min(1,n));
+   const t=atk.t, u=t<d.a0?.25*clamp(t/d.a0):t<=d.a1?.25+.25*clamp((t-d.a0)/(d.a1-d.a0)):.5+.5*clamp((t-d.a1)/(d.dur-d.a1));
+   let j=1;while(j<keys.length-1&&u>keys[j][0])j++;
+   const a=keys[j-1],b=keys[j],k=clamp((u-a[0])/(b[0]-a[0])),e=k*k*(3-2*k);
+   const v=a.slice(1).map((n,i)=>n+(b[i+1]-n)*e);
+   // Keep the pelvis centered during attacks. The previous back/forward
+   // hip keys repeatedly pumped the waist while the shoulders stayed fixed.
+   // Weight and follow-through remain in the feet, knees and free arm.
+   return {near:[v[0],v[1]],far:[v[2],v[3]],hipX:0,hipY:0,tilt:v[6],head:v[7],freeArm:v[8]};
+ }
+ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   if(kit?.evolution){const {id,col}=kit.evolution;ctx.save();ctx.globalAlpha=.5;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(sx,y+23,17,4,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=.7;
   if(id==='light'){ctx.beginPath();ctx.ellipse(sx,y-28,10,3,0,0,Math.PI*2);ctx.stroke();}
   else if(id==='dark'){for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(sx+side*8,y-20);ctx.lineTo(sx+side*17,y-30);ctx.lineTo(sx+side*13,y-10);ctx.stroke();}}
@@ -764,35 +953,136 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   ctx.rotate(p.lean);
   if (p.hang) ctx.translate(0, 17.5);                           // hanging: the body drops below the ledge so the hands grip its edge
 
+  const combatPose=!wall&&!p.plunging&&!p.hang&&!p.cling&&!(p.castT>0)?combatBodyPose(w.type,p.atk):null;
   const run = p.onGround && Math.abs(p.vx) > .8 && !p.atk, ph = p.runPhase;
+  // Visual-only locomotion: grounded stance, passing pose and airborne tuck.
+  // Do not move weapon anchors or alter special-action/hit geometry.
+  const freeMotion = !wall && !p.atk && !p.dashing && !p.plunging && !p.gliding && !p.hang && !p.cling && !p.climb && !p.guarding && !p.crouching && !(p.crouchAmt > .01) && !(p.castT > 0);
+  // All inputs are already carried by local and remote poses. No per-render
+  // mutable animation clock: repeated draws of the same pose remain identical.
+  const gait = freeMotion && p.onGround;
+  const air = freeMotion && !p.onGround;
+  const speedBlend = Math.min(1,Math.abs(p.vx)/3.7);
+  const motionMix = speedBlend*speedBlend*(3-2*speedBlend);
+  const landing = freeMotion && p.onGround ? Math.max(0,Math.min(1,p.squash||0)) : 0;
+  const dashPose = !wall && p.dashing && !p.atk && !p.plunging && !(p.castT>0);
+  const glidePose = !wall && p.gliding && !p.onGround && !p.atk && !p.plunging && !(p.castT>0);
+  // Advanced movement silhouettes use only shared pose state. In particular,
+  // keep wall palm/near boot, ledge grip, and attack weapon transforms unchanged.
+  const ledgePose=!wall&&!p.atk&&!!p.hang;
+  const climbPose=!wall&&!p.atk&&!p.hang&&!!p.climb;
+  const stompPose=!wall&&!!p.plunging;
+  const flipPose=air&&p.flip>0;
+  const flipProgress=flipPose?1-Math.max(0,Math.min(1,p.flip)):0;
+  const kickExtension=flipPose?Math.max(0,1-flipProgress/.27):0;
+  const castProgress=Math.max(0,Math.min(1,1-(p.castT||0)/CAST_MS));
+  const castWeight=!wall&&!p.hang&&!p.climb&&!p.dashing&&!p.plunging&&p.castT>0?Math.sin(Math.PI*castProgress):0;
+  const launchPose=air&&!flipPose?Math.max(0,Math.min(1,-(p.squash||0)/.7)):0;
+  // Infer only cosmetic poses from synchronized motion, not unsent timers.
+  const backHop=air&&!flipPose&&p.vx*p.dir < -1.6;
+  const lowSlide=dashPose&&p.onGround&&(p.squash||0)>=.28;
+  const hairSway=wall||ledgePose||climbPose?0:Math.max(-4.5,Math.min(4.5,-p.vx*p.dir*.65+Math.sin(p.animT*.12)*(.25+Math.min(1,Math.abs(p.vx)*.15))+(combatPose?.tilt||0)*-4));
+  const looseBody = freeMotion && w.type!=='staff';
+  const bodyShift = looseBody ? (p.onGround ? .95*motionMix + .38*motionMix*Math.cos(ph*2) : .6*Math.max(-1,Math.min(1,-p.vy/7))) : 0;
+  const blendFoot = (a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  const stride = (phase) => {
+    const u = ((phase / (Math.PI*2) + .25) % 1 + 1) % 1;
+    const reach = 9 + 3*speedBlend;
+    if(u < .52) return [reach*(1-2*u/.52),19];
+    const t=(u-.52)/.48, e=t*t*(3-2*t);
+    return [reach*(2*e-1),19-(6+2*speedBlend)*Math.sin(Math.PI*t)];
+  };
   const idle = p.onGround && !run && !p.atk && !p.dashing;
   // breathing (idle) and stride bob (running) lift the upper body; legs stay planted
   const breath = idle ? (Math.sin(p.animT * .045) + 1) / 2 : run ? .4 : 0;
   const cr = p.crouchAmt || 0;                                  // 0 standing … 1 fully crouched
-  const upY = (idle ? -breath * .9 * (1 - cr * .6) : run ? -Math.abs(Math.sin(ph)) * 1.5 : 0) + cr * 11.5;
-  const headY = idle ? -breath * .25 + Math.sin(p.animT * .045 - .6) * .15 : 0;
+  const upY = (gait ? -.55*breath*(1-motionMix)-Math.abs(Math.sin(ph))*1.5*motionMix+landing*1.7 : idle ? -breath*.9*(1-cr*.6) : run ? -Math.abs(Math.sin(ph))*1.5 : dashPose ? 1.2 : glidePose ? -.5 : 0) + cr*11.5;
+  const headY = gait ? (-breath*.45+Math.sin(p.animT*.045-.6)*.22)*(1-motionMix)+.38*Math.cos(ph*2-.5)*motionMix+.35*landing : idle ? -breath*.45+Math.sin(p.animT*.045-.6)*.22 : air ? Math.max(-.6,Math.min(.6,p.vy*.08)) : 0;
+  const hipBob = gait ? -Math.abs(Math.sin(ph))*1.25*motionMix+landing*1.7 : air ? -.5 : dashPose ? 1.2 : 0;
   let f1, f2;
-  if (wall) { f1 = [wall.nearFoot[0]-1,wall.nearFoot[1]]; f2 = [wall.rearFoot[0]+1,wall.rearFoot[1]]; }
+  if (wall) {
+    const slide=Math.max(0,Math.min(1,((p.vy||0)-1.6)/4.4));
+    f1=[wall.nearFoot[0]-1,wall.nearFoot[1]];
+    f2=[wall.rearFoot[0]+1-slide*1.4,wall.rearFoot[1]-slide*2.6];
+  }
+  else if (ledgePose) { f1=[-3.5,17]; f2=[6,12]; }
+  else if (climbPose) { f1=[-5,13]; f2=[9,6]; }
+  else if (stompPose) { f1=[-3,19]; f2=[3,18]; }
+  else if (flipPose) {
+    const tuck=Math.sin(Math.PI*Math.max(0,Math.min(1,p.flip)));
+    f1=blendFoot([-6-1.8*tuck,15-6*tuck],[12,7],kickExtension);
+    f2=blendFoot([5+1.5*tuck,13-5*tuck],[-6,14],kickExtension);
+    const open=Math.max(0,(flipProgress-.76)/.24);
+    f1=blendFoot(f1,[-7,15],open);f2=blendFoot(f2,[5,13],open);
+  }
+  else if (lowSlide) { f1=[-12,19]; f2=[10,19]; }
+  else if (dashPose) { f1=[-13,16]; f2=[3,19]; }
   else if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
+  else if (glidePose) { f1=[-11,13.5]; f2=[-4,11.5]; }
   else if (p.gliding && !p.onGround && !p.plunging && !p.atk) { f1 = [-8, 16]; f2 = [2, 13]; }
+  else if (air) {
+    const v=Math.max(-1,Math.min(1,p.vy/7));
+    const tuck=1-Math.abs(v);
+    f1=[-7+2*v,13+5*Math.max(0,v)-2*tuck];
+    f2=[6-2*v,12+6*Math.max(0,v)-4*tuck];
+    // Initial extension after jumping blends into the normal airborne tuck.
+    f1=blendFoot(f1,[-7,19],launchPose);
+    f2=blendFoot(f2,[3,18],launchPose);
+    if(backHop){const k=Math.min(1,(-p.vx*p.dir-1.6)/3.6);f1=blendFoot(f1,[-10,13],k);f2=blendFoot(f2,[8,10],k);}
+  }
   else if (!p.onGround) { f1 = [-6, 14]; f2 = [5, 12]; }
+  else if (gait) {
+    f1=blendFoot([-4,19],stride(ph),motionMix);
+    f2=blendFoot([4,19],stride(ph+Math.PI),motionMix);
+    f1[0]-=landing*1.4; f2[0]+=landing*1.4;
+  }
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
   else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
   else { f1 = [-4, 19]; f2 = [4, 19]; }
-  if (cr > .01 && p.onGround && !run) { f1 = [f1[0] + (8 - f1[0]) * cr, 19]; f2 = [f2[0] + (-6.5 - f2[0]) * cr, 19]; }   // wide, low stance
+  if (combatPose && (p.onGround || p.atk.def.id==='air' || (w.type==='gauntlets' && p.atk.def.id==='up'))) {
+    f1=combatPose.near; f2=combatPose.far;
+    const d=p.atk.def, t=p.atk.t;
+    const tail=Math.max(0,Math.min(1,(t-d.a1)/Math.max(1,d.dur-d.a1)));
+    const settle=Math.max(0,(tail-.65)/.35), k=settle*settle*(3-2*settle);
+    if(p.onGround && d.id!=='crouch'){
+      f1=blendFoot(f1,blendFoot([-4,19],stride(ph),motionMix),k);
+      f2=blendFoot(f2,blendFoot([4,19],stride(ph+Math.PI),motionMix),k);
+    }else if(!p.onGround){
+      const v=Math.max(-1,Math.min(1,p.vy/7)), tuck=1-Math.abs(v);
+      f1=blendFoot(f1,[-7+2*v,13+5*Math.max(0,v)-2*tuck],k);
+      f2=blendFoot(f2,[6-2*v,12+6*Math.max(0,v)-4*tuck],k);
+    }
+  }
+  if(castWeight>0){
+    const near=p.onGround?[-8,19]:[-8,11],far=p.onGround?[8,19]:[7,12];
+    f1=blendFoot(f1,near,castWeight);f2=blendFoot(f2,far,castWeight);
+  }
+  if (cr > .01 && p.onGround && !run && !combatPose) { f1 = [f1[0] + (8 - f1[0]) * cr, 19]; f2 = [f2[0] + (-6.5 - f2[0]) * cr, 19]; }   // wide, low stance
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
   const sleeve = W ? 'rgba(80,110,200,.5)' : chest.body, glove = W ? 'rgba(120,150,230,.6)' : gear.hands.color;
   let ang = sp ? .25 : p.swordAngle();   // spinning: the scythe stays out in front while the body turns
   const offAng = p.offAngle ? p.offAngle() : null, offExt = p.offExt ? p.offExt() : 0, ext = p.mainExt ? p.mainExt() : 0;
   const offLive = p.atk && p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1;
   const len = p.atk ? p.atk.def.blade : (REST[w.type] || REST.sword).len;
-  const upper = fn => { ctx.save(); ctx.translate(0, upY - LIFT); fn(); ctx.restore(); };
+  const upper = fn => { ctx.save(); ctx.translate(bodyShift, upY - LIFT); fn(); ctx.restore(); };
   const headSpace = fn => { ctx.save(); ctx.translate(.6, -14); ctx.scale(HEAD_S, HEAD_S); ctx.translate(-.6, 14); fn(); ctx.restore(); };
 
   // Compute the unchanged weapon transform before drawing the far arm.
   const casting = p.castT > 0 || !!p.hang;
-  const ready = !p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling
+  let ready = !p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling
     && !p.climb && !p.guarding && !p.crouching && p.onGround ? READY_HOLD[w.type] : null;
+  // Daggers: transition into a low, swept-back ninja carry with both
+  // wrists behind the torso. No circular hand path or blade windmilling.
+  const ninjaRun=w.type==='daggers'&&gait&&!!ready&&p.vx*p.dir>0;
+  if(ninjaRun){
+    const k=motionMix, stride=Math.cos(ph)*1.05*k;
+    const mix=(a,b)=>a+(b-a)*k;
+    const angle=mix(ready.ang,-Math.PI-.28);
+    ready={hand:[mix(ready.hand[0],-9.5)+stride,mix(ready.hand[1],6.2)],
+      ang:angle,runAng:angle,
+      offHand:[mix(ready.offHand[0],-12)-stride,mix(ready.offHand[1],5.8)],
+      offAng:mix(ready.offAng,-Math.PI-.22)};
+  }
   const aerial = airCarryPose(w.type,p);
   // Carry the staff low even while the free hand casts a soul skill or grips a ledge.
   // Actual weapon attacks retain the original aiming transform and projectile origin.
@@ -800,7 +1090,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     ? (p.dashing||p.climb?{hand:[5,6.5],ang:-2.35}:HOLD.staff) : null;
   const hold = wall?.carry || ready || aerial || staffCarry || (!p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling && HOLD[w.type] && !(HOLD[w.type].idleOnly && (run || !p.onGround)) ? HOLD[w.type] : null);
   const carry = !!hold;
-  if (hold) ang = (run && hold.runAng !== undefined ? hold.runAng : hold.ang) + (run ? Math.sin(ph) * .06 : breath * .02);
+  if (hold) ang = (run && hold.runAng !== undefined ? hold.runAng : hold.ang) + (ninjaRun ? 0 : run ? Math.sin(ph) * .06 : breath * .02);
   const c = Math.cos(ang), sn = Math.sin(ang);
   const RA=reachAt(ang);
   let hx=carry?hold.hand[0]:SHOULDER.x+c*RA+ext, hy=carry?hold.hand[1]+(p.onGround?0:-.6):SHOULDER.y+sn*RA;
@@ -812,6 +1102,10 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     ang=lash.angle+(p.atk?0:run?Math.sin(ph)*.06:breath*.02);
     hx=lash.hand[0];hy=lash.hand[1];
   }
+  // Only the non-combat carry is animated here; aim, hitboxes and wall/ledge
+  // contact remain unchanged. Apply before fitting grips, not to the art alone.
+  const carrySway=freeMotion&&!ninjaRun?carryMotion(w.type,ph,motionMix,!p.onGround,p.vy,breath):[0,0,0];
+  if(freeMotion&&!mounted){hx+=carrySway[0];hy+=carrySway[1];ang+=carrySway[2];}
   const twoHand = TWO_HAND[w.type] !== undefined && !casting && !p.hang && !p.cling;
   const nearSh = [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5];
   const farSh = [FAR_SHOULDER.x, FAR_SHOULDER.y];
@@ -831,13 +1125,19 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
 
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
-    const drag = Math.min(14, Math.abs(p.vx) * 2.6 + (p.dashing ? 8 : 0));
+    const drag = Math.min(18, Math.abs(p.vx) * 2.8 + (p.dashing ? 8 : 0) + (glidePose ? 5 : 0));
     const capeY = (p.gliding ? -6 : 21) + LIFT - upY - Math.max(0, Math.min(10, p.vy)) * 1.3 + Math.sin(p.animT * .18) * 1.2 + (idle ? breath * .6 : 0);
     ctx.save(); if (cloak.alpha) ctx.globalAlpha *= cloak.alpha;
     ctx.fillStyle = W ? 'rgba(100,150,255,.35)' : cloak.color;
-    ctx.beginPath(); ctx.moveTo(7, -15); ctx.lineTo(8, 14 + LIFT);
-    ctx.quadraticCurveTo(-2, 23, -13 - drag + Math.sin(p.animT * .2) * 2, capeY);
-    ctx.quadraticCurveTo(-19 - drag * .6, 2, -9, -15); ctx.closePath(); ctx.fill();
+    const wave=Math.sin(p.animT*.15)*(.7+drag*.12);
+    const hemX=-13-drag+wave, hemY=capeY;
+    ctx.beginPath(); ctx.moveTo(7,-15);
+    ctx.bezierCurveTo(8,-5,6-drag*.3,10,8-drag*.48,14+LIFT-Math.min(8,drag*.45));
+    ctx.quadraticCurveTo(-2-drag*.45,23-Math.min(10,drag*.55),hemX,hemY);
+    ctx.bezierCurveTo(-19-drag*.85,hemY-7,-13-drag*.38,-5,-9,-15);
+    ctx.closePath(); ctx.fill();
+    if(!W){ctx.save();ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=.65;
+      ctx.beginPath();ctx.moveTo(-5,-13);ctx.quadraticCurveTo(-7-drag*.38,3,hemX+4,hemY-2);ctx.stroke();ctx.restore();}
     if (cloak.lining) { ctx.strokeStyle = cloak.lining; ctx.lineWidth = 1.2; ctx.stroke(); }
     ctx.restore();
   });
@@ -849,18 +1149,19 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   const bob = boxGuard ? Math.sin(p.animT * .09) * .6 : 0;
   const farArm = (front, grip) => upper(() => {
     let a;
-    if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (p.gliding && !p.onGround && !p.atk) a = 2.35; else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
-    else if (offAng !== null) a = offAng;
-    else if (p.atk) a = 2.3; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
+    if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (climbPose) a = -.92; else if (flipPose) a = 1.2+Math.sin(Math.PI*p.flip)*.8; else if (p.gliding && !p.onGround && !p.atk) a = 2.35; else if (offAng !== null) a = offAng;
+    else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
+    else if (combatPose && w.type!=='daggers') a = combatPose.freeArm; else if (p.atk) a = 2.3; else if (gait) a = (1.66+breath*.05)*(1-motionMix)+(1.57-Math.cos(ph)*.95)*motionMix; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh=[FAR_SHOULDER.x,FAR_SHOULDER.y], root=front?[sh[0]+2.5,sh[1]+.6]:sh;
-    const restOff=(ready||aerial)?.offHand && w.type==='daggers' ? [(ready||aerial).offHand[0],(ready||aerial).offHand[1]+(run?Math.sin(ph)*.55:breath*.2)] : null;
-    const hand=reachableHand(root,grip||(boxGuard?[5.5,-9.5+bob]:restOff||[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
+    const offSway=freeMotion&&!ninjaRun?carryMotion(w.type,ph,motionMix,!p.onGround,p.vy,breath,true):[0,0,0];
+    const restOff=(ready||aerial)?.offHand && w.type==='daggers' ? [(ready||aerial).offHand[0]+offSway[0],(ready||aerial).offHand[1]+offSway[1]] : null;
+    const hand=reachableHand(root,grip||(boxGuard?[5.5+offSway[0],-9.5+bob+offSway[1]]:restOff||[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
     const darkSleeve = W ? sleeve : shade(chest.body, grip ? .9 : front ? 1.15 : .65);
     armTo(ctx, root, hand, darkSleeve, W ? glove : shade(gear.hands.color, front ? 1 : .7), front ? 3.7 : 3.4,
-      false, (restOff || boxGuard) ? tuckedElbow(root,hand,false,headY) : null);
+      false, ninjaRun ? lowRunElbow(root,hand) : (restOff || boxGuard) ? tuckedElbow(root,hand,false,headY) : null);
     if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive, boxGuard ? -.55 : Math.atan2(hand[1] - sh[1], hand[0] - sh[0]));
     if (w.type === 'daggers') {
-      const oa = offAng !== null ? offAng : restOff ? (ready||aerial).offAng+(run?Math.sin(ph)*.06:0) : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
+      const oa = ninjaRun ? ready.offAng : offAng !== null ? offAng : restOff ? (ready||aerial).offAng+offSway[2] : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
       drawHeldBlade(ctx,w,hand[0],hand[1],oa,OFF_DAGGER,offAng!==null&&offLive);
     }
   });
@@ -872,11 +1173,14 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   });
   else if (!wall && !casting && !offFront) farArm(false);
 
-  leg(ctx, [FEMALE ? -2.6 : -2, 4.6 - LIFT + cr * 11.5], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9);
-  leg(ctx, [FEMALE ? 2.6 : 2, 4.6 - LIFT + cr * 11.5], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1, wall?.knee);
+  leg(ctx, [(FEMALE ? -2.6 : -2)+(combatPose?.hipX||0), 4.6 - LIFT + cr * 11.5 + hipBob+(combatPose?.hipY||0)], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9);
+  leg(ctx, [(FEMALE ? 2.6 : 2)+(combatPose?.hipX||0), 4.6 - LIFT + cr * 11.5 + hipBob+(combatPose?.hipY||0)], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1, wall?.knee);
 
-  ctx.save(); ctx.translate(0, upY - LIFT);
+  ctx.save(); ctx.translate(bodyShift, upY - LIFT);
+  ctx.save();
+  // Keep the armored torso rigid and centered over the pelvis during attacks.
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
+  ctx.restore();
   // Shoulder-mounted tube is above the armor but behind the head.
   if(mounted){
     if(!W) pauldron(ctx,chest,FEMALE?1.2:1.6,-12.2,1);
@@ -886,9 +1190,10 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
     CARRY=null;
   }
   headSpace(() => {
-    if (!W) hairBack(ctx, look, head.kind);
-    face(ctx, look, p.animT, headY, head.kind === 'hood');
-    ctx.save(); ctx.translate(0, headY);
+    if (!W) {ctx.save();ctx.translate(0,headY+(combatPose?.head||0));hairBack(ctx,look,head.kind,hairSway);ctx.restore();}
+    const dip=headY+(combatPose?.head||0);
+    face(ctx, look, p.animT, dip, head.kind === 'hood');
+    ctx.save(); ctx.translate(0, dip);
     // the crown sits on top of the hair; hoods and helms go over it
     if (head.kind === 'crown') { hairFront(ctx, look, head.kind); headGear(ctx, head, W); }
     else { headGear(ctx, head, W); hairFront(ctx, look, head.kind); }
@@ -914,7 +1219,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   if (offAng !== null) slashTrail(ctx, p, w, offAng, OFF_DAGGER, FAR_SHOULDER, reachAt(offAng, HIT_FAR_ARM), offExt);
   if (p.plunging) {
     ctx.save(); ctx.strokeStyle = 'rgba(255,200,100,.6)'; ctx.lineWidth = 2;
-    for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 8, -30); ctx.lineTo(i * 8, -52 - Math.random() * 12); ctx.stroke(); }
+    for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 8, -30); ctx.lineTo(i * 8, -52 - (6+6*Math.sin(p.animT*.72+i*2.1))); ctx.stroke(); }
     ctx.restore();
   }
   // Shoulder armor belongs to the body layer, below held weapons. Keep the
@@ -929,13 +1234,14 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   EDGE = p.atk && p.atk.def.to !== p.atk.def.from ? Math.sign(p.atk.def.to - p.atk.def.from) : 1;
   if (boxGuard) {                                                            // lead fist up at the chin, elbow tucked
     CARRY = null;
-    const gh = [9.6, -10.6 - bob], sh=[SHOULDER.x-1,SHOULDER.y-3.5];
+    const gh = reachableHand([SHOULDER.x-1,SHOULDER.y-3.5],[9.6+carrySway[0], -10.6 - bob+carrySway[1]]), sh=[SHOULDER.x-1,SHOULDER.y-3.5];
     armTo(ctx, sh, gh, W ? sleeve : shade(sleeve, 1.25), glove, 3.8,false,tuckedElbow(sh,gh,true,headY));
     fist(ctx, w, gh[0], gh[1], false, -.5);
   } else {
     FLAT = sp ? .14 : 1;
     if(!mounted){ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
-    if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
+    if (ninjaRun) armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,lowRunElbow(nearSh,[hx,hy]));
+    else if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
     else if(lash && (lash.style==='overhand'||lash.style==='helicopter')) nearGripArm(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,headY);
     else if (wall || (w.type==='staff'&&carry) || ((ready||aerial) && w.type === 'sword') || (lash && (ready || aerial || p.atk))) {
       // Keep the sword arm bent at the side rather than thrust out like a
@@ -950,7 +1256,7 @@ export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
   }
   if (!casting && offFront) farArm(true);
   if (!W && w.type === 'gauntlets') pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
-  if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY); hairOverHood(ctx, look); });
+  if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY+(combatPose?.head||0)); hairOverHood(ctx, look,hairSway*.65); });
   ctx.restore();
   ctx.restore();
   if (sp) spinRing(ctx, sx, y, w, spinK, sp, true, p.dir);               // front half of the ring, over the body

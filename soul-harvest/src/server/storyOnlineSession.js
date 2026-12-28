@@ -21,6 +21,7 @@ export function createStoryOnlineSession({session,clock=Date.now,autosaveMs=STOR
    if(busy||closed)return Promise.resolve(false);return Promise.resolve(session.submit(seat,{seq:msg.seq,held:msg.held}));
   }
   if(msg.type==='chest'&&keys.every(k=>['type','id'].includes(k))&&typeof msg.id==='string'&&msg.id.length<=128)return serialize(()=>session.openChest(seat,msg.id));
+  if(msg.type==='quest'&&keys.every(k=>['type','id','action'].includes(k))&&typeof msg.id==='string'&&msg.id.length<=128&&['accept','collect','turnIn','relic'].includes(msg.action)&&typeof session.questAction==='function')return serialize(()=>session.questAction(seat,msg.id,msg.action));
   if(msg.type==='rescue'&&keys.every(k=>['type','id'].includes(k))&&typeof msg.id==='string'&&msg.id.length<=128)return serialize(()=>session.turnInRescue(seat,msg.id));
   return Promise.resolve(false);
  }

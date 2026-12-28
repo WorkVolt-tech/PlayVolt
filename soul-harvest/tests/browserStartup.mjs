@@ -152,10 +152,15 @@ try{
  assert.deepEqual((await mapDialog.locator('[data-area]').evaluateAll(rows=>rows.map(r=>r.dataset.area))).sort(),['crypt1','crypt2','crypt_sentinel','swamp1']);
  // Zoom out, zoom in, fit all areas, and confirm every real door side from the SVG.
  const mapSvg=mapDialog.locator('.wm-svg');
+ // Direct-path layout changes dimensions and then asynchronously fits its viewport.
+ // Wait for the actual fitted scale, not a stale width from the previous layout.
+ await page.waitForFunction(()=>{const box=document.querySelector('.wm-scroll'),svg=box?.querySelector('svg');if(!svg)return false;const {width:w,height:h}=svg.viewBox.baseVal;const scale=Math.max(.025,Math.min(1.25,(box.clientWidth-6)/w,(box.clientHeight-6)/h));return Math.abs(Number(svg.getAttribute('width'))-w*scale)<.5;});
  const initialWidth=Number(await mapSvg.getAttribute('width'));
  await mapDialog.getByRole('button',{name:'Zoom out',exact:true}).click();
- assert.ok(Number(await mapSvg.getAttribute('width'))<initialWidth);
+ await page.waitForFunction(w=>Number(document.querySelector('.wm-svg')?.getAttribute('width'))<w,initialWidth);
+ assert.ok(Math.abs(Number(await mapSvg.getAttribute('width'))-initialWidth/1.3)<1);
  await mapDialog.getByRole('button',{name:'Zoom in',exact:true}).click();
+ await page.waitForFunction(w=>Math.abs(Number(document.querySelector('.wm-svg')?.getAttribute('width'))-w)<1,initialWidth);
  assert.ok(Math.abs(Number(await mapSvg.getAttribute('width'))-initialWidth)<1);
  await mapDialog.getByRole('button',{name:'Fit entire map',exact:true}).click();
  await page.waitForFunction(()=>{const box=document.querySelector('.wm-scroll'),svg=box?.querySelector('svg');return !!svg&&svg.getBoundingClientRect().width<=box.clientWidth+1&&svg.getBoundingClientRect().height<=box.clientHeight+1;});

@@ -1,3 +1,7 @@
+import {rescueOutbox} from './partyCampaignRescues.js';
+import {createCampaignRelicPoseReader,relicOutbox} from './partyCampaignRelics.js';
+import {applyPartyCampaignItems,applyPartyCampaignRescues,applyPartyCampaignRelics} from './world/world.js';
+import {createCampaignClaimReader} from './partyCampaignHunts.js';
 import {roomOverview} from './partyCampaignView.js';
 import {createPartyRoster,posePollInterval} from './partyRoster.js';
 import {onMapVisit,sameMapVisit,sharedCombatMap} from './mapVisit.js';
@@ -8,18 +12,21 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
  setSharedPartyMode(true);
  let active=true,busy=false,timer=null,party=null,failures=0,epoch=0,ended=false;
  let rejectedLairAt=null,lastCombatAt=0,paused=false,combatBusy=false,rewardBusy=false,poseAbort=null,combatAbort=null;
- const roster=createPartyRoster();
+ const roster=createPartyRoster(),readCampaignClaims=createCampaignClaimReader(rpc),readRelicPose=createCampaignRelicPoseReader(rpc);
+ let proofBusy=false,nextProofAt=0;
+ rescueOutbox.setRoom(null);relicOutbox.setRoom(null);
+ let rewardAbort=null;
  let roomInfo=null,roomBusy=false,roomAt=-Infinity,viewAt=-Infinity,viewKey='',roomAbort=null;
  function publishRoom(force=false){if(!onRoom)return;const now=performance.now();if(!force&&now-viewAt<350)return;viewAt=now;const view=roomOverview(roomInfo,roster.rows(now),selfId,host.partyPose());const key=JSON.stringify(view);if(key!==viewKey){viewKey=key;onRoom(view);}}
  const publish=()=>{host.setPartyPeers(roster.rows(performance.now()));publishRoom();};
- async function refreshRoom(){if(!onRoom||!party||roomBusy||performance.now()-roomAt<1800)return;roomBusy=true;roomAt=performance.now();const expected=party,abort=new AbortController();roomAbort=abort;const timer=setTimeout(()=>abort.abort(),4000);try{const {data,error}=await rpc('soul_harvest_party',{action:'status'}).abortSignal(abort.signal);if(!error&&active&&party===expected){roomInfo=data?.id===party?data:null;publishRoom(true);}}catch{}finally{clearTimeout(timer);if(roomAbort===abort)roomAbort=null;roomBusy=false;}}
+ async function refreshRoom(){if(!onRoom||!party||roomBusy||performance.now()-roomAt<1800)return;roomBusy=true;roomAt=performance.now();const expected=party,abort=new AbortController();roomAbort=abort;const timer=setTimeout(()=>abort.abort(),4000);try{const {data,error}=await rpc('soul_harvest_party',{action:'status'}).abortSignal(abort.signal);if(!error&&active&&party===expected&&!abort.signal.aborted){roomInfo=data?.id===party?data:null;if(roomInfo&&Array.isArray(roomInfo.members))roster.setMembers(roomInfo.members.filter(m=>m.id!==selfId).map(m=>m.id));else if(data===null)roster.setMembers([]);host.setPartyPeers(roster.rows(performance.now()));publishRoom(true);}}catch{}finally{clearTimeout(timer);if(roomAbort===abort)roomAbort=null;roomBusy=false;}}
  const realtime=socketFactory({...host,setPartyPeers(rows){roster.socket(rows,performance.now());publish();}},()=>{});
  const valid=version=>active&&version===epoch;
  const privateTraining=()=>!!host.world()?.practiceInfo();
  const sharedHere=()=>!!party&&sharedCombatMap(host.partyPose()?.map);
  function pause(){if(!paused){paused=true;host.setNetworkPaused(true);}suspendShared();}
  function resume(){if(paused){paused=false;host.setNetworkPaused(false);}}
- function invalidate(){epoch++;poseAbort?.abort();combatAbort?.abort();}
+ function invalidate(){epoch++;poseAbort?.abort();combatAbort?.abort();rewardAbort?.abort();}
  async function syncCombat(pose,version){
   if(combatBusy)return;combatBusy=true;
   const abort=new AbortController();combatAbort=abort;const deadline=setTimeout(()=>abort.abort(),6000);
@@ -31,8 +38,17 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
     rejectedLairAt=null;
     if(!applyShared(combat,token,batch.hits,batch.events))throw Error('Invalid combat response');
     if(sharedSuspended()){pause();onStatus('Entering area · waiting for shared enemies');return;}
-    lastCombatAt=performance.now();resume();const ids=applyXPClaims(combat.xpClaims);
-    if(ids.length&&flushRewards&&!rewardBusy){rewardBusy=true;void (async()=>{try{if(await flushRewards()&&valid(version))await rpc('soul_harvest_ack_combat_xp',{ids});}catch{}finally{rewardBusy=false;}})();}
+    lastCombatAt=performance.now();resume();
+    if(Array.isArray(combat.xpClaims)&&combat.xpClaims.length&&!rewardBusy){
+     rewardBusy=true;const rewardSignal=new AbortController();rewardAbort=rewardSignal;
+     const rewardDeadline=setTimeout(()=>rewardSignal.abort(),6000);
+     void (async()=>{try{
+      const claims=await readCampaignClaims(combat.xpClaims,rewardSignal.signal);
+      if(!valid(version)||!sameMapVisit(host.partyPose(),pose)||rewardSignal.signal.aborted)return;
+      const ids=applyXPClaims(claims);
+      if(ids.length&&flushRewards&&await flushRewards()&&valid(version))await rpc('soul_harvest_ack_combat_xp',{ids});
+     }catch{}finally{clearTimeout(rewardDeadline);if(rewardAbort===rewardSignal)rewardAbort=null;rewardBusy=false;}})();
+    }
    }else{pause();
     if(pose.map.startsWith('lair_chamber_')){rejectedLairAt??=performance.now();if(performance.now()-rejectedLairAt>=4000&&host.world()?.leaveUnavailableLair?.()){rejectedLairAt=null;onStatus('Daily chamber unavailable · returned to hall');return;}}
     onStatus('Waiting for confirmed shared enemy state');return;}
@@ -52,13 +68,30 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
   try{
    if(navigator.onLine===false)throw Error('Offline');
    const pose=host.partyPose();
-   const {data,error}=await rpc('soul_harvest_sync_pose',{pose_in:pose||null}).abortSignal(abort.signal);
+   const pending=rescueOutbox.pending(pose),relicPending=relicOutbox.pending(pose);
+   const proofs=[[rescueOutbox,pending],[relicOutbox,relicPending]].filter(([,entry])=>entry&&!entry.ready);
+   if(proofs.length&&!proofBusy&&performance.now()>=nextProofAt){
+    // Both original local paths already saved. Publish only after cloud flush.
+    if(!flushRewards){for(const [box,entry] of proofs)box.markReady(entry);}
+    else{proofBusy=true;nextProofAt=performance.now()+1000;void (async()=>{try{if(await flushRewards()&&active)for(const [box,entry] of proofs)box.markReady(entry);}catch{}finally{proofBusy=false;}})();}
+   }
+   const sent=pending?.ready?pending:null,relicSent=relicPending?.ready?relicPending:null;
+   const {data,error}=await readRelicPose(pose,abort.signal,sent,relicSent);
    if(error)throw error;if(!valid(version)||!sameMapVisit(host.partyPose(),pose))return;
    const previous=party;party=data?.party||null;
-   if(previous&&previous!==party){epoch++;combatAbort?.abort();roster.clear();host.setPartyPeers([]);resetShared();}
-   if(previous!==party){roomInfo=null;roomAt=-Infinity;publishRoom(true);}
+   rescueOutbox.setRoom(party);relicOutbox.setRoom(party);
+   if(sent&&data?.rescueAccepted===true&&party===sent.room)rescueOutbox.acknowledge(sent);
+   if(relicSent&&data?.relicAccepted===true&&party===relicSent.room)relicOutbox.acknowledge(relicSent);
+   if(previous&&previous!==party){epoch++;combatAbort?.abort();rewardAbort?.abort();roster.clear();host.setPartyPeers([]);resetShared();}
+   if(previous!==party){roomAbort?.abort();roster.setMembers(null);roomInfo=null;roomAt=-Infinity;publishRoom(true);}
    realtime.setRoom(party);
    roster.polling(party?data?.peers||[]:[],performance.now());publish();
+   if(!rewardBusy&&!privateTraining()){
+    const itemSaved=data?.campaignItems?.length&&applyPartyCampaignItems(data.campaignItems);
+    const rescueSaved=data?.campaignRescues?.length&&applyPartyCampaignRescues(data.campaignRescues);
+    const relicSaved=data?.campaignRelics?.length&&applyPartyCampaignRelics(data.campaignRelics);
+    if((itemSaved||rescueSaved||relicSaved)&&flushRewards){rewardBusy=true;void (async()=>{try{await flushRewards();}catch{}finally{rewardBusy=false;}})();}
+   }
    if(!party){ended=true;if(!privateTraining())pause();onStatus('Party unavailable · return to main menu to join again');failures=0;return;}
    if(party){ended=false;void refreshRoom();}
    if(party&&sharedCombatMap(pose?.map)){
@@ -72,5 +105,5 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
   }finally{clearTimeout(deadline);if(poseAbort===abort)poseAbort=null;busy=false;if(active)schedule(!valid(version)?0:failures?Math.min(5000,500*2**Math.min(failures,4)):Math.max(0,posePollInterval({party,ready:realtime.isReady(),shared:sharedHere(),mixed:roster.mixed(performance.now())})-(performance.now()-started)));}
  }
  window.addEventListener('offline',interrupted);window.addEventListener('online',wake);document.addEventListener('visibilitychange',visibility);
- pause();onStatus('Synchronizing shared enemies');tick();return ()=>{active=false;stopMapVisit();invalidate();realtime.stop();clearTimeout(timer);window.removeEventListener('offline',interrupted);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',visibility);roomAbort?.abort();roomInfo=null;onRoom?.(null);setSharedPartyMode(false);roster.clear();host.setPartyPeers([]);resume();};
+ pause();onStatus('Synchronizing shared enemies');tick();return ()=>{active=false;rescueOutbox.setRoom(null);relicOutbox.setRoom(null);stopMapVisit();invalidate();realtime.stop();clearTimeout(timer);window.removeEventListener('offline',interrupted);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',visibility);roomAbort?.abort();roomInfo=null;onRoom?.(null);setSharedPartyMode(false);roster.clear();host.setPartyPeers([]);resume();};
 }

@@ -98,10 +98,10 @@ test('refresh uses saved map rather than checkpoint and only restores supported 
  assert.equal(safeResumePosition(p,m,[...floor,{wx:310,y:290,w:20,h:60,kind:'solid'}]),null);
 });
 
-import {towerPlan,towerCount,towerSlot,towerRoster,towerReceiptProgress} from '../src/game/combat/sharedTowerRules.js';
-test('Tower catalogue preserves original escalation and five-floor guardian rotation',()=>{
+import {towerPlan,towerCount,towerSlot,towerRoster,towerReceiptProgress,TOWER_BOSSES,towerRewardGuardian} from '../src/game/combat/sharedTowerRules.js';
+test('Tower catalogue preserves original escalation and all sixteen five-floor guardians',()=>{
  assert.equal(towerPlan(1).length,3);assert.equal(towerPlan(3).length,4);assert.equal(towerPlan(1001).length,9);
- for(const [floor,type] of [[5,'archivist'],[10,'mirrorknight'],[15,'sovereign'],[20,'clockwork'],[25,'frostwraith'],[30,'archivist']]){
+ for(const [floor,type] of [...TOWER_BOSSES.map((type,i)=>[(i+1)*5,type]),[85,'archivist']]){
   const plan=towerPlan(floor);assert.equal(plan.length,1);assert.equal(plan[0].type,type);assert.equal(plan[0].boss,true);
  }
  for(let i=1;i<=1000;i++){
@@ -157,10 +157,10 @@ test('Tower difficulty and equipment improve by floor, with guaranteed guardian 
  assert.deepEqual(towerLootProfile(70,true),{level:100,chance:1,floor:'mythic'});
  assert.equal(towerLootProfile(1,false,false).chance,.12);
  assert.equal(towerLootProfile(1,false,true).chance,.65);
- assert.equal(towerLootProfile(1,false,true,10).chance,1);
+ assert.equal(towerLootProfile(1,false,true,10).chance,.75);
  assert.equal(towerLootProfile(1,false,false).floor,'rare');
  assert.equal(towerLootProfile(1,false,true).floor,'epic');
- assert.deepEqual(towerLootProfile(1,false,true,1,true),{level:31,chance:1,floor:'epic'});
+ assert.deepEqual(towerLootProfile(1,false,true,1,true),{level:31,chance:.65,floor:'epic'});
  for(let floor=1;floor<=500;floor++){const plan=towerPlan(floor);assert.equal(plan.filter(d=>d.rewardBearer).length,1);assert.ok(plan[0].boss||plan[0].elite);}
 });
 
@@ -246,8 +246,8 @@ import {GUARDIAN_SOULS,guardianMarbleId,guardianFromMarble} from '../src/game/lo
 import {createWeaponSoulEngine} from '../src/game/loot/weaponSoulEngine.js';
 import {createGearEffectRules} from '../src/game/loot/gearEffectRules.js';
 test('Tower guardian Mythics carry their own soul in every gear slot',()=>{
- for(let floor=5;floor<=125;floor+=5){
-  const id=towerPlan(floor)[0].type,g=GUARDIAN_SOULS[id];assert.ok(g);
+ for(let floor=5;floor<=160;floor+=5){
+  const id=towerRewardGuardian(towerPlan(floor)[0].type,floor),g=GUARDIAN_SOULS[id];assert.ok(g);
   for(const [slot,bases] of Object.entries(WORLD_BASES)){
    const item=rollItem(slot,bases[0],100,{rarity:'mythic',guardian:id});
    assert.equal(item.guardian,id);assert.ok(validApprovedItem(item));
