@@ -65,8 +65,12 @@ const perf = { frames: 0, acc: 0, fps: 0, work: 0, worst: 0, worstShown: 0, t0: 
 const STEP = 1000 / 60;
 let acc = 0, networkPaused = false, inputMap=null;
 const visualBudget=createVisualBudget();
+// Drop held keys the moment a map loads. Waiting for the next frame also wiped keys
+// pressed after the load, and key repeat never re-arms them, so the hero stood still.
+function syncInputMap(){if(inputMap!==world.mapId){inputMap=world.mapId;clearHeld();}}
+S.onMapChange=syncInputMap;
 function simulate(dt) {
-  if(inputMap!==world.mapId){inputMap=world.mapId;clearHeld();}
+  syncInputMap();
   // Network confirmation can pause combat immediately after map load, never the fade-out.
   if(networkPaused){finishLoadedTransition(dt);return;}
   if (S.gamePaused || S.armoryOpen || S.focusLost) return;

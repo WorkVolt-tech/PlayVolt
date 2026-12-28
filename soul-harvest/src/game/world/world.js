@@ -258,7 +258,7 @@ function refreshEncounterDamage(){const m=world.map;if(!m)return;if(S.mode==='to
 export function loadMap(id, at, resumePosition=null) {
   const m = MAPS[id]; if (!m) return;
   if(m.dailyBoss && m.dailyBoss!==dailyLairBoss().id){loadMap('boss_lair',m.dailyBoss);return;}
-  trackCache=null; world.mapId = id; world.map = m; S.journey=world.prog.journey||0;
+  trackCache=null; world.mapId = id; S.onMapChange?.(); world.map = m; S.journey=world.prog.journey||0;
   world.curse=m.curse?{def:m.curse,wave:0,wait:1800,boss:null,done:false,week:Math.floor((Date.now()+3*86400000)/604800000),extra:['heal','mana','elite','damage'][Math.floor(Date.now()/86400000)%4]}:null;
   S.curses=world.curse?[...new Set([...m.curse.curses,world.curse.extra])]:[];
   world.tower=m.mode==='tower'?{floor:0,wait:1800,active:false,cleared:0}:null;

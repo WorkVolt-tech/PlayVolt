@@ -42,6 +42,18 @@ try{
  }
  await page.evaluate(home=>{Date.now=window.__lairRealNow;delete window.__lairRealNow;window.soulHarvest.debug.loadMap(home);},home);
  console.log('ALL_SEVEN_DAILY_CHAMBER_RENDER_AUDIT');
+ // A map change drops keys held before it, but never one pressed right after it.
+ const mapKeys=await page.evaluate(async home=>{
+  const d=window.soulHarvest.debug,key=(type,code)=>document.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true}));
+  const frames=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  key('keydown','KeyA');await frames();const before=!!d.inputState.left;
+  d.loadMap('boss_lair');const cleared=!d.inputState.left;key('keydown','KeyD');await frames();
+  const kept=!!d.inputState.right,stale=!!d.inputState.left;
+  key('keyup','KeyA');key('keyup','KeyD');const released=!d.inputState.right;d.loadMap(home);
+  return {before,cleared,kept,stale,released};
+ },home);
+ assert.deepEqual(mapKeys,{before:true,cleared:true,kept:true,stale:false,released:true},'keys across a map change');
+ console.log('MAP_CHANGE_INPUT held keys dropped, new presses kept');
  // Reproduce the reported running -> icon strip -> release -> close sequence.
  for(const code of ['KeyD','KeyA']){
   await page.keyboard.down(code);await page.waitForFunction(code=>!!window.soulHarvest.debug.inputState[code==='KeyD'?'right':'left'],code);
