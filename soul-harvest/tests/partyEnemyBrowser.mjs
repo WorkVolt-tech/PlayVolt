@@ -3,23 +3,26 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
-const records=new Map(),seenHits=new Set(),errors=[],requests=[];let unavailable=false,leader='a',huntEnabled=false,itemEnabled=false,itemFound=false,rescueEnabled=false,rescueFound=false;const joined=new Set(),huntReads=new Set();
+const records=new Map(),seenHits=new Set(),errors=[],requests=[];let unavailable=false,leader='a',huntEnabled=false,itemEnabled=false,itemFound=false,rescueEnabled=false,rescueFound=false,relicEnabled=false,relicFound=false;const joined=new Set(),huntReads=new Set();
 const huntId=id=>'00000000-0000-0000-0000-00000000000'+id;
 async function client(id){
  const c=await browser.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'}),p=await c.newPage();
  p.on('pageerror',e=>errors.push(e.message));await p.route('https://**/*',r=>r.abort());
  await p.exposeFunction('__partyEnemyAuditRPC',(name,args)=>{
-  if(['soul_harvest_sync_pose','soul_harvest_campaign_item_pose','soul_harvest_campaign_rescue_pose'].includes(name)){
+  if(['soul_harvest_sync_pose','soul_harvest_campaign_item_pose','soul_harvest_campaign_rescue_pose','soul_harvest_campaign_relic_pose'].includes(name)){
    joined.add(id);
    const pose=args.pose_in;
    if(itemEnabled&&id==='a'&&pose?.map==='wood1'&&Math.abs(pose.x-2010)<45&&Math.abs(pose.y-404)<60)itemFound=true;
-   const isRescue=name==='soul_harvest_campaign_rescue_pose';
+   const isRelic=name==='soul_harvest_campaign_relic_pose',isRescue=name==='soul_harvest_campaign_rescue_pose'||isRelic;
    const proof=args.rescue_in;
    if(rescueEnabled&&isRescue&&id==='a'&&proof?.quest==='mortimer'){
     assert.deepEqual(proof,{map:'crypt1',quest:'mortimer',journey:0,room:'room-fixture'});
     assert.equal(pose.map,'crypt1');assert.ok(Math.abs(pose.x-1000)<260);rescueFound=true;
    }
-   return {data:{party:'room-fixture',peers:[],...(name.includes('campaign_item')||isRescue?{campaignItems:itemEnabled&&itemFound&&['a','b'].includes(id)?[{map:'wood1',quest:'aldric',journey:0}]:[]}: {}),...(isRescue?{campaignRescues:rescueEnabled&&rescueFound&&id==='b'?[{map:'crypt1',quest:'mortimer',journey:0}]:[],rescueAccepted:!!(rescueEnabled&&rescueFound&&proof&&id==='a')}: {})},error:null};
+   if(relicEnabled&&isRelic&&id==='a'&&args.relic_in?.relic==='road1#0'){
+    assert.deepEqual(args.relic_in,{map:'road1',relic:'road1#0',journey:0,room:'room-fixture'});assert.equal(pose.map,'road1');assert.ok(Math.abs(pose.x-1275)<260);relicFound=true;
+   }
+   return {data:{party:'room-fixture',peers:[],...(isRelic?{campaignRelics:relicEnabled&&relicFound&&id==='b'?[{map:'road1',relic:'road1#0',region:'road',journey:0}]:[],relicAccepted:!!(relicEnabled&&relicFound&&args.relic_in&&id==='a')}: {}),...(name.includes('campaign_item')||isRescue?{campaignItems:itemEnabled&&itemFound&&['a','b'].includes(id)?[{map:'wood1',quest:'aldric',journey:0}]:[]}: {}),...(isRescue?{campaignRescues:rescueEnabled&&rescueFound&&id==='b'?[{map:'crypt1',quest:'mortimer',journey:0}]:[],rescueAccepted:!!(rescueEnabled&&rescueFound&&proof&&id==='a')}: {})},error:null};
   }
   if(name==='soul_harvest_campaign_hunt_claims'){
    huntReads.add(id);assert.deepEqual(args.ids,[huntId(id)]);
@@ -136,6 +139,29 @@ try{
  assert.equal(rescueFound,true);assert.equal(await cageState(c),4);assert.equal(await cageState(d),4);
  console.log('FOUR_PLAYER_SHARED_RESCUE '+JSON.stringify({eligible:[true,true,false,false],originalHits:4,barrierRemoved:true,personalSaves:true,replaySafe:true,fixtureTransport:true}));
  rescueEnabled=false;
+ // Collect a real map relic, preserve each seat's own adventure gates.
+ relicEnabled=true;
+ for(const [i,p] of four.entries())await p.evaluate(i=>{
+  const d=window.soulHarvest.debug,q=d.world.prog;
+  q.journey=i===3?1:0;q.relics=new Set(i===1?['road2#0']:i===2?['road1#0']:[]);
+  q.kills.road=i===1?100:0;delete q.flags.trial_road;if(i===2)q.flags.trial_road=true;
+  d.player.level=i===0?1:20;d.loadMap('road1');d.player.iframes=1e6;
+ },i);
+ for(const p of four)await until(p,()=>window.__partyEnemyAuditStatus?.startsWith('Shared enemies'));
+ const beforeGold=await b.evaluate(()=>window.soulHarvest.debug.world.prog.gold);
+ await a.evaluate(()=>{const d=window.soulHarvest.debug;d.player.x=1275;d.player.y=174;d.player.vx=0;d.player.vy=0;});
+ await until(a,()=>window.soulHarvest.debug.world.prog.relics.has('road1#0'));
+ await until(b,()=>{const d=window.soulHarvest.debug;return d.world.prog.relics.has('road1#0')&&d.world.prog.flags.trial_road&&!d.world.relics.some(x=>x.id==='road1#0');});
+ await b.waitForTimeout(2200);
+ for(const [i,p] of four.entries()){
+  const r=await p.evaluate(()=>{const d=window.soulHarvest.debug;return {ids:[...d.world.prog.relics],flag:!!d.world.prog.flags.trial_road,gold:d.world.prog.gold,saved:JSON.parse(localStorage.getItem('soulHarvest.save.v1')).relics};});
+  assert.equal(r.ids.includes('road1#0'),i!==3);assert.equal(r.flag,i===1||i===2);
+  if(i<2)assert.equal(r.saved.filter(x=>x==='road1#0').length,1);
+  if(i===1)assert.equal(r.gold,beforeGold+100);
+ }
+ assert.equal(relicFound,true);
+ console.log('FOUR_PLAYER_SHARED_RELICS '+JSON.stringify({eligible:[true,true,false,false],personalGates:true,replaySafe:true,fixtureTransport:true}));
+ relicEnabled=false;
  for(const p of four)await p.evaluate(()=>window.soulHarvest.debug.loadMap('road1'));
  for(const p of four)await until(p,()=>window.__partyEnemyAuditStatus?.startsWith('Shared enemies'));
  await c.context().close();await d.context().close();joined.delete('c');joined.delete('d');

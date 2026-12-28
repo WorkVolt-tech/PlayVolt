@@ -1,6 +1,7 @@
 import {creditOrdinaryHunt} from '../partyCampaignHunts.js';
 import {creditCampaignItems} from '../partyCampaignItems.js';
 import {creditCampaignRescues,rescueOutbox} from '../partyCampaignRescues.js';
+import {creditCampaignRelics,adventureRelicCount,relicOutbox} from '../partyCampaignRelics.js';
 import {soulDropChance} from '../loot/soulDropRules.js';
 import {equipmentDropChance} from '../loot/equipmentDropRules.js';
 import {uniqueGear,selectGuardianUnique} from '../loot/uniqueGear.js';
@@ -138,6 +139,20 @@ function checkAchievements(announce=true){
 export function achievementInfo(){const p=world.prog;checkAchievements(false);return {lab:LAB,title:p.title||null,list:achievementProgress(LAB?{}:achievementMetrics(),p.achievements||[])};}
 export function equipTitle(id){const p=world.prog;if(LAB)return false;checkAchievements(false);if(id!==null&&(!p.achievements.has(id)||!ACHIEVEMENTS.some(a=>a[0]===id)))return false;p.title=id;save();return true;}
 
+export function applyPartyCampaignRelics(receipts){
+ if(!sharedPreview()||!world.prog||world.frozen||practice||LAB||!Array.isArray(receipts)||!receipts.length)return false;
+ const changes=creditCampaignRelics(world.prog,receipts);
+ for(const r of changes){
+  if(world.mapId===r.map){
+   const rl=world.relics.find(x=>x.id===r.id);
+   if(rl){world.relics=world.relics.filter(x=>x!==rl);addPart(rl.x,rl.y-16,'#ffe8a0',16,4);}
+  }
+  const s=trialProgress(r.region);
+  notif(`✦ Party found a ${s.relic} (${s.found}/${s.relics}) — ${s.name}`);
+ }
+ if(changes.length){trackCache=null;checkTrials();}
+ return save();
+}
 export function applyPartyCampaignRescues(receipts){
  if(!sharedPreview()||!world.prog||world.frozen||practice||LAB||!Array.isArray(receipts)||!receipts.length)return false;
  const changes=creditCampaignRescues(world.prog,receipts);
@@ -960,7 +975,8 @@ export function updateWorld(dt) {
       world.relics.splice(i, 1); world.prog.relics.add(rl.id);
       const r = world.map.region, s = trialProgress(r);
       notif(`✦ Found a ${s.relic} (${s.found}/${s.relics}) — ${s.name}`); addPart(rl.x, rl.y - 16, '#ffe8a0', 16, 4); flash('#ffe8a0', .2);
-      checkTrials(); save();
+      checkTrials(); const saved=save();
+      if(saved&&sharedPreview()&&!practice&&!LAB)relicOutbox.queue(world.mapId,rl.id,world.prog.journey||0);
     }
   }
   // sealed barriers: say what opens them
@@ -1014,9 +1030,8 @@ export function updateWorld(dt) {
 export function trialProgress(r) {
   const t = TRIALS[r], p = world.prog;
   return { region: r, regionName: (REGIONS[r] || {}).name, ...t, done: !!p.flags['trial_' + r], killed: Math.min(t.kills, p.kills[r] || 0),
-    found: [...p.relics].filter(id => relicRegion(id) === r).length, playerLevel: player.level };
+    found: adventureRelicCount(p.relics,r), playerLevel: player.level };
 }
-function relicRegion(id) { const m = MAPS[id.split('#')[0]]; return m && m.region; }
 export function trialMissing(r) {                                     // what's still needed, in words
   const s = trialProgress(r), out = [];
   if (s.killed < s.kills) out.push(`slay ${s.kills - s.killed} more foes of the ${s.regionName}`);

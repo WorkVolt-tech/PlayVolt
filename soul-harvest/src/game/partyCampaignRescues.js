@@ -1,4 +1,5 @@
 // Completion receipts only; original cage hit counts and solo behavior stay intact.
+import {createCampaignCompletionOutbox} from './partyCampaignOutbox.js';
 import {MAPS,QUESTS} from './world/maps.js';
 import {questCageDefinitions} from './world/barrierRules.js';
 import {nearCampaignItem,createCampaignItemPoseReader} from './partyCampaignItems.js';
@@ -24,16 +25,8 @@ export function creditCampaignRescues(p,rows){
 // In-memory outbox is scoped to the server-confirmed room. Only original local
 // cage destruction queues a proof, never a received remote completion.
 export function createRescueOutbox(){
- let room=null;const entries=new Map();
- return {
-  setRoom(id){if(id!==room){entries.clear();room=id;}},
-  queue(map,barrier,journey){const quest=barrier?.startsWith('cage_')&&barrier.slice(5);if(!room||!lookup(map,quest)||!Number.isInteger(journey)||journey<0||journey>7)return;
-   entries.set(quest,{map,quest,journey,room,ready:false});
-  },
-  pending(pose){return [...entries.values()].find(e=>near(pose,lookup(e.map,e.quest)))||null;},
-  markReady(entry){if(entries.get(entry.quest)===entry)entry.ready=true;},
-  acknowledge(entry){if(entries.get(entry.quest)===entry)entries.delete(entry.quest);}
- };
+ const box=createCampaignCompletionOutbox({lookup,near,field:'quest'});
+ return {...box,queue(map,barrier,journey){if(barrier?.startsWith('cage_'))box.queue(map,barrier.slice(5),journey);}};
 }
 export const rescueOutbox=createRescueOutbox();
 export function createCampaignRescuePoseReader(rpc,{clock=Date.now}={}){

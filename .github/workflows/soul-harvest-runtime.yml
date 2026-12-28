@@ -118,7 +118,7 @@ jobs:
         with:
           node-version: '22'
       - name: Four-seat roster regression
-        run: node --test tests/partyRoster.test.js tests/partyCampaignHunts.test.js tests/partyCampaignItems.test.js tests/partyCampaignRescues.test.js
+        run: node --test tests/partyRoster.test.js tests/partyCampaignHunts.test.js tests/partyCampaignItems.test.js tests/partyCampaignRescues.test.js tests/partyCampaignRelics.test.js
       - name: Build ordinary co-op test bundle
         env:
           VITE_SOUL_HARVEST_WEAPON_AUDIT: 'true'
