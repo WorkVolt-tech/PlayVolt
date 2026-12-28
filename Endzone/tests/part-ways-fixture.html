@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Part ways fixture</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {PartWays} from '../src/PartWays.tsx';import {db} from '../src/db.ts';
+// One request store shared by the coach page and the athlete page (same browser context), with the database's rules.
+const q=new URLSearchParams(location.search),side=q.get('side')==='athlete'?'athlete':'coach',lang=q.get('lang')==='fr'?'fr':'en',FULL=360000000;
+const load=()=>JSON.parse(localStorage.getItem('pw')??'[]'),save=v=>localStorage.setItem('pw',JSON.stringify(v));
+window.calls=[];window.changes=0;window.failNext=null;
+const err=m=>({data:null,error:{code:'P0001',message:m}}),view=r=>({...r,side});
+db.rpc=async (name,args)=>{
+ window.calls.push([name,args]);const all=load();
+ if(window.failNext){const m=window.failNext;window.failNext=null;return err(m);}
+ if(name==='endzone_part_ways_list')return {data:all.map(view).reverse(),error:null};
+ if(name==='endzone_part_ways_offer'){
+  if(side!=='coach')return err('CONTRACT_REQUIRED');if(all.some(r=>r.status==='open'||r.status==='countered'))return err('REQUEST_OPEN');
+  if(args.p_amount<0||args.p_amount>FULL)return err('INVALID_AMOUNT');
+  const r={requestId:args.p_request,contractId:args.p_contract,athlete:'Player A',team:'Team B',offerCents:args.p_amount,counterCents:null,agreedCents:null,note:args.p_note||null,status:'open',fullCents:FULL,createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+3*864e5).toISOString()};
+  all.push(r);save(all);return {data:view(r),error:null};
+ }
+ if(name==='endzone_part_ways_respond'){
+  const r=all.find(x=>x.requestId===args.p_request);if(!r||!(r.status==='open'||r.status==='countered'))return err('REQUEST_CLOSED');const a=args.p_action;
+  if(side==='athlete'){if(r.status!=='open')return err('WAITING_FOR_COACH');
+   if(a==='counter'){if(!(args.p_amount>r.offerCents&&args.p_amount<=FULL))return err('INVALID_AMOUNT');r.status='countered';r.counterCents=args.p_amount;}
+   else if(a==='decline')r.status='declined';else if(a==='accept'){r.status='accepted';r.agreedCents=r.offerCents;}else return err('INVALID_REQUEST');}
+  else{if(a==='withdraw')r.status='withdrawn';else if(a==='accept'){if(r.status!=='countered')return err('WAITING_FOR_ATHLETE');r.status='accepted';r.agreedCents=r.counterCents;}else return err('INVALID_REQUEST');}
+  save(all);return {data:view(r),error:null};
+ }
+ return {data:null,error:{code:'PGRST202',message:'missing'}};
+};
+const Host=()=>{const[k,setK]=React.useState(0);React.useEffect(()=>{const f=()=>setK(n=>n+1);window.addEventListener('focus',f);window.refreshFixture=f;return()=>window.removeEventListener('focus',f);},[]);
+ return React.createElement(PartWays,{key:k,lang,contractId:'c1',coach:side==='coach',fullCents:FULL,onChanged:()=>{window.changes++;}});};
+createRoot(document.getElementById('root')).render(React.createElement(Host));
+</script></body></html>

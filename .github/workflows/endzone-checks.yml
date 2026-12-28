@@ -82,6 +82,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
         run: node tests/zonebowl-browser.mjs
+      - name: Part ways browser fixture
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 3
+        run: node tests/part-ways-browser.mjs
       - name: Squad morale browser fixture
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
@@ -348,6 +352,8 @@ jobs:
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/zonebowl-rewards.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/zonebowl-leagues-staging.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/zonebowl-leagues.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/part-ways-staging.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/part-ways.sql
 
       - uses: actions/setup-node@v4
         with:

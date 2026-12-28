@@ -3,6 +3,7 @@ import sponsorSql from '../database/career-notifications-sponsors-staging.sql?ra
 import leagueSql from '../database/league-notices-staging.sql?raw';
 import talkSql from '../database/post-match-talks-staging.sql?raw';
 import practiceSql from '../database/team-practice-staging.sql?raw';
+import partWaysSql from '../database/part-ways-staging.sql?raw';
 import {describe,expect,it} from 'vitest';
 import {NOTICE_KINDS,describeNotice,validInbox,type Notice} from './careerInboxCopy';
 
@@ -10,7 +11,7 @@ const notice=(kind:string,payload:Record<string,unknown>={}):Notice=>({id:'n',ki
 
 describe('career inbox copy',()=>{
  it('covers exactly the kinds the database may emit',()=>{
-  const sql=baseSql+'\n'+sponsorSql+'\n'+leagueSql+'\n'+talkSql+'\n'+practiceSql;
+  const sql=baseSql+'\n'+sponsorSql+'\n'+leagueSql+'\n'+talkSql+'\n'+practiceSql+'\n'+partWaysSql;
   const last=[...sql.matchAll(/kind_check check\(kind in\(([^)]*)\)\)|kind text not null check\(kind in\(([^)]*)\)\)/g)].pop();
   const kinds=[...(last![1]??last![2]).matchAll(/'([a-z_]+)'/g)].map(m=>m[1]).sort();
   expect([...NOTICE_KINDS].sort()).toEqual(kinds);

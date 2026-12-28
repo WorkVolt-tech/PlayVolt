@@ -6,6 +6,8 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-27 | Owner | Step 112: a coach can send a real athlete a request to part ways ("A coach can also send the player a request" / "Go for it"). | AGENTS.md Step 112 |
+| 2026-12-27 | Agent | Step 112: buyout from $0 to the full remaining salary; athlete accepts, declines or counters once (above the offer, at most full); coach accepts the counter or withdraws; one open request per contract, 3 days (renewed on a counter); the part the athlete gives up is recorded as waived_cents so released contracts still balance. | AGENTS.md Step 112 |
 | 2026-12-27 | Owner | Step 111: six leagues by tier — 1; 1–2; 3–4; 5–6; 7–8; 8 only — with teams adjusted per tier, and more tier 8 teams. | AGENTS.md Step 111 |
 | 2026-12-27 | Agent | Step 111: league names Development/Bronze/Silver/Gold/Platinum/Elite (from the §3 division list); coach picks the league; may enter leagues whose top tier is at most two below his team's tier (Elite always open), so strong teams can't farm low leagues; rewards ×0.5/×0.75/×1/×1.5/×2/×3; tier 1 and 8 to 8 teams, tiers 2–7 to 4. | AGENTS.md Step 111 |
 | 2026-12-27 | Agent | Step 110 amounts: champion $2M / 3,000 coach XP / 2,000 franchise XP / +3 reputation, runner-up $750K / 1,000 / 700 / +1, semi-finalist $300K / 500 / 350; real athletes +300 XP on a title. Sized against ~$150K–$600K ticket income per home game and the $25M starting cap, so a title matters without breaking the economy; easy to retune. | AGENTS.md Step 110 |
