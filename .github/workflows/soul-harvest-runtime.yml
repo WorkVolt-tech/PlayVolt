@@ -68,13 +68,6 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node tests/partyTowerBrowser.mjs
-      - name: Ordinary room enemy roster across two browser clients
-        timeout-minutes: 4
-        run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-party-enemies.log 2>&1 &
-          trap 'kill $! 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
-          node tests/partyEnemyBrowser.mjs
       - name: Boot production bundle in Chromium
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-preview.log 2>&1 &
@@ -141,3 +134,29 @@ jobs:
         run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
       - name: Render all weapon attack poses in Chromium
         run: node tests/weaponAnimationCanvas.mjs
+  four-player-coop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: soul-harvest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Four-seat roster regression
+        run: node --test tests/partyRoster.test.js
+      - name: Build ordinary co-op test bundle
+        env:
+          VITE_SOUL_HARVEST_WEAPON_AUDIT: 'true'
+        run: npm ci && npm run build
+      - name: Install Chromium test runner
+        run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Ordinary co-op across four browser clients
+        timeout-minutes: 5
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/soul-harvest-party-enemies.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/partyEnemyBrowser.mjs
