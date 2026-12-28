@@ -3,12 +3,12 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
-const records=new Map(),seenHits=new Set(),errors=[],requests=[];let unavailable=false,leader='a';
+const records=new Map(),seenHits=new Set(),errors=[],requests=[];let unavailable=false,leader='a';const joined=new Set();
 async function client(id){
  const c=await browser.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'}),p=await c.newPage();
  p.on('pageerror',e=>errors.push(e.message));await p.route('https://**/*',r=>r.abort());
  await p.exposeFunction('__partyEnemyAuditRPC',(name,args)=>{
-  if(name==='soul_harvest_sync_pose')return {data:{party:'room-fixture',peers:[]},error:null};
+  if(name==='soul_harvest_sync_pose'){joined.add(id);return {data:{party:'room-fixture',peers:[]},error:null};}
   if(name!=='soul_harvest_combat_sync')throw Error('Unexpected RPC '+name);
   requests.push({id,map:args.map_in,seeds:args.seeds_in.length,hits:args.hits_in.length});
   if(unavailable)return {data:null,error:null};
@@ -23,7 +23,7 @@ async function client(id){
    const row=rows.get(hit.key);
    if(row&&row.generation===hit.generation&&row.hp>0&&!seenHits.has(hit.id)){seenHits.add(hit.id);row.hp=Math.max(0,row.hp-hit.damage);}
   }
-  return {data:{party:'room-fixture',leader:id===leader,size:2,enemies:[...rows.values()],attacks:[],xpClaims:[]},error:null};
+  return {data:{party:'room-fixture',leader:id===leader,size:joined.size,enemies:[...rows.values()],attacks:[],xpClaims:[]},error:null};
  });
  await p.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
  await p.getByRole('button',{name:'Play as guest',exact:true}).click();
@@ -41,21 +41,24 @@ async function client(id){
 const actors=p=>p.evaluate(()=>window.soulHarvest.debug.game.enemies.filter(e=>!e.dead).map(e=>({key:e.partyKey,generation:e.sharedGeneration,hp:e.hp,maxHp:e.maxHp,type:e.type.label})).sort((a,b)=>a.key.localeCompare(b.key)));
 const until=(p,fn,arg)=>p.waitForFunction(fn,arg,{timeout:12000});
 try{
- const a=await client('a'),b=await client('b');
- const original=await actors(a);assert.ok(original.length>=2);assert.deepEqual(await actors(b),original);
+ const a=await client('a'),b=await client('b'),c=await client('c'),d=await client('d');
+ const four=[a,b,c,d],original=await actors(a);assert.ok(original.length>=2);assert.equal(joined.size,4);
+ for(const p of four)assert.deepEqual(await actors(p),original);
  assert.ok(requests.some(r=>r.id==='a'&&r.seeds===0));assert.ok(requests.every(r=>r.id!=='b'||r.seeds===0),'follower sent its own spawn seeds');
  const key=original.find(e=>e.key.startsWith('s')).key;
  // Drive a hit through the real client damage outbox, not local HP subtraction.
- await b.evaluate(key=>{const d=window.soulHarvest.debug,e=d.game.enemies.find(e=>e.partyKey===key);e.hit(10000);},key);
- for(const p of [a,b])await until(p,key=>!window.soulHarvest.debug.game.enemies.some(e=>e.partyKey===key&&!e.dead),key);
+ await d.evaluate(key=>{const d=window.soulHarvest.debug,e=d.game.enemies.find(e=>e.partyKey===key);e.hit(10000);},key);
+ for(const p of four)await until(p,key=>!window.soulHarvest.debug.game.enemies.some(e=>e.partyKey===key&&!e.dead),key);
  assert.equal(records.get('road1').get(key).hp,0);assert.ok(seenHits.size>=1);
  // A late map revisit cannot recreate an already-dead enemy.
  await b.evaluate(()=>window.soulHarvest.debug.loadMap('road1'));
  await until(b,key=>window.__partyEnemyAuditStatus?.startsWith('Shared enemies')&&!window.soulHarvest.debug.game.enemies.some(e=>e.partyKey===key&&!e.dead),key);
  // Server alone authorizes the next generation.
  const row=records.get('road1').get(key);Object.assign(row,{generation:1,hp:row.maxHp,x:row.homeX,y:row.homeY,pose:{}});
- for(const p of [a,b])await until(p,key=>window.soulHarvest.debug.game.enemies.filter(e=>e.partyKey===key&&!e.dead&&e.sharedGeneration===1).length===1,key);
- assert.deepEqual(await actors(b),await actors(a));
+ for(const p of four)await until(p,key=>window.soulHarvest.debug.game.enemies.filter(e=>e.partyKey===key&&!e.dead&&e.sharedGeneration===1).length===1,key);
+ for(const p of four)assert.deepEqual(await actors(p),await actors(a));
+ console.log('FOUR_PLAYER_ORDINARY_COOP '+JSON.stringify({clients:4,fourthSeatKill:true,sharedRespawn:true,fixtureTransport:true}));
+ await c.context().close();await d.context().close();joined.delete('c');joined.delete('d');
  // Transfer encounter ownership without generating a second roster.
  leader='b';for(const p of [a,b])await until(p,expected=>window.__partyEnemyAuditStatus?.includes(expected),p===b?'encounter host':'following encounter');
  unavailable=true;

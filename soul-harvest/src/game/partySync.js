@@ -12,7 +12,7 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
  let roomInfo=null,roomBusy=false,roomAt=-Infinity,viewAt=-Infinity,viewKey='',roomAbort=null;
  function publishRoom(force=false){if(!onRoom)return;const now=performance.now();if(!force&&now-viewAt<350)return;viewAt=now;const view=roomOverview(roomInfo,roster.rows(now),selfId,host.partyPose());const key=JSON.stringify(view);if(key!==viewKey){viewKey=key;onRoom(view);}}
  const publish=()=>{host.setPartyPeers(roster.rows(performance.now()));publishRoom();};
- async function refreshRoom(){if(!onRoom||!party||roomBusy||performance.now()-roomAt<1800)return;roomBusy=true;roomAt=performance.now();const expected=party,abort=new AbortController();roomAbort=abort;const timer=setTimeout(()=>abort.abort(),4000);try{const {data,error}=await rpc('soul_harvest_party',{action:'status'}).abortSignal(abort.signal);if(!error&&active&&party===expected){roomInfo=data?.id===party?data:null;publishRoom(true);}}catch{}finally{clearTimeout(timer);if(roomAbort===abort)roomAbort=null;roomBusy=false;}}
+ async function refreshRoom(){if(!onRoom||!party||roomBusy||performance.now()-roomAt<1800)return;roomBusy=true;roomAt=performance.now();const expected=party,abort=new AbortController();roomAbort=abort;const timer=setTimeout(()=>abort.abort(),4000);try{const {data,error}=await rpc('soul_harvest_party',{action:'status'}).abortSignal(abort.signal);if(!error&&active&&party===expected&&!abort.signal.aborted){roomInfo=data?.id===party?data:null;if(roomInfo&&Array.isArray(roomInfo.members))roster.setMembers(roomInfo.members.filter(m=>m.id!==selfId).map(m=>m.id));else if(data===null)roster.setMembers([]);host.setPartyPeers(roster.rows(performance.now()));publishRoom(true);}}catch{}finally{clearTimeout(timer);if(roomAbort===abort)roomAbort=null;roomBusy=false;}}
  const realtime=socketFactory({...host,setPartyPeers(rows){roster.socket(rows,performance.now());publish();}},()=>{});
  const valid=version=>active&&version===epoch;
  const privateTraining=()=>!!host.world()?.practiceInfo();
@@ -56,7 +56,7 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
    if(error)throw error;if(!valid(version)||!sameMapVisit(host.partyPose(),pose))return;
    const previous=party;party=data?.party||null;
    if(previous&&previous!==party){epoch++;combatAbort?.abort();roster.clear();host.setPartyPeers([]);resetShared();}
-   if(previous!==party){roomInfo=null;roomAt=-Infinity;publishRoom(true);}
+   if(previous!==party){roomAbort?.abort();roster.setMembers(null);roomInfo=null;roomAt=-Infinity;publishRoom(true);}
    realtime.setRoom(party);
    roster.polling(party?data?.peers||[]:[],performance.now());publish();
    if(!party){ended=true;if(!privateTraining())pause();onStatus('Party unavailable · return to main menu to join again');failures=0;return;}
