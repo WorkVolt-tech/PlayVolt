@@ -41,11 +41,7 @@ function tracer(x0, y0, x1, y1, col, ms = 110) { drawArt({ kind: 'tracer', x: x0
 // impact spark where a skill connects: white star, coloured rays thrown away from the caster
 function hitSpark(x, y, col, dir) {
   if (!ctx) return;
-  const seed = Math.floor(random() * 6283) / 1000;
-  fx(170, k => { const sx = worldToScreen(x), q = 1 - k, r = 6 + 22 * (1 - q * q); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    ctx.strokeStyle = col; for (let i = 0; i < 6; i++) { const a = seed + i * 1.047, push = Math.cos(a) * dir > 0 ? 1.35 : .8; ctx.globalAlpha = q; ctx.lineWidth = 2.5 * q + .5;
-      ctx.beginPath(); ctx.moveTo(sx + Math.cos(a) * r * .35, y + Math.sin(a) * r * .35); ctx.lineTo(sx + Math.cos(a) * r * push, y + Math.sin(a) * r * push); ctx.stroke(); }
-    ctx.globalAlpha = q; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(sx, y, Math.max(.5, 5 * q), 0, Math.PI * 2); ctx.fill(); ctx.restore(); });
+  drawArt({ kind: 'spark', x, y, col, dir, seed: Math.floor(random() * 6283) / 1000, ms: 170 });
 }
 // a projectile drawn as an arrow, bolt, bullet, rocket, orb, axe or spark
 function shot(o) {

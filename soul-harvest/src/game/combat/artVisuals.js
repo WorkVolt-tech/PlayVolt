@@ -21,11 +21,11 @@ function dot(c,x,y,r,col,alpha){c.globalAlpha=alpha;c.fillStyle=col;c.beginPath(
 // sweeping crescent: the blade path opens over the first third, a white-hot
 // edge rides the leading tip, then the whole arc fades and drifts outward
 function slash(c,x,y,o,k,col){
- const sweep=easeOut(clamp(k/.35,0,1)),fade=k<.35?1:1-(k-.35)/.65,R=o.R*(1+.08*k),w=o.w;
+ const sweep=Math.max(.12,easeOut(clamp(k/.35,0,1))),fade=k<.35?1:1-(k-.35)/.65,R=o.R*(1+.08*k),w=o.w;
  // dir>0 sweeps a0→a1; dir<0 mirrors to π-a0 → π-a1 (decreasing angle)
  const A0=o.dir>0?o.a0:Math.PI-o.a0,A1=o.dir>0?o.a1:Math.PI-o.a1,head=A0+(A1-A0)*sweep;
  const s=Math.min(A0,head),e=Math.max(A0,head),headAtEnd=head>=A0;
- if(e-s<.01)return;
+ if(e-s<.01)return;   // the sweep starts slightly open so its very first frame is visible to peers too
  c.strokeStyle=col;c.globalAlpha=fade*.22;c.lineWidth=w*3.2;c.beginPath();c.arc(x,y,R,s,e);c.stroke();   // soft glow
  c.strokeStyle=col;taperArc(c,x,y,R,s,e,w*1.4,headAtEnd,fade);                                          // coloured blade band
  c.strokeStyle=WHITE;taperArc(c,x,y,R-w*.15,s,e,w*.5,headAtEnd,fade*.9);                                 // hot core
@@ -69,6 +69,14 @@ function tracer(c,o,k,col,toScreen){
  dot(c,x1,o.y1,5*fade,WHITE,fade*.8);
 }
 
+// impact where a skill connects: white star, coloured rays thrown away from the caster
+function spark(c,x,y,o,k,col){
+ const q=1-k,r=6+22*(1-q*q);
+ c.strokeStyle=col;c.globalAlpha=q;c.lineWidth=2.5*q+.5;
+ for(let i=0;i<6;i++){const a=o.seed+i*1.047,ca=Math.cos(a),sa=Math.sin(a),push=ca*o.dir>0?1.35:.8;c.beginPath();c.moveTo(x+ca*r*.35,y+sa*r*.35);c.lineTo(x+ca*r*push,y+sa*r*push);c.stroke();}
+ dot(c,x,y,5*q,WHITE,q);
+}
+
 export function drawConfirmedArt(c,o,toScreen=x=>x){
  if(!(o.ms>0)||!Number.isFinite(o.t))return;
  const k=clamp(o.t/o.ms,0,1),x=toScreen(o.x),y=o.y,col=color(o.col);
@@ -79,6 +87,7 @@ export function drawConfirmedArt(c,o,toScreen=x=>x){
  case 'slash':slash(c,x,y,o,k,col);break;
  case 'thrust':thrust(c,x,y,o,k,col);break;
  case 'ring':ring(c,x,y,o,k,col);break;
+ case 'spark':spark(c,x,y,o,k,col);break;
  case 'tracer':tracer(c,o,k,col,toScreen);break;
  case 'whip':c.lineWidth=3;c.moveTo(x,y-8);c.quadraticCurveTo(x+o.dir*110,y-60*(1-k),x+o.dir*225,y-4);c.stroke();
   c.strokeStyle=WHITE;c.globalAlpha=(1-k)*.7;c.lineWidth=1;c.beginPath();c.moveTo(x,y-8);c.quadraticCurveTo(x+o.dir*110,y-60*(1-k),x+o.dir*225,y-4);c.stroke();
