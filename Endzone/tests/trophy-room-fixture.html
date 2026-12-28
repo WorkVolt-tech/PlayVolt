@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trophy room fixture</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {TrophyRoom} from '../src/TrophyRoom.tsx';import {AthleteRings} from '../src/AthleteRings.tsx';import {db} from '../src/db.ts';
+const q=new URLSearchParams(location.search),lang=q.get('lang')==='fr'?'fr':'en',empty=q.has('empty');
+db.rpc=async name=>name==='endzone_trophy_case'?{data:empty?{trophies:[],coachRings:0,athleteRings:[]}:{
+ trophies:[
+  {kind:'zonebowl',seasonId:'z1',title:'Elite',team:'Bears B',opponent:'Golden Coast Sharks',score:{you:31,them:24},wonAt:'2026-11-02T00:00:00Z',rings:33},
+  {kind:'league',seasonId:'l1',title:'Friday Night League With A Long Name',team:'Bears B',opponent:'Comets C',score:{},wonAt:'2026-12-20T00:00:00Z',rings:33}],
+ coachRings:2,
+ athleteRings:[{slot:1,player:'Signed Athlete',position:'QB',team:'Bears B',kind:'league',title:'Friday Night League With A Long Name',wonAt:'2026-12-20T00:00:00Z'}]},error:null}:{data:null,error:{code:'PGRST202',message:'missing'}};
+createRoot(document.getElementById('root')).render(React.createElement('div',null,React.createElement(TrophyRoom,{lang}),React.createElement(AthleteRings,{lang,slot:1})));
+</script></body></html>

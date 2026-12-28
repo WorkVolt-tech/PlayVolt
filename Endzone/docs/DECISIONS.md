@@ -6,6 +6,7 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-27 | Agent | Step 113: coach-vs-coach league titles give a trophy and rings only — no prize money or XP — because two friends could make a 2-team league and trade titles; ZoneBowl keeps its prizes. | AGENTS.md Step 113 |
 | 2026-12-27 | Owner | Step 112: a coach can send a real athlete a request to part ways ("A coach can also send the player a request" / "Go for it"). | AGENTS.md Step 112 |
 | 2026-12-27 | Agent | Step 112: buyout from $0 to the full remaining salary; athlete accepts, declines or counters once (above the offer, at most full); coach accepts the counter or withdraws; one open request per contract, 3 days (renewed on a counter); the part the athlete gives up is recorded as waived_cents so released contracts still balance. | AGENTS.md Step 112 |
 | 2026-12-27 | Owner | Step 111: six leagues by tier — 1; 1–2; 3–4; 5–6; 7–8; 8 only — with teams adjusted per tier, and more tier 8 teams. | AGENTS.md Step 111 |

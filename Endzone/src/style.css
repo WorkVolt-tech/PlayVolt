@@ -114,3 +114,10 @@
 .zonebowl .zb-champion{font-size:1.05rem}
 .zonebowl .zb-league{display:flex;flex-direction:column;gap:.2rem;width:100%;min-width:0}
 .zonebowl .zb-league select{width:100%;max-width:100%;min-width:0}
+/* Step 113: trophy room */
+.trophy-room>summary{cursor:pointer;font-weight:600}
+.trophy-shelf{list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.5rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))}
+.trophy-item{display:flex;gap:.6rem;align-items:flex-start;padding:.5rem;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid rgba(242,193,78,.35);min-width:0}
+.trophy-item.trophy-league{border-color:rgba(201,211,223,.35)}
+.trophy-item>span{display:grid;gap:.1rem;min-width:0;overflow-wrap:anywhere;text-align:left}
+.trophy-cup{flex:none}
