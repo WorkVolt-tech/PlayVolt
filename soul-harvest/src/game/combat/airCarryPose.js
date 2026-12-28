@@ -3,11 +3,11 @@ import {fallBlend} from './locomotionPose.js';
 // party and authoritative modes. No changes to attack geometry or timing.
 const poses={
  sword:{hand:[5,1],rise:-.82,fall:2.12,glide:2.48},
- daggers:{hand:[6,-2],rise:-.38,fall:1.95,glide:2.35,offHand:[2,1],offAng:1.75},
+ daggers:{hand:[6,-2],rise:-.38,fall:1.95,glide:2.35,offHand:[10.5,-1],offAng:1.1},
  greatsword:{hand:[7.2,-8.6],rise:-2.3,fall:-2.3,glide:-2.3},
  scythe:{hand:[7.6,-8.2],rise:-2.25,fall:-2.25,glide:-2.25},
  axe:{hand:[7.6,-8.2],rise:-2.3,fall:-2.3,glide:-2.3},
- spear:{hand:[5,1],rise:-1.3,fall:2.55,glide:2.8},
+ spear:{hand:[10,-3],rise:-.75,fall:-.2,glide:-.3},
  whip:{hand:[5.5,3.4],rise:1.48,fall:1.64,glide:1.9},
  bow:{hand:[6,0],rise:1.05,fall:1.3,glide:1.3},
  crossbow:{hand:[7,-3],rise:.55,fall:.7,glide:.85},
