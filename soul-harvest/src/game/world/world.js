@@ -1171,6 +1171,7 @@ export function applyKit(kit) {
  // Saved inventory instance IDs are the authoritative equipment selection, not device-local appearance settings.
  const p=world.prog;
  if(p?.eq&&Array.isArray(p.inv)){const gear={...DEFAULT_LOADOUT.gear,...EMPTY_BASES};for(const [slot,uid] of Object.entries(p.eq)){const inst=p.inv.find(i=>i.uid===uid&&i.slot===slot);if(canEquipItem(inst,player.level)&&baseItem(slot,inst.base))gear[slot]=inst.base;}kit=resolveLoadout({look:kit.look,gear});}
+ kit.cls=p?.cls||null;   // look only: the class back piece
  return applyEvolution(applyMastery(applyPassiveSouls(applyTree(applyInstances(kit)),world.prog,player.level,rankOf)),world.prog?.evolution);}
 // equipped passive souls → kit stats (strength = the soul's rank)
 export function masteryInfo() {

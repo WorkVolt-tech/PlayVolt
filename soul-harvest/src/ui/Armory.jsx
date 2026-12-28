@@ -9,12 +9,14 @@ import { ACTIONS, DEFAULT_BINDS, keyLabel, rebind } from '../game/controls.js';
 import { ITEMS, SLOTS, SKIN_TONES, HAIR_COLORS, EYE_COLORS, HAIR_STYLES, BODIES, REST, resolveLoadout, restAngle, statText } from '../game/gear.js';
 import { drawHero } from '../game/hero.js';
 import {pixelSprite,HERO_BOX} from '../game/core/pixelSprite.js';
+import {S} from '../game/core/state.js';
 import { ATTRS, ATTR_INFO, scalingText } from '../game/combat/attrs.js';
 
 // Large animated preview of the knight wearing the current loadout.
-export function HeroPreview({ loadout, look }) {
+// live: the character being played, so class and evolution show as in the game
+export function HeroPreview({ loadout, look, live = false }) {
   const ref = useRef(null);
-  const withLook = () => { const k = resolveLoadout(loadout); if (look) k.gear = { ...k.gear, weapon: { ...k.gear.weapon, ...look } }; return k; };
+  const withLook = () => { const k = resolveLoadout(loadout); if (look) k.gear = { ...k.gear, weapon: { ...k.gear.weapon, ...look } }; if (live) { k.cls = S.kit?.cls; k.evolution = S.kit?.evolution; } return k; };
   const kitRef = useRef(withLook());
   kitRef.current = withLook();
   useEffect(() => {
@@ -229,7 +231,7 @@ function EquipTab({ w, loadout, onChange, initialItem, onMarbles, onForge }) {
           );
         })}
         <div className="eq-hero">
-          <HeroPreview loadout={preview} look={heldLook(trying && cur.slot === 'weapon' ? cur : eqOf('weapon'))} />
+          <HeroPreview live loadout={preview} look={heldLook(trying && cur.slot === 'weapon' ? cur : eqOf('weapon'))} />
           {trying && <span className="eq-pv">Preview — not equipped</span>}
         </div>
       </div>
@@ -330,12 +332,12 @@ function ForgeTab({w,initialItem,onGear,onMarbles}){
  </section>;
 }
 
-export function LookTab({ loadout, onChange, creating=false }) {
+export function LookTab({ loadout, onChange, creating=false, live=false }) {
   const setLook = (k, v) => onChange({ ...loadout, look: { ...loadout.look, [k]: v } });
   return (
         <div className="armory-body">
           <div className="armory-left">
-            <HeroPreview loadout={loadout} />
+            <HeroPreview live={live} loadout={loadout} />
           </div>
           <div className="armory-right">
             <h3>Appearance</h3>
@@ -829,7 +831,7 @@ export default function Armory({ loadout, onChange, binds, onBinds, host, onClos
         )}
         {tab==='lab'&&w?.labInfo?.()&&<LabTab w={w} loadout={loadout} onChange={onChange} onClose={onClose}/>}
         {tab === 'gear' && (w ? <EquipTab w={w} loadout={loadout} onChange={onChange} initialItem={managedItem} onMarbles={uid=>openItem('marbles',uid)} onForge={uid=>openItem('forge',uid)} /> : <p className="wp-help">Start the game to manage your gear.</p>)}
-        {tab === 'look' && <LookTab loadout={loadout} onChange={onChange} />}
+        {tab === 'look' && <LookTab live loadout={loadout} onChange={onChange} />}
         {tab === 'marbles' && w && <MarblesTab w={w} initialItem={managedItem} onGear={uid=>openItem('gear',uid)} onForge={uid=>openItem('forge',uid)}/>}
         {tab === 'forge' && w && <ForgeTab w={w} initialItem={managedItem} onGear={uid=>openItem('gear',uid)} onMarbles={uid=>openItem('marbles',uid)}/>}
         {tab==='fusion'&&w?.fusionInfo&&<FusionTab w={w}/>}

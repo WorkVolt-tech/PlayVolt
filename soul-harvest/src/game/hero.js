@@ -1,6 +1,7 @@
 import {traceBlade,traceSpear,traceScythe,drawWhipGrip,drawWhipTip} from './combat/weaponSilhouette.js';
 import {wallGripPose} from './combat/wallGripPose.js';
 import {airCarryPose} from './combat/airCarryPose.js';
+import {classBack} from './entities/classBack.js';
 import {strideFoot,strideBob,armSwing,fallBlend,brakeAmount,bodyTilt} from './combat/locomotionPose.js';
 import {bazookaMount,bazookaMuzzle,staffCarryOrigin} from './combat/heroCombatGeometry.js';
 export {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
@@ -938,11 +939,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
    return {near:[v[0],v[1]],far:[v[2],v[3]],hipX:0,hipY:0,tilt:v[6],head:v[7],freeArm:v[8]};
  }
  export function drawHero(ctx, sx, y, p, kit, { shadow = true, trail = null } = {}) {
-  if(kit?.evolution){const {id,col}=kit.evolution;ctx.save();ctx.globalAlpha=.5;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(sx,y+23,17,4,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=.7;
-  if(id==='light'){ctx.beginPath();ctx.ellipse(sx,y-28,10,3,0,0,Math.PI*2);ctx.stroke();}
-  else if(id==='dark'){for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(sx+side*8,y-20);ctx.lineTo(sx+side*17,y-30);ctx.lineTo(sx+side*13,y-10);ctx.stroke();}}
-  else{ctx.beginPath();ctx.arc(sx,y-26,5,0,Math.PI*2);ctx.stroke();}
-  ctx.restore();}
+  if(kit?.evolution){ctx.save();ctx.globalAlpha=.5;ctx.strokeStyle=kit.evolution.col;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(sx,y+23,17,4,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
   if(p.stonePose){drawStoneHero(ctx,sx,y,p,kit,shadow);return;}
   const wall=wallGripPose(p,kit.gear.weapon.type);
   if(wall)p={...p,dir:wall.side,lean:0,flip:0,squash:0,gliding:false,crouchAmt:0,castT:0};
@@ -1155,6 +1152,17 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   if(import.meta.env.VITE_SOUL_HARVEST_WEAPON_AUDIT==='true')globalThis.__partyWeaponPoseAudit?.({remote:p.partyRemote===true,weapon:w.type,dir:p.dir,angle:ang,gripX:hx,gripY:hy,bodyY:upY-LIFT,weaponOrigin:staffOrigin,carrying:carry,ready:!!ready,casting,crouching:!!p.crouching,castT:p.castT||0});
 
   if (ctx.clay && !W) sprite.dress(kit, FEMALE, Math.min(18, Math.abs(p.vx) * 2.8 + (p.dashing ? 8 : 0)), Math.sin(p.animT * .12));
+  if (ctx.clay && !W && kit.cls) upper(() => classBack(ctx, kit.cls, { animT: p.animT, drag: Math.min(18, Math.abs(p.vx) * 2.8 + (p.dashing ? 8 : 0)),
+    lift: p.gliding ? 1 : p.onGround || wall || p.hang || p.climb ? 0 : Math.max(-1, Math.min(1, p.vy / 9)), tuck: wall || p.hang || p.climb ? 1 : 0 }));
+  // The evolution mark floats over the head: halo, thorn crown or balanced ring. Never beside the shoulders, where class wings are.
+  if (kit.evolution && !W) upper(() => headSpace(() => {
+    const { id, col } = kit.evolution, x = 1, y = -41 + headY * .66 + Math.sin(p.animT * .05) * .5;
+    ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.beginPath();
+    if (id === 'light') ctx.ellipse(x, y, 8, 2.4, 0, 0, Math.PI * 2);
+    else if (id === 'dark') { ctx.moveTo(x - 6, y + 1); for (const [a, b] of [[-7, -4], [-3.4, -1.4], [0, -6], [3.4, -1.4], [7, -4], [6, 1]]) ctx.lineTo(x + a, y + b); ctx.closePath(); }
+    else ctx.arc(x, y - 4.2, 3.2, 0, Math.PI * 2);
+    ctx.stroke();
+  }));
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
     const drag = Math.min(18, Math.abs(p.vx) * 2.8 + (p.dashing ? 8 : 0) + (glidePose ? 5 : 0));
