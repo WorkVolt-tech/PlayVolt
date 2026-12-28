@@ -13,7 +13,7 @@ import { enemyStats, enemyIncomingDamage } from '../combat/enemyRules.js';
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
 import { ptsHitRect, sweep } from '../combat/blade.js';
 import { dizzy, startClash, swingsMeet } from '../combat/clash.js';
-import {paintingSprite,pixelSprite,enemyBox} from '../core/pixelSprite.js';
+import {paintingSprite,pixelSprite,poseTurn,enemyBox} from '../core/pixelSprite.js';
 import { GROUND, MAP_H, S, VW, VH, cam, WORLD_W, ctx, enemyShots, shake } from '../core/state.js';
 import { addPart, flash, notif, rectsOverlap, worldToScreen } from '../core/util.js';
 import { player } from './player.js';
@@ -171,7 +171,7 @@ export class Enemy {
       c => { c.scale(this.dir * this.size, this.size); this.type.draw(c, this); }, {
         flash: this.hitFlash > 0 ? .8 : blink ? .34 : 0, owner: this instanceof Enemy ? this : null,   // co-op views are rebuilt every frame
         // stepped at 30 poses a second (20 or 15 on slow devices); a new state, turn or flash shows at once
-        key: Math.floor(this.animT / (2 + (S.visualTier || 0))) + '|' + this.state + '|' + this.dir + '|' + (this.hitFlash > 0) + blink + (this.dead ? 'x' : '') + (this.atk?.name || '') + (this.phase2 ? 2 : 1) + (this.form || 0) + '|' + this.size,
+        key: Math.floor((this.animT + poseTurn(this)) / (2 + (S.visualTier || 0))) + '|' + this.state + '|' + this.dir + '|' + (this.hitFlash > 0) + blink + (this.dead ? 'x' : '') + (this.atk?.name || '') + (this.phase2 ? 2 : 1) + (this.form || 0) + '|' + this.size,
       });
     ctx.restore();
     if (windup && this.atk.windup >= 300 && !this.dead && !(S.clash && S.clash.e === this)) {          // "!" warning over the head

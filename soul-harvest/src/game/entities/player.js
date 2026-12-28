@@ -194,7 +194,7 @@ export const player = {
     if (flicker) return;
     const sx=worldToScreen(this.x);
     drawGroundShadow(ctx,platforms,this.x,this.y+this.h/2,sx,0,{wraith:this.wraith,skip:pl=>pl===this.dropPlat||this.dropHold});
-    pixelSprite(ctx,sx,this.y,HERO_BOX,(c,trail)=>drawHero(c,0,0,this,S.kit,{shadow:false,trail}),{rim:1.35});
+    pixelSprite(ctx,sx,this.y,HERO_BOX,(c,trail)=>drawHero(c,0,0,this,S.kit,{shadow:false,trail}),{rim:1.35,owner:this});
     if (this.guarding) {                                          // a pale ward in front; bright in the parry window
       const sx = worldToScreen(this.x) + this.dir * 16, fresh = this.clock - this.guardStart < 170;
       ctx.save(); ctx.globalAlpha = fresh ? .85 : .45; ctx.strokeStyle = fresh ? '#ffe8a0' : '#c8d8e8'; ctx.lineWidth = fresh ? 3 : 2;
