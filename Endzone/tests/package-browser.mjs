@@ -22,6 +22,7 @@ try{
  assert.equal(await menu.count(),1,'one Personnel menu (defense panel)');
  assert.match(await downLine(p),/Base 4-3$/,'1st & 10: situational base');
  assert.equal(await menu.locator('option').first().textContent(),'Auto · Base 4-3');
+ assert.deepEqual(await menu.locator('option').allTextContents(),['Auto · Base 4-3','Base 4-3','Base 3-4','Nickel','Dime'],'Step 116: Base 3-4 offered');
  await menu.selectOption('dime');
  assert.match(await downLine(p),/Dime$/,'the pick shows with down and distance');
  await p.locator('.practice-controls .primary').click();await p.waitForTimeout(400);

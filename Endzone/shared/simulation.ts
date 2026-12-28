@@ -93,8 +93,14 @@ const defensive:Slot[]=[['DL',.8,-4],['DL',.8,-1.4],['DL',.8,1.4],['DL',.8,4],['
  * extra backs play the linebacker's assignment with a back's speed and coverage and a back's weaker tackling and
  * strength — the trade-off a package makes. Decided from the game state only, so every client and the server agree.
  */
-export type DefensePackage='base'|'nickel'|'dime';
-export const DEFENSE_PACKAGES=['base','nickel','dime'] as const satisfies readonly DefensePackage[];
+export type DefensePackage='base'|'base34'|'nickel'|'dime';
+/**
+ * Step 116 (P06): base 3-4 — three down linemen (ends ±3.5, a nose over the center), a standing outside linebacker
+ * rushing off the right edge (slot D4 keeps the rusher's duty) and three linebackers behind (D5 the left outside
+ * linebacker, shallow and wide; D6–D7 the inside pair). A coach's choice only: Auto never picks it; nickel and dime
+ * keep their four-man fronts.
+ */
+export const DEFENSE_PACKAGES=['base','base34','nickel','dime'] as const satisfies readonly DefensePackage[];
 export function isDefensePackage(v:unknown):v is DefensePackage{return (DEFENSE_PACKAGES as readonly unknown[]).includes(v);}
 /** Step 102: a coach may pick the package only on a down from scrimmage (not a try or a kick). */
 export function packageAllowed(m:Match){return m.phase==='scrimmage';}
@@ -108,6 +114,7 @@ export function defensePackage(m:Match):DefensePackage{
 }
 const packageSlots:Record<DefensePackage,Slot[]>={
  base:defensive,
+ base34:[['DL',.8,-3.5],['DL',.8,0],['DL',.8,3.5],['LB',1.5,5],['LB',3,-6],['LB',4,-2],['LB',4,2.5],...defensive.slice(7)],
  nickel:defensive.map((s,i)=>i===4?['CB',3,-11]:s), // over the slot receiver, pressed like the outside corners
  dime:defensive.map((s,i)=>i===4?['CB',5,-11]:i===5?['LB',4.5,0]:i===6?['S',6.5,8]:s),
 };
