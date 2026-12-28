@@ -1,6 +1,6 @@
 import {matchSkillRank} from './athleteSkills';
 import {direction,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
-import {availableDefenses,formation,step,breakawayScale,rng,blockAssignments,contestBlock,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete,defensePackage,isDefensePackage,packageAllowed,type DefensePackage} from './simulation';
+import {availableDefenses,isOffenseFormation,autoFormation,type OffenseFormation,formation,step,breakawayScale,rng,blockAssignments,contestBlock,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete,defensePackage,isDefensePackage,packageAllowed,type DefensePackage} from './simulation';
 /** Step 92: the extra point's line of scrimmage, yards from the goal line. */
 export const PAT_LINE=15;
 export type Attack='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'hook-lateral'|'wildcat'|'statue-of-liberty'|'fake-punt'|'fake-field-goal'|'punt'|'field-goal'|'kickoff'|'onside-kick'|'extra-point'|'two-point';
@@ -66,15 +66,42 @@ function kickoffBlocks(blockers:Athlete[],coverage:Athlete[],returner:Athlete,fo
 }
 const PACKAGE_ATTACKS=new Set<string>(['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','fake-punt','fake-field-goal']);
 /** Step 102: the defensive package actually on the field for this call (career lineups use the same answer). */
-export function playPackage(m:Match,attack:Attack|undefined,chosen?:DefensePackage):DefensePackage{
- return chosen&&packageAllowed(m)&&attack!==undefined&&PACKAGE_ATTACKS.has(attack)?chosen:defensePackage(m);
+/** Step 115: the formation to send for a call — the coach's pick, or Auto's situational one — on downs from scrimmage only. */
+export function chosenFormation(m:Match,chosen?:OffenseFormation):OffenseFormation|undefined{
+ return packageAllowed(m)?chosen??autoFormation(m):undefined;
 }
-export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,options:Pick<Options,'ratings'|'trackContacts'|'alignmentSeed'|'delayOfGame'|'defensePackage'>={}):Replay{
+export function playPackage(m:Match,attack:Attack|undefined,chosen?:DefensePackage,formation?:OffenseFormation):DefensePackage{
+ if(chosen&&packageAllowed(m)&&attack!==undefined&&PACKAGE_ATTACKS.has(attack))return chosen;
+ // Step 115: a defense left on Auto matches the offense's personnel, as real defenses do before the snap: four
+ // receivers (spread) get at least a nickel, two tight ends (heavy) get the base 4-3.
+ const auto=defensePackage(m),f=playFormation(m,attack,formation);
+ return f==='spread'&&auto==='base'?'nickel':f==='heavy'?'base':auto;
+}
+/**
+ * Step 115: the offensive formation actually used for this call. Formations apply to the core plays from scrimmage;
+ * trick plays, fakes, kicks and tries keep their own alignments (shotgun base). Option plays (read-option, RPO) and
+ * the counter (its backfield footwork is built on the shotgun's offset back) called from under center line up in the
+ * shotgun.
+ */
+const FORMATION_ATTACKS=new Set<string>(['inside-run','short-pass','play-action','rpo','read-option','counter-run']);
+export function playFormation(m:Match,attack:Attack|undefined,chosen?:OffenseFormation):OffenseFormation{
+ if(!chosen||m.phase!=='scrimmage'||attack===undefined||!FORMATION_ATTACKS.has(attack))return 'shotgun';
+ if(chosen==='under-center'&&(attack==='read-option'||attack==='rpo'||attack==='counter-run'))return 'shotgun';
+ return chosen;
+}
+export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,options:Pick<Options,'ratings'|'trackContacts'|'alignmentSeed'|'delayOfGame'|'defensePackage'|'offenseFormation'>={}):Replay{
  if(!availableAttacks(m).includes(attack)||!availableDefenses(m).includes(defense)||!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw new Error('INVALID_PLAY');
  // Step 102: the coach's package applies to plays from scrimmage (fakes included); kicks keep the situational one.
  if(options.defensePackage!==undefined){
   if(!isDefensePackage(options.defensePackage)||!packageAllowed(m))throw new Error('INVALID_PACKAGE');
   options={...options,defensePackage:playPackage(m,attack,options.defensePackage)};
+ }
+ if(options.offenseFormation!==undefined){
+  if(!isOffenseFormation(options.offenseFormation)||!packageAllowed(m))throw new Error('INVALID_FORMATION');
+  options={...options,offenseFormation:playFormation(m,attack,options.offenseFormation)};
+ }
+ if(options.defensePackage===undefined&&(options.offenseFormation==='spread'||options.offenseFormation==='heavy')){
+  const pkg=playPackage(m,attack,undefined,options.offenseFormation);if(pkg!==defensePackage(m))options={...options,defensePackage:pkg};
  }
  if(attack==='inside-run'||attack==='short-pass'||attack==='play-action'||attack==='rpo'||attack==='read-option'||attack==='counter-run'||attack==='reverse'||attack==='end-around'||attack==='jet-sweep'||attack==='flea-flicker'||attack==='halfback-pass'||attack==='double-pass'||attack==='hook-lateral'||attack==='wildcat'||attack==='statue-of-liberty'||attack==='fake-punt'||attack==='fake-field-goal')return simulateScrimmage(m,{offense:attack,defense,seed,...options});
  if(attack==='onside-kick')return simulateOnside(m,seed,options);

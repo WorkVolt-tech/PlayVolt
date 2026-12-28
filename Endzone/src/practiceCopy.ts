@@ -1,4 +1,4 @@
-import {defensePackage,type DefensePackage} from '../shared/simulation';
+import {defensePackage,autoFormation,type DefensePackage,type OffenseFormation} from '../shared/simulation';
 import type {Outcome,Match} from '../shared/football';
 import type {SimEvent} from '../shared/simulation';
 export const practiceCopy={
@@ -44,3 +44,9 @@ export function finalLine(lang:'en'|'fr',m:Match,home:string,away:string){
 export const packageCopy:Record<'en'|'fr',Record<DefensePackage,string>>={en:{base:'Base 4-3',nickel:'Nickel',dime:'Dime'},fr:{base:'Base 4-3',nickel:'Nickel',dime:'Dime'}};
 /** Step 102: `shown` is the package actually on the field once the call is made (coach's pick); otherwise the situational one. */
 export const packageLine=(lang:'en'|'fr',m:Match,shown?:DefensePackage|null)=>m.phase==='scrimmage'?' · '+packageCopy[lang][shown??defensePackage(m)]:'';
+/** Step 115: offensive formations (personnel in brackets), and the formation shown with down and distance. */
+export const formationCopy:Record<'en'|'fr',Record<OffenseFormation,string>>={
+ en:{shotgun:'Shotgun','under-center':'Under center',heavy:'Heavy (2 TE)',spread:'Spread (4 WR)'},
+ fr:{shotgun:'Shotgun','under-center':'Sous le centre',heavy:'Lourde (2 TE)',spread:'Étalée (4 WR)'}};
+// The standard shotgun isn't named (it keeps the line on one row on small phones); other formations are.
+export const formationLine=(lang:'en'|'fr',m:Match,shown?:OffenseFormation|null)=>{const f=shown??autoFormation(m);return m.phase==='scrimmage'&&f!=='shotgun'?' · '+formationCopy[lang][f]:'';};

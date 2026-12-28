@@ -6,6 +6,7 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-27 | Agent | Step 115: four formations keeping slot duties (shotgun default, under center, heavy 12, spread 10); formations only on the six core plays, option plays and the counter from under center line up in the shotgun; Auto = heavy at ≤ 1 yd / inside the 2, spread on 3rd & 8+, shotgun otherwise; a defense on Auto answers spread with ≥ nickel and heavy with base; the down line names only non-shotgun formations. | AGENTS.md Step 115 |
 | 2026-12-27 | Agent | Step 113: coach-vs-coach league titles give a trophy and rings only — no prize money or XP — because two friends could make a 2-team league and trade titles; ZoneBowl keeps its prizes. | AGENTS.md Step 113 |
 | 2026-12-27 | Owner | Step 112: a coach can send a real athlete a request to part ways ("A coach can also send the player a request" / "Go for it"). | AGENTS.md Step 112 |
 | 2026-12-27 | Agent | Step 112: buyout from $0 to the full remaining salary; athlete accepts, declines or counters once (above the offer, at most full); coach accepts the counter or withdraws; one open request per contract, 3 days (renewed on a counter); the part the athlete gives up is recorded as waived_cents so released contracts still balance. | AGENTS.md Step 112 |

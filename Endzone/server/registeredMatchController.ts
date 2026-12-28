@@ -1,5 +1,5 @@
-import {isDefensePackage,packageAllowed,type DefensePackage} from '../shared/simulation';
-import {playPackage} from '../shared/specialTeams';
+import {isDefensePackage,isOffenseFormation,packageAllowed,type DefensePackage,type OffenseFormation} from '../shared/simulation';
+import {playPackage,playFormation,chosenFormation} from '../shared/specialTeams';
 // Private registered match coordinator. A trusted match-acceptance service must obtain
 // the locked roster from the DB; never accept a roster, seed or reward payload from a client.
 // CareerStore.transaction must be durable/serializable (one Durable Object per match).
@@ -40,7 +40,7 @@ function athleteNotices(r:MatchRecord,user:string){
   return notes.map(n=>({...n,athleteSlot:p.athleteSlot,position:p.position,response:r.athleteReplies?.find(x=>x.noticeId===n.id&&x.athleteId===p.id)?.response??null,discussion:discussionView(r,n.id,p.id)}));
  }).sort((a,b)=>b.play-a.play||a.id.localeCompare(b.id));
 }
-export type CoachChoice={round:number;requestId:string;choice:Attack|Defense;/** Step 102: defense only, downs from scrimmage. */defensePackage?:DefensePackage};
+export type CoachChoice={round:number;requestId:string;choice:Attack|Defense;/** Step 102: defense only, downs from scrimmage. */defensePackage?:DefensePackage;/** Step 115: offense only, downs from scrimmage. */offenseFormation?:OffenseFormation};
 type Choices=Partial<Record<Team,CoachChoice>>;
 export const CAREER_CHOICE_MS=45000;
 /**
@@ -58,6 +58,7 @@ const key='endzone_registered_match';
 const journalKey=(round:number)=>'endzone_registered_round:'+round;
 const requestKey=(side:Team,id:string)=>'endzone_registered_request:'+side+':'+id;
 const packageOf=(c?:CoachChoice)=>c?.defensePackage?{defensePackage:c.defensePackage}:{};
+const formationOf=(c?:CoachChoice)=>c?.offenseFormation?{offenseFormation:c.offenseFormation}:{};
 /** The coach AI's calls for this round (deadline fill-in and the computer team's side). */
 function aiCalls(s:CareerSession,round:number,attacks:Attack[]){
  const lineup=chooseCareerLineup(s.football,s.career.rosters,undefined,s.career.support);
@@ -68,7 +69,7 @@ function aiCalls(s:CareerSession,round:number,attacks:Attack[]){
  const defense=chooseCoachDefense(s.football,aiSeed^0x444546,{coverage:ratings('D8')?.skill,tackling:ratings('D5')?.skill});
  return {attack,defense};
 }
-const same=(a:CoachChoice,b:CoachChoice)=>a.round===b.round&&a.requestId===b.requestId&&a.choice===b.choice&&a.defensePackage===b.defensePackage;
+const same=(a:CoachChoice,b:CoachChoice)=>a.round===b.round&&a.requestId===b.requestId&&a.choice===b.choice&&a.defensePackage===b.defensePackage&&a.offenseFormation===b.offenseFormation;
 export type RegisteredSettlementWriter=(payload:ReturnType<typeof registeredSettlementPayload>)=>Promise<boolean>;
 async function load(tx:CareerTransaction,matchId:string){
  const r=await tx.get<MatchRecord>(key);
@@ -85,13 +86,13 @@ function view(r:MatchRecord,side:Team){
  const s=r.session,round=s.football.playNumber+1;
  // Return only the caller's pending choice. Neither seeds nor private roster bindings leave the service.
  return {matchId:s.id,team:side,football:structuredClone(s.football),round,rewardState:r.rewardState,deadline:r.deadline??null,sponsors:structuredClone(r.snapshot.sponsors??{}),
- ownChoice:r.pending[side]?.choice??null,ownPackage:r.pending[side]?.defensePackage??null,ownRequestId:r.pending[side]?.requestId??null,opponentReady:!!r.pending[opponent(side)],
+ ownChoice:r.pending[side]?.choice??null,ownPackage:r.pending[side]?.defensePackage??null,ownFormation:r.pending[side]?.offenseFormation??null,ownRequestId:r.pending[side]?.requestId??null,opponentReady:!!r.pending[opponent(side)],
  athleteFeedback:(r.athleteReplies??[]).filter(x=>s.career.rosters[side].some(p=>p.id===x.athleteId)).map(x=>({athleteId:x.athleteId,noticeId:x.noticeId,response:x.response,discussion:discussionView(r,x.noticeId,x.athleteId)})),
  leadership:r.snapshot.leadership?.[side]?.attributes.leadership??50,
  disciplineOpen:r.rewardState==='in-progress'&&s.football.phase==='scrimmage'&&s.football.seconds>0&&!r.pending[side],
  roster:s.career.rosters[side].map(p=>({id:p.id,position:p.position,depth:p.depth,frustration:p.behavior?.frustration??p.ratings.frustration??0,morale:p.behavior?.morale??70,trust:p.behavior?.trust??60,flags:p.behavior?.flags??0,personalFlags:p.behavior?.personalFlags??0,recent:(p.behavior?.recent??[]).map(({code,play,intent})=>({code,play,intent})),benched:isBenched(p,s.football),disqualified:!!p.disqualified,healthy:playable(p.health),fatigue:Math.round(p.health.fatigue),resting:!!p.resting,snaps:p.snaps??0})),
  available:r.rewardState==='in-progress'?(side===s.football.possession?availableAttacks(s.football):availableDefenses(s.football)):[],
- last:s.last?{round:s.last.intent.round,before:s.last.before,after:s.last.after,defensePackage:playPackage(s.last.before,s.last.intent.attack,s.last.intent.defensePackage),disqualifications:(s.last.replay.disqualifications??[]).map(d=>({team:d.team,slot:s.last!.replay.lineup.find(p=>p.athleteId===d.athleteId)?.slot??'',reason:d.reason})),replay:{frames:s.last.replay.frames,events:s.last.replay.events,result:s.last.replay.result,endReason:s.last.replay.endReason,...(s.last.replay.motion?{motion:s.last.replay.motion}:{})}}:null};
+ last:s.last?{round:s.last.intent.round,before:s.last.before,after:s.last.after,defensePackage:playPackage(s.last.before,s.last.intent.attack,s.last.intent.defensePackage,chosenFormation(s.last.before,s.last.intent.offenseFormation)),offenseFormation:playFormation(s.last.before,s.last.intent.attack,chosenFormation(s.last.before,s.last.intent.offenseFormation)),disqualifications:(s.last.replay.disqualifications??[]).map(d=>({team:d.team,slot:s.last!.replay.lineup.find(p=>p.athleteId===d.athleteId)?.slot??'',reason:d.reason})),replay:{frames:s.last.replay.frames,events:s.last.replay.events,result:s.last.replay.result,endReason:s.last.replay.endReason,...(s.last.replay.motion?{motion:s.last.replay.motion}:{})}}:null};
 }
 export class RegisteredMatchController {
  constructor(private readonly store:CareerStore,private readonly env:AccountEnv,private readonly fetcher:typeof fetch=fetch,private readonly now:()=>number=Date.now){}
@@ -195,7 +196,7 @@ export class RegisteredMatchController {
  }
  async choose(jwt:string,matchId:string,command:CoachChoice){
   const user=await this.authenticate(jwt);
-  if(!command||!Number.isSafeInteger(command.round)||command.round<1||typeof command.requestId!=='string'||!/^[A-Za-z0-9_-]{1,96}$/.test(command.requestId)||typeof command.choice!=='string'||command.defensePackage!==undefined&&!isDefensePackage(command.defensePackage))throw Error('INVALID_CHOICE');
+  if(!command||!Number.isSafeInteger(command.round)||command.round<1||typeof command.requestId!=='string'||!/^[A-Za-z0-9_-]{1,96}$/.test(command.requestId)||typeof command.choice!=='string'||command.defensePackage!==undefined&&!isDefensePackage(command.defensePackage)||command.offenseFormation!==undefined&&!isOffenseFormation(command.offenseFormation))throw Error('INVALID_CHOICE');
   return this.store.transaction(async tx=>{
    const r=await load(tx,matchId),side=sideFor(r,user),s=r.session;
    const previous=await tx.get<CoachChoice>(requestKey(side,command.requestId));
@@ -209,7 +210,8 @@ export class RegisteredMatchController {
    const offense=s.football.possession;
    if(side===offense?!availableAttacks(s.football).includes(command.choice as Attack):(!isDefense(command.choice)||!availableDefenses(s.football).includes(command.choice)))throw Error('INVALID_CHOICE');
    if(command.defensePackage!==undefined&&(side===offense||!packageAllowed(s.football)))throw Error('INVALID_PACKAGE');
-   const pending={...r.pending,[side]:{round:command.round,requestId:command.requestId,choice:command.choice,...(command.defensePackage?{defensePackage:command.defensePackage}:{})}};
+   if(command.offenseFormation!==undefined&&(side!==offense||!packageAllowed(s.football)))throw Error('INVALID_FORMATION');
+   const pending={...r.pending,[side]:{round:command.round,requestId:command.requestId,choice:command.choice,...(command.defensePackage?{defensePackage:command.defensePackage}:{}),...(command.offenseFormation?{offenseFormation:command.offenseFormation}:{})}};
    await tx.put(requestKey(side,command.requestId),pending[side]!);
    // Step 108: against a computer team, its coach AI calls at once (no waiting out the play clock).
    const cpu=r.snapshot.cpu==='away'?'away' as const:undefined;
@@ -217,7 +219,7 @@ export class RegisteredMatchController {
    if(!pending.home||!pending.away){
     const next={...r,pending};await tx.put(key,next);return {...view(next,side),duplicate:false};
    }
-   const result=advanceCareerSession(s,{round:command.round,requestId:'round-'+command.round,attack:pending[offense]!.choice as Attack,defense:pending[opponent(offense)]!.choice as Defense,...packageOf(pending[opponent(offense)])});
+   const result=advanceCareerSession(s,{round:command.round,requestId:'round-'+command.round,attack:pending[offense]!.choice as Attack,defense:pending[opponent(offense)]!.choice as Defense,...packageOf(pending[opponent(offense)]),...formationOf(pending[offense])});
    if(result.duplicate)throw Error('UNEXPECTED_DUPLICATE_ROUND');
    const phase=result.session.football.phase;
    const next:MatchRecord={...r,session:result.session,pending:{},deadline:this.nextDeadline(r,this.now()),rewardState:phase==='finished'?'awaiting-settlement':phase==='overtime-pending'?'overtime-pending':rosterShortage(result.session.career.rosters).length?'roster-review':'in-progress'};
@@ -248,7 +250,7 @@ export class RegisteredMatchController {
    const {attack,defense}=aiCalls(s,round,attacks);
    const pending={...r.pending};
    for(const side of ['home','away'] as const)if(!pending[side])pending[side]={round,requestId:'ai-'+side+'-'+round,choice:side===offense?attack:defense};
-   const result=advanceCareerSession(s,{round,requestId:'round-'+round,attack:pending[offense]!.choice as Attack,defense:pending[opponent(offense)]!.choice as Defense,...packageOf(pending[opponent(offense)])});
+   const result=advanceCareerSession(s,{round,requestId:'round-'+round,attack:pending[offense]!.choice as Attack,defense:pending[opponent(offense)]!.choice as Defense,...packageOf(pending[opponent(offense)]),...formationOf(pending[offense])});
    const phase=result.session.football.phase;
    const next:MatchRecord={...r,session:result.session,pending:{},deadline:this.nextDeadline(r,now),rewardState:phase==='finished'?'awaiting-settlement':phase==='overtime-pending'?'overtime-pending':rosterShortage(result.session.career.rosters).length?'roster-review':'in-progress'};
    await tx.put<RoundJournal>(journalKey(round),{round,choices:pending,receipt:result.receipt});

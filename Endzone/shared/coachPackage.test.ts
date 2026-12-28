@@ -42,7 +42,9 @@ describe('coach control of the defensive package',()=>{
   expect(done.replay).toEqual(simulatePlay(opening,'short-pass','zone',99,{defensePackage:'dime'}));
   // Timed out without a defensive call: situational package.
   const auto=settleLockedPlay(expireRoom(choosePlay(room,'o',{round:1,requestId:'a',play:'short-pass'},1001),30000),99,third);
-  expect(auto.defensePackage).toBe('dime');expect(auto.replay).toEqual(simulatePlay(third,'short-pass','zone',99));
+  expect(auto.defensePackage).toBe('dime');
+  // Step 115: an offense left on Auto lines up in the spread on 3rd & long.
+  expect(auto.offenseFormation).toBe('spread');expect(auto.replay).toEqual(simulatePlay(third,'short-pass','zone',99,{offenseFormation:'spread'}));
  });
  it('career: the lineup puts the picked package on the field and replays stay authoritative',()=>{
   const rosters=()=>({home:aiCareerRoster('h',makeStartingRoster()),away:aiCareerRoster('a',makeStartingRoster())});

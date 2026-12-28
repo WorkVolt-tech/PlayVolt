@@ -1,4 +1,4 @@
-import {DEFENSES,isDefensePackage,type Defense,type DefensePackage} from './simulation';
+import {DEFENSES,isDefensePackage,isOffenseFormation,type Defense,type DefensePackage,type OffenseFormation} from './simulation';
 // Server-only room state; clients receive projectRoom(), never the stored state.
 // The transport must authenticate principals and serialize transitions.
 export const plays = { offense: ['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','fake-punt','fake-field-goal','punt','field-goal','kickoff','onside-kick','extra-point','two-point'], defense: DEFENSES } as const;
@@ -14,8 +14,10 @@ export type Room = {
   timeoutChoices?: Readonly<Record<Side,Play>>;
   /** Step 102: the defensive coach's personnel package; absent = the situational one. */
   defensePackage?: DefensePackage;
+  /** Step 115: the offensive coach's formation; absent = Auto (situational). */
+  offenseFormation?: OffenseFormation;
 };
-export type Command = { round: number; requestId: string; play: string; defensePackage?: string };
+export type Command = { round: number; requestId: string; play: string; defensePackage?: string; offenseFormation?: string };
 const sides: Side[] = ['offense','defense'];
 const fallback: Record<Side,Play> = {offense:'inside-run',defense:'zone'};
 export function openRoom(seats: Record<Side,string>, now: number, duration = 20000, round = 1): Room {
@@ -37,15 +39,17 @@ export function choosePlay(room: Room, principal: string, command: Command, now:
   if (typeof command.requestId !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(command.requestId)) throw new Error('INVALID_REQUEST');
   if (!((side==='offense'?(room.offenseOptions??plays.offense.slice(0,2)):(room.defenseOptions??plays.defense)) as readonly string[]).includes(command.play)) throw new Error('INVALID_PLAY');
   if (command.defensePackage !== undefined && (side !== 'defense' || !isDefensePackage(command.defensePackage))) throw new Error('INVALID_PACKAGE');
+  if (command.offenseFormation !== undefined && (side !== 'offense' || !isOffenseFormation(command.offenseFormation))) throw new Error('INVALID_FORMATION');
   if (room.receipts[side] === command.requestId) {
-    if(room.picks[side] !== command.play || side==='defense' && room.defensePackage !== command.defensePackage) throw new Error('REQUEST_CONFLICT');
+    if(room.picks[side] !== command.play || side==='defense' && room.defensePackage !== command.defensePackage || side==='offense' && room.offenseFormation !== command.offenseFormation) throw new Error('REQUEST_CONFLICT');
     return room;
   }
   if (!Number.isSafeInteger(now) || now >= room.deadline || room.phase !== 'selection') throw new Error('SELECTION_CLOSED');
   if (room.picks[side]) throw new Error('ALREADY_LOCKED');
   const picks={...room.picks,[side]:command.play as Play};
   const pkg=side==='defense'&&command.defensePackage!==undefined?{defensePackage:command.defensePackage as DefensePackage}:{};
-  return {...room,...pkg,version:room.version+1,picks,receipts:{...room.receipts,[side]:command.requestId},phase:picks.offense&&picks.defense?'locked':'selection'};
+  const form=side==='offense'&&command.offenseFormation!==undefined?{offenseFormation:command.offenseFormation as OffenseFormation}:{};
+  return {...room,...pkg,...form,version:room.version+1,picks,receipts:{...room.receipts,[side]:command.requestId},phase:picks.offense&&picks.defense?'locked':'selection'};
 }
 export function projectRoom(room: Room, principal?: string) {
   const side=principal===undefined?undefined:getSide(room,principal);
@@ -54,9 +58,11 @@ export function projectRoom(room: Room, principal?: string) {
     side:side??null, ready:{offense:Boolean(room.picks.offense),defense:Boolean(room.picks.defense)},
     ownPlay:side?room.picks[side]??null:null,
     ownPackage:side==='defense'?room.defensePackage??null:null,
+    ownFormation:side==='offense'?room.offenseFormation??null:null,
     options:side==='offense'?(room.offenseOptions??plays.offense.slice(0,2)):side==='defense'?(room.defenseOptions??plays.defense):[],
     revealed:room.phase==='locked'?{...room.picks}:null,
-    revealedPackage:room.phase==='locked'?room.defensePackage??null:null
+    revealedPackage:room.phase==='locked'?room.defensePackage??null:null,
+    revealedFormation:room.phase==='locked'?room.offenseFormation??null:null
   };
 }
 // Only the server simulation/settlement adapter may invoke this after processing a locked play.

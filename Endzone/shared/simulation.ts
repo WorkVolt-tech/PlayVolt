@@ -23,7 +23,9 @@ export type Options={offense:Offense;defense:Defense;seed:number;/** Step 74: th
  /** Step 59b: overrides the game-state alignment seed (the realism harness varies it per seed on one fixed down). */
  alignmentSeed?:number;
  /** Step 101: overrides the situational defensive package (coach control, measurements). */
- defensePackage?:DefensePackage};
+ defensePackage?:DefensePackage;
+ /** Step 115: the offensive coach's formation (plays from scrimmage; default shotgun). */
+ offenseFormation?:OffenseFormation};
 export const FIELD_WIDTH=160/3;
 export const TICK_SECONDS=0.1;
 const MAX_TICKS=150;
@@ -46,6 +48,42 @@ function rating(role:Role,custom?:Partial<Rating>):Rating{
 }
 type Slot=[Role,number,number]; // role, yards forward from line, lateral offset
 const offensive:Slot[]=[['QB',-4,0],['RB',-6,2],['OL',-.6,-4],['OL',-.6,-2],['OL',-.6,0],['OL',-.6,2],['OL',-.6,4],['WR',-.3,-19],['WR',-.3,19],['WR',-1,-11],['TE',-1,7]];
+/**
+ * Step 115 (P06, coaching depth): offensive formations and personnel, picked by the offensive coach. Slots keep their
+ * numbers and duties (O1 QB, O2 back, O3–O7 line, O8–O11 the four eligible receivers), so every play's routes and
+ * assignments still work; a formation changes where they line up and who fills a slot — the trade-off it makes.
+ * - shotgun (11 personnel: 1 back, 1 tight end, 3 receivers; the original formation): QB 4 yd back.
+ * - under-center: the same personnel with the QB under the center and the back 5.5 yd deep behind him — the QB
+ *   drops back to throw (play-action sells better), hands off 2.5 yd deep on runs.
+ * - heavy (12 personnel): a second tight end in place of the slot receiver, in line next to the left tackle.
+ *   Tight ends block fully on runs (receivers only stalk) but run routes slower.
+ * - spread (10 personnel): a fourth receiver in place of the tight end, in the right slot — faster routes,
+ *   only a stalk block on runs.
+ * Legality is the same in every formation (7 on the line, 4 in the backfield — checked by shared/rules.test.ts).
+ */
+/** Step 115: from under center the QB turns and hands off about 2.5 yd deep (the shotgun mesh is 4.5 yd). */
+const UNDER_CENTER_MESH=2.5;
+export type OffenseFormation='shotgun'|'under-center'|'heavy'|'spread';
+export const OFFENSE_FORMATIONS=['shotgun','under-center','heavy','spread'] as const satisfies readonly OffenseFormation[];
+export function isOffenseFormation(v:unknown):v is OffenseFormation{return (OFFENSE_FORMATIONS as readonly unknown[]).includes(v);}
+/**
+ * Step 115: the formation an offense left on Auto lines up in (the coach AI and timed-out calls use it too):
+ * heavy in short yardage and at the goal line, spread on 3rd & 8+, shotgun otherwise. From the game state only,
+ * so every client and the server agree.
+ */
+export function autoFormation(m:Match):OffenseFormation{
+ if(m.phase!=='scrimmage')return 'shotgun';
+ const toGo=yardsToGo(m),goal=direction(m.possession)>0?100-m.ball:m.ball;
+ if(toGo<=1||goal<=2)return 'heavy';
+ if(m.down===3&&toGo>=8)return 'spread';
+ return 'shotgun';
+}
+const formationSlots:Record<OffenseFormation,Slot[]>={
+ shotgun:offensive,
+ 'under-center':offensive.map((s,i)=>i===0?['QB',-1,0]:i===1?['RB',-5.5,0]:s),
+ heavy:offensive.map((s,i)=>i===9?['TE',-1,-6.5]:s),
+ spread:offensive.map((s,i)=>i===10?['WR',-1,9]:s),
+};
 const defensive:Slot[]=[['DL',.8,-4],['DL',.8,-1.4],['DL',.8,1.4],['DL',.8,4],['LB',4,-7],['LB',4,0],['LB',4,7],['CB',3,-19],['CB',3,19],['S',11,-9],['S',11,9]];
 /**
  * Step 101 (P06, coaching depth): defensive personnel packages. The defense substitutes by situation, like a real
@@ -107,9 +145,9 @@ export function varyAlignment(off:Athlete[],def:Athlete[],ball:number,d:number,s
  });
  for(const p of off.slice(7))p.y=clamp(p.y+v(p.id,'align-y')*1.5,1.5,FIELD_WIDTH-1.5);
 }
-export function formation(m:Match,ratings?:Options['ratings'],pkg:DefensePackage=defensePackage(m)):Athlete[]{
+export function formation(m:Match,ratings?:Options['ratings'],pkg:DefensePackage=defensePackage(m),form:OffenseFormation='shotgun'):Athlete[]{
  const d=direction(m.possession),center=FIELD_WIDTH/2;
- return [...offensive.map((s,i)=>({s,i,team:m.possession,prefix:'O'})),...packageSlots[pkg].map((s,i)=>({s,i,team:opponent(m.possession),prefix:'D'}))].map(({s:[role,x,y],i,team,prefix})=>{
+ return [...formationSlots[form].map((s,i)=>({s,i,team:m.possession,prefix:'O'})),...packageSlots[pkg].map((s,i)=>({s,i,team:opponent(m.possession),prefix:'D'}))].map(({s:[role,x,y],i,team,prefix})=>{
    const id=prefix+(i+1);
    return {id,role,team,x:clamp(m.ball+x*d,-9,109),y:center+y,vx:0,vy:0,rating:rating(role,ratings?.[id])};
  });
@@ -617,7 +655,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  if(m.phase!=='scrimmage'||m.ball<=0||m.ball>=100)throw new Error('INVALID_PHASE');
  if(!['inside-run','short-pass','play-action','rpo','read-option','counter-run','reverse','end-around','jet-sweep','flea-flicker','halfback-pass','double-pass','hook-lateral','wildcat','statue-of-liberty','fake-punt','fake-field-goal'].includes(o.offense)||!isDefense(o.defense)||!Number.isInteger(o.seed)||o.seed<0||o.seed>0xffffffff)throw new Error('INVALID_OPTIONS');
  const missRandom=rng((o.seed^0x41434355)>>>0);
- const random=rng(o.seed),players=formation(m,o.ratings,o.defensePackage),off=players.slice(0,11),def=players.slice(11);
+ const random=rng(o.seed),players=formation(m,o.ratings,o.defensePackage,o.offenseFormation),off=players.slice(0,11),def=players.slice(11);
  const designedRun=['inside-run','counter-run','read-option'].includes(o.offense); // Step 63: zone scheme up front
  const qb=off[0],rb=off[1],line=off.slice(2,7),receivers=off.slice(7),d=direction(m.possession),goal=d===1?100:0,own=100-goal,center=FIELD_WIDTH/2;
  const playAction=o.offense==='play-action',option=o.offense==='rpo'||o.offense==='read-option',passing=['short-pass','play-action','rpo','flea-flicker','halfback-pass','double-pass','hook-lateral'].includes(o.offense);
@@ -944,7 +982,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      }
      if(turned&&holder){step(p,pursuitPoint(p,holder),engaged.has(p.id)?.18:1);}
      else if(p===qb){const mesh=(playAction&&fakeTick===null||option&&optionDecision===null||(flea||halfback)&&firstExchange===null)&&!attempted&&holder===qb&&tick<=12;
-       const pocket=statue?{x:m.ball-d*4,y:center}:flea&&firstExchange!==null&&fleaReturned===null?{x:m.ball-d*7.5,y:center}:{x:m.ball-d*(mesh?4.5:passing?5.5:3),y:center+(mesh?.5:0)};const escape=matchSkillRank(p.rating.skills,'Pocket Escape');const threats=def.filter(q=>!engaged.has(q.id));if(holder===qb&&passing&&!mesh&&escape&&threats.some(q=>dist(q,p)<3.5)){const lanes=[-3,0,3].map(y=>({x:pocket.x,y:center+y}));lanes.sort((a,b)=>laneScore(b,threats,p)-laneScore(a,threats,p));step(p,lanes[0],.72+escape*.055);}else step(p,holder===qb||awaitingFlea||lateral?pocket:ball,.72);}
+       const pocket=statue?{x:m.ball-d*4,y:center}:flea&&firstExchange!==null&&fleaReturned===null?{x:m.ball-d*7.5,y:center}:{x:m.ball-d*(mesh?(o.offenseFormation==='under-center'?UNDER_CENTER_MESH:4.5):passing?5.5:3),y:center+(mesh?.5:0)};const escape=matchSkillRank(p.rating.skills,'Pocket Escape');const threats=def.filter(q=>!engaged.has(q.id));if(holder===qb&&passing&&!mesh&&escape&&threats.some(q=>dist(q,p)<3.5)){const lanes=[-3,0,3].map(y=>({x:pocket.x,y:center+y}));lanes.sort((a,b)=>laneScore(b,threats,p)-laneScore(a,threats,p));step(p,lanes[0],.72+escape*.055);}else step(p,holder===qb||awaitingFlea||lateral?pocket:ball,.72);}
      else if(p===rb){const mesh=holder===qb&&!attempted&&(o.offense==='inside-run'||(counter||reverse||(flea||halfback)&&firstExchange===null)&&!exchangeAborted||playAction&&fakeTick===null&&tick<=10||option&&optionDecision===null&&tick<=12);const sell=playAction&&fakeTick!==null&&tick-fakeTick<=8;step(p,rbWide&&!mesh&&!sell?{x:clamp(m.ball+d*(3+tick*TICK_SECONDS*4),-8,108),y:p.y+(p.y>center?1:-1)*.3}:mesh?{x:qb.x,y:qb.y+0.4}:sell?{x:m.ball+d*4,y:center+1.5}:{x:m.ball+d*3,y:center+5},.92);}
      else step(p,route(p,t),1+(passing&&t>.6?matchSkillRank(p.rating.skills,'Route Technician')*.022:0));
    }

@@ -1,5 +1,5 @@
-import type {DefensePackage} from './simulation';
-import {playPackage} from './specialTeams';
+import type {DefensePackage,OffenseFormation} from './simulation';
+import {playPackage,playFormation,chosenFormation} from './specialTeams';
 import type {EvolvingTrait} from './evolvingTraits';
 // Shared career play adapter. No public room activation or database writes.
 import {formation,rng,type Rating,type Options,type Replay} from './simulation';
@@ -92,8 +92,8 @@ function rotationRest(slots:readonly {team:Team;position:Position}[],available:C
  }
  return {rest,tired:tiredOut};
 }
-export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:CareerState['support'],defensePackage?:DefensePackage):Assignment[]{return careerLineup(m,rosters,attack,support,defensePackage).lineup;}
-function careerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:CareerState['support'],defensePackage?:DefensePackage):{lineup:Assignment[];resting:Set<string>;tired:Set<string>}{
+export function chooseCareerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:CareerState['support'],defensePackage?:DefensePackage,offenseFormation?:OffenseFormation):Assignment[]{return careerLineup(m,rosters,attack,support,defensePackage,offenseFormation).lineup;}
+function careerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:CareerState['support'],defensePackage?:DefensePackage,offenseFormation?:OffenseFormation):{lineup:Assignment[];resting:Set<string>;tired:Set<string>}{
  // Coach benching must never cause a medical forfeit. If injuries leave fewer
  // than eleven available, recall only the minimum number of healthy benched athletes.
  const recalled=new Set<string>();
@@ -107,7 +107,8 @@ function careerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:Caree
   }
  }
  const used=new Set<string>();
- const slots=formation(m,undefined,playPackage(m,attack,defensePackage)).map(slot=>({...slot,position:(slot.id==='O1'&&(attack==='punt'||attack==='fake-punt')?'P':slot.id==='O1'&&(attack==='kickoff'||attack==='onside-kick'||attack==='field-goal'||attack==='fake-field-goal'||attack==='extra-point')?'K':slot.role) as Position}));
+ // Step 115: the formation decides who fills O10/O11 (a second tight end, a fourth receiver).
+ const slots=formation(m,undefined,playPackage(m,attack,defensePackage,offenseFormation),playFormation(m,attack,offenseFormation)).map(slot=>({...slot,position:(slot.id==='O1'&&(attack==='punt'||attack==='fake-punt')?'P':slot.id==='O1'&&(attack==='kickoff'||attack==='onside-kick'||attack==='field-goal'||attack==='fake-field-goal'||attack==='extra-point')?'K':slot.role) as Position}));
  const {rest:resting,tired}=rotationRest(slots,available);
  for(const team of ['home','away'] as const)available[team]=available[team].filter(p=>!resting.has(p.id));
  const selected=new Map<string,CareerPlayer>();
@@ -143,16 +144,17 @@ function careerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:Caree
  });
  return {lineup,resting,tired};
 }
-export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;defense:Options['defense'];seed:number;defensePackage?:DefensePackage},playOrdinal:number,restSeconds=25):{state:CareerState;replay:CareerReplay}{
+export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;defense:Options['defense'];seed:number;defensePackage?:DefensePackage;offenseFormation?:OffenseFormation},playOrdinal:number,restSeconds=25):{state:CareerState;replay:CareerReplay}{
  if(!availableAttacks(m).includes(o.attack))throw Error('INVALID_PLAY');
  if(!Number.isSafeInteger(playOrdinal)||playOrdinal!==state.lastPlay+1)throw Error('STALE_OR_GAPPED_PLAY');
  if(!Number.isFinite(restSeconds)||restSeconds<0||restSeconds>120)throw Error('INVALID_REST');
  const rested=(p:CareerPlayer,team:Team)=>{const health=restBetweenPlays(p.health,supportStamina(p.stamina,state.support?.[team]),restSeconds);if(restSeconds>=10&&p.health.fatigue>=65&&playOrdinal%4===0)health.fatigue=Math.max(0,health.fatigue-matchSkillRank(p.ratings.skills,'Second Wind')*1.5);return {...p,health};};
  const rosters:CareerRoster={home:state.rosters.home.map(p=>rested(p,'home')),away:state.rosters.away.map(p=>rested(p,'away'))};
- const {lineup,tired}=careerLineup(m,rosters,o.attack,state.support,o.defensePackage);
+ const form=chosenFormation(m,o.offenseFormation);
+ const {lineup,tired}=careerLineup(m,rosters,o.attack,state.support,o.defensePackage,form);
  for(const slot of lineup)if(slot.emergencyBenchRecall){const p=rosters[slot.team].find(p=>p.id===slot.athleteId)!;delete p.bench;}
  const ratings=Object.fromEntries(lineup.map(p=>[p.slot,p.ratings]));
- const replay=simulatePlay(m,o.attack,o.defense,o.seed,{ratings,trackContacts:true,...(o.defensePackage?{defensePackage:o.defensePackage}:{})});
+ const replay=simulatePlay(m,o.attack,o.defense,o.seed,{ratings,trackContacts:true,...(o.defensePackage?{defensePackage:o.defensePackage}:{}),...(form?{offenseFormation:form}:{})});
  const appearances=new Map(lineup.map(p=>[p.slot,p.appearance]));
  for(const f of replay.frames)for(const p of f.players){const appearance=appearances.get(p.id);if(appearance&&Object.keys(appearance).length)p.appearance={...appearance};}
  const exposureRoll=rng((o.seed^0x9e3779b9)>>>0);

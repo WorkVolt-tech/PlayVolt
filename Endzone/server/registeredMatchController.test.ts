@@ -182,6 +182,22 @@ describe('smart autoplay when nobody follows (owner request 2026-12-23)',()=>{
   expect(played.last?.round).toBe(2);expect(played.last?.defensePackage).toBe('dime');
   expect(played.last?.replay.frames[0].players.filter(p=>p.id.startsWith('D')).map(p=>p.role).join(' ')).toBe('DL DL DL DL CB LB S CB CB S S');
  });
+ it('Step 115: only the offensive coach picks a formation, on downs from scrimmage, hidden until the play runs',async()=>{
+  const {controller:c}=await setup();
+  await expect(c.choose('a.a.a',id,{...kick,offenseFormation:'heavy'})).rejects.toThrow('INVALID_FORMATION'); // kickoff
+  await c.choose('a.a.a',id,kick);const after=await c.choose('h.a.a',id,def);
+  const [offense,defense]=after.football.possession==='home'?['h.a.a','a.a.a']:['a.a.a','h.a.a'];
+  await expect(c.choose(defense,id,{round:2,requestId:'d2',choice:'zone',offenseFormation:'heavy'})).rejects.toThrow('INVALID_FORMATION');
+  await expect(c.choose(offense,id,{round:2,requestId:'o2',choice:'inside-run',offenseFormation:'wishbone' as never})).rejects.toThrow('INVALID_CHOICE');
+  const locked=await c.choose(offense,id,{round:2,requestId:'o2',choice:'inside-run',offenseFormation:'heavy'});
+  expect(locked.ownFormation).toBe('heavy');expect((await c.read(defense,id)).ownFormation).toBeNull();
+  await expect(c.choose(offense,id,{round:2,requestId:'o2',choice:'inside-run',offenseFormation:'spread'})).rejects.toThrow('REQUEST_CONFLICT');
+  const played=await c.choose(defense,id,{round:2,requestId:'d2',choice:'zone'});
+  expect(played.last?.offenseFormation).toBe('heavy');
+  // Heavy: a second tight end in O10, and the defense on Auto answers with its base package.
+  expect(played.last?.replay.frames[0].players.find(p=>p.id==='O10')!.role).toBe('TE');
+  expect(played.last?.defensePackage).toBe('base');
+ });
  it('Step 108: against a computer team its AI calls at once; nobody can sign in as the computer side',async()=>{
   const team='10000000-0000-4000-8000-0000000000cc';
   const f=fixture();const snap={...f,awayUser:team,cpu:'away' as const,away:f.away.map(p=>({...p,rosterUser:team}))};
