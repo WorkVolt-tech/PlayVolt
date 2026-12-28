@@ -3,13 +3,18 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
-const records=new Map(),seenHits=new Set(),errors=[],requests=[];let unavailable=false,leader='a',huntEnabled=false;const joined=new Set(),huntReads=new Set();
+const records=new Map(),seenHits=new Set(),errors=[],requests=[];let unavailable=false,leader='a',huntEnabled=false,itemEnabled=false,itemFound=false;const joined=new Set(),huntReads=new Set();
 const huntId=id=>'00000000-0000-0000-0000-00000000000'+id;
 async function client(id){
  const c=await browser.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'}),p=await c.newPage();
  p.on('pageerror',e=>errors.push(e.message));await p.route('https://**/*',r=>r.abort());
  await p.exposeFunction('__partyEnemyAuditRPC',(name,args)=>{
-  if(name==='soul_harvest_sync_pose'){joined.add(id);return {data:{party:'room-fixture',peers:[]},error:null};}
+  if(name==='soul_harvest_sync_pose'||name==='soul_harvest_campaign_item_pose'){
+   joined.add(id);
+   const pose=args.pose_in;
+   if(itemEnabled&&id==='a'&&pose?.map==='wood1'&&Math.abs(pose.x-2010)<45&&Math.abs(pose.y-404)<60)itemFound=true;
+   return {data:{party:'room-fixture',peers:[],...(name.includes('campaign_item')?{campaignItems:itemEnabled&&itemFound&&['a','b'].includes(id)?[{map:'wood1',quest:'aldric',journey:0}]:[]}: {})},error:null};
+  }
   if(name==='soul_harvest_campaign_hunt_claims'){
    huntReads.add(id);assert.deepEqual(args.ids,[huntId(id)]);
    return {data:[{id:huntId(id),context:{journey:0,quests:['ober']}}],error:null};
@@ -81,6 +86,25 @@ try{
  assert.equal(huntReads.size,4);
  console.log('FOUR_PLAYER_SHARED_HUNT '+JSON.stringify({credits:[3,1,6,1],personalSaves:true,replaySafe:true,fixtureTransport:true}));
  huntEnabled=false;
+ // Original collection path plus independently persisted owned party receipts.
+ itemEnabled=true;
+ for(const [i,p] of four.entries())await p.evaluate(i=>{
+  const d=window.soulHarvest.debug;d.loadMap('wood1');d.player.iframes=1e6;
+  const q=d.world.prog;q.journey=i===3?1:0;q.visited.add('road1');
+  q.quests.aldric=i===0?'active':i===2?'done':undefined;q.qitems.delete('aldric');
+ },i);
+ for(const p of four)await until(p,()=>window.__partyEnemyAuditStatus?.startsWith('Shared enemies'));
+ // Keep collector at the original shelf and deliver repeated owned receipts.
+ await a.evaluate(()=>{const d=window.soulHarvest.debug;d.player.x=2010;d.player.y=404;d.player.vx=0;d.player.vy=0;});
+ for(const p of [a,b])await until(p,()=>window.soulHarvest.debug.world.prog.qitems.has('aldric'));
+ await b.waitForTimeout(2200);
+ for(const [i,p] of four.entries()){
+  const q=await p.evaluate(()=>{const d=window.soulHarvest.debug;return {items:[...d.world.prog.qitems],state:d.world.prog.quests.aldric,saved:JSON.parse(localStorage.getItem('soulHarvest.save.v1')).qitems};});
+  assert.equal(q.items.includes('aldric'),i<2);
+  if(i<2){assert.equal(q.state,'active');assert.equal(q.saved.filter(x=>x==='aldric').length,1);}
+ }
+ console.log('FOUR_PLAYER_SHARED_ITEMS '+JSON.stringify({eligible:[true,true,false,false],replaySafe:true,personalSaves:true,fixtureTransport:true}));
+ itemEnabled=false;
  for(const p of four)await p.evaluate(()=>window.soulHarvest.debug.loadMap('road1'));
  for(const p of four)await until(p,()=>window.__partyEnemyAuditStatus?.startsWith('Shared enemies'));
  await c.context().close();await d.context().close();joined.delete('c');joined.delete('d');

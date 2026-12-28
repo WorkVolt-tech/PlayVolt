@@ -1,4 +1,5 @@
 import {creditOrdinaryHunt} from '../partyCampaignHunts.js';
+import {creditCampaignItems} from '../partyCampaignItems.js';
 import {soulDropChance} from '../loot/soulDropRules.js';
 import {equipmentDropChance} from '../loot/equipmentDropRules.js';
 import {uniqueGear,selectGuardianUnique} from '../loot/uniqueGear.js';
@@ -136,6 +137,14 @@ function checkAchievements(announce=true){
 export function achievementInfo(){const p=world.prog;checkAchievements(false);return {lab:LAB,title:p.title||null,list:achievementProgress(LAB?{}:achievementMetrics(),p.achievements||[])};}
 export function equipTitle(id){const p=world.prog;if(LAB)return false;checkAchievements(false);if(id!==null&&(!p.achievements.has(id)||!ACHIEVEMENTS.some(a=>a[0]===id)))return false;p.title=id;save();return true;}
 
+export function applyPartyCampaignItems(receipts){
+ if(!sharedPreview()||!world.prog||world.frozen||practice||LAB||!Array.isArray(receipts)||!receipts.length)return false;
+ const ids=creditCampaignItems(world.prog,receipts);
+ for(const id of ids)notif(`✦ Party found the ${QUESTS[id].item} — return to ${QUESTS[id].who}`);
+ if(ids.length)trackCache=null;
+ // Retry cloud persistence if the same owned receipt returns after a failed flush.
+ return save();
+}
 export function save() { if (world.prog && !world.frozen && !practice) {checkAchievements(false);return writeSave(snapshot());}return false; }
 // the save as a file you can keep, edit and load back (Armory → Controls → Save file)
 export function exportSave() { if(practice)return JSON.stringify(practice.saved,null,2);save(); return JSON.stringify(snapshot(), null, 2); }

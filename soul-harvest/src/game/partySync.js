@@ -1,3 +1,5 @@
+import {createCampaignItemPoseReader} from './partyCampaignItems.js';
+import {applyPartyCampaignItems} from './world/world.js';
 import {createCampaignClaimReader} from './partyCampaignHunts.js';
 import {roomOverview} from './partyCampaignView.js';
 import {createPartyRoster,posePollInterval} from './partyRoster.js';
@@ -9,7 +11,7 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
  setSharedPartyMode(true);
  let active=true,busy=false,timer=null,party=null,failures=0,epoch=0,ended=false;
  let rejectedLairAt=null,lastCombatAt=0,paused=false,combatBusy=false,rewardBusy=false,poseAbort=null,combatAbort=null;
- const roster=createPartyRoster(),readCampaignClaims=createCampaignClaimReader(rpc);
+ const roster=createPartyRoster(),readCampaignClaims=createCampaignClaimReader(rpc),readItemPose=createCampaignItemPoseReader(rpc);
  let rewardAbort=null;
  let roomInfo=null,roomBusy=false,roomAt=-Infinity,viewAt=-Infinity,viewKey='',roomAbort=null;
  function publishRoom(force=false){if(!onRoom)return;const now=performance.now();if(!force&&now-viewAt<350)return;viewAt=now;const view=roomOverview(roomInfo,roster.rows(now),selfId,host.partyPose());const key=JSON.stringify(view);if(key!==viewKey){viewKey=key;onRoom(view);}}
@@ -63,13 +65,16 @@ export function startPartySync(host,onStatus,flushRewards,{rpc=(name,args)=>db.r
   try{
    if(navigator.onLine===false)throw Error('Offline');
    const pose=host.partyPose();
-   const {data,error}=await rpc('soul_harvest_sync_pose',{pose_in:pose||null}).abortSignal(abort.signal);
+   const {data,error}=await readItemPose(pose,abort.signal);
    if(error)throw error;if(!valid(version)||!sameMapVisit(host.partyPose(),pose))return;
    const previous=party;party=data?.party||null;
    if(previous&&previous!==party){epoch++;combatAbort?.abort();rewardAbort?.abort();roster.clear();host.setPartyPeers([]);resetShared();}
    if(previous!==party){roomAbort?.abort();roster.setMembers(null);roomInfo=null;roomAt=-Infinity;publishRoom(true);}
    realtime.setRoom(party);
    roster.polling(party?data?.peers||[]:[],performance.now());publish();
+   if(data?.campaignItems?.length&&!rewardBusy&&!privateTraining()&&applyPartyCampaignItems(data.campaignItems)&&flushRewards){
+    rewardBusy=true;void (async()=>{try{await flushRewards();}catch{}finally{rewardBusy=false;}})();
+   }
    if(!party){ended=true;if(!privateTraining())pause();onStatus('Party unavailable · return to main menu to join again');failures=0;return;}
    if(party){ended=false;void refreshRoom();}
    if(party&&sharedCombatMap(pose?.map)){
