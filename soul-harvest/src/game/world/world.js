@@ -41,6 +41,7 @@ import { POTION_MAX, addFx, rankOf, rankForCount, SOUL_MAX_RANK, soulPassivePowe
 import { bindForms, formInfo, formOf, formText } from '../combat/soulforms.js';
 import { PASSIVE, PASSIVE_SLOTS_AT, SOUL, SOULS } from '../combat/souls.js';
 import { WEAPON_LABEL, artLine, weaponType } from '../combat/weaponarts.js';
+import {pixelSprite} from '../core/pixelSprite.js';
 import { S, VH, VW, cam, ctx, enemyShots, floatTexts, fxs, particles, projectiles, setWorld, shake, soulInv, soulOrbs } from '../core/state.js';
 import { addPart, flash, floatTxt, notif, rectsOverlap, updateCam, worldToScreen } from '../core/util.js';
 import { BOSSES, hazards, challengeType, distinctMiniBoss } from '../entities/bosses.js';
@@ -1717,7 +1718,8 @@ const LOOKS = {
   scout: { robe: '#8a6a4a', hood: '#6a4a2a', skin: '#d8a880' },
   soul: { robe: 'rgba(190,230,255,.45)', hood: 'rgba(190,230,255,.35)', skin: 'rgba(230,245,255,.6)', ghost: true },
 };
-function drawPerson(sx, y, L, bob, now) {
+function drawPerson(sx, y, L, bob, now) { pixelSprite(ctx, sx, y, [34, 48, 72, 8], () => paintPerson(0, 0, L, bob, now), { owner: L, key: Math.round(bob * 4) + ':' + (L.ghost ? Math.floor(now / 66) : 0) }); }
+function paintPerson(sx, y, L, bob, now) {
   const k = L.small ? .82 : 1, ty = y - (L.sit ? 8 : 0);
   ctx.save(); ctx.translate(sx, ty); ctx.scale(k, k);
   if (L.ghost) { glow(0, -24, '#bfe6ff', 22, .35 + Math.sin(now * .003) * .1); ctx.translate(0, Math.sin(now * .003) * 3 - 4); }
@@ -1776,10 +1778,12 @@ function drawNpc(n, now) {
     ctx.fillStyle = '#2a2a30'; ctx.fillRect(sx + 18, y - 14, 26, 6); ctx.fillRect(sx + 26, y - 8, 10, 8);
   }
   // the keeper: robed figure with a hood or apron
+  pixelSprite(ctx, sx, y, [20, 20, 50, 6], () => {
   ctx.fillStyle = n.kind === 'potions' ? '#5a3a6a' : '#4a3a2a';
-  ctx.beginPath(); ctx.moveTo(sx - 8, y); ctx.lineTo(sx - 6, y - 26 + bob); ctx.lineTo(sx + 6, y - 26 + bob); ctx.lineTo(sx + 8, y); ctx.fill();
-  ctx.fillStyle = '#d8a880'; ctx.beginPath(); ctx.arc(sx, y - 31 + bob, 5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = n.kind === 'potions' ? '#3a2448' : '#6a5a4a'; ctx.fillRect(sx - 6, y - 37 + bob, 12, 4);
+  ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(-6, -26 + bob); ctx.lineTo(6, -26 + bob); ctx.lineTo(8, 0); ctx.fill();
+  ctx.fillStyle = '#d8a880'; ctx.beginPath(); ctx.arc(0, -31 + bob, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = n.kind === 'potions' ? '#3a2448' : '#6a5a4a'; ctx.fillRect(-6, -37 + bob, 12, 4);
+  }, { owner: n, key: Math.round(bob * 4) + '' });
   ctx.font = '8px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8c870'; ctx.fillText(n.name, sx, y - 46);
 }
 export function drawWorldFront() {

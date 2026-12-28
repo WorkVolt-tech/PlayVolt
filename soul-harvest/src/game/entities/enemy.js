@@ -13,6 +13,7 @@ import { enemyStats, enemyIncomingDamage } from '../combat/enemyRules.js';
 // Enemy base class (telegraphed wind-up → strike → recover state machine) and shared attack helpers.
 import { ptsHitRect, sweep } from '../combat/blade.js';
 import { dizzy, startClash, swingsMeet } from '../combat/clash.js';
+import {paintingSprite,pixelSprite,enemyBox} from '../core/pixelSprite.js';
 import { GROUND, MAP_H, S, VW, VH, cam, WORLD_W, ctx, enemyShots, shake } from '../core/state.js';
 import { addPart, flash, notif, rectsOverlap, worldToScreen } from '../core/util.js';
 import { player } from './player.js';
@@ -28,10 +29,10 @@ import { groundAt, pushOutSolids, resolveGroundCollision } from '../world/level.
 export const glowCache = createPixelCache();
 export function glow(x, y, col, r, alpha = 1) {
   if(!Number.isFinite(r)||r<=0)return;
-  r=Math.max(2,Math.min(512,Math.round(r)));const bucket=Math.max(2,Math.min(128,Math.round(r/2)*2));const key=col+':'+bucket;
+  r=Math.max(2,Math.min(512,Math.round(r)));const bucket=Math.max(2,Math.min(128,Math.round(r/2)*2));const soft=paintingSprite(),key=(soft?'s:':'')+col+':'+bucket;   // sprites are painted in ordinary memory: keep a matching copy
   let g = glowCache.get(key);
   if (!g) {
-    g = document.createElement('canvas'); g.width = g.height = bucket * 4; const c = g.getContext('2d');
+    g = document.createElement('canvas'); g.width = g.height = bucket * 4; const c = g.getContext('2d',{willReadFrequently:soft});
     const gr = c.createRadialGradient(bucket * 2,bucket * 2,0,bucket * 2,bucket * 2,bucket * 2); gr.addColorStop(0, col); gr.addColorStop(.35, col + '99'); gr.addColorStop(1, col + '00');
     c.fillStyle = gr; c.fillRect(0,0,bucket*4,bucket*4);glowCache.set(key,g,g.width*g.height);
   }
@@ -164,14 +165,14 @@ export class Enemy {
       ctx.save(); ctx.font = 'bold 9px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = this.mutation?.color||'#ffcc55';
       ctx.fillText('★ '+(this.mutation?.label||'Elite')+' ' + (this.name || this.type.label || ''), sx, this.y - this.h / 2 - 14); ctx.restore();
     }
-    ctx.translate(sx + shakeX + (this.hitFlash > 0 ? (Math.random() - .5) * 4 : 0), this.y + bob + dy); ctx.scale(this.dir * this.size, this.size);
-    this.type.draw(ctx, this);
-    if (this.hitFlash > 0 || (windup && Math.floor(this.stateT / 70) % 2 === 0 && this.atk.windup >= 300)) {
-      // hit flash / wind-up blink: re-draw the same shapes additively (cheap; canvas `filter` stalls badly)
-      ctx.globalCompositeOperation = 'lighter';
-      this.type.draw(ctx, this); if (this.hitFlash > 0) this.type.draw(ctx, this);
-      ctx.globalCompositeOperation = 'source-over';
-    }
+    // hit flash / wind-up blink are mixed into the sprite itself, so its outline and pixels stay crisp
+    const blink = windup && Math.floor(this.stateT / 70) % 2 === 0 && this.atk.windup >= 300;
+    pixelSprite(ctx, sx + shakeX + (this.hitFlash > 0 ? (Math.random() - .5) * 4 : 0), this.y + bob + dy, enemyBox(this),
+      c => { c.scale(this.dir * this.size, this.size); this.type.draw(c, this); }, {
+        flash: this.hitFlash > 0 ? .8 : blink ? .34 : 0, owner: this instanceof Enemy ? this : null,   // co-op views are rebuilt every frame
+        // stepped at 30 poses a second (20 or 15 on slow devices); a new state, turn or flash shows at once
+        key: Math.floor(this.animT / (2 + (S.visualTier || 0))) + '|' + this.state + '|' + this.dir + '|' + (this.hitFlash > 0) + blink + (this.dead ? 'x' : '') + (this.atk?.name || '') + (this.phase2 ? 2 : 1) + (this.form || 0) + '|' + this.size,
+      });
     ctx.restore();
     if (windup && this.atk.windup >= 300 && !this.dead && !(S.clash && S.clash.e === this)) {          // "!" warning over the head
       const k = Math.min(1, this.stateT / 120);

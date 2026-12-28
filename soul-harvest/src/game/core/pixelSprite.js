@@ -1,0 +1,90 @@
+// Pixel-art presentation for characters: the existing animated vector rigs are drawn
+// small, snapped to hard pixels, limited to a few light bands, outlined and rim-lit.
+// Presentation only: no simulation, hurtbox, aim or network value passes through here.
+import {ctx,setCtx} from './state.js';
+
+export const PIXEL=2;                        // game units per art pixel
+const SOLID=104,SOFT=26,BANDS=9;
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+// ?classic=1 shows the original smooth drawing, for comparison.
+const enabled=typeof location==='undefined'||!/[?&]classic=1\b/.test(location.search);
+const OUT=[12,7,20],RIM=[150,170,232];
+const layers=[null,null];                    // see-through motion trails: behind and in front of the body
+let c2=null,shared=null,solid=new Uint8Array(0),busy=false;
+
+// Recolour one w*h RGBA buffer in place; returns the painted rectangle, or null. Exported for tests.
+export function stylePixels(d,w,h,{flash=0,rim=1}={}){
+  const n=w*h;if(solid.length<n)solid=new Uint8Array(n);
+  let x0=w,x1=-1,y0=h,y1=-1;
+  for(let y=0,i=0,p=3;y<h;y++)for(let x=0;x<w;x++,i++,p+=4){
+    const a=d[p];if(a<SOFT){solid[i]=0;continue;}
+    solid[i]=a>=SOLID?2:1;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;y1=y;
+  }
+  if(x1<0)return null;
+  x0=Math.max(0,x0-1);y0=Math.max(0,y0-1);x1=Math.min(w-1,x1+1);y1=Math.min(h-1,y1+1);      // room for the outline
+  for(let y=y0;y<=y1;y++)for(let x=x0,i=y*w+x0;x<=x1;x++,i++){
+    const p=i*4,k=solid[i];
+    if(k===2){
+      let r=d[p],g=d[p+1],b=d[p+2];
+      const l=r*.3+g*.59+b*.11+.01;
+      // a few clear light bands with a slight ordered dither between them
+      // (even steps to the eye, so dark cloth keeps readable folds)
+      const v=Math.pow(l/255,.58)*BANDS+(BAYER[(y&3)*4+(x&3)]/16-.47)*.2;
+      const q=Math.pow(Math.max(.6,Math.min(BANDS,Math.round(v)))/BANDS,1.62)*255,m=Math.min(3,q/l);
+      r=l*m+(r-l)*m*1.18;g=l*m+(g-l)*m*1.18;b=l*m+(b-l)*m*1.18;
+      const dark=Math.max(0,1-q/90)*.16;r+=(26-r)*dark;g+=(16-g)*dark;b+=(52-b)*dark;   // cool violet shadows
+      if(q<205){                                                                                // lamps, eyes and blades keep their colour
+        const up=y>0&&!solid[i-w],right=x<w-1&&!solid[i+1],down=y<h-1&&!solid[i+w],left=x>0&&!solid[i-1];
+        const t=(up?.42:right?.3:0)*rim;
+        if(t){r+=(RIM[0]-r)*t;g+=(RIM[1]-g)*t;b+=(RIM[2]-b)*t;}
+        else if(down||left){r*=.72;g*=.7;b*=.8;}
+      }
+      if(flash){r+=(255-r)*flash;g+=(255-g)*flash;b+=(255-b)*flash;}
+      d[p]=r;d[p+1]=g;d[p+2]=b;d[p+3]=255;
+    }else if((x>0&&solid[i-1]===2)||(x<w-1&&solid[i+1]===2)||(y>0&&solid[i-w]===2)||(y<h-1&&solid[i+w]===2)){
+      d[p]=OUT[0];d[p+1]=OUT[1];d[p+2]=OUT[2];d[p+3]=235;
+    }else if(k===1)d[p+3]=d[p+3]>64?92:46;                                                       // trails and halos stay translucent, in two steps
+    else d[p+3]=0;
+  }
+  return {x:x0,y:y0,w:x1-x0+1,h:y1-y0+1};
+}
+
+// True while a character is being painted on its low-resolution layer.
+export const paintingSprite=()=>busy;
+const kept=new WeakMap();                    // owner -> its last finished sprite
+
+// Draw `paint(c, trail)` (origin = the character's centre) at x,y on `target`.
+// trail(front) returns a see-through layer aligned with c, for swings.
+// box = [left, right, up, down] in game units, generous enough for the longest weapon.
+// owner + key: reuse the owner's finished sprite until its key changes (stepped animation).
+export function pixelSprite(target,x,y,box,paint,{owner=null,key='',flash=0,rim=1}={}){
+  if(!enabled||busy){target.save();target.translate(x,y);try{paint(target);}finally{target.restore();}return;}
+  const P=PIXEL,L=Math.ceil(box[0]/P)+1,U=Math.ceil(box[2]/P)+1,w=L+Math.ceil(box[1]/P)+1,h=U+Math.ceil(box[3]/P)+1;
+  const X=Math.round(x),Y=Math.round(y),smooth=target.imageSmoothingEnabled;
+  let own=owner&&kept.get(owner);
+  if(own&&own.key===key){if(own.r){target.imageSmoothingEnabled=false;blit(target,own.c.canvas,own.r,X,Y);target.imageSmoothingEnabled=smooth;}return;}
+  if(!c2)c2=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+  fit(c2.canvas,w,h);
+  const main=ctx,used=[false,false];
+  c2.setTransform(1,0,0,1,0,0);c2.globalAlpha=1;c2.globalCompositeOperation='source-over';c2.clearRect(0,0,w,h);
+  const trail=front=>{const k=front?1:0,t=layers[k]||(layers[k]=document.createElement('canvas').getContext('2d'));
+    if(!used[k]){used[k]=true;fit(t.canvas,w,h);t.setTransform(1,0,0,1,0,0);t.globalAlpha=1;t.globalCompositeOperation='source-over';t.clearRect(0,0,w,h);}
+    t.setTransform(c2.getTransform());return t;};
+  busy=true;setCtx(c2);                       // helpers such as glow() use the shared context
+  c2.save();
+  try{c2.setTransform(1/P,0,0,1/P,L,U);paint(c2,trail);}
+  finally{c2.restore();setCtx(main);busy=false;}
+  const img=c2.getImageData(0,0,w,h),r=stylePixels(img.data,w,h,{flash,rim});
+  if(!own){own=owner?{c:document.createElement('canvas').getContext('2d')}:shared||(shared={c:document.createElement('canvas').getContext('2d')});if(owner)kept.set(owner,own);}
+  own.key=key;own.r=r&&{w:r.w,h:r.h,dx:(r.x-L)*P,dy:(r.y-U)*P};
+  target.imageSmoothingEnabled=false;
+  const glowLayer=k=>{if(!used[k])return;const op=target.globalCompositeOperation;target.globalCompositeOperation='lighter';target.drawImage(layers[k].canvas,0,0,w,h,X-L*P,Y-U*P,w*P,h*P);target.globalCompositeOperation=op;};
+  glowLayer(0);
+  if(r){fit(own.c.canvas,r.w,r.h);own.c.clearRect(0,0,own.c.canvas.width,own.c.canvas.height);own.c.putImageData(img,-r.x,-r.y,r.x,r.y,r.w,r.h);blit(target,own.c.canvas,own.r,X,Y);}
+  glowLayer(1);
+  target.imageSmoothingEnabled=smooth;
+}
+function fit(c,w,h){if(c.width<w)c.width=w;if(c.height<h)c.height=h;}
+function blit(target,src,r,X,Y){target.drawImage(src,0,0,r.w,r.h,X+r.dx,Y+r.dy,r.w*PIXEL,r.h*PIXEL);}
+export const HERO_BOX=[150,150,110,60];
+export const enemyBox=e=>{const boss=e.isBoss||e.type?.isBoss,r=Math.max(e.w||30,e.h||40)*.75+(e.atk?.pose==='tongue'?330:boss?112:62);return [r,r,r,Math.max(56,(e.h||40)*.6+(boss?90:30))];};

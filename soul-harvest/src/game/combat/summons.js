@@ -3,6 +3,7 @@ import {WAND_ELEMENTS as ELEMENTS,wandElement} from './wandElements.js';
 // Soul Harvest — staff-bound soul soldiers and wand elemental attunement.
 // Runtime allies are never written into saves or counted as enemy kills themselves.
 // A recalled soldier retains its identity/cooldown; no mana is charged for reforming.
+import {pixelSprite} from '../core/pixelSprite.js';
 import { S, ctx, cam, VW, VH, MAP_H, WORLD_W } from '../core/state.js';
 import { addPart, floatTxt, worldToScreen } from '../core/util.js';
 import { platforms, resolveGroundCollision, pushOutSolids } from '../world/level.js';
@@ -122,8 +123,8 @@ export function drawSummons(rows=soldiers){
     ctx.globalAlpha=fade;
     if(tier>=2){ctx.save();ctx.strokeStyle=tier===3?'#b3d9ff':'#9678ff';ctx.globalAlpha*=.6;ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(x,feet,18+tier*2,6,0,0,Math.PI*2);ctx.stroke();
       for(let i=0;i<tier*2;i++){const a=i*Math.PI/tier+s.anim*.003;ctx.fillStyle='#a9c8ff';ctx.fillRect(x+Math.cos(a)*(17+tier*2),feet+Math.sin(a)*6,2,2);}ctx.restore();}
-    if(s.phase==='rise'){ctx.save();ctx.beginPath();ctx.rect(x-40,feet-(s.h+10)*k-7,80,(s.h+10)*k+7);ctx.clip();body(s,x,y+(1-k)*s.h*.65,k);ctx.restore();}
-    else body(s,x,y,1);
+    if(s.phase==='rise'){ctx.save();ctx.beginPath();ctx.rect(x-40,feet-(s.h+10)*k-7,80,(s.h+10)*k+7);ctx.clip();pixelSprite(ctx,x,y+(1-k)*s.h*.65,[70,70,70,50],()=>body(s,0,0,k));ctx.restore();}
+    else pixelSprite(ctx,x,y,[70,70,70,50],()=>body(s,0,0,1),{owner:s,key:Math.floor(s.anim/33)+'|'+s.dir+'|'+s.phase+(s.strike?1:0)+tier});
     if(s.burst){const b=s.burst,k=1-b.life/b.max,bx=worldToScreen(b.x);ctx.save();ctx.globalAlpha=b.life/b.max*.8;ctx.strokeStyle=b.tier===3?'#b8e6ff':'#a490ff';ctx.lineWidth=2+b.tier*.6;ctx.beginPath();ctx.ellipse(bx,b.y,Math.max(3,b.radius*k),Math.max(2,b.radius*k*.36),0,0,Math.PI*2);ctx.stroke();ctx.restore();}
     if(s.strike){const k=1-clamp(s.strike.life/(s.strike.max||300),0,1);ctx.globalAlpha=1-k;ctx.strokeStyle='#b4d9ff';ctx.lineWidth=s.strike.ranged?3:5;ctx.beginPath();if(s.strike.ranged){ctx.moveTo(x+s.dir*8,y-4);ctx.lineTo(worldToScreen(s.strike.x),s.strike.y);}else{ctx.arc(x+s.dir*5,y-3,25, s.dir===1?-1.5:Math.PI-1.5,s.dir===1?1.15:Math.PI+1.15);}ctx.stroke();}
     ctx.restore();

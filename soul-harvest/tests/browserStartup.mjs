@@ -213,4 +213,8 @@ try{
  await page.getByRole('heading',{name:'Main menu',exact:true}).waitFor();
  assert.deepEqual(errors,[],'refresh and session menu runtime errors');
  console.log('Guest refresh resumes gameplay and explicit menu exit works');
+}catch(error){
+ // CI job logs need a sign-in; an annotation shows which check failed on the public run page.
+ if(process.env.GITHUB_ACTIONS)console.log('::error title=browserStartup::'+String(error.stack||error).slice(0,1500).replace(/%/g,'%25').replace(/\r?\n/g,'%0A'));
+ throw error;
 }finally{if(page)await page.screenshot({path:'browser-startup.png'}).catch(()=>{});await browser.close();}

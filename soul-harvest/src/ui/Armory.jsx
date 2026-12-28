@@ -8,6 +8,7 @@ import { heldLook, itemArt } from './itemArt.js';
 import { ACTIONS, DEFAULT_BINDS, keyLabel, rebind } from '../game/controls.js';
 import { ITEMS, SLOTS, SKIN_TONES, HAIR_COLORS, EYE_COLORS, HAIR_STYLES, BODIES, REST, resolveLoadout, restAngle, statText } from '../game/gear.js';
 import { drawHero } from '../game/hero.js';
+import {pixelSprite,HERO_BOX} from '../game/core/pixelSprite.js';
 import { ATTRS, ATTR_INFO, scalingText } from '../game/combat/attrs.js';
 
 // Large animated preview of the knight wearing the current loadout.
@@ -34,7 +35,7 @@ export function HeroPreview({ loadout, look }) {
       // stand the knight further right so the whole weapon stays in frame
       const r = REST[kitRef.current.gear.weapon.type], over = r && r.idle < -1.5 && r.len > 30, sc = !over ? 2.3 : r.len >= 45 ? 1.8 : 1.95;
       ctx.save(); ctx.scale(sc, sc);
-      drawHero(ctx, 100 / sc + (over ? 9 : -1.5), 240 / sc - 30 + Math.sin(t * .05) * .4, pose, kitRef.current);
+      pixelSprite(ctx, 100 / sc + (over ? 9 : -1.5), 240 / sc - 30, HERO_BOX, (c, trail) => drawHero(c, 0, 0, pose, kitRef.current, { trail }));
       ctx.restore();
       raf = requestAnimationFrame(frame);
     };

@@ -930,7 +930,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
    // Weight and follow-through remain in the feet, knees and free arm.
    return {near:[v[0],v[1]],far:[v[2],v[3]],hipX:0,hipY:0,tilt:v[6],head:v[7],freeArm:v[8]};
  }
- export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
+ export function drawHero(ctx, sx, y, p, kit, { shadow = true, trail = null } = {}) {
   if(kit?.evolution){const {id,col}=kit.evolution;ctx.save();ctx.globalAlpha=.5;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(sx,y+23,17,4,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=.7;
   if(id==='light'){ctx.beginPath();ctx.ellipse(sx,y-28,10,3,0,0,Math.PI*2);ctx.stroke();}
   else if(id==='dark'){for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(sx+side*8,y-20);ctx.lineTo(sx+side*17,y-30);ctx.lineTo(sx+side*13,y-10);ctx.stroke();}}
@@ -949,7 +949,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   // a full-circle sweep (scythe finisher / air spin): the whole body turns around once with the blade held out
   const sp = p.atk && w.type === 'scythe' && p.atk.def.to - p.atk.def.from > 5.5 ? p.atk : null;
   const spinK = sp ? Math.min(1, Math.max(0, (sp.t - sp.def.a0 * .7) / (sp.def.a1 - sp.def.a0 * .7))) : 0;
-  if (sp) spinRing(ctx, sx, y, w, spinK, sp, false, p.dir);              // back half of the ring, behind the body
+  if (sp) spinRing(trail ? trail(false) : ctx, sx, y, w, spinK, sp, false, p.dir);              // back half of the ring, behind the body
   ctx.translate(sx, y); ctx.scale(p.dir * (sp ? Math.cos(spinK * Math.PI * 2) || .01 : 1), 1);
   const sq = p.squash; ctx.translate(0, 19); ctx.scale(1 + sq * .22, 1 - sq * .22); ctx.translate(0, -19);
   if (p.flip > 0) ctx.rotate((1 - p.flip) * Math.PI * 2);
@@ -1231,8 +1231,8 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     })();
   }
 
-  if (!(p.atk && p.atk.def.off) && !sp && w.type !== 'whip') slashTrail(ctx, p, w, ang, len, SHOULDER, reachAt(ang), ext);   // a spin draws its own ring
-  if (offAng !== null) slashTrail(ctx, p, w, offAng, OFF_DAGGER, FAR_SHOULDER, reachAt(offAng, HIT_FAR_ARM), offExt);
+  if (!(p.atk && p.atk.def.off) && !sp && w.type !== 'whip') slashTrail(trail ? trail(true) : ctx, p, w, ang, len, SHOULDER, reachAt(ang), ext);   // a spin draws its own ring
+  if (offAng !== null) slashTrail(trail ? trail(true) : ctx, p, w, offAng, OFF_DAGGER, FAR_SHOULDER, reachAt(offAng, HIT_FAR_ARM), offExt);
   if (p.plunging) {
     ctx.save(); ctx.strokeStyle = 'rgba(255,200,100,.6)'; ctx.lineWidth = 2;
     for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 8, -30); ctx.lineTo(i * 8, -52 - (6+6*Math.sin(p.animT*.72+i*2.1))); ctx.stroke(); }
@@ -1275,7 +1275,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY+(combatPose?.head||0)); hairOverHood(ctx, look,hairSway*.65); });
   ctx.restore();
   ctx.restore();
-  if (sp) spinRing(ctx, sx, y, w, spinK, sp, true, p.dir);               // front half of the ring, over the body
+  if (sp) spinRing(trail ? trail(true) : ctx, sx, y, w, spinK, sp, true, p.dir);               // front half of the ring, over the body
 }
 
 // the new melee weapons, drawn along the swing angle from the hand

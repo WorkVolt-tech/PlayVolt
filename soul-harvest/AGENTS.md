@@ -559,3 +559,13 @@ Owner may override. Clear named blocked/deferred legendary work (Ash deployment 
 ### Movement key lost right after a map change (2026-12-28)
 - Cause of the intermittent "Boot production bundle" failure and a real gameplay bug: the held-key reset on map change ran on the next simulated frame, so a key pressed after the load was wiped and, since key repeat is ignored, stayed dead until released. The reset now runs inside loadMap via S.onMapChange; keys held before the change are still dropped (stuck-movement safeguard unchanged), and the per-frame check remains as a fallback.
 - Verified: deterministic browserStartup regression (fails on the older code, passes now); 12/12 parallel startup runs; party impact, special, Tower, enemy, authority and 17-weapon browser tests; Node 565/567 with the same 2 pre-existing map-gate failures.
+
+## Pixel-art character sprites (2026-12-28)
+
+- Owner asked for a Castlevania / Dead Cells / Mega Man look. Characters are still the animated vector rigs (all gear, poses and attacks work unchanged); `src/game/core/pixelSprite.js` paints each one at half resolution, then hard-edges, limits shades, outlines, rim-lights and enlarges it with nearest-neighbour. Presentation only: no hurtbox, aim, physics or network value changes.
+- Used by the local hero, party peers, enemies, bosses, townsfolk and shopkeepers, summons, duels, the co-op story view and the Armory portrait. Scenery, shop props, projectiles and spell effects are still smooth.
+- New gothic base bodies are in `src/game/entities/gothicBodies.js`; regional variants still layer on top through `variantBodies.js`. Keep its reference points, palette keys and weapon angles.
+- `drawHero` takes an optional `trail(front)` layer so swings stay see-through and are not outlined. Without it, drawing is unchanged (`weaponAnimationCanvas.mjs`).
+- Cost rules: never read back from a GPU canvas per frame; glows painted inside a sprite use a CPU copy (`paintingSprite()` in `glow`). Enemies reuse a finished sprite for 2 ticks (3-4 on slow devices), but a state, turn or flash change redraws at once. Add any new visible enemy state to that key.
+- `enemyBox` must contain the longest weapon or limb. `?classic=1` shows the old smooth drawing for comparison.
+- `browserStartup.mjs` now publishes its failure as a GitHub annotation, because the CI-only failure at that step has not been reproduced locally (also passes at 3x, 5x and 8x CPU slowdown).
