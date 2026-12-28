@@ -29,7 +29,7 @@ async function group(ids,index){
    const results={},times={},proto=CanvasRenderingContext2D.prototype;
    let capture=null;const ellipse=proto.ellipse;
    proto.ellipse=function(x,y,rx,ry,...args){
-    if(capture&&this===capture.ctx&&(ry===.65||ry===1.02)&&rx>0&&rx<6&&Math.abs(this.lineWidth-1.3)<.001){const m=this.getTransform();capture.links.push([m.e,m.f]);}
+    if(capture&&(ry===.65||ry===1.02)&&rx>0&&rx<6&&Math.abs(this.lineWidth-1.3)<.001){const m=this.getTransform();capture.links.push([m.e,m.f]);}
     return ellipse.call(this,x,y,rx,ry,...args);
    };
    window.__weaponRenderResults=results;

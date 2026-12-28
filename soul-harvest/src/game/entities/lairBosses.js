@@ -1,8 +1,10 @@
 import {lairDay,lairBossIndex} from '../combat/lairCalendar.js';
 // Daily lair: seven original combat archetypes and animated, floor-anchored bodies.
-import { Enemy, shoot, glow, legs } from './enemy.js';
+import { Enemy, shoot, glow } from './enemy.js';
 import { ET } from './enemyTypes.js';
 import { hazard } from './bosses.js';
+import { beat, between, charge, mix, mix2 } from './enemyMotion.js';
+import { lairBeast, lairFighter, lairMage } from './gothicBosses.js';
 import { game } from '../game.js';
 import { player } from './player.js';
 import { S, GROUND, WORLD_W } from '../core/state.js';
@@ -68,12 +70,16 @@ const moves={
 function poly(c,p,col){c.fillStyle=col;c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();}
 function ellipse(c,x,y,rx,ry,col){c.fillStyle=col;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();}
 function line(c,x,y,x2,y2,col,w=3){c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.stroke();}
-function weapon(c,e,pose,col){
- const a=e.state==='windup'?-1.9*e.prog:e.state==='active'?-1.9+3.1*e.prog:.5;
- c.save();c.translate(12,-5);c.rotate(a);
- if(pose==='bow'){c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(4,0,21,-1.3,1.3);c.stroke();line(c,10,-20,10,20,'#eee',1);}
- else if(pose==='crossbow'||pose==='cannon'){c.fillStyle='#3c3540';c.fillRect(0,-5,pose==='cannon'?44:32,10);c.fillStyle=col;c.fillRect(12,-3,22,6);if(pose==='crossbow')line(c,20,-15,20,15,col,4);}
- else if(pose==='cast'||pose==='summon'){line(c,0,0,36,0,'#705c88',4);ellipse(c,40,0,7,7,col);glow(40,0,col,12,.45);}
+function weapon(c,e,pose,col,sleeve=null){
+ // guns and bows take aim and kick back, spears draw back and thrust, staffs rise and point, blades swing
+ const aim=pose==='bow'||pose==='crossbow'||pose==='cannon',staff=pose==='cast'||pose==='summon',{g,o}=beat(e),idle=.5+Math.sin(e.animT*.06)*.05;
+ const a=aim?mix(e,idle,-.3,pose==='cannon'?-.22:-.08):staff?mix(e,idle,-1.75,pose==='summon'?.75:-.1):pose==='spear'?mix(e,idle,-.12,0):e.state==='active'?-1.9+3.1*e.prog:mix(e,idle,-1.9,1.2);
+ const push=aim?mix(e,0,2,pose==='cannon'?-9:-4):pose==='spear'?mix(e,0,-14,16):0,hx=12+Math.cos(a)*push,hy=-5+Math.sin(a)*push-(staff?9*g:0);
+ if(sleeve){const s=[e.w*.26,-e.h*.2];c.strokeStyle=sleeve;c.lineWidth=6;c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(...s);c.lineTo(...between(s,[hx+2,hy],.25));c.lineTo(hx+2,hy);c.stroke();}
+ c.save();c.translate(hx,hy);c.rotate(a);
+ if(pose==='bow'){c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(4,0,21,-1.3,1.3);c.stroke();{const pull=10-16*g;line(c,10,-20,pull,0,'#eee',1);line(c,pull,0,10,20,'#eee',1);if(g>.1)line(c,pull,0,30,0,'#ffdf9a',2);}}
+ else if(pose==='crossbow'||pose==='cannon'){c.fillStyle='#3c3540';c.fillRect(0,-5,pose==='cannon'?44:32,10);c.fillStyle=col;c.fillRect(12,-3,22,6);if(pose==='crossbow')line(c,20,-15,20,15,col,4);const k=charge(e);if(k>.1)glow(pose==='cannon'?46:34,0,col,(pose==='cannon'?20:11)*k,.8*k);}
+ else if(pose==='cast'||pose==='summon'){line(c,0,0,36,0,'#705c88',4);ellipse(c,40,0,7,7,col);glow(40,0,col,12+charge(e)*12,.45+charge(e)*.3);}
  else{const len=pose==='spear'?68:pose==='daggers'?24:pose==='axe'?38:pose==='scythe'?48:44;line(c,0,0,len,0,'#675747',4);poly(c,pose==='axe'?[[len-13,-14],[len+12,-12],[len+12,12],[len-13,14]]:pose==='scythe'?[[len-3,0],[len+14,-21],[len+22,-18],[len+5,8]]:[[8,-4],[len,-3],[len+8,0],[len,3],[8,4]],col);}
  c.restore();
 }
@@ -81,31 +87,19 @@ function drawBoss(c,e,d){
  const col=d.col, floor=e.h/2, h=e.h,w=e.w,t=e.animT,pose=e.atk?.pose||e.lastPose||'greatsword';
  c.save();c.beginPath();c.rect(-500,-500,1000,500+floor);c.clip();
  if(d.id==='beast'||(d.id==='morph'&&e.form===0)){
-   const r=w/2, bob=Math.sin(t*.08)*2;
-   for(const x of [-r*.63,-r*.18,r*.24,r*.61]){const stride=Math.sin(t*.2+x)*Math.min(7,Math.abs(e.vx)*2);line(c,x,5,x+stride,floor-6,'#49352e',d.id==='beast'?15:7);}
-   ellipse(c,-r*.12,-h*.04,r*.83,h*.28,'#352a32');
-   ellipse(c,r*.43,-h*.16,r*.42,h*.22,'#594039');
-   for(let i=0;i<5;i++){const x=-r*.7+i*r*.28;poly(c,[[x-8,-h*.22],[x,-h*.46-(i%2)*5],[x+9,-h*.2]],col);}
-   poly(c,[[r*.5,-h*.29],[r*.86,-h*.43],[r*.7,-h*.16]],'#d3bb99');
-   ellipse(c,r*.58,-h*.17+bob,4,3,col);line(c,r*.42,-h*.03,r*.72,-h*.03,'#170d15',3);
+   c.save();lairBeast(c,e,d);c.restore();
  }else if(d.id==='magic'||(d.id==='morph'&&e.form===1)){
-   poly(c,[[-w*.22,-h*.32],[w*.22,-h*.32],[w*.48,floor-2],[0,floor-10],[-w*.48,floor-2]],'#26203f');
-   for(let i=0;i<3;i++){c.strokeStyle=col;c.lineWidth=1.5;c.beginPath();c.ellipse(0,-h*.08,w*.48+i*4,h*.24+i*4,t*.015+i,0,Math.PI*2);c.stroke();}
-   ellipse(c,0,-h*.35,w*.23,h*.12,'#151024');ellipse(c,0,-h*.35,5,4,col);
-   for(let i=0;i<4;i++){const a=t*.03+i*Math.PI/2;ellipse(c,Math.cos(a)*w*.55,Math.sin(a)*h*.3,4,4,col);}
+   lairMage(c,e,d);
+   for(let i=0;i<3;i++){c.strokeStyle=col;c.lineWidth=1.5;c.beginPath();const q=mix(e,1,.8,1.25);c.ellipse(0,-h*.08,(w*.48+i*4)*q,(h*.24+i*4)*q,t*.015+i,0,Math.PI*2);c.stroke();}
+   for(let i=0;i<4;i++){const a=t*.03+i*Math.PI/2;const q=mix(e,1,.75,1.35);ellipse(c,Math.cos(a)*w*.55*q,Math.sin(a)*h*.3*q,4,4,col);}
    weapon(c,e,'cast',col);
  }else{
    const dark=d.id==='speed'?'#1e3c4c':d.id==='summon'?'#243628':d.id==='ranged'?'#40382d':'#352a3a';
-   c.lineWidth=d.id==='speed'?4:6;c.lineCap='round';legs(c,e,dark,Math.max(12,floor-9),9);
-   if(d.id==='summon')poly(c,[[-w*.28,-h*.28],[-w*.48,floor],[0,floor-5],[w*.35,floor],[w*.25,-h*.28]],'#17251d');
-   else if(d.id==='speed')poly(c,[[-w*.2,-h*.3],[-w*.65,-h*.05],[-w*.4,h*.22],[w*.3,h*.15],[w*.25,-h*.28]],dark);
-   else poly(c,[[-w*.35,-h*.28],[w*.35,-h*.28],[w*.26,h*.18],[-w*.25,h*.18]],dark);
-   ellipse(c,0,-h*.36,w*.26,h*.12,d.id==='summon'?'#d3d4ba':'#5d606c');
-   line(c,-w*.1,-h*.36,w*.12,-h*.36,col,3);
-   if(d.id==='physical'){ellipse(c,-w*.34,-h*.2,9,8,col);ellipse(c,w*.34,-h*.2,9,8,col);}
+   if(d.id==='summon'){const s=[-w*.22,-h*.2],p=mix2(e,[-w*.2,0],[-w*.62,-h*.46],[-w*.66,-h*.06]);c.strokeStyle=dark;c.lineWidth=7;c.lineCap='round';c.beginPath();c.moveTo(...s);c.lineTo(...between(s,p,-.15));c.lineTo(...p);c.stroke();ellipse(c,p[0],p[1],3.4,3.4,'#d3d4ba');const k=charge(e);if(k>.06)glow(p[0],p[1]-3,col,16*k,.8*k);}   // the free hand calls the choir
+   lairFighter(c,e,d,dark);
    if(d.id==='ranged'){c.fillStyle='#99917e';c.fillRect(-w*.45,-h*.18,8,30);for(let i=0;i<3;i++)line(c,-w*.4,-h*.18+i*7,-w*.2,-h*.18+i*7,col,2);}
    if(d.id==='speed'&&e.state==='active'){c.globalAlpha*=.25;for(let i=1;i<4;i++)ellipse(c,-i*13,-h*.1,9,22,col);c.globalAlpha*=4;}
-   weapon(c,e,d.id==='summon'?(pose==='scythe'?'scythe':'summon'):d.id==='ranged'?(pose==='greatsword'?'bow':pose):d.id==='speed'?'daggers':pose,col);
+   weapon(c,e,d.id==='summon'?(pose==='scythe'?'scythe':'summon'):d.id==='ranged'?(pose==='greatsword'?'bow':pose):d.id==='speed'?'daggers':pose,col,dark);
  }
  if(e.state==='windup'){c.strokeStyle=col;c.lineWidth=1.5;c.globalAlpha*=.55;c.beginPath();c.ellipse(0,floor-3,Math.min(w*.8,70),4+e.prog*4,0,0,Math.PI*2);c.stroke();}
  c.restore();

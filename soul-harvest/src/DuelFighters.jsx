@@ -2,6 +2,8 @@ import React,{useEffect,useRef} from 'react';
 import {db} from './cloudCharacter.js';
 import {SOUL} from './game/combat/souls.js';
 import {drawHero} from './game/hero.js';
+import {classBackOf} from './game/entities/classBack.js';
+import {pixelSprite,HERO_BOX} from './game/core/pixelSprite.js';
 import {resolveLoadout,loadLoadout,restAngle,REST} from './game/gear.js';
 import {characterLook,loadSave} from './game/world/save.js';
 const slots=['weapon','head','chest','cloak','hands','feet'];
@@ -9,12 +11,12 @@ const evolutionColors={light:'#ffe6a0',dark:'#ce8cff',neutral:'#9ae6dd'};
 function appearance(){
  const save=loadSave()||{},local=loadLoadout(),gear={...local.gear};
  for(const slot of slots){const equipped=save.inv?.find(i=>i.uid===save.eq?.[slot]);if(equipped?.base)gear[slot]=equipped.base;}
- return {...(characterLook()||local.look),...gear,evolution:save.evolution||null};
+ return {...(characterLook()||local.look),...gear,evolution:save.evolution||null,cls:save.cls||null};
 }
 function kitFor(p){
  const look=Object.fromEntries(['body','skin','hairStyle','hairColor','eyes'].filter(k=>p?.[k]!=null).map(k=>[k,p[k]]));
  const gear=Object.fromEntries(slots.filter(k=>p?.[k]).map(k=>[k,p[k]]));
- const kit=resolveLoadout({look,gear});if(evolutionColors[p?.evolution])kit.evolution={id:p.evolution,col:evolutionColors[p.evolution]};return kit;
+ const kit=resolveLoadout({look,gear});if(evolutionColors[p?.evolution])kit.evolution={id:p.evolution,col:evolutionColors[p.evolution]};kit.cls=classBackOf(p?.cls);return kit;
 }
 function attackPose(type,t,duration,step=1,max=1){
  const ranged=['bow','crossbow','glock','revolver','machinegun','rifle','bazooka','staff','wand'].includes(type),thrust=['spear','daggers','gauntlets'].includes(type),blade=REST[type]?.len||30;
@@ -27,7 +29,7 @@ function attackPose(type,t,duration,step=1,max=1){
 }
 export default function DuelFighters({match,authoritativePreview=false}){
  const canvas=useRef(null),latest=useRef(match),kits=useRef(null);latest.current={...match,receivedAt:performance.now()};
- useEffect(()=>{if(authoritativePreview){kits.current=[kitFor(null),kitFor(null)];return;}let live=true;const own=appearance();kits.current=[kitFor(own),kitFor(null)];async function sync(send){try{const {data,error}=await db.rpc('soul_harvest_duel_appearance',{appearance:send?own:null});if(live&&!error&&data)kits.current=[kitFor(data.you||own),kitFor(data.other)];}catch{}}sync(true);const t=setInterval(()=>sync(false),1500);return()=>{live=false;clearInterval(t);};},[]);
+ useEffect(()=>{if(authoritativePreview){kits.current=[kitFor(null),kitFor(null)];return;}let live=true;const own=appearance();kits.current=[kitFor(own),kitFor(null)];async function sync(send){try{const {data,error}=await db.rpc('soul_harvest_duel_appearance',{appearance:send?own:null});if(live&&!error&&data)kits.current=[kitFor({...(data.you||own),cls:own.cls}),kitFor(data.other)];}catch{}}sync(true);const t=setInterval(()=>sync(false),1500);return()=>{live=false;clearInterval(t);};},[]);
  useEffect(()=>{let frame,last=performance.now(),id=null;const actors=[{x:null,phase:0,attackAt:null,wasAttack:false},{x:null,phase:0,attackAt:null,wasAttack:false}];function draw(now){
  const c=canvas.current,m=latest.current;if(!c||!m){frame=requestAnimationFrame(draw);return;}const ctx=c.getContext('2d'),dt=Math.min(50,now-last);last=now;
  if(id!==m.id){id=m.id;for(const a of actors)Object.assign(a,{x:null,y:null,phase:0,attackAt:null,wasAttack:false});}
@@ -71,8 +73,8 @@ export default function DuelFighters({match,authoritativePreview=false}){
  const ward=!!(other?m.otherWard:m.ward),cast=m.cast&&m.cast.host===(other?!m.host:m.host)?m.cast:null,castAge=cast?Math.max(0,Date.now()-Date.parse(cast.at)):999;
  const knock=Number(other?m.otherKnockV:m.knockV)||0,stagger=Date.parse((other?m.otherStatus:m.status)?.stagger||'')>Date.parse(m.serverNow||'');
  const p={wraith:ward,castT:castAge<420?420-castAge:0,castId:cast?.skill,castCol:SOUL[cast?.skill]?.col,dashing,dir:authoritativePreview?(other?m.otherFacing:m.facing):dashing?dashDir:opp>=target?1:-1,onGround:height<1&&vy===0,vx:moving?2:0,vy:-vy/60,runPhase:a.phase,animT:now/16,squash:stagger?.16:0,lean:Math.max(-.3,Math.min(.3,knock/1100)),flip:0,crouchAmt:0,guarding:guard,atk:dashing||stagger?null:ap?.atk||null,swordAngle:()=>dashing?2.75:ap?.angle??(guard?-.25:restAngle(type,moving,a.phase)),mainExt:()=>ap&&!ap.atk.def.off?ap.ext:0,offAngle:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.angle+(ap.atk.def.both?.35:0):null,offExt:()=>ap&&(ap.atk.def.off||ap.atk.def.both)?ap.ext:0};
- if(dashing){for(let n=3;n>=1;n--){ctx.save();try{ctx.globalAlpha=.12*(4-n);ctx.translate(a.x-p.dir*n*13,floor);ctx.scale(1.7,1.7);drawHero(ctx,0,-19,p,kit,{shadow:false});}finally{ctx.restore();}}}
- ctx.save();try{ctx.translate(a.x,floor);ctx.scale(1.7,1.7);drawHero(ctx,0,-19,p,kit);if(guard){ctx.strokeStyle='#ffe49f';ctx.beginPath();ctx.ellipse(p.dir*13,-25,17,25,0,0,Math.PI*2);ctx.stroke();}}finally{ctx.restore();}
+ if(dashing){for(let n=3;n>=1;n--){ctx.save();try{ctx.globalAlpha=.12*(4-n);ctx.translate(a.x-p.dir*n*13,floor);ctx.scale(1.7,1.7);pixelSprite(ctx,0,-19,HERO_BOX,(c,trail)=>drawHero(c,0,0,p,kit,{shadow:false,trail}));}finally{ctx.restore();}}}
+ ctx.save();try{ctx.translate(a.x,floor);ctx.scale(1.7,1.7);pixelSprite(ctx,0,-19,HERO_BOX,(c,trail)=>drawHero(c,0,0,p,kit,{trail}));if(guard){ctx.strokeStyle='#ffe49f';ctx.beginPath();ctx.ellipse(p.dir*13,-25,17,25,0,0,Math.PI*2);ctx.stroke();}}finally{ctx.restore();}
 
  ctx.fillStyle=other?'#ff9da8':'#a6d8ff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(other?'Opponent':'You',a.x,floor-89);const statuses=other?m.otherStatus:m.status;const defenseClock=Date.parse(m.serverNow||'');if(Date.parse(statuses?.brass||'')>defenseClock){ctx.save();ctx.fillStyle='#dbb360';ctx.strokeStyle='#ffe3a0';for(let j=0;j<Number(statuses.brass_hits||0);j++){const ang=now*.004+j*Math.PI*2/3;ctx.beginPath();ctx.arc(a.x+Math.cos(ang)*32,floor-38+Math.sin(ang)*30,6,0,Math.PI*2);ctx.fill();ctx.stroke();}ctx.restore();}const colors={burn:'#ff8d44',stone:'#aaa9b4',stagger:'#ffd492',freeze:'#96deff',root:'#81bd51',poison:'#b4da49',hex:'#b683ef'};const active=Object.keys(colors).filter(k=>Date.parse(statuses?.[k]||'')>Date.parse(m.serverNow||''));active.forEach((k,j)=>{ctx.save();ctx.strokeStyle=colors[k];ctx.globalAlpha=.7;ctx.lineWidth=2;ctx.beginPath();if(k==='root')ctx.ellipse(a.x,floor-4,19,5,0,0,Math.PI*2);else ctx.ellipse(a.x,floor-38,23+j*3,36+j*3,0,0,Math.PI*2);ctx.stroke();ctx.restore();});if(stagger){ctx.fillStyle='#ffd492';ctx.fillText('STAGGERED',a.x,floor-103);}else if(ap&&max>1){ctx.fillStyle=step===max?'#ffd16a':'#e4d8ff';ctx.fillText(step===max?'FINISHER':step+' / '+max,a.x,floor-103);}
  });

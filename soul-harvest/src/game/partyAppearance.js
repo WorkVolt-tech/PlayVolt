@@ -1,4 +1,5 @@
 // Cosmetic-only network data; no stats, inventory identifiers or reward authority.
+import {classBackOf} from './entities/classBack.js';
 import {resolveLoadout,DEFAULT_LOADOUT,HAIR_STYLES} from './gear.js';
 const slots=['weapon','head','chest','cloak','hands','feet'];
 const color=(v,fallback=null)=>typeof v==='string'?(/^#[0-9a-f]{6}$/i.test(v)?v:/^#[0-9a-f]{3}$/i.test(v)?'#'+v.slice(1).split('').map(c=>c+c).join(''):fallback):fallback;
@@ -20,7 +21,7 @@ export function weaponVisual(w){
  return out;
 }
 export function appearanceKey(p){
- return JSON.stringify([p.body,p.skin,p.hairStyle,p.hairColor,p.eyes,...slots.map(k=>p[k]),p.evolution,weaponVisual(p.weaponVisual)]);
+ return JSON.stringify([p.body,p.skin,p.hairStyle,p.hairColor,p.eyes,...slots.map(k=>p[k]),p.evolution,classBackOf(p.cls),weaponVisual(p.weaponVisual)]);
 }
 export function resolvePeerKit(p){
  const d=DEFAULT_LOADOUT.look;
@@ -29,5 +30,6 @@ export function resolvePeerKit(p){
  if(v){kit.gear={...kit.gear,weapon:{...w,blade:v.blade||w.blade,glow:v.glow||w.glow,trail:v.trail||w.trail,...(v.look?{look:v.look}:{})}};}
  const col=({light:'#ffe6a0',dark:'#ce8cff',neutral:'#9ae6dd'})[p.evolution];
  if(col)kit.evolution={id:p.evolution,col};
+ kit.cls=classBackOf(p.cls);
  return kit;
 }

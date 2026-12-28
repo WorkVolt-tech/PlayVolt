@@ -1,6 +1,8 @@
 import {traceBlade,traceSpear,traceScythe,drawWhipGrip,drawWhipTip} from './combat/weaponSilhouette.js';
 import {wallGripPose} from './combat/wallGripPose.js';
 import {airCarryPose} from './combat/airCarryPose.js';
+import {classBack} from './entities/classBack.js';
+import {strideFoot,strideBob,armSwing,fallBlend,brakeAmount,bodyTilt} from './combat/locomotionPose.js';
 import {bazookaMount,bazookaMuzzle,staffCarryOrigin} from './combat/heroCombatGeometry.js';
 export {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
 import {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
@@ -10,6 +12,7 @@ import { GUNS, drawRangedWeapon, isRanged } from './combat/ranged.js';
 import { elemBit, lightningArc, drawTravellingSpark } from './combat/elemFx.js';
 import { soulElement } from './loot/dualWeaponVisuals.js';
 import { REST } from './gear.js';
+import * as sprite from './entities/heroBody.js';
 // Soul Harvest — the hooded knight, drawn from his look + equipment.
 // Local space: facing right (+x forward, +y down), body center at (0,0), feet at y = 19.
 
@@ -40,11 +43,13 @@ function seg(ctx, a, b, wa, wb, col, edge = true) {
   ctx.fillStyle = col; path(wa / 2, wb / 2); ctx.fill();
 }
 // Two-segment leg: hip -> knee -> foot, knee always bends forward; footwear drawn by kind.
-function leg(ctx, hip, foot, pants, feet, f, w, kneeOverride = null) {
+function leg(ctx, hip, foot, pants, feet, f, w, kneeOverride = null, pitch = 0) {
   const SEG = 12.1, dx = foot[0] - hip[0], dy = foot[1] - hip[1], d = Math.min(Math.hypot(dx, dy), SEG * 2 - .01);
   const mx = hip[0] + dx / 2, my = hip[1] + dy / 2, h = Math.sqrt(SEG * SEG - (d / 2) * (d / 2));
   let px = -dy / (d || 1), py = dx / (d || 1); if (px < 0) { px = -px; py = -py; }
-  const knee = kneeOverride || [mx + px * h, my + py * h];
+  const bend = ctx.clay && !kneeOverride ? h * (.35 + .65 * Math.max(0, Math.min(1, (22.5 - d) / 6))) : h;   // a planted leg stands nearly straight
+  const knee = kneeOverride || [mx + px * bend, my + py * bend];
+  if (ctx.clay && feet) { sprite.leg(ctx, hip, knee, foot, feet.pants, feet, f, pitch); return; }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   seg(ctx, hip, knee, w * 1.18, w * .82, pants);                 // thigh, tapering to the knee
   seg(ctx, knee, foot, w * .86, w * .56, pants);                 // calf to a slim ankle
@@ -54,11 +59,13 @@ function leg(ctx, hip, foot, pants, feet, f, w, kneeOverride = null) {
   // shaft along the shin
   ctx.lineCap = 'butt'; ctx.strokeStyle = col; ctx.lineWidth = w + .6;
   ctx.beginPath(); ctx.moveTo(top[0], top[1]); ctx.lineTo(foot[0], foot[1] - .8); ctx.stroke();
-  // foot: heel, instep and toe with a darker sole
+  // foot: heel, instep and toe with a darker sole; rolls around the ankle
+  ctx.save(); if (pitch) { ctx.translate(foot[0], foot[1] - 1.4); ctx.rotate(pitch); ctx.translate(-foot[0], -foot[1] + 1.4); }
   const fx = foot[0], fy = foot[1] + .8, toe = feet.kind === 'swift' ? 5.6 : 4.8;
   ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(fx - 2.4, fy - 3.4); ctx.lineTo(fx + 1.2, fy - 3.4);
   ctx.quadraticCurveTo(fx + toe, fy - 2.6, fx + toe, fy - .4); ctx.lineTo(fx - 2.6, fy - .4); ctx.closePath(); ctx.fill();
   ctx.fillStyle = dark; ctx.fillRect(fx - 2.6, fy - .9, toe + 2.6, 1);
+  ctx.restore();
   if (feet.kind === 'leather') {
     ctx.strokeStyle = dark; ctx.lineWidth = .7;                                    // turned-down top + lacing
     const a = lerp2(top, foot, .08); ctx.beginPath(); ctx.moveTo(a[0] - 2.4, a[1]); ctx.lineTo(a[0] + 2.4, a[1]); ctx.stroke();
@@ -239,6 +246,7 @@ function torsoPath(ctx) {
 }
 
 function torso(ctx, chest, breath) {
+  if (ctx.clay && !/rgba/.test(chest.body)) { sprite.torso(ctx, chest, breath); return; }
   const k = chest.kind;
   // below the belt: robe skirt, mail hem or plate tassets
   if (k === 'robe') {
@@ -302,6 +310,7 @@ function torso(ctx, chest, breath) {
 // Shoulder protection by armour type: layered plate lames, mail-with-leather cap, leather pad, cloth.
 // Shoulder protection by armour type, kept close to the shoulder: plate cop + one lame, leather/mail cap, none for robes.
 function pauldron(ctx, chest, x, y, f) {
+  if (ctx.clay) return;                                          // painted with the arm
   const k = chest.kind;
   if (k === 'robe') return;
   if (k === 'plate') {
@@ -360,6 +369,7 @@ function armTo(ctx, sh, hand, sleeve, glove, w, long = false, elbowOverride = nu
   const dx=hand[0]-sh[0],dy=hand[1]-sh[1],d=Math.hypot(dx,dy);
   const h=Math.sqrt(Math.max(0,ARM_SEG*ARM_SEG-d*d*.25));
   const elbow=elbowOverride || (d<1e-9 ? [sh[0],sh[1]+ARM_SEG] : [sh[0]+dx/2-dy/d*h,sh[1]+dy/2+dx/d*h]);
+  if (ctx.clay && !/rgba/.test(sleeve)) { sprite.arm(ctx, w === 3.8, hand, glove, w < 3.5, HAND_BIG); return; }   // 3.8 = weapon arm
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   seg(ctx, sh, elbow, w * 1.15, w * .8, sleeve);                 // upper arm (biceps) to the elbow
   seg(ctx, elbow, hand, w * .86, w * .62, sleeve);               // forearm to the wrist
@@ -424,7 +434,7 @@ function weaponExtras(ctx, w, ang, len, hx, hy, curve = null) {
     ctx.strokeStyle = w.guard; ctx.lineWidth = 1.6;                                              // crossguard style
     if (L.style === 1) { for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + c * 3 + px * 5 * k, hy + s * 3 + py * 5 * k); ctx.lineTo(hx + c * 6 + px * 7 * k, hy + s * 6 + py * 7 * k); ctx.stroke(); } }
     else if (L.style === 2) { ctx.fillStyle = w.guard; for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + c * 3 + px * 4 * k, hy + s * 3 + py * 4 * k); ctx.lineTo(hx + px * 8 * k, hy + py * 8 * k); ctx.lineTo(hx + c * 1 + px * 4 * k, hy + s * 1 + py * 4 * k); ctx.fill(); } }
-    ctx.fillStyle = L.gem; ctx.beginPath(); ctx.arc(hx - c * 4, hy - s * 4, 1.8, 0, Math.PI * 2); ctx.fill();   // pommel gem
+    ctx.fillStyle = L.gem; ctx.beginPath(); ctx.arc(hx - c * 4, hy - s * 4, ctx.clay ? 1.1 : 1.8, 0, Math.PI * 2); ctx.fill();   // pommel gem
     if (L.tier >= 2) { ctx.fillStyle = L.socketGem; ctx.beginPath(); ctx.arc(hx + c * 3, hy + s * 3, 1.6, 0, Math.PI * 2); ctx.fill(); }
   } else if (w.type === 'axe') {
     // A small flush inlay on the axe head's eye, not a floating pommel
@@ -535,7 +545,7 @@ function rangedGripPose(type, hx, hy, ang, pull, attacking) {
     case 'rifle':
       return { near: at(0,3), far: at(12,1.4) };
     case 'bazooka':
-      return { near: at(10,3.4), far: at(1,5.5) };
+      return { near: at(4,4.8), far: at(14,4) };   // trigger hand under the shoulder, other hand ahead
     default: return null;
   }
 }
@@ -544,7 +554,7 @@ function nearGripArm(ctx, sh, hand, sleeve, glove, headY) {
   const cy=-14+(-20.6+headY+14)*HEAD_S;
   // Only mask the near arm if its silhouette actually crosses the face.
   // The rear arm needs no mask: its whole layer is behind torso and head.
-  let overlap=false;
+  let overlap=false;if(ctx.clay){armTo(ctx,sh,hand,sleeve,glove,3.8,false,elbow);return;}
   for(const [a,b] of [[sh,elbow],[elbow,hand]]) for(let i=0;i<=4;i++){
     const t=i/4;
     if(Math.hypot(a[0]+(b[0]-a[0])*t-.6,a[1]+(b[1]-a[1])*t-cy)<6) overlap=true;
@@ -556,14 +566,14 @@ function nearGripArm(ctx, sh, hand, sleeve, glove, headY) {
 // resting grip for two-handers: where the main hand sits (in front of the chest/waist) and the weapon's angle
 // all three ride over the shoulder: main hand in front of the chest, the weapon lying back over the shoulder; g2 = second hand along it
 const HOLD = { greatsword: { hand: [7.2, -8.6], ang: -2.3, g2: -5 }, scythe: { hand: [7.6, -8.2], ang: -2.25, g2: -8 }, axe: { hand: [7.6, -8.2], ang: -2.3, g2: -7 },
-  // Spear stays at chest height; staff rests near the hip (without changing firing aim).
-  spear: { hand: [8, -5.5], ang: -1.42, g2: -9, idleOnly: true }, staff: { hand: [8, 6.5], ang: -.95 } };
+  // Spear stays at chest height and is levelled in front, both hands on the shaft, while running; staff rests near the hip (without changing firing aim).
+  spear: { hand: [8, -5.5], ang: -1.42, g2: -9, runHand: [14.5, -5], runAng: -.5 },  staff: { hand: [8, 6.5], ang: -.95 } };
 // Reference-based ready poses. These change only visual resting/running
 // transforms, not the attack angles, collision reach or weapon geometry.
 // Coordinate units match the existing hero rig (+x forward, +y downward).
 const READY_HOLD = {
   sword:   { hand:[6,-1.2], ang:-.82, runAng:-.60 }, // fist near hip, blade up and forward
-  daggers: { hand:[9,-6.8], ang:-.38, runAng:-.25, offHand:[6.2,-2.8], offAng:.16 },
+  daggers: { hand:[9,-6.8], ang:-.38, runAng:-.25, offHand:[10,-2.4], offAng:.16 },
   whip:    { hand:[5.5,3.4], ang:1.48, runAng:1.64 }, // handle hangs at the hip
   staff:   { hand:[8,6.5], ang:-.95, runAng:-1.02 },
   wand:    { hand:[8.8,-7.2], ang:-.76, runAng:-.58 },
@@ -582,7 +592,7 @@ const CARRY_MOTION = {
 };
 function carryMotion(type,phase,speed,airborne,vy,breath,opposite=false){
   const [x,y,a,lag]=CARRY_MOTION[type]||CARRY_MOTION.sword;
-  const p=phase-lag+(opposite?Math.PI:0);
+  const p=phase-Math.PI/2-lag+(opposite?Math.PI:0);   // hands oppose the same-side leg
   if(airborne){
     const fall=Math.max(-1,Math.min(1,vy/7));
     return [x*.22*fall,y*.25*Math.abs(fall),a*.35*fall];
@@ -622,6 +632,7 @@ function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
 // The portrait and held weapon use the same blade and point outline.
 function drawHeldBlade(ctx,w,hx,hy,ang,len,live,heavy=false){
  ctx.save();ctx.translate(hx,hy);ctx.rotate(ang);
+ if(ctx.clay){sprite.blade(ctx,w,len,live);ctx.restore();return;}
  const big=w.type==='greatsword',dag=w.type==='daggers',start=big?5:3,L=Math.max(5,len-start);
  const W=big?4.5:dag?2.4:3.1,tip=Math.min(L*.42,big?8:dag?4:6);
  const metal=ctx.createLinearGradient(0,-W,0,W);
@@ -772,19 +783,19 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
  // [near foot x,y, far foot x,y, hip x,y, chest tilt, head dip, free arm angle]
  // Keep weapon, grip and hitbox transforms independent of this visual layer.
  const SWORD_BODY_KEYS = {
-   s1:[[0,-4,19,4,19,0,0,0,0,1.66],[.25,-6,19,5,19,-1.2,1,-.09,.4,1.1],[.5,-9,19,9,19,1.8,1,.17,.3,2.5],[.68,-10,19,10,19,2.6,2,.23,.8,2.8],[1,-4,19,4,19,0,0,0,0,1.66]],
-   s2:[[0,-4,19,4,19,0,0,0,0,1.66],[.25,-8,19,5,19,-1,2,.12,.7,2.4],[.5,-9,19,10,19,1.6,-1,-.13,-.4,.75],[.68,-8,19,10,19,2,-.5,-.1,-.3,.9],[1,-4,19,4,19,0,0,0,0,1.66]],
-   s3:[[0,-4,19,4,19,0,0,0,0,1.66],[.25,-10,19,6,19,-2,2,-.15,.6,.9],[.5,-12,19,11,19,2,1,.21,.4,2.7],[.68,-12,19,12,19,3,3,.28,1,2.95],[1,-4,19,4,19,0,0,0,0,1.66]],
-   up:[[0,-4,19,4,19,0,0,0,0,1.66],[.25,-7,19,6,19,-1,2,.09,.7,2.4],[.5,-9,19,8,19,1,-1,-.15,-.6,.8],[.68,-8,19,8,19,1,-1,-.1,-.4,1],[1,-4,19,4,19,0,0,0,0,1.66]],
+   s1:[[0,-7.5,19,7,19,0,0,0,0,1.66],[.25,-6,19,5,19,-1.2,1,-.09,.4,1.1],[.5,-9,19,9,19,1.8,1,.17,.3,2.5],[.68,-10,19,10,19,2.6,2,.23,.8,2.8],[1,-7.5,19,7,19,0,0,0,0,1.66]],
+   s2:[[0,-7.5,19,7,19,0,0,0,0,1.66],[.25,-8,19,5,19,-1,2,.12,.7,2.4],[.5,-9,19,10,19,1.6,-1,-.13,-.4,.75],[.68,-8,19,10,19,2,-.5,-.1,-.3,.9],[1,-7.5,19,7,19,0,0,0,0,1.66]],
+   s3:[[0,-7.5,19,7,19,0,0,0,0,1.66],[.25,-10,19,6,19,-2,2,-.15,.6,.9],[.5,-12,19,11,19,2,1,.21,.4,2.7],[.68,-12,19,12,19,3,3,.28,1,2.95],[1,-7.5,19,7,19,0,0,0,0,1.66]],
+   up:[[0,-7.5,19,7,19,0,0,0,0,1.66],[.25,-7,19,6,19,-1,2,.09,.7,2.4],[.5,-9,19,8,19,1,-1,-.15,-.6,.8],[.68,-8,19,8,19,1,-1,-.1,-.4,1],[1,-7.5,19,7,19,0,0,0,0,1.66]],
    air:[[0,-6,14,5,12,0,0,0,0,1.66],[.25,-9,10,6,9,-1,0,-.1,.2,1.1],[.5,-11,16,7,9,1,0,.18,.4,2.6],[.68,-9,16,6,14,1,1,.13,.4,2.5],[1,-6,14,5,12,0,0,0,0,1.66]],
-   crouch:[[0,-8,19,6,19,0,0,0,0,1.66],[.25,-9,19,7,19,-1,.6,-.07,.4,1.2],[.5,-11,19,9,19,1.7,1,.17,.5,2.6],[.68,-10,19,9,19,2,1.4,.2,.6,2.7],[1,-8,19,6,19,0,0,0,0,1.66]]
+   crouch:[[0,-9,19,9,19,0,0,0,0,1.66],[.25,-9,19,7,19,-1,.6,-.07,.4,1.2],[.5,-11,19,9,19,1.7,1,.17,.5,2.6],[.68,-10,19,9,19,2,1.4,.2,.6,2.7],[1,-9,19,9,19,0,0,0,0,1.66]]
  };
  // Independently authored poses for two-handed reaping, heavy cleaving and agile twin blades.
  // Each row preserves the shared skeleton and existing weapon path.
  const poseKeys=(start,wind,hit,follow)=>[[0,...start],[.25,...wind],[.5,...hit],[.68,...follow],[1,...start]];
- const neutral=[-4,19,4,19,0,0,0,0,1.66];
+ const neutral=[-7.5,19,7,19,0,0,0,0,1.66];
  const airborne=[-6,14,5,12,0,0,0,0,1.66];
- const low=[-8,19,6,19,0,0,0,0,1.66];
+ const low=[-9,19,9,19,0,0,0,0,1.66];
  const SCYTHE_BODY_KEYS={
    r1:poseKeys(neutral,[-10,19,5,19,-2,2,.12,.7,1.3],[-9,19,10,19,1.7,-.6,-.14,-.3,2],[-8,19,12,19,2,0,-.12,-.2,2]),
    r2:poseKeys(neutral,[-8,19,4,19,-1.6,1,-.12,.4,1.4],[-11,19,12,19,2.6,1.2,.19,.4,2.6],[-10,19,12,19,2,1.3,.14,.5,2.4]),
@@ -828,7 +839,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
    air:poseKeys(airborne,[-9,9,7,8,-1,0,-.13,.3,1.2],[-11,16,8,10,1.2,1,.2,.5,2.6],[-10,16,7,14,1.1,1,.15,.4,2.4]),
    up:poseKeys(neutral,[-9,19,6,19,-1.5,2,.12,.6,2.4],[-11,19,9,19,1.5,-1.2,-.17,-.5,.8],[-9,19,10,19,1,-.6,-.1,-.3,1])
  };
- const BOX_READY=[-6,19,5,19,0,1,0,.3,.45];
+ const BOX_READY=[-8,19,7.5,19,0,1,0,.3,.45];
  const GAUNTLET_BODY_KEYS={
    F1:poseKeys(BOX_READY,[-7,19,5,19,-.8,1,-.08,.3,.45],[-9,19,10,19,1.9,1,.18,.4,.4],[-8,19,8,19,1,.8,.1,.3,.45]),
    F2:poseKeys(BOX_READY,[-7,19,5,19,-.9,1,-.09,.3,.45],[-10,19,10,19,2,1,.2,.4,.4],[-8,19,9,19,1.2,.8,.11,.3,.45]),
@@ -850,7 +861,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
    spin:[[0,...neutral],[.25,-10,19,9,19,0,1,.08,.2,2],[.5,-11,19,11,19,0,1.5,.13,.4,2.4],[.68,-10,19,10,19,0,1,.08,.2,2],[1,...neutral]]
  };
  // Bow: a braced, nearly stationary draw followed by a small release response.
- const BOW_READY=[-5,19,5,19,0,0,0,0,1.66];
+ const BOW_READY=[-7.5,19,7,19,0,0,0,0,1.66];
  const BOW_BODY_KEYS={
    b1:poseKeys(BOW_READY,[-8,19,7,19,-.8,.4,-.08,-.2,1.5],[-8,19,7,19,-.3,.2,-.04,-.1,1.5],[-7,19,6,19,0,.3,0,0,1.6]),
    b2:poseKeys(BOW_READY,[-8,19,7,19,-1,.5,-.09,-.3,1.5],[-8,19,7,19,-.3,.2,-.04,-.1,1.5],[-7,19,6,19,0,.3,0,0,1.6]),
@@ -927,16 +938,13 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
    // Weight and follow-through remain in the feet, knees and free arm.
    return {near:[v[0],v[1]],far:[v[2],v[3]],hipX:0,hipY:0,tilt:v[6],head:v[7],freeArm:v[8]};
  }
- export function drawHero(ctx, sx, y, p, kit, { shadow = true } = {}) {
-  if(kit?.evolution){const {id,col}=kit.evolution;ctx.save();ctx.globalAlpha=.5;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(sx,y+23,17,4,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=.7;
-  if(id==='light'){ctx.beginPath();ctx.ellipse(sx,y-28,10,3,0,0,Math.PI*2);ctx.stroke();}
-  else if(id==='dark'){for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(sx+side*8,y-20);ctx.lineTo(sx+side*17,y-30);ctx.lineTo(sx+side*13,y-10);ctx.stroke();}}
-  else{ctx.beginPath();ctx.arc(sx,y-26,5,0,Math.PI*2);ctx.stroke();}
-  ctx.restore();}
+ export function drawHero(ctx, sx, y, p, kit, { shadow = true, trail = null } = {}) {
+  if(kit?.evolution){ctx.save();ctx.globalAlpha=.5;ctx.strokeStyle=kit.evolution.col;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(sx,y+23,17,4,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
   if(p.stonePose){drawStoneHero(ctx,sx,y,p,kit,shadow);return;}
   const wall=wallGripPose(p,kit.gear.weapon.type);
   if(wall)p={...p,dir:wall.side,lean:0,flip:0,squash:0,gliding:false,crouchAmt:0,castT:0};
-  const { look, gear } = kit, W = p.wraith;
+  const { look, gear } = kit;let W = p.wraith;
+  if (W && ctx.clay) { ctx.ghost = .5 + Math.sin(p.animT * .4) * .3; W = false; }   // the same body, tinted and see-through
   FEMALE = look.body === 'female';
   HAND_BIG = gear.weapon?.type === 'gauntlets';
   const w = gear.weapon, chest = gear.chest, cloak = gear.cloak, head = gear.head;
@@ -946,11 +954,13 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   // a full-circle sweep (scythe finisher / air spin): the whole body turns around once with the blade held out
   const sp = p.atk && w.type === 'scythe' && p.atk.def.to - p.atk.def.from > 5.5 ? p.atk : null;
   const spinK = sp ? Math.min(1, Math.max(0, (sp.t - sp.def.a0 * .7) / (sp.def.a1 - sp.def.a0 * .7))) : 0;
-  if (sp) spinRing(ctx, sx, y, w, spinK, sp, false, p.dir);              // back half of the ring, behind the body
+  if (sp) spinRing(trail ? trail(false) : ctx, sx, y, w, spinK, sp, false, p.dir);              // back half of the ring, behind the body
   ctx.translate(sx, y); ctx.scale(p.dir * (sp ? Math.cos(spinK * Math.PI * 2) || .01 : 1), 1);
   const sq = p.squash; ctx.translate(0, 19); ctx.scale(1 + sq * .22, 1 - sq * .22); ctx.translate(0, -19);
   if (p.flip > 0) ctx.rotate((1 - p.flip) * Math.PI * 2);
-  ctx.rotate(p.lean);
+  // Running: lean from the hips (below) so the boots stay level with the ground.
+  const hipLean=!wall&&p.onGround&&kit.gear.weapon.type!=='staff'&&!p.atk&&!p.dashing&&!p.plunging&&!p.gliding&&!p.hang&&!p.cling&&!p.climb&&!p.guarding&&!p.crouching&&!(p.crouchAmt>.01)&&!(p.castT>0);
+  if(!hipLean)ctx.rotate(p.lean);
   if (p.hang) ctx.translate(0, 17.5);                           // hanging: the body drops below the ledge so the hands grip its edge
 
   const combatPose=!wall&&!p.plunging&&!p.hang&&!p.cling&&!(p.castT>0)?combatBodyPose(w.type,p.atk):null;
@@ -983,22 +993,19 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const lowSlide=dashPose&&p.onGround&&(p.squash||0)>=.28;
   const hairSway=wall||ledgePose||climbPose?0:Math.max(-4.5,Math.min(4.5,-p.vx*p.dir*.65+Math.sin(p.animT*.12)*(.25+Math.min(1,Math.abs(p.vx)*.15))+(combatPose?.tilt||0)*-4));
   const looseBody = freeMotion && w.type!=='staff';
-  const bodyShift = looseBody ? (p.onGround ? .95*motionMix + .38*motionMix*Math.cos(ph*2) : .6*Math.max(-1,Math.min(1,-p.vy/7))) : 0;
+  const bodyShift = looseBody ? (p.onGround ? .5*motionMix + .3*motionMix*Math.cos(ph*2) : .6*Math.max(-1,Math.min(1,-p.vy/7))) : 0;
   const blendFoot = (a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
-  const stride = (phase) => {
-    const u = ((phase / (Math.PI*2) + .25) % 1 + 1) % 1;
-    const reach = 9 + 3*speedBlend;
-    if(u < .52) return [reach*(1-2*u/.52),19];
-    const t=(u-.52)/.48, e=t*t*(3-2*t);
-    return [reach*(2*e-1),19-(6+2*speedBlend)*Math.sin(Math.PI*t)];
-  };
+  const stride = phase => strideFoot(phase,speedBlend);
+  const brake = gait ? brakeAmount(p.vx,p.dir) : 0;
+  const tilt = looseBody ? bodyTilt({grounded:p.onGround,phase:ph,mix:motionMix,lean:hipLean?p.lean:0,vy:p.vy,brake,landing}) : 0;
+  let pitch1=0, pitch2=0;   // boot roll, near / far
   const idle = p.onGround && !run && !p.atk && !p.dashing;
   // breathing (idle) and stride bob (running) lift the upper body; legs stay planted
-  const breath = idle ? (Math.sin(p.animT * .045) + 1) / 2 : run ? .4 : 0;
+  const breath = idle || gait ? (Math.sin(p.animT * .045) + 1) / 2 : run ? .4 : 0;
   const cr = p.crouchAmt || 0;                                  // 0 standing … 1 fully crouched
-  const upY = (gait ? -.55*breath*(1-motionMix)-Math.abs(Math.sin(ph))*1.5*motionMix+landing*1.7 : idle ? -breath*.9*(1-cr*.6) : run ? -Math.abs(Math.sin(ph))*1.5 : dashPose ? 1.2 : glidePose ? -.5 : 0) + cr*11.5;
+  const upY = (gait ? (.5-.55*breath)*(1-motionMix)+(1.3+strideBob(ph))*motionMix+brake*.8+landing*2.6 : idle ? -breath*.9*(1-cr*.6) : run ? -Math.abs(Math.sin(ph))*1.5 : dashPose ? 1.2 : glidePose ? -.5 : 0) + cr*11.5;
   const headY = gait ? (-breath*.45+Math.sin(p.animT*.045-.6)*.22)*(1-motionMix)+.38*Math.cos(ph*2-.5)*motionMix+.35*landing : idle ? -breath*.45+Math.sin(p.animT*.045-.6)*.22 : air ? Math.max(-.6,Math.min(.6,p.vy*.08)) : 0;
-  const hipBob = gait ? -Math.abs(Math.sin(ph))*1.25*motionMix+landing*1.7 : air ? -.5 : dashPose ? 1.2 : 0;
+  const hipBob = gait ? (.5+.3*breath)*(1-motionMix)+(1.3+strideBob(ph))*motionMix+brake*.8+landing*2.6 : air ? -.5 : dashPose ? 1.2 : 0;
   let f1, f2;
   if (wall) {
     const slide=Math.max(0,Math.min(1,((p.vy||0)-1.6)/4.4));
@@ -1028,25 +1035,30 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     // Initial extension after jumping blends into the normal airborne tuck.
     f1=blendFoot(f1,[-7,19],launchPose);
     f2=blendFoot(f2,[3,18],launchPose);
+    pitch1=.55-.45*fallBlend(p.vy); pitch2=.4-.4*fallBlend(p.vy);   // toes trail up, level out to land
     if(backHop){const k=Math.min(1,(-p.vx*p.dir-1.6)/3.6);f1=blendFoot(f1,[-10,13],k);f2=blendFoot(f2,[8,10],k);}
   }
   else if (!p.onGround) { f1 = [-6, 14]; f2 = [5, 12]; }
   else if (gait) {
-    f1=blendFoot([-4,19],stride(ph),motionMix);
-    f2=blendFoot([4,19],stride(ph+Math.PI),motionMix);
+    f1=blendFoot([-7.5,19],stride(ph),motionMix);
+    f2=blendFoot([7,19],stride(ph+Math.PI),motionMix);
+    const step=1-brake;
+    pitch1=(stride(ph)[2])*motionMix*step; pitch2=(stride(ph+Math.PI)[2])*motionMix*step;
+    // Turning round or backpedalling: plant the lead boot and sit back into it.
+    f1=blendFoot(f1,[9,19],brake*.8); f2=blendFoot(f2,[-6,19],brake*.8);
     f1[0]-=landing*1.4; f2[0]+=landing*1.4;
   }
   else if (run) { f1 = [Math.sin(ph) * 11, 19 - Math.max(0, Math.cos(ph)) * 7]; f2 = [-Math.sin(ph) * 11, 19 - Math.max(0, -Math.cos(ph)) * 7]; }
   else if (p.atk) { f1 = [-8, 19]; f2 = [8, 19]; }
-  else { f1 = [-4, 19]; f2 = [4, 19]; }
+  else { f1 = [-7.5, 19]; f2 = [7, 19]; }
   if (combatPose && (p.onGround || p.atk.def.id==='air' || (w.type==='gauntlets' && p.atk.def.id==='up'))) {
     f1=combatPose.near; f2=combatPose.far;
     const d=p.atk.def, t=p.atk.t;
     const tail=Math.max(0,Math.min(1,(t-d.a1)/Math.max(1,d.dur-d.a1)));
     const settle=Math.max(0,(tail-.65)/.35), k=settle*settle*(3-2*settle);
     if(p.onGround && d.id!=='crouch'){
-      f1=blendFoot(f1,blendFoot([-4,19],stride(ph),motionMix),k);
-      f2=blendFoot(f2,blendFoot([4,19],stride(ph+Math.PI),motionMix),k);
+      f1=blendFoot(f1,blendFoot([-7.5,19],stride(ph),motionMix),k);
+      f2=blendFoot(f2,blendFoot([7,19],stride(ph+Math.PI),motionMix),k);
     }else if(!p.onGround){
       const v=Math.max(-1,Math.min(1,p.vy/7)), tuck=1-Math.abs(v);
       f1=blendFoot(f1,[-7+2*v,13+5*Math.max(0,v)-2*tuck],k);
@@ -1057,15 +1069,16 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     const near=p.onGround?[-8,19]:[-8,11],far=p.onGround?[8,19]:[7,12];
     f1=blendFoot(f1,near,castWeight);f2=blendFoot(f2,far,castWeight);
   }
-  if (cr > .01 && p.onGround && !run && !combatPose) { f1 = [f1[0] + (8 - f1[0]) * cr, 19]; f2 = [f2[0] + (-6.5 - f2[0]) * cr, 19]; }   // wide, low stance
+  if (cr > .01 && p.onGround && !run && !combatPose) { f1 = [f1[0] + (-9 - f1[0]) * cr, 19]; f2 = [f2[0] + (9 - f2[0]) * cr, 19]; }   // wide, low stance
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
   const sleeve = W ? 'rgba(80,110,200,.5)' : chest.body, glove = W ? 'rgba(120,150,230,.6)' : gear.hands.color;
   let ang = sp ? .25 : p.swordAngle();   // spinning: the scythe stays out in front while the body turns
   const offAng = p.offAngle ? p.offAngle() : null, offExt = p.offExt ? p.offExt() : 0, ext = p.mainExt ? p.mainExt() : 0;
   const offLive = p.atk && p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1;
   const len = p.atk ? p.atk.def.blade : (REST[w.type] || REST.sword).len;
-  const upper = fn => { ctx.save(); ctx.translate(bodyShift, upY - LIFT); fn(); ctx.restore(); };
-  const headSpace = fn => { ctx.save(); ctx.translate(.6, -14); ctx.scale(HEAD_S, HEAD_S); ctx.translate(-.6, 14); fn(); ctx.restore(); };
+  const hinge = () => { if (tilt) { ctx.translate(0, 5); ctx.rotate(tilt); ctx.translate(0, -5); } };
+  const upper = fn => { ctx.save(); ctx.translate(bodyShift, upY - LIFT); hinge(); fn(); ctx.restore(); };
+  const headSpace = fn => { ctx.save(); ctx.translate(.6, -14); if (tilt) ctx.rotate(-tilt * .65); ctx.scale(HEAD_S, HEAD_S); ctx.translate(-.6, 14); fn(); ctx.restore(); };
 
   // Compute the unchanged weapon transform before drawing the far arm.
   const casting = p.castT > 0 || !!p.hang;
@@ -1080,21 +1093,32 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     const angle=mix(ready.ang,-Math.PI-.28);
     ready={hand:[mix(ready.hand[0],-9.5)+stride,mix(ready.hand[1],6.2)],
       ang:angle,runAng:angle,
-      offHand:[mix(ready.offHand[0],-12)-stride,mix(ready.offHand[1],5.8)],
-      offAng:mix(ready.offAng,-Math.PI-.22)};
+      offHand:[mix(ready.offHand[0],10.5)-stride,mix(ready.offHand[1],.5)],
+      offAng:mix(ready.offAng,.42)};
+  }
+  if(ready&&landing>.02&&(w.type==='sword'||w.type==='daggers'||w.type==='wand')){
+    const from=airCarryPose(w.type,{...p,onGround:false,vy:7,gliding:false}),k=Math.min(1,landing*1.25);
+    const go=(a,b)=>a+(b-a)*k,point=(a,b)=>[go(a[0],b[0]),go(a[1],b[1])];
+    const runAng=go(ready.runAng,from.ang);
+    ready={...ready,hand:point(ready.hand,from.hand),ang:go(ready.ang,from.ang),runAng,
+      ...(ready.offHand?{offHand:point(ready.offHand,from.offHand),offAng:go(ready.offAng,from.offAng)}:{})};
   }
   const aerial = airCarryPose(w.type,p);
   // Carry the staff low even while the free hand casts a soul skill or grips a ledge.
   // Actual weapon attacks retain the original aiming transform and projectile origin.
   const staffCarry = w.type==='staff'&&!p.atk&&!p.plunging&&!wall&&!ready&&!aerial
     ? (p.dashing||p.climb?{hand:[5,6.5],ang:-2.35}:HOLD.staff) : null;
-  const hold = wall?.carry || ready || aerial || staffCarry || (!p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling && HOLD[w.type] && !(HOLD[w.type].idleOnly && (run || !p.onGround)) ? HOLD[w.type] : null);
+  // A dash keeps long weapons, guns and bows in their normal carry; only light blades trail behind.
+  const dashCarry = p.dashing&&!p.atk&&!p.plunging&&!casting&&!wall&&!['sword','daggers','whip','wand','staff','gauntlets'].includes(w.type)
+    ? w.type==='spear' ? {hand:HOLD.spear.runHand,ang:-.3} : airCarryPose(w.type,{onGround:false,vy:-7}) : null;
+  const hold = wall?.carry || ready || aerial || staffCarry || dashCarry || (!p.atk && !p.dashing && !p.plunging && !casting && !p.hang && !p.cling && HOLD[w.type] && !(HOLD[w.type].idleOnly && (run || !p.onGround)) ? HOLD[w.type] : null);
   const carry = !!hold;
-  if (hold) ang = (run && hold.runAng !== undefined ? hold.runAng : hold.ang) + (ninjaRun ? 0 : run ? Math.sin(ph) * .06 : breath * .02);
+  if (hold) ang = (hold.runAng !== undefined && gait ? hold.ang+(hold.runAng-hold.ang)*motionMix : run && hold.runAng !== undefined ? hold.runAng : hold.ang) + (ninjaRun ? 0 : run ? Math.sin(ph) * .06 : breath * .02);
   const c = Math.cos(ang), sn = Math.sin(ang);
   const RA=reachAt(ang);
   let hx=carry?hold.hand[0]:SHOULDER.x+c*RA+ext, hy=carry?hold.hand[1]+(p.onGround?0:-.6):SHOULDER.y+sn*RA;
-  const mounted = w.type==='bazooka' && !casting && !p.hang && !p.cling && !p.climb && !p.dashing && !p.plunging;
+  const mounted = w.type==='bazooka' && !casting && !p.hang && !p.cling && !p.climb && (!p.dashing || !!dashCarry) && !p.plunging;
+  if(hold?.runHand&&run){const k=gait?motionMix:1;hx+=(hold.runHand[0]-hold.hand[0])*k;hy+=(hold.runHand[1]-hold.hand[1])*k;}
   if(mounted) [hx,hy]=bazookaMount(ang);
   const lash = w.type==='whip' && !casting && !p.hang && !p.cling && !p.dashing && !p.plunging
     ? whipMotion(p.atk,ang,ext,len,ph,run) : null;
@@ -1110,19 +1134,35 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const nearSh = [SHOULDER.x - 1 + ext * .3, SHOULDER.y - 3.5];
   const farSh = [FAR_SHOULDER.x, FAR_SHOULDER.y];
   const pull = p.atk && p.atk.def.shot ? (p.atk.t < p.atk.def.a0 ? Math.min(1, p.atk.t / p.atk.def.a0) : 0) : 0;
+  // Bow: the string hand draws back, then eases forward again after the release.
+  const draw = p.atk?.def.shot ? pull || Math.max(0,1-(p.atk.t-p.atk.def.a0)/Math.max(1,p.atk.def.dur-p.atk.def.a0)) : 0;
   let grip = twoHand ? twoHandPose(w.type, hx, hy, ang, len, nearSh, farSh, headY, carry)
-    : !casting && !p.hang && !p.cling && !p.dashing && !p.plunging
-      ? rangedGripPose(w.type, hx, hy, ang, pull, !!p.atk) : null;
+    : !casting && !p.hang && !p.cling && (!p.dashing || !!dashCarry) && !p.plunging
+      ? rangedGripPose(w.type, hx, hy, ang, w.type==='bow' ? draw : pull, !!p.atk) : null;
   // Preserve the original weapon position unless its lead grip exceeds
   // anatomical reach. In that case translate the visual weapon minimally.
   const lead=grip?grip.near:[hx,hy], fitted=reachableHand(nearSh,lead);
   const adjustX=fitted[0]-lead[0],adjustY=fitted[1]-lead[1];
   hx+=adjustX;hy+=adjustY;
-  if(grip)grip={near:fitted,far:reachableSupport(farSh,fitted,[grip.far[0]+adjustX,grip.far[1]+adjustY])};
+  if(grip)grip={near:fitted,far:reachableSupport(ctx.clay?sprite.FAR_ROOT:farSh,fitted,[grip.far[0]+adjustX,grip.far[1]+adjustY])};
 
+  // The chest is turned to the viewer: whichever grip is further back belongs to the weapon arm.
+  if(ctx.clay&&grip?.far&&w.type!=='greatsword'&&(twoHand||w.type==='bow')&&grip.far[0]<grip.near[0]-1)grip={near:grip.far,far:grip.near};
   const staffOrigin=w.type==='staff'&&carry?staffCarryOrigin(hx,hy,ang,upY-LIFT,p.onGround,!!wall):null;
   if(import.meta.env.VITE_SOUL_HARVEST_WEAPON_AUDIT==='true')globalThis.__partyWeaponPoseAudit?.({remote:p.partyRemote===true,weapon:w.type,dir:p.dir,angle:ang,gripX:hx,gripY:hy,bodyY:upY-LIFT,weaponOrigin:staffOrigin,carrying:carry,ready:!!ready,casting,crouching:!!p.crouching,castT:p.castT||0});
 
+  if (ctx.clay && !W) sprite.dress(kit, FEMALE, Math.min(18, Math.abs(p.vx) * 2.8 + (p.dashing ? 8 : 0)), Math.sin(p.animT * .12));
+  if (ctx.clay && !W && kit.cls) upper(() => classBack(ctx, kit.cls, { animT: p.animT, drag: Math.min(18, Math.abs(p.vx) * 2.8 + (p.dashing ? 8 : 0)),
+    lift: p.gliding ? 1 : p.onGround || wall || p.hang || p.climb ? 0 : Math.max(-1, Math.min(1, p.vy / 9)), tuck: wall || p.hang || p.climb ? 1 : 0 }));
+  // The evolution mark floats over the head: halo, thorn crown or balanced ring. Never beside the shoulders, where class wings are.
+  if (kit.evolution && !W) upper(() => headSpace(() => {
+    const { id, col } = kit.evolution, x = 1, y = -41 + headY * .66 + Math.sin(p.animT * .05) * .5;
+    ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.beginPath();
+    if (id === 'light') ctx.ellipse(x, y, 8, 2.4, 0, 0, Math.PI * 2);
+    else if (id === 'dark') { ctx.moveTo(x - 6, y + 1); for (const [a, b] of [[-7, -4], [-3.4, -1.4], [0, -6], [3.4, -1.4], [7, -4], [6, 1]]) ctx.lineTo(x + a, y + b); ctx.closePath(); }
+    else ctx.arc(x, y - 4.2, 3.2, 0, Math.PI * 2);
+    ctx.stroke();
+  }));
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
     const drag = Math.min(18, Math.abs(p.vx) * 2.8 + (p.dashing ? 8 : 0) + (glidePose ? 5 : 0));
@@ -1131,6 +1171,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     ctx.fillStyle = W ? 'rgba(100,150,255,.35)' : cloak.color;
     const wave=Math.sin(p.animT*.15)*(.7+drag*.12);
     const hemX=-13-drag+wave, hemY=capeY;
+    if(ctx.clay&&!W){sprite.cape(ctx,hemX,hemY,LIFT);ctx.restore();return;}
     ctx.beginPath(); ctx.moveTo(7,-15);
     ctx.bezierCurveTo(8,-5,6-drag*.3,10,8-drag*.48,14+LIFT-Math.min(8,drag*.45));
     ctx.quadraticCurveTo(-2-drag*.45,23-Math.min(10,drag*.55),hemX,hemY);
@@ -1147,36 +1188,62 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   // boxer's guard: with gauntlets and nothing else going on, both fists come up to the chin
   const boxGuard = w.type === 'gauntlets' && !p.atk && !p.dashing && !p.plunging && !casting && !p.guarding && !p.climb && !p.cling;
   const bob = boxGuard ? Math.sin(p.animT * .09) * .6 : 0;
-  const farArm = (front, grip) => upper(() => {
+  const freeReach = a => reachAt(a,HIT_FAR_ARM)*(gait ? 1-.24*motionMix : 1);
+  const farArm = (front, grip, placed) => (placed ? fn => fn() : upper)(() => {
     let a;
     if (p.dashing) a = 2.6; else if (p.plunging) a = .4; else if (climbPose) a = -.92; else if (flipPose) a = 1.2+Math.sin(Math.PI*p.flip)*.8; else if (p.gliding && !p.onGround && !p.atk) a = 2.35; else if (offAng !== null) a = offAng;
-    else if (!p.onGround) a = p.vy < 0 ? .5 : 1.0;
-    else if (combatPose && w.type!=='daggers') a = combatPose.freeArm; else if (p.atk) a = 2.3; else if (gait) a = (1.66+breath*.05)*(1-motionMix)+(1.57-Math.cos(ph)*.95)*motionMix; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
+    else if (!p.onGround) a = air ? .5+.5*fallBlend(p.vy) : p.vy < 0 ? .5 : 1.0;
+    else if (combatPose && w.type!=='daggers') a = combatPose.freeArm; else if (p.atk) a = 2.3; else if (gait) a = (1.66+breath*.05)*(1-motionMix)+(1.5+armSwing(ph)*.95)*motionMix; else if (run) a = 1.57 - Math.sin(ph) * .75; else a = 1.66 + breath * .05;
     const sh=[FAR_SHOULDER.x,FAR_SHOULDER.y], root=front?[sh[0]+2.5,sh[1]+.6]:sh;
     const offSway=freeMotion&&!ninjaRun?carryMotion(w.type,ph,motionMix,!p.onGround,p.vy,breath,true):[0,0,0];
-    const restOff=(ready||aerial)?.offHand && w.type==='daggers' ? [(ready||aerial).offHand[0]+offSway[0],(ready||aerial).offHand[1]+offSway[1]] : null;
-    const hand=reachableHand(root,grip||(boxGuard?[5.5+offSway[0],-9.5+bob+offSway[1]]:restOff||[sh[0]+Math.cos(a)*reachAt(a,HIT_FAR_ARM)+offExt,sh[1]+Math.sin(a)*reachAt(a,HIT_FAR_ARM)+.5]));
+    const offRest=w.type!=='daggers'||p.atk?null:(ready||aerial)?.offHand?ready||aerial:ctx.clay&&!wall&&!climbPose&&!p.plunging?p.crouching?{offHand:[9,-8.5],offAng:-.15}:{offHand:[10.5,-1.5],offAng:.3}:null;
+    const restOff=offRest ? [offRest.offHand[0]+offSway[0],offRest.offHand[1]+offSway[1]] : null;
+    const hand=reachableHand(root,grip||(boxGuard?[5.5+offSway[0],-9.5+bob+offSway[1]]:restOff||[sh[0]+Math.cos(a)*freeReach(a)+offExt,sh[1]+Math.sin(a)*freeReach(a)+.5]));
+    if(ctx.clay&&!grip&&!restOff&&!boxGuard&&offAng===null){hand[0]+=sprite.FAR_ROOT[0]-sh[0];hand[1]+=sprite.FAR_ROOT[1]-sh[1];}   // a free arm hangs from the turned chest
     const darkSleeve = W ? sleeve : shade(chest.body, grip ? .9 : front ? 1.15 : .65);
     armTo(ctx, root, hand, darkSleeve, W ? glove : shade(gear.hands.color, front ? 1 : .7), front ? 3.7 : 3.4,
       false, ninjaRun ? lowRunElbow(root,hand) : (restOff || boxGuard) ? tuckedElbow(root,hand,false,headY) : null);
     if (w.type === 'gauntlets') fist(ctx, w, hand[0], hand[1], offAng !== null && offLive, boxGuard ? -.55 : Math.atan2(hand[1] - sh[1], hand[0] - sh[0]));
     if (w.type === 'daggers') {
-      const oa = ninjaRun ? ready.offAng : offAng !== null ? offAng : restOff ? (ready||aerial).offAng+offSway[2] : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
+      const oa = ninjaRun ? ready.offAng : offAng !== null ? offAng : restOff ? offRest.offAng+offSway[2] : ang + (p.atk ? .9 : .5), c = Math.cos(oa), s = Math.sin(oa);
       drawHeldBlade(ctx,w,hand[0],hand[1],oa,OFF_DAGGER,offAng!==null&&offLive);
     }
   });
+  const spellArm = layer => {
+  if (casting) {
+    const pose = p.hang ? { a: -1.05, reach: 13, hand: 'claw', glow: 0 } : (p.castForm ? formPose(p.castForm, 1 - Math.max(0, p.castT) / CAST_MS, ease) : castPose(p.castId, 1 - Math.max(0, p.castT) / CAST_MS));   // hanging: the off hand grips the ledge
+    const sh = [.5, -11.6], hand = [sh[0] + Math.cos(pose.a) * pose.reach, sh[1] + Math.sin(pose.a) * pose.reach];
+    if (layer !== 'front') { armTo(ctx, sh, hand, W ? sleeve : shade(chest.body, 1.45), W ? glove : gear.hands.color, 3.6, true); gesture(ctx, hand, pose, W ? glove : gear.hands.color); }
+    if (layer === 'back') return;                                             // the spell light is added in front later
+    if (!W) (() => {                                                          // spell light in the hand
+      const k = pose.glow, r = 3 + k * 5, col = p.castCol || '#ffffff', gx = hand[0] + Math.cos(pose.a) * 2.5, gy = hand[1] + Math.sin(pose.a) * 2.5;
+      if (k <= 0) return;
+      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r * 2.2);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(.3, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, r * 2.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    })();
+  }
+  };
   // BACK LAYER: the support arm is physically behind the body and head.
+  // This holds for everything the far arm does: gripping, punching, casting and wall contact.
   // Do not draw it again in the foreground. Mirroring the sprite preserves depth.
-  if (grip && grip.far) upper(() => {
+  const supportArm = () => armTo(ctx, sprite.FAR_ROOT, grip.far, shade(chest.body, .8), shade(gear.hands.color, .85), 3.4, false);
+  if (ctx.clay && casting) upper(() => spellArm('back'));
+  if (ctx.clay && offFront && !casting) farArm(true);
+  else if (ctx.clay && grip?.far) upper(supportArm);
+  else if (grip && grip.far) upper(() => {
     armTo(ctx, farSh, grip.far, W ? sleeve : shade(chest.body, .65),
       W ? glove : shade(gear.hands.color, .7), 3.4, false, tuckedElbow(farSh, grip.far, false, headY));
   });
   else if (!wall && !casting && !offFront) farArm(false);
 
-  leg(ctx, [(FEMALE ? -2.6 : -2)+(combatPose?.hipX||0), 4.6 - LIFT + cr * 11.5 + hipBob+(combatPose?.hipY||0)], [f2[0] - 1, f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9);
-  leg(ctx, [(FEMALE ? 2.6 : 2)+(combatPose?.hipX||0), 4.6 - LIFT + cr * 11.5 + hipBob+(combatPose?.hipY||0)], [f1[0] + 1, f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1, wall?.knee);
+  if (wall && ctx.clay) upper(() => armTo(ctx,[FAR_SHOULDER.x+2,-11.6],wall.hand,W?sleeve:shade(sleeve,.8),W?glove:shade(glove,.85),3.5,false,[2.8,-1.5]));
 
-  ctx.save(); ctx.translate(bodyShift, upY - LIFT);
+  const hipX=wall?-2:3*(1-.55*motionMix);                       // near leg behind, far leg ahead: they never cross at rest
+  leg(ctx, [hipX+(combatPose?.hipX||0), 4.6 - LIFT + cr * 11.5 + hipBob+(combatPose?.hipY||0)], [f2[0] - (wall ? 1 : 0), f2[1]], W ? pants : shade(pants, .55), W ? null : gear.feet, .6, FEMALE ? 3.7 : 3.9, null, pitch2);
+  leg(ctx, [-hipX+(combatPose?.hipX||0), 4.6 - LIFT + cr * 11.5 + hipBob+(combatPose?.hipY||0)], [f1[0] + (wall ? 1 : 0), f1[1]], W ? pants : shade(pants, 1.35), W ? null : gear.feet, 1, FEMALE ? 3.9 : 4.1, wall?.knee, pitch1);
+
+  ctx.save(); ctx.translate(bodyShift, upY - LIFT); hinge();
   ctx.save();
   // Keep the armored torso rigid and centered over the pelvis during attacks.
   torso(ctx, W ? { ...chest, body: sleeve, light: sleeve } : chest, breath);
@@ -1189,7 +1256,39 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     ctx.save();weapon(ctx,w,ang,len,firing,p.atk&&p.atk.def.heavy,pull);ctx.restore();
     CARRY=null;
   }
-  headSpace(() => {
+  // Heavy weapons at rest lie on the shoulder: behind the head, never across the face.
+  const shouldered = ctx.clay && !mounted && carry && !p.atk && ang < -1.9 && (w.type === 'greatsword' || w.type === 'scythe' || w.type === 'axe');
+  if (shouldered) { CARRY = [hx, hy]; EDGE = 1; ctx.save(); weapon(ctx, w, ang, len, false, false, pull, lash); ctx.restore(); CARRY = null; }
+  const weaponArm = () => {
+  CARRY = staffOrigin?[staffOrigin.x,staffOrigin.y]:[hx,hy];
+  const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
+  EDGE = p.atk && p.atk.def.to !== p.atk.def.from ? Math.sign(p.atk.def.to - p.atk.def.from) : 1;
+  if (boxGuard) {                                                            // lead fist up at the chin, elbow tucked
+    CARRY = null;
+    const gh = reachableHand([SHOULDER.x-1,SHOULDER.y-3.5],[9.6+carrySway[0], -10.6 - bob+carrySway[1]]), sh=[SHOULDER.x-1,SHOULDER.y-3.5];
+    armTo(ctx, sh, gh, W ? sleeve : shade(sleeve, 1.25), glove, 3.8,false,tuckedElbow(sh,gh,true,headY));
+    fist(ctx, w, gh[0], gh[1], false, -.5);
+  } else {
+    FLAT = sp ? .14 : 1;
+    if(!mounted&&!shouldered){ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
+    if (ctx.clay && grip?.far) sprite.fingers(ctx, grip.far, shade(gear.hands.color, .85), ang);
+    if (ninjaRun) armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,lowRunElbow(nearSh,[hx,hy]));
+    else if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
+    else if(lash && (lash.style==='overhand'||lash.style==='helicopter')) nearGripArm(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,headY);
+    else if (wall || (w.type==='staff'&&carry) || ((ready||aerial) && w.type === 'sword') || (lash && (ready || aerial || p.atk))) {
+      // Keep the sword arm bent at the side rather than thrust out like a
+      // fencing stance. The fist stays centered on the existing hilt.
+      armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,tuckedElbow(nearSh,[hx,hy],true,headY));
+    } else armTo(ctx, nearSh, [hx, hy], W ? sleeve : shade(sleeve, 1.25), glove, 3.8);
+  }
+  };
+  // A raised arm passes behind the head, so aiming up or hanging never hides the face.
+  // A shouldered tube rests right at that height: breathing must not flip the shoulder plate between layers.
+  const raised = ctx.clay && !boxGuard && (grip ? grip.near : [hx,hy])[1] < (mounted ? -18 : -14.5) && (grip ? grip.near : [hx,hy])[0] > -2;
+  if (raised) weaponArm();
+  if (ctx.clay && p.hang) spellArm('front');
+  if (ctx.clay && !W) sprite.head(ctx, headY + (combatPose?.head || 0), tilt, p.animT, hairSway);
+  else headSpace(() => {
     if (!W) {ctx.save();ctx.translate(0,headY+(combatPose?.head||0));hairBack(ctx,look,head.kind,hairSway);ctx.restore();}
     const dip=headY+(combatPose?.head||0);
     face(ctx, look, p.animT, dip, head.kind === 'hood');
@@ -1202,21 +1301,10 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   });
 
   // spell arm: the off hand swings to the front of the body, reaches out fully and makes the skill's gesture
-  if (casting) {
-    const pose = p.hang ? { a: -1.05, reach: 13, hand: 'claw', glow: 0 } : (p.castForm ? formPose(p.castForm, 1 - Math.max(0, p.castT) / CAST_MS, ease) : castPose(p.castId, 1 - Math.max(0, p.castT) / CAST_MS));   // hanging: the off hand grips the ledge
-    const sh = [.5, -11.6], hand = [sh[0] + Math.cos(pose.a) * pose.reach, sh[1] + Math.sin(pose.a) * pose.reach];
-    (() => { armTo(ctx, sh, hand, W ? sleeve : shade(chest.body, 1.45), W ? glove : gear.hands.color, 3.6, true); gesture(ctx, hand, pose, W ? glove : gear.hands.color); })();
-    if (!W) (() => {                                                          // spell light in the hand
-      const k = pose.glow, r = 3 + k * 5, col = p.castCol || '#ffffff', gx = hand[0] + Math.cos(pose.a) * 2.5, gy = hand[1] + Math.sin(pose.a) * 2.5;
-      if (k <= 0) return;
-      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r * 2.2);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(.3, col); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, r * 2.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    })();
-  }
+  if (!(ctx.clay && p.hang)) spellArm(ctx.clay ? 'front' : null);
 
-  if (!(p.atk && p.atk.def.off) && !sp && w.type !== 'whip') slashTrail(ctx, p, w, ang, len, SHOULDER, reachAt(ang), ext);   // a spin draws its own ring
-  if (offAng !== null) slashTrail(ctx, p, w, offAng, OFF_DAGGER, FAR_SHOULDER, reachAt(offAng, HIT_FAR_ARM), offExt);
+  if (!(p.atk && p.atk.def.off) && !sp && w.type !== 'whip') slashTrail(trail ? trail(true) : ctx, p, w, ang, len, SHOULDER, reachAt(ang), ext);   // a spin draws its own ring
+  if (offAng !== null) slashTrail(trail ? trail(true) : ctx, p, w, offAng, OFF_DAGGER, FAR_SHOULDER, reachAt(offAng, HIT_FAR_ARM), offExt);
   if (p.plunging) {
     ctx.save(); ctx.strokeStyle = 'rgba(255,200,100,.6)'; ctx.lineWidth = 2;
     for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 8, -30); ctx.lineTo(i * 8, -52 - (6+6*Math.sin(p.animT*.72+i*2.1))); ctx.stroke(); }
@@ -1229,37 +1317,19 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   // two-handers at rest: the hands stay in front of the body and the weapon is set at its own angle (arm and weapon
   // point different ways, so the long arm doesn't fling the hands over the head).
   //   greatsword: on the shoulder · scythe: diagonal, blade up and forward · axe: low across the body, head down
-  CARRY = staffOrigin?[staffOrigin.x,staffOrigin.y]:[hx,hy];
-  const live = p.atk && !p.atk.def.off && ((p.atk.t >= p.atk.def.a0 && p.atk.t <= p.atk.def.a1) || p.plunging);
-  EDGE = p.atk && p.atk.def.to !== p.atk.def.from ? Math.sign(p.atk.def.to - p.atk.def.from) : 1;
-  if (boxGuard) {                                                            // lead fist up at the chin, elbow tucked
-    CARRY = null;
-    const gh = reachableHand([SHOULDER.x-1,SHOULDER.y-3.5],[9.6+carrySway[0], -10.6 - bob+carrySway[1]]), sh=[SHOULDER.x-1,SHOULDER.y-3.5];
-    armTo(ctx, sh, gh, W ? sleeve : shade(sleeve, 1.25), glove, 3.8,false,tuckedElbow(sh,gh,true,headY));
-    fist(ctx, w, gh[0], gh[1], false, -.5);
-  } else {
-    FLAT = sp ? .14 : 1;
-    if(!mounted){ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
-    if (ninjaRun) armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,lowRunElbow(nearSh,[hx,hy]));
-    else if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
-    else if(lash && (lash.style==='overhand'||lash.style==='helicopter')) nearGripArm(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,headY);
-    else if (wall || (w.type==='staff'&&carry) || ((ready||aerial) && w.type === 'sword') || (lash && (ready || aerial || p.atk))) {
-      // Keep the sword arm bent at the side rather than thrust out like a
-      // fencing stance. The fist stays centered on the existing hilt.
-      armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,tuckedElbow(nearSh,[hx,hy],true,headY));
-    } else armTo(ctx, nearSh, [hx, hy], W ? sleeve : shade(sleeve, 1.25), glove, 3.8);
-  }
-  if (wall) {
+  if (!raised) weaponArm();
+  if (wall && !ctx.clay) {
     const sh=[FAR_SHOULDER.x+2,-11.6];
     // Free palm stays on the wall; the other hand keeps the weapon away from the surface.
     armTo(ctx,sh,wall.hand,W?sleeve:shade(sleeve,.9),glove,3.5,false,[2.8,-1.5]);
   }
-  if (!casting && offFront) farArm(true);
+  if (!casting && offFront && !ctx.clay) farArm(true);
   if (!W && w.type === 'gauntlets') pauldron(ctx, chest, FEMALE ? 1.2 : 1.6, -12.2, 1);
-  if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY+(combatPose?.head||0)); hairOverHood(ctx, look,hairSway*.65); });
+  if (ctx.clay && !W) sprite.locks(ctx, headY + (combatPose?.head || 0), hairSway * .65);
+  else if (!W && head.kind === 'hood') headSpace(() => { ctx.translate(0, headY+(combatPose?.head||0)); hairOverHood(ctx, look,hairSway*.65); });
   ctx.restore();
   ctx.restore();
-  if (sp) spinRing(ctx, sx, y, w, spinK, sp, true, p.dir);               // front half of the ring, over the body
+  if (sp) spinRing(trail ? trail(true) : ctx, sx, y, w, spinK, sp, true, p.dir);               // front half of the ring, over the body
 }
 
 // the new melee weapons, drawn along the swing angle from the hand

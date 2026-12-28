@@ -42,6 +42,18 @@ try{
  }
  await page.evaluate(home=>{Date.now=window.__lairRealNow;delete window.__lairRealNow;window.soulHarvest.debug.loadMap(home);},home);
  console.log('ALL_SEVEN_DAILY_CHAMBER_RENDER_AUDIT');
+ // A map change drops keys held before it, but never one pressed right after it.
+ const mapKeys=await page.evaluate(async home=>{
+  const d=window.soulHarvest.debug,key=(type,code)=>document.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true}));
+  const frames=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  key('keydown','KeyA');await frames();const before=!!d.inputState.left;
+  d.loadMap('boss_lair');const cleared=!d.inputState.left;key('keydown','KeyD');await frames();
+  const kept=!!d.inputState.right,stale=!!d.inputState.left;
+  key('keyup','KeyA');key('keyup','KeyD');const released=!d.inputState.right;d.loadMap(home);
+  return {before,cleared,kept,stale,released};
+ },home);
+ assert.deepEqual(mapKeys,{before:true,cleared:true,kept:true,stale:false,released:true},'keys across a map change');
+ console.log('MAP_CHANGE_INPUT held keys dropped, new presses kept');
  // Reproduce the reported running -> icon strip -> release -> close sequence.
  for(const code of ['KeyD','KeyA']){
   await page.keyboard.down(code);await page.waitForFunction(code=>!!window.soulHarvest.debug.inputState[code==='KeyD'?'right':'left'],code);
@@ -148,7 +160,13 @@ try{
  assert.ok(paths.includes('sanc1|sanc3')&&paths.includes('sanc1|sanc3|shortcut'));
  await mapDialog.locator('[data-area="crypt2"]').dispatchEvent('click');
  await page.waitForFunction(()=>document.querySelector('.wm-exits-head b')?.textContent==='Bone Pit');
- await mapDialog.getByRole('button',{name:'Direct paths only',exact:true}).click();
+ // The filtered map is refitted in the same step, never shown at the previous zoom first.
+ const refit=await mapDialog.getByRole('button',{name:'Direct paths only',exact:true}).evaluate(async button=>{
+  const width=()=>Number(document.querySelector('.wm-svg').getAttribute('width'));
+  button.click();await 0;await 0;const first=width();
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return {first,settled:width()};
+ });
+ assert.ok(Math.abs(refit.first-refit.settled)<1,'map refit '+JSON.stringify(refit));
  assert.deepEqual((await mapDialog.locator('[data-area]').evaluateAll(rows=>rows.map(r=>r.dataset.area))).sort(),['crypt1','crypt2','crypt_sentinel','swamp1']);
  // Zoom out, zoom in, fit all areas, and confirm every real door side from the SVG.
  const mapSvg=mapDialog.locator('.wm-svg');
@@ -206,4 +224,8 @@ try{
  await page.getByRole('heading',{name:'Main menu',exact:true}).waitFor();
  assert.deepEqual(errors,[],'refresh and session menu runtime errors');
  console.log('Guest refresh resumes gameplay and explicit menu exit works');
+}catch(error){
+ // CI job logs need a sign-in; an annotation shows which check failed on the public run page.
+ if(process.env.GITHUB_ACTIONS)console.log('::error title=browserStartup::'+String(error.stack||error).slice(0,1500).replace(/%/g,'%25').replace(/\r?\n/g,'%0A'));
+ throw error;
 }finally{if(page)await page.screenshot({path:'browser-startup.png'}).catch(()=>{});await browser.close();}

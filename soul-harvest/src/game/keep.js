@@ -65,8 +65,12 @@ const perf = { frames: 0, acc: 0, fps: 0, work: 0, worst: 0, worstShown: 0, t0: 
 const STEP = 1000 / 60;
 let acc = 0, networkPaused = false, inputMap=null;
 const visualBudget=createVisualBudget();
+// Drop held keys the moment a map loads. Waiting for the next frame also wiped keys
+// pressed after the load, and key repeat never re-arms them, so the hero stood still.
+function syncInputMap(){if(inputMap!==world.mapId){inputMap=world.mapId;clearHeld();}}
+S.onMapChange=syncInputMap;
 function simulate(dt) {
-  if(inputMap!==world.mapId){inputMap=world.mapId;clearHeld();}
+  syncInputMap();
   // Network confirmation can pause combat immediately after map load, never the fade-out.
   if(networkPaused){finishLoadedTransition(dt);return;}
   if (S.gamePaused || S.armoryOpen || S.focusLost) return;
@@ -157,7 +161,7 @@ export function startKeep({ canvas, loadout, onArmoryKey, onWorldUI, onEscape, o
   };
   S.openWorldUI = onWorldUI || null; S.onEscape = onEscape || null;
   restart();
-  return { partyPose,setPartyPeers,setViewWidth(w) { setVW(w); updateCam(); }, step, applyLoadout, setArmoryOpen, setNetworkPaused, setPanelInputBlocked, stopUIInput, restart, press, release, clearHeld, setBinds, getSkills, setEquip, cycleEquip, simulate,
+  return { partyPose,setPartyPeers,setViewWidth(w) { setVW(w); updateCam(); }, visualTier: () => S.visualTier, step, applyLoadout, setArmoryOpen, setNetworkPaused, setPanelInputBlocked, stopUIInput, restart, press, release, clearHeld, setBinds, getSkills, setEquip, cycleEquip, simulate,
     world: { adminInfo, adminSetClass, adminResetTree, adminGiveSP, adminSetAttr, adminGiveAP, adminResetAttrs, leaveUnavailableLair, practiceInfo, enterPractice, exitPractice, fusionInfo, fuseSoul, evolutionInfo, chooseEvolution, achievementInfo, equipTitle, labInfo,labEquip,labTargets,labToggleProtection,info: () => ({ map: world.mapId, gold: world.prog.gold, owned: ownedGear(), waystones: [...world.prog.waystones] }), shopInfo, buy, travelInfo, travelTo, ownedGear, gearSource, mapInfo, adventures, questInfo, questAccept, questTurnIn, questList, attrInfo, allocateAP, spendAP, resetAP, inventory, equipmentSetInfo, assignOtherEquipmentSet, switchEquipmentSet, stashInfo, moveStash, claimPendingReward, equipItem, unequipSlot, salvageItem, salvageItems, socketGem, unsocketGem, infuseGem, infuseWeapon, loadAmmo, craftInfo, craftItem, fuseGems, forgeItem, treeInfo, pickClass, learnNode, resetTree, passiveInfo, setPassive, masteryInfo, weaponSoulInfo, previewSocket, save, exportSave, importSave, storyInfo, storySeen, trackInfo, setTrack, defenseInfo, setDefense, guideOn: v => { if (v !== undefined) { world.prog.guide = v; save(); } return world.prog.guide !== false; } },
     debug: { game, player, get inputState(){return {...held,blocked:S.uiInputBlocked};}, soldiers, ET, Enemy, get GROUND() { return GROUND; }, SOULS, soulInv, soulOrbs, fxs, BOSS_TYPE, BOSSES, enemyShots, meleeDamage, world, loadMap, platforms, get clash() { return S.clash; }, rollItem, rollGem, wshots, ammo, masteryFx, get kit() { return S.kit; } } };
 }

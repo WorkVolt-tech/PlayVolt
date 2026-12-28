@@ -20,7 +20,7 @@ test('projectiles disappear at the matching snapshot, not prematurely',()=>{
 });
 
 import {createPlungePlayback,drawPlungeShock} from '../src/game/combat/plungeVisual.js';
-import {sanitizeArt,sanitizeArtList,ART_LIMIT} from '../src/game/partyArtRules.js';
+import {sanitizeArt,sanitizeArtList,ART_LIMIT,pickArts} from '../src/game/partyArtRules.js';
 import {drawConfirmedArt} from '../src/game/combat/artVisuals.js';
 test('landing survives a missed snapshot, plays once and expires without duplicate impact',()=>{
  const p=createPlungePlayback(),impact={kind:'plunge',id:'sender:1',x:200,y:300,age:400};
@@ -36,15 +36,23 @@ test('local and remote stomp share original expanding shockwave geometry',()=>{
  drawPlungeShock(c,100,250,320);drawPlungeShock(c,100,250,160);drawPlungeShock(c,100,250,0);
  assert.equal(c.strokeStyle,'#ffbb55');assert.deepEqual(calls.map(v=>v.slice(0,4)),[[100,250,20,6],[100,250,65,13]]);
 });
-test('all seven class weapon-art primitives remain safe and drawable',()=>{
- const base={id:1,x:100,y:200,t:30,ms:320,col:'#ffbb55',dir:1,R:70,w:5,a0:-1,a1:1,flat:.4,len:200,x0:100,y0:200,x1:250,y1:210};
- const kinds=['slash','thrust','ring','tracer','whip','pinwheel','nova'];
+test('all class weapon-art primitives remain safe and drawable',()=>{
+ const base={id:1,x:100,y:200,t:30,ms:320,col:'#ffbb55',dir:1,R:70,w:5,a0:-1,a1:1,flat:.4,len:200,seed:1.5,x0:100,y0:200,x1:250,y1:210};
+ const kinds=['slash','thrust','ring','tracer','whip','pinwheel','nova','spark'];
  const calls=[];const c=new Proxy({}, {get:(o,k)=>o[k]||((...v)=>{assert.ok(v.every(Number.isFinite));calls.push(k);})});
  for(const [i,kind] of kinds.entries()){const art=sanitizeArt({...base,id:i,kind});assert.ok(art,kind);drawConfirmedArt(c,art);}
  assert.ok(calls.includes('ellipse'));assert.ok(calls.includes('quadraticCurveTo'));assert.ok(calls.includes('lineTo'));
  assert.equal(sanitizeArt({...base,kind:'slash',R:Infinity}),null);
  assert.equal(sanitizeArt({...base,kind:'unknown'}),null);
  assert.equal(sanitizeArtList(Array.from({length:30},(_,id)=>({...base,kind:'ring',id}))).length,ART_LIMIT);
+});
+
+test('slash is visible on its first frame and sparks never displace skill shapes',()=>{
+ const strokes=[];const c=new Proxy({}, {get:(o,k)=>o[k]||((...v)=>{if(k==='arc')strokes.push(v);})});
+ for(const dir of [-1,1])drawConfirmedArt(c,{kind:'slash',x:100,y:200,t:0,ms:240,col:'#ffbb55',dir,R:70,w:5,a0:-1,a1:1});
+ assert.ok(strokes.some(v=>v[2]===70&&v[4]-v[3]>.1));
+ const rows=[...Array.from({length:12},(_,id)=>({id,kind:'spark'})),{id:20,kind:'slash'},{id:21,kind:'ring'}],picked=pickArts(rows);
+ assert.equal(picked.length,ART_LIMIT);assert.deepEqual(picked.slice(0,2).map(o=>o.kind),['slash','ring']);
 });
 
 import {createVisualPlayback,captureVisualEvents,emitVisual,withPlayerVisuals,recordParticle,validateVisual} from '../src/game/combat/visualEvents.js';

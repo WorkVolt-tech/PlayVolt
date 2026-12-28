@@ -20,6 +20,7 @@ export const ARTS = {
 };
 
 const noop=()=>{};
+import {drawConfirmedArt} from './artVisuals.js';
 export function createWeaponArtRules({player,weaponType,family,ks=()=>({}),targets,schedule,addFx,missile,knock,ammoHit,classSoul,ctx=null,shake={t:0},addPart=noop,floatTxt=noop,worldToScreen=x=>x,glow=noop,random=Math.random,active=()=>!player.dead&&player.connected!==false,isCurrent=e=>!e.dead&&!e.hidden,ghost=g=>player.ghosts.push(g)}){
 const artReach=()=>(ARTS[weaponType()]||ARTS.sword).reach;
 // ── helpers ──
@@ -32,20 +33,15 @@ const closestTo = (list, x) => list.slice().sort((a, b) => Math.abs(a.wx - x) - 
 function hasTarget(mode, R) { const x = player.x, y = player.y; return mode === 'area' ? around(x, y, R || 160).length > 0 : ahead(x, y, player.dir, artReach(), 110).length > 0; }
 
 function fx(ms, draw,visual=null) { addFx({ t: 0,visual:visual?{...visual,ms}:null, update(dt) { this.t += dt; return this.t < ms; }, draw() { draw(this.t / ms); } }); }
-function slash(x, y, dir, R, col, a0 = -1.1, a1 = 1.0, ms = 240, w = 6) {
-  fx(ms, k => { const sx = worldToScreen(x); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = w * (1 - k * .5);
-    ctx.beginPath(); if (dir > 0) ctx.arc(sx, y, R, a0, a1); else ctx.arc(sx, y, R, Math.PI - a1, Math.PI - a0); ctx.stroke(); ctx.restore(); },{kind:'slash',x,y,dir,R,col,a0,a1,w});
-}
-function thrust(x, y, dir, len, col, ms = 200) {
-  fx(ms, k => { const sx = worldToScreen(x), e = len * Math.min(1, k * 3); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx + dir * e, y); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(sx + dir * (e + 10), y); ctx.lineTo(sx + dir * e, y - 5); ctx.lineTo(sx + dir * e, y + 5); ctx.fill(); ctx.restore(); },{kind:'thrust',x,y,dir,len,col});
-}
-function ringFx(x, y, R, col, ms = 360, flat = .4) {
-  fx(ms, k => { const sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 5 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(sx, y, 8 + k * R, (8 + k * R) * flat, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); },{kind:'ring',x,y,R,col,flat});
-}
-function tracer(x0, y0, x1, y1, col, ms = 110) {
-  fx(ms, k => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(worldToScreen(x0), y0); ctx.lineTo(worldToScreen(x1), y1); ctx.stroke(); ctx.restore(); },{kind:'tracer',x0,y0,x1,y1,col});
-  addPart(x0, y0, '#fff2b0', 2, 2);
+const drawArt = v => fx(v.ms, k => drawConfirmedArt(ctx, { ...v, t: k * v.ms }, worldToScreen), v);
+function slash(x, y, dir, R, col, a0 = -1.1, a1 = 1.0, ms = 240, w = 6) { drawArt({ kind: 'slash', x, y, dir, R, col, a0, a1, w, ms }); }
+function thrust(x, y, dir, len, col, ms = 200) { drawArt({ kind: 'thrust', x, y, dir, len, col, ms }); }
+function ringFx(x, y, R, col, ms = 360, flat = .4) { drawArt({ kind: 'ring', x, y, R, col, flat, ms }); }
+function tracer(x0, y0, x1, y1, col, ms = 110) { drawArt({ kind: 'tracer', x: x0, y: y0, x0, y0, x1, y1, col, ms }); addPart(x0, y0, '#fff2b0', 2, 2); }
+// impact spark where a skill connects: white star, coloured rays thrown away from the caster
+function hitSpark(x, y, col, dir) {
+  if (!ctx) return;
+  drawArt({ kind: 'spark', x, y, col, dir, seed: Math.floor(random() * 6283) / 1000, ms: 170 });
 }
 // a projectile drawn as an arrow, bolt, bullet, rocket, orb, axe or spark
 function shot(o) {
@@ -54,19 +50,55 @@ function shot(o) {
     impact(m, e) { if (!e) { if (o.end && !m.ended) { m.ended = true; o.end(m.wx, m.y); } return; } o.hit(e, m); if (--m.left <= 0) { m.life = 0; if (o.end && !m.ended) { m.ended = true; o.end(m.wx, m.y); } } },
     draw() { drawShot(this, o.kind, o.col); } });
 }
+function trailRibbon(m, col, w, fade = 1) {
+  const tr = m.trail || []; if (tr.length < 2) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.strokeStyle = col;
+  for (let i = 1; i < tr.length; i++) { const u = i / tr.length; ctx.globalAlpha = .5 * u * fade; ctx.lineWidth = Math.max(.5, w * u);
+    ctx.beginPath(); ctx.moveTo(worldToScreen(tr[i - 1][0]), tr[i - 1][1]); ctx.lineTo(worldToScreen(tr[i][0]), tr[i][1]); ctx.stroke(); }
+  const l = tr[tr.length - 1]; ctx.globalAlpha = .6 * fade; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(worldToScreen(l[0]), l[1]); ctx.lineTo(worldToScreen(m.wx), m.y); ctx.stroke(); ctx.restore();
+}
 function drawShot(m, kind, col) {
-  const sx = worldToScreen(m.wx), a = Math.atan2(m.vy, m.vx);
-  ctx.save(); ctx.translate(sx, m.y);
-  if (kind === 'axe') { ctx.rotate(m.t * .03); ctx.fillStyle = '#9aa0aa'; ctx.fillRect(-1.5, -9, 3, 18); ctx.fillStyle = '#d8dde4'; ctx.beginPath(); ctx.moveTo(1, -9); ctx.quadraticCurveTo(10, -4, 1, 1); ctx.fill(); ctx.restore(); glow(sx, m.y, col, 10, .35); return; }
-  if (kind === 'orb' || kind === 'spark') { ctx.restore(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(sx, m.y, col, kind === 'orb' ? 16 : 8, .7); glow(sx, m.y, '#ffffff', kind === 'orb' ? 6 : 3, .9); ctx.restore(); return; }
-  ctx.rotate(a);
-  if (kind === 'arrow' || kind === 'bolt') { ctx.strokeStyle = '#c8a878'; ctx.lineWidth = kind === 'bolt' ? 2.5 : 1.5; ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(6, 0); ctx.stroke(); ctx.fillStyle = '#e8ecf0'; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(5, -3); ctx.lineTo(5, 3); ctx.fill(); }
-  else if (kind === 'rocket') { ctx.fillStyle = '#6a7a5a'; ctx.fillRect(-10, -3, 16, 6); ctx.fillStyle = '#c84a2a'; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(6, -3); ctx.lineTo(6, 3); ctx.fill(); ctx.restore(); glow(sx - Math.cos(a) * 12, m.y - Math.sin(a) * 12, '#ffaa33', 8, .8); return; }
-  else { ctx.fillStyle = '#fff2b0'; ctx.fillRect(-6, -1, 10, 2); }
-  ctx.restore(); glow(sx, m.y, col, 6, .45);
+  const sx = worldToScreen(m.wx), a = Math.atan2(m.vy, m.vx), t = m.t || 0;
+  if (kind === 'axe') {   // spinning hatchet with motion-blur ghosts
+    trailRibbon(m, col, 6, .7); const spin = t * .03;
+    for (let g = 3; g >= 0; g--) { ctx.save(); ctx.translate(sx, m.y); ctx.rotate(spin - g * .45); ctx.globalAlpha = g ? .18 * (4 - g) / 3 : 1;
+      ctx.fillStyle = '#7a5a3a'; ctx.fillRect(-1.5, -10, 3, 20); ctx.fillStyle = g ? col : '#d8dde4'; ctx.beginPath(); ctx.moveTo(1, -10); ctx.quadraticCurveTo(12, -5, 1, 2); ctx.fill();
+      if (!g) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(4, -8); ctx.quadraticCurveTo(10, -5, 4, 0); ctx.stroke(); } ctx.restore(); }
+    glow(sx, m.y, col, 14, .4); return;
+  }
+  if (kind === 'orb') {   // pulsing core with orbiting motes
+    trailRibbon(m, col, 10, .8); const pulse = 1 + .18 * Math.sin(t * .025);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(sx, m.y, col, 20 * pulse, .7); glow(sx, m.y, '#ffffff', 6 * pulse, .95);
+    ctx.fillStyle = col; for (let i = 0; i < 3; i++) { const q = t * .012 + i * 2.094; ctx.globalAlpha = .9; ctx.beginPath(); ctx.arc(sx + Math.cos(q) * 13, m.y + Math.sin(q) * 6, 2, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore(); return;
+  }
+  if (kind === 'spark') {   // flickering four-point star
+    trailRibbon(m, col, 4, 1); const f = .8 + .35 * Math.sin(t * .06), r = 7 * f;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(sx, m.y, col, 11, .7); ctx.translate(sx, m.y); ctx.rotate(t * .01); ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, rr = i % 2 ? r * .3 : r; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(q) * rr, Math.sin(q) * rr); } ctx.closePath(); ctx.fill(); ctx.restore(); return;
+  }
+  if (kind === 'rocket') {   // body, fins, flickering exhaust and smoke
+    const tr = m.trail || []; ctx.save(); ctx.fillStyle = '#8a8a8a';
+    tr.forEach((p, i) => { const u = i / Math.max(1, tr.length); ctx.globalAlpha = .25 * u; ctx.beginPath(); ctx.arc(worldToScreen(p[0]), p[1] + (1 - u) * -4, 3 + (1 - u) * 6, 0, Math.PI * 2); ctx.fill(); });
+    ctx.restore(); ctx.save(); ctx.translate(sx, m.y); ctx.rotate(a);
+    const fl = 10 + 6 * Math.abs(Math.sin(t * .09)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#ffaa33'; ctx.beginPath(); ctx.moveTo(-10, -3); ctx.lineTo(-10 - fl, 0); ctx.lineTo(-10, 3); ctx.fill();
+    ctx.fillStyle = '#fff2b0'; ctx.beginPath(); ctx.moveTo(-10, -1.5); ctx.lineTo(-10 - fl * .5, 0); ctx.lineTo(-10, 1.5); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#6a7a5a'; ctx.fillRect(-10, -3, 16, 6); ctx.fillStyle = '#4a5a3a'; ctx.beginPath(); ctx.moveTo(-10, -3); ctx.lineTo(-13, -7); ctx.lineTo(-6, -3); ctx.moveTo(-10, 3); ctx.lineTo(-13, 7); ctx.lineTo(-6, 3); ctx.fill();
+    ctx.fillStyle = '#c84a2a'; ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(6, -3); ctx.lineTo(6, 3); ctx.fill(); ctx.restore();
+    glow(sx - Math.cos(a) * 16, m.y - Math.sin(a) * 16, '#ffaa33', 12, .8); return;
+  }
+  if (kind === 'arrow' || kind === 'bolt') {   // shaft, fletching and a glowing head
+    trailRibbon(m, col, kind === 'bolt' ? 4 : 3, .9); const bolt = kind === 'bolt';
+    ctx.save(); ctx.translate(sx, m.y); ctx.rotate(a); ctx.strokeStyle = '#c8a878'; ctx.lineWidth = bolt ? 2.5 : 1.5; ctx.beginPath(); ctx.moveTo(bolt ? -10 : -14, 0); ctx.lineTo(6, 0); ctx.stroke();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-18, -4); ctx.lineTo(-10, 0); ctx.lineTo(-18, 4); ctx.fill();
+    ctx.fillStyle = '#e8ecf0'; ctx.beginPath(); ctx.moveTo(bolt ? 12 : 10, 0); ctx.lineTo(5, bolt ? -4 : -3); ctx.lineTo(5, bolt ? 4 : 3); ctx.fill(); ctx.restore();
+    glow(sx + Math.cos(a) * 8, m.y + Math.sin(a) * 8, col, bolt ? 9 : 7, .6); return;
+  }
+  trailRibbon(m, '#fff2b0', 2.5, 1);   // bullet
+  ctx.save(); ctx.translate(sx, m.y); ctx.rotate(a); ctx.fillStyle = '#fff2b0'; ctx.fillRect(-8, -1, 12, 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(1, -1.5, 4, 3); ctx.restore(); glow(sx, m.y, col, 7, .5);
 }
 function blast(x, y, R, col, cb) {
-  ringFx(x, y, R, col, 380, .55); shake.t = Math.max(shake.t, 6); addPart(x, y, col, 16, 6); addPart(x, y, '#5a5a5a', 8, 3);
+  ringFx(x, y, R, col, 380, .55); drawArt({ kind: 'nova', x, y, col, ms: 300 }); shake.t = Math.max(shake.t, 6); addPart(x, y, col, 16, 6); addPart(x, y, '#5a5a5a', 8, 3);
   for (const e of around(x, y, R, R * .7)) cb(e, Math.hypot(e.wx - x, e.y - y) < R * .45 ? 1 : .7);
 }
 const later = (ms, fn) => schedule(ms,()=>{if(active())fn();});
@@ -88,8 +120,7 @@ const STRIKE = {
       hit() {} }); },
   gauntlets(c, x, y, d) { [.35, .35, .5].forEach((m, i) => later(i * 110, () => { const px = player.x, dd = player.dir; addPart(px + dd * 34, player.y - 6, c.col, 4, 3);
     for (const e of ahead(px, player.y, dd, 95)) { c.hit(e, m, i === 2 ? 2 : 2); if (i === 2 && !e.isBoss) e.vy = Math.min(e.vy || 0, -6); } if (i === 2) slash(px + dd * 20, player.y, dd, 30, c.col, -2.2, -.4, 200, 5); })); },
-  whip(c, x, y, d) { fx(260, k => { const sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = c.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, y - 8);
-      ctx.quadraticCurveTo(sx + d * 110, y - 60 * (1 - k), sx + d * 225, y - 4); ctx.stroke(); ctx.restore(); },{kind:'whip',x,y,dir:d,col:c.col});
+  whip(c, x, y, d) { drawArt({ kind: 'whip', x, y, dir: d, col: c.col, ms: 260 });
     addPart(x + d * 220, y - 4, '#ffffff', 5, 4);
     for (const e of ahead(x, y, d, 230, 55)) { const far = (e.wx - x) * d > 140; c.hit(e, far ? 1.25 : .6, far ? 3 : 1); } },
   bow(c, x, y, d) { const t = closestTo(ahead(x, y, d, 520, 160), x)[0]; const tx = t ? t.wx : x + d * 220, ty = t ? t.y : y;
@@ -120,7 +151,7 @@ const AREA = {
   daggers(c, x, y, R) { const ts = closestTo(around(x, y, R * 1.2, 100), x).slice(0, 4); if (!ts.length) { slash(x, y, 1, 40, c.col, -Math.PI, Math.PI); return; }
     const x0 = player.x; ts.forEach((e, i) => later(i * 90, () => { if (!isCurrent(e)) return; ghost({ x: player.x, y: player.y, dir: player.dir, life: 10 }); player.x = e.wx - Math.sign(e.wx - x0 || 1) * 18; player.iframes = Math.max(player.iframes, 200); thrust(player.x, player.y - 4, Math.sign(e.wx - player.x) || 1, 30, c.col, 120); c.hit(e, .9, 2); }));
     later(ts.length * 90 + 40, () => { ghost({ x: player.x, y: player.y, dir: player.dir, life: 10 }); }); },
-  spear(c, x, y, R) { fx(320, k => { const sx = worldToScreen(x), a = k * Math.PI * 2; ctx.save(); ctx.globalAlpha = 1 - k * .7; ctx.strokeStyle = c.col; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx - Math.cos(a) * 90, y - Math.sin(a) * 30); ctx.lineTo(sx + Math.cos(a) * 90, y + Math.sin(a) * 30); ctx.stroke(); ctx.restore(); },{kind:'pinwheel',x,y,col:c.col});
+  spear(c, x, y, R) { drawArt({ kind: 'pinwheel', x, y, col: c.col, ms: 320 });
     for (const e of around(x, y, R * .7, 70)) c.hit(e, 1, 9); },
   axe(c, x, y, R) { const last = new Map();
     addFx({ t: 0, update(dt) { this.t += dt; for (let i = 0; i < 2; i++) { const a = this.t * .012 + i * Math.PI, ax = player.x + Math.cos(a) * 70, ay = player.y - 6 + Math.sin(a) * 26;
@@ -140,7 +171,7 @@ const AREA = {
   machinegun(c, x, y, R) { for (let i = 0; i < 12; i++) later(i * 50, () => { player.dir = i < 6 ? 1 : -1; gunShot(c, player.x, player.y, player.dir, .2, null, (random() - .5) * .14); }); },
   rifle(c, x, y, R) { [1, -1].forEach((d, k) => { for (let i = 0; i < 3; i++) later(k * 260 + i * 75, () => { player.dir = d; gunShot(c, player.x, player.y, d, .35, null, 0, 2); }); }); },
   bazooka(c, x, y, R) { player.vy = Math.min(player.vy, -9); player.onGround = false; blast(x, y + 10, R * 1.05 * radiusMul(), c.col, (e, m) => c.hit(e, 1.1 * m, 8)); addPart(x, y + 14, '#9a9a9a', 14, 5); },
-  staff(c, x, y, R) { ringFx(x, y, R * radiusMul(), c.col, 420, .55); fx(260, k => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(worldToScreen(x), y, c.col, 40 * (1 - k), .6); ctx.restore(); },{kind:'nova',x,y,col:c.col});
+  staff(c, x, y, R) { ringFx(x, y, R * radiusMul(), c.col, 420, .55); drawArt({ kind: 'nova', x, y, col: c.col, ms: 260 });
     for (const e of around(x, y, R * radiusMul(), 90)) c.hit(e, 1, 6); },
   wand(c, x, y, R) { const ts = closestTo(around(x, y, R * 1.6, 140), x).slice(0, 6);
     ts.forEach((e, i) => later(i * 60, () => { const d = Math.sign(e.wx - player.x) || 1; shot({ x: player.x + d * 12, y: player.y - 14, vx: d * 6, vy: -3, kind: 'spark', col: c.col, homing: .2, life: 1200, hit: f => c.hit(f, .8, 1) }); })); },
@@ -159,6 +190,7 @@ function art(o, run) {
     if (push && !e.isBoss) knock(e, Math.sign(e.wx - player.x) || player.dir, kb(push));
     if (load && got) ammoHit({ ammo: load }, e, got);          // special ammo rides on firearm arts
     if (!soulDone && got) { soulDone = true; classSoul(e, o.D * .3); }   // the weapon's infused soul, once per cast
+    if (got) hitSpark(e.wx, e.y - 8, o.col, Math.sign(e.wx - player.x) || player.dir);
     if (o.onHit) o.onHit(e, got, m);
     return got;
   } };
