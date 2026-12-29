@@ -43,7 +43,7 @@ A pack draws only the **body**: the athlete, his gear marks and the ball he carr
 
 ### `vectorPack` (default): today's look
 
-`src/art/vectorPack.ts` and `src/art/canvasVector.ts`. This is the overhead vector athlete drawn with Canvas 2D into one small texture per athlete (9 × 9 yards), redrawn each frame at screen resolution. It is a line-for-line port of `src/AthleteArt.tsx`: same path data, colours, stroke widths and shading gradients. The SVG gradients use bounding-box units; `bboxGradient` reproduces them exactly.
+`src/art/vectorPack.ts` and `src/art/canvasVector.ts`. This is the overhead vector athlete drawn with Canvas 2D into one small texture per athlete (9 × 9 yards), redrawn each frame at screen resolution. Since Step 128 the athlete's shapes come from `src/art/athleteShapes.ts`, one list of flat shapes that the SVG field (`src/AthleteArt.tsx`) and the Canvas pack both draw: change the art there only.
 
 ### `spriteSheetPack(manifest)`: drawn art, when it exists
 
@@ -80,5 +80,5 @@ Not covered yet: separate jersey-number or helmet-logo layers. Add those as extr
   - a play must run on Phaser with no page errors at no less than 75% of the SVG field's frame rate on the same machine (or 30 frames/s).
 
   Moving every athlete half a yard in Phaser fails it (3.1–3.7% around the players).
-- **`tests/athlete-art-browser.mjs`** draws 64 bodies sampled from real plays (every pose kind, QB throwing stages, jumps, carried balls, move scales, forward dives from launch to landing) both ways, at 24 and 64 px per yard: under 2% of each athlete's pixels may differ (all are 0.00% today). It fails when the athletes are turned 20°, when the home team wears the away colour, or when the gradient shading is reversed.
+- **`tests/athlete-art-browser.mjs`** draws 64 bodies sampled from real plays (every pose kind, QB throwing stages, jumps, carried balls, move scales, forward dives from launch to landing) both ways, at 24 and 64 px per yard: under 2% of each athlete's pixels may differ (all are 0.00% today). It fails when the athletes are turned 20°, when the home team wears the away colour.
 - **The other browser fixtures** (continuity, autoplay, delay of game) read the hidden DOM probe that the Phaser field keeps (`[data-athlete]` positions and the two marker `line`s). They pass on both renderers.

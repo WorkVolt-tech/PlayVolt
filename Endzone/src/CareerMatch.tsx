@@ -12,6 +12,7 @@ import {TICK_SECONDS} from '../shared/simulation';
 import {yardsToGo} from '../shared/football';
 import {practiceCopy,eventCopy,outcomeCopy,timeoutLine,packageLine,formationLine} from './practiceCopy';
 import {routeTrails,useRouteToggle} from './routeOverlay';
+import {useCloseUp,useMatchUniforms} from './matchLook';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
 import {usePlayContinuity} from './usePlayContinuity';
 export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';selection:CareerMatchSelection;accessToken:string;onBack:()=>void}){
@@ -114,7 +115,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  useEffect(()=>{if(autoAt===null||now<autoAt||inFlight.current)return;setAutoAt(Date.now()+3000);void choose('auto');},[now,autoAt]);// eslint-disable-line react-hooks/exhaustive-deps
  const engage=()=>setAutoAt(v=>v===null?null:Math.max(v,Date.now()+AUTO_COACH_ENGAGED_MS));
  const clock=remaining===null?null:autoAt===null?remaining:Math.min(remaining,Math.max(0,Math.ceil((autoAt-now)/1000)));
- const [routesOn,toggleRoutes]=useRouteToggle();
+ const [routesOn,toggleRoutes]=useRouteToggle(),[closeUp,toggleCloseUp]=useCloseUp(),uniforms=useMatchUniforms(state?.team,state?.opponentColor);
  const routes=routesOn&&replay&&frame===sampled?routeTrails(replay.replay.frames,replayTick):undefined;
  flow.show(frame);
  const display=playing&&replay?replay.before:match;
@@ -125,7 +126,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
   {state&&display&&frame?<div className="online-game">
    <div className="practice-score"><span>{selection.homeTeam} <b>{display.score.home}</b></span><span>{display.overtimePeriod?`OT${display.overtimePeriod}`:`Q${display.quarter}`} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {selection.awayTeam}</span></div>
    <div className="practice-status"><span>{fr?'Jeu':'Play'} {state.round} · {state.team===state.football.possession?p.offense:p.defense}</span><span>{p.down} {display.down} · {Math.ceil(yardsToGo(display))} {p.yard}{formationLine(lang,display,playing&&replay?replay.offenseFormation:state.team===state.football.possession?state.ownFormation??pending?.offenseFormation??(form.round===state.round?form.value:undefined):undefined)}{packageLine(lang,display,playing&&replay?replay.defensePackage:state.team!==state.football.possession?state.ownPackage??pending?.defensePackage??(pkg.round===state.round?pkg.value:undefined):undefined)}</span></div>
-   <Field frame={frame} match={nextSpot?.match??(playing&&replay?replay.before:display)} full={full} label={p.field} sponsors={state.sponsors} routes={routes}/>
+   <Field frame={frame} match={nextSpot?.match??(playing&&replay?replay.before:display)} full={full} label={p.field} sponsors={state.sponsors} routes={routes} uniforms={uniforms} close={closeUp}/>
    <div className="online-actions">
     <div className="practice-event" role="status">{playing?(event?eventCopy[lang][event.kind]:p.running):result?(result==='no-contest'?(fr?'Match sans résultat : effectifs insuffisants':'No contest: insufficient eligible players'):result==='overtime'?(fr?'Prolongation non activée':'Overtime not enabled'):result==='win'?(fr?'Victoire':'Victory'):result==='loss'?(fr?'Défaite':'Defeat'):(fr?'Égalité':'Tie')):state.ownChoice?(fr?'Choix verrouillé · attente':'Choice locked · waiting'):replay?outcomeCopy[lang][replay.after.outcome]+timeoutLine(lang,replay.after,p.home,p.away):p.ready}</div>
     {['roster-review','aborting'].includes(state.rewardState)&&<p role="alert">{fr?'Match suspendu : effectif médicalement insuffisant.':'Match suspended: insufficient medically eligible players.'}</p>}
@@ -159,7 +160,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
       <DisciplineDiscussion lang={lang} role="coach" matchId={id} noticeId={x.noticeId} thread={x.discussion} accessToken={async()=>token.current} onUpdate={discussion=>{const s=stateRef.current;if(s)apply({...s,athleteFeedback:s.athleteFeedback.map(v=>v.noticeId===x.noticeId?{...v,discussion}:v)});}}/>
      </div>)}
     </section>}
-    <div className="field-views"><button aria-pressed={autoCoach} onClick={()=>{rememberAutoCoach(!autoCoach);setAutoCoach(!autoCoach);}}>{fr?'Entraîneur auto : '+(autoCoach?'oui':'non'):'Auto coach: '+(autoCoach?'on':'off')}</button>{replay&&<button disabled={playing} onClick={()=>{setTick(()=>0);setPlaying(true);}}>{p.replay}</button>}<button onClick={toggleRoutes} aria-pressed={routesOn}>{p.routes}</button><button onClick={()=>setFull(v=>!v)}>{full?p.follow:p.full}</button></div>
+    <div className="field-views"><button aria-pressed={autoCoach} onClick={()=>{rememberAutoCoach(!autoCoach);setAutoCoach(!autoCoach);}}>{fr?'Entraîneur auto : '+(autoCoach?'oui':'non'):'Auto coach: '+(autoCoach?'on':'off')}</button>{replay&&<button disabled={playing} onClick={()=>{setTick(()=>0);setPlaying(true);}}>{p.replay}</button>}<button onClick={()=>{if(full)setFull(false);if(!full||!closeUp)toggleCloseUp();}} aria-pressed={closeUp&&!full}>{fr?'Gros plan':'Close-up'}</button><button onClick={toggleRoutes} aria-pressed={routesOn}>{p.routes}</button><button onClick={()=>setFull(v=>!v)}>{full?p.follow:p.full}</button></div>
    </div>
   </div>:<p role="status">{disabled?(fr?'Matchs de carrière non activés.':'Career matches are not activated yet.'):(fr?'Connexion au match…':'Connecting to match…')}</p>}
   {error&&!disabled&&<p role="alert">{error==='ROSTER_UNAVAILABLE'?(fr?'Effectif indisponible; résolution serveur requise.':'Roster unavailable; server resolution required.'):(fr?'Connexion ou demande non confirmée.':'Connection or request not confirmed.')}</p>}

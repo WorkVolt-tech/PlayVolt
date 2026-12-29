@@ -7,7 +7,9 @@ import type {PresentationFrame} from './playback';
 import {FIELD_WIDTH} from '../shared/simulation';
 import type {Match,Team} from '../shared/football';
 import {AthleteArt} from './AthleteArt';
-import {describeField,type AthleteSpec,type FieldScene,type Mark} from './fieldScene';
+import {BODY_SCALE} from './art/athleteShapes';
+import {numberColor} from '../shared/franchiseBranding';
+import {describeField,LABEL,type AthleteSpec,type FieldLook,type FieldScene,type Mark} from './fieldScene';
 
 export function GearMark({brand,x,y,size=.32}:{brand?:ManufacturerId;x:number;y:number;size?:number}){
  if(!brand||!Object.hasOwn(MANUFACTURER_MARKS,brand))return null;
@@ -23,10 +25,11 @@ function FootballGlyph({scale=1,flight=false}:{scale?:number;flight?:boolean}){
 }
 const lines=Array.from({length:21},(_,i)=>i*5);
 const hashes=Array.from({length:99},(_,i)=>i+1);
-const Rings=({a}:{a:AthleteSpec})=><>{a.follow&&<circle r="1.65" fill="none" stroke="#73eaff" strokeWidth=".32"/>}{a.carrier&&<circle r="1.35" fill="none" stroke="#fff06a" strokeWidth=".22"/>}</>;
-const Label=({a}:{a:AthleteSpec})=><text y="1.65" textAnchor="middle" fontSize=".83" fill="white" stroke="#092620" strokeWidth=".13" paintOrder="stroke" fontWeight="700">{a.role}</text>;
+const Rings=({a}:{a:AthleteSpec})=><>{a.follow&&<circle r="1.95" fill="none" stroke="#73eaff" strokeWidth=".32"/>}{a.carrier&&<circle r="1.65" fill="none" stroke="#fff06a" strokeWidth=".22"/>}</>;
+const Label=({a}:{a:AthleteSpec})=>!a.label?null:<text x={a.x} y={a.y+LABEL.y} textAnchor="middle" fontSize={LABEL.size} fill="white" stroke="#092620" strokeWidth=".2" paintOrder="stroke" fontWeight="700">{a.role}</text>;
 /** The athlete's body (art, gear marks, carried ball) in the frame of his position; art packs reproduce this. */
-export function AthleteBodySvg({a}:{a:AthleteSpec}){
+export function AthleteBodySvg({a}:{a:AthleteSpec}){return <g transform={`scale(${BODY_SCALE})`}><BodySvg a={a}/></g>;}
+function BodySvg({a}:{a:AthleteSpec}){
  if(a.kind==='carrier-dive')return <g transform={`rotate(${a.rotate}) scale(${a.scale})`}>
    <AthleteArt {...a.art}/>
    <M m={a.marks.helmet}/><M m={a.marks.jersey}/><M m={a.marks.sponsor}/>
@@ -53,39 +56,35 @@ export function AthleteBodySvg({a}:{a:AthleteSpec}){
 /** Step 95: draws one athlete from the scene description (the overhead vector art). */
 function AthleteSvg({a}:{a:AthleteSpec}){
  if(a.kind==='carrier-dive')return <g data-athlete={a.id} data-carrier-dive={a.land?'land':'launch'} transform={`translate(${a.x} ${a.y})`}>
-  <ellipse rx={1.05+.26*a.horizontal} ry=".69" fill="#092c20" opacity={a.land?.51:.41}/>
+  <ellipse rx={1.3+.32*a.horizontal} ry=".88" fill="#092c20" opacity={a.land?.51:.41}/>
   <Rings a={a}/>
   <AthleteBodySvg a={a}/>
-  <Label a={a}/>
  </g>;
  if(a.kind==='dive-catch')return <g data-athlete={a.id} transform={`translate(${a.x} ${a.y})`}>
-  <ellipse rx={1.07+.27*a.horizontal} ry=".70" fill="#092c20" opacity={.51-.18*a.lift}/>
+  <ellipse rx={1.32+.33*a.horizontal} ry=".9" fill="#092c20" opacity={.51-.18*a.lift}/>
   <Rings a={a}/>
   <AthleteBodySvg a={a}/>
-  <Label a={a}/>
  </g>;
  if(a.kind==='prone')return <g data-athlete={a.id} transform={`translate(${a.x} ${a.y})`}>
-  <ellipse rx="1.25" ry=".65" fill="#092c20" opacity=".48"/>
+  <ellipse rx="1.55" ry=".82" fill="#092c20" opacity=".48"/>
   <Rings a={a}/>
   <AthleteBodySvg a={a}/>
-  <Label a={a}/>
  </g>;
  return <g data-athlete={a.id} data-qb-motion={a.qbStage} transform={`translate(${a.x} ${a.y})`}>
-  <ellipse rx="1.05" ry=".75" fill="#092c20" opacity={a.jumping?.35:.55} transform="translate(.18 .22)"/>
+  <ellipse rx="1.3" ry=".98" fill="#092c20" opacity={a.jumping?.35:.55} transform="translate(.18 .22)"/>
   <Rings a={a}/>
   <AthleteBodySvg a={a}/>
-  {a.streaks&&<path d="M-1.3 -.65l-.35 -.23 M-1.4 0h-.4 M-1.3 .65l-.35 .23" stroke="#f4e4c0" strokeWidth=".18" opacity=".75"/>}
-  <Label a={a}/>
+  {a.streaks&&<path d="M-1.6 -.8l-.4 -.26 M-1.7 0h-.45 M-1.6 .8l-.4 .26" stroke="#f4e4c0" strokeWidth=".18" opacity=".75"/>}
  </g>;
 }
 /** The static field (turf, end zones, yard lines, numbers, sponsor boards); drawn under the markers and athletes. */
-export function FieldBackdrop({sponsors}:{sponsors:FieldScene['sponsors']}){
+export function FieldBackdrop({sponsors,endZones}:Pick<FieldScene,'sponsors'|'endZones'>){
  return <>
   <defs><pattern id="turf" width="10" height={FIELD_WIDTH} patternUnits="userSpaceOnUse"><rect width="10" height={FIELD_WIDTH} fill="#226347"/><rect width="5" height={FIELD_WIDTH} fill="#286d4b"/></pattern></defs>
   <rect x="-10" y="0" width="120" height={FIELD_WIDTH} fill="#102e29" stroke="#d0e7dc" strokeWidth=".25"/>
   <rect x="0" y="0" width="100" height={FIELD_WIDTH} fill="url(#turf)"/>
-  <rect x="-10" y="0" width="10" height={FIELD_WIDTH} fill="#134970"/><rect x="100" y="0" width="10" height={FIELD_WIDTH} fill="#792f42"/>
-  <g fill="#e9f6ff" fontSize="3.2" fontWeight="900" textAnchor="middle" letterSpacing=".7"><text transform={'translate(-5 '+FIELD_WIDTH/2+') rotate(-90)'}>ENDZONE</text><text transform={'translate(105 '+FIELD_WIDTH/2+') rotate(90)'}>ENDZONE</text></g>
+  <rect x="-10" y="0" width="10" height={FIELD_WIDTH} fill={endZones.home}/><rect x="100" y="0" width="10" height={FIELD_WIDTH} fill={endZones.away}/>
+  <g fontSize="3.2" fontWeight="900" textAnchor="middle" letterSpacing=".7"><text fill={numberColor(endZones.home)} transform={'translate(-5 '+FIELD_WIDTH/2+') rotate(-90)'}>ENDZONE</text><text fill={numberColor(endZones.away)} transform={'translate(105 '+FIELD_WIDTH/2+') rotate(90)'}>ENDZONE</text></g>
   {sponsors.map(({side,id,name})=>{
    const x=side==='home'?22:78;
    return <g key={side}>
@@ -111,24 +110,26 @@ function RoutesSvg({routes}:{routes:NonNullable<FieldScene['routes']>}){
 }
 /** The SVG renderer: draws a scene description. */
 export function FieldSvg({scene,label}:{scene:FieldScene;label:string}){
- const {left,length}=scene.camera,b=scene.ball;
- const viewBox=[left,-3,length,FIELD_WIDTH+6].join(' ');
+ const {left,length,top,height}=scene.camera,b=scene.ball;
+ const viewBox=[left,top,length,height].join(' ');
  return <svg className="endzone-field" role="img" aria-label={label} viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
-  <FieldBackdrop sponsors={scene.sponsors}/>
+  <FieldBackdrop sponsors={scene.sponsors} endZones={scene.endZones}/>
   <line x1={scene.lineOfScrimmage} x2={scene.lineOfScrimmage} y1="0" y2={FIELD_WIDTH} stroke="#4dd9ff" strokeWidth=".3" strokeDasharray="1 .6"/>
   <line x1={scene.lineToGain} x2={scene.lineToGain} y1="0" y2={FIELD_WIDTH} stroke="#ffda49" strokeWidth=".35"/>
   <rect x="0" y="0" width="100" height={FIELD_WIDTH} fill="none" stroke="#e8f9e8" strokeWidth=".28"/>
   {scene.routes&&<RoutesSvg routes={scene.routes}/>}
   {scene.athletes.map(a=><AthleteSvg key={a.id} a={a}/>)}
+  {/* Position labels above every body, so no one covers them. */}
+  <g>{scene.athletes.map(a=><Label key={a.id} a={a}/>)}</g>
   {b.shadow&&<ellipse cx={b.shadow.x} cy={b.shadow.y} rx={b.shadow.rx} ry={b.shadow.ry} fill="#102b1d" opacity={b.shadow.opacity}/>}
   {b.glyph&&<g transform={`translate(${b.glyph.x} ${b.glyph.y})`}><FootballGlyph scale={b.glyph.scale} flight={b.glyph.flight}/></g>}
   {b.loose&&<g><circle cx={b.loose.x} cy={b.loose.y} r={b.loose.r} fill="none" stroke="#ffcc55" strokeWidth=".24" strokeDasharray=".5 .3"/><text x={b.loose.x} y={b.loose.y-1.8} fontSize="1.1" fontWeight="bold" textAnchor="middle" fill="#fff2b3" stroke="#183128" strokeWidth=".14" paintOrder="stroke">!</text></g>}
  </svg>;
 }
 const PhaserField=lazy(()=>import('./phaser/PhaserField'));
-export function Field({frame,match,full,label,followKey,sponsors,routes}:{frame:PresentationFrame;match:Match;full:boolean;label:string;followKey?:string;sponsors?:Partial<Record<Team,ManufacturerId|null>>;routes?:RouteOverlay}){
+export function Field({frame,match,full,label,followKey,sponsors,routes,uniforms,close}:FieldLook&{frame:PresentationFrame;match:Match;full:boolean;label:string;followKey?:string;sponsors?:Partial<Record<Team,ManufacturerId|null>>;routes?:RouteOverlay}){
  const [renderer]=useState(chosenRenderer);
- const scene=describeField(frame,match,full,followKey,sponsors,routes);
+ const scene=describeField(frame,match,full,followKey,sponsors,routes,{uniforms,close});
  if(renderer==='phaser')return <Suspense fallback={<FieldSvg scene={scene} label={label}/>}><PhaserField scene={scene} label={label}/></Suspense>;
  return <FieldSvg scene={scene} label={label}/>;
 }

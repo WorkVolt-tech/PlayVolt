@@ -34,7 +34,7 @@ function check(m,at,{select=true}={}){
  assert.ok(m.wide<=m.vw,`${at}: page ${m.wide}px wide on a ${m.vw}px screen`);
  assert.ok(m.field&&m.field.top>=0&&m.field.bottom<=m.vh+.5&&m.field.left>=0&&m.field.right<=m.vw+.5&&m.field.h>=150,`${at}: field not fully on screen (${JSON.stringify(m.field)})`);
  if(select)assert.ok(m.select&&m.select.top>=0&&m.select.bottom<=m.vh,`${at}: Select at ${JSON.stringify(m.select)}`);
- assert.ok(m.views.length>=2&&m.views.every(v=>v.top>=0&&v.bottom<=m.vh&&v.right<=m.vw+.5),`${at}: Replay/Routes/Full field off screen (${JSON.stringify(m.views)})`);
+ assert.ok(m.views.length>=4&&m.views.every(v=>v.top>=0&&v.bottom<=m.vh&&v.right<=m.vw+.5),`${at}: Replay/Routes/Full field off screen (${JSON.stringify(m.views)})`);
 }
 async function resize(p,width,height){await p.setViewportSize({width,height});await p.waitForTimeout(250);}
 try{

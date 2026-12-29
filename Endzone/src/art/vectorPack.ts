@@ -9,6 +9,8 @@ import {drawAthleteBody} from './canvasVector';
 
 /** Yards covered by an athlete's body texture (reach, dives, jumps and scale included). */
 export const BODY_SPAN=9;
+/** Texture pixels per yard from which the makers' marks can be read. */
+export const MARKS_DENSITY=32;
 let serial=0;
 
 export const vectorPack:ArtPack={
@@ -32,7 +34,7 @@ export const vectorPack:ArtPack={
     const ctx=texture!.getContext(),px=texture!.width;
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,px,px);
     ctx.setTransform(density,0,0,density,px/2,px/2);
-    drawAthleteBody(ctx,a);
+    drawAthleteBody(ctx,a,density>=MARKS_DENSITY);
     texture!.refresh();
    },
    destroy(){image.destroy();if(texture)scene.textures.remove(texture);texture=null;},

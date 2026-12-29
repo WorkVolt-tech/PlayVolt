@@ -485,3 +485,8 @@
 
 ## Step 127 — tackles that reach
 - A ball carrier stays on his feet until the tackler actually gets to him, on normal plays and on kick returns. Before, he could drop with the nearest defender up to 3 yards away. Tackle chances are unchanged.
+
+## Step 128 — your colours, clearer players
+- New: your team plays in the colours and uniform style from Team identity: primary at home, away colour on the road, secondary as trim. Computer teams wear their own colour, and switch if it is too close to yours.
+- New: Close-up button in Career, Practice and Online.
+- Changed: redrawn players with bolder shapes and helmets; position labels no longer cover each other.

@@ -7,6 +7,7 @@ import {settle,yardsToGo,penaltyOptions,settlePenalty,opponent,type Settlement,t
 import {runClock} from '../shared/gameClock';
 import {exhibitionStart} from '../shared/exhibitionScenario';
 import {routeTrails,useRouteToggle} from './routeOverlay';
+import {useCloseUp} from './matchLook';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
 import {usePlayContinuity} from './usePlayContinuity';
 import {Field} from './Field';
@@ -71,7 +72,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const sampled=run?samplePresentationFrame(run.replay.frames,replayTick,run.replay.events):null;
  const frame=run?(flow.shiftFrame(tick)??(done?flow.reset??nextSpot?.frame:null)??sampled!):initialPresentationFrame(current);
  // Step 97: the route overlay shows only while the replay itself is on screen (not the walk back to the huddle).
- const [routesOn,toggleRoutes]=useRouteToggle();
+ const [routesOn,toggleRoutes]=useRouteToggle(),[closeUp,toggleCloseUp]=useCloseUp();
  const routes=routesOn&&run&&frame===sampled?routeTrails(run.replay.frames,replayTick):undefined;
  flow.show(frame);
  const penalty=run?.replay.result.kind==='penalty'?run.replay.result:null;
@@ -115,12 +116,12 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
   return()=>{clearInterval(timer);deadline.current=null;};
  },[locked,seriesEnded,display.playNumber,autoplay]);
  return <div className="practice">
-  <div className="practice-heading"><button onClick={onBack}>{t.back}</button><strong>{t.title}</strong><span className="field-views"><button onClick={toggleRoutes} aria-pressed={routesOn}>{t.routes}</button><button onClick={()=>setFull(v=>!v)} aria-pressed={full}>{full?t.follow:t.full}</button></span></div>
+  <div className="practice-heading"><button onClick={onBack}>{t.back}</button><strong>{t.title}</strong><span className="field-views"><button onClick={()=>{if(full)setFull(false);if(!full||!closeUp)toggleCloseUp();}} aria-pressed={closeUp&&!full}>{lang==='fr'?'Gros plan':'Close-up'}</button><button onClick={toggleRoutes} aria-pressed={routesOn}>{t.routes}</button><button onClick={()=>setFull(v=>!v)} aria-pressed={full}>{full?t.follow:t.full}</button></span></div>
   <div className="practice-score"><span>{t.home} <b>{display.score.home}</b></span><span>{periodLabel(display)} {Math.floor(display.seconds/60)}:{String(display.seconds%60).padStart(2,'0')}</span><span><b>{display.score.away}</b> {t.away}</span></div>
   <div className="practice-status practice-down"><span>{t.down} {display.down} · {t.toGo} {Math.ceil(yardsToGo(display))}{formationLine(lang,display,run&&!done?run.offenseFormation:display===board?mine.offenseFormation:undefined)}{packageLine(lang,display,run&&!done?run.defensePackage:display===board?mine.defensePackage:undefined)}</span><span>{t.ball} {Math.round(display.ball)} {t.yard}</span></div>
   {/* Owner report 2026-12-21: once the play is over (and no penalty decision is pending) the line of scrimmage and the
       first-down line move to the new spot with the ball, during the huddle — not at the next snap. */}
-  <Field frame={frame} match={nextSpot?.match??(run?(done&&!pendingPenalty?run.settlement.match:run.before):current)} full={full} label={t.field} routes={routes}/>
+  <Field frame={frame} match={nextSpot?.match??(run?(done&&!pendingPenalty?run.settlement.match:run.before):current)} full={full} label={t.field} routes={routes} close={closeUp}/>
   {/* Step 98: the side panel. Invisible in portrait (display:contents); in landscape it sits beside the field and only
       the play picker scrolls, so Run play stays on screen. */}
   <div className="practice-side">

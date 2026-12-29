@@ -144,6 +144,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 5
         run: node tests/career-replay-browser.mjs
+      - name: Team identity colours on the field and close-up camera
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 4
+        run: node tests/team-colors-browser.mjs
       - name: Defensive coach picks the personnel package (Practice and Online, local room server)
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 5

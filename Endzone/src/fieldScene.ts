@@ -10,26 +10,17 @@ import {ballPerspective} from './ballPerspective';
 import type {PresentationFrame} from './playback';
 import {FIELD_WIDTH,FORWARD_DIVE_TICKS} from '../shared/simulation';
 import {direction,type Match,type Team} from '../shared/football';
-import {cameraCenter,playerKey} from './watchCamera';
+import {cameraCenter,cameraTarget,playerKey} from './watchCamera';
+import {DEFAULT_UNIFORMS,type Uniform,type Uniforms} from '../shared/teamUniform';
 import type {RouteOverlay} from './routeOverlay';
 import {quarterbackPocketPose,quarterbackThrowPose,quarterbackReleasePoint} from './quarterbackMotion';
 import {facingAngle,blockLimbs,carrierDivePose,diveCatchPose,runLimbs,skinForPlayer,swimLimbs,type ArmPose,type LegPose,type XY} from './athleteMotion';
 
-/**
- * Step 126 (owner report 2026-12-29: uniforms kept changing, and teammates seemed to tackle each other): the jersey,
- * helmet and pants belong to the team. Every athlete's own gear has its maker's colour, so both teams wore the same grey
- * jerseys during a play and their team colours only in the huddle. Personal gear still shows on the gloves, cleats,
- * visor, pads and sleeve, and as the maker's mark.
- */
-export const TEAM_UNIFORM:Record<Team,{jersey:string;helmet:string;pants:string}>={
- home:{jersey:'#245dc6',helmet:'#20334e',pants:'#d8e0e8'},
- away:{jersey:'#c52e3b',helmet:'#5e1720',pants:'#efe3d6'},
-};
 /** Everything the overhead athlete art needs for one pose (body-local yards, x forward). */
-export type ArtPose={home:boolean;big:boolean;gear:GearAppearance;skin:string;arms:ArmPose[];legs:LegPose[];head:XY;shoulderX:number;hipX:number;horizontal:number;handOpen:boolean;headRotation?:number};
+export type ArtPose={home:boolean;big:boolean;gear:GearAppearance;skin:string;arms:ArmPose[];legs:LegPose[];head:XY;shoulderX:number;hipX:number;horizontal:number;handOpen:boolean;headRotation?:number;uniform:Pick<Uniform,'trim'|'style'|'edge'>};
 /** A manufacturer mark on the helmet, jersey or sleeve (body-local yards; size undefined = default). */
 export type Mark={brand?:ManufacturerId;x:number;y:number;size?:number};
-type Base={id:string;x:number;y:number;team:Team;role:string;follow:boolean;carrier:boolean;art:ArtPose;marks:{helmet:Mark;jersey:Mark;sponsor:Mark}};
+type Base={id:string;x:number;y:number;team:Team;role:string;follow:boolean;carrier:boolean;/** Step 128: false when his position label would cover another one. */label:boolean;art:ArtPose;marks:{helmet:Mark;jersey:Mark;sponsor:Mark}};
 /** One athlete. `kind` says which silhouette family the pose belongs to; `rotate` is his facing in degrees. */
 export type AthleteSpec=
  |Base&{kind:'carrier-dive';land:boolean;horizontal:number;rotate:number;scale:number;ball?:{x:number;y:number}}
@@ -38,8 +29,10 @@ export type AthleteSpec=
  |Base&{kind:'upright';jumping:boolean;lift:number;rotate:number;scale:number|string;qbStage?:string;helmetRotation?:{deg:number;x:number;y:number};ball?:{x:number;y:number;rotate:number};streaks:boolean};
 export type FreeBall={shadow?:{x:number;y:number;rx:number;ry:number;opacity:number};glyph?:{x:number;y:number;scale:number;flight:boolean};loose?:{x:number;y:number;r:number}};
 export type FieldScene={
- /** Visible window in field yards: x from `left`, `length` long; y from −3 to FIELD_WIDTH+3. */
- camera:{left:number;length:number};
+ /** Visible window in field yards: x from `left`, `length` long; y from `top`, `height` wide. */
+ camera:{left:number;length:number;top:number;height:number};
+ /** Step 128: end zone colours (each side's helmet colour). */
+ endZones:Record<Team,string>;
  lineOfScrimmage:number;lineToGain:number;
  sponsors:{side:Team;id:ManufacturerId;name:string}[];
  athletes:AthleteSpec[];
@@ -48,9 +41,15 @@ export type FieldScene={
  routes?:RouteOverlay;
 };
 
-export function describeField(frame:PresentationFrame,match:Match,full:boolean,followKey?:string,sponsors?:Partial<Record<Team,ManufacturerId|null>>,routes?:RouteOverlay):FieldScene{
- const length=full?120:62,center=cameraCenter(frame,full,followKey);
- const left=full?-10:center-length/2;
+/** Step 128: how the match looks on this screen: team uniforms and the close-up camera. */
+export type FieldLook={uniforms?:Uniforms;close?:boolean};
+export const CLOSE_UP=.55;
+export function describeField(frame:PresentationFrame,match:Match,full:boolean,followKey?:string,sponsors?:Partial<Record<Team,ManufacturerId|null>>,routes?:RouteOverlay,look:FieldLook={}):FieldScene{
+ const uniforms=look.uniforms??DEFAULT_UNIFORMS,close=!full&&!!look.close;
+ // Step 128: the close-up shows the same shape of window at CLOSE_UP of the size, following the ball both ways.
+ const length=full?120:close?62*CLOSE_UP:62,height=(FIELD_WIDTH+6)*(close?CLOSE_UP:1),target=cameraTarget(frame,followKey)??frame.ball;
+ const left=full?-10:close?Math.max(-10,Math.min(110-length,target.x-length/2)):cameraCenter(frame,full,followKey)-length/2;
+ const top=close?Math.max(-3,Math.min(FIELD_WIDTH+3-height,target.y-height/2)):-3;
  const ballView=ballPerspective(frame.ball);
  // At release the drawn ball starts at the actual throwing hand, then
  // immediately joins the recorded trajectory without moving the game ball.
@@ -75,7 +74,9 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
   const gesture=anticipatesDive?'dive-catch':!braced&&p.ballPose&&frame.tick<(p.ballPoseUntil??0)?p.ballPose:undefined;
   const throwing=gesture==='throw',jumping=gesture==='jump-catch',oneHand=gesture==='one-hand-catch'||gesture==='deflect',divingCatch=gesture==='dive-catch',receiving=gesture==='receive'||jumping||oneHand||divingCatch,handoff=gesture==='handoff',kicking=gesture==='kick',recovering=gesture==='recover';
   const angle=divingCatch&&timing?.catchAngle!==undefined?timing.catchAngle:gesture&&p.ballPoseAngle!==undefined?p.ballPoseAngle:braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:facingAngle(p,direction(p.team),frame.ball.holder===p.id)??p.face??(direction(p.team)===1?0:180);
-  const home=p.team==='home',big=p.role==='OL'||p.role==='DL',gear:GearAppearance={...p.appearance,...TEAM_UNIFORM[p.team]};
+  const home=p.team==='home',big=p.role==='OL'||p.role==='DL',{trim,style,edge,...kit}=uniforms[p.team],uniform={trim,style,edge};
+  // Step 126: jersey, helmet and pants are the team's, never the athlete's own gear colour.
+  const gear:GearAppearance={...p.appearance,...kit};
   const skin=skinForPlayer(p.id,p.team,gear.skinTone);
   const carrier=frame.ball.holder===p.id,down=p.contactPose==='down',diving=p.contactPose==='dive'||p.contactPose==='dive-miss',tackling=p.contactPose==='tackle'||p.contactPose==='dive',miss=p.contactPose==='miss'||p.contactPose==='dive-miss',stumble=p.contactPose==='stumble';
   const terminalContact=frame.contactProgress!==undefined&&!!contact&&((down&&frame.ball.holder===p.id&&(contact.contactPose==='tackle'||contact.contactPose==='dive'))||(tackling&&contact.contactPose==='down'&&frame.ball.holder===contact.id))&&contact.contactTarget===p.id;
@@ -96,7 +97,7 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
   const recovery=frame.missRecovery?.[p.id];
   const recoveryAmount=recovery?Math.max(0,1-recovery.progress):0;
   const prone=down||diving||tackling||recoveryAmount>.45;
-  const base={id:p.id,x:p.x,y:p.y,team:p.team,role:p.role,follow:followKey===playerKey(p),carrier};
+  const base={id:p.id,x:p.x,y:p.y,team:p.team,role:p.role,follow:followKey===playerKey(p),carrier,label:true};
   const sponsor=sponsors?.[p.team]??undefined;
   // Anticipation, catch and landing are strictly visual; holder/ball come
   // from the replay, so no ball is shown in the hands until actual possession.
@@ -108,7 +109,7 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
    const progress=frame.carrierDiveProgress??Math.max(0,Math.min(1,(frame.tick-(p.moveStart??frame.tick))/FORWARD_DIVE_TICKS));
    const pose=carrierDivePose(progress,down&&(frame.carrierDiveProgress===undefined||progress>=1),rise),h=pose.horizontal;
    return {...base,kind:'carrier-dive',land:down,horizontal:h,rotate:p.moveAngle??angle,scale:pose.scale,
-    art:{home,big,gear,skin,...pose,handOpen:false},
+    art:{home,big,gear,skin,uniform,...pose,handOpen:false},
     marks:{helmet:{brand:gear.brands?.helmet,x:pose.head.x-.12,y:-.16},jersey:{brand:gear.brands?.jersey,x:pose.shoulderX-.2,y:-.40,size:.28},sponsor:{brand:sponsor,x:pose.shoulderX-.2,y:.40,size:.26}},
     ...(carrier?{ball:{x:pose.arms[1].hand.x-.1,y:pose.arms[1].hand.y}}:{})};
   }
@@ -118,7 +119,7 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
    const legs=[-1,1].map(side=>({hip:{x:hipX,y:side*.26},knee:{x:hipX-.19-.27*h,y:side*(.29+.15*d.land)},foot:{x:hipX-.35-.47*h,y:side*(.31+.30*d.land)}}));
    const head={x:shoulderX+.08+.17*h,y:0};
    return {...base,kind:'dive-catch',horizontal:h,lift:d.lift,rotate:angle,scale:d.scale,
-    art:{home,big,gear,skin,arms,legs,head,shoulderX,hipX,horizontal:h,handOpen:!carrier},
+    art:{home,big,gear,skin,uniform,arms,legs,head,shoulderX,hipX,horizontal:h,handOpen:!carrier},
     marks:{helmet:{brand:gear.brands?.helmet,x:head.x-.12,y:-.16},jersey:{brand:gear.brands?.jersey,x:shoulderX-.2,y:-.40,size:.28},sponsor:{brand:sponsor,x:shoulderX-.2,y:.40,size:.26}},
     ...(carrier?{ball:{x:d.reach-.10}}:{})};
   }
@@ -143,7 +144,7 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
    });
    const groundScale=down?1-.12*t:terminalContact?1-.10*t:recovery?.88+.12*(1-recoveryAmount):1;
    return {...base,kind:'prone',rotate:facing,retreat:settle?.retreat??0,scale:groundScale,ball:carrier,
-    art:{home,big,gear,skin,arms,legs,head:{x:headX,y:headY},shoulderX,hipX,horizontal:stretch,handOpen:tackling||diving},
+    art:{home,big,gear,skin,uniform,arms,legs,head:{x:headX,y:headY},shoulderX,hipX,horizontal:stretch,handOpen:tackling||diving},
     marks:{helmet:{brand:gear.brands?.helmet,x:headX-.14,y:headY-.18},jersey:{brand:gear.brands?.jersey,x:hipX+.35,y:-.19,size:.37},sponsor:{brand:sponsor,x:hipX+.35,y:.23,size:.34}}};
   }
   const qbTiming=frame.quarterbacks?.[p.id],forward=direction(p.team);
@@ -180,22 +181,35 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
    const hop=.32*Math.abs(Math.sin(party*Math.PI*2));
    const raised=arms.map((arm,i)=>{const side=i===0?-1:1;return {...arm,elbow:{x:.18,y:side*.92},hand:{x:.58,y:side*1.04}};});
    return {...base,kind:'upright',jumping:hop>.05,lift:hop,rotate:angle,scale:1+hop*.2,streaks:false,
-    art:{home,big,gear,skin,arms:raised,legs:runLimbs(phase,0,false).legs,head:{x:.11,y:0},shoulderX:-.10,hipX:-.36,horizontal:0,handOpen:true},
+    art:{home,big,gear,skin,uniform,arms:raised,legs:runLimbs(phase,0,false).legs,head:{x:.11,y:0},shoulderX:-.10,hipX:-.36,horizontal:0,handOpen:true},
     marks:{helmet:{brand:gear.brands?.helmet,x:-.03,y:-.18},jersey:{brand:gear.brands?.jersey,x:-.25,y:-.53,size:.26},sponsor:{brand:sponsor,x:-.25,y:.53,size:.25}},
     ...(carrier?{ball:{x:raised[1].hand.x+.06,y:raised[1].hand.y,rotate:90}}:{})};
   }
   return {...base,kind:'upright',jumping,lift:jumpHeight,rotate:turn,scale:size,streaks:stumble||miss,
    ...(qbPose?.stage!==undefined?{qbStage:qbPose.stage}:{}),
    ...(qbPose?{helmetRotation:{deg:qbPose.headRotation,x:head.x,y:head.y}}:{}),
-   art:{home,big,gear,skin,arms,legs,head,shoulderX:-.10,hipX:-.36,horizontal:0,headRotation:qbPose?.headRotation,handOpen:block||shedding||receiving||recovering||qbTiming?.kind==='snap'},
+   art:{home,big,gear,skin,uniform,arms,legs,head,shoulderX:-.10,hipX:-.36,horizontal:0,headRotation:qbPose?.headRotation,handOpen:block||shedding||receiving||recovering||qbTiming?.kind==='snap'},
    marks:{helmet:{brand:gear.brands?.helmet,x:head.x-.14,y:-.18},jersey:{brand:gear.brands?.jersey,x:-.25,y:-.53,size:.26},sponsor:{brand:sponsor,x:-.25,y:.53,size:.25}},
    ...(carrier?{ball:{x:qbPose?.ball.x??(receiving||handoff?1.02:ballHand.x-.08),y:qbPose?.ball.y??(receiving||handoff?0:ballHand.y),rotate:qbPose?.ballAngle??(receiving||handoff?90:0)}}:{})};
  });
+ placeLabels(athletes);
  const ball:FreeBall={};
  if(!frame.ball.holder&&ballView.airborne)ball.shadow={x:displayBall.x,y:displayBall.y,rx:.48*ballView.shadowScale,ry:.26*ballView.shadowScale,opacity:ballView.shadowOpacity};
  if(!frame.players.some(p=>p.id===frame.ball.holder))ball.glyph={x:displayBall.x,y:displayBall.y-ballView.offset*releaseBlend,scale:.83+(ballView.scale-.83)*releaseBlend,flight:frame.ball.flight&&releaseBlend>.15};
  if(frame.ball.loose)ball.loose={x:frame.ball.x,y:frame.ball.y,r:1.1+.4*Math.abs(Math.sin(frame.tick))};
  const boards=(['home','away'] as const).flatMap(side=>{const brand=MANUFACTURERS.find(m=>m.id===sponsors?.[side]);return brand?[{side,id:brand.id,name:brand.name}]:[];});
- return {camera:{left,length},lineOfScrimmage:match.ball,lineToGain:match.lineToGain,sponsors:boards,athletes,ball,...(routes?{routes}:{})};
+ return {camera:{left,length,top,height},endZones:{home:uniforms.home.helmet,away:uniforms.away.helmet},lineOfScrimmage:match.ball,lineToGain:match.lineToGain,sponsors:boards,athletes,ball,...(routes?{routes}:{})};
+}
+/** Step 128: size and place of the position labels, shared by both renderers. */
+export const LABEL={size:.95,y:2.05} as const;
+/** Labels in a pile covered each other: the carrier, the followed player and the quarterback first, then left to right. */
+function placeLabels(athletes:AthleteSpec[]){
+ const placed:{x:number;y:number;w:number}[]=[],rank=(a:AthleteSpec)=>a.carrier?0:a.follow?1:a.role==='QB'?2:3;
+ for(const a of [...athletes].sort((p,q)=>rank(p)-rank(q)||p.id.localeCompare(q.id))){
+  const w=(a.role.length*.68+.3)*LABEL.size;
+  // Nor does a label sit on another man, unless it is one of those three.
+  a.label=!placed.some(b=>Math.abs(b.x-a.x)<(b.w+w)/2&&Math.abs(b.y-a.y)<LABEL.size)&&(rank(a)<3||!athletes.some(b=>b!==a&&Math.abs(b.x-a.x)<.9&&Math.abs(b.y-a.y-LABEL.y+.3)<.75));
+  if(a.label)placed.push({x:a.x,y:a.y,w});
+ }
 }
 export {FIELD_WIDTH};

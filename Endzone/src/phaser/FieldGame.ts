@@ -8,7 +8,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {FIELD_WIDTH} from '../../shared/simulation';
 import {FieldBackdrop,ROUTE_STYLE} from '../Field';
-import type {AthleteSpec,FieldScene} from '../fieldScene';
+import {LABEL,type AthleteSpec,type FieldScene} from '../fieldScene';
 import type {ArtPack,BodyView} from '../art/artPack';
 import {vectorPack} from '../art/vectorPack';
 
@@ -16,9 +16,9 @@ const BACKDROP_SETTLE_MS=250,VIEW_TOP=-3,VIEW_HEIGHT=FIELD_WIDTH+6,FONT='system-
 const hex=(c:string)=>parseInt(c.slice(1),16);
 
 /** The static field as an SVG document at `density` pixels per yard (same elements as the SVG field's backdrop). */
-export function backdropSvg(sponsors:FieldScene['sponsors'],density:number){
+export function backdropSvg(sponsors:FieldScene['sponsors'],density:number,endZones:FieldScene['endZones']){
  const w=Math.round(120*density),h=Math.round(VIEW_HEIGHT*density);
- const body=renderToStaticMarkup(React.createElement(FieldBackdrop,{sponsors}));
+ const body=renderToStaticMarkup(React.createElement(FieldBackdrop,{sponsors,endZones}));
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="-10 ${VIEW_TOP} 120 ${VIEW_HEIGHT}" font-family="${FONT}">${body}</svg>`;
 }
 
@@ -62,7 +62,7 @@ export class FieldGameScene extends Phaser.Scene{
  private pack:ArtPack=vectorPack;
  private dpr=1;
  constructor(){super('endzone-field');}
- setPack(pack:ArtPack){if(pack===this.pack)return;this.pack=pack;for(const v of this.athletes.values()){v.body.destroy();v.root.destroy();}this.athletes.clear();pack.preload?.(this);this.load.start();this.drawn=null;}
+ setPack(pack:ArtPack){if(pack===this.pack)return;this.pack=pack;for(const v of this.athletes.values()){v.body.destroy();v.label.destroy();v.root.destroy();}this.athletes.clear();pack.preload?.(this);this.load.start();this.drawn=null;}
  show(scene:FieldScene,dpr:number){this.latest=scene;this.dpr=dpr;}
  preload(){this.pack.preload?.(this);}
  create(){
@@ -76,29 +76,29 @@ export class FieldGameScene extends Phaser.Scene{
   * While the size keeps changing (phone address bar, rotation) the current picture just scales; it is
   * rasterized again once the size has been still for BACKDROP_SETTLE_MS, so a resize never waits on an image. */
  private backdropTimer=0;
- private ensureBackdrop(sponsors:FieldScene['sponsors'],zoom:number){
+ private ensureBackdrop({sponsors,endZones}:FieldScene,zoom:number){
   const density=Math.min(40,Math.round(zoom*4)/4);
-  const key='ez-backdrop-'+density+'-'+sponsors.map(s=>s.side+s.id).join('-');
+  const look='-'+[...sponsors.map(s=>s.side+s.id),endZones.home,endZones.away].join('-'),key='ez-backdrop-'+density+look;
   if(key===this.backdropKey)return;
-  const sameSponsors=this.backdropKey.endsWith('-'+sponsors.map(s=>s.side+s.id).join('-'))&&!!this.backdrop;
+  const sameSponsors=this.backdropKey.endsWith(look)&&!!this.backdrop;
   window.clearTimeout(this.backdropTimer);
-  if(sameSponsors){this.backdropTimer=window.setTimeout(()=>{if(this.sys.isActive())this.rasterizeBackdrop(sponsors,density,key);},BACKDROP_SETTLE_MS);return;}
-  this.rasterizeBackdrop(sponsors,density,key);
+  if(sameSponsors){this.backdropTimer=window.setTimeout(()=>{if(this.sys.isActive())this.rasterizeBackdrop(sponsors,endZones,density,key);},BACKDROP_SETTLE_MS);return;}
+  this.rasterizeBackdrop(sponsors,endZones,density,key);
  }
- private rasterizeBackdrop(sponsors:FieldScene['sponsors'],density:number,key:string){
+ private rasterizeBackdrop(sponsors:FieldScene['sponsors'],endZones:FieldScene['endZones'],density:number,key:string){
   if(key===this.backdropKey)return;this.backdropKey=key;
   const place=()=>{if(this.backdropKey!==key)return;const old=this.backdrop?.texture.key;this.backdrop?.destroy();if(old&&old!==key&&this.textures.exists(old))this.textures.remove(old);this.backdrop=this.add.image(-10,VIEW_TOP,key).setOrigin(0,0).setDisplaySize(120,VIEW_HEIGHT).setDepth(0);};
   if(this.textures.exists(key)){place();return;}
   const img=new Image();
   img.onload=()=>{if(!this.textures.exists(key))this.textures.addImage(key,img);place();};
-  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(backdropSvg(sponsors,density));
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(backdropSvg(sponsors,density,endZones));
  }
  private fitCamera(s:FieldScene){
   const cam=this.cameras.main,{width,height}=this.scale;
   if(cam.width!==width||cam.height!==height)cam.setSize(width,height);
   cam.setRoundPixels(false);
-  const zoom=Math.min(width/s.camera.length,height/VIEW_HEIGHT);
-  cam.setZoom(zoom);cam.centerOn(s.camera.left+s.camera.length/2,VIEW_TOP+VIEW_HEIGHT/2);
+  const zoom=Math.min(width/s.camera.length,height/s.camera.height);
+  cam.setZoom(zoom);cam.centerOn(s.camera.left+s.camera.length/2,s.camera.top+s.camera.height/2);
   return zoom;
  }
  private athleteView(a:AthleteSpec):AthleteView{
@@ -107,9 +107,9 @@ export class FieldGameScene extends Phaser.Scene{
   if(v)return v;
   const under=this.add.graphics(),over=this.add.graphics();
   const body=this.pack.createBody(this,a);
-  const label=this.add.text(0,1.65,a.role,{fontFamily:FONT,fontSize:`${.83*LABEL_RES}px`,fontStyle:'bold',color:'#ffffff',stroke:'#092620',strokeThickness:.13*LABEL_RES}).setScale(1/LABEL_RES);
+  const label=this.add.text(0,LABEL.y,a.role,{fontFamily:FONT,fontSize:`${LABEL.size*LABEL_RES}px`,fontStyle:'bold',color:'#ffffff',stroke:'#092620',strokeThickness:.2*LABEL_RES}).setScale(1/LABEL_RES).setDepth(3.9);
   {const tm=label.getTextMetrics();label.setOrigin(.5,label.height?Math.min(1,(tm.ascent+label.style.strokeThickness/2)/label.height):.8);}
-  const root=this.add.container(a.x,a.y,[under,body.object,over,label]).setDepth(3);
+  const root=this.add.container(a.x,a.y,[under,body.object,over]).setDepth(3);
   v={root,under,body,over,label,role:a.role};this.athletes.set(a.id,v);return v;
  }
  /** Forget the last drawn frame so the next update draws again (after a resize). */
@@ -117,7 +117,7 @@ export class FieldGameScene extends Phaser.Scene{
  update(){
   const s=this.latest;if(!s||s===this.drawn)return;this.drawn=s;
   const zoom=this.fitCamera(s),density=zoom;
-  this.ensureBackdrop(s.sponsors,zoom);
+  this.ensureBackdrop(s,zoom);
   // Markers between the backdrop and the field border, as in the SVG field.
   const m=this.markers.clear();
   m.lineStyle(.3,hex('#4dd9ff'),1);dashedLine(m,s.lineOfScrimmage,0,FIELD_WIDTH,1,.6);
@@ -133,19 +133,19 @@ export class FieldGameScene extends Phaser.Scene{
   const seen=new Set<string>();
   s.athletes.forEach((a,i)=>{
    seen.add(a.id);const v=this.athleteView(a);
-   v.root.setPosition(a.x,a.y).setDepth(3+i*1e-3);
+   v.label.setVisible(a.label).setPosition(a.x,a.y+LABEL.y);v.root.setPosition(a.x,a.y).setDepth(3+i*1e-3);
    const u=v.under.clear();
-   if(a.kind==='upright'){u.fillStyle(0x092c20,a.jumping?.35:.55);u.fillEllipse(.18,.22,2.1,1.5);}
-   else if(a.kind==='prone'){u.fillStyle(0x092c20,.48);u.fillEllipse(0,0,2.5,1.3);}
-   else if(a.kind==='carrier-dive'){u.fillStyle(0x092c20,a.land?.51:.41);u.fillEllipse(0,0,2*(1.05+.26*a.horizontal),1.38);}
-   else{u.fillStyle(0x092c20,.51-.18*a.lift);u.fillEllipse(0,0,2*(1.07+.27*a.horizontal),1.4);}
-   if(a.follow){u.lineStyle(.32,0x73eaff,1);u.strokeCircle(0,0,1.65);}
-   if(a.carrier){u.lineStyle(.22,0xfff06a,1);u.strokeCircle(0,0,1.35);}
+   if(a.kind==='upright'){u.fillStyle(0x092c20,a.jumping?.35:.55);u.fillEllipse(.18,.22,2.6,1.96);}
+   else if(a.kind==='prone'){u.fillStyle(0x092c20,.48);u.fillEllipse(0,0,3.1,1.64);}
+   else if(a.kind==='carrier-dive'){u.fillStyle(0x092c20,a.land?.51:.41);u.fillEllipse(0,0,2*(1.3+.32*a.horizontal),1.76);}
+   else{u.fillStyle(0x092c20,.51-.18*a.lift);u.fillEllipse(0,0,2*(1.32+.33*a.horizontal),1.8);}
+   if(a.follow){u.lineStyle(.32,0x73eaff,1);u.strokeCircle(0,0,1.95);}
+   if(a.carrier){u.lineStyle(.22,0xfff06a,1);u.strokeCircle(0,0,1.65);}
    v.body.update(a,density*this.dpr);
    const o=v.over.clear();
-   if(a.kind==='upright'&&a.streaks){o.lineStyle(.18,0xf4e4c0,.75);o.lineBetween(-1.3,-.65,-1.65,-.88);o.lineBetween(-1.4,0,-1.8,0);o.lineBetween(-1.3,.65,-1.65,.88);}
+   if(a.kind==='upright'&&a.streaks){o.lineStyle(.18,0xf4e4c0,.75);o.lineBetween(-1.6,-.8,-2,-1.06);o.lineBetween(-1.7,0,-2.15,0);o.lineBetween(-1.6,.8,-2,1.06);}
   });
-  for(const [id,v] of this.athletes)if(!seen.has(id)){v.body.destroy();v.root.destroy();this.athletes.delete(id);}
+  for(const [id,v] of this.athletes)if(!seen.has(id)){v.body.destroy();v.label.destroy();v.root.destroy();this.athletes.delete(id);}
   const b=s.ball,g=this.ballLayer.clear();
   if(b.shadow){g.fillStyle(0x102b1d,b.shadow.opacity);g.fillEllipse(b.shadow.x,b.shadow.y,2*b.shadow.rx,2*b.shadow.ry);}
   if(b.glyph)football(g,b.glyph.x,b.glyph.y,b.glyph.scale,b.glyph.flight);

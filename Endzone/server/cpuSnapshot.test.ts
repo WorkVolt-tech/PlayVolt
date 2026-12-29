@@ -32,6 +32,12 @@ describe('computer match from a real database snapshot (Step 108d)',()=>{
   expect(plays('home')).toBe(11*p!.p_final.playNumber);expect(plays('away')).toBe(11*p!.p_final.playNumber);
   const out=envVar('ENDZONE_PAYLOAD_OUT');if(out)writeFileSync(out,JSON.stringify(p));
  },60000);
+ it('Step 128: tells the coach the computer team\'s colour for its uniforms',async()=>{
+  const {readFileSync}=await fs();const snap=JSON.parse(readFileSync(new URL('./fixtures/cpu-snapshot.json',import.meta.url),'utf8'));
+  const c=new RegisteredMatchController(new Store(),env,async()=>Response.json({id:snap.homeUser,role:'authenticated'}),()=>1000);
+  await c.initialize(snap);
+  expect((await c.read('h.a.a',snap.matchId)).opponentColor).toBe('#7b3f8c');
+ });
  it('Step 109: a ZoneBowl computer-vs-computer game plays itself out, a play a second, and nobody can sign in to it',async()=>{
   const {readFileSync,writeFileSync}=await fs();const snap=JSON.parse(readFileSync(new URL('./fixtures/zb-snapshot.json',import.meta.url),'utf8'));
   expect(snap.cpu).toBe('both');

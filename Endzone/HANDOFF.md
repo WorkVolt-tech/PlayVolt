@@ -39,8 +39,9 @@ Read AGENTS.md and repository AGENTS.md before proceeding. Owner wants concise u
 - Step 123: healed players are cleared to play by the match that ends their countdown. Migration database/injury-clearance-staging.sql — applied to Game DB 2026-12-29 as `endzone_injury_clearance`. End-to-end match test: tests/coach-match.ts.
 - Step 124: shared 14-day game year (aging, league season closing, computer teams age) and the Career connection fix (`redirect:'manual'`). Migration database/game-year-staging.sql — applied live 2026-12-29 (`endzone_game_year`). Year 1 opens on the first runner run after the deploy. After the deploy, check that the live logs show `endzone_runtime` calls every 5 minutes.
 - Step 125: Career replay no longer restarts on every poll; Auto coach switch in Career. Client and room Worker, no database change.
-- Step 126: jersey, helmet and pants are the team's (`TEAM_UNIFORM`, src/fieldScene.ts), never the athlete's own gear colour. Client only. Franchise branding colours are not used in matches yet (the locked match snapshot does not carry them).
+- Step 126: jersey, helmet and pants are the team's (shared/teamUniform.ts since Step 128), never the athlete's own gear colour. Client only.
 - Step 127: a carrier goes down only when the tackler reaches him (`wrapUp`, shared/simulation.ts), returns included. Engine change: page and room Worker, no database change.
+- Step 128: Team identity colours on the field (`shared/teamUniform.ts`), new athlete art (`src/art/athleteShapes.ts`, one source for SVG and Canvas), Close-up camera. Page and room Worker, no database change. Open: in coach-vs-coach matches the opponent is drawn in a standard colour, because the locked snapshot carries no branding.
 
 ## Historical initial state
 - Existing React/Vite shell, EN/FR, shared login, career UI and SQL migration.
