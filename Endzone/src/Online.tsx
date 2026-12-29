@@ -4,7 +4,7 @@ import {FormationPicker} from './FormationPicker';
 import React,{useEffect,useRef,useState} from 'react';
 import {API,roomRequest,roomPath,readSeat,saveSeat,validSeat,validRoomCode,admissionToken,isExpired,type SeatSession,type RoomState,type StateReply,type SeatReply,type ReplayReply,type Play} from './roomApi';
 import {onlineCopy} from './onlineCopy';
-import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement,periodLabel,finalLine,packageLine,formationLine} from './practiceCopy';
+import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement,periodLabel,timeoutLine,finalLine,packageLine,formationLine} from './practiceCopy';
 import {TICK_SECONDS} from '../shared/simulation';
 import {yardsToGo} from '../shared/football';
 import {routeTrails,useRouteToggle} from './routeOverlay';
@@ -125,7 +125,7 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
    <Field frame={frame} match={nextSpot?.match??display} full={full} label={p.field} followKey={seat.spectator?followKey:undefined} routes={routes}/>
    <div className="online-actions">
   {shownFoul&&<div role="status" style={{background:'#f5d34d',color:'#191919',borderRadius:6,padding:'6px 10px',fontWeight:700,fontSize:13,lineHeight:1.3}}>{penaltyAnnouncement(lang,shownFoul)}</div>}
-    <div className="practice-event" role="status">{state.phase==='selection'?seat.spectator?t.watchingSelection:state.match.ownPlay?t.locked:t.choose:activePlay?completed?outcomeCopy[lang][activePlay.after.outcome]:event?eventCopy[lang][event.kind]:p.running:t.notReady}</div>
+    <div className="practice-event" role="status">{state.phase==='selection'?seat.spectator?t.watchingSelection:state.match.ownPlay?t.locked:t.choose:activePlay?completed?outcomeCopy[lang][activePlay.after.outcome]+timeoutLine(lang,activePlay.after,p.home,p.away):event?eventCopy[lang][event.kind]:p.running:t.notReady}</div>
     {state.penalty&&completed&&<section aria-label={lang==='en'?'Penalty decision':'Décision sur la pénalité'} style={{display:'grid',gap:6}}>
      <strong>{lang==='en'?'Penalty decision':'Décision sur la pénalité'} · {state.penalty.team==='home'?p.home:p.away} · {remaining}{t.seconds}</strong>
      {!seat.spectator&&state.team===state.penalty.team&&state.penalty.options?.declined?(['accept','decline'] as const).map(decision=>{

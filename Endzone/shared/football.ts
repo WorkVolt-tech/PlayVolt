@@ -14,6 +14,8 @@ export type Match = {
  phase:Phase; possession:Team; openingReceiver:Team; ball:number; lineToGain:number;
  down:Down; quarter:Quarter; careerOvertime?:boolean; overtimePeriod?:number; overtime?:Overtime; forfeit?:{loser:Team;actualScore:Record<Team,number>}; medicalNoContest?:true; seconds:number; quarterSeconds:number;
  score:Record<Team,number>; timeouts:Record<Team,number>; playNumber:number;
+ /** Step 120: seconds the clock runs between plays (shared/gameClock.ts). Absent: the clock runs during plays only. */
+ runoff?:number;
 };
 export type FumbleBoundary={team:Team;kind:'safety'|'touchback'};
 export type PenaltyCode='false-start'|'delay-of-game'|'offside'|'offensive-holding'|'defensive-holding'|'facemask'|'unnecessary-roughness'|'roughing-passer'|'unsportsmanlike'|'late-hit'|'defensive-pass-interference'|'offensive-pass-interference'|'illegal-block'|'roughing-kicker'|'intentional-grounding';
@@ -28,7 +30,7 @@ export type UnpenalizedResult =
  | {kind:'try';points:0|1|2};
 export type Result=UnpenalizedResult|{kind:'offsetting';fouls:[Penalty,Penalty];elapsed:number}|{kind:'penalty';foul:Penalty;elapsed:number;play?:{kind:'dead-ball';spot:number;elapsed:number};original?:UnpenalizedResult};
 export type Outcome='offsetting'|'penalty'|'kickoff'|'first-down'|'next-down'|'turnover'|'turnover-on-downs'|'touchdown'|'safety'|'punt'|'field-goal'|'missed-field-goal'|'try'|'touchback';
-export type Settlement={match:Match;outcome:Outcome;periodEnded:boolean};
+export type Settlement={match:Match;outcome:Outcome;periodEnded:boolean;/** Step 120: the team that stopped the clock after the play. */timeout?:Team};
 export const opponent=(team:Team):Team=>team==='home'?'away':'home';
 export const direction=(team:Team)=>team==='home'?1:-1;
 const goal=(team:Team)=>team==='home'?100:0;
@@ -113,6 +115,8 @@ function period(m:Match):Match{
  }
  return {...m,quarter:(m.quarter+1) as Quarter,seconds:m.quarterSeconds};
 }
+/** The clock ran out between plays: next quarter, halftime, overtime or the end of the game. */
+export const expireClock=(m:Match):Match=>period({...m,seconds:0});
 function changePossession(m:Match,team:Team,spot:number,touchbackYards=20):{match:Match;outcome:Outcome}{
  if(spot===own(team))return {match:drive(m,team,fromOwnGoal(team,touchbackYards)),outcome:'touchback'};
  if(spot===goal(team))return {match:touchdown(m,team),outcome:'touchdown'};

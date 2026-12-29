@@ -32,7 +32,12 @@ departs from the NFL, it says so. Each section names the tests that check it.
 - Tests: `shared/football.test.ts` (rule settlement), `shared/rules.test.ts` (extra-point placement).
 
 ## Clock and timeouts
-- Four quarters, 180 s each by default (configurable from 30 to 900 s). Each play runs the clock by its own elapsed time. There is no runoff between plays and no separate stoppage rule (a departure from the NFL).
+- Four quarters, 180 s each by default (configurable from 30 to 900 s). Each play runs the clock by its own elapsed time.
+- **Between plays (Step 120, Practice and Online):** after a play that ends in bounds with the same team keeping the ball, the clock runs 20 s to the next snap (`EXHIBITION_RUNOFF`). It stops after incompletions, plays out of bounds, penalties, scores, kicks and changes of possession. It can end a quarter, a half or the game.
+- **Hurrying:** the runoff is 3 s for an offense that is level or behind in the last 35 s of the 4th quarter or overtime, and for any offense in the last 25 s before halftime.
+- **Timeouts are called by the bench:** a defense that is behind in the last 35 s of the game, or a hurrying offense in the last 12 s of a half. Coaches cannot call them yet.
+- **Career matches have no clock between plays** (a departure from the NFL): their XP and fatigue follow the number of snaps.
+- Tests: `shared/gameClock.test.ts`.
 - A try at the end of a period is untimed.
 - Each team gets 3 timeouts per half, reset at halftime, and 2 in overtime.
 - The 20-second play clock is shown in Practice and Online. When it runs out, the offense is called for delay of game.
@@ -80,5 +85,5 @@ The table lists the 15 fouls the game calls. The team that did not commit the fo
 
 ## Not implemented (departures from the NFL)
 - Penalty types other than the 15 above: for example illegal formation, illegal motion, illegal shift, encroachment, too many men, illegal forward pass, kick-catch interference.
-- Two-minute warning, clock runoff and stoppage rules, challenges and replay review.
+- Two-minute warning, clock runoff in Career matches, timeouts called by the coach, challenges and replay review.
 - Defensive returns on a try, fair catches, the free kick after a fair catch.

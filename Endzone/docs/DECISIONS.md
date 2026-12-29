@@ -61,3 +61,4 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 | 2026-12-16 | Owner | One permanent preview URL: https://playvolt-endzone-preview.pages.dev. | AGENTS.md §1 |
 | 2026-12-16 | Owner | Name PlayVolt Endzone, approved logo, coach/athlete career split, one franchise OR up to three athletes per account, no pay-to-win. | AGENTS.md §2 |
 | Dec 2026 | Owner | PlayVolt-wide: fix failed builds/deploys without asking; multiplayer-first; account-optional play; shared login; screen organization rules. | ../AGENTS.md §0–§11 |
+| 2026-12-28 | Agent | Step 120: the clock runs 20 s between plays in Practice and Online so a game fits the 10–20 minute target; Career left unchanged because its XP and fatigue follow snaps. | AGENTS.md Step 120; docs/FOOTBALL_RULES.md |

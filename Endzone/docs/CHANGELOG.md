@@ -457,3 +457,6 @@
 - 2026-12-27 — Step 117: audibles. When the defense stacks the box, your quarterback may change a called run into a short pass at the line — the better he is, the more often he spots it. Turn it off with the Audibles box next to Formation.
 - 2026-12-28 — Step 118: the draft. After every ZoneBowl season the 8 teams draft young players — worst team first, the champion last, two rounds. Elite drafts bring the best classes. Draft room on the Roster page; your picks stay yours until you sign them (rookie salary, 60% of market) or release them.
 - 2026-12-28 — Step 119: coaching makes players better. Your Development attribute and the Training Specialist, Rookie Developer and Superstar Maker skills make your computer players improve faster — rookies and stars most of all (up to twice as fast). The Roster page shows each player's bonus.
+
+## Step 120 — clock between plays (Practice and Online)
+- The game clock keeps running after in-bounds plays; hurry-up and bench timeouts late in a half; a trailing coach throws near the end. Games drop from about 233 plays to 66. Career unchanged.

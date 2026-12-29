@@ -4,6 +4,7 @@ import {simulatePlay,availableAttacks,canPlay,playPackage,playFormation,chosenFo
 import {PackagePicker} from './PackagePicker';
 import {FormationPicker} from './FormationPicker';
 import {settle,yardsToGo,penaltyOptions,settlePenalty,opponent,type Settlement,type Match} from '../shared/football';
+import {runClock} from '../shared/gameClock';
 import {exhibitionStart} from '../shared/exhibitionScenario';
 import {routeTrails,useRouteToggle} from './routeOverlay';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
@@ -11,7 +12,7 @@ import {usePlayContinuity} from './usePlayContinuity';
 import {Field} from './Field';
 import {PlaybookPicker} from './PlaybookPicker';
 import {chooseCoachAttack,chooseCoachDefense} from '../shared/coachPlayAI';
-import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement,periodLabel,finalLine,packageLine,formationLine} from './practiceCopy';
+import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement,timeoutLine,periodLabel,finalLine,packageLine,formationLine} from './practiceCopy';
 const initial=exhibitionStart();
 /** Owner request 2026-12-23: plays are called by the coach AI unless the coach following the game picks one. */
 export const AUTOPLAY_SECONDS=8,PLAY_CLOCK_SECONDS=20;
@@ -61,7 +62,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
    // Step 115: the coach's formation (offense), or Auto's situational one.
    const form=chosenFormation(before,mine.offenseFormation);
    const replay=simulatePlay(before,attack,defense,seed,{...(delayOfGame?{delayOfGame:true}:{}),...(pkg?{defensePackage:pkg}:{}),...(form?{offenseFormation:form}:{}),audibles:!audiblesOff});
-   setCurrent(before);setRun({replay,settlement:settle(before,replay.result),before,defensePackage:playPackage(before,attack,pkg,form),offenseFormation:playFormation(before,attack,form)});setTick(0);setPlaying(true);setError(false);
+   setCurrent(before);setRun({replay,settlement:runClock(before,settle(before,replay.result),replay),before,defensePackage:playPackage(before,attack,pkg,form),offenseFormation:playFormation(before,attack,form)});setTick(0);setPlaying(true);setError(false);
   }catch{setError(true);setPlaying(false);}finally{snapping.current=false;}
  }
  const done=Boolean(run&&tick>=last);
@@ -124,7 +125,7 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
       the play picker scrolls, so Run play stays on screen. */}
   <div className="practice-side">
   {shownFoul&&<div role="status" style={{background:'#f5d34d',color:'#191919',borderRadius:6,padding:'6px 10px',fontWeight:700,fontSize:13,lineHeight:1.3}}>{penaltyAnnouncement(lang,shownFoul)}</div>}
-  <div className="practice-event" role="status">{pending?(lang==='en'?'Awaiting penalty decision':'Décision sur la pénalité en attente'):done&&run?outcomeCopy[lang][run.settlement.outcome]+' · '+eventCopy[lang][run.replay.endReason]:lastEvent?eventCopy[lang][lastEvent.kind]:t.ready}</div>
+  <div className="practice-event" role="status">{pending?(lang==='en'?'Awaiting penalty decision':'Décision sur la pénalité en attente'):done&&run?outcomeCopy[lang][run.settlement.outcome]+' · '+eventCopy[lang][run.replay.endReason]+timeoutLine(lang,run.settlement,t.home,t.away):lastEvent?eventCopy[lang][lastEvent.kind]:t.ready}</div>
   {pending&&options?.declined&&penalty&&<section aria-label={lang==='en'?'Penalty decision':'Décision sur la pénalité'} style={{display:'grid',gap:6}}>
    <strong>{penalty.foul.team==='home'?t.away:t.home} — {lang==='en'?'Penalty decision':'Décision sur la pénalité'}</strong>
    <button className="primary" style={{whiteSpace:'normal',textAlign:'left'}} onClick={()=>decide('accept')}>{lang==='en'?'Accept penalty':'Accepter la pénalité'}<small style={{display:'block'}}>{describe(options.accepted)}</small></button>

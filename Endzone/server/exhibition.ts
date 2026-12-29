@@ -1,4 +1,5 @@
 import {settleWithCoach,type Match,type Settlement} from '../shared/football';
+import {runClock} from '../shared/gameClock';
 import {isDefense,availableDefenses,type Replay} from '../shared/simulation';
 import {simulatePlay,availableAttacks,playPackage,playFormation,chosenFormation,type Attack} from '../shared/specialTeams';
 import type {DefensePackage,OffenseFormation} from '../shared/simulation';
@@ -15,5 +16,5 @@ export function settleLockedPlay(room:Room,seed:number,before:Match=exhibitionSt
  if(!offense||!availableAttacks(before).includes(offense as Attack)||(!isDefense(defense)||!availableDefenses(before).includes(defense)))throw new Error('INVALID_LOCKED_PLAYS');
  const form=chosenFormation(before,room.offenseFormation);
  const replay=simulatePlay(before,offense as Attack,defense,seed,{...(room.defensePackage?{defensePackage:room.defensePackage}:{}),...(form?{offenseFormation:form}:{}),audibles:room.audiblesOff!==true});
- return {round:room.round,before,after:settleWithCoach(before,replay.result),replay,defensePackage:playPackage(before,offense as Attack,room.defensePackage,form),offenseFormation:playFormation(before,offense as Attack,form)};
+ return {round:room.round,before,after:runClock(before,settleWithCoach(before,replay.result),replay),replay,defensePackage:playPackage(before,offense as Attack,room.defensePackage,form),offenseFormation:playFormation(before,offense as Attack,form)};
 }

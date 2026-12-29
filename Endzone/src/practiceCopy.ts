@@ -1,5 +1,5 @@
 import {defensePackage,autoFormation,type DefensePackage,type OffenseFormation} from '../shared/simulation';
-import type {Outcome,Match} from '../shared/football';
+import type {Outcome,Match,Settlement} from '../shared/football';
 import type {SimEvent} from '../shared/simulation';
 export const practiceCopy={
  en:{title:'Practice field',enter:'Practice • no login',back:'Back',note:'Local scrimmage · no career rewards',offense:'Offense',defense:'Defense',run:'Inside run',pass:'Short pass',zone:'Zone',man:'Man coverage',snap:'Run play',next:'Next play',reset:'New scrimmage',seriesEnded:'Game over.',pause:'Pause',resume:'Resume',replay:'Replay',follow:'Follow ball',full:'Full field',routes:'Routes',ready:'Choose a play',running:'Play in progress',down:'Down',toGo:'To go',ball:'Ball',yard:'yd',field:'Overhead football field with 22 athletes',error:'Practice could not start. Try again.',result:'Play result',home:'Home',away:'Away'},
@@ -33,6 +33,8 @@ export const defenseCopy:Record<'en'|'fr',Record<Defense,string>>={en:{zone:'Zon
 
 /** Scoreboard period: Q1–Q4, then OT. */
 export const periodLabel=(m:Pick<Match,'quarter'|'overtimePeriod'>)=>m.overtimePeriod?'OT':'Q'+m.quarter;
+/** Step 120: which team stopped the clock after a play. */
+export const timeoutLine=(lang:'en'|'fr',s:Pick<Settlement,'timeout'>,home:string,away:string)=>s.timeout?' · '+(lang==='en'?'Timeout ':'Temps mort ')+(s.timeout==='home'?home:away):'';
 /** Final-score line for a finished game, ties included (overtime can end level). */
 export function finalLine(lang:'en'|'fr',m:Match,home:string,away:string){
  const ot=m.overtimePeriod?(lang==='en'?' (OT)':' (prol.)'):'',score=m.score.home+'–'+m.score.away;

@@ -14,10 +14,10 @@ try{
  const status=()=>p.evaluate(()=>[...document.querySelectorAll('.practice-status')].map(e=>e.textContent).join(' || '));
  // Autoplay is on by default (the coach AI calls it); delay of game applies when the coach calls his own plays.
  await p.getByRole('button',{name:'Autoplay: on'}).click();
- assert.match(await status(),/Down 1 · To go 10Ball 25 yd/);
+ assert.match(await status(),/Down 1 · To go 10( · [^|]*)?Ball 25 yd/);
  await p.waitForFunction(()=>document.body.textContent.includes('Delay of game · Home'),null,{timeout:30000});
  await p.waitForTimeout(1500);
- assert.match(await status(),/Down 1 · To go 15Ball 20 yd/);
+ assert.match(await status(),/Down 1 · To go 15( · [^|]*)?Ball 20 yd/);
  assert.ok(!(await p.evaluate(()=>document.body.textContent.includes('Awaiting penalty decision'))),'no decline prompt for a pre-snap foul');
  assert.match(await status(),/Play clock: \d+s/);
  console.log('Delay-of-game browser fixture passed: flag at zero, 1st & 15 from the 20, clock restarted');

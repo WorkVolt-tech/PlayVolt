@@ -5,7 +5,7 @@ import {spawn} from 'node:child_process';
 import {mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 export const ROOM_HOST='https://rooms.endzone.test';
 const PREVIEW_ORIGIN='https://playvolt-endzone-preview.pages.dev';
@@ -14,7 +14,7 @@ const PREVIEW_ORIGIN='https://playvolt-endzone-preview.pages.dev';
 // it is answered by the in-memory server below.
 export async function startLocalRooms(port,{host=ROOM_HOST}={}){
  const out=join(mkdtempSync(join(tmpdir(),'endzone-rooms-')),'harness.mjs');
- await build({entryPoints:[new URL('./harness.ts',import.meta.url).pathname],bundle:true,platform:'node',format:'esm',outfile:out,logLevel:'silent'});
+ await build({entryPoints:[fileURLToPath(new URL('./harness.ts',import.meta.url))],bundle:true,platform:'node',format:'esm',outfile:out,logLevel:'silent'});
  const {handle}=await import(pathToFileURL(out).href);
  const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore',env:{...process.env,VITE_ENDZONE_ROOM_API:host}});
  const base=`http://127.0.0.1:${port}/`;

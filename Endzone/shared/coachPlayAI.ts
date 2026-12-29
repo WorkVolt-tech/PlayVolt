@@ -1,5 +1,6 @@
 import {direction,opponent,yardsToGo,type Match} from './football';
 import {availableAttacks,type Attack} from './specialTeams';
+import {LATE} from './gameClock';
 import {availableDefenses,rng,type Defense,type Rating} from './simulation';
 export type CoachRatings={qb?:Rating;rb?:Rating;kicker?:Rating;receiver?:Rating};
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
@@ -34,6 +35,8 @@ export function chooseCoachAttack(m:Match,seed:number,ratings:CoachRatings={},le
  reverse:1,'flea-flicker':urgent?3:1,'halfback-pass':1,'double-pass':1,'hook-lateral':urgent?3:1,'statue-of-liberty':1,
  'fake-punt':m.down===4&&toGo<=3&&distance>fieldGoalRange?2:0,'fake-field-goal':m.down===4&&toGo<=3&&distance<=fieldGoalRange?2:0
  };
+ // Step 120: with a clock that runs between plays, a trailing offense near the end cannot afford plays that keep it running.
+ if(m.runoff&&urgent&&m.seconds<=LATE)for(const p of ['inside-run','counter-run','read-option','jet-sweep','end-around','wildcat','reverse'] as const)weights[p]=(weights[p]??0)*(short?.4:.1);
  const scored=legal.map(p=>({p,w:Math.max(0,weights[p]??0)}));
  let roll=random()*scored.reduce((sum,p)=>sum+p.w,0);
  for(const p of scored)if((roll-=p.w)<0)return p.p;
