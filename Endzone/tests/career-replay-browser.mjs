@@ -39,6 +39,12 @@ try{
   assert.deepEqual(r.jumps,[],`play ${play}: athletes jumped`);
   assert.ok(r.hidden.length<=1,`play ${play}: the playbook disappeared again after the replay`);
  }
+ // Step 131: the next play is called at once, while the players are still walking back; nobody flashes to the huddle and back.
+ await Promise.all([home,away].map(p=>p.evaluate(()=>{window.__quick=setInterval(()=>{const b=document.querySelector('.online-game .playbook-select');if(b&&!b.disabled)b.click();},150);})));
+ const quick=await record(home,40000);console.log(`quick calls: ${quick.jumps.length} jumps`,JSON.stringify(quick.jumps.slice(0,8)));
+ await Promise.all([home,away].map(p=>p.evaluate(()=>clearInterval(window.__quick))));
+ assert.deepEqual(quick.jumps,[],'athletes jumped when the next play was called at once');
+ for(const p of [home,away])await p.waitForFunction(()=>{const b=document.querySelector('.online-game .playbook-select');return b&&!b.disabled;},null,{timeout:40000}).catch(()=>{});
  // Auto coach: off leaves the call to the coach; switched on, the game goes on by itself.
  const round=async()=>Number(/Play (\d+)/.exec(await home.locator('.online-game .practice-status span').first().textContent())[1]);
  for(const p of [home,away])await p.locator('.online-game .playbook-select').waitFor();

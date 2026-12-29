@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import type {Frame} from '../shared/simulation';
 import type {Settlement} from '../shared/football';
 import {initialPresentationFrame} from './playback';
@@ -29,16 +29,18 @@ const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-red
 export function useResetTransition(from:Frame|undefined,target:{frame:Frame;huddle:boolean}|null,key:unknown){
  // The huddle frame is itself the destination, so the walk there is a plain reset (no huddle-then-formation legs).
  const plan=useMemo(()=>from&&target&&key!==null&&key!==undefined?planReset(from,target.frame,{huddle:false}):null,[key,Boolean(from),Boolean(target)]);// eslint-disable-line react-hooks/exhaustive-deps
- const [seconds,setSeconds]=useState(0);const started=useRef<unknown>(null);
+ // Step 131: the time belongs to its walk. When the next play was called during a walk, the old walk's clock ran on, and
+ // the following walk was drawn at its end for one frame: everybody flashed to the huddle and back.
+ const [clock,setClock]=useState<{plan:unknown;seconds:number}>({plan:null,seconds:0});
+ const seconds=clock.plan===plan?clock.seconds:0;
  useEffect(()=>{
-  if(!plan){started.current=null;setSeconds(0);return;}
-  if(reducedMotion()){setSeconds(plan.duration);return;}
-  started.current=key;setSeconds(0);
-  let handle=0,prev:number|undefined;
-  const step=(now:number)=>{const dt=prev===undefined?0:Math.min(100,now-prev);prev=now;
-   setSeconds(s=>{const n=Math.min(plan.duration,s+dt/1000);if(n<plan.duration)handle=requestAnimationFrame(step);return n;});};
-  handle=requestAnimationFrame(step);return()=>cancelAnimationFrame(handle);
- },[plan,key]);
+  if(!plan)return;
+  if(reducedMotion()){setClock({plan,seconds:plan.duration});return;}
+  let handle=0,prev:number|undefined,at=0,live=true;
+  const step=(now:number)=>{if(!live)return;at=Math.min(plan.duration,at+(prev===undefined?0:Math.min(100,now-prev))/1000);prev=now;
+   setClock({plan,seconds:at});if(at<plan.duration)handle=requestAnimationFrame(step);};
+  handle=requestAnimationFrame(step);return()=>{live=false;cancelAnimationFrame(handle);};
+ },[plan]);
  if(!plan||!from)return null;
  return sampleReset(plan,seconds,from.tick+seconds*10);
 }

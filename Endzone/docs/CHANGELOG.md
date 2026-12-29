@@ -495,3 +495,6 @@
 - New: kickers step back and run up on kickoffs, run up on field goals and extra points, and punters walk into the kick.
 - Fixed: players no longer stand on each other in the huddle or walk over each other on the way to the line; a receiver in motion runs around his teammates. Their legs move while they line up.
 - Fixed: the last button beside the field was cut off on desktop.
+
+## Step 131 — no flash after quick calls
+- Fixed: calling the next play while the players were still walking back could make everybody flash to the huddle and back for a moment.
