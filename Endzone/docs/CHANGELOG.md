@@ -512,3 +512,10 @@
 - Team practice lists who came and who did not, by name, from the moment it starts; computer players who come earn 40 XP.
 - Every computer player has a card with speed, acceleration, strength and skill, character, football totals and a training focus with a recommendation.
 - Badges on the career menu and panels, and a "Going on now" list, show running seasons, matches and everything waiting for an answer.
+
+## Step 136 — attitude coaching
+
+- Pick what each computer player works on: professionalism, discipline or composure. It grows with practices he comes to and clean matches, up to +20 each.
+- Talk to the men who missed the last practice, supportive or strict. How it lands depends on their character.
+- Professional, respected teammates at the same position speed it up.
+- Player cards show these three traits, what coaching added and how often he comes to practice.

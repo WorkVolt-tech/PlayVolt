@@ -22,6 +22,7 @@ const TEXT:Record<string,[Copy,Copy]>={
  'practice-next':[(_,w)=>`Practice planned: ${w}`,(_,w)=>`Entraînement prévu : ${w}`],
  'practice-reply':[(_,w)=>`Practice ${w}: are you coming?`,(_,w)=>`Entraînement ${w} : venez-vous?`],
  'practice-check-in':[(_,w)=>`Practice is on: check in before ${w}`,(_,w)=>`Entraînement en cours : confirmez votre arrivée avant ${w}`],
+ 'practice-talk':[n=>`${n} player${s(n)} missed practice: talk to ${n===1?'him':'them'}`,n=>`${n} absent${s(n)} à l’entraînement : parlez-${n===1?'lui':'leur'}`],
  'coach-points':[n=>`${n} point${s(n)} to spend`,n=>`${n} point${s(n)} à dépenser`],
  'athlete-points':[n=>`${n} point${s(n)} to spend`,n=>`${n} point${s(n)} à dépenser`],
  applicant:[n=>`${n} application${s(n)} to answer`,n=>`${n} candidature${s(n)} à traiter`],

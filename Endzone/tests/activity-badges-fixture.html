@@ -22,12 +22,16 @@ const zb={tier:2,titles:0,leagues:[],season:{seasonId:'s',status:'regular',round
 const it=(section,state,code,n=1,slot=null,at=null)=>({section,state,code,n,slot,at});
 let activity=role==='coach'?[it('zonebowl','action','zb-game',3),it('challenges','action','challenge-reply',2),it('coaching','action','coach-points',5),it('recruitment','action','applicant',1),it('inbox','action','unread',4),it('league','live','league-season',6,null,iso(now+30*H)),it('practice','live','practice-now',1,null,iso(now+51*60e3))]
  :[it('recruitment','action','offer',1,2),it('gear','action','gear-offer',1,2),it('development','action','athlete-points',3,1),it('practice','live','practice-next',1,1,iso(now+20*H))];
-const coming=players.map((p,i)=>({slot:p.slot,name:p.name,position:p.position,came:i%4!==2}));window.calls=[];window.setActivity=x=>{activity=x;};
+const coming=players.map((p,i)=>({slot:p.slot,name:p.name,position:p.position,came:i%4!==2}));if(!old)cards=cards.map((c,i)=>({...c,personality:{...c.personality,professionalism:i%3?78:52},attitude:{focus:null,gained:{professionalism:i===0?4:0,discipline:0,composure:0},comes:i%3?100:26,leader:i%4===0?'Theo Santos':null}}));
+const absent=players.filter((p,i)=>i%4===2).slice(0,3).map((p,i)=>({practiceId:'p0',slot:p.slot,name:p.name,position:p.position,respect:[50,85,72][i],temperament:[86,80,85][i],loyalty:[60,62,90][i],talk:null}));window.calls=[];window.setActivity=x=>{activity=x;};
 db.rpc=async(name,args)=>{window.calls.push([name,args]);
  if(name==='endzone_activity')return old?missing:ok(quiet?[]:activity);
  if(name==='endzone_zb_overview')return ok(quiet?{...zb,season:null}:zb);
  if(role==='coach'&&name==='endzone_roster_snapshot')return ok({revision:4,capCents:2500000000,players});
  if(name==='endzone_player_cards')return old?missing:ok(structuredClone(cards));
+ if(name==='endzone_set_attitude'){for(const x of args.p_focus)cards=cards.map(c=>c.slot===x.slot?{...c,attitude:{...c.attitude,focus:x.focus}}:c);return ok(args.p_focus.length);}
+ if(name==='endzone_practice_talk_list')return old?missing:ok(structuredClone(absent));
+ if(name==='endzone_practice_talk'){const x=absent.find(a=>a.slot===args.p_slot);x.talk??=args.p_approach==='strict'?{approach:'strict',reaction:'resistant',gain:0,morale:-4}:{approach:'supportive',reaction:'receptive',gain:3,morale:2};return ok(structuredClone(x.talk));}
  if(name==='endzone_player_games')return ok(players.filter(p=>p.depth<2).map(p=>({slot:p.slot,games:2,snaps:81,xp:300,stats:p.position==='QB'?{attempts:48,completions:29,passYards:1312,passTds:4,interceptionsThrown:1}:{tackles:7}})));
  if(name==='endzone_set_training'){if(window.locked)return {data:null,error:{message:'ROSTER_LOCKED'}};for(const x of args.p_focus)cards=cards.map(c=>c.slot===x.slot?{...c,focus:x.focus,offset:x.focus?c.offset??0:null}:c);return ok(args.p_focus.length);}
  if(role==='coach'&&name==='endzone_practice_overview')return ok({now:iso(now),humans:1,computers:45,athlete:[],coach:[{practiceId:'p1',startsAt:iso(now-69*60e3),resultAt:iso(now+51*60e3),focus:'discipline',status:'scheduled',summary:null,replies:{attending:1,excused:0,checkedIn:1},...(old?{}:{players:coming,athletes:[{name:'Sam Lee',position:'WR',response:'attending',checkedIn:true,outcome:null}]})},{practiceId:'p0',startsAt:iso(now-30*H),focus:'team',status:'final',summary:{punctual:0,late:0,noShow:0,excused:0,aiAttended:36,aiTotal:45,chemistry:1,xp:40},replies:{attending:0,excused:0,checkedIn:0},...(old?{}:{players:coming,athletes:[]})}]});

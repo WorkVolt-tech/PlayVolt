@@ -121,3 +121,7 @@ main:has(>.career-dashboard)>.account{margin:4px 0 14px}
 .player-focus select{padding:8px;font:inherit;font-weight:400;border-radius:8px;max-width:100%}
 .player-card .persona-traits{display:flex;flex-wrap:wrap;gap:6px}
 .practice-who{grid-column:1/-1;width:100%}.practice-who p{margin:6px 0;line-height:1.5;text-align:left}
+/* Step 136: attitude coaching */
+.player-attitude{display:grid;gap:8px;padding-top:10px;border-top:1px solid #36536a}.player-attitude .player-stats>div{grid-template-columns:minmax(0,9.6em) minmax(40px,1fr) auto}.player-attitude em{font-style:normal;color:#8fe3a5}
+.practice-talks{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid #36536a;border-radius:10px;text-align:left}
+.practice-talks ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}.practice-talks li{display:grid;gap:6px;padding-top:10px;border-top:1px solid #36536a}

@@ -2,11 +2,12 @@
 import type {Position} from '../shared/athleteProgress';
 import type {PlayerStats} from '../shared/boxScore';
 import {validPersonality,type Personality} from '../shared/personality';
+import {validAttitude,type Attitude} from './attitude';
 import {validEvolvingTraits,type EvolvingTrait} from '../shared/evolvingTraits';
 type Lang='en'|'fr';
 export const STATS=['speed','acceleration','strength','skill'] as const;
 export type Stat=typeof STATS[number];
-export type PlayerCard={slot:number;focus:Stat|null;/** How far the focus stat already is above his rating. */offset:number|null;age:number|null;stats:Record<Stat,number>;morale:number|null;personality:Personality;traits:EvolvingTrait[]};
+export type PlayerCard={slot:number;focus:Stat|null;/** How far the focus stat already is above his rating. */offset:number|null;age:number|null;stats:Record<Stat,number>;morale:number|null;personality:Personality;traits:EvolvingTrait[];/** Step 136; missing before that database step, null without an identity. */attitude?:Attitude|null};
 export const STAT_LABELS:Record<Stat,[string,string]>={speed:['Speed','Vitesse'],acceleration:['Acceleration','Accélération'],strength:['Strength','Force'],skill:['Skill','Technique']};
 /** What each position gets the most from in the match engine, and why. */
 export const RECOMMENDED:Record<Position,[Stat,string,string]>={
@@ -25,7 +26,7 @@ export const RECOMMENDED:Record<Position,[Stat,string,string]>={
 const whole=(v:unknown)=>Number.isSafeInteger(v);
 export function validCards(v:unknown):PlayerCard[]|null{
  return Array.isArray(v)&&v.every(c=>c&&whole(c.slot)&&(c.focus===null||STATS.includes(c.focus))&&(c.offset===null||whole(c.offset))&&(c.age===null||whole(c.age))&&c.stats&&STATS.every(k=>whole(c.stats[k]))
-  &&(c.morale===null||typeof c.morale==='number')&&validPersonality(c.personality)&&validEvolvingTraits(c.traits))?v as PlayerCard[]:null;
+  &&(c.morale===null||typeof c.morale==='number')&&validPersonality(c.personality)&&validEvolvingTraits(c.traits)&&(c.attitude==null||validAttitude(c.attitude)))?v as PlayerCard[]:null;
 }
 /** A rating point is +1 in all four stats; with a focus it is +4 in one, until that stat is 9 above his rating. */
 export function focusLine(c:Pick<PlayerCard,'focus'|'offset'>,lang:Lang){

@@ -26,12 +26,21 @@ try{
   await menu(p,fr?/^Entra/:/^Coaching/).click();await p.locator('.team-practice>summary').click();
   const now=p.locator('.practice-who',{hasText:fr?'Qui est là':'Who is there'});await now.locator('summary').click();await now.getByText(/Sam Lee \(WR\), .*Arlo Vance \(QB\)/).waitFor();
   assert.match(await now.locator('summary').innerText(),fr?/Qui est là\? \d+\/\d+/:/Who is there\? \d+\/\d+/);await p.getByText(fr?/\+40 XP chacun/:/\+40 XP each/).waitFor();await fits(p,`practice-${lang}-${width}`);
+  // Step 136: talk to those who missed practice; one talk each
+  const talks=p.locator('.practice-talks');assert.equal(await talks.locator('li').count(),3);
+  await talks.locator('li').nth(0).getByRole('button',{name:fr?/Être compréhensif/:/Be supportive/}).click();await talks.locator('li').nth(0).getByText(fr?'Il a bien compris · professionnalisme +3 · moral +2':'He took it to heart · professionalism +3 · morale +2').waitFor();
+  assert.equal(await talks.locator('li').nth(0).getByRole('button').count(),0);
+  await talks.locator('li').nth(1).getByRole('button',{name:fr?/Être strict/:/Be strict/}).click();await talks.locator('li').nth(1).getByText(fr?/moral −4/:/morale −4/).waitFor();
+  if(shots)await talks.screenshot({path:`${shots}/close-talks-${lang}-${width}.png`});await fits(p,`talks-${lang}-${width}`);
   // Player card
   await menu(p,fr?/^Effectif/:/^Squad/).click();await p.getByRole('button',{name:fr?'Voir mes joueurs':'View my players'}).click();
   await p.getByRole('button',{name:fr?/^Stats et entraînement/:/^Stats & training/}).first().click();
-  const card=p.locator('.player-card');assert.equal(await card.locator('progress').count(),4);await card.getByText(fr?/Passes : 29\/48/:/Passing: 29\/48, 1,312 yd, 4 TD, 1 INT/).waitFor();
-  await card.getByRole('combobox').selectOption('skill');await p.getByText(fr?'Entraînement enregistré.':'Training saved.').waitFor();await card.getByText(fr?/\+4 en technique/:/\+4 skill with his next rating point/).waitFor();
-  await fits(p,`card-${lang}-${width}`);await p.close();
+  const card=p.locator('.player-card');assert.equal(await card.locator('progress').count(),7);await card.getByText(fr?/Passes : 29\/48/:/Passing: 29\/48, 1,312 yd, 4 TD, 1 INT/).waitFor();
+  await card.getByRole('combobox',{name:fr?/À travailler :/:/Training focus/}).selectOption('skill');await p.getByText(fr?'Entraînement enregistré.':'Training saved.').waitFor();await card.getByText(fr?/\+4 en technique/:/\+4 skill with his next rating point/).waitFor();
+  // Step 136: attitude
+  await card.getByText(fr?/environ 26 % du temps/:/about 26% of the time/).waitFor();await card.getByRole('combobox',{name:fr?/Attitude à travailler/:/Attitude focus/}).selectOption('professionalism');
+  await p.getByText(fr?'Travail sur l’attitude enregistré.':'Attitude work saved.').waitFor();await card.getByText(fr?/\+2 par entraînement/:/\+2 for each practice he comes to/).waitFor();
+  if(shots)await card.screenshot({path:`${shots}/close-card-${lang}-${width}.png`});await fits(p,`card-${lang}-${width}`);await p.close();
  }
  // Everyone at once; a running match says why it cannot be saved.
  const all=await open('');await menu(all,/^Squad/).click();await all.getByRole('button',{name:'View my players'}).click();
