@@ -5,7 +5,7 @@ import {DisciplineDiscussion} from './DisciplineDiscussion';
 import {MatchRewards} from './MatchRewards';
 import React,{useEffect,useRef,useState} from 'react';
 import {API,roomRequest,RoomError} from './roomApi';
-import {careerRequest,pendingChoice,careerResult,type CareerMatchState,type CareerMatchSelection,type CoachChoice,type DisciplineCommand} from './careerMatchApi';
+import {careerRequest,pendingChoice,careerResult,keepReplay,autoCoachRemembered,rememberAutoCoach,AUTO_COACH_MS,AUTO_COACH_ENGAGED_MS,type CareerMatchState,type CareerMatchSelection,type CoachChoice,type CoachCommand,type DisciplineCommand} from './careerMatchApi';
 import {Field} from './Field';
 import {PlaybookPicker} from './PlaybookPicker';
 import {TICK_SECONDS} from '../shared/simulation';
@@ -17,7 +17,7 @@ import {usePlayContinuity} from './usePlayContinuity';
 export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';selection:CareerMatchSelection;accessToken:string;onBack:()=>void}){
  const fr=lang==='fr',p=practiceCopy[lang],id=selection.invitationId;
  const leadRef=useRef(0);
- const [state,setState]=useState<CareerMatchState|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0),[pending,setPending]=useState<CoachChoice|null>(null),[tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false);
+ const [state,setState]=useState<CareerMatchState|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0),[pending,setPending]=useState<CoachChoice|null>(null),[full,setFull]=useState(false);
  const [manage,setManage]=useState(false),[athlete,setAthlete]=useState(''),[duration,setDuration]=useState<'next-play'|'three-plays'|'quarter'|'manual'>('next-play'),[disciplineError,setDisciplineError]=useState(''),[disciplinePending,setDisciplinePending]=useState<DisciplineCommand|null>(null);
  const [now,setNow]=useState(Date.now);
  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(timer);},[]);
@@ -30,8 +30,9 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  // Step 117: QB audibles, on unless the coach turns them off (kept across plays).
  const [audiblesOff,setAudiblesOff]=useState(false);
  const active=useRef<AbortController|null>(null),inFlight=useRef(false),stateRef=useRef<CareerMatchState|null>(null),pendingRef=useRef<CoachChoice|null>(null);
- function apply(s:CareerMatchState){
-  if(stateRef.current&&s.football.playNumber<stateRef.current.football.playNumber)return;
+ function apply(answer:CareerMatchState){
+  if(stateRef.current&&answer.football.playNumber<stateRef.current.football.playNumber)return;
+  const s=keepReplay(stateRef.current,answer);
   stateRef.current=s;setState(s);pendingRef.current=pendingChoice(s,pendingRef.current);setPending(pendingRef.current);
  }
  const code=(e:unknown)=>e instanceof RoomError?e.code:'CAREER_UNAVAILABLE';
@@ -57,7 +58,12 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
   return()=>{abort.abort();clearTimeout(timer);if(active.current===abort)active.current=null;};
  },[id,retry]);
  const round=state?.last?.round??0;
- useEffect(()=>{setTick(0);setPlaying(round>0);},[round]);
+ // Step 125: the replay clock belongs to its round, so a new play is never drawn once with the previous play's clock.
+ const [replayClock,setReplayClock]=useState({round:0,tick:0,playing:false});
+ const fresh=(v:typeof replayClock)=>v.round===round?v:{round,tick:0,playing:round>0};
+ const {tick,playing}=fresh(replayClock);
+ const setTick=(next:(tick:number)=>number)=>setReplayClock(v=>{const c=fresh(v);return {...c,tick:next(c.tick)};});
+ const setPlaying=(on:boolean)=>setReplayClock(v=>({...fresh(v),playing:on}));
  const last=state?.last,rawEnd=presentationEnd(last?.replay.frames,last?.replay.endReason);
  // Continuous action (presentation only): pre-snap shift before the replay, reset after it.
  // The server resolves penalties itself, so the settled spot is final when the replay ends.
@@ -67,17 +73,20 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  const lastTick=rawEnd+flow.lead;
  useEffect(()=>{if(!playing||!last||lastTick<=0)return;let handle=0,prev:number|undefined;
   const animate=(now:number)=>{const dt=prev===undefined?0:Math.min(100,now-prev);prev=now;setTick(v=>Math.min(lastTick,v+dt/(TICK_SECONDS*1000)));handle=requestAnimationFrame(animate);};handle=requestAnimationFrame(animate);return()=>cancelAnimationFrame(handle);
- },[playing,round,lastTick]);
- useEffect(()=>{if(playing&&tick>=lastTick)setPlaying(false);},[playing,tick,lastTick]);
- async function choose(choice:CoachChoice['choice']){
-  const s=stateRef.current,abort=active.current;if(!s||!abort||abort.signal.aborted||inFlight.current||s.ownChoice||s.rewardState!=='in-progress'||!(s.available as readonly CoachChoice['choice'][]).includes(choice)||playing||s.deadline!==null&&Date.now()>=s.deadline)return;
+ },[playing,round,lastTick]);// eslint-disable-line react-hooks/exhaustive-deps
+ useEffect(()=>{if(playing&&tick>=lastTick)setPlaying(false);},[playing,tick,lastTick]);// eslint-disable-line react-hooks/exhaustive-deps
+ const autoRef=useRef<CoachCommand|null>(null);
+ async function choose(choice:CoachCommand['choice']){
+  const s=stateRef.current,abort=active.current;if(!s||!abort||abort.signal.aborted||inFlight.current||s.ownChoice||s.rewardState!=='in-progress'||choice!=='auto'&&!(s.available as readonly CoachChoice['choice'][]).includes(choice)||playing||s.deadline!==null&&Date.now()>=s.deadline)return;
   if(pendingRef.current&&pendingRef.current.choice!==choice)return;
   const chosen=s.team!==s.football.possession&&packageAllowed(s.football)&&pkg.round===s.round?pkg.value:undefined;
   const formation=s.team===s.football.possession&&packageAllowed(s.football)&&form.round===s.round?form.value:undefined;
-  const command=pendingRef.current??{round:s.round,requestId:crypto.randomUUID(),choice,...(chosen?{defensePackage:chosen}:{}),...(formation?{offenseFormation:formation}:{}),...(s.team===s.football.possession&&audiblesOff?{audibles:false}:{})};
-  pendingRef.current=command;setPending(command);inFlight.current=true;setBusy(true);setError('');
+  const command:CoachCommand=pendingRef.current??(choice==='auto'&&autoRef.current?.round===s.round?autoRef.current:null)??{round:s.round,requestId:crypto.randomUUID(),choice,...(chosen?{defensePackage:chosen}:{}),...(formation?{offenseFormation:formation}:{}),...(s.team===s.football.possession&&audiblesOff?{audibles:false}:{})};
+  // An unconfirmed AI call is simply asked again; it never locks the playbook to one play.
+  if(command.choice==='auto')autoRef.current=command;else{pendingRef.current=command as CoachChoice;setPending(pendingRef.current);}
+  inFlight.current=true;setBusy(true);setError('');
   try{const next=await careerRequest(id,'choose',token.current,abort.signal,command);if(!abort.signal.aborted){apply(next);setError('');}}
-  catch(e){if(!abort.signal.aborted)setError(code(e));}
+  catch(e){if(!abort.signal.aborted&&command.choice!=='auto')setError(code(e));}
   finally{inFlight.current=false;if(!abort.signal.aborted)setBusy(false);}
  }
  async function discipline(action:DisciplineCommand['action']){
@@ -98,6 +107,13 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  const replayTick=tick-flow.lead;
  const sampled=replay?samplePresentationFrame(replay.replay.frames,replayTick,replay.replay.events):null;
  const frame=replay?(flow.shiftFrame(tick)??(tick>=lastTick?flow.reset??nextSpot?.frame:null)??sampled!):nextSpot?.frame??(match?initialPresentationFrame(match):null);
+ // Step 125: Auto coach. The countdown starts when the play on screen is over and waits while Manage players is open.
+ const [autoCoach,setAutoCoach]=useState(autoCoachRemembered),[autoAt,setAutoAt]=useState<number|null>(null);
+ const calling=!!state&&!playing&&!result&&state.rewardState==='in-progress'&&!state.ownChoice&&!pending&&!manage;
+ useEffect(()=>{setAutoAt(autoCoach&&calling?Date.now()+AUTO_COACH_MS:null);},[autoCoach,calling,state?.round]);
+ useEffect(()=>{if(autoAt===null||now<autoAt||inFlight.current)return;setAutoAt(Date.now()+3000);void choose('auto');},[now,autoAt]);// eslint-disable-line react-hooks/exhaustive-deps
+ const engage=()=>setAutoAt(v=>v===null?null:Math.max(v,Date.now()+AUTO_COACH_ENGAGED_MS));
+ const clock=remaining===null?null:autoAt===null?remaining:Math.min(remaining,Math.max(0,Math.ceil((autoAt-now)/1000)));
  const [routesOn,toggleRoutes]=useRouteToggle();
  const routes=routesOn&&replay&&frame===sampled?routeTrails(replay.replay.frames,replayTick):undefined;
  flow.show(frame);
@@ -116,9 +132,9 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
     {state.rewardState==='aborted'&&<p role="status">{fr?'Match annulé sans récompense; effectifs libérés.':'Match cancelled without rewards; rosters unlocked.'}</p>}
     {!playing&&last?.disqualifications?.map(d=><div key={d.team+':'+d.slot} role="status" style={{background:'#8d2424',color:'white',padding:'8px',borderRadius:6}}>{fr?'DISQUALIFICATION':'DISQUALIFIED'} — {d.team==='home'?p.home:p.away} · {d.slot} · {d.reason==='repeated-unsportsmanlike'?(fr?'Conduite antisportive répétée':'Repeated unsportsmanlike conduct'):(fr?'Faute flagrante':'Flagrant misconduct')}</div>)}
     {state.football.forfeit&&!playing&&<p role="status">{fr?'Forfait : effectif admissible insuffisant.':'Forfeit: insufficient eligible players.'} {state.football.forfeit.actualScore.home}–{state.football.forfeit.actualScore.away}</p>}
-    {!result&&state.rewardState==='in-progress'&&remaining!==null&&<div className="practice-status"><strong style={{color:remaining<=5?'#ff7777':undefined}}>{fr?'Chrono de sélection':'Play clock'}: {remaining}s</strong><small>{remaining===0?(fr?'Appel de l’IA entraîneur…':'Coach AI calling the play…'):state.ownChoice?(fr?'Choix verrouillé':'Choice locked'):(fr?'L’IA entraîneur appellera le jeu — choisissez-en un pour le faire vous-même':'The coach AI will call it — pick a play to call it yourself')}</small></div>}
+    {!result&&state.rewardState==='in-progress'&&clock!==null&&!playing&&<div className="practice-status"><strong style={{color:clock<=5?'#ff7777':undefined}}>{autoAt!==null?(fr?'Mise en jeu dans':'Snap in'):(fr?'Chrono de sélection':'Play clock')}: {clock}s</strong><small>{clock===0?(fr?'Appel de l’IA entraîneur…':'Coach AI calling the play…'):state.ownChoice?(fr?'Choix verrouillé':'Choice locked'):autoCoach?(fr?'L’IA entraîneur appellera le jeu — choisissez-en un pour le faire vous-même':'The coach AI will call it — pick a play to call it yourself'):(fr?'À vous d’appeler le jeu; l’IA s’en charge à zéro':'You call the play; the AI steps in at zero')}</small></div>}
     {!result&&state.rewardState==='in-progress'&&<small>{state.opponentReady?(fr?'Adversaire prêt':'Opponent ready'):(fr?'Adversaire en sélection':'Opponent choosing')}</small>}
-    {!playing&&!result&&state.rewardState==='in-progress'&&<div className="online-choices"><PlaybookPicker lang={lang} choices={state.available as CoachChoice['choice'][]} selected={state.ownChoice??pending?.choice} disabled={busy||remaining===0||!!state.ownChoice} isDisabled={choice=>!!pending&&pending.choice!==choice} onChoose={choice=>void choose(choice)} header={state.team!==state.football.possession?<PackagePicker lang={lang} match={state.football} value={state.ownPackage??pending?.defensePackage??(pkg.round===state.round?pkg.value:undefined)} disabled={busy||remaining===0||!!state.ownChoice||!!pending} onChange={v=>setPkg({round:state.round,value:v})}/>:<FormationPicker lang={lang} match={state.football} value={state.ownFormation??pending?.offenseFormation??(form.round===state.round?form.value:undefined)} disabled={busy||remaining===0||!!state.ownChoice||!!pending} onChange={v=>setForm({round:state.round,value:v})} audibles={!audiblesOff} onAudibles={on=>setAudiblesOff(!on)}/>}/></div>}
+    {!playing&&!result&&state.rewardState==='in-progress'&&<div className="online-choices" onPointerDown={engage} onKeyDown={engage}><PlaybookPicker lang={lang} choices={state.available as CoachChoice['choice'][]} selected={state.ownChoice??pending?.choice} disabled={busy||remaining===0||!!state.ownChoice} isDisabled={choice=>!!pending&&pending.choice!==choice} onChoose={choice=>void choose(choice)} header={state.team!==state.football.possession?<PackagePicker lang={lang} match={state.football} value={state.ownPackage??pending?.defensePackage??(pkg.round===state.round?pkg.value:undefined)} disabled={busy||remaining===0||!!state.ownChoice||!!pending} onChange={v=>setPkg({round:state.round,value:v})}/>:<FormationPicker lang={lang} match={state.football} value={state.ownFormation??pending?.offenseFormation??(form.round===state.round?form.value:undefined)} disabled={busy||remaining===0||!!state.ownChoice||!!pending} onChange={v=>setForm({round:state.round,value:v})} audibles={!audiblesOff} onAudibles={on=>setAudiblesOff(!on)}/>}/></div>}
     {pending&&!state.ownChoice&&!playing&&<small role="status">{fr?'Choix non confirmé : réessayez le même jeu.':'Choice unconfirmed: retry the same play.'}</small>}
     {!playing&&result&&result!=='overtime'&&<p role="status">{state.rewardState==='settled'?(fr?'Récompenses et récupération enregistrées.':'Rewards and recovery saved.'):(fr?'Résultat enregistré · récompenses en attente de confirmation.':'Result recorded · rewards awaiting confirmation.')}</p>}{!playing&&result&&result!=='overtime'&&<MatchRewards lang={lang} matchId={id} ready={state.rewardState==='settled'}/>}
     {!playing&&!result&&state.rewardState==='in-progress'&&<button onClick={()=>setManage(v=>!v)} aria-expanded={manage}>{fr?'Gestion des joueurs':'Manage players'}</button>}
@@ -143,7 +159,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
       <DisciplineDiscussion lang={lang} role="coach" matchId={id} noticeId={x.noticeId} thread={x.discussion} accessToken={async()=>token.current} onUpdate={discussion=>{const s=stateRef.current;if(s)apply({...s,athleteFeedback:s.athleteFeedback.map(v=>v.noticeId===x.noticeId?{...v,discussion}:v)});}}/>
      </div>)}
     </section>}
-    <div className="field-views">{replay&&<button disabled={playing} onClick={()=>{setTick(0);setPlaying(true);}}>{p.replay}</button>}<button onClick={toggleRoutes} aria-pressed={routesOn}>{p.routes}</button><button onClick={()=>setFull(v=>!v)}>{full?p.follow:p.full}</button></div>
+    <div className="field-views"><button aria-pressed={autoCoach} onClick={()=>{rememberAutoCoach(!autoCoach);setAutoCoach(!autoCoach);}}>{fr?'Entraîneur auto : '+(autoCoach?'oui':'non'):'Auto coach: '+(autoCoach?'on':'off')}</button>{replay&&<button disabled={playing} onClick={()=>{setTick(()=>0);setPlaying(true);}}>{p.replay}</button>}<button onClick={toggleRoutes} aria-pressed={routesOn}>{p.routes}</button><button onClick={()=>setFull(v=>!v)}>{full?p.follow:p.full}</button></div>
    </div>
   </div>:<p role="status">{disabled?(fr?'Matchs de carrière non activés.':'Career matches are not activated yet.'):(fr?'Connexion au match…':'Connecting to match…')}</p>}
   {error&&!disabled&&<p role="alert">{error==='ROSTER_UNAVAILABLE'?(fr?'Effectif indisponible; résolution serveur requise.':'Roster unavailable; server resolution required.'):(fr?'Connexion ou demande non confirmée.':'Connection or request not confirmed.')}</p>}

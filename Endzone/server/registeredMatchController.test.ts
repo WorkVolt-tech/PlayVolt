@@ -198,6 +198,16 @@ describe('smart autoplay when nobody follows (owner request 2026-12-23)',()=>{
   expect(played.last?.replay.frames[0].players.find(p=>p.id==='O10')!.role).toBe('TE');
   expect(played.last?.defensePackage).toBe('base');
  });
+ it('Step 125: a coach can leave a call to his coach AI; it is locked, private and safe to repeat',async()=>{
+  const {controller:c}=await setup(),auto={round:1,requestId:'auto-1',choice:'auto'} as const;
+  const first=await c.choose('a.a.a',id,auto);expect(first.ownChoice).toBe('kickoff');expect(first.football.playNumber).toBe(0);
+  expect((await c.read('h.a.a',id)).ownChoice).toBeNull();
+  expect((await c.choose('a.a.a',id,auto)).duplicate).toBe(true);
+  await expect(c.choose('a.a.a',id,{...auto,choice:'kickoff'})).rejects.toThrow('REQUEST_CONFLICT');
+  await expect(c.choose('a.a.a',id,{...auto,requestId:'auto-2'})).rejects.toThrow('CHOICE_ALREADY_LOCKED');
+  const next=await c.choose('h.a.a',id,{...auto,requestId:'auto-3'});expect(next.football.playNumber).toBe(1);
+  await expect(c.choose('h.a.a',id,{...auto,requestId:'auto-4'})).rejects.toThrow('STALE_OR_CLOSED_ROUND');
+ });
  it('Step 108: against a computer team its AI calls at once; nobody can sign in as the computer side',async()=>{
   const team='10000000-0000-4000-8000-0000000000cc';
   const f=fixture();const snap={...f,awayUser:team,cpu:'away' as const,away:f.away.map(p=>({...p,rosterUser:team}))};

@@ -40,7 +40,9 @@ function athleteNotices(r:MatchRecord,user:string){
   return notes.map(n=>({...n,athleteSlot:p.athleteSlot,position:p.position,response:r.athleteReplies?.find(x=>x.noticeId===n.id&&x.athleteId===p.id)?.response??null,discussion:discussionView(r,n.id,p.id)}));
  }).sort((a,b)=>b.play-a.play||a.id.localeCompare(b.id));
 }
-export type CoachChoice={round:number;requestId:string;choice:Attack|Defense;/** Step 102: defense only, downs from scrimmage. */defensePackage?:DefensePackage;/** Step 115: offense only, downs from scrimmage. */offenseFormation?:OffenseFormation;/** Step 117: offense only; false turns QB audibles off for this call. */audibles?:boolean};
+export type CoachChoice={round:number;requestId:string;choice:Attack|Defense;/** Step 102: defense only, downs from scrimmage. */defensePackage?:DefensePackage;/** Step 115: offense only, downs from scrimmage. */offenseFormation?:OffenseFormation;/** Step 117: offense only; false turns QB audibles off for this call. */audibles?:boolean;/** Step 125: the coach left this call to his coach AI. */auto?:true};
+/** Step 125: what a coach sends; 'auto' asks the server's coach AI to make his call now. */
+export type CoachCommand=Omit<CoachChoice,'choice'|'auto'>&{choice:CoachChoice['choice']|'auto'};
 type Choices=Partial<Record<Team,CoachChoice>>;
 export const CAREER_CHOICE_MS=45000;
 /**
@@ -69,7 +71,7 @@ function aiCalls(s:CareerSession,round:number,attacks:Attack[]){
  const defense=chooseCoachDefense(s.football,aiSeed^0x444546,{coverage:ratings('D8')?.skill,tackling:ratings('D5')?.skill});
  return {attack,defense};
 }
-const same=(a:CoachChoice,b:CoachChoice)=>a.round===b.round&&a.requestId===b.requestId&&a.choice===b.choice&&a.defensePackage===b.defensePackage&&a.offenseFormation===b.offenseFormation&&(a.audibles===false)===(b.audibles===false);
+const same=(a:CoachChoice,b:CoachCommand)=>a.round===b.round&&a.requestId===b.requestId&&(a.auto?'auto':a.choice)===b.choice&&a.defensePackage===b.defensePackage&&a.offenseFormation===b.offenseFormation&&(a.audibles===false)===(b.audibles===false);
 export type RegisteredSettlementWriter=(payload:ReturnType<typeof registeredSettlementPayload>)=>Promise<boolean>;
 async function load(tx:CareerTransaction,matchId:string){
  const r=await tx.get<MatchRecord>(key);
@@ -194,25 +196,27 @@ export class RegisteredMatchController {
    return {...view(next,side),duplicate:false};
   });
  }
- async choose(jwt:string,matchId:string,command:CoachChoice){
+ async choose(jwt:string,matchId:string,input:CoachCommand){
+  let command=input as CoachChoice;
   const user=await this.authenticate(jwt);
   if(!command||!Number.isSafeInteger(command.round)||command.round<1||typeof command.requestId!=='string'||!/^[A-Za-z0-9_-]{1,96}$/.test(command.requestId)||typeof command.choice!=='string'||command.defensePackage!==undefined&&!isDefensePackage(command.defensePackage)||command.offenseFormation!==undefined&&!isOffenseFormation(command.offenseFormation)||command.audibles!==undefined&&typeof command.audibles!=='boolean')throw Error('INVALID_CHOICE');
   return this.store.transaction(async tx=>{
    const r=await load(tx,matchId),side=sideFor(r,user),s=r.session;
    const previous=await tx.get<CoachChoice>(requestKey(side,command.requestId));
    if(previous){
-    if(!same(previous,command))throw Error('REQUEST_CONFLICT');
+    if(!same(previous,input))throw Error('REQUEST_CONFLICT');
     return {...view(r,side),duplicate:true};
    }
    if(r.rewardState!=='in-progress'||command.round!==s.football.playNumber+1)throw Error('STALE_OR_CLOSED_ROUND');
    if(this.now()>=(r.deadline??Infinity))throw Error('SELECTION_CLOSED');
    if(r.pending[side])throw Error('CHOICE_ALREADY_LOCKED');
    const offense=s.football.possession;
+   if(input.choice==='auto'){const ai=aiCalls(s,command.round,availableAttacks(s.football));command={...command,choice:side===offense?ai.attack:ai.defense,auto:true};}
    if(side===offense?!availableAttacks(s.football).includes(command.choice as Attack):(!isDefense(command.choice)||!availableDefenses(s.football).includes(command.choice)))throw Error('INVALID_CHOICE');
    if(command.defensePackage!==undefined&&(side===offense||!packageAllowed(s.football)))throw Error('INVALID_PACKAGE');
    if(command.offenseFormation!==undefined&&(side!==offense||!packageAllowed(s.football)))throw Error('INVALID_FORMATION');
    if(command.audibles!==undefined&&side!==offense)throw Error('INVALID_AUDIBLES');
-   const pending={...r.pending,[side]:{round:command.round,requestId:command.requestId,choice:command.choice,...(command.defensePackage?{defensePackage:command.defensePackage}:{}),...(command.offenseFormation?{offenseFormation:command.offenseFormation}:{}),...(command.audibles===false?{audibles:false}:{})}};
+   const pending={...r.pending,[side]:{round:command.round,requestId:command.requestId,choice:command.choice,...(command.defensePackage?{defensePackage:command.defensePackage}:{}),...(command.offenseFormation?{offenseFormation:command.offenseFormation}:{}),...(command.audibles===false?{audibles:false}:{}),...(command.auto?{auto:true as const}:{})}};
    await tx.put(requestKey(side,command.requestId),pending[side]!);
    // Step 108: against a computer team, its coach AI calls at once (no waiting out the play clock).
    const cpu=r.snapshot.cpu==='away'?'away' as const:undefined;

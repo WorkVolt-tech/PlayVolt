@@ -12,6 +12,7 @@ const sizes=[[320,568],[360,740],[390,844],[820,1180],[667,375],[844,390],[1024,
 let browser,matchNumber=0;
 async function page(coach,match,{width=390,height=844,lang='en',font}={}){
  const context=await browser.newContext({viewport:{width,height}});const p=await context.newPage();p.setDefaultTimeout(15000);
+ await p.addInitScript(()=>{try{localStorage.setItem('endzone-career-autoplay','off');}catch{}}); // Step 125: measured at leisure
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.errors=errors;
  await p.route(url=>!url.href.startsWith(rooms.host+'/')&&url.protocol==='https:',r=>r.abort());await rooms.connect(p);
  await p.goto(`${rooms.base}tests/career-match-fixture.html?coach=${coach}&match=${match}&lang=${lang}`);

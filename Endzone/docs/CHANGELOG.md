@@ -475,3 +475,7 @@
 - Coach-vs-coach leagues close by themselves: salaries paid, contracts counted down. A team short of cash pays real athletes first and shares the rest equally among its computer players.
 - Leagues need at least 8 hours per round before the year ends. Scouted players aged 24 or more can be signed.
 - Career matches and the background runner can reach the database again. Migration `database/game-year-staging.sql`.
+
+## Step 125 — Career match screen
+- Fixed: plays no longer jump back and replay over and over in Career matches.
+- New: Auto coach switch in Career. On, the coach AI calls your plays 8 seconds after each play ends; off, you call them.

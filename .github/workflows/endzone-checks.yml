@@ -140,6 +140,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 5
         run: node tests/career-layout-browser.mjs
+      - name: Career replay and Auto coach browser fixture
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 5
+        run: node tests/career-replay-browser.mjs
       - name: Defensive coach picks the personnel package (Practice and Online, local room server)
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 5

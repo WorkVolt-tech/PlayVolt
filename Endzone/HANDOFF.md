@@ -38,6 +38,7 @@ Read AGENTS.md and repository AGENTS.md before proceeding. Owner wants concise u
 - Step 120 (game-loop playtest, 2026-12-28): running clock in Practice and Online (`shared/gameClock.ts`); see AGENTS Step 120. Career uses it since Step 121 (new matches only); any play counts as playing since Step 122 (migration `endzone_playing_minimum`, `shared/playingTime.ts`).
 - Step 123: healed players are cleared to play by the match that ends their countdown. Migration database/injury-clearance-staging.sql — applied to Game DB 2026-12-29 as `endzone_injury_clearance`. End-to-end match test: tests/coach-match.ts.
 - Step 124: shared 14-day game year (aging, league season closing, computer teams age) and the Career connection fix (`redirect:'manual'`). Migration database/game-year-staging.sql — applied live 2026-12-29 (`endzone_game_year`). Year 1 opens on the first runner run after the deploy. After the deploy, check that the live logs show `endzone_runtime` calls every 5 minutes.
+- Step 125: Career replay no longer restarts on every poll; Auto coach switch in Career. Client and room Worker, no database change.
 
 ## Historical initial state
 - Existing React/Vite shell, EN/FR, shared login, career UI and SQL migration.
