@@ -1,6 +1,7 @@
 // Original ranged release, ammo, projectile and impact rules. No renderer required.
 import {stepProjectiles} from './projectileRules.js';
 import * as rules from './ammoRules.js';
+import {twinStats,TWIN_OFFSET} from './twinPistols.js';
 import {OVERDRIVE_TRACER,STORM_TRACER} from './momentum.js';
 import {enemyAreaHit} from '../entities/enemyHurtboxes.js';
 import {LIFT,SHOULDER,reachAt,bazookaMuzzle} from './heroCombatGeometry.js';
@@ -31,12 +32,12 @@ function fireShots(p, d) {
   if(weak&&(!p.fizzleT||p.fizzleT<now())){floatTxt(p.x,p.y-48,'NO MANA','#6a8aff');p.fizzleT=now()+1200;}
   const shoulderShot = moves().type === 'bazooka' ? bazookaMuzzle(d.aim) : null;
   const hot=moves().type==='machinegun'&&(momentum.overdrive||momentum.storm>0);
-  const n = sh.n || 1, col = sh.staffBolt ? sh.col : att ? att.col : (kit().gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? kit().gear.weapon.glow : sh.col;
+  const pellets = sh.n || 1, twin = twinStats(moves().type,st), n = pellets * (twin ? 2 : 1), col = sh.staffBolt ? sh.col : att ? att.col : (kit().gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? kit().gear.weapon.glow : sh.col;
   const volleySoul=!weak&&moves().type==='bow'?soulShot(d):null;
   for (let i = 0; i < n; i++) {
-    const aim = d.aim + (n > 1 ? (i - (n - 1) / 2) * sh.spread : 0) + (sh.jitter ? (random() - .5) * 2 * sh.jitter : 0), c = Math.cos(aim), s = Math.sin(aim), reach = reachAt(aim) + reach0;   // muzzle sits where the drawn hand + weapon put it
-    const x = p.x + dir * (shoulderShot ? shoulderShot[0] : SHOULDER.x + c * reach),
-      y = p.y + upY + (shoulderShot ? shoulderShot[1] : SHOULDER.y + s * reach);
+    const second = i >= pellets, aim = d.aim + (pellets > 1 ? (i % pellets - (pellets - 1) / 2) * sh.spread : 0) + (sh.jitter ? (random() - .5) * 2 * sh.jitter : 0), c = Math.cos(aim), s = Math.sin(aim), reach = reachAt(aim) + reach0;   // muzzle sits where the drawn hand + weapon put it
+    const x = p.x + dir * (shoulderShot ? shoulderShot[0] : SHOULDER.x + c * reach + (second ? c * TWIN_OFFSET[0] - s * TWIN_OFFSET[1] : 0)),
+      y = p.y + upY + (shoulderShot ? shoulderShot[1] : SHOULDER.y + s * reach + (second ? s * TWIN_OFFSET[0] + c * TWIN_OFFSET[1] : 0));
     const soul=weak?null:moves().type==='bow'?volleySoul:soulShot(d);
     const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
     const am = FAMILY[moves().type] === 'firearm' && st.ammo && AMMO[st.ammo];

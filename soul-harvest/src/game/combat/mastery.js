@@ -4,6 +4,7 @@ import {MELEE_MASTERY_TYPES,createMeleeMasteryActions} from './meleeMasteryActio
 import {createMasteryWave,advanceMasteryWave} from './offensiveEffectRules.js';
 // Weapon mastery — an independent progression for each of the 17 weapon categories. Kills made with a weapon
 import {createMomentum} from './momentum.js';
+import {twinStats} from './twinPistols.js';
 import {MASTERY,unlocks,levelOfXP,applyMasteryLevel,createMasteryState,createMasteryRules,TECH_HOLD,ULT_HOLD} from './masteryRules.js';
 import { bloodMult } from './attrs.js';
 import { rallySummons } from './summons.js';
@@ -71,7 +72,7 @@ function wave(dir,dist,dmgv,col,h=18){
 }
 function hurt(e, d, col) { if (e.dead) return; d = Math.max(1, Math.round(d)); e.lastWeapon = type(); e.hit(d); floatTxt(e.wx, e.y - 34, '-' + d, col); e.hitFlash = Math.max(e.hitFlash || 0, 90); }
 let rangedActions;
-function rangedMastery(){return rangedActions??=createRangedMasteryActions({player,moves:()=>S.ATK,targets:()=>game.enemies,ammo,fireShots,pushShot,later:(ms,fn)=>game.later(ms,fn),rallySummons});}
+function rangedMastery(){return rangedActions??=createRangedMasteryActions({player,roundsPerShot:()=>twinStats(S.ATK.type,S.kit?.stats)?2:1,moves:()=>S.ATK,targets:()=>game.enemies,ammo,fireShots,pushShot,later:(ms,fn)=>game.later(ms,fn),rallySummons});}
 let meleeActions;
 function meleeMastery(){return meleeActions??=createMeleeMasteryActions({player,moves:()=>S.ATK,targets:()=>game.enemies,platforms:()=>platforms,wave,hitEnemy:(e,d)=>e.hit(d),
  schedule:(ms,event)=>game.later(ms,()=>meleeMastery().execute(event)),targetRef:e=>e,resolveTarget:e=>e,

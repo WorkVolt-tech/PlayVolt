@@ -8,7 +8,7 @@ export {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
 import {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
 export {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
 import { formPose } from './combat/soulforms.js';
-import { twinPistols } from './combat/twinPistols.js';
+import { twinPistols, TWIN_OFFSET } from './combat/twinPistols.js';
 import { GUNS, PISTOLS, PISTOL_GRIP, PISTOL_TRIGGER, drawRangedWeapon, isRanged } from './combat/ranged.js';
 import { elemBit, lightningArc, drawTravellingSpark } from './combat/elemFx.js';
 import { soulElement } from './loot/dualWeaponVisuals.js';
@@ -619,8 +619,6 @@ function carryMotion(type,phase,speed,airborne,vy,breath,opposite=false){
 }
 // Whip uses a linear backward draw followed by a forward drive, not
 // the circular angle interpolation used for swords. Keep normal strikes low.
-// Twin pistols: the second gun is held a little ahead and above, so both read; it stays parallel to the aim.
-const TWIN_OFFSET = [6, -8];
 let CARRY = null;   // actual visual weapon origin for the current draw
 function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
   const c = Math.cos(ang), s = Math.sin(ang);
@@ -1173,7 +1171,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     const off=[TWIN_OFFSET[0]*tc-TWIN_OFFSET[1]*ts,TWIN_OFFSET[0]*ts+TWIN_OFFSET[1]*tc];
     const want=[grip.near[0]+off[0]+(sway[0]-carrySway[0])*.6,grip.near[1]+off[1]+(sway[1]-carrySway[1])*.6];
     const far=reachableHand(ctx.clay?sprite.FAR_ROOT:farSh,want);
-    twin={x:hx+far[0]-grip.near[0],y:hy+far[1]-grip.near[1],shot:p.atk?.def.id==='g1'};
+    twin={x:hx+far[0]-grip.near[0],y:hy+far[1]-grip.near[1]};
     grip={near:grip.near,far};
   }
   // The chest is turned to the viewer: whichever grip is further back belongs to the weapon arm.
@@ -1262,7 +1260,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   if (ctx.clay && offFront && !casting) farArm(true);
   else if (twin) upper(() => {
     supportArm();
-    CARRY=[twin.x,twin.y];ctx.save();weapon(ctx,w,ang,len,twin.shot&&offLive,false,pull,null);ctx.restore();CARRY=null;
+    CARRY=[twin.x,twin.y];ctx.save();weapon(ctx,w,ang,len,offLive,false,pull,null);ctx.restore();CARRY=null;
     triggerFinger(ctx,w.type,twin.x,twin.y,ang,grip.far,shade(gear.hands.color,.85));
   });
   else if (ctx.clay && grip?.far) upper(supportArm);
@@ -1305,7 +1303,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     fist(ctx, w, gh[0], gh[1], false, -.5);
   } else {
     FLAT = sp ? .14 : 1;
-    if(!mounted&&!shouldered){ctx.save(); weapon(ctx, w, ang, len, live && !twin?.shot, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
+    if(!mounted&&!shouldered){ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
     if (ctx.clay && grip?.far && !twin) sprite.fingers(ctx, grip.far, shade(gear.hands.color, .85), ang);
     if (ninjaRun) armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,lowRunElbow(nearSh,[hx,hy]));
     else if (grip) { nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY); if (PISTOLS.has(w.type)) triggerFinger(ctx, w.type, hx, hy, ang, grip.near, glove); }

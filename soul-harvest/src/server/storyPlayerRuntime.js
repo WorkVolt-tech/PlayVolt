@@ -1,4 +1,5 @@
 import {stepReloadTap} from '../game/combat/reloadTap.js';
+import {twinStats} from '../game/combat/twinPistols.js';
 import {visualIdentity,classBuffViews} from './storyAbilityVisuals.js';
 import {createStoryVisualStream} from './storyVisualStream.js';
 import {createVoidlordActives} from '../game/combat/voidlordActiveRules.js';
@@ -97,7 +98,7 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
    onWeaponHit:gr.onWeaponHit,onMasteryHit:mr.onMasteryHit,hitEnemy,setStatus,now:route.now,
    staffCast:(p,d)=>summons?.cast(d)??false,wandAttunement:()=>wandElement(attunement),soulShot:weaponSouls?.soulShot||(()=>null),shotPayload:weaponSouls?.shotPayload||(()=>{})
   }});
-  if(moves.ranged)rangedMastery=createRangedMasteryActions({player:f,moves:()=>moves,targets:liveTargets,ammo:ranged.ammo,
+  if(moves.ranged)rangedMastery=createRangedMasteryActions({player:f,roundsPerShot:()=>twinStats(moves.type,kit.stats)?2:1,moves:()=>moves,targets:liveTargets,ammo:ranged.ammo,
    fireShots:(p,d)=>ranged.fire(d),pushShot:ranged.pushShot,later:(ms,fn)=>masteryTimers.push({t:ms,fn}),rallySummons:(p,ultimate)=>summons?.rally(ultimate),random,isCurrent:e=>liveTargets().includes(e)});
  }
  const execution=route?{
