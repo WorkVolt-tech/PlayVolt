@@ -1,5 +1,6 @@
 // Evolving traits (Step 47): earned and lost from verified match evidence only, never chosen.
 // Mirrors database/evolving-traits-staging.sql (endzone_next_trait_record); parity cases in both tests.
+import {played} from './playingTime';
 export const EVOLVING_TRAITS=['Professional','Resilient','Hothead','Troublemaker','Selfish'] as const;
 export type EvolvingTrait=typeof EVOLVING_TRAITS[number];
 /** selfish (Step 53): decaying forced-throw score. */
@@ -9,7 +10,7 @@ export const freshTraitRecord=():TraitRecord=>({heat:0,dqScore:0,cleanStreak:0,c
 const r2=(n:number)=>Math.round(n*100)/100;
 /** mentor: the player's coach's Mentor rank (Step 48); heat cools faster (×0.80 → 0.75/0.70/0.65). */
 export function nextTraitRecord(prior:TraitRecord,e:TraitEvidence,result:'win'|'loss'|'tie'|'none',mentor=0):TraitRecord{
- if(result==='none'||e.plays<5)return {...prior,traits:[...prior.traits]};
+ if(result==='none'||!played(e.plays))return {...prior,traits:[...prior.traits]};
  const clean=e.personalFlags===0&&e.deliberateFlags===0&&!e.disqualified;
  const heat=r2(prior.heat*(.8-.05*Math.max(0,Math.min(3,mentor)))+e.personalFlags*3+e.deliberateFlags*4+(e.disqualified?8:0));
  const dqScore=r2(prior.dqScore*.85+(e.disqualified?1:0));

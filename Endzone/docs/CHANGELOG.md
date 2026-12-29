@@ -463,3 +463,6 @@
 
 ## Step 121 — clock between plays in Career
 - New Career matches average about 66 plays instead of 218. Fatigue per play is 18% higher so tiredness stays the same; XP is unchanged; injuries per match drop by about 70%. No database change.
+
+## Step 122 — any play counts as playing
+- Punters and kickers get credit for playing (morale, behavior, traits, talks, chemistry, sponsor objectives) from their first play; the minimum was 5. Coach-vs-coach matches only. Migration `database/playing-minimum-staging.sql`.

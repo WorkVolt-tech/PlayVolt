@@ -7,7 +7,7 @@ describe('persistent morale (Step 44)',()=>{
   expect(nextMorale(74,{result:'none',plays:0})).toBe(73);
   expect(nextMorale(100,{result:'win',plays:10})).toBe(100);
   expect(nextMorale(0,{result:'loss',plays:0})).toBe(0);
-  expect(nextMorale(70,{result:'tie',plays:3})).toBe(70);
+  expect(nextMorale(70,{result:'tie',plays:1})).toBe(70);expect(nextMorale(70,{result:'win',plays:1})).toBe(74);expect(nextMorale(60,{result:'tie',plays:1})).toBe(62);expect(nextMorale(60,{result:'tie',plays:0})).toBe(60);
   expect(nextMorale(50,{result:'tie',plays:5})).toBe(52);
   expect(()=>nextMorale(101,{result:'win',plays:1})).toThrow();expect(()=>nextMorale(70,{result:'x' as 'win',plays:1})).toThrow();
  });

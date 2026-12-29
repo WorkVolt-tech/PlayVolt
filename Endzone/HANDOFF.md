@@ -35,7 +35,7 @@ Read AGENTS.md and repository AGENTS.md before proceeding. Owner wants concise u
 - Step 104 (owner-approved DB change, applied live): match XP = 50 shared (+50 win) for every available athlete + up to 100 for playing time (max 200). Migration database/match-xp-share-staging.sql.
 - Step 102: the defensive coach picks the package (Personnel menu: Auto, Base 4-3, Nickel, Dime) in Practice, Online and Career; the server validates it and keeps it secret until both calls are in; Career fills it from the roster. Next in the track: offensive formations/personnel (shotgun, under center, 12/21), then 3-4 front, audibles, depth chart.
 
-- Step 120 (game-loop playtest, 2026-12-28): running clock in Practice and Online (`shared/gameClock.ts`); see AGENTS Step 120. Career uses it since Step 121 (new matches only); punters' 5-play rule open in docs/TASKS.md.
+- Step 120 (game-loop playtest, 2026-12-28): running clock in Practice and Online (`shared/gameClock.ts`); see AGENTS Step 120. Career uses it since Step 121 (new matches only); any play counts as playing since Step 122 (migration `endzone_playing_minimum`, `shared/playingTime.ts`).
 
 ## Historical initial state
 - Existing React/Vite shell, EN/FR, shared login, career UI and SQL migration.

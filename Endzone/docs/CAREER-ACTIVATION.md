@@ -116,3 +116,5 @@ Part of `morale-staging.sql` (no new file). Changes the `endzone_morale` slot ch
 ## Persistent morale (Step 44)
 Run morale-staging.sql right after facilities-staging.sql (facilities' capture calls the endzone_snapshot_morale hook, identity there), and database/tests/morale.sql after staff-facilities. New private endzone_morale (athlete by account+slot, AI by coach+roster slot, baseline 70). Trigger on endzone_match_player_receipts insert (immutable, one per player per match): win +4, loss −3, tie 0, ≥5 plays +1, 0 plays −1, then drift 1 toward 70; medical no-contest drift only (mirrors shared/morale.ts). Snapshot gets morale by lineup ID; the match starts from it (plus the lifestyle effect) and morale adjusts composure −3…+3. Owner read RPC endzone_athlete_morale(slot) (authenticated). AI morale stays with the roster slot (not yet reset when an AI is replaced).
 
+## Any play counts as playing (Step 122)
+Run `playing-minimum-staging.sql` last, then `database/tests/playing-minimum.sql`. Replaces seven private functions (minimum 5 -> 1). Deploy the server code of the same step together with it.

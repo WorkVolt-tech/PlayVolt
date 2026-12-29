@@ -6,7 +6,8 @@ describe('post-match talks',()=>{
  it('only offers topics backed by what happened',()=>{
   expect(eligibleTopics({plays:30,personalFlags:0,deliberateFlags:0,disqualified:false,result:'win'})).toEqual(['praise']);
   expect(eligibleTopics({plays:30,personalFlags:1,deliberateFlags:0,disqualified:false,result:'loss'})).toEqual(['conduct','defeat']);
-  expect(eligibleTopics({plays:2,personalFlags:0,deliberateFlags:0,disqualified:false,result:'loss'})).toEqual(['playing-time']);
+  expect(eligibleTopics({plays:0,personalFlags:0,deliberateFlags:0,disqualified:false,result:'loss'})).toEqual(['playing-time']);
+  expect(eligibleTopics({plays:1,personalFlags:0,deliberateFlags:0,disqualified:false,result:'loss'})).toEqual(['praise','defeat']);
   expect(eligibleTopics({plays:0,personalFlags:0,deliberateFlags:0,disqualified:true,result:'tie'})).toEqual(['conduct','playing-time']);
  });
  it('reaction depends on personality, morale, earned hothead and the coach skill for the topic',()=>{

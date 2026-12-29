@@ -19,7 +19,7 @@ describe('evolving traits',()=>{
   const t=run([[dq,'loss'],[clean,'win'],[dq,'loss']]);expect(t.dqScore).toBe(1.72);expect(t.traits).toContain('Troublemaker');
   const r=run([[clean,'loss'],[clean,'win'],[clean,'loss'],[clean,'loss']]);expect(r).toMatchObject({cleanLosses:3,traits:['Resilient']});
   expect(nextTraitRecord(r,{...clean,deliberateFlags:1},'win').traits).toEqual([]);
-  expect(nextTraitRecord(r,dirty,'none')).toEqual(r);expect(nextTraitRecord(r,{...dirty,plays:4},'loss')).toEqual(r);
+  expect(nextTraitRecord(r,dirty,'none')).toEqual(r);expect(nextTraitRecord(r,{...dirty,plays:0},'loss')).toEqual(r);expect(nextTraitRecord(r,{...clean,plays:1},'win').cleanStreak).toBe(r.cleanStreak+1);
  });
  it('validates and maps effects',()=>{
   expect(validEvolvingTraits(['Hothead','Resilient'])).toBe(true);
@@ -40,6 +40,6 @@ describe('evolving traits',()=>{
   const cool=run([[clean,'win'],[clean,'win']],two);expect(cool.selfish).toBe(2.3);expect(cool.traits).toEqual(['Selfish']);
   const off=nextTraitRecord(cool,clean,'win');expect(off.selfish).toBe(1.84);expect(off.traits).toEqual(['Selfish']);
   const gone=nextTraitRecord(off,clean,'win');expect(gone.selfish).toBe(1.47);expect(gone.traits).toEqual(['Professional']);
-  expect(nextTraitRecord(two,{...clean,forcedThrows:5,plays:3},'win')).toEqual(two);
+  expect(nextTraitRecord(two,{...clean,forcedThrows:5,plays:0},'win')).toEqual(two);
  });
 });

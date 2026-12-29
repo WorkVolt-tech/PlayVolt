@@ -1,4 +1,5 @@
 // Post-match private talks (Step 51). Mirrors database/post-match-talks-staging.sql; parity in both tests.
+import {played} from './playingTime';
 export const TALK_TOPICS=['praise','conduct','playing-time','defeat'] as const;
 export type TalkTopic=typeof TALK_TOPICS[number];
 export type TalkReaction='receptive'|'neutral'|'resistant';
@@ -6,7 +7,7 @@ export type TalkEvidence={plays:number;personalFlags:number;deliberateFlags:numb
 /** Topics backed by what actually happened to this player in the match. */
 export function eligibleTopics(e:TalkEvidence):TalkTopic[]{
  const dirty=e.personalFlags>0||e.deliberateFlags>0||e.disqualified;
- return TALK_TOPICS.filter(t=>t==='praise'?e.plays>=5&&!dirty:t==='conduct'?dirty:t==='playing-time'?e.plays<5:e.result==='loss'&&e.plays>=5);
+ return TALK_TOPICS.filter(t=>t==='praise'?played(e.plays)&&!dirty:t==='conduct'?dirty:t==='playing-time'?!played(e.plays):e.result==='loss'&&played(e.plays));
 }
 export type TalkListener={respect:number;professionalism:number;temperament:number;morale:number;hothead:boolean};
 export type TalkCoach={authority:number;mediator:number;motivator:number};
