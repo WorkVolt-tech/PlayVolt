@@ -39,6 +39,19 @@ as(H,`select public.endzone_propose_contract('${ap}','${of}',0,120000000,3,20000
 as(P,`select public.endzone_respond_contract('${ap}','${of}','agree');select public.endzone_sign_contract('${ap}','${of}')`);
 }
 const base=+raw(`select coalesce(max(matches),0) from endzone_private.endzone_team_chemistry`);
+/** Step 119: coach H has the development skills, coach A has none. The growth bonus is recomputed here from the written
+ * rules (docs in AGENTS.md); only the world year and the rating cost table come from the database. */
+raw(`update public.endzone_coaches set attributes=attributes||'{"development":100}',skills='{"Training Specialist":3,"Rookie Developer":2,"Superstar Maker":1}' where user_id='${H}'`);
+// Six more world years make everyone a veteran; the players in odd slots start over as rookies, so both ages are checked.
+raw(`insert into endzone_private.endzone_world_years(year_no,starts_at,ends_at) select coalesce((select max(year_no) from endzone_private.endzone_world_years),0)+g,now(),now()+interval '1 day' from generate_series(1,6) g;
+update endzone_private.endzone_ai_sponsor_profiles set debut_world_year=endzone_private.endzone_current_world_year() where roster_slot%2=1`);
+const growth=()=>rows(`select r.user_id u,r.slot s,r.rating,r.growth,r.growth_xp,p.debut_age+endzone_private.endzone_current_world_year()-p.debut_world_year age from public.endzone_roster_players r left join endzone_private.endzone_ai_sponsor_profiles p on p.coach_user=r.user_id and p.roster_slot=r.slot`);
+let boosted=0,rookies=0,ratingUps=0;
+function checkGrowth(old:any[],gains:{u:string;s:number;xp:number}[]){
+ const now=growth(),find=(l:any[],x:{u:string;s:number})=>l.find(y=>y.u===x.u&&y.s===x.s);
+ const want=js(raw(`select coalesce(jsonb_agg(to_jsonb(g)||jsonb_build_object('u',v.u,'s',v.s)),'[]') from (values ${gains.map(x=>{const o=find(old,x),pct=x.u===H?Math.min(100,20+15+(o.age!==null&&o.age<=23?30:0)+(o.rating>=80?10:0)):0,bank=x.xp+Math.floor(x.xp*pct/100);if(pct)boosted++;if(pct>=65)rookies++;return `('${x.u}'::uuid,${x.s},${o.rating},'${o.growth}',${o.growth_xp+bank}::bigint)`;}).join(',')}) v(u,s,rating,growth,xp), lateral endzone_private.endzone_ai_grow_values(v.rating,v.growth,v.xp) g`));
+ for(const w of want){const n=find(now,w),o=find(old,w);if(n.rating>o.rating)ratingUps++;ok(n.rating===w.rating&&n.growth_xp===w.banked,`growth slot ${w.s}: ${n.rating}/${n.growth_xp} expected ${w.rating}/${w.banked}`);}
+}
 /** Step 123: a finished countdown always means cleared, so nobody stays out after healing. */
 const stuck=()=>+raw(`select count(*) from (select health from public.endzone_roster_players union all select health from public.endzone_athletes union all select health from endzone_private.endzone_cpu_players) h where health->'injury'<>'null'::jsonb and (health->'injury'->>'remainingMatches')::int=0 and not (health->'injury'->>'cleared')::boolean`);
 const summary:any[]=[];
@@ -50,7 +63,7 @@ for(let g=0;g<+N;g++){
  ok((await call('start',tok('home'),{})).status===409,'started before opponent accepted');
  as(acc,`select public.endzone_respond_match_invitation('${id}','accept')`);
  const before=rows(`select 'ai' kind,user_id u,slot s,xp,health,0 lvl from public.endzone_roster_players union all select 'athlete',user_id,slot,xp,health,level from public.endzone_athletes`);
- const mor=rows(`select * from endzone_private.endzone_morale`),tr=rows(`select * from endzone_private.endzone_trait_records`),fr0=rows(`select user_id,wins,losses,points_for,xp,balance_cents from public.endzone_franchises`),co0=rows(`select user_id,xp,level from public.endzone_coaches`);
+ const grown=growth(),mor=rows(`select * from endzone_private.endzone_morale`),tr=rows(`select * from endzone_private.endzone_trait_records`),fr0=rows(`select user_id,wins,losses,points_for,xp,balance_cents from public.endzone_franchises`),co0=rows(`select user_id,xp,level from public.endzone_coaches`);
  const st=await call('start',tok('home'),{});ok(st.status===200,'start '+JSON.stringify(st.body));if(st.status!==200)break;
  ok((await call('start',tok('away'),{})).status===200,'second coach start');
  ok((await call('state','x.a.a')).status===404,'stranger can read match');
@@ -110,6 +123,7 @@ for(let g=0;g<+N;g++){
   if(['P','K'].includes(pos[r.player_id].position))special.push(pos[r.player_id].position+(r.team==='home'?'h':'a')+r.plays);
  }
  ok(stuck()===0,'healed players not cleared');
+ checkGrowth(grown,recs.filter(r=>r.player_kind==='ai').map(r=>({u:r.user_id,s:r.slot,xp:r.xp_awarded})));
  let returned=0;for(const r of recs){const i=r.health_before.injury,j=r.health_after.injury;if(i&&!i.cleared&&i.remainingMatches===1&&r.health_after.injuryHistory===r.health_before.injuryHistory){ok(j.cleared&&j.remainingMatches===0,'healed player not cleared');returned++;}}
  let topicsLow=0;const out=[...rec.session.career.rosters.home,...rec.session.career.rosters.away].filter((p:any)=>p.health.injury&&!p.health.injury.cleared&&p.health.injury.severity!=='minor').length;for(const [u,side] of [[inv,'home'],[acc,'away']]){
   const rw=js(as(u,`select public.endzone_match_rewards('${id}')`));
@@ -138,10 +152,13 @@ const T=+C?raw(`select team_id from endzone_private.endzone_cpu_teams where tier
 for(let g=0;g<+C;g++){
  const id=js(as(H,`select public.endzone_challenge_cpu('${T}','${randomUUID()}')`)).matchId,store=new Store(),o=new EndzoneRegisteredMatch({storage:store} as any,env,auth);
  const r=await o.fetch(new Request(`https://endzone.internal/${id}/start`,{method:'POST',headers:{Authorization:'Bearer h.a.a'}}));ok(r.status===200,'computer match start '+r.status);if(r.status!==200)break;
+ const grown=growth(),snap=store.data.get('endzone_registered_match').snapshot;
  let rec=store.data.get('endzone_registered_match');
  for(let n=0;n<500&&rec.rewardState!=='settled';n++){clock=Math.max(clock,store.alarmAt!,rec.deadline??0)+1;await o.alarm();rec=store.data.get('endzone_registered_match');}
  ok(rec.rewardState==='settled','computer match '+rec.rewardState);ok(stuck()===0,'healed players not cleared (computer match)');
+ const res=rows(`select results->'players' p from endzone_private.endzone_cpu_matches where match_id='${id}'`)[0].p;
+ checkGrowth(grown,snap.home.filter((p:any)=>!p.contractId).map((p:any)=>({u:H,s:p.slot,xp:res.find((x:any)=>x.id===p.id).xp})));
  cpu.push({plays:rec.session.football.playNumber,out:rows(`select count(*) n from (select health from public.endzone_roster_players where user_id='${H}' union all select health from endzone_private.endzone_cpu_players where team_id='${T}') h where health->'injury'<>'null'::jsonb and not (health->'injury'->>'cleared')::boolean and health->'injury'->>'severity'<>'minor'`)[0].n});
 }
-console.log(JSON.stringify({db:DB,checks,bench,bad,summary,cpu}));
+console.log(JSON.stringify({db:DB,checks,bench,boosted,rookies,ratingUps,bad,summary,cpu}));
 if(bad.length||summary.length<+N||cpu.length<+C)process.exit(1);
