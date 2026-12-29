@@ -9,16 +9,19 @@ export function syncAmmo(ammo,moves,stats){
 }
 export const reloadTime=(moves,stats)=>Math.round(moves.trait.reload/(1+(stats.reload||0)/100));
 export const autoFire=moves=>!!(moves&&moves.trait&&moves.trait.auto);
-export function startReload(ammo,moves,stats,onReload=noop){
-  if(ammo.reloadT>0||ammo.left>=ammo.mag)return;
-  ammo.reloadT=ammo.reloadMax=reloadTime(moves,stats);onReload();
+// chosen: the player asked for this reload, so firing (or a held trigger) does not cut it short.
+export function startReload(ammo,moves,stats,onReload=noop,chosen=false){
+  if(ammo.reloadT>0&&chosen&&!ammo.chosen){ammo.chosen=true;return true;}
+  if(ammo.reloadT>0||ammo.left>=ammo.mag)return false;
+  if(chosen)ammo.chosen=true;else delete ammo.chosen;
+  ammo.reloadT=ammo.reloadMax=reloadTime(moves,stats);onReload();return true;
 }
 export function canFire(ammo,moves,stats,storm=0,onReload=noop){
   syncAmmo(ammo,moves,stats);
   if(!ammo.type)return true;
   if(ammo.type==='machinegun'&&storm>0)return true;
   // Interrupt a partial top-up, but never an empty magazine reload.
-  if(ammo.reloadT>0&&ammo.left>0){ammo.reloadT=0;ammo.idleT=0;}
+  if(ammo.reloadT>0&&ammo.left>0&&!ammo.chosen){ammo.reloadT=0;ammo.idleT=0;}
   if(ammo.reloadT>0)return false;
   if(ammo.left<=0){startReload(ammo,moves,stats,onReload);return false;}
   return true;

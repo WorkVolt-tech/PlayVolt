@@ -8,7 +8,8 @@ export {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
 import {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
 export {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
 import { formPose } from './combat/soulforms.js';
-import { GUNS, PISTOLS, PISTOL_GRIP, drawRangedWeapon, isRanged } from './combat/ranged.js';
+import { twinPistols } from './combat/twinPistols.js';
+import { GUNS, PISTOLS, PISTOL_GRIP, PISTOL_TRIGGER, drawRangedWeapon, isRanged } from './combat/ranged.js';
 import { elemBit, lightningArc, drawTravellingSpark } from './combat/elemFx.js';
 import { soulElement } from './loot/dualWeaponVisuals.js';
 import { REST } from './gear.js';
@@ -395,7 +396,7 @@ function weapon(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
 const BLADED = new Set(['sword', 'greatsword', 'daggers', 'axe', 'scythe', 'spear']);
 // where a weapon's element shows: the part that does the damage. u: 0→1 across that part.
 // guns: only the front third, just above the metal, so slide, sights and grip stay readable
-const GUN_LEN = { glock: 13, revolver: 16, machinegun: 25, rifle: 26, bazooka: 26 }, GUN_TOP = { glock: -4.6, revolver: -3.8, machinegun: -3, rifle: -2.8, bazooka: -4.8 };
+const GUN_LEN = { glock: 10.6, revolver: 13.2, machinegun: 25, rifle: 26, bazooka: 26 }, GUN_TOP = { glock: -3.8, revolver: -3.2, machinegun: -3, rifle: -2.8, bazooka: -4.8 };
 function zone(w, ang, len, hx, hy) {
   const c = Math.cos(ang), s = Math.sin(ang), px = -s, py = c, L = (a, b = 0) => [hx + c * a + px * b, hy + s * a + py * b];
   const quad = (A, B, C, u) => [(1 - u) * (1 - u) * A[0] + 2 * (1 - u) * u * B[0] + u * u * C[0], (1 - u) * (1 - u) * A[1] + 2 * (1 - u) * u * B[1] + u * u * C[1]];
@@ -544,7 +545,7 @@ function rangedGripPose(type, hx, hy, ang, pull, attacking) {
     case 'crossbow':
       return { near: at(0,1), far: at(8,1) };
     case 'glock':
-      return { near: at(...PISTOL_GRIP.glock), far: attacking ? at(-.2,6.6) : null };
+      return { near: at(...PISTOL_GRIP.glock), far: attacking ? at(-.4,5.4) : null };
     case 'revolver':
       return { near: at(...PISTOL_GRIP.revolver), far: null };
     case 'machinegun':
@@ -555,6 +556,13 @@ function rangedGripPose(type, hx, hy, ang, pull, attacking) {
       return { near: at(4,4.8), far: at(14,4) };   // trigger hand under the shoulder, other hand ahead
     default: return null;
   }
+}
+// the index finger reaches from the fist through the trigger guard
+function triggerFinger(ctx, type, hx, hy, ang, hand, glove) {
+  const c = Math.cos(ang), s = Math.sin(ang), [a, b] = PISTOL_TRIGGER[type], tip = [hx + c * a - s * b, hy + s * a + c * b];
+  const from = [hand[0] + c * .8 + s * .9, hand[1] + s * .8 - c * .9];
+  if (ctx.clay) { sprite.finger(ctx, from, tip, glove); return; }
+  ctx.lineCap = 'round'; ctx.strokeStyle = glove; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo(...from); ctx.lineTo(...tip); ctx.stroke();
 }
 function nearGripArm(ctx, sh, hand, sleeve, glove, headY) {
   const elbow=tuckedElbow(sh,hand,true,headY);
@@ -611,6 +619,8 @@ function carryMotion(type,phase,speed,airborne,vy,breath,opposite=false){
 }
 // Whip uses a linear backward draw followed by a forward drive, not
 // the circular angle interpolation used for swords. Keep normal strikes low.
+// Twin pistols: the second gun is held a little ahead and above, so both read; it stays parallel to the aim.
+const TWIN_OFFSET = [6, -8];
 let CARRY = null;   // actual visual weapon origin for the current draw
 function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
   const c = Math.cos(ang), s = Math.sin(ang);
@@ -1156,6 +1166,16 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   hx+=adjustX;hy+=adjustY;
   if(grip)grip={near:fitted,far:grip.far&&reachableSupport(ctx.clay?sprite.FAR_ROOT:farSh,fitted,[grip.far[0]+adjustX,grip.far[1]+adjustY])};
 
+  // Second pistol in the far hand, behind the body like every far-arm grip.
+  let twin=null;
+  if(grip&&!W&&PISTOLS.has(w.type)&&twinPistols(kit)){
+    const sway=freeMotion?carryMotion(w.type,ph,motionMix,!p.onGround,p.vy,breath,true):[0,0,0],tc=Math.cos(ang),ts=Math.sin(ang);
+    const off=[TWIN_OFFSET[0]*tc-TWIN_OFFSET[1]*ts,TWIN_OFFSET[0]*ts+TWIN_OFFSET[1]*tc];
+    const want=[grip.near[0]+off[0]+(sway[0]-carrySway[0])*.6,grip.near[1]+off[1]+(sway[1]-carrySway[1])*.6];
+    const far=reachableHand(ctx.clay?sprite.FAR_ROOT:farSh,want);
+    twin={x:hx+far[0]-grip.near[0],y:hy+far[1]-grip.near[1],shot:p.atk?.def.id==='g1'};
+    grip={near:grip.near,far};
+  }
   // The chest is turned to the viewer: whichever grip is further back belongs to the weapon arm.
   if(ctx.clay&&grip?.far&&w.type!=='greatsword'&&(twoHand||w.type==='bow')&&grip.far[0]<grip.near[0]-1)grip={near:grip.far,far:grip.near};
   const staffOrigin=w.type==='staff'&&carry?staffCarryOrigin(hx,hy,ang,upY-LIFT,p.onGround,!!wall):null;
@@ -1240,6 +1260,11 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const supportArm = () => armTo(ctx, sprite.FAR_ROOT, grip.far, shade(chest.body, .8), shade(gear.hands.color, .85), 3.4, false);
   if (ctx.clay && casting) upper(() => spellArm('back'));
   if (ctx.clay && offFront && !casting) farArm(true);
+  else if (twin) upper(() => {
+    supportArm();
+    CARRY=[twin.x,twin.y];ctx.save();weapon(ctx,w,ang,len,twin.shot&&offLive,false,pull,null);ctx.restore();CARRY=null;
+    triggerFinger(ctx,w.type,twin.x,twin.y,ang,grip.far,shade(gear.hands.color,.85));
+  });
   else if (ctx.clay && grip?.far) upper(supportArm);
   else if (grip && grip.far) upper(() => {
     armTo(ctx, farSh, grip.far, W ? sleeve : shade(chest.body, .65),
@@ -1280,10 +1305,10 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     fist(ctx, w, gh[0], gh[1], false, -.5);
   } else {
     FLAT = sp ? .14 : 1;
-    if(!mounted&&!shouldered){ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
-    if (ctx.clay && grip?.far) sprite.fingers(ctx, grip.far, shade(gear.hands.color, .85), ang);
+    if(!mounted&&!shouldered){ctx.save(); weapon(ctx, w, ang, len, live && !twin?.shot, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
+    if (ctx.clay && grip?.far && !twin) sprite.fingers(ctx, grip.far, shade(gear.hands.color, .85), ang);
     if (ninjaRun) armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,lowRunElbow(nearSh,[hx,hy]));
-    else if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
+    else if (grip) { nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY); if (PISTOLS.has(w.type)) triggerFinger(ctx, w.type, hx, hy, ang, grip.near, glove); }
     else if(lash && (lash.style==='overhand'||lash.style==='helicopter')) nearGripArm(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,headY);
     else if (wall || (w.type==='staff'&&carry) || ((ready||aerial) && w.type === 'sword') || (lash && (ready || aerial || p.atk))) {
       // Keep the sword arm bent at the side rather than thrust out like a

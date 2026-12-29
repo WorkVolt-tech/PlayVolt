@@ -1,3 +1,4 @@
+import {stepReloadTap} from '../game/combat/reloadTap.js';
 import {visualIdentity,classBuffViews} from './storyAbilityVisuals.js';
 import {createStoryVisualStream} from './storyVisualStream.js';
 import {createVoidlordActives} from '../game/combat/voidlordActiveRules.js';
@@ -144,6 +145,7 @@ export function createStoryPlayerRuntime({character,terrain,spawn,regionLevel,ba
   if(ok){if(e.skill1)skillSlots?.cast(0,h.up);if(e.skill2)skillSlots?.cast(1,h.up);}
   if(glacierLocked(f))ok=false;
   if(ok&&e.jump)f.jumpBuf=130;
+  if(moves.ranged&&ranged)stepReloadTap(f,{up:e.up,attack:e.attack,ok},ranged.ammo,moves,kit.stats,mr.momentum.storm,visual.reload);
   if(!glacierLocked(f))melee?.upkeep(dt,h,e,ok);
   const moved=stepPlayerMotion(f,dt,{kit,moves,abilities,defense,cdMult:gr.dashCDMult(),haste:forms.formHaste(),platforms:terrain.platforms,width:terrain.width,height:terrain.height,ground:terrain.ground,ok,left:ok&&h.left,right:ok&&h.right,down:ok&&h.down,jumpHeld:ok&&h.jump,dashHeld:h.dash,dashTap:e.dash,downTap:e.down,upTap:e.up,particle:visual.particle,ghost:visual.ghost,onPit:damage=>resolveDamage({damage}),attackFrame:(down,ok)=>melee?.advance(dt,h,down,ok),onPlungeLand:()=>melee?.plungeLand()});
   terrain.barriers?.dash(f,abilities.has('breaker'));

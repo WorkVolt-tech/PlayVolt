@@ -1,5 +1,5 @@
 // Standard Gamepad API. Poll once per animation frame; emit edges, not repeat presses.
-export const GAMEPAD_HELP='Left stick / D-pad: move & aim · A: jump · X: attack (hold to charge) · B: defense · Y: interact/up · LB/RB: skills · LT/RT: HP/MP · View: map · Start: menu · L3: armory · R3: respawn';
+export const GAMEPAD_HELP='Left stick / D-pad: move & aim · A: jump · X: attack (hold to charge) · B: defense · Y: interact/up (twice: reload gun) · LB/RB: skills · LT/RT: HP/MP · View: map · Start: menu · L3: armory · R3: respawn';
 export function readPad(p){
  const b=i=>!!(p.buttons[i]?.pressed||p.buttons[i]?.value>.5),x=p.axes[0]||0,y=p.axes[1]||0;
  return {left:x<-.35||b(14),right:x>.35||b(15),up:y<-.35||b(12)||b(3),down:y>.35||b(13),jump:b(0),attack:b(2),dash:b(1),skill1:b(4),skill2:b(5),hpPotion:b(6),mpPotion:b(7),map:b(8),menu:b(9),armory:b(10),restart:b(11)};

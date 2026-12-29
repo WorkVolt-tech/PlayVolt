@@ -1,3 +1,4 @@
+import {twinAt} from './game/combat/twinPistols.js';
 import {drawClashVisual} from './game/combat/clashVisuals.js';
 import {STORY_TEST_CLASSES} from './game/combat/storyTestClasses.js';
 import {weaponSoulReady} from './game/loot/weaponSoulEngine.js';
@@ -35,7 +36,7 @@ function StoryCanvas({playback,input,session,diagnostics}){
    if(!cam||Math.hypot(target.x-cam.x,target.y-cam.y)>300)cam=target;else{cam.x+=(target.x-cam.x)*.18;cam.y+=(target.y-cam.y)*.18;}
    drawOriginalStoryScene(ctx,s,cam,w);
    ctx.save();ctx.translate(-cam.x,-cam.y);drawStoryEffects(ctx,s,cam,w,h);
-   for(const f of s.fighters){if(f.dead)continue;let kit=kits.get(f.weapon);if(!kit){kit=resolveLoadout({gear:{...DEFAULT_LOADOUT.gear,weapon:f.weapon}});kits.set(f.weapon,kit);}
+   for(const f of s.fighters){if(f.dead)continue;const mc=f.abilityFX?.masteryCharge,twin=!!mc&&twinAt(mc.type,mc.level),kitKey=f.weapon+(twin?':twin':'');let kit=kits.get(kitKey);if(!kit){kit=resolveLoadout({gear:{...DEFAULT_LOADOUT.gear,weapon:f.weapon}});if(twin)kit.gear={...kit.gear,weapon:{...kit.gear.weapon,twin}};kits.set(kitKey,kit);}
     const lock=(s.clashes||[]).find(c=>c.seat===f.id&&!c.result),pose=remoteHeroPose(f,kit,!!lock);
     ctx.save();try{const audit=import.meta.env.VITE_SOUL_HARVEST_WEAPON_AUDIT==='true'&&f.id!==seat?window.__weaponRenderAudit:null;audit?.before(ctx,f,pose,kit);pixelSprite(ctx,f.x,f.y,HERO_BOX,(c,trail)=>drawHero(c,0,0,pose,kit,{trail}));audit?.after(ctx,f,pose,kit);}catch(error){if(!kit.renderFailed){kit.renderFailed=true;console.error('Weapon renderer failed',f.weapon,error);}ctx.fillStyle='#bbcbd9';ctx.fillRect(f.x-10,f.y-18,20,36);}finally{ctx.restore();}
     ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle=f.id===seat?'#8de5e0':'#ffffff';ctx.fillText(names[f.id]||'Player',f.x,f.y-35);

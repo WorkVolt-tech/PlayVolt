@@ -2,6 +2,8 @@ import {inView} from '../core/visualBudget.js';
 import {createRangedCombat} from './rangedCombatRules.js';
 import {stepProjectiles} from './projectileRules.js';
 import * as rules from './ammoRules.js';
+import {stepReloadTap} from './reloadTap.js';
+import {TWIN_TYPES} from './twinPistols.js';
 import { enemyAreaHit } from '../entities/enemyHurtboxes.js';
 // Ranged & magic weapons — bow, crossbow, staff, wand. Same buttons as melee (Attack, Up+Attack, Down+Attack,
 import { bloodMult, critMult, meleeDamage } from './attrs.js';
@@ -40,6 +42,7 @@ import { platforms } from '../world/level.js';
 
 
 import { ARROW, ORB, GUNS } from './rangedMoves.js';
+import { STORM_TRACER } from './momentum.js';
 export { AMMO_KIND, RANGED, RANGED_IDLE, isRanged, GUNS } from './rangedMoves.js';
 
 export const wshots = [];
@@ -56,6 +59,7 @@ function dropMag() {
   addFx({ visualKind:'class_reload_mag',visualData:()=>({x,y,rot}),update(dt) { t += dt; this.t=t; vy += .35; y += vy; x += vx; rot += .2; return t < 700 && y < player.y + 30; },
     draw() { ctx.save(); ctx.translate(worldToScreen(x), y); ctx.rotate(rot); ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-2, -4, 4, 8); ctx.fillStyle = '#c8a050'; ctx.fillRect(-2, -4, 4, 1.5); ctx.restore(); } });
 }
+export const reloadTap=input=>stepReloadTap(player,input,ammo,S.ATK,S.kit?.stats||{},momentum.storm,reloadFx);
 export function reloadPose(){return rules.reloadPose(ammo);}
 export const reloadTime=()=>rules.reloadTime(S.ATK,S.kit.stats);
 export const autoFire=()=>rules.autoFire(S.ATK);
@@ -86,7 +90,9 @@ export function drawWeaponShots(rows=wshots) {
     const a = Math.atan2(s.vy, s.vx);
     if (s.kind === 'bullet') {
       ctx.globalCompositeOperation = 'lighter'; ctx.translate(sx, s.y); ctx.rotate(a);
-      ctx.strokeStyle = s.momentumTracer||s.col; ctx.globalAlpha = s.momentumTracer ? .8 : .45; ctx.lineWidth = s.momentumTracer?3.5:2.5; ctx.beginPath(); ctx.moveTo(s.momentumTracer?-24:-16, 0); ctx.lineTo(0, 0); ctx.stroke();
+      const hot = s.momentumTracer, storm = hot === STORM_TRACER;       // Overdrive: long orange streaks · Lead Storm: heavy red ones
+      if (hot) { ctx.lineCap = 'round'; ctx.strokeStyle = hot; ctx.globalAlpha = .3; ctx.lineWidth = storm ? 9 : 6; ctx.beginPath(); ctx.moveTo(storm ? -46 : -32, 0); ctx.lineTo(1, 0); ctx.stroke(); }
+      ctx.strokeStyle = hot||s.col; ctx.globalAlpha = hot ? .9 : .45; ctx.lineWidth = hot?storm?5:3.5:2.5; ctx.beginPath(); ctx.moveTo(hot?storm?-42:-30:-16, 0); ctx.lineTo(0, 0); ctx.stroke();
       ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(1, 0); ctx.stroke();
     } else if (s.kind === 'rocket') {
       ctx.translate(sx, s.y); ctx.rotate(a);
@@ -182,8 +188,10 @@ export function drawRangedWeapon(c2, w, ang, hx, hy, pull, live) {
 }
 
 // Pistols are held by the grip, so the fist sits below the barrel line. The barrel stays on the aim line.
-export const PISTOLS = new Set(['glock', 'revolver']);
-export const PISTOL_GRIP = { glock: [-1.6, 5], revolver: [-2.2, 5] };
+export const PISTOLS = TWIN_TYPES, PISTOL_SCALE = .8;
+// where the fist closes, high on the grip, and where its index finger lies on the trigger (in drawn size)
+export const PISTOL_GRIP = { glock: [-1.4, 3.6], revolver: [-1.8, 3.6] };
+export const PISTOL_TRIGGER = { glock: [3.1, 2.1], revolver: [2.7, 2.1] };
 function drawPistol(c2, w, P, poly) {
   const metal = w.blade, dark = w.type === 'glock' ? '#3a3f4b' : w.guard, deep = '#15161b', edge = '#aab0bb';
   const line = (pts, col, width) => { c2.strokeStyle = col; c2.lineWidth = width; c2.beginPath(); pts.forEach(([a, b], i) => i ? c2.lineTo(...P(a, b)) : c2.moveTo(...P(a, b))); c2.stroke(); };
@@ -213,7 +221,7 @@ function drawPistol(c2, w, P, poly) {
 
 // guns: drawn along the aim from the hand; the muzzle flashes on the shot
 function drawGun(c2, w, c, s, px, py, hx, hy, live) {
-  const P = (a, b) => [hx + c * a + px * b, hy + s * a + py * b];          // a along the barrel, b across (+ = below)
+  const k = PISTOLS.has(w.type) ? PISTOL_SCALE : 1, P = (a, b) => [hx + (c * a + px * b) * k, hy + (s * a + py * b) * k];          // a along the barrel, b across (+ = below)
   const poly = (pts, fill) => { c2.fillStyle = fill; c2.beginPath(); pts.forEach(([a, b], i) => { const [x, y] = P(a, b); if (i) c2.lineTo(x, y); else c2.moveTo(x, y); }); c2.closePath(); c2.fill(); };
   const metal = w.blade, dark = w.guard;
   let muzzle = 12;

@@ -10,6 +10,7 @@ export function weaponVisual(w){
  if(!w)return null;
  const L=w.look;
  const out={blade:color(w.blade),glow:color(w.glow),trail:pair(w.trail)};
+ if(typeof w.twin==='boolean')out.twin=w.twin;                // second pistol
  if(!L||typeof L!=='object')return out;
  const el=elements.has(L.el)&&pair(L.elCol)?L.el:null;
  const soul=color(L.soul);
@@ -27,7 +28,7 @@ export function resolvePeerKit(p){
  const d=DEFAULT_LOADOUT.look;
  const kit=resolveLoadout({look:{body:p.body==='female'?'female':'male',skin:color(p.skin,d.skin),hairStyle:HAIR_STYLES.some(h=>h.id===p.hairStyle)?p.hairStyle:d.hairStyle,hairColor:color(p.hairColor,d.hairColor),eyes:color(p.eyes,d.eyes)},gear:Object.fromEntries(slots.map(k=>[k,p[k]||DEFAULT_LOADOUT.gear[k]]))});
  const v=weaponVisual(p.weaponVisual),w=kit.gear.weapon;
- if(v){kit.gear={...kit.gear,weapon:{...w,blade:v.blade||w.blade,glow:v.glow||w.glow,trail:v.trail||w.trail,...(v.look?{look:v.look}:{})}};}
+ if(v){kit.gear={...kit.gear,weapon:{...w,blade:v.blade||w.blade,glow:v.glow||w.glow,trail:v.trail||w.trail,...(v.twin!==undefined?{twin:v.twin}:{}),...(v.look?{look:v.look}:{})}};}
  const col=({light:'#ffe6a0',dark:'#ce8cff',neutral:'#9ae6dd'})[p.evolution];
  if(col)kit.evolution={id:p.evolution,col};
  kit.cls=classBackOf(p.cls);

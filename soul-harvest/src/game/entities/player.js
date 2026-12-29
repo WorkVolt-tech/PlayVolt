@@ -20,7 +20,7 @@ import { creatureGuard } from '../combat/creatureSkills.js';
 import { defenseNow, guardBlock } from '../combat/defense.js';
 import {stepDefense,stepDash} from '../combat/defenseRules.js';
 import { chargeUpdate, fireRateBonus, reachBonus, unstoppable } from '../combat/mastery.js';
-import { autoFire, canFire, fireShots, reloadPose } from '../combat/ranged.js';
+import { autoFire, canFire, fireShots, reloadPose, reloadTap } from '../combat/ranged.js';
 import { formHaste } from '../combat/soulforms.js';
 import { held, taps } from '../core/input.js';
 import {pixelSprite,HERO_BOX} from '../core/pixelSprite.js';
@@ -120,8 +120,9 @@ export const player = {
     if (taps.jump) this.jumpBuf = 130;
     // a press during a swing is held until the next hit can chain, so slow weapons don't drop the combo
     if(taps.attack)bufferAttack(this);
-    const dashTap = taps.dash, downTap = taps.down, upTap = taps.up;
+    const dashTap = taps.dash, downTap = taps.down, upTap = taps.up, attackTap = taps.attack;
     clearTaps();
+    reloadTap({up:!!upTap,attack:!!attackTap,ok});
 
     if(!stepPlayerMotion(this,dt,{kit:S.kit,moves:S.ATK,abilities:S.abilities,defense:defenseNow(),cdMult:dashCDMult(),haste:formHaste(),platforms,width:WORLD_W,height:MAP_H,ground:GROUND,ok,left,right,down,jumpHeld,dashHeld:held.dash,dashTap,downTap,upTap,particle:addPart,flashFx:flash,ghost:g=>this.ghosts.push(g),visual:emitVisual,visualRandom:Math.random,onPit:d=>{this.takeDmg(d);updateCam(true);},onPlungeLand:()=>this.plungeLand(),attackFrame:()=>{
       whipFrame=stepWeaponAttack(this,dt,{speed:1+gearAttackSpeed()+fireRateBonus()+(S.ATK.trait.mana?(S.kit.stats.castSpeed||0)/100:0),down,ok,attackHeld:held.attack,autoFire,start:()=>this.startAttack(down),fireShot:fireShots,onFinisher,getBlades:()=>this.blades(),particle:addPart,impact:n=>{shake.t=Math.max(shake.t,n);}})||whipFrame;

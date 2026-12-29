@@ -1,5 +1,6 @@
 // Pure, frame-rate-independent state. Charge only while actual rounds are being released.
 export function createMomentum(){return {charge:0,shotAge:Infinity,storm:0,cooldown:0,overdrive:false};}
+export const OVERDRIVE_TRACER='#ff9a3a',STORM_TRACER='#ff4a2a';
 export function registerRound(s){s.shotAge=0;}
 export function stepMomentum(s,dt,{level,held,reloading=false,reloadGrace=0,blocked=false}){
  s.cooldown=Math.max(0,s.cooldown-dt);s.storm=Math.max(0,s.storm-dt);

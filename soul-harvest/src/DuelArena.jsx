@@ -4,6 +4,7 @@ import DuelFighters from './DuelFighters.jsx';
 import {db} from './cloudCharacter.js';
 import './multiplayerLobby.css';
 import {createDuelInput} from './game/combat/duelInput.js';
+import {RELOAD_TAP_MS} from './game/combat/reloadTap.js';
 import Controller from './ui/Controller.jsx';
 import {loadBinds,codeMap,primaryLabel} from './game/controls.js';
 import {loadSave} from './game/world/save.js';
@@ -19,10 +20,13 @@ export default function DuelArena({onExit}){
  const mapAction=a=>a==='dash'?defense:a;
  const syncHeld=()=>setHeld([...controls.current.held()].join(' '));
  const change=()=>{controls.current.clear();syncHeld();};
- const press=(source,action)=>{if(!supported.has(action))return;if(tabRef.current!=='game'||!canAct.current||leavingRef.current)return;controls.current.press(source,action);syncHeld();};
+ const lastUp=useRef(-1e9);
+ const press=(source,action)=>{if(action==='attack')lastUp.current=-1e9;
+  if(action==='up'){if(tabRef.current!=='game'||!canAct.current||leavingRef.current)return;const now=performance.now();if(now-lastUp.current<RELOAD_TAP_MS){lastUp.current=-1e9;controls.current.press('tap:reload','reload');controls.current.release('tap:reload');syncHeld();}else lastUp.current=now;return;}
+  if(!supported.has(action))return;if(tabRef.current!=='game'||!canAct.current||leavingRef.current)return;controls.current.press(source,action);syncHeld();};
  const release=(source,cancel=false)=>{controls.current.release(source,cancel);syncHeld();};
  const command=()=>{if(tabRef.current!=='game'||!canAct.current||leavingRef.current)return 'idle';const next=controls.current.next();syncHeld();return next;};
- const down=e=>{if(tabRef.current!=='game'||!canAct.current||leavingRef.current||e.target?.closest?.('button,input,textarea,select,[contenteditable]'))return;const action=(codeMap(binds)[e.code]||[]).map(mapAction).find(a=>supported.has(a))||(e.code==='KeyR'?'reload':e.code==='ShiftLeft'?'guard':null);if(action){e.preventDefault();if(!e.repeat)press('key:'+e.code,action);}};
+ const down=e=>{if(tabRef.current!=='game'||!canAct.current||leavingRef.current||e.target?.closest?.('button,input,textarea,select,[contenteditable]'))return;const action=(codeMap(binds)[e.code]||[]).map(mapAction).find(a=>supported.has(a)||a==='up')||(e.code==='KeyR'?'reload':e.code==='ShiftLeft'?'guard':null);if(action){e.preventDefault();if(!e.repeat)press('key:'+e.code,action);}};
  useEffect(()=>{alive.current=true;let timer;const up=e=>release('key:'+e.code),blur=()=>change('idle');
  async function tick(){try{const sent=rematch.current?'rematch':command();const {data,error}=await db.rpc('soul_harvest_duel_tick',{input:sent});if(error)throw error;if(!alive.current)return;if(data?.id!==lastMatch.current||data?.youRematch||!data?.finished){rematch.current=false;setRematchPending(false);}if(data?.id!==lastMatch.current||data?.finished||!data||data.countdown>0)change('idle');if(data?.id!==lastMatch.current||Boolean(data?.finished)!==wasFinished.current){tabRef.current='game';setTab('game');setConfirmLeave(false);}wasFinished.current=Boolean(data?.finished);lastMatch.current=data?.id;canAct.current=Boolean(data&&!data.finished&&!(data.countdown>0));setMatch(data);setError(data?'':'Duel room is no longer available.');}catch(e){if(alive.current){canAct.current=false;change('idle');setError(e.message||'Connection interrupted');if(rematch.current){rematch.current=false;setRematchPending(false);}}}finally{if(alive.current)timer=setTimeout(tick,100);}}
  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur);const hide=()=>{if(document.hidden)blur();};document.addEventListener('visibilitychange',hide);tick();return()=>{alive.current=false;clearTimeout(timer);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',hide);};},[]);
@@ -37,7 +41,7 @@ export default function DuelArena({onExit}){
  const timeLabel=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
  const statusLabel=status=>['freeze','root','poison','hex','stagger','burn'].filter(k=>Date.parse(status?.[k]||'')>Date.parse(match?.serverNow||'')).map(k=>({freeze:'❄ Frozen',root:'🌿 Rooted',poison:'☠ Poisoned',hex:'◈ Hexed',stagger:'Staggered',burn:'Burning'})[k]).join(' · ');
  const skills=[0,1].map(i=>{const id=match?.skills?.[i],skill=SOUL[id],cooldown=Math.max(0,Date.parse(match?.skillCooldowns?.[id]||'')-Date.parse(match?.serverNow||new Date().toISOString()))||0;return {icon:skill?.icon,cooldown,disabled:!skill||cooldown>0||match?.mp<skill?.mp};});
- const unavailable=['up','down','hpPotion','mpPotion',...skills.flatMap((skill,i)=>skill.disabled?['skill'+(i+1)]:[]),...(blocked?['left','right','jump','attack','dash','skill1','skill2']:[])];
+ const unavailable=[...(match?.mag!=null&&!blocked?[]:['up']),'down','hpPotion','mpPotion',...skills.flatMap((skill,i)=>skill.disabled?['skill'+(i+1)]:[]),...(blocked?['left','right','jump','attack','dash','skill1','skill2']:[])];
  const key=a=>primaryLabel(binds,a);
 
  return <div className="sh-mp-overlay"><section className="sh-auth-card sh-mp-panel sh-duel-panel" role="dialog" aria-modal="true" aria-label="Friendly duel arena">
@@ -65,7 +69,7 @@ export default function DuelArena({onExit}){
     <h3>Match information</h3><p>The shared game controller is used here. Up/down directional combat, potions, skill swapping and other defense variants are not supported by the duel server yet; their unavailable controls are shown in place. Do not treat this prototype as full combat parity.</p><p>Friendly arena prototype. Normalized stats, weapon-specific combat and equipped souls. No character rewards or rating changes.</p>
     {match?.weapon&&<div className="sh-mp-social-card"><strong>{match.weapon.type}</strong><small>{match.weapon.damage} base damage · {match.weapon.reach} reach · {match.weapon.cooldown/1000}s cooldown</small></div>}
     {match&&<><h3>Combat statistics</h3>{[['Defense',match.totalDefense],['Spell damage bonus',match.totalSpellDamageBonus==null?null:match.totalSpellDamageBonus+'%'],['Weapon critical chance',match.weaponCritChance==null?null:match.weaponCritChance+'%']].filter(([,value])=>value!=null).map(([label,value])=><div className="sh-mp-player" key={label}><span>{label}</span><strong>{value}</strong></div>)}</>}
-    <details><summary>Keyboard controls</summary><p>{key('left')}/{key('right')} move · {key('jump')} jump · {key('attack')} attack · {key('dash')} defense · {key('skill1')}/{key('skill2')} skills · R reload · Shift guard.</p></details><p>{result?'Return to Result to request a rematch.':'The duel continues while you view menus. Return to Game to fight.'}</p>
+    <details><summary>Keyboard controls</summary><p>{key('left')}/{key('right')} move · {key('jump')} jump · {key('attack')} attack · {key('dash')} defense · {key('skill1')}/{key('skill2')} skills · R or {key('up')} twice reload · Shift guard.</p></details><p>{result?'Return to Result to request a rematch.':'The duel continues while you view menus. Return to Game to fight.'}</p>
   </div>:<div className="sh-mp-content"><h3>Room options</h3><p>{match?.finished?'Leave the completed match or return to Result for a rematch.':'The duel continues while this menu is open. Leaving an active duel forfeits the match.'}</p>{confirmLeave?<div className="sh-mp-social-card"><strong>{match?.finished?'Leave this duel?':'Forfeit and leave the duel?'}</strong><div className="sh-mp-button-row"><button className="sh-mp-small sh-mp-danger" disabled={leaving} onClick={leave}>{leaving?'Leaving…':'Confirm leave'}</button><button className="sh-mp-small" disabled={leaving} onClick={()=>setConfirmLeave(false)}>Cancel</button></div></div>:<button className="sh-mp-small sh-mp-danger" disabled={leaving} onClick={()=>setConfirmLeave(true)}>Leave duel</button>}<button className="sh-auth-primary" disabled={leaving} onClick={()=>navigate('game')} >{result?'Back to result':'Back to game'}</button></div>}
   {error&&<p className="sh-auth-error sh-mp-error" role="alert">{error}</p>}
  </section></div>;

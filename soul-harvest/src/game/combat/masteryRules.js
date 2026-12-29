@@ -1,5 +1,6 @@
 // Original mastery catalogue and per-fighter progression/combat state.
 // Online callers supply server-approved mastery levels and explicit fighter/arena adapters.
+import {TWIN_LEVEL,TWIN_TYPES} from './twinPistols.js';
 import {createMomentum,registerRound,stepMomentum,clearMomentum} from './momentum.js';
 export const MAX_MASTERY = 30;
 export const mxpFor = L => Math.round(6 * Math.pow(L, 1.55));            // XP from level L to L+1
@@ -36,7 +37,8 @@ export function levelOfXP(xp=0) {
 }
 export function unlocks(type) {
   const m = MASTERY[type], f = L5[FAM[type]];
-  return [[1, m.basic, ''], [5, f[0], f[1]], [10, 'Honed', '+15% critical damage'], [15, m.t[0], m.t[1] + (type==='machinegun'?' (sustained live fire)':' (hold Attack, release)')], [20, m.s[0], m.s[1]],
+  const twin=TWIN_TYPES.has(type);
+  return [[1, m.basic, ''], [5, f[0], f[1]], [TWIN_LEVEL, twin?'Twin '+(type==='glock'?'Glocks':'Revolvers'):'Honed', '+15% critical damage'+(twin?' · you carry a second one in the other hand':'')], [15, m.t[0], m.t[1] + (type==='machinegun'?' (sustained live fire)':' (hold Attack, release)')], [20, m.s[0], m.s[1]],
     [25, 'Mastery', '+10% damage, +10% stagger, +5% crit chance'], [30, m.u[0], m.u[1] + (type==='machinegun'?' (sustained live fire · 20 s cooldown)':' (hold Attack longer, release · 20 s cooldown)')]];
 }
 export function applyMasteryLevel(kit,L) {
