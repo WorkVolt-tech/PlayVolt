@@ -460,3 +460,6 @@
 
 ## Step 120 — clock between plays (Practice and Online)
 - The game clock keeps running after in-bounds plays; hurry-up and bench timeouts late in a half; a trailing coach throws near the end. Games drop from about 233 plays to 66. Career unchanged.
+
+## Step 121 — clock between plays in Career
+- New Career matches average about 66 plays instead of 218. Fatigue per play is 18% higher so tiredness stays the same; XP is unchanged; injuries per match drop by about 70%. No database change.

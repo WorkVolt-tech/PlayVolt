@@ -1,4 +1,5 @@
 // Trusted server adapter; never expose snapshot bindings as public replay data.
+import {CAREER_RUNOFF} from '../shared/gameClock';
 import {startingMorale,validMorale} from '../shared/morale';
 import {validMatchPersonality,type MatchPersonality} from '../shared/personality';
 import {validEvolvingTraits,evolvingRatingEffects,type EvolvingTrait} from '../shared/evolvingTraits';
@@ -143,6 +144,7 @@ export function adaptLockedRoster(snapshot:LockedMatchRoster){
 export function createRegisteredCareerSession(snapshot:LockedMatchRoster,seed:number,openingReceiver:Team='home',quarterSeconds=180){
  const {rosters,bindings}=adaptLockedRoster(snapshot);
  const session=createCareerSession(snapshot.matchId,seed,rosters,openingReceiver,quarterSeconds);
+ session.football.runoff=CAREER_RUNOFF;
  if(snapshot.support)session.career.support=structuredClone(snapshot.support);
  return {session,bindings,homeUser:snapshot.homeUser,awayUser:snapshot.awayUser};
 }

@@ -8,7 +8,9 @@ export type Injury={type:InjuryType;severity:Severity;remainingMatches:number;cl
 export type Health={fatigue:number;injury:Injury|null;injuryHistory:number;lastExposure:number;lastRecoveryMatch:number};
 export type Exposure={position:Position;durability:number;stamina:number;intensity:number;contact:number;workload:number;trait?:Trait|null;medicalLevel?:number;kind:'match'|'training';
  /** Medical centre (P13): fraction of injury risk removed (0–0.15) and of new injury length removed (0–0.3). */
- facilityInjury?:number;facilityRecovery?:number};
+ facilityInjury?:number;facilityRecovery?:number;
+ /** Fatigue gained per play relative to the original clock (1 when absent). Injury risk does not use it directly. */
+ fatigueLoad?:number};
 const clamp=(x:number,min:number,max:number)=>Math.min(max,Math.max(min,x));
 const bounded=(x:number,min:number,max:number)=>Number.isFinite(x)&&x>=min&&x<=max;
 const serial=(x:number)=>Number.isSafeInteger(x)&&x>=0;
@@ -16,7 +18,7 @@ export function freshHealth():Health{return {fatigue:0,injury:null,injuryHistory
 export function playable(h:Health){return !h.injury||h.injury.cleared||h.injury.severity==='minor'&&h.injury.type!=='concussion';}
 export function fatigueMultiplier(h:Health){return clamp(1-h.fatigue*.003-(h.injury&&!h.injury.cleared?.08:0),.62,1);}
 export function injuryRisk(h:Health,e:Exposure){
- if(!bounded(h.fatigue,0,100)||!serial(h.injuryHistory)||!bounded(e.durability,1,100)||!bounded(e.stamina,1,100)||!bounded(e.intensity,0,1)||!bounded(e.contact,0,1)||!bounded(e.workload,0,1)||!bounded(e.medicalLevel??1,1,20)||!bounded(e.facilityInjury??0,0,.15)||!bounded(e.facilityRecovery??0,0,.3))throw Error('INVALID_EXPOSURE');
+ if(!bounded(h.fatigue,0,100)||!serial(h.injuryHistory)||!bounded(e.durability,1,100)||!bounded(e.stamina,1,100)||!bounded(e.intensity,0,1)||!bounded(e.contact,0,1)||!bounded(e.workload,0,1)||!bounded(e.medicalLevel??1,1,20)||!bounded(e.facilityInjury??0,0,.15)||!bounded(e.facilityRecovery??0,0,.3)||!bounded(e.fatigueLoad??1,.5,4))throw Error('INVALID_EXPOSURE');
  if(e.intensity===0&&e.contact===0)return 0;
  const trench=['OL','DL','LB','FB','RB','TE'].includes(e.position)?1.15:1;
  const trait=e.trait==='Injury Prone'?1.25:1;
@@ -29,7 +31,7 @@ export function resolveExposure(h:Health,e:Exposure,event:number,roll:number,sev
  if(!serial(event)||event<1||!bounded(roll,0,1)||roll===1||!bounded(severityRoll,0,1)||severityRoll===1)throw Error('INVALID_EVENT');
  if(event<=h.lastExposure)return h; // monotonically ordered authoritative exposure IDs
  if(!playable(h))throw Error('NOT_AVAILABLE');
- const risk=injuryRisk(h,e),fatigue=clamp(h.fatigue+(e.intensity*9+e.contact*5+e.workload*3)*(1.3-e.stamina*.006),0,100);
+ const risk=injuryRisk(h,e),fatigue=clamp(h.fatigue+(e.intensity*9+e.contact*5+e.workload*3)*(1.3-e.stamina*.006)*(e.fatigueLoad??1),0,100);
  let injury=h.injury,history=h.injuryHistory;
  if(roll<risk){
   const concussion=e.kind==='match'&&e.contact>=.75&&severityRoll>=.97;

@@ -3,6 +3,7 @@ import {isDefensePackage,isOffenseFormation,type OffenseFormation,packageAllowed
 import {createMatch,settle,opponent,type Match,type Team,type Settlement} from '../shared/football';
 import {availableAttacks,type Attack} from '../shared/specialTeams';
 import {rng,isDefense,availableDefenses,type Defense} from '../shared/simulation';
+import {runClock} from '../shared/gameClock';
 import {newCareerState,resolveCareerPlay,type CareerRoster,type CareerState,type CareerReplay} from '../shared/careerScrimmage';
 import {playable} from '../shared/athleteHealth';
 export function rosterShortage(rosters:CareerRoster):Team[]{
@@ -33,7 +34,8 @@ export function advanceCareerSession(s:CareerSession,intent:CareerIntent):{sessi
  // Seed fixed by trusted session, not the caller. Independent per-round deterministic stream.
  const seed=Math.floor(rng((s.seed^Math.imul(intent.round,0x9e3779b9))>>>0)()*4294967296);
  const r=resolveCareerPlay(s.football,s.career,{attack:intent.attack,defense:intent.defense,seed,defensePackage:intent.defensePackage,offenseFormation:intent.offenseFormation,audibles:intent.audibles!==false},intent.round);
- let after=settle(s.football,r.replay.result);
+ // The clock between plays, for matches created with one (Match.runoff).
+ let after=runClock(s.football,settle(s.football,r.replay.result),r.replay);
  const shortage=rosterShortage(r.state.rosters);
  // Both teams medically depleted: no winner, preserve actual score and played health.
  if(after.match.phase!=='finished'&&shortage.length===2){

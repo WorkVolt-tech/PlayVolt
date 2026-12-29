@@ -10,7 +10,7 @@ import {Field} from './Field';
 import {PlaybookPicker} from './PlaybookPicker';
 import {TICK_SECONDS} from '../shared/simulation';
 import {yardsToGo} from '../shared/football';
-import {practiceCopy,eventCopy,outcomeCopy,packageLine,formationLine} from './practiceCopy';
+import {practiceCopy,eventCopy,outcomeCopy,timeoutLine,packageLine,formationLine} from './practiceCopy';
 import {routeTrails,useRouteToggle} from './routeOverlay';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
 import {usePlayContinuity} from './usePlayContinuity';
@@ -111,7 +111,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
    <div className="practice-status"><span>{fr?'Jeu':'Play'} {state.round} · {state.team===state.football.possession?p.offense:p.defense}</span><span>{p.down} {display.down} · {Math.ceil(yardsToGo(display))} {p.yard}{formationLine(lang,display,playing&&replay?replay.offenseFormation:state.team===state.football.possession?state.ownFormation??pending?.offenseFormation??(form.round===state.round?form.value:undefined):undefined)}{packageLine(lang,display,playing&&replay?replay.defensePackage:state.team!==state.football.possession?state.ownPackage??pending?.defensePackage??(pkg.round===state.round?pkg.value:undefined):undefined)}</span></div>
    <Field frame={frame} match={nextSpot?.match??(playing&&replay?replay.before:display)} full={full} label={p.field} sponsors={state.sponsors} routes={routes}/>
    <div className="online-actions">
-    <div className="practice-event" role="status">{playing?(event?eventCopy[lang][event.kind]:p.running):result?(result==='no-contest'?(fr?'Match sans résultat : effectifs insuffisants':'No contest: insufficient eligible players'):result==='overtime'?(fr?'Prolongation non activée':'Overtime not enabled'):result==='win'?(fr?'Victoire':'Victory'):result==='loss'?(fr?'Défaite':'Defeat'):(fr?'Égalité':'Tie')):state.ownChoice?(fr?'Choix verrouillé · attente':'Choice locked · waiting'):replay?outcomeCopy[lang][replay.after.outcome]:p.ready}</div>
+    <div className="practice-event" role="status">{playing?(event?eventCopy[lang][event.kind]:p.running):result?(result==='no-contest'?(fr?'Match sans résultat : effectifs insuffisants':'No contest: insufficient eligible players'):result==='overtime'?(fr?'Prolongation non activée':'Overtime not enabled'):result==='win'?(fr?'Victoire':'Victory'):result==='loss'?(fr?'Défaite':'Defeat'):(fr?'Égalité':'Tie')):state.ownChoice?(fr?'Choix verrouillé · attente':'Choice locked · waiting'):replay?outcomeCopy[lang][replay.after.outcome]+timeoutLine(lang,replay.after,p.home,p.away):p.ready}</div>
     {['roster-review','aborting'].includes(state.rewardState)&&<p role="alert">{fr?'Match suspendu : effectif médicalement insuffisant.':'Match suspended: insufficient medically eligible players.'}</p>}
     {state.rewardState==='aborted'&&<p role="status">{fr?'Match annulé sans récompense; effectifs libérés.':'Match cancelled without rewards; rosters unlocked.'}</p>}
     {!playing&&last?.disqualifications?.map(d=><div key={d.team+':'+d.slot} role="status" style={{background:'#8d2424',color:'white',padding:'8px',borderRadius:6}}>{fr?'DISQUALIFICATION':'DISQUALIFIED'} — {d.team==='home'?p.home:p.away} · {d.slot} · {d.reason==='repeated-unsportsmanlike'?(fr?'Conduite antisportive répétée':'Repeated unsportsmanlike conduct'):(fr?'Faute flagrante':'Flagrant misconduct')}</div>)}

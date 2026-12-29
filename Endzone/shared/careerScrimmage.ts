@@ -144,6 +144,9 @@ function careerLineup(m:Match,rosters:CareerRoster,attack?:Attack,support?:Caree
  });
  return {lineup,resting,tired};
 }
+/** With a clock that runs between plays a match has about 66 plays instead of 218, so each play tires
+ * players a little more: 4th-quarter fatigue stays at about 31 on average, as before (measured over 150 matches). */
+export const RUNNING_CLOCK_FATIGUE=1.18;
 export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;defense:Options['defense'];seed:number;defensePackage?:DefensePackage;offenseFormation?:OffenseFormation;audibles?:boolean},playOrdinal:number,restSeconds=25):{state:CareerState;replay:CareerReplay}{
  if(!availableAttacks(m).includes(o.attack))throw Error('INVALID_PLAY');
  if(!Number.isSafeInteger(playOrdinal)||playOrdinal!==state.lastPlay+1)throw Error('STALE_OR_GAPPED_PLAY');
@@ -169,7 +172,7 @@ export function resolveCareerPlay(m:Match,state:CareerState,o:{attack:Attack;def
   const prior=player.health;
   // One exposure per actual participant per play; stable per-athlete sequence, independent of possession.
   const fx=matchFacilityEffects(state.support?.[slot.team]);
-  player.health=resolveExposure(prior,{position:player.position,stamina:supportStamina(player.stamina,state.support?.[slot.team]),medicalLevel:state.support?.[slot.team].medicalLevel??1,facilityInjury:fx.injuryReduction,facilityRecovery:fx.recoveryReduction,durability:player.durability,trait:player.trait,kind:'match',intensity:Math.min(1,duration/12),contact:contact.get(slot.slot)??0,workload:Math.min(1,prior.fatigue/100)},prior.lastExposure+1,exposureRoll(),exposureRoll());
+  player.health=resolveExposure(prior,{position:player.position,stamina:supportStamina(player.stamina,state.support?.[slot.team]),medicalLevel:state.support?.[slot.team].medicalLevel??1,facilityInjury:fx.injuryReduction,facilityRecovery:fx.recoveryReduction,durability:player.durability,trait:player.trait,kind:'match',...(m.runoff?{fatigueLoad:RUNNING_CLOCK_FATIGUE}:{}),intensity:Math.min(1,duration/12),contact:contact.get(slot.slot)??0,workload:Math.min(1,prior.fatigue/100)},prior.lastExposure+1,exposureRoll(),exposureRoll());
   if(player.health.injuryHistory>prior.injuryHistory)injuries.push({athleteId:player.id,team:slot.team,health:player.health});
  }
  // Step 103: players off the field recover faster than the huddle rate, during the play and between plays (sideline rate).

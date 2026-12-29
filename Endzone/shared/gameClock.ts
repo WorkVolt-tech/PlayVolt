@@ -1,8 +1,8 @@
 import {expireClock,opponent,useTimeout,type Match,type Settlement,type Team} from './football';
 import type {Replay} from './simulation';
-/** Step 120: the clock between plays. On only for matches created with `runoff` (Practice and Online exhibition);
- * Career matches have no `runoff` and keep their clock, because their XP and fatigue follow the number of snaps. */
-export const EXHIBITION_RUNOFF=20;
+/** Step 120: the clock between plays. On only for matches created with `runoff`: Practice, Online
+ * and registered Career matches. A match already in play without it keeps its old clock to the end. */
+export const EXHIBITION_RUNOFF=20,CAREER_RUNOFF=20;
 /** Seconds between plays for an offense that is short of time. */
 export const HURRY_RUNOFF=3;
 const margin=(m:Match,team:Team)=>m.score[team]-m.score[opponent(team)];
