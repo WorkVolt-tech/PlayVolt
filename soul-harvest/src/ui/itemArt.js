@@ -7,7 +7,7 @@ import {traceBlade,traceSpear,traceScythe,drawWhipGrip} from '../game/combat/wea
 
 import { baseItem, setFor, SET_COLOR } from '../game/loot/items.js';
 import { WSOUL_COL } from '../game/loot/soulweapon.js';
-import { itemLook } from '../game/loot/itemLook.js';
+import { itemLook, elementBlade } from '../game/loot/itemLook.js';
 
 const RAR = { common: ['#3a3a3e', '#c8c8c8', 0], uncommon: ['#1e3a22', '#5ad85a', 0], rare: ['#14284a', '#4a9aff', 1], epic: ['#2a1440', '#b05aff', 2], legendary: ['#3a2008', '#ff9a2a', 3], mythic: ['#3a0a14', '#ff3a5a', 4] };
 const EL = { fire: ['#ff7a2a', '#ffd08a'], ice: ['#7fd4ff', '#e8f8ff'], lightning: ['#ffe04a', '#fffbd0'], poison: ['#7acc2a', '#d8ff9a'], holy: ['#ffe08a', '#fff8e0'], dark: ['#9a4aff', '#e0c0ff'] };
@@ -20,7 +20,7 @@ export function heldLook(inst) {
   const look = itemLook(inst);
   if (inst.soul && WSOUL_COL[inst.soul]) return { look, glow: WSOUL_COL[inst.soul], trail: [WSOUL_COL[inst.soul], '#ffffff'] };
   const el = HELD[(inst.elem && inst.elem.t) || SPECIAL_EL[inst.special]], r = RAR[inst.rarity] || RAR.common;
-  if (el) return { look, blade: el[0], glow: el[1], trail: [el[1], '#ffffff'] };
+  if (el) { const b = baseItem(inst.slot, inst.base); return { look, blade: elementBlade(b?.blade, el[0], b?.type), glow: el[1], trail: [el[1], '#ffffff'] }; }
   return r[2] >= 3 ? { look, glow: r[1] } : { look };
 }
 
@@ -124,7 +124,32 @@ const WEAPON = {
   staff(g, l) { diag(g); shaft(g, -46, 30, 2.4, '#4a2e1a'); g.strokeStyle = l.guard; g.lineWidth = 2; g.beginPath(); g.arc(36, 0, 9, 0, Math.PI * 2); g.stroke(); gem(g, 36, 0, 6.5, l.el ? l.el[0] : l.rar[1] === '#c8c8c8' ? '#8ab8ff' : l.rar[1]); g.globalCompositeOperation = 'lighter'; gem(g, 36, 0, 3, '#ffffff'); },
   wand(g, l) { diag(g); g.translate(-10, 0); shaft(g, -24, 30, 1.2, '#3a2416'); g.fillStyle = l.guard; g.fillRect(-26, -2.08, 8, 4.16); gem(g, 34, 0, 3.7, l.el ? l.el[0] : l.rar[1] === '#c8c8c8' ? '#ffb070' : l.rar[1]); },
 };
+// The two pistols match the ones in the hand (combat/ranged.js drawPistol).
+function pistolArt(g, l, revolver) {
+  const R = (x, y, w, h) => g.fillRect(x, y, w, h), P = (pts, fill) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); g.stroke(); };
+  g.translate(34, 44); g.rotate(-.12); g.scale(3.1, 3.1); g.lineJoin = 'round'; g.strokeStyle = '#08090c'; g.lineWidth = .5;
+  const tint = l.el ? l.el[0] : l.rar[1], ring = (pts, w, col) => { g.save(); g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(...pts[0]); for (const q of pts.slice(1)) g.lineTo(...q); g.stroke(); g.restore(); };
+  if (!revolver) {
+    P([[-3.6, 1], [2.6, 1], [1.4, 6], [.2, 11], [-6, 10.2], [-4.2, 4.6]], metal(g, -6, 0, 2, 0, '#2c2f36'));
+    g.fillStyle = 'rgba(0,0,0,.4)'; for (let i = 0; i < 5; i++) R(-4.1 - i * .25, 4.6 + i * 1.1, 4.4, .45);
+    P([[-6.4, 9.9], [.5, 10.7], [.2, 12], [-6.7, 11.2]], '#15161b');
+    ring([[2, 1.6], [2.6, 5], [6.2, 5], [7.4, 1.6]], 1, '#2c2f36'); ring([[4.2, 1.8], [3.7, 3.7]], .8, '#7a808c');
+    P([[-4.6, -.2], [12, -.2], [12, 1.8], [-3.8, 1.8]], '#2c2f36');
+    P([[-5.4, -4], [13.4, -4], [13.4, .2], [-5.4, .2]], metal(g, 0, -4, 0, .2, mix('#5a606a', l.blade, .5)));
+    g.fillStyle = '#15161b'; for (let i = 0; i < 4; i++) R(-4.4 + i * 1.2, -3, .5, 2.8);
+    R(4, -3.4, 3.4, 1.5); R(-5, -5.1, 1.4, 1.1); R(11.6, -5, 1.1, 1); R(12.6, -2.7, .9, 1.5);
+    g.fillStyle = tint; R(8.6, -2.2, 2.6, .6); gem(g, 9.6, .9, .8, tint);
+  } else {
+    P([[-3.4, .6], [1.4, .6], [.6, 4.6], [-1.4, 8], [-2.4, 11.2], [-7.2, 9.8], [-5.8, 5]], metal(g, -7, 0, 2, 0, l.guard));
+    ring([[1.2, 1.8], [2, 5], [5.4, 4.8], [6.2, 1.6]], .9, '#6a6e78'); ring([[3.6, 1.8], [3.1, 3.7]], .8, '#c8ccd4');
+    P([[-3.4, -3], [-5.6, -5.4], [-4.4, -6], [-1.8, -3.2]], '#5a5e68'); P([[-4, -3.2], [8, -3.2], [8, 1.8], [-3.2, 1.8]], metal(g, 0, -3, 0, 2, '#6a6e78'));
+    P([[7.6, -.6], [14, -.6], [14, .8], [7.6, .8]], '#5a5e68'); P([[7, -3], [17, -3], [17, -.4], [7, -.4]], metal(g, 0, -3, 0, 0, l.blade)); P([[15.2, -4.1], [16.4, -4.1], [16.4, -3], [15.2, -3]], '#15161b');
+    P([[.6, -3.8], [6.6, -3.8], [6.6, 1.6], [.6, 1.6]], metal(g, 0, -3.8, 0, 1.6, l.blade)); g.fillStyle = 'rgba(0,0,0,.55)'; R(1.2, -2.2, 4.8, .6); R(1.2, -.2, 4.8, .6);
+    gem(g, -1.6, -.8, .9, tint);
+  }
+}
 function gun(g, l, len, h, grip, kind) {
+  if (kind < 2) return pistolArt(g, l, kind === 1);
   g.translate(50 - len / 2, 52); g.rotate(-.18);
   g.fillStyle = metal(g, 0, -h, 0, h, '#4a4a52'); g.fillRect(0, -h, len, h * 1.6);
   g.fillStyle = metal(g, 0, -2, 0, 2, l.blade); g.fillRect(len * .2, -h - 1, len * .8, 3);                                     // top rail in the item's colour
@@ -186,7 +211,7 @@ function trimLine(g, l, b, x0, x1, y = -2) { if (!b.trim && l.rar[2] < 2) return
 // the part of each portrait where the element shows — the part that does the damage
 const D45 = Math.SQRT1_2, diagPt = (x, y) => [50 + (x + y) * D45, 50 + (y - x) * D45];
 const quadPt = (A, B, C, u) => [(1 - u) * (1 - u) * A[0] + 2 * (1 - u) * u * B[0] + u * u * C[0], (1 - u) * (1 - u) * A[1] + 2 * (1 - u) * u * B[1] + u * u * C[1]];
-const GUN_BOX = { glock: [30, 7], revolver: [34, 6], machinegun: [64, 8], rifle: [66, 6], bazooka: [70, 11] };
+const GUN_BOX = { machinegun: [64, 8], rifle: [66, 6], bazooka: [70, 11] };
 function zonePt(type, R) {
   const u = R(), j = () => (R() - .5);
   switch (type) {
@@ -201,7 +226,8 @@ function zonePt(type, R) {
     case 'bow': return diagPt(...quadPt([-36, -4], [0, 34], [36, -4], u < .5 ? .08 + u * .6 : .32 + u * .6));
     case 'crossbow': return diagPt(...quadPt([20, -26], [30, 0], [20, 26], .1 + u * .8));
     case 'whip': return diagPt(25+u*14,j()*4);
-    default: if (GUN_BOX[type]) { const [len, h] = GUN_BOX[type], x = u * len, y = -h + R() * h * 1.6, a = -.18; return [50 - len / 2 + x * Math.cos(a) - y * Math.sin(a), 52 + x * Math.sin(a) + y * Math.cos(a)]; }
+    case 'glock': case 'revolver': { const x = (8 + u * 8) * 3.1, y = (-5.2 - R() * 1.6) * 3.1; return [34 + x * .993 + y * .12, 44 - x * .12 + y * .993]; }   // above the muzzle, off the metal
+    default: if (GUN_BOX[type]) { const [len, h] = GUN_BOX[type], x = (.45 + u * .55) * len, y = -h - R() * 5, a = -.18; return [50 - len / 2 + x * Math.cos(a) - y * Math.sin(a), 52 + x * Math.sin(a) + y * Math.cos(a)]; }
       return [34 + R() * 32, 36 + R() * 32];                                                    // gauntlets and armor: on the piece
   }
 }

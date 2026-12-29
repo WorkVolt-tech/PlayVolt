@@ -184,16 +184,16 @@ try{
  await page.waitForFunction(()=>{const box=document.querySelector('.wm-scroll'),svg=box?.querySelector('svg');return !!svg&&svg.getBoundingClientRect().width<=box.clientWidth+1&&svg.getBoundingClientRect().height<=box.clientHeight+1;});
  assert.equal(await mapDialog.locator('[data-area]').count(),catalogue.length);
  const check=await mapDialog.locator('.wm-svg').evaluate((svg,maps)=>{
-  const nodes=Object.fromEntries([...svg.querySelectorAll('[data-area]')].map(n=>[n.dataset.area,n.transform.baseVal.getItem(0).matrix.e+71]));
+  const nodes=Object.fromEntries([...svg.querySelectorAll('[data-area]')].map(n=>[n.dataset.area,[n.transform.baseVal.getItem(0).matrix.e+71,n.transform.baseVal.getItem(0).matrix.f+33]]));
   let checked=0,wrong=[];
   for(const edge of svg.querySelectorAll('[data-path]')){
    const [from,to,kind]=edge.dataset.path.split('|'),points=edge.querySelector('polyline:last-child').points;
    for(const [id,dst,first,second] of [[from,to,0,1],[to,from,points.numberOfItems-1,points.numberOfItems-2]]){
     const m=maps.find(m=>m.id===id),links=m.links.filter(l=>l.to===dst),door=links.length>1?links.find(l=>Boolean(l.shortcut)===(kind==='shortcut')):links[0];
     if(!door)continue;
-    checked++;const expected=door.x<m.width/2?-1:1;
-    const dx=points.getItem(second).x-points.getItem(first).x;
-    if(Math.sign(dx)!==expected||Math.abs(points.getItem(first).x-nodes[id])>1)wrong.push(edge.dataset.path+' '+id);
+    checked++;const way=({left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]})[door.dir||(door.x<m.width/2?'left':'right')];
+    const a=points.getItem(first),b=points.getItem(second),across=way[0]?a.x-nodes[id][0]:a.y-nodes[id][1];
+    if((way[0]&&Math.sign(b.x-a.x)!==way[0])||(way[1]&&Math.sign(b.y-a.y)!==way[1])||Math.abs(across)>1)wrong.push(edge.dataset.path+' '+id);
    }
   }return {checked,wrong};
  },catalogue);

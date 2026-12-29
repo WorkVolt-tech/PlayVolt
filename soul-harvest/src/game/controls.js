@@ -3,7 +3,7 @@
 export const ACTIONS = [
   { id: 'left', name: 'Move left' },
   { id: 'right', name: 'Move right' },
-  { id: 'up', name: 'Up (aim up / up attack)' },
+  { id: 'up', name: 'Up (aim up / up attack / twice: reload gun)' },
   { id: 'jump', name: 'Jump' },
   { id: 'down', name: 'Crouch / drop down' },
   { id: 'attack', name: 'Attack' },

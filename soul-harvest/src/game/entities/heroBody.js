@@ -64,6 +64,8 @@ export function arm(c,near,hand,glove,behind,big){const ch=fit.chest,[sh,elbow]=
 // Fingers of the supporting hand, closed over the weapon it holds.
 export function fingers(c,hand,glove,ang){const g=cloth(glove),w=fit.female?.84:1,x=Math.cos(ang),y=Math.sin(ang);
   c.limb([hand[0]-x*.9,hand[1]-y*.9],1.75*w,[hand[0]+x*.9,hand[1]+y*.9],1.75*w,g,.02);for(const o of [-1,.2,1.3])c.line([hand[0]+x*o-y*1.3,hand[1]+y*o+x*1.3],[hand[0]+x*o+y*1.2,hand[1]+y*o-x*1.2],g,1,.45);}
+// Index finger laid on a pistol's trigger.
+export function finger(c,from,to,glove){const g=cloth(glove);c.limb(from,1.15,to,.85,g,.12);}
 function shoulder(c,chest,x,y,far){const k=far?-.24:.02,s=far?2:3,kind=chest.kind,w=fit.female?.86:1;
   if(kind==='robe'){c.shape(round([[x-3.6*w,y+3.6],[x-3.9*w,y-.4],[x-.8,y-3.2],[x+2.8*w,y-2],[x+3.6*w,y+3.2]]),cloth(chest.body),(u,v)=>.4+.4*u-.24*v+k);return;}
   const r=plain(kind==='tunic'?STEEL:chest.pauldron),gold=plain(kind==='tunic'?GOLD:chest.trim),z=(kind==='plate'?1.36:kind==='tunic'?1.12:1.18)*w,dome=(o,q)=>round([[x-3.3*z*q,y+2.2+o,1],[x-3.2*z*q,y-1+o],[x-.4,y-3.1*z*q+o],[x+2.9*z*q,y-1.4+o],[x+3.2*z*q,y+2.3+o,1],[x,y+3+o]]);

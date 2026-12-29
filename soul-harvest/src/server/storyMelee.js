@@ -15,7 +15,7 @@ export function createStoryMelee({fighter:f,kit,moves,targets,execution,ranged=n
  let whipFrame=null;
  function upkeep(dt,input,edges,ok){
   whipFrame=null;tickCombo(f,dt);tickAttackBuffer(f,dt);
-  execution.chargeUpdate(dt,!!input.attack,moves.type==='staff'&&(!!input.up||!!input.down||f.atk?.def.shot?.kind==='summon'),!ok||!!edges.dash||!!edges.jump);
+  execution.chargeUpdate(dt,!!input.attack,moves.type==='staff'&&(!!input.up||!!input.down||f.atk?.def.shot?.kind==='summon'),!ok||!!edges.dash);
   if(edges.attack&&ok)bufferAttack(f);
  }
  function advance(dt,input,down,ok){

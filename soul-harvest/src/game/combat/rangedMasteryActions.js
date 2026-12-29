@@ -1,7 +1,7 @@
 // Original ranged mastery actions, used by browser and server.
 import {AMMO_KIND} from './rangedMoves.js';
 import {formFoesNear} from './offensiveEffectRules.js';
-export function createRangedMasteryActions({player,moves,targets,ammo,fireShots,pushShot,later,rallySummons,random=Math.random,isCurrent=()=>true}){
+export function createRangedMasteryActions({player,moves,targets,ammo,fireShots,pushShot,later,rallySummons,random=Math.random,isCurrent=()=>true,roundsPerShot=()=>1}){
  const finisherDmg=()=>{const c=moves().combo;return c[c.length-1].dmg;};
  const foesNear=(r,n)=>formFoesNear(targets(),player.x,player.y,r,n);
 // ranged helpers
@@ -20,7 +20,7 @@ const TECH = {
   bow() { fireShots(player, shotDef({ ...kindOf('arrow'), pierce: 99, spd: 18, r: 6 }, 3)); },
   crossbow() { fireShots(player, shotDef({ ...kindOf('bolt'), n: 3, spread: .14 }, 1)); },
   glock() { fireShots(player, shotDef(kindOf('bullet'), 1.2, { crit: true })); later(90, () => fireShots(player, shotDef(kindOf('bullet'), 1.2, { crit: true }))); },
-  revolver() { const n = Math.max(1, ammo.left); for (let i = 0; i < n; i++) later(i * 75, () => fireShots(player, shotDef({ ...kindOf('bullet'), jitter: .06, spd: 25 }, 1, { free: false }))); },
+  revolver() { const n = Math.max(1, Math.ceil(ammo.left / roundsPerShot())); for (let i = 0; i < n; i++) later(i * 75, () => fireShots(player, shotDef({ ...kindOf('bullet'), jitter: .06, spd: 25 }, 1, { free: false }))); },
   machinegun() {},
   rifle() { fireShots(player, shotDef({ ...kindOf('bullet'), spd: 30, pierce: 5 }, 3)); },
   bazooka() { fireShots(player, shotDef({ ...kindOf('rocket'), cluster: true }, 1.1)); },

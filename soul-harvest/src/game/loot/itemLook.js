@@ -1,6 +1,7 @@
 // The individual look of an item, worked out once from the item itself and its unique id, so the portrait
 import { RARITY, itemColor, weaponBase } from './items.js';
 import { WSOUL_COL } from './soulweapon.js';
+export { elementBlade } from './elementBlade.js';
 import { visualMix } from './dualWeaponVisuals.js';
 
 // (ui/itemArt.js) and the weapon in your hand (hero.js weaponExtras) show the same piece: crossguard style,

@@ -1,3 +1,4 @@
+import { slidingPose } from './combat/slidePose.js';
 import {traceBlade,traceSpear,traceScythe,drawWhipGrip,drawWhipTip} from './combat/weaponSilhouette.js';
 import {wallGripPose} from './combat/wallGripPose.js';
 import {airCarryPose} from './combat/airCarryPose.js';
@@ -8,7 +9,8 @@ export {bazookaMount,bazookaMuzzle} from './combat/heroCombatGeometry.js';
 import {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
 export {SHOULDER,ARM,HIT_ARM,HIT_FAR_ARM,reachAt,FAR_SHOULDER,FAR_ARM,OFF_DAGGER,LIFT,ARM_SEG,ARM_REACH,reachableHand,whipMotion,whipChain,whipWorldPose} from './combat/heroCombatGeometry.js';
 import { formPose } from './combat/soulforms.js';
-import { GUNS, drawRangedWeapon, isRanged } from './combat/ranged.js';
+import { twinPistols, TWIN_OFFSET } from './combat/twinPistols.js';
+import { GUNS, PISTOLS, PISTOL_GRIP, PISTOL_TRIGGER, drawRangedWeapon, isRanged } from './combat/ranged.js';
 import { elemBit, lightningArc, drawTravellingSpark } from './combat/elemFx.js';
 import { soulElement } from './loot/dualWeaponVisuals.js';
 import { REST } from './gear.js';
@@ -394,7 +396,8 @@ function weapon(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
 // glowing runes along the blade, and its element (or infused soul) animating along it
 const BLADED = new Set(['sword', 'greatsword', 'daggers', 'axe', 'scythe', 'spear']);
 // where a weapon's element shows: the part that does the damage. u: 0→1 across that part.
-const GUN_LEN = { glock: 11, revolver: 15, machinegun: 25, rifle: 26, bazooka: 26 };
+// guns: only the front third, just above the metal, so slide, sights and grip stay readable
+const GUN_LEN = { glock: 10.6, revolver: 13.2, machinegun: 25, rifle: 26, bazooka: 26 }, GUN_TOP = { glock: -3.8, revolver: -3.2, machinegun: -3, rifle: -2.8, bazooka: -4.8 };
 function zone(w, ang, len, hx, hy) {
   const c = Math.cos(ang), s = Math.sin(ang), px = -s, py = c, L = (a, b = 0) => [hx + c * a + px * b, hy + s * a + py * b];
   const quad = (A, B, C, u) => [(1 - u) * (1 - u) * A[0] + 2 * (1 - u) * u * B[0] + u * u * C[0], (1 - u) * (1 - u) * A[1] + 2 * (1 - u) * u * B[1] + u * u * C[1]];
@@ -408,7 +411,7 @@ function zone(w, ang, len, hx, hy) {
     case 'bow': { const A = L(-3, 15), B = L(6, 0), C = L(-3, -15); return u => quad(A, B, C, u < .5 ? u * .7 : .3 + u * .7); }      // the limbs, not the grip
     case 'crossbow': { const A = L(7, 10), B = L(13, 0), C = L(7, -10); return u => quad(A, B, C, u); }                              // the prod
     default:
-      if (GUNS.has(w.type)) return u => L(1 + u * (GUN_LEN[w.type] - 1), -.8);                                                       // along the body
+      if (GUNS.has(w.type)) return u => L(GUN_LEN[w.type] * (.62 + u * .38), GUN_TOP[w.type]);
       return u => L(len * (.3 + u * .65));                                                                                           // blades: sword, greatsword, daggers, whip
   }
 }
@@ -422,7 +425,7 @@ function electricPath(w,ang,len,hx,hy,curve){
  case 'wand':return u=>L(2+14*u);
  case 'spear':return u=>L(3+(len-1)*u);
  case 'sword':case 'greatsword':case 'daggers':return u=>L(5+Math.max(1,len-5)*u);
- default:return zone(w,ang,len,hx,hy);
+ default:if(GUNS.has(w.type))return u=>L(1+(GUN_LEN[w.type]-1)*u,GUN_TOP[w.type]+1);return zone(w,ang,len,hx,hy);
  }
 }
 function weaponExtras(ctx, w, ang, len, hx, hy, curve = null) {
@@ -441,27 +444,31 @@ function weaponExtras(ctx, w, ang, len, hx, hy, curve = null) {
     // or a sword-shaped guard near the hands.
     ctx.fillStyle = L.socketGem || L.gem;
     ctx.beginPath(); ctx.arc(hx + c * (len - 3), hy + s * (len - 3), .95, 0, Math.PI * 2); ctx.fill();
+  } else if (GUNS.has(w.type)) {                                                                  // small inlay on the frame, clear of the slide
+    const a = w.type === 'glock' ? 9.6 : w.type === 'revolver' ? -1.6 : 5, b = w.type === 'glock' ? .9 : w.type === 'revolver' ? -.8 : 0;
+    ctx.fillStyle = L.socketGem || L.gem; ctx.beginPath(); ctx.arc(hx + c * a + px * b, hy + s * a + py * b, .8, 0, Math.PI * 2); ctx.fill();
   } else { ctx.fillStyle = L.socketGem || L.gem; ctx.beginPath(); ctx.arc(hx + c * 4, hy + s * 4, w.type === 'wand' ? .9 : 1.3, 0, Math.PI * 2); ctx.fill(); }
   if (L.runes && !chain) {                                                                        // glowing runes on the damaging part
-    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = L.runeCol;
-    for (let i = 0; i < L.runes; i++) { const [x, y] = Z((i + .5) / L.runes); ctx.globalAlpha = .55 + .45 * Math.sin(t * .004 + i); ctx.fillRect(x - .9, y - .9, 1.8, 1.8); }
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    // engraved into the metal in the item's colour, never a white glow over the whole weapon
+    const gun = GUNS.has(w.type), n = gun ? Math.min(3, L.runes) : L.runes, top = gun ? (w.type === 'bazooka' ? 0 : -1.3) : 0, r = gun ? .45 : .6;
+    ctx.fillStyle = L.elCol ? L.elCol[0] : L.runeCol;
+    for (let i = 0; i < n; i++) { const g = GUN_LEN[w.type] * (.62 + .1 * i), [x, y] = gun ? [hx + c * g + px * top, hy + s * g + py * top] : Z((i + .5) / n); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
   }
   if(chain&&L.runes){const [x,y]=curve(1);ctx.fillStyle=L.runeCol;ctx.beginPath();ctx.arc(x,y,.8,0,Math.PI*2);ctx.fill();}
   const layers=[];
   if(L.el)layers.push({fx:L.el,col:L.elCol,sc:L.mix?.element||1});
   if(L.soul)layers.push({fx:soulElement(L.soulId),col:[L.soul,'#ffffff'],sc:L.mix?.soul||1});
   layers.sort((a,b)=>b.sc-a.sc);
-  for(let j=0;j<layers.length;j++){const {fx,col,sc}=layers[j],n=chain?1:ranged?4:5;
+  for(let j=0;j<layers.length;j++){const {fx,col,sc}=layers[j],gun=GUNS.has(w.type),n=chain?1:gun?2:ranged?3:4,small=chain?.65:gun?.55:.75,dim=chain?1:gun?.7:.6;
     if(fx==='lightning'){
       // One compact pulse at a time, moving from the grip toward the tip.
       // Separate phases preserve dual-element strength without a dense corona.
-      drawTravellingSpark(ctx,electricPath(w,ang,len,hx,hy,curve),t,sc,j+1,col[0]);continue;
+      drawTravellingSpark(ctx,electricPath(w,ang,len,hx,hy,curve),t,sc*(chain?1:gun?.55:.8),j+1,col[0]);continue;
     }
     ctx.save();ctx.globalCompositeOperation='lighter';
     for(let i=0;i<n;i++){const ph=(t*.002+i*.37+j*.43)%1,[x,y]=chain?curve(1):Z((i+.5)/n);
-      const side=layers.length>1?(j===0?-1:1):0,off=side*(chain?1.4:2.4);
-      elemBit(ctx,fx,col,x+px*off,y+py*off,ph,i+j*7,t,px,py,(chain?.65:1)*sc);}
+      const side=layers.length>1?(j===0?-1:1):0,off=side*(chain?1.4:gun?0:2.4);
+      elemBit(ctx,fx,col,x+px*off,y+py*off,ph,i+j*7,t,px,py,small*sc,dim);}
     ctx.restore();
   }
   ctx.restore();
@@ -539,7 +546,9 @@ function rangedGripPose(type, hx, hy, ang, pull, attacking) {
     case 'crossbow':
       return { near: at(0,1), far: at(8,1) };
     case 'glock':
-      return attacking ? { near: at(0,2), far: at(2,4) } : null;
+      return { near: at(...PISTOL_GRIP.glock), far: attacking ? at(-.4,5.4) : null };
+    case 'revolver':
+      return { near: at(...PISTOL_GRIP.revolver), far: null };
     case 'machinegun':
       return { near: at(0,3), far: at(11,1.8) };
     case 'rifle':
@@ -548,6 +557,13 @@ function rangedGripPose(type, hx, hy, ang, pull, attacking) {
       return { near: at(4,4.8), far: at(14,4) };   // trigger hand under the shoulder, other hand ahead
     default: return null;
   }
+}
+// the index finger reaches from the fist through the trigger guard
+function triggerFinger(ctx, type, hx, hy, ang, hand, glove) {
+  const c = Math.cos(ang), s = Math.sin(ang), [a, b] = PISTOL_TRIGGER[type], tip = [hx + c * a - s * b, hy + s * a + c * b];
+  const from = [hand[0] + c * .8 + s * .9, hand[1] + s * .8 - c * .9];
+  if (ctx.clay) { sprite.finger(ctx, from, tip, glove); return; }
+  ctx.lineCap = 'round'; ctx.strokeStyle = glove; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo(...from); ctx.lineTo(...tip); ctx.stroke();
 }
 function nearGripArm(ctx, sh, hand, sleeve, glove, headY) {
   const elbow=tuckedElbow(sh,hand,true,headY);
@@ -577,6 +593,9 @@ const READY_HOLD = {
   whip:    { hand:[5.5,3.4], ang:1.48, runAng:1.64 }, // handle hangs at the hip
   staff:   { hand:[8,6.5], ang:-.95, runAng:-1.02 },
   wand:    { hand:[8.8,-7.2], ang:-.76, runAng:-.58 },
+  // Pistols: low ready in front of the belt, barrel forward and the grip in the fist.
+  glock:   { hand:[11,-6.5], ang:.22, runAng:.12 },
+  revolver:{ hand:[11,-6.5], ang:.22, runAng:.12 },
 };
 // Carry inertia: horizontal/vertical wrist travel, angular sway, phase lag.
  // Heavy weapons are braced; light weapons counter-swing with the stride.
@@ -619,7 +638,7 @@ function weaponBase(ctx, w, ang, len, live, heavy, pull = 0, lash = null) {
     ctx.translate(tx,ty);ctx.rotate(ang);ctx.scale(1,EDGE);traceScythe(ctx,22,25);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-4.8,18.25,-22,25);ctx.stroke();ctx.restore();
     return { hx, hy };
   }
-  ctx.save();
+  ctx.save(); if (ctx.clay) ctx.globalCompositeOperation = 'lighter';   // light, not a grey film: the blade keeps its outline
   if (live || w.glow) {           // glow as a wide faint stroke (shadowBlur is very slow on iPhones)
     ctx.strokeStyle = w.glow || '#ffaa00'; ctx.globalAlpha *= live ? .35 : .22; ctx.lineWidth = live ? 9 : 6;
     ctx.beginPath(); ctx.moveTo(hx + c * 3, hy + s * 3); ctx.lineTo(hx + c * len, hy + s * len); ctx.stroke(); ctx.globalAlpha /= live ? .35 : .22;
@@ -943,6 +962,9 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   if(p.stonePose){drawStoneHero(ctx,sx,y,p,kit,shadow);return;}
   const wall=wallGripPose(p,kit.gear.weapon.type);
   if(wall)p={...p,dir:wall.side,lean:0,flip:0,squash:0,gliding:false,crouchAmt:0,castT:0};
+  // a slide is drawn as a low stance with its own legs, so every weapon keeps its normal hold and attacks
+  const slide=slidingPose(p);
+  if(slide)p={...p,dashing:false,crouching:true,lean:0,flip:0,squash:0};
   const { look, gear } = kit;let W = p.wraith;
   if (W && ctx.clay) { ctx.ghost = .5 + Math.sin(p.animT * .4) * .3; W = false; }   // the same body, tinted and see-through
   FEMALE = look.body === 'female';
@@ -964,7 +986,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   if (p.hang) ctx.translate(0, 17.5);                           // hanging: the body drops below the ledge so the hands grip its edge
 
   const combatPose=!wall&&!p.plunging&&!p.hang&&!p.cling&&!(p.castT>0)?combatBodyPose(w.type,p.atk):null;
-  const run = p.onGround && Math.abs(p.vx) > .8 && !p.atk, ph = p.runPhase;
+  const run = p.onGround && Math.abs(p.vx) > .8 && !p.atk && !slide, ph = p.runPhase;
   // Visual-only locomotion: grounded stance, passing pose and airborne tuck.
   // Do not move weapon anchors or alter special-action/hit geometry.
   const freeMotion = !wall && !p.atk && !p.dashing && !p.plunging && !p.gliding && !p.hang && !p.cling && !p.climb && !p.guarding && !p.crouching && !(p.crouchAmt > .01) && !(p.castT > 0);
@@ -990,14 +1012,13 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const launchPose=air&&!flipPose?Math.max(0,Math.min(1,-(p.squash||0)/.7)):0;
   // Infer only cosmetic poses from synchronized motion, not unsent timers.
   const backHop=air&&!flipPose&&p.vx*p.dir < -1.6;
-  const lowSlide=dashPose&&p.onGround&&(p.squash||0)>=.28;
   const hairSway=wall||ledgePose||climbPose?0:Math.max(-4.5,Math.min(4.5,-p.vx*p.dir*.65+Math.sin(p.animT*.12)*(.25+Math.min(1,Math.abs(p.vx)*.15))+(combatPose?.tilt||0)*-4));
   const looseBody = freeMotion && w.type!=='staff';
   const bodyShift = looseBody ? (p.onGround ? .5*motionMix + .3*motionMix*Math.cos(ph*2) : .6*Math.max(-1,Math.min(1,-p.vy/7))) : 0;
   const blendFoot = (a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
   const stride = phase => strideFoot(phase,speedBlend);
   const brake = gait ? brakeAmount(p.vx,p.dir) : 0;
-  const tilt = looseBody ? bodyTilt({grounded:p.onGround,phase:ph,mix:motionMix,lean:hipLean?p.lean:0,vy:p.vy,brake,landing}) : 0;
+  const tilt = looseBody ? bodyTilt({grounded:p.onGround,phase:ph,mix:motionMix,lean:hipLean?p.lean:0,vy:p.vy,brake,landing}) : slide&&!p.atk ? -.3*Math.min(1,p.crouchAmt) : 0;   // sliding: lean back; upright to strike, where the blade really is
   let pitch1=0, pitch2=0;   // boot roll, near / far
   const idle = p.onGround && !run && !p.atk && !p.dashing;
   // breathing (idle) and stride bob (running) lift the upper body; legs stay planted
@@ -1022,7 +1043,6 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     const open=Math.max(0,(flipProgress-.76)/.24);
     f1=blendFoot(f1,[-7,15],open);f2=blendFoot(f2,[5,13],open);
   }
-  else if (lowSlide) { f1=[-12,19]; f2=[10,19]; }
   else if (dashPose) { f1=[-13,16]; f2=[3,19]; }
   else if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
   else if (glidePose) { f1=[-11,13.5]; f2=[-4,11.5]; }
@@ -1070,6 +1090,10 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     f1=blendFoot(f1,near,castWeight);f2=blendFoot(f2,far,castWeight);
   }
   if (cr > .01 && p.onGround && !run && !combatPose) { f1 = [f1[0] + (-9 - f1[0]) * cr, 19]; f2 = [f2[0] + (9 - f2[0]) * cr, 19]; }   // wide, low stance
+  if (slide) {                                                  // lead leg out along the ground, the other folded under
+    const k=Math.min(1,p.crouchAmt*1.4);
+    f1=blendFoot([-7.5,19],[21,18],k); f2=blendFoot([7,19],[-6,18.5],k); pitch1=-.55*k; pitch2=.35*k;
+  }
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
   const sleeve = W ? 'rgba(80,110,200,.5)' : chest.body, glove = W ? 'rgba(120,150,230,.6)' : gear.hands.color;
   let ang = sp ? .25 : p.swordAngle();   // spinning: the scythe stays out in front while the body turns
@@ -1144,8 +1168,18 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const lead=grip?grip.near:[hx,hy], fitted=reachableHand(nearSh,lead);
   const adjustX=fitted[0]-lead[0],adjustY=fitted[1]-lead[1];
   hx+=adjustX;hy+=adjustY;
-  if(grip)grip={near:fitted,far:reachableSupport(ctx.clay?sprite.FAR_ROOT:farSh,fitted,[grip.far[0]+adjustX,grip.far[1]+adjustY])};
+  if(grip)grip={near:fitted,far:grip.far&&reachableSupport(ctx.clay?sprite.FAR_ROOT:farSh,fitted,[grip.far[0]+adjustX,grip.far[1]+adjustY])};
 
+  // Second pistol in the far hand, behind the body like every far-arm grip.
+  let twin=null;
+  if(grip&&!W&&PISTOLS.has(w.type)&&twinPistols(kit)){
+    const sway=freeMotion?carryMotion(w.type,ph,motionMix,!p.onGround,p.vy,breath,true):[0,0,0],tc=Math.cos(ang),ts=Math.sin(ang);
+    const off=[TWIN_OFFSET[0]*tc-TWIN_OFFSET[1]*ts,TWIN_OFFSET[0]*ts+TWIN_OFFSET[1]*tc];
+    const want=[grip.near[0]+off[0]+(sway[0]-carrySway[0])*.6,grip.near[1]+off[1]+(sway[1]-carrySway[1])*.6];
+    const far=reachableHand(ctx.clay?sprite.FAR_ROOT:farSh,want);
+    twin={x:hx+far[0]-grip.near[0],y:hy+far[1]-grip.near[1]};
+    grip={near:grip.near,far};
+  }
   // The chest is turned to the viewer: whichever grip is further back belongs to the weapon arm.
   if(ctx.clay&&grip?.far&&w.type!=='greatsword'&&(twoHand||w.type==='bow')&&grip.far[0]<grip.near[0]-1)grip={near:grip.far,far:grip.near};
   const staffOrigin=w.type==='staff'&&carry?staffCarryOrigin(hx,hy,ang,upY-LIFT,p.onGround,!!wall):null;
@@ -1166,7 +1200,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
     const drag = Math.min(18, Math.abs(p.vx) * 2.8 + (p.dashing ? 8 : 0) + (glidePose ? 5 : 0));
-    const capeY = (p.gliding ? -6 : 21) + LIFT - upY - Math.max(0, Math.min(10, p.vy)) * 1.3 + Math.sin(p.animT * .18) * 1.2 + (idle ? breath * .6 : 0);
+    const capeY = (p.gliding ? -6 : 21) + LIFT - upY - Math.max(0, Math.min(10, p.vy)) * 1.3 + Math.sin(p.animT * .18) * 1.2 + (idle ? breath * .6 : 0) - (slide ? 2 - tilt * 16 : 0);
     ctx.save(); if (cloak.alpha) ctx.globalAlpha *= cloak.alpha;
     ctx.fillStyle = W ? 'rgba(100,150,255,.35)' : cloak.color;
     const wave=Math.sin(p.animT*.15)*(.7+drag*.12);
@@ -1230,6 +1264,11 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const supportArm = () => armTo(ctx, sprite.FAR_ROOT, grip.far, shade(chest.body, .8), shade(gear.hands.color, .85), 3.4, false);
   if (ctx.clay && casting) upper(() => spellArm('back'));
   if (ctx.clay && offFront && !casting) farArm(true);
+  else if (twin) upper(() => {
+    supportArm();
+    CARRY=[twin.x,twin.y];ctx.save();weapon(ctx,w,ang,len,offLive,false,pull,null);ctx.restore();CARRY=null;
+    triggerFinger(ctx,w.type,twin.x,twin.y,ang,grip.far,shade(gear.hands.color,.85));
+  });
   else if (ctx.clay && grip?.far) upper(supportArm);
   else if (grip && grip.far) upper(() => {
     armTo(ctx, farSh, grip.far, W ? sleeve : shade(chest.body, .65),
@@ -1271,9 +1310,9 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   } else {
     FLAT = sp ? .14 : 1;
     if(!mounted&&!shouldered){ctx.save(); weapon(ctx, w, ang, len, live, p.atk && p.atk.def.heavy, pull, lash); ctx.restore();} CARRY = null; FLAT = 1;
-    if (ctx.clay && grip?.far) sprite.fingers(ctx, grip.far, shade(gear.hands.color, .85), ang);
+    if (ctx.clay && grip?.far && !twin) sprite.fingers(ctx, grip.far, shade(gear.hands.color, .85), ang);
     if (ninjaRun) armTo(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,3.8,false,lowRunElbow(nearSh,[hx,hy]));
-    else if (grip) nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY);
+    else if (grip) { nearGripArm(ctx, nearSh, grip.near, W ? sleeve : shade(sleeve, 1.25), glove, headY); if (PISTOLS.has(w.type)) triggerFinger(ctx, w.type, hx, hy, ang, grip.near, glove); }
     else if(lash && (lash.style==='overhand'||lash.style==='helicopter')) nearGripArm(ctx,nearSh,[hx,hy],W?sleeve:shade(sleeve,1.25),glove,headY);
     else if (wall || (w.type==='staff'&&carry) || ((ready||aerial) && w.type === 'sword') || (lash && (ready || aerial || p.atk))) {
       // Keep the sword arm bent at the side rather than thrust out like a

@@ -27,7 +27,7 @@ export function selectAttack(fighter,moves,input,down){
       // ranged weapons in the air shoot straight ahead; hold forward (left/right) while shooting to aim diagonally down
       if (moves.ranged && def.shot && (moves.type==='staff' ? !(fighter.dir===-1?input.left&&!input.right:input.right&&!input.left) : !(input.left || input.right))) def = { ...def, aim: 0 };   // a level copy of the air shot, made once
     }
-    else if (down) def = moves.crouch;
+    else if (down || (fighter.sliding && fighter.dashing && !moves.ranged)) def = moves.crouch;   // sliding: blades sweep low, guns shoot ahead
     else if(moves.type==='whip'){
       // Two alternating ground hits. Reuse the existing opener and finisher
       // stats, with distinct animation styles; never mutate the shared moves.

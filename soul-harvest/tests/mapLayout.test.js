@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAPS} from '../src/game/world/maps.js';
-import {layoutMaps,mapEdges,isCampaignArea,routeMapEdges,areaPaths,directionalLayout,directAreaLayout,doorSide,cleanOverviewLayout,visibleMapEdges,separateMapRoutes,isShortcutEdge} from '../src/game/world/mapLayout.js';
+import {SIDE_VECTOR,layoutMaps,mapEdges,isCampaignArea,routeMapEdges,areaPaths,directionalLayout,directAreaLayout,doorSide,cleanOverviewLayout,visibleMapEdges,separateMapRoutes,isShortcutEdge} from '../src/game/world/mapLayout.js';
 const catalogue=Object.entries(MAPS).map(([id,m])=>({id,links:(m.portals||[]).map(p=>({to:p.to,sealed:Boolean(p.need||p.dailyBoss)}))}));
 test('every actual catalogue location has a unique stable map position',()=>{
  const layout=layoutMaps(catalogue);
@@ -59,9 +59,9 @@ test('direction-aware map and local diagrams match physical door sides',()=>{
  assert.equal(new Set(Object.values(layout).map(String)).size,maps.length);
  assert.deepEqual(layout,directionalLayout(maps));
  for(const e of edges){const r=routes[e.key];for(const [id,point,next] of [[e.from,r[0],r[1]],[e.to,r.at(-1),r.at(-2)]]){
-  const side=e.doors.find(d=>d.from===id)?.side;if(side)assert.equal(next[0]-point[0],side==='left'?-.5:.5,e.key+' '+id);
+  const side=e.doors.find(d=>d.from===id)?.side;if(side)assert.deepEqual([next[0]-point[0],next[1]-point[1]],SIDE_VECTOR[side].map(v=>v*.5+0),e.key+' '+id);
  }for(const [id,p] of Object.entries(layout))if(id!==e.from&&id!==e.to)assert.ok(!r.some(q=>String(q)===String(p)),e.key+' overlap '+id);}
- for(const m of maps){const local=directAreaLayout(maps,m.id);const seen=new Set([m.id]);for(const d of m.links.slice().sort((a,b)=>Number(!!a.shortcut)-Number(!!b.shortcut)||a.x-b.x||a.y-b.y)){if(seen.has(d.to))continue;seen.add(d.to);assert.equal(Math.sign(local[d.to][0]-local[m.id][0]),doorSide(m,d)==='left'?-1:1);}}
+ for(const m of maps){const local=directAreaLayout(maps,m.id);const seen=new Set([m.id]);for(const d of m.links.slice().sort((a,b)=>Number(!!a.shortcut)-Number(!!b.shortcut)||a.x-b.x||a.y-b.y)){if(seen.has(d.to))continue;seen.add(d.to);const v=SIDE_VECTOR[doorSide(m,d)];assert.ok((local[d.to][0]-local[m.id][0])*v[0]+(local[d.to][1]-local[m.id][1])*v[1]>0,m.id+'.'+d.id);}}
 });
 
 test('clean overview keeps every normal passage, optional shortcuts, and distinct shared lanes',()=>{

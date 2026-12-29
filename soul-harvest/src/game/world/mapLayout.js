@@ -2,6 +2,8 @@
 const anchors={"trial":[0,3],"haven":[0,2],"road1":[1,2],"road2":[2,2],"road3":[3,2],"wood1":[1,1],"wood2":[2,1],"wood3":[1,0],"crypt1":[2,3],"crypt2":[3,3],"crypt3":[2,4],"swamp1":[4,3],"swamp2":[5,3],"swamp3":[4,4],"keep1":[4,2],"keep2":[5,2],"keep3":[6,2],"clock1":[6,1],"clock2":[7,1],"clock3":[7,2],"frost1":[8,1],"frost2":[9,1],"frost3":[8,0],"sanc1":[9,2],"sanc2":[9,3],"sanc3":[10,2],"abyss1":[9,4],"abyss2":[8,4]};
 const approach={"road":["road2","road3"],"keep":["keep2","keep3"],"wood":["wood1","wood2"],"crypt":["crypt1","crypt2"],"swamp":["swamp1","swamp2"],"clock":["clock1","clock2"],"frost":["frost1","frost2"],"sanctuary":["sanc1","sanc2"],"abyss":["abyss1","abyss2"]};
 const extended={"echo_frontier":[24,15],"echo_archive":[27,15],"echo_throne":[30,15],"ascension_tower":[33,15],"lair_pilgrimage":[21,12],"lair_gate":[18,12],"boss_lair":[15,12]};
+export const SIDE_VECTOR={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
+export const SIDE_ARROW={left:'←',right:'→',up:'↑',down:'↓'};
 export function layoutMaps(maps){
  const ids=new Set(maps.map(m=>m.id)),placed={},used=new Set();
  const put=(id,x,y)=>{if(!ids.has(id)||placed[id]||used.has(x+','+y))return false;placed[id]=[x,y];used.add(x+','+y);return true;};
@@ -49,7 +51,7 @@ export function isCampaignArea(id){return Object.hasOwn(anchors,id)&&id!=='trial
   for(const e of sorted){
    const [ax,ay]=layout[e.from].map(x=>x*2),[bx,by]=layout[e.to].map(x=>x*2),start=key(ax,ay),end=key(bx,by);
    const sideFor=id=>e.doors.find(d=>d.from===id)?.side;
-   const aSide=sideFor(e.from),bSide=sideFor(e.to),aDx=aSide==='left'?-1:aSide==='right'?1:0,bDx=bSide==='left'?-1:bSide==='right'?1:0;
+   const aSide=sideFor(e.from),bSide=sideFor(e.to),aWay=SIDE_VECTOR[aSide],bWay=SIDE_VECTOR[bSide];
    function search(avoidUsed){
     const q=[[ax,ay]],prev=new Map([[start,null]]);
     for(let i=0;i<q.length;i++){
@@ -57,8 +59,8 @@ export function isCampaignArea(id){return Object.hasOwn(anchors,id)&&id!=='trial
      if(k===end){const route=[];for(let at=end;at!==null;at=prev.get(at))route.push(at);return route.reverse();}
      const dirs=[[1,0],[-1,0],[0,1],[0,-1]].sort((a,b)=>Math.abs(x+a[0]-bx)+Math.abs(y+a[1]-by)-Math.abs(x+b[0]-bx)-Math.abs(y+b[1]-by));
      for(const [dx,dy] of dirs){const xx=x+dx,yy=y+dy,n=key(xx,yy);
-      if(k===start&&aDx&&(dx!==aDx||dy!==0))continue;
-      if(n===end&&bDx&&(x!==bx+bDx||y!==by))continue;if(xx< -2||yy< -2||xx>maxX+1||yy>maxY+1||prev.has(n)||(occupied.has(n)&&n!==end))continue;
+      if(k===start&&aWay&&(dx!==aWay[0]||dy!==aWay[1]))continue;
+      if(n===end&&bWay&&(x!==bx+bWay[0]||y!==by+bWay[1]))continue;if(xx< -2||yy< -2||xx>maxX+1||yy>maxY+1||prev.has(n)||(occupied.has(n)&&n!==end))continue;
       if(avoidUsed&&used.has(segment(k,n))&&k!==start&&n!==end)continue;prev.set(n,k);q.push([xx,yy]);}
     }return null;
    }
@@ -76,8 +78,9 @@ export function areaPaths(maps,id){
  return (byId.get(id)?.links||[]).map(l=>({...l,internal:l.to===id,destination:byId.get(l.to)?.name||l.destination||l.to}));
 }
 
- // Real door position measured from the physical room, never inferred from the map drawing.
+ // The way the door leads (up and down included); shortcuts fall back to the end of the room they stand in.
  export function doorSide(map,door){
+  if(SIDE_VECTOR[door?.dir])return door.dir;
   const width=map?.width??map?.w;
   return Number.isFinite(width)&&width>0&&Number.isFinite(door?.x)?(door.x<width/2?'left':'right'):null;
  }
@@ -85,10 +88,10 @@ export function areaPaths(maps,id){
  // bounded to each node's original neighborhood so region clusters stay recognizable.
  export function directionalLayout(maps){
   const original=layoutMaps(maps),pos=Object.fromEntries(Object.entries(original).map(([id,p])=>[id,[...p]]));
-  const links=maps.flatMap(m=>(m.links||[]).filter(d=>d.to!==m.id&&pos[d.to]&&doorSide(m,d)).map(d=>({from:m.id,to:d.to,side:doorSide(m,d)==='left'?-1:1,weight:d.shortcut?1:4})));
+  const links=maps.flatMap(m=>(m.links||[]).filter(d=>d.to!==m.id&&pos[d.to]&&doorSide(m,d)).map(d=>({from:m.id,to:d.to,way:SIDE_VECTOR[doorSide(m,d)],weight:d.shortcut?1:4})));
   if(!links.length)return pos;
   const incident=new Map(maps.map(m=>[m.id,links.filter(d=>d.from===m.id||d.to===m.id)]));
-  const score=d=>{const a=pos[d.from],b=pos[d.to],dx=b[0]-a[0],dy=b[1]-a[1];return (dx*d.side>0?0:8*d.weight)+Math.abs(dx)*.38+Math.abs(dy)*.55;};
+  const score=d=>{const a=pos[d.from],b=pos[d.to],dx=b[0]-a[0],dy=b[1]-a[1];return (dx*d.way[0]+dy*d.way[1]>0?0:8*d.weight)+Math.abs(dx)*.38+Math.abs(dy)*.55;};
   const drift=id=>Math.abs(pos[id][0]-original[id][0])+Math.abs(pos[id][1]-original[id][1]);
   const occupied=new Map(Object.entries(pos).map(([id,p])=>[String(p),id]));
   for(let pass=0;pass<5;pass++){
@@ -113,37 +116,57 @@ export function areaPaths(maps,id){
  // Local view is a true exit diagram, not a crop of the sprawling global map.
  export function directAreaLayout(maps,id){
   const m=maps.find(m=>m.id===id);if(!m)return {};
-  const groups={left:[],right:[]},seen=new Set([id]);
+  const groups={left:[],right:[],up:[],down:[]},seen=new Set([id]);
   const doors=(m.links||[]).slice().sort((a,b)=>Number(!!a.shortcut)-Number(!!b.shortcut)||a.x-b.x||a.y-b.y);
   for(const d of doors){if(seen.has(d.to)||!maps.some(m=>m.id===d.to))continue;seen.add(d.to);groups[doorSide(m,d)||'right'].push(d.to);}
-  const center=Math.max(groups.left.length,groups.right.length,1)-1,out={[id]:[2,center]};
-  for(const side of ['left','right'])groups[side].forEach((target,i)=>{out[target]=[side==='left'?0:4,center+2*i-(groups[side].length-1)];});
+  const wide=Math.max(groups.up.length,groups.down.length,1)-1,tall=Math.max(groups.left.length,groups.right.length,1)-1;
+  const cx=wide+2,cy=tall+(groups.up.length?2:0),out={[id]:[cx,cy]};
+  for(const [side,list] of Object.entries(groups)){const [vx,vy]=SIDE_VECTOR[side];
+   list.forEach((target,i)=>{const fan=2*i-(list.length-1);out[target]=vx?[cx+vx*(wide+2),cy+fan]:[cx+fan,cy+vy*(tall+2)];});}
   return out;
  }
 
 export const isShortcutEdge=e=>e.doors.some(d=>d.shortcut);
-// Normal doors form a branching campaign tree. Allocate distinct branch rows,
-// keep the largest continuation horizontal, and follow the parent door side.
+// The way each door leads decides where the next room is drawn: right, left, above or below.
+// Every branch is laid out on its own, then moved along its direction until it fits.
 export function cleanOverviewLayout(maps,edges=mapEdges(maps)){
  const graph=new Map(maps.map(m=>[m.id,[]]));
  for(const e of edges.filter(e=>!isShortcutEdge(e))){
   graph.get(e.from)?.push({id:e.to,side:e.doors.find(d=>d.from===e.from)?.side});
   graph.get(e.to)?.push({id:e.from,side:e.doors.find(d=>d.from===e.to)?.side});
  }
- const used=new Set(),occupied=new Set(),pos={};let row=0;
- function build(id,side){
-  used.add(id);const children=[];
-  for(const d of graph.get(id)||[])if(!used.has(d.id))children.push(build(d.id,d.side));
-  return {id,side,children,size:1+children.reduce((s,c)=>s+c.size,0)};
- }
- function place(n,x){
-  let y;for(const child of n.children.sort((a,b)=>b.size-a.size||a.id.localeCompare(b.id))){
-   const childRow=place(child,x+(child.side==='left'?-1:1));if(y===undefined)y=childRow;
+ const used=new Set(),key=(x,y)=>x+','+y;
+ // Cells hold rooms and the straight corridors between them, relative to the branch's first room.
+ function build(id){
+  used.add(id);
+  const rooms=new Map([[id,[0,0]]]),cells=new Set([key(0,0)]),children=[];
+  for(const d of graph.get(id)||[])if(!used.has(d.id))children.push({side:d.side||'right',...build(d.id)});
+  const sideways=c=>c.side==='left'||c.side==='right';
+  children.sort((a,b)=>Number(sideways(b))-Number(sideways(a))||b.rooms.size-a.rooms.size||a.id.localeCompare(b.id));
+  for(const c of children){
+   const [vx,vy]=SIDE_VECTOR[c.side];let spot=null;
+   // A neighbour straight ahead first; several doors the same way fan out beside each other.
+   for(let far=1;!spot;far++)for(let i=0;i<=2*far&&!spot;i++){
+    const off=i%2?(i+1)/2:-i/2,near=far-3*Math.abs(off);if(off&&near<1)continue;   // rather further away than out of line
+
+    const at=vx?[vx*near,off]:[off,vy*near],corridor=[];
+    if(!off)for(let k=1;k<near;k++)corridor.push(key(vx*k,vy*k));
+    if(corridor.some(k=>cells.has(k)))continue;
+    if([...c.cells].some(k=>{const [x,y]=k.split(',').map(Number);return cells.has(key(x+at[0],y+at[1]))||corridor.includes(key(x+at[0],y+at[1]));}))continue;
+    spot={at,corridor};
+   }
+   for(const k of spot.corridor)cells.add(k);
+   for(const k of c.cells){const [x,y]=k.split(',').map(Number);cells.add(key(x+spot.at[0],y+spot.at[1]));}
+   for(const [room,[x,y]] of c.rooms)rooms.set(room,[x+spot.at[0],y+spot.at[1]]);
   }
-  if(y===undefined||occupied.has(x+','+y))y=row++;
-  pos[n.id]=[x,y];occupied.add(x+','+y);return y;
+  return {id,rooms,cells};
  }
- for(const id of ['haven',...maps.map(m=>m.id)])if(graph.has(id)&&!used.has(id)){place(build(id),0);row++;}
+ const pos={};let bottom=0;
+ for(const id of ['haven',...maps.map(m=>m.id)])if(graph.has(id)&&!used.has(id)){
+  const {rooms}=build(id),ys=[...rooms.values()].map(p=>p[1]),top=Math.min(...ys);
+  for(const [room,[x,y]] of rooms)pos[room]=[x,y-top+bottom];
+  bottom+=Math.max(...ys)-top+2;
+ }
  const minX=Math.min(0,...Object.values(pos).map(p=>p[0]));
  return Object.fromEntries(Object.entries(pos).map(([id,[x,y]])=>[id,[x-minX,y]]));
 }

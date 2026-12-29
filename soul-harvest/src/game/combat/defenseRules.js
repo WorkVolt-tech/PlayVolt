@@ -28,6 +28,8 @@ export function guardBlock(p, d, fromX, onParry=noop, particle=noop, text=noop) 
   return Math.max(1, Math.round(d * .2));
 }
 
+// Slide: slower and longer than a dash, hugs the ground, and the weapon stays usable the whole way.
+export const SLIDE_MS=420;
 export function stepDefense(f,dt,dmove,dashCD,cdMult,ok,dashHeld,dashTap,left,right,platforms,particle=noop,flashFx=noop,ghost=noop,visual=noop){
     // the defense button (combat/defense.js): Dash by default; Guard / Slide / Sidestep / Blink once found
     const cdOf = base => Math.max(base * .4, (base + dashCD) * cdMult);
@@ -36,7 +38,7 @@ export function stepDefense(f,dt,dmove,dashCD,cdMult,ok,dashHeld,dashTap,left,ri
     f.wasGuarding = f.guarding;
     if (f.stepT > 0) f.stepT -= dt;
     if (dashTap && dmove !== 'guard' && f.dashCD <= 0 && !f.plunging && (f.onGround || f.airDash)) {
-      const grounded = f.onGround;
+      const grounded = f.onGround, facing = f.dir, swing = f.atk;
       if (!grounded) f.airDash = false;
       if (left && !right) f.dir = -1; else if (right && !left) f.dir = 1;
       f.atk = null; f.atkBox = null; f.dodged = false; f.cling = 0;
@@ -51,8 +53,9 @@ export function stepDefense(f,dt,dmove,dashCD,cdMult,ok,dashHeld,dashTap,left,ri
         particle(f.x, f.y, '#d8b8ff', 12, 3);visual('blink',f.x,f.y,'#d8b8ff',1,1,f.dir); f.x = tx; particle(f.x, f.y, '#d8b8ff', 14, 4);visual('blink',f.x,f.y,'#d8b8ff',1,1,f.dir);
         f.vx = f.dir * 2; f.vy = Math.min(f.vy, 0); f.dodgeT = 260; f.dashCD = cdOf(950); flashFx('#1a0a2a', .14);
       } else if (dmove === 'slide' && grounded) {           // long, low, untouchable
-        f.dashing = true; f.sliding = true; f.dashDir = f.dir; f.dashT = 280; f.dashCD = cdOf(700);
-        f.dodgeT = 300; f.squash = .4;
+        if (f.dir === facing) f.atk = swing;                 // sliding out of a swing keeps the swing going
+        f.dashing = true; f.sliding = true; f.dashDir = f.dir; f.dashT = SLIDE_MS; f.dashCD = Math.max(SLIDE_MS + 150, cdOf(900));   // never back to back
+        f.dodgeT = SLIDE_MS; f.squash = .4; f.crouching = true;
         particle(f.x, f.y + 16, '#8a7a6a', 10, 3);visual('slide',f.x,f.y+16,'#8a7a6a',1,1,f.dir);
       } else {                                               // dash (and Slide in the air: a short air dash)
         const short = dmove === 'slide';
@@ -67,10 +70,11 @@ export function stepDash(f,dt,particle=noop,ghost=noop){
 
       f.dashT -= dt;
       if (f.sliding) {                                   // slide: hugs the ground, eases out
-        f.vx = f.dashDir * (4.5 + 5 * Math.max(0, f.dashT) / 280); f.vy = Math.max(f.vy, 0); f.squash = Math.max(f.squash, .3);
-        if (f.animT % 3 === 0) particle(f.x - f.dashDir * 8, f.y + 18, '#8a7a6a', 1, 1.5);
+        if (!f.onGround) { f.dashing = false; f.sliding = false; return; }      // off a ledge or a leaping strike: fall / rise with the speed it has
+        f.vx = f.dashDir * (3.7 + 4.3 * Math.max(0, f.dashT) / SLIDE_MS); f.squash = Math.max(f.squash, .3); f.crouching = true;
+        if (f.animT % 2 === 0) particle(f.x + f.dashDir * 14, f.y + 18, f.animT % 6 === 0 ? '#ffd9a0' : '#8a7a6a', 1, 2);
       } else f.vx = f.dashDir * (6 + 7 * Math.max(0, f.dashT) / 150), f.vy = 0;
-      if (f.animT % 2 === 0) ghost({ x: f.x, y: f.y, dir: f.dir, life: 12 });
+      if (!f.sliding && f.animT % 2 === 0) ghost({ x: f.x, y: f.y, dir: f.dir, life: 12 });
       if (f.dashT <= 0) { f.dashing = false; f.sliding = false; f.vx = f.dashDir * 3.6; }
 }
 

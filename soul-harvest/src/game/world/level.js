@@ -199,7 +199,13 @@ export function drawPlatform(p) {
     ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#3a2410'; ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     return;
   }
+  if (p.kind === 'plat' && p.y === GROUND) {                       // loose planks over a stairwell: drop through them
+    ctx.fillStyle = '#2a1a0c'; ctx.fillRect(sx, p.y + 7, p.w, 4);
+    for (let i = 0; i < p.w - 4; i += 20) { ctx.fillStyle = '#6a4826'; ctx.fillRect(sx + i + 1, p.y, 17, 7); ctx.fillStyle = '#96703e'; ctx.fillRect(sx + i + 1, p.y, 17, 2); }
+    return;
+  }
   ctx.fillStyle = p.kind === 'solid' && p.h > 40 ? T.seam : T.plat; ctx.fillRect(sx, p.y, p.w, p.h);
+  if (p.kind === 'solid' && p.h > 40 && p.y === GROUND) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(sx, p.y + 40, p.w, p.h - 40); ctx.fillStyle = T.plat; ctx.fillRect(sx, p.y, p.w, 40); }   // the main floor looks the same with earth under it
   ctx.fillStyle = T.top; ctx.fillRect(sx, p.y, p.w, 3);
   ctx.strokeStyle = T.seam; ctx.lineWidth = 1;
   const step = theme === 'road' ? 40 : 28;
@@ -209,7 +215,7 @@ export function drawPlatform(p) {
     for (let i = 6; i < p.w; i += 17) { ctx.beginPath(); ctx.moveTo(sx + i, p.y); ctx.lineTo(sx + i - 2, p.y - 4); ctx.moveTo(sx + i + 2, p.y); ctx.lineTo(sx + i + 3, p.y - 3); ctx.stroke(); }
   }
   if (T.torches && p.kind === 'plat' && p.w >= 80) { drawTorch(sx + 16, p.y - 14); drawTorch(sx + p.w - 16, p.y - 14); }
-  if (T.lanterns && p.kind === 'solid' && p.h <= 60) for (let i = 120; i < p.w - 40; i += 260) drawLantern(sx + i, p.y);
+  if (T.lanterns && p.kind === 'solid' && (p.h <= 60 || p.y === GROUND)) for (let i = 120; i < p.w - 40; i += 260) drawLantern(sx + i, p.y);
 }
 
 // ── minimap: the whole map in miniature, with portals, waystones, foes and you ──

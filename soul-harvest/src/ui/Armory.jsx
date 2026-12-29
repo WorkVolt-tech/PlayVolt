@@ -1,3 +1,5 @@
+import {twinAt} from '../game/combat/twinPistols.js';
+import {levelOf} from '../game/combat/mastery.js';
 import {luckyRollChance} from '../game/loot/items.js';
 import SkillIcon from './SkillIcon.jsx';
 import EquipmentPicker,{EquipmentSetCards} from './EquipmentPicker.jsx';
@@ -16,7 +18,7 @@ import { ATTRS, ATTR_INFO, scalingText } from '../game/combat/attrs.js';
 // live: the character being played, so class and evolution show as in the game
 export function HeroPreview({ loadout, look, live = false }) {
   const ref = useRef(null);
-  const withLook = () => { const k = resolveLoadout(loadout); if (look) k.gear = { ...k.gear, weapon: { ...k.gear.weapon, ...look } }; if (live) { k.cls = S.kit?.cls; k.evolution = S.kit?.evolution; } return k; };
+  const withLook = () => { const k = resolveLoadout(loadout); if (look) k.gear = { ...k.gear, weapon: { ...k.gear.weapon, ...look } }; if (live) { k.cls = S.kit?.cls; k.evolution = S.kit?.evolution; const t = k.gear.weapon.type; if (twinAt(t, levelOf(t).L)) k.gear = { ...k.gear, weapon: { ...k.gear.weapon, twin: true } }; } return k; };
   const kitRef = useRef(withLook());
   kitRef.current = withLook();
   useEffect(() => {
@@ -372,7 +374,7 @@ function MasteryTab({ w }) {
   const sorted = [...info.list].sort((a, b) => (b.type === info.equipped) - (a.type === info.equipped) || b.L - a.L || (b.into - a.into));
   return (
     <div className="mastery-tab">
-      <p className="arm-help">Every weapon type has its own mastery (1–30), earned by defeating enemies with it. Each level adds +1% damage with that weapon. At 15 you learn a technique and at 30 an ultimate: hold Attack, then release (the machine gun charges them by firing).</p>
+      <p className="arm-help">Every weapon type has its own mastery (1–30), earned by defeating enemies with it. Each level adds +1% damage with that weapon. At 15 you learn a technique and at 30 an ultimate: hold Attack, then release (the machine gun charges them by firing). Guns: tap Up twice to reload.</p>
       <div className="ms-grid">
         {sorted.map(x => (
           <button key={x.type} className={'ms-w' + (x.type === sel ? ' sel' : '') + (x.type === info.equipped ? ' eq' : '')} onClick={() => setSel(x.type)}>

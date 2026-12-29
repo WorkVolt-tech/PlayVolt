@@ -1,6 +1,8 @@
 // Original ranged release, ammo, projectile and impact rules. No renderer required.
 import {stepProjectiles} from './projectileRules.js';
 import * as rules from './ammoRules.js';
+import {twinStats,TWIN_OFFSET} from './twinPistols.js';
+import {OVERDRIVE_TRACER,STORM_TRACER} from './momentum.js';
 import {enemyAreaHit} from '../entities/enemyHurtboxes.js';
 import {LIFT,SHOULDER,reachAt,bazookaMuzzle} from './heroCombatGeometry.js';
 import {ARROW,ORB} from './rangedMoves.js';
@@ -30,22 +32,22 @@ function fireShots(p, d) {
   if(weak&&(!p.fizzleT||p.fizzleT<now())){floatTxt(p.x,p.y-48,'NO MANA','#6a8aff');p.fizzleT=now()+1200;}
   const shoulderShot = moves().type === 'bazooka' ? bazookaMuzzle(d.aim) : null;
   const hot=moves().type==='machinegun'&&(momentum.overdrive||momentum.storm>0);
-  const n = sh.n || 1, col = sh.staffBolt ? sh.col : att ? att.col : (kit().gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? kit().gear.weapon.glow : sh.col;
+  const pellets = sh.n || 1, twin = twinStats(moves().type,st), n = pellets * (twin ? 2 : 1), col = sh.staffBolt ? sh.col : att ? att.col : (kit().gear.weapon.glow && (sh.kind === 'orb' || sh.kind === 'spark')) ? kit().gear.weapon.glow : sh.col;
   const volleySoul=!weak&&moves().type==='bow'?soulShot(d):null;
   for (let i = 0; i < n; i++) {
-    const aim = d.aim + (n > 1 ? (i - (n - 1) / 2) * sh.spread : 0) + (sh.jitter ? (random() - .5) * 2 * sh.jitter : 0), c = Math.cos(aim), s = Math.sin(aim), reach = reachAt(aim) + reach0;   // muzzle sits where the drawn hand + weapon put it
-    const x = p.x + dir * (shoulderShot ? shoulderShot[0] : SHOULDER.x + c * reach),
-      y = p.y + upY + (shoulderShot ? shoulderShot[1] : SHOULDER.y + s * reach);
+    const second = i >= pellets, aim = d.aim + (pellets > 1 ? (i % pellets - (pellets - 1) / 2) * sh.spread : 0) + (sh.jitter ? (random() - .5) * 2 * sh.jitter : 0), c = Math.cos(aim), s = Math.sin(aim), reach = reachAt(aim) + reach0;   // muzzle sits where the drawn hand + weapon put it
+    const x = p.x + dir * (shoulderShot ? shoulderShot[0] : SHOULDER.x + c * reach + (second ? c * TWIN_OFFSET[0] - s * TWIN_OFFSET[1] : 0)),
+      y = p.y + upY + (shoulderShot ? shoulderShot[1] : SHOULDER.y + s * reach + (second ? s * TWIN_OFFSET[0] + c * TWIN_OFFSET[1] : 0));
     const soul=weak?null:moves().type==='bow'?volleySoul:soulShot(d);
     const aoe = sh.aoe && !weak ? Math.round(sh.aoe * (1 + (st.radius || 0) / 100)) : 0;          // + explosion radius
     const am = FAMILY[moves().type] === 'firearm' && st.ammo && AMMO[st.ammo];
     const look = kit().gear.weapon.look, el = look && look.el, elCol = el && look.elCol;   // the weapon's element rides on its shots
-    wshots.push({ ...sh, weapon:moves().type, momentumTracer:hot?(momentum.storm>0?'#ffad52':'#ffdf86'):null, wandElement:att?.id, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: sh.staffBolt ? col : att ? att.col : soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, ...(sh.staffBolt?{staffLaunch:{x:p.x,y:p.y-4},staffGround:d.id==='soulbolt'}:{}), vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.max(1,Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1))), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });onShot(wshots.at(-1));
+    wshots.push({ ...sh, weapon:moves().type, momentumTracer:hot?(momentum.storm>0?STORM_TRACER:OVERDRIVE_TRACER):null, wandElement:att?.id, ammo: am ? st.ammo : null, aoe, r: weak ? sh.r * .6 : sh.r, col: sh.staffBolt ? col : att ? att.col : soul ? soul.col : am ? am.col : elCol && sh.kind !== 'orb' && sh.kind !== 'spark' ? elCol[0] : col, soul: weak ? null : soul, el, elCol, x, y, x0: x, ...(sh.staffBolt?{staffLaunch:{x:p.x,y:p.y-4},staffGround:d.id==='soulbolt'}:{}), vx: dir * c * sh.spd, vy: s * sh.spd, dmg: Math.max(1,Math.round(d.dmg * (weak ? .4 : 1) * (mk.dmgMul || 1))), crit: d.crit || mk.crit, spectral: mk.spectral, split: mk.split, burst: mk.burst, napalm: mk.napalm, field: mk.field, chain: mk.chain, cluster: sh.cluster, kb: (d.kb || (sh.kind === 'orb' ? 5 : 3)) * (1 + (st.stagger || 0) / 100), hit: new Set(), left: (sh.pierce || 1) + (sh.aoe ? 0 : (st.pierce || 0)), dir, trail: [] });onShot(wshots.at(-1));
   }
   if (d.recoil && p.onGround) p.vx = -dir * d.recoil;
   addPart(p.x + dir * (shoulderShot ? shoulderShot[0] : SHOULDER.x + reachAt(d.aim) + reach0),
     p.y + upY + (shoulderShot ? shoulderShot[1] : SHOULDER.y), col, sh.kind === 'arrow' ? 3 : 6, 3);
-  if(hot)addPart(p.x+dir*(SHOULDER.x+reachAt(d.aim)+reach0),p.y+upY+SHOULDER.y,momentum.storm>0?'#ffad52':'#ffdf86',3,4);
+  if(hot)addPart(p.x+dir*(SHOULDER.x+reachAt(d.aim)+reach0),p.y+upY+SHOULDER.y,momentum.storm>0?STORM_TRACER:OVERDRIVE_TRACER,3,4);
   if (sh.kind === 'bolt' || sh.kind === 'bullet') impact(sh.kind === 'bullet' ? 1 : 3);
   if (sh.kind === 'rocket') { impact(7); addPart(p.x - dir * 14, p.y - 14, '#9a9a9a', 10, 4); }
   p.flashT = sh.kind === 'bullet' || sh.kind === 'rocket' ? 60 : 0;

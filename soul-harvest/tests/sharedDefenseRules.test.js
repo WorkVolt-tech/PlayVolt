@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {stepDefense,stepDash,guardBlock,blinkTarget} from '../src/game/combat/defenseRules.js';
+import {stepDefense,stepDash,SLIDE_MS,guardBlock,blinkTarget} from '../src/game/combat/defenseRules.js';
 import {stepLedge,detectWallAndLedge,wallBeside} from '../src/game/combat/movementRules.js';
 const fighter=(extra={})=>({x:100,y:150,w:22,h:36,dir:1,vx:0,vy:0,clock:1000,animT:1,onGround:true,airDash:true,dashCD:0,squash:0,mp:10,maxMp:60,...extra});
 const activate=(f,move,terrain=[])=>stepDefense(f,16,move,0,1,true,true,true,false,false,terrain);
 test('original dash and slide timing and air dash consumption',()=>{
  const f=fighter();activate(f,'dash');assert.equal(f.dashT,150);assert.equal(f.dashCD,600);assert.equal(f.dodgeT,300);
  stepDash(f,150);assert.equal(f.dashing,false);assert.equal(f.vx,3.6);
- const g=fighter();activate(g,'slide');assert.equal(g.dashT,280);assert.equal(g.sliding,true);
+ const g=fighter();activate(g,'slide');assert.equal(g.dashT,SLIDE_MS);assert.equal(g.dodgeT,SLIDE_MS);assert.equal(g.sliding,true);assert.ok(g.dashCD>SLIDE_MS);
  const air=fighter({onGround:false});activate(air,'slide');assert.equal(air.airDash,false);assert.equal(air.dashT,110);assert.equal(air.dodgeT,220);
 });
 test('sidestep preserves facing and original cooldown',()=>{

@@ -43,7 +43,7 @@ export function stepJump(f,locked,left,right,abilities,particle=noop,visual=noop
 }
 export function stepGravity(f,dt,jumpHeld,down,abilities,particle=noop,visualRandom=()=>0.5){
     // gravity: snappy fall, short hop when jump is released, brief hang while slashing in the air
-    if (!f.dashing && !f.plunging) {
+    if ((!f.dashing || f.sliding) && !f.plunging) {
       let g = f.vy > 0 ? .6 : .5;
       if (f.kickRise > 0) f.kickRise -= dt;
       if (f.vy < 0 && !jumpHeld && !(f.kickRise > 0)) g = 1.15;   // short hop, except a wall kick always gets its full height

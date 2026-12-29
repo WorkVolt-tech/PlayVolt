@@ -2,6 +2,8 @@ import {inView} from '../core/visualBudget.js';
 import {createRangedCombat} from './rangedCombatRules.js';
 import {stepProjectiles} from './projectileRules.js';
 import * as rules from './ammoRules.js';
+import {stepReloadTap} from './reloadTap.js';
+import {TWIN_TYPES} from './twinPistols.js';
 import { enemyAreaHit } from '../entities/enemyHurtboxes.js';
 // Ranged & magic weapons — bow, crossbow, staff, wand. Same buttons as melee (Attack, Up+Attack, Down+Attack,
 import { bloodMult, critMult, meleeDamage } from './attrs.js';
@@ -40,6 +42,7 @@ import { platforms } from '../world/level.js';
 
 
 import { ARROW, ORB, GUNS } from './rangedMoves.js';
+import { STORM_TRACER } from './momentum.js';
 export { AMMO_KIND, RANGED, RANGED_IDLE, isRanged, GUNS } from './rangedMoves.js';
 
 export const wshots = [];
@@ -56,6 +59,7 @@ function dropMag() {
   addFx({ visualKind:'class_reload_mag',visualData:()=>({x,y,rot}),update(dt) { t += dt; this.t=t; vy += .35; y += vy; x += vx; rot += .2; return t < 700 && y < player.y + 30; },
     draw() { ctx.save(); ctx.translate(worldToScreen(x), y); ctx.rotate(rot); ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-2, -4, 4, 8); ctx.fillStyle = '#c8a050'; ctx.fillRect(-2, -4, 4, 1.5); ctx.restore(); } });
 }
+export const reloadTap=input=>stepReloadTap(player,input,ammo,S.ATK,S.kit?.stats||{},momentum.storm,reloadFx);
 export function reloadPose(){return rules.reloadPose(ammo);}
 export const reloadTime=()=>rules.reloadTime(S.ATK,S.kit.stats);
 export const autoFire=()=>rules.autoFire(S.ATK);
@@ -86,7 +90,9 @@ export function drawWeaponShots(rows=wshots) {
     const a = Math.atan2(s.vy, s.vx);
     if (s.kind === 'bullet') {
       ctx.globalCompositeOperation = 'lighter'; ctx.translate(sx, s.y); ctx.rotate(a);
-      ctx.strokeStyle = s.momentumTracer||s.col; ctx.globalAlpha = s.momentumTracer ? .8 : .45; ctx.lineWidth = s.momentumTracer?3.5:2.5; ctx.beginPath(); ctx.moveTo(s.momentumTracer?-24:-16, 0); ctx.lineTo(0, 0); ctx.stroke();
+      const hot = s.momentumTracer, storm = hot === STORM_TRACER;       // Overdrive: long orange streaks · Lead Storm: heavy red ones
+      if (hot) { ctx.lineCap = 'round'; ctx.strokeStyle = hot; ctx.globalAlpha = .3; ctx.lineWidth = storm ? 9 : 6; ctx.beginPath(); ctx.moveTo(storm ? -46 : -32, 0); ctx.lineTo(1, 0); ctx.stroke(); }
+      ctx.strokeStyle = hot||s.col; ctx.globalAlpha = hot ? .9 : .45; ctx.lineWidth = hot?storm?5:3.5:2.5; ctx.beginPath(); ctx.moveTo(hot?storm?-42:-30:-16, 0); ctx.lineTo(0, 0); ctx.stroke();
       ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(1, 0); ctx.stroke();
     } else if (s.kind === 'rocket') {
       ctx.translate(sx, s.y); ctx.rotate(a);
@@ -181,16 +187,46 @@ export function drawRangedWeapon(c2, w, ang, hx, hy, pull, live) {
   }
 }
 
+// Pistols are held by the grip, so the fist sits below the barrel line. The barrel stays on the aim line.
+export const PISTOLS = TWIN_TYPES, PISTOL_SCALE = .8;
+// where the fist closes, high on the grip, and where its index finger lies on the trigger (in drawn size)
+export const PISTOL_GRIP = { glock: [-1.4, 3.6], revolver: [-1.8, 3.6] };
+export const PISTOL_TRIGGER = { glock: [3.1, 2.1], revolver: [2.7, 2.1] };
+function drawPistol(c2, w, P, poly) {
+  const metal = w.blade, dark = w.type === 'glock' ? '#3a3f4b' : w.guard, deep = '#15161b', edge = '#aab0bb';
+  const line = (pts, col, width) => { c2.strokeStyle = col; c2.lineWidth = width; c2.beginPath(); pts.forEach(([a, b], i) => i ? c2.lineTo(...P(a, b)) : c2.moveTo(...P(a, b))); c2.stroke(); };
+  if (w.type === 'glock') {
+    poly([[-3.6, 1], [2.6, 1], [1.4, 6], [.2, 11], [-6, 10.2], [-4.2, 4.6]], dark);                       // raked grip
+    poly([[-6.4, 9.9], [.5, 10.7], [.2, 12], [-6.7, 11.2]], deep);                                         // magazine base
+    line([[2, 1.6], [2.6, 5], [6.2, 5], [7.4, 1.6]], dark, 1.1); line([[4.2, 1.8], [3.7, 3.7]], deep, .8);    // trigger guard, trigger
+    poly([[-4.6, -.2], [12, -.2], [12, 1.8], [-3.8, 1.8]], dark);                                          // frame
+    poly([[-5.4, -4], [13.4, -4], [13.4, .2], [-5.4, .2]], metal);                                         // square slide
+    line([[-5, -3.6], [13, -3.6]], edge, .7);
+    for (let i = 0; i < 4; i++) line([[-4.2 + i * 1.2, -2.8], [-4.2 + i * 1.2, -.2]], deep, .5);           // grip lines on the slide
+    poly([[4, -3.4], [7.4, -3.4], [7.4, -1.9], [4, -1.9]], deep);                                          // ejection port
+    poly([[-5, -5.1], [-3.6, -5.1], [-3.6, -4], [-5, -4]], deep); poly([[11.6, -5], [12.7, -5], [12.7, -4], [11.6, -4]], deep);   // sights
+    line([[13.2, -2.6], [13.2, -1.2]], deep, 1);                                                           // muzzle
+    return 13.5;
+  }
+  poly([[-3.4, .6], [1.4, .6], [.6, 4.6], [-1.4, 8], [-2.4, 11.2], [-7.2, 9.8], [-5.8, 5]], dark);         // curved wooden grip
+  line([[1.2, 1.8], [2, 5], [5.4, 4.8], [6.2, 1.6]], shadeHex(metal), 1); line([[3.6, 1.8], [3.1, 3.7]], deep, .8);
+  poly([[-4, -3.2], [8, -3.2], [8, 1.8], [-3.2, 1.8]], shadeHex(metal));                                   // frame
+  poly([[-3.4, -3], [-5.6, -5.4], [-4.4, -6], [-1.8, -3.2]], shadeHex(metal));                             // hammer
+  poly([[7, -3], [17, -3], [17, -.4], [7, -.4]], metal); poly([[7.6, -.6], [14, -.6], [14, .8], [7.6, .8]], shadeHex(metal));   // barrel, ejector rod
+  poly([[.6, -3.8], [6.6, -3.8], [6.6, 1.6], [.6, 1.6]], metal);                                           // cylinder
+  line([[1, -2], [6.2, -2]], deep, .6); line([[1, .1], [6.2, .1]], deep, .6); line([[7.4, -2.7], [16.6, -2.7]], edge, .6);
+  poly([[15.2, -4.1], [16.4, -4.1], [16.4, -3], [15.2, -3]], deep);                                        // front sight
+  return 17;
+}
+
 // guns: drawn along the aim from the hand; the muzzle flashes on the shot
 function drawGun(c2, w, c, s, px, py, hx, hy, live) {
-  const P = (a, b) => [hx + c * a + px * b, hy + s * a + py * b];          // a along the barrel, b across (+ = below)
+  const k = PISTOLS.has(w.type) ? PISTOL_SCALE : 1, P = (a, b) => [hx + (c * a + px * b) * k, hy + (s * a + py * b) * k];          // a along the barrel, b across (+ = below)
   const poly = (pts, fill) => { c2.fillStyle = fill; c2.beginPath(); pts.forEach(([a, b], i) => { const [x, y] = P(a, b); if (i) c2.lineTo(x, y); else c2.moveTo(x, y); }); c2.closePath(); c2.fill(); };
   const metal = w.blade, dark = w.guard;
   let muzzle = 12;
-  if (w.type === 'glock') {
-    poly([[-2, -2.2], [11, -2.2], [11, .8], [-2, .8]], metal); poly([[-1.5, .8], [2, .8], [1, 5.5], [-2.5, 5]], dark); muzzle = 11.5;
-  } else if (w.type === 'revolver') {
-    poly([[3, -1.6], [15, -1.6], [15, .4], [3, .4]], metal); poly([[-1, -2.6], [4, -2.6], [4, 1.8], [-1, 1.8]], shadeHex(metal)); poly([[-2, .8], [1.5, .8], [0, 6], [-3.5, 5.5]], dark); muzzle = 15;
+  if (w.type === 'glock' || w.type === 'revolver') {
+    muzzle = drawPistol(c2, w, P, poly);
   } else if (w.type === 'machinegun') {
     poly([[-10, -2.4], [16, -2.4], [16, 2], [-10, 2]], metal); poly([[16, -1.2], [25, -1.2], [25, .6], [16, .6]], shadeHex(metal));
     poly([[2, 2], [8, 2], [8, 8], [2, 8]], dark); poly([[-10, -1.4], [-16, -.6], [-16, 3.6], [-10, 2]], dark); poly([[-2, 2], [1, 2], [0, 6], [-3, 6]], dark); muzzle = 25;
@@ -203,9 +239,8 @@ function drawGun(c2, w, c, s, px, py, hx, hy, live) {
     poly([[-20, -4.4], [-16, -4.4], [-16, 4.4], [-20, 4.4]], dark); poly([[0, 3.6], [3, 3.6], [2, 8], [-1, 8]], dark); poly([[4, -3.6], [8, -3.6], [8, -6], [4, -6]], '#2a2a2a'); muzzle = 27;
   }
   // Portrait-like hard metal upper rail, muzzle rim, cylinder or receiver detail.
-  const railStart=w.type==='glock'?-1:w.type==='revolver'?3:w.type==='bazooka'?-15:-7;
-  c2.strokeStyle='rgba(255,255,255,.46)';c2.lineWidth=.7;c2.beginPath();c2.moveTo(...P(railStart,w.type==='bazooka'?-3:-1.8));c2.lineTo(...P(muzzle-1,w.type==='bazooka'?-3:-1.8));c2.stroke();
-  if(w.type==='revolver'){c2.fillStyle=dark;c2.beginPath();c2.arc(...P(1,-.2),2,0,Math.PI*2);c2.fill();c2.strokeStyle=metal;c2.lineWidth=.6;c2.stroke();}
+  const railStart=w.type==='bazooka'?-15:-7;
+  if(!PISTOLS.has(w.type)){c2.strokeStyle='rgba(255,255,255,.46)';c2.lineWidth=.7;c2.beginPath();c2.moveTo(...P(railStart,w.type==='bazooka'?-3:-1.8));c2.lineTo(...P(muzzle-1,w.type==='bazooka'?-3:-1.8));c2.stroke();}
   if(w.type==='machinegun'||w.type==='rifle'){c2.strokeStyle='rgba(0,0,0,.65)';c2.lineWidth=.65;for(let j=0;j<4;j++){c2.beginPath();c2.moveTo(...P(10+j*1.5,-1.6));c2.lineTo(...P(10+j*1.5,1));c2.stroke();}}
   if (live) {                                                  // muzzle flash
     const [mx, my] = P(muzzle + 2, 0), r = w.type === 'bazooka' ? 9 : w.type === 'revolver' ? 6 : 4.5;
