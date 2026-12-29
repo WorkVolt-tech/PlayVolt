@@ -5,13 +5,15 @@
  *   simulation keeps him on the ball's spot until the kick. Kickoffs: he steps back from the tee, sets himself and runs up,
  *   before the replay's first tick. Field goals and extra points: he waits behind the spot and runs up while the ball is
  *   snapped and set down. Punts: he takes the snap a few yards deeper and walks into the kick.
+ * - After a touchdown both teams react (Step 132, celebrate.ts).
  * - The man in pre-snap motion runs around his teammates instead of over them.
  */
-import {TICK_SECONDS,type Frame,type Replay} from '../shared/simulation';
+import {FORWARD_DIVE_TICKS,TICK_SECONDS,type Frame,type Replay} from '../shared/simulation';
 import {BODY_ROOM,spreadWalks,type Walk} from './spacing';
+import {celebration,CHEER_TICKS,SHORT_CHEER_TICKS} from './celebrate';
 type P=Frame['players'][number];
 /** What staging needs of a replay (the Career server leaves out the seed). */
-type Staged=Pick<Replay,'frames'|'events'|'motion'>;
+type Staged=Pick<Replay,'frames'|'events'|'motion'>&Partial<Pick<Replay,'result'|'endReason'>>;
 type Spot={x:number;y:number};
 const smooth=(u:number)=>u<=0?0:u>=1?1:u*u*(3-2*u),mix=(a:Spot,b:Spot,u:number):Spot=>({x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u});
 /** Ticks (0.1 s) of the kickoff routine before the kick: steps back, set, run-up. */
@@ -62,9 +64,18 @@ function stageMotion<R extends Staged>(r:R):R{
   const o=off[i],j=Math.min(all.length-1,k+1),h=Math.max(0,k-1),s=(j-h)*TICK_SECONDS;
   return {...p,x:p.x+o.x[k],y:p.y+o.y[k],vx:p.vx+(o.x[j]-o.x[h])/s,vy:p.vy+(o.y[j]-o.y[h])/s};})}))};
 }
+/** Step 132: the teams' reaction to a touchdown follows the replay's last picture. */
+function stageTouchdown<R extends Staged>(r:R):R{
+ const last=r.frames.at(-1)!,event=r.events.filter(e=>e.kind==='touchdown').at(-1),scorer=event&&last.players.find(p=>p.id===event.player);
+ if(r.endReason!=='touchdown'||!scorer)return r;
+ // A scoring dive finishes first: he lands, then gets up into the celebration.
+ const landed=scorer.movePose==='forward-dive'?Math.max(2,(scorer.moveStart??last.tick)+FORWARD_DIVE_TICKS-last.tick+2):0;
+ const dive=Array.from({length:landed},(_,i):Frame=>({...last,tick:last.tick+i+1}));
+ return {...r,frames:[...r.frames,...dive,...celebration(dive.at(-1)??last,scorer.team,scorer.id,r.events.map(e=>e.kind+e.tick).join(),r.result?.kind==='try'?SHORT_CHEER_TICKS:CHEER_TICKS)]};
+}
 const replays=new WeakMap<object,object>(),plays=new WeakMap<object,object>();
 export function stageReplay<R extends Staged>(r:R):R{
- let s=replays.get(r) as R|undefined;if(!s){s=r.frames.length?stageMotion(stageKick(r)):r;replays.set(r,s);}
+ let s=replays.get(r) as R|undefined;if(!s){s=r.frames.length?stageTouchdown(stageMotion(stageKick(r))):r;replays.set(r,s);}
  return s;
 }
 /** The same play with its replay staged; always the same object for the same play (it is the replay's identity on screen). */

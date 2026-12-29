@@ -1,7 +1,7 @@
 import {practicePhase,PRACTICE_FOCUS,type PracticeOutcome,type PracticePhase,type Rsvp} from '../shared/practice';
-export type CoachPractice={practiceId:string;startsAt:string;focus:'team'|'discipline';status:'scheduled'|'final';summary:null|{punctual:number;late:number;noShow:number;excused:number;aiAttended:number;aiTotal:number;chemistry:number};replies:{attending:number;excused:number;checkedIn:number}};
+export type CoachPractice={/** Step 134: when the attendance result is written. */resultAt?:string;practiceId:string;startsAt:string;focus:'team'|'discipline';status:'scheduled'|'final';summary:null|{punctual:number;late:number;noShow:number;excused:number;aiAttended:number;aiTotal:number;chemistry:number};replies:{attending:number;excused:number;checkedIn:number}};
 export type AthletePractice={practiceId:string;slot:number;name:string;team:string;startsAt:string;focus:'team'|'discipline';status:'scheduled'|'final';response:Rsvp|null;checkedInAt:string|null;outcome:PracticeOutcome|null};
-export type PracticeOverview={now:string;coach:CoachPractice[]|null;athlete:AthletePractice[]};
+export type PracticeOverview={/** Step 134: human athletes and computer players on the coach's team. */humans?:number;computers?:number;now:string;coach:CoachPractice[]|null;athlete:AthletePractice[]};
 const time=(s:unknown)=>typeof s==='string'&&Number.isFinite(Date.parse(s));
 const n=(x:unknown)=>Number.isInteger(x)&&(x as number)>=0;
 export function validOverview(x:unknown):x is PracticeOverview{
@@ -21,3 +21,13 @@ export function athleteActions(p:AthletePractice,serverNow:number):{phase:Practi
 }
 /** Earliest valid start for the schedule form (server now + 61 minutes), as a datetime-local value in local time. */
 export function earliestStartInput(serverNow:number){const d=new Date(serverNow+61*60_000);d.setSeconds(0,0);return new Date(d.getTime()-d.getTimezoneOffset()*60_000).toISOString().slice(0,16);}
+
+/** Step 134 (owner: "0 attending... so will anyone show?"): what a planned practice is waiting for, in plain words. */
+export function coachPracticeLine(p:CoachPractice,serverNow:number,o:Pick<PracticeOverview,'humans'|'computers'>,lang:'en'|'fr',when:(ms:number)=>string){
+ const fr=lang==='fr',start=Date.parse(p.startsAt),end=start+2*3600_000,result=p.resultAt?Date.parse(p.resultAt):end+12*3600_000,replied=p.replies.attending+p.replies.excused+p.replies.checkedIn>0;
+ const computers=o.computers?(fr?`Vos ${o.computers} joueurs IA`:`Your ${o.computers} computer players`):(fr?'Vos joueurs IA':'Your computer players');
+ const out=[serverNow<start?(fr?`${computers} décident eux-mêmes de venir : ils ne répondent pas à l’avance.`:`${computers} decide for themselves whether to come; they don’t reply in advance.`):serverNow<end?(fr?'En cours.':'Happening now.'):(fr?'Terminé.':'Finished.')];
+ if(o.humans||replied)out.push(fr?`Athlètes humains : ${p.replies.attending} présents annoncés, ${p.replies.excused} excusés, ${p.replies.checkedIn} arrivés.`:`Human athletes: ${p.replies.attending} said they’ll come, ${p.replies.excused} excused, ${p.replies.checkedIn} checked in.`);
+ out.push(result<=serverNow?(fr?'Résultat après votre match en cours.':'Result after your current match.'):(fr?`Résultat : ${when(result)}`:`Result: ${when(result)}`));
+ return out.join(' ');
+}

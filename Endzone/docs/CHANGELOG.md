@@ -498,3 +498,12 @@
 
 ## Step 131 — no flash after quick calls
 - Fixed: calling the next play while the players were still walking back could make everybody flash to the huddle and back for a moment.
+
+## Step 132 — real huddles, touchdown celebrations
+- Players lean in and face the play caller; after a touchdown everybody celebrates, some more than others.
+
+## Step 133 — match report
+- A finished Career match opens a report: victory or defeat, headline, player of the match, stats, leaders and scoring.
+
+## Step 134 — clearer club pages
+- Roster by position with starters, games and progress bars; practice explains who comes and when; free colours and emblems, paid names (database migration `endzone_team_identity`).

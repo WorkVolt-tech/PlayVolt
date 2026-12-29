@@ -12,14 +12,14 @@ try{
  await p.route('https://**/*',r=>r.abort());
  await p.goto(url);
  await p.getByText('Your computer players’ growth: +35% for all · +30% more at 23 or younger · +10% more at 80+ (max +100%)').waitFor();
- await p.getByRole('button',{name:'View depth chart'}).click();
- await p.getByText('Next point: 350/1840 XP (+75% coach)').waitFor();
- await p.getByText('Next point: 270/1200 XP (+35% coach)').waitFor();
+ await p.getByRole('button',{name:'View my players'}).click();
+ await p.getByText('350/1840 XP to 83 · at least 5 more games').waitFor();
+ await p.getByText('270/1200 XP to 71 · at least 4 more games').waitFor();
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth)<=360,'fits at 360');
  const f=await browser.newPage({viewport:{width:360,height:740}});await f.route('https://**/*',r=>r.abort());await f.goto(url+'?lang=fr');
  await f.getByText('Croissance de vos joueurs IA : +35 % pour tous · +30 % de plus à 23 ans ou moins · +10 % de plus à 80 et plus (max +100 %)').waitFor();
  const z=await browser.newPage({viewport:{width:360,height:740}});await z.route('https://**/*',r=>r.abort());await z.goto(url+'?boost=0');
- await z.getByRole('button',{name:'View depth chart'}).click();await z.getByText('Next point: 350/1840 XP',{exact:true}).waitFor();
+ await z.getByRole('button',{name:'View my players'}).click();await z.getByText('350/1840 XP to 83 · at least 8 more games',{exact:true}).waitFor();
  assert.equal(await z.getByText(/computer players’ growth/).count(),0,'no line without a bonus');
  console.log('Growth boost browser fixture passed');
 }finally{await browser?.close();server.kill();}

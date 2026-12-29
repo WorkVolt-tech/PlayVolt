@@ -49,6 +49,7 @@ Read AGENTS.md and repository AGENTS.md before proceeding. Owner wants concise u
 - Step 127: a carrier goes down only when the tackler reaches him (`wrapUp`, shared/simulation.ts), returns included. Engine change: page and room Worker, no database change.
 - Step 128: Team identity colours on the field (`shared/teamUniform.ts`), new athlete art (`src/art/athleteShapes.ts`, one source for SVG and Canvas), Close-up camera. Page and room Worker, no database change. Open: in coach-vs-coach matches the opponent is drawn in a standard colour, because the locked snapshot carries no branding.
 - Step 130: kick run-ups (`src/stageReplay.ts`), players walk around each other (`src/spacing.ts`), wider huddles. Client only.
+- Steps 132–134: huddle and touchdown celebration, end-of-match report (`shared/boxScore.ts`), clearer Roster/Practice/Team identity. `database/team-identity-staging.sql` is applied live (migration `endzone_team_identity`): 40 emblems, paid names, real game counts, immediate practice results.
 
 ## Historical initial state
 - Existing React/Vite shell, EN/FR, shared login, career UI and SQL migration.

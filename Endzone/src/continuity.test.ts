@@ -143,15 +143,16 @@ describe('continuous on-field action between plays',()=>{
 });
 
 describe('huddle facing (owner playtest 2026-12-23)',()=>{
- it('every player in a huddle faces the middle of his own circle, and a transition keeps the target facing',async()=>{
+ it('everyone in a huddle faces the man who calls the play, he faces them (Step 132), and a transition keeps the target facing',async()=>{
   const {simulatePlay}=await import('../shared/specialTeams');const {openingDown}=await import('../shared/realism');
   const {blendFrames}=await import('./continuity');
   const m=openingDown();const r:any=simulatePlay(m,'inside-run' as never,'zone' as never,3);
   const h=huddleFrame(r.frames.at(-1),m.possession);
   for(const team of new Set(h.players.map(p=>p.team))){
-   const ps=h.players.filter(p=>p.team===team),cx=ps.reduce((s,p)=>s+p.x,0)/ps.length,cy=ps.reduce((s,p)=>s+p.y,0)/ps.length;
+   const ps=h.players.filter(p=>p.team===team),middle=(qs:typeof ps)=>({x:qs.reduce((s,p)=>s+p.x,0)/qs.length,y:qs.reduce((s,p)=>s+p.y,0)/qs.length}),c=middle(ps);
+   const caller=[...ps].sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];expect(caller.role).toBe(team===m.possession?'QB':'LB');
    for(const p of ps){
-    const toMiddle=Math.atan2(cy-p.y,cx-p.x)*180/Math.PI,d=((p.face!-toMiddle)%360+540)%360-180;
+    const to=p===caller?middle(ps.filter(q=>q!==p)):caller,toMiddle=Math.atan2(to.y-p.y,to.x-p.x)*180/Math.PI,d=((p.face!-toMiddle)%360+540)%360-180;
     expect(Math.abs(d)).toBeLessThan(1);
    }
   }

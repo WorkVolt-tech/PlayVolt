@@ -67,3 +67,4 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 | 2026-12-29 | Owner | An injury clears by itself in the match that ends its countdown; no separate medical step ("Fix injuries"); database migration `endzone_injury_clearance` approved ("Apply and push"). | AGENTS.md Step 123 |
 | 2026-12-29 | Owner | One shared game year of 14 real days, on a fixed calendar ("Build it with a 14-day year"). | AGENTS.md Step 124 |
 | 2026-12-29 | Agent | Step 124: a team that cannot pay everyone pays real athletes first, then computer players an equal part, no debt; leagues need 8 hours per round; a stuck league holds the year 3 days at most; an outage never costs more than one year. | AGENTS.md Step 124 |
+| 2026-12-29 | Owner | Only colours and emblem are free to change; team and stadium names cost a fee; many more emblems. Fees $5M / $2M and database migration `endzone_team_identity` approved ("Apply and push"). | AGENTS.md Step 134 |

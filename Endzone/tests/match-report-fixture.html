@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Match report fixture</title></head><body><main id="root"></main><script type="module">
+// Step 133: the end screen over a whole match played here by the real engine. ?seed=, ?side=home|away, ?lang=, ?old=1 (match without a report).
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {MatchReport} from '../src/MatchReport.tsx';import {MatchRewards} from '../src/MatchRewards.tsx';import {db} from '../src/db.ts';
+import snapshot from '../server/fixtures/cpu-snapshot.json';import {createRegisteredCareerSession} from '../server/registeredCareerRoster.ts';import {advanceCareerSession} from '../server/careerSession.ts';import {matchReport} from '../shared/boxScore.ts';
+import {availableAttacks} from '../shared/specialTeams.ts';import {availableDefenses} from '../shared/simulation.ts';import {chooseCoachAttack,chooseCoachDefense} from '../shared/coachPlayAI.ts';
+const q=new URLSearchParams(location.search),lang=q.get('lang')==='fr'?'fr':'en',seed=+(q.get('seed')??2),side=q.get('side')==='away'?'away':'home';
+let {session:s}=createRegisteredCareerSession(snapshot,seed);
+for(let i=1;i<400&&s.football.phase!=='finished'&&s.football.phase!=='overtime-pending';i++){const legal=availableDefenses(s.football),wanted=chooseCoachDefense(s.football,seed*77+i,{});
+ s=advanceCareerSession(s,{round:i,requestId:'r'+i,attack:chooseCoachAttack(s.football,seed*1000+i,{},availableAttacks(s.football)),defense:legal.includes(wanted)?wanted:legal[0]}).session;}
+const {home,away}=s.football.score,winner=home===away?null:home>away?'home':'away',result=winner===null?'tie':winner===side?'win':'loss';
+const pos=['QB','RB','WR','TE','OL','DL','LB','CB','S','K','P'],players=Array.from({length:22},(_,i)=>({name:['Kai Kim','Bo Lee','Signed Athlete With A Very Long Name','Ari Diaz'][i%4],position:pos[i%11],plays:Math.max(0,60-2*i),xp:200-5*i}));
+db.rpc=async()=>({data:{status:'settled',kind:'cpu',opponent:'Midtown Monarchs',score:{you:s.football.score[side],them:s.football.score[side==='home'?'away':'home']},noContest:false,coachXp:240,franchiseXp:210,players},error:null});
+window.expected={result,score:s.football.score};window.back=0;
+const story={result,side,score:s.football.score,names:{home:'Volts',away:'Midtown Monarchs'},report:q.get('old')?null:matchReport(s.box,s.career.rosters,winner),overtime:!!s.football.overtimePeriod};
+createRoot(document.getElementById('root')).render(React.createElement(MatchReport,{lang,story,uniforms:{home:{jersey:'#1f3f9d',helmet:'#e8c33a',pants:'#e8c33a',number:'#ffffff'},away:{jersey:'#7a1f2b',helmet:'#ffffff',pants:'#ffffff',number:'#ffffff'}},onBack:()=>{window.back++;}},React.createElement(MatchRewards,{lang,matchId:'m1',ready:true})));
+</script></body></html>

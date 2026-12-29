@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Club clarity fixture</title></head><body><main id="root"></main><script type="module">
+// Step 134: ?view=roster|practice|identity, ?lang=, ?db=old (the database before this step), ?poor=1.
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import '../src/careerDashboard.css';
+import {RosterManager} from '../src/RosterManager.tsx';import {TeamPractice} from '../src/TeamPractice.tsx';import {TeamBranding} from '../src/TeamBranding.tsx';import {db} from '../src/db.ts';import {STARTER_COUNTS} from '../shared/coachRoster.ts';
+const q=new URLSearchParams(location.search),lang=q.get('lang')==='fr'?'fr':'en',old=q.get('db')==='old',now=Date.UTC(2026,11,29,17,25),H=3600e3,iso=t=>new Date(t).toISOString();
+const pos=['QB','RB','FB','WR','TE','OL','DL','LB','CB','S','K','P'];let slot=0;
+const players=pos.flatMap((position,i)=>Array.from({length:Math.max(2,STARTER_COUNTS[position]+1)},(_,d)=>({slot:++slot,position,name:['Arlo Vance','Benicio Hart','Maximilian Featherstonehaugh','Dax Moreno'][(i+d)%4],rating:66-d*3+i%4,salaryCents:90000000,depth:d+1,skinTone:'#c98c60',growthXp:d?120:300,pointCostXp:1040,matches:0})));
+const missing={data:null,error:{code:'PGRST202',message:'missing'}},ok=data=>({data:structuredClone(data),error:null});
+let brand={name:'Volts',primary:'#1f3f9d',secondary:'#e8c33a',away:'#f4f7fa',emblem:'bolt',uniform:'classic',stadium:'Volts Stadium',theme:'classic',revision:3};window.calls=[];
+db.rpc=async(name,a)=>{window.calls.push([name,a]);
+ if(name==='endzone_roster_snapshot')return ok({revision:4,capCents:2500000000,players});
+ if(name==='endzone_growth_boosts')return ok({development:16,trainingSpecialist:0,rookieDeveloper:0,superstarMaker:0,players:players.map(p=>({slot:p.slot,boost:16}))});
+ if(name==='endzone_player_games')return old?missing:ok(players.filter(p=>p.depth<3).map(p=>({slot:p.slot,games:p.depth===1?2:1,snaps:p.depth===1?81:12,xp:p.depth===1?300:120})));
+ if(name==='endzone_practice_overview')return ok({now:iso(now),...(old?{}:{humans:0,computers:45}),athlete:[],coach:[{practiceId:'p1',startsAt:iso(now+56*60e3),...(old?{}:{resultAt:iso(now+56*60e3+2*H)}),focus:'discipline',status:'scheduled',summary:null,replies:{attending:0,excused:0,checkedIn:0}},{practiceId:'p0',startsAt:iso(now-30*H),focus:'team',status:'final',summary:{punctual:0,late:0,noShow:0,excused:0,aiAttended:36,aiTotal:45,chemistry:1},replies:{attending:0,excused:0,checkedIn:0}}]});
+ if(name==='endzone_branding_snapshot')return ok(brand);
+ if(name==='endzone_rename_quote')return old?missing:ok({teamCents:500000000,stadiumCents:200000000,availableCents:q.get('poor')?100000000:4200000000});
+ if(name==='endzone_save_branding'){brand={...brand,primary:a.p_primary,secondary:a.p_secondary,away:a.p_away,emblem:a.p_emblem,revision:brand.revision+1};return ok(brand.revision);}
+ if(name==='endzone_rename_franchise'){if(window.lose){window.lose=false;return {data:null,error:{message:'network'}};}brand={...brand,[a.p_kind==='team'?'name':'stadium']:a.p_name,revision:brand.revision+1};return ok(brand.revision);}
+ return missing;};
+const V={roster:RosterManager,practice:TeamPractice,identity:TeamBranding}[q.get('view')];
+createRoot(document.getElementById('root')).render(React.createElement('div',{className:'career-dashboard'},React.createElement(V,{lang,role:'coach',userId:'u',name:brand.name,color:brand.primary,onSaved:(...x)=>{window.saved=x;}})));
+</script></body></html>

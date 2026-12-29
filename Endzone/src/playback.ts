@@ -42,7 +42,7 @@ export const CELEBRATION_TICKS=14;
 const celebrant=(frame:Frame|undefined,touchdown:boolean)=>{
  if(!touchdown||!frame||terminalForwardDive(frame))return undefined;
  const p=frame.players.find(q=>q.id===frame.ball.holder);
- return p&&!p.contactPose?p:undefined;
+ return p&&!p.contactPose&&!p.cheer?p:undefined; // staged replays carry their own celebration (celebrate.ts)
 };
 export function presentationEnd(frames:readonly Frame[]|undefined,endReason?:SimEvent['kind']){
  const last=frames?.at(-1);

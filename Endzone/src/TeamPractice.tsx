@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {db} from './db';
 import {OUTCOME_LABELS} from '../shared/practice';
-import {validOverview,athleteActions,earliestStartInput,type PracticeOverview} from './practiceView';
+import {validOverview,athleteActions,coachPracticeLine,earliestStartInput,type PracticeOverview} from './practiceView';
 // Team practice (Step 52). Coach schedules; athletes reply, check in, or excuse a missed promise.
 // Missing a practice you never committed to has no consequence.
 export function TeamPractice({lang,userId,slot}:{lang:'en'|'fr';userId:string;slot?:number}){
@@ -29,9 +29,14 @@ export function TeamPractice({lang,userId,slot}:{lang:'en'|'fr';userId:string;sl
     <button disabled={busy} onClick={schedule}>{fr?'Planifier (2 h)':'Schedule (2 h)'}</button></div>
    {error&&<p role="alert">{error==='PRACTICE_LIMIT'?(fr?'Maximum 3 entraînements par période de 7 jours.':'At most 3 practices in any 7 days.'):error==='PRACTICE_OVERLAP'?(fr?'Chevauche un autre entraînement.':'Overlaps another practice.'):error==='PRACTICE_WINDOW'?(fr?'Entre 1 h et 7 jours à l’avance.':'Between 1 hour and 7 days ahead.'):(fr?'Non confirmé. Réessayez.':'Not confirmed. Try again.')}</p>}
    <ul className="squad-morale-list">{o.coach.slice().reverse().map(p=><li key={p.practiceId}><span>{fmt(p.startsAt)} · {focusLabel(p.focus)}</span>
-    <small>{p.summary?(fr?`${p.summary.punctual} à l’heure · ${p.summary.late} en retard · ${p.summary.noShow} absents · IA ${p.summary.aiAttended}/${p.summary.aiTotal}`+(p.summary.chemistry?' · chimie +1':''):`${p.summary.punctual} on time · ${p.summary.late} late · ${p.summary.noShow} no-show · AI ${p.summary.aiAttended}/${p.summary.aiTotal}`+(p.summary.chemistry?' · chemistry +1':''))
-     :(fr?`${p.replies.attending} présents annoncés · ${p.replies.excused} excusés · ${p.replies.checkedIn} arrivés`:`${p.replies.attending} attending · ${p.replies.excused} excused · ${p.replies.checkedIn} checked in`)}</small></li>)}</ul>
-   <small>{fr?'Les athlètes qui viennent gagnent du moral et de la confiance; une bonne participation renforce la chimie. Ne pas répondre n’est jamais sanctionné.':'Athletes who come gain morale and trust; good turnout builds chemistry. Not replying is never penalised.'}</small>
+    <small>{p.summary?(fr?(p.summary.punctual+p.summary.late+p.summary.noShow?`${p.summary.punctual} à l’heure · ${p.summary.late} en retard · ${p.summary.noShow} absents · `:'')+`${p.summary.aiAttended} joueurs IA sur ${p.summary.aiTotal} sont venus`+(p.summary.chemistry?' · chimie +1':''):(p.summary.punctual+p.summary.late+p.summary.noShow?`${p.summary.punctual} on time · ${p.summary.late} late · ${p.summary.noShow} no-show · `:'')+`${p.summary.aiAttended} of ${p.summary.aiTotal} computer players came`+(p.summary.chemistry?' · chemistry +1':''))
+     :coachPracticeLine(p,now,o,lang,ms=>fmt(new Date(ms).toISOString()))}</small></li>)}</ul>
+   <details><summary>{fr?'Comment fonctionne l’entraînement?':'How does practice work?'}</summary><ul>
+    <li>{fr?'Planifiez-le de 1 h à 7 jours à l’avance. Il dure 2 heures en temps réel; vous n’avez rien à faire pendant ce temps.':'Schedule it 1 hour to 7 days ahead. It lasts 2 hours of real time; you don’t need to do anything during it.'}</li>
+    <li>{fr?'Les joueurs IA viennent selon leur professionnalisme. Chacun qui vient gagne du moral.':'Computer players come depending on how professional they are. Everyone who comes gains morale.'}</li>
+    <li>{fr?'Les athlètes humains répondent et confirment leur arrivée eux-mêmes; ils gagnent moral et confiance. Ne pas répondre n’est jamais sanctionné.':'Human athletes reply and check in themselves; they gain morale and trust. Not replying is never penalised.'}</li>
+    <li>{fr?'Si au moins 75 % viennent, la chimie de l’équipe monte de 1. L’objectif Discipline calme aussi les têtes chaudes.':'If at least 75% come, team chemistry goes up by 1. The Discipline focus also calms hotheads.'}</li>
+    <li>{fr?'L’entraînement ne donne pas d’XP : les notes montent en jouant des matchs.':'Practice gives no XP: ratings go up by playing matches.'}</li></ul></details>
   </details>;
  }
  const mine=o.athlete.filter(p=>p.slot===slot);

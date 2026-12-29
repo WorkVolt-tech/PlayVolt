@@ -129,3 +129,45 @@
 .match-rewards details>summary{cursor:pointer}
 .match-rewards-list{list-style:none;margin:.3rem 0 0;padding:0;display:grid;gap:.15rem;max-height:12rem;overflow:auto}
 .match-rewards-list li{display:flex;justify-content:space-between;gap:.5rem;font-size:.85rem}
+/* Step 133: match report */
+.match-report{position:fixed;inset:0;z-index:60;overflow-y:auto;overscroll-behavior:contain;background:rgba(4,11,22,.86);padding:max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));color:#eaf2fb;text-align:left}
+.match-report article{position:relative;max-width:880px;margin:0 auto;padding:22px clamp(14px,3vw,30px) 24px;border-radius:14px;background:#0d2138;border:1px solid #29486b}
+.match-report-banner{margin:0;text-align:center;font-size:clamp(34px,9vw,68px);font-weight:900;letter-spacing:.04em;line-height:1;color:#c9d6e6}
+.match-report.win .match-report-banner{color:#ffd84a}
+.match-report-score{display:flex;justify-content:center;align-items:flex-end;gap:clamp(10px,4vw,34px);margin:14px 0 6px}
+.match-report-score>div{flex:1 1 0;min-width:0;max-width:260px;display:grid;justify-items:center;text-align:center}
+.match-report-score i{width:44px;height:6px;border-radius:3px;border:1px solid rgba(255,255,255,.35)}
+.match-report-score small{overflow-wrap:anywhere;margin-top:6px}
+.match-report-score b{font-size:clamp(40px,10vw,64px);line-height:1.05;font-variant-numeric:tabular-nums}
+.match-report-score>span{font-size:36px;padding-bottom:8px}
+.match-report h2{margin:14px 0 6px;font-size:clamp(22px,4.6vw,32px);line-height:1.15;text-wrap:balance}
+.match-report h3{margin:0 0 8px;font-size:17px}
+.match-report-story{margin:0 0 14px;max-width:65ch;line-height:1.5}
+.match-report .match-report-star{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;max-width:none;margin:0 0 14px;padding:12px 14px;border-radius:10px;background:#16324f}
+.match-report-star strong{font-size:19px}.match-report-star small{color:#ffd84a}
+.match-report-scroll{overflow-x:auto;margin-top:16px}
+.match-report table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.match-report th,.match-report td{padding:6px 8px;border-bottom:1px solid #24405f;text-align:right;font-weight:400}
+.match-report th:first-child{text-align:left}.match-report td:last-child,.match-report thead th{font-weight:700}
+.match-report-stats td:last-child{font-weight:400}.match-report-stats thead th{overflow-wrap:break-word;max-width:110px;vertical-align:bottom}
+.match-report-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:22px;margin-top:20px}
+.match-report .match-report-columns section{display:block;min-width:0;max-width:none;margin:0;padding:0}
+.match-report ul{list-style:none;margin:4px 0 12px;padding:0}.match-report li{padding:5px 0;border-bottom:1px solid #1d3753;display:grid}
+.match-report li small{color:#b7c8db}
+.match-report-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.match-report-actions button{flex:1 1 160px;min-height:48px}
+.match-report-actions .primary{background:#ffd84a;color:#10203a;border-color:#ffd84a;font-weight:700}
+.match-report-confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.match-report-confetti i{position:absolute;top:-20px;width:9px;height:15px;border-radius:2px;animation:report-confetti 3s linear 3 both}
+@keyframes report-confetti{from{transform:translateY(-20px) rotate(0)}to{transform:translateY(108vh) rotate(620deg)}}
+@media (prefers-reduced-motion:reduce){.match-report-confetti{display:none}}
+/* Step 134: roster, emblems, names */
+.roster-help{margin:10px 0}.roster-help ul,.team-practice details ul{margin:8px 0;padding-left:20px;line-height:1.5}.roster-help li,.team-practice details li{margin:6px 0;max-width:75ch}
+.roster-table .roster-position th{padding-top:18px;text-align:left;font-size:16px}.roster-table .roster-position small{font-weight:400;margin-left:6px}
+.roster-rating{font-size:20px}
+.roster-growth{display:grid;gap:3px;justify-items:end;margin-top:4px}.roster-growth progress{width:min(150px,100%);height:8px;accent-color:#48d2ff}
+.emblem-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px;border:0;margin:0;padding:0;min-width:0}.emblem-picker legend{margin-bottom:6px;padding:0}
+.emblem-picker label{position:relative;display:grid;place-items:center;min-height:56px;border-radius:10px;border:2px solid transparent;cursor:pointer}
+.emblem-picker input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.emblem-picker svg{width:44px;height:44px}
+.emblem-picker label:has(input:checked){border-color:#ffd84a;background:rgba(255,216,74,.12)}.emblem-picker label:has(input:focus-visible){outline:3px solid #48d2ff;outline-offset:1px}
+.branding-names{display:grid;gap:14px;margin-top:18px}.branding-name{display:grid;gap:4px;justify-items:start}.branding-name strong{overflow-wrap:anywhere;font-size:18px}
+.branding-rename{display:grid;gap:8px;width:min(100%,420px)}.branding-rename label{display:grid;gap:4px}.branding-rename p{margin:0}.branding-rename input{min-height:44px;font-size:16px;padding:0 10px}.branding-actions{display:flex;flex-wrap:wrap;gap:8px}

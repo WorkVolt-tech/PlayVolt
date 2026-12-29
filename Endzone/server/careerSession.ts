@@ -6,16 +6,17 @@ import {rng,isDefense,availableDefenses,type Defense} from '../shared/simulation
 import {runClock} from '../shared/gameClock';
 import {newCareerState,resolveCareerPlay,type CareerRoster,type CareerState,type CareerReplay} from '../shared/careerScrimmage';
 import {playable} from '../shared/athleteHealth';
+import {addPlay,emptyBoxScore,type BoxScore} from '../shared/boxScore';
 export function rosterShortage(rosters:CareerRoster):Team[]{
  return (['home','away'] as const).filter(team=>rosters[team].filter(p=>playable(p.health)&&!p.disqualified).length<11);
 }
 export type CareerIntent={round:number;requestId:string;attack:Attack;defense:Defense;defensePackage?:DefensePackage;/** Step 115: the offensive coach's formation; absent = Auto. */offenseFormation?:OffenseFormation;/** Step 117: false = the coach turned QB audibles off. */audibles?:boolean};
 export type CareerReceipt={intent:CareerIntent;before:Match;after:Settlement;replay:CareerReplay};
 export type Participation={athleteId:string;team:Team;plays:number};
-export type CareerSession={id:string;seed:number;football:Match;career:CareerState;last:CareerReceipt|null;participation:Participation[]};
+export type CareerSession={id:string;seed:number;football:Match;career:CareerState;last:CareerReceipt|null;participation:Participation[];/** Step 133: stats so far. Absent on matches that started before it. */box?:BoxScore};
 export function createCareerSession(id:string,seed:number,rosters:CareerRoster,openingReceiver:Team='home',quarterSeconds=180):CareerSession{
  if(!id.trim()||id.length>128||!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw Error('INVALID_SESSION');
- return {id,seed,football:{...createMatch(openingReceiver,quarterSeconds),careerOvertime:true},career:newCareerState(rosters),last:null,participation:[]};
+ return {id,seed,football:{...createMatch(openingReceiver,quarterSeconds),careerOvertime:true},career:newCareerState(rosters),last:null,participation:[],box:emptyBoxScore()};
 }
 // Must be invoked under a durable session lock after validating both coaches' locked intents.
 // The most recent receipt supports retry; older rounds are rejected, never re-simulated.
@@ -52,5 +53,5 @@ export function advanceCareerSession(s:CareerSession,intent:CareerIntent):{sessi
  const receipt:CareerReceipt={intent:{...intent},before:s.football,after,replay:r.replay};
  const participation=new Map(s.participation.map(p=>[p.athleteId,{...p}]));
  for(const player of r.replay.lineup){const prior=participation.get(player.athleteId);if(prior&&prior.team!==player.team)throw Error('PARTICIPANT_CHANGED_TEAM');participation.set(player.athleteId,{athleteId:player.athleteId,team:player.team,plays:(prior?.plays??0)+1});}
- return {session:{...s,football:after.match,career:r.state,last:receipt,participation:[...participation.values()]},receipt,duplicate:false};
+ return {session:{...s,football:after.match,career:r.state,last:receipt,participation:[...participation.values()],...(s.box?{box:addPlay(s.box,s.football,after,r.replay,r.replay.lineup)}:{})},receipt,duplicate:false};
 }

@@ -8,7 +8,7 @@ import {tackleHands,groundedTackler} from './tackleAlignment';
 import {MANUFACTURERS,type GearAppearance,type ManufacturerId} from '../shared/equipment';
 import {ballPerspective} from './ballPerspective';
 import type {PresentationFrame} from './playback';
-import {FIELD_WIDTH,FORWARD_DIVE_TICKS} from '../shared/simulation';
+import {FIELD_WIDTH,FORWARD_DIVE_TICKS,type Cheer} from '../shared/simulation';
 import {direction,type Match,type Team} from '../shared/football';
 import {cameraCenter,cameraTarget,playerKey} from './watchCamera';
 import {DEFAULT_UNIFORMS,type Uniform,type Uniforms} from '../shared/teamUniform';
@@ -185,6 +185,12 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
     marks:{helmet:{brand:gear.brands?.helmet,x:-.03,y:-.18},jersey:{brand:gear.brands?.jersey,x:-.25,y:-.53,size:.26},sponsor:{brand:sponsor,x:-.25,y:.53,size:.25}},
     ...(carrier?{ball:{x:raised[1].hand.x+.06,y:raised[1].hand.y,rotate:90}}:{})};
   }
+  // Step 132: after a touchdown, and standing in the huddle.
+  const pose=p.cheer&&frame.tick>=p.cheer.at?cheerPose(p.cheer,frame.tick,speed,arms,legs):p.face!==undefined&&!p.cheer&&!carrier&&!p.contactPose&&!gesture?huddlePose(p.role==='QB',Math.max(0,1-speed/1.6),arms,legs):null;
+  if(pose)return {...base,kind:'upright',jumping:pose.lift>.05,lift:pose.lift,rotate:angle+pose.turn,scale:1+pose.lift*.2,streaks:false,
+   art:{home,big,gear,skin,uniform,arms:pose.arms,legs:pose.legs,head:pose.head,shoulderX:pose.shoulderX,hipX:pose.hipX,horizontal:pose.lean,handOpen:pose.handOpen},
+   marks:{helmet:{brand:gear.brands?.helmet,x:pose.head.x-.14,y:-.18},jersey:{brand:gear.brands?.jersey,x:pose.shoulderX-.15,y:-.53,size:.26},sponsor:{brand:sponsor,x:pose.shoulderX-.15,y:.53,size:.25}},
+   ...(carrier?{ball:{x:pose.arms[1].hand.x+.06,y:pose.arms[1].hand.y,rotate:90}}:{})};
   return {...base,kind:'upright',jumping,lift:jumpHeight,rotate:turn,scale:size,streaks:stumble||miss,
    ...(qbPose?.stage!==undefined?{qbStage:qbPose.stage}:{}),
    ...(qbPose?{helmetRotation:{deg:qbPose.headRotation,x:head.x,y:head.y}}:{}),
@@ -199,6 +205,32 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
  if(frame.ball.loose)ball.loose={x:frame.ball.x,y:frame.ball.y,r:1.1+.4*Math.abs(Math.sin(frame.tick))};
  const boards=(['home','away'] as const).flatMap(side=>{const brand=MANUFACTURERS.find(m=>m.id===sponsors?.[side]);return brand?[{side,id:brand.id,name:brand.name}]:[];});
  return {camera:{left,length,top,height},endZones:{home:uniforms.home.helmet,away:uniforms.away.helmet},lineOfScrimmage:match.ball,lineToGain:match.lineToGain,sponsors:boards,athletes,ball,...(routes?{routes}:{})};
+}
+type Pose={arms:ArmPose[];legs:LegPose[];head:XY;shoulderX:number;hipX:number;lean:number;lift:number;turn:number;handOpen:boolean};
+const toward=(a:XY,b:XY,u:number):XY=>({x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u});
+/** Step 132: bent over in the huddle, helmet in and hands on the knees; the quarterback stands and talks. `u`: 0 walking → 1 set. */
+function huddlePose(caller:boolean,u:number,arms:ArmPose[],legs:LegPose[]):Pose|null{
+ if(u<=0)return null;
+ const lean=caller?0:.42*u,shoulderX=-.10+(caller?0:.34*u),hipX=-.36-(caller?0:.26*u);
+ return {lean,shoulderX,hipX,lift:0,turn:0,handOpen:true,head:{x:.11+(caller?.02:.62*u),y:0},
+  arms:arms.map((a,i)=>{const s=i?1:-1;return {...a,shoulder:{x:shoulderX-.05,y:s*.62},elbow:toward(a.elbow,caller?{x:.42,y:s*.84}:{x:.34,y:s*.92},u),hand:toward(a.hand,caller?{x:.92,y:s*.42}:{x:.62,y:s*.62},u)};}),
+  legs:legs.map((l,i)=>{const s=i?1:-1;return {hip:{x:hipX+.06,y:s*.27},knee:toward(l.knee,{x:hipX+.02,y:s*.40},u),foot:toward(l.foot,{x:hipX-.30,y:s*.42},u)};})};
+}
+/** Step 132: one reaction to a touchdown at `tick`. Running men raise their arms as they go; they jump once they are there. */
+function cheerPose(c:Cheer,tick:number,speed:number,arms:ArmPose[],legs:LegPose[]):Pose{
+ const t=(tick-c.at)*.1+c.seed*.6,u=Math.min(1,(tick-c.at)/5),still=speed<1.2,beat=Math.abs(Math.sin(t*Math.PI*(1.5+c.seed*.5)));
+ const reach=(side:number,elbow:XY,hand:XY)=>{const a=arms[side<0?0:1];return {...a,elbow:toward(a.elbow,elbow,u),hand:toward(a.hand,hand,u)};};
+ const pose=(l:XY,lh:XY,r:XY,rh:XY,o:Partial<Pose>={}):Pose=>({arms:[reach(-1,l,lh),reach(1,r,rh)],legs,head:{x:.11,y:0},shoulderX:-.10,hipX:-.36,lean:0,lift:0,turn:0,handOpen:true,...o});
+ const up=(s:number,w=0)=>[{x:.18,y:s*.92},{x:.62+w,y:s*(1.06-w*.4)}] as const;
+ switch(c.kind){
+  case 'dejected':return pose({x:-.18,y:-1.02},{x:-.42,y:-.62},{x:-.18,y:1.02},{x:-.42,y:.62},{head:{x:.11+.24*u,y:0},handOpen:false});
+  case 'clap':{const w=.14+.34*beat;return pose({x:.42,y:-.78},{x:.88,y:-w},{x:.42,y:.78},{x:.88,y:w});}
+  case 'pump':return pose({x:-.02,y:-.9},{x:.34,y:-.8},{x:.42,y:.9},{x:.62+.55*beat,y:.82},{handOpen:false,lift:still?.10*beat:0});
+  case 'jump':return pose(...up(-1,.12*beat),...up(1,.12*beat),{lift:still?.55*beat*u:0,turn:still?Math.sin(t*2.6)*14:0});
+  case 'dance':return pose({x:.25,y:-.95},{x:.55+.35*Math.sin(t*7),y:-.95},{x:.25,y:.95},{x:.55-.35*Math.sin(t*7),y:.95},{lift:still?.14*beat:0,turn:still?Math.sin(t*3.4)*48*u:0});
+  case 'spike':{const s=tick-c.at;return s<9||s>18?pose(...up(-1),...up(1),{lift:still&&s>18?.38*beat:0}):pose({x:.3,y:-.85},{x:.5,y:-.7},{x:.45,y:.8},{x:s<13?.35:1.25,y:.7},{head:{x:.11+(s<13?0:.2),y:0}});}
+  default:return pose(...up(-1),...up(1),{lift:still?.34*beat*u:0});
+ }
 }
 /** Step 130: the kicking leg is at the ball at the kick (`t` 0), swings up, and comes back down while the other stays planted (`t` 0→1). */
 function kickLegs(t:number){

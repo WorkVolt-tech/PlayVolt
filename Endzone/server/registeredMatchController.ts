@@ -1,3 +1,4 @@
+import {matchReport} from '../shared/boxScore';
 import {isDefensePackage,isOffenseFormation,packageAllowed,type DefensePackage,type OffenseFormation} from '../shared/simulation';
 import {playPackage,playFormation,chosenFormation} from '../shared/specialTeams';
 // Private registered match coordinator. A trusted match-acceptance service must obtain
@@ -93,6 +94,7 @@ function view(r:MatchRecord,side:Team){
  leadership:r.snapshot.leadership?.[side]?.attributes.leadership??50,
  disciplineOpen:r.rewardState==='in-progress'&&s.football.phase==='scrimmage'&&s.football.seconds>0&&!r.pending[side],
  roster:s.career.rosters[side].map(p=>({id:p.id,position:p.position,depth:p.depth,frustration:p.behavior?.frustration??p.ratings.frustration??0,morale:p.behavior?.morale??70,trust:p.behavior?.trust??60,flags:p.behavior?.flags??0,personalFlags:p.behavior?.personalFlags??0,recent:(p.behavior?.recent??[]).map(({code,play,intent})=>({code,play,intent})),benched:isBenched(p,s.football),disqualified:!!p.disqualified,healthy:playable(p.health),fatigue:Math.round(p.health.fatigue),resting:!!p.resting,snaps:p.snaps??0})),
+ /** Step 133: the box score, once the match is over. */report:s.box&&s.football.phase==='finished'?matchReport(s.box,s.career.rosters,s.football.score.home===s.football.score.away?null:s.football.score.home>s.football.score.away?'home':'away'):null,
  available:r.rewardState==='in-progress'?(side===s.football.possession?availableAttacks(s.football):availableDefenses(s.football)):[],
  last:s.last?{round:s.last.intent.round,before:s.last.before,after:s.last.after,defensePackage:playPackage(s.last.before,s.last.intent.attack,s.last.intent.defensePackage,chosenFormation(s.last.before,s.last.intent.offenseFormation)),offenseFormation:playFormation(s.last.before,s.last.intent.attack,chosenFormation(s.last.before,s.last.intent.offenseFormation)),disqualifications:(s.last.replay.disqualifications??[]).map(d=>({team:d.team,slot:s.last!.replay.lineup.find(p=>p.athleteId===d.athleteId)?.slot??'',reason:d.reason})),replay:{frames:s.last.replay.frames,events:s.last.replay.events,result:s.last.replay.result,endReason:s.last.replay.endReason,...(s.last.replay.motion?{motion:s.last.replay.motion}:{})}}:null};
 }

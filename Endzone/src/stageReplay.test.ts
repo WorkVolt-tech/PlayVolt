@@ -31,8 +31,9 @@ describe('kickers kick (Step 130)',()=>{
    if(attack==='kickoff'||attack==='onside-kick'){expect(Math.hypot(at(show[0].f,id).x-tee.x,at(show[0].f,id).y-tee.y)).toBeLessThan(1);expect(show.slice(0,20).every(x=>at(x.f,id).vx*d<=0)).toBe(true);}
    // Nobody else, no event, no result and no later ball position is touched.
    expect(r.events).toBe(raw.events);expect(r.result).toBe(raw.result);
-   r.frames.forEach((f,i)=>{expect(f.players.filter(p=>p.id!==id)).toEqual(raw.frames[i].players.filter(p=>p.id!==id));if(f.tick>=kick.tick)expect(f.ball).toEqual(raw.frames[i].ball);});
-   expect(r.frames.at(-1)!.players).toEqual(raw.frames.at(-1)!.players);
+   // (After a touchdown the celebration follows, Step 132: src/celebrate.test.ts.)
+   r.frames.slice(0,raw.frames.length).forEach((f,i)=>{expect(f.players.filter(p=>p.id!==id)).toEqual(raw.frames[i].players.filter(p=>p.id!==id));if(f.tick>=kick.tick)expect(f.ball).toEqual(raw.frames[i].ball);});
+   expect(r.frames[raw.frames.length-1].players).toEqual(raw.frames.at(-1)!.players);
   }
  });
  it('keeps one staged copy per play, so the screen does not start the replay again',()=>{
@@ -60,7 +61,7 @@ describe('players keep off each other between plays (Step 130)',()=>{
   for(let seed=1;seed<=80;seed++){
    const raw=simulatePlay(match(),'short-pass',seed%2?'man':'zone',seed,{alignmentSeed:seed});if(!raw.motion)continue;n++;
    const r=stageReplay(raw),id=raw.events.find(e=>e.kind==='motion')!.player!;
-   expect(r.frames).toBe(raw.frames);expect(at(r.motion![0],id)).toMatchObject({x:at(raw.motion[0],id).x,y:at(raw.motion[0],id).y});
+   expect(r.frames.slice(0,raw.frames.length)).toEqual(raw.frames);expect(at(r.motion![0],id)).toMatchObject({x:at(raw.motion[0],id).x,y:at(raw.motion[0],id).y});
    const show=[...r.motion!,r.frames[0]];
    show.forEach((f,k)=>{const p=at(f,id);all++;if(f.players.some(q=>q!==p&&Math.hypot(q.x-p.x,q.y-p.y)<1.2))over++;
     if(k)expect(Math.hypot(p.x-at(show[k-1],id).x,p.y-at(show[k-1],id).y),`seed ${seed}`).toBeLessThan(1.6);});

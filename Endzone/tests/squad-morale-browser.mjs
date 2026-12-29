@@ -32,7 +32,7 @@ try{
  assert.equal(await p.locator('.coach-reputation progress').count(),4);
  // Team practice (Step 52): coach summary and limit message; athlete excuse during grace, reply before start.
  await p.getByText(/Team practice · 1 upcoming/).click();
- await p.getByText(/2 on time · 1 late · 1 no-show · AI 24\/30 · chemistry \+1/).waitFor();
+ await p.getByText(/2 on time · 1 late · 1 no-show · 24 of 30 computer players came · chemistry \+1/).waitFor();
  await p.getByRole('button',{name:'Schedule (2 h)'}).click();
  await p.getByText('At most 3 practices in any 7 days.').waitFor();
  const ath=p.locator('div.team-practice');

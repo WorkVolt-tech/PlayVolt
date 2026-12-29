@@ -9,6 +9,8 @@ export const RESET_JOG_YPS=6.5;          // jog speed in yards per second (prese
 export const RESET_MIN_SECONDS=1.4,RESET_MAX_SECONDS=4.2;
 export const GETUP_SECONDS=.5,HUDDLE_HOLD_SECONDS=.7,HUDDLE_DEPTH=9.7,HUDDLE_RADIUS=4.1; // Step 130: 11 bodies drawn about 2.1 yd wide need r ≥ 3.8 (they overlapped at 3)
 /** Owner feedback 2026-12-21: the defense huddles too, a few yards beyond the ball. */
+/** Step 132: the opening toward the line where the play caller stands, and how far he stands from the middle. */
+export const HUDDLE_OPENING=1.5,CALLER_STEP=1.7;
 export const DEFENSE_HUDDLE_DEPTH=8.5,DEFENSE_HUDDLE_RADIUS=4.1; // centers moved back by the added radius: same gap to the line as before
 type P=Frame['players'][number];
 type Leg={x0:number;y0:number;x1:number;y1:number;start:number;end:number};
@@ -114,7 +116,7 @@ function goAround(plans:Plan[],duration:number):ResetPlan['around']{
   return {x:path.map(p=>p.x),y:path.map(p=>p.y),moves:path.map((_,k)=>k*step>pl.getUpUntil)};}));
  return {step,by:new Map(plans.map((pl,i)=>[pl.id,off[i]]))};
 }
-const clean=(p:P):P=>{const {contactPose:_c,contactTarget:_t,ballPose:_b,ballPoseUntil:_bu,ballPoseAngle:_ba,movePose:_m,moveStart:_ms,moveUntil:_mu,moveSide:_s,moveAngle:_a,elevation:_e,airStart:_as,airUntil:_au,airPeak:_ap,landingUntil:_l,...rest}=p;return rest;};
+const clean=(p:P):P=>{const {contactPose:_c,contactTarget:_t,ballPose:_b,ballPoseUntil:_bu,ballPoseAngle:_ba,movePose:_m,moveStart:_ms,moveUntil:_mu,moveSide:_s,moveAngle:_a,elevation:_e,airStart:_as,airUntil:_au,airPeak:_ap,landingUntil:_l,cheer:_ch,...rest}=p;return rest;};
 /** Frame at `seconds` into the reset. `tick` keeps counting from the last replay tick so gaits stay smooth. */
 export function sampleReset(plan:ResetPlan,seconds:number,tick:number):Frame{
  const s=Math.max(0,Math.min(plan.duration,seconds));
@@ -148,16 +150,24 @@ export function huddleFrame(to:Frame,team?:string):Frame{
  const mean=(ps:typeof off)=>ps.reduce((s,p)=>s+p.x,0)/Math.max(1,ps.length);
  const dir=Math.sign(mean(def)-mean(off))||1;
  const los=dir>0?Math.max(...off.map(p=>p.x)):Math.min(...off.map(p=>p.x));
- // Each player stands on the circle facing its middle (owner playtest 2026-12-23: they all faced the same way).
- // Step 130: they stand in the order of their line-up spots around that middle, so breaking the huddle opens it outward
- // instead of sending everybody through the others.
- const ring=(group:typeof off,cx:number,cy:number,r:number)=>{
-  const ps=[...group].sort((p,q)=>Math.atan2(p.y-cy,p.x-cx)-Math.atan2(q.y-cy,q.x-cx)||p.id.localeCompare(q.id)),slice=Math.PI*2/ps.length;
-  const cost=(turn:number)=>ps.reduce((s,p,i)=>s+Math.hypot(cx+Math.cos(turn+i*slice)*r-p.x,cy+Math.sin(turn+i*slice)*r-p.y),0);
-  const turn=Array.from({length:33},(_,i)=>i*Math.PI*2/33).reduce((a,b)=>cost(b)<cost(a)-1e-9?b:a);
-  return new Map(ps.map((p,i)=>{const a=turn+i*slice;return [p.id,{x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,face:a*180/Math.PI+180}] as const;}));};
- const y=to.ball.y;
- const spots=new Map([...ring(off,huddleX(los-dir*HUDDLE_DEPTH),y,HUDDLE_RADIUS),...ring(def,huddleX(los+dir*DEFENSE_HUDDLE_DEPTH),y,DEFENSE_HUDDLE_RADIUS)]);
+ // Step 132 (owner: "when in a huddle, they are not facing the center... this is supposed to look like real football"):
+ // the man who calls the play — the quarterback, a linebacker on defense — stands in the opening with his back to the line;
+ // the others lean in around him. Step 130: they stand in the order of their line-up spots around the middle, so breaking
+ // the huddle opens it outward instead of sending everybody through the others.
+ const ring=(group:typeof off,cx:number,cy:number,r:number,open:number)=>{
+  const caller=group.find(p=>p.role==='QB')??group.find(p=>p.role==='LB')??group.find(p=>p.role==='S'||p.role==='P'||p.role==='K');
+  const mates=group.filter(p=>p!==caller),n=Math.max(1,mates.length),gap=(Math.PI*2-HUDDLE_OPENING)/Math.max(1,n-1);
+  const from=open+HUDDLE_OPENING/2,at=(i:number)=>({x:cx+Math.cos(from+i*gap)*r,y:cy+Math.sin(from+i*gap)*r});
+  const ps=[...mates].sort((p,q)=>Math.atan2(p.y-cy,p.x-cx)-Math.atan2(q.y-cy,q.x-cx)||p.id.localeCompare(q.id));
+  const cost=(turn:number)=>ps.reduce((s,_,i)=>{const p=ps[(i+turn)%n],q=at(i);return s+Math.hypot(q.x-p.x,q.y-p.y);},0);
+  const turn=ps.map((_,i)=>i).reduce((a,b)=>cost(b)<cost(a)-1e-9?b:a,0);
+  const middle={x:cx+Math.cos(open)*CALLER_STEP,y:cy+Math.sin(open)*CALLER_STEP};
+  const out=new Map<string,{x:number;y:number;face:number}>();
+  ps.forEach((_,i)=>{const q=at(i);out.set(ps[(i+turn)%n].id,{...q,face:Math.atan2((caller?middle.y:cy)-q.y,(caller?middle.x:cx)-q.x)*180/Math.PI});});
+  if(caller)out.set(caller.id,{...middle,face:open*180/Math.PI+180});
+  return out;};
+ const y=to.ball.y,toLine=dir>0?0:Math.PI;
+ const spots=new Map([...ring(off,huddleX(los-dir*HUDDLE_DEPTH),y,HUDDLE_RADIUS,toLine),...ring(def,huddleX(los+dir*DEFENSE_HUDDLE_DEPTH),y,DEFENSE_HUDDLE_RADIUS,Math.PI-toLine)]);
  return {tick:to.tick,players:to.players.map(p=>{const q=spots.get(p.id)!;return {...p,x:q.x,y:q.y,vx:0,vy:0,face:q.face};}),ball:{x:los,y,holder:null,height:0,flight:false}};
 }
 export const BREAK_MIN_SECONDS=1.2,BREAK_MAX_SECONDS=3,BREAK_FROM_YARDS=4;

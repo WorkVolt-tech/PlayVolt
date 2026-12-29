@@ -38,8 +38,8 @@ try{
  await menu(pc,'Recruitment').click();await pc.locator('.career-workspace').getByRole('button',{name:'Recruitment',exact:true}).waitFor();
  await menu(pc,'Club & business').click();assert.equal(await sponsors.getAttribute('aria-expanded'),'true','open accordion retained');
  await menu(pc,'Overview').click();await pc.getByRole('button',{name:'Customize',exact:true}).click();
- await pc.getByLabel('Team name',{exact:true}).fill('Draft name');
- await menu(pc,'Club & business').click();await menu(pc,'Overview').click();assert.equal(await pc.getByLabel('Team name',{exact:true}).inputValue(),'Draft name','draft retained');
+ await pc.getByRole('radio',{name:'Star',exact:true}).check();
+ await menu(pc,'Club & business').click();await menu(pc,'Overview').click();assert.ok(await pc.getByRole('radio',{name:'Star',exact:true}).isChecked(),'draft retained');
  for(const width of [320,390,768,1024,1366,1920]){
   await pc.setViewportSize({width,height:844});
   for(const name of ['Overview','Competition','Squad','Coaching & training','Recruitment','Club & business']){
