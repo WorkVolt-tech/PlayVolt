@@ -35,6 +35,9 @@ try{
  // Step 117: QB audibles checkbox beside the Formation menu, on by default.
  const aud=p.locator('.practice-picks .formation-picker input[type=checkbox]');
  assert.equal(await aud.isChecked(),true,'audibles on by default');await aud.uncheck();assert.equal(await aud.isChecked(),false);await aud.check();
+ // He calls the play himself: the computer coach may call a trick play, which has its own formation.
+ const offense=p.locator('.practice-picks fieldset').filter({has:p.locator('.formation-picker')});
+ await offense.getByRole('button',{name:'Passing',exact:true}).click();await offense.getByRole('button',{name:'Short pass',exact:true}).click();await offense.locator('.playbook-select').click();
  await fmenu.selectOption('heavy');
  assert.match(await downLine(p),/· Heavy \(2 TE\) · \S/,'the formation shows with down and distance');
  await p.locator('.practice-controls .primary').click();await p.waitForTimeout(400);
