@@ -18,12 +18,15 @@ export function stepPlayerMotion(f,dt,{kit,moves,abilities,defense,cdMult=1,hast
 
     stepDefense(f,dt,defense,kit.stats.dashCD,cdMult,ok,dashHeld,dashTap,left,right,platforms,particle,flashFx,ghost,visual);
 
+    if (f.dashing && f.sliding && f.jumpBuf > 0 && f.onGround) { f.dashing = false; f.dodgeT = Math.min(f.dodgeT, 60); }   // jump out of a slide
     if (f.dashing) {
+      if (f.sliding) attackFrame(down,ok);                 // a slide leaves the weapon free
       stepDash(f,dt,particle,ghost);
     } else if (f.plunging) {
       stepPlunge(f,kit.stats);
       if (f.animT % 2 === 0) ghost({ x: f.x, y: f.y, dir: f.dir, life: 10 });
     } else {
+      f.sliding = false;
       f.crouching = down && f.onGround && !f.dropPlat;
       if (f.crouching && f.jumpBuf > 0 && onPlatform) { f.jumpBuf = 0; dropThrough(); }
       const atk = f.atk;

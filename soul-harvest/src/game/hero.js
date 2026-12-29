@@ -1,3 +1,4 @@
+import { slidingPose } from './combat/slidePose.js';
 import {traceBlade,traceSpear,traceScythe,drawWhipGrip,drawWhipTip} from './combat/weaponSilhouette.js';
 import {wallGripPose} from './combat/wallGripPose.js';
 import {airCarryPose} from './combat/airCarryPose.js';
@@ -961,6 +962,9 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   if(p.stonePose){drawStoneHero(ctx,sx,y,p,kit,shadow);return;}
   const wall=wallGripPose(p,kit.gear.weapon.type);
   if(wall)p={...p,dir:wall.side,lean:0,flip:0,squash:0,gliding:false,crouchAmt:0,castT:0};
+  // a slide is drawn as a low stance with its own legs, so every weapon keeps its normal hold and attacks
+  const slide=slidingPose(p);
+  if(slide)p={...p,dashing:false,crouching:true,lean:0,flip:0,squash:0};
   const { look, gear } = kit;let W = p.wraith;
   if (W && ctx.clay) { ctx.ghost = .5 + Math.sin(p.animT * .4) * .3; W = false; }   // the same body, tinted and see-through
   FEMALE = look.body === 'female';
@@ -982,7 +986,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   if (p.hang) ctx.translate(0, 17.5);                           // hanging: the body drops below the ledge so the hands grip its edge
 
   const combatPose=!wall&&!p.plunging&&!p.hang&&!p.cling&&!(p.castT>0)?combatBodyPose(w.type,p.atk):null;
-  const run = p.onGround && Math.abs(p.vx) > .8 && !p.atk, ph = p.runPhase;
+  const run = p.onGround && Math.abs(p.vx) > .8 && !p.atk && !slide, ph = p.runPhase;
   // Visual-only locomotion: grounded stance, passing pose and airborne tuck.
   // Do not move weapon anchors or alter special-action/hit geometry.
   const freeMotion = !wall && !p.atk && !p.dashing && !p.plunging && !p.gliding && !p.hang && !p.cling && !p.climb && !p.guarding && !p.crouching && !(p.crouchAmt > .01) && !(p.castT > 0);
@@ -1008,14 +1012,13 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   const launchPose=air&&!flipPose?Math.max(0,Math.min(1,-(p.squash||0)/.7)):0;
   // Infer only cosmetic poses from synchronized motion, not unsent timers.
   const backHop=air&&!flipPose&&p.vx*p.dir < -1.6;
-  const lowSlide=dashPose&&p.onGround&&(p.squash||0)>=.28;
   const hairSway=wall||ledgePose||climbPose?0:Math.max(-4.5,Math.min(4.5,-p.vx*p.dir*.65+Math.sin(p.animT*.12)*(.25+Math.min(1,Math.abs(p.vx)*.15))+(combatPose?.tilt||0)*-4));
   const looseBody = freeMotion && w.type!=='staff';
   const bodyShift = looseBody ? (p.onGround ? .5*motionMix + .3*motionMix*Math.cos(ph*2) : .6*Math.max(-1,Math.min(1,-p.vy/7))) : 0;
   const blendFoot = (a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
   const stride = phase => strideFoot(phase,speedBlend);
   const brake = gait ? brakeAmount(p.vx,p.dir) : 0;
-  const tilt = looseBody ? bodyTilt({grounded:p.onGround,phase:ph,mix:motionMix,lean:hipLean?p.lean:0,vy:p.vy,brake,landing}) : 0;
+  const tilt = looseBody ? bodyTilt({grounded:p.onGround,phase:ph,mix:motionMix,lean:hipLean?p.lean:0,vy:p.vy,brake,landing}) : slide&&!p.atk ? -.3*Math.min(1,p.crouchAmt) : 0;   // sliding: lean back; upright to strike, where the blade really is
   let pitch1=0, pitch2=0;   // boot roll, near / far
   const idle = p.onGround && !run && !p.atk && !p.dashing;
   // breathing (idle) and stride bob (running) lift the upper body; legs stay planted
@@ -1040,7 +1043,6 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     const open=Math.max(0,(flipProgress-.76)/.24);
     f1=blendFoot(f1,[-7,15],open);f2=blendFoot(f2,[5,13],open);
   }
-  else if (lowSlide) { f1=[-12,19]; f2=[10,19]; }
   else if (dashPose) { f1=[-13,16]; f2=[3,19]; }
   else if (p.dashing) { f1 = [-10, 17]; f2 = [5, 19]; }
   else if (glidePose) { f1=[-11,13.5]; f2=[-4,11.5]; }
@@ -1088,6 +1090,10 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
     f1=blendFoot(f1,near,castWeight);f2=blendFoot(f2,far,castWeight);
   }
   if (cr > .01 && p.onGround && !run && !combatPose) { f1 = [f1[0] + (-9 - f1[0]) * cr, 19]; f2 = [f2[0] + (9 - f2[0]) * cr, 19]; }   // wide, low stance
+  if (slide) {                                                  // lead leg out along the ground, the other folded under
+    const k=Math.min(1,p.crouchAmt*1.4);
+    f1=blendFoot([-7.5,19],[21,18],k); f2=blendFoot([7,19],[-6,18.5],k); pitch1=-.55*k; pitch2=.35*k;
+  }
   const pants = W ? 'rgba(80,110,200,.5)' : gear.feet.pants, boots = W ? 'rgba(80,110,200,.5)' : gear.feet.color;
   const sleeve = W ? 'rgba(80,110,200,.5)' : chest.body, glove = W ? 'rgba(120,150,230,.6)' : gear.hands.color;
   let ang = sp ? .25 : p.swordAngle();   // spinning: the scythe stays out in front while the body turns
@@ -1194,7 +1200,7 @@ function drawStoneHero(ctx,sx,y,p,kit,shadow){
   // cloak hangs from the shoulders and reacts to speed and falling
   if (cloak.color) upper(() => {
     const drag = Math.min(18, Math.abs(p.vx) * 2.8 + (p.dashing ? 8 : 0) + (glidePose ? 5 : 0));
-    const capeY = (p.gliding ? -6 : 21) + LIFT - upY - Math.max(0, Math.min(10, p.vy)) * 1.3 + Math.sin(p.animT * .18) * 1.2 + (idle ? breath * .6 : 0);
+    const capeY = (p.gliding ? -6 : 21) + LIFT - upY - Math.max(0, Math.min(10, p.vy)) * 1.3 + Math.sin(p.animT * .18) * 1.2 + (idle ? breath * .6 : 0) - (slide ? 2 - tilt * 16 : 0);
     ctx.save(); if (cloak.alpha) ctx.globalAlpha *= cloak.alpha;
     ctx.fillStyle = W ? 'rgba(100,150,255,.35)' : cloak.color;
     const wave=Math.sin(p.animT*.15)*(.7+drag*.12);

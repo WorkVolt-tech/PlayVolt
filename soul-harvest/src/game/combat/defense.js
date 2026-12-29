@@ -10,7 +10,7 @@ import { platforms } from '../world/level.js';
 //   dash      dash through attacks (air dash too). Breaker Dash shatters cracked walls.
 //   guard     hold to raise a guard: frontal hits are mostly blocked; block right as a hit lands to PARRY —
 //             no damage, the attacker is staggered, +MP. You can't move while guarding.
-//   slide     a long low slide along the ground, untouchable the whole way; also breaks cracked walls.
+//   slide     a long low slide along the ground, untouchable the whole way, with the weapon free; also breaks cracked walls.
 //             In the air it is a short air dash.
 //   sidestep  a quick hop backwards, facing your foe. Shortest cooldown; a dodge during it is PERFECT —
 //             the cooldown resets and you regain MP.
@@ -20,7 +20,7 @@ import { platforms } from '../world/level.js';
 export const DEFENSES = {
   dash: { name: 'Dash', icon: '💨', how: 'Dash through attacks — on the ground or once in the air. With Breaker Dash it shatters cracked walls.', where: 'Starting move' },
   guard: { name: 'Guard', icon: '🛡️', how: 'Hold to block hits from the front (80% less damage). Block just as a hit lands to PARRY: no damage, the attacker is staggered and you regain MP. You stand still while guarding.', where: 'Dropped by the Road Warden (Forgotten Road)' },
-  slide: { name: 'Slide', icon: '🦶', how: 'A long, low slide along the ground — untouchable the whole way. Breaks cracked walls with Breaker Dash. In the air: a short air dash.', where: 'A hidden chest high in the hollow of Canopy Walk' },
+  slide: { name: 'Slide', icon: '🦶', how: 'A long, low slide along the ground — untouchable the whole way, and you can attack or shoot while sliding. Jump to leave it early. Breaks cracked walls with Breaker Dash. In the air: a short air dash.', where: 'A hidden chest high in the hollow of Canopy Walk' },
   sidestep: { name: 'Sidestep', icon: '↩️', how: 'A quick hop backwards, still facing your foe. Shortest cooldown. Dodge a hit during it for a PERFECT dodge: cooldown resets and you regain MP.', where: 'Dropped by the Grave Keeper (Catacombs)' },
   blink: { name: 'Blink', icon: '✨', how: 'Vanish and reappear a short way ahead, straight through enemies (not walls) — in the air too. Long cooldown.', where: 'A hidden chest at the top of the Frost chimney' },
 };

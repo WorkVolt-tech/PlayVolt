@@ -25,7 +25,7 @@ export function endClashRules(p,c,result,damage){
  if(c.result)return false;
  const e=c.e,side=c.side;c.result=result;c.endT=result==='escape'?220:450;
  e.clashCD=2500;e.state='chase';e.atk=null;e.cool=Math.max(e.cool||0,600);
- if(result==='escape'){Object.assign(p,{dashing:true,dashDir:-side,dashT:150,dodgeT:300,dodged:false,dashCD:450,atk:null,atkBox:null});e.vx=side*2;}
+ if(result==='escape'){Object.assign(p,{dashing:true,sliding:false,dashDir:-side,dashT:150,dodgeT:300,dodged:false,dashCD:450,atk:null,atkBox:null});e.vx=side*2;}
  else if(result==='draw'){p.vx=-side*5;e.vx=side*5;}
  else if(result==='win'){if(e.isBoss){e.breakCount=(e.breakCount||0)+1;e.breakDecay=10000;e.broken=Math.max(650,1400-(e.breakCount-1)*250);}else e.broken=1800;e.vx=side*(e.isBoss?4:7);e.hitFlash=200;p.vx=-side*2.5;}
  else if(result==='lose'){p.iframes=0;p.dodgeT=0;damage(Math.round((e.isBoss?24:e.type.armor?20:11)*1.2),e.wx);p.stunT=650;}

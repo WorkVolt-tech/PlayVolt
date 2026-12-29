@@ -170,7 +170,7 @@ export const player = {
     const rp = !a && reloadPose(); if (rp !== null && rp !== false) return rp;            // gun reload animation
     if (a && a.def.shot) return a.def.aim;                        // ranged: point the weapon where the shot goes
     if (a) return a.def.off ? 1.15 : this.moveAngle(a.def, a.t);
-    if (this.dashing) return 2.75;
+    if (this.dashing && !this.sliding) return 2.75;
     if (this.guarding) return -.25;                               // blade held across the body
     if (this.crouching) return .45 + Math.sin(this.animT * .05) * .04;
     if (!this.onGround) return this.vy < 0 ? -1.0 : .4;
