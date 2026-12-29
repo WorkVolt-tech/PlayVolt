@@ -11,7 +11,7 @@ const reasons:Record<string,[string,string]>={
  UNPAID_SPONSOR_BONUS:['Collect your earned sponsorship bonus first.','Récupérez votre prime de commandite acquise.'],
  ATHLETE_BUSY:['Your athlete is busy. Retry shortly.','Votre athlète est occupé. Réessayez bientôt.'],
 };
-export function RetirementGate({lang,slot,children}:{lang:'en'|'fr';slot:number;children:React.ReactNode}){
+export function RetirementGate({lang,slot,children,showControls=true}:{lang:'en'|'fr';slot:number;children:React.ReactNode;showControls?:boolean}){
  const fr=lang==='fr';const [snapshot,setSnapshot]=useState<Retirement|null>(null),[status,setStatus]=useState<'loading'|'ready'|'legacy'|'error'>('loading'),[probe,setProbe]=useState(0),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[problem,setProblem]=useState('');
  const request=useRef<string|null>(null);
  useEffect(()=>{let live=true;setStatus('loading');void(async()=>{try{
@@ -41,7 +41,7 @@ export function RetirementGate({lang,slot,children}:{lang:'en'|'fr';slot:number;
   <details><summary>{fr?'Attributs finaux':'Final attributes'}</summary><dl>{Object.entries(r.attributes??{}).map(([k,v])=><React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl></details>
   <small>{fr?'Vos données et biens sont conservés. Cet emplacement reste réservé à votre héritage.':'Your records and assets are retained. This slot is reserved for your legacy.'}</small>
  </section>;}
- return <>{children}<section aria-label={fr?'Retraite':'Retirement'}>
+ return <>{children}<section hidden={!showControls} aria-label={fr?'Retraite':'Retirement'}>
   <h3>{fr?'Retraite':'Retirement'}</h3>
   <p>{snapshot?.eligible?(fr?'Vous pouvez prendre votre retraite volontairement.':'You may voluntarily retire.'):describe(snapshot?.reason??'')}</p>
   <small>{fr?'Aucune retraite forcée à 40 ans.':'No forced retirement at age 40.'}</small>

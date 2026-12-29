@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {db} from './db';
+import './careerDashboard.css';
 import {CareerInbox} from './CareerInbox';
 import {LeagueOverview} from './LeagueOverview';
 import {GameYear} from './GameYear';
@@ -42,6 +43,22 @@ import {defaultAthleteProfile,validateAthleteProfile} from '../shared/athletePro
 import {DEFAULT_ROOKIE_AGE,ROOKIE_AGES,supportsRookieAgeOptions,validRookieAge} from '../shared/rookieAge';
 import {positions,type Position} from '../shared/athleteProgress';
 type Role='coach'|'athlete';
+const coachPages=[
+ ['overview','Overview','Vue d’ensemble'],['competition','Competition','Compétition'],
+ ['squad','Squad','Effectif'],['development','Coaching & training','Entraînement'],
+ ['recruitment','Recruitment','Recrutement'],['club','Club & business','Club et affaires'],
+] as const;
+const athletePages=[
+ ['overview','Overview','Vue d’ensemble'],['competition','Competition','Compétition'],
+ ['development','Development','Développement'],['health','Health & morale','Santé et moral'],
+ ['recruitment','Contracts','Contrats'],['equipment','Equipment & sponsors','Équipement et commandites'],
+ ['lifestyle','Finances & lifestyle','Finances et mode de vie'],
+] as const;
+type Page=typeof coachPages[number][0]|typeof athletePages[number][0]|'create';
+function Pane({active,children}:{active:boolean;children:React.ReactNode}){
+ return <div className="career-pane" hidden={!active}>{children}</div>;
+}
+
 type Athlete={slot:number;name:string;position:string;level:number};
 type Franchise={name:string;color:string;balance_cents:number;salary_cap_cents:number};
 type Coach={name:string;level:number};
@@ -54,6 +71,8 @@ export function Career({lang,userId,onMatch}:{lang:'en'|'fr';userId:string;onMat
   if(!active)return;
   setAgeStatus(error?(['PGRST202','42883'].includes(error.code)?'legacy':'error'):supportsRookieAgeOptions(data)?'available':'error');
  }catch{if(active)setAgeStatus('error');}})();return()=>{active=false;};},[userId,ageProbe]);
+ // Keep hidden panes mounted so drafts, pending requests and cross-panel events survive navigation.
+ const [page,setPage]=useState<Page>('overview'),[activeSlot,setActiveSlot]=useState<number|null>(null);
  const [reload,setReload]=useState(0),[profile,setProfile]=useState(()=>defaultAthleteProfile('QB')),[customAvailable,setCustomAvailable]=useState(false);
  useEffect(()=>{let active=true;void(async()=>{try{const {error}=await db.rpc('endzone_athlete_profile',{p_slot:0});if(active)setCustomAvailable(!error);}catch{}})();return()=>{active=false;};},[userId]);
  useEffect(()=>{let active=true;setReady(false);setError('');void(async()=>{try{
@@ -71,23 +90,114 @@ export function Career({lang,userId,onMatch}:{lang:'en'|'fr';userId:string;onMat
    const custom={p_name:name.trim(),p_position:position,p_slot:slot??1,p_height:profile.heightCm,p_weight:profile.weightKg,p_jersey:profile.jersey,p_body:profile.body,p_hair:profile.hair,p_skin:profile.skin,p_style:profile.style};
    if(choice==='athlete'&&ageStatus==='available'&&!validRookieAge(rookieAge))throw Error('INVALID_ROOKIE_AGE');
    const {error}=choice==='athlete'&&ageStatus==='available'?await db.rpc('endzone_create_rookie_athlete',{...custom,p_age:rookieAge}):choice==='athlete'&&customAvailable?await db.rpc('endzone_create_custom_athlete',custom):await db.rpc('endzone_create_career',{p_career:choice,p_name:name.trim(),p_team:team.trim(),p_color:color,p_position:position,p_slot:slot??1});
-   if(error)throw error;setName('');setTeam('');setRookieAge(DEFAULT_ROOKIE_AGE);setReload(n=>n+1);
+   if(error)throw error;if(choice==='athlete')setActiveSlot(slot??1);setPage('overview');setName('');setTeam('');setRookieAge(DEFAULT_ROOKIE_AGE);setReload(n=>n+1);
   }catch{setError('create');}finally{setBusy(false);}
  }
  const money=(c:number)=>new Intl.NumberFormat(fr?'fr-CA':'en-CA',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(c/100);
  if(!ready)return <><p role="status">{error?(fr?'Données indisponibles.':'Career data unavailable.'):(fr?'Chargement…':'Loading career…')}</p>{error&&<button onClick={()=>setReload(n=>n+1)}>{fr?'Réessayer':'Retry'}</button>}</>;
- return <><h1>{fr?'Votre carrière':'Your career'}</h1><p>{fr?'Aperçu de développement • monnaie virtuelle':'Development preview • virtual currency'}</p>
- {role&&<GameYear key={'year-'+userId} lang={lang}/>}
- {role&&<CareerInbox key={'career-inbox-'+userId} lang={lang}/>}
- {role&&<LeagueOverview key={'league-'+userId} lang={lang} onPlay={role==='coach'?onMatch:undefined}/>}
- {!role&&<section><button className="career" aria-pressed={choice==='coach'} onClick={()=>setChoice('coach')}><strong>{fr?'Entraîneur':'Coach'}</strong>{fr?'Une franchise':'One franchise'}</button><button className="career" aria-pressed={choice==='athlete'} onClick={()=>setChoice('athlete')}><strong>{fr?'Athlète':'Athlete'}</strong>{fr?'Jusqu’à trois joueurs':'Up to three players'}</button></section>}
- {franchise&&coach&&<div className="career-panel"><h2 style={{color:franchise.color}}>{franchise.name}</h2><p>{coach.name} · {fr?'Niveau':'Level'} {coach.level}</p><p>{fr?'Solde':'Balance'}: {money(franchise.balance_cents)}</p><p>{fr?'Plafond salarial':'Salary cap'}: {money(franchise.salary_cap_cents)}</p></div>}
- {franchise&&coach&&<><FranchiseOverview key={'overview-'+userId} lang={lang}/><Sponsorships key={'sponsors-'+userId} lang={lang} onChanged={()=>{void db.from('endzone_franchises').select('balance_cents').eq('user_id',userId).maybeSingle().then(({data,error})=>{if(!error&&data)setFranchise(f=>f?{...f,balance_cents:data.balance_cents}:f);});window.dispatchEvent(new Event('endzone-franchise-updated'));}}/><TeamGear key={'team-gear-'+userId} lang={lang}/><TeamBranding key={'branding-'+userId} lang={lang} name={franchise.name} color={franchise.color} onSaved={(name,color)=>setFranchise(f=>f?{...f,name,color}:f)}/><CoachAllocation key={userId} lang={lang} userId={userId}/><StaffManagement key={'staff-'+userId} lang={lang} userId={userId} balance={franchise.balance_cents} onBalanceChanged={()=>{void db.from('endzone_franchises').select('balance_cents').eq('user_id',userId).maybeSingle().then(({data,error})=>{if(!error&&data)setFranchise(f=>f?{...f,balance_cents:data.balance_cents}:f);});}}/><Facilities key={'facilities-'+userId} lang={lang} userId={userId} onBalanceChanged={()=>{void db.from('endzone_franchises').select('balance_cents').eq('user_id',userId).maybeSingle().then(({data,error})=>{if(!error&&data)setFranchise(f=>f?{...f,balance_cents:data.balance_cents}:f);});window.dispatchEvent(new Event('endzone-franchise-updated'));}}/><RosterManager key={userId} lang={lang}/><CoachReputation key={'coach-reputation-'+userId} lang={lang} userId={userId}/><TeamChemistry key={'team-chemistry-'+userId} lang={lang} userId={userId}/><PostMatchTalks key={'post-match-'+userId} lang={lang} userId={userId}/><TeamPractice key={'practice-'+userId} lang={lang} userId={userId}/><SquadMorale key={'squad-morale-'+userId} lang={lang} userId={userId}/><SquadPersonality key={'squad-personality-'+userId} lang={lang} userId={userId}/><BehaviorDashboard key={'coach-behavior-'+userId} lang={lang} userId={userId}/><Recruitment key={'recruit-'+userId} lang={lang}/><ZoneBowl key={'zb-'+userId} lang={lang} onMatch={onMatch}/><TrophyRoom key={'trophies-'+userId} lang={lang}/><ComputerTeams key={'cpu-'+userId} lang={lang} onMatch={onMatch}/><CoachChallenges key={'challenges-'+userId} lang={lang} onMatch={onMatch}/><CoachRoadmap level={coach.level} lang={lang}/></>}
- {role==='athlete'&&<><p>{athletes.length}/3 {fr?'athlètes':'athletes'}</p>{athletes.map(a=><div className="career-panel" key={a.slot}><strong>{a.name}</strong> · {a.position} · {fr?'Niveau':'Level'} {a.level}<AthleteRings key={'rings-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/><RetirementGate key={'retirement-'+userId+'-'+a.slot} lang={lang} slot={a.slot}><AthleteProfileSummary key={'profile-'+userId+'-'+a.slot} lang={lang} slot={a.slot} position={a.position as Position}/><AthleteMorale key={'morale-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/><TeamPractice key={'practice-'+userId+'-'+a.slot} lang={lang} userId={userId} slot={a.slot}/><BehaviorDashboard key={'behavior-'+userId+'-'+a.slot} lang={lang} userId={userId} slot={a.slot}/><AthleteDiscipline key={'discipline-'+userId+'-'+a.slot} lang={lang} userId={userId} slot={a.slot}/><AthleteHealthPanel key={'health-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/><AthleteDevelopment key={userId+'-'+a.slot} lang={lang} slot={a.slot}/><Recruitment key={'recruit-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/><EquipmentCatalog key={'equipment-'+userId+'-'+a.slot} lang={lang} position={a.position as Position} level={a.level} athleteSlot={a.slot} onWalletChanged={()=>window.dispatchEvent(new CustomEvent('endzone-wallet-updated',{detail:a.slot}))}/><Sponsorships key={'sponsors-'+userId+'-'+a.slot} lang={lang} slot={a.slot} onChanged={()=>{window.dispatchEvent(new CustomEvent('endzone-wallet-updated',{detail:a.slot}));window.dispatchEvent(new CustomEvent('endzone-equipment-updated',{detail:a.slot}));}}/><TeamGear key={'team-gear-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/><AthleteWallet key={'wallet-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/><VehicleDealership key={'vehicles-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/><RealEstateMarketplace key={'properties-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/><PersonalAssetInventory key={'assets-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/><LifestyleSponsorships key={'lifestyle-sponsors-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/></RetirementGate></div>)}</>}
- {choice&&(!role||(role==='athlete'&&slot))&&!franchise&&<form className="auth-form" onSubmit={create}><label>{fr?'Nom':'Name'}<input value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={40}/></label>{choice==='coach'?<><label>{fr?'Équipe':'Team'}<input required minLength={2} maxLength={40} value={team} onChange={e=>setTeam(e.target.value)}/></label><label>{fr?'Couleur':'Color'}<input type="color" value={color} onChange={e=>setColor(e.target.value)}/></label></>:<><label>Position<select value={position} onChange={e=>{const p=e.target.value as Position;setPosition(p);setProfile(defaultAthleteProfile(p));}}>{positions.map(p=><option key={p}>{p}</option>)}</select></label>{ageStatus==='available'&&<><label>{fr?'Âge de début':'Rookie age'}<select value={rookieAge} disabled={busy} onChange={e=>setRookieAge(Number(e.target.value))}>{ROOKIE_AGES.map(age=><option value={age} key={age}>{age} {fr?'ans':'years old'}</option>)}</select></label><small>{fr?'Choix permanent. Les recrues partent avec les mêmes attributs et le même potentiel; l’âge progresse d’un an par année de carrière.':'Permanent choice. Rookies start with the same attributes and potential; age advances one year per career year.'}</small></>}
+ const selectedAthlete=athletes.find(a=>a.slot===activeSlot)??athletes[0];
+ const pages=role==='coach'?coachPages:athletePages;
+ const currentPage=page==='create'&&role==='athlete'&&slot?'create':pages.some(p=>p[0]===page)?page:'overview';
+ function navigate(next:Page){setPage(next);}
+ function refreshBalance(){void db.from('endzone_franchises').select('balance_cents').eq('user_id',userId).maybeSingle().then(({data,error})=>{if(!error&&data)setFranchise(f=>f?{...f,balance_cents:data.balance_cents}:f);});}
+ const creationForm=choice&&(!role||(role==='athlete'&&slot))&&!franchise&&<form className="auth-form" onSubmit={create}><label>{fr?'Nom':'Name'}<input value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={40}/></label>{choice==='coach'?<><label>{fr?'Équipe':'Team'}<input required minLength={2} maxLength={40} value={team} onChange={e=>setTeam(e.target.value)}/></label><label>{fr?'Couleur':'Color'}<input type="color" value={color} onChange={e=>setColor(e.target.value)}/></label></>:<><label>Position<select value={position} onChange={e=>{const p=e.target.value as Position;setPosition(p);setProfile(defaultAthleteProfile(p));}}>{positions.map(p=><option key={p}>{p}</option>)}</select></label>{ageStatus==='available'&&<><label>{fr?'Âge de début':'Rookie age'}<select value={rookieAge} disabled={busy} onChange={e=>setRookieAge(Number(e.target.value))}>{ROOKIE_AGES.map(age=><option value={age} key={age}>{age} {fr?'ans':'years old'}</option>)}</select></label><small>{fr?'Choix permanent. Les recrues partent avec les mêmes attributs et le même potentiel; l’âge progresse d’un an par année de carrière.':'Permanent choice. Rookies start with the same attributes and potential; age advances one year per career year.'}</small></>}
  {ageStatus==='loading'&&<small role="status">{fr?'Vérification de la sélection d’âge…':'Checking age selection…'}</small>}
  {ageStatus==='legacy'&&<small>{fr?'Âge de début par défaut : 22 ans (sélection après activation).':'Default rookie age: 22 (selection awaits activation).'}</small>}
  {ageStatus==='error'&&<p role="alert">{fr?'Sélection d’âge indisponible.':'Age selection unavailable.'} <button type="button" onClick={()=>setAgeProbe(n=>n+1)}>{fr?'Réessayer':'Retry'}</button></p>}
- {profileAvailable?<AthleteProfileFields lang={lang} position={position} value={profile} onChange={setProfile}/>:<small>{fr?'Personnalisation avancée après activation de la base.':'Advanced customization awaits database activation.'}</small>}</>}{!role&&<p>{fr?'Ce choix verrouille votre type de carrière.':'This choice locks your career type.'}</p>}<button className="primary" disabled={busy||choice==='athlete'&&(ageStatus==='loading'||ageStatus==='error'||profileAvailable&&!!validateAthleteProfile(position,profile))} type="submit">{fr?'Créer':'Create'}</button></form>}
- {error==='create'&&<p role="alert">{fr?'Création refusée. Actualisez et réessayez.':'Creation rejected. Refresh and try again.'}</p>}</>;
+ {profileAvailable?<AthleteProfileFields lang={lang} position={position} value={profile} onChange={setProfile}/>:<small>{fr?'Personnalisation avancée après activation de la base.':'Advanced customization awaits database activation.'}</small>}</>}{!role&&<p>{fr?'Ce choix verrouille votre type de carrière.':'This choice locks your career type.'}</p>}<button className="primary" disabled={busy||choice==='athlete'&&(ageStatus==='loading'||ageStatus==='error'||profileAvailable&&!!validateAthleteProfile(position,profile))} type="submit">{fr?'Créer':'Create'}</button></form>;
+ if(!role)return <><h1>{fr?'Votre carrière':'Your career'}</h1><p>{fr?'Aperçu de développement • monnaie virtuelle':'Development preview • virtual currency'}</p>
+ <section><button className="career" aria-pressed={choice==='coach'} onClick={()=>setChoice('coach')}><strong>{fr?'Entraîneur':'Coach'}</strong>{fr?'Une franchise':'One franchise'}</button><button className="career" aria-pressed={choice==='athlete'} onClick={()=>setChoice('athlete')}><strong>{fr?'Athlète':'Athlete'}</strong>{fr?'Jusqu’à trois joueurs':'Up to three players'}</button></section>
+ {creationForm}
+ {error==='create'&&<p role="alert">{fr?'Création refusée. Actualisez et réessayez.':'Creation rejected. Refresh and try again.'}</p>}
+ </>;
+ return <div className="career-dashboard">
+  <div className="career-dashboard-heading">
+   <div><p className="career-role-label">{fr?'Carrière':'Career'} · {role==='coach'?(fr?'Entraîneur':'Coach'):(fr?'Athlète':'Athlete')}</p>
+    <h1>{role==='coach'&&franchise?franchise.name:role==='athlete'&&selectedAthlete?selectedAthlete.name:(fr?'Votre carrière':'Your career')}</h1>
+    {role==='coach'&&coach&&<p>{coach.name} · {fr?'Niveau':'Level'} {coach.level}</p>}
+    {role==='athlete'&&selectedAthlete&&<p>{selectedAthlete.position} · {fr?'Niveau':'Level'} {selectedAthlete.level}</p>}
+   </div>
+   {role==='coach'&&franchise&&<div className="career-header-stats"><div><small>{fr?'Solde':'Cash balance'}</small><strong>{money(franchise.balance_cents)}</strong></div><div><small>{fr?'Plafond salarial':'Salary cap'}</small><strong>{money(franchise.salary_cap_cents)}</strong></div></div>}
+  </div>
+  <GameYear key={'year-'+userId} lang={lang}/>
+  <div className="career-dashboard-layout">
+   <aside className="career-sidebar">
+    {role==='athlete'&&<div className="career-athlete-picker"><label htmlFor="career-athlete">{fr?'Athlètes':'Athletes'} ({athletes.length}/3)</label>
+      {athletes.length>0&&<select id="career-athlete" value={selectedAthlete?.slot??''} onChange={e=>{setActiveSlot(Number(e.target.value));if(currentPage==='create')navigate('overview');}}>{athletes.map(a=><option key={a.slot} value={a.slot}>{a.name} · {a.position}</option>)}</select>}
+      {slot&&<button className="career-add-athlete" aria-pressed={currentPage==='create'} onClick={()=>navigate('create')}>+ {fr?'Nouvel athlète':'New athlete'}</button>}
+    </div>}
+    <nav aria-label={fr?'Menu carrière':'Career menu'} className="career-navigation">
+     {pages.map(([id,en,french])=><button key={id} type="button" aria-current={currentPage===id?'page':undefined} onClick={()=>navigate(id)}>{fr?french:en}</button>)}
+    </nav>
+   </aside>
+   <div className="career-workspace">
+    <h2 className="career-page-title">{currentPage==='create'?(fr?'Nouvel athlète':'New athlete'):pages.find(p=>p[0]===currentPage)?.[fr?2:1]}</h2>
+    <Pane active={currentPage==='overview'}>
+     <div className="career-wide"><CareerInbox key={'career-inbox-'+userId} lang={lang}/></div>
+     {role==='coach'&&franchise&&coach&&<>
+      <FranchiseOverview key={'overview-'+userId} lang={lang}/>
+      <TeamBranding key={'branding-'+userId} lang={lang} name={franchise.name} color={franchise.color} onSaved={(name,color)=>setFranchise(f=>f?{...f,name,color}:f)}/>
+      <CoachReputation key={'coach-reputation-'+userId} lang={lang} userId={userId}/>
+      <TeamChemistry key={'team-chemistry-'+userId} lang={lang} userId={userId}/>
+     </>}
+    </Pane>
+    <Pane active={currentPage==='competition'}>
+     <div className="career-wide"><LeagueOverview key={'league-'+userId} lang={lang} onPlay={role==='coach'?onMatch:undefined}/></div>
+     {role==='coach'&&franchise&&coach&&<>
+      <ZoneBowl key={'zb-'+userId} lang={lang} onMatch={onMatch}/>
+      <ComputerTeams key={'cpu-'+userId} lang={lang} onMatch={onMatch}/>
+      <CoachChallenges key={'challenges-'+userId} lang={lang} onMatch={onMatch}/>
+      <TrophyRoom key={'trophies-'+userId} lang={lang}/>
+     </>}
+    </Pane>
+    {role==='coach'&&franchise&&coach&&<>
+     <Pane active={currentPage==='squad'}>
+      <div className="career-wide"><RosterManager key={userId} lang={lang}/></div>
+      <SquadMorale key={'squad-morale-'+userId} lang={lang} userId={userId}/>
+      <SquadPersonality key={'squad-personality-'+userId} lang={lang} userId={userId}/>
+      <PostMatchTalks key={'post-match-'+userId} lang={lang} userId={userId}/>
+      <BehaviorDashboard key={'coach-behavior-'+userId} lang={lang} userId={userId}/>
+     </Pane>
+     <Pane active={currentPage==='development'}>
+      <CoachAllocation key={userId} lang={lang} userId={userId}/>
+      <CoachRoadmap level={coach.level} lang={lang}/>
+      <TeamPractice key={'practice-'+userId} lang={lang} userId={userId}/>
+     </Pane>
+     <Pane active={currentPage==='recruitment'}>
+      <div className="career-wide"><Recruitment key={'recruit-'+userId} lang={lang}/></div>
+     </Pane>
+     <Pane active={currentPage==='club'}>
+      <StaffManagement key={'staff-'+userId} lang={lang} userId={userId} balance={franchise.balance_cents} onBalanceChanged={()=>{refreshBalance();}}/>
+      <Facilities key={'facilities-'+userId} lang={lang} userId={userId} onBalanceChanged={()=>{refreshBalance();window.dispatchEvent(new Event('endzone-franchise-updated'));}}/>
+      <Sponsorships key={'sponsors-'+userId} lang={lang} onChanged={()=>{refreshBalance();window.dispatchEvent(new Event('endzone-franchise-updated'));}}/>
+      <TeamGear key={'team-gear-'+userId} lang={lang}/>
+     </Pane>
+    </>}
+    {role==='athlete'&&athletes.map(a=><div className="career-athlete-dashboard" key={a.slot} hidden={selectedAthlete?.slot!==a.slot||currentPage==='competition'||currentPage==='create'}>
+     <div className="career-panel" hidden={currentPage!=='overview'}><h3>{fr?'Profil de l’athlète':'Athlete profile'}</h3><p>{a.name} · {a.position} · {fr?'Niveau':'Level'} {a.level}</p><AthleteRings key={'rings-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/></div>
+     <RetirementGate key={'retirement-'+userId+'-'+a.slot} lang={lang} slot={a.slot} showControls={currentPage==='overview'}>
+      <Pane active={currentPage==='overview'}><div className="career-panel"><AthleteProfileSummary key={'profile-'+userId+'-'+a.slot} lang={lang} slot={a.slot} position={a.position as Position}/></div></Pane>
+      <Pane active={currentPage==='development'}><AthleteDevelopment key={userId+'-'+a.slot} lang={lang} slot={a.slot}/>
+      <TeamPractice key={'practice-'+userId+'-'+a.slot} lang={lang} userId={userId} slot={a.slot}/>
+      <BehaviorDashboard key={'behavior-'+userId+'-'+a.slot} lang={lang} userId={userId} slot={a.slot}/></Pane>
+      <Pane active={currentPage==='health'}><AthleteMorale key={'morale-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/><AthleteHealthPanel key={'health-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/>
+      <AthleteDiscipline key={'discipline-'+userId+'-'+a.slot} lang={lang} userId={userId} slot={a.slot}/></Pane>
+      <Pane active={currentPage==='recruitment'}><div className="career-wide"><Recruitment key={'recruit-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/></div></Pane>
+      <Pane active={currentPage==='equipment'}><EquipmentCatalog key={'equipment-'+userId+'-'+a.slot} lang={lang} position={a.position as Position} level={a.level} athleteSlot={a.slot} onWalletChanged={()=>window.dispatchEvent(new CustomEvent('endzone-wallet-updated',{detail:a.slot}))}/>
+      <Sponsorships key={'sponsors-'+userId+'-'+a.slot} lang={lang} slot={a.slot} onChanged={()=>{window.dispatchEvent(new CustomEvent('endzone-wallet-updated',{detail:a.slot}));window.dispatchEvent(new CustomEvent('endzone-equipment-updated',{detail:a.slot}));}}/>
+      <TeamGear key={'team-gear-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/></Pane>
+      <Pane active={currentPage==='lifestyle'}><AthleteWallet key={'wallet-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/>
+      <VehicleDealership key={'vehicles-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/>
+      <RealEstateMarketplace key={'properties-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/>
+      <PersonalAssetInventory key={'assets-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/>
+      <LifestyleSponsorships key={'lifestyle-sponsors-'+userId+'-'+a.slot} lang={lang} slot={a.slot}/></Pane>
+     </RetirementGate>
+    </div>)}
+    {role==='athlete'&&slot&&<div className="career-creation" hidden={currentPage!=='create'}>{creationForm}
+     {error==='create'&&<p role="alert">{fr?'Création refusée. Actualisez et réessayez.':'Creation rejected. Refresh and try again.'}</p>}
+    </div>}
+   </div>
+  </div>
+  <small className="career-disclaimer">{fr?'Aperçu de développement • monnaie virtuelle':'Development preview • virtual currency'}</small>
+ </div>;
 }

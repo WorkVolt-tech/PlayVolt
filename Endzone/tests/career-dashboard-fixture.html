@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Career dashboard fixture</title></head>
+<body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';
+import '../src/style.css';import '../src/theme.css';
+import {Career} from '../src/Career.tsx';import {db} from '../src/db.ts';import {defaultBranding} from '../shared/franchiseBranding.ts';import {createCoach} from '../shared/coachProgress.ts';
+import logo from '../assets/branding/logo.webp?url';
+const query=new URLSearchParams(location.search),role=query.get('role')||'coach',lang=query.get('lang')==='fr'?'fr':'en';
+const athletes=role==='athlete'?[{slot:1,name:'Fixture Quarterback',position:'QB',level:12},{slot:2,name:'Fixture Runner',position:'RB',level:8}]:[];
+const franchise=role==='coach'?{name:'Volt City Thunder',color:'#005fff',balance_cents:9705000000,salary_cap_cents:2500000000}:null;
+const base=createCoach();const coach=role==='coach'?{name:'Coach Fixture',level:1,xp:base.xp,attribute_points:base.attributePoints,skill_points:base.skillPoints,attributes:base.attributes,skills:base.skills,specialization_rank:0}:null;
+const rows={endzone_accounts:{career:role==='new'?null:role},endzone_athletes:athletes,endzone_franchises:franchise,endzone_coaches:coach};
+const ok=data=>({data,error:null}),missing={data:null,error:{code:'PGRST202'}};
+db.from=table=>({select(){return this},eq(){return this},maybeSingle:async()=>ok(rows[table]??null),order:async()=>ok(rows[table]??[])});
+db.rpc=async(name,args)=>{
+ switch(name){
+  case 'endzone_game_year':return ok({year:1,endsAt:new Date(Date.now()+86400000*10).toISOString()});
+  case 'endzone_career_inbox':return ok({items:[],unreadCount:0,hasMore:false});
+  case 'endzone_franchise_overview':return ok({level:1,xp:210,wins:0,losses:0,ties:0,pointsFor:0,pointsAgainst:0,reputation:51,balanceCents:9705000000,capCents:2500000000,payrollCents:244623000,recentResults:[],ledger:[]});
+  case 'endzone_branding_snapshot':return ok({...defaultBranding(franchise.name,franchise.color),revision:1});
+  case 'endzone_refresh_sponsors':return ok({offers:[],contracts:[],level:12,matches:0,reputation:51,wins:0});
+  case 'endzone_team_gear_snapshot':return ok({brand:null,remainingOffers:0,candidates:[],offers:[]});
+  case 'endzone_retirement_snapshot':return ok(query.get('retired')==='1'&&args.p_slot===2?{retired:true,eligible:false,age:40,legacy:{retirementAge:40,debutYear:1,retirementYear:19,elapsedYears:18,level:8,xp:320,gamesPlayed:10,totalPlays:50,matchXP:200,attributes:{}}}:{retired:false,eligible:false,age:22,reason:'MINIMUM_AGE'});
+  case 'endzone_rookie_age_options':return ok({minAge:19,maxAge:23,defaultAge:22});
+  default:return missing;
+ }
+};
+const h=React.createElement;
+createRoot(document.getElementById('root')).render(h(React.Fragment,null,h('header',null,h('span',null,'PLAYVOLT / ENDZONE'),h('button',null,lang==='fr'?'EN':'FR')),h('img',{className:'logo',src:logo,alt:'Endzone'}),h('div',{className:'practice-entry'},h('button',null,'Practice'),h('button',null,'Online')),h('div',{className:'account'},h('span',null,'Signed in: fixture@example.com'),h('button',null,'Sign out')),h(Career,{lang,userId:'fixture-coach',onMatch:()=>{}})));
+</script></body></html>

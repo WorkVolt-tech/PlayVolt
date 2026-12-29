@@ -1,0 +1,91 @@
+/* Career management: scoped to signed-in career, not menus, practice or match screens. */
+main:has(>.career-dashboard){max-width:1500px;padding-inline:clamp(12px,2.5vw,36px)}
+main:has(>.career-dashboard)>.logo{height:64px;width:64px;margin:0;vertical-align:middle}
+main:has(>.career-dashboard)>.practice-entry{margin:4px 0}
+main:has(>.career-dashboard)>.account{margin:4px 0 14px}
+.career-dashboard{text-align:left;min-width:0;overflow-wrap:anywhere}
+.career-dashboard [hidden]{display:none!important}
+.career-dashboard-heading{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;padding:18px 0 14px;border-bottom:1px solid #36536a}
+.career-dashboard-heading>div:first-child{min-width:0}
+.career-dashboard-heading h1{font-size:clamp(26px,3vw,38px);margin:4px 0;line-height:1.13}
+.career-dashboard-heading p{margin:4px 0}
+.career-role-label{font-size:12px;color:#73eaff;text-transform:uppercase;letter-spacing:.1em;font-weight:700}
+.career-header-stats{display:flex;flex-wrap:wrap;gap:10px;min-width:0}
+.career-header-stats>div{display:grid;gap:4px;background:#0c2033;border:1px solid #36536a;border-radius:10px;padding:10px 14px;min-width:0}
+.career-header-stats small{color:#afc3d6}
+.career-header-stats strong{font-size:clamp(16px,1.7vw,21px);color:#73eaff;font-variant-numeric:tabular-nums}
+.career-dashboard>.game-year{font-size:13px;margin:12px 0}
+.career-dashboard-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin:16px 0}
+.career-sidebar{min-width:0;align-self:start}
+.career-navigation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.career-navigation button{text-align:left;line-height:1.25;font-size:14px;padding:12px;min-width:0;min-height:44px}
+.career-navigation button[aria-current=page],.career-add-athlete[aria-pressed=true]{border-color:#73eaff;color:#73eaff;background:#12384c;box-shadow:inset 3px 0 0 #73eaff}
+.career-athlete-picker{display:grid;gap:8px;margin-bottom:12px}
+.career-athlete-picker label{font-size:13px;color:#afc3d6}
+.career-athlete-picker select{width:100%;min-width:0;padding:10px;font:inherit;border-radius:8px;border:1px solid #36536a}
+.career-add-athlete{padding:10px;text-align:left}
+.career-workspace,.career-athlete-dashboard{min-width:0;display:grid;align-content:start;gap:12px}
+.career-page-title{margin:0;font-size:clamp(20px,2.4vw,26px);padding:0 0 8px;border-bottom:1px solid #36536a}
+.career-pane{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;min-width:0}
+.career-pane:empty{display:none}
+.career-pane>*,.career-wide,.career-athlete-dashboard>*{min-width:0;max-width:100%}
+.career-dashboard .career-panel{width:100%;max-width:none;margin:0;text-align:left}
+.career-dashboard .career-panel h3{margin:4px 0 12px}
+.career-dashboard .career-panel h2{margin:4px 0 10px}
+.career-dashboard .career-panel .coach-metrics{text-align:center}
+.career-dashboard .career-panel .team-branding-preview{text-align:center}
+/* Standalone accordion components must not inherit the role-choice 2-column section grid. */
+.career-dashboard section.coach-allocation:not(.career-panel),.career-dashboard div.coach-allocation:not(.career-panel){display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;padding:10px;border:1px solid #36536a;border-radius:12px;background:linear-gradient(180deg,#10283e,#0b1f38)}
+.career-dashboard .coach-allocation>button:first-child,.career-dashboard .career-inbox>button:first-child,.career-dashboard .career-league>button:first-child{width:100%;text-align:left}
+.career-dashboard .coach-allocation>button[aria-expanded=true]{border-color:#73eaff}
+.career-dashboard .staff-card,.career-dashboard .career-athlete-dashboard>section{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.career-dashboard .career-athlete-dashboard>section{background:#10283e;border:1px solid #36536a;padding:12px;border-radius:12px}
+.career-dashboard .career-athlete-dashboard>section h3{margin:0}
+.career-dashboard .career-athlete-dashboard>section dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:0}
+.career-dashboard .career-athlete-dashboard>section dd{margin:0;text-align:right}
+.career-dashboard .coach-item{flex-wrap:wrap}
+.career-dashboard .coach-item>span{min-width:0}
+.career-dashboard select,.career-dashboard input,.career-dashboard textarea,.career-dashboard button{max-width:100%}
+.career-dashboard .coach-tabs{flex-wrap:wrap}
+.career-dashboard .coach-roadmap table{table-layout:auto;overflow-wrap:anywhere}
+.career-dashboard .career-wide{grid-column:1/-1}
+.career-creation .auth-form{margin:0;max-width:620px}
+.career-disclaimer{display:block;color:#afc3d6;margin:20px 0 4px;font-size:12px}
+@media(min-width:760px){
+ main:has(>.career-dashboard){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 16px;align-items:center}
+ main:has(>.career-dashboard)>header{grid-column:1/-1}
+ main:has(>.career-dashboard)>.logo{grid-column:1;grid-row:2}
+ main:has(>.career-dashboard)>.practice-entry{grid-column:2;grid-row:2;justify-content:flex-start}
+ main:has(>.career-dashboard)>.account{grid-column:3;grid-row:2;margin:0;justify-content:flex-end;max-width:390px}
+ main:has(>.career-dashboard)>.career-dashboard{grid-column:1/-1}
+ .career-dashboard-layout{grid-template-columns:clamp(180px,18vw,230px) minmax(0,1fr);gap:20px}
+ .career-sidebar{position:sticky;top:12px;padding:12px;background:#0c2033;border:1px solid #36536a;border-radius:12px}
+ .career-navigation{grid-template-columns:minmax(0,1fr);gap:6px}
+ .career-navigation button{padding:13px 12px}
+}
+@media(min-width:1060px){.career-pane{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.career-workspace,.career-athlete-dashboard{gap:16px}}
+@media(max-width:420px){.career-header-stats{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.career-header-stats>div{padding:10px}.career-dashboard-heading{gap:10px}.career-navigation button{font-size:13px;padding:10px}}
+.career-dashboard section{grid-template-columns:minmax(0,1fr)}
+.career-dashboard section.career-panel>button:first-child,.career-dashboard .career-pane>.career-panel>button:first-child{width:100%;text-align:left}
+.career-dashboard .career-pane>details:not(.career-panel){padding:12px;background:#10283e;border:1px solid #36536a;border-radius:12px}
+.career-dashboard details>summary{cursor:pointer}
+/* Compact the game chrome so management starts near the top of the screen. */
+@media(max-width:759px){
+ main:has(>.career-dashboard){display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center}
+ main:has(>.career-dashboard)>header{grid-column:1/-1}
+ main:has(>.career-dashboard)>.logo{grid-column:1;grid-row:2;width:54px;height:54px}
+ main:has(>.career-dashboard)>.practice-entry{grid-column:2;grid-row:2;justify-content:flex-start}
+ main:has(>.career-dashboard)>.account{grid-column:1/-1;grid-row:3;margin:0;justify-content:flex-end}
+ main:has(>.career-dashboard)>.career-dashboard{grid-column:1/-1}
+ .career-dashboard-heading{padding-top:10px}
+}
+@media(min-width:1100px){
+ main:has(>.career-dashboard){grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:8px 14px}
+ main:has(>.career-dashboard)>header{display:contents}
+ main:has(>.career-dashboard)>header>span{grid-column:2;grid-row:1;text-align:left}
+ main:has(>.career-dashboard)>header>button{grid-column:5;grid-row:1}
+ main:has(>.career-dashboard)>.logo{grid-column:1;grid-row:1}
+ main:has(>.career-dashboard)>.practice-entry{grid-column:3;grid-row:1}
+ main:has(>.career-dashboard)>.account{grid-column:4;grid-row:1}
+ .career-dashboard-heading{padding-top:10px}
+}

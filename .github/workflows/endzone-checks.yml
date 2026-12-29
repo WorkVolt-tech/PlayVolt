@@ -50,6 +50,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
         run: node tests/career-inbox-browser.mjs
+      - name: Career management dashboard responsive browser fixture
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 3
+        run: node tests/career-dashboard-browser.mjs
       - name: League schedule and standings browser fixture
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
