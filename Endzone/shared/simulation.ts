@@ -413,6 +413,32 @@ export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=
  else{carrier.vx*=.72;carrier.vy*=.72;defender.vx*=.25;defender.vy*=.25;}
  return made;
 }
+/**
+ * Step 127 (owner report 2026-12-29: "the players were nowhere near my player and he still got tackled"): a made tackle
+ * is finished by contact. The carrier used to drop on the tick the defender launched, up to 3 yd away, and the diver
+ * slid in afterwards (on kick returns never). Now he stays on his feet and covers his last yards to `toX` while the
+ * defender closes the gap, and goes down when he is reached (DIVE_CONTACT). The others run out their stride.
+ * The tackle roll and the spot are decided before; this only plays them out. `record` stores one frame per tick.
+ */
+export function wrapUp(carrier:Athlete,tackler:Athlete,toX:number,players:readonly Athlete[],record:()=>void){
+ const from={x:carrier.x,y:carrier.y},start={x:tackler.x,y:tackler.y},to={x:toX,y:carrier.y},gap=dist(start,to);
+ const n=gap<=DIVE_CONTACT+(tackler.contactPose==='dive'?0:.25)?0:Math.min(DIVE_SLIDE_FRAMES,Math.max(1,Math.ceil((gap-DIVE_CONTACT)/.9)));
+ if(!n){carrier.x=toX;return;}
+ const reached={x:to.x+(start.x-to.x)/gap*DIVE_CONTACT,y:to.y+(start.y-to.y)/gap*DIVE_CONTACT};
+ // A man already diving forward is on his way down by himself.
+ const upright=!forwardDiving(carrier);
+ if(upright){delete carrier.contactPose;delete carrier.contactTarget;carrier.vx=(toX-from.x)/(n*TICK_SECONDS);}
+ for(let k=1;k<=n;k++){
+  const u=k/n;carrier.x=from.x+(to.x-from.x)*(1-(1-u)**2); // he slows down as he is caught
+  tackler.x=start.x+(reached.x-start.x)*u;tackler.y=start.y+(reached.y-start.y)*u;
+  for(const p of players)if(p!==carrier&&p!==tackler){
+   p.vx*=.8;p.vy*=.8;const next={x:clamp(p.x+p.vx*TICK_SECONDS,-10,110),y:clamp(p.y+p.vy*TICK_SECONDS,-.25,FIELD_WIDTH+.25)};
+   if(players.every(q=>q===p||dist(q,next)>=1.08||dist(q,next)>=dist(q,p))){p.x=next.x;p.y=next.y;}
+  }
+  if(k===n){carrier.vx=0;carrier.contactPose='down';carrier.contactTarget=tackler.id;}
+  record();
+ }
+}
 // Contextual moves are attempted only at genuine tackle range. No position
 // teleportation or immunity; the defender still gets a bounded tackle roll.
 export type MoveMemory=Map<string,{until:number;attempts:number}>;
@@ -491,6 +517,11 @@ export function moveFumbleRisk(carrier:Athlete,move:ReturnType<typeof chooseCarr
  */
 export function fallForward(carrier:Athlete,tackler:Athlete,forward:number){
  return clamp(.3+Math.max(0,carrier.vx*forward)*.12+(carrier.rating.strength-tackler.rating.strength)*.015,0,2);
+}
+/** Where a tackled carrier comes down after falling forward: never in the end zone he is running to. */
+export function fallSpot(carrier:Athlete,tackler:Athlete,forward:number){
+ const fall=fallForward(carrier,tackler,forward);
+ return forward>0?Math.min(99.5,Math.max(carrier.x,carrier.x+fall)):Math.max(.5,Math.min(carrier.x,carrier.x-fall));
 }
 export function fumbleChance(carrier:Athlete,defender:Athlete,dive=false){
  return clamp(.008+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.0002+(dive?.003:0)-matchSkillRank(carrier.rating.skills,'Iron Grip')*.0015,.002,.03);
@@ -723,6 +754,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
   p.ballPose=pose;p.ballPoseUntil=tick+duration;p.ballPoseAngle=Math.atan2(target.y-p.y,target.x-p.x)*180/Math.PI;
  };
  const frame=()=>{const f:Frame={tick,players:players.map(({rating:_,...p})=>({...p})),ball:{...ball}};if(frames.at(-1)?.tick===tick)frames[frames.length-1]=f;else frames.push(f);};
+ const closeIn=(carrier:Athlete,q:Athlete,toX:number)=>wrapUp(carrier,q,toX,players,()=>{tick++;attach();frame();});
  const attach=()=>{if(holder)ball={x:holder.x,y:holder.y,holder:holder.id,flight:false,height:holder.elevation??0}};
  // Step 74: the whistle came before the snap (false start, offside, delay of game): no play, no time off, nothing to
  // decline. The flinch/whistle frames advance the tick, so tick===0 alone used to miss these and offered a phantom decline.
@@ -1298,16 +1330,14 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
          }
          if(!made){tackleCooldown.set(q.id,tick+(reach==='dive'?10:6));frame();}
          if(tick<=MAX_TICKS-4&&carrier.x>0&&carrier.x<100&&carrier.y>0&&carrier.y<FIELD_WIDTH&&random()<((made?fumbleChance(carrier,q,reach==='dive'):reach==='normal'?stripChance(carrier,q):0)+moveFumbleRisk(carrier,move))){
-           clearAirborne(carrier);cancelForwardDive(carrier);if(!made){q.contactPose='strip';carrier.contactPose='stumble';recordContact(carrier,q,.75);}
+           clearAirborne(carrier);cancelForwardDive(carrier);if(made)closeIn(carrier,q,carrier.x);if(!made){q.contactPose='strip';carrier.contactPose='stumble';recordContact(carrier,q,.75);}
            loose={vx:(random()-.5)*8,vy:(random()-.5)*8,start:tick,team:carrier.team,originX:carrier.x};holder=null;ball={x:carrier.x,y:carrier.y,holder:null,flight:false,loose:true};emit('fumble',carrier);frame();break;
          }
          if(made){
            const kind=(carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&passing&&!attempted?'sack':'tackle';
            // Step 58: forward progress — a tackled carrier falls forward (never into the end zone).
-           if(kind==='tackle'&&!forwardDiving(carrier)){const goal=forward>0?99.5:.5;carrier.x=forward>0?Math.min(goal,Math.max(carrier.x,carrier.x+fallForward(carrier,q,forward))):Math.max(goal,Math.min(carrier.x,carrier.x-fallForward(carrier,q,forward)));}
-           // Step 70: a diving tackler finishes the lunge — he slides into the carrier over a few frames (≤ 0.9 yd each)
-           // instead of being left frozen up to 3 yd short when the whistle goes.
-           if(reach==='dive')for(let k=0;k<DIVE_SLIDE_FRAMES&&dist(q,carrier)>DIVE_CONTACT;k++){const g=dist(q,carrier),s=Math.min(.9,g-DIVE_CONTACT);q.x+=(carrier.x-q.x)/g*s;q.y+=(carrier.y-q.y)/g*s;tick++;attach();frame();}
+           // Step 70/127: the tackler reaches him, then he goes down.
+           closeIn(carrier,q,kind==='tackle'&&!forwardDiving(carrier)?fallSpot(carrier,q,forward):carrier.x);
            return finish(kind,carrier);
          }
        }

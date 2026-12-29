@@ -40,6 +40,7 @@ Read AGENTS.md and repository AGENTS.md before proceeding. Owner wants concise u
 - Step 124: shared 14-day game year (aging, league season closing, computer teams age) and the Career connection fix (`redirect:'manual'`). Migration database/game-year-staging.sql — applied live 2026-12-29 (`endzone_game_year`). Year 1 opens on the first runner run after the deploy. After the deploy, check that the live logs show `endzone_runtime` calls every 5 minutes.
 - Step 125: Career replay no longer restarts on every poll; Auto coach switch in Career. Client and room Worker, no database change.
 - Step 126: jersey, helmet and pants are the team's (`TEAM_UNIFORM`, src/fieldScene.ts), never the athlete's own gear colour. Client only. Franchise branding colours are not used in matches yet (the locked match snapshot does not carry them).
+- Step 127: a carrier goes down only when the tackler reaches him (`wrapUp`, shared/simulation.ts), returns included. Engine change: page and room Worker, no database change.
 
 ## Historical initial state
 - Existing React/Vite shell, EN/FR, shared login, career UI and SQL migration.

@@ -482,3 +482,6 @@
 
 ## Step 126 — team uniforms
 - Fixed: both teams could wear the same jersey colour during a play and change back in the huddle. Home is always blue, away always red, helmets included. Players keep their own gloves, cleats, visor, pads and skin tone between plays.
+
+## Step 127 — tackles that reach
+- A ball carrier stays on his feet until the tackler actually gets to him, on normal plays and on kick returns. Before, he could drop with the nearest defender up to 3 yards away. Tackle chances are unchanged.

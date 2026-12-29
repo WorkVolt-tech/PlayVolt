@@ -1,6 +1,6 @@
 import {matchSkillRank} from './athleteSkills';
 import {direction,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
-import {availableDefenses,isOffenseFormation,autoFormation,shedHash,type OffenseFormation,formation,step,breakawayScale,rng,blockAssignments,contestBlock,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete,defensePackage,isDefensePackage,packageAllowed,type DefensePackage} from './simulation';
+import {availableDefenses,isOffenseFormation,autoFormation,shedHash,type OffenseFormation,formation,step,breakawayScale,rng,blockAssignments,contestBlock,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,wrapUp,fallSpot,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete,defensePackage,isDefensePackage,packageAllowed,type DefensePackage} from './simulation';
 /** Step 92: the extra point's line of scrimmage, yards from the goal line. */
 export const PAT_LINE=15;
 export type Attack='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'hook-lateral'|'wildcat'|'statue-of-liberty'|'fake-punt'|'fake-field-goal'|'punt'|'field-goal'|'kickoff'|'onside-kick'|'extra-point'|'two-point';
@@ -301,10 +301,12 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
       if(move){applyCarrierMove(carrier,tackler,move,made,tick,forward);events.push({tick,kind:move.kind,player:carrier.id,spot:clamp(ball.x,0,100),moveSucceeded:!made});}
       record(tackler,carrier,made?.9:.65);
       if(tick<=limit-8&&carrier.x>0&&carrier.x<100&&random()<((made?fumbleChance(carrier,tackler,dive):dive?0:stripChance(carrier,tackler))+moveFumbleRisk(carrier,move))){
+       if(made)wrapUp(carrier,tackler,carrier.x,players,()=>{tick++;attachCarrier();frame();});
        clearAirborne(carrier);dropped={vx:(random()-.5)*6,vy:(random()-.5)*6,start:tick,team:carrier.team,originX:ball.x};
        ball={x:ball.x,y:ball.y,holder:null,flight:false,loose:true};emit('fumble',carrier.id);frame();continue;
       }
-      if(made)return downed();
+      // Step 127: the tackler reaches him, then he goes down (never out of his own end zone, never into the other one).
+      if(made){wrapUp(carrier,tackler,(carrier.x-retreatGoal)*forward<=0?carrier.x:fallSpot(carrier,tackler,forward),players,()=>{tick++;attachCarrier();frame();});return downed();}
       tackleCooldown.set(tackler.id,tick+(dive?10:6));frame();
      }
      if(tick%2===0)frame();
@@ -344,6 +346,8 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
  const resultAt=(spot:number,elapsed:number,kickingRecovery=false,fumbleBoundary?:FumbleBoundary):Result=>({kind:kickoff?'kickoff':'punt',spot:clamp(spot,0,100),elapsed,...(kickingRecovery?{kickingRecovery:true}:{}),...(fumbleBoundary?{fumbleBoundary}:{})});
  type LooseKick={vx:number;vy:number;start:number;muff:boolean;originX:number;untouched?:boolean};
  const looseState:{current:LooseKick|null}={current:null};
+ /** Step 127: the tackler reaches the returner, then he goes down. */
+ const reachReturner=(q:Athlete,toX:number)=>wrapUp(returner,q,toX,players,()=>{tick++;ball={x:returner.x,y:returner.y,holder:returner.id,flight:false,height:returner.elevation??0};frame();});
  const drop=(muff:boolean)=>{clearAirborne(returner);looseState.current={vx:(random()-.5)*6,vy:(random()-.5)*6,start:tick,muff,originX:ball.x};ball={x:ball.x,y:ball.y,holder:null,flight:false,loose:true};emit('fumble',returner.id);frame();};
  // Preserve actual landing coordinates in the replay. A kick downed in the
  // receiving end zone is a touchback in our traditional preview rules; only
@@ -422,8 +426,8 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   if((returner.x-(100-goal))*(-d)>=0)return finish('touchdown',resultAt(100-goal,elapsed),returner.id);
   const tackler=[...coverage,kicker].find(p=>!engaged.has(p.id)&&(tackleCooldown.get(p.id)??0)<=tick&&tackleReach(returner,p)!==null);
   if(tackler){const dive=tackleReach(returner,tackler)==='dive';const move=chooseCarrierMove(returner,tackler,tick,-d,moveMemory,moveRandom,dive);const made=attemptTackle(returner,tackler,random(),dive,move?.modifier??0);if(move){applyCarrierMove(returner,tackler,move,made,tick,-d);events.push({tick,kind:move.kind,player:returner.id,spot:clamp(ball.x,0,100),moveSucceeded:!made});}record(tackler,returner,made?.9:.65);
-   if(tick<=flightEnd+120&&returner.x>0&&returner.x<100&&returner.y>0&&returner.y<FIELD_WIDTH&&random()<((made?fumbleChance(returner,tackler,dive):dive?0:stripChance(returner,tackler))+moveFumbleRisk(returner,move))){if(!made)tackler.contactPose='strip';drop(false);continue;}
-   if(made)return finish('tackle',resultAt(ball.x,elapsed),returner.id);tackleCooldown.set(tackler.id,tick+(dive?10:6));frame();}
+   if(tick<=flightEnd+120&&returner.x>0&&returner.x<100&&returner.y>0&&returner.y<FIELD_WIDTH&&random()<((made?fumbleChance(returner,tackler,dive):dive?0:stripChance(returner,tackler))+moveFumbleRisk(returner,move))){if(made)reachReturner(tackler,returner.x);else tackler.contactPose='strip';drop(false);continue;}
+   if(made){reachReturner(tackler,fallSpot(returner,tackler,-d));return finish('tackle',resultAt(ball.x,Math.ceil((tick-flightEnd)*TICK_SECONDS)),returner.id);}tackleCooldown.set(tackler.id,tick+(dive?10:6));frame();}
   if(returner.y<=0||returner.y>=FIELD_WIDTH)return finish('out-of-bounds',resultAt(ball.x,elapsed),returner.id);
   if(tick%2===0&&frames.at(-1)?.tick!==tick)frame();
  }
