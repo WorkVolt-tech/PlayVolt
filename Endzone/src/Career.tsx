@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {db} from './db';
 import {CareerInbox} from './CareerInbox';
 import {LeagueOverview} from './LeagueOverview';
+import {GameYear} from './GameYear';
 import {CoachRoadmap} from './CoachRoadmap';
 import {CoachAllocation} from './CoachAllocation';
 import {StaffManagement} from './StaffManagement';
@@ -76,6 +77,7 @@ export function Career({lang,userId,onMatch}:{lang:'en'|'fr';userId:string;onMat
  const money=(c:number)=>new Intl.NumberFormat(fr?'fr-CA':'en-CA',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(c/100);
  if(!ready)return <><p role="status">{error?(fr?'Données indisponibles.':'Career data unavailable.'):(fr?'Chargement…':'Loading career…')}</p>{error&&<button onClick={()=>setReload(n=>n+1)}>{fr?'Réessayer':'Retry'}</button>}</>;
  return <><h1>{fr?'Votre carrière':'Your career'}</h1><p>{fr?'Aperçu de développement • monnaie virtuelle':'Development preview • virtual currency'}</p>
+ {role&&<GameYear key={'year-'+userId} lang={lang}/>}
  {role&&<CareerInbox key={'career-inbox-'+userId} lang={lang}/>}
  {role&&<LeagueOverview key={'league-'+userId} lang={lang} onPlay={role==='coach'?onMatch:undefined}/>}
  {!role&&<section><button className="career" aria-pressed={choice==='coach'} onClick={()=>setChoice('coach')}><strong>{fr?'Entraîneur':'Coach'}</strong>{fr?'Une franchise':'One franchise'}</button><button className="career" aria-pressed={choice==='athlete'} onClick={()=>setChoice('athlete')}><strong>{fr?'Athlète':'Athlete'}</strong>{fr?'Jusqu’à trois joueurs':'Up to three players'}</button></section>}

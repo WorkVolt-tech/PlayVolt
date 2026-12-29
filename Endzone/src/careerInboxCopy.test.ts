@@ -5,6 +5,7 @@ import talkSql from '../database/post-match-talks-staging.sql?raw';
 import practiceSql from '../database/team-practice-staging.sql?raw';
 import partWaysSql from '../database/part-ways-staging.sql?raw';
 import draftSql from '../database/season-draft-staging.sql?raw';
+import yearSql from '../database/game-year-staging.sql?raw';
 import {describe,expect,it} from 'vitest';
 import {NOTICE_KINDS,describeNotice,validInbox,type Notice} from './careerInboxCopy';
 
@@ -12,7 +13,7 @@ const notice=(kind:string,payload:Record<string,unknown>={}):Notice=>({id:'n',ki
 
 describe('career inbox copy',()=>{
  it('covers exactly the kinds the database may emit',()=>{
-  const sql=baseSql+'\n'+sponsorSql+'\n'+leagueSql+'\n'+talkSql+'\n'+practiceSql+'\n'+partWaysSql+'\n'+draftSql;
+  const sql=baseSql+'\n'+sponsorSql+'\n'+leagueSql+'\n'+talkSql+'\n'+practiceSql+'\n'+partWaysSql+'\n'+draftSql+'\n'+yearSql;
   const last=[...sql.matchAll(/kind_check check\(kind in\(([^)]*)\)\)|kind text not null check\(kind in\(([^)]*)\)\)/g)].pop();
   const kinds=[...(last![1]??last![2]).matchAll(/'([a-z_]+)'/g)].map(m=>m[1]).sort();
   expect([...NOTICE_KINDS].sort()).toEqual(kinds);
@@ -76,6 +77,8 @@ describe('athlete league notices',()=>{
   expect(describeNotice(notice('playing_time_complaint',{name:'J. Doe',position:'WR'}),'fr').title).toBe('Plainte sur le temps de jeu');
  });
  it('Step 110: ZoneBowl notices',()=>{
+  expect(describeNotice(notice('new_year',{year:3,declining:['A B'],retiring:['C','D','E','F','G','H','I']}),'en')).toEqual({title:'New game year: 3',detail:'Every player is a year older · Starting to decline at 35: A B · Want to retire: C, D, E, F, G and 2 more'});
+  expect(describeNotice(notice('new_year',{year:1,declining:[],retiring:[]}),'fr').detail).toBe('Une année dure 14 jours. Tous les joueurs vieillissent d’un an à la fin.');
   expect(describeNotice(notice('draft_open',{league:'Elite',pick:8}),'en')).toEqual({title:'Draft: you’re on the clock',detail:'Elite league · pick #8'});
   expect(describeNotice(notice('draft_open',{league:'Elite',pick:8}),'fr')).toEqual({title:'Repêchage : à vous de choisir',detail:'Ligue Elite · choix nº 8'});
   expect(describeNotice(notice('league_champion',{league:'ZoneBowl',zonebowl:true,champion:'Team B',won:true}),'en')).toEqual({title:'ZoneBowl champions! 🏆',detail:'Champion: Team B'});

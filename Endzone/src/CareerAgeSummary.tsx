@@ -14,5 +14,5 @@ export function CareerAgeSummary({lang,slot,position,ai=false,refreshKey=0}:{lan
  if(!snapshot)return null;
  const profile=ageProfile(snapshot.age,position);
  const labels={rookie:fr?'Jeune talent':'Young talent',earlyPrime:fr?'Début de l’apogée':'Early prime',establishedVeteran:fr?'Vétéran confirmé':'Established veteran',decline:fr?'Fin de carrière':'Late career',retirementWindow:fr?'Âge de retraite':'Retirement window',extendedCareer:fr?'Carrière prolongée':'Extended career'};
- return <small style={{display:'block'}}>{snapshot.age} {fr?'ans':'years old'} · {labels[profile.phase]} · {fr?'Année mondiale':'World year'} {snapshot.worldYear}</small>;
+ return <small style={{display:'block'}}>{snapshot.age} {fr?'ans':'years old'} · {labels[profile.phase]} · {fr?'Année de jeu':'Game year'} {snapshot.worldYear}</small>;
 }

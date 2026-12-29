@@ -469,3 +469,9 @@
 
 ## Step 123 — healed players return
 - An injured player is available again once his injury has run its course; before, a moderate or serious injury kept him out for good. Coach, computer and ZoneBowl matches. Migration `database/injury-clearance-staging.sql`.
+
+## Step 124 — the game year
+- A game year lasts 14 real days for everyone. When it ends every player is a year older, computer teams included; the Career page shows the days left and the inbox names who starts to decline or wants to retire.
+- Coach-vs-coach leagues close by themselves: salaries paid, contracts counted down. A team short of cash pays real athletes first and shares the rest equally among its computer players.
+- Leagues need at least 8 hours per round before the year ends. Scouted players aged 24 or more can be signed.
+- Career matches and the background runner can reach the database again. Migration `database/game-year-staging.sql`.

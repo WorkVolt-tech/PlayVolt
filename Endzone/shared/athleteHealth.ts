@@ -88,8 +88,9 @@ export function finishCareerSeason(a:CareerAge,ordinal:number):CareerAge{
  if(ordinal!==a.lastSeason+1)throw Error('SEASON_GAP');
  return {age:a.age+1,seasons:a.seasons+1,lastSeason:ordinal};
 }
+// A scouted veteran's debut year can lie before year 1 (Step 124).
 export function ageAtWorldYear(debutAge:number,debutYear:number,currentYear:number){
- if(!Number.isSafeInteger(debutAge)||debutAge<ROOKIE_AGE_MIN||debutAge>ROOKIE_AGE_MAX||!Number.isSafeInteger(debutYear)||debutYear<1||!Number.isSafeInteger(currentYear)||currentYear<debutYear||!Number.isSafeInteger(debutAge+currentYear-debutYear))throw Error('INVALID_CAREER_YEAR');
+ if(!Number.isSafeInteger(debutAge)||debutAge<ROOKIE_AGE_MIN||debutAge>ROOKIE_AGE_MAX||!Number.isSafeInteger(debutYear)||debutYear<=-60||!Number.isSafeInteger(currentYear)||currentYear<debutYear||!Number.isSafeInteger(debutAge+currentYear-debutYear))throw Error('INVALID_CAREER_YEAR');
  return debutAge+currentYear-debutYear;
 }
 export type AgingContext={durability?:number;conditioning?:number;injuryHistory?:number};

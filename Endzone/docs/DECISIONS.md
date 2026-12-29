@@ -65,3 +65,5 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 | 2026-12-28 | Owner | Career matches use the running clock with fatigue x1.18 and the lower injury count; punters' 5-play rule handled separately ("Push it as tested"). | AGENTS.md Step 121 |
 | 2026-12-28 | Owner | Any play counts as playing, for every position (was 5 plays); database migration `endzone_playing_minimum` approved ("Apply and push"). | AGENTS.md Step 122 |
 | 2026-12-29 | Owner | An injury clears by itself in the match that ends its countdown; no separate medical step ("Fix injuries"); database migration `endzone_injury_clearance` approved ("Apply and push"). | AGENTS.md Step 123 |
+| 2026-12-29 | Owner | One shared game year of 14 real days, on a fixed calendar ("Build it with a 14-day year"). | AGENTS.md Step 124 |
+| 2026-12-29 | Agent | Step 124: a team that cannot pay everyone pays real athletes first, then computer players an equal part, no debt; leagues need 8 hours per round; a stuck league holds the year 3 days at most; an outage never costs more than one year. | AGENTS.md Step 124 |

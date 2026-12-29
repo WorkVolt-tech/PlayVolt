@@ -44,7 +44,7 @@ Measured with `realismReport(120)`; each row's score is how far it sits outside 
 
 ## Known risks
 
-- Private (coach-vs-coach) league seasons never roll over automatically: `endzone_rollover_league_season` is only called by tests. After a league season ends, its teams can't start another league (PREVIOUS_ROLLOVER_REQUIRED) and can't sign scouted or drafted players (SEASON_IN_PROGRESS). No live league exists yet (2026-12-28). Needs a decision on insolvency (rollover fails if a team can't pay) before wiring it into the league runner. ZoneBowl seasons are not affected.
+- Step 124 closes private league seasons automatically and settles insolvency (athletes first, computer players share the rest). Applied live 2026-12-29.
 
 - The engine is sensitive: small pursuit or tackle changes swing whole play/defense pairs (see the reverted attempts in AGENTS.md Steps 57–81). Always run the full realism report and the golden fingerprints before committing engine changes.
 - Preview Worker deploys are automatic after green checks (CI job `deploy-preview-workers`, standing owner approval 2026-12-27) (`CLOUDFLARE_API_TOKEN` repository secret added 2026-12-27; token set to expire, renew it in Cloudflare and GitHub when it does). The dashboard upload is blocked by Cloudflare's firewall.

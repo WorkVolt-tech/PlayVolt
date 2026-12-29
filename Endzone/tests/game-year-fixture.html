@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Game year fixture</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {GameYear} from '../src/GameYear.tsx';import {CareerInbox} from '../src/CareerInbox.tsx';import {db} from '../src/db.ts';
+const q=new URLSearchParams(location.search),left=Number(q.get('left')??'9'),lang=q.get('lang')==='fr'?'fr':'en',at=new Date().toISOString();
+const item={id:'n1',kind:'new_year',payload:{year:3,endsAt:at,declining:['Marcus Bell'],retiring:['Tom Alvarez','Joe Kerr']},createdAt:at,readAt:null};
+db.rpc=async(name)=>name==='endzone_game_year'&&!q.has('missing')?{data:{year:3,startsAt:at,endsAt:new Date(Date.now()+left*86400000-60000).toISOString()},error:null}:name==='endzone_career_inbox'?{data:{items:[item],unreadCount:1,hasMore:false},error:null}:{data:null,error:{code:'PGRST202',message:'missing'}};
+createRoot(document.getElementById('root')).render(React.createElement(React.Fragment,null,React.createElement(GameYear,{lang}),React.createElement(CareerInbox,{lang})));
+</script></body></html>

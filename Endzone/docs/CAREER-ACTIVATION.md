@@ -121,3 +121,5 @@ Run `playing-minimum-staging.sql` last, then `database/tests/playing-minimum.sql
 
 ## Healed players return (Step 123)
 Run `injury-clearance-staging.sql` last, then `database/tests/injury-clearance.sql`. Adds one private function and replaces two. No server deploy is needed.
+
+After injury-clearance-staging.sql, run game-year-staging.sql and database/tests/game-year.sql (Step 124; the test needs a database without a used game year). The first runner call afterwards opens year 1.

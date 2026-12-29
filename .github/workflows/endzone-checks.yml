@@ -78,6 +78,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
         run: node tests/growth-boost-browser.mjs
+      - name: Game year browser fixture
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 3
+        run: node tests/game-year-browser.mjs
       - name: Release player browser fixture
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 3
@@ -382,6 +386,8 @@ jobs:
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/playing-minimum.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/injury-clearance-staging.sql
           psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/injury-clearance.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/game-year-staging.sql
+          psql -h localhost -U postgres -d endzone_ci -v ON_ERROR_STOP=1 -f Endzone/database/tests/game-year.sql
 
       - uses: actions/setup-node@v4
         with:
@@ -397,6 +403,16 @@ jobs:
           npm install --no-audit --no-fund
           ./node_modules/.bin/esbuild tests/coach-match.ts --bundle --platform=node --format=esm --outfile=/tmp/coach-match.mjs
           node /tmp/coach-match.mjs endzone_coach 4 3
+      - name: Two league years with nobody online (runner, bridge, matches, salaries, new year)
+        working-directory: Endzone
+        env:
+          PGPASSWORD: endzone_ci_only
+          PGHOST: localhost
+          PGUSER: postgres
+        run: |
+          psql -d postgres -v ON_ERROR_STOP=1 -c 'create database endzone_year template endzone_ci'
+          ./node_modules/.bin/esbuild tests/game-year.ts --bundle --platform=node --format=esm --outfile=/tmp/game-year.mjs
+          node /tmp/game-year.mjs endzone_year 2
       - name: Computer match round trip (database snapshot -> server engine -> database settlement)
         working-directory: Endzone
         env:

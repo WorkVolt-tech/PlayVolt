@@ -116,7 +116,7 @@ const ERRORS:Record<string,[string,string]>={
  LEAGUE_TOO_SMALL:['Need at least 2 teams.','Il faut au moins 2 équipes.'],
  LEAGUE_STARTED:['The season has started; you can’t leave now.','La saison a commencé; impossible de quitter.'],
  WORLD_YEAR_NOT_OPEN:['The league year is closed. Try again when the new year opens.','L’année de ligue est fermée. Réessayez à l’ouverture de la nouvelle année.'],
- SEASON_WINDOW_TOO_SHORT:['Not enough time left this year for that schedule. Try single round robin or fewer teams.','Pas assez de temps cette année pour ce calendrier. Essayez un seul aller ou moins d’équipes.'],
+ SEASON_WINDOW_TOO_SHORT:['Not enough time left in this game year for that schedule. Play each team once, use fewer teams, or start when the new year opens.','Pas assez de temps dans cette année de jeu pour ce calendrier. Choisissez un seul affrontement, moins d’équipes, ou attendez la nouvelle année.'],
  TEAM_WORLD_YEAR_ALREADY_USED:['A team already played a season this year.','Une équipe a déjà joué une saison cette année.'],
  TEAM_SEASON_ACTIVE:['A team is still in an unfinished season.','Une équipe est encore dans une saison non terminée.'],
  INVALID_LEAGUE:['Name must be 3–40 characters.','Le nom doit compter de 3 à 40 caractères.'],

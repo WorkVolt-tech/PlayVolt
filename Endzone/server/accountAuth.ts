@@ -5,7 +5,7 @@ export const accountEnabled=(env:AccountEnv)=>Boolean(env.ENDZONE_AUTH_PUBLIC_KE
 export async function verifiedAccount(jwt:string,env:AccountEnv,fetcher:typeof fetch=fetch):Promise<string|null>{
  if(!accountEnabled(env)||jwt.length>8192||!/^[-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+$/.test(jwt))return null;
  try{
-  const response=await fetcher(AUTH_URL,{headers:{Authorization:'Bearer '+jwt,apikey:env.ENDZONE_AUTH_PUBLIC_KEY!},redirect:'error',signal:AbortSignal.timeout(5000)});
+  const response=await fetcher(AUTH_URL,{headers:{Authorization:'Bearer '+jwt,apikey:env.ENDZONE_AUTH_PUBLIC_KEY!},redirect:'manual',signal:AbortSignal.timeout(5000)});
   if(!response.ok)return null;
   const user=await response.json() as {id?:unknown;is_anonymous?:unknown;role?:unknown};
   return typeof user.id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(user.id)&&user.is_anonymous!==true&&user.role==='authenticated'?user.id.toLowerCase():null;

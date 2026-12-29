@@ -33,7 +33,7 @@ export async function careerBridge(req:Request,env:BridgeEnv,fetcher:typeof fetc
    rpc=url.pathname==='/prepare'?'endzone_runtime_prepare':'endzone_runtime_ack';args={p_match:input.p_match,p_coach:input.p_coach};
   }
   const key=env.ENDZONE_DB_SERVICE_KEY;
-  const r=await fetcher(endpoint+rpc,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(args),redirect:'error',signal:AbortSignal.timeout(15000)});
+  const r=await fetcher(endpoint+rpc,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(args),redirect:'manual',signal:AbortSignal.timeout(15000)});
   if(!r.ok){
    const detail=await r.json().catch(()=>null) as {message?:string}|null;
    const known=['MATCH_REQUIRED','MATCH_NOT_ACCEPTED','INVITATION_CLOSED','MATCH_CLOSED','ROSTER_LOCKED','MATCH_ALREADY_ACCEPTED','MATCH_NOT_PREPARED','MATCH_NOT_INITIALIZED'];

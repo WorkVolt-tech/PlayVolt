@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {careerBridge} from './careerDbBridge';
 import {CareerDbClient} from './careerDbClient';
+import {verifiedAccount} from './accountAuth';
 const id='10000000-0000-4000-8000-000000000100',coach='10000000-0000-4000-8000-000000000001',away='10000000-0000-4000-8000-000000000002';
 describe('isolated career database bridge',()=>{
  it('forwards only fixed RPC names and server credentials, never caller-supplied keys',async()=>{
@@ -18,6 +19,17 @@ describe('isolated career database bridge',()=>{
  it('does not expose raw database errors',async()=>{
   const r=await careerBridge(new Request('https://endzone-db.internal/prepare',{method:'POST',body:JSON.stringify({p_match:id,p_coach:coach})}),{ENDZONE_DB_SERVICE_KEY:'server-only'},async()=>Response.json({message:'private detail',hint:'secret'}, {status:400}));
   expect(r.status).toBe(503);expect(await r.json()).toEqual({error:'BRIDGE_UNAVAILABLE'});
+ });
+});
+
+describe('Cloudflare runtime limits',()=>{
+ // Cloudflare throws on redirect:'error' before sending anything, which silently cut Career off from the database.
+ it('never follows a redirect with the credentials and only uses options the runtime accepts',async()=>{
+  const seen:unknown[]=[];const fetcher:typeof fetch=async(_u,init)=>{seen.push(init?.redirect);return new Response(null,{status:302,headers:{location:'https://example.com/'}});};
+  const r=await careerBridge(new Request('https://endzone-db.internal/league-advance',{method:'POST',body:'{"p_limit":1}'}),{ENDZONE_DB_SERVICE_KEY:'server-only'},fetcher);
+  expect(r.status).toBe(503);
+  expect(await verifiedAccount('a.b.c',{ENDZONE_ACCOUNT_KEY:'a'.repeat(64),ENDZONE_AUTH_PUBLIC_KEY:'k'},fetcher)).toBeNull();
+  expect(seen).toEqual(['manual','manual']);
  });
 });
 
