@@ -40,8 +40,17 @@ export function matchToTargets(from:Frame,to:Frame):Frame{
  const id=(x:string)=>rename.get(x)??x;
  return {...from,players:from.players.map(p=>({...p,id:id(p.id)})),ball:{...from.ball,holder:from.ball.holder?id(from.ball.holder):from.ball.holder}};
 }
+/**
+ * Step 126: a formation between plays knows positions, not athletes, so it has no gear or skin tone. The men walking
+ * there keep their own look (it used to change in the huddle and again at the next snap).
+ */
+function keepLooks(from:Frame,to:Frame):Frame{
+ const looks=new Map(from.players.map(p=>[p.id,p]));
+ return {...to,players:to.players.map(q=>{const p=looks.get(q.id);return q.appearance||!p?.appearance||p.team!==q.team?q:{...q,appearance:p.appearance};})};
+}
 export function planReset(from:Frame,to:Frame,opts:{huddle:boolean;minSeconds?:number;maxSeconds?:number;getUp?:boolean}):ResetPlan{
  from=matchToTargets(from,to);
+ to=keepLooks(from,to);
  const MINS=opts.minSeconds??RESET_MIN_SECONDS,MAXS=opts.maxSeconds??RESET_MAX_SECONDS;
  const offense=offenseOf(to);
  let huddle:ResetPlan['huddle']=null;
@@ -102,7 +111,7 @@ export function sampleReset(plan:ResetPlan,seconds:number,tick:number):Frame{
   }
   // Step 101: a substitution (the defense changing package) swaps the player in that slot halfway through the walk.
   const next=s>=plan.duration/2?plan.to.players.find(q=>q.id===fp.id):undefined;
-  const swap=next&&(next.role!==fp.role||next.appearance!==fp.appearance)?{role:next.role,appearance:next.appearance}:{role:fp.role};
+  const swap=next&&(next.role!==fp.role||next.appearance!==fp.appearance)?{role:next.role,appearance:next.appearance}:{role:fp.role,...(fp.appearance?{appearance:fp.appearance}:{})};
   return {...clean({...pl.base}),team:fp.team,...swap,x,y,vx,vy};
  });
  const b=Math.min(1,smooth(s/plan.ballSpotBy)),from=plan.from.ball,to=plan.to.ball;

@@ -479,3 +479,6 @@
 ## Step 125 — Career match screen
 - Fixed: plays no longer jump back and replay over and over in Career matches.
 - New: Auto coach switch in Career. On, the coach AI calls your plays 8 seconds after each play ends; off, you call them.
+
+## Step 126 — team uniforms
+- Fixed: both teams could wear the same jersey colour during a play and change back in the huddle. Home is always blue, away always red, helmets included. Players keep their own gloves, cleats, visor, pads and skin tone between plays.

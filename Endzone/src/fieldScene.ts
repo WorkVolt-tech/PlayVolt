@@ -15,6 +15,16 @@ import type {RouteOverlay} from './routeOverlay';
 import {quarterbackPocketPose,quarterbackThrowPose,quarterbackReleasePoint} from './quarterbackMotion';
 import {facingAngle,blockLimbs,carrierDivePose,diveCatchPose,runLimbs,skinForPlayer,swimLimbs,type ArmPose,type LegPose,type XY} from './athleteMotion';
 
+/**
+ * Step 126 (owner report 2026-12-29: uniforms kept changing, and teammates seemed to tackle each other): the jersey,
+ * helmet and pants belong to the team. Every athlete's own gear has its maker's colour, so both teams wore the same grey
+ * jerseys during a play and their team colours only in the huddle. Personal gear still shows on the gloves, cleats,
+ * visor, pads and sleeve, and as the maker's mark.
+ */
+export const TEAM_UNIFORM:Record<Team,{jersey:string;helmet:string;pants:string}>={
+ home:{jersey:'#245dc6',helmet:'#20334e',pants:'#d8e0e8'},
+ away:{jersey:'#c52e3b',helmet:'#5e1720',pants:'#efe3d6'},
+};
 /** Everything the overhead athlete art needs for one pose (body-local yards, x forward). */
 export type ArtPose={home:boolean;big:boolean;gear:GearAppearance;skin:string;arms:ArmPose[];legs:LegPose[];head:XY;shoulderX:number;hipX:number;horizontal:number;handOpen:boolean;headRotation?:number};
 /** A manufacturer mark on the helmet, jersey or sleeve (body-local yards; size undefined = default). */
@@ -65,7 +75,7 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
   const gesture=anticipatesDive?'dive-catch':!braced&&p.ballPose&&frame.tick<(p.ballPoseUntil??0)?p.ballPose:undefined;
   const throwing=gesture==='throw',jumping=gesture==='jump-catch',oneHand=gesture==='one-hand-catch'||gesture==='deflect',divingCatch=gesture==='dive-catch',receiving=gesture==='receive'||jumping||oneHand||divingCatch,handoff=gesture==='handoff',kicking=gesture==='kick',recovering=gesture==='recover';
   const angle=divingCatch&&timing?.catchAngle!==undefined?timing.catchAngle:gesture&&p.ballPoseAngle!==undefined?p.ballPoseAngle:braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:facingAngle(p,direction(p.team),frame.ball.holder===p.id)??p.face??(direction(p.team)===1?0:180);
-  const home=p.team==='home',big=p.role==='OL'||p.role==='DL',gear=p.appearance??{};
+  const home=p.team==='home',big=p.role==='OL'||p.role==='DL',gear:GearAppearance={...p.appearance,...TEAM_UNIFORM[p.team]};
   const skin=skinForPlayer(p.id,p.team,gear.skinTone);
   const carrier=frame.ball.holder===p.id,down=p.contactPose==='down',diving=p.contactPose==='dive'||p.contactPose==='dive-miss',tackling=p.contactPose==='tackle'||p.contactPose==='dive',miss=p.contactPose==='miss'||p.contactPose==='dive-miss',stumble=p.contactPose==='stumble';
   const terminalContact=frame.contactProgress!==undefined&&!!contact&&((down&&frame.ball.holder===p.id&&(contact.contactPose==='tackle'||contact.contactPose==='dive'))||(tackling&&contact.contactPose==='down'&&frame.ball.holder===contact.id))&&contact.contactTarget===p.id;
