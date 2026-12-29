@@ -1,23 +1,27 @@
 import {TECH_HOLD,ULT_HOLD} from './masteryRules.js';
 import {LIFT,SHOULDER,reachAt} from './heroCombatGeometry.js';
+// What the charge bar shows. It is full only when releasing really does something: while the technique cools
+// down the bar fills just as fast as the cooldown runs out, instead of standing full and doing nothing.
+export function chargeBar(L,{hold=0,techCD=0,ultCD=0}){
+  const canUlt=L>=30&&!(ultCD>0),ult=canUlt&&hold>=ULT_HOLD,ready=hold>=TECH_HOLD&&!(techCD>0);
+  const k=canUlt?hold/ULT_HOLD:ready?1:hold/(hold+Math.max(TECH_HOLD-hold,techCD,1));
+  return {canUlt,ult,ready,k:Math.max(0,Math.min(1,k))};
+}
 // Shared original charge and momentum indicators; render only.
 export function drawMasteryCharge(player,t,L,fx,momentum,{ctx,worldToScreen}) {
   if(t==='machinegun'){drawMomentum(player,L,momentum,{ctx,worldToScreen});return;}if(!t||fx.hold<80)return;
   if(L<15)return;
-  const canUlt=L>=30&&fx.ultCD<=0,ult=canUlt&&fx.hold>=ULT_HOLD;
-  const ready=fx.hold>=TECH_HOLD&&fx.techCD<=0;
-  const cooling=fx.techCD>0&&!ult;
-  const max=canUlt?ULT_HOLD:TECH_HOLD,k=Math.min(1,fx.hold/max);
-  const col=ult?'#ffd27a':cooling?'#b45a62':ready?'#9fd4ff':'#6a8aff';
+  const {canUlt,ult,ready,k}=chargeBar(L,fx);
+  const col=ult?'#ffd27a':ready?'#a8f0ff':'#5a72e0';
   const w=44,h=5,x=Math.round(worldToScreen(player.x)-w/2),y=Math.round(player.y+player.h/2+5);
   ctx.save();
   ctx.fillStyle='#100b19';ctx.fillRect(x-1,y-1,w+2,h+2);
   ctx.fillStyle='#33283d';ctx.fillRect(x,y,w,h);
   ctx.fillStyle=col;ctx.fillRect(x,y,w*k,h);
   if(canUlt){const mark=Math.round(x+w*TECH_HOLD/ULT_HOLD);ctx.fillStyle='#f0e4d0';ctx.fillRect(mark,y,1,h);}
-  ctx.strokeStyle=ult?'#ffd27a':ready?'#9fd4ff':'#8c8099';ctx.lineWidth=1;ctx.strokeRect(x-.5,y-.5,w+1,h+1);
+  ctx.strokeStyle=ult||ready?'#ffffff':'#8c8099';ctx.lineWidth=1;ctx.strokeRect(x-.5,y-.5,w+1,h+1);
   ctx.restore();
-  if(t==='whip'&&!cooling&&!player.dead){
+  if(t==='whip'&&!player.dead){
    const px=worldToScreen(player.x)+player.dir*8,py=player.y-2,phase=fx.hold*.018,R=7+12*k;
    ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=col;ctx.globalAlpha=.3+.5*k;ctx.lineWidth=1+1.7*k;
    for(let i=0;i<3;i++){const a=phase+i*Math.PI*2/3;ctx.beginPath();ctx.ellipse(px,py,R+i*2,R*.7+i,0,a,a+1.25);ctx.stroke();}

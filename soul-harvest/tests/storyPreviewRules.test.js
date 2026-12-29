@@ -248,3 +248,16 @@ test('three-minute four-seat accelerated runtime bounds network packets and reco
  assert.ok(commits>=30);
  console.log('STORY_ENDURANCE '+JSON.stringify({ticks:final.tick,packets,averageWireChars:Math.round(bytes/packets),averageRawChars:Math.round(rawBytes/packets),maxBytes,checkpoints:commits,checkpointChars:JSON.stringify(saved).length}));
 });
+
+test('jumping while holding Attack keeps the charge on the authority',()=>{
+ const rules=createStoryPreviewRules({map:'road1',seed:()=>42});
+ const m=rules.create([{weapon:'rusty_sword',defense:'dash',testMastery:true},{weapon:'rusty_sword',defense:'guard'}]);
+ let seq=0,last=0,air=false,fired=false;
+ for(let i=0;i<150;i++){
+  if(i%6===0)rules.input(m,0,{seq:seq++,held:i>=24&&i<72?{attack:true,...(i>=36&&i<48?{jump:true}:{})}:{}});
+  rules.tick(m);const f=rules.snapshot(m).fighters[0],h=f.abilityFX.masteryCharge.hold;
+  if(i>30&&i<72){assert.ok(h>last,'charge lost at tick '+i);air||=!f.onGround;}last=h;
+  fired||=f.visualEvents.some(e=>e.kind==='mastery'&&e.stage==='technique');
+ }
+ assert.ok(air);assert.ok(fired);
+});

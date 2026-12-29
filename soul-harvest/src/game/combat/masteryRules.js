@@ -64,7 +64,8 @@ function chargeUpdate(dt,held,staffCommand=false,blocked=false) {
   if(type()!=='machinegun')momentum.cooldown=Math.max(0,momentum.cooldown-dt);
   const t = type(); if (!t || fighter().dead) { cancelCharge(); return; }
   if(fx.chargeType!==t){cancelCharge();fx.chargeType=t;}
-  if(blocked||fighter().hang||fighter().climb||fighter().dashing||fighter().plunging){cancelCharge();fx.chargeType=t;return;}
+  if(blocked||fighter().dashing||fighter().plunging){cancelCharge();fx.chargeType=t;return;}
+  if((fighter().hang||fighter().climb)&&t!=='machinegun'){if(!held)cancelCharge();return;}   // on a ledge the charge waits; letting go drops it
   if(t==='staff'){
     if(held&&staffCommand)fx.staffCommandHold=true;
     if(fx.staffCommandHold){fx.hold=0;if(!held)fx.staffCommandHold=false;return;}
