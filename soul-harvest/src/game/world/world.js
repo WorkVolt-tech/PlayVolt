@@ -1018,6 +1018,11 @@ export function updateWorld(dt) {
     else opts.push({ x: n.x, y: n.y, label: '↑ ' + n.name, go: () => S.openWorldUI && S.openWorldUI({ kind: n.kind, name: n.name }) });
   }
   for (const c of world.chests) if (!c.open && near(c.x, c.y, 34)) opts.push({ x: c.x, y: c.y, label: '↑ Open', go: () => openChest(c) });
+  // standing on the planks over a stairwell
+  if (!opts.length) for (const [hx, hw] of world.map.wells || []) if (hx && player.onGround && Math.abs(feet - world.map.floor) < 3 && player.x > hx && player.x < hx + hw) {
+    const down = world.portals.find(p => p.y > feet && p.x > hx && p.x < hx + hw);
+    if (down) opts.push({ x: hx + hw / 2, y: world.map.floor - 22, label: '↓ ↓ Climb down · ' + (down.destinationName || down.label), go: () => {} });
+  }
   if (opts.length) {
     opts.sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x));
     world.prompt = opts[0];
@@ -1605,7 +1610,7 @@ export function mapInfo() {
     waystone:m.waystone?(p.waystones.has(m.waystone.id)?'on':'off'):null,
     boss:m.boss?{name:m.boss.name,done:!!p.flags[m.boss.flag],mini:!!m.boss.mini}:null,
     chests:(m.chests||[]).length,opened:(m.chests||[]).filter(c=>p.chests.has(c.id)).length,
-    links:(m.portals||[]).map(q=>({id:q.id,to:q.to,label:q.label,destination:MAPS[q.to]?.name,shortcut:!!q.shortcut,dailyBoss:q.dailyBoss||null,weekday:q.weekday||null,x:q.x,y:q.y,reason:q.dailyBoss&&q.dailyBoss!==today?'Opens '+q.weekday+' (Eastern time)':q.need&&!p.flags[q.need]?(q.sealMsg||sealText(q.need)):null,sealed:!!((q.need&&!p.flags[q.need])||(q.dailyBoss&&q.dailyBoss!==today))})),
+    links:(m.portals||[]).map(q=>({id:q.id,to:q.to,label:q.label,destination:MAPS[q.to]?.name,shortcut:!!q.shortcut,dir:q.dir||null,dailyBoss:q.dailyBoss||null,weekday:q.weekday||null,x:q.x,y:q.y,reason:q.dailyBoss&&q.dailyBoss!==today?'Opens '+q.weekday+' (Eastern time)':q.need&&!p.flags[q.need]?(q.sealMsg||sealText(q.need)):null,sealed:!!((q.need&&!p.flags[q.need])||(q.dailyBoss&&q.dailyBoss!==today))})),
   }));
   const bosses=maps.filter(m=>m.boss),chests=maps.reduce((s,m)=>s+m.chests,0);
   return {maps,story:{...state,targetMap,bossMap,selected:trackInfo().selected,objectiveName:objective?.name||objective?.title,goal:objective?.goal||objective?.progress,where:objective?.where,step:objective?.step,todo:objective?.todo},abilities:[...p.abilities].map(a=>ABILITIES[a]?ABILITIES[a].name:a),
@@ -1645,11 +1650,22 @@ export function drawWorldBack() {
     ctx.font = '10px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(190,240,255,.95)';
     const words=(p.destinationName||p.label).split(' '),lines=[];let line='';
     for(const word of words){const next=line?line+' '+word:word;if(line&&ctx.measureText(next).width>150){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);
+    if(p.dir==='up'||p.dir==='down')lines[0]=(p.dir==='up'?'▲ ':'▼ ')+lines[0];
     const note=p.destinationName&&p.label.slice(p.destinationName.length).replace(/^ · /,'');
     if(note)lines.push(note);
     ctx.strokeStyle='rgba(5,3,10,.9)';ctx.lineWidth=3;
     lines.forEach((text,i)=>{const y=p.y-54-(lines.length-1-i)*12;ctx.strokeText(text,sx,y);ctx.fillText(text,sx,y);});
     ctx.restore();
+  }
+  // wooden signposts at floor level for doors reached by climbing up or down
+  for (const [x, y, dir, name] of world.map.signs || []) {
+    const sx = worldToScreen(x); if (sx < -90 || sx > VW + 90) continue;
+    ctx.save(); ctx.fillStyle = '#3a2614'; ctx.fillRect(sx - 2, y - 34, 4, 34);
+    ctx.fillStyle = '#5a3c20'; ctx.fillRect(sx - 11, y - 46, 22, 17); ctx.fillStyle = '#7a5630'; ctx.fillRect(sx - 11, y - 46, 22, 2);
+    const s = dir === 'up' ? 1 : -1, cy = y - 37;
+    ctx.fillStyle = '#ffe2a0'; ctx.beginPath(); ctx.moveTo(sx, cy - 6 * s); ctx.lineTo(sx + 6, cy + s); ctx.lineTo(sx + 2, cy + s); ctx.lineTo(sx + 2, cy + 6 * s); ctx.lineTo(sx - 2, cy + 6 * s); ctx.lineTo(sx - 2, cy + s); ctx.lineTo(sx - 6, cy + s); ctx.fill();
+    ctx.font = '9px "Cinzel",serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(5,3,10,.9)'; ctx.fillStyle = '#ffe2a0';
+    ctx.strokeText(name, sx, y - 51); ctx.fillText(name, sx, y - 51); ctx.restore();
   }
   const ws = world.waystone;
   if (ws) {

@@ -20,6 +20,8 @@
 //   icicles       [x, y] — hang from a ceiling at y; drop when you pass under, regrow
 //   phase         [x, y, w, set] — phase platforms: set 0 and set 1 take turns being solid
 //   dark          radius of the light around the knight (pitch-dark maps)
+//   portal.dir    left / right / up / down: where the door leads, set by verticalDoors.js; the world map uses it too
+//   signs         [x, y, dir, name] — signposts for doors reached by climbing up or down (verticalDoors.js)
 //   portal.need   boss flag that unseals it (sealMsg shown until then)
 //   portal.opens  using this door sets that flag: one side of a shortcut unbars the other (need: same flag)
 //   relics        [x, y] — a region's trial relics, standing on the surface at y
@@ -29,6 +31,7 @@
 //   npcs          quest givers: { kind: 'quest', quest, x, y } (see QUESTS); 'free' quests get a cage / ice block around them
 //   qitems        [x, y, quest] — a 'find' quest's lost item (appears once the quest is accepted)
 //   bogs          [x, y, w] — bog water lying on the ground at y: slows you and slowly rots your HP
+import {arrangeVerticalDoors} from './verticalDoors.js';
 export const REGIONS = {
   haven: { name: 'Haven', lvl: 'Town' },
   road: { name: 'Forgotten Road', lvl: 'Lv. 1–5' },
@@ -798,6 +801,9 @@ export const SMITH = { knight_sword: 150, hunter_bow: 180, ember_wand: 200, pock
   warden_rifle: 360, rattler_mg: 420, hellmouth_bazooka: 500, sanguine_cleaver: 450, crimson_hood: 90, iron_helm: 120, chainmail: 160, shadow_robe: 220, blood_cape: 80, royal_cape: 140, ghost_shroud: 200,
   iron_gauntlets: 90, bloodied_grips: 120, iron_greaves: 110 };
 export const POTION_PRICE = { hp: 25, mp: 25 };
+
+// Doors that lead up stand at the top of a climb, doors that lead down at the bottom of a stairwell.
+arrangeVerticalDoors(MAPS);
 
 // Resolve sign names only after every map and approach has been registered.
 // Portal IDs, coordinates, destinations and gates are save-compatible.

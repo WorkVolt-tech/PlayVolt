@@ -2,7 +2,7 @@ import React, { useEffect,useLayoutEffect, useMemo, useRef, useState } from 'rea
 import {EquipmentTile} from './EquipmentPicker.jsx';
 import {itemArt} from './itemArt.js';
 
-import { cleanOverviewLayout, regionalMap, visibleMapEdges, separateMapRoutes, isShortcutEdge, directAreaLayout, doorSide, mapEdges, isCampaignArea, routeMapEdges, areaPaths } from '../game/world/mapLayout.js';
+import { cleanOverviewLayout, regionalMap, visibleMapEdges, separateMapRoutes, isShortcutEdge, directAreaLayout, doorSide, SIDE_ARROW, mapEdges, isCampaignArea, routeMapEdges, areaPaths } from '../game/world/mapLayout.js';
 
 const CW=180, CH=108, NW=142, NH=66, PAD=100;
 function mapNameLines(name){
@@ -19,7 +19,7 @@ function WorldMap({world,room}){
  const [all,setAll]=useState(false),[direct,setDirect]=useState(false),[shortcuts,setShortcuts]=useState(false),[zoom,setZoom]=useState(1),[autoFit,setAutoFit]=useState(true);
  const [region,setRegion]=useState(here?.region||info.maps[0]?.region),[selectedMap,setSelectedMap]=useState(here?.id),[details,setDetails]=useState(false),[more,setMore]=useState(false);
  const zoomAnchor=useRef(null),focusRequest=useRef(null);
- const topology=info.maps.map(m=>m.id+':'+m.region+':'+m.width+':'+m.links.map(l=>[l.id,l.to,l.x,l.y,!!l.shortcut].join(',')).join(';')).join('|');
+ const topology=info.maps.map(m=>m.id+':'+m.region+':'+m.width+':'+m.links.map(l=>[l.id,l.to,l.x,l.y,l.dir,!!l.shortcut].join(',')).join(';')).join('|');
  const regions=[...new Set(info.maps.map(m=>m.region))],regionColor=name=>REGION_COLORS[Math.max(0,regions.indexOf(name))%REGION_COLORS.length];
  const selected=info.maps.find(m=>m.id===selectedMap)||here,exits=areaPaths(info.maps,selected?.id),adjacent=new Set(exits.map(l=>l.to));
  const teammates=(room?.members||[]).filter(m=>!m.self&&m.map);
@@ -93,10 +93,10 @@ function WorldMap({world,room}){
     </div>
     <div className="wm-zoom-controls" aria-label="Map zoom"><button type="button" aria-label="Zoom out" onClick={()=>zoomTo(zoom/1.3)} disabled={zoom<=.025}>−</button><button type="button" aria-label="Reset map zoom" onClick={()=>zoomTo(1)}>{Math.round(zoom*100)}%</button><button type="button" aria-label="Zoom in" onClick={()=>zoomTo(zoom*1.3)} disabled={zoom>=2.5}>+</button><button type="button" onClick={()=>setAutoFit(true)}>Fit view</button><button type="button" onClick={fitMap}>Fit entire map</button></div>
    </div>
-   {details&&selected&&<aside className="wm-inspector" aria-label="Area paths"><div className="wm-exits-head"><b>{selected.name}</b><button type="button" aria-label="Close area details" onClick={()=>setDetails(false)}>✕</button></div><p className="wp-help">{selected.here?'You are here':selected.region} · {selected.visited?'Visited':'Unexplored'}</p><div className="wm-exits">{exits.length?exits.map(l=><div key={l.id} className="wm-exit" data-door={l.id} data-destination={l.to}><button type="button" onClick={()=>selectArea(l.to,true)}>{l.sealed?'🔒 ':''}{doorSide(selected,l)==='left'?'← ':doorSide(selected,l)==='right'?'→ ':''}{l.label}{l.internal?' (within this area)':''}</button>{doorSide(selected,l)&&<span className="wm-door-side">{doorSide(selected,l)==='left'?'Left side':'Right side'}{Number.isFinite(selected.floor)&&l.y<selected.floor-80?' · upper level':''}</span>}{l.sealed&&<span>{l.reason||'Sealed'}</span>}</div>):<p className="wp-help">No connected doors.</p>}</div>{selected.boss&&<p className="wp-help">Boss: {selected.boss.name} · {selected.boss.done?'Defeated':'Alive'}</p>}<p className="wp-help">Chests: {selected.opened}/{selected.chests}</p><button type="button" className="wm-detail-toggle" onClick={()=>{goRegion(selected.region);setSelectedMap(selected.id);setDetails(true);}}>Open this region</button></aside>}
+   {details&&selected&&<aside className="wm-inspector" aria-label="Area paths"><div className="wm-exits-head"><b>{selected.name}</b><button type="button" aria-label="Close area details" onClick={()=>setDetails(false)}>✕</button></div><p className="wp-help">{selected.here?'You are here':selected.region} · {selected.visited?'Visited':'Unexplored'}</p><div className="wm-exits">{exits.length?exits.map(l=><div key={l.id} className="wm-exit" data-door={l.id} data-destination={l.to}><button type="button" onClick={()=>selectArea(l.to,true)}>{l.sealed?'🔒 ':''}{doorSide(selected,l)?SIDE_ARROW[doorSide(selected,l)]+' ':''}{l.label}{l.internal?' (within this area)':''}</button>{doorSide(selected,l)&&<span className="wm-door-side">{({left:'Left side',right:'Right side',up:'Climb up',down:'Climb down'})[doorSide(selected,l)]}</span>}{l.sealed&&<span>{l.reason||'Sealed'}</span>}</div>):<p className="wp-help">No connected doors.</p>}</div>{selected.boss&&<p className="wp-help">Boss: {selected.boss.name} · {selected.boss.done?'Defeated':'Alive'}</p>}<p className="wp-help">Chests: {selected.opened}/{selected.chests}</p><button type="button" className="wm-detail-toggle" onClick={()=>{goRegion(selected.region);setSelectedMap(selected.id);setDetails(true);}}>Open this region</button></aside>}
   </div>
   <div className="wm-atlas-footer"><span title={story.step||story.goal||''}>◆ {storyTitle}{story.step?' · '+story.step:''}</span><button type="button" onClick={()=>setMore(v=>!v)} title="Map options">☩ {stats.bosses}/{stats.bossTotal} · ▣ {stats.chests}/{stats.chestTotal}</button></div>
-  {more&&<div className="wm-atlas-legend">● You · ◆ Objective · ⛩ Waystone · ☠ Boss · ✓ Defeated · dashed shortcut · red sealed · dim unexplored. Door directions are shown in area details. {info.abilities.join(' · ')}</div>}
+  {more&&<div className="wm-atlas-legend">● You · ◆ Objective · ⛩ Waystone · ☠ Boss · ✓ Defeated · dashed shortcut · red sealed · dim unexplored. Rooms are drawn the way their doors lead: a room above is reached by climbing, a room below by going down. {info.abilities.join(' · ')}</div>}
  </div>;
 }
 

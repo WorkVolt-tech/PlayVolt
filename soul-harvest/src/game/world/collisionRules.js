@@ -35,9 +35,9 @@ export function groundAt(platforms, x, footY) {
 }
 // The surface you'd land on falling straight down at x from height y (the map floor if nothing else).
 export function surfaceAt(platforms, ground, x, y) {
-  let best = ground;
+  let best = y > ground + 2 ? Infinity : ground;   // stairwells reach below the room's main floor
   for (const p of platforms) if (!p.off && x >= p.wx && x <= p.wx + p.w && p.y >= y - 2 && p.y < best) best = p.y;
-  return best;
+  return best === Infinity ? ground : best;
 }
 // Is there solid footing under (x, y)? Used to keep the knight's last safe spot for pit falls.
 export function solidUnder(platforms, x, footY) {
