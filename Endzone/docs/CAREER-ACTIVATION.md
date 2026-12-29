@@ -118,3 +118,6 @@ Run morale-staging.sql right after facilities-staging.sql (facilities' capture c
 
 ## Any play counts as playing (Step 122)
 Run `playing-minimum-staging.sql` last, then `database/tests/playing-minimum.sql`. Replaces seven private functions (minimum 5 -> 1). Deploy the server code of the same step together with it.
+
+## Healed players return (Step 123)
+Run `injury-clearance-staging.sql` last, then `database/tests/injury-clearance.sql`. Adds one private function and replaces two. No server deploy is needed.

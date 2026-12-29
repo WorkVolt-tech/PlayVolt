@@ -36,6 +36,7 @@ Read AGENTS.md and repository AGENTS.md before proceeding. Owner wants concise u
 - Step 102: the defensive coach picks the package (Personnel menu: Auto, Base 4-3, Nickel, Dime) in Practice, Online and Career; the server validates it and keeps it secret until both calls are in; Career fills it from the roster. Next in the track: offensive formations/personnel (shotgun, under center, 12/21), then 3-4 front, audibles, depth chart.
 
 - Step 120 (game-loop playtest, 2026-12-28): running clock in Practice and Online (`shared/gameClock.ts`); see AGENTS Step 120. Career uses it since Step 121 (new matches only); any play counts as playing since Step 122 (migration `endzone_playing_minimum`, `shared/playingTime.ts`).
+- Step 123: healed players are cleared to play by the match that ends their countdown. Migration database/injury-clearance-staging.sql — applied to Game DB 2026-12-29 as `endzone_injury_clearance`. Independent of Step 119, which is still not applied. End-to-end match test: tests/coach-match.ts.
 
 ## Historical initial state
 - Existing React/Vite shell, EN/FR, shared login, career UI and SQL migration.

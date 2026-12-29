@@ -50,15 +50,16 @@ export function restBetweenPlays(h:Health,stamina:number,restSeconds:number):Hea
  if(!bounded(stamina,1,100)||!bounded(restSeconds,0,120))throw Error('INVALID_REST');
  return {...h,fatigue:clamp(h.fatigue-restSeconds*(.03+stamina*.001),0,100)};
 }
-// Called once after an eligible completed match, using its monotonic career match ordinal.
+// Called once after an eligible completed match, using its monotonic career match ordinal. Step 123: the match that ends
+// the countdown clears the injury. Mirrors endzone_recover_injury (database/injury-clearance-staging.sql).
 export function recoverAfterMatch(h:Health,matchOrdinal:number):Health{
  if(!serial(matchOrdinal)||matchOrdinal<1)throw Error('INVALID_MATCH');
  if(matchOrdinal<=h.lastRecoveryMatch)return h;
  if(matchOrdinal!==h.lastRecoveryMatch+1)throw Error('RECOVERY_GAP');
- const injury=h.injury&&!h.injury.cleared?{...h.injury,remainingMatches:Math.max(0,h.injury.remainingMatches-1)}:h.injury;
+ const injury=h.injury&&!h.injury.cleared?{...h.injury,remainingMatches:Math.max(0,h.injury.remainingMatches-1),cleared:h.injury.remainingMatches<=1}:h.injury;
  return {...h,fatigue:Math.max(0,h.fatigue-45),injury,lastRecoveryMatch:matchOrdinal};
 }
-// Clearance is a separate trusted medical action; never inferred from a coach/player request.
+// Clears an injury whose countdown is already over; never earlier, and never on a coach's or player's request.
 export function medicalClearance(h:Health):Health{
  if(!h.injury||h.injury.cleared)return h;
  if(h.injury.remainingMatches>0)throw Error('RECOVERY_PENDING');

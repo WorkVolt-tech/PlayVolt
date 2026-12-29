@@ -64,3 +64,4 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 | 2026-12-28 | Agent | Step 120: the clock runs 20 s between plays in Practice and Online so a game fits the 10–20 minute target; Career left unchanged because its XP and fatigue follow snaps. | AGENTS.md Step 120; docs/FOOTBALL_RULES.md |
 | 2026-12-28 | Owner | Career matches use the running clock with fatigue x1.18 and the lower injury count; punters' 5-play rule handled separately ("Push it as tested"). | AGENTS.md Step 121 |
 | 2026-12-28 | Owner | Any play counts as playing, for every position (was 5 plays); database migration `endzone_playing_minimum` approved ("Apply and push"). | AGENTS.md Step 122 |
+| 2026-12-29 | Owner | An injury clears by itself in the match that ends its countdown; no separate medical step ("Fix injuries"); database migration `endzone_injury_clearance` approved ("Apply and push"). | AGENTS.md Step 123 |

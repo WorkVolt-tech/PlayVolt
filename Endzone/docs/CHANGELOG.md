@@ -466,3 +466,6 @@
 
 ## Step 122 — any play counts as playing
 - Punters and kickers get credit for playing (morale, behavior, traits, talks, chemistry, sponsor objectives) from their first play; the minimum was 5. Coach-vs-coach matches only. Migration `database/playing-minimum-staging.sql`.
+
+## Step 123 — healed players return
+- An injured player is available again once his injury has run its course; before, a moderate or serious injury kept him out for good. Coach, computer and ZoneBowl matches. Migration `database/injury-clearance-staging.sql`.
