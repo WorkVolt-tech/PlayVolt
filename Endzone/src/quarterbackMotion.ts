@@ -36,7 +36,7 @@ export function quarterbackTimings(frames:readonly Frame[],frame:Frame,events:re
   const pass=passes.find(c=>c.id===p.id&&tick>=c.release-QB_WINDUP_TICKS&&tick<c.release+QB_FOLLOW_TICKS);
   if(pass&&(tick>=pass.release||frame.ball.holder===p.id)){out[p.id]={kind:'pass',release:pass.release,angle:pass.angle};continue;}
   if(first?.tick===0&&first.ball.holder===p.id&&tick>=0&&tick<snapTicks&&!frame.ball.holder){out[p.id]={kind:'snap'};continue;}
-  const runner=events.some(e=>e.player===p.id&&e.tick<=tick&&['option-keep','fake-kick-run','recovery','interception'].includes(e.kind));
+  const runner=events.some(e=>e.player===p.id&&e.tick<=tick&&['option-keep','scramble','fake-kick-run','recovery','interception'].includes(e.kind));
   if(frame.ball.holder===p.id&&!runner&&tick>=0)out[p.id]={kind:'pocket'};
  }
  return out;

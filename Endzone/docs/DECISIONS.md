@@ -7,6 +7,8 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
 | 2026-12-29 | Agent | Step 136: coaching adds at most 20 to a computer player's professionalism, discipline and composure, tied to the man and not the roster spot; his born character stays the base. | AGENTS.md Step 136 |
+| 2026-12-29 | Owner | Getting out of the pocket comes mostly from the quarterback's awareness, then experience and skills, not speed. | AGENTS.md Step 137 |
+| 2026-12-29 | Agent | Step 137: experience = age and matches played; the holder is the running back's slot; sacks may rise slightly because a scramble can be caught behind the line (test limit 12% → 14%). | AGENTS.md Step 137 |
 | 2026-12-29 | Agent | Step 135: a training focus moves a rating point's gains into one stat (+4) up to 9 above the rating, never changing rating or salary; computer players earn 40 XP per practice they attend (at most 3 practices in 7 days). | AGENTS.md Step 135 |
 | 2026-12-28 | Agent | Step 119: development skills boost growth XP (not the cost per point) for the coach's own computer players only — Development +0.4%/pt over 50, Training Specialist +5%/rank, Rookie Developer +15%/rank at ≤ 23, Superstar Maker +10%/rank at 80+, max +100%; match XP awarded is unchanged. | AGENTS.md Step 119 |
 | 2026-12-28 | Agent | Step 118: the draft follows each ZoneBowl season (the mode people play; private leagues are human-only and don't roll over yet); 8 teams, worst first, 2 rounds; computer teams pick instantly, the coach on his own time, may pass; rights never expire; rookie salary 60% of market; Draft Master shows growth. | AGENTS.md Step 118 |

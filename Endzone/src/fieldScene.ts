@@ -72,7 +72,7 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
   const catchRelative=catchAt===undefined?undefined:frame.tick-catchAt;
   const anticipatesDive=!p.contactPose&&catchRelative!==undefined&&catchRelative>=-3&&catchRelative<6;
   const gesture=anticipatesDive?'dive-catch':!braced&&p.ballPose&&frame.tick<(p.ballPoseUntil??0)?p.ballPose:undefined;
-  const throwing=gesture==='throw',jumping=gesture==='jump-catch',oneHand=gesture==='one-hand-catch'||gesture==='deflect',divingCatch=gesture==='dive-catch',receiving=gesture==='receive'||jumping||oneHand||divingCatch,handoff=gesture==='handoff',kicking=gesture==='kick',recovering=gesture==='recover';
+  const throwing=gesture==='throw',jumping=gesture==='jump-catch',oneHand=gesture==='one-hand-catch'||gesture==='deflect',divingCatch=gesture==='dive-catch',receiving=gesture==='receive'||jumping||oneHand||divingCatch,handoff=gesture==='handoff',kicking=gesture==='kick',holding=gesture==='hold',recovering=gesture==='recover'||holding;
   const angle=divingCatch&&timing?.catchAngle!==undefined?timing.catchAngle:gesture&&p.ballPoseAngle!==undefined?p.ballPoseAngle:braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:facingAngle(p,direction(p.team),frame.ball.holder===p.id)??p.face??(direction(p.team)===1?0:180);
   const home=p.team==='home',big=p.role==='OL'||p.role==='DL',{trim,style,edge,...kit}=uniforms[p.team],uniform={trim,style,edge};
   // Step 126: jersey, helmet and pants are the team's, never the athlete's own gear colour.
@@ -196,7 +196,7 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
    ...(qbPose?{helmetRotation:{deg:qbPose.headRotation,x:head.x,y:head.y}}:{}),
    art:{home,big,gear,skin,uniform,arms,legs,head,shoulderX:-.10,hipX:-.36,horizontal:0,headRotation:qbPose?.headRotation,handOpen:block||shedding||receiving||recovering||qbTiming?.kind==='snap'},
    marks:{helmet:{brand:gear.brands?.helmet,x:head.x-.14,y:-.18},jersey:{brand:gear.brands?.jersey,x:-.25,y:-.53,size:.26},sponsor:{brand:sponsor,x:-.25,y:.53,size:.25}},
-   ...(carrier?{ball:{x:qbPose?.ball.x??(receiving||handoff?1.02:ballHand.x-.08),y:qbPose?.ball.y??(receiving||handoff?0:ballHand.y),rotate:qbPose?.ballAngle??(receiving||handoff?90:0)}}:{})};
+   ...(carrier?{ball:{x:qbPose?.ball.x??(holding?1.2:receiving||handoff?1.02:ballHand.x-.08),y:qbPose?.ball.y??(holding||receiving||handoff?0:ballHand.y),rotate:qbPose?.ballAngle??(receiving||handoff?90:0)}}:{})};
  });
  placeLabels(athletes);
  const ball:FreeBall={};

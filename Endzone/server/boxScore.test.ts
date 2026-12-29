@@ -39,7 +39,7 @@ describe('box score (Step 133)',()=>{
    const {home,away}=s.football.score,winner=home===away?null:home>away?'home' as const:'away' as const,r=matchReport(s.box!,s.career.rosters,winner),text=JSON.stringify(r);
    for(const p of [...s.career.rosters.home,...s.career.rosters.away])expect(text).not.toContain(p.id);
    if(winner)expect(r.star!.team).toBe(winner);expect(impact(r.star!)).toBeGreaterThan(0);
-   expect(r.leaders.home.passing?.position).toBe('QB');
+   expect(['QB','RB']).toContain(r.leaders.home.passing?.position);// a running back can lead with one long halfback pass
   }
  },60000);
  it('a match that started before Step 133 simply has no report',()=>{

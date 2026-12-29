@@ -12,7 +12,8 @@ const goalLine=(possession:'home'|'away'):Match=>({...createMatch(),phase:'scrim
 const scores:{m:Match;raw:Replay;r:Replay}[]=[];
 for(const side of ['home','away'] as const)for(const play of ['inside-run','short-pass'] as const)for(let seed=1;seed<60&&scores.length<(side==='home'?14:28);seed++){
  const m=goalLine(side);const raw=simulatePlay(m,play,'zone',seed);
- if(raw.endReason==='touchdown')scores.push({m,raw,r:stageReplay(raw)});
+ // (Since Step 137 an interception can be run back the whole way: that is the other side's touchdown.)
+ if(raw.endReason==='touchdown'&&!raw.events.some(e=>e.kind==='interception'||e.kind==='fumble'))scores.push({m,raw,r:stageReplay(raw)});
 }
 describe('touchdown celebration (Step 132)',()=>{
  it('follows the replay without touching it, and everybody takes part',()=>{

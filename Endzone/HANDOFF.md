@@ -52,6 +52,7 @@ Read AGENTS.md and repository AGENTS.md before proceeding. Owner wants concise u
 - Steps 132–134: huddle and touchdown celebration, end-of-match report (`shared/boxScore.ts`), clearer Roster/Practice/Team identity. `database/team-identity-staging.sql` is applied live (migration `endzone_team_identity`): 40 emblems, paid names, real game counts, immediate practice results.
 - Cloudflare Pages: the `playvolt-endzone-preview` build failed on 5229667 and 3388697 (2026-12-29) although a clean `npm install && npm run build` of the same commit passes; the first was cured by the next push. The reason is only in the Cloudflare dashboard log. Check that project by name: `playvolt-hub` and `playvolt-domino` also report on every push.
 - Step 136: attitude coaching for computer players (focus, talks after a missed practice, leaders). `database/attitude-coaching-staging.sql` is applied live (migration `endzone_attitude_coaching`).
+- Step 137: holder on field goals and extra points, runs are never cut off by the play clock of the simulation, a missed dive from a distance is no contact, and the quarterback scrambles (mostly by awareness). No database step; the match service must be updated with the page.
 - Step 135: practice attendance by name, computer players' stats and training focus, activity badges across the career pages. `database/player-training-staging.sql` is applied live (migration `endzone_player_training`).
 
 ## Historical initial state

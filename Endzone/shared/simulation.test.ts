@@ -389,8 +389,8 @@ describe('selfish play (Step 53)',()=>{
   // (ball-tracking receivers, man/zone coverage, catch gather, QB reads), and for Step 57 (interception pursuit,
   // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
   // progress, end-around path), and for Step 59 (alignment variety, hash finalizer, contain, stalk blocks, deep
-  // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call; Step 61: passes reach their receiver; Step 79: ball placement and open-receiver hands; Step 62: lunge tackles, squeezing past blocks; Step 127: the tackler reaches the carrier before he goes down), which deliberately change play.
-  const m=start(),gold=['c0ada172f366f189','0c0cafa4c7a11ba9','2cedf1b9dca2b72d','acc14812411926c0','faa54d07b5f7106c','e9a0d90fc8d5dbba'];
+  // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call; Step 61: passes reach their receiver; Step 79: ball placement and open-receiver hands; Step 62: lunge tackles, squeezing past blocks; Step 127: the tackler reaches the carrier before he goes down; Step 137: the QB scrambles, a missed dive is no contact), which deliberately change play.
+  const m=start(),gold=['c0ada172f366f189','5c3e07ce84bf2526','14751b8b33a84ab6','b1673841d6cc7849','3764ff399448e9fa','e9a0d90fc8d5dbba'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -1015,7 +1015,8 @@ describe('the QB throws the ball away under pressure (Step 87)',()=>{
    if(r.result.kind==='penalty'||r.result.kind==='offsetting')continue;n++;
    if(r.events.some(e=>e.kind==='sack'))sacks++;
    if(r.events.some(e=>e.kind==='throwaway')&&r.result.kind==='incomplete')away++;}
-  expect(sacks/n).toBeLessThan(.12);expect(away).toBeGreaterThan(0);
+  // Step 137: a quarterback who tries to run is sometimes caught behind the line (13% → 15% over 400 plays).
+  expect(sacks/n).toBeLessThan(.14);expect(away).toBeGreaterThan(0);
  },120000);
 });
 

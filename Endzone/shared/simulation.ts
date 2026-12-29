@@ -9,14 +9,14 @@ export function isDefense(value:unknown):value is Defense{return (DEFENSES as re
 export function availableDefenses(m:Match):readonly Defense[]{return m.phase==='scrimmage'?DEFENSES:['zone','man'];}
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
-export type Rating={skills?:MatchSkills;clutch?:number;speed:number;acceleration:number;strength:number;skill:number;discipline?:number;composure?:number;temperament?:number;frustration?:number;/** Personality (Step 53): only a QB's ambition and respect are read, for forced throws. */ambition?:number;respect?:number;agility?:number;elusiveness?:number;power?:number;ballSecurity?:number;fatigue?:number;jumping?:number;catching?:number;interception?:number};
+export type Rating={skills?:MatchSkills;clutch?:number;speed:number;acceleration:number;strength:number;skill:number;/** Step 137: 0–100, read for quarterbacks getting out of the pocket. */experience?:number;/** Step 137: a quarterback's own awareness (`skill` also counts his accuracy). */awareness?:number;discipline?:number;composure?:number;temperament?:number;frustration?:number;/** Personality (Step 53): only a QB's ambition and respect are read, for forced throws. */ambition?:number;respect?:number;agility?:number;elusiveness?:number;power?:number;ballSecurity?:number;fatigue?:number;jumping?:number;catching?:number;interception?:number};
 export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck'|'hurdle'|'leap'|'flip'|'forward-dive';
 /** Step 132, display only: what a player does after a touchdown (`at` = the tick he starts, `seed` 0–1 varies his rhythm). */
 export type Cheer={kind:'spike'|'arms'|'dance'|'jump'|'pump'|'clap'|'dejected';at:number;seed:number};
-export type Athlete=Point&{cheer?:Cheer;appearance?:GearAppearance;/** Display only: facing in degrees while standing still (huddles face their middle). */face?:number;id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'one-hand-catch'|'dive-catch'|'deflect'|'recover';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number;elevation?:number;airStart?:number;airUntil?:number;airPeak?:number;landingUntil?:number};
+export type Athlete=Point&{cheer?:Cheer;appearance?:GearAppearance;/** Display only: facing in degrees while standing still (huddles face their middle). */face?:number;id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'one-hand-catch'|'dive-catch'|'deflect'|'recover'|'hold';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number;elevation?:number;airStart?:number;airUntil?:number;airPeak?:number;landingUntil?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean;height?:number};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
-export type SimEvent={tick:number;kind:CarrierMove|'audible'|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'hard-count'|'motion'|'motion-trail'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'forced-throw'|'throwaway'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
+export type SimEvent={tick:number;kind:CarrierMove|'audible'|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'hard-count'|'motion'|'motion-trail'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'scramble'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'forced-throw'|'throwaway'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
 export type Contact={a:string;b:string;intensity:number};
 export type Replay={contacts?:Contact[];seed:number;frames:Frame[];events:SimEvent[];result:Result;endReason:SimEvent['kind'];
  /** Owner request 2026-12-21: pre-snap motion frames (negative ticks, before frames[0] = the snap). */
@@ -35,6 +35,10 @@ export type Options={offense:Offense;defense:Defense;seed:number;/** Step 74: th
 export const FIELD_WIDTH=160/3;
 export const TICK_SECONDS=0.1;
 const MAX_TICKS=150;
+/** Step 137: a man running with the ball past the line (or on a return) is never stopped by the clock on the play; this
+ * is only a safety stop. A 100-yd run takes about 14 s, and plays used to be whistled dead at 12.5–15 s with the
+ * runner alone near the goal line. */
+export const RUN_OUT_TICKS=320;
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 const defaults:Record<Role,Rating>={
@@ -285,6 +289,41 @@ export function qbReadPlan(tick:number,release:number,pressure:number,skill:numb
  if(tick>=release+patience)return 0;
  return Math.max(.5,2.5-(tick-release)*.25);
 }
+/**
+ * Step 137 (owner 2026-12-29: "I do not see the QB running with the ball, away from danger, or because there's too much
+ * pressure or no open players"): on a pass the quarterback leaves the pocket when a free rusher is near, or when nobody
+ * has come open, and there is grass to run to. Behind the line he still throws to a man who is clearly open; past it he
+ * is a runner. The chance is by his craft (escapeCraft), decided once for each reason by a deterministic hash.
+ */
+export const SCRAMBLE={radius:5.5,from:9,pressure:.15,covered:.25,perPoint:.012,min:.02,max:.75,room:1.5,keep:-.5,ahead:2.5,rushing:.45,waiting:.2,throwOpen:3.2,runOpen:5.5,hurried:1.2,late:4,slip:.45} as const;
+/** How good he is at getting away (0 = an average starter): mostly his awareness, then his experience and
+ * the Pocket Escape skill; his legs only help a little (owner: "qb escaping should mostly come with experience/skills",
+ * "more like awareness"). Throwing accuracy does not count; without an awareness of his own, his skill stands in. */
+export function escapeCraft(r:Rating){
+ const legs=(r.speed+(r.agility??r.acceleration))/2;
+ return ((r.awareness??r.skill)-75)*1.2+((r.experience??40)-40)*.25+matchSkillRank(r.skills,'Pocket Escape')*7+(legs-65)*.15-(r.fatigue??0)*.1;
+}
+export function scrambleChance(r:Rating,reason:'pressure'|'covered'){
+ return clamp(SCRAMBLE[reason]+escapeCraft(r)*SCRAMBLE.perPoint,SCRAMBLE.min,SCRAMBLE.max);
+}
+/** How much harder he is to bring down behind the line while he is getting away. */
+export const scrambleSlip=(r:Rating)=>clamp(SCRAMBLE.slip+escapeCraft(r)*.01,.05,.6);
+/** 0–100 from a player's age and the matches he has played (a 21-year-old debutant 0, a 30-year-old about 55 plus his matches). */
+export const playerExperience=(age=25,matches=0)=>clamp((age-21)*6+matches*1.5,0,100);
+/** The best way out for the quarterback, or null: a line he can run along to `ahead` yards past the line of scrimmage before any free
+ * defender gets there (`room` = the yards the nearest one is still short of him at the worst point). */
+export function scrambleLane(qb:Point,line:number,forward:number,free:readonly (Point&{vx?:number})[],room:number=SCRAMBLE.room):Point|null{
+ let best:Point|null=null;
+ for(const y of [0,-4,4,-8,8,-12,12,-16,16]){
+  const to={x:line+forward*SCRAMBLE.ahead,y:qb.y+y};if(to.y<2||to.y>FIELD_WIDTH-2)continue;
+  const length=dist(qb,to);let clear=9;
+  // A defender coming at him (`rushing`) or waiting past the line (`waiting`) who can meet him on the way closes the lane.
+  for(let u=1;u<=5;u++){const at={x:qb.x+(to.x-qb.x)*u/5,y:qb.y+(to.y-qb.y)*u/5};for(const q of free)clear=Math.min(clear,dist(q,at)-(length*u/5+.5)*(q.x*forward>line*forward+1&&(q.vx??0)*forward>-2.5?SCRAMBLE.waiting:SCRAMBLE.rushing));}
+  clear-=Math.abs(y)*.04;
+  if(clear>room){room=clear;best=to;}
+ }
+ return best;
+}
 export function step(p:Athlete,target:Point,scale=1){
  const dx=target.x-p.x,dy=target.y-p.y,len=Math.hypot(dx,dy);
  const speed=Math.min((3.1+p.rating.speed*.055)*scale,len/TICK_SECONDS);
@@ -406,11 +445,15 @@ export function tackleReach(carrier:Athlete,defender:Athlete,gathering=false,aft
 }
 /** Step 62: how far a trailing defender at full speed can lunge for a shoestring tackle (yd). Step 65: 2.4 → 3 — trailers hovered at 2.5 yd for 30 ticks behind breakaways. */
 export const INT_BASE=.04,SHIELD_FACTOR=.3,SHIELD_REACH=2.5,LEAD_WINDOW=true,CAP_PENALTY=3,ZONE_CARRY=2,ZONE_QUARTER=7,ZONE_MAX_DEPTH=25,READ_CRASH=1.5,KEY_BITE=.45,KEY_COMMIT_TICKS=6,KEEP_PATH_TICKS=16,KEY_BITE_CONTAIN=.25,LUNGE_REACH=3,TRAIL_LUNGE=0,GATHER_TICKS=4,DIVE_CONTACT=1,DIVE_SLIDE_FRAMES=4;
+/** Step 137: closer than this a missed tackler still got a hand on the carrier. Beyond it he only dived past: the runner
+ * breaks stride to avoid him but does not stumble, and there is no contact, strip or foul (he used to stumble with the
+ * tackler up to 3 yd away). */
+export const TOUCH_RANGE=1.3;
 export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=false,moveModifier=0){
  const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?.16:0)-moveModifier-((carrier.elevation??0)>.4&&dive?.12:0)+(carrier.landingUntil!==undefined?.08:0)+matchSkillRank(defender.rating.skills,'Sure Tackle')*.025-matchSkillRank(carrier.rating.skills,'Bulldozer')*.018,.15,.9);
- const made=roll<chance;
- carrier.contactPose=made?'down':'stumble';defender.contactPose=dive?(made?'dive':'dive-miss'):(made?'tackle':'miss');
- carrier.contactTarget=defender.id;defender.contactTarget=carrier.id;
+ const made=roll<chance,touched=made||dist(carrier,defender)<=TOUCH_RANGE;
+ if(touched)carrier.contactPose=made?'down':'stumble';defender.contactPose=dive?(made?'dive':'dive-miss'):(made?'tackle':'miss');
+ if(touched)carrier.contactTarget=defender.id;defender.contactTarget=carrier.id;
  if(made){clearAirborne(carrier);carrier.vx=0;carrier.vy=0;defender.vx=0;defender.vy=0;}
  else{carrier.vx*=.72;carrier.vy*=.72;defender.vx*=.25;defender.vy*=.25;}
  return made;
@@ -730,6 +773,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  const sweep=receivers[2],exchangeRandom=rng((o.seed^0x52554e53)>>>0);
  let firstExchange:number|null=null,secondExchange:number|null=null,counterCut=false,exchangeAborted=false;
  const sellSide=1;let counterRead=false,runSeen=-1;
+ let scramble:{to:Point;tick:number;open:boolean}|null=null;const scrambleTried=new Set<string>();
  let optionDecision:'handoff'|'keep'|'pass'|null=null;
  const optionRandom=rng((o.seed^0x4f50544e)>>>0),readRandom=rng((o.seed^0x52454144)>>>0);
  const fakeRandom=rng((o.seed^0x50414354)>>>0),biters=new Map<string,number>();let fakeTick:number|null=null;
@@ -922,7 +966,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    }
  }
  emit('snap',snapTarget);if(wildcat){gesture(rb,'receive',line[2],4);emit('direct-snap',rb);}frame();
- for(tick=1;tick<=MAX_TICKS;tick++){
+ for(tick=1;tick<=RUN_OUT_TICKS;tick++){
+   if(tick>MAX_TICKS&&!(holder&&(turned||recovered||(holder.x-m.ball)*d>0)))break;
    const t=tick*TICK_SECONDS;
    engaged.clear();resetContactPoses(players);advanceAirborne(players,tick);
    for(const p of players)if((p.ballPoseUntil??0)<=tick){delete p.ballPose;delete p.ballPoseUntil;delete p.ballPoseAngle;}
@@ -942,7 +987,6 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        contacts.clear();tackleCooldown.clear();blockMemory.clear();
        holder.vx=0;holder.vy=0;attach();emit('recovery',holder);
        for(const p of players)if(p.team!==holder.team&&dist(p,holder)<2)tackleCooldown.set(p.id,tick+3);
-       if(tick===MAX_TICKS)return finish('whistle',holder);
        frame();continue;
      }
      frame();continue;
@@ -1026,6 +1070,11 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        lane.sort((a,b)=>runLaneScore(b,forward,bodies,p)-runLaneScore(a,forward,bodies,p));step(p,lane[0],breakawayScale(p,threats));continue;
      }
      if(turned&&holder){step(p,pursuitPoint(p,holder),engaged.has(p.id)?.18:1);}
+     else if(p===qb&&scramble&&holder===qb){
+       // Keep reading the way out while he is behind the line.
+       if((tick-scramble.tick)%2===0){const lane=scrambleLane(qb,m.ball,d,def.filter(q=>!engaged.has(q.id)),SCRAMBLE.keep);scramble.open=lane!==null;scramble.to=lane??scramble.to;}
+       step(p,scramble.to,1);
+     }
      else if(p===qb){const mesh=(playAction&&fakeTick===null||option&&optionDecision===null||(flea||halfback)&&firstExchange===null)&&!attempted&&holder===qb&&tick<=12;
        const pocket=statue?{x:m.ball-d*4,y:center}:flea&&firstExchange!==null&&fleaReturned===null?{x:m.ball-d*7.5,y:center}:{x:m.ball-d*(mesh?(o.offenseFormation==='under-center'?UNDER_CENTER_MESH:4.5):passing?5.5:3),y:center+(mesh?.5:0)};const escape=matchSkillRank(p.rating.skills,'Pocket Escape');const threats=def.filter(q=>!engaged.has(q.id));if(holder===qb&&passing&&!mesh&&escape&&threats.some(q=>dist(q,p)<3.5)){const lanes=[-3,0,3].map(y=>({x:pocket.x,y:center+y}));lanes.sort((a,b)=>laneScore(b,threats,p)-laneScore(a,threats,p));step(p,lanes[0],.72+escape*.055);}else step(p,holder===qb||awaitingFlea||lateral?pocket:ball,.72);}
      else if(p===rb){const mesh=holder===qb&&!attempted&&(o.offense==='inside-run'||(counter||reverse||(flea||halfback)&&firstExchange===null)&&!exchangeAborted||playAction&&fakeTick===null&&tick<=10||option&&optionDecision===null&&tick<=12);const sell=playAction&&fakeTick!==null&&tick-fakeTick<=8;step(p,rbWide&&!mesh&&!sell?{x:clamp(m.ball+d*(3+tick*TICK_SECONDS*4),-8,108),y:p.y+(p.y>center?1:-1)*.3}:mesh?{x:qb.x,y:qb.y+0.4}:sell?{x:m.ball+d*4,y:center+1.5}:{x:m.ball+d*3,y:center+5},.92);}
@@ -1188,8 +1237,21 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        const quick=matchSkillRank(qb.rating.skills,'Quick Release'),pressure=Math.min(99,...def.filter(q=>!engaged.has(q.id)).map(q=>dist(q,qb)));
        // A motion that gave the coverage away lets him throw on time: release 2 ticks sooner.
        const plan=qbReadPlan(tick,release-quick-(coverageRead?MOTION_READ_TICKS:0),pressure,qb.rating.skill,hotReadSpotted(qb,o.seed,o.defense==='blitz'?BLITZ_HOT_SPOT:0));
-       if(plan!==null)launchForward(qb,hook?[hookReceiver]:[...receivers,rb],hook?0:plan); // the hook-and-lateral throw is designed: no progression
-       if(!forwardThrown&&holder===qb&&!hook&&tick>=release-quick&&pressure<THROWAWAY.radius&&shedHash(qb.id,'throwaway',o.seed)<clamp(THROWAWAY.base+(qb.rating.skill-50)*THROWAWAY.perSkill,0,.9))throwAway(qb,[...receivers,rb]);
+       const reason=pressure<SCRAMBLE.radius&&tick>=SCRAMBLE.from?'pressure':tick>=release+SCRAMBLE.late?'covered':null;
+       if(!scramble&&!hook&&reason&&!scrambleTried.has(reason)&&(!option||optionDecision==='pass')){
+         // Nobody open yet: a man with SCRAMBLE.throwOpen yards is still thrown to first.
+         scrambleTried.add(reason);
+         const to=shedHash(qb.id,'scramble-'+reason,o.seed)<scrambleChance(qb.rating,reason)?scrambleLane(qb,m.ball,d,def.filter(q=>!engaged.has(q.id))):null;
+         if(to&&!launchForward(qb,[...receivers,rb],SCRAMBLE.throwOpen)){scramble={to,tick,open:true};attach();emit('scramble',qb);frame();}
+       }
+       if(scramble){
+         // Past the line he is a runner. Behind it he keeps the ball while his lane is open, throws to a man who is clearly
+         // open, and with the lane closed takes the first man he sees or, outside the pocket, throws it away.
+         if((qb.x-m.ball)*d>=-.2){attempted=true;optionDecision='keep';}
+         else if(holder===qb&&tick-scramble.tick>=4)launchForward(qb,[...receivers,rb],!scramble.open?SCRAMBLE.hurried:SCRAMBLE.runOpen);
+       }
+       else if(plan!==null&&holder===qb)launchForward(qb,hook?[hookReceiver]:[...receivers,rb],hook?0:plan); // the hook-and-lateral throw is designed: no progression
+       if(!forwardThrown&&!(scramble&&(attempted||scramble.open||tick-scramble.tick<3||Math.abs(qb.y-center)<=GROUNDING.box))&&holder===qb&&!hook&&tick>=release-quick&&pressure<THROWAWAY.radius&&shedHash(qb.id,'throwaway',o.seed)<clamp(THROWAWAY.base+(qb.rating.skill-50)*THROWAWAY.perSkill,0,.9))throwAway(qb,[...receivers,rb]);
      }
      if((halfback||doublePass)&&holder===qb&&tick>18&&!attempted){optionDecision='keep';attempted=true;attach();emit('option-keep',qb);frame();}
    }
@@ -1320,23 +1382,23 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        if(n>=2||reach==='dive'){
          contacts.set(q.id,0);
          const move=chooseCarrierMove(carrier,q,tick,forward,moveMemory,moveRandom,reach==='dive');
-         const made=attemptTackle(carrier,q,random(),reach==='dive',move?.modifier??0);
+         const touched=dist(carrier,q)<=TOUCH_RANGE,made=attemptTackle(carrier,q,random(),reach==='dive',(move?.modifier??0)+(scramble&&carrier===qb&&(carrier.x-m.ball)*d<0?scrambleSlip(carrier.rating):0));
          if(move){applyCarrierMove(carrier,q,move,made,tick,forward);events.push({tick,kind:move.kind,player:carrier.id,spot:clamp(carrier.x,0,100),moveSucceeded:!made});}
-         recordContact(carrier,q,made?.9:.65);
+         if(made||touched)recordContact(carrier,q,made?.9:.65);
          // Only flag actual contact before a change of possession in this initial enforcement slice.
-         if(!turned&&!opposingFoul&&foul?.team!==q.team&&!checkedPersonal.has(q.id)){
+         if((made||touched)&&!turned&&!opposingFoul&&foul?.team!==q.team&&!checkedPersonal.has(q.id)){
            checkedPersonal.add(q.id);
            if(foulRandom()<personalFoulChance(q.rating)){
              flag({code:foulRandom()<.6?'facemask':'unnecessary-roughness',team:q.team,player:q.id,spot:clamp(carrier.x,0,100)});
            }
          }
          if(!made){tackleCooldown.set(q.id,tick+(reach==='dive'?10:6));frame();}
-         if(tick<=MAX_TICKS-4&&carrier.x>0&&carrier.x<100&&carrier.y>0&&carrier.y<FIELD_WIDTH&&random()<((made?fumbleChance(carrier,q,reach==='dive'):reach==='normal'?stripChance(carrier,q):0)+moveFumbleRisk(carrier,move))){
+         if(tick<=RUN_OUT_TICKS-4&&carrier.x>0&&carrier.x<100&&carrier.y>0&&carrier.y<FIELD_WIDTH&&random()<((made?fumbleChance(carrier,q,reach==='dive'):reach==='normal'&&touched?stripChance(carrier,q):0)+moveFumbleRisk(carrier,move))){
            clearAirborne(carrier);cancelForwardDive(carrier);if(made)closeIn(carrier,q,carrier.x);if(!made){q.contactPose='strip';carrier.contactPose='stumble';recordContact(carrier,q,.75);}
            loose={vx:(random()-.5)*8,vy:(random()-.5)*8,start:tick,team:carrier.team,originX:carrier.x};holder=null;ball={x:carrier.x,y:carrier.y,holder:null,flight:false,loose:true};emit('fumble',carrier);frame();break;
          }
          if(made){
-           const kind=(carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&passing&&!attempted?'sack':'tackle';
+           const kind=(carrier.x-retreatGoal)*forward<=0&&!turned?'safety':carrier===qb&&passing&&(!attempted||scramble&&(carrier.x-m.ball)*d<0)?'sack':'tackle';
            // Step 58: forward progress — a tackled carrier falls forward (never into the end zone).
            // Step 70/127: the tackler reaches him, then he goes down.
            closeIn(carrier,q,kind==='tackle'&&!forwardDiving(carrier)?fallSpot(carrier,q,forward):carrier.x);
@@ -1348,12 +1410,12 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        if(forwardDiving(carrier)){
          if(tick>=(carrier.moveUntil??tick))return finish('whistle',carrier);
          frame(); // every dive tick is an actual simulated position
-       }else if(tick<=MAX_TICKS-FORWARD_DIVE_TICKS&&!waitingKick&&!waitingPass&&!awaitingFlea&&!awaitingReverse&&!awaitingHook&&
+       }else if(tick<=RUN_OUT_TICKS-FORWARD_DIVE_TICKS&&!waitingKick&&!waitingPass&&!awaitingFlea&&!awaitingReverse&&!awaitingHook&&
          (turned||forwardThrown||attempted||recovered)&&
          (turned||((carrier.x-m.ball)*forward>=0))){
          const toGain=(m.lineToGain-carrier.x)*forward;
          const target=turned||toGain<=0||((advanceGoal-carrier.x)*forward)<toGain?advanceGoal:m.lineToGain;
-         const highValue=target===advanceGoal||m.down>=3;
+         const highValue=target===advanceGoal||m.down>=3||scramble!==null&&carrier===qb;
          const threats=tacklers.filter(q=>!engaged.has(q.id)&&(tackleCooldown.get(q.id)??0)<=tick);
          if(highValue&&shouldForwardDive(carrier,threats,forward,target)){
            startForwardDive(carrier,tick);attach();emit('forward-dive',carrier);frame();
@@ -1363,7 +1425,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
    }
    if(tick%2===0&&frames.at(-1)?.tick!==tick)frame();
  }
- tick=MAX_TICKS;
+ tick--;
  // No fabricated yardage: if the experimental tick cap is reached, use the actual dead-ball spot.
  // A flight not yet complete is an incomplete pass.
  return finish(flight?'incomplete':'whistle',holder??undefined,Boolean(flight));

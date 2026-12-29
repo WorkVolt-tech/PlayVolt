@@ -519,3 +519,9 @@
 - Talk to the men who missed the last practice, supportive or strict. How it lands depends on their character.
 - Professional, respected teammates at the same position speed it up.
 - Player cards show these three traits, what coaching added and how often he comes to practice.
+
+## Step 137 — holder, no phantom stops, a quarterback who runs
+- Field goals and extra points are snapped to a holder kneeling beside the spot; the kicker starts three steps back and runs up. Kick distances and chances are unchanged.
+- Returns were whistled dead after 12.5 s and plays from scrimmage after 15 s with the runner alone near the goal line. A live runner now always finishes.
+- A defender who dives and misses from more than 1.3 yd away no longer makes the runner stumble (he still breaks stride).
+- Quarterbacks leave the pocket under pressure or when nobody is open, if there is a lane: they run, throw on the move or throw it away, and dive for the first down. Mostly by awareness, then experience (age, matches) and Pocket Escape; speed counts a little. Escapes: raw 1%, average 6%, veteran 11%, veteran with Pocket Escape 3 26% of passes.

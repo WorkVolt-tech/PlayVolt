@@ -3,8 +3,8 @@
  * the replay's own.
  * - The kicker kicks like a kicker (owner: "does not show him running to kick the ball, or the step back before"). The
  *   simulation keeps him on the ball's spot until the kick. Kickoffs: he steps back from the tee, sets himself and runs up,
- *   before the replay's first tick. Field goals and extra points: he waits behind the spot and runs up while the ball is
- *   snapped and set down. Punts: he takes the snap a few yards deeper and walks into the kick.
+ *   before the replay's first tick. Field goals and extra points: the replay has the holder and the run-up itself (Step 137);
+ *   replays from before that are staged here. Punts: he takes the snap a few yards deeper and walks into the kick.
  * - After a touchdown both teams react (Step 132, celebrate.ts).
  * - The man in pre-snap motion runs around his teammates instead of over them.
  */
@@ -25,6 +25,8 @@ const speed=(at:(tick:number)=>Spot,tick:number):Spot=>{const a=at(tick-.5),b=at
 function stageKick<R extends Staged>(r:R):R{
  const event=r.events.find(e=>e.kind==='kick'),first=r.frames[0],kicker=event&&first?.players.find(p=>p.id===event.player);
  if(!event||!kicker||kicker.role!=='K'&&kicker.role!=='P')return r;
+ // Step 137: with a holder on the ground the replay itself has the kicker lined up behind the ball and running up.
+ if(first.ball.holder&&first.ball.holder!==kicker.id&&event.tick>1)return r;
  const line=first.players.filter(p=>p.team!==kicker.team),d=Math.sign(line.reduce((s,p)=>s+p.x,0)/Math.max(1,line.length)-kicker.x)||1;
  const tee:Spot={x:kicker.x,y:kicker.y},plant:Spot={x:tee.x-d*PLANT,y:tee.y},strike=event.tick,free=strike<=1;
  // He starts on the side away from the back who stands next to him (field goals).
