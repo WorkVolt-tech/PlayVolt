@@ -1,8 +1,6 @@
 name: Soul Harvest Android APK
+# Manual only: the owner does not want Android builds until they ask for one.
 on:
-  push:
-    branches: [main, 'soul-harvest/crimson-keep-phaser']
-    paths: ['soul-harvest/android/**','soul-harvest/src/**','.github/workflows/soul-harvest-android.yml']
   workflow_dispatch:
 permissions:
   contents: write
