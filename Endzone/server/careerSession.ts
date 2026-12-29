@@ -13,10 +13,10 @@ export function rosterShortage(rosters:CareerRoster):Team[]{
 export type CareerIntent={round:number;requestId:string;attack:Attack;defense:Defense;defensePackage?:DefensePackage;/** Step 115: the offensive coach's formation; absent = Auto. */offenseFormation?:OffenseFormation;/** Step 117: false = the coach turned QB audibles off. */audibles?:boolean};
 export type CareerReceipt={intent:CareerIntent;before:Match;after:Settlement;replay:CareerReplay};
 export type Participation={athleteId:string;team:Team;plays:number};
-export type CareerSession={id:string;seed:number;football:Match;career:CareerState;last:CareerReceipt|null;participation:Participation[];/** Step 133: stats so far. Absent on matches that started before it. */box?:BoxScore};
+export type CareerSession={id:string;seed:number;football:Match;career:CareerState;last:CareerReceipt|null;participation:Participation[];/** Step 133: stats so far. Absent on matches that started before it. */box?:BoxScore;/** Step 135: send the players' football totals with the result. Only on matches created since, so a retried settlement stays identical. */statsInResult?:true};
 export function createCareerSession(id:string,seed:number,rosters:CareerRoster,openingReceiver:Team='home',quarterSeconds=180):CareerSession{
  if(!id.trim()||id.length>128||!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw Error('INVALID_SESSION');
- return {id,seed,football:{...createMatch(openingReceiver,quarterSeconds),careerOvertime:true},career:newCareerState(rosters),last:null,participation:[],box:emptyBoxScore()};
+ return {id,seed,football:{...createMatch(openingReceiver,quarterSeconds),careerOvertime:true},career:newCareerState(rosters),last:null,participation:[],box:emptyBoxScore(),statsInResult:true};
 }
 // Must be invoked under a durable session lock after validating both coaches' locked intents.
 // The most recent receipt supports retry; older rounds are rejected, never re-simulated.

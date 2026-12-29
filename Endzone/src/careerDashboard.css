@@ -89,3 +89,35 @@ main:has(>.career-dashboard)>.account{margin:4px 0 14px}
  main:has(>.career-dashboard)>.account{grid-column:4;grid-row:1}
  .career-dashboard-heading{padding-top:10px}
 }
+
+/* Step 135: badges — what is running (blue dot) or waiting for you (amber number). */
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.activity-badge{display:inline-grid;place-items:center;flex:none;border-radius:999px;font-weight:800;font-size:12px;line-height:1;font-variant-numeric:tabular-nums}
+.activity-badge.action{min-width:20px;height:20px;padding:0 6px;background:#ffc53d;color:#1d1400}
+.activity-badge.live{width:10px;height:10px;background:#48d2ff;box-shadow:0 0 0 3px rgb(72 210 255/.25)}
+.career-navigation button{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative}
+.activity-panel{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;align-content:start}
+.activity-panel:empty{display:none}
+.activity-flag{margin:0;padding:8px 12px;font-size:14px;font-weight:700;line-height:1.3;border-left:4px solid;background:#0c2033}
+.activity-flag:first-child{border-top-right-radius:10px;border-top-left-radius:10px}
+.activity-flag.action{border-color:#ffc53d;color:#ffd980;background:#33290f}
+.activity-flag.live{border-color:#48d2ff;color:#a9e9ff;background:#0f2f42}
+.career-dashboard .career-panel.going-on{margin-bottom:12px}
+.going-on ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:6px 10px}
+.going-on button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;min-height:44px;padding:10px 12px;font-weight:400;line-height:1.35}
+.going-on button>.activity-badge.live{margin:0 5px}
+.going-on button strong{display:block}
+.roster-training{display:grid;gap:8px;justify-items:start;margin:12px 0;padding:12px;border:1px solid #36536a;border-radius:10px}
+.roster-training p{margin:0}
+.player-open{margin-top:8px;padding:6px 10px;font-size:13px;min-height:36px}
+.roster-table .player-card-row td{text-align:left;padding:0 0 14px}
+.player-card{display:grid;gap:12px;padding:14px;background:#0c2033;border:1px solid #36536a;border-radius:10px}
+.player-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:8px 22px}
+.player-stats>div{display:grid;grid-template-columns:104px minmax(0,1fr) 28px;align-items:center;gap:8px;font-size:14px}
+.player-stats progress{width:100%;height:10px;accent-color:#48d2ff}
+.player-stats .focused{color:#ffd980}.player-stats .focused progress{accent-color:#ffc53d}
+.player-stats strong{text-align:right;font-variant-numeric:tabular-nums}
+.player-focus{display:grid;gap:6px}.player-focus label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-weight:700}
+.player-focus select{padding:8px;font:inherit;font-weight:400;border-radius:8px;max-width:100%}
+.player-card .persona-traits{display:flex;flex-wrap:wrap;gap:6px}
+.practice-who{grid-column:1/-1;width:100%}.practice-who p{margin:6px 0;line-height:1.5;text-align:left}

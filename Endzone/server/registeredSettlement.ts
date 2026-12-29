@@ -3,6 +3,7 @@ import {advanceBehaviorProgress,freshBehaviorProgress,advanceCoachRelationship,f
 import {careerRewardPlan} from './careerSettlement';
 import {coachingEvidence} from '../shared/coachReputation';
 import type {CareerSession} from './careerSession';
+import type {PlayerStats} from '../shared/boxScore';
 import {adaptLockedRoster,type LockedMatchRoster} from './registeredCareerRoster';
 export function registeredSettlementPayload(snapshot:LockedMatchRoster,s:CareerSession){
  if(snapshot.matchId!==s.id)throw Error('MATCH_CONFLICT');
@@ -29,5 +30,7 @@ export function registeredSettlementPayload(snapshot:LockedMatchRoster,s:CareerS
   }
   if(total!==11*plan.final.playNumber)throw Error('INCOMPLETE_PARTICIPATION');
  }
- return {p_match:s.id,p_final:structuredClone(plan.final),p_players:players};
+ const final:typeof plan.final&{playerStats?:Record<string,PlayerStats>}=structuredClone(plan.final);
+ if(s.statsInResult&&s.box)final.playerStats=Object.fromEntries(Object.entries(s.box.players).map(([id,{team:_,...stats}])=>[id,stats]));
+ return {p_match:s.id,p_final:final,p_players:players};
 }

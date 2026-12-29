@@ -507,3 +507,8 @@
 
 ## Step 134 — clearer club pages
 - Roster by position with starters, games and progress bars; practice explains who comes and when; free colours and emblems, paid names (database migration `endzone_team_identity`).
+
+## Step 135 — who came, player training and badges
+- Team practice lists who came and who did not, by name, from the moment it starts; computer players who come earn 40 XP.
+- Every computer player has a card with speed, acceleration, strength and skill, character, football totals and a training focus with a recommendation.
+- Badges on the career menu and panels, and a "Going on now" list, show running seasons, matches and everything waiting for an answer.

@@ -39,6 +39,9 @@ test "$($P -c "select count(*) from public.endzone_roster_players where user_id=
 printf '%s' "$RW select public.endzone_match_rewards('$M');" | $P > /tmp/endzone-cpu-rewards.json
 node -e "const r=require('/tmp/endzone-cpu-rewards.json'),f=require('/tmp/endzone-cpu-payload.json').p_final;const ok=r.status==='settled'&&r.kind==='cpu'&&r.score.you===f.score.home&&r.score.them===f.score.away&&r.players.length===32&&r.coachXp>0&&r.franchiseXp>0&&r.players.every(p=>p.name&&p.position&&p.xp>=0)&&r.players.every((p,i,a)=>!i||a[i-1].xp>=p.xp);if(!ok){console.error(JSON.stringify({...r,players:r.players.length}));process.exit(1);}console.log('Post-match rewards: '+r.score.you+'-'+r.score.them+' vs '+r.opponent+', coach +'+r.coachXp+' XP, '+r.players.length+' players')"
 test "$($P -c "select (select sum((p->>'xp')::int) from jsonb_array_elements(results->'players') p where p->>'team'='home')=(select sum((p->>'xp')::int) from jsonb_array_elements('$(tr -d "'" < /tmp/endzone-cpu-rewards.json)'::jsonb->'players') p) from endzone_private.endzone_cpu_matches where match_id='$M'")" = "t"
+# Step 135: the players' yards, touchdowns and tackles arrive with the result.
+printf '%s' "$RW select public.endzone_player_games();" | $P > /tmp/endzone-cpu-games.json
+node -e "const g=require('/tmp/endzone-cpu-games.json'),n=k=>g.reduce((s,p)=>s+(p.stats[k]??0),0);if(n('attempts')<5||n('rushes')<5||n('tackles')<5){console.error(JSON.stringify(g));process.exit(1);}console.log('Football totals: '+n('passYards')+' passing yards, '+n('rushYards')+' rushing yards, '+n('tackles')+' tackles')"
 echo "Computer match round trip passed"
 node -e "const p=require('/tmp/endzone-zb-payload.json');const q=s=>JSON.stringify(s).replace(/'/g,\"''\");console.log(\"select public.endzone_runtime_settle('$Z','\"+q(p.p_final)+\"'::jsonb,'\"+q(p.p_players)+\"'::jsonb);\")" > /tmp/endzone-zb-settle.sql
 test "$($P -f /tmp/endzone-zb-settle.sql)" = "t"

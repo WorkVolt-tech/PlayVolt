@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Activity badges fixture</title></head>
+<body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';
+import '../src/style.css';import '../src/theme.css';
+import {Career} from '../src/Career.tsx';import {db} from '../src/db.ts';import {defaultBranding} from '../shared/franchiseBranding.ts';import {createCoach} from '../shared/coachProgress.ts';
+import logo from '../assets/branding/logo.webp?url';
+// Step 135: ?role=coach|athlete, ?lang=, ?db=old (before this step), ?quiet=1 (nothing going on).
+import {STARTER_COUNTS} from '../shared/coachRoster.ts';
+const query=new URLSearchParams(location.search),role=query.get('role')||'coach',lang=query.get('lang')==='fr'?'fr':'en';
+const athletes=role==='athlete'?[{slot:1,name:'Fixture Quarterback',position:'QB',level:12},{slot:2,name:'Fixture Runner',position:'RB',level:8}]:[];
+const franchise=role==='coach'?{name:'Volt City Thunder',color:'#005fff',balance_cents:9705000000,salary_cap_cents:2500000000}:null;
+const base=createCoach();const coach=role==='coach'?{name:'Coach Fixture',level:1,xp:base.xp,attribute_points:base.attributePoints,skill_points:base.skillPoints,attributes:base.attributes,skills:base.skills,specialization_rank:0}:null;
+const rows={endzone_accounts:{career:role==='new'?null:role},endzone_athletes:athletes,endzone_franchises:franchise,endzone_coaches:coach};
+const ok=data=>({data,error:null}),missing={data:null,error:{code:'PGRST202'}};
+db.from=table=>({select(){return this},eq(){return this},maybeSingle:async()=>ok(rows[table]??null),order:async()=>ok(rows[table]??[])});
+const old=query.get('db')==='old',quiet=query.get('quiet')==='1',now=Date.UTC(2026,11,29,19,30),H=3600e3,iso=t=>new Date(t).toISOString();
+const pos=['QB','RB','FB','WR','TE','OL','DL','LB','CB','S','K','P'],names=['Arlo Vance','Benicio Hart','Maximilian Featherstonehaugh','Dax Moreno'];let slot=0;
+const players=pos.flatMap((position,i)=>Array.from({length:Math.max(2,STARTER_COUNTS[position]+1)},(_,d)=>({slot:++slot,position,name:names[(i+d)%4],rating:66-d*3+i%4,salaryCents:90000000,depth:d+1,skinTone:'#c98c60',growthXp:300,pointCostXp:1040,matches:0})));
+let cards=players.map((p,i)=>({slot:p.slot,focus:i===3?'speed':null,offset:i===3?3:null,age:20+i%14,morale:55+i%40,stats:{speed:p.rating+(i===3?3:0),acceleration:p.rating-(i===3?1:0),strength:p.rating-(i===3?1:0),skill:p.rating-(i===3?1:0)},personality:{professionalism:80,discipline:60,composure:70,leadership:88,temperament:i%5?70:45,focus:70,respect:70,ambition:70,loyalty:70,adaptability:70},traits:i===0?['Hothead']:[]}));
+const team=(id,n,you=false)=>({id,name:n,color:'#d14b3c',tier:2,you}),you=team('u','Volt City Thunder',true),foe=team('t1','Midtown Monarchs');
+const zb={tier:2,titles:0,leagues:[],season:{seasonId:'s',status:'regular',round:3,coachTier:2,champion:null,standings:[{team:you,seed:1,wins:2,losses:0,pf:40,pa:10}],fixtures:[{matchId:'m3',round:3,playoffRound:null,home:you,away:foe,homeSeed:null,awaySeed:null,status:'scheduled',score:null,yours:true,cpuMatchId:null}]}};
+const it=(section,state,code,n=1,slot=null,at=null)=>({section,state,code,n,slot,at});
+let activity=role==='coach'?[it('zonebowl','action','zb-game',3),it('challenges','action','challenge-reply',2),it('coaching','action','coach-points',5),it('recruitment','action','applicant',1),it('inbox','action','unread',4),it('league','live','league-season',6,null,iso(now+30*H)),it('practice','live','practice-now',1,null,iso(now+51*60e3))]
+ :[it('recruitment','action','offer',1,2),it('gear','action','gear-offer',1,2),it('development','action','athlete-points',3,1),it('practice','live','practice-next',1,1,iso(now+20*H))];
+const coming=players.map((p,i)=>({slot:p.slot,name:p.name,position:p.position,came:i%4!==2}));window.calls=[];window.setActivity=x=>{activity=x;};
+db.rpc=async(name,args)=>{window.calls.push([name,args]);
+ if(name==='endzone_activity')return old?missing:ok(quiet?[]:activity);
+ if(name==='endzone_zb_overview')return ok(quiet?{...zb,season:null}:zb);
+ if(role==='coach'&&name==='endzone_roster_snapshot')return ok({revision:4,capCents:2500000000,players});
+ if(name==='endzone_player_cards')return old?missing:ok(structuredClone(cards));
+ if(name==='endzone_player_games')return ok(players.filter(p=>p.depth<2).map(p=>({slot:p.slot,games:2,snaps:81,xp:300,stats:p.position==='QB'?{attempts:48,completions:29,passYards:1312,passTds:4,interceptionsThrown:1}:{tackles:7}})));
+ if(name==='endzone_set_training'){if(window.locked)return {data:null,error:{message:'ROSTER_LOCKED'}};for(const x of args.p_focus)cards=cards.map(c=>c.slot===x.slot?{...c,focus:x.focus,offset:x.focus?c.offset??0:null}:c);return ok(args.p_focus.length);}
+ if(role==='coach'&&name==='endzone_practice_overview')return ok({now:iso(now),humans:1,computers:45,athlete:[],coach:[{practiceId:'p1',startsAt:iso(now-69*60e3),resultAt:iso(now+51*60e3),focus:'discipline',status:'scheduled',summary:null,replies:{attending:1,excused:0,checkedIn:1},...(old?{}:{players:coming,athletes:[{name:'Sam Lee',position:'WR',response:'attending',checkedIn:true,outcome:null}]})},{practiceId:'p0',startsAt:iso(now-30*H),focus:'team',status:'final',summary:{punctual:0,late:0,noShow:0,excused:0,aiAttended:36,aiTotal:45,chemistry:1,xp:40},replies:{attending:0,excused:0,checkedIn:0},...(old?{}:{players:coming,athletes:[]})}]});
+ switch(name){
+  case 'endzone_game_year':return ok({year:1,endsAt:new Date(Date.now()+86400000*10).toISOString()});
+  case 'endzone_career_inbox':return ok({items:[],unreadCount:0,hasMore:false});
+  case 'endzone_franchise_overview':return ok({level:1,xp:210,wins:0,losses:0,ties:0,pointsFor:0,pointsAgainst:0,reputation:51,balanceCents:9705000000,capCents:2500000000,payrollCents:244623000,recentResults:[],ledger:[]});
+  case 'endzone_branding_snapshot':return ok({...defaultBranding(franchise.name,franchise.color),revision:1});
+  case 'endzone_refresh_sponsors':return ok({offers:[],contracts:[],level:12,matches:0,reputation:51,wins:0});
+  case 'endzone_team_gear_snapshot':return ok({brand:null,remainingOffers:0,candidates:[],offers:[]});
+  case 'endzone_retirement_snapshot':return ok(query.get('retired')==='1'&&args.p_slot===2?{retired:true,eligible:false,age:40,legacy:{retirementAge:40,debutYear:1,retirementYear:19,elapsedYears:18,level:8,xp:320,gamesPlayed:10,totalPlays:50,matchXP:200,attributes:{}}}:{retired:false,eligible:false,age:22,reason:'MINIMUM_AGE'});
+  case 'endzone_rookie_age_options':return ok({minAge:19,maxAge:23,defaultAge:22});
+  default:return missing;
+ }
+};
+const h=React.createElement;
+createRoot(document.getElementById('root')).render(h(React.Fragment,null,h('header',null,h('span',null,'PLAYVOLT / ENDZONE'),h('button',null,lang==='fr'?'EN':'FR')),h('img',{className:'logo',src:logo,alt:'Endzone'}),h('div',{className:'practice-entry'},h('button',null,'Practice'),h('button',null,'Online')),h('div',{className:'account'},h('span',null,'Signed in: fixture@example.com'),h('button',null,'Sign out')),h(Career,{lang,userId:'fixture-coach',onMatch:()=>{}})));
+</script></body></html>

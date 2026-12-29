@@ -1,5 +1,7 @@
 import {practicePhase,PRACTICE_FOCUS,type PracticeOutcome,type PracticePhase,type Rsvp} from '../shared/practice';
-export type CoachPractice={/** Step 134: when the attendance result is written. */resultAt?:string;practiceId:string;startsAt:string;focus:'team'|'discipline';status:'scheduled'|'final';summary:null|{punctual:number;late:number;noShow:number;excused:number;aiAttended:number;aiTotal:number;chemistry:number};replies:{attending:number;excused:number;checkedIn:number}};
+export type Comer={slot:number;name:string;position:string;came:boolean};
+export type HumanComer={name:string;position:string;response:Rsvp|null;checkedIn:boolean;outcome:PracticeOutcome|null};
+export type CoachPractice={/** Step 135: computer players by name once practice has started, and human athletes who replied or came. */players?:Comer[]|null;athletes?:HumanComer[];/** Step 134: when the attendance result is written. */resultAt?:string;practiceId:string;startsAt:string;focus:'team'|'discipline';status:'scheduled'|'final';summary:null|{punctual:number;late:number;noShow:number;excused:number;aiAttended:number;aiTotal:number;chemistry:number;/** Step 135: XP each computer player who came earned. */xp?:number};replies:{attending:number;excused:number;checkedIn:number}};
 export type AthletePractice={practiceId:string;slot:number;name:string;team:string;startsAt:string;focus:'team'|'discipline';status:'scheduled'|'final';response:Rsvp|null;checkedInAt:string|null;outcome:PracticeOutcome|null};
 export type PracticeOverview={/** Step 134: human athletes and computer players on the coach's team. */humans?:number;computers?:number;now:string;coach:CoachPractice[]|null;athlete:AthletePractice[]};
 const time=(s:unknown)=>typeof s==='string'&&Number.isFinite(Date.parse(s));
@@ -30,4 +32,12 @@ export function coachPracticeLine(p:CoachPractice,serverNow:number,o:Pick<Practi
  if(o.humans||replied)out.push(fr?`Athlètes humains : ${p.replies.attending} présents annoncés, ${p.replies.excused} excusés, ${p.replies.checkedIn} arrivés.`:`Human athletes: ${p.replies.attending} said they’ll come, ${p.replies.excused} excused, ${p.replies.checkedIn} checked in.`);
  out.push(result<=serverNow?(fr?'Résultat après votre match en cours.':'Result after your current match.'):(fr?`Résultat : ${when(result)}`:`Result: ${when(result)}`));
  return out.join(' ');
+}
+
+/** Step 135 (owner: "I can't see who came"): the names, those who came first. Null before practice starts or on an older database. */
+export function whoCame(p:CoachPractice){
+ if(!Array.isArray(p.players))return null;
+ const name=(x:{name:string;position:string})=>`${x.name} (${x.position})`,humans=p.athletes??[];
+ return {came:[...humans.filter(h=>h.checkedIn).map(name),...p.players.filter(x=>x.came).map(name)],
+  missed:[...humans.filter(h=>!h.checkedIn).map(name),...p.players.filter(x=>!x.came).map(name)]};
 }
