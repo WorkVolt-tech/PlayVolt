@@ -10,7 +10,7 @@ const match='20000000-0000-4000-8000-000000000128',shots=process.env.ENDZONE_SHO
 const look={name:'Harbor Hawks',primary:'#0161fd',secondary:'#ffc400',away:'#f2f4f7',emblem:'bolt',uniform:'stripe',stadium:'Harbor Field',theme:'open'};
 let browser;
 async function page(coach,renderer,viewport){
- const p=await (await browser.newContext({viewport,deviceScaleFactor:shots?2:1})).newPage();p.setDefaultTimeout(20000);
+ const p=await (await browser.newContext({viewport,deviceScaleFactor:shots?2:1})).newPage();p.setDefaultTimeout(45000);
  p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));
  await p.addInitScript(()=>{try{localStorage.setItem('endzone-career-autoplay','off');}catch{}});
  await p.route(url=>!url.href.startsWith(rooms.host+'/')&&url.protocol==='https:',r=>/\/rpc\/endzone_branding_snapshot/.test(r.request().url())

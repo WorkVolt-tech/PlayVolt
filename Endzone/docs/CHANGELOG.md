@@ -490,3 +490,8 @@
 - New: your team plays in the colours and uniform style from Team identity: primary at home, away colour on the road, secondary as trim. Computer teams wear their own colour, and switch if it is too close to yours.
 - New: Close-up button in Career, Practice and Online.
 - Changed: redrawn players with bolder shapes and helmets; position labels no longer cover each other.
+
+## Step 130 — kickers kick, players keep their distance
+- New: kickers step back and run up on kickoffs, run up on field goals and extra points, and punters walk into the kick.
+- Fixed: players no longer stand on each other in the huddle or walk over each other on the way to the line; a receiver in motion runs around his teammates. Their legs move while they line up.
+- Fixed: the last button beside the field was cut off on desktop.

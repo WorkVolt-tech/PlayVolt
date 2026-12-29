@@ -12,6 +12,7 @@ import {TICK_SECONDS} from '../shared/simulation';
 import {yardsToGo} from '../shared/football';
 import {practiceCopy,eventCopy,outcomeCopy,timeoutLine,packageLine,formationLine} from './practiceCopy';
 import {routeTrails,useRouteToggle} from './routeOverlay';
+import {stagedPlay} from './stageReplay';
 import {useCloseUp,useMatchUniforms} from './matchLook';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
 import {usePlayContinuity} from './usePlayContinuity';
@@ -65,7 +66,7 @@ export function CareerMatch({lang,selection,accessToken,onBack}:{lang:'en'|'fr';
  const {tick,playing}=fresh(replayClock);
  const setTick=(next:(tick:number)=>number)=>setReplayClock(v=>{const c=fresh(v);return {...c,tick:next(c.tick)};});
  const setPlaying=(on:boolean)=>setReplayClock(v=>({...fresh(v),playing:on}));
- const last=state?.last,rawEnd=presentationEnd(last?.replay.frames,last?.replay.endReason);
+ const last=stagedPlay(state?.last),rawEnd=presentationEnd(last?.replay.frames,last?.replay.endReason);
  // Continuous action (presentation only): pre-snap shift before the replay, reset after it.
  // The server resolves penalties itself, so the settled spot is final when the replay ends.
  const hasReplay=Boolean(last&&last.replay.frames.length>0);

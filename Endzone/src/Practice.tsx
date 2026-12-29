@@ -7,6 +7,7 @@ import {settle,yardsToGo,penaltyOptions,settlePenalty,opponent,type Settlement,t
 import {runClock} from '../shared/gameClock';
 import {exhibitionStart} from '../shared/exhibitionScenario';
 import {routeTrails,useRouteToggle} from './routeOverlay';
+import {stagedPlay} from './stageReplay';
 import {useCloseUp} from './matchLook';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
 import {usePlayContinuity} from './usePlayContinuity';
@@ -29,7 +30,8 @@ export function Practice({lang,onBack}:{lang:'en'|'fr';onBack:()=>void}){
  const [audiblesOff,setAudiblesOff]=useState(false);
  const [autoplay,setAutoplay]=useState(true);const autoplayRef=useRef(autoplay);autoplayRef.current=autoplay;
  const [current,setCurrent]=useState<Match>(initial);
- const [run,setRun]=useState<{replay:Replay;settlement:Settlement;before:Match;decision?:'accept'|'decline';defensePackage:DefensePackage;offenseFormation:OffenseFormation}|null>(null);
+ const [played,setRun]=useState<{replay:Replay;settlement:Settlement;before:Match;decision?:'accept'|'decline';defensePackage:DefensePackage;offenseFormation:OffenseFormation}|null>(null);
+ const run=stagedPlay(played);
  const [tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false),[error,setError]=useState(false);
  const leadRef=useRef(0);
  const [remaining,setRemaining]=useState(20);const deadline=useRef<number|null>(null),snapping=useRef(false);

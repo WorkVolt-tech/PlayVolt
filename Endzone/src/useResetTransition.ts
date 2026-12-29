@@ -40,5 +40,5 @@ export function useResetTransition(from:Frame|undefined,target:{frame:Frame;hudd
   handle=requestAnimationFrame(step);return()=>cancelAnimationFrame(handle);
  },[plan,key]);
  if(!plan||!from)return null;
- return sampleReset(plan,seconds,from.tick+Math.round(seconds*10));
+ return sampleReset(plan,seconds,from.tick+seconds*10);
 }

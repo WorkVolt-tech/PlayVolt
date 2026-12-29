@@ -96,7 +96,7 @@
 .online-game .online-actions{display:flex;flex-direction:column;gap:5px;min-height:0;overflow-y:auto}.online-game .online-actions>*{flex:none;min-width:0}
 .online-game .online-choices:has(>.playbook-picker){display:block;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .online-game .online-choices .playbook-select{position:sticky;bottom:0;z-index:1;box-shadow:0 -6px 10px #071525}
-.online-game .field-views>button{flex:1 1 0}
+.online-game .field-views>button{flex:1 1 0;min-width:0;padding-inline:4px;font-size:.8rem;line-height:1.15}
 /* Step 128: up to five view buttons in one compact row on a phone. */
 @media(max-width:480px){.career-match .field-views>button,.practice-heading .field-views>button{min-width:0;padding-inline:3px;font-size:.72rem;line-height:1.1}.practice-heading .field-views{gap:4px}}
 @media(max-width:360px){.practice-heading:has(.field-views)>strong{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}

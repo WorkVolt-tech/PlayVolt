@@ -8,6 +8,7 @@ import {practiceCopy,outcomeCopy,eventCopy,penaltyAnnouncement,periodLabel,timeo
 import {TICK_SECONDS} from '../shared/simulation';
 import {yardsToGo} from '../shared/football';
 import {routeTrails,useRouteToggle} from './routeOverlay';
+import {stagedPlay} from './stageReplay';
 import {useCloseUp} from './matchLook';
 import {samplePresentationFrame,presentationEnd,initialPresentationFrame,touchbackReadyField} from './playback';
 import {usePlayContinuity} from './usePlayContinuity';
@@ -28,7 +29,7 @@ export function Online({lang,onBack,account}:{lang:'en'|'fr';onBack:()=>void;acc
  const [followKey,setFollowKey]=useState('');
  const [allowSpectators,setAllowSpectators]=useState(false),[watchAvailable,setWatchAvailable]=useState(false);
  const leadRef=useRef(0);
- const [play,setPlay]=useState<CompletedPlay|null>(null),[tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false),[remaining,setRemaining]=useState(0);
+ const [received,setPlay]=useState<CompletedPlay|null>(null),play=stagedPlay(received),[tick,setTick]=useState(0),[playing,setPlaying]=useState(false),[full,setFull]=useState(false),[remaining,setRemaining]=useState(0);
  const guard=useRef(0),mutating=useRef(false),alive=useRef(true),lastVersion=useRef(-1),pending=useRef<{round:number;play:Play;requestId:string;defensePackage?:DefensePackage;offenseFormation?:OffenseFormation;audibles?:boolean}|null>(null);
  // Step 102: the defensive coach's personnel package, sent with his call for this round.
  const [pkg,setPkg]=useState<{round:number;value?:DefensePackage}>({round:-1});

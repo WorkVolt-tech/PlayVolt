@@ -21,7 +21,7 @@ function oval(cx:number,cy:number,rx:number,ry:number){
 }
 export function athleteShapes({big,gear,skin,arms,legs,head,shoulderX,hipX,horizontal,handOpen=false,headRotation=0,uniform}:ArtPose):Shape[]{
  const jersey=gear.jersey??'#245dc6',helmet=gear.helmet??'#20334e',pants=gear.pants??'#e4e9ee',gloves=gear.gloves??'#eef2f6',cleats=gear.cleats??'#1a2432';
- const {trim,style,edge}=uniform,h=Math.max(0,Math.min(1,horizontal)),W=(big?1:.87)*(1-.16*h),S=shoulderX,out:Shape[]=[];
+ const {trim,style,edge}=uniform,h=Math.max(0,Math.min(1,horizontal)),W=(big?.86:.78)*(1-.16*h),S=shoulderX,out:Shape[]=[];
  const add=(...s:Shape[])=>{out.push(...s);};
  for(const l of legs){
   const d=quad(l.hip,l.knee,l.foot);

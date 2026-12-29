@@ -1,4 +1,5 @@
 import type {Frame} from '../shared/simulation';
+import {spreadWalks} from './spacing';
 // Continuous on-field action between plays (presentation only).
 // After the whistle, players get up, the offense huddles when it keeps the ball, and both teams
 // jog to the next pre-snap alignment, so the next snap starts exactly where they stand. Nothing
@@ -6,13 +7,15 @@ import type {Frame} from '../shared/simulation';
 // the authoritative final frame to the authoritative next formation frame.
 export const RESET_JOG_YPS=6.5;          // jog speed in yards per second (presentation pace)
 export const RESET_MIN_SECONDS=1.4,RESET_MAX_SECONDS=4.2;
-export const GETUP_SECONDS=.5,HUDDLE_HOLD_SECONDS=.7,HUDDLE_DEPTH=8.6,HUDDLE_RADIUS=3; // owner playtest 2026-12-23: shoulders overlapped at 2.4 (11 bodies ~1.54 yd wide need r ≥ 2.7)
+export const GETUP_SECONDS=.5,HUDDLE_HOLD_SECONDS=.7,HUDDLE_DEPTH=9.7,HUDDLE_RADIUS=4.1; // Step 130: 11 bodies drawn about 2.1 yd wide need r ≥ 3.8 (they overlapped at 3)
 /** Owner feedback 2026-12-21: the defense huddles too, a few yards beyond the ball. */
-export const DEFENSE_HUDDLE_DEPTH=7.4,DEFENSE_HUDDLE_RADIUS=3; // centers moved back by the added radius: same gap to the line as before
+export const DEFENSE_HUDDLE_DEPTH=8.5,DEFENSE_HUDDLE_RADIUS=4.1; // centers moved back by the added radius: same gap to the line as before
 type P=Frame['players'][number];
 type Leg={x0:number;y0:number;x1:number;y1:number;start:number;end:number};
 type Plan={id:string;legs:Leg[];getUpUntil:number;base:P};
-export type ResetPlan={duration:number;from:Frame;to:Frame;plans:Plan[];huddle:{x:number;y:number}|null;ballSpotBy:number};
+export type ResetPlan={duration:number;from:Frame;to:Frame;plans:Plan[];huddle:{x:number;y:number}|null;ballSpotBy:number;/** Step 130: detours around the others, every `step` seconds. */around:{step:number;by:Map<string,{x:number[];y:number[]}>}};
+/** A huddle's middle: it may reach into the end zone, never off the field. */
+const huddleX=(x:number)=>Math.max(HUDDLE_RADIUS-9,Math.min(109-HUDDLE_RADIUS,x));
 const smooth=(t:number)=>t<=0?0:t>=1?1:t*t*(3-2*t);
 const dsmooth=(t:number)=>t<=0||t>=1?0:6*t*(1-t);
 const hash=(s:string)=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
@@ -61,7 +64,7 @@ export function planReset(from:Frame,to:Frame,opts:{huddle:boolean;minSeconds?:n
   const mean=(ps:typeof off)=>ps.reduce((s,p)=>s+p.x,0)/Math.max(1,ps.length);
   const dir=Math.sign(mean(def)-mean(off))||1;
   const los=dir>0?Math.max(...off.map(p=>p.x)):Math.min(...off.map(p=>p.x));
-  huddle={x:Math.max(1,Math.min(99,los-dir*HUDDLE_DEPTH)),y:to.ball.y};
+  huddle={x:huddleX(los-dir*HUDDLE_DEPTH),y:to.ball.y};
  }
  const target=new Map(to.players.map(p=>[p.id,p]));
  const offenseIds=huddle?to.players.filter(p=>p.team===offense).map(p=>p.id):[];
@@ -92,7 +95,24 @@ export function planReset(from:Frame,to:Frame,opts:{huddle:boolean;minSeconds?:n
   const l=r.legs[0],travel=dist(...l)/RESET_JOG_YPS*scale;
   return {id:r.p.id,base:r.t,getUpUntil:r.down?GETUP_SECONDS*scale:0,legs:[{x0:l[0],y0:l[1],x1:l[2],y1:l[3],start:delay,end:Math.min(duration,Math.max(delay+.05,delay+travel))}]};
  });
- return {duration,from,to,plans,huddle,ballSpotBy:duration*.6};
+ return {duration,from,to,plans,huddle,ballSpotBy:duration*.6,around:goAround(plans,duration)};
+}
+/** Where a walk has him at `s`, before any detour. */
+function along(pl:Plan,s:number){
+ let x=pl.legs[0].x0,y=pl.legs[0].y0,vx=0,vy=0;
+ for(const l of pl.legs){
+  if(s<l.start)break;
+  const span=l.end-l.start,u=(s-l.start)/span,e=smooth(u),de=dsmooth(u)/span;
+  x=l.x0+(l.x1-l.x0)*e;y=l.y0+(l.y1-l.y0)*e;
+  if(u<1){vx=(l.x1-l.x0)*de;vy=(l.y1-l.y0)*de;}else{vx=0;vy=0;}
+ }
+ return {x,y,vx,vy};
+}
+function goAround(plans:Plan[],duration:number):ResetPlan['around']{
+ const n=Math.max(4,Math.ceil(duration/.1)),step=duration/n;
+ const off=spreadWalks(plans.map(pl=>{const path=Array.from({length:n+1},(_,k)=>along(pl,k*step));
+  return {x:path.map(p=>p.x),y:path.map(p=>p.y),moves:path.map((_,k)=>k*step>pl.getUpUntil)};}));
+ return {step,by:new Map(plans.map((pl,i)=>[pl.id,off[i]]))};
 }
 const clean=(p:P):P=>{const {contactPose:_c,contactTarget:_t,ballPose:_b,ballPoseUntil:_bu,ballPoseAngle:_ba,movePose:_m,moveStart:_ms,moveUntil:_mu,moveSide:_s,moveAngle:_a,elevation:_e,airStart:_as,airUntil:_au,airPeak:_ap,landingUntil:_l,...rest}=p;return rest;};
 /** Frame at `seconds` into the reset. `tick` keeps counting from the last replay tick so gaits stay smooth. */
@@ -102,13 +122,9 @@ export function sampleReset(plan:ResetPlan,seconds:number,tick:number):Frame{
  const players=plan.from.players.map(fp=>{
   const pl=plan.plans.find(x=>x.id===fp.id);if(!pl)return {...fp,vx:0,vy:0};
   if(s<pl.getUpUntil)return {...fp,vx:0,vy:0};
-  let x=pl.legs[0].x0,y=pl.legs[0].y0,vx=0,vy=0;
-  for(const l of pl.legs){
-   if(s<l.start)break;
-   const span=l.end-l.start,u=(s-l.start)/span,e=smooth(u),de=dsmooth(u)/span;
-   x=l.x0+(l.x1-l.x0)*e;y=l.y0+(l.y1-l.y0)*e;
-   if(u<1){vx=(l.x1-l.x0)*de;vy=(l.y1-l.y0)*de;}else{vx=0;vy=0;}
-  }
+  let {x,y,vx,vy}=along(pl,s);
+  const o=plan.around.by.get(pl.id),step=plan.around.step;
+  if(o){const k=Math.min(o.x.length-2,Math.floor(s/step)),f=s/step-k,dx=o.x[k+1]-o.x[k],dy=o.y[k+1]-o.y[k];x+=o.x[k]+dx*f;y+=o.y[k]+dy*f;vx+=dx/step;vy+=dy/step;}
   // Step 101: a substitution (the defense changing package) swaps the player in that slot halfway through the walk.
   const next=s>=plan.duration/2?plan.to.players.find(q=>q.id===fp.id):undefined;
   const swap=next&&(next.role!==fp.role||next.appearance!==fp.appearance)?{role:next.role,appearance:next.appearance}:{role:fp.role,...(fp.appearance?{appearance:fp.appearance}:{})};
@@ -133,9 +149,15 @@ export function huddleFrame(to:Frame,team?:string):Frame{
  const dir=Math.sign(mean(def)-mean(off))||1;
  const los=dir>0?Math.max(...off.map(p=>p.x)):Math.min(...off.map(p=>p.x));
  // Each player stands on the circle facing its middle (owner playtest 2026-12-23: they all faced the same way).
- const ring=(ps:typeof off,cx:number,cy:number,r:number)=>new Map(ps.map((p,i)=>{const a=(i/ps.length)*Math.PI*2;return [p.id,{x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,face:a*180/Math.PI+180}] as const;}));
+ // Step 130: they stand in the order of their line-up spots around that middle, so breaking the huddle opens it outward
+ // instead of sending everybody through the others.
+ const ring=(group:typeof off,cx:number,cy:number,r:number)=>{
+  const ps=[...group].sort((p,q)=>Math.atan2(p.y-cy,p.x-cx)-Math.atan2(q.y-cy,q.x-cx)||p.id.localeCompare(q.id)),slice=Math.PI*2/ps.length;
+  const cost=(turn:number)=>ps.reduce((s,p,i)=>s+Math.hypot(cx+Math.cos(turn+i*slice)*r-p.x,cy+Math.sin(turn+i*slice)*r-p.y),0);
+  const turn=Array.from({length:33},(_,i)=>i*Math.PI*2/33).reduce((a,b)=>cost(b)<cost(a)-1e-9?b:a);
+  return new Map(ps.map((p,i)=>{const a=turn+i*slice;return [p.id,{x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,face:a*180/Math.PI+180}] as const;}));};
  const y=to.ball.y;
- const spots=new Map([...ring(off,Math.max(1,Math.min(99,los-dir*HUDDLE_DEPTH)),y,HUDDLE_RADIUS),...ring(def,Math.max(1,Math.min(99,los+dir*DEFENSE_HUDDLE_DEPTH)),y,DEFENSE_HUDDLE_RADIUS)]);
+ const spots=new Map([...ring(off,huddleX(los-dir*HUDDLE_DEPTH),y,HUDDLE_RADIUS),...ring(def,huddleX(los+dir*DEFENSE_HUDDLE_DEPTH),y,DEFENSE_HUDDLE_RADIUS)]);
  return {tick:to.tick,players:to.players.map(p=>{const q=spots.get(p.id)!;return {...p,x:q.x,y:q.y,vx:0,vy:0,face:q.face};}),ball:{x:los,y,holder:null,height:0,flight:false}};
 }
 export const BREAK_MIN_SECONDS=1.2,BREAK_MAX_SECONDS=3,BREAK_FROM_YARDS=4;
@@ -163,7 +185,7 @@ export const hasHardCount=(events:readonly {kind:string}[]|undefined)=>Boolean(e
 /** Linear blend of two frames of the same players (motion is drawn smoothly between its 0.1 s frames). */
 export function blendFrames(a:Frame,b:Frame,f:number):Frame{
  const at=new Map(b.players.map(p=>[p.id,p]));
- return {...a,players:a.players.map(p=>{const q=at.get(p.id);if(!q)return p;
+ return {...a,tick:a.tick+(b.tick-a.tick)*f,players:a.players.map(p=>{const q=at.get(p.id);if(!q)return p;
   // Step 101: a substitution (the defense changing package between plays) swaps the player in that slot halfway
   // through the walk to the huddle, instead of a linebacker turning into a corner at the snap.
   const swap=f>=.5&&(q.role!==p.role||q.appearance!==p.appearance)?{role:q.role,appearance:q.appearance}:{};

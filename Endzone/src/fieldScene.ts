@@ -170,7 +170,7 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
    if(gesture&&!engage)return {...arm,elbow:{x:((i===0?leftHand:rightHand)+arm.shoulder.x)*.40,y:side*.82},hand:{x:i===0?leftHand:rightHand,y:i===0?leftY:rightY}};
    return arm;
   });
-  const legs=qbPose?.legs??(kicking?[{hip:{x:-.27,y:-.27},knee:{x:-.61,y:-.37},foot:{x:-.87,y:-.43}},{hip:{x:-.27,y:.27},knee:{x:.36,y:.39},foot:{x:1.37,y:.25}}]:motion.legs);
+  const legs=qbPose?.legs??(kicking?kickLegs(1-((p.ballPoseUntil??frame.tick)-frame.tick)/7):motion.legs);
   const head=qbPose?.head??{x:.11+bob*.25,y:0};
   const turn=qbPose?.turn??((move?(p.moveAngle??angle)+moveTurn:angle)+(shedding?swim.turn:stumble&&!move?25:miss?-25:recoveryAmount>0?18*recoveryAmount:0));
   const size=move==='flip'?(1+.30*Math.sin(moveT*Math.PI))+' '+Math.max(.32,Math.abs(Math.cos(moveT*Math.PI*2))):move==='hurdle'||move==='leap'?'1.12 .9':recovering?'1.12 .88':miss?'1.12 .89':(1+Math.min(.12,(p.elevation??0)*.07));
@@ -199,6 +199,11 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
  if(frame.ball.loose)ball.loose={x:frame.ball.x,y:frame.ball.y,r:1.1+.4*Math.abs(Math.sin(frame.tick))};
  const boards=(['home','away'] as const).flatMap(side=>{const brand=MANUFACTURERS.find(m=>m.id===sponsors?.[side]);return brand?[{side,id:brand.id,name:brand.name}]:[];});
  return {camera:{left,length,top,height},endZones:{home:uniforms.home.helmet,away:uniforms.away.helmet},lineOfScrimmage:match.ball,lineToGain:match.lineToGain,sponsors:boards,athletes,ball,...(routes?{routes}:{})};
+}
+/** Step 130: the kicking leg is at the ball at the kick (`t` 0), swings up, and comes back down while the other stays planted (`t` 0→1). */
+function kickLegs(t:number){
+ const swing=t<.2?.5+5*Math.max(0,t):t<.55?1.5:1.5-1.7*(t-.55)/.45;
+ return [{hip:{x:-.27,y:-.27},knee:{x:-.42,y:-.33},foot:{x:-.6,y:-.36}},{hip:{x:-.27,y:.27},knee:{x:-.1+swing*.35,y:.36},foot:{x:swing,y:.25}}];
 }
 /** Step 128: size and place of the position labels, shared by both renderers. */
 export const LABEL={size:.95,y:2.05} as const;

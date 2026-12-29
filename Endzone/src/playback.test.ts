@@ -45,7 +45,10 @@ describe('kickoff and touchback presentation',()=>{
  it('previews the same kickoff formation as simulation and shows the ball on the tee',()=>{
   for(const receiver of ['home','away'] as const){
    const m=createMatch(receiver),r=simulatePlay(m,'kickoff','zone',4);
-   expect(initialPresentationFrame(m)).toEqual(r.frames[0]);
+   // Step 130: the simulation has the kicker on the ball; on the field he starts right behind it.
+   const shown=initialPresentationFrame(m),kicker=r.frames[0].players[0];
+   expect({...shown,players:shown.players.slice(1)}).toEqual({...r.frames[0],players:r.frames[0].players.slice(1)});
+   expect(Math.abs(shown.players[0].x-kicker.x)).toBe(.75);expect({...shown.players[0],x:kicker.x}).toEqual(kicker);
   }
  });
  it('holds the real end-zone landing briefly, then places the ball at the receiving 25 with the next-drive markers',()=>{

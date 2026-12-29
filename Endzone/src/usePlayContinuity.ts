@@ -30,7 +30,7 @@ export function usePlayContinuity(o:{replayKey:unknown;frames:readonly Frame[]|u
   lead,
   /** Frame for the pre-snap shift at screen tick `t` (< lead), else null. */
   shiftFrame:(t:number)=>{
-   if(shift&&t<shiftLead)return sampleReset(shift,t*TICK_SECONDS,setFrame?.tick??0);
+   if(shift&&t<shiftLead)return sampleReset(shift,t*TICK_SECONDS,t-lead); // Step 130: a running clock, so their legs move
    if(t>=lead||!setFrame)return null;
    const k=t-shiftLead-cadence;
    if(k<0)return setFrame;

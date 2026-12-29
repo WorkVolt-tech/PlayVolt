@@ -27,9 +27,10 @@ const measure=p=>p.evaluate(()=>{
  const views=[...document.querySelectorAll('.online-game .field-views button')].map(b=>b.getBoundingClientRect());
  return {page:document.documentElement.scrollHeight,wide:document.documentElement.scrollWidth,vw:innerWidth,vh:innerHeight,
   field:field&&{top:field.top,bottom:field.bottom,left:field.left,right:field.right,h:field.height},select:select&&{top:select.top,bottom:select.bottom},
-  views:views.map(v=>({top:v.top,bottom:v.bottom,right:v.right}))};
+  views:views.map(v=>({top:v.top,bottom:v.bottom,right:v.right})),spill:(p=>p?p.scrollWidth-p.clientWidth:0)(document.querySelector('.online-game .online-actions'))};
 });
 function check(m,at,{select=true}={}){
+ assert.ok(m.spill<=1,`${at}: the buttons are ${m.spill}px wider than their panel (Step 130)`);
  assert.ok(m.page<=m.vh,`${at}: page ${m.page}px tall on a ${m.vh}px screen`);
  assert.ok(m.wide<=m.vw,`${at}: page ${m.wide}px wide on a ${m.vw}px screen`);
  assert.ok(m.field&&m.field.top>=0&&m.field.bottom<=m.vh+.5&&m.field.left>=0&&m.field.right<=m.vw+.5&&m.field.h>=150,`${at}: field not fully on screen (${JSON.stringify(m.field)})`);

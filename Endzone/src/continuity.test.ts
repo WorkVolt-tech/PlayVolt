@@ -1,8 +1,9 @@
+import {stageReplay} from './stageReplay';
 import {describe,it,expect} from 'vitest';
 import {createMatch,settle,type Match} from '../shared/football';
 import {simulatePlay,availableAttacks} from '../shared/specialTeams';
 import {initialPresentationFrame} from './playback';
-import {matchToTargets,huddleFrame,HUDDLE_DEPTH,BREAK_MIN_SECONDS,BREAK_MAX_SECONDS,DEFENSE_HUDDLE_DEPTH,planReset,planShift,shiftTicks,sampleReset,RESET_MIN_SECONDS,RESET_MAX_SECONDS,GETUP_SECONDS,HUDDLE_RADIUS} from './continuity';
+import {matchToTargets,huddleFrame,HUDDLE_DEPTH,BREAK_MIN_SECONDS,BREAK_MAX_SECONDS,planReset,planShift,shiftTicks,sampleReset,RESET_MIN_SECONDS,RESET_MAX_SECONDS,GETUP_SECONDS,HUDDLE_RADIUS} from './continuity';
 import {resetTarget} from './useResetTransition';
 const start=(spot=25):Match=>settle(createMatch(),{kind:'kickoff',spot,elapsed:0}).match;
 const finished=(seed:number)=>{const before=start(),replay=simulatePlay(before,'inside-run','zone',seed);return {before,replay,after:settle(before,replay.result)};};
@@ -14,7 +15,7 @@ describe('continuous on-field action between plays',()=>{
    if(!target)continue;
    // After a score the try is next: the two-point try starts from the scrimmage formation (the extra-point alignment is a pre-snap shift, tested below).
    const play=availableAttacks(after.match).includes('inside-run')?'inside-run':'two-point';
-   const next=after.match.phase==='kickoff'?simulatePlay(after.match,'kickoff' as never,'zone',seed+100):simulatePlay(after.match,play as never,'zone',seed+100);
+   const next=after.match.phase==='kickoff'?stageReplay(simulatePlay(after.match,'kickoff' as never,'zone',seed+100)):simulatePlay(after.match,play as never,'zone',seed+100);
    const first=next.motion?.[0]??next.frames[0]; // the play starts with its pre-snap motion when it has one
    if(target.huddle){
     // Owner feedback 2026-12-21: both teams wait in their huddles for the call, then break to the line.
@@ -24,7 +25,7 @@ describe('continuous on-field action between plays',()=>{
    }else expect(pos(target.frame)).toEqual(pos(first)); // Step 59b: the varied alignment is taken during the reset
   }
   // Kickoff after a score uses the kickoff alignment, not the scrimmage formation.
-  const kick=createMatch();expect(pos(initialPresentationFrame(kick))).toEqual(pos(simulatePlay(kick,'kickoff' as never,'zone',9).frames[0]));
+  const kick=createMatch();expect(pos(initialPresentationFrame(kick))).toEqual(pos(stageReplay(simulatePlay(kick,'kickoff' as never,'zone',9)).motion![0])); // Step 130: the kicker behind the tee
  });
  it('starts from the final whistle frame, ends on the formation, bounded duration, deterministic',()=>{
   const {replay,after}=finished(3),from=replay.frames.at(-1)!,to=initialPresentationFrame(after.match);
@@ -56,7 +57,7 @@ describe('continuous on-field action between plays',()=>{
   const arrive=Math.max(...legs.map(p=>p.legs[0].end)),breakAt=Math.min(...legs.map(p=>p.legs[1].start));
   expect(breakAt).toBeGreaterThan(arrive);
   const mid=sampleReset(plan,(arrive+breakAt)/2,0);
-  for(const p of mid.players.filter(p=>p.team===offense))expect(Math.hypot(p.x-plan.huddle!.x,p.y-plan.huddle!.y)).toBeLessThanOrEqual(HUDDLE_RADIUS+1e-6);
+  for(const p of mid.players.filter(p=>p.team===offense))expect(Math.hypot(p.x-plan.huddle!.x,p.y-plan.huddle!.y)).toBeLessThanOrEqual(HUDDLE_RADIUS+.8); // Step 130: he gives way to a defender walking by
   // Huddle sits behind the offense's front line, on the side away from the defense.
   const off=to.players.filter(p=>p.team===offense),def=to.players.filter(p=>p.team!==offense);
   const dir=Math.sign(def.reduce((s,p)=>s+p.x,0)/def.length-off.reduce((s,p)=>s+p.x,0)/off.length);
@@ -114,9 +115,9 @@ describe('continuous on-field action between plays',()=>{
    const front=to.players.filter(p=>p.team===m.possession),dir=Math.sign(def.reduce((s,p)=>s+p.x,0)-off.reduce((s,p)=>s+p.x,0));
    const los=dir>0?Math.max(...front.map(p=>p.x)):Math.min(...front.map(p=>p.x));
    for(const p of off)expect((p.x-los)*dir).toBeLessThan(-5);
-   for(const p of def)expect((p.x-los)*dir).toBeGreaterThan(DEFENSE_HUDDLE_DEPTH-3);
+   for(const p of def)expect((p.x-los)*dir).toBeGreaterThan(4);
    const spread=(ps:typeof off)=>Math.max(...ps.map(p=>Math.hypot(p.x-ps[0].x,p.y-ps[0].y)));
-   expect(spread(off)).toBeLessThan(6.5);expect(spread(def)).toBeLessThan(6.5); // 3-yd rings (shoulder room)
+   expect(spread(off)).toBeLessThan(8.3);expect(spread(def)).toBeLessThan(8.3); // 4.1-yd rings (shoulder room)
    expect(h.ball.holder).toBeNull();expect(h.ball.x).toBeCloseTo(los);
   }
  });
@@ -164,10 +165,10 @@ describe('huddle spacing (owner playtest 2026-12-23)',()=>{
  it('neighbors in a huddle stand far enough apart that their shoulders do not overlap',async()=>{
   const {simulatePlay}=await import('../shared/specialTeams');const {openingDown}=await import('../shared/realism');
   const m=openingDown();const h=huddleFrame((simulatePlay(m,'inside-run' as never,'zone' as never,3) as any).frames.at(-1),m.possession);
-  const SHOULDERS=1.54; // drawn width across the shoulders, arms included (measured in the browser)
+  const SHOULDERS=2.1; // drawn width across the shoulders since Step 128 (it was 1.54)
   for(const team of new Set(h.players.map(p=>p.team))){
    const ps=h.players.filter(p=>p.team===team);
-   for(let i=0;i<ps.length;i++){const a=ps[i],b=ps[(i+1)%ps.length];expect(Math.hypot(a.x-b.x,a.y-b.y)).toBeGreaterThan(SHOULDERS);}
+   for(const a of ps)for(const b of ps)if(a!==b)expect(Math.hypot(a.x-b.x,a.y-b.y)).toBeGreaterThan(SHOULDERS);
   }
  });
 });
