@@ -13,7 +13,7 @@ export type Rating={skills?:MatchSkills;clutch?:number;speed:number;acceleration
 export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck'|'hurdle'|'leap'|'flip'|'forward-dive';
 /** Step 132, display only: what a player does after a touchdown (`at` = the tick he starts, `seed` 0–1 varies his rhythm). */
 export type Cheer={kind:'spike'|'arms'|'dance'|'jump'|'pump'|'clap'|'dejected';at:number;seed:number};
-export type Athlete=Point&{cheer?:Cheer;appearance?:GearAppearance;/** Display only: facing in degrees while standing still (huddles face their middle). */face?:number;id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'one-hand-catch'|'dive-catch'|'deflect'|'recover'|'hold';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number;elevation?:number;airStart?:number;airUntil?:number;airPeak?:number;landingUntil?:number};
+export type Athlete=Point&{cheer?:Cheer;appearance?:GearAppearance;/** Display only: facing in degrees while standing still (huddles face their middle). */face?:number;id:string;team:Team;role:Role;vx:number;vy:number;rating:Rating;contactPose?:'block'|'blocked'|'shed'|'tackle'|'down'|'stumble'|'miss'|'dive'|'dive-miss'|'strip';contactTarget?:string;ballPose?:'throw'|'receive'|'handoff'|'kick'|'jump-catch'|'one-hand-catch'|'dive-catch'|'deflect'|'recover'|'hold';ballPoseUntil?:number;ballPoseAngle?:number;movePose?:CarrierMove;moveStart?:number;moveUntil?:number;moveSide?:number;moveAngle?:number;elevation?:number;airStart?:number;airUntil?:number;airPeak?:number;landingUntil?:number;/** Step 139: he is on the ground from `downStart` and back on his feet at `downUntil`; `downAngle` = the way he lies, degrees. */downStart?:number;downUntil?:number;downAngle?:number};
 export type Ball=Point&{holder:string|null;flight:boolean;loose?:boolean;height?:number};
 export type Frame={tick:number;players:Omit<Athlete,'rating'>[];ball:Ball};
 export type SimEvent={tick:number;kind:CarrierMove|'audible'|'onside-kick'|'onside-bounce'|'onside-muff'|'onside-recovery'|'fake-kick'|'fake-kick-run'|'fake-kick-pass'|'fake-pass'|'direct-snap'|'hard-count'|'motion'|'motion-trail'|'statue-handoff'|'hook-lateral'|'hook-receive'|'double-lateral'|'double-receive'|'jet-handoff'|'flea-lateral'|'flea-return'|'counter-cut'|'reverse-handoff'|'end-around-handoff'|'option-keep'|'option-pass'|'scramble'|'fake-handoff'|'deflection'|'snap'|'handoff'|'throw'|'forced-throw'|'throwaway'|'catch'|'interception'|'incomplete'|'tackle'|'sack'|'touchdown'|'out-of-bounds'|'safety'|'whistle'|'kick'|'return'|'kick-made'|'kick-missed'|'kick-blocked'|'kick-recovery'|'touchback'|'fumble'|'recovery'|'penalty';foul?:Penalty;moveSucceeded?:boolean;catchStyle?:CatchStyle;contested?:boolean;tipped?:boolean;player?:string;spot:number};
@@ -324,7 +324,34 @@ export function scrambleLane(qb:Point,line:number,forward:number,free:readonly (
  }
  return best;
 }
+/**
+ * Step 139 (owner 2026-12-30: "after a dive or anything, he's able to get back up way too quick and still tackle the other
+ * player"): a man who dives past the carrier, is run over, or lays out for a ball is on the ground. He slides to a stop and
+ * gets up in about two seconds (agility, freshness and Recovery Step help); until then he cannot run, block, tackle, catch
+ * or pick up a ball, nobody blocks him, and the others step around him. A missed diver used to be running again a tenth of
+ * a second later. A carrier on the ground is down as soon as he is touched.
+ */
+export const GET_UP={base:21,min:14,max:28,agility:.08,fatigue:.05,recoveryStep:2,/** share of it after a diving catch: he lands ready to rise */catch:.7,/** ticks on his feet before he can tackle again */ready:2};
+export const grounded=(p:Athlete)=>p.downUntil!==undefined;
+export function getUpTicks(r:Rating){return Math.round(clamp(GET_UP.base-((r.agility??r.acceleration)-70)*GET_UP.agility+(r.fatigue??0)*GET_UP.fatigue-matchSkillRank(r.skills,'Recovery Step')*GET_UP.recoveryStep,GET_UP.min,GET_UP.max));}
+/** Puts him on the ground, lying toward `toward` (or the way he moves). Returns the tick he is up again. */
+export function goDown(p:Athlete,tick:number,toward?:Point,share=1){
+ const dx=toward?toward.x-p.x:p.vx,dy=toward?toward.y-p.y:p.vy;
+ clearAirborne(p);p.downStart=tick;p.downUntil=tick+Math.round(getUpTicks(p.rating)*share);p.downAngle=Math.atan2(dy,dx)*180/Math.PI;
+ return p.downUntil;
+}
+/** A missed tackle: a diver, or a man run over, ends up on the ground; otherwise he stays on his feet, off balance. Returns the tick he may tackle again. */
+export function missTackle(defender:Athlete,carrier:Athlete,tick:number,dive:boolean,move?:CarrierMove){
+ return dive||move==='truck'?goDown(defender,tick,carrier)+GET_UP.ready:tick+6;
+}
+/** A made tackle that jars the ball loose leaves both men on the ground. */
+export function fallTogether(carrier:Athlete,tackler:Athlete,tick:number){
+ const away={x:2*carrier.x-tackler.x,y:2*carrier.y-tackler.y};goDown(tackler,tick,carrier);goDown(carrier,tick,away);
+}
+/** The men on the ground count as occupied: they threaten nobody and nobody blocks them. */
+export function markGrounded(players:readonly Athlete[],engaged:Set<string>){for(const p of players)if(grounded(p))engaged.add(p.id);}
 export function step(p:Athlete,target:Point,scale=1){
+ if(grounded(p)){p.vx*=.55;p.vy*=.55;p.x=clamp(p.x+p.vx*TICK_SECONDS,-10,110);p.y=clamp(p.y+p.vy*TICK_SECONDS,-.25,FIELD_WIDTH+.25);return;}
  const dx=target.x-p.x,dy=target.y-p.y,len=Math.hypot(dx,dy);
  const speed=Math.min((3.1+p.rating.speed*.055)*scale,len/TICK_SECONDS);
  const airborne=(p.elevation??0)>0;
@@ -347,6 +374,7 @@ export function advanceAirborne(players:Athlete[],tick:number){
    else p.elevation=(p.airPeak??.75)*Math.sin(Math.PI*(tick-p.airStart)/(p.airUntil-p.airStart));
   }
   if(p.landingUntil!==undefined&&tick>=p.landingUntil)delete p.landingUntil;
+  if(p.downUntil!==undefined&&tick>=p.downUntil){delete p.downStart;delete p.downUntil;delete p.downAngle;p.vx=0;p.vy=0;}
  }
 }
 /** Deterministic 0–1 value from the pair and tick (FNV-1a). */
@@ -355,6 +383,7 @@ export function advanceAirborne(players:Athlete[],tick:number){
 export function shedHash(a:string,b:string,tick:number){let h=2166136261;const s=a+'|'+b+'|'+tick;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
  h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296;}
 export function contestBlock(b:Athlete,target:Athlete,tick:number,memory:BlockMemory,engaged:Set<string>,record:(a:Athlete,b:Athlete,intensity:number)=>void,context:'run'|'pass'|'kick'='run',carrier?:Point){
+ if(grounded(b)||grounded(target))return;
  const key=b.id+':'+target.id,previous=memory.get(key);
  // Step 55: after a shed the same blocker cannot instantly re-grab that defender.
  if(previous?.cooldownUntil!==undefined&&tick<previous.cooldownUntil){target.contactPose='shed';return;}
@@ -449,13 +478,17 @@ export const INT_BASE=.04,SHIELD_FACTOR=.3,SHIELD_REACH=2.5,LEAD_WINDOW=true,CAP
  * breaks stride to avoid him but does not stumble, and there is no contact, strip or foul (he used to stumble with the
  * tackler up to 3 yd away). */
 export const TOUCH_RANGE=1.3;
+/** Step 139: with a missed diver out of the play for two seconds, a dive misses a little less often than before (.16 → .12)
+ * and costs the runner more of his stride (keeps 35% instead of 72%), so that the others can close. Runs keep about 4.3 yd. */
+export const DIVE_RISK=.12,DIVE_BREAK=.35,DIVE_AT_PASSER=.04;
 export function attemptTackle(carrier:Athlete,defender:Athlete,roll:number,dive=false,moveModifier=0){
- const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?.16:0)-moveModifier-((carrier.elevation??0)>.4&&dive?.12:0)+(carrier.landingUntil!==undefined?.08:0)+matchSkillRank(defender.rating.skills,'Sure Tackle')*.025-matchSkillRank(carrier.rating.skills,'Bulldozer')*.018,.15,.9);
- const made=roll<chance,touched=made||dist(carrier,defender)<=TOUCH_RANGE;
+ const chance=clamp(.6+(defender.rating.strength+defender.rating.skill-carrier.rating.strength-carrier.rating.skill)*.004-(dive?DIVE_RISK:0)-moveModifier-((carrier.elevation??0)>.4&&dive?.12:0)+(carrier.landingUntil!==undefined?.08:0)+matchSkillRank(defender.rating.skills,'Sure Tackle')*.025-matchSkillRank(carrier.rating.skills,'Bulldozer')*.018,.15,.9);
+ // Step 139: a carrier on the ground only has to be touched.
+ const made=roll<chance||grounded(carrier),touched=made||dist(carrier,defender)<=TOUCH_RANGE;
  if(touched)carrier.contactPose=made?'down':'stumble';defender.contactPose=dive?(made?'dive':'dive-miss'):(made?'tackle':'miss');
  if(touched)carrier.contactTarget=defender.id;defender.contactTarget=carrier.id;
  if(made){clearAirborne(carrier);carrier.vx=0;carrier.vy=0;defender.vx=0;defender.vy=0;}
- else{carrier.vx*=.72;carrier.vy*=.72;defender.vx*=.25;defender.vy*=.25;}
+ else{const keep=dive?DIVE_BREAK:.72;carrier.vx*=keep;carrier.vy*=keep;defender.vx*=.25;defender.vy*=.25;}
  return made;
 }
 /**
@@ -493,7 +526,7 @@ export const FORWARD_DIVE_TICKS=5;
 export const forwardDiving=(p:Athlete)=>p.movePose==='forward-dive';
 export function shouldForwardDive(p:Athlete,threats:Athlete[],forward:number,target:number){
  const remaining=(target-p.x)*forward,speed=p.vx*forward;
- if(forwardDiving(p)||p.airUntil!==undefined||p.landingUntil!==undefined||p.contactPose||speed<3.5||Math.abs(p.vy)>speed*.75||(p.rating.fatigue??0)>=85||p.x<=0||p.x>=100||p.y<2.5||p.y>FIELD_WIDTH-2.5)return false;
+ if(forwardDiving(p)||grounded(p)||p.airUntil!==undefined||p.landingUntil!==undefined||p.contactPose||speed<3.5||Math.abs(p.vy)>speed*.75||(p.rating.fatigue??0)>=85||p.x<=0||p.x>=100||p.y<2.5||p.y>FIELD_WIDTH-2.5)return false;
  if(remaining<=0||remaining>speed*.34)return false;
  return threats.some(q=>q.team!==p.team&&dist(p,q)>1.65&&dist(p,q)<3.6&&
   // Defender in the path, or a pursuer closing from the side/behind.
@@ -518,7 +551,7 @@ export function cancelForwardDive(p:Athlete){
 export function chooseCarrierMove(carrier:Athlete,defender:Athlete,tick:number,forward:number,memory:MoveMemory,roll:()=>number,dive=false):{kind:CarrierMove;modifier:number;side:number}|null{
  const prior=memory.get(carrier.id);
  const speed=Math.hypot(carrier.vx,carrier.vy),fatigue=carrier.rating.fatigue??0;
- if(forwardDiving(carrier)||(carrier.elevation??0)>0||carrier.landingUntil!==undefined||(prior?.until??0)>tick||(prior?.attempts??0)>=3||speed<2.4||fatigue>=90||carrier.x<=0||carrier.x>=100||carrier.y<2||carrier.y>FIELD_WIDTH-2||!tackleReach(carrier,defender))return null;
+ if(forwardDiving(carrier)||grounded(carrier)||(carrier.elevation??0)>0||carrier.landingUntil!==undefined||(prior?.until??0)>tick||(prior?.attempts??0)>=3||speed<2.4||fatigue>=90||carrier.x<=0||carrier.x>=100||carrier.y<2||carrier.y>FIELD_WIDTH-2||!tackleReach(carrier,defender))return null;
  const agility=carrier.rating.agility??carrier.rating.acceleration,elusiveness=carrier.rating.elusiveness??carrier.rating.skill,power=carrier.rating.power??carrier.rating.strength;
  const leverage=(defender.x-carrier.x)*forward,side=defender.y>=carrier.y?-1:1;
  if(roll()>=clamp(.16+(Math.max(elusiveness,power)-50)*.006-fatigue*.002,.05,.46))return null;
@@ -648,6 +681,12 @@ export function separatePlayers(players:Athlete[],carrierId?:string|null,contest
  for(let pass=0;pass<2;pass++)for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
   const a=players[i],b=players[j],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),gap=1.08;
   if(len>=gap||Math.abs((a.elevation??0)-(b.elevation??0))>.6)continue;
+  // Step 139: a man on the ground stays where he fell; the one on his feet steps around him.
+  if(grounded(a)||grounded(b)){
+   if(grounded(a)&&grounded(b))continue;
+   const up=grounded(a)?b:a,flat=up===a?b:a,side=up.y>=flat.y?1:-1;
+   up.y=clamp(up.y+side*Math.min(.3,gap-len),-.25,FIELD_WIDTH+.25);continue;
+  }
   // Step 61: with a pass in the air, the intended receiver and defenders near the catch point contest the same spot
   // instead of shoving each other out of catch range (the catch contest decides who wins the ball).
   if(contest&&a.team!==b.team&&(a.id===contest.id||b.id===contest.id)&&dist(a.id===contest.id?a:b,contest.to)<CONTEST_RADIUS)continue;
@@ -688,6 +727,7 @@ let blockSeed=0;
 export const OPEN_RADIUS=2,OPEN_BONUS=.25,OPEN_CAP=.96,FIGHT_REACH=3,FIGHT_FACTOR=.35;
 export const THROW={pressureRadius:3,spreadPerYard:.02,pressureSpread:1.1,missBase:.04,missPerPoint:.003,missPerYard:.014,missPressure:.04,missMin:2.2,missSpan:2.5,afterCatchReach:1.8,afterCatchClosing:0} as const;
 export function catchOpportunity(p:Athlete,ball:Point&{height?:number},defense:boolean){
+ if(grounded(p))return null;
  const range=dist(p,ball),height=ball.height??.18,skill=(defense?p.rating.interception:p.rating.catching)??p.rating.skill;
  const fatigue=p.rating.fatigue??0,vertical=1.65+(p.elevation??0);
  if(ball.y<0||ball.y>FIELD_WIDTH||ball.x< -10||ball.x>110||p.y<0||p.y>FIELD_WIDTH||p.x< -10||p.x>110||height>vertical||height<.10)return null;
@@ -721,6 +761,7 @@ export function contestCatch(receiver:Athlete|Athlete[],defenders:Athlete[],ball
 // One legal defensive touch redirects the live forward pass; no automatic possession.
 export type TippedFlight={from:Point;to:Point;start:number;duration:number;height:number};
 export function deflectionChance(p:Athlete,ball:Point&{height?:number}){
+ if(grounded(p))return 0;
  const h=ball.height??0,r=dist(p,ball);
  if(ball.x< -10||ball.x>110||ball.y<0||ball.y>FIELD_WIDTH||h<.45||h>1.9+(p.elevation??0)||r>1.5||p.y<0||p.y>FIELD_WIDTH||p.x< -10||p.x>110)return 0;
  const skill=p.rating.interception??p.rating.skill;
@@ -969,7 +1010,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
  for(tick=1;tick<=RUN_OUT_TICKS;tick++){
    if(tick>MAX_TICKS&&!(holder&&(turned||recovered||(holder.x-m.ball)*d>0)))break;
    const t=tick*TICK_SECONDS;
-   engaged.clear();resetContactPoses(players);advanceAirborne(players,tick);
+   engaged.clear();resetContactPoses(players);advanceAirborne(players,tick);markGrounded(players,engaged);
    for(const p of players)if((p.ballPoseUntil??0)<=tick){delete p.ballPose;delete p.ballPoseUntil;delete p.ballPoseAngle;}
    if(loose){
      const next={x:ball.x+loose.vx*TICK_SECONDS,y:ball.y+loose.vy*TICK_SECONDS};
@@ -980,7 +1021,7 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
      for(const p of players)step(p,ball,.92);
      separatePlayers(players,holder?.id,flight&&!flight.tip?{id:flight.target,to:flight.to}:null,engaged);
      // First eligible athlete secures the ball; either team can advance.
-     const candidates=players.filter(p=>dist(p,ball)<=1.35).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id));
+     const candidates=players.filter(p=>!grounded(p)&&dist(p,ball)<=1.35).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id));
      if(tick-loose.start>=3&&candidates.length){
        holder=candidates[0];turned=holder.team!==m.possession;
        gesture(holder,'recover',ball,5);loose=null;attempted=true;recovered=true;
@@ -1008,8 +1049,8 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
     keyBites=readRandom()<clamp(KEY_BITE+(qb.rating.skill-rec)*.006-(o.defense==='run-contain'?KEY_BITE_CONTAIN:0),.08,.75);}
    // The key is the read: nobody blocks him (the scheme used to put a lineman on him).
    const unread=(q:Athlete)=>!(o.offense==='read-option'&&q===optionKey&&!turned&&!recovered);
-   const available=def.slice(0,7).filter(unread);
-   const scheme=designedRun&&!turned&&!recovered&&tick<SCHEME_TICKS?zoneScheme(line,def.slice(0,7).filter(unread),tick):undefined;
+   const available=def.slice(0,7).filter(q=>unread(q)&&!grounded(q));
+   const scheme=designedRun&&!turned&&!recovered&&tick<SCHEME_TICKS?zoneScheme(line,def.slice(0,7).filter(q=>unread(q)&&!grounded(q)),tick):undefined;
    if(scheme&&!(liveRun&&!awaitingFlea&&!waitingPass)){for(const b of line){const t=scheme.get(b.id);if(!t)continue;
      const ai=available.indexOf(t);if(ai>=0)available.splice(ai,1);step(b,{x:t.x-d*.6,y:t.y},.78);if(dist(b,t)<1.65)contestBlock(b,t,tick,blockMemory,engaged,recordContact,'run');}}
    for(const blocker of liveRun&&!awaitingFlea&&!waitingPass||scheme?[]:line){
@@ -1355,10 +1396,10 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
         if(winner){
          const p=winner.player,pose=winner.style==='jump'?'jump-catch':winner.style==='one-hand'?'one-hand-catch':winner.style==='dive'?'dive-catch':'receive';
          gesture(p,pose,ball,6);
-         if(winner.style==='dive'){clearAirborne(p);p.landingUntil=tick+6;p.vx*=.35;p.vy*=.35;}
+         if(winner.style==='dive'){goDown(p,tick,ball,GET_UP.catch);p.vx*=.6;p.vy*=.6;}
          // Step 56: securing the catch costs momentum (turn upfield, tuck the ball) — the pursuit gets a beat to close.
          else{const keep=catchGather(p,winner.contested);p.vx*=keep;p.vy*=keep;}
-         holder=p;turned=p.team!==m.possession;flight=null;if(hook&&!turned&&p===hookReceiver&&!f.tip)hookCatchTick=tick;attach();
+         holder=p;turned=p.team!==m.possession;flight=null;if(hook&&!turned&&p===hookReceiver&&!f.tip&&!grounded(p))hookCatchTick=tick;attach();
          caughtAt={id:p.id,tick};events.push({tick,kind:turned?'interception':'catch',player:p.id,spot:clamp(p.x,0,100),catchStyle:winner.style,contested:winner.contested,tipped:!!f.tip});frame();
         }else if(!offCan&&progress<1){
          // Step 61: a defender's try came up empty before the ball reached the receiver — it carries on to him (each
@@ -1382,7 +1423,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
        if(n>=2||reach==='dive'){
          contacts.set(q.id,0);
          const move=chooseCarrierMove(carrier,q,tick,forward,moveMemory,moveRandom,reach==='dive');
-         const touched=dist(carrier,q)<=TOUCH_RANGE,made=attemptTackle(carrier,q,random(),reach==='dive',(move?.modifier??0)+(scramble&&carrier===qb&&(carrier.x-m.ball)*d<0?scrambleSlip(carrier.rating):0));
+         // Step 139: a passer still behind the line sidesteps a dive as often as before.
+         const passerSet=carrier===qb&&passing&&!turned&&(carrier.x-m.ball)*d<0;
+         const touched=dist(carrier,q)<=TOUCH_RANGE,made=attemptTackle(carrier,q,random(),reach==='dive',(move?.modifier??0)+(scramble&&carrier===qb&&(carrier.x-m.ball)*d<0?scrambleSlip(carrier.rating):0)+(reach==='dive'&&passerSet?DIVE_AT_PASSER:0));
          if(move){applyCarrierMove(carrier,q,move,made,tick,forward);events.push({tick,kind:move.kind,player:carrier.id,spot:clamp(carrier.x,0,100),moveSucceeded:!made});}
          if(made||touched)recordContact(carrier,q,made?.9:.65);
          // Only flag actual contact before a change of possession in this initial enforcement slice.
@@ -1392,9 +1435,9 @@ export function simulateScrimmage(m:Match,o:Options):Replay{
              flag({code:foulRandom()<.6?'facemask':'unnecessary-roughness',team:q.team,player:q.id,spot:clamp(carrier.x,0,100)});
            }
          }
-         if(!made){tackleCooldown.set(q.id,tick+(reach==='dive'?10:6));frame();}
+         if(!made){tackleCooldown.set(q.id,missTackle(q,carrier,tick,reach==='dive',move?.kind));frame();}
          if(tick<=RUN_OUT_TICKS-4&&carrier.x>0&&carrier.x<100&&carrier.y>0&&carrier.y<FIELD_WIDTH&&random()<((made?fumbleChance(carrier,q,reach==='dive'):reach==='normal'&&touched?stripChance(carrier,q):0)+moveFumbleRisk(carrier,move))){
-           clearAirborne(carrier);cancelForwardDive(carrier);if(made)closeIn(carrier,q,carrier.x);if(!made){q.contactPose='strip';carrier.contactPose='stumble';recordContact(carrier,q,.75);}
+           clearAirborne(carrier);cancelForwardDive(carrier);if(made){closeIn(carrier,q,carrier.x);fallTogether(carrier,q,tick);}if(!made){q.contactPose='strip';carrier.contactPose='stumble';recordContact(carrier,q,.75);}
            loose={vx:(random()-.5)*8,vy:(random()-.5)*8,start:tick,team:carrier.team,originX:carrier.x};holder=null;ball={x:carrier.x,y:carrier.y,holder:null,flight:false,loose:true};emit('fumble',carrier);frame();break;
          }
          if(made){

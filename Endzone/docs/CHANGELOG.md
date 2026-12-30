@@ -530,3 +530,8 @@
 - Every finished match against a computer team, ZoneBowl games included, pays the team: a gate that grows with the stadium ($90,000 at level 1) and $50,000 to $200,000 more for a win, by the opponent's tier. Matches already played are paid once.
 - Those wins count for sponsors: for the offers that ask for wins and for the contract's goal.
 - The post-match screen shows the money; the sponsor page shows where the wins come from and what each offer still needs.
+
+## Step 139 — a fallen player has to get up
+- A defender who dives and misses, or is run over, stays on the ground for about two seconds. He used to be running again a tenth of a second later. Until he is up he cannot run, tackle, block, catch or pick up a ball, and the others step around him.
+- The same goes for a receiver after a diving catch (he is down when touched) and for both men when a hit knocks the ball loose.
+- Defenders' dives hit a little more often and a missed dive costs the runner more speed, so gains, sacks and fumbles stay about the same.

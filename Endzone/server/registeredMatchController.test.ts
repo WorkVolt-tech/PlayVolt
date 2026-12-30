@@ -1,4 +1,4 @@
-import {describe,it,expect} from 'vitest';
+import {beforeEach,describe,it,expect,vi} from 'vitest';
 import {RegisteredMatchController} from '../server/registeredMatchController';
 import type {CareerStore,CareerTransaction} from '../server/careerSessionStore';
 import type {LockedMatchRoster,LockedPlayer} from '../server/registeredCareerRoster';
@@ -23,6 +23,9 @@ const fixture=():LockedMatchRoster=>{
  const rows=(side:'home'|'away',owner:string):LockedPlayer[]=>makeStartingRoster().map(p=>({id:id+':'+side+':'+p.slot,rosterUser:owner,slot:p.slot,position:p.position,depth:p.depth,rating:p.rating,contractId:null,athleteUser:null,athleteSlot:null,attributes:null,trait:null,progressionRevision:null,health:freshHealth(),healthRevision:0}));
  return {matchId:id,homeUser:home,awayUser:away,status:'locked',home:rows('home',home),away:rows('away',away)};
 };
+// Step 139: a fixed match seed. With a random one the opening kickoff was now and then returned for a touchdown and the
+// tests that need a down from scrimmage next failed.
+beforeEach(()=>{vi.restoreAllMocks();const real=crypto.getRandomValues.bind(crypto);vi.spyOn(crypto,'getRandomValues').mockImplementation((a=>a instanceof Uint32Array?a.fill(7):real(a as never)) as typeof crypto.getRandomValues);});
 const kick={round:1,requestId:'kick',choice:'kickoff'} as const,def={round:1,requestId:'def',choice:'zone'} as const;
 async function setup(){const db=new Store(),controller=new RegisteredMatchController(db,env,auth);await controller.initialize(fixture());return {db,controller};}
 describe('registered match coordinator',()=>{

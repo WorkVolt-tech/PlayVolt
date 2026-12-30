@@ -72,7 +72,7 @@ export function planReset(from:Frame,to:Frame,opts:{huddle:boolean;minSeconds?:n
  const offenseIds=huddle?to.players.filter(p=>p.team===offense).map(p=>p.id):[];
  // First pass at jog speed to find the natural duration; then scale to stay within bounds.
  const raw=from.players.map(p=>{
-  const t=target.get(p.id)??p,down=(opts.getUp??true)&&p.contactPose==='down',delay=(hash(p.id)%7)*.04+(down?GETUP_SECONDS:0);
+  const t=target.get(p.id)??p,down=(opts.getUp??true)&&(p.contactPose==='down'||p.downUntil!==undefined),delay=(hash(p.id)%7)*.04+(down?GETUP_SECONDS:0);
   const ring=offenseIds.indexOf(p.id);
   if(huddle&&ring>=0){
    const a=(ring/offenseIds.length)*Math.PI*2,hx=huddle.x+Math.cos(a)*HUDDLE_RADIUS,hy=huddle.y+Math.sin(a)*HUDDLE_RADIUS;
@@ -116,7 +116,7 @@ function goAround(plans:Plan[],duration:number):ResetPlan['around']{
   return {x:path.map(p=>p.x),y:path.map(p=>p.y),moves:path.map((_,k)=>k*step>pl.getUpUntil)};}));
  return {step,by:new Map(plans.map((pl,i)=>[pl.id,off[i]]))};
 }
-const clean=(p:P):P=>{const {contactPose:_c,contactTarget:_t,ballPose:_b,ballPoseUntil:_bu,ballPoseAngle:_ba,movePose:_m,moveStart:_ms,moveUntil:_mu,moveSide:_s,moveAngle:_a,elevation:_e,airStart:_as,airUntil:_au,airPeak:_ap,landingUntil:_l,cheer:_ch,...rest}=p;return rest;};
+const clean=(p:P):P=>{const {contactPose:_c,contactTarget:_t,ballPose:_b,ballPoseUntil:_bu,ballPoseAngle:_ba,movePose:_m,moveStart:_ms,moveUntil:_mu,moveSide:_s,moveAngle:_a,elevation:_e,airStart:_as,airUntil:_au,airPeak:_ap,landingUntil:_l,downStart:_ds,downUntil:_du,downAngle:_dg,cheer:_ch,...rest}=p;return rest;};
 /** Frame at `seconds` into the reset. `tick` keeps counting from the last replay tick so gaits stay smooth. */
 export function sampleReset(plan:ResetPlan,seconds:number,tick:number):Frame{
  const s=Math.max(0,Math.min(plan.duration,seconds));

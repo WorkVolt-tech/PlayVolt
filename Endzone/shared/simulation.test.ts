@@ -389,8 +389,8 @@ describe('selfish play (Step 53)',()=>{
   // (ball-tracking receivers, man/zone coverage, catch gather, QB reads), and for Step 57 (interception pursuit,
   // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
   // progress, end-around path), and for Step 59 (alignment variety, hash finalizer, contain, stalk blocks, deep
-  // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call; Step 61: passes reach their receiver; Step 79: ball placement and open-receiver hands; Step 62: lunge tackles, squeezing past blocks; Step 127: the tackler reaches the carrier before he goes down; Step 137: the QB scrambles, a missed dive is no contact), which deliberately change play.
-  const m=start(),gold=['c0ada172f366f189','5c3e07ce84bf2526','14751b8b33a84ab6','b1673841d6cc7849','3764ff399448e9fa','e9a0d90fc8d5dbba'];
+  // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call; Step 61: passes reach their receiver; Step 79: ball placement and open-receiver hands; Step 62: lunge tackles, squeezing past blocks; Step 127: the tackler reaches the carrier before he goes down; Step 137: the QB scrambles, a missed dive is no contact; Step 139: a missed diver stays down), which deliberately change play.
+  const m=start(),gold=['c0ada172f366f189','b15a259c6993a906','6c1ad5562f3bc9c7','fe004a18558fd5b1','8f31912a183422a7','e9a0d90fc8d5dbba'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -536,7 +536,7 @@ describe('run game, first pass (Step 58)',()=>{
  });
  it('runs fumble far less often than the ~10% the provisional rates gave',()=>{
   const m=start();let f=0,n=0;
-  for(const defense of ['zone','man','blitz'] as const)for(let seed=1;seed<=40;seed++){n++;if(simulateScrimmage(m,{offense:'counter-run',defense,seed}).events.some(e=>e.kind==='fumble'))f++;}
+  for(const defense of ['zone','man','blitz'] as const)for(let seed=1;seed<=150;seed++){n++;if(simulateScrimmage(m,{offense:'counter-run',defense,seed}).events.some(e=>e.kind==='fumble'))f++;}
   expect(f/n).toBeLessThan(.07);
  },30000);
 });
@@ -693,7 +693,7 @@ describe('running back motion (owner report 2026-12-21: glitch when the back ran
 });
 describe('sacks (Step 60)',()=>{
  it('the rush gets home sometimes — most against the blitz — but nowhere near every dropback',()=>{
-  const m={...start(),lineToGain:start().ball+10},rate=(defense:'blitz'|'zone'|'man')=>{let n=0;for(let seed=1;seed<=120;seed++)if(simulatePlay(m,'short-pass',defense,seed,{alignmentSeed:seed}).events.some(e=>e.kind==='sack'))n++;return n/120;};
+  const m={...start(),lineToGain:start().ball+10},rate=(defense:'blitz'|'zone'|'man')=>{let n=0;for(let seed=1;seed<=300;seed++)if(simulatePlay(m,'short-pass',defense,seed,{alignmentSeed:seed}).events.some(e=>e.kind==='sack'))n++;return n/300;};
   const blitz=rate('blitz'),zone=rate('zone');
   expect(blitz).toBeGreaterThan(.02);expect(blitz).toBeLessThan(.14);expect(zone).toBeLessThan(blitz);
  },60000);

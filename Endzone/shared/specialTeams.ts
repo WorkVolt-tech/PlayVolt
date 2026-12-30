@@ -1,6 +1,6 @@
 import {matchSkillRank} from './athleteSkills';
 import {direction,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
-import {availableDefenses,isOffenseFormation,autoFormation,shedHash,type OffenseFormation,formation,step,breakawayScale,rng,blockAssignments,contestBlock,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,wrapUp,TOUCH_RANGE,RUN_OUT_TICKS,fallSpot,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete,defensePackage,isDefensePackage,packageAllowed,type DefensePackage} from './simulation';
+import {fallTogether,grounded,markGrounded,missTackle,availableDefenses,isOffenseFormation,autoFormation,shedHash,type OffenseFormation,formation,step,breakawayScale,rng,blockAssignments,contestBlock,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,wrapUp,TOUCH_RANGE,RUN_OUT_TICKS,fallSpot,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete,defensePackage,isDefensePackage,packageAllowed,type DefensePackage} from './simulation';
 /** Step 92: the extra point's line of scrimmage, yards from the goal line. */
 export const PAT_LINE=15;
 export type Attack='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'hook-lateral'|'wildcat'|'statue-of-liberty'|'fake-punt'|'fake-field-goal'|'punt'|'field-goal'|'kickoff'|'onside-kick'|'extra-point'|'two-point';
@@ -207,7 +207,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   ball=tick<=releaseTick?{x:originX,y:center,holder:keeper.id,flight:false}:{x:clamp(originX+(landing.x-originX)*progress,-10,110),y:center+(landing.y-center)*progress,holder:null,flight:true,height};
   if(tick===releaseTick+1){kicker.ballPose='kick';kicker.ballPoseUntil=tick+7;kicker.ballPoseAngle=Math.atan2(landing.y-center,landing.x-originX)*180/Math.PI;emit('kick',kicker.id);}
   if(tick>=releaseTick+8){delete kicker.ballPose;delete kicker.ballPoseUntil;delete kicker.ballPoseAngle;}
-  engaged.clear();resetContactPoses(players);advanceAirborne(players,tick);
+  engaged.clear();resetContactPoses(players);advanceAirborne(players,tick);markGrounded(players,engaged);
   if(placer&&tick>=releaseTick+6){delete placer.ballPose;delete placer.ballPoseUntil;delete placer.ballPoseAngle;}
   if(!scoring){
    step(returner,{x:clamp(landing.x,-9,109),y:clamp(landing.y,1,FIELD_WIDTH-1)});
@@ -254,7 +254,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
      if(h===0){vx*=.72;vy*=.72;}
      for(const p of players)step(p,ball,.9);
      separatePlayers(players);
-     if(!exited&&h<.7&&tick-start>=3)recovery=[...players].filter(p=>dist(p,ball)<=1.35&&p.y>0&&p.y<FIELD_WIDTH).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id))[0];
+     if(!exited&&h<.7&&tick-start>=3)recovery=[...players].filter(p=>!grounded(p)&&dist(p,ball)<=1.35&&p.y>0&&p.y<FIELD_WIDTH).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id))[0];
      if(recovery){recovery.ballPose='recover';recovery.ballPoseUntil=tick+5;recovery.ballPoseAngle=Math.atan2(ball.y-recovery.y,ball.x-recovery.x)*180/Math.PI;ball={x:recovery.x,y:recovery.y,holder:recovery.id,flight:false};emit('kick-recovery',recovery.id);frame();break;}
      frame();if(exited){kickExited=true;break;}
     }
@@ -291,7 +291,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
       if(exit){ball={x:exit.x,y:exit.y,holder:null,flight:false};return finish(exit.boundary?.kind??'out-of-bounds',resultFor(loose.team,exit.spot,Math.ceil(tick*TICK_SECONDS),exit.boundary));}
       ball={...next,holder:null,flight:false,loose:true};loose.vx*=.83;loose.vy*=.83;
       for(const q of players)step(q,ball,.92);separatePlayers(players);
-      const nearest=players.filter(q=>dist(q,ball)<=1.35&&q.y>0&&q.y<FIELD_WIDTH).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id))[0];
+      const nearest=players.filter(q=>!grounded(q)&&dist(q,ball)<=1.35&&q.y>0&&q.y<FIELD_WIDTH).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id))[0];
       if(nearest&&tick-loose.start>=3){
        carrier=nearest;receiverPossessed=receiverPossessed||carrier.team!==m.possession;dropped=null;carrier.vx=0;carrier.vy=0;
        carrier.ballPose='recover';carrier.ballPoseUntil=tick+5;attachCarrier();resetPursuit();emit('recovery',carrier.id);
@@ -304,7 +304,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
      // Recovering the original kick in the kicking team's own end zone can
      // still be advanced; if downed there, the normal safety rule applies.
      const allies=players.filter(q=>q.team===carrier.team&&q!==carrier),opponents=players.filter(q=>q.team!==carrier.team);
-     engaged.clear();blockAssignments(allies,opponents,carrier,forward,record,engaged,blockMemory,tick);
+     engaged.clear();markGrounded(players,engaged);blockAssignments(allies,opponents,carrier,forward,record,engaged,blockMemory,tick);
      const threats=opponents.filter(q=>!engaged.has(q.id));
      const lanes=[-5,0,5].map(y=>({x:carrier.x+forward*7,y:clamp(carrier.y+y,1,FIELD_WIDTH-1)}));
      const laneValue=(q:{x:number;y:number})=>Math.min(12,...threats.map(p=>dist(q,p)))-Math.abs(q.y-carrier.y)*.15;
@@ -321,13 +321,13 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
       if(move){applyCarrierMove(carrier,tackler,move,made,tick,forward);events.push({tick,kind:move.kind,player:carrier.id,spot:clamp(ball.x,0,100),moveSucceeded:!made});}
       if(made||touched)record(tackler,carrier,made?.9:.65);
       if(tick<=limit-8&&carrier.x>0&&carrier.x<100&&random()<((made?fumbleChance(carrier,tackler,dive):dive||!touched?0:stripChance(carrier,tackler))+moveFumbleRisk(carrier,move))){
-       if(made)wrapUp(carrier,tackler,carrier.x,players,()=>{tick++;attachCarrier();frame();});
+       if(made){wrapUp(carrier,tackler,carrier.x,players,()=>{tick++;attachCarrier();frame();});fallTogether(carrier,tackler,tick);}
        clearAirborne(carrier);dropped={vx:(random()-.5)*6,vy:(random()-.5)*6,start:tick,team:carrier.team,originX:ball.x};
        ball={x:ball.x,y:ball.y,holder:null,flight:false,loose:true};emit('fumble',carrier.id);frame();continue;
       }
       // Step 127: the tackler reaches him, then he goes down (never out of his own end zone, never into the other one).
       if(made){wrapUp(carrier,tackler,(carrier.x-retreatGoal)*forward<=0?carrier.x:fallSpot(carrier,tackler,forward),players,()=>{tick++;attachCarrier();frame();});return downed();}
-      tackleCooldown.set(tackler.id,tick+(dive?10:6));frame();
+      tackleCooldown.set(tackler.id,missTackle(tackler,carrier,tick,dive,move?.kind));frame();
      }
      if(tick%2===0)frame();
     }
@@ -411,7 +411,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
    looseState.current.vx*=.83;looseState.current.vy*=.83;
    for(const p of players)step(p,ball,.92);
    separatePlayers(players);
-   const candidates=[...players].filter(p=>!kickoff||!looseState.current?.untouched||onsideEligible(p.team===m.possession,(ball.x-originX)*d,false)).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id));
+   const candidates=[...players].filter(p=>!grounded(p)&&(!kickoff||!looseState.current?.untouched||onsideEligible(p.team===m.possession,(ball.x-originX)*d,false))).sort((a,b)=>dist(a,ball)-dist(b,ball)||a.id.localeCompare(b.id));
    if(tick-looseState.current.start>=3&&candidates[0]&&dist(candidates[0],ball)<=1.35){
     const recovered=candidates[0],spot=ball.x,wasMuff=looseState.current.muff;
     recovered.ballPose='recover';recovered.ballPoseUntil=tick+5;recovered.ballPoseAngle=Math.atan2(ball.y-recovered.y,ball.x-recovered.x)*180/Math.PI;
@@ -432,7 +432,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
    frame();continue;
   }
   if(tick>=(returner.ballPoseUntil??0)){delete returner.ballPose;delete returner.ballPoseUntil;delete returner.ballPoseAngle;}
-  engaged.clear();resetContactPoses(players);advanceAirborne(players,tick);
+  engaged.clear();resetContactPoses(players);advanceAirborne(players,tick);markGrounded(players,engaged);
   if(kickoff)kickoffBlocks(receivers.filter(p=>p!==returner),[...coverage,kicker],returner,-d,record,engaged,blockMemory,tick);
   else blockAssignments(receivers.filter(p=>p!==returner),[...coverage,kicker],returner,-d,record,engaged,blockMemory,tick);
   const threats=[...coverage,kicker].filter(p=>!engaged.has(p.id));
@@ -446,8 +446,8 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   if((returner.x-(100-goal))*(-d)>=0)return finish('touchdown',resultAt(100-goal,elapsed),returner.id);
   const tackler=[...coverage,kicker].find(p=>!engaged.has(p.id)&&(tackleCooldown.get(p.id)??0)<=tick&&tackleReach(returner,p)!==null);
   if(tackler){const dive=tackleReach(returner,tackler)==='dive';const move=chooseCarrierMove(returner,tackler,tick,-d,moveMemory,moveRandom,dive);const touched=dist(returner,tackler)<=TOUCH_RANGE,made=attemptTackle(returner,tackler,random(),dive,move?.modifier??0);if(move){applyCarrierMove(returner,tackler,move,made,tick,-d);events.push({tick,kind:move.kind,player:returner.id,spot:clamp(ball.x,0,100),moveSucceeded:!made});}if(made||touched)record(tackler,returner,made?.9:.65);
-   if(tick<=flightEnd+RUN_OUT_TICKS-5&&returner.x>0&&returner.x<100&&returner.y>0&&returner.y<FIELD_WIDTH&&random()<((made?fumbleChance(returner,tackler,dive):dive||!touched?0:stripChance(returner,tackler))+moveFumbleRisk(returner,move))){if(made)reachReturner(tackler,returner.x);else tackler.contactPose='strip';drop(false);continue;}
-   if(made){reachReturner(tackler,fallSpot(returner,tackler,-d));return finish('tackle',resultAt(ball.x,Math.ceil((tick-flightEnd)*TICK_SECONDS)),returner.id);}tackleCooldown.set(tackler.id,tick+(dive?10:6));frame();}
+   if(tick<=flightEnd+RUN_OUT_TICKS-5&&returner.x>0&&returner.x<100&&returner.y>0&&returner.y<FIELD_WIDTH&&random()<((made?fumbleChance(returner,tackler,dive):dive||!touched?0:stripChance(returner,tackler))+moveFumbleRisk(returner,move))){if(made){reachReturner(tackler,returner.x);fallTogether(returner,tackler,tick);}else tackler.contactPose='strip';drop(false);continue;}
+   if(made){reachReturner(tackler,fallSpot(returner,tackler,-d));return finish('tackle',resultAt(ball.x,Math.ceil((tick-flightEnd)*TICK_SECONDS)),returner.id);}tackleCooldown.set(tackler.id,missTackle(tackler,returner,tick,dive,move?.kind));frame();}
   if(returner.y<=0||returner.y>=FIELD_WIDTH)return finish('out-of-bounds',resultAt(ball.x,elapsed),returner.id);
   if(tick%2===0&&frames.at(-1)?.tick!==tick)frame();
  }

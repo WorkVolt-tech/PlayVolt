@@ -13,7 +13,7 @@ type Spot={x:number;y:number};
 export const CHEER_TICKS=44,SHORT_CHEER_TICKS=26;
 const ACCELERATION=11,GET_UP_TICKS=8;
 const hash=(s:string)=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return ((h^h>>>13)>>>0)/4294967296;};
-const clean=(p:P):P=>{const {contactPose:_c,contactTarget:_t,ballPose:_b,ballPoseUntil:_bu,ballPoseAngle:_ba,movePose:_m,moveStart:_ms,moveUntil:_mu,moveSide:_s,moveAngle:_a,elevation:_e,airStart:_as,airUntil:_au,airPeak:_ap,landingUntil:_l,...rest}=p;return rest;};
+const clean=(p:P):P=>{const {contactPose:_c,contactTarget:_t,ballPose:_b,ballPoseUntil:_bu,ballPoseAngle:_ba,movePose:_m,moveStart:_ms,moveUntil:_mu,moveSide:_s,moveAngle:_a,elevation:_e,airStart:_as,airUntil:_au,airPeak:_ap,landingUntil:_l,downStart:_ds,downUntil:_du,downAngle:_dg,...rest}=p;return rest;};
 /** How much he joins in, 0–1: skill players more, big men less, and every man a little different on every touchdown. */
 const spirit=(p:P,key:string)=>Math.max(0,Math.min(1,hash(key+p.id)*.6+(p.role==='WR'||p.role==='RB'||p.role==='TE'?.4:p.role==='OL'||p.role==='DL'?.12:.28)));
 export function celebration(last:Frame,scoring:Team,scorerId:string,key:string,ticks=CHEER_TICKS):Frame[]{
@@ -30,7 +30,7 @@ export function celebration(last:Frame,scoring:Team,scorerId:string,key:string,t
  const taken=new Set<number>(),place=new Map<string,Spot>();
  for(const m of joining){let best=-1;places.forEach((q,i)=>{if(!taken.has(i)&&(best<0||Math.hypot(q.x-m.p.x,q.y-m.p.y)<Math.hypot(places[best].x-m.p.x,places[best].y-m.p.y)))best=i;});taken.add(best);place.set(m.p.id,places[best]);}
  const who=last.players.map(p=>{
-  const own=p.team===scoring,e=own?spirit(p,key):hash(key+p.id),down=p.contactPose==='down'||p.contactPose==='dive'||p.contactPose==='tackle'||p.contactPose==='dive-miss';
+  const own=p.team===scoring,e=own?spirit(p,key):hash(key+p.id),down=p.contactPose==='down'||p.contactPose==='dive'||p.contactPose==='tackle'||p.contactPose==='dive-miss'||p.downUntil!==undefined;
   const at=place.get(p.id),up=down?GET_UP_TICKS+Math.floor(e*3):0;
   const goTo:Spot=p.id===scorerId?party:at??(own?{x:p.x+d*(2+e*5),y:p.y+(party.y-p.y)*.15}:{x:p.x-d*(1+e*3),y:p.y+(p.y<party.y?-1:1)*e*1.5});
   const kind:Cheer['kind']=p.id===scorerId?act:!own?'dejected':at?(['jump','arms','pump','jump'] as const)[Math.floor(hash(key+p.id+'k')*4)]:hash(key+p.id+'k')<.6?'pump':'clap';

@@ -100,6 +100,10 @@ function snapFlight(frames:readonly Frame[],tick:number,frame:PresentationFrame)
  let hi=frames.length-1,lo=0;
  while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(frames[mid].tick<=frame.tick)lo=mid;else hi=mid-1;}
  for(const p of frame.players){
+  // Step 139: he lies there, then pushes himself up, for as long as the match keeps him on the ground.
+  if(p.downUntil!==undefined&&p.downStart!==undefined&&!p.contactPose&&!(p.ballPose&&frame.tick<(p.ballPoseUntil??0))){
+   const g=(frame.tick-p.downStart)/Math.max(1,p.downUntil-p.downStart);result[p.id]={progress:Math.max(0,Math.min(1,(g-.5)/.5))*.54,angle:p.downAngle??0};continue;
+  }
   if(p.contactPose||p.ballPose&&frame.tick<(p.ballPoseUntil??0)||p.movePose&&frame.tick<(p.moveUntil??0))continue;
   for(let i=lo;i>=0&&frame.tick-frames[i].tick<=4;i--){
    const old=frames[i].players.find(q=>q.id===p.id);
