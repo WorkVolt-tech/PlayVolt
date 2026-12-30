@@ -1,6 +1,6 @@
 // Wild animals that can be tamed for riding. They live in the same places for everyone in a room,
 // graze in peace and bolt from anyone who runs or fights nearby. Walk up to one to charm it.
-import type { Biome } from './atlas.ts'; import { MOUNTS, TOAD } from './mounts.ts'; import { hash } from './noise.ts'; import { DT, MOVE, type Act, type Player } from './player.ts'; import type { World } from './world.ts';
+import type { Biome } from './atlas.ts'; import { MOUNTS, TOAD } from './mounts.ts'; import { hash } from './noise.ts'; import { DT, MOVE, type Act, type Player } from './player.ts'; import type { World } from './world.ts'; import { under } from './ringworks.ts';
 export type WildMood = 'graze' | 'walk' | 'flee';
 export interface Wild { id: string; m: number; c: number; x: number; y: number; dx: number; dy: number; mood: WildMood; t: number; hold: number; /** Where it belongs, and where it is wandering to. */ ox: number; oy: number; tx: number; ty: number; /** A charm failed: it leaves for good. */ off: boolean }
 export interface Spot { id: string; m: number; c: number; x: number; y: number }
@@ -9,7 +9,7 @@ export const GRID = 44, ODDS = 0.62;
 const R = 0.4, QUIET = new Set<Act>(['idle', 'mount', 'hop', 'block', 'down']);
 /** The herd of one square, or nothing. era differs from room to room. */
 export function herdAt(w: World, era: number, i: number, j: number): Spot[] {
-  const h = (k: number) => hash(w.seed + era, i, j, 400 + k); if (h(0) > ODDS) return [];
+  const h = (k: number) => hash(w.seed + era, i, j, 400 + k); if (h(0) > ODDS || under((i + 1) * GRID)) return [];
   let x = 0, y = 0, biome: Biome | null = null, m = -1;
   for (let k = 0; k < 8 && m < 0; k++) {
     x = (i + 0.1 + 0.8 * h(10 + k)) * GRID; y = (j + 0.1 + 0.8 * h(30 + k)) * GRID; const l = w.level(x, y); if (!l || !w.open(x, y, R, l)) continue; biome = w.tileAt(x, y).biome;

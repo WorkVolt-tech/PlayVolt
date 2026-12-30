@@ -1,11 +1,11 @@
 import type { Change, Ev, Mood } from '../sim/sim.ts'; import type { Act, Player } from '../sim/player.ts'; import type { Build } from '../sim/progress.ts'; import type { BeastMood } from '../sim/beasts.ts'; import type { WildMood } from '../sim/herds.ts';
 export const SNAP_EVERY = 3, VIEW = 22, CAPACITY = 4;         // 20 snapshots a second; events and enemies within VIEW tiles
 /** Raise this whenever a message or a rule both sides run changes. An older client is asked to reload. */
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 export const HOLD_SECONDS = 300;                              // a locked phone or lost connection keeps its seat this long
 /** id, name, x, y, fx, fy, gait, act, t, combo, hp, max hp, aid, weapon in hand (armOf), spell being cast, level, 1 warded and 2 in the air, class, colours and gear (lookOf), what they ride (rideLook) */
 export type PeerRow = [number, string, number, number, number, number, 0 | 1 | 2, Act, number, number, number, number, number, number, number, number, number, number, number];
-/** id, x, y, dx, dy, mood, t, hp, hit, reach, level, conditions: 1 burning, 2 slowed, 4 held, 8 frozen, 16 bleeding, 32 marked by a spirit lantern, 64 kindred, 128 an elder, 256 about to stamp, and from 512 up an elder's kind. Elders also send their full health. */
+/** id, x, y, dx, dy, mood, t, hp, hit, reach, level, conditions: 1 burning, 2 slowed, 4 held, 8 frozen, 16 bleeding, 32 marked by a spirit lantern, 64 kindred, 128 an elder, 256 about to stamp, and from 512 up an elder's kind, 2048 clad in hot iron, 4096 about to tip fire. Elders also send their full health. */
 export type EnemyRow = [string, number, number, number, number, Mood, number, number, number, number, number, number, number?];
 /** id, x, y, vx, vy, 1 when a player sent it back */
 export type OrbRow = [number, number, number, number, number, 0 | 1];
@@ -21,7 +21,7 @@ export type WildRow = [string, number, number, number, number, number, number, W
 export type DropRow = [number, number, number, number, number];
 /** Our own character: only the parts that changed since the last snapshot sent to us, and within the build again only what changed. */
 export type Me = Partial<Omit<Player, 'b'>> & { b?: Partial<Build> };
-export interface Snap { t: 's'; tick: number; ack: number; clock: number; me: Me; ps: PeerRow[]; es: EnemyRow[]; os: OrbRow[]; bs: BoltRow[]; dr: DropRow[]; ks: KneelRow[]; ms: MateRow[]; ws: WildRow[]; ev: Ev[]; /** Names of players who dropped but still hold a seat. */ aw: string[] }
+export interface Snap { t: 's'; tick: number; ack: number; clock: number; me: Me; ps: PeerRow[]; es: EnemyRow[]; os: OrbRow[]; bs: BoltRow[]; dr: DropRow[]; ks: KneelRow[]; ms: MateRow[]; ws: WildRow[]; ev: Ev[]; /** Shared state of the Ringworks. */ g: number; /** Names of players who dropped but still hold a seat. */ aw: string[] }
 export type Command = { c: 'travel'; to: number } | { c: 'recall' } | { c: 'meet'; to: number } | Change;
 export type InputRow = [seq: number, mx: number, my: number, btn: number];
 /** Client to server. */

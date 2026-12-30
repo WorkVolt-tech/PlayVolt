@@ -66,17 +66,20 @@ export const QUESTS: readonly Quest[] = [
   { ch: -1, lv: 5, cls: 3, by: HETTIE, needs: [1], steps: [act('move', 6), beat(5), talk(HETTIE)], gain: { min: 8, stuff: [[1, 4]], find: 3 } },
   { ch: -1, lv: 5, cls: 4, by: JUNO, needs: [1], steps: [act('move', 6), beat(5), talk(JUNO)], gain: { min: 8, stuff: [[1, 4]], find: 3 } },
   { ch: -1, lv: 5, cls: 5, by: ODA, needs: [1], steps: [act('move', 6), beat(5), talk(ODA)], gain: { min: 8, stuff: [[1, 4]], find: 3 } },
+  // ---- chapter 6: Something Answered
+  { ch: 6, lv: 16, needs: [20], steps: [talk(ODA), look(0, 2048, 54), foe(5), talk(ODA)], gain: { min: 30, stuff: [[0, 40], [1, 12], [2, 3]], find: 3 } },
 ];
 /** The last choice: quest, step, and what comes of it. 0 she sings, 1 she rests, 2 everyone carries the song. */
 export const LAST = 20;
-export const CHAPTERS = 5;
+export const CHAPTERS = 6;
 /** An elder: a creature that has grown old and large around a piece of the song. */
-export interface Foe { kind: Biome; x: number; y: number; lv: number; /** Changes its shape as it weakens. */ shifts?: boolean }
+export interface Foe { kind: Biome; x: number; y: number; lv: number; /** Changes its shape as it weakens. */ shifts?: boolean; /** Has a floor, and ways of fighting, of its own. */ boss?: boolean }
 export const FOES: readonly Foe[] = [
   { kind: 'meadow', x: -58, y: -74, lv: 5 }, { kind: 'amber', x: 291, y: -152, lv: 9 }, { kind: 'frost', x: -86, y: -296, lv: 10 }, { kind: 'fen', x: -291, y: -34, lv: 10 }, { kind: 'meadow', x: 216, y: 228, lv: 14, shifts: true },
+  { kind: 'amber', x: 2048, y: -10, lv: 17, boss: true },
 ];
 /** Elders and those they call have numbers of their own behind their chunk: 50 and up, ten for each. */
-export const FOE_ID = 50; export const foeOf = (n: number) => n >= FOE_ID ? Math.floor((n - FOE_ID) / 10) : -1;
+export const FOE_ID = 50; export const foeOf = (n: number) => n >= FOE_ID && n < 1000 ? Math.floor((n - FOE_ID) / 10) : -1;
 export const needOf = (s: Step) => s.k === 'beat' || s.k === 'do' ? s.n : 1;
 /** Where a look step has to be done. */
 export const spotOf = (s: Extract<Step, { k: 'look' }>) => ({ x: LANDMARKS[s.at].x + s.x, y: LANDMARKS[s.at].y + s.y });

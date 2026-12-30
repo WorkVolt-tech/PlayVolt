@@ -1,6 +1,6 @@
 // Stand-in players for balance and fairness checks. They only see the world as it was `lag` ticks ago, like a real player online.
-import { flat, inp } from './helpers.ts'; import { Sim } from '../src/sim/sim.ts'; import { specFor, newElder, newEnemy, type Enemy, type Mood } from '../src/sim/creatures.ts'; import { BTN, become, canCast, evading, newPlayer, weaponOf, type Player } from '../src/sim/player.ts'; import type { Biome } from '../src/sim/atlas.ts';
-interface Seen { x: number; y: number; dx: number; dy: number; mood: Mood; t: number; reach: number; kind: Biome; id: string; old: boolean; stamp: boolean }
+import { flat, inp } from './helpers.ts'; import { Sim } from '../src/sim/sim.ts'; import { BOSS, specFor, newElder, newEnemy, type Enemy, type Mood } from '../src/sim/creatures.ts'; import { BTN, become, canCast, evading, newPlayer, weaponOf, type Player } from '../src/sim/player.ts'; import type { Biome } from '../src/sim/atlas.ts';
+export interface Seen { x: number; y: number; dx: number; dy: number; mood: Mood; t: number; reach: number; kind: Biome; id: string; old: boolean; stamp: boolean; pour?: boolean; boss?: boolean }
 import { petHp, type Pet } from '../src/sim/kin.ts'; import { natural } from '../src/sim/skills.ts'; import type { Build } from '../src/sim/progress.ts'; import { assist } from '../src/client/assist.ts';
 export interface Kit { build?: Build; arm?: 0 | 1 | 2; nature?: 'pure' | 'hide'; /** Creature level. */ lv?: number; /** A companion that comes along. */ pet?: Pet; /** Fights this elder instead, by its place in FOES. */ elder?: number }
 export type Style = 'skilled' | 'caster' | 'masher' | 'still';
@@ -20,10 +20,10 @@ export function fight(kind: Biome, count: number, style: Style, lag = 0, seed = 
   }
   return { won: !s.enemies.size, died: p.act === 'down', secs: t / 60, lost, ev, most, flicker: Math.max(0, ...moods.values()) / (t / 60) };
 }
-function think(style: Style, p: Player, es: Seen[], was: number, t: number): [number, number, number] {
+export function think(style: Style, p: Player, es: Seen[], was: number, t: number): [number, number, number] {
   const e = [...es].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; if (!e) return [0, 0, 0]; const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1, tap = was & BTN.attack ? 0 : BTN.attack;
   if (style === 'masher') return [dx / d, dy / d, d < 1.8 ? tap : 0];
-  for (const o of es) { const k = specFor(o.kind, o.old, o.stamp), ox = p.x - o.x, oy = p.y - o.y, od = Math.hypot(ox, oy), along = ox * o.dx + oy * o.dy, side = -ox * o.dy + oy * o.dx, danger = k.shape === 'leap' ? Math.hypot(ox - o.dx * o.reach, oy - o.dy * o.reach) < k.r + 0.4 : along > -0.5 && along < o.reach + 1 && Math.abs(side) < k.r + 0.5;
+  for (const o of es) { if (o.pour) continue; const k = o.boss ? BOSS[o.stamp ? 'stamp' : 'run'] : specFor(o.kind, o.old, o.stamp), ox = p.x - o.x, oy = p.y - o.y, od = Math.hypot(ox, oy), along = ox * o.dx + oy * o.dy, side = -ox * o.dy + oy * o.dx, danger = k.shape === 'leap' ? Math.hypot(ox - o.dx * o.reach, oy - o.dy * o.reach) < k.r + 0.4 : along > -0.5 && along < o.reach + 1 && Math.abs(side) < k.r + 0.5;
     const soon = o.mood === 'wind' ? k.wind - o.t : o.mood === 'lunge' ? 0 : 99, lead = k.shape === 'leap' ? 8 - k.act : 7;
     if (danger && soon < lead && !(was & BTN.dodge) && p.sta >= 24 && !evading(p) && !p.air && (o.mood === 'wind' || (k.shape === 'leap' && o.t > k.act - 10))) { const q = side >= 0 ? 1 : -1; return k.shape === 'leap' ? [od ? ox / od : 1, od ? oy / od : 0, BTN.dodge] : [-o.dy * q, o.dx * q, BTN.dodge]; } }
   if (style === 'caster' && d < 5.5) for (const k of [0, 1, 2]) if (canCast(p, p.b.s[k]) && !(was & BTN.s1 << k)) return [dx / d, dy / d, BTN.s1 << k];

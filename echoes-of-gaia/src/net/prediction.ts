@@ -17,7 +17,7 @@ export class Prediction {
     if (!this.base && !got.me.b) return; const base = this.base = { ...this.base, ...got.me, b: got.me.b ? { ...this.base?.b, ...got.me.b } : this.base!.b } as Player, s: Full = { ...got, me: base }; this.watch(s, now);
     if (this.snaps.length && s.tick <= this.snaps[this.snaps.length - 1].tick) return;                     // arrived out of order
     this.snaps.push(s); if (this.snaps.length > 30) this.snaps.shift(); this.events.push(...s.ev);
-    const old = this.me, me: Player = { ...base }; this.pending = this.pending.filter(i => i.seq > s.ack);
+    this.world.gates = s.g; const old = this.me, me: Player = { ...base }; this.pending = this.pending.filter(i => i.seq > s.ack);
     for (const i of this.pending) stepPlayer(this.world, me, i);
     if (old) {
       const dx = old.x - me.x, dy = old.y - me.y, d = Math.hypot(dx, dy);

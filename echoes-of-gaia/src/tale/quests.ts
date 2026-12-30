@@ -12,9 +12,10 @@ export const CHAPTER = [
   { name: 'The Hushed Stones', about: 'Something is written in the snow of Palefrost, and nobody wants to read it.' },
   { name: 'Lights Under Water', about: 'A village sank in the Gloamfen. Its windows are still lit.' },
   { name: 'The Last Verse', about: 'On the south coast, someone has been counting the steps into the sea.' },
+  { name: 'Something Answered', about: 'The song is settled. Under the forge, a voice that is not Gaia\'s has begun to hum.' },
 ];
-export const ELDERS = ['Thornmantle', 'Soothorn', 'Hoarlope', 'Murkmaw', 'The Hush'];
-import { LATER } from './chapters.ts'; import { OWN, SIDES, jobTale } from './errands.ts'; import { JOBS, questOf } from '../sim/quests.ts';
+export const ELDERS = ['Thornmantle', 'Soothorn', 'Hoarlope', 'Murkmaw', 'The Hush', 'Quenchmother'];
+import { LATER } from './chapters.ts'; import { BEYOND } from './beyond.ts'; import { OWN, SIDES, jobTale } from './errands.ts'; import { JOBS, questOf } from '../sim/quests.ts';
 /** The words of any quest or job by its number. */
 export const taleOf = (id: number): Tale => id < JOBS ? TALES[id] : jobTale(id, questOf(id));
 export const TALES: readonly Tale[] = [
@@ -57,5 +58,5 @@ export const TALES: readonly Tale[] = [
       { says: ['Where the old one sat, the grass is getting up again, blade by blade. Something underneath has been waiting to be heard.', gaia('Morning, my small ones, the kettle is on, the river is up and the night-time is gone.'), gaia("Walk where you like to, I'm under your feet. I'll hold up the meadow. You keep up the beat."), 'The verse ends. The voice does not.', gaia('Oh. There you are. You took your time.'), gaia("Don't be cross with them, little walker. They were so very frightened. Find the rest of me, and then be cross, if you still want to.")] },
       { says: ['Say it again. Please. Slowly.', '"You keep up the beat." I had that line down as "You keep up the wheat". Eleven months of notes.', 'Three more, then. One in the amber, east of here, where they keep that fire. One in the snow to the north, by the stones with the writing. One in the fen, to the west, where the lights are. Begin where you like. She was never strict about the order.', 'And come back to me when you have all four. There is something I shall have to tell you. I would rather do it only once.'] }],
   },
-  ...LATER, ...SIDES, ...OWN,
+  ...LATER, ...SIDES, ...OWN, ...BEYOND,
 ];

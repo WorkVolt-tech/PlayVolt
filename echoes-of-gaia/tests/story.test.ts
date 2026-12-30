@@ -20,8 +20,8 @@ function does(s: Sim, p: Player, id: number, pick = 0) {
 test('the whole story can be played, chapters two to four in any order, with each ending', () => {
   for (const [how, order] of [[0, [2, 3, 4]], [1, [4, 2, 3]], [2, [3, 4, 2]]] as const) {
     const { s, p } = start(how); let n = 0; const next = (ch: number) => p.story.on.find(l => questOf(l[0]).ch === ch)?.[0] ?? -1;
-    for (const ch of [1, ...order, 5]) { while (!chapterDone(p.story, ch)) { assert.ok(n++ < 200); const id = next(ch); assert.ok(id >= 0, `chapter ${ch} goes on`); assert.ok(s.change(0, { c: 'follow', id }) || p.story.track === id); assert.ok(goalOf(p.story, p.mats, p.x, p.y, s.clock)); assert.equal(ch < 5 && endingOf(p.story), ch < 5 ? -1 : false); does(s, p, id, id === LAST ? how : 1); } if (ch === order[1]) assert.equal(next(5), -1, 'the last chapter waits for all three'); }
-    assert.equal(chaptersDone(p.story), 5); assert.equal(endingOf(p.story), how); assert.equal(p.story.on.length, 0); assert.deepEqual(readSave(JSON.parse(JSON.stringify(toSave(p))))!.story, p.story);
+    for (const ch of [1, ...order, 5, 6]) { while (!chapterDone(p.story, ch)) { assert.ok(n++ < 200); const id = next(ch); assert.ok(id >= 0, `chapter ${ch} goes on`); assert.ok(s.change(0, { c: 'follow', id }) || p.story.track === id); assert.ok(goalOf(p.story, p.mats, p.x, p.y, s.clock)); assert.equal(ch < 5 && endingOf(p.story), ch < 5 ? -1 : false); does(s, p, id, id === LAST ? how : 1); } if (ch === order[1]) assert.equal(next(5), -1, 'the last chapter waits for all three'); }
+    assert.equal(chaptersDone(p.story), 6); assert.equal(endingOf(p.story), how); assert.equal(p.story.on.length, 0); assert.deepEqual(readSave(JSON.parse(JSON.stringify(toSave(p))))!.story, p.story);
   }
 });
 test('every side quest and every class quest is offered, taken and finished', () => {

@@ -1,7 +1,7 @@
 // Player rules: movement, stamina and action timing. stepPlayer() is pure apart from mutating p,
 // so solo play, the co-op server and client prediction all call exactly this function.
 import type { World } from './world.ts'; import { newBuild, rank, rules, statsOf, type Build } from './progress.ts'; import { CAST, HEAT, SKILLS } from './skills.ts'; import { AUTO, CHARGE, ULT, ULT_HOLD, ULT_REST, WEAPONS, type Move, type Weapon } from './weapons.ts';
-import { PASS, arrivalAt } from './world.ts'; import { CLASSES, specialOf } from './classes.ts'; import { CHARM0, noStuff, type Item } from './items.ts'; import type { Pet } from './kin.ts'; import { newStory, type Story } from './story.ts'; import { HARE, MOUNTS, TOAD, hasSaddle, type Steed } from './mounts.ts';
+import { PASS, arrivalAt } from './world.ts'; import { under, wakeAt } from './ringworks.ts'; import { CLASSES, specialOf } from './classes.ts'; import { CHARM0, noStuff, type Item } from './items.ts'; import type { Pet } from './kin.ts'; import { newStory, type Story } from './story.ts'; import { HARE, MOUNTS, TOAD, hasSaddle, type Steed } from './mounts.ts';
 export const HZ = 60, DT = 1 / HZ;
 /** s1, s2 and s3 cast the spell in that quick slot. */
 export const BTN = { attack: 1, block: 2, dodge: 4, use: 8, swap: 16, s1: 32, s2: 64, s3: 128, ride: 256 } as const, BTN_MAX = 511;
@@ -31,7 +31,7 @@ export interface Player {
   safe: number;                           // ticks of mercy after being hurt
   calm: number;                           // ticks since last fighting; health returns slowly after a while
   wake: number; aid: number;              // when down: ticks until waking at a waystone, and a friend's progress helping
-  found: number; ways: number; home: number;              // landmark bitmasks and respawn point
+  found: number; ways: number; home: number; /** Chests opened in the dungeons, one bit each. */ coffers: number;              // landmark bitmasks and respawn point
   /** What is carried but not worn, what lies in the town chest, materials and gems in the order of STUFF, and the number the next item gets. The lists are replaced, never changed in place. */ bag: Item[]; box: Item[]; mats: number[]; nid: number;
   /** Companions, the one at our side (its number, or 0), its health, and ticks left to save it once it has fallen. The list is replaced, never changed in place. */ pets: Pet[]; side: number; vigor: number; fall: number;
   /** Tame animals, the one we ride (its number, or 0), and while riding its index in MOUNTS plus one. The list is replaced, never changed in place. */ steeds: Steed[]; mount: number; ride: number;
@@ -50,14 +50,14 @@ export const AFTER = 120, RELAY = 240;
 /** Riding. up: ticks to get on. calm: ticks without a fight before that is possible. walk: speed without holding dodge. */
 export const RIDE = { up: 22, calm: 120, walk: 6.2, lean: 4 };
 export const steedOf = (p: Player) => p.steeds.find(s => s.i === p.mount) ?? null;
-export const canRide = (p: Player) => !p.ride && p.act === 'idle' && !p.air && !p.land && p.calm >= RIDE.calm && steedOf(p) !== null && hasSaddle(p.mats);
+export const canRide = (p: Player) => !under(p.x) && !p.ride && p.act === 'idle' && !p.air && !p.land && p.calm >= RIDE.calm && steedOf(p) !== null && hasSaddle(p.mats);
 /** What others see someone ride: 0 for nothing, else index in MOUNTS plus one, plus ten times the coat. */
 export const rideLook = (p: Player) => { const s = p.ride || p.act === 'mount' ? steedOf(p) : null; return s ? s.m + 1 + s.c * 10 : 0; };
 export const MOVE = { walk: 5.2, sprint: 8.2, drain: 14, regen: 22, recover: 30, radius: 0.28, lean: 9 };
 
 export function newPlayer(id: number, name: string): Player {
   const a = arrivalAt(0, id);
-  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, found: 1, ways: 1, home: 0, bag: [], box: [], mats: noStuff().map((n, i) => i === CHARM0 ? 1 : n), nid: 1, pets: [], side: 0, vigor: 0, fall: 0, steeds: [], mount: 0, ride: 0, dry: null, story: newStory(), seq: -1 };
+  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, found: 1, ways: 1, coffers: 0, home: 0, bag: [], box: [], mats: noStuff().map((n, i) => i === CHARM0 ? 1 : n), nid: 1, pets: [], side: 0, vigor: 0, fall: 0, steeds: [], mount: 0, ride: 0, dry: null, story: newStory(), seq: -1 };
 }
 export const weaponOf = (p: Player): Weapon => WEAPONS[p.b.w[p.arm]], rankOf = (p: Player) => p.b.m[p.b.w[p.arm]];
 /** Has the weapon in hand been learned this far? */
@@ -84,7 +84,9 @@ export const aloft = (p: Player) => p.air > 0;
 export const invulnerable = (p: Player) => p.dry !== null || (p.act === 'spin' && (p.combo === 1 ? p.t < ULT.safe : weaponOf(p).id === 'knives' && p.t <= WEAPONS[3].charged.b)) || p.safe > 0 || p.act === 'down' || p.act === 'hop' || (evading(p) && p.t >= EVADE[p.act]![0] && (p.t <= EVADE[p.act]![1] || (aloft(p) && rules(p.b).has('ghost'))));
 export function face(p: Player, x: number, y: number) { const l = Math.hypot(x, y); p.fx = x / l; p.fy = y / l; }
 /** Puts a player at a waystone in a clean state. */
-export function place(p: Player, way: number) { Object.assign(p, arrivalAt(way, p.id), { act: 'idle', t: 0, queued: false, held: 0, lean: 0, hop: null, gait: 0, fx: 0, fy: 1, aid: 0, safe: 60, air: 0, land: null, ride: 0, dry: null }); }
+export const place = (p: Player, way: number) => moveTo(p, arrivalAt(way, p.id));
+/** Sets a player down somewhere in a clean state. */
+export function moveTo(p: Player, at: { x: number; y: number }) { Object.assign(p, at, { act: 'idle', t: 0, queued: false, held: 0, lean: 0, hop: null, gait: 0, fx: 0, fy: 1, aid: 0, safe: 60, air: 0, land: null, ride: 0, dry: null }); }
 
 export function stepPlayer(w: World, p: Player, i: Input) {
   let btn = i.btn, press = i.btn & ~p.prev; const on = (b: number) => (btn & b) !== 0;
@@ -96,7 +98,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
   if (p.ult) p.ult--; if (p.spring) p.spring--; if (p.heat) p.heat--; if (p.answer) p.answer--; if (p.fresh) p.fresh--; if (p.lift) p.lift--; if (p.wardT && !--p.wardT) p.ward = 0; if (p.wantT) p.wantT--;
   if (p.mirror) p.mirror--; if (p.after) p.after--; if (p.nextT) p.nextT--; if (p.flowT && !--p.flowT) { p.flow = 0; p.foot = 0; } if (p.relayT && !--p.relayT) p.relay = -1;
   // Alone you wake soon. With friends near you can wait for help, or hold attack to give up.
-  if (p.act === 'down') { if (p.t >= p.wake || (p.t > 60 && p.held > WAKE.giveUp)) { place(p, p.home); p.hp = p.maxHp; p.mp = p.maxMp; p.sta = 100; p.winded = false; } return; }
+  if (p.act === 'down') { if (p.t >= p.wake || (p.t > 60 && p.held > WAKE.giveUp)) { if (under(p.x)) moveTo(p, wakeAt(w.gates, p.id)); else place(p, p.home); p.hp = p.maxHp; p.mp = p.maxMp; p.sta = 100; p.winded = false; } return; }
 
   const hearth = st.rules.has('hearth'), cost = DODGE.cost * st.dodge; if (p.calm > (hearth ? CALM / 2 : CALM) && p.calm % 15 === 0 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp / (hearth ? 50 : 100)));
   const go = (a: Act) => { p.act = a; p.t = 0; p.lean = 0; };
@@ -199,7 +201,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
   if (p.winded && p.sta >= MOVE.recover) p.winded = false;
 
   if (!vx && !vy) { p.lean = 0; return; }
-  const x = p.x, y = p.y, parts = Math.ceil(Math.hypot(vx, vy) * DT / 0.21); for (let k = 0; k < parts; k++) if (p.air) w.soar(p, vx * DT / parts, vy * DT / parts, MOVE.radius, p.land![2]); else w.move(p, vx * DT / parts, vy * DT / parts, MOVE.radius, p.act === 'slide' ? PASS.slide : PASS.walk, p.ride === TOAD + 1);
+  const x = p.x, y = p.y, parts = Math.ceil(Math.hypot(vx, vy) * DT / 0.21); for (let k = 0; k < parts; k++) if (p.air) w.soar(p, vx * DT / parts, vy * DT / parts, MOVE.radius, p.land![2]); else w.move(p, vx * DT / parts, vy * DT / parts, MOVE.radius, p.act === 'slide' ? PASS.slide : under(p.x) && (p.act === 'dodge' || w.steamy(p.x, p.y)) ? PASS.roll : PASS.walk, p.ride === TOAD + 1);
   if (p.ride === TOAD + 1) { const wet = !w.open(p.x, p.y, MOVE.radius, w.level(p.x, p.y)); if (wet && !p.dry) p.dry = [x, y]; else if (!wet) p.dry = null; }
   // Pushing into a ledge for a moment hops down it. The short wait stops accidental falls.
   if (p.act === 'idle' && Math.hypot(p.x - x, p.y - y) < Math.hypot(vx, vy) * DT * 0.35) {

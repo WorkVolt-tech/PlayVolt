@@ -1,19 +1,20 @@
 // Deterministic world. Any chunk can be built from the seed and atlas alone, in any order, on
 // the server or a client. Nothing here knows about rendering.
 import { COAST, LANDMARKS, REGIONS, ROADS, WORLD_HALF, type Biome } from './atlas.ts';
-import { clamp01, hash, noise, smooth } from './noise.ts'; import { STALLS } from './folk.ts'; import { BOARDS } from './quests.ts';
+import { clamp01, hash, noise, smooth } from './noise.ts'; import { STALLS } from './folk.ts'; import { BOARDS } from './quests.ts'; import { HATCH, STEAM, under, worksProps, worksTile, type Floor } from './ringworks.ts';
 export const CHUNK = 16;            // tiles per chunk side; 1 tile = 1 unit
 export const STEP = 0.5;            // height of one terrain level
 export const WATER = 0.3;           // water surface height
 export const TERRACE = 3;           // levels between plateaus: too tall to walk, short enough to hop down
 const ROAD_HALF = 1.9;
 
-export type PropKind = 'tree' | 'rock' | 'bush' | 'flower' | 'grass' | 'lantern' | 'fire' | 'house' | 'tent' | 'tower' | 'pillar' | 'waystone' | 'log' | 'spring' | 'anvil' | 'chest' | 'pen' | 'stall' | 'board';
+export type PropKind = 'tree' | 'rock' | 'bush' | 'flower' | 'grass' | 'lantern' | 'fire' | 'house' | 'tent' | 'tower' | 'pillar' | 'waystone' | 'log' | 'spring' | 'anvil' | 'chest' | 'pen' | 'stall' | 'board'
+  | 'hatch' | 'stair' | 'gate' | 'steam' | 'beam' | 'mould' | 'lever' | 'coffer' | 'brazier' | 'spout' | 'bellows' | 'greatring' | 'forge';
 /** How a body is moving. A slide fits under what is low; the air carries it over everything a person could see across. */
-export const PASS = { walk: 0, slide: 1, air: 2 } as const; export type Pass = 0 | 1 | 2;
+export const PASS = { walk: 0, slide: 1, air: 2, roll: 3 } as const; export type Pass = 0 | 1 | 2 | 3;
 /** r: round collider. hx/hy: box collider half extents. Neither: walk-through. low: the least way of moving that gets past it, or none. */
-export interface Prop { kind: PropKind; x: number; y: number; v: number; r?: number; hx?: number; hy?: number; low?: 1 | 2 }
-export interface Tile { level: number; biome: Biome; path: boolean; bridge: boolean }
+export interface Prop { kind: PropKind; x: number; y: number; v: number; r?: number; hx?: number; hy?: number; low?: 1 | 2; /** A door: gone once all these bits of `World.gates` are set. */ gate?: number; /** Only a roll gets through. */ steam?: true }
+export interface Tile { level: number; biome: Biome; path: boolean; bridge: boolean; /** Underground only. */ floor?: Floor }
 export interface ChunkData { cx: number; cy: number; tiles: Tile[]; props: Prop[] }
 
 const lantern = (x: number, y: number): Prop => ({ kind: 'lantern', x, y, v: 0, r: 0.2 });
@@ -42,15 +43,18 @@ const LAYOUT: Record<string, Prop[]> = {
 export const waystoneAt = (i: number) => { const l = LANDMARKS[i]; return l.kind === 'town' ? { x: l.x + 0.5, y: l.y - 7.5 } : l.kind === 'camp' ? { x: l.x + 0.2, y: l.y - 4.6 } : { x: l.x, y: l.y - 1 }; };
 /** Safe standing spot just south of a waystone. Four seats spread out so players never overlap. */
 export const arrivalAt = (i: number, seat = 0) => { const w = waystoneAt(i); return { x: w.x + (seat % 4 - 1.5) * 0.8, y: w.y + 1.7 }; };
-const FIXED: Prop[] = [...STALLS.map((s, v): Prop => ({ kind: 'stall', x: s.x, y: s.y, v, hx: 1.1, hy: 0.4 })), ...BOARDS.map((b): Prop => ({ kind: 'board', x: b.x, y: b.y, v: 0, hx: 0.8, hy: 0.15 })), ...LANDMARKS.flatMap((l, i) => [
+const FIXED: Prop[] = [{ kind: 'hatch', ...HATCH, v: 0, hx: 1.1, hy: 0.7 }, ...STALLS.map((s, v): Prop => ({ kind: 'stall', x: s.x, y: s.y, v, hx: 1.1, hy: 0.4 })), ...BOARDS.map((b): Prop => ({ kind: 'board', x: b.x, y: b.y, v: 0, hx: 0.8, hy: 0.15 })), ...LANDMARKS.flatMap((l, i) => [
   ...LAYOUT[l.kind].map(p => ({ ...p, x: p.x + l.x, y: p.y + l.y })),
   ...(l.way && l.kind !== 'town' ? [{ ...waystone(0, 0), ...waystoneAt(i) }] : []),
 ])];
 
+/** Is this on the map at all: the island and its waters, or underground? */
+const inside = (x: number, y: number) => under(x) || (Math.abs(x) < WORLD_HALF - 2 && Math.abs(y) < WORLD_HALF - 2);
+
 export class World {
   readonly seed: number; readonly maxCached: number;
   private cache = new Map<string, ChunkData>();
-  private flats: number[];
+  private flats: number[]; /** Shared state of the Ringworks: see BIT there. */ gates = 0;
   constructor(seed: number, maxCached = 256) {
     this.seed = seed; this.maxCached = maxCached;
     this.flats = LANDMARKS.map(l => Math.min(7, Math.max(2, Math.floor(this.raw(l.x, l.y)))) + 0.5);
@@ -93,6 +97,7 @@ export class World {
   }
   /** Generates one tile from scratch. Use tileAt() for cached lookups. */
   makeTile(x: number, y: number): Tile {
+    if (under(x)) return worksTile(x, y);
     const { h, near } = this.elevation(x, y), road = this.road(x, y) < ROAD_HALF, biome = this.region(x, y).biome;
     let plaza = false; for (const l of LANDMARKS) if ((x - l.x) ** 2 + (y - l.y) ** 2 < (l.r * 0.42) ** 2) plaza = true;
     if (road || plaza) return { level: Math.max(1, Math.floor(h)), biome, path: true, bridge: h < 1 };
@@ -104,10 +109,10 @@ export class World {
   chunk(cx: number, cy: number): ChunkData {
     const key = cx + ',' + cy, hit = this.cache.get(key);
     if (hit) { this.cache.delete(key); this.cache.set(key, hit); return hit; }   // least recently used goes first
-    const tiles: Tile[] = [], props: Prop[] = [], s = this.seed;
+    const tiles: Tile[] = [], props: Prop[] = under(cx * CHUNK) ? worksProps(cx, cy) : [], s = this.seed;
     for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
       const x = cx * CHUNK + i, y = cy * CHUNK + j, t = this.makeTile(x, y); tiles.push(t);
-      if (!t.level || t.path || LANDMARKS.some(l => (x - l.x) ** 2 + (y - l.y) ** 2 < l.r * l.r)) continue;
+      if (!t.level || t.path || t.floor || LANDMARKS.some(l => (x - l.x) ** 2 + (y - l.y) ** 2 < l.r * l.r)) continue;
       const r = hash(s, x, y, 7), v = Math.floor(hash(s, x, y, 8) * 4), px = x + 0.3 + hash(s, x, y, 9) * 0.4, py = y + 0.3 + hash(s, x, y, 10) * 0.4;
       const grove = noise(s, x / 12, y / 12, 11) > 0.58 ? 0.15 : 0.03, shoulder = this.road(x, y) < ROAD_HALF + 1.2;
       if (r < grove && !shoulder) props.push({ kind: 'tree', x: px, y: py, v, r: 0.32 });
@@ -129,17 +134,19 @@ export class World {
   height(x: number, y: number) { return this.level(x, y) * STEP; }
   /** Can a body of radius r, standing at level `from`, occupy x,y? One level up or down is a walkable step. */
   open(x: number, y: number, r: number, from: number, pass: Pass = 0, swim = false): boolean {
-    if (swim && Math.max(Math.abs(x), Math.abs(y)) > WORLD_HALF - 2) return false;
+    if (swim && !inside(x, y)) return false;
     for (const [ox, oy] of [[-r, -r], [r, -r], [-r, r], [r, r]]) { const l = this.level(x + ox, y + oy); if ((l === 0 && !swim) || Math.abs(l - from) > 1) return false; }
     return this.clear(x, y, r, pass);
   }
   /** No prop collider overlaps the body. */
   clear(x: number, y: number, r: number, pass: Pass = 0): boolean { return this.obstacle(x, y, r, pass) === null; }
+  /** Standing in the steam already: whoever is inside can walk out. */
+  steamy(x: number, y: number) { return under(x) && Math.abs(x - STEAM.x) < STEAM.hx! + 0.27 && Math.abs(y - STEAM.y) < STEAM.hy! + 0.27; }
   /** The first prop whose collider overlaps the body. */
   obstacle(x: number, y: number, r: number, pass: Pass = 0): Prop | null {
     const x0 = Math.floor((x - 3) / CHUNK), x1 = Math.floor((x + 3) / CHUNK), y0 = Math.floor((y - 3) / CHUNK), y1 = Math.floor((y + 3) / CHUNK);
     for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) for (const p of this.chunk(i, j).props) {
-      if (p.low && pass >= p.low) continue;
+      if (p.low && pass < PASS.roll && pass >= p.low) continue; if (p.steam && pass === PASS.roll) continue; if (p.gate && (this.gates & p.gate) === p.gate) continue;
       if (p.hx) { if (Math.abs(x - p.x) < p.hx + r && Math.abs(y - p.y) < p.hy! + r) return p; }
       else if (p.r && (x - p.x) ** 2 + (y - p.y) ** 2 < (p.r + r) ** 2) return p;
     }
@@ -158,7 +165,7 @@ export class World {
   }
   /** Moves through the air: over water, drops and anything low, but not up a cliff or into a tree. top: the level it took off from. */
   soar(b: { x: number; y: number }, dx: number, dy: number, r: number, top: number) {
-    const ok = (x: number, y: number) => Math.abs(x) < WORLD_HALF - 2 && Math.abs(y) < WORLD_HALF - 2 && [[-r, -r], [r, -r], [-r, r], [r, r]].every(([i, j]) => this.level(x + i, y + j) <= top + 1) && this.clear(x, y, r, PASS.air);
+    const ok = (x: number, y: number) => inside(x, y) && [[-r, -r], [r, -r], [-r, r], [r, r]].every(([i, j]) => this.level(x + i, y + j) <= top + 1) && this.clear(x, y, r, PASS.air);
     if (ok(b.x + dx, b.y + dy)) { b.x += dx; b.y += dy; } else if (dx && ok(b.x + dx, b.y)) b.x += dx; else if (dy && ok(b.x, b.y + dy)) b.y += dy;
   }
   /** Landing spot when leaping up a ledge of one terrace at x,y towards fx,fy, or null if there is none. */

@@ -1,5 +1,5 @@
 // Decisions about what a screen shows, kept free of React so they can be unit tested.
-import { CHARMS, KEEP, charmFor, charmUsed, tameChance, type Pet } from '../sim/kin.ts'; import { CHARM0 } from '../sim/items.ts'; import { HERD, MOUNTS, charmOn, luckOf } from '../sim/mounts.ts'; import { HERDS, KIN } from './copy.ts';
+import { wayTo } from '../sim/ringworks.ts'; import { CHARMS, KEEP, charmFor, charmUsed, tameChance, type Pet } from '../sim/kin.ts'; import { CHARM0 } from '../sim/items.ts'; import { HERD, MOUNTS, charmOn, luckOf } from '../sim/mounts.ts'; import { HERDS, KIN } from './copy.ts';
 import { awake, fitOf, growing, placeFor, points, spentIn, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, canWear, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { TREE, canTake, nodeText, pathTo, treeOf, whole, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
 import { LANDMARKS, ROADS, WORLD_HALF } from '../sim/atlas.ts';
 export type Mark = 'home' | 'attuned' | 'found' | 'rumour' | 'hidden';
@@ -77,7 +77,7 @@ import { LINES } from '../tale/folk.ts'; import { aimOf, isNight, liveOf, stepOf
 /** One step of a quest as it is shown: what to do, how much of it is done, and the way there. */
 export interface Goal { id: number; name: string; text: string; n: number; need: number; x?: number; y?: number; far: number; way: string; /** It has to be dark first. */ wait: boolean }
 export function goalOf(s: Story, mats: readonly number[], x: number, y: number, clock: number, id = s.track): Goal | null {
-  const l = liveOf(s, id); if (!l) return null; const t = stepOf(l), at = aimOf(t, clock), far = at ? Math.hypot(at.x - x, at.y - y) : 0, need = t.k === 'bring' ? t.n : needOf(t);
+  const l = liveOf(s, id); if (!l) return null; const t = stepOf(l), goal = aimOf(t, clock), at = goal && wayTo({ x }, goal), far = at ? Math.hypot(at.x - x, at.y - y) : 0, need = t.k === 'bring' ? t.n : needOf(t);
   return { id, name: taleOf(id).name, text: taleOf(id).goals[l[1]], n: t.k === 'bring' ? Math.min(t.n, mats[t.at]) : l[2], need, ...(at ? { x: at.x, y: at.y } : {}), far, way: at ? far < 4 ? 'Right here' : `${Math.round(far)} paces ${bearing(at.x - x, at.y - y)}` : '', wait: 'night' in t && Boolean(t.night) && !isNight(hourAt(clock)) };
 }
 /** What someone opens with: an introduction the first time, then a greeting that changes with the day. */

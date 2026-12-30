@@ -9,6 +9,8 @@ export const RARITIES = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Myt
 export const WEARS = ['Head', 'Chest', 'Cloak', 'Hands', 'Feet'] as const, HANDS = 5, WORN = 8;
 /** Four makes of armour. Each class wears each of them in its own way. */
 export const MAKES = ['Moonthread', 'Stalker', 'Bastion', 'Wildgrown'] as const;
+/** Makes that only come out of a dungeon, numbered on from there. They cannot be forged. */
+export const FOUND_MAKES = ['Ringwrought'] as const, SETS_AT = [3, 5] as const;
 export const BAG = 40, CHEST = 100, BETTER = 5, HIGHEST = 50;
 export interface Base { name: string; /** 0 to 4 as in WEARS, or 5 for a weapon. */ slot: number; /** Make of armour, or -1. */ make: number; /** Weapon, or -1. */ weapon: number; /** What it gives at the highest level, before rarity. */ fx: Fx }
 const armour = (slot: number, make: number, name: string, fx: Fx): Base => ({ name, slot, make, weapon: -1, fx });
@@ -19,8 +21,11 @@ export const BASES: readonly Base[] = [
   armour(3, 0, 'Moonthread Wraps', { spl: 0.05, cd: -0.015 }), armour(3, 1, 'Stalker Grips', { pace: 0.025, crit: 0.012 }), armour(3, 2, 'Bastion Gauntlets', { dmg: 0.03, poi: 0.07 }), armour(3, 3, 'Wildgrown Gloves', { dmg: 0.045 }),
   armour(4, 0, 'Moonthread Slippers', { reg: 0.07, cost: -0.02 }), armour(4, 1, 'Stalker Boots', { run: 0.025, sta: 0.05 }), armour(4, 2, 'Bastion Greaves', { def: 0.05, hp: 0.02 }), armour(4, 3, 'Wildgrown Boots', { sta: 0.08, hp: 0.02 }),
   ...WEAPONS.map((w, i): Base => ({ name: w.name, slot: HANDS, make: -1, weapon: i, fx: { ['w' + i]: 0.14, ...(w.way === 'magic' ? { spl: 0.03 } : {}) } })),
+  armour(0, 4, 'Ringwrought Visor', { hp: 0.03, crit: 0.015 }), armour(1, 4, 'Ringwrought Coat', { hp: 0.06, def: 0.06 }), armour(2, 4, 'Ringwrought Chain', { cost: -0.03, dodge: -0.04 }), armour(3, 4, 'Ringwrought Grips', { dmg: 0.035, spl: 0.035 }), armour(4, 4, 'Ringwrought Treads', { sta: 0.06, run: 0.02 }),
 ];
 export const ARMOUR = 20, baseOfWeapon = (w: number) => ARMOUR + w;
+/** The Ringwrought piece for a slot. */
+export const ringwrought = (slot: number) => ARMOUR + WEAPONS.length + slot;
 /** slots: h head, c chest, k cloak, g hands, f feet, w weapon. top: what the best roll gives at the highest level. A key of 'own' and the like stands for the weapon it is on. */
 export interface Bonus { word: string; key: string; top: number; slots: string }
 export const BONUSES: readonly Bonus[] = [
@@ -84,6 +89,17 @@ export function find(k: number, lv: number, d: Dice, luck = 0, least = 0): Item 
   const r = rarity(d, lv, luck, least); if (d() < 0.68) return make(Math.floor(d() * ARMOUR), r, lv, d);
   const own = CLASSES[Math.max(0, k)].weapons, w = r >= 2 && d() < 0.22 ? STRAYS[Math.floor(d() * STRAYS.length)] : own[Math.floor(d() * own.length)]; return make(baseOfWeapon(w), r, lv, d);
 }
+/** What suits each class best, by the keys of BONUSES. */
+const SUITS: readonly (readonly string[])[] = [['a0', 'a1', 'a2', 'dmg', 'spl', 'hp', 'cd'], ['a0', 'a4', 'poi', 'dmg', 'hp', 'cdm', 'e1'], ['a1', 'crit', 'pace', 'shot', 'dmg', 'dodge', 'sta', 'e0'], ['a2', 'spl', 'cd', 'cost', 'reg', 'mp', 'heal', 'e2'], ['a3', 'crit', 'cdm', 'pace', 'dodge', 'a1', 'e3'], ['a4', 'def', 'hp', 'block', 'a0', 'poi', 'heal']];
+/** A piece of the Ringwrought set, always epic or better, with only bonuses that suit the class. */
+export function piece(k: number, slot: number, lv: number, d: Dice): Item {
+  const it = make(ringwrought(slot), d() < 0.12 ? 4 : 3, lv, d), like = SUITS[Math.max(0, k)], open = BONUSES.map((_, i) => i).filter(i => BONUSES[i].slots.includes(SLOT_LETTER[slot]) && like.includes(BONUSES[i].key)), a: Item['a'] = [];
+  while (a.length < it.a.length && open.length) a.push([open.splice(Math.floor(d() * open.length), 1)[0], roll(d)]); return { ...it, a: [...a, ...it.a.filter(q => !a.some(o => o[0] === q[0]))].slice(0, it.a.length) };
+}
+/** Something good from a chest or a boss. */
+export const reward = (k: number, lv: number, d: Dice) => find(k, lv, d, 0.5, 2);
+/** How many pieces of a found make someone wears. */
+export const wornOf = (g: readonly (Item | null)[], make: number) => g.reduce((n, it) => n + (it && BASES[it.b].make === make ? 1 : 0), 0);
 /** How often a defeated creature leaves something. rich: it was of the tougher kinds. */
 export const DROP = { item: 0.13, scraps: 0.35, amber: 0.04, starmetal: 0.003, gem: 0.03, rich: 2 };
 export function stuffFrom(d: Dice, rich: boolean): [at: number, n: number][] {
@@ -105,7 +121,7 @@ export const reroll = (it: Item, d: Dice): Item => ({ ...it, a: bonuses(it.b, it
 /** What salvaging gives back: materials, and any gems that were set. */
 export const salvaged = (m: readonly number[], it: Item) => { const n = pay(m, SALVAGE[it.r], 1); for (const g of it.g) if (g >= 0) n[GEM0 + g] = Math.min(MOST, n[GEM0 + g] + 1); return n; };
 /** Which bases someone may forge: all armour, and the weapons of their class. */
-export const canForge = (k: number, b: unknown): b is number => Number.isInteger(b) && Boolean(BASES[b as number]) && (BASES[b as number].weapon < 0 || (k >= 0 && CLASSES[k].weapons.includes(BASES[b as number].weapon)));
+export const canForge = (k: number, b: unknown): b is number => Number.isInteger(b) && Boolean(BASES[b as number]) && (BASES[b as number].weapon < 0 ? BASES[b as number].make < MAKES.length : (k >= 0 && CLASSES[k].weapons.includes(BASES[b as number].weapon)));
 export const canWear = (k: number, it: Item) => slotOf(it) < HANDS || canUse(k, weaponIn(it));
 // ---- reading
 const whole = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
@@ -118,7 +134,7 @@ export function readItem(raw: unknown): Item | null {
 }
 export const readStuff = (raw: unknown) => STUFF.map((_, i) => { const v = Array.isArray(raw) ? raw[i] : 0; return whole(v, 0, MOST) ? v : 0; });
 // ---- how a hero in gear looks, in one number: five pieces, each 0 for nothing or make and rarity
-const PIECES = 25;
+const PIECES = 31;
 export const pieceOf = (it: Item | null) => it ? 1 + BASES[it.b].make * 6 + it.r : 0;
 export const packWorn = (g: readonly (Item | null)[], bare: boolean) => { let n = 0; for (let s = 4; s >= 0; s--) n = n * PIECES + (s === 0 && bare ? 0 : pieceOf(g[s] ?? null)); return n; };
 export const readWorn = (n: number): { make: number; r: number }[] => Array.from({ length: 5 }, () => { const c = n % PIECES; n = Math.floor(n / PIECES); return c ? { make: Math.floor((c - 1) / 6), r: (c - 1) % 6 } : { make: -1, r: 0 }; });
