@@ -4,11 +4,11 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 
 **New-chat prompt**
 
-> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/signatures`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
+> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/step-7-gear`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
 
 | | |
 |---|---|
-| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/signatures` |
+| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/step-7-gear` |
 | Preview (solo only, private to the owner) | https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy |
 | Cloudflare Pages project | none yet; planned `playvolt-echoes-of-gaia`, root `echoes-of-gaia`, build `npm run build`, output `dist` |
 | Co-op server | not deployed; config in `wrangler.jsonc` |
@@ -24,8 +24,9 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 5. Weapons, magic and skill progression: built and tested in emulation (branch `echoes-of-gaia/step-5-skills`, included here).
 6. **Multiplayer architecture and synchronization: built and tested on this machine with the real Workers runtime. Not tried on a deployed server or the real internet.**
    - **Classes, all weapons and the skill tree**, asked for by the owner before the co-op test: built and tested on this machine (branch `echoes-of-gaia/classes`, included here).
-   - **New class names, class moves and combos, three carried weapons, a tree for each class, creatures that resist**: built and tested on this machine (this branch).
-7. to 10. as in the owner's plan. Every mechanic ships in solo and co-op together.
+   - **New class names, class moves and combos, three carried weapons, a tree for each class, creatures that resist**: built and tested on this machine (branch `echoes-of-gaia/signatures`, included here).
+7. **Inventory, equipment and crafting**, widened by the owner with companions and mounts. Approved on 30 December 2026 in three parts, each with an updated preview: (1) visible gear, bag, forge: built and tested on this machine; (2) taming and companions: in progress; (3) mounts: not started.
+8. to 10. as in the owner's plan. Every mechanic ships in solo and co-op together.
 
 ## What step 2 contains
 
@@ -124,15 +125,29 @@ Approved by the owner on 30 December 2026. It replaces the class names, weapons 
 - **Five hollows**, secrets off the roads. A Gloamdancer slides under the log, a Thornstrider glides over it. They restore health and mana and give experience. Nothing needed is inside, and the map gives no hint.
 - Save version 5, protocol 4. Older heroes keep class, level, magic and mastery, and get their tree points back.
 
+## What the gear branch adds (`echoes-of-gaia/step-7-gear`)
+
+Approved by the owner on 30 December 2026.
+
+### Part 1: gear, bag and forge
+
+- **Eight places:** head, chest, cloak, hands, feet and the three weapons. Four makes of armour (Moonthread, Stalker, Bastion, Wildgrown). The class decides the outline, the make the material, the rarity the trim, so nobody loses their class's look. Drawn in all eight directions, in menus and for friends. Headgear can be hidden.
+- **Finds:** six rarities with random bonuses, and powers on legendary and mythic pieces. Everyone in a party finds their own. Axes, rifles and pistols return as rare finds that any class can use.
+- **Bag of 40, chest of 100 in town.** Forge, improve, renew, reroll, drill and set gems at the anvil in Hearthhome. Salvaging something epic or better asks again, and pieces can be kept safe.
+- Creatures are a little stronger with level, because heroes now wear something. Rules in `src/sim/items.ts`, drawing in `src/client/art/gear.ts`, pages in `src/ui/Gear.tsx`.
+- Save version 6, protocol 5. Older heroes keep everything and start with an empty bag.
+
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
-- Rules, world, netcode, screen logic and art: 127 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
+- Rules, world, netcode, screen logic and art: 138 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
 - Real Workers runtime, run locally, four WebSocket clients at 60 to 90 ms and at 150 to 210 ms each way: all views agree, 60 ticks a second, seat takeover, away, leave, full room, unknown code and bad messages handled. 16 to 20 KB/s down for each player (24 to 26 before step 6).
 - `tests/lifetime.integration.ts`, same runtime: restart in mid-play, moving a hero between rooms, joining two rooms at once, forged keys, old clients, silence, idling, empty rooms, foreign sites, rate limits and message floods.
 - Two real Chromium browsers: going to a friend, a stalled connection, a hidden page, the switch question, a second tab, an outdated page, and a fall in a real fight with the friend helping them up.
 - Balance bots, 12 fights each, solo creature and pack of three, at 7 and 15 ticks of delay: skilled play wins every fight, standing still always loses, mashing costs several times more health than skill. Bots are not people: real difficulty needs the owner's feel.
 - Pacing table for all 50 levels: 4 to 7 hits to defeat an equal creature, 6 to 9 hits to fall, 24.3 hours to the cap. Weapon balance: every one of the 18 carried weapons won 16 of 16 bot fights. At level 1 a fight takes 3.7 to 7.2 seconds. At 40 a tuned build takes 1.7 to 4.1 and a wandering one 2.1 to 5.3.
 - `tests/moves.test.ts`: every class move and combo, three weapons from the air, the decoy, immunity, resistance and weakness, hollows open only to slide and glide, and exact prediction.
+- Real Chromium (`gear` part): picking a find up, wearing it and seeing it, hiding headgear, forging, improving, joining gems, chest, salvaging, saving, and every gear page at five sizes.
+- Bot fights with ordinary gear win 16 of 16 with every weapon at levels 1, 25 and 50. The best gear adds 11 to 28% health and 27 to 48% damage.
 - Real Chromium (`hero` part): creation at five sizes, refresh before and after choosing, several heroes, erasing one, and the tree by finger, pinch, keyboard and simulated gamepad.
 - One hero frame takes about 1 ms to draw on this machine. A full sheet is 672 frames and about 19 MB, and at most seven or so are kept.
 - Real Chromium: learning, equipping, casting, saving and practice by keyboard; spells and swaps by touch and simulated gamepad; learning, swapping and casting through the local server with the other player seeing it.
@@ -153,7 +168,7 @@ Approved by the owner on 30 December 2026. It replaces the class names, weapons 
 2. With the owner's approval: create the Pages project and deploy the rooms Worker for a co-op preview.
 3. Owner's feel for step 5: weapon balance (the bow above all), spell strength, levelling speed.
 4. Owner's feel for the six moves and combos, the three new weapons (spirit lantern, hex cards, frost bell), each class's tree, and how often creatures resist.
-5. Step 7: inventory, equipment and crafting, with Soul Harvest as the example.
+5. Step 7, parts 2 and 3: taming and companions, then mounts.
 
 ## Known limits and risks
 

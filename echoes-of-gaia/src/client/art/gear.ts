@@ -20,7 +20,7 @@ export const wears = (l: Look, slot: number) => l.worn[slot]?.make >= 0;
 const of = (l: Look, slot: number) => { const { make, r } = l.worn[slot]; return { make, ...STUFFS[make], trim: TRIM[r], fine: r >= 2, rich: r >= 4 }; };
 
 /** Headgear, drawn over the hair. */
-export function helm(g: Sculpt, l: Look, hd: Place, drag: number) {
+export function helm(g: Sculpt, l: Look, hd: Place, drag: number, veil = true) {
   const { make, main, dark, soft, trim, fine, rich } = of(l, 0), hood = l.cls === 2 || (l.cls === 3 && make === 0);
   const dome = (r: number, z: number, h: number, m = main) => g.next().ball(hd(0, -0.9, z), r, m, h), band = (r: number, z: number, w = 1.2, m = trim) => { g.next(); ring(26, (s, f) => g.ball(hd(s * r, f * r - 0.8, z + Math.max(0, f) * 0.4), w, m)); };
   const brim = (r: number, z: number, tilt: number) => { g.next(); for (const q of [1, 0.86, 0.72, 0.58, 0.46].map(k => k * r)) ring(Math.ceil(q * 2.6), (s, f) => g.ball(hd(s * q, f * q - 0.6, z + (q / r) ** 2 * (Math.abs(s) * tilt - f * 0.8)), 1.5, main, 0.95)); g.next(); ring(Math.ceil(r * 3), (s, f) => g.ball(hd(s * r, f * r - 0.6, z + 0.3 + Math.abs(s) * tilt - f * 0.8), 0.8, trim)); };
@@ -36,7 +36,7 @@ export function helm(g: Sculpt, l: Look, hd: Place, drag: number) {
   const top = l.cls === 3 ? 15 : l.cls === 4 ? 10 : 9;
   if (make === 0) { // a crescent on the brow and a veil behind
     g.next(); for (let i = 0; i <= 8; i++) { const a = -2.2 + i / 8 * 4.4 + Math.PI; g.ball(hd(Math.sin(a) * 2.6, 7.4 - (l.cls === 3 || l.cls === 4 ? 0.8 : 0), 6.2 + Math.cos(a) * 2.6), 0.5 + Math.sin(i / 8 * 3.14) * 0.5, rich ? trim : GLOW); }
-    if (l.cls !== 2) { g.next(); for (let i = -3; i <= 3; i++) g.limb(hd(i * 1.9, -6.6 + Math.abs(i) * 0.7, 2), hd(i * 2.1, -7.4 + Math.abs(i) * 0.7 + drag * 0.7, -7 + Math.abs(i) * 0.7), 1.7, 1.1, soft); }
+    if (veil && l.cls !== 2) { g.next(); for (let i = -3; i <= 3; i++) g.limb(hd(i * 1.9, -6.6 + Math.abs(i) * 0.7, 2), hd(i * 2.1, -7.4 + Math.abs(i) * 0.7 + drag * 0.7, -7 + Math.abs(i) * 0.7), 1.7, 1.1, soft); }
   } else if (make === 1) { // ears and fur
     for (const s of [1, -1]) { const x = l.cls === 1 ? 3.4 : 4.6; g.next().limb(hd(s * x, -1.4, top - 2.6), hd(s * (x + 1.7), -1.8, top + 3.2), 2.2, 0.5, dark); g.next().limb(hd(s * x, -0.3, top - 2), hd(s * (x + 1.2), -0.9, top + 1.4), 1, 0.3, soft); }
     if (l.cls !== 3 && l.cls !== 4) { g.next(); ring(18, (s, f) => { if (f < 0.55) g.ball(hd(s * 7.3, f * 7.3 - 0.8, 0.6), 1.9, soft, 2.2); }); }

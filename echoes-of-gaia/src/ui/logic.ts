@@ -50,10 +50,10 @@ export const inOrder = (items: readonly Item[]) => [...items].sort((a, b) => slo
 const taken = (b: Build) => { const s = statsOf(b); return damage(1000, s.def, 0.5) / 1000 * s.hurt; };
 /** What a weapon does over time: damage, speed and critical hits. */
 export const weaponWorth = (b: Build, w: number) => { const s = statsOf(b); return s.dmg[w] / s.pace[w] * (1 + s.crit[w] * (s.critMul[w] - 1)) * (WEAPONS[w].way === 'magic' ? s.spell ** 0.4 : 1); };
-export interface Diff { name: string; was: string; now: string; good: boolean }
+export interface Diff { name: string; was: string; now: string; up: boolean; good: boolean }
 /** Every number that would change by wearing something, from the same rules a fight uses. */
 export function compare(b: Build, it: Item): Diff[] {
-  const n = wear(b, it)?.b; if (!n) return []; const p = statsOf(b), q = statsOf(n), out: Diff[] = [], pc = (v: number) => `${Math.round(v * 1000) / 10}%`, row = (name: string, x: number, y: number, show: (v: number) => string, less = false) => { if (show(x) !== show(y)) out.push({ name, was: show(x), now: show(y), good: y > x !== less }); };
+  const n = wear(b, it)?.b; if (!n) return []; const p = statsOf(b), q = statsOf(n), out: Diff[] = [], pc = (v: number) => `${Math.round(v * 1000) / 10}%`, row = (name: string, x: number, y: number, show: (v: number) => string, less = false) => { if (show(x) !== show(y)) out.push({ name, was: show(x), now: show(y), up: y > x, good: y > x !== less }); };
   row('Health', p.hp, q.hp, String); row('Damage taken', taken(b), taken(n), pc, true); row('Mana', p.mp, q.mp, v => String(Math.round(v))); row('Mana each second', p.regen, q.regen, v => v.toFixed(1));
   // Only the weapon in question when it is a weapon, else every weapon carried. A replaced weapon is compared with the new one.
   const at = placeFor(b, it), hands = at >= HANDS ? [at - HANDS] : [0, 1, 2]; for (const h of hands) row(`${WEAPONS[n.w[h]].name} damage`, weaponWorth(b, b.w[h]), weaponWorth(n, n.w[h]), v => `${Math.round(v * 100)}%`); if (b.w.every((w, h) => w === n.w[h])) row('Critical hits', p.crit[b.w[hands[0]]], q.crit[b.w[hands[0]]], pc);

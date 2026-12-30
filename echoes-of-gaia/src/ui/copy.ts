@@ -44,6 +44,7 @@ export const RULES = [
 export const FOUND = { full: 'Your bag is full', fullSub: (n: number) => `It holds ${n} pieces. What you leave stays for three minutes` };
 export const SPOT = { forge: 'Forge', chest: 'Chest' } as const, SPOT_LONG = { forge: 'Use the forge', chest: 'Open your chest' } as const;
 export const GEAR = {
+  kinds: ['headgear', 'chest piece', 'cloak', 'gloves', 'boots'],
   away: { forge: 'Go to the forge in Hearthhome to make things.', work: 'Go to the forge in Hearthhome to work on your gear.', chest: 'Go to the chest in Hearthhome to move things.' },
   others: 'Not for your class', empty: 'Nothing here yet. Creatures leave gear when they fall, and you can make your own at the forge in Hearthhome.', pick: 'Choose a piece to see what it does.', pickWork: 'Choose a piece to work on.', fight: 'You cannot change gear during a fight.',
   clear: (n: number, scraps: number) => n ? `${n} ${n === 1 ? 'piece' : 'pieces'} for ${scraps} scraps or more. Anything kept safe stays, and set gems come back.` : 'Nothing of this kind to salvage.', full: 'Your bag is full.', short: 'You need more materials. Salvage gear to get them.', level: (n: number) => `It will be level ${n}, like you.`,
