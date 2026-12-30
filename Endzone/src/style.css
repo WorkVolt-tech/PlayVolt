@@ -176,3 +176,5 @@
 
 /* Step 140: what a pick does, what does nothing yet, and one look back before a permanent choice. */
 .skill-effect.not-yet,p.not-yet{color:#ffd27a;opacity:1}.pick-confirm{display:grid;gap:6px;margin:10px 0;padding:12px;border:1px solid #ffd27a;border-radius:10px;background:#0c2033;text-align:left;font-size:13px}.pick-confirm p{margin:0;line-height:1.4}.pick-confirm strong{color:#ffd27a}.pick-confirm>div{display:flex;flex-wrap:wrap;gap:8px}.pick-confirm button{padding:9px 12px}
+/* Step 141 */
+.sponsor-focus{display:block;color:#9fe8ff;line-height:1.35}

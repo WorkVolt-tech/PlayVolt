@@ -6,6 +6,7 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-30 | Agent | Step 141: one line per sponsor, no gear list; the shop already has the details. | AGENTS.md Step 141 |
 | 2026-12-30 | Agent | Step 140: picks without an effect are labelled as such instead of hidden or blocked, and ask before taking points; giving them effects is a separate owner decision. | AGENTS.md Step 140 |
 | 2026-12-30 | Agent | Step 139: getting up takes about two seconds (1.4–2.8 by agility, fatigue and Recovery Step); to keep yardage realistic a dive hits a little more often and a missed one costs the runner more speed. | AGENTS.md Step 139 |
 | 2026-12-30 | Agent | Step 138: match pay is 60% of a home league game's tickets plus $50k–$200k for a win by tier; forfeits and medical no-contests pay nothing; an athlete's own sponsor goals still need coach-vs-coach matches. | AGENTS.md Step 138 |

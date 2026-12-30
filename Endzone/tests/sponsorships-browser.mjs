@@ -16,6 +16,7 @@ try{
   await p.getByText('Still needed: 7 reputation and 1 win',{exact:true}).waitFor();
   await p.getByText('Still needed: 17 reputation and 5 wins',{exact:true}).waitFor();
   assert.equal(await p.locator('.sponsor-missing').count(),2);
+  assert.equal(await p.locator('article .sponsor-focus').count(),4);await p.getByText('Passing and catching. Best for quarterbacks, receivers and tight ends.',{exact:true}).waitFor();
   await p.getByText('Wins against computer teams and other coaches both count.',{exact:false}).waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth)<=width,'no horizontal scroll at '+width);
   if(shots&&width===360)await p.screenshot({path:shots+'/sponsors-en.png'});
@@ -23,7 +24,7 @@ try{
  }
  const s=await open('?signed','Sponsorships');await s.getByText('Wins during the contract: 1/2',{exact:false}).waitFor();
  assert.equal(await s.getByText('Your current contract has to end first.').count(),2);
- const f=await open('?lang=fr','Commandites');await f.getByText('Il manque encore : 7 de réputation et 1 victoire',{exact:true}).waitFor();
+ const f=await open('?lang=fr','Commandites');await f.getByText('Protection : résistance, donc moins de blessures. Pour tous les postes.',{exact:true}).waitFor();await f.getByText('Il manque encore : 7 de réputation et 1 victoire',{exact:true}).waitFor();
  await f.getByText('Victoires: 3 (3 contre l’ordinateur, 0 contre des entraîneurs)',{exact:false}).waitFor();
  console.log('Sponsorships browser fixture passed');
 }finally{await browser?.close();server.kill();}

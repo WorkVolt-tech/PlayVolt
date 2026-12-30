@@ -541,3 +541,7 @@
 - Defenders cut the runner off instead of running at the spot he just left, on kick returns too. How well depends on the player: Pursuit for linebackers, Awareness for safeties, overall skill for the others.
 - Every attribute, skill, evolution path, trait and coach pick now says what it does. Those that do nothing yet are marked in yellow.
 - A permanent choice, or points on something without effect yet, is read back to you before it is made.
+
+## Step 141 — what each sponsor specializes in
+- Every sponsor offer and contract has one line on the kind of gear it makes and which players it suits best.
+- The team page says that you can lend a sponsor's gear to your computer players.

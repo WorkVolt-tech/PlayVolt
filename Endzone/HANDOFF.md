@@ -56,6 +56,7 @@ Read AGENTS.md and repository AGENTS.md before proceeding. Owner wants concise u
 - Step 138: match pay after computer matches and computer-team wins for team sponsors. Database step `match-pay-staging.sql` is live (2026-12-30); no match service change.
 - Step 139: fallen players stay down about two seconds before they can play on. No database step; the match service must be updated with the page.
 - Step 140: chase angles, no more running backwards in a chase, and every pick explained. No database step; the match service must be updated with the page. Many coach picks (all specialties included) still have no effect: list in AGENTS.md Step 140.
+- Step 141: each sponsor shows what it specializes in. Page only.
 - Step 135: practice attendance by name, computer players' stats and training focus, activity badges across the career pages. `database/player-training-staging.sql` is applied live (migration `endzone_player_training`).
 
 ## Historical initial state
