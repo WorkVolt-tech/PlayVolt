@@ -172,6 +172,10 @@ jobs:
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 5
         run: node tests/package-browser.mjs
+      - name: Every pick says what it does, permanent ones ask first
+        if: github.ref == 'refs/heads/endzone-preview'
+        timeout-minutes: 4
+        run: node tests/picks-browser.mjs
       - name: Route overlay (Phaser and SVG, phone and tablet)
         if: github.ref == 'refs/heads/endzone-preview'
         timeout-minutes: 4

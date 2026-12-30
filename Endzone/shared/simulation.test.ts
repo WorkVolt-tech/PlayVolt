@@ -389,8 +389,8 @@ describe('selfish play (Step 53)',()=>{
   // (ball-tracking receivers, man/zone coverage, catch gather, QB reads), and for Step 57 (interception pursuit,
   // throwing lanes, timed arrival, reaction delay, hot reads, route mix), and for Step 58 (fumble rates, forward
   // progress, end-around path), and for Step 59 (alignment variety, hash finalizer, contain, stalk blocks, deep
-  // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call; Step 61: passes reach their receiver; Step 79: ball placement and open-receiver hands; Step 62: lunge tackles, squeezing past blocks; Step 127: the tackler reaches the carrier before he goes down; Step 137: the QB scrambles, a missed dive is no contact; Step 139: a missed diver stays down), which deliberately change play.
-  const m=start(),gold=['c0ada172f366f189','b15a259c6993a906','6c1ad5562f3bc9c7','fe004a18558fd5b1','8f31912a183422a7','e9a0d90fc8d5dbba'];
+  // safety; Step 59b: the alignment seed comes from the game state; Step 59e: pre-snap motion; Step 59f: motion fits the call; Step 61: passes reach their receiver; Step 79: ball placement and open-receiver hands; Step 62: lunge tackles, squeezing past blocks; Step 127: the tackler reaches the carrier before he goes down; Step 137: the QB scrambles, a missed dive is no contact; Step 139: a missed diver stays down; Step 140: chase angles), which deliberately change play.
+  const m=start(),gold=['b66bc26d906a283e','ee3c3b51447d6406','8f2cced92c2926b4','59f5c5edba7df3e9','cff999859245c4fc','2ccbee3509a2e18a'];
   [3,17,42,99,256,1024].forEach((seed,i)=>{
    for(const ratings of [undefined,{O1:{ambition:70,respect:70}}])
     expect(fingerprint(JSON.stringify(simulateScrimmage(m,{offense:'short-pass',defense:'zone',seed,...(ratings?{ratings}:{})})))).toBe(gold[i]);
@@ -978,8 +978,8 @@ describe('the blitz spins its safety with motion behind the quarterback (Step 82
 describe('deep coverage reads the run a beat late (Step 83)',()=>{
  it('inside runs against deep coverage sometimes break past the safeties, while short passes are unchanged',async()=>{
   const {openingDown,sample}=await import('./realism');
-  const run=sample('inside-run',('deep-coverage') as never,200,openingDown());
-  expect(run.big).toBeGreaterThan(.015);expect(run.avg).toBeLessThan(6);
+  const run=sample('inside-run',('deep-coverage') as never,900,openingDown()); // Step 140: 1.5% over 900 plays (2.0% before the better chase angles)
+  expect(run.big).toBeGreaterThan(.01);expect(run.avg).toBeLessThan(6);
   const pass=sample('short-pass',('deep-coverage') as never,200,openingDown());
   expect(pass.big).toBeLessThan(.2);
  },120000);

@@ -32,7 +32,7 @@ describe('animation states (Step 96)',()=>{
   expect(Math.max(...rot.slice(1).map(r=>turnDiff(r,rot[0])))).toBeGreaterThan(10);
  },60000);
  it('spin: the carrier turns most of a full circle',()=>{
-  const f=find('spin',r=>r.events.some(e=>e.kind==='spin'&&e.moveSucceeded)),e=f.r.events.find(x=>x.kind==='spin'&&x.moveSucceeded)!;
+  const f=find('spin',r=>{const e=r.events.find(e=>e.kind==='spin'&&e.moveSucceeded);return !!e&&r.frames.at(-1)!.tick>=e.tick+6;}),e=f.r.events.find(x=>x.kind==='spin'&&x.moveSucceeded)!;
   const rot=[0,1,2,3,4,5].map(k=>at(f,e.tick+k,e.player!).rotate);
   expect(spread(rot)).toBeGreaterThan(200);
  },60000);

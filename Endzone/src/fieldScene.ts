@@ -73,7 +73,7 @@ export function describeField(frame:PresentationFrame,match:Match,full:boolean,f
   const anticipatesDive=!p.contactPose&&catchRelative!==undefined&&catchRelative>=-3&&catchRelative<6;
   const gesture=anticipatesDive?'dive-catch':!braced&&p.ballPose&&frame.tick<(p.ballPoseUntil??0)?p.ballPose:undefined;
   const throwing=gesture==='throw',jumping=gesture==='jump-catch',oneHand=gesture==='one-hand-catch'||gesture==='deflect',divingCatch=gesture==='dive-catch',receiving=gesture==='receive'||jumping||oneHand||divingCatch,handoff=gesture==='handoff',kicking=gesture==='kick',holding=gesture==='hold',recovering=gesture==='recover'||holding;
-  const angle=divingCatch&&timing?.catchAngle!==undefined?timing.catchAngle:gesture&&p.ballPoseAngle!==undefined?p.ballPoseAngle:braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:facingAngle(p,direction(p.team),frame.ball.holder===p.id)??p.face??(direction(p.team)===1?0:180);
+  const angle=divingCatch&&timing?.catchAngle!==undefined?timing.catchAngle:gesture&&p.ballPoseAngle!==undefined?p.ballPoseAngle:braced&&contact?Math.atan2(contact.y-p.y,contact.x-p.x)*180/Math.PI:facingAngle(p,direction(p.team),frame.ball.holder===p.id,frame.ball)??p.face??(direction(p.team)===1?0:180);
   const home=p.team==='home',big=p.role==='OL'||p.role==='DL',{trim,style,edge,...kit}=uniforms[p.team],uniform={trim,style,edge};
   // Step 126: jersey, helmet and pants are the team's, never the athlete's own gear colour.
   const gear:GearAppearance={...p.appearance,...kit};

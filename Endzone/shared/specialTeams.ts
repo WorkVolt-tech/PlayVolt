@@ -1,6 +1,6 @@
 import {matchSkillRank} from './athleteSkills';
 import {direction,type Match,type Result,type FumbleBoundary,type Penalty} from './football';
-import {fallTogether,grounded,markGrounded,missTackle,availableDefenses,isOffenseFormation,autoFormation,shedHash,type OffenseFormation,formation,step,breakawayScale,rng,blockAssignments,contestBlock,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,wrapUp,TOUCH_RANGE,RUN_OUT_TICKS,fallSpot,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete,defensePackage,isDefensePackage,packageAllowed,type DefensePackage} from './simulation';
+import {pursuitPoint,fallTogether,grounded,markGrounded,missTackle,availableDefenses,isOffenseFormation,autoFormation,shedHash,type OffenseFormation,formation,step,breakawayScale,rng,blockAssignments,contestBlock,separatePlayers,resetContactPoses,advanceAirborne,clearAirborne,attemptTackle,wrapUp,TOUCH_RANGE,RUN_OUT_TICKS,fallSpot,tackleReach,chooseCarrierMove,applyCarrierMove,moveFumbleRisk,type MoveMemory,fumbleChance,stripChance,personalFoulChance,looseBallExit,type BlockMemory,FIELD_WIDTH,TICK_SECONDS,simulateScrimmage,type Defense,type Replay,type Frame,type Ball,type SimEvent,type Options,type Contact,type Athlete,defensePackage,isDefensePackage,packageAllowed,type DefensePackage} from './simulation';
 /** Step 92: the extra point's line of scrimmage, yards from the goal line. */
 export const PAT_LINE=15;
 export type Attack='inside-run'|'short-pass'|'play-action'|'rpo'|'read-option'|'counter-run'|'reverse'|'end-around'|'jet-sweep'|'flea-flicker'|'halfback-pass'|'double-pass'|'hook-lateral'|'wildcat'|'statue-of-liberty'|'fake-punt'|'fake-field-goal'|'punt'|'field-goal'|'kickoff'|'onside-kick'|'extra-point'|'two-point';
@@ -309,7 +309,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
      const lanes=[-5,0,5].map(y=>({x:carrier.x+forward*7,y:clamp(carrier.y+y,1,FIELD_WIDTH-1)}));
      const laneValue=(q:{x:number;y:number})=>Math.min(12,...threats.map(p=>dist(q,p)))-Math.abs(q.y-carrier.y)*.15;
      lanes.sort((a,b)=>laneValue(b)-laneValue(a));step(carrier,lanes[0],breakawayScale(carrier,threats));
-     for(const q of opponents)step(q,{x:carrier.x+carrier.vx*.2,y:carrier.y+carrier.vy*.2},engaged.has(q.id)?.18:1);
+     for(const q of opponents)step(q,pursuitPoint(q,carrier),engaged.has(q.id)?.18:1);
      separatePlayers(players);attachCarrier();
      if((carrier.x-advanceGoal)*forward>=0)return finishCarrier('touchdown');
      const downed=()=>{if((carrier.x-retreatGoal)*forward<=0){ball={...ball,x:retreatGoal};return finishCarrier('safety',{team:carrier.team,kind:'safety'});}return finishCarrier('tackle');};
@@ -439,7 +439,7 @@ export function simulatePlay(m:Match,attack:Attack,defense:Defense,seed:number,o
   const lanes=[-5,0,5].map(y=>({x:returner.x-d*8,y:clamp(returner.y+y,1,FIELD_WIDTH-1)}));
   const score=(p:{x:number;y:number})=>Math.min(12,...threats.map(q=>dist(p,q)))-Math.abs(p.y-returner.y)*.15;
   lanes.sort((a,b)=>score(b)-score(a));step(returner,lanes[0],breakawayScale(returner,threats));
-  for(const p of [...coverage,kicker])step(p,{x:returner.x+returner.vx*.25,y:returner.y+returner.vy*.25},engaged.has(p.id)?.18:1);
+  for(const p of [...coverage,kicker])step(p,pursuitPoint(p,returner),engaged.has(p.id)?.18:1);
   separatePlayers(players);
   ball={x:returner.x,y:returner.y,holder:returner.id,flight:false,height:returner.elevation??0};
   const elapsed=Math.ceil((tick-flightEnd)*TICK_SECONDS);

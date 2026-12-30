@@ -535,3 +535,9 @@
 - A defender who dives and misses, or is run over, stays on the ground for about two seconds. He used to be running again a tenth of a second later. Until he is up he cannot run, tackle, block, catch or pick up a ball, and the others step around him.
 - The same goes for a receiver after a diving catch (he is down when touched) and for both men when a hit knocks the ball loose.
 - Defenders' dives hit a little more often and a missed dive costs the runner more speed, so gains, sacks and fumbles stay about the same.
+
+## Step 140 — better chases, and picks that say what they do
+- Players chasing the ball carrier turn and run. Many were drawn running backwards.
+- Defenders cut the runner off instead of running at the spot he just left, on kick returns too. How well depends on the player: Pursuit for linebackers, Awareness for safeties, overall skill for the others.
+- Every attribute, skill, evolution path, trait and coach pick now says what it does. Those that do nothing yet are marked in yellow.
+- A permanent choice, or points on something without effect yet, is read back to you before it is made.

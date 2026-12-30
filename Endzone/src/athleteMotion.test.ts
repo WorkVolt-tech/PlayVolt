@@ -70,5 +70,9 @@ describe('facing (owner report 2026-12-21: QB spun in place)',()=>{
   expect(facingAngle({vx:-7,vy:0,role:'S'},1,false)).toBeCloseTo(180);
   expect(facingAngle({vx:2,vy:2,role:'QB'},1,true)).toBeCloseTo(45);
   expect(facingAngle({vx:0,vy:0,role:'QB'},1,true)).toBeNull();
+  // Step 140: whoever runs after a ball behind him turns and runs; only dropping off a ball in front is a backpedal.
+  expect(facingAngle({x:50,y:26,vx:-4,vy:0,role:'CB'},1,false,{x:42,y:26})).toBeCloseTo(180);
+  expect(facingAngle({x:50,y:26,vx:-4,vy:0,role:'CB'},1,false,{x:60,y:26})).toBeCloseTo(0);
+  expect(facingAngle({x:50,y:26,vx:-5.5,vy:0,role:'CB'},1,false,{x:60,y:26})).toBeCloseTo(180);
  });
 });

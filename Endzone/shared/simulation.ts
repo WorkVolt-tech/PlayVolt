@@ -9,7 +9,7 @@ export function isDefense(value:unknown):value is Defense{return (DEFENSES as re
 export function availableDefenses(m:Match):readonly Defense[]{return m.phase==='scrimmage'?DEFENSES:['zone','man'];}
 export type Role='K'|'P'|'QB'|'RB'|'OL'|'WR'|'TE'|'DL'|'LB'|'CB'|'S';
 export type Point={x:number;y:number};
-export type Rating={skills?:MatchSkills;clutch?:number;speed:number;acceleration:number;strength:number;skill:number;/** Step 137: 0–100, read for quarterbacks getting out of the pocket. */experience?:number;/** Step 137: a quarterback's own awareness (`skill` also counts his accuracy). */awareness?:number;discipline?:number;composure?:number;temperament?:number;frustration?:number;/** Personality (Step 53): only a QB's ambition and respect are read, for forced throws. */ambition?:number;respect?:number;agility?:number;elusiveness?:number;power?:number;ballSecurity?:number;fatigue?:number;jumping?:number;catching?:number;interception?:number};
+export type Rating={skills?:MatchSkills;clutch?:number;speed:number;acceleration:number;strength:number;skill:number;/** Step 137: 0–100, read for quarterbacks getting out of the pocket. */experience?:number;/** Step 137: a quarterback's own awareness (`skill` also counts his accuracy). */awareness?:number;discipline?:number;composure?:number;temperament?:number;frustration?:number;/** Personality (Step 53): only a QB's ambition and respect are read, for forced throws. */ambition?:number;respect?:number;agility?:number;elusiveness?:number;power?:number;ballSecurity?:number;fatigue?:number;jumping?:number;catching?:number;interception?:number;/** Step 140: how well he picks his chase angle (a linebacker's Pursuit, a safety's Awareness); `skill` when absent. */pursuit?:number};
 export type CarrierMove='juke'|'double-juke'|'spin'|'stiff-arm'|'truck'|'hurdle'|'leap'|'flip'|'forward-dive';
 /** Step 132, display only: what a player does after a touchdown (`at` = the tick he starts, `seed` 0–1 varies his rhythm). */
 export type Cheer={kind:'spike'|'arms'|'dance'|'jump'|'pump'|'clap'|'dejected';at:number;seed:number};
@@ -52,7 +52,7 @@ const defaults:Record<Role,Rating>={
 export function rng(seed:number){let x=seed>>>0;return ()=>{x=(x+0x6D2B79F5)>>>0;let z=x;z=Math.imul(z^z>>>15,z|1);z^=z+Math.imul(z^z>>>7,z|61);return ((z^z>>>14)>>>0)/4294967296;};}
 function rating(role:Role,custom?:Partial<Rating>):Rating{
  const r={discipline:70,composure:70,...defaults[role],...custom};
- for(const v of [r.discipline,r.composure,r.temperament,r.frustration,r.ambition,r.respect,r.agility,r.elusiveness,r.power,r.ballSecurity,r.fatigue,r.jumping,r.catching,r.interception])if(v!==undefined&&(!Number.isFinite(v)||v<0||v>100))throw new Error('INVALID_RATING');
+ for(const v of [r.discipline,r.composure,r.temperament,r.frustration,r.ambition,r.respect,r.agility,r.elusiveness,r.power,r.ballSecurity,r.fatigue,r.jumping,r.catching,r.interception,r.pursuit])if(v!==undefined&&(!Number.isFinite(v)||v<0||v>100))throw new Error('INVALID_RATING');
  for(const k of ['speed','acceleration','strength','skill'] as const)if(!Number.isFinite(r[k])||r[k]<1||r[k]>100)throw new Error('INVALID_RATING');
  return r;
 }
@@ -216,9 +216,18 @@ export function throwWindow(passer:Point,target:Point,defenders:Point[]){
 }
 /** Step 57: ticks before a defender breaks on a thrown ball (2–5, sharper with skill). */
 export function breakReaction(skill:number){return Math.round(clamp(5-(skill-30)/20,2,5));}
+/** Step 140: how much of the true meeting point he sees (owner: "they seem to run straight to the player where they might
+ * miss"). An average man used to see a quarter of it and ended up running behind the carrier. */
+export const PURSUIT={base:.4,perPoint:.0125,min:.35,near:2.5,nearLead:.2};
+export function pursuitRead(r:Rating){return clamp(PURSUIT.base+((r.pursuit??r.skill)-50)*PURSUIT.perPoint,PURSUIT.min,1);}
 export function pursuitPoint(p:Athlete,c:Athlete):Point{
- if(dist(p,c)<2.5)return c;
- const speed=3.1+p.rating.speed*.055,read=clamp((p.rating.skill-35)/55,.15,1);
+ const speed=3.1+p.rating.speed*.055,read=pursuitRead(p.rating);
+ if(dist(p,c)<PURSUIT.near){
+  // Close in he goes at the man himself — unless he is running away from him: then he still cuts off the next few steps.
+  const away=(c.x-p.x)*c.vx+(c.y-p.y)*c.vy>0;if(!away||PURSUIT.nearLead===0)return c;
+  const t=Math.min(PURSUIT.nearLead,interceptTime(p,c,speed,PURSUIT.nearLead))*read;
+  return {x:clamp(c.x+c.vx*t,-10,110),y:clamp(c.y+c.vy*t,0,FIELD_WIDTH)};
+ }
  // Step 57: true interception — the earliest time t (≤2.5 s) at which he can reach where the carrier will be,
  // |c + v·t − p| = speed·t. With no meeting point (a faster carrier pulling away) he aims the full 2.5 s ahead. (2 s and 3 s each blew up one run — see HANDOFF.)
  const t=interceptTime(p,c,speed,2.5);

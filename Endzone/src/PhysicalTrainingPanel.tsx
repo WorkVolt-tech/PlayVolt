@@ -1,5 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {db} from './db';
+import {attributeText} from './pickText';
+import type {Position} from '../shared/athleteProgress';
 import {workoutProjection,MAX_WORKOUT_FATIGUE,WORKOUT_XP,WORKOUT_FATIGUE,RECOVERY_FATIGUE} from '../shared/physicalTraining';
 type Stat={value:number;cap:number;carry:number};
 type Snapshot={age:number;growthUnits:number;progressionRevision:number;healthRevision:number;fatigue:number;injured:boolean;locked:boolean;serverTime:string;nextAt:string|null;attributes:Record<string,Stat>};
@@ -11,7 +13,7 @@ function valid(s:unknown):s is Snapshot{
  if(!s||typeof s!=='object')return false;const x=s as Snapshot;
  return Number.isSafeInteger(x.age)&&x.age>=19&&Number.isSafeInteger(x.growthUnits)&&x.growthUnits>=70&&x.growthUnits<=135&&Number.isSafeInteger(x.progressionRevision)&&Number.isSafeInteger(x.healthRevision)&&Number.isFinite(x.fatigue)&&x.fatigue>=0&&x.fatigue<=100&&typeof x.injured==='boolean'&&typeof x.locked==='boolean'&&Number.isFinite(Date.parse(x.serverTime))&&(x.nextAt===null||Number.isFinite(Date.parse(x.nextAt)))&&!!x.attributes&&Object.entries(x.attributes).every(([k,v])=>Object.hasOwn(names,k)&&v&&Number.isSafeInteger(v.value)&&Number.isSafeInteger(v.cap)&&Number.isSafeInteger(v.carry)&&v.value>=1&&v.cap>=v.value&&v.cap<=100&&v.carry>=0&&v.carry<100);
 }
-export function PhysicalTrainingPanel({lang,slot,onChanged}:{lang:'en'|'fr';slot:number;onChanged:()=>void}){
+export function PhysicalTrainingPanel({lang,slot,position,onChanged}:{lang:'en'|'fr';slot:number;position?:Position;onChanged:()=>void}){
  const fr=lang==='fr',label=(key:string)=>names[key]?.[fr?1:0]??key;
  const [data,setData]=useState<Snapshot|null>(null),[status,setStatus]=useState<'loading'|'ready'|'missing'|'error'>('loading'),[attribute,setAttribute]=useState('speed'),[busy,setBusy]=useState(false),[receipt,setReceipt]=useState<Receipt|null>(null),[message,setMessage]=useState(''),[pending,setPending]=useState<Request|null>(null);
  const lock=useRef(false),version=useRef(0);
@@ -42,6 +44,7 @@ export function PhysicalTrainingPanel({lang,slot,onChanged}:{lang:'en'|'fr';slot
  {data.locked?<p>{fr?'Match en cours : entraînement bloqué.':'Match in progress: training locked.'}</p>:data.injured?<p>{fr?'Blessure : autorisation médicale requise avant l’entraînement.':'Injured: medical clearance required before workouts.'}</p>:data.fatigue>MAX_WORKOUT_FATIGUE?<p>{fr?'Fatigue élevée : choisissez la récupération.':'High fatigue: choose recovery.'}</p>:null}
  {data.nextAt&&<p>{fr?'Prochaine disponibilité':'Next available'}: {new Date(data.nextAt).toLocaleString(fr?'fr-CA':'en-CA')}</p>}
  <label>{fr?'Attribut à entraîner':'Train attribute'} <select value={attribute} disabled={busy||!!pending} onChange={e=>setAttribute(e.target.value)}>{Object.entries(data.attributes).map(([k,v])=><option key={k} value={k} disabled={v.value>=v.cap}>{label(k)} · {v.value}/{v.cap}</option>)}</select></label>
+ {position&&attribute&&<small className={'skill-effect'+(attributeText(position,attribute).off?' not-yet':'')}>{attributeText(position,attribute).text[fr?1:0]}</small>}
  {stat&&projection&&stat.value<stat.cap&&<p>{fr?'Gain estimé':'Projected gain'}: +{projection.points} {fr?'point(s)':'point(s)'} · {projection.carry}% {fr?'vers le prochain point':'toward next point'} · +{WORKOUT_XP} XP {fr?'max.':'max.'}</p>}
  <button disabled={busy||!!pending||cooldown||data.locked||data.injured||data.fatigue>MAX_WORKOUT_FATIGUE||!stat||stat.value>=stat.cap} onClick={()=>void request('workout')}>{fr?'S’entraîner':'Complete workout'} (+{WORKOUT_FATIGUE}% {fr?'fatigue':'fatigue'})</button>
  <button disabled={busy||!!pending||cooldown||data.locked||data.fatigue<=0} onClick={()=>void request('recovery')}>{fr?'Récupérer':'Recovery session'} (−{RECOVERY_FATIGUE}% {fr?'fatigue':'fatigue'})</button>

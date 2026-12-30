@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Picks fixture</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../src/style.css';import '../src/theme.css';import {CoachAllocation} from '../src/CoachAllocation.tsx';import {AthleteDevelopment} from '../src/AthleteDevelopment.tsx';import {db} from '../src/db.ts';
+const q=new URLSearchParams(location.search),lang=q.get('lang')==='fr'?'fr':'en',pos=q.get('pos')??'LB';window.calls=[];
+const own={LB:['tackling','reaction','pursuit','coverage'],QB:['throwPower','throwAccuracy','awareness','acceleration']}[pos];
+const athlete={position:pos,xp:12000,level:20,attributePoints:9,skillPoints:4,attributes:Object.fromEntries(['stamina','discipline','durability','confidence','intelligence','strength','speed',...own].map(k=>[k,60])),skills:{},specialization:null,specializationRank:0,revision:3,trait:null,potential:75,nextFilmStudyAt:null,serverTime:'2026-12-30T12:00:00Z'};
+db.rpc=async(name,args)=>{if(name==='endzone_athlete_progress')return {data:structuredClone(athlete),error:null};if(['endzone_skill_credit_quote','endzone_physical_training_snapshot'].includes(name))return {data:null,error:{code:'PGRST202',message:''}};window.calls.push([name,args]);
+ if(name==='endzone_allocate_coach')return {data:{level:20,xp:27000,attributePoints:9,skillPoints:4,attributes:coach.attributes,skills:{},specialization:args.p_action==='specialization'?args.p_target:null,specializationRank:args.p_action==='specialization'?1:0},error:null};return {data:{},error:null};};
+const coach={level:20,xp:27000,attribute_points:10,skill_points:5,attributes:{offensiveIntelligence:50,defensiveIntelligence:50,negotiation:50,leadership:60,finance:50,development:50,scouting:50,adaptability:50},skills:{},specialization:null,specialization_rank:0};
+db.from=()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:coach,error:null})})})});
+createRoot(document.getElementById('root')).render(React.createElement(React.Fragment,null,React.createElement('section',{id:'coach'},React.createElement(CoachAllocation,{lang,userId:'u'})),React.createElement('section',{id:'athlete'},React.createElement(AthleteDevelopment,{lang,slot:1}))));
+</script></body></html>

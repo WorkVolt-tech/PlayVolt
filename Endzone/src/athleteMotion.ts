@@ -141,9 +141,14 @@ export function carrierDivePose(progress:number,grounded=false,getUp=0){
  * (`forward` = +1/-1, the way his team attacks) with a slight lean toward his sideways drift, instead of turning his
  * back to the play. Ball carriers other than the QB face where they run. Degrees; null when standing still.
  */
-export function facingAngle(p:{vx:number;vy:number;role:string},forward:number,carrier:boolean):number|null{
+/** Step 140: `look` is where the ball is. Only a man backing away from a ball in front of him backpedals (a cornerback
+ * dropping off his receiver); anyone running after a ball behind him turns and runs. Before, everyone slower than 6 yd/s
+ * who moved toward his own goal was drawn running backwards, even while chasing the carrier. */
+export const BACKPEDAL_SPEED=4.5;
+export function facingAngle(p:{vx:number;vy:number;role:string;x?:number;y?:number},forward:number,carrier:boolean,look?:{x:number;y:number}):number|null{
  if(Math.abs(p.vx)+Math.abs(p.vy)<=.1)return null;
  const backward=p.vx*forward<0,speed=Math.hypot(p.vx,p.vy);
- if(backward&&speed<=6&&(p.role==='QB'||!carrier))return Math.atan2(p.vy*.5,forward*Math.abs(p.vx))*180/Math.PI;
+ const passer=p.role==='QB'&&(carrier||!look),chasing=!!look&&!passer&&p.x!==undefined&&p.y!==undefined&&((look.x-p.x)*forward<=.5||(look.x-p.x)*p.vx+(look.y-p.y)*p.vy>0);
+ if(backward&&!chasing&&speed<=(passer?6:BACKPEDAL_SPEED)&&(p.role==='QB'||!carrier))return Math.atan2(p.vy*.5,forward*Math.abs(p.vx))*180/Math.PI;
  return Math.atan2(p.vy,p.vx)*180/Math.PI;
 }

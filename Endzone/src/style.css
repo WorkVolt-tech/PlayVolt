@@ -173,3 +173,6 @@
 .emblem-picker label:has(input:checked){border-color:#ffd84a;background:rgba(255,216,74,.12)}.emblem-picker label:has(input:focus-visible){outline:3px solid #48d2ff;outline-offset:1px}
 .branding-names{display:grid;gap:14px;margin-top:18px}.branding-name{display:grid;gap:4px;justify-items:start}.branding-name strong{overflow-wrap:anywhere;font-size:18px}
 .branding-rename{display:grid;gap:8px;width:min(100%,420px)}.branding-rename label{display:grid;gap:4px}.branding-rename p{margin:0}.branding-rename input{min-height:44px;font-size:16px;padding:0 10px}.branding-actions{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Step 140: what a pick does, what does nothing yet, and one look back before a permanent choice. */
+.skill-effect.not-yet,p.not-yet{color:#ffd27a;opacity:1}.pick-confirm{display:grid;gap:6px;margin:10px 0;padding:12px;border:1px solid #ffd27a;border-radius:10px;background:#0c2033;text-align:left;font-size:13px}.pick-confirm p{margin:0;line-height:1.4}.pick-confirm strong{color:#ffd27a}.pick-confirm>div{display:flex;flex-wrap:wrap;gap:8px}.pick-confirm button{padding:9px 12px}
