@@ -1,5 +1,5 @@
 // Decisions about what a screen shows, kept free of React so they can be unit tested.
-import { CHARMS, KEEP, charmFor, charmUsed, tameChance, type Pet } from '../sim/kin.ts'; import { CHARM0 } from '../sim/items.ts'; import { KIN } from './copy.ts';
+import { CHARMS, KEEP, charmFor, charmUsed, tameChance, type Pet } from '../sim/kin.ts'; import { CHARM0 } from '../sim/items.ts'; import { HERD, MOUNTS, charmOn, luckOf } from '../sim/mounts.ts'; import { HERDS, KIN } from './copy.ts';
 import { awake, fitOf, growing, placeFor, points, spentIn, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, canWear, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { TREE, canTake, nodeText, pathTo, treeOf, whole, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
 import { LANDMARKS, ROADS, WORLD_HALF } from '../sim/atlas.ts';
 export type Mark = 'home' | 'attuned' | 'found' | 'rumour' | 'hidden';
@@ -50,6 +50,8 @@ export interface Tame { ok: boolean; text: string }
 export function tameAt(mats: readonly number[], pets: number, lv: number, rare: boolean): Tame {
   const charm = charmUsed(mats.slice(CHARM0), lv); if (pets >= KEEP) return { ok: false, text: KIN.fullStable }; if (charm < 0) return { ok: false, text: KIN.needs(CHARMS[charmFor(lv)].name) }; return { ok: true, text: KIN.use(CHARMS[charm].name, Math.round(tameChance(charm, lv, rare) * 100)) };
 }
+/** The same for a wild animal that could be ridden. m: index in MOUNTS. */
+export function wildAt(mats: readonly number[], steeds: number, m: number): Tame { const { name, charm } = MOUNTS[m], n = charmOn(m, mats); if (steeds >= HERD) return { ok: false, text: HERDS.full }; return n < 0 ? { ok: false, text: HERDS.needs(name, CHARMS[charm].name) } : { ok: true, text: HERDS.use(name, CHARMS[n].name, Math.round(luckOf(m, n) * 100)) }; }
 /** Where a companion is, in a few words. */
 export const petState = (q: Pet, side: number, fall: number) => q.i !== side ? 'in the stable' : fall ? 'needs help' : 'at your side';
 /** Head to feet, then weapons; the best first. */

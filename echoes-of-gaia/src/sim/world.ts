@@ -128,8 +128,9 @@ export class World {
   level(x: number, y: number) { return this.tileAt(x, y).level; }
   height(x: number, y: number) { return this.level(x, y) * STEP; }
   /** Can a body of radius r, standing at level `from`, occupy x,y? One level up or down is a walkable step. */
-  open(x: number, y: number, r: number, from: number, pass: Pass = 0): boolean {
-    for (const [ox, oy] of [[-r, -r], [r, -r], [-r, r], [r, r]]) { const l = this.level(x + ox, y + oy); if (l === 0 || Math.abs(l - from) > 1) return false; }
+  open(x: number, y: number, r: number, from: number, pass: Pass = 0, swim = false): boolean {
+    if (swim && Math.max(Math.abs(x), Math.abs(y)) > WORLD_HALF - 2) return false;
+    for (const [ox, oy] of [[-r, -r], [r, -r], [-r, r], [r, r]]) { const l = this.level(x + ox, y + oy); if ((l === 0 && !swim) || Math.abs(l - from) > 1) return false; }
     return this.clear(x, y, r, pass);
   }
   /** No prop collider overlaps the body. */
@@ -145,20 +146,26 @@ export class World {
     return null;
   }
   /** Bodies slip around trunks and posts, and glide along walls, instead of sticking to them. */
-  move(b: { x: number; y: number }, dx: number, dy: number, r: number, pass: Pass = 0) {
-    const from = this.level(b.x, b.y), tx = b.x + dx, ty = b.y + dy; if (this.open(tx, ty, r, from, pass)) { b.x = tx; b.y = ty; return; }
+  move(b: { x: number; y: number }, dx: number, dy: number, r: number, pass: Pass = 0, swim = false) {
+    const from = this.level(b.x, b.y), tx = b.x + dx, ty = b.y + dy; if (this.open(tx, ty, r, from, pass, swim)) { b.x = tx; b.y = ty; return; }
     const p = this.obstacle(tx, ty, r, pass);
     if (p?.r) {                                               // push the target spot out to the edge of the round collider
       const ox = tx - p.x, oy = ty - p.y, l = Math.hypot(ox, oy) || 1, k = (p.r + r + 1e-4) / l, nx = p.x + ox * k, ny = p.y + oy * k;
-      if (this.open(nx, ny, r, from, pass)) { b.x = nx; b.y = ny; return; }
+      if (this.open(nx, ny, r, from, pass, swim)) { b.x = nx; b.y = ny; return; }
     }
-    if (dx && this.open(b.x + dx, b.y, r, this.level(b.x, b.y), pass)) b.x += dx;
-    if (dy && this.open(b.x, b.y + dy, r, this.level(b.x, b.y), pass)) b.y += dy;
+    if (dx && this.open(b.x + dx, b.y, r, this.level(b.x, b.y), pass, swim)) b.x += dx;
+    if (dy && this.open(b.x, b.y + dy, r, this.level(b.x, b.y), pass, swim)) b.y += dy;
   }
   /** Moves through the air: over water, drops and anything low, but not up a cliff or into a tree. top: the level it took off from. */
   soar(b: { x: number; y: number }, dx: number, dy: number, r: number, top: number) {
     const ok = (x: number, y: number) => Math.abs(x) < WORLD_HALF - 2 && Math.abs(y) < WORLD_HALF - 2 && [[-r, -r], [r, -r], [-r, r], [r, r]].every(([i, j]) => this.level(x + i, y + j) <= top + 1) && this.clear(x, y, r, PASS.air);
     if (ok(b.x + dx, b.y + dy)) { b.x += dx; b.y += dy; } else if (dx && ok(b.x + dx, b.y)) b.x += dx; else if (dy && ok(b.x, b.y + dy)) b.y += dy;
+  }
+  /** Landing spot when leaping up a ledge of one terrace at x,y towards fx,fy, or null if there is none. */
+  leap(x: number, y: number, fx: number, fy: number, r: number): { x: number; y: number } | null {
+    const from = this.level(x, y);
+    for (let d = 0.6; d <= 2.2; d += 0.2) { const tx = x + fx * d, ty = y + fy * d, up = this.level(tx, ty) - from; if (up > TERRACE) return null; if (up >= 2 && this.open(tx, ty, r, from + up)) return { x: tx, y: ty }; }
+    return null;
   }
   /** Landing spot when stepping off a ledge at x,y towards fx,fy, or null if there is no safe drop. */
   ledge(x: number, y: number, fx: number, fy: number, r: number): { x: number; y: number; drop: number } | null {

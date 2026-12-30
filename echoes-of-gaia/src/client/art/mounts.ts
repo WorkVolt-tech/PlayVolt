@@ -1,0 +1,60 @@
+// The five animals that can be ridden. Wild ones wear nothing; tame ones wear a saddle and reins.
+// Who they are and how they move is in src/sim/mounts.ts.
+import { Sculpt, mat, type Mat, type V3 } from './sculpt.ts';
+export const MOUNT = { cell: 96, foot: 72, cols: 20, dirs: 5 };
+export const MOUNT_ANIM = { idle: 4, walk: 8, run: 8 } as const; export type MountAnim = keyof typeof MOUNT_ANIM;
+const START: Record<MountAnim, number> = { idle: 0, walk: 4, run: 12 };
+export const mountCell = (a: MountAnim, k: number, dir: number) => dir * MOUNT.cols + START[a] + (k % MOUNT_ANIM[a] + MOUNT_ANIM[a]) % MOUNT_ANIM[a];
+/** Tiles covered by one full cycle, in the order of MOUNTS: legs follow distance. */
+export const GAIT: readonly { walk: number; run: number }[] = [{ walk: 2.6, run: 5 }, { walk: 2, run: 4.4 }, { walk: 2, run: 3.6 }, { walk: 1.8, run: 3.4 }, { walk: 2.8, run: 5.8 }];
+/** Height of the saddle, in pixels, and how far it lies ahead of the middle. */
+export const SEAT: readonly [up: number, ahead: number][] = [[23, 0], [20, -2], [20, 0], [16.5, -2], [25.5, 0]];
+/** How much the back rises and falls. */
+export function bob(m: number, a: MountAnim, k: number) { const p = k / MOUNT_ANIM[a] * Math.PI * 2; return a === 'run' ? m === 1 || m === 3 ? Math.max(0, Math.sin(p)) * 8 : (1 + Math.sin(p)) * 1.5 : a === 'walk' ? Math.abs(Math.sin(p)) * (m === 1 || m === 3 ? 2.4 : 0.8) : Math.sin(p) * 0.4; }
+const DARK = '#2c1c34', HOOF = mat('#2a2030 #4a3c48 #6e5e66'), LEATHER = mat('#4c2420 #84422c #b8683c #e09a5c'), CLOTH = mat('#7a2438 #c23a4c #f0685c'), GOLD = mat('#9c6428 #dca03c #ffdc78 #fff6c4');
+/** Three coats for each kind: body, then mane, belly or markings. */
+const COATS: readonly (readonly [string, string])[][] = [
+  [['#5c3024 #8c4c30 #b87044 #dc9c68', '#2c1c28 #4a3038 #6c4a4c'], ['#7c7484 #a8a4b4 #d4d4e0 #ffffff', '#5c5870 #8c8aa0 #bcbccc'], ['#a87034 #d8a04c #f4cc7c #fff0b8', '#c8b088 #f0e0bc #fffaf0']],
+  [['#80583c #b08458 #d8b080 #f4dcb0', '#c8a888 #f0dcc0 #fffaf0'], ['#5c5868 #847f90 #b0acbc #dcd8e4', '#b0a8b4 #e0dce4 #ffffff'], ['#6c4038 #985c48 #c48460 #e8b088', '#d0b09c #f4e0cc #fffaf4']],
+  [['#4c2c2c #704038 #985c48 #c0845c', '#241824 #40282c #604038'], ['#38343c #54505a #787480 #a4a0a8', '#1c1820 #34303a #54505c'], ['#8c4c28 #b86c34 #e09448 #fcc070', '#5c2c20 #844028 #b05c34']],
+  [['#2c5040 #447858 #6ca86c #a4d488', '#8c9468 #c4c890 #ecf0c0'], ['#6c4830 #98683c #c49450 #e8c47c', '#b09c70 #e0d0a0 #fcf4d0'], ['#2c4868 #44709c #6ca0c8 #a8d4ec', '#90a4a8 #c8dcd8 #f4fffa']],
+  [['#74503c #a47850 #cca474 #f0d4a4', '#c8b498 #f0e4cc #fffcf4'], ['#6c7c98 #9cb0c8 #d0e0f0 #ffffff', '#a8c0d8 #dcecfc #ffffff'], ['#4c4060 #706088 #9c8cb4 #ccc0dc', '#9890b4 #d0c8e0 #f8f4ff']],
+];
+/** Where the rider goes, in pixels: to the side on the screen and up from the ground. yaw: which way the animal faces. */
+export const saddleAt = (m: number, a: MountAnim, k: number, yaw: number): [number, number] => { const [up, ahead] = SEAT[m]; return [Math.sin(yaw) * ahead, (up + bob(m, a, k) - 11.4) * 0.936 - Math.cos(yaw) * ahead * 0.352]; };
+export function sculptMount(m: number, a: MountAnim, k: number, yaw: number, coat = 0, tack = false, fine = 1): Sculpt {
+  const g = new Sculpt(MOUNT.cell * fine, MOUNT.cell * fine, MOUNT.cell / 2 * fine, MOUNT.foot * fine, undefined, fine).face(yaw), fur = mat(COATS[m][coat][0]), hair = mat(COATS[m][coat][1]), p = k / MOUNT_ANIM[a] * Math.PI * 2, up = bob(m, a, k), run = a === 'run', walk = a === 'walk', nod = run ? Math.sin(p + 1) * 1.6 : walk ? Math.sin(p * 2) * 0.7 : Math.sin(p) * 0.6;
+  const eyes = (x: number, f: number, z: number, h = 3) => { for (const q of [x, -x]) { g.dot([q, f, z], DARK, 2, h); g.dot([q, f + 0.3, z + 1], '#ffffff', 1, 1); } };
+  /** One leg from hip to hoof, bent at the knee. q: side, f: where it joins, o: how far through its step. */
+  const leg = (q: number, f: number, hip: number, o: number, r: number, foot: Mat, reach: number) => { const s = p + o, move = run || walk, fw = move ? Math.sin(s) * reach : 0, lift = move ? Math.max(0, Math.cos(s)) * (run ? 5 : 2.6) : 0, z = 1.8 + lift + (run ? up * 0.5 : 0), knee: V3 = [q * 1.02, f + fw * 0.45 + (f > 0 ? 1.4 : -1.6) * (move ? 1 : 0.4), (hip + z) / 2 + 0.6]; g.next().limb([q, f, hip], knee, r * 1.35, r, fur).limb(knee, [q, f + fw, z + 1.6], r, r * 0.8, fur); g.limb([q, f + fw, z + 1.4], [q, f + fw + 0.9, z], r * 0.95, r * 1.1, foot); };
+  const gait = (x: number, fr: number, bk: number, hip: number, r: number, foot: Mat, reach: number) => { const d = run ? [0, 0.7, Math.PI, Math.PI + 0.7] : [0, Math.PI, Math.PI * 1.5, Math.PI / 2]; leg(x, fr, hip + up, d[0], r, foot, reach); leg(-x, fr, hip + up, d[1], r, foot, reach); leg(x, bk, hip + up, d[2], r * 1.12, foot, reach); leg(-x, bk, hip + up, d[3], r * 1.12, foot, reach); };
+  /** Saddle, blanket and girth on a back whose top is at z. */
+  const saddle = (z: number, f: number, r: number, drop: number) => { if (!tack) return; g.next(); for (let i = -6; i <= 6; i++) { const v = i / 6 * 1.35; g.limb([Math.sin(v) * (r + 0.5), f - 4.4, z - r + Math.cos(v) * (r + 0.7)], [Math.sin(v) * (r + 0.5), f + 4.4, z - r + Math.cos(v) * (r + 0.7)], 1.5, 1.5, CLOTH); } for (const q of [1, -1]) g.next().ball([q * (r + 0.6), f + 3.6, z - drop], 1.3, GOLD); g.next().limb([0, f - 3.4, z + 0.8], [0, f + 3, z + 0.6], 3.6, 3.2, LEATHER); g.ball([0, f - 4.4, z + 2.4], 2.8, LEATHER, 2).ball([0, f + 3.6, z + 2.6], 1.6, LEATHER); };
+  const rein = (from: V3, to: V3) => { if (tack) for (const q of [1, -1]) g.next().limb([q * from[0], from[1], from[2]], [q * to[0], to[1], to[2]], 0.7, 0.7, LEATHER); };
+  if (m === 0 || m === 4) {
+    const st = m === 4, z = (st ? 19 : 16.4) + up, r = st ? 6 : 6.8, L = st ? 9.4 : 10; gait(st ? 3.4 : 3.9, L - 1.6, -L + 1.4, z - up - 3, st ? 1.7 : 2.1, HOOF, run ? 7.5 : 4);
+    if (st) g.next().ball([0, -L - 5, z + 3.4], 2.6, hair, 3); else { g.next(); let was: V3 = [0, -L - 5, z + 3.6]; for (let i = 1; i <= 5; i++) { const u = i / 5, q: V3 = [Math.sin(p + i * 0.8) * u * 1.6, was[1] - (run ? 3.2 : 1.1), was[2] - (run ? 1 : 3.2)]; g.limb(was, q, 2 + u * 0.6, 2.4 - u * 1.2, hair); was = q; } }
+    g.next().limb([0, -L, z], [0, L - 1, z + 0.4], r, r * 0.94, fur); if (st) for (const [x, f] of [[4.6, -5], [5, -1], [4.4, 4], [3.6, -8]]) for (const q of [1, -1]) g.ball([q * x, f, z + 3.6], 1.2, hair);
+    const n: V3 = [0, L + 5.4 + (run ? 2.2 : 0), z + (st ? 14.4 : 12) + nod - (run ? 2 : 0)], h: V3 = [0, n[1] + 6.8, n[2] - 2.6]; g.next().limb([0, L - 1.6, z + 2.4], n, st ? 4.4 : 5.2, 3.3, fur); if (st) g.ball([0, L + 3.4, z + 1.6], 3.8, hair, 4.6);
+    g.next().limb([0, n[1], n[2] + 0.6], h, 3.7, 2.4, fur); g.ball([0, h[1] + 1, h[2] - 0.4], 2.2, st ? hair : fur); g.dot([1.2, h[1] + 3, h[2]], DARK, 1, 1); g.dot([-1.2, h[1] + 3, h[2]], DARK, 1, 1);
+    for (const q of [1, -1]) g.next().limb([q * 2.2, n[1] - 0.6, n[2] + 3], [q * (st ? 6.2 : 2.9), n[1] - 1.2, n[2] + (st ? 4.4 : 7)], 1.5, 0.7, fur); eyes(3, n[1] + 3.4, n[2] + 0.8);
+    if (!st) { g.next(); for (let i = 0; i <= 6; i++) { const u = i / 6; g.ball([0, (L - 3) * (1 - u) + n[1] * u - 2.6 + u, (z + 7) * (1 - u) + (n[2] + 3.6) * u], 2.5, hair); } g.ball([0, n[1] + 2, n[2] + 3.6], 2, hair); }
+    else { const horn = mat('#6c4c34 #a47c50 #dcb880 #fff0c8'), tip = mat('#6cd8e8 #b4fff4 #ffffff', { glow: true }); for (const q of [1, -1]) { const b: V3 = [q * 1.8, n[1] - 0.4, n[2] + 3.4], c: V3 = [q * 6.4, n[1] - 3.4, n[2] + 9], d: V3 = [q * 9, n[1] - 1, n[2] + 16]; g.next().limb(b, c, 1.3, 1.2, horn).limb(c, d, 1.2, 0.8, horn).limb(c, [q * 10.6, c[1] + 1.4, c[2] + 2.6], 1, 0.7, horn).limb([q * 3.8, n[1] - 1.8, n[2] + 6], [q * 3, n[1] + 2.6, n[2] + 10.6], 1, 0.7, horn).limb([q * 7.8, n[1] - 2, n[2] + 12.6], [q * 4.8, n[1] - 1, n[2] + 17], 0.9, 0.7, horn); g.next(); for (const t of [d, [q * 10.6, c[1] + 1.4, c[2] + 2.6], [q * 3, n[1] + 2.6, n[2] + 10.6], [q * 4.8, n[1] - 1, n[2] + 17]] as V3[]) g.ball(t, 1.2, tip); } }
+    saddle(z + r, 0, r, 7.4); rein([2.6, h[1] - 1, h[2] - 0.6], [2, 5, z + r + 1.6]); if (tack) { g.next(); for (let i = 0; i <= 10; i++) { const v = i / 10 * Math.PI * 2; g.ball([Math.sin(v) * 3.2, h[1] - 1.6, h[2] + 0.4 + Math.cos(v) * 3], 0.75, LEATHER); } }
+  } else if (m === 1) {
+    const z = 12.4 + up, far = run ? -Math.cos(p) * 5 : 0, ear = run ? -5 - Math.sin(p) * 2 : 0;
+    for (const q of [1, -1]) { g.next().ball([q * 5.2, -5.6, z - 1], 5.6, fur, 6); g.next().limb([q * 5.8, -6 + far * 0.4, 5 + up * 0.7], [q * 6, 1.4 + far * (run ? 1.6 : 0) + (walk ? Math.sin(p + (q > 0 ? 0 : 0.5)) * 2 : 0), 2 + up * 0.55], 3, 2.3, fur); g.next().limb([q * 3.6, 7, z - 3], [q * 3.6, 9.6 - far + (walk ? Math.sin(p + 2 + q) * 2.2 : 0), 1.9 + up * 0.8], 2.4, 1.9, fur); }
+    g.next().ball([0, -13.6, z + 1], 3.8, hair); g.next().limb([0, -5, z], [0, 5, z], 8, 6.8, fur); g.ball([0, 8, z - 1.6], 5.2, hair); const h: V3 = [0, 12.6, z + 9 + nod]; g.next().limb([0, 7, z + 3], h, 5, 4.6, fur); g.next().ball(h, 6, fur, 5.6); g.next().ball([0, h[1] + 4.2, h[2] - 1.8], 3, hair, 2.4); g.dot([0, h[1] + 7, h[2] - 0.6], '#d87888', 2, 1); eyes(3.7, h[1] + 4.2, h[2] + 1.2);
+    const pink = mat('#b07078 #dca0a0 #f4ccc4'); for (const q of [1, -1]) { const t: V3 = [q * 4.8, h[1] - 3 + ear, h[2] + 17 - (run ? 5 : 0)]; g.next().limb([q * 2.6, h[1] - 1, h[2] + 4.6], t, 2.5, 1.8, fur); g.limb([q * 2.8, h[1] + 0.9, h[2] + 6], [t[0], t[1] + 1.7, t[2] - 2], 1.1, 0.8, pink); }
+    saddle(z + 7.4, -2, 7.4, 8); rein([4.2, h[1] + 2.4, h[2] - 2.6], [2, 3, z + 9]);
+  } else if (m === 2) {
+    const z = 12.6 + up, horn = mat('#c8b088 #f4e8cc #ffffff'); gait(4.6, 7, -7.6, z - up - 3, 2.3, HOOF, run ? 5.4 : 3); g.next().limb([0, -14, z + 3], [Math.sin(p) * 1.4, -17, z + 1], 1.1, 0.9, hair); g.next().limb([0, -8, z], [0, 5, z + 1], 7.2, 8, fur); const h: V3 = [0, 12.4, z + 0.6 + nod * 0.7]; g.next().limb([0, 6.6, z + 1.4], h, 7, 5.2, fur); g.next().limb([0, h[1] + 2, h[2] - 0.8], [0, h[1] + 8, h[2] - 2.2], 3.8, 3, fur); g.next().ball([0, h[1] + 10, h[2] - 2.2], 2.8, mat('#8c5450 #c08478 #ecb4a0'), 2.6); for (const q of [1.2, -1.2]) g.dot([q, h[1] + 12.6, h[2] - 2], DARK, 1, 1);
+    for (const q of [1, -1]) { g.next().limb([q * 3.4, h[1] + 7, h[2] - 3.4], [q * 5.8, h[1] + 9.4, h[2] + 0.4], 1.3, 1, horn).limb([q * 5.8, h[1] + 9.4, h[2] + 0.4], [q * 5.2, h[1] + 9, h[2] + 3.6], 1, 0.5, horn); g.next().limb([q * 4, h[1] - 1, h[2] + 4], [q * 6, h[1] - 1.6, h[2] + 7.6], 2, 0.9, fur); } eyes(3.8, h[1] + 4.4, h[2] + 2);
+    g.next(); for (let i = 0; i <= 8; i++) { const u = i / 8, f = h[1] - u * 8.4; g.limb([0, f, z + 7 + u * 1.4], [0, f - 1.8, z + 10.6 + Math.sin(u * 3) * 1.6], 2.1, 0.9, hair); } saddle(z + 8, -1.4, 7.6, 8); rein([4.6, h[1] + 3, h[2] - 1.4], [2, 3.4, z + 9.4]);
+  } else {
+    const z = 8.8 + up, far = run ? Math.sin(p) : 0, w = walk ? Math.sin(p) * 2 : 0, wart = mat('#3c5c50 #5c8468 #8cb47c');
+    for (const q of [1, -1]) { g.next().limb([q * 9, -6, z - 2], [q * 11.6, 0.6 - far * 7 + w * q, z - 1.4 - far], 4.4, 3.2, fur).limb([q * 11.6, 0.6 - far * 7 + w * q, z - 1.4 - far], [q * 11.4, -5 - far * 9 + w * q, 2 + up * 0.5], 3, 1.8, fur); g.next().limb([q * 11.4, -5 - far * 9 + w * q, 1.9 + up * 0.5], [q * 13, 1 - far * 9 + w * q, 1.5 + up * 0.5], 1.9, 1.5, hair); g.next().limb([q * 7, 7, z - 1], [q * 8.8, 11 + far * 3 - w * q, 1.8 + up * 0.7], 2.8, 2.2, fur); }
+    g.next().ball([0, -2, z + 1], 12, fur, 8.2); g.ball([0, 5, z + 1.6], 10.4, fur, 7); g.next().ball([0, 7.2, z - 1.4 + nod * 0.3], 9, hair, 5); for (const [x, f, h] of [[7, -7, 6.4], [-7.4, -5, 6.6], [4, -11, 4.6], [-3.6, -11.4, 4.4], [9.4, 0, 5], [-9.6, 1, 5]]) g.next().ball([x, f, z + h - 0.8], 1.9, wart); for (const q of [1, -1]) { const e: V3 = [q * 6.2, 9, z + 8.6]; g.next().ball(e, 3.7, fur); g.ball([e[0], e[1] + 1.8, e[2] + 0.3], 2.8, mat('#c88c30 #ffd464 #fff4b8')); g.dot([e[0], e[1] + 4.6, e[2]], DARK, 3, 1); } g.dot([0, 16.4, z + 1.6], '#1c3440', 11, 1); saddle(z + 8.2, -3, 9.4, 7); rein([6, 13, z + 1.8], [2.4, 3, z + 9.4]);
+  }
+  return g;
+}

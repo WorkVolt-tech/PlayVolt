@@ -1,7 +1,7 @@
 // Keyboard, mouse, touch and gamepad all become the same intent: a direction and a button mask.
 import { BTN } from '../sim/player.ts';
-const KEYS: Record<string, number> = { KeyJ: BTN.attack, KeyZ: BTN.attack, KeyK: BTN.block, KeyX: BTN.block, ShiftLeft: BTN.block, Space: BTN.dodge, KeyL: BTN.dodge, KeyC: BTN.dodge, KeyE: BTN.use, KeyF: BTN.use, Enter: BTN.use, KeyQ: BTN.swap, KeyI: BTN.swap, Digit1: BTN.s1, Digit2: BTN.s2, Digit3: BTN.s3, KeyU: BTN.s1, KeyO: BTN.s2, KeyP: BTN.s3 };
-const PAD: [button: number, mask: number][] = [[2, BTN.attack], [7, BTN.attack], [4, BTN.block], [6, BTN.block], [0, BTN.dodge], [1, BTN.dodge], [3, BTN.use]];
+const KEYS: Record<string, number> = { KeyJ: BTN.attack, KeyZ: BTN.attack, KeyK: BTN.block, KeyX: BTN.block, ShiftLeft: BTN.block, Space: BTN.dodge, KeyL: BTN.dodge, KeyC: BTN.dodge, KeyE: BTN.use, KeyF: BTN.use, Enter: BTN.use, KeyQ: BTN.swap, KeyI: BTN.swap, Digit1: BTN.s1, Digit2: BTN.s2, Digit3: BTN.s3, KeyU: BTN.s1, KeyO: BTN.s2, KeyP: BTN.s3, KeyR: BTN.ride };
+const PAD: [button: number, mask: number][] = [[2, BTN.attack], [7, BTN.attack], [4, BTN.block], [6, BTN.block], [0, BTN.dodge], [1, BTN.dodge], [3, BTN.use], [10, BTN.ride]];
 /** With the right shoulder held, the face buttons cast and swap instead. */
 const PAD_MAGIC: typeof PAD = [[2, BTN.s1], [0, BTN.s2], [1, BTN.s3], [3, BTN.swap], [7, BTN.attack], [4, BTN.block], [6, BTN.block]];
 const DEAD = 0.18;
@@ -36,7 +36,7 @@ export class Input {
     let x = 0, y = 0, b = 0, menu = 0;
     for (const g of navigator.getGamepads?.() ?? []) if (g?.connected) {
       const on = (i: number) => Boolean(g.buttons[i]?.pressed), [dx, dy] = deadzone(g.axes[0] ?? 0, g.axes[1] ?? 0); x += dx + +on(15) - +on(14); y += dy + +on(13) - +on(12);
-      for (const i of [0, 1, 2, 3, 4, 6, 7]) if (!on(i)) this.padHeld &= ~(1 << i); const magic = on(5); if (magic !== this.magic) { this.magic = magic; this.padHeld = [0, 1, 2, 3].reduce((n, i) => on(i) ? n | 1 << i : n, 0); }
+      for (const i of [0, 1, 2, 3, 4, 6, 7, 10]) if (!on(i)) this.padHeld &= ~(1 << i); const magic = on(5); if (magic !== this.magic) { this.magic = magic; this.padHeld = [0, 1, 2, 3].reduce((n, i) => on(i) ? n | 1 << i : n, 0); }
       // A button already down when the shoulder changes keeps doing nothing until it is pressed again.
       for (const [i, m] of magic ? PAD_MAGIC : PAD) if (on(i) && !(this.padHeld & 1 << i)) b |= m; if (on(9)) menu |= 1; if (on(8)) menu |= 2; if (dx || dy || b || menu || magic) this.use('pad');
     }

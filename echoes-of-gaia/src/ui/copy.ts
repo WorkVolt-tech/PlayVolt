@@ -2,9 +2,9 @@
 import type { Device } from '../client/input.ts'; import { SKILLS, skillAt, type Skill } from '../sim/skills.ts'; import { ATTRS, CLASSES, specialOf, type Special } from '../sim/classes.ts'; import type { Refusal } from '../sim/progress.ts'; import type { Status } from '../net/hosts.ts';
 export const PITCH_LINE = 'Walk an island with no loading screens, alone or with three friends.';
 export const CONTROLS: Record<Device, [action: string, how: string][]> = {
-  keys: [['Move', 'WASD or arrow keys'], ['Attack', 'J or left click'], ['Charged attack', 'Hold attack, then let go'], ['Block', 'K, Shift or right click'], ['Dodge', 'Space'], ['Sprint', 'Keep holding dodge'], ['Next weapon', 'Q'], ['Cast spells', '1, 2 and 3'], ['Hero and gear', 'T'], ['Use waystone, forge or chest, or help a friend', 'E'], ['Map', 'M'], ['Menu', 'Esc']],
-  touch: [['Move', 'Drag anywhere on the left side'], ['Attack', 'Attack button'], ['Charged attack', 'Hold Attack, then let go'], ['Block', 'Button left of Attack, higher up'], ['Dodge', 'Button left of Attack'], ['Sprint', 'Keep holding the dodge button'], ['Next weapon', 'Button with your weapon'], ['Cast spells', 'Round buttons above Block'], ['Use waystone, forge or chest, or help a friend', 'Button appears when close'], ['Map and menu', 'Buttons at the top right']],
-  pad: [['Move', 'Left stick or D-pad'], ['Attack', 'X / Square or right trigger'], ['Charged attack', 'Hold attack, then let go'], ['Block', 'Left shoulder'], ['Dodge', 'A / Cross'], ['Sprint', 'Keep holding dodge'], ['Cast spells', 'Hold right shoulder, then X, A or B'], ['Next weapon', 'Hold right shoulder, then Y'], ['Use waystone, forge or chest, or help a friend', 'Y / Triangle'], ['Map', 'View / Share'], ['Menu', 'Menu / Options']],
+  keys: [['Move', 'WASD or arrow keys'], ['Attack', 'J or left click'], ['Charged attack', 'Hold attack, then let go'], ['Block', 'K, Shift or right click'], ['Dodge', 'Space'], ['Sprint or gallop', 'Keep holding dodge'], ['Ride and get off', 'R'], ['Next weapon', 'Q'], ['Cast spells', '1, 2 and 3'], ['Hero and gear', 'T'], ['Use waystone, forge or chest, or help a friend', 'E'], ['Map', 'M'], ['Menu', 'Esc']],
+  touch: [['Move', 'Drag anywhere on the left side'], ['Attack', 'Attack button'], ['Charged attack', 'Hold Attack, then let go'], ['Block', 'Button left of Attack, higher up'], ['Dodge', 'Button left of Attack'], ['Sprint or gallop', 'Keep holding the dodge button'], ['Ride and get off', 'Your animal, under your health'], ['Next weapon', 'Button with your weapon'], ['Cast spells', 'Round buttons above Block'], ['Use waystone, forge or chest, or help a friend', 'Button appears when close'], ['Map and menu', 'Buttons at the top right']],
+  pad: [['Move', 'Left stick or D-pad'], ['Attack', 'X / Square or right trigger'], ['Charged attack', 'Hold attack, then let go'], ['Block', 'Left shoulder'], ['Dodge', 'A / Cross'], ['Sprint or gallop', 'Keep holding dodge'], ['Ride and get off', 'Press the left stick'], ['Cast spells', 'Hold right shoulder, then X, A or B'], ['Next weapon', 'Hold right shoulder, then Y'], ['Use waystone, forge or chest, or help a friend', 'Y / Triangle'], ['Map', 'View / Share'], ['Menu', 'Menu / Options']],
 };
 /** What the dodge and block buttons are called for each class, on touch screens and in the list of controls. */
 const LABELS: Record<Special, [dodge: string, block: string]> = { roll: ['Roll', 'Block'], parry: ['Dodge', 'Parry'], glide: ['Glide', 'Block'], step: ['Step', 'Block'], slide: ['Slide', 'Block'], brace: ['Dodge', 'Brace'] };
@@ -13,7 +13,7 @@ export const labelsOf = (cls: number) => { const s = specialOf(cls); return s ? 
 export const controlsFor = (device: Device, cls: number) => { const [d, b] = labelsOf(cls); return CONTROLS[device].map(([a, how]) => [a === 'Dodge' ? d : a === 'Block' ? b : a, how] as const); };
 export const HIT = { immune: 'Immune', resisted: 'Resisted', weak: 'Weak' };
 export const RULES = [
-  'Push against a cliff edge for a moment to hop down. Cliffs cannot be climbed, but every road is gentle.',
+  'Push against a cliff edge for a moment to hop down. Cliffs cannot be climbed, except on a giant hare, but every road is gentle.',
   'Touch a waystone to heal, set where you wake after a fall, and add it to your travel list. You can travel only while standing at one.',
   'Red shapes on the ground show where a hit will land. Step out, or dodge through it.',
   'Tap attack three times for a combo, or hold it and let go for a charged attack. Block just before a hit to parry.',
@@ -39,6 +39,7 @@ export const RULES = [
   'The chest in Hearthhome keeps what does not fit in your bag. It belongs to this hero alone.',
   'A creature with a glowing heart can be tamed. Beat it, then use a charm while it kneels. You start with one charm and can make more at the forge.',
   'A companion fights beside you and grows with you. If it falls you have a minute to help it up, and then it is gone forever.',
+  'Wild animals can be tamed and ridden once you have a charm and a saddle. Each is faster than sprinting and has a trick of its own. Fights are always on foot.',
   'Five secrets are ringed with stone. You can slide under the log or glide over it. Nothing you need is inside.',
   'Creatures never enter towns, camps, shrines, ruins or towers.',
 ];
@@ -53,6 +54,13 @@ export const KIN = {
   use: (charm: string, chance: number) => `Use a ${charm}, ${chance}% chance`, needs: (charm: string) => `You need a ${charm} for this one. Make it at the forge`, fullStable: 'Your stable is full. Set one free in Hearthhome first',
   none: 'You have no companion yet.', most: (lv: number) => `Works up to level ${lv}`, capped: 'As experienced as you are. It grows when you do.', fallen: (n: string, s: number) => `${n} has fallen. ${s} seconds left to help it up.`, away: 'Go to Hearthhome to change companions.', fight: 'Not during a fight.',
   how: ['About one creature in fifteen carries a glowing heart. Only those can be tamed.', 'Beat it, and it kneels for ten seconds instead of falling.', 'Stand beside it and use a charm. If it fails, the charm is gone and the creature runs away.', 'One companion walks at your side. Five more can wait in the stable in Hearthhome.', 'It learns from fights beside you, up to your own level.', 'If it falls, stand beside it and hold use within a minute. After that it is gone forever.'],
+};
+/** Animals to ride. */
+export const HERDS = {
+  tamed: (saddle: boolean, device: Device) => saddle ? `Yours to ride. ${device === 'touch' ? 'Tap its picture under your health' : device === 'pad' ? 'Press the left stick' : 'Press R'} to get on` : 'Yours to ride, once you have made a saddle at the forge',
+  use: (animal: string, charm: string, chance: number) => `${animal}: use a ${charm}, ${chance}% chance`, needs: (animal: string, charm: string) => `${animal}: you need a ${charm}. Make it at the forge`, full: 'You have no room for another animal. Set one free first',
+  none: 'You have no animal to ride yet.', noSaddle: 'You need a saddle. Make one at the forge in Hearthhome.', saddle: 'One saddle fits every animal, and you keep it.', got: 'You have one. It fits every animal.', fight: 'Not during a fight.',
+  how: ['Wild animals graze all over the island. They run from anyone who sprints or fights nearby.', 'Walk up to one and use a charm. If it fails, the charm is gone and so is the animal, for ten minutes.', 'Make a saddle at the forge once. It fits every animal.', 'Hold dodge to gallop. That costs no stamina.', 'Attacking, blocking or casting gets you off. A heavy hit throws you.'],
 };
 export const GEAR = {
   kinds: ['headgear', 'chest piece', 'cloak', 'gloves', 'boots'],

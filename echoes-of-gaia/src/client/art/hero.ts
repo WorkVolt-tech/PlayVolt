@@ -6,7 +6,7 @@ import { Sculpt, mat, type V3 } from './sculpt.ts';
 /** All eight directions are really drawn, never mirrored, so the weapon stays in the right hand whichever way someone faces. */
 export const HERO = { cell: 72, foot: 58, cols: 28, dirs: 8 };
 /** Frames per direction. */
-export const ANIM = { idle: 6, walk: 8, run: 8, swing0: 6, swing1: 6, swing2: 7, charge: 4, spin: 8, block: 3, dodge: 8, hop: 4, hurt: 3, down: 5, cast: 4, /** The class's own move: a slide, a back step, a glide or a bash. */ move: 4 } as const;
+export const ANIM = { idle: 6, walk: 8, run: 8, swing0: 6, swing1: 6, swing2: 7, charge: 4, spin: 8, block: 3, dodge: 8, hop: 4, hurt: 3, down: 5, cast: 4, /** The class's own move: a slide, a back step, a glide or a bash. */ move: 4, /** In the saddle: upright, then low over the neck. */ ride: 2 } as const;
 export type Anim = keyof typeof ANIM;
 const START = {} as Record<Anim, number>; let count = 0; for (const k of Object.keys(ANIM) as Anim[]) { START[k] = count; count += ANIM[k]; }
 export const FRAMES = count;
@@ -169,8 +169,11 @@ function movePose(k: number, cls: number, w: number): Pose {
   if (cls === 2) return k === 0 ? { ...REST, hip: [0, 0, 8.6], lean: 0.4, handR: [8.5, -5, 12], handL: [-8.5, -5, 12], blade: [0.2, -0.8, 0.5] } : k === 3 ? { ...REST, hip: [0, 0, 9], lean: 0.3, handR: [9, 1, 11], handL: [-9, 1, 11] } : { ...REST, hip: [0, 0, 11.4], lean: 0.42, nod: -0.3, footR: [2.8, -8, 6 + k], footL: [-2.8, -5.5, 4.4 + k * 0.4], handR: [10.5, 1.5, 30], handL: [-10.5, 1.5, 30], blade: [0.3, -0.9, -0.3], hang: k - 1, trail: -7 };
   const e = [-0.35, 1, 0.85, 0.3][k]; return { ...REST, hip: [0, e * 3.4, 10.6 - Math.max(0, e)], lean: 0.14 + Math.max(0, e) * 0.24, twist: -0.3 - e * 0.35, handL: [-0.6, 8.5 + e * 4.5, 16], handR: [8.5, -3 - e * 2, 14], blade: [0.35, -0.55, 0.75], footL: [-3.6, 3 + e * 4, 1.6], footR: [4, -3.6 - e, 1.6], guard: 1, trail: -e * 5, ...(WEAPONS[w].id === 'bell' ? { blade: [0.5, -0.5, -0.7] as V3 } : {}) };
 }
+/** Legs astride. The left hand holds the reins unless the weapon needs both. */
+const BUSY = new Set(['bow', 'knives', 'crossbow', 'repeater', 'rifle', 'cannon']);
+function seated(k: number, w: number, cls: number): Pose { const q = pose('idle', 0, w, cls); return { ...q, hip: [0, k ? 0.6 : 0, 12], lean: k ? 0.36 : 0.06, twist: 0, nod: k ? -0.2 : 0, footR: [7.2, k ? 0.6 : 3, 4.4], footL: [-7.2, k ? 0.6 : 3, 4.4], trail: k ? -6 : -1, ...(BUSY.has(WEAPONS[w].id) ? {} : { handL: [-2.6, k ? 9.5 : 7.6, k ? 13 : 13.4] as V3 }) }; }
 /** Poses for one weapon. Movement is shared; only how the arms carry and use the weapon differs. */
-export const pose = (a: Anim, k: number, w = 0, cls = ownerOf(w)): Pose => a === 'move' ? movePose(k, cls, w) : a === 'block' && cls === 5 ? { ...swordPose(a, k), blade: WEAPONS[w].id === 'bell' ? [0.4, -0.5, -0.75] : [0.35, -0.55, 0.75] } : ARMS[WEAPONS[w].id](a, k, swordPose(a, k), a === 'swing0' || a === 'swing1' || a === 'swing2');
+export const pose = (a: Anim, k: number, w = 0, cls = ownerOf(w)): Pose => a === 'ride' ? seated(k, w, cls) : a === 'move' ? movePose(k, cls, w) : a === 'block' && cls === 5 ? { ...swordPose(a, k), blade: WEAPONS[w].id === 'bell' ? [0.4, -0.5, -0.75] : [0.35, -0.55, 0.75] } : ARMS[WEAPONS[w].id](a, k, swordPose(a, k), a === 'swing0' || a === 'swing1' || a === 'swing2');
 function swordPose(a: Anim, k: number): Pose {
   const n = ANIM[a], p = k / n * Math.PI * 2, s = Math.sin(p), c = Math.cos(p), up = (v: number) => Math.max(0, v);
   switch (a) {
@@ -189,7 +192,7 @@ function swordPose(a: Anim, k: number): Pose {
     case 'cast': { const e = [0.2, 0.7, 1, 0.5][k]; return { ...REST, hip: [0, e * 1.5, 11.6], lean: 0.02 + e * 0.12, twist: -0.5 * e, handL: [-2, 6 + e * 6, 14 + e * 6], handR: [8.5, -2 * e, 13], blade: [0.35, -0.6, 0.3], footR: [3.4, -2.5 * e, 1.6], footL: [-3.4, 2.5 * e, 1.6], trail: 5 * e, bladeL: [-0.4, 0.3, 0.8] }; }
     case 'hop': return [{ ...REST, hip: [0, 0, 9] as V3, lean: 0.35, handR: [8.5, -5, 12] as V3, handL: [-8.5, -5, 12] as V3 }, { ...REST, lean: 0.1, footR: [3, -3, 5] as V3, footL: [-3, 3, 7] as V3, handR: [10, 1, 21] as V3, handL: [-10, 1, 21] as V3, blade: [0.6, -0.5, 0.5] as V3, trail: 3 }, { ...REST, footR: [3, 2, 3.5] as V3, footL: [-3, 0, 4.5] as V3, handR: [11, 0, 23] as V3, handL: [-11, 0, 23] as V3, blade: [0.6, -0.5, 0.6] as V3, trail: 6 }, { ...REST, hip: [0, 0, 8.6] as V3, lean: 0.3, handR: [9, 1, 11] as V3, handL: [-9, 1, 11] as V3 }][k];
     case 'hurt': { const q = [1, 0.8, 0.35][k]; return { ...REST, hip: [0, -2 * q, 11.4], lean: -0.42 * q, twist: 0.35 * q, nod: 0.35 * q, handR: [9.5, 4 * q, 17], handL: [-9, 5 * q, 18], blade: [0.8, 0.3, -0.3], footR: [3.4, -3 * q, 1.6], footL: [-3.4, 2.5 * q, 1.6], trail: 4 * q }; }
-    case 'move': return REST;
+    case 'move': case 'ride': return REST;
     case 'down': return { ...REST, prone: [0.25, 0.55, 0.85, 1, 1][k], hip: [0, 0, [11, 9, 6, 4.4, 4.4][k]] };
   }
 }

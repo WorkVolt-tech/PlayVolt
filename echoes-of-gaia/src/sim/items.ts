@@ -47,8 +47,8 @@ export const GEMS: readonly { name: string; key: string; by: [number, number, nu
 ];
 export const GRADES = ['Rough', 'Clear', 'Flawless'] as const, gemName = (g: number) => `${GRADES[g % 3]} ${GEMS[Math.floor(g / 3)].name}`;
 /** What a hero carries besides items: three materials, every gem in every grade, then the charms for taming. */
-export const STUFF = ['Scraps', 'Amber', 'Starmetal', ...GEMS.flatMap((_, k) => [0, 1, 2].map(g => gemName(k * 3 + g))), 'Simple Charm', 'Fine Charm', 'Grand Charm'] as const;
-export const GEM0 = 3, CHARM0 = GEM0 + GEMS.length * 3, MOST = 9999, noStuff = (): number[] => STUFF.map(() => 0);
+export const STUFF = ['Scraps', 'Amber', 'Starmetal', ...GEMS.flatMap((_, k) => [0, 1, 2].map(g => gemName(k * 3 + g))), 'Simple Charm', 'Fine Charm', 'Grand Charm', 'Saddle'] as const;
+export const GEM0 = 3, CHARM0 = GEM0 + GEMS.length * 3, SADDLE = CHARM0 + 3, MOST = 9999, noStuff = (): number[] => STUFF.map(() => 0);
 /** Three materials, in the order of STUFF. */
 export type Cost = readonly [scraps: number, amber: number, starmetal: number];
 // ---- what an item is worth

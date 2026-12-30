@@ -1,12 +1,12 @@
 // Player rules: movement, stamina and action timing. stepPlayer() is pure apart from mutating p,
 // so solo play, the co-op server and client prediction all call exactly this function.
 import type { World } from './world.ts'; import { newBuild, rank, rules, statsOf, type Build } from './progress.ts'; import { CAST, HEAT, SKILLS } from './skills.ts'; import { AUTO, CHARGE, ULT, ULT_HOLD, ULT_REST, WEAPONS, type Move, type Weapon } from './weapons.ts';
-import { PASS, arrivalAt } from './world.ts'; import { CLASSES, specialOf } from './classes.ts'; import { CHARM0, noStuff, type Item } from './items.ts'; import type { Pet } from './kin.ts';
+import { PASS, arrivalAt } from './world.ts'; import { CLASSES, specialOf } from './classes.ts'; import { CHARM0, noStuff, type Item } from './items.ts'; import type { Pet } from './kin.ts'; import { HARE, MOUNTS, TOAD, hasSaddle, type Steed } from './mounts.ts';
 export const HZ = 60, DT = 1 / HZ;
 /** s1, s2 and s3 cast the spell in that quick slot. */
-export const BTN = { attack: 1, block: 2, dodge: 4, use: 8, swap: 16, s1: 32, s2: 64, s3: 128 } as const, BTN_MAX = 255;
+export const BTN = { attack: 1, block: 2, dodge: 4, use: 8, swap: 16, s1: 32, s2: 64, s3: 128, ride: 256 } as const, BTN_MAX = 511;
 export interface Input { seq: number; mx: number; my: number; btn: number }   // mx, my in -100..100
-export type Act = 'idle' | 'swing' | 'charge' | 'spin' | 'block' | 'cast' | 'dodge' | 'slide' | 'step' | 'glide' | 'bash' | 'hop' | 'hurt' | 'down';
+export type Act = 'idle' | 'swing' | 'charge' | 'spin' | 'block' | 'cast' | 'dodge' | 'slide' | 'step' | 'glide' | 'bash' | 'hop' | 'hurt' | 'down' | 'mount';
 export interface Player {
   id: number; name: string; x: number; y: number; fx: number; fy: number;
   gait: 0 | 1 | 2;                        // still, walking, sprinting
@@ -34,6 +34,8 @@ export interface Player {
   found: number; ways: number; home: number;              // landmark bitmasks and respawn point
   /** What is carried but not worn, what lies in the town chest, materials and gems in the order of STUFF, and the number the next item gets. The lists are replaced, never changed in place. */ bag: Item[]; box: Item[]; mats: number[]; nid: number;
   /** Companions, the one at our side (its number, or 0), its health, and ticks left to save it once it has fallen. The list is replaced, never changed in place. */ pets: Pet[]; side: number; vigor: number; fall: number;
+  /** Tame animals, the one we ride (its number, or 0), and while riding its index in MOUNTS plus one. The list is replaced, never changed in place. */ steeds: Steed[]; mount: number; ride: number;
+  /** While swimming: the last spot on land. Replaced too. */ dry: [x: number, y: number] | null;
   seq: number;
 }
 export const PARRY = 9;
@@ -44,11 +46,17 @@ export const DODGE = { end: 17, i0: 1, i1: 12, speed: 11.5, cost: 24 };
 export const SLIDE = { end: 24, i1: 16, speed: 11.5, most: 70 }, BACK = { end: 18, i1: 13, speed: 12.5, mirror: 300 }, GLIDE = { rise: 16, air: 28, most: 110, speed: 6.4, leap: 9, drain: 30, swing: 9 }, BASH = { a: 5, b: 9, end: 26, cost: 16, speed: 9 };
 /** How long the lift from a class's own move lasts, and one from a link in the tree. */
 export const AFTER = 120, RELAY = 240;
+/** Riding. up: ticks to get on. calm: ticks without a fight before that is possible. walk: speed without holding dodge. */
+export const RIDE = { up: 22, calm: 120, walk: 6.2, lean: 4 };
+export const steedOf = (p: Player) => p.steeds.find(s => s.i === p.mount) ?? null;
+export const canRide = (p: Player) => !p.ride && p.act === 'idle' && !p.air && !p.land && p.calm >= RIDE.calm && steedOf(p) !== null && hasSaddle(p.mats);
+/** What others see someone ride: 0 for nothing, else index in MOUNTS plus one, plus ten times the coat. */
+export const rideLook = (p: Player) => { const s = p.ride || p.act === 'mount' ? steedOf(p) : null; return s ? s.m + 1 + s.c * 10 : 0; };
 export const MOVE = { walk: 5.2, sprint: 8.2, drain: 14, regen: 22, recover: 30, radius: 0.28, lean: 9 };
 
 export function newPlayer(id: number, name: string): Player {
   const a = arrivalAt(0, id);
-  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, found: 1, ways: 1, home: 0, bag: [], box: [], mats: noStuff().map((n, i) => i === CHARM0 ? 1 : n), nid: 1, pets: [], side: 0, vigor: 0, fall: 0, seq: -1 };
+  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, found: 1, ways: 1, home: 0, bag: [], box: [], mats: noStuff().map((n, i) => i === CHARM0 ? 1 : n), nid: 1, pets: [], side: 0, vigor: 0, fall: 0, steeds: [], mount: 0, ride: 0, dry: null, seq: -1 };
 }
 export const weaponOf = (p: Player): Weapon => WEAPONS[p.b.w[p.arm]], rankOf = (p: Player) => p.b.m[p.b.w[p.arm]];
 /** Has the weapon in hand been learned this far? */
@@ -71,13 +79,14 @@ export const evading = (p: Player) => p.act in EVADE;
 export function stir(p: Player, n = 1) { const k = CLASSES[p.b.k]; if (!k) return; p.flow = Math.min(k.flow[0], p.flow + n); p.flowT = k.flow[1]; }
 /** Ground attacks pass beneath someone in the air. */
 export const aloft = (p: Player) => p.air > 0;
-export const invulnerable = (p: Player) => (p.act === 'spin' && (p.combo === 1 ? p.t < ULT.safe : weaponOf(p).id === 'knives' && p.t <= WEAPONS[3].charged.b)) || p.safe > 0 || p.act === 'down' || p.act === 'hop' || (evading(p) && p.t >= EVADE[p.act]![0] && (p.t <= EVADE[p.act]![1] || (aloft(p) && rules(p.b).has('ghost'))));
+/** Nothing reaches a swimmer either: there is no way to fight back there. */
+export const invulnerable = (p: Player) => p.dry !== null || (p.act === 'spin' && (p.combo === 1 ? p.t < ULT.safe : weaponOf(p).id === 'knives' && p.t <= WEAPONS[3].charged.b)) || p.safe > 0 || p.act === 'down' || p.act === 'hop' || (evading(p) && p.t >= EVADE[p.act]![0] && (p.t <= EVADE[p.act]![1] || (aloft(p) && rules(p.b).has('ghost'))));
 export function face(p: Player, x: number, y: number) { const l = Math.hypot(x, y); p.fx = x / l; p.fy = y / l; }
 /** Puts a player at a waystone in a clean state. */
-export function place(p: Player, way: number) { Object.assign(p, arrivalAt(way, p.id), { act: 'idle', t: 0, queued: false, held: 0, lean: 0, hop: null, gait: 0, fx: 0, fy: 1, aid: 0, safe: 60, air: 0, land: null }); }
+export function place(p: Player, way: number) { Object.assign(p, arrivalAt(way, p.id), { act: 'idle', t: 0, queued: false, held: 0, lean: 0, hop: null, gait: 0, fx: 0, fy: 1, aid: 0, safe: 60, air: 0, land: null, ride: 0, dry: null }); }
 
 export function stepPlayer(w: World, p: Player, i: Input) {
-  const press = i.btn & ~p.prev, on = (b: number) => (i.btn & b) !== 0;
+  let btn = i.btn, press = i.btn & ~p.prev; const on = (b: number) => (btn & b) !== 0;
   let mx = i.mx / 100, my = i.my / 100; const raw = Math.hypot(mx, my), len = Math.min(1, raw);
   if (raw > 1) { mx /= raw; my /= raw; }                       // diagonals are not faster
   const was = p.held; p.t++; p.seq = i.seq; p.prev = i.btn; p.gait = 0; p.held = on(BTN.attack) ? p.held + 1 : 0;
@@ -106,9 +115,14 @@ export function stepPlayer(w: World, p: Player, i: Input) {
     if (k >= 1) { p.hop = null; go('idle'); }
     return;
   }
+  // Fighting is done on foot: reaching for a weapon or a spell gets you off, and the move goes ahead. In the water neither is possible.
+  if (p.ride) {
+    if (p.dry) { btn &= BTN.dodge | BTN.use; press &= btn; p.held = 0; }
+    else if (press & BTN.ride && p.act === 'idle') { p.ride = 0; press &= ~BTN.ride; } else if (on(BTN.attack | BTN.block) || [0, 1, 2].some(k => press & BTN.s1 << k && canCast(p, p.b.s[k]))) p.ride = 0;
+  } else if (press & BTN.ride && canRide(p)) go('mount');
   if (press & BTN.attack && (p.act === 'swing' || p.act === 'dodge' || p.act === 'slide' || p.act === 'step' || p.act === 'bash')) p.queued = true;   // buffered press
   // A dodge cancels everything except being hurt: that is what makes the character feel responsive.
-  if (press & BTN.dodge && p.act !== 'hurt' && !evading(p) && !p.air && p.sta >= cost) {
+  if (press & BTN.dodge && !p.ride && p.act !== 'hurt' && !evading(p) && !p.air && p.sta >= cost) {
     if (special === 'step') { p.way = len > 0.2 ? [mx / len, my / len] : [-p.fx, -p.fy]; p.after = AFTER; if (!p.mirror) p.mirror = BACK.mirror; } else if (len > 0.2) face(p, mx, my);
     if (special === 'slide') { p.after = AFTER; p.land = [p.x, p.y, 0]; } if (special === 'glide') { p.air = GLIDE.air; p.land = [p.x, p.y, w.level(p.x, p.y)]; }
     p.sta -= cost; p.queued = false; go(special === 'step' || special === 'slide' || special === 'glide' ? special : 'dodge');
@@ -125,11 +139,16 @@ export function stepPlayer(w: World, p: Player, i: Input) {
     case 'idle':
       if (press & BTN.attack || (on(BTN.attack) && weaponOf(p).auto)) { swing(p.nextT ? p.next : 0); break; }
       if (on(BTN.block) && p.sta > 5) { go('block'); break; }
+      if (p.ride) {                                            // holding dodge gallops; the animal does the work, so it costs no stamina
+        if (len > 0.12) { face(p, mx, my); const fast = on(BTN.dodge) && len > 0.6, v = (fast ? MOVE.sprint * MOUNTS[p.ride - 1].run : RIDE.walk) * st.run; p.gait = fast ? 2 : 1; vx = mx * v; vy = my * v; }
+        break;
+      }
       if (len > 0.12) {
         face(p, mx, my); sprint = on(BTN.dodge) && !p.winded && len > 0.6 && !st.rules.has('rooted'); p.gait = sprint ? 2 : 1;   // keep holding dodge to sprint
         const v = (sprint ? MOVE.sprint : MOVE.walk) * st.run; vx = mx * v; vy = my * v;
       }
       break;
+    case 'mount': if (press & BTN.attack) { swing(0); break; } if (on(BTN.block)) { go('block'); break; } if (p.t >= RIDE.up) { const s = steedOf(p); p.ride = s ? s.m + 1 : 0; go('idle'); } break;
     case 'swing': {
       const s = moveOf(p);
       if (weaponOf(p).auto) {                                  // fires while held, on the move; letting go after long enough looses the charged attack
@@ -179,9 +198,10 @@ export function stepPlayer(w: World, p: Player, i: Input) {
   if (p.winded && p.sta >= MOVE.recover) p.winded = false;
 
   if (!vx && !vy) { p.lean = 0; return; }
-  const x = p.x, y = p.y, parts = Math.ceil(Math.hypot(vx, vy) * DT / 0.21); for (let k = 0; k < parts; k++) if (p.air) w.soar(p, vx * DT / parts, vy * DT / parts, MOVE.radius, p.land![2]); else w.move(p, vx * DT / parts, vy * DT / parts, MOVE.radius, p.act === 'slide' ? PASS.slide : PASS.walk);
+  const x = p.x, y = p.y, parts = Math.ceil(Math.hypot(vx, vy) * DT / 0.21); for (let k = 0; k < parts; k++) if (p.air) w.soar(p, vx * DT / parts, vy * DT / parts, MOVE.radius, p.land![2]); else w.move(p, vx * DT / parts, vy * DT / parts, MOVE.radius, p.act === 'slide' ? PASS.slide : PASS.walk, p.ride === TOAD + 1);
+  if (p.ride === TOAD + 1) { const wet = !w.open(p.x, p.y, MOVE.radius, w.level(p.x, p.y)); if (wet && !p.dry) p.dry = [x, y]; else if (!wet) p.dry = null; }
   // Pushing into a ledge for a moment hops down it. The short wait stops accidental falls.
   if (p.act === 'idle' && Math.hypot(p.x - x, p.y - y) < Math.hypot(vx, vy) * DT * 0.35) {
-    if (++p.lean >= MOVE.lean) { const l = w.ledge(p.x, p.y, p.fx, p.fy, MOVE.radius); p.lean = 0; if (l) { p.hop = [p.x, p.y, l.x, l.y, 16 + Math.min(8, l.drop) * 2]; p.act = 'hop'; p.t = 0; p.gait = 0; } }
+    if (++p.lean >= (p.ride ? RIDE.lean : MOVE.lean)) { const up = p.ride === HARE + 1 ? w.leap(p.x, p.y, p.fx, p.fy, MOVE.radius) : null, l = up ? { ...up, drop: 1 } : w.ledge(p.x, p.y, p.fx, p.fy, MOVE.radius); p.lean = 0; if (l) { p.hop = [p.x, p.y, l.x, l.y, 16 + Math.min(8, l.drop) * 2]; p.act = 'hop'; p.t = 0; p.gait = 0; } }
   } else p.lean = 0;
 }

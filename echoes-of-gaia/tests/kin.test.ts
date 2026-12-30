@@ -10,7 +10,7 @@ const cmd = (r: Room, p: Player, c: unknown) => { const ok = r.command(p.id, c);
 
 test('about one creature in fifteen is kindred, and which ones changes with time', () => {
   let n = 0, kin = 0, moved = 0; for (let i = -60; i < 60; i++) for (let j = -60; j < 60; j++) packAt(7, i, j, 2).forEach((_, k) => { const id = [i, j, k].join(); n++; if (isKin(7, id, 0)) { kin++; if (!isKin(7, id, 1)) moved++; } }); assert.ok(Math.abs(kin / n - KIN_ODDS) < 0.012, String(kin / n)); assert.ok(moved / kin > 0.8);
-  assert.deepEqual(CHARMS.map((c, i) => STUFF[CHARM0 + i] === c.name), [true, true, true]); assert.equal(STUFF.length, CHARM0 + 3); for (const k of KINDS) assert.equal(TALENTS[k].length, 4);
+  assert.deepEqual(CHARMS.map((c, i) => STUFF[CHARM0 + i] === c.name), [true, true, true]); assert.equal(STUFF.length, CHARM0 + 4); for (const k of KINDS) assert.equal(TALENTS[k].length, 4);
 });
 test('charms: each has a limit, the plainest that works is used, better ones rarely fail', () => {
   assert.deepEqual([1, 15, 16, 32, 33, 50].map(charmFor), [0, 0, 1, 1, 2, 2]); assert.equal(charmUsed([3, 0, 0], 20), -1); assert.equal(charmUsed([3, 0, 2], 20), 2); assert.equal(charmUsed([1, 1, 1], 5), 0);
