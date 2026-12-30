@@ -36,7 +36,7 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 - `src/sim/admin.ts`, `src/ui/Admin.tsx`: an admin can change class, level, extra skill and tree points, every skill and node, mastery, items, materials, companions, animals to ride, quests, places, time of day and being hurt, with undo. Edits run in the rules engine and are saved. `Build.x` holds the extra points and the "no limits" mark, so a load does not tidy them away.
 - `Room.command` refuses an edit unless the seat was opened with `admin: true` by a trusted host. **In co-op nobody is an admin yet**: the room server would have to check the login itself first. In solo the check is made in the browser, which protects nothing beyond that player's own save.
 - **Not done:** heroes are still kept per device, not per account (needs a table, so the owner's go-ahead); password reset; a login page test against the real service (tests use a stand-in, `node tests/browser.integration.ts admin`).
-- **Testers have no web address yet.** It needs the Cloudflare Pages project, which only the owner can create from the dashboard.
+- **Testers have no web address yet.** It needs the Cloudflare Pages project `playvolt-echoes-of-gaia`. The Cloudflare connector (30 December 2026) can create it, once the owner says yes.
 
 ## What step 2 contains
 
