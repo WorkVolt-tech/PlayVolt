@@ -1,5 +1,5 @@
-// Not deployed. Deploying needs the owner's approval and Cloudflare account.
-{ "name": "playvolt-echoes-of-gaia-rooms", "main": "src/server/worker.ts", "compatibility_date": "2026-07-30",
+// Live for testers. Cloudflare rebuilds it from the branch set in the Worker's build settings on every push to this folder.
+{ "name": "playvolt-echoes-of-gaia-rooms", "main": "src/server/worker.ts", "compatibility_date": "2026-07-30", "workers_dev": true, "preview_urls": false,
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "WildRoom" }, { "name": "HEROES", "class_name": "WildHero" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WildRoom", "WildHero"] }],
   // Per address and per Cloudflare location. The ids only have to be unique in the account.
