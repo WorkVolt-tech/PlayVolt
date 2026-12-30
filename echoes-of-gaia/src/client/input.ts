@@ -12,14 +12,14 @@ export function deadzone(x: number, y: number): [number, number] { const l = Mat
 
 export class Input {
   readonly touch = { x: 0, y: 0, btn: 0 }; device: Device = matchMedia('(pointer:coarse)').matches ? 'touch' : 'keys'; enabled = true;
-  onMenu: () => void = () => {}; onMap: () => void = () => {}; onHero: () => void = () => {}; onDevice: (d: Device) => void = () => {};
+  onMenu: () => void = () => {}; onMap: () => void = () => {}; onHero: () => void = () => {}; onNotes: () => void = () => {}; onDevice: (d: Device) => void = () => {};
   /** Presses no game tick has used yet. A quick tap still counts when it falls between two ticks. */ private taps = 0;
   private keys = new Set<string>(); private mouse = 0; private padWas = 0; private padHeld = 0; private muted = 0; private live = true; private magic = false; private off = new AbortController();
   constructor(canvas: HTMLElement) {
     const o = { signal: this.off.signal };
     addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.('input')) return;
-      if (e.code === 'Escape' && !e.repeat) { this.onMenu(); return; } if (e.code === 'KeyM' && !e.repeat) { this.onMap(); return; } if (e.code === 'KeyT' && !e.repeat) { this.onHero(); return; }
+      if (e.code === 'Escape' && !e.repeat) { this.onMenu(); return; } if (e.code === 'KeyM' && !e.repeat) { this.onMap(); return; } if (e.code === 'KeyT' && !e.repeat) { this.onHero(); return; } if (e.code === 'KeyN' && !e.repeat) { this.onNotes(); return; }
       if (!this.enabled || (e.repeat && KEYS[e.code] && !this.keys.has(e.code))) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); this.use('keys'); this.keys.add(e.code); if (!e.repeat) this.taps |= KEYS[e.code] ?? 0;
     }, o);
     addEventListener('keyup', e => this.keys.delete(e.code), o); addEventListener('blur', () => this.clear(), o);

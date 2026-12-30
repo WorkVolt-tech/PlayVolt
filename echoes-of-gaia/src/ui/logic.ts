@@ -73,9 +73,36 @@ export function compare(b: Build, it: Item): Diff[] {
 export function gain(b: Build, it: Item): number { if (!canWear(b.k, it)) return -1; const n = wear(b, it)?.b; if (!n) return -1; const all = (q: Build) => Math.log(statsOf(q).hp / taken(q)) + q.w.reduce((s, w) => s + Math.log(weaponWorth(q, w)), 0) / 3 + Math.log(statsOf(q).spell) * 0.3 + statsOf(q).mp / 1200 + statsOf(q).regen / 60 + (statsOf(q).run - 1); return all(n) - all(b); }
 /** What salvaging everything up to a rarity would take, and the scraps it gives. */
 export const clearance = (bag: readonly Item[], most: number) => { const out = bag.filter(q => q.r <= most && !q.k); return { ids: out.map(q => q.i), scraps: out.reduce((n, q) => n + SALVAGE[q.r][0], 0) }; };
-import { LINES } from '../tale/folk.ts'; import type { Story } from '../sim/story.ts';
+import { LINES } from '../tale/folk.ts'; import { aimOf, isNight, liveOf, stepOf, type Story } from '../sim/story.ts'; import { questOf, needOf } from '../sim/quests.ts'; import { taleOf } from '../tale/quests.ts'; import { hourAt } from '../sim/time.ts';
+/** One step of a quest as it is shown: what to do, how much of it is done, and the way there. */
+export interface Goal { id: number; name: string; text: string; n: number; need: number; x?: number; y?: number; far: number; way: string; /** It has to be dark first. */ wait: boolean }
+export function goalOf(s: Story, mats: readonly number[], x: number, y: number, clock: number, id = s.track): Goal | null {
+  const l = liveOf(s, id); if (!l) return null; const t = stepOf(l), at = aimOf(t, clock), far = at ? Math.hypot(at.x - x, at.y - y) : 0, need = t.k === 'bring' ? t.n : needOf(t);
+  return { id, name: taleOf(id).name, text: taleOf(id).goals[l[1]], n: t.k === 'bring' ? Math.min(t.n, mats[t.at]) : l[2], need, ...(at ? { x: at.x, y: at.y } : {}), far, way: at ? far < 4 ? 'Right here' : `${Math.round(far)} paces ${bearing(at.x - x, at.y - y)}` : '', wait: 'night' in t && Boolean(t.night) && !isNight(hourAt(clock)) };
+}
 /** What someone opens with: an introduction the first time, then a greeting that changes with the day. */
 export function greeting(who: number, s: Story, cls: number, day: number, hour: number): string[] {
   const L = LINES[who], own = cls >= 0 && L.cls ? [L.cls[cls]] : []; if (!(s.met >> who & 1)) return [...L.first, ...own]; if (hour >= 21 || hour < 5) return [L.night];
-  const all = [...L.hello, ...own]; return [all[(day * 2 + (hour >= 13 ? 1 : 0) + who) % all.length]];
+  const all = [...(afterOf(who, s).hello ?? L.hello), ...own]; return [all[(day * 2 + (hour >= 13 ? 1 : 0) + who) % all.length]];
 }
+
+/** The first chapter that is not finished, as long as it has begun, otherwise 0. */
+export const chapterNow = (s: Story) => { const live = s.on.map(q => questOf(q[0]).ch).filter(n => n > 0), own = s.track >= 0 ? questOf(s.track).ch : 0; return own > 0 ? own : live.length ? Math.min(...live) : 0; };
+/** What we did so far in a quest, and the step we are at last. */
+export const goalSteps = (s: Story, id: number) => taleOf(id).goals.slice(0, (liveOf(s, id)?.[1] ?? 0) + 1);
+import type { Line, Scene } from '../tale/quests.ts'; import { mattersOf, type Matter } from '../sim/story.ts';
+/** The words that belong to something a villager has to say about a quest. */
+export const sceneOf = (m: Matter): Scene => (m.step < 0 ? taleOf(m.id).offer : taleOf(m.id).scenes[m.step]) ?? { says: [] };
+/** How a talk begins: a quest that has come to this person goes first, after an introduction if we never met. */
+export function opening(who: number, s: Story, lv: number, cls: number, mats: readonly number[], day: number, hour: number): { says: readonly Line[]; now: Matter | null } {
+  const now = mattersOf(s, who, lv, cls, mats).find(m => m.step >= 0) ?? null, hello = s.met >> who & 1 && now ? [] : greeting(who, s, now ? -1 : cls, day, hour); return { says: now ? [...hello, ...sceneOf(now).says] : hello, now };
+}
+
+import { AFTER } from '../tale/after.ts'; import type { Topic } from '../tale/folk.ts'; import { endingOf, worthOf } from '../sim/story.ts'; import type { Quest } from '../sim/quests.ts'; import { STUFF as THINGS } from '../sim/items.ts'; import { PER_MINUTE, killXp } from '../sim/progress.ts';
+/** How the story has changed what someone says. */
+export function afterOf(who: number, s: Story): { hello?: readonly string[]; topics: readonly Topic[] } {
+  const L = LINES[who], how = endingOf(s), seen = (AFTER[who] ?? []).filter(a => s.done.includes(a.after) && (a.how === undefined || a.how === how)), hello = seen.filter(a => a.hello).at(-1)?.hello; let topics: readonly Topic[] = L.topics;
+  for (const a of seen) for (const t of a.topics ?? []) topics = topics.map(q => q.ask === t.ask ? t : q); return { ...(hello ? { hello } : {}), topics };
+}
+/** What a job pays, in words. */
+export const payText = (q: Quest, lv: number) => [...(q.gain.stuff ?? []).map(([at, n]) => `${n} ${THINGS[at].toLowerCase()}`), `${Math.round(q.gain.min * PER_MINUTE * killXp(worthOf(q, lv)))} experience`].join(', ');

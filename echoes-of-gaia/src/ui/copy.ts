@@ -2,7 +2,7 @@
 import type { Device } from '../client/input.ts'; import { SKILLS, skillAt, type Skill } from '../sim/skills.ts'; import { ATTRS, CLASSES, specialOf, type Special } from '../sim/classes.ts'; import type { Refusal } from '../sim/progress.ts'; import type { Status } from '../net/hosts.ts';
 export const PITCH_LINE = 'Walk an island with no loading screens, alone or with three friends.';
 export const CONTROLS: Record<Device, [action: string, how: string][]> = {
-  keys: [['Move', 'WASD or arrow keys'], ['Attack', 'J or left click'], ['Charged attack', 'Hold attack, then let go'], ['Block', 'K, Shift or right click'], ['Dodge', 'Space'], ['Sprint or gallop', 'Keep holding dodge'], ['Ride and get off', 'R'], ['Next weapon', 'Q'], ['Cast spells', '1, 2 and 3'], ['Hero and gear', 'T'], ['Use waystone, forge or chest, or help a friend', 'E'], ['Map', 'M'], ['Menu', 'Esc']],
+  keys: [['Move', 'WASD or arrow keys'], ['Attack', 'J or left click'], ['Charged attack', 'Hold attack, then let go'], ['Block', 'K, Shift or right click'], ['Dodge', 'Space'], ['Sprint or gallop', 'Keep holding dodge'], ['Ride and get off', 'R'], ['Next weapon', 'Q'], ['Cast spells', '1, 2 and 3'], ['Hero and gear', 'T'], ['Use waystone, forge or chest, or help a friend', 'E'], ['Map', 'M'], ['Journal', 'N'], ['Menu', 'Esc']],
   touch: [['Move', 'Drag anywhere on the left side'], ['Attack', 'Attack button'], ['Charged attack', 'Hold Attack, then let go'], ['Block', 'Button left of Attack, higher up'], ['Dodge', 'Button left of Attack'], ['Sprint or gallop', 'Keep holding the dodge button'], ['Ride and get off', 'Your animal, under your health'], ['Next weapon', 'Button with your weapon'], ['Cast spells', 'Round buttons above Block'], ['Use waystone, forge or chest, or help a friend', 'Button appears when close'], ['Map and menu', 'Buttons at the top right']],
   pad: [['Move', 'Left stick or D-pad'], ['Attack', 'X / Square or right trigger'], ['Charged attack', 'Hold attack, then let go'], ['Block', 'Left shoulder'], ['Dodge', 'A / Cross'], ['Sprint or gallop', 'Keep holding dodge'], ['Ride and get off', 'Press the left stick'], ['Cast spells', 'Hold right shoulder, then X, A or B'], ['Next weapon', 'Hold right shoulder, then Y'], ['Use waystone, forge or chest, or help a friend', 'Y / Triangle'], ['Map', 'View / Share'], ['Menu', 'Menu / Options']],
 };
@@ -12,10 +12,19 @@ export const labelsOf = (cls: number) => { const s = specialOf(cls); return s ? 
 /** Controls with the words this class uses. A Thornstrider keeps holding to glide first, and sprints after landing. */
 export const controlsFor = (device: Device, cls: number) => { const [d, b] = labelsOf(cls); return CONTROLS[device].map(([a, how]) => [a === 'Dodge' ? d : a === 'Block' ? b : a, how] as const); };
 export const HIT = { immune: 'Immune', resisted: 'Resisted', weak: 'Weak' };
+/** What the journal says once the last verse is over, for each ending. */
+export const ENDING = [['Gaia sings', 'The song is back in the ground, the trees and the kettle. The sea takes one step a year, and the island keeps count with her.'], ['Gaia rests', 'She sleeps, and the shore stays where it is. People speak a little more softly now, and look after the quiet for her.'], ['Everyone carries the song', 'Forty voices, a little each, every day. It is flat, and late, and it has not stopped once.']] as const;
+/** Notice boards. */
+export const BOARD = { of: (n: string) => `Notices at ${n}`, short: 'Read', long: 'Read the notices', room: (n: number) => n ? `You can take ${n} more` : 'You carry three jobs already', take: 'Take the job', on: 'Taken', done: 'Done today', drop: 'Give up', kind: 'Job', fine: 'There are three new jobs here every day. You are paid the moment a job is done, wherever you are. A job you have taken stays yours after the day ends.' };
 export const RULES = [
   'Push against a cliff edge for a moment to hop down. Cliffs cannot be climbed, except on a giant hare, but every road is gentle.',
   'Touch a waystone to heal, set where you wake after a fall, and add it to your travel list. You can travel only while standing at one.',
   'Red shapes on the ground show where a hit will land. Step out, or dodge through it.',
+  'Your journal shows what to do next. The gold arrow at the edge of the screen points to the quest you follow, and people with something to say have a gold mark over their name.',
+  'Echoes are rings of light on the ground. Step into one and listen.',
+  'Villages and camps have a notice board with three small jobs a day. You are paid as soon as a job is done.',
+  'Elders are the large creatures of the story. They cannot be interrupted at first, stamp when you stay close, and call others as they weaken.',
+  'With friends, everyone has their own story. Fights and places count for everyone nearby who is at that step. Conversations are yours alone.',
   'Tap attack three times for a combo, or hold it and let go for a charged attack. Block just before a hit to parry.',
   'You carry three weapons: one that strikes, one of magic and one that shoots. A weapon gets better the more you use it, and learns a new technique at mastery 15, 20 and 30.',
   'Each class has its own defensive move and its own way to build a combo. Both are on the You page of the Hero menu.',
@@ -102,5 +111,8 @@ export const PLACES = ['First', 'Second', 'Third'] as const;
 export const SECRET = (n: number, of: number) => n ? ` ${n} of ${of} secrets found.` : '';
 export const HERO_LIMIT = 'You have six heroes here. Erase one to make room for another.';
 /** Villagers. */
-export const TALK = { next: 'Next', skip: 'Skip', bye: 'Goodbye', to: (n: string) => 'Talk to ' + n, short: 'Talk' };
+export const TALK = { next: 'Next', skip: 'Skip', bye: 'Goodbye', to: (n: string) => 'Talk to ' + n, short: 'Talk', listen: 'Listen to the echo', hear: 'Listen', on: 'Go on', yes: "I'll help", no: 'Not now' };
+/** Those who speak without standing there. */
+export const VOICE = { gaia: ['Gaia', 'The voice of the island'], tell: ['An echo', ''], past: 'Long ago' } as const;
+export const JOURNAL = { chapter: (n: number) => `Chapter ${n}`, kind: (ch: number) => ch > 0 ? 'Main story' : ch < 0 ? 'Your class' : 'Side quest', follow: 'Follow', following: 'Following', none: 'Nothing is waiting for you. People around the island may know something.', past: (n: number) => n ? `Behind you (${n})` : 'Behind you', start: 'What you finish is written down here.', night: 'Wait for nightfall', rest: 'The island, for now', wait: 'The story has come as far as it goes for now.', practice: 'Practice has no story. Your own hero has a journal.' };
 export const SHOP = { of: (n: string) => n.split(' ')[0] + "'s stall", today: 'Only today', always: 'Always here', sold: 'Sold', same: 'No change in your numbers', empty: 'If you wear it', against: (n: string) => `Instead of ${n}`, have: (n: number) => `You have ${n}.`, charm: (lv: number) => `For wild creatures up to level ${lv}.`, stuff: ['For forging and trade.', 'For better forging.', 'For the best pieces.'] };

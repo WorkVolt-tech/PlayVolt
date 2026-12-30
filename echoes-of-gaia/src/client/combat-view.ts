@@ -1,6 +1,6 @@
 // What a player must be able to read in a fight: where an attack will land, and thrown orbs.
 import * as THREE from 'three';
-import type { Biome } from '../sim/atlas.ts'; import type { World } from '../sim/world.ts'; import { SPEC } from '../sim/creatures.ts'; import { canvas, texture } from './art/textures.ts';
+import type { World } from '../sim/world.ts'; import type { Spec } from '../sim/creatures.ts'; import { canvas, texture } from './art/textures.ts';
 const NX = 16, NY = 4, VERT = 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
 // A filled outline that grows until the attack lands. Shape and growth carry the meaning, not just the colour.
 const FRAG = `uniform vec2 size;uniform float k,round,fade;varying vec2 v;void main(){vec2 q=(floor(v*size*24.)+.5)/24.;float edge,fill,mark=0.;
@@ -20,8 +20,8 @@ export class CombatView {
     this.mats = [orb([[7.4, '#2c1c50'], [6.4, '#5a3aa8'], [5, '#4cc8a0'], [3, '#c8ffe4']]), orb([[7.4, '#5a2c10'], [6.4, '#d07820'], [5, '#ffc850'], [3, '#fff4c0']])];
   }
   /** Shows where creature `key` is about to strike. k runs from 0 to 1 when the attack lands. */
-  warn(key: string, kind: Biome, x: number, z: number, dx: number, dz: number, reach: number, k: number) {
-    const s = SPEC[kind], leap = s.shape === 'leap', orb = s.shape === 'orb', r = orb ? 0.34 : s.r; let q = this.zones.get(key);
+  warn(key: string, s: Spec, x: number, z: number, dx: number, dz: number, reach: number, k: number) {
+    const leap = s.shape === 'leap', orb = s.shape === 'orb', r = orb ? 0.34 : s.r; let q = this.zones.get(key);
     if (!q) { q = { at: '', seen: true, mesh: new THREE.Mesh(new THREE.PlaneGeometry(1, 1, NX, NY), new THREE.ShaderMaterial({ uniforms: { size: { value: new THREE.Vector2() }, k: { value: 0 }, round: { value: 0 }, fade: { value: 1 } }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })) }; q.mesh.frustumCulled = false; q.mesh.renderOrder = 2; this.scene.add(q.mesh); this.zones.set(key, q); }
     q.seen = true; const u = q.mesh.material.uniforms, at = [x, z, dx, dz, reach].map(v => v.toFixed(2)).join(); u.k.value = k; u.fade.value = Math.min(1, 0.45 + k); if (at === q.at) return; q.at = at;
     const L = leap ? r * 2 : reach + r, W = r * 2, from = leap ? reach - r : 0, p = q.mesh.geometry.getAttribute('position'), y0 = this.world.level(x, z), ground = this.world.height(x, z); u.size.value.set(L, W); u.round.value = leap ? 1 : 0;

@@ -3,7 +3,7 @@
 import { BTN_MAX, HZ, become, newPlayer, rideLook, type Input, type Player } from '../sim/player.ts';
 import { armOf, lookOf, practiceBuild, type Build } from '../sim/progress.ts'; import { BOLTS, LAG_MAX, Sim, type Change, type Ev } from '../sim/sim.ts';
 import { petHp } from '../sim/kin.ts'; import { KINDS } from '../sim/skills.ts'; import { applySave, readSave, toSave, type Save } from '../sim/save.ts';
-import { LANDMARKS } from '../sim/atlas.ts'; import { World } from '../sim/world.ts';
+import { LANDMARKS } from '../sim/atlas.ts'; import { World } from '../sim/world.ts'; import { blankStory } from '../sim/story.ts';
 import { CAPACITY, HOLD_SECONDS, SNAP_EVERY, START_CLOCK, VIEW, type BoltRow, type DropRow, type EnemyRow, type KneelRow, type MateRow, type Me, type OrbRow, type PeerRow, type Snap, type WildRow } from './protocol.ts';
 const r2 = (n: number) => Math.round(n * 100) / 100;
 interface Seat { id: number; queue: Input[]; last: Input; credit: number; over: number; send: (s: Snap) => void; token: string; ev: Ev[]; nextCommand: number; /** Our character as this client last received it. */ knows: Partial<Player>; /** Tick of the last message, and of the last one in which the player did something. */ heard: number; moved: number }
@@ -24,7 +24,7 @@ export class Room {
     if (id >= CAPACITY) return null;
     const label = cleanName(name), token = old ? opt.resume! : opt.token ?? this.makeToken();
     const p = old?.p ?? (opt.save ? applySave(this.sim.world, id, label, opt.visit ? { ...opt.save, x: NaN, y: NaN } : opt.save) : newPlayer(id, label));
-    if (opt.practice) { this.sim.practice = 40; become(p, practiceBuild()); this.sim.stock(p); p.hp = p.maxHp; p.mp = p.maxMp; p.found = p.ways = (1 << LANDMARKS.length) - 1; }
+    if (opt.practice) { this.sim.practice = 40; p.story = blankStory(); become(p, practiceBuild()); this.sim.stock(p); p.hp = p.maxHp; p.mp = p.maxMp; p.found = p.ways = (1 << LANDMARKS.length) - 1; }
     if (old) this.gone.delete(opt.resume!); else if (opt.save && !opt.visit) this.clock = opt.save.clock;
     p.seq = -1; p.prev = 0; this.sim.players.set(id, p);
     this.seats.set(id, { id, queue: [], last: { seq: -1, mx: 0, my: 0, btn: 0 }, credit: 0, over: 0, send, token, ev: [], nextCommand: 0, knows: {}, heard: this.sim.tick, moved: this.sim.tick });
@@ -93,7 +93,7 @@ export class Room {
     if (mine.b && had) mine.b = Object.fromEntries((Object.keys(me.b) as (keyof Build)[]).filter(k => me.b[k] !== had[k]).map(k => [k, me.b[k]])) as Partial<Build>; s.knows = { ...me };
     // Party members are always included, however far apart, so the map and direction arrows can show them.
     for (const p of this.sim.players.values()) if (p !== me) ps.push([p.id, p.name, r2(p.x), r2(p.y), r2(p.fx), r2(p.fy), p.gait, p.act, p.t, p.combo, p.hp, p.maxHp, Math.round(p.aid), armOf(p.b, p.arm), p.spell, p.b.lv, (p.ward > 0 ? 1 : 0) | (p.air > 0 ? 2 : 0), lookOf(p.b), rideLook(p)]);
-    for (const e of this.sim.enemies.values()) if (Math.hypot(e.x - me.x, e.y - me.y) < VIEW) es.push([e.id, r2(e.x), r2(e.y), r2(e.dx), r2(e.dy), e.mood, e.t, e.hp, e.hit, r2(e.reach), e.lv, (e.burn ? 1 : 0) | (e.slow ? 2 : 0) | (e.root ? 4 : 0) | (e.ice ? 8 : 0) | (e.cut ? 16 : 0) | (e.mark ? 32 : 0) | (e.kin ? 64 : 0)]);
+    for (const e of this.sim.enemies.values()) if (Math.hypot(e.x - me.x, e.y - me.y) < VIEW) { const row: EnemyRow = [e.id, r2(e.x), r2(e.y), r2(e.dx), r2(e.dy), e.mood, e.t, e.hp, e.hit, r2(e.reach), e.lv, (e.burn ? 1 : 0) | (e.slow ? 2 : 0) | (e.root ? 4 : 0) | (e.ice ? 8 : 0) | (e.cut ? 16 : 0) | (e.mark ? 32 : 0) | (e.kin ? 64 : 0) | (e.foe0 >= 0 ? 128 | (e.stamp ? 256 : 0) | KINDS.indexOf(e.kind) << 9 : 0)]; if (e.foe0 >= 0) row.push(e.maxHp); es.push(row); }
     for (const o of this.sim.bolts.values()) if (Math.hypot(o.x - me.x, o.y - me.y) < VIEW) bs.push([o.id, BOLTS.indexOf(o.kind), r2(o.x), r2(o.y), r2(o.vx), r2(o.vy), o.how.el ?? -1]);
     for (const o of this.sim.orbs.values()) if (Math.hypot(o.x - me.x, o.y - me.y) < VIEW) os.push([o.id, r2(o.x), r2(o.y), r2(o.vx), r2(o.vy), o.own < 0 ? 0 : 1]);
     for (const o of this.sim.drops.values()) if (o.own === me.id && Math.hypot(o.x - me.x, o.y - me.y) < VIEW) dr.push([o.id, r2(o.x), r2(o.y), o.item.b, o.item.r]);

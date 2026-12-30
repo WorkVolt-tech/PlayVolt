@@ -94,12 +94,18 @@ function stall(v: number): Sculpt {
   if (v === 4) { const fish = mat('#34607c #6ca4bc #b8dce4 #f4ffff'); for (const [x, y] of [[-18, 2], [-9, -2], [-1, 3]]) { g.next().limb([x - 4, y, 20.4], [x + 4, y + 1, 20.6], 1.4, 3, fish).limb([x - 4, y, 20.4], [x - 7.4, y - 1, 21.6], 1, 2, fish); } g.next().ball([15, 0, 22], 8, iron, 6); g.next().ball([15, 0, 27], 6.6, mat('#a8542c #e08c44 #ffc474'), 1.4); g.next().limb([18, 1, 27], [25, -2, 38], 0.9, 1.1, birch); }
   return g;
 }
+/** Where people pin up what they need done. */
+function board(): Sculpt {
+  const g = new Sculpt(60, 60, 30, 53), wood = mat('#4c2c28 #7c4c34 #a87048 #d09c68'), roof = mat('#3c2430 #6c3c44 #9c5c54'), paper = mat('#c8b890 #ecdcb4 #fff8e0'), pin = mat('#b8302c #f0584c'); for (const x of [-20, 20]) g.next().limb([x, 0, 0], [x, 0, 41], 2.6, 2.3, bark); box(g, -18, 18, -1, 2, 14, 36, wood, 1.8);
+  for (const [x, z, w, h] of [[-10, 28, 4.6, 4], [1, 26, 4, 5.4], [11, 29, 4.4, 3.6], [-9, 18, 4, 3.4], [10, 19, 4.8, 3.8]]) { g.next(); for (let i = -w; i <= w; i++) for (let k = -h; k <= h; k++) g.ball([x + i, 4, z + k], 0.9, paper); for (let k = -h + 2; k < h - 1; k += 2) for (let i = -w + 1; i < w - 1; i++) g.dot([x + i, 5, z + k], '#8c6c54', 1, 1); g.next().ball([x, 5.4, z + h - 0.6], 1.2, pin); }
+  g.next().limb([-23, 1, 38], [0, 1, 46], 3, 3.2, roof).limb([0, 1, 46], [23, 1, 38], 3.2, 3, roof); return g;
+}
 /** Draws every prop into one atlas. */
 export function propAtlas() {
   const W = 1024, H = 512, t = texturePair(W, H), at: Record<string, Box> = {}; let x = 0, y = 0, row = 0;
   const add = (key: string, frames: Sculpt[], outline = true) => { const { w, h } = frames[0]; if (x + w * frames.length > W) { x = 0; y += row; row = 0; } if (y + h > H) throw new Error('prop atlas is full'); at[key] = [x, y, w, h, frames.length]; for (const f of frames) { t.put(f, x, y, outline); x += w; } row = Math.max(row, h); };
   for (const b of BIOMES) for (let v = 0; v < 3; v++) add(`tree-${b}-${v}`, [tree(b, v)]);
-  for (let v = 0; v < 4; v++) add('pillar-' + v, [pillar(v)]); add('waystone', [waystone()]); add('log', [log()]); add('spring', [spring()]); add('anvil', [anvil()]); add('chest', [chest()]); add('pen', [pen()]); for (let v = 0; v < CLOTHS.length; v++) add('stall-' + v, [stall(v)]); add('lantern', [lantern()]); add('fire', [0, 1, 2, 3].map(flame));
+  for (let v = 0; v < 4; v++) add('pillar-' + v, [pillar(v)]); add('waystone', [waystone()]); add('log', [log()]); add('spring', [spring()]); add('anvil', [anvil()]); add('chest', [chest()]); add('pen', [pen()]); add('board', [board()]); for (let v = 0; v < CLOTHS.length; v++) add('stall-' + v, [stall(v)]); add('lantern', [lantern()]); add('fire', [0, 1, 2, 3].map(flame));
   for (let v = 0; v < 4; v++) { add('rock-' + v, [stone(v, false)]); add('ice-' + v, [stone(v, true)]); }
   for (const b of BIOMES) for (let v = 0; v < 2; v++) add(`bush-${b}-${v}`, [clump(b, v)]); for (const b of BIOMES) for (let v = 0; v < 3; v++) add(`detail-${b}-${v}`, [detail(b, v)]);
   for (const b of BIOMES) for (let v = 0; v < 2; v++) { add(`flower-${b}-${v}`, [flowers(b, v)], false); add(`grass-${b}-${v}`, [blades(b, v)], false); }

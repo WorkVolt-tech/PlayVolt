@@ -28,7 +28,7 @@ test('buying: only while talking, only what one can pay, today, and special thin
   const poor = p.mats; p.mats = p.mats.map(() => 0); assert.ok(!buy(1)); p.mats = poor.map(() => MOST); assert.ok(!buy(swap), 'no room'); p.mats = poor; p.x += 5; assert.ok(!buy(1), 'walked off'); p.x -= 5; s.clock += DAY; assert.ok(buy(0, 1), 'new day, new goods');
 });
 test('the story is saved, and broken or older saves start it fresh', () => {
-  const { p } = at(HETTIE); p.story = { met: 5, sold: [3, 49, 50] }; assert.deepEqual(readSave(JSON.parse(JSON.stringify(toSave(p))))!.story, p.story); const old = JSON.parse(JSON.stringify(toSave(p))); old.v = 8; delete old.story; assert.deepEqual(readSave(old)!.story, newStory());
+  const { p } = at(HETTIE); p.story = { ...p.story, met: 5, sold: [3, 49, 50] }; assert.deepEqual(readSave(JSON.parse(JSON.stringify(toSave(p))))!.story, p.story); const old = JSON.parse(JSON.stringify(toSave(p))); old.v = 8; delete old.story; assert.deepEqual(readSave(old)!.story, newStory());
   for (const bad of [null, 4, [], { met: -1 }, { met: 1e12, sold: 'x' }, { met: 1.5, sold: [-1, 0, 'a'] }]) assert.deepEqual(readStory(bad), newStory());
 });
 test('everybody has something to say, and the main six have a word for every class', () => {

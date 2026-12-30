@@ -112,7 +112,7 @@ function billboards(w: World, props: (Prop | Dress)[], kit: Kit) {
   for (const p of props) {
     const t = w.tileAt(p.x, p.y), kind = 'kind' in p ? p.kind : null, tree = kind === 'tree', y = t.level * STEP - (tree ? 0.1 : 0.04);
     const [bx, by, bw, bh, frames] = box['kind' in p ? pictureOf(p, t.biome) : `detail-${t.biome}-${p.detail}`], s = tree ? 0.8 + hash(2, p.x * 9, p.y * 9) * 0.28 : 1, hw = bw / 2 / PX * s, h = bh / PX * s * TALL, b = pos.length / 3, foot = (tree ? 5 : 4) / PX * s * TALL;
-    const f = kind !== 'pillar' && kind !== 'fire' && kind !== 'stall' && hash(8, p.x * 5, p.y * 5) > 0.5 && kind !== 'waystone', u0 = (f ? bx + bw : bx) / W, u1 = (f ? bx : bx + bw) / W;   // half of the plants are mirrored
+    const f = kind !== 'pillar' && kind !== 'fire' && kind !== 'stall' && kind !== 'board' && hash(8, p.x * 5, p.y * 5) > 0.5 && kind !== 'waystone', u0 = (f ? bx + bw : bx) / W, u1 = (f ? bx : bx + bw) / W;   // half of the plants are mirrored
     pos.push(p.x - hw, y + h - foot, p.y, p.x + hw, y + h - foot, p.y, p.x + hw, y - foot, p.y, p.x - hw, y - foot, p.y);
     uv.push(u0, 1 - by / H, u1, 1 - by / H, u1, 1 - (by + bh) / H, u0, 1 - (by + bh) / H);
     const bright = 0.92 + hash(4, p.x * 7, p.y * 7) * 0.14, bend = kind ? SWAY[kind] : 0;

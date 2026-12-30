@@ -26,7 +26,7 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
    - **Classes, all weapons and the skill tree**, asked for by the owner before the co-op test: built and tested on this machine (branch `echoes-of-gaia/classes`, included here).
    - **New class names, class moves and combos, three carried weapons, a tree for each class, creatures that resist**: built and tested on this machine (branch `echoes-of-gaia/signatures`, included here).
 7. **Inventory, equipment and crafting**, widened by the owner with companions and mounts. Approved on 30 December 2026 in three parts, each with an updated preview: (1) visible gear, bag, forge: built and tested on this machine; (2) taming and companions: built and tested on this machine; (3) mounts: built and tested on this machine (branch `echoes-of-gaia/step-7-gear`, included here).
-8. **Quests, NPCs and story.** Approved on 30 December 2026 in three parts, each with an updated preview: (1) villagers, conversations and merchants: built and tested on this machine; (2) quests, the journal and chapter 1: outstanding; (3) chapters 2 to 5, side quests, class quests and task boards: outstanding.
+8. **Quests, NPCs and story.** Approved on 30 December 2026 in three parts, each with an updated preview: (1) villagers, conversations and merchants: built and tested on this machine; (2) quests, the journal and chapter 1: built and tested on this machine; (3) chapters 2 to 5, side quests, class quests and task boards: built and tested on this machine.
 9. and 10. as in the owner's plan. Every mechanic ships in solo and co-op together.
 
 ## What step 2 contains
@@ -173,9 +173,27 @@ Approved by the owner on 30 December 2026.
 - **Five merchants** trade in scraps, amber and starmetal. There is no money. Their pieces suit whoever asks and change every island day (12 minutes). Swapping materials round in a circle always loses.
 - Rules in `src/sim/folk.ts`, `story.ts` and `time.ts`; words in `src/tale/folk.ts`; drawing in `src/client/art/folk.ts`; panels in `src/ui/Talk.tsx`. Save version 9, protocol 8.
 
+### Part 2: quests, the journal and chapter 1
+
+- **Quests are data** in `src/sim/quests.ts` (steps: talk, bring, go, look, beat, do, foe) with their words in `src/tale/quests.ts`, in the same order. Both are saved by place: only append. What a hero has done is in `src/sim/story.ts`, and the server decides every step (`errand`, `advance`, `slain` and `quests` in `src/sim/sim.ts`).
+- **Everyone has their own story.** Fights and places count for all players within 20 paces who are at that step. Conversations, echoes and choices are personal. A friend who is past an elder and helps gets a small reward.
+- **Chapter 1, The Quiet Morning**: five quests, about 25 minutes' worth of experience besides the fights, ending with the elder Thornmantle and the first of four verses.
+- **Elders** are the creatures of a region grown old: twice the size, 9 times the health and 65% more for each further player, a stamp for whoever stays close, helpers at two thirds and one third. They come only for someone who is looking for them.
+- **On screen**: the next step under the health bar, an arrow at the edge, a pin on the map, a gold mark over people with something to say, rings of light for echoes, a health bar for elders, and the journal (N, or the menu). The solo tab "Journey" is now called "Save".
+- Save version stays 9, since older stories are read tolerantly. Protocol 9.
+
+### Part 3: chapters 2 to 5, side quests, class quests and notice boards
+
+- **Chapters 2 to 5**: 16 more main quests (21 in all). Chapters 2, 3 and 4 open together after chapter 1 in any order; chapter 5 needs all three. Words in `src/tale/chapters.ts`.
+- **Four more elders**: Soothorn, Hoarlope, Murkmaw, and the Hush, which changes into the next kind of creature each time it weakens (`shifts` in `FOES`). `TOUGH` and `HURTS` in `src/sim/creatures.ts` balance the kinds.
+- **The last choice** (quest `LAST`): she sings, she rests, or everyone carries the song. It changes the lights around the hero, the journal and what all 13 villagers say, for that hero alone. `song` in `src/client/game.ts`, words in `src/tale/after.ts`.
+- **15 side quests and one quest for each class**, words in `src/tale/errands.ts`.
+- **Notice boards** at six places, three jobs each, new every day and the same for everyone. Jobs follow from day, board and place (`questOf` from `JOBS` up), pay at once, three at a time. The screen is `src/ui/Board.tsx`.
+- Save version stays 9. Protocol 9.
+
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
-- Rules, world, netcode, screen logic and art: 167 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
+- Rules, world, netcode, screen logic and art: 198 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
 - Real Workers runtime, run locally, four WebSocket clients at 60 to 90 ms and at 150 to 210 ms each way: all views agree, 60 ticks a second, seat takeover, away, leave, full room, unknown code and bad messages handled. 16 to 20 KB/s down for each player (24 to 26 before step 6).
 - `tests/lifetime.integration.ts`, same runtime: restart in mid-play, moving a hero between rooms, joining two rooms at once, forged keys, old clients, silence, idling, empty rooms, foreign sites, rate limits and message floods.
 - Two real Chromium browsers: going to a friend, a stalled connection, a hidden page, the switch question, a second tab, an outdated page, and a fall in a real fight with the friend helping them up.
@@ -186,6 +204,8 @@ Approved by the owner on 30 December 2026.
 - `tests/kin.test.ts` and the Chromium `beasts` part: odds, taming, refusal, failing, following, fighting, falling, help by owner and friend, loss, disconnecting, stable limits, forged requests, saving, and the page at five sizes. A bot that stands still while its companion fights takes heavy damage.
 - `tests/mounts.test.ts` and the Chromium `mounts` part: herds, shyness, charms, saddle, speeds, ledges, water, shoving, being thrown, exact prediction while riding under delay, friends seeing the animal, saving, forged requests, keyboard, touch, simulated gamepad (`pad` part) and the page at five sizes.
 - `tests/folk.test.ts` and the Chromium `folk` part: free paths and reachable places at every hour, stalls, prices, forged and late requests, saving, talking by keyboard and touch, and every panel at four sizes.
+- `tests/quests.test.ts` and the Chromium `quests` part: every quest has its words, echoes and elders have room, chapter 1 from first to last word, forged and repeated steps, sharing with friends, broken saves, and the whole loop with real keys. A skilled bot at level 5 without gear beats Thornmantle in 6 to 66 seconds and 30 to 170 hits, except with the spirit lantern, which won 1 of 4.
+- `tests/story.test.ts`: the whole story from first to last word in three chapter orders with all three endings, every side and class quest, boards (reach, limits, forged and late requests, broken saves), and changed greetings. Skilled bots without gear, one level above the elder, 72 fights each: Soothorn 61 won, Hoarlope 54, Murkmaw 68, the Hush 70. Standing still always loses. The board, a job, giving it up and the last choice also ran with real keys in Chromium.
 - Bot fights with ordinary gear win 16 of 16 with every weapon at levels 1, 25 and 50. The best gear adds 11 to 28% health and 27 to 48% damage.
 - Real Chromium (`hero` part): creation at five sizes, refresh before and after choosing, several heroes, erasing one, and the tree by finger, pinch, keyboard and simulated gamepad.
 - One hero frame takes about 1 ms to draw on this machine. A full sheet is 672 frames and about 19 MB, and at most seven or so are kept.
@@ -200,6 +220,8 @@ Approved by the owner on 30 December 2026.
 - A deployed co-op server or the real internet.
 - Rate limits on Cloudflare itself. Locally they are simulated.
 - Screen readers.
+- One full run of 20 parts: 18 passed at once; `keys` and `fight` failed once under load and then passed three times each alone. In `keys` the hero never fights back, so a wild creature on the road can probably send it home.
+- Quests and boards with two real browsers in one room. Sharing is tested in the rules engine only.
 
 ## Outstanding, in order
 
@@ -210,7 +232,8 @@ Approved by the owner on 30 December 2026.
 5. Owner's feel for taming: how often hearts appear, how often charms fail, how much a companion helps.
 6. Owner's feel for mounts: speeds, how often animals are met, how shy the stag is.
 7. Owner's feel for the villagers: looks, voices, prices.
-8. Step 8, parts 2 and 3.
+8. Owner's feel for the story: tone, length of conversations, how hard the five elders are, and whether the endings are visible enough.
+9. Step 9: more regions, dungeons and bosses. Suggest a plan first.
 
 ## Known limits and risks
 
