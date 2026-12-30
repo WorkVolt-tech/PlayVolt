@@ -1,0 +1,10 @@
+.sh-story-authority.sh-mp-panel.sh-auth-card{width:min(100%,900px);height:min(100%,800px);min-height:0;overflow:auto}
+.sh-story-game{display:flex;flex-direction:column;min-height:0;flex:1;gap:6px}
+.sh-story-hud{display:flex;gap:12px;font-size:12px;flex:none}
+.sh-story-hud>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sh-story-hud progress{width:100%;height:8px;accent-color:#b84b59}
+.sh-story-screen{position:relative;background:#151c2c;display:flex;align-items:center;justify-content:center;min-height:80px;flex:1;overflow:hidden}
+.sh-story-screen canvas{width:100%;height:100%;object-fit:contain;min-height:0}
+.sh-story-pause{position:absolute;top:8px;left:50%;transform:translateX(-50%);padding:5px 12px;background:#16111be8;border-radius:5px;white-space:nowrap;font-size:12px}
+.sh-story-game .controller{position:relative;flex:none;touch-action:none}
+@media(orientation:landscape) and (max-height:500px){.sh-story-authority.sh-mp-panel.sh-auth-card{padding:5px 8px;gap:4px}.sh-story-game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.7fr);grid-template-rows:auto minmax(0,1fr)}.sh-story-hud{grid-column:1}.sh-story-screen{grid-column:1;grid-row:2}.sh-story-game .controller{grid-column:2;grid-row:1/3;align-self:center}}

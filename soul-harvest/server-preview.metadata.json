@@ -1,0 +1,52 @@
+{
+  "main_module": "src/server/previewWorker.js",
+  "compatibility_date": "2026-12-01",
+  "bindings": [
+    {
+      "name": "PREVIEW_ENABLED",
+      "type": "plain_text",
+      "text": "false"
+    },
+    {
+      "name": "PREVIEW_ROOMS",
+      "type": "durable_object_namespace",
+      "class_name": "PreviewRoom"
+    },
+    {
+      "name": "PREVIEW_ROOM_CODES",
+      "type": "plain_text",
+      "text": ""
+    },
+    {
+      "name": "PREVIEW_ADMISSION",
+      "type": "ratelimit",
+      "namespace_id": "115001",
+      "simple": {
+        "limit": 12,
+        "period": 60
+      }
+    },
+    {
+      "name": "PREVIEW_STORY_ENABLED",
+      "type": "plain_text",
+      "text": "false"
+    },
+    {
+      "name": "PREVIEW_STORY_MAP",
+      "type": "plain_text",
+      "text": "road1"
+    }
+  ],
+  "migrations": {
+    "new_tag": "preview-v1",
+    "new_sqlite_classes": [
+      "PreviewRoom"
+    ]
+  },
+  "observability": {
+    "enabled": false
+  },
+  "annotations": {
+    "workers/message": "Isolated disabled Soul Harvest authoritative preview"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Soul Harvest — The Crimson Keep",
+  "short_name": "Soul Harvest",
+  "description": "Dark fantasy action RPG",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#09070e",
+  "theme_color": "#09070e",
+  "icons": [
+    {
+      "src": "./soul-harvest-icon.png",
+      "sizes": "1254x1254",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

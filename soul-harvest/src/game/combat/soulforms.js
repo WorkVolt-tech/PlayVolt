@@ -1,0 +1,102 @@
+import {shapeSoulMissiles} from './soulMissileFormRules.js';
+import {formFoesNear,resolveFormEcho,resolveFormShards,resolveFormQuake} from './offensiveEffectRules.js';
+// Soul forms — the class decides how a soul shows itself. The soul still decides WHAT happens (bone spikes,
+import { BASE_ATTR, critChance, critMult, totalAttr } from './attrs.js';
+import { addFx } from './skills.js';
+import { ctx, shake } from '../core/state.js';
+import { addPart, floatTxt, worldToScreen } from '../core/util.js';
+import { glow } from '../entities/enemy.js';
+import { knock, player } from '../entities/player.js';
+import { game } from '../game.js';
+
+// frost, lightning…), the weapon decides HOW a soul weapon delivers it, and the class gives it a FORM:
+//
+//   Gravewarden → HEAVY    souls erupt from the ground: fewer, bigger, slower hits that knock up, stagger and stun,
+//                          with a quake where they land. Dark red / stone. Scales with STR · VIT.
+//   Duskrunner  → SWIFT    souls split into fast seeking shards that crit and leave poison. Violet afterimages.
+//                          Scales with DEX · LUK.
+//   Soulweaver  → SPECTRAL souls become glowing spirit-magic: slow, homing, they pass through foes and pulse again
+//                          a moment later. Cyan runes. Scales with INT · LUK.
+//
+// Applies to the 15 soul skills (projectiles are reshaped; other skills get the class's after-effect), to soul-infused
+// weapons (each payload is reshaped), and to the knight's cast animation. Without a class souls keep their neutral form.
+
+
+import {FORMS,createFormRules,formInfo} from './formRules.js';
+export {FORMS,formInfo} from './formRules.js';
+let prog=null;
+export function bindForms(p){prog=p;}
+// ── projectiles of soul skills ──
+// returns the missiles to actually launch (heavy: fewer & bigger, swift: twins, spectral: one ghostly)
+export function formMissiles(o){
+ return shapeSoulMissiles(o,{cast,quake,critChance,critMult,hitEnemy:(e,d)=>e.hit(d),setPoison:(e,s)=>{e.poison=s;},critText:(e,x)=>floatTxt(e.wx,e.y-46,'CRIT +'+x,'#fff0a0'),later:(ms,fn)=>game.later(ms,fn),echoRing,decorate:decorateSoulMissile});
+}
+export function decorateSoulMissile(projectile,kind,baseDraw){
+ projectile.visualForm=kind;
+ const F=FORMS[kind];
+ switch(kind){
+ case 'heavy': projectile.draw = function () { if (this.delay > 0) return; const sx = worldToScreen(this.wx);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; this.trail.forEach(([x, y], i) => glow(worldToScreen(x), y, F.col, 4 + i, i / this.trail.length * .35)); ctx.restore();
+      ctx.save(); ctx.translate(sx, this.y); ctx.scale(1.5, 1.5); ctx.translate(-sx, -this.y); if (baseDraw) baseDraw.call(this); ctx.restore(); }; break;
+case 'swift': projectile.draw = function () { if (this.delay > 0) return; const sx = worldToScreen(this.wx);
+        ctx.save(); ctx.strokeStyle = F.col; ctx.globalAlpha = .55; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, this.y); ctx.lineTo(sx - this.vx * 3, this.y - this.vy * 3); ctx.stroke(); ctx.restore();
+        ctx.save(); ctx.translate(sx, this.y); ctx.scale(.75, .75); ctx.translate(-sx, -this.y); if (baseDraw) baseDraw.call(this); ctx.restore(); }; break;
+case 'spectral': projectile.draw = function () { if (this.delay > 0) return; const sx = worldToScreen(this.wx);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(sx, this.y, F.col, this.r * 2.4, .55);
+    ctx.strokeStyle = F.col; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(sx, this.y, this.r * 1.6, this.t * .006, this.t * .006 + 4.4); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.globalAlpha *= .7; if (baseDraw) baseDraw.call(this); ctx.restore(); }; break;
+ }
+}
+
+// ── shared pieces ──
+function hit(e, d, col, label) { if (!e || e.dead) return; d = Math.max(1, Math.round(d)); e.hit(d); e.hitFlash = Math.max(e.hitFlash || 0, 90); floatTxt(e.wx, e.y - 34, (label ? label + ' ' : '') + '-' + d, col); }
+const foesNear=(...args)=>formFoesNear(game.enemies,...args);
+// heavy: the ground cracks and throws foes up
+export function quake(x, y, d, R) {
+  const F = FORMS.heavy; shake.t = Math.max(shake.t, 5); addPart(x, y + 8, '#6a4a3a', 10, 5);
+  resolveFormQuake(game.enemies,x,y,d,R,(e,d)=>hit(e,d,F.col),knock);
+  addFx({ t: 0, visualKind:'class_form_quake',visualData:()=>({x,y,R}), update(dt) { this.t += dt; return this.t < 420; },
+    draw() { const k = this.t / 420, sx = worldToScreen(x); ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = F.dark; ctx.lineWidth = 3;
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx, y + 12); for (let i = 1; i <= 4; i++) ctx.lineTo(sx + s * i * R / 4 * Math.min(1, k * 3), y + 12 + (i % 2 ? -3 : 3)); ctx.stroke(); }
+      ctx.fillStyle = F.col; for (const s of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(sx + s * 14 - 5, y + 12); ctx.lineTo(sx + s * 14, y + 12 - 20 * (1 - k)); ctx.lineTo(sx + s * 14 + 5, y + 12); ctx.fill(); } ctx.restore(); } });
+}
+// spectral: a ghostly ring pulses where the soul struck
+export function echoRing(x, y, d, R) {
+  const F = FORMS.spectral;
+  resolveFormEcho(game.enemies,x,y,d,R,(e,d)=>hit(e,d,F.col,'✧'));
+  addFx({ t: 0, visualKind:'class_form_echo',visualData:()=>({x,y,R}), update(dt) { this.t += dt; return this.t < 380; },
+    draw() { const k = this.t / 380, sx = worldToScreen(x); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = F.col; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx, y, 10 + k * R, 0, Math.PI * 2); ctx.stroke(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + k * 2; ctx.fillStyle = F.col; ctx.fillRect(sx + Math.cos(a) * (10 + k * R) - 1.5, y + Math.sin(a) * (10 + k * R) - 1.5, 3, 3); } ctx.restore(); } });
+}
+// swift: shards fly from the struck point to nearby foes
+export function shards(x, y, d, n, skip) {
+  const F = FORMS.swift;
+  resolveFormShards(game.enemies,x,y,d,n,skip,{critChance,critMult,hit:(e,d,crit)=>hit(e,d,crit?'#ffffff':F.col,crit?'CRIT':''),onShard:e=>{for(let i=0;i<=5;i++)addPart(x+(e.wx-x)*i/5,y+(e.y-y)*i/5,F.col,1,.6);}});
+}
+
+// Keep original effect bodies and rendering; form state is independent per fighter.
+export const {formOf,formSpellPow,cast,beginCast,endCast,afterCast,swift,echo,formCrit,formHaste,updateForms,formPayload}=createFormRules({
+ classId:()=>prog?.cls,totalAttr:k=>totalAttr(k),fighter:()=>player,quake,shards,echoRing,
+ later:(...args)=>game.later(...args),text:(...args)=>floatTxt(...args),ghost:g=>player.ghosts.push(g)
+});
+
+// ── how the knight casts, by class ──
+export function formPose(form, k, ease) {
+  const rel = ease(Math.max(0, Math.min(1, (k - .3) / .25))), mix = (a, b) => a + (b - a) * rel, glw = k < .3 ? k / .3 * .5 : 1 - Math.max(0, (k - .7) / .3);
+  if (form === 'heavy') return { a: mix(-2.4, 1.3), reach: 12, hand: 'fist', glow: glw };          // fist raised, then slammed down
+  if (form === 'swift') return { a: mix(2.3, -.15), reach: mix(6, 13), hand: 'point', glow: glw * .7 }; // a fast flick from behind
+  return { a: mix(-.4, -1.35), reach: 12, hand: 'palm', glow: glw };                                // palm lifted to the sky, channelling
+}
+// marks under the knight while casting
+export function drawCastMark(fighter=player) {
+  if (!(fighter.castT > 0) || !FORMS[fighter.castForm]) return;
+  const f = fighter.castForm, F = FORMS[f], sx = worldToScreen(fighter.x), y = fighter.y + 19, k = fighter.castT / 420;
+  ctx.save();
+  if (f === 'spectral') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.5); ctx.strokeStyle = F.col; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(sx, y, 26, 6, 0, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.ellipse(sx, y, 18, 4, 0, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + fighter.animT * .05; ctx.fillStyle = F.col; ctx.fillRect(sx + Math.cos(a) * 22 - 1, y + Math.sin(a) * 5 - 1, 2, 2); } }
+  else if (f === 'heavy') { ctx.globalAlpha = Math.min(1, k * 1.5); ctx.strokeStyle = F.dark; ctx.lineWidth = 2.5; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx + s * 12, y - 2); ctx.lineTo(sx + s * 24, y + 1); ctx.stroke(); } }
+  else { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.5) * .5; glow(sx, fighter.y, F.col, 22, .4); }
+  ctx.restore();
+}
+export const formText = cls => { const f = formInfo(cls); if (!f) return ''; return { heavy: 'Souls take a HEAVY form: they erupt from the ground — bigger, slower hits that knock up and stun (STR · VIT)', swift: 'Souls take a SWIFT form: fast seeking shards that crit and poison (DEX · LUK)', spectral: 'Souls take a SPECTRAL form: glowing spirit-magic that homes in and pulses again (INT · LUK)', reaver: 'Souls take EVERY form in turn: heavy, then swift, then spectral (all attributes)' }[f.id]; };

@@ -1,0 +1,5 @@
+# Weapon soul combat audit
+
+Confirmed issues corrected: per-weapon shot counters; swept and time-normalized travelling axe/knife collision; wall-aware sword/greatsword/spear/axe/knife delivery with ghost exemptions; base freeze/root cooldowns shared with creature weapon effects; boss hard-control exemption; actual HP loss for base soul healing; armor bypass calculated without double penetration; captured class form for travelling melee and ranged soul releases; duplicate explosive impact guard; off-screen culling of new travelling/impact visuals. Ordinary character poses and weapon attack timings unchanged.
+
+Scope: weapon soul delivery, not all active skill, ammunition or marble statuses. Existing class skill and delayed payload damage can still use current equipment attributes; not a full damage snapshot. AoE payload overlap and damage balance still require a separate pass. Segment collision uses centerline for solid walls, expanded rectangular hitboxes for enemies; cannot certify exact per-pixel collision. The regression tests exercise helpers, not actual Phaser gameplay or mobile FPS.

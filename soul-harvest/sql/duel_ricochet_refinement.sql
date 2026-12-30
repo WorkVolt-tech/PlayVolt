@@ -1,0 +1,419 @@
+CREATE OR REPLACE FUNCTION soul_harvest_private.duel_tick(input text DEFAULT 'idle'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare u uuid:=auth.uid();r soul_harvest_private.duel_rooms%rowtype;m soul_harvest_private.duel_matches%rowtype;t timestamptz:=clock_timestamp();dt numeric;h boolean;d integer; hw jsonb;gw jsonb;hc integer;gc integer; step integer; power numeric; reach integer; command text; jump boolean; move text; dash boolean; dash_dt numeric; hpj jsonb;gpj jsonb; shot jsonb; shots jsonb; nx numeric; travel numeric; target_x numeric; target_y numeric; target_dash timestamptz; target_guard timestamptz; from_host boolean; hit boolean; load jsonb; skill jsonb; sid text; slot integer; cost integer; cd integer; effect text; caster_x numeric; caster_y numeric; victim_x numeric; victim_y numeric; canhit boolean; status jsonb; applied jsonb; victim_status jsonb; k text; until_at timestamptz; poison_ticks integer; shot_dt numeric; ny numeric; fraction numeric; old_y numeric; impact_y numeric; impulse numeric; force_dir integer; push_result jsonb; aura jsonb; auras jsonb; aura_kind text; aura_profile jsonb; aura_x numeric; aura_y numeric; aura_next timestamptz; aura_end timestamptz; aura_hit boolean; aura_owner_hp integer; aura_last_hp integer; hazard jsonb; hazards jsonb; hazard_kind text; hazard_x numeric; hazard_radius numeric; hazard_start timestamptz; hazard_end timestamptz; hazard_next timestamptz; hazard_hit boolean; pet jsonb; pets jsonb; pet_kind text; pet_x numeric; pet_y numeric; pet_end timestamptz; pet_next timestamptz; pet_period integer; defense jsonb; ballistic_v numeric; ballistic_g numeric; ballistic_floor numeric; ballistic_land boolean; ballistic_time numeric;
+begin
+ if u is null or coalesce(auth.jwt()->>'is_anonymous','false')='true' then raise exception 'Sign in required';end if;
+ if input is null or input !~ '^(idle|left|right|attack|guard|rematch|jump|jump_left|jump_right|attack_left|attack_right|jump_attack|jump_attack_left|jump_attack_right|dash|dash_left|dash_right|reload|skill1|skill2)$' then raise exception 'Invalid input';end if;
+ command:=input;dash:=command like 'dash%';jump:=command like 'jump%';move:=case when command like '%left' then 'left' when command like '%right' then 'right' else 'idle' end;
+ if command like '%attack%' then input:='attack';elsif jump or dash then input:='idle';end if;
+ perform pg_advisory_xact_lock(812423621);t:=clock_timestamp();
+ select * into r from soul_harvest_private.duel_rooms where host=u or guest=u limit 1;
+ if r.id is null or r.guest is null or not(r.host_ready and r.guest_ready) then return null;end if;
+ h:=r.host=u;
+ insert into soul_harvest_private.duel_matches(room_id) values(r.id) on conflict do nothing;
+ select * into m from soul_harvest_private.duel_matches where room_id=r.id for update;
+ if m.finished and input='rematch' then
+ if h then m.host_rematch:=true;else m.guest_rematch:=true;end if;
+ update soul_harvest_private.duel_matches set host_rematch=m.host_rematch,guest_rematch=m.guest_rematch where room_id=r.id;
+ if m.host_rematch and m.guest_rematch then
+ delete from soul_harvest_private.duel_matches where room_id=r.id;
+ insert into soul_harvest_private.duel_matches(room_id) values(r.id) returning * into m;
+ end if;
+ end if;
+ if input='rematch' then input:='idle';end if;
+ hw:=soul_harvest_private.duel_weapon(r.id,r.host);gw:=soul_harvest_private.duel_weapon(r.id,r.guest);
+ hc:=soul_harvest_private.duel_chain_length(hw->>'type');gc:=soul_harvest_private.duel_chain_length(gw->>'type');
+ hpj:=soul_harvest_private.duel_projectile_profile(hw->>'type');gpj:=soul_harvest_private.duel_projectile_profile(gw->>'type');
+ if m.host_ammo is null then m.host_ammo:=(hpj->>'mag')::integer;end if;
+ if m.guest_ammo is null then m.guest_ammo:=(gpj->>'mag')::integer;end if;
+ if m.host_skills is null then m.host_skills:=soul_harvest_private.duel_soul_loadout(r.host);end if;
+ if m.guest_skills is null then m.guest_skills:=soul_harvest_private.duel_soul_loadout(r.guest);end if;
+ dt:=least(.3,greatest(0,extract(epoch from t-m.updated_at)));
+ if not m.finished and t>=m.starts_at then
+ if t-m.host_seen>interval '15 seconds' and t-m.guest_seen>interval '15 seconds' then m.finished:=true;
+ elsif t-m.host_seen>interval '15 seconds' then m.finished:=true;m.winner:=r.guest;
+ elsif t-m.guest_seen>interval '15 seconds' then m.finished:=true;m.winner:=r.host;
+ else
+ -- Status durations are server-owned; poison uses a bounded fixed tick cadence.
+ for k in select unnest(array['host','guest']) loop
+ status:=case when k='host' then m.host_status else m.guest_status end;
+ poison_ticks:=0;
+ while coalesce((status->>'poison_next')::timestamptz,'infinity'::timestamptz)<=t and (status->>'poison_next')::timestamptz<=(status->>'poison')::timestamptz and poison_ticks<8 loop
+ poison_ticks:=poison_ticks+1;
+ status:=jsonb_set(status,'{poison_next}',to_jsonb((status->>'poison_next')::timestamptz+interval '1 second'));
+ end loop;
+ if soul_harvest_private.duel_status_active(status,'burn',t) and coalesce((status->>'burn_next')::timestamptz,'infinity'::timestamptz)<=t then
+ if k='host' then m.host_hp:=greatest(0,m.host_hp-2);else m.guest_hp:=greatest(0,m.guest_hp-2);end if;
+ status:=status||jsonb_build_object('burn_next',t+interval '1 second');
+ end if;
+ if poison_ticks>0 then
+ if k='host' then m.host_hp:=greatest(0,m.host_hp-poison_ticks*2);else m.guest_hp:=greatest(0,m.guest_hp-poison_ticks*2);end if;
+ end if;
+ for sid in select unnest(array['freeze','root','hex','poison','stagger','resolve','burn']) loop
+ if (status->>sid)::timestamptz<=t then status:=status-sid;if sid='poison' then status:=status-'poison_next';end if;end if;
+ end loop;
+ if k='host' then m.host_status:=status;else m.guest_status:=status;end if;
+ end loop;
+ -- Positive height is above the arena floor. Exact constant-gravity integration.
+ if (m.host_y>0 or m.host_vy>0) and coalesce(m.host_dash_until,'-infinity'::timestamptz)<=t then
+ m.host_y:=greatest(0,m.host_y+m.host_vy*dt-450*dt*dt);m.host_vy:=case when m.host_y=0 then 0 else m.host_vy-900*dt end;
+ end if;
+ if (m.guest_y>0 or m.guest_vy>0) and coalesce(m.guest_dash_until,'-infinity'::timestamptz)<=t then
+ m.guest_y:=greatest(0,m.guest_y+m.guest_vy*dt-450*dt*dt);m.guest_vy:=case when m.guest_y=0 then 0 else m.guest_vy-900*dt end;
+ end if;
+ if h then
+ if jump and not ((soul_harvest_private.duel_status_active(m.host_status,'freeze',t) or soul_harvest_private.duel_status_active(m.host_status,'stone',t)) or soul_harvest_private.duel_status_active(m.host_status,'stagger',t)) and not soul_harvest_private.duel_status_active(m.host_status,'root',t) and not m.host_jump_held and m.host_y=0 and m.host_vy=0 then m.host_vy:=360;end if;m.host_jump_held:=jump;
+ else
+ if jump and not ((soul_harvest_private.duel_status_active(m.guest_status,'freeze',t) or soul_harvest_private.duel_status_active(m.guest_status,'stone',t)) or soul_harvest_private.duel_status_active(m.guest_status,'stagger',t)) and not soul_harvest_private.duel_status_active(m.guest_status,'root',t) and not m.guest_jump_held and m.guest_y=0 and m.guest_vy=0 then m.guest_vy:=360;end if;m.guest_jump_held:=jump;
+ end if;
+ dash_dt:=greatest(0,least(dt,extract(epoch from coalesce(m.host_dash_until,m.updated_at)-greatest(m.updated_at,t-dt*interval '1 second'))));
+ m.host_x:=greatest(24,least(576,m.host_x+ m.host_knock_v*dt+ m.host_dash_dir*520*dash_dt+case when ((soul_harvest_private.duel_status_active(m.host_status,'freeze',t) or soul_harvest_private.duel_status_active(m.host_status,'stone',t)) or soul_harvest_private.duel_status_active(m.host_status,'stagger',t)) or soul_harvest_private.duel_status_active(m.host_status,'root',t) then 0 else case m.host_input when 'left' then -180*(dt-dash_dt) when 'right' then 180*(dt-dash_dt) else 0 end end));
+ dash_dt:=greatest(0,least(dt,extract(epoch from coalesce(m.guest_dash_until,m.updated_at)-greatest(m.updated_at,t-dt*interval '1 second'))));
+ m.guest_x:=greatest(24,least(576,m.guest_x+ m.guest_knock_v*dt+ m.guest_dash_dir*520*dash_dt+case when ((soul_harvest_private.duel_status_active(m.guest_status,'freeze',t) or soul_harvest_private.duel_status_active(m.guest_status,'stone',t)) or soul_harvest_private.duel_status_active(m.guest_status,'stagger',t)) or soul_harvest_private.duel_status_active(m.guest_status,'root',t) then 0 else case m.guest_input when 'left' then -180*(dt-dash_dt) when 'right' then 180*(dt-dash_dt) else 0 end end));
+ m.host_knock_v:=sign(m.host_knock_v)*greatest(0,abs(m.host_knock_v)-1400*dt);if m.host_x in (24,576) then m.host_knock_v:=0;end if;
+ if m.host_y=0 and m.host_vy=0 then m.host_air_dash:=false;end if;
+ m.guest_knock_v:=sign(m.guest_knock_v)*greatest(0,abs(m.guest_knock_v)-1400*dt);if m.guest_x in (24,576) then m.guest_knock_v:=0;end if;
+ if m.guest_y=0 and m.guest_vy=0 then m.guest_air_dash:=false;end if;
+ if h then
+ if dash and not ((soul_harvest_private.duel_status_active(m.host_status,'freeze',t) or soul_harvest_private.duel_status_active(m.host_status,'stone',t)) or soul_harvest_private.duel_status_active(m.host_status,'stagger',t)) and not soul_harvest_private.duel_status_active(m.host_status,'root',t) and not m.host_dash_held and coalesce(m.host_dash_cd,'-infinity'::timestamptz)<=t and not m.host_air_dash then
+ m.host_dash_dir:=case move when 'left' then -1 when 'right' then 1 else case when m.guest_x>=m.host_x then 1 else -1 end end;
+ m.host_dash_until:=t+interval '220 milliseconds';m.host_dash_cd:=t+interval '1300 milliseconds';m.host_air_dash:=m.host_y>0 or m.host_vy<>0;
+ if m.host_air_dash then m.host_vy:=0;end if;
+ m.host_guard_until:=null;
+ end if;m.host_dash_held:=dash;
+ else
+ if dash and not ((soul_harvest_private.duel_status_active(m.guest_status,'freeze',t) or soul_harvest_private.duel_status_active(m.guest_status,'stone',t)) or soul_harvest_private.duel_status_active(m.guest_status,'stagger',t)) and not soul_harvest_private.duel_status_active(m.guest_status,'root',t) and not m.guest_dash_held and coalesce(m.guest_dash_cd,'-infinity'::timestamptz)<=t and not m.guest_air_dash then
+ m.guest_dash_dir:=case move when 'left' then -1 when 'right' then 1 else case when m.host_x>=m.guest_x then 1 else -1 end end;
+ m.guest_dash_until:=t+interval '220 milliseconds';m.guest_dash_cd:=t+interval '1300 milliseconds';m.guest_air_dash:=m.guest_y>0 or m.guest_vy<>0;
+ if m.guest_air_dash then m.guest_vy:=0;end if;
+ m.guest_guard_until:=null;
+ end if;m.guest_dash_held:=dash;
+ end if;
+ if m.host_reload_until<=t then m.host_ammo:=(hpj->>'mag')::integer;m.host_reload_until:=null;end if;
+ if m.guest_reload_until<=t then m.guest_ammo:=(gpj->>'mag')::integer;m.guest_reload_until:=null;end if;
+ if h and hpj is not null and (input='reload' or m.host_ammo=0) and m.host_ammo<(hpj->>'mag')::integer and m.host_reload_until is null then m.host_reload_until:=t+(hpj->>'reload')::integer*interval '1 millisecond';end if;
+ if not h and gpj is not null and (input='reload' or m.guest_ammo=0) and m.guest_ammo<(gpj->>'mag')::integer and m.guest_reload_until is null then m.guest_reload_until:=t+(gpj->>'reload')::integer*interval '1 millisecond';end if;
+ shots:='[]'::jsonb;
+ for shot in select value from jsonb_array_elements(m.projectiles) loop
+ from_host:=(shot->>'host')::boolean;
+ if coalesce((shot->>'launch')::timestamptz,t)<=t then
+ shot_dt:=greatest(0,least(dt,extract(epoch from t-coalesce((shot->>'launch')::timestamptz,m.updated_at))));
+ else shots:=shots||jsonb_build_array(shot);continue;end if;
+ travel:=least((shot->>'remaining')::numeric,(shot->>'speed')::numeric*shot_dt);
+ old_y:=(shot->>'y')::numeric;
+ ballistic_land:=false;
+ ny:=old_y+coalesce((shot->>'vy')::numeric,0)*shot_dt;
+ target_x:=case when from_host then m.guest_x else m.host_x end;
+ target_y:=case when from_host then m.guest_y else m.host_y end;
+ if shot->>'kind'='soul_gyro' and not (shot ? 'ricochets') then shot:=shot||jsonb_build_object('ricochets',0,'damage',3);end if;
+ if shot->>'kind'='soul_gear' and not (shot ? 'ballistic') then shot:=shot||jsonb_build_object('remaining',greatest(650,(shot->>'remaining')::numeric)); travel:=least((shot->>'remaining')::numeric,(shot->>'speed')::numeric*shot_dt);end if;
+ shot:=soul_harvest_private.duel_steer_projectile(shot,target_x,target_y,shot_dt);
+ if shot ? 'heading' then
+ nx:=(shot->>'x')::numeric+travel*cos((shot->>'heading')::double precision);
+ ny:=old_y+travel*sin((shot->>'heading')::double precision);
+ else nx:=(shot->>'x')::numeric+travel*(shot->>'dir')::integer;end if;
+ -- Ballistic souls: launch once, integrate gravity, and resolve a ground crossing.
+ if shot->>'kind' in ('soul_gear','soul_rot') then
+ ballistic_g:=case when shot->>'kind'='soul_gear' then 780 else 920 end;
+ ballistic_floor:=0;
+ ballistic_v:=case when not (shot ? 'ballistic') then case when shot->>'kind'='soul_gear' then 175+coalesce((shot->>'vy')::numeric,0) else 290 end else coalesce((shot->>'vy')::numeric,0) end;
+ ny:=old_y+ballistic_v*shot_dt-ballistic_g*shot_dt*shot_dt/2;
+ if shot_dt>0 and ny<=ballistic_floor then
+ ballistic_time:=least(shot_dt,greatest(0,(ballistic_v+sqrt(greatest(0,ballistic_v*ballistic_v+2*ballistic_g*greatest(0,old_y-ballistic_floor))))/ballistic_g));
+ if shot->>'kind'='soul_gear' and coalesce((shot->>'bounces')::integer,0)<2 then
+ ballistic_v:=greatest(105,abs(ballistic_v-ballistic_g*ballistic_time)*.65);
+ ny:=greatest(0,ballistic_v*(shot_dt-ballistic_time)-ballistic_g*(shot_dt-ballistic_time)^2/2);
+ shot:=shot||jsonb_build_object('ballistic',true,'bounces',coalesce((shot->>'bounces')::integer,0)+1,'vy',ballistic_v-ballistic_g*(shot_dt-ballistic_time));
+ else
+ ballistic_land:=true;ny:=0;travel:=least(travel,(shot->>'speed')::numeric*ballistic_time);nx:=(shot->>'x')::numeric+travel*(shot->>'dir')::integer;
+ end if;
+ else shot:=shot||jsonb_build_object('ballistic',true,'vy',ballistic_v-ballistic_g*shot_dt);end if;
+ end if;
+ target_dash:=case when from_host then greatest(m.guest_dash_until,m.guest_ward_until) else greatest(m.host_dash_until,m.host_ward_until) end;
+ target_guard:=case when from_host then m.guest_guard_until else m.host_guard_until end;
+ fraction:=case when nx=(shot->>'x')::numeric then 0 else greatest(0,least(1,(target_x-(shot->>'x')::numeric)/(nx-(shot->>'x')::numeric))) end;
+ impact_y:=old_y+(ny-old_y)*fraction;
+ hit:=shot_dt>0 and target_x between least(nx,(shot->>'x')::numeric)-14 and greatest(nx,(shot->>'x')::numeric)+14 and abs(target_y-impact_y)<=25;
+ -- A cog can pass through an opponent once; subsequent frames cannot repeat that hit.
+ if shot->>'kind'='soul_gear' and coalesce((shot->>'pierced')::boolean,false) then hit:=false;end if;
+ victim_status:=case when from_host then m.guest_status else m.host_status end;
+ if hit and coalesce(target_dash,'-infinity'::timestamptz)<=t then
+ d:=greatest(1,round((shot->>'damage')::integer*case when target_guard>t then .25 else 1 end*soul_harvest_private.duel_status_multiplier(victim_status,t)));
+ defense:=soul_harvest_private.duel_defend(case when from_host then m.guest_status else m.host_status end,d,t);
+ if from_host then m.guest_status:=defense->'status';m.host_hp:=greatest(0,m.host_hp-(defense->>'reflect')::integer);else m.host_status:=defense->'status';m.guest_hp:=greatest(0,m.guest_hp-(defense->>'reflect')::integer);end if;
+ d:=(defense->>'damage')::integer;
+ if from_host then m.guest_hp:=greatest(0,m.guest_hp-d);else m.host_hp:=greatest(0,m.host_hp-d);end if;
+ if d=0 then continue;end if;
+ if left(shot->>'kind',5)='soul_' and coalesce(target_guard,'-infinity'::timestamptz)<=t then
+ applied:=soul_harvest_private.duel_apply_status(defense->'status',case when shot->>'kind'='soul_fusion_tempest' and shot->>'element'='fire' then 'fusion_fire' else substr(shot->>'kind',6) end,t);
+ if shot->>'kind'='soul_fusion_tempest' and shot->>'element'='fire' then
+ if not soul_harvest_private.duel_status_active(applied,'burn',t) then applied:=applied||jsonb_build_object('burn_next',t+interval '1 second');end if;
+ applied:=applied||jsonb_build_object('burn',t+interval '3 seconds');
+ end if;
+ if from_host then m.guest_status:=applied;else m.host_status:=applied;end if;
+ end if;
+ if from_host then push_result:=soul_harvest_private.duel_force(m.guest_status,shot->>'kind',(shot->>'dir')::integer,coalesce(target_guard>t,false),t);
+ if (push_result->>'velocity')::numeric<>0 then
+ m.guest_knock_v:=(push_result->>'velocity')::numeric;m.guest_status:=push_result->'status';
+ if soul_harvest_private.duel_status_active(m.guest_status,'stagger',t) then m.guest_combo:=0;m.guest_chain_until:=null;m.guest_attack_at:=null;m.guest_input:='idle';end if;
+ end if; else push_result:=soul_harvest_private.duel_force(m.host_status,shot->>'kind',(shot->>'dir')::integer,coalesce(target_guard>t,false),t);
+ if (push_result->>'velocity')::numeric<>0 then
+ m.host_knock_v:=(push_result->>'velocity')::numeric;m.host_status:=push_result->'status';
+ if soul_harvest_private.duel_status_active(m.host_status,'stagger',t) then m.host_combo:=0;m.host_chain_until:=null;m.host_attack_at:=null;m.host_input:='idle';end if;
+ end if; end if;
+ if shot->>'kind' in ('soul_venom','soul_rot') then
+ m.hazards:=m.hazards||soul_harvest_private.duel_make_hazards(substr(shot->>'kind',6),from_host,0,greatest(24,least(576,nx)),1,t);
+ end if;
+ m.impact:=jsonb_build_object('id',shot->>'id','x',target_x,'y',target_y,'kind',shot->>'kind','at',t);
+ if shot->>'kind'='soul_gear' and not ballistic_land and travel<(shot->>'remaining')::numeric and nx between 0 and 600 then
+ shots:=shots||jsonb_build_array(shot||jsonb_build_object('pierced',true,'x',nx,'y',ny,'remaining',(shot->>'remaining')::numeric-travel));
+ elsif shot->>'kind'='soul_gyro' and coalesce((shot->>'ricochets')::integer,0)<5 then
+ -- A duel has only one enemy: retreat briefly, then seek that enemy again. Split the original damage across contacts.
+ force_dir:=case when target_x<300 then 1 else -1 end;
+ shots:=shots||jsonb_build_array(shot||jsonb_build_object('ricochets',coalesce((shot->>'ricochets')::integer,0)+1,'x',greatest(24,least(576,target_x+force_dir*55)),'y',target_y+12,'dir',-force_dir,'heading',case when force_dir=1 then pi() else 0 end,'vy',0,'remaining',150,'damage',case when coalesce((shot->>'ricochets')::integer,0)=4 then 2 else 3 end,'launch',t+interval '220 milliseconds'));
+ end if;
+ elsif not ballistic_land and travel<(shot->>'remaining')::numeric and nx between 0 and 600 and ny between -25 and 150 then
+ shots:=shots||jsonb_build_array(shot||jsonb_build_object('x',nx,'y',ny,'remaining',(shot->>'remaining')::numeric-travel));
+ else if shot->>'kind' in ('soul_venom','soul_rot') then
+ m.hazards:=m.hazards||soul_harvest_private.duel_make_hazards(substr(shot->>'kind',6),from_host,0,greatest(24,least(576,nx)),1,t);
+ end if;
+ end if;
+ end loop;
+ m.projectiles:=shots;
+ -- Persistent effects are match-local and advance only on the authoritative clock.
+ auras:='[]'::jsonb;
+ for aura in select value from jsonb_array_elements(m.auras) loop
+ aura_kind:=aura->>'skill';from_host:=(aura->>'host')::boolean;
+ aura_profile:=soul_harvest_private.duel_aura_profile(aura_kind);
+ aura_end:=(aura->>'end')::timestamptz;aura_next:=(aura->>'next')::timestamptz;
+ if aura_profile is null then continue;end if;
+ aura_x:=case when aura_kind in ('void','fusion_eclipse') then (aura->>'x')::numeric when from_host then m.host_x else m.guest_x end;
+ aura_y:=case when aura_kind in ('void','fusion_eclipse') then (aura->>'y')::numeric when from_host then m.host_y else m.guest_y end;
+ target_x:=case when from_host then m.guest_x else m.host_x end;target_y:=case when from_host then m.guest_y else m.host_y end;
+ target_dash:=case when from_host then greatest(m.guest_dash_until,m.guest_ward_until) else greatest(m.host_dash_until,m.host_ward_until) end;
+ target_guard:=case when from_host then m.guest_guard_until else m.host_guard_until end;
+ aura_hit:=abs(target_x-aura_x)<=(aura_profile->>'radius')::numeric and abs(target_y-aura_y)<=45 and coalesce(target_dash,'-infinity'::timestamptz)<=t;
+ if aura_kind in ('void','fusion_eclipse') and t<aura_end and aura_hit then
+ impulse:=sign(aura_x-target_x)*least(abs(aura_x-target_x),95*dt)*case when target_guard>t then .25 else 1 end;
+ if from_host then m.guest_x:=greatest(24,least(576,m.guest_x+impulse));else m.host_x:=greatest(24,least(576,m.host_x+impulse));end if;
+ end if;
+ if aura_next<=t and aura_next<=aura_end and m.host_hp>0 and m.guest_hp>0 then
+ -- At most one pulse per update; no catch-up burst following a disconnect.
+ d:=0;
+ if aura_kind='aegis' then
+ aura_owner_hp:=case when from_host then m.host_hp else m.guest_hp end;
+ aura_last_hp:=coalesce((aura->>'lastHp')::integer,aura_owner_hp);
+ -- Aegis retaliation is now calculated on incoming hits.
+ if from_host then m.host_hp:=least(100,m.host_hp+4);aura_owner_hp:=m.host_hp;else m.guest_hp:=least(100,m.guest_hp+4);aura_owner_hp:=m.guest_hp;end if;
+ aura:=aura||jsonb_build_object('lastHp',aura_owner_hp);
+ elsif aura_kind in ('void','fusion_eclipse') then
+ if aura_hit then d:=(aura_profile->>'damage')::integer;end if;
+ elsif aura_hit and (aura_kind<>'rimeshroud' or not coalesce((aura->>'spent')::boolean,false)) then
+ d:=(aura_profile->>'damage')::integer;
+ if aura_kind='rimeshroud' then aura:=aura||jsonb_build_object('spent',true);end if;
+ end if;
+ if d>0 then
+ victim_status:=case when from_host then m.guest_status else m.host_status end;
+ d:=greatest(1,round(d*case when target_guard>t then .25 else 1 end*soul_harvest_private.duel_status_multiplier(victim_status,t)));
+ defense:=soul_harvest_private.duel_defend(case when from_host then m.guest_status else m.host_status end,d,t);
+ if from_host then m.guest_status:=defense->'status';m.host_hp:=greatest(0,m.host_hp-(defense->>'reflect')::integer);else m.host_status:=defense->'status';m.guest_hp:=greatest(0,m.guest_hp-(defense->>'reflect')::integer);end if;
+ d:=(defense->>'damage')::integer;
+ victim_status:=defense->'status';
+ if d>0 and coalesce(target_guard,'-infinity'::timestamptz)<=t then
+ if aura_kind='plague' then victim_status:=soul_harvest_private.duel_apply_status(victim_status,'plague',t);
+ elsif aura_kind='bramble' then victim_status:=soul_harvest_private.duel_apply_status(victim_status,'thorn',t);
+ elsif aura_kind='rimeshroud' then victim_status:=soul_harvest_private.duel_apply_status(victim_status,'ice',t);end if;
+ end if;
+ if from_host then m.guest_status:=victim_status;else m.host_status:=victim_status;end if;
+
+ 
+ if from_host then m.guest_hp:=greatest(0,m.guest_hp-d);else m.host_hp:=greatest(0,m.host_hp-d);end if;
+ m.impact:=jsonb_build_object('id',gen_random_uuid(),'x',target_x,'y',target_y,'kind','soul_'||aura_kind,'at',t);
+ end if;
+ aura:=aura||jsonb_build_object('next',greatest(aura_next+(aura_profile->>'period')::integer*interval '1 millisecond',t+interval '1 millisecond'));
+ end if;
+ if t<aura_end then auras:=auras||jsonb_build_array(aura||jsonb_build_object('x',aura_x,'y',aura_y));end if;
+ end loop;
+ m.auras:=auras;
+ hazards:='[]'::jsonb;
+ for hazard in select value from jsonb_array_elements(m.hazards) loop
+ hazard_kind:=hazard->>'skill';from_host:=(hazard->>'host')::boolean;
+ hazard_x:=(hazard->>'x')::numeric;hazard_radius:=(hazard->>'radius')::numeric;
+ hazard_start:=(hazard->>'start')::timestamptz;hazard_end:=(hazard->>'end')::timestamptz;hazard_next:=(hazard->>'next')::timestamptz;
+ target_x:=case when from_host then m.guest_x else m.host_x end;target_y:=case when from_host then m.guest_y else m.host_y end;
+ target_dash:=case when from_host then greatest(m.guest_dash_until,m.guest_ward_until) else greatest(m.host_dash_until,m.host_ward_until) end;
+ target_guard:=case when from_host then m.guest_guard_until else m.host_guard_until end;
+ hazard_hit:=abs(target_x-hazard_x)<=hazard_radius and target_y<=case when hazard_kind='rot' then 42 else 20 end and coalesce(target_dash,'-infinity'::timestamptz)<=t;
+ if t>=hazard_start and t>=hazard_next and t<=hazard_end and m.host_hp>0 and m.guest_hp>0 and hazard_hit then
+ victim_status:=case when from_host then m.guest_status else m.host_status end;
+ d:=greatest(1,round((hazard->>'damage')::integer*case when target_guard>t then .25 else 1 end*soul_harvest_private.duel_status_multiplier(victim_status,t)));
+ defense:=soul_harvest_private.duel_defend(case when from_host then m.guest_status else m.host_status end,d,t);
+ if from_host then m.guest_status:=defense->'status';m.host_hp:=greatest(0,m.host_hp-(defense->>'reflect')::integer);else m.host_status:=defense->'status';m.guest_hp:=greatest(0,m.guest_hp-(defense->>'reflect')::integer);end if;
+ d:=(defense->>'damage')::integer;
+ victim_status:=defense->'status';
+ if d>0 and coalesce(target_guard,'-infinity'::timestamptz)<=t then
+ victim_status:=soul_harvest_private.duel_apply_status(victim_status,case when hazard_kind in ('venom','rot') then 'venom' when hazard_kind='avalanche' then 'ice' when hazard_kind='briar' then 'thorn' else hazard_kind end,t);
+ if hazard_kind='tinker' then
+ if from_host then m.guest_vy:=greatest(m.guest_vy,260);else m.host_vy:=greatest(m.host_vy,260);end if;
+ end if;end if;
+ if from_host then m.guest_status:=victim_status;else m.host_status:=victim_status;end if;
+
+ 
+ if from_host then m.guest_hp:=greatest(0,m.guest_hp-d);else m.host_hp:=greatest(0,m.host_hp-d);end if;
+ m.impact:=jsonb_build_object('id',gen_random_uuid(),'x',target_x,'y',target_y,'kind','soul_'||hazard_kind,'at',t);
+ if hazard_kind not in ('venom','rot') then continue;end if;
+ hazard:=hazard||jsonb_build_object('next',t+interval '750 milliseconds');
+ end if;
+ if t<hazard_end then hazards:=hazards||jsonb_build_array(hazard);end if;
+ end loop;
+ m.hazards:=hazards;
+ pets:='[]'::jsonb;
+ for pet in select value from jsonb_array_elements(m.summons) loop
+ pet_kind:=pet->>'skill';from_host:=(pet->>'host')::boolean;
+ pet_end:=(pet->>'end')::timestamptz;pet_next:=(pet->>'next')::timestamptz;
+ if t>=pet_end then continue;end if;
+ pet_x:=case when pet_kind='tesla' then (pet->>'x')::numeric else greatest(24,least(576,(case when from_host then m.host_x else m.guest_x end)-24)) end;
+ pet_y:=case when pet_kind='tesla' then 0 else (case when from_host then m.host_y else m.guest_y end)+20 end;
+ target_x:=case when from_host then m.guest_x else m.host_x end;target_y:=case when from_host then m.guest_y else m.host_y end;
+ if t>=pet_next and m.host_hp>0 and m.guest_hp>0 then
+ pet_period:=case when pet_kind='tesla' then 600 else 850 end;
+ if abs(target_x-pet_x)<=(case when pet_kind='tesla' then 250 else 300 end) and abs(target_y-pet_y)<=100 then
+ m.projectiles:=m.projectiles||jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'host',from_host,'x',pet_x,'y',pet_y,'dir',case when target_x>=pet_x then 1 else -1 end,'speed',case when pet_kind='tesla' then 700 else 350 end,'vy',greatest(-200,least(200,(target_y-pet_y)*2)),'remaining',300,'damage',case when pet_kind='tesla' then 3 else 4 end,'kind','soul_'||pet_kind,'launch',t));
+ end if;
+ pet:=pet||jsonb_build_object('next',t+pet_period*interval '1 millisecond');
+ end if;
+ pets:=pets||jsonb_build_array(pet||jsonb_build_object('x',pet_x,'y',pet_y));
+ end loop;
+ m.summons:=pets;
+ if soul_harvest_private.duel_status_active(case when h then m.host_status else m.guest_status end,'stone',t) or soul_harvest_private.duel_status_active(case when h then m.host_status else m.guest_status end,'freeze',t) or soul_harvest_private.duel_status_active(case when h then m.host_status else m.guest_status end,'stagger',t) then input:='idle';move:='idle';end if;
+ if m.host_hp=0 or m.guest_hp=0 then input:='idle';end if;
+ m.host_mp:=least(60,m.host_mp+dt*3);m.guest_mp:=least(60,m.guest_mp+dt*3);
+ if input in ('skill1','skill2') and (case when h then coalesce(m.host_dash_until,'-infinity'::timestamptz)<=t else coalesce(m.guest_dash_until,'-infinity'::timestamptz)<=t end) then
+ slot:=case input when 'skill1' then 0 else 1 end;load:=case when h then m.host_skills else m.guest_skills end;sid:=load->>slot;
+ skill:=soul_harvest_private.duel_soul_profile(sid);
+ if skill is not null then
+ cost:=(skill->>'mp')::integer;cd:=(skill->>'cd')::integer;effect:=skill->>'effect';
+ if (case when h then m.host_mp>=cost and coalesce((m.host_skill_cd->>sid)::timestamptz,'-infinity'::timestamptz)<=t else m.guest_mp>=cost and coalesce((m.guest_skill_cd->>sid)::timestamptz,'-infinity'::timestamptz)<=t end) then
+ caster_x:=case when h then m.host_x else m.guest_x end;caster_y:=case when h then m.host_y else m.guest_y end;
+ victim_x:=case when h then m.guest_x else m.host_x end;victim_y:=case when h then m.guest_y else m.host_y end;
+ canhit:=abs(caster_x-victim_x)<=(skill->>'reach')::integer and abs(caster_y-victim_y)<=65 and (case when h then coalesce(m.guest_dash_until,'-infinity'::timestamptz)<=t and coalesce(m.guest_ward_until,'-infinity'::timestamptz)<=t else coalesce(m.host_dash_until,'-infinity'::timestamptz)<=t and coalesce(m.host_ward_until,'-infinity'::timestamptz)<=t end);
+ if h then m.host_mp:=m.host_mp-cost;m.host_skill_cd:=m.host_skill_cd||jsonb_build_object(sid,t+cd*interval '1 millisecond');else m.guest_mp:=m.guest_mp-cost;m.guest_skill_cd:=m.guest_skill_cd||jsonb_build_object(sid,t+cd*interval '1 millisecond');end if;
+ aura_profile:=soul_harvest_private.duel_aura_profile(sid);
+ if sid='fusion_tempest' then
+ m.projectiles:=m.projectiles||soul_harvest_private.duel_fusion_volley(sid,skill,h,caster_x,caster_y,case when victim_x>=caster_x then 1 else -1 end,t);effect:='projectile';
+ elsif sid='fusion_storm' then
+ m.hazards:=m.hazards||soul_harvest_private.duel_fusion_hazards(h,caster_x,case when victim_x>=caster_x then 1 else -1 end,t);effect:='hazard';
+ elsif sid='brass' then
+ if h then m.host_status:=m.host_status||jsonb_build_object('brass',t+interval '8 seconds','brass_hits',3);else m.guest_status:=m.guest_status||jsonb_build_object('brass',t+interval '8 seconds','brass_hits',3);end if;effect:='shield';
+ elsif sid='statue' then
+ if h then m.host_ward_until:=greatest(m.host_ward_until,t+interval '1200 milliseconds');m.host_status:=m.host_status||jsonb_build_object('stone',t+interval '1200 milliseconds');m.host_input:='idle';else m.guest_ward_until:=greatest(m.guest_ward_until,t+interval '1200 milliseconds');m.guest_status:=m.guest_status||jsonb_build_object('stone',t+interval '1200 milliseconds');m.guest_input:='idle';end if;
+ m.hazards:=m.hazards||jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'skill','statue','host',h,'x',caster_x,'radius',100,'damage',18,'created',t,'start',t+interval '1200 milliseconds','end',t+interval '1550 milliseconds','next',t+interval '1200 milliseconds'));effect:='hazard';
+ elsif sid in ('tesla','caller') then
+ m.summons:=m.summons||jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'skill',sid,'host',h,'x',caster_x,'y',case when sid='tesla' then 0 else caster_y+20 end,'start',t,'end',t+interval '6 seconds','next',t+interval '600 milliseconds'));effect:='summon';
+ elsif sid in ('bat','frostwing','voidbat','gyro') then
+ m.projectiles:=m.projectiles||soul_harvest_private.duel_bat_volley(sid,skill,h,caster_x,caster_y,case when victim_x>=caster_x then 1 else -1 end,t);effect:='projectile';
+ elsif sid in ('tinker','briar','echo_scribe','avalanche') then
+ m.hazards:=m.hazards||soul_harvest_private.duel_make_hazards(sid,h,caster_x,victim_x,case when victim_x>=caster_x then 1 else -1 end,t);effect:='hazard';
+ elsif aura_profile is not null then
+ aura_end:=t+(aura_profile->>'duration')::integer*interval '1 millisecond';
+ aura_x:=case when sid in ('void','fusion_eclipse') then greatest(24,least(576,caster_x+case when victim_x>=caster_x then 1 else -1 end*least(160,abs(victim_x-caster_x)))) else caster_x end;
+ aura_y:=case when sid in ('void','fusion_eclipse') then victim_y else caster_y end;
+ m.auras:=m.auras||jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'skill',sid,'host',h,'x',aura_x,'y',aura_y,'radius',aura_profile->'radius','start',t,'end',aura_end,'next',case when sid in ('void','fusion_eclipse') then aura_end else t+(aura_profile->>'period')::integer*interval '1 millisecond' end,'lastHp',case when h then m.host_hp else m.guest_hp end));
+ if sid='aegis' then if h then m.host_status:=m.host_status||jsonb_build_object('aegis',aura_end);else m.guest_status:=m.guest_status||jsonb_build_object('aegis',aura_end);end if;end if;
+ if sid='rimeshroud' then if h then m.host_ward_until:=greatest(m.host_ward_until,aura_end);else m.guest_ward_until:=greatest(m.guest_ward_until,aura_end);end if;end if;
+ effect:='aura';
+ elsif effect='ward' then
+ if h then m.host_ward_until:=greatest(m.host_ward_until,t+case when sid='ghost' then interval '2500 milliseconds' else interval '1200 milliseconds' end);else m.guest_ward_until:=greatest(m.guest_ward_until,t+case when sid='ghost' then interval '2500 milliseconds' else interval '1200 milliseconds' end);end if;
+ elsif effect='heal' then
+ if h then m.host_hp:=least(100,m.host_hp+10);else m.guest_hp:=least(100,m.guest_hp+10);end if;
+ elsif effect='projectile' then
+ m.projectiles:=m.projectiles||soul_harvest_private.duel_soul_volley(sid,skill,h,caster_x,caster_y,case when victim_x>=caster_x then 1 else -1 end,t);
+ elsif canhit then
+ if sid='glacier' then if h then m.host_ward_until:=greatest(m.host_ward_until,t+interval '400 milliseconds');else m.guest_ward_until:=greatest(m.guest_ward_until,t+interval '400 milliseconds');end if;end if;
+ d:=greatest(1,round((skill->>'damage')::integer*case when (case when h then m.guest_guard_until else m.host_guard_until end)>t then .25 else 1 end*soul_harvest_private.duel_status_multiplier(case when h then m.guest_status else m.host_status end,t)));
+ defense:=soul_harvest_private.duel_defend(case when h then m.guest_status else m.host_status end,d,t);
+ if h then m.guest_status:=defense->'status';m.host_hp:=greatest(0,m.host_hp-(defense->>'reflect')::integer);else m.host_status:=defense->'status';m.guest_hp:=greatest(0,m.guest_hp-(defense->>'reflect')::integer);end if;
+ d:=(defense->>'damage')::integer;
+ if d>0 and coalesce(case when h then m.guest_guard_until else m.host_guard_until end,'-infinity'::timestamptz)<=t then
+ if h then m.guest_status:=soul_harvest_private.duel_apply_status(m.guest_status,sid,t);else m.host_status:=soul_harvest_private.duel_apply_status(m.host_status,sid,t);end if;
+ end if;
+ force_dir:=case when victim_x>=caster_x then 1 else -1 end;
+ if d>0 then
+ if h then push_result:=soul_harvest_private.duel_force(m.guest_status,'soul_'||sid,force_dir,coalesce(m.guest_guard_until>t,false),t);
+ if (push_result->>'velocity')::numeric<>0 then
+ m.guest_knock_v:=(push_result->>'velocity')::numeric;m.guest_status:=push_result->'status';
+ if soul_harvest_private.duel_status_active(m.guest_status,'stagger',t) then m.guest_combo:=0;m.guest_chain_until:=null;m.guest_attack_at:=null;m.guest_input:='idle';end if;
+ end if; else push_result:=soul_harvest_private.duel_force(m.host_status,'soul_'||sid,force_dir,coalesce(m.host_guard_until>t,false),t);
+ if (push_result->>'velocity')::numeric<>0 then
+ m.host_knock_v:=(push_result->>'velocity')::numeric;m.host_status:=push_result->'status';
+ if soul_harvest_private.duel_status_active(m.host_status,'stagger',t) then m.host_combo:=0;m.host_chain_until:=null;m.host_attack_at:=null;m.host_input:='idle';end if;
+ end if; end if;
+ end if;
+ if effect='blink' then
+ if h then m.host_x:=greatest(24,least(576,victim_x+case when victim_x>=caster_x then 35 else -35 end));m.host_y:=victim_y;m.host_vy:=0;else m.guest_x:=greatest(24,least(576,victim_x+case when victim_x>=caster_x then 35 else -35 end));m.guest_y:=victim_y;m.guest_vy:=0;end if;
+ end if;
+ if h then m.guest_hp:=greatest(0,m.guest_hp-d);if effect='drain' then m.host_hp:=least(100,m.host_hp+round(d*.5));end if;else m.host_hp:=greatest(0,m.host_hp-d);if effect='drain' then m.guest_hp:=least(100,m.guest_hp+round(d*.5));end if;end if;
+ end if;
+ m.cast_event:=jsonb_build_object('id',gen_random_uuid(),'skill',sid,'host',h,'x',caster_x,'y',caster_y,'tx',victim_x,'ty',victim_y,'effect',effect,'hit',canhit,'at',t);
+ end if;end if;end if;
+ if input='guard' then if h then m.host_guard_until:=t+interval '350 milliseconds';else m.guest_guard_until:=t+interval '350 milliseconds';end if;end if;
+ if input='attack' then
+ if h and coalesce(m.host_dash_until,'-infinity'::timestamptz)<=t and (m.host_next_attack is null or t>=m.host_next_attack) and (hpj is null or (m.host_ammo>0 and m.host_reload_until is null)) then
+ step:=case when m.host_chain_until>=t and m.host_combo<hc then m.host_combo+1 else 1 end;
+ power:=case when hc>1 and step=hc then 1.45 when step>1 then 1.08 else 1 end;
+ reach:=round((hw->>'reach')::integer*case when hc>1 and step=hc then 1.12 else 1 end);
+ m.host_combo:=step;m.host_attack_at:=t;
+ m.host_next_attack:=t+greatest((hw->>'duration')::integer,round((hw->>'cooldown')::integer*case when hc=1 then 1 when step=hc then 1.35 else .85 end))*interval '1 millisecond';
+ m.host_chain_until:=m.host_next_attack+interval '600 milliseconds';
+ if hpj is not null then
+ m.host_ammo:=m.host_ammo-1;
+ m.projectiles:=m.projectiles||jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'host',true,'x',m.host_x,'y',m.host_y,'dir',case when m.guest_x>=m.host_x then 1 else -1 end,'speed',(hpj->>'speed')::integer,'remaining',reach,'damage',(hw->>'damage')::integer,'kind',hw->>'type'));
+ elsif abs(m.host_x-m.guest_x)<=reach and abs(m.host_y-m.guest_y)<=32 and coalesce(greatest(m.guest_dash_until,m.guest_ward_until),'-infinity'::timestamptz)<=t then
+ d:=greatest(1,round((hw->>'damage')::integer*power*case when m.guest_guard_until>t then .25 else 1 end*soul_harvest_private.duel_status_multiplier(m.guest_status,t)));
+ defense:=soul_harvest_private.duel_defend(m.guest_status,d,t);m.guest_status:=defense->'status';m.host_hp:=greatest(0,m.host_hp-(defense->>'reflect')::integer);d:=(defense->>'damage')::integer;
+ m.guest_hp:=greatest(0,m.guest_hp-d);
+ if d>0 and hc>1 and step=hc then push_result:=soul_harvest_private.duel_force(m.guest_status,'finisher_'||(hw->>'type'),case when m.guest_x>=m.host_x then 1 else -1 end,coalesce(m.guest_guard_until>t,false),t);
+ if (push_result->>'velocity')::numeric<>0 then
+ m.guest_knock_v:=(push_result->>'velocity')::numeric;m.guest_status:=push_result->'status';
+ if soul_harvest_private.duel_status_active(m.guest_status,'stagger',t) then m.guest_combo:=0;m.guest_chain_until:=null;m.guest_attack_at:=null;m.guest_input:='idle';end if;
+ end if; end if;
+ end if;
+ elsif not h and coalesce(m.guest_dash_until,'-infinity'::timestamptz)<=t and (m.guest_next_attack is null or t>=m.guest_next_attack) and (gpj is null or (m.guest_ammo>0 and m.guest_reload_until is null)) then
+ step:=case when m.guest_chain_until>=t and m.guest_combo<gc then m.guest_combo+1 else 1 end;
+ power:=case when gc>1 and step=gc then 1.45 when step>1 then 1.08 else 1 end;
+ reach:=round((gw->>'reach')::integer*case when gc>1 and step=gc then 1.12 else 1 end);
+ m.guest_combo:=step;m.guest_attack_at:=t;
+ m.guest_next_attack:=t+greatest((gw->>'duration')::integer,round((gw->>'cooldown')::integer*case when gc=1 then 1 when step=gc then 1.35 else .85 end))*interval '1 millisecond';
+ m.guest_chain_until:=m.guest_next_attack+interval '600 milliseconds';
+ if gpj is not null then
+ m.guest_ammo:=m.guest_ammo-1;
+ m.projectiles:=m.projectiles||jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'host',false,'x',m.guest_x,'y',m.guest_y,'dir',case when m.host_x>=m.guest_x then 1 else -1 end,'speed',(gpj->>'speed')::integer,'remaining',reach,'damage',(gw->>'damage')::integer,'kind',gw->>'type'));
+ elsif abs(m.host_x-m.guest_x)<=reach and abs(m.host_y-m.guest_y)<=32 and coalesce(greatest(m.host_dash_until,m.host_ward_until),'-infinity'::timestamptz)<=t then
+ d:=greatest(1,round((gw->>'damage')::integer*power*case when m.host_guard_until>t then .25 else 1 end*soul_harvest_private.duel_status_multiplier(m.host_status,t)));
+ defense:=soul_harvest_private.duel_defend(m.host_status,d,t);m.host_status:=defense->'status';m.guest_hp:=greatest(0,m.guest_hp-(defense->>'reflect')::integer);d:=(defense->>'damage')::integer;
+ m.host_hp:=greatest(0,m.host_hp-d);
+ if d>0 and gc>1 and step=gc then push_result:=soul_harvest_private.duel_force(m.host_status,'finisher_'||(gw->>'type'),case when m.host_x>=m.guest_x then 1 else -1 end,coalesce(m.host_guard_until>t,false),t);
+ if (push_result->>'velocity')::numeric<>0 then
+ m.host_knock_v:=(push_result->>'velocity')::numeric;m.host_status:=push_result->'status';
+ if soul_harvest_private.duel_status_active(m.host_status,'stagger',t) then m.host_combo:=0;m.host_chain_until:=null;m.host_attack_at:=null;m.host_input:='idle';end if;
+ end if; end if;
+ end if;
+ end if;end if;
+ if m.host_hp=0 or m.guest_hp=0 then m.finished:=true;m.winner:=case when m.host_hp=0 then r.guest else r.host end;end if;
+ end if;end if;
+ if h then m.host_seen:=t;m.host_input:=move;else m.guest_seen:=t;m.guest_input:=move;end if;
+ if not m.finished and t>=m.starts_at+interval '180 seconds' then
+ m.finished:=true;m.winner:=case when m.host_hp>m.guest_hp then r.host when m.guest_hp>m.host_hp then r.guest else null end;
+ end if;
+ if m.finished then
+ insert into soul_harvest_private.duel_history(id,host,guest,winner,host_hp,guest_hp,started_at,ended_at) values(m.id,r.host,r.guest,m.winner,m.host_hp,m.guest_hp,m.starts_at,t) on conflict(id) do nothing;
+ end if;
+ m.updated_at:=t;
+ update soul_harvest_private.duel_matches set host_x=m.host_x,guest_x=m.guest_x,summons=m.summons,hazards=m.hazards,auras=m.auras,host_knock_v=m.host_knock_v,guest_knock_v=m.guest_knock_v,host_status=m.host_status,guest_status=m.guest_status,host_mp=m.host_mp,guest_mp=m.guest_mp,host_skills=m.host_skills,guest_skills=m.guest_skills,host_skill_cd=m.host_skill_cd,guest_skill_cd=m.guest_skill_cd,host_ward_until=m.host_ward_until,guest_ward_until=m.guest_ward_until,cast_event=m.cast_event,projectiles=m.projectiles,impact=m.impact,host_ammo=m.host_ammo,guest_ammo=m.guest_ammo,host_reload_until=m.host_reload_until,guest_reload_until=m.guest_reload_until,host_dash_until=m.host_dash_until,host_dash_cd=m.host_dash_cd,host_dash_dir=m.host_dash_dir,host_dash_held=m.host_dash_held,host_air_dash=m.host_air_dash,guest_dash_until=m.guest_dash_until,guest_dash_cd=m.guest_dash_cd,guest_dash_dir=m.guest_dash_dir,guest_dash_held=m.guest_dash_held,guest_air_dash=m.guest_air_dash,host_y=m.host_y,guest_y=m.guest_y,host_vy=m.host_vy,guest_vy=m.guest_vy,host_jump_held=m.host_jump_held,guest_jump_held=m.guest_jump_held,host_hp=m.host_hp,guest_hp=m.guest_hp,host_input=m.host_input,guest_input=m.guest_input,host_attack_at=m.host_attack_at,guest_attack_at=m.guest_attack_at,host_combo=m.host_combo,guest_combo=m.guest_combo,host_next_attack=m.host_next_attack,guest_next_attack=m.guest_next_attack,host_chain_until=m.host_chain_until,guest_chain_until=m.guest_chain_until,host_guard_until=m.host_guard_until,guest_guard_until=m.guest_guard_until,host_seen=m.host_seen,guest_seen=m.guest_seen,updated_at=t,winner=m.winner,finished=m.finished where room_id=r.id;
+ update soul_harvest_private.duel_rooms set host_seen=case when h then t else host_seen end,guest_seen=case when h then guest_seen else t end where id=r.id;
+ return jsonb_build_object('id',m.id,'host',h,'summons',m.summons,'hazards',m.hazards,'auras',m.auras,'knockV',case when h then m.host_knock_v else m.guest_knock_v end,'otherKnockV',case when h then m.guest_knock_v else m.host_knock_v end,'status',case when h then m.host_status else m.guest_status end,'otherStatus',case when h then m.guest_status else m.host_status end,'serverNow',t,'mp',case when h then floor(m.host_mp) else floor(m.guest_mp) end,'skills',case when h then m.host_skills else m.guest_skills end,'skillCooldowns',case when h then m.host_skill_cd else m.guest_skill_cd end,'ward',case when h then coalesce(m.host_ward_until>t,false) else coalesce(m.guest_ward_until>t,false) end,'otherWard',case when h then coalesce(m.guest_ward_until>t,false) else coalesce(m.host_ward_until>t,false) end,'cast',case when (m.cast_event->>'at')::timestamptz>t-interval '650 milliseconds' then m.cast_event else null end,'projectiles',m.projectiles,'impact',case when (m.impact->>'at')::timestamptz>t-interval '350 milliseconds' then m.impact else null end,'ammo',case when h then m.host_ammo else m.guest_ammo end,'mag',case when h then hpj->'mag' else gpj->'mag' end,'reload',greatest(0,extract(epoch from (case when h then m.host_reload_until else m.guest_reload_until end)-t)*1000),'dash',case when h then coalesce(m.host_dash_until>t,false) else coalesce(m.guest_dash_until>t,false) end,'otherDash',case when h then coalesce(m.guest_dash_until>t,false) else coalesce(m.host_dash_until>t,false) end,'dashDir',case when h then m.host_dash_dir else m.guest_dash_dir end,'otherDashDir',case when h then m.guest_dash_dir else m.host_dash_dir end,'dashCooldown',greatest(0,extract(epoch from (case when h then m.host_dash_cd else m.guest_dash_cd end)-t)*1000),'x',case when h then m.host_x else m.guest_x end,'otherX',case when h then m.guest_x else m.host_x end,'y',case when h then m.host_y else m.guest_y end,'otherY',case when h then m.guest_y else m.host_y end,'vy',case when h then m.host_vy else m.guest_vy end,'otherVy',case when h then m.guest_vy else m.host_vy end,'hp',case when h then m.host_hp else m.guest_hp end,'otherHp',case when h then m.guest_hp else m.host_hp end,'combo',case when h then m.host_combo else m.guest_combo end,'otherCombo',case when h then m.guest_combo else m.host_combo end,'comboMax',case when h then hc else gc end,'otherComboMax',case when h then gc else hc end,'comboWindow',case when h then greatest(0,extract(epoch from m.host_chain_until-t)*1000) else greatest(0,extract(epoch from m.guest_chain_until-t)*1000) end,'recovery',case when h then greatest(0,extract(epoch from m.host_next_attack-t)*1000) else greatest(0,extract(epoch from m.guest_next_attack-t)*1000) end,'weapon',case when h then hw else gw end,'otherWeapon',case when h then gw else hw end,'attackAge',case when h then extract(epoch from t-m.host_attack_at)*1000 else extract(epoch from t-m.guest_attack_at)*1000 end,'otherAttackAge',case when h then extract(epoch from t-m.guest_attack_at)*1000 else extract(epoch from t-m.host_attack_at)*1000 end,'attack',case when h then m.host_attack_at>t-((hw->>'duration')::integer)*interval '1 millisecond' else m.guest_attack_at>t-((gw->>'duration')::integer)*interval '1 millisecond' end,'otherAttack',case when h then m.guest_attack_at>t-((gw->>'duration')::integer)*interval '1 millisecond' else m.host_attack_at>t-((hw->>'duration')::integer)*interval '1 millisecond' end,'guard',case when h then m.host_guard_until>t else m.guest_guard_until>t end,'otherGuard',case when h then m.guest_guard_until>t else m.host_guard_until>t end,'countdown',greatest(0,ceil(extract(epoch from m.starts_at-t))),'finished',m.finished,'youRematch',case when h then m.host_rematch else m.guest_rematch end,'otherRematch',case when h then m.guest_rematch else m.host_rematch end,'seconds',greatest(0,least(180,ceil(extract(epoch from m.starts_at+interval '180 seconds'-t)))),'result',case when not m.finished then null when m.winner is null then 'draw' when m.winner=u then 'win' else 'loss' end);
+end$function$;

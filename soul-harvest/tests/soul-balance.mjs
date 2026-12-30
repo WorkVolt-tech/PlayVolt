@@ -1,0 +1,4 @@
+import assert from 'node:assert/strict';
+import {releaseBudget,claimDamage,claimActivation,guardSoul,MELEE_SOUL_SCALE,RANGED_SOUL_SCALE} from '../src/game/loot/soulBalance.js';
+for(const d of [1,3,10,50,100,1000])for(const n of [1,3,10,30]){const b=releaseBudget(d),es=Array.from({length:n},()=>({}));let sum=0;for(let i=0;i<20;i++)for(const e of es)sum+=claimDamage(b,e,d*.4);assert(sum<=d*6+1e-7);for(const e of es)assert((b.spent.get(e)||0)<=d*1.6+1e-7);const z=releaseBudget(d);for(let i=0;i<8;i++)assert(claimActivation(z));assert(!claimActivation(z));}
+const p={iframes:0};assert(guardSoul(p,300,1000));assert(!guardSoul(p,300,1100));assert(guardSoul(p,200,2200));assert.equal(Object.keys(MELEE_SOUL_SCALE).length+Object.keys(RANGED_SOUL_SCALE).length,17);console.log('Soul balance helper regressions passed');
