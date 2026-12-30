@@ -58,7 +58,7 @@ export const FOUND = { full: 'Your bag is full', fullSub: (n: number) => `It hol
 export const SPOT = { forge: 'Forge', chest: 'Chest', stable: 'Stable' } as const, SPOT_LONG = { forge: 'Use the forge', chest: 'Open your chest', stable: 'Visit the stable' } as const;
 /** The Ringworks, and whatever lies under other places later. */
 export const DELVE = {
-  look: 'New: look at the Ringworks', pick: 'Choose a ready-made level 16 hero. They stand beside the hatch with the key, and with 16 skill points left to spend. Nothing from this visit is saved.', visit: 'This is a visit with a ready-made hero. Nothing here is saved, and your own journey is untouched.', pickLabel: 'Ready-made heroes',
+  look: 'New: look at the Ringworks', pick: 'Choose a ready-made level 16 hero. They stand beside the hatch with the key, and with 16 skill points left to spend. Nothing from this visit is saved.', alone: 'Alone', friends: 'With friends', company: 'Who is coming', opens: 'Choosing a hero opens a room. Share its code from the menu, under Room.', guest: (code: string) => `Room ${code} is a visit to the Ringworks. Choose your hero to join.`, back: (code: string) => `Return to your visit in room ${code}`, visit: 'This is a visit with a ready-made hero. Nothing here is saved, and your own journey is untouched.', pickLabel: 'Ready-made heroes',
   use: { hatch: ['Go down', 'Climb down into the Ringworks'], stair: ['Climb out', 'Climb up to Hearthhome'], lift: ['Ride up', 'Ride the chains up to Hearthhome'], lever: ['Pull', 'Pull the lever'], coffer: ['Open', 'Open the chest'], lamp: ['Rest', 'Rest at the lamp'] } as const,
   shut: ['The hatch is locked', 'Oda in Hearthhome has the key. Finish the main story first, then talk about the ring that hums'] as const, kept: 'Guarded',
   levers: [['The bellows breathe', 'One of two locks on the Ring Hall'], ['The trough runs', 'One of two locks on the Ring Hall'], ['The slag drains', 'One of two locks on the Proving Hall'], ['The loft wakes', 'One of two locks on the Proving Hall'], ['A short way back', 'The stair and the Ring Hall are now joined']] as const, both: 'The gate to the next hall is open',
@@ -103,6 +103,13 @@ export const STATUS: Partial<Record<Status, [title: string, detail: string]>> = 
   replaced: ['Playing somewhere else', 'Your hero was opened in another tab or room.'],
   idle: ['You were away a while', 'Your hero left the island so nothing could happen to them. Nothing is lost.'],
   old: ['There is a newer version', 'Reload the page to keep playing with your friends.'],
+  visit: ['A visit to the Ringworks', 'Everyone in this room plays a ready-made hero. Go back and join with the code to choose yours.'],
+};
+/** What differs in a visit, where no hero is kept. */
+export const TRIP_STATUS: Partial<Record<Status, [title: string, detail: string]>> = {
+  lost: ['Connection lost', 'We could not reach the room. Your place is held for five minutes. Try again when you are back online.'],
+  idle: ['You were away a while', 'Your place in the visit is held for five minutes.'],
+  missing: ['This visit is over', 'A visit ends when everyone has left it, or after half an hour with nobody connected.'],
 };
 /** Why a skill cannot be raised yet. short: points still missing in that element. */
 export const refusalText = (why: Refusal, s: Skill, short: number) => ({ full: 'Highest rank', asleep: 'Asleep', depth: `${short} more ${short === 1 ? 'point' : 'points'} here first`, first: s.req ? `Learn ${SKILLS[skillAt(s.req)].name} first` : '', points: 'No points left' })[why];

@@ -1,6 +1,6 @@
 // A ready-made hero who already has the key to the Ringworks, for looking at the dungeon in a preview.
 // Nothing is kept, and nothing on this device is touched.
-import { CLASSES } from '../sim/classes.ts'; import { become, newPlayer } from '../sim/player.ts'; import { QUESTS } from '../sim/quests.ts'; import { focused, geared, person } from '../sim/ready.ts'; import { HATCH_OUT } from '../sim/ringworks.ts'; import { toSave, type Save } from '../sim/save.ts'; import { DAY } from '../sim/time.ts'; import { LANDMARKS } from '../sim/atlas.ts';
+import { CLASSES } from './classes.ts'; import { become, newPlayer } from './player.ts'; import { QUESTS } from './quests.ts'; import { focused, geared, person } from './ready.ts'; import { HATCH_OUT } from './ringworks.ts'; import { toSave, type Save } from './save.ts'; import { DAY } from './time.ts'; import { LANDMARKS } from './atlas.ts';
 const TRIAL_LEVEL = 16, KEY_QUEST = 42;
 export function trialSave(cls: number): Save {
   const p = newPlayer(0, 'You'), w = CLASSES[cls].weapons[0]; become(p, geared(focused(person(cls, w, TRIAL_LEVEL), w), w)); p.hp = p.maxHp; p.mp = p.maxMp; Object.assign(p, HATCH_OUT, { found: 1, ways: 1, home: 0 }); p.found = p.ways = LANDMARKS.reduce((m, l, i) => l.way ? m | 1 << i : m, 0);

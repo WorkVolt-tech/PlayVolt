@@ -13,11 +13,12 @@ export default { async fetch(req: Request, env: Env): Promise<Response> {
   if (!ok) return new Response('Origin not allowed', { status: 403 });
   if (url.pathname === '/new' && req.method === 'POST') {
     if (await often(env.NEW_ROOMS)) return new Response('Too many rooms', { status: 429, headers: cors });
-    for (let k = 0; k < 6; k++) { const code = newCode(), r = await stub(env.ROOMS, code).fetch('https://room/claim?code=' + code); if (r.status === 201) return Response.json({ code }, { headers: cors }); }
+    for (let k = 0; k < 6; k++) { const code = newCode(), visit = url.searchParams.get('visit') === '1' ? '&visit=1' : '', r = await stub(env.ROOMS, code).fetch('https://room/claim?code=' + code + visit); if (r.status === 201) return Response.json({ code }, { headers: cors }); }
     return new Response('Try again', { status: 503, headers: cors });
   }
   const code = url.searchParams.get('code') ?? '';
-  if (url.pathname !== '/room' || !/^[A-Z]{4}$/.test(code)) return new Response('Not found', { status: 404, headers: cors });
+  if ((url.pathname !== '/room' && url.pathname !== '/look') || !/^[A-Z]{4}$/.test(code)) return new Response('Not found', { status: 404, headers: cors });
   if (await often(env.JOINS)) return new Response('Too many tries', { status: 429, headers: cors });       // also stops guessing codes
+  if (url.pathname === '/look') { const r = await stub(env.ROOMS, code).fetch('https://room/look'); return Response.json(await r.json(), { headers: cors }); }
   return stub(env.ROOMS, code).fetch(req);
 } };

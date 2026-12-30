@@ -1,11 +1,12 @@
 // Browser storage. Every read can fail (private mode, blocked storage, damaged data), and none of those may stop the game.
 import { readSave, type Save } from '../sim/save.ts';
-const K = { save: 'wildreach-solo', backup: 'wildreach-solo-backup', map: 'wildreach-map-', seat: 'wildreach-last-room', hero: 'wildreach-hero', active: 'wildreach-active', at: 'wildreach-hero-at-', opts: 'wildreach-options', name: 'wildreach-name' };
+const K = { save: 'wildreach-solo', backup: 'wildreach-solo-backup', map: 'wildreach-map-', seat: 'wildreach-last-room', trip: 'wildreach-last-visit', hero: 'wildreach-hero', active: 'wildreach-active', at: 'wildreach-hero-at-', opts: 'wildreach-options', name: 'wildreach-name' };
 const get = (s: () => Storage, k: string): unknown => { try { return JSON.parse(s().getItem(k) ?? 'null'); } catch { return null; } };
 const put = (s: () => Storage, k: string, v: unknown): boolean => { try { if (v === null) s().removeItem(k); else s().setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const L = () => localStorage, T = () => sessionStorage;
 /** The room this browser last had a place in. */
 export interface Seat { code: string; name: string; at: number; /** Which of our co-op heroes sits there. */ hero?: number }
+export interface Trip { code: string; name: string; at: number; visit: number; token: string }
 /** Our co-op hero lives on the server. This is the key to it, and what to show before connecting. */
 export interface HeroKey { key: string; lv: number; home: number; /** From packLook. */ look?: number }
 /** Heroes one browser can keep, for solo and for co-op each. */
@@ -13,7 +14,7 @@ export const HEROES = 6;
 /** The first hero keeps the name it had before there could be more. */
 const nth = (k: string, i: number) => i ? k + '-' + i : k, SLOTS = Array.from({ length: HEROES }, (_, i) => i);
 export type Mode = 'solo' | 'coop';
-export type Active = { kind: 'solo'; /** Everything unlocked, nothing kept. */ practice?: boolean; hero?: number; /** Class of a ready-made hero for looking at one place. Nothing kept. */ trial?: number } | { kind: 'room'; code: string; name: string; token?: string; hero?: number };
+export type Active = { kind: 'solo'; /** Everything unlocked, nothing kept. */ practice?: boolean; hero?: number; /** Class of a ready-made hero for looking at one place. Nothing kept. */ trial?: number } | { kind: 'room'; code: string; name: string; token?: string; hero?: number; /** Class of a ready-made hero, in a room made for a visit. Nothing kept. */ visit?: number };
 export interface Options { quality: 'auto' | 0 | 1 | 2; stats: boolean }
 export const store = {
   /** Which hero was played last. */
@@ -29,6 +30,9 @@ export const store = {
   loadMap: (id: string) => get(L, K.map + id), saveMap: (id: string, s: string | null) => put(L, K.map + id, s),
   seat(): Seat | null { const s = get(L, K.seat) as Seat | null; return s && /^[A-Z]{4}$/.test(s.code) && Date.now() - s.at < 6 * 3600e3 ? s : null; },
   setSeat: (s: Seat | null) => put(L, K.seat, s),
+  /** The co-op visit this browser last had a place in. Kept apart, so a visit never touches our own heroes or rooms. */
+  trip(): Trip | null { const s = get(L, K.trip) as Trip | null; return s && /^[A-Z]{4}$/.test(s.code) && typeof s.token === 'string' && Number.isInteger(s.visit) && Date.now() - s.at < 6 * 3600e3 ? s : null; },
+  setTrip: (s: Trip | null) => put(L, K.trip, s),
   hero(i = 0): HeroKey | null { const h = get(L, nth(K.hero, i)) as HeroKey | null; return h && typeof h.key === 'string' ? h : null; },
   /** A new key means the server knows no older hero, so what that hero had explored goes too. */
   setHero(i: number, key: string, now: { lv?: number; home?: number; look?: number } = {}) { const old = store.hero(i), same = old?.key === key; if (!same) put(L, K.map + nth('coop', i), null); return put(L, nth(K.hero, i), { lv: 1, home: 0, ...(same ? old : {}), ...now, key }); },

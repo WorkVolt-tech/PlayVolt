@@ -3,13 +3,13 @@
 import { BTN_MAX, HZ, become, newPlayer, rideLook, type Input, type Player } from '../sim/player.ts';
 import { armOf, lookOf, practiceBuild, type Build } from '../sim/progress.ts'; import { BOLTS, LAG_MAX, Sim, type Change, type Ev } from '../sim/sim.ts';
 import { petHp } from '../sim/kin.ts'; import { KINDS } from '../sim/skills.ts'; import { applySave, readSave, toSave, type Save } from '../sim/save.ts';
-import { under } from '../sim/ringworks.ts'; import { LANDMARKS } from '../sim/atlas.ts'; import { World } from '../sim/world.ts'; import { blankStory } from '../sim/story.ts';
-import type { AdminChange } from '../sim/admin.ts'; import { CAPACITY, HOLD_SECONDS, SNAP_EVERY, START_CLOCK, VIEW, type BoltRow, type Command, type DropRow, type EnemyRow, type KneelRow, type MateRow, type Me, type OrbRow, type PeerRow, type Snap, type WildRow } from './protocol.ts';
+import { HATCH_OUT, under } from '../sim/ringworks.ts'; import { LANDMARKS } from '../sim/atlas.ts'; import { World } from '../sim/world.ts'; import { blankStory } from '../sim/story.ts';
+import { trialSave } from '../sim/trial.ts'; import type { AdminChange } from '../sim/admin.ts'; import { CAPACITY, HOLD_SECONDS, SNAP_EVERY, START_CLOCK, VIEW, type BoltRow, type Command, type DropRow, type EnemyRow, type KneelRow, type MateRow, type Me, type OrbRow, type PeerRow, type Snap, type WildRow } from './protocol.ts';
 const r2 = (n: number) => Math.round(n * 100) / 100;
 interface Seat { id: number; queue: Input[]; last: Input; credit: number; over: number; send: (s: Snap) => void; token: string; ev: Ev[]; nextCommand: number; /** Our character as this client last received it. */ knows: Partial<Player>; /** Tick of the last message, and of the last one in which the player did something. */ heard: number; moved: number; /** May use the editor. Set by a trusted host only, never from a message. */ admin: boolean }
 /** Everything needed to rebuild a room after the server restarts. Creatures are left out: they grow back. */
 export interface Checkpoint { v: 1; clock: number; players: { token: string; id: number; name: string; save: Save }[] }
-export interface JoinOptions { resume?: string; /** Use this name for the seat instead of making one up. */ token?: string; /** A hero from another room: starts at their own waystone, and the clock here stays as it is. */ visit?: boolean; /** Only a trusted host may pass a save: solo play, or later the server's own database. */ save?: Save; /** Solo only: everything unlocked, nothing kept. */ practice?: boolean; /** Only a trusted host may say so. */ admin?: boolean }
+export interface JoinOptions { resume?: string; /** Use this name for the seat instead of making one up. */ token?: string; /** A hero from another room: starts at their own waystone, and the clock here stays as it is. */ visit?: boolean; /** Only a trusted host may pass a save: solo play, or later the server's own database. */ save?: Save; /** Solo only: everything unlocked, nothing kept. */ practice?: boolean; /** Class of a ready-made hero for a visit to the Ringworks. */ ready?: number; /** Only a trusted host may say so. */ admin?: boolean }
 
 export class Room {
   readonly seed: number; readonly sim: Sim;
@@ -23,7 +23,8 @@ export class Room {
     if (old) id = old.p.id; else while (this.seats.has(id) || [...this.gone.values()].some(g => g.p.id === id)) id++;
     if (id >= CAPACITY) return null;
     const label = cleanName(name), token = old ? opt.resume! : opt.token ?? this.makeToken();
-    const p = old?.p ?? (opt.save ? applySave(this.sim.world, id, label, opt.visit ? { ...opt.save, x: NaN, y: NaN } : opt.save) : newPlayer(id, label));
+    const ready = !old && opt.ready !== undefined ? { ...trialSave(opt.ready), /* side by side, all in reach of the hatch */ x: HATCH_OUT.x + id * 0.6 } : null; if (ready && !this.heroes().length) this.clock = ready.clock;
+    const p = old?.p ?? (ready ? applySave(this.sim.world, id, label, ready) : opt.save ? applySave(this.sim.world, id, label, opt.visit ? { ...opt.save, x: NaN, y: NaN } : opt.save) : newPlayer(id, label));
     if (opt.practice) { this.sim.practice = 40; p.story = blankStory(); become(p, practiceBuild()); this.sim.stock(p); p.hp = p.maxHp; p.mp = p.maxMp; p.found = p.ways = (1 << LANDMARKS.length) - 1; }
     if (old) this.gone.delete(opt.resume!); else if (opt.save && !opt.visit) this.clock = opt.save.clock;
     p.seq = -1; p.prev = 0; this.sim.players.set(id, p);

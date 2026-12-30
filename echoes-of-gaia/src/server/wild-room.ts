@@ -1,6 +1,6 @@
 // One co-op room: sockets, timing and storage around the shared `Room`, which holds all the rules.
 // The server may stop this object at any moment, so whatever must last is written to storage.
-import { Room, type Checkpoint } from '../net/room.ts'; import { readSave, type Save } from '../sim/save.ts'; import { WORLD_SEED } from '../sim/atlas.ts'; import { HZ } from '../sim/player.ts'; import { PROTOCOL, type Down, type Gone } from '../net/protocol.ts';
+import { Room, type Checkpoint } from '../net/room.ts'; import { readSave, type Save } from '../sim/save.ts'; import { CLASSES } from '../sim/classes.ts'; import { WORLD_SEED } from '../sim/atlas.ts'; import { HZ } from '../sim/player.ts'; import { PROTOCOL, type Down, type Gone } from '../net/protocol.ts';
 import type { Opened } from './hero.ts'; import { stub, type Env, type Socket, type State } from './runtime.ts';
 const mint = () => crypto.randomUUID(), KEY = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** All in seconds. A test may shorten them. */
@@ -10,20 +10,21 @@ const BURST = 600, RATE = 60, GUESTS = 12;
 const gist = (s: Save) => JSON.stringify([s.b, s.found, s.ways, s.home]);
 
 export class WildRoom {
-  private state: State; private env: Env; private times = TIMES; private room: Room | null = null; private code = ''; private sockets = new Map<number, Socket>();
+  private state: State; private env: Env; private times = TIMES; private room: Room | null = null; private code = ''; /** Everyone plays a ready-made hero, and nothing is written to anyone's own hero. */ private visit = false; private sockets = new Map<number, Socket>();
   private timer: ReturnType<typeof setInterval> | null = null; private last = 0; private owed = 0; private late = 0; private beat = 0; private alarmAt = 0;
   /** Players let in but not seated yet, by hero, and connections that have not joined. */ private coming = new Set<string>(); private waiting = 0;
   /** What each hero's own record last stored, and heroes who left but are not stored yet. */ private stored = new Map<string, string>(); private leaving = new Map<string, { save: Save; name: string }>();
   constructor(state: State, env: Env) {
     this.state = state; this.env = env; if (env.TIMES) this.times = { ...TIMES, ...JSON.parse(env.TIMES) };
     void state.blockConcurrencyWhile(async () => {
-      const c = await state.storage.get<Checkpoint & { code: string }>('room'); if (!c) return; this.room = Room.restore(c, WORLD_SEED, mint); this.code = c.code;
+      const c = await state.storage.get<Checkpoint & { code: string; visit?: boolean }>('room'); if (!c) return; this.room = Room.restore(c, WORLD_SEED, mint); this.code = c.code; this.visit = c.visit === true;
       if (!this.room) await state.storage.deleteAll();
     });
   }
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
-    if (url.pathname === '/claim') { if (this.room) return new Response(null, { status: 409 }); this.room = new Room(WORLD_SEED, mint); this.code = url.searchParams.get('code')!; await this.persist(); return new Response(null, { status: 201 }); }
+    if (url.pathname === '/claim') { if (this.room) return new Response(null, { status: 409 }); this.room = new Room(WORLD_SEED, mint); this.code = url.searchParams.get('code')!; this.visit = url.searchParams.get('visit') === '1'; await this.persist(); return new Response(null, { status: 201 }); }
+    if (url.pathname === '/look') return Response.json({ visit: Boolean(this.room) && this.visit });
     if (url.pathname === '/evict') return this.evict(await req.text());
     if (req.headers.get('Upgrade') !== 'websocket') {
       if (this.env.STATS !== '1') return new Response('Not found', { status: 404 });
@@ -41,10 +42,10 @@ export class WildRoom {
     ws.addEventListener('message', e => {
       const now = Date.now(); budget = Math.min(BURST, budget + (now - seen) * RATE / 1000) - 1; seen = now;
       if (typeof e.data !== 'string' || e.data.length > 2000 || budget < 0) { close(1008, 'Invalid message'); return; }
-      let m: { t?: unknown; b?: unknown; v?: unknown; cmd?: unknown; name?: unknown; token?: unknown }; try { m = JSON.parse(e.data); } catch { return; } if (!m || typeof m !== 'object') return;
+      let m: { t?: unknown; b?: unknown; v?: unknown; cmd?: unknown; name?: unknown; token?: unknown; visit?: unknown }; try { m = JSON.parse(e.data); } catch { return; } if (!m || typeof m !== 'object') return;
       if (m.t === 'join' && id < 0 && !joining) {
         if (m.v !== PROTOCOL) return gone('old'); joining = true;
-        this.join(String(m.name ?? ''), typeof m.token === 'string' && KEY.test(m.token) ? m.token : '', send, () => open).then(r => { joining = false; settle(); if (typeof r === 'string') return gone(r); if (!r) return; id = r.id; this.sockets.set(id, ws); this.start(); send({ t: 'seat', ...r, seed: WORLD_SEED }); }, () => { settle(); close(1011, 'Try again'); });
+        this.join(String(m.name ?? ''), typeof m.token === 'string' && KEY.test(m.token) ? m.token : '', typeof m.visit === 'number' && CLASSES[m.visit] ? m.visit : -1, send, () => open).then(r => { joining = false; settle(); if (typeof r === 'string') return gone(r); if (!r) return; id = r.id; this.sockets.set(id, ws); this.start(); send({ t: 'seat', ...r, seed: WORLD_SEED }); }, () => { settle(); close(1011, 'Try again'); });
         return;
       }
       if (id < 0 || !this.room || this.sockets.get(id) !== ws) return;
@@ -54,10 +55,12 @@ export class WildRoom {
     ws.addEventListener('close', () => { bye(); close(1000, 'Closed'); }); ws.addEventListener('error', bye);
   }
   /** Seats a player: back into their own place, or in with the hero they bring, or as somebody new. */
-  private async join(name: string, key: string, send: (m: Down) => void, open: () => boolean): Promise<{ id: number; token: string } | Gone | null> {
+  private async join(name: string, key: string, visit: number, send: (m: Down) => void, open: () => boolean): Promise<{ id: number; token: string } | Gone | null> {
     let room = this.room; if (!room) return 'missing';
     const back = () => { const live = room!.seatByToken(key); if (live >= 0) this.dismiss(live, 'replaced', true); return room!.gone.has(key) ? room!.join(name, send, { resume: key }) : null; };
     const own = key && back(); if (own) return own;
+    if (!this.visit && visit >= 0) return 'missing';                           // the visit is over and its code went to another room
+    if (this.visit) { if (visit < 0) return 'visit'; const seat = room.join(name, send, { token: mint(), ready: visit }); if (seat) void this.persist(); return seat ?? 'full'; }
     if (room.full(this.coming.size) || this.coming.has(key)) return 'full';
     const token = key || mint(); this.coming.add(token);
     try {
@@ -83,6 +86,7 @@ export class WildRoom {
   }
   /** Writes a hero to their own record, if anything worth keeping changed. */
   private async keep(token: string) {
+    if (this.visit) { this.leaving.delete(token); return; }
     const left = this.leaving.get(token), p = this.room?.heroes().find(h => h.token === token)?.p, save = left?.save ?? (p && this.room!.checkpoint().players.find(q => q.token === token)!.save); if (!save) return; const g = gist(save);
     if (this.stored.get(token) !== g) for (let k = 0; k < 3; k++) try {
       const r = await stub(this.env.HEROES, token).fetch('https://hero/store', { method: 'POST', body: JSON.stringify({ room: this.code, save, name: left?.name ?? p?.name }) });
@@ -96,7 +100,7 @@ export class WildRoom {
   private async persist() {
     const room = this.room; if (!room) return; const { storage } = this.state;
     if (room.sim.tick && !room.seats.size && !room.gone.size && !this.coming.size && !this.leaving.size) { this.stop(); this.room = null; this.alarmAt = 0; await Promise.all([storage.deleteAlarm(), storage.deleteAll()]); return; }
-    void storage.put('room', { ...room.checkpoint(), code: this.code });
+    void storage.put('room', { ...room.checkpoint(), code: this.code, visit: this.visit });
     if (this.alarmAt < Date.now() + this.times.empty * 1000 * 0.7) { this.alarmAt = Date.now() + this.times.empty * 1000; void storage.setAlarm(this.alarmAt); }
   }
   /** Set ahead of time by `persist`: if it goes off with nobody here, the room is over. */

@@ -80,6 +80,7 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 
 - **Rooms survive a server restart.** `WildRoom` writes a checkpoint every 15 seconds and whenever someone joins, drops or leaves. After a restart everyone returns to their own seat. Creatures are not stored: they grow back.
 - **Empty rooms stand still.** With nobody connected the timer stops, so nothing is billed, and the room closes after 30 minutes. A room everyone has left closes at once. While others play on, an away player's seat is held five minutes.
+- **A visit room** (`POST /new?visit=1`) is for looking at the Ringworks with friends. The server makes each level 16 hero itself (`src/sim/trial.ts`) from the class the player names, never opens or writes a `WildHero`, and refuses an own hero with `gone: visit`. `GET /look?code=` tells the menu to offer the hero picker when a friend types the code. The browser keeps the place under `wildreach-last-visit`, apart from its own heroes and rooms. Anyone may join a visit; only builds with `VITE_WILDREACH_TRIAL=1` offer to start one.
 - **Co-op heroes are kept on the server** (`WildHero`) for 90 days after the last visit and can go into any room. The browser holds only a secret key, which is also the seat's credential. Solo journeys stay separate because a player could edit them.
 - **One room per hero.** The game asks before switching rooms. The hero's record names the one room allowed to store it, and the old room hands over the newest state, so a hero is never in two places.
 - **Go to a friend** from the Room page, refused while either is in a fight.
@@ -246,16 +247,16 @@ Approved by the owner on 30 December 2026.
 
 - Any real phone, tablet, physical controller or Safari. **Frame rate on real graphics hardware is unknown.**
 - Live co-op with people on separate networks. On the live server these passed: `LIVE=1 node tests/browser.integration.ts net`, `coop` and `revive`; the public page making and joining a room; four players at 60 rules ticks a second; a fifth refused. A bare request took about 45 ms from the test machine.
-- **The Ringworks on the live co-op server.** The hatch opens once one hero in the room has finished the main story, and the ready-made level 16 heroes are solo only, so testers cannot reach it quickly with friends. It is tested online only in the rules engine with added delay.
+- A whole run of the Ringworks to its boss by several real people online. Bots finish it in the rules engine with added delay; browsers have gone down together and walked its first halls.
 - Rate limits on Cloudflare itself. Locally they are simulated.
 - Screen readers.
-- The last full run of 21 parts: 20 passed at once. `net` failed once and showed a real fault, now fixed with a test: a connection that stalled in the middle of a key press counted it as two presses. `keys` and `fight` have flaked under load before.
+- Every part passes for 0.16.0, though not in one go: a full run found two faults (an unreadable button, a harmless browser error for a wrong code), and every part not yet run or affected was run again after the fix. `revive` failed once under load because the test looked too soon; it now waits for the message. `keys` and `fight` have flaked under load before.
 - Quests and boards with two real browsers in one room. Sharing is tested in the rules engine only.
 
 ## Outstanding, in order
 
 1. Try the preview on a real mid-range phone. Menu, Info, Show frame rate.
-2. If the owner wants it: a co-op visit to the Ringworks with ready-made heroes, nothing kept, for testers.
+2. The owner's and testers' opinion of the Ringworks, alone or in a co-op visit. **Step 9 part 2 waits for it.**
 3. Owner's feel for step 5: weapon balance (the bow above all), spell strength, levelling speed.
 4. Owner's feel for the six moves and combos, the three new weapons (spirit lantern, hex cards, frost bell), each class's tree, and how often creatures resist.
 5. Owner's feel for taming: how often hearts appear, how often charms fail, how much a companion helps.

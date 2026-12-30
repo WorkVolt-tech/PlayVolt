@@ -21,11 +21,12 @@ const RETRY = [400, 800, 1500, 3000, 5000, 8000, 8000, 8000];
 /** ms without a word from the server before we say so, and before we give the connection up as dead. */
 const WEAK = 1200, DEAD = 6000;
 export class OnlineHost implements Host {
-  readonly world = new World(WORLD_SEED); readonly net: Prediction; readonly code: string; readonly practice = false; readonly fleeting = false; status: Status = 'connecting'; onStatus: (s: Status) => void = () => {};
+  readonly world = new World(WORLD_SEED); readonly net: Prediction; readonly code: string; readonly practice = false; readonly fleeting: boolean; private visit?: number; status: Status = 'connecting'; onStatus: (s: Status) => void = () => {};
   readonly editor = false; allowEditor() {} undoable() { return 0; }
   private ws: WebSocket | null = null; private token = ''; private tries = 0; private closed = false; private timer = 0; private pulse = 0; private heard = performance.now(); private url: string; private name: string; private onSeat: (token: string) => void;
-  /** token: our hero's key, if we have one. onSeat: called with the key whenever the server confirms our seat. */
-  constructor(server: string, code: string, name: string, token: string, onSeat: (token: string) => void) {
+  /** token: our hero's key, if we have one. onSeat: called with the key whenever the server confirms our seat. visit: class of a ready-made hero, in a room made for a visit. */
+  constructor(server: string, code: string, name: string, token: string, onSeat: (token: string) => void, visit?: number) {
+    this.visit = visit; this.fleeting = visit !== undefined;
     this.token = token; this.onSeat = onSeat;
     this.url = server.replace(/^http/, 'ws').replace(/\/$/, '') + '/room?code=' + code; this.code = code; this.name = name;
     this.net = new Prediction(this.world, (b, v) => this.send({ t: 'i', b, v })); this.open();
@@ -42,7 +43,7 @@ export class OnlineHost implements Host {
   };
   private open() {
     const ws = this.ws = new WebSocket(this.url);
-    ws.onopen = () => { this.net.reset(); this.send({ t: 'join', v: PROTOCOL, name: this.name, ...(this.token ? { token: this.token } : {}) }); };
+    ws.onopen = () => { this.net.reset(); this.send({ t: 'join', v: PROTOCOL, name: this.name, ...(this.token ? { token: this.token } : {}), ...(this.visit !== undefined ? { visit: this.visit } : {}) }); };
     ws.onmessage = e => {
       if (ws !== this.ws) return; const m = JSON.parse(e.data as string) as Down; this.heard = performance.now();
       if (m.t === 'seat') { this.token = m.token; this.tries = 0; this.onSeat(m.token); this.set('ready'); }
@@ -62,5 +63,7 @@ export class OnlineHost implements Host {
   close(leave: boolean) { this.closed = true; clearTimeout(this.timer); clearInterval(this.pulse); if (leave) this.send({ t: 'leave' }); this.ws?.close(); removeEventListener('online', this.wake); document.removeEventListener('visibilitychange', this.wake); }
 }
 
-/** Asks the server for a new room. */
-export async function createRoom(server: string): Promise<string> { const r = await fetch(server.replace(/\/$/, '') + '/new', { method: 'POST', signal: AbortSignal.timeout(10000) }); if (r.status === 429) throw new Error('slow down'); if (!r.ok) throw new Error('create failed'); return ((await r.json()) as { code: string }).code; }
+/** Is this room a visit, where everyone plays a ready-made hero? A room nobody knows is not. */
+export async function isVisit(server: string, code: string): Promise<boolean> { const r = await fetch(server.replace(/\/$/, '') + '/look?code=' + code, { signal: AbortSignal.timeout(10000) }); if (r.status === 429) throw new Error('slow down'); return r.ok && ((await r.json()) as { visit: boolean }).visit; }
+/** Asks the server for a new room. visit: one for ready-made heroes, where nothing is kept. */
+export async function createRoom(server: string, visit = false): Promise<string> { const r = await fetch(server.replace(/\/$/, '') + (visit ? '/new?visit=1' : '/new'), { method: 'POST', signal: AbortSignal.timeout(10000) }); if (r.status === 429) throw new Error('slow down'); if (!r.ok) throw new Error('create failed'); return ((await r.json()) as { code: string }).code; }
