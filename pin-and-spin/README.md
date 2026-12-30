@@ -96,6 +96,15 @@ Migration `020_avatar_variety.sql` adds a free Bear and trophy/story unlocks for
 Gear Bot and Dragon. Champion, Royal and Crystal now have lion, owl and golem artwork;
 their saved avatar IDs and unlock conditions stay the same.
 
+## Arcade look
+
+`src/cabinet.css` (loaded last) gives every screen an arcade cabinet look: neon panel frames
+with corner brackets, faint CRT scanlines, the Press Start 2P pixel font for short labels,
+timers and room codes, press-down arcade buttons, a high-score style leaderboard and a neon
+ring around each avatar in the player's own colour. It is paint only: no rules, data or
+layout change, decorative layers never block taps (`tests/unit/cabinet-style.test.mjs`).
+The font file and its SIL Open Font License are in `src/fonts/`.
+
 ## Modes
 
 - Classic — **2 players only**; a random player starts each game/rematch, then turns alternate; 4 guesses per player.

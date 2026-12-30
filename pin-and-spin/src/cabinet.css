@@ -1,0 +1,140 @@
+/* Arcade cabinet look: neon-framed panels, pixel-font labels and numbers, a high-score
+   leaderboard and avatar rings. Paint only: no layout sizes the game depends on change,
+   nothing here hides or adds content, and every effect is decorative (pointer-events off).
+   Loaded last, after arcade.css, so it can reuse the --arcade-* colours. */
+
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url('./fonts/press-start-2p-latin-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --arcade-cyan: #78f6ff;
+  --arcade-pink: #ff83d8;
+  --arcade-gold: #ffe18b;
+  --pixel: 'Press Start 2P', 'Space Grotesk', monospace;
+  --neon-frame: 0 0 0 1px #0b0820, 0 0 0 3px #3b2f6e, 0 0 16px #7b5cff2e;
+}
+
+/* CRT scanlines over the whole screen, very faint so boards stay crisp. */
+.ambient::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, #00000026 0 1px, transparent 1px 3px);
+  mix-blend-mode: multiply;
+}
+
+/* ---------- Pixel type: short labels and numbers only, never body text ---------- */
+:is(.shell, .tv) :is(.page-title, .eyebrow, .field-label, .section-heading strong, .panel-title h2,
+  .lb-head, .lb-rank, .match-meta > div > span, .room-header .eyebrow) {
+  font-family: var(--pixel);
+  font-weight: 400;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+:is(.shell, .tv) .page-title { font-size: clamp(17px, 5vw, 24px); line-height: 1.35; text-shadow: 2px 2px 0 #2b1650, 0 0 14px #b779ff66; }
+:is(.shell, .tv) :is(.eyebrow, .field-label) { font-size: 9px; line-height: 1.6; }
+:is(.shell, .tv) :is(.section-heading strong, .panel-title h2) { font-size: 11px; line-height: 1.5; }
+
+/* Timers and room codes read like a score display. */
+:is(.shell, .tv) :is(.timer, .lobby-code > strong, .room-header h1) {
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.shell .timer { font-size: 20px; padding: 12px 12px 10px; letter-spacing: 0; }
+.shell .lobby-code > strong { font-size: clamp(26px, 8.5vw, 38px); letter-spacing: .12em;
+  color: #fff; text-shadow: 3px 3px 0 #5a2390, 0 0 18px #c684ff88; }
+
+/* ---------- Neon cabinet frames ---------- */
+.shell .surface {
+  position: relative;
+  border: 2px solid #6a4fb0;
+  box-shadow: var(--neon-frame), inset 0 1px 0 #ffffff14;
+}
+/* Corner brackets, like the bezel of an arcade screen. */
+.shell .surface::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  pointer-events: none;
+  --c: var(--arcade-cyan);
+  background:
+    linear-gradient(var(--c), var(--c)) top left / 18px 2px,
+    linear-gradient(var(--c), var(--c)) top left / 2px 18px,
+    linear-gradient(var(--c), var(--c)) top right / 18px 2px,
+    linear-gradient(var(--c), var(--c)) top right / 2px 18px,
+    linear-gradient(var(--arcade-pink), var(--arcade-pink)) bottom left / 18px 2px,
+    linear-gradient(var(--arcade-pink), var(--arcade-pink)) bottom left / 2px 18px,
+    linear-gradient(var(--arcade-pink), var(--arcade-pink)) bottom right / 18px 2px,
+    linear-gradient(var(--arcade-pink), var(--arcade-pink)) bottom right / 2px 18px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 3px #78f6ff88);
+}
+.shell .lobby-code { border-color: #a46edd; }
+
+/* Board rows and mini boards get a thin lit edge instead of a flat border. */
+:is(.shell, .tv) .code-row { border-color: #3d3a6e; box-shadow: inset 0 0 0 1px #00000040; }
+:is(.shell, .tv) .code-row.current { border-color: var(--arcade-cyan); box-shadow: 0 0 0 1px #78f6ff44, 0 0 14px #78f6ff30; }
+:is(.shell, .tv) .mini-card { border-width: 2px; }
+:is(.shell, .tv) .mini-card.turn { border-color: var(--arcade-cyan); box-shadow: 0 0 14px #78f6ff40; }
+
+/* ---------- Arcade buttons: a solid lip that presses down ---------- */
+.shell :is(.primary-btn, .outline-btn) {
+  border-width: 2px;
+  box-shadow: 0 4px 0 #2a1550, 0 6px 14px #0007;
+  transition: transform .08s, box-shadow .08s;
+}
+.shell .primary-btn { border-color: #e0b8ff; box-shadow: 0 4px 0 #4b1a85, 0 0 18px #a64de055, 0 7px 16px #0007; }
+.shell :is(.primary-btn, .outline-btn):active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #2a1550, 0 2px 6px #0007;
+}
+.shell :is(.primary-btn, .outline-btn):disabled { box-shadow: none; }
+
+.shell .lobby-code .invite-actions { margin-bottom: 8px; }
+
+/* Ready pills read like little LED tags. */
+:is(.shell, .tv) .ready-pill { font-family: var(--pixel); font-size: 8px; font-weight: 400; letter-spacing: .04em; border-radius: 4px; }
+
+/* ---------- Avatars: a neon ring in the player's own colour ---------- */
+:is(.shell, .tv) .avatar {
+  box-shadow: 0 0 0 2px #0b0820, 0 0 0 4px var(--cosmetic-accent, var(--arcade-cyan)), 0 0 12px var(--cosmetic-accent, var(--arcade-cyan));
+}
+:is(.shell, .tv) :is(.avatar-xs, .avatar-sm) {
+  box-shadow: 0 0 0 1px #0b0820, 0 0 0 2px var(--cosmetic-accent, var(--arcade-cyan)), 0 0 6px var(--cosmetic-accent, var(--arcade-cyan));
+}
+/* Lobby rows: the avatar sits in a little "player select" slot. */
+.shell .player-item { border-width: 2px; border-color: #3f3266; background: linear-gradient(90deg, #211a3d, #16122a); }
+.shell .player-item .avatar { margin: 0 3px; }
+
+/* ---------- Leaderboard as a high-score table ---------- */
+.shell .lb-list {
+  background: #06051a;
+  border-color: #6a4fb0;
+  background-image: repeating-linear-gradient(0deg, #ffffff05 0 1px, transparent 1px 3px);
+}
+.shell .lb-head { font-size: 8px; color: var(--arcade-cyan); border-bottom: 2px dashed #3b2f6e; border-radius: 0; }
+.shell .lb-row { font-family: var(--pixel); font-size: 10px; line-height: 1.4; border-radius: 4px; }
+.shell .lb-row + .lb-row { border-top: 1px dashed #2a2347; }
+.shell .lb-row .lb-name { font-family: 'DM Sans', Arial, sans-serif; font-size: 14px; font-weight: 800; }
+.shell .lb-row .lb-wins { color: var(--arcade-gold); text-shadow: 0 0 8px #ffd06755; }
+.shell .lb-rank { font-size: 12px; text-align: center; }
+.shell .lb-row.top:nth-child(2) { background: linear-gradient(90deg, #ffd0672e, transparent 70%); }
+.shell .lb-row.top:nth-child(3) { background: linear-gradient(90deg, #d8e2ff24, transparent 70%); }
+.shell .lb-row.top:nth-child(4) { background: linear-gradient(90deg, #e0915a26, transparent 70%); }
+.shell .lb-row.me { border: 2px solid var(--arcade-cyan); box-shadow: 0 0 12px #78f6ff40; background: #13284a; }
+.shell .lb-tabs button.on { box-shadow: inset 0 0 0 1px var(--arcade-cyan), 0 0 10px #78f6ff33; }
+
+/* ---------- TV: same frames on the big screen ---------- */
+.tv :is(.tv-room strong, .tv-pair-code) { font-family: var(--pixel); font-weight: 400; }
+
+@media (prefers-reduced-motion: reduce) {
+  .shell :is(.primary-btn, .outline-btn) { transition: none; }
+}
