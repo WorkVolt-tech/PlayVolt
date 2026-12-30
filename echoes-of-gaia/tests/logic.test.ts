@@ -15,3 +15,13 @@ test('every node can be reached with arrow keys, and search finds what nodes say
   assert.equal(findNodes('a').size, 0); assert.ok(findNodes('Overflow', 3).size === 1 && findNodes('crossbow', 0).size >= 4 && !findNodes('Overflow', 0).size);
 });
 test('attributes help the weapons of a class most', () => { const h = (k: number, w: string) => helpFrom({ ...practiceBuild(), k }, weaponAt(w as never)); assert.ok(h(3, 'staff') > h(0, 'staff') * 1.5 && h(2, 'bow') > h(0, 'bow') * 1.5 && h(0, 'sword') > 0.1); });
+import { Lost, sealed } from '../src/ui/logic.ts';
+test('someone who pushes and gets nowhere is offered the way home, and nobody else is', () => {
+  const run = (f: (t: number) => [number, number, boolean], s = 12) => { const l = new Lost(); let at = -1; for (let i = 0; i < s * 60; i++) { const [x, y, m] = f(i / 60); if (l.look(x, y, m, 1 / 60) && at < 0) at = i / 60; } return at; };
+  const wall = run(() => [3, 3, true]); assert.ok(wall > 3.9 && wall < 4.6, String(wall)); assert.ok(run(t => [Math.abs((t * 5) % 2 - 1), 0, true]) < 0, 'pacing in a small place'); assert.ok(run(t => [t * 5, 0, true]) < 0, 'walking'); assert.ok(run(() => [3, 3, false]) < 0, 'standing still');
+  const l = new Lost(); for (let i = 0; i < 300; i++) l.look(0, 0, true, 1 / 60); assert.ok(l.look(0, 0, true, 1 / 60)); assert.equal(l.look(30, 0, true, 1 / 60), false, 'gone once we are away');
+});
+test('a secret place that our class cannot leave offers the way home at once', () => {
+  const h = LANDMARKS.find(l => l.kind === 'hollow')!; assert.deepEqual([0, 1, 2, 3, 4, 5].map(k => sealed(h.x, h.y + 1, k)), [true, true, false, true, false, true]); assert.equal(sealed(h.x, h.y + 6, 0), false);
+  const well = [2004, 72] as const, beam = [2020, 87] as const, steam = [2015, 36] as const, hall = [2048, 72] as const; assert.deepEqual([0, 1, 2, 3, 4, 5].map(k => [well, beam, steam, hall].map(q => +sealed(...q, k)).join('')), ['1100', '1110', '0110', '1110', '1010', '1110']);
+});

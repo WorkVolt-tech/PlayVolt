@@ -17,7 +17,7 @@ export const ENDING = [['Gaia sings', 'The song is back in the ground, the trees
 /** Notice boards. */
 export const BOARD = { of: (n: string) => `Notices at ${n}`, short: 'Read', long: 'Read the notices', room: (n: number) => n ? `You can take ${n} more` : 'You carry three jobs already', take: 'Take the job', on: 'Taken', done: 'Done today', drop: 'Give up', kind: 'Job', fine: 'There are three new jobs here every day. You are paid the moment a job is done, wherever you are. A job you have taken stays yours after the day ends.' };
 export const RULES = [
-  'Push against a cliff edge for a moment to hop down. Cliffs cannot be climbed, except on a giant hare, but every road is gentle.',
+  'Push against a cliff edge for a moment to hop down. Cliffs cannot be climbed, except on a giant hare, but every road is gentle and every hollow has a path out.',
   'Touch a waystone to heal, set where you wake after a fall, and add it to your travel list. You can travel only while standing at one.',
   'Red shapes on the ground show where a hit will land. Step out, or dodge through it.',
   'Iron that glows shrugs off most of a blow. Lead whoever wears it through cold water and the iron cracks.',

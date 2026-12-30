@@ -108,3 +108,20 @@ export function afterOf(who: number, s: Story): { hello?: readonly string[]; top
 export const payText = (q: Quest, lv: number) => [...(q.gain.stuff ?? []).map(([at, n]) => `${n} ${THINGS[at].toLowerCase()}`), `${Math.round(q.gain.min * PER_MINUTE * killXp(worthOf(q, lv)))} experience`].join(', ');
 /** What wearing more of a found set gives: one line for each step, with whether it counts now. */
 export function setOf(it: Item, cls: number, worn: readonly (Item | null)[]) { const make = BASES[it.b].make; if (make < MAKES.length) return []; const n = wornOf(worn, make); return SETS_AT.map((need, i) => { const node = TREE.find(t => t.cls === Math.max(0, cls) && t.rule === (i ? 'deep' : 'deft')); return { need, on: n >= need, text: `${need} of ${FOUND_MAKES[make - MAKES.length]} (${Math.min(n, need)} worn): ${node?.text ?? ''}` }; }); }
+
+import { HALLS, hallAt, under as below } from '../sim/ringworks.ts';
+/** Is this a secret place that only some ways of moving lead out of? Someone can still land here beside a friend. */
+export function sealed(x: number, y: number, cls: number): boolean {
+  if (!below(x)) return cls !== 2 && cls !== 4 && LANDMARKS.some(l => l.kind === 'hollow' && Math.hypot(l.x - x, l.y - y) < 3.4);
+  const way = HALLS[hallAt(x, y)]?.secret; return way !== undefined && way % 2 === 0 && way !== cls;
+}
+/** Notices someone who keeps pushing and gets nowhere: four seconds of it without leaving a small area. */
+export class Lost {
+  private x = NaN; private y = 0; private px = 0; private py = 0; private span = 0; private pushed = 0; private left = 0;
+  look(x: number, y: number, moving: boolean, dt: number): boolean {
+    if (!(Math.hypot(x - this.x, y - this.y) < 6)) { this.x = this.px = x; this.y = this.py = y; this.span = this.pushed = this.left = 0; }
+    this.left = Math.max(0, this.left - dt); if (!moving) { this.span = 0; this.px = x; this.py = y; return this.left > 0; }
+    if ((this.span += dt) >= 0.2) { if (Math.hypot(x - this.px, y - this.py) < this.span * 1.5) this.pushed += this.span; this.span = 0; this.px = x; this.py = y; }
+    if (this.pushed >= 4) { this.pushed = 0; this.left = 20; } return this.left > 0;
+  }
+}

@@ -215,6 +215,13 @@ Approved by the owner on 30 December 2026.
 - `VITE_WILDREACH_OPEN_EDITOR=1` opens the Admin page without a login and `VITE_WILDREACH_NO_LOGIN=1` says the login cannot be reached. Both are for the owner's private single-file preview only, never for a build that testers or players get.
 - Save version 10, protocol 10. Saves from 0.13.0 load.
 
+## No more holes (0.16.1, reported by the owner: "fell in a hole, cant get out")
+- **Cause:** away from roads the land breaks into terraces that can be hopped down but not climbed. The survey found 484 closed places on the island, 142 of them open to a walker, the biggest 313 tiles. An older test only asked that such pockets stay under 3% of the land; it should have asked for none.
+- **Fix:** `scripts/tracks.ts` finds every closed place and lays a worn track (steps, or planks over water) out of it, clears trees round tiny nooks and fills slits too narrow for steps. It writes `src/sim/tracks.ts`, which `World.makeTile` reads. Roads and landmarks are never changed. **Run it again after any change to terrain, landmarks or plants** (`--check` only looks).
+- **Check:** `tests/survey.ts` maps every half tile a body can stand on, walking and hopping. `tests/world.test.ts` asks for zero closed places and walks a hero out of every big old hole. The hidden hollows are left as they are: only a slide or a glide gets in, and the same gets out.
+- **Safety net:** four seconds of pushing without getting anywhere shows "Stuck? Return to ..." on the screen (`Lost` in `src/ui/logic.ts`). It shows at once in a secret place our class cannot leave (`sealed`), which "Go to" a friend can put us in. Not during a fight. With a gamepad it names the menu page instead.
+- Saves are unchanged (version 10). Protocol 12, since the ground is part of the shared rules. Browser part: `hole`.
+
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
 - Rules, world, netcode, screen logic and art: 225 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
@@ -250,6 +257,7 @@ Approved by the owner on 30 December 2026.
 - A whole run of the Ringworks to its boss by several real people online. Bots finish it in the rules engine with added delay; browsers have gone down together and walked its first halls.
 - Rate limits on Cloudflare itself. Locally they are simulated.
 - Screen readers.
+- 0.16.1: every part passes in one run, `hole` included.
 - Every part passes for 0.16.0, though not in one go: a full run found two faults (an unreadable button, a harmless browser error for a wrong code), and every part not yet run or affected was run again after the fix. `revive` failed once under load because the test looked too soon; it now waits for the message. `keys` and `fight` have flaked under load before.
 - Quests and boards with two real browsers in one room. Sharing is tested in the rules engine only.
 
@@ -272,6 +280,5 @@ Approved by the owner on 30 December 2026.
 - Leaving a room stores levels, skills and discoveries, but not the exact spot: a hero enters a new room at their last waystone.
 - Cloudflare's rate limits are approximate and count per location.
 - No sound.
-- About 0.5% of land can be hopped into but not walked out of. The menu's return button is the way out.
 - Co-op uses its own hero. A solo save is not brought along.
 - Playwright is not a listed dependency; browser tests expect it to be installed on the machine.

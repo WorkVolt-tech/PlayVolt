@@ -1,7 +1,7 @@
 // Deterministic world. Any chunk can be built from the seed and atlas alone, in any order, on
 // the server or a client. Nothing here knows about rendering.
-import { COAST, LANDMARKS, REGIONS, ROADS, WORLD_HALF, type Biome } from './atlas.ts';
-import { clamp01, hash, noise, smooth } from './noise.ts'; import { STALLS } from './folk.ts'; import { BOARDS } from './quests.ts'; import { HATCH, STEAM, under, worksProps, worksTile, type Floor } from './ringworks.ts';
+import { COAST, LANDMARKS, REGIONS, ROADS, WORLD_HALF, WORLD_SEED, type Biome } from './atlas.ts';
+import { clamp01, hash, noise, smooth } from './noise.ts'; import { STALLS } from './folk.ts'; import { BOARDS } from './quests.ts'; import { TRACKS } from './tracks.ts'; import { HATCH, STEAM, under, worksProps, worksTile, type Floor } from './ringworks.ts';
 export const CHUNK = 16;            // tiles per chunk side; 1 tile = 1 unit
 export const STEP = 0.5;            // height of one terrain level
 export const WATER = 0.3;           // water surface height
@@ -48,6 +48,7 @@ const FIXED: Prop[] = [{ kind: 'hatch', ...HATCH, v: 0, hx: 1.1, hy: 0.7 }, ...S
   ...(l.way && l.kind !== 'town' ? [{ ...waystone(0, 0), ...waystoneAt(i) }] : []),
 ])];
 
+const spotKey = (x: number, y: number) => (y + 512) * 1024 + x + 512, WORN = new Map(TRACKS.map(([x, y, l]) => [spotKey(x, y), l]));
 /** Is this on the map at all: the island and its waters, or underground? */
 const inside = (x: number, y: number) => under(x) || (Math.abs(x) < WORLD_HALF - 2 && Math.abs(y) < WORLD_HALF - 2);
 
@@ -55,8 +56,10 @@ export class World {
   readonly seed: number; readonly maxCached: number;
   private cache = new Map<string, ChunkData>();
   private flats: number[]; /** Shared state of the Ringworks: see BIT there. */ gates = 0;
-  constructor(seed: number, maxCached = 256) {
-    this.seed = seed; this.maxCached = maxCached;
+  private worn: boolean;
+  /** worn: with the tracks out of the hollows. Only the tool that lays them wants a world without. */
+  constructor(seed: number, maxCached = 256, worn = true) {
+    this.worn = worn && seed === WORLD_SEED; this.seed = seed; this.maxCached = maxCached;
     this.flats = LANDMARKS.map(l => Math.min(7, Math.max(2, Math.floor(this.raw(l.x, l.y)))) + 0.5);
   }
   get cached() { return this.cache.size; }
@@ -98,6 +101,7 @@ export class World {
   /** Generates one tile from scratch. Use tileAt() for cached lookups. */
   makeTile(x: number, y: number): Tile {
     if (under(x)) return worksTile(x, y);
+    const track = this.worn ? WORN.get(spotKey(x, y)) : undefined; if (track && track > 0) return { level: track, biome: this.region(x, y).biome, path: true, bridge: this.elevation(x, y).h < 1 };
     const { h, near } = this.elevation(x, y), road = this.road(x, y) < ROAD_HALF, biome = this.region(x, y).biome;
     let plaza = false; for (const l of LANDMARKS) if ((x - l.x) ** 2 + (y - l.y) ** 2 < (l.r * 0.42) ** 2) plaza = true;
     if (road || plaza) return { level: Math.max(1, Math.floor(h)), biome, path: true, bridge: h < 1 };
@@ -112,7 +116,7 @@ export class World {
     const tiles: Tile[] = [], props: Prop[] = under(cx * CHUNK) ? worksProps(cx, cy) : [], s = this.seed;
     for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
       const x = cx * CHUNK + i, y = cy * CHUNK + j, t = this.makeTile(x, y); tiles.push(t);
-      if (!t.level || t.path || t.floor || LANDMARKS.some(l => (x - l.x) ** 2 + (y - l.y) ** 2 < l.r * l.r)) continue;
+      if (!t.level || t.path || (this.worn && WORN.has(spotKey(x, y))) || t.floor || LANDMARKS.some(l => (x - l.x) ** 2 + (y - l.y) ** 2 < l.r * l.r)) continue;
       const r = hash(s, x, y, 7), v = Math.floor(hash(s, x, y, 8) * 4), px = x + 0.3 + hash(s, x, y, 9) * 0.4, py = y + 0.3 + hash(s, x, y, 10) * 0.4;
       const grove = noise(s, x / 12, y / 12, 11) > 0.58 ? 0.15 : 0.03, shoulder = this.road(x, y) < ROAD_HALF + 1.2;
       if (r < grove && !shoulder) props.push({ kind: 'tree', x: px, y: py, v, r: 0.32 });
