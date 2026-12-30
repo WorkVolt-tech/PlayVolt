@@ -57,6 +57,7 @@ Read AGENTS.md and repository AGENTS.md before proceeding. Owner wants concise u
 - Step 139: fallen players stay down about two seconds before they can play on. No database step; the match service must be updated with the page.
 - Step 140: chase angles, no more running backwards in a chase, and every pick explained. No database step; the match service must be updated with the page. Many coach picks (all specialties included) still have no effect: list in AGENTS.md Step 140.
 - Step 141: each sponsor shows what it specializes in. Page only.
+- Step 142: the Squad page explains training, estimates the wins to the next point and says who improved. Page only.
 - Step 135: practice attendance by name, computer players' stats and training focus, activity badges across the career pages. `database/player-training-staging.sql` is applied live (migration `endzone_player_training`).
 
 ## Historical initial state

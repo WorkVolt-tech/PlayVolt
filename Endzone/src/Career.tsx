@@ -156,7 +156,7 @@ export function Career({lang,userId,onMatch}:{lang:'en'|'fr';userId:string;onMat
     </Pane>
     {role==='coach'&&franchise&&coach&&<>
      <Pane active={currentPage==='squad'}>
-      <div className="career-wide"><WithActivity section="roster" lang={lang}><RosterManager key={userId} lang={lang}/></WithActivity></div>
+      <div className="career-wide"><WithActivity section="roster" lang={lang}><RosterManager key={userId} lang={lang} userId={userId}/></WithActivity></div>
       <SquadMorale key={'squad-morale-'+userId} lang={lang} userId={userId}/>
       <SquadPersonality key={'squad-personality-'+userId} lang={lang} userId={userId}/>
       <PostMatchTalks key={'post-match-'+userId} lang={lang} userId={userId}/>

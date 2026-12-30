@@ -35,8 +35,15 @@ try{
   // Player card
   await menu(p,fr?/^Effectif/:/^Squad/).click();await p.getByRole('button',{name:fr?'Voir mes joueurs':'View my players'}).click();
   await p.getByRole('button',{name:fr?/^Stats et entraînement/:/^Stats & training/}).first().click();
+  // Step 142: what training does, how far away it is, and who improved
+  const how=p.locator('.roster-training details');await how.locator('summary').click();await how.getByText(fr?/40 XP par entraînement/:/40 XP for each team practice/).waitFor();if(shots)await p.locator('.roster-training').screenshot({path:`${shots}/training-how-${lang}-${width}.png`});await how.locator('summary').click();
+  assert.equal(await p.locator('.training-news').count(),0,'nothing new on a first visit');
+  assert.match(await p.locator('.next-point').first().innerText(),fr?/^Environ \d+ victoires avant \+1 partout$/:/^About \d+ wins until \+1 in everything$/);
+  await p.evaluate(()=>window.improve(1));await p.getByRole('button',{name:fr?'Actualiser':'Refresh',exact:true}).first().click();
+  const news=p.locator('.training-news');await news.getByText(/Arlo Vance ?: 66 → 67 \(\+4 /).waitFor();await fits(p,`training-${lang}-${width}`);
+  await news.getByRole('button',{name:fr?'Compris':'Got it'}).click();await news.waitFor({state:'detached'});await p.getByRole('button',{name:fr?'Actualiser':'Refresh',exact:true}).first().click();await p.waitForTimeout(300);assert.equal(await news.count(),0,'read once');
   const card=p.locator('.player-card');assert.equal(await card.locator('progress').count(),7);await card.getByText(fr?/Passes : 29\/48/:/Passing: 29\/48, 1,312 yd, 4 TD, 1 INT/).waitFor();
-  await card.getByRole('combobox',{name:fr?/À travailler :/:/Training focus/}).selectOption('skill');await p.getByText(fr?'Entraînement enregistré.':'Training saved.').waitFor();await card.getByText(fr?/\+4 en technique/:/\+4 skill with his next rating point/).waitFor();
+  await card.getByRole('combobox',{name:fr?/À travailler :/:/Training focus/}).selectOption('skill');await p.getByText(fr?'Entraînement enregistré.':'Training saved.').waitFor();await p.locator('.next-point').getByText(fr?/avant \+4 en technique/:/until \+4 skill/).first().waitFor();await card.getByText(fr?/\+4 en technique/:/\+4 skill with his next rating point/).waitFor();
   // Step 136: attitude
   await card.getByText(fr?/environ 26 % du temps/:/about 26% of the time/).waitFor();await card.getByRole('combobox',{name:fr?/Attitude à travailler/:/Attitude focus/}).selectOption('professionalism');
   await p.getByText(fr?'Travail sur l’attitude enregistré.':'Attitude work saved.').waitFor();await card.getByText(fr?/\+2 par entraînement/:/\+2 for each practice he comes to/).waitFor();

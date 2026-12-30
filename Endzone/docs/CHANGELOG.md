@@ -545,3 +545,8 @@
 ## Step 141 — what each sponsor specializes in
 - Every sponsor offer and contract has one line on the kind of gear it makes and which players it suits best.
 - The team page says that you can lend a sponsor's gear to your computer players.
+
+## Step 142 — how training works
+- The Training box on the Squad page explains when a training choice takes effect.
+- Each computer player shows about how many wins away his next point is and what it will improve.
+- When computer players gain a rating point, the Squad page lists them until you press Got it.

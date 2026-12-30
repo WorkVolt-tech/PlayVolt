@@ -125,3 +125,7 @@ main:has(>.career-dashboard)>.account{margin:4px 0 14px}
 .player-attitude{display:grid;gap:8px;padding-top:10px;border-top:1px solid #36536a}.player-attitude .player-stats>div{grid-template-columns:minmax(0,9.6em) minmax(40px,1fr) auto}.player-attitude em{font-style:normal;color:#8fe3a5}
 .practice-talks{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid #36536a;border-radius:10px;text-align:left}
 .practice-talks ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}.practice-talks li{display:grid;gap:6px;padding-top:10px;border-top:1px solid #36536a}
+/* Step 142 */
+.next-point{color:#9fe8ff}
+.training-news{display:grid;gap:8px;justify-items:start;margin:12px 0;padding:12px;border:1px solid #3f8f63;border-radius:10px;text-align:left}
+.training-news ul{margin:0;padding-left:20px}

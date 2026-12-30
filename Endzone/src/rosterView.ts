@@ -7,10 +7,10 @@ const whole=(v:unknown):v is number=>Number.isSafeInteger(v)&&(v as number)>=0;
 export function validGames(v:unknown):PlayerGames[]|null{
  return Array.isArray(v)&&v.every(x=>x&&whole(x.slot)&&whole(x.games)&&whole(x.snaps)&&whole(x.xp))?v as PlayerGames[]:null;
 }
-/** How full the bar is, and what is missing for the next rating point. A match gives at most 200 XP before the coach's bonus. */
-export function growthProgress(p:{rating:number;growthXp?:number|null;pointCostXp?:number|null},boost:number,lang:'en'|'fr'){
+/** How full the bar is; how far away the point is: nextPointLine in trainingProgress.ts. */
+export function growthProgress(p:{rating:number;growthXp?:number|null;pointCostXp?:number|null},lang:'en'|'fr'){
  const fr=lang==='fr';if(p.rating>=99)return {percent:100,text:fr?'Maximum atteint':'Maxed out'};
  if(!p.pointCostXp)return null;
- const have=Math.min(p.growthXp??0,p.pointCostXp),left=p.pointCostXp-have,best=Math.max(1,Math.ceil(left/(200*(1+boost/100))));
- return {percent:Math.floor(have/p.pointCostXp*100),text:fr?`${have}/${p.pointCostXp} XP vers ${p.rating+1} · au moins ${best} match${best>1?'s':''}`:`${have}/${p.pointCostXp} XP to ${p.rating+1} · at least ${best} more ${best===1?'game':'games'}`};
+ const have=Math.min(p.growthXp??0,p.pointCostXp);
+ return {percent:Math.floor(have/p.pointCostXp*100),text:fr?`${have}/${p.pointCostXp} XP vers ${p.rating+1}`:`${have}/${p.pointCostXp} XP to ${p.rating+1}`};
 }

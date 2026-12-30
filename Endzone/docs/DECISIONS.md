@@ -6,6 +6,7 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-30 | Agent | Step 142: who improved is remembered on the device, not in the database; a new device starts with no news. | AGENTS.md Step 142 |
 | 2026-12-30 | Agent | Step 141: one line per sponsor, no gear list; the shop already has the details. | AGENTS.md Step 141 |
 | 2026-12-30 | Agent | Step 140: picks without an effect are labelled as such instead of hidden or blocked, and ask before taking points; giving them effects is a separate owner decision. | AGENTS.md Step 140 |
 | 2026-12-30 | Agent | Step 139: getting up takes about two seconds (1.4–2.8 by agility, fatigue and Recovery Step); to keep yardage realistic a dive hits a little more often and a missed one costs the runner more speed. | AGENTS.md Step 139 |

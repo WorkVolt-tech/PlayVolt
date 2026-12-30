@@ -15,7 +15,7 @@ try{
   const fr=lang==='fr',p=await open(`?view=roster&lang=${lang}`,width);await p.getByRole('button',{name:fr?'Voir mes joueurs':'View my players'}).click();
   await p.locator('.roster-position').first().waitFor();
   const text=await p.locator('.roster-table').innerText();
-  for(const s of fr?['Quart-arrière (QB)','2 matchs · 81 jeux · 300 XP','300/1040 XP vers','au moins']:['Quarterback (QB)','2 games · 81 snaps · 300 XP','1 game · 12 snaps','0 games','300/1040 XP to','at least 4 more games'])assert.ok(text.includes(s),`${lang}: ${s}`);
+  for(const s of fr?['Quart-arrière (QB)','2 matchs · 81 jeux · 300 XP','300/1040 XP vers','Environ 5 victoires avant +1 de note']:['Quarterback (QB)','2 games · 81 snaps · 300 XP','1 game · 12 snaps','0 games','300/1040 XP to','About 5 wins until +1 rating'])assert.ok(text.includes(s),`${lang}: ${s}`);
   assert.equal(await p.locator('.roster-position').count(),12);assert.ok(text.indexOf('(QB)')<text.indexOf('(WR)')&&text.indexOf('(OL)')<text.indexOf('(DL)'),'offence, then defence');
   await p.locator('.roster-help summary').click();await p.getByText(fr?/le numéro 1 de chaque position joue en premier/:/number 1 at each position plays first/).waitFor();await fits(p,`roster-${lang}-${width}`);await p.close();
  }
