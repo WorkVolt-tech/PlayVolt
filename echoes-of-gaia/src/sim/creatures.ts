@@ -28,7 +28,7 @@ export interface Enemy {
   hp: number; maxHp: number; atk: number; def: number; poise: number; hit: number; kx: number; ky: number;
   /** Player it is after, or -1. */ foe: number; /** Counts attacks, so one attack hurts a player once. */ n: number; /** How far the current attack goes along dx,dy. */ reach: number; cd: number;
   /** Ticks left of each condition. */ burn: number; slow: number; root: number; ice: number; /** Fire damage each half second, and whose fire it is. */ burnBy: number; burnDmg: number; /** Ticks left of a bleeding wound, its damage each half second, and whose it is. */ cut: number; cutDmg: number; cutBy: number; /** Frost hits towards freezing, and tick until which it cannot freeze again. */ chill: number; thaw: number;
-  /** Ticks for which a spirit lantern's light still marks it. */ mark: number; /** Hex cards that have hit it. */ cards: number; side: number; stuck: number; detour: number; tries: number; /** Tick until which small hits no longer stagger it. */ steady: number; home: boolean; /** Tick until which it ignores players it could not reach. */ bored: number; last: number; /** Positions over the last TRAIL ticks. */ trail: Float64Array;
+  /** Ticks for which a spirit lantern's light still marks it. */ mark: number; /** Hex cards that have hit it. */ cards: number; side: number; stuck: number; detour: number; tries: number; /** Tick until which small hits no longer stagger it. */ steady: number; home: boolean; /** Ticks for which a companion holds its attention. */ lure: number; /** Carries a glowing heart: it can be tamed. */ kin: boolean; /** Tick until which it ignores players it could not reach. */ bored: number; last: number; /** Positions over the last TRAIL ticks. */ trail: Float64Array;
 }
 /** The region a creature spawned in decides its kind. Its id holds its home chunk, so every player agrees without being told. */
 export const kindOf = (w: World, id: string): Biome => { const [i, j] = id.split(',').map(Number); return w.region(i * CHUNK + CHUNK / 2, j * CHUNK + CHUNK / 2).biome; };
@@ -39,7 +39,7 @@ export const packOf = (id: string) => id.slice(0, id.lastIndexOf(','));
 export const levelAt = (x: number, y: number) => Math.min(50, 1 + Math.floor(Math.hypot(x, y) / 25));
 export const healthOf = (kind: Biome, lv: number) => Math.round(SPEC[kind].hp * growth(lv) * seasoned.hp(lv));
 export function newEnemy(id: string, kind: Biome, x: number, y: number, lv = 1, nature = natural(kind)): Enemy {
-  const s = SPEC[kind], g = growth(lv) * seasoned.atk(lv), e: Enemy = { id, kind, nature, lv, x, y, hx: x, hy: y, dx: 0, dy: 1, mood: 'idle', t: 0, hold: 0, hp: healthOf(kind, lv), maxHp: healthOf(kind, lv), atk: s.atk * g, def: s.def + armour(lv), burn: 0, slow: 0, root: 0, ice: 0, burnBy: -1, burnDmg: 0, cut: 0, cutDmg: 0, cutBy: -1, chill: 0, thaw: 0, poise: s.poise, hit: 0, kx: 0, ky: 0, foe: -1, n: 0, reach: 0, cd: 0, mark: 0, cards: 0, side: id.charCodeAt(id.length - 1) & 1 ? 1 : -1, stuck: 0, detour: 0, tries: 0, steady: 0, home: false, bored: 0, last: 0, trail: new Float64Array(TRAIL * 2) };
+  const s = SPEC[kind], g = growth(lv) * seasoned.atk(lv), e: Enemy = { id, kind, nature, lv, x, y, hx: x, hy: y, dx: 0, dy: 1, mood: 'idle', t: 0, hold: 0, hp: healthOf(kind, lv), maxHp: healthOf(kind, lv), atk: s.atk * g, def: s.def + armour(lv), burn: 0, slow: 0, root: 0, ice: 0, burnBy: -1, burnDmg: 0, cut: 0, cutDmg: 0, cutBy: -1, chill: 0, thaw: 0, poise: s.poise, hit: 0, kx: 0, ky: 0, foe: -1, n: 0, reach: 0, cd: 0, mark: 0, cards: 0, side: id.charCodeAt(id.length - 1) & 1 ? 1 : -1, stuck: 0, detour: 0, tries: 0, steady: 0, home: false, lure: 0, kin: false, bored: 0, last: 0, trail: new Float64Array(TRAIL * 2) };
   for (let k = 0; k < TRAIL; k++) remember(e, k); return e;
 }
 export function remember(e: Enemy, tick: number) { const k = tick % TRAIL * 2; e.trail[k] = e.x; e.trail[k + 1] = e.y; }
@@ -58,7 +58,7 @@ const aim = (e: Enemy, x: number, y: number) => { const l = Math.hypot(x, y); if
 /** Moves straight ahead, or not at all. Attacks use this, so a warning always matches the attack. */
 function straight(w: World, b: { x: number; y: number }, dx: number, dy: number, d: number) { if (!w.open(b.x + dx * d, b.y + dy * d, BODY, w.level(b.x, b.y))) return false; b.x += dx * d; b.y += dy * d; return true; }
 /** How far a straight attack gets before something solid stops it. */
-export function clearRun(w: World, e: Enemy, max: number, step: number): number { const b = { x: e.x, y: e.y }; let d = 0; while (d + step <= max + 1e-6 && straight(w, b, e.dx, e.dy, step)) d += step; return d; }
+export function clearRun(w: World, e: Pick<Enemy, 'x' | 'y' | 'dx' | 'dy'>, max: number, step: number): number { const b = { x: e.x, y: e.y }; let d = 0; while (d + step <= max + 1e-6 && straight(w, b, e.dx, e.dy, step)) d += step; return d; }
 const stepOf = (s: Spec) => s.reach / s.act;
 function measure(m: Mind, e: Enemy, s: Spec, foe: { x: number; y: number } | null) {
   if (s.shape === 'orb') { e.reach = s.reach; return; }
@@ -84,7 +84,7 @@ export function rouse(m: Mind, e: Enemy, foe: number) { for (const o of m.enemie
 
 export function stepEnemy(m: Mind, e: Enemy) {
   const s = SPEC[e.kind], w = m.world; e.t++; if (e.hit) e.hit--; if (e.cd > -600) e.cd--;
-  if (e.slow) { if (!--e.slow) e.chill = 0; } if (e.root) e.root--; if (e.ice) e.ice--; if (e.mark) e.mark--;
+  if (e.slow) { if (!--e.slow) e.chill = 0; } if (e.root) e.root--; if (e.ice) e.ice--; if (e.mark) e.mark--; if (e.lure) e.lure--;
   if (e.poise < s.poise && m.tick - e.last > 3 * HZ) e.poise = s.poise;
   if (e.root) e.kx = e.ky = 0; if (e.kx || e.ky) { w.move(e, e.kx * DT, e.ky * DT, BODY); e.kx *= 0.86; e.ky *= 0.86; if (Math.abs(e.kx) + Math.abs(e.ky) < 0.2) e.kx = e.ky = 0; }
   if (!committed(e) && !e.home && (m.tick + e.n) % 6 === 0) look(m, e);

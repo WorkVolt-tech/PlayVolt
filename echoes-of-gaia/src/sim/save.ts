@@ -2,30 +2,32 @@
 import { LANDMARKS, WORLD_HALF, WORLD_SEED } from './atlas.ts';
 import { readBuild, statsOf, type Build } from './progress.ts';
 import { MOVE, become, newPlayer, place, type Player } from './player.ts';
-import type { World } from './world.ts'; import { BAG, CHEST, readItem, readStuff, type Item } from './items.ts';
-export const SAVE_VERSION = 6;
-export interface Save { v: number; seed: number; x: number; y: number; hp: number; found: number; ways: number; home: number; b: Build; arm: 0 | 1 | 2; clock: number; /** Carried, in the town chest, materials, and the number the next item gets. */ bag: Item[]; box: Item[]; mats: number[]; nid: number }
+import type { World } from './world.ts'; import { FALL, KEEP, petHp, readPet, type Pet } from './kin.ts'; import { BAG, CHARM0, CHEST, readItem, readStuff, type Item } from './items.ts';
+export const SAVE_VERSION = 7;
+export interface Save { v: number; seed: number; x: number; y: number; hp: number; found: number; ways: number; home: number; b: Build; arm: 0 | 1 | 2; clock: number; /** Carried, in the town chest, materials, and the number the next item gets. */ bag: Item[]; box: Item[]; mats: number[]; nid: number; /** Companions, which one is at our side, its health and how long a fallen one has left. */ pets: Pet[]; side: number; vigor: number; fall: number }
 const ALL = (1 << LANDMARKS.length) - 1, WAYS = LANDMARKS.reduce((m, l, i) => l.way ? m | 1 << i : m, 0);
 const num = (v: unknown, lo: number, hi: number, or: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or;
 
-export const toSave = (p: Player, clock: number): Save => ({ v: SAVE_VERSION, seed: WORLD_SEED, x: p.act === 'hop' ? p.hop![2] : p.land ? p.land[0] : p.x, y: p.act === 'hop' ? p.hop![3] : p.land ? p.land[1] : p.y, hp: p.hp, found: p.found, ways: p.ways, home: p.home, b: p.b, arm: p.arm, clock, bag: p.bag, box: p.box, mats: p.mats, nid: p.nid });
+export const toSave = (p: Player, clock: number): Save => ({ v: SAVE_VERSION, seed: WORLD_SEED, x: p.act === 'hop' ? p.hop![2] : p.land ? p.land[0] : p.x, y: p.act === 'hop' ? p.hop![3] : p.land ? p.land[1] : p.y, hp: p.hp, found: p.found, ways: p.ways, home: p.home, b: p.b, arm: p.arm, clock, bag: p.bag, box: p.box, mats: p.mats, nid: p.nid, pets: p.pets, side: p.side, vigor: p.vigor, fall: p.fall });
 /** Returns null when the data is not a save at all. A save from a newer build is refused, never damaged. */
 export function readSave(raw: unknown): Save | null {
   if (!raw || typeof raw !== 'object') return null; const s = raw as Record<string, unknown>;
   if (typeof s.v !== 'number' || s.v < 1 || s.v > SAVE_VERSION) return null;
   // Version 1 knew only the sword. Version 2 had five weapons and no tree. Version 3 had peoples, not classes, and another tree:
   // that hero chooses a class, gets every tree point back and keeps the rest. Version 4 carried two weapons and shared one tree:
-  // that hero keeps class, level and mastery, carries the class's three weapons, and gets the tree points back. Version 5 had no gear.
+  // that hero keeps class, level and mastery, carries the class's three weapons, and gets the tree points back. Version 5 had no gear. Version 6 had no companions:
+  // that hero is given the first charm.
   let b = readBuild(s.v === 1 ? { m: [s.mastery], mx: [s.mxp] } : s.v < 5 && s.b && typeof s.b === 'object' ? { ...s.b, ...(s.v < 4 ? { k: -1 } : {}), n: [] } : s.b), full = statsOf(b).hp;
   const ways = (num(s.ways, 0, ALL, 1) | 1) & WAYS, home = Math.floor(num(s.home, 0, LANDMARKS.length - 1, 0)), list = (v: unknown, most: number) => (Array.isArray(v) ? v : []).slice(0, most).map(readItem).filter((q): q is Item => q !== null);
   // Every item needs a number of its own, and the next one has to be higher than all of them.
   const seen = new Set<number>(); let nid = Math.floor(num(s.nid, 1, 1e9, 1)), bag = list(s.bag, BAG), box = list(s.box, CHEST); for (const q of [...b.g, ...bag, ...box]) if (q) nid = Math.max(nid, q.i + 1);
   const own = (q: Item): Item => { const i = q.i > 0 && !seen.has(q.i) ? q.i : nid++; seen.add(i); return i === q.i ? q : { ...q, i }; }; b = { ...b, g: b.g.map(q => q && own(q)) }; bag = bag.map(own); box = box.map(own);
-  return { v: SAVE_VERSION, seed: WORLD_SEED, x: num(s.x, -WORLD_HALF, WORLD_HALF, NaN), y: num(s.y, -WORLD_HALF, WORLD_HALF, NaN), hp: Math.round(num(s.hp, 1, full, full)), found: (num(s.found, 0, ALL, 1) | 1 | ways) & ALL, ways, home: ways & 1 << home ? home : 0, b, arm: s.arm === 1 || s.arm === 2 ? s.arm : 0, clock: num(s.clock, 0, 1e9, 0), bag, box, mats: readStuff(s.mats), nid };
+  const met = new Set<number>(), pets = (Array.isArray(s.pets) ? s.pets : []).slice(0, KEEP).map(readPet).filter((q): q is Pet => q !== null && !met.has(q.i) && Boolean(met.add(q.i))), at = pets.find(q => q.i === s.side), fall = at ? Math.round(num(s.fall, 0, FALL, 0)) : 0;
+  return { v: SAVE_VERSION, seed: WORLD_SEED, x: num(s.x, -WORLD_HALF, WORLD_HALF, NaN), y: num(s.y, -WORLD_HALF, WORLD_HALF, NaN), hp: Math.round(num(s.hp, 1, full, full)), found: (num(s.found, 0, ALL, 1) | 1 | ways) & ALL, ways, home: ways & 1 << home ? home : 0, b, arm: s.arm === 1 || s.arm === 2 ? s.arm : 0, clock: num(s.clock, 0, 1e9, 0), bag, box, mats: readStuff(s.mats).map((n, i) => i === CHARM0 && (s.v as number) < 7 ? 1 : n), nid, pets, side: at?.i ?? 0, vigor: at && !fall ? Math.round(num(s.vigor, 1, petHp(at), petHp(at))) : 0, fall };
 }
 /** If the world changed and the old spot is now inside a wall or the sea, start at the last waystone. */
 export function applySave(w: World, id: number, name: string, s: Save): Player {
-  const p = newPlayer(id, name); become(p, s.b); Object.assign(p, { hp: s.hp, mp: p.maxMp, arm: s.arm, found: s.found, ways: s.ways, home: s.home, bag: s.bag, box: s.box, mats: s.mats, nid: s.nid });
+  const p = newPlayer(id, name); become(p, s.b); Object.assign(p, { hp: s.hp, mp: p.maxMp, arm: s.arm, found: s.found, ways: s.ways, home: s.home, bag: s.bag, box: s.box, mats: s.mats, nid: s.nid, pets: s.pets, side: s.side, vigor: s.vigor, fall: s.fall });
   if (Number.isFinite(s.x) && Number.isFinite(s.y) && w.open(s.x, s.y, MOVE.radius, w.level(s.x, s.y))) { p.x = s.x; p.y = s.y; } else place(p, s.home);
   return p;
 }

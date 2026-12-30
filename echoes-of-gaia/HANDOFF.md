@@ -25,7 +25,7 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 6. **Multiplayer architecture and synchronization: built and tested on this machine with the real Workers runtime. Not tried on a deployed server or the real internet.**
    - **Classes, all weapons and the skill tree**, asked for by the owner before the co-op test: built and tested on this machine (branch `echoes-of-gaia/classes`, included here).
    - **New class names, class moves and combos, three carried weapons, a tree for each class, creatures that resist**: built and tested on this machine (branch `echoes-of-gaia/signatures`, included here).
-7. **Inventory, equipment and crafting**, widened by the owner with companions and mounts. Approved on 30 December 2026 in three parts, each with an updated preview: (1) visible gear, bag, forge: built and tested on this machine; (2) taming and companions: in progress; (3) mounts: not started.
+7. **Inventory, equipment and crafting**, widened by the owner with companions and mounts. Approved on 30 December 2026 in three parts, each with an updated preview: (1) visible gear, bag, forge: built and tested on this machine; (2) taming and companions: built and tested on this machine; (3) mounts: not started.
 8. to 10. as in the owner's plan. Every mechanic ships in solo and co-op together.
 
 ## What step 2 contains
@@ -137,9 +137,18 @@ Approved by the owner on 30 December 2026.
 - Creatures are a little stronger with level, because heroes now wear something. Rules in `src/sim/items.ts`, drawing in `src/client/art/gear.ts`, pages in `src/ui/Gear.tsx`.
 - Save version 6, protocol 5. Older heroes keep everything and start with an empty bag.
 
+### Part 2: taming and companions
+
+- **Kindred:** about 1 creature in 15 shows a glowing heart before the fight. Beaten, it kneels for ten seconds. Everything else falls as always, with no prompt. Which ones are kindred changes from room to room and over time.
+- **Charms** (simple to level 15, fine to 32, grand to 50) are made at the forge. The plainest that works is used, the prompt shows the chance, and a failed charm is spent while the creature runs away. Every hero starts with one simple charm.
+- **Companions** are 60% of wild size, wear a red collar with a bell, and come in three colours no wild creature has (Rose, Ivory, Midnight). One walks at your side and helps only in your own fights. It earns experience there, up to your level, and learns four talents.
+- **Falling:** 60 seconds to hold use beside it, by its owner or a friend, then it is gone forever. The clock stands still while its owner is down or disconnected.
+- **Stable** in Hearthhome for five more. Beasts page: swap, rename, set free (asks twice).
+- Rules in `src/sim/kin.ts` and `src/sim/beasts.ts`, page in `src/ui/Beasts.tsx`. Save version 7, protocol 6.
+
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
-- Rules, world, netcode, screen logic and art: 138 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
+- Rules, world, netcode, screen logic and art: 150 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
 - Real Workers runtime, run locally, four WebSocket clients at 60 to 90 ms and at 150 to 210 ms each way: all views agree, 60 ticks a second, seat takeover, away, leave, full room, unknown code and bad messages handled. 16 to 20 KB/s down for each player (24 to 26 before step 6).
 - `tests/lifetime.integration.ts`, same runtime: restart in mid-play, moving a hero between rooms, joining two rooms at once, forged keys, old clients, silence, idling, empty rooms, foreign sites, rate limits and message floods.
 - Two real Chromium browsers: going to a friend, a stalled connection, a hidden page, the switch question, a second tab, an outdated page, and a fall in a real fight with the friend helping them up.
@@ -147,6 +156,7 @@ Approved by the owner on 30 December 2026.
 - Pacing table for all 50 levels: 4 to 7 hits to defeat an equal creature, 6 to 9 hits to fall, 24.3 hours to the cap. Weapon balance: every one of the 18 carried weapons won 16 of 16 bot fights. At level 1 a fight takes 3.7 to 7.2 seconds. At 40 a tuned build takes 1.7 to 4.1 and a wandering one 2.1 to 5.3.
 - `tests/moves.test.ts`: every class move and combo, three weapons from the air, the decoy, immunity, resistance and weakness, hollows open only to slide and glide, and exact prediction.
 - Real Chromium (`gear` part): picking a find up, wearing it and seeing it, hiding headgear, forging, improving, joining gems, chest, salvaging, saving, and every gear page at five sizes.
+- `tests/kin.test.ts` and the Chromium `beasts` part: odds, taming, refusal, failing, following, fighting, falling, help by owner and friend, loss, disconnecting, stable limits, forged requests, saving, and the page at five sizes. A bot that stands still while its companion fights takes heavy damage.
 - Bot fights with ordinary gear win 16 of 16 with every weapon at levels 1, 25 and 50. The best gear adds 11 to 28% health and 27 to 48% damage.
 - Real Chromium (`hero` part): creation at five sizes, refresh before and after choosing, several heroes, erasing one, and the tree by finger, pinch, keyboard and simulated gamepad.
 - One hero frame takes about 1 ms to draw on this machine. A full sheet is 672 frames and about 19 MB, and at most seven or so are kept.
@@ -168,7 +178,8 @@ Approved by the owner on 30 December 2026.
 2. With the owner's approval: create the Pages project and deploy the rooms Worker for a co-op preview.
 3. Owner's feel for step 5: weapon balance (the bow above all), spell strength, levelling speed.
 4. Owner's feel for the six moves and combos, the three new weapons (spirit lantern, hex cards, frost bell), each class's tree, and how often creatures resist.
-5. Step 7, parts 2 and 3: taming and companions, then mounts.
+5. Owner's feel for taming: how often hearts appear, how often charms fail, how much a companion helps.
+6. Step 7, part 3: mounts.
 
 ## Known limits and risks
 

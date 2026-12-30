@@ -1,0 +1,17 @@
+// Pictures of kindred, taming, companions and their page: node scripts/shots-beasts.ts [width...]
+import { launch, serve } from '../tests/browser-helpers.ts';
+const O = new URL('../test-output/', import.meta.url).pathname, s = await serve(), b = await launch(), only = process.argv.slice(2).map(Number);
+await Promise.all([[1280, 720], [360, 640], [390, 844], [844, 390]].filter(([w]) => !only.length || only.includes(w)).map(async ([w, h]) => {
+  const p: any = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: w < 900, isMobile: w < 900 })).newPage(); p.setDefaultTimeout(9000); p.on('pageerror', (e: Error) => console.log(w, 'ERR', e.message)); p.on('console', (m: any) => { if (m.type() === 'error') console.log(w, 'CONSOLE', m.text().slice(0, 300)); });
+  const snap = async (n: string) => { await p.waitForTimeout(200); await p.screenshot({ path: `${O}b-${n}-${w}.png` }); const over = await p.evaluate(() => [...document.querySelectorAll('.sheet-body, .sheet-body *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).slice(0, 3).map(e => e.className || e.tagName)); if (over.length) console.log(w, n, 'off the side:', over.join()); };
+  const sim = (f: string) => p.evaluate(`(() => { const g = window.__game, sim = g.host.room.sim, me = sim.players.get(0); ${f} })()`);
+  await p.goto(s.url); await p.click('text=Practice with everything', { timeout: 60000 }); await p.waitForSelector('.create', { timeout: 60000 }); await p.click('role=button[name="Waykeeper"]'); await p.click('text=Begin as'); await p.waitForSelector('.create', { state: 'detached' });
+  await sim('Object.assign(me, { x: 3.4, y: 8, fx: 0, fy: -1 }); me.side = 1; me.vigor = 300;'); await p.waitForTimeout(3500); await snap('town');
+  await p.keyboard.press('t'); await p.click('role=tab[name="Gear"]'); await p.click('role=tab[name="Beasts"]'); await snap('page'); await p.click('role=tab[name="Forge"]'); await p.click('text=/^Charm$/'); await snap('charms'); await p.keyboard.press('Escape');
+  await sim('sim.enemies.clear(); me.maxHp = me.hp = 99999; window.__pop = sim.population;'); for (const [x, y] of [[30, 2], [36, 8], [-30, 4], [40, -6], [28, 14], [-36, 10]]) { await sim(`me.x = ${x}; me.y = ${y};`); await p.waitForTimeout(500); if (await sim('return sim.enemies.size')) break; }
+  await sim("const es = [...sim.enemies.values()]; const src = es[0]; if (!src) throw new Error('no creature near'); sim.population = () => {}; sim.enemies.clear(); window.__src = src; Object.assign(src, { x: me.x + 2.6, y: me.y + 0.4, hx: me.x + 2.6, hy: me.y + 0.4, kin: true, bored: 1e9, mood: 'idle', foe: -1 }); sim.enemies.set(src.id, src);"); await p.waitForTimeout(700); await snap('kindred');
+  await sim("const e = window.__src; e.bored = 0; e.hp = 1; sim.defeat(e, me, 0); const k = [...sim.kneeling.values()][0]; me.x = k.x - 1.3; me.y = k.y + 0.2; me.fx = 1; me.fy = 0;"); await p.waitForTimeout(500); await snap('kneels'); await sim('me.mats = me.mats.map((n, i) => i > 17 ? 0 : n);'); await p.waitForTimeout(300); await snap('needs');
+  await sim("sim.kneeling.clear(); me.vigor = 200;"); await p.waitForTimeout(3300); await snap('beside');
+  await sim("const b = sim.beasts.get(0); b.mood = 'down'; b.t = 0; me.vigor = 0; me.fall = 2520; b.x = me.x + 1.1; b.y = me.y + 0.3;"); await p.waitForTimeout(400); await snap('fallen');
+}));
+await b.close(); s.close();

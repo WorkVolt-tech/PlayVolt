@@ -1,4 +1,5 @@
 // Decisions about what a screen shows, kept free of React so they can be unit tested.
+import { CHARMS, KEEP, charmFor, charmUsed, tameChance, type Pet } from '../sim/kin.ts'; import { CHARM0 } from '../sim/items.ts'; import { KIN } from './copy.ts';
 import { awake, fitOf, growing, placeFor, points, spentIn, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, canWear, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { TREE, canTake, nodeText, pathTo, treeOf, whole, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
 import { LANDMARKS, ROADS, WORLD_HALF } from '../sim/atlas.ts';
 export type Mark = 'home' | 'attuned' | 'found' | 'rumour' | 'hidden';
@@ -43,7 +44,14 @@ export function nodeTowards(from: number, dx: number, dy: number): number {
   const a = TREE[from], l = Math.hypot(dx, dy) || 1; let best = -1, bs = Infinity; for (const n of treeOf(a.cls)) { const x = n.x - a.x, y = n.y - a.y, d = Math.hypot(x, y); if (!d) continue; const dot = (x * dx + y * dy) / (d * l); if (dot < 0.5) continue; const s = d * (1 + (1 - dot) * 2.2) * (a.links.includes(n.id) ? 0.7 : 1); if (s < bs) { bs = s; best = n.id; } } return bs < 420 ? best : -1;
 }
 // ---- gear
-export type GearPage = 'bag' | 'forge' | 'work' | 'chest';
+export type GearPage = 'bag' | 'forge' | 'work' | 'chest' | 'beasts';
+/** What using a kneeling kindred would do. */
+export interface Tame { ok: boolean; text: string }
+export function tameAt(mats: readonly number[], pets: number, lv: number, rare: boolean): Tame {
+  const charm = charmUsed(mats.slice(CHARM0), lv); if (pets >= KEEP) return { ok: false, text: KIN.fullStable }; if (charm < 0) return { ok: false, text: KIN.needs(CHARMS[charmFor(lv)].name) }; return { ok: true, text: KIN.use(CHARMS[charm].name, Math.round(tameChance(charm, lv, rare) * 100)) };
+}
+/** Where a companion is, in a few words. */
+export const petState = (q: Pet, side: number, fall: number) => q.i !== side ? 'in the stable' : fall ? 'needs help' : 'at your side';
 /** Head to feet, then weapons; the best first. */
 export const inOrder = (items: readonly Item[]) => [...items].sort((a, b) => slotOf(a) - slotOf(b) || b.r - a.r || b.lv - a.lv || a.b - b.b || a.i - b.i);
 /** Share of a blow that gets through. */

@@ -35,8 +35,8 @@ export const kindOfPet = (q: Pet): Biome => KINDS[q.k];
 export const learned = (q: Pet, n: number) => q.lv >= TALENTS[kindOfPet(q)][n].lv;
 /** How each kind fights at your side: distance it attacks from, radius of the hit, ticks of warning, attack and rest, and strength of one hit. */
 export const WAYS: Record<Biome, { from: number; r: number; wind: number; act: number; rest: number; mul: number; hp: number }> = {
-  meadow: { from: 1.7, r: 0.9, wind: 16, act: 12, rest: 50, mul: 0.5, hp: 1.05 }, amber: { from: 3.6, r: 1, wind: 22, act: 26, rest: 74, mul: 0.62, hp: 1.3 },
-  frost: { from: 3.4, r: 1.3, wind: 16, act: 20, rest: 52, mul: 0.46, hp: 0.85 }, fen: { from: 5.2, r: 0.5, wind: 20, act: 16, rest: 62, mul: 0.55, hp: 0.9 },
+  meadow: { from: 1.7, r: 0.9, wind: 16, act: 12, rest: 50, mul: 0.8, hp: 1.05 }, amber: { from: 3.6, r: 1, wind: 22, act: 26, rest: 74, mul: 0.92, hp: 1.3 },
+  frost: { from: 3.4, r: 1.3, wind: 16, act: 20, rest: 52, mul: 0.7, hp: 0.85 }, fen: { from: 5.2, r: 0.5, wind: 20, act: 16, rest: 62, mul: 0.74, hp: 0.9 },
 };
 const best = (q: Pet) => q.s ? 1.1 : 1;
 /** Its numbers keep pace with creatures, as a hero's do with gear. */

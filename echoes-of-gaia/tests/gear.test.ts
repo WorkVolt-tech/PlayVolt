@@ -55,5 +55,5 @@ test('the wire: our own bag arrives whole, and only when it changes', () => { co
 test('comparison: true to the rules, marks better gear, and lists in order', () => {
   const b = born(newBuild(), 0, 0, 0)!, vest = { ...make(7, 2, 20, dice(3)), i: 1 }, d = compare(b, vest), hp = d.find(q => q.name === 'Health')!; assert.equal(hp.now, String(statsOf(wear(b, vest)!.b).hp)); assert.ok(hp.good && gain(b, vest) > 0); const on = wear(b, { ...vest, r: 5, u: 5, i: 2 })!.b; assert.ok(gain(on, vest) < 0); assert.equal(gain(b, { ...vest, b: baseOfWeapon(CLASSES[1].weapons[0]) }), -1);
   const bag = [9, 2, 30, 4, 2].map((q, i) => ({ ...make(q, i % 3, 5, dice(i + 1)), i: i + 1, ...(i === 1 ? { k: 1 as const } : {}) })); assert.deepEqual(inOrder(bag).map(q => q.b), [2, 2, 4, 9, 30]); assert.ok(!clearance(bag, 2).ids.includes(2)); assert.equal(clearance(bag, 2).scraps, salvaged(STUFF.map(() => 0), bag[0])[0] + bag.slice(2).reduce((n, q) => n + salvaged(STUFF.map(() => 0), q)[0], 0));
-  assert.equal(GEMS.length * 3 + GEM0, STUFF.length);
+  assert.equal(GEMS.length * 3 + GEM0 + 3, STUFF.length);
 });

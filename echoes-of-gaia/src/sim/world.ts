@@ -8,7 +8,7 @@ export const WATER = 0.3;           // water surface height
 export const TERRACE = 3;           // levels between plateaus: too tall to walk, short enough to hop down
 const ROAD_HALF = 1.9;
 
-export type PropKind = 'tree' | 'rock' | 'bush' | 'flower' | 'grass' | 'lantern' | 'fire' | 'house' | 'tent' | 'tower' | 'pillar' | 'waystone' | 'log' | 'spring' | 'anvil' | 'chest';
+export type PropKind = 'tree' | 'rock' | 'bush' | 'flower' | 'grass' | 'lantern' | 'fire' | 'house' | 'tent' | 'tower' | 'pillar' | 'waystone' | 'log' | 'spring' | 'anvil' | 'chest' | 'pen';
 /** How a body is moving. A slide fits under what is low; the air carries it over everything a person could see across. */
 export const PASS = { walk: 0, slide: 1, air: 2 } as const; export type Pass = 0 | 1 | 2;
 /** r: round collider. hx/hy: box collider half extents. Neither: walk-through. low: the least way of moving that gets past it, or none. */
@@ -26,12 +26,12 @@ const ring = (n: number, r: number, skip: number[]): Prop[] => Array.from({ leng
 const log = (x: number, y: number, v: number, hx = 1.25, hy = 0.4): Prop => ({ kind: 'log', x, y, v, hx, hy, low: 1 });
 /** Boulders all the way round, with one low trunk to the south. */
 const HOLLOW: Prop[] = [...Array.from({ length: 17 }, (_, i) => { const a = Math.PI / 2 + (i + 1.5) / 19 * Math.PI * 2; return { kind: 'rock' as const, x: Math.cos(a) * 3.6, y: Math.sin(a) * 3.6, v: i % 4, r: 0.62, low: 2 as const }; }), log(0, 3.6, 0, 1.15, 0.42), { kind: 'spring', x: 0, y: -0.6, v: 0 }];
-/** The forge and the chest in town. Both work from anywhere inside it. */
-export const ANVIL = { x: -4.3, y: 0.9 }, COFFER = { x: 4.9, y: -0.4 };
+/** The forge, the chest and the stable in town. All work from anywhere inside it. */
+export const ANVIL = { x: -4.3, y: 0.9 }, COFFER = { x: 4.9, y: -0.4 }, PEN = { x: 3.6, y: 6.4 };
 export const inTown = (x: number, y: number) => Math.hypot(x - LANDMARKS[0].x, y - LANDMARKS[0].y) < LANDMARKS[0].r + 1;
 /** Props of each landmark kind, relative to its centre. */
 const LAYOUT: Record<string, Prop[]> = {
-  town: [{ kind: 'fire', x: 0.5, y: 0.5, v: 0, r: 0.45 }, house(-6, -5, 0), house(6.5, -5.5, 1), house(-8, 5, 2), house(8.5, 5.5, 0), lantern(-2.6, -3.4), lantern(3.4, -3.4), lantern(5, 3), lantern(-4, 6), waystone(0.5, -7.5), { kind: 'anvil', ...ANVIL, v: 0, r: 0.6 }, { kind: 'chest', ...COFFER, v: 0, hx: 0.6, hy: 0.35 }],
+  town: [{ kind: 'fire', x: 0.5, y: 0.5, v: 0, r: 0.45 }, house(-6, -5, 0), house(6.5, -5.5, 1), house(-8, 5, 2), house(8.5, 5.5, 0), lantern(-2.6, -3.4), lantern(3.4, -3.4), lantern(5, 3), lantern(-4, 6), waystone(0.5, -7.5), { kind: 'anvil', ...ANVIL, v: 0, r: 0.6 }, { kind: 'chest', ...COFFER, v: 0, hx: 0.6, hy: 0.35 }, { kind: 'pen', ...PEN, v: 0, hx: 1.2, hy: 0.5 }],
   camp: [{ kind: 'fire', x: 0.5, y: 0.5, v: 0, r: 0.45 }, tent(-3.5, -2.4, 0), tent(3.6, -2.8, 1), lantern(-1.6, 3.4)],
   shrine: [...ring(8, 5.2, [0, 2, 4, 6]), lantern(-2.4, 1.6), lantern(2.4, 1.6)],
   ruin: ring(12, 6.4, [0, 3, 6, 9]).concat({ kind: 'pillar', x: -2, y: -1.6, v: 3, r: 0.5 }, { kind: 'pillar', x: 2.3, y: 1.4, v: 1, r: 0.5 }),

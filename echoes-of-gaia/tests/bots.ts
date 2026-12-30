@@ -1,11 +1,11 @@
 // Stand-in players for balance and fairness checks. They only see the world as it was `lag` ticks ago, like a real player online.
 import { flat, inp } from './helpers.ts'; import { Sim } from '../src/sim/sim.ts'; import { SPEC, newEnemy, type Enemy, type Mood } from '../src/sim/creatures.ts'; import { BTN, become, canCast, evading, newPlayer, weaponOf, type Player } from '../src/sim/player.ts'; import type { Biome } from '../src/sim/atlas.ts';
 interface Seen { x: number; y: number; dx: number; dy: number; mood: Mood; t: number; reach: number; kind: Biome; id: string }
-import { natural } from '../src/sim/skills.ts'; import type { Build } from '../src/sim/progress.ts'; import { assist } from '../src/client/assist.ts';
-export interface Kit { build?: Build; arm?: 0 | 1 | 2; nature?: 'pure' | 'hide'; /** Creature level. */ lv?: number }
+import { petHp, type Pet } from '../src/sim/kin.ts'; import { natural } from '../src/sim/skills.ts'; import type { Build } from '../src/sim/progress.ts'; import { assist } from '../src/client/assist.ts';
+export interface Kit { build?: Build; arm?: 0 | 1 | 2; nature?: 'pure' | 'hide'; /** Creature level. */ lv?: number; /** A companion that comes along. */ pet?: Pet }
 export type Style = 'skilled' | 'caster' | 'masher' | 'still';
 export function arena(kind: Biome, count: number, seed = 0, kit: Kit = {}) {
-  const s = new Sim(flat()); s.tick = seed * 1000; (s as unknown as { population: () => void }).population = () => {}; const p = Object.assign(newPlayer(0, 'Bot'), { x: 60, y: 120 }); if (kit.build) { become(p, kit.build); p.hp = p.maxHp; p.mp = p.maxMp; } p.arm = kit.arm ?? 0; s.players.set(0, p);
+  const s = new Sim(flat()); s.tick = seed * 1000; (s as unknown as { population: () => void }).population = () => {}; const p = Object.assign(newPlayer(0, 'Bot'), { x: 60, y: 120 }); if (kit.build) { become(p, kit.build); p.hp = p.maxHp; p.mp = p.maxMp; } p.arm = kit.arm ?? 0; if (kit.pet) { p.pets = [kit.pet]; p.side = kit.pet.i; p.vigor = petHp(kit.pet); } s.players.set(0, p);
   for (let n = 0; n < count; n++) { const id = '3,3,' + n; s.enemies.set(id, newEnemy(id, kind, 65 + n % 2, 119 + n * 1.2, kit.lv, { ...natural(kind), ...(kit.nature ? { [kit.nature]: true } : {}) })); } return { s, p };
 }
 /** One fight. Returns how long it took and what it cost. */

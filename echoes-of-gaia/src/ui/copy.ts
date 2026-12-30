@@ -37,15 +37,26 @@ export const RULES = [
   'Gear shows on your hero. Six rarities, from common to mythic: the better ones have more bonuses, and legendary ones a power.',
   'Salvage what you do not need for materials. Use them at the forge in Hearthhome to make, improve and renew gear, and to set gems.',
   'The chest in Hearthhome keeps what does not fit in your bag. It belongs to this hero alone.',
+  'A creature with a glowing heart can be tamed. Beat it, then use a charm while it kneels. You start with one charm and can make more at the forge.',
+  'A companion fights beside you and grows with you. If it falls you have a minute to help it up, and then it is gone forever.',
   'Five secrets are ringed with stone. You can slide under the log or glide over it. Nothing you need is inside.',
   'Creatures never enter towns, camps, shrines, ruins or towers.',
 ];
 /** Found in the world. */
 export const FOUND = { full: 'Your bag is full', fullSub: (n: number) => `It holds ${n} pieces. What you leave stays for three minutes` };
-export const SPOT = { forge: 'Forge', chest: 'Chest' } as const, SPOT_LONG = { forge: 'Use the forge', chest: 'Open your chest' } as const;
+export const SPOT = { forge: 'Forge', chest: 'Chest', stable: 'Stable' } as const, SPOT_LONG = { forge: 'Use the forge', chest: 'Open your chest', stable: 'Visit the stable' } as const;
+/** Kindred and companions. */
+export const KIN = {
+  kneels: ['It kneels before you', 'Stand beside it and use a charm to tame it'] as [string, string], shy: ['It ran away', 'The charm is used up. Better charms fail less often'] as [string, string],
+  tamed: (n: string, here: boolean): [string, string] => [n, here ? 'Your new companion' : 'Tamed. Waiting for you in the stable in Hearthhome'],
+  felled: (n: string): [string, string] => [`${n} has fallen`, 'You have a minute. Stand beside it and hold use'], lost: (n: string): [string, string] => [`${n} is gone`, 'You could not help it in time'],
+  use: (charm: string, chance: number) => `Use a ${charm}, ${chance}% chance`, needs: (charm: string) => `You need a ${charm} for this one. Make it at the forge`, fullStable: 'Your stable is full. Set one free in Hearthhome first',
+  none: 'You have no companion yet.', most: (lv: number) => `Works up to level ${lv}`, capped: 'As experienced as you are. It grows when you do.', fallen: (n: string, s: number) => `${n} has fallen. ${s} seconds left to help it up.`, away: 'Go to Hearthhome to change companions.', fight: 'Not during a fight.',
+  how: ['About one creature in fifteen carries a glowing heart. Only those can be tamed.', 'Beat it, and it kneels for ten seconds instead of falling.', 'Stand beside it and use a charm. If it fails, the charm is gone and the creature runs away.', 'One companion walks at your side. Five more can wait in the stable in Hearthhome.', 'It learns from fights beside you, up to your own level.', 'If it falls, stand beside it and hold use within a minute. After that it is gone forever.'],
+};
 export const GEAR = {
   kinds: ['headgear', 'chest piece', 'cloak', 'gloves', 'boots'],
-  away: { forge: 'Go to the forge in Hearthhome to make things.', work: 'Go to the forge in Hearthhome to work on your gear.', chest: 'Go to the chest in Hearthhome to move things.' },
+  away: { forge: 'Go to the forge in Hearthhome to make things.', work: 'Go to the forge in Hearthhome to work on your gear.', chest: 'Go to the chest in Hearthhome to move things.', beasts: '' },
   others: 'Not for your class', empty: 'Nothing here yet. Creatures leave gear when they fall, and you can make your own at the forge in Hearthhome.', pick: 'Choose a piece to see what it does.', pickWork: 'Choose a piece to work on.', fight: 'You cannot change gear during a fight.',
   clear: (n: number, scraps: number) => n ? `${n} ${n === 1 ? 'piece' : 'pieces'} for ${scraps} scraps or more. Anything kept safe stays, and set gems come back.` : 'Nothing of this kind to salvage.', full: 'Your bag is full.', short: 'You need more materials. Salvage gear to get them.', level: (n: number) => `It will be level ${n}, like you.`,
   noGems: 'No gems yet. Creatures sometimes leave them.', setGem: 'Set a gem', chest: 'Your chest is empty.',
