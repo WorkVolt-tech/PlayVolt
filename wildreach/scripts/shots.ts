@@ -1,0 +1,8 @@
+// Pictures of the places that matter, for looking at by eye: node scripts/shots.ts
+import { launch, serve } from '../tests/browser-helpers.ts'; import { arrivalAt } from '../src/sim/world.ts'; import { LANDMARKS } from '../src/sim/atlas.ts';
+const O = new URL('../test-output/', import.meta.url).pathname, s = await serve(), b = await launch(), p: any = await (await b.newContext({ viewport: { width: 960, height: 540 } })).newPage(); p.on('pageerror', (e: Error) => console.log('ERR', e.message));
+await p.goto(s.url); await p.click('text=Start journey'); await p.waitForFunction(() => (window as any).__game?.frames > 5, null, { timeout: 40000 });
+const at = async (n: string, x: number, y: number, hour: number, key = '') => { await p.evaluate(([x, y, h]: number[]) => { const g = (window as any).__game, r = g.host.room, m = r.sim.players.get(0); m.x = x; m.y = y; m.act = 'idle'; m.hop = null; m.hp = 100; r.clock = 720 * h / 24; r.sim.enemies.clear(); }, [x, y, hour]); await p.waitForTimeout(500); if (key) { await p.keyboard.down(key); await p.waitForTimeout(400); } await p.waitForTimeout(key ? 0 : 1100); await p.screenshot({ path: O + 's-' + n + '.png' }); if (key) await p.keyboard.up(key); };
+for (const [n, i, h] of [['amber', 3, 16], ['ruin', 4, 10], ['tower', 8, 13], ['fen', 9, 21], ['shrine', 6, 8], ['shore', 12, 17.8]] as const) { if (process.argv[2] === 'tricky') break; const l = LANDMARKS[i], a = l.way ? arrivalAt(i) : { x: l.x + 0.5, y: l.y + 2.5 }; await at(n, a.x, a.y, h); }
+await at('cliff', -151.5, -167.6, 11); await at('bridge', -44.5, -127.5, 11); await at('hop', 100.5, -31.5, 11, 'w'); await at('rim', -43.5, -52.5, 15);
+await b.close(); s.close();

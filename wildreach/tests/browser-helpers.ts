@@ -1,0 +1,6 @@
+import { createRequire } from 'node:module'; import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname } from 'node:path'; import type { AddressInfo } from 'node:net';
+const { chromium } = createRequire(import.meta.url)('playwright');
+export const dist = new URL('../test-output/dist/', import.meta.url);
+/** Serves the test build on loopback. */
+export async function serve() { const type: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }, s = createServer(async (q, r) => { const p = new URL(q.url!, 'http://x').pathname; try { const f = new URL('.' + (p === '/' ? '/index.html' : p), dist), d = await readFile(f); r.setHeader('content-type', type[extname(f.pathname)] ?? 'application/octet-stream'); r.end(d); } catch { r.statusCode = 404; r.end(); } }); await new Promise<void>(d => s.listen(0, '127.0.0.1', d)); return { url: `http://127.0.0.1:${(s.address() as AddressInfo).port}/`, close: () => s.close() }; }
+export const launch = () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--js-flags=--expose-gc', '--enable-precise-memory-info'] });

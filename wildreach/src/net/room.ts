@@ -1,0 +1,76 @@
+// Transport-independent authoritative room. The browser runs it in-process for solo play and the
+// Durable Object runs the same class for co-op. Clients send intent only, never results.
+import { BTN_MAX, HZ, newPlayer, type Input, type Player } from '../sim/player.ts';
+import { Sim, type Ev } from '../sim/sim.ts';
+import { applySave, toSave, type Save } from '../sim/save.ts';
+import { World } from '../sim/world.ts';
+import { CAPACITY, HOLD_SECONDS, SNAP_EVERY, START_CLOCK, VIEW, type EnemyRow, type PeerRow, type Snap } from './protocol.ts';
+const r2 = (n: number) => Math.round(n * 100) / 100;
+interface Seat { id: number; queue: Input[]; last: Input; credit: number; over: number; send: (s: Snap) => void; token: string; ev: Ev[]; nextCommand: number }
+export interface JoinOptions { resume?: string; /** Only a trusted host may pass a save: solo play, or later the server's own database. */ save?: Save }
+
+export class Room {
+  readonly seed: number; readonly sim: Sim; clock = START_CLOCK;
+  readonly seats = new Map<number, Seat>(); readonly gone = new Map<string, { p: Player; until: number }>();
+  private makeToken: () => string;
+  constructor(seed: number, makeToken: () => string) { this.seed = seed; this.makeToken = makeToken; this.sim = new Sim(new World(seed)); }
+
+  join(name: string, send: (s: Snap) => void, opt: JoinOptions = {}): { id: number; token: string } | null {
+    const old = opt.resume ? this.gone.get(opt.resume) : undefined; let id = 0;
+    if (old) id = old.p.id; else while (this.seats.has(id) || [...this.gone.values()].some(g => g.p.id === id)) id++;
+    if (id >= CAPACITY) return null;
+    const label = cleanName(name), token = old ? opt.resume! : this.makeToken();
+    const p = old?.p ?? (opt.save ? applySave(this.sim.world, id, label, opt.save) : newPlayer(id, label));
+    if (old) this.gone.delete(opt.resume!); else if (opt.save) this.clock = opt.save.clock;
+    p.seq = -1; p.prev = 0; this.sim.players.set(id, p);
+    this.seats.set(id, { id, queue: [], last: { seq: -1, mx: 0, my: 0, btn: 0 }, credit: 0, over: 0, send, token, ev: [], nextCommand: 0 });
+    return { id, token };
+  }
+  /** Connection lost: hold the seat so the player can come back to it. */
+  drop(id: number) { const s = this.seats.get(id), p = this.sim.players.get(id); if (!s || !p) return; this.leave(id); this.gone.set(s.token, { p, until: this.sim.tick + HOLD_SECONDS * HZ }); }
+  /** The player chose to leave: the seat is free at once. */
+  leave(id: number) { this.seats.delete(id); this.sim.players.delete(id); }
+  /** A new connection holding a live seat's token takes that seat over (a second tab, or a reconnect that beat the close event). */
+  seatByToken(token: string) { for (const s of this.seats.values()) if (s.token === token) return s.id; return -1; }
+
+  input(id: number, batch: unknown) {
+    const s = this.seats.get(id); if (!s || !Array.isArray(batch) || batch.length > 12) return;
+    for (const b of batch) {
+      if (!Array.isArray(b) || b.length !== 4 || !b.every(Number.isInteger)) return;
+      const [seq, mx, my, btn] = b as number[], top = s.queue.length ? s.queue[s.queue.length - 1].seq : s.last.seq;
+      if (seq <= top || Math.abs(mx) > 100 || Math.abs(my) > 100 || btn < 0 || btn > BTN_MAX) continue;   // stale, duplicate or malformed
+      if (s.queue.length < 30) s.queue.push({ seq, mx, my, btn });
+    }
+  }
+  command(id: number, cmd: unknown): boolean {
+    const s = this.seats.get(id); if (!s || !cmd || typeof cmd !== 'object' || this.sim.tick < s.nextCommand) return false;
+    const c = cmd as Partial<{ c: string; to: number }>; s.nextCommand = this.sim.tick + 30;
+    return c.c === 'travel' ? this.sim.travel(id, c.to as number) : c.c === 'recall' ? this.sim.recall(id) : false;
+  }
+  step() {
+    for (const s of this.seats.values()) {
+      // One tick of real time buys one input. Late packets can catch up on ticks they missed (at most
+      // 20), but flooding buys nothing, so a modified client cannot move or attack faster.
+      s.credit = Math.min(20, s.credit + 1); let n = s.queue.length > 5 ? 3 : 1;
+      while (n-- > 0 && s.credit >= 1 && s.queue.length) { s.credit--; s.last = s.queue.shift()!; this.sim.stepInput(s.id, s.last); }
+      // A silent client stands still but stays vulnerable.
+      if (!s.queue.length && s.credit >= 20) { s.credit--; this.sim.stepInput(s.id, { ...s.last, mx: 0, my: 0, btn: 0 }); }
+      // A burst after a stall would otherwise sit in the queue as permanent input lag: after half a second, skip to the newest.
+      s.over = s.queue.length > 6 ? s.over + 1 : 0; if (s.over > 30) { s.queue.splice(0, s.queue.length - 3); s.over = 0; }
+    }
+    this.sim.step(); this.clock += 1 / HZ;
+    for (const [k, g] of this.gone) if (g.until <= this.sim.tick) this.gone.delete(k);
+    for (const e of this.sim.events) for (const s of this.seats.values()) { const p = this.sim.players.get(s.id)!; if (e.by === s.id || Math.hypot(p.x - e.x, p.y - e.y) < VIEW) s.ev.push({ ...e, x: r2(e.x), y: r2(e.y) }); }
+    this.sim.events.length = 0;
+    if (this.sim.tick % SNAP_EVERY === 0) for (const s of this.seats.values()) { s.send(this.snapshot(s)); s.ev = []; }
+  }
+  save(id: number): Save | null { const p = this.sim.players.get(id); return p ? toSave(p, this.clock) : null; }
+  private snapshot(s: Seat): Snap {
+    const me = this.sim.players.get(s.id)!, ps: PeerRow[] = [], es: EnemyRow[] = [];
+    // Party members are always included, however far apart, so the map and direction arrows can show them.
+    for (const p of this.sim.players.values()) if (p !== me) ps.push([p.id, p.name, r2(p.x), r2(p.y), r2(p.fx), r2(p.fy), p.gait, p.act, p.t, p.combo, p.hp, p.mastery]);
+    for (const e of this.sim.enemies.values()) if (Math.hypot(e.x - me.x, e.y - me.y) < VIEW) es.push([e.id, r2(e.x), r2(e.y), r2(e.dx), r2(e.dy), e.mood, e.t, e.hp, e.hit]);
+    return { t: 's', tick: this.sim.tick, ack: s.last.seq, clock: r2(this.clock), me: { ...me }, ps, es, ev: s.ev, aw: [...this.gone.values()].map(g => g.p.name) };
+  }
+}
+export const cleanName = (n: unknown) => String(n ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 16) || 'Guest';

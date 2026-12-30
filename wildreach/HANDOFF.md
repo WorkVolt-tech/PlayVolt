@@ -1,0 +1,61 @@
+# Wildreach handoff
+
+Working title; the owner has not chosen the final name. Read the root `AGENTS.md` first, then this file.
+
+**New-chat prompt**
+
+> Continue Wildreach in WorkVolt-tech/PlayVolt, folder `wildreach/`, branch `wildreach/step-2-world`. Read `AGENTS.md`, `wildreach/HANDOFF.md` and `wildreach/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
+
+| | |
+|---|---|
+| Repository, folder, branch | WorkVolt-tech/PlayVolt, `wildreach/`, `wildreach/step-2-world` |
+| Preview (solo only, private to the owner) | https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy |
+| Cloudflare Pages project | none yet; planned `playvolt-wildreach`, root `wildreach`, build `npm run build`, output `dist` |
+| Co-op server | not deployed; config in `wrangler.jsonc` |
+| Shared Game DB | not used yet; planned prefix `wildreach_`; look up the project identifier before step 10 |
+| Production approval | **not requested, not given** |
+
+## Roadmap
+
+1. Engine evaluation: done. three.js + TypeScript, one shared rules engine, Cloudflare Durable Objects for co-op. Approved by the owner.
+2. **World exploration and movement: built and tested in emulation. Waiting for a real-phone check and the owner's review.**
+3. Graphics, sprites, animation: next.
+4. to 10. as in the owner's plan. Every mechanic ships in solo and co-op together; step 6 is hardening, not a first version.
+
+## What step 2 contains
+
+- One 1,024 by 1,024 tile island: four biomes, five named regions, 15 landmarks, 17 connecting roads, bridges, cliffs, sea on all sides.
+- Walk, sprint (hold dodge), dodge, hop down cliffs, slide around obstacles. Waystones heal, set the respawn point and allow travel.
+- Map that clears as you explore, with rumours of the next places along the roads. Day and night.
+- Keyboard and mouse, touch (stick appears under the thumb), gamepad including menus.
+- Solo saves on the device. Co-op for four guests by room code or invite link, with seats held five minutes, automatic reconnect, away status, arrows to party members and explicit leave.
+- Combat, one enemy type and sword mastery are carried over from the engine proof as placeholders for steps 4 and 5.
+
+## Evidence (`scripts/verify.sh`, 30 December 2026)
+
+- Rules, world, netcode and screen logic: 36 tests pass, including walking all 17 roads by stick input.
+- Real Workers runtime, run locally, four WebSocket clients at 60 to 90 ms each way: all views agree, 60 ticks a second, seat takeover, away, leave, full room, unknown code and bad messages handled.
+- Real Chromium: keyboard journey between two landmarks and refresh, touch, simulated gamepad, waystone travel, layouts at 360x640, 390x844, 844x390, 820x1180 and 1280x720, two guests in one room.
+- Crossing 3,000 tiles: memory levels off near 18 MB.
+
+## Not tested
+
+- Any real phone, tablet, physical controller or Safari. **Frame rate on real graphics hardware is unknown.**
+- A deployed co-op server or the real internet.
+- Screen readers.
+
+## Outstanding, in order
+
+1. Try the preview on a real mid-range phone. Menu, Info, Show frame rate.
+2. With the owner's approval: create the Pages project and deploy the rooms Worker for a co-op preview.
+3. Step 3, graphics and animation.
+
+## Known limits and risks
+
+- Rooms live in memory: a server restart ends them, and co-op progress is not saved. Checkpoints belong to step 6, accounts and cloud saves to step 10.
+- Room creation has no rate limit. Add one before any public deployment.
+- `ALLOWED_ORIGINS` in `wrangler.jsonc` names one address; Pages branch previews need theirs added.
+- No sound. No weather beyond drifting particles and snow.
+- About 0.5% of land can be hopped into but not walked out of. The menu's return button is the way out.
+- A player who joins a room starts a new journey there; a solo save is not brought along.
+- Playwright is not a listed dependency; browser tests expect it to be installed on the machine.
