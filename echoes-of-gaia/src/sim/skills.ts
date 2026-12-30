@@ -8,8 +8,12 @@ export const ELEMENTS = [
 ] as const;
 /** Echoes needed before an element answers. Each class has one with it from the start. */
 export const ECHOES = 3;
-/** The elements form a ring: each creature is weak to the next one round and shrugs off its own. */
-export const affinity = (el: number, kind: Biome) => { const k = KINDS.indexOf(kind); return el < 0 ? 1 : el === k ? 0.6 : el === (k + 1) % 4 ? 1.5 : 1; };
+/** What a creature is made of. el: its element. pure: nothing of that element can hurt it. hide: strikes and shots do half. */
+export interface Nature { el: number; pure: boolean; hide: boolean }
+export const natural = (kind: Biome): Nature => ({ el: KINDS.indexOf(kind), pure: false, hide: false });
+/** The elements form a ring: each creature is weak to the next one round. Its own does less, or nothing at all. */
+export const affinity = (el: number, n: Nature) => el < 0 ? 1 : el === n.el ? n.pure ? 0 : 0.6 : el === (n.el + 1) % 4 ? 1.5 : 1;
+export const HIDE = 0.5;
 export type SkillKind = 'spell' | 'lasting' | 'deepens' | 'crown';
 export interface Spell { mp: number; /** Ticks before it can be cast again. */ cd: number; /** Strength at a rank, as a multiple of attack, or a share of full health for healing and wards. */ power: (r: number) => number }
 export interface Skill { id: string; el: number; name: string; kind: SkillKind; max: number; /** Points already spent in this element. */ need: number; req?: string; text: (r: number) => string; spell?: Spell }

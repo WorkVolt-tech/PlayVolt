@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LANDMARKS, WORLD_HALF, WORLD_SEED, type Biome } from '../sim/atlas.ts'; import { World } from '../sim/world.ts';
 import { GRID } from '../client/explored.ts'; import type { Game, Hud } from '../client/game.ts';
-import { bearing, canTravel, countFound, markDetail, markOf, onMap } from './logic.ts';
+import { SECRET } from './copy.ts'; import { PLACES_TOTAL, SECRETS_TOTAL, bearing, canTravel, countFound, markDetail, markOf, onMap } from './logic.ts';
 const PX = 512, SCALE = WORLD_HALF * 2 / PX;
 const INK: Record<Biome, [number, number, number]> = { meadow: [142, 178, 104], amber: [208, 150, 78], frost: [205, 220, 232], fen: [96, 146, 126] };
 // The island never changes, so it is painted once per visit, a few rows at a time, and reused.
@@ -31,7 +31,7 @@ export function WorldMap({ game, hud, onTravel }: { game: Game; hud: Hud; onTrav
     <div className="map-paper"><canvas ref={ref} width={PX} height={PX} role="img" aria-label={`Map of the island. You are in ${hud.region}.`} />
       {shown.map(q => { const [x, y] = onMap(q.l.x, q.l.y); return <button key={q.i} className={'pin ' + q.m} style={{ left: x + '%', top: y + '%' }} aria-pressed={pick === q.i} aria-label={label(q)} onClick={() => setPick(q.i)}><i /><span>{label(q)}</span></button>; })}
       {hud.party.map(p => { const [x, y] = onMap(p.x, p.y); return <b key={p.id} className="you mate" data-c={p.id % 4} style={{ left: x + '%', top: y + '%' }} title={p.name} />; })}<b className="you" style={{ left: mx + '%', top: my + '%' }} title="You" /></div>
-    <div className="map-list"><p className="map-sum">{countFound(hud.found)} of {LANDMARKS.length} places discovered. {hud.at < 0 ? 'Stand at a waystone to travel.' : 'Choose a waystone to travel to.'}</p>
+    <div className="map-list"><p className="map-sum">{countFound(hud.found)} of {PLACES_TOTAL} places discovered.{SECRET(countFound(hud.found, true), SECRETS_TOTAL)} {hud.at < 0 ? 'Stand at a waystone to travel.' : 'Choose a waystone to travel to.'}</p>
       <ul>{shown.map(q => <li key={q.i} className={pick === q.i ? 'on' : ''}><button className="place" onClick={() => setPick(q.i)}><i className={'dot ' + q.m} /><span><b>{label(q)}</b><small>{q.d < q.l.r + 3 ? 'You are here' : `${Math.round(q.d)} paces ${bearing(q.l.x - hud.x, q.l.y - hud.y)}`}. {markDetail(q.i, q.m)}</small></span></button>{canTravel(q.i, q.m, hud.at) && <button className="go" onClick={() => onTravel(q.i)}>Travel</button>}</li>)}</ul></div>
   </div>;
 }

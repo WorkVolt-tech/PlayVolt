@@ -2,9 +2,9 @@
 // wherever terrain or a building hides them.
 import * as THREE from 'three';
 import type { Biome } from '../sim/atlas.ts'; import type { World } from '../sim/world.ts';
-import { canvas, texture } from './art/textures.ts'; import { FRAMES, HERO, heroCell, sculptHero, ANIM, type Anim } from './art/hero.ts'; import { lookOf } from './art/classes.ts'; import { BEAST, BEAST_ANIM, beastCell, sculptBeast, type BeastAnim } from './art/creatures.ts'; import { Sheet } from './art/sheets.ts'; import { GLOWS, glow, PX, TALL } from './chunk-mesh.ts';
-export type Kind = { /** From packLook. */ look: number; /** Colour of the seat, for the outline behind walls. */ seat?: number; /** Index in WEAPONS. */ weapon: number } | { beast: Biome };
-export interface Pose { cell: number; flip: boolean; /** 0 to 1, towards white. */ flash: number; lift: number; /** Colour cast, such as blue for frozen. */ tint?: string; /** Ground-follow rate; lower is floatier. */ settle: number }
+import { canvas, texture } from './art/textures.ts'; import { FRAMES, HERO, heroCell, sculptHero, ANIM, type Anim } from './art/hero.ts'; import { lookOf } from './art/classes.ts'; import { BEAST, BEAST_ANIM, beastCell, sculptBeast, type BeastAnim, type Coat } from './art/creatures.ts'; import { Sheet } from './art/sheets.ts'; import { GLOWS, glow, PX, TALL } from './chunk-mesh.ts';
+export type Kind = { /** From packLook. */ look: number; /** Colour of the seat, for the outline behind walls. */ seat?: number; /** Index in WEAPONS. */ weapon: number } | { beast: Biome; coat: Coat };
+export interface Pose { cell: number; flip: boolean; /** 0 to 1, towards white. */ flash: number; lift: number; /** Colour cast, such as blue for frozen. */ tint?: string; /** Ground-follow rate; lower is floatier. */ settle: number; /** Not really there: an image someone left behind. */ thin?: boolean }
 interface Actor { body: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>; ghost: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; shade: THREE.Mesh; maps: THREE.Texture[]; sheet: Sheet; y: number; x: number; z: number; seen: boolean }
 const GHOST = ['#5cc0c4', '#ee7f83', '#98cc62', '#ab90dd'], TURN = Math.PI / 4;
 /** Lists every cell of a sheet as [animation, frame, direction]. */
@@ -17,12 +17,12 @@ export class Actors {
   private heroPlane = quad(HERO.cell, HERO.foot); private beastPlane = quad(BEAST.cell, BEAST.foot);
   constructor(scene: THREE.Scene, world: World) { this.scene = scene; this.world = world; const [c, g] = canvas(24, 24); g.fillStyle = 'rgba(20,12,40,.42)'; for (let j = -5; j <= 5; j++) { const w = Math.round(Math.sqrt(1 - (j / 5.6) ** 2) * 8); g.fillRect(12 - w, 12 + j, w * 2, 1); } this.shadeMat = new THREE.MeshBasicMaterial({ map: texture(c), transparent: true, depthWrite: false }); }
   private sheet(kind: Kind): Sheet {
-    const key = 'look' in kind ? 'h' + kind.look + '.' + kind.weapon : kind.beast; let s = this.sheets.get(key);
-    if (!s) { s = 'look' in kind ? new Sheet(HERO.cell, FRAMES * HERO.dirs, HERO.cols, i => { const [a, k, d] = HERO_CELLS[i]; return sculptHero(lookOf(kind.look), a, k, d * TURN, kind.weapon); }) : new Sheet(BEAST.cell, BEAST.cols * BEAST.dirs, BEAST.cols, i => { const [a, k, d] = BEAST_CELLS[i]; return sculptBeast(kind.beast, a, k, d * TURN); }); this.trim(); this.sheets.set(key, s); }
+    const key = 'look' in kind ? 'h' + kind.look + '.' + kind.weapon : kind.beast + kind.coat; let s = this.sheets.get(key);
+    if (!s) { s = 'look' in kind ? new Sheet(HERO.cell, FRAMES * HERO.dirs, HERO.cols, i => { const [a, k, d] = HERO_CELLS[i]; return sculptHero(lookOf(kind.look), a, k, d * TURN, kind.weapon); }) : new Sheet(BEAST.cell, BEAST.cols * BEAST.dirs, BEAST.cols, i => { const [a, k, d] = BEAST_CELLS[i]; return sculptBeast(kind.beast, a, k, d * TURN, kind.coat); }); this.trim(); this.sheets.set(key, s); }
     return s;
   }
   /** Every look and weapon has its own sheet, so forget old ones nobody is using. */
-  private trim() { const used = new Set([...this.live.values()].map(a => a.sheet)), spare = [...this.sheets].filter(([k, s]) => k[0] === 'h' && !used.has(s)); if (this.sheets.size > 7) for (const [k, s] of spare.slice(0, this.sheets.size - 7)) { s.dispose(); this.sheets.delete(k); } }
+  private trim() { const heroes = [...this.sheets.keys()].filter(k => k[0] === 'h').length, used = new Set([...this.live.values()].map(a => a.sheet)), spare = [...this.sheets].filter(([k, s]) => k[0] === 'h' && !used.has(s)); if (heroes > 7) for (const [k, s] of spare.slice(0, heroes - 7)) { s.dispose(); this.sheets.delete(k); } }
   /** Asks for a sheet that will be needed soon. It is drawn a little each frame. */
   soon(kind: Kind) { this.sheet(kind); }
   /** Continues drawing any sheet that is still incomplete. */
@@ -42,7 +42,7 @@ export class Actors {
     if (Math.hypot(x - a.x, z - a.z) > 4) a.y = ground; else a.y += (ground - a.y) * Math.min(1, dt * p.settle);
     a.seen = true; a.x = x; a.z = z; a.body.position.set(x, a.y + p.lift, z); a.ghost.position.copy(a.body.position); a.shade.position.set(x, ground + 0.03, z + 0.08); a.shade.scale.setScalar(1 - Math.min(0.5, p.lift * 0.4));
     const col = p.cell % sheet.cols, row = Math.floor(p.cell / sheet.cols); for (const m of a.maps) { m.repeat.set((p.flip ? -1 : 1) / sheet.cols, 1 / sheet.rows); m.offset.set((col + (p.flip ? 1 : 0)) / sheet.cols, 1 - (row + 1) / sheet.rows); }
-    a.body.material.color.set(p.tint ?? '#ffffff'); a.body.material.emissiveIntensity = p.flash; return a.y;
+    a.body.material.color.set(p.tint ?? '#ffffff'); a.body.material.emissiveIntensity = p.flash; if (p.thin && !a.body.material.transparent) { a.body.material.transparent = true; a.body.material.opacity = 0.62; a.body.castShadow = false; a.body.material.needsUpdate = true; } return a.y;
   }
   private remove(k: string, a: Actor) { this.scene.remove(a.body, a.ghost, a.shade); a.maps.forEach(m => m.dispose()); a.body.material.dispose(); a.ghost.material.dispose(); this.live.delete(k); }
   /** Drops actors that were not drawn since the last sweep. */

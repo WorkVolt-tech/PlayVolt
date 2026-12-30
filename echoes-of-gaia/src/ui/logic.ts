@@ -1,5 +1,5 @@
 // Decisions about what a screen shows, kept free of React so they can be unit tested.
-import { awake, fitOf, growing, points, spentIn, statsOf, type Build } from '../sim/progress.ts'; import { TREE, canTake, nodeText, pathTo, whole, type TreeNode } from '../sim/tree.ts'; import { SKILLS } from '../sim/skills.ts'; import { WEAPONS } from '../sim/weapons.ts';
+import { awake, fitOf, growing, points, spentIn, statsOf, type Build } from '../sim/progress.ts'; import { TREE, canTake, nodeText, pathTo, treeOf, whole, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
 import { LANDMARKS, ROADS, WORLD_HALF } from '../sim/atlas.ts';
 export type Mark = 'home' | 'attuned' | 'found' | 'rumour' | 'hidden';
 /** Places next along a road from somewhere you have been show as rumours, so there is always somewhere to head for. */
@@ -12,7 +12,8 @@ export const markDetail = (i: number, m: Mark) => m === 'found' && LANDMARKS[i].
 export const canTravel = (i: number, m: Mark, at: number) => at >= 0 && at !== i && (m === 'home' || m === 'attuned');
 /** Percent position on the square map. */
 export const onMap = (x: number, y: number): [number, number] => [x, y].map(v => Math.min(100, Math.max(0, (v + WORLD_HALF) / (WORLD_HALF * 2) * 100))) as [number, number];
-export const countFound = (found: number) => LANDMARKS.filter((_, i) => found & 1 << i).length;
+export const countFound = (found: number, secret = false) => LANDMARKS.filter((l, i) => found & 1 << i && (l.kind === 'hollow') === secret).length;
+export const PLACES_TOTAL = LANDMARKS.filter(l => l.kind !== 'hollow').length, SECRETS_TOTAL = LANDMARKS.length - PLACES_TOTAL;
 const WINDS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
 export const bearing = (dx: number, dy: number) => WINDS[Math.round(Math.atan2(dy, dx) / (Math.PI / 4) + 8) % 8];
 export const clockText = (hour: number) => `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.floor(hour % 1 * 6) * 10).padStart(2, '0')}`;
@@ -33,11 +34,11 @@ export function offer(b: Build, id: number): Offer {
   const n = TREE[id], taken = b.n.includes(id); if (n.kind === 'gate') return { state: 'gate', route: [], can: false, loose: false };
   const route = taken ? [] : pathTo(b.k, b.n, id); return { state: taken ? 'taken' : canTake(b.k, b.n, id) ? 'open' : 'far', route, can: route.length > 0 && route.length <= growing(b), loose: taken && whole(b.k, b.n.filter(q => q !== id)) };
 }
-/** Nodes about what someone already uses: the two weapons they carry and the elements they have spells in. */
-export const helps = (b: Build, n: TreeNode) => (n.w !== undefined && b.w.includes(n.w as never)) || (n.el !== undefined && SKILLS.some((s, i) => s.el === n.el && b.t[i] > 0)) || (n.w === undefined && n.el === undefined && n.fx.shot !== undefined && b.w.some(w => WEAPONS[w].shot));
+/** Nodes that do something for one weapon: its own branch, links to and from it, and what helps every weapon of its kind. */
+export const helps = (n: TreeNode, w: number) => n.w === w || n.link?.from === w || n.link?.to === w || ['w' + w, 'p' + w, 'x' + w].some(k => k in n.fx) || (Boolean(WEAPONS[w].shot) && n.fx.shot !== undefined);
 /** Nodes whose name, words or weapon contain what was typed. */
-export function findNodes(text: string): Set<number> { const q = text.trim().toLowerCase(); return new Set(q.length < 2 ? [] : TREE.filter(n => n.kind !== 'gate' && [n.name, ...nodeText(n)].some(t => t.toLowerCase().includes(q))).map(n => n.id)); }
+export function findNodes(text: string, cls: number): Set<number> { const q = text.trim().toLowerCase(); return new Set(q.length < 2 ? [] : treeOf(cls).filter(n => n.kind !== 'gate' && [n.name, ...nodeText(n)].some(t => t.toLowerCase().includes(q))).map(n => n.id)); }
 /** The nearest node in a direction, for arrow keys and gamepads, or -1 at the edge. */
 export function nodeTowards(from: number, dx: number, dy: number): number {
-  const a = TREE[from], l = Math.hypot(dx, dy) || 1; let best = -1, bs = Infinity; for (const n of TREE) { const x = n.x - a.x, y = n.y - a.y, d = Math.hypot(x, y); if (!d) continue; const dot = (x * dx + y * dy) / (d * l); if (dot < 0.5) continue; const s = d * (1 + (1 - dot) * 2.2) * (a.links.includes(n.id) ? 0.7 : 1); if (s < bs) { bs = s; best = n.id; } } return bs < 420 ? best : -1;
+  const a = TREE[from], l = Math.hypot(dx, dy) || 1; let best = -1, bs = Infinity; for (const n of treeOf(a.cls)) { const x = n.x - a.x, y = n.y - a.y, d = Math.hypot(x, y); if (!d) continue; const dot = (x * dx + y * dy) / (d * l); if (dot < 0.5) continue; const s = d * (1 + (1 - dot) * 2.2) * (a.links.includes(n.id) ? 0.7 : 1); if (s < bs) { bs = s; best = n.id; } } return bs < 420 ? best : -1;
 }

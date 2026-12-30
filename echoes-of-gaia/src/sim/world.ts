@@ -1,6 +1,6 @@
 // Deterministic world. Any chunk can be built from the seed and atlas alone, in any order, on
 // the server or a client. Nothing here knows about rendering.
-import { COAST, LANDMARKS, REGIONS, ROADS, type Biome } from './atlas.ts';
+import { COAST, LANDMARKS, REGIONS, ROADS, WORLD_HALF, type Biome } from './atlas.ts';
 import { clamp01, hash, noise, smooth } from './noise.ts';
 export const CHUNK = 16;            // tiles per chunk side; 1 tile = 1 unit
 export const STEP = 0.5;            // height of one terrain level
@@ -8,9 +8,11 @@ export const WATER = 0.3;           // water surface height
 export const TERRACE = 3;           // levels between plateaus: too tall to walk, short enough to hop down
 const ROAD_HALF = 1.9;
 
-export type PropKind = 'tree' | 'rock' | 'bush' | 'flower' | 'grass' | 'lantern' | 'fire' | 'house' | 'tent' | 'tower' | 'pillar' | 'waystone';
-/** r: round collider. hx/hy: box collider half extents. Neither: walk-through. */
-export interface Prop { kind: PropKind; x: number; y: number; v: number; r?: number; hx?: number; hy?: number }
+export type PropKind = 'tree' | 'rock' | 'bush' | 'flower' | 'grass' | 'lantern' | 'fire' | 'house' | 'tent' | 'tower' | 'pillar' | 'waystone' | 'log' | 'spring';
+/** How a body is moving. A slide fits under what is low; the air carries it over everything a person could see across. */
+export const PASS = { walk: 0, slide: 1, air: 2 } as const; export type Pass = 0 | 1 | 2;
+/** r: round collider. hx/hy: box collider half extents. Neither: walk-through. low: the least way of moving that gets past it, or none. */
+export interface Prop { kind: PropKind; x: number; y: number; v: number; r?: number; hx?: number; hy?: number; low?: 1 | 2 }
 export interface Tile { level: number; biome: Biome; path: boolean; bridge: boolean }
 export interface ChunkData { cx: number; cy: number; tiles: Tile[]; props: Prop[] }
 
@@ -20,12 +22,17 @@ const house = (x: number, y: number, v: number): Prop => ({ kind: 'house', x, y,
 const tent = (x: number, y: number, v: number): Prop => ({ kind: 'tent', x, y, v, hx: 1.2, hy: 1 });
 const ring = (n: number, r: number, skip: number[]): Prop[] => Array.from({ length: n }, (_, i) => i).filter(i => !skip.includes(i))
   .map(i => ({ kind: 'pillar' as const, x: Math.cos(i / n * Math.PI * 2) * r, y: Math.sin(i / n * Math.PI * 2) * r, v: i % 4, r: 0.5 }));
+/** A fallen trunk resting on its branches: solid to walkers, but there is room beneath. */
+const log = (x: number, y: number, v: number, hx = 1.25, hy = 0.4): Prop => ({ kind: 'log', x, y, v, hx, hy, low: 1 });
+/** Boulders all the way round, with one low trunk to the south. */
+const HOLLOW: Prop[] = [...Array.from({ length: 17 }, (_, i) => { const a = Math.PI / 2 + (i + 1.5) / 19 * Math.PI * 2; return { kind: 'rock' as const, x: Math.cos(a) * 3.6, y: Math.sin(a) * 3.6, v: i % 4, r: 0.62, low: 2 as const }; }), log(0, 3.6, 0, 1.15, 0.42), { kind: 'spring', x: 0, y: -0.6, v: 0 }];
 /** Props of each landmark kind, relative to its centre. */
 const LAYOUT: Record<string, Prop[]> = {
   town: [{ kind: 'fire', x: 0.5, y: 0.5, v: 0, r: 0.45 }, house(-6, -5, 0), house(6.5, -5.5, 1), house(-8, 5, 2), house(8.5, 5.5, 0), lantern(-2.6, -3.4), lantern(3.4, -3.4), lantern(5, 3), lantern(-4, 6), waystone(0.5, -7.5)],
   camp: [{ kind: 'fire', x: 0.5, y: 0.5, v: 0, r: 0.45 }, tent(-3.5, -2.4, 0), tent(3.6, -2.8, 1), lantern(-1.6, 3.4)],
   shrine: [...ring(8, 5.2, [0, 2, 4, 6]), lantern(-2.4, 1.6), lantern(2.4, 1.6)],
   ruin: ring(12, 6.4, [0, 3, 6, 9]).concat({ kind: 'pillar', x: -2, y: -1.6, v: 3, r: 0.5 }, { kind: 'pillar', x: 2.3, y: 1.4, v: 1, r: 0.5 }),
+  hollow: HOLLOW,
   tower: [{ kind: 'tower', x: 0, y: -2.4, v: 0, hx: 1.5, hy: 1.5 }, lantern(-2.4, 0.4), lantern(2.4, 0.4)],
 };
 /** Where a waystone stands at landmark i. Rules and drawing share this. */
@@ -101,7 +108,7 @@ export class World {
       const r = hash(s, x, y, 7), v = Math.floor(hash(s, x, y, 8) * 4), px = x + 0.3 + hash(s, x, y, 9) * 0.4, py = y + 0.3 + hash(s, x, y, 10) * 0.4;
       const grove = noise(s, x / 12, y / 12, 11) > 0.58 ? 0.15 : 0.03, shoulder = this.road(x, y) < ROAD_HALF + 1.2;
       if (r < grove && !shoulder) props.push({ kind: 'tree', x: px, y: py, v, r: 0.32 });
-      else if (r < grove + 0.018 && !shoulder) props.push({ kind: 'rock', x: px, y: py, v, r: 0.42 });
+      else if (r < grove + 0.018 && !shoulder) props.push(hash(s, x, y, 13) < 0.3 ? log(px, py, v) : { kind: 'rock', x: px, y: py, v, r: 0.42, low: 2 });
       else if (r < grove + 0.045) props.push({ kind: 'bush', x: px, y: py, v });
       else if (r < grove + 0.12) props.push({ kind: 'flower', x: px, y: py, v });
       else if (r < grove + 0.38) props.push({ kind: 'grass', x: px, y: py, v });
@@ -118,31 +125,37 @@ export class World {
   level(x: number, y: number) { return this.tileAt(x, y).level; }
   height(x: number, y: number) { return this.level(x, y) * STEP; }
   /** Can a body of radius r, standing at level `from`, occupy x,y? One level up or down is a walkable step. */
-  open(x: number, y: number, r: number, from: number): boolean {
+  open(x: number, y: number, r: number, from: number, pass: Pass = 0): boolean {
     for (const [ox, oy] of [[-r, -r], [r, -r], [-r, r], [r, r]]) { const l = this.level(x + ox, y + oy); if (l === 0 || Math.abs(l - from) > 1) return false; }
-    return this.clear(x, y, r);
+    return this.clear(x, y, r, pass);
   }
   /** No prop collider overlaps the body. */
-  clear(x: number, y: number, r: number): boolean { return this.obstacle(x, y, r) === null; }
+  clear(x: number, y: number, r: number, pass: Pass = 0): boolean { return this.obstacle(x, y, r, pass) === null; }
   /** The first prop whose collider overlaps the body. */
-  obstacle(x: number, y: number, r: number): Prop | null {
+  obstacle(x: number, y: number, r: number, pass: Pass = 0): Prop | null {
     const x0 = Math.floor((x - 3) / CHUNK), x1 = Math.floor((x + 3) / CHUNK), y0 = Math.floor((y - 3) / CHUNK), y1 = Math.floor((y + 3) / CHUNK);
     for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) for (const p of this.chunk(i, j).props) {
+      if (p.low && pass >= p.low) continue;
       if (p.hx) { if (Math.abs(x - p.x) < p.hx + r && Math.abs(y - p.y) < p.hy! + r) return p; }
       else if (p.r && (x - p.x) ** 2 + (y - p.y) ** 2 < (p.r + r) ** 2) return p;
     }
     return null;
   }
   /** Bodies slip around trunks and posts, and glide along walls, instead of sticking to them. */
-  move(b: { x: number; y: number }, dx: number, dy: number, r: number) {
-    const from = this.level(b.x, b.y), tx = b.x + dx, ty = b.y + dy; if (this.open(tx, ty, r, from)) { b.x = tx; b.y = ty; return; }
-    const p = this.obstacle(tx, ty, r);
+  move(b: { x: number; y: number }, dx: number, dy: number, r: number, pass: Pass = 0) {
+    const from = this.level(b.x, b.y), tx = b.x + dx, ty = b.y + dy; if (this.open(tx, ty, r, from, pass)) { b.x = tx; b.y = ty; return; }
+    const p = this.obstacle(tx, ty, r, pass);
     if (p?.r) {                                               // push the target spot out to the edge of the round collider
       const ox = tx - p.x, oy = ty - p.y, l = Math.hypot(ox, oy) || 1, k = (p.r + r + 1e-4) / l, nx = p.x + ox * k, ny = p.y + oy * k;
-      if (this.open(nx, ny, r, from)) { b.x = nx; b.y = ny; return; }
+      if (this.open(nx, ny, r, from, pass)) { b.x = nx; b.y = ny; return; }
     }
-    if (dx && this.open(b.x + dx, b.y, r, this.level(b.x, b.y))) b.x += dx;
-    if (dy && this.open(b.x, b.y + dy, r, this.level(b.x, b.y))) b.y += dy;
+    if (dx && this.open(b.x + dx, b.y, r, this.level(b.x, b.y), pass)) b.x += dx;
+    if (dy && this.open(b.x, b.y + dy, r, this.level(b.x, b.y), pass)) b.y += dy;
+  }
+  /** Moves through the air: over water, drops and anything low, but not up a cliff or into a tree. top: the level it took off from. */
+  soar(b: { x: number; y: number }, dx: number, dy: number, r: number, top: number) {
+    const ok = (x: number, y: number) => Math.abs(x) < WORLD_HALF - 2 && Math.abs(y) < WORLD_HALF - 2 && [[-r, -r], [r, -r], [-r, r], [r, r]].every(([i, j]) => this.level(x + i, y + j) <= top + 1) && this.clear(x, y, r, PASS.air);
+    if (ok(b.x + dx, b.y + dy)) { b.x += dx; b.y += dy; } else if (dx && ok(b.x + dx, b.y)) b.x += dx; else if (dy && ok(b.x, b.y + dy)) b.y += dy;
   }
   /** Landing spot when stepping off a ledge at x,y towards fx,fy, or null if there is no safe drop. */
   ledge(x: number, y: number, fx: number, fy: number, r: number): { x: number; y: number; drop: number } | null {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BRAND } from '../config/brand.ts'; import { LANDMARKS, ROADS, WORLD_SEED } from '../sim/atlas.ts'; import { World } from '../sim/world.ts'; import { DAY } from '../net/protocol.ts';
 import { View } from '../client/view.ts'; import { portrait } from '../client/art/portrait.ts'; import { CLASSES } from '../sim/classes.ts'; import { lookOf } from '../sim/progress.ts'; import { HEROES, store, type Active } from '../client/storage.ts'; import { createRoom } from '../net/hosts.ts';
-import { cleanCode, countFound } from './logic.ts'; import { COOP_ERROR, COOP_KEPT, HERO_LIMIT, PITCH_LINE, placeHeld } from './copy.ts'; import { usePadMenu } from './usePadMenu.ts';
+import { PLACES_TOTAL, cleanCode, countFound } from './logic.ts'; import { COOP_ERROR, COOP_KEPT, HERO_LIMIT, PITCH_LINE, placeHeld } from './copy.ts'; import { usePadMenu } from './usePadMenu.ts';
 export const SERVER: string = import.meta.env.VITE_WILDREACH_SERVER ?? '';
 
 /** The real game world behind the menu: a slow glide along the roads at dusk. */
@@ -28,7 +28,7 @@ export function Home({ invite, play }: { invite: string; play: (a: Active) => vo
   const [solos, setSolos] = useState(store.solos), [mates] = useState(store.heroes), pickFrom = (l: { i: number }[], n: number) => l.some(h => h.i === n) ? n : l[0]?.i ?? -1, [at, setAt] = useState(() => pickFrom(solos, store.last('solo'))), [mate, setMate] = useState(() => pickFrom(mates, store.last('coop'))), save = solos.find(h => h.i === at)?.save, [seat] = useState(store.seat), [moving, setMoving] = useState(false), [tab, setTab] = useState<Tab>(invite ? 'join' : 'solo'), [name, setName] = useState(store.name), [code, setCode] = useState(invite), [busy, setBusy] = useState(false), [error, setError] = useState(''), [sure, setSure] = useState(false);
   usePadMenu(true); const online = Boolean(SERVER);
   const go = (i: number) => { store.setLast('solo', i); play({ kind: 'solo', hero: i }); }, erase = () => { store.clearSolo(at); const l = store.solos(); setSolos(l); setAt(pickFrom(l, -1)); setSure(false); };
-  const cards = solos.map(({ i, save: s }): Card => ({ i, look: lookOf(s.b), weapon: s.b.w[s.arm], name: classOf(lookOf(s.b)), lv: s.b.lv, where: `${place(s.home)}, ${countFound(s.found)} of ${LANDMARKS.length} places discovered` })), friends = mates.map(({ i, hero: h }): Card => ({ i, look: h.look ?? -1, weapon: CLASSES[Math.max(0, Math.floor((h.look ?? 0) / 100))].weapons[0], name: classOf(h.look ?? -1), lv: h.lv, where: place(h.home) }));
+  const cards = solos.map(({ i, save: s }): Card => ({ i, look: lookOf(s.b), weapon: s.b.w[s.arm], name: classOf(lookOf(s.b)), lv: s.b.lv, where: `${place(s.home)}, ${countFound(s.found)} of ${PLACES_TOTAL} places discovered` })), friends = mates.map(({ i, hero: h }): Card => ({ i, look: h.look ?? -1, weapon: CLASSES[Math.max(0, Math.floor((h.look ?? 0) / 100))].weapons[0], name: classOf(h.look ?? -1), lv: h.lv, where: place(h.home) }));
   const back = () => play({ kind: 'room', code: seat!.code, name: seat!.name, hero: seat!.hero ?? 0 });
   const enter = async (e?: FormEvent) => {
     e?.preventDefault(); if (busy) return; setError(''); if (tab === 'join' && code.length !== 4) { setError('A room code is four letters.'); return; }

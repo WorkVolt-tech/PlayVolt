@@ -1,6 +1,6 @@
 // What each creature is and how it thinks. One small state machine shared by all four, driven by
 // the numbers in SPEC. Decisions happen here; who gets hurt is decided by Sim.
-import type { Biome } from './atlas.ts'; import { hash } from './noise.ts'; import { armour, growth, seasoned } from './progress.ts'; import { DT, HZ, type Player } from './player.ts'; import { CHUNK, type World } from './world.ts';
+import type { Biome } from './atlas.ts'; import { hash } from './noise.ts'; import { armour, growth, seasoned } from './progress.ts'; import { DT, HZ, type Player } from './player.ts'; import { natural, type Nature } from './skills.ts'; import { CHUNK, type World } from './world.ts';
 /** alert: noticed someone. wind: warning before an attack, already committed. flinch: brief stagger. stun: dazed and open to extra damage. */
 export type Mood = 'idle' | 'alert' | 'chase' | 'wind' | 'lunge' | 'rest' | 'flinch' | 'stun';
 export interface Spec {
@@ -24,20 +24,22 @@ export const ORB = { speed: 7, life: 78 }, DAZE = 90, CRASH = 115, FLINCH = 14, 
 const SIGHT = 7.5, LOSE = 12, LEASH = 17, PACK_SIGHT = 9;
 
 export interface Enemy {
-  id: string; kind: Biome; lv: number; x: number; y: number; hx: number; hy: number; dx: number; dy: number; mood: Mood; t: number; /** Length of the current rest, stagger or notice. */ hold: number;
+  id: string; kind: Biome; nature: Nature; lv: number; x: number; y: number; hx: number; hy: number; dx: number; dy: number; mood: Mood; t: number; /** Length of the current rest, stagger or notice. */ hold: number;
   hp: number; maxHp: number; atk: number; def: number; poise: number; hit: number; kx: number; ky: number;
   /** Player it is after, or -1. */ foe: number; /** Counts attacks, so one attack hurts a player once. */ n: number; /** How far the current attack goes along dx,dy. */ reach: number; cd: number;
   /** Ticks left of each condition. */ burn: number; slow: number; root: number; ice: number; /** Fire damage each half second, and whose fire it is. */ burnBy: number; burnDmg: number; /** Ticks left of a bleeding wound, its damage each half second, and whose it is. */ cut: number; cutDmg: number; cutBy: number; /** Frost hits towards freezing, and tick until which it cannot freeze again. */ chill: number; thaw: number;
-  side: number; stuck: number; detour: number; tries: number; /** Tick until which small hits no longer stagger it. */ steady: number; home: boolean; /** Tick until which it ignores players it could not reach. */ bored: number; last: number; /** Positions over the last TRAIL ticks. */ trail: Float64Array;
+  /** Ticks for which a spirit lantern's light still marks it. */ mark: number; /** Hex cards that have hit it. */ cards: number; side: number; stuck: number; detour: number; tries: number; /** Tick until which small hits no longer stagger it. */ steady: number; home: boolean; /** Tick until which it ignores players it could not reach. */ bored: number; last: number; /** Positions over the last TRAIL ticks. */ trail: Float64Array;
 }
 /** The region a creature spawned in decides its kind. Its id holds its home chunk, so every player agrees without being told. */
 export const kindOf = (w: World, id: string): Biome => { const [i, j] = id.split(',').map(Number); return w.region(i * CHUNK + CHUNK / 2, j * CHUNK + CHUNK / 2).biome; };
+/** Some creatures are pure: their own element cannot hurt them at all. Some have a thick hide: strikes and shots do half. Never both, and never the first ones anyone meets. */
+export function natureOf(seed: number, id: string, kind: Biome, lv: number): Nature { const [i, j, n] = id.split(',').map(Number), r = hash(seed, i * 8 + n, j, 91), own = natural(kind); return lv >= 4 && r < 0.26 ? { ...own, pure: true } : lv >= 3 && r > 0.74 ? { ...own, hide: true } : own; }
 export const packOf = (id: string) => id.slice(0, id.lastIndexOf(','));
 /** Creatures grow stronger with distance from Hearthhome. */
 export const levelAt = (x: number, y: number) => Math.min(50, 1 + Math.floor(Math.hypot(x, y) / 25));
 export const healthOf = (kind: Biome, lv: number) => Math.round(SPEC[kind].hp * growth(lv) * seasoned.hp(lv));
-export function newEnemy(id: string, kind: Biome, x: number, y: number, lv = 1): Enemy {
-  const s = SPEC[kind], g = growth(lv) * seasoned.atk(lv), e: Enemy = { id, kind, lv, x, y, hx: x, hy: y, dx: 0, dy: 1, mood: 'idle', t: 0, hold: 0, hp: healthOf(kind, lv), maxHp: healthOf(kind, lv), atk: s.atk * g, def: s.def + armour(lv), burn: 0, slow: 0, root: 0, ice: 0, burnBy: -1, burnDmg: 0, cut: 0, cutDmg: 0, cutBy: -1, chill: 0, thaw: 0, poise: s.poise, hit: 0, kx: 0, ky: 0, foe: -1, n: 0, reach: 0, cd: 0, side: id.charCodeAt(id.length - 1) & 1 ? 1 : -1, stuck: 0, detour: 0, tries: 0, steady: 0, home: false, bored: 0, last: 0, trail: new Float64Array(TRAIL * 2) };
+export function newEnemy(id: string, kind: Biome, x: number, y: number, lv = 1, nature = natural(kind)): Enemy {
+  const s = SPEC[kind], g = growth(lv) * seasoned.atk(lv), e: Enemy = { id, kind, nature, lv, x, y, hx: x, hy: y, dx: 0, dy: 1, mood: 'idle', t: 0, hold: 0, hp: healthOf(kind, lv), maxHp: healthOf(kind, lv), atk: s.atk * g, def: s.def + armour(lv), burn: 0, slow: 0, root: 0, ice: 0, burnBy: -1, burnDmg: 0, cut: 0, cutDmg: 0, cutBy: -1, chill: 0, thaw: 0, poise: s.poise, hit: 0, kx: 0, ky: 0, foe: -1, n: 0, reach: 0, cd: 0, mark: 0, cards: 0, side: id.charCodeAt(id.length - 1) & 1 ? 1 : -1, stuck: 0, detour: 0, tries: 0, steady: 0, home: false, bored: 0, last: 0, trail: new Float64Array(TRAIL * 2) };
   for (let k = 0; k < TRAIL; k++) remember(e, k); return e;
 }
 export function remember(e: Enemy, tick: number) { const k = tick % TRAIL * 2; e.trail[k] = e.x; e.trail[k + 1] = e.y; }
@@ -49,7 +51,7 @@ export function daze(e: Enemy, ticks = DAZE) { setMood(e, 'stun', ticks); e.pois
 /** What a creature may ask of the world around it. */
 export interface Mind {
   world: World; tick: number; players: Map<number, Player>; enemies: Map<string, Enemy>;
-  random(): number; safe(p: Player): boolean; /** Asks for a turn to attack. */ turn(e: Enemy): boolean;
+  random(): number; safe(p: Player): boolean; /** Where a creature believes this player is: a Runesinger's image can fool it. */ where(p: Player, e: Enemy): { x: number; y: number }; /** Asks for a turn to attack. */ turn(e: Enemy): boolean;
   harm(e: Enemy, r: number): void; orb(e: Enemy): void; tell(k: 'alert' | 'crash' | 'land', e: Enemy): void;
 }
 const aim = (e: Enemy, x: number, y: number) => { const l = Math.hypot(x, y); if (l > 1e-6) { e.dx = x / l; e.dy = y / l; } };
@@ -58,7 +60,7 @@ function straight(w: World, b: { x: number; y: number }, dx: number, dy: number,
 /** How far a straight attack gets before something solid stops it. */
 export function clearRun(w: World, e: Enemy, max: number, step: number): number { const b = { x: e.x, y: e.y }; let d = 0; while (d + step <= max + 1e-6 && straight(w, b, e.dx, e.dy, step)) d += step; return d; }
 const stepOf = (s: Spec) => s.reach / s.act;
-function measure(m: Mind, e: Enemy, s: Spec, foe: Player | null) {
+function measure(m: Mind, e: Enemy, s: Spec, foe: { x: number; y: number } | null) {
   if (s.shape === 'orb') { e.reach = s.reach; return; }
   e.reach = clearRun(m.world, e, s.shape === 'leap' && foe ? Math.min(s.reach, Math.hypot(foe.x - e.x, foe.y - e.y)) : s.reach, stepOf(s));
 }
@@ -82,11 +84,11 @@ export function rouse(m: Mind, e: Enemy, foe: number) { for (const o of m.enemie
 
 export function stepEnemy(m: Mind, e: Enemy) {
   const s = SPEC[e.kind], w = m.world; e.t++; if (e.hit) e.hit--; if (e.cd > -600) e.cd--;
-  if (e.slow) { if (!--e.slow) e.chill = 0; } if (e.root) e.root--; if (e.ice) e.ice--;
+  if (e.slow) { if (!--e.slow) e.chill = 0; } if (e.root) e.root--; if (e.ice) e.ice--; if (e.mark) e.mark--;
   if (e.poise < s.poise && m.tick - e.last > 3 * HZ) e.poise = s.poise;
   if (e.root) e.kx = e.ky = 0; if (e.kx || e.ky) { w.move(e, e.kx * DT, e.ky * DT, BODY); e.kx *= 0.86; e.ky *= 0.86; if (Math.abs(e.kx) + Math.abs(e.ky) < 0.2) e.kx = e.ky = 0; }
   if (!committed(e) && !e.home && (m.tick + e.n) % 6 === 0) look(m, e);
-  const foe = m.players.get(e.foe) ?? null, fx = foe ? foe.x - e.x : 0, fy = foe ? foe.y - e.y : 0, d = Math.hypot(fx, fy), out = Math.hypot(e.x - e.hx, e.y - e.hy);
+  const prey = m.players.get(e.foe), foe = prey ? m.where(prey, e) : null, fx = foe ? foe.x - e.x : 0, fy = foe ? foe.y - e.y : 0, d = Math.hypot(fx, fy), out = Math.hypot(e.x - e.hx, e.y - e.hy);
   switch (e.mood) {
     case 'idle':
       if (foe && !e.home && m.tick >= e.bored) { const id = e.foe; notice(m, e, id); rouse(m, e, id); break; }

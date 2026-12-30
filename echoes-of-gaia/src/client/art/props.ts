@@ -71,12 +71,16 @@ function lantern(): Sculpt { const g = new Sculpt(30, 66, 15, 62); g.ball([0, 0,
 function flame(k: number): Sculpt { const g = new Sculpt(40, 50, 20, 44), a = k / 4 * 6.283; for (let i = 0; i < 9; i++) { const r = i / 9 * 6.283; g.next().ball([Math.sin(r) * 13, Math.cos(r) * 9, 2], 3.6, rock, 2.8); } for (const s of [1, -1]) g.next().limb([-9 * s, 3, 3], [8 * s, -3, 6], 2.4, 2, bark);
   const tongue = (x: number, y: number, h: number, r: number, m: Mat, ph: number) => { for (let i = 0; i <= 8; i++) { const q = i / 8; g.ball([x + Math.sin(a + ph + q * 3) * q * 3.4, y, 5 + q * h], Math.max(0.6, r * Math.sin(0.5 + q * 2.5)), m); } }; g.next(); tongue(0, 0, 27 + Math.sin(a) * 3, 8, fire[0], 0); tongue(-6, 1, 15 + Math.sin(a + 2) * 4, 5, fire[0], 2); tongue(6, 1, 17 + Math.sin(a + 4) * 4, 5, fire[0], 4); g.next(); tongue(0, 6, 17 + Math.sin(a + 1) * 2.4, 5.6, fire[1], 1); g.next(); tongue(0, 9, 9 + Math.sin(a + 3) * 1.6, 3.4, fire[2], 2); return g; }
 
+/** A fallen trunk resting on two stones, with room to slide beneath. */
+function log(): Sculpt { const g = new Sculpt(72, 44, 36, 38); for (const x of [-22, 21]) { g.next().ball([x, 1, 3], 7.5, rock, 6, 0); g.next().ball([x + 4, 5, 2], 4, rock, 3.4, 0); } g.next().limb([-29, 0, 14], [29, 0, 15], 6.6, 6, bark); g.next().ball([-29.6, 1.6, 14], 5, mat('#a87850 #d8a878 #f0cc9c'), 5); g.next().ball([-30.4, 3.4, 14], 2.2, bark); g.next().limb([12, 0, 19], [18, -2, 27], 2.4, 1.2, bark); for (let i = 0; i < 12; i++) g.next().ball([R(80, i) * 50 - 25, R(81, i) * 4 - 1, 19 + R(82, i) * 1.6], 3 + R(83, i) * 1.6, L.meadow[i % 2], 1.8); return g; }
+/** A pool that glows in a ring of stones. */
+function spring(): Sculpt { const g = new Sculpt(64, 56, 32, 42), water = mat('#38b8d8 #7ce8f0 #d8fffc', { glow: true }); g.ball([0, 0, 2.4], 19, water, 1.2); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; g.next().ball([Math.sin(a) * 21, Math.cos(a) * 21, 2.5], 4.6 + R(84, i) * 1.4, slab, 3.6 + R(85, i) * 1.6, 0); } g.next().limb([0, -4, 3], [0, -4, 17], 3.4, 2.2, slab).ball([0, -4, 19], 5, slab, 3); g.next().ball([0, -4, 22], 3, water, 3.6); for (const [x, y] of [[-20, 6], [18, 10], [22, -4]]) g.next().ball([x, y, 6.4], 3.2, L.meadow[1], 2); return g; }
 /** Draws every prop into one atlas. */
 export function propAtlas() {
-  const W = 1024, H = 320, t = texturePair(W, H), at: Record<string, Box> = {}; let x = 0, y = 0, row = 0;
+  const W = 1024, H = 384, t = texturePair(W, H), at: Record<string, Box> = {}; let x = 0, y = 0, row = 0;
   const add = (key: string, frames: Sculpt[], outline = true) => { const { w, h } = frames[0]; if (x + w * frames.length > W) { x = 0; y += row; row = 0; } if (y + h > H) throw new Error('prop atlas is full'); at[key] = [x, y, w, h, frames.length]; for (const f of frames) { t.put(f, x, y, outline); x += w; } row = Math.max(row, h); };
   for (const b of BIOMES) for (let v = 0; v < 3; v++) add(`tree-${b}-${v}`, [tree(b, v)]);
-  for (let v = 0; v < 4; v++) add('pillar-' + v, [pillar(v)]); add('waystone', [waystone()]); add('lantern', [lantern()]); add('fire', [0, 1, 2, 3].map(flame));
+  for (let v = 0; v < 4; v++) add('pillar-' + v, [pillar(v)]); add('waystone', [waystone()]); add('log', [log()]); add('spring', [spring()]); add('lantern', [lantern()]); add('fire', [0, 1, 2, 3].map(flame));
   for (let v = 0; v < 4; v++) { add('rock-' + v, [stone(v, false)]); add('ice-' + v, [stone(v, true)]); }
   for (const b of BIOMES) for (let v = 0; v < 2; v++) add(`bush-${b}-${v}`, [clump(b, v)]); for (const b of BIOMES) for (let v = 0; v < 3; v++) add(`detail-${b}-${v}`, [detail(b, v)]);
   for (const b of BIOMES) for (let v = 0; v < 2; v++) { add(`flower-${b}-${v}`, [flowers(b, v)], false); add(`grass-${b}-${v}`, [blades(b, v)], false); }

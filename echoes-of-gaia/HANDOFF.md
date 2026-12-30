@@ -4,11 +4,11 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 
 **New-chat prompt**
 
-> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/classes`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
+> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/signatures`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
 
 | | |
 |---|---|
-| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/classes` |
+| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/signatures` |
 | Preview (solo only, private to the owner) | https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy |
 | Cloudflare Pages project | none yet; planned `playvolt-echoes-of-gaia`, root `echoes-of-gaia`, build `npm run build`, output `dist` |
 | Co-op server | not deployed; config in `wrangler.jsonc` |
@@ -23,7 +23,8 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 4. Real-time combat: built and tested in emulation (branch `wildreach/step-4-combat`, included here).
 5. Weapons, magic and skill progression: built and tested in emulation (branch `echoes-of-gaia/step-5-skills`, included here).
 6. **Multiplayer architecture and synchronization: built and tested on this machine with the real Workers runtime. Not tried on a deployed server or the real internet.**
-   - **Classes, all weapons and the skill tree**, asked for by the owner before the co-op test: built and tested on this machine (this branch).
+   - **Classes, all weapons and the skill tree**, asked for by the owner before the co-op test: built and tested on this machine (branch `echoes-of-gaia/classes`, included here).
+   - **New class names, class moves and combos, three carried weapons, a tree for each class, creatures that resist**: built and tested on this machine (this branch).
 7. to 10. as in the owner's plan. Every mechanic ships in solo and co-op together.
 
 ## What step 2 contains
@@ -102,6 +103,26 @@ The owner found the six peoples ugly and asked for classes that look like classe
 - Classes are in `src/sim/classes.ts`. The room refuses a weapon of another class, and a save holding one is corrected when read.
 - New figures (`src/client/art/classes.ts`, `hero.ts`): everyone is human, with a smaller head, a clearer face, smooth cloth, and an outfit and outline for each class. Three kinds of headgear and four sets of skin, hair and cloth. Menus draw the same figure at twice the detail.
 - Save version 4, protocol 3. Heroes from before keep level, magic and mastery, choose a class, and get their tree points back.
+
+## What the signatures branch adds (`echoes-of-gaia/signatures`)
+
+Approved by the owner on 30 December 2026. It replaces the class names, weapons and shared tree described above. Looks are unchanged.
+
+| Class (before) | Strikes | Magic | Shoots | Move | Combo |
+|---|---|---|---|---|---|
+| Waykeeper (Adventurer) | sword | vine whip | crossbow | Turnabout: roll, then straight to the finishing blow | Weaving: changing weapons carries the combo on |
+| Emberthane (Warrior) | greatsword | flame gauntlets | hand cannon | Iron Answer: a longer parry that staggers everything close | Stoking: four hits, then a burst of flame |
+| Thornstrider (Ranger) | spear | spirit lantern | bow | Windborne: leap and glide, also over water | Rise and Fall: ground and air in turn |
+| Runesinger (Mage) | scythe | staff | wand | False Note: back step that leaves a decoy | Rising Verse: hits charge the next spell |
+| Gloamdancer (Rogue) | twin knives | hex cards | revolver | Underneath: slide under logs and through creatures | Patter: fast chains, stronger from behind |
+| Rimewarden (Guardian) | hammer | frost bell | repeater | Ice Wall: brace, then bash | Held Breath: blocked hits power the next swing |
+
+- Everyone carries all three weapons and goes round them with the swap button. Axe, rifle and pistol belong to nobody until step 7; their place in the lists stays because it is part of the save format.
+- **Tree:** 486 nodes, 81 for each class: class nodes in the middle, a branch for each weapon, and links between branches that lift one weapon after using another. Heroes see only their own.
+- **Creatures** from level 3 or 4 up can be *pure* (immune to their own element, always weak to another; coloured and glowing) or have a *thick hide* (iron bands; strikes and shots do half, magic does not). None is immune to weapons. Hits say Weak, Resisted or Immune.
+- **Magic weapons** use the element of the last spell cast.
+- **Five hollows**, secrets off the roads. A Gloamdancer slides under the log, a Thornstrider glides over it. They restore health and mana and give experience. Nothing needed is inside, and the map gives no hint.
+- Save version 5, protocol 4. Older heroes keep class, level, magic and mastery, and get their tree points back.
 
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 

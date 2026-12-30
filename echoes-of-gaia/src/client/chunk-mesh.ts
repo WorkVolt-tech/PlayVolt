@@ -55,7 +55,7 @@ export function buildChunk(w: World, cx: number, cz: number, kit: Kit): ChunkMes
   for (const p of data.props) {
     const y = w.height(p.x, p.y);
     if (p.kind === 'house') { house(add, kit, p, y); smoke.push(new THREE.Vector3(p.x + CHIMNEY.x, y + CHIMNEY.y + 0.5, p.y + CHIMNEY.z)); } else if (p.kind === 'tent') tent(add, kit, p, y); else if (p.kind === 'tower') tower(add, kit, p, y); else flat.push(p);
-    if (p.kind === 'fire' || p.kind === 'lantern' || p.kind === 'waystone') lights.push({ x: p.x, y: y + (p.kind === 'fire' ? 1 : 2.4), z: p.y, kind: p.kind });
+    if (p.kind === 'fire' || p.kind === 'lantern' || p.kind === 'waystone') lights.push({ x: p.x, y: y + (p.kind === 'fire' ? 1 : 2.4), z: p.y, kind: p.kind }); if (p.kind === 'spring') lights.push({ x: p.x, y: y + 1.2, z: p.y, kind: 'waystone' });
   }
   const taken = new Set(data.props.map(p => Math.floor(p.x) + ',' + Math.floor(p.y))), dress: Dress[] = [];
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) { const t = data.tiles[j * CHUNK + i], x = cx * CHUNK + i, z = cz * CHUNK + j; if (!t.level || t.path || taken.has(x + ',' + z) || hash(21, x, z) > 0.05 * (0.4 + noise(22, x / 9, z / 9, 1) * 1.6)) continue; const px = x + 0.25 + hash(23, x, z) * 0.5, py = z + 0.3 + hash(24, x, z) * 0.5; if (w.clear(px, py, 0.9)) dress.push({ x: px, y: py, detail: Math.floor(hash(25, x, z) * 3) }); }
