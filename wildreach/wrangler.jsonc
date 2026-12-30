@@ -1,4 +1,0 @@
-// Not deployed. Deploying needs the owner's approval and Cloudflare account.
-{ "name": "playvolt-wildreach-rooms", "main": "src/server/worker.ts", "compatibility_date": "2026-07-30",
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "WildRoom" }] }, "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WildRoom"] }],
-  "vars": { "ALLOWED_ORIGINS": "https://playvolt-wildreach.pages.dev" } }

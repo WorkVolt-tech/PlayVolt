@@ -1,0 +1,8 @@
+// Packs a solo-only build into one HTML file for a shareable preview: node scripts/single-file.ts [out.html]
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+const root = new URL('../dist/', import.meta.url), files = readdirSync(new URL('assets/', root)), read = (f: string) => readFileSync(new URL('assets/' + f, root), 'utf8');
+const { build } = await import('esbuild'), js = await build({ entryPoints: [new URL('assets/' + files.find(f => /^index-.*\.js$/.test(f)), root).pathname], bundle: true, format: 'esm', minify: true, write: false, legalComments: 'none' });
+let html = readFileSync(new URL('index.html', root), 'utf8').replace(/<script[^>]*src=[^>]*><\/script>/g, '').replace(/<link[^>]*(stylesheet|modulepreload)[^>]*>/g, '');
+html = html.replace('</head>', () => `<style>${files.filter(f => f.endsWith('.css')).map(read).join('')}</style></head>`).replace('</body>', () => `<script type="module">${js.outputFiles[0].text.replaceAll('</script', '<\\/script')}</script></body>`);
+html = html.replace('</title>', () => '</title><meta name="claude:search" content="Playable development preview of an open-world pixel-art adventure game with an HD-2D look. Walk, sprint, hop down cliffs and fight four kinds of creatures with five weapons and four schools of magic across an island of four regions with fifteen landmarks, waystone travel, a map that fills in as you explore, changing weather, and day and night. Weapons improve with use, levels give skill points, and a practice mode opens everything at once. Works with keyboard, touch and gamepad. Solo play only in this preview.">');
+const out = process.argv[2] ?? new URL('single.html', root).pathname; writeFileSync(out, html); console.log(out, Math.round(html.length / 1024) + ' KB');

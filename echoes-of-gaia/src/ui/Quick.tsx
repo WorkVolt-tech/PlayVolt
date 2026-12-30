@@ -1,0 +1,7 @@
+import type { Hud } from '../client/game.ts'; import { skillIcon, weaponIcon } from '../client/art/icons.ts'; import { SKILLS } from '../sim/skills.ts'; import { WEAPONS, ULT_REST } from '../sim/weapons.ts'; import { MAX_RANK } from '../sim/progress.ts';
+/** Picture and recharge state of a spell slot. Used by the desktop bar and by the touch buttons. */
+export function SpellFace({ hud, k }: { hud: Hud; k: number }) { const i = hud.b.s[k], wait = hud.wait[k]; return <><img src={skillIcon(i)} alt="" draggable={false} /><i className="wait" style={{ height: wait / (SKILLS[i].spell!.cd / 60) * 100 + '%' }} />{wait > 0.9 && <b>{Math.ceil(wait)}</b>}</>; }
+export const lacking = (hud: Hud, k: number) => hud.mp < hud.cost[k];
+export function WeaponFace({ hud }: { hud: Hud }) { const w = hud.b.w[hud.arm]; return <><img src={weaponIcon(w)} alt="" draggable={false} />{hud.b.m[w] >= MAX_RANK && <i className="wait" style={{ height: hud.ult / ULT_REST * 100 + '%' }} />}</>; }
+const KEYS = { keys: ['1', '2', '3'], pad: ['RB X', 'RB A', 'RB B'], touch: ['', '', ''] };
+export function Quick({ hud }: { hud: Hud }) { return <div className="quick"><div className="slot" title={WEAPONS[hud.b.w[hud.arm]].name}><WeaponFace hud={hud} /><kbd>{hud.device === 'pad' ? 'RB Y' : 'Q'}</kbd></div>{hud.b.s.map((i, k) => i >= 0 && <div key={k} className={'slot' + (lacking(hud, k) ? ' lack' : '')} title={SKILLS[i].name}><SpellFace hud={hud} k={k} /><kbd>{KEYS[hud.device][k]}</kbd></div>)}</div>; }
