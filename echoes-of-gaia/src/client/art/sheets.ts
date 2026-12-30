@@ -1,10 +1,11 @@
-// Packs sculpted frames into one colour and one normal texture.
+// Packs sculpted frames into one colour and one normal texture. Normals keep two of three parts: they always
+// face the viewer, so three.js works out the third, and sheets take a quarter less memory.
 import * as THREE from 'three'; import type { Sculpt } from './sculpt.ts';
 export function texturePair(w: number, h: number, smooth = false) {
-  const make = (srgb: boolean) => { const t = new THREE.DataTexture(new Uint8Array(w * h * 4), w, h); t.magFilter = t.minFilter = smooth ? THREE.LinearFilter : THREE.NearestFilter; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const make = (srgb: boolean) => { const t = new THREE.DataTexture(new Uint8Array(w * h * (srgb ? 4 : 2)), w, h, srgb ? THREE.RGBAFormat : THREE.RGFormat); t.magFilter = t.minFilter = smooth ? THREE.LinearFilter : THREE.NearestFilter; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const color = make(true), normal = make(false); normal.image.data!.fill(128);
   /** Copies a drawing in. y counts from the top, as in an image; textures count from the bottom. */
-  const put = (g: Sculpt, x: number, y: number, outline = true) => { const r = g.render(outline); for (let j = 0; j < g.h; j++) { const to = ((h - 1 - y - j) * w + x) * 4, a = j * g.w * 4, b = a + g.w * 4; (color.image.data as Uint8Array).set(r.color.subarray(a, b), to); (normal.image.data as Uint8Array).set(r.normal.subarray(a, b), to); } };
+  const put = (g: Sculpt, x: number, y: number, outline = true) => { const r = g.render(outline); for (let j = 0; j < g.h; j++) { const to = ((h - 1 - y - j) * w + x) * 4, a = j * g.w * 4, b = a + g.w * 4; (color.image.data as Uint8Array).set(r.color.subarray(a, b), to); const n = normal.image.data as Uint8Array; for (let i = a, k = to / 2; i < b; i += 4, k += 2) { n[k] = r.normal[i]; n[k + 1] = r.normal[i + 1]; } } };
   return { color, normal, put, w, h };
 }
 /** An animation sheet drawn a few frames at a time, so a friend joining never freezes the game. */

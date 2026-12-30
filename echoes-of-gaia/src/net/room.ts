@@ -1,7 +1,7 @@
 // Transport-independent authoritative room. The browser runs it in-process for solo play and the
 // Durable Object runs the same class for co-op. Clients send intent only, never results.
 import { BTN_MAX, HZ, become, newPlayer, type Input, type Player } from '../sim/player.ts';
-import { practiceBuild } from '../sim/progress.ts'; import { BOLTS, LAG_MAX, Sim, type Change, type Ev } from '../sim/sim.ts';
+import { lookOf, practiceBuild } from '../sim/progress.ts'; import { BOLTS, LAG_MAX, Sim, type Change, type Ev } from '../sim/sim.ts';
 import { applySave, readSave, toSave, type Save } from '../sim/save.ts';
 import { LANDMARKS } from '../sim/atlas.ts'; import { World } from '../sim/world.ts';
 import { CAPACITY, HOLD_SECONDS, SNAP_EVERY, START_CLOCK, VIEW, type BoltRow, type EnemyRow, type Me, type OrbRow, type PeerRow, type Snap } from './protocol.ts';
@@ -90,9 +90,9 @@ export class Room {
     // Connections deliver in order, so the changes since the last snapshot are enough. This is most of the traffic.
     for (const k in me) { const key = k as keyof Player; if (me[key] !== s.knows[key]) (mine as Record<string, unknown>)[k] = me[key]; } s.knows = { ...me };
     // Party members are always included, however far apart, so the map and direction arrows can show them.
-    for (const p of this.sim.players.values()) if (p !== me) ps.push([p.id, p.name, r2(p.x), r2(p.y), r2(p.fx), r2(p.fy), p.gait, p.act, p.t, p.combo, p.hp, p.maxHp, Math.round(p.aid), p.b.w[p.arm], p.spell, p.b.lv, p.ward > 0 ? 1 : 0]);
-    for (const e of this.sim.enemies.values()) if (Math.hypot(e.x - me.x, e.y - me.y) < VIEW) es.push([e.id, r2(e.x), r2(e.y), r2(e.dx), r2(e.dy), e.mood, e.t, e.hp, e.hit, r2(e.reach), e.lv, (e.burn ? 1 : 0) | (e.slow ? 2 : 0) | (e.root ? 4 : 0) | (e.ice ? 8 : 0)]);
-    for (const o of this.sim.bolts.values()) if (Math.hypot(o.x - me.x, o.y - me.y) < VIEW) bs.push([o.id, BOLTS.indexOf(o.kind), r2(o.x), r2(o.y), r2(o.vx), r2(o.vy)]);
+    for (const p of this.sim.players.values()) if (p !== me) ps.push([p.id, p.name, r2(p.x), r2(p.y), r2(p.fx), r2(p.fy), p.gait, p.act, p.t, p.combo, p.hp, p.maxHp, Math.round(p.aid), p.b.w[p.arm], p.spell, p.b.lv, p.ward > 0 ? 1 : 0, lookOf(p.b)]);
+    for (const e of this.sim.enemies.values()) if (Math.hypot(e.x - me.x, e.y - me.y) < VIEW) es.push([e.id, r2(e.x), r2(e.y), r2(e.dx), r2(e.dy), e.mood, e.t, e.hp, e.hit, r2(e.reach), e.lv, (e.burn ? 1 : 0) | (e.slow ? 2 : 0) | (e.root ? 4 : 0) | (e.ice ? 8 : 0) | (e.cut ? 16 : 0)]);
+    for (const o of this.sim.bolts.values()) if (Math.hypot(o.x - me.x, o.y - me.y) < VIEW) bs.push([o.id, BOLTS.indexOf(o.kind), r2(o.x), r2(o.y), r2(o.vx), r2(o.vy), o.how.el ?? -1]);
     for (const o of this.sim.orbs.values()) if (Math.hypot(o.x - me.x, o.y - me.y) < VIEW) os.push([o.id, r2(o.x), r2(o.y), r2(o.vx), r2(o.vy), o.own < 0 ? 0 : 1]);
     return { t: 's', tick: this.sim.tick, ack: s.last.seq, clock: r2(this.clock), me: mine, ps, es, os, bs, ev: s.ev, aw: [...this.gone.values()].map(g => g.p.name) };
   }

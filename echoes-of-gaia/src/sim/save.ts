@@ -3,7 +3,7 @@ import { LANDMARKS, WORLD_HALF, WORLD_SEED } from './atlas.ts';
 import { readBuild, statsOf, type Build } from './progress.ts';
 import { MOVE, become, newPlayer, place, type Player } from './player.ts';
 import type { World } from './world.ts';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export interface Save { v: number; seed: number; x: number; y: number; hp: number; found: number; ways: number; home: number; b: Build; arm: 0 | 1; clock: number }
 const ALL = (1 << LANDMARKS.length) - 1, WAYS = LANDMARKS.reduce((m, l, i) => l.way ? m | 1 << i : m, 0);
 const num = (v: unknown, lo: number, hi: number, or: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or;
@@ -13,7 +13,7 @@ export const toSave = (p: Player, clock: number): Save => ({ v: SAVE_VERSION, se
 export function readSave(raw: unknown): Save | null {
   if (!raw || typeof raw !== 'object') return null; const s = raw as Record<string, unknown>;
   if (typeof s.v !== 'number' || s.v < 1 || s.v > SAVE_VERSION) return null;
-  // Version 1 knew only the sword.
+  // Version 1 knew only the sword. Version 2 had five weapons, no peoples and no tree: readBuild fills in the rest.
   const b = readBuild(s.v === 1 ? { m: [s.mastery], mx: [s.mxp] } : s.b), full = statsOf(b).hp, ways = (num(s.ways, 0, ALL, 1) | 1) & WAYS, home = Math.floor(num(s.home, 0, LANDMARKS.length - 1, 0));
   return { v: SAVE_VERSION, seed: WORLD_SEED, x: num(s.x, -WORLD_HALF, WORLD_HALF, NaN), y: num(s.y, -WORLD_HALF, WORLD_HALF, NaN), hp: Math.round(num(s.hp, 1, full, full)), found: (num(s.found, 0, ALL, 1) | 1 | ways) & ALL, ways, home: ways & 1 << home ? home : 0, b, arm: s.arm === 1 ? 1 : 0, clock: num(s.clock, 0, 1e9, 0) };
 }

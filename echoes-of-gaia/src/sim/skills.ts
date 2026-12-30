@@ -6,7 +6,7 @@ export const ELEMENTS = [
   { name: 'Verdant', color: '#8fd66a', beats: 'Bogglows', region: 'Hearthmeadow' }, { name: 'Ember', color: '#ff9a4c', beats: 'Sproutcaps', region: 'Emberwold' },
   { name: 'Rime', color: '#8fdcff', beats: 'Cinderbacks', region: 'Palefrost' }, { name: 'Gloam', color: '#c39bff', beats: 'Rimehares', region: 'Gloamfen' },
 ] as const;
-/** Echoes needed before an element answers. Verdant is with you from the start. */
+/** Echoes needed before an element answers. Each people has one with it from the start. */
 export const ECHOES = 3;
 /** The elements form a ring: each creature is weak to the next one round and shrugs off its own. */
 export const affinity = (el: number, kind: Biome) => { const k = KINDS.indexOf(kind); return el < 0 ? 1 : el === k ? 0.6 : el === (k + 1) % 4 ? 1.5 : 1; };

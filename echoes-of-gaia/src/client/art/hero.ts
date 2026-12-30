@@ -1,9 +1,10 @@
-// The party: four looks sharing one skeleton. Poses are plain functions of a phase, so animation can be
-// tuned and tested without drawing anything. Sizes are in pixels, 24 to a world tile.
-import { CHARGE, DODGE, type Act } from '../../sim/player.ts';
-import { ULT, WEAPONS } from '../../sim/weapons.ts'; import { CAST } from '../../sim/skills.ts'; import { drawWeapon } from './weapon.ts';
-import { Sculpt, mat, type Mat, type V3 } from './sculpt.ts';
-export const HERO = { cell: 72, foot: 58, cols: 28, dirs: 5 };
+// Everyone who can be played: six peoples sharing one skeleton. Poses are plain functions of a phase, so animation
+// can be tuned and tested without drawing anything. Sizes are in pixels, 24 to a world tile.
+import { DODGE, CHARGE, type Act } from '../../sim/player.ts';
+import { ULT, WEAPONS } from '../../sim/weapons.ts'; import { CAST } from '../../sim/skills.ts'; import { drawWeapon } from './weapon.ts'; import { adorn, crown, type Look } from './people.ts';
+import { Sculpt, mat, type V3 } from './sculpt.ts';
+/** All eight directions are really drawn, never mirrored, so the weapon stays in the right hand whichever way someone faces. */
+export const HERO = { cell: 72, foot: 58, cols: 28, dirs: 8 };
 /** Frames per direction. */
 export const ANIM = { idle: 6, walk: 8, run: 8, swing0: 6, swing1: 6, swing2: 7, charge: 4, spin: 8, block: 3, dodge: 8, hop: 4, hurt: 3, down: 5, cast: 4 } as const;
 export type Anim = keyof typeof ANIM;
@@ -14,31 +15,54 @@ const at = (t: number, marks: number[]) => { let i = 0; while (i < marks.length 
 /** Tiles covered by one full walk or run cycle. Legs follow distance, not time, so feet never skate. */
 export const STRIDE = { walk: 2, run: 3.4 };
 const phase = (d: number, len: number) => Math.floor(d / len * 8) & 7;
-/** Which animation frame shows a simulation state. */
-export function heroFrame(act: Act, t: number, gait: number, combo: number, now: number, walked: number, w = 0): [Anim, number] {
+const TURNS = new Set(['sword', 'axe', 'scythe']), RAPID = new Set(['crossbow', 'revolver', 'repeater', 'rifle', 'cannon', 'wand']);
+/** Which animation frame shows a simulation state, and how many eighths of a turn to add while whirling round. */
+export function heroFrame(act: Act, t: number, gait: number, combo: number, now: number, walked: number, w = 0): [anim: Anim, k: number, turn: number] {
   switch (act) {
-    case 'swing': { const { a, b, end } = WEAPONS[w].steps[combo], n = ANIM[`swing${combo as 0 | 1 | 2}`]; return [`swing${combo as 0 | 1 | 2}`, Math.min(n - 1, at(t, [a * 0.6, a, (a + b) / 2, b, (b + end) / 2, end - 4]))]; }
-    case 'charge': return ['charge', t < CHARGE ? Math.min(1, Math.floor(t / 10)) : 2 + (Math.floor(now * 12) & 1)];
-    case 'spin': { const { a, b, end } = WEAPONS[w].charged; if (w === 0) return t < (combo === 1 ? ULT.end - 14 : b) ? ['spin', Math.floor(t / 2) & 7] : ['swing0', 5]; if (combo === 1) return w === 1 ? ['cast', Math.min(3, Math.floor(t / 12))] : w === 3 && t > ULT.a && t < ULT.end - 14 ? ['spin', 2 + (Math.floor(t / 5) & 1)] : ['spin', at(t, [6, w === 2 ? 20 : 12, 30, 40, 54])]; return ['spin', at(t, [a * 0.5, a, (a + b) / 2 + 1, b + 3, (b + end) / 2 + 3])]; }
-    case 'cast': return ['cast', at(t, [4, CAST.at, CAST.at + 7])];
-    case 'block': return ['block', gaitPhase(t, 3, 2)];
-    case 'dodge': return ['dodge', Math.min(ANIM.dodge - 1, Math.floor(t / (DODGE.end + 1) * ANIM.dodge))];
-    case 'hop': return ['hop', at(t, [4, 12, 20])];
-    case 'hurt': return ['hurt', at(t, [3, 10])];
-    case 'down': return ['down', at(t, [5, 10, 16, 22])];
-    default: return gait === 2 ? ['run', phase(walked, STRIDE.run)] : gait === 1 ? ['walk', phase(walked, STRIDE.walk)] : ['idle', Math.floor(now * 5) % 6];
+    case 'swing': { const { a, b, end } = WEAPONS[w].steps[combo], n = ANIM[`swing${combo as 0 | 1 | 2}`]; return [`swing${combo as 0 | 1 | 2}`, Math.min(n - 1, at(t, [a * 0.6, a, (a + b) / 2, b, (b + end) / 2, end - 4])), 0]; }
+    case 'charge': return ['charge', t < CHARGE ? Math.min(1, Math.floor(t / 10)) : 2 + (Math.floor(now * 12) & 1), 0];
+    case 'spin': return combo === 1 ? ultFrame(t, WEAPONS[w].id) : spinFrame(t, w);
+    case 'cast': return ['cast', at(t, [4, CAST.at, CAST.at + 7]), 0];
+    case 'block': return ['block', gaitPhase(t, 3, 2), 0];
+    case 'dodge': return ['dodge', Math.min(ANIM.dodge - 1, Math.floor(t / (DODGE.end + 1) * ANIM.dodge)), 0];
+    case 'hop': return ['hop', at(t, [4, 12, 20]), 0];
+    case 'hurt': return ['hurt', at(t, [3, 10]), 0];
+    case 'down': return ['down', at(t, [5, 10, 16, 22]), 0];
+    default: return [...(gait === 2 ? ['run', phase(walked, STRIDE.run)] : gait === 1 ? ['walk', phase(walked, STRIDE.walk)] : ['idle', Math.floor(now * 5) % 6]) as [Anim, number], 0];
   }
 }
+function spinFrame(t: number, w: number): [Anim, number, number] {
+  const { id, charged: { a, b, end } } = WEAPONS[w];
+  if (TURNS.has(id)) return t < a ? ['charge', 1, 0] : t < b + (id === 'scythe' ? 6 : 0) ? ['spin', t >> 1 & 1, -(id === 'scythe' ? Math.floor((t - a) / 1.5) : t >> 1)] : ['swing0', 5, 0];
+  if (id === 'whip') return t < b ? ['spin', Math.floor(t / 1.5) & 7, 0] : ['swing0', 5, 0];
+  return ['spin', at(t, [a * 0.5, a, (a + b) / 2 + 1, b + 3, (b + end) / 2 + 3]), 0];
+}
+function ultFrame(t: number, id: string): [Anim, number, number] {
+  const late = t >= ULT.end - 14;
+  if (id === 'sword' || id === 'scythe') return late ? ['swing0', 5, 0] : ['spin', t >> 1 & 1, -(t >> 1)];
+  if (id === 'spear' || id === 'staff') return ['cast', Math.min(3, Math.floor(t / 12)), 0];
+  if (id === 'pistol') return late ? ['swing0', 5, 0] : ['swing0', 1 + (t >> 1 & 1), t >> 1];
+  if (id === 'gauntlets') return t < 36 ? [t & 4 ? 'swing1' : 'swing0', t & 2 ? 2 : 1, 0] : ['swing2', at(t, [38, 41, 44, 50, 56]), 0];
+  if (id === 'axe') return ['swing2', at(t, [6, 11, 13, 20, 40, 52]), 0];
+  if (id === 'whip') return late ? ['swing0', 5, 0] : ['spin', Math.floor(t / 1.5) & 7, 0];
+  if (RAPID.has(id)) return late ? ['swing0', 5, 0] : ['swing0', 1 + (t >> 2 & 1), 0];
+  if (id === 'knives' && t > ULT.a && !late) return ['spin', 2 + (Math.floor(t / 5) & 1), 0];
+  return ['spin', at(t, [6, id === 'hammer' ? 20 : 12, 30, 40, 54]), 0];
+}
 const gaitPhase = (t: number, step: number, max: number) => Math.min(max, Math.floor(t / step));
-/** One of five drawn directions plus a mirror. `was` adds stickiness so diagonals do not flicker. */
-export function heroDir(fx: number, fy: number, was?: number): { dir: number; flip: boolean; key: number } {
+/** The nearest of eight directions: 0 looks at the viewer, 2 right, 4 away, -2 left. `was` adds stickiness so diagonals do not flicker. */
+export function facing(fx: number, fy: number, was?: number): number {
   const a = Math.atan2(fx, fy) / (Math.PI / 4); let k = Math.round(a);
   if (was !== undefined) { let d = a - was; d -= Math.round(d / 8) * 8; if (Math.abs(d) < 0.66) k = was; }
-  if (k <= -4) k = 4; return { dir: Math.abs(k), flip: k < 0, key: k };
+  return k <= -4 ? 4 : k;
 }
+/** Creatures are the same on both sides, so theirs are five drawn directions and a mirror. */
+export const mirrored = (key: number) => ({ dir: Math.abs(key), flip: key < 0 });
+/** Heroes are not: every direction has its own drawings. */
+export const heroDir = (key: number, turn = 0) => ((key + turn) % 8 + 8) % 8;
 
 /** Joint positions: [to its right, forward, up]. */
-export interface Pose { hip: V3; lean: number; twist: number; nod: number; footR: V3; footL: V3; handR: V3; handL: V3; blade: V3; guard: number; trail: number; lift: number; /** Off-hand knife. */ bladeL?: V3; /** How far a bow is drawn. */ draw?: number; roll?: number; prone?: number }
+export interface Pose { hip: V3; lean: number; twist: number; nod: number; footR: V3; footL: V3; handR: V3; handL: V3; blade: V3; guard: number; trail: number; lift: number; /** Off-hand knife or fist. */ bladeL?: V3; /** How far a bow is drawn. */ draw?: number; /** Just fired. */ kick?: boolean; /** Which way a scythe's blade points. */ edge?: V3; /** How a whip lies, from the hand. */ lash?: V3[]; roll?: number; prone?: number }
 const REST: Pose = { hip: [0, 0, 12], lean: 0.04, twist: 0, nod: 0, footR: [3.2, 0.4, 1.6], footL: [-3.2, -0.4, 1.6], handR: [8, 1.5, 13], handL: [-8, 1.5, 13], blade: [0.25, -0.86, -0.36], guard: 0, trail: 0, lift: 0 };
 const arc = (deg: number, r: number, z: number): V3 => { const a = deg * Math.PI / 180; return [Math.sin(a) * r, Math.cos(a) * r, z]; };   // around the body: 0 ahead, 90 to its right
 const swing = (deg: number, twist: number, z: number, tip: number, step: number): Pose => { const d = arc(deg, 1, tip); return { ...REST, hip: [0, step * 0.5, 11.2], lean: 0.16, twist, handR: arc(deg, 10.5, z), handL: arc(deg > 0 ? -120 : -70, 8, 13), blade: d, footR: [3.4, -2 + step * 0.2, 1.6], footL: [-3.4, 2.5 + step, 1.6], trail: -twist * 3 }; };
@@ -46,28 +70,80 @@ const grip2 = (q: Pose, k = -5.5): Pose => ({ ...q, handL: [q.handR[0] + q.blade
 const thrust = (ext: number, low = 0): Pose => ({ ...REST, hip: [0, ext * 3 - 1, 11.2 - low], lean: 0.1 + ext * 0.22, twist: 0.5 - ext * 0.9, handR: [4.5, ext * 10 - 3, 14 - low], blade: [-0.08, 0.99, 0.02], handL: [-1, 6 + ext * 7, 14.5 - low], footR: [3.6, -3.5, 1.6], footL: [-3.4, 2.5 + ext * 3.5, 1.6], trail: -ext * 4 });
 const shoot = (draw: number, kick = 0): Pose => ({ ...REST, twist: 0.7, handL: [-1.5, 10.5 - kick, 17], handR: [2.5, 8.5 - draw * 8, 17], draw, footR: [4, -3, 1.6], footL: [-3, 3, 1.6], lean: 0.02 - kick * 0.05, hip: [0, -kick * 0.4, 11.4] });
 const smash = (deg: number, step: number, low: number): Pose => { const r = deg * Math.PI / 180, z = 19 + Math.sin(r) * 10; return { ...REST, hip: [0, step * 0.5, 11.6 - low], lean: deg > 90 ? -0.24 : 0.5, handR: [2.5, step * 0.4 + Math.cos(r) * 9.5, z], handL: [-1, step * 0.4 + Math.cos(r) * 8, z - 1.5], blade: [0, Math.cos(r - 0.1), Math.sin(r - 0.1)], footR: [4, -4, 1.6], footL: [-3.6, step + 1.5, 1.6], trail: deg > 90 ? 2 : -4 }; };
-/** Poses for one weapon. Movement is shared; only how the arms carry and use the weapon differs. */
-export function pose(a: Anim, k: number, w = 0): Pose {
-  const q = swordPose(a, k), pair: V3 = [-(q.blade[0]), q.blade[1], q.blade[2]];
-  if (a === 'cast') return q; if (w === 0) return q;
-  const swinging = a === 'swing0' || a === 'swing1' || a === 'swing2', step = a === 'swing2' ? 1.25 : 1;
-  if (w === 1) {
-    if (swinging) return thrust([-0.35, -0.5, 0.5, 1, 0.9, 0.45, 0.1][k] * step, a === 'swing1' ? 2 : 0); if (a === 'charge') return thrust(-0.7 - (k === 3 ? 0.06 : 0), 2); if (a === 'spin') return thrust([-0.8, -0.8, 1.1, 1.15, 1.1, 0.4, 0.4, 0.4][k], 2.5);
-    if (a === 'block') return { ...q, guard: 0, handR: [7, 6, 13], handL: [-7, 7, 18], blade: [-0.9, 0.05, 0.36] }; if (a === 'run') return { ...q, blade: [0.1, 0.93, 0.32] }; if (a === 'idle' || a === 'walk') return { ...q, blade: [0.12, 0.16, 0.98], handR: [9, 3, 14 + q.handR[2] - 13] }; return q;
-  }
-  if (w === 2) {
-    if (a === 'swing2') return smash([125, 145, 85, 8, -16, -18, 10][k], [-1, -2, 3, 6, 6.4, 5.8, 2.5][k], k < 2 ? 0 : 2); if (a === 'spin') return smash([140, 155, -18, -20, -18, 30, 30, 30][k], [-1, -2, 5, 5.5, 5, 2, 2, 2][k], k < 2 ? -1 : 3); if (swinging) return grip2(q, -4); if (a === 'charge') return smash(140 + (k === 3 ? 3 : 0), -2, 1.5);
-    if (a === 'block') return { ...q, guard: 0, handR: [6, 6.5, 13], handL: [-6, 7, 17], blade: [-0.88, 0.05, 0.45] }; if (a === 'idle' || a === 'walk' || a === 'run') return { ...q, handR: [6.5, 4, 15], blade: [0.12, -0.72, 0.68] }; return q;
-  }
-  if (w === 3) {
-    if (a === 'swing1') { const m = swordPose('swing0', k); return { ...m, twist: -m.twist, handR: [-m.handL[0], m.handL[1], m.handL[2]], handL: [-m.handR[0], m.handR[1], m.handR[2]], blade: [0.3, 0.4, -0.86], bladeL: [-m.blade[0], m.blade[1], m.blade[2]] }; }
+const line = (deg: number, len: number, lag: number, drop: number, sag = 0): V3[] => Array.from({ length: 9 }, (_, i) => { const k = (i + 1) / 9, a = (deg + lag * (1 - k) * k * 2 - lag * k) * Math.PI / 180, r = len * k; return [Math.sin(a) * r, Math.cos(a) * r, -drop * k + Math.sin(k * Math.PI) * sag]; });
+const COIL: V3[] = [[0.6, 1, -2.5], [1.8, 2.2, -5.5], [1.4, 3.4, -8.4], [-0.4, 3.2, -9.4], [-1.6, 1.8, -7.6], [-1, 0.6, -5], [0.8, 0.6, -4.4], [1.8, 1.8, -6.8]];
+const punch = (e: number, low = 0): Pose => ({ ...REST, hip: [0, e * 2.4, 11.2 - low], lean: 0.12 + e * 0.12, twist: 0.45 - e * 1.05, handR: [5 - e * 3.4, 2 + e * 11, 15 + e], handL: [-5.4, 6 - e * 2, 16], blade: [-0.05, 1, 0.05], bladeL: [0.2, 0.75, 0.6], footR: [3.6, -3, 1.6], footL: [-3.4, 2.5 + e * 2.4, 1.6], trail: -e * 3 });
+const other = (m: Pose): Pose => ({ ...m, twist: -m.twist, handR: [-m.handL[0], m.handL[1], m.handL[2]], handL: [-m.handR[0], m.handR[1], m.handR[2]], blade: m.bladeL ? [-m.bladeL[0], m.bladeL[1], m.bladeL[2]] : m.blade, bladeL: [-m.blade[0], m.blade[1], m.blade[2]] });
+/** Aiming with one hand, or with both along a long gun. r: how far it has jumped back. */
+const aim = (r: number, kick = false): Pose => ({ ...REST, hip: [0, -r * 0.5, 11.4], lean: 0.05 - r * 0.05, twist: -0.35, handR: [2.4, 11.5 - r * 1.6, 17 + r * 0.8], handL: [-7.4, -1, 14], blade: [-0.04, 1, r * 0.16], kick, footR: [3.6, 2.2, 1.6], footL: [-3.4, -3, 1.6], trail: r });
+const level = (r: number, kick = false, up = 0): Pose => { const b: V3 = [-0.12, 0.99, r * 0.07 + up], h: V3 = [4.2, 3.4 - r * 1.5, 15.4]; return { ...REST, hip: [0, -r * 0.5, 11], lean: 0.1 - r * 0.06, twist: 0.5, handR: h, handL: [h[0] + b[0] * 7 - 1, h[1] + b[1] * 7, h[2] - 0.6 + b[2] * 7], blade: b, kick, footR: [4, -3.2, 1.6], footL: [-3.4, 3, 1.6], trail: r }; };
+type Arms = (a: Anim, k: number, q: Pose, swinging: boolean) => Pose;
+const heavy: Arms = (a, k, q, swinging) => {
+  if (a === 'swing2') return smash([125, 145, 85, 8, -16, -18, 10][k], [-1, -2, 3, 6, 6.4, 5.8, 2.5][k], k < 2 ? 0 : 2); if (a === 'spin') return smash([140, 155, -18, -20, -18, 30, 30, 30][k], [-1, -2, 5, 5.5, 5, 2, 2, 2][k], k < 2 ? -1 : 3); if (swinging) return grip2(q, -4); if (a === 'charge') return smash(140 + (k === 3 ? 3 : 0), -2, 1.5);
+  if (a === 'block') return { ...q, guard: 0, handR: [6, 6.5, 13], handL: [-6, 7, 17], blade: [-0.88, 0.05, 0.45] }; if (a === 'idle' || a === 'walk' || a === 'run') return { ...q, handR: [6.5, 4, 15], blade: [0.12, -0.72, 0.68] }; return q;
+};
+const upright = (q: Pose): Pose => ({ ...q, blade: [0.12, 0.16, 0.98], handR: [9, 3, 14 + q.handR[2] - 13] }), barred = (q: Pose): Pose => ({ ...q, guard: 0, handR: [7, 6, 13], handL: [-7, 7, 18], blade: [-0.9, 0.05, 0.36] });
+const oneHand: Arms = (a, k, q, swinging) => {
+  if (swinging) return aim([0.3, 0, 1.6, 1, 0.5, 0.2, 0.1][k], k === 2 || k === 3); if (a === 'charge') return aim(k === 3 ? 0.15 : 0); if (a === 'spin') return aim([0.2, 0, 2, 1.7, 0.6, 0.2, 0, 0][k], k === 2 || k === 3);
+  if (a === 'block') return { ...q, guard: 0, handR: [2, 8, 17], handL: [-3, 8, 15], blade: [-0.5, 0.2, 0.84] }; if (a === 'idle' || a === 'walk' || a === 'run') return { ...q, blade: [0.05, 0.72, -0.68] }; return q;
+};
+const twoHand: Arms = (a, k, q, swinging) => {
+  if (swinging) return level([0.3, 0, 2, 1.2, 0.6, 0.2, 0.1][k], k === 2 || k === 3); if (a === 'charge') return level(k === 3 ? 0.15 : 0, false, 0.02); if (a === 'spin') return level([0.2, 0, 2.6, 2.1, 0.8, 0.2, 0, 0][k], k === 2 || k === 3);
+  if (a === 'block') return { ...barred(q), handR: [5, 7, 13], blade: [-0.8, 0.1, 0.55] }; if (a === 'cast') return { ...q, handR: [8, 1, 13], blade: [0.15, 0.6, -0.75] };
+  if (a === 'idle' || a === 'walk' || a === 'run') { const b: V3 = [-0.74, 0.5, 0.4], h: V3 = [5.6, 4.6 + (q.handR[1] - q.handL[1]) * 0.08, q.handR[2] - 0.6]; return { ...q, handR: h, blade: b, handL: [h[0] + b[0] * 9.5, h[1] + b[1] * 9.5, h[2] + b[2] * 8 - 0.8] }; } return q;
+};
+const ARMS: Record<string, Arms> = {
+  sword: (_, __, q) => q, hammer: heavy, greatsword: heavy, pistol: oneHand, revolver: oneHand, crossbow: twoHand, repeater: twoHand, rifle: twoHand, cannon: twoHand,
+  axe: (a, k, q, s) => a === 'spin' ? grip2(q, -3) : a === 'charge' ? grip2(q, -4) : heavy(a, k, q, s),
+  spear: (a, k, q, s) => {
+    if (s) return thrust([-0.35, -0.5, 0.5, 1, 0.9, 0.45, 0.1][k] * (a === 'swing2' ? 1.25 : 1), a === 'swing1' ? 2 : 0); if (a === 'charge') return thrust(-0.7 - (k === 3 ? 0.06 : 0), 2); if (a === 'spin') return thrust([-0.8, -0.8, 1.1, 1.15, 1.1, 0.4, 0.4, 0.4][k], 2.5);
+    return a === 'block' ? barred(q) : a === 'run' ? { ...q, blade: [0.1, 0.93, 0.32] } : a === 'idle' || a === 'walk' || a === 'cast' ? upright(q) : q;
+  },
+  // The blade leads the sweep: towards the left going one way, towards the right coming back.
+  scythe: (a, k, q, s) => {
+    const flat = (m: Pose, way: number): Pose => { const [x, y] = m.blade, n = Math.hypot(x, y) || 1; return { ...grip2(m, -6), edge: [-way * y / n, way * x / n, 0] }; };
+    if (a === 'swing2') return flat(swing([128, 110, 40, -40, -84, -92, -60][k], [-0.7, -0.75, 0, 0.6, 0.85, 0.8, 0.35][k], [19, 20, 16, 13, 13, 13, 14][k], [0.35, 0.3, 0, -0.05, 0, 0, -0.1][k], [0, 1, 3.5, 4.5, 4.5, 4, 2][k]), 1); if (s) return flat(q, a === 'swing0' ? 1 : -1); if (a === 'spin' || a === 'charge') return flat(q, 1);
+    return a === 'block' ? { ...barred(q), edge: [0, 0.3, 0.9] } : a === 'hurt' || a === 'hop' ? { ...q, edge: [0, 1, 0.2] } : { ...upright(q), edge: a === 'run' ? [0.8, -0.6, 0] : [0.85, -0.5, 0] };
+  },
+  knives: (a, k, q, s) => {
+    if (a === 'cast') return q; if (a === 'swing1') return { ...other({ ...swordPose('swing0', k), bladeL: [-0.3, 0.4, -0.86] }) };
     if (a === 'swing2') { const e = [150, 140, 70, 20, 0, 20, 50][k], z = [22, 23, 18, 14, 12, 12, 13][k]; return { ...q, hip: [0, 3, k < 2 ? 12 : 10], handR: arc(e * 0.55, 10, z), handL: arc(-e * 0.55, 10, z), blade: arc(e * 0.3 - 50, 1, k < 2 ? 0.5 : -0.3), bladeL: arc(50 - e * 0.3, 1, k < 2 ? 0.5 : -0.3) }; }
     if (a === 'spin' || a === 'charge') { const out = a === 'spin' && k > 1 && k < 5, j = k & 1; return { ...REST, hip: [0, out ? 2 : -1.5, 8.8 - j * 0.3], lean: 0.55, handR: out ? [9, -5 - j * 2, 14] : [9, 3, 11], handL: out ? [-9, -5 + j * 2, 14] : [-9, 3, 11], blade: out ? [0.5, -0.85, 0.1] : [0.35, 0.8, 0.4], bladeL: out ? [-0.5, -0.85, 0.1] : [-0.35, 0.8, 0.4], footR: [3.6, -6, 1.8], footL: [-3.6, 5, 1.6], trail: out ? -8 : 0 }; }
-    if (a === 'block') return { ...q, guard: 0, handR: [2.5, 8, 16], handL: [-2.5, 8, 16], blade: [-0.6, 0.2, 0.78], bladeL: [0.6, 0.2, 0.78] }; return { ...q, blade: swinging ? q.blade : [0.2, 0.55, -0.55], bladeL: swinging ? [-0.3, 0.4, -0.86] : [-0.2, 0.55, -0.55] };
-  }
-  if (swinging) return shoot([0.4, 0.9, 1, 0, 0, 0, 0][a === 'swing2' ? k : k + 1] ?? 0, k > 1 && k < 5 ? 1 : 0); if (a === 'charge') return shoot(0.5 + Math.min(k, 2) * 0.25 + (k === 3 ? 0.04 : 0)); if (a === 'spin') return shoot(k < 2 ? 1 : 0, k > 1 && k < 5 ? 2 : 0);
-  if (a === 'block') return { ...q, guard: 0, handL: [-1, 9, 15], handR: [6, 2, 13] }; return { ...q, bladeL: pair };
-}
+    if (a === 'block') return { ...q, guard: 0, handR: [2.5, 8, 16], handL: [-2.5, 8, 16], blade: [-0.6, 0.2, 0.78], bladeL: [0.6, 0.2, 0.78] }; return { ...q, blade: s ? q.blade : [0.2, 0.55, -0.55], bladeL: s ? [-0.3, 0.4, -0.86] : [-0.2, 0.55, -0.55] };
+  },
+  bow: (a, k, q, s) => {
+    if (a === 'cast') return q; if (s) return shoot([0.4, 0.9, 1, 0, 0, 0, 0][a === 'swing2' ? k : k + 1] ?? 0, k > 1 && k < 5 ? 1 : 0); if (a === 'charge') return shoot(0.5 + Math.min(k, 2) * 0.25 + (k === 3 ? 0.04 : 0)); if (a === 'spin') return shoot(k < 2 ? 1 : 0, k > 1 && k < 5 ? 2 : 0);
+    return a === 'block' ? { ...q, guard: 0, handL: [-1, 9, 15], handR: [6, 2, 13] } : { ...q, bladeL: [-(q.blade[0]), q.blade[1], q.blade[2]] };
+  },
+  gauntlets: (a, k, q) => {
+    if (a === 'swing0') return punch([-0.2, 0.2, 1, 0.9, 0.5, 0.15][k]); if (a === 'swing1') return other(punch([-0.2, 0.2, 1, 0.9, 0.5, 0.15][k]));
+    if (a === 'swing2') { const e = [-0.5, -0.4, 0.7, 1.2, 1.1, 0.7, 0.2][k], m = punch(e, e > 0.6 ? 1.4 : 0); return { ...m, lean: 0.1 + Math.max(0, e) * 0.3, twist: 0.7 - e * 1.2, hip: [0, Math.max(0, e) * 4, 11 - Math.max(0, e)] }; }
+    if (a === 'charge') return { ...punch(-0.6, 2.4), handR: [7.5, -4, 9 + (k === 3 ? 0.5 : 0)], blade: [0, 0.7, -0.7] };
+    if (a === 'spin') return k < 2 ? { ...punch(-0.6, 2.8), handR: [6, 0, 8], blade: [0, 0.9, 0.3] } : k < 5 ? { ...punch(0.6), hip: [0, 3, 14.5], lean: -0.12, twist: -0.4, handR: [1, 7, 31], handL: [-7, -1, 13], blade: [0, 0.2, 1], bladeL: [0, 0.3, -0.9], footR: [3, -2, 3.4], footL: [-3, 1, 4.6], trail: 5 } : { ...punch(0.1), handR: [5, 5, 18] };
+    if (a === 'block') return { ...q, guard: 0, handR: [2.8, 7.4, 19], handL: [-2.8, 7.4, 19], blade: [-0.15, 0.25, 0.95], bladeL: [0.15, 0.25, 0.95] };
+    if (a === 'idle' || a === 'walk') { const b = q.handR[2] - 13; return { ...q, handR: [6.4, 4.4 + q.handR[1] * 0.4, 14.5 + b], handL: [-6.4, 5 + q.handL[1] * 0.4, 14.5 + b], blade: [-0.15, 0.85, 0.5], bladeL: [0.15, 0.85, 0.5] }; } return a === 'cast' ? { ...q, blade: [0.1, 0.6, -0.8], bladeL: [0.05, 0.9, 0.4] } : { ...q, blade: [0.12, 0.6, -0.75], bladeL: [-0.12, 0.6, -0.75] };
+  },
+  whip: (a, k, q, s) => {
+    if (a === 'swing1') { const d = [-150, -135, -40, 12, 30, 80][k]; return { ...q, lash: k > 4 ? COIL : line(d, [15, 19, 25, 23, 19, 12][k], 70, 6, 3) }; }
+    if (a === 'swing2') return { ...q, blade: [0, 0.8, 0.6], lash: line(0, 0, 0, 0).map((_, i): V3 => { const u = (i + 1) / 9; return k < 2 ? [0, -20 * u, 6 * Math.sin(u * 3) - 14 * u * (k + 0.4)] : k === 2 ? [0, 14 * u, 20 * Math.sin(u * 2.4) - 4 * u] : k < 6 ? [0, 20 * u, (k === 3 ? 7 : 2) * Math.sin(u * 3.1) - 6 * u] : COIL[Math.min(i, 7)]; }) };
+    if (s) return { ...q, lash: k > 4 ? COIL : line([165, 140, 45, -8, -30][k], [15, 19, 25, 23, 19][k], -70, 6, 3) };
+    if (a === 'charge') return { ...q, lash: line(170, 18 + (k & 1), -60, 10, 4) };
+    if (a === 'spin') return { ...REST, hip: [0, 0, 11], lean: 0.02, handR: [4, 2, 28], handL: arc(-80, 8, 13), blade: [0, 0.2, 0.96], footR: [4, -1, 1.6], footL: [-4, 1.5, 1.6], trail: 3, lash: line(-k * 45, 27, 150, 9, 0) };
+    return a === 'block' ? { ...barred(q), blade: [-0.9, 0.1, 0.2], lash: [[-4, 0, 0.6], [-8, 0.6, 2], [-13, 1, 4.6]] } : { ...q, blade: [0.15, 0.8, -0.4], lash: a === 'run' ? line(170, 15, 40, 7, 2) : COIL };
+  },
+  staff: (a, k, q, s) => {
+    if (s) { const e = [0, -0.2, 1, 0.9, 0.5, 0.2, 0.1][k]; return { ...REST, hip: [0, e * 2, 11.4], lean: 0.05 + e * 0.12, twist: 0.35 - e * 0.5, handR: [5, 5 + e * 5, 16 + e], blade: [-0.06, 0.25 + e * 0.6, 0.95 - e * 0.45], handL: [-4, 7 + e * 3, 18], footL: [-3.4, 2.5 + e * 2, 1.6], footR: [3.6, -2.5, 1.6], trail: -e * 2 }; }
+    if (a === 'charge') return { ...REST, hip: [0, -0.6, 11.2], handR: [3.5, 7.5, 18 + (k === 3 ? 0.4 : 0)], handL: [-2.6, 8, 14], blade: [-0.05, 0.1, 0.99], trail: 2, lean: 0 }; if (a === 'spin') { const d = [3, 5, -3.5, -3.5, -3, 0, 0, 0][k]; return { ...REST, hip: [0, d < 0 ? 1.5 : 0, d < 0 ? 10 : 12.4], lean: d < 0 ? 0.22 : -0.06, handR: [3, 9, 16 + d], handL: [-3, 9, 12.5 + d], blade: [0, 0.05, 1], trail: -d }; }
+    return a === 'block' ? barred(q) : a === 'run' ? { ...q, blade: [0.1, 0.93, 0.32] } : a === 'idle' || a === 'walk' || a === 'cast' ? upright(q) : q;
+  },
+  wand: (a, k, q, s) => {
+    const flick = (e: number, z: number): Pose => ({ ...REST, hip: [0, e * 1.6, 11.6], lean: 0.05 + e * 0.1, twist: 0.3 - e * 0.7, handR: [5.5 - e * 3, 3 + e * 8, z], handL: [-7.6, -1 - e * 2, 14], blade: [0, 0.25 + e * 0.74, 0.96 - e * 0.8], footL: [-3.4, 2 + e * 2, 1.6], footR: [3.4, -2, 1.6], trail: -e * 2 });
+    if (s) return flick([0, -0.2, 1, 1, 0.6, 0.2, 0.1][k], [22, 24, 18, 17, 16, 15, 14][k]); if (a === 'charge') return flick(-0.1, 25 + (k === 3 ? 0.5 : 0)); if (a === 'spin') return flick([-0.2, -0.3, 1.1, 1.1, 0.7, 0.2, 0, 0][k], [25, 27, 19, 18, 17, 15, 14, 14][k]);
+    return a === 'block' ? { ...q, guard: 0, handR: [2, 9, 16], handL: [-3, 8, 14], blade: [-0.5, 0.1, 0.86] } : a === 'idle' || a === 'walk' || a === 'run' ? { ...q, blade: [0.1, 0.75, 0.3] } : q;
+  },
+};
+/** Poses for one weapon. Movement is shared; only how the arms carry and use the weapon differs. */
+export const pose = (a: Anim, k: number, w = 0): Pose => ARMS[WEAPONS[w].id](a, k, swordPose(a, k), a === 'swing0' || a === 'swing1' || a === 'swing2');
 function swordPose(a: Anim, k: number): Pose {
   const n = ANIM[a], p = k / n * Math.PI * 2, s = Math.sin(p), c = Math.cos(p), up = (v: number) => Math.max(0, v);
   switch (a) {
@@ -90,20 +166,13 @@ function swordPose(a: Anim, k: number): Pose {
   }
 }
 
-export interface Look { hair: Mat; coat: Mat; trim: Mat; legs: Mat; boot: Mat; eye: string; style: 'spiky' | 'tail' | 'bob' | 'hat'; cape: boolean }
-const SKIN = mat('#c98468 #f0b48c #fdd2ac #ffe6ca'), STEEL = mat('#5d6f8c #93a8c2 #cfdeec #ffffff'), GRIP = mat('#4a2f35 #6f4640'), GOLD = mat('#8f5a2c #cf9238 #ffcf5e #fff0a8');
-export const LOOKS: readonly Look[] = [
-  { hair: mat('#6d2430 #a83f30 #dc6a3a #ff9d55 #ffc987'), coat: mat('#163c56 #1f5f7c #2f8ba4 #57bcc4 #9be4dc'), trim: mat('#b0652c #e8a03c #ffd267 #fff0b0'), legs: mat('#33283f #4b3d5a #66567a'), boot: mat('#4a2a2c #70423a #97604a'), eye: '#2c5f86', style: 'spiky', cape: false },
-  { hair: mat('#30284f #4c3f7c #7462ad #a18fd6 #cabcf0'), coat: mat('#5a1c3a #8c2c4a #bf4a5e #e87c7c #ffb3a4'), trim: mat('#a88a76 #dcc3a0 #fff0d0 #ffffff'), legs: mat('#3a2434 #57364a #774c60'), boot: mat('#3a2436 #5c3a52 #80566e'), eye: '#7a3f9c', style: 'tail', cape: false },
-  { hair: mat('#8a5528 #bf8436 #ecb94e #ffdf7e #fff3b8'), coat: mat('#1f4632 #336a3e #539650 #86c268 #bfe58e'), trim: mat('#7a4a30 #a86c40 #d69a5c #f3cb90'), legs: mat('#40322c #60493a #846650'), boot: mat('#4c3026 #744a34 #9e6c48'), eye: '#3f7a3c', style: 'bob', cape: true },
-  { hair: mat('#6b7791 #95a4bb #c2d0df #e8f0f7 #ffffff'), coat: mat('#33245c #4e3a88 #7158b6 #9d86dc #cdbcf6'), trim: mat('#a04c34 #dd7a40 #ffb05c #ffe0a0'), legs: mat('#2c2644 #433a62 #5d5282'), boot: mat('#33284a #4f4070 #6f5c94'), eye: '#a05a2c', style: 'hat', cape: false },
-];
+const STEEL = mat('#5d6f8c #93a8c2 #cfdeec #ffffff'), GRIP = mat('#4a2f35 #6f4640'), GOLD = mat('#8f5a2c #cf9238 #ffcf5e #fff0a8');
 const MAGIC = mat('#b8a8ff #dcd4ff #ffffff', { glow: true });
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const mid = (a: V3, b: V3, push: V3): V3 => [(a[0] + b[0]) / 2 + push[0], (a[1] + b[1]) / 2 + push[1], (a[2] + b[2]) / 2 + push[2]];
 /** Builds one frame. */
 export function sculptHero(look: Look, a: Anim, k: number, yaw: number, w = 0): Sculpt {
-  const q = pose(a, k, w), g = new Sculpt(HERO.cell, HERO.cell, HERO.cell / 2, HERO.foot).face(a === 'spin' && w === 0 ? yaw + k * Math.PI / 4 : yaw), { hair: H, coat: C, trim: T, legs: L, boot: B } = look, hip = q.hip;
+  const q = pose(a, k, w), g = new Sculpt(HERO.cell, HERO.cell, HERO.cell / 2, HERO.foot).face(yaw).zoom(look.size), { coat: C, trim: T, legs: L, boot: B, skin: S, wide: W } = look, hip = q.hip;
   // Everything above the hips turns with the torso: twist about the spine, lean forward, then an optional tumble or fall.
   const turn = (p: V3): V3 => {
     let [s, f, z] = p; if (q.roll !== undefined) { const r = -q.roll, cz = 9, y = f, h = z - cz; f = y * Math.cos(r) - h * Math.sin(r); z = cz + y * Math.sin(r) + h * Math.cos(r) + (1 - Math.cos(q.roll)) * 9.5; }
@@ -111,29 +180,24 @@ export function sculptHero(look: Look, a: Anim, k: number, yaw: number, w = 0): 
     return [s, f, z];
   };
   const upper = (s: number, f: number, z: number): V3 => { const ct = Math.cos(q.twist), st = Math.sin(q.twist), x = s * ct - f * st, y = s * st + f * ct, cl = Math.cos(q.lean), sl = Math.sin(q.lean); return turn([hip[0] + x, hip[1] + y * cl + z * sl, hip[2] + z * cl - y * sl]); };
-  const tuck = q.roll !== undefined, foot = (p: V3): V3 => tuck ? turn([p[0] * 0.8, 5.5, 5]) : turn(p), hand = (p: V3): V3 => tuck ? turn([p[0] * 0.65, 7, 10]) : turn(p);
+  const tuck = q.roll !== undefined, foot = (p: V3): V3 => tuck ? turn([p[0] * 0.8, 5.5, 5]) : turn(p), hand = (p: V3): V3 => tuck ? turn([p[0] * 0.65, 7, 10]) : turn(p), stout = Math.sqrt(W);
   const fr = foot(q.footR), fl = foot(q.footL), hr = hand(q.handR), hl = hand(q.handL), headZ = tuck ? 11 : 18.5, headF = tuck ? 4.5 : 0.6 + q.nod * -2;
-  for (const [ft, side] of [[fl, -1], [fr, 1]] as const) { const h = turn([hip[0] + side * 2.7, hip[1], hip[2]]); g.next().limb(h, mid(h, ft, [0, 1.6, 0.4]), 2.7, 2.4, L).limb(mid(h, ft, [0, 1.6, 0.4]), add(ft, [0, 0, 1.6]), 2.4, 2.2, L); g.next().limb(add(ft, [0, -0.6, 2.4]), add(ft, [0, -0.4, 0.4]), 2.6, 2.4, B).limb(ft, add(ft, [0, 2.4, -0.1]), 2.3, 1.9, B); }
-  if (look.cape) { g.next(); for (let i = -2; i <= 2; i++) g.limb(upper(i * 1.7, -3.2, 10), upper(i * 2.5, -5.4 + q.trail * 0.75, -4 + Math.abs(q.trail) * 0.4), 1.9, 1.7, T); }
-  g.next().limb(upper(0, 0, 0), upper(0, 0, 8.6), 5.1, 4.5, C); for (let i = 0; i < 9; i++) { const r = i / 9 * 6.283; g.limb(upper(Math.sin(r) * 3.2, Math.cos(r) * 2.8, 1.5), upper(Math.sin(r) * 5.1, Math.cos(r) * 4.4 + q.trail * 0.12, -2.6), 2, 1.5, C); }
-  g.next(); for (let i = 0; i < 14; i++) { const r = i / 14 * 6.283; g.ball(upper(Math.sin(r) * 4.9, Math.cos(r) * 4.6, 1.8), 1.05, GRIP); } g.ball(upper(0, 5.2, 1.8), 1.5, GOLD);
-  const shR = upper(5, 0, 8), shL = upper(-5, 0, 8);
-  for (const [sh, hd, side] of [[shL, hl, -1], [shR, hr, 1]] as const) { const el = mid(sh, hd, [side * 1.6, -1.6, -1]); g.next().limb(sh, el, 2.6, 2.2, C).limb(el, mid(el, hd, [0, 0, 0]), 2.2, 2, C); g.limb(mid(el, hd, [0, 0, 0]), hd, 1.9, 1.7, B); g.next().ball(hd, 2.1, SKIN); }
-  g.next().ball(add(shR, [0, 0, 0.8]), 2.9, T, 2.2); if (look.style !== 'tail') g.ball(add(shL, [0, 0, 0.8]), 2.9, T, 2.2);
-  if (!q.prone || q.prone < 0.5) drawWeapon(g, w, q, hr, hl, tuck ? turn([0, 1, 9]) : null);
+  for (const [ft, side] of [[fl, -1], [fr, 1]] as const) { const h = turn([hip[0] + side * 2.7 * W, hip[1], hip[2]]); g.next().limb(h, mid(h, ft, [0, 1.6, 0.4]), 2.7 * stout, 2.4 * stout, L).limb(mid(h, ft, [0, 1.6, 0.4]), add(ft, [0, 0, 1.6]), 2.4, 2.2, L); g.next().limb(add(ft, [0, -0.6, 2.4]), add(ft, [0, -0.4, 0.4]), 2.6, 2.4, B).limb(ft, add(ft, [0, 2.4, -0.1]), 2.3, 1.9, B); }
+  adorn(g, look, upper, q.trail, tuck);
+  g.next().limb(upper(0, 0, 0), upper(0, 0, 8.6), 5.1 * W, 4.5 * W, C); for (let i = 0; i < 9; i++) { const r = i / 9 * 6.283; g.limb(upper(Math.sin(r) * 3.2 * W, Math.cos(r) * 2.8, 1.5), upper(Math.sin(r) * 5.1 * W, Math.cos(r) * 4.4 + q.trail * 0.12, -2.6), 2, 1.5, C); }
+  g.next(); for (let i = 0; i < 14; i++) { const r = i / 14 * 6.283; g.ball(upper(Math.sin(r) * 4.9 * W, Math.cos(r) * 4.6 * W, 1.8), 1.05, GRIP); } g.ball(upper(0, 5.2 * W, 1.8), 1.5, GOLD);
+  const shR = upper(5 * W, 0, 8), shL = upper(-5 * W, 0, 8);
+  for (const [sh, hd, side] of [[shL, hl, -1], [shR, hr, 1]] as const) { const el = mid(sh, hd, [side * 1.6, -1.6, -1]); g.next().limb(sh, el, 2.6 * stout, 2.2 * stout, C).limb(el, mid(el, hd, [0, 0, 0]), 2.2 * stout, 2 * stout, C); g.limb(mid(el, hd, [0, 0, 0]), hd, 1.9, 1.7, B); g.next().ball(hd, 2.1 * stout, S); }
+  g.next().ball(add(shR, [0, 0, 0.8]), 2.9, T, 2.2); if (look.kin !== 2) g.ball(add(shL, [0, 0, 0.8]), 2.9, T, 2.2);
+  if (!q.prone || q.prone < 0.5) { const z = look.size, big = (p: V3): V3 => [p[0] * z, p[1] * z, p[2] * z]; g.zoom(1); drawWeapon(g, w, q, big(hr), big(hl), tuck ? turn([0, 1, 9]) : null); g.zoom(z); }
   if (w === 0 && a !== 'cast') { // round shield, flat against the forearm or raised in front
     const c = q.guard ? add(hl, [0, 1.6, 0]) : add(hl, [-1.6, 0, 1.2]), r = tuck ? 0 : 5.8; if (r) { g.next(); for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const d = Math.hypot(i, j); if (d > r) continue; const m = d > 4.7 ? STEEL : (i === 0 || j === 0) && d < 4 ? T : C, bulge = (1 - d * d / 40) * 1.3; g.ball(q.guard ? add(c, [i, bulge, j]) : add(c, [-bulge, i, j]), 0.95, m); } g.ball(q.guard ? add(c, [0, 1.8, 0]) : add(c, [-1.8, 0, 0]), 1.6, GOLD); } }
   g.next(); for (let i = 0; i < 12; i++) { const r = i / 12 * 6.283; g.ball(upper(Math.sin(r) * 3.6, Math.cos(r) * 3.3, 10.4), 1.7, T); }
-  if (!look.cape) g.limb(upper(-1.5, -3.6, 10), upper(-3, -7 + q.trail * 0.8, 6.5 + Math.abs(q.trail) * 0.7), 1.6, 1.3, T).limb(upper(-3, -7 + q.trail * 0.8, 6.5 + Math.abs(q.trail) * 0.7), upper(-3.6, -9.5 + q.trail * 1.3, 3.5 + Math.abs(q.trail) * 1.2), 1.4, 0.9, T);
+  if (look.kin === 0 || look.kin === 2) g.limb(upper(-1.5, -3.6, 10), upper(-3, -7 + q.trail * 0.8, 6.5 + Math.abs(q.trail) * 0.7), 1.6, 1.3, T).limb(upper(-3, -7 + q.trail * 0.8, 6.5 + Math.abs(q.trail) * 0.7), upper(-3.6, -9.5 + q.trail * 1.3, 3.5 + Math.abs(q.trail) * 1.2), 1.4, 0.9, T);
   if (a === 'cast' && k > 0) { const o = add(hl, [0, 2.4, 1.6]); g.next().ball(o, k === 2 ? 3.4 : 2.4, MAGIC); }
   // head
-  const hd = (s: number, f: number, z: number) => upper(s, headF + f, headZ + z); g.next().ball(hd(0, 0, 0), 7.6, SKIN, 7.2); g.ball(hd(7.2, 0, -1), 1.5, SKIN).ball(hd(-7.2, 0, -1), 1.5, SKIN);
-  g.next().ball(hd(0, -1.5, 1.4), 8.1, H, 7.7); for (const [s, f, z, r] of [[5.4, 4.2, 4.4, 2.8], [2.4, 5.8, 4.9, 2.7], [-1.2, 6.2, 5.1, 2.7], [-4.6, 4.8, 4.6, 2.9], [6.7, 1.6, 1.4, 2], [-6.7, 1.6, 1.4, 2]]) g.ball(hd(s, f, z), r, H);
-  const drag = q.trail * 0.5;
-  if (look.style === 'spiky') { g.next(); for (const [s, f, z, ts, tf, tz] of [[0, 1, 7, -1, 1, 13], [4, 0, 6, 7, -1, 11.5], [-4, 0, 6, -8, 0, 10.5], [2, -4, 6, 4, -8, 11], [-3, -5, 5, -6, -9, 8.5], [0, -7, 2, 0, -12.5, 3], [5, -5, 1, 9, -9, 1.5], [-5, -5, 0, -9.5, -9, -1]]) g.limb(hd(s, f, z), hd(ts, tf + drag, tz), 3, 0.7, H); }
-  if (look.style === 'tail') { g.next(); g.ball(hd(0, -8.4, 3.5), 2.2, T); g.limb(hd(0, -9, 3.5), hd(0.6, -12.5 + drag, -4), 3.2, 3.4, H).limb(hd(0.6, -12.5 + drag, -4), hd(1.2, -12 + q.trail * 1.1, -13 + Math.abs(q.trail) * 0.6), 3.3, 0.9, H); for (const s of [6.6, -6.6]) g.limb(hd(s, 3, 1), hd(s * 1.05, 2.6 + drag * 0.4, -6), 1.7, 0.8, H); }
-  if (look.style === 'bob') { g.next(); for (const [s, f] of [[6.6, 1], [7, -2.5], [5, -6], [1.6, -7.6], [-1.6, -7.6], [-5, -6], [-7, -2.5], [-6.6, 1]]) g.limb(hd(s, f, 2), hd(s * 1.08, f * 1.08 + drag * 0.4, -5), 2.8, 2.3, H); g.next().limb(hd(3.5, 1, 8), hd(5.6, 0, 11), 1.1, 1.9, T); g.ball(hd(6.2, 0.5, 6.2), 1.9, T); g.dot(hd(6.4, 2.2, 6.6), '#fff6d8', 1, 1); }
-  if (look.style === 'hat') { g.next().ball(hd(0, -0.8, 5), 12.4, C, 1.5); g.next().ball(hd(0, -1, 6.4), 7.6, T, 1.6); g.next().limb(hd(0, -1, 7), hd(0.5, -2 + drag * 0.5, 13), 6.8, 4, C).limb(hd(0.5, -2 + drag * 0.5, 13), hd(2.5, -7 + drag, 17.5), 3.8, 1, C); g.ball(hd(0, 6.6, 6.8), 1.6, GOLD); for (const s of [6.2, -6.2]) g.limb(hd(s, 1, 0), hd(s, 1.5, -8), 2, 0.9, H); }
-  if (!tuck) { const shut = a === 'hurt' || a === 'down' || (a === 'idle' && k === 5); for (const s of [3.1, -3.1]) { const e = hd(s, 6.8, -0.9); if (shut) g.dot(add(e, [0, 0, -0.6]), '#4a2a34', 3, 1); else { g.dot(e, '#33203c', 2, 4); g.dot(add(e, [0, 0, -0.9]), look.eye, 2, 2); g.dot(add(e, [s > 0 ? 0.4 : 0.4, 0.4, 1.2]), '#ffffff', 1, 1); } g.dot(hd(s * 1.5, 5.6, -3.5), '#f09a80', 2, 1); } g.dot(hd(0, 7.4, -4.6), '#9a4a48', a === 'hurt' ? 2 : 2, a === 'swing2' || a === 'hurt' ? 2 : 1); }
+  const hd = (s: number, f: number, z: number) => upper(s, headF + f, headZ + z); g.next().ball(hd(0, 0, 0), 7.6, S, 7.2); if (look.kin === 0 || look.kin > 3) g.ball(hd(7.2, 0, -1), 1.5, S).ball(hd(-7.2, 0, -1), 1.5, S);
+  crown(g, look, hd, q.trail, q.trail * 0.5);
+  if (!tuck) { const shut = a === 'hurt' || a === 'down' || (a === 'idle' && k === 5); for (const s of [3.1, -3.1]) { const e = hd(s, 6.8, -0.9); if (shut) g.dot(add(e, [0, 0, -0.6]), '#4a2a34', 3, 1); else if (look.kin === 5) { g.dot(e, '#2a1c30', 4, 4); g.dot(e, look.eye, 2, 2, true); continue; } else { const lit = look.kin === 3; g.dot(e, '#33203c', lit ? 4 : 2, lit ? 5 : 4); g.dot(add(e, [0, 0, lit ? -0.2 : -0.9]), look.eye, 2, lit ? 3 : 2, lit); g.dot(add(e, [s > 0 ? 0.4 : 0.4, 0.4, 1.2]), '#ffffff', 1, 1); } if (look.kin !== 5) g.dot(hd(s * 1.5, 5.6, -3.5), '#f09a80', 2, 1); } if (look.kin !== 5) g.dot(hd(0, look.kin === 2 ? 9 : 7.4, -4.6), '#7a3a44', 2, a === 'swing2' || a === 'hurt' ? 2 : 1); }
   return g;
 }

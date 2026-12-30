@@ -1,6 +1,6 @@
 // What each creature is and how it thinks. One small state machine shared by all four, driven by
 // the numbers in SPEC. Decisions happen here; who gets hurt is decided by Sim.
-import type { Biome } from './atlas.ts'; import { hash } from './noise.ts'; import { armour, growth } from './progress.ts'; import { DT, HZ, type Player } from './player.ts'; import { CHUNK, type World } from './world.ts';
+import type { Biome } from './atlas.ts'; import { hash } from './noise.ts'; import { armour, growth, seasoned } from './progress.ts'; import { DT, HZ, type Player } from './player.ts'; import { CHUNK, type World } from './world.ts';
 /** alert: noticed someone. wind: warning before an attack, already committed. flinch: brief stagger. stun: dazed and open to extra damage. */
 export type Mood = 'idle' | 'alert' | 'chase' | 'wind' | 'lunge' | 'rest' | 'flinch' | 'stun';
 export interface Spec {
@@ -27,7 +27,7 @@ export interface Enemy {
   id: string; kind: Biome; lv: number; x: number; y: number; hx: number; hy: number; dx: number; dy: number; mood: Mood; t: number; /** Length of the current rest, stagger or notice. */ hold: number;
   hp: number; maxHp: number; atk: number; def: number; poise: number; hit: number; kx: number; ky: number;
   /** Player it is after, or -1. */ foe: number; /** Counts attacks, so one attack hurts a player once. */ n: number; /** How far the current attack goes along dx,dy. */ reach: number; cd: number;
-  /** Ticks left of each condition. */ burn: number; slow: number; root: number; ice: number; /** Fire damage each half second, and whose fire it is. */ burnBy: number; burnDmg: number; /** Frost hits towards freezing, and tick until which it cannot freeze again. */ chill: number; thaw: number;
+  /** Ticks left of each condition. */ burn: number; slow: number; root: number; ice: number; /** Fire damage each half second, and whose fire it is. */ burnBy: number; burnDmg: number; /** Ticks left of a bleeding wound, its damage each half second, and whose it is. */ cut: number; cutDmg: number; cutBy: number; /** Frost hits towards freezing, and tick until which it cannot freeze again. */ chill: number; thaw: number;
   side: number; stuck: number; detour: number; tries: number; /** Tick until which small hits no longer stagger it. */ steady: number; home: boolean; /** Tick until which it ignores players it could not reach. */ bored: number; last: number; /** Positions over the last TRAIL ticks. */ trail: Float64Array;
 }
 /** The region a creature spawned in decides its kind. Its id holds its home chunk, so every player agrees without being told. */
@@ -35,9 +35,9 @@ export const kindOf = (w: World, id: string): Biome => { const [i, j] = id.split
 export const packOf = (id: string) => id.slice(0, id.lastIndexOf(','));
 /** Creatures grow stronger with distance from Hearthhome. */
 export const levelAt = (x: number, y: number) => Math.min(50, 1 + Math.floor(Math.hypot(x, y) / 25));
-export const healthOf = (kind: Biome, lv: number) => Math.round(SPEC[kind].hp * growth(lv));
+export const healthOf = (kind: Biome, lv: number) => Math.round(SPEC[kind].hp * growth(lv) * seasoned.hp(lv));
 export function newEnemy(id: string, kind: Biome, x: number, y: number, lv = 1): Enemy {
-  const s = SPEC[kind], g = growth(lv), e: Enemy = { id, kind, lv, x, y, hx: x, hy: y, dx: 0, dy: 1, mood: 'idle', t: 0, hold: 0, hp: healthOf(kind, lv), maxHp: healthOf(kind, lv), atk: s.atk * g, def: s.def + armour(lv), burn: 0, slow: 0, root: 0, ice: 0, burnBy: -1, burnDmg: 0, chill: 0, thaw: 0, poise: s.poise, hit: 0, kx: 0, ky: 0, foe: -1, n: 0, reach: 0, cd: 0, side: id.charCodeAt(id.length - 1) & 1 ? 1 : -1, stuck: 0, detour: 0, tries: 0, steady: 0, home: false, bored: 0, last: 0, trail: new Float64Array(TRAIL * 2) };
+  const s = SPEC[kind], g = growth(lv) * seasoned.atk(lv), e: Enemy = { id, kind, lv, x, y, hx: x, hy: y, dx: 0, dy: 1, mood: 'idle', t: 0, hold: 0, hp: healthOf(kind, lv), maxHp: healthOf(kind, lv), atk: s.atk * g, def: s.def + armour(lv), burn: 0, slow: 0, root: 0, ice: 0, burnBy: -1, burnDmg: 0, cut: 0, cutDmg: 0, cutBy: -1, chill: 0, thaw: 0, poise: s.poise, hit: 0, kx: 0, ky: 0, foe: -1, n: 0, reach: 0, cd: 0, side: id.charCodeAt(id.length - 1) & 1 ? 1 : -1, stuck: 0, detour: 0, tries: 0, steady: 0, home: false, bored: 0, last: 0, trail: new Float64Array(TRAIL * 2) };
   for (let k = 0; k < TRAIL; k++) remember(e, k); return e;
 }
 export function remember(e: Enemy, tick: number) { const k = tick % TRAIL * 2; e.trail[k] = e.x; e.trail[k + 1] = e.y; }

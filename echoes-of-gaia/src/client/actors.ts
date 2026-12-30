@@ -2,8 +2,8 @@
 // wherever terrain or a building hides them.
 import * as THREE from 'three';
 import type { Biome } from '../sim/atlas.ts'; import type { World } from '../sim/world.ts';
-import { canvas, texture } from './art/textures.ts'; import { FRAMES, HERO, LOOKS, heroCell, sculptHero, ANIM, type Anim } from './art/hero.ts'; import { BEAST, BEAST_ANIM, beastCell, sculptBeast, type BeastAnim } from './art/creatures.ts'; import { Sheet } from './art/sheets.ts'; import { GLOWS, glow, PX, TALL } from './chunk-mesh.ts';
-export type Kind = { look: number; /** Index in WEAPONS. */ weapon: number } | { beast: Biome };
+import { canvas, texture } from './art/textures.ts'; import { FRAMES, HERO, heroCell, sculptHero, ANIM, type Anim } from './art/hero.ts'; import { lookOf } from './art/people.ts'; import { BEAST, BEAST_ANIM, beastCell, sculptBeast, type BeastAnim } from './art/creatures.ts'; import { Sheet } from './art/sheets.ts'; import { GLOWS, glow, PX, TALL } from './chunk-mesh.ts';
+export type Kind = { /** From packLook. */ look: number; /** Colour of the seat, for the outline behind walls. */ seat?: number; /** Index in WEAPONS. */ weapon: number } | { beast: Biome };
 export interface Pose { cell: number; flip: boolean; /** 0 to 1, towards white. */ flash: number; lift: number; /** Colour cast, such as blue for frozen. */ tint?: string; /** Ground-follow rate; lower is floatier. */ settle: number }
 interface Actor { body: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>; ghost: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; shade: THREE.Mesh; maps: THREE.Texture[]; sheet: Sheet; y: number; x: number; z: number; seen: boolean }
 const GHOST = ['#5cc0c4', '#ee7f83', '#98cc62', '#ab90dd'], TURN = Math.PI / 4;
@@ -17,8 +17,8 @@ export class Actors {
   private heroPlane = quad(HERO.cell, HERO.foot); private beastPlane = quad(BEAST.cell, BEAST.foot);
   constructor(scene: THREE.Scene, world: World) { this.scene = scene; this.world = world; const [c, g] = canvas(24, 24); g.fillStyle = 'rgba(20,12,40,.42)'; for (let j = -5; j <= 5; j++) { const w = Math.round(Math.sqrt(1 - (j / 5.6) ** 2) * 8); g.fillRect(12 - w, 12 + j, w * 2, 1); } this.shadeMat = new THREE.MeshBasicMaterial({ map: texture(c), transparent: true, depthWrite: false }); }
   private sheet(kind: Kind): Sheet {
-    const key = 'look' in kind ? 'h' + kind.look % 4 + kind.weapon : kind.beast; let s = this.sheets.get(key);
-    if (!s) { s = 'look' in kind ? new Sheet(HERO.cell, FRAMES * HERO.dirs, HERO.cols, i => { const [a, k, d] = HERO_CELLS[i]; return sculptHero(LOOKS[kind.look % 4], a, k, d * TURN, kind.weapon); }) : new Sheet(BEAST.cell, BEAST.cols * BEAST.dirs, BEAST.cols, i => { const [a, k, d] = BEAST_CELLS[i]; return sculptBeast(kind.beast, a, k, d * TURN); }); this.trim(); this.sheets.set(key, s); }
+    const key = 'look' in kind ? 'h' + kind.look + '.' + kind.weapon : kind.beast; let s = this.sheets.get(key);
+    if (!s) { s = 'look' in kind ? new Sheet(HERO.cell, FRAMES * HERO.dirs, HERO.cols, i => { const [a, k, d] = HERO_CELLS[i]; return sculptHero(lookOf(kind.look), a, k, d * TURN, kind.weapon); }) : new Sheet(BEAST.cell, BEAST.cols * BEAST.dirs, BEAST.cols, i => { const [a, k, d] = BEAST_CELLS[i]; return sculptBeast(kind.beast, a, k, d * TURN); }); this.trim(); this.sheets.set(key, s); }
     return s;
   }
   /** Every look and weapon has its own sheet, so forget old ones nobody is using. */
@@ -37,7 +37,7 @@ export class Actors {
     if (!a) {
       const map = sheet.color.clone(), normalMap = sheet.normal.clone(), hero = 'look' in kind, plane = hero ? this.heroPlane : this.beastPlane;
       const body = new THREE.Mesh(plane, new THREE.MeshLambertMaterial({ map, normalMap, normalScale: new THREE.Vector2(0.55, 0.55), alphaTest: 0.5, side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0 })); body.castShadow = true; body.material.onBeforeCompile = s => { s.uniforms.glow = glow; s.fragmentShader = 'uniform float glow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', GLOWS); };
-      const ghost = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: hero ? GHOST[kind.look % 4] : '#ff6a78', transparent: true, opacity: hero ? 0.55 : 0.3, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false })); ghost.renderOrder = 5;
+      const ghost = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: hero ? GHOST[(kind.seat ?? 0) % 4] : '#ff6a78', transparent: true, opacity: hero ? 0.55 : 0.3, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false })); ghost.renderOrder = 5;
       a = { body, ghost, shade: new THREE.Mesh(this.disc, this.shadeMat), maps: [map, normalMap], sheet, x, z, y: ground, seen: true }; this.scene.add(a.body, a.ghost, a.shade); this.live.set(key, a);
     }
     if (a.body.visible !== sheet.ready || (sheet.ready && !a.maps[0].version)) { a.body.visible = a.ghost.visible = sheet.ready; if (sheet.ready) for (const m of a.maps) m.needsUpdate = true; }
